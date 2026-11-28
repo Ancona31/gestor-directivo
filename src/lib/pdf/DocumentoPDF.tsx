@@ -30,7 +30,7 @@ export interface DocumentoPDFProps {
    * "compacta": membrete, título y `complementoEncabezado` en una sola banda
    * delgada, y pie mínimo. Para formatos densos (censo). Por omisión, "normal".
    */
-  variante?: "normal" | "compacta";
+  variante?: "normal" | "compacta" | "sinEncabezado";
   /** Contenido extra dentro de la banda compacta (p. ej. contadores), en cada página. */
   complementoEncabezado?: ReactNode;
   /**
@@ -38,6 +38,11 @@ export interface DocumentoPDFProps {
    * (la leyenda invertida), sin tintes que salgan gris sucio.
    */
   monocromo?: boolean;
+  /**
+   * Contenido del centro del pie (en lugar de la leyenda), en cada página:
+   * p. ej. la leyenda de colores del censo.
+   */
+  pieCentro?: ReactNode;
   children: ReactNode;
 }
 
@@ -114,9 +119,13 @@ export function DocumentoPDF({
   variante = "normal",
   complementoEncabezado,
   monocromo = false,
+  pieCentro,
   children,
 }: DocumentoPDFProps) {
-  const compacta = variante === "compacta";
+  // "sinEncabezado": la plantilla pone su propio membrete (solo en la 1.ª hoja) y el
+  // documento solo aporta el pie; se compone con las medidas de la compacta.
+  const sinEncabezado = variante === "sinEncabezado";
+  const compacta = variante === "compacta" || sinEncabezado;
   const color = monocromo ? "#000000" : colorSeguro(membrete.color);
   // Leyenda invertida en monocromo: blanco sobre negro, inconfundible en fotocopia.
   const leyendaMono = monocromo ? { color: "#FFFFFF", backgroundColor: "#000000" } : {};
@@ -145,7 +154,7 @@ export function DocumentoPDF({
           paddingHorizontal: margen,
         }}
       >
-        {compacta ? (
+        {variante === "compacta" ? (
           <View fixed style={c.banda}>
             <View style={c.fila}>
               {membrete.logo ? (
@@ -204,8 +213,15 @@ export function DocumentoPDF({
           fixed
           style={[e.pie, compacta ? c.pie : {}, pieMono, { left: margen, right: margen, bottom: compacta ? margen - 8 : margen - 14 }]}
         >
-          <Text>{generado}</Text>
-          {leyenda ? <Text style={[e.pieCentro, monocromo ? { color: "#000000" } : {}]}>{leyenda}</Text> : null}
+          <Text>{sinEncabezado ? `${titulo} · ${generado}` : generado}</Text>
+          {pieCentro ? (
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              {leyenda ? <Text style={[e.pieCentro, monocromo ? { color: "#000000" } : {}, { marginRight: 8 }]}>{leyenda}</Text> : null}
+              {pieCentro}
+            </View>
+          ) : leyenda ? (
+            <Text style={[e.pieCentro, monocromo ? { color: "#000000" } : {}]}>{leyenda}</Text>
+          ) : null}
           <Text render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
         </View>
       </Page>

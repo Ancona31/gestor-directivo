@@ -1,4 +1,5 @@
-import type { Membrete } from "../membrete";
+import type { MembreteCenso } from "../membrete-censo";
+import type { TintaImpresion } from "../paleta";
 
 /**
  * Contrato de datos del censo impreso. Pensado para que lo llene una vista SQL
@@ -154,8 +155,14 @@ export interface CirugiaDiaPrevio {
 }
 
 export interface ContadoresCenso {
-  /** Pacientes en piso al corte. */
+  /** Pacientes a cargo del servicio al corte (incluye los que están en cama de otro servicio). */
   hospitalizados: number;
+  /**
+   * De ellos, a cargo del servicio pero en cama de OTRO servicio (vía "de otro
+   * servicio"): se cuentan aparte y no suman a la ocupación. Equivale a
+   * `en_cama_ajena` de app.ocupacion_servicio (0016_ajustes_censo.sql).
+   */
+  enCamaAjena: number;
   ingresos: number;
   egresos: number;
   /** Listos para alta (incluye demorados) que siguen en piso. */
@@ -164,12 +171,16 @@ export interface ContadoresCenso {
   estanciaProlongada: number;
   /** Cirugías realizadas en la bitácora previa. */
   cirugiasRealizadas: number;
-  /** Camas censables del servicio; null si no está configurado. */
+  /**
+   * Camas censables del servicio (las captura el jefe); null si no está
+   * configurado. Ocupación = (hospitalizados − enCamaAjena) ÷ camas.
+   */
   camas: number | null;
 }
 
 export interface DatosCenso {
-  membrete: Membrete;
+  /** Membrete institucional editable (logos, títulos y datos rotulados). */
+  membrete: MembreteCenso;
   /** Día X de la bitácora: corre de las 07:00 de X a las 06:59 de X+1 (Mérida). */
   fechaBitacora: string;
   contadores: ContadoresCenso;
@@ -194,6 +205,7 @@ export type ColumnaCenso =
   | "genero"
   | "edadGenero"
   | "ingreso"
+  | "diasEstancia"
   | "diagnostico"
   | "medico"
   | "estado"
@@ -216,6 +228,7 @@ export const COLUMNAS_CENSO: readonly ColumnaCenso[] = [
   "genero",
   "edadGenero",
   "ingreso",
+  "diasEstancia",
   "viaIngreso",
   "diagnostico",
   "medico",
@@ -229,10 +242,11 @@ export const COLUMNAS_CENSO: readonly ColumnaCenso[] = [
 ];
 
 /**
- * Columnas de fábrica de la densidad "cómoda", en el orden de la especificación §11. Apagadas por
- * defecto: vía de ingreso, tipo de sangre, estudios de imagen y tercer nivel
- * (el envío a tercer nivel se ve igual como indicador dentro de "Estado", y
- * "de otro servicio" dentro de "Paciente").
+ * Columnas de fábrica, en el orden de la especificación §11: un dato por
+ * columna (como la bitácora de referencia), días de estancia aparte del
+ * ingreso. Apagadas por defecto: vía de ingreso, tipo de sangre, estudios de
+ * imagen y tercer nivel (el envío a tercer nivel sale dentro de "Estado"; la
+ * ubicación —en piso, en cama de otro servicio, en espera de cama— agrupa las filas).
  */
 export const COLUMNAS_CENSO_FABRICA: readonly ColumnaCenso[] = [
   "numero",
@@ -243,6 +257,7 @@ export const COLUMNAS_CENSO_FABRICA: readonly ColumnaCenso[] = [
   "edad",
   "genero",
   "ingreso",
+  "diasEstancia",
   "diagnostico",
   "medico",
   "estado",
@@ -251,22 +266,22 @@ export const COLUMNAS_CENSO_FABRICA: readonly ColumnaCenso[] = [
   "valoraciones",
 ];
 
-/**
- * Columnas de fábrica de la densidad "compacta": las mismas de §11, con edad y
- * género juntos en una celda estrecha ("84 F") para ahorrar ancho.
- */
-export const COLUMNAS_CENSO_COMPACTA: readonly ColumnaCenso[] = COLUMNAS_CENSO_FABRICA.flatMap(
-  (c) => (c === "edad" ? ["edadGenero" as const] : c === "genero" ? [] : [c]),
-);
+/** Igual a las de fábrica; se conserva el nombre por compatibilidad. */
+export const COLUMNAS_CENSO_COMPACTA: readonly ColumnaCenso[] = COLUMNAS_CENSO_FABRICA;
 
 export type DensidadCenso = "compacta" | "comoda";
 
 export interface OpcionesCenso {
   /**
-   * "compacta" (de fábrica): ~4.8 pt, una banda de encabezado, ~24 pacientes por
-   * hoja carta, como la bitácora impresa al 50 %. "comoda": 6.1 pt, más aire.
+   * "compacta" (de fábrica): letra pequeña uniforme, 24+ pacientes por hoja
+   * carta, como la bitácora impresa al 50 %. "comoda": letra mayor, más hojas.
    */
   densidad?: DensidadCenso;
+  /**
+   * "color" (de fábrica: también se envía como archivo) o "monocromo". El color
+   * siempre tiene significado y degrada a grises; negritas y flechas lo refuerzan.
+   */
+  tinta?: TintaImpresion;
   /** Columnas visibles en su orden. Por omisión, las de fábrica de la densidad. */
   columnas?: readonly ColumnaCenso[];
   /** Por omisión, carta. Oficio da más ancho para texto largo. */
