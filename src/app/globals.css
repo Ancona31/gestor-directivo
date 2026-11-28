@@ -255,7 +255,7 @@
   --color-sistema-gris: #8e8e93;
 
   --color-interruptor: #34c759;
-  --color-velo: rgb(0 0 0 / 0.4);
+  --color-velo: rgb(0 0 0 / 0.22);
   --color-clinica: #d70015;
 
   --color-vidrio: rgb(250 250 252 / 0.56);
@@ -423,29 +423,79 @@
   --vidrio-especular: rgb(255 255 255 / 0.95);
   --vidrio-reborde: rgb(255 255 255 / 0.45);
 
-  /* ── PERILLAS ESTÉTICAS (pendientes de elección del dueño; cambiar solo aquí) ──
-     Vidrio: la opacidad del tinte está en --color-vidrio (claro y oscuro). */
-  --vidrio-desenfoque: 18px;
+  /* ── PERILLAS ESTÉTICAS · valores de fábrica elegidos por el dueño (28-nov-2026)
+     sobre docs/maquetas/interacciones.html; ver docs/decisiones/2026-11-28-diseno.md.
+     Para afinar, cambiar SOLO aquí. ── */
+
+  /* 1A · Vidrio claro (barras, píldoras, menús, controles flotantes). */
+  --vidrio-desenfoque: 6px;
   --vidrio-saturacion: 190%;
-  /* Barra de pestañas del teléfono: más desenfoque que el resto del vidrio para
-     que el texto que pasa debajo no compita con las etiquetas. */
-  --pestanas-desenfoque: 28px;
-  --barra-desenfoque: 20px;
+  --vidrio-alfa: 12%; /* opacidad de la base */
+  --vidrio-brillo-filtro: 1.06;
+  --vidrio-especular-intensidad: 1; /* borde especular pleno */
+  /* Más base SOLO donde va texto chico encima (como la maqueta), para AA sobre
+     cualquier fondo: barra de navegación y botones de barra, píldora de pestañas,
+     menús y popovers, barra de herramientas de escritorio. */
+  --vidrio-alfa-barra: 55%;
+  --vidrio-alfa-pestanas: 40%;
+  --vidrio-alfa-menu: 72%;
+  --vidrio-alfa-herramientas: 62%;
   --menu-desenfoque: 30px;
-  --hoja-desenfoque: 36px;
+  --barra-desenfoque: 18px;
+  --hoja-desenfoque: 30px;
   --borde-desenfoque: 14px;
-  /* Velo detrás de hojas/alertas/menús: desenfoque y atenuación (la del color --color-velo). */
+
+  /* 3B · Fondo con un modal delante: oscurecer y desenfocar, sin retracción. */
+  --velo-opacidad: 0.22;
   --velo-desenfoque: 7px;
-  /* Cuánto se retrae la pantalla de atrás (1 = nada). */
-  --escala-fondo-hoja: 0.935;
-  --escala-fondo-hoja-media: 0.98;
-  --escala-fondo-ventana: 0.965;
-  --escala-fondo-alerta: 0.97;
-  /* Resorte de hojas, ventanas y notificaciones (lo lee resorte.ts):
-     amortiguación 1 = sin rebote; < 1 rebota. Respuesta en segundos. */
+  --escala-fondo-hoja: 1;
+  --escala-fondo-hoja-media: 1;
+  --escala-fondo-ventana: 1;
+  --escala-fondo-alerta: 1;
+  /* 6B · Detrás de un menú contextual: velo muy leve y desenfoque. */
+  --velo-menu-opacidad: 0.1;
+  --velo-menu-desenfoque: 10px;
+
+  /* Resortes (amortiguación · respuesta en s). Los lee resorte.ts; los de cada
+     pieza están en RESORTES (resorte.ts) con los mismos valores:
+     modal 0.8·0.40 · botón 0.95 de escala, regreso 0.55·0.36 · controles 1·0.24 ·
+     banner 1·0.32 · menú 1·0.24 · empuje 1·0.40 · pestañas 0.74·0.42. */
   --resorte-amortiguacion: 1;
   --resorte-respuesta: 0.32;
   --resorte-inercia-amortiguacion: 0.86;
+  --boton-escala-presion: 0.95;
+  /* Curva CSS del resorte de controles (1 · 0.24 s) y su duración natural. */
+  --ease-control: linear(0, 0.2509, 0.4102, 0.549, 0.6615, 0.749, 0.8154, 0.8651, 0.9017, 0.9287, 0.9483, 0.9626, 0.973, 0.9805, 0.9859, 0.9898, 0.9927, 0.9947, 0.9962, 0.9972, 0.998, 0.9986, 0.999, 0.9993, 1);
+  --duracion-control: 400ms;
+  --ease-casilla: linear(0, 0.3233, 0.5026, 0.6453, 0.7513, 0.8275, 0.8811, 0.9184, 0.9441, 0.9618, 0.9739, 0.9822, 0.9879, 0.9917, 0.9943, 0.9961, 0.9974, 0.9982, 0.9988, 0.9992, 0.9994, 1);
+  --duracion-casilla: 350ms;
+
+  /* Vidrio: materia (claro; el oscuro abajo). Igual que .glass de la maqueta. */
+  --vidrio-base: #ffffff;
+  --vidrio-borde-alto: rgb(255 255 255 / 0.95);
+  --vidrio-borde-bajo: rgb(255 255 255 / 0.35);
+  --vidrio-canto: rgb(0 0 0 / 0.06);
+  --vidrio-lustre: rgb(255 255 255 / 0.62);
+  --vidrio-halo: rgb(255 255 255 / 0.75);
+  --sombra-1: rgb(0 0 0 / 0.07);
+  --sombra-2: rgb(0 0 0 / 0.14);
+  --sombra-3: rgb(0 0 0 / 0.22);
+
+  /* ── AMBIENTES: fondo con profundidad sutil por zona de la app (lo que el vidrio
+     refracta). Sobrios, sin estridencia; NO tocan colores de alertas ni íconos.
+     Se elige con data-ambiente="clinico|quirurgico|administrativo|neutro" en
+     MarcoApp/MarcoEscritorio. Cada uno: dos tonos (profundo → claro) y su acento. */
+  --ambiente-clinico-1: #0b3a6e;
+  --ambiente-clinico-2: #6fa8dc;
+  --ambiente-quirurgico-1: #3f4f2a;
+  --ambiente-quirurgico-2: #8fa36b;
+  --ambiente-administrativo-1: #2f343b;
+  --ambiente-administrativo-2: #8a94a3;
+  --ambiente-administrativo-acento: #c08a3e;
+  --ambiente-neutro-1: #8e8e93;
+  --ambiente-neutro-2: #d1d1d6;
+  /* Intensidad de los manchones de ambiente sobre el lienzo (0 = sin ambiente). */
+  --ambiente-intensidad: 0.16;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -520,8 +570,19 @@
     --color-sistema-gris: #8e8e93;
 
     --color-interruptor: #30d158;
-    --color-velo: rgb(0 0 0 / 0.55);
+    --color-velo: rgb(0 0 0 / 0.22);
     --color-clinica: #e5251b;
+
+    --vidrio-base: #2b2b30;
+    --vidrio-borde-alto: rgb(255 255 255 / 0.42);
+    --vidrio-borde-bajo: rgb(255 255 255 / 0.1);
+    --vidrio-canto: rgb(255 255 255 / 0.08);
+    --vidrio-lustre: rgb(255 255 255 / 0.16);
+    --vidrio-halo: rgb(0 0 0 / 0.6);
+    --sombra-1: rgb(0 0 0 / 0.35);
+    --sombra-2: rgb(0 0 0 / 0.5);
+    --sombra-3: rgb(0 0 0 / 0.6);
+    --ambiente-intensidad: 0.22;
 
     --color-vidrio: rgb(38 38 40 / 0.58);
     --color-vidrio-borde: rgb(255 255 255 / 0.1);
@@ -546,6 +607,10 @@
 }
 
 @media (prefers-contrast: more) {
+  .vidrio {
+    background: var(--color-superficie-elevada) !important;
+    box-shadow: 0 0 0 1.5px var(--color-texto-secundario) !important;
+  }
   :root {
     --color-separador: var(--color-borde-control);
     --color-borde: var(--color-borde-control);
@@ -607,30 +672,75 @@ html[data-menu-abierto] [data-escena] {
 }
 
 @layer components {
-  /* Vidrio ("Liquid Glass"): barras flotantes, hojas, menús, botones de barra.
-     Capas: tinte traslúcido + realce especular arriba (degradado) + desenfoque y
-     saturación de lo que pasa debajo (el tinte cambia con el contenido) + borde
-     especular fino + reborde inferior tenue + sombra suave en dos capas. */
+  /* Vidrio ("Liquid Glass") · 1A vidrio claro. Mismo material que .glass de la
+     maqueta: base casi transparente (--vidrio-alfa) + desenfoque corto y mucha
+     saturación de lo de abajo + brillo; borde especular con degradado (::before,
+     enmascarado al canto); lustre radial arriba; canto fino y sombra en capas.
+     Variantes de opacidad donde va texto chico: .vidrio-barra, .vidrio-pestanas,
+     .vidrio-menu, .vidrio-herramientas (o --vidrio-alfa-local en línea). */
   .vidrio {
+    position: relative;
+    isolation: isolate;
+    color: var(--color-texto);
     background:
-      linear-gradient(180deg, var(--vidrio-brillo) 0%, transparent 46%), var(--color-vidrio);
-    -webkit-backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion))
-      brightness(1.04);
-    backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion))
-      brightness(1.04);
+      radial-gradient(120% 70% at 30% 0%, color-mix(in srgb, var(--vidrio-lustre) calc(90% * var(--vidrio-especular-intensidad)), transparent), transparent 60%),
+      color-mix(in srgb, var(--vidrio-base) var(--vidrio-alfa-local, var(--vidrio-alfa)), transparent);
+    -webkit-backdrop-filter: blur(var(--vidrio-desenfoque-local, var(--vidrio-desenfoque)))
+      saturate(var(--vidrio-saturacion)) brightness(var(--vidrio-brillo-filtro));
+    backdrop-filter: blur(var(--vidrio-desenfoque-local, var(--vidrio-desenfoque)))
+      saturate(var(--vidrio-saturacion)) brightness(var(--vidrio-brillo-filtro));
     box-shadow:
-      inset 0 1px 0.5px 0 var(--vidrio-especular),
-      inset 0 -0.5px 1px 0 var(--vidrio-reborde),
-      inset 0 0 0 0.5px var(--color-vidrio-borde),
-      0 1px 2px rgb(0 0 0 / 0.05),
-      0 10px 32px -8px rgb(0 0 0 / 0.22);
+      inset 0 1px 1px -0.5px var(--vidrio-borde-alto),
+      inset 0 -1px 1px -0.5px var(--vidrio-borde-bajo),
+      0 0 0 0.5px var(--vidrio-canto),
+      0 4px 12px -2px var(--sombra-1),
+      0 16px 36px -14px var(--sombra-2);
   }
-  /* Barra de pestañas: mismo vidrio, más desenfoque. */
-  .vidrio.vidrio-pestanas {
-    -webkit-backdrop-filter: blur(var(--pestanas-desenfoque)) saturate(var(--vidrio-saturacion))
-      brightness(1.04);
-    backdrop-filter: blur(var(--pestanas-desenfoque)) saturate(var(--vidrio-saturacion))
-      brightness(1.04);
+  .vidrio::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      140deg,
+      var(--vidrio-borde-alto) 0%,
+      transparent 30%,
+      transparent 62%,
+      var(--vidrio-borde-bajo) 82%,
+      var(--vidrio-borde-alto) 100%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    opacity: var(--vidrio-especular-intensidad);
+  }
+  .vidrio-barra {
+    --vidrio-alfa-local: var(--vidrio-alfa-barra);
+  }
+  .vidrio-pestanas {
+    --vidrio-alfa-local: var(--vidrio-alfa-pestanas);
+  }
+  .vidrio-herramientas {
+    --vidrio-alfa-local: var(--vidrio-alfa-herramientas);
+    --vidrio-desenfoque-local: var(--barra-desenfoque);
+  }
+  .vidrio-menu {
+    --vidrio-alfa-local: var(--vidrio-alfa-menu);
+    --vidrio-desenfoque-local: var(--menu-desenfoque);
+  }
+  /* Texto sobre vidrio claro: halo muy suave del color contrario. No se nota
+     sobre fondos lisos y sostiene el contraste cuando pasa algo vivo debajo. */
+  .texto-sobre-vidrio {
+    text-shadow:
+      0 0 1px var(--vidrio-halo),
+      0 0 6px var(--vidrio-halo);
   }
   /* Efecto de borde inferior (iOS 26): el contenido se desvanece hacia el fondo
      justo donde flota la barra de pestañas; nunca una línea dura. */
@@ -651,17 +761,26 @@ html[data-menu-abierto] [data-escena] {
     -webkit-backdrop-filter: blur(var(--barra-desenfoque)) saturate(var(--vidrio-saturacion));
     backdrop-filter: blur(var(--barra-desenfoque)) saturate(var(--vidrio-saturacion));
   }
+  /* Menús y alertas: el mismo vidrio con la base de menú (72 %). */
   .material-grueso {
-    background: var(--color-material-grueso);
-    -webkit-backdrop-filter: blur(var(--menu-desenfoque)) saturate(var(--vidrio-saturacion));
-    backdrop-filter: blur(var(--menu-desenfoque)) saturate(var(--vidrio-saturacion));
+    background: color-mix(in srgb, var(--vidrio-base) var(--vidrio-alfa-menu), transparent);
+    -webkit-backdrop-filter: blur(var(--menu-desenfoque)) saturate(var(--vidrio-saturacion))
+      brightness(var(--vidrio-brillo-filtro));
+    backdrop-filter: blur(var(--menu-desenfoque)) saturate(var(--vidrio-saturacion))
+      brightness(var(--vidrio-brillo-filtro));
   }
   /* Velo detrás de hojas, alertas y menús: oscurece y desenfoca la pantalla de atrás.
      Se anima solo su opacidad (el desenfoque aparece con ella, sin recalcular el radio). */
   .velo-desenfocado {
-    background: var(--color-velo);
-    -webkit-backdrop-filter: blur(var(--velo-desenfoque)) saturate(120%);
-    backdrop-filter: blur(var(--velo-desenfoque)) saturate(120%);
+    background: rgb(0 0 0 / var(--velo-opacidad));
+    -webkit-backdrop-filter: blur(var(--velo-desenfoque));
+    backdrop-filter: blur(var(--velo-desenfoque));
+  }
+  /* 6B · detrás de un menú contextual: casi sin oscurecer, desenfoque suave. */
+  .velo-menu {
+    background: rgb(0 0 0 / var(--velo-menu-opacidad));
+    -webkit-backdrop-filter: blur(var(--velo-menu-desenfoque)) saturate(130%);
+    backdrop-filter: blur(var(--velo-menu-desenfoque)) saturate(130%);
   }
   /* Hoja: vidrio grueso (el contenido de atrás se adivina) con realce especular arriba. */
   .material-hoja {
@@ -669,17 +788,17 @@ html[data-menu-abierto] [data-escena] {
     -webkit-backdrop-filter: blur(var(--hoja-desenfoque)) saturate(var(--vidrio-saturacion));
     backdrop-filter: blur(var(--hoja-desenfoque)) saturate(var(--vidrio-saturacion));
     box-shadow:
-      inset 0 1px 0.5px 0 var(--vidrio-especular),
-      inset 0 0 0 0.5px var(--color-vidrio-borde),
+      inset 0 1px 1px -0.5px var(--vidrio-borde-alto),
+      0 0 0 0.5px var(--vidrio-canto),
       var(--shadow-modal);
   }
   dialog.con-velo[data-cerrando]::backdrop {
     animation: fundir var(--duracion-rapida) ease-in reverse both;
   }
   dialog.con-velo::backdrop {
-    background: var(--color-velo);
-    -webkit-backdrop-filter: blur(var(--velo-desenfoque)) saturate(120%);
-    backdrop-filter: blur(var(--velo-desenfoque)) saturate(120%);
+    background: rgb(0 0 0 / var(--velo-opacidad));
+    -webkit-backdrop-filter: blur(var(--velo-desenfoque));
+    backdrop-filter: blur(var(--velo-desenfoque));
   }
   /* Efecto de borde de desplazamiento: desenfoque que se desvanece hacia el contenido. */
   .borde-desplazamiento {
@@ -885,8 +1004,121 @@ html:active-view-transition-type(despedir)::view-transition-new(root) {
   }
 }
 
+/* ── 8B · Alertas clínicas llamativas: bloque sólido, entrada con sacudida,
+   brillo que recorre y pulso continuo (como la maqueta). Con movimiento
+   reducido quedan quietas: solo el bloque sólido. ── */
+.alerta-llamativa {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  animation: alerta-sacudida 620ms ease-out 60ms both;
+}
+.alerta-llamativa::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.3) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: alerta-lustre 3.2s ease-in-out infinite;
+}
+.alerta-pulso {
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid var(--pulso-color, var(--color-clinica));
+  opacity: 0;
+  pointer-events: none;
+  animation: alerta-pulso 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+@keyframes alerta-sacudida {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  70% {
+    transform: translateX(-5px);
+  }
+  82% {
+    transform: translateX(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes alerta-lustre {
+  0%,
+  55% {
+    transform: translateX(-120%);
+  }
+  85%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+@keyframes alerta-pulso {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.85);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+/* ── Ambientes: lienzo con profundidad sutil por zona de la app. Dos manchones
+   muy difusos del par de tonos del ambiente sobre el fondo agrupado; el vidrio
+   de barras y paneles los refracta. Fijos a la ventana: no "viajan" al desplazar. ── */
+[data-ambiente="clinico"] {
+  --amb-1: var(--ambiente-clinico-1);
+  --amb-2: var(--ambiente-clinico-2);
+}
+[data-ambiente="quirurgico"] {
+  --amb-1: var(--ambiente-quirurgico-1);
+  --amb-2: var(--ambiente-quirurgico-2);
+}
+[data-ambiente="administrativo"] {
+  --amb-1: var(--ambiente-administrativo-1);
+  --amb-2: var(--ambiente-administrativo-2);
+}
+[data-ambiente="neutro"] {
+  --amb-1: var(--ambiente-neutro-1);
+  --amb-2: var(--ambiente-neutro-2);
+}
+.lienzo-ambiente {
+  background:
+    radial-gradient(55% 45% at 88% -8%, color-mix(in srgb, var(--amb-2, transparent) calc(var(--ambiente-intensidad) * 100% * 1.6), transparent) 0%, transparent 70%),
+    radial-gradient(48% 42% at -6% 38%, color-mix(in srgb, var(--amb-1, transparent) calc(var(--ambiente-intensidad) * 100%), transparent) 0%, transparent 70%),
+    radial-gradient(60% 50% at 70% 110%, color-mix(in srgb, var(--amb-1, transparent) calc(var(--ambiente-intensidad) * 100% * 0.7), transparent) 0%, transparent 70%),
+    var(--color-fondo);
+  background-attachment: fixed;
+}
+/* Bloque de color del ambiente (tarjetas de resumen, encabezados): degradado sobrio. */
+.bloque-ambiente {
+  background: linear-gradient(135deg, var(--amb-1, var(--ambiente-neutro-1)), color-mix(in srgb, var(--amb-2, var(--ambiente-neutro-2)) 85%, var(--amb-1, #000)));
+  color: #fff;
+}
+
 /* Sin transparencia: materiales sólidos, velo más opaco y sin desenfoque. */
 @media (prefers-reduced-transparency: reduce) {
+  .texto-sobre-vidrio {
+    text-shadow: none !important;
+  }
+  .vidrio::before {
+    display: none;
+  }
+  .velo-menu {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: rgb(0 0 0 / 0.3) !important;
+  }
   .vidrio,
   .material-barra,
   .material-grueso,

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { elastico, estadoResorte, masCercano, proyectar, velocidadDeMuestras } from "./resorte";
+import {
+  elastico,
+  estadoResorte,
+  masCercano,
+  proyectar,
+  Resorte,
+  RESORTES,
+  velocidadDeMuestras,
+} from "./resorte";
 
 const critico = { amortiguacion: 1, respuesta: 0.35 };
 
@@ -77,5 +85,45 @@ describe("gestos", () => {
     ];
     expect(velocidadDeMuestras(muestras, 1000)).toBeCloseTo(500);
     expect(velocidadDeMuestras([{ valor: 1, t: 0 }], 10)).toBe(0);
+  });
+});
+
+describe("Resorte vivo", () => {
+  it("llega al destino avanzando a 60 o a 120 Hz por igual", () => {
+    const a: number[] = [];
+    const b: number[] = [];
+    const r60 = new Resorte(0, RESORTES.modal, (x) => a.push(x));
+    const r120 = new Resorte(0, RESORTES.modal, (x) => b.push(x));
+    r60.destino = 1;
+    r120.destino = 1;
+    for (let i = 0; i < 30; i++) r60.avanzar(1 / 60);
+    for (let i = 0; i < 60; i++) r120.avanzar(1 / 120);
+    expect(r60.x).toBeCloseTo(r120.x, 6);
+  });
+
+  it("el de amortiguación 0.8 se pasa un poco; el crítico no", () => {
+    const sub = new Resorte(0, RESORTES.modal, () => {});
+    const cri = new Resorte(0, RESORTES.control, () => {});
+    sub.destino = 1;
+    cri.destino = 1;
+    let maxSub = 0;
+    let maxCri = 0;
+    for (let i = 0; i < 120; i++) {
+      sub.avanzar(1 / 120);
+      cri.avanzar(1 / 120);
+      maxSub = Math.max(maxSub, sub.x);
+      maxCri = Math.max(maxCri, cri.x);
+    }
+    expect(maxSub).toBeGreaterThan(1.001);
+    expect(maxCri).toBeLessThanOrEqual(1 + 1e-9);
+  });
+
+  it("al redirigir conserva la velocidad (no hay frenazo)", () => {
+    const r = new Resorte(0, RESORTES.empuje, () => {});
+    r.destino = 1;
+    for (let i = 0; i < 10; i++) r.avanzar(1 / 120);
+    const v = r.v;
+    r.destino = 0;
+    expect(r.v).toBe(v);
   });
 });
