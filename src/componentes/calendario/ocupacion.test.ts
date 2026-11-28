@@ -35,8 +35,16 @@ function cirugia(parcial: Partial<CirugiaRejilla> = {}): CirugiaRejilla {
   };
 }
 
-function entrada(cirugias: CirugiaRejilla[], extra: Partial<EntradaOcupacion> = {}): EntradaOcupacion {
-  return { dias: ["2026-12-01"], quirofanos: [{ id: "q1", nombre: "Quirófano 1" }], cirugias, ...extra };
+function entrada(
+  cirugias: CirugiaRejilla[],
+  extra: Partial<EntradaOcupacion> = {},
+): EntradaOcupacion {
+  return {
+    dias: ["2026-12-01"],
+    quirofanos: [{ id: "q1", nombre: "Quirófano 1" }],
+    cirugias,
+    ...extra,
+  };
 }
 
 describe("fechas de la semana", () => {
@@ -73,7 +81,11 @@ describe("evaluarCupo", () => {
   });
 
   it("dos cirugías: completo, sin aviso", () => {
-    expect(evaluarCupo(["mayor", "menor"])).toMatchObject({ nivel: "completo", libres: 0, avisos: [] });
+    expect(evaluarCupo(["mayor", "menor"])).toMatchObject({
+      nivel: "completo",
+      libres: 0,
+      avisos: [],
+    });
   });
 
   it("tercera menor con las otras menores: aviso leve", () => {
@@ -120,7 +132,10 @@ describe("evaluarCupo", () => {
 
 describe("estimarHorario", () => {
   it("encadena duración y 45 min de tiempo muerto desde las 08:00", () => {
-    const r = estimarHorario([cirugia({ complejidad: "mayor" }), cirugia({ duracionMin: 90 })], MATUTINO);
+    const r = estimarHorario(
+      [cirugia({ complejidad: "mayor" }), cirugia({ duracionMin: 90 })],
+      MATUTINO,
+    );
     expect(r.horas).toEqual(["08:00", "10:45"]);
     expect(r.fin).toBe("12:15");
     expect(r.excede).toBe(false);
@@ -156,7 +171,12 @@ describe("calcularCelda", () => {
       "2026-12-01",
       "q1",
       MATUTINO,
-      entrada([cirugia(), cirugia({ quirofanoId: "q2" }), cirugia({ turno: "vespertino" }), cirugia({ fecha: "2026-12-02" })]),
+      entrada([
+        cirugia(),
+        cirugia({ quirofanoId: "q2" }),
+        cirugia({ turno: "vespertino" }),
+        cirugia({ fecha: "2026-12-02" }),
+      ]),
     );
     expect(celda.ocupadas).toBe(1);
     expect(celda.libres).toBe(1);
@@ -192,8 +212,24 @@ describe("calcularCelda", () => {
       "q1",
       MATUTINO,
       entrada([], {
-        asignaciones: [{ diaSemana: 2, turno: "matutino", quirofanoId: "q1", cirujanoId: "m1", cirujano: "Dr. Prueba Uno" }],
-        ausencias: [{ personaId: "m1", persona: "Dr. Prueba Uno", desde: "2026-11-30", hasta: "2026-12-04", motivo: "Vacaciones" }],
+        asignaciones: [
+          {
+            diaSemana: 2,
+            turno: "matutino",
+            quirofanoId: "q1",
+            cirujanoId: "m1",
+            cirujano: "Dr. Prueba Uno",
+          },
+        ],
+        ausencias: [
+          {
+            personaId: "m1",
+            persona: "Dr. Prueba Uno",
+            desde: "2026-11-30",
+            hasta: "2026-12-04",
+            motivo: "Vacaciones",
+          },
+        ],
       }),
     );
     expect(celda.asignado?.cirujanoId).toBe("m1");
@@ -208,7 +244,15 @@ describe("calcularCelda", () => {
       "q1",
       MATUTINO,
       entrada([cirugia({ fecha: "2026-12-04" }), cirugia({ fecha: "2026-12-04" })], {
-        ausencias: [{ personaId: "m1", persona: "Dr. Prueba Uno", desde: "2026-12-04", hasta: "2026-12-04", motivo: "Permiso" }],
+        ausencias: [
+          {
+            personaId: "m1",
+            persona: "Dr. Prueba Uno",
+            desde: "2026-12-04",
+            hasta: "2026-12-04",
+            motivo: "Permiso",
+          },
+        ],
       }),
     );
     expect(celda.ausentes).toHaveLength(1);
@@ -216,10 +260,21 @@ describe("calcularCelda", () => {
   });
 
   it("la ausencia es inclusiva en sus dos extremos y no toca días fuera", () => {
-    const ausencias = [{ personaId: "m1", persona: "Dr. Prueba Uno", desde: "2026-12-02", hasta: "2026-12-03", motivo: "Permiso" }];
+    const ausencias = [
+      {
+        personaId: "m1",
+        persona: "Dr. Prueba Uno",
+        desde: "2026-12-02",
+        hasta: "2026-12-03",
+        motivo: "Permiso",
+      },
+    ];
     const en = (fecha: string) =>
-      calcularCelda(fecha, "q1", MATUTINO, entrada([cirugia({ fecha })], { ausencias })).ausentes.length;
-    expect([en("2026-12-01"), en("2026-12-02"), en("2026-12-03"), en("2026-12-04")]).toEqual([0, 1, 1, 0]);
+      calcularCelda(fecha, "q1", MATUTINO, entrada([cirugia({ fecha })], { ausencias })).ausentes
+        .length;
+    expect([en("2026-12-01"), en("2026-12-02"), en("2026-12-03"), en("2026-12-04")]).toEqual([
+      0, 1, 1, 0,
+    ]);
   });
 });
 

@@ -1,3 +1,5 @@
+import type { Tono } from "@/componentes/ui";
+
 import type { EstadoCirugia, EventoCalendario, TipoEvento } from "./tipos";
 
 /** Nombre del ícono; los dibuja `iconos.tsx`. */
@@ -22,6 +24,8 @@ export interface Apariencia {
   etiquetaEstado: string;
   /** El estado pide atención (se pinta con el tono de aviso). */
   atencion: boolean;
+  /** Tono de la `Insignia` del sistema de diseño para el estado. */
+  tono: Tono;
 }
 
 export const ETIQUETA_TIPO: Record<TipoEvento, string> = {
@@ -46,13 +50,28 @@ const MOTIVO: Record<string, string> = {
 
 const ESTADO_CIRUGIA: Record<
   EstadoCirugia,
-  Pick<Apariencia, "iconoEstado" | "etiquetaEstado" | "atencion">
+  Pick<Apariencia, "iconoEstado" | "etiquetaEstado" | "atencion" | "tono">
 > = {
-  programada: { iconoEstado: null, etiquetaEstado: "Programada", atencion: false },
-  lista: { iconoEstado: "check", etiquetaEstado: "Lista: material confirmado", atencion: false },
-  falta_material: { iconoEstado: "alerta", etiquetaEstado: "Falta confirmar material", atencion: true },
-  realizada: { iconoEstado: "doble-check", etiquetaEstado: "Realizada", atencion: false },
-  suspendida: { iconoEstado: "cruz", etiquetaEstado: "Suspendida", atencion: true },
+  programada: { iconoEstado: null, etiquetaEstado: "Programada", atencion: false, tono: "neutro" },
+  lista: {
+    iconoEstado: "check",
+    etiquetaEstado: "Lista: material confirmado",
+    atencion: false,
+    tono: "verde",
+  },
+  falta_material: {
+    iconoEstado: "alerta",
+    etiquetaEstado: "Falta confirmar material",
+    atencion: true,
+    tono: "rojo",
+  },
+  realizada: {
+    iconoEstado: "doble-check",
+    etiquetaEstado: "Realizada",
+    atencion: false,
+    tono: "verde",
+  },
+  suspendida: { iconoEstado: "cruz", etiquetaEstado: "Suspendida", atencion: true, tono: "gris" },
 };
 
 export function aparienciaDeEvento(evento: EventoCalendario): Apariencia {
@@ -70,20 +89,43 @@ export function aparienciaDeEvento(evento: EventoCalendario): Apariencia {
             iconoEstado: "persona",
             etiquetaEstado: `${motivo}, cubre ${evento.suplente ?? "suplente"}`,
             atencion: false,
+            tono: "gris",
           }
-        : { clases: base, icono, iconoEstado: "alerta", etiquetaEstado: `${motivo}, sin suplente`, atencion: true };
+        : {
+            clases: base,
+            icono,
+            iconoEstado: "alerta",
+            etiquetaEstado: `${motivo}, sin suplente`,
+            atencion: true,
+            tono: "amarillo",
+          };
     }
     case "evento_servicio":
       return evento.estado === "confirmado"
-        ? { clases: base, icono, iconoEstado: null, etiquetaEstado: "Confirmado", atencion: false }
-        : { clases: base, icono, iconoEstado: "interrogacion", etiquetaEstado: "Por confirmar", atencion: false };
+        ? {
+            clases: base,
+            icono,
+            iconoEstado: null,
+            etiquetaEstado: "Confirmado",
+            atencion: false,
+            tono: "neutro",
+          }
+        : {
+            clases: base,
+            icono,
+            iconoEstado: "interrogacion",
+            etiquetaEstado: "Por confirmar",
+            atencion: false,
+            tono: "amarillo",
+          };
   }
 }
 
 /** Solo se arrastra lo que todavía puede cambiar de fecha. */
 export function esMovible(evento: EventoCalendario): boolean {
   if (evento.movible !== undefined) return evento.movible;
-  if (evento.tipo === "cirugia") return evento.estado !== "realizada" && evento.estado !== "suspendida";
+  if (evento.tipo === "cirugia")
+    return evento.estado !== "realizada" && evento.estado !== "suspendida";
   return false;
 }
 

@@ -45,8 +45,12 @@ describe("hora de pared de Mérida", () => {
   });
 
   it("la hora de pared vuelve al mismo instante", () => {
-    expect(instanteDesdeParedMerida("2026-12-01T08:00:00").toISOString()).toBe("2026-12-01T14:00:00.000Z");
-    expect(instanteDesdeParedMerida("2026-12-01T20:15").toISOString()).toBe("2026-12-02T02:15:00.000Z");
+    expect(instanteDesdeParedMerida("2026-12-01T08:00:00").toISOString()).toBe(
+      "2026-12-01T14:00:00.000Z",
+    );
+    expect(instanteDesdeParedMerida("2026-12-01T20:15").toISOString()).toBe(
+      "2026-12-02T02:15:00.000Z",
+    );
     expect(instanteDesdeParedMerida("2026-12-01").toISOString()).toBe("2026-12-01T06:00:00.000Z");
     const i = new Date("2027-01-01T05:59:00Z");
     expect(instanteDesdeParedMerida(paredMerida(i)).getTime()).toBe(i.getTime());

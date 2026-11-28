@@ -37,7 +37,11 @@ const servicio: EventoServicio = {
 
 describe("aparienciaDeEvento", () => {
   it("clases por tipo y por estado", () => {
-    expect(aparienciaDeEvento(cirugia).clases).toEqual(["cal-ev", "cal-ev--cirugia", "cal-ev--programada"]);
+    expect(aparienciaDeEvento(cirugia).clases).toEqual([
+      "cal-ev",
+      "cal-ev--cirugia",
+      "cal-ev--programada",
+    ]);
     expect(aparienciaDeEvento(ausencia).clases).toContain("cal-ev--sin_suplente");
   });
 
@@ -51,10 +55,21 @@ describe("aparienciaDeEvento", () => {
   });
 
   it("ausencia sin suplente avisa; con suplente nombra a quien cubre", () => {
-    expect(aparienciaDeEvento(ausencia)).toMatchObject({ atencion: true, etiquetaEstado: "Vacaciones, sin suplente" });
+    expect(aparienciaDeEvento(ausencia)).toMatchObject({
+      atencion: true,
+      etiquetaEstado: "Vacaciones, sin suplente",
+    });
     expect(
-      aparienciaDeEvento({ ...ausencia, estado: "con_suplente", suplente: "Dra. Prueba Tres" }).etiquetaEstado,
+      aparienciaDeEvento({ ...ausencia, estado: "con_suplente", suplente: "Dra. Prueba Tres" })
+        .etiquetaEstado,
     ).toBe("Vacaciones, cubre Dra. Prueba Tres");
+  });
+
+  it("tono de insignia por estado", () => {
+    expect(aparienciaDeEvento({ ...cirugia, estado: "falta_material" }).tono).toBe("rojo");
+    expect(aparienciaDeEvento({ ...cirugia, estado: "lista" }).tono).toBe("verde");
+    expect(aparienciaDeEvento({ ...cirugia, estado: "suspendida" }).tono).toBe("gris");
+    expect(aparienciaDeEvento(ausencia).tono).toBe("amarillo");
   });
 
   it("evento tentativo lleva marca de pregunta", () => {
@@ -80,6 +95,8 @@ describe("esMovible", () => {
 describe("descripcionDeEvento", () => {
   it("incluye estado legible", () => {
     expect(descripcionDeEvento(cirugia)).toContain("Programada");
-    expect(descripcionDeEvento(ausencia)).toBe("Ausencia: Dr. Prueba Dos. Vacaciones, sin suplente.");
+    expect(descripcionDeEvento(ausencia)).toBe(
+      "Ausencia: Dr. Prueba Dos. Vacaciones, sin suplente.",
+    );
   });
 });

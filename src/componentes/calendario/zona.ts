@@ -31,7 +31,8 @@ export const ZONA_FULLCALENDAR = "UTC";
  */
 export function haciaCalendario(valor: string, todoElDia: boolean): string {
   if (todoElDia) {
-    if (!SOLO_FECHA.test(valor)) throw new Error(`Evento de todo el día sin fecha AAAA-MM-DD: "${valor}"`);
+    if (!SOLO_FECHA.test(valor))
+      throw new Error(`Evento de todo el día sin fecha AAAA-MM-DD: "${valor}"`);
     return valor;
   }
   if (!CON_ZONA.test(valor)) throw new Error(`Evento con hora sin zona horaria: "${valor}"`);

@@ -13,7 +13,8 @@
 
 import type { Complejidad } from "./tipos";
 
-export type EstadoCirugiaRejilla = "programada" | "lista" | "falta_material" | "realizada" | "suspendida";
+export type EstadoCirugiaRejilla =
+  "programada" | "lista" | "falta_material" | "realizada" | "suspendida";
 
 export interface TurnoQuirofano {
   clave: string;
@@ -76,7 +77,11 @@ export interface ReglasCupo {
   tiempoMuertoMin: number;
 }
 
-export const REGLAS_PREDETERMINADAS: ReglasCupo = { sinAviso: 2, maximoMenores: 3, tiempoMuertoMin: 45 };
+export const REGLAS_PREDETERMINADAS: ReglasCupo = {
+  sinAviso: 2,
+  maximoMenores: 3,
+  tiempoMuertoMin: 45,
+};
 
 export const TURNOS_PREDETERMINADOS: TurnoQuirofano[] = [
   { clave: "matutino", etiqueta: "Matutino", inicio: "08:00", fin: "14:00" },
@@ -84,7 +89,11 @@ export const TURNOS_PREDETERMINADOS: TurnoQuirofano[] = [
 ];
 
 /** Estimación cuando la cirugía no trae duración. Editable al integrar el catálogo. */
-export const DURACION_POR_COMPLEJIDAD: Record<Complejidad, number> = { menor: 60, mayor: 120, alta: 300 };
+export const DURACION_POR_COMPLEJIDAD: Record<Complejidad, number> = {
+  menor: 60,
+  mayor: 120,
+  alta: 300,
+};
 
 export type NivelCupo = "libre" | "disponible" | "completo" | "aviso" | "excedido";
 
@@ -166,7 +175,12 @@ export function diasDeSemana(fecha: string, cantidad = 5): string[] {
 
 /* ── Cupo ────────────────────────────────────────────────────────────────── */
 
-const CUENTAN: ReadonlySet<EstadoCirugiaRejilla> = new Set(["programada", "lista", "falta_material", "realizada"]);
+const CUENTAN: ReadonlySet<EstadoCirugiaRejilla> = new Set([
+  "programada",
+  "lista",
+  "falta_material",
+  "realizada",
+]);
 
 export function ordenar(cirugias: CirugiaRejilla[]): CirugiaRejilla[] {
   return [...cirugias].sort((a, b) => a.orden - b.orden || a.id.localeCompare(b.id));
@@ -210,7 +224,13 @@ export function evaluarCupo(
 
   const libres = hayAlta ? 0 : Math.max(0, reglas.sinAviso - n);
   const fuerte = avisos.some((a) => a.codigo !== "tercera_menor");
-  const nivel: NivelCupo = fuerte ? "excedido" : avisos.length > 0 ? "aviso" : libres === 0 ? "completo" : "disponible";
+  const nivel: NivelCupo = fuerte
+    ? "excedido"
+    : avisos.length > 0
+      ? "aviso"
+      : libres === 0
+        ? "completo"
+        : "disponible";
   return { nivel, libres, avisos };
 }
 
@@ -229,10 +249,18 @@ export function estimarHorario(
     reloj += c.duracionMin ?? DURACION_POR_COMPLEJIDAD[c.complejidad];
     fin = reloj;
   }
-  return { horas, fin: fin === null ? null : aHora(fin), excede: fin !== null && fin > aMinutos(turno.fin) };
+  return {
+    horas,
+    fin: fin === null ? null : aHora(fin),
+    excede: fin !== null && fin > aMinutos(turno.fin),
+  };
 }
 
-function ausenteEn(ausencias: AusenciaRejilla[], personaId: string, fecha: string): AusenciaRejilla | undefined {
+function ausenteEn(
+  ausencias: AusenciaRejilla[],
+  personaId: string,
+  fecha: string,
+): AusenciaRejilla | undefined {
   return ausencias.find((a) => a.personaId === personaId && a.desde <= fecha && fecha <= a.hasta);
 }
 
@@ -255,7 +283,9 @@ export function calcularCelda(
   const reglas = entrada.reglas ?? REGLAS_PREDETERMINADAS;
   const ausencias = entrada.ausencias ?? [];
   const delTurno = ordenar(
-    entrada.cirugias.filter((c) => c.fecha === fecha && c.quirofanoId === quirofanoId && c.turno === turno.clave),
+    entrada.cirugias.filter(
+      (c) => c.fecha === fecha && c.quirofanoId === quirofanoId && c.turno === turno.clave,
+    ),
   );
   const queCuentan = delTurno.filter((c) => CUENTAN.has(c.estado));
   const { nivel, libres, avisos } = evaluarCupo(
@@ -318,7 +348,8 @@ export function calcularOcupacion(entrada: EntradaOcupacion): Map<string, CeldaO
   const celdas = new Map<string, CeldaOcupacion>();
   for (const fecha of entrada.dias)
     for (const q of entrada.quirofanos)
-      for (const t of turnos) celdas.set(claveCelda(fecha, q.id, t.clave), calcularCelda(fecha, q.id, t, entrada));
+      for (const t of turnos)
+        celdas.set(claveCelda(fecha, q.id, t.clave), calcularCelda(fecha, q.id, t, entrada));
   return celdas;
 }
 

@@ -4,7 +4,16 @@ import "./calendario.css";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { Icono } from "./iconos";
+import {
+  Aviso,
+  Boton,
+  Icono as IconoUI,
+  Insignia,
+  Semaforo,
+  type EstadoSemaforo,
+  type Tono,
+} from "@/componentes/ui";
+
 import {
   calcularOcupacion,
   claveCelda,
@@ -66,7 +75,11 @@ const FORMATO_DIA_LARGO = new Intl.DateTimeFormat("es-MX", {
   month: "long",
   timeZone: "UTC",
 });
-const FORMATO_SEMANA_CORTO = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "UTC" });
+const FORMATO_SEMANA_CORTO = new Intl.DateTimeFormat("es-MX", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
 const FORMATO_DIA_SEMANA = new Intl.DateTimeFormat("es-MX", { weekday: "short", timeZone: "UTC" });
 const FORMATO_NUMERO = new Intl.DateTimeFormat("es-MX", { day: "numeric", timeZone: "UTC" });
 
@@ -74,20 +87,20 @@ const aFecha = (f: string) => new Date(`${f}T00:00:00Z`);
 const capitalizar = (s: string) => s.charAt(0).toLocaleUpperCase("es-MX") + s.slice(1);
 const sinPunto = (s: string) => s.replace(".", "");
 
-const ETIQUETA_NIVEL: Record<NivelCupo, string> = {
-  libre: "Libre",
-  disponible: "Con lugar",
-  completo: "Completo",
-  aviso: "Aviso",
-  excedido: "Sobrecupo",
+const SEMAFORO_NIVEL: Record<NivelCupo, { estado: EstadoSemaforo; etiqueta: string }> = {
+  libre: { estado: "verde", etiqueta: "Libre" },
+  disponible: { estado: "verde", etiqueta: "Con lugar" },
+  completo: { estado: "gris", etiqueta: "Completo" },
+  aviso: { estado: "amarillo", etiqueta: "Aviso" },
+  excedido: { estado: "rojo", etiqueta: "Sobrecupo" },
 };
 
-const ETIQUETA_ESTADO: Record<CirugiaRejilla["estado"], string> = {
-  programada: "Programada",
-  lista: "Lista",
-  falta_material: "Falta material",
-  realizada: "Realizada",
-  suspendida: "Suspendida",
+const ESTADO_CIRUGIA: Record<CirugiaRejilla["estado"], { etiqueta: string; tono: Tono }> = {
+  programada: { etiqueta: "Programada", tono: "neutro" },
+  lista: { etiqueta: "Lista", tono: "verde" },
+  falta_material: { etiqueta: "Falta material", tono: "rojo" },
+  realizada: { etiqueta: "Realizada", tono: "verde" },
+  suspendida: { etiqueta: "Suspendida", tono: "gris" },
 };
 
 function lugares(n: number) {
@@ -99,6 +112,10 @@ function IndicadorCupo({ celda, reglas }: { celda: CeldaOcupacion; reglas: Regla
   const llenoPorAlta = celda.libres === 0 && celda.ocupadas < reglas.sinAviso;
   return (
     <div className={`cal-cupo cal-cupo--${celda.nivel}`}>
+      <Semaforo
+        estado={SEMAFORO_NIVEL[celda.nivel].estado}
+        etiqueta={SEMAFORO_NIVEL[celda.nivel].etiqueta}
+      />
       <span className="cal-cupo-marcas" aria-hidden="true">
         {Array.from({ length: marcas }, (_, i) => (
           <span
@@ -113,11 +130,8 @@ function IndicadorCupo({ celda, reglas }: { celda: CeldaOcupacion; reglas: Regla
           />
         ))}
       </span>
-      <span className="cal-cupo-texto">
-        {ETIQUETA_NIVEL[celda.nivel]}
-        <span className="cal-solo-lector">
-          : {celda.ocupadas} {celda.ocupadas === 1 ? "cirugía" : "cirugías"}, {lugares(celda.libres)}
-        </span>
+      <span className="cal-solo-lector">
+        {celda.ocupadas} {celda.ocupadas === 1 ? "cirugía" : "cirugías"}, {lugares(celda.libres)}.
       </span>
     </div>
   );
@@ -142,9 +156,15 @@ function FilaCirugia({
           {cirugia.cirujanoId !== asignadoId ? ` · ${cirugia.cirujano}` : ""}
         </span>
       </span>
-      <span className={`cal-cx-estado cal-cx-estado--${cirugia.estado}`}>
-        {cirugia.complejidad === "alta" ? "Alta · " : cirugia.complejidad === "menor" ? "Menor · " : ""}
-        {ETIQUETA_ESTADO[cirugia.estado]}
+      <span className="cal-cx-insignias">
+        {cirugia.complejidad !== "mayor" ? (
+          <Insignia tono={cirugia.complejidad === "alta" ? "acento" : "neutro"}>
+            {cirugia.complejidad === "alta" ? "Alta complejidad" : "Menor"}
+          </Insignia>
+        ) : null}
+        <Insignia tono={ESTADO_CIRUGIA[cirugia.estado].tono}>
+          {ESTADO_CIRUGIA[cirugia.estado].etiqueta}
+        </Insignia>
       </span>
     </>
   );
@@ -182,12 +202,14 @@ function Celda({
     <div className={`cal-celda cal-celda--${celda.nivel}${ausente ? " cal-celda--ausente" : ""}`}>
       <div className="cal-celda-cabeza">
         <IndicadorCupo celda={celda} reglas={reglas} />
-        {celda.asignado ? <span className="cal-celda-asignado">{celda.asignado.cirujano}</span> : null}
+        {celda.asignado ? (
+          <span className="cal-celda-asignado">{celda.asignado.cirujano}</span>
+        ) : null}
       </div>
 
       {celda.ausentes.map((a) => (
         <p key={a.personaId} className="cal-celda-ausente">
-          <Icono nombre="ausencia" />
+          <IconoUI nombre="persona" tamano={16} />
           <span>
             <strong>{a.persona}</strong> ausente · {a.motivo}
           </span>
@@ -197,7 +219,12 @@ function Celda({
       {celda.cirugias.length > 0 ? (
         <ol className="cal-celda-lista">
           {celda.cirugias.map((c) => (
-            <FilaCirugia key={c.id} cirugia={c} asignadoId={celda.asignado?.cirujanoId} alElegir={alElegirCirugia} />
+            <FilaCirugia
+              key={c.id}
+              cirugia={c}
+              asignadoId={celda.asignado?.cirujanoId}
+              alElegir={alElegirCirugia}
+            />
           ))}
         </ol>
       ) : null}
@@ -218,7 +245,7 @@ function Celda({
               })
             }
           >
-            <span aria-hidden="true">+</span> Lugar libre
+            <IconoUI nombre="mas" tamano={16} /> Lugar libre
             <span className="cal-solo-lector">, {etiquetaHueco}</span>
           </button>
         ) : (
@@ -229,14 +256,13 @@ function Celda({
       )}
 
       {celda.avisos.length > 0 ? (
-        <ul className="cal-celda-avisos">
-          {celda.avisos.map((a) => (
-            <li key={a.codigo}>
-              <Icono nombre="alerta" />
-              <span>{a.texto}</span>
-            </li>
-          ))}
-        </ul>
+        <Aviso tono={celda.nivel === "excedido" ? "error" : "atencion"} className="cal-celda-aviso">
+          <ul className="cal-celda-avisos">
+            {celda.avisos.map((a) => (
+              <li key={a.codigo}>{a.texto}</li>
+            ))}
+          </ul>
+        </Aviso>
       ) : null}
     </div>
   );
@@ -263,7 +289,8 @@ export function RejillaQuirofano({
 
   const dias = useMemo(() => diasDeSemana(semana, cantidadDias), [semana, cantidadDias]);
   const celdas = useMemo(
-    () => calcularOcupacion({ dias, quirofanos, turnos, cirugias, ausencias, asignaciones, reglas }),
+    () =>
+      calcularOcupacion({ dias, quirofanos, turnos, cirugias, ausencias, asignaciones, reglas }),
     [dias, quirofanos, turnos, cirugias, ausencias, asignaciones, reglas],
   );
   const resumen = useMemo(() => resumir(celdas.values()), [celdas]);
@@ -324,41 +351,44 @@ export function RejillaQuirofano({
     botones[Math.max(0, Math.min(dias.length - 1, nuevo))]?.focus();
   };
 
-  const celda = (fecha: string, q: Quirofano, t: TurnoQuirofano) => celdas.get(claveCelda(fecha, q.id, t.clave))!;
+  const celda = (fecha: string, q: Quirofano, t: TurnoQuirofano) =>
+    celdas.get(claveCelda(fecha, q.id, t.clave))!;
   const etiquetaHueco = (fecha: string, q: Quirofano, t: TurnoQuirofano) =>
     `${q.nombre}, turno ${t.etiqueta.toLocaleLowerCase("es-MX")}, ${FORMATO_DIA_LARGO.format(aFecha(fecha))}`;
 
   const rango = `${FORMATO_SEMANA_CORTO.format(aFecha(dias[0]))} – ${FORMATO_SEMANA_CORTO.format(aFecha(dias[dias.length - 1]))}`;
 
   return (
-    <section className="cal-raiz cal-rejilla" aria-labelledby={idTitulo} data-hoy={hoy ?? undefined}>
+    <section
+      className="cal-raiz cal-rejilla"
+      aria-labelledby={idTitulo}
+      data-hoy={hoy ?? undefined}
+    >
       <div className="cal-barra">
         <div className="cal-navegacion">
           {alCambiarSemana ? (
-            <button
-              type="button"
-              className="cal-boton cal-boton--icono"
+            <Boton
+              variante="secundario"
+              tamano="compacto"
+              icono="flecha-izquierda"
               aria-label="Semana anterior"
               onClick={() => {
                 setDiaActivo(null);
                 alCambiarSemana(sumarDias(dias[0], -7));
               }}
-            >
-              <span aria-hidden="true">‹</span>
-            </button>
+            />
           ) : null}
           {alCambiarSemana ? (
-            <button
-              type="button"
-              className="cal-boton cal-boton--icono"
+            <Boton
+              variante="secundario"
+              tamano="compacto"
+              icono="flecha-derecha"
               aria-label="Semana siguiente"
               onClick={() => {
                 setDiaActivo(null);
                 alCambiarSemana(sumarDias(dias[0], 7));
               }}
-            >
-              <span aria-hidden="true">›</span>
-            </button>
+            />
           ) : null}
           <h2 className="cal-titulo" id={idTitulo}>
             {etiqueta}
@@ -367,11 +397,13 @@ export function RejillaQuirofano({
         </div>
         <p className="cal-resumen" aria-live="polite">
           <span>
-            <strong>{resumen.libres}</strong> {resumen.libres === 1 ? "lugar libre" : "lugares libres"}
+            <strong>{resumen.libres}</strong>{" "}
+            {resumen.libres === 1 ? "lugar libre" : "lugares libres"}
           </span>
           {resumen.conAviso > 0 ? (
             <span className="cal-resumen--aviso">
-              <strong>{resumen.conAviso}</strong> {resumen.conAviso === 1 ? "turno con aviso" : "turnos con aviso"}
+              <strong>{resumen.conAviso}</strong>{" "}
+              {resumen.conAviso === 1 ? "turno con aviso" : "turnos con aviso"}
             </span>
           ) : null}
           {resumen.conAusente > 0 ? (
@@ -394,8 +426,14 @@ export function RejillaQuirofano({
                 <span className="cal-solo-lector">Quirófano y turno</span>
               </th>
               {dias.map((d) => (
-                <th key={d} scope="col" className={d === hoy ? "cal-rejilla-dia cal-rejilla-dia--hoy" : "cal-rejilla-dia"}>
-                  <span className="cal-rejilla-dia-nombre">{capitalizar(sinPunto(FORMATO_DIA_SEMANA.format(aFecha(d))))}</span>
+                <th
+                  key={d}
+                  scope="col"
+                  className={d === hoy ? "cal-rejilla-dia cal-rejilla-dia--hoy" : "cal-rejilla-dia"}
+                >
+                  <span className="cal-rejilla-dia-nombre">
+                    {capitalizar(sinPunto(FORMATO_DIA_SEMANA.format(aFecha(d))))}
+                  </span>
                   <span className="cal-rejilla-dia-numero">{FORMATO_NUMERO.format(aFecha(d))}</span>
                   {d === hoy ? <span className="cal-solo-lector"> (hoy)</span> : null}
                 </th>
@@ -405,7 +443,12 @@ export function RejillaQuirofano({
           <tbody>
             {quirofanos.map((q) =>
               turnos.map((t, i) => (
-                <tr key={`${q.id}-${t.clave}`} className={i === 0 ? "cal-rejilla-fila cal-rejilla-fila--primera" : "cal-rejilla-fila"}>
+                <tr
+                  key={`${q.id}-${t.clave}`}
+                  className={
+                    i === 0 ? "cal-rejilla-fila cal-rejilla-fila--primera" : "cal-rejilla-fila"
+                  }
+                >
                   {i === 0 ? (
                     <th scope="rowgroup" rowSpan={turnos.length} className="cal-rejilla-quirofano">
                       {q.nombre}
@@ -416,7 +459,12 @@ export function RejillaQuirofano({
                     <span className="cal-rejilla-turno-hora">{t.inicio}</span>
                   </th>
                   {dias.map((d) => (
-                    <td key={d} className={d === hoy ? "cal-rejilla-td cal-rejilla-td--hoy" : "cal-rejilla-td"}>
+                    <td
+                      key={d}
+                      className={
+                        d === hoy ? "cal-rejilla-td cal-rejilla-td--hoy" : "cal-rejilla-td"
+                      }
+                    >
                       <Celda
                         celda={celda(d, q, t)}
                         reglas={reglas}
@@ -446,7 +494,9 @@ export function RejillaQuirofano({
               tabIndex={i === activo ? 0 : -1}
               onClick={() => irADia(i)}
             >
-              <span className="cal-pestana-nombre">{capitalizar(sinPunto(FORMATO_DIA_SEMANA.format(aFecha(d))))}</span>
+              <span className="cal-pestana-nombre">
+                {capitalizar(sinPunto(FORMATO_DIA_SEMANA.format(aFecha(d))))}
+              </span>
               <span className="cal-pestana-numero">{FORMATO_NUMERO.format(aFecha(d))}</span>
               <span className="cal-solo-lector">{d === hoy ? " (hoy)" : ""}</span>
             </button>
@@ -461,7 +511,9 @@ export function RejillaQuirofano({
               aria-hidden={i !== activo}
               inert={i !== activo}
             >
-              <h3 className="cal-pagina-titulo">{capitalizar(FORMATO_DIA_LARGO.format(aFecha(d)))}</h3>
+              <h3 className="cal-pagina-titulo">
+                {capitalizar(FORMATO_DIA_LARGO.format(aFecha(d)))}
+              </h3>
               {quirofanos.map((q) => (
                 <div key={q.id} className="cal-pagina-quirofano">
                   <h4 className="cal-pagina-quirofano-nombre">{q.nombre}</h4>
@@ -492,4 +544,3 @@ export function RejillaQuirofano({
     </section>
   );
 }
-

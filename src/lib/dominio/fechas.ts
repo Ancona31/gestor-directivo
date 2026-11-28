@@ -64,7 +64,8 @@ export function paredMerida(instante: Date): string {
  * corresponde.
  */
 export function instanteDesdeParedMerida(pared: string): Date {
-  const normal = pared.length === 10 ? `${pared}T00:00:00` : pared.length === 16 ? `${pared}:00` : pared;
+  const normal =
+    pared.length === 10 ? `${pared}T00:00:00` : pared.length === 16 ? `${pared}:00` : pared;
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(normal)) {
     throw new Error(`Hora de pared inválida: "${pared}"`);
   }

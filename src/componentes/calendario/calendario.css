@@ -1,69 +1,37 @@
 /*
  * Calendario y rejilla de quirófano (F0-17).
  *
- * TOKENS QUE SE ESPERAN DEL SISTEMA DE DISEÑO
- * Todo color, radio y tiempo se lee de estas variables; si no existen, cae al
- * respaldo indicado (claro / oscuro). Basta con que el sistema de diseño las
- * defina en :root para que el calendario las adopte sin tocar este archivo.
+ * Usa los tokens del sistema de diseño (src/app/globals.css) directamente;
+ * el tema claro/oscuro, el contraste alto y el movimiento reducido los
+ * resuelve el sistema. Aquí no hay valores de respaldo ni manejo de tema.
  *
- *   --color-fondo                 #ffffff / #000000
- *   --color-superficie            #ffffff / #1c1c1e   tarjetas, celdas
- *   --color-superficie-secundaria #f5f5f7 / #2c2c2e   controles, filas
- *   --color-texto                 #1d1d1f / #f5f5f7
- *   --color-texto-secundario      #6e6e73 / #98989d
- *   --color-borde                 rgba(0,0,0,.10) / rgba(255,255,255,.14)
- *   --color-borde-fuerte          rgba(0,0,0,.24) / rgba(255,255,255,.30)  huecos punteados
- *   --color-acento                #0066cc / #0a84ff
- *   --color-sobre-acento          #ffffff / #ffffff   texto sobre acento
- *   --color-foco                  #0066cc / #0a84ff   anillo de foco
- *   --color-exito                 #1f7a35 / #30d158
- *   --color-aviso                 #a35200 / #ff9f0a
- *   --color-peligro               #c4001a / #ff453a
- *   --color-evento-cirugia        #0066cc / #0a84ff
- *   --color-evento-ausencia       #8944ab / #bf5af2
- *   --color-evento-servicio       #0b7285 / #40c8e0
- *   --radio-sm                    6px
- *   --radio-md                    10px
- *   --duracion-rapida             160ms
- *   --curva-estandar              cubic-bezier(0.25, 0.1, 0.25, 1)
- *
- * Tema: sigue a `prefers-color-scheme`. Si el sistema de diseño fuerza tema
- * con `data-tema="claro"|"oscuro"` en <html>, también se respeta.
+ * VARIABLES LOCALES DERIVADAS (no existen como token; candidatas a subir al
+ * sistema si se aprueban):
+ *   --cal-ausencia / --cal-ausencia-suave   color de las ausencias (violeta)
+ *   --cal-servicio / --cal-servicio-suave   color de los eventos del servicio (verde azulado)
+ * Se derivan mezclando tokens existentes, así que cambian solas con el tema.
  */
 
 .cal-raiz {
-  --cal-fondo: var(--color-fondo, #ffffff);
-  --cal-superficie: var(--color-superficie, #ffffff);
-  --cal-superficie-2: var(--color-superficie-secundaria, #f5f5f7);
-  --cal-texto: var(--color-texto, #1d1d1f);
-  --cal-texto-2: var(--color-texto-secundario, #6e6e73);
-  --cal-borde: var(--color-borde, rgba(0, 0, 0, 0.1));
-  --cal-borde-fuerte: var(--color-borde-fuerte, rgba(0, 0, 0, 0.24));
-  --cal-acento: var(--color-acento, #0066cc);
-  --cal-sobre-acento: var(--color-sobre-acento, #ffffff);
-  --cal-foco: var(--color-foco, #0066cc);
-  --cal-exito: var(--color-exito, #1f7a35);
-  --cal-aviso: var(--color-aviso, #a35200);
-  --cal-peligro: var(--color-peligro, #c4001a);
-  --cal-cirugia: var(--color-evento-cirugia, #0066cc);
-  --cal-ausencia: var(--color-evento-ausencia, #8944ab);
-  --cal-servicio: var(--color-evento-servicio, #0b7285);
-  --cal-radio: var(--radio-md, 10px);
-  --cal-radio-sm: var(--radio-sm, 6px);
-  --cal-duracion: var(--duracion-rapida, 160ms);
-  --cal-curva: var(--curva-estandar, cubic-bezier(0.25, 0.1, 0.25, 1));
-  --cal-tinte: 13%;
+  --cal-ausencia: color-mix(in oklab, var(--color-acento) 45%, var(--color-rojo-texto));
+  --cal-ausencia-suave: color-mix(in oklab, var(--color-acento-suave) 50%, var(--color-rojo-suave));
+  --cal-servicio: color-mix(in oklab, var(--color-acento) 40%, var(--color-verde-texto));
+  --cal-servicio-suave: color-mix(
+    in oklab,
+    var(--color-acento-suave) 50%,
+    var(--color-verde-suave)
+  );
 
-  color: var(--cal-texto);
-  font-size: 0.9375rem;
-  line-height: 1.4;
+  /* Ancla de los textos solo-lector: sin esto escapan de los contenedores con
+     scroll y ensanchan la página. */
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   min-width: 0;
-  /* Ancla de los textos solo-lector (posición absoluta): sin esto escapan de
-     los contenedores con scroll y ensanchan la página. */
-  position: relative;
+  color: var(--color-texto);
+  font-size: var(--text-nota);
+  line-height: var(--text-nota--line-height);
 }
 
 .cal-lienzo,
@@ -72,46 +40,6 @@
 .cal-celda,
 .cal-ev-contenido {
   position: relative;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="claro"]) .cal-raiz {
-    --cal-fondo: var(--color-fondo, #000000);
-    --cal-superficie: var(--color-superficie, #1c1c1e);
-    --cal-superficie-2: var(--color-superficie-secundaria, #2c2c2e);
-    --cal-texto: var(--color-texto, #f5f5f7);
-    --cal-texto-2: var(--color-texto-secundario, #98989d);
-    --cal-borde: var(--color-borde, rgba(255, 255, 255, 0.14));
-    --cal-borde-fuerte: var(--color-borde-fuerte, rgba(255, 255, 255, 0.3));
-    --cal-acento: var(--color-acento, #0a84ff);
-    --cal-foco: var(--color-foco, #0a84ff);
-    --cal-exito: var(--color-exito, #30d158);
-    --cal-aviso: var(--color-aviso, #ff9f0a);
-    --cal-peligro: var(--color-peligro, #ff453a);
-    --cal-cirugia: var(--color-evento-cirugia, #0a84ff);
-    --cal-ausencia: var(--color-evento-ausencia, #bf5af2);
-    --cal-servicio: var(--color-evento-servicio, #40c8e0);
-    --cal-tinte: 24%;
-  }
-}
-
-:root[data-tema="oscuro"] .cal-raiz {
-  --cal-fondo: var(--color-fondo, #000000);
-  --cal-superficie: var(--color-superficie, #1c1c1e);
-  --cal-superficie-2: var(--color-superficie-secundaria, #2c2c2e);
-  --cal-texto: var(--color-texto, #f5f5f7);
-  --cal-texto-2: var(--color-texto-secundario, #98989d);
-  --cal-borde: var(--color-borde, rgba(255, 255, 255, 0.14));
-  --cal-borde-fuerte: var(--color-borde-fuerte, rgba(255, 255, 255, 0.3));
-  --cal-acento: var(--color-acento, #0a84ff);
-  --cal-foco: var(--color-foco, #0a84ff);
-  --cal-exito: var(--color-exito, #30d158);
-  --cal-aviso: var(--color-aviso, #ff9f0a);
-  --cal-peligro: var(--color-peligro, #ff453a);
-  --cal-cirugia: var(--color-evento-cirugia, #0a84ff);
-  --cal-ausencia: var(--color-evento-ausencia, #bf5af2);
-  --cal-servicio: var(--color-evento-servicio, #40c8e0);
-  --cal-tinte: 24%;
 }
 
 /* ── Utilidades ────────────────────────────────────────────────────────── */
@@ -134,18 +62,21 @@
   height: 1em;
 }
 
-.cal-raiz :focus-visible {
-  outline: 2px solid var(--cal-foco);
-  outline-offset: 2px;
-  border-radius: var(--cal-radio-sm);
-}
-
 .cal-raiz button {
   font: inherit;
   color: inherit;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+}
+
+/* Presión: respuesta inmediata al tocar (solo si se permite movimiento). */
+@media (prefers-reduced-motion: no-preference) {
+  .cal-segmento:active,
+  .cal-capa:active,
+  .cal-pestana:active,
+  .cal-hueco:active,
+  .cal-cx:active {
+    transform: scale(0.97);
+  }
 }
 
 /* ── Barra superior ────────────────────────────────────────────────────── */
@@ -161,16 +92,16 @@
 .cal-navegacion {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.375rem;
   min-width: 0;
 }
 
 .cal-titulo {
   margin: 0 0 0 0.5rem;
-  font-size: 1.25rem;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
+  font-size: var(--text-titulo);
+  font-weight: var(--text-titulo--font-weight);
+  letter-spacing: var(--text-titulo--letter-spacing);
+  line-height: var(--text-titulo--line-height);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -182,74 +113,37 @@
 
 .cal-titulo-rango {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--text-mini);
   font-weight: 400;
   letter-spacing: 0;
-  color: var(--cal-texto-2);
-}
-
-.cal-boton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.25rem;
-  min-width: 2.25rem;
-  padding: 0 0.75rem;
-  border: 1px solid var(--cal-borde);
-  border-radius: 999px;
-  background: var(--cal-superficie);
-  font-weight: 500;
-  transition:
-    transform 100ms ease-out,
-    background-color var(--cal-duracion) var(--cal-curva);
-}
-
-.cal-boton--icono {
-  padding: 0;
-  font-size: 1.375rem;
-  line-height: 1;
-}
-
-.cal-boton:hover {
-  background: var(--cal-superficie-2);
-}
-
-.cal-boton:active,
-.cal-segmento:active,
-.cal-capa:active,
-.cal-pestana:active,
-.cal-hueco:active,
-.cal-cx:active {
-  transform: scale(0.97);
+  color: var(--color-texto-secundario);
 }
 
 .cal-segmentado {
   display: inline-flex;
   padding: 2px;
   border-radius: 999px;
-  background: var(--cal-superficie-2);
+  background: var(--color-superficie-presionada);
 }
 
 .cal-segmento {
-  min-height: 2rem;
-  padding: 0 0.875rem;
+  min-height: calc(var(--spacing-toque) - 4px);
+  padding: 0 1rem;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--cal-texto-2);
-  font-weight: 500;
+  color: var(--color-texto-secundario);
+  font-weight: 600;
   transition:
-    transform 100ms ease-out,
-    background-color var(--cal-duracion) var(--cal-curva),
-    color var(--cal-duracion) var(--cal-curva);
+    transform var(--duracion-instante) var(--ease-salida),
+    background-color var(--duracion-rapida) var(--ease-salida),
+    color var(--duracion-rapida) var(--ease-salida);
 }
 
 .cal-segmento[aria-pressed="true"] {
-  background: var(--cal-superficie);
-  color: var(--cal-texto);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.12),
-    0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  box-shadow: var(--shadow-sutil);
 }
 
 /* ── Capas ─────────────────────────────────────────────────────────────── */
@@ -261,39 +155,42 @@
 }
 
 .cal-capa {
-  --cal-capa-color: var(--cal-cirugia);
+  --cal-capa-color: var(--color-acento);
+  --cal-capa-suave: var(--color-acento-suave);
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  min-height: 2rem;
-  padding: 0 0.75rem;
-  border: 1px solid var(--cal-borde);
+  min-height: var(--spacing-toque);
+  padding: 0 0.875rem;
+  border: 1px solid var(--color-borde);
   border-radius: 999px;
   background: transparent;
-  color: var(--cal-texto-2);
-  font-size: 0.875rem;
+  color: var(--color-texto-secundario);
+  font-weight: 600;
   transition:
-    transform 100ms ease-out,
-    background-color var(--cal-duracion) var(--cal-curva),
-    border-color var(--cal-duracion) var(--cal-curva);
+    transform var(--duracion-instante) var(--ease-salida),
+    background-color var(--duracion-rapida) var(--ease-salida),
+    border-color var(--duracion-rapida) var(--ease-salida);
 }
 
 .cal-capa--ausencia {
   --cal-capa-color: var(--cal-ausencia);
+  --cal-capa-suave: var(--cal-ausencia-suave);
 }
 
 .cal-capa--evento_servicio {
   --cal-capa-color: var(--cal-servicio);
+  --cal-capa-suave: var(--cal-servicio-suave);
 }
 
 .cal-capa .cal-icono {
-  color: var(--cal-texto-2);
+  color: var(--color-texto-secundario);
 }
 
 .cal-capa[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--cal-capa-color) 45%, transparent);
-  background: color-mix(in srgb, var(--cal-capa-color) var(--cal-tinte), transparent);
-  color: var(--cal-texto);
+  border-color: color-mix(in oklab, var(--cal-capa-color) 40%, transparent);
+  background: var(--cal-capa-suave);
+  color: var(--color-texto);
 }
 
 .cal-capa[aria-pressed="true"] .cal-icono {
@@ -302,47 +199,45 @@
 
 .cal-capa[aria-pressed="false"] > span:not(.cal-capa-conteo) {
   text-decoration: line-through;
-  text-decoration-color: var(--cal-texto-2);
 }
 
 .cal-capa-conteo {
   font-variant-numeric: tabular-nums;
-  color: var(--cal-texto-2);
-  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--color-texto-secundario);
 }
 
 /* ── Lienzo de FullCalendar ────────────────────────────────────────────── */
 
 .cal-lienzo {
   min-width: 0;
-  border: 1px solid var(--cal-borde);
-  border-radius: var(--cal-radio);
-  background: var(--cal-superficie);
+  border-radius: var(--radius-lg);
+  background: var(--color-superficie);
+  box-shadow: var(--shadow-tarjeta);
   overflow: hidden;
 }
 
 .cal-esqueleto {
   height: 32rem;
-  background: var(--cal-superficie-2);
+  background: var(--color-superficie-hundida);
 }
 
 .cal-raiz .fc {
-  --fc-border-color: var(--cal-borde);
-  --fc-page-bg-color: var(--cal-superficie);
-  --fc-neutral-bg-color: var(--cal-superficie-2);
-  --fc-neutral-text-color: var(--cal-texto-2);
-  --fc-today-bg-color: color-mix(in srgb, var(--cal-acento) 7%, transparent);
-  --fc-now-indicator-color: var(--cal-peligro);
-  --fc-list-event-hover-bg-color: var(--cal-superficie-2);
+  --fc-border-color: var(--color-borde);
+  --fc-page-bg-color: var(--color-superficie);
+  --fc-neutral-bg-color: var(--color-superficie-hundida);
+  --fc-neutral-text-color: var(--color-texto-secundario);
+  --fc-today-bg-color: color-mix(in oklab, var(--color-acento-suave) 55%, transparent);
+  --fc-now-indicator-color: var(--color-rojo);
+  --fc-list-event-hover-bg-color: var(--color-superficie-hundida);
   --fc-event-bg-color: transparent;
   --fc-event-border-color: transparent;
-  --fc-event-text-color: var(--cal-texto);
-  --fc-highlight-color: color-mix(in srgb, var(--cal-acento) 14%, transparent);
-  --fc-small-font-size: 0.8125rem;
-  font-size: 0.875rem;
+  --fc-event-text-color: var(--color-texto);
+  --fc-highlight-color: var(--color-acento-suave);
+  --fc-small-font-size: var(--text-mini);
+  font-size: var(--text-nota);
 }
 
-/* El borde exterior lo pone `.cal-lienzo`. */
 .cal-raiz .fc .fc-scrollgrid,
 .cal-raiz .fc .fc-list {
   border: 0;
@@ -357,28 +252,28 @@
 .cal-raiz .fc .fc-daygrid-day-number,
 .cal-raiz .fc .fc-list-day-text,
 .cal-raiz .fc .fc-list-day-side-text {
-  color: var(--cal-texto);
+  color: var(--color-texto);
   text-decoration: none;
 }
 
 .cal-raiz .fc .fc-col-header-cell-cushion {
   padding: 0.5rem 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--text-mini);
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: var(--cal-texto-2);
+  color: var(--color-texto-secundario);
 }
 
 .cal-raiz .fc .fc-day-today .fc-col-header-cell-cushion,
 .cal-raiz .fc .fc-day-today .fc-daygrid-day-number {
-  color: var(--cal-acento);
+  color: var(--color-acento);
 }
 
 .cal-raiz .fc .fc-timegrid-slot-label-cushion,
 .cal-raiz .fc .fc-timegrid-axis-cushion {
-  font-size: 0.75rem;
-  color: var(--cal-texto-2);
+  font-size: var(--text-mini);
+  color: var(--color-texto-secundario);
   font-variant-numeric: tabular-nums;
 }
 
@@ -396,7 +291,7 @@
 }
 
 .cal-raiz .fc .fc-day-other .fc-daygrid-day-top {
-  opacity: 0.45;
+  opacity: 0.5;
 }
 
 .cal-raiz .fc a.fc-daygrid-day-number:hover,
@@ -405,8 +300,8 @@
 }
 
 .cal-raiz .fc .fc-list-day-cushion {
-  background: var(--cal-superficie-2);
-  padding: 0.5rem 0.875rem;
+  background: var(--color-superficie-hundida);
+  padding: 0.5rem 1rem;
 }
 
 .cal-raiz .fc .fc-list-day-text::first-letter {
@@ -414,77 +309,84 @@
 }
 
 .cal-raiz .fc .fc-list-event td {
-  padding: 0.625rem 0.875rem;
+  padding: 0.75rem 1rem;
   vertical-align: top;
 }
 
 .cal-raiz .fc .fc-list-event-time {
-  color: var(--cal-texto-2);
+  color: var(--color-texto-secundario);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .cal-raiz .fc .fc-list-empty {
-  background: var(--cal-superficie);
-  color: var(--cal-texto-2);
+  background: var(--color-superficie);
+  color: var(--color-texto-secundario);
 }
 
 .cal-raiz .fc .fc-more-link {
-  color: var(--cal-acento);
-  font-weight: 500;
+  color: var(--color-acento);
+  font-weight: 600;
 }
 
 .cal-raiz .fc .fc-popover {
-  background: var(--cal-superficie);
-  border-color: var(--cal-borde);
-  border-radius: var(--cal-radio);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  background: var(--color-superficie-elevada);
+  border: 0;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-flotante);
   overflow: hidden;
 }
 
 .cal-raiz .fc .fc-popover-header {
-  background: var(--cal-superficie-2);
-  color: var(--cal-texto);
+  background: var(--color-superficie-hundida);
+  color: var(--color-texto);
+  font-weight: 600;
 }
 
 /* ── Eventos ───────────────────────────────────────────────────────────── */
 
 .cal-ev {
-  --cal-ev-color: var(--cal-cirugia);
+  --cal-ev-color: var(--color-acento);
+  --cal-ev-suave: var(--color-acento-suave);
 }
 
 .cal-ev--ausencia {
   --cal-ev-color: var(--cal-ausencia);
+  --cal-ev-suave: var(--cal-ausencia-suave);
 }
 
 .cal-ev--evento_servicio {
   --cal-ev-color: var(--cal-servicio);
+  --cal-ev-suave: var(--cal-servicio-suave);
 }
 
 .cal-ev--falta_material {
-  --cal-ev-color: var(--cal-peligro);
+  --cal-ev-color: var(--color-rojo-texto);
+  --cal-ev-suave: var(--color-rojo-suave);
 }
 
 .cal-ev--sin_suplente {
-  --cal-ev-color: var(--cal-aviso);
+  --cal-ev-color: var(--color-amarillo-texto);
+  --cal-ev-suave: var(--color-amarillo-suave);
 }
 
 .cal-ev--suspendida {
-  --cal-ev-color: var(--cal-texto-2);
+  --cal-ev-color: var(--color-texto-secundario);
+  --cal-ev-suave: var(--color-gris-suave);
 }
 
 .cal-raiz .fc .fc-event.cal-ev:not(.fc-list-event) {
   border: 0;
   border-left: 3px solid var(--cal-ev-color);
-  border-radius: var(--cal-radio-sm);
-  background: color-mix(in srgb, var(--cal-ev-color) var(--cal-tinte), var(--cal-superficie));
-  color: var(--cal-texto);
+  border-radius: 6px;
+  background: var(--cal-ev-suave);
+  color: var(--color-texto);
   box-shadow: none;
 }
 
 .cal-raiz .fc .fc-event.cal-ev:focus-visible {
-  outline: 2px solid var(--cal-foco);
-  outline-offset: -2px;
+  outline: 3px solid var(--color-foco);
+  outline-offset: -3px;
 }
 
 .cal-raiz .fc .fc-event.cal-ev:focus::after {
@@ -494,8 +396,8 @@
 .cal-raiz .fc .fc-event.cal-ev--ausencia:not(.fc-list-event) {
   background: repeating-linear-gradient(
     -45deg,
-    color-mix(in srgb, var(--cal-ev-color) var(--cal-tinte), var(--cal-superficie)) 0 6px,
-    color-mix(in srgb, var(--cal-ev-color) calc(var(--cal-tinte) * 0.55), var(--cal-superficie)) 6px 12px
+    var(--cal-ev-suave) 0 6px,
+    color-mix(in oklab, var(--cal-ev-suave) 45%, var(--color-superficie)) 6px 12px
   );
 }
 
@@ -504,13 +406,11 @@
 }
 
 .cal-raiz .fc .fc-event.cal-ev--suspendida:not(.fc-list-event) {
-  background: var(--cal-superficie-2);
-  border-left-color: var(--cal-texto-2);
-  color: var(--cal-texto-2);
+  color: var(--color-texto-secundario);
 }
 
 .cal-raiz .fc .fc-event.cal-ev--realizada:not(.fc-list-event) {
-  background: color-mix(in srgb, var(--cal-ev-color) 6%, var(--cal-superficie));
+  background: color-mix(in oklab, var(--cal-ev-suave) 50%, var(--color-superficie));
 }
 
 .cal-ev--suspendida .cal-ev-titulo {
@@ -523,8 +423,8 @@
   gap: 0.3rem;
   min-width: 0;
   padding: 0.125rem 0.25rem;
-  font-size: 0.8125rem;
-  line-height: 1.25;
+  font-size: var(--text-mini);
+  line-height: 1.3;
   overflow: hidden;
 }
 
@@ -536,7 +436,7 @@
 .cal-ev-hora {
   flex: none;
   font-variant-numeric: tabular-nums;
-  color: var(--cal-texto-2);
+  color: var(--color-texto-secundario);
 }
 
 .cal-ev-texto {
@@ -547,14 +447,14 @@
 }
 
 .cal-ev-titulo {
-  font-weight: 500;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .cal-ev-detalle {
-  color: var(--cal-texto-2);
+  color: var(--color-texto-secundario);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -566,34 +466,20 @@
 
 .cal-ev--lista .cal-ev-estado,
 .cal-ev--realizada .cal-ev-estado {
-  color: var(--cal-exito);
+  color: var(--color-verde-texto);
 }
 
 .cal-ev--con_suplente .cal-ev-estado,
-.cal-ev--tentativo .cal-ev-estado,
-.cal-ev--suspendida .cal-ev-estado,
-.cal-ev--suspendida .cal-ev-icono {
-  color: var(--cal-texto-2);
+.cal-ev--tentativo .cal-ev-estado {
+  color: var(--color-texto-secundario);
 }
 
-.cal-ev-etiqueta {
+.cal-ev-insignia {
   flex: none;
   margin-left: auto;
-  padding: 0.0625rem 0.5rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--cal-ev-color) var(--cal-tinte), transparent);
-  font-size: 0.75rem;
-  white-space: nowrap;
 }
 
-.cal-ev--suspendida .cal-ev-etiqueta,
-.cal-ev--realizada .cal-ev-etiqueta,
-.cal-ev--con_suplente .cal-ev-etiqueta {
-  background: var(--cal-superficie-2);
-  color: var(--cal-texto-2);
-}
-
-/* En la rejilla de horas el texto puede ocupar varias líneas. */
+/* En la rejilla de horas: hora e ícono arriba; el nombre en su propia línea. */
 .cal-raiz .fc-timegrid-event .cal-ev-titulo {
   white-space: normal;
 }
@@ -603,7 +489,6 @@
   height: 100%;
 }
 
-/* Hora e ícono arriba; el nombre ocupa su propia línea completa. */
 .cal-raiz .fc-timegrid-event .cal-ev-texto {
   order: 3;
   flex-basis: 100%;
@@ -619,9 +504,16 @@
 }
 
 .cal-raiz .fc-list-event .cal-ev-contenido {
-  font-size: 0.875rem;
+  font-size: var(--text-nota);
+  line-height: var(--text-nota--line-height);
+  align-items: center;
   padding: 0;
   gap: 0.5rem;
+}
+
+.cal-raiz .fc-list-event .cal-ev-icono {
+  align-self: flex-start;
+  margin-top: 0.2em;
 }
 
 .cal-raiz .fc-list-event .cal-ev-titulo {
@@ -629,30 +521,28 @@
 }
 
 .cal-raiz .fc-list-event .cal-ev-detalle {
-  font-size: 0.8125rem;
+  font-size: var(--text-mini);
   overflow-wrap: anywhere;
 }
 
+.cal-raiz .fc .fc-list-event:focus-visible td {
+  background: var(--color-superficie-hundida);
+}
+
+/* Agenda en el teléfono: hora angosta, sin punto ni insignia (queda el ícono de estado). */
 .cal-raiz[data-movil] .fc .fc-list-event td {
-  padding: 0.5rem 0.5rem;
+  padding: 0.625rem 0.5rem;
 }
 
 .cal-raiz[data-movil] .fc .fc-list-event-time {
   width: 1%;
-  font-size: 0.75rem;
+  font-size: var(--text-mini);
   white-space: normal;
 }
 
-.cal-raiz[data-movil] .fc .fc-list-event-graphic {
+.cal-raiz[data-movil] .fc .fc-list-event-graphic,
+.cal-raiz[data-movil] .fc-list-event .cal-ev-insignia {
   display: none;
-}
-
-.cal-raiz[data-movil] .fc-list-event .cal-ev-etiqueta {
-  display: none;
-}
-
-.cal-raiz .fc .fc-list-event:focus-visible td {
-  background: var(--cal-superficie-2);
 }
 
 /* Mes en el teléfono: cada evento es solo su ícono de color. */
@@ -681,7 +571,6 @@
 
 .cal-raiz[data-movil] .fc .fc-daygrid-day-number {
   padding: 0.25rem;
-  font-size: 0.8125rem;
 }
 
 .cal-raiz[data-movil] .fc .fc-daygrid-day-top {
@@ -703,7 +592,6 @@
 
 .cal-raiz[data-movil] .fc .fc-timegrid-event .cal-ev-contenido {
   padding: 0.125rem;
-  font-size: 0.6875rem;
 }
 
 /* ── Rejilla de quirófano ──────────────────────────────────────────────── */
@@ -713,17 +601,16 @@
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
   margin: 0;
-  font-size: 0.875rem;
-  color: var(--cal-texto-2);
+  color: var(--color-texto-secundario);
 }
 
 .cal-resumen strong {
-  color: var(--cal-texto);
+  color: var(--color-texto);
   font-variant-numeric: tabular-nums;
 }
 
 .cal-resumen--aviso strong {
-  color: var(--cal-aviso);
+  color: var(--color-amarillo-texto);
 }
 
 .cal-resumen--ausente strong {
@@ -732,14 +619,14 @@
 
 .cal-rejilla-tabla-marco {
   overflow-x: auto;
-  border: 1px solid var(--cal-borde);
-  border-radius: var(--cal-radio);
-  background: var(--cal-superficie);
+  border-radius: var(--radius-lg);
+  background: var(--color-superficie);
+  box-shadow: var(--shadow-tarjeta);
 }
 
 .cal-rejilla-tabla {
   width: 100%;
-  min-width: 60rem;
+  min-width: 62rem;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -747,7 +634,7 @@
 
 .cal-rejilla-tabla th,
 .cal-rejilla-tabla td {
-  border-bottom: 1px solid var(--cal-borde);
+  border-bottom: 1px solid var(--color-borde);
   text-align: left;
 }
 
@@ -761,26 +648,26 @@
 
 .cal-rejilla-dia {
   padding: 0.625rem 0.75rem;
-  border-left: 1px solid var(--cal-borde);
+  border-left: 1px solid var(--color-borde);
   font-weight: 600;
 }
 
 .cal-rejilla-dia-nombre {
-  font-size: 0.75rem;
+  font-size: var(--text-mini);
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: var(--cal-texto-2);
+  color: var(--color-texto-secundario);
   margin-right: 0.375rem;
 }
 
 .cal-rejilla-dia-numero {
-  font-size: 1.125rem;
+  font-size: var(--text-subtitulo);
   font-variant-numeric: tabular-nums;
 }
 
 .cal-rejilla-dia--hoy .cal-rejilla-dia-nombre,
 .cal-rejilla-dia--hoy .cal-rejilla-dia-numero {
-  color: var(--cal-acento);
+  color: var(--color-acento);
 }
 
 .cal-rejilla-quirofano {
@@ -788,22 +675,21 @@
   padding: 0.75rem;
   vertical-align: top;
   font-weight: 600;
-  background: var(--cal-superficie-2);
+  background: var(--color-superficie-hundida);
 }
 
 .cal-rejilla-turno {
   padding: 0.75rem 0.5rem;
   vertical-align: top;
-  font-weight: 500;
-  font-size: 0.875rem;
-  border-left: 1px solid var(--cal-borde);
+  font-weight: 600;
+  border-left: 1px solid var(--color-borde);
 }
 
 .cal-rejilla-turno-hora {
   display: block;
   font-weight: 400;
-  font-size: 0.75rem;
-  color: var(--cal-texto-2);
+  font-size: var(--text-mini);
+  color: var(--color-texto-secundario);
   font-variant-numeric: tabular-nums;
 }
 
@@ -812,20 +698,19 @@
   margin-left: 0.25rem;
 }
 
-/* El turno vespertino de cada quirófano no lleva línea arriba fuerte; el
-   cambio de quirófano sí. */
+/* El cambio de quirófano lleva una línea más marcada que el cambio de turno. */
 .cal-rejilla-fila--primera:not(:first-child) > * {
-  border-top: 1px solid var(--cal-borde-fuerte);
+  border-top: 1px solid var(--color-borde-control);
 }
 
 .cal-rejilla-td {
   padding: 0.5rem;
   vertical-align: top;
-  border-left: 1px solid var(--cal-borde);
+  border-left: 1px solid var(--color-borde);
 }
 
 .cal-rejilla-td--hoy {
-  background: color-mix(in srgb, var(--cal-acento) 5%, transparent);
+  background: color-mix(in oklab, var(--color-acento-suave) 45%, transparent);
 }
 
 .cal-celda {
@@ -833,32 +718,32 @@
   flex-direction: column;
   gap: 0.375rem;
   min-height: 100%;
-  border-radius: var(--cal-radio-sm);
+  border-radius: var(--radius-sm);
 }
 
 .cal-celda--ausente {
   margin: -0.25rem;
   padding: 0.25rem;
-  outline: 1.5px solid color-mix(in srgb, var(--cal-aviso) 70%, transparent);
+  outline: 1.5px solid var(--color-amarillo-borde);
   outline-offset: -1px;
   background: repeating-linear-gradient(
     -45deg,
-    color-mix(in srgb, var(--cal-aviso) 9%, transparent) 0 6px,
+    var(--color-amarillo-suave) 0 6px,
     transparent 6px 12px
   );
 }
 
 .cal-celda-cabeza {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.375rem;
-  min-height: 1.25rem;
+  gap: 0.25rem 0.375rem;
 }
 
 .cal-celda-asignado {
-  font-size: 0.75rem;
-  color: var(--cal-texto-2);
+  font-size: var(--text-mini);
+  color: var(--color-texto-secundario);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -868,10 +753,6 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--cal-texto-2);
-  white-space: nowrap;
 }
 
 .cal-cupo-marcas {
@@ -883,34 +764,22 @@
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
-  border: 1.5px solid var(--cal-borde-fuerte);
+  border: 1.5px solid var(--color-borde-control);
 }
 
 .cal-cupo-marca--llena {
-  border-color: var(--cal-cirugia);
-  background: var(--cal-cirugia);
+  border-color: var(--color-acento-solido);
+  background: var(--color-acento-solido);
 }
 
 .cal-cupo-marca--extra {
-  border-color: var(--cal-aviso);
-  background: var(--cal-aviso);
-}
-
-.cal-cupo--completo {
-  color: var(--cal-texto);
-}
-
-.cal-cupo--aviso {
-  color: var(--cal-aviso);
-}
-
-.cal-cupo--excedido {
-  color: var(--cal-peligro);
+  border-color: var(--color-amarillo);
+  background: var(--color-amarillo);
 }
 
 .cal-cupo--excedido .cal-cupo-marca--extra {
-  border-color: var(--cal-peligro);
-  background: var(--cal-peligro);
+  border-color: var(--color-rojo);
+  background: var(--color-rojo);
 }
 
 .cal-celda-ausente {
@@ -918,16 +787,17 @@
   align-items: flex-start;
   gap: 0.375rem;
   margin: 0;
-  font-size: 0.8125rem;
-  color: var(--cal-aviso);
+  font-size: var(--text-mini);
+  line-height: var(--text-mini--line-height);
+  color: var(--color-amarillo-texto);
 }
 
-.cal-celda-ausente .cal-icono {
-  margin-top: 0.15em;
+.cal-celda-ausente .cal-icono,
+.cal-celda-ausente svg {
+  margin-top: 0.1em;
 }
 
-.cal-celda-lista,
-.cal-celda-avisos {
+.cal-celda-lista {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -936,23 +806,53 @@
   gap: 0.375rem;
 }
 
+/* `Aviso` del sistema en una celda angosta (~190 px): su bloque de texto pide
+   12rem de base y se iba a otra línea, dejando el ícono solo. Aquí se compacta.
+   Sugerencia para el sistema: una variante `compacto` de Aviso. */
+.cal-celda-aviso {
+  flex-wrap: nowrap;
+  padding: 0.5rem 0.625rem;
+  gap: 0.5rem;
+}
+
+.cal-celda-aviso > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cal-celda-aviso > div {
+  flex-basis: 0;
+  font-size: var(--text-mini);
+  line-height: var(--text-mini--line-height);
+}
+
+.cal-celda-avisos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
 .cal-cx {
-  --cal-cx-color: var(--cal-cirugia);
+  --cal-cx-color: var(--color-acento);
+  --cal-cx-suave: var(--color-acento-suave);
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 0.125rem 0.5rem;
   width: 100%;
-  padding: 0.4375rem 0.5rem;
+  min-height: var(--spacing-toque);
+  padding: 0.5rem 0.5rem 0.5rem 0.625rem;
   border: 0;
   border-left: 3px solid var(--cal-cx-color);
-  border-radius: var(--cal-radio-sm);
-  background: color-mix(in srgb, var(--cal-cx-color) var(--cal-tinte), var(--cal-superficie));
+  border-radius: var(--radius-sm);
+  background: var(--cal-cx-suave);
   text-align: left;
-  font-size: 0.8125rem;
   line-height: 1.3;
   transition:
-    transform 100ms ease-out,
-    filter var(--cal-duracion) var(--cal-curva);
+    transform var(--duracion-instante) var(--ease-salida),
+    filter var(--duracion-rapida) var(--ease-salida);
 }
 
 button.cal-cx:hover {
@@ -960,13 +860,14 @@ button.cal-cx:hover {
 }
 
 .cal-cx--falta_material {
-  --cal-cx-color: var(--cal-peligro);
+  --cal-cx-color: var(--color-rojo-texto);
+  --cal-cx-suave: var(--color-rojo-suave);
 }
 
 .cal-cx--no-cuenta {
-  --cal-cx-color: var(--cal-texto-2);
-  background: var(--cal-superficie-2);
-  color: var(--cal-texto-2);
+  --cal-cx-color: var(--color-gris);
+  --cal-cx-suave: var(--color-gris-suave);
+  color: var(--color-texto-secundario);
 }
 
 .cal-cx--no-cuenta .cal-cx-paciente {
@@ -975,7 +876,7 @@ button.cal-cx:hover {
 
 .cal-cx-hora {
   font-variant-numeric: tabular-nums;
-  color: var(--cal-texto-2);
+  color: var(--color-texto-secundario);
 }
 
 .cal-cx-texto {
@@ -989,30 +890,16 @@ button.cal-cx:hover {
 }
 
 .cal-cx-detalle {
-  color: var(--cal-texto-2);
+  color: var(--color-texto-secundario);
+  font-size: var(--text-mini);
 }
 
-.cal-cx-estado {
+.cal-cx-insignias {
   grid-column: 2;
-  justify-self: start;
-  padding: 0 0.375rem;
-  border-radius: 999px;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  background: color-mix(in srgb, var(--cal-texto) 8%, transparent);
-  color: var(--cal-texto-2);
-}
-
-.cal-cx-estado--lista,
-.cal-cx-estado--realizada {
-  color: var(--cal-exito);
-  background: color-mix(in srgb, var(--cal-exito) 14%, transparent);
-}
-
-.cal-cx-estado--falta_material {
-  color: var(--cal-peligro);
-  background: color-mix(in srgb, var(--cal-peligro) 14%, transparent);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.125rem;
 }
 
 .cal-hueco {
@@ -1021,41 +908,23 @@ button.cal-cx:hover {
   justify-content: center;
   gap: 0.375rem;
   width: 100%;
-  min-height: 2.75rem;
-  border: 1.5px dashed var(--cal-borde-fuerte);
-  border-radius: var(--cal-radio-sm);
+  min-height: var(--spacing-toque);
+  border: 1.5px dashed var(--color-borde-control);
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--cal-texto-2);
-  font-size: 0.8125rem;
-  font-weight: 500;
+  color: var(--color-texto-secundario);
+  font-weight: 600;
   transition:
-    transform 100ms ease-out,
-    background-color var(--cal-duracion) var(--cal-curva),
-    border-color var(--cal-duracion) var(--cal-curva),
-    color var(--cal-duracion) var(--cal-curva);
+    transform var(--duracion-instante) var(--ease-salida),
+    background-color var(--duracion-rapida) var(--ease-salida),
+    border-color var(--duracion-rapida) var(--ease-salida),
+    color var(--duracion-rapida) var(--ease-salida);
 }
 
 button.cal-hueco:hover {
-  border-color: var(--cal-acento);
-  color: var(--cal-acento);
-  background: color-mix(in srgb, var(--cal-acento) 6%, transparent);
-}
-
-.cal-celda-avisos li {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.375rem;
-  font-size: 0.75rem;
-  line-height: 1.3;
-  color: var(--cal-aviso);
-}
-
-.cal-celda--excedido .cal-celda-avisos li {
-  color: var(--cal-peligro);
-}
-
-.cal-celda-avisos .cal-icono {
-  margin-top: 0.1em;
+  border-color: var(--color-acento);
+  color: var(--color-acento);
+  background: var(--color-acento-suave);
 }
 
 /* Móvil: un día a la vez. */
@@ -1077,41 +946,41 @@ button.cal-hueco:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 3rem;
+  min-height: var(--spacing-toque-grande);
   border: 0;
-  border-radius: var(--cal-radio);
+  border-radius: var(--radius-md);
   background: transparent;
   transition:
-    transform 100ms ease-out,
-    background-color var(--cal-duracion) var(--cal-curva),
-    color var(--cal-duracion) var(--cal-curva);
+    transform var(--duracion-instante) var(--ease-salida),
+    background-color var(--duracion-rapida) var(--ease-salida),
+    color var(--duracion-rapida) var(--ease-salida);
 }
 
 .cal-pestana-nombre {
-  font-size: 0.6875rem;
+  font-size: var(--text-mini);
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: var(--cal-texto-2);
+  color: var(--color-texto-secundario);
 }
 
 .cal-pestana-numero {
-  font-size: 1.0625rem;
+  font-size: var(--text-subtitulo);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .cal-pestana--hoy .cal-pestana-numero {
-  color: var(--cal-acento);
+  color: var(--color-acento);
 }
 
 .cal-pestana[aria-pressed="true"] {
-  background: var(--cal-acento);
+  background: var(--color-acento-solido);
 }
 
 .cal-pestana[aria-pressed="true"] .cal-pestana-nombre,
 .cal-pestana[aria-pressed="true"] .cal-pestana-numero {
-  color: var(--cal-sobre-acento);
+  color: var(--color-sobre-acento);
 }
 
 .cal-pista {
@@ -1120,7 +989,6 @@ button.cal-hueco:hover {
   scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
 }
 
 .cal-pista::-webkit-scrollbar,
@@ -1136,41 +1004,41 @@ button.cal-hueco:hover {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  padding: 2px 2px 0.75rem;
 }
 
 .cal-pagina-titulo {
   margin: 0.25rem 0 0;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: var(--text-subtitulo);
+  font-weight: var(--text-subtitulo--font-weight);
+  letter-spacing: var(--text-subtitulo--letter-spacing);
 }
 
 .cal-pagina-quirofano {
-  border: 1px solid var(--cal-borde);
-  border-radius: var(--cal-radio);
-  background: var(--cal-superficie);
+  border-radius: var(--radius-lg);
+  background: var(--color-superficie);
+  box-shadow: var(--shadow-tarjeta);
   overflow: hidden;
 }
 
 .cal-pagina-quirofano-nombre {
   margin: 0;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.9375rem;
+  padding: 0.625rem 1rem;
+  font-size: var(--text-cuerpo);
   font-weight: 600;
-  background: var(--cal-superficie-2);
+  border-bottom: 1px solid var(--color-borde);
 }
 
 .cal-pagina-turno {
-  padding: 0.625rem 0.75rem 0.75rem;
+  padding: 0.75rem 1rem 1rem;
 }
 
 .cal-pagina-turno + .cal-pagina-turno {
-  border-top: 1px solid var(--cal-borde);
+  border-top: 1px solid var(--color-borde);
 }
 
 .cal-pagina-turno-nombre {
-  margin: 0 0 0.375rem;
-  font-size: 0.8125rem;
+  margin: 0 0 0.5rem;
   font-weight: 600;
 }
 
@@ -1180,7 +1048,7 @@ button.cal-hueco:hover {
 
 @media (max-width: 640px) {
   .cal-titulo {
-    font-size: 1.0625rem;
+    font-size: var(--text-subtitulo);
     margin-left: 0.25rem;
   }
 
@@ -1194,12 +1062,6 @@ button.cal-hueco:hover {
 
   .cal-segmento {
     flex: 1;
-    min-height: 2.25rem;
-  }
-
-  .cal-boton {
-    min-height: 2.5rem;
-    min-width: 2.5rem;
   }
 
   .cal-rejilla-tabla-marco {
@@ -1210,36 +1072,5 @@ button.cal-hueco:hover {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-  }
-}
-
-/* ── Accesibilidad de movimiento, transparencia y contraste ────────────── */
-
-@media (prefers-reduced-motion: reduce) {
-  .cal-raiz *,
-  .cal-raiz *::before,
-  .cal-raiz *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-
-  .cal-raiz .cal-boton:active,
-  .cal-raiz .cal-segmento:active,
-  .cal-raiz .cal-capa:active,
-  .cal-raiz .cal-pestana:active,
-  .cal-raiz .cal-hueco:active,
-  .cal-raiz .cal-cx:active {
-    transform: none;
-  }
-}
-
-@media (prefers-contrast: more) {
-  .cal-raiz {
-    --cal-borde: var(--cal-borde-fuerte);
-  }
-
-  .cal-hueco {
-    border-style: solid;
   }
 }

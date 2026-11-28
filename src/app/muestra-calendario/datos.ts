@@ -27,15 +27,51 @@ export const MEDICOS = {
 };
 
 export const ASIGNACIONES: AsignacionQuirofano[] = [
-  { diaSemana: 1, turno: "matutino", quirofanoId: "q1", cirujanoId: "m1", cirujano: MEDICOS.uno.nombre },
-  { diaSemana: 2, turno: "matutino", quirofanoId: "q1", cirujanoId: "m2", cirujano: MEDICOS.dos.nombre },
-  { diaSemana: 3, turno: "matutino", quirofanoId: "q2", cirujanoId: "m3", cirujano: MEDICOS.tres.nombre },
-  { diaSemana: 4, turno: "matutino", quirofanoId: "q1", cirujanoId: "m2", cirujano: MEDICOS.dos.nombre },
-  { diaSemana: 5, turno: "matutino", quirofanoId: "q1", cirujanoId: "m4", cirujano: MEDICOS.cuatro.nombre },
+  {
+    diaSemana: 1,
+    turno: "matutino",
+    quirofanoId: "q1",
+    cirujanoId: "m1",
+    cirujano: MEDICOS.uno.nombre,
+  },
+  {
+    diaSemana: 2,
+    turno: "matutino",
+    quirofanoId: "q1",
+    cirujanoId: "m2",
+    cirujano: MEDICOS.dos.nombre,
+  },
+  {
+    diaSemana: 3,
+    turno: "matutino",
+    quirofanoId: "q2",
+    cirujanoId: "m3",
+    cirujano: MEDICOS.tres.nombre,
+  },
+  {
+    diaSemana: 4,
+    turno: "matutino",
+    quirofanoId: "q1",
+    cirujanoId: "m2",
+    cirujano: MEDICOS.dos.nombre,
+  },
+  {
+    diaSemana: 5,
+    turno: "matutino",
+    quirofanoId: "q1",
+    cirujanoId: "m4",
+    cirujano: MEDICOS.cuatro.nombre,
+  },
 ];
 
 export const AUSENCIAS: AusenciaRejilla[] = [
-  { personaId: "m2", persona: MEDICOS.dos.nombre, desde: "2026-12-01", hasta: "2026-12-02", motivo: "Vacaciones" },
+  {
+    personaId: "m2",
+    persona: MEDICOS.dos.nombre,
+    desde: "2026-12-01",
+    hasta: "2026-12-02",
+    motivo: "Vacaciones",
+  },
 ];
 
 let n = 0;
@@ -83,7 +119,15 @@ export const CIRUGIAS: CirugiaRejilla[] = [
   // Jueves: cuatro cirugías en un turno (sobrecupo y horario excedido).
   cx("2026-12-03", "q1", "matutino", uno, "Osteosíntesis de húmero", "mayor"),
   cx("2026-12-03", "q1", "matutino", uno, "Clavo de tibia", "mayor"),
-  cx("2026-12-03", "q1", "matutino", uno, "Tornillos canulados de cadera", "mayor", "falta_material"),
+  cx(
+    "2026-12-03",
+    "q1",
+    "matutino",
+    uno,
+    "Tornillos canulados de cadera",
+    "mayor",
+    "falta_material",
+  ),
   cx("2026-12-03", "q1", "matutino", uno, "Retiro de material", "menor"),
   // Viernes: una suspendida (se ve, pero libera el lugar).
   cx("2026-12-04", "q1", "matutino", cuatro, "Osteosíntesis de clavícula", "mayor"),

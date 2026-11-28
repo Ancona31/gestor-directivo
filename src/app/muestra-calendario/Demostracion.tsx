@@ -49,7 +49,10 @@ function aEventos(cirugias: CirugiaRejilla[]): EventoCirugia[] {
         // La rejilla trabaja con fecha y hora de Mérida; al calendario se le
         // entregan instantes con zona, como los dará la base.
         inicio: instanteMerida(c.fecha, hora),
-        fin: instanteMerida(c.fecha, sumarMinutos(hora, c.duracionMin ?? DURACION_POR_COMPLEJIDAD[c.complejidad])),
+        fin: instanteMerida(
+          c.fecha,
+          sumarMinutos(hora, c.duracionMin ?? DURACION_POR_COMPLEJIDAD[c.complejidad]),
+        ),
         estado: c.estado,
         paciente: c.paciente,
         procedimiento: c.procedimiento,
@@ -81,15 +84,22 @@ export function Demostracion() {
     const turno = hora < "14:00" ? "matutino" : "vespertino";
     setCirugias((previas) => {
       const ultimo = Math.max(...previas.map((c) => c.orden));
-      return previas.map((c) => (c.id === evento.id ? { ...c, fecha, turno, orden: ultimo + 1 } : c));
+      return previas.map((c) =>
+        c.id === evento.id ? { ...c, fecha, turno, orden: ultimo + 1 } : c,
+      );
     });
-    setUltimaAccion(`Movida: ${evento.paciente} al ${fecha} ${hora.slice(0, 5)} (Mérida), turno ${turno}. Instante: ${inicio}.`);
+    setUltimaAccion(
+      `Movida: ${evento.paciente} al ${fecha} ${hora.slice(0, 5)} (Mérida), turno ${turno}. Instante: ${inicio}.`,
+    );
     return true;
   };
 
   return (
-    <div className="muestra">
-      <p className="muestra-accion" role="status">
+    <div className="flex flex-col gap-10">
+      <p
+        className="muestra-accion self-start rounded-full border border-borde bg-superficie px-4 py-2 text-nota text-texto-secundario shadow-sutil"
+        role="status"
+      >
         {ultimaAccion}
       </p>
 
@@ -100,7 +110,11 @@ export function Demostracion() {
         fechaInicial="2026-12-01"
         etiqueta="Calendario del servicio"
         alElegirEvento={(e) => setUltimaAccion(`Elegido: ${e.titulo} (${e.tipo}).`)}
-        alElegirFecha={(f) => setUltimaAccion(`Fecha elegida: ${f.fecha}${f.instante ? `, instante ${f.instante}` : " (todo el día)"}.`)}
+        alElegirFecha={(f) =>
+          setUltimaAccion(
+            `Fecha elegida: ${f.fecha}${f.instante ? `, instante ${f.instante}` : " (todo el día)"}.`,
+          )
+        }
         alMoverEvento={alMover}
       />
 
@@ -113,7 +127,9 @@ export function Demostracion() {
         alCambiarSemana={setSemana}
         alElegirCirugia={(c) => setUltimaAccion(`Elegida: ${c.paciente}, ${c.procedimiento}.`)}
         alElegirHueco={(h) =>
-          setUltimaAccion(`Lugar libre: ${h.fecha}, ${h.quirofanoId}, ${h.turno} (${h.inicio}), posición ${h.orden}.`)
+          setUltimaAccion(
+            `Lugar libre: ${h.fecha}, ${h.quirofanoId}, ${h.turno} (${h.inicio}), posición ${h.orden}.`,
+          )
         }
       />
     </div>

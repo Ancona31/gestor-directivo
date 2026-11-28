@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ahoraCalendario, desdeCalendario, fechaDesdeCalendario, haciaCalendario, hoyMerida, instanteMerida } from "./zona";
+import {
+  ahoraCalendario,
+  desdeCalendario,
+  fechaDesdeCalendario,
+  haciaCalendario,
+  hoyMerida,
+  instanteMerida,
+} from "./zona";
 
 describe("haciaCalendario", () => {
   it("un instante se pinta a la hora de Mérida, venga en la zona que venga", () => {
@@ -27,8 +34,12 @@ describe("haciaCalendario", () => {
 describe("desdeCalendario", () => {
   it("devuelve instantes UTC con zona para lo que tiene hora", () => {
     // FullCalendar en UTC: 08:00 "UTC" es 08:00 de Mérida = 14:00Z.
-    expect(desdeCalendario(new Date("2026-12-01T08:00:00Z"), false)).toBe("2026-12-01T14:00:00.000Z");
-    expect(desdeCalendario(new Date("2026-12-01T20:30:00Z"), false)).toBe("2026-12-02T02:30:00.000Z");
+    expect(desdeCalendario(new Date("2026-12-01T08:00:00Z"), false)).toBe(
+      "2026-12-01T14:00:00.000Z",
+    );
+    expect(desdeCalendario(new Date("2026-12-01T20:30:00Z"), false)).toBe(
+      "2026-12-02T02:30:00.000Z",
+    );
   });
 
   it("devuelve la fecha de Mérida para todo el día", () => {

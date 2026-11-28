@@ -7,7 +7,10 @@ import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import listPlugin from "@fullcalendar/list";
-import interactionPlugin, { type DateClickArg, type EventResizeDoneArg } from "@fullcalendar/interaction";
+import interactionPlugin, {
+  type DateClickArg,
+  type EventResizeDoneArg,
+} from "@fullcalendar/interaction";
 import esLocale from "@fullcalendar/core/locales/es";
 import type {
   DatesSetArg,
@@ -20,10 +23,29 @@ import type {
   PluginDef,
 } from "@fullcalendar/core";
 
-import { aparienciaDeEvento, descripcionDeEvento, esMovible, ETIQUETA_TIPO, ICONO_TIPO } from "./apariencia";
+import {
+  aparienciaDeEvento,
+  descripcionDeEvento,
+  esMovible,
+  ETIQUETA_TIPO,
+  ICONO_TIPO,
+} from "./apariencia";
+import { Boton, Insignia } from "@/componentes/ui";
+
 import { Icono } from "./iconos";
-import { CONSULTA_MOVIL, CONSULTA_SIN_MOVIMIENTO, useConsultaMedia, useHoyMerida } from "./useConsultaMedia";
-import { ahoraCalendario, desdeCalendario, fechaDesdeCalendario, haciaCalendario, ZONA_FULLCALENDAR } from "./zona";
+import {
+  CONSULTA_MOVIL,
+  CONSULTA_SIN_MOVIMIENTO,
+  useConsultaMedia,
+  useHoyMerida,
+} from "./useConsultaMedia";
+import {
+  ahoraCalendario,
+  desdeCalendario,
+  fechaDesdeCalendario,
+  haciaCalendario,
+  ZONA_FULLCALENDAR,
+} from "./zona";
 import {
   TIPOS_EVENTO,
   type EventoCalendario,
@@ -50,7 +72,11 @@ const VISTA_FC: Record<VistaCalendario, string> = {
   agenda: "listWeek",
 };
 
-const ETIQUETA_VISTA: Record<VistaCalendario, string> = { mes: "Mes", semana: "Semana", agenda: "Agenda" };
+const ETIQUETA_VISTA: Record<VistaCalendario, string> = {
+  mes: "Mes",
+  semana: "Semana",
+  agenda: "Agenda",
+};
 const VISTAS: VistaCalendario[] = ["mes", "semana", "agenda"];
 
 const HORA_24: FormatterInput = { hour: "2-digit", minute: "2-digit", hour12: false };
@@ -87,7 +113,6 @@ const VISTAS_MOVIL = {
   listWeek: { titleFormat: { day: "numeric", month: "short" } },
 } as const;
 
-
 function eventoDe(arg: { event: { extendedProps: Record<string, unknown> } }): EventoCalendario {
   return arg.event.extendedProps.evento as EventoCalendario;
 }
@@ -118,7 +143,11 @@ function contenidoEvento(arg: EventContentArg) {
       </span>
       {ap.iconoEstado ? <Icono nombre={ap.iconoEstado} className="cal-ev-estado" /> : null}
       <span className="cal-solo-lector">. {ap.etiquetaEstado}</span>
-      {enLista ? <span className="cal-ev-etiqueta">{ap.etiquetaEstado}</span> : null}
+      {enLista ? (
+        <span className="cal-ev-insignia" aria-hidden="true">
+          <Insignia tono={ap.tono}>{ap.etiquetaEstado}</Insignia>
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -183,7 +212,9 @@ export function Calendario({
 
   const [vistaElegida, setVistaElegida] = useState<VistaCalendario | null>(null);
   const [titulo, setTitulo] = useState("");
-  const [capas, setCapas] = useState<ReadonlySet<TipoEvento>>(() => new Set(capasIniciales ?? TIPOS_EVENTO));
+  const [capas, setCapas] = useState<ReadonlySet<TipoEvento>>(
+    () => new Set(capasIniciales ?? TIPOS_EVENTO),
+  );
 
   const vista: VistaCalendario = vistaElegida ?? (esMovil ? "agenda" : vistaInicial);
 
@@ -237,7 +268,8 @@ export function Calendario({
   );
 
   const alClicDia = useCallback(
-    (fecha: Date) => alElegirFecha?.({ fecha: fechaDesdeCalendario(fecha), instante: null, todoElDia: true }),
+    (fecha: Date) =>
+      alElegirFecha?.({ fecha: fechaDesdeCalendario(fecha), instante: null, todoElDia: true }),
     [alElegirFecha],
   );
 
@@ -282,15 +314,23 @@ export function Calendario({
     >
       <div className="cal-barra">
         <div className="cal-navegacion">
-          <button type="button" className="cal-boton cal-boton--icono" onClick={() => mover("prev")} aria-label="Periodo anterior">
-            <span aria-hidden="true">‹</span>
-          </button>
-          <button type="button" className="cal-boton" onClick={() => mover("today")}>
+          <Boton
+            variante="secundario"
+            tamano="compacto"
+            icono="flecha-izquierda"
+            aria-label="Periodo anterior"
+            onClick={() => mover("prev")}
+          />
+          <Boton variante="secundario" tamano="compacto" onClick={() => mover("today")}>
             Hoy
-          </button>
-          <button type="button" className="cal-boton cal-boton--icono" onClick={() => mover("next")} aria-label="Periodo siguiente">
-            <span aria-hidden="true">›</span>
-          </button>
+          </Boton>
+          <Boton
+            variante="secundario"
+            tamano="compacto"
+            icono="flecha-derecha"
+            aria-label="Periodo siguiente"
+            onClick={() => mover("next")}
+          />
           <h2 className="cal-titulo" id={idTitulo} aria-live="polite">
             <span className="cal-solo-lector">{etiqueta}: </span>
             {titulo}
