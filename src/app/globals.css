@@ -888,6 +888,18 @@ html[data-menu-abierto] [data-escena] {
 ::view-transition-group(barra-lateral) {
   animation-duration: 0s;
 }
+/* Entre pestañas la barra no se funde: se ve la barra nueva (viva) desde el primer
+   cuadro, así la lente sigue deslizándose desde donde estaba (9A). */
+html:active-view-transition-type(pestana)::view-transition-old(barra-pestanas),
+html:active-view-transition-type(pestana)::view-transition-old(barra-lateral) {
+  animation: none;
+  opacity: 0;
+}
+html:active-view-transition-type(pestana)::view-transition-new(barra-pestanas),
+html:active-view-transition-type(pestana)::view-transition-new(barra-lateral) {
+  animation: none;
+  opacity: 1;
+}
 /* Al presentar o despedir una pantalla completa, las barras ceden y vuelven después. */
 html:active-view-transition-type(presentar)::view-transition-old(barra-pestanas),
 html:active-view-transition-type(presentar)::view-transition-old(barra-lateral) {

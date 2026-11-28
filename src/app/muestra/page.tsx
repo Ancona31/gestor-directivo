@@ -13,6 +13,8 @@ import {
   Tarjeta,
 } from "@/componentes/ui";
 import {
+  DemoAmbientes,
+  DemoEscritorio,
   DemoAlertas,
   DemoBotones,
   DemoBurbujas,
@@ -288,7 +290,7 @@ export default function Muestra() {
           <Seccion
             id="capas"
             titulo="Capas"
-            descripcion="Hoja con asa y detentes, hoja completa, hoja de acciones, alerta, notificación y aviso de sesión. Detrás: la pantalla se oscurece, se desenfoca y se retrae."
+            descripcion="Tarjeta modal que crece y se materializa (se arrastra para cerrar), alerta, hoja de acciones, hoja con detentes y notificación con fundido. Detrás: velo del 22 % y desenfoque de 7 px, sin retraer la pantalla."
           >
             <DemoCapas />
           </Seccion>
@@ -299,6 +301,22 @@ export default function Muestra() {
             descripcion="Toca un encabezado para ordenar. Encabezado de vidrio fijo; primera columna fija al desplazar a los lados."
           >
             <DemoTabla />
+          </Seccion>
+
+          <Seccion
+            id="escritorio"
+            titulo="Escritorio"
+            descripcion="Estilo macOS: barra de herramientas de vidrio unificada, tabla de datos densa (13 px, filas de 34 px) con selección, copiado y atajos, y popover de vidrio."
+          >
+            <DemoEscritorio />
+          </Seccion>
+
+          <Seccion
+            id="ambientes"
+            titulo="Ambientes"
+            descripcion="Un fondo sobrio por zona de la app, con profundidad sutil que el vidrio refracta. No cambian los colores de alertas ni de íconos."
+          >
+            <DemoAmbientes />
           </Seccion>
 
           <Seccion id="carga" titulo="Cargando">

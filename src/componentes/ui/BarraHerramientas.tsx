@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { clases } from "./clases";
 
 export interface PropsBarraHerramientas {
@@ -49,8 +49,10 @@ export function BotonHerramienta({
   atajo,
   activo,
   children,
+  ref,
   ...resto
 }: {
+  ref?: Ref<HTMLButtonElement>;
   etiqueta: string;
   /** Texto del atajo para el título emergente (p. ej. "⌘P"). */
   atajo?: string;
@@ -59,6 +61,7 @@ export function BotonHerramienta({
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children">) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-label={etiqueta}
       title={atajo ? `${etiqueta} (${atajo})` : etiqueta}

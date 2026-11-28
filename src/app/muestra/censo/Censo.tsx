@@ -49,7 +49,12 @@ function Alertas({ p, quieta = false }: { p: PacientePrueba; quieta?: boolean })
         <AlertaClinica tipo="alergia" detalle={p.alergia} tamano="chico" quieta={quieta} />
       ) : null}
       {p.anticoagulante ? (
-        <AlertaClinica tipo="anticoagulante" detalle={p.anticoagulante} tamano="chico" quieta={quieta} />
+        <AlertaClinica
+          tipo="anticoagulante"
+          detalle={p.anticoagulante}
+          tamano="chico"
+          quieta={quieta}
+        />
       ) : null}
     </span>
   );
@@ -57,7 +62,15 @@ function Alertas({ p, quieta = false }: { p: PacientePrueba; quieta?: boolean })
 
 /** Columnas de la tabla densa (§11 de la especificación del censo). */
 const columnas: ColumnaDatos<PacientePrueba>[] = [
-  { clave: "numero", titulo: "#", ancho: 40, valor: (p) => p.numero, numerica: true, fija: true, secundaria: true },
+  {
+    clave: "numero",
+    titulo: "#",
+    ancho: 40,
+    valor: (p) => p.numero,
+    numerica: true,
+    fija: true,
+    secundaria: true,
+  },
   {
     clave: "nombre",
     titulo: "Nombre",
@@ -71,12 +84,25 @@ const columnas: ColumnaDatos<PacientePrueba>[] = [
         <span className="font-semibold">{p.nombre}</span>
         <Alertas p={p} quieta />
         {p.envioTercerNivel ? (
-          <Indicador icono="enviar" tono="indigo" texto={`Envío a tercer nivel · ${p.envioTercerNivel}`} soloIcono />
+          <Indicador
+            icono="enviar"
+            tono="indigo"
+            texto={`Envío a tercer nivel · ${p.envioTercerNivel}`}
+            soloIcono
+          />
         ) : null}
       </span>
     ),
   },
-  { clave: "nss", titulo: "NSS", ancho: 132, fija: true, copiable: true, valor: (p) => p.nss, numerica: true },
+  {
+    clave: "nss",
+    titulo: "NSS",
+    ancho: 132,
+    fija: true,
+    copiable: true,
+    valor: (p) => p.nss,
+    numerica: true,
+  },
   { clave: "agregado", titulo: "Agregado", ancho: 92, valor: (p) => p.agregado, numerica: true },
   {
     clave: "cama",
@@ -86,12 +112,32 @@ const columnas: ColumnaDatos<PacientePrueba>[] = [
     numerica: true,
     celda: (p) =>
       p.cama ?? (
-        <Indicador icono="cama" tono="naranja" texto="Cama en espera de asignación" soloIcono punteado />
+        <Indicador
+          icono="cama"
+          tono="naranja"
+          texto="Cama en espera de asignación"
+          soloIcono
+          punteado
+        />
       ),
   },
-  { clave: "edad", titulo: "Edad", ancho: 54, valor: (p) => p.edad, alinear: "fin", numerica: true },
+  {
+    clave: "edad",
+    titulo: "Edad",
+    ancho: 54,
+    valor: (p) => p.edad,
+    alinear: "fin",
+    numerica: true,
+  },
   { clave: "sexo", titulo: "Gén.", ancho: 46, valor: (p) => p.sexo, alinear: "centro" },
-  { clave: "ingreso", titulo: "Ingreso", ancho: 66, valor: (p) => p.ingreso, numerica: true, secundaria: true },
+  {
+    clave: "ingreso",
+    titulo: "Ingreso",
+    ancho: 66,
+    valor: (p) => p.ingreso,
+    numerica: true,
+    secundaria: true,
+  },
   {
     clave: "dias",
     titulo: "Días",
@@ -100,13 +146,25 @@ const columnas: ColumnaDatos<PacientePrueba>[] = [
     alinear: "fin",
     numerica: true,
     celda: (p) => (
-      <span className={p.dias > 7 ? "rounded-[5px] bg-naranja-suave px-1.5 py-0.5 font-semibold text-naranja-texto" : ""}>
+      <span
+        className={
+          p.dias > 7
+            ? "rounded-[5px] bg-naranja-suave px-1.5 py-0.5 font-semibold text-naranja-texto"
+            : ""
+        }
+      >
         {p.dias}
       </span>
     ),
   },
   { clave: "diagnostico", titulo: "Diagnóstico", ancho: 196, valor: (p) => p.diagnostico },
-  { clave: "medico", titulo: "Médico tratante", ancho: 150, valor: (p) => p.medico, secundaria: true },
+  {
+    clave: "medico",
+    titulo: "Médico tratante",
+    ancho: 150,
+    valor: (p) => p.medico,
+    secundaria: true,
+  },
   {
     clave: "estado",
     titulo: "Estado",
@@ -165,7 +223,13 @@ const columnas: ColumnaDatos<PacientePrueba>[] = [
         <span className="text-texto-secundario">—</span>
       ),
   },
-  { clave: "valoraciones", titulo: "Valoraciones", ancho: 160, valor: (p) => p.valoraciones, secundaria: true },
+  {
+    clave: "valoraciones",
+    titulo: "Valoraciones",
+    ancho: 160,
+    valor: (p) => p.valoraciones,
+    secundaria: true,
+  },
 ];
 
 export function Censo() {
@@ -186,8 +250,11 @@ export function Censo() {
     return pacientesPrueba.filter((p) => {
       if (filtro === "operar" && !p.cirugiaHoy) return false;
       if (filtro === "graves" && !p.grave) return false;
-      if (filtro === "alta" && p.estado !== "Listo para alta" && p.estado !== "Alta demorada") return false;
-      return !q || `${p.nombre} ${p.nss} ${p.cama ?? ""} ${p.diagnostico}`.toLowerCase().includes(q);
+      if (filtro === "alta" && p.estado !== "Listo para alta" && p.estado !== "Alta demorada")
+        return false;
+      return (
+        !q || `${p.nombre} ${p.nss} ${p.cama ?? ""} ${p.diagnostico}`.toLowerCase().includes(q)
+      );
     });
   }, [busqueda, filtro]);
   const elegido = pacientesPrueba.find((p) => p.id === activa) ?? null;
@@ -221,9 +288,9 @@ export function Censo() {
       alCambiar={(v) => setFiltro(v as Filtro)}
       opciones={[
         { valor: "todos", etiqueta: "Todos" },
-        { valor: "operar", etiqueta: "Cirugía hoy" },
+        { valor: "operar", etiqueta: "Cirugía", etiquetaAccesible: "Cirugía hoy" },
         { valor: "graves", etiqueta: "Graves" },
-        { valor: "alta", etiqueta: "Para alta" },
+        { valor: "alta", etiqueta: "Alta", etiquetaAccesible: "Listos para alta" },
       ]}
     />
   );
@@ -249,15 +316,27 @@ export function Censo() {
                 etiqueta="Más opciones del censo"
                 titulo="Censo"
                 opciones={[
-                  { etiqueta: "Entrega de guardia", icono: "documento", alElegir: () => setAviso("Entrega de guardia de prueba generada.") },
-                  { etiqueta: "Imprimir censo", icono: "imprimir", alElegir: () => setAviso("Impresión simulada: no se generó nada.") },
+                  {
+                    etiqueta: "Entrega de guardia",
+                    icono: "documento",
+                    alElegir: () => setAviso("Entrega de guardia de prueba generada."),
+                  },
+                  {
+                    etiqueta: "Imprimir censo",
+                    icono: "imprimir",
+                    alElegir: () => setAviso("Impresión simulada: no se generó nada."),
+                  },
                 ]}
               />
             </>
           }
           encabezado={
             <div className="flex flex-col gap-3">
-              <BarraBusqueda valor={busqueda} alCambiar={setBusqueda} marcador="Buscar nombre, NSS o cama" />
+              <BarraBusqueda
+                valor={busqueda}
+                alCambiar={setBusqueda}
+                marcador="Buscar nombre, NSS o cama"
+              />
               <div className="[&>div]:w-full">{filtros}</div>
             </div>
           }
@@ -269,21 +348,35 @@ export function Censo() {
                 { n: listos, t: "Listos", c: "text-verde-texto" },
                 { n: riesgo, t: "En riesgo", c: "text-rojo-texto" },
               ].map((x) => (
-                <div key={x.t} className="esquina-continua flex flex-col rounded-grupo bg-superficie px-4 py-3">
+                <div
+                  key={x.t}
+                  className="esquina-continua flex flex-col rounded-grupo bg-superficie px-4 py-3"
+                >
                   <span className={`text-titulo-1 tabular-nums ${x.c}`}>{x.n}</span>
                   <span className="text-pie text-texto-secundario">{x.t}</span>
                 </div>
               ))}
             </div>
             {visibles.length === 0 ? (
-              <EstadoVacio icono="lupa" titulo="Sin resultados" descripcion="Ningún paciente de prueba coincide con la búsqueda." />
+              <EstadoVacio
+                icono="lupa"
+                titulo="Sin resultados"
+                descripcion="Ningún paciente de prueba coincide con la búsqueda."
+              />
             ) : (
               <Lista titulo="Pacientes">
                 {visibles.map((p) => (
                   <FilaLista
                     key={p.id}
                     onClick={() => setActiva(p.id)}
-                    inicio={<Semaforo estado={p.semaforo} forma="punto" faltantes={p.faltantes} className="size-7!" />}
+                    inicio={
+                      <Semaforo
+                        estado={p.semaforo}
+                        forma="punto"
+                        faltantes={p.faltantes}
+                        className="size-7!"
+                      />
+                    }
                     titulo={
                       <span className="flex items-center gap-2">
                         <span className="font-semibold">{p.nombre}</span>
@@ -293,12 +386,19 @@ export function Censo() {
                     }
                     detalle={
                       <span className="line-clamp-1">
-                        {p.cama ? `Cama ${p.cama}` : "Cama en espera"} · {p.edad} años · {p.diagnostico}
+                        {p.cama ? `Cama ${p.cama}` : "Cama en espera"} · {p.edad} años ·{" "}
+                        {p.diagnostico}
                       </span>
                     }
                     valor={
                       <span className="flex flex-col items-end leading-tight">
-                        <span className={p.hb !== null && p.hb < 10 ? "font-semibold text-rojo-texto" : "text-texto"}>
+                        <span
+                          className={
+                            p.hb !== null && p.hb < 10
+                              ? "font-semibold text-rojo-texto"
+                              : "text-texto"
+                          }
+                        >
                           {p.hb === null ? "—" : p.hb.toFixed(1)}
                         </span>
                         <span className="text-leyenda text-texto-secundario">Hb</span>
@@ -321,29 +421,42 @@ export function Censo() {
           <Menu
             etiqueta="Acciones del paciente"
             opciones={[
-              { etiqueta: "Copiar datos", icono: "copiar", alElegir: () => elegido && void copiar(textoCopiaPaciente(elegido), "Copiados los datos del paciente") },
+              {
+                etiqueta: "Copiar datos",
+                icono: "copiar",
+                alElegir: () =>
+                  elegido &&
+                  void copiar(textoCopiaPaciente(elegido), "Copiados los datos del paciente"),
+              },
               { etiqueta: "Registrar nota", icono: "lapiz", alElegir: () => setNota(true) },
               "separador",
-              { etiqueta: "Dar de alta", icono: "basura", destructiva: true, alElegir: () => setConfirmarAlta(true) },
+              {
+                etiqueta: "Dar de alta",
+                icono: "basura",
+                destructiva: true,
+                alElegir: () => setConfirmarAlta(true),
+              },
             ]}
           />
         }
       >
         {elegido ? (
           <div className="mx-auto max-w-2xl px-4">
-            <Ficha p={elegido} copiar={copiar} alNota={() => setNota(true)} alAlta={() => setConfirmarAlta(true)} />
+            <Ficha
+              p={elegido}
+              copiar={copiar}
+              alNota={() => setNota(true)}
+              alAlta={() => setConfirmarAlta(true)}
+            />
           </div>
         ) : null}
       </PantallaEmpujada>
 
       {/* ───────── Escritorio: barra de herramientas + tabla densa + inspector ───────── */}
-      <div
-        className="hidden min-h-dvh flex-col gap-2 py-2 pr-2 lg:flex"
-        style={{ paddingRight: elegido ? ANCHO_INSPECTOR + 16 : undefined }}
-      >
+      <div className="hidden min-h-dvh flex-col gap-2 py-2 pr-2 lg:flex">
         <BarraHerramientas
           titulo="Censo"
-          subtitulo={`Servicio de prueba · ${pacientesPrueba.length} pacientes ficticios · bitácora 28/11 07:00`}
+          subtitulo={`${pacientesPrueba.length} pacientes ficticios · bitácora 28/11 07:00`}
           acciones={
             <>
               <Menu
@@ -363,7 +476,9 @@ export function Censo() {
                     etiqueta: c.titulo,
                     marcada: !ocultas.includes(c.clave),
                     alElegir: () =>
-                      setOcultas((o) => (o.includes(c.clave) ? o.filter((x) => x !== c.clave) : [...o, c.clave])),
+                      setOcultas((o) =>
+                        o.includes(c.clave) ? o.filter((x) => x !== c.clave) : [...o, c.clave],
+                      ),
                   }))}
               />
               <BotonHerramienta
@@ -407,59 +522,72 @@ export function Censo() {
           {filtros}
         </BarraHerramientas>
 
-        <TablaDatos
-          titulo="Pacientes del censo (datos ficticios)"
-          columnas={columnas}
-          filas={visibles}
-          claveFila={(p) => p.id}
-          ocultas={ocultas}
-          densidad={densidad}
-          seleccion={seleccion}
-          alCambiarSeleccion={setSeleccion}
-          activa={activa}
-          alActivar={(p) => setActiva(p.id)}
-          textoFila={textoCopiaPaciente}
-          encabezadoCopia={ENCABEZADO_COPIA}
-          alCopiar={setAviso}
-          etiquetaFila={(p) => `${p.nombre}, ${p.cama ? `cama ${p.cama}` : "cama en espera"}`}
-          ordenInicial={{ clave: "numero", direccion: "asc" }}
-          altoMaximo="calc(100dvh - 6.75rem)"
-          vacio={<EstadoVacio icono="lupa" titulo="Sin resultados" descripcion="Ningún paciente de prueba coincide con la búsqueda." />}
-        />
+        <div
+          className="flex min-w-0 flex-col gap-2"
+          style={{ paddingRight: elegido ? ANCHO_INSPECTOR + 8 : undefined }}
+        >
+          <TablaDatos
+            titulo="Pacientes del censo (datos ficticios)"
+            columnas={columnas}
+            filas={visibles}
+            claveFila={(p) => p.id}
+            ocultas={ocultas}
+            densidad={densidad}
+            seleccion={seleccion}
+            alCambiarSeleccion={setSeleccion}
+            activa={activa}
+            alActivar={(p) => setActiva(p.id)}
+            textoFila={textoCopiaPaciente}
+            encabezadoCopia={ENCABEZADO_COPIA}
+            alCopiar={setAviso}
+            etiquetaFila={(p) => `${p.nombre}, ${p.cama ? `cama ${p.cama}` : "cama en espera"}`}
+            ordenInicial={{ clave: "numero", direccion: "asc" }}
+            altoMaximo="calc(100dvh - 6.75rem)"
+            vacio={
+              <EstadoVacio
+                icono="lupa"
+                titulo="Sin resultados"
+                descripcion="Ningún paciente de prueba coincide con la búsqueda."
+              />
+            }
+          />
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 text-leyenda text-texto-secundario">
-          <ul className="flex list-none items-center gap-3 pl-0 text-leyenda text-texto-secundario xl:gap-4">
-            {[
-              ["Cirugías hoy", hoy, ""],
-              ["Listos", listos, "text-verde-texto"],
-              ["En riesgo", riesgo, "text-rojo-texto"],
-              ["Estancia > 7 d", prolongada, "text-naranja-texto"],
-            ].map(([t, n, c]) => (
-              <li key={t as string} className="flex items-baseline gap-1 whitespace-nowrap">
-                <b className={`text-subencabezado font-bold tabular-nums ${c || "text-texto"}`}>{n}</b>
-                {t}
-              </li>
-            ))}
-          </ul>
-          <span aria-hidden="true" className="h-3 w-px bg-separador" />
-          <span className="tabular-nums">
-            {seleccion.size > 0
-              ? `${seleccion.size} seleccionado${seleccion.size === 1 ? "" : "s"}`
-              : `${visibles.length} pacientes`}
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="tecla">{mando}C</kbd> copia la selección como tabla
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="tecla">⇧</kbd> + clic para un rango
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="tecla">↑</kbd>
-            <kbd className="tecla">↓</kbd> moverse · <kbd className="tecla">↵</kbd> abrir
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="tecla">{mando}A</kbd> seleccionar todo
-          </span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 text-leyenda text-texto-secundario">
+            <ul className="flex list-none items-center gap-3 pl-0 text-leyenda text-texto-secundario xl:gap-4">
+              {[
+                ["Cirugías hoy", hoy, ""],
+                ["Listos", listos, "text-verde-texto"],
+                ["En riesgo", riesgo, "text-rojo-texto"],
+                ["Estancia > 7 d", prolongada, "text-naranja-texto"],
+              ].map(([t, n, c]) => (
+                <li key={t as string} className="flex items-baseline gap-1 whitespace-nowrap">
+                  <b className={`text-subencabezado font-bold tabular-nums ${c || "text-texto"}`}>
+                    {n}
+                  </b>
+                  {t}
+                </li>
+              ))}
+            </ul>
+            <span aria-hidden="true" className="h-3 w-px bg-separador" />
+            <span className="tabular-nums">
+              {seleccion.size > 0
+                ? `${seleccion.size} seleccionado${seleccion.size === 1 ? "" : "s"}`
+                : `${visibles.length} pacientes`}
+            </span>
+            <span className="flex items-center gap-1">
+              <kbd className="tecla">{mando}C</kbd> copia la selección como tabla
+            </span>
+            <span className="flex items-center gap-1">
+              <kbd className="tecla">⇧</kbd> + clic para un rango
+            </span>
+            <span className="flex items-center gap-1">
+              <kbd className="tecla">↑</kbd>
+              <kbd className="tecla">↓</kbd> moverse · <kbd className="tecla">↵</kbd> abrir
+            </span>
+            <span className="flex items-center gap-1">
+              <kbd className="tecla">{mando}A</kbd> seleccionar todo
+            </span>
+          </div>
         </div>
       </div>
 
@@ -467,13 +595,20 @@ export function Censo() {
         abierto={elegido !== null}
         alCerrar={() => setActiva(null)}
         ancho={ANCHO_INSPECTOR}
+        arriba={68}
         titulo={elegido?.nombre ?? ""}
-        subtitulo={elegido ? `${elegido.cama ? `Cama ${elegido.cama}` : "Cama en espera"} · ${elegido.edad} años · ${elegido.medico}` : ""}
+        subtitulo={
+          elegido
+            ? `${elegido.cama ? `Cama ${elegido.cama}` : "Cama en espera"} · ${elegido.edad} años · ${elegido.medico}`
+            : ""
+        }
         acciones={
           elegido ? (
             <button
               type="button"
-              onClick={() => void copiar(textoCopiaPaciente(elegido), "Copiados los datos del paciente")}
+              onClick={() =>
+                void copiar(textoCopiaPaciente(elegido), "Copiados los datos del paciente")
+              }
               aria-label="Copiar datos del paciente"
               title="Copiar datos"
               className="boton-resorte relative inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-relleno text-acento after:absolute after:-inset-1.5 after:content-['']"
@@ -484,11 +619,24 @@ export function Censo() {
         }
       >
         {elegido ? (
-          <Ficha p={elegido} copiar={copiar} alNota={() => setNota(true)} alAlta={() => setConfirmarAlta(true)} compacta />
+          <Ficha
+            p={elegido}
+            copiar={copiar}
+            alNota={() => setNota(true)}
+            alAlta={() => setConfirmarAlta(true)}
+            compacta
+          />
         ) : null}
       </Inspector>
 
-      <Notificacion visible={aviso !== null} alCerrar={() => setAviso(null)} titulo={aviso ?? ""} icono="copiar" tono="verde" duracion={2600} />
+      <Notificacion
+        visible={aviso !== null}
+        alCerrar={() => setAviso(null)}
+        titulo={aviso ?? ""}
+        icono="copiar"
+        tono="verde"
+        duracion={2600}
+      />
 
       <Modal
         abierto={nota}
@@ -498,8 +646,17 @@ export function Censo() {
         tamano="chico"
         acciones={
           <>
-            <Boton onClick={() => { setNota(false); setAviso("Nota registrada (simulado)."); }}>Registrar nota</Boton>
-            <Boton variante="gris" onClick={() => setNota(false)}>Cancelar</Boton>
+            <Boton
+              onClick={() => {
+                setNota(false);
+                setAviso("Nota registrada (simulado).");
+              }}
+            >
+              Registrar nota
+            </Boton>
+            <Boton variante="gris" onClick={() => setNota(false)}>
+              Cancelar
+            </Boton>
           </>
         }
       >
@@ -559,17 +716,28 @@ function Ficha({
           <div className="flex min-w-0 flex-col gap-0.5">
             <h2 className="text-titulo-1 text-texto select-text">{p.nombre}</h2>
             <p className="text-subencabezado text-texto-secundario tabular-nums">
-              {p.cama ? `Cama ${p.cama}` : "Cama en espera"} · {p.edad} años · {p.sexo === "F" ? "Femenino" : "Masculino"}
+              {p.cama ? `Cama ${p.cama}` : "Cama en espera"} · {p.edad} años ·{" "}
+              {p.sexo === "F" ? "Femenino" : "Masculino"}
             </p>
           </div>
         </div>
       ) : null}
 
       {p.alergia ? (
-        <AlertaClinica tipo="alergia" forma="bloque" detalle={`${p.alergia} (dato de prueba)`} nota="Reacción registrada: urticaria (ficticia)" />
+        <AlertaClinica
+          tipo="alergia"
+          forma="bloque"
+          detalle={`${p.alergia} (dato de prueba)`}
+          nota="Reacción registrada: urticaria (ficticia)"
+        />
       ) : null}
       {p.anticoagulante ? (
-        <AlertaClinica tipo="anticoagulante" forma="bloque" detalle={`${p.anticoagulante} · última dosis hace 10 h`} nota="Confirmar antes de cirugía o bloqueo" />
+        <AlertaClinica
+          tipo="anticoagulante"
+          forma="bloque"
+          detalle={`${p.anticoagulante} · última dosis hace 10 h`}
+          nota="Confirmar antes de cirugía o bloqueo"
+        />
       ) : null}
       {p.hb !== null && p.hb < 8 ? (
         <Aviso tono="error" llamativo titulo="Valorar transfusión" anunciar="urgente">
@@ -590,20 +758,39 @@ function Ficha({
           <RelojFractura horas={p.horasCadera} tamano={64} />
           <div>
             <p className="text-encabezado text-texto">Fractura de cadera</p>
-            <p className="text-pie text-texto-secundario">Desde el ingreso a piso · meta: cirugía antes de 48 h</p>
+            <p className="text-pie text-texto-secundario">
+              Desde el ingreso a piso · meta: cirugía antes de 48 h
+            </p>
           </div>
         </div>
       ) : null}
 
       <div className="flex flex-wrap gap-2">
-        {p.pendientes > 0 ? <Indicador icono="lista" tono="rojo" texto={`${p.pendientes} pendientes`} latido /> : null}
-        {p.sinActualizarHoy ? <Indicador icono="reloj" tono="naranja" texto="Sin actualizar hoy" latido /> : null}
+        {p.pendientes > 0 ? (
+          <Indicador icono="lista" tono="rojo" texto={`${p.pendientes} pendientes`} latido />
+        ) : null}
+        {p.sinActualizarHoy ? (
+          <Indicador icono="reloj" tono="naranja" texto="Sin actualizar hoy" latido />
+        ) : null}
         {(p.estado === "Listo para alta" && (p.diasEnEstado ?? 0) > 1) ||
         (p.estado === "En evolución" && (p.diasEnEstado ?? 0) > 3) ? (
-          <Indicador icono="reloj" tono="naranja" texto={`${p.estado} · ${p.diasEnEstado} días`} latido />
+          <Indicador
+            icono="reloj"
+            tono="naranja"
+            texto={`${p.estado} · ${p.diasEnEstado} días`}
+            latido
+          />
         ) : null}
-        {p.envioTercerNivel ? <Indicador icono="enviar" tono="indigo" texto={`Envío a 3.er nivel · ${p.envioTercerNivel}`} /> : null}
-        {!p.cama ? <Indicador icono="cama" tono="naranja" texto="En espera de asignación" punteado /> : null}
+        {p.envioTercerNivel ? (
+          <Indicador
+            icono="enviar"
+            tono="indigo"
+            texto={`Envío a 3.er nivel · ${p.envioTercerNivel}`}
+          />
+        ) : null}
+        {!p.cama ? (
+          <Indicador icono="cama" tono="naranja" texto="En espera de asignación" punteado />
+        ) : null}
       </div>
 
       <Lista titulo="Datos de prueba">
@@ -621,17 +808,28 @@ function Ficha({
             </button>
           }
         />
-        <FilaLista titulo="Agregado" valor={<span className="tabular-nums select-text">{p.agregado}</span>} />
+        <FilaLista
+          titulo="Agregado"
+          valor={<span className="tabular-nums select-text">{p.agregado}</span>}
+        />
         <FilaLista titulo="Diagnóstico" valor={p.diagnostico} />
         <FilaLista titulo="Médico tratante" valor={p.medico} />
         <FilaLista titulo="Estado" valor={p.estado} />
         <FilaLista titulo="Ingreso" valor={`${p.ingreso} · ${p.dias} días`} />
-        <FilaLista titulo="Hemoglobina" valor={p.hb === null ? "Sin dato" : `${p.hb.toFixed(1)} g/dL`} />
+        <FilaLista
+          titulo="Hemoglobina"
+          valor={p.hb === null ? "Sin dato" : `${p.hb.toFixed(1)} g/dL`}
+        />
         <FilaLista titulo="Valoraciones" valor={p.valoraciones} />
       </Lista>
 
       <div className="flex flex-col gap-2.5">
-        <Boton icono="copiar" variante="tintado" ancho="completo" onClick={() => copiar(textoCopiaPaciente(p), "Copiados los datos del paciente")}>
+        <Boton
+          icono="copiar"
+          variante="tintado"
+          ancho="completo"
+          onClick={() => copiar(textoCopiaPaciente(p), "Copiados los datos del paciente")}
+        >
           Copiar datos
         </Boton>
         <Boton icono="lapiz" variante="gris" ancho="completo" onClick={alNota}>

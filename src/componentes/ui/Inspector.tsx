@@ -16,6 +16,8 @@ export interface PropsInspector {
   children: ReactNode;
   /** Ancho en px (el contenido de la pantalla reserva ese espacio). */
   ancho?: number;
+  /** Distancia desde arriba en px (p. ej. bajo la barra de herramientas unificada). Por omisión 8. */
+  arriba?: number;
 }
 
 /**
@@ -33,6 +35,7 @@ export function Inspector({
   acciones,
   children,
   ancho = 380,
+  arriba = 8,
 }: PropsInspector) {
   const panel = useRef<HTMLElement>(null);
   const resorte = useRef<Resorte | null>(null);
@@ -69,9 +72,9 @@ export function Inspector({
           alCerrar();
         }
       }}
-      style={{ width: ancho, visibility: "hidden", opacity: 0 }}
+      style={{ width: ancho, top: arriba, visibility: "hidden", opacity: 0 }}
       className={clases(
-        "vidrio vidrio-menu esquina-continua fixed top-2 right-2 bottom-2 z-20 hidden flex-col overflow-hidden rounded-[1.375rem] lg:flex",
+        "vidrio vidrio-menu esquina-continua fixed right-2 bottom-2 z-20 hidden flex-col overflow-hidden rounded-[1.375rem] lg:flex",
         "will-change-[transform,opacity]",
       )}
     >
