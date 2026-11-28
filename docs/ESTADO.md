@@ -32,7 +32,7 @@ Lint, tipos, 229 pruebas, build, E2E, 3 verificadores y 16 baterías de base de 
 |---|---|---|
 | `f0-11-diseno` | Rediseño iOS con Liquid Glass + PWA instalable | Integrado en `foundation` |
 | `f0-pdf-plantillas` | Censo impreso compacto, a color, membrete editable | Integrado en `foundation` |
-| `f0-11-diseno-v3` | Aplicar las 9 elecciones de diseño, marco de escritorio tipo macOS, paletas sobrias, censo denso de escritorio | En curso; reporte en `docs/estado/reportes/f0-11-diseno-v3.md`; falta auditar e integrar |
+| `f0-11-diseno-v3` | Las 9 elecciones de diseño, marco de escritorio tipo macOS, ambientes sobrios, tabla densa | Integrado en `foundation` (reporte en `docs/estado/reportes/f0-11-diseno-v3.md`, capturas en `docs/capturas/f0-11-v3/`) |
 
 Maquetas (publicadas como artifacts y guardadas en `docs/maquetas/`):
 
@@ -43,7 +43,7 @@ Los escritores no pueden hacer `git push`: el orquestador integra sus ramas loca
 
 ## Siguiente
 
-1. Auditar e integrar `f0-11-diseno-v3`; recoger correcciones de Ángel a la maqueta del censo.
+1. Recoger correcciones de Ángel a la maqueta del censo. Detalles del censo de muestra por pulir en Fase 1: en teléfono el diagnóstico se corta y los nombres largos saltan de renglón.
 2. PR `foundation` → `develop`: primer despliegue a Supabase de staging (probar secretos y token; riesgo conocido de IPv6 en `db push`; subir el límite de sesiones anónimas en el panel).
 3. Fase 1: equipos Censo y Jefatura (plantilla, turnos, conflictos), con `docs/especificacion/censo.md`.
 4. Estandarización del bloque quirúrgico y del administrativo antes de construirlos.
