@@ -145,3 +145,11 @@ El número de camas censables del servicio lo captura el jefe en la configuraci�
 - **Sin** columna "Plan del médico de base" y **sin** tabla de pacientes de otra sede. En ese lugar va el apartado de cirugías realizadas el día previo.
 - La bitácora de Excel es referencia estética, no plantilla: columnas y contenido salen de esta especificación.
 - Carta horizontal, densidad compacta, 24 o más pacientes por hoja.
+
+### El censo en escritorio (28-nov-2026)
+
+- En escritorio y tableta horizontal la vista por defecto es la **tabla densa**: debe aprovechar la pantalla y mostrar muchos pacientes sin desplazar (objetivo: 18 a 22 a 1440×900), con densidad compacta de fábrica y opción cómoda. Una lista de pocas filas con solo la hemoglobina no le sirve al jefe.
+- **Nombre y NSS siempre visibles**, fijos a la izquierda y sin posibilidad de ocultarlos.
+- **Copiar es función de primera clase** (práctica diaria: pegar en hojas de cálculo, interconsultas y notas): el texto se selecciona con normalidad; botón de copiar en nombre y NSS; "Copiar datos" por fila (nombre, NSS, agregado, edad, género, cama, diagnóstico); y selección de varias filas que se copia separada por tabuladores, lista para pegar en una hoja de cálculo.
+- La ficha del paciente en escritorio se abre como panel lateral, con la tabla visible.
+- Barra de herramientas del jefe: búsqueda, filtros, orden, columnas, densidad, vistas guardadas e impresión.
