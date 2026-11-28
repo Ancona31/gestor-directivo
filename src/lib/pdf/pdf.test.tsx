@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { validarAgregado } from "@/lib/dominio/agregado";
 import { validarNss } from "@/lib/dominio/nss";
 import { trazoCode128 } from "./CodigoBarras";
 import { trazoQR } from "./CodigoQR";
@@ -84,28 +85,35 @@ describe("censo", () => {
     expect(pacientes).toHaveLength(24);
     for (const p of pacientes) {
       expect(p.nombre).toMatch(/^Paciente Prueba \d{2}$/);
-      if (p.nss) expect(validarNss(p.nss).valido).toBe(true);
+      if (p.nss) expect(validarNss(p.nss, { verificadorOpcional: true }).valido).toBe(true);
+      if (p.agregado) expect(validarAgregado(p.agregado, 2026).valido).toBe(true);
     }
     expect(pacientes.filter((p) => p.grave).length).toBeGreaterThan(0);
     expect(pacientes.filter((p) => p.alergias.length > 0).length).toBeGreaterThan(0);
     expect(pacientes.filter((p) => p.tercerNivel).length).toBeGreaterThan(0);
+    expect(pacientes.filter((p) => p.cama === null).length).toBeGreaterThan(0);
+    expect(pacientes.filter((p) => p.nss?.length === 10).length).toBeGreaterThan(0);
+    expect(pacientes.filter((p) => p.viaIngreso === "otro_servicio" && p.otroServicio).length).toBeGreaterThan(0);
     expect(datosCensoDemo(FECHA).cirugiasDiaPrevio).toHaveLength(4);
   });
 
-  it("carta horizontal; 24 pacientes y cirugías en 2 hojas", async () => {
+  it("de fábrica: carta horizontal compacta, 24 pacientes y cirugías en 1 hoja", async () => {
     const pdf = await renderizarPDF(<PlantillaCenso datos={datosCensoDemo(FECHA, GENERADO)} />);
     expect(texto(pdf).startsWith("%PDF-")).toBe(true);
     const [ancho, alto] = cajas(pdf)[0];
     expect(ancho).toBeGreaterThan(alto);
     expect([ancho, alto]).toEqual([792, 612]);
-    expect(paginas(pdf)).toBe(2);
+    expect(paginas(pdf)).toBe(1);
   }, 30_000);
 
-  it("oficio horizontal y columnas configurables", async () => {
+  it("densidad cómoda, oficio y columnas configurables (incluidas las opcionales)", async () => {
     const datos = datosCensoDemo(FECHA, GENERADO);
+    const comoda = await renderizarPDF(<PlantillaCenso datos={datos} opciones={{ densidad: "comoda" }} />);
+    expect(cajas(comoda)[0]).toEqual([792, 612]);
+    expect(paginas(comoda)).toBeGreaterThan(1); // cómoda: más aire, más hojas
     const oficio = await renderizarPDF(<PlantillaCenso datos={datos} opciones={{ tamano: "oficio" }} />);
     expect(cajas(oficio)[0]).toEqual([1008, 612]);
-    const pocas = COLUMNAS_CENSO_FABRICA.filter((c) => c !== "laboratorios" && c !== "valoraciones");
+    const pocas = [...COLUMNAS_CENSO_FABRICA.filter((c) => c !== "laboratorios" && c !== "valoraciones"), "tipoSangre", "estudiosImagen", "viaIngreso"] as const;
     const compacto = await renderizarPDF(<PlantillaCenso datos={datos} opciones={{ columnas: pocas }} />);
     expect(paginas(compacto)).toBeGreaterThanOrEqual(1);
   }, 30_000);

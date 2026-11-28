@@ -12,11 +12,13 @@ export interface DatosHojaCirugia {
    * enfermería en quirófano. Solo ASCII imprimible (p. ej. "CX-2026-000123").
    */
   folio: string;
-  /** URL del formulario de cierre (con su token); la abre el QR. */
+  /** URL del formulario de cierre (con su token); la abre el QR. Deja de servir al cerrar la cirugía. */
   urlCierre: string;
   paciente: {
     nombre: string;
+    /** NSS: 10 dígitos, u 11 con el verificador. */
     nss: string | null;
+    /** Agregado médico, dato aparte del NSS ("1M1990OR"). */
     agregado: string | null;
     edad: number | null;
     sexo: "M" | "F" | null;

@@ -26,6 +26,13 @@ export interface DocumentoPDFProps {
   margen?: number;
   /** Tamaño base del texto en puntos. Por omisión, 9. */
   tamanoLetra?: number;
+  /**
+   * "compacta": membrete, título y `complementoEncabezado` en una sola banda
+   * delgada, y pie mínimo. Para formatos densos (censo). Por omisión, "normal".
+   */
+  variante?: "normal" | "compacta";
+  /** Contenido extra dentro de la banda compacta (p. ej. contadores), en cada página. */
+  complementoEncabezado?: ReactNode;
   children: ReactNode;
 }
 
@@ -67,6 +74,23 @@ const e = StyleSheet.create({
   pieCentro: { fontWeight: PESO.semi, color: TONO.rojo.tinta },
 });
 
+/** Banda compacta: una sola franja de ~22 pt con membrete, complemento y título. */
+const c = StyleSheet.create({
+  banda: { marginBottom: 3 },
+  fila: { flexDirection: "row", alignItems: "center" },
+  logo: { width: 17, height: 17, objectFit: "contain", marginRight: 5 },
+  membrete: { width: "23%", paddingRight: 6, flexShrink: 0 },
+  unidad: { fontWeight: PESO.semi, fontSize: 6.8, lineHeight: 1.15 },
+  servicio: { fontSize: 5.3, color: TINTA.secundaria, lineHeight: 1.2 },
+  complemento: { flexGrow: 1, flexShrink: 1, flexBasis: 0, paddingHorizontal: 4 },
+  bloqueTitulo: { alignItems: "flex-end", width: "27%", flexShrink: 0 },
+  titulo: { fontWeight: PESO.semi, fontSize: 8.2, textAlign: "right", color: TINTA.principal },
+  subtitulo: { fontSize: 5.3, color: TINTA.secundaria, marginTop: 0.5, textAlign: "right" },
+  leyenda: { fontSize: 5, marginLeft: 4, paddingVertical: 1, paddingHorizontal: 3.5, borderRadius: 2 },
+  raya: { height: 0.9, marginTop: 2.5 },
+  pie: { fontSize: 5, paddingTop: 1.5 },
+});
+
 /**
  * Documento con membrete en cada página, pie con "Página X de Y", fecha y hora
  * de generación (Mérida) y una leyenda opcional. Carta u oficio, vertical u
@@ -82,8 +106,11 @@ export function DocumentoPDF({
   orientacion = "vertical",
   margen = 36,
   tamanoLetra = 9,
+  variante = "normal",
+  complementoEncabezado,
   children,
 }: DocumentoPDFProps) {
+  const compacta = variante === "compacta";
   const color = colorSeguro(membrete.color);
   const generado = `Generado el ${fechaHoraMerida(generadoEn)} (hora de Mérida)`;
 
@@ -104,11 +131,38 @@ export function DocumentoPDF({
           fontFamily: FUENTE,
           fontSize: tamanoLetra,
           color: TINTA.principal,
-          paddingTop: margen - 6,
-          paddingBottom: margen + 10,
+          paddingTop: compacta ? margen : margen - 6,
+          paddingBottom: compacta ? margen + 7 : margen + 10,
           paddingHorizontal: margen,
         }}
       >
+        {compacta ? (
+          <View fixed style={c.banda}>
+            <View style={c.fila}>
+              {membrete.logo ? (
+                // eslint-disable-next-line jsx-a11y/alt-text -- Image de react-pdf no admite alt
+                <Image src={membrete.logo} style={c.logo} />
+              ) : null}
+              <View style={c.membrete}>
+                <Text style={[c.unidad, { color }]}>{membrete.unidad}</Text>
+                <Text style={c.servicio}>
+                  {[membrete.servicio, membrete.responsable].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+              <View style={c.complemento}>{complementoEncabezado}</View>
+              <View style={c.bloqueTitulo}>
+                <View style={e.filaTitulo}>
+                  <Text style={c.titulo}>{titulo}</Text>
+                  {leyenda ? <Text style={[e.leyenda, c.leyenda]}>{leyenda}</Text> : null}
+                </View>
+                {subtitulo ? <Text style={c.subtitulo}>{subtitulo}</Text> : null}
+              </View>
+            </View>
+            <View style={[c.raya, { backgroundColor: color }]} />
+          </View>
+        ) : null}
+
+        {compacta ? null : (
         <View fixed style={e.encabezado}>
           <View style={e.fila}>
             {membrete.logo ? (
@@ -133,10 +187,14 @@ export function DocumentoPDF({
             <View style={{ flexGrow: 1, backgroundColor: aclarar(color, 0.65) }} />
           </View>
         </View>
+        )}
 
         {children}
 
-        <View fixed style={[e.pie, { left: margen, right: margen, bottom: margen - 14 }]}>
+        <View
+          fixed
+          style={[e.pie, compacta ? c.pie : {}, { left: margen, right: margen, bottom: compacta ? margen - 8 : margen - 14 }]}
+        >
           <Text>{generado}</Text>
           {leyenda ? <Text style={e.pieCentro}>{leyenda}</Text> : null}
           <Text render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
