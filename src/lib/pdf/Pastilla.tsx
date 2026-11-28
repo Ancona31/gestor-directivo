@@ -9,16 +9,22 @@ export interface PastillaProps {
   tamano?: number;
   /** Relleno sólido (tinta de fondo, texto blanco) para lo que no se puede pasar por alto. */
   solida?: boolean;
+  /**
+   * Solo marco, sin relleno: legible en blanco y negro. El grosor distingue
+   * intenciones (p. ej. 1 pt anticoagulante, 0.4 pt dato informativo).
+   */
+  marco?: number;
 }
 
 /** Etiqueta redondeada de estado o alerta. No se parte: va completa o pasa al siguiente renglón. */
-export function Pastilla({ texto, tono, tamano = 6, solida = false }: PastillaProps) {
+export function Pastilla({ texto, tono, tamano = 6, solida = false, marco }: PastillaProps) {
   return (
     <View
       wrap={false}
       style={{
         alignSelf: "flex-start",
-        backgroundColor: solida ? tono.tinta : tono.fondo,
+        backgroundColor: solida ? tono.tinta : marco ? "#FFFFFF" : tono.fondo,
+        ...(marco && !solida ? { borderWidth: marco, borderColor: tono.tinta } : {}),
         borderRadius: tamano * 0.5,
         paddingHorizontal: tamano * 0.55,
         paddingVertical: tamano * 0.18,

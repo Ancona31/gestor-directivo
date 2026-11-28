@@ -36,6 +36,13 @@ export interface TablaPDFProps<F> {
   vacia?: string;
   /** Tamaño de letra del encabezado de columnas. Por omisión, 6.8. */
   tamanoEncabezado?: number;
+  /**
+   * "relleno": fondo tintado del color (pantalla e impresión a color).
+   * "regla": sin fondo, negritas entre reglas negras; para blanco y negro.
+   */
+  encabezado?: "relleno" | "regla";
+  /** Color de las reglas finas entre filas. */
+  colorLinea?: string;
 }
 
 const e = StyleSheet.create({
@@ -65,14 +72,25 @@ export function TablaPDF<F>({
   relleno = { vertical: 3, horizontal: 4 },
   vacia = "Sin registros.",
   tamanoEncabezado = 6.8,
+  encabezado = "relleno",
+  colorLinea = TINTA.linea,
 }: TablaPDFProps<F>) {
+  const regla = encabezado === "regla";
   const principal = colorSeguro(color);
   const franja = aclarar(principal, 0.95);
   const celda: EstiloPDF = { paddingVertical: relleno.vertical, paddingHorizontal: relleno.horizontal };
 
   return (
     <View>
-      <View fixed style={[e.encabezado, { backgroundColor: aclarar(principal, 0.88), borderBottomColor: principal }]}>
+      <View
+        fixed
+        style={[
+          e.encabezado,
+          regla
+            ? { borderTopWidth: 0.8, borderTopColor: principal, borderBottomColor: principal }
+            : { backgroundColor: aclarar(principal, 0.88), borderBottomColor: principal },
+        ]}
+      >
         {columnas.map((c, i) => (
           <View key={i} style={[celda, { paddingVertical: relleno.vertical + 0.4 }, estiloAncho(c.ancho)]}>
             <Text style={[e.tituloColumna, { fontSize: tamanoEncabezado, color: principal, textAlign: c.alinear ?? "left" }]}>
@@ -86,7 +104,12 @@ export function TablaPDF<F>({
         <View
           key={clave(fila, n)}
           wrap={false}
-          style={[e.fila, cebra && n % 2 === 1 ? { backgroundColor: franja } : {}, estiloFila?.(fila, n) ?? {}]}
+          style={[
+            e.fila,
+            { borderBottomColor: colorLinea, borderBottomWidth: regla ? 0.3 : 0.5 },
+            cebra && n % 2 === 1 ? { backgroundColor: franja } : {},
+            estiloFila?.(fila, n) ?? {},
+          ]}
         >
           {columnas.map((c, i) => {
             const contenido = c.valor(fila, n);
