@@ -10,7 +10,7 @@ import { respuestaPDF } from "@/lib/pdf/respuesta";
 // Demostración con datos ficticios. Parámetros opcionales:
 //   ?tamano=oficio            hoja oficio en lugar de carta (la de fábrica)
 //   ?densidad=comoda          letra mayor y más aire (de fábrica, compacta)
-//   ?tinta=color              acentos de color (de fábrica, monocromo para impresora B/N)
+//   ?tinta=monocromo          para impresora blanco y negro (de fábrica, color)
 //   ?columnas=cama,nombre,…   columnas visibles y su orden
 // Con cacheComponents la ruta corre en Node por omisión y no admite `runtime`.
 export async function GET(request: NextRequest) {
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   const parametros = request.nextUrl.searchParams;
   const tamano = parametros.get("tamano") === "oficio" ? "oficio" : "carta";
   const densidad = parametros.get("densidad") === "comoda" ? "comoda" : "compacta";
-  const tinta = parametros.get("tinta") === "color" ? "color" : "monocromo";
+  const tinta = parametros.get("tinta") === "monocromo" ? "monocromo" : "color";
   const pedidas = parametros.get("columnas")?.split(",").map((c) => c.trim());
   const columnas = pedidas?.filter((c): c is ColumnaCenso => (COLUMNAS_CENSO as readonly string[]).includes(c));
 

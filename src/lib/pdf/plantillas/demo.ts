@@ -7,6 +7,7 @@ import { generarNssDePrueba } from "@/lib/dominio/nss";
 import { estanciaProlongada } from "@/lib/dominio/laboratorios";
 import { logoDePrueba } from "../logoDePrueba";
 import type { Membrete } from "../membrete";
+import type { MembreteCenso } from "../membrete-censo";
 import { sumarDias } from "../formato";
 import type {
   CirugiaDiaPrevio,
@@ -30,6 +31,20 @@ export function membreteDemo(): Membrete {
     unidad: "Hospital General de Demostración",
     servicio: "Traumatología y Ortopedia · servicio de prueba",
     responsable: "Dr. Prueba Jefe · Jefe de servicio",
+  };
+}
+
+/** Membrete institucional de demostración: dos logos genéricos y leyendas ficticias. */
+export function membreteCensoDemo(): MembreteCenso {
+  return {
+    imagenIzquierda: { src: logoDePrueba(COLOR_DEMO), alto: 22 },
+    imagenDerecha: { src: logoDePrueba("#7A5C1E"), alto: 22 },
+    titulos: ["Institución de Salud de Demostración", "Órgano de Operación de Prueba", "Hospital General de Demostración"],
+    colorBanda: "#1F4E3D",
+    organo: "Órgano de prueba",
+    unidad: "Hospital General de Demostración",
+    servicio: "Traumatología y Ortopedia",
+    responsable: "Dr. Prueba Jefe",
   };
 }
 
@@ -292,7 +307,7 @@ const CIRUGIAS: CirugiaDiaPrevio[] = [
 export function datosCensoDemo(fechaBitacora: string, generadoEn = new Date()): DatosCenso {
   const pacientes = pacientesDemo(fechaBitacora);
   return {
-    membrete: membreteDemo(),
+    membrete: membreteCensoDemo(),
     fechaBitacora,
     leyenda: LEYENDA_DEMO,
     generadoEn,
@@ -300,6 +315,7 @@ export function datosCensoDemo(fechaBitacora: string, generadoEn = new Date()): 
     cirugiasDiaPrevio: CIRUGIAS,
     contadores: {
       hospitalizados: pacientes.length,
+      enCamaAjena: pacientes.filter((p) => p.viaIngreso === "otro_servicio").length,
       ingresos: pacientes.filter((p) => p.diasEstancia <= 1).length,
       egresos: 3,
       pendientesDeEgresar: pacientes.filter((p) => p.estado === "listo_para_alta" || p.estado === "alta_demorada").length,

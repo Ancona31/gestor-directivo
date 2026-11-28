@@ -5,6 +5,7 @@ import { trazoCode128 } from "./CodigoBarras";
 import { trazoQR } from "./CodigoQR";
 import { logoDePrueba } from "./logoDePrueba";
 import { MEMBRETE_DE_FABRICA, aclarar, colorSeguro, textoSobre } from "./membrete";
+import { MEMBRETE_CENSO_FABRICA } from "./membrete-censo";
 import { PlantillaCenso } from "./plantillas/censo";
 import { COLUMNAS_CENSO_FABRICA } from "./plantillas/censo-datos";
 import { datosCensoDemo, datosHojaCirugiaDemo, pacientesDemo } from "./plantillas/demo";
@@ -112,18 +113,31 @@ describe("censo", () => {
     expect(datosCensoDemo(FECHA).cirugiasDiaPrevio).toHaveLength(4);
   });
 
-  it("de fábrica: carta horizontal compacta, 24 pacientes y cirugías en 1 hoja", async () => {
-    const pdf = await renderizarPDF(<PlantillaCenso datos={datosCensoDemo(FECHA, GENERADO)} />);
+  it("de fábrica: carta horizontal, a color, con membrete; 24 pacientes caben en la 1.ª hoja", async () => {
+    const datos = datosCensoDemo(FECHA, GENERADO);
+    const pdf = await renderizarPDF(<PlantillaCenso datos={datos} />);
     expect(texto(pdf).startsWith("%PDF-")).toBe(true);
-    const [ancho, alto] = cajas(pdf)[0];
-    expect(ancho).toBeGreaterThan(alto);
-    expect([ancho, alto]).toEqual([792, 612]);
-    expect(paginas(pdf)).toBe(1);
+    expect(cajas(pdf)[0]).toEqual([792, 612]);
+    expect(texto(pdf)).toMatch(/\/Subtype\s*\/Image/); // logos del membrete (data URI)
+    expect(paginas(pdf)).toBe(2); // 24 pacientes en la 1.ª; las cirugías del día previo en la 2.ª
+    // 48 pacientes + 4 cirugías en 2 hojas: 24 o más por hoja, a color y en monocromo.
+    const doble = {
+      ...datos,
+      pacientes: [0, 1].flatMap((c) => datos.pacientes.map((p) => ({ ...p, id: `${c}-${p.id}`, grave: c === 0 && p.grave }))),
+    };
+    expect(paginas(await renderizarPDF(<PlantillaCenso datos={doble} />))).toBe(2);
+    expect(paginas(await renderizarPDF(<PlantillaCenso datos={doble} opciones={{ tinta: "monocromo" }} />))).toBe(2);
   }, 30_000);
 
-  it("a color también cabe en 1 hoja", async () => {
-    const pdf = await renderizarPDF(<PlantillaCenso datos={datosCensoDemo(FECHA, GENERADO)} opciones={{ tinta: "color" }} />);
-    expect(paginas(pdf)).toBe(1);
+  it("membrete de fábrica neutro: sin imágenes ni nombres institucionales", () => {
+    expect(MEMBRETE_CENSO_FABRICA.imagenIzquierda).toBeNull();
+    expect(MEMBRETE_CENSO_FABRICA.imagenDerecha).toBeNull();
+    expect(JSON.stringify(MEMBRETE_CENSO_FABRICA)).not.toMatch(/imss|seguro social|gobierno/i);
+  });
+
+  it("membrete vacío también renderiza", async () => {
+    const datos = { ...datosCensoDemo(FECHA, GENERADO), membrete: {} };
+    expect(paginas(await renderizarPDF(<PlantillaCenso datos={datos} />))).toBeGreaterThanOrEqual(1);
   }, 30_000);
 
   it("densidad cómoda, oficio y columnas configurables (incluidas las opcionales)", async () => {
