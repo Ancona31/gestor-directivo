@@ -50,6 +50,8 @@ export { Burbuja, type PropsBurbuja } from "./Burbuja";
 export { Tarjeta, type PropsTarjeta } from "./Tarjeta";
 export { Hoja, type PropsHoja, type Detente } from "./Hoja";
 export { Modal, type PropsModal } from "./Modal";
+export { TarjetaModal, type PropsTarjetaModal } from "./TarjetaModal";
+export { Popover, type PropsPopover } from "./Popover";
 export { Alerta, type PropsAlerta, type AccionAlerta } from "./Alerta";
 export { HojaAcciones, type PropsHojaAcciones, type AccionHoja } from "./HojaAcciones";
 export { Menu, type PropsMenu, type OpcionMenu, type ElementoMenu } from "./Menu";
@@ -71,7 +73,10 @@ export { Embudo, type PropsEmbudo } from "./Embudo";
 export type { PasoEmbudo, Respuestas, ValorRespuesta, OpcionPaso } from "./embudo-logica";
 export { MarcoApp, type PropsMarcoApp, type DestinoNavegacion } from "./MarcoApp";
 export { Pantalla, BotonBarra, type PropsPantalla } from "./Pantalla";
+export { ResortePresion } from "./ResortePresion";
 export {
+  Resorte,
+  RESORTES,
   animarResorte,
   estadoResorte,
   proyectar,

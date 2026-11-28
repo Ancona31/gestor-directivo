@@ -29,8 +29,21 @@ export interface PropsAviso {
    * "urgente" (alert). Úsalo solo para avisos que aparecen tras una acción.
    */
   anunciar?: "cortes" | "urgente";
+  /**
+   * 8B · alerta clínica llamativa: bloque de color sólido (rojo para error,
+   * naranja para atención), entrada con sacudida y brillo que recorre. Para
+   * "Valorar transfusión" y el aviso no bloqueante de Hb < 10.
+   */
+  llamativo?: boolean;
   className?: string;
 }
+
+const solidos: Record<TonoAviso, string> = {
+  info: "bg-acento-solido text-sobre-acento shadow-[0_10px_24px_-10px_var(--color-acento-solido)]",
+  exito: "bg-verde text-sobre-verde shadow-[0_10px_24px_-10px_var(--color-verde)]",
+  atencion: "bg-sistema-naranja text-black shadow-[0_14px_30px_-10px_var(--color-sistema-naranja)]",
+  error: "bg-clinica text-white shadow-[0_10px_24px_-10px_var(--color-clinica)]",
+};
 
 /** Mensaje en línea: info, éxito, atención o error. Ícono + texto, nunca solo color. */
 export function Aviso({
@@ -39,9 +52,31 @@ export function Aviso({
   children,
   accion,
   anunciar,
+  llamativo = false,
   className,
 }: PropsAviso) {
   const e = estilos[tono];
+  if (llamativo)
+    return (
+      <div
+        role={anunciar === "urgente" ? "alert" : anunciar === "cortes" ? "status" : undefined}
+        className={clases(
+          "alerta-llamativa esquina-continua flex flex-wrap items-start gap-x-3 gap-y-2 rounded-[1.25rem] px-4 py-3.5",
+          solidos[tono],
+          className,
+        )}
+      >
+        <span className="flex size-[2.125rem] shrink-0 items-center justify-center rounded-[10px] bg-[color-mix(in_srgb,currentColor_22%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,currentColor_35%,transparent)]">
+          <Icono nombre={e.icono} tamano={19} grosor={2.3} />
+        </span>
+        <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5 pt-0.5">
+          <span className="sr-only">{e.prefijo}: </span>
+          {titulo ? <p className="text-encabezado font-bold">{titulo}</p> : null}
+          {children ? <div className="text-pie opacity-90">{children}</div> : null}
+        </div>
+        {accion ? <div className="shrink-0 self-center">{accion}</div> : null}
+      </div>
+    );
   return (
     <div
       role={anunciar === "urgente" ? "alert" : anunciar === "cortes" ? "status" : undefined}

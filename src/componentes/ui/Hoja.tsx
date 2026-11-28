@@ -119,7 +119,12 @@ export function Hoja({
       const p = panel.current;
       const v = velo.current;
       if (!p || !v) return;
-      const escena = document.querySelector<HTMLElement>("[data-escena]");
+      // 3B: sin retracción de fábrica (escalas = 1): la escena no se toca.
+      const retrae =
+        escalas.current.media < 0.999 ||
+        escalas.current.completa < 0.999 ||
+        escalas.current.ventana < 0.999;
+      const escena = retrae ? document.querySelector<HTMLElement>("[data-escena]") : null;
       if (modoTel.current) {
         const { cerrada, media } = posiciones();
         const y = valor < 0 ? elastico(valor, alto.current) : valor;
@@ -208,7 +213,8 @@ export function Hoja({
       };
       alto.current = window.innerHeight;
       d.showModal();
-      if (modoTel.current) document.documentElement.style.background = "#000";
+      if (modoTel.current && escalas.current.completa < 0.999)
+        document.documentElement.style.background = "#000";
       const reducido = prefiereMenosMovimiento();
       if (modoTel.current) {
         const inicial = posiciones().abiertas[0];
@@ -352,7 +358,7 @@ export function Hoja({
       type="button"
       onClick={() => pedirCierre()}
       aria-label="Cerrar"
-      className="vidrio relative inline-flex size-9 shrink-0 items-center justify-center rounded-full text-texto-secundario active:scale-95 after:absolute after:-inset-1 after:content-['']"
+      className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex size-9 shrink-0 items-center justify-center rounded-full text-texto-secundario after:absolute after:-inset-1 after:content-['']"
     >
       <Icono nombre="cruz" tamano={17} grosor={2.4} />
     </button>

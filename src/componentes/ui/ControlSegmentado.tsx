@@ -23,8 +23,9 @@ export interface PropsControlSegmentado {
 }
 
 /**
- * Control segmentado de iOS. La píldora se desliza con un resorte (transición
- * CSS con curva de resorte: si cambias a media animación, sale desde donde va).
+ * Control segmentado de iOS, estilo 5C "sobrio": el indicador se desliza con un
+ * resorte crítico rápido (1 · 0.24 s) sin estirarse; si cambias a media
+ * animación, sale desde donde va (transición CSS con curva --ease-control).
  * Por dentro son radios nativos: flechas del teclado y lectores de pantalla
  * funcionan sin código extra.
  */
@@ -51,7 +52,7 @@ export function ControlSegmentado({
       role="radiogroup"
       aria-label={etiqueta}
       className={clases(
-        "relative isolate grid h-9 rounded-full bg-relleno p-[3px] select-none",
+        "relative isolate grid h-[34px] rounded-[10px] bg-relleno p-[2px] select-none",
         anchoCompleto ? "w-full" : "w-fit",
         className,
       )}
@@ -60,8 +61,8 @@ export function ControlSegmentado({
       {/* La píldora: ancho de un segmento, se traslada en múltiplos de su propio ancho. */}
       <span
         aria-hidden="true"
-        className="absolute inset-y-[3px] left-[3px] -z-10 rounded-full bg-superficie shadow-[0_3px_8px_rgb(0_0_0/0.12),0_3px_1px_rgb(0_0_0/0.04)] transition-transform duration-(--duracion-lenta) ease-resorte dark:bg-[#636366]"
-        style={{ width: `calc((100% - 6px) / ${n})`, transform: `translateX(${indice * 100}%)` }}
+        className="absolute inset-y-[2px] left-[2px] -z-10 rounded-[8px] bg-superficie shadow-[0_3px_8px_var(--sombra-1),0_3px_1px_rgb(0_0_0/0.04),0_0_0_0.5px_var(--vidrio-canto)] transition-transform duration-(--duracion-control) ease-(--ease-control) dark:bg-[#636366]"
+        style={{ width: `calc((100% - 4px) / ${n})`, transform: `translateX(${indice * 100}%)` }}
       />
       {opciones.map((o, i) => {
         const marcada = i === indice;
@@ -69,7 +70,7 @@ export function ControlSegmentado({
           <label
             key={o.valor}
             className={clases(
-              "relative flex min-w-0 cursor-pointer items-center justify-center rounded-full px-3.5 text-pie whitespace-nowrap",
+              "relative flex min-w-0 cursor-pointer items-center justify-center rounded-[8px] px-3.5 text-[0.875rem] font-medium tracking-[-0.01em] whitespace-nowrap",
               "transition-[color,font-weight] duration-(--duracion-rapida)",
               // El área táctil llega a 44 px aunque el dibujo mida 30.
               "after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-['']",

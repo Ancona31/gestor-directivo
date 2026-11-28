@@ -127,7 +127,7 @@ export function Censo() {
             href="/muestra/ingreso"
             transicion="presentar"
             aria-label="Nuevo ingreso"
-            className="vidrio relative inline-flex size-9 items-center justify-center rounded-full text-acento transition-transform duration-(--duracion-instante) active:scale-95 after:absolute after:-inset-1 after:content-['']"
+            className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex size-9 items-center justify-center rounded-full text-acento after:absolute after:-inset-1 after:content-['']"
           >
             <Icono nombre="mas" tamano={20} grosor={2.4} />
           </EnlaceTransicion>

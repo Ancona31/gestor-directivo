@@ -1,17 +1,9 @@
 "use client";
 
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { clases } from "./clases";
 import { Icono, type NombreIcono } from "./Icono";
-import { prefiereMenosMovimiento } from "./resorte";
+import { Popover } from "./Popover";
 
 export interface OpcionMenu {
   etiqueta: string;
@@ -34,139 +26,41 @@ export interface PropsMenu {
   claseDisparador?: string;
   /** Título pequeño arriba del menú. */
   titulo?: string;
-}
-
-type Fase = "cerrado" | "abriendo" | "abierto" | "cerrando";
-
-function curvaResorte() {
-  const v = getComputedStyle(document.documentElement).getPropertyValue("--ease-resorte").trim();
-  return v || "cubic-bezier(0.2, 0.9, 0.25, 1)";
+  /** Filas de 30 px y texto de 13 px (menús de escritorio, estilo macOS). */
+  compacto?: boolean;
+  /** Atajo visible a la derecha de cada opción, por etiqueta (p. ej. {"Imprimir censo": "⌘P"}). */
+  atajos?: Record<string, string>;
 }
 
 /**
- * Menú contextual de iOS 26: el botón de vidrio se transforma en el menú (el
- * menú crece desde el rectángulo del botón con un resorte y vuelve a él al
- * cerrar), detrás se atenúa y desenfoca la pantalla. Vive en la capa superior
- * (Popover API), así que funciona también dentro de una Hoja.
+ * Menú contextual de vidrio (6B "fundido sutil"): aparece junto a su botón
+ * creciendo de 0.95 a 1 y fundiéndose (resorte 1 · 0.24 s); en pantallas
+ * táctiles detrás hay un velo muy leve que desenfoca. Vive en la capa superior
+ * (Popover API), así que funciona también dentro de una tarjeta modal.
  * Teclado: flechas, Inicio/Fin, Escape y Tab, como un menú.
  */
-export function Menu({ etiqueta, opciones, disparador, claseDisparador, titulo }: PropsMenu) {
-  const [fase, setFase] = useState<Fase>("cerrado");
+export function Menu({
+  etiqueta,
+  opciones,
+  disparador,
+  claseDisparador,
+  titulo,
+  compacto = false,
+  atajos,
+}: PropsMenu) {
+  const [abierto, setAbierto] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
-  const capa = useRef<HTMLDivElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const velo = useRef<HTMLDivElement>(null);
   const id = useId();
-  const montado = fase !== "cerrado";
 
-  // Coloca el menú junto al botón y lo hace crecer desde él.
-  useLayoutEffect(() => {
-    if (fase !== "abriendo" || !boton.current || !menu.current || !capa.current) return;
-    const c = capa.current;
-    try {
-      c.showPopover?.();
-    } catch {
-      /* sin Popover API: queda como capa fija normal */
-    }
-    document.documentElement.setAttribute("data-menu-abierto", "");
-    const r = boton.current.getBoundingClientRect();
-    const m = menu.current;
-    const ancho = m.offsetWidth;
-    const alto = m.offsetHeight;
-    const margen = 8;
-    const alinearDerecha = r.left + ancho > window.innerWidth - margen;
-    const left = Math.max(margen, alinearDerecha ? r.right - ancho : r.left);
-    const abajo = r.bottom + 8 + alto < window.innerHeight - margen;
-    const top = abajo ? r.bottom + 8 : Math.max(margen, r.top - 8 - alto);
-    m.style.left = `${left}px`;
-    m.style.top = `${top}px`;
-    m.style.visibility = "visible";
-    if (!prefiereMenosMovimiento()) {
-      const curva = curvaResorte();
-      m.animate(
-        [
-          {
-            transform: `translate(${r.left - left}px, ${r.top - top}px) scale(${r.width / ancho}, ${r.height / alto})`,
-            borderRadius: `${Math.max(r.height, 18)}px`,
-            opacity: 0.85,
-          },
-          { transform: "none", borderRadius: "1.25rem", opacity: 1 },
-        ],
-        { duration: 460, easing: curva, fill: "both" },
-      );
-      m.querySelector<HTMLElement>("[data-contenido]")?.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 220,
-        delay: 90,
-        easing: "ease-out",
-        fill: "both",
-      });
-      velo.current?.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 260,
-        easing: "ease-out",
-        fill: "both",
-      });
-    }
-    m.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus();
-    setFase("abierto");
-  }, [fase]);
-
-  function cerrar(devolverFoco = true, despues?: () => void) {
-    if (fase === "cerrado" || fase === "cerrando") return;
-    setFase("cerrando");
-    const terminar = () => {
-      try {
-        capa.current?.hidePopover?.();
-      } catch {
-        /* ya estaba oculto */
-      }
-      document.documentElement.removeAttribute("data-menu-abierto");
-      setFase("cerrado");
-      if (devolverFoco) boton.current?.focus();
-      despues?.();
-    };
-    const m = menu.current;
-    const r = boton.current?.getBoundingClientRect();
-    if (!m || !r || prefiereMenosMovimiento()) {
-      terminar();
-      return;
-    }
-    const caja = m.getBoundingClientRect();
-    m.querySelector<HTMLElement>("[data-contenido]")?.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: 120,
-      fill: "both",
-    });
-    velo.current?.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: 220,
-      easing: "ease-in",
-      fill: "both",
-    });
-    const anim = m.animate(
-      [
-        { transform: "none", opacity: 1 },
-        {
-          transform: `translate(${r.left - caja.left}px, ${r.top - caja.top}px) scale(${r.width / caja.width}, ${r.height / caja.height})`,
-          opacity: 0,
-        },
-      ],
-      { duration: 260, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "both" },
-    );
-    anim.onfinish = terminar;
+  function cerrar(devolverFoco = true, accion?: () => void) {
+    setAbierto(false);
+    if (devolverFoco) boton.current?.focus();
+    accion?.();
   }
-
-  useEffect(() => {
-    if (fase !== "abierto") return;
-    const reajustar = () => cerrar(false);
-    window.addEventListener("resize", reajustar);
-    return () => window.removeEventListener("resize", reajustar);
-  });
-
-  useEffect(() => () => document.documentElement.removeAttribute("data-menu-abierto"), []);
 
   function teclear(e: KeyboardEvent<HTMLDivElement>) {
     const items = Array.from(
-      menu.current?.querySelectorAll<HTMLElement>(
-        '[role="menuitem"]:not([aria-disabled="true"])',
-      ) ?? [],
+      e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])'),
     );
     const i = items.indexOf(document.activeElement as HTMLElement);
     if (e.key === "ArrowDown") {
@@ -181,10 +75,6 @@ export function Menu({ etiqueta, opciones, disparador, claseDisparador, titulo }
     } else if (e.key === "End") {
       e.preventDefault();
       items[items.length - 1]?.focus();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      cerrar();
     } else if (e.key === "Tab") {
       e.preventDefault();
       cerrar();
@@ -198,85 +88,88 @@ export function Menu({ etiqueta, opciones, disparador, claseDisparador, titulo }
         type="button"
         aria-label={etiqueta}
         aria-haspopup="menu"
-        aria-expanded={fase === "abierto" || fase === "abriendo"}
-        aria-controls={montado ? id : undefined}
-        onClick={() => (montado ? cerrar() : setFase("abriendo"))}
+        aria-expanded={abierto}
+        aria-controls={abierto ? id : undefined}
+        onClick={() => (abierto ? cerrar() : setAbierto(true))}
         onKeyDown={(e) => {
-          if (e.key === "ArrowDown" && !montado) {
+          if (e.key === "ArrowDown" && !abierto) {
             e.preventDefault();
-            setFase("abriendo");
+            setAbierto(true);
           }
         }}
-        className={clases(
+        className={
           claseDisparador ??
-            "vidrio relative inline-flex size-9 shrink-0 items-center justify-center rounded-full text-acento transition-transform duration-(--duracion-instante) active:scale-95 after:absolute after:-inset-1 after:content-['']",
-          // El botón "se convierte" en el menú: se oculta mientras está abierto.
-          montado && "opacity-0",
-        )}
+          "vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex size-10 shrink-0 items-center justify-center rounded-full text-acento after:absolute after:-inset-0.5 after:content-['']"
+        }
       >
         {disparador ?? <Icono nombre="mas-opciones" tamano={20} />}
       </button>
-      {montado ? (
-        <div
-          ref={capa}
-          popover="manual"
-          className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-visible border-0 bg-transparent p-0"
-          onKeyDown={teclear}
-        >
-          <div
-            ref={velo}
-            aria-hidden="true"
-            className="velo-desenfocado absolute inset-0 opacity-60"
-            onPointerDown={() => cerrar(false)}
-          />
-          <div
-            ref={menu}
-            id={id}
-            role="menu"
-            aria-label={titulo ?? etiqueta}
-            style={{ visibility: "hidden", transformOrigin: "0 0" }}
-            className="vidrio esquina-continua fixed z-10 w-[min(15.5rem,calc(100vw-1rem))] overflow-hidden rounded-[1.25rem] py-1.5 will-change-transform"
+      <Popover
+        abierto={abierto}
+        alCerrar={() => cerrar(false)}
+        ancla={boton}
+        ancho={compacto ? 224 : 248}
+        alinear="fin"
+        velo="auto"
+        role="menu"
+        id={id}
+        aria-label={titulo ?? etiqueta}
+        className={compacto ? "rounded-[0.75rem] p-1" : "rounded-[1.375rem] py-1.5"}
+        onKeyDown={teclear}
+        alAbrir={(m) => {
+          m.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus({
+            preventScroll: true,
+          });
+        }}
+      >
+        {titulo ? (
+          <p
+            className={clases(
+              "text-texto-secundario",
+              compacto ? "px-2.5 pt-1 pb-0.5 text-leyenda font-semibold" : "px-[1.125rem] pt-1.5 pb-1 text-pie",
+            )}
           >
-            <div data-contenido>
-              {titulo ? (
-                <p className="px-4 pt-1.5 pb-1 text-pie text-texto-secundario">{titulo}</p>
-              ) : null}
-              {opciones.map((o, i) =>
-                o === "separador" ? (
-                  <div
-                    key={`sep-${i}`}
-                    role="separator"
-                    className="mx-4 my-1.5 h-px bg-separador"
-                  />
-                ) : (
-                  <button
-                    key={o.etiqueta}
-                    type="button"
-                    role="menuitem"
-                    aria-disabled={o.deshabilitada || undefined}
-                    onClick={() => {
-                      if (o.deshabilitada) return;
-                      cerrar(true, o.alElegir);
-                    }}
-                    className={clases(
-                      "flex min-h-toque w-full items-center gap-3 px-4 text-left text-cuerpo outline-none",
-                      "focus-visible:bg-relleno-fuerte active:bg-relleno-fuerte [@media(hover:hover)]:hover:bg-relleno",
-                      o.destructiva ? "text-rojo-texto" : "text-texto",
-                      o.deshabilitada && "opacity-40",
-                    )}
-                  >
-                    <span className="w-4 shrink-0">
-                      {o.marcada ? <Icono nombre="cheque" tamano={16} grosor={2.6} /> : null}
-                    </span>
-                    <span className="min-w-0 flex-1">{o.etiqueta}</span>
-                    {o.icono ? <Icono nombre={o.icono} tamano={19} /> : null}
-                  </button>
-                ),
+            {titulo}
+          </p>
+        ) : null}
+        {opciones.map((o, i) =>
+          o === "separador" ? (
+            <div
+              key={`sep-${i}`}
+              role="separator"
+              className={compacto ? "mx-2.5 my-1 h-px bg-separador" : "my-1 h-1.5 bg-relleno"}
+            />
+          ) : (
+            <button
+              key={o.etiqueta}
+              type="button"
+              role="menuitem"
+              aria-disabled={o.deshabilitada || undefined}
+              onClick={() => {
+                if (o.deshabilitada) return;
+                cerrar(true, o.alElegir);
+              }}
+              className={clases(
+                "flex w-full items-center text-left outline-none",
+                compacto
+                  ? "min-h-[1.875rem] gap-2 rounded-[0.4375rem] px-2.5 text-pie focus-visible:bg-acento-solido focus-visible:text-sobre-acento [@media(hover:hover)]:hover:bg-acento-solido [@media(hover:hover)]:hover:text-sobre-acento"
+                  : "min-h-toque gap-3 px-[1.125rem] text-cuerpo focus-visible:bg-relleno-fuerte active:bg-relleno-fuerte [@media(hover:hover)]:hover:bg-relleno",
+                o.destructiva ? "text-rojo-texto" : "text-texto",
+                o.deshabilitada && "opacity-40",
               )}
-            </div>
-          </div>
-        </div>
-      ) : null}
+            >
+              <span className={compacto ? "w-3.5 shrink-0" : "w-4 shrink-0"}>
+                {o.marcada ? <Icono nombre="cheque" tamano={compacto ? 13 : 16} grosor={2.6} /> : null}
+              </span>
+              <span className="min-w-0 flex-1">{o.etiqueta}</span>
+              {atajos?.[o.etiqueta] ? (
+                <kbd className="font-sans text-leyenda tracking-wide opacity-60">{atajos[o.etiqueta]}</kbd>
+              ) : null}
+              {o.icono ? <Icono nombre={o.icono} tamano={compacto ? 15 : 18} /> : null}
+            </button>
+          ),
+        )}
+      </Popover>
     </>
   );
 }
