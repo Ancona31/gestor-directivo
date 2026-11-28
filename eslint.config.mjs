@@ -38,6 +38,7 @@ const eslintConfig = defineConfig([
     ".claude/**",
     "**/node_modules/**",
     "**/.next/**",
+    "worker/dist/**",
     // Casos sembrados que las pruebas de scripts/ analizan a propósito.
     "scripts/pruebas/casos/**",
     "playwright-report/**",
