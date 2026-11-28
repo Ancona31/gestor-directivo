@@ -38,3 +38,13 @@ export function diasNaturales(desde: Date, hasta: Date): number {
   const b = Date.parse(fechaMerida(hasta));
   return Math.round((b - a) / 86_400_000);
 }
+
+/** Fecha y hora legibles en Mérida, p. ej. "28/11/2026 04:12". */
+export function fechaHoraMerida(instante: Date): string {
+  const local = new Date(instante.getTime() - DESFASE_MS);
+  const dos = (n: number) => String(n).padStart(2, "0");
+  return (
+    `${dos(local.getUTCDate())}/${dos(local.getUTCMonth() + 1)}/${local.getUTCFullYear()} ` +
+    `${dos(local.getUTCHours())}:${dos(local.getUTCMinutes())}`
+  );
+}
