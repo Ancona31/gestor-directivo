@@ -2,9 +2,14 @@
 -- Toda política se apoya en "¿esta sesión está vigente y de qué servicio es?".
 -- Las funciones son "stable" y las políticas las envuelven en (select ...) para que
 -- se evalúen una vez por consulta y no una vez por fila.
--- Son security definer para leer sesiones_dispositivo y personal sin depender de
--- sus propias políticas (evita recursión); el dueño de la migración debe saltar RLS
--- (superusuario en local; en Supabase el rol postgres tiene bypassrls).
+--
+-- SUPUESTO (verificar al desplegar): el rol dueño de las funciones security definer de
+-- 0004 y 0005 SALTA RLS (superusuario o atributo BYPASSRLS). sesiones_dispositivo y
+-- personal tienen RLS forzado, que también aplica al dueño de la tabla; si el dueño no
+-- saltara RLS, app.sesion() y app.jefe() quedarían sujetas a las políticas que ellas mismas
+-- alimentan (recursión o cero filas) y nadie tendría acceso. En local el dueño es el
+-- superusuario postgres; en Supabase debe comprobarse que el rol postgres tenga bypassrls:
+--   select rolname, rolsuper, rolbypassrls from pg_roles where rolname = current_user;
 
 -- Sesión de dispositivo vigente de quien llama; nula si no existe, está revocada
 -- o su servicio está inactivo.
@@ -79,7 +84,11 @@ grant select on public.configuracion_servicio to authenticated;
 grant update (umbrales, quirofano, turnos_atencion, membrete, banderas)
   on public.configuracion_servicio to authenticated;
 grant select on public.configuracion_historial to authenticated;
-grant select on public.personal to authenticated;
+-- Por columnas: telegram_usuario queda fuera (el jefe lo lee con app.personal_telegram()).
+-- Consecuencia: "select *" sobre personal falla para authenticated; pide columnas explícitas.
+grant select (id, unidad_id, servicio_id, tipo, nombre_completo, matricula, grado, turno, activo,
+              auth_user_id, version, creado_en, actualizado_en)
+  on public.personal to authenticated;
 grant insert (unidad_id, servicio_id, tipo, nombre_completo, matricula, grado, turno, activo,
               telegram_usuario)
   on public.personal to authenticated;
@@ -151,3 +160,45 @@ create view public.personal_lista with (security_invoker = true) as
 
 revoke all on public.personal_lista from anon, authenticated;
 grant select on public.personal_lista to authenticated;
+
+-- Telegram del personal: solo el jefe, solo su servicio.
+create or replace function app.personal_telegram()
+returns table (personal_id uuid, telegram_usuario text)
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+begin
+  if not app.es_jefe() then
+    raise exception 'Solo el jefe del servicio' using errcode = '42501';
+  end if;
+  return query
+    select p.id, p.telegram_usuario
+      from public.personal p
+     where p.servicio_id = app.servicio_id();
+end $$;
+
+revoke all on function app.personal_telegram() from public, anon;
+grant execute on function app.personal_telegram() to authenticated;
+
+-- Un servicio nunca se queda sin jefe activo: la última fila activa de tipo jefe no puede
+-- desactivarse, cambiar de tipo ni moverse de servicio. Toma un candado sobre el servicio
+-- para que dos cambios simultáneos (jefes que se desactivan mutuamente) se formen en fila.
+-- security definer: debe ver a todo el personal del servicio y poder tomar el candado.
+create or replace function app.conservar_jefe() returns trigger
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+begin
+  if old.tipo = 'jefe' and old.activo
+     and (not new.activo or new.tipo <> 'jefe' or new.servicio_id <> old.servicio_id) then
+    perform from public.servicios s where s.id = old.servicio_id for no key update;
+    if not exists (
+      select from public.personal p
+       where p.servicio_id = old.servicio_id and p.tipo = 'jefe' and p.activo and p.id <> old.id
+    ) then
+      raise exception 'El servicio no puede quedarse sin jefe activo' using errcode = 'P0001';
+    end if;
+  end if;
+  return new;
+end $$;
+
+revoke all on function app.conservar_jefe() from public, anon, authenticated;
+
+create trigger conservar_jefe before update on public.personal
+  for each row execute function app.conservar_jefe();

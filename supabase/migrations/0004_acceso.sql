@@ -158,8 +158,11 @@ declare
   unidad uuid;
   token text;
 begin
+  -- Candado sobre el servicio: dos regeneraciones simultáneas se forman en fila en vez de
+  -- chocar en el índice de "un enlace vigente" (no bloquea canjes ni lecturas).
   select s.unidad_id into unidad
-    from public.servicios s where s.id = servicio and s.activo;
+    from public.servicios s where s.id = servicio and s.activo
+     for no key update;
   if unidad is null then
     raise exception 'Servicio inexistente o inactivo' using errcode = 'P0002';
   end if;
@@ -190,7 +193,12 @@ begin
     from privado.enlaces_acceso e
     join public.servicios s on s.id = e.servicio_id and s.activo
    where e.token_hash = pg_catalog.sha256(convert_to(coalesce(token, ''), 'UTF8'))
-     and e.revocado_en is null;
+     and e.revocado_en is null
+  -- Candado compartido sobre el enlace hasta confirmar: si se está regenerando, el canje
+  -- espera y vuelve a evaluar "revocado_en is null" (y falla); si el canje llegó primero, la
+  -- regeneración espera a que la sesión exista y el disparador la revoca. Sin esto quedaba
+  -- una sesión vigente colgando de un enlace revocado. Varios canjes no se estorban entre sí.
+     for share of e;
   if enlace.id is null then
     raise exception 'Enlace no válido' using errcode = '28000';
   end if;
@@ -245,7 +253,7 @@ begin
 
   update public.sesiones_dispositivo
      set personal_declarado_id = declarar_personal.personal, ultimo_uso_en = now()
-   where id = actual.id;
+   where id = actual.id and revocada_en is null;
 end $$;
 
 -- Se revoca también a anon/authenticated de forma explícita por si el proyecto

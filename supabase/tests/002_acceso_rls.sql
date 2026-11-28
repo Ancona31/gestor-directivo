@@ -339,6 +339,20 @@ begin
   assert app.personal_declarado() = '00000000-0000-0000-0000-0000000000e1', 'nombre declarado';
 end $$;
 
+-- Telegram: un dispositivo no lo puede pedir (error de permiso, no solo cero filas)
+do $$
+begin
+  assert pg_temp.error_de($q$select telegram_usuario from public.personal$q$) like '42501:%',
+    'dispositivo pide telegram_usuario';
+  assert pg_temp.error_de($q$select * from public.personal$q$) like '42501:%',
+    'select * incluye telegram_usuario';
+  assert pg_temp.error_de($q$select * from app.personal_telegram()$q$) like '42501:%',
+    'dispositivo usa app.personal_telegram()';
+  -- La matrícula sí (se imprime en la hoja de programación)
+  assert (select matricula from public.personal
+           where id = '00000000-0000-0000-0000-0000000000e3') = '99000001', 'matrícula visible';
+end $$;
+
 -- ── Dispositivo del servicio B (d2): no ve nada de A ───────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000000d2');
 do $$
@@ -375,6 +389,7 @@ end $$;
 select pg_temp.debe_fallar(
   $q$select app.declarar_personal('00000000-0000-0000-0000-0000000000e1')$q$,
   'el kiosko no declara personal');
+select pg_temp.debe_fallar($q$select * from app.personal_telegram()$q$, 'kiosko lee telegram');
 
 select pg_temp.como('00000000-0000-0000-0000-0000000000d4');
 do $$
@@ -445,6 +460,19 @@ select pg_temp.debe_fallar(
   $q$insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo) values
      ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2',
       'residente', 'Residente Plantado en B')$q$, 'jefe A da de alta en B');
+
+-- Telegram: tampoco el jefe por la tabla; sí por la función, y solo de su servicio
+do $$
+begin
+  assert pg_temp.error_de($q$select telegram_usuario from public.personal$q$) like '42501:%',
+    'la columna sigue cerrada para el jefe';
+  assert (select telegram_usuario from app.personal_telegram()
+           where personal_id = '00000000-0000-0000-0000-0000000000e1') = 'res_a', 'jefe lee telegram';
+  assert (select count(*) from app.personal_telegram()) = 5, 'todo el personal de A (con inactivos)';
+  assert not exists (select from app.personal_telegram()
+                      where personal_id in ('00000000-0000-0000-0000-0000000000e4',
+                                            '00000000-0000-0000-0000-0000000000c2')), 'nada de B';
+end $$;
 select pg_temp.debe_fallar(
   $q$update public.personal set servicio_id = '00000000-0000-0000-0000-0000000000b2'
      where id = '00000000-0000-0000-0000-0000000000e1'$q$, 'jefe mueve personal de servicio');
@@ -594,6 +622,53 @@ begin
   assert app.registrar_intento('canje:ip-1', 3, interval '1 minute'), 'ventana nueva';
   assert (select count(*) from privado.limites_intentos where clave = 'canje:ip-1') = 1,
     'ventanas viejas borradas';
+end $$;
+
+-- ── El servicio nunca se queda sin jefe activo ─────────────────────────────────
+-- Con un solo jefe (A): no puede desactivarse a sí mismo
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
+select pg_temp.debe_fallar(
+  $q$update public.personal set activo = false where id = '00000000-0000-0000-0000-0000000000c1'$q$,
+  'el único jefe se desactiva');
+reset role;
+-- Ni el servidor puede cambiarle el tipo o desactivarlo (jefe B, sin cuenta ligada para aislar el disparador)
+update public.personal set auth_user_id = null where id = '00000000-0000-0000-0000-0000000000c2';
+select pg_temp.debe_fallar(
+  $q$update public.personal set tipo = 'residente' where id = '00000000-0000-0000-0000-0000000000c2'$q$,
+  'el único jefe cambia de tipo');
+select pg_temp.debe_fallar(
+  $q$update public.personal set activo = false where id = '00000000-0000-0000-0000-0000000000c2'$q$,
+  'el servidor desactiva al único jefe');
+
+-- Con dos jefes en A sí se puede desactivar a uno, pero no al que queda
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000a1',
+   '00000000-0000-0000-0000-0000000000b1', 'jefe', 'Jefe Suplente A');
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
+do $$
+begin
+  assert pg_temp.filas($q$update public.personal set activo = false
+    where id = '00000000-0000-0000-0000-0000000000c3'$q$) = 1, 'con dos jefes se desactiva uno';
+end $$;
+select pg_temp.debe_fallar(
+  $q$update public.personal set activo = false where id = '00000000-0000-0000-0000-0000000000c1'$q$,
+  'desactivar al jefe que queda');
+-- Reactivar al suplente y entonces el jefe con cuenta sí puede retirarse
+do $$
+begin
+  assert pg_temp.filas($q$update public.personal set activo = true
+    where id = '00000000-0000-0000-0000-0000000000c3'$q$) = 1;
+  assert pg_temp.filas($q$update public.personal set activo = false
+    where id = '00000000-0000-0000-0000-0000000000c1'$q$) = 1, 'se retira con suplente activo';
+  assert not app.es_jefe(), 'al desactivarse deja de ser jefe';
+end $$;
+reset role;
+do $$
+begin
+  assert (select count(*) from public.personal
+           where tipo = 'jefe' and activo and servicio_id = '00000000-0000-0000-0000-0000000000b1') = 1;
 end $$;
 
 rollback;
