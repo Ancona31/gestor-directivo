@@ -3,18 +3,22 @@
  * Estructura: subdelegación (2) · año de alta (2) · año de nacimiento (2) ·
  * consecutivo (4) · dígito verificador (1). El verificador es un Luhn sobre
  * los 10 primeros dígitos (pesos 1,2,1,2,… de izquierda a derecha).
+ *
+ * La especificación del censo (§3) admite capturarlo con o sin el verificador:
+ * con `{ verificadorOpcional: true }` se aceptan 10 dígitos (sin comprobar) u
+ * 11 (comprobando el verificador).
  */
 
 export type MotivoNssInvalido = "vacio" | "caracteres" | "longitud" | "verificador";
 
 export type ResultadoNss =
-  | { valido: true; nss: string }
+  | { valido: true; nss: string; conVerificador: boolean }
   | { valido: false; motivo: MotivoNssInvalido; mensaje: string };
 
 const MENSAJES: Record<MotivoNssInvalido, string> = {
   vacio: "El NSS está vacío.",
   caracteres: "El NSS solo puede tener dígitos.",
-  longitud: "El NSS debe tener 11 dígitos.",
+  longitud: "El NSS debe tener 11 dígitos (o 10 sin el verificador, donde se permita).",
   verificador: "El dígito verificador del NSS no coincide.",
 };
 
@@ -41,16 +45,22 @@ function invalido(motivo: MotivoNssInvalido): ResultadoNss {
   return { valido: false, motivo, mensaje: MENSAJES[motivo] };
 }
 
+export interface OpcionesNss {
+  /** Aceptar 10 dígitos sin verificador (captura del censo). Por omisión, no. */
+  verificadorOpcional?: boolean;
+}
+
 /** Normaliza y valida un NSS. Si es válido devuelve la forma normalizada. */
-export function validarNss(entrada: string): ResultadoNss {
+export function validarNss(entrada: string, opciones: OpcionesNss = {}): ResultadoNss {
   const nss = normalizarNss(entrada);
   if (nss === "") return invalido("vacio");
   if (!/^\d+$/.test(nss)) return invalido("caracteres");
+  if (opciones.verificadorOpcional && nss.length === 10) return { valido: true, nss, conVerificador: false };
   if (nss.length !== 11) return invalido("longitud");
   if (digitoVerificadorNss(nss.slice(0, 10)) !== Number(nss[10])) {
     return invalido("verificador");
   }
-  return { valido: true, nss };
+  return { valido: true, nss, conVerificador: true };
 }
 
 /** Generador pseudoaleatorio determinista (mulberry32). */
