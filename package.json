@@ -11,7 +11,14 @@
     "pruebas": "vitest run",
     "bd:reiniciar": "scripts/bd-local.sh reiniciar",
     "bd:probar": "scripts/bd-local.sh probar",
-    "bd:todo": "scripts/bd-local.sh todo"
+    "bd:todo": "scripts/bd-local.sh todo",
+    "e2e": "playwright test",
+    "formato": "node scripts/formato.mjs --escribir",
+    "formato:verificar": "node scripts/formato.mjs",
+    "verificar:migraciones": "node scripts/verificar-migraciones.mjs",
+    "verificar:frontera": "node scripts/verificar-frontera.mjs",
+    "verificar:secretos": "node scripts/verificar-secretos.mjs",
+    "verificar": "npm run verificar:migraciones && npm run verificar:frontera && npm run verificar:secretos"
   },
   "dependencies": {
     "next": "16.4.6",
@@ -19,12 +26,15 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "eslint-config-prettier": "10.1.9",
+    "prettier": "3.10.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"

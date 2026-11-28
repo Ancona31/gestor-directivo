@@ -1,0 +1,7 @@
+# Además de lo que ya ignora .gitignore.
+package-lock.json
+src/tipos/bd.ts
+supabase/.temp/
+# Prosa: se formatea a mano para no reescribir tablas largas ni la skill.
+docs/
+.claude/
