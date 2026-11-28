@@ -40,6 +40,9 @@ delete from public.servicios where id = '$SERVICIO';
 delete from public.unidades where id = '$UNIDAD';
 delete from auth.users where id in ('$J1', '$J2', '${D[0]}', '${D[1]}', '${D[2]}', '${D[3]}');
 delete from privado.limites_intentos where clave like 'conc:$CORRIDA%';
+-- Bitácora: solo la cadena propia del servicio (la global de unidades se deja íntegra).
+delete from auditoria.cambios where cadena_id = '$SERVICIO';
+delete from auditoria.cadenas where cadena_id = '$SERVICIO';
 SQL
   rm -rf "$TMP"
 }
