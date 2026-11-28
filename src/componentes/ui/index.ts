@@ -80,6 +80,14 @@ export {
 } from "./MarcoApp";
 export { BarraLateral, useTeclaMando, type PropsBarraLateral } from "./BarraLateral";
 export { BarraPestanas, type PropsBarraPestanas } from "./BarraPestanas";
+export {
+  BarraHerramientas,
+  BotonHerramienta,
+  type PropsBarraHerramientas,
+} from "./BarraHerramientas";
+export { Inspector, type PropsInspector } from "./Inspector";
+export { PantallaEmpujada, type PropsPantallaEmpujada } from "./PantallaEmpujada";
+export { TablaDatos, copiarTexto, type ColumnaDatos, type PropsTablaDatos } from "./TablaDatos";
 export { Pantalla, BotonBarra, type PropsPantalla } from "./Pantalla";
 export { ResortePresion } from "./ResortePresion";
 export {
