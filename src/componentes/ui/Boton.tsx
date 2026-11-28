@@ -116,7 +116,7 @@ export function Boton({
       {...resto}
     >
       {cargando ? (
-        <Indicador />
+        <IndicadorActividad />
       ) : icono ? (
         <Icono nombre={icono} tamano={tamanoIcono} grosor={2.2} />
       ) : null}
@@ -127,7 +127,7 @@ export function Boton({
 }
 
 /** Indicador de actividad de iOS (rayos que giran). */
-export function Indicador({ className }: { className?: string }) {
+export function IndicadorActividad({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className={clases("size-[1.1em] shrink-0 animate-girar", className)}>
       {Array.from({ length: 8 }, (_, i) => (

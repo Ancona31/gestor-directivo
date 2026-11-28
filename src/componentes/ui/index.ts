@@ -7,7 +7,7 @@ export { clases, type Tono } from "./clases";
 export { Icono, type NombreIcono, type PropsIcono } from "./Icono";
 export {
   Boton,
-  Indicador,
+  IndicadorActividad,
   clasesBoton,
   type PropsBoton,
   type VarianteBoton,
@@ -64,3 +64,5 @@ export {
   type TipoTransicion,
   type PropsEnlaceTransicion,
 } from "./navegacion-transicion";
+export { Notificacion, type PropsNotificacion } from "./Notificacion";
+export { Indicador, RelojFractura, type PropsIndicador, type PropsRelojFractura, type TonoIndicador } from "./Indicadores";

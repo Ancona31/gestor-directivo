@@ -94,7 +94,8 @@ export function Embudo({
   const llave = `embudo:${id}`;
   const [estado, setEstado] = useState<EstadoEmbudo>(() => inicial(respuestasIniciales));
   const [error, setError] = useState<string | null>(null);
-  const [direccion, setDireccion] = useState<"adelante" | "atras">("adelante");
+  // null al montar: la primera pregunta no se desliza (la pantalla ya llega con su propia transición).
+  const [direccion, setDireccion] = useState<"adelante" | "atras" | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
   const restaurado = useRef(false);
@@ -280,7 +281,7 @@ export function Embudo({
         className={clases(
           "flex min-h-[16rem] flex-col gap-6",
           pantallaCompleta && "flex-1 pt-8",
-          direccion === "adelante" ? "animate-paso-adelante" : "animate-paso-atras",
+          direccion === "adelante" ? "animate-paso-adelante" : direccion === "atras" ? "animate-paso-atras" : null,
         )}
       >
         {paso ? (

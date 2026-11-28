@@ -18,8 +18,9 @@ import {
   masCercano,
   prefiereMenosMovimiento,
   proyectar,
-  RESORTE_HOJA,
-  RESORTE_INERCIA,
+  resorteDeTokens,
+  resorteInerciaDeTokens,
+  tokenNumero,
   velocidadDeMuestras,
   type AnimacionResorte,
 } from "./resorte";
@@ -52,7 +53,6 @@ export interface PropsHoja {
 
 const anchos = { chico: 400, mediano: 540, grande: 720 } as const;
 const MEDIA = 0.52; // fracción de la pantalla del detente medio
-const ESCALA_FONDO = 0.065;
 
 const enfocables =
   'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -100,6 +100,7 @@ export function Hoja({
   const alto = useRef(800);
   const gesto = useRef<{ y0: number; p0: number; tomado: boolean; muestras: { valor: number; t: number }[] } | null>(null);
   const velocidadSalida = useRef(0);
+  const escalas = useRef({ media: 0.98, completa: 0.935, ventana: 0.965 });
 
   const posiciones = useCallback(() => {
     const h = alto.current;
@@ -129,7 +130,7 @@ export function Hoja({
           const activo = k > 0.001;
           escena.style.transformOrigin = `50% ${window.scrollY + window.innerHeight * 0.3}px`;
           escena.style.transform = activo
-            ? `translate3d(0, ${haciaCompleta * 10}px, 0) scale(${1 - 0.02 * k - ESCALA_FONDO * haciaCompleta})`
+            ? `translate3d(0, ${haciaCompleta * 10}px, 0) scale(${1 - (1 - escalas.current.media) * k - (escalas.current.media - escalas.current.completa) * haciaCompleta})`
             : "";
           // Radio y recorte fijos (no se animan: solo transform cambia por cuadro).
           if (activo !== (escena.dataset.retraida === "1")) {
@@ -146,7 +147,7 @@ export function Hoja({
         v.style.opacity = String(k);
         if (escena) {
           escena.style.transformOrigin = `50% ${window.scrollY + window.innerHeight / 2}px`;
-          escena.style.transform = k > 0.001 ? `scale(${1 - 0.035 * k})` : "";
+          escena.style.transform = k > 0.001 ? `scale(${1 - (1 - escalas.current.ventana) * k})` : "";
           escena.style.borderRadius = "";
         }
       }
@@ -162,7 +163,7 @@ export function Hoja({
         desde,
         hasta: destino,
         velocidad,
-        parametros: fuerte && modoTel.current ? RESORTE_INERCIA : RESORTE_HOJA,
+        parametros: fuerte && modoTel.current ? resorteInerciaDeTokens() : resorteDeTokens(),
         alCuadro: pintar,
         alTerminar,
         umbral: modoTel.current ? 0.5 : 0.002,
@@ -188,6 +189,11 @@ export function Hoja({
     if (!d) return;
     if (abierto && !d.open) {
       modoTel.current = esTelefono();
+      escalas.current = {
+        media: tokenNumero("--escala-fondo-hoja-media", 0.98),
+        completa: tokenNumero("--escala-fondo-hoja", 0.935),
+        ventana: tokenNumero("--escala-fondo-ventana", 0.965),
+      };
       alto.current = window.innerHeight;
       d.showModal();
       if (modoTel.current) document.documentElement.style.background = "#000";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Alerta,
   AlertaClinica,
@@ -18,11 +18,15 @@ import {
   Hoja,
   HojaAcciones,
   Icono,
+  Indicador,
   Insignia,
+  Notificacion,
+  RelojFractura,
   Interruptor,
   Lista,
   Menu,
   Modal,
+  Aviso,
   Selector,
   Semaforo,
   Stepper,
@@ -255,8 +259,32 @@ export function DemoCapas() {
   const [modal, setModal] = useState(false);
   const [alerta, setAlerta] = useState(false);
   const [acciones, setAcciones] = useState(false);
+  const [banner, setBanner] = useState(false);
+  const [sesion, setSesion] = useState(false);
   return (
     <div className="flex flex-wrap gap-3">
+      <Boton variante="gris" onClick={() => setBanner(true)}>
+        Notificación
+      </Boton>
+      <Boton variante="gris" onClick={() => setSesion(true)}>
+        Aviso de sesión
+      </Boton>
+      <Notificacion
+        visible={banner}
+        alCerrar={() => setBanner(false)}
+        titulo="Pendiente nuevo"
+        mensaje="Paciente Prueba 07 · tomar biometría de control"
+        icono="campana"
+        tono="rojo"
+      />
+      <Alerta
+        abierto={sesion}
+        alCerrar={() => setSesion(false)}
+        icono="escudo"
+        titulo="Tu sesión terminó"
+        mensaje="El jefe revocó este dispositivo (simulado). Abre de nuevo el enlace del servicio."
+        acciones={[{ etiqueta: "Entendido", estilo: "cancelar", alElegir: () => setSesion(false) }]}
+      />
       <Boton variante="tintado" onClick={() => setHoja(true)}>
         Hoja con detentes
       </Boton>
@@ -341,6 +369,8 @@ export function DemoCapas() {
       <Alerta
         abierto={alerta}
         alCerrar={() => setAlerta(false)}
+        icono="basura"
+        tonoIcono="rojo"
         titulo="¿Dar de alta a Paciente Prueba 07?"
         mensaje="Es una demostración: no se guarda nada."
         acciones={[
@@ -393,5 +423,141 @@ export function DemoTabla() {
       </p>
       <EstadoVacio icono="bandeja" titulo="Sin pacientes de prueba" descripcion="Así se ve una tabla o lista vacía." accion={<Boton variante="tintado">Agregar ingreso</Boton>} />
     </div>
+  );
+}
+
+function Par({ titulo, reposo, activo }: { titulo: string; reposo: ReactNode; activo: ReactNode }) {
+  return (
+    <li className="grid grid-cols-1 gap-3 border-b border-separador px-4 py-4 last:border-b-0 sm:grid-cols-[11rem_1fr_1fr] sm:items-center">
+      <span className="text-encabezado text-texto">{titulo}</span>
+      <span className="flex flex-col gap-1.5">
+        <span className="text-leyenda text-texto-secundario uppercase">En reposo</span>
+        <span className="flex flex-wrap items-center gap-2">{reposo}</span>
+      </span>
+      <span className="flex flex-col gap-1.5">
+        <span className="text-leyenda text-texto-secundario uppercase">Activo</span>
+        <span className="flex flex-wrap items-center gap-2">{activo}</span>
+      </span>
+    </li>
+  );
+}
+
+export function DemoAlertas() {
+  const [horas, setHoras] = useState(31);
+  return (
+    <ul role="list" className="esquina-continua list-none overflow-hidden rounded-grupo bg-superficie pl-0">
+      <Par
+        titulo="Alergia"
+        reposo={<Indicador icono="cheque" tono="gris" texto="Sin alergias conocidas" />}
+        activo={
+          <>
+            <AlertaClinica tipo="alergia" detalle="Sustancia ficticia X" />
+            <AlertaClinica tipo="alergia" forma="etiqueta" detalle="Sustancia ficticia X" />
+          </>
+        }
+      />
+      <Par
+        titulo="Anticoagulante"
+        reposo={<Indicador icono="cheque" tono="gris" texto="Sin anticoagulante" />}
+        activo={
+          <>
+            <AlertaClinica tipo="anticoagulante" detalle="Fármaco ficticio Y" />
+            <AlertaClinica tipo="anticoagulante" forma="etiqueta" detalle="Fármaco ficticio Y" />
+          </>
+        }
+      />
+      <Par
+        titulo="Listo para programar"
+        reposo={<Semaforo estado="verde" />}
+        activo={
+          <div className="flex w-full flex-col gap-3">
+            <Semaforo estado="amarillo" forma="detalle" faltantes={["Valoración preanestésica (VPA)", "Plaquetas sin capturar"]} />
+            <Semaforo estado="rojo" forma="detalle" faltantes={["Glucosa 236 mg/dL (> 200)"]} />
+          </div>
+        }
+      />
+      <Par
+        titulo="Pendientes"
+        reposo={
+          <Burbuja cantidad={0}>
+            <Avatar texto="07" semilla="p07" />
+          </Burbuja>
+        }
+        activo={
+          <Burbuja cantidad={3} etiqueta="3 pendientes">
+            <Avatar texto="07" semilla="p07" />
+          </Burbuja>
+        }
+      />
+      <Par
+        titulo="Hemoglobina posquirúrgica"
+        reposo={<Indicador icono="gota" tono="verde" texto="Hb 11.2 g/dL" />}
+        activo={
+          <Aviso
+            tono="error"
+            titulo="Hb 7.6 g/dL · valorar transfusión"
+            className="w-full"
+            accion={
+              <Boton variante="peligro-tintado" tamano="compacto">
+                Agregar pendiente
+              </Boton>
+            }
+          >
+            Menor de 8 g/dL tras la cirugía (dato ficticio).
+          </Aviso>
+        }
+      />
+      <Par
+        titulo="Al programar"
+        reposo={<Indicador icono="cheque" tono="verde" texto="Laboratorios en rango" />}
+        activo={
+          <Aviso
+            tono="atencion"
+            titulo="La última hemoglobina es menor de 10"
+            className="w-full"
+            accion={
+              <Boton variante="tintado" tamano="compacto">
+                Programar igual
+              </Boton>
+            }
+          >
+            9.1 g/dL, ayer 22:10 (ficticio). No bloquea: solo te avisa.
+          </Aviso>
+        }
+      />
+      <Par
+        titulo="Tiempo en estado"
+        reposo={<Indicador icono="reloj" tono="verde" texto="Listo para alta · hoy" />}
+        activo={<Indicador icono="reloj" tono="naranja" texto="Listo para alta · 2 días" latido />}
+      />
+      <Par
+        titulo="Fractura de cadera"
+        reposo={<RelojFractura horas={6} />}
+        activo={
+          <>
+            <RelojFractura horas={horas} />
+            <RelojFractura horas={52} />
+            <Boton variante="gris" tamano="compacto" onClick={() => setHoras((h) => (h >= 60 ? 6 : h + 9))}>
+              +9 h
+            </Boton>
+          </>
+        }
+      />
+      <Par
+        titulo="Actualización diaria"
+        reposo={<Indicador icono="cheque" tono="verde" texto="Actualizado 07:40" />}
+        activo={<Indicador icono="reloj" tono="naranja" texto="Sin actualizar hoy" />}
+      />
+      <Par
+        titulo="Envío a tercer nivel"
+        reposo={<Indicador icono="enviar" tono="gris" texto="Sin envío" />}
+        activo={<Indicador icono="enviar" tono="indigo" texto="Envío a 3.er nivel · folio 000-PRUEBA" />}
+      />
+      <Par
+        titulo="Cama"
+        reposo={<Indicador icono="cama" tono="acento" texto="Cama 07" />}
+        activo={<Indicador icono="cama" tono="naranja" texto="En espera de asignación" punteado />}
+      />
+    </ul>
   );
 }

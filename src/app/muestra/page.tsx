@@ -12,7 +12,7 @@ import {
   Semaforo,
   Tarjeta,
 } from "@/componentes/ui";
-import { DemoBotones, DemoBurbujas, DemoCampos, DemoCapas, DemoControles, DemoOpciones, DemoTabla } from "./demos";
+import { DemoAlertas, DemoBotones, DemoBurbujas, DemoCampos, DemoCapas, DemoControles, DemoOpciones, DemoTabla } from "./demos";
 import { destinosMuestra, NOMBRE_APP } from "./navegacion";
 import { PieLateral } from "./PieLateral";
 
@@ -149,6 +149,14 @@ export default function Muestra() {
             </Tarjeta>
           </Seccion>
 
+          <Seccion
+            id="alertas"
+            titulo="Alertas del censo"
+            descripcion="Cada alerta en reposo y activa. Ícono propio y texto; el color refuerza, nunca es lo único. Nada bloquea."
+          >
+            <DemoAlertas />
+          </Seccion>
+
           <Seccion id="avisos" titulo="Avisos">
             <div className="grid gap-3 md:grid-cols-2">
               <Aviso tono="info" titulo="Entrega de guardia">
@@ -174,7 +182,7 @@ export default function Muestra() {
             </div>
           </Seccion>
 
-          <Seccion id="capas" titulo="Capas" descripcion="Hoja con asa y detentes, hoja completa, hoja de acciones y alerta.">
+          <Seccion id="capas" titulo="Capas" descripcion="Hoja con asa y detentes, hoja completa, hoja de acciones, alerta, notificación y aviso de sesión. Detrás: la pantalla se oscurece, se desenfoca y se retrae.">
             <DemoCapas />
           </Seccion>
 

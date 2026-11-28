@@ -14,6 +14,21 @@ export interface ParametrosResorte {
 }
 
 export const RESORTE_SUAVE: ParametrosResorte = { amortiguacion: 1, respuesta: 0.35 };
+
+/** Lee un número de una variable CSS de :root (perillas de globals.css); si no hay, el respaldo. */
+export function tokenNumero(nombre: string, respaldo: number): number {
+  if (typeof document === "undefined") return respaldo;
+  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(nombre));
+  return Number.isFinite(v) ? v : respaldo;
+}
+
+/** Resorte de hojas según los tokens --resorte-amortiguacion y --resorte-respuesta. */
+export function resorteDeTokens(): ParametrosResorte {
+  return { amortiguacion: tokenNumero("--resorte-amortiguacion", 1), respuesta: tokenNumero("--resorte-respuesta", 0.32) };
+}
+export function resorteInerciaDeTokens(): ParametrosResorte {
+  return { amortiguacion: tokenNumero("--resorte-inercia-amortiguacion", 0.86), respuesta: tokenNumero("--resorte-respuesta", 0.32) };
+}
 export const RESORTE_HOJA: ParametrosResorte = { amortiguacion: 1, respuesta: 0.32 };
 export const RESORTE_INERCIA: ParametrosResorte = { amortiguacion: 0.86, respuesta: 0.32 };
 
