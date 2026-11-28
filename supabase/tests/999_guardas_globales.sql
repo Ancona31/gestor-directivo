@@ -121,7 +121,9 @@ begin
     ('configuracion_historial', 'ya es el historial inmutable de la configuración'),
     ('cat_diagnosticos', 'catálogo global CIE-10; solo cambia por migración'),
     ('mensajes_salientes', 'outbox técnico que mueve el worker; su contenido es reservado'),
-    ('telegram_entrantes', 'ya es un registro de solo inserción de lo que llega al bot');
+    ('telegram_entrantes', 'ya es un registro de solo inserción de lo que llega al bot'),
+    ('estancia_estados', 'historial que escribe solo el disparador desde estancias; la auditoría de estancias ya registra cada cambio de estado con su autoría'),
+    ('estancia_egresos_deshechos', 'evidencia inmutable de solo inserción escrita por app.fn_deshacer_egreso; el deshacer también queda en la auditoría de estancias');
 
   select string_agg(c.relname, ', ' order by c.relname) into culpables
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
