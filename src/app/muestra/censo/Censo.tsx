@@ -564,7 +564,7 @@ export function Censo() {
             }
           />
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 text-leyenda text-texto-secundario">
+          <div className="flex h-5 items-center gap-x-4 overflow-hidden px-2 text-leyenda whitespace-nowrap text-texto-secundario">
             <ul className="flex list-none items-center gap-3 pl-0 text-leyenda text-texto-secundario xl:gap-4">
               {[
                 ["Cirugías hoy", hoy, ""],
@@ -592,11 +592,11 @@ export function Censo() {
             <span className="flex items-center gap-1">
               <kbd className="tecla">⇧</kbd> + clic para un rango
             </span>
-            <span className="flex items-center gap-1">
+            <span className="hidden items-center gap-1 2xl:flex">
               <kbd className="tecla">↑</kbd>
               <kbd className="tecla">↓</kbd> moverse · <kbd className="tecla">↵</kbd> abrir
             </span>
-            <span className="flex items-center gap-1">
+            <span className="hidden items-center gap-1 xl:flex">
               <kbd className="tecla">{mando}A</kbd> seleccionar todo
             </span>
           </div>
