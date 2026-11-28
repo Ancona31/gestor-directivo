@@ -21,16 +21,24 @@ export interface PropsBurbuja {
  * Si el elemento es un botón, pon el conteo también en su aria-label: la
  * burbuja anuncia su texto aparte.
  */
-export function Burbuja({ cantidad, maximo = 99, etiqueta, mostrarCero = false, tono = "rojo", children, className }: PropsBurbuja) {
+export function Burbuja({
+  cantidad,
+  maximo = 99,
+  etiqueta,
+  mostrarCero = false,
+  tono = "rojo",
+  children,
+  className,
+}: PropsBurbuja) {
   const visible = cantidad > 0 || mostrarCero;
   const texto = cantidad > maximo ? `${maximo}+` : String(cantidad);
   const burbuja = visible ? (
     <span
       className={clases(
-        "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-mini font-bold tabular-nums",
-        "ring-2 ring-superficie",
+        "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-leyenda-2 font-semibold tabular-nums leading-none",
+        "ring-2 ring-fondo",
         tono === "rojo" ? "bg-rojo text-sobre-rojo" : "bg-acento-solido text-sobre-acento",
-        children ? "pointer-events-none absolute -top-1.5 -right-1.5" : null,
+        children ? "pointer-events-none absolute -top-1 -right-1.5" : null,
         !children && className,
       )}
     >
@@ -40,5 +48,10 @@ export function Burbuja({ cantidad, maximo = 99, etiqueta, mostrarCero = false, 
   ) : null;
 
   if (!children) return burbuja;
-  return <span className={clases("relative inline-flex", className)}>{children}{burbuja}</span>;
+  return (
+    <span className={clases("relative inline-flex", className)}>
+      {children}
+      {burbuja}
+    </span>
+  );
 }

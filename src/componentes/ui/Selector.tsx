@@ -9,7 +9,10 @@ export interface OpcionSelector {
   deshabilitada?: boolean;
 }
 
-export interface PropsSelector extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "className" | "children"> {
+export interface PropsSelector extends Omit<
+  SelectHTMLAttributes<HTMLSelectElement>,
+  "className" | "children"
+> {
   etiqueta: ReactNode;
   opciones: OpcionSelector[];
   /** Primera opción vacía, p. ej. "Elige una cama". */
@@ -63,9 +66,9 @@ export function Selector({
           ))}
         </select>
         <Icono
-          nombre="chevron-abajo"
+          nombre="ordenar"
           tamano={18}
-          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-texto-secundario"
+          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-acento"
         />
       </div>
     </EnvolturaCampo>

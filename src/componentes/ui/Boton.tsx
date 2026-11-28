@@ -2,25 +2,49 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { clases } from "./clases";
 import { Icono, type NombreIcono } from "./Icono";
 
-export type VarianteBoton = "primario" | "secundario" | "sutil" | "peligro";
-/** compacto y normal miden 44 px de alto (blanco táctil mínimo); grande, 56 px. */
+/**
+ * Estilos de botón de iOS:
+ *   relleno (= primario)   azul sólido, texto blanco — uno por pantalla
+ *   tintado (= secundario) fondo azul tenue, texto azul
+ *   gris                   relleno gris de sistema, texto azul
+ *   plano (= sutil)        solo texto azul
+ *   peligro                rojo sólido · peligro-tintado: rojo tenue, texto rojo
+ * Los nombres de la primera vuelta (primario, secundario, sutil) siguen valiendo.
+ */
+export type VarianteBoton =
+  | "primario"
+  | "relleno"
+  | "secundario"
+  | "tintado"
+  | "gris"
+  | "sutil"
+  | "plano"
+  | "peligro"
+  | "peligro-tintado";
+/** compacto (dibujo 36 px, área 44) · normal 44 px · grande 52 px (pase de visita). */
 export type TamanoBoton = "compacto" | "normal" | "grande";
 /** auto: lo que mida el texto · completo: siempre 100 % · movil: 100 % solo en pantallas chicas. */
 export type AnchoBoton = "auto" | "completo" | "movil";
+/** capsula (por omisión, iOS 26) o redondeada (esquinas de 12 px, para botones anchos en grupos). */
+export type FormaBoton = "capsula" | "redondeada";
 
 const variantes: Record<VarianteBoton, string> = {
-  primario:
-    "bg-acento-solido text-sobre-acento shadow-sutil hover:bg-acento-solido-presionado active:bg-acento-solido-presionado",
-  secundario:
-    "bg-superficie text-acento border border-borde-control hover:bg-superficie-presionada active:bg-superficie-presionada",
-  sutil: "bg-transparent text-acento hover:bg-acento-suave active:bg-acento-suave",
-  peligro: "bg-rojo text-sobre-rojo shadow-sutil hover:brightness-95 active:brightness-90",
+  primario: "bg-acento-solido text-sobre-acento active:bg-acento-solido-presionado",
+  relleno: "bg-acento-solido text-sobre-acento active:bg-acento-solido-presionado",
+  secundario: "bg-acento-suave text-acento active:brightness-95",
+  tintado: "bg-acento-suave text-acento active:brightness-95",
+  gris: "bg-relleno text-acento active:bg-relleno-fuerte",
+  sutil: "bg-transparent text-acento active:opacity-50",
+  plano: "bg-transparent text-acento active:opacity-50",
+  peligro: "bg-rojo text-sobre-rojo active:brightness-90",
+  "peligro-tintado": "bg-rojo-suave text-rojo-texto active:brightness-95",
 };
 
 const tamanos: Record<TamanoBoton, string> = {
-  compacto: "min-h-toque px-3 text-nota gap-1.5 rounded-sm",
-  normal: "min-h-toque px-4 text-cuerpo gap-2 rounded-md",
-  grande: "min-h-toque-grande px-5 text-subtitulo gap-2 rounded-lg",
+  compacto:
+    "h-9 px-3.5 text-subencabezado font-semibold gap-1.5 relative after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
+  normal: "min-h-toque px-5 text-cuerpo font-semibold gap-2",
+  grande: "min-h-[3.25rem] px-6 text-cuerpo font-semibold gap-2",
 };
 
 const anchos: Record<AnchoBoton, string> = {
@@ -33,16 +57,24 @@ export interface OpcionesClasesBoton {
   variante?: VarianteBoton;
   tamano?: TamanoBoton;
   ancho?: AnchoBoton;
+  forma?: FormaBoton;
 }
 
 /** Clases de botón, para dar el mismo aspecto a un <Link> u otro elemento. */
-export function clasesBoton({ variante = "primario", tamano = "normal", ancho = "auto" }: OpcionesClasesBoton = {}) {
+export function clasesBoton({
+  variante = "primario",
+  tamano = "normal",
+  ancho = "auto",
+  forma = "capsula",
+}: OpcionesClasesBoton = {}) {
   return clases(
-    "inline-flex select-none items-center justify-center font-semibold whitespace-nowrap",
-    "transition-[background-color,transform,filter] duration-(--duracion-instante) ease-salida",
+    "inline-flex select-none items-center justify-center whitespace-nowrap",
+    // Respuesta inmediata al presionar: escala leve, sin esperar al soltar.
+    "transition-[transform,background-color,opacity,filter] duration-(--duracion-instante) ease-out",
     "motion-safe:active:scale-[0.97]",
-    "disabled:cursor-not-allowed disabled:active:scale-100 [&:disabled:not([aria-busy])]:opacity-50",
+    "disabled:cursor-not-allowed disabled:active:scale-100 [&:disabled:not([aria-busy])]:opacity-40",
     "aria-busy:cursor-progress",
+    forma === "capsula" ? "rounded-full" : "rounded-md",
     variantes[variante],
     tamanos[tamano],
     anchos[ancho],
@@ -63,6 +95,7 @@ export function Boton({
   variante,
   tamano,
   ancho,
+  forma,
   cargando = false,
   textoCargando,
   icono,
@@ -73,25 +106,50 @@ export function Boton({
   children,
   ...resto
 }: PropsBoton) {
-  const tamanoIcono = tamano === "grande" ? 22 : tamano === "compacto" ? 18 : 20;
+  const tamanoIcono = tamano === "compacto" ? 17 : 19;
   return (
     <button
       type={type}
       disabled={disabled || cargando}
       aria-busy={cargando || undefined}
-      className={clases(clasesBoton({ variante, tamano, ancho }), className)}
+      className={clases(clasesBoton({ variante, tamano, ancho, forma }), className)}
       {...resto}
     >
       {cargando ? (
-        <span
-          aria-hidden="true"
-          className="size-[1.1em] shrink-0 animate-girar rounded-full border-2 border-current border-r-transparent"
-        />
+        <IndicadorActividad />
       ) : icono ? (
-        <Icono nombre={icono} tamano={tamanoIcono} />
+        <Icono nombre={icono} tamano={tamanoIcono} grosor={2.2} />
       ) : null}
       {cargando && textoCargando ? textoCargando : children}
-      {!cargando && iconoFinal ? <Icono nombre={iconoFinal} tamano={tamanoIcono} /> : null}
+      {!cargando && iconoFinal ? (
+        <Icono nombre={iconoFinal} tamano={tamanoIcono} grosor={2.2} />
+      ) : null}
     </button>
+  );
+}
+
+/** Indicador de actividad de iOS (rayos que giran). */
+export function IndicadorActividad({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={clases("size-[1.1em] shrink-0 animate-girar", className)}
+    >
+      {Array.from({ length: 8 }, (_, i) => (
+        <line
+          key={i}
+          x1="12"
+          y1="3"
+          x2="12"
+          y2="7.5"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          opacity={0.25 + (i / 8) * 0.75}
+          transform={`rotate(${i * 45} 12 12)`}
+        />
+      ))}
+    </svg>
   );
 }

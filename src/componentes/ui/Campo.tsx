@@ -1,15 +1,20 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import {
+  useId,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+} from "react";
 import { clases } from "./clases";
 import { Icono } from "./Icono";
 
 /** Clases del control (input, textarea, select). 16 px para que iOS no haga zoom. */
 export const clasesControl = clases(
-  "w-full min-h-toque rounded-md border border-borde-control bg-superficie px-3 py-2 text-cuerpo text-texto",
+  "w-full min-h-toque rounded-md border-0 bg-relleno px-3.5 py-2.5 text-cuerpo text-texto",
   "placeholder:text-texto-terciario",
-  "transition-[border-color,box-shadow] duration-(--duracion-rapida)",
-  "focus-visible:outline-none focus-visible:border-foco focus-visible:ring-3 focus-visible:ring-foco/35",
-  "disabled:cursor-not-allowed disabled:bg-superficie-hundida disabled:text-texto-secundario",
-  "aria-invalid:border-rojo aria-invalid:ring-1 aria-invalid:ring-rojo",
+  "transition-[box-shadow,background-color] duration-(--duracion-rapida)",
+  "focus-visible:outline-none focus-visible:bg-superficie focus-visible:ring-2 focus-visible:ring-foco",
+  "disabled:cursor-not-allowed disabled:opacity-60",
+  "aria-invalid:bg-rojo-suave aria-invalid:ring-2 aria-invalid:ring-rojo",
 );
 
 interface PropsEnvoltura {
@@ -41,19 +46,30 @@ export function EnvolturaCampo({
 }: PropsEnvoltura) {
   return (
     <div className={clases("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className={clases("text-nota font-semibold text-texto", etiquetaOculta && "sr-only")}>
+      <label
+        htmlFor={id}
+        className={clases(
+          "px-1 text-pie font-semibold text-texto-secundario",
+          etiquetaOculta && "sr-only",
+        )}
+      >
         {etiqueta}
-        {obligatorio ? <span className="ml-1 font-normal text-texto-secundario">(obligatorio)</span> : null}
+        {obligatorio ? (
+          <span className="ml-1 font-normal text-texto-secundario">(obligatorio)</span>
+        ) : null}
       </label>
       {children}
       {error ? (
-        <p id={`${id}-error`} className="flex items-start gap-1.5 text-nota font-medium text-rojo-texto">
-          <Icono nombre="error" tamano={18} className="mt-px" />
+        <p
+          id={`${id}-error`}
+          className="flex items-start gap-1.5 px-1 text-pie font-medium text-rojo-texto"
+        >
+          <Icono nombre="error" tamano={16} className="mt-px" />
           <span>{error}</span>
         </p>
       ) : null}
       {ayuda ? (
-        <p id={`${id}-ayuda`} className="text-nota text-texto-secundario">
+        <p id={`${id}-ayuda`} className="px-1 text-pie text-texto-secundario">
           {ayuda}
         </p>
       ) : null}
@@ -91,7 +107,17 @@ type PropsArea = PropsComunes &
 
 export type PropsCampo = PropsTexto | PropsNumero | PropsArea;
 
-const clavesPropias = ["etiqueta", "ayuda", "error", "obligatorio", "etiquetaOculta", "className", "variante", "sufijo", "type"] as const;
+const clavesPropias = [
+  "etiqueta",
+  "ayuda",
+  "error",
+  "obligatorio",
+  "etiquetaOculta",
+  "className",
+  "variante",
+  "sufijo",
+  "type",
+] as const;
 type ClavePropia = (typeof clavesPropias)[number];
 
 /** Quita las props de diseño para pasar el resto al elemento nativo. */
@@ -120,7 +146,14 @@ export function Campo(props: PropsCampo) {
   let control: ReactNode;
   if (props.variante === "area") {
     const resto = sinComunes(props);
-    control = <textarea {...resto} {...comunes} rows={resto.rows ?? 3} className={clases(clasesControl, "resize-y py-2.5")} />;
+    control = (
+      <textarea
+        {...resto}
+        {...comunes}
+        rows={resto.rows ?? 3}
+        className={clases(clasesControl, "resize-y py-2.5")}
+      />
+    );
   } else if (props.variante === "numero") {
     const { sufijo } = props;
     const resto = sinComunes(props);
@@ -138,7 +171,7 @@ export function Campo(props: PropsCampo) {
         {entrada}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-nota text-texto-secundario"
+          className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-cuerpo text-texto-secundario"
         >
           {sufijo}
         </span>
@@ -148,7 +181,9 @@ export function Campo(props: PropsCampo) {
     );
   } else {
     const resto = sinComunes(props);
-    control = <input {...resto} {...comunes} type={props.type ?? "text"} className={clasesControl} />;
+    control = (
+      <input {...resto} {...comunes} type={props.type ?? "text"} className={clasesControl} />
+    );
   }
 
   return (

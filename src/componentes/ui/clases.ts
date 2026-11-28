@@ -4,4 +4,4 @@ export function clases(...partes: Array<string | false | null | undefined>): str
 }
 
 /** Tonos semánticos compartidos por Insignia, Aviso, Semaforo, etc. */
-export type Tono = "neutro" | "acento" | "verde" | "amarillo" | "rojo" | "gris";
+export type Tono = "neutro" | "acento" | "verde" | "amarillo" | "naranja" | "rojo" | "gris";

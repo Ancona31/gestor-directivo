@@ -1,25 +1,101 @@
 /**
- * Sistema de diseño de Gestor Directivo. Importa desde aquí:
- *   import { Boton, Tabla, Semaforo } from "@/componentes/ui";
+ * Sistema de diseño de Gestor Directivo (lenguaje iOS/iPadOS). Importa desde aquí:
+ *   import { Boton, Lista, FilaLista, Hoja } from "@/componentes/ui";
  * Tokens y su documentación: src/app/globals.css.
  */
 export { clases, type Tono } from "./clases";
 export { Icono, type NombreIcono, type PropsIcono } from "./Icono";
-export { Boton, clasesBoton, type PropsBoton, type VarianteBoton, type TamanoBoton, type AnchoBoton } from "./Boton";
+export {
+  Boton,
+  IndicadorActividad,
+  clasesBoton,
+  type PropsBoton,
+  type VarianteBoton,
+  type TamanoBoton,
+  type AnchoBoton,
+  type FormaBoton,
+} from "./Boton";
 export { Campo, clasesControl, type PropsCampo } from "./Campo";
 export { Selector, type PropsSelector, type OpcionSelector } from "./Selector";
 export { Casilla, type PropsCasilla } from "./Casilla";
 export { GrupoOpciones, type PropsGrupoOpciones, type OpcionGrupo } from "./GrupoOpciones";
-export { Semaforo, textosSemaforo, type EstadoSemaforo, type PropsSemaforo } from "./Semaforo";
+export {
+  ControlSegmentado,
+  type PropsControlSegmentado,
+  type OpcionSegmento,
+} from "./ControlSegmentado";
+export { Interruptor, type PropsInterruptor } from "./Interruptor";
+export { Stepper, type PropsStepper } from "./Stepper";
+export { BarraBusqueda, type PropsBarraBusqueda } from "./BarraBusqueda";
+export {
+  Lista,
+  FilaLista,
+  FilaCampo,
+  IconoRecuadro,
+  type PropsLista,
+  type PropsFilaLista,
+  type PropsFilaCampo,
+  type ColorSistema,
+} from "./Lista";
+export { Avatar, type PropsAvatar } from "./Avatar";
+export {
+  Semaforo,
+  SimboloSemaforo,
+  textosSemaforo,
+  type EstadoSemaforo,
+  type PropsSemaforo,
+} from "./Semaforo";
 export { Insignia, type PropsInsignia } from "./Insignia";
 export { Burbuja, type PropsBurbuja } from "./Burbuja";
 export { Tarjeta, type PropsTarjeta } from "./Tarjeta";
+export { Hoja, type PropsHoja, type Detente } from "./Hoja";
 export { Modal, type PropsModal } from "./Modal";
+export { Alerta, type PropsAlerta, type AccionAlerta } from "./Alerta";
+export { HojaAcciones, type PropsHojaAcciones, type AccionHoja } from "./HojaAcciones";
+export { Menu, type PropsMenu, type OpcionMenu, type ElementoMenu } from "./Menu";
 export { Aviso, type PropsAviso, type TonoAviso } from "./Aviso";
 export { EstadoVacio, type PropsEstadoVacio } from "./EstadoVacio";
 export { Esqueleto, type PropsEsqueleto } from "./Esqueleto";
 export { AlertaClinica, type PropsAlertaClinica, type TipoAlertaClinica } from "./AlertaClinica";
 export { Tabla, type ColumnaTabla, type PropsTabla } from "./Tabla";
-export { ordenarFilas, siguienteOrden, compararValores, alternarColumna, type Orden, type Direccion, type ValorOrdenable } from "./tabla-orden";
+export {
+  ordenarFilas,
+  siguienteOrden,
+  compararValores,
+  alternarColumna,
+  type Orden,
+  type Direccion,
+  type ValorOrdenable,
+} from "./tabla-orden";
 export { Embudo, type PropsEmbudo } from "./Embudo";
 export type { PasoEmbudo, Respuestas, ValorRespuesta, OpcionPaso } from "./embudo-logica";
+export { MarcoApp, type PropsMarcoApp, type DestinoNavegacion } from "./MarcoApp";
+export { Pantalla, BotonBarra, type PropsPantalla } from "./Pantalla";
+export {
+  animarResorte,
+  estadoResorte,
+  proyectar,
+  elastico,
+  prefiereMenosMovimiento,
+  RESORTE_SUAVE,
+  RESORTE_HOJA,
+  RESORTE_INERCIA,
+  type ParametrosResorte,
+  type AnimacionResorte,
+} from "./resorte";
+export {
+  EnlaceTransicion,
+  RastreadorRuta,
+  navegarConTransicion,
+  useNavegar,
+  type TipoTransicion,
+  type PropsEnlaceTransicion,
+} from "./navegacion-transicion";
+export { Notificacion, type PropsNotificacion } from "./Notificacion";
+export {
+  Indicador,
+  RelojFractura,
+  type PropsIndicador,
+  type PropsRelojFractura,
+  type TonoIndicador,
+} from "./Indicadores";
