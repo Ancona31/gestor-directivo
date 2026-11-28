@@ -2,7 +2,9 @@ import { Path, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import { estanciaProlongada, fueraDeCorte, LAB, sangradoSugiereHb, type ClaveLab } from "@/lib/dominio/laboratorios";
 import { coloresDeMembrete, DocumentoPDF } from "../DocumentoPDF";
 import { fechaCorta, fechaLarga, numero, porcentaje, sumarDias, tituloBitacora } from "../formato";
-import { TINTA, TONO, type Tono } from "../paleta";
+import { paletaImpresion, TINTA, type PaletaImpresion, type TintaImpresion, type TONO } from "../paleta";
+
+type NombreTono = keyof typeof TONO;
 import { Pastilla } from "../Pastilla";
 import { TablaPDF, type ColumnaPDF } from "../TablaPDF";
 import { PESO, TABULAR } from "../tipografia";
@@ -50,7 +52,7 @@ const MEDIDAS: Record<DensidadCenso, Medidas> = {
     letra: 5,
     chica: 4.5,
     interlinea: 1.1,
-    relleno: { vertical: 1, horizontal: 1.6 },
+    relleno: { vertical: 0.85, horizontal: 1.6 },
     pastilla: 4.2,
     margen: 21, // 7.4 mm: seguro para impresoras de oficina
     encabezadoTabla: 4.9,
@@ -59,17 +61,17 @@ const MEDIDAS: Record<DensidadCenso, Medidas> = {
       cama: 1.15,
       nss: 2.05,
       agregado: 1.7,
-      nombre: 3.5,
+      nombre: 3.9,
       edad: 0.8,
       genero: 1.1,
       edadGenero: 0.95,
       ingreso: 1.6,
       viaIngreso: 1.8,
-      diagnostico: 7.2,
+      diagnostico: 6.9,
       medico: 1.75,
-      estado: 2.75,
+      estado: 3.05,
       laboratorios: 6,
-      pendientes: 7.6,
+      pendientes: 7.3,
       valoraciones: 4.8,
       tipoSangre: 1,
       estudiosImagen: 1.4,
@@ -112,62 +114,67 @@ const MEDIDAS: Record<DensidadCenso, Medidas> = {
 /** Tamaño de letra de datos según densidad (para reportes y pruebas). */
 export const LETRA_CENSO = { compacta: MEDIDAS.compacta.letra, comoda: MEDIDAS.comoda.letra };
 
-function crearEstilos(m: Medidas) {
+function crearEstilos(m: Medidas, p: PaletaImpresion) {
   return StyleSheet.create({
     texto: { fontSize: m.letra, lineHeight: m.interlinea },
     fuerte: { fontSize: m.letra, lineHeight: m.interlinea, fontWeight: PESO.semi },
     medio: { fontSize: m.letra, lineHeight: m.interlinea, fontWeight: PESO.medio },
-    chico: { fontSize: m.chica, lineHeight: m.interlinea, color: TINTA.secundaria },
-    vacio: { fontSize: m.letra, color: TINTA.lineaFuerte },
+    chico: { fontSize: m.chica, lineHeight: m.interlinea, color: p.secundaria },
+    vacio: { fontSize: m.letra, color: p.lineaFuerte },
     fila: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
     ficha: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
     lab: { flexDirection: "row", marginRight: 4 },
     ficha2: { flexDirection: "row", flexWrap: "wrap" },
     contadores: { flexDirection: "row", borderRadius: 4, marginBottom: 6, paddingVertical: 4 },
-    contador: { flexGrow: 1, flexBasis: 0, paddingHorizontal: 8, borderLeftWidth: 0.5, borderLeftColor: TINTA.lineaFuerte },
+    contador: { flexGrow: 1, flexBasis: 0, paddingHorizontal: 8, borderLeftWidth: 0.5, borderLeftColor: p.lineaFuerte },
     cifra: { fontSize: 12, fontWeight: PESO.semi, lineHeight: 1.1 },
-    etiquetaCifra: { fontSize: 6, color: TINTA.secundaria, marginTop: 1 },
+    etiquetaCifra: { fontSize: 6, color: p.secundaria, marginTop: 1 },
     seccion: m.compacta
       ? { flexDirection: "row", alignItems: "flex-end", marginTop: 2.5, marginBottom: 1 }
       : { flexDirection: "row", alignItems: "flex-end", marginTop: 5, marginBottom: 2.5 },
     tituloSeccion: { fontSize: m.compacta ? 5.8 : 8, fontWeight: PESO.semi },
-    cuentaSeccion: { fontSize: m.compacta ? 5 : 6.8, color: TINTA.secundaria, marginLeft: 4 },
+    cuentaSeccion: { fontSize: m.compacta ? 5 : 6.8, color: p.secundaria, marginLeft: 4 },
   });
 }
 
-const ESTILOS = { compacta: crearEstilos(MEDIDAS.compacta), comoda: crearEstilos(MEDIDAS.comoda) };
+const ESTILOS = {
+  compacta: { monocromo: crearEstilos(MEDIDAS.compacta, paletaImpresion("monocromo")), color: crearEstilos(MEDIDAS.compacta, paletaImpresion("color")) },
+  comoda: { monocromo: crearEstilos(MEDIDAS.comoda, paletaImpresion("monocromo")), color: crearEstilos(MEDIDAS.comoda, paletaImpresion("color")) },
+};
 
 /** Medidas + estilos de la densidad en curso; viaja a cada celda. */
 interface Kit {
   m: Medidas;
+  /** Paleta de impresión: en monocromo todo es negro sobre blanco. */
+  p: PaletaImpresion;
   e: ReturnType<typeof crearEstilos>;
   visibles: ReadonlySet<ColumnaCenso>;
 }
 
 // ── Catálogos de presentación ─────────────────────────────────────────────
 
-const ESTADOS: Record<EstadoCenso, { texto: string; corto: string; tono: Tono }> = {
-  recien_ingresado: { texto: "Recién ingresado", corto: "Recién ingresado", tono: TONO.gris },
-  listo_para_programar: { texto: "Listo para programar", corto: "Listo p/ programar", tono: TONO.verde },
-  programado: { texto: "Programado", corto: "Programado", tono: TONO.azul },
-  en_evolucion: { texto: "En evolución", corto: "En evolución", tono: TONO.ambar },
-  prealta: { texto: "Prealta", corto: "Prealta", tono: TONO.teal },
-  listo_para_alta: { texto: "Listo para alta", corto: "Listo p/ alta", tono: TONO.verde },
-  alta_demorada: { texto: "Alta demorada", corto: "Alta demorada", tono: TONO.rojo },
+const ESTADOS: Record<EstadoCenso, { texto: string; corto: string; tono: NombreTono; glifo: string }> = {
+  recien_ingresado: { texto: "Recién ingresado", corto: "Recién ingresado", tono: "gris", glifo: "○" },
+  listo_para_programar: { texto: "Listo para programar", corto: "Listo p/ programar", tono: "verde", glifo: "●" },
+  programado: { texto: "Programado", corto: "Programado", tono: "azul", glifo: "→" },
+  en_evolucion: { texto: "En evolución", corto: "En evolución", tono: "ambar", glifo: "↻" },
+  prealta: { texto: "Prealta", corto: "Prealta", tono: "teal", glifo: "↗" },
+  listo_para_alta: { texto: "Listo para alta", corto: "Listo p/ alta", tono: "verde", glifo: "✓" },
+  alta_demorada: { texto: "Alta demorada", corto: "Alta demorada", tono: "rojo", glifo: "⚠" },
 };
 
-const VALORACION: Record<ResultadoValoracion, { texto: string; tono: Tono }> = {
-  pendiente: { texto: "Pendiente", tono: TONO.gris },
-  apto: { texto: "Apto", tono: TONO.verde },
-  no_apto: { texto: "No apto", tono: TONO.rojo },
-  condicionada: { texto: "Condicionada", tono: TONO.ambar },
-  no_requiere: { texto: "No requiere", tono: TONO.gris },
+const VALORACION: Record<ResultadoValoracion, { texto: string; tono: NombreTono }> = {
+  pendiente: { texto: "Pendiente", tono: "gris" },
+  apto: { texto: "Apto", tono: "verde" },
+  no_apto: { texto: "No apto", tono: "rojo" },
+  condicionada: { texto: "Condicionada", tono: "ambar" },
+  no_requiere: { texto: "No requiere", tono: "gris" },
 };
 
-const SALIDAS: Record<SalidaOperado, { texto: string; tono: Tono }> = {
-  alta: { texto: "Alta", tono: TONO.verde },
-  prealta: { texto: "Prealta", tono: TONO.teal },
-  en_evolucion: { texto: "En evolución", tono: TONO.ambar },
+const SALIDAS: Record<SalidaOperado, { texto: string; tono: NombreTono; glifo: string }> = {
+  alta: { texto: "Alta", tono: "verde", glifo: "✓" },
+  prealta: { texto: "Prealta", tono: "teal", glifo: "↗" },
+  en_evolucion: { texto: "En evolución", tono: "ambar", glifo: "↻" },
 };
 
 const VIAS: Record<ViaIngreso, string> = {
@@ -199,7 +206,7 @@ function IconoEspera({ color, lado }: { color: string; lado: number }) {
 
 function CeldaCama({ p, k }: { p: PacienteCenso; k: Kit }) {
   if (p.cama) return <Text style={k.e.fuerte}>{p.cama}</Text>;
-  const color = TONO.ambar.tinta;
+  const color = k.p.tono.ambar.tinta;
   return (
     <View style={k.m.compacta ? { flexDirection: "row", alignItems: "center" } : {}}>
       <IconoEspera color={color} lado={k.m.letra + 0.5} />
@@ -210,17 +217,22 @@ function CeldaCama({ p, k }: { p: PacienteCenso; k: Kit }) {
   );
 }
 
+/**
+ * Marcas de seguridad, distintas por forma y no por color (sirven en blanco y
+ * negro): alergia = etiqueta invertida con ⚠; anticoagulante = marco grueso;
+ * de otro servicio = marco fino.
+ */
 function Marcas({ p, k }: { p: PacienteCenso; k: Kit }) {
   const otro = p.otroServicio ?? (p.viaIngreso === "otro_servicio" ? "otro servicio" : null);
   if (p.alergias.length === 0 && p.anticoagulante === null && !otro) return null;
   const t = k.m.pastilla;
   return (
     <View style={k.e.fila}>
-      {p.alergias.length > 0 ? <Pastilla solida tono={TONO.rojo} tamano={t} texto={`ALERGIA ${p.alergias.join(", ")}`} /> : null}
+      {p.alergias.length > 0 ? <Pastilla solida tono={k.p.tono.rojo} tamano={t} texto={`⚠ ALERGIA ${p.alergias.join(", ")}`} /> : null}
       {p.anticoagulante !== null ? (
-        <Pastilla solida tono={TONO.lila} tamano={t} texto={p.anticoagulante ? `ANTICOAG ${p.anticoagulante}` : "ANTICOAGULADO"} />
+        <Pastilla marco={1} tono={k.p.tono.lila} tamano={t} texto={p.anticoagulante ? `ANTICOAG ${p.anticoagulante}` : "ANTICOAGULADO"} />
       ) : null}
-      {otro ? <Pastilla tono={TONO.azul} tamano={t} texto={k.m.compacta ? `De ${otro}` : `A cargo de ${otro}`} /> : null}
+      {otro ? <Pastilla marco={0.4} tono={k.p.tono.azul} tamano={t} texto={k.m.compacta ? `De ${otro}` : `A cargo de ${otro}`} /> : null}
     </View>
   );
 }
@@ -238,7 +250,7 @@ function CeldaNombre({ p, k }: { p: PacienteCenso; k: Kit }) {
     <View>
       <View style={k.e.ficha}>
         <Text style={[k.e.fuerte, { flexShrink: 1 }]}>{p.nombre}</Text>
-        {edadSexo ? <Text style={[k.e.texto, TABULAR, { color: TINTA.secundaria, marginLeft: 3 }]}>{edadSexo}</Text> : null}
+        {edadSexo ? <Text style={[k.e.texto, TABULAR, { color: k.p.secundaria, marginLeft: 3 }]}>{edadSexo}</Text> : null}
       </View>
       {afiliacion ? <Text style={[k.e.chico, TABULAR]}>{afiliacion}</Text> : null}
       <Marcas p={p} k={k} />
@@ -249,11 +261,15 @@ function CeldaNombre({ p, k }: { p: PacienteCenso; k: Kit }) {
 function CeldaIngreso({ p, k }: { p: PacienteCenso; k: Kit }) {
   const larga = estanciaProlongada(p.diasEstancia);
   if (k.m.compacta) {
-    // Una línea: "17/11 11d", con los días en rojo si pasan de 7.
+    // Una línea: "17/11 11d". Estancia > 7 días: negrita subrayada con "!" (se lee sin color).
     return (
       <Text style={[k.e.texto, TABULAR]}>
         {`${fechaCorta(p.ingreso)} `}
-        <Text style={larga ? { color: TONO.rojo.tinta, fontWeight: PESO.semi } : { color: TINTA.secundaria }}>{`${p.diasEstancia}d`}</Text>
+        {larga ? (
+          <Text style={{ color: k.p.tono.rojo.tinta, fontWeight: PESO.semi, textDecoration: "underline" }}>{`${p.diasEstancia}d!`}</Text>
+        ) : (
+          <Text style={{ color: k.p.secundaria }}>{`${p.diasEstancia}d`}</Text>
+        )}
       </Text>
     );
   }
@@ -261,7 +277,7 @@ function CeldaIngreso({ p, k }: { p: PacienteCenso; k: Kit }) {
     <View>
       <Text style={[k.e.texto, TABULAR]}>{fechaCorta(p.ingreso)}</Text>
       {larga ? (
-        <Pastilla tono={TONO.rojo} tamano={k.m.pastilla} texto={`${p.diasEstancia} días`} />
+        <Pastilla marco={0.8} tono={k.p.tono.rojo} tamano={k.m.pastilla} texto={`${p.diasEstancia} días`} />
       ) : (
         <Text style={[k.e.chico, TABULAR]}>
           {p.diasEstancia} {p.diasEstancia === 1 ? "día" : "días"}
@@ -277,21 +293,26 @@ function CeldaDiagnostico({ p, k }: { p: PacienteCenso; k: Kit }) {
   return (
     <Text style={k.e.texto}>
       {extra ? `${texto} ` : texto}
-      {extra ? <Text style={{ fontSize: k.m.chica, color: TINTA.secundaria }}>{extra}</Text> : null}
+      {extra ? <Text style={{ fontSize: k.m.chica, color: k.p.secundaria }}>{extra}</Text> : null}
     </Text>
   );
 }
 
+/** Envío a tercer nivel: marca de texto sin fondo, "3N 24/11 · folio". */
 function IndicadorTercerNivel({ p, k }: { p: PacienteCenso; k: Kit }) {
   if (!p.tercerNivel) return null;
   const { fecha, folio } = p.tercerNivel;
+  const resto = [fecha ? fechaCorta(fecha) : null, folio].filter(Boolean).join(" · ");
   return (
-    <View>
-      <Pastilla tono={TONO.lila} tamano={k.m.pastilla} texto={fecha ? `3.er nivel ${fechaCorta(fecha)}` : "3.er nivel"} />
-      {folio ? <Text style={k.e.chico}>{folio}</Text> : null}
-    </View>
+    <Text style={[k.e.texto, { color: k.p.tono.lila.tinta }]}>
+      <Text style={{ fontWeight: PESO.semi }}>{resto ? "3N " : "3N"}</Text>
+      {resto}
+    </Text>
   );
 }
+
+/** Estados decisivos (piden acción) van en negrita; cada estado lleva su glifo. */
+const ESTADO_FUERTE: ReadonlySet<EstadoCenso> = new Set(["listo_para_programar", "listo_para_alta", "alta_demorada"]);
 
 function CeldaEstado({ p, k }: { p: PacienteCenso; k: Kit }) {
   const estado = ESTADOS[p.estado];
@@ -299,23 +320,31 @@ function CeldaEstado({ p, k }: { p: PacienteCenso; k: Kit }) {
   const texto = p.estado === "programado" && p.fechaCirugia ? `${nombre} ${fechaCorta(p.fechaCirugia)}` : nombre;
   return (
     <View>
-      <Pastilla tono={estado.tono} tamano={k.m.pastilla} texto={texto} />
+      <Text
+        style={[
+          k.e.texto,
+          TABULAR,
+          { color: k.p.tono[estado.tono].tinta, fontWeight: ESTADO_FUERTE.has(p.estado) ? PESO.semi : PESO.regular },
+        ]}
+      >
+        {`${estado.glifo} ${texto}`}
+      </Text>
       {!k.visibles.has("tercerNivel") && p.tercerNivel ? <IndicadorTercerNivel p={p} k={k} /> : null}
     </View>
   );
 }
 
-/** Un solo párrafo: motivo de gravedad (rojo), motivo del estado (ámbar) y pendientes. */
+/** Un solo párrafo: GRAVE (negrita), motivo del estado (medio) y pendientes. */
 function CeldaPendientes({ p, k }: { p: PacienteCenso; k: Kit }) {
-  const partes: { texto: string; color?: string }[] = [];
-  if (p.grave && p.graveMotivo) partes.push({ texto: `Grave: ${p.graveMotivo}.`, color: TONO.rojo.tinta });
-  if (p.estadoMotivo) partes.push({ texto: `${p.estadoMotivo}.`, color: TONO.ambar.tinta });
+  const partes: { texto: string; estilo?: { color: string; fontWeight: number } }[] = [];
+  if (p.grave && p.graveMotivo) partes.push({ texto: `GRAVE: ${p.graveMotivo}.`, estilo: { color: k.p.tono.rojo.tinta, fontWeight: PESO.semi } });
+  if (p.estadoMotivo) partes.push({ texto: `${p.estadoMotivo}.`, estilo: { color: k.p.tono.ambar.tinta, fontWeight: PESO.medio } });
   if (p.pendientes.length > 0) partes.push({ texto: p.pendientes.join(" / ") });
   if (partes.length === 0) return <Vacio k={k} />;
   return (
     <Text style={k.e.texto}>
       {partes.map((parte, i) => (
-        <Text key={i} style={parte.color ? { color: parte.color, fontWeight: PESO.medio } : {}}>
+        <Text key={i} style={parte.estilo ?? {}}>
           {i < partes.length - 1 ? `${parte.texto} ` : parte.texto}
         </Text>
       ))}
@@ -351,7 +380,7 @@ function CeldaLaboratorios({ p, k }: { p: PacienteCenso; k: Kit }) {
       <View style={k.e.fila}>
         {grupos.map(([fecha, labs], g) => (
           <View key={fecha} style={{ flexDirection: "row", flexWrap: "wrap" }}>
-            <Text style={[k.e.texto, TABULAR, { color: TINTA.terciaria, marginRight: 2 }]}>
+            <Text style={[k.e.texto, TABULAR, { color: k.p.terciaria, marginRight: 2 }]}>
               {g > 0 ? `| ${fechaCorta(fecha)}` : fechaCorta(fecha)}
             </Text>
             {labs.map(({ clave, valor }) => {
@@ -360,10 +389,10 @@ function CeldaLaboratorios({ p, k }: { p: PacienteCenso; k: Kit }) {
                 <Text
                   key={clave}
                   wrap={false}
-                  style={[k.e.texto, TABULAR, { marginRight: 2.2 }, v.fuera ? { color: TONO.rojo.tinta, fontWeight: PESO.semi } : {}]}
+                  style={[k.e.texto, TABULAR, { marginRight: 2.2 }, v.fuera ? { color: k.p.tono.rojo.tinta, fontWeight: PESO.semi } : {}]}
                 >
-                  <Text style={v.fuera ? {} : { color: TINTA.secundaria }}>{`${LAB[clave].etiqueta} `}</Text>
-                  <Text style={v.fuera ? {} : { fontWeight: PESO.medio }}>{v.texto}</Text>
+                  <Text style={v.fuera ? {} : { color: k.p.secundaria }}>{`${LAB[clave].etiqueta} `}</Text>
+                  <Text>{v.texto}</Text>
                 </Text>
               );
             })}
@@ -376,14 +405,14 @@ function CeldaLaboratorios({ p, k }: { p: PacienteCenso; k: Kit }) {
     <View>
       {grupos.map(([fecha, labs]) => (
         <View key={fecha} style={k.e.fila}>
-          <Text style={[k.e.chico, TABULAR, { color: TINTA.terciaria, marginRight: 4 }]}>{fechaCorta(fecha)}</Text>
+          <Text style={[k.e.chico, TABULAR, { color: k.p.terciaria, marginRight: 4 }]}>{fechaCorta(fecha)}</Text>
           {labs.map(({ clave, valor }) => {
             const v = valorLab(clave, valor);
             return (
               <View key={clave} style={k.e.lab} wrap={false}>
-                <Text style={[k.e.texto, { color: TINTA.secundaria }]}>{`${LAB[clave].etiqueta} `}</Text>
+                <Text style={[k.e.texto, { color: k.p.secundaria }]}>{`${LAB[clave].etiqueta} `}</Text>
                 <Text
-                  style={[k.e.texto, TABULAR, v.fuera ? { color: TONO.rojo.tinta, fontWeight: PESO.semi } : { fontWeight: PESO.medio }]}
+                  style={[k.e.texto, TABULAR, v.fuera ? { color: k.p.tono.rojo.tinta, fontWeight: PESO.semi } : { fontWeight: PESO.medio }]}
                 >
                   {v.texto.replace(/([▲▼])$/, " $1")}
                 </Text>
@@ -394,6 +423,17 @@ function CeldaLaboratorios({ p, k }: { p: PacienteCenso; k: Kit }) {
       ))}
     </View>
   );
+}
+
+/** "No apto" en mayúsculas; "no apto" y "condicionada" en negrita: se leen sin color. */
+function textoValoracion(r: { texto: string; tono: NombreTono }, minusculas: boolean): string {
+  if (r.texto === "No apto") return "NO APTO";
+  return minusculas ? r.texto.toLowerCase() : r.texto;
+}
+
+function estiloValoracion(r: { texto: string; tono: NombreTono }, k: Kit) {
+  const fuerte = r.texto === "No apto" || r.texto === "Condicionada";
+  return { color: k.p.tono[r.tono].tinta, fontWeight: fuerte ? PESO.semi : PESO.regular };
 }
 
 function detalleValoracion(v: ValoracionCenso | null): string {
@@ -414,9 +454,9 @@ function CeldaValoraciones({ p, k }: { p: PacienteCenso; k: Kit }) {
           const detalle = detalleValoracion(v);
           return (
             <Text key={sigla} style={[k.e.texto, TABULAR]}>
-              <Text style={{ fontWeight: PESO.semi, color: TINTA.secundaria }}>{`${sigla} `}</Text>
-              <Text style={{ color: r.tono.tinta, fontWeight: PESO.semi }}>{detalle ? `${r.texto.toLowerCase()} ` : r.texto.toLowerCase()}</Text>
-              {detalle ? <Text style={{ color: TINTA.secundaria }}>{`· ${detalle}`}</Text> : null}
+              <Text style={{ fontWeight: PESO.medio, color: k.p.secundaria }}>{`${sigla} `}</Text>
+              <Text style={estiloValoracion(r, k)}>{detalle ? `${textoValoracion(r, true)} ` : textoValoracion(r, true)}</Text>
+              {detalle ? <Text style={{ color: k.p.secundaria }}>{`· ${detalle}`}</Text> : null}
             </Text>
           );
         })}
@@ -430,8 +470,8 @@ function CeldaValoraciones({ p, k }: { p: PacienteCenso; k: Kit }) {
         const detalle = [v?.riesgo, v?.fecha ? fechaCorta(v.fecha) : null].filter(Boolean).join(" ");
         return (
           <View key={sigla} style={k.e.ficha2}>
-            <Text style={[k.e.texto, { fontWeight: PESO.semi, color: TINTA.secundaria, marginRight: 2 }]}>{sigla}</Text>
-            <Text style={[k.e.texto, { color: r.tono.tinta, fontWeight: PESO.semi, marginRight: 3 }]}>{r.texto}</Text>
+            <Text style={[k.e.texto, { fontWeight: PESO.semi, color: k.p.secundaria, marginRight: 2 }]}>{sigla}</Text>
+            <Text style={[k.e.texto, estiloValoracion(r, k), { marginRight: 3 }]}>{textoValoracion(r, false)}</Text>
             {detalle ? <Text style={[k.e.chico, TABULAR, { paddingTop: 0.5 }]}>{detalle}</Text> : null}
           </View>
         );
@@ -459,7 +499,7 @@ function definirColumnas(k: Kit): Record<ColumnaCenso, ColumnaPDF<FilaCenso>> {
       titulo: "NSS",
       ancho: a.nss,
       valor: (p) =>
-        p.nss ? <Text style={[e.texto, TABULAR]}>{p.nss}</Text> : <Text style={[e.chico, { color: TONO.ambar.tinta }]}>Provisional</Text>,
+        p.nss ? <Text style={[e.texto, TABULAR]}>{p.nss}</Text> : <Text style={[e.chico, { color: k.p.tono.ambar.tinta }]}>Provisional</Text>,
     },
     agregado: { titulo: "Agregado", ancho: a.agregado, valor: (p) => (p.agregado ? <Text style={e.texto}>{p.agregado}</Text> : <Vacio k={k} />) },
     nombre: { titulo: "Paciente", ancho: a.nombre, valor: (p) => <CeldaNombre p={p} k={k} /> },
@@ -481,7 +521,7 @@ function definirColumnas(k: Kit): Record<ColumnaCenso, ColumnaPDF<FilaCenso>> {
       valor: (p) => (
         <Text style={[e.texto, TABULAR]}>
           {p.sexo ? `${p.edad ?? "—"} ` : String(p.edad ?? "—")}
-          {p.sexo ? <Text style={{ color: TINTA.secundaria }}>{p.sexo}</Text> : null}
+          {p.sexo ? <Text style={{ color: k.p.secundaria }}>{p.sexo}</Text> : null}
         </Text>
       ),
     },
@@ -524,24 +564,24 @@ function columnasCirugia(k: Kit): ColumnaPDF<CirugiaDiaPrevio>[] {
     { titulo: "Paciente", ancho: 4.2, valor: (c) => <Text style={e.fuerte}>{c.paciente}</Text> },
     {
       titulo: "Cirugía planeada / realizada",
-      ancho: 10,
+      ancho: 11,
       valor: (c) =>
         m.compacta ? (
           <Text style={e.texto}>
             {`${c.planeada} `}
             {c.fueLaPlaneada ? (
-              <Text style={{ color: TONO.verde.tinta }}>· se realizó la planeada</Text>
+              <Text style={{ color: k.p.tono.verde.tinta }}>· ✓ se realizó la planeada</Text>
             ) : (
-              <Text style={{ color: TONO.ambar.tinta, fontWeight: PESO.medio }}>{`→ Realizada: ${c.realizada ?? "sin registrar"}`}</Text>
+              <Text style={{ color: k.p.tono.ambar.tinta, fontWeight: PESO.semi }}>{`→ REALIZADA: ${c.realizada ?? "sin registrar"}`}</Text>
             )}
           </Text>
         ) : (
           <View>
             <Text style={e.texto}>{c.planeada}</Text>
             {c.fueLaPlaneada ? (
-              <Text style={[e.chico, { color: TONO.verde.tinta }]}>Se realizó la planeada</Text>
+              <Text style={[e.chico, { color: k.p.tono.verde.tinta }]}>Se realizó la planeada</Text>
             ) : (
-              <Text style={[e.texto, { color: TONO.ambar.tinta }]}>
+              <Text style={[e.texto, { color: k.p.tono.ambar.tinta }]}>
                 <Text style={{ fontWeight: PESO.semi }}>Realizada: </Text>
                 {c.realizada ?? "sin registrar"}
               </Text>
@@ -556,38 +596,40 @@ function columnasCirugia(k: Kit): ColumnaPDF<CirugiaDiaPrevio>[] {
     },
     {
       titulo: "Sangrado",
-      ancho: 2.2,
+      ancho: 3.1,
       valor: (c) =>
         c.sangradoMl === null ? (
           <Vacio k={k} />
         ) : (
           <View style={m.compacta ? e.fila : {}}>
             <Text style={[e.medio, TABULAR, { marginRight: 2 }]}>{numero(c.sangradoMl)} ml</Text>
-            {sangradoSugiereHb(c.sangradoMl) ? <Pastilla tono={TONO.ambar} tamano={m.pastilla} texto="Sugerir Hb" /> : null}
+            {sangradoSugiereHb(c.sangradoMl) ? <Pastilla marco={0.7} tono={k.p.tono.ambar} tamano={m.pastilla} texto="▲ Sugerir Hb" /> : null}
           </View>
         ),
     },
     {
       titulo: "Complicaciones",
-      ancho: 5.6,
+      ancho: 4.6,
       valor: (c) =>
         c.complicaciones.length === 0 ? (
           <Text style={e.chico}>Sin complicaciones</Text>
         ) : (
-          <Text style={[e.medio, { color: TONO.rojo.tinta }]}>{c.complicaciones.join(" / ")}</Text>
+          <Text style={[e.fuerte, { color: k.p.tono.rojo.tinta }]}>{`⚠ ${c.complicaciones.join(" / ")}`}</Text>
         ),
     },
     {
       titulo: "Material",
-      ancho: 8,
+      ancho: 7,
       valor: (c) => (c.material.length === 0 ? <Text style={e.chico}>Sin material</Text> : <Text style={e.texto}>{c.material.join(" / ")}</Text>),
     },
     {
       titulo: "Salida",
-      ancho: 3.4,
+      ancho: 4.2,
       valor: (c) => (
         <View style={m.compacta ? e.fila : {}}>
-          <Pastilla tono={SALIDAS[c.salida].tono} tamano={m.pastilla} texto={SALIDAS[c.salida].texto} />
+          <Text style={[e.texto, { color: k.p.tono[SALIDAS[c.salida].tono].tinta, fontWeight: PESO.semi, marginRight: 2 }]}>
+            {`${SALIDAS[c.salida].glifo} ${SALIDAS[c.salida].texto}`}
+          </Text>
           {c.salidaMotivo ? <Text style={e.chico}>{c.salidaMotivo}</Text> : null}
         </View>
       ),
@@ -597,7 +639,7 @@ function columnasCirugia(k: Kit): ColumnaPDF<CirugiaDiaPrevio>[] {
 
 // ── Piezas ────────────────────────────────────────────────────────────────
 
-function itemsContadores(datos: DatosCenso) {
+function itemsContadores(datos: DatosCenso, k: Kit) {
   const c = datos.contadores;
   return [
     { cifra: String(c.hospitalizados), etiqueta: "Hospitalizados", corta: "hospitalizados" },
@@ -608,7 +650,7 @@ function itemsContadores(datos: DatosCenso) {
       cifra: `${c.estanciaProlongada}`,
       etiqueta: `Estancia > 7 días · ${porcentaje(c.estanciaProlongada, c.hospitalizados)}`,
       corta: `EH > 7 d (${porcentaje(c.estanciaProlongada, c.hospitalizados)})`,
-      tono: c.estanciaProlongada > 0 ? TONO.rojo.tinta : undefined,
+      tono: c.estanciaProlongada > 0 ? k.p.tono.rojo.tinta : undefined,
     },
     { cifra: String(c.cirugiasRealizadas), etiqueta: "Cirugías realizadas", corta: "cirugías" },
     {
@@ -621,8 +663,8 @@ function itemsContadores(datos: DatosCenso) {
 
 function Contadores({ datos, fondo, k }: { datos: DatosCenso; fondo: string; k: Kit }) {
   return (
-    <View style={[k.e.contadores, { backgroundColor: fondo }]}>
-      {itemsContadores(datos).map((it, i) => (
+    <View style={[k.e.contadores, k.p.monocromo ? { borderWidth: 0.8, borderColor: "#000000" } : { backgroundColor: fondo }]}>
+      {itemsContadores(datos, k).map((it, i) => (
         <View key={it.etiqueta} style={[k.e.contador, i === 0 ? { borderLeftWidth: 0 } : {}]}>
           <Text style={[k.e.cifra, TABULAR, it.tono ? { color: it.tono } : {}]}>{it.cifra}</Text>
           <Text style={k.e.etiquetaCifra}>{it.etiqueta}</Text>
@@ -633,15 +675,15 @@ function Contadores({ datos, fondo, k }: { datos: DatosCenso; fondo: string; k: 
 }
 
 /** Contadores en una línea, dentro de la banda del encabezado. */
-function ContadoresEnLinea({ datos }: { datos: DatosCenso }) {
+function ContadoresEnLinea({ datos, k }: { datos: DatosCenso; k: Kit }) {
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "flex-end" }}>
-      {itemsContadores(datos).map((it) => (
+      {itemsContadores(datos, k).map((it) => (
         <View key={it.etiqueta} style={{ flexDirection: "row", alignItems: "flex-end", marginHorizontal: 2.6 }}>
           <Text style={[{ fontSize: 7, fontWeight: PESO.semi, lineHeight: 1 }, TABULAR, it.tono ? { color: it.tono } : {}]}>
             {it.cifra}
           </Text>
-          <Text style={{ fontSize: 4.7, color: TINTA.secundaria, marginLeft: 1.2, lineHeight: 1 }}>{it.corta}</Text>
+          <Text style={{ fontSize: 4.7, color: k.p.secundaria, marginLeft: 1.2, lineHeight: 1 }}>{it.corta}</Text>
         </View>
       ))}
     </View>
@@ -657,6 +699,25 @@ function TituloSeccion({ titulo, cuenta, color, k }: { titulo: string; cuenta?: 
   );
 }
 
+/** Graves: banda invertida (blanco sobre negro, o sobre rojo a color) a todo lo ancho. */
+function BandaGraves({ cuenta, k }: { cuenta: number; k: Kit }) {
+  return (
+    <View
+      minPresenceAhead={k.m.compacta ? 18 : 36}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: k.p.tono.rojo.tinta,
+        paddingVertical: k.m.compacta ? 1 : 2,
+        paddingHorizontal: 3,
+        marginTop: k.m.compacta ? 2.5 : 5,
+      }}
+    >
+      <Text style={{ fontSize: k.m.compacta ? 5.8 : 8, fontWeight: PESO.semi, color: "#FFFFFF" }}>{`⚠ GRAVES · ${cuenta}`}</Text>
+    </View>
+  );
+}
+
 // ── Plantilla ─────────────────────────────────────────────────────────────
 
 /**
@@ -664,20 +725,37 @@ function TituloSeccion({ titulo, cuenta, color, k }: { titulo: string; cuenta?: 
  * del piso y al final las cirugías realizadas el día previo. De fábrica, carta
  * y densidad compacta (~24 pacientes por hoja).
  */
-export function PlantillaCenso({ datos, opciones = {} }: { datos: DatosCenso; opciones?: OpcionesCenso }) {
+/** Tinta de fábrica del censo impreso: casi todos los hospitales imprimen en blanco y negro. */
+export const TINTA_CENSO_FABRICA: TintaImpresion = "monocromo";
+
+export function PlantillaCenso({
+  datos,
+  opciones = {},
+}: {
+  datos: DatosCenso;
+  opciones?: OpcionesCenso & { tinta?: TintaImpresion };
+}) {
   const densidad = opciones.densidad ?? DENSIDAD_CENSO_FABRICA;
+  const tinta = opciones.tinta ?? TINTA_CENSO_FABRICA;
   const m = MEDIDAS[densidad];
   const claves = opciones.columnas ?? (m.compacta ? COLUMNAS_CENSO_COMPACTA : COLUMNAS_CENSO_FABRICA);
-  const k: Kit = { m, e: ESTILOS[densidad], visibles: new Set(claves) };
+  const p = paletaImpresion(tinta);
+  const k: Kit = { m, p, e: ESTILOS[densidad][tinta], visibles: new Set(claves) };
   const colores = coloresDeMembrete(datos.membrete);
+  const principal = p.monocromo ? "#000000" : colores.principal;
   const definidas = definirColumnas(k);
   const columnas = claves.map((c) => definidas[c]);
 
   const graves = datos.pacientes.filter((p) => p.grave).map((p, i) => ({ ...p, n: i + 1 }));
   const resto = datos.pacientes.filter((p) => !p.grave).map((p, i) => ({ ...p, n: graves.length + i + 1 }));
-  const resalte = (p: PacienteCenso) => (p.tercerNivel ? { backgroundColor: "#F8F5FD" } : undefined);
   const diaPrevio = sumarDias(datos.fechaBitacora, -1);
-  const tabla = { clave: (p: { id: string }) => p.id, relleno: m.relleno, tamanoEncabezado: m.encabezadoTabla };
+  const tabla = {
+    clave: (fila: { id: string }) => fila.id,
+    relleno: m.relleno,
+    tamanoEncabezado: m.encabezadoTabla,
+    encabezado: p.monocromo ? ("regla" as const) : ("relleno" as const),
+    colorLinea: p.monocromo ? "#000000" : TINTA.linea,
+  };
 
   return (
     <DocumentoPDF
@@ -691,31 +769,32 @@ export function PlantillaCenso({ datos, opciones = {} }: { datos: DatosCenso; op
       margen={m.margen}
       tamanoLetra={m.letra}
       variante={m.compacta ? "compacta" : "normal"}
-      complementoEncabezado={m.compacta ? <ContadoresEnLinea datos={datos} /> : undefined}
+      complementoEncabezado={m.compacta ? <ContadoresEnLinea datos={datos} k={k} /> : undefined}
+      monocromo={p.monocromo}
     >
       {m.compacta ? null : <Contadores datos={datos} fondo={colores.suave} k={k} />}
 
       {graves.length > 0 ? (
         <View>
-          <TituloSeccion titulo="Graves" cuenta={String(graves.length)} color={TONO.rojo.tinta} k={k} />
-          <TablaPDF columnas={columnas} filas={graves} color={TONO.rojo.tinta} {...tabla} />
+          <BandaGraves cuenta={graves.length} k={k} />
+          <TablaPDF columnas={columnas} filas={graves} color={p.tono.rojo.tinta} {...tabla} />
         </View>
       ) : null}
 
-      <TituloSeccion titulo="Pacientes en piso" cuenta={String(resto.length)} color={colores.principal} k={k} />
-      <TablaPDF columnas={columnas} filas={resto} color={colores.principal} estiloFila={resalte} vacia="Sin pacientes en piso." {...tabla} />
+      <TituloSeccion titulo="Pacientes en piso" cuenta={String(resto.length)} color={principal} k={k} />
+      <TablaPDF columnas={columnas} filas={resto} color={principal} vacia="Sin pacientes en piso." {...tabla} />
 
       <View>
         <TituloSeccion
           titulo="Cirugías realizadas el día previo"
           cuenta={`${fechaLarga(diaPrevio)} · ${datos.cirugiasDiaPrevio.length}`}
-          color={colores.principal}
+          color={principal}
           k={k}
         />
         <TablaPDF
           columnas={columnasCirugia(k)}
           filas={datos.cirugiasDiaPrevio}
-          color={colores.principal}
+          color={principal}
           vacia="No se registraron cirugías el día previo."
           {...tabla}
         />
