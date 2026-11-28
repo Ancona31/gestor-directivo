@@ -76,42 +76,9 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000a2',
    '00000000-0000-0000-0000-0000000000b2', 'residente', 'Residente B', null, 'R1', true, null);
 
--- RLS: toda tabla de public lo tiene activo y forzado
-do $$
-declare faltantes text;
-begin
-  select string_agg(c.relname, ', ') into faltantes
-    from pg_class c join pg_namespace n on n.oid = c.relnamespace
-   where n.nspname = 'public' and c.relkind in ('r', 'p')
-     and not (c.relrowsecurity and c.relforcerowsecurity);
-  assert faltantes is null, 'Tablas sin RLS forzado: ' || faltantes;
-end $$;
-
--- Ninguna tabla de public queda sin políticas (sin política = nadie entra, pero sería un olvido)
-do $$
-declare sin_politicas text;
-begin
-  select string_agg(c.relname, ', ') into sin_politicas
-    from pg_class c join pg_namespace n on n.oid = c.relnamespace
-   where n.nspname = 'public' and c.relkind = 'r'
-     and not exists (select from pg_policy p where p.polrelid = c.oid);
-  assert sin_politicas is null, 'Tablas sin políticas: ' || sin_politicas;
-end $$;
-
--- Ningún privilegio para anon ni delete para authenticated en public
+-- (Las guardas globales de RLS y privilegios viven en 999_guardas_globales.sql.)
 do $$
 begin
-  assert not exists (
-    select from information_schema.role_table_grants
-     where table_schema = 'public' and grantee = 'anon'), 'anon no debe tener privilegios';
-  assert not exists (
-    select from information_schema.role_table_grants
-     where table_schema = 'public' and grantee = 'authenticated'
-       and privilege_type in ('DELETE', 'TRUNCATE')), 'authenticated no debe poder borrar';
-  assert not exists (
-    select from information_schema.role_table_grants
-     where table_schema = 'privado' and grantee in ('anon', 'authenticated')),
-    'privado sin privilegios para la API';
   assert not exists (
     select from information_schema.columns
      where table_schema = 'public' and table_name = 'personal_lista'

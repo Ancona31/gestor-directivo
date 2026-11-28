@@ -1,0 +1,167 @@
+import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { clases } from "./clases";
+import { Icono } from "./Icono";
+
+/** Clases del control (input, textarea, select). 16 px para que iOS no haga zoom. */
+export const clasesControl = clases(
+  "w-full min-h-toque rounded-md border border-borde-control bg-superficie px-3 py-2 text-cuerpo text-texto",
+  "placeholder:text-texto-terciario",
+  "transition-[border-color,box-shadow] duration-(--duracion-rapida)",
+  "focus-visible:outline-none focus-visible:border-foco focus-visible:ring-3 focus-visible:ring-foco/35",
+  "disabled:cursor-not-allowed disabled:bg-superficie-hundida disabled:text-texto-secundario",
+  "aria-invalid:border-rojo aria-invalid:ring-1 aria-invalid:ring-rojo",
+);
+
+interface PropsEnvoltura {
+  id: string;
+  etiqueta: ReactNode;
+  ayuda?: ReactNode;
+  error?: ReactNode;
+  obligatorio?: boolean;
+  /** Oculta la etiqueta a la vista (sigue disponible para lectores de pantalla). */
+  etiquetaOculta?: boolean;
+  className?: string;
+  children: ReactNode;
+}
+
+export function idsDescripcion(id: string, ayuda: ReactNode, error: ReactNode) {
+  return clases(error ? `${id}-error` : null, ayuda ? `${id}-ayuda` : null) || undefined;
+}
+
+/** Etiqueta + control + ayuda + error. Uso interno de Campo y Selector. */
+export function EnvolturaCampo({
+  id,
+  etiqueta,
+  ayuda,
+  error,
+  obligatorio,
+  etiquetaOculta,
+  className,
+  children,
+}: PropsEnvoltura) {
+  return (
+    <div className={clases("flex flex-col gap-1.5", className)}>
+      <label htmlFor={id} className={clases("text-nota font-semibold text-texto", etiquetaOculta && "sr-only")}>
+        {etiqueta}
+        {obligatorio ? <span className="ml-1 font-normal text-texto-secundario">(obligatorio)</span> : null}
+      </label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} className="flex items-start gap-1.5 text-nota font-medium text-rojo-texto">
+          <Icono nombre="error" tamano={18} className="mt-px" />
+          <span>{error}</span>
+        </p>
+      ) : null}
+      {ayuda ? (
+        <p id={`${id}-ayuda`} className="text-nota text-texto-secundario">
+          {ayuda}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+interface PropsComunes {
+  etiqueta: ReactNode;
+  ayuda?: ReactNode;
+  error?: ReactNode;
+  obligatorio?: boolean;
+  etiquetaOculta?: boolean;
+  /** Clases del contenedor (no del control). */
+  className?: string;
+}
+
+type PropsTexto = PropsComunes &
+  Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "type"> & {
+    variante?: "texto";
+    type?: "text" | "email" | "tel" | "search" | "password" | "date" | "time" | "url";
+  };
+
+type PropsNumero = PropsComunes &
+  Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "type"> & {
+    variante: "numero";
+    /** Unidad que se muestra pegada al campo, p. ej. "g/dL". */
+    sufijo?: string;
+  };
+
+type PropsArea = PropsComunes &
+  Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "className"> & {
+    variante: "area";
+  };
+
+export type PropsCampo = PropsTexto | PropsNumero | PropsArea;
+
+const clavesPropias = ["etiqueta", "ayuda", "error", "obligatorio", "etiquetaOculta", "className", "variante", "sufijo", "type"] as const;
+type ClavePropia = (typeof clavesPropias)[number];
+
+/** Quita las props de diseño para pasar el resto al elemento nativo. */
+function sinComunes<P extends object>(props: P): Omit<P, ClavePropia> {
+  const copia = { ...props } as Record<string, unknown>;
+  for (const clave of clavesPropias) delete copia[clave];
+  return copia as Omit<P, ClavePropia>;
+}
+
+/**
+ * Campo de captura con etiqueta, ayuda y error.
+ * `variante`: "texto" (por omisión) · "numero" · "area".
+ */
+export function Campo(props: PropsCampo) {
+  const idAuto = useId();
+  const id = props.id ?? idAuto;
+  const { etiqueta, ayuda, error, obligatorio, etiquetaOculta, className } = props;
+  const descrito = idsDescripcion(id, ayuda, error);
+  const comunes = {
+    id,
+    required: obligatorio,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": descrito,
+  } as const;
+
+  let control: ReactNode;
+  if (props.variante === "area") {
+    const resto = sinComunes(props);
+    control = <textarea {...resto} {...comunes} rows={resto.rows ?? 3} className={clases(clasesControl, "resize-y py-2.5")} />;
+  } else if (props.variante === "numero") {
+    const { sufijo } = props;
+    const resto = sinComunes(props);
+    const entrada = (
+      <input
+        {...resto}
+        {...comunes}
+        type="number"
+        inputMode={resto.inputMode ?? "decimal"}
+        className={clases(clasesControl, "tabular-nums", sufijo && "pr-16")}
+      />
+    );
+    control = sufijo ? (
+      <div className="relative">
+        {entrada}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-nota text-texto-secundario"
+        >
+          {sufijo}
+        </span>
+      </div>
+    ) : (
+      entrada
+    );
+  } else {
+    const resto = sinComunes(props);
+    control = <input {...resto} {...comunes} type={props.type ?? "text"} className={clasesControl} />;
+  }
+
+  return (
+    <EnvolturaCampo
+      id={id}
+      etiqueta={etiqueta}
+      ayuda={ayuda}
+      error={error}
+      obligatorio={obligatorio}
+      etiquetaOculta={etiquetaOculta}
+      className={className}
+    >
+      {control}
+    </EnvolturaCampo>
+  );
+}
