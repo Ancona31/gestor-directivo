@@ -1,0 +1,27 @@
+{
+  "name": "gestor-directivo-worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Worker de Railway: envía el outbox de mensajería (Telegram y correo) y vincula chats de Telegram.",
+  "type": "module",
+  "main": "dist/principal.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/principal.js",
+    "tipos": "tsc --noEmit",
+    "pruebas": "vitest run",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/pg": "8.23.1",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

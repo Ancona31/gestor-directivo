@@ -19,10 +19,18 @@ reiniciar() {
   done
 }
 
+# Pruebas .sql (transacción con rollback) y luego guiones .sh (p. ej. concurrencia con
+# varias conexiones), que reciben la base en BD_LOCAL y deben dejarla como la encontraron.
 probar() {
   local fallas=0
-  for archivo in "$RAIZ"/supabase/tests/*.sql; do
-    if sql -d "$BD" -f "$archivo" >/tmp/bd-prueba.log 2>&1; then
+  shopt -s nullglob
+  for archivo in "$RAIZ"/supabase/tests/*.sql "$RAIZ"/supabase/tests/*.sh; do
+    if [[ "$archivo" == *.sh ]]; then
+      ejecutar=(env BD_LOCAL="$BD" bash "$archivo")
+    else
+      ejecutar=(sql -d "$BD" -f "$archivo")
+    fi
+    if "${ejecutar[@]}" >/tmp/bd-prueba.log 2>&1; then
       echo "✓ $(basename "$archivo")"
     else
       echo "✗ $(basename "$archivo")"; cat /tmp/bd-prueba.log; fallas=1

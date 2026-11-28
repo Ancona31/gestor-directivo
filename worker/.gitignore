@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.env
+# El .gitignore raíz ignora .env*; el ejemplo sí se versiona.
+!.env.example
