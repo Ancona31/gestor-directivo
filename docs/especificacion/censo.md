@@ -127,3 +127,7 @@ Parpadeo por demasiados días en "listo para alta" (> 1) o "en evolución" (> 3)
 ## 17. Fuera de alcance
 
 Captura sin conexión; modo pizarrón.
+
+### Precisión de impresión (28-nov-2026)
+
+El censo impreso va en **carta horizontal** y en **densidad compacta de fábrica**: debe caber la mayor cantidad de pacientes por hoja (objetivo: 24 o más, como la bitácora de referencia impresa al 50 %), aunque la letra sea pequeña. Ahorrar papel pesa más que la comodidad de lectura. Se conserva una densidad "cómoda" como opción.
