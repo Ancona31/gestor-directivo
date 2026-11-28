@@ -9,6 +9,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   verificar:
     runs-on: ubuntu-latest
@@ -23,6 +26,55 @@ jobs:
       - run: npm run tipos
       - run: npm run pruebas
       - run: npm run build
+
+  # Barreras del repo: secretos, frontera PHEDS/IMSS, propiedad de migraciones y formato.
+  guardas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # el verificador de migraciones y el de formato comparan contra la base
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Secretos
+        run: npm run verificar:secretos
+      - name: Frontera (lista blanca de hosts, sin dominios IMSS/PHEDS)
+        run: npm run verificar:frontera
+      - name: Propiedad de migraciones
+        run: npm run verificar:migraciones
+        env:
+          # En un PR: la rama destino y la rama del PR. En un push: lo que había antes del push.
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          RAMA: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
+      - name: Formato (solo archivos que cambia el PR)
+        if: github.event_name == 'pull_request'
+        run: npm run formato:verificar
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Instalar Chromium de Playwright
+        run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run e2e
+      - name: Guardar reporte si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-playwright
+          path: playwright-report/
+          retention-days: 7
 
   base-de-datos:
     runs-on: ubuntu-latest

@@ -1,0 +1,53 @@
+name: Migraciones a staging
+
+# Aplica supabase/migrations/ al proyecto de Supabase de staging cuando se integran a develop.
+# Las credenciales viven solo en los secretos del repo (AUDITORIA §6 paso 10); nadie las
+# guarda en su máquina. Nunca se imprimen: van por variables de entorno, sin `set -x`.
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "supabase/migrations/**"
+
+# Un despliegue a la vez y sin cancelar uno a medias.
+concurrency:
+  group: migraciones-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_CLI: supabase@3.4.0
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Comprobar que existen los secretos
+        run: |
+          faltan=0
+          for nombre in SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF SUPABASE_DB_PASSWORD; do
+            if [ -z "${!nombre}" ]; then echo "::error::Falta el secreto $nombre"; faltan=1; fi
+          done
+          exit "$faltan"
+
+      - name: Verificar estructura de migraciones
+        run: node scripts/verificar-migraciones.mjs
+
+      - name: Enlazar el proyecto de staging
+        run: npx --yes "$SUPABASE_CLI" link --project-ref "$SUPABASE_PROJECT_REF"
+
+      - name: Simulación (dry-run)
+        run: npx --yes "$SUPABASE_CLI" db push --remote --dry-run --yes
+
+      - name: Aplicar migraciones
+        run: npx --yes "$SUPABASE_CLI" db push --remote --yes
