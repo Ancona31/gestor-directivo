@@ -2,6 +2,10 @@ import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
 // Pruebas E2E contra la app compilada (`npm run build` antes de `npm run e2e`).
+// Las de acceso usan el Supabase local: `npm run supabase:local` deja sus claves en .env.local,
+// que `next start` lee solo; aquí se cargan también para el proceso de las pruebas.
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+
 const PUERTO = Number(process.env.E2E_PUERTO ?? 3100);
 const URL_BASE = `http://127.0.0.1:${PUERTO}`;
 

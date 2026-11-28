@@ -189,6 +189,9 @@ end $$;
 grant select on codigo_e1 to trabajador_mensajes;
 
 -- El worker vincula con su función, pero no lee tablas
+-- En Supabase postgres no es superusuario: al crear el rol solo recibe ADMIN, no SET
+-- (PG 16+). Se concede SET dentro de esta transacción, que termina en rollback.
+grant trabajador_mensajes to current_user with set true, inherit false;
 set local role trabajador_mensajes;
 do $$
 begin

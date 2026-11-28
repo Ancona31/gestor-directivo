@@ -1,0 +1,121 @@
+import { NextResponse, type NextRequest } from "next/server";
+import {
+  ambitoConNombre,
+  CABECERAS_SIN_RASTRO,
+  destinoTrasCanje,
+  ipDeCabeceras,
+  LIMITE_CANJE,
+  RUTA_SIN_ACCESO,
+  tokenConFormaValida,
+} from "@/lib/acceso/canje";
+import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
+import { sesionVigente } from "@/lib/datos/sesion";
+import {
+  canjearEnlace,
+  claveDeIntento,
+  descartarUsuarioAnonimo,
+  registrarIntento,
+  revocarSesion,
+} from "@/lib/servidor/privilegiado/acceso";
+
+/**
+ * Canje del enlace secreto (AUDITORIA §5.2): el enlace no es la llave, es el boleto para
+ * obtenerla. Valida el token, crea una sesión anónima de Supabase para el dispositivo, la
+ * registra con app.canjear_enlace y redirige a una URL limpia. El token nunca se registra,
+ * no viaja en el Referer y la respuesta no se guarda en caché.
+ */
+export async function GET(request: NextRequest, contexto: RouteContext<"/e/[token]">) {
+  const { token } = await contexto.params;
+  const ip = ipDeCabeceras(request.headers);
+
+  try {
+    // El intento se cuenta en su propia llamada, antes de todo, para que un canje fallido
+    // no lo deshaga (ver app.registrar_intento).
+    const permitido = await registrarIntento(
+      claveDeIntento("canjear_enlace", ip),
+      LIMITE_CANJE.maximo,
+      LIMITE_CANJE.ventanaSegundos,
+    );
+    if (!permitido || !tokenConFormaValida(token)) return redirigir(RUTA_SIN_ACCESO);
+
+    // Cookies de la petición más las que va escribiendo Auth, para que el cliente lea la
+    // sesión nueva en cuanto se crea.
+    const vigentes = new Map(request.cookies.getAll().map((c) => [c.name, c.value]));
+    const porEscribir = new Map<string, CookieAEscribir>();
+    const cliente = clienteConCookies({
+      leer: () => [...vigentes].map(([name, value]) => ({ name, value })),
+      escribir: (cookies) => {
+        for (const cookie of cookies) {
+          porEscribir.set(cookie.name, cookie);
+          if (cookie.options.maxAge === 0) vigentes.delete(cookie.name);
+          else vigentes.set(cookie.name, cookie.value);
+        }
+      },
+    });
+
+    // ¿El dispositivo ya traía una sesión vigente? Se reemplaza por la nueva.
+    const anterior = await sesionVigente(cliente).catch(() => null);
+    // Si al leerla se refrescó (rota el refresh token), esas cookies se devuelven aunque el
+    // canje falle, para no dejar al dispositivo sin su sesión anterior.
+    const refrescoAnterior = [...porEscribir.values()];
+
+    const { data: alta, error: errorAlta } = await cliente.auth.signInAnonymously();
+    if (errorAlta || !alta.user) {
+      throw new Error(`signInAnonymously falló: ${errorAlta?.message ?? "sin usuario"}`);
+    }
+
+    const sesion = await canjearEnlace({
+      token,
+      usuarioId: alta.user.id,
+      navegador: request.headers.get("user-agent"),
+      ip,
+    });
+    if (!sesion) {
+      // Token inexistente, revocado o de un servicio inactivo: misma respuesta para todos.
+      // No se entregan las cookies de la sesión anónima y se borra ese usuario.
+      await descartarUsuarioAnonimo(alta.user.id).catch(() => undefined);
+      return conCookies(redirigir(RUTA_SIN_ACCESO), refrescoAnterior);
+    }
+
+    let personalDeclarado = sesion.personal_declarado_id;
+    if (anterior) {
+      // Mismo servicio y mismo tipo de uso: conserva el nombre elegido para no pedirlo otra vez.
+      if (
+        anterior.personal_declarado_id &&
+        anterior.servicio_id === sesion.servicio_id &&
+        ambitoConNombre(sesion.ambito)
+      ) {
+        const { error } = await cliente
+          .schema("app")
+          .rpc("declarar_personal", { personal: anterior.personal_declarado_id });
+        if (!error) personalDeclarado = anterior.personal_declarado_id;
+      }
+      await revocarSesion(anterior.id);
+    }
+
+    return conCookies(
+      redirigir(destinoTrasCanje(sesion.ambito, personalDeclarado)),
+      porEscribir.values(),
+    );
+  } catch (error) {
+    // Nunca se registra el token: solo el motivo.
+    console.error("Canje de enlace fallido:", error instanceof Error ? error.message : error);
+    return redirigir(RUTA_SIN_ACCESO);
+  }
+}
+
+/**
+ * 303 con Location relativa: el navegador vuelve al mismo origen por el que llegó (y para el
+ * que se emitieron las cookies), sin depender de cómo Next reconstruye request.url.
+ */
+function redirigir(ruta: string) {
+  return new NextResponse(null, {
+    status: 303,
+    headers: { Location: ruta, ...CABECERAS_SIN_RASTRO },
+  });
+}
+
+function conCookies(respuesta: NextResponse, cookies: Iterable<CookieAEscribir>) {
+  for (const { name, value, options } of cookies) respuesta.cookies.set(name, value, options);
+  return respuesta;
+}
