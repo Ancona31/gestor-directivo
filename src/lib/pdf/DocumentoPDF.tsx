@@ -2,9 +2,13 @@ import type { ReactNode } from "react";
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { aclarar, colorSeguro, MEMBRETE_DE_FABRICA, textoSobre, type Membrete } from "./membrete";
-import { FUENTE, FUENTE_NEGRITA, prepararTipografia } from "./tipografia";
+import { TINTA, TONO } from "./paleta";
+import { FUENTE, PESO, prepararTipografia } from "./tipografia";
 
 prepararTipografia();
+
+export type TamanoHoja = "carta" | "oficio";
+export type Orientacion = "vertical" | "horizontal";
 
 export interface DocumentoPDFProps {
   /** Título del documento: va en el encabezado y en los metadatos del PDF. */
@@ -13,59 +17,84 @@ export interface DocumentoPDFProps {
   subtitulo?: string;
   membrete?: Membrete;
   /** Aviso visible en cada página: "DATOS DE PRUEBA", "Estimado interno"… */
-  leyenda?: string;
+  leyenda?: string | null;
   /** Instante de generación (por omisión, ahora). Se muestra en hora de Mérida. */
   generadoEn?: Date;
-  orientacion?: "portrait" | "landscape";
+  tamano?: TamanoHoja;
+  orientacion?: Orientacion;
+  /** Margen de página en puntos (72 pt = 1 in). Por omisión, 36. */
+  margen?: number;
+  /** Tamaño base del texto en puntos. Por omisión, 9. */
+  tamanoLetra?: number;
+  /**
+   * "compacta": membrete, título y `complementoEncabezado` en una sola banda
+   * delgada, y pie mínimo. Para formatos densos (censo). Por omisión, "normal".
+   */
+  variante?: "normal" | "compacta";
+  /** Contenido extra dentro de la banda compacta (p. ej. contadores), en cada página. */
+  complementoEncabezado?: ReactNode;
   children: ReactNode;
 }
 
-const MARGEN = 36; // 0.5 in
+const TAMANOS = { carta: "LETTER", oficio: "LEGAL" } as const;
 
 const e = StyleSheet.create({
-  pagina: {
-    fontFamily: FUENTE,
-    fontSize: 9,
-    color: "#1C1C1E",
-    paddingTop: MARGEN,
-    paddingBottom: MARGEN + 22,
-    paddingHorizontal: MARGEN,
-  },
-  encabezado: { marginBottom: 10 },
+  encabezado: { marginBottom: 8 },
   fila: { flexDirection: "row", alignItems: "center" },
-  logo: { width: 40, height: 40, objectFit: "contain", marginRight: 10 },
+  logo: { width: 34, height: 34, objectFit: "contain", marginRight: 9 },
   bloqueTexto: { flexGrow: 1, flexShrink: 1 },
-  unidad: { fontFamily: FUENTE_NEGRITA, fontSize: 11 },
-  servicio: { fontSize: 9, marginTop: 1 },
-  responsable: { fontSize: 8, color: "#48484A", marginTop: 1 },
-  bloqueTitulo: { alignItems: "flex-end", maxWidth: "45%" },
-  titulo: { fontFamily: FUENTE_NEGRITA, fontSize: 12, textAlign: "right" },
-  subtitulo: { fontSize: 8.5, color: "#48484A", marginTop: 2, textAlign: "right" },
-  raya: { height: 2, marginTop: 6 },
-  // Centrado con alignItems y no con textAlign: con textAlign el texto se
-  // extrae con espacios entre letras ("DATO S D E…") en pdftotext.
-  bandaLeyenda: { marginTop: 4, paddingVertical: 2, alignItems: "center", backgroundColor: "#FDECEA" },
-  leyenda: { fontFamily: FUENTE_NEGRITA, fontSize: 8, color: "#B3261E" },
+  unidad: { fontWeight: PESO.semi, fontSize: 10.5, lineHeight: 1.2 },
+  servicio: { fontSize: 8.5, color: TINTA.principal, lineHeight: 1.25 },
+  responsable: { fontSize: 7.5, color: TINTA.secundaria, lineHeight: 1.25 },
+  bloqueTitulo: { alignItems: "flex-end", maxWidth: "52%" },
+  filaTitulo: { flexDirection: "row", alignItems: "center" },
+  titulo: { fontWeight: PESO.semi, fontSize: 13, textAlign: "right", color: TINTA.principal },
+  subtitulo: { fontSize: 8, color: TINTA.secundaria, marginTop: 1.5, textAlign: "right" },
+  leyenda: {
+    marginLeft: 7,
+    paddingVertical: 1.5,
+    paddingHorizontal: 5,
+    borderRadius: 3,
+    fontSize: 6.5,
+    fontWeight: PESO.semi,
+    color: TONO.rojo.tinta,
+    backgroundColor: TONO.rojo.fondo,
+  },
+  raya: { flexDirection: "row", height: 1.5, marginTop: 6 },
   pie: {
     position: "absolute",
-    left: MARGEN,
-    right: MARGEN,
-    bottom: MARGEN - 8,
     flexDirection: "row",
     justifyContent: "space-between",
     borderTopWidth: 0.5,
-    borderTopColor: "#C7C7CC",
-    paddingTop: 4,
-    fontSize: 7.5,
-    color: "#48484A",
+    borderTopColor: TINTA.lineaFuerte,
+    paddingTop: 3,
+    fontSize: 6.5,
+    color: TINTA.secundaria,
   },
-  pieCentro: { fontFamily: FUENTE_NEGRITA, color: "#B3261E" },
+  pieCentro: { fontWeight: PESO.semi, color: TONO.rojo.tinta },
+});
+
+/** Banda compacta: una sola franja de ~22 pt con membrete, complemento y título. */
+const c = StyleSheet.create({
+  banda: { marginBottom: 3 },
+  fila: { flexDirection: "row", alignItems: "center" },
+  logo: { width: 17, height: 17, objectFit: "contain", marginRight: 5 },
+  membrete: { width: "23%", paddingRight: 6, flexShrink: 0 },
+  unidad: { fontWeight: PESO.semi, fontSize: 6.8, lineHeight: 1.15 },
+  servicio: { fontSize: 5.3, color: TINTA.secundaria, lineHeight: 1.2 },
+  complemento: { flexGrow: 1, flexShrink: 1, flexBasis: 0, paddingHorizontal: 4 },
+  bloqueTitulo: { alignItems: "flex-end", width: "27%", flexShrink: 0 },
+  titulo: { fontWeight: PESO.semi, fontSize: 8.2, textAlign: "right", color: TINTA.principal },
+  subtitulo: { fontSize: 5.3, color: TINTA.secundaria, marginTop: 0.5, textAlign: "right" },
+  leyenda: { fontSize: 5, marginLeft: 4, paddingVertical: 1, paddingHorizontal: 3.5, borderRadius: 2 },
+  raya: { height: 0.9, marginTop: 2.5 },
+  pie: { fontSize: 5, paddingTop: 1.5 },
 });
 
 /**
- * Documento carta con membrete en cada página, pie con "Página X de Y", fecha
- * y hora de generación (Mérida) y una leyenda opcional. Todo el texto es
- * vectorial y seleccionable.
+ * Documento con membrete en cada página, pie con "Página X de Y", fecha y hora
+ * de generación (Mérida) y una leyenda opcional. Carta u oficio, vertical u
+ * horizontal. Todo el texto es vectorial, seleccionable y con Inter incrustada.
  */
 export function DocumentoPDF({
   titulo,
@@ -73,9 +102,15 @@ export function DocumentoPDF({
   membrete = MEMBRETE_DE_FABRICA,
   leyenda,
   generadoEn = new Date(),
-  orientacion = "portrait",
+  tamano = "carta",
+  orientacion = "vertical",
+  margen = 36,
+  tamanoLetra = 9,
+  variante = "normal",
+  complementoEncabezado,
   children,
 }: DocumentoPDFProps) {
+  const compacta = variante === "compacta";
   const color = colorSeguro(membrete.color);
   const generado = `Generado el ${fechaHoraMerida(generadoEn)} (hora de Mérida)`;
 
@@ -89,7 +124,45 @@ export function DocumentoPDF({
       language="es-MX"
       creationDate={generadoEn}
     >
-      <Page size="LETTER" orientation={orientacion} style={e.pagina}>
+      <Page
+        size={TAMANOS[tamano]}
+        orientation={orientacion === "horizontal" ? "landscape" : "portrait"}
+        style={{
+          fontFamily: FUENTE,
+          fontSize: tamanoLetra,
+          color: TINTA.principal,
+          paddingTop: compacta ? margen : margen - 6,
+          paddingBottom: compacta ? margen + 7 : margen + 10,
+          paddingHorizontal: margen,
+        }}
+      >
+        {compacta ? (
+          <View fixed style={c.banda}>
+            <View style={c.fila}>
+              {membrete.logo ? (
+                // eslint-disable-next-line jsx-a11y/alt-text -- Image de react-pdf no admite alt
+                <Image src={membrete.logo} style={c.logo} />
+              ) : null}
+              <View style={c.membrete}>
+                <Text style={[c.unidad, { color }]}>{membrete.unidad}</Text>
+                <Text style={c.servicio}>
+                  {[membrete.servicio, membrete.responsable].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+              <View style={c.complemento}>{complementoEncabezado}</View>
+              <View style={c.bloqueTitulo}>
+                <View style={e.filaTitulo}>
+                  <Text style={c.titulo}>{titulo}</Text>
+                  {leyenda ? <Text style={[e.leyenda, c.leyenda]}>{leyenda}</Text> : null}
+                </View>
+                {subtitulo ? <Text style={c.subtitulo}>{subtitulo}</Text> : null}
+              </View>
+            </View>
+            <View style={[c.raya, { backgroundColor: color }]} />
+          </View>
+        ) : null}
+
+        {compacta ? null : (
         <View fixed style={e.encabezado}>
           <View style={e.fila}>
             {membrete.logo ? (
@@ -102,21 +175,26 @@ export function DocumentoPDF({
               {membrete.responsable ? <Text style={e.responsable}>{membrete.responsable}</Text> : null}
             </View>
             <View style={e.bloqueTitulo}>
-              <Text style={e.titulo}>{titulo}</Text>
+              <View style={e.filaTitulo}>
+                <Text style={e.titulo}>{titulo}</Text>
+                {leyenda ? <Text style={e.leyenda}>{leyenda}</Text> : null}
+              </View>
               {subtitulo ? <Text style={e.subtitulo}>{subtitulo}</Text> : null}
             </View>
           </View>
-          <View style={[e.raya, { backgroundColor: color }]} />
-          {leyenda ? (
-            <View style={e.bandaLeyenda}>
-              <Text style={e.leyenda}>{leyenda}</Text>
-            </View>
-          ) : null}
+          <View style={e.raya}>
+            <View style={{ flexGrow: 3, backgroundColor: color }} />
+            <View style={{ flexGrow: 1, backgroundColor: aclarar(color, 0.65) }} />
+          </View>
         </View>
+        )}
 
         {children}
 
-        <View fixed style={e.pie}>
+        <View
+          fixed
+          style={[e.pie, compacta ? c.pie : {}, { left: margen, right: margen, bottom: compacta ? margen - 8 : margen - 14 }]}
+        >
           <Text>{generado}</Text>
           {leyenda ? <Text style={e.pieCentro}>{leyenda}</Text> : null}
           <Text render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
@@ -129,5 +207,10 @@ export function DocumentoPDF({
 /** Colores derivados del membrete, para componentes que quieran armonizar. */
 export function coloresDeMembrete(membrete: Membrete = MEMBRETE_DE_FABRICA) {
   const principal = colorSeguro(membrete.color);
-  return { principal, textoSobrePrincipal: textoSobre(principal), suave: aclarar(principal, 0.9) };
+  return {
+    principal,
+    textoSobrePrincipal: textoSobre(principal),
+    suave: aclarar(principal, 0.9),
+    medio: aclarar(principal, 0.75),
+  };
 }

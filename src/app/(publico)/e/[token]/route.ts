@@ -42,16 +42,19 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
     // sesión nueva en cuanto se crea.
     const vigentes = new Map(request.cookies.getAll().map((c) => [c.name, c.value]));
     const porEscribir = new Map<string, CookieAEscribir>();
-    const cliente = clienteConCookies({
-      leer: () => [...vigentes].map(([name, value]) => ({ name, value })),
-      escribir: (cookies) => {
-        for (const cookie of cookies) {
-          porEscribir.set(cookie.name, cookie);
-          if (cookie.options.maxAge === 0) vigentes.delete(cookie.name);
-          else vigentes.set(cookie.name, cookie.value);
-        }
+    const cliente = clienteConCookies(
+      {
+        leer: () => [...vigentes].map(([name, value]) => ({ name, value })),
+        escribir: (cookies) => {
+          for (const cookie of cookies) {
+            porEscribir.set(cookie.name, cookie);
+            if (cookie.options.maxAge === 0) vigentes.delete(cookie.name);
+            else vigentes.set(cookie.name, cookie.value);
+          }
+        },
       },
-    });
+      request.headers,
+    );
 
     // ¿El dispositivo ya traía una sesión vigente? Se reemplaza por la nueva.
     const anterior = await sesionVigente(cliente).catch(() => null);

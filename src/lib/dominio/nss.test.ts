@@ -14,7 +14,7 @@ describe("NSS del IMSS", () => {
   });
 
   it("acepta un NSS válido y devuelve la forma normalizada", () => {
-    expect(validarNss("1234-5678-903")).toEqual({ valido: true, nss: "12345678903" });
+    expect(validarNss("1234-5678-903")).toEqual({ valido: true, nss: "12345678903", conVerificador: true });
     expect(validarNss("00000000000").valido).toBe(true);
   });
 
@@ -46,5 +46,20 @@ describe("NSS del IMSS", () => {
       expect(nss).toMatch(/^\d{11}$/);
       expect(validarNss(nss).valido).toBe(true);
     }
+  });
+
+  it("con verificador opcional acepta 10 dígitos y sigue comprobando los 11", () => {
+    expect(validarNss("1234567890", { verificadorOpcional: true })).toEqual({
+      valido: true,
+      nss: "1234567890",
+      conVerificador: false,
+    });
+    expect(validarNss("12345678903", { verificadorOpcional: true }).valido).toBe(true);
+    const r = validarNss("12345678904", { verificadorOpcional: true });
+    expect(r.valido ? null : r.motivo).toBe("verificador");
+    const corto = validarNss("123456789", { verificadorOpcional: true });
+    expect(corto.valido ? null : corto.motivo).toBe("longitud");
+    const sinOpcion = validarNss("1234567890");
+    expect(sinOpcion.valido ? null : sinOpcion.motivo).toBe("longitud");
   });
 });

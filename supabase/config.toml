@@ -25,7 +25,10 @@ enabled = false
 enabled = true
 site_url = "http://127.0.0.1:3000"
 additional_redirect_urls = ["http://127.0.0.1:3000", "http://127.0.0.1:3100"]
-jwt_expiry = 3600
+# Corto a propósito (en la nube: 3600). Con 120 s el token se refresca cada ~30 s de uso
+# (supabase-js lo renueva 90 s antes de vencer) y la E2E "refresco de sesión" lo deja vencer
+# de verdad: un refresco roto se nota en local y no en producción.
+jwt_expiry = 120
 enable_refresh_token_rotation = true
 refresh_token_reuse_interval = 10
 enable_signup = true

@@ -8,6 +8,8 @@ export interface CodigoBarrasProps {
   alto?: number;
   /** Ancho del módulo más delgado en puntos. Por omisión, 1. */
   modulo?: number;
+  /** Ancho máximo en puntos (con zona de silencio): si no cabe, adelgaza el módulo. */
+  anchoMaximo?: number;
   /** Mostrar el texto legible debajo (seleccionable). Por omisión, sí. */
   mostrarTexto?: boolean;
 }
@@ -38,10 +40,10 @@ export function trazoCode128(valor: string): { modulos: number; d: string } {
 }
 
 /** Código de barras Code 128 vectorial para documentos PDF. */
-export function CodigoBarras({ valor, alto = 36, modulo = 1, mostrarTexto = true }: CodigoBarrasProps) {
+export function CodigoBarras({ valor, alto = 36, modulo = 1, anchoMaximo, mostrarTexto = true }: CodigoBarrasProps) {
   const { modulos, d } = trazoCode128(valor);
   const total = modulos + ZONA_SILENCIO * 2;
-  const ancho = total * modulo;
+  const ancho = total * (anchoMaximo ? Math.min(modulo, anchoMaximo / total) : modulo);
   return (
     <View style={{ width: ancho, alignItems: "center", backgroundColor: "#FFFFFF" }}>
       <Svg width={ancho} height={alto} viewBox={`${-ZONA_SILENCIO} 0 ${total} 1`} preserveAspectRatio="none">
