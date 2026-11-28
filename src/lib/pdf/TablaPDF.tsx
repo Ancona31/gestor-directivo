@@ -34,6 +34,8 @@ export interface TablaPDFProps<F> {
   relleno?: { vertical: number; horizontal: number };
   /** Texto cuando no hay filas. */
   vacia?: string;
+  /** Tamaño de letra del encabezado de columnas. Por omisión, 6.8. */
+  tamanoEncabezado?: number;
 }
 
 const e = StyleSheet.create({
@@ -62,6 +64,7 @@ export function TablaPDF<F>({
   estiloFila,
   relleno = { vertical: 3, horizontal: 4 },
   vacia = "Sin registros.",
+  tamanoEncabezado = 6.8,
 }: TablaPDFProps<F>) {
   const principal = colorSeguro(color);
   const franja = aclarar(principal, 0.95);
@@ -71,12 +74,14 @@ export function TablaPDF<F>({
     <View>
       <View fixed style={[e.encabezado, { backgroundColor: aclarar(principal, 0.88), borderBottomColor: principal }]}>
         {columnas.map((c, i) => (
-          <View key={i} style={[celda, { paddingVertical: relleno.vertical + 0.5 }, estiloAncho(c.ancho)]}>
-            <Text style={[e.tituloColumna, { color: principal, textAlign: c.alinear ?? "left" }]}>{c.titulo}</Text>
+          <View key={i} style={[celda, { paddingVertical: relleno.vertical + 0.4 }, estiloAncho(c.ancho)]}>
+            <Text style={[e.tituloColumna, { fontSize: tamanoEncabezado, color: principal, textAlign: c.alinear ?? "left" }]}>
+              {c.titulo}
+            </Text>
           </View>
         ))}
       </View>
-      {filas.length === 0 ? <Text style={e.vacia}>{vacia}</Text> : null}
+      {filas.length === 0 ? <Text style={[e.vacia, { fontSize: tamanoEncabezado + 0.5 }]}>{vacia}</Text> : null}
       {filas.map((fila, n) => (
         <View
           key={clave(fila, n)}

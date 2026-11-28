@@ -4,9 +4,10 @@
  * consecutivo (4) · dígito verificador (1). El verificador es un Luhn sobre
  * los 10 primeros dígitos (pesos 1,2,1,2,… de izquierda a derecha).
  *
- * Se captura con o sin el verificador (10 u 11 dígitos); si viene, se valida.
- * La forma canónica que se guarda es la de 10 dígitos: el verificador siempre
- * se recalcula (`nssCompleto`). Idéntico a `app.nss_canonico` en SQL (0016).
+ * Se captura con o sin el verificador (10 u 11 dígitos; especificación del censo §3); si
+ * viene, se valida. La forma canónica que se guarda es la de 10 dígitos: el verificador
+ * siempre se recalcula (`nssCompleto`). Idéntico a `app.nss_canonico` en SQL (0016).
+ * Con `{ verificadorOpcional: false }` se exigen los 11 (p. ej. al leer una cartilla).
  */
 
 export type MotivoNssInvalido = "vacio" | "caracteres" | "longitud" | "verificador";
@@ -20,7 +21,7 @@ export type ResultadoNss =
       /** Los 11 dígitos, como en la cartilla. */
       completo: string;
       /** Si la captura traía el 11.º dígito. */
-      traiaVerificador: boolean;
+      conVerificador: boolean;
     }
   | { valido: false; motivo: MotivoNssInvalido; mensaje: string };
 
@@ -30,6 +31,8 @@ const MENSAJES: Record<MotivoNssInvalido, string> = {
   longitud: "El NSS debe tener 10 dígitos (u 11 con el dígito verificador).",
   verificador: "El dígito verificador del NSS no coincide.",
 };
+
+const MENSAJE_ONCE = "El NSS debe tener 11 dígitos (con el verificador).";
 
 /** Quita espacios, guiones y puntos. No valida. */
 export function normalizarNss(entrada: string): string {
@@ -59,11 +62,22 @@ function invalido(motivo: MotivoNssInvalido): ResultadoNss {
   return { valido: false, motivo, mensaje: MENSAJES[motivo] };
 }
 
+export interface OpcionesNss {
+  /**
+   * Aceptar 10 dígitos sin verificador. Por omisión, sí (como la base de datos);
+   * `false` exige los 11.
+   */
+  verificadorOpcional?: boolean;
+}
+
 /** Normaliza y valida un NSS de 10 u 11 dígitos. Si es válido devuelve la forma canónica. */
-export function validarNss(entrada: string): ResultadoNss {
+export function validarNss(entrada: string, opciones: OpcionesNss = {}): ResultadoNss {
   const limpio = normalizarNss(entrada);
   if (limpio === "") return invalido("vacio");
   if (!/^\d+$/.test(limpio)) return invalido("caracteres");
+  if (opciones.verificadorOpcional === false && limpio.length !== 11) {
+    return { valido: false, motivo: "longitud", mensaje: MENSAJE_ONCE };
+  }
   if (limpio.length !== 10 && limpio.length !== 11) return invalido("longitud");
   const nss = limpio.slice(0, 10);
   const digitoVerificador = digitoVerificadorNss(nss);
@@ -75,7 +89,7 @@ export function validarNss(entrada: string): ResultadoNss {
     nss,
     digitoVerificador,
     completo: nss + digitoVerificador.toString(),
-    traiaVerificador: limpio.length === 11,
+    conVerificador: limpio.length === 11,
   };
 }
 

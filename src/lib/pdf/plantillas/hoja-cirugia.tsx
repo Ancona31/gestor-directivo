@@ -9,6 +9,7 @@ import { PESO, TABULAR } from "../tipografia";
 import type { DatosHojaCirugia } from "./hoja-cirugia-datos";
 
 export const TEXTO_QR_CIERRE = "Al terminar la cirugía, escanea para registrar el cierre";
+export const AVISO_QR_CADUCA = "Este código deja de funcionar en cuanto se cierra la cirugía.";
 
 const TURNOS = { matutino: "Matutino", vespertino: "Vespertino", nocturno: "Nocturno" } as const;
 
@@ -199,6 +200,7 @@ export function PlantillaHojaCirugia({ datos }: { datos: DatosHojaCirugia }) {
               Abre con la cámara del celular el formulario de cierre de esta cirugía: si se realizó, sangrado,
               complicaciones y material usado. No requiere iniciar sesión.
             </Text>
+            <Text style={[e.ayudaQR, { color: TONO.ambar.tinta, fontWeight: PESO.medio, marginTop: 4 }]}>{AVISO_QR_CADUCA}</Text>
           </View>
         </View>
         <View style={e.tarjetaBarras}>

@@ -57,18 +57,42 @@ export interface ValoracionCenso {
   riesgo: string | null;
 }
 
+/** Vía de ingreso al censo (especificación §2). El reingreso no es una vía. */
+export type ViaIngreso = "posquirurgico" | "urgencias" | "otro_servicio" | "consulta_externa";
+
+/** Estudios de imagen de la lesión (especificación §3, paso 9). */
+export type EstudioImagen = "radiografia" | "tac" | "rm";
+
+export type TipoSangre = "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-";
+
 export interface PacienteCenso {
   /** Id de la estancia: clave estable de la fila. */
   id: string;
+  /** Cama asignada; null = en espera de asignación (se imprime con su indicador). */
   cama: string | null;
-  /** NSS tal como se imprime (11 dígitos con verificador: la base guarda los 10 canónicos y `nssCompleto` los completa); null si el ingreso es provisional. */
+  /**
+   * NSS: 10 dígitos (la forma canónica que guarda la base) o 11 con el verificador
+   * (especificación §3); se imprime tal cual. Para imprimir siempre los 11, la capa de datos
+   * pasa `nssCompleto(nss)` (src/lib/dominio/nss.ts). null si el ingreso es provisional.
+   */
   nss: string | null;
-  /** Agregado médico (distingue titular y beneficiarios). */
+  /** Agregado médico, columna propia: "1M1990OR" (dígito 1–6, M/F, año, OR/ES/PE). */
   agregado: string | null;
   nombre: string;
   /** Edad en años cumplidos a la fecha de la bitácora. */
   edad: number | null;
+  /** Género: 'M' masculino, 'F' femenino. */
   sexo: "M" | "F" | null;
+  /** Vía por la que entró al censo; null si no se capturó. */
+  viaIngreso: ViaIngreso | null;
+  /**
+   * Servicio que tiene hospitalizado al paciente cuando no es este (vía "de
+   * otro servicio"): "Medicina interna", "Cirugía general"… null si es propio.
+   */
+  otroServicio: string | null;
+  tipoSangre: TipoSangre | null;
+  /** Estudios de imagen de la lesión que ya tiene. */
+  estudiosImagen: EstudioImagen[];
   /** AAAA-MM-DD del ingreso a piso. */
   ingreso: string;
   /** Días naturales de estancia a la fecha de la bitácora (ya calculados). */
@@ -163,46 +187,87 @@ export interface DatosCenso {
 export type ColumnaCenso =
   | "numero"
   | "cama"
-  | "afiliacion"
+  | "nss"
+  | "agregado"
   | "nombre"
-  | "edadSexo"
+  | "edad"
+  | "genero"
+  | "edadGenero"
   | "ingreso"
   | "diagnostico"
   | "medico"
   | "estado"
-  | "pendientes"
   | "laboratorios"
+  | "pendientes"
   | "valoraciones"
+  | "viaIngreso"
+  | "tipoSangre"
+  | "estudiosImagen"
   | "tercerNivel";
 
 /** Todas las columnas disponibles, en su orden natural. */
 export const COLUMNAS_CENSO: readonly ColumnaCenso[] = [
   "numero",
   "cama",
-  "afiliacion",
+  "nss",
+  "agregado",
   "nombre",
-  "edadSexo",
+  "edad",
+  "genero",
+  "edadGenero",
   "ingreso",
+  "viaIngreso",
   "diagnostico",
   "medico",
   "estado",
-  "pendientes",
   "laboratorios",
+  "pendientes",
   "valoraciones",
+  "tipoSangre",
+  "estudiosImagen",
   "tercerNivel",
 ];
 
 /**
- * Columnas de fábrica. NSS/agregado, edad/sexo y tercer nivel no van como
- * columna propia: se imprimen dentro de "Paciente" y "Estado" para ganar
- * ancho. Si se piden como columna, salen de esas celdas.
+ * Columnas de fábrica de la densidad "cómoda", en el orden de la especificación §11. Apagadas por
+ * defecto: vía de ingreso, tipo de sangre, estudios de imagen y tercer nivel
+ * (el envío a tercer nivel se ve igual como indicador dentro de "Estado", y
+ * "de otro servicio" dentro de "Paciente").
  */
-export const COLUMNAS_CENSO_FABRICA: readonly ColumnaCenso[] = COLUMNAS_CENSO.filter(
-  (c) => c !== "afiliacion" && c !== "edadSexo" && c !== "tercerNivel",
+export const COLUMNAS_CENSO_FABRICA: readonly ColumnaCenso[] = [
+  "numero",
+  "cama",
+  "nss",
+  "agregado",
+  "nombre",
+  "edad",
+  "genero",
+  "ingreso",
+  "diagnostico",
+  "medico",
+  "estado",
+  "laboratorios",
+  "pendientes",
+  "valoraciones",
+];
+
+/**
+ * Columnas de fábrica de la densidad "compacta": las mismas de §11, con edad y
+ * género juntos en una celda estrecha ("84 F") para ahorrar ancho.
+ */
+export const COLUMNAS_CENSO_COMPACTA: readonly ColumnaCenso[] = COLUMNAS_CENSO_FABRICA.flatMap(
+  (c) => (c === "edad" ? ["edadGenero" as const] : c === "genero" ? [] : [c]),
 );
 
+export type DensidadCenso = "compacta" | "comoda";
+
 export interface OpcionesCenso {
-  /** Columnas visibles en su orden. Por omisión, todas. */
+  /**
+   * "compacta" (de fábrica): ~4.8 pt, una banda de encabezado, ~24 pacientes por
+   * hoja carta, como la bitácora impresa al 50 %. "comoda": 6.1 pt, más aire.
+   */
+  densidad?: DensidadCenso;
+  /** Columnas visibles en su orden. Por omisión, las de fábrica de la densidad. */
   columnas?: readonly ColumnaCenso[];
   /** Por omisión, carta. Oficio da más ancho para texto largo. */
   tamano?: "carta" | "oficio";

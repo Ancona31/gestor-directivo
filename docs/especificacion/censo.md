@@ -127,3 +127,11 @@ Parpadeo por demasiados días en "listo para alta" (> 1) o "en evolución" (> 3)
 ## 17. Fuera de alcance
 
 Captura sin conexión; modo pizarrón.
+
+### Precisión de impresión (28-nov-2026)
+
+El censo impreso va en **carta horizontal** y en **densidad compacta de fábrica**: debe caber la mayor cantidad de pacientes por hoja (objetivo: 24 o más, como la bitácora de referencia impresa al 50 %), aunque la letra sea pequeña. Ahorrar papel pesa más que la comodidad de lectura. Se conserva una densidad "cómoda" como opción.
+
+### Camas censables y ocupación (28-nov-2026)
+
+El número de camas censables del servicio lo captura el jefe en la configuración del servicio (cada servicio y hospital tiene las suyas; la plataforma está pensada para varias especialidades). Ocupación = pacientes internados del servicio ÷ camas censables. Los pacientes a cargo que están en cama de otro servicio se cuentan aparte y no suman a la ocupación.

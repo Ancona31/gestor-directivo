@@ -79,6 +79,9 @@ begin
   assert app.agregado_valido('6F2005PE') and app.agregado_sexo('6F2005PE') = 'F';
   assert app.agregado_valido('2F1985ES');
   assert app.normalizar_agregado(' 1m 1990 or ') = '1M1990OR' and app.agregado_valido(' 1m1990or ');
+  assert app.normalizar_agregado(' 3f-2001 es ') = '3F2001ES' and app.agregado_sexo(' 3f-2001 es ') = 'F';
+  assert app.agregado_valido('6F1950PE');
+  assert not app.agregado_valido('1M1899OR'), 'año antes de 1900';
   assert not app.agregado_valido('') and not app.agregado_valido('   ') and not app.agregado_valido(null);
   assert not app.agregado_valido('0M1990OR') and not app.agregado_valido('7M1990OR'), 'dígito 1–6';
   assert not app.agregado_valido('1X1990OR'), 'sexo';
@@ -212,6 +215,8 @@ begin
     like '22023:%NSS y el agregado%', 'sin agregado';
   assert pg_temp.error_de($q$select pg_temp.ingresar(gen_random_uuid()::text, '4444444444', '1M80OR')$q$)
     like '22023:%agregado%', 'agregado inválido';
+  assert pg_temp.error_de(format($q$select pg_temp.ingresar(gen_random_uuid()::text, '4444444444', '1M%sOR')$q$,
+    extract(year from app.fecha_merida(now()))::int + 1)) like '22023:%año%', 'año del agregado en el futuro';
   assert pg_temp.error_de($q$select pg_temp.ingresar(gen_random_uuid()::text, '44444444441', '1M1980OR')$q$)
     like '22023:%verificador%', 'NSS de 11 con verificador malo';
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),

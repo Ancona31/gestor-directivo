@@ -14,7 +14,9 @@ import type {
   EstadoCenso,
   LaboratoriosCenso,
   PacienteCenso,
+  TipoSangre,
   ValoracionCenso,
+  ViaIngreso,
 } from "./censo-datos";
 import type { DatosHojaCirugia } from "./hoja-cirugia-datos";
 
@@ -211,14 +213,32 @@ function valoracion(fecha: string, v: Caso["vpo"]): ValoracionCenso | null {
   return { resultado: v[0], fecha: v[1] === null ? null : sumarDias(fecha, -v[1]), riesgo: v[2] };
 }
 
+const SANGRE: TipoSangre[] = ["O+", "A+", "O+", "B+", "O-", "A-", "AB+", "O+"];
+
+/** Pacientes hospitalizados por otro servicio que también lleva ortopedia. */
+const OTRO_SERVICIO: Record<number, string> = { 13: "Cirugía general", 22: "Medicina interna" };
+
+function viaDemo(n: number, c: Caso): ViaIngreso {
+  if (OTRO_SERVICIO[n]) return "otro_servicio";
+  if (c.estado === "prealta") return "posquirurgico";
+  if (n === 4 || n === 12 || n === 20) return "consulta_externa";
+  return "urgencias";
+}
+
 export function pacientesDemo(fechaBitacora: string): PacienteCenso[] {
   return CASOS.map((c, i) => {
     const n = i + 1;
     return {
       id: `demo-${n}`,
-      cama: `${201 + Math.floor(i / 2)}-${i % 2 ? "B" : "A"}`,
-      nss: c.sinNss ? null : generarNssDePrueba(`censo-demo-${n}`),
-      agregado: c.sinNss ? null : `${(n % 3) + 1}${c.sexo}${2026 - c.edad}OR`,
+      // Sin cama asignada todavía: dos ingresos recientes.
+      cama: n === 5 || n === 24 ? null : `${201 + Math.floor(i / 2)}-${i % 2 ? "B" : "A"}`,
+      // Cada cuarto NSS se capturó sin el verificador (10 dígitos), como permite la especificación.
+      nss: c.sinNss ? null : n % 4 === 0 ? generarNssDePrueba(`censo-demo-${n}`).slice(0, 10) : generarNssDePrueba(`censo-demo-${n}`),
+      agregado: c.sinNss ? null : `${(n % 3) + 1}${c.sexo}${2026 - c.edad}${n % 7 === 0 ? "PE" : "OR"}`,
+      viaIngreso: viaDemo(n, c),
+      otroServicio: OTRO_SERVICIO[n] ?? null,
+      tipoSangre: SANGRE[i % SANGRE.length],
+      estudiosImagen: n % 5 === 0 ? ["radiografia", "tac"] : n % 9 === 0 ? ["radiografia", "rm"] : n === 15 ? [] : ["radiografia"],
       nombre: nombre(n),
       edad: c.edad,
       sexo: c.sexo,

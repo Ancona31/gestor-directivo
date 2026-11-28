@@ -74,7 +74,7 @@ $$;
 
 create or replace function app.normalizar_agregado(t text) returns text
 language sql immutable parallel safe strict as $$
-  select nullif(upper(regexp_replace(t, '\s', '', 'g')), '')
+  select nullif(upper(regexp_replace(t, '[\s-]', '', 'g')), '')  -- espacios y guiones, como agregado.ts
 $$;
 
 create or replace function app.agregado_valido(t text) returns boolean
@@ -438,6 +438,10 @@ begin
   end if;
   if v_agregado is not null and not app.agregado_valido(v_agregado) then
     raise exception 'El agregado no es válido (ejemplo: 1M1990OR)' using errcode = '22023';
+  end if;
+  -- El año futuro no lo puede rechazar el CHECK (no depende de la fecha); aquí sí, como agregado.ts.
+  if app.agregado_anio(v_agregado) > extract(year from app.fecha_merida(now())) then
+    raise exception 'El año de nacimiento del agregado no es posible' using errcode = '22023';
   end if;
   if not coalesce(p_sin_afiliacion, false) and (v_nss is null or v_agregado is null) then
     raise exception 'Faltan el NSS y el agregado' using errcode = '22023';

@@ -27,7 +27,7 @@ describe("NSS del IMSS", () => {
       nss: "1234567890",
       digitoVerificador: 3,
       completo: "12345678903",
-      traiaVerificador: true,
+      conVerificador: true,
     });
     expect(validarNss("00000000000").valido).toBe(true);
   });
@@ -36,8 +36,28 @@ describe("NSS del IMSS", () => {
     const sin = validarNss("1234567890");
     const con = validarNss("12345678903");
     expect(sin).toMatchObject({ valido: true, nss: "1234567890", completo: "12345678903" });
-    expect(sin.valido && !sin.traiaVerificador).toBe(true);
+    expect(sin.valido && !sin.conVerificador).toBe(true);
     expect(sin.valido && con.valido && sin.nss === con.nss).toBe(true);
+  });
+
+  it("con verificador opcional (de omisión) acepta 10 dígitos y sigue comprobando los 11", () => {
+    expect(validarNss("1234567890", { verificadorOpcional: true })).toMatchObject({
+      valido: true,
+      nss: "1234567890",
+      conVerificador: false,
+    });
+    expect(validarNss("12345678903", { verificadorOpcional: true }).valido).toBe(true);
+    const r = validarNss("12345678904", { verificadorOpcional: true });
+    expect(r.valido ? null : r.motivo).toBe("verificador");
+    const corto = validarNss("123456789", { verificadorOpcional: true });
+    expect(corto.valido ? null : corto.motivo).toBe("longitud");
+  });
+
+  it("sin verificador opcional exige los 11", () => {
+    const sinOpcion = validarNss("1234567890", { verificadorOpcional: false });
+    expect(sinOpcion.valido ? null : sinOpcion.motivo).toBe("longitud");
+    if (!sinOpcion.valido) expect(sinOpcion.mensaje).toMatch(/11/);
+    expect(validarNss("12345678903", { verificadorOpcional: false }).valido).toBe(true);
   });
 
   it("explica por qué rechaza", () => {
