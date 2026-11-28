@@ -302,6 +302,9 @@ select app.fn_encolar_mensaje('00000000-0000-0000-0000-0000000000b1', 'telegram'
 -- En Supabase postgres no es superusuario: al crear el rol solo recibe ADMIN, no SET
 -- (PG 16+). Se concede SET dentro de esta transacción, que termina en rollback.
 grant trabajador_mensajes to current_user with set true, inherit false;
+-- Desde 0015 las funciones nuevas nacen sin EXECUTE para PUBLIC (también las de pg_temp):
+-- las ayudas de esta prueba se abren a los roles que la prueba suplanta.
+grant execute on all functions in schema pg_temp to public;
 set local role trabajador_mensajes;
 select pg_temp.debe_fallar($q$select count(*) from public.mensajes_salientes$q$, 'worker lee outbox directo');
 select pg_temp.debe_fallar($q$select count(*) from public.personal$q$, 'worker lee personal');

@@ -92,6 +92,9 @@ create temp table conteos as
 grant select on conteos to authenticated;
 
 -- ── Sin sesión: nada ───────────────────────────────────────────────────────────
+-- Desde 0015 las funciones nuevas nacen sin EXECUTE para PUBLIC (también las de pg_temp):
+-- las ayudas de esta prueba se abren a los roles que la prueba suplanta.
+grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 select pg_temp.como(null);
 do $$

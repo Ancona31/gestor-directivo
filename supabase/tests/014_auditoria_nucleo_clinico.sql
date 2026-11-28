@@ -47,6 +47,9 @@ select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b
   '00000000-0000-0000-0000-0000000000d1', 'Celular de guardia', '10.0.0.7')).id;
 
 -- ── Ingreso por la función security definer: la autoría es del residente ───────
+-- Desde 0015 las funciones nuevas nacen sin EXECUTE para PUBLIC (también las de pg_temp):
+-- las ayudas de esta prueba se abren a los roles que la prueba suplanta.
+grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 select app.declarar_personal('00000000-0000-0000-0000-0000000000c3');

@@ -148,6 +148,9 @@ select pg_temp.debe_fallar(
              'Alergias Contradictorias', true, array['penicilina'], true)$q$, 'alergias y "sin alergias"');
 
 -- ── Ingreso desde el dispositivo personal de A ─────────────────────────────────
+-- Desde 0015 las funciones nuevas nacen sin EXECUTE para PUBLIC (también las de pg_temp):
+-- las ayudas de esta prueba se abren a los roles que la prueba suplanta.
+grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 

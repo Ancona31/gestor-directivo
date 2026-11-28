@@ -6,6 +6,8 @@
 #      contigua y sin bifurcar; conteo exacto.
 #   c) una transacción larga que ya escribió no frena a otra escritura del mismo servicio
 #      (el candado de la cadena se toma solo al confirmar).
+#   d) dos transacciones que escriben en los servicios A y B en orden inverso, muchas veces:
+#      cero bloqueos mutuos (el encadenado toma las cabezas en orden fijo de cadena).
 # Uso: BD_LOCAL=<base> supabase/tests/concurrencia_auditoria.sh (también lo corre `probar`).
 set -euo pipefail
 
@@ -23,17 +25,19 @@ falla() { echo "  ✗ $*"; fallas=1; }
 bien() { echo "  ✓ $*"; }
 
 uuid() { q -c "select gen_random_uuid()"; }
-UNIDAD="$(uuid)"; SERVICIO="$(uuid)"; P1="$(uuid)"; P2="$(uuid)"
+UNIDAD="$(uuid)"; SERVICIO="$(uuid)"; SERVICIO2="$(uuid)"; P1="$(uuid)"; P2="$(uuid)"
+REPETICIONES="${AUDITORIA_REPETICIONES:-150}"  # transacciones cruzadas por conexión en d)
 
 limpiar() {
   q -c "alter table public.personal enable trigger auditar" >/dev/null 2>&1 || true
   q <<SQL >/dev/null 2>&1 || true
 set session_replication_role = replica;
-delete from public.personal where servicio_id = '$SERVICIO';
-delete from public.servicios where id = '$SERVICIO';
+delete from public.personal where servicio_id in ('$SERVICIO', '$SERVICIO2');
+delete from public.servicios where id in ('$SERVICIO', '$SERVICIO2');
 delete from public.unidades where id = '$UNIDAD';
-delete from auditoria.cambios where cadena_id = '$SERVICIO';
-delete from auditoria.cadenas where cadena_id = '$SERVICIO';
+-- Solo las cadenas propias: la de la unidad es la global, compartida (no se toca).
+delete from auditoria.cambios where cadena_id in ('$SERVICIO', '$SERVICIO2');
+delete from auditoria.cadenas where cadena_id in ('$SERVICIO', '$SERVICIO2');
 SQL
   rm -rf "$TMP"
 }
@@ -45,6 +49,13 @@ insert into public.servicios (id, unidad_id, nombre, clave) values ('$SERVICIO',
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
   ('$P1', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Auditoría Uno', 'R1'),
   ('$P2', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Auditoría Dos', 'R1');
+-- Para d): segundo servicio y 10 residentes por conexión en cada servicio (filas distintas,
+-- así la única contención entre las dos conexiones son las cabezas de las cadenas).
+insert into public.servicios (id, unidad_id, nombre, clave) values ('$SERVICIO2', '$UNIDAD', 'Servicio auditoría B', 'audb-${SERVICIO:0:8}');
+insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo, grado)
+  select '$UNIDAD', s, 'residente', format('Cruce %s %s', c, n), 'R1'
+    from unnest(array['$SERVICIO', '$SERVICIO2']::uuid[]) s, unnest(array['uno', 'dos']) c,
+         generate_series(1, 10) n;
 SQL
 
 # Archivo con n updates que siempre cambian algo (alternan el grado), uno por sentencia.
@@ -117,5 +128,37 @@ orden=$(q -c "select string_agg(despues ->> 'grado', ',' order by posicion) from
 [[ "$orden" == "R4,R3" ]] && bien "orden de la cadena = orden de confirmación (R4 antes que R3)" \
   || falla "orden inesperado: $orden"
 [[ -z "$(cadena_integra)" ]] && bien "verificar_cadena: íntegra" || falla "cadena rota: $(cadena_integra)"
+
+echo "d) transacciones cruzadas A→B y B→A, $REPETICIONES por conexión"
+cruce() { # $1 = nombre de la conexión, $2 = primer servicio, $3 = segundo servicio
+  for _ in $(seq "$REPETICIONES"); do
+    echo "begin;"
+    echo "update public.personal set grado = case grado when 'R1' then 'R2' else 'R1' end where servicio_id = '$2' and nombre_completo like 'Cruce $1 %';"
+    echo "update public.personal set grado = case grado when 'R1' then 'R2' else 'R1' end where servicio_id = '$3' and nombre_completo like 'Cruce $1 %';"
+    echo "commit;"
+  done
+}
+cruce uno "$SERVICIO" "$SERVICIO2" > "$TMP/cruce1.sql"
+cruce dos "$SERVICIO2" "$SERVICIO" > "$TMP/cruce2.sql"
+antes_a=$(q -c "select count(*) from auditoria.cambios where cadena_id = '$SERVICIO'")
+antes_b=$(q -c "select count(*) from auditoria.cambios where cadena_id = '$SERVICIO2'")
+t0=$(ms)
+psql -X -q -At -f "$TMP/cruce1.sql" > "$TMP/cruce1.out" 2>&1 &
+psql -X -q -At -f "$TMP/cruce2.sql" > "$TMP/cruce2.out" 2>&1 &
+wait
+t1=$(ms)
+mutuos=$(cat "$TMP"/cruce*.out | grep -c 'deadlock detected' || true)
+errores=$(cat "$TMP"/cruce*.out | grep -c 'ERROR' || true)
+echo "  $((2 * REPETICIONES)) transacciones (20 filas cada una) en $((t1 - t0)) ms"
+[[ "$mutuos" == 0 ]] && bien "cero bloqueos mutuos" || falla "$mutuos bloqueo(s) mutuo(s)"
+[[ "$errores" == 0 ]] || { falla "$errores error(es)"; grep ERROR "$TMP"/cruce*.out | sort | uniq -c | head -5; }
+nuevas_a=$(( $(q -c "select count(*) from auditoria.cambios where cadena_id = '$SERVICIO'") - antes_a ))
+nuevas_b=$(( $(q -c "select count(*) from auditoria.cambios where cadena_id = '$SERVICIO2'") - antes_b ))
+[[ $nuevas_a == $((REPETICIONES * 20)) && $nuevas_b == $((REPETICIONES * 20)) ]] \
+  && bien "conteo exacto en A y B ($nuevas_a, $nuevas_b)" || falla "filas nuevas A=$nuevas_a B=$nuevas_b, se esperaban $((REPETICIONES * 20)) cada una"
+for s in "$SERVICIO" "$SERVICIO2"; do
+  r=$(q -c "select (auditoria.verificar_cadena('$s')).motivo")
+  [[ -z "$r" ]] && bien "cadena ${s:0:8} íntegra" || falla "cadena ${s:0:8} rota: $r"
+done
 
 exit $fallas
