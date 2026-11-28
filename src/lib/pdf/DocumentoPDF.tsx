@@ -33,6 +33,11 @@ export interface DocumentoPDFProps {
   variante?: "normal" | "compacta";
   /** Contenido extra dentro de la banda compacta (p. ej. contadores), en cada página. */
   complementoEncabezado?: ReactNode;
+  /**
+   * Para impresora blanco y negro: membrete, reglas y leyenda en negro puro
+   * (la leyenda invertida), sin tintes que salgan gris sucio.
+   */
+  monocromo?: boolean;
   children: ReactNode;
 }
 
@@ -108,10 +113,14 @@ export function DocumentoPDF({
   tamanoLetra = 9,
   variante = "normal",
   complementoEncabezado,
+  monocromo = false,
   children,
 }: DocumentoPDFProps) {
   const compacta = variante === "compacta";
-  const color = colorSeguro(membrete.color);
+  const color = monocromo ? "#000000" : colorSeguro(membrete.color);
+  // Leyenda invertida en monocromo: blanco sobre negro, inconfundible en fotocopia.
+  const leyendaMono = monocromo ? { color: "#FFFFFF", backgroundColor: "#000000" } : {};
+  const pieMono = monocromo ? { color: "#000000", borderTopColor: "#000000" } : {};
   const generado = `Generado el ${fechaHoraMerida(generadoEn)} (hora de Mérida)`;
 
   return (
@@ -145,7 +154,7 @@ export function DocumentoPDF({
               ) : null}
               <View style={c.membrete}>
                 <Text style={[c.unidad, { color }]}>{membrete.unidad}</Text>
-                <Text style={c.servicio}>
+                <Text style={[c.servicio, monocromo ? { color: "#000000" } : {}]}>
                   {[membrete.servicio, membrete.responsable].filter(Boolean).join(" · ")}
                 </Text>
               </View>
@@ -153,9 +162,9 @@ export function DocumentoPDF({
               <View style={c.bloqueTitulo}>
                 <View style={e.filaTitulo}>
                   <Text style={c.titulo}>{titulo}</Text>
-                  {leyenda ? <Text style={[e.leyenda, c.leyenda]}>{leyenda}</Text> : null}
+                  {leyenda ? <Text style={[e.leyenda, c.leyenda, leyendaMono]}>{leyenda}</Text> : null}
                 </View>
-                {subtitulo ? <Text style={c.subtitulo}>{subtitulo}</Text> : null}
+                {subtitulo ? <Text style={[c.subtitulo, monocromo ? { color: "#000000" } : {}]}>{subtitulo}</Text> : null}
               </View>
             </View>
             <View style={[c.raya, { backgroundColor: color }]} />
@@ -172,19 +181,19 @@ export function DocumentoPDF({
             <View style={e.bloqueTexto}>
               <Text style={[e.unidad, { color }]}>{membrete.unidad}</Text>
               <Text style={e.servicio}>{membrete.servicio}</Text>
-              {membrete.responsable ? <Text style={e.responsable}>{membrete.responsable}</Text> : null}
+              {membrete.responsable ? <Text style={[e.responsable, monocromo ? { color: "#000000" } : {}]}>{membrete.responsable}</Text> : null}
             </View>
             <View style={e.bloqueTitulo}>
               <View style={e.filaTitulo}>
                 <Text style={e.titulo}>{titulo}</Text>
-                {leyenda ? <Text style={e.leyenda}>{leyenda}</Text> : null}
+                {leyenda ? <Text style={[e.leyenda, leyendaMono]}>{leyenda}</Text> : null}
               </View>
-              {subtitulo ? <Text style={e.subtitulo}>{subtitulo}</Text> : null}
+              {subtitulo ? <Text style={[e.subtitulo, monocromo ? { color: "#000000" } : {}]}>{subtitulo}</Text> : null}
             </View>
           </View>
           <View style={e.raya}>
             <View style={{ flexGrow: 3, backgroundColor: color }} />
-            <View style={{ flexGrow: 1, backgroundColor: aclarar(color, 0.65) }} />
+            <View style={{ flexGrow: 1, backgroundColor: monocromo ? "#000000" : aclarar(color, 0.65) }} />
           </View>
         </View>
         )}
@@ -193,10 +202,10 @@ export function DocumentoPDF({
 
         <View
           fixed
-          style={[e.pie, compacta ? c.pie : {}, { left: margen, right: margen, bottom: compacta ? margen - 8 : margen - 14 }]}
+          style={[e.pie, compacta ? c.pie : {}, pieMono, { left: margen, right: margen, bottom: compacta ? margen - 8 : margen - 14 }]}
         >
           <Text>{generado}</Text>
-          {leyenda ? <Text style={e.pieCentro}>{leyenda}</Text> : null}
+          {leyenda ? <Text style={[e.pieCentro, monocromo ? { color: "#000000" } : {}]}>{leyenda}</Text> : null}
           <Text render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
         </View>
       </Page>

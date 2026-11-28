@@ -10,9 +10,14 @@
 // peticiones, pero "copiar de imss.gob.mx" sigue prohibido. Un host sin punto (HOST, db) se toma
 // como marcador de posición, salvo que sea institucional.
 //
+// Excepción estrecha y explícita: los textos de licencia de terceros que acompañan a las
+// tipografías del motor de PDF (src/lib/pdf/fuentes/*.txt, p. ej. OFL.txt) citan la página del
+// proyecto de la fuente; no son código ni hacen peticiones. Solo ese patrón: un .txt en
+// cualquier otra carpeta, o cualquier otro archivo dentro de fuentes/, se sigue revisando.
+//
 // Uso: node scripts/verificar-frontera.mjs [--raiz DIR]   (revisa DIR/src y DIR/worker)
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
-import { extname, join, relative, resolve } from "node:path";
+import { extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const CARPETAS = ["src", "worker"];
@@ -70,6 +75,13 @@ const SALTAR = new Set(["node_modules", ".next", ".claude", "dist", "build", "co
 const ARCHIVOS_SALTADOS = new Set(["package-lock.json", "pnpm-lock.yaml", "yarn.lock"]);
 const RE_PRUEBA = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const RE_COMENTARIO = /^\s*(\/\/|\/\*|\*|#|--)/;
+// Ruta relativa a la raíz, con "/" (ver la excepción de licencias arriba).
+const RE_LICENCIA_DE_FUENTE = /^src\/lib\/pdf\/fuentes\/[^/]+\.txt$/;
+
+/** ¿Es el texto de licencia de una tipografía (excepción explícita)? */
+export function esLicenciaDeFuente(rutaRelativa) {
+  return RE_LICENCIA_DE_FUENTE.test(rutaRelativa.split(sep).join("/"));
+}
 
 // URL con esquema (http, https, ws, wss, ftp, postgres…): captura el host.
 const RE_URL =
@@ -140,6 +152,7 @@ export function revisarRaiz(raiz) {
     if (!existsSync(dir)) continue;
     for (const archivo of archivos(dir)) {
       if (statSync(archivo).size > 1_000_000) continue;
+      if (esLicenciaDeFuente(relative(raiz, archivo))) continue;
       for (const h of revisarTexto(readFileSync(archivo, "utf8"))) {
         hallazgos.push({ archivo: relative(raiz, archivo), ...h });
       }

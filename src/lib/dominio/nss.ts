@@ -1,26 +1,38 @@
 /**
- * Número de Seguridad Social (NSS) del IMSS: 11 dígitos.
+ * Número de Seguridad Social (NSS) del IMSS: 10 dígitos más un dígito verificador.
  * Estructura: subdelegación (2) · año de alta (2) · año de nacimiento (2) ·
  * consecutivo (4) · dígito verificador (1). El verificador es un Luhn sobre
  * los 10 primeros dígitos (pesos 1,2,1,2,… de izquierda a derecha).
  *
- * La especificación del censo (§3) admite capturarlo con o sin el verificador:
- * con `{ verificadorOpcional: true }` se aceptan 10 dígitos (sin comprobar) u
- * 11 (comprobando el verificador).
+ * Se captura con o sin el verificador (10 u 11 dígitos; especificación del censo §3); si
+ * viene, se valida. La forma canónica que se guarda es la de 10 dígitos: el verificador
+ * siempre se recalcula (`nssCompleto`). Idéntico a `app.nss_canonico` en SQL (0016).
+ * Con `{ verificadorOpcional: false }` se exigen los 11 (p. ej. al leer una cartilla).
  */
 
 export type MotivoNssInvalido = "vacio" | "caracteres" | "longitud" | "verificador";
 
 export type ResultadoNss =
-  | { valido: true; nss: string; conVerificador: boolean }
+  | {
+      valido: true;
+      /** Forma canónica: 10 dígitos, sin verificador. */
+      nss: string;
+      digitoVerificador: number;
+      /** Los 11 dígitos, como en la cartilla. */
+      completo: string;
+      /** Si la captura traía el 11.º dígito. */
+      conVerificador: boolean;
+    }
   | { valido: false; motivo: MotivoNssInvalido; mensaje: string };
 
 const MENSAJES: Record<MotivoNssInvalido, string> = {
   vacio: "El NSS está vacío.",
   caracteres: "El NSS solo puede tener dígitos.",
-  longitud: "El NSS debe tener 11 dígitos (o 10 sin el verificador, donde se permita).",
+  longitud: "El NSS debe tener 10 dígitos (u 11 con el dígito verificador).",
   verificador: "El dígito verificador del NSS no coincide.",
 };
+
+const MENSAJE_ONCE = "El NSS debe tener 11 dígitos (con el verificador).";
 
 /** Quita espacios, guiones y puntos. No valida. */
 export function normalizarNss(entrada: string): string {
@@ -41,26 +53,44 @@ export function digitoVerificadorNss(diezDigitos: string): number {
   return (10 - (suma % 10)) % 10;
 }
 
+/** Los 11 dígitos (con verificador) de un NSS canónico de 10. */
+export function nssCompleto(diezDigitos: string): string {
+  return diezDigitos + digitoVerificadorNss(diezDigitos).toString();
+}
+
 function invalido(motivo: MotivoNssInvalido): ResultadoNss {
   return { valido: false, motivo, mensaje: MENSAJES[motivo] };
 }
 
 export interface OpcionesNss {
-  /** Aceptar 10 dígitos sin verificador (captura del censo). Por omisión, no. */
+  /**
+   * Aceptar 10 dígitos sin verificador. Por omisión, sí (como la base de datos);
+   * `false` exige los 11.
+   */
   verificadorOpcional?: boolean;
 }
 
-/** Normaliza y valida un NSS. Si es válido devuelve la forma normalizada. */
+/** Normaliza y valida un NSS de 10 u 11 dígitos. Si es válido devuelve la forma canónica. */
 export function validarNss(entrada: string, opciones: OpcionesNss = {}): ResultadoNss {
-  const nss = normalizarNss(entrada);
-  if (nss === "") return invalido("vacio");
-  if (!/^\d+$/.test(nss)) return invalido("caracteres");
-  if (opciones.verificadorOpcional && nss.length === 10) return { valido: true, nss, conVerificador: false };
-  if (nss.length !== 11) return invalido("longitud");
-  if (digitoVerificadorNss(nss.slice(0, 10)) !== Number(nss[10])) {
+  const limpio = normalizarNss(entrada);
+  if (limpio === "") return invalido("vacio");
+  if (!/^\d+$/.test(limpio)) return invalido("caracteres");
+  if (opciones.verificadorOpcional === false && limpio.length !== 11) {
+    return { valido: false, motivo: "longitud", mensaje: MENSAJE_ONCE };
+  }
+  if (limpio.length !== 10 && limpio.length !== 11) return invalido("longitud");
+  const nss = limpio.slice(0, 10);
+  const digitoVerificador = digitoVerificadorNss(nss);
+  if (limpio.length === 11 && digitoVerificador !== Number(limpio[10])) {
     return invalido("verificador");
   }
-  return { valido: true, nss, conVerificador: true };
+  return {
+    valido: true,
+    nss,
+    digitoVerificador,
+    completo: nss + digitoVerificador.toString(),
+    conVerificador: limpio.length === 11,
+  };
 }
 
 /** Generador pseudoaleatorio determinista (mulberry32). */
@@ -85,7 +115,8 @@ function semillaNumerica(semilla: number | string): number {
 }
 
 /**
- * NSS de formato válido (verificador correcto) para datos ficticios.
+ * NSS ficticio en su forma completa de 11 dígitos (verificador correcto), como
+ * se ve en la cartilla; `validarNss` lo lleva a la forma canónica de 10.
  * Determinista: la misma semilla produce siempre el mismo NSS.
  * Solo para datos de prueba: no garantiza que el número no exista.
  */

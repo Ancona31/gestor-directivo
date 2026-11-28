@@ -71,8 +71,9 @@ export interface PacienteCenso {
   /** Cama asignada; null = en espera de asignación (se imprime con su indicador). */
   cama: string | null;
   /**
-   * NSS tal como se capturó: 10 dígitos, o 11 con el verificador
-   * (especificación §3). null si el ingreso es provisional.
+   * NSS: 10 dígitos (la forma canónica que guarda la base) o 11 con el verificador
+   * (especificación §3); se imprime tal cual. Para imprimir siempre los 11, la capa de datos
+   * pasa `nssCompleto(nss)` (src/lib/dominio/nss.ts). null si el ingreso es provisional.
    */
   nss: string | null;
   /** Agregado médico, columna propia: "1M1990OR" (dígito 1–6, M/F, año, OR/ES/PE). */
@@ -254,8 +255,8 @@ export const COLUMNAS_CENSO_FABRICA: readonly ColumnaCenso[] = [
  * Columnas de fábrica de la densidad "compacta": las mismas de §11, con edad y
  * género juntos en una celda estrecha ("84 F") para ahorrar ancho.
  */
-export const COLUMNAS_CENSO_COMPACTA: readonly ColumnaCenso[] = COLUMNAS_CENSO_FABRICA.flatMap((c) =>
-  c === "edad" ? ["edadGenero" as const] : c === "genero" ? [] : [c],
+export const COLUMNAS_CENSO_COMPACTA: readonly ColumnaCenso[] = COLUMNAS_CENSO_FABRICA.flatMap(
+  (c) => (c === "edad" ? ["edadGenero" as const] : c === "genero" ? [] : [c]),
 );
 
 export type DensidadCenso = "compacta" | "comoda";

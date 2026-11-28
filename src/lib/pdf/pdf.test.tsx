@@ -10,6 +10,7 @@ import { COLUMNAS_CENSO_FABRICA } from "./plantillas/censo-datos";
 import { datosCensoDemo, datosHojaCirugiaDemo, pacientesDemo } from "./plantillas/demo";
 import { PlantillaHojaCirugia } from "./plantillas/hoja-cirugia";
 import { PlantillaPruebaMotor } from "./plantillas/prueba-motor";
+import { paletaImpresion } from "./paleta";
 import { renderizarPDF } from "./renderizar";
 
 const texto = (pdf: Buffer) => pdf.toString("latin1");
@@ -40,6 +41,20 @@ describe("membrete", () => {
     expect(logo.startsWith("data:image/png;base64,")).toBe(true);
     const png = Buffer.from(logo.split(",")[1], "base64");
     expect(png.subarray(1, 4).toString("latin1")).toBe("PNG");
+  });
+});
+
+describe("tinta de impresión", () => {
+  it("monocromo: todo negro sobre blanco y sin grises claros", () => {
+    const p = paletaImpresion("monocromo");
+    expect(p.monocromo).toBe(true);
+    for (const tono of Object.values(p.tono)) expect(tono).toEqual({ tinta: "#000000", fondo: "#FFFFFF" });
+    // Los grises de texto quedan por debajo del 50 % para sobrevivir a un umbral de 1 bit.
+    for (const gris of [p.secundaria, p.terciaria]) expect(parseInt(gris.slice(1, 3), 16)).toBeLessThan(128);
+  });
+
+  it("color conserva acentos", () => {
+    expect(paletaImpresion("color").tono.rojo.tinta).not.toBe("#000000");
   });
 });
 
@@ -106,6 +121,11 @@ describe("censo", () => {
     expect(paginas(pdf)).toBe(1);
   }, 30_000);
 
+  it("a color también cabe en 1 hoja", async () => {
+    const pdf = await renderizarPDF(<PlantillaCenso datos={datosCensoDemo(FECHA, GENERADO)} opciones={{ tinta: "color" }} />);
+    expect(paginas(pdf)).toBe(1);
+  }, 30_000);
+
   it("densidad cómoda, oficio y columnas configurables (incluidas las opcionales)", async () => {
     const datos = datosCensoDemo(FECHA, GENERADO);
     const comoda = await renderizarPDF(<PlantillaCenso datos={datos} opciones={{ densidad: "comoda" }} />);
@@ -130,6 +150,13 @@ describe("hoja de cirugía", () => {
     const pdf = await renderizarPDF(<PlantillaHojaCirugia datos={datosHojaCirugiaDemo("2026-11-30", GENERADO)} />);
     expect(texto(pdf).startsWith("%PDF-")).toBe(true);
     expect(cajas(pdf)[0]).toEqual([612, 792]);
+    expect(paginas(pdf)).toBe(1);
+  }, 30_000);
+
+  it("a color también en una hoja", async () => {
+    const pdf = await renderizarPDF(
+      <PlantillaHojaCirugia datos={datosHojaCirugiaDemo("2026-11-30", GENERADO)} opciones={{ tinta: "color" }} />,
+    );
     expect(paginas(pdf)).toBe(1);
   }, 30_000);
 
