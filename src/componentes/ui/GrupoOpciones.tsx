@@ -201,7 +201,7 @@ export function GrupoOpciones(props: PropsGrupoOpciones) {
                 className={clases(
                   "relative flex min-h-toque-grande cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-3 select-none",
                   "transition-[background-color,border-color,transform] duration-(--duracion-rapida) ease-salida",
-                  "motion-safe:active:scale-[0.98]",
+                  "boton-resorte",
                   "has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-foco",
                   "has-disabled:cursor-not-allowed has-disabled:opacity-50",
                   marcada

@@ -1,0 +1,284 @@
+"use client";
+
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as EventoPuntero,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+import { clases } from "./clases";
+import { Icono } from "./Icono";
+import { elastico, prefiereMenosMovimiento, proyectar, Resorte, RESORTES } from "./resorte";
+
+export interface PropsPantallaEmpujada {
+  /** Hay detalle abierto. */
+  abierto: boolean;
+  /** Botón "‹ Censo", deslizar a la derecha o Escape. */
+  alVolver: () => void;
+  /** Título de la barra (aparece al desplazar, como iOS). */
+  titulo: string;
+  /** Texto del botón de regreso (nombre de la pantalla anterior). */
+  volverEtiqueta: string;
+  /** Botones a la derecha de la barra. */
+  acciones?: ReactNode;
+  children: ReactNode;
+  /** A partir de qué ancho deja de existir (el escritorio usa Inspector). Por omisión 1024 px. */
+  ocultaDesde?: "lg" | "md";
+}
+
+/**
+ * 7A · Lista → detalle "empujar de lado": la ficha entra por la derecha con un
+ * resorte crítico de 0.40 s mientras la lista se corre 28 % a la izquierda y se
+ * atenúa 12 %; se regresa con el botón de vidrio "‹ Lista" o deslizando a la
+ * derecha desde cualquier punto (sigue al dedo, proyecta la inercia y se puede
+ * volver a tomar). Es `buildNav` de la maqueta en modo "push".
+ *
+ * La lista es la pantalla normal (lo que está en [data-escena]); este
+ * componente pinta la ficha encima con su propia barra de vidrio y scroll.
+ * Accesibilidad: región con nombre, foco al botón de regreso al abrir y de
+ * vuelta al elemento que la abrió al cerrar; Escape regresa.
+ */
+export function PantallaEmpujada({
+  abierto,
+  alVolver,
+  titulo,
+  volverEtiqueta,
+  acciones,
+  children,
+  ocultaDesde = "lg",
+}: PropsPantallaEmpujada) {
+  const capa = useRef<HTMLDivElement>(null);
+  const atenuado = useRef<HTMLDivElement>(null);
+  const desplazable = useRef<HTMLDivElement>(null);
+  const tituloBarra = useRef<HTMLParagraphElement>(null);
+  const fondoBarra = useRef<HTMLDivElement>(null);
+  const volver = useRef<HTMLButtonElement>(null);
+  const origenFoco = useRef<HTMLElement | null>(null);
+  const resorte = useRef<Resorte | null>(null);
+  const [montada, setMontada] = useState(abierto);
+  const idTitulo = useId();
+  if (abierto && !montada) setMontada(true);
+
+  const ancho = () => capa.current?.offsetWidth || window.innerWidth;
+  /** En el ancho donde no existe (escritorio usa Inspector) no toca la escena. */
+  const activaAqui = () =>
+    !window.matchMedia(ocultaDesde === "lg" ? "(min-width: 1024px)" : "(min-width: 768px)").matches;
+
+  const obtener = () =>
+    (resorte.current ??= new Resorte(0, RESORTES.empuje, (p, r) => {
+      const c = capa.current;
+      const a = atenuado.current;
+      if (!c || !a) return;
+      const pc = Math.min(1, Math.max(0, p));
+      const oculto = p < 0.002 && r.destino === 0;
+      c.style.visibility = oculto ? "hidden" : "visible";
+      a.style.visibility = oculto ? "hidden" : "visible";
+      a.style.opacity = String(0.12 * pc);
+      const escena = activaAqui() ? document.querySelector<HTMLElement>("[data-escena]") : null;
+      if (prefiereMenosMovimiento()) {
+        c.style.transform = "";
+        c.style.opacity = String(pc);
+        return;
+      }
+      const W = ancho();
+      c.style.transform = `translate3d(${((1 - p) * W).toFixed(2)}px, 0, 0)`;
+      c.style.opacity = "";
+      if (escena)
+        escena.style.transform =
+          pc > 0.001 ? `translate3d(${(-p * W * 0.28).toFixed(2)}px, 0, 0)` : "";
+    }));
+
+  useLayoutEffect(() => {
+    if (!montada) return;
+    const r = obtener();
+    const escena = activaAqui() ? document.querySelector<HTMLElement>("[data-escena]") : null;
+    if (abierto) {
+      origenFoco.current = document.activeElement as HTMLElement | null;
+      if (desplazable.current) desplazable.current.scrollTop = 0;
+      escena?.setAttribute("inert", "");
+      r.ir(1, RESORTES.empuje);
+      if (escena) volver.current?.focus({ preventScroll: true });
+    } else {
+      escena?.removeAttribute("inert");
+      r.ir(0, {
+        ...RESORTES.empuje,
+        alReposo: () => {
+          if (escena) escena.style.transform = "";
+          setMontada(false);
+          if (escena) origenFoco.current?.focus({ preventScroll: true });
+        },
+      });
+    }
+    // obtener es estable a efectos de la animación.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abierto, montada]);
+
+  useEffect(
+    () => () => {
+      resorte.current?.detener();
+      const escena = document.querySelector<HTMLElement>("[data-escena]");
+      escena?.removeAttribute("inert");
+      if (escena) escena.style.transform = "";
+    },
+    [],
+  );
+
+  // Barra: el título aparece y el vidrio se materializa al desplazar.
+  function alDesplazar() {
+    const y = desplazable.current?.scrollTop ?? 0;
+    const t = Math.min(1, Math.max(0, (y - 20) / 30));
+    if (fondoBarra.current) fondoBarra.current.style.opacity = String(Math.min(1, y / 30));
+    if (tituloBarra.current) {
+      tituloBarra.current.style.opacity = String(t);
+      tituloBarra.current.style.transform = `translate3d(0, ${((1 - t) * 6).toFixed(2)}px, 0)`;
+    }
+  }
+
+  // Deslizar a la derecha para volver (umbral 8 px, solo hacia la derecha).
+  const gesto = useRef<{
+    id: number;
+    x0: number;
+    y0: number;
+    p0: number;
+    tomado: boolean;
+    muestras: { x: number; t: number }[];
+  } | null>(null);
+  function alPresionar(e: EventoPuntero<HTMLDivElement>) {
+    if (e.button > 0) return;
+    if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable='true']"))
+      return;
+    gesto.current = {
+      id: e.pointerId,
+      x0: e.clientX,
+      y0: e.clientY,
+      p0: obtener().x,
+      tomado: false,
+      muestras: [],
+    };
+  }
+  function alMover(e: EventoPuntero<HTMLDivElement>) {
+    const g = gesto.current;
+    if (!g || g.id !== e.pointerId) return;
+    const dx = e.clientX - g.x0;
+    const dy = e.clientY - g.y0;
+    if (!g.tomado) {
+      if (Math.abs(dy) > 8 * 1.6 && Math.abs(dy) > Math.abs(dx)) {
+        gesto.current = null;
+        return;
+      }
+      if (dx < 8 || dx < Math.abs(dy)) return;
+      g.tomado = true;
+      g.x0 = e.clientX;
+      const r = obtener();
+      r.detener();
+      g.p0 = r.x;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    g.muestras.push({ x: e.clientX, t: performance.now() });
+    if (g.muestras.length > 8) g.muestras.shift();
+    let p = g.p0 - (e.clientX - g.x0) / ancho();
+    if (p > 1) p = 1 + elastico(p - 1, 1, 0.1);
+    obtener().fijar(p);
+  }
+  function alSoltar(e: EventoPuntero<HTMLDivElement>) {
+    const g = gesto.current;
+    gesto.current = null;
+    if (!g?.tomado || g.id !== e.pointerId) return;
+    const tragar = (ev: MouseEvent) => {
+      ev.stopPropagation();
+      ev.preventDefault();
+    };
+    document.addEventListener("click", tragar, { capture: true, once: true });
+    window.setTimeout(() => document.removeEventListener("click", tragar, { capture: true }), 60);
+    const m = g.muestras;
+    const dt = m.length > 1 ? (m[m.length - 1].t - m[0].t) / 1000 : 0;
+    const vx = dt > 0 ? (m[m.length - 1].x - m[0].x) / dt : 0;
+    const W = ancho();
+    const r = obtener();
+    const proyectado = (1 - r.x) * W + proyectar(vx, 0.995);
+    if (proyectado > W * 0.5 || vx > 700) {
+      r.v = -vx / W;
+      alVolver();
+    } else r.ir(1, { ...RESORTES.empuje, velocidad: -vx / W });
+  }
+
+  if (!montada) return null;
+  // Fuera de [data-escena]: la escena se desplaza y queda inerte mientras la ficha está encima.
+  return createPortal(
+    <>
+      <div
+        ref={atenuado}
+        aria-hidden="true"
+        style={{ opacity: 0, visibility: "hidden" }}
+        className={clases(
+          "pointer-events-none fixed inset-0 z-[21] bg-black",
+          ocultaDesde === "lg" ? "lg:hidden" : "md:hidden",
+        )}
+      />
+      <div
+        ref={capa}
+        role="region"
+        aria-labelledby={idTitulo}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            alVolver();
+          }
+        }}
+        onPointerDown={alPresionar}
+        onPointerMove={alMover}
+        onPointerUp={alSoltar}
+        onPointerCancel={alSoltar}
+        style={{ visibility: "hidden", transform: "translate3d(100%,0,0)" }}
+        className={clases(
+          "fixed inset-0 z-[22] touch-pan-y bg-fondo shadow-[-10px_0_30px_-6px_var(--sombra-2)] will-change-transform",
+          "md:left-[15.5rem]",
+          ocultaDesde === "lg" ? "lg:hidden" : "md:hidden",
+        )}
+      >
+        <div
+          ref={desplazable}
+          onScroll={alDesplazar}
+          className="absolute inset-0 overflow-y-auto overscroll-contain pt-[calc(env(safe-area-inset-top)+3.75rem)] pb-[calc(env(safe-area-inset-bottom)+7rem)]"
+        >
+          {children}
+        </div>
+        {/* Barra de vidrio: aparece al desplazar; botón de regreso siempre visible. */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[calc(env(safe-area-inset-top)+3.75rem)]">
+          <div
+            ref={fondoBarra}
+            style={{ opacity: 0 }}
+            className="vidrio vidrio-barra absolute inset-0 rounded-none! shadow-none! [mask-image:linear-gradient(#000_70%,transparent)] before:hidden"
+          />
+          <p
+            ref={tituloBarra}
+            id={idTitulo}
+            style={{ opacity: 0 }}
+            className="texto-sobre-vidrio absolute inset-x-24 top-[calc(env(safe-area-inset-top)+1.1rem)] truncate text-center text-encabezado text-texto"
+          >
+            {titulo}
+          </p>
+          <button
+            ref={volver}
+            type="button"
+            onClick={alVolver}
+            className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio pointer-events-auto absolute top-[calc(env(safe-area-inset-top)+0.625rem)] left-2.5 inline-flex h-10 items-center gap-0.5 rounded-full pr-3.5 pl-2 text-cuerpo text-acento"
+          >
+            <Icono nombre="chevron-derecha" tamano={20} grosor={2.4} className="rotate-180" />
+            {volverEtiqueta}
+          </button>
+          {acciones ? (
+            <div className="pointer-events-auto absolute top-[calc(env(safe-area-inset-top)+0.625rem)] right-3 flex gap-2">
+              {acciones}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </>,
+    document.body,
+  );
+}

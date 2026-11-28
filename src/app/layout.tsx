@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { RastreadorRuta } from "@/componentes/ui";
+import { RastreadorRuta, ResortePresion } from "@/componentes/ui";
 import { RegistroServicio } from "./RegistroServicio";
 import "./globals.css";
 
@@ -35,6 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         {children}
         <RegistroServicio />
+        <ResortePresion />
         <Suspense fallback={null}>
           <RastreadorRuta />
         </Suspense>

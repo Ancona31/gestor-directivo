@@ -199,3 +199,143 @@ export function animarResorte({
     },
   };
 }
+
+/* ───────────────────────── Resorte vivo (redirigible) ─────────────────────────
+ * El mismo modelo que la maqueta de interacciones (docs/maquetas/interacciones.html):
+ * un valor con velocidad que persigue un destino. `ir()` cambia el destino sin
+ * perder la velocidad (interrupción sin frenazo); `fijar()` lo pone a mano
+ * (seguir al dedo). Todos los resortes vivos comparten un solo bucle de
+ * requestAnimationFrame y avanzan con la solución exacta por cada dt real, así
+ * que se ven iguales a 60 y a 120 Hz.
+ * Con movimiento reducido: sin rebote y respuesta ≤ 0.25 s (quien pinta decide
+ * además cambiar desplazamientos por fundidos).
+ */
+
+/** Valores de fábrica elegidos sobre la maqueta (docs/decisiones/2026-11-28-diseno.md). */
+export const RESORTES = {
+  /** 2C · tarjeta modal: abre con 0.8 / 0.40 s y cierra sin rebote. */
+  modal: { amortiguacion: 0.8, respuesta: 0.4 },
+  modalCierre: { amortiguacion: 1, respuesta: 0.4 },
+  /** 4A · botón: hunde rápido y regresa con rebote leve. */
+  botonPresion: { amortiguacion: 1, respuesta: 0.1 },
+  botonRegreso: { amortiguacion: 0.55, respuesta: 0.36 },
+  /** 5C · interruptor, segmentado y casilla: sobrios. */
+  control: { amortiguacion: 1, respuesta: 0.24 },
+  casilla: { amortiguacion: 1, respuesta: 0.2 },
+  /** 6B · banner y menú: fundido sutil. */
+  banner: { amortiguacion: 1, respuesta: 0.32 },
+  menu: { amortiguacion: 1, respuesta: 0.24 },
+  menuCierre: { amortiguacion: 1, respuesta: 0.28 },
+  /** 7A · lista → detalle: empujar de lado. */
+  empuje: { amortiguacion: 1, respuesta: 0.4 },
+  /** 9A · lente de la barra de pestañas. */
+  pestanas: { amortiguacion: 0.74, respuesta: 0.42 },
+  pestanasPresion: { amortiguacion: 1, respuesta: 0.2 },
+  pestanasSoltar: { amortiguacion: 0.6, respuesta: 0.35 },
+} as const satisfies Record<string, ParametrosResorte>;
+
+const vivos = new Set<Resorte>();
+let idBucle = 0;
+let ultimoT = 0;
+
+function bucle(t: number) {
+  const dt = Math.min(0.05, Math.max(0.001, (t - ultimoT) / 1000));
+  ultimoT = t;
+  for (const r of Array.from(vivos)) r.avanzar(dt);
+  idBucle = vivos.size ? requestAnimationFrame(bucle) : 0;
+}
+
+export interface OpcionesIr {
+  velocidad?: number;
+  amortiguacion?: number;
+  respuesta?: number;
+  alReposo?: () => void;
+}
+
+export class Resorte {
+  x: number;
+  v = 0;
+  destino: number;
+  amortiguacion: number;
+  respuesta: number;
+  private alReposo: (() => void) | null = null;
+
+  constructor(
+    x: number,
+    parametros: ParametrosResorte,
+    private readonly alCuadro: (x: number, r: Resorte) => void,
+    private readonly umbral = 0.0008,
+  ) {
+    this.x = x;
+    this.destino = x;
+    this.amortiguacion = parametros.amortiguacion;
+    this.respuesta = parametros.respuesta;
+  }
+
+  /** Persigue `destino` desde donde va, conservando (o imponiendo) la velocidad. */
+  ir(destino: number, o: OpcionesIr = {}) {
+    this.destino = destino;
+    if (o.velocidad !== undefined) this.v = o.velocidad;
+    if (o.amortiguacion !== undefined) this.amortiguacion = o.amortiguacion;
+    if (o.respuesta !== undefined) this.respuesta = o.respuesta;
+    this.alReposo = o.alReposo ?? null;
+    if (prefiereMenosMovimiento()) {
+      this.amortiguacion = 1;
+      this.respuesta = Math.min(this.respuesta, 0.25);
+    }
+    if (typeof requestAnimationFrame === "undefined") {
+      this.fijar(destino);
+      this.alReposo?.();
+      return;
+    }
+    if (!vivos.has(this)) {
+      vivos.add(this);
+      if (!idBucle) {
+        ultimoT = performance.now();
+        idBucle = requestAnimationFrame(bucle);
+      }
+    }
+  }
+
+  /** Pone el valor a mano (sin animar) y detiene el resorte. */
+  fijar(x: number) {
+    this.x = x;
+    this.destino = x;
+    this.v = 0;
+    vivos.delete(this);
+    this.alCuadro(x, this);
+  }
+
+  detener() {
+    vivos.delete(this);
+    this.alReposo = null;
+  }
+
+  get moviendo() {
+    return vivos.has(this);
+  }
+
+  /** Un paso de dt segundos (lo llama el bucle compartido; público para pruebas). */
+  avanzar(dt: number) {
+    const e = estadoResorte(
+      this.x,
+      this.destino,
+      this.v,
+      { amortiguacion: this.amortiguacion, respuesta: this.respuesta },
+      dt,
+    );
+    this.x = e.valor;
+    this.v = e.velocidad;
+    if (Math.abs(this.v) < this.umbral * 12 && Math.abs(this.x - this.destino) < this.umbral) {
+      this.x = this.destino;
+      this.v = 0;
+      vivos.delete(this);
+      this.alCuadro(this.x, this);
+      const r = this.alReposo;
+      this.alReposo = null;
+      r?.();
+      return;
+    }
+    this.alCuadro(this.x, this);
+  }
+}

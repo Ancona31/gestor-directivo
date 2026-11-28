@@ -3,7 +3,7 @@
 import { useId, type ReactNode } from "react";
 import { clases } from "./clases";
 import { Icono, type NombreIcono } from "./Icono";
-import { useDialogo } from "./useDialogo";
+import { TarjetaModal } from "./TarjetaModal";
 
 export interface AccionAlerta {
   etiqueta: string;
@@ -32,7 +32,8 @@ const tonosIcono = {
 
 /**
  * Alerta centrada de iOS para confirmar algo destructivo o irreversible.
- * Material grueso, título y mensaje centrados, botones separados por líneas
+ * Entra como la tarjeta modal (crece y se materializa, 2C) sobre el velo 3B.
+ * Material de vidrio de menú, título y mensaje centrados, botones separados por líneas
  * finas (lado a lado si son dos; apilados si son más).
  */
 export function Alerta({
@@ -44,7 +45,6 @@ export function Alerta({
   icono,
   tonoIcono = "acento",
 }: PropsAlerta) {
-  const { ref, alTeclear } = useDialogo(abierto);
   const idTitulo = useId();
   const idMensaje = useId();
   const enFila = acciones.length === 2;
@@ -55,24 +55,15 @@ export function Alerta({
     return pa - pb;
   });
   return (
-    <dialog
-      ref={ref}
-      data-retrae
+    <TarjetaModal
+      abierto={abierto}
+      alCerrar={alCerrar}
       role="alertdialog"
       aria-labelledby={idTitulo}
       aria-describedby={mensaje ? idMensaje : undefined}
-      onCancel={(e) => {
-        e.preventDefault();
-        alCerrar();
-      }}
-      onKeyDown={alTeclear}
-      className={clases(
-        "m-auto w-[min(18.5rem,calc(100vw-3rem))] max-w-none overflow-hidden rounded-[1.75rem] p-0 text-texto shadow-modal",
-        "material-grueso esquina-continua",
-        "con-velo open:backdrop:animate-fundir",
-        "[&[open]:not([data-cerrando])]:animate-alerta",
-        "[&[data-cerrando]]:animate-modal-desaparecer",
-      )}
+      ancho={296}
+      fondo="material-grueso"
+      className="rounded-[1.75rem]"
     >
       <div className="flex flex-col items-center gap-1 px-5 pt-5 pb-4 text-center">
         {icono ? (
@@ -118,6 +109,6 @@ export function Alerta({
           </button>
         ))}
       </div>
-    </dialog>
+    </TarjetaModal>
   );
 }

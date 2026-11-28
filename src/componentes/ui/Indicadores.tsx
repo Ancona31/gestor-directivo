@@ -30,7 +30,7 @@ export interface PropsIndicador {
   tono?: TonoIndicador;
   /** Solo el ícono (el texto queda accesible y como tooltip). */
   soloIcono?: boolean;
-  /** Pulso lento para llamar la atención (se apaga con movimiento reducido). */
+  /** 8B: pulso continuo alrededor del ícono (anillo que se expande; se apaga con movimiento reducido). */
   latido?: boolean;
   /** Contorno punteado: "falta algo" (p. ej. cama en espera de asignación). */
   punteado?: boolean;
@@ -55,12 +55,14 @@ export function Indicador({
     <span
       aria-hidden="true"
       className={clases(
-        "inline-flex size-[22px] shrink-0 items-center justify-center rounded-[7px]",
+        "relative inline-flex size-[22px] shrink-0 items-center justify-center rounded-[7px]",
         punteado ? "border-[1.5px] border-dashed border-current bg-transparent" : solidos[tono],
-        latido && "animate-latido",
       )}
     >
       <Icono nombre={icono} tamano={14} grosor={2.4} />
+      {latido ? (
+        <span className="alerta-pulso" style={{ ["--pulso-color" as string]: "currentColor" }} />
+      ) : null}
     </span>
   );
   if (soloIcono) {

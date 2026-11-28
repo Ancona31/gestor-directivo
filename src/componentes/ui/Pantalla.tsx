@@ -75,7 +75,7 @@ export function Pantalla({
               <EnlaceTransicion
                 href={volver.href}
                 transicion="volver"
-                className="vidrio relative inline-flex h-9 max-w-full items-center gap-0.5 rounded-full pr-3.5 pl-2 text-cuerpo text-acento transition-transform duration-(--duracion-instante) active:scale-95 after:absolute after:-inset-1 after:content-['']"
+                className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 max-w-full items-center gap-0.5 rounded-full pr-3.5 pl-2 text-cuerpo text-acento after:absolute after:-inset-1 after:content-['']"
               >
                 <Icono nombre="chevron-derecha" tamano={20} grosor={2.6} className="rotate-180" />
                 <span className="truncate">{volver.etiqueta}</span>
@@ -127,7 +127,7 @@ export function BotonBarra({
       type="button"
       aria-label={etiqueta}
       onClick={onClick}
-      className="vidrio relative inline-flex size-9 items-center justify-center rounded-full text-acento transition-transform duration-(--duracion-instante) active:scale-95 after:absolute after:-inset-1 after:content-['']"
+      className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex size-9 items-center justify-center rounded-full text-acento after:absolute after:-inset-1 after:content-['']"
     >
       <Icono nombre={icono} tamano={19} grosor={2.2} />
     </button>

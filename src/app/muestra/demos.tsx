@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   Alerta,
   AlertaClinica,
@@ -32,8 +32,19 @@ import {
   Stepper,
   Tabla,
   type ColumnaTabla,
+  BarraHerramientas,
+  BotonHerramienta,
+  Popover,
+  TablaDatos,
+  useTeclaMando,
+  type ColumnaDatos,
 } from "@/componentes/ui";
-import { pacientesPrueba, type PacientePrueba } from "./datos";
+import {
+  ENCABEZADO_COPIA,
+  pacientesPrueba,
+  textoCopiaPaciente,
+  type PacientePrueba,
+} from "./datos";
 
 export function DemoBotones() {
   const [cargando, setCargando] = useState(false);
@@ -44,6 +55,9 @@ export function DemoBotones() {
         <Boton variante="tintado">Tintado</Boton>
         <Boton variante="gris">Gris</Boton>
         <Boton variante="plano">Plano</Boton>
+        <Boton variante="vidrio" icono="grafica">
+          Vidrio
+        </Boton>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Boton variante="peligro" icono="basura">
@@ -555,6 +569,13 @@ export function DemoAlertas() {
           <>
             <AlertaClinica tipo="alergia" detalle="Sustancia ficticia X" />
             <AlertaClinica tipo="alergia" forma="etiqueta" detalle="Sustancia ficticia X" />
+            <AlertaClinica
+              tipo="alergia"
+              forma="bloque"
+              detalle="Sustancia ficticia X (dato de prueba)"
+              nota="Reacción registrada: urticaria"
+              className="w-full"
+            />
           </>
         }
       />
@@ -565,6 +586,13 @@ export function DemoAlertas() {
           <>
             <AlertaClinica tipo="anticoagulante" detalle="Fármaco ficticio Y" />
             <AlertaClinica tipo="anticoagulante" forma="etiqueta" detalle="Fármaco ficticio Y" />
+            <AlertaClinica
+              tipo="anticoagulante"
+              forma="bloque"
+              detalle="Fármaco ficticio Y · última dosis hace 10 h"
+              nota="Confirmar antes de cirugía o bloqueo"
+              className="w-full"
+            />
           </>
         }
       />
@@ -601,15 +629,16 @@ export function DemoAlertas() {
         activo={
           <Aviso
             tono="error"
-            titulo="Hb 7.6 g/dL · valorar transfusión"
+            llamativo
+            titulo="Valorar transfusión"
             className="w-full"
             accion={
-              <Boton variante="peligro-tintado" tamano="compacto">
+              <Boton variante="vidrio" tamano="compacto" className="text-white!">
                 Agregar pendiente
               </Boton>
             }
           >
-            Menor de 8 g/dL tras la cirugía (dato ficticio).
+            Hb 7.6 g/dL, menor de 8 tras la cirugía (dato ficticio).
           </Aviso>
         }
       />
@@ -619,10 +648,11 @@ export function DemoAlertas() {
         activo={
           <Aviso
             tono="atencion"
+            llamativo
             titulo="La última hemoglobina es menor de 10"
             className="w-full"
             accion={
-              <Boton variante="tintado" tamano="compacto">
+              <Boton variante="vidrio" tamano="compacto" className="text-black!">
                 Programar igual
               </Boton>
             }
@@ -671,5 +701,156 @@ export function DemoAlertas() {
         activo={<Indicador icono="cama" tono="naranja" texto="En espera de asignación" punteado />}
       />
     </ul>
+  );
+}
+
+const ambientes = [
+  ["clinico", "Clínico", "Censo, ingreso y fichas: azules clínicos profundos a azul claro."],
+  ["quirurgico", "Quirúrgico", "Programación y quirófano: verde militar a verde claro."],
+  ["administrativo", "Administrativo", "Ajustes, plantilla y reportes: grafito y pizarra."],
+  ["neutro", "Neutro", "Galería, acceso y pantallas sin zona: grises de sistema."],
+] as const;
+
+/** Los cuatro ambientes: lienzo con profundidad sutil y un vidrio encima para ver cómo lo refracta. */
+export function DemoAmbientes() {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {ambientes.map(([clave, nombre, uso]) => (
+        <div
+          key={clave}
+          data-ambiente={clave}
+          className="esquina-continua relative flex min-h-40 flex-col justify-end overflow-hidden rounded-grupo p-3"
+        >
+          <div aria-hidden="true" className="bloque-ambiente absolute inset-0" />
+          <div
+            aria-hidden="true"
+            className="absolute -top-6 -right-6 size-32 rounded-full bg-white/25 blur-2xl"
+          />
+          <div className="vidrio vidrio-barra esquina-continua relative rounded-[1.125rem] px-3.5 py-2.5">
+            <p className="texto-sobre-vidrio text-encabezado text-texto">{nombre}</p>
+            <p className="texto-sobre-vidrio text-pie text-texto-secundario">{uso}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const columnasDatos: ColumnaDatos<PacientePrueba>[] = [
+  {
+    clave: "nombre",
+    titulo: "Nombre",
+    ancho: 190,
+    fija: true,
+    copiable: true,
+    valor: (p) => p.nombre,
+    celda: (p) => <span className="font-semibold">{p.nombre}</span>,
+  },
+  { clave: "nss", titulo: "NSS", ancho: 124, copiable: true, valor: (p) => p.nss, numerica: true },
+  { clave: "cama", titulo: "Cama", ancho: 64, valor: (p) => p.cama, numerica: true },
+  {
+    clave: "edad",
+    titulo: "Edad",
+    ancho: 56,
+    valor: (p) => p.edad,
+    alinear: "fin",
+    numerica: true,
+  },
+  {
+    clave: "diagnostico",
+    titulo: "Diagnóstico",
+    ancho: 200,
+    valor: (p) => p.diagnostico,
+    secundaria: true,
+  },
+];
+
+/** Piezas de escritorio: barra de herramientas de vidrio, tabla densa, popover y atajos. */
+export function DemoEscritorio() {
+  const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
+  const [activa, setActiva] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [popover, setPopover] = useState(false);
+  const ancla = useRef<HTMLButtonElement>(null);
+  const mando = useTeclaMando();
+  return (
+    <div
+      data-ambiente="clinico"
+      className="lienzo-ambiente ambiente-local esquina-continua flex flex-col gap-2 rounded-grupo p-2"
+    >
+      <BarraHerramientas
+        titulo="Censo"
+        subtitulo="6 pacientes ficticios"
+        className="static!"
+        acciones={
+          <>
+            <BotonHerramienta
+              ref={ancla}
+              etiqueta="Filtros"
+              activo={popover}
+              onClick={() => setPopover((v) => !v)}
+            >
+              <Icono nombre="filtro" tamano={16} />
+            </BotonHerramienta>
+            <BotonHerramienta
+              etiqueta="Imprimir"
+              atajo={`${mando}P`}
+              onClick={() => setAviso("Impresión simulada.")}
+            >
+              <Icono nombre="imprimir" tamano={16} />
+            </BotonHerramienta>
+          </>
+        }
+      >
+        <ControlSegmentado
+          etiqueta="Vista"
+          opciones={[
+            { valor: "tabla", etiqueta: "Tabla" },
+            { valor: "tarjetas", etiqueta: "Tarjetas" },
+          ]}
+        />
+      </BarraHerramientas>
+      <Popover
+        abierto={popover}
+        alCerrar={() => setPopover(false)}
+        ancla={ancla}
+        ancho={264}
+        alinear="fin"
+        velo="ninguno"
+        aria-label="Filtros"
+        className="rounded-[0.875rem] p-3"
+      >
+        <p className="mb-2 text-leyenda font-semibold text-texto-secundario uppercase">Filtrar</p>
+        <div className="flex flex-col gap-1">
+          <Casilla etiqueta="Solo graves" />
+          <Casilla etiqueta="Estancia mayor de 7 días" />
+          <Casilla etiqueta="Con pendientes" defaultChecked />
+        </div>
+      </Popover>
+      <TablaDatos
+        titulo="Tabla de datos densa de prueba"
+        columnas={columnasDatos}
+        filas={pacientesPrueba.slice(0, 6)}
+        claveFila={(p) => p.id}
+        seleccion={seleccion}
+        alCambiarSeleccion={setSeleccion}
+        activa={activa}
+        alActivar={(p) => setActiva(p.id)}
+        textoFila={textoCopiaPaciente}
+        encabezadoCopia={ENCABEZADO_COPIA}
+        alCopiar={setAviso}
+        etiquetaFila={(p) => p.nombre}
+        altoMaximo="18rem"
+      />
+      <p
+        className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-1 text-leyenda text-texto-secundario"
+        aria-live="polite"
+      >
+        <span>{aviso ?? "Selecciona con la casilla; ⇧ clic para un rango."}</span>
+        <span className="flex items-center gap-1">
+          <kbd className="tecla">{mando}C</kbd> copia la selección separada por tabuladores
+        </span>
+      </p>
+    </div>
   );
 }

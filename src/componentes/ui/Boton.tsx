@@ -8,7 +8,9 @@ import { Icono, type NombreIcono } from "./Icono";
  *   tintado (= secundario) fondo azul tenue, texto azul
  *   gris                   relleno gris de sistema, texto azul
  *   plano (= sutil)        solo texto azul
+ *   vidrio                 vidrio claro (sobre imágenes, ambientes o barras)
  *   peligro                rojo sólido · peligro-tintado: rojo tenue, texto rojo
+ * Al presionar se hunde con resorte (4A: 0.95, regreso 0.55 · 0.36 s), ver ResortePresion.
  * Los nombres de la primera vuelta (primario, secundario, sutil) siguen valiendo.
  */
 export type VarianteBoton =
@@ -19,6 +21,7 @@ export type VarianteBoton =
   | "gris"
   | "sutil"
   | "plano"
+  | "vidrio"
   | "peligro"
   | "peligro-tintado";
 /** compacto (dibujo 36 px, área 44) · normal 44 px · grande 52 px (pase de visita). */
@@ -36,6 +39,7 @@ const variantes: Record<VarianteBoton, string> = {
   gris: "bg-relleno text-acento active:bg-relleno-fuerte",
   sutil: "bg-transparent text-acento active:opacity-50",
   plano: "bg-transparent text-acento active:opacity-50",
+  vidrio: "vidrio vidrio-barra text-texto texto-sobre-vidrio",
   peligro: "bg-rojo text-sobre-rojo active:brightness-90",
   "peligro-tintado": "bg-rojo-suave text-rojo-texto active:brightness-95",
 };
@@ -69,10 +73,9 @@ export function clasesBoton({
 }: OpcionesClasesBoton = {}) {
   return clases(
     "inline-flex select-none items-center justify-center whitespace-nowrap",
-    // Respuesta inmediata al presionar: escala leve, sin esperar al soltar.
-    "transition-[transform,background-color,opacity,filter] duration-(--duracion-instante) ease-out",
-    "motion-safe:active:scale-[0.97]",
-    "disabled:cursor-not-allowed disabled:active:scale-100 [&:disabled:not([aria-busy])]:opacity-40",
+    // Respuesta inmediata al presionar: se hunde con resorte (ResortePresion).
+    "boton-resorte transition-[background-color,opacity,filter] duration-(--duracion-instante) ease-out",
+    "disabled:cursor-not-allowed [&:disabled:not([aria-busy])]:opacity-40",
     "aria-busy:cursor-progress",
     forma === "capsula" ? "rounded-full" : "rounded-md",
     variantes[variante],

@@ -13,9 +13,10 @@ export interface PropsInterruptor extends Omit<
 }
 
 /**
- * Interruptor de iOS (role="switch"). La perilla corre con curva de resorte y
- * se ensancha al presionar. Lleva las marcas I / O de "Etiquetas de
- * activado/desactivado" para no depender solo del color.
+ * Interruptor de iOS (role="switch"), estilo 5C "sobrio": la perilla corre con
+ * un resorte crítico rápido (1 · 0.24 s, curva --ease-control) y sin rebote ni
+ * estiramiento. Lleva las marcas I / O de "Etiquetas de activado/desactivado"
+ * para no depender solo del color.
  */
 export function Interruptor({
   etiqueta,
@@ -38,7 +39,7 @@ export function Interruptor({
         aria-describedby={descripcion ? `${id}-desc` : undefined}
         className={clases(
           "peer absolute inset-0 m-0 cursor-pointer appearance-none rounded-full bg-relleno-fuerte",
-          "transition-colors duration-(--duracion-media) ease-out checked:bg-interruptor",
+          "transition-colors duration-(--duracion-control) ease-(--ease-control) checked:bg-interruptor",
           "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foco",
           "disabled:cursor-not-allowed disabled:opacity-40",
           // Área táctil de 44 px.
@@ -58,8 +59,8 @@ export function Interruptor({
         aria-hidden="true"
         className={clases(
           "pointer-events-none absolute left-[2px] h-[27px] w-[27px] rounded-full bg-white shadow-perilla",
-          "transition-[transform,width] duration-(--duracion-lenta) ease-resorte",
-          "peer-checked:translate-x-5 peer-active:w-[31px] peer-checked:peer-active:translate-x-4",
+          "transition-transform duration-(--duracion-control) ease-(--ease-control)",
+          "peer-checked:translate-x-5",
         )}
       />
     </span>

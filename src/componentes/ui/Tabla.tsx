@@ -143,7 +143,7 @@ export function Tabla<T>({
               onClick={() => setPanelAbierto((a) => !a)}
               className={clases(
                 "relative inline-flex h-9 items-center gap-1.5 rounded-full bg-relleno px-3.5 text-subencabezado font-semibold text-acento",
-                "transition-transform duration-(--duracion-instante) active:scale-[0.97] after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']",
+                "boton-resorte after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']",
               )}
             >
               <Icono nombre="columnas" tamano={18} />
