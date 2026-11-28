@@ -61,7 +61,7 @@ export interface PacienteCenso {
   /** Id de la estancia: clave estable de la fila. */
   id: string;
   cama: string | null;
-  /** NSS de 11 dígitos; null si el ingreso es provisional. */
+  /** NSS tal como se imprime (11 dígitos con verificador: la base guarda los 10 canónicos y `nssCompleto` los completa); null si el ingreso es provisional. */
   nss: string | null;
   /** Agregado médico (distingue titular y beneficiarios). */
   agregado: string | null;

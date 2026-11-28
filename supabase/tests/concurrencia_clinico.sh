@@ -6,7 +6,8 @@
 #
 #   a) dos ingresos del mismo paciente (claves distintas) traslapados: una sola estancia.
 #   b) ráfaga de 6 ingresos simultáneos del mismo NSS desde dos dispositivos: una estancia, una persona.
-#   c) doble envío simultáneo con la misma clave de un paciente sin NSS: una estancia, una persona.
+#   c) doble envío simultáneo con la misma clave de un paciente sin NSS (excepción del jefe):
+#      una estancia, una persona.
 #   Con la auditoría activa (encadenado con candado por servicio al confirmar):
 #   d) ingresos cruzados entre dos servicios de la unidad, cada uno sobre la persona registrada
 #      por el otro: sin bloqueos mutuos (antes de 0014 se trababan al encadenar en dos cadenas).
@@ -14,6 +15,8 @@
 #      egreso, dos de ellas sobre la misma persona: sin bloqueos mutuos (antes de 0014,
 #      deshacer y reingreso tomaban persona y estancia en orden opuesto), una estancia activa
 #      por persona como máximo y cadenas íntegras.
+#   f) rol de médico tratante (0016): 9 ingresos simultáneos con 3 médicos de base → 3 cada uno
+#      (nadie repite ni se salta); con uno ausente hoy, 12 ingresos → 6 y 6 a los otros dos.
 set -euo pipefail
 
 BD="${BD_LOCAL:-gestor_local}"
@@ -31,7 +34,8 @@ bien() { echo "  ✓ $*"; }
 uuid() { q -c "select gen_random_uuid()"; }
 UNIDAD="$(uuid)"; SERVICIO="$(uuid)"; SERVICIO2="$(uuid)"
 D=(); for _ in 1 2 3 4 5 6 7; do D+=("$(uuid)"); done
-D1="${D[0]}"; D2="${D[1]}"
+D1="${D[0]}"; D2="${D[1]}"; JEFE="$(uuid)"; PJEFE="$(uuid)"
+M=(); for _ in 1 2 3; do M+=("$(uuid)"); done
 CICLOS="${CLINICO_CICLOS:-120}"
 CORRIDA="${SERVICIO:0:8}"
 
@@ -42,11 +46,14 @@ delete from public.estancia_egresos_deshechos where unidad_id = '$UNIDAD';
 delete from public.estancia_estados where unidad_id = '$UNIDAD';
 delete from public.estancias where unidad_id = '$UNIDAD';
 delete from public.pacientes where unidad_id = '$UNIDAD';
+delete from public.ausentismos where unidad_id = '$UNIDAD';
+delete from public.rol_tratante where unidad_id = '$UNIDAD';
 delete from public.sesiones_dispositivo where unidad_id = '$UNIDAD';
+delete from public.personal where unidad_id = '$UNIDAD';
 delete from privado.enlaces_acceso where unidad_id = '$UNIDAD';
 delete from public.servicios where unidad_id = '$UNIDAD';
 delete from public.unidades where id = '$UNIDAD';
-delete from auth.users where id in ('${D[0]}', '${D[1]}', '${D[2]}', '${D[3]}', '${D[4]}', '${D[5]}', '${D[6]}');
+delete from auth.users where id in ('${D[0]}', '${D[1]}', '${D[2]}', '${D[3]}', '${D[4]}', '${D[5]}', '${D[6]}', '$JEFE');
 -- Solo las cadenas propias: la fila de la unidad vive en la cadena global, compartida con
 -- todo lo demás; borrarla deja un hueco que verificar_cadena(null) delata como "hueco".
 delete from auditoria.cambios where cadena_id in ('$SERVICIO', '$SERVICIO2');
@@ -63,6 +70,9 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
   ('$SERVICIO2', '$UNIDAD', 'Cirugía concurrencia', 'conc2-$CORRIDA');
 insert into auth.users (id, is_anonymous)
   select unnest(array['${D[0]}', '${D[1]}', '${D[2]}', '${D[3]}', '${D[4]}', '${D[5]}', '${D[6]}']::uuid[]), true;
+insert into auth.users (id, is_anonymous) values ('$JEFE', false);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
+  values ('$PJEFE', '$UNIDAD', '$SERVICIO', 'jefe', 'Jefe Concurrencia', '$JEFE');
 SQL
 # Seis dispositivos del ámbito personal canjean el mismo enlace de SERVICIO; uno, el de SERVICIO2.
 TOKEN="$(q -c "select app.crear_enlace('$SERVICIO', 'personal')")"
@@ -78,16 +88,17 @@ esperar_barrera() {
   echo "do \$\$ begin perform pg_advisory_lock_shared($BARRERA); perform pg_advisory_unlock_shared($BARRERA); end \$\$;"
 }
 
-# Llamada al ingreso como dispositivo $1, con clave $2 y NSS $3 (vacío = sin NSS), en su propia transacción.
+# Llamada al ingreso como dispositivo $1, con clave $2 y NSS $3 (vacío = sin NSS: excepción del
+# jefe, $1 debe ser el jefe), en su propia transacción.
 ingreso_sql() {
-  local nss_arg=""
-  [[ -n "$3" ]] && nss_arg=", p_nss => '$3'"
+  local nss_arg=", p_sin_afiliacion => true"
+  [[ -n "$3" ]] && nss_arg=", p_nss => '$3', p_agregado => '1M1966OR'"
   cat <<SQL
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '$1', true) is null;
 select app.fn_ingresar_paciente(p_clave_idempotencia => '$2', p_nombre_completo => 'Paciente Concurrente',
-  p_origen => 'urgencias', p_edad_al_ingreso => 60 $nss_arg) ->> 'estancia_id';
+  p_via_ingreso => 'urgencias', p_diagnostico_texto => 'Fractura', p_edad_al_ingreso => 60 $nss_arg) ->> 'estancia_id';
 ${4:-}
 commit;
 SQL
@@ -99,7 +110,7 @@ estancias_de() {
 }
 
 echo "a) dos ingresos traslapados del mismo paciente con claves distintas"
-NSS_A="12345678903"
+NSS_A="1234567890"   # forma canónica (10 dígitos)
 ingreso_sql "$D1" "$(uuid)" "$NSS_A" "select pg_sleep(1.5);" | q_tolerante > "$TMP/a1.out" &
 sleep 0.5
 ingreso_sql "$D2" "$(uuid)" "$NSS_A" | q_tolerante > "$TMP/a2.out"
@@ -111,7 +122,7 @@ id1=$(grep -E '^[0-9a-f-]{36}$' "$TMP/a1.out" || true); id2=$(grep -E '^[0-9a-f-
   || { falla "ids distintos: '$id1' '$id2'"; cat "$TMP"/a*.out; }
 
 echo "b) ráfaga de 6 ingresos simultáneos del mismo NSS"
-NSS_B="00000000000"
+NSS_B="0000000000"
 abrir_barrera_en 0.8; sleep 0.3
 for i in 1 2 3 4 5 6; do
   d="$D1"; (( i % 2 == 0 )) && d="$D2"
@@ -129,8 +140,8 @@ distintos=$(cat "$TMP"/b*.out | grep -E '^[0-9a-f-]{36}$' | sort -u | wc -l)
 echo "c) doble envío simultáneo con la misma clave, paciente sin NSS"
 CLAVE="$(uuid)"
 abrir_barrera_en 0.8; sleep 0.3
-for d in "$D1" "$D2"; do
-  { esperar_barrera; ingreso_sql "$d" "$CLAVE" ""; } | q_tolerante > "$TMP/c_$d.out" &
+for n in 1 2; do
+  { esperar_barrera; ingreso_sql "$JEFE" "$CLAVE" ""; } | q_tolerante > "$TMP/c_$n.out" &
 done
 wait
 n=$(q -c "select count(*) from public.estancias where clave_idempotencia = '$CLAVE'")
@@ -143,13 +154,13 @@ como() { echo "set role authenticated; select set_config('request.jwt.claim.sub'
 bloqueos() { cat "$@" | grep -c 'deadlock detected' || true; }
 
 echo "d) ingresos cruzados entre dos servicios sobre personas del otro ($CICLOS ciclos c/u)"
-NSS_D1="22222222220"; NSS_D2="33333333335"
-{ como "${D[0]}"; echo "select app.fn_egresar((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S1', 'urgencias', p_nss => '$NSS_D1', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta') is null;"; } | q >/dev/null
-{ como "${D[6]}"; echo "select app.fn_egresar((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S2', 'urgencias', p_nss => '$NSS_D2', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta') is null;"; } | q >/dev/null
+NSS_D1="2222222222"; NSS_D2="3333333333"
+{ como "${D[0]}"; echo "select app.fn_egresar((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S1', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$NSS_D1', p_agregado => '1M1966OR', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta') is null;"; } | q >/dev/null
+{ como "${D[6]}"; echo "select app.fn_egresar((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S2', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$NSS_D2', p_agregado => '1M1966OR', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta') is null;"; } | q >/dev/null
 cruzado() { # $1 dispositivo, $2 NSS de la persona del otro servicio, $3 etiqueta
   como "$1"
   for i in $(seq "$CICLOS"); do
-    echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Persona', 'urgencias', p_nss => '$2', p_edad_al_ingreso => 50, p_alergias => array['$3$i'], p_telefono => '9990000000') ->> 'estancia_id' as e \\gset"
+    echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Persona', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$2', p_agregado => '1M1966OR', p_edad_al_ingreso => 50, p_alergias => array['$3$i'], p_telefono => '9990000000') ->> 'estancia_id' as e \\gset"
     echo "select app.fn_egresar(:'e', 'alta') is null;"
   done
 }
@@ -162,12 +173,13 @@ otros=$(cat "$TMP"/d*.out | grep ERROR | grep -vc deadlock || true)
 [[ "$otros" == 0 ]] && bien "sin otros errores" || { falla "$otros error(es)"; grep ERROR "$TMP"/d*.out | head -3; }
 
 echo "e) ráfaga en un servicio: 6 conexiones con ingreso/estado/egreso/deshacer ($CICLOS ciclos c/u)"
-NSS_E="44444444440"
+NSS_E="4444444444"
 rafaga() { # $1 dispositivo, $2 NSS (vacío = persona nueva en cada ciclo)
-  local nss=""; [[ -n "$2" ]] && nss="p_nss => '$2',"
+  # Sin NSS fijo: uno al azar en cada ciclo (persona nueva).
+  local nss="p_nss => lpad(floor(random() * 1e10)::bigint::text, 10, '0'),"; [[ -n "$2" ]] && nss="p_nss => '$2',"
   como "$1"
   for i in $(seq "$CICLOS"); do
-    echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Persona', 'urgencias', $nss p_edad_al_ingreso => 50) ->> 'estancia_id' as e \\gset"
+    echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Persona', 'urgencias', $nss p_agregado => '1M1966OR', p_diagnostico_texto => 'Fractura', p_edad_al_ingreso => 50) ->> 'estancia_id' as e \\gset"
     echo "update public.estancias set estado = 'listo_para_programar' where id = :'e';"
     echo "select app.fn_egresar(:'e', 'alta') is null;"
     echo "select app.fn_deshacer_egreso(:'e') is null;"
@@ -197,5 +209,44 @@ for s in "$SERVICIO" "$SERVICIO2"; do
   [[ "$sin" == 0 && -z "$ruptura" ]] && bien "cadena ${s:0:8} íntegra ($filas filas)" \
     || falla "cadena ${s:0:8}: $sin sin encadenar, ruptura '$ruptura'"
 done
+
+echo "f) rol de médico tratante bajo concurrencia"
+q <<SQL >/dev/null
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, matricula, orden_rol) values
+  ('${M[0]}', '$UNIDAD', '$SERVICIO', 'medico_base', 'Médico Rol Uno', '9' || lpad(floor(random() * 1e7)::bigint::text, 7, '0') || '1', 1),
+  ('${M[1]}', '$UNIDAD', '$SERVICIO', 'medico_base', 'Médico Rol Dos', '9' || lpad(floor(random() * 1e7)::bigint::text, 7, '0') || '2', 2),
+  ('${M[2]}', '$UNIDAD', '$SERVICIO', 'medico_base', 'Médico Rol Tres', '9' || lpad(floor(random() * 1e7)::bigint::text, 7, '0') || '3', 3);
+SQL
+rafaga_rol() { # $1 = cuántos ingresos simultáneos, $2 = etiqueta
+  abrir_barrera_en 0.8; sleep 0.3
+  for i in $(seq "$1"); do
+    d="${D[$(( i % 6 ))]}"
+    { esperar_barrera; cat <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub', '$d', false) is null;
+select app.fn_ingresar_paciente(gen_random_uuid(), 'Rol $2 $i', 'urgencias',
+  p_nss => lpad(floor(random() * 1e10)::bigint::text, 10, '0'), p_agregado => '1M1970OR',
+  p_diagnostico_texto => 'Fractura') ->> 'medico_tratante_id';
+SQL
+    } | q_tolerante > "$TMP/f_$2_$i.out" &
+  done
+  wait
+}
+reparto() { q -c "select string_agg(n::text, ',' order by orden) from (
+  select p.orden_rol as orden, count(e.id) as n from public.personal p
+    left join public.estancias e on e.medico_tratante_id = p.id and e.via_ingreso = 'urgencias'
+     and e.diagnostico_texto = 'Fractura' and exists (select from public.pacientes x
+         where x.id = e.paciente_id and x.nombre_completo like 'Rol $1 %')
+   where p.id in ('${M[0]}', '${M[1]}', '${M[2]}') group by p.orden_rol) t"; }
+rafaga_rol 9 uno
+errores=$(cat "$TMP"/f_uno_*.out | grep -c ERROR || true)
+[[ "$errores" == 0 ]] && bien "9 ingresos sin error" || { falla "$errores error(es)"; grep ERROR "$TMP"/f_uno_*.out | head -3; }
+r=$(reparto uno)
+[[ "$r" == "3,3,3" ]] && bien "reparto 3,3,3: nadie repite ni se salta" || falla "reparto $r (se esperaba 3,3,3)"
+q -c "insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
+      values ('$UNIDAD', '$SERVICIO', '${M[1]}', 'vacaciones', app.fecha_merida(now()) - 1, app.fecha_merida(now()) + 1)" >/dev/null
+rafaga_rol 12 dos
+r=$(reparto dos)
+[[ "$r" == "6,0,6" ]] && bien "con el 2 ausente: reparto 6,0,6" || falla "reparto $r (se esperaba 6,0,6)"
 
 exit $fallas

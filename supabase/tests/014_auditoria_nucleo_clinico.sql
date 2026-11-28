@@ -59,7 +59,8 @@ declare
 begin
   r := app.fn_ingresar_paciente(
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e001', p_nombre_completo => 'José Pérez',
-    p_origen => 'urgencias', p_nss => '12345678903', p_edad_al_ingreso => 70, p_cama => '12A');
+    p_via_ingreso => 'urgencias', p_nss => '12345678903', p_agregado => '1M1956OR',
+    p_diagnostico_texto => 'Fractura de cadera', p_edad_al_ingreso => 70, p_cama => '12A');
   insert into k values ('paciente', (r ->> 'paciente_id')::uuid), ('estancia', (r ->> 'estancia_id')::uuid);
 end $$;
 reset role;
@@ -77,7 +78,7 @@ begin
   assert p.ambito = 'personal' and e.ambito = 'personal', 'ámbito personal, no "sistema": ' || p.ambito;
   assert p.navegador = 'Celular de guardia' and e.ip = '10.0.0.7', 'contexto de la sesión';
   assert p.servicio_id = '00000000-0000-0000-0000-0000000000b1' and e.servicio_id = p.servicio_id;
-  assert p.despues ->> 'nss' = '12345678903' and e.despues ->> 'cama' = '12A';
+  assert p.despues ->> 'nss' = '1234567890' and e.despues ->> 'cama' = '12A', 'NSS canónico de 10 dígitos';
   assert not (p.despues ? 'nombre_busqueda') and not (p.despues ? 'version'), 'sin generada ni versión';
   assert not (e.despues ?| array['version', 'estado_desde', 'grave_desde', 'hb_ultima', 'hb_ultima_en']),
     'sin columnas de ruido: ' || (e.despues)::text;
@@ -139,7 +140,8 @@ declare r jsonb;
 begin
   r := app.fn_ingresar_paciente(
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e002', p_nombre_completo => 'Ana Corte',
-    p_origen => 'urgencias', p_nss => '00000000000', p_edad_al_ingreso => 50,
+    p_via_ingreso => 'urgencias', p_nss => '00000000000', p_agregado => '1F1976OR',
+    p_diagnostico_texto => 'Fractura', p_edad_al_ingreso => 50,
     p_ingreso_en => now() - interval '3 days');
   insert into k values ('estancia2', (r ->> 'estancia_id')::uuid);
   perform app.fn_egresar(pg_temp.k('estancia2'), 'traslado');
