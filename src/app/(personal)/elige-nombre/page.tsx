@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { EstadoVacio, Esqueleto } from "@/componentes/ui";
-import { exigirSesion } from "../sesion";
+import { exigirSesion } from "@/lib/datos/exigir-sesion";
 import { EligeNombre } from "./EligeNombre";
 
 export const metadata: Metadata = { title: "¿Quién eres? · Gestor Directivo" };
@@ -24,7 +24,7 @@ export default function PaginaEligeNombre() {
 }
 
 async function Lista() {
-  const { cliente, sesion } = await exigirSesion();
+  const { cliente, sesion } = await exigirSesion({ conNombre: true });
   const { data, error } = await cliente
     .from("personal_lista")
     .select("id, nombre_completo, tipo")

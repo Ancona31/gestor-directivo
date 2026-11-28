@@ -15,8 +15,11 @@ export function tokenConFormaValida(token: string): boolean {
 /** Intentos de canje por IP: 10 cada 15 minutos. */
 export const LIMITE_CANJE = { maximo: 10, ventanaSegundos: 15 * 60 } as const;
 
-/** Rutas del grupo (personal): requieren una sesión de dispositivo vigente. */
-export const RUTAS_PERSONAL = ["/elige-nombre", "/inicio"] as const;
+/** Marcador de los ámbitos sin pantallas todavía (kiosko, pantalla). */
+export const RUTA_DISPOSITIVO = "/dispositivo";
+
+/** Rutas de (personal) y (dispositivo): requieren una sesión de dispositivo vigente. */
+export const RUTAS_PERSONAL = ["/elige-nombre", "/inicio", RUTA_DISPOSITIVO] as const;
 
 /** Página única para "sin sesión", "enlace no válido" y "demasiados intentos". */
 export const RUTA_SIN_ACCESO = "/sin-acceso";
@@ -29,13 +32,42 @@ export function esRutaPersonal(ruta: string): boolean {
  * IP del cliente según el proxy de la plataforma (Vercel pone la real al inicio de
  * x-forwarded-for). Devuelve null si no hay una IP válida.
  */
-export function ipDeCabeceras(cabeceras: Headers): string | null {
+export function ipDeCabeceras(cabeceras: Pick<Headers, "get">): string | null {
   const candidatas = [cabeceras.get("x-forwarded-for")?.split(",")[0], cabeceras.get("x-real-ip")];
   for (const candidata of candidatas) {
     const ip = candidata?.trim();
     if (ip && isIP(ip)) return ip;
   }
   return null;
+}
+
+/** Cabeceras propias que la bitácora lee (0015: contexto_origen 'cabeceras_app'). */
+export const CABECERA_NAVEGADOR = "x-dispositivo-navegador";
+export const CABECERA_IP = "x-dispositivo-ip";
+
+/**
+ * Lo que el servidor de Next reenvía a Supabase en cada llamada hecha a nombre de un
+ * dispositivo o del jefe: el user-agent real y la IP que fija la plataforma. Se arma SOLO con
+ * `user-agent` y `x-forwarded-for`/`x-real-ip`; nunca se reenvían x-dispositivo-* que traiga
+ * la petición, para que el navegador no las dicte a través del servidor.
+ *
+ * Límite: son declarativas. El user-agent lo pone el navegador, y quien tenga la clave pública
+ * y una sesión puede llamar a la API de Supabase directo con las cabeceras que quiera. Sirven
+ * para reconstruir qué pasó, no como prueba; la IP verificada es la que el servidor guardó al
+ * canjear (sesiones_dispositivo.ip). Fuera de Vercel, x-forwarded-for también es del cliente.
+ */
+export function cabecerasDeDispositivo(peticion: Pick<Headers, "get">): Record<string, string> {
+  const cabeceras: Record<string, string> = {};
+  // Sin caracteres de control ni fuera de ASCII imprimible (fetch rechazaría la cabecera).
+  const navegador = peticion
+    .get("user-agent")
+    ?.replace(/[^\x20-\x7e]/g, "")
+    .slice(0, 512)
+    .trim();
+  if (navegador) cabeceras[CABECERA_NAVEGADOR] = navegador;
+  const ip = ipDeCabeceras(peticion);
+  if (ip) cabeceras[CABECERA_IP] = ip;
+  return cabeceras;
 }
 
 /** Ámbitos en que el dispositivo declara quién lo usa. */
@@ -45,8 +77,9 @@ export function ambitoConNombre(ambito: string): boolean {
 
 /** A dónde va el dispositivo después de canjear: URL limpia, sin el token. */
 export function destinoTrasCanje(ambito: string, personalDeclarado: string | null): string {
-  if (ambitoConNombre(ambito) && !personalDeclarado) return "/elige-nombre";
-  return "/inicio";
+  // Kiosko y pantalla no tienen páginas todavía: marcador propio, nunca /inicio.
+  if (!ambitoConNombre(ambito)) return RUTA_DISPOSITIVO;
+  return personalDeclarado ? "/inicio" : "/elige-nombre";
 }
 
 /**

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/tipos/bd";
@@ -85,12 +86,70 @@ export async function sembrarServicio(): Promise<Servicio> {
   return { servicioId, residente, medico };
 }
 
-/** Crea (o regenera, revocando el anterior) el enlace del ámbito personal. */
-export async function crearEnlace(servicioId: string): Promise<string> {
+type Ambito = Database["public"]["Enums"]["ambito_acceso"];
+
+/** Crea (o regenera, revocando el anterior) el enlace de un ámbito (por omisión, personal). */
+export async function crearEnlace(
+  servicioId: string,
+  ambito: Ambito = "personal",
+): Promise<string> {
   return sinError(
-    await base().schema("app").rpc("crear_enlace", { servicio: servicioId, ambito: "personal" }),
+    await base().schema("app").rpc("crear_enlace", { servicio: servicioId, ambito }),
     "crear_enlace",
   );
+}
+
+/**
+ * Última fila de la bitácora sobre una sesión de dispositivo. `auditoria` no está expuesto
+ * por la API (ni para la clave secreta), así que se lee con psql como postgres de la base
+ * local (credenciales de desarrollo del stack local).
+ */
+export function ultimaBitacoraDeSesion(sesionId: string): {
+  operacion: string;
+  navegador: string | null;
+  ip: string | null;
+  contexto_origen: string;
+  campos: string[];
+} | null {
+  if (!/^[0-9a-f-]{36}$/.test(sesionId)) throw new Error("id de sesión inválido");
+  const consulta = `select coalesce(json_build_object('operacion', operacion, 'navegador', navegador,
+      'ip', host(ip), 'contexto_origen', contexto_origen, 'campos', campos)::text, '')
+    from auditoria.cambios
+   where tabla = 'public.sesiones_dispositivo' and registro_id = '${sesionId}'
+   order by id desc limit 1`;
+  const salida = execFileSync(
+    "psql",
+    ["-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", consulta],
+    {
+      env: {
+        ...process.env,
+        PGHOST: "127.0.0.1",
+        PGPORT: process.env.SUPABASE_BD_PUERTO ?? "54322",
+        PGUSER: "postgres",
+        PGPASSWORD: "postgres",
+        PGDATABASE: "postgres",
+      },
+      encoding: "utf8",
+    },
+  ).trim();
+  return salida ? JSON.parse(salida) : null;
+}
+
+/** Sesión de Supabase guardada en las cookies sb-…-auth-token (puede venir en trozos .0, .1…). */
+export function sesionDeCookies(cookies: { name: string; value: string }[]): {
+  access_token: string;
+  refresh_token: string;
+  expires_at: number;
+} | null {
+  const trozos = cookies
+    .filter((c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name))
+    .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+  if (trozos.length === 0) return null;
+  const valor = trozos.map((c) => c.value).join("");
+  const json = valor.startsWith("base64-")
+    ? Buffer.from(valor.slice("base64-".length), "base64url").toString("utf8")
+    : decodeURIComponent(valor);
+  return JSON.parse(json);
 }
 
 export async function sesionesDe(servicioId: string) {
