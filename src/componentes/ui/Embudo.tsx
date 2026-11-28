@@ -37,6 +37,13 @@ export interface PropsEmbudo {
   /** Milisegundos entre elegir y avanzar en pasos de elección única. */
   esperaAutoavance?: number;
   respuestasIniciales?: Respuestas;
+  /**
+   * Asistente de pantalla completa (como los de iOS): barra superior con
+   * "Cancelar" y el paso, progreso discreto y botones fijos al pie.
+   */
+  pantallaCompleta?: boolean;
+  /** Muestra "Cancelar" arriba a la izquierda (solo pantalla completa). */
+  alCancelar?: () => void;
 }
 
 const inicial = (respuestas: Respuestas = {}): EstadoEmbudo => ({ indice: 0, respuestas });
@@ -81,6 +88,8 @@ export function Embudo({
   textoTerminar = "Guardar",
   esperaAutoavance = 220,
   respuestasIniciales,
+  pantallaCompleta = false,
+  alCancelar,
 }: PropsEmbudo) {
   const llave = `embudo:${id}`;
   const [estado, setEstado] = useState<EstadoEmbudo>(() => inicial(respuestasIniciales));
@@ -219,13 +228,36 @@ export function Embudo({
   const etiquetaSiguiente = enResumen ? textoTerminar : esUltimo ? (conResumen ? "Revisar" : textoTerminar) : "Siguiente";
 
   return (
-    <form onSubmit={alEnviar} noValidate className="mx-auto flex w-full max-w-xl flex-col" aria-label={titulo}>
-      <div className="flex flex-col gap-2 pb-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="text-nota font-semibold text-texto-secundario">{titulo}</p>
-          <p className="text-nota text-texto-secundario tabular-nums" aria-live="polite">
-            {enResumen ? "Revisión" : `Paso ${estado.indice + 1} de ${total}`}
+    <form
+      onSubmit={alEnviar}
+      noValidate
+      className={clases("mx-auto flex w-full flex-col", pantallaCompleta ? "min-h-dvh max-w-2xl" : "max-w-xl")}
+      aria-label={titulo}
+    >
+      <div
+        className={clases(
+          "flex flex-col gap-2",
+          pantallaCompleta ? "sticky top-0 z-10 -mx-4 bg-fondo px-4 pt-[env(safe-area-inset-top)] sm:mx-0 sm:px-0" : "pb-4",
+        )}
+      >
+        <div className={clases("grid grid-cols-[1fr_auto_1fr] items-center gap-3", pantallaCompleta && "h-[3.25rem]")}>
+          <div className="flex justify-start">
+            {pantallaCompleta && alCancelar ? (
+              <button
+                type="button"
+                onClick={alCancelar}
+                className="-ml-2 min-h-toque rounded-full px-2 text-cuerpo text-acento active:opacity-50"
+              >
+                Cancelar
+              </button>
+            ) : (
+              <p className="text-pie font-semibold text-texto-secundario">{pantallaCompleta ? "" : titulo}</p>
+            )}
+          </div>
+          <p className="text-pie font-semibold text-texto-secundario tabular-nums" aria-live="polite">
+            {enResumen ? "Revisión" : `${estado.indice + 1} de ${total}`}
           </p>
+          <span />
         </div>
         <div
           role="progressbar"
@@ -233,7 +265,7 @@ export function Embudo({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(fraccion * 100)}
-          className="h-1.5 w-full overflow-hidden rounded-full bg-superficie-presionada"
+          className="h-1 w-full overflow-hidden rounded-full bg-relleno"
         >
           <div
             className="h-full w-full origin-left rounded-full bg-acento-solido transition-transform duration-(--duracion-lenta) ease-resorte"
@@ -246,18 +278,19 @@ export function Embudo({
         ref={contenedor}
         key={paso?.id ?? "resumen"}
         className={clases(
-          "flex min-h-[16rem] flex-col gap-4",
+          "flex min-h-[16rem] flex-col gap-6",
+          pantallaCompleta && "flex-1 pt-8",
           direccion === "adelante" ? "animate-paso-adelante" : "animate-paso-atras",
         )}
       >
         {paso ? (
           <>
-            <div className="flex flex-col gap-1">
-              <h2 ref={encabezado} tabIndex={-1} className="text-titulo text-texto outline-none">
+            <div className="flex flex-col gap-1.5 px-1">
+              <h2 ref={encabezado} tabIndex={-1} className="text-titulo-1 text-texto outline-none">
                 {paso.pregunta}
               </h2>
-              {paso.ayuda ? <p className="text-nota text-texto-secundario">{paso.ayuda}</p> : null}
-              {paso.obligatorio === false ? <p className="text-nota text-texto-secundario">Opcional: puedes dejarlo en blanco.</p> : null}
+              {paso.ayuda ? <p className="text-subencabezado text-texto-secundario">{paso.ayuda}</p> : null}
+              {paso.obligatorio === false ? <p className="text-subencabezado text-texto-secundario">Opcional: puedes dejarlo en blanco.</p> : null}
             </div>
 
             {paso.tipo === "unica" || paso.tipo === "multiple" ? (
@@ -325,15 +358,18 @@ export function Embudo({
           </>
         ) : (
           <>
-            <h2 ref={encabezado} tabIndex={-1} className="text-titulo text-texto outline-none">
+            <h2 ref={encabezado} tabIndex={-1} className="px-1 text-titulo-1 text-texto outline-none">
               Revisa antes de guardar
             </h2>
-            <dl className="flex flex-col divide-y divide-borde rounded-lg bg-superficie shadow-tarjeta">
+            <dl className="esquina-continua flex flex-col overflow-hidden rounded-grupo bg-superficie">
               {visibles.map((p) => (
-                <div key={p.id} className="flex items-center gap-3 py-2 pr-2 pl-4">
+                <div
+                  key={p.id}
+                  className="relative flex items-center gap-3 py-2.5 pr-2 pl-4 after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-separador last:after:hidden"
+                >
                   <div className="flex min-w-0 flex-1 flex-col">
-                    <dt className="text-mini text-texto-secundario">{p.pregunta}</dt>
-                    <dd className="text-cuerpo break-words text-texto">{textoRespuesta(p, estado.respuestas[p.id])}</dd>
+                    <dt className="text-pie text-texto-secundario">{p.pregunta}</dt>
+                    <dd className="text-cuerpo break-words text-texto tabular-nums">{textoRespuesta(p, estado.respuestas[p.id])}</dd>
                   </div>
                   <button
                     type="button"
@@ -341,7 +377,7 @@ export function Embudo({
                       setDireccion("atras");
                       setEstado((e) => irAPaso(pasos, e, p.id));
                     }}
-                    className="inline-flex min-h-toque shrink-0 items-center rounded-sm px-3 text-nota font-semibold text-acento hover:bg-acento-suave"
+                    className="inline-flex min-h-toque shrink-0 items-center rounded-full px-3 text-cuerpo text-acento active:opacity-50"
                   >
                     Cambiar<span className="sr-only">: {p.pregunta}</span>
                   </button>
@@ -363,10 +399,17 @@ export function Embudo({
         </p>
       ) : null}
 
-      <div className="material-traslucido sticky bottom-0 -mx-gutter mt-6 flex gap-3 border-t border-borde bg-fondo/85 px-gutter pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:backdrop-blur-none">
+      <div
+        className={clases(
+          "flex gap-3 pt-3",
+          pantallaCompleta
+            ? "borde-pie sticky bottom-0 -mx-4 mt-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0"
+            : "mt-6",
+        )}
+      >
         {estado.indice > 0 ? (
         <Boton
-          variante="secundario"
+          variante="gris"
           tamano="grande"
           onClick={atras}
           disabled={enviando}
@@ -389,7 +432,7 @@ export function Embudo({
         </Boton>
       </div>
       {!enResumen ? (
-        <p className="mt-3 flex items-center justify-center gap-1.5 text-mini text-texto-terciario">
+        <p className="mt-3 flex items-center justify-center gap-1.5 pb-2 text-pie text-texto-secundario">
           <Icono nombre="info" tamano={14} />
           Lo que escribas se guarda en este dispositivo si recargas la página.
         </p>

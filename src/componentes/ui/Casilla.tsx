@@ -30,16 +30,16 @@ export function Casilla({ etiqueta, descripcion, className, id: idDado, ...resto
           type="checkbox"
           aria-describedby={descripcion ? `${id}-desc` : undefined}
           className={clases(
-            "peer size-6 cursor-[inherit] appearance-none rounded-[7px] border-2 border-borde-control bg-superficie",
-            "transition-colors duration-(--duracion-rapida)",
-            "checked:border-acento-solido checked:bg-acento-solido",
+            "peer size-6 cursor-[inherit] appearance-none rounded-full border-[1.5px] border-borde-control bg-transparent",
+            "transition-[background-color,border-color,transform] duration-(--duracion-rapida)",
+            "checked:border-acento-solido checked:bg-acento-solido motion-safe:active:scale-90",
             "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foco",
           )}
         />
         <svg
           viewBox="0 0 24 24"
           aria-hidden="true"
-          className="pointer-events-none absolute size-4 text-sobre-acento opacity-0 peer-checked:opacity-100"
+          className="pointer-events-none absolute size-3.5 text-sobre-acento opacity-0 peer-checked:opacity-100"
           fill="none"
           stroke="currentColor"
           strokeWidth={3.2}
@@ -50,9 +50,9 @@ export function Casilla({ etiqueta, descripcion, className, id: idDado, ...resto
         </svg>
       </span>
       <span className="flex flex-col gap-0.5">
-        <span className="text-cuerpo leading-snug text-texto">{etiqueta}</span>
+        <span className="text-cuerpo text-texto">{etiqueta}</span>
         {descripcion ? (
-          <span id={`${id}-desc`} className="text-nota text-texto-secundario">
+          <span id={`${id}-desc`} className="text-subencabezado text-texto-secundario">
             {descripcion}
           </span>
         ) : null}

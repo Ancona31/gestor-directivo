@@ -1,88 +1,116 @@
 /*
  * ─────────────────────────────────────────────────────────────────────────────
- *  Tokens de diseño — Gestor Directivo (F0-11)
+ *  Tokens de diseño — Gestor Directivo (F0-11, segunda vuelta: lenguaje iOS)
  * ─────────────────────────────────────────────────────────────────────────────
- *  Fuente única de color, forma, tipografía y movimiento. Todo lo de la
- *  interfaz (src/componentes/ui, src/componentes/calendario, páginas) consume
- *  estos nombres; no escribas colores en crudo en un componente.
+ *  Fuente única de color, material, forma, tipografía y movimiento. El
+ *  lenguaje es el de iOS/iPadOS 26: fondo agrupado gris, secciones "inset
+ *  grouped" de esquinas grandes, colores de sistema, vidrio (desenfoque) en
+ *  barras y hojas, resortes sin rebote. Nadie escribe colores en crudo.
  *
  *  Uso en Tailwind 4: cada token de @theme genera utilidades.
- *    --color-fondo        → bg-fondo, text-fondo, border-fondo, ring-fondo…
- *    --radius-md          → rounded-md
- *    --shadow-tarjeta     → shadow-tarjeta
- *    --spacing-toque      → h-toque, min-h-toque, w-toque, size-toque…
- *    --text-titulo        → text-titulo (trae su interlineado y tracking)
- *    --ease-salida        → ease-salida
- *    --animate-aparecer   → animate-aparecer
+ *    --color-fondo        → bg-fondo, text-fondo, border-fondo…
+ *    --radius-grupo       → rounded-grupo
+ *    --shadow-flotante    → shadow-flotante
+ *    --spacing-toque      → h-toque, min-h-toque, size-toque…
+ *    --text-cuerpo        → text-cuerpo (trae interlineado, tracking y peso)
+ *    --ease-resorte       → ease-resorte
  *  En CSS suelto o estilos en línea: var(--color-fondo), etc.
  *
- *  COLOR (claro y oscuro cambian solos con prefers-color-scheme)
- *    Lienzo y superficies
- *      fondo                 lienzo de la página
- *      superficie            tarjetas, tablas, modales
- *      superficie-elevada    capas sobre superficie (menús, hoja inferior)
- *      superficie-hundida    pozos: campos, filas alternas, rieles
- *      superficie-presionada estado :hover/:active de cosas neutras
+ *  ── COLOR (claro y oscuro cambian solos con prefers-color-scheme) ──
+ *  Los nombres NO cambiaron respecto a la primera vuelta (el calendario y
+ *  las páginas los consumen); cambiaron los valores y se agregaron nuevos.
+ *    Lienzo y superficies (oscuro real de iOS: negro + superficies elevadas)
+ *      fondo                 lienzo agrupado (#F2F2F7 / #000)
+ *      superficie            celdas, tarjetas, tablas (#FFF / #1C1C1E)
+ *      superficie-elevada    capas sobre superficie: menús, celdas dentro de
+ *                            una hoja en oscuro (#FFF / #2C2C2E)
+ *      superficie-hundida    pozos, filas alternas (#F2F2F7 / #2C2C2E)
+ *      superficie-presionada hover de cosas neutras (#E5E5EA / #3A3A3C)
+ *      resaltado             fila presionada (#D1D1D6 / #3A3A3C)
+ *      fondo-elevado         lienzo de una hoja (#F2F2F7 / #1C1C1E). Dentro de
+ *                            [data-elevado] fondo y superficie se reasignan solos.
+ *    Rellenos traslúcidos (grises de sistema "fill"): fondo de controles
+ *      relleno               campo de búsqueda, pista de segmentado, botón gris
+ *      relleno-fuerte        botón gris presionado, pista del interruptor
  *    Texto
- *      texto                 principal (AA sobre fondo y superficies)
- *      texto-secundario      descripciones, etiquetas de apoyo (AA)
- *      texto-terciario       marcas de agua, metadatos (AA sobre superficie)
+ *      texto                 principal (#000 / #FFF)
+ *      texto-secundario      secundario, AA sobre fondo y superficies
+ *      texto-terciario       metadatos, AA ≥ 4.5 sobre superficie
+ *      texto-cuaternario     solo decorativo: chevrones, marcadores (no AA)
  *    Bordes
- *      borde                 divisores sutiles (decorativo)
- *      borde-control         contorno de campos y casillas (≥ 3:1)
- *      foco                  anillo de foco visible
- *    Acento (acción principal, enlaces, selección)
- *      acento                texto/íconos de acento
- *      acento-solido         fondo de botón primario
+ *      separador             línea de 1 px entre filas (con sangría)
+ *      borde                 = separador (nombre de la primera vuelta)
+ *      borde-control         contorno de casillas (≥ 3:1)
+ *      foco                  anillo de foco
+ *    Acento (azul de sistema, ajustado para AA)
+ *      acento                texto/íconos azules (enlaces, botón plano)
+ *      acento-solido         relleno del botón primario (texto blanco AA)
  *      acento-solido-presionado
- *      sobre-acento          texto encima de acento-solido
- *      acento-suave          fondo tenue de selección / info
- *    Semánticos (semáforos, avisos, insignias). Para cada X en
- *    verde | amarillo | rojo | gris:
- *      X                     relleno sólido (punto del semáforo, insignia fuerte)
- *      sobre-X               texto encima del relleno sólido (AA)
- *      X-suave               fondo tenue (aviso, fila marcada)
+ *      sobre-acento          texto sobre acento-solido
+ *      acento-suave          fondo del botón tintado / selección
+ *      acento-borde          contorno sobre acento-suave
+ *    Semánticos: para X en verde | amarillo | naranja | rojo | gris
+ *      X                     relleno sólido (punto de semáforo, insignia fuerte)
+ *      sobre-X               texto/glifo encima del sólido (AA)
+ *      X-suave               fondo tintado (aviso, cápsula)
  *      X-texto               texto/ícono sobre X-suave o superficie (AA)
  *      X-borde               contorno sobre X-suave
- *    Equivalencias de intención: info = acento · éxito = verde ·
- *    atención = amarillo · error/peligro = rojo · sin datos = gris.
+ *    Intención: info = acento · éxito = verde · atención = amarillo/naranja ·
+ *    error/peligro = rojo · sin datos = gris.
+ *    Colores de sistema vivos (solo para recuadros de ícono, decorativos):
+ *      sistema-azul, -verde, -indigo, -naranja, -rosa, -morado, -rojo,
+ *      -turquesa, -amarillo, -gris
  *    Otros
- *      velo                  fondo detrás de un modal
+ *      interruptor           pista encendida del Interruptor (verde de sistema)
+ *      velo                  color del atenuado detrás de hojas y alertas
  *      clinica               rojo de AlertaClinica (alergias, anticoagulantes)
+ *      vidrio, vidrio-borde  material "Liquid Glass" de barras flotantes
+ *      material-barra        material de barras y encabezados al desplazar
+ *      material-grueso       material de menús y alertas
  *
- *  FORMA
- *    radius:  sm 8px · md 12px · lg 16px · xl 22px (hoja inferior) · full
- *    shadow:  sutil · tarjeta · flotante · modal
- *    spacing: toque 44px (blanco táctil mínimo) · toque-grande 56px
- *             (botones del embudo / pase de visita) · gutter 16px
- *             (margen lateral en móvil). La escala numérica de Tailwind
- *             (p-4 = 16px) sigue disponible.
+ *  ── MATERIAL ──
+ *    Clases: .vidrio (barra de pestañas, barra lateral, botones de barra),
+ *    .material-barra, .material-grueso, .borde-desplazamiento (encabezado al
+ *    desplazar) y .borde-pie (barra de botones fija al pie). Con prefers-reduced-transparency
+ *    pierden el desenfoque y quedan sólidas. .material-traslucido (primera
+ *    vuelta) sigue funcionando.
  *
- *  TIPOGRAFÍA (fuente del sistema; tracking negativo al crecer)
- *    font-sans                         system-ui y equivalentes
- *    text-titulo-grande  28px / 1.15 / -0.022em / 700
- *    text-titulo         22px / 1.2  / -0.018em / 650
- *    text-subtitulo      17px / 1.3  / -0.01em  / 600
- *    text-cuerpo         16px / 1.5  / 0
- *    text-nota           14px / 1.45 / 0.003em
- *    text-mini           12px / 1.35 / 0.01em
- *    Los campos usan ≥16px para que iOS no haga zoom.
+ *  ── FORMA ──
+ *    radius: sm 8 · md 12 (campos) · lg 16 · xl 22 · grupo 22 (secciones
+ *            inset grouped y tarjetas) · hoja 34 (hojas y alertas) · full
+ *    .esquina-continua: superelipse (esquina continua) donde haya soporte
+ *    shadow: sutil · tarjeta · flotante (menús, barras de vidrio) · modal
+ *    spacing: toque 44 (blanco mínimo) · toque-grande 56 · gutter 16 (margen
+ *             lateral en teléfono) · fila 44 · fila-doble 60
  *
- *  MOVIMIENTO (resortes críticamente amortiguados; nada rebota)
- *    Duraciones (variables sueltas, úsalas con duration-(--duracion-x)):
- *      --duracion-instante 100ms   presión de botón
- *      --duracion-rapida   160ms   color, opacidad
- *      --duracion-media    260ms   paso del embudo, aparición
- *      --duracion-lenta    360ms   hoja inferior, modal
- *    Curvas: ease-salida (entra y frena) · ease-entrada (acelera al irse) ·
- *            ease-resorte (aprox. resorte amortiguación 1.0, respuesta 0.35)
- *    Animaciones: animate-aparecer · animate-hoja-subir · animate-hoja-bajar ·
- *                 animate-modal-aparecer · animate-modal-desaparecer ·
- *                 animate-paso-adelante · animate-paso-atras ·
- *                 animate-brillo (esqueleto) · animate-girar (cargando)
- *    prefers-reduced-motion: reduce → se apagan TODAS las animaciones y
- *    transiciones de movimiento (ver bloque al final). Usa `motion-safe:`
- *    para transformaciones en :active/:hover.
+ *  ── TIPOGRAFÍA (estilos de texto de iOS, SF por pila del sistema) ──
+ *    text-titulo-grande  Large Title  34/41  700  −0.022em
+ *    text-titulo-1       Title 1      28/34  700  −0.016em
+ *    text-titulo-2       Title 2      22/28  700  −0.012em
+ *    text-titulo-3       Title 3      20/25  600  −0.01em
+ *    text-encabezado     Headline     17/22  600  −0.025em
+ *    text-cuerpo         Body         17/22  400  −0.025em
+ *    text-llamada        Callout      16/21  400  −0.019em
+ *    text-subencabezado  Subheadline  15/20  400  −0.015em
+ *    text-pie            Footnote     13/18  400  −0.006em
+ *    text-leyenda        Caption 1    12/16  400   0
+ *    text-leyenda-2      Caption 2    11/13  400  +0.006em
+ *    Nombres de la primera vuelta (alias): titulo = Title 2 · subtitulo =
+ *    Headline · nota = Subheadline · mini = Caption 1.
+ *    Datos clínicos (Hb, edades, camas, horas): agrega `tabular-nums`.
+ *
+ *  ── MOVIMIENTO (resortes de amortiguación 1.0 — nada rebota) ──
+ *    Duraciones: --duracion-instante 100ms (presión) · --duracion-rapida
+ *    160ms (color, opacidad) · --duracion-media 280ms · --duracion-lenta 420ms
+ *    (resorte de respuesta .3 s hasta asentarse) · --duracion-resorte 560ms
+ *    (respuesta .4 s).
+ *    Curvas: ease-resorte = resorte crítico x(t)=1−(1+ωt)e^(−ωt) en linear();
+ *            ease-salida (frena) · ease-entrada (acelera al irse).
+ *    En JS: src/componentes/ui/resorte.ts (resortes interrumpibles con
+ *    velocidad, proyección de inercia y rubber-band) para hojas y gestos.
+ *    prefers-reduced-motion: reduce → se apagan animaciones y transiciones de
+ *    movimiento (bloque al final) y resorte.ts deja de desplazar: solo funde.
+ *    Usa `motion-safe:` para transformaciones en :active/:hover.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -91,115 +119,211 @@
 @theme static {
   /* ── Tipografía ── */
   --font-sans:
-    system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto,
+    system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
+  --font-redondeada: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --text-titulo-grande: 1.75rem;
-  --text-titulo-grande--line-height: 1.15;
+  --text-titulo-grande: 2.125rem;
+  --text-titulo-grande--line-height: 2.5625rem;
   --text-titulo-grande--letter-spacing: -0.022em;
   --text-titulo-grande--font-weight: 700;
-  --text-titulo: 1.375rem;
-  --text-titulo--line-height: 1.2;
-  --text-titulo--letter-spacing: -0.018em;
-  --text-titulo--font-weight: 650;
-  --text-subtitulo: 1.0625rem;
-  --text-subtitulo--line-height: 1.3;
-  --text-subtitulo--letter-spacing: -0.01em;
-  --text-subtitulo--font-weight: 600;
-  --text-cuerpo: 1rem;
-  --text-cuerpo--line-height: 1.5;
-  --text-nota: 0.875rem;
-  --text-nota--line-height: 1.45;
-  --text-nota--letter-spacing: 0.003em;
-  --text-mini: 0.75rem;
-  --text-mini--line-height: 1.35;
-  --text-mini--letter-spacing: 0.01em;
+  --text-titulo-1: 1.75rem;
+  --text-titulo-1--line-height: 2.125rem;
+  --text-titulo-1--letter-spacing: -0.016em;
+  --text-titulo-1--font-weight: 700;
+  --text-titulo-2: 1.375rem;
+  --text-titulo-2--line-height: 1.75rem;
+  --text-titulo-2--letter-spacing: -0.012em;
+  --text-titulo-2--font-weight: 700;
+  --text-titulo-3: 1.25rem;
+  --text-titulo-3--line-height: 1.5625rem;
+  --text-titulo-3--letter-spacing: -0.01em;
+  --text-titulo-3--font-weight: 600;
+  --text-encabezado: 1.0625rem;
+  --text-encabezado--line-height: 1.375rem;
+  --text-encabezado--letter-spacing: -0.025em;
+  --text-encabezado--font-weight: 600;
+  --text-cuerpo: 1.0625rem;
+  --text-cuerpo--line-height: 1.375rem;
+  --text-cuerpo--letter-spacing: -0.025em;
+  --text-llamada: 1rem;
+  --text-llamada--line-height: 1.3125rem;
+  --text-llamada--letter-spacing: -0.019em;
+  --text-subencabezado: 0.9375rem;
+  --text-subencabezado--line-height: 1.25rem;
+  --text-subencabezado--letter-spacing: -0.015em;
+  --text-pie: 0.8125rem;
+  --text-pie--line-height: 1.125rem;
+  --text-pie--letter-spacing: -0.006em;
+  --text-leyenda: 0.75rem;
+  --text-leyenda--line-height: 1rem;
+  --text-leyenda-2: 0.6875rem;
+  --text-leyenda-2--line-height: 0.8125rem;
+  --text-leyenda-2--letter-spacing: 0.006em;
 
-  /* ── Color (modo claro; el oscuro se redefine abajo) ── */
+  /* Alias de la primera vuelta */
+  --text-titulo: 1.375rem;
+  --text-titulo--line-height: 1.75rem;
+  --text-titulo--letter-spacing: -0.012em;
+  --text-titulo--font-weight: 700;
+  --text-subtitulo: 1.0625rem;
+  --text-subtitulo--line-height: 1.375rem;
+  --text-subtitulo--letter-spacing: -0.025em;
+  --text-subtitulo--font-weight: 600;
+  --text-nota: 0.9375rem;
+  --text-nota--line-height: 1.25rem;
+  --text-nota--letter-spacing: -0.015em;
+  --text-mini: 0.75rem;
+  --text-mini--line-height: 1rem;
+
+  /* ── Color (claro; el oscuro se redefine abajo) ── */
   --color-fondo: #f2f2f7;
   --color-superficie: #ffffff;
   --color-superficie-elevada: #ffffff;
   --color-superficie-hundida: #f2f2f7;
   --color-superficie-presionada: #e5e5ea;
+  --color-resaltado: #d1d1d6;
+  --color-fondo-elevado: #f2f2f7;
 
-  --color-texto: #1d1d1f;
-  --color-texto-secundario: #515156;
-  --color-texto-terciario: #6a6a70;
+  --color-relleno: rgb(118 118 128 / 0.12);
+  --color-relleno-fuerte: rgb(120 120 128 / 0.2);
 
-  --color-borde: #dcdce1;
-  --color-borde-control: #8a8a8f;
-  --color-foco: #0066cc;
+  --color-texto: #000000;
+  --color-texto-secundario: #6c6c70;
+  --color-texto-terciario: #6e6e73;
+  --color-texto-cuaternario: #b8b8bd;
 
-  --color-acento: #0062c4;
-  --color-acento-solido: #0066cc;
-  --color-acento-solido-presionado: #0052a3;
+  --color-separador: #c6c6c8;
+  --color-borde: #c6c6c8;
+  --color-borde-control: #8a8a8e;
+  --color-foco: #0071e3;
+
+  --color-acento: #0066d6;
+  --color-acento-solido: #0071e3;
+  --color-acento-solido-presionado: #0060c2;
   --color-sobre-acento: #ffffff;
-  --color-acento-suave: #e6f0fb;
-  --color-acento-borde: #a9c9ee;
+  --color-acento-suave: #dcebff;
+  --color-acento-borde: #a9cdf7;
 
-  --color-verde: #1f7a3a;
+  --color-verde: #1e7f37;
   --color-sobre-verde: #ffffff;
-  --color-verde-suave: #e4f4e8;
-  --color-verde-texto: #17602d;
-  --color-verde-borde: #9fd3ae;
+  --color-verde-suave: #dff6e4;
+  --color-verde-texto: #1b7a34;
+  --color-verde-borde: #a6deb3;
 
-  --color-amarillo: #f2b200;
-  --color-sobre-amarillo: #1d1d1f;
-  --color-amarillo-suave: #fdf2d0;
-  --color-amarillo-texto: #6b4a00;
-  --color-amarillo-borde: #e9c766;
+  --color-amarillo: #ffcc00;
+  --color-sobre-amarillo: #000000;
+  --color-amarillo-suave: #fff7d6;
+  --color-amarillo-texto: #8a5a00;
+  --color-amarillo-borde: #f2d870;
 
-  --color-rojo: #c62828;
+  --color-naranja: #c93400;
+  --color-sobre-naranja: #ffffff;
+  --color-naranja-suave: #ffeed6;
+  --color-naranja-texto: #a33f00;
+  --color-naranja-borde: #f7c48a;
+
+  --color-rojo: #d70015;
   --color-sobre-rojo: #ffffff;
-  --color-rojo-suave: #fde8e7;
-  --color-rojo-texto: #a31b1b;
-  --color-rojo-borde: #f0a9a4;
+  --color-rojo-suave: #ffe0de;
+  --color-rojo-texto: #c4140c;
+  --color-rojo-borde: #f7aaa4;
 
-  --color-gris: #636366;
+  --color-gris: #6c6c70;
   --color-sobre-gris: #ffffff;
-  --color-gris-suave: #ececf0;
+  --color-gris-suave: #ededee;
   --color-gris-texto: #48484d;
-  --color-gris-borde: #c7c7cc;
+  --color-gris-borde: #d1d1d6;
 
+  --color-sistema-azul: #007aff;
+  --color-sistema-verde: #34c759;
+  --color-sistema-indigo: #5856d6;
+  --color-sistema-naranja: #ff9500;
+  --color-sistema-rosa: #ff2d55;
+  --color-sistema-morado: #af52de;
+  --color-sistema-rojo: #ff3b30;
+  --color-sistema-turquesa: #30b0c7;
+  --color-sistema-amarillo: #ffcc00;
+  --color-sistema-gris: #8e8e93;
+
+  --color-interruptor: #34c759;
   --color-velo: rgb(0 0 0 / 0.4);
   --color-clinica: #d70015;
+
+  --color-vidrio: rgb(250 250 252 / 0.56);
+  --color-vidrio-borde: rgb(0 0 0 / 0.07);
+  --color-material-barra: rgb(249 249 249 / 0.78);
+  --color-material-grueso: rgb(250 250 250 / 0.82);
 
   /* ── Forma ── */
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
   --radius-xl: 1.375rem;
+  --radius-grupo: 1.375rem;
+  --radius-hoja: 2.125rem;
 
-  --shadow-sutil: 0 1px 2px rgb(0 0 0 / 0.06);
-  --shadow-tarjeta: 0 1px 2px rgb(0 0 0 / 0.05), 0 2px 8px rgb(0 0 0 / 0.05);
-  --shadow-flotante: 0 4px 12px rgb(0 0 0 / 0.08), 0 12px 32px rgb(0 0 0 / 0.1);
-  --shadow-modal: 0 8px 24px rgb(0 0 0 / 0.12), 0 24px 64px rgb(0 0 0 / 0.18);
+  --shadow-sutil: 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow-tarjeta: 0 1px 2px rgb(0 0 0 / 0.03);
+  --shadow-flotante: 0 8px 32px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.06);
+  --shadow-modal: 0 18px 60px rgb(0 0 0 / 0.22);
+  --shadow-perilla: 0 3px 8px rgb(0 0 0 / 0.15), 0 3px 1px rgb(0 0 0 / 0.06);
 
   --spacing-toque: 2.75rem;
   --spacing-toque-grande: 3.5rem;
   --spacing-gutter: 1rem;
+  --spacing-fila: 2.75rem;
+  --spacing-fila-doble: 3.75rem;
 
   /* ── Curvas ── */
+  /* Resorte crítico (amortiguación 1.0); su duración natural: 420ms (respuesta .3 s), 560ms (.4 s). */
+  --ease-resorte: linear(
+    0, 0.0528, 0.1674, 0.3008, 0.4308, 0.5468, 0.6452, 0.7259, 0.7905, 0.8412, 0.8806, 0.9107,
+    0.9336, 0.9509, 0.9638, 0.9734, 0.9805, 0.9858, 0.9896, 0.9925, 0.9945, 0.996, 0.9971, 0.9979, 1
+  );
   --ease-salida: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-entrada: cubic-bezier(0.64, 0, 0.78, 0);
-  --ease-resorte: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --ease-entrada: cubic-bezier(0.4, 0, 1, 1);
 
   /* ── Animaciones ── */
   --animate-aparecer: aparecer var(--duracion-media) var(--ease-salida) both;
   --animate-hoja-subir: hoja-subir var(--duracion-lenta) var(--ease-resorte) both;
   --animate-hoja-bajar: hoja-bajar var(--duracion-media) var(--ease-entrada) both;
-  --animate-modal-aparecer: modal-aparecer var(--duracion-media) var(--ease-resorte) both;
+  --animate-modal-aparecer: modal-aparecer var(--duracion-lenta) var(--ease-resorte) both;
   --animate-modal-desaparecer: modal-desaparecer var(--duracion-rapida) var(--ease-entrada) both;
-  --animate-paso-adelante: paso-adelante var(--duracion-media) var(--ease-salida) both;
-  --animate-paso-atras: paso-atras var(--duracion-media) var(--ease-salida) both;
+  --animate-paso-adelante: paso-adelante var(--duracion-resorte) var(--ease-resorte) both;
+  --animate-paso-atras: paso-atras var(--duracion-resorte) var(--ease-resorte) both;
   --animate-brillo: brillo 1.6s linear infinite;
   --animate-girar: girar 0.8s linear infinite;
+  --animate-fundir: fundir var(--duracion-rapida) ease-out both;
+  --animate-alerta: alerta-entra var(--duracion-lenta) var(--ease-resorte) both;
+  --animate-menu: menu-entra var(--duracion-lenta) var(--ease-resorte) both;
+
+  @keyframes alerta-entra {
+    from {
+      opacity: 0;
+      transform: scale(1.12);
+    }
+  }
+  @keyframes menu-entra {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    40% {
+      opacity: 1;
+    }
+  }
 
   @keyframes aparecer {
     from {
       opacity: 0;
-      transform: translateY(4px);
+      transform: translateY(6px);
+    }
+  }
+  @keyframes fundir {
+    from {
+      opacity: 0;
     }
   }
   @keyframes hoja-subir {
@@ -215,7 +339,7 @@
   @keyframes modal-aparecer {
     from {
       opacity: 0;
-      transform: scale(0.96);
+      transform: scale(0.94);
     }
   }
   @keyframes modal-desaparecer {
@@ -227,13 +351,13 @@
   @keyframes paso-adelante {
     from {
       opacity: 0;
-      transform: translateX(24px);
+      transform: translateX(min(40%, 160px));
     }
   }
   @keyframes paso-atras {
     from {
       opacity: 0;
-      transform: translateX(-24px);
+      transform: translateX(max(-40%, -160px));
     }
   }
   @keyframes brillo {
@@ -255,8 +379,12 @@
   color-scheme: light dark;
   --duracion-instante: 100ms;
   --duracion-rapida: 160ms;
-  --duracion-media: 260ms;
-  --duracion-lenta: 360ms;
+  --duracion-media: 280ms;
+  --duracion-lenta: 420ms;
+  --duracion-resorte: 560ms;
+  --vidrio-brillo: rgb(255 255 255 / 0.55);
+  --vidrio-especular: rgb(255 255 255 / 0.95);
+  --vidrio-reborde: rgb(255 255 255 / 0.45);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -264,79 +392,136 @@
     --color-fondo: #000000;
     --color-superficie: #1c1c1e;
     --color-superficie-elevada: #2c2c2e;
-    --color-superficie-hundida: #121214;
+    --color-superficie-hundida: #2c2c2e;
     --color-superficie-presionada: #3a3a3c;
+    --color-resaltado: #3a3a3c;
+    --color-fondo-elevado: #1c1c1e;
 
-    --color-texto: #f5f5f7;
-    --color-texto-secundario: #b4b4ba;
+    --color-relleno: rgb(118 118 128 / 0.24);
+    --color-relleno-fuerte: rgb(120 120 128 / 0.36);
+
+    --color-texto: #ffffff;
+    --color-texto-secundario: #aeaeb2;
     --color-texto-terciario: #98989f;
+    --color-texto-cuaternario: #5a5a5f;
 
+    --color-separador: #38383a;
     --color-borde: #38383a;
     --color-borde-control: #78787e;
-    --color-foco: #4da3ff;
+    --color-foco: #3b9bff;
 
-    --color-acento: #4da3ff;
-    --color-acento-solido: #0a6fd6;
-    --color-acento-solido-presionado: #0a5cb3;
+    --color-acento: #3b9bff;
+    --color-acento-solido: #0071e3;
+    --color-acento-solido-presionado: #005fc0;
     --color-sobre-acento: #ffffff;
-    --color-acento-suave: #0d2a4a;
+    --color-acento-suave: #13314f;
     --color-acento-borde: #1f4f86;
 
-    --color-verde: #1f7a3a;
-    --color-sobre-verde: #ffffff;
-    --color-verde-suave: #10301b;
-    --color-verde-texto: #6fe08e;
-    --color-verde-borde: #23613a;
+    --color-verde: #30d158;
+    --color-sobre-verde: #000000;
+    --color-verde-suave: #1d3a25;
+    --color-verde-texto: #30d158;
+    --color-verde-borde: #2a6138;
 
-    --color-amarillo: #f2b200;
-    --color-sobre-amarillo: #1d1d1f;
-    --color-amarillo-suave: #352905;
-    --color-amarillo-texto: #ffd45c;
-    --color-amarillo-borde: #6b5410;
+    --color-amarillo: #ffd60a;
+    --color-sobre-amarillo: #000000;
+    --color-amarillo-suave: #3f3714;
+    --color-amarillo-texto: #ffd60a;
+    --color-amarillo-borde: #6b5c17;
 
-    --color-rojo: #d83a34;
+    --color-naranja: #ff9f0a;
+    --color-sobre-naranja: #000000;
+    --color-naranja-suave: #42301a;
+    --color-naranja-texto: #ff9f0a;
+    --color-naranja-borde: #6e4d1c;
+
+    --color-rojo: #e5251b;
     --color-sobre-rojo: #ffffff;
-    --color-rojo-suave: #3d1412;
-    --color-rojo-texto: #ff8f86;
-    --color-rojo-borde: #7a2723;
+    --color-rojo-suave: #44201f;
+    --color-rojo-texto: #ff6961;
+    --color-rojo-borde: #7a2a27;
 
-    --color-gris: #636366;
-    --color-sobre-gris: #ffffff;
-    --color-gris-suave: #2c2c2e;
+    --color-gris: #8e8e93;
+    --color-sobre-gris: #000000;
+    --color-gris-suave: #37373a;
     --color-gris-texto: #c7c7cc;
     --color-gris-borde: #48484a;
 
-    --color-velo: rgb(0 0 0 / 0.6);
-    --color-clinica: #e5242f;
+    --color-sistema-azul: #0a84ff;
+    --color-sistema-verde: #30d158;
+    --color-sistema-indigo: #5e5ce6;
+    --color-sistema-naranja: #ff9f0a;
+    --color-sistema-rosa: #ff375f;
+    --color-sistema-morado: #bf5af2;
+    --color-sistema-rojo: #ff453a;
+    --color-sistema-turquesa: #40c8e0;
+    --color-sistema-amarillo: #ffd60a;
+    --color-sistema-gris: #8e8e93;
+
+    --color-interruptor: #30d158;
+    --color-velo: rgb(0 0 0 / 0.55);
+    --color-clinica: #e5251b;
+
+    --color-vidrio: rgb(38 38 40 / 0.58);
+    --color-vidrio-borde: rgb(255 255 255 / 0.1);
+    --vidrio-brillo: rgb(255 255 255 / 0.07);
+    --vidrio-especular: rgb(255 255 255 / 0.22);
+    --vidrio-reborde: rgb(255 255 255 / 0.06);
+    --color-material-barra: rgb(22 22 24 / 0.78);
+    --color-material-grueso: rgb(40 40 42 / 0.82);
 
     --shadow-sutil: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-tarjeta: 0 0 0 1px rgb(255 255 255 / 0.06), 0 2px 8px rgb(0 0 0 / 0.4);
-    --shadow-flotante: 0 0 0 1px rgb(255 255 255 / 0.08), 0 12px 32px rgb(0 0 0 / 0.5);
-    --shadow-modal: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 64px rgb(0 0 0 / 0.6);
+    --shadow-tarjeta: 0 0 0 transparent;
+    --shadow-flotante: 0 8px 32px rgb(0 0 0 / 0.5), 0 0 0 0.5px rgb(255 255 255 / 0.08);
+    --shadow-modal: 0 18px 60px rgb(0 0 0 / 0.6), 0 0 0 0.5px rgb(255 255 255 / 0.08);
+    --shadow-perilla: 0 3px 8px rgb(0 0 0 / 0.3), 0 3px 1px rgb(0 0 0 / 0.1);
   }
+}
+
+/* Dentro de una hoja o alerta el lienzo sube un nivel (oscuro real de iOS). */
+[data-elevado] {
+  --color-fondo: var(--color-fondo-elevado);
+  --color-superficie: var(--color-superficie-elevada);
 }
 
 @media (prefers-contrast: more) {
   :root {
+    --color-separador: var(--color-borde-control);
     --color-borde: var(--color-borde-control);
     --color-texto-secundario: var(--color-texto);
     --color-texto-terciario: var(--color-texto);
   }
 }
 
+/* La pantalla de atrás se retrae un poco mientras hay una alerta, hoja de
+   acciones o menú abiertos (las Hojas la mueven ellas mismas, con el dedo). */
+[data-escena] {
+  transition: scale var(--duracion-lenta) var(--ease-resorte);
+}
+html:has(dialog[data-retrae][open]:not([data-cerrando])) [data-escena],
+html[data-menu-abierto] [data-escena] {
+  scale: 0.97;
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    background: var(--color-fondo);
   }
 
   body {
+    /* Nada se sale a los lados (las entradas laterales no deben ensanchar la página). */
+    overflow-x: clip;
     background: var(--color-fondo);
     color: var(--color-texto);
     font-family: var(--font-sans);
     font-size: var(--text-cuerpo);
     line-height: var(--text-cuerpo--line-height);
+    letter-spacing: var(--text-cuerpo--letter-spacing);
     font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -345,13 +530,13 @@
     outline-offset: 2px;
   }
 
-  /* Un modal abierto congela el desplazamiento de la página de atrás. */
   html:has(dialog[open]) {
     overflow: hidden;
   }
 
   button,
   [role="button"],
+  a,
   label,
   summary,
   select {
@@ -359,15 +544,289 @@
   }
 }
 
-/* Sin transparencia: el velo y las capas pasan a ser sólidas. */
-@media (prefers-reduced-transparency: reduce) {
-  .material-traslucido {
-    backdrop-filter: none !important;
-    background: var(--color-superficie) !important;
+@layer components {
+  /* Vidrio ("Liquid Glass"): barras flotantes, hojas, menús, botones de barra.
+     Capas: tinte traslúcido + realce especular arriba (degradado) + desenfoque y
+     saturación de lo que pasa debajo (el tinte cambia con el contenido) + borde
+     especular fino + reborde inferior tenue + sombra suave en dos capas. */
+  .vidrio {
+    background:
+      linear-gradient(180deg, var(--vidrio-brillo) 0%, transparent 46%),
+      var(--color-vidrio);
+    -webkit-backdrop-filter: blur(18px) saturate(190%) brightness(1.04);
+    backdrop-filter: blur(18px) saturate(190%) brightness(1.04);
+    box-shadow:
+      inset 0 1px 0.5px 0 var(--vidrio-especular),
+      inset 0 -0.5px 1px 0 var(--vidrio-reborde),
+      inset 0 0 0 0.5px var(--color-vidrio-borde),
+      0 1px 2px rgb(0 0 0 / 0.05),
+      0 10px 32px -8px rgb(0 0 0 / 0.22);
+  }
+  .material-barra {
+    background: var(--color-material-barra);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+  .material-grueso {
+    background: var(--color-material-grueso);
+    -webkit-backdrop-filter: blur(30px) saturate(190%);
+    backdrop-filter: blur(30px) saturate(190%);
+  }
+  /* Velo detrás de hojas, alertas y menús: oscurece y desenfoca la pantalla de atrás.
+     Se anima solo su opacidad (el desenfoque aparece con ella, sin recalcular el radio). */
+  .velo-desenfocado {
+    background: var(--color-velo);
+    -webkit-backdrop-filter: blur(7px) saturate(120%);
+    backdrop-filter: blur(7px) saturate(120%);
+  }
+  /* Hoja: vidrio grueso (el contenido de atrás se adivina) con realce especular arriba. */
+  .material-hoja {
+    background: color-mix(in srgb, var(--color-fondo) 86%, transparent);
+    -webkit-backdrop-filter: blur(36px) saturate(180%);
+    backdrop-filter: blur(36px) saturate(180%);
+    box-shadow:
+      inset 0 1px 0.5px 0 var(--vidrio-especular),
+      inset 0 0 0 0.5px var(--color-vidrio-borde),
+      var(--shadow-modal);
+  }
+  dialog.con-velo[data-cerrando]::backdrop {
+    animation: fundir var(--duracion-rapida) ease-in reverse both;
+  }
+  dialog.con-velo::backdrop {
+    background: var(--color-velo);
+    -webkit-backdrop-filter: blur(7px) saturate(120%);
+    backdrop-filter: blur(7px) saturate(120%);
+  }
+  /* Efecto de borde de desplazamiento: desenfoque que se desvanece hacia el contenido. */
+  .borde-desplazamiento {
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    backdrop-filter: blur(14px) saturate(180%);
+    background: linear-gradient(to bottom, var(--color-material-barra) 0%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+  }
+  /* El desenfoque va en una capa detrás: así no enmascara los botones. */
+  .borde-pie {
+    position: sticky;
+    isolation: isolate;
+  }
+  .borde-pie::before {
+    content: "";
+    position: absolute;
+    inset: -1.5rem 0 0 0;
+    z-index: -1;
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    backdrop-filter: blur(14px) saturate(180%);
+    background: linear-gradient(to top, var(--color-fondo) 40%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to top, #000 60%, transparent 100%);
+    mask-image: linear-gradient(to top, #000 60%, transparent 100%);
+  }
+  /* Esquina continua (superelipse) donde el navegador la soporta; si no, redonda. */
+  .esquina-continua {
+    corner-shape: superellipse(1.6);
   }
 }
 
-/* Movimiento reducido: nada se desliza, gira ni parpadea. */
+/* Título grande que se colapsa, ligado al desplazamiento (Chromium: scroll-driven
+   animations). Sin soporte, Pantalla lo hace con IntersectionObserver. */
+@supports (animation-timeline: scroll()) {
+  .titulo-barra {
+    animation: titulo-barra-entra linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 44px 84px;
+  }
+  .borde-barra {
+    animation: borde-barra-entra linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0px 48px;
+  }
+  .titulo-grande-colapsable {
+    transform-origin: 0 100%;
+    animation: titulo-grande-sale linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0px 70px;
+  }
+}
+@keyframes titulo-barra-entra {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes borde-barra-entra {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes titulo-grande-sale {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* Transiciones de navegación (View Transitions API con tipos: Chromium 125+,
+   Safari 18.2+; sin soporte, navegación directa). Las barras de pestañas y la
+   lateral tienen nombre propio y se quedan quietas.
+   pestana: fundido breve · avanzar/volver: empuje lateral de iOS con paralaje ·
+   presentar/despedir: pantalla completa que sube y baja. */
+::view-transition-group(barra-pestanas),
+::view-transition-group(barra-lateral) {
+  animation-duration: 0s;
+}
+/* Al presentar o despedir una pantalla completa, las barras ceden y vuelven después. */
+html:active-view-transition-type(presentar)::view-transition-old(barra-pestanas),
+html:active-view-transition-type(presentar)::view-transition-old(barra-lateral) {
+  animation: 120ms ease-in both vt-fundir-sale;
+}
+html:active-view-transition-type(despedir)::view-transition-new(barra-pestanas),
+html:active-view-transition-type(despedir)::view-transition-new(barra-lateral) {
+  animation: 220ms ease-out 260ms both vt-fundir-entra;
+}
+html:active-view-transition-type(pestana)::view-transition-old(root) {
+  animation: 140ms ease-in both vt-fundir-sale;
+}
+html:active-view-transition-type(pestana)::view-transition-new(root) {
+  animation: 260ms var(--ease-salida) 40ms both vt-fundir-entra;
+}
+html:active-view-transition-type(avanzar)::view-transition-old(root) {
+  animation: var(--duracion-resorte) var(--ease-resorte) both vt-paralaje-izq;
+}
+html:active-view-transition-type(avanzar)::view-transition-new(root) {
+  animation: var(--duracion-resorte) var(--ease-resorte) both vt-entra-der;
+  box-shadow: -12px 0 32px rgb(0 0 0 / 0.14);
+}
+html:active-view-transition-type(volver)::view-transition-old(root) {
+  animation: var(--duracion-resorte) var(--ease-resorte) both vt-sale-der;
+  z-index: 2;
+  box-shadow: -12px 0 32px rgb(0 0 0 / 0.14);
+}
+html:active-view-transition-type(volver)::view-transition-new(root) {
+  animation: var(--duracion-resorte) var(--ease-resorte) both vt-paralaje-vuelve;
+}
+html:active-view-transition-type(presentar)::view-transition-new(root) {
+  animation: var(--duracion-resorte) var(--ease-resorte) both vt-sube;
+  z-index: 2;
+}
+html:active-view-transition-type(presentar)::view-transition-old(root) {
+  animation: var(--duracion-resorte) var(--ease-resorte) both vt-retrae;
+}
+html:active-view-transition-type(despedir)::view-transition-old(root) {
+  animation: var(--duracion-lenta) var(--ease-entrada) both vt-baja;
+  z-index: 2;
+}
+html:active-view-transition-type(despedir)::view-transition-new(root) {
+  animation: var(--duracion-resorte) var(--ease-resorte) both vt-reaparece;
+}
+@keyframes vt-fundir-sale {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-fundir-entra {
+  from {
+    opacity: 0;
+    transform: scale(0.992);
+  }
+}
+@keyframes vt-paralaje-izq {
+  to {
+    transform: translateX(-28%);
+    filter: brightness(0.92);
+  }
+}
+@keyframes vt-entra-der {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes vt-sale-der {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes vt-paralaje-vuelve {
+  from {
+    transform: translateX(-28%);
+    filter: brightness(0.92);
+  }
+}
+@keyframes vt-sube {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes vt-retrae {
+  to {
+    transform: scale(0.94);
+    opacity: 0.6;
+    filter: brightness(0.8);
+  }
+}
+@keyframes vt-baja {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes vt-reaparece {
+  from {
+    transform: scale(0.94);
+    opacity: 0.6;
+    filter: brightness(0.8);
+  }
+}
+
+/* Sin backdrop-filter (navegadores viejos): materiales casi sólidos. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .material-hoja {
+    background: var(--color-fondo);
+  }
+  .vidrio,
+  .material-barra,
+  .material-grueso {
+    background: var(--color-superficie-elevada);
+  }
+}
+
+/* Sin transparencia: materiales sólidos, velo más opaco y sin desenfoque. */
+@media (prefers-reduced-transparency: reduce) {
+  .vidrio,
+  .material-barra,
+  .material-grueso,
+  .material-traslucido,
+  .borde-desplazamiento,
+  .borde-pie::before {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: var(--color-superficie-elevada) !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+  .material-hoja {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: var(--color-fondo) !important;
+  }
+  .velo-desenfocado,
+  dialog.con-velo[data-cerrando]::backdrop {
+    animation: fundir var(--duracion-rapida) ease-in reverse both;
+  }
+  dialog.con-velo::backdrop {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: rgb(0 0 0 / 0.55) !important;
+  }
+}
+
+/* Movimiento reducido: nada se desliza, gira ni parpadea. Lo que se anima
+   desde JS lo apaga resorte.ts (prefiereMenosMovimiento). */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -378,5 +837,18 @@
     transition-duration: 0.01ms !important;
     transition-delay: 0ms !important;
     scroll-behavior: auto !important;
+  }
+  .titulo-barra,
+  .borde-barra,
+  .titulo-grande-colapsable {
+    animation: none !important;
+  }
+  [data-escena] {
+    scale: none !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

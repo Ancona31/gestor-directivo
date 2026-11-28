@@ -63,9 +63,9 @@ export function Selector({
           ))}
         </select>
         <Icono
-          nombre="chevron-abajo"
+          nombre="ordenar"
           tamano={18}
-          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-texto-secundario"
+          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-acento"
         />
       </div>
     </EnvolturaCampo>

@@ -27,10 +27,10 @@ export function Burbuja({ cantidad, maximo = 99, etiqueta, mostrarCero = false, 
   const burbuja = visible ? (
     <span
       className={clases(
-        "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-mini font-bold tabular-nums",
-        "ring-2 ring-superficie",
+        "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-leyenda-2 font-semibold tabular-nums leading-none",
+        "ring-2 ring-fondo",
         tono === "rojo" ? "bg-rojo text-sobre-rojo" : "bg-acento-solido text-sobre-acento",
-        children ? "pointer-events-none absolute -top-1.5 -right-1.5" : null,
+        children ? "pointer-events-none absolute -top-1 -right-1.5" : null,
         !children && className,
       )}
     >

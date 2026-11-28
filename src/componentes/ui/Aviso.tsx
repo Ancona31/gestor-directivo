@@ -5,10 +5,17 @@ import { Icono, type NombreIcono } from "./Icono";
 export type TonoAviso = "info" | "exito" | "atencion" | "error";
 
 const estilos: Record<TonoAviso, { caja: string; icono: NombreIcono; prefijo: string }> = {
-  info: { caja: "bg-acento-suave border-acento-borde text-acento", icono: "info", prefijo: "Información" },
-  exito: { caja: "bg-verde-suave border-verde-borde text-verde-texto", icono: "exito", prefijo: "Listo" },
-  atencion: { caja: "bg-amarillo-suave border-amarillo-borde text-amarillo-texto", icono: "atencion", prefijo: "Atención" },
-  error: { caja: "bg-rojo-suave border-rojo-borde text-rojo-texto", icono: "error", prefijo: "Error" },
+  info: { caja: "text-acento", icono: "info", prefijo: "Información" },
+  exito: { caja: "text-verde-texto", icono: "exito", prefijo: "Listo" },
+  atencion: { caja: "text-naranja-texto", icono: "atencion", prefijo: "Atención" },
+  error: { caja: "text-rojo-texto", icono: "error", prefijo: "Error" },
+};
+
+const fondos: Record<TonoAviso, string> = {
+  info: "bg-acento-suave",
+  exito: "bg-verde-suave",
+  atencion: "bg-naranja-suave",
+  error: "bg-rojo-suave",
 };
 
 export interface PropsAviso {
@@ -31,13 +38,19 @@ export function Aviso({ tono = "info", titulo, children, accion, anunciar, class
   return (
     <div
       role={anunciar === "urgente" ? "alert" : anunciar === "cortes" ? "status" : undefined}
-      className={clases("flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md border px-4 py-3", e.caja, className)}
+      className={clases(
+        "esquina-continua flex flex-wrap items-start gap-x-3 gap-y-2 rounded-grupo bg-superficie px-4 py-3.5",
+        e.caja,
+        className,
+      )}
     >
-      <Icono nombre={e.icono} tamano={22} className="mt-px" />
-      <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5 text-nota">
+      <span className={clases("flex size-8 shrink-0 items-center justify-center rounded-full", fondos[tono])}>
+        <Icono nombre={e.icono} tamano={19} grosor={2.2} />
+      </span>
+      <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5 pt-1">
         <span className="sr-only">{e.prefijo}: </span>
-        {titulo ? <p className="font-semibold">{titulo}</p> : null}
-        {children ? <div className="text-texto">{children}</div> : null}
+        {titulo ? <p className="text-encabezado text-texto">{titulo}</p> : null}
+        {children ? <div className="text-subencabezado text-texto-secundario">{children}</div> : null}
       </div>
       {accion ? <div className="shrink-0 self-center">{accion}</div> : null}
     </div>

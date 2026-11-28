@@ -112,14 +112,14 @@ export function Tabla<T>({
     }
   }
 
-  const celdaY = densidad === "compacta" ? "py-2" : "py-3";
+  const celdaY = densidad === "compacta" ? "py-2.5" : "py-3.5";
   const fija = (i: number) =>
     primeraColumnaFija && i === 0 ? "sticky left-0 z-[1] bg-inherit shadow-[1px_0_0_var(--color-borde)]" : "";
 
   return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-lg bg-superficie shadow-tarjeta">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-2">
-        <p className={clases("text-subtitulo text-texto", tituloOculto && "sr-only")} aria-hidden="true">
+    <div className="esquina-continua flex min-w-0 flex-col overflow-hidden rounded-grupo bg-superficie">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 pb-3">
+        <p className={clases("text-titulo-3 font-bold text-texto", tituloOculto && "sr-only")} aria-hidden="true">
           {titulo}
         </p>
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -131,13 +131,13 @@ export function Tabla<T>({
               aria-controls={idPanel}
               onClick={() => setPanelAbierto((a) => !a)}
               className={clases(
-                "inline-flex min-h-toque items-center gap-1.5 rounded-sm px-3 text-nota font-semibold text-acento",
-                "hover:bg-acento-suave active:bg-acento-suave",
+                "relative inline-flex h-9 items-center gap-1.5 rounded-full bg-relleno px-3.5 text-subencabezado font-semibold text-acento",
+                "transition-transform duration-(--duracion-instante) active:scale-[0.97] after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']",
               )}
             >
               <Icono nombre="columnas" tamano={18} />
               Columnas
-              {ocultas.length > 0 ? <span className="font-normal text-texto-secundario">({ocultas.length} ocultas)</span> : null}
+              {ocultas.length > 0 ? <span className="font-normal text-texto-secundario tabular-nums">· {ocultas.length}</span> : null}
               <Icono nombre={panelAbierto ? "chevron-arriba" : "chevron-abajo"} tamano={16} />
             </button>
           ) : null}
@@ -145,7 +145,7 @@ export function Tabla<T>({
       </div>
 
       {panelAbierto ? (
-        <fieldset id={idPanel} className="animate-aparecer border-t border-borde px-4 py-2">
+        <fieldset id={idPanel} className="animate-aparecer border-t border-separador px-5 py-2">
           <legend className="sr-only">Columnas visibles</legend>
           <div className="grid grid-cols-1 gap-x-6 min-[400px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {ocultables.map((c) => (
@@ -161,19 +161,19 @@ export function Tabla<T>({
       ) : null}
 
       <div
-        className="relative overflow-auto overscroll-x-contain border-t border-borde"
+        className="relative overflow-auto overscroll-x-contain"
         style={{ maxHeight: altoMaximo }}
         tabIndex={0}
         role="region"
         aria-label={`${titulo} (desplazable)`}
       >
-        <table className="w-full border-separate border-spacing-0 text-nota">
+        <table className="w-full border-separate border-spacing-0 text-subencabezado">
           <caption className="sr-only">
             {titulo}
             {orden ? `, ordenada por ${columnas.find((c) => c.clave === orden.clave)?.titulo ?? ""} ${orden.direccion === "asc" ? "ascendente" : "descendente"}` : ""}
           </caption>
           <thead>
-            <tr className="bg-superficie">
+            <tr>
               {visibles.map((c, i) => {
                 const ordenable = c.ordenable ?? Boolean(c.valor);
                 const activa = orden?.clave === c.clave;
@@ -183,10 +183,10 @@ export function Tabla<T>({
                     scope="col"
                     aria-sort={activa ? (orden.direccion === "asc" ? "ascending" : "descending") : undefined}
                     className={clases(
-                      "sticky top-0 z-[2] border-b border-borde bg-superficie/95 px-3 font-semibold whitespace-nowrap text-texto-secundario backdrop-blur-sm material-traslucido",
+                      "material-barra sticky top-0 z-[2] border-y border-separador px-4 text-pie font-semibold whitespace-nowrap text-texto-secundario first:pl-5 last:pr-5",
                       alineacion[c.alinear ?? "inicio"],
                       ordenable ? "py-0" : "py-3",
-                      fija(i),
+                      primeraColumnaFija && i === 0 && "left-0",
                       primeraColumnaFija && i === 0 && "z-[3]",
                       c.className,
                     )}
@@ -196,7 +196,7 @@ export function Tabla<T>({
                         type="button"
                         onClick={() => setOrden(siguienteOrden(orden, c.clave))}
                         className={clases(
-                          "-mx-2 inline-flex min-h-toque items-center gap-1 rounded-sm px-2 hover:text-texto",
+                          "-mx-2 inline-flex min-h-toque items-center gap-1 rounded-md px-2 transition-colors hover:text-texto",
                           activa && "text-texto",
                           c.alinear === "fin" && "flex-row-reverse",
                         )}
@@ -205,7 +205,7 @@ export function Tabla<T>({
                         <Icono
                           nombre={activa ? (orden.direccion === "asc" ? "chevron-arriba" : "chevron-abajo") : "ordenar"}
                           tamano={16}
-                          className={activa ? "text-acento" : "opacity-50"}
+                          className={activa ? "text-acento" : "opacity-40"}
                         />
                         <span className="sr-only">
                           {activa
@@ -233,16 +233,16 @@ export function Tabla<T>({
                   onClick={alElegirFila ? () => alElegirFila(fila) : undefined}
                   onKeyDown={alElegirFila ? (e) => teclaFila(e, fila) : undefined}
                   className={clases(
-                    "group bg-superficie",
+                    "group bg-superficie transition-colors duration-(--duracion-instante)",
                     alElegirFila &&
-                      "cursor-pointer hover:bg-superficie-hundida active:bg-superficie-presionada focus-visible:outline-offset-[-3px]",
+                      "cursor-pointer active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/50 focus-visible:outline-offset-[-3px]",
                   )}
                 >
                   {visibles.map((c, i) => (
                     <td
                       key={c.clave}
                       className={clases(
-                        "border-b border-borde px-3 align-middle whitespace-nowrap text-texto group-last:border-b-0",
+                        "border-b border-separador px-4 align-middle whitespace-nowrap text-texto first:pl-5 last:pr-5 group-last:border-b-0",
                         celdaY,
                         alineacion[c.alinear ?? "inicio"],
                         c.alinear === "fin" && "tabular-nums",
@@ -260,11 +260,11 @@ export function Tabla<T>({
         </table>
       </div>
       {ordenadas.length === 0 ? (
-        <div className="border-t border-borde px-3">
+        <div className="border-t border-separador px-3">
           {vacio ?? <p className="py-8 text-center text-nota text-texto-secundario">No hay registros.</p>}
         </div>
       ) : null}
-      <p className="border-t border-borde px-4 py-2 text-mini text-texto-secundario" aria-live="polite">
+      <p className="border-t border-separador px-5 py-2.5 text-pie text-texto-secundario tabular-nums" aria-live="polite">
         {ordenadas.length === 1 ? "1 registro" : `${ordenadas.length} registros`}
         {ocultas.length > 0 ? ` · ${ocultas.length} ${ocultas.length === 1 ? "columna oculta" : "columnas ocultas"}` : ""}
       </p>

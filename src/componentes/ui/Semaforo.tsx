@@ -10,53 +10,52 @@ export const textosSemaforo: Record<EstadoSemaforo, string> = {
 };
 
 const estilos: Record<EstadoSemaforo, { punto: string; suave: string }> = {
-  verde: { punto: "bg-verde text-sobre-verde", suave: "bg-verde-suave text-verde-texto border-verde-borde" },
-  amarillo: {
-    punto: "bg-amarillo text-sobre-amarillo",
-    suave: "bg-amarillo-suave text-amarillo-texto border-amarillo-borde",
-  },
-  rojo: { punto: "bg-rojo text-sobre-rojo", suave: "bg-rojo-suave text-rojo-texto border-rojo-borde" },
-  gris: { punto: "bg-gris text-sobre-gris", suave: "bg-gris-suave text-gris-texto border-gris-borde" },
+  verde: { punto: "bg-verde", suave: "bg-verde-suave text-verde-texto" },
+  amarillo: { punto: "bg-amarillo", suave: "bg-amarillo-suave text-amarillo-texto" },
+  rojo: { punto: "bg-rojo", suave: "bg-rojo-suave text-rojo-texto" },
+  gris: { punto: "bg-gris", suave: "bg-gris-suave text-gris-texto" },
 };
 
-/** Cada estado tiene su propia forma de ícono, para no depender del color. */
-function Simbolo({ estado }: { estado: EstadoSemaforo }) {
-  const comun = {
-    viewBox: "0 0 24 24",
+/**
+ * Símbolos rellenos al estilo SF Symbols. Cada estado tiene silueta propia
+ * (círculo, triángulo, octágono, círculo con raya) además del color.
+ */
+const rellenos: Record<EstadoSemaforo, string> = {
+  verde: "text-verde",
+  amarillo: "text-amarillo",
+  rojo: "text-rojo",
+  gris: "text-gris",
+};
+const glifos: Record<EstadoSemaforo, string> = {
+  verde: "text-sobre-verde",
+  amarillo: "text-sobre-amarillo",
+  rojo: "text-sobre-rojo",
+  gris: "text-sobre-gris",
+};
+
+export function SimboloSemaforo({ estado, className }: { estado: EstadoSemaforo; className?: string }) {
+  const trazo = {
     fill: "none",
     stroke: "currentColor",
-    strokeWidth: 3.2,
+    strokeWidth: 2.6,
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
-    "aria-hidden": true,
-    className: "size-[62%]",
   };
-  switch (estado) {
-    case "verde":
-      return (
-        <svg {...comun}>
-          <path d="M5 12.5 10 17.5 19 7" />
-        </svg>
-      );
-    case "amarillo":
-      return (
-        <svg {...comun}>
-          <path d="M12 5v8.5M12 19v.01" />
-        </svg>
-      );
-    case "rojo":
-      return (
-        <svg {...comun}>
-          <path d="m6.5 6.5 11 11M17.5 6.5l-11 11" />
-        </svg>
-      );
-    case "gris":
-      return (
-        <svg {...comun}>
-          <path d="M6 12h12" />
-        </svg>
-      );
-  }
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={clases("shrink-0", className)}>
+      <g className={rellenos[estado]} fill="currentColor">
+        {estado === "verde" || estado === "gris" ? <circle cx="12" cy="12" r="11" /> : null}
+        {estado === "amarillo" ? <path d="M10.2 2.6a2.1 2.1 0 0 1 3.6 0l9.4 16.6a2.1 2.1 0 0 1-1.8 3.1H2.6a2.1 2.1 0 0 1-1.8-3.1Z" /> : null}
+        {estado === "rojo" ? <path d="M7.6 1h8.8L23 7.6v8.8L16.4 23H7.6L1 16.4V7.6Z" /> : null}
+      </g>
+      <g className={glifos[estado]} {...trazo}>
+        {estado === "verde" ? <path d="m7 12.4 3.3 3.3L17 9" /> : null}
+        {estado === "amarillo" ? <path d="M12 9v5M12 18.2v.01" /> : null}
+        {estado === "rojo" ? <path d="m8.2 8.2 7.6 7.6M15.8 8.2l-7.6 7.6" /> : null}
+        {estado === "gris" ? <path d="M7.5 12h9" /> : null}
+      </g>
+    </svg>
+  );
 }
 
 export interface PropsSemaforo {
@@ -89,9 +88,9 @@ export function Semaforo({ estado, etiqueta, faltantes, forma = "pastilla", clas
         role="img"
         aria-label={`Semáforo: ${textoAccesible}`}
         title={textoAccesible}
-        className={clases("inline-flex size-6 shrink-0 items-center justify-center rounded-full", estilos[estado].punto, className)}
+        className={clases("inline-flex size-6 shrink-0", className)}
       >
-        <Simbolo estado={estado} />
+        <SimboloSemaforo estado={estado} className="size-full" />
       </span>
     );
   }
@@ -99,14 +98,12 @@ export function Semaforo({ estado, etiqueta, faltantes, forma = "pastilla", clas
   const pastilla = (
     <span
       className={clases(
-        "inline-flex min-h-7 items-center gap-1.5 rounded-full border py-0.5 pr-3 pl-1 text-nota font-semibold",
+        "inline-flex min-h-7 items-center gap-1.5 rounded-full py-1 pr-3 pl-1.5 text-pie font-semibold whitespace-nowrap",
         estilos[estado].suave,
         forma === "pastilla" && className,
       )}
     >
-      <span className={clases("inline-flex size-5 shrink-0 items-center justify-center rounded-full", estilos[estado].punto)}>
-        <Simbolo estado={estado} />
-      </span>
+      <SimboloSemaforo estado={estado} className="size-[18px]" />
       <span>
         <span className="sr-only">Semáforo: </span>
         {texto}
@@ -121,12 +118,12 @@ export function Semaforo({ estado, etiqueta, faltantes, forma = "pastilla", clas
     <div className={clases("flex flex-col items-start gap-2", className)}>
       {pastilla}
       {listaFaltantes ? (
-        <div className="text-nota text-texto">
-          <p className="font-semibold">Le falta:</p>
-          <ul className="mt-1 flex list-none flex-col gap-1 pl-0">
+        <div className="w-full text-subencabezado text-texto">
+          <p className="text-pie font-semibold text-texto-secundario uppercase">Le falta</p>
+          <ul className="mt-1.5 flex list-none flex-col pl-0">
             {listaFaltantes.map((f) => (
-              <li key={f} className="flex items-start gap-2">
-                <span aria-hidden="true" className={clases("mt-[0.45em] size-1.5 shrink-0 rounded-full", estilos[estado].punto)} />
+              <li key={f} className="flex items-center gap-2.5 border-b border-separador py-2 last:border-b-0">
+                <span aria-hidden="true" className={clases("size-2 shrink-0 rounded-full", estilos[estado].punto)} />
                 <span>{f}</span>
               </li>
             ))}
