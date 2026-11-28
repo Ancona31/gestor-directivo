@@ -1,0 +1,60 @@
+# Estado de la obra
+
+Actualizado: 28-nov-2026 (cierre de la primera jornada). Este archivo es el punto de reanudación del orquestador: léelo primero.
+
+## Modo de trabajo acordado con Ángel
+
+- El orquestador NO escribe código de producción: reparte a escritores Opus 5.5 por equipos, audita cada entrega (reproduce pruebas, mira capturas), devuelve correcciones en ciclo y solo entonces integra.
+- Despliegues de Vercel restringidos a `main` y `develop` (`vercel.json`). Ahorrar despliegues.
+- Maquetas de diseño para decidir: como artifacts interactivos en el chat, no como rutas de la app ni videos.
+- Antes de construir cada bloque: paso de estandarización con Ángel (especificación con origen de cada punto, pedida al chat de planeación) → `docs/especificacion/<bloque>.md`.
+
+## Fuentes de verdad (en este orden)
+
+1. `docs/especificacion/censo.md`
+2. `docs/decisiones/2026-11-28-censo.md`
+3. `docs/planes/plan-maestro.md` (Parte XI) y `docs/auditoria/`
+4. `docs/referencias/censo-impreso.md` (solo estética)
+
+## Rama `foundation`: integrado y en verde
+
+Lint, tipos, 229 pruebas, build, E2E, 3 verificadores y 16 baterías de base de datos (Postgres simple y Supabase local).
+
+- Andamiaje Next 16, CI, verificadores (migraciones, frontera, secretos), Playwright.
+- Migraciones 0001–0017: organización, configuración versionada (incluye camas censables), personal, acceso por enlace con sesión de dispositivo, RLS, catálogos CIE-10 y procedimientos, mensajería/outbox, auditoría con cadena de hashes, núcleo clínico (pacientes, estancias, estados con prealta, cirugías, incapacidades), ajustes del censo (NSS de 10 dígitos, agregado, vías de ingreso, médico tratante por rol, ausentismos mínimos), endurecimiento de privilegios, tarea de prealtas (pg_cron).
+- Worker de Telegram/correo (`worker/`), sin desplegar.
+- Supabase local con Docker; canje del enlace, elegir nombre, proxy de sesión.
+- Sistema de diseño v1, calendario y rejilla de quirófano, motor de PDF con plantillas de censo y hoja de programación quirúrgica.
+
+## Trabajo en curso al cierre (cada escritor empuja SOLO su rama y deja reporte)
+
+| Rama | Tarea | Reporte esperado |
+|---|---|---|
+| `f0-11-diseno` | Rediseño iOS con Liquid Glass + PWA instalable | `docs/estado/reportes/f0-11-diseno.md` |
+| `f0-pdf-plantillas` | Censo impreso: color de fábrica, membrete editable con logos, legibilidad tipo rejilla, color con significado | `docs/estado/reportes/f0-pdf-plantillas.md` |
+| `maquetas/interacciones` | Maqueta HTML de interacciones (variantes A/B/C) | `docs/maquetas/interacciones.REPORTE.md` |
+| `maquetas/censo` | Maqueta HTML del censo en pantalla (4 vistas) | `docs/maquetas/censo.REPORTE.md` |
+
+Al reanudar: `git fetch --all`, leer cada reporte, auditar (correr verificaciones, ver capturas), publicar las dos maquetas como artifacts para Ángel, devolver correcciones o integrar a `foundation`.
+
+## Siguiente
+
+1. Con las elecciones de Ángel sobre la maqueta de interacciones, fijar tokens en el sistema de diseño.
+2. PR `foundation` → `develop`: primer despliegue a Supabase de staging (probar secretos y token; riesgo conocido de IPv6 en `db push`; subir el límite de sesiones anónimas en el panel).
+3. Fase 1: equipos Censo y Jefatura (plantilla, turnos, conflictos), con `docs/especificacion/censo.md`.
+4. Estandarización del bloque quirúrgico y del administrativo antes de construirlos.
+
+## Pendientes de Ángel
+
+- Probar el censo impreso en la impresora real (legibilidad a 5 pt y margen de 7 mm).
+- Elegir variantes en la maqueta de interacciones.
+- Especificación detallada de los bloques quirúrgico y administrativo (prompt entregado).
+- Decisiones abiertas de la auditoría: E-01, E-02, E-14, E-16, E-18, E-19, E-21, E-22.
+- Insumos: layout de cartilla, catálogos/Exceles de contratos, manual de indicadores, usuarios de Telegram, dominio para correo.
+- Confirmar: pacientes en cama de otro servicio no suman a la ocupación; una sola incapacidad abierta por paciente y tipo; presión de la "actualización diaria".
+
+## Descartado (no retomar)
+
+- Propuestas de Claude Design del censo impreso (lienzo "Rediseño del censo").
+- Tinte lila de fila; columna "Plan del médico de base"; tabla de pacientes de otra sede.
+- Laboratorio de diseño dentro de la app y videos.
