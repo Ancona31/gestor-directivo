@@ -20,6 +20,51 @@ npm run dev            # http://localhost:3000
 | `npm run formato:verificar` | Prettier solo sobre lo que cambió tu rama. `npm run formato` lo aplica. |
 | `npm run verificar` | Los tres verificadores de abajo. |
 | `npm run bd:todo` | Base local: recrea, migra y corre `supabase/tests/*.sql` (si tocaste SQL). |
+| `npm run supabase:probar` | Las mismas pruebas SQL contra el Supabase local (ver abajo). |
+| `npm run tipos:bd:verificar` | Falla si `src/tipos/bd.ts` no coincide con las migraciones. |
+
+## Supabase local (Auth, PostgREST y base reales)
+
+`scripts/bd-local.sh` prueba las migraciones contra Postgres simple con un sustituto de `auth`.
+Para la app (sesiones anónimas, RPC, cookies) hace falta Supabase de verdad, en Docker:
+
+```bash
+npm run supabase:local     # levanta Postgres 17 + Auth + PostgREST, aplica migraciones y escribe .env.local
+npm run supabase:probar    # supabase/tests/ contra esa base
+npm run tipos:bd           # regenera src/tipos/bd.ts (esquemas public y app); súbelo con tu migración
+npm run dev                # la app ya lee .env.local
+npm run supabase:parar
+```
+
+- Usa la misma CLI que CI y staging (`supabase@3.4.0`, por `npx`). Configuración en
+  `supabase/config.toml`: sesiones anónimas encendidas, `app` expuesto en la API (ahí viven las
+  funciones del canje) y apagados Studio, Storage, Realtime, correo, funciones y analítica.
+- Puertos fijos: API `54321`, base `54322` (`postgres/postgres`). Dos escritores en la misma
+  máquina no pueden tenerlo levantado a la vez; usa `bd:todo` con `BD_LOCAL` para lo de SQL.
+- `supabase db reset` (`scripts/supabase-local.sh reiniciar`) recrea la base tras cambiar
+  migraciones. Las pruebas SQL terminan en `rollback`; las E2E dejan datos ficticios propios.
+- `.env.local` lleva las claves **de desarrollo** del stack local (las imprime
+  `supabase status`). Está ignorado por git; nunca lo subas, ni copies sus valores a
+  `.env.example`. Variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+  y `SUPABASE_SECRET_KEY` (esta solo la lee `src/lib/servidor/privilegiado/`).
+- Las E2E de acceso (`e2e/acceso.spec.ts`) necesitan este stack y una compilación hecha con
+  `.env.local` presente (`NEXT_PUBLIC_*` se incrustan al compilar). Sin él se saltan; en CI
+  son obligatorias. Solo corren contra `127.0.0.1`/`localhost`.
+- En el contenedor de los escritores, si `docker info` falla, arranca el demonio con `dockerd`
+  en segundo plano. Las imágenes vienen de `public.ecr.aws`; si responde "Data limit
+  exceeded", la CLI reintenta (y cae a `ghcr.io`) sola.
+
+### Diferencias con Postgres simple que ya se notaron
+
+- `postgres` **no** es superusuario en Supabase (sí tiene `bypassrls`, que las funciones
+  `security definer` necesitan). Por eso una prueba que hace `set role` a un rol creado en una
+  migración debe concederse antes `grant <rol> to current_user with set true` dentro de su
+  transacción (PG 16+ solo da `ADMIN` al creador).
+- `pgcrypto` vive en el esquema `extensions`, no en `public`: las funciones que lo usan llevan
+  `extensions` en su `search_path` (ver `app.crear_enlace`).
+- Privilegios por defecto: toda tabla, secuencia o función nueva en `public` se concede a `anon`,
+  `authenticated` y `service_role`. Cada migración debe revocar de forma explícita; la guarda
+  `999_guardas_globales.sql` lo comprueba. `service_role` conserva `delete` y `truncate`.
 
 ## Formato (Prettier)
 
@@ -103,7 +148,8 @@ Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:543
 - **verificar**: lint, tipos, pruebas, build.
 - **guardas**: secretos, frontera, migraciones (contra la rama destino del PR) y formato de los
   archivos cambiados (solo en PR).
-- **e2e**: instala Chromium, compila y corre Playwright; sube el reporte si falla.
+- **e2e**: instala Chromium, levanta Supabase local, corre las pruebas SQL contra él, comprueba
+  `src/tipos/bd.ts`, compila y corre Playwright; sube el reporte si falla.
 - **base-de-datos**: Postgres 16 de servicio y `scripts/bd-local.sh todo`.
 
 `.github/workflows/migraciones-staging.yml`: en push a `develop` que cambie
