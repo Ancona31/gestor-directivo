@@ -22,6 +22,12 @@
     "verificar": "npm run verificar:migraciones && npm run verificar:frontera && npm run verificar:secretos"
   },
   "dependencies": {
+    "@fullcalendar/core": "6.1.22",
+    "@fullcalendar/daygrid": "6.1.22",
+    "@fullcalendar/interaction": "6.1.22",
+    "@fullcalendar/list": "6.1.22",
+    "@fullcalendar/react": "6.1.22",
+    "@fullcalendar/timegrid": "6.1.22",
     "@react-pdf/renderer": "4.9.0",
     "bwip-js": "4.11.4",
     "next": "16.4.6",
