@@ -26,20 +26,24 @@ Lint, tipos, 229 pruebas, build, E2E, 3 verificadores y 16 baterías de base de 
 - Supabase local con Docker; canje del enlace, elegir nombre, proxy de sesión.
 - Sistema de diseño v1, calendario y rejilla de quirófano, motor de PDF con plantillas de censo y hoja de programación quirúrgica.
 
-## Trabajo en curso al cierre (cada escritor empuja SOLO su rama y deja reporte)
+## Trabajo en curso al cierre
 
-| Rama | Tarea | Reporte esperado |
+| Rama | Tarea | Estado |
 |---|---|---|
-| `f0-11-diseno` | Rediseño iOS con Liquid Glass + PWA instalable | `docs/estado/reportes/f0-11-diseno.md` |
-| `f0-pdf-plantillas` | Censo impreso: color de fábrica, membrete editable con logos, legibilidad tipo rejilla, color con significado | `docs/estado/reportes/f0-pdf-plantillas.md` |
-| `maquetas/interacciones` | Maqueta HTML de interacciones (variantes A/B/C) | `docs/maquetas/interacciones.REPORTE.md` |
-| `maquetas/censo` | Maqueta HTML del censo en pantalla (4 vistas) | `docs/maquetas/censo.REPORTE.md` |
+| `f0-11-diseno` | Rediseño iOS con Liquid Glass + PWA instalable | Integrado en `foundation` |
+| `f0-pdf-plantillas` | Censo impreso compacto, a color, membrete editable | Integrado en `foundation` |
+| `f0-11-diseno-v3` | Aplicar las 9 elecciones de diseño, marco de escritorio tipo macOS, paletas sobrias, censo denso de escritorio | En curso; reporte en `docs/estado/reportes/f0-11-diseno-v3.md`; falta auditar e integrar |
 
-Al reanudar: `git fetch --all`, leer cada reporte, auditar (correr verificaciones, ver capturas), publicar las dos maquetas como artifacts para Ángel, devolver correcciones o integrar a `foundation`.
+Maquetas (publicadas como artifacts y guardadas en `docs/maquetas/`):
+
+- Interacciones: https://claude.ai/artifact/UL4AgRXnEY9rib3FTwrnQn — Ángel ya eligió (ver `docs/decisiones/2026-11-28-diseno.md`).
+- Censo en pantalla: https://claude.ai/artifact/HYLbeEibDp7a9Avzn28fu9 — pendiente de la revisión de Ángel.
+
+Los escritores no pueden hacer `git push`: el orquestador integra sus ramas locales con `git merge --no-ff` y empuja `foundation`.
 
 ## Siguiente
 
-1. Con las elecciones de Ángel sobre la maqueta de interacciones, fijar tokens en el sistema de diseño.
+1. Auditar e integrar `f0-11-diseno-v3`; recoger correcciones de Ángel a la maqueta del censo.
 2. PR `foundation` → `develop`: primer despliegue a Supabase de staging (probar secretos y token; riesgo conocido de IPv6 en `db push`; subir el límite de sesiones anónimas en el panel).
 3. Fase 1: equipos Censo y Jefatura (plantilla, turnos, conflictos), con `docs/especificacion/censo.md`.
 4. Estandarización del bloque quirúrgico y del administrativo antes de construirlos.
@@ -47,7 +51,8 @@ Al reanudar: `git fetch --all`, leer cada reporte, auditar (correr verificacione
 ## Pendientes de Ángel
 
 - Probar el censo impreso en la impresora real (legibilidad a 5 pt y margen de 7 mm).
-- Elegir variantes en la maqueta de interacciones.
+- Revisar la maqueta del censo en pantalla (teléfono y escritorio).
+- Color del anticoagulante: rojo (como está) o morado.
 - Especificación detallada de los bloques quirúrgico y administrativo (prompt entregado).
 - Decisiones abiertas de la auditoría: E-01, E-02, E-14, E-16, E-18, E-19, E-21, E-22.
 - Insumos: layout de cartilla, catálogos/Exceles de contratos, manual de indicadores, usuarios de Telegram, dominio para correo.
