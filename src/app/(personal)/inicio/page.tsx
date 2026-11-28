@@ -3,8 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { clasesBoton, Esqueleto } from "@/componentes/ui";
-import { ambitoConNombre } from "@/lib/acceso/canje";
-import { exigirSesion } from "../sesion";
+import { exigirSesion } from "@/lib/datos/exigir-sesion";
 
 export const metadata: Metadata = { title: "Inicio · Gestor Directivo" };
 
@@ -20,11 +19,8 @@ export default function PaginaInicio() {
 }
 
 async function Saludo() {
-  const { cliente, sesion } = await exigirSesion();
-  if (!sesion.personal_declarado_id) {
-    if (ambitoConNombre(sesion.ambito)) redirect("/elige-nombre");
-    return <h1 className="text-titulo-grande text-texto">Hola</h1>;
-  }
+  const { cliente, sesion } = await exigirSesion({ conNombre: true });
+  if (!sesion.personal_declarado_id) redirect("/elige-nombre");
 
   const { data } = await cliente
     .from("personal_lista")

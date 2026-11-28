@@ -49,7 +49,18 @@ npm run supabase:parar
   y `SUPABASE_SECRET_KEY` (esta solo la lee `src/lib/servidor/privilegiado/`).
 - Las E2E de acceso (`e2e/acceso.spec.ts`) necesitan este stack y una compilación hecha con
   `.env.local` presente (`NEXT_PUBLIC_*` se incrustan al compilar). Sin él se saltan; en CI
-  son obligatorias. Solo corren contra `127.0.0.1`/`localhost`.
+  son obligatorias. Solo corren contra `127.0.0.1`/`localhost`. Leen la bitácora con `psql`
+  (el esquema `auditoria` no está en la API) y una de ellas espera ~2 minutos a que el token
+  venza: en local `jwt_expiry = 120` (en la nube, 3600), para que un refresco de sesión roto
+  se note aquí. Cambiar `config.toml` pide `npm run supabase:parar` y `supabase:local`.
+- Contexto del dispositivo en la bitácora: `src/lib/datos/servidor.ts` (y el proxy y el canje)
+  reenvían a Supabase `x-dispositivo-navegador` (user-agent de la petición original) y
+  `x-dispositivo-ip` (la IP que fija Vercel en `x-forwarded-for`); la bitácora las marca como
+  `contexto_origen = 'cabeceras_app'`. Nunca se reenvían las `x-dispositivo-*` que traiga la
+  petición, y el cliente del navegador las quita. **Son declarativas:** el user-agent lo
+  escribe el navegador y cualquiera con la clave pública y una sesión puede llamar a la API
+  directo con esas cabeceras; fuera de Vercel también se falsifica `x-forwarded-for`. La IP
+  fiable es la que el servidor guardó al canjear (`sesiones_dispositivo.ip`).
 - En el contenedor de los escritores, si `docker info` falla, arranca el demonio con `dockerd`
   en segundo plano. Las imágenes vienen de `public.ecr.aws`; si responde "Data limit
   exceeded", la CLI reintenta (y cae a `ghcr.io`) sola.
