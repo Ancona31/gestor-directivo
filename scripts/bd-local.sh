@@ -17,6 +17,12 @@ reiniciar() {
     echo "→ $(basename "$archivo")"
     sql -d "$BD" -f "$archivo"
   done
+  # Datos de referencia (catálogos), después de las migraciones.
+  for archivo in "$RAIZ"/supabase/seed/*.sql; do
+    [ -e "$archivo" ] || continue
+    echo "→ seed/$(basename "$archivo")"
+    sql -d "$BD" -f "$archivo"
+  done
 }
 
 probar() {
