@@ -1,5 +1,5 @@
--- Pruebas de catálogos clínicos y búsqueda tolerante. Requiere la semilla
--- supabase/seed/cie10_ortopedia.sql (scripts/bd-local.sh la carga).
+-- Pruebas de catálogos clínicos y búsqueda tolerante. Los diagnósticos vienen de la
+-- migración de datos 0008_semilla_cie10_ortopedia.sql.
 begin;
 
 create or replace function pg_temp.debe_fallar(consulta text, motivo text) returns void
@@ -173,6 +173,21 @@ begin
   assert (app.meta_tiempo_para(s, 'S82.5')).id is null, 'S82 no corre reloj';
   assert (app.meta_tiempo_para(s, null)).id is null;
   assert (app.meta_tiempo_para('00000000-0000-0000-0000-0000000000b2', 'S72.0')).id is null, 'otro servicio';
+  -- Una sola fuente: el umbral de fábrica ya no manda después de sembrar
+  update public.configuracion_servicio
+     set umbrales = jsonb_set(jsonb_set(umbrales, '{reloj_cadera_amarillo_h}', '12'),
+                              '{reloj_cadera_rojo_h}', '36')
+   where servicio_id = s;
+  m := app.meta_tiempo_para(s, 'S72.0');
+  assert m.horas_amarillo = 24 and m.horas_rojo = 48, 'cambiar el umbral no cambia la meta';
+  perform app.sembrar_catalogos_servicio(s);
+  m := app.meta_tiempo_para(s, 'S72.0');
+  assert m.horas_amarillo = 24 and m.horas_rojo = 48, 'volver a sembrar no pisa la meta';
+  -- Editar la meta sí cambia lo que devuelve
+  update public.metas_tiempo set horas_amarillo = 18, horas_rojo = 36
+   where servicio_id = s and nombre = 'Fractura de cadera';
+  m := app.meta_tiempo_para(s, 'S72.1');
+  assert m.horas_amarillo = 18 and m.horas_rojo = 36 and m.version = 2, 'la meta editada manda';
   update public.metas_tiempo set activo = false where servicio_id = s;
   assert (app.meta_tiempo_para(s, 'S72.0')).id is null, 'meta apagada';
 end $$;

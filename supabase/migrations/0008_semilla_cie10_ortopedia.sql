@@ -1,6 +1,7 @@
 -- Subconjunto de la CIE-10 (OMS/OPS, cuatro caracteres) para traumatología y ortopedia.
--- Datos de referencia, no de pacientes. Idempotente: se puede volver a aplicar.
--- Requiere la migración 0007_catalogos.sql. Los sinónimos son el habla del servicio
+-- Migración de datos: llega a cada ambiente con `supabase db push`. Son datos de
+-- referencia, no de pacientes. Idempotente (upsert por código): corregir una descripción
+-- o un sinónimo se hace con otra migración igual. Requiere 0007_catalogos.sql. Los sinónimos son el habla del servicio
 -- ("fx cadera", "Colles"); la búsqueda ya ignora acentos, mayúsculas y lateralidad.
 insert into public.cat_diagnosticos (cie10, descripcion, region_anatomica, sinonimos) values
 -- Columna cervical

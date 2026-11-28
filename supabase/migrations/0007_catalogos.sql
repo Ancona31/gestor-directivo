@@ -2,9 +2,7 @@
 -- elegidos con una búsqueda tolerante ("fx cadera" → S72.0), más los catálogos que
 -- alimentan los días de estancia esperados, el reloj de metas y las interconsultas.
 --
--- Los diagnósticos se cargan aparte, con supabase/seed/cie10_ortopedia.sql (upsert
--- idempotente). Localmente lo aplica scripts/bd-local.sh después de las migraciones;
--- en Supabase: psql "$URL_BD" -v ON_ERROR_STOP=1 -f supabase/seed/cie10_ortopedia.sql
+-- Los diagnósticos CIE-10 se cargan en la migración de datos 0008_semilla_cie10_ortopedia.sql.
 --
 -- RLS activo y forzado en todo; las políticas llegan con el acceso. Mientras tanto,
 -- el catálogo global de diagnósticos se lee solo vía app.buscar_diagnosticos.
@@ -319,6 +317,9 @@ set search_path = public, pg_temp as $$
 $$;
 
 -- ── Valores de fábrica de un servicio de ortopedia (idempotente) ───────────────
+-- Fuente de verdad de las horas del reloj: metas_tiempo. Las claves reloj_cadera_*_h de
+-- configuracion_servicio.umbrales son solo el valor de fábrica que esta función copia
+-- UNA vez al sembrar; cambiarlas después no toca la meta. El jefe edita la meta.
 create or replace function app.sembrar_catalogos_servicio(servicio uuid)
 returns jsonb language plpgsql
 set search_path = public, pg_temp as $$
