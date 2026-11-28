@@ -82,8 +82,10 @@ export function MarcoApp({ nombre, destinos, activo, pieLateral, children }: Pro
       </div>
 
       {/* Barra de pestañas (teléfono) */}
-      <nav aria-label="Secciones" style={{ viewTransitionName: "barra-pestanas" }} className="borde-pestanas fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
-        <ul role="list" className="vidrio vidrio-pestanas mx-auto flex h-[3.875rem] max-w-md list-none items-stretch rounded-full p-1 pl-1">
+      <nav aria-label="Secciones" className="borde-pestanas fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
+        {/* El nombre de transición va en el vidrio mismo: un ancestro con view-transition-name
+            es "raíz de fondo" y dejaría al backdrop-filter sin nada que desenfocar. */}
+        <ul role="list" style={{ viewTransitionName: "barra-pestanas" }} className="vidrio vidrio-pestanas mx-auto flex h-[3.875rem] max-w-md list-none items-stretch rounded-full p-1 pl-1">
           {destinos.map((d) => {
             const actual = d.href === activo;
             return (
