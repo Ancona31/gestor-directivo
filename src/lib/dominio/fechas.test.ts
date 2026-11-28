@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diasNaturales, fechaBitacora, fechaMerida } from "./fechas";
+import { diasNaturales, fechaBitacora, fechaHoraMerida, fechaMerida } from "./fechas";
 
 // 13:00 UTC = 07:00 en Mérida
 describe("fechas de Mérida", () => {
@@ -22,5 +22,10 @@ describe("fechas de Mérida", () => {
     const ingreso = new Date("2026-01-23T05:30:00Z"); // 22-ene 23:30 Mérida
     expect(diasNaturales(ingreso, new Date("2026-01-23T07:00:00Z"))).toBe(1);
     expect(diasNaturales(ingreso, ingreso)).toBe(0);
+  });
+
+  it("formatea fecha y hora legibles en Mérida", () => {
+    expect(fechaHoraMerida(new Date("2026-01-24T05:59:00Z"))).toBe("23/01/2026 23:59");
+    expect(fechaHoraMerida(new Date("2027-01-01T06:05:00Z"))).toBe("01/01/2027 00:05");
   });
 });

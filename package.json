@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "tipos": "tsc --noEmit",
+    "tipos": "next typegen && tsc --noEmit",
     "pruebas": "vitest run",
     "bd:reiniciar": "scripts/bd-local.sh reiniciar",
     "bd:probar": "scripts/bd-local.sh probar",
@@ -21,7 +21,10 @@
     "verificar": "npm run verificar:migraciones && npm run verificar:frontera && npm run verificar:secretos"
   },
   "dependencies": {
+    "@react-pdf/renderer": "4.9.0",
+    "bwip-js": "4.11.4",
     "next": "16.4.6",
+    "qrcode": "1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
@@ -29,6 +32,7 @@
     "@playwright/test": "1.63.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.7",
+    "@types/qrcode": "1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

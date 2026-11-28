@@ -60,7 +60,7 @@ const EXTENSIONES = new Set([
   ".env",
   ".svg",
 ]);
-const SALTAR = new Set(["node_modules", ".next", "dist", "build", "coverage"]);
+const SALTAR = new Set(["node_modules", ".next", ".claude", "dist", "build", "coverage"]);
 
 // URL con esquema (http, https, ws, wss, ftp, postgres…): captura el host.
 const RE_URL =

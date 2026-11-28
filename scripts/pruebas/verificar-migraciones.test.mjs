@@ -104,6 +104,26 @@ describe("revisarCambios", () => {
     expect(r.avisos).toHaveLength(1);
   });
 
+  it("hueco intencional 0006 y 0009–0010 por llegar: solo avisa", () => {
+    const actual = [
+      ...BASE,
+      "0004_acceso.sql",
+      "0005_funciones_app_y_rls_base.sql",
+      "0007_catalogos.sql",
+      "0008_semilla_cie10_ortopedia.sql",
+    ];
+    const estructura = revisarEstructura([...actual, "0011_incapacidades.sql"]);
+    expect(estructura.errores).toEqual([]);
+    expect(estructura.avisos[0]).toMatch(/0006, 0009, 0010\.$/);
+    // 0009 llega después y la base solo llega a 0008: pasa.
+    const r = revisarCambios({
+      cambios: [agregar("0009_cirugias_nucleo.sql")],
+      enBase: actual,
+      rama: "foundation",
+    });
+    expect(r.errores).toEqual([]);
+  });
+
   it("migración nueva numerada antes de la última fusionada: falla en cualquier rama", () => {
     const enBase = [...BASE, "0007_catalogos_cie.sql"];
     const r = revisarCambios({

@@ -87,6 +87,21 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s
           --health-timeout 5s --health-retries 10
+    # Las mismas que asumen scripts/bd-local.sh y supabase/tests/*.sh por defecto; explícitas
+    # para que un cambio en el servicio de arriba se note aquí.
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      BD_LOCAL: gestor_ci
     steps:
       - uses: actions/checkout@v4
+      # ubuntu-latest trae bash y el cliente de PostgreSQL; si una imagen futura no lo trae, se instala.
+      - name: Cliente psql
+        run: |
+          command -v psql >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+          psql --version
+          bash --version | head -1
+          pg_isready
       - run: scripts/bd-local.sh todo

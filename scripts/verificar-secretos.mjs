@@ -11,7 +11,7 @@
 import { readFileSync, statSync, existsSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { git, lineas } from "./lib/git.mjs";
+import { RE_EXCLUIDO, git, lineas } from "./lib/git.mjs";
 
 const decodificar = (b64url) => {
   try {
@@ -69,7 +69,7 @@ export function revisarRepo(raiz) {
     ),
   );
   const hallazgos = [];
-  for (const ruta of new Set(archivos)) {
+  for (const ruta of new Set(archivos.filter((a) => !RE_EXCLUIDO.test(a)))) {
     if (esArchivoEnvProhibido(ruta)) {
       hallazgos.push({
         archivo: ruta,

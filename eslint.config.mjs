@@ -9,7 +9,12 @@ import prettier from "eslint-config-prettier/flat";
  * y justifícalo en el PR. Ojo: en los globs, los corchetes de rutas dinámicas de Next se
  * escapan, p. ej. "src/app/(publico)/e/\\[token\\]/route.ts".
  */
-export const RUTAS_CON_ACCESO_PRIVILEGIADO = ["src/lib/servidor/**", "src/app/api/**"];
+export const RUTAS_CON_ACCESO_PRIVILEGIADO = [
+  "src/lib/servidor/**",
+  "src/app/api/**",
+  // Canje del enlace secreto por sesión de dispositivo (F0-06). Solo el route.ts, no las páginas.
+  "src/app/\\(publico\\)/e/\\[token\\]/route.ts",
+];
 
 // Cubre el alias (@/lib/servidor/privilegiado[/...]) y cualquier ruta relativa equivalente
 // (../servidor/privilegiado, ../../lib/servidor/privilegiado/acceso, etc.).
@@ -17,7 +22,7 @@ const PRIVILEGIADO = String.raw`(^|/)servidor/privilegiado(/|$)`;
 // Misma expresión para los selectores de esquery, que no admiten "/" dentro de /.../.
 const PRIVILEGIADO_SELECTOR = PRIVILEGIADO.replaceAll("/", String.raw`\x2F`);
 const MENSAJE =
-  "La clave de servicio de Supabase solo se usa desde src/lib/servidor/ o src/app/api/ (AUDITORIA §5.2).";
+  "La clave de servicio de Supabase solo se usa desde src/lib/servidor/, src/app/api/ o el canje src/app/(publico)/e/[token]/route.ts (AUDITORIA §5.2).";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -29,6 +34,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Copias de trabajo de otros escritores, dependencias y compilados en cualquier nivel.
+    ".claude/**",
+    "**/node_modules/**",
+    "**/.next/**",
     // Casos sembrados que las pruebas de scripts/ analizan a propósito.
     "scripts/pruebas/casos/**",
     "playwright-report/**",

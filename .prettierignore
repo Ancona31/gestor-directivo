@@ -5,3 +5,6 @@ supabase/.temp/
 # Prosa: se formatea a mano para no reescribir tablas largas ni la skill.
 docs/
 .claude/
+# Nunca entrar a copias de otros escritores ni a compilados anidados.
+**/node_modules/
+**/.next/

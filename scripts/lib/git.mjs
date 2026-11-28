@@ -35,6 +35,9 @@ export function ramaActual(cwd) {
   }
 }
 
+/** Copias de otros escritores, dependencias y compilados: ningún verificador entra ahí. */
+export const RE_EXCLUIDO = /(^|\/)(\.claude\/worktrees|node_modules|\.next)\//;
+
 /** Archivos agregados o modificados respecto a la base, más los cambios sin confirmar. */
 export function archivosCambiados(base, cwd) {
   const conjunto = new Set();
@@ -47,5 +50,5 @@ export function archivosCambiados(base, cwd) {
     conjunto.add(a),
   );
   lineas(git(["ls-files", "--others", "--exclude-standard"], cwd)).forEach((a) => conjunto.add(a));
-  return [...conjunto].sort();
+  return [...conjunto].filter((a) => !RE_EXCLUIDO.test(a)).sort();
 }

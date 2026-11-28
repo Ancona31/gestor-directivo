@@ -43,8 +43,28 @@ jobs:
       - name: Verificar estructura de migraciones
         run: node scripts/verificar-migraciones.mjs
 
-      - name: Enlazar el proyecto de staging
-        run: npx --yes "$SUPABASE_CLI" link --project-ref "$SUPABASE_PROJECT_REF"
+      # IPv6: los runners de GitHub solo tienen IPv4 y el host directo de la base de Supabase es
+      # IPv6 (salvo con el complemento IPv4). La CLI 3.4.0 lo resuelve así: `link` (sin
+      # --skip-pooler) pide a la API la configuración del pooler y la guarda en
+      # supabase/.temp/pooler-url; luego `db push --remote` (el proyecto ENLAZADO, sin ref) usa
+      # ese pooler cuando el host directo no responde. Ojo: `--remote=<ref>` o `--project-ref`
+      # en db push IGNORAN el archivo guardado y fallan con
+      #   DbConfigIpv6Error: "IPv6 is not supported on your current network"
+      # (comprobado localmente con la CLI 3.4.0 y un ref falso). Si aun así aparece ese error,
+      # el arreglo es guardar como secreto la URL del pooler de sesión (Dashboard → Connect →
+      # Session pooler, puerto 5432) y usar `db push --remote="$URL_POOLER"`, o activar el
+      # complemento IPv4 del proyecto.
+      - name: Enlazar el proyecto de staging (guarda la URL del pooler)
+        run: |
+          npx --yes "$SUPABASE_CLI" link --project-ref "$SUPABASE_PROJECT_REF"
+          # Sin imprimir su contenido: solo confirmar que quedó guardada.
+          if [ -s supabase/.temp/pooler-url ]; then
+            echo "URL del pooler guardada; db push podrá conectarse por IPv4."
+          else
+            echo "::warning::link no guardó supabase/.temp/pooler-url; db push puede fallar por IPv6 (ver comentario del paso)."
+          fi
+
+      # Siempre --remote sin valor (el proyecto enlazado), para que use el pooler guardado.
 
       - name: Simulación (dry-run)
         run: npx --yes "$SUPABASE_CLI" db push --remote --dry-run --yes

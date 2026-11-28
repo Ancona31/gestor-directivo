@@ -26,6 +26,12 @@ describe("regla: solo el servidor importa privilegiado/", () => {
     "src/lib/datos/cliente.ts",
     "src/lib/dominio/semaforo.ts",
     "e2e/humo.spec.ts",
+    // Junto al canje, solo route.ts está permitido.
+    "src/app/(publico)/e/[token]/page.tsx",
+    "src/app/(publico)/e/[token]/acciones.ts",
+    "src/app/(publico)/e/route.ts",
+    "src/app/(publico)/c/[token]/route.ts",
+    "src/app/(personal)/e/[token]/route.ts",
   ])("dispara en %s (estático, alias, relativo, reexport, import() y require)", async (ruta) => {
     const lista = await avisos(prohibido, ruta);
     expect(lista.map((m) => m.line)).toEqual([2, 3, 4, 5, 8, 9]);
@@ -36,6 +42,7 @@ describe("regla: solo el servidor importa privilegiado/", () => {
     "src/lib/servidor/sesion.ts",
     "src/app/api/salud/route.ts",
     "src/app/api/pdf/[id]/route.ts",
+    "src/app/(publico)/e/[token]/route.ts",
   ])("no dispara en la ruta permitida %s", async (ruta) => {
     expect(await avisos(prohibido, ruta)).toEqual([]);
   });
