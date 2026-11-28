@@ -748,8 +748,21 @@ const columnasDatos: ColumnaDatos<PacientePrueba>[] = [
   },
   { clave: "nss", titulo: "NSS", ancho: 124, copiable: true, valor: (p) => p.nss, numerica: true },
   { clave: "cama", titulo: "Cama", ancho: 64, valor: (p) => p.cama, numerica: true },
-  { clave: "edad", titulo: "Edad", ancho: 56, valor: (p) => p.edad, alinear: "fin", numerica: true },
-  { clave: "diagnostico", titulo: "Diagnóstico", ancho: 200, valor: (p) => p.diagnostico, secundaria: true },
+  {
+    clave: "edad",
+    titulo: "Edad",
+    ancho: 56,
+    valor: (p) => p.edad,
+    alinear: "fin",
+    numerica: true,
+  },
+  {
+    clave: "diagnostico",
+    titulo: "Diagnóstico",
+    ancho: 200,
+    valor: (p) => p.diagnostico,
+    secundaria: true,
+  },
 ];
 
 /** Piezas de escritorio: barra de herramientas de vidrio, tabla densa, popover y atajos. */
@@ -761,7 +774,10 @@ export function DemoEscritorio() {
   const ancla = useRef<HTMLButtonElement>(null);
   const mando = useTeclaMando();
   return (
-    <div data-ambiente="clinico" className="lienzo-ambiente esquina-continua flex flex-col gap-2 rounded-grupo p-2">
+    <div
+      data-ambiente="clinico"
+      className="lienzo-ambiente ambiente-local esquina-continua flex flex-col gap-2 rounded-grupo p-2"
+    >
       <BarraHerramientas
         titulo="Censo"
         subtitulo="6 pacientes ficticios"
@@ -776,7 +792,11 @@ export function DemoEscritorio() {
             >
               <Icono nombre="filtro" tamano={16} />
             </BotonHerramienta>
-            <BotonHerramienta etiqueta="Imprimir" atajo={`${mando}P`} onClick={() => setAviso("Impresión simulada.")}>
+            <BotonHerramienta
+              etiqueta="Imprimir"
+              atajo={`${mando}P`}
+              onClick={() => setAviso("Impresión simulada.")}
+            >
               <Icono nombre="imprimir" tamano={16} />
             </BotonHerramienta>
           </>
@@ -790,7 +810,16 @@ export function DemoEscritorio() {
           ]}
         />
       </BarraHerramientas>
-      <Popover abierto={popover} alCerrar={() => setPopover(false)} ancla={ancla} ancho={264} alinear="fin" velo="ninguno" aria-label="Filtros" className="rounded-[0.875rem] p-3">
+      <Popover
+        abierto={popover}
+        alCerrar={() => setPopover(false)}
+        ancla={ancla}
+        ancho={264}
+        alinear="fin"
+        velo="ninguno"
+        aria-label="Filtros"
+        className="rounded-[0.875rem] p-3"
+      >
         <p className="mb-2 text-leyenda font-semibold text-texto-secundario uppercase">Filtrar</p>
         <div className="flex flex-col gap-1">
           <Casilla etiqueta="Solo graves" />
@@ -813,7 +842,10 @@ export function DemoEscritorio() {
         etiquetaFila={(p) => p.nombre}
         altoMaximo="18rem"
       />
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-1 text-leyenda text-texto-secundario" aria-live="polite">
+      <p
+        className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-1 text-leyenda text-texto-secundario"
+        aria-live="polite"
+      >
         <span>{aviso ?? "Selecciona con la casilla; ⇧ clic para un rango."}</span>
         <span className="flex items-center gap-1">
           <kbd className="tecla">{mando}C</kbd> copia la selección separada por tabuladores

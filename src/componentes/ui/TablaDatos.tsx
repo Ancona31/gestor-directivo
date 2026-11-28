@@ -252,7 +252,9 @@ export function TablaDatos<T>({
 
   const altoFila = densidad === "compacta" ? "h-[2.125rem]" : "h-10";
   const estiloFija = (c: ColumnaDatos<T>) =>
-    izquierdas.has(c.clave) ? { left: izquierdas.get(c.clave), position: "sticky" as const } : undefined;
+    izquierdas.has(c.clave)
+      ? { left: izquierdas.get(c.clave), position: "sticky" as const }
+      : undefined;
 
   return (
     <div
@@ -299,13 +301,19 @@ export function TablaDatos<T>({
                 <th
                   key={c.clave}
                   scope="col"
-                  aria-sort={actual === "asc" ? "ascending" : actual === "desc" ? "descending" : undefined}
+                  aria-sort={
+                    actual === "asc" ? "ascending" : actual === "desc" ? "descending" : undefined
+                  }
                   style={estiloFija(c)}
                   className={clases(
                     "encabezado-vidrio top-0 border-b border-separador px-2.5 text-leyenda font-semibold whitespace-nowrap text-texto-secundario",
                     izquierdas.has(c.clave) ? "z-30" : "z-20",
                     c.clave === ultimaFija && "sombra-columna-fija",
-                    c.alinear === "fin" ? "text-right" : c.alinear === "centro" ? "text-center" : "text-left",
+                    c.alinear === "fin"
+                      ? "text-right"
+                      : c.alinear === "centro"
+                        ? "text-center"
+                        : "text-left",
                   )}
                 >
                   {ordenable ? (
@@ -320,7 +328,13 @@ export function TablaDatos<T>({
                     >
                       {c.titulo}
                       <Icono
-                        nombre={actual === "desc" ? "chevron-abajo" : actual === "asc" ? "chevron-arriba" : "ordenar"}
+                        nombre={
+                          actual === "desc"
+                            ? "chevron-abajo"
+                            : actual === "asc"
+                              ? "chevron-arriba"
+                              : "ordenar"
+                        }
                         tamano={11}
                         grosor={2.4}
                         className={actual ? "" : "opacity-40"}
@@ -389,7 +403,11 @@ export function TablaDatos<T>({
                           altoFila,
                           izquierdas.has(c.clave) && "z-10",
                           c.clave === ultimaFija && "sombra-columna-fija",
-                          c.alinear === "fin" ? "text-right" : c.alinear === "centro" ? "text-center" : "text-left",
+                          c.alinear === "fin"
+                            ? "text-right"
+                            : c.alinear === "centro"
+                              ? "text-center"
+                              : "text-left",
                           c.numerica && "tabular-nums",
                           c.secundaria && "text-texto-secundario",
                         )}

@@ -87,7 +87,9 @@ export function PantallaEmpujada({
       const W = ancho();
       c.style.transform = `translate3d(${((1 - p) * W).toFixed(2)}px, 0, 0)`;
       c.style.opacity = "";
-      if (escena) escena.style.transform = pc > 0.001 ? `translate3d(${(-p * W * 0.28).toFixed(2)}px, 0, 0)` : "";
+      if (escena)
+        escena.style.transform =
+          pc > 0.001 ? `translate3d(${(-p * W * 0.28).toFixed(2)}px, 0, 0)` : "";
     }));
 
   useLayoutEffect(() => {
@@ -147,8 +149,16 @@ export function PantallaEmpujada({
   } | null>(null);
   function alPresionar(e: EventoPuntero<HTMLDivElement>) {
     if (e.button > 0) return;
-    if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable='true']")) return;
-    gesto.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: obtener().x, tomado: false, muestras: [] };
+    if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable='true']"))
+      return;
+    gesto.current = {
+      id: e.pointerId,
+      x0: e.clientX,
+      y0: e.clientY,
+      p0: obtener().x,
+      tomado: false,
+      muestras: [],
+    };
   }
   function alMover(e: EventoPuntero<HTMLDivElement>) {
     const g = gesto.current;

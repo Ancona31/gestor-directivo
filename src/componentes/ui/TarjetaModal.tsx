@@ -145,9 +145,21 @@ export function TarjetaModal({
   function alPresionar(e: EventoPuntero<HTMLDivElement>) {
     if (e.button > 0) return;
     const objetivo = e.target as HTMLElement;
-    if (objetivo.closest("input, textarea, select, button, a, [contenteditable='true'], [data-sin-arrastre]")) return;
+    if (
+      objetivo.closest(
+        "input, textarea, select, button, a, [contenteditable='true'], [data-sin-arrastre]",
+      )
+    )
+      return;
     const r = obtener();
-    gesto.current = { id: e.pointerId, y0: e.clientY, x0: e.clientX, p0: r.x, tomado: false, muestras: [] };
+    gesto.current = {
+      id: e.pointerId,
+      y0: e.clientY,
+      x0: e.clientX,
+      p0: r.x,
+      tomado: false,
+      muestras: [],
+    };
   }
   function alMover(e: EventoPuntero<HTMLDivElement>) {
     const g = gesto.current;

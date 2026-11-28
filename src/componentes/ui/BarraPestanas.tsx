@@ -100,7 +100,14 @@ export function BarraPestanas({ destinos, activo }: PropsBarraPestanas) {
   function alPresionar(e: EventoPuntero<HTMLUListElement>) {
     if (e.button > 0) return;
     rp().ir(1, RESORTES.pestanasPresion);
-    gesto.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, i0: rx().x, tomado: false, muestras: [] };
+    gesto.current = {
+      id: e.pointerId,
+      x0: e.clientX,
+      y0: e.clientY,
+      i0: rx().x,
+      tomado: false,
+      muestras: [],
+    };
   }
   function alMover(e: EventoPuntero<HTMLUListElement>) {
     const g = gesto.current;
@@ -149,7 +156,10 @@ export function BarraPestanas({ destinos, activo }: PropsBarraPestanas) {
       <ul
         ref={barra}
         role="list"
-        style={{ viewTransitionName: "barra-pestanas", gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
+        style={{
+          viewTransitionName: "barra-pestanas",
+          gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
+        }}
         onPointerDown={alPresionar}
         onPointerMove={alMover}
         onPointerUp={alSoltar}
@@ -160,7 +170,10 @@ export function BarraPestanas({ destinos, activo }: PropsBarraPestanas) {
           ref={lente}
           role="presentation"
           aria-hidden="true"
-          style={{ width: `calc((100% - 8px) / ${n})`, transform: `translate3d(${indiceActivo * 100}%, 0, 0)` }}
+          style={{
+            width: `calc((100% - 8px) / ${n})`,
+            transform: `translate3d(${indiceActivo * 100}%, 0, 0)`,
+          }}
           className="absolute top-1 bottom-1 left-1 z-0 rounded-[1.75rem] bg-[color-mix(in_srgb,var(--vidrio-base)_30%,transparent)] shadow-[inset_0_1px_1px_var(--vidrio-borde-alto),inset_0_-1px_1px_var(--vidrio-borde-bajo),0_0_0_0.5px_var(--vidrio-canto)] will-change-transform"
         />
         {destinos.map((d, i) => {

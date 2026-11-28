@@ -79,9 +79,7 @@ export function MarcoApp({
         id="contenido"
         className={clases(
           "flex flex-1 flex-col pb-[calc(env(safe-area-inset-bottom)+6.5rem)] md:pb-8",
-          denso
-            ? "md:pb-2 md:pl-[15.5rem] lg:pl-[16.25rem]"
-            : "md:pl-[16rem] lg:pl-[18.5rem]",
+          denso ? "md:pb-2 md:pl-[15.5rem] lg:pl-[16.25rem]" : "md:pl-[16rem] lg:pl-[18.5rem]",
         )}
       >
         {children}

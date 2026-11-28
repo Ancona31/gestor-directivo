@@ -11,8 +11,20 @@ export const destinosMuestra: DestinoNavegacion[] = [
     seccion: "Servicio",
     color: "verde",
   },
-  { href: "/muestra/ajustes", etiqueta: "Ajustes", icono: "ajustes", seccion: "Jefatura", color: "gris" },
-  { href: "/muestra", etiqueta: "Galería", icono: "cuadricula", seccion: "Sistema de diseño", color: "indigo" },
+  {
+    href: "/muestra/ajustes",
+    etiqueta: "Ajustes",
+    icono: "ajustes",
+    seccion: "Jefatura",
+    color: "gris",
+  },
+  {
+    href: "/muestra",
+    etiqueta: "Galería",
+    icono: "cuadricula",
+    seccion: "Sistema de diseño",
+    color: "indigo",
+  },
 ];
 
 export const NOMBRE_APP = "Gestor Directivo";

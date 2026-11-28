@@ -123,7 +123,10 @@ export function Notificacion({
         e.preventDefault();
         const tragar = (ev: MouseEvent) => ev.stopPropagation();
         document.addEventListener("click", tragar, { capture: true, once: true });
-        window.setTimeout(() => document.removeEventListener("click", tragar, { capture: true }), 60);
+        window.setTimeout(
+          () => document.removeEventListener("click", tragar, { capture: true }),
+          60,
+        );
         const ultimas = g.muestras.slice(-4);
         const dt = (ultimas[ultimas.length - 1].t - ultimas[0].t) / 1000;
         const vy = dt > 0 ? (ultimas[ultimas.length - 1].valor - ultimas[0].valor) / dt : 0;
@@ -150,7 +153,9 @@ export function Notificacion({
         <Icono nombre={icono} tamano={20} grosor={2.2} />
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className="text-subencabezado font-semibold text-texto texto-sobre-vidrio">{titulo}</span>
+        <span className="text-subencabezado font-semibold text-texto texto-sobre-vidrio">
+          {titulo}
+        </span>
         {mensaje ? (
           <span className="text-subencabezado text-texto-secundario">{mensaje}</span>
         ) : null}

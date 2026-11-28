@@ -112,7 +112,10 @@ export function AlertaClinica({
       </span>
       {!quieta ? (
         <span
-          className={clases("alerta-pulso", tamano === "chico" ? "rounded-[10px]" : "rounded-[12px]")}
+          className={clases(
+            "alerta-pulso",
+            tamano === "chico" ? "rounded-[10px]" : "rounded-[12px]",
+          )}
         />
       ) : null}
     </span>

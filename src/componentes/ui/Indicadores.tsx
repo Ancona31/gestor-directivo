@@ -61,10 +61,7 @@ export function Indicador({
     >
       <Icono nombre={icono} tamano={14} grosor={2.4} />
       {latido ? (
-        <span
-          className="alerta-pulso"
-          style={{ ["--pulso-color" as string]: "currentColor" }}
-        />
+        <span className="alerta-pulso" style={{ ["--pulso-color" as string]: "currentColor" }} />
       ) : null}
     </span>
   );

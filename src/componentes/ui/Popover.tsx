@@ -75,7 +75,9 @@ export function Popover({
         const pc = Math.min(1, Math.max(0, p));
         m.style.visibility = p < 0.002 && r.destino === 0 ? "hidden" : "visible";
         m.style.opacity = String(pc);
-        m.style.transform = prefiereMenosMovimiento() ? "" : `scale(${(0.95 + 0.05 * p).toFixed(4)})`;
+        m.style.transform = prefiereMenosMovimiento()
+          ? ""
+          : `scale(${(0.95 + 0.05 * p).toFixed(4)})`;
         if (fondo.current) fondo.current.style.opacity = String(pc);
       });
     return resorte.current;

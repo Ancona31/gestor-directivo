@@ -70,12 +70,17 @@ export function Modal({
         </button>
       </header>
       {children ? (
-        <div data-desplazable className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-1">
+        <div
+          data-desplazable
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-1"
+        >
           {children}
         </div>
       ) : null}
       {acciones ? (
-        <div className="flex shrink-0 flex-col gap-2.5 px-4 pt-3.5 pb-4 [&>*]:w-full">{acciones}</div>
+        <div className="flex shrink-0 flex-col gap-2.5 px-4 pt-3.5 pb-4 [&>*]:w-full">
+          {acciones}
+        </div>
       ) : (
         <div className="h-4 shrink-0" />
       )}

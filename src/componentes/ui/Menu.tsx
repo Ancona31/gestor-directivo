@@ -60,7 +60,9 @@ export function Menu({
 
   function teclear(e: KeyboardEvent<HTMLDivElement>) {
     const items = Array.from(
-      e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])'),
+      e.currentTarget.querySelectorAll<HTMLElement>(
+        '[role="menuitem"]:not([aria-disabled="true"])',
+      ),
     );
     const i = items.indexOf(document.activeElement as HTMLElement);
     if (e.key === "ArrowDown") {
@@ -126,7 +128,9 @@ export function Menu({
           <p
             className={clases(
               "text-texto-secundario",
-              compacto ? "px-2.5 pt-1 pb-0.5 text-leyenda font-semibold" : "px-[1.125rem] pt-1.5 pb-1 text-pie",
+              compacto
+                ? "px-2.5 pt-1 pb-0.5 text-leyenda font-semibold"
+                : "px-[1.125rem] pt-1.5 pb-1 text-pie",
             )}
           >
             {titulo}
@@ -159,11 +163,15 @@ export function Menu({
               )}
             >
               <span className={compacto ? "w-3.5 shrink-0" : "w-4 shrink-0"}>
-                {o.marcada ? <Icono nombre="cheque" tamano={compacto ? 13 : 16} grosor={2.6} /> : null}
+                {o.marcada ? (
+                  <Icono nombre="cheque" tamano={compacto ? 13 : 16} grosor={2.6} />
+                ) : null}
               </span>
               <span className="min-w-0 flex-1">{o.etiqueta}</span>
               {atajos?.[o.etiqueta] ? (
-                <kbd className="font-sans text-leyenda tracking-wide opacity-60">{atajos[o.etiqueta]}</kbd>
+                <kbd className="font-sans text-leyenda tracking-wide opacity-60">
+                  {atajos[o.etiqueta]}
+                </kbd>
               ) : null}
               {o.icono ? <Icono nombre={o.icono} tamano={compacto ? 15 : 18} /> : null}
             </button>

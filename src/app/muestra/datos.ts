@@ -75,8 +75,35 @@ const faltas = [
   [],
   ["Valoración preoperatoria (VPO)"],
 ];
-const edades = [67, 34, 81, 52, 45, 29, 73, 58, 90, 41, 62, 77, 38, 55, 84, 47, 69, 31, 59, 72, 26, 88, 50, 64];
-const hbs = [11.2, 9.1, 8.0, null, 12.4, 13.0, 10.4, 14.1, 7.6, 12.0, 11.8, 9.6, 13.4, 12.9, 8.8, 13.7, 10.9, 14.6, 11.5, 9.9, 15.1, 7.9, 12.2, 10.1];
+const edades = [
+  67, 34, 81, 52, 45, 29, 73, 58, 90, 41, 62, 77, 38, 55, 84, 47, 69, 31, 59, 72, 26, 88, 50, 64,
+];
+const hbs = [
+  11.2,
+  9.1,
+  8.0,
+  null,
+  12.4,
+  13.0,
+  10.4,
+  14.1,
+  7.6,
+  12.0,
+  11.8,
+  9.6,
+  13.4,
+  12.9,
+  8.8,
+  13.7,
+  10.9,
+  14.6,
+  11.5,
+  9.9,
+  15.1,
+  7.9,
+  12.2,
+  10.1,
+];
 
 function dosDigitos(n: number) {
   return String(n).padStart(2, "0");
@@ -103,12 +130,18 @@ export const pacientesPrueba: PacientePrueba[] = edades.map((edad, i) => {
     medico: medicos[i % medicos.length],
     estado: estados[i % estados.length],
     hb: hbs[i],
-    laboratorioAlterado: i % 7 === 3 ? "Plaquetas 120 mil" : i % 9 === 4 ? "Glucosa 236" : undefined,
+    laboratorioAlterado:
+      i % 7 === 3 ? "Plaquetas 120 mil" : i % 9 === 4 ? "Glucosa 236" : undefined,
     pendientes: [0, 3, 2, 1, 0, 1, 2, 0, 4, 0, 1, 0, 2, 1, 3, 0, 0, 1, 2, 0, 0, 3, 1, 0][i],
-    valoraciones: edad > 45 ? (i % 3 === 0 ? "VPO ✓ · VPA ✓" : "VPO ✓ · VPA pendiente") : "No requiere",
+    valoraciones:
+      edad > 45 ? (i % 3 === 0 ? "VPO ✓ · VPA ✓" : "VPO ✓ · VPA pendiente") : "No requiere",
     semaforo,
     faltantes: faltas[i % faltas.length],
-    alergia: [0, 6, 4, 15].includes(i) ? (i === 4 ? "Sustancia ficticia Z" : "Sustancia ficticia X") : undefined,
+    alergia: [0, 6, 4, 15].includes(i)
+      ? i === 4
+        ? "Sustancia ficticia Z"
+        : "Sustancia ficticia X"
+      : undefined,
     anticoagulante: [2, 4, 19].includes(i) ? "Fármaco ficticio Y" : undefined,
     grave: semaforo === "rojo",
     cirugiaHoy: [0, 4, 6, 11, 17].includes(i),
