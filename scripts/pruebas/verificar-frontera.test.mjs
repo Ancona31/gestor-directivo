@@ -48,13 +48,23 @@ describe("revisarTexto", () => {
     expect(revisarTexto(t.join("\n"))).toEqual([]);
   });
 
+  it("en comentarios ignora hosts comunes pero no los institucionales", () => {
+    expect(revisarTexto('// descarta trucos como "api.telegram.org.otro.com"')).toEqual([]);
+    expect(revisarTexto("# ver https://pheds.imss.gob.mx")).toHaveLength(1);
+  });
+
+  it("toma un host sin punto como marcador de posición, salvo si es institucional", () => {
+    expect(revisarTexto("DATABASE_URL=postgres://U:C@HOST_DE_LA_BASE:5432/x")).toEqual([]);
+    expect(revisarTexto('fetch("http://pheds/captura")')).toHaveLength(1);
+  });
+
   it("marca un dominio institucional aunque no sea URL ni esté entre comillas", () => {
     expect(revisarTexto("// copiar de imss.gob.mx")[0].motivo).toMatch(/institucional/);
   });
 });
 
 describe("revisarRaiz con casos sembrados", () => {
-  it("verde: el caso limpio no tiene hallazgos (y su docs/ se ignora)", () => {
+  it("verde: el caso limpio no tiene hallazgos (docs/, pruebas, lockfile, comentarios y .env.example)", () => {
     expect(revisarRaiz(caso("limpio"))).toEqual([]);
   });
 

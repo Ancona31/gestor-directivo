@@ -4,6 +4,12 @@
 // fuera de la lista blanca, o cualquier dominio del IMSS o de PHEDS. No revisa docs/: ahí se
 // puede hablar de la frontera sin cruzarla.
 //
+// Tampoco revisa archivos de prueba (*.test.*, *.spec.*), que citan hosts prohibidos a propósito
+// para probar las listas blancas en tiempo de ejecución, ni los lockfiles (URLs del registro de
+// npm). En líneas de comentario solo se buscan dominios institucionales: un comentario no hace
+// peticiones, pero "copiar de imss.gob.mx" sigue prohibido. Un host sin punto (HOST, db) se toma
+// como marcador de posición, salvo que sea institucional.
+//
 // Uso: node scripts/verificar-frontera.mjs [--raiz DIR]   (revisa DIR/src y DIR/worker)
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
@@ -61,6 +67,9 @@ const EXTENSIONES = new Set([
   ".svg",
 ]);
 const SALTAR = new Set(["node_modules", ".next", ".claude", "dist", "build", "coverage"]);
+const ARCHIVOS_SALTADOS = new Set(["package-lock.json", "pnpm-lock.yaml", "yarn.lock"]);
+const RE_PRUEBA = /\.(test|spec)\.[cm]?[jt]sx?$/;
+const RE_COMENTARIO = /^\s*(\/\/|\/\*|\*|#|--)/;
 
 // URL con esquema (http, https, ws, wss, ftp, postgres…): captura el host.
 const RE_URL =
@@ -76,6 +85,7 @@ const RE_HOST_EN_TEXTO = new RegExp(
 export function hostPermitido(host) {
   const h = host.toLowerCase().replace(/\.$/, "");
   if (PROHIBIDO.test(h)) return false;
+  if (!h.includes(".") && !h.includes(":")) return true; // marcador de posición (HOST, db)
   return LISTA_BLANCA.some((p) =>
     p.startsWith(".") ? h === p.slice(1) || h.endsWith(p) : h === p,
   );
@@ -88,8 +98,10 @@ export function revisarTexto(texto) {
     const hosts = new Set();
     for (const m of linea.matchAll(RE_URL)) hosts.add(m[1]);
     for (const m of linea.matchAll(RE_HOST_EN_TEXTO)) hosts.add(m[1]);
+    const esComentario = RE_COMENTARIO.test(linea);
     for (const host of hosts) {
       if (hostPermitido(host)) continue;
+      if (esComentario && !PROHIBIDO.test(host)) continue;
       const motivo = PROHIBIDO.test(host)
         ? "dominio institucional (IMSS/PHEDS): integración prohibida"
         : "host fuera de la lista blanca";
@@ -113,7 +125,8 @@ export function revisarTexto(texto) {
 
 function* archivos(dir) {
   for (const entrada of readdirSync(dir, { withFileTypes: true })) {
-    if (SALTAR.has(entrada.name)) continue;
+    if (SALTAR.has(entrada.name) || ARCHIVOS_SALTADOS.has(entrada.name)) continue;
+    if (RE_PRUEBA.test(entrada.name)) continue;
     const ruta = join(dir, entrada.name);
     if (entrada.isDirectory()) yield* archivos(ruta);
     else if (EXTENSIONES.has(extname(entrada.name)) || entrada.name.startsWith(".env")) yield ruta;

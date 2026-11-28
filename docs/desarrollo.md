@@ -29,7 +29,9 @@ Configuración mínima en `.prettierrc.json` (ancho 100; lo demás, por defecto)
 `formato` y `formato:verificar` solo tocan los archivos que tu rama agregó o modificó respecto a
 `origin/develop` (o `BASE_REF`), más los cambios sin confirmar; así nadie reformatea el trabajo de
 otro escritor. Para el formateo global: `node scripts/formato.mjs --todo --escribir`, en un PR
-propio, cuando no haya ramas abiertas.
+propio, cuando no haya ramas abiertas. Hasta entonces el paso de formato del CI es informativo
+(`continue-on-error`), porque el código de F0 escrito antes de Prettier (`src/lib/pdf`,
+`src/lib/dominio`, `worker/`) aún no está formateado.
 
 ## Clave de servicio de Supabase
 
@@ -74,7 +76,9 @@ BASE_REF=origin/develop RAMA=feat/censo npm run verificar:migraciones
 
 **Frontera.** El código solo habla con Supabase, Telegram y Resend (más `localhost`, `www.w3.org`
 y dominios reservados de ejemplo). Cualquier otra URL o host entre comillas, y cualquier dominio
-del IMSS o de PHEDS, falla. `docs/` no se revisa. Un host nuevo legítimo se agrega a
+del IMSS o de PHEDS, falla. No revisa `docs/`, archivos `*.test.*`/`*.spec.*` (citan hosts
+prohibidos a propósito) ni lockfiles; en comentarios solo busca dominios institucionales, y un
+host sin punto (`HOST`, `db`) cuenta como marcador de posición. Un host nuevo legítimo se agrega a
 `LISTA_BLANCA` en `scripts/verificar-frontera.mjs` con su justificación en el PR.
 
 **Secretos.** Revisa lo versionado y lo nuevo no ignorado. Falla con `.env*` (salvo
