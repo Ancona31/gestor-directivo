@@ -177,7 +177,7 @@ export default function Muestra() {
                   </Boton>
                 }
               >
-                Sin conexión (simulado). Lo capturado sigue en el dispositivo.
+                Sin conexión (simulado). Vuelve a intentarlo cuando regrese la señal.
               </Aviso>
             </div>
           </Seccion>
