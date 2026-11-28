@@ -45,3 +45,16 @@ Las tres columnas anchas (diagnóstico, pendiente, labs) ocupan cerca del 60 % d
 - **Laboratorios más amplios** que los cuatro del semáforo: también creatinina, leucocitos, hematocrito, entre otros, siempre con su fecha.
 - **Pendientes recurrentes de ortopedia** que conviene ofrecer como opciones rápidas: donadores de sangre, curación, transfusión, envío a tercer nivel con fecha y folio, cultivos.
 - **Contadores del encabezado:** pacientes en urgencias, manejo conjunto y ocupación sobre camas totales.
+
+## Segunda referencia (bitácora de 2023): la que Ángel considera bien estructurada
+
+Es el modelo a seguir para el impreso. Solo se describe la forma.
+
+- **Se imprime y también se envía como archivo: va a color.** Debe seguir siendo legible en blanco y negro, pero el color es parte del diseño.
+- **Bloque de membrete** arriba con espacio para una o dos imágenes (logos) y campos rotulados: delegación u órgano, servicio, fecha de la bitácora ("25 de marzo al 26 de marzo de 2023"), unidad médica, directivo responsable y número de camas ocupadas por sede. Las etiquetas van en celdas de color oscuro con texto claro. Este bloque es el que debe ser editable (layout editable, imágenes).
+- **Encabezado de columnas** en banda de color oscuro (verde en el original) con texto claro.
+- **Columnas, en orden:** servicio/ubicación, cama, nombre, NSS, agregado, edad, ingreso, días de estancia, diagnóstico(s), médico, pendiente, labs, una columna angosta de marca ("X"), y **plan del médico de base** (plan quirúrgico: qué cirugía y con qué material).
+- **Anchos relativos:** diagnóstico ≈ 24 %, pendiente ≈ 16 %, nombre ≈ 12 %, plan ≈ 7 %, médico ≈ 6 %, el resto angostas.
+- **Color con significado:** fila completa resaltada en verde intenso = paciente para alta (probable alta / valorar alta); celda de pendiente en verde claro = ya tiene fecha quirúrgica ("se opera el…") o acción programada; laboratorio en negrita = valor de alarma (Hb baja).
+- **Secciones por ubicación dentro de la misma tabla:** pacientes en piso del servicio; pacientes a cargo en otros servicios (interconsulta / manejo conjunto, con la clave del servicio donde están); pacientes en urgencias aún sin cama (cama "URG"); urgencias pediátricas; y una segunda tabla con su propio encabezado para los pacientes de otra sede.
+- **Densidad:** más de 55 pacientes en el documento, con filas de 1 a 3 renglones; letra de 7 a 9 pt en el original antes de reducir.
