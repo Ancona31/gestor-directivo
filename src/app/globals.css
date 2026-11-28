@@ -1,21 +1,382 @@
+/*
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  Tokens de diseño — Gestor Directivo (F0-11)
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  Fuente única de color, forma, tipografía y movimiento. Todo lo de la
+ *  interfaz (src/componentes/ui, src/componentes/calendario, páginas) consume
+ *  estos nombres; no escribas colores en crudo en un componente.
+ *
+ *  Uso en Tailwind 4: cada token de @theme genera utilidades.
+ *    --color-fondo        → bg-fondo, text-fondo, border-fondo, ring-fondo…
+ *    --radius-md          → rounded-md
+ *    --shadow-tarjeta     → shadow-tarjeta
+ *    --spacing-toque      → h-toque, min-h-toque, w-toque, size-toque…
+ *    --text-titulo        → text-titulo (trae su interlineado y tracking)
+ *    --ease-salida        → ease-salida
+ *    --animate-aparecer   → animate-aparecer
+ *  En CSS suelto o estilos en línea: var(--color-fondo), etc.
+ *
+ *  COLOR (claro y oscuro cambian solos con prefers-color-scheme)
+ *    Lienzo y superficies
+ *      fondo                 lienzo de la página
+ *      superficie            tarjetas, tablas, modales
+ *      superficie-elevada    capas sobre superficie (menús, hoja inferior)
+ *      superficie-hundida    pozos: campos, filas alternas, rieles
+ *      superficie-presionada estado :hover/:active de cosas neutras
+ *    Texto
+ *      texto                 principal (AA sobre fondo y superficies)
+ *      texto-secundario      descripciones, etiquetas de apoyo (AA)
+ *      texto-terciario       marcas de agua, metadatos (AA sobre superficie)
+ *    Bordes
+ *      borde                 divisores sutiles (decorativo)
+ *      borde-control         contorno de campos y casillas (≥ 3:1)
+ *      foco                  anillo de foco visible
+ *    Acento (acción principal, enlaces, selección)
+ *      acento                texto/íconos de acento
+ *      acento-solido         fondo de botón primario
+ *      acento-solido-presionado
+ *      sobre-acento          texto encima de acento-solido
+ *      acento-suave          fondo tenue de selección / info
+ *    Semánticos (semáforos, avisos, insignias). Para cada X en
+ *    verde | amarillo | rojo | gris:
+ *      X                     relleno sólido (punto del semáforo, insignia fuerte)
+ *      sobre-X               texto encima del relleno sólido (AA)
+ *      X-suave               fondo tenue (aviso, fila marcada)
+ *      X-texto               texto/ícono sobre X-suave o superficie (AA)
+ *      X-borde               contorno sobre X-suave
+ *    Equivalencias de intención: info = acento · éxito = verde ·
+ *    atención = amarillo · error/peligro = rojo · sin datos = gris.
+ *    Otros
+ *      velo                  fondo detrás de un modal
+ *      clinica               rojo de AlertaClinica (alergias, anticoagulantes)
+ *
+ *  FORMA
+ *    radius:  sm 8px · md 12px · lg 16px · xl 22px (hoja inferior) · full
+ *    shadow:  sutil · tarjeta · flotante · modal
+ *    spacing: toque 44px (blanco táctil mínimo) · toque-grande 56px
+ *             (botones del embudo / pase de visita) · gutter 16px
+ *             (margen lateral en móvil). La escala numérica de Tailwind
+ *             (p-4 = 16px) sigue disponible.
+ *
+ *  TIPOGRAFÍA (fuente del sistema; tracking negativo al crecer)
+ *    font-sans                         system-ui y equivalentes
+ *    text-titulo-grande  28px / 1.15 / -0.022em / 700
+ *    text-titulo         22px / 1.2  / -0.018em / 650
+ *    text-subtitulo      17px / 1.3  / -0.01em  / 600
+ *    text-cuerpo         16px / 1.5  / 0
+ *    text-nota           14px / 1.45 / 0.003em
+ *    text-mini           12px / 1.35 / 0.01em
+ *    Los campos usan ≥16px para que iOS no haga zoom.
+ *
+ *  MOVIMIENTO (resortes críticamente amortiguados; nada rebota)
+ *    Duraciones (variables sueltas, úsalas con duration-(--duracion-x)):
+ *      --duracion-instante 100ms   presión de botón
+ *      --duracion-rapida   160ms   color, opacidad
+ *      --duracion-media    260ms   paso del embudo, aparición
+ *      --duracion-lenta    360ms   hoja inferior, modal
+ *    Curvas: ease-salida (entra y frena) · ease-entrada (acelera al irse) ·
+ *            ease-resorte (aprox. resorte amortiguación 1.0, respuesta 0.35)
+ *    Animaciones: animate-aparecer · animate-hoja-subir · animate-hoja-bajar ·
+ *                 animate-modal-aparecer · animate-modal-desaparecer ·
+ *                 animate-paso-adelante · animate-paso-atras ·
+ *                 animate-brillo (esqueleto) · animate-girar (cargando)
+ *    prefers-reduced-motion: reduce → se apagan TODAS las animaciones y
+ *    transiciones de movimiento (ver bloque al final). Usa `motion-safe:`
+ *    para transformaciones en :active/:hover.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
 @import "tailwindcss";
 
+@theme static {
+  /* ── Tipografía ── */
+  --font-sans:
+    system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --text-titulo-grande: 1.75rem;
+  --text-titulo-grande--line-height: 1.15;
+  --text-titulo-grande--letter-spacing: -0.022em;
+  --text-titulo-grande--font-weight: 700;
+  --text-titulo: 1.375rem;
+  --text-titulo--line-height: 1.2;
+  --text-titulo--letter-spacing: -0.018em;
+  --text-titulo--font-weight: 650;
+  --text-subtitulo: 1.0625rem;
+  --text-subtitulo--line-height: 1.3;
+  --text-subtitulo--letter-spacing: -0.01em;
+  --text-subtitulo--font-weight: 600;
+  --text-cuerpo: 1rem;
+  --text-cuerpo--line-height: 1.5;
+  --text-nota: 0.875rem;
+  --text-nota--line-height: 1.45;
+  --text-nota--letter-spacing: 0.003em;
+  --text-mini: 0.75rem;
+  --text-mini--line-height: 1.35;
+  --text-mini--letter-spacing: 0.01em;
+
+  /* ── Color (modo claro; el oscuro se redefine abajo) ── */
+  --color-fondo: #f2f2f7;
+  --color-superficie: #ffffff;
+  --color-superficie-elevada: #ffffff;
+  --color-superficie-hundida: #f2f2f7;
+  --color-superficie-presionada: #e5e5ea;
+
+  --color-texto: #1d1d1f;
+  --color-texto-secundario: #515156;
+  --color-texto-terciario: #6a6a70;
+
+  --color-borde: #dcdce1;
+  --color-borde-control: #8a8a8f;
+  --color-foco: #0066cc;
+
+  --color-acento: #0062c4;
+  --color-acento-solido: #0066cc;
+  --color-acento-solido-presionado: #0052a3;
+  --color-sobre-acento: #ffffff;
+  --color-acento-suave: #e6f0fb;
+  --color-acento-borde: #a9c9ee;
+
+  --color-verde: #1f7a3a;
+  --color-sobre-verde: #ffffff;
+  --color-verde-suave: #e4f4e8;
+  --color-verde-texto: #17602d;
+  --color-verde-borde: #9fd3ae;
+
+  --color-amarillo: #f2b200;
+  --color-sobre-amarillo: #1d1d1f;
+  --color-amarillo-suave: #fdf2d0;
+  --color-amarillo-texto: #6b4a00;
+  --color-amarillo-borde: #e9c766;
+
+  --color-rojo: #c62828;
+  --color-sobre-rojo: #ffffff;
+  --color-rojo-suave: #fde8e7;
+  --color-rojo-texto: #a31b1b;
+  --color-rojo-borde: #f0a9a4;
+
+  --color-gris: #636366;
+  --color-sobre-gris: #ffffff;
+  --color-gris-suave: #ececf0;
+  --color-gris-texto: #48484d;
+  --color-gris-borde: #c7c7cc;
+
+  --color-velo: rgb(0 0 0 / 0.4);
+  --color-clinica: #d70015;
+
+  /* ── Forma ── */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.375rem;
+
+  --shadow-sutil: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-tarjeta: 0 1px 2px rgb(0 0 0 / 0.05), 0 2px 8px rgb(0 0 0 / 0.05);
+  --shadow-flotante: 0 4px 12px rgb(0 0 0 / 0.08), 0 12px 32px rgb(0 0 0 / 0.1);
+  --shadow-modal: 0 8px 24px rgb(0 0 0 / 0.12), 0 24px 64px rgb(0 0 0 / 0.18);
+
+  --spacing-toque: 2.75rem;
+  --spacing-toque-grande: 3.5rem;
+  --spacing-gutter: 1rem;
+
+  /* ── Curvas ── */
+  --ease-salida: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-entrada: cubic-bezier(0.64, 0, 0.78, 0);
+  --ease-resorte: cubic-bezier(0.2, 0.9, 0.25, 1);
+
+  /* ── Animaciones ── */
+  --animate-aparecer: aparecer var(--duracion-media) var(--ease-salida) both;
+  --animate-hoja-subir: hoja-subir var(--duracion-lenta) var(--ease-resorte) both;
+  --animate-hoja-bajar: hoja-bajar var(--duracion-media) var(--ease-entrada) both;
+  --animate-modal-aparecer: modal-aparecer var(--duracion-media) var(--ease-resorte) both;
+  --animate-modal-desaparecer: modal-desaparecer var(--duracion-rapida) var(--ease-entrada) both;
+  --animate-paso-adelante: paso-adelante var(--duracion-media) var(--ease-salida) both;
+  --animate-paso-atras: paso-atras var(--duracion-media) var(--ease-salida) both;
+  --animate-brillo: brillo 1.6s linear infinite;
+  --animate-girar: girar 0.8s linear infinite;
+
+  @keyframes aparecer {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  @keyframes hoja-subir {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes hoja-bajar {
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes modal-aparecer {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes modal-desaparecer {
+    to {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes paso-adelante {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+  @keyframes paso-atras {
+    from {
+      opacity: 0;
+      transform: translateX(-24px);
+    }
+  }
+  @keyframes brillo {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+  @keyframes girar {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
 :root {
-  --fondo: #ffffff;
-  --texto: #1d1d1f;
+  color-scheme: light dark;
+  --duracion-instante: 100ms;
+  --duracion-rapida: 160ms;
+  --duracion-media: 260ms;
+  --duracion-lenta: 360ms;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --fondo: #000000;
-    --texto: #f5f5f7;
+    --color-fondo: #000000;
+    --color-superficie: #1c1c1e;
+    --color-superficie-elevada: #2c2c2e;
+    --color-superficie-hundida: #121214;
+    --color-superficie-presionada: #3a3a3c;
+
+    --color-texto: #f5f5f7;
+    --color-texto-secundario: #b4b4ba;
+    --color-texto-terciario: #98989f;
+
+    --color-borde: #38383a;
+    --color-borde-control: #78787e;
+    --color-foco: #4da3ff;
+
+    --color-acento: #4da3ff;
+    --color-acento-solido: #0a6fd6;
+    --color-acento-solido-presionado: #0a5cb3;
+    --color-sobre-acento: #ffffff;
+    --color-acento-suave: #0d2a4a;
+    --color-acento-borde: #1f4f86;
+
+    --color-verde: #1f7a3a;
+    --color-sobre-verde: #ffffff;
+    --color-verde-suave: #10301b;
+    --color-verde-texto: #6fe08e;
+    --color-verde-borde: #23613a;
+
+    --color-amarillo: #f2b200;
+    --color-sobre-amarillo: #1d1d1f;
+    --color-amarillo-suave: #352905;
+    --color-amarillo-texto: #ffd45c;
+    --color-amarillo-borde: #6b5410;
+
+    --color-rojo: #d83a34;
+    --color-sobre-rojo: #ffffff;
+    --color-rojo-suave: #3d1412;
+    --color-rojo-texto: #ff8f86;
+    --color-rojo-borde: #7a2723;
+
+    --color-gris: #636366;
+    --color-sobre-gris: #ffffff;
+    --color-gris-suave: #2c2c2e;
+    --color-gris-texto: #c7c7cc;
+    --color-gris-borde: #48484a;
+
+    --color-velo: rgb(0 0 0 / 0.6);
+    --color-clinica: #e5242f;
+
+    --shadow-sutil: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-tarjeta: 0 0 0 1px rgb(255 255 255 / 0.06), 0 2px 8px rgb(0 0 0 / 0.4);
+    --shadow-flotante: 0 0 0 1px rgb(255 255 255 / 0.08), 0 12px 32px rgb(0 0 0 / 0.5);
+    --shadow-modal: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 64px rgb(0 0 0 / 0.6);
   }
 }
 
-body {
-  background: var(--fondo);
-  color: var(--texto);
-  font-family:
-    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    sans-serif;
+@media (prefers-contrast: more) {
+  :root {
+    --color-borde: var(--color-borde-control);
+    --color-texto-secundario: var(--color-texto);
+    --color-texto-terciario: var(--color-texto);
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--color-fondo);
+    color: var(--color-texto);
+    font-family: var(--font-sans);
+    font-size: var(--text-cuerpo);
+    line-height: var(--text-cuerpo--line-height);
+    font-optical-sizing: auto;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-foco);
+    outline-offset: 2px;
+  }
+
+  /* Un modal abierto congela el desplazamiento de la página de atrás. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  button,
+  [role="button"],
+  label,
+  summary,
+  select {
+    touch-action: manipulation;
+  }
+}
+
+/* Sin transparencia: el velo y las capas pasan a ser sólidas. */
+@media (prefers-reduced-transparency: reduce) {
+  .material-traslucido {
+    backdrop-filter: none !important;
+    background: var(--color-superficie) !important;
+  }
+}
+
+/* Movimiento reducido: nada se desliza, gira ni parpadea. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
 }
