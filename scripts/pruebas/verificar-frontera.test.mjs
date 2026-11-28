@@ -1,7 +1,12 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { hostPermitido, revisarRaiz, revisarTexto } from "../verificar-frontera.mjs";
+import {
+  esLicenciaDeFuente,
+  hostPermitido,
+  revisarRaiz,
+  revisarTexto,
+} from "../verificar-frontera.mjs";
 
 const GUION = fileURLToPath(new URL("../verificar-frontera.mjs", import.meta.url));
 const caso = (nombre) => fileURLToPath(new URL(`./casos/frontera/${nombre}`, import.meta.url));
@@ -68,15 +73,29 @@ describe("revisarRaiz con casos sembrados", () => {
     expect(revisarRaiz(caso("limpio"))).toEqual([]);
   });
 
-  it("rojo: el caso sembrado tiene 5 hallazgos en src/ y worker/, ninguno en docs/", () => {
+  it("rojo: el caso sembrado tiene 8 hallazgos en src/ y worker/, ninguno en docs/", () => {
     const hallazgos = revisarRaiz(caso("sembrado"));
     expect(hallazgos.map((h) => `${h.archivo}:${h.linea}`).sort()).toEqual([
       "src/app/acciones.ts:2",
       "src/app/acciones.ts:3",
       "src/app/acciones.ts:4",
+      // La excepción de licencias es estrecha: ni una subcarpeta de fuentes/, ni código en
+      // fuentes/, ni un .txt fuera de fuentes/.
+      "src/lib/pdf/fuentes/otra/LICENCIA.txt:1",
+      "src/lib/pdf/fuentes/registrar.ts:1",
+      "src/lib/textos/nota.txt:1",
       "worker/salida.mjs:2",
       "worker/salida.mjs:3",
     ]);
+  });
+
+  it("la licencia de una tipografía (src/lib/pdf/fuentes/*.txt) no se revisa", () => {
+    expect(esLicenciaDeFuente("src/lib/pdf/fuentes/OFL.txt")).toBe(true);
+    expect(esLicenciaDeFuente("src/lib/pdf/fuentes/otra/LICENCIA.txt")).toBe(false);
+    expect(esLicenciaDeFuente("src/lib/pdf/fuentes/registrar.ts")).toBe(false);
+    expect(esLicenciaDeFuente("src/lib/textos/OFL.txt")).toBe(false);
+    expect(esLicenciaDeFuente("worker/fuentes/OFL.txt")).toBe(false);
+    // El caso limpio trae un OFL.txt con github.com y sigue sin hallazgos (prueba de arriba).
   });
 
   it("el guion sale con 0 y 1 respectivamente", () => {

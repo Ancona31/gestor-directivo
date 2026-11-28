@@ -123,7 +123,8 @@ begin
     ('mensajes_salientes', 'outbox técnico que mueve el worker; su contenido es reservado'),
     ('telegram_entrantes', 'ya es un registro de solo inserción de lo que llega al bot'),
     ('estancia_estados', 'historial que escribe solo el disparador desde estancias; la auditoría de estancias ya registra cada cambio de estado con su autoría'),
-    ('estancia_egresos_deshechos', 'evidencia inmutable de solo inserción escrita por app.fn_deshacer_egreso; el deshacer también queda en la auditoría de estancias');
+    ('estancia_egresos_deshechos', 'evidencia inmutable de solo inserción escrita por app.fn_deshacer_egreso; el deshacer también queda en la auditoría de estancias'),
+    ('rol_tratante', 'puntero técnico del rol que mueve app.asignar_medico_rol; cada asignación queda en la auditoría de estancias (medico_tratante_id)');
 
   select string_agg(c.relname, ', ' order by c.relname) into culpables
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -227,7 +228,20 @@ begin
     ('app.dias_estancia(public.estancias)', '{authenticated}'),
     ('app.dias_estancia(uuid)', '{authenticated}'),
     ('app.exigir_captura()', '{authenticated}'),
-    ('app.fn_ingresar_paciente(uuid, text, public.origen_estancia, text, text, text, public.sexo_paciente, date, integer, text, timestamptz, text, text, text[], text[], boolean, text, text, boolean, text, boolean, text)', '{authenticated}'),
+    ('app.fn_ingresar_paciente(uuid, text, public.via_ingreso, text, text, text, text, text, text, text, public.sexo_paciente, date, integer, timestamptz, text[], text, text[], boolean, boolean, text, text, text, text[], boolean, text, boolean, timestamptz, text, uuid, boolean)', '{authenticated}'),
+    ('app.fn_reasignar_medico_tratante(uuid, uuid)', '{authenticated}'),
+    ('app.digito_verificador_nss(text)', '{authenticated,service_role}'),
+    ('app.nss_canonico(text)', '{authenticated,service_role}'),
+    ('app.nss_completo(text)', '{authenticated,service_role}'),
+    ('app.normalizar_agregado(text)', '{authenticated,service_role}'),
+    ('app.agregado_valido(text)', '{authenticated,service_role}'),
+    ('app.agregado_sexo(text)', '{authenticated,service_role}'),
+    ('app.agregado_anio(text)', '{authenticated,service_role}'),
+    ('app.avanzar_prealtas()', '{service_role}'),
+    ('app.ocupacion_servicio(uuid)', '{authenticated,service_role}'),
+    ('app.personal_ausente(uuid, date)', '{}'),
+    ('app.asignar_medico_rol(uuid, date)', '{}'),
+    ('app.medico_tratante_valido(uuid, uuid)', '{}'),
     ('app.fn_egresar(uuid, public.tipo_egreso)', '{authenticated}'),
     ('app.fn_deshacer_egreso(uuid, text)', '{authenticated}'),
     ('app.crear_enlace(uuid, public.ambito_acceso)', '{service_role}'),
