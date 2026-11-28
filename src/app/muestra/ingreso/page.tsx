@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 /** Asistente de pantalla completa: se presenta sin barras de navegación, como en iOS. */
 export default function PaginaIngreso() {
   return (
-    <main className="flex min-h-dvh flex-col bg-fondo px-4 sm:px-6">
+    <main data-ambiente="clinico" className="lienzo-ambiente flex min-h-dvh flex-col px-4 sm:px-6">
       <Ingreso />
     </main>
   );

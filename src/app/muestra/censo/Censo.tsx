@@ -1,72 +1,136 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alerta,
   AlertaClinica,
   Avatar,
   Aviso,
-  Boton,
-  ControlSegmentado,
   BarraBusqueda,
+  BarraHerramientas,
+  Boton,
+  BotonHerramienta,
+  Burbuja,
+  ControlSegmentado,
+  EnlaceTransicion,
   EstadoVacio,
   FilaLista,
-  EnlaceTransicion,
-  Hoja,
   Icono,
+  Indicador,
+  Inspector,
   Lista,
   Menu,
+  Modal,
+  Notificacion,
   Pantalla,
+  PantallaEmpujada,
+  RelojFractura,
   Semaforo,
-  Tabla,
-  type ColumnaTabla,
+  TablaDatos,
+  copiarTexto,
+  useTeclaMando,
+  type ColumnaDatos,
 } from "@/componentes/ui";
-import { pacientesPrueba, type PacientePrueba } from "../datos";
+import {
+  ENCABEZADO_COPIA,
+  pacientesPrueba,
+  textoCopiaPaciente,
+  type PacientePrueba,
+} from "../datos";
 
-type Filtro = "todos" | "operar" | "graves";
-type Orden = "cama" | "dias" | "semaforo";
-const pesoSemaforo = { rojo: 0, amarillo: 1, gris: 2, verde: 3 } as const;
+type Filtro = "todos" | "operar" | "graves" | "alta";
+const ANCHO_INSPECTOR = 384;
 
-function Alertas({ p, tamano = "chico" }: { p: PacientePrueba; tamano?: "chico" | "normal" }) {
+function Alertas({ p, quieta = false }: { p: PacientePrueba; quieta?: boolean }) {
   if (!p.alergia && !p.anticoagulante) return null;
   return (
-    <span className="inline-flex shrink-0 gap-1.5 align-middle">
-      {p.alergia ? <AlertaClinica tipo="alergia" detalle={p.alergia} tamano={tamano} /> : null}
+    <span className="inline-flex shrink-0 gap-2 px-1 align-middle">
+      {p.alergia ? (
+        <AlertaClinica tipo="alergia" detalle={p.alergia} tamano="chico" quieta={quieta} />
+      ) : null}
       {p.anticoagulante ? (
-        <AlertaClinica tipo="anticoagulante" detalle={p.anticoagulante} tamano={tamano} />
+        <AlertaClinica tipo="anticoagulante" detalle={p.anticoagulante} tamano="chico" quieta={quieta} />
       ) : null}
     </span>
   );
 }
 
-const columnas: ColumnaTabla<PacientePrueba>[] = [
+/** Columnas de la tabla densa (§11 de la especificación del censo). */
+const columnas: ColumnaDatos<PacientePrueba>[] = [
+  { clave: "numero", titulo: "#", ancho: 40, valor: (p) => p.numero, numerica: true, fija: true, secundaria: true },
   {
     clave: "nombre",
-    titulo: "Paciente",
+    titulo: "Nombre",
+    ancho: 236,
+    fija: true,
+    copiable: true,
     valor: (p) => p.nombre,
-    ocultable: false,
+    texto: (p) => p.nombre,
     celda: (p) => (
-      <span className="flex items-center gap-3">
-        <Avatar texto={p.numero} semilla={p.id} tamano="chico" />
+      <span className="flex items-center gap-2">
         <span className="font-semibold">{p.nombre}</span>
-        <Alertas p={p} />
+        <Alertas p={p} quieta />
+        {p.envioTercerNivel ? (
+          <Indicador icono="enviar" tono="indigo" texto={`Envío a tercer nivel · ${p.envioTercerNivel}`} soloIcono />
+        ) : null}
       </span>
     ),
   },
-  { clave: "cama", titulo: "Cama", valor: (p) => p.cama, className: "tabular-nums" },
+  { clave: "nss", titulo: "NSS", ancho: 132, fija: true, copiable: true, valor: (p) => p.nss, numerica: true },
+  { clave: "agregado", titulo: "Agregado", ancho: 92, valor: (p) => p.agregado, numerica: true },
   {
-    clave: "semaforo",
-    titulo: "Operable",
-    valor: (p) => pesoSemaforo[p.semaforo],
-    celda: (p) => <Semaforo estado={p.semaforo} faltantes={p.faltantes} />,
+    clave: "cama",
+    titulo: "Cama",
+    ancho: 74,
+    valor: (p) => p.cama,
+    numerica: true,
+    celda: (p) =>
+      p.cama ?? (
+        <Indicador icono="cama" tono="naranja" texto="Cama en espera de asignación" soloIcono punteado />
+      ),
   },
-  { clave: "edad", titulo: "Edad", valor: (p) => p.edad, alinear: "fin" },
-  { clave: "dias", titulo: "Días", valor: (p) => p.dias, alinear: "fin" },
+  { clave: "edad", titulo: "Edad", ancho: 54, valor: (p) => p.edad, alinear: "fin", numerica: true },
+  { clave: "sexo", titulo: "Gén.", ancho: 46, valor: (p) => p.sexo, alinear: "centro" },
+  { clave: "ingreso", titulo: "Ingreso", ancho: 66, valor: (p) => p.ingreso, numerica: true, secundaria: true },
+  {
+    clave: "dias",
+    titulo: "Días",
+    ancho: 54,
+    valor: (p) => p.dias,
+    alinear: "fin",
+    numerica: true,
+    celda: (p) => (
+      <span className={p.dias > 7 ? "rounded-[5px] bg-naranja-suave px-1.5 py-0.5 font-semibold text-naranja-texto" : ""}>
+        {p.dias}
+      </span>
+    ),
+  },
+  { clave: "diagnostico", titulo: "Diagnóstico", ancho: 196, valor: (p) => p.diagnostico },
+  { clave: "medico", titulo: "Médico tratante", ancho: 150, valor: (p) => p.medico, secundaria: true },
+  {
+    clave: "estado",
+    titulo: "Estado",
+    ancho: 166,
+    valor: (p) => p.estado,
+    celda: (p) => {
+      const largo =
+        (p.estado === "Listo para alta" && (p.diasEnEstado ?? 0) > 1) ||
+        (p.estado === "En evolución" && (p.diasEnEstado ?? 0) > 3);
+      return (
+        <span className="inline-flex items-center gap-1.5">
+          <Semaforo estado={p.semaforo} forma="punto" faltantes={p.faltantes} className="size-4!" />
+          <span className={largo ? "font-semibold text-naranja-texto" : ""}>{p.estado}</span>
+        </span>
+      );
+    },
+  },
   {
     clave: "hb",
-    titulo: "Hb g/dL",
+    titulo: "Hb",
+    ancho: 58,
     valor: (p) => p.hb,
     alinear: "fin",
+    numerica: true,
     celda: (p) =>
       p.hb === null ? (
         <span className="text-texto-secundario">—</span>
@@ -75,265 +139,385 @@ const columnas: ColumnaTabla<PacientePrueba>[] = [
       ),
   },
   {
-    clave: "diagnostico",
-    titulo: "Diagnóstico",
-    valor: (p) => p.diagnostico,
-    className: "text-texto-secundario",
+    clave: "labs",
+    titulo: "Laboratorios",
+    ancho: 132,
+    valor: (p) => p.laboratorioAlterado ?? "",
+    celda: (p) =>
+      p.laboratorioAlterado ? (
+        <span className="font-semibold text-rojo-texto">{p.laboratorioAlterado}</span>
+      ) : (
+        <span className="text-texto-secundario">En rango</span>
+      ),
   },
+  {
+    clave: "pendientes",
+    titulo: "Pend.",
+    ancho: 56,
+    valor: (p) => p.pendientes,
+    alinear: "centro",
+    celda: (p) =>
+      p.pendientes > 0 ? (
+        <span className="inline-flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-rojo px-1 text-leyenda-2 font-bold text-sobre-rojo tabular-nums">
+          {p.pendientes}
+        </span>
+      ) : (
+        <span className="text-texto-secundario">—</span>
+      ),
+  },
+  { clave: "valoraciones", titulo: "Valoraciones", ancho: 160, valor: (p) => p.valoraciones, secundaria: true },
 ];
 
 export function Censo() {
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("todos");
-  const [orden, setOrden] = useState<Orden>("cama");
-  const [elegido, setElegido] = useState<PacientePrueba | null>(null);
-  const [abierta, setAbierta] = useState(false);
-  const [confirmarAlta, setConfirmarAlta] = useState(false);
+  const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
+  const [activa, setActiva] = useState<string | null>(null);
+  const [ocultas, setOcultas] = useState<string[]>(["ingreso", "valoraciones"]);
+  const [densidad, setDensidad] = useState<"compacta" | "comoda">("compacta");
   const [aviso, setAviso] = useState<string | null>(null);
+  const [confirmarAlta, setConfirmarAlta] = useState(false);
+  const [nota, setNota] = useState(false);
+  const buscador = useRef<HTMLInputElement>(null);
+  const mando = useTeclaMando();
 
   const visibles = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    const lista = pacientesPrueba.filter((p) => {
+    return pacientesPrueba.filter((p) => {
       if (filtro === "operar" && !p.cirugiaHoy) return false;
       if (filtro === "graves" && !p.grave) return false;
-      return !q || `${p.nombre} ${p.cama} ${p.diagnostico}`.toLowerCase().includes(q);
+      if (filtro === "alta" && p.estado !== "Listo para alta" && p.estado !== "Alta demorada") return false;
+      return !q || `${p.nombre} ${p.nss} ${p.cama ?? ""} ${p.diagnostico}`.toLowerCase().includes(q);
     });
-    return [...lista].sort((a, b) =>
-      orden === "dias"
-        ? b.dias - a.dias
-        : orden === "semaforo"
-          ? pesoSemaforo[a.semaforo] - pesoSemaforo[b.semaforo]
-          : a.cama.localeCompare(b.cama, "es", { numeric: true }),
-    );
-  }, [busqueda, filtro, orden]);
+  }, [busqueda, filtro]);
+  const elegido = pacientesPrueba.find((p) => p.id === activa) ?? null;
 
-  const abrir = (p: PacientePrueba) => {
-    setElegido(p);
-    setAbierta(true);
-  };
+  // ⌘F / Ctrl+F enfoca la búsqueda de la barra de herramientas (escritorio).
+  useEffect(() => {
+    const alTeclear = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f" && window.innerWidth >= 1024) {
+        e.preventDefault();
+        buscador.current?.focus();
+        buscador.current?.select();
+      }
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, []);
+
+  const copiar = useCallback(async (texto: string, mensaje: string) => {
+    if (await copiarTexto(texto)) setAviso(mensaje);
+  }, []);
 
   const hoy = pacientesPrueba.filter((p) => p.cirugiaHoy).length;
   const listos = pacientesPrueba.filter((p) => p.semaforo === "verde").length;
   const riesgo = pacientesPrueba.filter((p) => p.semaforo === "rojo").length;
+  const prolongada = pacientesPrueba.filter((p) => p.dias > 7).length;
+
+  const filtros = (
+    <ControlSegmentado
+      etiqueta="Filtrar pacientes"
+      valor={filtro}
+      alCambiar={(v) => setFiltro(v as Filtro)}
+      opciones={[
+        { valor: "todos", etiqueta: "Todos" },
+        { valor: "operar", etiqueta: "Cirugía hoy" },
+        { valor: "graves", etiqueta: "Graves" },
+        { valor: "alta", etiqueta: "Para alta" },
+      ]}
+    />
+  );
 
   return (
-    <Pantalla
-      titulo="Censo"
-      subtitulo={`Servicio de prueba · ${pacientesPrueba.length} pacientes ficticios`}
-      ancho="amplio"
-      acciones={
-        <>
-          <EnlaceTransicion
-            href="/muestra/ingreso"
-            transicion="presentar"
-            aria-label="Nuevo ingreso"
-            className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex size-9 items-center justify-center rounded-full text-acento after:absolute after:-inset-1 after:content-['']"
-          >
-            <Icono nombre="mas" tamano={20} grosor={2.4} />
-          </EnlaceTransicion>
-          <Menu
-            etiqueta="Más opciones del censo"
-            titulo="Ordenar por"
-            opciones={[
-              { etiqueta: "Cama", marcada: orden === "cama", alElegir: () => setOrden("cama") },
-              {
-                etiqueta: "Días de estancia",
-                marcada: orden === "dias",
-                alElegir: () => setOrden("dias"),
-              },
-              {
-                etiqueta: "Semáforo",
-                marcada: orden === "semaforo",
-                alElegir: () => setOrden("semaforo"),
-              },
-              "separador",
-              {
-                etiqueta: "Entrega de guardia",
-                icono: "documento",
-                alElegir: () => setAviso("Entrega de guardia de prueba generada."),
-              },
-              {
-                etiqueta: "Imprimir censo",
-                icono: "compartir",
-                alElegir: () => setAviso("Impresión simulada: no se generó nada."),
-              },
-            ]}
-          />
-        </>
-      }
-      encabezado={
-        <div className="flex flex-col gap-3">
-          <BarraBusqueda
-            className="lg:max-w-xl"
-            valor={busqueda}
-            alCambiar={setBusqueda}
-            marcador="Buscar"
-          />
-          <ControlSegmentado
-            etiqueta="Filtrar pacientes"
-            anchoCompleto
-            className="sm:max-w-md"
-            valor={filtro}
-            alCambiar={(v) => setFiltro(v as Filtro)}
-            opciones={[
-              { valor: "todos", etiqueta: "Todos" },
-              { valor: "operar", etiqueta: "Cirugía hoy" },
-              { valor: "graves", etiqueta: "Graves" },
-            ]}
-          />
-        </div>
-      }
-    >
-      <div className="flex flex-col gap-6">
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-          {[
-            { n: hoy, t: "Cirugías hoy", c: "text-texto" },
-            { n: listos, t: "Listos", c: "text-verde-texto" },
-            { n: riesgo, t: "En riesgo", c: "text-rojo-texto" },
-          ].map((x) => (
-            <div
-              key={x.t}
-              className="esquina-continua flex flex-col rounded-grupo bg-superficie px-4 py-3"
-            >
-              <span className={`text-titulo-1 tabular-nums ${x.c}`}>{x.n}</span>
-              <span className="text-pie text-texto-secundario">{x.t}</span>
-            </div>
-          ))}
-        </div>
-
-        {aviso ? (
-          <Aviso
-            tono="info"
-            titulo={aviso}
-            anunciar="cortes"
-            accion={
-              <Boton variante="plano" tamano="compacto" onClick={() => setAviso(null)}>
-                Cerrar
-              </Boton>
-            }
-          />
-        ) : null}
-
-        {/* Teléfono y tableta: lista agrupada */}
-        <div className="lg:hidden">
-          {visibles.length === 0 ? (
-            <EstadoVacio
-              icono="lupa"
-              titulo="Sin resultados"
-              descripcion="Ningún paciente de prueba coincide con la búsqueda."
-            />
-          ) : (
-            <Lista titulo="Pacientes">
-              {visibles.map((p) => (
-                <FilaLista
-                  key={p.id}
-                  onClick={() => abrir(p)}
-                  inicio={
-                    <Semaforo
-                      estado={p.semaforo}
-                      forma="punto"
-                      faltantes={p.faltantes}
-                      className="size-7!"
-                    />
-                  }
-                  titulo={
-                    <span className="flex items-center gap-2">
-                      <span className="font-semibold">{p.nombre}</span>
-                      <Alertas p={p} />
-                    </span>
-                  }
-                  detalle={
-                    <span className="line-clamp-1">
-                      Cama {p.cama} · {p.edad} años · {p.diagnostico}
-                    </span>
-                  }
-                  valor={
-                    <span className="flex flex-col items-end leading-tight">
-                      <span
-                        className={
-                          p.hb !== null && p.hb < 10
-                            ? "font-semibold text-rojo-texto"
-                            : "text-texto"
-                        }
-                      >
-                        {p.hb === null ? "—" : p.hb.toFixed(1)}
-                      </span>
-                      <span className="text-leyenda text-texto-secundario">Hb</span>
-                    </span>
-                  }
-                />
-              ))}
-            </Lista>
-          )}
-        </div>
-
-        {/* Escritorio: tabla */}
-        <div className="hidden lg:block">
-          <Tabla
-            titulo="Pacientes"
-            columnas={columnas}
-            filas={visibles}
-            claveFila={(p) => p.id}
-            alElegirFila={abrir}
-            etiquetaFila={(p) => `Abrir ${p.nombre}, cama ${p.cama}`}
-            altoMaximo="72dvh"
-            vacio={
-              <EstadoVacio
-                icono="lupa"
-                titulo="Sin resultados"
-                descripcion="Ningún paciente de prueba coincide con la búsqueda."
+    <>
+      {/* ───────── Teléfono y tableta vertical: lista; la ficha entra empujando ───────── */}
+      <div className="lg:hidden">
+        <Pantalla
+          titulo="Censo"
+          subtitulo={`Servicio de prueba · ${pacientesPrueba.length} pacientes ficticios`}
+          acciones={
+            <>
+              <EnlaceTransicion
+                href="/muestra/ingreso"
+                transicion="presentar"
+                aria-label="Nuevo ingreso"
+                className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex size-10 items-center justify-center rounded-full text-acento after:absolute after:-inset-0.5 after:content-['']"
+              >
+                <Icono nombre="mas" tamano={20} grosor={2.4} />
+              </EnlaceTransicion>
+              <Menu
+                etiqueta="Más opciones del censo"
+                titulo="Censo"
+                opciones={[
+                  { etiqueta: "Entrega de guardia", icono: "documento", alElegir: () => setAviso("Entrega de guardia de prueba generada.") },
+                  { etiqueta: "Imprimir censo", icono: "imprimir", alElegir: () => setAviso("Impresión simulada: no se generó nada.") },
+                ]}
               />
-            }
-          />
-        </div>
+            </>
+          }
+          encabezado={
+            <div className="flex flex-col gap-3">
+              <BarraBusqueda valor={busqueda} alCambiar={setBusqueda} marcador="Buscar nombre, NSS o cama" />
+              <div className="[&>div]:w-full">{filtros}</div>
+            </div>
+          }
+        >
+          <div className="flex flex-col gap-6">
+            <div className="grid grid-cols-3 gap-2.5">
+              {[
+                { n: hoy, t: "Cirugías hoy", c: "text-texto" },
+                { n: listos, t: "Listos", c: "text-verde-texto" },
+                { n: riesgo, t: "En riesgo", c: "text-rojo-texto" },
+              ].map((x) => (
+                <div key={x.t} className="esquina-continua flex flex-col rounded-grupo bg-superficie px-4 py-3">
+                  <span className={`text-titulo-1 tabular-nums ${x.c}`}>{x.n}</span>
+                  <span className="text-pie text-texto-secundario">{x.t}</span>
+                </div>
+              ))}
+            </div>
+            {visibles.length === 0 ? (
+              <EstadoVacio icono="lupa" titulo="Sin resultados" descripcion="Ningún paciente de prueba coincide con la búsqueda." />
+            ) : (
+              <Lista titulo="Pacientes">
+                {visibles.map((p) => (
+                  <FilaLista
+                    key={p.id}
+                    onClick={() => setActiva(p.id)}
+                    inicio={<Semaforo estado={p.semaforo} forma="punto" faltantes={p.faltantes} className="size-7!" />}
+                    titulo={
+                      <span className="flex items-center gap-2">
+                        <span className="font-semibold">{p.nombre}</span>
+                        <Alertas p={p} />
+                        <Burbuja cantidad={p.pendientes} etiqueta={`${p.pendientes} pendientes`} />
+                      </span>
+                    }
+                    detalle={
+                      <span className="line-clamp-1">
+                        {p.cama ? `Cama ${p.cama}` : "Cama en espera"} · {p.edad} años · {p.diagnostico}
+                      </span>
+                    }
+                    valor={
+                      <span className="flex flex-col items-end leading-tight">
+                        <span className={p.hb !== null && p.hb < 10 ? "font-semibold text-rojo-texto" : "text-texto"}>
+                          {p.hb === null ? "—" : p.hb.toFixed(1)}
+                        </span>
+                        <span className="text-leyenda text-texto-secundario">Hb</span>
+                      </span>
+                    }
+                  />
+                ))}
+              </Lista>
+            )}
+          </div>
+        </Pantalla>
       </div>
 
-      <Hoja
-        abierto={abierta}
-        alCerrar={() => setAbierta(false)}
+      <PantallaEmpujada
+        abierto={elegido !== null}
+        alVolver={() => setActiva(null)}
         titulo={elegido?.nombre ?? ""}
-        detentes={["media", "completa"]}
-        accionIzquierda={
-          <Boton
-            variante="plano"
-            tamano="compacto"
-            onClick={() => setAbierta(false)}
-            className="-ml-2"
-          >
-            Cerrar
-          </Boton>
-        }
-        accionDerecha={
+        volverEtiqueta="Censo"
+        acciones={
           <Menu
             etiqueta="Acciones del paciente"
             opciones={[
-              {
-                etiqueta: "Marcar laboratorios",
-                icono: "documento",
-                alElegir: () => setAviso("Laboratorios marcados (simulado)."),
-              },
-              {
-                etiqueta: "Programar cirugía",
-                icono: "calendario",
-                alElegir: () => setAviso("Cirugía programada (simulado)."),
-              },
+              { etiqueta: "Copiar datos", icono: "copiar", alElegir: () => elegido && void copiar(textoCopiaPaciente(elegido), "Copiados los datos del paciente") },
+              { etiqueta: "Registrar nota", icono: "lapiz", alElegir: () => setNota(true) },
               "separador",
-              {
-                etiqueta: "Dar de alta",
-                icono: "basura",
-                destructiva: true,
-                alElegir: () => setConfirmarAlta(true),
-              },
+              { etiqueta: "Dar de alta", icono: "basura", destructiva: true, alElegir: () => setConfirmarAlta(true) },
             ]}
           />
         }
       >
-        {elegido ? <Detalle p={elegido} alDarDeAlta={() => setConfirmarAlta(true)} /> : null}
-      </Hoja>
+        {elegido ? (
+          <div className="mx-auto max-w-2xl px-4">
+            <Ficha p={elegido} copiar={copiar} alNota={() => setNota(true)} alAlta={() => setConfirmarAlta(true)} />
+          </div>
+        ) : null}
+      </PantallaEmpujada>
+
+      {/* ───────── Escritorio: barra de herramientas + tabla densa + inspector ───────── */}
+      <div
+        className="hidden min-h-dvh flex-col gap-2 py-2 pr-2 lg:flex"
+        style={{ paddingRight: elegido ? ANCHO_INSPECTOR + 16 : undefined }}
+      >
+        <BarraHerramientas
+          titulo="Censo"
+          subtitulo={`Servicio de prueba · ${pacientesPrueba.length} pacientes ficticios · bitácora 28/11 07:00`}
+          acciones={
+            <>
+              <Menu
+                etiqueta="Columnas visibles"
+                titulo="Columnas"
+                compacto
+                disparador={
+                  <span className="inline-flex items-center gap-1.5">
+                    <Icono nombre="columnas" tamano={16} />
+                    Columnas
+                  </span>
+                }
+                claseDisparador="boton-resorte texto-sobre-vidrio relative inline-flex h-8 items-center rounded-[0.5rem] px-2 text-pie font-medium text-texto after:absolute after:-inset-1.5 after:content-[''] [@media(hover:hover)]:hover:bg-relleno"
+                opciones={columnas
+                  .filter((c) => !c.fija)
+                  .map((c) => ({
+                    etiqueta: c.titulo,
+                    marcada: !ocultas.includes(c.clave),
+                    alElegir: () =>
+                      setOcultas((o) => (o.includes(c.clave) ? o.filter((x) => x !== c.clave) : [...o, c.clave])),
+                  }))}
+              />
+              <BotonHerramienta
+                etiqueta={densidad === "compacta" ? "Densidad cómoda" : "Densidad compacta"}
+                onClick={() => setDensidad((d) => (d === "compacta" ? "comoda" : "compacta"))}
+                activo={densidad === "comoda"}
+              >
+                <Icono nombre="densidad" tamano={16} />
+              </BotonHerramienta>
+              <BotonHerramienta
+                etiqueta="Imprimir censo"
+                atajo={`${mando}P`}
+                onClick={() => setAviso("Impresión simulada: no se generó nada.")}
+              >
+                <Icono nombre="imprimir" tamano={16} />
+              </BotonHerramienta>
+              <EnlaceTransicion
+                href="/muestra/ingreso"
+                transicion="presentar"
+                className="boton-resorte ml-1 inline-flex h-8 items-center gap-1.5 rounded-[0.5rem] bg-acento-solido px-3 text-pie font-semibold text-sobre-acento"
+              >
+                <Icono nombre="mas" tamano={15} grosor={2.4} />
+                Ingreso
+              </EnlaceTransicion>
+            </>
+          }
+        >
+          <label className="relative flex h-8 w-[clamp(12rem,22vw,20rem)] items-center rounded-[0.5rem] bg-relleno">
+            <span className="sr-only">Buscar en el censo</span>
+            <Icono nombre="lupa" tamano={14} className="absolute left-2 text-texto-secundario" />
+            <input
+              ref={buscador}
+              type="search"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar nombre, NSS o cama"
+              className="h-full w-full bg-transparent pr-10 pl-7 text-pie text-texto outline-none placeholder:text-texto-secundario"
+            />
+            <kbd className="tecla absolute right-1.5">{mando}F</kbd>
+          </label>
+          {filtros}
+        </BarraHerramientas>
+
+        <TablaDatos
+          titulo="Pacientes del censo (datos ficticios)"
+          columnas={columnas}
+          filas={visibles}
+          claveFila={(p) => p.id}
+          ocultas={ocultas}
+          densidad={densidad}
+          seleccion={seleccion}
+          alCambiarSeleccion={setSeleccion}
+          activa={activa}
+          alActivar={(p) => setActiva(p.id)}
+          textoFila={textoCopiaPaciente}
+          encabezadoCopia={ENCABEZADO_COPIA}
+          alCopiar={setAviso}
+          etiquetaFila={(p) => `${p.nombre}, ${p.cama ? `cama ${p.cama}` : "cama en espera"}`}
+          ordenInicial={{ clave: "numero", direccion: "asc" }}
+          altoMaximo="calc(100dvh - 6.75rem)"
+          vacio={<EstadoVacio icono="lupa" titulo="Sin resultados" descripcion="Ningún paciente de prueba coincide con la búsqueda." />}
+        />
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 text-leyenda text-texto-secundario">
+          <ul className="flex list-none items-center gap-3 pl-0 text-leyenda text-texto-secundario xl:gap-4">
+            {[
+              ["Cirugías hoy", hoy, ""],
+              ["Listos", listos, "text-verde-texto"],
+              ["En riesgo", riesgo, "text-rojo-texto"],
+              ["Estancia > 7 d", prolongada, "text-naranja-texto"],
+            ].map(([t, n, c]) => (
+              <li key={t as string} className="flex items-baseline gap-1 whitespace-nowrap">
+                <b className={`text-subencabezado font-bold tabular-nums ${c || "text-texto"}`}>{n}</b>
+                {t}
+              </li>
+            ))}
+          </ul>
+          <span aria-hidden="true" className="h-3 w-px bg-separador" />
+          <span className="tabular-nums">
+            {seleccion.size > 0
+              ? `${seleccion.size} seleccionado${seleccion.size === 1 ? "" : "s"}`
+              : `${visibles.length} pacientes`}
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="tecla">{mando}C</kbd> copia la selección como tabla
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="tecla">⇧</kbd> + clic para un rango
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="tecla">↑</kbd>
+            <kbd className="tecla">↓</kbd> moverse · <kbd className="tecla">↵</kbd> abrir
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="tecla">{mando}A</kbd> seleccionar todo
+          </span>
+        </div>
+      </div>
+
+      <Inspector
+        abierto={elegido !== null}
+        alCerrar={() => setActiva(null)}
+        ancho={ANCHO_INSPECTOR}
+        titulo={elegido?.nombre ?? ""}
+        subtitulo={elegido ? `${elegido.cama ? `Cama ${elegido.cama}` : "Cama en espera"} · ${elegido.edad} años · ${elegido.medico}` : ""}
+        acciones={
+          elegido ? (
+            <button
+              type="button"
+              onClick={() => void copiar(textoCopiaPaciente(elegido), "Copiados los datos del paciente")}
+              aria-label="Copiar datos del paciente"
+              title="Copiar datos"
+              className="boton-resorte relative inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-relleno text-acento after:absolute after:-inset-1.5 after:content-['']"
+            >
+              <Icono nombre="copiar" tamano={15} grosor={2.2} />
+            </button>
+          ) : null
+        }
+      >
+        {elegido ? (
+          <Ficha p={elegido} copiar={copiar} alNota={() => setNota(true)} alAlta={() => setConfirmarAlta(true)} compacta />
+        ) : null}
+      </Inspector>
+
+      <Notificacion visible={aviso !== null} alCerrar={() => setAviso(null)} titulo={aviso ?? ""} icono="copiar" tono="verde" duracion={2600} />
+
+      <Modal
+        abierto={nota}
+        alCerrar={() => setNota(false)}
+        titulo="Registrar nota"
+        descripcion={elegido ? `${elegido.nombre} · demostración, no se guarda` : undefined}
+        tamano="chico"
+        acciones={
+          <>
+            <Boton onClick={() => { setNota(false); setAviso("Nota registrada (simulado)."); }}>Registrar nota</Boton>
+            <Boton variante="gris" onClick={() => setNota(false)}>Cancelar</Boton>
+          </>
+        }
+      >
+        {elegido ? (
+          <Lista>
+            <FilaLista titulo="Cama" valor={elegido.cama ?? "En espera"} />
+            <FilaLista titulo="Diagnóstico" valor={elegido.diagnostico} />
+            <FilaLista titulo="Médico" valor={elegido.medico} />
+            <FilaLista titulo="Días en estado" valor={String(elegido.diasEnEstado ?? 0)} />
+          </Lista>
+        ) : null}
+      </Modal>
 
       <Alerta
         abierto={confirmarAlta}
         alCerrar={() => setConfirmarAlta(false)}
+        icono="basura"
+        tonoIcono="rojo"
         titulo={`¿Dar de alta a ${elegido?.nombre ?? "este paciente"}?`}
         mensaje="Es una demostración: no se guarda nada. En la app real se puede deshacer hasta el corte de las 07:00."
         acciones={[
@@ -343,67 +527,120 @@ export function Censo() {
             estilo: "destructiva",
             alElegir: () => {
               setConfirmarAlta(false);
-              setAbierta(false);
               setAviso(`${elegido?.nombre ?? "Paciente"} dado de alta (simulado).`);
+              setActiva(null);
             },
           },
         ]}
       />
-    </Pantalla>
+    </>
   );
 }
 
-function Detalle({ p, alDarDeAlta }: { p: PacientePrueba; alDarDeAlta: () => void }) {
+/** Ficha del paciente: la misma en la pantalla empujada (teléfono) y en el inspector (escritorio). */
+function Ficha({
+  p,
+  copiar,
+  alNota,
+  alAlta,
+  compacta = false,
+}: {
+  p: PacientePrueba;
+  copiar: (texto: string, mensaje: string) => void;
+  alNota: () => void;
+  alAlta: () => void;
+  compacta?: boolean;
+}) {
   return (
-    <div className="flex flex-col gap-6 pb-4">
-      <div className="flex items-center gap-4 px-1 pt-1">
-        <Avatar texto={p.numero} semilla={p.id} tamano="grande" />
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <p className="text-titulo-2 text-texto">{p.nombre}</p>
-          <p className="text-subencabezado text-texto-secundario tabular-nums">
-            Cama {p.cama} · {p.edad} años · {p.sexo === "F" ? "Femenino" : "Masculino"}
-          </p>
+    <div className={compacta ? "flex flex-col gap-3" : "flex flex-col gap-5 pb-4"}>
+      {!compacta ? (
+        <div className="flex items-center gap-4 px-1 pt-2">
+          <Avatar texto={p.numero} semilla={p.id} tamano="grande" />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h2 className="text-titulo-1 text-texto select-text">{p.nombre}</h2>
+            <p className="text-subencabezado text-texto-secundario tabular-nums">
+              {p.cama ? `Cama ${p.cama}` : "Cama en espera"} · {p.edad} años · {p.sexo === "F" ? "Femenino" : "Masculino"}
+            </p>
+          </div>
         </div>
-      </div>
+      ) : null}
 
-      {p.alergia || p.anticoagulante ? (
-        <div className="flex flex-wrap gap-2">
-          {p.alergia ? <AlertaClinica tipo="alergia" forma="etiqueta" detalle={p.alergia} /> : null}
-          {p.anticoagulante ? (
-            <AlertaClinica tipo="anticoagulante" forma="etiqueta" detalle={p.anticoagulante} />
-          ) : null}
-        </div>
+      {p.alergia ? (
+        <AlertaClinica tipo="alergia" forma="bloque" detalle={`${p.alergia} (dato de prueba)`} nota="Reacción registrada: urticaria (ficticia)" />
+      ) : null}
+      {p.anticoagulante ? (
+        <AlertaClinica tipo="anticoagulante" forma="bloque" detalle={`${p.anticoagulante} · última dosis hace 10 h`} nota="Confirmar antes de cirugía o bloqueo" />
+      ) : null}
+      {p.hb !== null && p.hb < 8 ? (
+        <Aviso tono="error" llamativo titulo="Valorar transfusión" anunciar="urgente">
+          Hb {p.hb.toFixed(1)} g/dL, menor de 8 (dato ficticio).
+        </Aviso>
+      ) : p.hb !== null && p.hb < 10 ? (
+        <Aviso tono="atencion" llamativo titulo="La última hemoglobina es menor de 10">
+          {p.hb.toFixed(1)} g/dL. Actualice el dato; riesgo de suspensión. No bloquea.
+        </Aviso>
       ) : null}
 
       <div className="esquina-continua rounded-grupo bg-superficie p-4">
         <Semaforo estado={p.semaforo} forma="detalle" faltantes={p.faltantes} />
       </div>
 
+      {p.horasCadera !== undefined ? (
+        <div className="esquina-continua flex items-center gap-4 rounded-grupo bg-superficie p-4">
+          <RelojFractura horas={p.horasCadera} tamano={64} />
+          <div>
+            <p className="text-encabezado text-texto">Fractura de cadera</p>
+            <p className="text-pie text-texto-secundario">Desde el ingreso a piso · meta: cirugía antes de 48 h</p>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap gap-2">
+        {p.pendientes > 0 ? <Indicador icono="lista" tono="rojo" texto={`${p.pendientes} pendientes`} latido /> : null}
+        {p.sinActualizarHoy ? <Indicador icono="reloj" tono="naranja" texto="Sin actualizar hoy" latido /> : null}
+        {(p.estado === "Listo para alta" && (p.diasEnEstado ?? 0) > 1) ||
+        (p.estado === "En evolución" && (p.diasEnEstado ?? 0) > 3) ? (
+          <Indicador icono="reloj" tono="naranja" texto={`${p.estado} · ${p.diasEnEstado} días`} latido />
+        ) : null}
+        {p.envioTercerNivel ? <Indicador icono="enviar" tono="indigo" texto={`Envío a 3.er nivel · ${p.envioTercerNivel}`} /> : null}
+        {!p.cama ? <Indicador icono="cama" tono="naranja" texto="En espera de asignación" punteado /> : null}
+      </div>
+
       <Lista titulo="Datos de prueba">
-        <FilaLista icono="documento" colorIcono="azul" titulo="Diagnóstico" valor={p.diagnostico} />
         <FilaLista
-          icono="cama"
-          colorIcono="indigo"
-          titulo="Días de estancia"
-          valor={String(p.dias)}
+          titulo="NSS"
+          valor={<span className="tabular-nums select-text">{p.nss}</span>}
+          accesorio={
+            <button
+              type="button"
+              aria-label={`Copiar NSS ${p.nss}`}
+              onClick={() => copiar(p.nss, `Copiado: ${p.nss}`)}
+              className="boton-resorte relative -mr-1 inline-flex size-8 items-center justify-center rounded-full text-acento after:absolute after:-inset-1.5 after:content-[''] hover:bg-relleno"
+            >
+              <Icono nombre="copiar" tamano={16} />
+            </button>
+          }
         />
-        <FilaLista
-          icono="gota"
-          colorIcono="rojo"
-          titulo="Hemoglobina"
-          valor={p.hb === null ? "Sin dato" : `${p.hb.toFixed(1)} g/dL`}
-        />
-        <FilaLista
-          icono="calendario"
-          colorIcono="naranja"
-          titulo="Cirugía hoy"
-          valor={p.cirugiaHoy ? "Sí" : "No"}
-        />
+        <FilaLista titulo="Agregado" valor={<span className="tabular-nums select-text">{p.agregado}</span>} />
+        <FilaLista titulo="Diagnóstico" valor={p.diagnostico} />
+        <FilaLista titulo="Médico tratante" valor={p.medico} />
+        <FilaLista titulo="Estado" valor={p.estado} />
+        <FilaLista titulo="Ingreso" valor={`${p.ingreso} · ${p.dias} días`} />
+        <FilaLista titulo="Hemoglobina" valor={p.hb === null ? "Sin dato" : `${p.hb.toFixed(1)} g/dL`} />
+        <FilaLista titulo="Valoraciones" valor={p.valoraciones} />
       </Lista>
 
-      <Lista>
-        <FilaLista accion titulo="Dar de alta" destructiva onClick={alDarDeAlta} />
-      </Lista>
+      <div className="flex flex-col gap-2.5">
+        <Boton icono="copiar" variante="tintado" ancho="completo" onClick={() => copiar(textoCopiaPaciente(p), "Copiados los datos del paciente")}>
+          Copiar datos
+        </Boton>
+        <Boton icono="lapiz" variante="gris" ancho="completo" onClick={alNota}>
+          Registrar nota
+        </Boton>
+        <Boton icono="basura" variante="peligro-tintado" ancho="completo" onClick={alAlta}>
+          Dar de alta
+        </Boton>
+      </div>
     </div>
   );
 }

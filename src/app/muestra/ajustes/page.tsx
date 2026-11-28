@@ -12,6 +12,7 @@ export const metadata: Metadata = {
 export default function PaginaAjustes() {
   return (
     <MarcoApp
+      ambiente="administrativo"
       nombre={NOMBRE_APP}
       destinos={destinosMuestra}
       activo="/muestra/ajustes"
