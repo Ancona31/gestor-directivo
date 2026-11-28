@@ -111,4 +111,44 @@ begin
   assert culpables is null, 'anon ejecuta funciones security definer: ' || culpables;
 end $$;
 
+-- 8. Toda tabla de public está auditada (disparador auditoria.registrar habilitado) o exenta
+--    con motivo. Si agregas una tabla de negocio: call auditoria.activar('public.<tabla>').
+do $$
+declare culpables text;
+begin
+  create temp table exentas_auditoria (tabla text primary key, motivo text not null) on commit drop;
+  insert into exentas_auditoria values
+    ('configuracion_historial', 'ya es el historial inmutable de la configuración'),
+    ('cat_diagnosticos', 'catálogo global CIE-10; solo cambia por migración'),
+    ('mensajes_salientes', 'outbox técnico que mueve el worker; su contenido es reservado'),
+    ('telegram_entrantes', 'ya es un registro de solo inserción de lo que llega al bot');
+
+  select string_agg(c.relname, ', ' order by c.relname) into culpables
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind in ('r', 'p')
+     and not exists (select from exentas_auditoria e where e.tabla = c.relname)
+     and not exists (select from pg_trigger t
+                      where t.tgrelid = c.oid and t.tgfoid = 'auditoria.registrar'::regproc
+                        and t.tgenabled = 'O');
+  assert culpables is null, 'Tablas de public sin auditoría (ni exentas con motivo): ' || culpables;
+
+  select string_agg(e.tabla, ', ') into culpables
+    from exentas_auditoria e where to_regclass('public.' || e.tabla) is null;
+  assert culpables is null, 'Exentas de auditoría que ya no existen: ' || culpables;
+end $$;
+
+-- 9. La bitácora no se escribe ni se lee directo por ningún rol de la app (ni service_role)
+do $$
+declare culpables text;
+begin
+  select string_agg(r.rolname || ' en ' || c.relname, ', ') into culpables
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    cross join (values ('anon'), ('authenticated'), ('service_role'), ('trabajador_mensajes')) r (rolname)
+   where n.nspname = 'auditoria' and c.relkind = 'r'
+     and exists (select from pg_roles where pg_roles.rolname = r.rolname)
+     and (has_any_column_privilege(r.rolname, c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+          or has_table_privilege(r.rolname, c.oid, 'DELETE, TRUNCATE, TRIGGER'));
+  assert culpables is null, 'Privilegios directos sobre auditoria: ' || culpables;
+end $$;
+
 rollback;
