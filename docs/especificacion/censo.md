@@ -135,3 +135,13 @@ El censo impreso va en **carta horizontal** y en **densidad compacta de fábrica
 ### Camas censables y ocupación (28-nov-2026)
 
 El número de camas censables del servicio lo captura el jefe en la configuración del servicio (cada servicio y hospital tiene las suyas; la plataforma está pensada para varias especialidades). Ocupación = pacientes internados del servicio ÷ camas censables. Los pacientes a cargo que están en cama de otro servicio se cuentan aparte y no suman a la ocupación.
+
+### Dirección del censo impreso (28-nov-2026, sustituye las precisiones anteriores de tinta)
+
+- **A color de fábrica** (también se envía como archivo); debe degradar bien a blanco y negro. Monocromo queda como opción.
+- **Membrete institucional editable** arriba: espacio para una o dos imágenes (logos), leyendas de institución y unidad, y datos del servicio. Los directivos cambian estos formatos; por eso el layout es editable.
+- **Legibilidad tipo hoja de cálculo:** la bitácora de referencia se lee con más facilidad pese a su densidad; el impreso debe igualarla (rejilla de celdas, tipografía uniforme, poco ornamento).
+- **Color solo con significado** (p. ej. listo para alta, programado con fecha, laboratorio de alarma), con leyenda. Sin tintes decorativos.
+- **Sin** columna "Plan del médico de base" y **sin** tabla de pacientes de otra sede. En ese lugar va el apartado de cirugías realizadas el día previo.
+- La bitácora de Excel es referencia estética, no plantilla: columnas y contenido salen de esta especificación.
+- Carta horizontal, densidad compacta, 24 o más pacientes por hoja.
