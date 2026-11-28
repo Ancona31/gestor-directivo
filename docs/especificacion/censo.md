@@ -1,0 +1,129 @@
+# Especificación estandarizada del censo
+
+Fuente única para el equipo del censo. Consolida la especificación original (27-nov-2026), las decisiones del 28-nov-2026 (`docs/decisiones/2026-11-28-censo.md`) y la bitácora de referencia (`docs/referencias/censo-impreso.md`). Si algo choca con el plan maestro o la auditoría, **manda este documento**.
+
+Principio rector: todo lo que capture un residente o médico debe poder hacerlo "un niño de 7 años". Nada clínico es bloqueante. Se capturan hechos; el sistema deduce.
+
+## 1. Qué es
+
+Censo clínico del servicio, paralelo al de PHEDS. Uno solo, vivo y continuo; cada día a las 07:00 (Mérida) se guarda un snapshot inmutable ("bitácora del día X al X+1", de 07:00 a 06:59), reimprimible y con valor legal. Lo usan a la vez el jefe, residentes y médicos de base, en celular y escritorio; se identifican eligiendo su nombre.
+
+## 2. Vías de ingreso al censo
+
+| Vía | Descripción |
+|---|---|
+| Posquirúrgico | Viene de cirugía, de urgencia o programada |
+| Urgencias | Lesión de manejo quirúrgico, o complicación asociada a cirugía (infección, dehiscencia), o ingreso para antibiótico intravenoso |
+| De otro servicio | Paciente ya hospitalizado en otro servicio con patología ortopédica; se agrega al censo porque también queda a cargo de ortopedia |
+| Consulta externa | El médico de base lo ingresa para programación oportuna o toma de estudios (la menos frecuente) |
+
+El reingreso lo detecta el sistema por afiliación; no es una vía que se elija.
+
+## 3. Embudo de ingreso
+
+Obligatorios para guardar: **nombre, diagnóstico, NSS y agregado**. Todo lo demás es opcional y se completa después desde el censo.
+
+1. Foto de la cartilla (OCR) → nombre, NSS y agregado; el residente siempre revisa y corrige.
+2. **NSS:** 10 dígitos, con o sin el dígito verificador (11.º). **Agregado:** un dígito del 1 al 6, una letra M o F, el año de nacimiento en 4 dígitos y dos letras (OR, ES o PE); ejemplo `1M1990OR`. Son dos datos y dos columnas distintas. Sexo y año de nacimiento (y por tanto la edad aproximada) se proponen a partir del agregado.
+3. Vía de ingreso (un toque).
+4. Cama: opcional. Si no se sabe, el paciente aparece con un ícono de "en espera de asignación".
+5. Diagnóstico: CIE-10 por autocompletar + texto libre opcional.
+6. ¿Enfermedades crónicas? No / Sí → opciones rápidas: hipertenso, diabético, tiroides, cardiaca (y otra). Concatenado: diabético → última glucosa; tiroides → última TSH (sin dato → pendiente "tomar TSH").
+7. Alergias: opciones rápidas (penicilina, sulfas, AINE, látex, otra) o "sin alergias conocidas". ¿Anticoagulante?
+8. Laboratorios si ya los tiene (ver §6). Hemoglobina actual opcional.
+9. Estudios de imagen de la lesión que ya tiene: radiografía, TAC, RM.
+10. Lo que ya tiene o le falta del protocolo (labs, ECG, tele de tórax).
+
+Con eso el censo agrupa solo al paciente en "pendiente protocolo" o "listo para programar". Médico tratante: lo asigna el sistema por rol (§5).
+
+## 4. Estados
+
+`recién ingresado` → `listo para programar` → `programado` → tras la cirugía, una de tres salidas → `listo para alta` (y su variante demorada).
+
+| Estado | Quién / cómo |
+|---|---|
+| Recién ingresado | Automático: le falta protocolo prequirúrgico |
+| Listo para programar | Lo calcula el sistema (semáforo). No listo si hay algo que impida operar: grave, TCE sin resolver, derrame pleural |
+| Programado | Automático cuando el jefe le asigna fecha en el calendario |
+| **Alta** (salida 1) | Cirugía pequeña o ambulatoria; se queda menos de 24 h; puede egresar de inmediato |
+| **Prealta** (salida 2) | Se queda más de 24 h pero con certeza de que se va; pasa sola a "listo para alta" al cumplirlas |
+| **En evolución** (salida 3) | Sin certeza de cuándo se va (complicación, se agravó, a cargo de otro servicio); motivo opcional; lo mueve un médico |
+| Listo para alta | Lo marca un residente o el jefe |
+| Listo para alta, demorado | Ya puede irse pero sigue en piso por causa no médica (sin ambulancia, papeleo); lleva motivo; da los días-cama perdidos |
+
+Cualquiera puede regresar un estado, con registro. Ejemplos de interpretación: yeso sin labs → no listo; infección posquirúrgica para aseo → para programar, no listo; joven con labs y radiografías → listo desde el ingreso.
+
+Semáforo de "listo para programar": verde (listo), amarillo (le falta algo), rojo (no operable). Requiere: valoraciones que apliquen (§7), laboratorios capturados en rango, y que no esté grave. Turno, cirujano y material son de la programación, no del censo.
+
+## 5. Médico tratante por rol
+
+Asignación automática al ingresar, en orden rotativo entre los médicos de base activos (orden fijado en la plantilla). Un solo rol para el servicio. El ausente se salta. El reingreso vuelve con su médico anterior y no avanza el rol. El de consulta externa conserva al médico que lo ingresó. El jefe puede reasignar; el cambio manual no mueve el rol.
+
+## 6. Laboratorios
+
+Todos opcionales, capturables al ingreso y después desde el censo, siempre con fecha. Solo de referencia; nunca bloquean.
+
+| Estudio | Se marca en rojo |
+|---|---|
+| Hemoglobina | < 10 g/dL |
+| Tiempo de protrombina | > 15 s (bajo no es problema) |
+| Plaquetas | < 150,000 |
+| Glucosa | > 200 (no operable) |
+| TSH | Solo si hay enfermedad tiroidea; sin corte |
+
+No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificación breve; < 8 alerta "valorar transfusión". Se sugiere Hb posquirúrgica cuando el sangrado transquirúrgico fue > 100 ml.
+
+## 7. Pendientes
+
+- **Automáticos al ingresar:** laboratorios prequirúrgicos, electrocardiograma, tele de tórax. Si tiene más de 45 años o alguna comorbilidad: valoraciones.
+- **Dos valoraciones separadas:** preoperatoria de medicina interna (VPO) y preanestésica (VPA); cada una con fecha, resultado (apto / no apto / condicionada) y clase de riesgo opcional. Lo que pida el valorador (p. ej. ecocardiograma, cardiología) es un pendiente manual aparte.
+- **Encadenados:** resolver "pedir laboratorios" abre "¿ya se tomaron?"; el sistema recuerda hasta cerrar el ciclo.
+- **Manuales rápidos:** radiografía de control posquirúrgica, actualizar laboratorios, donadores de sangre, transfundir, curación, envío a tercer nivel (fecha, hora, folio), y texto libre.
+- **Burbuja** con número sobre cada paciente; al tocarla se resuelven con un toque.
+- **A cargo de otro servicio / fuera de la unidad:** pendiente con motivo obligatorio; queda en evolución y exige **actualización diaria**.
+
+## 8. Interconsultas
+
+Registro para control y estadística (la solicitud oficial sigue en PHEDS): especialidad y motivo breve opcional. Contador de días. Cada día la bitácora pregunta "¿vino?": sí / no / no y por qué. Sin respuesta ese día = sigue abierta.
+
+## 9. Graves, urgencias y complicaciones
+
+- **Grave:** bandera con motivo; sección propia arriba; siempre en la entrega de guardia; nunca verde.
+- **Urgencias:** registro rápido opcional de cada atención (diagnóstico y destino), para el conteo por día y turno.
+- **Complicaciones en piso:** evento sobre el paciente (infección de sitio quirúrgico, reintervención, trombosis, otra); alimenta el censo de infecciones nosocomiales.
+
+## 10. Egreso
+
+Botón de egreso con tipo: alta, defunción, traslado a otra unidad, alta voluntaria. Sale del censo y cuenta como egreso. Deshacer: cualquiera hasta el siguiente corte; después solo el jefe.
+
+## 11. Columnas
+
+Número, cama, **NSS**, **agregado**, nombre, edad, género, ingreso, días de estancia (obligatoria; resaltada si > 7), diagnóstico, médico tratante, estado, hemoglobina y laboratorios, pendientes, valoraciones. Disponibles: tipo de sangre, estudios de imagen. Alergias y anticoagulante: ícono rojo siempre visible aunque se oculten columnas. Envío a tercer nivel: indicador propio.
+
+Personalización: mostrar/ocultar columnas con casillas, filtrar (sexo, edad, mayor estancia), ordenar, y vistas guardadas con nombre.
+
+## 12. Apartado "Cirugías realizadas"
+
+El censo de cada día muestra las cirugías de la bitácora previa: planeada vs realizada, quién operó, sangrado, complicaciones, material. Desde ahí se marca la salida del operado (alta / prealta / en evolución). Se imprime con el censo.
+
+## 13. Pase de visita y entrega de guardia
+
+Orden del pase: 1) programación quirúrgica del día; 2) pendientes del piso; 3) graves; 4) urgencias (ingresos y egresos); 5) altas efectivas (antes de las 10:00 y de las 18:00); 6) eventualidades de la guardia.
+
+Entrega de guardia guiada: recorre ingresos, listos para egreso, egresados, cirugías realizadas y suspendidas (verificar que estén registradas), pendientes prioritarios y actualizaciones diarias faltantes; ayuda a marcar egresables (posoperados de más de 24 h en buenas condiciones). Vista tarjeta en celular, un paciente a la vez.
+
+## 14. Encabezado y estadística del día
+
+Ingresos, egresos, cirugías realizadas, altas pendientes, estancia prolongada (número y %), ocupación; y lo urgente: cirugías de hoy, cuántas listas y cuántas en riesgo.
+
+## 15. Impresión
+
+PDF vectorial horizontal, denso y legible, con membrete editable y diseño cuidado; columnas configurables; secciones de graves, pacientes y cirugías del día previo. Sin QR ni código de barras (esos van en la hoja de programación quirúrgica).
+
+## 16. Alertas de tiempo
+
+Parpadeo por demasiados días en "listo para alta" (> 1) o "en evolución" (> 3); estancia comparada contra lo esperado por diagnóstico; reloj de fractura de cadera desde el ingreso a piso (amarillo 24 h, rojo 48 h). Valores de fábrica editables.
+
+## 17. Fuera de alcance
+
+Captura sin conexión; modo pizarrón.
