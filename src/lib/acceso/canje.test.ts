@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  cabecerasDeDispositivo,
   CABECERAS_SIN_RASTRO,
   destinoTrasCanje,
   esRutaPersonal,
@@ -56,9 +57,38 @@ describe("destinoTrasCanje", () => {
     expect(destinoTrasCanje("personal", null)).toBe("/elige-nombre");
     expect(destinoTrasCanje("quirofano", null)).toBe("/elige-nombre");
   });
-  it("va a inicio si ya hay nombre o el ámbito no lleva nombre", () => {
+  it("va a inicio si ya hay nombre", () => {
     expect(destinoTrasCanje("personal", "00000000-0000-0000-0000-000000000001")).toBe("/inicio");
-    expect(destinoTrasCanje("kiosko", null)).toBe("/inicio");
+  });
+  it("kiosko y pantalla van a su marcador, nunca a inicio", () => {
+    expect(destinoTrasCanje("kiosko", null)).toBe("/dispositivo");
+    expect(destinoTrasCanje("pantalla", "00000000-0000-0000-0000-000000000001")).toBe(
+      "/dispositivo",
+    );
+    expect(esRutaPersonal("/dispositivo")).toBe(true);
+  });
+});
+
+describe("cabecerasDeDispositivo", () => {
+  it("arma navegador e IP desde user-agent y x-forwarded-for", () => {
+    const h = new Headers({
+      "user-agent": "Mozilla/5.0 Prueba",
+      "x-forwarded-for": "203.0.113.9, 10.0.0.1",
+    });
+    expect(cabecerasDeDispositivo(h)).toEqual({
+      "x-dispositivo-navegador": "Mozilla/5.0 Prueba",
+      "x-dispositivo-ip": "203.0.113.9",
+    });
+  });
+  it("ignora x-dispositivo-* que traiga la petición", () => {
+    const h = new Headers({ "x-dispositivo-navegador": "falso", "x-dispositivo-ip": "192.0.2.66" });
+    expect(cabecerasDeDispositivo(h)).toEqual({});
+  });
+  it("quita caracteres fuera de ASCII imprimible y recorta a 512", () => {
+    const h = { get: (n: string) => (n === "user-agent" ? `Aé\u0007B${"x".repeat(600)}` : null) };
+    const nav = cabecerasDeDispositivo(h)["x-dispositivo-navegador"];
+    expect(nav.startsWith("ABx")).toBe(true);
+    expect(nav).toHaveLength(512);
   });
 });
 

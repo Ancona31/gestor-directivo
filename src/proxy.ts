@@ -17,15 +17,19 @@ export async function proxy(request: NextRequest) {
     return esRutaPersonal(request.nextUrl.pathname) ? sinAcceso(request) : respuesta;
   }
 
-  const cliente = clienteConCookies({
-    leer: () => request.cookies.getAll(),
-    escribir: (cookies, cabeceras) => {
-      for (const { name, value } of cookies) request.cookies.set(name, value);
-      respuesta = NextResponse.next({ request });
-      for (const { name, value, options } of cookies) respuesta.cookies.set(name, value, options);
-      for (const [nombre, valor] of Object.entries(cabeceras)) respuesta.headers.set(nombre, valor);
+  const cliente = clienteConCookies(
+    {
+      leer: () => request.cookies.getAll(),
+      escribir: (cookies, cabeceras) => {
+        for (const { name, value } of cookies) request.cookies.set(name, value);
+        respuesta = NextResponse.next({ request });
+        for (const { name, value, options } of cookies) respuesta.cookies.set(name, value, options);
+        for (const [nombre, valor] of Object.entries(cabeceras))
+          respuesta.headers.set(nombre, valor);
+      },
     },
-  });
+    request.headers,
+  );
 
   if (!esRutaPersonal(request.nextUrl.pathname)) {
     // Solo refresca (si hay sesión) para que los Server Components la lean vigente.
