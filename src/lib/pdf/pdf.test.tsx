@@ -1,12 +1,24 @@
 import { describe, expect, it } from "vitest";
+import { validarNss } from "@/lib/dominio/nss";
 import { trazoCode128 } from "./CodigoBarras";
 import { trazoQR } from "./CodigoQR";
+import { logoDePrueba } from "./logoDePrueba";
 import { MEMBRETE_DE_FABRICA, aclarar, colorSeguro, textoSobre } from "./membrete";
-import { FILAS_MUESTRA, PlantillaMuestra, filasDeMuestra } from "./plantillas/muestra";
+import { PlantillaCenso } from "./plantillas/censo";
+import { COLUMNAS_CENSO_FABRICA } from "./plantillas/censo-datos";
+import { datosCensoDemo, datosHojaCirugiaDemo, pacientesDemo } from "./plantillas/demo";
+import { PlantillaHojaCirugia } from "./plantillas/hoja-cirugia";
+import { PlantillaPruebaMotor } from "./plantillas/prueba-motor";
 import { renderizarPDF } from "./renderizar";
-import { validarNss } from "@/lib/dominio/nss";
 
-const paginas = (pdf: Buffer) => pdf.toString("latin1").match(/\/Type\s*\/Page(?![a-z])/g)?.length ?? 0;
+const texto = (pdf: Buffer) => pdf.toString("latin1");
+const paginas = (pdf: Buffer) => texto(pdf).match(/\/Type\s*\/Page(?![a-z])/g)?.length ?? 0;
+/** [ancho, alto] de cada página según su MediaBox. */
+const cajas = (pdf: Buffer) =>
+  [...texto(pdf).matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)].map((m) => [Number(m[1]), Number(m[2])]);
+
+const GENERADO = new Date("2026-11-28T16:30:00Z");
+const FECHA = "2026-11-28";
 
 describe("membrete", () => {
   it("el de fábrica es neutro: sin logo ni institución", () => {
@@ -21,6 +33,13 @@ describe("membrete", () => {
     expect(aclarar("#000000", 1)).toBe("#ffffff");
     expect(aclarar("#204060", 0)).toBe("#204060");
   });
+
+  it("el logo de prueba es un PNG en data URI", () => {
+    const logo = logoDePrueba("#1F5D50", 32);
+    expect(logo.startsWith("data:image/png;base64,")).toBe(true);
+    const png = Buffer.from(logo.split(",")[1], "base64");
+    expect(png.subarray(1, 4).toString("latin1")).toBe("PNG");
+  });
 });
 
 describe("códigos", () => {
@@ -31,27 +50,85 @@ describe("códigos", () => {
   });
 
   it("Code 128: símbolos de 11 módulos más el paro de 13", () => {
-    // Juego B sin pares de dígitos: inicio + 7 datos + control + paro
     expect(trazoCode128("ABC-XYZ").modulos).toBe(11 * (7 + 2) + 13);
-    // Con dígitos, bwip-js cambia al juego C y compacta: siempre múltiplo de 11 + 13
-    expect((trazoCode128("DEMO-0001").modulos - 13) % 11).toBe(0);
+    expect((trazoCode128("CX-2026-000123").modulos - 13) % 11).toBe(0);
     expect(() => trazoCode128("ñ")).toThrow();
   });
 });
 
-describe("plantilla de muestra", () => {
-  it("las filas son ficticias y con NSS de formato válido", () => {
-    const filas = filasDeMuestra();
-    expect(filas).toHaveLength(FILAS_MUESTRA);
-    for (const f of filas) {
-      expect(f.nombre).toMatch(/^Paciente Ficticio /);
-      expect(validarNss(f.nss).valido).toBe(true);
+describe("motor", () => {
+  it("prueba técnica: carta vertical, varias páginas, Inter incrustada", async () => {
+    const pdf = await renderizarPDF(<PlantillaPruebaMotor generadoEn={GENERADO} />);
+    expect(texto(pdf).startsWith("%PDF-")).toBe(true);
+    expect(paginas(pdf)).toBeGreaterThan(1);
+    expect(cajas(pdf)[0]).toEqual([612, 792]);
+    expect(texto(pdf)).toMatch(/\/FontName\s*\/[A-Z]{6}\+Inter-Regular/);
+    expect(texto(pdf)).toMatch(/\/FontFile3/); // CFF incrustada
+    expect(texto(pdf)).not.toMatch(/\/BaseFont\s*\/Helvetica/);
+  }, 30_000);
+
+  it("oficio horizontal con logo en data URI", async () => {
+    const membrete = { ...MEMBRETE_DE_FABRICA, logo: logoDePrueba("#3D5A73") };
+    const pdf = await renderizarPDF(
+      <PlantillaPruebaMotor generadoEn={GENERADO} tamano="oficio" orientacion="horizontal" membrete={membrete} />,
+    );
+    const [ancho, alto] = cajas(pdf)[0];
+    expect([ancho, alto]).toEqual([1008, 612]);
+    expect(texto(pdf)).toMatch(/\/Subtype\s*\/Image/);
+  }, 30_000);
+});
+
+describe("censo", () => {
+  it("datos de demostración ficticios y variados", () => {
+    const pacientes = pacientesDemo(FECHA);
+    expect(pacientes).toHaveLength(24);
+    for (const p of pacientes) {
+      expect(p.nombre).toMatch(/^Paciente Prueba \d{2}$/);
+      if (p.nss) expect(validarNss(p.nss).valido).toBe(true);
     }
+    expect(pacientes.filter((p) => p.grave).length).toBeGreaterThan(0);
+    expect(pacientes.filter((p) => p.alergias.length > 0).length).toBeGreaterThan(0);
+    expect(pacientes.filter((p) => p.tercerNivel).length).toBeGreaterThan(0);
+    expect(datosCensoDemo(FECHA).cirugiasDiaPrevio).toHaveLength(4);
   });
 
-  it("renderiza un PDF de varias páginas", async () => {
-    const pdf = await renderizarPDF(<PlantillaMuestra generadoEn={new Date("2026-11-28T16:30:00Z")} />);
-    expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
-    expect(paginas(pdf)).toBeGreaterThan(1);
+  it("carta horizontal; 24 pacientes y cirugías en 2 hojas", async () => {
+    const pdf = await renderizarPDF(<PlantillaCenso datos={datosCensoDemo(FECHA, GENERADO)} />);
+    expect(texto(pdf).startsWith("%PDF-")).toBe(true);
+    const [ancho, alto] = cajas(pdf)[0];
+    expect(ancho).toBeGreaterThan(alto);
+    expect([ancho, alto]).toEqual([792, 612]);
+    expect(paginas(pdf)).toBe(2);
+  }, 30_000);
+
+  it("oficio horizontal y columnas configurables", async () => {
+    const datos = datosCensoDemo(FECHA, GENERADO);
+    const oficio = await renderizarPDF(<PlantillaCenso datos={datos} opciones={{ tamano: "oficio" }} />);
+    expect(cajas(oficio)[0]).toEqual([1008, 612]);
+    const pocas = COLUMNAS_CENSO_FABRICA.filter((c) => c !== "laboratorios" && c !== "valoraciones");
+    const compacto = await renderizarPDF(<PlantillaCenso datos={datos} opciones={{ columnas: pocas }} />);
+    expect(paginas(compacto)).toBeGreaterThanOrEqual(1);
+  }, 30_000);
+
+  it("sin pacientes ni cirugías no truena", async () => {
+    const datos = { ...datosCensoDemo(FECHA, GENERADO), pacientes: [], cirugiasDiaPrevio: [] };
+    const pdf = await renderizarPDF(<PlantillaCenso datos={datos} />);
+    expect(paginas(pdf)).toBe(1);
+  }, 30_000);
+});
+
+describe("hoja de cirugía", () => {
+  it("carta vertical en una sola hoja", async () => {
+    const pdf = await renderizarPDF(<PlantillaHojaCirugia datos={datosHojaCirugiaDemo("2026-11-30", GENERADO)} />);
+    expect(texto(pdf).startsWith("%PDF-")).toBe(true);
+    expect(cajas(pdf)[0]).toEqual([612, 792]);
+    expect(paginas(pdf)).toBe(1);
+  }, 30_000);
+
+  it("sin alergias, anticoagulado y sin material sigue en una hoja", async () => {
+    const base = datosHojaCirugiaDemo("2026-11-30", GENERADO);
+    const datos = { ...base, alergias: [], sinAlergiasConocidas: true, anticoagulante: "Rivaroxabán 20 mg", material: [], ayudantes: [] };
+    const pdf = await renderizarPDF(<PlantillaHojaCirugia datos={datos} />);
+    expect(paginas(pdf)).toBe(1);
   }, 30_000);
 });
