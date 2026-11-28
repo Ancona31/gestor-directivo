@@ -75,6 +75,9 @@ select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b
 select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'quirofano'),
   '00000000-0000-0000-0000-0000000000d5', null, null)).id;
 
+-- Desde 0015 las funciones nuevas nacen sin EXECUTE para PUBLIC (también las de pg_temp):
+-- las ayudas de esta prueba se abren a los roles que la prueba suplanta.
+grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 select app.declarar_personal('00000000-0000-0000-0000-0000000000e1');

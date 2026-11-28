@@ -96,6 +96,9 @@ begin
 end $$;
 
 -- ── Dispositivo d1 declara su nombre: sesión, nombre declarado, ámbito y navegador ─
+-- Desde 0015 las funciones nuevas nacen sin EXECUTE para PUBLIC (también las de pg_temp):
+-- las ayudas de esta prueba se abren a los roles que la prueba suplanta.
+grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 select app.declarar_personal('00000000-0000-0000-0000-0000000000e1');
@@ -211,31 +214,50 @@ begin
   assert c.operacion = 'D' and c.antes ->> 'nombre' = 'Para borrar' and c.despues is null;
 end $$;
 
--- ── Contrato de navegador e IP ─────────────────────────────────────────────────
--- a) el servidor los fija en la transacción; b) cabeceras de PostgREST; c) sesión del canje
+-- ── Contrato de navegador e IP (orden de 0015) ─────────────────────────────────
+-- 1) set_config del servidor · 2) cabeceras propias x-dispositivo-* que reenvía el servidor ·
+-- 3) lo guardado al canjear · 4) cabeceras genéricas (en Supabase real son las del servidor de
+-- Next: "node" y su IP, por eso van al final).
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 select set_config('app.navegador', 'Navegador fijado por el servidor', true),
        set_config('app.ip', '203.0.113.7', true);
 select app.declarar_personal('00000000-0000-0000-0000-0000000000c1');
 select set_config('app.navegador', '', true), set_config('app.ip', '', true),
-       set_config('request.headers', '{"user-agent": "Navegador de cabecera", "x-forwarded-for": "198.51.100.9, 10.1.1.1"}', true);
+       set_config('request.headers', '{"user-agent": "node", "x-forwarded-for": "172.18.0.1",
+         "x-dispositivo-navegador": "Navegador reenviado", "x-dispositivo-ip": "198.51.100.9"}', true);
 select app.declarar_personal('00000000-0000-0000-0000-0000000000e1');
-select set_config('request.headers', '{"x-forwarded-for": "no es una ip"}', true);
+select set_config('request.headers', '{"user-agent": "node", "x-forwarded-for": "172.18.0.1, 10.1.1.1"}', true);
 select app.declarar_personal('00000000-0000-0000-0000-0000000000c1');
+select set_config('request.headers', '{"x-dispositivo-navegador": "Navegador reenviado", "x-dispositivo-ip": "no es una ip"}', true);
+select app.declarar_personal('00000000-0000-0000-0000-0000000000e1');
+select set_config('request.headers', '', true);
+select app.declarar_personal('00000000-0000-0000-0000-0000000000c1');
+-- El jefe no tiene sesión de dispositivo: solo le quedan las cabeceras genéricas
+select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
+select set_config('request.headers', '{"user-agent": "Navegador del jefe", "x-forwarded-for": "192.0.2.44"}', true);
+update public.personal set turno = 'vespertino' where id = '00000000-0000-0000-0000-0000000000e1';
 select set_config('request.headers', '', true);
 reset role;
 do $$
-declare r record;
+declare
+  r record;
+  j auditoria.cambios;
 begin
   select array_agg(navegador order by id) as nav, array_agg(host(ip) order by id) as ip,
          array_agg(contexto_origen order by id) as origen into r
     from (select * from auditoria.cambios
            where tabla = 'public.sesiones_dispositivo' and registro_id = '00000000-0000-0000-0000-0000000000d1'
-           order by id desc limit 3) x;
-  assert r.origen = array['servidor', 'cabeceras', 'sesion'], r.origen::text;
-  assert r.nav = array['Navegador fijado por el servidor', 'Navegador de cabecera', 'Navegador del canje'], r.nav::text;
-  assert r.ip = array['203.0.113.7', '198.51.100.9', '10.0.0.1'], 'IP inválida en cabecera cae a la de la sesión: ' || r.ip::text;
+           order by id desc limit 5) x;
+  assert r.origen = array['servidor', 'cabeceras_app', 'sesion', 'cabeceras_app', 'sesion'], r.origen::text;
+  assert r.nav = array['Navegador fijado por el servidor', 'Navegador reenviado', 'Navegador del canje',
+                       'Navegador reenviado', 'Navegador del canje'], r.nav::text;
+  assert r.ip = array['203.0.113.7', '198.51.100.9', '10.0.0.1', '10.0.0.1', '10.0.0.1'],
+    'las cabeceras genéricas no tapan el canje; una IP inválida cae a la de la sesión: ' || r.ip::text;
+
+  j := pg_temp.ultimo('public.personal', '00000000-0000-0000-0000-0000000000e1');
+  assert j.ambito = 'jefe' and j.contexto_origen = 'cabeceras', j.contexto_origen;
+  assert j.navegador = 'Navegador del jefe' and j.ip = '192.0.2.44';
 end $$;
 
 -- ── Lecturas sensibles ─────────────────────────────────────────────────────────
@@ -277,10 +299,10 @@ set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 do $$
 begin
-  assert (select count(*) from app.historial_de('personal', '00000000-0000-0000-0000-0000000000e1')) = 3,
-    'línea de tiempo de e1: alta, turno y versión';
-  assert (select personal_nombre from app.historial_de('public.personal', '00000000-0000-0000-0000-0000000000e1')
-           where operacion = 'U' and 'turno' = any (campos)) = 'Jefe Prueba A', 'con nombre del autor';
+  assert (select count(*) from app.historial_de('personal', '00000000-0000-0000-0000-0000000000e1')) = 4,
+    'línea de tiempo de e1: alta, turno, versión y turno de nuevo';
+  assert (select array_agg(distinct personal_nombre) from app.historial_de('public.personal', '00000000-0000-0000-0000-0000000000e1')
+           where operacion = 'U' and 'turno' = any (campos)) = array['Jefe Prueba A'], 'con nombre del autor';
   assert (select count(*) from app.historial_de('personal', '00000000-0000-0000-0000-0000000000e4')) = 0,
     'historial de B: vacío';
   assert (select count(*) from app.cambios_del_servicio()) > 0;
@@ -357,7 +379,9 @@ begin
   assert (select posicion from auditoria.cadenas where cadena_id = '00000000-0000-0000-0000-0000000000b1') = n;
   assert auditoria.verificar_cadena('00000000-0000-0000-0000-0000000000b1') is null, 'A íntegra';
   assert auditoria.verificar_cadena('00000000-0000-0000-0000-0000000000b2') is null, 'B íntegra';
-  assert auditoria.verificar_cadena(null) is null, 'global íntegra';
+  -- La global la comparten todas las pruebas y guiones: aquí solo el tramo de esta prueba
+  -- (y su enlace con la fila anterior). La cadena completa la vigila 999_guardas_globales.sql.
+  assert auditoria.verificar_cadena(null, now()) is null, 'global íntegra (tramo de esta prueba)';
   assert auditoria.verificar_cadena('00000000-0000-0000-0000-0000000000b1',
            now() - interval '1 hour', now() + interval '1 hour') is null, 'por rango';
 end $$;

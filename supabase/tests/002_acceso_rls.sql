@@ -87,6 +87,9 @@ begin
 end $$;
 
 -- ── Enlaces (como el servidor: service_role) ───────────────────────────────────
+-- Desde 0015 las funciones nuevas nacen sin EXECUTE para PUBLIC (también las de pg_temp):
+-- las ayudas de esta prueba se abren a los roles que la prueba suplanta.
+grant execute on all functions in schema pg_temp to public;
 set local role service_role;
 insert into tokens values
   ('a_personal',  app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal')),

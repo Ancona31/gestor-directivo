@@ -153,4 +153,193 @@ begin
   assert culpables is null, 'Privilegios directos sobre auditoria: ' || culpables;
 end $$;
 
+-- 10. Ninguna función propia (app, auditoria, privado, public no-extensión) ejecutable por anon
+--     ni por PUBLIC. Ojo: proacl nulo = privilegios por omisión = EXECUTE para PUBLIC.
+do $$
+declare culpables text;
+begin
+  select string_agg(p.oid::regprocedure::text, ', ' order by 1) into culpables
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname in ('app', 'auditoria', 'privado', 'public')
+     and not exists (select from pg_depend d
+                      where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
+     and (p.proacl is null
+          or exists (select from aclexplode(p.proacl) a where a.grantee = 0)
+          or has_function_privilege('anon', p.oid, 'EXECUTE'));
+  assert culpables is null, 'Funciones ejecutables por anon o PUBLIC: ' || culpables;
+end $$;
+
+-- 11. service_role (clave del servidor) no borra en public
+do $$
+declare culpables text;
+begin
+  select string_agg(c.relname, ', ' order by 1) into culpables
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm')
+     and has_table_privilege('service_role', c.oid, 'DELETE, TRUNCATE');
+  assert culpables is null, 'service_role puede borrar en: ' || culpables;
+end $$;
+
+-- 12. Lista blanca de quién ejecuta cada función propia. Agregar una función obliga a decidirlo
+--     aquí (y a concederlo en su migración). Las de disparador no llevan grant a nadie.
+--     Misma lista que 0015_endurecer_privilegios.sql.
+do $$
+declare culpables text;
+begin
+  create temp table lista_blanca (firma text primary key, roles text[] not null) on commit drop;
+  insert into lista_blanca values
+    ('app.fecha_merida(timestamptz)', '{authenticated,service_role}'),
+    ('app.umbrales_de_fabrica()', '{authenticated,service_role}'),
+    ('app.umbrales_validos(jsonb)', '{authenticated,service_role}'),
+    ('app.sin_acentos(text)', '{authenticated,service_role}'),
+    ('app.expandir_termino(text)', '{authenticated,service_role}'),
+    ('app.normalizar_busqueda(text)', '{authenticated,service_role}'),
+    ('app.texto_de_busqueda(text, text[])', '{authenticated,service_role}'),
+    ('app.normalizar_cie10(text)', '{authenticated,service_role}'),
+    ('app.prefijos_cie10_validos(text[])', '{authenticated,service_role}'),
+    ('app.cie10_empieza_con(text, text)', '{authenticated,service_role}'),
+    ('app.tsquery_prefijos(text)', '{authenticated,service_role}'),
+    ('app.normalizar_nss(text)', '{authenticated,service_role}'),
+    ('app.nss_valido(text)', '{authenticated,service_role}'),
+    ('app.normalizar_curp(text)', '{authenticated,service_role}'),
+    ('app.digito_verificador_curp(text)', '{authenticated,service_role}'),
+    ('app.curp_fecha_nacimiento(text)', '{authenticated,service_role}'),
+    ('app.curp_valida(text)', '{authenticated,service_role}'),
+    ('app.nombre_busqueda(text)', '{authenticated,service_role}'),
+    ('app.sesion()', '{authenticated}'),
+    ('app.jefe()', '{authenticated}'),
+    ('app.es_jefe()', '{authenticated}'),
+    ('app.servicio_id()', '{authenticated}'),
+    ('app.unidad_id()', '{authenticated}'),
+    ('app.ambito()', '{authenticated}'),
+    ('app.personal_declarado()', '{authenticated}'),
+    ('app.declarar_personal(uuid)', '{authenticated}'),
+    ('app.personal_telegram()', '{authenticated}'),
+    ('app.generar_codigo_telegram_jefe(uuid)', '{authenticated}'),
+    ('app.registrar_lectura(text, uuid, text)', '{authenticated}'),
+    ('app.historial_de(text, uuid)', '{authenticated}'),
+    ('app.cambios_del_servicio(timestamptz, timestamptz, integer)', '{authenticated}'),
+    ('app.lecturas_del_servicio(timestamptz, timestamptz, integer)', '{authenticated}'),
+    ('app.buscar_diagnosticos(text, integer)', '{authenticated}'),
+    ('app.buscar_procedimientos(uuid, text, integer)', '{authenticated}'),
+    ('app.dias_estancia_esperados(uuid, text)', '{authenticated}'),
+    ('app.meta_tiempo_para(uuid, text)', '{authenticated}'),
+    ('app.dias_estancia(public.estancias)', '{authenticated}'),
+    ('app.dias_estancia(uuid)', '{authenticated}'),
+    ('app.exigir_captura()', '{authenticated}'),
+    ('app.fn_ingresar_paciente(uuid, text, public.origen_estancia, text, text, text, public.sexo_paciente, date, integer, text, timestamptz, text, text, text[], text[], boolean, text, text, boolean, text, boolean, text)', '{authenticated}'),
+    ('app.fn_egresar(uuid, public.tipo_egreso)', '{authenticated}'),
+    ('app.fn_deshacer_egreso(uuid, text)', '{authenticated}'),
+    ('app.crear_enlace(uuid, public.ambito_acceso)', '{service_role}'),
+    ('app.canjear_enlace(text, uuid, text, inet)', '{service_role}'),
+    ('app.revocar_sesion(uuid)', '{service_role}'),
+    ('app.registrar_intento(text, integer, interval)', '{service_role}'),
+    ('app.fn_notificar(uuid, text, public.severidad_notificacion, text, text, text, uuid, text, uuid)', '{service_role}'),
+    ('app.fn_encolar_mensaje(uuid, public.canal_mensaje, public.destinatario_mensaje, uuid, text, jsonb, text, text, uuid, timestamptz)', '{service_role}'),
+    ('app.generar_codigo_vinculo_telegram(uuid)', '{service_role}'),
+    ('app.sembrar_catalogos_servicio(uuid)', '{service_role}'),
+    ('auditoria.verificar_cadena(uuid, timestamptz, timestamptz)', '{service_role}'),
+    ('app.tomar_mensajes(integer)', '{trabajador_mensajes}'),
+    ('app.marcar_enviado(uuid, uuid)', '{trabajador_mensajes}'),
+    ('app.marcar_fallido(uuid, text, uuid, boolean)', '{trabajador_mensajes}'),
+    ('app.vincular_telegram_personal(bigint, text)', '{trabajador_mensajes}'),
+    ('app.registrar_entrante_telegram(bigint, text, text)', '{trabajador_mensajes}'),
+    -- Nadie: las llaman funciones security definer o solo el dueño.
+    ('app.fecha_bitacora(timestamptz)', '{}'),
+    ('app.plantillas_mensaje()', '{}'),
+    ('app.renderizar_mensaje(text, jsonb)', '{}'),
+    ('app.valor_variable_valido(text, jsonb)', '{}'),
+    ('app.mensajes_max_intentos()', '{}'),
+    ('app.espera_reintento(integer)', '{}'),
+    ('auditoria.contexto()', '{}'),
+    ('auditoria.hash_fila(auditoria.cambios)', '{}'),
+    ('auditoria.quitar(text[], text[])', '{}'),
+    ('auditoria.uuid_seguro(text)', '{}'),
+    ('auditoria.ip_segura(text)', '{}'),
+    ('auditoria.columnas_reservadas()', '{}'),
+    ('auditoria.activar(regclass, text[], text[])', '{}');
+
+  select string_agg(firma, ', ') into culpables
+    from lista_blanca where to_regprocedure(firma) is null;
+  assert culpables is null, 'En la lista blanca pero no existen: ' || culpables;
+
+  with propias as (
+    select p.oid, p.oid::regprocedure::text as firma, p.prorettype = 'trigger'::regtype as disparador,
+           coalesce(array(select r.rolname::text from aclexplode(p.proacl) a
+                            join pg_roles r on r.oid = a.grantee
+                           where a.privilege_type = 'EXECUTE' and r.rolname <> o.rolname
+                           order by 1), '{}') as reales
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      join pg_roles o on o.oid = p.proowner
+     where n.nspname in ('app', 'auditoria', 'privado', 'public')
+       and not exists (select from pg_depend d
+                        where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
+  )
+  select string_agg(format('%s (tiene %s, debe %s)', x.firma, x.reales, coalesce(x.esperados::text, 'NO ESTÁ EN LA LISTA')), '; ' order by x.firma)
+    into culpables
+    from (select pr.firma, pr.reales,
+                 case when pr.disparador then '{}'::text[] else l.roles end as esperados
+            from propias pr
+            left join lista_blanca l on to_regprocedure(l.firma) = pr.oid) x
+   where x.esperados is null
+      or (select array_agg(e order by e) from unnest(x.esperados) e) is distinct from
+         nullif(x.reales, '{}');
+  assert culpables is null, 'Ejecución de funciones fuera de la lista blanca: ' || culpables;
+end $$;
+
+-- 13. Coherencia: lo que el catálogo usa debe poder ejecutarlo quien lo dispara
+--     (políticas → authenticated; CHECK, valores por omisión, columnas generadas y vistas →
+--     authenticated y service_role; una función invoker concedida a un rol → lo que llame).
+do $$
+declare culpables text;
+begin
+  with usos as (
+    select d.refobjid as funcion,
+           case d.classid when 'pg_policy'::regclass then array['authenticated']
+                          else array['authenticated', 'service_role'] end as roles,
+           d.classid::regclass::text as donde
+      from pg_depend d join pg_proc p on p.oid = d.refobjid join pg_namespace n on n.oid = p.pronamespace
+     where d.refclassid = 'pg_proc'::regclass and n.nspname in ('app', 'auditoria', 'privado')
+       and d.classid in ('pg_policy'::regclass, 'pg_constraint'::regclass,
+                         'pg_attrdef'::regclass, 'pg_rewrite'::regclass)
+  )
+  select string_agg(distinct format('%s para %s (%s)', u.funcion::regprocedure, r, u.donde), ', ')
+    into culpables
+    from usos u cross join unnest(u.roles) r
+   where not has_function_privilege(r, u.funcion, 'EXECUTE');
+  assert culpables is null, 'Funciones del catálogo sin EXECUTE para quien las dispara: ' || culpables;
+
+  with llamadas as (
+    select p.oid as llamadora, r.rolname, m[1] as esquema, m[2] as nombre
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      cross join lateral regexp_matches(p.prosrc, '(app|auditoria)\.([a-z0-9_]+)\s*\(', 'g') m
+      cross join (values ('authenticated'), ('service_role'), ('trabajador_mensajes')) r (rolname)
+     where n.nspname in ('app', 'auditoria') and not p.prosecdef
+       and p.prorettype <> 'trigger'::regtype
+       and has_function_privilege(r.rolname, p.oid, 'EXECUTE')
+  )
+  select string_agg(distinct format('%s llama a %s.%s sin EXECUTE para %s',
+                                    l.llamadora::regprocedure, l.esquema, l.nombre, l.rolname), '; ')
+    into culpables
+    from llamadas l
+   where not exists (select from pg_proc q join pg_namespace qn on qn.oid = q.pronamespace
+                      where qn.nspname = l.esquema and q.proname = l.nombre
+                        and has_function_privilege(l.rolname, q.oid, 'EXECUTE'));
+  assert culpables is null, 'Funciones invoker que llaman lo que su rol no puede: ' || culpables;
+end $$;
+
+-- 14. Todas las cadenas de auditoría íntegras. Si falla tras correr un guion de prueba, su
+--     limpieza borró filas de una cadena ajena (p. ej. la global de unidades): borra solo
+--     las cadenas de los servicios que el guion creó.
+do $$
+declare culpables text;
+begin
+  select string_agg(format('%s → %s', c.cadena_id, (auditoria.verificar_cadena(
+           nullif(c.cadena_id, '00000000-0000-0000-0000-000000000000'))).motivo), ', ')
+    into culpables
+    from auditoria.cadenas c
+   where auditoria.verificar_cadena(nullif(c.cadena_id, '00000000-0000-0000-0000-000000000000')) is not null;
+  assert culpables is null, 'Cadenas de auditoría rotas: ' || culpables;
+end $$;
+
 rollback;

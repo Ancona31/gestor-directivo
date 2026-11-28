@@ -47,7 +47,9 @@ delete from privado.enlaces_acceso where unidad_id = '$UNIDAD';
 delete from public.servicios where unidad_id = '$UNIDAD';
 delete from public.unidades where id = '$UNIDAD';
 delete from auth.users where id in ('${D[0]}', '${D[1]}', '${D[2]}', '${D[3]}', '${D[4]}', '${D[5]}', '${D[6]}');
-delete from auditoria.cambios where unidad_id = '$UNIDAD' or cadena_id in ('$SERVICIO', '$SERVICIO2');
+-- Solo las cadenas propias: la fila de la unidad vive en la cadena global, compartida con
+-- todo lo demás; borrarla deja un hueco que verificar_cadena(null) delata como "hueco".
+delete from auditoria.cambios where cadena_id in ('$SERVICIO', '$SERVICIO2');
 delete from auditoria.cadenas where cadena_id in ('$SERVICIO', '$SERVICIO2');
 SQL
   rm -rf "$TMP"

@@ -214,6 +214,9 @@ end $$;
 
 -- Sin políticas, authenticated no lee las tablas, pero sí busca diagnósticos por la función
 grant select on all tables in schema public to anon, authenticated;
+-- Desde 0015 las funciones nuevas nacen sin EXECUTE para PUBLIC (también las de pg_temp):
+-- las ayudas de esta prueba se abren a los roles que la prueba suplanta.
+grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 do $$
 begin
