@@ -71,7 +71,15 @@ export {
 } from "./tabla-orden";
 export { Embudo, type PropsEmbudo } from "./Embudo";
 export type { PasoEmbudo, Respuestas, ValorRespuesta, OpcionPaso } from "./embudo-logica";
-export { MarcoApp, type PropsMarcoApp, type DestinoNavegacion } from "./MarcoApp";
+export {
+  MarcoApp,
+  MarcoEscritorio,
+  type PropsMarcoApp,
+  type DestinoNavegacion,
+  type Ambiente,
+} from "./MarcoApp";
+export { BarraLateral, useTeclaMando, type PropsBarraLateral } from "./BarraLateral";
+export { BarraPestanas, type PropsBarraPestanas } from "./BarraPestanas";
 export { Pantalla, BotonBarra, type PropsPantalla } from "./Pantalla";
 export { ResortePresion } from "./ResortePresion";
 export {

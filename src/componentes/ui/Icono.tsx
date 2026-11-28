@@ -8,6 +8,30 @@ import type { SVGProps } from "react";
 const trazos = {
   cheque: <path d="M5 12.5 10 17.5 19 7" />,
   cruz: <path d="M6 6l12 12M18 6 6 18" />,
+  copiar: (
+    <>
+      <rect x="8.5" y="8.5" width="12" height="12" rx="2.5" />
+      <path d="M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5" />
+    </>
+  ),
+  filtro: (
+    <>
+      <path d="M4 7h9M18 7h2M4 17h3M11 17h9" />
+      <circle cx="15.5" cy="7" r="2.3" />
+      <circle cx="8.8" cy="17" r="2.3" />
+    </>
+  ),
+  imprimir: (
+    <>
+      <path d="M7 9V3.5h10V9" />
+      <rect x="3.5" y="9" width="17" height="8" rx="2.5" />
+      <path d="M7 14.5h10v6H7z" />
+    </>
+  ),
+  grafica: <path d="M5 19.5V11M12 19.5V5M19 19.5v-6" />,
+  bandera: <path d="M5.5 21V4M5.5 4h11.5l-2.2 4 2.2 4H5.5" />,
+  densidad: <path d="M4 5.5h16M4 10h16M4 14.5h16M4 19h16" />,
+  bisturi: <path d="M4 20 14.5 9.5l2 2L6.5 21.5ZM14.5 9.5l5-5a1.8 1.8 0 0 1 2.5 2.5l-5 5" />,
   mas: <path d="M12 5v14M5 12h14" />,
   menos: <path d="M5 12h14" />,
   info: (
