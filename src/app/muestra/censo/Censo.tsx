@@ -243,6 +243,13 @@ export function Censo() {
   const [confirmarAlta, setConfirmarAlta] = useState(false);
   const [nota, setNota] = useState(false);
   const buscador = useRef<HTMLInputElement>(null);
+  // El inspector va debajo de la barra de herramientas unificada (que puede ocupar dos renglones).
+  const [arribaInspector, setArribaInspector] = useState(68);
+  const abrirEnEscritorio = (p: PacientePrueba) => {
+    const barra = document.querySelector("header.vidrio-herramientas");
+    if (barra) setArribaInspector(Math.round(barra.getBoundingClientRect().bottom + 6));
+    setActiva(p.id);
+  };
   const mando = useTeclaMando();
 
   const visibles = useMemo(() => {
@@ -456,7 +463,12 @@ export function Censo() {
       <div className="hidden min-h-dvh flex-col gap-2 py-2 pr-2 lg:flex">
         <BarraHerramientas
           titulo="Censo"
-          subtitulo={`${pacientesPrueba.length} pacientes ficticios · bitácora 28/11 07:00`}
+          subtitulo={
+            <>
+              {pacientesPrueba.length} pacientes ficticios
+              <span className="hidden 2xl:inline"> · bitácora 28/11 07:00</span>
+            </>
+          }
           acciones={
             <>
               <Menu
@@ -506,7 +518,7 @@ export function Censo() {
             </>
           }
         >
-          <label className="relative flex h-8 w-[clamp(12rem,22vw,20rem)] items-center rounded-[0.5rem] bg-relleno">
+          <label className="relative flex h-8 w-[clamp(11rem,17vw,20rem)] items-center rounded-[0.5rem] bg-relleno">
             <span className="sr-only">Buscar en el censo</span>
             <Icono nombre="lupa" tamano={14} className="absolute left-2 text-texto-secundario" />
             <input
@@ -536,7 +548,7 @@ export function Censo() {
             seleccion={seleccion}
             alCambiarSeleccion={setSeleccion}
             activa={activa}
-            alActivar={(p) => setActiva(p.id)}
+            alActivar={abrirEnEscritorio}
             textoFila={textoCopiaPaciente}
             encabezadoCopia={ENCABEZADO_COPIA}
             alCopiar={setAviso}
@@ -595,7 +607,7 @@ export function Censo() {
         abierto={elegido !== null}
         alCerrar={() => setActiva(null)}
         ancho={ANCHO_INSPECTOR}
-        arriba={68}
+        arriba={arribaInspector}
         titulo={elegido?.nombre ?? ""}
         subtitulo={
           elegido
