@@ -299,6 +299,9 @@ end $$;
 -- El rol del worker no lee ninguna tabla directo, pero sí opera por sus funciones.
 select app.fn_encolar_mensaje('00000000-0000-0000-0000-0000000000b1', 'telegram', 'personal',
   '00000000-0000-0000-0000-0000000000c1', 'prueba', '{"folio": "W-1"}', 'prueba:W-1');
+-- En Supabase postgres no es superusuario: al crear el rol solo recibe ADMIN, no SET
+-- (PG 16+). Se concede SET dentro de esta transacción, que termina en rollback.
+grant trabajador_mensajes to current_user with set true, inherit false;
 set local role trabajador_mensajes;
 select pg_temp.debe_fallar($q$select count(*) from public.mensajes_salientes$q$, 'worker lee outbox directo');
 select pg_temp.debe_fallar($q$select count(*) from public.personal$q$, 'worker lee personal');

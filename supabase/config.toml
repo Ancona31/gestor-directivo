@@ -1,0 +1,60 @@
+# Supabase local (CLI 3.4.0). Referencia: https://supabase.com/docs/guides/local-development/cli/config
+# Solo lo necesario para F0: base, API (PostgREST) y Auth con sesiones anónimas.
+project_id = "gestor-directivo"
+
+[api]
+enabled = true
+port = 54321
+# "app" se expone porque las funciones del canje (app.crear_enlace, app.canjear_enlace,
+# app.declarar_personal…) viven ahí y se llaman por RPC. Cada función decide quién la ejecuta
+# con grant/revoke explícitos (0004, 0005). "privado" y "auditoria" NO se exponen.
+# En el proyecto de Supabase en la nube hay que exponer "app" igual (Data API → schemas).
+schemas = ["public", "graphql_public", "app"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+additional_redirect_urls = ["http://127.0.0.1:3000", "http://127.0.0.1:3100"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+# Cada dispositivo que canjea un enlace recibe una sesión anónima (AUDITORIA §5.2).
+enable_anonymous_sign_ins = true
+
+[auth.rate_limit]
+# Por IP y por hora. Las pruebas E2E crean varias sesiones seguidas desde 127.0.0.1.
+anonymous_users = 300
+
+[auth.email]
+enabled = true
+enable_confirmations = false
+
+# Servicios que F0 no usa: apagados para que el arranque sea ligero.
+[realtime]
+enabled = false
+
+[studio]
+enabled = false
+
+[storage]
+enabled = false
+
+[local_smtp]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
