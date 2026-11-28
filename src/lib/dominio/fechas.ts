@@ -1,0 +1,40 @@
+/** Mérida no tiene horario de verano: UTC−6 fijo todo el año. */
+export const ZONA_HORARIA = "America/Merida";
+const DESFASE_MS = 6 * 60 * 60 * 1000;
+const HORA_CORTE = 7;
+
+function partesMerida(instante: Date) {
+  const local = new Date(instante.getTime() - DESFASE_MS);
+  return {
+    anio: local.getUTCFullYear(),
+    mes: local.getUTCMonth(),
+    dia: local.getUTCDate(),
+    hora: local.getUTCHours(),
+  };
+}
+
+function aISO(anio: number, mes: number, dia: number): string {
+  return new Date(Date.UTC(anio, mes, dia)).toISOString().slice(0, 10);
+}
+
+/** Fecha de calendario (AAAA-MM-DD) en Mérida para un instante. */
+export function fechaMerida(instante: Date): string {
+  const { anio, mes, dia } = partesMerida(instante);
+  return aISO(anio, mes, dia);
+}
+
+/**
+ * Día de bitácora al que pertenece un instante. La bitácora "del día X al X+1"
+ * cubre de las 07:00 de X a las 06:59 de X+1 (hora de Mérida).
+ */
+export function fechaBitacora(instante: Date): string {
+  const { anio, mes, dia, hora } = partesMerida(instante);
+  return aISO(anio, mes, hora < HORA_CORTE ? dia - 1 : dia);
+}
+
+/** Días naturales transcurridos entre dos instantes, por fecha de Mérida. */
+export function diasNaturales(desde: Date, hasta: Date): number {
+  const a = Date.parse(fechaMerida(desde));
+  const b = Date.parse(fechaMerida(hasta));
+  return Math.round((b - a) / 86_400_000);
+}
