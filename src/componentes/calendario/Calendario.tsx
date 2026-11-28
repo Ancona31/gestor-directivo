@@ -22,7 +22,8 @@ import type {
 
 import { aparienciaDeEvento, descripcionDeEvento, esMovible, ETIQUETA_TIPO, ICONO_TIPO } from "./apariencia";
 import { Icono } from "./iconos";
-import { CONSULTA_MOVIL, CONSULTA_SIN_MOVIMIENTO, useConsultaMedia } from "./useConsultaMedia";
+import { CONSULTA_MOVIL, CONSULTA_SIN_MOVIMIENTO, useConsultaMedia, useHoyMerida } from "./useConsultaMedia";
+import { ahoraCalendario, desdeCalendario, fechaDesdeCalendario, haciaCalendario, ZONA_FULLCALENDAR } from "./zona";
 import {
   TIPOS_EVENTO,
   type EventoCalendario,
@@ -75,6 +76,9 @@ const VISTAS_MOVIL = {
     dayHeaderFormat: { weekday: "narrow" },
     eventDisplay: "list-item",
     dayMaxEvents: 3,
+    /* «+5» y no «+5 más»: en una celda de ~46 px no cabe la palabra. El
+       nombre accesible («Mostrar 5 eventos más») lo sigue poniendo el locale. */
+    moreLinkContent: (arg: { num: number }) => `+${arg.num}`,
   },
   timeGridWeek: {
     titleFormat: { day: "numeric", month: "short" },
@@ -83,16 +87,6 @@ const VISTAS_MOVIL = {
   listWeek: { titleFormat: { day: "numeric", month: "short" } },
 } as const;
 
-function dosDigitos(n: number) {
-  return String(n).padStart(2, "0");
-}
-
-/** Fecha de FullCalendar (zona local) a cadena de pared, sin desfase. */
-function aCadena(fecha: Date, soloFecha: boolean): string {
-  const dia = `${fecha.getFullYear()}-${dosDigitos(fecha.getMonth() + 1)}-${dosDigitos(fecha.getDate())}`;
-  if (soloFecha) return dia;
-  return `${dia}T${dosDigitos(fecha.getHours())}:${dosDigitos(fecha.getMinutes())}:00`;
-}
 
 function eventoDe(arg: { event: { extendedProps: Record<string, unknown> } }): EventoCalendario {
   return arg.event.extendedProps.evento as EventoCalendario;
@@ -134,11 +128,22 @@ function clasesEvento(arg: { event: { extendedProps: Record<string, unknown> } }
 }
 
 export interface PropsCalendario {
+  /**
+   * Eventos con hora: `inicio`/`fin` como instantes ISO con zona (los
+   * `timestamptz` de la base). De todo el día: fechas de Mérida AAAA-MM-DD.
+   * Siempre se pintan en hora de Mérida, sea cual sea la zona del navegador.
+   */
   eventos: EventoCalendario[];
   /** Vista al abrir en escritorio. En móvil siempre abre en agenda. */
   vistaInicial?: VistaCalendario;
-  /** AAAA-MM-DD. Por omisión, hoy. */
+  /** AAAA-MM-DD (Mérida). Por omisión, hoy de Mérida. */
   fechaInicial?: string;
+  /**
+   * Fija el "hoy" (AAAA-MM-DD de Mérida). Por omisión se lee del reloj en
+   * hora de Mérida. La rejilla acepta el mismo prop: pásales el mismo valor
+   * o ninguno, para que coincidan.
+   */
+  hoy?: string;
   /** Capas visibles al abrir. Por omisión, todas. */
   capasIniciales?: TipoEvento[];
   alElegirEvento?: (evento: EventoCalendario) => void;
@@ -161,6 +166,7 @@ export function Calendario({
   vistaInicial = "semana",
   fechaInicial,
   capasIniciales,
+  hoy: hoyFijo,
   alElegirEvento,
   alElegirFecha,
   alMoverEvento,
@@ -168,6 +174,10 @@ export function Calendario({
 }: PropsCalendario) {
   const esMovil = useConsultaMedia(CONSULTA_MOVIL);
   const sinMovimiento = useConsultaMedia(CONSULTA_SIN_MOVIMIENTO);
+  const hoy = useHoyMerida(hoyFijo);
+  /* FullCalendar corre en UTC con la hora de pared de Mérida (ver zona.ts);
+     su "ahora" también tiene que ser la de Mérida. */
+  const ahora = useCallback(() => ahoraCalendario(new Date(), hoyFijo), [hoyFijo]);
   const calendario = useRef<FullCalendar>(null);
   const idTitulo = useId();
 
@@ -197,8 +207,8 @@ export function Calendario({
         .map((e) => ({
           id: e.id,
           title: e.titulo,
-          start: e.inicio,
-          end: e.fin,
+          start: haciaCalendario(e.inicio, e.todoElDia ?? false),
+          end: e.fin ? haciaCalendario(e.fin, e.todoElDia ?? false) : undefined,
           allDay: e.todoElDia ?? false,
           editable: alMoverEvento ? esMovible(e) : false,
           extendedProps: { evento: e },
@@ -217,12 +227,17 @@ export function Calendario({
   );
 
   const alClicFecha = useCallback(
-    (arg: DateClickArg) => alElegirFecha?.({ fecha: aCadena(arg.date, arg.allDay), todoElDia: arg.allDay }),
+    (arg: DateClickArg) =>
+      alElegirFecha?.({
+        fecha: fechaDesdeCalendario(arg.date),
+        instante: arg.allDay ? null : desdeCalendario(arg.date, false),
+        todoElDia: arg.allDay,
+      }),
     [alElegirFecha],
   );
 
   const alClicDia = useCallback(
-    (fecha: Date) => alElegirFecha?.({ fecha: aCadena(fecha, true), todoElDia: true }),
+    (fecha: Date) => alElegirFecha?.({ fecha: fechaDesdeCalendario(fecha), instante: null, todoElDia: true }),
     [alElegirFecha],
   );
 
@@ -232,8 +247,8 @@ export function Calendario({
       const todoElDia = arg.event.allDay;
       const resultado = await alMoverEvento({
         evento: eventoDe(arg),
-        inicio: aCadena(arg.event.start, todoElDia),
-        fin: arg.event.end ? aCadena(arg.event.end, todoElDia) : null,
+        inicio: desdeCalendario(arg.event.start, todoElDia),
+        fin: arg.event.end ? desdeCalendario(arg.event.end, todoElDia) : null,
         todoElDia,
       });
       if (resultado === false) arg.revert();
@@ -258,7 +273,13 @@ export function Calendario({
     });
 
   return (
-    <section className="cal-raiz" aria-labelledby={idTitulo} data-vista={vista} data-movil={esMovil ? "" : undefined}>
+    <section
+      className="cal-raiz"
+      aria-labelledby={idTitulo}
+      data-vista={vista}
+      data-movil={esMovil ? "" : undefined}
+      data-hoy={hoy ?? undefined}
+    >
       <div className="cal-barra">
         <div className="cal-navegacion">
           <button type="button" className="cal-boton cal-boton--icono" onClick={() => mover("prev")} aria-label="Periodo anterior">
@@ -307,16 +328,18 @@ export function Calendario({
       </div>
 
       <div className="cal-lienzo">
-        {esMovil === null ? (
+        {esMovil === null || hoy === null ? (
           <div className="cal-esqueleto" aria-hidden="true" />
         ) : (
           <FullCalendar
             ref={calendario}
             plugins={PLUGINS}
             locale={LOCALE_MX}
+            timeZone={ZONA_FULLCALENDAR}
+            now={ahora}
             firstDay={1}
             initialView={VISTA_FC[vista]}
-            initialDate={fechaInicial}
+            initialDate={fechaInicial ?? hoy}
             headerToolbar={false}
             views={esMovil ? VISTAS_MOVIL : VISTAS_ESCRITORIO}
             titleRangeSeparator=" – "

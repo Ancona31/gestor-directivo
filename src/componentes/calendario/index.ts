@@ -3,3 +3,5 @@ export { RejillaQuirofano, type HuecoElegido, type PropsRejillaQuirofano } from 
 export * from "./tipos";
 export * from "./ocupacion";
 export { aparienciaDeEvento, descripcionDeEvento, esMovible } from "./apariencia";
+export { haciaCalendario, desdeCalendario, instanteMerida, hoyMerida } from "./zona";
+export { useHoyMerida } from "./useConsultaMedia";

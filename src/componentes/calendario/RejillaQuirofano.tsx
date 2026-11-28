@@ -23,10 +23,14 @@ import {
   type ReglasCupo,
   type TurnoQuirofano,
 } from "./ocupacion";
-import { CONSULTA_SIN_MOVIMIENTO, useConsultaMedia } from "./useConsultaMedia";
+import { CONSULTA_SIN_MOVIMIENTO, useConsultaMedia, useHoyMerida } from "./useConsultaMedia";
+import { instanteMerida } from "./zona";
 
 export interface HuecoElegido {
+  /** Fecha de Mérida AAAA-MM-DD. */
   fecha: string;
+  /** Inicio del turno como instante ISO UTC ("…Z"). */
+  inicio: string;
   quirofanoId: string;
   turno: string;
   /** Posición que ocuparía la nueva cirugía (1 = primera). */
@@ -44,7 +48,10 @@ export interface PropsRejillaQuirofano {
   ausencias?: AusenciaRejilla[];
   asignaciones?: AsignacionQuirofano[];
   reglas?: ReglasCupo;
-  /** AAAA-MM-DD de hoy, para resaltarlo. Se pasa desde fuera: la rejilla no lee el reloj. */
+  /**
+   * Fija el "hoy" (AAAA-MM-DD de Mérida). Por omisión se lee del reloj en hora
+   * de Mérida, igual que el `Calendario`, para que ambos coincidan.
+   */
   hoy?: string;
   alElegirCirugia?: (cirugia: CirugiaRejilla) => void;
   alElegirHueco?: (hueco: HuecoElegido) => void;
@@ -161,8 +168,10 @@ function Celda({
   alElegirCirugia,
   alElegirHueco,
   etiquetaHueco,
+  inicioTurno,
 }: {
   celda: CeldaOcupacion;
+  inicioTurno: string;
   reglas: ReglasCupo;
   alElegirCirugia?: (c: CirugiaRejilla) => void;
   alElegirHueco?: (h: HuecoElegido) => void;
@@ -202,6 +211,7 @@ function Celda({
             onClick={() =>
               alElegirHueco({
                 fecha: celda.fecha,
+                inicio: instanteMerida(celda.fecha, inicioTurno),
                 quirofanoId: celda.quirofanoId,
                 turno: celda.turno,
                 orden: celda.cirugias.length + i + 1,
@@ -241,7 +251,7 @@ export function RejillaQuirofano({
   ausencias,
   asignaciones,
   reglas = REGLAS_PREDETERMINADAS,
-  hoy,
+  hoy: hoyFijo,
   alElegirCirugia,
   alElegirHueco,
   alCambiarSemana,
@@ -258,17 +268,19 @@ export function RejillaQuirofano({
   );
   const resumen = useMemo(() => resumir(celdas.values()), [celdas]);
 
+  const hoy = useHoyMerida(hoyFijo);
   const indiceHoy = hoy ? dias.indexOf(hoy) : -1;
-  const [diaActivo, setDiaActivo] = useState(Math.max(0, indiceHoy));
-  const activo = Math.min(diaActivo, dias.length - 1);
+  /* `null` = nadie ha elegido día: se abre en hoy (si cae en la semana). */
+  const [diaActivo, setDiaActivo] = useState<number | null>(null);
+  const activo = Math.min(diaActivo ?? Math.max(0, indiceHoy), dias.length - 1);
 
   /* Al montar (o cambiar de semana), el carrusel del móvil abre en el día activo. */
   useEffect(() => {
     const el = pista.current;
     if (el && el.clientWidth > 0) el.scrollLeft = activo * el.clientWidth;
-    // Solo al cambiar de semana: el desplazamiento manual ya mueve `activo`.
+    // Solo al cambiar de semana o al conocerse hoy: el desplazamiento manual ya mueve `activo`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [semana]);
+  }, [semana, indiceHoy]);
 
   /* Si cambia el ancho (giro del teléfono, ventana que se redimensiona) el
      desplazamiento queda a media página: se recoloca en el día activo. */
@@ -319,7 +331,7 @@ export function RejillaQuirofano({
   const rango = `${FORMATO_SEMANA_CORTO.format(aFecha(dias[0]))} – ${FORMATO_SEMANA_CORTO.format(aFecha(dias[dias.length - 1]))}`;
 
   return (
-    <section className="cal-raiz cal-rejilla" aria-labelledby={idTitulo}>
+    <section className="cal-raiz cal-rejilla" aria-labelledby={idTitulo} data-hoy={hoy ?? undefined}>
       <div className="cal-barra">
         <div className="cal-navegacion">
           {alCambiarSemana ? (
@@ -327,7 +339,10 @@ export function RejillaQuirofano({
               type="button"
               className="cal-boton cal-boton--icono"
               aria-label="Semana anterior"
-              onClick={() => alCambiarSemana(sumarDias(dias[0], -7))}
+              onClick={() => {
+                setDiaActivo(null);
+                alCambiarSemana(sumarDias(dias[0], -7));
+              }}
             >
               <span aria-hidden="true">‹</span>
             </button>
@@ -337,7 +352,10 @@ export function RejillaQuirofano({
               type="button"
               className="cal-boton cal-boton--icono"
               aria-label="Semana siguiente"
-              onClick={() => alCambiarSemana(sumarDias(dias[0], 7))}
+              onClick={() => {
+                setDiaActivo(null);
+                alCambiarSemana(sumarDias(dias[0], 7));
+              }}
             >
               <span aria-hidden="true">›</span>
             </button>
@@ -405,6 +423,7 @@ export function RejillaQuirofano({
                         alElegirCirugia={alElegirCirugia}
                         alElegirHueco={alElegirHueco}
                         etiquetaHueco={etiquetaHueco(d, q, t)}
+                        inicioTurno={t.inicio}
                       />
                     </td>
                   ))}
@@ -457,6 +476,7 @@ export function RejillaQuirofano({
                         alElegirCirugia={alElegirCirugia}
                         alElegirHueco={alElegirHueco}
                         etiquetaHueco={etiquetaHueco(d, q, t)}
+                        inicioTurno={t.inicio}
                       />
                     </div>
                   ))}

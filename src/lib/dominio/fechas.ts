@@ -48,3 +48,25 @@ export function fechaHoraMerida(instante: Date): string {
     `${dos(local.getUTCHours())}:${dos(local.getUTCMinutes())}`
   );
 }
+
+/**
+ * Hora de pared de Mérida de un instante, sin desfase: "AAAA-MM-DDTHH:MM:SS".
+ * Es la forma en que la interfaz pinta horas sin depender de la zona del
+ * navegador.
+ */
+export function paredMerida(instante: Date): string {
+  return new Date(instante.getTime() - DESFASE_MS).toISOString().slice(0, 19);
+}
+
+/**
+ * Inverso de `paredMerida`: una hora de pared de Mérida ("AAAA-MM-DDTHH:MM",
+ * con segundos, o "AAAA-MM-DD" para la medianoche) al instante que le
+ * corresponde.
+ */
+export function instanteDesdeParedMerida(pared: string): Date {
+  const normal = pared.length === 10 ? `${pared}T00:00:00` : pared.length === 16 ? `${pared}:00` : pared;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(normal)) {
+    throw new Error(`Hora de pared inválida: "${pared}"`);
+  }
+  return new Date(Date.parse(`${normal}Z`) + DESFASE_MS);
+}

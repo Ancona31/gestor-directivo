@@ -3,9 +3,12 @@
  * variante trae solo los campos que le tocan y el compilador obliga a tratar
  * las tres en cada `switch`.
  *
- * Fechas: cadenas ISO sin desfase ("2026-12-01T08:00:00") en hora de pared de
- * Mérida, o solo fecha ("2026-12-01") para eventos de todo el día. El
- * calendario no convierte zonas: lo que llega es lo que se pinta.
+ * Fechas (contrato de zona, ver `zona.ts`):
+ * - Con hora: instante ISO CON zona ("2026-12-01T14:00:00Z" o
+ *   "2026-12-01T08:00:00-06:00"), como lo entrega un `timestamptz`. Sin zona
+ *   se rechaza.
+ * - Todo el día: fecha de Mérida "AAAA-MM-DD"; `fin` es exclusivo.
+ * El calendario pinta SIEMPRE hora de Mérida, sea cual sea la del navegador.
  */
 
 export type Turno = "matutino" | "vespertino";
@@ -79,14 +82,18 @@ export const TIPOS_EVENTO: readonly TipoEvento[] = ["cirugia", "ausencia", "even
 export type VistaCalendario = "mes" | "semana" | "agenda";
 
 export interface FechaElegida {
-  /** AAAA-MM-DD o AAAA-MM-DDTHH:MM:SS (hora de pared). */
+  /** Fecha de Mérida AAAA-MM-DD. */
   fecha: string;
+  /** Instante ISO UTC ("…Z") si se eligió una hora; `null` si fue el día. */
+  instante: string | null;
   todoElDia: boolean;
 }
 
 export interface MovimientoEvento {
   evento: EventoCalendario;
+  /** Instante ISO UTC ("…Z"), o fecha de Mérida AAAA-MM-DD si es de todo el día. */
   inicio: string;
+  /** Igual que `inicio`; para todo el día es exclusivo. */
   fin: string | null;
   todoElDia: boolean;
 }

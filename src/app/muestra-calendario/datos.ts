@@ -1,6 +1,7 @@
 /* Datos FICTICIOS para la página de muestra. Ningún nombre corresponde a una
    persona real. Semana fija (30 nov – 4 dic 2026) para que las capturas sean
-   reproducibles. */
+   reproducibles. Los eventos con hora van como instantes UTC ("…Z"), igual
+   que los `timestamptz` que entregará la base; se pintan en hora de Mérida. */
 
 import type {
   AsignacionQuirofano,
@@ -12,7 +13,6 @@ import type {
 } from "@/componentes/calendario";
 
 export const SEMANA = "2026-11-30";
-export const HOY_MUESTRA = "2026-12-01";
 
 export const QUIROFANOS: Quirofano[] = [
   { id: "q1", nombre: "Quirófano 1" },
@@ -88,6 +88,16 @@ export const CIRUGIAS: CirugiaRejilla[] = [
   // Viernes: una suspendida (se ve, pero libera el lugar).
   cx("2026-12-04", "q1", "matutino", cuatro, "Osteosíntesis de clavícula", "mayor"),
   cx("2026-12-04", "q1", "matutino", cuatro, "Retiro de material", "menor", "suspendida"),
+  // Miércoles 9: día cargado (8 cirugías, 2 por turno en cada quirófano) para
+  // probar el «+N más» de la vista de mes.
+  cx("2026-12-09", "q1", "matutino", uno, "Osteosíntesis de tobillo", "mayor"),
+  cx("2026-12-09", "q1", "matutino", uno, "Retiro de material", "menor"),
+  cx("2026-12-09", "q1", "vespertino", dos, "Clavo de fémur", "mayor"),
+  cx("2026-12-09", "q1", "vespertino", dos, "Túnel del carpo", "menor"),
+  cx("2026-12-09", "q2", "matutino", tres, "Placa de radio distal", "mayor"),
+  cx("2026-12-09", "q2", "matutino", tres, "Quiste sinovial", "menor"),
+  cx("2026-12-09", "q2", "vespertino", cuatro, "Artroscopia de rodilla", "mayor"),
+  cx("2026-12-09", "q2", "vespertino", cuatro, "Dedo en gatillo", "menor"),
 ];
 
 export const AUSENCIAS_EVENTOS: EventoAusencia[] = [
@@ -120,8 +130,8 @@ export const EVENTOS_SERVICIO: EventoServicio[] = [
     id: "sv-1",
     tipo: "evento_servicio",
     titulo: "Sesión COCOIT",
-    inicio: "2026-12-02T15:00:00",
-    fin: "2026-12-02T16:00:00",
+    inicio: "2026-12-02T21:00:00Z", // 15:00 Mérida
+    fin: "2026-12-02T22:00:00Z",
     estado: "confirmado",
     categoria: "cocoit",
     lugar: "Aula 2",
@@ -139,8 +149,8 @@ export const EVENTOS_SERVICIO: EventoServicio[] = [
     id: "sv-3",
     tipo: "evento_servicio",
     titulo: "Junta del servicio",
-    inicio: "2026-11-30T07:00:00",
-    fin: "2026-11-30T07:45:00",
+    inicio: "2026-11-30T13:00:00Z", // 07:00 Mérida
+    fin: "2026-11-30T13:45:00Z",
     estado: "confirmado",
     categoria: "junta",
     lugar: "Jefatura",
