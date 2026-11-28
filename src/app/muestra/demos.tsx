@@ -112,20 +112,46 @@ export function DemoControles() {
           ]}
         />
       </div>
-      <BarraBusqueda valor={busqueda} alCambiar={setBusqueda} marcador="Buscar paciente de prueba" className="max-w-md" />
+      <BarraBusqueda
+        valor={busqueda}
+        alCambiar={setBusqueda}
+        marcador="Buscar paciente de prueba"
+        className="max-w-md"
+      />
       <Lista titulo="Controles en lista" className="max-w-md">
         <FilaLista
           icono="luna"
           colorIcono="indigo"
           titulo="Guardia nocturna"
-          accesorio={<Interruptor etiquetaAccesible="Guardia nocturna" checked={nocturno} onChange={(e) => setNocturno(e.currentTarget.checked)} />}
+          accesorio={
+            <Interruptor
+              etiquetaAccesible="Guardia nocturna"
+              checked={nocturno}
+              onChange={(e) => setNocturno(e.currentTarget.checked)}
+            />
+          }
         />
-        <FilaLista icono="escudo" colorIcono="gris" titulo="Interruptor deshabilitado" accesorio={<Interruptor etiquetaAccesible="Deshabilitado" disabled />} />
+        <FilaLista
+          icono="escudo"
+          colorIcono="gris"
+          titulo="Interruptor deshabilitado"
+          accesorio={<Interruptor etiquetaAccesible="Deshabilitado" disabled />}
+        />
         <FilaLista
           icono="gota"
           colorIcono="rojo"
           titulo="Hb mínima"
-          accesorio={<Stepper etiqueta="hemoglobina mínima" valor={hb} alCambiar={setHb} minimo={7} maximo={13} paso={0.5} formato={(v) => v.toFixed(1)} />}
+          accesorio={
+            <Stepper
+              etiqueta="hemoglobina mínima"
+              valor={hb}
+              alCambiar={setHb}
+              minimo={7}
+              maximo={13}
+              paso={0.5}
+              formato={(v) => v.toFixed(1)}
+            />
+          }
         />
         <FilaLista
           icono="mas-opciones"
@@ -138,7 +164,12 @@ export function DemoControles() {
                 { etiqueta: "Editar", icono: "lapiz", alElegir: () => undefined },
                 { etiqueta: "Compartir", icono: "compartir", alElegir: () => undefined },
                 "separador",
-                { etiqueta: "Eliminar ejemplo", icono: "basura", destructiva: true, alElegir: () => undefined },
+                {
+                  etiqueta: "Eliminar ejemplo",
+                  icono: "basura",
+                  destructiva: true,
+                  alElegir: () => undefined,
+                },
               ]}
             />
           }
@@ -146,7 +177,10 @@ export function DemoControles() {
       </Lista>
       <div className="flex flex-col">
         <Casilla etiqueta="Ayuno confirmado" defaultChecked />
-        <Casilla etiqueta="Profilaxis aplicada" descripcion="Casilla redonda con palomita, como en Recordatorios." />
+        <Casilla
+          etiqueta="Profilaxis aplicada"
+          descripcion="Casilla redonda con palomita, como en Recordatorios."
+        />
       </div>
     </div>
   );
@@ -155,15 +189,28 @@ export function DemoControles() {
 export function DemoCampos() {
   return (
     <div className="grid gap-8 md:grid-cols-2">
-      <Lista titulo="Campos en grupo (como Ajustes)" pie="La etiqueta a la izquierda; el valor se edita a la derecha.">
+      <Lista
+        titulo="Campos en grupo (como Ajustes)"
+        pie="La etiqueta a la izquierda; el valor se edita a la derecha."
+      >
         <FilaCampo etiqueta="Nombre" defaultValue="Paciente Prueba 11" />
         <FilaCampo etiqueta="Hemoglobina" inputMode="decimal" defaultValue="9.5" sufijo="g/dL" />
         <FilaCampo etiqueta="Teléfono" placeholder="999 000 0000" inputMode="tel" />
       </Lista>
       <div className="flex flex-col gap-4">
-        <Campo etiqueta="Nombre de prueba" placeholder="Paciente Prueba 12" ayuda="Solo datos ficticios." obligatorio />
+        <Campo
+          etiqueta="Nombre de prueba"
+          placeholder="Paciente Prueba 12"
+          ayuda="Solo datos ficticios."
+          obligatorio
+        />
         <Campo variante="numero" etiqueta="Edad" sufijo="años" defaultValue="45" />
-        <Campo etiqueta="Correo de prueba" type="email" defaultValue="no-es-correo" error="Escribe un correo válido, p. ej. alguien@ejemplo.org." />
+        <Campo
+          etiqueta="Correo de prueba"
+          type="email"
+          defaultValue="no-es-correo"
+          error="Escribe un correo válido, p. ej. alguien@ejemplo.org."
+        />
         <Selector
           etiqueta="Cama"
           marcador="Elige una cama"
@@ -228,7 +275,11 @@ export function DemoBurbujas() {
   return (
     <div className="flex flex-wrap items-center gap-6">
       <Burbuja cantidad={3} etiqueta="3 pendientes de prueba">
-        <button type="button" aria-label="Pendientes, 3 sin atender" className="vidrio inline-flex size-11 items-center justify-center rounded-full text-acento">
+        <button
+          type="button"
+          aria-label="Pendientes, 3 sin atender"
+          className="vidrio inline-flex size-11 items-center justify-center rounded-full text-acento"
+        >
           <Icono nombre="campana" tamano={22} />
         </button>
       </Burbuja>
@@ -304,25 +355,38 @@ export function DemoCapas() {
         titulo="Nota de prueba"
         detentes={["media", "completa"]}
         accionIzquierda={
-          <button type="button" onClick={() => setHoja(false)} className="min-h-toque px-2 text-cuerpo text-acento active:opacity-50">
+          <button
+            type="button"
+            onClick={() => setHoja(false)}
+            className="min-h-toque px-2 text-cuerpo text-acento active:opacity-50"
+          >
             Cancelar
           </button>
         }
         accionDerecha={
-          <button type="button" onClick={() => setHoja(false)} className="min-h-toque px-2 text-cuerpo font-semibold text-acento active:opacity-50">
+          <button
+            type="button"
+            onClick={() => setHoja(false)}
+            className="min-h-toque px-2 text-cuerpo font-semibold text-acento active:opacity-50"
+          >
             Listo
           </button>
         }
       >
         <div className="flex flex-col gap-6">
           <p className="px-1 text-subencabezado text-texto-secundario">
-            Arrastra el asa: se detiene a media altura o a pantalla completa. Suelta con fuerza hacia abajo para cerrar. Se puede
-            agarrar a media animación.
+            Arrastra el asa: se detiene a media altura o a pantalla completa. Suelta con fuerza
+            hacia abajo para cerrar. Se puede agarrar a media animación.
           </p>
           <Lista titulo="Datos de prueba">
             <FilaCampo etiqueta="Título" placeholder="Escribe algo" />
             <FilaLista icono="calendario" colorIcono="naranja" titulo="Fecha" valor="Hoy" />
-            <FilaLista icono="campana" colorIcono="rojo" titulo="Avisar" accesorio={<Interruptor etiquetaAccesible="Avisar" defaultChecked />} />
+            <FilaLista
+              icono="campana"
+              colorIcono="rojo"
+              titulo="Avisar"
+              accesorio={<Interruptor etiquetaAccesible="Avisar" defaultChecked />}
+            />
           </Lista>
           {Array.from({ length: 4 }, (_, i) => (
             <Lista key={i} titulo={`Sección de relleno ${i + 1}`}>
@@ -351,7 +415,11 @@ export function DemoCapas() {
       >
         <div className="flex flex-col gap-4 pb-2">
           <Campo etiqueta="Título de prueba" placeholder="Escribe algo" />
-          <Campo variante="area" etiqueta="Detalle" ayuda="El foco no sale de la hoja; Escape la cierra." />
+          <Campo
+            variante="area"
+            etiqueta="Detalle"
+            ayuda="El foco no sale de la hoja; Escape la cierra."
+          />
         </div>
       </Modal>
 
@@ -360,9 +428,22 @@ export function DemoCapas() {
         alCerrar={() => setAcciones(false)}
         titulo="Paciente Prueba 07"
         acciones={[
-          { etiqueta: "Marcar laboratorios", icono: "documento", alElegir: () => setAcciones(false) },
-          { etiqueta: "Programar cirugía", icono: "calendario", alElegir: () => setAcciones(false) },
-          { etiqueta: "Dar de alta", icono: "basura", destructiva: true, alElegir: () => setAcciones(false) },
+          {
+            etiqueta: "Marcar laboratorios",
+            icono: "documento",
+            alElegir: () => setAcciones(false),
+          },
+          {
+            etiqueta: "Programar cirugía",
+            icono: "calendario",
+            alElegir: () => setAcciones(false),
+          },
+          {
+            etiqueta: "Dar de alta",
+            icono: "basura",
+            destructiva: true,
+            alElegir: () => setAcciones(false),
+          },
         ]}
       />
 
@@ -392,15 +473,28 @@ const columnas: ColumnaTabla<PacientePrueba>[] = [
       <span className="flex items-center gap-2.5">
         <span className="font-semibold">{p.nombre}</span>
         {p.alergia ? <AlertaClinica tipo="alergia" detalle={p.alergia} tamano="chico" /> : null}
-        {p.anticoagulante ? <AlertaClinica tipo="anticoagulante" detalle={p.anticoagulante} tamano="chico" /> : null}
+        {p.anticoagulante ? (
+          <AlertaClinica tipo="anticoagulante" detalle={p.anticoagulante} tamano="chico" />
+        ) : null}
       </span>
     ),
   },
   { clave: "cama", titulo: "Cama", valor: (p) => p.cama, className: "tabular-nums" },
-  { clave: "semaforo", titulo: "Operable", valor: (p) => p.semaforo, celda: (p) => <Semaforo estado={p.semaforo} faltantes={p.faltantes} /> },
+  {
+    clave: "semaforo",
+    titulo: "Operable",
+    valor: (p) => p.semaforo,
+    celda: (p) => <Semaforo estado={p.semaforo} faltantes={p.faltantes} />,
+  },
   { clave: "edad", titulo: "Edad", valor: (p) => p.edad, alinear: "fin" },
   { clave: "sexo", titulo: "Sexo", valor: (p) => p.sexo, alinear: "centro" },
-  { clave: "hb", titulo: "Hb g/dL", valor: (p) => p.hb, alinear: "fin", celda: (p) => (p.hb === null ? "—" : p.hb.toFixed(1)) },
+  {
+    clave: "hb",
+    titulo: "Hb g/dL",
+    valor: (p) => p.hb,
+    alinear: "fin",
+    celda: (p) => (p.hb === null ? "—" : p.hb.toFixed(1)),
+  },
 ];
 
 export function DemoTabla() {
@@ -421,7 +515,12 @@ export function DemoTabla() {
       <p className="px-4 text-pie text-texto-secundario" aria-live="polite">
         {elegida ? `Tocaste: ${elegida}.` : "Toca una fila para abrirla."}
       </p>
-      <EstadoVacio icono="bandeja" titulo="Sin pacientes de prueba" descripcion="Así se ve una tabla o lista vacía." accion={<Boton variante="tintado">Agregar ingreso</Boton>} />
+      <EstadoVacio
+        icono="bandeja"
+        titulo="Sin pacientes de prueba"
+        descripcion="Así se ve una tabla o lista vacía."
+        accion={<Boton variante="tintado">Agregar ingreso</Boton>}
+      />
     </div>
   );
 }
@@ -445,7 +544,10 @@ function Par({ titulo, reposo, activo }: { titulo: string; reposo: ReactNode; ac
 export function DemoAlertas() {
   const [horas, setHoras] = useState(31);
   return (
-    <ul role="list" className="esquina-continua list-none overflow-hidden rounded-grupo bg-superficie pl-0">
+    <ul
+      role="list"
+      className="esquina-continua list-none overflow-hidden rounded-grupo bg-superficie pl-0"
+    >
       <Par
         titulo="Alergia"
         reposo={<Indicador icono="cheque" tono="gris" texto="Sin alergias conocidas" />}
@@ -471,7 +573,11 @@ export function DemoAlertas() {
         reposo={<Semaforo estado="verde" />}
         activo={
           <div className="flex w-full flex-col gap-3">
-            <Semaforo estado="amarillo" forma="detalle" faltantes={["Valoración preanestésica (VPA)", "Plaquetas sin capturar"]} />
+            <Semaforo
+              estado="amarillo"
+              forma="detalle"
+              faltantes={["Valoración preanestésica (VPA)", "Plaquetas sin capturar"]}
+            />
             <Semaforo estado="rojo" forma="detalle" faltantes={["Glucosa 236 mg/dL (> 200)"]} />
           </div>
         }
@@ -537,7 +643,11 @@ export function DemoAlertas() {
           <>
             <RelojFractura horas={horas} />
             <RelojFractura horas={52} />
-            <Boton variante="gris" tamano="compacto" onClick={() => setHoras((h) => (h >= 60 ? 6 : h + 9))}>
+            <Boton
+              variante="gris"
+              tamano="compacto"
+              onClick={() => setHoras((h) => (h >= 60 ? 6 : h + 9))}
+            >
               +9 h
             </Boton>
           </>
@@ -551,7 +661,9 @@ export function DemoAlertas() {
       <Par
         titulo="Envío a tercer nivel"
         reposo={<Indicador icono="enviar" tono="gris" texto="Sin envío" />}
-        activo={<Indicador icono="enviar" tono="indigo" texto="Envío a 3.er nivel · folio 000-PRUEBA" />}
+        activo={
+          <Indicador icono="enviar" tono="indigo" texto="Envío a 3.er nivel · folio 000-PRUEBA" />
+        }
       />
       <Par
         titulo="Cama"

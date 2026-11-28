@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { clases } from "./clases";
 import { Icono, type NombreIcono } from "./Icono";
-import { animarResorte, prefiereMenosMovimiento, RESORTE_SUAVE, type AnimacionResorte } from "./resorte";
+import {
+  animarResorte,
+  prefiereMenosMovimiento,
+  RESORTE_SUAVE,
+  type AnimacionResorte,
+} from "./resorte";
 
 export interface PropsNotificacion {
   visible: boolean;
@@ -59,7 +64,14 @@ export function Notificacion({
     const desde = anim.current ? anim.current.detener().valor : pos.current;
     if (visible) {
       if (prefiereMenosMovimiento()) pintar(0);
-      else anim.current = animarResorte({ desde, hasta: 0, parametros: { amortiguacion: 0.82, respuesta: 0.42 }, alCuadro: pintar, umbral: 0.2 });
+      else
+        anim.current = animarResorte({
+          desde,
+          hasta: 0,
+          parametros: { amortiguacion: 0.82, respuesta: 0.42 },
+          alCuadro: pintar,
+          umbral: 0.2,
+        });
       if (duracion > 0) {
         const t = window.setTimeout(alCerrar, duracion);
         return () => window.clearTimeout(t);
@@ -67,7 +79,15 @@ export function Notificacion({
     } else if (montada) {
       const fin = () => setMontada(false);
       if (prefiereMenosMovimiento()) fin();
-      else anim.current = animarResorte({ desde, hasta: -140, parametros: RESORTE_SUAVE, alCuadro: pintar, alTerminar: fin, umbral: 0.5 });
+      else
+        anim.current = animarResorte({
+          desde,
+          hasta: -140,
+          parametros: RESORTE_SUAVE,
+          alCuadro: pintar,
+          alTerminar: fin,
+          umbral: 0.5,
+        });
     }
   }, [visible, montada, duracion, alCerrar]);
 
@@ -82,15 +102,24 @@ export function Notificacion({
       style={{ transform: "translate3d(-50%, -140%, 0)", opacity: 0 }}
       className={clases(
         "vidrio esquina-continua left-1/2 z-50 flex w-[min(24rem,calc(100%-1.5rem))] cursor-pointer items-center gap-3 rounded-[1.6rem] px-3.5 py-3 will-change-transform",
-        posicion === "pantalla" ? "fixed top-[max(0.5rem,env(safe-area-inset-top))]" : "absolute top-2",
+        posicion === "pantalla"
+          ? "fixed top-[max(0.5rem,env(safe-area-inset-top))]"
+          : "absolute top-2",
       )}
     >
-      <span className={clases("flex size-9 shrink-0 items-center justify-center rounded-[10px] text-white", tonos[tono])}>
+      <span
+        className={clases(
+          "flex size-9 shrink-0 items-center justify-center rounded-[10px] text-white",
+          tonos[tono],
+        )}
+      >
         <Icono nombre={icono} tamano={20} grosor={2.2} />
       </span>
       <span className="flex min-w-0 flex-col">
         <span className="text-subencabezado font-semibold text-texto">{titulo}</span>
-        {mensaje ? <span className="text-subencabezado text-texto-secundario">{mensaje}</span> : null}
+        {mensaje ? (
+          <span className="text-subencabezado text-texto-secundario">{mensaje}</span>
+        ) : null}
       </span>
     </div>
   );

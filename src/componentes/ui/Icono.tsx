@@ -113,7 +113,9 @@ const trazos = {
       <path d="M3.5 10h17M8 3v4M16 3v4" />
     </>
   ),
-  basura: <path d="M4.5 6.5h15M9.5 6.5V4.8a1.3 1.3 0 0 1 1.3-1.3h2.4a1.3 1.3 0 0 1 1.3 1.3v1.7M6.5 6.5l.8 12.2a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8l.8-12.2" />,
+  basura: (
+    <path d="M4.5 6.5h15M9.5 6.5V4.8a1.3 1.3 0 0 1 1.3-1.3h2.4a1.3 1.3 0 0 1 1.3 1.3v1.7M6.5 6.5l.8 12.2a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8l.8-12.2" />
+  ),
   documento: (
     <>
       <path d="M13.5 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9Z" />
@@ -127,7 +129,9 @@ const trazos = {
       <path d="M10.5 18h3" />
     </>
   ),
-  corazon: <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20Z" />,
+  corazon: (
+    <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20Z" />
+  ),
   luna: <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z" />,
   enviar: <path d="M20.5 3.5 10 14M20.5 3.5 14 20.5l-4-6.5-6.5-4Z" />,
   "barra-lateral": (
@@ -142,7 +146,9 @@ const trazos = {
       <path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6" stroke="var(--color-superficie)" />
     </>
   ),
-  compartir: <path d="M12 3.5v11M8 7.5l4-4 4 4M6.5 11H5.5a1 1 0 0 0-1 1v7.5a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V12a1 1 0 0 0-1-1h-1" />,
+  compartir: (
+    <path d="M12 3.5v11M8 7.5l4-4 4 4M6.5 11H5.5a1 1 0 0 0-1 1v7.5a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V12a1 1 0 0 0-1-1h-1" />
+  ),
 } as const;
 
 export type NombreIcono = keyof typeof trazos;
@@ -155,7 +161,14 @@ export interface PropsIcono extends Omit<SVGProps<SVGSVGElement>, "children"> {
   grosor?: number;
 }
 
-export function Icono({ nombre, titulo, tamano = 20, grosor = 2, className, ...resto }: PropsIcono) {
+export function Icono({
+  nombre,
+  titulo,
+  tamano = 20,
+  grosor = 2,
+  className,
+  ...resto
+}: PropsIcono) {
   return (
     <svg
       viewBox="0 0 24 24"

@@ -1,7 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { EnlaceTransicion, Embudo, Icono, clasesBoton, useNavegar, type PasoEmbudo, type Respuestas } from "@/componentes/ui";
+import {
+  EnlaceTransicion,
+  Embudo,
+  Icono,
+  clasesBoton,
+  useNavegar,
+  type PasoEmbudo,
+  type Respuestas,
+} from "@/componentes/ui";
 
 const pasos: PasoEmbudo[] = [
   {
@@ -16,8 +24,21 @@ const pasos: PasoEmbudo[] = [
       { valor: "U-03", etiqueta: "Urgencias 03", descripcion: "Mientras se libera cama" },
     ],
   },
-  { id: "nombre", tipo: "texto", pregunta: "¿Cómo se llama?", ayuda: "Solo datos ficticios.", marcador: "Paciente Prueba 11" },
-  { id: "edad", tipo: "numero", pregunta: "¿Qué edad tiene?", minimo: 0, maximo: 120, sufijo: "años" },
+  {
+    id: "nombre",
+    tipo: "texto",
+    pregunta: "¿Cómo se llama?",
+    ayuda: "Solo datos ficticios.",
+    marcador: "Paciente Prueba 11",
+  },
+  {
+    id: "edad",
+    tipo: "numero",
+    pregunta: "¿Qué edad tiene?",
+    minimo: 0,
+    maximo: 120,
+    sufijo: "años",
+  },
   {
     id: "alertas",
     tipo: "multiple",
@@ -43,13 +64,22 @@ export function Ingreso() {
         </span>
         <h1 className="text-titulo-1 text-texto">Ingreso guardado</h1>
         <p className="text-cuerpo text-texto-secundario tabular-nums">
-          {String(listo.nombre ?? "Paciente de prueba")} quedó en la cama {String(listo.cama ?? "—")}. Es una demostración: no se guardó nada.
+          {String(listo.nombre ?? "Paciente de prueba")} quedó en la cama{" "}
+          {String(listo.cama ?? "—")}. Es una demostración: no se guardó nada.
         </p>
         <div className="mt-4 flex w-full flex-col gap-2.5">
-          <EnlaceTransicion href="/muestra/censo" transicion="despedir" className={clasesBoton({ tamano: "grande", ancho: "completo" })}>
+          <EnlaceTransicion
+            href="/muestra/censo"
+            transicion="despedir"
+            className={clasesBoton({ tamano: "grande", ancho: "completo" })}
+          >
             Ver censo
           </EnlaceTransicion>
-          <button type="button" onClick={() => setListo(null)} className={clasesBoton({ variante: "plano", ancho: "completo" })}>
+          <button
+            type="button"
+            onClick={() => setListo(null)}
+            className={clasesBoton({ variante: "plano", ancho: "completo" })}
+          >
             Otro ingreso
           </button>
         </div>

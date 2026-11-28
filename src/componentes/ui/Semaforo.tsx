@@ -33,7 +33,13 @@ const glifos: Record<EstadoSemaforo, string> = {
   gris: "text-sobre-gris",
 };
 
-export function SimboloSemaforo({ estado, className }: { estado: EstadoSemaforo; className?: string }) {
+export function SimboloSemaforo({
+  estado,
+  className,
+}: {
+  estado: EstadoSemaforo;
+  className?: string;
+}) {
   const trazo = {
     fill: "none",
     stroke: "currentColor",
@@ -45,7 +51,9 @@ export function SimboloSemaforo({ estado, className }: { estado: EstadoSemaforo;
     <svg viewBox="0 0 24 24" aria-hidden="true" className={clases("shrink-0", className)}>
       <g className={rellenos[estado]} fill="currentColor">
         {estado === "verde" || estado === "gris" ? <circle cx="12" cy="12" r="11" /> : null}
-        {estado === "amarillo" ? <path d="M10.2 2.6a2.1 2.1 0 0 1 3.6 0l9.4 16.6a2.1 2.1 0 0 1-1.8 3.1H2.6a2.1 2.1 0 0 1-1.8-3.1Z" /> : null}
+        {estado === "amarillo" ? (
+          <path d="M10.2 2.6a2.1 2.1 0 0 1 3.6 0l9.4 16.6a2.1 2.1 0 0 1-1.8 3.1H2.6a2.1 2.1 0 0 1-1.8-3.1Z" />
+        ) : null}
         {estado === "rojo" ? <path d="M7.6 1h8.8L23 7.6v8.8L16.4 23H7.6L1 16.4V7.6Z" /> : null}
       </g>
       <g className={glifos[estado]} {...trazo}>
@@ -77,10 +85,18 @@ export interface PropsSemaforo {
  * Semáforo de estado. Nunca depende solo del color: cada estado tiene forma
  * propia y texto (visible o accesible).
  */
-export function Semaforo({ estado, etiqueta, faltantes, forma = "pastilla", className }: PropsSemaforo) {
+export function Semaforo({
+  estado,
+  etiqueta,
+  faltantes,
+  forma = "pastilla",
+  className,
+}: PropsSemaforo) {
   const texto = etiqueta ?? textosSemaforo[estado];
   const listaFaltantes = faltantes && faltantes.length > 0 ? faltantes : null;
-  const textoAccesible = listaFaltantes ? `${texto}. Le falta: ${listaFaltantes.join(", ")}` : texto;
+  const textoAccesible = listaFaltantes
+    ? `${texto}. Le falta: ${listaFaltantes.join(", ")}`
+    : texto;
 
   if (forma === "punto") {
     return (
@@ -107,7 +123,9 @@ export function Semaforo({ estado, etiqueta, faltantes, forma = "pastilla", clas
       <span>
         <span className="sr-only">Semáforo: </span>
         {texto}
-        {forma === "pastilla" && listaFaltantes ? <span className="sr-only">. Le falta: {listaFaltantes.join(", ")}</span> : null}
+        {forma === "pastilla" && listaFaltantes ? (
+          <span className="sr-only">. Le falta: {listaFaltantes.join(", ")}</span>
+        ) : null}
       </span>
     </span>
   );
@@ -122,8 +140,14 @@ export function Semaforo({ estado, etiqueta, faltantes, forma = "pastilla", clas
           <p className="text-pie font-semibold text-texto-secundario uppercase">Le falta</p>
           <ul className="mt-1.5 flex list-none flex-col pl-0">
             {listaFaltantes.map((f) => (
-              <li key={f} className="flex items-center gap-2.5 border-b border-separador py-2 last:border-b-0">
-                <span aria-hidden="true" className={clases("size-2 shrink-0 rounded-full", estilos[estado].punto)} />
+              <li
+                key={f}
+                className="flex items-center gap-2.5 border-b border-separador py-2 last:border-b-0"
+              >
+                <span
+                  aria-hidden="true"
+                  className={clases("size-2 shrink-0 rounded-full", estilos[estado].punto)}
+                />
                 <span>{f}</span>
               </li>
             ))}

@@ -1,7 +1,10 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from "react";
 import { clases } from "./clases";
 
-export interface PropsInterruptor extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className"> {
+export interface PropsInterruptor extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  "type" | "className"
+> {
   /** Etiqueta visible. Si va dentro de una FilaLista, pásala como etiquetaAccesible y deja esta vacía. */
   etiqueta?: ReactNode;
   etiquetaAccesible?: string;
@@ -14,7 +17,14 @@ export interface PropsInterruptor extends Omit<InputHTMLAttributes<HTMLInputElem
  * se ensancha al presionar. Lleva las marcas I / O de "Etiquetas de
  * activado/desactivado" para no depender solo del color.
  */
-export function Interruptor({ etiqueta, etiquetaAccesible, descripcion, className, id: idDado, ...resto }: PropsInterruptor) {
+export function Interruptor({
+  etiqueta,
+  etiquetaAccesible,
+  descripcion,
+  className,
+  id: idDado,
+  ...resto
+}: PropsInterruptor) {
   const idAuto = useId();
   const id = idDado ?? idAuto;
   const control = (
@@ -36,8 +46,14 @@ export function Interruptor({ etiqueta, etiquetaAccesible, descripcion, classNam
         )}
       />
       {/* Marcas I/O */}
-      <span aria-hidden="true" className="pointer-events-none absolute left-[13px] h-2.5 w-[1.5px] rounded bg-white opacity-0 peer-checked:opacity-100" />
-      <span aria-hidden="true" className="pointer-events-none absolute right-[9px] size-2.5 rounded-full border-[1.5px] border-texto-secundario peer-checked:opacity-0" />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-[13px] h-2.5 w-[1.5px] rounded bg-white opacity-0 peer-checked:opacity-100"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute right-[9px] size-2.5 rounded-full border-[1.5px] border-texto-secundario peer-checked:opacity-0"
+      />
       <span
         aria-hidden="true"
         className={clases(
@@ -50,7 +66,13 @@ export function Interruptor({ etiqueta, etiquetaAccesible, descripcion, classNam
   );
   if (!etiqueta) return <span className={className}>{control}</span>;
   return (
-    <label htmlFor={id} className={clases("flex min-h-toque cursor-pointer items-center justify-between gap-4", className)}>
+    <label
+      htmlFor={id}
+      className={clases(
+        "flex min-h-toque cursor-pointer items-center justify-between gap-4",
+        className,
+      )}
+    >
       <span className="flex flex-col">
         <span className="text-cuerpo text-texto">{etiqueta}</span>
         {descripcion ? (

@@ -6,8 +6,14 @@ const tonos: Record<Tono, { suave: string; fuerte: string }> = {
   neutro: { suave: "bg-relleno text-texto-secundario", fuerte: "bg-texto text-fondo" },
   acento: { suave: "bg-acento-suave text-acento", fuerte: "bg-acento-solido text-sobre-acento" },
   verde: { suave: "bg-verde-suave text-verde-texto", fuerte: "bg-verde text-sobre-verde" },
-  amarillo: { suave: "bg-amarillo-suave text-amarillo-texto", fuerte: "bg-amarillo text-sobre-amarillo" },
-  naranja: { suave: "bg-naranja-suave text-naranja-texto", fuerte: "bg-naranja text-sobre-naranja" },
+  amarillo: {
+    suave: "bg-amarillo-suave text-amarillo-texto",
+    fuerte: "bg-amarillo text-sobre-amarillo",
+  },
+  naranja: {
+    suave: "bg-naranja-suave text-naranja-texto",
+    fuerte: "bg-naranja text-sobre-naranja",
+  },
   rojo: { suave: "bg-rojo-suave text-rojo-texto", fuerte: "bg-rojo text-sobre-rojo" },
   gris: { suave: "bg-gris-suave text-gris-texto", fuerte: "bg-gris text-sobre-gris" },
 };
@@ -22,7 +28,13 @@ export interface PropsInsignia {
 }
 
 /** Cápsula corta de estado o categoría ("Grave", "Urgencias", "Turno B"). */
-export function Insignia({ tono = "neutro", intensidad = "suave", icono, className, children }: PropsInsignia) {
+export function Insignia({
+  tono = "neutro",
+  intensidad = "suave",
+  icono,
+  className,
+  children,
+}: PropsInsignia) {
   return (
     <span
       className={clases(

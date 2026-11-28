@@ -11,7 +11,12 @@ export const metadata: Metadata = {
 
 export default function PaginaCenso() {
   return (
-    <MarcoApp nombre={NOMBRE_APP} destinos={destinosMuestra} activo="/muestra/censo" pieLateral={<PieLateral />}>
+    <MarcoApp
+      nombre={NOMBRE_APP}
+      destinos={destinosMuestra}
+      activo="/muestra/censo"
+      pieLateral={<PieLateral />}
+    >
       <Censo />
     </MarcoApp>
   );

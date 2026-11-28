@@ -65,7 +65,8 @@ function escribir(llave: string, valor: string | null) {
 }
 
 function textoRespuesta(paso: PasoEmbudo, valor: ValorRespuesta | undefined): string {
-  if (valor === undefined || (Array.isArray(valor) && valor.length === 0) || valor === "") return "Sin respuesta";
+  if (valor === undefined || (Array.isArray(valor) && valor.length === 0) || valor === "")
+    return "Sin respuesta";
   if (paso.tipo === "unica" || paso.tipo === "multiple") {
     const lista = Array.isArray(valor) ? valor : [valor];
     return lista.map((v) => paso.opciones.find((o) => o.valor === v)?.etiqueta ?? v).join(", ");
@@ -126,7 +127,9 @@ export function Embudo({
   // si no, a la pregunta para que el lector de pantalla la anuncie.
   useEffect(() => {
     if (indicePrevio.current !== estado.indice) {
-      const campo = contenedor.current?.querySelector<HTMLElement>("input:not([type=radio]):not([type=checkbox]), textarea");
+      const campo = contenedor.current?.querySelector<HTMLElement>(
+        "input:not([type=radio]):not([type=checkbox]), textarea",
+      );
       (campo ?? encabezado.current)?.focus();
     }
     indicePrevio.current = estado.indice;
@@ -212,7 +215,11 @@ export function Embudo({
       setEstado(inicial(respuestasIniciales));
     } catch (e) {
       setEstado((actual) => ({ ...actual, respuestas }));
-      setErrorEnvio(e instanceof Error && e.message ? e.message : "No se pudo guardar. Lo capturado sigue aquí; intenta de nuevo.");
+      setErrorEnvio(
+        e instanceof Error && e.message
+          ? e.message
+          : "No se pudo guardar. Lo capturado sigue aquí; intenta de nuevo.",
+      );
     } finally {
       setEnviando(false);
     }
@@ -226,22 +233,38 @@ export function Embudo({
 
   const valorActual = paso ? estado.respuestas[paso.id] : undefined;
   const esUltimo = !enResumen && estado.indice === total - 1;
-  const etiquetaSiguiente = enResumen ? textoTerminar : esUltimo ? (conResumen ? "Revisar" : textoTerminar) : "Siguiente";
+  const etiquetaSiguiente = enResumen
+    ? textoTerminar
+    : esUltimo
+      ? conResumen
+        ? "Revisar"
+        : textoTerminar
+      : "Siguiente";
 
   return (
     <form
       onSubmit={alEnviar}
       noValidate
-      className={clases("mx-auto flex w-full flex-col", pantallaCompleta ? "min-h-dvh max-w-2xl" : "max-w-xl")}
+      className={clases(
+        "mx-auto flex w-full flex-col",
+        pantallaCompleta ? "min-h-dvh max-w-2xl" : "max-w-xl",
+      )}
       aria-label={titulo}
     >
       <div
         className={clases(
           "flex flex-col gap-2",
-          pantallaCompleta ? "sticky top-0 z-10 -mx-4 bg-fondo px-4 pt-[env(safe-area-inset-top)] sm:mx-0 sm:px-0" : "pb-4",
+          pantallaCompleta
+            ? "sticky top-0 z-10 -mx-4 bg-fondo px-4 pt-[env(safe-area-inset-top)] sm:mx-0 sm:px-0"
+            : "pb-4",
         )}
       >
-        <div className={clases("grid grid-cols-[1fr_auto_1fr] items-center gap-3", pantallaCompleta && "h-[3.25rem]")}>
+        <div
+          className={clases(
+            "grid grid-cols-[1fr_auto_1fr] items-center gap-3",
+            pantallaCompleta && "h-[3.25rem]",
+          )}
+        >
           <div className="flex justify-start">
             {pantallaCompleta && alCancelar ? (
               <button
@@ -252,10 +275,15 @@ export function Embudo({
                 Cancelar
               </button>
             ) : (
-              <p className="text-pie font-semibold text-texto-secundario">{pantallaCompleta ? "" : titulo}</p>
+              <p className="text-pie font-semibold text-texto-secundario">
+                {pantallaCompleta ? "" : titulo}
+              </p>
             )}
           </div>
-          <p className="text-pie font-semibold text-texto-secundario tabular-nums" aria-live="polite">
+          <p
+            className="text-pie font-semibold text-texto-secundario tabular-nums"
+            aria-live="polite"
+          >
             {enResumen ? "Revisión" : `${estado.indice + 1} de ${total}`}
           </p>
           <span />
@@ -281,7 +309,11 @@ export function Embudo({
         className={clases(
           "flex min-h-[16rem] flex-col gap-6",
           pantallaCompleta && "flex-1 pt-8",
-          direccion === "adelante" ? "animate-paso-adelante" : direccion === "atras" ? "animate-paso-atras" : null,
+          direccion === "adelante"
+            ? "animate-paso-adelante"
+            : direccion === "atras"
+              ? "animate-paso-atras"
+              : null,
         )}
       >
         {paso ? (
@@ -290,8 +322,14 @@ export function Embudo({
               <h2 ref={encabezado} tabIndex={-1} className="text-titulo-1 text-texto outline-none">
                 {paso.pregunta}
               </h2>
-              {paso.ayuda ? <p className="text-subencabezado text-texto-secundario">{paso.ayuda}</p> : null}
-              {paso.obligatorio === false ? <p className="text-subencabezado text-texto-secundario">Opcional: puedes dejarlo en blanco.</p> : null}
+              {paso.ayuda ? (
+                <p className="text-subencabezado text-texto-secundario">{paso.ayuda}</p>
+              ) : null}
+              {paso.obligatorio === false ? (
+                <p className="text-subencabezado text-texto-secundario">
+                  Opcional: puedes dejarlo en blanco.
+                </p>
+              ) : null}
             </div>
 
             {paso.tipo === "unica" || paso.tipo === "multiple" ? (
@@ -359,7 +397,11 @@ export function Embudo({
           </>
         ) : (
           <>
-            <h2 ref={encabezado} tabIndex={-1} className="px-1 text-titulo-1 text-texto outline-none">
+            <h2
+              ref={encabezado}
+              tabIndex={-1}
+              className="px-1 text-titulo-1 text-texto outline-none"
+            >
               Revisa antes de guardar
             </h2>
             <dl className="esquina-continua flex flex-col overflow-hidden rounded-grupo bg-superficie">
@@ -370,7 +412,9 @@ export function Embudo({
                 >
                   <div className="flex min-w-0 flex-1 flex-col">
                     <dt className="text-pie text-texto-secundario">{p.pregunta}</dt>
-                    <dd className="text-cuerpo break-words text-texto tabular-nums">{textoRespuesta(p, estado.respuestas[p.id])}</dd>
+                    <dd className="text-cuerpo break-words text-texto tabular-nums">
+                      {textoRespuesta(p, estado.respuestas[p.id])}
+                    </dd>
                   </div>
                   <button
                     type="button"
@@ -409,16 +453,16 @@ export function Embudo({
         )}
       >
         {estado.indice > 0 ? (
-        <Boton
-          variante="gris"
-          tamano="grande"
-          onClick={atras}
-          disabled={enviando}
-          icono="flecha-izquierda"
-          aria-label="Atrás"
-        >
-          <span className="hidden min-[400px]:inline">Atrás</span>
-        </Boton>
+          <Boton
+            variante="gris"
+            tamano="grande"
+            onClick={atras}
+            disabled={enviando}
+            icono="flecha-izquierda"
+            aria-label="Atrás"
+          >
+            <span className="hidden min-[400px]:inline">Atrás</span>
+          </Boton>
         ) : null}
         <Boton
           type="submit"

@@ -15,7 +15,12 @@ const brillo =
   "animate-brillo bg-[linear-gradient(90deg,var(--color-relleno-fuerte)_0%,var(--color-relleno)_50%,var(--color-relleno-fuerte)_100%)] bg-size-[200%_100%]";
 
 /** Marcador de carga. El brillo se apaga con movimiento reducido. */
-export function Esqueleto({ forma = "linea", lineas = 1, className, etiqueta = "Cargando…" }: PropsEsqueleto) {
+export function Esqueleto({
+  forma = "linea",
+  lineas = 1,
+  className,
+  etiqueta = "Cargando…",
+}: PropsEsqueleto) {
   let contenido;
   if (forma === "linea") {
     contenido = (
@@ -23,13 +28,25 @@ export function Esqueleto({ forma = "linea", lineas = 1, className, etiqueta = "
         {Array.from({ length: lineas }, (_, i) => (
           <span
             key={i}
-            className={clases("block h-4 rounded-[5px]", brillo, i === lineas - 1 && lineas > 1 ? "w-3/5" : "w-full")}
+            className={clases(
+              "block h-4 rounded-[5px]",
+              brillo,
+              i === lineas - 1 && lineas > 1 ? "w-3/5" : "w-full",
+            )}
           />
         ))}
       </span>
     );
   } else {
-    contenido = <span className={clases("block", brillo, forma === "circulo" ? "size-10 rounded-full" : "h-20 w-full rounded-xl")} />;
+    contenido = (
+      <span
+        className={clases(
+          "block",
+          brillo,
+          forma === "circulo" ? "size-10 rounded-full" : "h-20 w-full rounded-xl",
+        )}
+      />
+    );
   }
   return (
     <span role="status" className={clases("block", className)}>

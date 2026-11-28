@@ -121,7 +121,9 @@ export function Boton({
         <Icono nombre={icono} tamano={tamanoIcono} grosor={2.2} />
       ) : null}
       {cargando && textoCargando ? textoCargando : children}
-      {!cargando && iconoFinal ? <Icono nombre={iconoFinal} tamano={tamanoIcono} grosor={2.2} /> : null}
+      {!cargando && iconoFinal ? (
+        <Icono nombre={iconoFinal} tamano={tamanoIcono} grosor={2.2} />
+      ) : null}
     </button>
   );
 }
@@ -129,7 +131,11 @@ export function Boton({
 /** Indicador de actividad de iOS (rayos que giran). */
 export function IndicadorActividad({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={clases("size-[1.1em] shrink-0 animate-girar", className)}>
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={clases("size-[1.1em] shrink-0 animate-girar", className)}
+    >
       {Array.from({ length: 8 }, (_, i) => (
         <line
           key={i}

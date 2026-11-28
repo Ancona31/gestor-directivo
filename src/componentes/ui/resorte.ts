@@ -24,10 +24,16 @@ export function tokenNumero(nombre: string, respaldo: number): number {
 
 /** Resorte de hojas según los tokens --resorte-amortiguacion y --resorte-respuesta. */
 export function resorteDeTokens(): ParametrosResorte {
-  return { amortiguacion: tokenNumero("--resorte-amortiguacion", 1), respuesta: tokenNumero("--resorte-respuesta", 0.32) };
+  return {
+    amortiguacion: tokenNumero("--resorte-amortiguacion", 1),
+    respuesta: tokenNumero("--resorte-respuesta", 0.32),
+  };
 }
 export function resorteInerciaDeTokens(): ParametrosResorte {
-  return { amortiguacion: tokenNumero("--resorte-inercia-amortiguacion", 0.86), respuesta: tokenNumero("--resorte-respuesta", 0.32) };
+  return {
+    amortiguacion: tokenNumero("--resorte-inercia-amortiguacion", 0.86),
+    respuesta: tokenNumero("--resorte-respuesta", 0.32),
+  };
 }
 export const RESORTE_HOJA: ParametrosResorte = { amortiguacion: 1, respuesta: 0.32 };
 export const RESORTE_INERCIA: ParametrosResorte = { amortiguacion: 0.86, respuesta: 0.32 };
@@ -99,7 +105,10 @@ export function masCercano(punto: number, destinos: readonly number[]): number {
 }
 
 /** Velocidad (unidades/s) a partir de las últimas muestras de un gesto (≤ 100 ms). */
-export function velocidadDeMuestras(muestras: readonly { valor: number; t: number }[], ahora: number): number {
+export function velocidadDeMuestras(
+  muestras: readonly { valor: number; t: number }[],
+  ahora: number,
+): number {
   const recientes = muestras.filter((m) => ahora - m.t <= 100);
   if (recientes.length < 2) return 0;
   const a = recientes[0];

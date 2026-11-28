@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { clases } from "./clases";
 import { Icono, type NombreIcono } from "./Icono";
 import { prefiereMenosMovimiento } from "./resorte";
@@ -92,7 +100,11 @@ export function Menu({ etiqueta, opciones, disparador, claseDisparador, titulo }
         easing: "ease-out",
         fill: "both",
       });
-      velo.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out", fill: "both" });
+      velo.current?.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 260,
+        easing: "ease-out",
+        fill: "both",
+      });
     }
     m.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus();
     setFase("abierto");
@@ -119,8 +131,15 @@ export function Menu({ etiqueta, opciones, disparador, claseDisparador, titulo }
       return;
     }
     const caja = m.getBoundingClientRect();
-    m.querySelector<HTMLElement>("[data-contenido]")?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: "both" });
-    velo.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: "ease-in", fill: "both" });
+    m.querySelector<HTMLElement>("[data-contenido]")?.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 120,
+      fill: "both",
+    });
+    velo.current?.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 220,
+      easing: "ease-in",
+      fill: "both",
+    });
     const anim = m.animate(
       [
         { transform: "none", opacity: 1 },
@@ -144,7 +163,11 @@ export function Menu({ etiqueta, opciones, disparador, claseDisparador, titulo }
   useEffect(() => () => document.documentElement.removeAttribute("data-menu-abierto"), []);
 
   function teclear(e: KeyboardEvent<HTMLDivElement>) {
-    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? []);
+    const items = Array.from(
+      menu.current?.querySelectorAll<HTMLElement>(
+        '[role="menuitem"]:not([aria-disabled="true"])',
+      ) ?? [],
+    );
     const i = items.indexOf(document.activeElement as HTMLElement);
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -215,10 +238,16 @@ export function Menu({ etiqueta, opciones, disparador, claseDisparador, titulo }
             className="vidrio esquina-continua fixed z-10 w-[min(15.5rem,calc(100vw-1rem))] overflow-hidden rounded-[1.25rem] py-1.5 will-change-transform"
           >
             <div data-contenido>
-              {titulo ? <p className="px-4 pt-1.5 pb-1 text-pie text-texto-secundario">{titulo}</p> : null}
+              {titulo ? (
+                <p className="px-4 pt-1.5 pb-1 text-pie text-texto-secundario">{titulo}</p>
+              ) : null}
               {opciones.map((o, i) =>
                 o === "separador" ? (
-                  <div key={`sep-${i}`} role="separator" className="mx-4 my-1.5 h-px bg-separador" />
+                  <div
+                    key={`sep-${i}`}
+                    role="separator"
+                    className="mx-4 my-1.5 h-px bg-separador"
+                  />
                 ) : (
                   <button
                     key={o.etiqueta}
@@ -236,7 +265,9 @@ export function Menu({ etiqueta, opciones, disparador, claseDisparador, titulo }
                       o.deshabilitada && "opacity-40",
                     )}
                   >
-                    <span className="w-4 shrink-0">{o.marcada ? <Icono nombre="cheque" tamano={16} grosor={2.6} /> : null}</span>
+                    <span className="w-4 shrink-0">
+                      {o.marcada ? <Icono nombre="cheque" tamano={16} grosor={2.6} /> : null}
+                    </span>
                     <span className="min-w-0 flex-1">{o.etiqueta}</span>
                     {o.icono ? <Icono nombre={o.icono} tamano={19} /> : null}
                   </button>

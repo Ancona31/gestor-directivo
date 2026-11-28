@@ -9,7 +9,10 @@ export interface OpcionSelector {
   deshabilitada?: boolean;
 }
 
-export interface PropsSelector extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "className" | "children"> {
+export interface PropsSelector extends Omit<
+  SelectHTMLAttributes<HTMLSelectElement>,
+  "className" | "children"
+> {
   etiqueta: ReactNode;
   opciones: OpcionSelector[];
   /** Primera opción vacía, p. ej. "Elige una cama". */

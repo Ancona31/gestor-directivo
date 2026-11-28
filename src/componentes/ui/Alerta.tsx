@@ -35,7 +35,15 @@ const tonosIcono = {
  * Material grueso, título y mensaje centrados, botones separados por líneas
  * finas (lado a lado si son dos; apilados si son más).
  */
-export function Alerta({ abierto, alCerrar, titulo, mensaje, acciones, icono, tonoIcono = "acento" }: PropsAlerta) {
+export function Alerta({
+  abierto,
+  alCerrar,
+  titulo,
+  mensaje,
+  acciones,
+  icono,
+  tonoIcono = "acento",
+}: PropsAlerta) {
   const { ref, alTeclear } = useDialogo(abierto);
   const idTitulo = useId();
   const idMensaje = useId();
@@ -68,7 +76,12 @@ export function Alerta({ abierto, alCerrar, titulo, mensaje, acciones, icono, to
     >
       <div className="flex flex-col items-center gap-1 px-5 pt-5 pb-4 text-center">
         {icono ? (
-          <span className={clases("mb-2 flex size-12 items-center justify-center rounded-full", tonosIcono[tonoIcono])}>
+          <span
+            className={clases(
+              "mb-2 flex size-12 items-center justify-center rounded-full",
+              tonosIcono[tonoIcono],
+            )}
+          >
             <Icono nombre={icono} tamano={26} grosor={2.1} />
           </span>
         ) : null}
@@ -81,7 +94,12 @@ export function Alerta({ abierto, alCerrar, titulo, mensaje, acciones, icono, to
           </p>
         ) : null}
       </div>
-      <div className={clases("border-t border-separador", enFila ? "grid grid-cols-2" : "flex flex-col")}>
+      <div
+        className={clases(
+          "border-t border-separador",
+          enFila ? "grid grid-cols-2" : "flex flex-col",
+        )}
+      >
         {ordenadas.map((a, i) => (
           <button
             key={a.etiqueta}

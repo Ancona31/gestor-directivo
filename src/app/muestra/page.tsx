@@ -12,7 +12,16 @@ import {
   Semaforo,
   Tarjeta,
 } from "@/componentes/ui";
-import { DemoAlertas, DemoBotones, DemoBurbujas, DemoCampos, DemoCapas, DemoControles, DemoOpciones, DemoTabla } from "./demos";
+import {
+  DemoAlertas,
+  DemoBotones,
+  DemoBurbujas,
+  DemoCampos,
+  DemoCapas,
+  DemoControles,
+  DemoOpciones,
+  DemoTabla,
+} from "./demos";
 import { destinosMuestra, NOMBRE_APP } from "./navegacion";
 import { PieLateral } from "./PieLateral";
 
@@ -21,14 +30,26 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-function Seccion({ id, titulo, descripcion, children }: { id: string; titulo: string; descripcion?: string; children: ReactNode }) {
+function Seccion({
+  id,
+  titulo,
+  descripcion,
+  children,
+}: {
+  id: string;
+  titulo: string;
+  descripcion?: string;
+  children: ReactNode;
+}) {
   return (
     <section aria-labelledby={id} className="flex scroll-mt-20 flex-col gap-4">
       <div className="flex flex-col gap-1 px-1">
         <h2 id={id} className="text-titulo-2 text-texto">
           {titulo}
         </h2>
-        {descripcion ? <p className="text-subencabezado text-texto-secundario">{descripcion}</p> : null}
+        {descripcion ? (
+          <p className="text-subencabezado text-texto-secundario">{descripcion}</p>
+        ) : null}
       </div>
       {children}
     </section>
@@ -63,30 +84,76 @@ const colores = [
 
 export default function Muestra() {
   return (
-    <MarcoApp nombre={NOMBRE_APP} destinos={destinosMuestra} activo="/muestra" pieLateral={<PieLateral />}>
-      <Pantalla titulo="Componentes" subtitulo="Sistema de diseño · todo con datos ficticios" ancho="amplio">
+    <MarcoApp
+      nombre={NOMBRE_APP}
+      destinos={destinosMuestra}
+      activo="/muestra"
+      pieLateral={<PieLateral />}
+    >
+      <Pantalla
+        titulo="Componentes"
+        subtitulo="Sistema de diseño · todo con datos ficticios"
+        ancho="amplio"
+      >
         <div className="flex flex-col gap-12 pb-10">
-          <Lista titulo="Pantallas de ejemplo" pie="Tres pantallas completas armadas solo con estos componentes.">
-            <FilaLista href="/muestra/censo" icono="lista" colorIcono="azul" titulo="Censo" detalle="Lista en el teléfono, tabla en escritorio, detalle en hoja" />
-            <FilaLista href="/muestra/ingreso" icono="persona-mas" colorIcono="verde" titulo="Ingreso" detalle="Asistente de cuatro pasos a pantalla completa" />
-            <FilaLista href="/muestra/ajustes" icono="ajustes" colorIcono="gris" titulo="Ajustes del jefe" detalle="Listas agrupadas, interruptores y steppers" />
+          <Lista
+            titulo="Pantallas de ejemplo"
+            pie="Tres pantallas completas armadas solo con estos componentes."
+          >
+            <FilaLista
+              href="/muestra/censo"
+              icono="lista"
+              colorIcono="azul"
+              titulo="Censo"
+              detalle="Lista en el teléfono, tabla en escritorio, detalle en hoja"
+            />
+            <FilaLista
+              href="/muestra/ingreso"
+              icono="persona-mas"
+              colorIcono="verde"
+              titulo="Ingreso"
+              detalle="Asistente de cuatro pasos a pantalla completa"
+            />
+            <FilaLista
+              href="/muestra/ajustes"
+              icono="ajustes"
+              colorIcono="gris"
+              titulo="Ajustes del jefe"
+              detalle="Listas agrupadas, interruptores y steppers"
+            />
           </Lista>
 
-          <Seccion id="tipografia" titulo="Tipografía" descripcion="Estilos de texto de iOS con la fuente del sistema.">
+          <Seccion
+            id="tipografia"
+            titulo="Tipografía"
+            descripcion="Estilos de texto de iOS con la fuente del sistema."
+          >
             <Lista>
               {estilosTexto.map(([clase, texto, medida]) => (
-                <li key={clase} className="flex items-baseline justify-between gap-4 border-b border-separador px-4 py-3 last:border-b-0">
+                <li
+                  key={clase}
+                  className="flex items-baseline justify-between gap-4 border-b border-separador px-4 py-3 last:border-b-0"
+                >
                   <span className={`${clase} min-w-0 truncate text-texto`}>{texto}</span>
-                  <span className="shrink-0 text-pie text-texto-secundario tabular-nums">{medida}</span>
+                  <span className="shrink-0 text-pie text-texto-secundario tabular-nums">
+                    {medida}
+                  </span>
                 </li>
               ))}
             </Lista>
           </Seccion>
 
-          <Seccion id="color" titulo="Color" descripcion="Colores de sistema; el oscuro usa negro y superficies elevadas.">
+          <Seccion
+            id="color"
+            titulo="Color"
+            descripcion="Colores de sistema; el oscuro usa negro y superficies elevadas."
+          >
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
               {colores.map(([clase, nombre]) => (
-                <div key={clase} className="esquina-continua flex min-w-0 items-center gap-3 rounded-grupo bg-superficie p-3">
+                <div
+                  key={clase}
+                  className="esquina-continua flex min-w-0 items-center gap-3 rounded-grupo bg-superficie p-3"
+                >
                   <span className={`size-8 shrink-0 rounded-full ${clase}`} />
                   <span className="truncate text-subencabezado text-texto">{nombre}</span>
                 </div>
@@ -94,13 +161,21 @@ export default function Muestra() {
             </div>
           </Seccion>
 
-          <Seccion id="botones" titulo="Botones" descripcion="Relleno, tintado, gris y plano; cápsula por omisión. Uno relleno por pantalla.">
+          <Seccion
+            id="botones"
+            titulo="Botones"
+            descripcion="Relleno, tintado, gris y plano; cápsula por omisión. Uno relleno por pantalla."
+          >
             <Tarjeta>
               <DemoBotones />
             </Tarjeta>
           </Seccion>
 
-          <Seccion id="controles" titulo="Controles" descripcion="Segmentado con píldora deslizante, búsqueda, interruptor, stepper y menú contextual.">
+          <Seccion
+            id="controles"
+            titulo="Controles"
+            descripcion="Segmentado con píldora deslizante, búsqueda, interruptor, stepper y menú contextual."
+          >
             <DemoControles />
           </Seccion>
 
@@ -108,11 +183,19 @@ export default function Muestra() {
             <DemoCampos />
           </Seccion>
 
-          <Seccion id="opciones" titulo="Opciones" descripcion="Para responder con un toque. Flechas y espacio también funcionan.">
+          <Seccion
+            id="opciones"
+            titulo="Opciones"
+            descripcion="Para responder con un toque. Flechas y espacio también funcionan."
+          >
             <DemoOpciones />
           </Seccion>
 
-          <Seccion id="clinico" titulo="Estado clínico" descripcion="Cada estado tiene forma propia y texto; nunca solo color.">
+          <Seccion
+            id="clinico"
+            titulo="Estado clínico"
+            descripcion="Cada estado tiene forma propia y texto; nunca solo color."
+          >
             <div className="grid gap-4 md:grid-cols-2">
               <Tarjeta titulo="Semáforo" nivel={3}>
                 <div className="flex flex-col gap-4">
@@ -128,19 +211,39 @@ export default function Muestra() {
                     <Semaforo estado="rojo" forma="punto" />
                     <Semaforo estado="gris" forma="punto" />
                   </div>
-                  <Semaforo estado="amarillo" forma="detalle" faltantes={["Valoración prequirúrgica", "Material confirmado", "Turno quirúrgico"]} />
+                  <Semaforo
+                    estado="amarillo"
+                    forma="detalle"
+                    faltantes={[
+                      "Valoración prequirúrgica",
+                      "Material confirmado",
+                      "Turno quirúrgico",
+                    ]}
+                  />
                 </div>
               </Tarjeta>
-              <Tarjeta titulo="Alerta clínica" descripcion="Rojo sólido y símbolo propio por tipo. Siempre visible." nivel={3}>
+              <Tarjeta
+                titulo="Alerta clínica"
+                descripcion="Rojo sólido y símbolo propio por tipo. Siempre visible."
+                nivel={3}
+              >
                 <div className="flex flex-col items-start gap-3.5">
                   <div className="flex items-center gap-3">
                     <AlertaClinica tipo="alergia" detalle="Sustancia ficticia X" />
                     <AlertaClinica tipo="anticoagulante" detalle="Fármaco ficticio Y" />
                     <AlertaClinica tipo="alergia" detalle="Sustancia ficticia X" tamano="chico" />
-                    <AlertaClinica tipo="anticoagulante" detalle="Fármaco ficticio Y" tamano="chico" />
+                    <AlertaClinica
+                      tipo="anticoagulante"
+                      detalle="Fármaco ficticio Y"
+                      tamano="chico"
+                    />
                   </div>
                   <AlertaClinica tipo="alergia" forma="etiqueta" detalle="Sustancia ficticia X" />
-                  <AlertaClinica tipo="anticoagulante" forma="etiqueta" detalle="Fármaco ficticio Y" />
+                  <AlertaClinica
+                    tipo="anticoagulante"
+                    forma="etiqueta"
+                    detalle="Fármaco ficticio Y"
+                  />
                 </div>
               </Tarjeta>
             </div>
@@ -182,11 +285,19 @@ export default function Muestra() {
             </div>
           </Seccion>
 
-          <Seccion id="capas" titulo="Capas" descripcion="Hoja con asa y detentes, hoja completa, hoja de acciones, alerta, notificación y aviso de sesión. Detrás: la pantalla se oscurece, se desenfoca y se retrae.">
+          <Seccion
+            id="capas"
+            titulo="Capas"
+            descripcion="Hoja con asa y detentes, hoja completa, hoja de acciones, alerta, notificación y aviso de sesión. Detrás: la pantalla se oscurece, se desenfoca y se retrae."
+          >
             <DemoCapas />
           </Seccion>
 
-          <Seccion id="tabla" titulo="Tabla y estado vacío" descripcion="Toca un encabezado para ordenar. Encabezado de vidrio fijo; primera columna fija al desplazar a los lados.">
+          <Seccion
+            id="tabla"
+            titulo="Tabla y estado vacío"
+            descripcion="Toca un encabezado para ordenar. Encabezado de vidrio fijo; primera columna fija al desplazar a los lados."
+          >
             <DemoTabla />
           </Seccion>
 

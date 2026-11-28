@@ -33,7 +33,14 @@ export interface PropsAviso {
 }
 
 /** Mensaje en línea: info, éxito, atención o error. Ícono + texto, nunca solo color. */
-export function Aviso({ tono = "info", titulo, children, accion, anunciar, className }: PropsAviso) {
+export function Aviso({
+  tono = "info",
+  titulo,
+  children,
+  accion,
+  anunciar,
+  className,
+}: PropsAviso) {
   const e = estilos[tono];
   return (
     <div
@@ -44,13 +51,20 @@ export function Aviso({ tono = "info", titulo, children, accion, anunciar, class
         className,
       )}
     >
-      <span className={clases("flex size-8 shrink-0 items-center justify-center rounded-full", fondos[tono])}>
+      <span
+        className={clases(
+          "flex size-8 shrink-0 items-center justify-center rounded-full",
+          fondos[tono],
+        )}
+      >
         <Icono nombre={e.icono} tamano={19} grosor={2.2} />
       </span>
       <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5 pt-1">
         <span className="sr-only">{e.prefijo}: </span>
         {titulo ? <p className="text-encabezado text-texto">{titulo}</p> : null}
-        {children ? <div className="text-subencabezado text-texto-secundario">{children}</div> : null}
+        {children ? (
+          <div className="text-subencabezado text-texto-secundario">{children}</div>
+        ) : null}
       </div>
       {accion ? <div className="shrink-0 self-center">{accion}</div> : null}
     </div>

@@ -63,7 +63,8 @@ export function RastreadorRuta() {
 /** Hook para navegar en código (router.push) con transición. */
 export function useNavegar() {
   const router = useRouter();
-  return (href: string, tipo: TipoTransicion) => navegarConTransicion(() => router.push(href), tipo);
+  return (href: string, tipo: TipoTransicion) =>
+    navegarConTransicion(() => router.push(href), tipo);
 }
 
 export interface PropsEnlaceTransicion extends ComponentProps<typeof Link> {
@@ -72,7 +73,12 @@ export interface PropsEnlaceTransicion extends ComponentProps<typeof Link> {
 }
 
 /** <Link> que anima la navegación. Clic con modificadores (nueva pestaña) sigue normal. */
-export function EnlaceTransicion({ transicion = "avanzar", onClick, href, ...resto }: PropsEnlaceTransicion) {
+export function EnlaceTransicion({
+  transicion = "avanzar",
+  onClick,
+  href,
+  ...resto
+}: PropsEnlaceTransicion) {
   const router = useRouter();
   return (
     <Link
@@ -80,7 +86,15 @@ export function EnlaceTransicion({ transicion = "avanzar", onClick, href, ...res
       href={href}
       onClick={(e: MouseEvent<HTMLAnchorElement>) => {
         onClick?.(e);
-        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (
+          e.defaultPrevented ||
+          e.button !== 0 ||
+          e.metaKey ||
+          e.ctrlKey ||
+          e.shiftKey ||
+          e.altKey
+        )
+          return;
         e.preventDefault();
         navegarConTransicion(() => router.push(href), transicion);
       }}

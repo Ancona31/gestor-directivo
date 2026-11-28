@@ -12,17 +12,25 @@ describe("estadoResorte", () => {
 
   it("el crítico llega sin pasarse del destino", () => {
     let minimo = Infinity;
-    for (let t = 0; t <= 1.5; t += 0.005) minimo = Math.min(minimo, estadoResorte(100, 0, 0, critico, t).valor);
+    for (let t = 0; t <= 1.5; t += 0.005)
+      minimo = Math.min(minimo, estadoResorte(100, 0, 0, critico, t).valor);
     expect(minimo).toBeGreaterThanOrEqual(-1e-6);
     expect(estadoResorte(100, 0, 0, critico, 1.5).valor).toBeCloseTo(0, 3);
   });
 
   it("con amortiguación 0.8 rebota un poco y se asienta", () => {
     let minimo = Infinity;
-    for (let t = 0; t <= 2; t += 0.005) minimo = Math.min(minimo, estadoResorte(100, 0, 0, { amortiguacion: 0.8, respuesta: 0.35 }, t).valor);
+    for (let t = 0; t <= 2; t += 0.005)
+      minimo = Math.min(
+        minimo,
+        estadoResorte(100, 0, 0, { amortiguacion: 0.8, respuesta: 0.35 }, t).valor,
+      );
     expect(minimo).toBeLessThan(0);
     expect(minimo).toBeGreaterThan(-5);
-    expect(estadoResorte(100, 0, 0, { amortiguacion: 0.8, respuesta: 0.35 }, 2).valor).toBeCloseTo(0, 2);
+    expect(estadoResorte(100, 0, 0, { amortiguacion: 0.8, respuesta: 0.35 }, 2).valor).toBeCloseTo(
+      0,
+      2,
+    );
   });
 
   it("la velocidad es la derivada de la posición (continuidad al interrumpir)", () => {

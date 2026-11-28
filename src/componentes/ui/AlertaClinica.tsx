@@ -22,7 +22,10 @@ function Simbolo({ tipo }: { tipo: TipoAlertaClinica }) {
       {tipo === "alergia" ? (
         <path d="M12 4.5v9.5M12 19.2v.01" />
       ) : (
-        <path d="M12 4c3 3.7 5.5 6.8 5.5 9.8a5.5 5.5 0 0 1-11 0C6.5 10.8 9 7.7 12 4Z" fill="currentColor" />
+        <path
+          d="M12 4c3 3.7 5.5 6.8 5.5 9.8a5.5 5.5 0 0 1-11 0C6.5 10.8 9 7.7 12 4Z"
+          fill="currentColor"
+        />
       )}
     </svg>
   );
@@ -48,7 +51,13 @@ export interface PropsAlertaClinica {
  * por tipo (¡ para alergia, gota para anticoagulante) y texto accesible.
  * No parpadea: se ve por contraste, no por movimiento.
  */
-export function AlertaClinica({ tipo, detalle, forma = "icono", tamano = "normal", className }: PropsAlertaClinica) {
+export function AlertaClinica({
+  tipo,
+  detalle,
+  forma = "icono",
+  tamano = "normal",
+  className,
+}: PropsAlertaClinica) {
   const texto = detalle ? `${textos[tipo]}: ${detalle}` : textos[tipo];
   const cuadro = (
     <span
@@ -64,7 +73,12 @@ export function AlertaClinica({ tipo, detalle, forma = "icono", tamano = "normal
   );
   if (forma === "icono") {
     return (
-      <span role="img" aria-label={texto} title={texto} className={clases("inline-flex", className)}>
+      <span
+        role="img"
+        aria-label={texto}
+        title={texto}
+        className={clases("inline-flex", className)}
+      >
         {cuadro}
       </span>
     );

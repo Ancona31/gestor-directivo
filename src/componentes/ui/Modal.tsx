@@ -23,7 +23,16 @@ export interface PropsModal {
  * teléfono y ventana centrada en tableta y escritorio. Para confirmar algo
  * destructivo usa Alerta; para varias acciones, HojaAcciones.
  */
-export function Modal({ abierto, alCerrar, titulo, descripcion, children, acciones, tamano = "mediano", cerrarConVelo = true }: PropsModal) {
+export function Modal({
+  abierto,
+  alCerrar,
+  titulo,
+  descripcion,
+  children,
+  acciones,
+  tamano = "mediano",
+  cerrarConVelo = true,
+}: PropsModal) {
   return (
     <Hoja
       abierto={abierto}

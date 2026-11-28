@@ -28,7 +28,11 @@ export function Avatar({ texto, semilla, tamano = "normal", className }: PropsAv
       aria-hidden="true"
       className={clases(
         "inline-flex shrink-0 items-center justify-center rounded-full font-semibold tabular-nums",
-        tamano === "chico" ? "size-8 text-pie" : tamano === "grande" ? "size-16 text-titulo-2" : "size-10 text-subencabezado",
+        tamano === "chico"
+          ? "size-8 text-pie"
+          : tamano === "grande"
+            ? "size-16 text-titulo-2"
+            : "size-10 text-subencabezado",
         pasteles[h % pasteles.length],
         className,
       )}

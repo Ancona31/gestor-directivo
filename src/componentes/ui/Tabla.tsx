@@ -4,7 +4,13 @@ import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "re
 import { Casilla } from "./Casilla";
 import { clases } from "./clases";
 import { Icono } from "./Icono";
-import { alternarColumna, ordenarFilas, siguienteOrden, type Orden, type ValorOrdenable } from "./tabla-orden";
+import {
+  alternarColumna,
+  ordenarFilas,
+  siguienteOrden,
+  type Orden,
+  type ValorOrdenable,
+} from "./tabla-orden";
 
 export interface ColumnaTabla<T> {
   /** Identificador único de la columna. */
@@ -114,12 +120,17 @@ export function Tabla<T>({
 
   const celdaY = densidad === "compacta" ? "py-2.5" : "py-3.5";
   const fija = (i: number) =>
-    primeraColumnaFija && i === 0 ? "sticky left-0 z-[1] bg-inherit shadow-[1px_0_0_var(--color-borde)]" : "";
+    primeraColumnaFija && i === 0
+      ? "sticky left-0 z-[1] bg-inherit shadow-[1px_0_0_var(--color-borde)]"
+      : "";
 
   return (
     <div className="esquina-continua flex min-w-0 flex-col overflow-hidden rounded-grupo bg-superficie">
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 pb-3">
-        <p className={clases("text-titulo-3 font-bold text-texto", tituloOculto && "sr-only")} aria-hidden="true">
+        <p
+          className={clases("text-titulo-3 font-bold text-texto", tituloOculto && "sr-only")}
+          aria-hidden="true"
+        >
           {titulo}
         </p>
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -137,7 +148,11 @@ export function Tabla<T>({
             >
               <Icono nombre="columnas" tamano={18} />
               Columnas
-              {ocultas.length > 0 ? <span className="font-normal text-texto-secundario tabular-nums">· {ocultas.length}</span> : null}
+              {ocultas.length > 0 ? (
+                <span className="font-normal text-texto-secundario tabular-nums">
+                  · {ocultas.length}
+                </span>
+              ) : null}
               <Icono nombre={panelAbierto ? "chevron-arriba" : "chevron-abajo"} tamano={16} />
             </button>
           ) : null}
@@ -170,7 +185,9 @@ export function Tabla<T>({
         <table className="w-full border-separate border-spacing-0 text-subencabezado">
           <caption className="sr-only">
             {titulo}
-            {orden ? `, ordenada por ${columnas.find((c) => c.clave === orden.clave)?.titulo ?? ""} ${orden.direccion === "asc" ? "ascendente" : "descendente"}` : ""}
+            {orden
+              ? `, ordenada por ${columnas.find((c) => c.clave === orden.clave)?.titulo ?? ""} ${orden.direccion === "asc" ? "ascendente" : "descendente"}`
+              : ""}
           </caption>
           <thead>
             <tr>
@@ -181,7 +198,9 @@ export function Tabla<T>({
                   <th
                     key={c.clave}
                     scope="col"
-                    aria-sort={activa ? (orden.direccion === "asc" ? "ascending" : "descending") : undefined}
+                    aria-sort={
+                      activa ? (orden.direccion === "asc" ? "ascending" : "descending") : undefined
+                    }
                     className={clases(
                       "material-barra sticky top-0 z-[2] border-y border-separador px-4 text-pie font-semibold whitespace-nowrap text-texto-secundario first:pl-5 last:pr-5",
                       alineacion[c.alinear ?? "inicio"],
@@ -203,7 +222,13 @@ export function Tabla<T>({
                       >
                         {c.titulo}
                         <Icono
-                          nombre={activa ? (orden.direccion === "asc" ? "chevron-arriba" : "chevron-abajo") : "ordenar"}
+                          nombre={
+                            activa
+                              ? orden.direccion === "asc"
+                                ? "chevron-arriba"
+                                : "chevron-abajo"
+                              : "ordenar"
+                          }
                           tamano={16}
                           className={activa ? "text-acento" : "opacity-40"}
                         />
@@ -224,49 +249,56 @@ export function Tabla<T>({
             </tr>
           </thead>
           <tbody>
-            {ordenadas.length === 0 ? null : (
-              ordenadas.map((fila) => (
-                <tr
-                  key={claveFila(fila)}
-                  tabIndex={alElegirFila ? 0 : undefined}
-                  aria-label={alElegirFila && etiquetaFila ? etiquetaFila(fila) : undefined}
-                  onClick={alElegirFila ? () => alElegirFila(fila) : undefined}
-                  onKeyDown={alElegirFila ? (e) => teclaFila(e, fila) : undefined}
-                  className={clases(
-                    "group bg-superficie transition-colors duration-(--duracion-instante)",
-                    alElegirFila &&
-                      "cursor-pointer active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/50 focus-visible:outline-offset-[-3px]",
-                  )}
-                >
-                  {visibles.map((c, i) => (
-                    <td
-                      key={c.clave}
-                      className={clases(
-                        "border-b border-separador px-4 align-middle whitespace-nowrap text-texto first:pl-5 last:pr-5 group-last:border-b-0",
-                        celdaY,
-                        alineacion[c.alinear ?? "inicio"],
-                        c.alinear === "fin" && "tabular-nums",
-                        fija(i),
-                        c.className,
-                      )}
-                    >
-                      {c.celda ? c.celda(fila) : textoDe(c.valor?.(fila))}
-                    </td>
-                  ))}
-                </tr>
-              ))
-            )}
+            {ordenadas.length === 0
+              ? null
+              : ordenadas.map((fila) => (
+                  <tr
+                    key={claveFila(fila)}
+                    tabIndex={alElegirFila ? 0 : undefined}
+                    aria-label={alElegirFila && etiquetaFila ? etiquetaFila(fila) : undefined}
+                    onClick={alElegirFila ? () => alElegirFila(fila) : undefined}
+                    onKeyDown={alElegirFila ? (e) => teclaFila(e, fila) : undefined}
+                    className={clases(
+                      "group bg-superficie transition-colors duration-(--duracion-instante)",
+                      alElegirFila &&
+                        "cursor-pointer active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/50 focus-visible:outline-offset-[-3px]",
+                    )}
+                  >
+                    {visibles.map((c, i) => (
+                      <td
+                        key={c.clave}
+                        className={clases(
+                          "border-b border-separador px-4 align-middle whitespace-nowrap text-texto first:pl-5 last:pr-5 group-last:border-b-0",
+                          celdaY,
+                          alineacion[c.alinear ?? "inicio"],
+                          c.alinear === "fin" && "tabular-nums",
+                          fija(i),
+                          c.className,
+                        )}
+                      >
+                        {c.celda ? c.celda(fila) : textoDe(c.valor?.(fila))}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
           </tbody>
         </table>
       </div>
       {ordenadas.length === 0 ? (
         <div className="border-t border-separador px-3">
-          {vacio ?? <p className="py-8 text-center text-nota text-texto-secundario">No hay registros.</p>}
+          {vacio ?? (
+            <p className="py-8 text-center text-nota text-texto-secundario">No hay registros.</p>
+          )}
         </div>
       ) : null}
-      <p className="border-t border-separador px-5 py-2.5 text-pie text-texto-secundario tabular-nums" aria-live="polite">
+      <p
+        className="border-t border-separador px-5 py-2.5 text-pie text-texto-secundario tabular-nums"
+        aria-live="polite"
+      >
         {ordenadas.length === 1 ? "1 registro" : `${ordenadas.length} registros`}
-        {ocultas.length > 0 ? ` · ${ocultas.length} ${ocultas.length === 1 ? "columna oculta" : "columnas ocultas"}` : ""}
+        {ocultas.length > 0
+          ? ` · ${ocultas.length} ${ocultas.length === 1 ? "columna oculta" : "columnas ocultas"}`
+          : ""}
       </p>
     </div>
   );

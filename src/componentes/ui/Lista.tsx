@@ -29,7 +29,15 @@ const fondosIcono: Record<ColorSistema, string> = {
 };
 
 /** Recuadro de color con ícono blanco, como en Ajustes. Decorativo. */
-export function IconoRecuadro({ icono, color = "azul", className }: { icono: NombreIcono; color?: ColorSistema; className?: string }) {
+export function IconoRecuadro({
+  icono,
+  color = "azul",
+  className,
+}: {
+  icono: NombreIcono;
+  color?: ColorSistema;
+  className?: string;
+}) {
   return (
     <span
       aria-hidden="true"
@@ -62,10 +70,22 @@ export interface PropsLista {
  * Lista agrupada de iOS ("inset grouped"). Sus hijos son FilaLista o FilaCampo.
  * Los separadores tienen sangría y desaparecen en la última fila.
  */
-export function Lista({ titulo, pie, estilo = "agrupada", accion, className, children, ...resto }: PropsLista) {
+export function Lista({
+  titulo,
+  pie,
+  estilo = "agrupada",
+  accion,
+  className,
+  children,
+  ...resto
+}: PropsLista) {
   const id = useId();
   return (
-    <section className={clases("flex min-w-0 flex-col", className)} aria-labelledby={titulo ? id : undefined} aria-label={resto["aria-label"]}>
+    <section
+      className={clases("flex min-w-0 flex-col", className)}
+      aria-labelledby={titulo ? id : undefined}
+      aria-label={resto["aria-label"]}
+    >
       {titulo || accion ? (
         <div className="flex items-end justify-between gap-3 px-4 pb-1.5">
           {titulo ? (
@@ -82,7 +102,9 @@ export function Lista({ titulo, pie, estilo = "agrupada", accion, className, chi
         role="list"
         className={clases(
           "flex list-none flex-col bg-superficie pl-0",
-          estilo === "agrupada" ? "esquina-continua overflow-hidden rounded-grupo" : "border-y border-separador",
+          estilo === "agrupada"
+            ? "esquina-continua overflow-hidden rounded-grupo"
+            : "border-y border-separador",
         )}
       >
         {children}
@@ -147,7 +169,12 @@ export function FilaLista({
   const contenido = (
     <>
       {inicio ?? (icono ? <IconoRecuadro icono={icono} color={colorIcono} /> : null)}
-      <span className={clases("flex min-w-0 flex-1 flex-col py-[11px]", accion && "items-center text-center")}>
+      <span
+        className={clases(
+          "flex min-w-0 flex-1 flex-col py-[11px]",
+          accion && "items-center text-center",
+        )}
+      >
         <span
           className={clases(
             "text-cuerpo",
@@ -157,19 +184,33 @@ export function FilaLista({
         >
           {titulo}
         </span>
-        {detalle ? <span className="text-subencabezado text-texto-secundario">{detalle}</span> : null}
+        {detalle ? (
+          <span className="text-subencabezado text-texto-secundario">{detalle}</span>
+        ) : null}
       </span>
       {valor !== undefined && valor !== null ? (
-        <span className="max-w-[50%] shrink-0 truncate text-cuerpo text-texto-secundario tabular-nums">{valor}</span>
+        <span className="max-w-[50%] shrink-0 truncate text-cuerpo text-texto-secundario tabular-nums">
+          {valor}
+        </span>
       ) : null}
       {accesorio ? <span className="flex shrink-0 items-center">{accesorio}</span> : null}
-      {seleccionada ? <Icono nombre="cheque" tamano={20} grosor={2.6} className="text-acento" /> : null}
-      {conChevron ? <Icono nombre="chevron-derecha" tamano={17} grosor={2.6} className="-mr-1 text-texto-cuaternario" /> : null}
+      {seleccionada ? (
+        <Icono nombre="cheque" tamano={20} grosor={2.6} className="text-acento" />
+      ) : null}
+      {conChevron ? (
+        <Icono
+          nombre="chevron-derecha"
+          tamano={17}
+          grosor={2.6}
+          className="-mr-1 text-texto-cuaternario"
+        />
+      ) : null}
     </>
   );
   const clasesFila = clases(
     "flex w-full min-h-fila items-center gap-3 px-4 text-left",
-    interactiva && "cursor-pointer active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60",
+    interactiva &&
+      "cursor-pointer active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60",
     "focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco",
     deshabilitada && "pointer-events-none opacity-40",
   );
@@ -184,11 +225,24 @@ export function FilaLista({
       )}
     >
       {href ? (
-        <EnlaceTransicion href={href} transicion={transicion} className={clasesFila} aria-label={etiqueta} aria-current={seleccionada ? "page" : undefined}>
+        <EnlaceTransicion
+          href={href}
+          transicion={transicion}
+          className={clasesFila}
+          aria-label={etiqueta}
+          aria-current={seleccionada ? "page" : undefined}
+        >
           {contenido}
         </EnlaceTransicion>
       ) : onClick ? (
-        <button type="button" onClick={onClick} className={clasesFila} aria-label={etiqueta} aria-pressed={seleccionada} disabled={deshabilitada}>
+        <button
+          type="button"
+          onClick={onClick}
+          className={clasesFila}
+          aria-label={etiqueta}
+          aria-pressed={seleccionada}
+          disabled={deshabilitada}
+        >
           {contenido}
         </button>
       ) : (
@@ -225,10 +279,15 @@ export function FilaCampo({ etiqueta, sufijo, error, id: idDado, ...resto }: Pro
           aria-describedby={error ? `${id}-error` : undefined}
           className="min-w-0 flex-1 bg-transparent py-[11px] text-right text-cuerpo text-texto-secundario tabular-nums outline-none placeholder:text-texto-terciario focus:text-texto"
         />
-        {sufijo ? <span className="shrink-0 text-cuerpo text-texto-secundario">{sufijo}</span> : null}
+        {sufijo ? (
+          <span className="shrink-0 text-cuerpo text-texto-secundario">{sufijo}</span>
+        ) : null}
       </label>
       {error ? (
-        <p id={`${id}-error`} className="flex items-center gap-1.5 px-4 pb-2 text-pie text-rojo-texto">
+        <p
+          id={`${id}-error`}
+          className="flex items-center gap-1.5 px-4 pb-2 text-pie text-rojo-texto"
+        >
           <Icono nombre="error" tamano={15} />
           {error}
         </p>

@@ -1,4 +1,9 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import {
+  useId,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+} from "react";
 import { clases } from "./clases";
 import { Icono } from "./Icono";
 
@@ -41,13 +46,24 @@ export function EnvolturaCampo({
 }: PropsEnvoltura) {
   return (
     <div className={clases("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className={clases("px-1 text-pie font-semibold text-texto-secundario", etiquetaOculta && "sr-only")}>
+      <label
+        htmlFor={id}
+        className={clases(
+          "px-1 text-pie font-semibold text-texto-secundario",
+          etiquetaOculta && "sr-only",
+        )}
+      >
         {etiqueta}
-        {obligatorio ? <span className="ml-1 font-normal text-texto-secundario">(obligatorio)</span> : null}
+        {obligatorio ? (
+          <span className="ml-1 font-normal text-texto-secundario">(obligatorio)</span>
+        ) : null}
       </label>
       {children}
       {error ? (
-        <p id={`${id}-error`} className="flex items-start gap-1.5 px-1 text-pie font-medium text-rojo-texto">
+        <p
+          id={`${id}-error`}
+          className="flex items-start gap-1.5 px-1 text-pie font-medium text-rojo-texto"
+        >
           <Icono nombre="error" tamano={16} className="mt-px" />
           <span>{error}</span>
         </p>
@@ -91,7 +107,17 @@ type PropsArea = PropsComunes &
 
 export type PropsCampo = PropsTexto | PropsNumero | PropsArea;
 
-const clavesPropias = ["etiqueta", "ayuda", "error", "obligatorio", "etiquetaOculta", "className", "variante", "sufijo", "type"] as const;
+const clavesPropias = [
+  "etiqueta",
+  "ayuda",
+  "error",
+  "obligatorio",
+  "etiquetaOculta",
+  "className",
+  "variante",
+  "sufijo",
+  "type",
+] as const;
 type ClavePropia = (typeof clavesPropias)[number];
 
 /** Quita las props de diseño para pasar el resto al elemento nativo. */
@@ -120,7 +146,14 @@ export function Campo(props: PropsCampo) {
   let control: ReactNode;
   if (props.variante === "area") {
     const resto = sinComunes(props);
-    control = <textarea {...resto} {...comunes} rows={resto.rows ?? 3} className={clases(clasesControl, "resize-y py-2.5")} />;
+    control = (
+      <textarea
+        {...resto}
+        {...comunes}
+        rows={resto.rows ?? 3}
+        className={clases(clasesControl, "resize-y py-2.5")}
+      />
+    );
   } else if (props.variante === "numero") {
     const { sufijo } = props;
     const resto = sinComunes(props);
@@ -148,7 +181,9 @@ export function Campo(props: PropsCampo) {
     );
   } else {
     const resto = sinComunes(props);
-    control = <input {...resto} {...comunes} type={props.type ?? "text"} className={clasesControl} />;
+    control = (
+      <input {...resto} {...comunes} type={props.type ?? "text"} className={clasesControl} />
+    );
   }
 
   return (

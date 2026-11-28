@@ -17,16 +17,30 @@ export interface PropsBarraBusqueda {
  * Barra de búsqueda de iOS: lupa, botón para borrar y "Cancelar" que aparece
  * al enfocar (borra y suelta el foco).
  */
-export function BarraBusqueda({ valor, alCambiar, marcador = "Buscar", etiqueta = "Buscar", className }: PropsBarraBusqueda) {
+export function BarraBusqueda({
+  valor,
+  alCambiar,
+  marcador = "Buscar",
+  etiqueta = "Buscar",
+  className,
+}: PropsBarraBusqueda) {
   const id = useId();
   const ref = useRef<HTMLInputElement>(null);
   const [enfocada, setEnfocada] = useState(false);
   const activa = enfocada || valor !== "";
   return (
     <div role="search" className={clases("flex items-center", className)}>
-      <label htmlFor={id} className="relative flex h-9 min-w-0 flex-1 items-center rounded-full bg-relleno">
+      <label
+        htmlFor={id}
+        className="relative flex h-9 min-w-0 flex-1 items-center rounded-full bg-relleno"
+      >
         <span className="sr-only">{etiqueta}</span>
-        <Icono nombre="lupa" tamano={17} grosor={2.3} className="pointer-events-none absolute left-3 text-texto-secundario" />
+        <Icono
+          nombre="lupa"
+          tamano={17}
+          grosor={2.3}
+          className="pointer-events-none absolute left-3 text-texto-secundario"
+        />
         <input
           ref={ref}
           id={id}

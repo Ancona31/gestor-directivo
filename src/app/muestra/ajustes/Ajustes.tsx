@@ -24,9 +24,24 @@ const membretes = [
 ];
 
 const dispositivosIniciales = [
-  { id: "d1", nombre: "iPhone de prueba", detalle: "Residente Prueba 02 · hoy, 07:12", icono: "telefono" as const },
-  { id: "d2", nombre: "iPad de prueba", detalle: "Jefe de Servicio Prueba · ayer", icono: "telefono" as const },
-  { id: "d3", nombre: "Computadora de prueba", detalle: "Jefe de Servicio Prueba · hace 3 días", icono: "barra-lateral" as const },
+  {
+    id: "d1",
+    nombre: "iPhone de prueba",
+    detalle: "Residente Prueba 02 · hoy, 07:12",
+    icono: "telefono" as const,
+  },
+  {
+    id: "d2",
+    nombre: "iPad de prueba",
+    detalle: "Jefe de Servicio Prueba · ayer",
+    icono: "telefono" as const,
+  },
+  {
+    id: "d3",
+    nombre: "Computadora de prueba",
+    detalle: "Jefe de Servicio Prueba · hace 3 días",
+    icono: "barra-lateral" as const,
+  },
 ];
 
 export function Ajustes() {
@@ -50,14 +65,25 @@ export function Ajustes() {
         <Lista aria-label="Cuenta">
           <FilaLista
             href="/muestra/ajustes"
-            inicio={<Avatar texto="JS" semilla="jefe" tamano="grande" className="my-2.5 size-[3.75rem]!" />}
+            inicio={
+              <Avatar
+                texto="JS"
+                semilla="jefe"
+                tamano="grande"
+                className="my-2.5 size-[3.75rem]!"
+              />
+            }
             titulo={<span className="text-titulo-3">Jefe de Servicio Prueba</span>}
             detalle="Servicio de prueba"
           />
         </Lista>
 
         <Lista titulo="Servicio">
-          <FilaCampo etiqueta="Nombre" value={nombre} onChange={(e) => setNombre(e.currentTarget.value)} />
+          <FilaCampo
+            etiqueta="Nombre"
+            value={nombre}
+            onChange={(e) => setNombre(e.currentTarget.value)}
+          />
           <FilaLista icono="reloj" colorIcono="gris" titulo="Corte del día" valor="07:00" />
           <FilaLista
             icono="documento"
@@ -68,20 +94,42 @@ export function Ajustes() {
           />
         </Lista>
 
-        <Lista titulo="Umbrales clínicos" pie="Solo señalan en el semáforo; nunca bloquean la programación.">
+        <Lista
+          titulo="Umbrales clínicos"
+          pie="Solo señalan en el semáforo; nunca bloquean la programación."
+        >
           <FilaLista
             icono="gota"
             colorIcono="rojo"
             titulo="Hb mínima"
             detalle={<span className="tabular-nums">{hb.toFixed(1)} g/dL</span>}
-            accesorio={<Stepper etiqueta="hemoglobina mínima" valor={hb} alCambiar={setHb} minimo={7} maximo={13} paso={0.5} mostrarValor={false} />}
+            accesorio={
+              <Stepper
+                etiqueta="hemoglobina mínima"
+                valor={hb}
+                alCambiar={setHb}
+                minimo={7}
+                maximo={13}
+                paso={0.5}
+                mostrarValor={false}
+              />
+            }
           />
           <FilaLista
             icono="persona"
             colorIcono="indigo"
             titulo="Pedir valoración"
             detalle={<span className="tabular-nums">Desde los {edad} años</span>}
-            accesorio={<Stepper etiqueta="edad para pedir valoración" valor={edad} alCambiar={setEdad} minimo={18} maximo={90} mostrarValor={false} />}
+            accesorio={
+              <Stepper
+                etiqueta="edad para pedir valoración"
+                valor={edad}
+                alCambiar={setEdad}
+                minimo={18}
+                maximo={90}
+                mostrarValor={false}
+              />
+            }
           />
         </Lista>
 
@@ -91,7 +139,11 @@ export function Ajustes() {
             colorIcono="rojo"
             titulo="Pendientes nuevos"
             accesorio={
-              <Interruptor etiquetaAccesible="Pendientes nuevos" checked={avisos.pendientes} onChange={(e) => setAvisos({ ...avisos, pendientes: e.currentTarget.checked })} />
+              <Interruptor
+                etiquetaAccesible="Pendientes nuevos"
+                checked={avisos.pendientes}
+                onChange={(e) => setAvisos({ ...avisos, pendientes: e.currentTarget.checked })}
+              />
             }
           />
           <FilaLista
@@ -100,7 +152,11 @@ export function Ajustes() {
             titulo="Resumen de guardia"
             detalle="Cada día a las 07:00"
             accesorio={
-              <Interruptor etiquetaAccesible="Resumen de guardia" checked={avisos.guardia} onChange={(e) => setAvisos({ ...avisos, guardia: e.currentTarget.checked })} />
+              <Interruptor
+                etiquetaAccesible="Resumen de guardia"
+                checked={avisos.guardia}
+                onChange={(e) => setAvisos({ ...avisos, guardia: e.currentTarget.checked })}
+              />
             }
           />
           <FilaLista
@@ -108,7 +164,11 @@ export function Ajustes() {
             colorIcono="turquesa"
             titulo="Avisos por Telegram"
             accesorio={
-              <Interruptor etiquetaAccesible="Avisos por Telegram" checked={avisos.telegram} onChange={(e) => setAvisos({ ...avisos, telegram: e.currentTarget.checked })} />
+              <Interruptor
+                etiquetaAccesible="Avisos por Telegram"
+                checked={avisos.telegram}
+                onChange={(e) => setAvisos({ ...avisos, telegram: e.currentTarget.checked })}
+              />
             }
           />
         </Lista>
@@ -126,10 +186,15 @@ export function Ajustes() {
               { valor: "tabla", etiqueta: "Tabla" },
             ]}
           />
-          <p className="px-4 text-pie text-texto-secundario">En el teléfono, “Tarjetas” muestra un paciente a la vez para el pase de visita.</p>
+          <p className="px-4 text-pie text-texto-secundario">
+            En el teléfono, “Tarjetas” muestra un paciente a la vez para el pase de visita.
+          </p>
         </section>
 
-        <Lista titulo="Dispositivos con acceso" pie="Revocar un dispositivo lo saca en su siguiente toque.">
+        <Lista
+          titulo="Dispositivos con acceso"
+          pie="Revocar un dispositivo lo saca en su siguiente toque."
+        >
           {dispositivos.map((d) => (
             <FilaLista
               key={d.id}
@@ -144,7 +209,12 @@ export function Ajustes() {
                   opciones={[
                     { etiqueta: "Cambiar nombre", icono: "lapiz", alElegir: () => undefined },
                     "separador",
-                    { etiqueta: "Revocar acceso", icono: "basura", destructiva: true, alElegir: () => setRevocar(d.id) },
+                    {
+                      etiqueta: "Revocar acceso",
+                      icono: "basura",
+                      destructiva: true,
+                      alElegir: () => setRevocar(d.id),
+                    },
                   ]}
                 />
               }
@@ -154,7 +224,12 @@ export function Ajustes() {
 
         <Lista>
           <FilaLista accion titulo="Enlace del servicio…" onClick={() => setAcciones(true)} />
-          <FilaLista accion destructiva titulo="Cerrar sesión en todos los dispositivos" onClick={() => setCerrarTodo(true)} />
+          <FilaLista
+            accion
+            destructiva
+            titulo="Cerrar sesión en todos los dispositivos"
+            onClick={() => setCerrarTodo(true)}
+          />
         </Lista>
       </div>
 
@@ -164,13 +239,22 @@ export function Ajustes() {
         titulo="Membrete"
         detentes={["media", "completa"]}
         accionDerecha={
-          <button type="button" onClick={() => setHojaMembrete(false)} className="min-h-toque px-2 text-cuerpo font-semibold text-acento active:opacity-50">
+          <button
+            type="button"
+            onClick={() => setHojaMembrete(false)}
+            className="min-h-toque px-2 text-cuerpo font-semibold text-acento active:opacity-50"
+          >
             Listo
           </button>
         }
       >
         <div className="flex flex-col gap-6 pt-2">
-          <GrupoOpciones etiqueta="Color del membrete" opciones={membretes} valor={membrete} alCambiar={setMembrete} />
+          <GrupoOpciones
+            etiqueta="Color del membrete"
+            opciones={membretes}
+            valor={membrete}
+            alCambiar={setMembrete}
+          />
           <div className="esquina-continua rounded-grupo bg-superficie p-4">
             <p className="text-pie text-texto-secundario uppercase">Vista previa</p>
             <div className="mt-3 flex items-center gap-3">
@@ -179,7 +263,9 @@ export function Ajustes() {
               />
               <div>
                 <p className="text-encabezado text-texto">{nombre}</p>
-                <p className="text-pie text-texto-secundario">Hospital ficticio · Jefe de Servicio Prueba</p>
+                <p className="text-pie text-texto-secundario">
+                  Hospital ficticio · Jefe de Servicio Prueba
+                </p>
               </div>
             </div>
           </div>
@@ -193,8 +279,17 @@ export function Ajustes() {
         mensaje="Quien lo abra puede elegir su nombre y entrar."
         acciones={[
           { etiqueta: "Copiar enlace", icono: "compartir", alElegir: () => setAcciones(false) },
-          { etiqueta: "Mostrar código QR", icono: "cuadricula", alElegir: () => setAcciones(false) },
-          { etiqueta: "Regenerar enlace", icono: "basura", destructiva: true, alElegir: () => setAcciones(false) },
+          {
+            etiqueta: "Mostrar código QR",
+            icono: "cuadricula",
+            alElegir: () => setAcciones(false),
+          },
+          {
+            etiqueta: "Regenerar enlace",
+            icono: "basura",
+            destructiva: true,
+            alElegir: () => setAcciones(false),
+          },
         ]}
       />
 
@@ -223,7 +318,11 @@ export function Ajustes() {
         mensaje="Todos, incluido este dispositivo, tendrán que volver a entrar con el enlace."
         acciones={[
           { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setCerrarTodo(false) },
-          { etiqueta: "Cerrar sesiones", estilo: "destructiva", alElegir: () => setCerrarTodo(false) },
+          {
+            etiqueta: "Cerrar sesiones",
+            estilo: "destructiva",
+            alElegir: () => setCerrarTodo(false),
+          },
         ]}
       />
     </Pantalla>

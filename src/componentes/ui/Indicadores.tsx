@@ -1,7 +1,8 @@
 import { clases } from "./clases";
 import { Icono, type NombreIcono } from "./Icono";
 
-export type TonoIndicador = "verde" | "amarillo" | "naranja" | "rojo" | "gris" | "indigo" | "acento";
+export type TonoIndicador =
+  "verde" | "amarillo" | "naranja" | "rojo" | "gris" | "indigo" | "acento";
 
 const fondos: Record<TonoIndicador, string> = {
   verde: "bg-verde-suave text-verde-texto",
@@ -9,7 +10,8 @@ const fondos: Record<TonoIndicador, string> = {
   naranja: "bg-naranja-suave text-naranja-texto",
   rojo: "bg-rojo-suave text-rojo-texto",
   gris: "bg-gris-suave text-gris-texto",
-  indigo: "bg-[color-mix(in_srgb,var(--color-sistema-indigo)_16%,var(--color-superficie))] text-[color-mix(in_srgb,var(--color-sistema-indigo)_80%,var(--color-texto))]",
+  indigo:
+    "bg-[color-mix(in_srgb,var(--color-sistema-indigo)_16%,var(--color-superficie))] text-[color-mix(in_srgb,var(--color-sistema-indigo)_80%,var(--color-texto))]",
   acento: "bg-acento-suave text-acento",
 };
 const solidos: Record<TonoIndicador, string> = {
@@ -40,7 +42,15 @@ export interface PropsIndicador {
  * hoy", "envío a tercer nivel", "cama en espera", "listo para alta · 2 días"…
  * Nunca depende solo del color: ícono propio y texto.
  */
-export function Indicador({ icono, texto, tono = "gris", soloIcono, latido, punteado, className }: PropsIndicador) {
+export function Indicador({
+  icono,
+  texto,
+  tono = "gris",
+  soloIcono,
+  latido,
+  punteado,
+  className,
+}: PropsIndicador) {
   const cuadro = (
     <span
       aria-hidden="true"
@@ -55,13 +65,24 @@ export function Indicador({ icono, texto, tono = "gris", soloIcono, latido, punt
   );
   if (soloIcono) {
     return (
-      <span role="img" aria-label={texto} title={texto} className={clases("inline-flex", punteado && fondos[tono].split(" ")[1], className)}>
+      <span
+        role="img"
+        aria-label={texto}
+        title={texto}
+        className={clases("inline-flex", punteado && fondos[tono].split(" ")[1], className)}
+      >
         {cuadro}
       </span>
     );
   }
   return (
-    <span className={clases("inline-flex h-7 items-center gap-1.5 rounded-full py-0.5 pr-3 pl-1 text-pie font-semibold whitespace-nowrap", fondos[tono], className)}>
+    <span
+      className={clases(
+        "inline-flex h-7 items-center gap-1.5 rounded-full py-0.5 pr-3 pl-1 text-pie font-semibold whitespace-nowrap",
+        fondos[tono],
+        className,
+      )}
+    >
       {cuadro}
       {texto}
     </span>
@@ -81,7 +102,12 @@ export interface PropsRelojFractura {
  * Reloj de fractura de cadera: anillo que se llena hacia el umbral rojo y
  * cambia verde → amarillo → rojo. Texto "31 h" al centro y etiqueta accesible.
  */
-export function RelojFractura({ horas, amarillo = 24, rojo = 48, tamano = 56 }: PropsRelojFractura) {
+export function RelojFractura({
+  horas,
+  amarillo = 24,
+  rojo = 48,
+  tamano = 56,
+}: PropsRelojFractura) {
   const estado = horas >= rojo ? "rojo" : horas >= amarillo ? "amarillo" : "verde";
   const color = { verde: "text-verde", amarillo: "text-amarillo", rojo: "text-rojo" }[estado];
   const r = 21;
@@ -89,9 +115,22 @@ export function RelojFractura({ horas, amarillo = 24, rojo = 48, tamano = 56 }: 
   const fraccion = Math.min(1, horas / rojo);
   const texto = `Fractura de cadera: ${horas} h desde el ingreso a piso (${estado === "verde" ? "en tiempo" : estado === "amarillo" ? "más de 24 h" : "más de 48 h"})`;
   return (
-    <span role="img" aria-label={texto} title={texto} className="relative inline-flex shrink-0 items-center justify-center" style={{ width: tamano, height: tamano }}>
+    <span
+      role="img"
+      aria-label={texto}
+      title={texto}
+      className="relative inline-flex shrink-0 items-center justify-center"
+      style={{ width: tamano, height: tamano }}
+    >
       <svg viewBox="0 0 50 50" className="absolute inset-0 -rotate-90" aria-hidden="true">
-        <circle cx="25" cy="25" r={r} fill="none" stroke="var(--color-relleno-fuerte)" strokeWidth="5" />
+        <circle
+          cx="25"
+          cy="25"
+          r={r}
+          fill="none"
+          stroke="var(--color-relleno-fuerte)"
+          strokeWidth="5"
+        />
         <circle
           cx="25"
           cy="25"
@@ -101,10 +140,22 @@ export function RelojFractura({ horas, amarillo = 24, rojo = 48, tamano = 56 }: 
           strokeWidth="5"
           strokeLinecap="round"
           strokeDasharray={`${c * fraccion} ${c}`}
-          className={clases(color, "transition-[stroke-dasharray] duration-(--duracion-lenta) ease-resorte")}
+          className={clases(
+            color,
+            "transition-[stroke-dasharray] duration-(--duracion-lenta) ease-resorte",
+          )}
         />
       </svg>
-      <span className={clases("relative text-pie font-bold tabular-nums", estado === "rojo" ? "text-rojo-texto" : estado === "amarillo" ? "text-amarillo-texto" : "text-verde-texto")}>
+      <span
+        className={clases(
+          "relative text-pie font-bold tabular-nums",
+          estado === "rojo"
+            ? "text-rojo-texto"
+            : estado === "amarillo"
+              ? "text-amarillo-texto"
+              : "text-verde-texto",
+        )}
+      >
         {horas}
         <span className="text-leyenda-2 font-semibold">h</span>
       </span>

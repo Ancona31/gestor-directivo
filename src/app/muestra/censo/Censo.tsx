@@ -32,7 +32,9 @@ function Alertas({ p, tamano = "chico" }: { p: PacientePrueba; tamano?: "chico" 
   return (
     <span className="inline-flex shrink-0 gap-1.5 align-middle">
       {p.alergia ? <AlertaClinica tipo="alergia" detalle={p.alergia} tamano={tamano} /> : null}
-      {p.anticoagulante ? <AlertaClinica tipo="anticoagulante" detalle={p.anticoagulante} tamano={tamano} /> : null}
+      {p.anticoagulante ? (
+        <AlertaClinica tipo="anticoagulante" detalle={p.anticoagulante} tamano={tamano} />
+      ) : null}
     </span>
   );
 }
@@ -72,7 +74,12 @@ const columnas: ColumnaTabla<PacientePrueba>[] = [
         <span className={p.hb < 10 ? "font-semibold text-rojo-texto" : ""}>{p.hb.toFixed(1)}</span>
       ),
   },
-  { clave: "diagnostico", titulo: "Diagnóstico", valor: (p) => p.diagnostico, className: "text-texto-secundario" },
+  {
+    clave: "diagnostico",
+    titulo: "Diagnóstico",
+    valor: (p) => p.diagnostico,
+    className: "text-texto-secundario",
+  },
 ];
 
 export function Censo() {
@@ -92,7 +99,11 @@ export function Censo() {
       return !q || `${p.nombre} ${p.cama} ${p.diagnostico}`.toLowerCase().includes(q);
     });
     return [...lista].sort((a, b) =>
-      orden === "dias" ? b.dias - a.dias : orden === "semaforo" ? pesoSemaforo[a.semaforo] - pesoSemaforo[b.semaforo] : a.cama.localeCompare(b.cama, "es", { numeric: true }),
+      orden === "dias"
+        ? b.dias - a.dias
+        : orden === "semaforo"
+          ? pesoSemaforo[a.semaforo] - pesoSemaforo[b.semaforo]
+          : a.cama.localeCompare(b.cama, "es", { numeric: true }),
     );
   }, [busqueda, filtro, orden]);
 
@@ -112,31 +123,52 @@ export function Censo() {
       ancho="amplio"
       acciones={
         <>
-        <EnlaceTransicion
-          href="/muestra/ingreso"
-          transicion="presentar"
-          aria-label="Nuevo ingreso"
-          className="vidrio relative inline-flex size-9 items-center justify-center rounded-full text-acento transition-transform duration-(--duracion-instante) active:scale-95 after:absolute after:-inset-1 after:content-['']"
-        >
-          <Icono nombre="mas" tamano={20} grosor={2.4} />
-        </EnlaceTransicion>
-        <Menu
-          etiqueta="Más opciones del censo"
-          titulo="Ordenar por"
-          opciones={[
-            { etiqueta: "Cama", marcada: orden === "cama", alElegir: () => setOrden("cama") },
-            { etiqueta: "Días de estancia", marcada: orden === "dias", alElegir: () => setOrden("dias") },
-            { etiqueta: "Semáforo", marcada: orden === "semaforo", alElegir: () => setOrden("semaforo") },
-            "separador",
-            { etiqueta: "Entrega de guardia", icono: "documento", alElegir: () => setAviso("Entrega de guardia de prueba generada.") },
-            { etiqueta: "Imprimir censo", icono: "compartir", alElegir: () => setAviso("Impresión simulada: no se generó nada.") },
-          ]}
-        />
+          <EnlaceTransicion
+            href="/muestra/ingreso"
+            transicion="presentar"
+            aria-label="Nuevo ingreso"
+            className="vidrio relative inline-flex size-9 items-center justify-center rounded-full text-acento transition-transform duration-(--duracion-instante) active:scale-95 after:absolute after:-inset-1 after:content-['']"
+          >
+            <Icono nombre="mas" tamano={20} grosor={2.4} />
+          </EnlaceTransicion>
+          <Menu
+            etiqueta="Más opciones del censo"
+            titulo="Ordenar por"
+            opciones={[
+              { etiqueta: "Cama", marcada: orden === "cama", alElegir: () => setOrden("cama") },
+              {
+                etiqueta: "Días de estancia",
+                marcada: orden === "dias",
+                alElegir: () => setOrden("dias"),
+              },
+              {
+                etiqueta: "Semáforo",
+                marcada: orden === "semaforo",
+                alElegir: () => setOrden("semaforo"),
+              },
+              "separador",
+              {
+                etiqueta: "Entrega de guardia",
+                icono: "documento",
+                alElegir: () => setAviso("Entrega de guardia de prueba generada."),
+              },
+              {
+                etiqueta: "Imprimir censo",
+                icono: "compartir",
+                alElegir: () => setAviso("Impresión simulada: no se generó nada."),
+              },
+            ]}
+          />
         </>
       }
       encabezado={
         <div className="flex flex-col gap-3">
-          <BarraBusqueda className="lg:max-w-xl" valor={busqueda} alCambiar={setBusqueda} marcador="Buscar" />
+          <BarraBusqueda
+            className="lg:max-w-xl"
+            valor={busqueda}
+            alCambiar={setBusqueda}
+            marcador="Buscar"
+          />
           <ControlSegmentado
             etiqueta="Filtrar pacientes"
             anchoCompleto
@@ -159,7 +191,10 @@ export function Censo() {
             { n: listos, t: "Listos", c: "text-verde-texto" },
             { n: riesgo, t: "En riesgo", c: "text-rojo-texto" },
           ].map((x) => (
-            <div key={x.t} className="esquina-continua flex flex-col rounded-grupo bg-superficie px-4 py-3">
+            <div
+              key={x.t}
+              className="esquina-continua flex flex-col rounded-grupo bg-superficie px-4 py-3"
+            >
               <span className={`text-titulo-1 tabular-nums ${x.c}`}>{x.n}</span>
               <span className="text-pie text-texto-secundario">{x.t}</span>
             </div>
@@ -167,20 +202,40 @@ export function Censo() {
         </div>
 
         {aviso ? (
-          <Aviso tono="info" titulo={aviso} anunciar="cortes" accion={<Boton variante="plano" tamano="compacto" onClick={() => setAviso(null)}>Cerrar</Boton>} />
+          <Aviso
+            tono="info"
+            titulo={aviso}
+            anunciar="cortes"
+            accion={
+              <Boton variante="plano" tamano="compacto" onClick={() => setAviso(null)}>
+                Cerrar
+              </Boton>
+            }
+          />
         ) : null}
 
         {/* Teléfono y tableta: lista agrupada */}
         <div className="lg:hidden">
           {visibles.length === 0 ? (
-            <EstadoVacio icono="lupa" titulo="Sin resultados" descripcion="Ningún paciente de prueba coincide con la búsqueda." />
+            <EstadoVacio
+              icono="lupa"
+              titulo="Sin resultados"
+              descripcion="Ningún paciente de prueba coincide con la búsqueda."
+            />
           ) : (
             <Lista titulo="Pacientes">
               {visibles.map((p) => (
                 <FilaLista
                   key={p.id}
                   onClick={() => abrir(p)}
-                  inicio={<Semaforo estado={p.semaforo} forma="punto" faltantes={p.faltantes} className="size-7!" />}
+                  inicio={
+                    <Semaforo
+                      estado={p.semaforo}
+                      forma="punto"
+                      faltantes={p.faltantes}
+                      className="size-7!"
+                    />
+                  }
                   titulo={
                     <span className="flex items-center gap-2">
                       <span className="font-semibold">{p.nombre}</span>
@@ -194,7 +249,13 @@ export function Censo() {
                   }
                   valor={
                     <span className="flex flex-col items-end leading-tight">
-                      <span className={p.hb !== null && p.hb < 10 ? "font-semibold text-rojo-texto" : "text-texto"}>
+                      <span
+                        className={
+                          p.hb !== null && p.hb < 10
+                            ? "font-semibold text-rojo-texto"
+                            : "text-texto"
+                        }
+                      >
                         {p.hb === null ? "—" : p.hb.toFixed(1)}
                       </span>
                       <span className="text-leyenda text-texto-secundario">Hb</span>
@@ -216,7 +277,13 @@ export function Censo() {
             alElegirFila={abrir}
             etiquetaFila={(p) => `Abrir ${p.nombre}, cama ${p.cama}`}
             altoMaximo="72dvh"
-            vacio={<EstadoVacio icono="lupa" titulo="Sin resultados" descripcion="Ningún paciente de prueba coincide con la búsqueda." />}
+            vacio={
+              <EstadoVacio
+                icono="lupa"
+                titulo="Sin resultados"
+                descripcion="Ningún paciente de prueba coincide con la búsqueda."
+              />
+            }
           />
         </div>
       </div>
@@ -227,7 +294,12 @@ export function Censo() {
         titulo={elegido?.nombre ?? ""}
         detentes={["media", "completa"]}
         accionIzquierda={
-          <Boton variante="plano" tamano="compacto" onClick={() => setAbierta(false)} className="-ml-2">
+          <Boton
+            variante="plano"
+            tamano="compacto"
+            onClick={() => setAbierta(false)}
+            className="-ml-2"
+          >
             Cerrar
           </Boton>
         }
@@ -235,10 +307,23 @@ export function Censo() {
           <Menu
             etiqueta="Acciones del paciente"
             opciones={[
-              { etiqueta: "Marcar laboratorios", icono: "documento", alElegir: () => setAviso("Laboratorios marcados (simulado).") },
-              { etiqueta: "Programar cirugía", icono: "calendario", alElegir: () => setAviso("Cirugía programada (simulado).") },
+              {
+                etiqueta: "Marcar laboratorios",
+                icono: "documento",
+                alElegir: () => setAviso("Laboratorios marcados (simulado)."),
+              },
+              {
+                etiqueta: "Programar cirugía",
+                icono: "calendario",
+                alElegir: () => setAviso("Cirugía programada (simulado)."),
+              },
               "separador",
-              { etiqueta: "Dar de alta", icono: "basura", destructiva: true, alElegir: () => setConfirmarAlta(true) },
+              {
+                etiqueta: "Dar de alta",
+                icono: "basura",
+                destructiva: true,
+                alElegir: () => setConfirmarAlta(true),
+              },
             ]}
           />
         }
@@ -284,7 +369,9 @@ function Detalle({ p, alDarDeAlta }: { p: PacientePrueba; alDarDeAlta: () => voi
       {p.alergia || p.anticoagulante ? (
         <div className="flex flex-wrap gap-2">
           {p.alergia ? <AlertaClinica tipo="alergia" forma="etiqueta" detalle={p.alergia} /> : null}
-          {p.anticoagulante ? <AlertaClinica tipo="anticoagulante" forma="etiqueta" detalle={p.anticoagulante} /> : null}
+          {p.anticoagulante ? (
+            <AlertaClinica tipo="anticoagulante" forma="etiqueta" detalle={p.anticoagulante} />
+          ) : null}
         </div>
       ) : null}
 
@@ -294,14 +381,24 @@ function Detalle({ p, alDarDeAlta }: { p: PacientePrueba; alDarDeAlta: () => voi
 
       <Lista titulo="Datos de prueba">
         <FilaLista icono="documento" colorIcono="azul" titulo="Diagnóstico" valor={p.diagnostico} />
-        <FilaLista icono="cama" colorIcono="indigo" titulo="Días de estancia" valor={String(p.dias)} />
+        <FilaLista
+          icono="cama"
+          colorIcono="indigo"
+          titulo="Días de estancia"
+          valor={String(p.dias)}
+        />
         <FilaLista
           icono="gota"
           colorIcono="rojo"
           titulo="Hemoglobina"
           valor={p.hb === null ? "Sin dato" : `${p.hb.toFixed(1)} g/dL`}
         />
-        <FilaLista icono="calendario" colorIcono="naranja" titulo="Cirugía hoy" valor={p.cirugiaHoy ? "Sí" : "No"} />
+        <FilaLista
+          icono="calendario"
+          colorIcono="naranja"
+          titulo="Cirugía hoy"
+          valor={p.cirugiaHoy ? "Sí" : "No"}
+        />
       </Lista>
 
       <Lista>

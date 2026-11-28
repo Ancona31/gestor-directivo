@@ -286,8 +286,31 @@
   /* ── Curvas ── */
   /* Resorte crítico (amortiguación 1.0); su duración natural: 420ms (respuesta .3 s), 560ms (.4 s). */
   --ease-resorte: linear(
-    0, 0.0528, 0.1674, 0.3008, 0.4308, 0.5468, 0.6452, 0.7259, 0.7905, 0.8412, 0.8806, 0.9107,
-    0.9336, 0.9509, 0.9638, 0.9734, 0.9805, 0.9858, 0.9896, 0.9925, 0.9945, 0.996, 0.9971, 0.9979, 1
+    0,
+    0.0528,
+    0.1674,
+    0.3008,
+    0.4308,
+    0.5468,
+    0.6452,
+    0.7259,
+    0.7905,
+    0.8412,
+    0.8806,
+    0.9107,
+    0.9336,
+    0.9509,
+    0.9638,
+    0.9734,
+    0.9805,
+    0.9858,
+    0.9896,
+    0.9925,
+    0.9945,
+    0.996,
+    0.9971,
+    0.9979,
+    1
   );
   --ease-salida: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-entrada: cubic-bezier(0.4, 0, 1, 1);
@@ -516,7 +539,6 @@
   }
 }
 
-
 /* Dentro de una hoja o alerta el lienzo sube un nivel (oscuro real de iOS). */
 [data-elevado] {
   --color-fondo: var(--color-fondo-elevado);
@@ -591,10 +613,11 @@ html[data-menu-abierto] [data-escena] {
      especular fino + reborde inferior tenue + sombra suave en dos capas. */
   .vidrio {
     background:
-      linear-gradient(180deg, var(--vidrio-brillo) 0%, transparent 46%),
-      var(--color-vidrio);
-    -webkit-backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion)) brightness(1.04);
-    backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion)) brightness(1.04);
+      linear-gradient(180deg, var(--vidrio-brillo) 0%, transparent 46%), var(--color-vidrio);
+    -webkit-backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion))
+      brightness(1.04);
+    backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion))
+      brightness(1.04);
     box-shadow:
       inset 0 1px 0.5px 0 var(--vidrio-especular),
       inset 0 -0.5px 1px 0 var(--vidrio-reborde),
@@ -604,8 +627,10 @@ html[data-menu-abierto] [data-escena] {
   }
   /* Barra de pestañas: mismo vidrio, más desenfoque. */
   .vidrio.vidrio-pestanas {
-    -webkit-backdrop-filter: blur(var(--pestanas-desenfoque)) saturate(var(--vidrio-saturacion)) brightness(1.04);
-    backdrop-filter: blur(var(--pestanas-desenfoque)) saturate(var(--vidrio-saturacion)) brightness(1.04);
+    -webkit-backdrop-filter: blur(var(--pestanas-desenfoque)) saturate(var(--vidrio-saturacion))
+      brightness(1.04);
+    backdrop-filter: blur(var(--pestanas-desenfoque)) saturate(var(--vidrio-saturacion))
+      brightness(1.04);
   }
   /* Efecto de borde inferior (iOS 26): el contenido se desvanece hacia el fondo
      justo donde flota la barra de pestañas; nunca una línea dura. */
@@ -615,7 +640,11 @@ html[data-menu-abierto] [data-escena] {
     inset: -1.5rem 0 0 0;
     z-index: -1;
     pointer-events: none;
-    background: linear-gradient(to top, color-mix(in srgb, var(--color-fondo) 82%, transparent) 30%, transparent 100%);
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--color-fondo) 82%, transparent) 30%,
+      transparent 100%
+    );
   }
   .material-barra {
     background: var(--color-material-barra);
@@ -656,7 +685,11 @@ html[data-menu-abierto] [data-escena] {
   .borde-desplazamiento {
     -webkit-backdrop-filter: blur(var(--barra-desenfoque)) saturate(var(--vidrio-saturacion));
     backdrop-filter: blur(var(--barra-desenfoque)) saturate(var(--vidrio-saturacion));
-    background: linear-gradient(to bottom, var(--color-material-barra) calc(100% - 1.5rem), transparent 100%);
+    background: linear-gradient(
+      to bottom,
+      var(--color-material-barra) calc(100% - 1.5rem),
+      transparent 100%
+    );
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent 100%);
     mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent 100%);
   }

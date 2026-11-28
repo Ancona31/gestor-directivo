@@ -10,7 +10,9 @@ export function PieLateral() {
       <div className="flex items-center gap-3 rounded-xl px-2 py-2">
         <Avatar texto="JS" semilla="jefe" tamano="chico" />
         <div className="flex min-w-0 flex-col">
-          <span className="truncate text-subencabezado font-semibold text-texto">Jefe de Servicio Prueba</span>
+          <span className="truncate text-subencabezado font-semibold text-texto">
+            Jefe de Servicio Prueba
+          </span>
           <span className="truncate text-pie text-texto-secundario">Servicio de prueba</span>
         </div>
       </div>

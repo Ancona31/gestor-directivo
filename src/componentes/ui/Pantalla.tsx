@@ -30,7 +30,16 @@ const anchos = { lectura: "max-w-3xl", amplio: "max-w-6xl" } as const;
  * barra de navegación. La barra es transparente arriba y, al pasar contenido
  * por debajo, aparece el borde de desplazamiento (desenfoque que se desvanece).
  */
-export function Pantalla({ titulo, subtitulo, volver, izquierda, acciones, encabezado, ancho = "lectura", children }: PropsPantalla) {
+export function Pantalla({
+  titulo,
+  subtitulo,
+  volver,
+  izquierda,
+  acciones,
+  encabezado,
+  ancho = "lectura",
+  children,
+}: PropsPantalla) {
   const tituloRef = useRef<HTMLHeadingElement>(null);
   const [colapsado, setColapsado] = useState(false);
 
@@ -55,7 +64,12 @@ export function Pantalla({ titulo, subtitulo, volver, izquierda, acciones, encab
             colapsado ? "opacity-100" : "opacity-0",
           )}
         />
-        <div className={clases("relative mx-auto grid h-[3.25rem] grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 sm:px-6", anchos[ancho])}>
+        <div
+          className={clases(
+            "relative mx-auto grid h-[3.25rem] grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 sm:px-6",
+            anchos[ancho],
+          )}
+        >
           <div className="flex min-w-0 justify-start">
             {volver ? (
               <EnlaceTransicion
@@ -87,7 +101,9 @@ export function Pantalla({ titulo, subtitulo, volver, izquierda, acciones, encab
           <h1 ref={tituloRef} className="titulo-grande-colapsable text-titulo-grande text-texto">
             {titulo}
           </h1>
-          {subtitulo ? <p className="mt-0.5 text-subencabezado text-texto-secundario">{subtitulo}</p> : null}
+          {subtitulo ? (
+            <p className="mt-0.5 text-subencabezado text-texto-secundario">{subtitulo}</p>
+          ) : null}
         </div>
         {encabezado ? <div className="pb-4">{encabezado}</div> : null}
         {children}

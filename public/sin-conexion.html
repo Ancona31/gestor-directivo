@@ -7,33 +7,108 @@
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <title>Sin conexión · Gestor Directivo</title>
     <style>
-      :root { color-scheme: light dark; --fondo: #f2f2f7; --sup: #fff; --texto: #000; --sec: #6c6c70; --acento: #0071e3; }
-      @media (prefers-color-scheme: dark) { :root { --fondo: #000; --sup: #1c1c1e; --texto: #fff; --sec: #aeaeb2; } }
-      * { box-sizing: border-box; }
+      :root {
+        color-scheme: light dark;
+        --fondo: #f2f2f7;
+        --sup: #fff;
+        --texto: #000;
+        --sec: #6c6c70;
+        --acento: #0071e3;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --fondo: #000;
+          --sup: #1c1c1e;
+          --texto: #fff;
+          --sec: #aeaeb2;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
       body {
-        margin: 0; min-height: 100dvh; display: grid; place-items: center; background: var(--fondo); color: var(--texto);
-        font: 17px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: -0.02em;
-        padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        background: var(--fondo);
+        color: var(--texto);
+        font:
+          17px/1.35 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        letter-spacing: -0.02em;
+        padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+          max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
       }
-      main { max-width: 22rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-      svg { width: 56px; height: 56px; color: var(--sec); margin-bottom: 6px; }
-      h1 { font-size: 22px; line-height: 28px; margin: 0; font-weight: 700; }
-      p { margin: 0; color: var(--sec); font-size: 15px; line-height: 20px; }
+      main {
+        max-width: 22rem;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+      svg {
+        width: 56px;
+        height: 56px;
+        color: var(--sec);
+        margin-bottom: 6px;
+      }
+      h1 {
+        font-size: 22px;
+        line-height: 28px;
+        margin: 0;
+        font-weight: 700;
+      }
+      p {
+        margin: 0;
+        color: var(--sec);
+        font-size: 15px;
+        line-height: 20px;
+      }
       button {
-        margin-top: 18px; min-height: 44px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--acento); color: #fff;
-        font: inherit; font-weight: 600; cursor: pointer;
+        margin-top: 18px;
+        min-height: 44px;
+        padding: 0 22px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--acento);
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
       }
-      button:active { transform: scale(0.97); }
-      button:focus-visible { outline: 3px solid var(--acento); outline-offset: 3px; }
+      button:active {
+        transform: scale(0.97);
+      }
+      button:focus-visible {
+        outline: 3px solid var(--acento);
+        outline-offset: 3px;
+      }
     </style>
   </head>
   <body>
     <main>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-        <path d="M2.5 8.5a14 14 0 0 1 19 0M5.5 12a9.5 9.5 0 0 1 13 0M8.6 15.4a5 5 0 0 1 6.8 0M12 19h.01M3 3l18 18" />
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path
+          d="M2.5 8.5a14 14 0 0 1 19 0M5.5 12a9.5 9.5 0 0 1 13 0M8.6 15.4a5 5 0 0 1 6.8 0M12 19h.01M3 3l18 18"
+        />
       </svg>
       <h1>Sin conexión</h1>
-      <p>Gestor Directivo necesita internet para mostrar datos. Nada se guarda en este dispositivo sin conexión.</p>
+      <p>
+        Gestor Directivo necesita internet para mostrar datos. Nada se guarda en este dispositivo
+        sin conexión.
+      </p>
       <button type="button" onclick="location.reload()">Reintentar</button>
     </main>
   </body>

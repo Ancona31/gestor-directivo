@@ -1,7 +1,10 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from "react";
 import { clases } from "./clases";
 
-export interface PropsCasilla extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className"> {
+export interface PropsCasilla extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  "type" | "className"
+> {
   etiqueta: ReactNode;
   descripcion?: ReactNode;
   className?: string;

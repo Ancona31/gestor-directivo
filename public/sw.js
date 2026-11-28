@@ -22,7 +22,9 @@ self.addEventListener("activate", (evento) => {
   evento.waitUntil(
     caches
       .keys()
-      .then((nombres) => Promise.all(nombres.filter((n) => n !== CACHE).map((n) => caches.delete(n))))
+      .then((nombres) =>
+        Promise.all(nombres.filter((n) => n !== CACHE).map((n) => caches.delete(n))),
+      )
       .then(() => self.clients.claim()),
   );
 });
@@ -32,7 +34,9 @@ self.addEventListener("fetch", (evento) => {
   if (evento.request.mode !== "navigate") return;
   evento.respondWith(
     fetch(evento.request).catch(() =>
-      caches.match(PAGINA_SIN_CONEXION).then((r) => r || new Response("Sin conexión", { status: 503 })),
+      caches
+        .match(PAGINA_SIN_CONEXION)
+        .then((r) => r || new Response("Sin conexión", { status: 503 })),
     ),
   );
 });

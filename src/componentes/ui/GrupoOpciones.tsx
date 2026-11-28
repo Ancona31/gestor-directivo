@@ -66,7 +66,17 @@ const rejilla = {
 export function GrupoOpciones(props: PropsGrupoOpciones) {
   const idAuto = useId();
   const nombre = props.nombre ?? idAuto;
-  const { etiqueta, etiquetaOculta, ayuda, error, opciones, columnas = 1, alElegirConToque, className, apariencia = "lista" } = props;
+  const {
+    etiqueta,
+    etiquetaOculta,
+    ayuda,
+    error,
+    opciones,
+    columnas = 1,
+    alElegirConToque,
+    className,
+    apariencia = "lista",
+  } = props;
 
   const [interno, setInterno] = useState<string[]>(() => {
     if (props.multiple) return props.valorInicial ?? [];
@@ -84,7 +94,9 @@ export function GrupoOpciones(props: PropsGrupoOpciones) {
   function cambiar(valor: string, marcado: boolean) {
     let nueva: string[];
     if (props.multiple) {
-      nueva = marcado ? [...seleccion.filter((v) => v !== valor), valor] : seleccion.filter((v) => v !== valor);
+      nueva = marcado
+        ? [...seleccion.filter((v) => v !== valor), valor]
+        : seleccion.filter((v) => v !== valor);
       // Respeta el orden de las opciones.
       nueva = opciones.map((o) => o.valor).filter((v) => nueva.includes(v));
       if (!controlado) setInterno(nueva);
@@ -110,7 +122,12 @@ export function GrupoOpciones(props: PropsGrupoOpciones) {
       aria-describedby={clases(idError, idAyuda) || undefined}
       aria-invalid={error ? true : undefined}
     >
-      <legend className={clases("mb-1.5 px-4 text-pie text-texto-secundario uppercase", etiquetaOculta && "sr-only")}>
+      <legend
+        className={clases(
+          "mb-1.5 px-4 text-pie text-texto-secundario uppercase",
+          etiquetaOculta && "sr-only",
+        )}
+      >
         {etiqueta}
       </legend>
       {apariencia === "lista" ? (
@@ -143,7 +160,9 @@ export function GrupoOpciones(props: PropsGrupoOpciones) {
                     aria-hidden="true"
                     className={clases(
                       "flex size-6 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors duration-(--duracion-rapida)",
-                      marcada ? "border-acento-solido bg-acento-solido text-sobre-acento" : "border-borde-control",
+                      marcada
+                        ? "border-acento-solido bg-acento-solido text-sobre-acento"
+                        : "border-borde-control",
                     )}
                   >
                     {marcada ? <Icono nombre="cheque" tamano={14} grosor={3.2} /> : null}
@@ -152,7 +171,9 @@ export function GrupoOpciones(props: PropsGrupoOpciones) {
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-cuerpo text-texto">{opcion.etiqueta}</span>
                   {opcion.descripcion ? (
-                    <span className="text-subencabezado text-texto-secundario">{opcion.descripcion}</span>
+                    <span className="text-subencabezado text-texto-secundario">
+                      {opcion.descripcion}
+                    </span>
                   ) : null}
                 </span>
                 {!props.multiple ? (
@@ -160,7 +181,10 @@ export function GrupoOpciones(props: PropsGrupoOpciones) {
                     nombre="cheque"
                     tamano={20}
                     grosor={2.6}
-                    className={clases("text-acento transition-opacity duration-(--duracion-rapida)", marcada ? "opacity-100" : "opacity-0")}
+                    className={clases(
+                      "text-acento transition-opacity duration-(--duracion-rapida)",
+                      marcada ? "opacity-100" : "opacity-0",
+                    )}
                   />
                 ) : null}
               </label>
@@ -168,58 +192,68 @@ export function GrupoOpciones(props: PropsGrupoOpciones) {
           })}
         </div>
       ) : (
-      <div className={clases("grid gap-2", rejilla[columnas])}>
-        {opciones.map((opcion) => {
-          const marcada = seleccion.includes(opcion.valor);
-          return (
-            <label
-              key={opcion.valor}
-              className={clases(
-                "relative flex min-h-toque-grande cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-3 select-none",
-                "transition-[background-color,border-color,transform] duration-(--duracion-rapida) ease-salida",
-                "motion-safe:active:scale-[0.98]",
-                "has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-foco",
-                "has-disabled:cursor-not-allowed has-disabled:opacity-50",
-                marcada
-                  ? "border-acento-solido bg-acento-suave"
-                  : "border-transparent bg-superficie active:bg-resaltado",
-              )}
-            >
-              <input
-                type={props.multiple ? "checkbox" : "radio"}
-                name={nombre}
-                value={opcion.valor}
-                checked={marcada}
-                disabled={opcion.deshabilitada}
-                onChange={(e) => cambiar(opcion.valor, e.currentTarget.checked)}
-                onClick={(e) => alHacerClic(e, opcion.valor)}
-                className="sr-only"
-              />
-              <span
-                aria-hidden="true"
+        <div className={clases("grid gap-2", rejilla[columnas])}>
+          {opciones.map((opcion) => {
+            const marcada = seleccion.includes(opcion.valor);
+            return (
+              <label
+                key={opcion.valor}
                 className={clases(
-                  "flex size-6 shrink-0 items-center justify-center border-2",
-                  props.multiple ? "rounded-[7px]" : "rounded-full",
-                  marcada ? "border-acento-solido bg-acento-solido text-sobre-acento" : "border-borde-control",
+                  "relative flex min-h-toque-grande cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-3 select-none",
+                  "transition-[background-color,border-color,transform] duration-(--duracion-rapida) ease-salida",
+                  "motion-safe:active:scale-[0.98]",
+                  "has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-foco",
+                  "has-disabled:cursor-not-allowed has-disabled:opacity-50",
+                  marcada
+                    ? "border-acento-solido bg-acento-suave"
+                    : "border-transparent bg-superficie active:bg-resaltado",
                 )}
               >
-                {marcada ? <Icono nombre="cheque" tamano={16} grosor={3} /> : null}
-              </span>
-              <span className="flex min-w-0 flex-col">
-                <span className={clases("text-cuerpo leading-snug text-texto", marcada && "font-semibold")}>
-                  {opcion.etiqueta}
+                <input
+                  type={props.multiple ? "checkbox" : "radio"}
+                  name={nombre}
+                  value={opcion.valor}
+                  checked={marcada}
+                  disabled={opcion.deshabilitada}
+                  onChange={(e) => cambiar(opcion.valor, e.currentTarget.checked)}
+                  onClick={(e) => alHacerClic(e, opcion.valor)}
+                  className="sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className={clases(
+                    "flex size-6 shrink-0 items-center justify-center border-2",
+                    props.multiple ? "rounded-[7px]" : "rounded-full",
+                    marcada
+                      ? "border-acento-solido bg-acento-solido text-sobre-acento"
+                      : "border-borde-control",
+                  )}
+                >
+                  {marcada ? <Icono nombre="cheque" tamano={16} grosor={3} /> : null}
                 </span>
-                {opcion.descripcion ? (
-                  <span className="text-nota text-texto-secundario">{opcion.descripcion}</span>
-                ) : null}
-              </span>
-            </label>
-          );
-        })}
-      </div>
+                <span className="flex min-w-0 flex-col">
+                  <span
+                    className={clases(
+                      "text-cuerpo leading-snug text-texto",
+                      marcada && "font-semibold",
+                    )}
+                  >
+                    {opcion.etiqueta}
+                  </span>
+                  {opcion.descripcion ? (
+                    <span className="text-nota text-texto-secundario">{opcion.descripcion}</span>
+                  ) : null}
+                </span>
+              </label>
+            );
+          })}
+        </div>
       )}
       {error ? (
-        <p id={idError} className="flex items-start gap-1.5 px-4 pt-1 text-pie font-medium text-rojo-texto">
+        <p
+          id={idError}
+          className="flex items-start gap-1.5 px-4 pt-1 text-pie font-medium text-rojo-texto"
+        >
           <Icono nombre="error" tamano={16} className="mt-px" />
           <span>{error}</span>
         </p>

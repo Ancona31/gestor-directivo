@@ -25,7 +25,14 @@ export interface PropsHojaAcciones {
  * Hoja de acciones de iOS: en el teléfono, opciones agrupadas abajo y
  * "Cancelar" aparte; en tableta y escritorio, tarjeta centrada.
  */
-export function HojaAcciones({ abierto, alCerrar, titulo, mensaje, acciones, textoCancelar = "Cancelar" }: PropsHojaAcciones) {
+export function HojaAcciones({
+  abierto,
+  alCerrar,
+  titulo,
+  mensaje,
+  acciones,
+  textoCancelar = "Cancelar",
+}: PropsHojaAcciones) {
   const { ref, alTeclear } = useDialogo(abierto);
   const idTitulo = useId();
   const boton =
@@ -70,7 +77,9 @@ export function HojaAcciones({ abierto, alCerrar, titulo, mensaje, acciones, tex
                 onClick={a.alElegir}
                 className={clases(boton, a.destructiva ? "text-rojo-texto" : "text-acento")}
               >
-                {a.icono ? <Icono nombre={a.icono} tamano={20} className="hidden sm:block" /> : null}
+                {a.icono ? (
+                  <Icono nombre={a.icono} tamano={20} className="hidden sm:block" />
+                ) : null}
                 {a.etiqueta}
               </button>
             </li>

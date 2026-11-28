@@ -98,7 +98,12 @@ export function Hoja({
   const anim = useRef<AnimacionResorte | null>(null);
   const modoTel = useRef(true);
   const alto = useRef(800);
-  const gesto = useRef<{ y0: number; p0: number; tomado: boolean; muestras: { valor: number; t: number }[] } | null>(null);
+  const gesto = useRef<{
+    y0: number;
+    p0: number;
+    tomado: boolean;
+    muestras: { valor: number; t: number }[];
+  } | null>(null);
   const velocidadSalida = useRef(0);
   const escalas = useRef({ media: 0.98, completa: 0.935, ventana: 0.965 });
 
@@ -119,7 +124,13 @@ export function Hoja({
         const { cerrada, media } = posiciones();
         const y = valor < 0 ? elastico(valor, alto.current) : valor;
         p.style.transform = `translate3d(0, ${y}px, 0)`;
-        const visible = Math.max(0, Math.min(1, (cerrada - valor) / Math.max(1, cerrada - (detentes.includes("media") ? media : 0))));
+        const visible = Math.max(
+          0,
+          Math.min(
+            1,
+            (cerrada - valor) / Math.max(1, cerrada - (detentes.includes("media") ? media : 0)),
+          ),
+        );
         v.style.opacity = String(visible);
         // Atrás: se retrae un poco al aparecer la hoja y más al llegar a pantalla completa (como iOS).
         const haciaCompleta = detentes.includes("completa")
@@ -147,7 +158,8 @@ export function Hoja({
         v.style.opacity = String(k);
         if (escena) {
           escena.style.transformOrigin = `50% ${window.scrollY + window.innerHeight / 2}px`;
-          escena.style.transform = k > 0.001 ? `scale(${1 - (1 - escalas.current.ventana) * k})` : "";
+          escena.style.transform =
+            k > 0.001 ? `scale(${1 - (1 - escalas.current.ventana) * k})` : "";
           escena.style.borderRadius = "";
         }
       }
@@ -231,17 +243,21 @@ export function Hoja({
     }
   }, [abierto, animarA, pintar, posiciones]);
 
-  useEffect(() => () => {
-    anim.current?.detener();
-    limpiarEscena();
-  }, []);
+  useEffect(
+    () => () => {
+      anim.current?.detener();
+      limpiarEscena();
+    },
+    [],
+  );
 
   function pedirCierre(velocidad = 0) {
     velocidadSalida.current = velocidad;
     alCerrar();
     // Si quien abrió no cierra (p. ej. pide confirmar), la hoja vuelve a su sitio.
     window.setTimeout(() => {
-      if (dialogo.current?.open && abiertoRef.current) animarA(modoTel.current ? posiciones().abiertas[0] : 1);
+      if (dialogo.current?.open && abiertoRef.current)
+        animarA(modoTel.current ? posiciones().abiertas[0] : 1);
     }, 80);
   }
   const abiertoRef = useRef(abierto);
@@ -376,7 +392,10 @@ export function Hoja({
       >
         {/* Contenedor que absorbe el translate de JS en escritorio sin romper el centrado. */}
         <div className="flex min-h-0 flex-1 flex-col sm:max-h-[min(86dvh,52rem)]">
-          <div aria-hidden="true" className="mx-auto mt-[5px] h-[5px] w-9 shrink-0 rounded-full bg-texto-cuaternario sm:hidden" />
+          <div
+            aria-hidden="true"
+            className="mx-auto mt-[5px] h-[5px] w-9 shrink-0 rounded-full bg-texto-cuaternario sm:hidden"
+          />
           {estiloTitulo === "barra" ? (
             <header className="grid min-h-[3.25rem] shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-1.5 sm:pt-3">
               <div className="flex justify-start">{accionIzquierda}</div>
@@ -390,7 +409,9 @@ export function Hoja({
                   </p>
                 ) : null}
               </div>
-              <div className="flex justify-end">{accionDerecha ?? (accionIzquierda ? null : botonCerrar)}</div>
+              <div className="flex justify-end">
+                {accionDerecha ?? (accionIzquierda ? null : botonCerrar)}
+              </div>
             </header>
           ) : (
             <header className="flex shrink-0 touch-none items-start select-none gap-3 px-5 pt-3 pb-1 sm:pt-5">
@@ -407,7 +428,10 @@ export function Hoja({
               {accionDerecha ?? botonCerrar}
             </header>
           )}
-          <div ref={cuerpo} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-4 sm:px-5">
+          <div
+            ref={cuerpo}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-4 sm:px-5"
+          >
             {children}
           </div>
           {acciones ? (

@@ -11,7 +11,12 @@ export const metadata: Metadata = {
 
 export default function PaginaAjustes() {
   return (
-    <MarcoApp nombre={NOMBRE_APP} destinos={destinosMuestra} activo="/muestra/ajustes" pieLateral={<PieLateral />}>
+    <MarcoApp
+      nombre={NOMBRE_APP}
+      destinos={destinosMuestra}
+      activo="/muestra/ajustes"
+      pieLateral={<PieLateral />}
+    >
       <Ajustes />
     </MarcoApp>
   );
