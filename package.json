@@ -9,6 +9,7 @@
     "lint": "eslint",
     "tipos": "tsc --noEmit",
     "pruebas": "vitest run",
+    "pruebas:worker": "npm --prefix worker run tipos && npm --prefix worker run pruebas",
     "bd:reiniciar": "scripts/bd-local.sh reiniciar",
     "bd:probar": "scripts/bd-local.sh probar",
     "bd:todo": "scripts/bd-local.sh todo"
