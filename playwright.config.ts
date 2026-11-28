@@ -1,0 +1,40 @@
+import { existsSync } from "node:fs";
+import { defineConfig, devices } from "@playwright/test";
+
+// Pruebas E2E contra la app compilada (`npm run build` antes de `npm run e2e`).
+const PUERTO = Number(process.env.E2E_PUERTO ?? 3100);
+const URL_BASE = `http://127.0.0.1:${PUERTO}`;
+
+// En el contenedor de desarrollo el Chromium ya viene instalado en /opt/pw-browsers;
+// en CI lo instala `playwright install`. Se puede forzar otro con PW_CHROMIUM.
+const CHROMIUM_LOCAL = "/opt/pw-browsers/chromium";
+const ejecutable =
+  process.env.PW_CHROMIUM ??
+  (!process.env.CI && existsSync(CHROMIUM_LOCAL) ? CHROMIUM_LOCAL : undefined);
+
+export default defineConfig({
+  testDir: "e2e",
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  use: {
+    baseURL: URL_BASE,
+    trace: (process.env.E2E_TRAZAS as "on" | "retain-on-failure" | undefined) ?? "off",
+    screenshot: "off",
+    video: "off",
+  },
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"], launchOptions: { executablePath: ejecutable } },
+    },
+  ],
+  webServer: {
+    command: `npm run start -- --port ${PUERTO} --hostname 127.0.0.1`,
+    url: `${URL_BASE}/api/salud`,
+    // Nunca reutilizar: otro escritor podría tener su propia app en el mismo puerto.
+    // Si está ocupado, cambia E2E_PUERTO.
+    reuseExistingServer: false,
+    timeout: 60_000,
+  },
+});
