@@ -48,6 +48,7 @@ import {
   definicionProtocolo,
   definicionesLabs,
   formatoLab,
+  minusculaInicial,
   protocoloEnBlanco,
   type ClaveLab,
   type DatosProtocolo,
@@ -389,7 +390,7 @@ export function EmbudoProtocolo({
       }
       default: {
         const ed = (x: string) => () => enviar({ tipo: "editar", paso: x });
-        const detalleColor = sem.color === "verde" ? "Tiene protocolo completo." : `${sem.color === "rojo" ? "No operable por ahora" : "Le falta protocolo"}: ${sem.motivos.slice(0, 4).map((m) => m.texto.toLowerCase()).join(", ")}${sem.motivos.length > 4 ? "…" : ""}.`;
+        const detalleColor = sem.color === "verde" ? "Tiene protocolo completo." : `${sem.color === "rojo" ? "No operable por ahora" : "Le falta protocolo"}: ${sem.motivos.slice(0, 4).map((m) => minusculaInicial(m.texto)).join(", ")}${sem.motivos.length > 4 ? "…" : "."}`;
         return {
           seccion: "Último paso",
           pregunta: "Revisa y guarda",

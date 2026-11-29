@@ -503,6 +503,10 @@ export interface PendientePrevisto {
   icono: "documento" | "escudo" | "pastilla" | "gota" | "matraz" | "ecg" | "radiografia" | "estetoscopio" | "reloj" | "edificio" | "puerta" | "actividad" | "persona";
 }
 
+/** "Falta electrocardiograma" → "falta electrocardiograma"; siglas y unidades intactas (Hb, TP, VPO, g/dL). */
+export const minusculaInicial = (t: string) =>
+  /^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2}/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
+
 const yLista = (a: readonly string[]) =>
   a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} y ${a[a.length - 1]}`;
 
@@ -620,12 +624,12 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
       titulo: "Entrará como: Listo para programar",
       detalle: ["Tiene protocolo completo.", ...condicionadas].join(" "),
     };
-  const motivos = s.motivos.slice(0, 4).map((m) => m.texto.toLowerCase());
+  const motivos = s.motivos.slice(0, 4).map((m) => minusculaInicial(m.texto));
   return {
     color: s.color,
     titulo: "Entrará como: Recién ingresado",
     detalle:
-      `${s.color === "rojo" ? "No operable por ahora" : "Le falta protocolo"}: ${motivos.join(", ")}${s.motivos.length > 4 ? "…" : ""}.` +
+      `${s.color === "rojo" ? "No operable por ahora" : "Le falta protocolo"}: ${motivos.join(", ")}${s.motivos.length > 4 ? "…" : "."}` +
       (condicionadas.length ? ` ${condicionadas.join(". ")}.` : ""),
   };
 }

@@ -168,29 +168,29 @@ test("posquirúrgico con suplencia: 10 toques; el titular queda de tratante", as
   expect(e?.suplente_de_id).toBe(s.medicos[1].id);
 });
 
-test("de otro servicio con Ir al resumen: 8 toques (escribiendo los datos a mano)", async ({ page }) => {
+test("de otro servicio con Ir al resumen: 8 toques y 0 escritos con foto", async ({ page }) => {
   const s = await sembrarCensoIngreso();
   await entrarComoResidente(page, s);
   const m = new Medidor(page);
-  const nss = nssFicticio();
   await m.abrir("/censo/ingresar");
   await m.toca(page.getByRole("button", { name: /^De otro servicio/ }));
   await m.foto("cartilla-p2-limpia.jpg");
   await expect(pregunta(page)).toHaveText("Revisa lo que se leyó", { timeout: 30_000 });
-  // Cambia el NSS por uno nuevo (la cartilla de prueba es la misma en todas las pruebas).
-  await page.getByLabel("NSS").fill(nss);
   await m.toca(opcion(page, "Sí, están correctos"));
   await m.toca(opcion(page, /Fractura de la epífisis inferior del radio/));
   await m.toca(opcion(page, /Izquierdo/));
+  // "¿En qué servicio está internado?" solo en esta vía.
   await expect(pregunta(page)).toHaveText("¿En qué servicio está internado?");
   await m.toca(embudo(page).getByRole("button", { name: /Ir al resumen/ }));
   await expect(embudo(page).getByText("Sugerido; no se confirmó")).toBeVisible();
   await m.toca(opcion(page, "Ingresar al censo"));
   await expect(page.locator('[data-prueba="resultado-ingreso"]')).toHaveText("Ingresado al censo");
   expect(m.toques).toBeLessThanOrEqual(8);
-  const e = (await estanciaDe(nss, s.unidadId))?.estancias?.[0];
+  expect(m.escritos.size).toBe(0);
+  const e = (await estanciaDe("9900000029", s.unidadId))?.estancias?.[0];
   expect(e?.via_ingreso).toBe("otro_servicio");
   expect(e?.requiere_protocolo).toBe(true);
+  expect(e?.cama).toBeNull();
   const pend = await pendientesDe(e!.id);
   expect(pend.map((x) => x.descripcion)).toContain("Anotar por qué está en otro servicio");
 });

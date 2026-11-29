@@ -842,8 +842,12 @@ export function FilaResumen({
       ) : etiqueta === "pendiente" ? (
         <EtiquetaNeutra>Pendiente</EtiquetaNeutra>
       ) : null}
-      <span className="sr-only">. Cambiar</span>
-      <Icono nombre="chevron-derecha" tamano={16} className="text-texto-cuaternario" />
+      {resto.disabled ? null : (
+        <>
+          <span className="sr-only">. Cambiar</span>
+          <Icono nombre="chevron-derecha" tamano={16} className="text-texto-cuaternario" />
+        </>
+      )}
     </button>
   );
 }

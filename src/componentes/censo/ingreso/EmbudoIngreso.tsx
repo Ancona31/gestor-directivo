@@ -1583,7 +1583,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
         ) : null}
         <GrupoResumen titulo="Ingreso · ya resuelto">
           <FilaResumen clave="Vía" valor={VIAS.find((v) => v.via === d.via)?.titulo} disabled aria-disabled="true" />
-          <FilaResumen id="s-hora" clave="Fecha y hora" valor={`Hoy · ${hora(d.ingresoEn)}`} onClick={editar("hora")} />
+          <FilaResumen id="s-hora" clave="Fecha y hora" valor={`Hoy ${new Date(d.ingresoEn).toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "America/Merida" }).replace(".", "")} · ${hora(d.ingresoEn)}`} onClick={editar("hora")} />
           <FilaResumen
             id="s-med"
             clave="Médico tratante"
