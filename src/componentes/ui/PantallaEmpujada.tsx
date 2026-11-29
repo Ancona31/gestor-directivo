@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type PointerEvent as EventoPuntero,
   type ReactNode,
 } from "react";
@@ -52,6 +53,8 @@ export interface PropsPantallaEmpujada {
  * Accesibilidad: región con nombre, foco al botón de regreso al abrir y de
  * vuelta al elemento que la abrió al cerrar; Escape regresa.
  */
+const sinSuscripcion = () => () => {};
+
 export function PantallaEmpujada({
   abierto,
   alVolver,
@@ -70,6 +73,11 @@ export function PantallaEmpujada({
   const origenFoco = useRef<HTMLElement | null>(null);
   const resorte = useRef<Resorte | null>(null);
   const [montada, setMontada] = useState(abierto);
+  const enCliente = useSyncExternalStore(
+    sinSuscripcion,
+    () => true,
+    () => false,
+  );
   const idTitulo = useId();
   if (abierto && !montada) setMontada(true);
 
@@ -103,7 +111,7 @@ export function PantallaEmpujada({
     }));
 
   useLayoutEffect(() => {
-    if (!montada) return;
+    if (!montada || !enCliente) return;
     const r = obtener();
     const escena = activaAqui() ? escenaVisible() : null;
     if (abierto) {
@@ -125,7 +133,7 @@ export function PantallaEmpujada({
     }
     // obtener es estable a efectos de la animación.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [abierto, montada]);
+  }, [abierto, montada, enCliente]);
 
   useEffect(
     () => () => {
@@ -216,7 +224,9 @@ export function PantallaEmpujada({
     } else r.ir(1, { ...RESORTES.empuje, velocidad: -vx / W });
   }
 
-  if (!montada) return null;
+  // En el servidor no hay document.body: si la ficha llega abierta (p. ej. /censo?paciente=…),
+  // el portal se pinta al hidratar (antes, el render en servidor lanzaba "document is not defined").
+  if (!montada || !enCliente) return null;
   // Fuera de [data-escena]: la escena se desplaza y queda inerte mientras la ficha está encima.
   return createPortal(
     <>

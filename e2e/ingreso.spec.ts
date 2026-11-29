@@ -262,6 +262,11 @@ test("completar protocolo de un recién ingresado: 7 toques", async ({ page }) =
   await entrarComoResidente(page, s);
   const m = new Medidor(page);
   // Desde la ficha del censo: su "siguiente paso" abre este embudo (el toque cuenta).
+  // La ficha abierta desde el servidor no debe fallar al renderizarse allí (antes: "document is
+  // not defined" en PantallaEmpujada, que React recupera en el cliente y solo se ve en el log).
+  const html = await (await page.request.get(`/censo?paciente=${estanciaId}`)).text();
+  // React marca así un límite que falló en el servidor y se vuelve a pintar en el cliente.
+  expect(html, "error de render en el servidor").not.toMatch(/\$RX\("|data-dgst/);
   await page.goto(`/censo?paciente=${estanciaId}`);
   await m.toca(page.getByRole("link", { name: /Completar protocolo/ }).first());
   await expect(page).toHaveURL(new RegExp(`/censo/${estanciaId}/protocolo$`));
