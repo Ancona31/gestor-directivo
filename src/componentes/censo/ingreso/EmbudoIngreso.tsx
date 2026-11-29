@@ -13,6 +13,7 @@ import {
   AlertaEnLinea,
   Aviso,
   BloqueRiesgo,
+  Boton,
   BotonPie,
   CampoEmbudo,
   CapaProceso,
@@ -51,7 +52,11 @@ import {
   type JuicioValor,
   type TonoCampo,
 } from "@/componentes/ui";
-import { motivoDeCampo, useLecturaDeCartilla } from "@/componentes/cartilla/LectorCartilla";
+import {
+  motivoDeCampo,
+  TEXTOS_CONFIGURANDO,
+  useLecturaDeCartilla,
+} from "@/componentes/cartilla/LectorCartilla";
 import {
   leerConLectorLocal,
   precargarLectorLocal,
@@ -2440,7 +2445,36 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
         alCerrado={alCerrado}
         ocupado={enviando}
         superposicion={
-          lectura.etapa ? (
+          lectura.etapa === "configurando" ? (
+            <CapaProceso
+              texto={
+                lectura.falloDescarga ? TEXTOS_CONFIGURANDO.errorTitulo : TEXTOS_CONFIGURANDO.titulo
+              }
+              detalle={lectura.falloDescarga ?? TEXTOS_CONFIGURANDO.detalle}
+              progreso={lectura.falloDescarga ? undefined : lectura.porcentaje}
+              acciones={
+                <>
+                  {lectura.falloDescarga ? (
+                    <Boton variante="vidrio" ancho="completo" onClick={lectura.reintentar}>
+                      Reintentar
+                    </Boton>
+                  ) : null}
+                  <Boton
+                    variante="plano"
+                    ancho="completo"
+                    icono="lapiz"
+                    className="text-white"
+                    onClick={() => {
+                      lectura.cancelar();
+                      elegir((x) => ({ ...x, ocr: false, dudosos: {} }), ["revisar"]);
+                    }}
+                  >
+                    Escribir a mano
+                  </Boton>
+                </>
+              }
+            />
+          ) : lectura.etapa ? (
             <CapaProceso
               texto={lectura.etapa === "preparando" ? "Preparando el lector…" : "Leyendo cartilla…"}
               detalle={

@@ -7,7 +7,7 @@ import { leerConFalso, leerConLectorLocal, precargarLectorLocal } from "@/lib/ca
 import { ESCENARIOS_FALSOS, type EscenarioFalso } from "@/lib/cartilla/falso";
 import type { DatosConfirmadosCartilla } from "@/lib/cartilla/tipos";
 
-type Proveedor = "local" | EscenarioFalso;
+type Proveedor = "local" | "local-tesseract" | "local-paddle" | EscenarioFalso;
 
 /**
  * Muestra del lector de cartilla (datos ficticios, sin sesión: no audita). Por omisión usa el
@@ -22,7 +22,13 @@ export function MuestraLector() {
 
   const leer = useMemo(
     () =>
-      proveedor === "local" ? leerConLectorLocal({ auditar: false }) : leerConFalso(proveedor),
+      proveedor === "local"
+        ? leerConLectorLocal({ auditar: false })
+        : proveedor === "local-tesseract"
+          ? leerConLectorLocal({ auditar: false, motor: "tesseract" })
+          : proveedor === "local-paddle"
+            ? leerConLectorLocal({ auditar: false, motor: "paddle" })
+            : leerConFalso(proveedor),
     [proveedor],
   );
 
@@ -52,6 +58,8 @@ export function MuestraLector() {
               etiqueta: `Falso: ${e.etiqueta}`,
             })),
             { valor: "local", etiqueta: "Lector local (OCR en este navegador)" },
+            { valor: "local-tesseract", etiqueta: "Lector local: Tesseract" },
+            { valor: "local-paddle", etiqueta: "Lector local: PaddleOCR (evaluación)" },
           ]}
         />
         {confirmado ? (
@@ -76,7 +84,9 @@ export function MuestraLector() {
           <LectorCartilla
             key={`${proveedor}-${vuelta}`}
             leer={leer}
-            alAbrirCamara={proveedor === "local" ? precargarLectorLocal : undefined}
+            alAbrirCamara={
+              leer.motorLocal ? () => precargarLectorLocal(leer.motorLocal) : undefined
+            }
             onConfirmar={setConfirmado}
             onEscribirAMano={() => setAMano(true)}
           />

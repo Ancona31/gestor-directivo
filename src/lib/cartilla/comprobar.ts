@@ -4,7 +4,7 @@
  * nunca los datos. Si un dato de comprobación no se leyó completo, no se usa ("sin_datos"):
  * comprobar contra algo mal leído daría falsas alarmas.
  */
-import { validarCurp, type Sexo } from "@/lib/dominio/curp";
+import { digitoVerificadorCurp, validarCurp, type Sexo } from "@/lib/dominio/curp";
 import { digitoVerificadorNss } from "@/lib/dominio/nss";
 import { normalizarCurpLeida } from "./normalizar";
 import type { ResultadoComprobacion } from "./tipos";
@@ -43,6 +43,33 @@ export function datosDeCurp(
   const candidatas = [base];
   if (base.length === 18 && PARECIDOS[base[16]]) {
     candidatas.push(base.slice(0, 16) + PARECIDOS[base[16]] + base[17]);
+  }
+  // Verificador (posición 18) leído como LETRA parecida a un dígito ("S" por 8 o 5, "B" por 8):
+  // se acepta el dígito que calcula el algoritmo solo si es uno de los que esa letra puede ser.
+  // Así el verificador ya no confirma los otros 17 caracteres, pero la CURP solo se usa para
+  // comprobar (un error en año o sexo daría "no coincide", que deja el campo dudoso).
+  const leida = texto.replace(/[\s\-.]/g, "").toUpperCase();
+  const PUEDE_SER: Record<string, string> = {
+    S: "58",
+    B: "8",
+    O: "0",
+    Q: "0",
+    D: "0",
+    I: "1",
+    L: "1",
+    Z: "2",
+    G: "69",
+    T: "7",
+  };
+  if (leida.length === 18 && PUEDE_SER[leida[17]]) {
+    for (const c of [...candidatas]) {
+      try {
+        const calculado = String(digitoVerificadorCurp(c.slice(0, 17)));
+        if (PUEDE_SER[leida[17]].includes(calculado)) candidatas.push(c.slice(0, 17) + calculado);
+      } catch {
+        // carácter fuera del alfabeto de la CURP: no hay candidata
+      }
+    }
   }
   const validas = candidatas
     .map((c) => validarCurp(c))

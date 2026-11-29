@@ -22,6 +22,7 @@
  *            AlertaEnLinea (alergia/anticoagulante: ícono rojo + texto, sin bloque).
  *   TarjetaEleccion     tarjeta modal centrada con opciones grandes (la del botón +).
  */
+import { BarraProgreso } from "./BarraProgreso";
 import {
   useEffect,
   useRef,
@@ -711,17 +712,38 @@ export function BotonPie({
   );
 }
 
-export function CapaProceso({ texto, detalle }: { texto: string; detalle?: string }) {
+/**
+ * Capa oscura de proceso sobre el embudo ("Leyendo cartilla…"). Con `progreso` (0–100) muestra
+ * una barra con porcentaje en lugar del indicador giratorio (p. ej. la primera descarga del
+ * lector); `acciones` van debajo (p. ej. "Escribir a mano", "Reintentar").
+ */
+export function CapaProceso({
+  texto,
+  detalle,
+  progreso,
+  acciones,
+}: {
+  texto: string;
+  detalle?: string;
+  progreso?: number;
+  acciones?: ReactNode;
+}) {
   return (
     <div
       role="status"
       className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-[#05070a] px-8 text-center text-white"
     >
-      <span className="grid size-16 place-items-center rounded-full bg-white/10">
-        <IndicadorActividad className="size-8" />
-      </span>
+      {progreso === undefined ? (
+        <span className="grid size-16 place-items-center rounded-full bg-white/10">
+          <IndicadorActividad className="size-8" />
+        </span>
+      ) : null}
       <p className="text-encabezado text-white/90">{texto}</p>
+      {progreso !== undefined ? (
+        <BarraProgreso valor={progreso} etiqueta={texto} tono="oscuro" className="max-w-xs" />
+      ) : null}
       {detalle ? <p className="text-pie text-white/70">{detalle}</p> : null}
+      {acciones ? <div className="flex w-full max-w-xs flex-col gap-2">{acciones}</div> : null}
     </div>
   );
 }
