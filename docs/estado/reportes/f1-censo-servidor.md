@@ -111,3 +111,10 @@ persona → [rol_tratante] → estancia → candado consultivo de cama → filas
 
   Sigue siendo idempotente: la segunda corrida no deja filas nuevas ni sube versiones, y las cadenas quedan íntegras. `020_semilla.sql` ahora también lo comprueba.
 - Corriendo `probar` sobre una base ya sembrada fallaban dos conteos globales: `010_mensajeria` (la semilla ahora deja una notificación) y unas consultas de `040_censo` hechas como superusuario. Los dos ahora cuentan solo su servicio, igual que `foundation` hizo con 001 y 013.
+
+## Segunda integración con `foundation` (f1-jefatura: 0030–0031)
+
+- `999_guardas_globales.sql` conserva las tres listas blancas: censo, jefatura y archivos. `bd.ts` regenerado con 0001–0031 + 0040–0043; sobre 0001–0031 solas el procedimiento reproduce exacto el de `foundation`.
+- El rol de médico tratante del censo usa `app.asignar_medico_rol` (0016) sin cambios; 0030 no lo toca. La prueba `030_jefatura_plantilla` compara "quién sigue" contra 5 ingresos reales y pasa con las migraciones del censo, también sobre la base sembrada.
+- La semilla ampliada sigue idempotente con 0030/0031: corrida dos veces, la auditoría queda íntegra y `020_semilla` pasa.
+- Sesión del jefe: los envoltorios ya aceptaban el cliente de `exigirJefe()`, porque la base admite el ámbito `jefe` en `app.exigir_captura` y 040 lo prueba. Agregué `sesionDeCaptura(cliente)` en `src/lib/datos/censo/sesion.ts`, con sus pruebas: dispositivo "personal" o jefe con su cuenta, y null para quirófano, kiosko o sin sesión.

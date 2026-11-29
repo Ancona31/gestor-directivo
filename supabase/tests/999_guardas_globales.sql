@@ -273,6 +273,13 @@ begin
     ('app.fn_salida_operado(uuid, public.salida_operado, text, uuid)', '{authenticated}'),
     ('app.fn_cambiar_cama(uuid, text, boolean, integer)', '{authenticated}'),
     ('app.censo_del_dia()', '{authenticated}'),
+    -- Jefatura (0030–0031)
+    ('app.fn_ordenar_rol(uuid[])', '{authenticated}'),
+    ('app.rol_del_servicio(date)', '{authenticated}'),
+    ('app.turnos_atencion_validos(jsonb)', '{authenticated,service_role}'),
+    ('app.tomar_turno(uuid, text, text, text, public.motivo_turno, public.canal_turno, boolean)', '{}'),
+    ('app.fn_tomar_turno(text, text, text, public.motivo_turno, public.canal_turno)', '{authenticated}'),
+    ('app.fn_turno_jefe(text, public.motivo_turno, text, text)', '{authenticated}'),
     -- Archivos (0018)
     ('app.bucket_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
     ('app.mimes_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
