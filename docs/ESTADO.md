@@ -49,7 +49,7 @@ Los escritores no pueden hacer `git push`: el orquestador integra sus ramas loca
 - `f0-14-16`: archivos con almacenamiento privado (0018) y semilla local de datos ficticios (`npm run bd:semilla`).
 - `f1-jefatura`: acceso del jefe con correo y contraseña, plantilla, rol, servicio, turnos (0030–0031).
 - `f1-censo-servidor`: tablas y operaciones del censo (0040–0043), reglas en `src/lib/dominio/censo/`, envoltorios en `src/lib/datos/censo/`.
-- Staging: migraciones 0001–0017 aplicadas (PR 1 y 2 a `develop`). Faltan 0018–0043.
+- Staging: PR 1, 2 y 3 fusionados a `develop`. Autorización permanente de Ángel para fusionar a `develop` con lote completo y CI en verde (no aplica a `main`).
 
 Reportes de cada escritor en `docs/estado/reportes/`; cada uno trae su lista "Requiere decisión".
 
@@ -59,6 +59,13 @@ Reportes de cada escritor en `docs/estado/reportes/`; cada uno trae su lista "Re
 2. Con los embudos aprobados: pantallas reales del censo (Mi día, ficha, embudos) sobre `src/lib/datos/censo/`, comparando captura contra maqueta. Aplicar la jerarquía visual a los componentes (`AlertaClinica` en bloque solo en momento de riesgo, sin latidos).
 3. PR `foundation` → `develop` con 0018–0043 (un solo despliegue). En el panel de Supabase: exponer el esquema `app`, subir el límite de sesiones anónimas, comprobar que Storage está activo.
 4. Estandarización del bloque quirúrgico y del administrativo antes de construirlos.
+
+## Pendientes del orquestador
+
+- Propuesta del módulo de autenticación del personal (enlace por persona, caducidad, dispositivos, qué pasa si se filtra un enlace, alta de la cuenta del jefe, recuperación, segundo factor) para decidir con Ángel en entrevista. Ver `docs/decisiones/2026-11-29-telegram.md`.
+- Propuesta a fondo del módulo de Telegram (personal, avisos, bot de pacientes) — al final, con la plataforma ya diseñada. No construir antes.
+
+- Indicadores de movimiento e historial del paciente en el servicio: incluir al estandarizar el bloque administrativo (`docs/decisiones/2026-11-29-indicadores-e-historial.md`).
 
 ## Pendientes de Ángel
 

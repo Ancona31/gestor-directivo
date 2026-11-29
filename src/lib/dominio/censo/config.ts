@@ -1,13 +1,11 @@
 /**
  * Configuración del censo: espejo de `app.censo_valores_de_fabrica()` y `app.config_censo()`
  * (0040_censo_tablas.sql). Los valores salen de las decisiones de Ángel del 28-nov-2026
- * (`docs/decisiones/2026-11-28-censo.md`); el jefe los sobrescribe en
+ * (`docs/decisiones/2026-11-28-censo.md` y `2026-11-29-embudos.md`); el jefe los sobrescribe en
  * `configuracion_servicio.banderas.censo`. La consulta del censo ya trae la configuración
  * vigente; aquí está la de fábrica y la normalización (misma regla que SQL: una sobrescritura
  * solo vale si es del mismo tipo que el valor de fábrica).
  */
-import type { ViaIngreso } from "./tipos";
-
 /** Presión del pendiente "a cargo de otro servicio" (pendiente de decidir con Ángel). */
 export type PresionActualizacionDiaria = "aviso" | "insistente";
 
@@ -35,8 +33,16 @@ export interface ConfigCenso {
   /** Dos estancias activas del servicio no comparten cama. */
   cama_unica: boolean;
   actualizacion_diaria: PresionActualizacionDiaria | string;
-  /** Vías que no generan protocolo prequirúrgico automático (de fábrica: ninguna). */
-  vias_sin_protocolo: ViaIngreso[];
+  /** mUI/L: TSH por debajo → amarillo. */
+  tsh_baja: number;
+  /** mUI/L: TSH por arriba → amarillo. */
+  tsh_alta: number;
+  /** mUI/L: TSH por arriba → rojo (probable hipotiroidismo sin control). */
+  tsh_critica: number;
+  /** Prefijos CIE-10 de cirugía mayor (Hb de control posquirúrgica). */
+  hb_control_cie10: string[];
+  /** Prefijos CIE-10 en que se sugiere ambulancia al egreso. */
+  ambulancia_cie10: string[];
 }
 
 export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
@@ -52,7 +58,48 @@ export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
   alerta_en_evolucion_dias: 3,
   cama_unica: true,
   actualizacion_diaria: "aviso",
-  vias_sin_protocolo: [],
+  tsh_baja: 0.4,
+  tsh_alta: 4.5,
+  tsh_critica: 10,
+  hb_control_cie10: [
+    "S72",
+    "M16",
+    "S82.1",
+    "S82.2",
+    "S82.3",
+    "S82.7",
+    "S42.2",
+    "S32.3",
+    "S32.4",
+    "S32.5",
+    "S32.7",
+  ],
+  ambulancia_cie10: [
+    "S72",
+    "M16",
+    "S73",
+    "S42.2",
+    "S42.3",
+    "S42.4",
+    "S52.2",
+    "S52.3",
+    "S52.4",
+    "S82.1",
+    "S82.2",
+    "S82.3",
+    "S82.7",
+    "S32",
+    "S33",
+    "S12",
+    "S13",
+    "S22.0",
+    "S22.1",
+    "M41",
+    "M43",
+    "M48",
+    "M50",
+    "M51",
+  ],
 });
 
 function mismoTipo(fabrica: unknown, valor: unknown): boolean {

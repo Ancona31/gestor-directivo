@@ -1,147 +1,158 @@
-# Mi día y embudos de salida: reporte
+# Hoy en el piso, entrega de guardia y salidas: reporte
 
-Archivo: `embudos-salida.html` (172 KB, un solo archivo, sin recursos externos). Empieza con `<meta name="claude:viewport-fit-sides">`, `<title>Mi día y salidas</title>` y `<style>`. No lleva doctype, `html`, `head` ni `body`. `localStorage` solo recuerda la vista y si "Más" está abierto, siempre dentro de try/catch. Todos los datos son ficticios (Paciente Prueba 01–20, Dr. Prueba Uno/Dos/Tres).
+Archivo: `embudos-salida.html` (199 KB, un solo archivo, sin recursos externos). Empieza con `<meta name="claude:viewport-fit-sides">`, `<title>Mi día y salidas</title>` y `<style>`. No lleva doctype, `html`, `head` ni `body`, ni fetch, `window.open` o diálogos del navegador. `localStorage` solo recuerda la vista y si "Más" está abierto, siempre dentro de try/catch. Todos los datos son ficticios (Paciente Prueba 01–22, Dr. Prueba Uno/Dos/Tres).
 
-La estética no cambió. El `<style>`, los símbolos SVG, el motor `Spring`, la tarjeta modal centrada (0.8 / 0.40 s, velo y desenfoque), la ficha empujada (1 / 0.40 s), los botones que se hunden (0.95; 0.55 / 0.36 s), el conmutador sobrio y los avisos con fundido se copiaron literalmente de `censo.html`. Lo nuevo se añadió encima (`src-salida/extra.css`). Los fuentes y el script de armado están en `src-salida/`, y `node src-salida/build.js` regenera el archivo.
+La estética no cambió: el `<style>`, los símbolos SVG, el motor `Spring`, la tarjeta modal, la ficha empujada y los botones con resorte se copian literalmente de `censo.html`. Los fuentes están en `src-salida/` (`node src-salida/build.js` regenera el archivo) y las pruebas son `t2.js` (teléfono) y `t3.js` (escritorio, y antes y después de la ficha).
 
-## Qué hay
+Cambios de esta vuelta: se aplicaron `docs/decisiones/2026-11-29-embudos.md` y las dos decisiones del dueño que llegaron por el coordinador.
+- La entrega de guardia se rehízo.
+- El egreso ahora pregunta "¿Cómo se va?".
+- "Mi día" pasó a ser **"Hoy en el piso"**.
 
-- **Mi día (teléfono primero).**
-  - Muestra los 14 pacientes del Dr. Prueba Uno en tres bloques: **Ahora** (graves, operados sin salida, por egresar), **Hoy** (con algo que hacer) y **Al corriente** (sin botón: "Cirugía hoy · 3.er turno", "pasa sola a alta mañana 13:30").
-  - Cada tarjeta lleva identidad, alergia o anticoagulante en línea junto al nombre, **una** línea secundaria y **un** botón grande con el siguiente paso: "Marcar salida del operado", "Egresar", "Completar protocolo · faltan 2", "Programar cirugía", "Actualizar hoy", "Resolver: Curación".
-  - Arriba, lo urgente en una línea de fichas deslizables ("1 grave · 2 operados sin salida · 2 por egresar antes de 10:00 · 2 sin actualizar · 1 protocolo"). Tocar una lleva al paciente.
-  - Un conmutador discreto "Mi día / Censo completo". El censo completo usa filas compactas: una línea secundaria y una sola etiqueta neutra.
-  - "Egresados hoy" tiene el botón **Regresar**, que deshace el egreso hasta el corte.
-- **Ficha simplificada.** Sigue este orden: identidad, alertas en línea, **siguiente paso** (botón sólido, el protagonista), **pendientes** (tocar para resolver, con Deshacer) y **Más** plegado. "Más" contiene:
-  - cambiar estado a mano (queda en el registro);
-  - marcar o quitar grave;
-  - cambiar de cama;
-  - alta demorada;
-  - envío a tercer nivel;
-  - a cargo de otro servicio;
-  - egresar;
-  - agregar pendiente;
-  - laboratorios, valoraciones, datos y registro de cambios.
+## 1. Hoy en el piso (antes "Mi día")
 
-  Los ocho botones de estado ya no existen: el estado cambia al terminar un embudo.
-- **Motor de embudos.** Aplica las mismas reglas en todos:
-  - una pregunta por pantalla, opciones de 60 px, y avanza solo al tocar (110 ms para ver la selección);
-  - "‹" siempre presente; en el primer paso, cancela;
-  - la barra de progreso dice "Paso 2 de 4 · faltan 2";
-  - lo opcional tiene "Después" y se vuelve pendiente;
-  - lo precargable se precarga y se salta: tipo de egreso Alta si ya estaba listo, hora "Ahora", complejidad Mayor, hora de prealta 24 h después de terminar la cirugía;
-  - las sugerencias llevan "Sugerido";
-  - al final hay un resumen donde cada fila se puede cambiar, **un** botón de confirmar y un aviso con **Deshacer**.
+Es la vista global del piso y de la guardia, para el residente o médico de guardia y también para el jefe. El conmutador ahora dice **Hoy en el piso / Censo**. "Entregar guardia" sigue arriba. La hora de la maqueta pasó a **13:40** para que las cirugías del día tengan estados reales.
 
-  En escritorio funcionan las teclas 1–9 para elegir, Retroceso para volver y Escape para cerrar. Con movimiento reducido, los pasos se funden en lugar de deslizarse.
-- **Escritorio (≥ 1024 px).** Mi día va a la izquierda como columna de vidrio y la ficha del paciente seleccionado a la derecha. Los embudos abren en tarjeta modal centrada de 520 px.
-- **Contador** (solo en la maqueta, abajo a la izquierda; en escritorio abajo a la derecha). Muestra el nombre del recorrido, los toques y los campos escritos. Se congela con ✓ al confirmar y se puede reiniciar con ↺.
+Bloques, en este orden; cada uno tiene una sola cosa protagonista:
+
+1. **Prioritarios.** Pacientes graves, con cifra grande (el único rojo de la pantalla). Al tocar se abre la lista.
+2. **Cómo va la guardia (desde las 07:00).** Cada cifra se puede tocar para ver los pacientes:
+   - Ingresos: "4 ingresos · 4 con pendientes · 1 sin cama".
+   - Cirugías de hoy: "5 programadas · 2 realizadas · 1 suspendida · 2 por operar". La suspendida muestra su motivo en la lista.
+3. **Pendientes del piso por tipo.** Laboratorios, Rayos X, ECG, VPO, VPA, envíos a tercer nivel, Hb posquirúrgica, curaciones, sin actualizar hoy y otros (transfundir, donadores, libres). Cada renglón lleva ícono, nombre y cifra grande.
+   - Los renglones en cero van atenuados al final.
+   - Al tocar uno se abre la lista con cama, nombre y qué falta.
+   - En esa lista se resuelve con ✓ en un toque, con Deshacer. En "Sin actualizar" el botón es "Actualizar" y abre ese embudo.
+   - Tocar el nombre abre la ficha.
+4. **Preparar para mañana.**
+   - Resumen: "3 se operan mañana · 2 sin ayuno indicado".
+   - Cada paciente es una tarjeta con su cirugía y turno, un contador "1/3" y casillas para indicar ayuno, indicaciones prequirúrgicas, suspender el anticoagulante (solo si lo toma) y antibiótico profiláctico.
+   - El anticoagulante se ve aquí como franja roja ("Toma apixabán · suspender antes de la cirugía"), porque es el momento de riesgo. La alergia aparece junto al antibiótico.
+5. **Salidas.** Por egresar hoy, altas detenidas (con los días-cama perdidos) y prealtas. Cuando hay egresados, aparece además "Egresados hoy" con el botón Regresar.
+6. **Ocupación en una línea.** "19/24 camas · 1 en espera · 2 en otro servicio"; las dos últimas cifras se pueden tocar.
+
+Escritorio: un tablero de tres columnas. La ocupación va arriba; a la izquierda prioritarios, guardia y salidas; al centro los pendientes; a la derecha la preparación para mañana. La ficha abre como panel a la derecha (con ✕) y el tablero se reacomoda. En la vista Censo, la columna con la lista va a la izquierda y la ficha a la derecha, como antes.
+
+## 2. Entrega de guardia (rehecha)
+
+Es un embudo de orden fijo. Cada sección empieza con una portada breve: ícono, "Ingresos de la guardia · 4", para qué sirve la sección y las camas que incluye.
+
+1. Ingresos de la guardia.
+2. Posoperados (operados ayer).
+3. Altas: amanecieron en alta.
+4. Prealtas.
+5. Egresos detenidos.
+
+Muestra un paciente por pantalla, en una tarjeta limpia que se lee en voz alta y se genera con sus datos. Ejemplos:
+- *"Masculino de 34 años. Ingresó por Urgencias a las 08:15 con fractura diafisaria de fémur derecho. Inmovilizado con férula muslopodálica. Requiere manejo quirúrgico. Tiene: Hb 13.5, TP 12.0 s, plaquetas 240 mil, glucosa 95; Rx de fémur. Le falta: ECG, tele de tórax."*
+- *"Femenino de 47 años. Se operó ayer: osteosíntesis de clavícula con placa (Dr. Prueba Dos). Sin complicaciones; sangró 80 ml. Salida: alta. Pendiente: Rx de control."*
+
+Funcionamiento:
+- Alergia y anticoagulante van en una línea; el rojo solo aparece si el paciente está grave.
+- Un solo botón grande: **Siguiente**.
+- "‹" está siempre; el progreso se lee "Ingresos · 2 de 4".
+- Al final, un resumen por secciones con conteos y **Cerrar entrega**, más un aviso con Deshacer.
+- Las eventualidades de la guardia no entran; el resumen lo recuerda.
+
+Para esto se agregaron datos ficticios: hora de ingreso durante la guardia, manejo inicial, tratamiento que requiere, estudios que ya tiene y un ingreso que no requiere protocolo (impregnación antibiótica). Un paciente operado ayer no se repite en "Altas" ni en "Prealtas".
+
+## 3. Egreso: "¿Cómo se va?"
+
+- Dos opciones grandes: **Por sus medios** (auto particular) y **En ambulancia**.
+- Se sugiere ambulancia por CIE o diagnóstico: cadera y fémur (S72), pelvis (S32), columna (S12, S13, S22), hernia discal (M51), huesos largos (húmero, diáfisis de radio y cúbito, tibia).
+- Si es ambulancia, pregunta "¿Ya está solicitada?":
+  - **Sí**;
+  - **No, hay que pedirla**: queda "falta solicitar ambulancia";
+  - **No hay ambulancia**: en un toque pasa a **Alta demorada · sin ambulancia**, sin resumen y con Deshacer.
+- El medio sale en el resumen y en "Egresados hoy". No se pregunta en una defunción.
+- Para registrar una defunción desde un paciente ya listo para alta, la pantalla "¿Cómo se va?" tiene el enlace "No es alta: cambiar tipo de egreso".
 
 ## Toques y campos escritos (camino más corto, medido con Playwright)
 
-"Desde Mi día" incluye el toque que abre la ficha y el de "Más" cuando la acción vive allí. Un campo escrito en un teléfono real suma además un toque para enfocarlo.
+El recorrido empieza en la vista donde se origina; "Fila" = tocar al paciente en Censo para abrir su ficha. Un campo escrito suma en el teléfono real un toque para enfocarlo.
 
-| Embudo | Camino | Toques | Escritos |
+| Recorrido | Camino | Toques | Escritos |
 |---|---|---|---|
-| 1. Salida del operado: alta, sangrado ≤ 100 ml | Marcar salida → Alta → Guardar | **3** | 0 |
-| 1. Salida: alta, sangrado > 100 ml (sugiere Hb) | … → Alta → Sí, Hb → Guardar | 4 | 0 |
-| 1. Salida: prealta | … → Prealta → hora sugerida → Hb → Guardar | 5 | 0 |
-| 1. Salida: en evolución por complicación | … → Evolución → Complicación → cuál → Hb → Guardar | 6 | 0 |
-| 1. Salida: evolución, se agravó y se marca grave | … → Se agravó → Sí → motivo → Guardar | 6 | 0 |
-| 1. Salida: evolución a cargo de otro servicio | … → servicio → motivo → ubicación → Guardar | 7 | 0 |
-| 1. Salida: evolución con envío a tercer nivel | … → día → hora → folio → Guardar | 7 | 1 |
-| 2. Egreso: alta, ya listo y sin pendientes | Egresar → Egresar · Alta | **2** | 0 |
-| 2. Egreso: alta con 1 pendiente abierto | Egresar → "Ya se resolvieron" → Egresar | 3 | 0 |
-| 2. Egreso: pendientes revisados uno por uno | … → Uno por uno → No aplica → Egresar | 4 | 0 |
-| 2. Egreso: alta demorada que por fin sale | Egresar → Egresar | 2 | 0 |
-| 2. Egreso: defunción (paciente listo para alta) | Egresar → Cambiar tipo → Defunción → Registrar | 4 | 0 |
-| 2. Egreso: defunción desde la ficha (con 1 pendiente) | Ficha → Más → Egresar → Defunción → "Ya no aplican" → Registrar | 6 | 0 |
-| 2. Egreso: traslado | Ficha → Más → Egresar → Traslado → unidad → pendientes → Egresar | 7 | 0 |
-| 2. Egreso: alta voluntaria (formato "Después") | Ficha → Más → Egresar → Alta voluntaria → Después → Egresar | 6 | 0 |
-| 3. Alta demorada | "¿No puede irse aún?" → Sin ambulancia | **2** | 0 |
-| 4. Envío a tercer nivel (con folio) | Ficha → Más → Tercer nivel → día → hora → folio → Registrar | 7 (4 dentro del embudo) | 1 |
-| 4. Envío a tercer nivel (folio "Después") | igual, con Después | 7 | 0 |
-| 5. A cargo de otro servicio | Ficha → Más → Otro servicio → servicio → motivo → ubicación → Pasar | 7 (4 dentro del embudo) | 0 |
-| 5. Actualizar hoy (otro servicio) | Actualizar hoy → Sigue igual | **2** | 0 |
-| 5. Actualizar hoy, en evolución: "Ya puede irse" | Actualizar hoy → Ya puede irse (pasa a listo para alta) | 2 | 0 |
-| 6. Entrega de guardia (13 pacientes: 2 graves, 9 con pendientes, 2 operados) | Entregar → Enterado × 13 → Cerrar entrega | 15 | 0 |
-| 7. Marcar grave | Ficha → Más → Marcar grave → motivo | 4 (2 en el microembudo) | 0 |
-| 7. Quitar grave | Ficha → Más → Quitar grave | 3 (1 en el microembudo) | 0 |
-| 7. Cambio de cama | Ficha → Más → Cambiar de cama → cama | 4 (2 en el microembudo) | 0 |
-| Extra: completar protocolo · faltan 2 | Completar → Hecho → Hecho → Guardar (pasa a "Listo para programar") | 4 | 0 |
-| Extra: programar cirugía | Programar → cirugía sugerida → Enviar | 3 | 0 |
-| Extra: cambiar estado a mano | Ficha → Más → Cambiar estado → estado → razón → Cambiar | 6 | 0 |
-
-## Jerarquía visual (corrección del 29 nov, aplicada)
-
-- **Un protagonista.** En la ficha es el botón sólido del siguiente paso, con los pendientes debajo. Todo lo demás queda en "Más".
-- **Alergia y anticoagulante.** Ícono rojo y texto corto en la línea del nombre, sin bloque y sin animación. El bloque `.alc` ya no aparece en reposo.
-- **El bloque grande** solo aparece dentro del embudo, en el paso de riesgo, con una sola sacudida al entrar:
-  - en "Programar cirugía", alergia a penicilina: verificar la profilaxis;
-  - en "Transfundir", la última Hb y el anticoagulante.
-
-  Si hay Hb < 10 al programar, sale el aviso de la especificación.
-- **Nada late.** Se anularon `.pulse`, el anillo `.ring` y el brillo `sheen` infinitos.
-- **Rojo** solo para lo grave y los laboratorios fuera de corte. Los botones de acción son azul uniforme, y los estados, etiquetas y burbujas de pendientes van en gris. La defunción usa un botón gris y un aviso sin palomita verde.
-- **Listas**: una línea secundaria y como máximo una etiqueta.
-- **Captura antes y después**:
-  - antes: `capturas-embudos-salida/antes-ficha-censo-390.png`, dos bloques rojos, chip de estado y diagnóstico antes que los pendientes;
-  - después: `despues-ficha-390.png`.
+| Hoy · resolver un laboratorio | Laboratorios → ✓ | **2** | 0 |
+| Hoy · "Sin actualizar" | Sin actualizar → Actualizar → Sigue igual | 3 | 0 |
+| Hoy · marcar una tarea de mañana | casilla | **1** | 0 |
+| Hoy · egresar desde "Por egresar" (con 1 pendiente) | Por egresar → Egresar → Por sus medios → pendientes resueltos → Egresar | 5 | 0 |
+| Entrega de guardia (5 portadas, 12 pacientes) | Entregar → Siguiente × 17 → Cerrar entrega | 19 | 0 |
+| Egreso por sus medios (ya listo para alta) | Fila → Egresar → Por sus medios → Egresar | 4 | 0 |
+| Egreso en ambulancia ya solicitada (cadera) | Fila → Egresar → Ambulancia → Sí → Egresar | 5 | 0 |
+| Egreso con ambulancia por pedir | … → Ambulancia → No, hay que pedirla → Egresar | 5 | 0 |
+| No hay ambulancia → alta demorada | Fila → Egresar → Ambulancia → No hay | **4** | 0 |
+| Egreso con 1 pendiente abierto | … → Por sus medios → Ya se resolvieron → Egresar | 5 | 0 |
+| Egreso por defunción | Fila → Egresar → cambiar tipo → Defunción → Registrar | 5 | 0 |
+| Traslado en ambulancia | Fila → Más → Egresar → Traslado → unidad → Ambulancia → Sí → pendientes → Egresar | 9 | 0 |
+| Alta voluntaria (formato "Después") | Fila → Más → Egresar → Alta voluntaria → Por sus medios → Después → Egresar | 7 | 0 |
+| Salida del operado · alta (sangrado ≤ 100 ml) | Fila → Marcar salida → Alta → Guardar | 4 | 0 |
+| Salida · alta con Hb sugerida | … → Alta → Sí, Hb → Guardar | 5 | 0 |
+| Salida · prealta | … → Prealta → hora sugerida → Hb → Guardar | 6 | 0 |
+| Salida · en evolución (complicación) | … → Evolución → Complicación → cuál → Hb → Guardar | 7 | 0 |
+| Salida · evolución → tercer nivel | … → día → hora → folio → Guardar | 8 | 1 |
+| Salida · evolución → otro servicio | … → servicio → motivo → ubicación → Guardar | 8 | 0 |
+| Alta demorada | Fila → "¿No puede irse aún?" → causa | 3 | 0 |
+| Envío a tercer nivel | Fila → Más → Tercer nivel → día → hora → folio → Registrar | 7 | 1 |
+| A cargo de otro servicio | Fila → Más → servicio → motivo → ubicación → Pasar | 7 | 0 |
+| Actualizar hoy | Fila → Actualizar hoy → Sigue igual | 3 | 0 |
+| Marcar grave · quitar grave · cambio de cama | Fila → Más → acción (→ opción) | 4 · 3 · 4 | 0 |
+| Completar protocolo · faltan 2 | Fila → Completar → Hecho → Hecho → Guardar | 5 | 0 |
+| Programar cirugía | Fila → Programar → cirugía → Enviar | 4 | 0 |
 
 ## Decisiones mías
 
-1. **Las reglas de qué sigue** (función `nextStep`) se aplican en este orden:
-   1. operado ayer;
-   2. egresar (alta, listo para alta o demorada);
-   3. actualizar hoy (a cargo de otro servicio, o en evolución sin nota del día);
-   4. protocolo incompleto;
-   5. programar (semáforo verde);
-   6. pendientes;
-   7. al corriente.
-
-   El orden de la lista sale de un peso: grave +1000, operado 900, egreso 800 más los días, actualizar 600–700, protocolo 500, programar 400, pendientes 300.
-2. **Embudos de una sola pregunta** (alta demorada, actualizar hoy, marcar grave, cambio de cama) se guardan al tocar la respuesta. El aviso con Deshacer hace el papel del resumen. Así se cumple "en un toque" y "1–2 toques". Los de dos o más preguntas siempre llevan resumen.
-3. **Egreso de un paciente ya "listo para alta"**: el tipo Alta y la hora "Ahora" van precargados y se saltan, así que el embudo abre directo en el resumen (2 toques). Cambiar a defunción, traslado o alta voluntaria es una fila del resumen.
-4. **Mínimos de egreso por tipo**:
-   - alta: hora;
-   - defunción: hora de la defunción;
-   - traslado: hora y unidad de destino;
-   - alta voluntaria: hora y formato firmado (o Después).
-
-   Antes de confirmar se revisan los pendientes abiertos: "Ya se resolvieron", "Ya no aplican" o "Uno por uno" (hecho, no aplica o consulta externa). Lo que se responde queda en el registro.
-5. **Defunción con tono sobrio**: el título del embudo es "Egreso por defunción", el botón es gris, el aviso no lleva palomita y no hay ninguna animación de logro.
-6. **Deshacer hasta el corte**: el aviso tiene Deshacer y además "Egresados hoy · Regresar", con la leyenda "hasta el corte de mañana 07:00; después solo el jefe".
-7. **"Completar protocolo" y "Resolver pendientes"** son un embudo con un pendiente por pantalla: hecho, ya no aplica o Después; VPO y VPA se responden con apto, condicionada o no apto; "Ya se pidieron" encadena "¿ya se tomaron?". Si el protocolo queda completo, el paciente pasa solo a "Listo para programar".
-8. **"Programar cirugía" del médico** = enviar la solicitud al jefe (cirugía y complejidad). La fecha y el turno los pone el jefe; mientras tanto la tarjeta dice "Esperando fecha del jefe".
-9. **La entrega de guardia** cubre todo el servicio, no solo los pacientes de quien entrega, en este orden: graves, pendientes abiertos y sin actualizar, operados sin salida. Muestra un paciente por pantalla. En cada operado se puede marcar la salida ahí mismo o dejar "Enterado". La entrega cierra con un resumen y Deshacer.
-10. **Cambio de estado a mano**: la razón (corrección de captura o cambio clínico) es opcional y se puede omitir. El registro de quién y cuándo es automático.
-11. **El contador** cuenta clics en controles; teclear no cuenta como toque. Se reinicia al volver a Mi día, al abrir una ficha o al empezar un embudo desde la lista.
+1. **"Hoy en el piso" es la vista que abre por omisión**, porque ahora es la pantalla global que pidió el dueño. La vista elegida se recuerda en el navegador.
+2. **"Preparar para mañana" va por paciente**, no agrupado por tarea: se lee como se recorre el piso, cama por cama, y deja el anticoagulante pegado a la casilla "suspender". Cada casilla se marca o desmarca en un toque, sin aviso.
+3. **Pendientes por tipo**: Rayos X agrupa la tele de tórax y la Rx de control. Laboratorios agrupa pedir, "¿ya se tomaron?", actualizar laboratorios y TSH. Agregué Electrocardiogramas y "Otros pendientes" para que ningún pendiente quede sin contar.
+4. **Cirugías de hoy y de mañana** son datos ficticios fijos, porque la programación quirúrgica no está en esta maqueta. Una cirugía realizada hoy deja al paciente "Operado hoy · mañana se marca su salida".
+5. **En la entrega, "Posoperados"** son las cirugías del día previo (el apartado "Cirugías realizadas" de la especificación), con la salida que se les marcó. **"Altas"** son los pacientes en "listo para alta" que no se operaron ayer.
+6. **Una portada por sección**, aunque la sección esté vacía ("Nada que entregar en esta sección"), para que el orden sea siempre el mismo.
+7. Sigue vigente lo de la versión anterior:
+   - los embudos de una sola pregunta se guardan al tocar la respuesta, con Deshacer;
+   - el tipo y la hora del egreso van precargados;
+   - la defunción tiene tono sobrio;
+   - los egresos se pueden regresar hasta el corte.
 
 ## Requiere decisión del dueño
 
-1. **Qué pacientes son "míos".** Para el médico de base usé los que tiene como médico tratante. Para el residente la especificación no lo define (¿todo el piso?, ¿una asignación por guardia?). La maqueta no tiene selector de usuario.
-2. **Mínimos de la defunción**: ¿se capturan causa, certificado o folio, o solo la hora? ¿Se avisa al jefe?
-3. **Mínimos del traslado y del alta voluntaria**: ¿hay un catálogo de unidades de destino? ¿El formato de alta voluntaria firmado es obligatorio o puede quedar "después"? ¿Quién lo resuelve una vez egresado el paciente?
-4. **Qué pasa con los pendientes abiertos al egresar**: ¿se cierran, pasan a consulta externa o le llegan a alguien?
-5. **"En evolución"**: la especificación dice "motivo opcional", pero el encargo pide motivo obligatorio en la salida del operado. Lo dejé obligatorio en la salida y en el cambio manual.
-6. **Actualización diaria**: ¿basta un toque ("sigue igual") o se exige una nota escrita? ¿También para cualquier paciente en evolución, no solo los que están a cargo de otro servicio? En la maqueta se pide para ambos.
-7. **Alcance de la entrega de guardia**: la especificación (§13) incluye además ingresos, listos para egreso, egresados y cirugías suspendidas; aquí solo van graves, pendientes y operados. ¿Se agregan como pantallas o como resumen? ¿Debe recibirla alguien con nombre?
-8. **Hora estimada de la prealta**: ¿24 h desde que termina la cirugía (mi suposición) o desde que llega a piso?
-9. **Camas libres**: ¿de dónde sale la lista (camas censables configuradas) y se permite cambiar a una cama de otro servicio escribiendo su número?
-10. **Quién puede quitar "grave"**: ¿cualquiera, o solo el médico de base?
-11. **Tiempo de "Deshacer"**: el aviso dura 5 s; la regresión del egreso dura hasta el corte. ¿Vale lo mismo para la salida del operado y los demás embudos?
+1. **Qué es "la guardia".** Supuse de 07:00 a 07:00 (el mismo corte de la bitácora). "Ingresos de la guardia" son los que llegaron desde las 07:00. ¿O se cuenta por turno (matutino, vespertino, nocturno)?
+2. **Cirugías de hoy**: ¿"por operar" incluye la que está en quirófano, o se separa "en quirófano"?
+3. **Preparar para mañana**:
+   - ¿Quién marca las casillas (residente de guardia, médico tratante)?
+   - ¿Queda registro de quién y cuándo?
+   - ¿Se agregan otras tareas (reservar sangre, marcar sitio quirúrgico, consentimiento)?
+   - ¿Hasta qué hora se considera "mañana"?
+4. **Pendientes por tipo**: ¿ECG y "otros" se quedan como renglones propios? ¿Transfundir y donadores merecen su propio renglón?
+5. **La entrega de guardia**:
+   - ¿Debe registrar quién recibe?
+   - ¿"Posoperados" incluye también los operados hoy cuando la entrega es vespertina?
+   - ¿Los ingresos que ya se operaron se repiten en Posoperados?
+6. **Medio de egreso**:
+   - ¿La lista de diagnósticos que sugieren ambulancia es correcta? ¿Agregar edad (por ejemplo, mayores de 75) o yeso inguinopédico?
+   - Con la ambulancia "por solicitar", ¿se permite registrar el egreso o debe quedar como alta demorada hasta que llegue?
+7. **Mínimos de la defunción, del traslado y del alta voluntaria** (causa, certificado, unidad de destino, formato firmado). ¿Qué pasa con los pendientes de un egresado?
+8. **"En evolución"**: la especificación dice que el motivo es opcional; en la salida del operado lo dejé obligatorio.
+9. **Actualización diaria**: ¿basta un toque o se exige nota escrita? ¿Para todo paciente en evolución?
+10. **Prealta**: ¿las 24 h cuentan desde que termina la cirugía (mi suposición) o desde que llega a piso?
+11. **Quién puede quitar "grave"** y cuánto dura Deshacer fuera del egreso (el aviso dura 5 s).
 
 ## Verificación
 
 - Playwright (Chromium, deviceScaleFactor 2) sobre un esqueleto HTML mínimo:
-  - a **390×844**, todos los embudos y variantes de la tabla, en claro y en oscuro;
-  - a **1440×900**, salida del operado y egreso por defunción, en claro y en oscuro.
+  - a **390×844**, todos los recorridos de la tabla en claro y en oscuro;
+  - a **1440×900**, el tablero "Hoy en el piso", una lista, el tablero con la ficha abierta, Censo con ficha, salida del operado y egreso por defunción, en claro y en oscuro.
 - **0 errores y 0 advertencias** de consola. Sin desbordamiento horizontal.
 - Comprobaciones funcionales:
   - Deshacer restaura al operado;
-  - "Ya puede irse" convierte al paciente en "Egresar";
+  - "Ambulancia por pedir" deja el faltante en el egreso;
+  - "No hay ambulancia" pasa a alta demorada sin egresar;
+  - "‹" en la entrega regresa al paciente anterior;
   - el protocolo completo pasa a "Listo para programar";
-  - el cambio de cama aplica;
-  - la entrega con una salida marcada deja un solo operado pendiente.
-- Capturas en `capturas-embudos-salida/` (106): `390-light-*` y `390-dark-*` de cada embudo, `1440-light-*` y `1440-dark-*`, más el antes y después de la ficha.
-- Pendiente menor: en tarjetas angostas un anticoagulante de nombre largo se corta junto al nombre ("Enoxaparin…"); en la ficha se ve completo.
+  - el cambio de cama aplica.
+- 112 capturas en `capturas-embudos-salida/`. Las principales:
+  - `390-*-00..03-hoy-*`, `04..11` (listas y acciones desde Hoy);
+  - `20..29` (egreso y ambulancia);
+  - `60-entrega-*` y `69-entrega-resumen`;
+  - `1440-*-00-hoy-en-el-piso`, `1440-*-02-hoy-con-ficha`;
+  - `antes-ficha-censo-390` y `despues-ficha-390`.

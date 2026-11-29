@@ -10,7 +10,7 @@ Dos columnas con encabezado y valor debajo:
 
 | Encabezado impreso | Valor | Formato |
 |---|---|---|
-| `No. SEG SOCIAL:` | `9900000137 - 4` | 10 dígitos, espacio, guion, espacio, 1 dígito verificador |
+| `No. SEG SOCIAL:` | `9900000137 - 2` | 10 dígitos, espacio, guion, espacio, 1 dígito verificador |
 | `AGREGADO MEDICO` | `1M1990OR` | dígito 1–6, M/F, año de 4 dígitos, OR/ES/PE (8 caracteres, sin espacios) |
 
 ## IDENTIFICACIÓN (recuadro)

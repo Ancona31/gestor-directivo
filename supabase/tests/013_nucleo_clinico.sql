@@ -163,7 +163,7 @@ begin
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e001',
     p_nombre_completo => 'José Pérez Ñúñez', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias',
     p_nss => '1234-5678-903', p_agregado => '1m1980or', p_edad_al_ingreso => 70,
-    p_cama => '12A', p_diagnostico_cie10 => 's720', p_alergias => array['penicilina']);
+    p_cama => '12A', p_diagnostico_cie10 => 's720', p_lado => 'derecho', p_alergias => array['penicilina']);
   assert r ->> 'resultado' = 'creada', r::text;
   assert r ->> 'reingreso_de_id' is null;
   perform pg_temp.guardar('titular', (r ->> 'paciente_id')::uuid);

@@ -19,6 +19,10 @@ import type {
   TipoPendiente,
   TipoValoracion,
   ViaIngreso,
+  ValorActualizacion,
+  MedioEgreso,
+  DecisionPendiente,
+  TareaPreparacion,
 } from "@/lib/dominio/censo";
 import type { MotivoSemaforo } from "@/lib/dominio/censo";
 import { errorCenso } from "./errores";
@@ -86,8 +90,27 @@ export interface DatosIngreso {
   grave?: boolean;
   graveMotivo?: string;
   envioTercerNivel?: { fecha?: string; folio?: string };
-  /** Consulta externa: el médico de base que lo mandó programar. */
+  /**
+   * Consulta externa: el médico de base que lo mandó programar. Posquirúrgico: cambio manual del
+   * tratante, o el TITULAR cuando `suplencia` (el cirujano operó en su lugar).
+   */
   medicoTratanteId?: string;
+  /** Lado, obligatorio cuando el CIE-10 lo admite (cat_diagnosticos.admite_lado). */
+  lado?: "derecho" | "izquierdo" | "bilateral";
+  /** ¿Requiere protocolo prequirúrgico? Sin respuesta vale la sugerencia de la vía (protocoloSugerido). */
+  requiereProtocolo?: boolean;
+  /** Posquirúrgico: la cirugía de la que viene (el tratante es su cirujano). */
+  cirugiaId?: string;
+  /** Posquirúrgico sin cirugía registrada (urgencia sin programar): quién operó. */
+  cirujanoId?: string;
+  /** Posquirúrgico: el cirujano suplió al titular (`medicoTratanteId`). */
+  suplencia?: boolean;
+  /** Para la entrega de guardia: qué se le hizo (inmovilización…) y qué tratamiento requiere. */
+  manejoInicial?: string;
+  tratamientoRequerido?: string;
+  /** Posquirúrgico: pedir Hb de control y laboratorios especiales (tiempos, enzimas, otro). */
+  pedirHbPosquirurgica?: boolean;
+  labsEspeciales?: string[];
   /** Lo que ya traía (se captura en seguida con app.fn_completar_ingreso). */
   labs?: {
     hb?: number;
@@ -109,6 +132,8 @@ export interface ResultadoIngreso {
   resultado: "creada" | "repetida" | "ya_internado";
   medicoTratanteId: string | null;
   reingreso: { deId: string; dias: number } | null;
+  requiereProtocolo: boolean;
+  estado: EstadoEstancia;
   /** Estado y semáforo tras completar el ingreso (null si no se completó nada). */
   completado: { estado: EstadoEstancia; color: string; motivos: MotivoSemaforo[] } | null;
 }
@@ -156,6 +181,14 @@ export async function ingresarPaciente(
       p_envio_tercer_nivel_en: d.envioTercerNivel?.fecha,
       p_envio_tercer_nivel_folio: d.envioTercerNivel?.folio,
       p_medico_tratante_id: d.medicoTratanteId,
+      p_lado: d.lado,
+      p_requiere_protocolo: d.requiereProtocolo,
+      p_cirugia_id: d.cirugiaId,
+      p_cirujano_id: d.cirujanoId,
+      p_tratante_suplido: d.suplencia,
+      p_manejo_inicial: d.manejoInicial,
+      p_tratamiento_requerido: d.tratamientoRequerido,
+      p_sin_contestar: sinContestar(d),
     }),
   )) as unknown as {
     estancia_id: string;
@@ -164,11 +197,17 @@ export async function ingresarPaciente(
     medico_tratante_id: string | null;
     reingreso_de_id: string | null;
     reingreso_dias: number | null;
+    requiere_protocolo: boolean;
+    estado: EstadoEstancia;
   };
 
   const hayQueCompletar =
     r.resultado !== "ya_internado" &&
-    (d.labs !== undefined || (d.protocolo?.length ?? 0) > 0 || d.impedimentos !== undefined);
+    (d.labs !== undefined ||
+      (d.protocolo?.length ?? 0) > 0 ||
+      d.impedimentos !== undefined ||
+      d.pedirHbPosquirurgica === true ||
+      (d.labsEspeciales?.length ?? 0) > 0);
   let completado: ResultadoIngreso["completado"] = null;
   if (hayQueCompletar) {
     const c = (await llamar(
@@ -184,6 +223,8 @@ export async function ingresarPaciente(
         p_labs_tomados_en: d.labs?.tomadosEn,
         p_protocolo: d.protocolo,
         p_impedimentos: d.impedimentos,
+        p_pedir_hb_posquirurgica: d.pedirHbPosquirurgica,
+        p_labs_especiales: d.labsEspeciales,
       }),
     )) as unknown as {
       estado: EstadoEstancia;
@@ -197,8 +238,33 @@ export async function ingresarPaciente(
     resultado: r.resultado,
     medicoTratanteId: r.medico_tratante_id,
     reingreso: r.reingreso_de_id ? { deId: r.reingreso_de_id, dias: r.reingreso_dias ?? 0 } : null,
+    requiereProtocolo: r.requiere_protocolo,
+    estado: completado?.estado ?? r.estado,
     completado,
   };
+}
+
+/**
+ * Lo que el ingreso saltó con "Ir al resumen" (pregunta no contestada: campo ausente). La base
+ * lo deja como pendiente "preguntar …".
+ */
+export function sinContestar(
+  d: Pick<DatosIngreso, "comorbilidades" | "alergias" | "sinAlergiasConocidas" | "anticoagulante">,
+) {
+  const faltan: ("cronicas" | "alergias" | "anticoagulante")[] = [];
+  if (d.comorbilidades === undefined) faltan.push("cronicas");
+  if (d.alergias === undefined && d.sinAlergiasConocidas === undefined) faltan.push("alergias");
+  if (d.anticoagulante === undefined) faltan.push("anticoagulante");
+  return faltan;
+}
+
+/** Cambiar después si requiere protocolo prequirúrgico (crea o cancela sus pendientes). */
+export async function cambiarRequiereProtocolo(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  requiere: boolean,
+): Promise<Estancia> {
+  return llamar(cliente, "fn_requiere_protocolo", { p_estancia: estanciaId, p_requiere: requiere });
 }
 
 // ── Médico tratante ────────────────────────────────────────────────────────────
@@ -470,17 +536,30 @@ export async function marcarACargoDeOtroServicio(
   )) as unknown as { pendiente: Pendiente; estado: EstadoEstancia; version: number };
 }
 
+/**
+ * Actualización diaria de un toque (sigue igual / mejoró / empeoró / ya puede irse → listo para
+ * alta; a cargo de otro servicio también "regresa a Ortopedia") con nota opcional.
+ */
 export async function registrarActualizacionDiaria(
   cliente: ClienteSupabase,
-  pendienteId: string,
-  texto: string,
-  clave?: string,
-): Promise<ActualizacionDiaria> {
-  return llamar(
+  estanciaId: string,
+  valor: ValorActualizacion,
+  opciones: { nota?: string; clave?: string } = {},
+): Promise<{ actualizacion: ActualizacionDiaria; estado: EstadoEstancia; repetida: boolean }> {
+  return (await llamar(
     cliente,
     "fn_actualizacion_diaria",
-    sinVacios({ p_pendiente: pendienteId, p_texto: texto, p_clave_idempotencia: clave }),
-  );
+    sinVacios({
+      p_estancia: estanciaId,
+      p_valor: valor,
+      p_nota: opciones.nota,
+      p_clave_idempotencia: opciones.clave,
+    }),
+  )) as unknown as {
+    actualizacion: ActualizacionDiaria;
+    estado: EstadoEstancia;
+    repetida: boolean;
+  };
 }
 
 // ── Salida del operado ─────────────────────────────────────────────────────────
@@ -545,12 +624,99 @@ export async function cambiarCama(
 
 // ── Egreso ─────────────────────────────────────────────────────────────────────
 /** Alta, defunción, traslado o alta voluntaria. Repetir con el mismo tipo no hace nada. */
+export interface DatosEgreso {
+  tipo: TipoEgreso;
+  /** Obligatorio salvo defunción (no aplica). Sugerido: `ambulanciaSugerida(cie10)`. */
+  medio?: MedioEgreso;
+  /** Con ambulancia: si ya está, se pidió o no se ha pedido (estas dos no egresan: alta demorada). */
+  ambulancia?: "disponible" | "solicitada" | "no_solicitada";
+  /** Qué pasa con los pendientes abiertos (un toque); sin respuesta quedan abiertos. */
+  pendientes?: "resueltos" | "no_aplican" | "uno_por_uno";
+  /** Con "uno_por_uno". */
+  decisiones?: { pendienteId: string; decision: DecisionPendiente }[];
+}
+
+/**
+ * Egreso (alta, defunción, traslado, alta voluntaria) con medio y decisión sobre los pendientes;
+ * nunca bloquea. Con ambulancia que aún no está: NO egresa, queda "alta demorada · Sin
+ * ambulancia" (y el pendiente "Solicitar ambulancia" si no se ha pedido). Repetir no hace nada.
+ */
 export async function egresar(
   cliente: ClienteSupabase,
   estanciaId: string,
-  tipo: TipoEgreso,
-): Promise<Estancia> {
-  return llamar(cliente, "fn_egresar", { p_estancia: estanciaId, p_tipo: tipo });
+  d: DatosEgreso,
+): Promise<{
+  egresado: boolean;
+  repetido: boolean;
+  estado: EstadoEstancia;
+  pendientesCerrados: number;
+}> {
+  const r = (await llamar(
+    cliente,
+    "fn_egresar_censo",
+    sinVacios({
+      p_estancia: estanciaId,
+      p_tipo: d.tipo,
+      p_medio: d.medio,
+      p_ambulancia: d.ambulancia,
+      p_pendientes: d.pendientes,
+      p_decisiones: d.decisiones?.map((x) => ({
+        pendiente_id: x.pendienteId,
+        decision: x.decision,
+      })),
+    }),
+  )) as unknown as {
+    egresado: boolean;
+    repetido: boolean;
+    estado: EstadoEstancia;
+    pendientes_cerrados: number;
+  };
+  return {
+    egresado: r.egresado,
+    repetido: r.repetido,
+    estado: r.estado,
+    pendientesCerrados: r.pendientes_cerrados,
+  };
+}
+
+/** Cerrar un pendiente con decisión: hecho (encadena), ya no aplica, o se resuelve en consulta externa. */
+export async function decidirPendiente(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  decision: DecisionPendiente,
+  nota?: string,
+): Promise<{ pendiente: Pendiente; siguiente: Pendiente | null }> {
+  return (await llamar(
+    cliente,
+    "fn_decidir_pendiente",
+    sinVacios({ p_pendiente: pendienteId, p_decision: decision, p_nota: nota }),
+  )) as unknown as { pendiente: Pendiente; siguiente: Pendiente | null };
+}
+
+// ── Preparación prequirúrgica del día previo ───────────────────────────────────
+export type Preparacion = Fila<"cirugia_preparacion">;
+
+/** Solo el jefe: fecha de la cirugía programada (mientras no exista la programación del equipo B). */
+export async function prepararCirugia(
+  cliente: ClienteSupabase,
+  cirugiaId: string,
+  fecha: string,
+): Promise<Preparacion> {
+  return llamar(cliente, "fn_preparar_cirugia", { p_cirugia: cirugiaId, p_fecha: fecha });
+}
+
+/** Marcar o desmarcar ayuno, indicaciones, suspender anticoagulante (si lo toma) o antibiótico. */
+export async function marcarPreparacion(
+  cliente: ClienteSupabase,
+  cirugiaId: string,
+  tarea: TareaPreparacion,
+  hecho = true,
+): Promise<Preparacion> {
+  return llamar(cliente, "fn_marcar_preparacion", {
+    p_cirugia: cirugiaId,
+    p_tarea: tarea,
+    p_hecho: hecho,
+  });
 }
 
 /** Cualquiera hasta el siguiente corte de las 07:00; después solo el jefe y con motivo. */

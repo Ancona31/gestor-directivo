@@ -9,6 +9,12 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import {
   alertaTiempoEnEstado,
   alertasLaboratorio,
+  ambulanciaSugerida,
+  avisosProgramacion,
+  diagnosticoHbControl,
+  textoSuplencia,
+  type EntregaDeGuardiaCrudo,
+  type HoyEnElPisoCrudo,
   contadoresEncabezado,
   diasCamaPerdidos,
   estadoEfectivo,
@@ -51,6 +57,11 @@ export interface PacienteDelCenso extends FilaCenso {
   pendientesTexto: string[];
   /** A cargo de otro servicio sin la actualización de hoy. */
   faltaActualizacionHoy: boolean;
+  /** Lo que viaja a la programación: Hb < 10, valoraciones condicionadas con su condición. */
+  avisosProgramacion: string[];
+  ambulanciaSugerida: boolean;
+  /** "Operó Dr. X en suplencia de Dr. Y" o null. */
+  suplenciaTexto: string | null;
 }
 
 export interface CensoDelDia {
@@ -104,13 +115,24 @@ export function armarCenso(c: CensoCrudo, ahora: Date): CensoDelDia {
         operado ? (f.cirugia?.entrada_quirofano ?? null) : null,
       ),
       sugerirHbPosquirurgica: operado
-        ? sugerirHbPosquirurgica(f.cirugia?.sangrado_ml ?? null, fin, f.labs, config)
+        ? sugerirHbPosquirurgica(
+            {
+              sangradoMl: f.cirugia?.sangrado_ml ?? null,
+              mayor: f.cirugia?.mayor ?? diagnosticoHbControl(f.diagnostico.cie10, config),
+              fin,
+            },
+            f.labs,
+            config,
+          )
         : false,
       diasCamaPerdidos: diasCamaPerdidos(f.horas_alta_demorada),
       alertaRoja: f.paciente.alergias.length > 0 || f.anticoagulante,
       pendientesTexto: f.pendientes.map(textoPendiente),
       faltaActualizacionHoy:
         f.a_cargo_otro_servicio !== null && !f.a_cargo_otro_servicio.actualizado_hoy,
+      avisosProgramacion: avisosProgramacion(f.labs.hb?.valor ?? null, f.valoraciones, config),
+      ambulanciaSugerida: f.ambulancia_sugerida ?? ambulanciaSugerida(f.diagnostico.cie10, config),
+      suplenciaTexto: textoSuplencia(f.suplencia ?? null),
     };
   });
   const porEstancia = new Map(c.pacientes.map((f) => [f.estancia_id, f]));
@@ -141,13 +163,49 @@ export function armarCenso(c: CensoCrudo, ahora: Date): CensoDelDia {
         ...cx,
         sugerirHbPosquirurgica: fila
           ? sugerirHbPosquirurgica(
-              cx.sangrado_ml,
-              cx.salida_quirofano ?? cx.entrada_quirofano,
+              {
+                sangradoMl: cx.sangrado_ml,
+                mayor: cx.mayor ?? false,
+                fin: cx.salida_quirofano ?? cx.entrada_quirofano,
+              },
               fila.labs,
               config,
             )
           : false,
       };
     }),
+  };
+}
+
+// ── Hoy en el piso y entrega de guardia ────────────────────────────────────────
+/**
+ * Vista global del piso y de la guardia (07:00 a 07:00, Mérida) en una llamada, para residente,
+ * médico de guardia y jefe: graves, ingresos de la guardia, cirugías de hoy, pendientes por tipo,
+ * salidas, preparación para mañana y ocupación. Respeta la RLS.
+ */
+export async function leerHoyEnElPiso(cliente: ClienteSupabase): Promise<HoyEnElPisoCrudo> {
+  const { data, error } = await cliente.schema("app").rpc("hoy_en_el_piso");
+  if (error) throw errorCenso(error);
+  return data as unknown as HoyEnElPisoCrudo;
+}
+
+/**
+ * Entrega de guardia en su orden fijo (ingresos, posoperados, amanecieron en alta, prealtas,
+ * egresos detenidos y traslados), cada paciente con lo que se presenta y su suplencia.
+ */
+export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
+  EntregaDeGuardiaCrudo & {
+    secciones: (EntregaDeGuardiaCrudo["secciones"][number] & { suplencias: (string | null)[] })[];
+  }
+> {
+  const { data, error } = await cliente.schema("app").rpc("entrega_de_guardia");
+  if (error) throw errorCenso(error);
+  const e = data as unknown as EntregaDeGuardiaCrudo;
+  return {
+    ...e,
+    secciones: e.secciones.map((s) => ({
+      ...s,
+      suplencias: s.pacientes.map((p) => textoSuplencia(p.suplencia ?? null)),
+    })),
   };
 }

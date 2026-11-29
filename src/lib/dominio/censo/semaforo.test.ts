@@ -54,23 +54,27 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
     expect(s.motivos[0].texto).toBe("Plaquetas menores de 150,000");
   });
 
-  it("rojo: grave, TCE, derrame, glucosa > 200, no apto; nunca verde", () => {
+  it("rojo SOLO: grave, glucosa > 200, TSH > 10, no apto; TCE y derrame en amarillo", () => {
     const s = semaforoPrequirurgico({
       ...completo,
       grave: true,
       graveMotivo: " Choque ",
       impedimentos: ["tce_sin_resolver", "derrame_pleural"],
-      labs: { ...completo.labs, glucosa: { valor: 201 } },
+      labs: { ...completo.labs, glucosa: { valor: 201 }, tsh: { valor: 10.1 } },
       valoraciones: { vpo: "no_apto", vpa: "condicionada" },
     });
     expect(s.color).toBe("rojo");
-    expect(s.motivos.map((m) => m.clave)).toEqual([
-      "grave",
-      "tce_sin_resolver",
-      "derrame_pleural",
-      "glucosa_alta",
-      "vpo_no_apto",
+    expect(s.motivos.map((m) => [m.clave, m.nivel])).toEqual([
+      ["grave", "rojo"],
+      ["glucosa_alta", "rojo"],
+      ["tsh_critica", "rojo"],
+      ["vpo_no_apto", "rojo"],
+      ["tce_sin_resolver", "amarillo"],
+      ["derrame_pleural", "amarillo"],
     ]);
+    expect(semaforoPrequirurgico({ ...completo, impedimentos: ["tce_sin_resolver"] }).color).toBe(
+      "amarillo",
+    );
     expect(s.motivos[0].texto).toBe("Grave: Choque");
     expect(claves({ labs: { ...completo.labs, glucosa: { valor: 200 } } })).toEqual([]);
   });
@@ -79,6 +83,21 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
     const s = semaforoPrequirurgico({ ...completo, grave: true, labs: {} });
     expect(s.color).toBe("rojo");
     expect(s.motivos.map((m) => m.nivel)).toEqual(["rojo", "amarillo", "amarillo", "amarillo"]);
+  });
+
+  it("TSH: 4.5 normal, 4.6–10 elevada, < 0.4 baja (amarillo); > 10 rojo (mismos casos que 044)", () => {
+    const tsh = (valor: number) => claves({ labs: { ...completo.labs, tsh: { valor } } });
+    expect(tsh(4.5)).toEqual([]);
+    expect(tsh(4.6)).toEqual(["tsh_elevada"]);
+    expect(tsh(10)).toEqual(["tsh_elevada"]);
+    expect(tsh(10.1)).toEqual(["tsh_critica"]);
+    expect(tsh(0.3)).toEqual(["tsh_baja"]);
+    expect(
+      semaforoPrequirurgico({ ...completo, labs: { ...completo.labs, tsh: { valor: 12 } } }).color,
+    ).toBe("rojo");
+    expect(
+      semaforoPrequirurgico({ ...completo, labs: { ...completo.labs, hb: { valor: 9.5 } } }).color,
+    ).toBe("amarillo");
   });
 
   it("diabético sin glucosa y tiroideo sin TSH: amarillo", () => {
@@ -132,9 +151,9 @@ describe("configuración", () => {
   });
 
   it("ignora claves desconocidas y tipos equivocados", () => {
-    const cfg = normalizarConfig({ x: 1, cama_unica: "no", vias_sin_protocolo: ["posquirurgico"] });
+    const cfg = normalizarConfig({ x: 1, cama_unica: "no", hb_control_cie10: ["S72"] });
     expect(cfg).not.toHaveProperty("x");
     expect(cfg.cama_unica).toBe(true);
-    expect(cfg.vias_sin_protocolo).toEqual(["posquirurgico"]);
+    expect(cfg.hb_control_cie10).toEqual(["S72"]);
   });
 });
