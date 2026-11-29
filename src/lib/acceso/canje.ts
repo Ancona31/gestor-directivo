@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { rutaDeAcceso } from "./rutas-acceso";
 
 /**
  * Reglas puras del canje del enlace secreto (AUDITORIA §5.2). Sin red ni secretos: las
@@ -32,22 +33,7 @@ export const RUTAS_PERSONAL = [
   "/mi-acceso",
 ] as const;
 
-/** Pantalla de desbloqueo (dispositivo bloqueado por inactividad o computadora del piso). */
-export const RUTA_DESBLOQUEAR = "/desbloquear";
-
-/** Mi PIN, mis dispositivos y "Bloquear ahora" (dispositivo personal desbloqueado). */
-export const RUTA_MI_ACCESO = "/mi-acceso";
-
-/** Registro de la huella, cara o PIN de un dispositivo personal recién dado de alta. */
-export const RUTA_PROTEGER = "/proteger";
-
-/** Pantallas que un dispositivo bloqueado o sin proteger todavía puede abrir. */
-export function rutaDeAcceso(ruta: string): boolean {
-  return [RUTA_DESBLOQUEAR, RUTA_PROTEGER].some(
-    (base) => ruta === base || ruta.startsWith(`${base}/`),
-  );
-}
-
+export { RUTA_DESBLOQUEAR, RUTA_MI_ACCESO, RUTA_PROTEGER, rutaDeAcceso } from "./rutas-acceso";
 /** Destino seguro tras desbloquear: solo rutas del personal, nunca otro origen. */
 export function destinoTrasDesbloquear(siguiente: string | null | undefined): string {
   if (!siguiente || !siguiente.startsWith("/") || siguiente.startsWith("//")) return "/inicio";

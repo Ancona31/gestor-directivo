@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Alerta, Boton } from "@/componentes/ui";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
-import { RUTA_DESBLOQUEAR, rutaDeAcceso } from "@/lib/acceso/canje";
+import { RUTA_DESBLOQUEAR, rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
 import {
   bloquearAhora,
   cerrarMiDispositivo,
