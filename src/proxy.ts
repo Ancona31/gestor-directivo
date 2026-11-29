@@ -8,7 +8,7 @@ import {
   RUTA_SIN_ACCESO,
   rutaDeAcceso,
 } from "@/lib/acceso/canje";
-import { clienteConCookies } from "@/lib/datos/cookies";
+import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
 import { estadoCuenta, estadoDispositivo, jefeVigente, pasoDeCuenta } from "@/lib/datos/sesion";
 
 /**
@@ -19,6 +19,13 @@ import { estadoCuenta, estadoDispositivo, jefeVigente, pasoDeCuenta } from "@/li
  * ninguna, a la página genérica "pide el enlace a tu jefe de servicio". Las pantallas de la
  * jefatura exigen la cuenta del jefe; sin ella, a la entrada con correo y contraseña. Es una
  * comprobación optimista: las páginas vuelven a validar y la RLS es la barrera real.
+ *
+ * Cookies de sesión (carrera al reabrir el enlace): el navegador aplica cualquier Set-Cookie que
+ * le llegue, aunque venga de una precarga que salió ANTES de reabrir el enlace. Por eso el proxy
+ * nunca borra la sesión y solo devuelve las cookies renovadas cuando la base confirma, en esta
+ * misma petición, que esa sesión sigue siendo usable (dispositivo vigente o bloqueado, o cuenta
+ * del jefe). Una petición tardía con la sesión anterior (ya cerrada por el canje) se responde sin
+ * tocar cookies, así no puede pisar la sesión nueva. Ver docs/estado/reportes/f1-arreglo-acceso.md.
  */
 export async function proxy(request: NextRequest) {
   let respuesta = NextResponse.next({ request });
@@ -30,22 +37,34 @@ export async function proxy(request: NextRequest) {
     return esRutaPersonal(ruta) ? redirigir(request, RUTA_SIN_ACCESO) : respuesta;
   }
 
+  // Lo que Supabase quiere escribir se guarda aparte y solo sale con `conSesion` (ver arriba).
+  // La petición sí ve la sesión renovada, para que las páginas la lean vigente.
+  let pendientes: { cookies: CookieAEscribir[]; cabeceras: Record<string, string> } | null = null;
   const cliente = clienteConCookies(
     {
       leer: () => request.cookies.getAll(),
       escribir: (cookies, cabeceras) => {
         for (const { name, value } of cookies) request.cookies.set(name, value);
         respuesta = NextResponse.next({ request });
-        for (const { name, value, options } of cookies) respuesta.cookies.set(name, value, options);
-        for (const [nombre, valor] of Object.entries(cabeceras))
-          respuesta.headers.set(nombre, valor);
+        pendientes = { cookies, cabeceras };
       },
     },
     request.headers,
   );
 
-  const conCookies = (fuera: NextResponse) => {
-    for (const cookie of respuesta.cookies.getAll()) fuera.cookies.set(cookie);
+  /** La sesión de esta petición sigue siendo la del navegador: se devuelven sus cookies. */
+  const conSesion = (fuera: NextResponse) => {
+    if (pendientes) {
+      for (const { name, value, options } of pendientes.cookies)
+        fuera.cookies.set(name, value, options);
+      for (const [nombre, valor] of Object.entries(pendientes.cabeceras))
+        fuera.headers.set(nombre, valor);
+    }
+    return fuera;
+  };
+  /** Sesión ya no usable (cerrada, reemplazada, inexistente): no se toca ninguna cookie. */
+  const sinTocarSesion = (fuera: NextResponse) => {
+    fuera.headers.set("Cache-Control", "private, no-store");
     return fuera;
   };
 
@@ -53,36 +72,45 @@ export async function proxy(request: NextRequest) {
     // Sin cuenta de jefe: a la entrada, sin cerrar la sesión del dispositivo que hubiera. Una
     // cuenta que entró con contraseña pero aún no pasa su huella o cara: a su segundo factor.
     const jefe = await jefeVigente(cliente).catch(() => null);
-    if (jefe) return respuesta;
+    if (jefe) return conSesion(respuesta);
     const cuenta = await estadoCuenta(cliente).catch(() => null);
     const paso = cuenta ? pasoDeCuenta(cuenta) : null;
-    return conCookies(
-      redirigir(request, `${paso ?? RUTA_ENTRAR_JEFE}?siguiente=${encodeURIComponent(ruta)}`),
+    const fuera = redirigir(
+      request,
+      `${paso ?? RUTA_ENTRAR_JEFE}?siguiente=${encodeURIComponent(ruta)}`,
     );
+    // Una cuenta con contraseña (aún sin segundo factor) sí conserva su sesión renovada.
+    return cuenta ? conSesion(fuera) : sinTocarSesion(fuera);
   }
 
   if (!esRutaPersonal(ruta)) {
-    // Solo refresca (si hay sesión) para que los Server Components la lean vigente.
-    await cliente.auth.getClaims();
-    return respuesta;
+    // Solo refresca (si hay sesión) para que los Server Components la lean vigente. Las cuentas
+    // con contraseña guardan lo renovado; un dispositivo (sesión anónima) lo renovará en su
+    // siguiente pantalla del personal, donde se comprueba que siga vigente.
+    const { data } = await cliente.auth.getClaims().catch(() => ({ data: null }));
+    return data?.claims && !data.claims.is_anonymous
+      ? conSesion(respuesta)
+      : sinTocarSesion(respuesta);
   }
 
   // Estado del dispositivo (0080–0081); marca actividad si está vigente.
   const dispositivo = await estadoDispositivo(cliente).catch(() => null);
   if (!dispositivo) {
     // El jefe con su cuenta también usa las pantallas del personal (censo).
-    if (!rutaDeAcceso(ruta) && (await jefeVigente(cliente).catch(() => null))) return respuesta;
+    if (!rutaDeAcceso(ruta) && (await jefeVigente(cliente).catch(() => null)))
+      return conSesion(respuesta);
   }
   if (!dispositivo || dispositivo.estado === "cerrada") {
-    // Revocada, vencida o inexistente: se limpian las cookies locales para no reintentar con ellas.
-    await cliente.auth.signOut({ scope: "local" }).catch(() => undefined);
-    return conCookies(redirigir(request, RUTA_SIN_ACCESO));
+    // Revocada, vencida, reemplazada al reabrir el enlace o inexistente. NO se borran las cookies:
+    // si esta petición es una precarga tardía con la sesión anterior, borrarlas (o reescribirlas)
+    // pisaría la sesión nueva que el navegador ya tiene. Las cookies viejas no sirven de nada.
+    return sinTocarSesion(redirigir(request, RUTA_SIN_ACCESO));
   }
   const conNombre = dispositivo.ambito === "personal" || dispositivo.ambito === "quirofano";
   if (conNombre && dispositivo.estado === "bloqueada") {
     // Bloqueado de verdad en la base: solo la pantalla de desbloqueo.
-    if (ruta === RUTA_DESBLOQUEAR) return respuesta;
-    return conCookies(
+    if (ruta === RUTA_DESBLOQUEAR) return conSesion(respuesta);
+    return conSesion(
       redirigir(request, `${RUTA_DESBLOQUEAR}?siguiente=${encodeURIComponent(ruta)}`),
     );
   }
@@ -93,9 +121,9 @@ export async function proxy(request: NextRequest) {
     ruta !== RUTA_PROTEGER
   ) {
     // Dispositivo personal recién dado de alta: primero su huella, cara o PIN.
-    return conCookies(redirigir(request, RUTA_PROTEGER));
+    return conSesion(redirigir(request, RUTA_PROTEGER));
   }
-  return respuesta;
+  return conSesion(respuesta);
 }
 
 /**

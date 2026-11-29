@@ -124,6 +124,57 @@ test("volver a abrir el enlace en el mismo dispositivo reemplaza la sesión", as
   expect(sesiones[1].personal_declarado_id).toBe(sesiones[0].personal_declarado_id);
 });
 
+test("una precarga tardía con la sesión anterior no pisa la sesión nueva al reabrir el enlace", async ({
+  page,
+  context,
+}) => {
+  // Reproduce la carrera de forma determinista: una precarga de "Hoy en el piso" sale con la
+  // sesión A, el enlace se reabre (sesión B, A queda cerrada) y la respuesta de la precarga
+  // llega DESPUÉS. Antes del arreglo esa respuesta borraba las cookies y la siguiente página caía
+  // en /sin-acceso.
+  const { servicioId, residente } = await sembrarServicio();
+  const token = await crearEnlacePersona(servicioId, residente);
+  await page.goto(`/e/${token}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  const cookiesA = (await context.cookies())
+    .filter((c) => /^sb-.+-auth-token/.test(c.name))
+    .map((c) => `${c.name}=${c.value}`)
+    .join("; ");
+  expect(cookiesA).not.toBe("");
+
+  // La precarga "en vuelo": se retiene hasta que el enlace ya se reabrió.
+  let soltar!: () => void;
+  const retenida = new Promise<void>((r) => (soltar = r));
+  await page.route("**/censo?precarga-tardia=1", async (route) => {
+    await retenida;
+    // Sale al servidor con las cookies que llevaba al salir (sesión A), como la precarga real.
+    const respuesta = await route.fetch({
+      headers: { ...route.request().headers(), cookie: cookiesA },
+    });
+    await route.fulfill({ response: respuesta });
+  });
+  const precarga = page.evaluate(() =>
+    fetch("/censo?precarga-tardia=1", {
+      headers: { RSC: "1", "Next-Router-Prefetch": "1" },
+      redirect: "manual",
+    }).then((r) => r.status),
+  );
+
+  // Reabre el enlace en el mismo navegador (fetch del documento vivo: así la precarga retenida
+  // sigue perteneciendo a una página abierta y su respuesta se aplica).
+  await page.evaluate((t) => fetch(`/e/${t}`, { redirect: "manual" }).then((r) => r.status), token);
+  await expect.poll(async () => (await sesionesDe(servicioId)).length).toBe(2);
+  soltar();
+  await precarga;
+
+  await page.goto("/hoy");
+  await expect(page).toHaveURL(/\/hoy$/);
+  await expect(page.getByText(residente).first()).toBeVisible();
+  const sesiones = await sesionesDe(servicioId);
+  expect(sesiones[0].revocada_en).not.toBeNull();
+  expect(sesiones[1].revocada_en).toBeNull();
+});
+
 test("regenerar el enlace de una persona saca solo sus dispositivos", async ({ page, browser }) => {
   const { servicioId, residente, medico } = await sembrarServicio();
   await page.goto(`/e/${await crearEnlacePersona(servicioId, residente)}`);
