@@ -4,8 +4,10 @@ import { Avatar, FilaLista, Lista, Pantalla } from "@/componentes/ui";
 import { iniciales, periodo } from "@/lib/dominio/plantilla";
 import { describirTurnos, leerConfigTurnos } from "@/lib/dominio/turnos";
 import { CargandoPantalla, MarcoJefatura } from "./_componentes/MarcoJefatura";
+import { AvisosJefatura } from "./_componentes/AvisosJefatura";
 import { Salir } from "./_componentes/Salir";
 import {
+  leerAvisos,
   leerConfiguracion,
   leerDispositivos,
   leerOcupacion,
@@ -45,16 +47,25 @@ function Cifra({
 }
 
 async function Inicio() {
-  const [{ jefe, servicio }, { personas, hoy }, rol, config, dispositivos, ocupacion, turnos] =
-    await Promise.all([
-      leerServicio(),
-      leerPlantilla(),
-      leerRol(),
-      leerConfiguracion(),
-      leerDispositivos(),
-      leerOcupacion(),
-      leerTurnosDeHoy(),
-    ]);
+  const [
+    { jefe, servicio },
+    { personas, hoy },
+    rol,
+    config,
+    dispositivos,
+    ocupacion,
+    turnos,
+    avisos,
+  ] = await Promise.all([
+    leerServicio(),
+    leerPlantilla(),
+    leerRol(),
+    leerConfiguracion(),
+    leerDispositivos(),
+    leerOcupacion(),
+    leerTurnosDeHoy(),
+    leerAvisos(),
+  ]);
   const activos = personas.filter((p) => p.activo && p.tipo !== "jefe");
   const ausentes = activos.filter((p) => p.ausenteHoy);
   const enRol = rol.filter((r) => r.ordenRol !== null);
@@ -89,6 +100,8 @@ async function Inicio() {
             tono={ausentes.length ? "text-naranja-texto" : "text-texto"}
           />
         </div>
+
+        <AvisosJefatura avisos={avisos} />
 
         <Lista titulo="Hoy">
           <FilaLista

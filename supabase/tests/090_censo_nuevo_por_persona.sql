@@ -144,6 +144,89 @@ begin
   assert (select count(*) from public.pendientes_vistos) = 0;
 end $$;
 
+-- ── Con el acceso de 0080–0083 ────────────────────────────────────────────────
+-- Computadora compartida del piso: el visto es de quien la desbloqueó con su PIN, no del
+-- dispositivo. Teléfono propio bloqueado: no marca. Jefe suplente: marca a su nombre, y
+-- terminada la suplencia ya no.
+reset role;
+insert into auth.users (id, is_anonymous) values
+  ('00000000-0000-0000-0000-0000000090d5', true), ('00000000-0000-0000-0000-0000000090d6', true),
+  ('00000000-0000-0000-0000-0000000090f2', false);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
+  ('00000000-0000-0000-0000-0000000090c5', '00000000-0000-0000-0000-0000000090a1',
+   '00000000-0000-0000-0000-0000000090b1', 'residente', 'Residente Prueba 90 Cinco', 'R2'),
+  ('00000000-0000-0000-0000-0000000090c6', '00000000-0000-0000-0000-0000000090a1',
+   '00000000-0000-0000-0000-0000000090b1', 'residente', 'Residente Prueba 90 Seis', 'R1');
+insert into privado.pines (personal_id, hash, actualizado_en) values
+  ('00000000-0000-0000-0000-0000000090c5', crypt('1234', gen_salt('bf', 4)), now()),
+  ('00000000-0000-0000-0000-0000000090c6', crypt('5678', gen_salt('bf', 4)), now());
+update public.personal set auth_user_id = '00000000-0000-0000-0000-0000000090f2'
+ where id = '00000000-0000-0000-0000-0000000090e1';
+insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta) values
+  ('00000000-0000-0000-0000-0000000090a1', '00000000-0000-0000-0000-0000000090b1',
+   '00000000-0000-0000-0000-0000000090e1', app.fecha_merida(now()), app.fecha_merida(now()));
+create temp table tok2 as
+  select app.crear_enlace_piso('00000000-0000-0000-0000-0000000090b1') as piso,
+         app.crear_enlace_persona('00000000-0000-0000-0000-0000000090c5') as cinco;
+select (app.canjear_enlace((select piso from tok2), '00000000-0000-0000-0000-0000000090d5', 'Piso', null)).id;
+select (app.canjear_enlace((select cinco from tok2), '00000000-0000-0000-0000-0000000090d6', 'Teléfono', null)).id;
+set local role authenticated;
+
+-- La computadora del piso.
+select pg_temp.como('00000000-0000-0000-0000-0000000090d5');
+do $$
+begin
+  assert pg_temp.error_de(format('select app.fn_marcar_pendientes_vistos(%L)', pg_temp.k('e')))
+    like '42501:%', 'sin desbloquear no marca';
+  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000090c5', '1234') = 'ok';
+  assert pg_temp.nuevo_en_fila(pg_temp.k('p')), 'nuevo para Cinco';
+  assert app.fn_marcar_pendientes_vistos(pg_temp.k('e')) = 1;
+  assert (select array_agg(personal_id) from public.pendientes_vistos)
+       = array['00000000-0000-0000-0000-0000000090c5'::uuid], 'el visto es de la persona que desbloqueó';
+  perform app.fn_bloquear_ahora();  -- "Terminar"
+  assert pg_temp.error_de(format('select app.fn_marcar_pendientes_vistos(%L)', pg_temp.k('e')))
+    like '42501:%', 'terminada no marca';
+  assert (select count(*) from public.pendientes_vistos) = 0, 'terminada no lee';
+  -- Otra persona en la MISMA computadora: para ella sigue nuevo.
+  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000090c6', '5678') = 'ok';
+  assert pg_temp.nuevo_en_fila(pg_temp.k('p')), 'por persona, no por dispositivo';
+  assert pg_temp.nuevos_en_hoy() = 1;
+  perform app.fn_bloquear_ahora();
+end $$;
+
+-- El teléfono propio de Cinco: ya lo vio en la computadora del piso. Bloqueado, no marca.
+select pg_temp.como('00000000-0000-0000-0000-0000000090d6');
+do $$
+begin
+  assert pg_temp.nuevo_en_fila(pg_temp.k('p')) = false, 'el visto sigue a la persona';
+  perform app.fn_bloquear_ahora();
+  assert pg_temp.error_de(format('select app.fn_marcar_pendientes_vistos(%L)', pg_temp.k('e')))
+    like '42501:%', 'bloqueado no marca';
+  assert (select count(*) from public.pendientes_vistos) = 0, 'bloqueado no lee';
+end $$;
+
+-- El jefe suplente (médico de base con cuenta, en su periodo): marca a su propio nombre.
+select pg_temp.como('00000000-0000-0000-0000-0000000090f2');
+do $$
+begin
+  assert (app.jefe()).id = '00000000-0000-0000-0000-0000000090e1', 'suplente vigente';
+  assert pg_temp.nuevo_en_fila(pg_temp.k('p')), 'nuevo para el suplente';
+  assert app.fn_marcar_pendientes_vistos(pg_temp.k('e')) = 1;
+  assert pg_temp.nuevo_en_fila(pg_temp.k('p')) = false;
+  assert (select array_agg(personal_id) from public.pendientes_vistos)
+       = array['00000000-0000-0000-0000-0000000090e1'::uuid], 'a nombre del suplente';
+end $$;
+reset role;
+update public.suplencias_jefatura set desde = app.fecha_merida(now()) - 3, hasta = app.fecha_merida(now()) - 1
+ where personal_id = '00000000-0000-0000-0000-0000000090e1';
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000090f2');
+do $$
+begin
+  assert pg_temp.error_de(format('select app.fn_marcar_pendientes_vistos(%L)', pg_temp.k('e')))
+    like '42501:%', 'terminada la suplencia no marca';
+end $$;
+
 -- Sin sesión: no pasa.
 select pg_temp.como(null);
 do $$

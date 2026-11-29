@@ -9,12 +9,17 @@ import {
   RUTA_ENTRAR_JEFE,
 } from "@/lib/acceso/canje";
 import { clienteServidor } from "@/lib/datos/servidor";
-import { jefeVigente, sesionVigente } from "@/lib/datos/sesion";
+import { estadoCuenta, pasoDeCuenta, sesionVigente } from "@/lib/datos/sesion";
 import {
   claveDeIntento,
   registrarIntento,
   revocarSesion,
 } from "@/lib/servidor/privilegiado/acceso";
+import {
+  crearInstalacionCuenta,
+  instalacionVigente,
+  instalarCuenta,
+} from "@/lib/servidor/privilegiado/credenciales";
 
 /**
  * Acciones del servidor de la jefatura que necesitan la clave de servicio (freno de intentos y
@@ -57,15 +62,18 @@ export async function entrarComoJefe(
   const { error } = await cliente.auth.signInWithPassword({ email: correo, password: contrasena });
   if (error) return { error: ERROR_GENERICO, correo };
 
-  const jefe = await jefeVigente(cliente).catch(() => null);
-  if (!jefe) {
-    // Cuenta válida pero no es jefe activo de ningún servicio: misma respuesta.
+  const cuenta = await estadoCuenta(cliente).catch(() => null);
+  if (!cuenta || (!cuenta.titular && !cuenta.suplenciaVigente)) {
+    // Cuenta válida pero no es jefe activo (ni suplente en su periodo): misma respuesta.
     await cliente.auth.signOut({ scope: "local" }).catch(() => undefined);
     return { error: ERROR_GENERICO, correo };
   }
   if (anterior) await revocarSesion(anterior.id).catch(() => undefined);
 
-  redirect(destinoTrasEntrar(siguiente));
+  // Segundo factor (0082): registrar su huella o cara la primera vez; confirmarla las demás.
+  const paso = pasoDeCuenta(cuenta);
+  const destino = destinoTrasEntrar(siguiente);
+  redirect(paso ? `${paso}?siguiente=${encodeURIComponent(destino)}` : destino);
 }
 
 /** Cierra la sesión del jefe en este navegador. */
@@ -73,4 +81,78 @@ export async function salirJefe(): Promise<void> {
   const cliente = await clienteServidor();
   await cliente.auth.signOut({ scope: "local" }).catch(() => undefined);
   redirect(RUTA_ENTRAR_JEFE);
+}
+
+export interface EstadoInstalacion {
+  error: string | null;
+}
+
+/**
+ * Enlace de instalación (o restablecimiento) de una cuenta (0082): consume el enlace, crea la
+ * cuenta (o cambia su contraseña), entra y manda a registrar o confirmar su huella o cara.
+ */
+export async function instalarCuentaJefatura(
+  _previo: EstadoInstalacion,
+  datos: FormData,
+): Promise<EstadoInstalacion> {
+  const token = String(datos.get("token") ?? "");
+  const correo = String(datos.get("correo") ?? "").trim() || null;
+  const contrasena = String(datos.get("contrasena") ?? "");
+  const otraVez = String(datos.get("otra_vez") ?? "");
+  if (contrasena.length < 10) return { error: "La contraseña debe tener al menos 10 caracteres." };
+  if (contrasena !== otraVez) return { error: "Las dos contraseñas no coinciden." };
+
+  const ip = ipDeCabeceras(await headers());
+  const permitido = await registrarIntento(claveDeIntento("instalar_cuenta", ip), 8, 15 * 60).catch(
+    () => false,
+  );
+  if (!permitido) return { error: "Demasiados intentos. Espera unos minutos." };
+
+  const vigente = await instalacionVigente(token).catch(() => null);
+  if (!vigente) return { error: "Este enlace ya no sirve. Pide uno nuevo." };
+  if (!vigente.restablecer && !correo) return { error: "Escribe tu correo." };
+
+  let cuenta: Awaited<ReturnType<typeof instalarCuenta>>;
+  try {
+    cuenta = await instalarCuenta(token, correo, contrasena);
+  } catch {
+    return { error: "No se pudo crear la cuenta. Revisa el correo (quizá ya está en uso)." };
+  }
+  if (!cuenta?.correo) return { error: "Este enlace ya no sirve. Pide uno nuevo." };
+
+  const cliente = await clienteServidor();
+  const { error } = await cliente.auth.signInWithPassword({
+    email: cuenta.correo,
+    password: contrasena,
+  });
+  if (error) redirect(RUTA_ENTRAR_JEFE);
+  const estado = await estadoCuenta(cliente).catch(() => null);
+  const paso = estado ? pasoDeCuenta(estado) : null;
+  redirect(paso ?? "/jefatura");
+}
+
+export type ResultadoEnlaceCuenta = { ok: true; enlace: string } | { ok: false; error: string };
+
+/** El jefe TITULAR crea el enlace de instalación de la cuenta de su suplente (médico de base). */
+export async function crearInstalacionSuplente(personaId: string): Promise<ResultadoEnlaceCuenta> {
+  const cliente = await clienteServidor();
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_puede_instalar_suplente", { persona: personaId });
+  if (error || data !== true)
+    return { ok: false, error: "Solo el jefe titular crea la cuenta de su suplente." };
+  try {
+    const token = await crearInstalacionCuenta(personaId);
+    return { ok: true, enlace: await urlDelEnlaceDe(`/instalar/${token}`) };
+  } catch {
+    return { ok: false, error: "No se pudo crear el enlace. Vuelve a intentarlo." };
+  }
+}
+
+async function urlDelEnlaceDe(ruta: string): Promise<string> {
+  const cabeceras = await headers();
+  const host = cabeceras.get("x-forwarded-host") ?? cabeceras.get("host") ?? "localhost";
+  const local = /^(localhost|127\.)/.test(host);
+  const protocolo = cabeceras.get("x-forwarded-proto") ?? (local ? "http" : "https");
+  return `${protocolo}://${host}${ruta}`;
 }

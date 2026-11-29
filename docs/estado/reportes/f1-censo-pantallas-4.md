@@ -19,3 +19,13 @@ Rama `f1-censo-pantallas-4` (desde `foundation`). Manda `docs/decisiones/2026-11
 ## Verificación
 
 `lint`, `tipos`, `pruebas` (441), `build`, `BASE_REF=foundation npm run verificar`, `BD_LOCAL=f1_censo_ui npm run bd:todo` ×2 (incluye `semilla_guardas.sh`) y `e2e --workers 1` (71 pasan, 5 omitidas), todo en verde. El e2e del pendiente del jefe revisa ahora `pendientes_vistos` (y que `visto_en` queda nulo y el jefe no lo ve nuevo). El de ocupación pide naranja, y el de laboratorios guarda una hora dada.
+
+## Integración con `f1-acceso` (0080–0083)
+
+- Hice merge de `foundation`. En `999_guardas_globales.sql` quedan todas las listas: las de acceso (`eventos_acceso`, …) y las de este lote. Regeneré `src/tipos/bd.ts` con el CLI desde la base con 0001–0090; el cambio frente a `foundation` es solo de adiciones (`pendiente_nuevo`, `pendientes_vistos`).
+- Todo sale de `app.sesion()`, que solo devuelve sesiones vigentes, así que 0090 no necesitó cambios. `app.personal_actual()` = `personal_declarado()` (en la computadora del piso, quien la desbloqueó con su PIN) o `app.jefe()` (titular o suplente en su periodo).
+- Pruebas nuevas en `090`:
+  - Computadora del piso: sin desbloquear no marca. El visto queda a nombre de quien desbloqueó. Al terminar no marca ni lee. Otra persona en la misma computadora lo sigue viendo nuevo.
+  - El teléfono propio de esa persona ya no lo ve nuevo, porque el visto sigue a la persona y no al dispositivo. Bloqueado, no marca ni lee.
+  - Jefe suplente: lo ve nuevo, marca a su nombre y, terminada la suplencia, ya no marca (42501).
+- Verificación repetida tras el merge: lint, tipos, pruebas (449), `BASE_REF=foundation` verificar, bd:todo ×2, semilla (local y Supabase propio), build y e2e con un worker (77 pasan, 5 omitidas).

@@ -147,6 +147,12 @@ const trazos = {
     </>
   ),
   escudo: <path d="M12 3.2 5 6v5.5c0 4.4 3 8 7 9.3 4-1.3 7-4.9 7-9.3V6Z" />,
+  candado: (
+    <>
+      <rect x="5.5" y="10.5" width="13" height="9.5" rx="2.2" />
+      <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+    </>
+  ),
   telefono: (
     <>
       <rect x="6.5" y="2.8" width="11" height="18.4" rx="2.6" />
