@@ -1,5 +1,5 @@
 # Supabase local (CLI 3.4.0). Referencia: https://supabase.com/docs/guides/local-development/cli/config
-# Solo lo necesario para F0: base, API (PostgREST) y Auth con sesiones anónimas.
+# Solo lo necesario para F0: base, API (PostgREST), Auth con sesiones anónimas y Storage.
 project_id = "gestor-directivo"
 
 [api]
@@ -50,8 +50,12 @@ enabled = false
 [studio]
 enabled = false
 
+# Storage (F0-14): buckets privados evidencia, snapshots, temporal y respaldos; los crea la
+# migración 0018 (app.configurar_almacenamiento) con sus políticas. Encendido para que el
+# esquema storage exista antes de las migraciones y la E2E de archivos tenga servicio real.
 [storage]
-enabled = false
+enabled = true
+file_size_limit = "50MiB"
 
 [local_smtp]
 enabled = false

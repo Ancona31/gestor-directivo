@@ -1,29 +1,16 @@
 import { createHmac } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/tipos/bd";
-import { entornoPublicoSupabase } from "@/lib/datos/entorno";
+import { claveSecreta, clientePrivilegiado } from "./cliente";
 
 /**
- * ÚNICO lugar con la clave secreta de Supabase (AUDITORIA §5.2). Salta toda la RLS: aquí
- * solo se llaman las funciones app.* del acceso sin login, que validan por su cuenta.
+ * Acceso sin login con la clave secreta de Supabase (AUDITORIA §5.2; el cliente está en
+ * ./cliente). Salta toda la RLS: aquí solo se llaman las funciones app.* del acceso, que
+ * validan por su cuenta.
  * La regla de ESLint de `privilegiado/` impide importarlo fuera de las rutas permitidas.
  */
 
 export type Ambito = Database["public"]["Enums"]["ambito_acceso"];
 export type SesionCanjeada = Database["public"]["Tables"]["sesiones_dispositivo"]["Row"];
-
-function claveSecreta(): string {
-  const clave = process.env.SUPABASE_SECRET_KEY;
-  if (!clave) throw new Error("Falta SUPABASE_SECRET_KEY (ver .env.example).");
-  return clave;
-}
-
-function clientePrivilegiado() {
-  const { url } = entornoPublicoSupabase();
-  return createClient<Database>(url, claveSecreta(), {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-}
 
 /**
  * Clave del freno de intentos: HMAC de la IP con la clave secreta, para no guardar la IP en
