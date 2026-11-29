@@ -37,11 +37,17 @@ describe("embudo-flujo", () => {
     expect(p.texto).toBe("Pregunta 2 de 3");
     expect(p.textoFaltan).toBe("Faltan 1");
     expect(pasosRestantes(def, { conLado: false }, e)).toBe(2);
-    expect(posicionEnFlujo(def, { conLado: false }, iniciarFlujo("resumen")).texto).toBe("Revisión final");
+    expect(posicionEnFlujo(def, { conLado: false }, iniciarFlujo("resumen")).texto).toBe(
+      "Revisión final",
+    );
   });
 
   it("corregir desde el resumen pasa solo por lo que el cambio vuelve necesario", () => {
-    let e = irAlResumen(def, { conLado: false }, marcar(marcar(iniciarFlujo("a"), "a", "hecho"), "dx", "hecho"));
+    let e = irAlResumen(
+      def,
+      { conLado: false },
+      marcar(marcar(iniciarFlujo("a"), "a", "hecho"), "dx", "hecho"),
+    );
     expect(e.actual).toBe("resumen");
     e = editarDesdeResumen(def, { conLado: true }, e, "dx");
     expect(posicionEnFlujo(def, { conLado: true }, e).corrigiendo).toBe(true);

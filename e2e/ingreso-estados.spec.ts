@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { haySupabase, ipDePrueba, motivoSinSupabase, revocarSesion, sesionesDe } from "./apoyo/supabase";
+import {
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  revocarSesion,
+  sesionesDe,
+} from "./apoyo/supabase";
 import { entrarComoResidente, estanciaDe, nssFicticio, sembrarCensoIngreso } from "./apoyo/censo";
 
 /** Estados reales del embudo de ingreso: borrador, red, doble toque, sesión vencida, teclado. */
@@ -12,7 +18,8 @@ test.beforeEach(async ({ context }) => {
 const embudo = (page: Page) => page.getByRole("dialog");
 const actual = (page: Page) => embudo(page).locator("[data-paso]:not([data-saliente])");
 const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
-const opcion = (page: Page, n: string | RegExp) => actual(page).getByRole("button", { name: n }).first();
+const opcion = (page: Page, n: string | RegExp) =>
+  actual(page).getByRole("button", { name: n }).first();
 
 async function hastaElResumenAMano(page: Page, nss: string) {
   await page.goto("/censo/ingresar?via=urgencias");
@@ -26,7 +33,9 @@ async function hastaElResumenAMano(page: Page, nss: string) {
   await opcion(page, /Fractura de la epífisis inferior del radio/).click();
   await opcion(page, /Izquierdo/).click();
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
-  await embudo(page).getByRole("button", { name: /Ir al resumen/ }).click();
+  await embudo(page)
+    .getByRole("button", { name: /Ir al resumen/ })
+    .click();
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
 }
 
@@ -68,21 +77,25 @@ test("falla de red al confirmar: se conserva todo y el reintento (doble toque) i
   });
   await opcion(page, "Ingresar al censo").click();
   await expect(embudo(page).getByText("No se guardó")).toBeVisible();
-  await expect(actual(page).getByRole("heading", { name: "Paciente Prueba Estados" })).toBeVisible();
+  await expect(
+    actual(page).getByRole("heading", { name: "Paciente Prueba Estados" }),
+  ).toBeVisible();
   await opcion(page, "Ingresar al censo").dblclick();
   await expect(page.locator('[data-prueba="resultado-ingreso"]')).toHaveText("Ingresado al censo");
   const p = await estanciaDe(nss, s.unidadId);
   expect(p?.estancias).toHaveLength(1);
 });
 
-test("sesión vencida al confirmar: lo dice claro, no guarda y el borrador queda", async ({ page }) => {
+test("sesión vencida al confirmar: lo dice claro, no guarda y el borrador queda", async ({
+  page,
+}) => {
   const s = await sembrarCensoIngreso();
   await entrarComoResidente(page, s);
   const nss = nssFicticio();
   await hastaElResumenAMano(page, nss);
   for (const x of await sesionesDe(s.servicioId)) if (!x.revocada_en) await revocarSesion(x.id);
   await opcion(page, "Ingresar al censo").click();
-  await expect(embudo(page).getByText("Tu sesión terminó")).toBeVisible();
+  await expect(embudo(page).getByText("Tu sesión terminó", { exact: true })).toBeVisible();
   const guardado = await page.evaluate(() => JSON.stringify(Object.entries(sessionStorage)));
   expect(guardado).toContain(nss);
   expect(await estanciaDe(nss, s.unidadId)).toBeNull();

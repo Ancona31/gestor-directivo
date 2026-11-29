@@ -56,9 +56,14 @@ const embudo = (page: Page) => page.getByRole("dialog");
 const pregunta = (page: Page) =>
   embudo(page).locator("[data-paso]:not([data-saliente]) [data-pregunta]");
 const opcion = (page: Page, nombre: string | RegExp) =>
-  embudo(page).locator("[data-paso]:not([data-saliente])").getByRole("button", { name: nombre }).first();
+  embudo(page)
+    .locator("[data-paso]:not([data-saliente])")
+    .getByRole("button", { name: nombre })
+    .first();
 
-test("urgencias con foto: 8 toques y 0 escritos (lado obligatorio, Ir al resumen)", async ({ page }) => {
+test("urgencias con foto: 8 toques y 0 escritos (lado obligatorio, Ir al resumen)", async ({
+  page,
+}) => {
   const s = await sembrarCensoIngreso();
   await entrarComoResidente(page, s);
   const m = new Medidor(page);
@@ -98,11 +103,20 @@ test("urgencias con foto: 8 toques y 0 escritos (lado obligatorio, Ir al resumen
   expect(e?.medico_tratante_id).toBe(s.medicos[0].id);
   const tipos = (await pendientesDe(e!.id)).map((x) => x.tipo).sort();
   expect(tipos).toEqual(
-    expect.arrayContaining(["labs_prequirurgicos", "ecg", "rx_torax", "preguntar_cronicas", "preguntar_alergias", "preguntar_anticoagulante"]),
+    expect.arrayContaining([
+      "labs_prequirurgicos",
+      "ecg",
+      "rx_torax",
+      "preguntar_cronicas",
+      "preguntar_alergias",
+      "preguntar_anticoagulante",
+    ]),
   );
 });
 
-test("posquirúrgico de una cirugía registrada: 8 toques; su cirujano queda de tratante", async ({ page }) => {
+test("posquirúrgico de una cirugía registrada: 8 toques; su cirujano queda de tratante", async ({
+  page,
+}) => {
   const s = await sembrarCensoIngreso();
   const cx = await prepararCirugia(s);
   await entrarComoResidente(page, s);

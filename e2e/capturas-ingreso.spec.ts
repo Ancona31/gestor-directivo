@@ -13,7 +13,10 @@ import {
  * Capturas del embudo de ingreso (docs/capturas/f1-ingreso/) y comparaciones lado a lado con la
  * maqueta aprobada. No corre en la batería normal: CAPTURAS_INGRESO=1 npm run e2e -- capturas-ingreso
  */
-test.skip(!haySupabase || !process.env.CAPTURAS_INGRESO, "Solo con CAPTURAS_INGRESO=1 y Supabase local");
+test.skip(
+  !haySupabase || !process.env.CAPTURAS_INGRESO,
+  "Solo con CAPTURAS_INGRESO=1 y Supabase local",
+);
 test.setTimeout(240_000);
 
 const DIR = resolve("docs/capturas/f1-ingreso");
@@ -23,7 +26,8 @@ const MAQUETA = `file://${resolve("docs/maquetas/embudos-ingreso.html")}`;
 
 const actual = (page: Page) => page.getByRole("dialog").locator("[data-paso]:not([data-saliente])");
 const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
-const boton = (page: Page, n: string | RegExp) => actual(page).getByRole("button", { name: n }).first();
+const boton = (page: Page, n: string | RegExp) =>
+  actual(page).getByRole("button", { name: n }).first();
 
 async function quieto(page: Page) {
   await page.waitForTimeout(650);
@@ -99,10 +103,16 @@ for (const [ancho, alto, etiqueta] of [
       await expect(actual(page).locator("[data-riesgo]")).toBeVisible();
       if (completo || tema === "dark") await foto(page, n("07-urg-glucosa-riesgo"));
       await expect(pregunta(page)).toHaveText(/estudios/, { timeout: 5_000 });
-      await page.getByRole("dialog").getByRole("button", { name: /Ir al resumen/ }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: /Ir al resumen/ })
+        .click();
       await expect(pregunta(page)).toHaveText("Revisa y confirma");
       await foto(page, n("08-urg-resumen"));
-      await page.getByRole("dialog").getByRole("button", { name: "Cerrar y guardar borrador" }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Cerrar y guardar borrador" })
+        .click();
       await expect(page.getByRole("button", { name: "Retomar" })).toBeVisible();
       if (completo) await foto(page, n("09-borrador"));
 
@@ -165,7 +175,10 @@ test("comparaciones con la maqueta", async ({ browser }) => {
     [390, 844],
     [1440, 900],
   ] as const) {
-    const ctx = await browser.newContext({ viewport: { width: ancho, height: alto }, colorScheme: "light" });
+    const ctx = await browser.newContext({
+      viewport: { width: ancho, height: alto },
+      colorScheme: "light",
+    });
     const m = await ctx.newPage();
     await m.goto(MAQUETA);
     await m.addStyleTag({ content: "#meter{display:none!important}" });
@@ -195,14 +208,21 @@ test("comparaciones con la maqueta", async ({ browser }) => {
     ];
     const c = await browser.newContext({ viewport: { width: ancho * 2 + 48, height: alto + 64 } });
     const p = await c.newPage();
-    for (const [nombre, izq, der] of ancho === 390 ? pares : pares.slice(0, 1).concat(pares.slice(2))) {
+    for (const [nombre, izq, der] of ancho === 390
+      ? pares
+      : pares.slice(0, 1).concat(pares.slice(2))) {
       const src = (b: Buffer) => `data:image/jpeg;base64,${b.toString("base64")}`;
       await p.setContent(
         `<body style="margin:0;background:#888;font:600 14px -apple-system,system-ui;color:#fff;display:flex;gap:16px;padding:16px">
           <figure style="margin:0"><figcaption>Maqueta aprobada</figcaption><img src="${src(izq)}" style="width:${ancho}px;display:block;margin-top:6px"></figure>
           <figure style="margin:0"><figcaption>App real</figcaption><img src="${src(der)}" style="width:${ancho}px;display:block;margin-top:6px"></figure></body>`,
       );
-      await p.screenshot({ path: `${DIR}/comparacion-${ancho}-${nombre}.jpg`, type: "jpeg", quality: 70, fullPage: true });
+      await p.screenshot({
+        path: `${DIR}/comparacion-${ancho}-${nombre}.jpg`,
+        type: "jpeg",
+        quality: 70,
+        fullPage: true,
+      });
     }
     await c.close();
   }

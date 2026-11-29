@@ -115,10 +115,24 @@ export function EmbudoGuiado({
   if (abierto && !montado) setMontado(true);
   const abiertoRef = useRef(abierto);
   const alCerradoRef = useRef(alCerrado);
+  const alAtrasRef = useRef({ alAtras, ocupado });
   useEffect(() => {
     abiertoRef.current = abierto;
     alCerradoRef.current = alCerrado;
+    alAtrasRef.current = { alAtras, ocupado };
   });
+  // Alt+← es Atrás. En el documento (no en el <dialog>): si el botón enfocado desaparece al
+  // cambiar de paso, el foco cae un instante en <body> y la tecla no debe perderse.
+  useEffect(() => {
+    if (!abierto) return;
+    const alTeclear = (e: KeyboardEvent) => {
+      if (!e.altKey || e.key !== "ArrowLeft" || alAtrasRef.current.ocupado) return;
+      e.preventDefault();
+      alAtrasRef.current.alAtras();
+    };
+    document.addEventListener("keydown", alTeclear);
+    return () => document.removeEventListener("keydown", alTeclear);
+  }, [abierto]);
 
   // ── Presentación (abrir / cerrar) ──
   const pintar = (q: number) => {
@@ -178,7 +192,6 @@ export function EmbudoGuiado({
       resorteBarra.current?.detener();
       resortePaso.current?.detener();
     };
-     
   }, []);
 
   // ── Cambio de paso: el nuevo entra de lado y el anterior (copia inerte) se corre y se apaga ──
@@ -258,12 +271,6 @@ export function EmbudoGuiado({
           e.preventDefault();
           if (!ocupado) alCerrar();
         }}
-        onKeyDown={(e) => {
-          if (e.altKey && e.key === "ArrowLeft" && !ocupado) {
-            e.preventDefault();
-            alAtras();
-          }
-        }}
         className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-hidden bg-transparent p-0 text-texto backdrop:bg-transparent"
       >
         <div
@@ -326,10 +333,7 @@ export function EmbudoGuiado({
                 <span>{posicion.textoFaltan}</span>
               )}
             </div>
-            <div
-              aria-hidden="true"
-              className="h-1.5 overflow-hidden rounded-full bg-relleno"
-            >
+            <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-relleno">
               <span
                 ref={barra}
                 className="block h-full w-full origin-left rounded-full bg-acento-solido"

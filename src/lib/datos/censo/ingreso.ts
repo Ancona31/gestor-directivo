@@ -23,7 +23,12 @@ export interface CirugiaParaIngreso {
     alergias: string[];
     sinAlergiasConocidas: boolean;
   };
-  diagnostico: { cie10: string | null; descripcion: string | null; texto: string | null; admiteLado: boolean };
+  diagnostico: {
+    cie10: string | null;
+    descripcion: string | null;
+    texto: string | null;
+    admiteLado: boolean;
+  };
   procedimiento: string | null;
   /** Leído del texto del procedimiento; null si no lo dice o es ambiguo. */
   lado: LadoDiagnostico | null;
@@ -32,7 +37,11 @@ export interface CirugiaParaIngreso {
   mayor: boolean;
   cirujano: { id: string; nombre: string } | null;
   /** De la última estancia del paciente en el servicio; null si no la hubo. */
-  antecedentes: { comorbilidades: string[]; anticoagulante: boolean; anticoagulanteDetalle: string | null } | null;
+  antecedentes: {
+    comorbilidades: string[];
+    anticoagulante: boolean;
+    anticoagulanteDetalle: string | null;
+  } | null;
 }
 
 export interface DiagnosticoIngreso {
@@ -62,17 +71,37 @@ interface Crudo {
   camas_ocupadas: string[];
   cirugias: {
     id: string;
-    paciente: { nombre: string; nss: string | null; agregado: string | null; alergias: string[]; sin_alergias_conocidas: boolean };
-    diagnostico: { cie10: string | null; descripcion: string | null; texto: string | null; admite_lado: boolean };
+    paciente: {
+      nombre: string;
+      nss: string | null;
+      agregado: string | null;
+      alergias: string[];
+      sin_alergias_conocidas: boolean;
+    };
+    diagnostico: {
+      cie10: string | null;
+      descripcion: string | null;
+      texto: string | null;
+      admite_lado: boolean;
+    };
     procedimiento: string | null;
     lado: LadoDiagnostico | null;
     fin: string | null;
     sangrado_ml: number | null;
     mayor: boolean;
     cirujano: { id: string; nombre: string } | null;
-    antecedentes: { comorbilidades: string[]; anticoagulante: boolean; anticoagulante_detalle: string | null } | null;
+    antecedentes: {
+      comorbilidades: string[];
+      anticoagulante: boolean;
+      anticoagulante_detalle: string | null;
+    } | null;
   }[];
-  diagnosticos_frecuentes: { cie10: string; descripcion: string; admite_lado: boolean; mayor: boolean }[];
+  diagnosticos_frecuentes: {
+    cie10: string;
+    descripcion: string;
+    admite_lado: boolean;
+    mayor: boolean;
+  }[];
   config: unknown;
 }
 
@@ -80,7 +109,12 @@ export function armarDatosParaIngreso(c: Crudo): DatosParaIngreso {
   return {
     yo: c.yo,
     siguienteRol: c.siguiente_rol,
-    medicos: c.medicos.map((m) => ({ id: m.id, nombre: m.nombre, enRol: m.en_rol, ausente: m.ausente })),
+    medicos: c.medicos.map((m) => ({
+      id: m.id,
+      nombre: m.nombre,
+      enRol: m.en_rol,
+      ausente: m.ausente,
+    })),
     camasLibres: c.camas_libres,
     camasOcupadas: c.camas_ocupadas,
     cirugias: c.cirugias.map((x) => ({
@@ -148,9 +182,20 @@ export async function buscarDiagnosticosIngreso(
 
 export interface PacientePorNss {
   /** Ya tiene un internamiento activo (en este servicio con sus datos; en otro, solo la bandera). */
-  activo: { estanciaId?: string; nombre?: string; cama?: string | null; otroServicio: boolean } | null;
+  activo: {
+    estanciaId?: string;
+    nombre?: string;
+    cama?: string | null;
+    otroServicio: boolean;
+  } | null;
   /** Último egreso del servicio: es reingreso y vuelve con su médico (si sigue activo). */
-  previo: { nombre: string; agregado: string | null; egresoEn: string; dias: number; medico: { id: string; nombre: string } | null } | null;
+  previo: {
+    nombre: string;
+    agregado: string | null;
+    egresoEn: string;
+    dias: number;
+    medico: { id: string; nombre: string } | null;
+  } | null;
 }
 
 export async function pacientePorNss(
@@ -163,8 +208,19 @@ export async function pacientePorNss(
     .rpc("paciente_por_nss", agregado ? { p_nss: nss, p_agregado: agregado } : { p_nss: nss });
   if (error) throw errorCenso(error);
   const r = data as unknown as {
-    activo: { estancia_id?: string; nombre?: string; cama?: string | null; otro_servicio?: boolean } | null;
-    previo: { nombre: string; agregado: string | null; egreso_en: string; dias: number; medico: { id: string; nombre: string } | null } | null;
+    activo: {
+      estancia_id?: string;
+      nombre?: string;
+      cama?: string | null;
+      otro_servicio?: boolean;
+    } | null;
+    previo: {
+      nombre: string;
+      agregado: string | null;
+      egreso_en: string;
+      dias: number;
+      medico: { id: string; nombre: string } | null;
+    } | null;
   };
   return {
     activo: r.activo

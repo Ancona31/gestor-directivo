@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page } from "@playwright/test";
 import type { Database } from "../../src/tipos/bd";
-import { crearEnlace, dispositivoDe } from "./supabase";
+import { crearEnlacePersona, dispositivoDe } from "./supabase";
 
 /**
  * Datos ficticios para el embudo de ingreso contra el Supabase LOCAL: un servicio con jefe,
@@ -34,24 +34,50 @@ export async function sembrarCensoIngreso(): Promise<ServicioCenso> {
   const unidadId = randomUUID();
   const servicioId = randomUUID();
   const sufijo = randomBytes(3).toString("hex");
-  sinError(await b.from("unidades").insert({ id: unidadId, nombre: `Hospital E2E ${sufijo}` }), "unidad");
   sinError(
-    await b.from("servicios").insert({ id: servicioId, unidad_id: unidadId, nombre: `Ortopedia E2E ${sufijo}`, clave: "ortopedia" }),
+    await b.from("unidades").insert({ id: unidadId, nombre: `Hospital E2E ${sufijo}` }),
+    "unidad",
+  );
+  sinError(
+    await b
+      .from("servicios")
+      .insert({
+        id: servicioId,
+        unidad_id: unidadId,
+        nombre: `Ortopedia E2E ${sufijo}`,
+        clave: "ortopedia",
+      }),
     "servicio",
   );
   sinError(
-    await b.from("configuracion_servicio").insert({ servicio_id: servicioId, unidad_id: unidadId, camas_censables: 20 }),
+    await b
+      .from("configuracion_servicio")
+      .insert({ servicio_id: servicioId, unidad_id: unidadId, camas_censables: 20 }),
     "configuración",
   );
-  sinError(await b.schema("app").rpc("sembrar_catalogos_servicio", { servicio: servicioId }), "catálogos");
+  sinError(
+    await b.schema("app").rpc("sembrar_catalogos_servicio", { servicio: servicioId }),
+    "catálogos",
+  );
   const residente = `Residente E2E ${sufijo}`;
   const nombres = ["Uno", "Dos", "Tres"].map((n) => `Dr. Prueba ${n} ${sufijo}`);
   const filas = sinError(
     await b
       .from("personal")
       .insert([
-        { unidad_id: unidadId, servicio_id: servicioId, tipo: "jefe", nombre_completo: `Jefe E2E ${sufijo}` },
-        { unidad_id: unidadId, servicio_id: servicioId, tipo: "residente", nombre_completo: residente, grado: "R2" },
+        {
+          unidad_id: unidadId,
+          servicio_id: servicioId,
+          tipo: "jefe",
+          nombre_completo: `Jefe E2E ${sufijo}`,
+        },
+        {
+          unidad_id: unidadId,
+          servicio_id: servicioId,
+          tipo: "residente",
+          nombre_completo: residente,
+          grado: "R2",
+        },
         ...nombres.map((nombre, i) => ({
           unidad_id: unidadId,
           servicio_id: servicioId,
@@ -64,7 +90,10 @@ export async function sembrarCensoIngreso(): Promise<ServicioCenso> {
       .select("id, nombre_completo, tipo"),
     "personal",
   );
-  const medicos = nombres.map((n) => ({ id: filas.find((f) => f.nombre_completo === n)!.id, nombre: n }));
+  const medicos = nombres.map((n) => ({
+    id: filas.find((f) => f.nombre_completo === n)!.id,
+    nombre: n,
+  }));
   return { servicioId, unidadId, residente, medicos, sufijo };
 }
 
@@ -98,7 +127,12 @@ export async function prepararCirugia(s: ServicioCenso) {
     } as never),
     "ingreso previo",
   ) as unknown as { estancia_id: string; paciente_id: string };
-  sinError(await cliente.schema("app").rpc("fn_egresar", { p_estancia: r.estancia_id, p_tipo: "alta" } as never), "egreso previo");
+  sinError(
+    await cliente
+      .schema("app")
+      .rpc("fn_egresar", { p_estancia: r.estancia_id, p_tipo: "alta" } as never),
+    "egreso previo",
+  );
   const ahora = Date.now();
   const cx = sinError(
     await bd()
@@ -145,17 +179,18 @@ export async function prepararRecienIngresado(s: ServicioCenso) {
   return { estanciaId: r.estancia_id };
 }
 
-/** El navegador entra con el enlace del servicio y elige el nombre del residente. */
+/** El navegador entra con el enlace personal del residente (0050). */
 export async function entrarComoResidente(page: Page, s: ServicioCenso) {
-  await page.goto(`/e/${await crearEnlace(s.servicioId)}`);
-  await page.getByText(s.residente, { exact: true }).click();
+  await page.goto(`/e/${await crearEnlacePersona(s.servicioId, s.residente)}`);
   await expect(page).toHaveURL(/\/inicio$/);
 }
 
 export async function estanciaDe(nss: string, unidadId: string) {
   const { data } = await bd()
     .from("pacientes")
-    .select("id, nombre_completo, estancias(id, estado, estado_motivo, via_ingreso, medico_tratante_id, suplente_cirujano_id, suplente_de_id, cama, via_ingreso_detalle, requiere_protocolo, lado, egreso_en, tratamiento_requerido)")
+    .select(
+      "id, nombre_completo, estancias(id, estado, estado_motivo, via_ingreso, medico_tratante_id, suplente_cirujano_id, suplente_de_id, cama, via_ingreso_detalle, requiere_protocolo, lado, egreso_en, tratamiento_requerido)",
+    )
     .eq("nss", nss)
     .eq("unidad_id", unidadId)
     .maybeSingle();

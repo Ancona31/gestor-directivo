@@ -8,7 +8,12 @@ import type { ViaIngreso } from "@/lib/dominio/censo";
 
 export const metadata: Metadata = { title: "Ingresar paciente · Censo · Gestor Directivo" };
 
-const VIAS: readonly ViaIngreso[] = ["urgencias", "posquirurgico", "otro_servicio", "consulta_externa"];
+const VIAS: readonly ViaIngreso[] = [
+  "urgencias",
+  "posquirurgico",
+  "otro_servicio",
+  "consulta_externa",
+];
 
 /**
  * Embudo de ingreso. Lo abre el botón + del censo (/censo/ingresar, que pregunta "¿Por dónde
@@ -32,13 +37,19 @@ async function Contenido({
 }) {
   const { cliente, captura } = await exigirCaptura();
   const sp = await searchParams;
-  const via = typeof sp.via === "string" && (VIAS as string[]).includes(sp.via) ? (sp.via as ViaIngreso) : null;
-  const retomar = typeof sp.retomar === "string" && /^[0-9a-f-]{36}$/i.test(sp.retomar) ? sp.retomar : null;
+  const via =
+    typeof sp.via === "string" && (VIAS as string[]).includes(sp.via)
+      ? (sp.via as ViaIngreso)
+      : null;
+  const retomar =
+    typeof sp.retomar === "string" && /^[0-9a-f-]{36}$/i.test(sp.retomar) ? sp.retomar : null;
   let datos: DatosParaIngreso;
   try {
     datos = await leerDatosParaIngreso(cliente);
   } catch {
-    return <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />;
+    return (
+      <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
+    );
   }
   return (
     <>

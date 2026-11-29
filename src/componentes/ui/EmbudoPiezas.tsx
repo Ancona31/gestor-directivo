@@ -37,8 +37,7 @@ import { Icono, type NombreIcono } from "./Icono";
 import type { ColorSistema } from "./Lista";
 import { TarjetaModal } from "./TarjetaModal";
 
-const sombraCelda =
-  "shadow-[0_0_0_0.5px_var(--vidrio-canto),0_4px_14px_-10px_var(--sombra-2)]";
+const sombraCelda = "shadow-[0_0_0_0.5px_var(--vidrio-canto),0_4px_14px_-10px_var(--sombra-2)]";
 const celda = clases("esquina-continua bg-superficie", sombraCelda);
 
 /** Cuadro de color con ícono (como los de Ajustes de iOS). */
@@ -72,7 +71,9 @@ export function CuadroIcono({
         background: `linear-gradient(180deg, color-mix(in srgb, var(--color-sistema-${color}) 82%, white), var(--color-sistema-${color}))`,
       }}
     >
-      {icono ? <Icono nombre={icono} tamano={icon} grosor={tamano === "enorme" ? 1.9 : 2.2} /> : null}
+      {icono ? (
+        <Icono nombre={icono} tamano={icon} grosor={tamano === "enorme" ? 1.9 : 2.2} />
+      ) : null}
       {children}
     </span>
   );
@@ -126,7 +127,11 @@ export function OpcionEmbudo({
           <span className="text-[20px] leading-none font-bold tracking-[-0.02em]">{letra}</span>
         </CuadroIcono>
       ) : icono ? (
-        <CuadroIcono icono={icono} color={color} tamano={tamano === "chica" ? "normal" : "grande"} />
+        <CuadroIcono
+          icono={icono}
+          color={color}
+          tamano={tamano === "chica" ? "normal" : "grande"}
+        />
       ) : null}
       <span className="min-w-0 flex-1">
         <b
@@ -158,9 +163,7 @@ export function EtiquetaNeutra({ children }: { children: ReactNode }) {
 }
 
 export function EncabezadoGrupo({ children }: { children: ReactNode }) {
-  return (
-    <p className="mx-1.5 mt-2.5 text-pie font-semibold text-texto-secundario">{children}</p>
-  );
+  return <p className="mx-1.5 mt-2.5 text-pie font-semibold text-texto-secundario">{children}</p>;
 }
 
 export function GrupoOpcionesEmbudo({
@@ -410,7 +413,6 @@ export function TecladoNumerico({
     };
     window.addEventListener("keydown", alTeclear);
     return () => window.removeEventListener("keydown", alTeclear);
-     
   }, [dentro]);
 
   const nota = juicio && (fueraVisible || !juicio.fuera) ? juicio : null;
@@ -463,9 +465,7 @@ export function TecladoNumerico({
             aria-label={t === "borrar" ? "Borrar" : t === "." ? "Punto decimal" : t}
             className={clases(
               "grid min-h-14 place-items-center rounded-[16px] text-[26px] font-semibold tabular-nums active:bg-superficie-presionada disabled:opacity-30",
-              t === "." || t === "borrar"
-                ? "bg-relleno text-texto-secundario"
-                : clases(celda),
+              t === "." || t === "borrar" ? "bg-relleno text-texto-secundario" : clases(celda),
             )}
           >
             {t === "borrar" ? <Icono nombre="tecla-borrar" tamano={26} /> : t}
@@ -479,8 +479,10 @@ export function TecladoNumerico({
 // ── Campo con validación en vivo ──────────────────────────────────────────────
 export type TonoCampo = "ok" | "aviso" | "error" | null;
 
-export interface PropsCampoEmbudo
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "className"> {
+export interface PropsCampoEmbudo extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  "value" | "onChange" | "className"
+> {
   etiqueta: string;
   /** La etiqueta se ve arriba (revisar) o solo la lee el lector (un campo por pantalla). */
   etiquetaVisible?: boolean;
@@ -523,7 +525,11 @@ export function CampoEmbudo({
     <div className="flex flex-col gap-1.5">
       <label
         htmlFor={idCampo}
-        className={etiquetaVisible ? "mx-1.5 -mb-0.5 text-pie font-semibold text-texto-secundario" : "sr-only"}
+        className={
+          etiquetaVisible
+            ? "mx-1.5 -mb-0.5 text-pie font-semibold text-texto-secundario"
+            : "sr-only"
+        }
       >
         {etiqueta}
       </label>
@@ -531,10 +537,12 @@ export function CampoEmbudo({
         className={clases(
           celda,
           "flex min-h-[60px] items-center gap-2.5 rounded-[18px] px-4 text-texto-secundario focus-within:shadow-[0_0_0_3px_var(--color-foco)]",
-          tono === "ok" && "shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-verde)_70%,transparent)]",
+          tono === "ok" &&
+            "shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-verde)_70%,transparent)]",
           tono === "aviso" &&
             "shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-sistema-naranja)_75%,transparent)]",
-          tono === "error" && "shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-rojo)_70%,transparent)]",
+          tono === "error" &&
+            "shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-rojo)_70%,transparent)]",
         )}
       >
         {icono ? <Icono nombre={icono} tamano={20} /> : null}
@@ -628,7 +636,10 @@ export function TarjetaNota({
   return (
     <div
       role="status"
-      className={clases(celda, "flex items-start gap-3 rounded-[16px] px-3.5 py-3 text-subencabezado")}
+      className={clases(
+        celda,
+        "flex items-start gap-3 rounded-[16px] px-3.5 py-3 text-subencabezado",
+      )}
     >
       <CuadroIcono icono={icono} color={color} tamano="chico" />
       <div>
@@ -691,14 +702,17 @@ export function BotonPie({
       className={clases(
         "boton-resorte esquina-continua inline-flex min-h-14 items-center justify-center gap-2 rounded-[18px] text-cuerpo font-semibold transition-opacity disabled:opacity-40 aria-busy:opacity-100",
         variante === "principal" && "flex-1 bg-acento-solido px-5 text-sobre-acento",
-        variante === "despues" &&
-          clases("shrink px-[18px] text-texto-secundario", celda),
+        variante === "despues" && clases("shrink px-[18px] text-texto-secundario", celda),
         variante === "plano" && clases("flex-1 px-5 text-acento", celda),
         className,
       )}
       {...resto}
     >
-      {cargando ? <IndicadorActividad /> : icono ? <Icono nombre={icono} tamano={variante === "despues" ? 16 : 19} grosor={2.2} /> : null}
+      {cargando ? (
+        <IndicadorActividad />
+      ) : icono ? (
+        <Icono nombre={icono} tamano={variante === "despues" ? 16 : 19} grosor={2.2} />
+      ) : null}
       {children}
     </button>
   );
@@ -778,7 +792,10 @@ export function EstadoResumen({
   return (
     <div
       data-estado-resumen={color}
-      className={clases(celda, "mt-3 flex items-start gap-2.5 rounded-[18px] px-3.5 py-3 text-subencabezado")}
+      className={clases(
+        celda,
+        "mt-3 flex items-start gap-2.5 rounded-[18px] px-3.5 py-3 text-subencabezado",
+      )}
     >
       <span aria-hidden="true" className={clases("mt-1.5 size-2 shrink-0 rounded-full", punto)} />
       <div>
@@ -792,7 +809,9 @@ export function EstadoResumen({
 export function GrupoResumen({ titulo, children }: { titulo: ReactNode; children: ReactNode }) {
   return (
     <section>
-      <h4 className="mx-1.5 mt-[18px] mb-2 text-pie font-semibold text-texto-secundario">{titulo}</h4>
+      <h4 className="mx-1.5 mt-[18px] mb-2 text-pie font-semibold text-texto-secundario">
+        {titulo}
+      </h4>
       <div className={clases(celda, "overflow-hidden rounded-[20px]")}>{children}</div>
     </section>
   );
@@ -820,7 +839,9 @@ export function FilaResumen({
       className="relative flex min-h-14 w-full items-center gap-2.5 py-2 pr-2.5 pl-3.5 text-left active:bg-superficie-presionada [&+&]:before:absolute [&+&]:before:top-0 [&+&]:before:right-0 [&+&]:before:left-3.5 [&+&]:before:h-px [&+&]:before:bg-separador [&+&]:before:content-['']"
       {...resto}
     >
-      <span className="w-28 shrink-0 text-[14px] leading-[18px] text-texto-secundario">{clave}</span>
+      <span className="w-28 shrink-0 text-[14px] leading-[18px] text-texto-secundario">
+        {clave}
+      </span>
       <span
         className={clases(
           "min-w-0 flex-1 text-[15px] leading-[19px] font-semibold [overflow-wrap:anywhere]",
@@ -867,17 +888,18 @@ export function PendientesResumen({
             : `Se crearán ${pendientes.length} pendientes`}
       </h4>
       <ul className={clases(celda, "overflow-hidden rounded-[20px]")}>
-        {(pendientes.length ? pendientes : [{ texto: "Sin pendientes", icono: "cheque" as const }]).map(
-          (p) => (
-            <li
-              key={p.texto}
-              className="relative flex min-h-11 items-center gap-2.5 px-3.5 py-1.5 text-subencabezado [&+&]:before:absolute [&+&]:before:top-0 [&+&]:before:right-0 [&+&]:before:left-[42px] [&+&]:before:h-px [&+&]:before:bg-separador [&+&]:before:content-['']"
-            >
-              <Icono nombre={p.icono ?? "reloj"} tamano={18} className="text-texto-secundario" />
-              {p.texto}
-            </li>
-          ),
-        )}
+        {(pendientes.length
+          ? pendientes
+          : [{ texto: "Sin pendientes", icono: "cheque" as const }]
+        ).map((p) => (
+          <li
+            key={p.texto}
+            className="relative flex min-h-11 items-center gap-2.5 px-3.5 py-1.5 text-subencabezado [&+&]:before:absolute [&+&]:before:top-0 [&+&]:before:right-0 [&+&]:before:left-[42px] [&+&]:before:h-px [&+&]:before:bg-separador [&+&]:before:content-['']"
+          >
+            <Icono nombre={p.icono ?? "reloj"} tamano={18} className="text-texto-secundario" />
+            {p.texto}
+          </li>
+        ))}
       </ul>
     </section>
   );
@@ -913,14 +935,21 @@ export function TarjetaEleccion({
   antes?: ReactNode;
 }) {
   return (
-    <TarjetaModal abierto={abierto} alCerrar={alCerrar} aria-labelledby="tarjeta-eleccion-titulo" ancho={520}>
+    <TarjetaModal
+      abierto={abierto}
+      alCerrar={alCerrar}
+      aria-labelledby="tarjeta-eleccion-titulo"
+      ancho={520}
+    >
       <div className="flex items-center gap-3 px-5 pt-5 pb-3">
         <CuadroIcono icono={icono} color="azul" tamano="grande" />
         <div className="min-w-0 flex-1">
           <h2 id="tarjeta-eleccion-titulo" className="text-titulo-3 text-texto">
             {titulo}
           </h2>
-          {subtitulo ? <p className="text-subencabezado text-texto-secundario">{subtitulo}</p> : null}
+          {subtitulo ? (
+            <p className="text-subencabezado text-texto-secundario">{subtitulo}</p>
+          ) : null}
         </div>
         <button
           type="button"

@@ -136,8 +136,6 @@ export function LectorCartilla({
     </Boton>
   );
 
-
-
   if (visible.fase === "revisar") {
     return (
       <RevisarLectura

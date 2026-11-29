@@ -31,7 +31,9 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
   try {
     censo = await leerCensoDelDia(cliente);
   } catch {
-    return <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />;
+    return (
+      <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
+    );
   }
   const f = censo.pacientes.find((x) => x.estancia_id === estancia);
   if (!f) {
@@ -56,13 +58,19 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
     glucosa: f.labs.glucosa,
     tsh: f.labs.tsh,
   };
-  const falta = faltaDelProtocolo({ labs, comorbilidades: f.comorbilidades, pendientes: f.pendientes });
+  const falta = faltaDelProtocolo({
+    labs,
+    comorbilidades: f.comorbilidades,
+    pendientes: f.pendientes,
+  });
   const nada = !falta.labs.length && !falta.ecg && !falta.tele && !falta.vpo && !falta.vpa;
   if (nada || f.requiere_protocolo === false) {
     return (
       <EstadoVacio
         icono="cheque"
-        titulo={f.requiere_protocolo === false ? "Sin protocolo prequirúrgico" : "Protocolo completo"}
+        titulo={
+          f.requiere_protocolo === false ? "Sin protocolo prequirúrgico" : "Protocolo completo"
+        }
         descripcion={
           f.requiere_protocolo === false
             ? `${f.paciente.nombre} ingresó sin protocolo prequirúrgico.`
@@ -78,7 +86,11 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
     );
   }
   const fecha = (iso: string) =>
-    new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "America/Merida" });
+    new Date(iso).toLocaleDateString("es-MX", {
+      day: "numeric",
+      month: "short",
+      timeZone: "America/Merida",
+    });
   const dx = f.diagnostico.descripcion ?? f.diagnostico.texto ?? "";
   return (
     <EmbudoProtocolo
@@ -97,7 +109,10 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
         anticoagulante: f.anticoagulante ? (f.anticoagulante_detalle ?? "Anticoagulante") : null,
         comorbilidades: f.comorbilidades,
         labs: Object.fromEntries(
-          Object.entries(labs).map(([k, m]) => [k, m ? { valor: m.valor, fecha: fecha(m.tomado_en) } : null]),
+          Object.entries(labs).map(([k, m]) => [
+            k,
+            m ? { valor: m.valor, fecha: fecha(m.tomado_en) } : null,
+          ]),
         ),
         valoraciones: {
           vpo: (f.valoraciones.vpo?.resultado ?? null) as ResultadoValoracion | null,

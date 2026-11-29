@@ -35,7 +35,9 @@ async function Contenido({
     const censo = id ? await leerCensoDelDia(cliente) : null;
     paciente = censo?.pacientes.find((p) => p.estancia_id === id) ?? null;
   } catch {
-    return <ErrorAlCargar mensaje="Se guardó, pero no se pudo leer cómo quedó. Intenta de nuevo." />;
+    return (
+      <ErrorAlCargar mensaje="Se guardó, pero no se pudo leer cómo quedó. Intenta de nuevo." />
+    );
   }
   return (
     <Aterrizaje
@@ -52,7 +54,9 @@ async function Contenido({
               medico: paciente.medico_tratante?.nombre ?? null,
               pendientes: paciente.pendientesTexto,
               alergias: paciente.paciente.alergias,
-              anticoagulante: paciente.anticoagulante ? (paciente.anticoagulante_detalle ?? "Anticoagulante") : null,
+              anticoagulante: paciente.anticoagulante
+                ? (paciente.anticoagulante_detalle ?? "Anticoagulante")
+                : null,
               diagnostico: paciente.diagnostico.descripcion ?? paciente.diagnostico.texto ?? "",
             }
           : null

@@ -45,7 +45,12 @@ import {
 export type CodigoFalla = "sesion" | "dato" | "regla" | "red" | "otro";
 export type Respuesta<T> =
   | { ok: true; valor: T }
-  | { ok: false; codigo: CodigoFalla; error: string; parcial?: { estanciaId: string; hechos: string[] } };
+  | {
+      ok: false;
+      codigo: CodigoFalla;
+      error: string;
+      parcial?: { estanciaId: string; hechos: string[] };
+    };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SIN_SESION =
@@ -60,7 +65,8 @@ async function captura() {
 function falla(e: unknown): { codigo: CodigoFalla; error: string } {
   if (e instanceof ErrorCenso) {
     if (e.codigo === "sin_permiso") return { codigo: "sesion", error: SIN_SESION };
-    if (e.codigo === "dato_invalido" || e.codigo === "cama_ocupada") return { codigo: "dato", error: e.message };
+    if (e.codigo === "dato_invalido" || e.codigo === "cama_ocupada")
+      return { codigo: "dato", error: e.message };
     if (e.codigo === "regla" || e.codigo === "no_encontrado" || e.codigo === "conflicto_version")
       return { codigo: "regla", error: e.message };
     return { codigo: "otro", error: e.message };
@@ -82,13 +88,20 @@ export async function buscarDiagnosticos(texto: string): Promise<Respuesta<Diagn
   }
 }
 
-export async function buscarPorNss(nss: string, agregado?: string): Promise<Respuesta<PacientePorNss>> {
+export async function buscarPorNss(
+  nss: string,
+  agregado?: string,
+): Promise<Respuesta<PacientePorNss>> {
   const c = await captura();
   if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };
   try {
     return {
       ok: true,
-      valor: await pacientePorNss(c.cliente, String(nss ?? "").slice(0, 14), agregado ? String(agregado).slice(0, 10) : undefined),
+      valor: await pacientePorNss(
+        c.cliente,
+        String(nss ?? "").slice(0, 14),
+        agregado ? String(agregado).slice(0, 10) : undefined,
+      ),
     };
   } catch (e) {
     return { ok: false, ...falla(e) };
@@ -146,22 +159,34 @@ export async function confirmarIngreso(entrada: {
   const c = await captura();
   if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };
   const { claves, datos } = entrada ?? ({} as typeof entrada);
-  if (!claves || ![claves.ingreso, claves.hbpq, claves.vpo, claves.vpa].every((x) => UUID.test(String(x))))
+  if (
+    !claves ||
+    ![claves.ingreso, claves.hbpq, claves.vpo, claves.vpa].every((x) => UUID.test(String(x)))
+  )
     return { ok: false, codigo: "dato", error: "El envío llegó incompleto. Intenta de nuevo." };
-  if (!datos || typeof datos !== "object" || !["urgencias", "posquirurgico", "otro_servicio", "consulta_externa"].includes(datos.via))
+  if (
+    !datos ||
+    typeof datos !== "object" ||
+    !["urgencias", "posquirurgico", "otro_servicio", "consulta_externa"].includes(datos.via)
+  )
     return { ok: false, codigo: "dato", error: "El envío llegó incompleto. Intenta de nuevo." };
 
   const { cliente } = c;
   let estanciaId: string | null = null;
   const hechos = new Set((entrada.hechos ?? []).filter((h) => typeof h === "string"));
   try {
-    const { data: cfgCruda } = await cliente.schema("app").rpc("config_censo", { servicio: c.captura.servicioId });
+    const { data: cfgCruda } = await cliente
+      .schema("app")
+      .rpc("config_censo", { servicio: c.captura.servicioId });
     const cfg = normalizarConfig(cfgCruda);
     const plan = planDeIngreso(datos, cfg);
     const r = await ingresarPaciente(cliente, { ...plan.ingreso, clave: claves.ingreso });
     estanciaId = r.estanciaId;
     if (r.resultado === "ya_internado") {
-      return { ok: true, valor: { estanciaId, resultado: r.resultado, estado: r.estado, hechos: [] } };
+      return {
+        ok: true,
+        valor: { estanciaId, resultado: r.resultado, estado: r.estado, hechos: [] },
+      };
     }
     for (const a of plan.despues) {
       const k = claveAccion(a);
@@ -214,10 +239,19 @@ export async function confirmarIngreso(entrada: {
       }
       hechos.add(k);
     }
-    const { data: e } = await cliente.from("estancias").select("estado").eq("id", estanciaId).maybeSingle();
+    const { data: e } = await cliente
+      .from("estancias")
+      .select("estado")
+      .eq("id", estanciaId)
+      .maybeSingle();
     return {
       ok: true,
-      valor: { estanciaId, resultado: r.resultado, estado: (e?.estado ?? r.estado) as EstadoEstancia, hechos: [...hechos] },
+      valor: {
+        estanciaId,
+        resultado: r.resultado,
+        estado: (e?.estado ?? r.estado) as EstadoEstancia,
+        hechos: [...hechos],
+      },
     };
   } catch (e) {
     return {
@@ -244,17 +278,25 @@ export async function guardarProtocolo(entrada: {
   const c = await captura();
   if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };
   const { estanciaId, falta, datos, claves } = entrada ?? ({} as typeof entrada);
-  if (!UUID.test(String(estanciaId)) || !claves || ![claves.labs, claves.vpo, claves.vpa].every((x) => UUID.test(String(x))))
+  if (
+    !UUID.test(String(estanciaId)) ||
+    !claves ||
+    ![claves.labs, claves.vpo, claves.vpa].every((x) => UUID.test(String(x)))
+  )
     return { ok: false, codigo: "dato", error: "El envío llegó incompleto. Intenta de nuevo." };
   const { cliente } = c;
   try {
-    const num = (k: ClaveLab) => (typeof datos.labs[k] === "number" ? (datos.labs[k] as number) : undefined);
+    const num = (k: ClaveLab) =>
+      typeof datos.labs[k] === "number" ? (datos.labs[k] as number) : undefined;
     if (datos.labsModo === "capt") {
       const plt = num("plaquetas");
       const labs = {
         hb: falta.labs.includes("hb") ? num("hb") : undefined,
         tpSeg: falta.labs.includes("tp") ? num("tp") : undefined,
-        plaquetas: falta.labs.includes("plaquetas") && plt !== undefined ? Math.round(plt * 1000) : undefined,
+        plaquetas:
+          falta.labs.includes("plaquetas") && plt !== undefined
+            ? Math.round(plt * 1000)
+            : undefined,
         glucosa: falta.labs.includes("glucosa") ? num("glucosa") : undefined,
         tsh: falta.labs.includes("tsh") ? num("tsh") : undefined,
       };
@@ -281,7 +323,11 @@ export async function guardarProtocolo(entrada: {
           clave: tipo === "vpo" ? claves.vpo : claves.vpa,
         });
     }
-    const { data: e } = await cliente.from("estancias").select("estado").eq("id", estanciaId).maybeSingle();
+    const { data: e } = await cliente
+      .from("estancias")
+      .select("estado")
+      .eq("id", estanciaId)
+      .maybeSingle();
     return { ok: true, valor: { estado: (e?.estado ?? "recien_ingresado") as EstadoEstancia } };
   } catch (e) {
     return { ok: false, ...falla(e) };

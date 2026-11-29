@@ -43,3 +43,20 @@ export function ErrorAlCargar({ mensaje }: { mensaje: string }) {
     />
   );
 }
+
+export const SESION_VENCIDA =
+  "Tu sesión terminó. Lo capturado quedó guardado en este dispositivo: vuelve a abrir tu enlace y retómalo.";
+
+/** Tras una falla al guardar: ¿fue la red o la sesión? (sin sesión, el proxy redirige). */
+export async function sesionVencida(): Promise<boolean> {
+  try {
+    const r = await fetch(window.location.pathname, {
+      method: "HEAD",
+      redirect: "manual",
+      cache: "no-store",
+    });
+    return r.type === "opaqueredirect" || r.status === 303;
+  } catch {
+    return false;
+  }
+}

@@ -69,7 +69,8 @@ export function irA<D>(
   id: string,
   apilar = true,
 ): EstadoFlujo {
-  const historial = apilar && e.actual && e.actual !== id ? [...e.historial, e.actual] : e.historial;
+  const historial =
+    apilar && e.actual && e.actual !== id ? [...e.historial, e.actual] : e.historial;
   const regreso = id === resumenDe(def, datos) ? null : e.regreso;
   return { ...e, actual: id, historial, regreso, visitados: [...e.visitados, id] };
 }
@@ -114,7 +115,11 @@ export function avanzar<D>(def: DefinicionFlujo<D>, datos: D, e: EstadoFlujo): E
 }
 
 /** Atrás por historial. null si ya no hay a dónde (el embudo se cierra y guarda borrador). */
-export function retroceder<D>(def: DefinicionFlujo<D>, datos: D, e: EstadoFlujo): EstadoFlujo | null {
+export function retroceder<D>(
+  def: DefinicionFlujo<D>,
+  datos: D,
+  e: EstadoFlujo,
+): EstadoFlujo | null {
   if (e.historial.length === 0) return null;
   const historial = e.historial.slice(0, -1);
   const destino = e.historial[e.historial.length - 1];
@@ -188,7 +193,6 @@ export function estadoFlujoValido(x: unknown): x is EstadoFlujo {
     typeof e.marcas === "object" &&
     e.marcas !== null &&
     Array.isArray(e.visitados) &&
-    (e.regreso === null ||
-      (typeof e.regreso === "object" && typeof e.regreso?.raiz === "string"))
+    (e.regreso === null || (typeof e.regreso === "object" && typeof e.regreso?.raiz === "string"))
   );
 }

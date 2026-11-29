@@ -16,12 +16,23 @@ class Almacen {
 
 describe("borradores", () => {
   beforeEach(() => {
-    (globalThis as unknown as { window: unknown }).window = { sessionStorage: new Almacen(), localStorage: new Almacen() };
+    (globalThis as unknown as { window: unknown }).window = {
+      sessionStorage: new Almacen(),
+      localStorage: new Almacen(),
+    };
   });
 
   it("guarda, lista del más reciente al más viejo, caduca y se quita", () => {
-    guardarBorrador("ingreso:a", { id: "1", titulo: "T", detalle: "D", version: 1, datos: { x: 1 } }, { ahora: 1000, vida: 500 });
-    guardarBorrador("ingreso:a", { id: "2", titulo: "T", detalle: "D", version: 1, datos: { x: 2 } }, { ahora: 1200, vida: 500 });
+    guardarBorrador(
+      "ingreso:a",
+      { id: "1", titulo: "T", detalle: "D", version: 1, datos: { x: 1 } },
+      { ahora: 1000, vida: 500 },
+    );
+    guardarBorrador(
+      "ingreso:a",
+      { id: "2", titulo: "T", detalle: "D", version: 1, datos: { x: 2 } },
+      { ahora: 1200, vida: 500 },
+    );
     expect(leerBorradores("ingreso:a", 1, { ahora: 1300 }).map((b) => b.id)).toEqual(["2", "1"]);
     expect(leerBorradores("ingreso:a", 1, { ahora: 1600 }).map((b) => b.id)).toEqual(["2"]);
     expect(leerBorradores("ingreso:a", 2, { ahora: 1300 })).toEqual([]);
@@ -36,7 +47,9 @@ describe("borradores", () => {
         throw new Error("bloqueado");
       },
     };
-    expect(() => guardarBorrador("x", { id: "1", titulo: "", detalle: "", version: 1, datos: null })).not.toThrow();
+    expect(() =>
+      guardarBorrador("x", { id: "1", titulo: "", detalle: "", version: 1, datos: null }),
+    ).not.toThrow();
     expect(leerBorradores("x", 1)).toEqual([]);
   });
 });

@@ -57,7 +57,11 @@ export function Demostracion() {
   const [dir, setDir] = useState<1 | -1 | 0>(0);
   const [kp, setKp] = useState("");
   const [listo, setListo] = useState(false);
-  const [suelto, setSuelto] = useState({ cronicas: null as string[] | null, kp: "9.4", campo: "1M19" });
+  const [suelto, setSuelto] = useState({
+    cronicas: null as string[] | null,
+    kp: "9.4",
+    campo: "1M19",
+  });
   const pos = posicionEnFlujo(DEF, d, f);
 
   const responder = (cambio: Partial<Datos>, marca: "hecho" | "despues" = "hecho") => {
@@ -80,8 +84,23 @@ export function Demostracion() {
           pregunta: "¿Por dónde llega?",
           contenido: (
             <GrupoOpcionesEmbudo etiqueta="Vía">
-              <OpcionEmbudo titulo="Urgencias" descripcion="Toca y avanza sola" icono="ambulancia" color="rojo" seleccionada={d.vía === "Urgencias"} onClick={() => tocar({ vía: "Urgencias" })} />
-              <OpcionEmbudo titulo="Consulta externa" descripcion="Opción con etiqueta" icono="calendario" color="turquesa" etiqueta="Sugerido" seleccionada={d.vía === "Consulta externa"} onClick={() => tocar({ vía: "Consulta externa" })} />
+              <OpcionEmbudo
+                titulo="Urgencias"
+                descripcion="Toca y avanza sola"
+                icono="ambulancia"
+                color="rojo"
+                seleccionada={d.vía === "Urgencias"}
+                onClick={() => tocar({ vía: "Urgencias" })}
+              />
+              <OpcionEmbudo
+                titulo="Consulta externa"
+                descripcion="Opción con etiqueta"
+                icono="calendario"
+                color="turquesa"
+                etiqueta="Sugerido"
+                seleccionada={d.vía === "Consulta externa"}
+                onClick={() => tocar({ vía: "Consulta externa" })}
+              />
             </GrupoOpcionesEmbudo>
           ),
         };
@@ -89,20 +108,50 @@ export function Demostracion() {
         return {
           pregunta: "¿Cómo se llama?",
           contenido: (
-            <CampoEmbudo etiqueta="Nombre" enfocar valor={d.nombre} alCambiar={(v) => setD((x) => ({ ...x, nombre: v }))} tono={d.nombre.length >= 3 ? "ok" : null} pista={d.nombre.length >= 3 ? "Nombre completo." : "Al menos 3 letras."} placeholder="Paciente Prueba" />
+            <CampoEmbudo
+              etiqueta="Nombre"
+              enfocar
+              valor={d.nombre}
+              alCambiar={(v) => setD((x) => ({ ...x, nombre: v }))}
+              tono={d.nombre.length >= 3 ? "ok" : null}
+              pista={d.nombre.length >= 3 ? "Nombre completo." : "Al menos 3 letras."}
+              placeholder="Paciente Prueba"
+            />
           ),
-          pie: <BotonPie disabled={d.nombre.trim().length < 3} onClick={() => responder({})}>Continuar</BotonPie>,
+          pie: (
+            <BotonPie disabled={d.nombre.trim().length < 3} onClick={() => responder({})}>
+              Continuar
+            </BotonPie>
+          ),
         };
       case "cronicas":
         return {
           pregunta: "¿Tiene enfermedades crónicas?",
           contenido: (
-            <CasillasConNinguna ninguna={{ titulo: "No, ninguna" }} encabezado="Sí: marca las que tenga" opciones={[{ valor: "hta", titulo: "Hipertensión" }, { valor: "dm", titulo: "Diabetes" }]} valor={d.cronicas} alElegirNinguna={() => tocar({ cronicas: [] })} alCambiar={(v) => setD((x) => ({ ...x, cronicas: v }))} />
+            <CasillasConNinguna
+              ninguna={{ titulo: "No, ninguna" }}
+              encabezado="Sí: marca las que tenga"
+              opciones={[
+                { valor: "hta", titulo: "Hipertensión" },
+                { valor: "dm", titulo: "Diabetes" },
+              ]}
+              valor={d.cronicas}
+              alElegirNinguna={() => tocar({ cronicas: [] })}
+              alCambiar={(v) => setD((x) => ({ ...x, cronicas: v }))}
+            />
           ),
           pie: (
             <>
-              <BotonPie variante="despues" icono="reloj" onClick={() => responder({ cronicas: null }, "despues")}>Después</BotonPie>
-              <BotonPie disabled={!d.cronicas?.length} onClick={() => responder({})}>Listo</BotonPie>
+              <BotonPie
+                variante="despues"
+                icono="reloj"
+                onClick={() => responder({ cronicas: null }, "despues")}
+              >
+                Después
+              </BotonPie>
+              <BotonPie disabled={!d.cronicas?.length} onClick={() => responder({})}>
+                Listo
+              </BotonPie>
             </>
           ),
         };
@@ -110,9 +159,27 @@ export function Demostracion() {
         return {
           pregunta: "Hemoglobina",
           contenido: (
-            <TecladoNumerico etiqueta="Hemoglobina" valor={kp} alCambiar={setKp} unidad="g/dL" decimales={1} esperarAlBajar juzgar={(v) => (v < 10 ? { fuera: true, texto: "Menor de 10 g/dL · quedará en rojo" } : null)} alEnter={() => valorDeTexto(kp) !== null && responder({ hb: valorDeTexto(kp) })} />
+            <TecladoNumerico
+              etiqueta="Hemoglobina"
+              valor={kp}
+              alCambiar={setKp}
+              unidad="g/dL"
+              decimales={1}
+              esperarAlBajar
+              juzgar={(v) =>
+                v < 10 ? { fuera: true, texto: "Menor de 10 g/dL · quedará en rojo" } : null
+              }
+              alEnter={() => valorDeTexto(kp) !== null && responder({ hb: valorDeTexto(kp) })}
+            />
           ),
-          pie: <BotonPie disabled={valorDeTexto(kp) === null} onClick={() => responder({ hb: valorDeTexto(kp) })}>Siguiente</BotonPie>,
+          pie: (
+            <BotonPie
+              disabled={valorDeTexto(kp) === null}
+              onClick={() => responder({ hb: valorDeTexto(kp) })}
+            >
+              Siguiente
+            </BotonPie>
+          ),
         };
       default:
         return {
@@ -120,15 +187,39 @@ export function Demostracion() {
           contenido: (
             <div className="flex flex-col">
               <FichaResumen titulo={d.nombre || "Sin nombre"} linea="Datos ficticios" />
-              <EstadoResumen color="amarillo" titulo="Entrará como: Recién ingresado" detalle="Le falta protocolo." />
+              <EstadoResumen
+                color="amarillo"
+                titulo="Entrará como: Recién ingresado"
+                detalle="Le falta protocolo."
+              />
               <GrupoResumen titulo="Capturado">
                 {(["via", "nombre", "cronicas", "hb"] as const).map((k) => (
                   <FilaResumen
                     key={k}
                     clave={{ via: "Vía", nombre: "Nombre", cronicas: "Crónicas", hb: "Hb" }[k]}
-                    valor={k === "via" ? (d.vía ?? "—") : k === "nombre" ? d.nombre || "—" : k === "cronicas" ? (d.cronicas === null ? "—" : d.cronicas.length ? d.cronicas.join(", ") : "Ninguna") : d.hb === null ? "—" : `${d.hb} g/dL`}
+                    valor={
+                      k === "via"
+                        ? (d.vía ?? "—")
+                        : k === "nombre"
+                          ? d.nombre || "—"
+                          : k === "cronicas"
+                            ? d.cronicas === null
+                              ? "—"
+                              : d.cronicas.length
+                                ? d.cronicas.join(", ")
+                                : "Ninguna"
+                            : d.hb === null
+                              ? "—"
+                              : `${d.hb} g/dL`
+                    }
                     tono={k === "hb" && d.hb !== null && d.hb < 10 ? "rojo" : undefined}
-                    etiqueta={k === "cronicas" && d.cronicas === null ? "pendiente" : k === "nombre" && !d.nombre ? "obligatorio" : null}
+                    etiqueta={
+                      k === "cronicas" && d.cronicas === null
+                        ? "pendiente"
+                        : k === "nombre" && !d.nombre
+                          ? "obligatorio"
+                          : null
+                    }
                     onClick={() => {
                       setDir(1);
                       setF(editarDesdeResumen(DEF, d, f, k));
@@ -136,11 +227,23 @@ export function Demostracion() {
                   />
                 ))}
               </GrupoResumen>
-              <PendientesResumen pendientes={d.cronicas === null ? [{ texto: "Preguntar enfermedades crónicas", icono: "documento" }] : []} />
+              <PendientesResumen
+                pendientes={
+                  d.cronicas === null
+                    ? [{ texto: "Preguntar enfermedades crónicas", icono: "documento" }]
+                    : []
+                }
+              />
             </div>
           ),
           pie: (
-            <BotonPie icono="cheque" onClick={() => { setAbierto(false); setListo(true); }}>
+            <BotonPie
+              icono="cheque"
+              onClick={() => {
+                setAbierto(false);
+                setListo(true);
+              }}
+            >
               Confirmar
             </BotonPie>
           ),
@@ -150,37 +253,110 @@ export function Demostracion() {
   }, [f, d, kp]);
 
   return (
-    <Pantalla titulo="Embudo guiado" subtitulo="El de la maqueta aprobada de ingreso. Datos ficticios." volver={{ href: "/muestra", etiqueta: "Galería" }}>
+    <Pantalla
+      titulo="Embudo guiado"
+      subtitulo="El de la maqueta aprobada de ingreso. Datos ficticios."
+      volver={{ href: "/muestra", etiqueta: "Galería" }}
+    >
       <div className="mx-auto flex w-full max-w-xl flex-col gap-6 pb-16">
         <section className="flex flex-col gap-2.5">
           <h2 className="text-titulo-3">Embudo completo</h2>
           <p className="text-subencabezado text-texto-secundario">
-            Teléfono: pantalla completa que entra de lado. Escritorio: tarjeta de 520 px sobre el velo. Atrás, ✕ (guarda borrador), «Pregunta N de M · Faltan K», «Ir al resumen» y la línea de lo ya resuelto.
+            Teléfono: pantalla completa que entra de lado. Escritorio: tarjeta de 520 px sobre el
+            velo. Atrás, ✕ (guarda borrador), «Pregunta N de M · Faltan K», «Ir al resumen» y la
+            línea de lo ya resuelto.
           </p>
           <div className="flex flex-wrap gap-2.5">
-            <BotonPie onClick={() => { setD(blanco); setF(iniciarFlujo("via")); setDir(0); setListo(false); setAbierto(true); }}>Abrir embudo de muestra</BotonPie>
-            <BotonPie variante="plano" onClick={() => setTarjeta(true)}>Tarjeta del botón +</BotonPie>
+            <BotonPie
+              onClick={() => {
+                setD(blanco);
+                setF(iniciarFlujo("via"));
+                setDir(0);
+                setListo(false);
+                setAbierto(true);
+              }}
+            >
+              Abrir embudo de muestra
+            </BotonPie>
+            <BotonPie variante="plano" onClick={() => setTarjeta(true)}>
+              Tarjeta del botón +
+            </BotonPie>
           </div>
-          {listo ? <TarjetaNota icono="cheque" color="verde" titulo="Confirmado">Así termina: un solo confirmar.</TarjetaNota> : null}
+          {listo ? (
+            <TarjetaNota icono="cheque" color="verde" titulo="Confirmado">
+              Así termina: un solo confirmar.
+            </TarjetaNota>
+          ) : null}
         </section>
         <section className="flex flex-col gap-2.5">
           <h2 className="text-titulo-3">Opción grande, casillas con «Ninguna»</h2>
-          <OpcionEmbudo titulo="Tomar foto de la cartilla" descripcion="tamano alta" icono="camara" color="indigo" tamano="alta" />
+          <OpcionEmbudo
+            titulo="Tomar foto de la cartilla"
+            descripcion="tamano alta"
+            icono="camara"
+            color="indigo"
+            tamano="alta"
+          />
           <OpcionEmbudo titulo="Derecho" letra="D" />
-          <CasillasConNinguna ninguna={{ titulo: "Sin alergias conocidas" }} encabezado="Sí: marca a qué" opciones={[{ valor: "p", titulo: "Penicilina" }, { valor: "l", titulo: "Látex" }]} valor={suelto.cronicas} alElegirNinguna={() => setSuelto((x) => ({ ...x, cronicas: [] }))} alCambiar={(v) => setSuelto((x) => ({ ...x, cronicas: v }))} />
+          <CasillasConNinguna
+            ninguna={{ titulo: "Sin alergias conocidas" }}
+            encabezado="Sí: marca a qué"
+            opciones={[
+              { valor: "p", titulo: "Penicilina" },
+              { valor: "l", titulo: "Látex" },
+            ]}
+            valor={suelto.cronicas}
+            alElegirNinguna={() => setSuelto((x) => ({ ...x, cronicas: [] }))}
+            alCambiar={(v) => setSuelto((x) => ({ ...x, cronicas: v }))}
+          />
         </section>
         <section className="flex flex-col gap-2.5">
           <h2 className="text-titulo-3">Campo con validación en vivo</h2>
-          <CampoEmbudo etiqueta="Agregado" etiquetaVisible valor={suelto.campo} monoespaciado mayusculas limpiar={(v) => v.toUpperCase().slice(0, 8)} alCambiar={(v) => setSuelto((x) => ({ ...x, campo: v }))} pista="Se valida por partes mientras se escribe." debajo={<SegmentosCampo segmentos={[{ texto: "1 a 6", estado: "ok" }, { texto: "M o F", estado: "ok" }, { texto: "Año", estado: "" }, { texto: "OR · ES · PE", estado: "" }]} />} />
+          <CampoEmbudo
+            etiqueta="Agregado"
+            etiquetaVisible
+            valor={suelto.campo}
+            monoespaciado
+            mayusculas
+            limpiar={(v) => v.toUpperCase().slice(0, 8)}
+            alCambiar={(v) => setSuelto((x) => ({ ...x, campo: v }))}
+            pista="Se valida por partes mientras se escribe."
+            debajo={
+              <SegmentosCampo
+                segmentos={[
+                  { texto: "1 a 6", estado: "ok" },
+                  { texto: "M o F", estado: "ok" },
+                  { texto: "Año", estado: "" },
+                  { texto: "OR · ES · PE", estado: "" },
+                ]}
+              />
+            }
+          />
         </section>
         <section className="flex flex-col gap-2.5">
           <h2 className="text-titulo-3">Teclado numérico grande</h2>
-          <p className="text-subencabezado text-texto-secundario">Teclas de 56 px; acepta el teclado físico. El «menor que» espera 650 ms antes de avisar.</p>
-          <TecladoNumerico etiqueta="Hemoglobina" valor={suelto.kp} alCambiar={(v) => setSuelto((x) => ({ ...x, kp: v }))} unidad="g/dL" decimales={1} esperarAlBajar juzgar={(v) => (v < 10 ? { fuera: true, texto: "Menor de 10 g/dL · quedará en rojo" } : null)} />
+          <p className="text-subencabezado text-texto-secundario">
+            Teclas de 56 px; acepta el teclado físico. El «menor que» espera 650 ms antes de avisar.
+          </p>
+          <TecladoNumerico
+            etiqueta="Hemoglobina"
+            valor={suelto.kp}
+            alCambiar={(v) => setSuelto((x) => ({ ...x, kp: v }))}
+            unidad="g/dL"
+            decimales={1}
+            esperarAlBajar
+            juzgar={(v) =>
+              v < 10 ? { fuera: true, texto: "Menor de 10 g/dL · quedará en rojo" } : null
+            }
+          />
         </section>
         <section className="flex flex-col gap-2.5">
           <h2 className="text-titulo-3">Rojo solo para el riesgo real</h2>
-          <BloqueRiesgo titulo="Glucosa mayor de 200" subtitulo="No operable por ahora" detalle="214 mg/dL. No bloquea el ingreso; el semáforo queda en rojo." />
+          <BloqueRiesgo
+            titulo="Glucosa mayor de 200"
+            subtitulo="No operable por ahora"
+            detalle="214 mg/dL. No bloquea el ingreso; el semáforo queda en rojo."
+          />
           <div className="flex gap-3">
             <AlertaEnLinea tipo="alergia">Alergia: Penicilina</AlertaEnLinea>
             <AlertaEnLinea tipo="anticoagulante">Enoxaparina</AlertaEnLinea>
@@ -193,10 +369,34 @@ export function Demostracion() {
         titulo="Ingresar paciente"
         subtitulo="¿Por dónde llega?"
         opciones={[
-          { valor: "u", titulo: "Urgencias", descripcion: "Lesión quirúrgica, complicación o antibiótico IV", icono: "ambulancia", color: "rojo" },
-          { valor: "p", titulo: "Posquirúrgico", descripcion: "Viene de cirugía, urgente o programada", icono: "tijeras", color: "morado" },
-          { valor: "o", titulo: "De otro servicio", descripcion: "Ya internado; también a cargo de ortopedia", icono: "edificio", color: "indigo" },
-          { valor: "c", titulo: "Consulta externa", descripcion: "Programado; conserva a su médico", icono: "calendario", color: "turquesa" },
+          {
+            valor: "u",
+            titulo: "Urgencias",
+            descripcion: "Lesión quirúrgica, complicación o antibiótico IV",
+            icono: "ambulancia",
+            color: "rojo",
+          },
+          {
+            valor: "p",
+            titulo: "Posquirúrgico",
+            descripcion: "Viene de cirugía, urgente o programada",
+            icono: "tijeras",
+            color: "morado",
+          },
+          {
+            valor: "o",
+            titulo: "De otro servicio",
+            descripcion: "Ya internado; también a cargo de ortopedia",
+            icono: "edificio",
+            color: "indigo",
+          },
+          {
+            valor: "c",
+            titulo: "Consulta externa",
+            descripcion: "Programado; conserva a su médico",
+            icono: "calendario",
+            color: "turquesa",
+          },
         ]}
         alElegir={() => setTarjeta(false)}
       />
@@ -209,8 +409,19 @@ export function Demostracion() {
         pregunta={pantalla.pregunta}
         pie={pantalla.pie}
         posicion={pos}
-        resuelto={<><b className="font-semibold text-texto">Muestra</b> · datos ficticios</>}
-        alIrAlResumen={d.nombre.trim().length >= 3 && f.actual !== "resumen" && f.actual !== "nombre" ? () => { setDir(1); setF(irAlResumen(DEF, d, f)); } : undefined}
+        resuelto={
+          <>
+            <b className="font-semibold text-texto">Muestra</b> · datos ficticios
+          </>
+        }
+        alIrAlResumen={
+          d.nombre.trim().length >= 3 && f.actual !== "resumen" && f.actual !== "nombre"
+            ? () => {
+                setDir(1);
+                setF(irAlResumen(DEF, d, f));
+              }
+            : undefined
+        }
         alAtras={() => {
           const r = retrocederFlujo(DEF, d, f);
           if (!r) setAbierto(false);
