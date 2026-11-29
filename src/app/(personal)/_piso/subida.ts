@@ -49,21 +49,3 @@ export function subirConProgreso(
     xhr.send(archivo);
   });
 }
-
-/**
- * Nombre neutro para descargar o compartir: sin nombre, NSS ni cama del paciente (el archivo
- * puede reenviarse fuera de la plataforma). "estudio-rx-2026-11-29.jpg", "documento-2026-11-29.pdf".
- */
-export function nombreNeutro(a: {
-  tipo: "estudio" | "documento";
-  modalidad: string | null;
-  fecha: string | null;
-  subido_en: string;
-  mime: string;
-}): string {
-  const fecha = (a.fecha ?? a.subido_en).slice(0, 10);
-  const ext = a.mime === "application/pdf" ? "pdf" : a.mime === "image/png" ? "png" : "jpg";
-  return a.tipo === "estudio"
-    ? `estudio-${a.modalidad ?? "otro"}-${fecha}.${ext}`
-    : `documento-${fecha}.${ext}`;
-}

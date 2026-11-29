@@ -10,6 +10,7 @@ import {
   Esqueleto,
   FilaLista,
   Icono,
+  ControlSegmentado,
   IconoRecuadro,
   Lista,
   Modal,
@@ -38,6 +39,7 @@ import {
   reasignarAccion,
   retirarPorErrorAccion,
 } from "./acciones";
+import { TiraEstudios } from "@/componentes/censo/TiraEstudios";
 import { SeccionAdjuntos } from "./Adjuntos";
 import { usePiso } from "./contexto";
 import { LabsPersonalizados } from "./LabsPersonalizados";
@@ -52,12 +54,9 @@ import {
   textoSexo,
 } from "./piezas";
 
-/** Lo que hay plegado en "Más", en pocas palabras (con estudios y documentos si los hay). */
-function resumenMas(p: PacienteDelCenso): string {
-  const n = (p.adjuntos?.estudios ?? 0) + (p.adjuntos?.documentos ?? 0);
-  return n > 0
-    ? `laboratorios, ${n} ${n === 1 ? "estudio o documento" : "estudios y documentos"}, datos`
-    : "estado, grave, cama, laboratorios, estudios, datos";
+/** Estudios y documentos vivos del paciente (conteo del servidor en la fila del censo). */
+function totalAdjuntos(p: PacienteDelCenso): number {
+  return (p.adjuntos?.estudios ?? 0) + (p.adjuntos?.documentos ?? 0);
 }
 
 /** Texto que se copia de un paciente: los datos de identificación separados por tabulador. */
@@ -123,6 +122,8 @@ const LABS: { clave: EstudioLab; nombre: string; unidad: string; fmt: (v: number
 export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspector?: boolean }) {
   const piso = usePiso();
   const [mas, setMas] = useState(false);
+  // Pestañas de la ficha: lo aprobado ("Resumen") y "Estudios y labs" (decisión del dueño).
+  const [pestana, setPestana] = useState<"resumen" | "estudios">("resumen");
   const [ocupado, iniciar] = useTransition();
   const [modalGrave, setModalGrave] = useState(false);
   const [modalAgregar, setModalAgregar] = useState(false);
@@ -142,6 +143,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   if (visto !== p.estancia_id) {
     setVisto(p.estancia_id);
     setMas(false);
+    setPestana("resumen");
     setNuevosAlAbrir(new Set(p.pendientes.filter((x) => x.nuevo).map((x) => x.id)));
   }
 
@@ -260,267 +262,316 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         })}
       </div>
 
-      <BotonSiguientePaso
-        paso={p.siguientePaso}
-        estanciaId={p.estancia_id}
-        alTocar={p.siguientePaso.accion === "resolver_pendientes" ? resolverDesdePaso : undefined}
-        ocupado={ocupado}
+      <ControlSegmentado
+        etiqueta="Secciones de la ficha"
+        valor={pestana}
+        alCambiar={(v) => setPestana(v as "resumen" | "estudios")}
+        anchoCompleto
+        opciones={[
+          { valor: "resumen", etiqueta: "Resumen" },
+          {
+            valor: "estudios",
+            etiqueta: (
+              <span className="inline-flex items-center gap-1.5">
+                Estudios y labs
+                {totalAdjuntos(p) > 0 ? (
+                  <span className="inline-flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-relleno-fuerte px-1 text-leyenda-2 font-semibold tabular-nums">
+                    {totalAdjuntos(p)}
+                  </span>
+                ) : null}
+              </span>
+            ),
+            etiquetaAccesible:
+              totalAdjuntos(p) > 0
+                ? `Estudios y laboratorios, ${totalAdjuntos(p)} ${totalAdjuntos(p) === 1 ? "adjunto" : "adjuntos"}`
+                : "Estudios y laboratorios",
+          },
+        ]}
       />
 
-      <div id={idPendientes}>
-        <Lista
-          titulo={`Pendientes · ${pendientes.length}`}
-          accion={
-            pendientes.length > 0 ? (
-              <span className="text-pie text-texto-secundario">Toca para resolver</span>
-            ) : undefined
-          }
-        >
-          {pendientes.length === 0 ? (
-            <FilaLista titulo={<span className="text-texto-secundario">Sin pendientes</span>} />
+      {pestana === "estudios" ? (
+        <div className="flex flex-col gap-6">
+          <Laboratorios p={p} />
+          <SeccionAdjuntos p={p} />
+        </div>
+      ) : (
+        <>
+          <BotonSiguientePaso
+            paso={p.siguientePaso}
+            estanciaId={p.estancia_id}
+            alTocar={
+              p.siguientePaso.accion === "resolver_pendientes" ? resolverDesdePaso : undefined
+            }
+            ocupado={ocupado}
+          />
+
+          <div id={idPendientes}>
+            <Lista
+              titulo={`Pendientes · ${pendientes.length}`}
+              accion={
+                pendientes.length > 0 ? (
+                  <span className="text-pie text-texto-secundario">Toca para resolver</span>
+                ) : undefined
+              }
+            >
+              {pendientes.length === 0 ? (
+                <FilaLista titulo={<span className="text-texto-secundario">Sin pendientes</span>} />
+              ) : null}
+              {pendientes.length === 0
+                ? null
+                : pendientes.map((x) => {
+                    const texto =
+                      p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
+                    const g = ICONO_GRUPO[GRUPO_PENDIENTE[x.tipo]];
+                    return (
+                      <FilaLista
+                        key={x.id}
+                        chevron={false}
+                        etiqueta={`Resolver: ${texto}`}
+                        onClick={() => piso.resolver(x.id, texto)}
+                        inicio={
+                          <span className="flex items-center gap-3">
+                            <span
+                              aria-hidden="true"
+                              className="size-6 shrink-0 rounded-[7px] border-2 border-borde-control"
+                            />
+                            <IconoRecuadro icono={g.icono} color={g.color} className="size-7!" />
+                          </span>
+                        }
+                        titulo={texto}
+                        detalle={detallePendiente({
+                          nuevo: nuevosAlAbrir.has(x.id),
+                          delJefe: Boolean(x.del_jefe),
+                          encadenado: x.origen === "cadena",
+                        })}
+                      />
+                    );
+                  })}
+              <FilaLista
+                icono="mas"
+                colorIcono="gris"
+                titulo={<span className="text-acento">Agregar pendiente</span>}
+                chevron={false}
+                onClick={() => setModalAgregar(true)}
+              />
+            </Lista>
+          </div>
+
+          <p className="px-1 text-subencabezado text-texto-secundario">
+            {textoDiagnostico(p)}
+            {p.diagnostico.cie10 ? ` · ${p.diagnostico.cie10}` : ""}
+            {p.medico_tratante?.nombre ? ` · ${p.medico_tratante.nombre}` : ""}
+          </p>
+
+          {totalAdjuntos(p) > 0 ? (
+            // Acceso rápido sin cambiar de pestaña; no descarga nada hasta que se toca.
+            <TiraEstudios
+              key={p.estancia_id}
+              estanciaId={p.estancia_id}
+              conteo={p.adjuntos}
+              esJefe={piso.esJefe}
+              className="px-1"
+            />
           ) : null}
-          {pendientes.length === 0
-            ? null
-            : pendientes.map((x) => {
-                const texto =
-                  p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
-                const g = ICONO_GRUPO[GRUPO_PENDIENTE[x.tipo]];
-                return (
+
+          <button
+            type="button"
+            aria-expanded={mas}
+            aria-controls={idMas}
+            onClick={() => setMas((m) => !m)}
+            className="esquina-continua boton-resorte flex min-h-fila w-full items-center gap-3 rounded-grupo bg-superficie px-4 text-left"
+          >
+            <span className="flex-1 text-encabezado font-semibold text-texto">Más</span>
+            <span className="truncate text-pie text-texto-secundario">
+              estado, grave, cama, valoraciones, datos
+            </span>
+            <Icono
+              nombre="chevron-derecha"
+              tamano={17}
+              grosor={2.6}
+              className={clases(
+                "shrink-0 text-texto-cuaternario transition-transform duration-(--duracion-rapida)",
+                mas && "rotate-90",
+              )}
+            />
+          </button>
+
+          <div id={idMas} hidden={!mas} className="flex flex-col gap-6">
+            {mas ? (
+              <>
+                <Lista titulo="Acciones">
+                  <FilaAccion
+                    href={`/censo/${p.estancia_id}/estado`}
+                    icono="ajustes"
+                    color="gris"
+                    titulo="Cambiar estado a mano"
+                    detalle={`Ahora: ${ETIQUETA_ESTADO[p.estadoEfectivo]} · queda en el registro`}
+                  />
                   <FilaLista
-                    key={x.id}
-                    chevron={false}
-                    etiqueta={`Resolver: ${texto}`}
-                    onClick={() => piso.resolver(x.id, texto)}
-                    inicio={
-                      <span className="flex items-center gap-3">
-                        <span
-                          aria-hidden="true"
-                          className="size-6 shrink-0 rounded-[7px] border-2 border-borde-control"
-                        />
-                        <IconoRecuadro icono={g.icono} color={g.color} className="size-7!" />
+                    icono="atencion"
+                    colorIcono={p.grave ? "gris" : "rojo"}
+                    titulo={p.grave ? "Quitar grave" : "Marcar grave"}
+                    detalle={p.grave ? "Queda registrado a tu nombre" : "Con motivo"}
+                    onClick={p.grave ? quitarGrave : () => setModalGrave(true)}
+                    deshabilitada={ocupado}
+                  />
+                  <FilaAccion
+                    href={`/censo/${p.estancia_id}/cama`}
+                    icono="cama"
+                    color="azul"
+                    titulo="Cambiar de cama"
+                    detalle={textoCama(p.cama, p.via_ingreso)}
+                  />
+                  <FilaAccion
+                    href={`/censo/${p.estancia_id}/tercer-nivel`}
+                    icono="ambulancia"
+                    color="naranja"
+                    titulo="Envío a tercer nivel"
+                    detalle={
+                      p.envio_tercer_nivel
+                        ? `En curso${p.envio_tercer_nivel.folio ? ` · folio ${p.envio_tercer_nivel.folio}` : ""}`
+                        : "Fecha, hora y folio"
+                    }
+                  />
+                  <FilaAccion
+                    href={`/censo/${p.estancia_id}/otro-servicio`}
+                    icono="edificio"
+                    color="morado"
+                    titulo="A cargo de otro servicio"
+                    detalle={
+                      p.a_cargo_otro_servicio
+                        ? `${p.a_cargo_otro_servicio.servicio ?? "Otro servicio"} · ${p.a_cargo_otro_servicio.motivo}`
+                        : "Motivo obligatorio"
+                    }
+                  />
+                  <FilaAccion
+                    href={`/censo/${p.estancia_id}/egreso`}
+                    icono="salir"
+                    color="verde"
+                    titulo="Egresar"
+                    detalle="Alta, defunción, traslado o alta voluntaria"
+                  />
+                </Lista>
+
+                {piso.esJefe ? (
+                  <Lista titulo="Solo el jefe">
+                    <FilaLista
+                      icono="persona"
+                      colorIcono="indigo"
+                      titulo="Reasignar médico tratante"
+                      detalle={`Ahora: ${p.medico_tratante?.nombre ?? "sin asignar"}${p.tratanteTemporal ? " (temporal)" : ""}`}
+                      onClick={() => setModalReasignar(true)}
+                    />
+                    <FilaLista
+                      icono="deshacer"
+                      colorIcono="gris"
+                      titulo="Retirar por error"
+                      detalle="Sale del censo sin egreso; se puede restituir"
+                      onClick={() => setModalRetirar(true)}
+                    />
+                  </Lista>
+                ) : null}
+
+                <Valoraciones p={p} />
+
+                {p.relojMeta && p.meta_tiempo ? (
+                  <div className="esquina-continua flex items-center gap-4 rounded-grupo bg-superficie p-4">
+                    <RelojFractura
+                      horas={Math.round(p.relojMeta.horas)}
+                      amarillo={Number(p.meta_tiempo.horas_amarillo)}
+                      rojo={Number(p.meta_tiempo.horas_rojo)}
+                      tamano={56}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-encabezado text-texto">{p.relojMeta.nombre}</p>
+                      <p className="text-pie text-texto-secundario">
+                        {p.relojMeta.detenido
+                          ? "Hasta la entrada a quirófano"
+                          : "Desde el ingreso a piso"}{" "}
+                        · meta: cirugía antes de {Number(p.meta_tiempo.horas_rojo)} h
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
+
+                <Lista titulo="Datos">
+                  <FilaLista
+                    titulo="NSS"
+                    valor={
+                      <span className="select-text">
+                        {p.paciente.nss_completo ?? p.paciente.nss ?? "Provisional"}
                       </span>
                     }
-                    titulo={texto}
-                    detalle={detallePendiente({
-                      nuevo: nuevosAlAbrir.has(x.id),
-                      delJefe: Boolean(x.del_jefe),
-                      encadenado: x.origen === "cadena",
-                    })}
+                    accesorio={
+                      p.paciente.nss ? (
+                        <button
+                          type="button"
+                          aria-label={`Copiar NSS ${p.paciente.nss}`}
+                          onClick={() =>
+                            void copiar(p.paciente.nss_completo ?? p.paciente.nss!, "NSS copiado")
+                          }
+                          className="boton-resorte relative -mr-1 inline-flex size-8 items-center justify-center rounded-full text-acento after:absolute after:-inset-1.5 after:content-[''] hover:bg-relleno"
+                        >
+                          <Icono nombre="copiar" tamano={16} />
+                        </button>
+                      ) : undefined
+                    }
                   />
-                );
-              })}
-          <FilaLista
-            icono="mas"
-            colorIcono="gris"
-            titulo={<span className="text-acento">Agregar pendiente</span>}
-            chevron={false}
-            onClick={() => setModalAgregar(true)}
-          />
-        </Lista>
-      </div>
+                  <FilaLista titulo="Agregado" valor={p.paciente.agregado ?? "—"} />
+                  <FilaLista titulo="Cama" valor={textoCama(p.cama, p.via_ingreso)} />
+                  <FilaLista
+                    titulo="Ingreso"
+                    valor={`${fechaCorta(p.ingreso_en)} ${hora(p.ingreso_en)} · ${ETIQUETA_VIA[p.via_ingreso]}`}
+                  />
+                  <FilaLista
+                    titulo="Médico tratante"
+                    valor={p.medico_tratante?.nombre ?? "Sin asignar"}
+                    detalle={p.suplenciaTexto ?? undefined}
+                  />
+                  <FilaLista
+                    titulo="Estado"
+                    valor={ETIQUETA_ESTADO[p.estadoEfectivo]}
+                    detalle={
+                      [p.estado_motivo, `desde ${fechaCorta(p.estado_desde)}`]
+                        .filter(Boolean)
+                        .join(" · ") || undefined
+                    }
+                  />
+                  {p.comorbilidades.length > 0 ? (
+                    <FilaLista
+                      titulo="Crónicas"
+                      valor={[...p.comorbilidades, p.comorbilidad_otra].filter(Boolean).join(", ")}
+                    />
+                  ) : null}
+                  {p.estudios_imagen.length > 0 ? (
+                    <FilaLista titulo="Imagen" valor={p.estudios_imagen.join(", ")} />
+                  ) : null}
+                  {p.paciente.tipo_sangre ? (
+                    <FilaLista titulo="Tipo de sangre" valor={p.paciente.tipo_sangre} />
+                  ) : null}
+                  {p.manejo_inicial ? (
+                    <FilaLista titulo="Manejo inicial" detalle={p.manejo_inicial} />
+                  ) : null}
+                  {p.tratamiento_requerido ? (
+                    <FilaLista titulo="Requiere" detalle={p.tratamiento_requerido} />
+                  ) : null}
+                </Lista>
 
-      <p className="px-1 text-subencabezado text-texto-secundario">
-        {textoDiagnostico(p)}
-        {p.diagnostico.cie10 ? ` · ${p.diagnostico.cie10}` : ""}
-        {p.medico_tratante?.nombre ? ` · ${p.medico_tratante.nombre}` : ""}
-      </p>
+                <Registro estanciaId={p.estancia_id} />
 
-      <button
-        type="button"
-        aria-expanded={mas}
-        aria-controls={idMas}
-        onClick={() => setMas((m) => !m)}
-        className="esquina-continua boton-resorte flex min-h-fila w-full items-center gap-3 rounded-grupo bg-superficie px-4 text-left"
-      >
-        <span className="flex-1 text-encabezado font-semibold text-texto">Más</span>
-        <span className="truncate text-pie text-texto-secundario">{resumenMas(p)}</span>
-        <Icono
-          nombre="chevron-derecha"
-          tamano={17}
-          grosor={2.6}
-          className={clases(
-            "shrink-0 text-texto-cuaternario transition-transform duration-(--duracion-rapida)",
-            mas && "rotate-90",
-          )}
-        />
-      </button>
-
-      <div id={idMas} hidden={!mas} className="flex flex-col gap-6">
-        {mas ? (
-          <>
-            <Lista titulo="Acciones">
-              <FilaAccion
-                href={`/censo/${p.estancia_id}/estado`}
-                icono="ajustes"
-                color="gris"
-                titulo="Cambiar estado a mano"
-                detalle={`Ahora: ${ETIQUETA_ESTADO[p.estadoEfectivo]} · queda en el registro`}
-              />
-              <FilaLista
-                icono="atencion"
-                colorIcono={p.grave ? "gris" : "rojo"}
-                titulo={p.grave ? "Quitar grave" : "Marcar grave"}
-                detalle={p.grave ? "Queda registrado a tu nombre" : "Con motivo"}
-                onClick={p.grave ? quitarGrave : () => setModalGrave(true)}
-                deshabilitada={ocupado}
-              />
-              <FilaAccion
-                href={`/censo/${p.estancia_id}/cama`}
-                icono="cama"
-                color="azul"
-                titulo="Cambiar de cama"
-                detalle={textoCama(p.cama, p.via_ingreso)}
-              />
-              <FilaAccion
-                href={`/censo/${p.estancia_id}/tercer-nivel`}
-                icono="ambulancia"
-                color="naranja"
-                titulo="Envío a tercer nivel"
-                detalle={
-                  p.envio_tercer_nivel
-                    ? `En curso${p.envio_tercer_nivel.folio ? ` · folio ${p.envio_tercer_nivel.folio}` : ""}`
-                    : "Fecha, hora y folio"
-                }
-              />
-              <FilaAccion
-                href={`/censo/${p.estancia_id}/otro-servicio`}
-                icono="edificio"
-                color="morado"
-                titulo="A cargo de otro servicio"
-                detalle={
-                  p.a_cargo_otro_servicio
-                    ? `${p.a_cargo_otro_servicio.servicio ?? "Otro servicio"} · ${p.a_cargo_otro_servicio.motivo}`
-                    : "Motivo obligatorio"
-                }
-              />
-              <FilaAccion
-                href={`/censo/${p.estancia_id}/egreso`}
-                icono="salir"
-                color="verde"
-                titulo="Egresar"
-                detalle="Alta, defunción, traslado o alta voluntaria"
-              />
-            </Lista>
-
-            {piso.esJefe ? (
-              <Lista titulo="Solo el jefe">
-                <FilaLista
-                  icono="persona"
-                  colorIcono="indigo"
-                  titulo="Reasignar médico tratante"
-                  detalle={`Ahora: ${p.medico_tratante?.nombre ?? "sin asignar"}${p.tratanteTemporal ? " (temporal)" : ""}`}
-                  onClick={() => setModalReasignar(true)}
-                />
-                <FilaLista
-                  icono="deshacer"
-                  colorIcono="gris"
-                  titulo="Retirar por error"
-                  detalle="Sale del censo sin egreso; se puede restituir"
-                  onClick={() => setModalRetirar(true)}
-                />
-              </Lista>
+                <Boton
+                  icono="copiar"
+                  variante="tintado"
+                  ancho="completo"
+                  onClick={() => void copiar(textoCopia(p), "Datos del paciente copiados")}
+                >
+                  Copiar datos
+                </Boton>
+              </>
             ) : null}
-
-            <Laboratorios p={p} />
-            <Valoraciones p={p} />
-            <SeccionAdjuntos p={p} />
-
-            {p.relojMeta && p.meta_tiempo ? (
-              <div className="esquina-continua flex items-center gap-4 rounded-grupo bg-superficie p-4">
-                <RelojFractura
-                  horas={Math.round(p.relojMeta.horas)}
-                  amarillo={Number(p.meta_tiempo.horas_amarillo)}
-                  rojo={Number(p.meta_tiempo.horas_rojo)}
-                  tamano={56}
-                />
-                <div className="min-w-0">
-                  <p className="text-encabezado text-texto">{p.relojMeta.nombre}</p>
-                  <p className="text-pie text-texto-secundario">
-                    {p.relojMeta.detenido
-                      ? "Hasta la entrada a quirófano"
-                      : "Desde el ingreso a piso"}{" "}
-                    · meta: cirugía antes de {Number(p.meta_tiempo.horas_rojo)} h
-                  </p>
-                </div>
-              </div>
-            ) : null}
-
-            <Lista titulo="Datos">
-              <FilaLista
-                titulo="NSS"
-                valor={
-                  <span className="select-text">
-                    {p.paciente.nss_completo ?? p.paciente.nss ?? "Provisional"}
-                  </span>
-                }
-                accesorio={
-                  p.paciente.nss ? (
-                    <button
-                      type="button"
-                      aria-label={`Copiar NSS ${p.paciente.nss}`}
-                      onClick={() =>
-                        void copiar(p.paciente.nss_completo ?? p.paciente.nss!, "NSS copiado")
-                      }
-                      className="boton-resorte relative -mr-1 inline-flex size-8 items-center justify-center rounded-full text-acento after:absolute after:-inset-1.5 after:content-[''] hover:bg-relleno"
-                    >
-                      <Icono nombre="copiar" tamano={16} />
-                    </button>
-                  ) : undefined
-                }
-              />
-              <FilaLista titulo="Agregado" valor={p.paciente.agregado ?? "—"} />
-              <FilaLista titulo="Cama" valor={textoCama(p.cama, p.via_ingreso)} />
-              <FilaLista
-                titulo="Ingreso"
-                valor={`${fechaCorta(p.ingreso_en)} ${hora(p.ingreso_en)} · ${ETIQUETA_VIA[p.via_ingreso]}`}
-              />
-              <FilaLista
-                titulo="Médico tratante"
-                valor={p.medico_tratante?.nombre ?? "Sin asignar"}
-                detalle={p.suplenciaTexto ?? undefined}
-              />
-              <FilaLista
-                titulo="Estado"
-                valor={ETIQUETA_ESTADO[p.estadoEfectivo]}
-                detalle={
-                  [p.estado_motivo, `desde ${fechaCorta(p.estado_desde)}`]
-                    .filter(Boolean)
-                    .join(" · ") || undefined
-                }
-              />
-              {p.comorbilidades.length > 0 ? (
-                <FilaLista
-                  titulo="Crónicas"
-                  valor={[...p.comorbilidades, p.comorbilidad_otra].filter(Boolean).join(", ")}
-                />
-              ) : null}
-              {p.estudios_imagen.length > 0 ? (
-                <FilaLista titulo="Imagen" valor={p.estudios_imagen.join(", ")} />
-              ) : null}
-              {p.paciente.tipo_sangre ? (
-                <FilaLista titulo="Tipo de sangre" valor={p.paciente.tipo_sangre} />
-              ) : null}
-              {p.manejo_inicial ? (
-                <FilaLista titulo="Manejo inicial" detalle={p.manejo_inicial} />
-              ) : null}
-              {p.tratamiento_requerido ? (
-                <FilaLista titulo="Requiere" detalle={p.tratamiento_requerido} />
-              ) : null}
-            </Lista>
-
-            <Registro estanciaId={p.estancia_id} />
-
-            <Boton
-              icono="copiar"
-              variante="tintado"
-              ancho="completo"
-              onClick={() => void copiar(textoCopia(p), "Datos del paciente copiados")}
-            >
-              Copiar datos
-            </Boton>
-          </>
-        ) : null}
-      </div>
+          </div>
+        </>
+      )}
 
       <MarcarGrave abierto={modalGrave} alCerrar={() => setModalGrave(false)} p={p} />
       <AgregarPendiente

@@ -3,7 +3,6 @@
 import { refresh } from "next/cache";
 import {
   agregarLaboratorio,
-  anularArchivo,
   anularLaboratorioPersonalizado,
   corregirLaboratorio,
   ErrorCenso,
@@ -21,8 +20,6 @@ import type {
 import {
   confirmarSubidaAdjunto,
   prepararSubidaAdjunto,
-  registrarAdjuntoCompartido,
-  urlDeAdjunto,
   type EntradaAdjunto,
 } from "@/lib/servidor/adjuntos";
 import type { Resultado } from "./acciones";
@@ -162,34 +159,6 @@ export async function prepararAdjuntoAccion(
 export async function confirmarAdjuntoAccion(archivoId: string): Promise<Resultado> {
   return conSesion(async (c) => {
     await confirmarSubidaAdjunto(c, archivoId);
-    return undefined;
-  }, true);
-}
-
-/** URL firmada de 60 s para ver (o descargar: queda como "exportar"); la apertura se registra. */
-export async function urlAdjuntoAccion(
-  archivoId: string,
-  descarga = false,
-): Promise<Resultado<{ url: string; mime: string }>> {
-  return conSesion(async (c) => {
-    const r = await urlDeAdjunto(c, archivoId, { descarga });
-    return { url: r.url, mime: r.mime };
-  });
-}
-
-/** Antes de abrir el menú de compartir del teléfono: queda registrado aunque se cancele. */
-export async function registrarCompartidoAccion(archivoId: string): Promise<Resultado> {
-  return conSesion(async (c) => {
-    await registrarAdjuntoCompartido(c, archivoId);
-    return undefined;
-  });
-}
-
-/** Solo el jefe (la base lo exige), con motivo. */
-export async function anularAdjuntoAccion(archivoId: string, motivo: string): Promise<Resultado> {
-  if (!motivo.trim()) return { ok: false, error: "Escribe el motivo." };
-  return conSesion(async (c) => {
-    await anularArchivo(c, archivoId, motivo.trim());
     return undefined;
   }, true);
 }

@@ -100,7 +100,7 @@ async function residenteEn(browser: Browser, j: Jefatura) {
   return { ctx, page };
 }
 
-async function abrirMas(page: Page) {
+async function abrirEstudios(page: Page) {
   await page.goto("/censo");
   await page
     .getByRole("region", { name: "Pacientes del censo (datos de prueba)" })
@@ -109,8 +109,10 @@ async function abrirMas(page: Page) {
     .click();
   const ficha = page.getByRole("complementary", { name: PACIENTE });
   await expect(ficha).toBeVisible();
-  const mas = ficha.getByRole("button", { name: /^Más/ });
-  if ((await mas.getAttribute("aria-expanded")) !== "true") await mas.click();
+  // Pestaña "Estudios y labs" de la ficha (radio del control segmentado).
+  const pestana = ficha.getByRole("radio", { name: /^Estudios y laboratorios/ });
+  await pestana.evaluate((r: HTMLInputElement) => r.click());
+  await expect(pestana).toBeChecked();
   return ficha;
 }
 
@@ -127,7 +129,7 @@ test("laboratorios: los cinco fijos siempre; agregar, corregir y anular uno pers
 }) => {
   const { j, estanciaId } = await servicio();
   const { ctx, page } = await residenteEn(browser, j);
-  const ficha = await abrirMas(page);
+  const ficha = await abrirEstudios(page);
   const labs = ficha.getByRole("region", { name: "Laboratorios" });
   for (const n of ["Hb", "TP", "Plaquetas", "Glucosa", "TSH"]) {
     await expect(labs.getByText(n, { exact: true })).toBeVisible();
@@ -177,7 +179,7 @@ test("estudio: foto comprimida, vista previa, subida con corte y reintento, viso
 }) => {
   const { j, estanciaId } = await servicio();
   const { ctx, page } = await residenteEn(browser, j);
-  const ficha = await abrirMas(page);
+  const ficha = await abrirEstudios(page);
   const seccion = ficha.getByRole("region", { name: "Estudios y documentos" });
   await seccion.getByRole("button", { name: "Agregar estudio" }).click();
   const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
@@ -187,7 +189,9 @@ test("estudio: foto comprimida, vista previa, subida con corte y reintento, viso
     buffer: pngSintetico(1200, 900),
   });
   await expect(tarjeta.getByRole("img", { name: "Vista previa del estudio" })).toBeVisible();
-  await tarjeta.getByRole("radio", { name: "TAC" }).check({ force: true });
+  // El radio del segmentado está oculto a la vista (lo cubre su etiqueta): se activa directo.
+  await tarjeta.getByRole("radio", { name: "TAC" }).evaluate((r: HTMLInputElement) => r.click());
+  await expect(tarjeta.getByRole("radio", { name: "TAC" })).toBeChecked();
   await tarjeta.getByRole("textbox", { name: "Descripción (opcional)" }).fill("Cráneo simple");
 
   // La primera subida se corta: lo capturado se conserva y se reintenta.
@@ -216,6 +220,11 @@ test("estudio: foto comprimida, vista previa, subida con corte y reintento, viso
   expect(archivo?.mime).toBe("image/jpeg");
   expect(archivo?.sha256).not.toBeNull();
 
+  // La pestaña lleva el contador.
+  await expect(
+    ficha.getByRole("radio", { name: "Estudios y laboratorios, 1 adjunto" }),
+  ).toBeAttached();
+
   // Ver: imagen desde memoria, con zoom.
   await seccion.getByRole("button", { name: /^Abrir TAC · Cráneo simple/ }).click();
   const visor = page.getByRole("dialog", { name: "TAC · Cráneo simple" });
@@ -226,6 +235,14 @@ test("estudio: foto comprimida, vista previa, subida con corte y reintento, viso
     .toBeGreaterThan(0);
   await visor.getByRole("button", { name: "Acercar" }).click();
   await expect(visor.getByText("200 %")).toBeVisible();
+
+  // Desde "Resumen", la tira de estudios abre el mismo visor sin haber descargado nada antes.
+  await visor.getByRole("button", { name: "Cerrar" }).first().click();
+  await expect(visor).toBeHidden();
+  const resumen = ficha.getByRole("radio", { name: "Resumen" });
+  await resumen.evaluate((r: HTMLInputElement) => r.click());
+  await ficha.getByRole("button", { name: "Ver estudios y documentos (1)" }).click();
+  await expect(visor.getByRole("img", { name: "TAC · Cráneo simple" })).toBeVisible();
 
   // Descargar (escritorio): aviso de privacidad con un solo botón; nombre neutro.
   await visor.getByRole("button", { name: "Descargar" }).click();
@@ -245,7 +262,7 @@ test("documento: dos fotos se convierten en UN PDF en el navegador y se sube", a
 }) => {
   const { j, estanciaId } = await servicio();
   const { ctx, page } = await residenteEn(browser, j);
-  const ficha = await abrirMas(page);
+  const ficha = await abrirEstudios(page);
   await ficha.getByRole("button", { name: "Agregar documento" }).click();
   const tarjeta = page.getByRole("dialog", { name: "Agregar documento" });
   await tarjeta.locator('input[data-entrada="galeria"]').setInputFiles([
@@ -297,7 +314,7 @@ test("cuota de la estancia y rechazo entre servicios", async ({ browser }) => {
     .eq("servicio_id", j.servicioId);
 
   const { ctx, page } = await residenteEn(browser, j);
-  let ficha = await abrirMas(page);
+  let ficha = await abrirEstudios(page);
   await ficha.getByRole("button", { name: "Agregar estudio" }).click();
   const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
   await tarjeta.locator('input[data-entrada="galeria"]').setInputFiles({
@@ -309,7 +326,7 @@ test("cuota de la estancia y rechazo entre servicios", async ({ browser }) => {
   await expect(tarjeta).toBeHidden({ timeout: 20_000 });
 
   // Llena: la ficha lo dice y no ofrece agregar más.
-  ficha = await abrirMas(page);
+  ficha = await abrirEstudios(page);
   await expect(ficha.getByText(/Se llegó al límite de este internamiento/)).toBeVisible();
   await expect(ficha.getByRole("button", { name: "Agregar documento" })).toBeDisabled();
   // Y la base lo rechaza aunque se intente directo (con la cuenta del jefe: el enlace del
