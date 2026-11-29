@@ -737,17 +737,16 @@ export function DemoAmbientes() {
 }
 
 const columnasDatos: ColumnaDatos<PacientePrueba>[] = [
+  { clave: "cama", titulo: "Cama", ancho: 64, fija: true, valor: (p) => p.cama, numerica: true },
   {
     clave: "nombre",
     titulo: "Nombre",
     ancho: 190,
-    fija: true,
     copiable: true,
     valor: (p) => p.nombre,
     celda: (p) => <span className="font-semibold">{p.nombre}</span>,
   },
   { clave: "nss", titulo: "NSS", ancho: 124, copiable: true, valor: (p) => p.nss, numerica: true },
-  { clave: "cama", titulo: "Cama", ancho: 64, valor: (p) => p.cama, numerica: true },
   {
     clave: "edad",
     titulo: "Edad",

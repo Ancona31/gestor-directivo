@@ -96,3 +96,18 @@ persona → [rol_tratante] → estancia → candado consultivo de cama → filas
 - `bypassrls` del rol dueño de las funciones en Supabase (supuesto de 0005).
 - `npm run tipos:bd:verificar` contra el stack de Supabase: lo hará CI, porque el stack local es compartido con otros escritores y no lo reinicié.
 - La tarea `avanzar_prealtas` con pg_cron (en local no hay pg_cron; se probó llamándola).
+
+## Integración con `foundation` (F0-14/F0-16)
+
+- `git merge foundation` (merge, sin rebase). En `999_guardas_globales.sql` conservé las dos listas blancas: la del censo (0040–0043) y la de archivos (0018).
+- `src/tipos/bd.ts` lo regeneré con el mismo procedimiento sobre 0001–0018 más 0040–0043. Antes comprobé que sobre 0001–0018 solas reproduce byte a byte el archivo de `foundation`.
+- La semilla funcionó sin cambios con mis migraciones: los pendientes automáticos y la cama única no la rompen. Además la **amplié** para poblar lo nuevo pasando por las funciones del censo, como el jefe de prueba y antes de fijar los estados del escenario:
+  - laboratorios con clave fija (incluido un aviso de Hb posquirúrgica baja);
+  - protocolo completo y VPO/VPA en los que no son "recién ingresado";
+  - pendientes manuales;
+  - TCE sin resolver;
+  - un paciente a cargo de Medicina Interna con su actualización de hoy;
+  - salidas de los nueve operados.
+
+  Sigue siendo idempotente: la segunda corrida no deja filas nuevas ni sube versiones, y las cadenas quedan íntegras. `020_semilla.sql` ahora también lo comprueba.
+- Corriendo `probar` sobre una base ya sembrada fallaban dos conteos globales: `010_mensajeria` (la semilla ahora deja una notificación) y unas consultas de `040_censo` hechas como superusuario. Los dos ahora cuentan solo su servicio, igual que `foundation` hizo con 001 y 013.

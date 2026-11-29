@@ -328,7 +328,7 @@ begin
 end $$;
 reset role;
 select pg_temp.debe_fallar(format($q$update public.pendientes set estado = 'abierto', cerrado_en = null,
-  cierre_nota = null where id = %L$q$, (select id from public.pendientes where tipo = 'donadores')),
+  cierre_nota = null where id = %L$q$, (select id from public.pendientes where tipo = 'donadores' and servicio_id = '00000000-0000-0000-0000-0000000000b1')),
   'ni el dueño reabre un pendiente cerrado');
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
@@ -411,9 +411,11 @@ end $$;
 reset role;
 do $$
 begin
-  assert (select count(*) from public.notificaciones where tipo = 'hb_posquirurgica_baja') = 1;
-  assert (select count(*) from public.notificaciones where tipo = 'valorar_transfusion' and severidad = 'urgente') = 2;
-  assert (select bool_and(destinatario_id = (pg_temp.est('tiroides')).medico_tratante_id) from public.notificaciones),
+  assert (select count(*) from public.notificaciones where tipo = 'hb_posquirurgica_baja' and servicio_id = '00000000-0000-0000-0000-0000000000b1') = 1;
+  assert (select count(*) from public.notificaciones where tipo = 'valorar_transfusion' and severidad = 'urgente'
+            and servicio_id = '00000000-0000-0000-0000-0000000000b1') = 2;
+  assert (select bool_and(destinatario_id = (pg_temp.est('tiroides')).medico_tratante_id) from public.notificaciones
+           where servicio_id = '00000000-0000-0000-0000-0000000000b1'),
     'al médico tratante';
   assert (select count(*) from public.salidas_operado where estancia_id = pg_temp.k('tiroides')) = 3;
 end $$;

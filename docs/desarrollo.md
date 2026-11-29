@@ -38,7 +38,11 @@ npm run supabase:parar
 
 - Usa la misma CLI que CI y staging (`supabase@3.4.0`, por `npx`). Configuración en
   `supabase/config.toml`: sesiones anónimas encendidas, `app` expuesto en la API (ahí viven las
-  funciones del canje) y apagados Studio, Storage, Realtime, correo, funciones y analítica.
+  funciones del canje), Storage encendido (buckets privados de 0018; lo prueba
+  `e2e/archivos.spec.ts`) y apagados Studio, Realtime, correo, funciones y analítica.
+- `scripts/bd-local.sh` (Postgres simple) no tiene Storage real: `supabase/local/sustituto_auth.sql`
+  crea un esquema `storage` mínimo (tablas `buckets` y `objects`) para que las políticas de 0018
+  se prueben en `supabase/tests/018_archivos.sql`. Subida y URLs firmadas solo con Supabase local.
 - Puertos fijos: API `54321`, base `54322` (`postgres/postgres`). Dos escritores en la misma
   máquina no pueden tenerlo levantado a la vez; usa `bd:todo` con `BD_LOCAL` para lo de SQL.
 - `supabase db reset` (`scripts/supabase-local.sh reiniciar`) recrea la base tras cambiar
@@ -76,6 +80,27 @@ npm run supabase:parar
 - Privilegios por defecto: toda tabla, secuencia o función nueva en `public` se concede a `anon`,
   `authenticated` y `service_role`. Cada migración debe revocar de forma explícita; la guarda
   `999_guardas_globales.sql` lo comprueba. `service_role` conserva `delete` y `truncate`.
+
+## Semilla de datos de prueba
+
+```bash
+npm run bd:semilla          # Postgres local (BD_LOCAL=<base>, ya migrada con bd:reiniciar o bd:todo)
+npm run supabase:semilla    # el Supabase local (127.0.0.1:54322)
+```
+
+`supabase/seed/semilla.sql` (F0-16) deja un servicio de ortopedia de prueba con 24 camas
+censables, jefe, 6 médicos de base en el rol (una de vacaciones), 8 residentes y 24 pacientes
+en todos los estados del censo (graves, en cama de otro servicio, en espera de cama, prealta,
+alta demorada, envío a tercer nivel, consulta externa, reingreso, operados de ayer, alergias,
+anticoagulante, Hb fuera de rango) y dos egresos. Todo ficticio y evidente ("Paciente Prueba 01",
+NSS `99000000NN`). Es idempotente y respeta la auditoría (entra por las funciones de la app a
+nombre del jefe de prueba); al terminar verifica las cadenas.
+
+**No es una migración y nunca corre fuera de esta máquina:** `scripts/bd-semilla.sh` rechaza
+cualquier host que no sea local, `VERCEL_ENV`, `ENTORNO=staging|produccion` y cadenas de conexión
+a Supabase en la nube; la semilla exige la marca `gestor.semilla=local` (solo la fija el guion) y
+no corre sobre una base con pacientes fuera de las unidades de prueba. Las pruebas:
+`supabase/tests/020_semilla.sql` y `semilla_guardas.sh`.
 
 ## Formato (Prettier)
 
