@@ -147,6 +147,12 @@ const trazos = {
     </>
   ),
   escudo: <path d="M12 3.2 5 6v5.5c0 4.4 3 8 7 9.3 4-1.3 7-4.9 7-9.3V6Z" />,
+  candado: (
+    <>
+      <rect x="5.5" y="10.5" width="13" height="9.5" rx="2.2" />
+      <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+    </>
+  ),
   telefono: (
     <>
       <rect x="6.5" y="2.8" width="11" height="18.4" rx="2.6" />
@@ -228,6 +234,9 @@ const trazos = {
       <circle cx="6.5" cy="17.5" r="2.8" />
       <path d="M8.8 8.2 20 18M8.8 15.8 20 6" />
     </>
+  ),
+  clip: (
+    <path d="M20 11.5 12.4 19a5 5 0 0 1-7.1-7.1l7.8-7.7a3.3 3.3 0 0 1 4.7 4.7l-7.7 7.7a1.7 1.7 0 0 1-2.4-2.4l7.1-7" />
   ),
   deshacer: <path d="M9 14.5 4.5 10 9 5.5M4.5 10h10a5 5 0 0 1 0 10H11" />,
   // Embudo de ingreso (teclado, cámara, salida del operado).

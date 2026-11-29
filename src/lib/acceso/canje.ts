@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { rutaDeAcceso } from "./rutas-acceso";
 
 /**
  * Reglas puras del canje del enlace secreto (AUDITORIA §5.2). Sin red ni secretos: las
@@ -26,7 +27,19 @@ export const RUTAS_PERSONAL = [
   // Pantallas del piso (personal y también el jefe con su cuenta).
   "/hoy",
   "/censo",
+  // Acceso del dispositivo (0080–0081): proteger, desbloquear, PIN y dispositivos propios.
+  "/proteger",
+  "/desbloquear",
+  "/mi-acceso",
 ] as const;
+
+export { RUTA_DESBLOQUEAR, RUTA_MI_ACCESO, RUTA_PROTEGER, rutaDeAcceso } from "./rutas-acceso";
+/** Destino seguro tras desbloquear: solo rutas del personal, nunca otro origen. */
+export function destinoTrasDesbloquear(siguiente: string | null | undefined): string {
+  if (!siguiente || !siguiente.startsWith("/") || siguiente.startsWith("//")) return "/inicio";
+  const ruta = siguiente.split(/[?#]/)[0];
+  return esRutaPersonal(ruta) && !rutaDeAcceso(ruta) ? siguiente : "/inicio";
+}
 
 /** Página única para "sin sesión", "enlace no válido" y "demasiados intentos". */
 export const RUTA_SIN_ACCESO = "/sin-acceso";

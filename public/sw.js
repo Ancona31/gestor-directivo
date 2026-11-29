@@ -59,6 +59,10 @@ self.addEventListener("fetch", (evento) => {
     evento.respondWith(archivoOcr(evento.request));
     return;
   }
+  // Otro origen (Supabase: API, Storage, URL firmadas de estudios y documentos): directo a la
+  // red, sin tocar ni guardar nada. Los adjuntos se ven desde memoria (blob:) y se liberan al
+  // cerrar el visor.
+  if (url.origin !== self.location.origin) return;
   // Solo navegaciones de página; todo lo demás (API, datos, recursos) va directo a la red.
   if (evento.request.mode !== "navigate") return;
   evento.respondWith(

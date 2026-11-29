@@ -5,6 +5,7 @@ import {
   destinoTrasCanje,
   ipDeCabeceras,
   LIMITE_CANJE,
+  RUTA_DESBLOQUEAR,
   RUTA_SIN_ACCESO,
   tokenConFormaValida,
 } from "@/lib/acceso/canje";
@@ -58,6 +59,11 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
 
     // ¿El dispositivo ya traía una sesión vigente? Se reemplaza por la nueva.
     const anterior = await sesionVigente(cliente).catch(() => null);
+    // Aunque esté bloqueada (0080), la sesión anterior de ESTE dispositivo se reemplaza.
+    const { data: claimsAnteriores } = await cliente.auth.getClaims().catch(() => ({ data: null }));
+    const idAnterior =
+      anterior?.id ??
+      (claimsAnteriores?.claims?.is_anonymous ? (claimsAnteriores.claims.sub as string) : null);
     // Si al leerla se refrescó (rota el refresh token), esas cookies se devuelven aunque el
     // canje falle, para no dejar al dispositivo sin su sesión anterior.
     const refrescoAnterior = [...porEscribir.values()];
@@ -72,6 +78,7 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
       usuarioId: alta.user.id,
       navegador: request.headers.get("user-agent"),
       ip,
+      reemplaza: idAnterior,
     });
     if (!sesion) {
       // Token inexistente, revocado o de un servicio inactivo: misma respuesta para todos.
@@ -95,11 +102,14 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
           .rpc("declarar_personal", { personal: anterior.personal_declarado_id });
         if (!error) personalDeclarado = anterior.personal_declarado_id;
       }
-      await revocarSesion(anterior.id);
     }
+    if (idAnterior) await revocarSesion(idAnterior);
 
     return conCookies(
-      redirigir(destinoTrasCanje(sesion.ambito, personalDeclarado)),
+      // La computadora del piso entra bloqueada: nombre + PIN para capturar.
+      redirigir(
+        sesion.compartida ? RUTA_DESBLOQUEAR : destinoTrasCanje(sesion.ambito, personalDeclarado),
+      ),
       porEscribir.values(),
     );
   } catch (error) {

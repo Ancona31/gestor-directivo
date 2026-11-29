@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Esqueleto, IconoRecuadro, Tarjeta } from "@/componentes/ui";
+import Link from "next/link";
+import { clasesBoton, Esqueleto, IconoRecuadro, Tarjeta } from "@/componentes/ui";
 import { FormularioEntrar } from "./FormularioEntrar";
 
 export const metadata: Metadata = {
@@ -36,6 +37,12 @@ export default function Entrar() {
         <p className="px-4 text-center text-pie text-texto-secundario">
           ¿Eres residente o médico? Abre el enlace que te compartió tu jefe de servicio.
         </p>
+        <Link
+          href="/entrar/recuperar"
+          className={clasesBoton({ variante: "plano", ancho: "completo" })}
+        >
+          ¿Olvidaste tu contraseña?
+        </Link>
       </div>
     </main>
   );

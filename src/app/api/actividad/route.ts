@@ -1,0 +1,59 @@
+import { NextResponse } from "next/server";
+import { clienteServidor } from "@/lib/datos/servidor";
+import { estadoDispositivo } from "@/lib/datos/sesion";
+
+/**
+ * Latido del dispositivo (0080): el cliente lo llama al interactuar (como mucho una vez por
+ * minuto) para que el bloqueo por inactividad cuente desde el último toque y no solo desde la
+ * última página. Responde el estado para que la pantalla sepa si ya se bloqueó y, en la
+ * computadora del piso, quién la desbloqueó. Nunca despierta una sesión bloqueada.
+ */
+async function responder() {
+  const cliente = await clienteServidor();
+  const estado = await estadoDispositivo(cliente).catch(() => null);
+  // Avisos "se registró un dispositivo nuevo con tu enlace": solo de OTROS dispositivos suyos
+  // que siguen abiertos y que entraron DESPUÉS que este (al nuevo no se le avisa de los viejos).
+  let avisos: { id: string; sesionId: string | null; creado: string }[] = [];
+  if (estado?.nombreFijo && estado.estado === "vigente") {
+    const [notificaciones, dispositivos] = await Promise.all([
+      cliente
+        .from("notificaciones")
+        .select("id, recurso_id, creado_en")
+        .eq("tipo", "dispositivo_nuevo")
+        .is("leida_en", null)
+        .order("creado_en", { ascending: false })
+        .limit(3),
+      cliente.schema("app").rpc("mis_dispositivos"),
+    ]);
+    const mios = dispositivos.data ?? [];
+    const este = mios.find((d) => d.es_este);
+    const posteriores = new Set(
+      mios
+        .filter((d) => !d.es_este && este && d.creado_en > este.creado_en)
+        .map((d) => d.sesion_id),
+    );
+    avisos = (notificaciones.data ?? [])
+      .filter((n) => n.recurso_id !== null && posteriores.has(n.recurso_id))
+      .map((n) => ({ id: n.id, sesionId: n.recurso_id, creado: n.creado_en }));
+  }
+  return NextResponse.json(
+    estado
+      ? {
+          estado: estado.estado,
+          compartida: estado.compartida,
+          nombreFijo: estado.nombreFijo,
+          bloqueoMin: estado.bloqueoMin,
+          avisos,
+        }
+      : { estado: "sin_dispositivo" },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
+}
+
+export async function GET() {
+  return responder();
+}
+
+export async function POST() {
+  return responder();
+}

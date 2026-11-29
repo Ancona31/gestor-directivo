@@ -20,6 +20,7 @@ export type DefinicionPregunta =
       paso?: number;
     }
   | { tipo: "hora"; valor: string }
+  | { tipo: "fecha"; valor: string; minimo?: string }
   | { tipo: "opcion"; valor: string | null; opciones: OpcionGrupo[] }
   | { tipo: "varias"; valor: string[]; opciones: OpcionGrupo[] };
 
@@ -105,7 +106,7 @@ function Formulario({
       ? definicion.valor === null
         ? ""
         : String(definicion.valor)
-      : definicion.tipo === "texto" || definicion.tipo === "hora"
+      : definicion.tipo === "texto" || definicion.tipo === "hora" || definicion.tipo === "fecha"
         ? definicion.valor
         : "",
   );
@@ -133,6 +134,7 @@ function Formulario({
       }
       case "texto":
       case "hora":
+      case "fecha":
         if (!texto.trim() && !vaciable) return setAviso("Este dato es obligatorio.");
         return alGuardar(texto.trim() || null);
       case "opcion":
@@ -155,6 +157,17 @@ function Formulario({
           placeholder={definicion.marcador}
           autoComplete={definicion.autocompletar ?? "off"}
           inputMode={definicion.teclado}
+          onChange={(e) => setTexto(e.currentTarget.value)}
+          error={mensaje}
+        />
+      ) : definicion.tipo === "fecha" ? (
+        <Campo
+          type="date"
+          etiqueta={titulo}
+          etiquetaOculta
+          autoFocus
+          min={definicion.minimo}
+          value={texto}
           onChange={(e) => setTexto(e.currentTarget.value)}
           error={mensaje}
         />

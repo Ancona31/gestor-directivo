@@ -156,6 +156,7 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
             className="[&>span]:size-[18px]! [&>span]:rounded-[5px]!"
           />
         ) : null}
+        <MarcaAdjuntos p={p} />
       </span>
     ),
   },
@@ -371,7 +372,13 @@ export function Censo(props: {
   pacienteInicial: string | null;
 }) {
   return (
-    <ProveedorPiso esJefe={props.esJefe}>
+    <ProveedorPiso
+      esJefe={props.esJefe}
+      cuotaAdjuntos={{
+        archivos: props.censo.config.adjuntos_max_por_estancia,
+        mb: props.censo.config.adjuntos_mb_por_estancia,
+      }}
+    >
       <Contenido {...props} />
     </ProveedorPiso>
   );
@@ -874,15 +881,49 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
         </span>
       }
       accesorio={
-        p.pendientes.length > 0 ? (
-          <Burbuja
-            cantidad={p.pendientes.length}
-            tono="neutro"
-            etiqueta={plural(p.pendientes.length, "pendiente", "pendientes")}
-          />
+        p.pendientes.length > 0 || totalAdjuntos(p) > 0 ? (
+          <span className="flex items-center gap-2">
+            <MarcaAdjuntos p={p} />
+            {p.pendientes.length > 0 ? (
+              <Burbuja
+                cantidad={p.pendientes.length}
+                tono="neutro"
+                etiqueta={plural(p.pendientes.length, "pendiente", "pendientes")}
+              />
+            ) : null}
+          </span>
         ) : undefined
       }
     />
+  );
+}
+
+function totalAdjuntos(p: PacienteDelCenso): number {
+  return (p.adjuntos?.estudios ?? 0) + (p.adjuntos?.documentos ?? 0);
+}
+
+/** Discreto: clip gris con el número de estudios y documentos (conteo del servidor). */
+function MarcaAdjuntos({ p }: { p: PacienteDelCenso }) {
+  const n = totalAdjuntos(p);
+  if (n === 0) return null;
+  const e = p.adjuntos?.estudios ?? 0;
+  const d = p.adjuntos?.documentos ?? 0;
+  const texto = [
+    e ? `${e} ${e === 1 ? "estudio" : "estudios"}` : null,
+    d ? `${d} ${d === 1 ? "documento" : "documentos"}` : null,
+  ]
+    .filter(Boolean)
+    .join(" y ");
+  return (
+    <span
+      role="img"
+      aria-label={`Tiene ${texto}`}
+      title={`Tiene ${texto}`}
+      className="inline-flex shrink-0 items-center gap-0.5 text-pie text-texto-secundario tabular-nums"
+    >
+      <Icono nombre="clip" tamano={13} grosor={2.2} />
+      {n}
+    </span>
   );
 }
 

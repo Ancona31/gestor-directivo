@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { destinoTrasCanje, RUTA_SIN_ACCESO } from "@/lib/acceso/canje";
+import { destinoTrasCanje } from "@/lib/acceso/canje";
+import { fueraSinSesion } from "@/lib/datos/exigir-sesion";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { sesionVigente } from "@/lib/datos/sesion";
 import { sesionDeCaptura, type SesionDeCaptura } from "./sesion";
@@ -11,7 +12,7 @@ import { sesionDeCaptura, type SesionDeCaptura } from "./sesion";
  * misma regla que `app.exigir_captura` en la base, que sigue siendo la barrera real). A
  * diferencia de `exigirSesion`, NO manda al jefe a /jefatura.
  *
- *  - sin sesión (o revocada) → /sin-acceso;
+ *  - sin sesión (o revocada) → /sin-acceso; dispositivo bloqueado (0080) → /desbloquear;
  *  - dispositivo de otro ámbito (quirófano, kiosko, pantalla) → a lo suyo;
  *  - personal sin nombre elegido → /elige-nombre.
  */
@@ -25,7 +26,7 @@ export async function exigirCaptura(): Promise<{
   if (!captura) {
     const sesion = await sesionVigente(cliente).catch(() => null);
     if (sesion) redirect(destinoTrasCanje(sesion.ambito, sesion.personal_declarado_id));
-    redirect(RUTA_SIN_ACCESO);
+    return fueraSinSesion(cliente);
   }
   if (captura.tipo === "dispositivo" && !captura.personalId) redirect("/elige-nombre");
   return { cliente, captura };
