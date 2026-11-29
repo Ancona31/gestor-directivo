@@ -30,6 +30,7 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from "react";
+import { Aviso } from "./Aviso";
 import { IndicadorActividad } from "./Boton";
 import { clases } from "./clases";
 import { useDentroDeEmbudo } from "./EmbudoGuiado";
@@ -651,8 +652,8 @@ export function TarjetaNota({
 }
 
 /**
- * Riesgo real (glucosa > 200, TSH > 10, Hb posquirúrgica < 8): bloque rojo grande que aparece
- * UNA vez con una sola sacudida. Sin brillo, sin pulso. No bloquea.
+ * Riesgo real (glucosa > 200, TSH > 10, Hb posquirúrgica < 8): el bloque del momento de riesgo
+ * del sistema (`Aviso` llamativo en rojo: aparece UNA vez, sin pulso). No bloquea.
  */
 export function BloqueRiesgo({
   titulo,
@@ -664,19 +665,11 @@ export function BloqueRiesgo({
   detalle?: string;
 }) {
   return (
-    <div
-      role="alert"
-      data-riesgo
-      className="esquina-continua flex items-start gap-3 rounded-[18px] bg-clinica px-4 py-3.5 text-white shadow-[0_10px_24px_-12px_var(--color-clinica)] [animation:alerta-sacudida_0.55s_cubic-bezier(.36,.07,.19,.97)_1_both]"
-    >
-      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-white/20">
-        <Icono nombre="atencion" tamano={20} grosor={2.4} />
-      </span>
-      <div className="min-w-0">
-        <b className="block text-encabezado">{titulo}</b>
-        {subtitulo ? <p className="text-subencabezado font-semibold">{subtitulo}</p> : null}
-        {detalle ? <small className="mt-0.5 block text-pie opacity-90">{detalle}</small> : null}
-      </div>
+    <div data-riesgo>
+      <Aviso tono="error" llamativo anunciar="urgente" titulo={titulo}>
+        {subtitulo ? <p className="font-semibold">{subtitulo}</p> : null}
+        {detalle ? <p>{detalle}</p> : null}
+      </Aviso>
     </div>
   );
 }

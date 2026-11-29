@@ -27,7 +27,7 @@ export interface ResultadoAterrizaje {
 
 /**
  * Página mínima tras confirmar. Si la lista del censo ya existe (la construye otro equipo en
- * /censo), se va ahí con ?ingresado=<estancia>; si no, muestra el resultado con sus salidas.
+ * /censo), se va ahí con ?paciente=<estancia>; si no, muestra el resultado con sus salidas.
  */
 export function Aterrizaje({
   estanciaId,
@@ -45,7 +45,7 @@ export function Aterrizaje({
     void fetch("/censo", { method: "HEAD", cache: "no-store", redirect: "manual" })
       .then((r) => {
         if (!vigente) return;
-        if (r.ok && estanciaId) router.replace(`/censo?ingresado=${estanciaId}`);
+        if (r.ok && estanciaId) router.replace(`/censo?paciente=${estanciaId}`);
         else setMostrar(true);
       })
       .catch(() => vigente && setMostrar(true));

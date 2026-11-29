@@ -486,9 +486,16 @@ const columnas: ColumnaTabla<PacientePrueba>[] = [
     celda: (p) => (
       <span className="flex items-center gap-2.5">
         <span className="font-semibold">{p.nombre}</span>
-        {p.alergia ? <AlertaClinica tipo="alergia" detalle={p.alergia} tamano="chico" /> : null}
+        {p.alergia ? (
+          <AlertaClinica forma="icono" tipo="alergia" detalle={p.alergia} tamano="chico" />
+        ) : null}
         {p.anticoagulante ? (
-          <AlertaClinica tipo="anticoagulante" detalle={p.anticoagulante} tamano="chico" />
+          <AlertaClinica
+            forma="icono"
+            tipo="anticoagulante"
+            detalle={p.anticoagulante}
+            tamano="chico"
+          />
         ) : null}
       </span>
     ),
@@ -568,7 +575,10 @@ export function DemoAlertas() {
         activo={
           <>
             <AlertaClinica tipo="alergia" detalle="Sustancia ficticia X" />
-            <AlertaClinica tipo="alergia" forma="etiqueta" detalle="Sustancia ficticia X" />
+            <AlertaClinica tipo="alergia" forma="icono" detalle="Sustancia ficticia X" />
+            <span className="w-full text-pie text-texto-secundario">
+              Momento de riesgo (dentro del embudo, no en reposo):
+            </span>
             <AlertaClinica
               tipo="alergia"
               forma="bloque"
@@ -585,7 +595,17 @@ export function DemoAlertas() {
         activo={
           <>
             <AlertaClinica tipo="anticoagulante" detalle="Fármaco ficticio Y" />
-            <AlertaClinica tipo="anticoagulante" forma="etiqueta" detalle="Fármaco ficticio Y" />
+            <AlertaClinica tipo="anticoagulante" forma="icono" detalle="Fármaco ficticio Y" />
+            <span className="w-full text-pie text-texto-secundario">
+              Momento de riesgo (dentro del embudo, no en reposo):
+            </span>
+            <AlertaClinica
+              tipo="anticoagulante"
+              forma="franja"
+              detalle="Toma fármaco ficticio Y"
+              nota="suspender antes de la cirugía"
+              className="w-full"
+            />
             <AlertaClinica
               tipo="anticoagulante"
               forma="bloque"
@@ -664,7 +684,7 @@ export function DemoAlertas() {
       <Par
         titulo="Tiempo en estado"
         reposo={<Indicador icono="reloj" tono="verde" texto="Listo para alta · hoy" />}
-        activo={<Indicador icono="reloj" tono="naranja" texto="Listo para alta · 2 días" latido />}
+        activo={<Indicador icono="reloj" tono="naranja" texto="Listo para alta · 2 días" />}
       />
       <Par
         titulo="Fractura de cadera"

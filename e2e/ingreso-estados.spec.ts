@@ -81,7 +81,7 @@ test("falla de red al confirmar: se conserva todo y el reintento (doble toque) i
     actual(page).getByRole("heading", { name: "Paciente Prueba Estados" }),
   ).toBeVisible();
   await opcion(page, "Ingresar al censo").dblclick();
-  await expect(page.locator('[data-prueba="resultado-ingreso"]')).toHaveText("Ingresado al censo");
+  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
   const p = await estanciaDe(nss, s.unidadId);
   expect(p?.estancias).toHaveLength(1);
 });

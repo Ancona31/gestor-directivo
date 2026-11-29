@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Ingresado · Censo · Gestor Directi
 
 /**
  * Aterrizaje tras ingresar o guardar el protocolo: si /censo ya existe, se va ahí (con
- * ?ingresado=<estancia> para resaltarlo); si no, muestra el resultado aquí.
+ * ?paciente=<estancia> para resaltarlo); si no, muestra el resultado aquí.
  */
 export default function PaginaListo({ searchParams }: PageProps<"/censo/ingresar/listo">) {
   return (

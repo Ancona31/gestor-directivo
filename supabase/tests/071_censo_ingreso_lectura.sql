@@ -1,4 +1,4 @@
--- Pruebas de 0060: lecturas del embudo de ingreso (datos_para_ingreso, buscar_diagnosticos_ingreso,
+-- Pruebas de 0071: lecturas del embudo de ingreso (datos_para_ingreso, buscar_diagnosticos_ingreso,
 -- paciente_por_nss, lado_de_texto). Solo leen; solo del propio servicio; sin sesión, nada.
 begin;
 set constraints all immediate;

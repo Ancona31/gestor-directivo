@@ -161,8 +161,8 @@ for (const [ancho, alto, etiqueta] of [
         await expect(pregunta(page)).toHaveText("Revisa y guarda");
         await foto(page, n("31-protocolo-resumen"));
         await boton(page, "Guardar protocolo").click();
-        await expect(page.locator('[data-prueba="resultado-ingreso"]')).toBeVisible();
-        await foto(page, n("32-aterrizaje"));
+        await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+        await foto(page, n("32-censo-tras-guardar"));
       }
       await contexto.close();
     });

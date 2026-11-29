@@ -19,7 +19,14 @@ export const LIMITE_CANJE = { maximo: 10, ventanaSegundos: 15 * 60 } as const;
 export const RUTA_DISPOSITIVO = "/dispositivo";
 
 /** Rutas de (personal) y (dispositivo): requieren una sesión de dispositivo vigente. */
-export const RUTAS_PERSONAL = ["/elige-nombre", "/inicio", "/censo", RUTA_DISPOSITIVO] as const;
+export const RUTAS_PERSONAL = [
+  "/elige-nombre",
+  "/inicio",
+  RUTA_DISPOSITIVO,
+  // Pantallas del piso (personal y también el jefe con su cuenta).
+  "/hoy",
+  "/censo",
+] as const;
 
 /** Página única para "sin sesión", "enlace no válido" y "demasiados intentos". */
 export const RUTA_SIN_ACCESO = "/sin-acceso";

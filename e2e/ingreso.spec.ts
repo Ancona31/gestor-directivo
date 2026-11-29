@@ -67,7 +67,9 @@ test("urgencias con foto: 8 toques y 0 escritos (lado obligatorio, Ir al resumen
   const s = await sembrarCensoIngreso();
   await entrarComoResidente(page, s);
   const m = new Medidor(page);
-  await m.abrir("/censo/ingresar");
+  // El + del censo (navegación ya integrada) abre este embudo.
+  await page.goto("/censo");
+  await m.toca(page.getByRole("link", { name: /Ingresar/ }).first());
   await expect(page.getByRole("heading", { name: "Ingresar paciente" })).toBeVisible();
   await m.toca(page.getByRole("button", { name: /^Urgencias/ }));
   await expect(pregunta(page)).toHaveText("Datos del paciente");
@@ -90,7 +92,7 @@ test("urgencias con foto: 8 toques y 0 escritos (lado obligatorio, Ir al resumen
   await expect(embudo(page).getByText("Entrará como: Recién ingresado")).toBeVisible();
   await expect(embudo(page).getByText("Sugerido; no se confirmó")).toBeVisible();
   await m.toca(opcion(page, "Ingresar al censo"));
-  await expect(page.locator('[data-prueba="resultado-ingreso"]')).toHaveText("Ingresado al censo");
+  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
 
   expect(m.toques, "toques del camino más corto").toBeLessThanOrEqual(8);
   expect(m.escritos.size, "campos escritos").toBe(0);
@@ -139,7 +141,7 @@ test("posquirúrgico de una cirugía registrada: 8 toques; su cirujano queda de 
   // Nunca pregunta el protocolo prequirúrgico.
   await expect(embudo(page).getByText("Protocolo prequirúrgico")).toHaveCount(0);
   await m.toca(opcion(page, "Ingresar al censo"));
-  await expect(page.locator('[data-prueba="resultado-ingreso"]')).toHaveText("Ingresado al censo");
+  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
   expect(m.toques).toBeLessThanOrEqual(8);
   expect(m.escritos.size).toBe(0);
 
@@ -173,7 +175,7 @@ test("posquirúrgico con suplencia: 10 toques; el titular queda de tratante", as
   await m.toca(opcion(page, /^Prealta/));
   await expect(embudo(page).getByText(`Operó ${s.medicos[2].nombre} en suplencia`)).toBeVisible();
   await m.toca(opcion(page, "Ingresar al censo"));
-  await expect(page.locator('[data-prueba="resultado-ingreso"]')).toHaveText("Ingresado al censo");
+  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
   expect(m.toques).toBeLessThanOrEqual(10);
   expect(m.escritos.size).toBe(0);
   const e = (await estanciaDe(cx.nss, s.unidadId))?.estancias?.find((x) => !x.egreso_en);
@@ -198,7 +200,7 @@ test("de otro servicio con Ir al resumen: 8 toques y 0 escritos con foto", async
   await m.toca(embudo(page).getByRole("button", { name: /Ir al resumen/ }));
   await expect(embudo(page).getByText("Sugerido; no se confirmó")).toBeVisible();
   await m.toca(opcion(page, "Ingresar al censo"));
-  await expect(page.locator('[data-prueba="resultado-ingreso"]')).toHaveText("Ingresado al censo");
+  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
   expect(m.toques).toBeLessThanOrEqual(8);
   expect(m.escritos.size).toBe(0);
   const e = (await estanciaDe("9900000029", s.unidadId))?.estancias?.[0];
@@ -241,7 +243,7 @@ test("consulta externa sin protocolo: entra En evolución · manejo médico, sin
   await m.toca(opcion(page, /Ninguno todavía/));
   await expect(embudo(page).getByText("Entrará como: En evolución · manejo médico")).toBeVisible();
   await m.toca(opcion(page, "Ingresar al censo"));
-  await expect(page.locator('[data-prueba="resultado-ingreso"]')).toHaveText("Ingresado al censo");
+  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
   const e = (await estanciaDe(nss, s.unidadId))?.estancias?.[0];
   expect(e?.via_ingreso).toBe("consulta_externa");
   expect(e?.requiere_protocolo).toBe(false);
@@ -259,7 +261,10 @@ test("completar protocolo de un recién ingresado: 7 toques", async ({ page }) =
   const { estanciaId } = await prepararRecienIngresado(s);
   await entrarComoResidente(page, s);
   const m = new Medidor(page);
-  await m.abrir(`/censo/${estanciaId}/protocolo`);
+  // Desde la ficha del censo: su "siguiente paso" abre este embudo (el toque cuenta).
+  await page.goto(`/censo?paciente=${estanciaId}`);
+  await m.toca(page.getByRole("link", { name: /Completar protocolo/ }).first());
+  await expect(page).toHaveURL(new RegExp(`/censo/${estanciaId}/protocolo$`));
   await expect(pregunta(page)).toHaveText(/^Faltan /);
   await m.toca(opcion(page, /Aún no se piden/));
   for (const q of [
@@ -273,7 +278,7 @@ test("completar protocolo de un recién ingresado: 7 toques", async ({ page }) =
   }
   await expect(pregunta(page)).toHaveText("Revisa y guarda");
   await m.toca(opcion(page, "Guardar protocolo"));
-  await expect(page.locator('[data-prueba="resultado-ingreso"]')).toHaveText("Protocolo guardado");
+  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
   expect(m.toques).toBeLessThanOrEqual(7);
   expect(m.escritos.size).toBe(0);
 });

@@ -233,7 +233,7 @@ export default function Muestra() {
               </Tarjeta>
               <Tarjeta
                 titulo="Alerta clínica"
-                descripcion="Rojo sólido y símbolo propio por tipo. Siempre visible."
+                descripcion="En línea junto al nombre por omisión, quieta y siempre visible; símbolo propio por tipo. El bloque llamativo es solo para el momento de riesgo."
                 nivel={3}
               >
                 <div className="flex flex-col items-start gap-3.5">
@@ -247,12 +247,16 @@ export default function Muestra() {
                       tamano="chico"
                     />
                   </div>
-                  <AlertaClinica tipo="alergia" forma="etiqueta" detalle="Sustancia ficticia X" />
-                  <AlertaClinica
-                    tipo="anticoagulante"
-                    forma="etiqueta"
-                    detalle="Fármaco ficticio Y"
-                  />
+                  <div className="flex items-center gap-2">
+                    <AlertaClinica tipo="alergia" forma="icono" detalle="Sustancia ficticia X" />
+                    <AlertaClinica
+                      tipo="anticoagulante"
+                      forma="icono"
+                      tamano="chico"
+                      detalle="Fármaco ficticio Y"
+                    />
+                    <span className="text-pie text-texto-secundario">en tablas densas</span>
+                  </div>
                 </div>
               </Tarjeta>
             </div>

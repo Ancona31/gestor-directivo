@@ -17,6 +17,8 @@ export interface PropsNotificacion {
   duracion?: number;
   /** pantalla: fija arriba de la ventana · contenedor: arriba del contenedor posicionado más cercano. */
   posicion?: "pantalla" | "contenedor";
+  /** Botón a la derecha (p. ej. "Deshacer"). Al elegirlo también se cierra. */
+  accion?: { etiqueta: string; alElegir: () => void };
 }
 
 const tonos = {
@@ -44,6 +46,7 @@ export function Notificacion({
   tono = "acento",
   duracion = 4000,
   posicion = "pantalla",
+  accion,
 }: PropsNotificacion) {
   const [montada, setMontada] = useState(visible);
   const ref = useRef<HTMLDivElement>(null);
@@ -152,7 +155,7 @@ export function Notificacion({
       >
         <Icono nombre={icono} tamano={20} grosor={2.2} />
       </span>
-      <span className="flex min-w-0 flex-col">
+      <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-subencabezado font-semibold text-texto texto-sobre-vidrio">
           {titulo}
         </span>
@@ -160,6 +163,20 @@ export function Notificacion({
           <span className="text-subencabezado text-texto-secundario">{mensaje}</span>
         ) : null}
       </span>
+      {accion ? (
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            accion.alElegir();
+            alCerrar();
+          }}
+          className="boton-resorte relative -my-1 inline-flex h-9 shrink-0 items-center rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
+        >
+          {accion.etiqueta}
+        </button>
+      ) : null}
     </div>
   );
 }

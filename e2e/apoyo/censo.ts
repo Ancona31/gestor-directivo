@@ -39,14 +39,12 @@ export async function sembrarCensoIngreso(): Promise<ServicioCenso> {
     "unidad",
   );
   sinError(
-    await b
-      .from("servicios")
-      .insert({
-        id: servicioId,
-        unidad_id: unidadId,
-        nombre: `Ortopedia E2E ${sufijo}`,
-        clave: "ortopedia",
-      }),
+    await b.from("servicios").insert({
+      id: servicioId,
+      unidad_id: unidadId,
+      nombre: `Ortopedia E2E ${sufijo}`,
+      clave: "ortopedia",
+    }),
     "servicio",
   );
   sinError(
@@ -182,7 +180,9 @@ export async function prepararRecienIngresado(s: ServicioCenso) {
 /** El navegador entra con el enlace personal del residente (0050). */
 export async function entrarComoResidente(page: Page, s: ServicioCenso) {
   await page.goto(`/e/${await crearEnlacePersona(s.servicioId, s.residente)}`);
-  await expect(page).toHaveURL(/\/inicio$/);
+  await expect(page).toHaveURL(/\/(hoy|inicio)$/);
+  // /hoy termina de cargar (y de pedir lo suyo) antes de la siguiente navegación.
+  await page.waitForLoadState("networkidle");
 }
 
 export async function estanciaDe(nss: string, unidadId: string) {

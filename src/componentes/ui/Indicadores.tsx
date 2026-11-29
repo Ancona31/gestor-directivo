@@ -30,7 +30,10 @@ export interface PropsIndicador {
   tono?: TonoIndicador;
   /** Solo el ícono (el texto queda accesible y como tooltip). */
   soloIcono?: boolean;
-  /** 8B: pulso continuo alrededor del ícono (anillo que se expande; se apaga con movimiento reducido). */
+  /**
+   * Un solo pulso alrededor del ícono al aparecer (anillo que se expande una vez; nada con
+   * movimiento reducido). Jerarquía visual 29-nov: nada late de forma continua.
+   */
   latido?: boolean;
   /** Contorno punteado: "falta algo" (p. ej. cama en espera de asignación). */
   punteado?: boolean;

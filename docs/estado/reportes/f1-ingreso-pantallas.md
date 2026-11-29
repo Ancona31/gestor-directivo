@@ -9,7 +9,7 @@ Rama `f1-ingreso-pantallas` (desde `foundation`, con `foundation` ya fusionada d
 | Ruta | Qué hace |
 |---|---|
 | `/censo/ingresar` | Lo abre el **+** del censo. Muestra la tarjeta "¿Por dónde llega?" (con los borradores para retomar arriba) y luego el embudo. También `?via=urgencias\|posquirurgico\|otro_servicio\|consulta_externa` (entra directo) y `?retomar=<id>`. |
-| `/censo/ingresar/listo?e=<estancia>&r=<resultado>` | Aterrizaje mínimo tras confirmar. Si `/censo` ya existe (lo hace el otro escritor) va ahí con `?ingresado=<estancia>`; si no, muestra el resultado: estado, motivo, médico, pendientes, alerta en línea, y "Completar protocolo" / "Ingresar otro" / "Ir al censo". |
+| `/censo/ingresar/listo?e=<estancia>&r=<resultado>` | Aterrizaje mínimo tras confirmar. Si `/censo` ya existe (lo hace el otro escritor) va ahí con `?paciente=<estancia>`; si no, muestra el resultado: estado, motivo, médico, pendientes, alerta en línea, y "Completar protocolo" / "Ingresar otro" / "Ir al censo". |
 | `/censo/[estancia]/protocolo` | "Completar protocolo" de un recién ingresado: recorre solo lo que le falta. Si no le falta nada o ingresó sin protocolo, lo dice. |
 
 Protegidas: `"/censo"` se agregó a `RUTAS_PERSONAL` (`src/lib/acceso/canje.ts`, la guarda del proxy) y cada página llama `exigirCaptura()` (`src/lib/datos/censo/exigir-captura.ts`): personal con su enlace o el jefe con su cuenta; sin sesión de captura, a `/sin-acceso`. **Coordinación:** el otro escritor también deja `exigir-captura.ts` en foundation; al fusionar, me quedo con el suyo si la firma coincide (`{ cliente, captura }`).
@@ -19,7 +19,7 @@ Protegidas: `"/censo"` se agregó a `RUTAS_PERSONAL` (`src/lib/acceso/canje.ts`,
 El `Embudo` declarativo que ya existía (jefatura) no cambió de comportamiento. Lo que la maqueta tiene y él no, se agregó como **embudo guiado**, genérico:
 
 - `EmbudoGuiado.tsx`: el cromo y la presentación. Teléfono: pantalla completa que entra de lado (resorte 1 · 0.40 s). Escritorio (≥ 1024 px): tarjeta de 520 px que se materializa (0.8 · 0.40 s) sobre el velo del 22 % con 7 px de desenfoque. "‹ Atrás" (en el primer paso cierra y guarda), ✕ (cierra y guarda), "Pregunta N de M", "Faltan K" o "Faltan K · Ir al resumen ›", barra con resorte, línea de lo ya resuelto. El paso nuevo entra de lado y el anterior (copia inerte) se corre 30 % y se apaga. `<dialog>` modal nativo (fondo inerte, foco atrapado), Escape cierra, Alt+← es Atrás, el foco va al campo o a la pregunta. Movimiento reducido: no se desliza nada.
-- `EmbudoPiezas.tsx`: `OpcionEmbudo` (avance al tocar, con ícono, letra o etiqueta "Sugerido"), `GrupoOpcionesEmbudo`, `CasillaEmbudo` y `CasillasConNinguna` ("No, ninguna" en un toque + casillas + Listo), `TecladoNumerico` (teclas de 56 px, teclado físico, nota discreta; el "menor que" espera 650 ms), `CampoEmbudo` (validación en vivo) y `SegmentosCampo`, `TarjetaNota`, `BloqueRiesgo` (el único bloque rojo: una vez, una sacudida, sin pulso ni brillo), `BotonPie` (principal, "Después", plano), `CapaProceso`, piezas del resumen (`FichaResumen`, `EstadoResumen`, `GrupoResumen`, `FilaResumen` con UNA etiqueta "Pendiente" neutra u "Obligatorio" roja, `PendientesResumen`, `AlertaEnLinea`) y `TarjetaEleccion` (la tarjeta del +).
+- `EmbudoPiezas.tsx`: `OpcionEmbudo` (avance al tocar, con ícono, letra o etiqueta "Sugerido"), `GrupoOpcionesEmbudo`, `CasillaEmbudo` y `CasillasConNinguna` ("No, ninguna" en un toque + casillas + Listo), `TecladoNumerico` (teclas de 56 px, teclado físico, nota discreta; el "menor que" espera 650 ms), `CampoEmbudo` (validación en vivo) y `SegmentosCampo`, `TarjetaNota`, `BloqueRiesgo` (el único bloque rojo; ahora es el `Aviso` llamativo del sistema en rojo, sin duplicar estilos), `BotonPie` (principal, "Después", plano), `CapaProceso`, piezas del resumen (`FichaResumen`, `EstadoResumen`, `GrupoResumen`, `FilaResumen` con UNA etiqueta "Pendiente" neutra u "Obligatorio" roja, `PendientesResumen`, `AlertaEnLinea`) y `TarjetaEleccion` (la tarjeta del +).
 - `embudo-flujo.ts`: motor puro (Atrás por historial, saltar lo ya resuelto, "Ir al resumen", corregir desde el resumen pasando solo por lo que el cambio vuelve necesario, posición y fracción). Con pruebas.
 - `borradores.ts`: borradores con caducidad. Con pruebas.
 - `Icono.tsx`: 16 íconos nuevos (ambulancia, tijeras, edificio, cámara, reloj de arena, matraz, ECG, radiografía, estetoscopio, borrar tecla, capas, actividad, pastilla, puerta, portapapeles, sello).
@@ -40,16 +40,16 @@ No toqué `TablaDatos`, `AlertaClinica` ni las páginas de jefatura.
 - **De otro servicio:** servicio → cama escrita o "No sé la cama" (no se inventan camas ajenas) → motivo (con motivo queda "a cargo de otro servicio" y pide actualización diaria; sin motivo, pendiente "Anotar por qué está en otro servicio") → protocolo (sin sugerencia: si no se contesta, Sí).
 - **Consulta externa:** conserva a quien lo ingresa si es médico de base; "¿Para qué ingresa?"; protocolo sugerido No → entra "En evolución · manejo médico" sin pendientes de protocolo.
 
-### Servidor: lo mínimo que faltaba (migración 0060)
+### Servidor: lo mínimo que faltaba (migración 0071)
 
-`supabase/migrations/0060_censo_ingreso_lectura.sql`, **solo lecturas**, sin tablas, todas con `exigir_captura` y del propio servicio:
+`supabase/migrations/0071_censo_ingreso_lectura.sql`, **solo lecturas**, sin tablas, todas con `exigir_captura` y del propio servicio:
 
 - `app.datos_para_ingreso()`: quién sigue en el rol (misma regla que `asignar_medico_rol`, sin moverlo; el personal no puede leer `rol_del_servicio`, que es del jefe), médicos de base, camas libres conocidas y ocupadas, cirugías realizadas sin internamiento (con paciente, diagnóstico, lado, sangrado, cirugía mayor, cirujano y antecedentes), diagnósticos frecuentes con lateralidad y la configuración.
 - `app.buscar_diagnosticos_ingreso(texto)`: `buscar_diagnosticos` + `admite_lado` + cirugía mayor.
 - `app.paciente_por_nss(nss, agregado)`: ¿ya internado? ¿reingreso? (de otro servicio solo dice que existe, sin datos).
 - `app.lado_de_texto(t)`: "RAFI de tobillo derecho" → derecho; si es ambiguo, null.
 
-Pruebas en `supabase/tests/060_censo_ingreso_lectura.sql` (incluye que "quién sigue" es el que de verdad asigna el rol, otro servicio no ve nada, quirófano, sin sesión y anónimo fallan) y lista blanca de `999`. `src/tipos/bd.ts` regenerado con la CLI desde mi stack.
+Pruebas en `supabase/tests/071_censo_ingreso_lectura.sql` (incluye que "quién sigue" es el que de verdad asigna el rol, otro servicio no ve nada, quirófano, sin sesión y anónimo fallan) y lista blanca de `999`. `src/tipos/bd.ts` regenerado con la CLI desde mi stack.
 
 ## Estados reales
 
@@ -90,8 +90,8 @@ Además: consulta externa sin protocolo a mano (4 escritos), y en `e2e/ingreso-e
 | `npm run build` | ✓ |
 | `npm run verificar` | migraciones, frontera y secretos ✓ |
 | `npm run e2e -- --trace off` (Supabase propio, `E2E_PUERTO=3521 SUPABASE_BD_PUERTO=54522`) | 58 pasan, 5 se omiten (las capturas, que solo corren con `CAPTURAS_INGRESO=1`). Nuevas: `ingreso.spec.ts` (6, con los topes de toques) e `ingreso-estados.spec.ts` (4). |
-| `BD_LOCAL=f1_ingreso npm run bd:todo` ×2 | 27 de 27 las dos veces (nueva `060_censo_ingreso_lectura.sql`) |
-| Supabase propio (`gestor-f1-ingreso`) | `db reset` con 0001–0060, semilla (`npm run supabase:semilla`, auditoría íntegra) y las 27 baterías contra él; `bd.ts` generado de ahí |
+| `BD_LOCAL=f1_ingreso npm run bd:todo` ×2 | 27 de 27 las dos veces (nueva `071_censo_ingreso_lectura.sql`) |
+| Supabase propio (`gestor-f1-ingreso`) | `db reset` con 0001–0071, semilla (`npm run supabase:semilla`, auditoría íntegra) y las 27 baterías contra él; `bd.ts` generado de ahí |
 
 Nota: `e2e/acceso.spec.ts` lee la bitácora con psql en `SUPABASE_BD_PUERTO` (por omisión 54322); con un stack en otro puerto hay que pasar esa variable o falla sin relación con este trabajo.
 
@@ -117,5 +117,15 @@ Diferencias con la maqueta, a propósito: tokens del sistema de diseño (azul y 
 
 ## Notas para integrar
 
-- Rutas que coordino con el otro escritor: `/censo/ingresar`, `/censo/ingresar/listo`, `/censo/[estancia]/protocolo` (el segmento dinámico se llama `[estancia]`; si su ficha usa otro nombre en el mismo nivel, Next falla al compilar). El aterrizaje redirige a `/censo?ingresado=<id>`.
+- Rutas que coordino con el otro escritor: `/censo/ingresar`, `/censo/ingresar/listo`, `/censo/[estancia]/protocolo` (el segmento dinámico se llama `[estancia]`; si su ficha usa otro nombre en el mismo nivel, Next falla al compilar). El aterrizaje redirige a `/censo?paciente=<id>` (abre su ficha).
 - Supabase propio para e2e: proyecto `gestor-f1-ingreso`, puertos 54521/54522/54520, carpeta propia del scratchpad (`sb-ingreso/`). Se detiene por nombre de proyecto al terminar.
+
+## Último merge con `foundation` (censo, Hoy en el piso, 0070)
+
+- **Numeración:** `BASE_REF=foundation npm run verificar` no se quejó, pero para que `db push` no rechace una migración anterior a 0070 la renumeré: `0071_censo_ingreso_lectura.sql` y su prueba `071_censo_ingreso_lectura.sql` (referencias al día).
+- **`exigir-captura.ts`:** me quedé con el de foundation (misma firma `{ cliente, captura }`); el mío desapareció.
+- **Rutas:** el segmento dinámico de foundation también es `[estancia]`; la ruta fija `protocolo` gana sobre `[estancia]/[embudo]` ("Próximamente"). El botón Ingresar de la navegación y del censo abre `/censo/ingresar`; el "siguiente paso · Completar protocolo" de la ficha abre mi embudo (probado en `e2e/ingreso.spec.ts`, que ahora parte del censo, y en `e2e/censo-pantallas.spec.ts`, que esperaba "Próximamente" y ahora espera el embudo). Tras ingresar o guardar el protocolo se llega a `/censo?paciente=<id>`, que abre su ficha.
+- **Íconos:** foundation trajo los suyos con el mismo nombre (ambulancia, edificio, tijeras, matraz, radiografía, estetoscopio): quedan los suyos; agregué solo los que faltaban.
+- **999** con todas las listas (0070 y 0071). `bd.ts` regenerado con la CLI desde mi stack.
+- **Verificación tras el merge:** lint 0 errores; tipos ✓; pruebas 399; `BASE_REF=foundation npm run verificar` ✓; build ✓; `bd:todo` ×2 28/28; Supabase propio: reset 0001–0071, semilla y 28/28; e2e 62 pasan y 5 se omiten (capturas). Capturas regeneradas.
+- Las pruebas e2e entran con el enlace personal y ahora aterrizan en `/hoy` (antes `/inicio`).

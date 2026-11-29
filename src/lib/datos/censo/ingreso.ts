@@ -1,5 +1,5 @@
 /**
- * Lecturas del embudo de ingreso (0060_censo_ingreso_lectura.sql): una llamada al abrir, la
+ * Lecturas del embudo de ingreso (0071_censo_ingreso_lectura.sql): una llamada al abrir, la
  * búsqueda de diagnóstico con lateralidad y el aviso de "ya internado / reingreso" por NSS.
  * Con el cliente de la sesión del usuario; la base exige sesión de captura del servicio.
  */
