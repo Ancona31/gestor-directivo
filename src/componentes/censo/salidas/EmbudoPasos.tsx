@@ -1,0 +1,432 @@
+"use client";
+
+/**
+ * Embudo de salida sobre EmbudoGuiado, a partir de pasos declarados (flujo-salidas.ts): una
+ * pregunta por pantalla, avance al tocar (170 ms, como iOS), "Otra…" abre un campo, "Después"
+ * deja pendiente, una opción `inmediata` guarda en ese toque, y al final el resumen donde cada
+ * renglón se corrige. Con `unaPregunta`, contestar la última guarda sin resumen (embudos de un
+ * toque: alta demorada, actualizar hoy, grave, cama).
+ */
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Aviso,
+  BotonPie,
+  CampoEmbudo,
+  EmbudoGuiado,
+  FilaResumen,
+  GrupoOpcionesEmbudo,
+  GrupoResumen,
+  OpcionEmbudo,
+  avanzarFlujo,
+  desmarcarPasos,
+  editarDesdeResumen,
+  iniciarFlujo,
+  irAPasoFlujo,
+  marcarPaso,
+  posicionEnFlujo,
+  retrocederFlujo,
+  type DefinicionFlujo,
+  type EstadoFlujo,
+  type NombreIcono,
+} from "@/componentes/ui";
+import {
+  DESPUES,
+  OTRA,
+  RESUMEN,
+  dependenciasDe,
+  faltaContestar,
+  textoRespuesta,
+  type OpcionPaso,
+  type PasoSalida,
+  type Respuestas,
+} from "./flujo-salidas";
+
+export type ResultadoGuardado = { ok: true } | { ok: false; codigo: string; error: string };
+
+export interface PropsEmbudoPasos {
+  /** Nombre del diálogo ("Salida del operado"); puede depender de lo contestado (defunción). */
+  titulo: (a: Respuestas) => string;
+  resuelto: ReactNode;
+  iconoResuelto?: NombreIcono;
+  pasos: (a: Respuestas) => PasoSalida[];
+  /** Respuestas precargadas: esos pasos no se preguntan (se corrigen desde el resumen). */
+  inicial?: Respuestas;
+  unaPregunta?: boolean;
+  textoConfirmar?: (a: Respuestas) => string;
+  /** Defunción: tono sobrio (botón neutro). */
+  sobrio?: (a: Respuestas) => boolean;
+  /** Bloques del resumen, antes y después de la lista de respuestas. */
+  arribaDelResumen?: (a: Respuestas) => ReactNode;
+  abajoDelResumen?: (a: Respuestas) => ReactNode;
+  /** Arriba de las opciones del primer paso (p. ej. la nota opcional de "Actualizar hoy"). */
+  arribaDeOpciones?: ReactNode;
+  /** Debajo de las opciones del primer paso (p. ej. "¿No puede irse aún?" en el egreso). */
+  debajoDelPrimero?: ReactNode;
+  alGuardar: (a: Respuestas, inmediata: OpcionPaso | null) => Promise<ResultadoGuardado>;
+  /** Cerrar sin guardar (✕, Escape, Atrás en el primer paso). */
+  alSalir: () => void;
+}
+
+const reducido = () =>
+  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+export function EmbudoPasos({
+  titulo,
+  resuelto,
+  iconoResuelto = "persona",
+  pasos,
+  inicial = {},
+  unaPregunta = false,
+  textoConfirmar,
+  sobrio,
+  arribaDelResumen,
+  abajoDelResumen,
+  arribaDeOpciones,
+  debajoDelPrimero,
+  alGuardar,
+  alSalir,
+}: PropsEmbudoPasos) {
+  const [a, setA] = useState<Respuestas>(inicial);
+  const lista = useMemo(() => pasos(a), [pasos, a]);
+  const def = useMemo<DefinicionFlujo<Respuestas>>(
+    () => ({
+      pasos: (x) => [...pasos(x).map((p) => p.id), RESUMEN],
+      dependencias: dependenciasDe(lista),
+    }),
+    [pasos, lista],
+  );
+  const [flujo, setFlujo] = useState<EstadoFlujo>(() => {
+    const ids = pasos(inicial).map((p) => p.id);
+    const previos = ids.filter((id) => inicial[id] !== undefined);
+    let f = iniciarFlujo(ids.find((id) => inicial[id] === undefined) ?? RESUMEN);
+    for (const id of previos) f = marcarPaso(f, id, "previo");
+    return f;
+  });
+  const [dir, setDir] = useState<1 | -1 | 0>(0);
+  const [abierto, setAbierto] = useState(true);
+  const [esperando, setEsperando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const enviandoRef = useRef(false);
+  const [error, setError] = useState<{ codigo: string; texto: string } | null>(null);
+  const temporizador = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (temporizador.current !== null) window.clearTimeout(temporizador.current);
+    },
+    [],
+  );
+
+  const paso = flujo.actual;
+  const actual = lista.find((p) => p.id === paso) ?? null;
+  const ocupado = esperando || enviando;
+
+  /** Cambia una respuesta; si cambió, olvida lo que dependía de ella. */
+  function conRespuesta(base: Respuestas, f: EstadoFlujo, id: string, v: string | undefined) {
+    const cambio = base[id] !== v;
+    const n: Record<string, string | undefined> = { ...base, [id]: v };
+    let fl = f;
+    if (cambio) {
+      const deps = new Set([
+        ...(dependenciasDe(pasos(base))[id] ?? []),
+        ...(dependenciasDe(pasos(n))[id] ?? []),
+        `${id}_txt`,
+      ]);
+      for (const d of deps) if (d !== `${id}_txt` || v !== OTRA) delete n[d];
+      fl = desmarcarPasos(fl, [...deps]);
+    }
+    return { a: n as Respuestas, f: fl };
+  }
+
+  async function guardar(respuestas: Respuestas, inmediata: OpcionPaso | null) {
+    if (enviandoRef.current) return;
+    const falta = inmediata ? null : faltaContestar(pasos(respuestas), respuestas);
+    if (falta) {
+      setFlujo((f) => irAPasoFlujo(def, respuestas, f, falta.id));
+      setDir(-1);
+      return;
+    }
+    enviandoRef.current = true;
+    setEnviando(true);
+    setError(null);
+    try {
+      const r = await alGuardar(respuestas, inmediata);
+      if (!r.ok) setError({ codigo: r.codigo, texto: r.error });
+    } catch {
+      setError({
+        codigo: "red",
+        texto: "No hubo conexión. Lo elegido sigue aquí; intenta de nuevo.",
+      });
+    } finally {
+      enviandoRef.current = false;
+      setEnviando(false);
+    }
+  }
+
+  function avanzarCon(n: Respuestas, f: EstadoFlujo, id: string) {
+    // Las dependencias se recalculan con las respuestas nuevas (abren pasos nuevos).
+    const fl = avanzarFlujo(
+      { pasos: def.pasos, dependencias: dependenciasDe(pasos(n)) },
+      n,
+      marcarPaso(f, id, "hecho"),
+    );
+    if (unaPregunta && fl.actual === RESUMEN) {
+      setA(n);
+      setFlujo(marcarPaso(f, id, "hecho"));
+      void guardar(n, null);
+      return;
+    }
+    setA(n);
+    setFlujo(fl);
+    setDir(1);
+    setError(null);
+  }
+
+  function elegir(p: PasoSalida, o: OpcionPaso) {
+    if (ocupado) return;
+    const { a: n, f } = conRespuesta(a, flujo, p.id, o.valor);
+    setA(n);
+    setFlujo(f);
+    setEsperando(true);
+    if (temporizador.current !== null) window.clearTimeout(temporizador.current);
+    temporizador.current = window.setTimeout(
+      () => {
+        temporizador.current = null;
+        setEsperando(false);
+        if (o.inmediata) void guardar(n, o);
+        else avanzarCon(n, f, p.id);
+      },
+      reducido() ? 40 : 170,
+    );
+  }
+
+  function continuar(p: PasoSalida, v?: string) {
+    if (ocupado) return;
+    const { a: n, f } = v === undefined ? { a, f: flujo } : conRespuesta(a, flujo, p.id, v);
+    avanzarCon(n, f, p.id);
+  }
+
+  function editar(id: string) {
+    if (ocupado) return;
+    setFlujo((f) => editarDesdeResumen(def, a, f, id));
+    setDir(1);
+  }
+
+  /** Enlace al pie: vuelve a preguntar un paso precargado y sigue el orden normal. */
+  function irAPaso(id: string) {
+    if (ocupado) return;
+    setFlujo((f) => irAPasoFlujo(def, a, desmarcarPasos(f, [id]), id));
+    setDir(-1);
+  }
+
+  const cerrar = () => {
+    if (enviando) return;
+    setAbierto(false);
+  };
+
+  const errorAviso = error ? (
+    <div className="mt-4">
+      <Aviso
+        tono={error.codigo === "dato" || error.codigo === "regla" ? "atencion" : "error"}
+        titulo={error.codigo === "sesion" ? "Tu sesión terminó" : "No se guardó"}
+        anunciar="urgente"
+      >
+        {error.texto}
+      </Aviso>
+    </div>
+  ) : null;
+
+  let contenido: ReactNode = null;
+  let pie: ReactNode = undefined;
+  let seccion: string | undefined;
+  let pregunta = "";
+  let ayuda: string | undefined;
+
+  if (paso === RESUMEN || !actual) {
+    const sobrioAhora = sobrio?.(a) ?? false;
+    pregunta = "Revisa y confirma";
+    seccion = "Último paso";
+    ayuda = "Toca un renglón para cambiarlo.";
+    const filas = lista.filter((p) => !p.id.endsWith("_txt"));
+    contenido = (
+      <div className="flex flex-col">
+        {arribaDelResumen?.(a)}
+        <GrupoResumen titulo="Lo que se guarda">
+          {filas.map((p) => (
+            <FilaResumen
+              key={p.id}
+              id={`s-${p.id}`}
+              clave={p.resumen}
+              valor={textoRespuesta(p, a)}
+              etiqueta={a[p.id] === DESPUES ? "pendiente" : null}
+              onClick={() => editar(p.id)}
+            />
+          ))}
+        </GrupoResumen>
+        {abajoDelResumen?.(a)}
+        {errorAviso}
+      </div>
+    );
+    pie = (
+      <BotonPie
+        id="f-confirm"
+        icono={sobrioAhora ? undefined : "cheque"}
+        cargando={enviando}
+        className={sobrioAhora ? "bg-texto! text-fondo!" : undefined}
+        onClick={() => void guardar(a, null)}
+      >
+        {enviando ? "Guardando…" : (textoConfirmar?.(a) ?? "Guardar")}
+      </BotonPie>
+    );
+  } else {
+    seccion = actual.seccion;
+    pregunta = actual.pregunta;
+    ayuda = actual.ayuda;
+    if (actual.entrada) {
+      const v = a[actual.id] === DESPUES ? "" : (a[actual.id] ?? "");
+      const lleno = v.trim().length > 0;
+      contenido = (
+        <div className="flex flex-col gap-3">
+          <CampoEmbudo
+            etiqueta={actual.entrada.etiqueta}
+            valor={v}
+            alCambiar={(t) => {
+              setA((x) => ({ ...x, [actual.id]: t }));
+              setError(null);
+            }}
+            placeholder={actual.entrada.placeholder}
+            mayusculas={actual.entrada.mayusculas}
+            type={
+              actual.entrada.tipo === "hora"
+                ? "time"
+                : actual.entrada.tipo === "fecha"
+                  ? "date"
+                  : "text"
+            }
+            enfocar
+            nombreCampo={actual.id}
+            alEnter={() => (lleno || actual.entrada?.opcional) && continuar(actual)}
+          />
+          {errorAviso}
+        </div>
+      );
+      pie = (
+        <>
+          {actual.despues ? (
+            <BotonPie variante="despues" id="f-despues" onClick={() => continuar(actual, DESPUES)}>
+              {actual.despues}
+            </BotonPie>
+          ) : null}
+          <BotonPie
+            id="f-ok"
+            disabled={!lleno && !actual.entrada.opcional}
+            cargando={enviando}
+            onClick={() => continuar(actual)}
+          >
+            {unaPregunta && lista.at(-1)?.id === actual.id ? "Guardar" : "Continuar"}
+          </BotonPie>
+        </>
+      );
+    } else {
+      const opciones = actual.opciones ?? [];
+      contenido = (
+        <div className="flex flex-col gap-3">
+          {flujo.historial.length === 0 ? arribaDeOpciones : null}
+          {actual.rejilla ? (
+            <div role="group" aria-label={actual.pregunta} className="grid grid-cols-4 gap-2">
+              {opciones.map((o) => (
+                <button
+                  key={o.valor}
+                  type="button"
+                  data-resorte
+                  data-opcion={o.valor}
+                  aria-pressed={a[actual.id] === o.valor}
+                  onClick={() => elegir(actual, o)}
+                  className={
+                    "esquina-continua boton-resorte flex min-h-14 items-center justify-center rounded-[16px] px-2 text-[17px] font-semibold tabular-nums " +
+                    (a[actual.id] === o.valor
+                      ? "bg-acento-solido text-sobre-acento"
+                      : "bg-superficie text-texto shadow-[0_0_0_0.5px_var(--vidrio-canto)]") +
+                    (o.titulo.length > 6 ? " col-span-2" : "")
+                  }
+                >
+                  {o.titulo}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <GrupoOpcionesEmbudo etiqueta={actual.pregunta}>
+              {opciones.map((o) => (
+                <OpcionEmbudo
+                  key={o.valor}
+                  id={`o-${actual.id}-${o.valor}`}
+                  titulo={o.titulo}
+                  descripcion={o.descripcion}
+                  icono={o.icono}
+                  color={o.color}
+                  etiqueta={o.sugerida ? "Sugerido" : undefined}
+                  seleccionada={a[actual.id] === o.valor}
+                  onClick={() => elegir(actual, o)}
+                />
+              ))}
+            </GrupoOpcionesEmbudo>
+          )}
+          {actual.enlacePie ? (
+            <button
+              type="button"
+              onClick={() => irAPaso(actual.enlacePie!.paso)}
+              className="mx-auto mt-1 min-h-11 px-3 text-subencabezado font-semibold text-acento"
+            >
+              {actual.enlacePie.texto}
+            </button>
+          ) : null}
+          {flujo.historial.length === 0 ? debajoDelPrimero : null}
+          {errorAviso}
+        </div>
+      );
+      pie = actual.despues ? (
+        <BotonPie variante="despues" id="f-despues" onClick={() => continuar(actual, DESPUES)}>
+          {actual.despues}
+        </BotonPie>
+      ) : undefined;
+    }
+  }
+
+  const pos = posicionEnFlujo(def, a, flujo);
+  const posicion = unaPregunta
+    ? {
+        texto: "Se guarda al tocar",
+        textoFaltan: "",
+        fraccion: lista.length > 1 && paso !== lista[0]?.id ? 0.5 : 0,
+      }
+    : pos;
+
+  return (
+    <EmbudoGuiado
+      abierto={abierto}
+      titulo={titulo(a)}
+      paso={paso}
+      direccion={dir}
+      seccion={seccion}
+      pregunta={pregunta}
+      ayuda={ayuda}
+      pie={pie}
+      posicion={posicion}
+      resuelto={resuelto}
+      iconoResuelto={iconoResuelto}
+      alAtras={() => {
+        if (ocupado) return;
+        const f = retrocederFlujo(def, a, flujo);
+        if (!f) cerrar();
+        else {
+          setFlujo(f);
+          setDir(-1);
+        }
+      }}
+      alCerrar={cerrar}
+      alCerrado={alSalir}
+      ocupado={enviando}
+    >
+      {contenido}
+    </EmbudoGuiado>
+  );
+}

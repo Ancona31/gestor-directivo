@@ -1,0 +1,222 @@
+import { describe, expect, it } from "vitest";
+import {
+  DESPUES,
+  OTRA,
+  camaElegida,
+  cuando,
+  dependenciasDe,
+  egresaDeVerdad,
+  egresoPrecargado,
+  faltaContestar,
+  fechasProximas,
+  instanteMerida,
+  pasosActualizar,
+  pasosAltaDemorada,
+  pasosCama,
+  pasosEgreso,
+  pasosSalida,
+  planEgreso,
+  planSalida,
+  planTercerNivel,
+  textoConfirmarEgreso,
+  textoRespuesta,
+  valor,
+  type ContextoEgreso,
+  type ContextoSalida,
+} from "./flujo-salidas";
+
+const ahora = new Date("2026-11-29T19:40:00Z"); // 13:40 en Mérida
+const salida: ContextoSalida = {
+  sugerirHb: false,
+  sangradoMl: 80,
+  cirugiaMayor: false,
+  prealtaEstimada: "mañana a las 14:20",
+  ahora,
+};
+const ids = (p: { id: string }[]) => p.map((x) => x.id);
+
+describe("salida del operado", () => {
+  it("alta sin Hb sugerida: una sola pregunta (Fila → Marcar salida → Alta → Guardar = 4 toques)", () => {
+    expect(ids(pasosSalida({}, salida))).toEqual(["salida"]);
+    expect(planSalida({ salida: "alta" }, salida)).toEqual([{ tipo: "salida", salida: "alta" }]);
+  });
+
+  it("con Hb sugerida pregunta la Hb con «Sí» sugerido y crea el pendiente", () => {
+    const c = { ...salida, sugerirHb: true, sangradoMl: 150 };
+    const pasos = pasosSalida({ salida: "alta" }, c);
+    expect(ids(pasos)).toEqual(["salida", "hb"]);
+    expect(pasos[1].ayuda).toContain("150 ml");
+    expect(pasos[1].opciones?.find((o) => o.valor === "si")?.sugerida).toBe(true);
+    expect(planSalida({ salida: "alta", hb: "si" }, c)).toContainEqual({
+      tipo: "pendiente",
+      pendiente: "hb_posquirurgica",
+    });
+  });
+
+  it("en evolución exige motivo; complicación con texto o «Después» (queda pendiente)", () => {
+    const a = {
+      salida: "en_evolucion",
+      motivo: "Complicación posquirúrgica",
+      comp: OTRA,
+      comp_txt: "Seroma",
+    };
+    expect(ids(pasosSalida(a, salida))).toEqual(["salida", "motivo", "comp", "comp_txt"]);
+    expect(planSalida(a, salida)[0]).toEqual({
+      tipo: "salida",
+      salida: "en_evolucion",
+      motivo: "Complicación posquirúrgica: Seroma",
+    });
+    const despues = planSalida({ ...a, comp: DESPUES }, salida);
+    expect(despues).toContainEqual({ tipo: "pendiente_libre", texto: "Registrar la complicación" });
+  });
+
+  it("se agravó → marcar grave con motivo; otro servicio y tercer nivel encadenan sus pasos", () => {
+    const g = { salida: "en_evolucion", motivo: "Se agravó", gq: "si", s_gm: "Derrame pleural" };
+    expect(ids(pasosSalida(g, salida))).toEqual(["salida", "motivo", "gq", "s_gm"]);
+    expect(planSalida(g, salida)).toContainEqual({ tipo: "grave", motivo: "Derrame pleural" });
+    const o = { salida: "en_evolucion", motivo: "A cargo de otro servicio" };
+    expect(ids(pasosSalida(o, salida))).toEqual(["salida", "motivo", "s_os", "s_om", "s_ou"]);
+    const t = { salida: "en_evolucion", motivo: "Espera de envío a tercer nivel" };
+    expect(ids(pasosSalida(t, salida))).toEqual(["salida", "motivo", "s_tf", "s_th", "s_tfo"]);
+  });
+
+  it("las dependencias son transitivas (corregir la salida vuelve a pedir todo lo de abajo)", () => {
+    const g = { salida: "en_evolucion", motivo: "Se agravó", gq: "si", s_gm: OTRA };
+    const d = dependenciasDe(pasosSalida(g, salida));
+    expect(d.salida).toEqual(expect.arrayContaining(["motivo", "gq", "s_gm", "s_gm_txt"]));
+    expect(d.gq).toEqual(expect.arrayContaining(["s_gm", "s_gm_txt"]));
+  });
+});
+
+const egreso: ContextoEgreso = {
+  estado: "listo_para_alta",
+  ambulanciaSugerida: false,
+  diagnostico: "Fractura del cuello del fémur",
+  pendientes: [],
+};
+
+describe("egreso", () => {
+  it("listo para alta: el tipo viene precargado y solo pregunta cómo se va (4 toques desde la fila)", () => {
+    const pre = egresoPrecargado("listo_para_alta");
+    expect(pre).toEqual({ tipo: "alta" });
+    const pasos = pasosEgreso(pre, egreso, pre);
+    expect(ids(pasos)).toEqual(["tipo", "medio"]);
+    expect(pasos[1].enlacePie).toEqual({
+      texto: "No es alta: cambiar tipo de egreso",
+      paso: "tipo",
+    });
+    expect(pasos[1].opciones?.find((o) => o.valor === "propios_medios")?.sugerida).toBe(true);
+    expect(egresoPrecargado("en_evolucion")).toEqual({});
+  });
+
+  it("ambulancia sugerida por diagnóstico; sin ambulancia es inmediata (alta demorada, sin resumen)", () => {
+    const c = { ...egreso, ambulanciaSugerida: true };
+    const pasos = pasosEgreso({ tipo: "alta", medio: "ambulancia" }, c, {});
+    expect(pasos[1].ayuda).toBe("Sugerido por su diagnóstico: fractura del cuello del fémur.");
+    expect(pasos[1].opciones?.find((o) => o.valor === "ambulancia")?.sugerida).toBe(true);
+    const amb = pasos.find((p) => p.id === "amb")!;
+    expect(amb.opciones?.filter((o) => o.inmediata).map((o) => o.valor)).toEqual([
+      "no_solicitada",
+      "solicitada",
+    ]);
+    const plan = planEgreso({ tipo: "alta", medio: "ambulancia", amb: "solicitada" }, c);
+    expect(egresaDeVerdad(plan)).toBe(false);
+    expect(egresaDeVerdad(planEgreso({ tipo: "alta", medio: "propios_medios" }, c))).toBe(true);
+  });
+
+  it("defunción: no pregunta el medio y el botón es sobrio", () => {
+    expect(ids(pasosEgreso({ tipo: "defuncion" }, egreso, {}))).toEqual(["tipo"]);
+    expect(textoConfirmarEgreso({ tipo: "defuncion" })).toBe("Registrar defunción");
+    expect(planEgreso({ tipo: "defuncion", medio: "ambulancia" }, egreso).medio).toBeUndefined();
+  });
+
+  it("pendientes abiertos: un toque, o uno por uno con su decisión", () => {
+    const c = {
+      ...egreso,
+      pendientes: [
+        { id: "p1", texto: "Rx de control" },
+        { id: "p2", texto: "Curación" },
+      ],
+    };
+    const a = {
+      tipo: "alta",
+      medio: "propios_medios",
+      pend: "uno_por_uno",
+      pi_p1: "hecho",
+      pi_p2: "no_aplica",
+    };
+    expect(ids(pasosEgreso(a, c, {}))).toEqual(["tipo", "medio", "pend", "pi_p1", "pi_p2"]);
+    expect(planEgreso(a, c)).toEqual({
+      tipo: "alta",
+      medio: "propios_medios",
+      ambulancia: undefined,
+      pendientes: "uno_por_uno",
+      decisiones: [
+        { pendienteId: "p1", decision: "hecho" },
+        { pendienteId: "p2", decision: "no_aplica" },
+      ],
+    });
+    expect(planEgreso({ ...a, pend: "resueltos" }, c).decisiones).toBeUndefined();
+  });
+});
+
+describe("un toque: alta demorada, actualizar, cama", () => {
+  it("alta demorada: causa de un toque u «Otra causa» escrita", () => {
+    expect(ids(pasosAltaDemorada({}))).toEqual(["causa"]);
+    const a = { causa: OTRA, causa_txt: "Sin cama en su unidad" };
+    expect(ids(pasosAltaDemorada(a))).toEqual(["causa", "causa_txt"]);
+    expect(valor(a, "causa")).toBe("Sin cama en su unidad");
+  });
+
+  it("actualizar: a cargo de otro servicio ofrece «Regresa a Ortopedia»; si no, «Ya puede irse»", () => {
+    const otro = pasosActualizar("A cargo de Medicina Interna: sepsis", null)[0];
+    expect(otro.pregunta).toBe("¿En qué va hoy?");
+    expect(otro.opciones?.map((o) => o.valor)).toContain("regresa_ortopedia");
+    const propio = pasosActualizar(null, "Complicación posquirúrgica")[0];
+    expect(propio.opciones?.map((o) => o.valor)).toContain("puede_irse");
+    expect(propio.opciones?.every((o) => o.inmediata)).toBe(true);
+  });
+
+  it("cama: libres del catálogo inmediatas, «En espera» y otra escrita", () => {
+    const pasos = pasosCama({}, ["251", "252"], "250");
+    expect(pasos[0].opciones?.map((o) => o.valor)).toEqual(["251", "252", OTRA, "__espera"]);
+    expect(camaElegida({ c: "__espera" })).toBeNull();
+    expect(camaElegida({ c: OTRA, c_txt: "mi-214" })).toBe("MI-214");
+    expect(camaElegida({ c: "252" })).toBe("252");
+  });
+});
+
+describe("tercer nivel y apoyo", () => {
+  it("fechas de un toque desde hoy en Mérida y la hora en su zona", () => {
+    const f = fechasProximas(ahora);
+    expect(f[0].valor).toBe("2026-11-29");
+    expect(f[0].titulo.startsWith("Hoy · ")).toBe(true);
+    expect(f[1].titulo.startsWith("Mañana · ")).toBe(true);
+    expect(instanteMerida("2026-11-30", "08:00")).toBe("2026-11-30T14:00:00.000Z");
+  });
+
+  it("folio «Después» deja el pendiente de capturarlo", () => {
+    const ops = planTercerNivel({ tf: "2026-11-30", th: "08:00", tfo: DESPUES });
+    expect(ops[0]).toEqual({
+      tipo: "tercer_nivel",
+      fecha: "2026-11-30T14:00:00.000Z",
+      folio: undefined,
+    });
+    expect(ops[1]).toEqual({ tipo: "pendiente_libre", texto: "Capturar folio de tercer nivel" });
+    expect(planTercerNivel({ tf: "2026-11-30", th: "08:00", tfo: "3n-1" })).toHaveLength(1);
+  });
+
+  it("falta contestar y el texto de las respuestas", () => {
+    const pasos = pasosAltaDemorada({ causa: OTRA });
+    expect(faltaContestar(pasos, { causa: OTRA })?.id).toBe("causa_txt");
+    expect(faltaContestar(pasos, { causa: OTRA, causa_txt: "x" })).toBeNull();
+    expect(textoRespuesta(pasos[0], { causa: OTRA, causa_txt: "Otra cosa" })).toBe("Otra cosa");
+    expect(textoRespuesta(pasos[0], { causa: "Papeleo" })).toBe("Papeleo");
+  });
+
+  it("cuándo: hoy, mañana o la fecha", () => {
+    expect(cuando("2026-11-29T22:00:00Z", ahora)).toBe("hoy a las 16:00");
+    expect(cuando("2026-11-30T20:20:00Z", ahora)).toBe("mañana a las 14:20");
+    expect(cuando("2026-12-02T14:00:00Z", ahora)).toMatch(/^el 2 dic\.? a las 08:00$/);
+  });
+});

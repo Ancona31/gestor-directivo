@@ -1,0 +1,123 @@
+import { randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "../../src/tipos/bd";
+import { nssFicticio, type ServicioCenso } from "./censo";
+import { dispositivoDe } from "./supabase";
+
+/** Pacientes ficticios en el estado que cada embudo de salida necesita (Supabase LOCAL). */
+function bd() {
+  return createClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SECRET_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+}
+
+function sinError<T>(r: { data: T | null; error: { message: string } | null }, que: string): T {
+  if (r.error) throw new Error(`${que}: ${r.error.message}`);
+  return r.data as T;
+}
+
+export interface OpcionesPaciente {
+  nombre: string;
+  cie10?: string;
+  cama?: string;
+  /** Estado manual después de ingresar (con su motivo si es "en evolución" o "alta demorada"). */
+  estado?: "listo_para_alta" | "en_evolucion" | "alta_demorada";
+  motivo?: string;
+  /** Operado hace 2 h (cirugía realizada ligada a la estancia), con su sangrado. */
+  operado?: { sangradoMl: number; procedimiento?: string };
+  /** Pendientes rápidos abiertos. */
+  pendientes?: ("rx_control" | "curacion")[];
+}
+
+export async function pacienteEn(s: ServicioCenso, o: OpcionesPaciente) {
+  const cliente = await dispositivoDe(s.servicioId, s.residente);
+  const nss = nssFicticio();
+  const r = sinError(
+    await cliente.schema("app").rpc("fn_ingresar_paciente", {
+      p_clave_idempotencia: randomUUID(),
+      p_nombre_completo: o.nombre,
+      p_via_ingreso: "urgencias",
+      p_nss: nss,
+      p_agregado: "1M1970OR",
+      p_diagnostico_cie10: o.cie10 ?? "S52.5",
+      p_lado: "izquierdo",
+      p_cama: o.cama ?? null,
+      p_comorbilidades: [],
+      p_sin_alergias_conocidas: true,
+      p_anticoagulante: false,
+      p_requiere_protocolo: false,
+    } as never),
+    "ingreso",
+  ) as unknown as { estancia_id: string; paciente_id: string };
+  const estanciaId = r.estancia_id;
+  if (o.operado) {
+    const ahora = Date.now();
+    sinError(
+      await bd()
+        .from("cirugias")
+        .insert({
+          unidad_id: s.unidadId,
+          servicio_id: s.servicioId,
+          paciente_id: r.paciente_id,
+          estancia_id: estanciaId,
+          origen: "piso",
+          estado: "realizada",
+          diagnostico_cie10: o.cie10 ?? "S52.5",
+          procedimiento_realizado_texto: o.operado.procedimiento ?? "Osteosíntesis de radio distal",
+          cerrada_en: new Date(ahora - 2 * 3_600_000).toISOString(),
+          cerrada_por: s.medicos[0].id,
+          entrada_quirofano: new Date(ahora - 4 * 3_600_000).toISOString(),
+          salida_quirofano: new Date(ahora - 2 * 3_600_000).toISOString(),
+          sangrado_ml: o.operado.sangradoMl,
+        } as never),
+      "cirugía",
+    );
+  }
+  if (o.estado)
+    sinError(
+      await cliente.schema("app").rpc("fn_cambiar_estado", {
+        p_estancia: estanciaId,
+        p_estado: o.estado,
+        p_motivo: o.motivo ?? null,
+      } as never),
+      "estado",
+    );
+  for (const t of o.pendientes ?? [])
+    sinError(
+      await cliente
+        .schema("app")
+        .rpc("fn_crear_pendiente", { p_estancia: estanciaId, p_tipo: t } as never),
+      "pendiente",
+    );
+  return { estanciaId, nss };
+}
+
+export async function estancia(id: string) {
+  const { data } = await bd()
+    .from("estancias")
+    .select(
+      "estado, estado_motivo, egreso_en, egreso_tipo, egreso_medio, grave, grave_motivo, cama, envio_tercer_nivel, envio_tercer_nivel_folio",
+    )
+    .eq("id", id)
+    .single();
+  return data;
+}
+
+export async function pendientesAbiertos(id: string) {
+  const { data } = await bd()
+    .from("pendientes")
+    .select("tipo, descripcion")
+    .eq("estancia_id", id)
+    .eq("estado", "abierto");
+  return data ?? [];
+}
+
+export async function actualizaciones(id: string) {
+  const { data } = await bd()
+    .from("pendiente_actualizaciones")
+    .select("valor, texto")
+    .eq("estancia_id", id);
+  return data ?? [];
+}
