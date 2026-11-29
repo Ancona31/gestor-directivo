@@ -4,6 +4,9 @@
  * tablero; las reglas de este directorio derivan lo demás sobre estas filas.
  */
 import type {
+  LadoDiagnostico,
+  MedioEgreso,
+  ValorActualizacion,
   EstadoCirugia,
   EstadoEstancia,
   LabsVigentes,
@@ -25,6 +28,8 @@ export interface PendienteAbierto {
   datos: Record<string, unknown>;
   creado_en: string;
   anterior_id: string | null;
+  /** Grupo de "Hoy en el piso" (app.grupo_pendiente). */
+  grupo?: string;
 }
 
 export interface SalidaMarcada {
@@ -59,7 +64,12 @@ export interface FilaCenso {
   ingreso_en: string;
   dias_estancia: number;
   dias_esperados: number;
-  diagnostico: { cie10: string | null; descripcion: string | null; texto: string | null };
+  diagnostico: {
+    cie10: string | null;
+    descripcion: string | null;
+    texto: string | null;
+    lado?: LadoDiagnostico | null;
+  };
   comorbilidades: string[];
   comorbilidad_otra: string | null;
   estudios_imagen: string[];
@@ -69,12 +79,26 @@ export interface FilaCenso {
   grave_motivo: string | null;
   grave_desde: string | null;
   impedimentos: string[];
+  /** ¿Requiere protocolo prequirúrgico? (decisión del 29-nov). */
+  requiere_protocolo?: boolean;
+  /** Qué se le hizo al ingresar (inmovilización…), para la entrega de guardia. */
+  manejo_inicial?: string | null;
+  tratamiento_requerido?: string | null;
   estado: EstadoEstancia;
   estado_desde: string;
   estado_motivo: string | null;
   estado_manual: boolean;
   prealta_hasta: string | null;
   medico_tratante: { id: string; nombre: string | null } | null;
+  /** Posquirúrgico: operó el cirujano en suplencia del titular (que es el tratante). */
+  suplencia?: {
+    cirujano_id: string;
+    cirujano: string | null;
+    titular_id: string;
+    titular: string | null;
+  } | null;
+  /** Por diagnóstico (lista ambulancia_cie10). */
+  ambulancia_sugerida?: boolean;
   reingreso: { de_id: string; dias: number } | null;
   envio_tercer_nivel: { fecha: string | null; folio: string | null } | null;
   horas_alta_demorada: number | null;
@@ -87,8 +111,21 @@ export interface FilaCenso {
     motivo: string;
     servicio: string | null;
     desde: string;
-    ultima_actualizacion: { texto: string; creado_en: string; fecha_bitacora: string } | null;
+    ultima_actualizacion: {
+      valor?: ValorActualizacion | null;
+      texto: string | null;
+      creado_en: string;
+      fecha_bitacora: string;
+    } | null;
     actualizado_hoy: boolean;
+  } | null;
+  /** Última actualización diaria (otro servicio o en evolución); `hoy` si es de esta guardia. */
+  actualizacion?: {
+    valor: ValorActualizacion | null;
+    texto: string | null;
+    creado_en: string;
+    fecha_bitacora: string;
+    hoy: boolean;
   } | null;
   semaforo: { color: ColorSemaforo; motivos: MotivoSemaforo[] };
   cirugia: {
@@ -98,6 +135,9 @@ export interface FilaCenso {
     salida_quirofano: string | null;
     sangrado_ml: number | null;
     procedimiento: string | null;
+    /** Cirugía mayor (Hb de control). */
+    mayor?: boolean;
+    fecha_programada?: string | null;
     salida: SalidaMarcada | null;
   } | null;
   meta_tiempo: { nombre: string; horas_amarillo: number; horas_rojo: number } | null;
@@ -110,6 +150,7 @@ export interface EgresoDelDia {
   nss: string | null;
   egreso_en: string;
   egreso_tipo: TipoEgreso;
+  egreso_medio?: MedioEgreso | null;
 }
 
 export interface CirugiaDiaPrevio {
@@ -122,6 +163,8 @@ export interface CirugiaDiaPrevio {
   planeada: string | null;
   fue_la_planeada: boolean | null;
   realizada: string | null;
+  mayor?: boolean;
+  cirujano?: string | null;
   sangrado_ml: number | null;
   sangrado: string | null;
   paciente_estable: boolean | null;
@@ -147,4 +190,103 @@ export interface CensoCrudo {
   pacientes: FilaCenso[];
   egresos_del_dia: EgresoDelDia[];
   cirugias_dia_previo: CirugiaDiaPrevio[];
+}
+
+// ── Hoy en el piso (app.hoy_en_el_piso) ────────────────────────────────────────
+export interface PacienteBreve {
+  estancia_id: string;
+  nombre: string;
+  cama: string | null;
+}
+
+export interface HoyEnElPisoCrudo {
+  guardia: { fecha: string; desde: string; hasta: string };
+  generado_en: string;
+  graves: (PacienteBreve & { motivo: string | null; desde: string | null })[];
+  ingresos: {
+    total: number;
+    con_pendientes: number;
+    sin_cama: number;
+    lista: (PacienteBreve & {
+      via_ingreso: ViaIngreso;
+      ingreso_en: string;
+      pendientes: number;
+      egresado: boolean;
+    })[];
+  };
+  cirugias_hoy: {
+    programadas: number;
+    realizadas: number;
+    suspendidas: number;
+    por_operar: number;
+    lista: {
+      cirugia_id: string;
+      estancia_id: string | null;
+      nombre: string;
+      cama: string | null;
+      estado: EstadoCirugia;
+      procedimiento: string | null;
+    }[];
+  };
+  pendientes_por_tipo: {
+    grupo: string;
+    conteo: number;
+    pacientes: (PacienteBreve & {
+      pendiente_id: string;
+      tipo: TipoPendiente;
+      descripcion: string | null;
+    })[];
+  }[];
+  salidas: {
+    por_egresar: (PacienteBreve & {
+      estado: EstadoEstancia;
+      desde: string;
+      ambulancia_sugerida: boolean;
+    })[];
+    altas_detenidas: (PacienteBreve & {
+      causa: string | null;
+      dias_cama_perdidos: number | null;
+    })[];
+    prealtas: (PacienteBreve & { prealta_hasta: string })[];
+  };
+  preparar_manana: {
+    cirugia_id: string;
+    estancia_id: string;
+    nombre: string;
+    cama: string | null;
+    fecha_cirugia: string;
+    procedimiento: string | null;
+    anticoagulante: boolean;
+    anticoagulante_detalle: string | null;
+    /** null en suspender_anticoagulante = no aplica (no toma). */
+    tareas: {
+      ayuno: boolean;
+      indicaciones: boolean;
+      suspender_anticoagulante: boolean | null;
+      antibiotico: boolean;
+    };
+  }[];
+  ocupacion: CensoCrudo["ocupacion"];
+}
+
+// ── Entrega de guardia (app.entrega_de_guardia) ────────────────────────────────
+export type SeccionEntrega = "ingresos" | "posoperados" | "altas" | "prealtas" | "detenidos";
+
+export interface EntregaDeGuardiaCrudo {
+  guardia: { fecha: string; desde: string; hasta: string };
+  generado_en: string;
+  secciones: {
+    clave: SeccionEntrega;
+    titulo: string;
+    pacientes: (FilaCenso & {
+      cirugia_guardia?: {
+        cirugia_id: string;
+        procedimiento: string | null;
+        fue_la_planeada: boolean | null;
+        sangrado_ml: number | null;
+        paciente_estable: boolean | null;
+        cirujano: string | null;
+      };
+    })[];
+  }[];
 }

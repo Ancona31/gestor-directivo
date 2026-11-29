@@ -118,6 +118,20 @@ begin
   assert (select count(*) from public.salidas_operado where servicio_id = s) = 9;
   assert (select count(*) from public.pendiente_actualizaciones where servicio_id = s) = 1;
   assert exists (select from public.estancias where servicio_id = s and 'tce_sin_resolver' = any (impedimentos));
+  -- Decisiones del 29-nov: suplencia, preparación para mañana, preguntas del ingreso, lab especial
+  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null
+            and suplente_cirujano_id = '5e3d0000-0000-4000-8000-000000000215'
+            and suplente_de_id = medico_tratante_id and medico_tratante_id = '5e3d0000-0000-4000-8000-000000000214') = 1,
+    'posquirúrgico operado en suplencia del titular';
+  assert (select count(*) from public.cirugia_preparacion where servicio_id = s) = 2;
+  assert (select count(*) from public.cirugia_preparacion where servicio_id = s and ayuno_en is not null) = 1;
+  assert (select count(*) from public.pendientes where servicio_id = s and estado = 'abierto'
+            and tipo in ('preguntar_alergias', 'preguntar_anticoagulante')) = 2;
+  assert exists (select from public.pendientes where servicio_id = s and tipo = 'lab_especial' and estado = 'abierto');
+  assert not exists (select from public.estancias where servicio_id = s and egreso_en is null
+                       and diagnostico_cie10 in (select cie10 from public.cat_diagnosticos where admite_lado) and lado is null),
+    'lado en todo diagnóstico que lo admite';
+  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is not null and egreso_medio is not null) = 2;
   assert exists (select from public.notificaciones where servicio_id = s and tipo = 'hb_posquirurgica_baja'),
     'aviso de Hb posquirúrgica baja (paciente 20)';
   -- Los listos para programar están en verde (el semáforo coincide con el estado sembrado)
@@ -136,7 +150,8 @@ end $$;
 create temp table conteo_censo as
   select (select count(*) from public.laboratorios) as labs, (select count(*) from public.valoraciones) as val,
          (select count(*) from public.pendientes) as pend, (select count(*) from public.salidas_operado) as salidas,
-         (select count(*) from public.pendiente_actualizaciones) as act, (select count(*) from public.notificaciones) as notif;
+         (select count(*) from public.pendiente_actualizaciones) as act, (select count(*) from public.notificaciones) as notif,
+         (select sum(version) from public.cirugia_preparacion) as prep;
 
 -- Segunda corrida: nada nuevo
 \ir ../seed/semilla.sql
@@ -154,7 +169,8 @@ begin
   assert (select c from conteo_censo c) = (select row((select count(*) from public.laboratorios),
            (select count(*) from public.valoraciones), (select count(*) from public.pendientes),
            (select count(*) from public.salidas_operado), (select count(*) from public.pendiente_actualizaciones),
-           (select count(*) from public.notificaciones))::conteo_censo), 'la segunda corrida duplicó lo del censo';
+           (select count(*) from public.notificaciones),
+           (select sum(version) from public.cirugia_preparacion))::conteo_censo), 'la segunda corrida duplicó lo del censo';
   assert auditoria.verificar_cadena('5e3d0000-0000-4000-8000-000000000101') is null, 'cadena del servicio';
   assert auditoria.verificar_cadena(null) is null, 'cadena global';
 end $$;

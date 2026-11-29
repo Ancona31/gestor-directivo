@@ -13,6 +13,11 @@ export type ResultadoValoracion = Enum["resultado_valoracion"];
 export type ContextoLaboratorio = Enum["contexto_laboratorio"];
 export type SalidaOperado = Enum["salida_operado"];
 export type EstadoCirugia = Enum["estado_cirugia"];
+export type LadoDiagnostico = Enum["lado_diagnostico"];
+export type MedioEgreso = Enum["medio_egreso"];
+export type ValorActualizacion = Enum["valor_actualizacion"];
+export type DecisionPendiente = Enum["decision_pendiente"];
+export type TareaPreparacion = Enum["tarea_preparacion"];
 
 /** Comorbilidades de opción rápida (0016, check estancias_comorbilidades). */
 export type Comorbilidad = "hipertension" | "diabetes" | "tiroides" | "cardiopatia" | "otra";
