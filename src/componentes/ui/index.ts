@@ -58,6 +58,7 @@ export { Menu, type PropsMenu, type OpcionMenu, type ElementoMenu } from "./Menu
 export { Aviso, type PropsAviso, type TonoAviso } from "./Aviso";
 export { EstadoVacio, type PropsEstadoVacio } from "./EstadoVacio";
 export { Esqueleto, type PropsEsqueleto } from "./Esqueleto";
+export { BarraProgreso, type PropsBarraProgreso } from "./BarraProgreso";
 export { AlertaClinica, type PropsAlertaClinica, type TipoAlertaClinica } from "./AlertaClinica";
 export { Tabla, type ColumnaTabla, type PropsTabla } from "./Tabla";
 export {

@@ -225,7 +225,11 @@ export function normalizarRenglonNombre(
       return DESCONOCIDO;
     })
     .join("");
-  const palabras = soloValidos.replace(/\./g, ". ").trim().split(/\s+/).filter(Boolean);
+  const todas = soloValidos.replace(/\./g, ". ").trim().split(/\s+/).filter(Boolean);
+  // Signos sueltos ("-", ".") no son parte de un nombre: suelen ser rayas, polvo o pliegues
+  // leídos como texto. Se quitan y el renglón queda dudoso.
+  const palabras = todas.filter((p) => /[\p{L}?]/u.test(p));
+  if (palabras.length !== todas.length) extrano = true;
   const formateado = palabras
     .map((p, i) => {
       const minuscula = p.toLocaleLowerCase("es-MX");
