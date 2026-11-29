@@ -196,7 +196,9 @@ Staging, en el mismo despliegue que 0072–0075:
 
 ## 4. Integración con los otros equipos
 
-- **Pantallas del censo.** `/hoy` es la entrada del personal y yo no la toqué. Hace falta un acceso visible a `/mi-acceso` desde `/hoy` o desde el menú del piso. Hoy solo se llega escribiendo la ruta (la pantalla de proteger la menciona por su nombre).
+- **Mi acceso en la navegación.** Solo aparece en dispositivos con enlace personal (`Quien.miAcceso`):
+  - en escritorio, el bloque de usuario de la barra lateral (`_piso/MarcoPiso.tsx`) abre `/mi-acceso`;
+  - en teléfono, un botón redondo con candado en el encabezado de Hoy (`_piso/EnlaceMiAcceso.tsx`). De `/hoy` solo se tocó una prop y el botón.
 - **`src/app/(personal)/layout.tsx` es nuevo.** Solo monta el vigilante, envuelto en Suspense. Si otro equipo agrega un layout ahí, hay que unirlos.
 - `canje.ts` importa `node:net`. Por eso las rutas de acceso que usa el cliente viven en `src/lib/acceso/rutas-acceso.ts`, y `canje.ts` las reexporta.
 
@@ -211,6 +213,14 @@ Para cada punto se tomó un supuesto conservador:
 5. **El jefe no aparece en la lista de nombres de la computadora del piso.** Captura con su cuenta.
 6. **`requiere_segundo_factor` de las cuentas existentes:** nace apagado (ver §3.4).
 7. **Segundo factor válido 12 h** por sesión de Auth del jefe.
-8. **Contador de la passkey de cuenta.** El de la passkey del dispositivo se actualiza en cada uso; el de la cuenta del jefe no. El riesgo es menor porque las passkeys de plataforma suelen reportar contador 0, pero conviene igualarlos.
+8. **Contador de firmas (resuelto tras integrar foundation).** La passkey del dispositivo y la de la cuenta del jefe guardan el contador en cada uso (`passkey_usada_dispositivo` y `passkey_usada_cuenta`). La base lo comprueba con la fila tomada: debe subir, o seguir en 0 si el autenticador no lo lleva (muchas passkeys de plataforma, por diseño). La librería ya rechaza un contador que baja; la base además cierra el caso de dos usos simultáneos.
 9. **Rotante:** `acceso_hasta` es el último día con acceso, inclusive, en hora de Mérida.
 10. **Aviso de alta:** solo cama y fecha. Si el jefe quiere el nombre del paciente en el aviso, hay que decidirlo.
+
+## Integración de foundation (ronda 2 de pantallas, ronda 3 del servidor)
+
+- Se integró foundation (`e58dae8`). `bd.ts` se regeneró de la base; `999` conserva todas las listas. 0080–0083 no chocan con 0076–0079 (no redefinen las mismas funciones).
+- **Adjuntos con la sesión bloqueada** (`080_acceso.sql`, sección 9): no reserva (`42501`), no sube lo ya reservado (`puede_subir_objeto`), no abre (`puede_leer_objeto`), no ve `adjuntos` ni la ficha, y no comparte. Las funciones de 0076–0079 pasan por `app.exigir_captura` y `app.servicio_id()`, que dependen de `app.sesion()`.
+- **Jefe con segundo factor y suplente.** Una e2e nueva cubre al titular con `requiere_segundo_factor` (registra la passkey; sin ella `/jefatura/servicio` manda a `/entrar/segundo-factor`) y al suplente con su cuenta. Los dos agregan una cama en Jefatura › Servicio y reasignan el tratante desde la ficha.
+- **`censo-pantallas-2.spec.ts`** pasa con los ayudantes nuevos (PIN por omisión, máximo de dispositivos ampliado).
+- **Verificación:** lint y tipos sin errores; 443 pruebas unitarias; build; `verificar` limpio; `bd:todo` dos veces en verde; semilla local (con y sin `ENLACES=1`) y en el Supabase propio; e2e completo con un worker: 73 pasan y 5 se omiten (capturas).
