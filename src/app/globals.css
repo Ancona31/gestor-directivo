@@ -1190,6 +1190,19 @@ html:active-view-transition-type(despedir)::view-transition-new(root) {
 .sombra-columna-fija {
   box-shadow: inset -1px 0 0 var(--color-separador);
 }
+/* Si la columna fija es la primera (cama), conserva su línea separadora al activar o enfocar. */
+.fila-datos[data-activa] > td.sombra-columna-fija:first-child {
+  box-shadow:
+    inset 3px 0 0 var(--color-acento-solido),
+    inset -1px 0 0 var(--color-separador);
+}
+.fila-datos:focus-visible > td.sombra-columna-fija:first-child {
+  box-shadow:
+    inset 2px 0 0 var(--color-foco),
+    inset 0 2px 0 var(--color-foco),
+    inset 0 -2px 0 var(--color-foco),
+    inset -1px 0 0 var(--color-separador);
+}
 .casilla-densa {
   width: 0.875rem;
   height: 0.875rem;

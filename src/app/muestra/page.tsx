@@ -298,7 +298,7 @@ export default function Muestra() {
           <Seccion
             id="tabla"
             titulo="Tabla y estado vacío"
-            descripcion="Toca un encabezado para ordenar. Encabezado de vidrio fijo; primera columna fija al desplazar a los lados."
+            descripcion="Toca un encabezado para ordenar. Encabezado de vidrio fijo; la cama queda fija al desplazar a los lados."
           >
             <DemoTabla />
           </Seccion>
