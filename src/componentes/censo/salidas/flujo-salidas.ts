@@ -16,6 +16,7 @@ import {
   ETIQUETA_VALOR_ACTUALIZACION,
   ETIQUETA_VIA,
   MOTIVOS_GRAVE,
+  textoLaboratorio,
   textoPendiente,
   type DecisionPendiente,
   type EstadoEstancia,
@@ -856,6 +857,7 @@ export function camaElegida(a: Respuestas): string | null {
 
 // ── Entrega de guardia: tarjeta de lectura ────────────────────────────────────
 type FilaEntrega = FilaCenso & {
+  laboratorios_guardia?: { nombre: string; valor: string; unidad: string | null }[];
   cirugia_guardia?: {
     procedimiento: string | null;
     fue_la_planeada: boolean | null;
@@ -896,6 +898,13 @@ export const PORTADA_ENTREGA: Record<
     vacio: "Sin prealtas.",
     icono: "reloj",
     color: "turquesa",
+  },
+  laboratorios: {
+    titulo: "Laboratorios de la guardia",
+    para: "Resultados capturados a mano en esta guardia; no entran al semáforo.",
+    vacio: "Sin laboratorios nuevos en la guardia.",
+    icono: "matraz",
+    color: "azul",
   },
   detenidos: {
     titulo: "Egresos detenidos",
@@ -1019,6 +1028,10 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
     );
     if (pend.length)
       p.push(`Pendiente: ${pend.map((x) => minusculaInicial(textoPendiente(x))).join(", ")}.`);
+  } else if (seccion === "laboratorios") {
+    p.push(`${diagnosticoDe(f)}.`);
+    const labs = (f.laboratorios_guardia ?? []).map((l) => textoLaboratorio(l));
+    p.push(labs.length ? `Laboratorios: ${labs.join("; ")}.` : "Sin laboratorios nuevos.");
   } else {
     p.push(`${diagnosticoDe(f)}.`);
     p.push(

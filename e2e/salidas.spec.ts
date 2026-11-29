@@ -1,7 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
-import { actualizaciones, estancia, pacienteEn, pendientesAbiertos } from "./apoyo/salidas";
+import {
+  actualizaciones,
+  estancia,
+  estudioFicticio,
+  pacienteEn,
+  pendientesAbiertos,
+} from "./apoyo/salidas";
 
 /**
  * Embudos de salida reales (maqueta docs/maquetas/embudos-salida.html v2) contra el Supabase local,
@@ -365,7 +371,7 @@ test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ re
     .click();
   await expect(page).toHaveURL(/\/hoy\/entrega$/);
   await expect(pregunta(page)).toHaveText("Ingresos de la guardia · 3");
-  await expect(actual(page).getByText("Sección 1 de 5")).toBeVisible();
+  await expect(actual(page).getByText("Sección 1 de 6")).toBeVisible();
   let toques = 1;
   const siguiente = async () => {
     await opcion(page, "Siguiente").click();
@@ -387,6 +393,58 @@ test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ re
   await expect(actual(page).locator("#s-altas")).toContainText("1 paciente");
   await opcion(page, "Cerrar entrega").click();
   await expect(resultado(page)).toHaveText("Entrega cerrada");
-  // 1 (Entregar) + 5 portadas + 4 pacientes (3 ingresos y 1 que amaneció en alta) + Cerrar.
-  expect(toques + 1).toBeLessThanOrEqual(1 + 5 + 4 + 1 + 1);
+  // 1 (Entregar) + 6 portadas + 4 pacientes (3 ingresos y 1 que amaneció en alta) + Cerrar
+  // (+1 por el "Siguiente" repetido tras "‹").
+  expect(toques + 1).toBeLessThanOrEqual(1 + 6 + 4 + 1 + 1);
+});
+
+test("entrega: la tarjeta muestra «Ver imagen»; abre el estudio sin salir ni avanzar", async ({
+  page,
+}) => {
+  const s = await preparar();
+  const nombre = `Paciente Prueba Imagen ${s.sufijo}`;
+  const { estanciaId } = await pacienteEn(s, { nombre, cama: "230" });
+  // Un JPEG generado en el navegador (cuadro gris con una línea): nada de una persona.
+  const base64 = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 320;
+    c.height = 240;
+    const x = c.getContext("2d")!;
+    x.fillStyle = "#333";
+    x.fillRect(0, 0, 320, 240);
+    x.strokeStyle = "#ddd";
+    x.lineWidth = 8;
+    x.beginPath();
+    x.moveTo(60, 200);
+    x.lineTo(260, 40);
+    x.stroke();
+    return c.toDataURL("image/jpeg", 0.8).split(",")[1];
+  });
+  await estudioFicticio(s, estanciaId, Buffer.from(base64, "base64"));
+  // El enlace del residente se crea después: un enlace nuevo deja sin valor al anterior.
+  await entrar(page, s);
+  // Abrir la entrega no pide ninguna imagen: solo al tocar.
+  const pedidas: string[] = [];
+  page.on("request", (r) => {
+    if (/\/storage\/v1\/object\//.test(r.url())) pedidas.push(r.url());
+  });
+  await page.goto("/hoy/entrega");
+  await opcion(page, "Siguiente").click();
+  const tarjeta = actual(page).locator("article");
+  await expect(tarjeta).toContainText(nombre);
+  const progreso = embudo(page).getByText("Ingresos de la guardia · 1 de 1").first();
+  await expect(progreso).toBeVisible();
+  expect(pedidas).toEqual([]);
+  await tarjeta.getByRole("button", { name: /Ver imagen · Rx · Muñeca izquierda AP/ }).click();
+  const visor = page.getByRole("dialog", { name: "Radiografía · Muñeca izquierda AP" });
+  const img = visor.getByRole("img");
+  await expect(img).toBeVisible();
+  await expect
+    .poll(() => img.evaluate((i: HTMLImageElement) => (i.complete ? i.naturalWidth : 0)))
+    .toBe(320);
+  await visor.getByRole("button", { name: "Cerrar" }).click();
+  await expect(visor).toHaveCount(0);
+  // Sigue en el mismo paciente y el mismo progreso.
+  await expect(tarjeta).toContainText(nombre);
+  await expect(progreso).toBeVisible();
 });

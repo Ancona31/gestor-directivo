@@ -38,7 +38,14 @@ Los nombres son los que ya enlazaban la ficha (`Ficha.tsx`), `rutaSiguientePaso`
 - **Cambio de cama.** Cuadrícula con las camas libres del catálogo (`camas_libres`, sin la actual), "Otra" escrita (de otro servicio, p. ej. MI-214) y "En espera". Deshacer regresa a la cama anterior.
 - **Envío a tercer nivel.** Día (hoy y los tres siguientes, u otra fecha), hora (07, 08, 09, 10, 12 u otra), folio o "Después" (queda "Capturar folio de tercer nivel"); la fecha se guarda en hora de Mérida. Queda en evolución con motivo "Espera de envío a tercer nivel". Deshacer cancela el envío y regresa el estado.
 - **A cargo de otro servicio.** Servicio, motivo obligatorio, dónde está (sigue en su cama, cama de otro servicio escrita, fuera de la unidad). Queda en evolución y pide la actualización diaria.
-- **Entrega de guardia** (`app.entrega_de_guardia()`). Orden fijo: ingresos, posoperados, altas, prealtas, egresos detenidos. Portada por sección aunque esté vacía (ícono, "Sección 1 de 5", "Ingresos de la guardia · 3", para qué sirve, camas y nombres). Un paciente por pantalla en `TarjetaLectura`: sexo y edad, cómo ingresó y a qué hora, manejo inicial, qué requiere, qué tiene (labs, imagen, valoraciones), qué le falta, pendientes; alergia y anticoagulante en una línea, rojo solo si está grave. Un solo botón grande "Siguiente"; "‹" regresa. Resumen por secciones y "Cerrar entrega", con "Volver a la entrega".
+- **Entrega de guardia** (`app.entrega_de_guardia()`). Orden fijo, el que da la base: ingresos, posoperados, altas, prealtas, egresos detenidos y, desde la ronda 3, **laboratorios de la guardia** (cada paciente con sus laboratorios capturados a mano: "Laboratorios: NT-proBNP 1450 pg/mL; …"). Portada por sección aunque esté vacía (ícono, "Sección 1 de 5", "Ingresos de la guardia · 3", para qué sirve, camas y nombres). Un paciente por pantalla en `TarjetaLectura`: sexo y edad, cómo ingresó y a qué hora, manejo inicial, qué requiere, qué tiene (labs, imagen, valoraciones), qué le falta, pendientes; alergia y anticoagulante en una línea, rojo solo si está grave. Un solo botón grande "Siguiente"; "‹" regresa. Resumen por secciones y "Cerrar entrega", con "Volver a la entrega".
+
+### Estudios e imágenes en la entrega (agregado del dueño)
+
+- La tarjeta de cada paciente lleva, bajo el texto, una tira compacta con sus estudios y documentos: "Ver imagen · Rx · Muñeca izquierda AP", "Ver documento · Valoración de Medicina Interna". Al tocar se abre el visor **encima de la pantalla actual, dentro de la entrega**: no es un paso del embudo, no cambia el progreso, "Cerrar", Escape o "‹" lo cierran y se queda en el mismo paciente; "Siguiente" también lo cierra.
+- **Nada se descarga al abrir la entrega.** El servidor de la página solo lee los datos de los adjuntos (`leerAdjuntos`, modalidad, región, título) de los pacientes cuyo conteo (`censo_fila.adjuntos`) es mayor que cero. La imagen o el PDF se piden al tocar con `abrirAdjuntoAccion` → `urlDeAdjunto` (URL firmada de 60 s con la sesión de quien mira; la apertura queda en `auditoria.lecturas`). La prueba lo comprueba: ninguna petición a Storage hasta tocar.
+- **Punto de montaje:** `src/componentes/censo/salidas/montaje-estudios.ts` exporta `TiraEstudios({ estanciaId, adjuntos, onAbrir })` y `VisorAdjunto({ adjunto, alCerrar })`. Hoy apunta a una **versión mínima propia** (`estudios-minimos.tsx`: chips con ícono y un visor de imagen o PDF en `<iframe>`); en el merge final con `f1-censo-pantallas-3` se cambia esa línea por los componentes compartidos de `src/componentes/censo/`, sin tocar la entrega. `TarjetaLectura` ganó la ranura genérica `pie` para la tira.
+- e2e: `entrega: la tarjeta muestra «Ver imagen»; abre el estudio sin salir ni avanzar` sube un JPEG **generado en el navegador** (un cuadro gris con una línea; ningún dato de nadie), lo abre, comprueba que la imagen carga (320 px) y que al cerrar sigue el mismo paciente y el mismo progreso. Captura `390-*-73-entrega-ver-imagen`.
 
 ## Fricción (camino más corto, medido en `e2e/salidas.spec.ts`)
 
@@ -74,17 +81,29 @@ Los nombres son los que ya enlazaban la ficha (`Ficha.tsx`), `rutaSiguientePaso`
 
 `foundation` trajo su pantalla "Configurando el lector" (f1-lector-paddle). En conflicto (`LectorCartilla.tsx`, `EmbudoPiezas.tsx`) me quedé con la suya y quité mi porcentaje simulado de `EmbudoIngreso`; conservé las piezas nuevas del embudo (`SugerenciasTexto`, `ListaPortada`, `TarjetaLectura`). La muestra usa `CapaProceso progreso={42}`.
 
+Después se fusionó `foundation` 1016abc (ronda 3: laboratorios personalizados y adjuntos, 0076–0079, sin conflictos). Mi Supabase local se reinició con 0001–0079 antes de la verificación final. No escribí SQL.
+
 ## Capturas (`docs/capturas/f1-salidas/`)
 
-390 claro y oscuro, 1440 claro: `01-salida-como-sale`, `02-salida-motivo`, `03-salida-hb`, `04-salida-resumen`, `10-egreso-como-se-va`, `11-egreso-ambulancia`, `12-egreso-pendientes`, `13-egreso-resumen`, `14-egreso-hecho`, `15-defuncion-resumen`, `70-entrega-portada`, `71-entrega-paciente`, `72-entrega-resumen`; 390: `20-alta-demorada`, `30-actualizar-hoy`, `40-cama`, `50-tercer-nivel-dia`, `60-otro-servicio-resumen`, `65-grave`. Lado a lado con la maqueta: `comparacion-390-{salida,egreso,entrega-portada,entrega-paciente}` y `comparacion-1440-{egreso,entrega-paciente}`. Las genera `e2e/capturas-salidas.spec.ts` con `CAPTURAS_SALIDAS=1` (abre la maqueta con su propio despachador `data-act`).
+390 claro y oscuro, 1440 claro: `01-salida-como-sale`, `02-salida-motivo`, `03-salida-hb`, `04-salida-resumen`, `10-egreso-como-se-va`, `11-egreso-ambulancia`, `12-egreso-pendientes`, `13-egreso-resumen`, `14-egreso-hecho`, `15-defuncion-resumen`, `70-entrega-portada`, `71-entrega-paciente` (con "Ver imagen"), `73-entrega-ver-imagen` (visor, imagen generada), `72-entrega-resumen`; 390: `20-alta-demorada`, `30-actualizar-hoy`, `40-cama`, `50-tercer-nivel-dia`, `60-otro-servicio-resumen`, `65-grave`. Lado a lado con la maqueta: `comparacion-390-{salida,egreso,entrega-portada,entrega-paciente}` y `comparacion-1440-{egreso,entrega-paciente}`. Las genera `e2e/capturas-salidas.spec.ts` con `CAPTURAS_SALIDAS=1` (abre la maqueta con su propio despachador `data-act`).
 
 ## Verificación
 
 - `npm run lint`, `npm run tipos`: limpios. `npm run pruebas`: 443.
 - `BASE_REF=foundation npm run verificar`: migraciones, frontera y secretos en verde.
 - `npm run build`: correcto.
-- e2e completo, un trabajador, sin build en paralelo, Supabase propio (0001–0075): RESULTADO_E2E.
+- e2e completo, un trabajador, sin build en paralelo, Supabase propio:
+  - antes de la ronda 3 (0001–0075): **83 pasan, 12 omitidas** (las de capturas), 9.4 min;
+  - después de fusionar la ronda 3 (0001–0079) y con la tira de estudios: **83 pasan, 1 falla, 12 omitidas**. Todas las de salidas (13) pasan. La que falla es de acceso y no es de este lote (ver abajo).
 - Sin SQL: `bd:todo` no aplica.
+
+### La prueba de acceso que falla (no es de este lote; no toqué acceso)
+
+`e2e/acceso.spec.ts:110` "volver a abrir el enlace en el mismo dispositivo reemplaza la sesión" falla 2 de cada 3 veces tras la fusión de la ronda 3 (antes pasaba). Causa reproducida con una prueba temporal (ya borrada): la prueba abre el enlace, ve Hoy en el piso y **de inmediato** abre el enlace otra vez. En ese momento siguen en vuelo los *prefetch* de los enlaces de Hoy (`/censo`, `/censo/ingresar`, `/hoy/entrega`) con la sesión anterior; cuando su respuesta llega después del segundo canje, las cookies de la sesión ya revocada pisan las nuevas y la siguiente petición va a `/sin-acceso`.
+- Bloqueando **todos** los prefetch (`_rsc=`): 6 de 6 pasan.
+- Bloqueando solo el de `/hoy/entrega` o solo los de `/censo`: sigue fallando (2/6 y 1/6). No depende de una ruta en particular.
+- Con la ronda 3 las lecturas del piso pesan más (`censo_fila` trae laboratorios y adjuntos) y la ventana es más grande.
+El arreglo es del proxy de acceso (no dejar que una respuesta con la sesión revocada reescriba las cookies de una sesión más nueva) o de la prueba (esperar a que Hoy termine de cargar antes de reabrir, como ya hace `entrarComoResidente`). Lo dejo al dueño de acceso.
 
 ## Requiere decisión
 

@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { haySupabase, ipDePrueba } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
-import { pacienteEn } from "./apoyo/salidas";
+import { estudioFicticio, pacienteEn } from "./apoyo/salidas";
 
 /**
  * Capturas de los embudos de salida (docs/capturas/f1-salidas/) y comparaciones lado a lado con
@@ -62,6 +62,26 @@ for (const [ancho, alto, tema] of [
       estado: "en_evolucion",
       motivo: "Manejo médico",
     });
+    // Una "radiografía" generada (cuadro gris con trazos): nada de una persona.
+    const jpeg = await page.evaluate(() => {
+      const c = document.createElement("canvas");
+      c.width = 900;
+      c.height = 1200;
+      const x = c.getContext("2d")!;
+      x.fillStyle = "#111";
+      x.fillRect(0, 0, 900, 1200);
+      x.strokeStyle = "#cfcfcf";
+      x.lineCap = "round";
+      x.lineWidth = 70;
+      x.beginPath();
+      x.moveTo(380, 1150);
+      x.lineTo(430, 300);
+      x.moveTo(560, 1150);
+      x.lineTo(520, 320);
+      x.stroke();
+      return c.toDataURL("image/jpeg", 0.8).split(",")[1];
+    });
+    await estudioFicticio(s, operado.estanciaId, Buffer.from(jpeg, "base64"));
     await entrarComoResidente(page, s);
 
     // Salida del operado.
@@ -137,6 +157,12 @@ for (const [ancho, alto, tema] of [
     await boton(page, "Siguiente").click();
     await expect(actual(page).locator("article")).toBeVisible();
     await foto(page, n("71-entrega-paciente"));
+    await actual(page)
+      .getByRole("button", { name: /^Ver imagen/ })
+      .click();
+    await expect(page.locator("[data-visor-adjunto] img")).toBeVisible();
+    await foto(page, n("73-entrega-ver-imagen"));
+    await page.locator("[data-visor-adjunto]").getByRole("button", { name: "Cerrar" }).click();
     for (let i = 0; i < 30; i++) {
       if ((await pregunta(page).textContent()) === "Entrega completa") break;
       await boton(page, "Siguiente").click();

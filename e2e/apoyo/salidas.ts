@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/tipos/bd";
 import { nssFicticio, type ServicioCenso } from "./censo";
@@ -120,4 +120,46 @@ export async function actualizaciones(id: string) {
     .select("valor, texto")
     .eq("estancia_id", id);
   return data ?? [];
+}
+
+/**
+ * Un estudio de imagen ficticio (un JPEG generado, sin datos de nadie) en la estancia: reserva con
+ * la sesión del residente, sube el objeto y lo deja confirmado con la clave de servicio (como la
+ * semilla de la ronda 3; en la app la confirmación la hace el servidor con su hash).
+ */
+export async function estudioFicticio(
+  s: ServicioCenso,
+  estanciaId: string,
+  jpeg: Buffer,
+  descripcion = "Muñeca izquierda AP",
+) {
+  const cliente = await dispositivoDe(s.servicioId, s.residente);
+  const r = sinError(
+    await cliente.schema("app").rpc("fn_reservar_adjunto", {
+      p_estancia: estanciaId,
+      p_tipo: "estudio",
+      p_mime: "image/jpeg",
+      p_bytes: jpeg.length,
+      p_modalidad: "rx",
+      p_descripcion: descripcion,
+    } as never),
+    "reserva",
+  ) as unknown as { archivo_id: string; bucket: string; ruta: string };
+  const b = bd();
+  const subida = await b.storage
+    .from(r.bucket)
+    .upload(r.ruta, jpeg, { contentType: "image/jpeg", upsert: true });
+  if (subida.error) throw new Error(`subida: ${subida.error.message}`);
+  sinError(
+    await b
+      .from("archivos")
+      .update({
+        subido_en: new Date().toISOString(),
+        sha256: `\\x${createHash("sha256").update(jpeg).digest("hex")}`,
+      } as never)
+      .eq("id", r.archivo_id)
+      .select("id"),
+    "confirmar",
+  );
+  return r.archivo_id;
 }

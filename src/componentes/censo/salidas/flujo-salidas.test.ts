@@ -4,6 +4,8 @@ import {
   OTRA,
   camaElegida,
   cuando,
+  PORTADA_ENTREGA,
+  parrafosEntrega,
   dependenciasDe,
   egresaDeVerdad,
   egresoPrecargado,
@@ -218,5 +220,25 @@ describe("tercer nivel y apoyo", () => {
     expect(cuando("2026-11-29T22:00:00Z", ahora)).toBe("hoy a las 16:00");
     expect(cuando("2026-11-30T20:20:00Z", ahora)).toBe("mañana a las 14:20");
     expect(cuando("2026-12-02T14:00:00Z", ahora)).toMatch(/^el 2 dic\.? a las 08:00$/);
+  });
+});
+
+describe("entrega: laboratorios de la guardia", () => {
+  it("portada propia y la tarjeta lee los laboratorios capturados a mano", () => {
+    expect(PORTADA_ENTREGA.laboratorios.titulo).toBe("Laboratorios de la guardia");
+    const fila = {
+      paciente: { sexo: "F", edad: 61 },
+      diagnostico: { descripcion: "Fractura de cadera", texto: null, lado: "derecho" },
+      pendientes: [],
+      laboratorios_guardia: [
+        { nombre: "NT-proBNP", valor: "1450", unidad: "pg/mL" },
+        { nombre: "Anticuerpos antinucleares", valor: "1:160", unidad: null },
+      ],
+    } as unknown as Parameters<typeof parrafosEntrega>[0];
+    expect(parrafosEntrega(fila, "laboratorios")).toEqual([
+      "Femenino de 61 años.",
+      "Fractura de cadera derecho.",
+      "Laboratorios: NT-proBNP 1450 pg/mL; Anticuerpos antinucleares 1:160.",
+    ]);
   });
 });

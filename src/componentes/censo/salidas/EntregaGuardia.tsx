@@ -23,7 +23,8 @@ import {
   type DefinicionFlujo,
   type EstadoFlujo,
 } from "@/componentes/ui";
-import type { EntregaDeGuardiaCrudo, SeccionEntrega } from "@/lib/dominio/censo";
+import type { Adjunto, EntregaDeGuardiaCrudo, SeccionEntrega } from "@/lib/dominio/censo";
+import { TiraEstudios, VisorAdjunto } from "./montaje-estudios";
 import { Hecho } from "./Hecho";
 import { PORTADA_ENTREGA, RESUMEN, parrafosEntrega } from "./flujo-salidas";
 
@@ -38,13 +39,24 @@ interface Pantalla {
   paciente: Paciente | null;
 }
 
-const ORDEN: SeccionEntrega[] = ["ingresos", "posoperados", "altas", "prealtas", "detenidos"];
+const ORDEN: SeccionEntrega[] = [
+  "ingresos",
+  "posoperados",
+  "altas",
+  "prealtas",
+  "detenidos",
+  "laboratorios",
+];
+
+/** El orden fijo lo da la base (app.entrega_de_guardia); sin secciones, el de la maqueta. */
+export const ordenEntrega = (e: EntregaDeGuardiaCrudo): SeccionEntrega[] =>
+  e.secciones.length ? e.secciones.map((s) => s.clave).filter((c) => c in PORTADA_ENTREGA) : ORDEN;
 
 /** Las pantallas en su orden fijo: portada de cada sección (aunque esté vacía) y sus pacientes. */
 export function pantallasEntrega(e: EntregaDeGuardiaCrudo): Pantalla[] {
   const porClave = new Map(e.secciones.map((s) => [s.clave, s.pacientes]));
   const lista: Pantalla[] = [];
-  ORDEN.forEach((clave, s) => {
+  ordenEntrega(e).forEach((clave, s) => {
     const ps = porClave.get(clave) ?? [];
     lista.push({ id: `c_${clave}`, seccion: clave, s, i: null, paciente: null });
     ps.forEach((p, i) =>
@@ -65,11 +77,17 @@ const horaAhora = () =>
 export function EntregaGuardia({
   entrega,
   quien,
+  adjuntos = {},
 }: {
   entrega: EntregaDeGuardiaCrudo;
   quien: string;
+  /** Estudios y documentos (solo sus datos; nada se descarga hasta tocar) por estancia. */
+  adjuntos?: Readonly<Record<string, readonly Adjunto[]>>;
 }) {
   const router = useRouter();
+  const orden = useMemo(() => ordenEntrega(entrega), [entrega]);
+  // Visor encima de la pantalla actual: no es un paso del embudo ni mueve el progreso.
+  const [viendo, setViendo] = useState<Adjunto | null>(null);
   const pantallas = useMemo(() => pantallasEntrega(entrega), [entrega]);
   const conteo = useMemo(() => {
     const m = new Map<SeccionEntrega, number>();
@@ -114,6 +132,7 @@ export function EntregaGuardia({
   const indice = pantallas.findIndex((p) => p.id === flujo.actual);
   const actual = indice >= 0 ? pantallas[indice] : null;
   const siguiente = () => {
+    setViendo(null);
     setFlujo((f) => avanzarFlujo(def, null, f));
     setDir(1);
   };
@@ -129,7 +148,7 @@ export function EntregaGuardia({
 
   if (actual && portada) {
     const ps = entrega.secciones.find((s) => s.clave === actual.seccion)?.pacientes ?? [];
-    seccion = `Sección ${actual.s + 1} de ${ORDEN.length}`;
+    seccion = `Sección ${actual.s + 1} de ${orden.length}`;
     pregunta = `${portada.titulo} · ${n}`;
     ayuda = portada.para;
     icono = <CuadroIcono icono={portada.icono} color={portada.color} tamano="enorme" />;
@@ -183,6 +202,15 @@ export function EntregaGuardia({
           ) : undefined
         }
         parrafos={parrafosEntrega(p, actual.seccion)}
+        pie={
+          adjuntos[p.estancia_id]?.length ? (
+            <TiraEstudios
+              estanciaId={p.estancia_id}
+              adjuntos={adjuntos[p.estancia_id]}
+              onAbrir={setViendo}
+            />
+          ) : undefined
+        }
       />
     );
     posicion = {
@@ -197,7 +225,7 @@ export function EntregaGuardia({
     contenido = (
       <div className="flex flex-col">
         <GrupoResumen titulo="Lo que se entregó">
-          {ORDEN.map((clave, i) => {
+          {orden.map((clave, i) => {
             const c = conteo.get(clave) ?? 0;
             return (
               <FilaResumen
@@ -250,6 +278,7 @@ export function EntregaGuardia({
           </>
         }
         alAtras={() => {
+          if (viendo) return setViendo(null);
           const f = retrocederFlujo(def, null, flujo);
           if (!f) setAbierto(false);
           else {
@@ -257,7 +286,10 @@ export function EntregaGuardia({
             setDir(-1);
           }
         }}
-        alCerrar={() => setAbierto(false)}
+        alCerrar={() => (viendo ? setViendo(null) : setAbierto(false))}
+        superposicion={
+          viendo ? <VisorAdjunto adjunto={viendo} alCerrar={() => setViendo(null)} /> : undefined
+        }
         alCerrado={() => {
           if (!cerrada) salir();
         }}

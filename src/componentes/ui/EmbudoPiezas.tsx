@@ -827,12 +827,15 @@ export function TarjetaLectura({
   detalle,
   alertas,
   parrafos,
+  pie,
 }: {
   cama: ReactNode;
   nombre: string;
   detalle?: string;
   alertas?: ReactNode;
   parrafos: readonly string[];
+  /** Bajo el texto (p. ej. la tira de estudios: "Ver imagen · Rx de muñeca"). */
+  pie?: ReactNode;
 }) {
   return (
     <article className={clases(celda, "flex flex-col gap-3 rounded-[22px] p-4")}>
@@ -859,6 +862,7 @@ export function TarjetaLectura({
           </p>
         ))}
       </div>
+      {pie}
     </article>
   );
 }
