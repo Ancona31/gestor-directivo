@@ -106,6 +106,18 @@ Pruebas nuevas o ampliadas:
 
 **Inestabilidad ajena:** `020_semilla.sql` falló una vez, a las 00:04 de Mérida, con "reingreso": `reingreso_dias` dio 11 en vez de 12. La semilla fija el egreso previo a una hora fija hace 12 días y el reingreso a "ahora", así que justo después de la medianoche de Mérida la diferencia es de 11. No lo causa 0050, que no toca estancias. Es del equipo de la semilla (F0-16).
 
+### Tras renumerar a 0050 e integrar foundation (lector de cartilla)
+
+- **Integración:** `npm ci` hecho; el merge de foundation no tuvo choques. `src/tipos/bd.ts` se regeneró con todas las migraciones y no cambió respecto al resultado del merge.
+- **Cartilla:** `src/lib/servidor/cartilla-dependencias.ts` reconoce a la persona por `sesionVigente` con ámbito `personal` y al jefe por `jefeVigente`. La sesión de un enlace personal sigue siendo de ámbito `personal`, así que el lector la acepta igual; pasan sus pruebas unitarias y las E2E.
+- **Verificación, todo en verde:**
+  - lint, tipos y build;
+  - 364 pruebas unitarias;
+  - `BASE_REF=foundation npm run verificar`;
+  - 44 pruebas E2E;
+  - `BD_LOCAL=f1_jefatura npm run bd:todo` dos veces, con las 25 baterías (esta vez 020 también pasó);
+  - la semilla.
+
 ## 3. Requiere decisión
 
 1. **Caducidad del enlace:** apagada (precisión del dueño). Si se quiere mensual, basta con poner `banderas.enlace_caducidad_dias = 30`; falta decidir si va con pantalla.
