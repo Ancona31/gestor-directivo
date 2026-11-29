@@ -65,6 +65,8 @@ Reportes de cada escritor en `docs/estado/reportes/`; cada uno trae su lista "Re
 - Propuesta del módulo de autenticación del personal (enlace por persona, caducidad, dispositivos, qué pasa si se filtra un enlace, alta de la cuenta del jefe, recuperación, segundo factor) para decidir con Ángel en entrevista. Ver `docs/decisiones/2026-11-29-telegram.md`.
 - Propuesta a fondo del módulo de Telegram (personal, avisos, bot de pacientes) — al final, con la plataforma ya diseñada. No construir antes.
 
+- Indicadores de movimiento e historial del paciente en el servicio: incluir al estandarizar el bloque administrativo (`docs/decisiones/2026-11-29-indicadores-e-historial.md`).
+
 ## Pendientes de Ángel
 
 - Probar el censo impreso en la impresora real (legibilidad a 5 pt y margen de 7 mm).
