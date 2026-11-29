@@ -7,7 +7,13 @@ const textos: Record<TipoAlertaClinica, string> = {
   anticoagulante: "Anticoagulante",
 };
 
-function Simbolo({ tipo }: { tipo: TipoAlertaClinica }) {
+function Simbolo({
+  tipo,
+  className = "size-[70%]",
+}: {
+  tipo: TipoAlertaClinica;
+  className?: string;
+}) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -17,7 +23,7 @@ function Simbolo({ tipo }: { tipo: TipoAlertaClinica }) {
       strokeWidth={2.8}
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="size-[70%]"
+      className={className}
     >
       {tipo === "alergia" ? (
         <path d="M12 4.5v9.5M12 19.2v.01" />
@@ -31,23 +37,52 @@ function Simbolo({ tipo }: { tipo: TipoAlertaClinica }) {
   );
 }
 
+/** Símbolo en línea: escudo con "!" (alergia) o gota (anticoagulante), del alto del texto. */
+function SimboloLinea({ tipo }: { tipo: TipoAlertaClinica }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-[1.05em] shrink-0"
+    >
+      {tipo === "alergia" ? (
+        <>
+          <path d="M12 3.2 19 6v5.6c0 4.4-3 7.7-7 9.2-4-1.5-7-4.8-7-9.2V6Z" />
+          <path d="M12 8.2v4.4M12 15.8v.01" />
+        </>
+      ) : (
+        <path d="M12 3.6c3 3.6 5.6 6.8 5.6 9.9a5.6 5.6 0 0 1-11.2 0c0-3.1 2.6-6.3 5.6-9.9Z" />
+      )}
+    </svg>
+  );
+}
+
 export interface PropsAlertaClinica {
   tipo: TipoAlertaClinica;
   /** Qué alergia o qué anticoagulante, p. ej. "Penicilina". */
   detalle?: string;
   /**
-   * icono: cuadro rojo de 28 px, solo símbolo (para filas de tabla y
-   *        tarjetas; siempre visible aunque la columna esté oculta) ·
-   * etiqueta: cápsula roja sólida con texto ·
-   * bloque: tarjeta de color sólido para la ficha del paciente (8B), con
-   *         rótulo, detalle y nota.
+   * Jerarquía visual (29-nov): la alerta permanente pesa poco y nunca se mueve.
+   *   linea (por omisión): ícono + texto corto en rojo, en una sola línea junto al nombre
+   *          (listas, ficha, tarjetas). Siempre visible, sin bloque ni animación.
+   *   icono: cuadro rojo de 22–28 px, solo símbolo (celdas de tabla densa) · sin animación.
+   *   etiqueta: cápsula roja sólida con texto · sin animación.
+   *   franja: momento de riesgo en versión compacta (p. ej. "Toma apixabán · suspender antes de
+   *          la cirugía" al preparar la cirugía de mañana): franja tenue con borde rojo.
+   *   bloque: tarjeta de color sólido SOLO para el momento de riesgo (programar cirugía,
+   *          indicar, transfundir, suspender antes de operar). Se anima una sola vez al aparecer.
    */
-  forma?: "icono" | "etiqueta" | "bloque";
+  forma?: "linea" | "icono" | "etiqueta" | "franja" | "bloque";
   /** Línea pequeña bajo el detalle en la forma "bloque" (p. ej. "Reacción: urticaria"). */
   nota?: string;
-  /** Sin pulso (p. ej. dentro de tablas densas con muchas filas). */
+  /** @deprecated Ya nada late: se conserva para no romper llamadas viejas. */
   quieta?: boolean;
-  /** chico: 22 px, para filas de lista. */
+  /** chico: texto de pie (filas densas) y cuadro de 22 px. */
   tamano?: "normal" | "chico";
   className?: string;
 }
@@ -58,21 +93,56 @@ const rotulos: Record<TipoAlertaClinica, string> = {
 };
 
 /**
- * Marca roja de seguridad clínica, estilo 8B "llamativo": bloque de color
- * sólido, entrada con sacudida, brillo que recorre y pulso continuo. Símbolo
- * distinto por tipo (¡ para alergia, gota para anticoagulante) y texto
- * accesible: nunca depende solo del color. Con movimiento reducido queda quieta.
+ * Marca roja de seguridad clínica. Símbolo distinto por tipo (escudo o "¡" para alergia, gota
+ * para anticoagulante) y texto accesible: nunca depende solo del color. Por omisión va en línea
+ * y quieta (`docs/decisiones/2026-11-29-jerarquia-visual.md`); el bloque llamativo es la
+ * variante explícita del momento de riesgo y se anima una sola vez.
  */
 export function AlertaClinica({
   tipo,
   detalle,
-  forma = "icono",
+  forma = "linea",
   tamano = "normal",
   nota,
-  quieta = false,
   className,
 }: PropsAlertaClinica) {
   const texto = detalle ? `${textos[tipo]}: ${detalle}` : textos[tipo];
+  if (forma === "linea") {
+    return (
+      <span
+        title={texto}
+        className={clases(
+          "inline-flex max-w-full min-w-0 items-center gap-1 font-semibold text-rojo-texto",
+          tamano === "chico" ? "text-pie" : "text-subencabezado",
+          className,
+        )}
+      >
+        <SimboloLinea tipo={tipo} />
+        <span className="sr-only">{textos[tipo]}: </span>
+        <span className="truncate">{detalle ?? textos[tipo]}</span>
+      </span>
+    );
+  }
+  if (forma === "franja") {
+    // Momento de riesgo, en su versión compacta (preparar la cirugía de mañana): franja tenue
+    // con borde rojo y texto en una línea. Sin animación.
+    return (
+      <p
+        role="note"
+        className={clases(
+          "esquina-continua flex min-w-0 items-center gap-2 rounded-[0.75rem] border border-[color-mix(in_srgb,var(--color-clinica)_55%,transparent)] bg-rojo-suave px-3 py-2 text-subencabezado font-semibold text-rojo-texto",
+          className,
+        )}
+      >
+        <SimboloLinea tipo={tipo} />
+        <span className="sr-only">{textos[tipo]}: </span>
+        <span className="min-w-0">
+          {detalle ?? textos[tipo]}
+          {nota ? <span className="font-normal"> · {nota}</span> : null}
+        </span>
+      </p>
+    );
+  }
   if (forma === "bloque") {
     return (
       <div
@@ -99,27 +169,6 @@ export function AlertaClinica({
       </div>
     );
   }
-  const cuadro = (
-    <span className="relative inline-flex shrink-0">
-      <span
-        className={clases(
-          tamano === "chico" && "size-[22px]! rounded-[7px]!",
-          "alerta-llamativa inline-flex size-7 shrink-0 items-center justify-center rounded-[9px] bg-clinica text-white",
-          "shadow-[0_0_0_2px_var(--color-superficie),0_0_0_3.5px_var(--color-clinica),0_2px_8px_-1px_var(--color-clinica)]",
-        )}
-      >
-        <Simbolo tipo={tipo} />
-      </span>
-      {!quieta ? (
-        <span
-          className={clases(
-            "alerta-pulso",
-            tamano === "chico" ? "rounded-[10px]" : "rounded-[12px]",
-          )}
-        />
-      ) : null}
-    </span>
-  );
   if (forma === "icono") {
     return (
       <span
@@ -128,14 +177,21 @@ export function AlertaClinica({
         title={texto}
         className={clases("inline-flex", className)}
       >
-        {cuadro}
+        <span
+          className={clases(
+            "inline-flex shrink-0 items-center justify-center bg-clinica text-white",
+            tamano === "chico" ? "size-[18px] rounded-[5px]" : "size-6 rounded-[7px]",
+          )}
+        >
+          <Simbolo tipo={tipo} />
+        </span>
       </span>
     );
   }
   return (
     <span
       className={clases(
-        "alerta-llamativa inline-flex max-w-full items-center gap-2 rounded-full bg-clinica py-1 pr-3.5 pl-1 text-white shadow-[0_8px_20px_-10px_var(--color-clinica)]",
+        "inline-flex max-w-full items-center gap-2 rounded-full bg-clinica py-1 pr-3.5 pl-1 text-white",
         className,
       )}
     >

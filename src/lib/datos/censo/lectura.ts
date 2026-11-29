@@ -24,6 +24,7 @@ import {
   siguientePaso,
   sugerirHbPosquirurgica,
   textoPendiente,
+  ETIQUETA_ESTADO,
   type AlertaLab,
   type AlertaTiempo,
   type CensoCrudo,
@@ -208,4 +209,63 @@ export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
       suplencias: s.pacientes.map((p) => textoSuplencia(p.suplencia ?? null)),
     })),
   };
+}
+
+// ── Registro de cambios de un paciente (ficha → "Más") ─────────────────────────
+export interface CambioRegistro {
+  /** ISO 8601. */
+  en: string;
+  tipo: "estado" | "pendiente";
+  texto: string;
+  detalle: string | null;
+}
+
+/**
+ * Lo que cambió en la estancia, del más reciente al más viejo: estados (con su motivo y si fue a
+ * mano) y pendientes cerrados (resueltos o que ya no aplican). Con la RLS de la sesión; la
+ * bitácora completa (`app.historial_de`) es solo del jefe y no se usa aquí.
+ */
+export async function leerRegistroEstancia(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  limite = 30,
+): Promise<CambioRegistro[]> {
+  const [estados, pendientes] = await Promise.all([
+    cliente
+      .from("estancia_estados")
+      .select("estado, desde, motivo, manual")
+      .eq("estancia_id", estanciaId)
+      .order("desde", { ascending: false })
+      .limit(limite),
+    cliente
+      .from("pendientes")
+      .select("tipo, descripcion, estado, cerrado_en, cierre_nota")
+      .eq("estancia_id", estanciaId)
+      .neq("estado", "abierto")
+      .order("cerrado_en", { ascending: false })
+      .limit(limite),
+  ]);
+  if (estados.error) throw errorCenso(estados.error);
+  if (pendientes.error) throw errorCenso(pendientes.error);
+  const cambios: CambioRegistro[] = [
+    ...(estados.data ?? []).map((e): CambioRegistro => ({
+      en: e.desde,
+      tipo: "estado",
+      texto: ETIQUETA_ESTADO[e.estado],
+      detalle: [e.motivo, e.manual ? "a mano" : null].filter(Boolean).join(" · ") || null,
+    })),
+    ...(pendientes.data ?? []).flatMap((p): CambioRegistro[] =>
+      p.cerrado_en
+        ? [
+            {
+              en: p.cerrado_en,
+              tipo: "pendiente",
+              texto: textoPendiente(p),
+              detalle: p.cierre_nota ?? (p.estado === "resuelto" ? "Resuelto" : "Ya no aplica"),
+            },
+          ]
+        : [],
+    ),
+  ];
+  return cambios.sort((a, b) => Date.parse(b.en) - Date.parse(a.en)).slice(0, limite);
 }

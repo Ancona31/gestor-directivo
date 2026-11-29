@@ -82,12 +82,12 @@ test("el jefe entra con su cuenta, ve su inicio y sale", async ({ page }) => {
 test("un dispositivo con el enlace del personal no entra a la jefatura", async ({ page }) => {
   const j = await sembrarJefatura();
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
-  await expect(page).toHaveURL(/\/inicio$/);
+  await expect(page).toHaveURL(/\/hoy$/);
   await page.goto("/jefatura/plantilla");
   await expect(page).toHaveURL(/\/entrar/);
   // Y conserva su sesión de dispositivo.
   await page.goto("/inicio");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${j.residente}`);
+  await expect(page.getByText(j.residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 });
 
 test("alta de un médico de base en embudo: entra a la lista y al final del rol", async ({
@@ -206,9 +206,7 @@ test("cada persona tiene su enlace: crear, copiar, regenerar y cerrar sin tocar 
   const ajeno = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() } });
   const celularMedico = await ajeno.newPage();
   await celularMedico.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
-  await expect(celularMedico.getByRole("heading", { level: 1 })).toHaveText(
-    `Hola, ${j.medicos[0]}`,
-  );
+  await expect(celularMedico.getByText(j.medicos[0]).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   // El jefe crea el enlace del residente desde su ficha.
   await page.goto("/jefatura/plantilla");
@@ -216,8 +214,13 @@ test("cada persona tiene su enlace: crear, copiar, regenerar y cerrar sin tocar 
   const ficha = page.getByRole("complementary", { name: j.residente });
   await ficha.getByRole("button", { name: "Crear enlace" }).click();
   const tarjeta = page.getByRole("dialog", { name: `Enlace de ${j.residente}` });
-  await expect(tarjeta.locator("[data-enlace]")).toHaveText(/\/e\/[A-Za-z0-9_-]{43}$/);
-  const enlace = (await tarjeta.locator("[data-enlace]").innerText()).trim();
+  // La tarjeta se materializa con resorte: hasta su primer cuadro tiene visibility:hidden y
+  // innerText devuelve "" (así falló en CI). Se espera a que se vea y se lee el texto del nodo.
+  await expect(tarjeta.locator("[data-enlace]")).toBeVisible();
+  await expect(tarjeta.locator("[data-enlace]")).toHaveText(
+    /^https?:\/\/[^/\s]+\/e\/[A-Za-z0-9_-]{43}$/,
+  );
+  const enlace = ((await tarjeta.locator("[data-enlace]").textContent()) ?? "").trim();
   await tarjeta.getByRole("button", { name: "Listo" }).click();
 
   // Al abrirlo entra directo con su nombre, sin elegirlo.
@@ -226,24 +229,25 @@ test("cada persona tiene su enlace: crear, copiar, regenerar y cerrar sin tocar 
   });
   const celular = await propio.newPage();
   await celular.goto(new URL(enlace).pathname);
-  await expect(celular).toHaveURL(/\/inicio$/);
-  await expect(celular.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${j.residente}`);
+  await expect(celular).toHaveURL(/\/hoy$/);
+  await expect(celular.getByText(j.residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   // Regenerar saca su dispositivo y no el del médico.
   await page.reload();
   await page.locator("tr[data-clave]", { hasText: j.residente }).locator("td").nth(3).click();
   await ficha.getByRole("button", { name: "Regenerar enlace…" }).click();
   await page.getByRole("button", { name: "Regenerar", exact: true }).click();
-  await expect(tarjeta.locator("[data-enlace]")).toHaveText(/\/e\/[A-Za-z0-9_-]{43}$/);
-  const nuevo = (await tarjeta.locator("[data-enlace]").innerText()).trim();
+  await expect(tarjeta.locator("[data-enlace]")).toBeVisible();
+  await expect(tarjeta.locator("[data-enlace]")).toHaveText(
+    /^https?:\/\/[^/\s]+\/e\/[A-Za-z0-9_-]{43}$/,
+  );
+  const nuevo = ((await tarjeta.locator("[data-enlace]").textContent()) ?? "").trim();
   expect(nuevo).not.toBe(enlace);
   await tarjeta.getByRole("button", { name: "Listo" }).click();
   await celular.goto("/inicio");
   await expect(celular).toHaveURL(/\/sin-acceso$/);
   await celularMedico.goto("/inicio");
-  await expect(celularMedico.getByRole("heading", { level: 1 })).toHaveText(
-    `Hola, ${j.medicos[0]}`,
-  );
+  await expect(celularMedico.getByText(j.medicos[0]).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   // La lista de dispositivos permite cerrar el del médico.
   await page.goto("/jefatura/accesos");
@@ -271,7 +275,7 @@ test("dar de baja a alguien cierra solo sus dispositivos", async ({ page, browse
   });
   const otro = await otroContexto.newPage();
   await otro.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[1])}`);
-  await expect(otro.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${j.medicos[1]}`);
+  await expect(otro.getByText(j.medicos[1]).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   await page.goto("/jefatura/plantilla");
   await page.locator("tr[data-clave]", { hasText: j.residente }).locator("td").nth(3).click();
@@ -285,7 +289,7 @@ test("dar de baja a alguien cierra solo sus dispositivos", async ({ page, browse
   await suyo.goto("/inicio");
   await expect(suyo).toHaveURL(/\/sin-acceso$/);
   await otro.goto("/inicio");
-  await expect(otro.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${j.medicos[1]}`);
+  await expect(otro.getByText(j.medicos[1]).first()).toBeVisible(); // Hoy en el piso, con su nombre
   await contexto.close();
   await otroContexto.close();
 });

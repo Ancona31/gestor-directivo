@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type PointerEvent as EventoPuntero,
   type ReactNode,
 } from "react";
@@ -13,6 +14,16 @@ import { createPortal } from "react-dom";
 import { clases } from "./clases";
 import { Icono } from "./Icono";
 import { elastico, prefiereMenosMovimiento, proyectar, Resorte, RESORTES } from "./resorte";
+
+/**
+ * La escena de la pantalla actual. Con Cache Components, Next conserva ocultas (Activity,
+ * display: none) hasta tres rutas visitadas, cada una con su [data-escena]: se toma la visible.
+ */
+function escenaVisible(): HTMLElement | null {
+  const escenas = document.querySelectorAll<HTMLElement>("[data-escena]");
+  for (const e of escenas) if (e.getClientRects().length > 0) return e;
+  return escenas[0] ?? null;
+}
 
 export interface PropsPantallaEmpujada {
   /** Hay detalle abierto. */
@@ -42,6 +53,8 @@ export interface PropsPantallaEmpujada {
  * Accesibilidad: región con nombre, foco al botón de regreso al abrir y de
  * vuelta al elemento que la abrió al cerrar; Escape regresa.
  */
+const sinSuscripcion = () => () => {};
+
 export function PantallaEmpujada({
   abierto,
   alVolver,
@@ -60,6 +73,11 @@ export function PantallaEmpujada({
   const origenFoco = useRef<HTMLElement | null>(null);
   const resorte = useRef<Resorte | null>(null);
   const [montada, setMontada] = useState(abierto);
+  const enCliente = useSyncExternalStore(
+    sinSuscripcion,
+    () => true,
+    () => false,
+  );
   const idTitulo = useId();
   if (abierto && !montada) setMontada(true);
 
@@ -78,7 +96,7 @@ export function PantallaEmpujada({
       c.style.visibility = oculto ? "hidden" : "visible";
       a.style.visibility = oculto ? "hidden" : "visible";
       a.style.opacity = String(0.12 * pc);
-      const escena = activaAqui() ? document.querySelector<HTMLElement>("[data-escena]") : null;
+      const escena = activaAqui() ? escenaVisible() : null;
       if (prefiereMenosMovimiento()) {
         c.style.transform = "";
         c.style.opacity = String(pc);
@@ -93,9 +111,9 @@ export function PantallaEmpujada({
     }));
 
   useLayoutEffect(() => {
-    if (!montada) return;
+    if (!montada || !enCliente) return;
     const r = obtener();
-    const escena = activaAqui() ? document.querySelector<HTMLElement>("[data-escena]") : null;
+    const escena = activaAqui() ? escenaVisible() : null;
     if (abierto) {
       origenFoco.current = document.activeElement as HTMLElement | null;
       if (desplazable.current) desplazable.current.scrollTop = 0;
@@ -115,12 +133,12 @@ export function PantallaEmpujada({
     }
     // obtener es estable a efectos de la animación.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [abierto, montada]);
+  }, [abierto, montada, enCliente]);
 
   useEffect(
     () => () => {
       resorte.current?.detener();
-      const escena = document.querySelector<HTMLElement>("[data-escena]");
+      const escena = escenaVisible();
       escena?.removeAttribute("inert");
       if (escena) escena.style.transform = "";
     },
@@ -206,7 +224,9 @@ export function PantallaEmpujada({
     } else r.ir(1, { ...RESORTES.empuje, velocidad: -vx / W });
   }
 
-  if (!montada) return null;
+  // En el servidor no hay document.body: si la ficha llega abierta (p. ej. /censo?paciente=…),
+  // el portal se pinta al hidratar (antes, el render en servidor lanzaba "document is not defined").
+  if (!montada || !enCliente) return null;
   // Fuera de [data-escena]: la escena se desplaza y queda inerte mientras la ficha está encima.
   return createPortal(
     <>

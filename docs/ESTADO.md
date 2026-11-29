@@ -45,20 +45,21 @@ Los escritores no pueden hacer `git push`: el orquestador integra sus ramas loca
 
 ## Integrado el 29 nov (todo en `foundation`)
 
-- `tabla-cama-fija`: en la tabla del censo solo la cama queda fija.
-- `f0-14-16`: archivos con almacenamiento privado (0018) y semilla local de datos ficticios (`npm run bd:semilla`).
-- `f1-jefatura`: acceso del jefe con correo y contraseña, plantilla, rol, servicio, turnos (0030–0031).
-- `f1-censo-servidor`: tablas y operaciones del censo (0040–0043), reglas en `src/lib/dominio/censo/`, envoltorios en `src/lib/datos/censo/`.
-- Staging: PR 1, 2 y 3 fusionados a `develop`. Autorización permanente de Ángel para fusionar a `develop` con lote completo y CI en verde (no aplica a `main`).
+- Tabla del censo con solo la cama fija; archivos y Storage (0018); semilla local; jefatura (0030–0031); censo en servidor (0040–0048, con las decisiones del 29 nov); enlace de acceso por persona (0050); lector de cartilla local sin IA.
+- Pantallas reales: Hoy en el piso (`/hoy`), censo (`/censo`), ficha simplificada, embudos de ingreso (`/censo/ingresar`) y de completar protocolo; migraciones 0070 y 0071; jerarquía visual sobria en los componentes.
+- Staging: PR 1–4 fusionados a `develop` (base hasta 0050). Autorización permanente de Ángel para fusionar a `develop` con lote completo y CI en verde (no aplica a `main`).
 
 Reportes de cada escritor en `docs/estado/reportes/`; cada uno trae su lista "Requiere decisión".
 
 ## Siguiente
 
-1. Ángel recorre las maquetas de embudos; luego entrevista de decisiones (embudos de ingreso y salida, jefatura, censo en servidor) y corrección de maquetas.
-2. Con los embudos aprobados: pantallas reales del censo (Mi día, ficha, embudos) sobre `src/lib/datos/censo/`, comparando captura contra maqueta. Aplicar la jerarquía visual a los componentes (`AlertaClinica` en bloque solo en momento de riesgo, sin latidos).
-3. PR `foundation` → `develop` con 0018–0043 (un solo despliegue). En el panel de Supabase: exponer el esquema `app`, subir el límite de sesiones anónimas, comprobar que Storage está activo.
-4. Estandarización del bloque quirúrgico y del administrativo antes de construirlos.
+1. Ángel revisa la versión 2 de la maqueta de salidas (Hoy en el piso, entrega de guardia, egreso). Con su visto bueno: embudos reales de salida del operado, egreso, alta demorada, tercer nivel, otro servicio, actualizar hoy y entrega de guardia (reusan `EmbudoGuiado`).
+2. Entrevista con Ángel: propuesta de acceso del personal (`docs/propuestas/autenticacion-del-personal.md`) y decisiones abiertas de los reportes.
+3. Servidor: "Sin actualizar hoy" de `app.hoy_en_el_piso()` debe contar también a los pacientes en evolución sin actualizar.
+4. En el panel de Supabase staging: exponer el esquema `app`, subir el límite de sesiones anónimas, comprobar Storage.
+5. Estandarización del bloque quirúrgico y del administrativo antes de construirlos.
+
+Notas de operación: el contenedor comparte memoria; no correr el build mientras un escritor corre e2e. Cada escritor usa su propio Supabase (proyecto y carpeta de configuración propios) y lo detiene por nombre. Numerar migraciones nuevas siempre después de la última de `foundation`.
 
 ## Pendientes del orquestador
 

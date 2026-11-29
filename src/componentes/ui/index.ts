@@ -71,6 +71,72 @@ export {
 } from "./tabla-orden";
 export { Embudo, type PropsEmbudo } from "./Embudo";
 export type { PasoEmbudo, Respuestas, ValorRespuesta, OpcionPaso } from "./embudo-logica";
+// Embudo guiado (maqueta aprobada de ingreso): cromo, piezas, motor de navegación y borradores.
+export {
+  EmbudoGuiado,
+  useDentroDeEmbudo,
+  type PropsEmbudoGuiado,
+  type PosicionEmbudo,
+} from "./EmbudoGuiado";
+export {
+  AlertaEnLinea,
+  BloqueRiesgo,
+  BotonPie,
+  CampoEmbudo,
+  CapaProceso,
+  CasillaEmbudo,
+  CasillasConNinguna,
+  CuadroIcono,
+  EncabezadoGrupo,
+  EstadoResumen,
+  EtiquetaNeutra,
+  FichaResumen,
+  FilaResumen,
+  GrupoOpcionesEmbudo,
+  GrupoResumen,
+  OpcionEmbudo,
+  PendientesResumen,
+  SegmentosCampo,
+  TarjetaEleccion,
+  TarjetaNota,
+  TecladoNumerico,
+  aplicarTecla,
+  valorDeTexto,
+  type JuicioValor,
+  type OpcionCasilla,
+  type OpcionTarjeta,
+  type PropsCampoEmbudo,
+  type PropsOpcionEmbudo,
+  type TonoCampo,
+} from "./EmbudoPiezas";
+export {
+  avanzar as avanzarFlujo,
+  desmarcar as desmarcarPasos,
+  editarDesdeResumen,
+  estadoFlujoValido,
+  iniciarFlujo,
+  irA as irAPasoFlujo,
+  irAlResumen,
+  marcar as marcarPaso,
+  pasosRestantes,
+  pasosVisibles as pasosVisiblesFlujo,
+  posicionEnFlujo,
+  resumenDe,
+  retroceder as retrocederFlujo,
+  siguientePaso,
+  type DefinicionFlujo,
+  type EstadoFlujo,
+  type MarcaPaso,
+  type Posicion,
+} from "./embudo-flujo";
+export {
+  DOCE_HORAS,
+  guardarBorrador,
+  leerBorradores,
+  quitarBorrador,
+  type Almacen,
+  type Borrador,
+} from "./borradores";
 export {
   MarcoApp,
   MarcoEscritorio,

@@ -40,6 +40,11 @@ export type Database = {
               "cie10": string,"descripcion": string,"region_anatomica": Database["public"]['Enums']["region_anatomica"],"relevancia": number
             }[]
                            },
+"buscar_diagnosticos_ingreso":
+{ Args: { "limite"?: number,"texto": string }; Returns: {
+              "admite_lado": boolean,"cie10": string,"descripcion": string,"mayor": boolean
+            }[]
+                           },
 "buscar_procedimientos":
 { Args: { "limite"?: number,"servicio": string,"texto": string }; Returns: {
               "cie9mc": string,"complejidad": Database["public"]['Enums']["complejidad_procedimiento"],"duracion_estimada_min": number,"id": string,"nombre": string,"region_anatomica": Database["public"]['Enums']["region_anatomica"],"relevancia": number
@@ -116,6 +121,9 @@ export type Database = {
                            },
 "curp_valida":
 { Args: { "t": string }; Returns: boolean
+                           },
+"datos_para_ingreso":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "declarar_personal":
 { Args: { "personal": string }; Returns: undefined
@@ -272,6 +280,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_deshacer_pendiente":
+{ Args: { "p_pendiente": string }; Returns: Json
+                           },
 "fn_egresar":
 { Args: { "p_estancia": string,"p_tipo": Database["public"]['Enums']["tipo_egreso"] }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -425,6 +436,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"lado_de_texto":
+{ Args: { "t": string }; Returns: Database["public"]['Enums']["lado_diagnostico"]
+                           },
 "lectores_de_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: (string)[]
                            },
@@ -493,6 +507,9 @@ export type Database = {
 { Args: { "servicio": string }; Returns: {
               "camas_censables": number,"en_cama_ajena": number,"estancias_activas": number,"porcentaje": number
             }[]
+                           },
+"paciente_por_nss":
+{ Args: { "p_agregado"?: string,"p_nss": string }; Returns: Json
                            },
 "personal_actual":
 { Args: Record<PropertyKey, never>; Returns: string

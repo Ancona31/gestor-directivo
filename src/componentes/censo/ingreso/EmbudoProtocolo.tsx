@@ -1,0 +1,723 @@
+"use client";
+
+/**
+ * "Completar protocolo" de un recién ingresado (maqueta aprobada, embudo 5): recorre SOLO lo que
+ * le falta (labs faltantes → ECG → tele → VPO → VPA) y el resumen dice cómo queda con su
+ * semáforo (reglas de src/lib/dominio/censo). Guarda con las operaciones del censo.
+ */
+import { useRouter } from "next/navigation";
+import { SESION_VENCIDA, sesionVencida } from "./Estados";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  AlertaEnLinea,
+  Aviso,
+  BloqueRiesgo,
+  BotonPie,
+  EmbudoGuiado,
+  EstadoResumen,
+  FichaResumen,
+  FilaResumen,
+  GrupoOpcionesEmbudo,
+  GrupoResumen,
+  OpcionEmbudo,
+  PendientesResumen,
+  TecladoNumerico,
+  avanzarFlujo,
+  editarDesdeResumen,
+  estadoFlujoValido,
+  guardarBorrador,
+  iniciarFlujo,
+  leerBorradores,
+  marcarPaso,
+  pasosRestantes,
+  posicionEnFlujo,
+  quitarBorrador,
+  retrocederFlujo,
+  valorDeTexto,
+  type EstadoFlujo,
+  type JuicioValor,
+} from "@/componentes/ui";
+import {
+  ETIQUETA_PENDIENTE,
+  semaforoPrequirurgico,
+  type ConfigCenso,
+  type ResultadoValoracion,
+  type TipoPendiente,
+} from "@/lib/dominio/censo";
+import { guardarProtocolo, type ClavesProtocolo } from "@/app/(personal)/censo/ingresar/acciones";
+import {
+  definicionProtocolo,
+  definicionesLabs,
+  formatoLab,
+  minusculaInicial,
+  protocoloEnBlanco,
+  type ClaveLab,
+  type DatosProtocolo,
+  type FaltaProtocolo,
+} from "./flujo-ingreso";
+
+const VERSION = 1;
+const nuevaClave = () => crypto.randomUUID();
+
+export interface PacienteProtocolo {
+  estanciaId: string;
+  nombre: string;
+  edad: number;
+  sexo: "M" | "F" | null;
+  nss: string | null;
+  agregado: string | null;
+  diagnostico: string;
+  alergias: string[];
+  anticoagulante: string | null;
+  comorbilidades: string[];
+  labs: Partial<Record<ClaveLab, { valor: number; fecha: string } | null>>;
+  valoraciones: { vpo: ResultadoValoracion | null; vpa: ResultadoValoracion | null };
+  pendientes: TipoPendiente[];
+  grave: boolean;
+  impedimentos: string[];
+}
+
+interface Contenido {
+  p: DatosProtocolo;
+  flujo: EstadoFlujo;
+  claves: ClavesProtocolo;
+}
+
+interface Estado {
+  p: DatosProtocolo;
+  flujo: EstadoFlujo;
+  dir: 1 | -1 | 0;
+  kp: string;
+  ocupado: boolean;
+  notaYa: boolean;
+  riesgo: { titulo: string; subtitulo: string; detalle: string } | null;
+}
+
+const LABS = new Set(["hb", "tp", "plaquetas", "glucosa", "tsh"]);
+
+export function EmbudoProtocolo({
+  paciente,
+  falta,
+  config: cfg,
+  espacio,
+}: {
+  paciente: PacienteProtocolo;
+  falta: FaltaProtocolo;
+  config: ConfigCenso;
+  espacio: string;
+}) {
+  const router = useRouter();
+  const def = useMemo(() => definicionProtocolo(falta), [falta]);
+  const labsDef = useMemo(() => definicionesLabs(cfg), [cfg]);
+  const primero = def.pasos(protocoloEnBlanco())[0];
+  const [abierto, setAbierto] = useState(true);
+  const [claves, setClaves] = useState<ClavesProtocolo>(() => ({
+    labs: nuevaClave(),
+    vpo: nuevaClave(),
+    vpa: nuevaClave(),
+  }));
+  const [enviando, setEnviando] = useState(false);
+  const enviandoRef = useRef(false);
+  const [error, setError] = useState<{ codigo: string; texto: string } | null>(null);
+  const temporizador = useRef<number | null>(null);
+
+  type Accion =
+    | { tipo: "responder"; paso: string; cambio?: (p: DatosProtocolo) => DatosProtocolo }
+    | { tipo: "cambiar"; cambio: (p: DatosProtocolo) => DatosProtocolo }
+    | { tipo: "atras" }
+    | { tipo: "editar"; paso: string }
+    | { tipo: "kp"; texto: string }
+    | { tipo: "esperar"; notaYa?: boolean; riesgo?: Estado["riesgo"] }
+    | { tipo: "reiniciar"; estado: Estado };
+  const valorKp = (p: DatosProtocolo, paso: string) => {
+    const v = p.labs[paso as ClaveLab];
+    return typeof v === "number" ? String(v) : "";
+  };
+  function reductor(e: Estado, a: Accion): Estado {
+    const entrar = (flujo: EstadoFlujo, dir: 1 | -1, p = e.p): Estado => ({
+      ...e,
+      p,
+      flujo,
+      dir,
+      kp: LABS.has(flujo.actual) ? valorKp(p, flujo.actual) : "",
+      ocupado: false,
+      notaYa: false,
+      riesgo: null,
+    });
+    switch (a.tipo) {
+      case "responder": {
+        const p = a.cambio ? a.cambio(e.p) : e.p;
+        return entrar(avanzarFlujo(def, p, marcarPaso(e.flujo, a.paso, "hecho")), 1, p);
+      }
+      case "cambiar":
+        return { ...e, p: a.cambio(e.p) };
+      case "atras": {
+        const f = retrocederFlujo(def, e.p, e.flujo);
+        return f ? entrar(f, -1) : e;
+      }
+      case "editar":
+        return entrar(editarDesdeResumen(def, e.p, e.flujo, a.paso), 1);
+      case "kp":
+        return { ...e, kp: a.texto, notaYa: false, riesgo: null };
+      case "esperar":
+        return { ...e, ocupado: true, notaYa: a.notaYa ?? e.notaYa, riesgo: a.riesgo ?? e.riesgo };
+      case "reiniciar":
+        return a.estado;
+    }
+  }
+  const [e, enviar] = useReducer(reductor, null, () => ({
+    p: protocoloEnBlanco(),
+    flujo: iniciarFlujo(primero),
+    dir: 0 as const,
+    kp: "",
+    ocupado: false,
+    notaYa: false,
+    riesgo: null,
+  }));
+  const { p, flujo } = e;
+  const paso = flujo.actual;
+  const ocupado = e.ocupado || enviando;
+
+  // Borrador: uno por paciente; se retoma solo al volver a abrir su protocolo.
+  useEffect(() => {
+    const b = leerBorradores<Contenido>(espacio, VERSION).find((x) => x.id === paciente.estanciaId);
+    if (b && estadoFlujoValido(b.datos.flujo)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
+      setClaves(b.datos.claves);
+      enviar({
+        tipo: "reiniciar",
+        estado: {
+          p: b.datos.p,
+          flujo: b.datos.flujo,
+          dir: 0,
+          kp: valorKp(b.datos.p, b.datos.flujo.actual),
+          ocupado: false,
+          notaYa: false,
+          riesgo: null,
+        },
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const hayAlgo = Object.keys(flujo.marcas).length > 0;
+  useEffect(() => {
+    if (!hayAlgo || !abierto) return;
+    const t = window.setTimeout(() => {
+      const faltan = pasosRestantes(def, p, flujo);
+      guardarBorrador<Contenido>(espacio, {
+        id: paciente.estanciaId,
+        version: VERSION,
+        titulo: "Borrador · Protocolo",
+        detalle: `${paciente.nombre} · ${faltan ? `faltan ${faltan}` : "en el resumen"}`,
+        datos: { p, flujo, claves },
+      });
+    }, 250);
+    return () => window.clearTimeout(t);
+  }, [hayAlgo, abierto, p, flujo, claves, def, espacio, paciente]);
+  useEffect(
+    () => () => {
+      if (temporizador.current !== null) window.clearTimeout(temporizador.current);
+    },
+    [],
+  );
+
+  const reducido = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  function programar(pasoActual: string, ms: number, msR: number) {
+    if (temporizador.current !== null) window.clearTimeout(temporizador.current);
+    temporizador.current = window.setTimeout(
+      () => {
+        temporizador.current = null;
+        enviar({ tipo: "responder", paso: pasoActual });
+      },
+      reducido() ? msR : ms,
+    );
+  }
+  function elegir(cambio: (p: DatosProtocolo) => DatosProtocolo) {
+    if (ocupado) return;
+    enviar({ tipo: "cambiar", cambio });
+    enviar({ tipo: "esperar" });
+    programar(paso, 170, 40);
+  }
+  function okTeclado(k: ClaveLab) {
+    if (ocupado) return;
+    const v = valorDeTexto(e.kp);
+    if (v === null) return;
+    const L = labsDef[k];
+    const guardar = (x: DatosProtocolo): DatosProtocolo => ({ ...x, labs: { ...x.labs, [k]: v } });
+    const riesgo = L.riesgo?.(v) ?? null;
+    if (riesgo) {
+      enviar({ tipo: "cambiar", cambio: guardar });
+      enviar({ tipo: "esperar", riesgo });
+      programar(paso, 1500, 900);
+      return;
+    }
+    if (L.menorQue && L.fuera(v) && !e.notaYa) {
+      enviar({ tipo: "cambiar", cambio: guardar });
+      enviar({ tipo: "esperar", notaYa: true });
+      programar(paso, 700, 300);
+      return;
+    }
+    enviar({ tipo: "responder", paso, cambio: guardar });
+  }
+
+  async function confirmar() {
+    if (enviandoRef.current) return;
+    enviandoRef.current = true;
+    setEnviando(true);
+    setError(null);
+    try {
+      const r = await guardarProtocolo({
+        estanciaId: paciente.estanciaId,
+        falta,
+        datos: p,
+        claves,
+      });
+      if (r.ok) {
+        quitarBorrador(espacio, paciente.estanciaId);
+        router.replace(`/censo/ingresar/listo?e=${paciente.estanciaId}&r=protocolo`);
+        return;
+      }
+      setError({ codigo: r.codigo, texto: r.error });
+    } catch {
+      setError(
+        (await sesionVencida())
+          ? { codigo: "sesion", texto: SESION_VENCIDA }
+          : {
+              codigo: "red",
+              texto: "No hubo conexión. Lo capturado sigue aquí; intenta de nuevo.",
+            },
+      );
+    } finally {
+      enviandoRef.current = false;
+      setEnviando(false);
+    }
+  }
+
+  // ── Cómo queda (semáforo del dominio con lo de antes más lo de ahora) ──
+  const valor = (k: ClaveLab): number | null => {
+    const nuevo = p.labs[k];
+    if (typeof nuevo === "number") return k === "plaquetas" ? nuevo * 1000 : nuevo;
+    return paciente.labs[k]?.valor ?? null;
+  };
+  const abiertos = paciente.pendientes.filter(
+    (t) =>
+      !(t === "ecg" && p.ecg) &&
+      !(t === "rx_torax" && p.tele) &&
+      !(t === "vpo" && p.vpo && p.vpo !== "pedir") &&
+      !(t === "vpa" && p.vpa && p.vpa !== "pedir"),
+  );
+  const sem = semaforoPrequirurgico(
+    {
+      grave: paciente.grave,
+      impedimentos: paciente.impedimentos,
+      comorbilidades: paciente.comorbilidades,
+      labs: Object.fromEntries(
+        (["hb", "tp", "plaquetas", "glucosa", "tsh"] as const).map((k) => [
+          k,
+          valor(k) === null ? null : { valor: valor(k) as number },
+        ]),
+      ),
+      valoraciones: {
+        vpo: p.vpo && p.vpo !== "pedir" ? p.vpo : paciente.valoraciones.vpo,
+        vpa: p.vpa && p.vpa !== "pedir" ? p.vpa : paciente.valoraciones.vpa,
+      },
+      pendientesAbiertos: abiertos,
+    },
+    cfg,
+  );
+  const quedan: { texto: string }[] = [];
+  const labsFaltan = falta.labs.filter((k) => typeof p.labs[k] !== "number");
+  if (labsFaltan.length)
+    quedan.push({
+      texto:
+        p.labsModo === "tomados"
+          ? ETIQUETA_PENDIENTE.labs_tomados
+          : `${ETIQUETA_PENDIENTE.labs_prequirurgicos} (${labsFaltan.map((k) => labsDef[k].corto).join(", ")})`,
+    });
+  for (const t of abiertos)
+    if (!["labs_prequirurgicos", "labs_tomados", "tomar_tsh"].includes(t))
+      quedan.push({ texto: ETIQUETA_PENDIENTE[t] });
+
+  const RES: Record<ResultadoValoracion, string> = {
+    apto: "Apto",
+    condicionada: "Condicionada",
+    no_apto: "No apto",
+  };
+  const pantalla = (): {
+    seccion?: string;
+    pregunta: string;
+    ayuda?: string;
+    contenido: React.ReactNode;
+    pie?: React.ReactNode;
+  } => {
+    switch (paso) {
+      case "pl": {
+        const nombres = falta.labs.map((k) =>
+          k === "tp" ? "TP" : k === "tsh" ? "TSH" : labsDef[k].nombre.toLowerCase(),
+        );
+        const y =
+          nombres.length < 2
+            ? nombres.join("")
+            : `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
+        return {
+          seccion: "Laboratorios",
+          pregunta: `Faltan ${y}`,
+          ayuda: "¿Ya llegaron los resultados?",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Laboratorios">
+              <OpcionEmbudo
+                id="o-pl-capt"
+                titulo="Sí, capturarlos"
+                descripcion="Solo los que faltan"
+                icono="matraz"
+                color="azul"
+                seleccionada={p.labsModo === "capt"}
+                onClick={() => elegir((x) => ({ ...x, labsModo: "capt" }))}
+              />
+              <OpcionEmbudo
+                id="o-pl-tomados"
+                titulo="Se tomaron, falta el resultado"
+                descripcion="Queda «¿Ya llegaron?»"
+                icono="reloj-arena"
+                color="gris"
+                seleccionada={p.labsModo === "tomados"}
+                onClick={() => elegir((x) => ({ ...x, labsModo: "tomados" }))}
+              />
+              <OpcionEmbudo
+                id="o-pl-pedir"
+                titulo="Aún no se piden"
+                descripcion="Queda «Pedir laboratorios»"
+                icono="reloj"
+                color="gris"
+                seleccionada={p.labsModo === "pedir"}
+                onClick={() => elegir((x) => ({ ...x, labsModo: "pedir" }))}
+              />
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      }
+      case "hb":
+      case "tp":
+      case "plaquetas":
+      case "glucosa":
+      case "tsh": {
+        const k = paso as ClaveLab;
+        const L = labsDef[k];
+        const i = falta.labs.indexOf(k);
+        const juzgar = (v: number): JuicioValor | null =>
+          L.fuera(v)
+            ? { fuera: true, texto: L.nota(v) }
+            : k === "plaquetas"
+              ? { fuera: false, texto: `= ${formatoLab(v * 1000, 0)} plaquetas por µL` }
+              : null;
+        return {
+          seccion: `Laboratorios · ${i + 1} de ${falta.labs.length}`,
+          pregunta: L.pregunta,
+          ayuda: L.rango,
+          contenido: (
+            <TecladoNumerico
+              etiqueta={L.nombre}
+              valor={e.kp}
+              alCambiar={(t) => enviar({ tipo: "kp", texto: t })}
+              unidad={L.unidad}
+              decimales={L.decimales}
+              juzgar={juzgar}
+              esperarAlBajar={L.menorQue}
+              mostrarNotaYa={e.notaYa}
+              // eslint-disable-next-line react-hooks/refs -- se llama al teclear Enter, no al pintar
+              alEnter={() => okTeclado(k)}
+              aviso={e.riesgo ? <BloqueRiesgo {...e.riesgo} /> : null}
+            />
+          ),
+          pie: (
+            <>
+              <BotonPie
+                variante="despues"
+                id="f-nolab"
+                onClick={() =>
+                  !ocupado &&
+                  enviar({
+                    tipo: "responder",
+                    paso,
+                    cambio: (x) => ({ ...x, labs: { ...x.labs, [k]: "pedir" } }),
+                  })
+                }
+              >
+                {L.sinDato}
+              </BotonPie>
+              <BotonPie
+                id="f-ok"
+                disabled={valorDeTexto(e.kp) === null}
+                onClick={() => okTeclado(k)}
+              >
+                Siguiente
+              </BotonPie>
+            </>
+          ),
+        };
+      }
+      case "ecg":
+      case "tele": {
+        const k = paso;
+        return {
+          seccion: "Estudios",
+          pregunta: k === "ecg" ? "¿Ya tiene electrocardiograma?" : "¿Ya tiene tele de tórax?",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Estudio">
+              <OpcionEmbudo
+                id={`o-${k}-si`}
+                titulo="Sí, ya está"
+                icono="cheque"
+                color="verde"
+                seleccionada={p[k] === true}
+                onClick={() => elegir((x) => ({ ...x, [k]: true }))}
+              />
+              <OpcionEmbudo
+                id={`o-${k}-no`}
+                titulo="Aún no"
+                descripcion="Sigue pendiente"
+                icono="reloj"
+                color="gris"
+                seleccionada={p[k] === false}
+                onClick={() => elegir((x) => ({ ...x, [k]: false }))}
+              />
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      }
+      case "vpo":
+      case "vpa": {
+        const k = paso;
+        return {
+          seccion: "Valoraciones",
+          pregunta:
+            k === "vpo" ? "Valoración preoperatoria (VPO)" : "Valoración preanestésica (VPA)",
+          ayuda: k === "vpo" ? "Medicina interna." : "Anestesiología.",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Resultado">
+              <OpcionEmbudo
+                id={`o-${k}-apto`}
+                titulo="Apto"
+                icono="sello"
+                color="verde"
+                seleccionada={p[k] === "apto"}
+                onClick={() => elegir((x) => ({ ...x, [k]: "apto" }))}
+              />
+              <OpcionEmbudo
+                id={`o-${k}-condicionada`}
+                titulo="Condicionada"
+                icono="atencion"
+                color="naranja"
+                seleccionada={p[k] === "condicionada"}
+                onClick={() => elegir((x) => ({ ...x, [k]: "condicionada" }))}
+              />
+              <OpcionEmbudo
+                id={`o-${k}-no_apto`}
+                titulo="No apto"
+                icono="cruz"
+                color="rojo"
+                seleccionada={p[k] === "no_apto"}
+                onClick={() => elegir((x) => ({ ...x, [k]: "no_apto" }))}
+              />
+              <OpcionEmbudo
+                id={`o-${k}-pedir`}
+                titulo="Aún no"
+                descripcion="Queda pendiente"
+                icono="reloj"
+                color="gris"
+                seleccionada={p[k] === "pedir"}
+                onClick={() => elegir((x) => ({ ...x, [k]: "pedir" }))}
+              />
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      }
+      default: {
+        const ed = (x: string) => () => enviar({ tipo: "editar", paso: x });
+        const detalleColor =
+          sem.color === "verde"
+            ? "Tiene protocolo completo."
+            : `${sem.color === "rojo" ? "No operable por ahora" : "Le falta protocolo"}: ${sem.motivos
+                .slice(0, 4)
+                .map((m) => minusculaInicial(m.texto))
+                .join(", ")}${sem.motivos.length > 4 ? "…" : "."}`;
+        return {
+          seccion: "Último paso",
+          pregunta: "Revisa y guarda",
+          ayuda: "Toca un renglón para cambiarlo.",
+          contenido: (
+            <div className="flex flex-col">
+              <FichaResumen
+                titulo={paciente.nombre}
+                linea={`${paciente.nss ? `NSS ${paciente.nss}` : "Sin NSS"} · ${paciente.agregado ?? "sin agregado"} · ${paciente.sexo === "F" ? "Mujer" : paciente.sexo === "M" ? "Hombre" : ""}${paciente.sexo ? ", " : ""}${paciente.edad} años`}
+                alertas={
+                  paciente.alergias.length || paciente.anticoagulante ? (
+                    <>
+                      {paciente.alergias.length ? (
+                        <AlertaEnLinea tipo="alergia">
+                          Alergia: {paciente.alergias.join(", ")}
+                        </AlertaEnLinea>
+                      ) : null}
+                      {paciente.anticoagulante ? (
+                        <AlertaEnLinea tipo="anticoagulante">
+                          {paciente.anticoagulante}
+                        </AlertaEnLinea>
+                      ) : null}
+                    </>
+                  ) : undefined
+                }
+              />
+              <EstadoResumen
+                color={sem.color}
+                titulo={`Queda como: ${sem.color === "verde" ? "Listo para programar" : "Recién ingresado"}`}
+                detalle={detalleColor}
+              />
+              <GrupoResumen titulo="Protocolo prequirúrgico">
+                {(["hb", "tp", "plaquetas", "glucosa", "tsh"] as const)
+                  .filter((k) => falta.labs.includes(k) || paciente.labs[k])
+                  .map((k) => {
+                    const L = labsDef[k];
+                    const nuevo = p.labs[k];
+                    const antes = paciente.labs[k];
+                    const v =
+                      typeof nuevo === "number"
+                        ? nuevo
+                        : antes
+                          ? k === "plaquetas"
+                            ? antes.valor / 1000
+                            : antes.valor
+                          : null;
+                    return (
+                      <FilaResumen
+                        key={k}
+                        id={`s-${k}`}
+                        clave={L.nombre}
+                        valor={
+                          v === null
+                            ? p.labsModo === "tomados"
+                              ? "Tomado, sin resultado"
+                              : "—"
+                            : `${formatoLab(v, L.decimales)} ${L.unidad}`
+                        }
+                        detalle={
+                          typeof nuevo === "number"
+                            ? "Hoy"
+                            : antes
+                              ? `${antes.fecha} · ya estaba`
+                              : undefined
+                        }
+                        tono={v !== null && L.fuera(v) ? "rojo" : undefined}
+                        etiqueta={v === null ? "pendiente" : null}
+                        disabled={!falta.labs.includes(k)}
+                        onClick={
+                          falta.labs.includes(k) ? ed(p.labsModo === "capt" ? k : "pl") : undefined
+                        }
+                      />
+                    );
+                  })}
+                {falta.ecg ? (
+                  <FilaResumen
+                    id="s-ecg"
+                    clave="Electrocardiograma"
+                    valor={p.ecg ? "Ya está" : "—"}
+                    etiqueta={p.ecg ? null : "pendiente"}
+                    onClick={ed("ecg")}
+                  />
+                ) : null}
+                {falta.tele ? (
+                  <FilaResumen
+                    id="s-tele"
+                    clave="Tele de tórax"
+                    valor={p.tele ? "Ya está" : "—"}
+                    etiqueta={p.tele ? null : "pendiente"}
+                    onClick={ed("tele")}
+                  />
+                ) : null}
+                {falta.vpo ? (
+                  <FilaResumen
+                    id="s-vpo"
+                    clave="VPO"
+                    valor={p.vpo && p.vpo !== "pedir" ? RES[p.vpo] : "—"}
+                    tono={p.vpo === "no_apto" ? "rojo" : undefined}
+                    etiqueta={p.vpo && p.vpo !== "pedir" ? null : "pendiente"}
+                    onClick={ed("vpo")}
+                  />
+                ) : null}
+                {falta.vpa ? (
+                  <FilaResumen
+                    id="s-vpa"
+                    clave="VPA"
+                    valor={p.vpa && p.vpa !== "pedir" ? RES[p.vpa] : "—"}
+                    tono={p.vpa === "no_apto" ? "rojo" : undefined}
+                    etiqueta={p.vpa && p.vpa !== "pedir" ? null : "pendiente"}
+                    onClick={ed("vpa")}
+                  />
+                ) : null}
+              </GrupoResumen>
+              <PendientesResumen pendientes={quedan} />
+              {error ? (
+                <div className="mt-4">
+                  <Aviso
+                    tono={
+                      error.codigo === "dato" || error.codigo === "regla" ? "atencion" : "error"
+                    }
+                    titulo={error.codigo === "sesion" ? "Tu sesión terminó" : "No se guardó"}
+                    anunciar="urgente"
+                  >
+                    {error.texto}
+                  </Aviso>
+                </div>
+              ) : null}
+            </div>
+          ),
+          pie: (
+            <BotonPie
+              id="f-confirm"
+              icono="cheque"
+              cargando={enviando}
+              onClick={() => void confirmar()}
+            >
+              {enviando ? "Guardando…" : "Guardar protocolo"}
+            </BotonPie>
+          ),
+        };
+      }
+    }
+  };
+  const v = pantalla();
+
+  return (
+    <EmbudoGuiado
+      abierto={abierto}
+      titulo={`Completar protocolo de ${paciente.nombre}`}
+      paso={paso}
+      direccion={e.dir}
+      seccion={v.seccion}
+      pregunta={v.pregunta}
+      ayuda={v.ayuda}
+      pie={v.pie}
+      posicion={posicionEnFlujo(def, p, flujo)}
+      iconoResuelto="persona"
+      resuelto={
+        <>
+          <b className="font-semibold text-texto">{paciente.nombre}</b> · {paciente.edad} años ·{" "}
+          {paciente.diagnostico}
+        </>
+      }
+      alAtras={() => {
+        if (ocupado) return;
+        if (flujo.historial.length === 0) setAbierto(false);
+        else enviar({ tipo: "atras" });
+      }}
+      alCerrar={() => !enviando && setAbierto(false)}
+      alCerrado={() => {
+        if (window.history.length > 1 && document.referrer.startsWith(window.location.origin))
+          router.back();
+        else router.push("/censo");
+      }}
+      ocupado={enviando}
+    >
+      {v.contenido}
+    </EmbudoGuiado>
+  );
+}

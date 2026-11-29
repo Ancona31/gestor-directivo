@@ -173,6 +173,104 @@ const trazos = {
   compartir: (
     <path d="M12 3.5v11M8 7.5l4-4 4 4M6.5 11H5.5a1 1 0 0 0-1 1v7.5a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V12a1 1 0 0 0-1-1h-1" />
   ),
+  // Censo: pendientes por tipo, salidas y piso.
+  matraz: (
+    <path d="M9.5 3.5h5M10.5 3.5v5.2L5 18.6A1.6 1.6 0 0 0 6.4 21h11.2a1.6 1.6 0 0 0 1.4-2.4l-5.5-9.9V3.5M7.6 14.5h8.8" />
+  ),
+  radiografia: (
+    <>
+      <rect x="4.5" y="3.5" width="15" height="17" rx="2.5" />
+      <path d="M12 6.5v11M9 9h6M8.8 12h6.4M9.4 15h5.2" />
+    </>
+  ),
+  electro: <path d="M3 12.5h4l2-5 3.5 10 2.5-7 1.5 2H21" />,
+  estetoscopio: (
+    <path d="M6 3.5v5a4.5 4.5 0 0 0 9 0v-5M10.5 13v2.5a4.5 4.5 0 0 0 9 0V13M19.5 13a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z" />
+  ),
+  vendaje: (
+    <>
+      <rect x="2.6" y="8.2" width="18.8" height="7.6" rx="3.8" transform="rotate(-45 12 12)" />
+      <path d="M10.6 10.6h.01M13.4 13.4h.01M13.4 10.6h.01M10.6 13.4h.01" />
+    </>
+  ),
+  entrar: (
+    <path d="M10 4.5h7.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H10M3.5 12h11M11 8.5l3.5 3.5-3.5 3.5" />
+  ),
+  salir: (
+    <path d="M14 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H14M9.5 12h11M17 8.5l3.5 3.5-3.5 3.5" />
+  ),
+  pausa: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M10 9v6M14 9v6" />
+    </>
+  ),
+  ambulancia: (
+    <>
+      <path d="M3.5 16.5V7.5a1 1 0 0 1 1-1h9.5v10M14 9.5h3.6l2.9 3.3v3.7h-2" />
+      <circle cx="7.5" cy="17" r="1.8" />
+      <circle cx="16.8" cy="17" r="1.8" />
+      <path d="M9.3 16.5h5.7M8.8 9v4M6.8 11h4" />
+    </>
+  ),
+  edificio: (
+    <path d="M4.5 20.5v-15a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v15M14.5 10.5h4a1 1 0 0 1 1 1v9M3 20.5h18M8 8.5h3M8 12h3M8 15.5h3" />
+  ),
+  pregunta: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.6h.01" />
+    </>
+  ),
+  tijeras: (
+    <>
+      <circle cx="6.5" cy="6.5" r="2.8" />
+      <circle cx="6.5" cy="17.5" r="2.8" />
+      <path d="M8.8 8.2 20 18M8.8 15.8 20 6" />
+    </>
+  ),
+  deshacer: <path d="M9 14.5 4.5 10 9 5.5M4.5 10h10a5 5 0 0 1 0 10H11" />,
+  // Embudo de ingreso (teclado, cámara, salida del operado).
+  camara: (
+    <>
+      <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="13.5" r="3.5" />
+    </>
+  ),
+  "reloj-arena": <path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9" />,
+  ecg: <path d="M2.5 12h4l2-5 3.5 11 2.5-8 1.5 2h5.5" />,
+  "tecla-borrar": (
+    <>
+      <path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7z" />
+      <path d="m12 9.5 5 5M17 9.5l-5 5" />
+    </>
+  ),
+  capas: (
+    <>
+      <path d="M12 3l9 5-9 5-9-5z" />
+      <path d="M3 13l9 5 9-5" />
+    </>
+  ),
+  actividad: <path d="M2.5 12h4l3-8 4.5 16 3-8h4.5" />,
+  pastilla: (
+    <>
+      <path d="M10.6 20.1a5 5 0 0 1-7-7l9.5-9.5a5 5 0 0 1 7 7z" />
+      <path d="m8.3 8.3 7.4 7.4" />
+    </>
+  ),
+  puerta: <path d="M13 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7M10 12h11M17.5 8.5 21 12l-3.5 3.5" />,
+  portapapeles: (
+    <>
+      <rect x="5" y="4.5" width="14" height="16.5" rx="2.5" />
+      <path d="M9 4.5V3h6v1.5M9 10h6M9 14h6M9 18h3" />
+    </>
+  ),
+  sello: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m8 12.3 2.8 2.8 5.2-5.6" />
+    </>
+  ),
 } as const;
 
 export type NombreIcono = keyof typeof trazos;

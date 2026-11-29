@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { contadoresEncabezado } from "./contadores";
 import { AHORA, filaPrueba, horasAntes } from "./fixtura.test-util";
 import { siguientePaso } from "./siguiente-paso";
+import type { PendienteAbierto } from "./fila";
 
 describe("contadores del encabezado", () => {
   const filas = [
@@ -59,48 +60,83 @@ describe("contadores del encabezado", () => {
   });
 });
 
-describe("siguiente paso: una sola acción principal", () => {
+describe("siguiente paso: una sola acción principal (orden de nextStep de la maqueta)", () => {
   const paso = (c: Parameters<typeof filaPrueba>[0]) => siguientePaso(filaPrueba(c), AHORA);
-
-  it("recién ingresado: completar protocolo con lo primero que falta", () => {
-    expect(paso({})).toMatchObject({ accion: "completar_protocolo", detalle: "Falta hemoglobina" });
+  const pendiente = (tipo: PendienteAbierto["tipo"], descripcion: string | null = null) => ({
+    id: `p-${tipo}`,
+    tipo,
+    descripcion,
+    origen: "manual" as const,
+    datos: {},
+    creado_en: horasAntes(2),
+    anterior_id: null,
   });
-  it("rojo: resolver lo que impide operar", () => {
+  const cirugia = {
+    id: "c",
+    estado: "realizada" as const,
+    entrada_quirofano: horasAntes(20),
+    salida_quirofano: horasAntes(18),
+    sangrado_ml: 50,
+    procedimiento: "Osteosíntesis",
+    salida: null,
+  };
+  const aCargo = {
+    pendiente_id: "p",
+    motivo: "TEP",
+    servicio: "Medicina interna",
+    desde: horasAntes(30),
+    ultima_actualizacion: null,
+    actualizado_hoy: false,
+  };
+  const actualizadoHoy = {
+    valor: "sigue_igual" as const,
+    texto: null,
+    creado_en: horasAntes(1),
+    fecha_bitacora: "2026-11-29",
+    hoy: true,
+  };
+
+  it("recién ingresado: completar protocolo con lo que falta", () => {
+    expect(paso({})).toMatchObject({ accion: "completar_protocolo", detalle: "Falta hemoglobina" });
+    expect(paso({ pendientes: [pendiente("ecg"), pendiente("vpa")] })).toMatchObject({
+      accion: "completar_protocolo",
+      texto: "Completar protocolo · faltan 2",
+    });
+  });
+  it("rojo sin ser grave: resolver lo que impide operar", () => {
     expect(
       paso({
-        semaforo: { color: "rojo", motivos: [{ clave: "grave", nivel: "rojo", texto: "Grave" }] },
+        semaforo: {
+          color: "rojo",
+          motivos: [{ clave: "glucosa", nivel: "rojo", texto: "Glucosa mayor de 200" }],
+        },
       }),
-    ).toMatchObject({ accion: "resolver_impedimento", detalle: "Grave" });
+    ).toMatchObject({ accion: "resolver_impedimento", detalle: "Glucosa mayor de 200" });
   });
-  it("listo para programar → programar; programado → esperar (sin acción)", () => {
-    expect(paso({ estado: "listo_para_programar" }).accion).toBe("programar");
+  it("listo para programar en verde → programar; con protocolo pendiente → completarlo", () => {
+    const verde = { color: "verde" as const, motivos: [] };
+    expect(paso({ estado: "listo_para_programar", semaforo: verde }).accion).toBe("programar");
+    expect(
+      paso({ estado: "listo_para_programar", semaforo: verde, pendientes: [pendiente("vpo")] })
+        .accion,
+    ).toBe("completar_protocolo");
+  });
+  it("programado: espera (sin acción); con un pendiente, resolverlo", () => {
     expect(paso({ estado: "programado" })).toMatchObject({
       accion: "esperar_cirugia",
       accionable: false,
     });
+    expect(paso({ estado: "programado", pendientes: [pendiente("curacion")] })).toMatchObject({
+      accion: "resolver_pendientes",
+      texto: "Resolver: Curación",
+    });
   });
-  it("operado sin salida → marcar salida", () => {
-    const cirugia = {
-      id: "c",
-      estado: "realizada" as const,
-      entrada_quirofano: horasAntes(5),
-      salida_quirofano: horasAntes(3),
-      sangrado_ml: 50,
-      procedimiento: "Osteosíntesis",
-      salida: null,
-    };
-    expect(paso({ estado: "programado", cirugia }).accion).toBe("marcar_salida");
+  it("operado sin salida → marcar salida, antes que lo demás", () => {
     expect(
-      paso({
-        estado: "en_evolucion",
-        cirugia: {
-          ...cirugia,
-          salida: { salida: "en_evolucion", motivo: null, creado_en: horasAntes(2) },
-        },
-      }).accion,
-    ).toBe("valorar_alta");
+      paso({ estado: "programado", cirugia, pendientes: [pendiente("curacion")] }),
+    ).toMatchObject({ accion: "marcar_salida", detalle: "Operado · sangró 50 ml" });
   });
-  it("prealta: espera con horas restantes; cumplida → egresar", () => {
+  it("prealta corriendo: espera; cumplida → egresar", () => {
     expect(
       paso({
         estado: "prealta",
@@ -109,31 +145,77 @@ describe("siguiente paso: una sola acción principal", () => {
     ).toMatchObject({ accion: "esperar_prealta", detalle: "Listo para alta en 6 h" });
     expect(paso({ estado: "prealta", prealta_hasta: horasAntes(1) }).accion).toBe("egresar");
   });
-  it("listo para alta y alta demorada → egresar (con la causa)", () => {
-    expect(paso({ estado: "listo_para_alta" }).accion).toBe("egresar");
+  it("listo para alta y alta demorada → egresar (con la causa), aunque tenga pendientes", () => {
+    expect(paso({ estado: "listo_para_alta", pendientes: [pendiente("rx_control")] }).accion).toBe(
+      "egresar",
+    );
     expect(paso({ estado: "alta_demorada", estado_motivo: "Sin ambulancia" })).toMatchObject({
       accion: "egresar",
       detalle: "Sin ambulancia",
     });
   });
-  it("a cargo de otro servicio sin actualización de hoy: primero eso", () => {
-    const a_cargo_otro_servicio = {
-      pendiente_id: "p",
-      motivo: "TEP",
-      servicio: "Medicina interna",
-      desde: horasAntes(30),
-      ultima_actualizacion: null,
-      actualizado_hoy: false,
-    };
-    expect(paso({ estado: "en_evolucion", a_cargo_otro_servicio })).toMatchObject({
+  it("a cargo de otro servicio o en evolución sin la actualización de hoy → actualizar hoy", () => {
+    expect(
+      paso({
+        estado: "en_evolucion",
+        a_cargo_otro_servicio: aCargo,
+        pendientes: [pendiente("a_cargo_otro_servicio", "TEP")],
+      }),
+    ).toMatchObject({ accion: "actualizar_hoy", detalle: "Con Medicina interna: TEP" });
+    expect(paso({ estado: "en_evolucion", estado_motivo: "Manejo médico" })).toMatchObject({
       accion: "actualizar_hoy",
-      detalle: "A cargo de Medicina interna",
+      detalle: "En evolución · Manejo médico",
+    });
+  });
+  it("en evolución ya actualizado: pendientes o al corriente (nunca 'listo para alta')", () => {
+    expect(paso({ estado: "en_evolucion", actualizacion: actualizadoHoy })).toMatchObject({
+      accion: "al_corriente",
+      accionable: false,
     });
     expect(
       paso({
         estado: "en_evolucion",
-        a_cargo_otro_servicio: { ...a_cargo_otro_servicio, actualizado_hoy: true },
+        a_cargo_otro_servicio: { ...aCargo, actualizado_hoy: true },
+        pendientes: [pendiente("a_cargo_otro_servicio", "TEP")],
       }).accion,
-    ).toBe("valorar_alta");
+    ).toBe("al_corriente");
+  });
+
+  describe("paciente grave", () => {
+    const grave = { grave: true, grave_motivo: "Tromboembolia pulmonar en manejo" };
+    it("nunca ofrece egresar, marcar salida ni programar", () => {
+      for (const c of [
+        { estado: "listo_para_alta" as const },
+        { estado: "alta_demorada" as const, estado_motivo: "Sin ambulancia" },
+        { estado: "prealta" as const, prealta_hasta: horasAntes(1) },
+        { estado: "programado" as const, cirugia },
+        {
+          estado: "listo_para_programar" as const,
+          semaforo: { color: "verde" as const, motivos: [] },
+        },
+        { estado: "en_evolucion" as const, actualizacion: actualizadoHoy },
+      ]) {
+        expect(["egresar", "marcar_salida", "programar"]).not.toContain(
+          paso({ ...grave, ...c }).accion,
+        );
+      }
+    });
+    it("en evolución con un pendiente y actualizado: resolverlo", () => {
+      expect(
+        paso({
+          ...grave,
+          estado: "en_evolucion",
+          actualizacion: actualizadoHoy,
+          pendientes: [pendiente("donadores")],
+        }),
+      ).toMatchObject({ accion: "resolver_pendientes", texto: "Resolver: Donadores de sangre" });
+    });
+    it("sin actualizar hoy: actualizar; sin nada: al corriente", () => {
+      expect(paso({ ...grave, estado: "en_evolucion" }).accion).toBe("actualizar_hoy");
+      expect(paso({ ...grave, estado: "listo_para_alta" })).toMatchObject({
+        accion: "al_corriente",
+        accionable: false,
+      });
+    });
   });
 });

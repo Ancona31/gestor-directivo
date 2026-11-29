@@ -1,0 +1,244 @@
+/**
+ * Lecturas del embudo de ingreso (0071_censo_ingreso_lectura.sql): una llamada al abrir, la
+ * búsqueda de diagnóstico con lateralidad y el aviso de "ya internado / reingreso" por NSS.
+ * Con el cliente de la sesión del usuario; la base exige sesión de captura del servicio.
+ */
+import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { normalizarConfig, type ConfigCenso, type LadoDiagnostico } from "@/lib/dominio/censo";
+import { errorCenso } from "./errores";
+
+export interface MedicoIngreso {
+  id: string;
+  nombre: string;
+  enRol: boolean;
+  ausente: boolean;
+}
+
+export interface CirugiaParaIngreso {
+  id: string;
+  paciente: {
+    nombre: string;
+    nss: string | null;
+    agregado: string | null;
+    alergias: string[];
+    sinAlergiasConocidas: boolean;
+  };
+  diagnostico: {
+    cie10: string | null;
+    descripcion: string | null;
+    texto: string | null;
+    admiteLado: boolean;
+  };
+  procedimiento: string | null;
+  /** Leído del texto del procedimiento; null si no lo dice o es ambiguo. */
+  lado: LadoDiagnostico | null;
+  fin: string | null;
+  sangradoMl: number | null;
+  mayor: boolean;
+  cirujano: { id: string; nombre: string } | null;
+  /** De la última estancia del paciente en el servicio; null si no la hubo. */
+  antecedentes: {
+    comorbilidades: string[];
+    anticoagulante: boolean;
+    anticoagulanteDetalle: string | null;
+  } | null;
+}
+
+export interface DiagnosticoIngreso {
+  cie10: string;
+  descripcion: string;
+  admiteLado: boolean;
+  /** Cirugía mayor por CIE-10 (Hb de control posquirúrgica). */
+  mayor: boolean;
+}
+
+export interface DatosParaIngreso {
+  yo: { id: string; nombre: string; tipo: string } | null;
+  siguienteRol: { id: string; nombre: string } | null;
+  medicos: MedicoIngreso[];
+  camasLibres: string[];
+  camasOcupadas: string[];
+  cirugias: CirugiaParaIngreso[];
+  frecuentes: DiagnosticoIngreso[];
+  config: ConfigCenso;
+}
+
+interface Crudo {
+  yo: { id: string; nombre: string; tipo: string } | null;
+  siguiente_rol: { id: string; nombre: string } | null;
+  medicos: { id: string; nombre: string; en_rol: boolean; ausente: boolean }[];
+  camas_libres: string[];
+  camas_ocupadas: string[];
+  cirugias: {
+    id: string;
+    paciente: {
+      nombre: string;
+      nss: string | null;
+      agregado: string | null;
+      alergias: string[];
+      sin_alergias_conocidas: boolean;
+    };
+    diagnostico: {
+      cie10: string | null;
+      descripcion: string | null;
+      texto: string | null;
+      admite_lado: boolean;
+    };
+    procedimiento: string | null;
+    lado: LadoDiagnostico | null;
+    fin: string | null;
+    sangrado_ml: number | null;
+    mayor: boolean;
+    cirujano: { id: string; nombre: string } | null;
+    antecedentes: {
+      comorbilidades: string[];
+      anticoagulante: boolean;
+      anticoagulante_detalle: string | null;
+    } | null;
+  }[];
+  diagnosticos_frecuentes: {
+    cie10: string;
+    descripcion: string;
+    admite_lado: boolean;
+    mayor: boolean;
+  }[];
+  config: unknown;
+}
+
+export function armarDatosParaIngreso(c: Crudo): DatosParaIngreso {
+  return {
+    yo: c.yo,
+    siguienteRol: c.siguiente_rol,
+    medicos: c.medicos.map((m) => ({
+      id: m.id,
+      nombre: m.nombre,
+      enRol: m.en_rol,
+      ausente: m.ausente,
+    })),
+    camasLibres: c.camas_libres,
+    camasOcupadas: c.camas_ocupadas,
+    cirugias: c.cirugias.map((x) => ({
+      id: x.id,
+      paciente: {
+        nombre: x.paciente.nombre,
+        nss: x.paciente.nss,
+        agregado: x.paciente.agregado,
+        alergias: x.paciente.alergias ?? [],
+        sinAlergiasConocidas: x.paciente.sin_alergias_conocidas,
+      },
+      diagnostico: {
+        cie10: x.diagnostico.cie10,
+        descripcion: x.diagnostico.descripcion,
+        texto: x.diagnostico.texto,
+        admiteLado: x.diagnostico.admite_lado,
+      },
+      procedimiento: x.procedimiento,
+      lado: x.lado,
+      fin: x.fin,
+      sangradoMl: x.sangrado_ml,
+      mayor: x.mayor,
+      cirujano: x.cirujano,
+      antecedentes: x.antecedentes
+        ? {
+            comorbilidades: x.antecedentes.comorbilidades ?? [],
+            anticoagulante: x.antecedentes.anticoagulante,
+            anticoagulanteDetalle: x.antecedentes.anticoagulante_detalle,
+          }
+        : null,
+    })),
+    frecuentes: c.diagnosticos_frecuentes.map((d) => ({
+      cie10: d.cie10,
+      descripcion: d.descripcion,
+      admiteLado: d.admite_lado,
+      mayor: d.mayor,
+    })),
+    config: normalizarConfig(c.config),
+  };
+}
+
+export async function leerDatosParaIngreso(cliente: ClienteSupabase): Promise<DatosParaIngreso> {
+  const { data, error } = await cliente.schema("app").rpc("datos_para_ingreso");
+  if (error) throw errorCenso(error);
+  return armarDatosParaIngreso(data as unknown as Crudo);
+}
+
+export async function buscarDiagnosticosIngreso(
+  cliente: ClienteSupabase,
+  texto: string,
+): Promise<DiagnosticoIngreso[]> {
+  const q = texto.trim().slice(0, 120);
+  if (q.length < 2) return [];
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("buscar_diagnosticos_ingreso", { texto: q, limite: 8 });
+  if (error) throw errorCenso(error);
+  return (data ?? []).map((d) => ({
+    cie10: d.cie10,
+    descripcion: d.descripcion,
+    admiteLado: d.admite_lado,
+    mayor: d.mayor,
+  }));
+}
+
+export interface PacientePorNss {
+  /** Ya tiene un internamiento activo (en este servicio con sus datos; en otro, solo la bandera). */
+  activo: {
+    estanciaId?: string;
+    nombre?: string;
+    cama?: string | null;
+    otroServicio: boolean;
+  } | null;
+  /** Último egreso del servicio: es reingreso y vuelve con su médico (si sigue activo). */
+  previo: {
+    nombre: string;
+    agregado: string | null;
+    egresoEn: string;
+    dias: number;
+    medico: { id: string; nombre: string } | null;
+  } | null;
+}
+
+export async function pacientePorNss(
+  cliente: ClienteSupabase,
+  nss: string,
+  agregado?: string,
+): Promise<PacientePorNss> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("paciente_por_nss", agregado ? { p_nss: nss, p_agregado: agregado } : { p_nss: nss });
+  if (error) throw errorCenso(error);
+  const r = data as unknown as {
+    activo: {
+      estancia_id?: string;
+      nombre?: string;
+      cama?: string | null;
+      otro_servicio?: boolean;
+    } | null;
+    previo: {
+      nombre: string;
+      agregado: string | null;
+      egreso_en: string;
+      dias: number;
+      medico: { id: string; nombre: string } | null;
+    } | null;
+  };
+  return {
+    activo: r.activo
+      ? {
+          estanciaId: r.activo.estancia_id,
+          nombre: r.activo.nombre,
+          cama: r.activo.cama ?? null,
+          otroServicio: !!r.activo.otro_servicio,
+        }
+      : null,
+    previo: r.previo
+      ? {
+          nombre: r.previo.nombre,
+          agregado: r.previo.agregado,
+          egresoEn: r.previo.egreso_en,
+          dias: r.previo.dias,
+          medico: r.previo.medico,
+        }
+      : null,
+  };
+}

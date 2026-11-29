@@ -42,10 +42,10 @@ test("el enlace de una persona entra directo con su nombre, sin elegirlo", async
   expect(respuesta.status()).toBe(303);
   expect(respuesta.headers()["referrer-policy"]).toBe("no-referrer");
   expect(respuesta.headers()["cache-control"]).toContain("no-store");
-  await expect(page).toHaveURL(/\/inicio$/);
+  await expect(page).toHaveURL(/\/hoy$/);
   expect(page.url()).not.toContain(token);
   expect(await page.evaluate(() => document.referrer)).not.toContain(token);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await expect(page.getByText(residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
   // Su dispositivo no ofrece cambiar de nombre.
   await expect(page.getByText("No soy yo")).toHaveCount(0);
 
@@ -59,9 +59,9 @@ test("el enlace de una persona entra directo con su nombre, sin elegirlo", async
 
   // "Elige tu nombre" ya no existe para él: regresa a su inicio.
   await page.goto("/elige-nombre");
-  await expect(page).toHaveURL(/\/inicio$/);
+  await expect(page).toHaveURL(/\/hoy$/);
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await expect(page.getByText(residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 });
 
 test("token inexistente y token revocado dan el mismo error genérico", async ({ page }) => {
@@ -95,7 +95,7 @@ test("token inexistente y token revocado dan el mismo error genérico", async ({
 test("revocar la sesión desde la base deja fuera en la siguiente navegación", async ({ page }) => {
   const { servicioId, medico } = await sembrarServicio();
   await page.goto(`/e/${await crearEnlacePersona(servicioId, medico)}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${medico}`);
+  await expect(page.getByText(medico).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   const [sesion] = await sesionesDe(servicioId);
   await revocarSesion(sesion.id);
@@ -111,11 +111,11 @@ test("volver a abrir el enlace en el mismo dispositivo reemplaza la sesión", as
   const { servicioId, residente } = await sembrarServicio();
   const token = await crearEnlacePersona(servicioId, residente);
   await page.goto(`/e/${token}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await expect(page.getByText(residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   await page.goto(`/e/${token}`);
-  await expect(page).toHaveURL(/\/inicio$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await expect(page.getByText(residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   const sesiones = await sesionesDe(servicioId);
   expect(sesiones).toHaveLength(2);
@@ -127,22 +127,22 @@ test("volver a abrir el enlace en el mismo dispositivo reemplaza la sesión", as
 test("regenerar el enlace de una persona saca solo sus dispositivos", async ({ page, browser }) => {
   const { servicioId, residente, medico } = await sembrarServicio();
   await page.goto(`/e/${await crearEnlacePersona(servicioId, residente)}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await expect(page.getByText(residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   const otro = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() } });
   const celular = await otro.newPage();
   await celular.goto(`/e/${await crearEnlacePersona(servicioId, medico)}`);
-  await expect(celular.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${medico}`);
+  await expect(celular.getByText(medico).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   const nuevo = await crearEnlacePersona(servicioId, residente);
   await page.goto("/inicio");
   await expect(page).toHaveURL(/\/sin-acceso$/);
   await celular.goto("/inicio");
-  await expect(celular.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${medico}`);
+  await expect(celular.getByText(medico).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   // Con el enlace nuevo vuelve a entrar.
   await page.goto(`/e/${nuevo}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await expect(page.getByText(residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
   await otro.close();
 });
 
@@ -151,6 +151,7 @@ test("el dispositivo compartido de quirófano sigue eligiendo nombre", async ({ 
   await page.goto(`/e/${await crearEnlace(servicioId, "quirofano")}`);
   await expect(page).toHaveURL(/\/elige-nombre$/);
   await page.getByText(residente, { exact: true }).click();
+  // Quirófano aún no tiene pantallas del piso: se queda en el saludo de /inicio.
   await expect(page).toHaveURL(/\/inicio$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
   await expect(page.getByRole("link", { name: "No soy yo" })).toBeVisible();
@@ -187,7 +188,7 @@ test("un dispositivo personal no se queda en el marcador de kiosko", async ({ pa
   const { servicioId, residente } = await sembrarServicio();
   await page.goto(`/e/${await crearEnlacePersona(servicioId, residente)}`);
   await page.goto("/dispositivo");
-  await expect(page).toHaveURL(/\/inicio$/);
+  await expect(page).toHaveURL(/\/hoy$/);
 });
 
 test("la sesión sobrevive a que el token venza (refresco real)", async ({ page, context }) => {
@@ -196,7 +197,7 @@ test("la sesión sobrevive a que el token venza (refresco real)", async ({ page,
   test.setTimeout(200_000);
   const { servicioId, residente } = await sembrarServicio();
   await page.goto(`/e/${await crearEnlacePersona(servicioId, residente)}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await expect(page.getByText(residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   const antes = sesionDeCookies(await context.cookies());
   expect(antes).not.toBeNull();
@@ -206,8 +207,8 @@ test("la sesión sobrevive a que el token venza (refresco real)", async ({ page,
   expect(Date.now()).toBeGreaterThan(antes!.expires_at * 1000);
 
   await page.goto("/inicio");
-  await expect(page).toHaveURL(/\/inicio$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await expect(page.getByText(residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   const despues = sesionDeCookies(await context.cookies());
   expect(despues!.access_token).not.toBe(antes!.access_token);
@@ -221,7 +222,7 @@ test("la sesión sobrevive a que el token venza (refresco real)", async ({ page,
 });
 
 test("sin sesión, las páginas personales no revelan nada", async ({ page }) => {
-  for (const ruta of ["/inicio", "/elige-nombre"]) {
+  for (const ruta of ["/inicio", "/elige-nombre", "/hoy", "/censo"]) {
     await page.goto(ruta);
     await expect(page).toHaveURL(/\/sin-acceso$/);
     await expect(page.getByText(SIN_ACCESO)).toBeVisible();
