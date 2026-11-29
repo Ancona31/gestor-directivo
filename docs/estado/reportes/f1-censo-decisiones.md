@@ -66,11 +66,24 @@ Sigue idempotente. Ahora incluye:
 
 ## Verificación
 
-Lint, tipos, pruebas (323), build y verificar dan verde. `BD_LOCAL=f1_censo npm run bd:todo` pasó dos veces seguidas, `npm run bd:semilla` dos veces y `probar` sobre la base sembrada; los resultados están en el resumen de la entrega.
+Hice la verificación completa después de `git merge foundation` (con el lector de cartilla) y de correr `npm ci`:
 
-`src/tipos/bd.ts` se regeneró con el mismo procedimiento. Sobre 0001–0043 reproduce exacto el de `foundation`.
+- lint: 0 errores;
+- tipos: pasa;
+- pruebas: 376;
+- build: pasa;
+- verificar: los tres en verde;
+- `BD_LOCAL=f1_censo npm run bd:todo`, dos veces seguidas: 25 de 25 baterías;
+- `npm run bd:semilla`, dos veces: auditoría íntegra;
+- `probar` sobre la base sembrada: 25 de 25.
 
-**Ojo, fallo intermitente de la semilla que ya existía (no lo introduce esta rama):** entre las 00:00 y las 00:10 de Mérida, `020_semilla` falla en "reingreso". `semilla_hora` acota la hora de ingreso a "ahora − 10 min", y esa resta cae en el día anterior, así que `reingreso_dias` da 11 y no 12. Pasa sola fuera de esa ventana.
+En la primera de las dos corridas de `bd:todo`, `concurrencia_turnos.sh` (de jefatura) falló una vez. Tres corridas sueltas pasaron, igual que la segunda corrida completa y `probar`. `bd-local.sh` escribe su bitácora en `/tmp/bd-prueba.log`, compartido con otros escritores que corrían al mismo tiempo, así que el detalle salió mezclado y no se pudo leer la causa. Lo dejo anotado como posible intermitencia bajo carga.
+
+Al reproducir antes de la fusión, `044` mostró conteos globales que fallaban con otra semilla en la base: los acoté a su servicio.
+
+`src/tipos/bd.ts` se regeneró con el mismo procedimiento; sobre 0001–0043 reproduce exacto el de `foundation`.
+
+**Semilla y hora del día, corregido.** `020_semilla` fallaba entre las 00:00 y las 00:10 de Mérida: los días del reingreso daban 11 y no 12. La causa estaba en `pg_temp.semilla_hora`, que acota cada hora a "ahora − 10 min" para no sembrar ingresos futuros; pasada la medianoche, esa resta caía en el día anterior. Ahora el tope nunca baja de la medianoche de hoy en Mérida, así que todas las fechas salen del mismo reloj y la misma zona. La nota está en la propia semilla.
 
 ## Supuestos (conservadores) y "Requiere decisión"
 
