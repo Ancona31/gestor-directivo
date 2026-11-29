@@ -743,6 +743,9 @@ export type Database = {
               "contador": number,"id": string,"llave_publica": string,"transportes": (string)[]
             }[]
                            },
+"pendiente_nuevo":
+{ Args: { "x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
+                           },
 "personal_actual":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -2029,6 +2032,50 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "personal"
       referencedColumns: ["id","servicio_id"]
+    }
+                  ]
+                },"pendientes_vistos": {
+                  Row: {
+                    "id": string,"pendiente_id": string,"personal_id": string,"servicio_id": string,"unidad_id": string,"visto_en": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"pendiente_id": string,"personal_id": string,"servicio_id": string,"unidad_id": string,"visto_en"?: string
+                  }
+                  Update: {
+                    "id"?: string,"pendiente_id"?: string,"personal_id"?: string,"servicio_id"?: string,"unidad_id"?: string,"visto_en"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pendientes_vistos_pendiente_id_fkey"
+      columns: ["pendiente_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pendientes_vistos_personal_id_servicio_id_fkey"
+      columns: ["personal_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendientes_vistos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pendientes_vistos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "pendientes_vistos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
     }
                   ]
                 },"personal": {

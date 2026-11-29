@@ -142,10 +142,20 @@ test("laboratorios: los cinco fijos siempre; agregar, corregir y anular uno pers
   await tarjeta.getByRole("textbox", { name: "Laboratorio" }).fill("Troponina I");
   await tarjeta.getByRole("textbox", { name: "Valor" }).fill("< 0.01");
   await tarjeta.getByLabel("Unidad", { exact: true }).fill("ng/mL");
+  // Fecha obligatoria (hoy por omisión); la hora es opcional y va plegada.
+  await expect(tarjeta.getByLabel("Fecha de la toma")).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(tarjeta.getByLabel("Hora", { exact: true })).toHaveCount(0);
+  await tarjeta.getByRole("button", { name: "Agregar hora" }).click();
+  await tarjeta.getByLabel("Hora", { exact: true }).fill("00:00");
   await tarjeta.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(tarjeta).toBeHidden();
   const fila = labs.getByRole("button", { name: /^Troponina I: < 0\.01 ng\/mL/ });
   await expect(fila).toBeVisible();
+  // Se guardó la hora real dada (00:00 de Mérida, UTC−6).
+  const toma = (
+    await bd().from("laboratorios_personalizados").select("tomado_en").eq("estancia_id", estanciaId)
+  ).data![0].tomado_en;
+  expect(new Date(toma).toISOString()).toMatch(/T06:00:00\.000Z$/);
 
   // Corregir el valor.
   await fila.click();

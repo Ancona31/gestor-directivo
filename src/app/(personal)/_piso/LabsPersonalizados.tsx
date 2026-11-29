@@ -4,7 +4,10 @@ import { useCallback, useEffect, useState, useTransition } from "react";
 import { Boton, Campo, Esqueleto, FilaLista, Lista, Modal } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
+  fechaMerida,
   filtrarSugerencias,
+  horaMerida,
+  instanteDeToma,
   problemaLaboratorio,
   textoCorto,
   type LabPersonalizado,
@@ -19,14 +22,9 @@ import {
 import { usePiso } from "./contexto";
 import { fechaCorta, hora } from "./piezas";
 
-const ZONA = "America/Merida";
 /** AAAA-MM-DD de hoy en Mérida. */
 function hoyMerida(): string {
-  return new Date().toLocaleDateString("en-CA", { timeZone: ZONA });
-}
-/** Fecha elegida → instante de toma: hoy = ahora; otro día = 08:00 de Mérida (UTC−6). */
-function tomadoEn(fecha: string): string {
-  return fecha === hoyMerida() ? new Date().toISOString() : `${fecha}T08:00:00-06:00`;
+  return fechaMerida();
 }
 
 /**
@@ -128,6 +126,9 @@ function EditarLab({
   const [valor, setValor] = useState("");
   const [unidad, setUnidad] = useState("");
   const [fecha, setFecha] = useState(hoyMerida);
+  // Hora opcional: plegada hasta que alguien la pide; vacía = la regla de siempre.
+  const [hora, setHora] = useState("");
+  const [conHora, setConHora] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [anulando, setAnulando] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -142,9 +143,10 @@ function EditarLab({
       setNombre(lab?.nombre ?? "");
       setValor(lab?.valor ?? "");
       setUnidad(lab?.unidad ?? "");
-      setFecha(
-        lab ? new Date(lab.tomado_en).toLocaleDateString("en-CA", { timeZone: ZONA }) : hoyMerida(),
-      );
+      setFecha(lab ? fechaMerida(new Date(lab.tomado_en)) : hoyMerida());
+      // Al corregir se muestra la hora que ya tenía; uno nuevo empieza sin hora.
+      setHora(lab ? horaMerida(new Date(lab.tomado_en)) : "");
+      setConHora(!!lab);
       setError(null);
       setAnulando(false);
       setMotivo("");
@@ -165,9 +167,11 @@ function EditarLab({
       valor,
       unidad: textoCorto(unidad),
       tomadoEn:
-        lab && fecha === new Date(lab.tomado_en).toLocaleDateString("en-CA", { timeZone: ZONA })
+        lab &&
+        fecha === fechaMerida(new Date(lab.tomado_en)) &&
+        (!conHora || hora === horaMerida(new Date(lab.tomado_en)))
           ? lab.tomado_en
-          : tomadoEn(fecha),
+          : instanteDeToma(fecha, conHora ? hora : null).toISOString(),
     };
     const problema = problemaLaboratorio(
       { ...datos, tomadoEn: new Date(datos.tomadoEn) },
@@ -335,14 +339,35 @@ function EditarLab({
               ))}
             </datalist>
           </div>
-          <Campo
-            etiqueta="Fecha de la toma"
-            type="date"
-            value={fecha}
-            max={hoyMerida()}
-            onChange={(e) => setFecha(e.target.value)}
-            error={error ?? undefined}
-          />
+          <div className={conHora ? "grid grid-cols-[1fr_7.5rem] gap-2" : undefined}>
+            <Campo
+              etiqueta="Fecha de la toma"
+              type="date"
+              required
+              value={fecha}
+              max={hoyMerida()}
+              onChange={(e) => setFecha(e.target.value || hoyMerida())}
+              error={error ?? undefined}
+            />
+            {conHora ? (
+              <Campo
+                etiqueta="Hora"
+                type="time"
+                value={hora}
+                onChange={(e) => setHora(e.target.value)}
+                autoFocus={!lab}
+              />
+            ) : null}
+          </div>
+          {conHora ? null : (
+            <button
+              type="button"
+              onClick={() => setConHora(true)}
+              className="boton-resorte -mt-2 min-h-8 self-start py-1 text-pie text-acento"
+            >
+              Agregar hora
+            </button>
+          )}
           {/* Enter guarda (envío implícito); el botón visible es el de abajo. */}
           <button type="submit" hidden tabIndex={-1} aria-hidden="true" />
         </form>

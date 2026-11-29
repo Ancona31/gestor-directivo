@@ -123,14 +123,31 @@ test("el jefe asigna un pendiente libre desde la tabla; al equipo le llega nuevo
   await expect(otros).toContainText("1 nuevo");
   await expect(otros).toContainText("1 del jefe");
 
-  // Al abrir la ficha lo ve marcado y queda visto.
+  // Al abrir la ficha lo ve marcado y queda visto PARA ÉL (lote 4: "nuevo" es por persona).
   const ficha = await abrirFicha(celular, "Paciente Prueba R2 Uno");
   const fila = ficha.getByRole("button", {
     name: "Resolver: Solicitar interconsulta a Hematología",
   });
   await expect(fila).toContainText("Nuevo");
   await expect(fila).toContainText("Del jefe");
-  await expect.poll(async () => (await leer())[0].visto_en).not.toBeNull();
+  const vistos = async () =>
+    (
+      await bd()
+        .from("pendientes_vistos")
+        .select("personal_id")
+        .eq("pendiente_id", (await leer())[0].id)
+    ).data ?? [];
+  await expect.poll(async () => (await vistos()).length).toBe(1);
+  expect((await leer())[0].visto_en).toBeNull();
+
+  // El jefe lo creó: para él nunca fue nuevo.
+  const fichaJefe = await abrirFicha(page, "Paciente Prueba R2 Uno");
+  const filaJefe = fichaJefe.getByRole("button", {
+    name: "Resolver: Solicitar interconsulta a Hematología",
+  });
+  await expect(filaJefe).toBeVisible();
+  await expect(filaJefe).not.toContainText("Nuevo");
+  expect(await vistos(), "el jefe no registra visto de lo suyo").toHaveLength(1);
 
   // Y agrega uno propio con texto libre: dos toques más escribir.
   await ficha.getByRole("button", { name: "Agregar pendiente" }).click();
@@ -143,7 +160,7 @@ test("el jefe asigna un pendiente libre desde la tabla; al equipo le llega nuevo
   await ctx.close();
 });
 
-test("ocupación: el que espera cama cuenta y se ve la sobreocupación, sin rojo", async ({
+test("ocupación: el que espera cama cuenta y se ve la sobreocupación en naranja, sin rojo", async ({
   browser,
 }) => {
   const { j } = await servicio(["Paciente Prueba R2 Uno", "Paciente Prueba R2 Dos"]);
@@ -156,6 +173,7 @@ test("ocupación: el que espera cama cuenta y se ve la sobreocupación, sin rojo
   const sobre = page.getByText("Sobreocupación +100 %");
   await expect(sobre).toBeVisible();
   expect(await sobre.evaluate((el) => el.className)).not.toMatch(/rojo/);
+  expect(await sobre.evaluate((el) => el.className)).toMatch(/naranja/);
   await ctx.close();
 });
 

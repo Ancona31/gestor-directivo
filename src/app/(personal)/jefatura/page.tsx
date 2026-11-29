@@ -130,9 +130,16 @@ async function Inicio() {
                 : undefined
             }
             valor={
-              ocupacion?.camas_censables
-                ? `${ocupacion.estancias_activas} de ${ocupacion.camas_censables} · ${ocupacion.porcentaje} %`
-                : "Sin camas"
+              ocupacion?.camas_censables ? (
+                <span
+                  data-aviso={(ocupacion.porcentaje ?? 0) > 100 ? "sobreocupacion" : undefined}
+                  className={(ocupacion.porcentaje ?? 0) > 100 ? "font-semibold text-naranja-texto" : undefined}
+                >
+                  {`${ocupacion.estancias_activas} de ${ocupacion.camas_censables} · ${ocupacion.porcentaje} %`}
+                </span>
+              ) : (
+                "Sin camas"
+              )
             }
           />
           {ausentes.map((p) => (
