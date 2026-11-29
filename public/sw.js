@@ -3,7 +3,9 @@
  * - Hace instalable la PWA.
  * - Si una navegación falla por falta de red, muestra /sin-conexion.html.
  * PROHIBIDO por decisión del proyecto: cachear respuestas de la API, páginas con
- * datos o cualquier dato de pacientes. Lo único guardado es la página estática
+ * datos o cualquier dato de pacientes, incluidos los archivos de Storage (fotos de
+ * cartillas, hojas de consumo, PDFs: van por URL firmada de corta vida y este service
+ * worker no los toca, ni los de otro origen). Lo único guardado es la página estática
  * de "sin conexión" (sin datos). No hay captura sin conexión.
  */
 const CACHE = "gestor-sin-conexion-v1";

@@ -13,6 +13,8 @@
     "bd:reiniciar": "scripts/bd-local.sh reiniciar",
     "bd:probar": "scripts/bd-local.sh probar",
     "bd:todo": "scripts/bd-local.sh todo",
+    "bd:semilla": "scripts/bd-semilla.sh",
+    "supabase:semilla": "scripts/bd-semilla.sh supabase",
     "supabase:local": "scripts/supabase-local.sh arrancar",
     "supabase:probar": "scripts/supabase-local.sh probar",
     "supabase:parar": "scripts/supabase-local.sh parar",

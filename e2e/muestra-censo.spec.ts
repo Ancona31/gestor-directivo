@@ -35,6 +35,30 @@ test.describe("censo de escritorio", () => {
     await page.locator('tr[data-clave="p07"] td').nth(5).click();
     await expect(page.getByRole("complementary", { name: "Paciente Prueba 07" })).toBeVisible();
   });
+
+  test("al desplazar a los lados solo la cama queda fija", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.goto("/muestra/censo");
+    const region = page.getByRole("region", { name: "Pacientes del censo (datos ficticios)" });
+    const fila = page.locator('tr[data-clave="p02"]');
+    const cama = fila.locator('td[data-columna="cama"]');
+    const nombre = fila.locator('td[data-columna="nombre"]');
+    await expect(cama).toBeVisible();
+    // La cama es la primera columna.
+    expect(await fila.locator("td").first().getAttribute("data-columna")).toBe("cama");
+
+    const caja = (await region.boundingBox())!;
+    await region.evaluate((el) => {
+      el.scrollLeft = 600;
+    });
+    await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(300);
+
+    const bCama = (await cama.boundingBox())!;
+    expect(Math.abs(bCama.x - caja.x)).toBeLessThanOrEqual(1);
+    const bNombre = (await nombre.boundingBox())!;
+    // El nombre ya pasó por debajo (o a la izquierda) de la cama.
+    expect(bNombre.x + bNombre.width).toBeLessThanOrEqual(bCama.x + bCama.width + 1);
+  });
 });
 
 test.describe("censo en el teléfono", () => {

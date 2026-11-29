@@ -33,22 +33,22 @@ insert into public.configuracion_servicio (servicio_id, unidad_id) values
 do $$
 declare c public.configuracion_servicio;
 begin
-  select * into c from public.configuracion_servicio;
+  select * into c from public.configuracion_servicio where servicio_id = '00000000-0000-0000-0000-0000000000b1';
   assert (c.umbrales ->> 'hb_minima_cirugia')::numeric = 10;
   assert (c.umbrales ->> 'reloj_cadera_rojo_h')::numeric = 48;
   assert (c.quirofano ->> 'tiempo_muerto_min')::int = 45;
   assert (c.banderas ->> 'proyecciones')::boolean = false, 'proyecciones apagadas de fábrica';
-  assert (select count(*) from public.configuracion_historial) = 1, 'versión inicial en historial';
+  assert (select count(*) from public.configuracion_historial where servicio_id = '00000000-0000-0000-0000-0000000000b1') = 1, 'versión inicial en historial';
 
   update public.configuracion_servicio
-     set umbrales = jsonb_set(umbrales, '{hb_minima_cirugia}', '9');
-  select * into c from public.configuracion_servicio;
+     set umbrales = jsonb_set(umbrales, '{hb_minima_cirugia}', '9') where servicio_id = '00000000-0000-0000-0000-0000000000b1';
+  select * into c from public.configuracion_servicio where servicio_id = '00000000-0000-0000-0000-0000000000b1';
   assert c.version = 2, 'la versión sube sola';
-  assert (select count(*) from public.configuracion_historial) = 2;
-  assert (select count(*) from public.configuracion_historial where vigente_hasta is null) = 1,
+  assert (select count(*) from public.configuracion_historial where servicio_id = '00000000-0000-0000-0000-0000000000b1') = 2;
+  assert (select count(*) from public.configuracion_historial where servicio_id = '00000000-0000-0000-0000-0000000000b1' and vigente_hasta is null) = 1,
     'solo una versión vigente';
   assert (select (contenido -> 'umbrales' ->> 'hb_minima_cirugia')::numeric
-            from public.configuracion_historial where version = 1) = 10,
+            from public.configuracion_historial where servicio_id = '00000000-0000-0000-0000-0000000000b1' and version = 1) = 10,
     'el historial conserva el valor anterior';
 end $$;
 

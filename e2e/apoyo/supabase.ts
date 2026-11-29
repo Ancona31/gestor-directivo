@@ -249,6 +249,56 @@ export async function revocarSesion(sesionId: string) {
   );
 }
 
+/** Cliente sin sesión con la clave pública (lo que tendría cualquiera en internet). */
+export function clienteAnonimo() {
+  return createClient<Database>(url!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+/**
+ * Dispositivo de un servicio sin pasar por el navegador: sesión anónima de Auth canjeada por
+ * un enlace (como hace /e/[token]) y, si se da, el nombre declarado. Devuelve el cliente con
+ * esa sesión (clave pública + token del usuario: la RLS y Storage la tratan como al celular).
+ */
+export async function dispositivoDe(servicioId: string, nombre?: string) {
+  const cliente = clienteAnonimo();
+  const { data, error } = await cliente.auth.signInAnonymously();
+  if (error || !data.user) throw new Error(`signInAnonymously: ${error?.message ?? "sin usuario"}`);
+  const token = await crearEnlaceSinRevocar(servicioId);
+  sinError(
+    await base()
+      .schema("app")
+      .rpc("canjear_enlace", { token, usuario: data.user.id, navegador: "E2E", ip: null }),
+    "canjear_enlace",
+  );
+  if (nombre) {
+    const { data: persona, error: errorPersona } = await base()
+      .from("personal")
+      .select("id")
+      .eq("servicio_id", servicioId)
+      .eq("nombre_completo", nombre)
+      .single();
+    if (errorPersona || !persona) throw new Error(`No existe ${nombre} en el servicio`);
+    sinError(
+      await cliente.schema("app").rpc("declarar_personal", { personal: persona.id }),
+      "declarar_personal",
+    );
+  }
+  return cliente;
+}
+
+// Un enlace por servicio para todos sus dispositivos de la prueba (regenerarlo revocaría a los
+// que ya canjearon).
+const enlaces = new Map<string, string>();
+async function crearEnlaceSinRevocar(servicioId: string): Promise<string> {
+  const previo = enlaces.get(servicioId);
+  if (previo) return previo;
+  const token = await crearEnlace(servicioId);
+  enlaces.set(servicioId, token);
+  return token;
+}
+
 /** Token con la forma correcta (43 caracteres base64url) que no existe en la base. */
 export function tokenFalso(): string {
   return randomBytes(32).toString("base64url");

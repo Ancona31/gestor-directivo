@@ -23,7 +23,11 @@ export interface ColumnaDatos<T> {
   /** Texto que se copia de esta celda. */
   texto?: (fila: T) => string;
   alinear?: "inicio" | "centro" | "fin";
-  /** Fija a la izquierda al desplazar a los lados (deben ir al principio). Nunca se oculta. */
+  /**
+   * Fija a la izquierda al desplazar a los lados (deben ir al principio del
+   * arreglo). Se dibujan antes de la casilla de selección, pegadas al borde
+   * izquierdo; la casilla y el resto se desplazan. Nunca se oculta.
+   */
   fija?: boolean;
   /** Botón de copiar dentro de la celda (nombre, NSS). */
   copiable?: boolean;
@@ -127,21 +131,23 @@ export function TablaDatos<T>({
   const cuerpo = useRef<HTMLTableSectionElement>(null);
 
   const visibles = useMemo(
-    () => columnas.filter((c) => c.fija || !ocultas.includes(c.clave)),
+    () => columnas.filter((c) => c.fija || c.ocultable === false || !ocultas.includes(c.clave)),
     [columnas, ocultas],
   );
-  // Posición izquierda de cada columna fija (después de la casilla).
-  const izquierdas = useMemo(() => {
+  // Las fijas (prefijo del arreglo) van antes de la casilla, desde el borde izquierdo.
+  const { fijas, libres, izquierdas } = useMemo(() => {
     const m = new Map<string, number>();
-    let x = ANCHO_CASILLA;
+    let x = 0;
+    let n = 0;
     for (const c of visibles) {
       if (!c.fija) break;
       m.set(c.clave, x);
       x += c.ancho;
+      n++;
     }
-    return m;
+    return { fijas: visibles.slice(0, n), libres: visibles.slice(n), izquierdas: m };
   }, [visibles]);
-  const ultimaFija = [...izquierdas.keys()].pop();
+  const ultimaFija = fijas.at(-1)?.clave;
 
   const ordenadas = useMemo(() => {
     if (!orden) return filas;
@@ -255,6 +261,95 @@ export function TablaDatos<T>({
     izquierdas.has(c.clave)
       ? { left: izquierdas.get(c.clave), position: "sticky" as const }
       : undefined;
+  const alineacion = (c: ColumnaDatos<T>) =>
+    c.alinear === "fin" ? "text-right" : c.alinear === "centro" ? "text-center" : "text-left";
+
+  function encabezado(c: ColumnaDatos<T>) {
+    const ordenable = !!c.valor;
+    const actual = orden?.clave === c.clave ? orden.direccion : null;
+    return (
+      <th
+        key={c.clave}
+        scope="col"
+        aria-sort={actual === "asc" ? "ascending" : actual === "desc" ? "descending" : undefined}
+        style={estiloFija(c)}
+        className={clases(
+          "encabezado-vidrio top-0 border-b border-separador px-2.5 text-leyenda font-semibold whitespace-nowrap text-texto-secundario",
+          izquierdas.has(c.clave) ? "z-30" : "z-20",
+          c.clave === ultimaFija && "sombra-columna-fija",
+          alineacion(c),
+        )}
+      >
+        {ordenable ? (
+          <button
+            type="button"
+            onClick={() => setOrden(siguienteOrden(orden, c.clave))}
+            className={clases(
+              "inline-flex items-center gap-1 rounded-[5px] py-0.5 hover:text-texto",
+              c.alinear === "fin" && "flex-row-reverse",
+              actual && "text-texto",
+            )}
+          >
+            {c.titulo}
+            <Icono
+              nombre={
+                actual === "desc"
+                  ? "chevron-abajo"
+                  : actual === "asc"
+                    ? "chevron-arriba"
+                    : "ordenar"
+              }
+              tamano={11}
+              grosor={2.4}
+              className={actual ? "" : "opacity-40"}
+            />
+          </button>
+        ) : (
+          c.titulo
+        )}
+      </th>
+    );
+  }
+
+  function celda(c: ColumnaDatos<T>, f: T) {
+    const contenido = c.celda ? c.celda(f) : textoValor(c.valor?.(f));
+    const copia = c.copiable ? (c.texto?.(f) ?? textoValor(c.valor?.(f))) : "";
+    return (
+      <td
+        key={c.clave}
+        data-columna={c.clave}
+        style={estiloFija(c)}
+        className={clases(
+          "border-b border-separador px-2.5 whitespace-nowrap select-text",
+          altoFila,
+          izquierdas.has(c.clave) && "z-10",
+          c.clave === ultimaFija && "sombra-columna-fija",
+          alineacion(c),
+          c.numerica && "tabular-nums",
+          c.secundaria && "text-texto-secundario",
+        )}
+      >
+        {c.copiable ? (
+          <span className="flex items-center gap-1.5">
+            <span className="min-w-0 truncate">{contenido}</span>
+            <button
+              type="button"
+              aria-label={`Copiar ${c.titulo.toLowerCase()}: ${copia}`}
+              title={`Copiar ${c.titulo.toLowerCase()}`}
+              onClick={async () => {
+                if (await copiarTexto(copia)) alCopiar?.(`Copiado: ${copia}`);
+              }}
+              className="boton-copiar relative inline-flex size-5 shrink-0 items-center justify-center rounded-[5px] text-texto-secundario after:absolute after:-inset-2 after:content-[''] hover:bg-relleno hover:text-acento focus-visible:opacity-100"
+            >
+              <Icono nombre="copiar" tamano={12} grosor={2.2} />
+            </button>
+          </span>
+        ) : (
+          contenido
+        )}
+      </td>
+    );
+  }
 
   return (
     <div
@@ -270,19 +365,19 @@ export function TablaDatos<T>({
       >
         <caption className="sr-only">{titulo}</caption>
         <colgroup>
+          {fijas.map((c) => (
+            <col key={c.clave} style={{ width: c.ancho }} />
+          ))}
           <col style={{ width: ANCHO_CASILLA }} />
-          {visibles.map((c) => (
+          {libres.map((c) => (
             <col key={c.clave} style={{ width: c.ancho }} />
           ))}
           <col style={{ width: ANCHO_ACCION }} />
         </colgroup>
         <thead>
           <tr className="h-8">
-            <th
-              scope="col"
-              style={{ left: 0, position: "sticky" }}
-              className="encabezado-vidrio top-0 z-30 border-b border-separador pl-3"
-            >
+            {fijas.map(encabezado)}
+            <th scope="col" className="encabezado-vidrio top-0 z-20 border-b border-separador pl-3">
               <input
                 type="checkbox"
                 aria-label={todas ? "Quitar la selección" : "Seleccionar todas las filas"}
@@ -294,58 +389,7 @@ export function TablaDatos<T>({
                 className="casilla-densa"
               />
             </th>
-            {visibles.map((c) => {
-              const ordenable = !!c.valor;
-              const actual = orden?.clave === c.clave ? orden.direccion : null;
-              return (
-                <th
-                  key={c.clave}
-                  scope="col"
-                  aria-sort={
-                    actual === "asc" ? "ascending" : actual === "desc" ? "descending" : undefined
-                  }
-                  style={estiloFija(c)}
-                  className={clases(
-                    "encabezado-vidrio top-0 border-b border-separador px-2.5 text-leyenda font-semibold whitespace-nowrap text-texto-secundario",
-                    izquierdas.has(c.clave) ? "z-30" : "z-20",
-                    c.clave === ultimaFija && "sombra-columna-fija",
-                    c.alinear === "fin"
-                      ? "text-right"
-                      : c.alinear === "centro"
-                        ? "text-center"
-                        : "text-left",
-                  )}
-                >
-                  {ordenable ? (
-                    <button
-                      type="button"
-                      onClick={() => setOrden(siguienteOrden(orden, c.clave))}
-                      className={clases(
-                        "inline-flex items-center gap-1 rounded-[5px] py-0.5 hover:text-texto",
-                        c.alinear === "fin" && "flex-row-reverse",
-                        actual && "text-texto",
-                      )}
-                    >
-                      {c.titulo}
-                      <Icono
-                        nombre={
-                          actual === "desc"
-                            ? "chevron-abajo"
-                            : actual === "asc"
-                              ? "chevron-arriba"
-                              : "ordenar"
-                        }
-                        tamano={11}
-                        grosor={2.4}
-                        className={actual ? "" : "opacity-40"}
-                      />
-                    </button>
-                  ) : (
-                    c.titulo
-                  )}
-                </th>
-              );
-            })}
+            {libres.map(encabezado)}
             <th scope="col" className="encabezado-vidrio top-0 z-20 border-b border-separador">
               <span className="sr-only">Copiar</span>
             </th>
@@ -375,10 +419,8 @@ export function TablaDatos<T>({
                   onClick={(e) => alClicFila(e, f, clave)}
                   className="fila-datos group outline-none"
                 >
-                  <td
-                    style={{ left: 0, position: "sticky" }}
-                    className={clases("z-10 border-b border-separador pl-3", altoFila)}
-                  >
+                  {fijas.map((c) => celda(c, f))}
+                  <td className={clases("border-b border-separador pl-3", altoFila)}>
                     <input
                       type="checkbox"
                       aria-label={`Seleccionar ${etiquetaFila?.(f) ?? "fila"}`}
@@ -391,48 +433,7 @@ export function TablaDatos<T>({
                       className="casilla-densa"
                     />
                   </td>
-                  {visibles.map((c) => {
-                    const contenido = c.celda ? c.celda(f) : textoValor(c.valor?.(f));
-                    const copia = c.copiable ? (c.texto?.(f) ?? textoValor(c.valor?.(f))) : "";
-                    return (
-                      <td
-                        key={c.clave}
-                        style={estiloFija(c)}
-                        className={clases(
-                          "border-b border-separador px-2.5 whitespace-nowrap select-text",
-                          altoFila,
-                          izquierdas.has(c.clave) && "z-10",
-                          c.clave === ultimaFija && "sombra-columna-fija",
-                          c.alinear === "fin"
-                            ? "text-right"
-                            : c.alinear === "centro"
-                              ? "text-center"
-                              : "text-left",
-                          c.numerica && "tabular-nums",
-                          c.secundaria && "text-texto-secundario",
-                        )}
-                      >
-                        {c.copiable ? (
-                          <span className="flex items-center gap-1.5">
-                            <span className="min-w-0 truncate">{contenido}</span>
-                            <button
-                              type="button"
-                              aria-label={`Copiar ${c.titulo.toLowerCase()}: ${copia}`}
-                              title={`Copiar ${c.titulo.toLowerCase()}`}
-                              onClick={async () => {
-                                if (await copiarTexto(copia)) alCopiar?.(`Copiado: ${copia}`);
-                              }}
-                              className="boton-copiar relative inline-flex size-5 shrink-0 items-center justify-center rounded-[5px] text-texto-secundario after:absolute after:-inset-2 after:content-[''] hover:bg-relleno hover:text-acento focus-visible:opacity-100"
-                            >
-                              <Icono nombre="copiar" tamano={12} grosor={2.2} />
-                            </button>
-                          </span>
-                        ) : (
-                          contenido
-                        )}
-                      </td>
-                    );
-                  })}
+                  {libres.map((c) => celda(c, f))}
                   <td className={clases("border-b border-separador pr-1.5 text-right", altoFila)}>
                     <button
                       type="button"
