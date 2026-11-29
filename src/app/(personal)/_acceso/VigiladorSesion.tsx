@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Alerta, Boton } from "@/componentes/ui";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
@@ -29,7 +29,6 @@ const LATIDO_MS = 30_000;
  */
 export function VigiladorSesion() {
   const ruta = usePathname();
-  const router = useRouter();
   const [estado, setEstado] = useState<Estado | null>(null);
   const [terminando, iniciar] = useTransition();
   const ultimoToque = useRef(0);
@@ -62,7 +61,8 @@ export function VigiladorSesion() {
     };
     const reloj = window.setInterval(() => {
       if (Date.now() - ultimoToque.current > limite) {
-        router.replace(`${RUTA_DESBLOQUEAR}?siguiente=${encodeURIComponent(ruta)}`);
+        // Navegación completa: descarta lo que el navegador guardaba de las pantallas.
+        window.location.replace(`${RUTA_DESBLOQUEAR}?siguiente=${encodeURIComponent(ruta)}`);
       }
     }, 10_000);
     window.addEventListener("pointerdown", alTocar, { passive: true });
@@ -72,7 +72,7 @@ export function VigiladorSesion() {
       window.removeEventListener("pointerdown", alTocar);
       window.removeEventListener("keydown", alTocar);
     };
-  }, [estado, ruta, router]);
+  }, [estado, ruta]);
 
   const alertaDispositivo = aviso ? (
     <Alerta
@@ -117,7 +117,8 @@ export function VigiladorSesion() {
         onClick={() =>
           iniciar(async () => {
             await bloquearAhora();
-            router.replace(RUTA_DESBLOQUEAR);
+            // Navegación completa: quien sigue no hereda nada de la pantalla ni del nombre elegido.
+            window.location.replace(RUTA_DESBLOQUEAR);
           })
         }
       >

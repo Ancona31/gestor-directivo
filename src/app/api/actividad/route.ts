@@ -11,19 +11,29 @@ import { estadoDispositivo } from "@/lib/datos/sesion";
 async function responder() {
   const cliente = await clienteServidor();
   const estado = await estadoDispositivo(cliente).catch(() => null);
-  // Avisos "se registró un dispositivo nuevo con tu enlace" de OTROS dispositivos suyos.
+  // Avisos "se registró un dispositivo nuevo con tu enlace": solo de OTROS dispositivos suyos
+  // que siguen abiertos y que entraron DESPUÉS que este (al nuevo no se le avisa de los viejos).
   let avisos: { id: string; sesionId: string | null; creado: string }[] = [];
   if (estado?.nombreFijo && estado.estado === "vigente") {
-    const { data: claims } = await cliente.auth.getClaims();
-    const { data } = await cliente
-      .from("notificaciones")
-      .select("id, recurso_id, creado_en")
-      .eq("tipo", "dispositivo_nuevo")
-      .is("leida_en", null)
-      .order("creado_en", { ascending: false })
-      .limit(3);
-    avisos = (data ?? [])
-      .filter((n) => n.recurso_id !== claims?.claims?.sub)
+    const [notificaciones, dispositivos] = await Promise.all([
+      cliente
+        .from("notificaciones")
+        .select("id, recurso_id, creado_en")
+        .eq("tipo", "dispositivo_nuevo")
+        .is("leida_en", null)
+        .order("creado_en", { ascending: false })
+        .limit(3),
+      cliente.schema("app").rpc("mis_dispositivos"),
+    ]);
+    const mios = dispositivos.data ?? [];
+    const este = mios.find((d) => d.es_este);
+    const posteriores = new Set(
+      mios
+        .filter((d) => !d.es_este && este && d.creado_en > este.creado_en)
+        .map((d) => d.sesion_id),
+    );
+    avisos = (notificaciones.data ?? [])
+      .filter((n) => n.recurso_id !== null && posteriores.has(n.recurso_id))
       .map((n) => ({ id: n.id, sesionId: n.recurso_id, creado: n.creado_en }));
   }
   return NextResponse.json(

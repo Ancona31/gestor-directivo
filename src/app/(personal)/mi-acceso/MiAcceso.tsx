@@ -140,7 +140,7 @@ export function MiAcceso({
             onClick={() =>
               iniciar(async () => {
                 await bloquearAhora();
-                router.replace("/desbloquear");
+                window.location.replace("/desbloquear");
               })
             }
           />

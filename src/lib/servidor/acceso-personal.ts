@@ -14,7 +14,8 @@ const MENSAJES: Record<Exclude<ResultadoPin, "ok">, string> = {
   incorrecto: "PIN incorrecto.",
   bloqueado:
     "Demasiados intentos: ese nombre quedó bloqueado 10 minutos en este equipo. Tu jefe puede desbloquearlo.",
-  sin_pin: "Aún no tienes PIN. Créalo desde tu teléfono, en “Mi PIN”, y vuelve a intentarlo.",
+  sin_pin:
+    "Aún no tienes PIN. Créalo en tu teléfono: Mi acceso › Crear mi PIN. Después vuelve a intentarlo.",
   error: "No se pudo comprobar. Vuelve a intentarlo.",
 };
 
