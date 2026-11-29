@@ -86,6 +86,85 @@ export async function sembrarServicio(): Promise<Servicio> {
   return { servicioId, residente, medico };
 }
 
+export interface Jefatura {
+  servicioId: string;
+  correo: string;
+  contrasena: string;
+  jefe: string;
+  medicos: string[];
+  residente: string;
+}
+
+/**
+ * Servicio con configuración, un jefe con cuenta (correo y contraseña de prueba), tres médicos
+ * de base en el rol y un residente. Todo ficticio.
+ */
+export async function sembrarJefatura(): Promise<Jefatura> {
+  const bd = base();
+  const unidadId = randomUUID();
+  const servicioId = randomUUID();
+  const sufijo = randomBytes(3).toString("hex");
+  const correo = `jefe-${sufijo}@ejemplo.test`;
+  const contrasena = `Prueba-${randomBytes(6).toString("hex")}`;
+  sinError(
+    await bd.from("unidades").insert({ id: unidadId, nombre: `Hospital E2E ${sufijo}` }),
+    "unidad",
+  );
+  sinError(
+    await bd.from("servicios").insert({
+      id: servicioId,
+      unidad_id: unidadId,
+      nombre: `Ortopedia E2E ${sufijo}`,
+      clave: "ortopedia",
+    }),
+    "servicio",
+  );
+  sinError(
+    await bd
+      .from("configuracion_servicio")
+      .insert({ servicio_id: servicioId, unidad_id: unidadId }),
+    "configuración",
+  );
+  const { data: cuenta, error } = await bd.auth.admin.createUser({
+    email: correo,
+    password: contrasena,
+    email_confirm: true,
+  });
+  if (error || !cuenta.user) throw new Error(`cuenta del jefe: ${error?.message}`);
+  const jefe = `Jefe E2E ${sufijo}`;
+  const medicos = ["Uno", "Dos", "Tres"].map((n) => `Dr. Prueba ${n} ${sufijo}`);
+  const residente = `Residente E2E ${sufijo}`;
+  sinError(
+    await bd.from("personal").insert([
+      {
+        unidad_id: unidadId,
+        servicio_id: servicioId,
+        tipo: "jefe",
+        nombre_completo: jefe,
+        auth_user_id: cuenta.user.id,
+      },
+      ...medicos.map((nombre, i) => ({
+        unidad_id: unidadId,
+        servicio_id: servicioId,
+        tipo: "medico_base" as const,
+        nombre_completo: nombre,
+        matricula: String(10_000_000 + Math.floor(Math.random() * 89_999_999)),
+        orden_rol: i + 1,
+        turno: "matutino" as const,
+      })),
+      {
+        unidad_id: unidadId,
+        servicio_id: servicioId,
+        tipo: "residente",
+        nombre_completo: residente,
+        grado: "R2",
+      },
+    ]),
+    "personal",
+  );
+  return { servicioId, correo, contrasena, jefe, medicos, residente };
+}
+
 type Ambito = Database["public"]["Enums"]["ambito_acceso"];
 
 /** Crea (o regenera, revocando el anterior) el enlace de un ámbito (por omisión, personal). */

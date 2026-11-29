@@ -3,6 +3,8 @@ import {
   cabecerasDeDispositivo,
   CABECERAS_SIN_RASTRO,
   destinoTrasCanje,
+  destinoTrasEntrar,
+  esRutaJefatura,
   esRutaPersonal,
   ipDeCabeceras,
   tokenConFormaValida,
@@ -33,6 +35,27 @@ describe("esRutaPersonal", () => {
     expect(esRutaPersonal("/")).toBe(false);
     expect(esRutaPersonal("/sin-acceso")).toBe(false);
     expect(esRutaPersonal("/e/abc")).toBe(false);
+  });
+});
+
+describe("esRutaJefatura", () => {
+  it("protege /jefatura y sus subrutas sin confundir prefijos", () => {
+    expect(esRutaJefatura("/jefatura")).toBe(true);
+    expect(esRutaJefatura("/jefatura/plantilla/alta")).toBe(true);
+    expect(esRutaJefatura("/jefaturas")).toBe(false);
+    expect(esRutaJefatura("/entrar")).toBe(false);
+    expect(esRutaPersonal("/jefatura")).toBe(false);
+  });
+});
+
+describe("destinoTrasEntrar", () => {
+  it("solo regresa a pantallas de la jefatura", () => {
+    expect(destinoTrasEntrar("/jefatura/plantilla")).toBe("/jefatura/plantilla");
+    expect(destinoTrasEntrar("/jefatura/rol?x=1")).toBe("/jefatura/rol?x=1");
+    expect(destinoTrasEntrar(null)).toBe("/jefatura");
+    expect(destinoTrasEntrar("/inicio")).toBe("/jefatura");
+    expect(destinoTrasEntrar("https://otro.ejemplo/jefatura")).toBe("/jefatura");
+    expect(destinoTrasEntrar("//otro.ejemplo/jefatura")).toBe("/jefatura");
   });
 });
 
