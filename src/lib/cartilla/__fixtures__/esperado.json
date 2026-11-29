@@ -1,0 +1,200 @@
+[
+  {
+    "archivo": "cartilla-p1-limpia.jpg",
+    "variante": "limpia",
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
+    "archivo": "cartilla-p1-sello.jpg",
+    "variante": "sello",
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
+    "archivo": "cartilla-p1-girada.jpg",
+    "variante": "girada",
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
+    "archivo": "cartilla-p1-sombra.jpg",
+    "variante": "sombra",
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
+    "archivo": "cartilla-p1-borrosa.jpg",
+    "variante": "borrosa",
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
+    "archivo": "cartilla-p1-contraluz.jpg",
+    "variante": "contraluz",
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
+    "archivo": "cartilla-p2-limpia.jpg",
+    "variante": "limpia",
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
+    "archivo": "cartilla-p2-sello.jpg",
+    "variante": "sello",
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
+    "archivo": "cartilla-p2-girada.jpg",
+    "variante": "girada",
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
+    "archivo": "cartilla-p2-sombra.jpg",
+    "variante": "sombra",
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
+    "archivo": "cartilla-p2-borrosa.jpg",
+    "variante": "borrosa",
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
+    "archivo": "cartilla-p2-contraluz.jpg",
+    "variante": "contraluz",
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
+    "archivo": "cartilla-p3-limpia.jpg",
+    "variante": "limpia",
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  },
+  {
+    "archivo": "cartilla-p3-sello.jpg",
+    "variante": "sello",
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  },
+  {
+    "archivo": "cartilla-p3-girada.jpg",
+    "variante": "girada",
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  },
+  {
+    "archivo": "cartilla-p3-sombra.jpg",
+    "variante": "sombra",
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  },
+  {
+    "archivo": "cartilla-p3-borrosa.jpg",
+    "variante": "borrosa",
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  },
+  {
+    "archivo": "cartilla-p3-contraluz.jpg",
+    "variante": "contraluz",
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  }
+]
