@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Response } from "@playwright/test";
 import {
   crearEnlace,
+  crearEnlacePersona,
   haySupabase,
   ipDePrueba,
   motivoSinSupabase,
@@ -12,7 +13,8 @@ import {
   ultimaBitacoraDeSesion,
 } from "./apoyo/supabase";
 
-// Canje del enlace secreto contra el Supabase local (AUDITORIA §5.2, F0-06).
+// Canje del enlace secreto contra el Supabase local (AUDITORIA §5.2, F0-06). Desde 0050 el
+// enlace del personal es por persona: el dispositivo queda ligado a ella, sin elegir nombre.
 test.skip(!haySupabase, motivoSinSupabase);
 
 // Cada prueba usa una IP propia: el freno de intentos es por IP y no deben estorbarse.
@@ -28,9 +30,9 @@ function esperarCanje(page: Page): Promise<Response> {
   return page.waitForResponse((r) => new URL(r.url()).pathname.startsWith("/e/"));
 }
 
-test("canjear el enlace, elegir nombre y ver el saludo", async ({ page }) => {
+test("el enlace de una persona entra directo con su nombre, sin elegirlo", async ({ page }) => {
   const { servicioId, residente } = await sembrarServicio();
-  const token = await crearEnlace(servicioId);
+  const token = await crearEnlacePersona(servicioId, residente);
 
   const canje = esperarCanje(page);
   await page.goto(`/e/${token}`);
@@ -40,46 +42,32 @@ test("canjear el enlace, elegir nombre y ver el saludo", async ({ page }) => {
   expect(respuesta.status()).toBe(303);
   expect(respuesta.headers()["referrer-policy"]).toBe("no-referrer");
   expect(respuesta.headers()["cache-control"]).toContain("no-store");
-  await expect(page).toHaveURL(/\/elige-nombre$/);
+  await expect(page).toHaveURL(/\/inicio$/);
   expect(page.url()).not.toContain(token);
   expect(await page.evaluate(() => document.referrer)).not.toContain(token);
-
-  // La sesión quedó registrada sin nombre todavía.
-  let sesiones = await sesionesDe(servicioId);
-  expect(sesiones).toHaveLength(1);
-  expect(sesiones[0].personal_declarado_id).toBeNull();
-  expect(sesiones[0].ip).toMatch(/^2001:db8:/);
-
-  // Un toque sobre el nombre lo guarda y lleva al inicio.
-  await page.getByText(residente, { exact: true }).click();
-  await expect(page).toHaveURL(/\/inicio$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  // Su dispositivo no ofrece cambiar de nombre.
+  await expect(page.getByText("No soy yo")).toHaveCount(0);
 
-  // La elección vive en la sesión de dispositivo (no solo en el navegador) y se recuerda.
-  sesiones = await sesionesDe(servicioId);
+  // La sesión nace con su persona; la bitácora lleva el navegador real del dispositivo.
+  const sesiones = await sesionesDe(servicioId);
+  expect(sesiones).toHaveLength(1);
   expect(sesiones[0].personal_declarado_id).not.toBeNull();
-
-  // La bitácora de esa declaración lleva el navegador real del dispositivo, reenviado por el
-  // servidor de Next en x-dispositivo-navegador (no el "node" del servidor).
+  expect(sesiones[0].ip).toMatch(/^2001:db8:/);
   const bitacora = ultimaBitacoraDeSesion(sesiones[0].id);
-  expect(bitacora).toMatchObject({
-    operacion: "U",
-    navegador: await page.evaluate(() => navigator.userAgent),
-    contexto_origen: "cabeceras_app",
-  });
-  expect(bitacora?.campos).toContain("personal_declarado_id");
-  expect(bitacora?.ip).toMatch(/^2001:db8:/);
+  expect(bitacora).toMatchObject({ operacion: "I" });
 
+  // "Elige tu nombre" ya no existe para él: regresa a su inicio.
+  await page.goto("/elige-nombre");
+  await expect(page).toHaveURL(/\/inicio$/);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
-  await page.goto("/elige-nombre");
-  await expect(page.getByRole("radio", { name: residente })).toBeChecked();
 });
 
 test("token inexistente y token revocado dan el mismo error genérico", async ({ page }) => {
-  const { servicioId } = await sembrarServicio();
-  const revocado = await crearEnlace(servicioId);
-  await crearEnlace(servicioId); // regenerar revoca el anterior
+  const { servicioId, residente } = await sembrarServicio();
+  const revocado = await crearEnlacePersona(servicioId, residente);
+  await crearEnlacePersona(servicioId, residente); // regenerar revoca el anterior
 
   const vistas: { status: number; location: string | undefined; texto: string }[] = [];
   for (const token of [tokenFalso(), revocado, "corto"]) {
@@ -106,8 +94,7 @@ test("token inexistente y token revocado dan el mismo error genérico", async ({
 
 test("revocar la sesión desde la base deja fuera en la siguiente navegación", async ({ page }) => {
   const { servicioId, medico } = await sembrarServicio();
-  await page.goto(`/e/${await crearEnlace(servicioId)}`);
-  await page.getByText(medico, { exact: true }).click();
+  await page.goto(`/e/${await crearEnlacePersona(servicioId, medico)}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${medico}`);
 
   const [sesion] = await sesionesDe(servicioId);
@@ -116,28 +103,67 @@ test("revocar la sesión desde la base deja fuera en la siguiente navegación", 
   await page.goto("/inicio");
   await expect(page).toHaveURL(/\/sin-acceso$/);
   await expect(page.getByText(SIN_ACCESO)).toBeVisible();
-  // Y no vuelve a entrar con las mismas cookies.
   await page.goto("/elige-nombre");
   await expect(page).toHaveURL(/\/sin-acceso$/);
 });
 
-test("volver a abrir el enlace en el mismo dispositivo conserva el nombre", async ({ page }) => {
+test("volver a abrir el enlace en el mismo dispositivo reemplaza la sesión", async ({ page }) => {
   const { servicioId, residente } = await sembrarServicio();
-  const token = await crearEnlace(servicioId);
+  const token = await crearEnlacePersona(servicioId, residente);
   await page.goto(`/e/${token}`);
-  await page.getByText(residente, { exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
 
   await page.goto(`/e/${token}`);
   await expect(page).toHaveURL(/\/inicio$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
 
-  // La sesión anterior queda revocada; la nueva hereda el nombre.
   const sesiones = await sesionesDe(servicioId);
   expect(sesiones).toHaveLength(2);
   expect(sesiones[0].revocada_en).not.toBeNull();
   expect(sesiones[1].revocada_en).toBeNull();
   expect(sesiones[1].personal_declarado_id).toBe(sesiones[0].personal_declarado_id);
+});
+
+test("regenerar el enlace de una persona saca solo sus dispositivos", async ({ page, browser }) => {
+  const { servicioId, residente, medico } = await sembrarServicio();
+  await page.goto(`/e/${await crearEnlacePersona(servicioId, residente)}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+
+  const otro = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() } });
+  const celular = await otro.newPage();
+  await celular.goto(`/e/${await crearEnlacePersona(servicioId, medico)}`);
+  await expect(celular.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${medico}`);
+
+  const nuevo = await crearEnlacePersona(servicioId, residente);
+  await page.goto("/inicio");
+  await expect(page).toHaveURL(/\/sin-acceso$/);
+  await celular.goto("/inicio");
+  await expect(celular.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${medico}`);
+
+  // Con el enlace nuevo vuelve a entrar.
+  await page.goto(`/e/${nuevo}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await otro.close();
+});
+
+test("el dispositivo compartido de quirófano sigue eligiendo nombre", async ({ page }) => {
+  const { servicioId, residente } = await sembrarServicio();
+  await page.goto(`/e/${await crearEnlace(servicioId, "quirofano")}`);
+  await expect(page).toHaveURL(/\/elige-nombre$/);
+  await page.getByText(residente, { exact: true }).click();
+  await expect(page).toHaveURL(/\/inicio$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await expect(page.getByRole("link", { name: "No soy yo" })).toBeVisible();
+
+  // La elección vive en la sesión y la bitácora lleva el navegador real del dispositivo.
+  const sesiones = await sesionesDe(servicioId);
+  const bitacora = ultimaBitacoraDeSesion(sesiones[0].id);
+  expect(bitacora).toMatchObject({
+    operacion: "U",
+    navegador: await page.evaluate(() => navigator.userAgent),
+    contexto_origen: "cabeceras_app",
+  });
+  expect(bitacora?.campos).toContain("personal_declarado_id");
 });
 
 for (const ambito of ["kiosko", "pantalla"] as const) {
@@ -158,10 +184,10 @@ for (const ambito of ["kiosko", "pantalla"] as const) {
 }
 
 test("un dispositivo personal no se queda en el marcador de kiosko", async ({ page }) => {
-  const { servicioId } = await sembrarServicio();
-  await page.goto(`/e/${await crearEnlace(servicioId)}`);
+  const { servicioId, residente } = await sembrarServicio();
+  await page.goto(`/e/${await crearEnlacePersona(servicioId, residente)}`);
   await page.goto("/dispositivo");
-  await expect(page).toHaveURL(/\/elige-nombre$/);
+  await expect(page).toHaveURL(/\/inicio$/);
 });
 
 test("la sesión sobrevive a que el token venza (refresco real)", async ({ page, context }) => {
@@ -169,8 +195,7 @@ test("la sesión sobrevive a que el token venza (refresco real)", async ({ page,
   // pasar el vencimiento real y luego se navega: el proxy debe refrescar con el refresh token.
   test.setTimeout(200_000);
   const { servicioId, residente } = await sembrarServicio();
-  await page.goto(`/e/${await crearEnlace(servicioId)}`);
-  await page.getByText(residente, { exact: true }).click();
+  await page.goto(`/e/${await crearEnlacePersona(servicioId, residente)}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
 
   const antes = sesionDeCookies(await context.cookies());
@@ -193,10 +218,6 @@ test("la sesión sobrevive a que el token venza (refresco real)", async ({ page,
   const sesiones = await sesionesDe(servicioId);
   expect(sesiones).toHaveLength(1);
   expect(sesiones[0].revocada_en).toBeNull();
-
-  // Y la siguiente navegación sigue dentro con el token nuevo.
-  await page.goto("/elige-nombre");
-  await expect(page.getByRole("radio", { name: residente })).toBeChecked();
 });
 
 test("sin sesión, las páginas personales no revelan nada", async ({ page }) => {
@@ -208,8 +229,8 @@ test("sin sesión, las páginas personales no revelan nada", async ({ page }) =>
 });
 
 test("el freno de intentos corta incluso con un token válido", async ({ request }) => {
-  const { servicioId } = await sembrarServicio();
-  const valido = await crearEnlace(servicioId);
+  const { servicioId, residente } = await sembrarServicio();
+  const valido = await crearEnlacePersona(servicioId, residente);
   const ip = ipDePrueba();
   const pedir = (token: string) =>
     request.get(`/e/${token}`, { maxRedirects: 0, headers: { "x-forwarded-for": ip } });
@@ -225,5 +246,5 @@ test("el freno de intentos corta incluso con un token válido", async ({ request
     maxRedirects: 0,
     headers: { "x-forwarded-for": ipDePrueba() },
   });
-  expect(otra.headers()["location"]).toMatch(/\/elige-nombre$/);
+  expect(otra.headers()["location"]).toMatch(/\/inicio$/);
 });

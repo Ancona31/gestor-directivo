@@ -9,6 +9,13 @@
 #   c) canje concurrente con regeneración del enlace (en los dos órdenes): ninguna sesión
 #      vigente queda colgando de un enlace revocado.
 #   d) dos regeneraciones simultáneas del mismo ámbito: ambas terminan y queda un solo enlace vigente.
+#   Enlace por persona (0050):
+#   f) canje del enlace de una persona mientras se regenera (en los dos órdenes): ninguna sesión
+#      vigente cuelga de un enlace revocado; la sesión que sobrevive es de esa persona.
+#   g) canje del enlace de una persona mientras se le da de baja: ninguna sesión vigente de una
+#      persona inactiva.
+#   h) dos regeneraciones simultáneas del enlace de la misma persona: ambas terminan y queda uno.
+#   i) regenerar o dar de baja a una persona no toca los dispositivos de otra.
 #   e) dos jefes se desactivan mutuamente a la vez: el servicio nunca queda sin jefe activo.
 set -euo pipefail
 
@@ -27,7 +34,8 @@ bien() { echo "  ✓ $*"; }
 
 uuid() { q -c "select gen_random_uuid()"; }
 UNIDAD="$(uuid)"; SERVICIO="$(uuid)"; J1="$(uuid)"; J2="$(uuid)"; P1="$(uuid)"; P2="$(uuid)"
-D=(); for _ in 1 2 3 4; do D+=("$(uuid)"); done
+R1="$(uuid)"; R2="$(uuid)"; R3="$(uuid)"
+D=(); for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do D+=("$(uuid)"); done
 CORRIDA="${SERVICIO:0:8}"
 
 limpiar() {
@@ -38,7 +46,7 @@ delete from privado.enlaces_acceso where servicio_id = '$SERVICIO';
 delete from public.personal where servicio_id = '$SERVICIO';
 delete from public.servicios where id = '$SERVICIO';
 delete from public.unidades where id = '$UNIDAD';
-delete from auth.users where id in ('$J1', '$J2', '${D[0]}', '${D[1]}', '${D[2]}', '${D[3]}');
+delete from auth.users where id in ('$J1', '$J2', $(printf "'%s'," "${D[@]}" | sed 's/,$//'));
 delete from privado.limites_intentos where clave like 'conc:$CORRIDA%';
 -- Bitácora: solo la cadena propia del servicio (la global de unidades se deja íntegra).
 delete from auditoria.cambios where cadena_id = '$SERVICIO';
@@ -51,11 +59,15 @@ trap limpiar EXIT
 q <<SQL >/dev/null
 insert into public.unidades (id, nombre) values ('$UNIDAD', 'Hospital concurrencia');
 insert into public.servicios (id, unidad_id, nombre, clave) values ('$SERVICIO', '$UNIDAD', 'Servicio concurrencia', 'conc-$CORRIDA');
-insert into auth.users (id, is_anonymous) values ('$J1', false), ('$J2', false),
-  ('${D[0]}', true), ('${D[1]}', true), ('${D[2]}', true), ('${D[3]}', true);
+insert into auth.users (id, is_anonymous) values ('$J1', false), ('$J2', false);
+insert into auth.users (id, is_anonymous) select unnest(array[$(printf "'%s'," "${D[@]}" | sed 's/,$//')]::uuid[]), true;
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
   ('$P1', '$UNIDAD', '$SERVICIO', 'jefe', 'Jefe Uno', '$J1'),
   ('$P2', '$UNIDAD', '$SERVICIO', 'jefe', 'Jefe Dos', '$J2');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
+  ('$R1', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Uno', 'R1'),
+  ('$R2', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Dos', 'R2'),
+  ('$R3', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Tres', 'R3');
 SQL
 
 # Barrera: una conexión toma un candado exclusivo; las demás esperan el compartido y arrancan juntas.
@@ -142,6 +154,105 @@ exitos=$(cat "$TMP"/regen_*.out | grep -c '^t$' || true)
 vigentes=$(q -c "select count(*) from privado.enlaces_acceso where servicio_id = '$SERVICIO' and ambito = 'quirofano' and revocado_en is null")
 [[ "$exitos" == 2 ]] && bien "ambas regeneraciones terminan" || { falla "regeneraciones exitosas: $exitos"; cat "$TMP"/regen_*.out; }
 [[ "$vigentes" == 1 ]] && bien "un solo enlace vigente" || falla "enlaces vigentes: $vigentes"
+
+echo "f) canje del enlace de una persona mientras se regenera"
+# El jefe crea el enlace con su sesión (app.fn_crear_enlace_persona); el canje es del servidor.
+enlace_de() { # $1 = persona; imprime el token
+  q -c "set role authenticated" -c "select set_config('request.jwt.claim.sub', '$J1', false) is null" \
+    -c "select app.fn_crear_enlace_persona('$1')" | tail -n 1
+}
+como_jefe() { cat <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub', '$J1', false) is null;
+SQL
+}
+sin_persona_correcta() {
+  q -c "select count(*) from public.sesiones_dispositivo s join privado.enlaces_acceso e on e.id = s.enlace_id
+         where s.servicio_id = '$SERVICIO' and s.revocada_en is null and e.personal_id is not null
+           and (s.personal_declarado_id is distinct from e.personal_id or not s.nombre_fijo)"
+}
+T1="$(enlace_de "$R1")"
+q_tolerante > "$TMP/f1_canje.out" <<SQL &
+begin;
+select (app.canjear_enlace('$T1', '${D[4]}', 'concurrencia', null)).id;
+select pg_sleep(1.5);
+commit;
+SQL
+sleep 0.5
+T1B="$(enlace_de "$R1")"
+wait
+[[ "$(sesiones_colgadas)" == 0 ]] && bien "f1: sin sesiones colgando de un enlace revocado" || falla "f1: sesiones colgadas"
+q_tolerante > "$TMP/f2_regenera.out" <<SQL &
+$(como_jefe)
+begin;
+select app.fn_crear_enlace_persona('$R1') is not null;
+select pg_sleep(1.5);
+commit;
+SQL
+sleep 0.5
+q_tolerante -c "select (app.canjear_enlace('$T1B', '${D[5]}', 'concurrencia', null)).id" > "$TMP/f2_canje.out"
+wait
+[[ "$(sesiones_colgadas)" == 0 ]] && bien "f2: sin sesiones colgando de un enlace revocado" || falla "f2: sesiones colgadas"
+grep -q 'Enlace no válido' "$TMP/f2_canje.out" && bien "f2: el canje tardío recibe el error genérico" || falla "f2: el canje tardío entró: $(cat "$TMP/f2_canje.out")"
+[[ "$(sin_persona_correcta)" == 0 ]] && bien "toda sesión de enlace personal es de su persona y con nombre fijo" || falla "sesiones con persona equivocada"
+
+echo "g) canje del enlace de una persona mientras se le da de baja"
+T2="$(enlace_de "$R2")"
+q_tolerante > "$TMP/g1_baja.out" <<SQL &
+$(como_jefe)
+begin;
+update public.personal set activo = false where id = '$R2';
+select pg_sleep(1.5);
+commit;
+SQL
+sleep 0.5
+q_tolerante -c "select (app.canjear_enlace('$T2', '${D[6]}', 'concurrencia', null)).id" > "$TMP/g1_canje.out"
+wait
+vivas=$(q -c "select count(*) from public.sesiones_dispositivo where personal_declarado_id = '$R2' and revocada_en is null")
+[[ "$vivas" == 0 ]] && bien "g1: ninguna sesión vigente de la persona dada de baja" || falla "g1: $vivas sesión(es) vigente(s) de una persona inactiva"
+q -c "update public.personal set activo = true where id = '$R2'" >/dev/null
+T2="$(enlace_de "$R2")"
+q_tolerante > "$TMP/g2_canje.out" <<SQL &
+begin;
+select (app.canjear_enlace('$T2', '${D[7]}', 'concurrencia', null)).id;
+select pg_sleep(1.5);
+commit;
+SQL
+sleep 0.5
+q_tolerante > "$TMP/g2_baja.out" <<SQL
+$(como_jefe)
+update public.personal set activo = false where id = '$R2';
+SQL
+wait
+vivas=$(q -c "select count(*) from public.sesiones_dispositivo where personal_declarado_id = '$R2' and revocada_en is null")
+[[ "$vivas" == 0 ]] && bien "g2: la baja tardía cierra la sesión recién canjeada" || falla "g2: $vivas sesión(es) vigente(s) de una persona inactiva"
+[[ "$(sesiones_colgadas)" == 0 ]] && bien "g: sin sesiones colgando de un enlace revocado" || falla "g: sesiones colgadas"
+
+echo "h) dos regeneraciones simultáneas del enlace de la misma persona"
+abrir_barrera_en 0.5; sleep 0.2
+for n in 1 2; do
+  { esperar_barrera; como_jefe; echo "select app.fn_crear_enlace_persona('$R3') is not null;"; } \
+    | q_tolerante > "$TMP/h_$n.out" &
+done
+wait
+exitos=$(cat "$TMP"/h_*.out | grep -c '^t$' || true)
+vigentes=$(q -c "select count(*) from privado.enlaces_acceso where personal_id = '$R3' and revocado_en is null")
+[[ "$exitos" == 2 ]] && bien "ambas regeneraciones terminan" || { falla "regeneraciones exitosas: $exitos"; cat "$TMP"/h_*.out; }
+[[ "$vigentes" == 1 ]] && bien "un solo enlace vigente de la persona" || falla "enlaces vigentes de la persona: $vigentes"
+
+echo "i) regenerar o dar de baja a una persona no toca a otra"
+q -c "update public.personal set activo = true where id = '$R2'" >/dev/null
+TA="$(enlace_de "$R2")"; TB="$(enlace_de "$R3")"
+q -c "select (app.canjear_enlace('$TA', '${D[8]}', 'concurrencia', null)).id" >/dev/null
+q -c "select (app.canjear_enlace('$TB', '${D[9]}', 'concurrencia', null)).id" >/dev/null
+abrir_barrera_en 0.5; sleep 0.2
+{ esperar_barrera; como_jefe; echo "select app.fn_crear_enlace_persona('$R2') is not null;"; } | q_tolerante > "$TMP/i1.out" &
+{ esperar_barrera; echo "select (app.canjear_enlace('$TB', '${D[10]}', 'concurrencia', null)).id;"; } | q_tolerante > "$TMP/i2.out" &
+wait
+otra=$(q -c "select count(*) from public.sesiones_dispositivo where personal_declarado_id = '$R3' and revocada_en is null")
+[[ "$otra" == 2 ]] && bien "los dos dispositivos de la otra persona siguen dentro" || falla "dispositivos vigentes de la otra persona: $otra"
+cerrada=$(q -c "select count(*) from public.sesiones_dispositivo where id = '${D[8]}' and revocada_en is not null")
+[[ "$cerrada" == 1 ]] && bien "el dispositivo del enlace regenerado quedó fuera" || falla "el dispositivo del enlace regenerado sigue dentro"
 
 echo "e) dos jefes se desactivan mutuamente a la vez"
 q_tolerante > "$TMP/e1.out" <<SQL &

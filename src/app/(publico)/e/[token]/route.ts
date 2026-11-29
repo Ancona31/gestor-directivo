@@ -82,8 +82,10 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
 
     let personalDeclarado = sesion.personal_declarado_id;
     if (anterior) {
-      // Mismo servicio y mismo tipo de uso: conserva el nombre elegido para no pedirlo otra vez.
+      // Dispositivo compartido del mismo servicio: conserva el nombre elegido para no pedirlo
+      // otra vez. Un enlace personal ya trae su persona (0050) y no se toca.
       if (
+        !personalDeclarado &&
         anterior.personal_declarado_id &&
         anterior.servicio_id === sesion.servicio_id &&
         ambitoConNombre(sesion.ambito)

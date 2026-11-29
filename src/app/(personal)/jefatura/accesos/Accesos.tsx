@@ -1,21 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import {
-  Alerta,
-  Aviso,
-  Boton,
-  EstadoVacio,
-  FilaLista,
-  Lista,
-  Menu,
-  Modal,
-  Notificacion,
-  Pantalla,
-  copiarTexto,
-} from "@/componentes/ui";
+import { useState } from "react";
+import { Alerta, EstadoVacio, FilaLista, Lista, Menu, Pantalla } from "@/componentes/ui";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
-import { generarEnlacePersonal } from "@/lib/servidor/jefatura";
 import { revocarDispositivo } from "../acciones";
 import type { Dispositivo } from "../datos";
 import { useCambios } from "../_componentes/useCambios";
@@ -63,54 +50,30 @@ const AMBITOS: Record<string, string> = {
 };
 
 /**
- * Enlace del servicio y dispositivos con acceso. El enlace se muestra una sola vez al crearlo
- * (la base guarda su huella); crear uno nuevo saca a todos los que entraron con el anterior.
+ * Dispositivos con acceso al servicio. Los enlaces son por persona (0050) y se administran en
+ * la ficha de cada una; aquí se ve quién está dentro y se cierra un dispositivo suelto.
  */
 export function Accesos({ dispositivos }: { dispositivos: Dispositivo[] }) {
-  const [confirmarEnlace, setConfirmarEnlace] = useState(false);
-  const [enlace, setEnlace] = useState<string | null>(null);
-  const [errorEnlace, setErrorEnlace] = useState<string | null>(null);
   const [revocar, setRevocar] = useState<Dispositivo | null>(null);
-  const [copiado, setCopiado] = useState(false);
-  const [creando, iniciar] = useTransition();
   const { guardar, avisos } = useCambios();
-  const personales = dispositivos.filter(
-    (d) => d.ambito === "personal" || d.ambito === "quirofano",
-  );
-
-  function crearEnlace() {
-    setConfirmarEnlace(false);
-    setErrorEnlace(null);
-    iniciar(async () => {
-      const r = await generarEnlacePersonal();
-      if ("enlace" in r) setEnlace(r.enlace);
-      else setErrorEnlace(r.error);
-    });
-  }
-
   return (
     <Pantalla
-      titulo="Accesos"
-      subtitulo="Enlace del servicio y dispositivos"
+      titulo="Dispositivos"
+      subtitulo="Quién tiene acceso en este momento"
       volver={{ href: "/jefatura", etiqueta: "Jefatura" }}
     >
       <div className="flex flex-col gap-8 pb-8">
         {avisos}
-        {errorEnlace ? (
-          <Aviso tono="error" titulo="No se creó el enlace" anunciar="urgente">
-            {errorEnlace}
-          </Aviso>
-        ) : null}
 
         <Lista
-          titulo="Enlace del personal"
-          pie="Residentes y médicos lo abren en su celular, eligen su nombre y entran. Compártelo solo con el personal del servicio."
+          titulo="Enlaces"
+          pie="Cada persona tiene su propio enlace: se crea, se copia y se regenera en su ficha de la plantilla."
         >
           <FilaLista
-            accion
-            titulo={creando ? "Creando enlace…" : "Crear enlace nuevo…"}
-            deshabilitada={creando}
-            onClick={() => (personales.length ? setConfirmarEnlace(true) : crearEnlace())}
+            href="/jefatura/plantilla"
+            icono="persona"
+            colorIcono="verde"
+            titulo="Ir a la plantilla"
           />
         </Lista>
 
@@ -158,19 +121,6 @@ export function Accesos({ dispositivos }: { dispositivos: Dispositivo[] }) {
       </div>
 
       <Alerta
-        abierto={confirmarEnlace}
-        alCerrar={() => setConfirmarEnlace(false)}
-        icono="escudo"
-        tonoIcono="naranja"
-        titulo="¿Crear un enlace nuevo?"
-        mensaje={`El enlace anterior deja de servir y ${personales.length} dispositivo${personales.length === 1 ? "" : "s"} tendrá${personales.length === 1 ? "" : "n"} que abrir el nuevo.`}
-        acciones={[
-          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setConfirmarEnlace(false) },
-          { etiqueta: "Crear enlace", estilo: "destructiva", alElegir: crearEnlace },
-        ]}
-      />
-
-      <Alerta
         abierto={revocar !== null}
         alCerrar={() => setRevocar(null)}
         icono="telefono"
@@ -193,46 +143,6 @@ export function Accesos({ dispositivos }: { dispositivos: Dispositivo[] }) {
             },
           },
         ]}
-      />
-
-      <Modal
-        abierto={enlace !== null}
-        alCerrar={() => setEnlace(null)}
-        titulo="Enlace nuevo"
-        descripcion="Cópialo ahora: por seguridad no se vuelve a mostrar."
-        tamano="chico"
-        acciones={
-          <>
-            <Boton
-              tamano="grande"
-              icono="copiar"
-              onClick={async () => {
-                if (enlace && (await copiarTexto(enlace))) setCopiado(true);
-              }}
-            >
-              Copiar enlace
-            </Boton>
-            <Boton variante="gris" tamano="grande" onClick={() => setEnlace(null)}>
-              Listo
-            </Boton>
-          </>
-        }
-      >
-        <p
-          data-enlace
-          className="esquina-continua rounded-grupo bg-relleno px-4 py-3 text-subencabezado break-all text-texto select-all"
-        >
-          {enlace}
-        </p>
-      </Modal>
-
-      <Notificacion
-        visible={copiado}
-        alCerrar={() => setCopiado(false)}
-        titulo="Enlace copiado"
-        icono="copiar"
-        tono="verde"
-        duracion={2600}
       />
     </Pantalla>
   );

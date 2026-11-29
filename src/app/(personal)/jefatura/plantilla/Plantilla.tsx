@@ -39,12 +39,16 @@ import {
   anularAusencia,
   cambiarActivo,
   cerrarDispositivosDe,
+  crearEnlacePersona,
   editarPersona,
   guardarDias,
   registrarAusencia,
+  revocarEnlacePersona,
   type CampoPersona,
 } from "../acciones";
+import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import type { AusenciaFicha, PersonaFicha } from "../datos";
+import { EnlaceNuevo } from "../_componentes/EnlaceNuevo";
 import { Pregunta, type DefinicionPregunta } from "../_componentes/Pregunta";
 import { useCambios } from "../_componentes/useCambios";
 
@@ -171,7 +175,10 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
   const [activa, setActiva] = useState<string | null>(() => parametros.get("persona"));
   const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
   const [edicion, setEdicion] = useState<EdicionAbierta | null>(null);
-  const [confirmar, setConfirmar] = useState<"baja" | "dispositivos" | null>(null);
+  const [confirmar, setConfirmar] = useState<
+    "baja" | "dispositivos" | "regenerar" | "revocar" | null
+  >(null);
+  const [enlaceNuevo, setEnlaceNuevo] = useState<{ url: string; nombre: string } | null>(null);
   const [copiado, setCopiado] = useState<string | null>(null);
   const [arribaInspector, setArribaInspector] = useState(68);
   const { guardar, ocupado, avisos, error } = useCambios();
@@ -290,6 +297,31 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
     guardar(
       () => cerrarDispositivosDe(p.id),
       (n) => ({ mensaje: `Se cerraron ${n} dispositivo${n === 1 ? "" : "s"} de ${p.nombre}.` }),
+      () => setConfirmar(null),
+    );
+  }
+
+  function crearEnlace(p: PersonaFicha) {
+    guardar(
+      () => crearEnlacePersona(p.id),
+      (r) => {
+        setEnlaceNuevo({ url: r.enlace, nombre: p.nombre });
+        return {
+          mensaje: p.enlace
+            ? `Enlace de ${p.nombre} regenerado: el anterior ya no sirve.`
+            : `Enlace de ${p.nombre} creado.`,
+        };
+      },
+      () => setConfirmar(null),
+    );
+  }
+
+  function revocarEnlace(p: PersonaFicha) {
+    guardar(
+      () => revocarEnlacePersona(p.id),
+      (n) => ({
+        mensaje: `Enlace de ${p.nombre} revocado${n ? `; se cerraron ${n} dispositivo${n === 1 ? "" : "s"}` : ""}.`,
+      }),
       () => setConfirmar(null),
     );
   }
@@ -415,12 +447,47 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
 
         <Lista
           titulo="Acceso"
-          pie="Dispositivos donde eligió su nombre desde el enlace del servicio."
+          pie={
+            p.activo
+              ? "Su enlace es solo suyo: quien lo abre entra con su nombre. Regenerarlo o revocarlo no afecta a nadie más."
+              : "Al darla de baja se revocó su enlace y se cerraron sus dispositivos."
+          }
         >
+          {p.activo ? (
+            p.enlace ? (
+              <>
+                <FilaLista
+                  icono="escudo"
+                  colorIcono="gris"
+                  titulo="Enlace personal"
+                  detalle={`Creado el ${fechaHoraMerida(new Date(p.enlace.desde))}`}
+                  valor={`${p.enlace.dispositivos} disp.`}
+                />
+                <FilaLista
+                  accion
+                  titulo="Regenerar enlace…"
+                  onClick={() => setConfirmar("regenerar")}
+                />
+                <FilaLista
+                  accion
+                  destructiva
+                  titulo="Revocar enlace…"
+                  onClick={() => setConfirmar("revocar")}
+                />
+              </>
+            ) : (
+              <FilaLista
+                accion
+                titulo={ocupado ? "Creando enlace…" : "Crear enlace"}
+                deshabilitada={ocupado}
+                onClick={() => crearEnlace(p)}
+              />
+            )
+          ) : null}
           <FilaLista
             icono="telefono"
             colorIcono="gris"
-            titulo="Dispositivos"
+            titulo="Dispositivos con su nombre"
             valor={String(p.dispositivos)}
           />
           {p.dispositivos > 0 ? (
@@ -669,7 +736,7 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
         icono="telefono"
         tonoIcono="rojo"
         titulo={`¿Cerrar los dispositivos de ${elegida?.nombre ?? ""}?`}
-        mensaje="Tendrá que abrir otra vez el enlace del servicio para entrar. Esto no se puede deshacer."
+        mensaje="Su enlace sigue sirviendo: tendrá que abrirlo otra vez para entrar."
         acciones={[
           { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setConfirmar(null) },
           {
@@ -678,6 +745,42 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
             alElegir: () => elegida && cerrarDispositivos(elegida),
           },
         ]}
+      />
+
+      <Alerta
+        abierto={confirmar === "regenerar" && elegida !== null}
+        alCerrar={() => setConfirmar(null)}
+        icono="escudo"
+        tonoIcono="naranja"
+        titulo={`¿Regenerar el enlace de ${elegida?.nombre ?? ""}?`}
+        mensaje="El enlace anterior deja de servir y sus dispositivos quedan fuera. Nadie más se ve afectado."
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setConfirmar(null) },
+          { etiqueta: "Regenerar", alElegir: () => elegida && crearEnlace(elegida) },
+        ]}
+      />
+
+      <Alerta
+        abierto={confirmar === "revocar" && elegida !== null}
+        alCerrar={() => setConfirmar(null)}
+        icono="escudo"
+        tonoIcono="rojo"
+        titulo={`¿Revocar el enlace de ${elegida?.nombre ?? ""}?`}
+        mensaje="Deja de servir y sus dispositivos quedan fuera hasta que le crees otro."
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setConfirmar(null) },
+          {
+            etiqueta: "Revocar",
+            estilo: "destructiva",
+            alElegir: () => elegida && revocarEnlace(elegida),
+          },
+        ]}
+      />
+
+      <EnlaceNuevo
+        enlace={enlaceNuevo?.url ?? null}
+        nombre={enlaceNuevo?.nombre ?? ""}
+        alCerrar={() => setEnlaceNuevo(null)}
       />
 
       <Notificacion
