@@ -261,7 +261,7 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'lab_especial')$q$, pg_temp.k('posqx'))) like '22023:%';
 end $$;
 
--- ── 3. Semáforo con TSH; impedimentos en amarillo ──────────────────────────────
+-- ── 3. Semáforo con TSH ────────────────────────────────────────────────────────
 do $$
 begin
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_hb => 12, p_tp_seg => 12, p_plaquetas => 200000);
@@ -282,9 +282,6 @@ begin
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tsh => 1.5, p_hb => 9.5);
   assert (app.semaforo_prequirurgico(pg_temp.est('urg')) ->> 'color') = 'amarillo' and pg_temp.claves('urg') = array['hb_baja'];
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_hb => 12);
-  perform app.fn_marcar_impedimentos(pg_temp.k('urg'), array['tce_sin_resolver']);
-  assert (app.semaforo_prequirurgico(pg_temp.est('urg')) ->> 'color') = 'amarillo', 'TCE: amarillo (no rojo)';
-  perform app.fn_marcar_impedimentos(pg_temp.k('urg'), '{}');
   -- Condicionada cuenta como hecha
   perform app.fn_capturar_valoracion(pg_temp.k('urg'), 'vpa', 'condicionada', p_nota => 'Con monitoreo invasivo');
   assert (pg_temp.est('urg')).estado = 'listo_para_programar';
@@ -425,7 +422,7 @@ begin
             from jsonb_array_elements(h -> 'pendientes_por_tipo') x where x ->> 'grupo' = 'laboratorios');
   assert jsonb_array_length(h #> '{salidas,por_egresar}') >= 1, 'otro: ya puede irse';
   assert (select array_agg(x ->> 'clave' order by o) from jsonb_array_elements(g -> 'secciones') with ordinality s (x, o))
-       = array['ingresos', 'posoperados', 'altas', 'prealtas', 'detenidos'], 'orden fijo';
+       = array['ingresos', 'posoperados', 'altas', 'prealtas', 'detenidos', 'laboratorios'], 'orden fijo';
   assert (select bool_or(p ->> 'manejo_inicial' = 'Férula posterior')
             from jsonb_array_elements(g #> '{secciones,0,pacientes}') p), 'presentación del ingreso';
 end $$;

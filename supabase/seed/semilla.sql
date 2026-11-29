@@ -128,7 +128,7 @@ insert into semilla_pacientes values
   ( 6, '9900000006', '3F1959PE', 67, 'urgencias', null, '304-B', 4, '16:30', 'S42.2', '{hipertension}', '{sulfas}', null, null, 'programado', null, null, null, 12.0, '{radiografia,tac}'),
   ( 7, '9900000007', '1M1974OR', 52, 'urgencias', null, '305-A', 9, '10:10', 'T84.6', '{diabetes}', null, null, null, 'en_evolucion', 'Infección de herida quirúrgica; antibiótico intravenoso', null, null, 8.7, '{radiografia}'),
   ( 8, '9900000008', '1M1952ES', 74, 'otro_servicio', 'Medicina Interna, cama MI-12', null, 5, '13:00', 'S32.4', '{cardiopatia,hipertension}', null, null, null, 'en_evolucion', 'A cargo de Medicina Interna; manejo conservador', null, null, 10.6, '{radiografia,tac}'),
-  ( 9, '9900000009', '1M2003OR', 23, 'urgencias', null, '306-A', 0, '01:45', 'S72.3', '{}', null, null, 'Politraumatizado; TCE en vigilancia', 'recien_ingresado', null, null, null, 7.9, '{radiografia,tac}'),
+  ( 9, '9900000009', '1M2003OR', 23, 'urgencias', null, '306-A', 0, '01:45', 'S72.3', '{}', null, null, 'Traumatismo craneoencefálico', 'recien_ingresado', null, null, null, 7.9, '{radiografia,tac}'),
   (10, '9900000010', '2F1957OR', 69, 'urgencias', null, '306-B', 6, '08:15', 'S72.1', '{hipertension,cardiopatia}', null, 'Enoxaparina', 'Tromboembolia pulmonar en manejo', 'en_evolucion', 'Tromboembolia pulmonar posquirúrgica', null, null, 9.6, '{radiografia,tac}'),
   (11, '9900000011', '2F1985OR', 41, 'urgencias', null, '307-A', 2, '12:30', 'S82.6', '{}', null, null, null, 'prealta', null, null, null, 11.2, '{radiografia}'),
   (12, '9900000012', '1M1963PE', 63, 'urgencias', null, '307-B', 3, '17:50', 'S52.5', '{diabetes}', null, null, null, 'prealta', null, null, null, 12.9, '{radiografia}'),
@@ -312,7 +312,7 @@ do $$ begin perform pg_temp.semilla_ingresar(s) from semilla_pacientes s where s
 -- Antes de fijar los estados: estas funciones recalculan "recién ingresado / listo para
 -- programar" con el semáforo, y abajo se fijan los estados del escenario. Idempotente: claves
 -- fijas en laboratorios y valoraciones, pendientes que ya existen abiertos, y salidas, "a cargo"
--- e impedimentos solo si faltan (cada UPDATE sube la versión de la estancia, aunque no cambie).
+-- solo si faltan (cada UPDATE sube la versión de la estancia, aunque no cambie).
 -- Los internados que no son "recién ingresado" tienen el protocolo completo: Hb (la de la
 -- tabla), TP, plaquetas, glucosa del diabético, TSH del tiroideo, ECG, tele de tórax y VPO/VPA
 -- aptas cuando se requieren. Los recién ingresados conservan sus pendientes automáticos.
@@ -342,10 +342,14 @@ begin
       perform app.fn_completar_ingreso(e.id, p_protocolo => array['ecg', 'rx_torax']);
       if e.edad_al_ingreso > 45 or cardinality(e.comorbilidades) > 0 then
         perform app.fn_capturar_valoracion(e.id, 'vpo', 'apto', app.fecha_merida(e.ingreso_en),
-          p_riesgo => 'Goldman I', p_clave_idempotencia => pg_temp.semilla_uuid('vpo', p.n));
+          p_riesgo => 'Goldman I',
+          -- Comentario de la valoración (ronda 2): la recomendación en "apto", si la hay.
+          p_nota => case when 'hipertension' = any (e.comorbilidades) then 'Continuar antihipertensivo hasta la cirugía' end,
+          p_clave_idempotencia => pg_temp.semilla_uuid('vpo', p.n));
         perform app.fn_capturar_valoracion(e.id, 'vpa',
           case when e.edad_al_ingreso > 75 then 'condicionada' else 'apto' end::public.resultado_valoracion,
           app.fecha_merida(e.ingreso_en), p_riesgo => 'ASA II',
+          p_nota => case when e.edad_al_ingreso > 75 then 'Manejo cuidadoso de líquidos; vigilar presión arterial' end,
           p_clave_idempotencia => pg_temp.semilla_uuid('vpa', p.n));
       end if;
     end if;
@@ -358,11 +362,6 @@ begin
   perform app.fn_crear_pendiente(pg_temp.semilla_estancia(20), 'rx_control');
   perform app.fn_crear_pendiente(pg_temp.semilla_estancia(21), 'actualizar_labs');
 
-  -- TCE sin resolver del politraumatizado
-  if not exists (select from public.estancias
-                  where id = pg_temp.semilla_estancia(9) and 'tce_sin_resolver' = any (impedimentos)) then
-    perform app.fn_marcar_impedimentos(pg_temp.semilla_estancia(9), array['tce_sin_resolver']);
-  end if;
 
   -- A cargo de Medicina Interna, con su actualización de hoy
   if not exists (select from public.pendientes
@@ -371,6 +370,21 @@ begin
   end if;
   perform app.fn_actualizacion_diaria(pg_temp.semilla_estancia(8), 'sigue_igual',
     'Estable; interna ajusta diurético (prueba)', pg_temp.semilla_uuid('actualizacion', 8));
+
+  -- Ronda 2: catálogo de camas censables del piso (24: 301-A a 312-B; la 313-A del paciente 24
+  -- queda como cama escrita a mano, no censable), una tarea libre del jefe (nueva para el equipo)
+  -- y un ingreso retirado por error (no cuenta en nada).
+  perform app.fn_alta_camas(array(select lpad(c::text, 3, '0') || '-' || l
+                                    from generate_series(301, 312) c cross join unnest(array['A', 'B']) l
+                                   order by 1));
+  perform app.fn_crear_pendiente(pg_temp.semilla_estancia(3), 'otro', 'Solicitar interconsulta a Hematología');
+  perform app.fn_ingresar_paciente(
+    p_clave_idempotencia => pg_temp.semilla_clave(126), p_nombre_completo => 'Paciente Prueba 26',
+    p_via_ingreso => 'urgencias', p_nss => '9900000026', p_agregado => '1M1975OR', p_edad_al_ingreso => 51,
+    p_diagnostico_texto => 'Captura duplicada (prueba)', p_sin_alergias_conocidas => true);
+  if exists (select from public.estancias where id = pg_temp.semilla_estancia(126) and invalidada_en is null) then
+    perform app.fn_retirar_por_error(pg_temp.semilla_estancia(126), 'Captura duplicada del paciente 2 (prueba)');
+  end if;
 
   -- Laboratorio especial pedido por anestesia al posoperado de cadera
   perform app.fn_crear_pendiente(pg_temp.semilla_estancia(20), 'lab_especial', 'Tiempos de coagulación');
@@ -391,6 +405,46 @@ begin
         case when p.estado = 'prealta' then 'prealta' when p.estado = 'en_evolucion' then 'en_evolucion'
              else 'alta' end::public.salida_operado,
         case when p.estado = 'en_evolucion' then p.motivo end);
+    end if;
+  end loop;
+end $$;
+
+-- ── Ronda 3: laboratorios personalizados y adjuntos (0076–0079) ───────────────
+-- Laboratorios con nombre, valor y unidad libres (claves fijas: idempotente). Adjuntos con
+-- metadatos FICTICIOS y SIN archivo real: la fila de archivos queda confirmada con el SHA-256
+-- de un texto fijo (no hay objeto en Storage; abrirlo en un Supabase local no firma nada).
+-- Nunca una imagen real.
+do $$
+declare
+  r jsonb;
+  adj record;
+begin
+  perform app.fn_agregar_laboratorio(pg_temp.semilla_estancia(8), 'NT-proBNP', '1450', 'pg/mL',
+    p_tomado_en => greatest(app.guardia_desde() + interval '30 minutes', now() - interval '6 hours'),
+    p_clave_idempotencia => pg_temp.semilla_uuid('lab_libre', 1));
+  perform app.fn_agregar_laboratorio(pg_temp.semilla_estancia(3), 'Anticuerpos antinucleares', '1:160', null,
+    p_tomado_en => (select ingreso_en + interval '3 hours' from public.estancias where id = pg_temp.semilla_estancia(3)),
+    p_clave_idempotencia => pg_temp.semilla_uuid('lab_libre', 2));
+  perform app.fn_agregar_laboratorio(pg_temp.semilla_estancia(1), 'Troponina I', '< 0.01', 'ng/mL',
+    p_tomado_en => (select ingreso_en + interval '2 hours' from public.estancias where id = pg_temp.semilla_estancia(1)),
+    p_clave_idempotencia => pg_temp.semilla_uuid('lab_libre', 3));
+
+  for adj in
+    select * from (values
+      (9, 'estudio'::public.tipo_archivo, 'tac'::public.modalidad_estudio, 'Cráneo simple', null::text, 'image/jpeg', 412000::bigint, null::smallint),
+      (20, 'estudio', 'rx', 'Cadera derecha AP', null, 'image/jpeg', 356000, null),
+      (8, 'documento', null, null, 'Valoración de Medicina Interna (manuscrita)', 'application/pdf', 734000, 2)
+    ) v (n, tipo, modalidad, descripcion, titulo, mime, bytes, paginas)
+  loop
+    if not exists (select from public.adjuntos j
+                    where j.estancia_id = pg_temp.semilla_estancia(adj.n)
+                      and coalesce(j.descripcion, j.titulo) = coalesce(adj.descripcion, adj.titulo)) then
+      r := app.fn_reservar_adjunto(pg_temp.semilla_estancia(adj.n), adj.tipo, adj.mime, adj.bytes,
+             p_modalidad => adj.modalidad, p_descripcion => adj.descripcion, p_titulo => adj.titulo,
+             p_paginas => adj.paginas);
+      update public.archivos
+         set subido_en = now(), sha256 = sha256(convert_to('semilla: adjunto ficticio ' || adj.n, 'UTF8'))
+       where id = (r ->> 'archivo_id')::uuid;
     end if;
   end loop;
 end $$;

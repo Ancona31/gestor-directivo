@@ -229,6 +229,12 @@ test("cada persona tiene su enlace: crear, copiar, regenerar y cerrar sin tocar 
   });
   const celular = await propio.newPage();
   await celular.goto(new URL(enlace).pathname);
+  // Teléfono recién dado de alta: primero lo protege (aquí sin huella: PIN; 0081).
+  await expect(celular).toHaveURL(/\/proteger$/);
+  await celular.getByRole("button", { name: "Crear mi PIN" }).click();
+  await celular.getByLabel("PIN nuevo").fill("3141");
+  await celular.getByLabel("Escríbelo otra vez").fill("3141");
+  await celular.getByRole("button", { name: "Guardar PIN" }).click();
   await expect(celular).toHaveURL(/\/hoy$/);
   await expect(celular.getByText(j.residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 

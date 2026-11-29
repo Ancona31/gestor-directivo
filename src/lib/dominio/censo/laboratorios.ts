@@ -1,0 +1,161 @@
+/**
+ * Laboratorios personalizados y adjuntos del paciente (ronda 3, 0076–0079): espejo de las reglas
+ * de la base para que la pantalla avise antes de enviar. Quien decide es la base
+ * (app.fn_agregar_laboratorio, app.fn_reservar_adjunto); las pruebas de este directorio usan los
+ * mismos casos que supabase/tests/077_censo_ronda3.sql.
+ *
+ * El valor de un laboratorio personalizado es TEXTO: hay resultados que no son números
+ * ("negativo", "1:160", "< 0.01"). Cuando el texto es un número simple, la base deriva
+ * `valor_numero` (columna generada) para ordenar o graficar; aquí, `valorNumerico`.
+ */
+
+export interface LabPersonalizado {
+  id: string;
+  nombre: string;
+  valor: string;
+  valor_numero: number | null;
+  unidad: string | null;
+  tomado_en: string;
+  creado_en: string;
+  version: number;
+  capturado_por: { id: string; nombre: string | null } | null;
+  corregido_en: string | null;
+  anulado_en: string | null;
+  anulado_motivo: string | null;
+}
+
+/** Lo que trae cada fila del censo (app.censo_labs_personalizados). */
+export interface ResumenLabsPersonalizados {
+  total: number;
+  /** Tomados o capturados desde que empezó la guardia. */
+  de_la_guardia: number;
+  /** El último de cada nombre, hasta 3, el más reciente primero. */
+  ultimos: Pick<LabPersonalizado, "id" | "nombre" | "valor" | "unidad" | "tomado_en">[];
+}
+
+/** Sugerencia de autocompletar (app.sugerencias_laboratorio). */
+export interface SugerenciaLaboratorio {
+  nombre: string;
+  unidad: string | null;
+  usos: number;
+}
+
+export const LARGO_NOMBRE_LAB = 60;
+export const LARGO_VALOR_LAB = 40;
+export const LARGO_UNIDAD_LAB = 20;
+
+/** Los fijos entran al semáforo: no se capturan como personalizados (igual que la base). */
+const NOMBRES_FIJOS = new Set([
+  "hb",
+  "hemoglobina",
+  "tp",
+  "tiempo de protrombina",
+  "plaquetas",
+  "glucosa",
+  "tsh",
+]);
+
+/** Igual que app.texto_corto: sin espacios repetidos ni a los lados; vacío = null. */
+export function textoCorto(t: string | null | undefined): string | null {
+  if (t == null) return null;
+  const limpio = t.trim().replace(/\s+/g, " ");
+  return limpio === "" ? null : limpio;
+}
+
+/** Igual que la columna generada valor_numero: solo números simples ("1450", "0.8", "-2.5"). */
+export function valorNumerico(valor: string): number | null {
+  return /^-?[0-9]{1,12}(\.[0-9]{1,6})?$/.test(valor) ? Number(valor) : null;
+}
+
+export function esLaboratorioFijo(nombre: string): boolean {
+  return NOMBRES_FIJOS.has((textoCorto(nombre) ?? "").toLowerCase());
+}
+
+/**
+ * Lo que la base rechazaría al agregar o corregir (null si está bien). `ahora` e `ingresoEn`
+ * para la fecha de toma: no futura (5 min de margen) ni de más de 30 días antes del ingreso.
+ */
+export function problemaLaboratorio(
+  entrada: { nombre: string; valor: string; unidad?: string | null; tomadoEn?: Date },
+  ingresoEn: Date,
+  ahora: Date = new Date(),
+): string | null {
+  const nombre = textoCorto(entrada.nombre);
+  const valor = textoCorto(entrada.valor);
+  const unidad = textoCorto(entrada.unidad);
+  if (!nombre || nombre.length > LARGO_NOMBRE_LAB) return "El nombre va de 1 a 60 caracteres";
+  if (esLaboratorioFijo(nombre))
+    return `${nombre} es un laboratorio fijo: captúralo en sus laboratorios`;
+  if (!valor || valor.length > LARGO_VALOR_LAB) return "El valor va de 1 a 40 caracteres";
+  if (unidad && unidad.length > LARGO_UNIDAD_LAB) return "La unidad va hasta 20 caracteres";
+  const tomado = entrada.tomadoEn ?? ahora;
+  if (tomado.getTime() > ahora.getTime() + 5 * 60_000)
+    return "La fecha del laboratorio no puede ser futura";
+  if (tomado.getTime() < ingresoEn.getTime() - 30 * 86_400_000) {
+    return "La fecha de toma no corresponde a este internamiento";
+  }
+  return null;
+}
+
+/** Texto de una línea para el censo: "NT-proBNP 1450 pg/mL". */
+export function textoLaboratorio(l: Pick<LabPersonalizado, "nombre" | "valor" | "unidad">): string {
+  return [l.nombre, l.valor, l.unidad].filter(Boolean).join(" ");
+}
+
+/** Filtra las sugerencias ya cargadas mientras se teclea (sin volver a la base). */
+export function filtrarSugerencias(
+  sugerencias: readonly SugerenciaLaboratorio[],
+  tecleado: string,
+): SugerenciaLaboratorio[] {
+  const t = (textoCorto(tecleado) ?? "").toLowerCase();
+  if (!t) return [...sugerencias];
+  const empiezan = sugerencias.filter((s) => s.nombre.toLowerCase().startsWith(t));
+  const contienen = sugerencias.filter(
+    (s) => !s.nombre.toLowerCase().startsWith(t) && s.nombre.toLowerCase().includes(t),
+  );
+  return [...empiezan, ...contienen];
+}
+
+// ── Adjuntos ─────────────────────────────────────────────────────────────────
+export type TipoAdjunto = "estudio" | "documento";
+export type ModalidadEstudio = "rx" | "tac" | "rm" | "otro";
+
+export const ETIQUETA_MODALIDAD: Readonly<Record<ModalidadEstudio, string>> = {
+  rx: "Radiografía",
+  tac: "TAC",
+  rm: "Resonancia",
+  otro: "Otro estudio",
+};
+
+/** Una fila de app.adjuntos_de_estancia / app.adjuntos_de_paciente. */
+export interface Adjunto {
+  id: string;
+  archivo_id: string;
+  estancia_id: string;
+  tipo: TipoAdjunto;
+  modalidad: ModalidadEstudio | null;
+  descripcion: string | null;
+  titulo: string | null;
+  fecha: string | null;
+  paginas: number | null;
+  mime: string;
+  bytes: number;
+  subido_en: string;
+  creado_en: string;
+  version: number;
+  creado_por: { id: string; nombre: string | null } | null;
+  /** Solo el jefe ve los anulados. */
+  anulado_en: string | null;
+  anulado_motivo: string | null;
+  /** Solo en el historial del paciente. */
+  ingreso_en?: string;
+}
+
+/** Nombre corto para la lista: "Radiografía · Cadera derecha AP" o el título del documento. */
+export function textoAdjunto(
+  a: Pick<Adjunto, "tipo" | "modalidad" | "descripcion" | "titulo">,
+): string {
+  if (a.tipo === "documento") return a.titulo ?? "Documento";
+  const m = ETIQUETA_MODALIDAD[a.modalidad ?? "otro"];
+  return a.descripcion ? `${m} · ${a.descripcion}` : m;
+}

@@ -195,6 +195,10 @@ export function procesarLectura(
   if (sexoConCurp === "no_coincide") eAgr.dudar("El sexo del agregado no coincide con la CURP.");
   if (edadConAnio === "no_coincide")
     eAgr.dudar("La edad impresa no cuadra con el año del agregado.");
+  // "Segura" exige al menos una comprobación a favor: un dígito mal leído con buena letra no
+  // se nota de otro modo. Sin CURP ni fecha de nacimiento legibles, el agregado queda dudoso.
+  if (anioConCurp !== "coincide" && anioConFechaNacimiento !== "coincide")
+    eAgr.dudar("No se pudo comprobar con la CURP ni con la fecha de nacimiento.");
 
   // ── Nombre ─────────────────────────────────────────────────────────────────
   const apellidos = normalizarRenglonNombre(r.apellidos.texto);
@@ -210,6 +214,8 @@ export function procesarLectura(
       apellidos.texto === "" ? "No se leyeron los apellidos." : "No se leyó el nombre de pila.",
     );
   if (nombreConCurp === "no_coincide") eNom.dudar("Las iniciales no coinciden con la CURP.");
+  // Igual que el agregado: sin las iniciales de la CURP para comprobar, el nombre queda dudoso.
+  if (nombreConCurp === "sin_datos") eNom.dudar("No se pudo comprobar con la CURP.");
 
   // ── Toda la foto ───────────────────────────────────────────────────────────
   const avisos: string[] = [];

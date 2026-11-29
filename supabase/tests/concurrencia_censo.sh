@@ -10,6 +10,8 @@
 #   c) ráfaga de 4 conexiones sobre las mismas estancias: laboratorios, pendientes (crear y
 #      resolver encadenados), estados, grave y cambios de cama con intercambio: sin bloqueos
 #      mutuos, sin camas repetidas entre activos, un pendiente abierto por tipo, cadena íntegra.
+#   d) modo "rol al asignar cama" (0073–0074): 8 pacientes en espera reciben cama a la vez; el
+#      rol se reparte 4 y 4 al asignar (nadie repite ni se salta) y ninguno queda temporal.
 set -euo pipefail
 
 BD="${BD_LOCAL:-gestor_local}"
@@ -177,5 +179,36 @@ sin=$(q -c "select count(*) from auditoria.cambios where cadena_id = '$SERVICIO'
 ruptura=$(q -c "select (auditoria.verificar_cadena('$SERVICIO')).motivo")
 filas=$(q -c "select count(*) from auditoria.cambios where cadena_id = '$SERVICIO'")
 [[ "$sin" == 0 && -z "$ruptura" ]] && bien "cadena íntegra ($filas filas)" || falla "cadena: $sin sin encadenar, ruptura '$ruptura'"
+
+echo "d) modo rol al asignar cama: 8 asignaciones de cama simultáneas"
+q -c "update public.configuracion_servicio set banderas = banderas || '{\"censo\": {\"tratante_modo\": \"rol_al_asignar_cama\"}}'
+      where servicio_id = '$SERVICIO'" >/dev/null
+for i in $(seq 8); do
+  { como "${D[$(( i % 4 ))]}"; echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Censo espera $i', 'urgencias', p_nss => $nss_azar,
+      p_agregado => '1M1970OR', p_diagnostico_texto => 'Fractura') is null;"; } | q >/dev/null
+done
+temporales=$(q -c "select count(*) from public.estancias e join public.pacientes p on p.id = e.paciente_id
+  where e.servicio_id = '$SERVICIO' and e.tratante_temporal and p.nombre_completo like 'Censo espera %'")
+[[ "$temporales" == 8 ]] && bien "8 en espera con tratante temporal" || falla "temporales: $temporales"
+q -c "select e.id from public.estancias e join public.pacientes p on p.id = e.paciente_id
+  where e.servicio_id = '$SERVICIO' and p.nombre_completo like 'Censo espera %' order by p.nombre_completo" > "$TMP/espera.ids"
+abrir_barrera_en 0.8; sleep 0.3
+i=0
+while read -r e; do
+  i=$((i + 1))
+  { esperar_barrera; como "${D[$(( i % 4 ))]}"; echo "select app.fn_cambiar_cama('$e', 'D$i') is null;"; } \
+    | q_tolerante > "$TMP/dd$i.out" &
+done < "$TMP/espera.ids"
+wait
+errores=$(cat "$TMP"/dd*.out | grep -c ERROR || true)
+[[ "$errores" == 0 ]] && bien "8 cambios de cama sin error" || { falla "$errores error(es)"; grep ERROR "$TMP"/dd*.out | head -3; }
+r=$(reparto 'Censo espera %')
+[[ "$r" == "4,4" ]] && bien "reparto 4,4 al asignar cama" || falla "reparto $r (se esperaba 4,4)"
+temporales=$(q -c "select count(*) from public.estancias e join public.pacientes p on p.id = e.paciente_id
+  where e.servicio_id = '$SERVICIO' and e.tratante_temporal and p.nombre_completo like 'Censo espera %'")
+[[ "$temporales" == 0 ]] && bien "ninguno queda temporal" || falla "temporales: $temporales"
+sin=$(q -c "select count(*) from auditoria.cambios where cadena_id = '$SERVICIO' and hash is null")
+ruptura=$(q -c "select (auditoria.verificar_cadena('$SERVICIO')).motivo")
+[[ "$sin" == 0 && -z "$ruptura" ]] && bien "cadena íntegra" || falla "cadena: $sin sin encadenar, ruptura '$ruptura'"
 
 exit $fallas

@@ -1,13 +1,16 @@
 import type { ReactNode } from "react";
 import {
   Avatar,
+  EnlaceTransicion,
   Esqueleto,
+  Icono,
   Insignia,
   MarcoApp,
   Pantalla,
   type DestinoNavegacion,
 } from "@/componentes/ui";
 import { iniciales } from "@/lib/dominio/plantilla";
+import { RUTA_MI_ACCESO } from "@/lib/acceso/rutas-acceso";
 import type { Quien } from "./datos";
 
 export const NOMBRE_APP = "Gestor Directivo";
@@ -49,18 +52,36 @@ function Pie({ quien, servicio }: { quien: Quien; servicio: string | null }) {
       <Insignia tono="amarillo" intensidad="fuerte" icono="atencion" className="self-start">
         DATOS DE PRUEBA
       </Insignia>
-      <div className="flex items-center gap-3 rounded-xl px-2 py-2">
-        <Avatar texto={iniciales(quien.nombre)} semilla={quien.nombre} tamano="chico" />
-        <div className="flex min-w-0 flex-col">
-          <span className="truncate text-subencabezado font-semibold text-texto">
-            {quien.nombre}
-          </span>
-          <span className="truncate text-pie text-texto-secundario">
-            {[quien.rol, servicio].filter(Boolean).join(" · ")}
-          </span>
+      {quien.miAcceso ? (
+        // El bloque de usuario abre "Mi acceso" (PIN, dispositivos, bloquear ahora).
+        <EnlaceTransicion
+          href={RUTA_MI_ACCESO}
+          aria-label={`${quien.nombre}: Mi acceso`}
+          className="flex items-center gap-3 rounded-xl px-2 py-2 active:bg-relleno [@media(hover:hover)]:hover:bg-relleno"
+        >
+          <Usuario quien={quien} servicio={servicio} />
+          <Icono nombre="candado" tamano={16} className="shrink-0 text-texto-secundario" />
+        </EnlaceTransicion>
+      ) : (
+        <div className="flex items-center gap-3 rounded-xl px-2 py-2">
+          <Usuario quien={quien} servicio={servicio} />
         </div>
-      </div>
+      )}
     </div>
+  );
+}
+
+function Usuario({ quien, servicio }: { quien: Quien; servicio: string | null }) {
+  return (
+    <>
+      <Avatar texto={iniciales(quien.nombre)} semilla={quien.nombre} tamano="chico" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-subencabezado font-semibold text-texto">{quien.nombre}</span>
+        <span className="truncate text-pie text-texto-secundario">
+          {[quien.rol, servicio].filter(Boolean).join(" · ")}
+        </span>
+      </div>
+    </>
   );
 }
 

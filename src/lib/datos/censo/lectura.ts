@@ -9,6 +9,7 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import {
   alertaTiempoEnEstado,
   alertasLaboratorio,
+  faltaActualizacionHoy,
   ambulanciaSugerida,
   avisosProgramacion,
   diagnosticoHbControl,
@@ -58,8 +59,12 @@ export interface PacienteDelCenso extends FilaCenso {
   pendientesTexto: string[];
   /** A cargo de otro servicio sin la actualización de hoy. */
   faltaActualizacionHoy: boolean;
-  /** Lo que viaja a la programación: Hb < 10, valoraciones condicionadas con su condición. */
+  /** Lo que viaja a la programación: Hb < 10 y comentarios de VPO/VPA (app.avisos_programacion). */
   avisosProgramacion: string[];
+  /** Tratante temporal (modo "rol al asignar cama", sin cama todavía). */
+  tratanteTemporal: boolean;
+  /** Hasta cuándo puede anular el ingreso quien lo hizo (o el jefe). */
+  anulableHasta: string | null;
   ambulanciaSugerida: boolean;
   /** "Operó Dr. X en suplencia de Dr. Y" o null. */
   suplenciaTexto: string | null;
@@ -129,9 +134,12 @@ export function armarCenso(c: CensoCrudo, ahora: Date): CensoDelDia {
       diasCamaPerdidos: diasCamaPerdidos(f.horas_alta_demorada),
       alertaRoja: f.paciente.alergias.length > 0 || f.anticoagulante,
       pendientesTexto: f.pendientes.map(textoPendiente),
-      faltaActualizacionHoy:
-        f.a_cargo_otro_servicio !== null && !f.a_cargo_otro_servicio.actualizado_hoy,
-      avisosProgramacion: avisosProgramacion(f.labs.hb?.valor ?? null, f.valoraciones, config),
+      faltaActualizacionHoy: faltaActualizacionHoy(f, c.desde),
+      avisosProgramacion:
+        f.avisos_programacion ??
+        avisosProgramacion(f.labs.hb?.valor ?? null, f.valoraciones, config),
+      tratanteTemporal: f.medico_tratante?.temporal ?? false,
+      anulableHasta: f.ingreso?.anulable_hasta ?? null,
       ambulanciaSugerida: f.ambulancia_sugerida ?? ambulanciaSugerida(f.diagnostico.cie10, config),
       suplenciaTexto: textoSuplencia(f.suplencia ?? null),
     };
@@ -209,6 +217,51 @@ export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
       suplencias: s.pacientes.map((p) => textoSuplencia(p.suplencia ?? null)),
     })),
   };
+}
+
+// ── Estancias retiradas por error o anuladas (para restituir, solo el jefe) ────
+export interface EstanciaInvalidada {
+  id: string;
+  nombre: string;
+  cama: string | null;
+  ingresoEn: string;
+  invalidadaEn: string;
+  tipo: "anulado" | "error";
+  motivo: string | null;
+}
+
+/**
+ * Ingresos anulados o retirados por error del servicio, del más reciente al más viejo (RLS de
+ * la sesión). La restitución la hace `restituirEstancia` (solo el jefe).
+ */
+export async function leerEstanciasInvalidadas(
+  cliente: ClienteSupabase,
+  limite = 50,
+): Promise<EstanciaInvalidada[]> {
+  const { data, error } = await cliente
+    .from("estancias")
+    .select("id, paciente_id, cama, ingreso_en, invalidada_en, invalidada_tipo, invalidada_motivo")
+    .not("invalidada_en", "is", null)
+    .order("invalidada_en", { ascending: false })
+    .limit(limite);
+  if (error) throw errorCenso(error);
+  const filas = data ?? [];
+  const ids = [...new Set(filas.map((f) => f.paciente_id))];
+  const nombres = new Map<string, string>();
+  if (ids.length > 0) {
+    const pa = await cliente.from("pacientes").select("id, nombre_completo").in("id", ids);
+    if (pa.error) throw errorCenso(pa.error);
+    for (const x of pa.data ?? []) nombres.set(x.id, x.nombre_completo);
+  }
+  return filas.map((f) => ({
+    id: f.id,
+    nombre: nombres.get(f.paciente_id) ?? "Paciente",
+    cama: f.cama,
+    ingresoEn: f.ingreso_en,
+    invalidadaEn: f.invalidada_en!,
+    tipo: f.invalidada_tipo ?? "error",
+    motivo: f.invalidada_motivo,
+  }));
 }
 
 // ── Registro de cambios de un paciente (ficha → "Más") ─────────────────────────

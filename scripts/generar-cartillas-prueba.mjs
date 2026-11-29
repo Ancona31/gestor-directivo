@@ -83,6 +83,23 @@ const VARIANTES = [
   { clave: "contraluz", contraluz: true, giro: 3 },
 ];
 
+// Casos más duros y realistas (dificil: true en esperado.json).
+const DIFICILES = [
+  { clave: "sello-grande-nombre", selloGrande: "nombre" },
+  { clave: "sello-nss", selloGrande: "nss" },
+  { clave: "firma", firma: true },
+  {
+    clave: "perspectiva",
+    transformar: "perspective(1400px) rotateX(9deg) rotateY(-8deg) rotate(12deg) scale(0.86)",
+  },
+  { clave: "sombra-mano", mano: true, giro: 1.5 },
+  { clave: "arrugado", arrugado: true },
+  { clave: "baja-luz-ruido", post: { brillo: 0.42, ruido: 20, escala: 0.8, calidad: 0.42 } },
+  { clave: "movimiento", movimiento: true },
+  { clave: "reflejo", reflejo: true, giro: -1 },
+  { clave: "baja-resolucion", post: { escala: 0.42, calidad: 0.6 } },
+];
+
 function html(p, v) {
   const casillas = (t) => [...t].map((c) => `<span class="cas">${c}</span>`).join("");
   return `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -91,9 +108,22 @@ function html(p, v) {
          display: flex; align-items: center; justify-content: center; overflow: hidden;
          font-family: "DejaVu Sans", Arial, sans-serif; }
   .hoja { position: relative; width: 1080px; height: 1500px; background: #fbfaf6; color: #1b1b1b;
-          padding: 46px 52px; transform: rotate(${v.giro ?? 0}deg);
+          padding: 46px 52px; transform: ${v.transformar ?? `rotate(${v.giro ?? 0}deg)`};
           box-shadow: 0 18px 40px rgba(0,0,0,.45);
-          filter: ${v.desenfoque ? `blur(${v.desenfoque}px)` : "none"}; }
+          filter: ${v.desenfoque ? `blur(${v.desenfoque}px)` : v.arrugado ? "url(#arrugado)" : v.movimiento ? "url(#movimiento)" : "none"}; }
+  .sello-grande { position: absolute; width: 360px; height: 360px; border-radius: 50%;
+           border: 10px double rgba(70, 45, 160, .7); color: rgba(70, 45, 160, .7);
+           font-weight: bold; font-size: 30px; display: flex; align-items: center;
+           justify-content: center; text-align: center; transform: rotate(14deg);
+           background: radial-gradient(circle, rgba(70,45,160,.10), rgba(70,45,160,.04) 60%, transparent 70%); }
+  .firma { position: absolute; left: 60px; top: 70px; width: 640px; height: 320px; overflow: visible; }
+  .mano { position: absolute; left: 60px; top: 30px; width: 760px; height: 560px; pointer-events: none;
+          background: radial-gradient(ellipse 60% 45% at 60% 45%, rgba(0,0,0,.62), rgba(0,0,0,.35) 55%, transparent 75%);
+          filter: blur(22px); }
+  .reflejo { position: absolute; left: 330px; top: 40px; width: 420px; height: 210px; border-radius: 50%;
+             background: radial-gradient(ellipse, rgba(255,255,255,.95), rgba(255,255,255,.75) 45%, rgba(255,255,255,0) 72%);
+             filter: blur(6px); }
+  .brillo { position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255,255,255,.35), transparent 40%); }
   .marca { font-size: 15px; letter-spacing: 2px; color: #555; text-align: center; margin-bottom: 18px; }
   .caja { border: 2px solid #333; padding: 10px 16px 14px; margin-bottom: 18px; }
   .titulo { font-weight: bold; font-size: 17px; margin: -2px 0 8px; }
@@ -124,7 +154,21 @@ function html(p, v) {
   .contraluz { position: absolute; inset: 0; pointer-events: none;
                background: radial-gradient(circle at 85% 8%, rgba(255,255,240,.85), rgba(255,255,255,0) 45%),
                            linear-gradient(rgba(40,30,20,.38), rgba(40,30,20,.38)); }
-</style></head><body><div class="hoja">
+</style></head><body>
+<svg width="0" height="0" style="position:absolute">
+  <filter id="arrugado" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="3" seed="7" result="ruido" />
+    <feDisplacementMap in="SourceGraphic" in2="ruido" scale="16" xChannelSelector="R" yChannelSelector="G" result="desplazada" />
+    <feDiffuseLighting in="ruido" surfaceScale="5" lighting-color="#ffffff" result="luz">
+      <feDistantLight azimuth="235" elevation="55" />
+    </feDiffuseLighting>
+    <feBlend in="desplazada" in2="luz" mode="multiply" />
+  </filter>
+  <filter id="movimiento" x="-5%" y="-5%" width="110%" height="110%">
+    <feGaussianBlur stdDeviation="3.6 0.4" />
+  </filter>
+</svg>
+<div class="hoja">
   <div class="marca">DOCUMENTO DE PRUEBA · DATOS FICTICIOS · SIN VALIDEZ</div>
   <div class="caja sup">
     <div><div class="lbl">No. SEG SOCIAL:</div><div class="val">${p.nss10} - ${p.verificador}</div></div>
@@ -156,6 +200,11 @@ function html(p, v) {
   <div class="citas"></div>
   ${v.sello ? `<div class="sello">UMF 000<br>DE PRUEBA<br>${p.clave.toUpperCase()}</div><div class="rayon"></div>` : ""}
   ${v.sombra ? `<div class="sombra"></div>` : ""}
+  ${v.selloGrande === "nombre" ? `<div class="sello-grande" style="left:150px;top:70px">UMF 000<br>RECIBIDO<br>${p.clave.toUpperCase()}</div>` : ""}
+  ${v.selloGrande === "nss" ? `<div class="sello-grande" style="left:20px;top:-20px">UMF 000<br>VIGENTE<br>${p.clave.toUpperCase()}</div>` : ""}
+  ${v.firma ? `<svg class="firma" viewBox="0 0 640 320"><path d="M10 250 C 60 120, 110 60, 150 140 S 210 260, 250 150 S 300 40, 340 120 S 380 230, 430 130 C 460 70, 500 90, 480 160 S 560 230, 630 60 M 120 200 C 220 170, 380 210, 560 150" fill="none" stroke="rgba(18,28,110,.82)" stroke-width="3.2" stroke-linecap="round"/></svg>` : ""}
+  ${v.mano ? `<div class="mano"></div>` : ""}
+  ${v.reflejo ? `<div class="reflejo"></div><div class="brillo"></div>` : ""}
   ${v.contraluz ? `<div class="contraluz"></div>` : ""}
 </div></body></html>`;
 }
@@ -167,16 +216,55 @@ const navegador = await chromium.launch({
 });
 const pagina = await navegador.newPage({ viewport: { width: 1240, height: 1660 } });
 mkdirSync(SALIDA, { recursive: true });
+/** Ruido, poca luz o resolución baja: se aplican a la captura en un canvas. */
+async function postprocesar(png, { brillo = 1, ruido = 0, escala = 1, calidad = 0.55 }) {
+  const url = await pagina.evaluate(
+    async ({ datos, brillo, ruido, escala, calidad }) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${datos}`;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * escala);
+      c.height = Math.round(img.height * escala);
+      const ctx = c.getContext("2d");
+      ctx.imageSmoothingQuality = "medium";
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      if (brillo !== 1 || ruido) {
+        const d = ctx.getImageData(0, 0, c.width, c.height);
+        let semilla = 12345;
+        const azar = () => {
+          semilla = (semilla * 1103515245 + 12345) & 0x7fffffff;
+          return semilla / 0x7fffffff;
+        };
+        for (let i = 0; i < d.data.length; i += 4) {
+          // Ruido gaussiano (Box-Muller), más fuerte en lo oscuro, como un sensor con poca luz.
+          const g =
+            Math.sqrt(-2 * Math.log(azar() + 1e-9)) * Math.cos(2 * Math.PI * azar()) * ruido;
+          for (let k = 0; k < 3; k++)
+            d.data[i + k] = d.data[i + k] * brillo + g + (azar() - 0.5) * ruido * 0.4;
+        }
+        ctx.putImageData(d, 0, 0);
+      }
+      return c.toDataURL("image/jpeg", calidad);
+    },
+    { datos: png.toString("base64"), brillo, ruido, escala, calidad },
+  );
+  return Buffer.from(url.split(",")[1], "base64");
+}
+
 const esperado = [];
 for (const p of PERSONAS) {
-  for (const v of VARIANTES) {
+  for (const v of [...VARIANTES, ...DIFICILES.map((d) => ({ ...d, dificil: true }))]) {
     await pagina.setContent(html(p, v));
     const archivo = `cartilla-${p.clave}-${v.clave}.jpg`;
-    const bytes = await pagina.screenshot({ type: "jpeg", quality: 55 });
+    const bytes = v.post
+      ? await postprocesar(await pagina.screenshot({ type: "png" }), v.post)
+      : await pagina.screenshot({ type: "jpeg", quality: 55 });
     writeFileSync(join(SALIDA, archivo), bytes);
     esperado.push({
       archivo,
       variante: v.clave,
+      ...(v.dificil ? { dificil: true } : {}),
       nombre: { apellidos: p.apellidos, nombres: p.nombres },
       nss: p.nss10,
       verificador: p.verificador,

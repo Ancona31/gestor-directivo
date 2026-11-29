@@ -13,7 +13,23 @@ import {
   registrarEnvioTercerNivel,
   resolverPendiente,
   sinContestar,
+  anularIngreso,
+  retirarPorError,
+  restituirEstancia,
+  marcarPendientesVistos,
+  configurarTratanteModo,
+  leerCargaPorMedico,
+  crearPendienteLibre,
 } from "./operaciones";
+import { activarCama, altaCamas } from "./camas";
+import {
+  agregarLaboratorio,
+  anularLaboratorioPersonalizado,
+  corregirLaboratorio,
+  leerLaboratoriosPersonalizados,
+  leerSugerenciasLaboratorio,
+} from "./laboratorios";
+import { anularArchivo, editarAdjunto, leerAdjuntos } from "./adjuntos";
 
 type Respuesta = { data?: unknown; error?: { code: string; message: string; hint?: string } };
 
@@ -441,7 +457,7 @@ describe("decisiones del 29-nov en la lectura", () => {
       AHORA,
     ).pacientes[0];
     expect(p.avisosProgramacion).toHaveLength(2);
-    expect(p.avisosProgramacion[1]).toBe("VPA condicionada: ASA III");
+    expect(p.avisosProgramacion[1]).toBe("VPA apto con recomendación: ASA III");
     expect(p.ambulanciaSugerida).toBe(true);
     expect(p.suplenciaTexto).toBe("Operó Dr. Prueba M2 en suplencia de Dr. Prueba M3");
   });
@@ -477,5 +493,123 @@ describe("decisiones del 29-nov en la lectura", () => {
     expect(llamadas.map((l) => l.nombre)).toEqual(["hoy_en_el_piso", "entrega_de_guardia"]);
     expect(h.guardia.fecha).toBe("2026-11-29");
     expect(g.secciones[0].suplencias).toEqual(["Operó Dr. A en suplencia de Dr. B"]);
+  });
+});
+
+describe("ronda 2: envoltorios", () => {
+  it("anular, retirar, restituir, vistos, modo, carga y camas", async () => {
+    const { cliente, llamadas } = clienteFalso((n) => ({
+      data:
+        n === "fn_anular_ingreso"
+          ? { anulada: true, repetida: false, rol_devuelto: true }
+          : n === "fn_marcar_pendientes_vistos"
+            ? 2
+            : n === "carga_por_medico"
+              ? { modo: "quien_ingresa", sin_tratante: 0, temporales_sin_base: 0, medicos: [] }
+              : {},
+    }));
+    expect(await anularIngreso(cliente, "e")).toEqual({
+      anulada: true,
+      repetida: false,
+      rolDevuelto: true,
+    });
+    await retirarPorError(cliente, "e", "Duplicado");
+    await restituirEstancia(cliente, "e");
+    expect(await marcarPendientesVistos(cliente, "e")).toBe(2);
+    await configurarTratanteModo(cliente, "rol_al_asignar_cama");
+    expect((await leerCargaPorMedico(cliente)).modo).toBe("quien_ingresa");
+    await crearPendienteLibre(cliente, "e", "Solicitar interconsulta a Hematología");
+    await altaCamas(cliente, ["301-A", "301-B"]);
+    await activarCama(cliente, "c", false);
+    expect(llamadas.map((l) => [l.nombre, l.args])).toEqual([
+      ["fn_anular_ingreso", { p_estancia: "e" }],
+      ["fn_retirar_por_error", { p_estancia: "e", p_motivo: "Duplicado" }],
+      ["fn_restituir_estancia", { p_estancia: "e" }],
+      ["fn_marcar_pendientes_vistos", { p_estancia: "e" }],
+      ["fn_configurar_tratante_modo", { p_modo: "rol_al_asignar_cama" }],
+      ["carga_por_medico", {}],
+      [
+        "fn_crear_pendiente",
+        { p_estancia: "e", p_tipo: "otro", p_descripcion: "Solicitar interconsulta a Hematología" },
+      ],
+      ["fn_alta_camas", { p_identificadores: ["301-A", "301-B"] }],
+      ["fn_activar_cama", { p_cama: "c", p_activa: false }],
+    ]);
+  });
+});
+
+describe("ronda 3: laboratorios personalizados y adjuntos", () => {
+  it("envoltorios con los argumentos de la base", async () => {
+    const { cliente, llamadas } = clienteFalso(() => ({ data: [] }));
+    await agregarLaboratorio(
+      cliente,
+      "e",
+      { nombre: "NT-proBNP", valor: "1450", unidad: "pg/mL" },
+      "k",
+    );
+    await agregarLaboratorio(cliente, "e", {
+      nombre: "ANA",
+      valor: "1:160",
+      tomadoEn: "2026-11-30T10:00:00Z",
+    });
+    await corregirLaboratorio(
+      cliente,
+      "l",
+      { nombre: "NT-proBNP", valor: "1500", unidad: "pg/mL" },
+      1,
+    );
+    await anularLaboratorioPersonalizado(cliente, "l", "Era de otro paciente");
+    await leerLaboratoriosPersonalizados(cliente, "e");
+    await leerSugerenciasLaboratorio(cliente);
+    await leerAdjuntos(cliente, "e");
+    await editarAdjunto(cliente, "j", { modalidad: "rx", descripcion: "Cadera AP" }, 1);
+    await anularArchivo(cliente, "a", "Foto equivocada");
+    expect(llamadas.map((l) => [l.nombre, l.args])).toEqual([
+      [
+        "fn_agregar_laboratorio",
+        {
+          p_estancia: "e",
+          p_nombre: "NT-proBNP",
+          p_valor: "1450",
+          p_unidad: "pg/mL",
+          p_clave_idempotencia: "k",
+        },
+      ],
+      [
+        "fn_agregar_laboratorio",
+        { p_estancia: "e", p_nombre: "ANA", p_valor: "1:160", p_tomado_en: "2026-11-30T10:00:00Z" },
+      ],
+      [
+        "fn_corregir_laboratorio_personalizado",
+        {
+          p_laboratorio: "l",
+          p_nombre: "NT-proBNP",
+          p_valor: "1500",
+          p_unidad: "pg/mL",
+          p_version_leida: 1,
+        },
+      ],
+      [
+        "fn_anular_laboratorio_personalizado",
+        { p_laboratorio: "l", p_motivo: "Era de otro paciente" },
+      ],
+      ["laboratorios_personalizados_de", { p_estancia: "e", p_incluir_anulados: false }],
+      ["sugerencias_laboratorio", {}],
+      ["adjuntos_de_estancia", { p_estancia: "e" }],
+      [
+        "fn_editar_adjunto",
+        { p_adjunto: "j", p_modalidad: "rx", p_descripcion: "Cadera AP", p_version_leida: 1 },
+      ],
+      ["fn_anular_archivo", { p_archivo: "a", p_motivo: "Foto equivocada" }],
+    ]);
+  });
+
+  it("la cuota llena tiene su propio código", () => {
+    expect(errorCenso({ code: "22023", message: "límite", hint: "cuota_adjuntos" }).codigo).toBe(
+      "cuota_adjuntos",
+    );
+    expect(
+      errorCenso({ code: "22023", message: "Hb es fijo", hint: "laboratorio_fijo" }).codigo,
+    ).toBe("dato_invalido");
   });
 });

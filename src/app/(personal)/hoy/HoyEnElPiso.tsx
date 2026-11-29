@@ -29,6 +29,7 @@ import {
   type TareaPreparacion,
 } from "@/lib/dominio/censo";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
+import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
 import { AvisoSesionVencida } from "../_piso/Estados";
 import { textoDiagnostico } from "../_piso/Ficha";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
@@ -56,6 +57,9 @@ interface FilaPaciente {
   pendiente?: { id: string; texto: string };
   /** Enlace de acción a la derecha (Egresar, Actualizar). */
   enlace?: { etiqueta: string; href: string };
+  /** Marcas discretas del pendiente. */
+  nuevo?: boolean;
+  delJefe?: boolean;
 }
 
 interface DefLista {
@@ -92,10 +96,17 @@ export function HoyEnElPiso(props: {
   hoy: HoyEnElPisoCrudo;
   censo: CensoDelDia;
   esJefe: boolean;
+  miAcceso?: boolean;
   pacienteInicial: string | null;
 }) {
   return (
-    <ProveedorPiso>
+    <ProveedorPiso
+      esJefe={props.esJefe}
+      cuotaAdjuntos={{
+        archivos: props.censo.config.adjuntos_max_por_estancia,
+        mb: props.censo.config.adjuntos_mb_por_estancia,
+      }}
+    >
       <Contenido {...props} />
     </ProveedorPiso>
   );
@@ -105,11 +116,13 @@ function Contenido({
   hoy,
   censo,
   esJefe,
+  miAcceso = false,
   pacienteInicial,
 }: {
   hoy: HoyEnElPisoCrudo;
   censo: CensoDelDia;
   esJefe: boolean;
+  miAcceso?: boolean;
   pacienteInicial: string | null;
 }) {
   const piso = usePiso();
@@ -128,12 +141,19 @@ function Contenido({
         grupo: g.grupo as Grupo,
         pacientes: g.pacientes.filter((x) => !piso.oculto(x.pendiente_id)),
       }))
-      .map((g) => ({ ...g, conteo: g.pacientes.length }))
+      .map((g) => ({
+        ...g,
+        conteo: g.pacientes.length,
+        nuevos: g.pacientes.filter((x) => x.nuevo).length,
+        delJefe: g.pacientes.filter((x) => x.del_jefe).length,
+      }))
       .filter((g) => g.conteo > 0)
       .sort((a, b) => b.conteo - a.conteo);
     const ceros = GRUPOS_FIJOS.filter((g) => !conCifra.some((x) => x.grupo === g)).map((g) => ({
       grupo: g,
       conteo: 0,
+      nuevos: 0,
+      delJefe: 0,
       pacientes: [],
     }));
     return [...conCifra, ...ceros];
@@ -365,6 +385,8 @@ function Contenido({
               grupo === "sin_actualizar_hoy"
                 ? { etiqueta: "Actualizar", href: `/censo/${x.estancia_id}/actualizar` }
                 : undefined,
+            nuevo: Boolean(x.nuevo),
+            delJefe: Boolean(x.del_jefe),
           };
         }),
       };
@@ -373,6 +395,15 @@ function Contenido({
   }
 
   const def = lista ? definir(lista) : null;
+  const resumen = hoy.pendientes_resumen;
+  const resumenNuevos = resumen
+    ? [
+        resumen.nuevos ? `${resumen.nuevos} ${resumen.nuevos === 1 ? "nuevo" : "nuevos"}` : null,
+        resumen.del_jefe ? `${resumen.del_jefe} del jefe` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
   const abrirFicha = (id: string | null) => {
     if (!id || !porId.has(id)) return;
     setLista(null);
@@ -504,6 +535,9 @@ function Contenido({
 
   const pendientesPiso = (
     <Seccion titulo="Pendientes del piso" aparte="por tipo">
+      {resumenNuevos ? (
+        <p className="-mt-1 px-1 text-subencabezado text-texto-secundario">{resumenNuevos}</p>
+      ) : null}
       <Lista aria-label="Pendientes del piso por tipo">
         {pendientes.map((g) => {
           const ig = ICONO_GRUPO[g.grupo];
@@ -515,6 +549,7 @@ function Contenido({
               colorIcono={ig.color}
               className={cero ? "opacity-45" : undefined}
               titulo={ETIQUETA_GRUPO[g.grupo]}
+              detalle={marcasGrupo(g.nuevos, g.delJefe)}
               valor={
                 <span
                   className={clases(
@@ -646,16 +681,19 @@ function Contenido({
             </Insignia>
           }
           acciones={
-            <EnlaceTransicion
-              href="/censo/entrega-de-guardia"
-              transicion="presentar"
-              className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
-            >
-              <Icono nombre="documento" tamano={16} grosor={2.2} />
-              <span className="whitespace-nowrap">
-                Entregar<span className="max-sm:hidden"> guardia</span>
-              </span>
-            </EnlaceTransicion>
+            <>
+              {miAcceso ? <EnlaceMiAcceso /> : null}
+              <EnlaceTransicion
+                href="/censo/entrega-de-guardia"
+                transicion="presentar"
+                className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
+              >
+                <Icono nombre="documento" tamano={16} grosor={2.2} />
+                <span className="whitespace-nowrap">
+                  Entregar<span className="max-sm:hidden"> guardia</span>
+                </span>
+              </EnlaceTransicion>
+            </>
           }
           subtitulo={
             <>
@@ -673,7 +711,18 @@ function Contenido({
                     : (ocupacion?.estancias_activas ?? n)}
                 </b>{" "}
                 camas
+                {ocupacion?.porcentaje !== null && ocupacion?.porcentaje !== undefined ? (
+                  <span className="tabular-nums"> · {Math.round(ocupacion.porcentaje)} %</span>
+                ) : null}
               </span>
+              {ocupacion?.sobreocupacion ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-semibold text-texto tabular-nums">
+                    Sobreocupación +{Math.round(ocupacion.sobreocupacion)} %
+                  </span>
+                </>
+              ) : null}
               <span aria-hidden="true">·</span>
               <CifraLinea n={enEspera.length} texto="en espera" alTocar={() => setLista("esp")} />
               <span aria-hidden="true">·</span>
@@ -742,6 +791,22 @@ const ESTADO_CX: Record<string, string> = {
   suspendida: "suspendida",
   en_quirofano: "en quirófano",
 };
+
+/** "2 nuevos · 1 del jefe" bajo el tipo de pendiente (discreto; nada si no hay). */
+function marcasGrupo(nuevos: number, delJefe: number) {
+  if (!nuevos && !delJefe) return undefined;
+  return (
+    <span className="text-pie">
+      {nuevos ? (
+        <span className="font-semibold text-acento">
+          {nuevos} {nuevos === 1 ? "nuevo" : "nuevos"}
+        </span>
+      ) : null}
+      {nuevos && delJefe ? " · " : null}
+      {delJefe ? <span>{delJefe} del jefe</span> : null}
+    </span>
+  );
+}
 
 function nombreCorto(nombre: string): string {
   const partes = nombre.split(" ");
@@ -875,6 +940,18 @@ function ListaModal({
               <span className="line-clamp-2 text-subencabezado text-texto-secundario">
                 {f.detalle}
               </span>
+              {f.nuevo || f.delJefe ? (
+                <span className="flex items-center gap-1.5 text-pie">
+                  {f.nuevo ? (
+                    <span className="inline-flex items-center gap-1 font-semibold text-acento">
+                      <span aria-hidden="true" className="size-1.5 rounded-full bg-acento-solido" />
+                      Nuevo
+                    </span>
+                  ) : null}
+                  {f.nuevo && f.delJefe ? <span aria-hidden="true">·</span> : null}
+                  {f.delJefe ? <span className="text-texto-secundario">Del jefe</span> : null}
+                </span>
+              ) : null}
             </button>
             {f.pendiente ? (
               <button
