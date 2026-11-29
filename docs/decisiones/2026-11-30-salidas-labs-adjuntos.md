@@ -20,3 +20,9 @@
 - Las fotos van al almacenamiento privado que ya existe (módulo de archivos, 0018), no a la base de datos; se abren con enlace firmado de corta duración y cada apertura queda registrada.
 - Frontera legal: la foto la toma una persona con su teléfono; no hay conexión con ningún sistema institucional.
 - Compartir por Telegram un PDF con datos del paciente saca información clínica de la plataforma: se decide en el módulo de Telegram. Mientras tanto, "Compartir" usaría el menú del propio teléfono y quedaría registrado.
+
+## Compartir adjuntos (decidido por Ángel)
+
+- Las fotos y PDF viven en el bucket privado de la nube; se consultan de forma remota desde cualquier dispositivo con sesión.
+- Teléfono: menú normal de compartir del teléfono. Computadora: descargar el PDF.
+- Telegram por API (módulo del final): se podrá enviar a cualquier usuario de Telegram, no solo a la plantilla. No debe estorbarle al jefe. Antes de enviar aparece un aviso de privacidad: son datos sensibles de un paciente y quien comparte es responsable. Queda registrado quién envió qué y a quién.
