@@ -48,3 +48,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /blob-report/
+
+# Archivos del OCR local (los copia scripts/copiar-ocr.mjs de node_modules)
+/public/ocr/

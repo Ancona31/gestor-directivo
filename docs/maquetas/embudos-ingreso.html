@@ -1155,10 +1155,10 @@ const ANTIC=['Enoxaparina','Rivaroxabán','Apixabán','Warfarina','Acenocumarol'
 const EST_L=[['Rx','Radiografía','xray','gray'],['TAC','Tomografía (TAC)','stack','indigo'],['RM','Resonancia (RM)','activity','purple']];
 const EST_P=[['ECG','Electrocardiograma','ecg','pink'],['Tele','Tele de tórax','xray','teal']];
 const QX=[
-  {id:'q1',nombre:'Paciente Prueba 21',nss:'6150387724',agr:'1M1978OR',proc:'RAFI de tobillo derecho',dx:'S82.8',lado:'Derecho',sala:'Sala 2',fin:'10:40',sangrado:150,mayor:false,cron:['Hipertensión'],alerg:[],anticoag:'No'},
-  {id:'q2',nombre:'Paciente Prueba 22',nss:'7741920358',agr:'4F1949ES',proc:'Hemiartroplastia de cadera izquierda',dx:'S72.0',lado:'Izquierdo',sala:'Sala 1',fin:'09:55',sangrado:420,mayor:true,cron:['Hipertensión','Cardiaca'],alerg:['Penicilina'],anticoag:'No'},
-  {id:'q3',nombre:'Paciente Prueba 23',nss:'2209645513',agr:'2M2001PE',proc:'Aseo y desbridamiento de mano derecha',dx:'L02.4',lado:'Derecho',sala:'Sala 3',fin:'11:05',sangrado:30,mayor:false,cron:[],alerg:[],anticoag:'No'},
-  {id:'q4',nombre:'Paciente Prueba 25',nss:'4486120397',agr:'1M1969OR',proc:'Enclavado centromedular de fémur derecho',dx:'S72.3',lado:'Derecho',sala:'Sala 4',fin:'11:30',sangrado:90,mayor:true,cron:[],alerg:[],anticoag:'No'}
+  {id:'q1',cir:D3,nombre:'Paciente Prueba 21',nss:'6150387724',agr:'1M1978OR',proc:'RAFI de tobillo derecho',dx:'S82.8',lado:'Derecho',sala:'Sala 2',fin:'10:40',sangrado:150,mayor:false,cron:['Hipertensión'],alerg:[],anticoag:'No'},
+  {id:'q2',cir:D1,nombre:'Paciente Prueba 22',nss:'7741920358',agr:'4F1949ES',proc:'Hemiartroplastia de cadera izquierda',dx:'S72.0',lado:'Izquierdo',sala:'Sala 1',fin:'09:55',sangrado:420,mayor:true,cron:['Hipertensión','Cardiaca'],alerg:['Penicilina'],anticoag:'No'},
+  {id:'q3',cir:D2,nombre:'Paciente Prueba 23',nss:'2209645513',agr:'2M2001PE',proc:'Aseo y desbridamiento de mano derecha',dx:'L02.4',lado:'Derecho',sala:'Sala 3',fin:'11:05',sangrado:30,mayor:false,cron:[],alerg:[],anticoag:'No'},
+  {id:'q4',cir:D3,nombre:'Paciente Prueba 25',nss:'4486120397',agr:'1M1969OR',proc:'Enclavado centromedular de fémur derecho',dx:'S72.3',lado:'Derecho',sala:'Sala 4',fin:'11:30',sangrado:90,mayor:true,cron:[],alerg:[],anticoag:'No'}
 ];
 const PRE_QX=['foto','nombre','nss','agr','dx','lado','cron','alerg','anticoag','sangrado'];
 const PREVIOS=[{nss:'3301874459',nombre:'Paciente Prueba 30',med:D3,egreso:'12 oct 2026'}];
@@ -1193,13 +1193,17 @@ function luhn10(t){let s=0;for(let i=0;i<10;i++){let d=+t[i];if(i%2===1){d*=2;if
 const nombreOk=s=>String(s||'').trim().length>=3;
 const nssOk=s=>/^\d{10,11}$/.test(s||'');
 const idOk=d=>nombreOk(d.nombre)&&nssOk(d.nss)&&!!parseAgr(d.agr);
-const oblOk=d=>idOk(d)&&!!d.dx;
+const ladoOk=d=>!(d.dx&&d.dx.l)||!!d.lado;
+const oblOk=d=>idOk(d)&&!!d.dx&&ladoOk(d);
 const tiro=d=>!!(d.cron&&d.cron.includes('Tiroides'));
 const edadDe=d=>{const a=parseAgr(d.agr);return a?a.edad:null};
 const needsVal=d=>{const e=edadDe(d);return(e!=null&&e>45)||!!(d.cron&&d.cron.length)};
 const LABK=d=>['hb','tp','plt','glu'].concat(tiro(d)?['tsh']:[]);
 const hasLab=(d,k)=>!!(d.labs&&d.labs[k]&&d.labs[k].v!=null);
 const est=d=>d.est||[];
+/* Posquirúrgico: el tratante es el cirujano; si el médico fue suplido, el titular. El rol no avanza. */
+function medPosqx(d){if(d.via!=='posqx')return;if(d.medF==='manual')return;if(d.supl&&d.titular){d.med=d.titular;d.medF='suplencia'}else{d.med=d.cirujano||null;d.medF='cirujano'}}
+const medTxt=d=>({rol:'por rol',propio:'quien lo ingresa',reingreso:'su médico anterior',manual:'asignado a mano',cirujano:'lo operó',suplencia:`operó ${d.cirujano||''} en suplencia`})[d.medF]||'';
 /* ¿Requiere protocolo prequirúrgico? Sin respuesta vale la sugerencia; sin sugerencia, Sí (lo seguro: crea pendientes). */
 const preqSug=via=>via==='urg'?'si':via==='ce'?'no':null;
 const preq=d=>d.via==='posqx'?'no':(d.preq||preqSug(d.via)||'si');
@@ -1212,11 +1216,12 @@ function sem(d){
   LABK(d).forEach(k=>{if(!hasLab(d,k))return;else if(LAB[k].crit&&LAB[k].crit(d.labs[k].v))red.push(LAB[k].t+' fuera de rango');else if(LAB[k].out(d.labs[k].v))yel.push(LAB[k].s+' fuera de rango')});
   const me=[];if(!est(d).includes('ECG'))me.push('ECG');if(!est(d).includes('Tele'))me.push('tele de tórax');if(me.length)yel.push('falta '+listaY(me));
   if(needsVal(d)){const mv=['vpo','vpa'].filter(k=>!d[k]).map(k=>k.toUpperCase());if(mv.length)yel.push('falta '+listaY(mv))}
-  if(needsVal(d))['vpo','vpa'].forEach(k=>{const r=d[k];if(!r)return;else if(r==='noapto')red.push(k.toUpperCase()+' no apto');else if(r==='cond')yel.push(k.toUpperCase()+' condicionada')});
-  return red.length?{c:'red',t:'No operable por ahora',r:red.concat(yel)}:yel.length?{c:'yellow',t:'Le falta protocolo',r:yel}:{c:'green',t:'Listo para programar',r:[]};
+  if(needsVal(d))['vpo','vpa'].forEach(k=>{const r=d[k];if(!r)return;else if(r==='noapto')red.push(k.toUpperCase()+' no apto');});
+  const av=needsVal(d)?['vpo','vpa'].filter(k=>d[k]==='cond').map(k=>k.toUpperCase()+' condicionada: la condición se muestra al programar'):[];
+  return red.length?{av,c:'red',t:'No operable por ahora',r:red.concat(yel)}:yel.length?{av,c:'yellow',t:'Le falta protocolo',r:yel}:{av,c:'green',t:'Listo para programar',r:[]};
 }
 const SALIDA={alta:['Alta','Menos de 24 h; puede irse hoy','door','green'],prealta:['Prealta','Más de 24 h; pasa sola a listo para alta','clock','teal'],evol:['En evolución','Sin fecha: complicación, grave u otro servicio','activity','orange']};
-function estadoDe(d){if(d.via==='posqx')return d.salida?SALIDA[d.salida][0]:'En evolución';if(!conProto(d))return'En evolución';return sem(d).c==='green'?'Listo para programar':'Recién ingresado'}
+function estadoDe(d){if(d.via==='posqx')return d.salida?SALIDA[d.salida][0]:'En evolución';if(!conProto(d))return'En evolución · manejo médico';return sem(d).c==='green'?'Listo para programar':'Recién ingresado'}
 function pendList(d){
   const p=[];const P=(t,i,s)=>p.push({t,i,s});
   if(d.cron==null)P('Preguntar enfermedades crónicas','doc','cron');
@@ -1228,6 +1233,9 @@ function pendList(d){
     if(d.labEsp==null)P('¿Pidieron laboratorio especial?','flask','labesp');else d.labEsp.forEach(x=>P('Laboratorio especial: '+x.toLowerCase(),'flask','labesp'));
     P('Rx de control posquirúrgica','bone',null);
     if(!d.salida)P('Definir salida: alta, prealta o evolución','door','salida');
+    if(d.salida==='evol'&&!d.motivoEvol)P('Anotar motivo de evolución','activity','salida');
+    if(d.supl&&!d.titular)P('Elegir médico tratante titular','person','titular');
+    if(!d.cirujano)P('Anotar quién lo operó','person','cirujano');
   }else if(conProto(d)){
     if(d.labsMode!=='capt')P(d.labsMode==='tomados'?'¿Ya llegaron los laboratorios?':'Pedir laboratorios prequirúrgicos','flask','labs');
     else{const m=['hb','tp','plt','glu'].filter(k=>!hasLab(d,k));if(m.length)P('Completar laboratorios: '+m.map(k=>LAB[k].s).join(', '),'flask','labs')}
@@ -1240,7 +1248,7 @@ function pendList(d){
   return p;
 }
 function blank(via){
-  return{via,med:via==='ce'?YO:ROL[rolIdx],medF:via==='ce'?'propio':'rol',fecha:HOY,hora:ahora(),
+  return{via,med:via==='ce'?YO:via==='posqx'?null:ROL[rolIdx],medF:via==='ce'?'propio':via==='posqx'?'cirujano':'rol',cirujano:null,supl:false,titular:null,motivoEvol:null,fecha:HOY,hora:ahora(),
     qx:null,ocr:false,nombre:'',nss:'',agr:'',dx:null,lado:null,dxdet:'',cama:null,servicio:null,camaOtro:null,motivoOtro:null,proposito:null,
     preq:null,labEsp:null,cron:null,alerg:null,anticoag:null,labsMode:null,labs:{},est:null,valMode:null,vpo:null,vpa:null,sangrado:null,hbpq:null,salida:null}
 }
@@ -1267,24 +1275,32 @@ const servT=k=>(SERV.find(s=>s.k===k)||{t:'Otro servicio'}).t;
 
 S('via',{sec:'Ingreso',title:'¿Por dónde llega?',hidden:1,
   body:d=>`<div class="opts">${Object.entries(VIAS).map(([k,v])=>opt(k,v.t,v.d,v.i,v.c,d.via===k)).join('')}</div>`,
-  pick:(d,v)=>{if(d.via===v)return;d.via=v;if(d.medF==='rol'||d.medF==='propio'){d.med=v==='ce'?YO:ROL[rolIdx];d.medF=v==='ce'?'propio':'rol'}}});
+  pick:(d,v)=>{if(d.via===v)return;d.via=v;if(v==='posqx'){d.medF='cirujano';medPosqx(d)}else if(['rol','propio','cirujano','suplencia'].includes(d.medF)){d.med=v==='ce'?YO:ROL[rolIdx];d.medF=v==='ce'?'propio':'rol'}}});
 S('hora',{sec:'Ingreso',title:'¿A qué hora ingresó?',sub:'Viene puesta la hora de ahora.',hidden:1,
   body:d=>{const n=new Date();const o=[['ahora','Ahora',0],['h1','Hace 1 hora',1],['h2','Hace 2 horas',2],['h4','Hace 4 horas',4],['h8','Hace 8 horas',8]];
     return`<div class="opts">${o.map(([k,l,h])=>{const t=hhmm(new Date(n.getTime()-h*3600e3));return opt(t,l,t,'clock','gray',d.hora===t,'sm')}).join('')}</div>`},
   pick:(d,v)=>{d.hora=v}});
-S('med',{sec:'Ingreso',title:'Médico tratante',sub:'Lo asigna el rol. Si lo cambias a mano, el rol no avanza.',hidden:1,
+S('med',{sec:'Ingreso',title:'Médico tratante',sub:d=>d.via==='posqx'?'Es el cirujano que lo operó. Si lo cambias a mano, el rol no avanza.':'Lo asigna el rol. Si lo cambias a mano, el rol no avanza.',hidden:1,
   body:d=>`<div class="opts">${ROL.map(m=>opt(m,m,m===ROL[rolIdx]?'Siguiente en el rol':(m===YO?'Tú':''),'person','blue',d.med===m)).join('')}</div>`,
-  pick:(d,v)=>{if(v!==d.med){d.med=v;d.medF=(v===ROL[rolIdx]&&d.via!=='ce')?'rol':(d.via==='ce'&&v===YO?'propio':'manual')}}});
+  pick:(d,v)=>{if(v===d.med)return;d.med=v;if(d.via==='posqx'){d.medF=v===d.cirujano?'cirujano':'manual';if(d.medF==='cirujano')d.supl=false;return}d.medF=(v===ROL[rolIdx]&&d.via!=='ce')?'rol':(d.via==='ce'&&v===YO?'propio':'manual')}});
 
-S('qx',{sec:'Cirugía',title:'¿De qué cirugía viene?',sub:'Cirugías terminadas hoy. Si eliges una, sus datos ya vienen llenos.',
-  body:d=>`<div class="opts">${QX.map(q=>opt(q.id,q.nombre,`${q.proc} · ${q.sala} · terminó ${q.fin}`,'scissors','purple',d.qx===q.id)).join('')}${opt('urg','Cirugía de urgencia sin programar','Capturas sus datos aquí','ambulance','gray',d.qx==='urg')}</div>`,
+S('qx',{sec:'Cirugía',title:'¿De qué cirugía viene?',sub:'Si eliges una, sus datos ya vienen llenos y su cirujano queda como médico tratante.',
+  body:d=>`<div class="opts"><button type="button" class="opt sm tg" id="g-qx-supl" data-a="supl" aria-pressed="${!!d.supl}"><span class="chk">${ic('check')}</span><span class="ot"><b>El médico fue suplido</b><small>Márcalo antes de elegir; luego eliges a su médico tratante</small></span></button></div>
+    <div class="q-group-h">Terminadas hoy</div><div class="opts">${QX.map(q=>opt(q.id,q.nombre,`${q.proc} · ${q.sala} · terminó ${q.fin} · ${q.cir}`,'scissors','purple',d.qx===q.id)).join('')}${opt('urg','Cirugía de urgencia sin programar','Capturas sus datos aquí','ambulance','gray',d.qx==='urg')}</div>`,
   pick:(d,v)=>{
     if(d.qx&&d.qx!=='urg'&&d.qx!==v){const b=blank('posqx');PRE_QX.forEach(k=>{if(F.ans[k]==='pre')delete F.ans[k]});Object.assign(d,{nombre:'',nss:'',agr:'',dx:null,lado:null,cron:null,alerg:null,anticoag:null,sangrado:null})}
-    d.qx=v;if(v==='urg')return;
-    const q=QX.find(x=>x.id===v);
+    d.qx=v;delete F.ans.cirujano;delete F.ans.titular;if(d.medF==='manual')d.medF='cirujano';
+    if(v==='urg'){d.cirujano=null;medPosqx(d);return}
+    const q=QX.find(x=>x.id===v);d.cirujano=q.cir;if(d.titular===q.cir)d.titular=null;medPosqx(d);
     Object.assign(d,{nombre:q.nombre,nss:q.nss,agr:q.agr,ocr:false,dx:cie(q.dx),lado:q.lado,cron:q.cron.slice(),alerg:q.alerg.slice(),anticoag:q.anticoag,sangrado:q.sangrado});
     PRE_QX.forEach(k=>F.ans[k]='pre');}});
 
+S('cirujano',{sec:'Cirugía',title:'¿Quién lo operó?',sub:d=>d.supl?'Operó en suplencia; después eliges a su médico tratante.':'Queda como su médico tratante. El rol no avanza.',
+  body:d=>`<div class="opts">${ROL.map(m=>opt(m,m,'','person','blue',d.cirujano===m)).join('')}</div>`,
+  pick:(d,v)=>{d.cirujano=v;if(d.titular===v)d.titular=null;medPosqx(d)}});
+S('titular',{sec:'Cirugía',title:'¿Quién es su médico tratante?',sub:d=>`${esc(d.cirujano||'El cirujano')} operó en suplencia.`,
+  body:d=>`<div class="opts">${ROL.filter(m=>m!==d.cirujano).map(m=>opt(m,m,'','person','blue',d.titular===m)).join('')}</div>`,
+  pick:(d,v)=>{d.titular=v;medPosqx(d)}});
 S('foto',{sec:'Identificación',title:'Datos del paciente',sub:'La foto de la cartilla llena nombre, NSS y agregado. Tú solo revisas.',
   body:d=>`<div class="opts">${opt('foto','Tomar foto de la cartilla','Se lee sola · después revisas','camera','indigo',d.ocr,'tall')}${opt('manual','Escribir a mano','Nombre, NSS y agregado','pen','gray',false)}</div>`,
   pick:(d,v)=>{if(v==='manual'){d.ocr=false;delete F.ans.revisar;return}camSim();return false}});
@@ -1414,9 +1430,12 @@ S('val',{sec:'Valoraciones',title:'¿Ya tiene valoraciones?',sub:d=>{const e=eda
 ['ecg','tele'].forEach(k=>S(k,{sec:'Estudios',title:k==='ecg'?'¿Ya tiene electrocardiograma?':'¿Ya tiene tele de tórax?',
   body:d=>`<div class="opts">${opt('si','Sí, ya está','','check','green',false)}${opt('no','Aún no','Sigue pendiente','clock','gray',false)}</div>`,
   pick:(d,v)=>{const t=k==='ecg'?'ECG':'Tele';d.est=est(d).filter(x=>x!==t);if(v==='si')d.est.push(t)}}));
+S('motivoEvol',{sec:'Después de la cirugía',title:'¿Por qué queda en evolución?',sub:'El motivo es obligatorio en "En evolución".',
+  body:d=>`<div class="opts">${['Complicación','Se agravó','A cargo de otro servicio','Envío a tercer nivel','Otro motivo'].map(m=>opt(m,m,'',null,null,d.motivoEvol===m,'sm')).join('')}</div>`,
+  pick:(d,v)=>{d.motivoEvol=v}});
 S('salida',{sec:'Después de la cirugía',title:'¿Cómo sigue?',opt:1,
   body:d=>`<div class="opts">${Object.entries(SALIDA).map(([k,[l,s,i,c]])=>opt(k,l,s,i,c,d.salida===k)).join('')}</div>`,
-  pick:(d,v)=>{d.salida=v},later:d=>{d.salida=null}});
+  pick:(d,v)=>{d.salida=v;if(v!=='evol'){d.motivoEvol=null;delete F.ans.motivoEvol}},later:d=>{d.salida=null}});
 
 S('resumen',{sec:'Último paso',title:'Revisa y confirma',sub:'Toca un renglón para cambiarlo.',body:d=>sumIng(d),
   foot:d=>`<button type="button" class="big blue" id="f-confirm" data-a="confirm"${oblOk(d)?'':' disabled'}>${ic('check')}${oblOk(d)?'Ingresar al censo':'Faltan datos obligatorios'}</button>`});
@@ -1426,7 +1445,7 @@ S('presumen',{sec:'Último paso',title:'Revisa y guarda',sub:'Toca un renglón p
 /* Lista de pasos según la vía y lo contestado */
 function ingSteps(d){
   const s=[];
-  if(d.via==='posqx')s.push('qx');
+  if(d.via==='posqx'){s.push('qx');if(d.qx==='urg')s.push('cirujano');if(d.supl)s.push('titular')}
   s.push('foto');if(d.ocr)s.push('revisar');else s.push('nombre','nss','agr');
   s.push('dx');if(d.dx&&d.dx.l)s.push('lado');
   if(d.via==='otro')s.push('servicio','camaOtro','motivoOtro');
@@ -1438,14 +1457,14 @@ function ingSteps(d){
     s.push('preq');
     if(conProto(d)){s.push('labs');if(d.labsMode==='capt'){s.push('hb','tp','plt','glu');if(tiro(d))s.push('tsh')}}
     s.push('est');if(conProto(d)&&needsVal(d)){s.push('val');if(d.valMode==='capt')s.push('vpo','vpa')}
-  }else s.push('salida');
+  }else{s.push('salida');if(d.salida==='evol')s.push('motivoEvol')}
   s.push('resumen');return s;
 }
 function protoSteps(){const m=F.miss,s=[];if(m.labs.length){s.push('pl');if(F.plCapt)s.push(...m.labs)}if(m.ecg)s.push('ecg');if(m.tele)s.push('tele');if(m.vpo)s.push('vpo');if(m.vpa)s.push('vpa');s.push('presumen');return s}
 const stepsOf=()=>F.kind==='ing'?ingSteps(F.d):protoSteps();
 const flow=()=>stepsOf().filter(s=>F.ans[s]!=='pre');
 const DEP={foto:['revisar','nombre','nss','agr'],dx:['lado'],labs:['hb','tp','plt','glu','tsh'],pl:['hb','tp','plt','glu','tsh'],val:['vpo','vpa'],servicio:['camaOtro'],
-  qx:['foto','revisar','nombre','nss','agr','dx','lado','sangrado','hbpq','cron','alerg','anticoag'],cron:['tsh','val','vpo','vpa'],agr:['val','vpo','vpa'],revisar:['val','vpo','vpa'],sangrado:['hbpq'],preq:['labs','hb','tp','plt','glu','tsh','est','val','vpo','vpa'],via:['qx','foto','revisar','nombre','nss','agr','servicio','camaOtro','motivoOtro','proposito','cama','sangrado','hbpq','labs','est','val','salida']};
+  qx:['cirujano','titular','foto','revisar','nombre','nss','agr','dx','lado','sangrado','hbpq','cron','alerg','anticoag'],cron:['tsh','val','vpo','vpa'],agr:['val','vpo','vpa'],revisar:['val','vpo','vpa'],sangrado:['hbpq'],salida:['motivoEvol'],preq:['labs','hb','tp','plt','glu','tsh','est','val','vpo','vpa'],via:['qx','foto','revisar','nombre','nss','agr','servicio','camaOtro','motivoOtro','proposito','cama','sangrado','hbpq','labs','est','val','salida']};
 
 /* ================= Estado del embudo ================= */
 let F=null;let lastVis=[];
@@ -1511,13 +1530,12 @@ function updChrome(){
   else if(i<0){txt='Corrigiendo un dato';frac=barSpring.t}
   else{txt=`Pregunta ${i+1} de ${total}`;const n=total-i-1;left=n?`Faltan ${n}`:'Última pregunta';frac=i/total}
   $('#fStep').textContent=txt;
-  const canSkip=F.kind==='ing'&&!isSum&&oblOk(F.d)&&!['foto','revisar','nombre','nss','agr','dx','qx'].includes(F.cur);
+  const canSkip=F.kind==='ing'&&!isSum&&oblOk(F.d)&&!['foto','revisar','nombre','nss','agr','dx','lado','qx','cirujano','titular'].includes(F.cur);
   $('#fLeft').innerHTML=canSkip?`<button type="button" class="skip" id="f-skip" data-a="skip">${left?left+' · ':''}Ir al resumen${ic('chev-r')}</button>`:esc(left);
   barSpring.to(frac,{damping:1,response:.4});
   const d=F.d;
   if(F.kind==='ing'){
-    const mt={rol:'por rol',propio:'quien lo ingresa',reingreso:'su médico anterior',manual:'asignado a mano'}[d.medF];
-    $('#fPre').innerHTML=`${ic('check')}<span><b>${VIAS[d.via].t}</b> · hoy ${esc(d.hora)} · <b>${esc(d.med)}</b> (${mt})</span>`;
+    $('#fPre').innerHTML=`${ic('check')}<span><b>${VIAS[d.via].t}</b> · hoy ${esc(d.hora)} · ${d.med?`<b>${esc(d.med)}</b> (${esc(medTxt(d))})`:'tratante: quien lo opere'}</span>`;
   }else{const a=parseAgr(d.agr);$('#fPre').innerHTML=`${ic('person')}<span><b>${esc(d.nombre)}</b> · ${a?a.edad+' años · ':''}${esc(d.dx?d.dx.t:'')}${esc(ladoTxt(d))}</span>`}
 }
 function go(id,dir=1,push=true){
@@ -1627,23 +1645,23 @@ function labsTxt(d){
   return LABK(d).map(k=>hasLab(d,k)?`<span class="lv${LAB[k].out(d.labs[k].v)?' out':''}">${LAB[k].s} ${fmt(d.labs[k].v,LAB[k].dec)}</span>`:`<span class="lv" style="color:var(--label3)">${LAB[k].s} —</span>`).join(' · ');
 }
 function stateBox(d){
-  if(F.kind==='ing'&&d.via!=='posqx'&&!conProto(d))return`<div class="sum-state"><span class="dot gray"></span><div><b>Entrará como: En evolución</b><small>Sin protocolo prequirúrgico: no se crean pendientes de protocolo.</small></div></div>`;
-  if(d.via==='posqx'&&F.kind==='ing'){const s=d.salida?SALIDA[d.salida]:null;return`<div class="sum-state"><span class="dot ${s?'green':'gray'}"></span><div><b>Entrará como: ${s?s[0]:'En evolución'}</b><small>${s?s[1]:'Hasta que definas la salida.'}</small></div></div>`}
+  if(F.kind==='ing'&&d.via!=='posqx'&&!conProto(d))return`<div class="sum-state"><span class="dot gray"></span><div><b>Entrará como: En evolución · manejo médico</b><small>Sin protocolo prequirúrgico: no se crean pendientes de protocolo.</small></div></div>`;
+  if(d.via==='posqx'&&F.kind==='ing'){const s=d.salida?SALIDA[d.salida]:null;return`<div class="sum-state"><span class="dot ${s?'green':'gray'}"></span><div><b>Entrará como: ${s?s[0]:'En evolución'}${d.salida==='evol'&&d.motivoEvol?' · '+esc(d.motivoEvol.toLowerCase()):''}</b><small>${s?s[1]:'Hasta que definas la salida.'}</small></div></div>`}
   const s=sem(d);const st=s.c==='green'?'Listo para programar':'Recién ingresado';
-  return`<div class="sum-state"><span class="dot ${s.c}"></span><div><b>${F.kind==='ing'?'Entrará como':'Queda como'}: ${st}</b><small>${s.c==='green'?'Tiene protocolo completo y en rango.':esc(s.t+': '+s.r.slice(0,4).join(', ')+(s.r.length>4?'…':''))}</small></div></div>`;
+  return`<div class="sum-state"><span class="dot ${s.c}"></span><div><b>${F.kind==='ing'?'Entrará como':'Queda como'}: ${st}</b><small>${s.c==='green'?'Tiene protocolo completo.':esc(s.t+': '+s.r.slice(0,4).join(', ')+(s.r.length>4?'…':''))}${s.av.length?'<br>'+esc(s.av.join('. ')):''}</small></div></div>`;
 }
 function pendBox(d){const p=pendList(d);if(!p.length)return`<div class="s-h">Pendientes</div><div class="pl2"><div class="pi">${ic('check')}Sin pendientes</div></div>`;
   return`<div class="s-h">${p.length>1?`Se crearán ${p.length} pendientes`:'Se creará 1 pendiente'}</div><div class="pl2">${p.map(x=>`<div class="pi">${ic(x.i)}${esc(x.t)}</div>`).join('')}</div>`}
 function sumIng(d){
   const a=parseAgr(d.agr);const idS=k=>d.ocr?'revisar':k;
-  const medT={rol:'Por rol',propio:'Quien lo ingresa',reingreso:'Reingreso: su médico anterior',manual:'Cambio manual; el rol no avanza'}[d.medF];
+  const medT={rol:'Por rol',propio:'Quien lo ingresa',reingreso:'Reingreso: su médico anterior',manual:'Cambio manual; el rol no avanza',cirujano:'Lo operó',suplencia:`Operó ${esc(d.cirujano||'')} en suplencia`}[d.medF];
   let h=idCard(d)+`<div style="margin-top:12px">${stateBox(d)}</div>`;
-  h+=`<div class="s-h">Ingreso · ya resuelto</div><div class="srows">${srow('via','Vía',esc(VIAS[d.via].t))}${srow('hora','Fecha y hora',`Hoy ${HOY} · ${esc(d.hora)}`)}${srow('med','Médico tratante',`${esc(d.med)}<small>${medT}</small>`)}</div>`;
+  h+=`<div class="s-h">Ingreso · ya resuelto</div><div class="srows">${srow('via','Vía',esc(VIAS[d.via].t))}${srow('hora','Fecha y hora',`Hoy ${HOY} · ${esc(d.hora)}`)}${srow(d.via==='posqx'&&d.medF==='suplencia'?'titular':d.via==='posqx'&&d.qx==='urg'&&d.medF==='cirujano'?'cirujano':'med','Médico tratante',d.med?`${esc(d.med)}<small>${medT}</small>`:'—',{id:'med',tag:d.med?'':TAG_P})}</div>`;
   if(d.via==='posqx'){const q=QX.find(x=>x.id===d.qx);h+=`<div class="s-h">Cirugía</div><div class="srows">${srow('qx','Cirugía',q?`${esc(q.proc)}<small>${q.sala} · terminó ${q.fin}</small>`:(d.qx==='urg'?'De urgencia, sin programar':'—'),{tag:d.qx?'':TAG_P})}${srow('sangrado','Sangrado',d.sangrado!=null?fmt(d.sangrado,0)+' ml':'—',{tag:d.sangrado==null?TAG_P:''})}${srow('salida','Salida',d.salida?SALIDA[d.salida][0]:'—',{tag:d.salida?'':TAG_P})}</div>`}
   if(d.via==='posqx')h+=`<div class="s-h">Laboratorios de control</div><div class="srows">${hbSug(d)?srow('hbpq','Hb posquirúrgica',d.hbpq!=null?`${fmt(d.hbpq,1)} g/dL`:`Se pedirá<small>${qxMayor(d)?'Cirugía mayor':''}${qxMayor(d)&&d.sangrado>100?' · ':''}${d.sangrado>100?'Sangrado > 100 ml':''}</small>`,{cls:d.hbpq!=null&&d.hbpq<10?'red':''}):''}${srow('labesp','Especiales',d.labEsp==null?'—':d.labEsp.length?esc(d.labEsp.join(', ')):'Ninguno',{tag:d.labEsp==null?TAG_P:''})}</div>`;
   h+=`<div class="s-h">Paciente</div><div class="srows">${srow(idS('nombre'),'Nombre',d.nombre?esc(d.nombre):'—',{id:'nombre',tag:nombreOk(d.nombre)?'':TAG_OB})}${srow(idS('nss'),'NSS',d.nss?esc(d.nss):'—',{id:'nss',tag:nssOk(d.nss)?'':TAG_OB})}${srow(idS('agr'),'Agregado',d.agr?`${esc(d.agr)}${a?`<small>${a.sexo==='F'?'Mujer':'Hombre'} · ${a.edad} años</small>`:''}`:'—',{id:'agr',tag:a?'':TAG_OB})}</div>`;
   const cama=d.via==='otro'?null:(d.cama==='espera'?'En espera de cama':d.cama||'—');
-  h+=`<div class="s-h">Clínico</div><div class="srows">${srow('dx','Diagnóstico',d.dx?`${esc(d.dx.t)}${esc(ladoTxt(d))}<small>${d.dx.c?esc(d.dx.c):'Texto libre'}</small>`:'—',{tag:d.dx?'':TAG_OB})}${d.dx&&d.dx.l?srow('lado','Lado',d.lado||'—',{tag:d.lado?'':TAG_P}):''}${srow('dxdet','Detalle',d.dxdet?esc(d.dxdet):'Agregar (opcional)',{cls:d.dxdet?'':'muted'})}`;
+  h+=`<div class="s-h">Clínico</div><div class="srows">${srow('dx','Diagnóstico',d.dx?`${esc(d.dx.t)}${esc(ladoTxt(d))}<small>${d.dx.c?esc(d.dx.c):'Texto libre'}</small>`:'—',{tag:d.dx?'':TAG_OB})}${d.dx&&d.dx.l?srow('lado','Lado',d.lado||'—',{tag:d.lado?'':TAG_OB}):''}${srow('dxdet','Detalle',d.dxdet?esc(d.dxdet):'Agregar (opcional)',{cls:d.dxdet?'':'muted'})}`;
   if(d.via==='otro')h+=srow('servicio','Servicio',d.servicio?esc(servT(d.servicio)):'—',{tag:d.servicio?'':TAG_P})+srow('camaOtro','Cama',d.camaOtro&&d.camaOtro!=='nose'?esc(d.camaOtro):'Sin anotar')+srow('motivoOtro','Motivo',d.motivoOtro?esc(d.motivoOtro):'—',{tag:d.motivoOtro?'':TAG_P});
   if(d.via==='ce')h+=srow('proposito','Para qué',d.proposito?(d.proposito==='cirugia'?'Cirugía programada':'Toma de estudios'):'—');
   if(cama)h+=srow('cama','Cama',cama);
@@ -1771,6 +1789,7 @@ document.addEventListener('click',e=>{
       const no=a.closest('.scr').querySelector('[data-a="pick"]');no&&no.setAttribute('aria-pressed','false');
       const ok=$('#f-ok');if(ok&&st.canOk)ok.disabled=!st.canOk(F.d);break}
     case'ok':okStep();break;
+    case'supl':{if(!F)return;F.d.supl=!F.d.supl;if(!F.d.supl){F.d.titular=null;delete F.ans.titular}medPosqx(F.d);a.setAttribute('aria-pressed',String(F.d.supl));haptic();updChrome();break}
     case'later':{if(!F||F.busy)return;const st=STEPS[F.cur];st.later&&st.later(F.d);F.ans[F.cur]='later';haptic();next();break}
     case'nolab':{if(!F||F.busy)return;const st=STEPS[F.cur];st.nolab(F.d);F.ans[F.cur]='done';haptic();next();break}
     case'key':if(F)kpKey(v);break;
@@ -1814,6 +1833,6 @@ scroller.addEventListener('scroll',()=>{const y=scroller.scrollTop;topbar.classL
 window.addEventListener('resize',()=>{applyFun(funSpring.x)});
 
 renderHome();renderMeter();
-window.__emb={get F(){return F},get lastVis(){return lastVis},meter,records:()=>records,drafts:()=>drafts,get modalOpen(){return modalOpen},get funOpen(){return funOpen}};
+window.__emb={sem,blank,get F(){return F},get lastVis(){return lastVis},meter,records:()=>records,drafts:()=>drafts,get modalOpen(){return modalOpen},get funOpen(){return funOpen}};
 })();
 </script>
