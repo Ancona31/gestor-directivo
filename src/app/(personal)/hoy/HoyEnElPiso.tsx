@@ -98,7 +98,13 @@ export function HoyEnElPiso(props: {
   pacienteInicial: string | null;
 }) {
   return (
-    <ProveedorPiso esJefe={props.esJefe}>
+    <ProveedorPiso
+      esJefe={props.esJefe}
+      cuotaAdjuntos={{
+        archivos: props.censo.config.adjuntos_max_por_estancia,
+        mb: props.censo.config.adjuntos_mb_por_estancia,
+      }}
+    >
       <Contenido {...props} />
     </ProveedorPiso>
   );

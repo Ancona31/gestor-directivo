@@ -38,7 +38,9 @@ import {
   reasignarAccion,
   retirarPorErrorAccion,
 } from "./acciones";
+import { SeccionAdjuntos } from "./Adjuntos";
 import { usePiso } from "./contexto";
+import { LabsPersonalizados } from "./LabsPersonalizados";
 import {
   AlertasEnLinea,
   BotonSiguientePaso,
@@ -49,6 +51,14 @@ import {
   textoCama,
   textoSexo,
 } from "./piezas";
+
+/** Lo que hay plegado en "Más", en pocas palabras (con estudios y documentos si los hay). */
+function resumenMas(p: PacienteDelCenso): string {
+  const n = (p.adjuntos?.estudios ?? 0) + (p.adjuntos?.documentos ?? 0);
+  return n > 0
+    ? `laboratorios, ${n} ${n === 1 ? "estudio o documento" : "estudios y documentos"}, datos`
+    : "estado, grave, cama, laboratorios, estudios, datos";
+}
 
 /** Texto que se copia de un paciente: los datos de identificación separados por tabulador. */
 export const ENCABEZADO_COPIA = "Nombre\tNSS\tAgregado\tEdad\tGénero\tCama\tDiagnóstico";
@@ -323,9 +333,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         className="esquina-continua boton-resorte flex min-h-fila w-full items-center gap-3 rounded-grupo bg-superficie px-4 text-left"
       >
         <span className="flex-1 text-encabezado font-semibold text-texto">Más</span>
-        <span className="truncate text-pie text-texto-secundario">
-          estado, grave, cama, laboratorios, datos
-        </span>
+        <span className="truncate text-pie text-texto-secundario">{resumenMas(p)}</span>
         <Icono
           nombre="chevron-derecha"
           tamano={17}
@@ -415,6 +423,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
 
             <Laboratorios p={p} />
             <Valoraciones p={p} />
+            <SeccionAdjuntos p={p} />
 
             {p.relojMeta && p.meta_tiempo ? (
               <div className="esquina-continua flex items-center gap-4 rounded-grupo bg-superficie p-4">
@@ -946,55 +955,62 @@ function nivelLab(alertas: AlertaLab[], estudio: EstudioLab): "rojo" | "amarillo
   return a.length > 0 ? "amarillo" : null;
 }
 
+/** Los cinco fijos siempre presentes (con o sin dato), con el nivel del dominio. */
 function Laboratorios({ p }: { p: PacienteDelCenso }) {
-  const presentes = LABS.filter((l) => p.labs[l.clave]);
   return (
     <section className="flex flex-col gap-2" aria-label="Laboratorios">
       <h3 className="px-4 text-pie text-texto-secundario uppercase">Laboratorios</h3>
-      {presentes.length === 0 ? (
-        <p className="px-4 text-subencabezado text-texto-secundario">
-          Sin laboratorios capturados.
-        </p>
-      ) : (
-        <div className="grid grid-cols-3 gap-2">
-          {presentes.map((l) => {
-            const m = p.labs[l.clave]!;
-            const nivel = nivelLab(p.alertasLab, l.clave);
-            return (
-              <div
-                key={l.clave}
-                className={clases(
-                  "esquina-continua flex flex-col rounded-[0.875rem] px-3 py-2.5",
-                  nivel === "rojo"
-                    ? "bg-rojo-suave text-rojo-texto"
-                    : nivel === "amarillo"
-                      ? "bg-amarillo-suave text-amarillo-texto"
-                      : "bg-superficie text-texto",
-                )}
-              >
-                <span className="flex items-center justify-between text-pie font-semibold">
-                  {l.nombre}
-                  {nivel ? <Icono nombre="atencion" tamano={13} grosor={2.4} /> : null}
-                </span>
-                <span className="text-titulo-3 font-bold tabular-nums">
-                  {l.fmt(m.valor)}
-                  <span className="ml-0.5 text-leyenda font-semibold">{l.unidad}</span>
-                </span>
-                <span
-                  className={clases("text-leyenda", nivel ? "opacity-80" : "text-texto-secundario")}
-                >
-                  {fechaCorta(m.tomado_en)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <div className="grid grid-cols-3 gap-2">
+        {LABS.map((l) => {
+          const m = p.labs[l.clave];
+          const nivel = m ? nivelLab(p.alertasLab, l.clave) : null;
+          return (
+            <div
+              key={l.clave}
+              className={clases(
+                "esquina-continua flex flex-col rounded-[0.875rem] px-3 py-2.5",
+                nivel === "rojo"
+                  ? "bg-rojo-suave text-rojo-texto"
+                  : nivel === "amarillo"
+                    ? "bg-amarillo-suave text-amarillo-texto"
+                    : "bg-superficie text-texto",
+              )}
+            >
+              <span className="flex items-center justify-between text-pie font-semibold">
+                {l.nombre}
+                {nivel ? <Icono nombre="atencion" tamano={13} grosor={2.4} /> : null}
+              </span>
+              {m ? (
+                <>
+                  <span className="text-titulo-3 font-bold tabular-nums">
+                    {l.fmt(m.valor)}
+                    <span className="ml-0.5 text-leyenda font-semibold">{l.unidad}</span>
+                  </span>
+                  <span
+                    className={clases(
+                      "text-leyenda",
+                      nivel ? "opacity-80" : "text-texto-secundario",
+                    )}
+                  >
+                    {fechaCorta(m.tomado_en)}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="text-titulo-3 font-bold text-texto-terciario">—</span>
+                  <span className="text-leyenda text-texto-secundario">Sin dato</span>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
       {p.alertasLab.length > 0 ? (
         <p className="px-4 text-pie text-texto-secundario">
           {p.alertasLab.map((a) => a.texto).join(" · ")}
         </p>
       ) : null}
+      <LabsPersonalizados p={p} />
     </section>
   );
 }

@@ -43,6 +43,8 @@ interface ValorPiso {
   sesionVencida: boolean;
   /** Quien mira es el jefe con su cuenta (reasignar, retirar por error, tareas del jefe). */
   esJefe: boolean;
+  /** Cuota de adjuntos por internamiento (banderas.censo): para avisar antes de subir. */
+  cuotaAdjuntos: { archivos: number; mb: number };
 }
 
 const Contexto = createContext<ValorPiso | null>(null);
@@ -52,6 +54,8 @@ export function usePiso(): ValorPiso {
   if (!v) throw new Error("usePiso fuera de <ProveedorPiso>");
   return v;
 }
+
+const CUOTA_FABRICA = { archivos: 30, mb: 60 };
 
 /** Cada cuánto, como mínimo, se piden datos frescos al volver a la pestaña. */
 const FRESCURA_MS = 20_000;
@@ -64,9 +68,11 @@ const FRESCURA_MS = 20_000;
 export function ProveedorPiso({
   children,
   esJefe = false,
+  cuotaAdjuntos = CUOTA_FABRICA,
 }: {
   children: ReactNode;
   esJefe?: boolean;
+  cuotaAdjuntos?: { archivos: number; mb: number };
 }) {
   const router = useRouter();
   const [, iniciar] = useTransition();
@@ -186,8 +192,9 @@ export function ProveedorPiso({
       revisar,
       sesionVencida,
       esJefe,
+      cuotaAdjuntos,
     }),
-    [ocultos, resolver, tareas, marcarTarea, avisar, revisar, sesionVencida, esJefe],
+    [ocultos, resolver, tareas, marcarTarea, avisar, revisar, sesionVencida, esJefe, cuotaAdjuntos],
   );
 
   return (
