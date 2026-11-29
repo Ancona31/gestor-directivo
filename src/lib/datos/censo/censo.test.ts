@@ -22,6 +22,14 @@ import {
   crearPendienteLibre,
 } from "./operaciones";
 import { activarCama, altaCamas } from "./camas";
+import {
+  agregarLaboratorio,
+  anularLaboratorioPersonalizado,
+  corregirLaboratorio,
+  leerLaboratoriosPersonalizados,
+  leerSugerenciasLaboratorio,
+} from "./laboratorios";
+import { anularArchivo, editarAdjunto, leerAdjuntos } from "./adjuntos";
 
 type Respuesta = { data?: unknown; error?: { code: string; message: string; hint?: string } };
 
@@ -527,5 +535,81 @@ describe("ronda 2: envoltorios", () => {
       ["fn_alta_camas", { p_identificadores: ["301-A", "301-B"] }],
       ["fn_activar_cama", { p_cama: "c", p_activa: false }],
     ]);
+  });
+});
+
+describe("ronda 3: laboratorios personalizados y adjuntos", () => {
+  it("envoltorios con los argumentos de la base", async () => {
+    const { cliente, llamadas } = clienteFalso(() => ({ data: [] }));
+    await agregarLaboratorio(
+      cliente,
+      "e",
+      { nombre: "NT-proBNP", valor: "1450", unidad: "pg/mL" },
+      "k",
+    );
+    await agregarLaboratorio(cliente, "e", {
+      nombre: "ANA",
+      valor: "1:160",
+      tomadoEn: "2026-11-30T10:00:00Z",
+    });
+    await corregirLaboratorio(
+      cliente,
+      "l",
+      { nombre: "NT-proBNP", valor: "1500", unidad: "pg/mL" },
+      1,
+    );
+    await anularLaboratorioPersonalizado(cliente, "l", "Era de otro paciente");
+    await leerLaboratoriosPersonalizados(cliente, "e");
+    await leerSugerenciasLaboratorio(cliente);
+    await leerAdjuntos(cliente, "e");
+    await editarAdjunto(cliente, "j", { modalidad: "rx", descripcion: "Cadera AP" }, 1);
+    await anularArchivo(cliente, "a", "Foto equivocada");
+    expect(llamadas.map((l) => [l.nombre, l.args])).toEqual([
+      [
+        "fn_agregar_laboratorio",
+        {
+          p_estancia: "e",
+          p_nombre: "NT-proBNP",
+          p_valor: "1450",
+          p_unidad: "pg/mL",
+          p_clave_idempotencia: "k",
+        },
+      ],
+      [
+        "fn_agregar_laboratorio",
+        { p_estancia: "e", p_nombre: "ANA", p_valor: "1:160", p_tomado_en: "2026-11-30T10:00:00Z" },
+      ],
+      [
+        "fn_corregir_laboratorio_personalizado",
+        {
+          p_laboratorio: "l",
+          p_nombre: "NT-proBNP",
+          p_valor: "1500",
+          p_unidad: "pg/mL",
+          p_version_leida: 1,
+        },
+      ],
+      [
+        "fn_anular_laboratorio_personalizado",
+        { p_laboratorio: "l", p_motivo: "Era de otro paciente" },
+      ],
+      ["laboratorios_personalizados_de", { p_estancia: "e", p_incluir_anulados: false }],
+      ["sugerencias_laboratorio", {}],
+      ["adjuntos_de_estancia", { p_estancia: "e" }],
+      [
+        "fn_editar_adjunto",
+        { p_adjunto: "j", p_modalidad: "rx", p_descripcion: "Cadera AP", p_version_leida: 1 },
+      ],
+      ["fn_anular_archivo", { p_archivo: "a", p_motivo: "Foto equivocada" }],
+    ]);
+  });
+
+  it("la cuota llena tiene su propio código", () => {
+    expect(errorCenso({ code: "22023", message: "límite", hint: "cuota_adjuntos" }).codigo).toBe(
+      "cuota_adjuntos",
+    );
+    expect(
+      errorCenso({ code: "22023", message: "Hb es fijo", hint: "laboratorio_fijo" }).codigo,
+    ).toBe("dato_invalido");
   });
 });

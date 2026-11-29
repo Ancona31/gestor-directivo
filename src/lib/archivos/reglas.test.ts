@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   byteaDeHex,
+  bytesMaximosAdjunto,
   dimensionesReducidas,
+  OBJETIVO_ESTUDIO,
+  siguienteIntentoEstudio,
   hexDeBytes,
   LADO_MAXIMO_FOTO,
   segundosDeLectura,
@@ -52,5 +55,33 @@ describe("hexDeBytes y byteaDeHex", () => {
   it("solo acepta un SHA-256 en hex", () => {
     expect(() => byteaDeHex("abc")).toThrow();
     expect(() => byteaDeHex("A".repeat(64))).toThrow();
+  });
+});
+
+describe("estudio: objetivo de compresión (ronda 3)", () => {
+  it("topes iguales a la base (app.limite_bytes_tipo_archivo, 077)", () => {
+    expect(bytesMaximosAdjunto("estudio")).toBe(3145728);
+    expect(bytesMaximosAdjunto("documento")).toBe(10485760);
+  });
+  it("ya ligera: no reintenta", () => {
+    expect(siguienteIntentoEstudio({ ladoMaximo: 2000, calidad: 0.82 }, 400 * 1024)).toBeNull();
+  });
+  it("pesada: baja la calidad hasta 0.6, luego el lado a 1600, y se detiene", () => {
+    const pasos: { ladoMaximo: number; calidad: number }[] = [];
+    let i: { ladoMaximo: number; calidad: number } | null = {
+      ladoMaximo: OBJETIVO_ESTUDIO.ladoMaximo,
+      calidad: OBJETIVO_ESTUDIO.calidadInicial,
+    };
+    while (i) {
+      pasos.push(i);
+      i = siguienteIntentoEstudio(i, 900 * 1024);
+    }
+    expect(pasos).toEqual([
+      { ladoMaximo: 2000, calidad: 0.82 },
+      { ladoMaximo: 2000, calidad: 0.74 },
+      { ladoMaximo: 2000, calidad: 0.66 },
+      { ladoMaximo: 1600, calidad: 0.7 },
+      { ladoMaximo: 1600, calidad: 0.62 },
+    ]);
   });
 });

@@ -17,6 +17,7 @@ import type {
   ValoracionVigente,
   ViaIngreso,
 } from "./tipos";
+import type { LabPersonalizado, ResumenLabsPersonalizados } from "./laboratorios";
 import type { MotivoSemaforo } from "./semaforo";
 import type { ColorSemaforo } from "./tipos";
 
@@ -155,6 +156,10 @@ export interface FilaCenso {
     salida: SalidaMarcada | null;
   } | null;
   meta_tiempo: { nombre: string; horas_amarillo: number; horas_rojo: number } | null;
+  /** Ronda 3: laboratorios personalizados (no entran al semáforo). */
+  labs_personalizados?: ResumenLabsPersonalizados;
+  /** Ronda 3: estudios y documentos vivos (confirmados, sin anular). */
+  adjuntos?: { estudios: number; documentos: number };
 }
 
 export interface EgresoDelDia {
@@ -306,7 +311,14 @@ export interface HoyEnElPisoCrudo {
 }
 
 // ── Entrega de guardia (app.entrega_de_guardia) ────────────────────────────────
-export type SeccionEntrega = "ingresos" | "posoperados" | "altas" | "prealtas" | "detenidos";
+export type SeccionEntrega =
+  | "ingresos"
+  | "posoperados"
+  | "altas"
+  | "prealtas"
+  | "detenidos"
+  /** Ronda 3: laboratorios personalizados de la guardia (cada paciente con laboratorios_guardia). */
+  | "laboratorios";
 
 export interface EntregaDeGuardiaCrudo {
   guardia: { fecha: string; desde: string; hasta: string };
@@ -323,6 +335,7 @@ export interface EntregaDeGuardiaCrudo {
         paciente_estable: boolean | null;
         cirujano: string | null;
       };
+      laboratorios_guardia?: LabPersonalizado[];
     })[];
   }[];
 }

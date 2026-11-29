@@ -50,6 +50,10 @@ export interface ConfigCenso {
   tratante_modo: ModoTratante | string;
   /** Minutos en que quien ingresó (o el jefe) puede anular el ingreso. */
   anular_ingreso_min: number;
+  /** Adjuntos vivos (estudios y documentos) por internamiento (0077). */
+  adjuntos_max_por_estancia: number;
+  /** Megabytes vivos de adjuntos por internamiento (0077). */
+  adjuntos_mb_por_estancia: number;
 }
 
 /** Modos de asignación del médico tratante (banderas.censo.tratante_modo, 0073). */
@@ -112,6 +116,8 @@ export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
   ],
   tratante_modo: "quien_ingresa",
   anular_ingreso_min: 15,
+  adjuntos_max_por_estancia: 30,
+  adjuntos_mb_por_estancia: 60,
 });
 
 function mismoTipo(fabrica: unknown, valor: unknown): boolean {
