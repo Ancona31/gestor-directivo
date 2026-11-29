@@ -35,3 +35,8 @@
 ## Lector de cartilla
 
 - El proveedor con modelo sigue apagado. Ángel pide ver si hay alguna opción gratuita o de código abierto con IA para esa lectura.
+
+## Precisión posterior de Ángel
+
+- **Tratante en urgencias, por omisión:** el médico de base que ingresa se queda con el paciente (modo A). Debe poder cambiarse en el panel de jefatura: el modo de asignación, el orden del rol y la reasignación manual de cualquier paciente, para resolver conflictos.
+- **PaddleOCR:** de acuerdo con evaluarlo como siguiente escalón gratuito del lector de cartilla.
