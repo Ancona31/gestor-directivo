@@ -7,7 +7,7 @@
 import type { MotorOcr, PalabraMotor } from "../canal";
 import type { Gris } from "../imagen";
 import { archivo, leerManifiesto, Preparacion } from "../preparacion";
-import { RECURSOS_PADDLE } from "../recursos";
+import { RECURSOS_PADDLE, urlOcr } from "../recursos";
 import diccionarioJson from "./diccionario-latin.json";
 import {
   cajasDeMapa,
@@ -72,7 +72,10 @@ export const preparacionPaddle = new Preparacion<Trabajador>(async ({ descargar 
   const worker = new Worker(new URL("./trabajador.ts", import.meta.url), { type: "module" });
   const canal = conectar(worker);
   try {
-    await canal.pedir({ tipo: "iniciar", wasm, det, rec }, [wasm, det, rec]);
+    await canal.pedir(
+      { tipo: "iniciar", pegamento: urlOcr(RECURSOS_PADDLE.pegamento), wasm, det, rec },
+      [wasm, det, rec],
+    );
   } catch (e) {
     worker.terminate();
     throw e;

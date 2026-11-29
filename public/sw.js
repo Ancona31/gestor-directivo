@@ -14,7 +14,7 @@
  */
 const CACHE = "gestor-sin-conexion-v1";
 const CACHE_OCR = "gestor-ocr-v1";
-const RE_OCR = /^\/ocr\/[\w./-]+\.(js|wasm|onnx|gz)$/;
+const RE_OCR = /^\/ocr\/[\w./-]+\.(js|mjs|wasm|onnx|gz)$/;
 const PAGINA_SIN_CONEXION = "/sin-conexion.html";
 
 self.addEventListener("install", (evento) => {

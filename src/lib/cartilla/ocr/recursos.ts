@@ -30,6 +30,8 @@ export const RECURSOS_OCR = {
 export const RECURSOS_PADDLE = {
   /** Runtime de onnxruntime-web (WebAssembly SIMD, un hilo). */
   runtime: `/ocr/ort/${VERSION_ORT}/ort-wasm-simd-threaded.wasm`,
+  /** Pegamento JavaScript del runtime (lo importa el worker). */
+  pegamento: `/ocr/ort/${VERSION_ORT}/ort-wasm-simd-threaded.mjs`,
   deteccion: `/ocr/paddle/${VERSION_PADDLE}/det.onnx`,
   reconocimiento: `/ocr/paddle/${VERSION_PADDLE}/rec-latin.onnx`,
 } as const;

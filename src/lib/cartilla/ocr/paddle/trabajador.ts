@@ -1,14 +1,23 @@
 /**
  * Web Worker de PaddleOCR: corre los dos modelos ONNX (detección y reconocimiento) con
  * onnxruntime-web en WebAssembly, fuera del hilo de la página para que la interfaz no se congele.
- * Recibe los bytes ya descargados (el runtime .wasm y los modelos): no hace ninguna petición.
+ * Recibe los bytes ya descargados (el runtime .wasm y los modelos); solo pide al sitio el
+ * pegamento .mjs del runtime (24 KB, /ocr/ort/<versión>/), que next.config.ts deja fuera del
+ * paquete para no copiar el .wasm de 15 MB a cada despliegue.
  * Un solo hilo: el sitio no está aislado entre orígenes (sin COOP/COEP), así que no hay
  * SharedArrayBuffer para los hilos de WebAssembly.
  */
 import * as ort from "onnxruntime-web/wasm";
 
 type Mensaje =
-  | { id: number; tipo: "iniciar"; wasm: ArrayBuffer; det: ArrayBuffer; rec: ArrayBuffer }
+  | {
+      id: number;
+      tipo: "iniciar";
+      pegamento: string;
+      wasm: ArrayBuffer;
+      det: ArrayBuffer;
+      rec: ArrayBuffer;
+    }
   | { id: number; tipo: "correr"; modelo: "det" | "rec"; datos: Float32Array; dims: number[] };
 
 let det: ort.InferenceSession | null = null;
@@ -23,6 +32,7 @@ ambito.onmessage = async (e) => {
   const m = e.data;
   try {
     if (m.tipo === "iniciar") {
+      ort.env.wasm.wasmPaths = { mjs: m.pegamento };
       ort.env.wasm.wasmBinary = m.wasm;
       ort.env.wasm.numThreads = 1;
       ort.env.logLevel = "error";

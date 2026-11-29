@@ -36,12 +36,16 @@ Rama `f1-lector-paddle` (sale de `foundation`). Dos encargos:
 
 ### Archivos servidos desde el sitio (nunca desde un CDN)
 
-- `scripts/copiar-ocr.mjs` (corre en predev y prebuild) deja todo en `public/ocr/`, que está en `.gitignore`:
-  - Tesseract (`/ocr/7.0.0/…`), tomado de `node_modules`.
-  - `ort-wasm-simd-threaded.wasm` (`/ocr/ort/1.31.1/…`), tomado de `node_modules`.
-  - Los dos ONNX (`/ocr/paddle/ppocrv5-…/det.onnx` y `rec-latin.onnx`). **No vienen en npm**: el script los baja de la página oficial en Hugging Face **a una revisión fija y comprobando su SHA-256**, y los guarda en `node_modules/.cache/ocr-paddle/`.
-    - Si no se pueden bajar, avisa y sigue. Solo falla si Paddle es el motor configurado.
-    - Es una descarga al **compilar**, no en el teléfono. Ver "Requiere decisión".
+- `scripts/copiar-ocr.mjs` (corre en predev y prebuild) deja todo en `public/ocr/`, que está en `.gitignore`.
+- **Con Tesseract (por omisión) no hace ninguna petición externa**: solo copia de `node_modules` el worker, el núcleo y el modelo `spa` a `/ocr/7.0.0/`. El build de Vercel y el CI quedan como estaban.
+- **Solo si se pide PaddleOCR** agrega:
+  - el runtime de onnxruntime-web (`.wasm` y su pegamento `.mjs`, de `node_modules`) en `/ocr/ort/1.31.1/`;
+  - los dos ONNX (`/ocr/paddle/ppocrv5-…/det.onnx` y `rec-latin.onnx`), que se bajan **al compilar** de la página oficial de PaddlePaddle en Hugging Face, **a una revisión fija y comprobando su SHA-256**, con caché en `node_modules/.cache/ocr-paddle/`.
+  - Se pide con `NEXT_PUBLIC_LECTOR_CARTILLA_MOTOR=paddle` (motor de la app) o `OCR_PADDLE_EN_BUILD=1` (solo para evaluarlo en la muestra o medirlo).
+  - **Si se pide y la descarga falla, el build falla** con un mensaje claro (comprobado con la red cortada): no se publica un lector roto.
+- **Hugging Face es solo de compilación.** Su dirección vive únicamente en `scripts/copiar-ocr.mjs`. No está en ninguna lista blanca de la app en ejecución: `scripts/verificar-frontera.mjs` revisa `src/` y `worker/`, no `scripts/`, y sigue en verde.
+- `next.config.ts` hace que onnxruntime-web se empaquete sin su runtime: así el build ya no copia un `.wasm` de 15 MB a `.next/static` en cada despliegue. El worker recibe el `.wasm` descargado y carga su pegamento `.mjs` (24 KB) de `/ocr/ort/`.
+- **Avisos de terceros**: `AVISOS-DE-TERCEROS.md`, en la raíz del repositorio, trae la tabla de componentes con titular y licencia (tesseract.js y tesseract.js-core, Apache-2.0; datos `spa` de tessdata_best, Apache-2.0; onnxruntime-web, MIT; modelos PP-OCRv5, Apache-2.0), el texto completo de la licencia MIT y el de Apache-2.0. El script lo publica también como `/ocr/AVISOS-DE-TERCEROS.txt`.
 - El script también escribe `public/ocr/manifiesto.json` con el tamaño de cada archivo. Sirve para el progreso real y para limpiar versiones viejas de la caché.
 - Las rutas que se pasan a los motores son absolutas en el propio origen. El e2e de la lectura real comprueba que no hay peticiones fuera del sitio.
 - **Service worker**: guarda en caché, primero la caché y luego la red, **solo** los estáticos de `/ocr/` (`.js`, `.wasm`, `.onnx`, `.gz`). Nunca el manifiesto, fotos ni resultados. La página borra de esa caché lo que ya no está en el manifiesto.
@@ -185,10 +189,10 @@ Se probó la regla "Tesseract primero; si queda algún campo dudoso, PaddleOCR; 
 |---|---|
 | `npm run lint` | Sin errores |
 | `npm run tipos` | Sin errores |
-| `npm run pruebas` | 37 archivos y 416 pruebas en verde. Las nuevas: posproceso de PaddleOCR, preparación y progreso, reglas de "segura", zonas |
+| `npm run pruebas` | 37 archivos y 421 pruebas en verde (después de integrar `foundation`). Las nuevas: posproceso de PaddleOCR, preparación y progreso, reglas de "segura", zonas |
 | `npm run build` | En verde |
-| `npm run verificar` | Migraciones, frontera y secretos en verde |
-| `npm run e2e -- --trace off` | 23 pasan y 43 se omiten (sin Supabase local) |
+| `BASE_REF=foundation npm run verificar` | Migraciones, frontera y secretos en verde |
+| `npm run e2e -- --trace off` | 23 pasan y 43 se omiten (sin Supabase local). Tras integrar `foundation` se repitieron las del lector: 7 pasan y 1 se omite |
 
 Las 7 pruebas del lector pasan:
 
@@ -207,12 +211,9 @@ Nota: Playwright no intercepta ni frena lo que pide el service worker, así que 
 
 1. **Motor**: quedarse con Tesseract (recomendado), cambiar a PaddleOCR, o PaddleOCR como segundo intento (automático u opcional con botón).
 2. **Piloto con fotos reales** (sin guardarlas) antes de decidir el motor.
-3. **De dónde salen los modelos de PaddleOCR al compilar**: hoy se bajan de Hugging Face en cada build sin caché, con revisión y SHA-256 fijos. Alternativas:
-   - versionarlos en el repo (13 MB de binarios);
-   - subirlos a un bucket propio.
-   - Si PaddleOCR no se usa, conviene que el script ni siquiera los baje.
+3. **De dónde salen los modelos de PaddleOCR al compilar**, si algún día se elige PaddleOCR: hoy se bajan de Hugging Face (revisión y SHA-256 fijos) solo cuando se pide ese motor. Alternativas: versionarlos en el repo (13 MB de binarios) o subirlos a un bucket propio.
 4. **Reglas nuevas de "segura"** (comprobación a favor obligatoria y dos lecturas iguales para el nombre): más seguras, pero con más campos para revisar.
-5. **Avisos de licencia**: Apache-2.0 (Tesseract, sus datos y los modelos PP-OCRv5) pide acompañar la redistribución con el texto de la licencia. Falta decidir dónde publicarlo (p. ej. una página "Licencias" o `public/ocr/LICENCIAS.txt`).
+5. **Avisos de licencia**: ya están en `AVISOS-DE-TERCEROS.md` y en `/ocr/AVISOS-DE-TERCEROS.txt`. Falta decidir si además se enlazan desde la app (p. ej. "Acerca de").
 6. **WebGPU**: no se evaluó. Su runtime pesa 2.9 MB más con gzip, y aquí no hay GPU para medirlo.
 7. **Cuantización int8** del reconocimiento de PaddleOCR para bajar su peso. Pendiente si se elige PaddleOCR.
 

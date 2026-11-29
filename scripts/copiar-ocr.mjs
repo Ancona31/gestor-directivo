@@ -3,16 +3,21 @@
 // desde un CDN (frontera). Corre antes de `next dev` y `next build` (predev/prebuild).
 // public/ocr/ está en .gitignore: no se versionan binarios de terceros.
 //
-//   Tesseract.js (por omisión): worker, núcleo WebAssembly y modelo de español, de node_modules.
-//   PaddleOCR (opcional): runtime de onnxruntime-web (de node_modules) y los modelos PP-OCRv5
-//     móviles en ONNX (Apache-2.0), que NO vienen en npm: se bajan de la página oficial de
-//     PaddlePaddle en Hugging Face, a una revisión fija y comprobando su SHA-256, y se guardan en
-//     node_modules/.cache/ocr-paddle/ para no volver a bajarlos. Si no se pueden bajar, el
-//     motor Paddle queda sin archivos (falla y ofrece escribir a mano) salvo que sea el motor
-//     configurado (NEXT_PUBLIC_LECTOR_CARTILLA_MOTOR=paddle): entonces la compilación falla.
+//   Tesseract.js (motor por omisión): worker, núcleo WebAssembly y modelo de español, copiados
+//     de node_modules. SIN ninguna petición externa: con Tesseract el build queda como siempre.
+//   PaddleOCR (opcional, solo si se pide): runtime de onnxruntime-web (de node_modules) y los
+//     modelos PP-OCRv5 móviles en ONNX (Apache-2.0), que NO vienen en npm. Se bajan AL COMPILAR
+//     de la página oficial de PaddlePaddle en Hugging Face, a una revisión fija y comprobando su
+//     SHA-256, y se guardan en node_modules/.cache/ocr-paddle/. Se piden con
+//     NEXT_PUBLIC_LECTOR_CARTILLA_MOTOR=paddle (motor de la app) o OCR_PADDLE_EN_BUILD=1 (solo
+//     para evaluarlo en /muestra/lector-cartilla o medirlo). Si se piden y no se pueden bajar,
+//     el build FALLA: no se publica un lector roto. Hugging Face es solo de compilación: no está
+//     en ninguna lista blanca de la app en ejecución (scripts/verificar-frontera.mjs revisa src/
+//     y worker/, y este script vive en scripts/).
 //
 // Escribe public/ocr/manifiesto.json con el tamaño de cada archivo (para el progreso real de la
-// primera descarga en el teléfono). Las versiones viven en src/lib/cartilla/ocr/recursos.ts.
+// primera descarga en el teléfono) y copia AVISOS-DE-TERCEROS.md como public/ocr/AVISOS-DE-
+// TERCEROS.txt. Las versiones viven en src/lib/cartilla/ocr/recursos.ts.
 import { createHash } from "node:crypto";
 import {
   copyFileSync,
@@ -49,6 +54,10 @@ for (const [paquete, esperada] of [
 }
 
 /** Origen en node_modules → destino bajo public/ocr/. */
+const CONPADDLE =
+  process.env.NEXT_PUBLIC_LECTOR_CARTILLA_MOTOR === "paddle" ||
+  process.env.OCR_PADDLE_EN_BUILD === "1";
+
 const LOCALES = [
   { origen: "tesseract.js/dist/worker.min.js", destino: `${VERSION_OCR}/worker.min.js` },
   // Solo LSTM (OEM 1): con SIMD o básica; el navegador baja una.
@@ -59,6 +68,12 @@ const LOCALES = [
   {
     origen: "@tesseract.js-data/spa/4.0.0_best_int/spa.traineddata.gz",
     destino: `${VERSION_OCR}/idioma/spa.traineddata.gz`,
+  },
+];
+const LOCALES_PADDLE = [
+  {
+    origen: "onnxruntime-web/dist/ort-wasm-simd-threaded.mjs",
+    destino: `ort/${VERSION_ORT}/ort-wasm-simd-threaded.mjs`,
   },
   {
     origen: "onnxruntime-web/dist/ort-wasm-simd-threaded.wasm",
@@ -87,7 +102,12 @@ const REMOTOS = [
 ];
 
 const raiz = join("public", "ocr");
-const vigentes = new Set([VERSION_OCR, "ort", "paddle", "manifiesto.json"]);
+const vigentes = new Set([
+  VERSION_OCR,
+  "manifiesto.json",
+  "AVISOS-DE-TERCEROS.txt",
+  ...(CONPADDLE ? ["ort", "paddle"] : []),
+]);
 if (existsSync(raiz)) {
   for (const c of readdirSync(raiz))
     if (!vigentes.has(c)) rmSync(join(raiz, c), { recursive: true });
@@ -106,7 +126,7 @@ const anotar = (destino) => {
   manifiesto.archivos[`/ocr/${destino}`] = statSync(join(raiz, destino)).size;
 };
 
-for (const { origen, destino } of LOCALES) {
+for (const { origen, destino } of [...LOCALES, ...(CONPADDLE ? LOCALES_PADDLE : [])]) {
   const desde = join("node_modules", origen);
   const hacia = join(raiz, destino);
   mkdirSync(dirname(hacia), { recursive: true });
@@ -117,8 +137,7 @@ for (const { origen, destino } of LOCALES) {
 
 const sha = (ruta) => createHash("sha256").update(readFileSync(ruta)).digest("hex");
 const cache = join("node_modules", ".cache", "ocr-paddle");
-let faltanModelos = false;
-for (const m of REMOTOS) {
+for (const m of CONPADDLE ? REMOTOS : []) {
   const guardado = join(cache, `${m.sha256}.onnx`);
   try {
     if (!existsSync(guardado) || sha(guardado) !== m.sha256) {
@@ -131,22 +150,26 @@ for (const m of REMOTOS) {
       mkdirSync(cache, { recursive: true });
       writeFileSync(guardado, bytes);
     }
-    const hacia = join(raiz, m.destino);
-    mkdirSync(dirname(hacia), { recursive: true });
-    if (!existsSync(hacia) || statSync(hacia).size !== statSync(guardado).size)
-      copyFileSync(guardado, hacia);
-    anotar(m.destino);
   } catch (e) {
-    faltanModelos = true;
-    console.warn(
-      `Aviso: no se pudo obtener ${m.repo} (${e.message}). El motor Paddle no tendrá ese modelo.`,
+    console.error(
+      `ERROR: se pidió el motor PaddleOCR y no se pudo obtener el modelo ${m.repo} ` +
+        `(revisión ${m.revision.slice(0, 7)}): ${e.message}. No se publica un lector roto: ` +
+        "revisa la conexión a Hugging Face o quita NEXT_PUBLIC_LECTOR_CARTILLA_MOTOR=paddle / " +
+        "OCR_PADDLE_EN_BUILD.",
     );
+    process.exit(1);
   }
-}
-if (faltanModelos && process.env.NEXT_PUBLIC_LECTOR_CARTILLA_MOTOR === "paddle") {
-  throw new Error("El motor configurado es Paddle y faltan sus modelos.");
+  const hacia = join(raiz, m.destino);
+  mkdirSync(dirname(hacia), { recursive: true });
+  if (!existsSync(hacia) || statSync(hacia).size !== statSync(guardado).size)
+    copyFileSync(guardado, hacia);
+  anotar(m.destino);
 }
 
+copyFileSync("AVISOS-DE-TERCEROS.md", join(raiz, "AVISOS-DE-TERCEROS.txt"));
 writeFileSync(join(raiz, "manifiesto.json"), JSON.stringify(manifiesto, null, 2) + "\n");
 const total = Object.values(manifiesto.archivos).reduce((s, b) => s + b, 0);
-console.log(`OCR local en ${raiz} (${(total / 1048576).toFixed(1)} MB en disco).`);
+console.log(
+  `OCR local en ${raiz} (${(total / 1048576).toFixed(1)} MB en disco; ` +
+    `${CONPADDLE ? "con" : "sin"} PaddleOCR).`,
+);
