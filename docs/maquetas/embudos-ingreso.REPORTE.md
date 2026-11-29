@@ -86,22 +86,47 @@ Todo va inline. No hay URLs externas, `fetch`, `window.open` ni `alert`/`confirm
    - mayor de 10: bloque rojo una sola vez, "TSH elevada · Probable hipotiroidismo sin control · Valorar antes de programar", y semáforo en rojo (no operable por ahora), sin bloquear el ingreso;
    - menor de 0.4: nota "TSH baja" y amarillo.
 
+## Respuestas del dueño (entrevista del 29-nov) aplicadas
+
+1. **Posquirúrgico: el médico tratante es el cirujano.**
+   - Cada cirugía del día trae su `cir`.
+   - En "Cirugía de urgencia sin programar" sale un paso corto, "¿Quién lo operó?", con la lista de médicos de base.
+   - El rol no avanza. La línea de ya resuelto y el resumen dicen "Dr. X (lo operó)".
+   - Se puede cambiar a mano desde el renglón del resumen.
+2. **Suplencia.** La casilla "El médico fue suplido" va arriba de la lista de cirugías (hay que marcarla antes de elegir, sin costo de toques si no aplica).
+   - Si se marca, sigue "¿Quién es su médico tratante?", con los médicos de base menos el cirujano (verificado).
+   - El tratante queda como el titular. El resumen dice "Dr. Y" con la nota "Operó Dr. X en suplencia", y se guarda `cirujano` aparte.
+   - Es la interpretación del orquestador; el dueño la confirma al ver la maqueta.
+3. **Lado obligatorio cuando el diagnóstico lo admite.**
+   - Cuenta para "Ir al resumen" (no aparece hasta contestar el lado; verificado) y para habilitar "Ingresar al censo".
+   - Si falta, el renglón lleva la etiqueta "Obligatorio".
+4. **Semáforo:**
+   - Hb < 10, TP > 15 y plaquetas < 150 mil van en amarillo.
+   - Rojo solo con glucosa > 200, TSH > 10 o valoración "no apto".
+   - La valoración **condicionada cuenta como hecha**: no impide "Listo para programar" y aparece como aviso discreto en el estado ("VPO condicionada: la condición se muestra al programar").
+   - Lo prueba un caso sintético en Playwright: amarillo, verde con aviso, rojo por TSH 11, amarillo por TSH 6 y rojo por "no apto".
+5. **Ingreso sin protocolo:** entra como **"En evolución · manejo médico"**.
+6. **Confirmados sin cambios:** saltar al resumen y cortes de TSH (0.4 / 4.5 / 10 mUI/L, en `TSH_CORTE`).
+7. **"En evolución" lleva motivo obligatorio** (también de la entrevista). En el posquirúrgico, al elegir "En evolución" sigue "¿Por qué queda en evolución?": complicación, se agravó, a cargo de otro servicio, envío a tercer nivel u otro. Si se salta, queda el pendiente "Anotar motivo de evolución".
+
 ## Fricción medida (contador de la maqueta, Playwright)
 
 Se cuenta desde el toque que abre el embudo. Los embudos por vía arrancan en el **+** e incluyen el toque de la vía; el protocolo arranca en su botón. Las cifras son iguales en claro y oscuro y en 390 y 1440.
 
 | Embudo | Camino | Toques | Campos escritos |
 |---|---|---|---|
-| Urgencias | **Más corto:** +, vía, foto, "están correctos", diagnóstico frecuente, lado, *Ir al resumen*, Ingresar (el protocolo queda en "Sí" por la sugerencia) | **8** | **0** |
-| Urgencias | Un toque por pantalla, con protocolo (cama en espera, "ninguna", "sin alergias", "no toma", **Sí, se va a operar**, pedir labs, ningún estudio) | 14 | 0 |
-| Urgencias | **Sin protocolo** (impregnación o monitorización): un toque por pantalla con **No** | 13 | 0 |
+| Urgencias | **Más corto:** +, vía, foto, "están correctos", diagnóstico frecuente, lado (obligatorio), *Ir al resumen*, Ingresar (el protocolo queda en "Sí" por la sugerencia) | **8** | **0** |
+| Urgencias | Un toque por pantalla, con protocolo (cama en espera, "ninguna", "sin alergias", "no toma", Sí, pedir labs, ningún estudio) | 14 | 0 |
+| Urgencias | Sin protocolo (manejo médico) | 13 | 0 |
 | Urgencias | Completo a mano: nombre, NSS (reingreso), agregado, búsqueda de diagnóstico, 5 labs en teclado (TSH 6.2), estudios, VPO/VPA y un cambio desde el resumen | 50 | 4 |
-| Posquirúrgico | **Más corto:** +, vía, cirugía de la lista, cama, "Pedir Hb", **laboratorio especial "Ninguno"**, salida, Ingresar | **8** | **0** |
-| Posquirúrgico | Fémur con sangrado de 90 ml: la Hb se sugiere igual por cirugía mayor | 8 | 0 |
-| Posquirúrgico | Con Hb posquirúrgica 7.6 capturada (aviso de transfusión) y "Tiempos de coagulación" | 12 | 0 |
-| De otro servicio | Un toque por pantalla, con **cama escrita** (214-B) y protocolo Sí (sin sugerencia) | 17 | 1 |
+| Posquirúrgico | **Más corto:** +, vía, cirugía de la lista (su cirujano queda de tratante), cama, "Pedir Hb", laboratorio especial "Ninguno", salida, Ingresar | **8** | **0** |
+| Posquirúrgico | Médico suplido: + la casilla y "¿Quién es su médico tratante?" | 10 | 0 |
+| Posquirúrgico | Fémur con 90 ml (Hb sugerida por cirugía mayor) y salida "En evolución" con motivo | 9 | 0 |
+| Posquirúrgico | Hb 7.6 capturada (aviso de transfusión), "Tiempos de coagulación" y "En evolución" con motivo | 13 | 0 |
+| Posquirúrgico | Cirugía de urgencia sin programar: quién lo operó, foto, diagnóstico, lado, cama, sangrado 300 ml, Hb, antecedentes y salida | 20 | 0 |
+| De otro servicio | Un toque por pantalla, con cama escrita (214-B) y protocolo Sí | 17 | 1 |
 | De otro servicio | Más corto con *Ir al resumen* después del lado | 8 | 0 |
-| Consulta externa | Un toque por pantalla con protocolo **No (sugerido)**; gonartrosis buscada con teclado | 15 | 1 |
+| Consulta externa | Un toque por pantalla con protocolo No (sugerido); gonartrosis buscada con teclado | 15 | 1 |
 | Protocolo (P04) | **Más corto:** pedir labs, ECG aún no, tele aún no, VPO aún no, VPA aún no, Guardar | **7** | **0** |
 | Protocolo (P04) | Capturando TP, plaquetas y TSH 12 (bloque rojo), con ECG, tele, VPO y VPA | 19 | 0 |
 
@@ -126,7 +151,10 @@ Se cuenta desde el toque que abre el embudo. Los embudos por vía arrancan en el
   - el protocolo nunca se pregunta en Posquirúrgico y siempre en las otras vías;
   - fémur con 90 ml sí pide Hb;
   - sin protocolo no hay pendientes de protocolo y el estado es En evolución;
-  - consulta externa guarda "No".
+  - consulta externa guarda "No";
+  - el tratante del posquirúrgico es el cirujano, el titular si hubo suplencia (el titular no se ofrece igual al cirujano) o el elegido en una cirugía no programada;
+  - "Ir al resumen" no aparece sin lado;
+  - las reglas del semáforo se comprueban con un caso sintético.
 - **Resultado:**
   - **0 errores de consola** y 0 `pageerror`;
   - ningún elemento del embudo se sale del borde;
@@ -134,7 +162,7 @@ Se cuenta desde el toque que abre el embudo. Los embudos por vía arrancan en el
   - editar desde el resumen regresa al resumen;
   - el reingreso conserva al médico anterior;
   - consulta externa conserva a Dr. Prueba Uno.
-- **Capturas:** 126 en `capturas-embudos-ingreso/`, con nombre `<ancho>-<tema>-<NN>-<pantalla>.png`. Las clave:
+- **Capturas:** 136 en `capturas-embudos-ingreso/`, con nombre `<ancho>-<tema>-<NN>-<pantalla>.png`. Las clave:
   - `390-*-00-via`: tarjeta del +;
   - `03-urg-revisar`: OCR que obliga a revisar;
   - `13-urg-agregado`: segmentos y deducción;
@@ -146,6 +174,11 @@ Se cuenta desde el toque que abre el embudo. Los embudos por vía arrancan en el
   - `19b-urg-tsh-elevada`;
   - `26` y `27`: sin protocolo;
   - `30-posqx-cirugia`;
+  - `30b-posqx-suplido`;
+  - `30c-posqx-titular`;
+  - `30d-posqx-quien-opero`;
+  - `33b-posqx-motivo-evolucion`;
+  - `34b-posqx-suplencia-resumen`;
   - `32b-posqx-lab-especial`;
   - `41b-otro-cama-escrita`;
   - `42b-otro-protocolo`;
@@ -166,12 +199,13 @@ Se cuenta desde el toque que abre el embudo. Los embudos por vía arrancan en el
 4. **"Después" no aparece donde una opción ya significa "queda pendiente"**: cama ("En espera de cama"), labs ("No, pedirlos"), valoraciones ("Pedir VPO y VPA"), VPO/VPA, ECG/tele ("Aún no") y cada laboratorio ("No hay dato · pedir"). Así no hay dos botones que hacen lo mismo.
 5. **"Ir al resumen"** está disponible en cuanto están los obligatorios. Lo saltado se vuelve pendiente.
 6. **OCR simulado:** se lee solo al tomar la foto (un toque, como captura automática). La revisión exige un "Sí, están correctos" y marca el dígito dudoso. Los tres datos son editables en la misma pantalla.
-7. **Semáforo:**
+7. **Semáforo** (confirmado por el dueño):
    - **rojo:** glucosa > 200, TSH > 10 o VPO/VPA "no apto";
-   - **amarillo:** falta algo, otro valor fuera de rango o valoración condicionada;
-   - **verde:** listo para programar.
+   - **amarillo:** falta algo u otro valor fuera de rango;
+   - la valoración condicionada cuenta como hecha y solo genera aviso.
 8. **Posquirúrgico:**
-   - entra con su salida (alta, prealta o evolución; por omisión "en evolución");
+   - entra con su salida (alta, prealta o evolución; por omisión "en evolución"); "En evolución" pide su motivo;
+   - el tratante es el cirujano, o el titular si el médico fue suplido; el rol no avanza;
    - no pregunta protocolo prequirúrgico;
    - agrega solo el pendiente "Rx de control posquirúrgica";
    - la Hb posquirúrgica se pide si la cirugía es mayor o el sangrado pasa de 100 ml.
@@ -181,24 +215,25 @@ Se cuenta desde el toque que abre el embudo. Los embudos por vía arrancan en el
 12. **Borradores:** uno por recorrido, en `localStorage` con try/catch. El contador se reanuda sumando lo previo.
 13. **Validación del verificador del NSS (11.º dígito) con Luhn:** si no coincide, avisa en ámbar, no bloquea.
 
-## Requiere decisión del dueño
+## Requiere decisión del dueño (solo lo que sigue abierto)
 
-1. **Estado sin protocolo.** ¿Es "En evolución" o hace falta un estado propio ("En manejo médico" o "Impregnación")? (Supuesto actual: En evolución.)
-2. **Protocolo sin respuesta.** Si se salta la pregunta, ¿vale la sugerencia, y "Sí" cuando no hay sugerencia (De otro servicio)? ¿O la pregunta debe ser obligatoria?
-3. **Cortes de TSH** (0.4 / 4.5 / 10 mUI/L, propuestos por el orquestador). Hay que confirmarlos y decidir dónde se configuran por servicio.
-4. **Cirugía mayor.** ¿La lista (fémur, cadera, tibia, húmero, pelvis) es la correcta? ¿Columna y acetábulo entran? (Acetábulo y pelvis ya están marcados.)
+Ya decidido y aplicado: cortes de TSH, saltar al resumen, colores del semáforo, valoración condicionada, tratante del posquirúrgico, lado obligatorio y estado sin protocolo.
+
+1. **Suplencia.** ¿La interpretación es correcta? (Tratante = titular; queda registrado "operó Dr. X en suplencia".) ¿Basta la casilla arriba de la lista de cirugías?
+2. **Protocolo sin respuesta.** Si se salta la pregunta con "Ir al resumen", ¿vale la sugerencia, y "Sí" en De otro servicio (que no tiene sugerencia)? ¿O la pregunta debe ser obligatoria?
+3. **Cirugía mayor.** ¿La lista (fémur, cadera, tibia, húmero, pelvis y acetábulo) es la correcta? ¿Columna entra?
+4. **Motivos de "En evolución"** en el posquirúrgico: complicación, se agravó, a cargo de otro servicio, envío a tercer nivel, otro. ¿Son los correctos?
 5. **Laboratorio especial "Otro".** ¿Basta con el pendiente genérico o se escribe cuál?
-6. **Saltar al resumen.** ¿Se permite ir al resumen con solo los 4 obligatorios (8 toques), o se pasa por cada pantalla con su "Después" (14 toques)?
-7. **Verificador del NSS.** ¿El 11.º dígito se valida con Luhn? Si sí, ¿avisa o bloquea?
-8. **Lateralidad.** ¿Es parte obligatoria del diagnóstico o va como detalle opcional?
-9. **Texto libre del diagnóstico.** ¿Basta "CIE-10 **o** texto libre" más un "Detalle" opcional?
-10. **Semáforo.** ¿Hb < 10, TP > 15 y plaquetas < 150 mil son amarillo o rojo? ¿La valoración "condicionada" cuenta como lista?
-11. **Posquirúrgico.** ¿El médico tratante sale por rol o es el cirujano? ¿"Rx de control" es automática? ¿Existirá la lista de cirugías del día desde Quirófano para precargar? La maqueta la supone.
-12. **Motivo de Urgencias.** ¿Se registra la causa (lesión quirúrgica, complicación o antibiótico IV)? Parte de esto lo cubre ahora la pregunta de protocolo.
-13. **De otro servicio.** ¿Todo paciente de otro servicio queda con actualización diaria, o solo cuando hay un motivo clínico?
-14. **Antiagregantes** (aspirina, clopidogrel). ¿Cuentan como "anticoagulante" en el ícono rojo?
-15. **Clase de riesgo** (ASA/Goldman) de VPO/VPA y **tipo de sangre.** ¿Se piden en el embudo?
-16. **Cámara real.** ¿Captura automática al enfocar (1 toque) o con botón de disparo (2 toques)? El lector será OCR local, según la decisión del 29-nov.
+6. **Verificador del NSS.** ¿El 11.º dígito se valida con Luhn? Si sí, ¿avisa o bloquea?
+7. **Texto libre del diagnóstico.** ¿Basta "CIE-10 **o** texto libre" más un "Detalle" opcional?
+8. **Posquirúrgico.** ¿"Rx de control" es automática? ¿Existirá la lista de cirugías del día desde Quirófano para precargar? La maqueta la supone.
+9. **Motivo de Urgencias.** ¿Se registra la causa (lesión quirúrgica, complicación o antibiótico IV)?
+10. **De otro servicio.** ¿Todo paciente de otro servicio queda con actualización diaria, o solo cuando hay un motivo clínico?
+11. **Antiagregantes** (aspirina, clopidogrel). ¿Cuentan como "anticoagulante" en el ícono rojo?
+12. **Clase de riesgo** (ASA/Goldman) de VPO/VPA y **tipo de sangre.** ¿Se piden en el embudo?
+13. **Cámara.** ¿Captura automática al enfocar (1 toque) o con botón de disparo (2 toques)? El lector ya está decidido: OCR local.
+
+Nota: la entrevista fija "cama única obligatoria; no se puede asignar una cama ocupada". La maqueta ya solo ofrece camas libres o "En espera de cama". El intercambio de camas no está en este embudo.
 
 ## Límites
 
