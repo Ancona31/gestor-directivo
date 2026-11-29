@@ -13,7 +13,15 @@ import {
   registrarEnvioTercerNivel,
   resolverPendiente,
   sinContestar,
+  anularIngreso,
+  retirarPorError,
+  restituirEstancia,
+  marcarPendientesVistos,
+  configurarTratanteModo,
+  leerCargaPorMedico,
+  crearPendienteLibre,
 } from "./operaciones";
+import { activarCama, altaCamas } from "./camas";
 
 type Respuesta = { data?: unknown; error?: { code: string; message: string; hint?: string } };
 
@@ -441,7 +449,7 @@ describe("decisiones del 29-nov en la lectura", () => {
       AHORA,
     ).pacientes[0];
     expect(p.avisosProgramacion).toHaveLength(2);
-    expect(p.avisosProgramacion[1]).toBe("VPA condicionada: ASA III");
+    expect(p.avisosProgramacion[1]).toBe("VPA apto con recomendación: ASA III");
     expect(p.ambulanciaSugerida).toBe(true);
     expect(p.suplenciaTexto).toBe("Operó Dr. Prueba M2 en suplencia de Dr. Prueba M3");
   });
@@ -477,5 +485,47 @@ describe("decisiones del 29-nov en la lectura", () => {
     expect(llamadas.map((l) => l.nombre)).toEqual(["hoy_en_el_piso", "entrega_de_guardia"]);
     expect(h.guardia.fecha).toBe("2026-11-29");
     expect(g.secciones[0].suplencias).toEqual(["Operó Dr. A en suplencia de Dr. B"]);
+  });
+});
+
+describe("ronda 2: envoltorios", () => {
+  it("anular, retirar, restituir, vistos, modo, carga y camas", async () => {
+    const { cliente, llamadas } = clienteFalso((n) => ({
+      data:
+        n === "fn_anular_ingreso"
+          ? { anulada: true, repetida: false, rol_devuelto: true }
+          : n === "fn_marcar_pendientes_vistos"
+            ? 2
+            : n === "carga_por_medico"
+              ? { modo: "quien_ingresa", sin_tratante: 0, temporales_sin_base: 0, medicos: [] }
+              : {},
+    }));
+    expect(await anularIngreso(cliente, "e")).toEqual({
+      anulada: true,
+      repetida: false,
+      rolDevuelto: true,
+    });
+    await retirarPorError(cliente, "e", "Duplicado");
+    await restituirEstancia(cliente, "e");
+    expect(await marcarPendientesVistos(cliente, "e")).toBe(2);
+    await configurarTratanteModo(cliente, "rol_al_asignar_cama");
+    expect((await leerCargaPorMedico(cliente)).modo).toBe("quien_ingresa");
+    await crearPendienteLibre(cliente, "e", "Solicitar interconsulta a Hematología");
+    await altaCamas(cliente, ["301-A", "301-B"]);
+    await activarCama(cliente, "c", false);
+    expect(llamadas.map((l) => [l.nombre, l.args])).toEqual([
+      ["fn_anular_ingreso", { p_estancia: "e" }],
+      ["fn_retirar_por_error", { p_estancia: "e", p_motivo: "Duplicado" }],
+      ["fn_restituir_estancia", { p_estancia: "e" }],
+      ["fn_marcar_pendientes_vistos", { p_estancia: "e" }],
+      ["fn_configurar_tratante_modo", { p_modo: "rol_al_asignar_cama" }],
+      ["carga_por_medico", {}],
+      [
+        "fn_crear_pendiente",
+        { p_estancia: "e", p_tipo: "otro", p_descripcion: "Solicitar interconsulta a Hematología" },
+      ],
+      ["fn_alta_camas", { p_identificadores: ["301-A", "301-B"] }],
+      ["fn_activar_cama", { p_cama: "c", p_activa: false }],
+    ]);
   });
 });

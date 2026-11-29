@@ -79,6 +79,7 @@ export const ETIQUETA_EGRESO: Record<TipoEgreso, string> = {
   defuncion: "Defunción",
   traslado: "Traslado a otra unidad",
   alta_voluntaria: "Alta voluntaria",
+  registro_invalido: "Registro anulado o retirado por error",
 };
 
 export const ETIQUETA_SALIDA: Record<SalidaOperado, string> = {
@@ -90,7 +91,8 @@ export const ETIQUETA_SALIDA: Record<SalidaOperado, string> = {
 export const ETIQUETA_RESULTADO_VALORACION: Record<ResultadoValoracion, string> = {
   apto: "Apto",
   no_apto: "No apto",
-  condicionada: "Condicionada",
+  // En la interfaz "condicionada" se llama "Apto con recomendación" (el enum no cambia).
+  condicionada: "Apto con recomendación",
 };
 
 /** Texto de un pendiente abierto: el suyo si es libre o lleva motivo, si no el del tipo. */
@@ -207,3 +209,19 @@ export const ETIQUETA_TAREA_PREPARACION: Record<TareaPreparacion, string> = {
   suspender_anticoagulante: "Suspender anticoagulante",
   antibiotico: "Antibiótico profiláctico",
 };
+
+export const ETIQUETA_TRATANTE_MODO: Record<
+  "quien_ingresa" | "rol_al_ingresar" | "rol_al_asignar_cama",
+  string
+> = {
+  quien_ingresa: "El médico de base que ingresa se queda al paciente",
+  rol_al_ingresar: "Por rol, al ingresar",
+  rol_al_asignar_cama: "Por rol, al asignarle cama (mientras tanto, quien lo ingresó)",
+};
+
+/** Sugerencias de un toque para el motivo de "grave" (igual que app.motivos_grave); el motivo es texto libre. */
+export const MOTIVOS_GRAVE: readonly string[] = [
+  "Posinfartado",
+  "Traumatismo craneoencefálico",
+  "Derrame pleural",
+];

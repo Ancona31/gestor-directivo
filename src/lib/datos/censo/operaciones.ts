@@ -122,6 +122,7 @@ export interface DatosIngreso {
   };
   /** Lo que ya tiene del protocolo. */
   protocolo?: ("labs" | "ecg" | "rx_torax")[];
+  /** @deprecated Ronda 2: se ignora (TCE, derrame pleural… son motivos de gravedad). */
   impedimentos?: Impedimento[];
 }
 
@@ -334,6 +335,11 @@ export async function marcarGrave(
   );
 }
 
+/**
+ * @deprecated Ronda 2: los impedimentos ya no existen (eran ejemplos de motivo de gravedad);
+ * usa `marcarGrave(cliente, id, true, "Traumatismo craneoencefálico")`. La base responde que ya
+ * no se usa.
+ */
 export async function marcarImpedimentos(
   cliente: ClienteSupabase,
   estanciaId: string,
@@ -744,4 +750,95 @@ export async function deshacerEgreso(
     "fn_deshacer_egreso",
     sinVacios({ p_estancia: estanciaId, p_motivo: motivo }),
   );
+}
+
+// ── Ronda 2: pendientes libres, novedad, anular, retiro por error, tratante ────
+/** Pendiente de texto libre ("Solicitar interconsulta a Hematología"). Si lo crea el jefe, va marcado como del jefe. */
+export async function crearPendienteLibre(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  texto: string,
+): Promise<Pendiente> {
+  return crearPendiente(cliente, estanciaId, "otro", { descripcion: texto });
+}
+
+/** Al abrir la ficha: los pendientes nuevos que creó otra persona quedan vistos. Devuelve cuántos. */
+export async function marcarPendientesVistos(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<number> {
+  return llamar(cliente, "fn_marcar_pendientes_vistos", { p_estancia: estanciaId });
+}
+
+/**
+ * Anula el ingreso en sus primeros minutos (anular_ingreso_min, 15 de fábrica): quien lo hizo o
+ * el jefe. Sale del censo sin egreso, libera la cama, cancela sus pendientes, devuelve el turno
+ * del rol si nadie lo usó después y no cuenta en ninguna estadística. Repetir no hace nada.
+ */
+export async function anularIngreso(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  motivo?: string,
+): Promise<{ anulada: boolean; repetida: boolean; rolDevuelto: boolean }> {
+  const r = (await llamar(
+    cliente,
+    "fn_anular_ingreso",
+    sinVacios({ p_estancia: estanciaId, p_motivo: motivo }),
+  )) as unknown as {
+    anulada: boolean;
+    repetida: boolean;
+    rol_devuelto: boolean;
+  };
+  return { anulada: r.anulada, repetida: r.repetida, rolDevuelto: r.rol_devuelto };
+}
+
+/** Solo el jefe, con motivo: saca al paciente del censo "por error" (sin egreso, fuera de toda estadística). */
+export async function retirarPorError(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  motivo: string,
+): Promise<Estancia> {
+  return llamar(cliente, "fn_retirar_por_error", { p_estancia: estanciaId, p_motivo: motivo });
+}
+
+/** Solo el jefe: devuelve al censo un ingreso anulado o retirado por error. */
+export async function restituirEstancia(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  motivo?: string,
+): Promise<Estancia> {
+  return llamar(
+    cliente,
+    "fn_restituir_estancia",
+    sinVacios({ p_estancia: estanciaId, p_motivo: motivo }),
+  );
+}
+
+/** Solo el jefe: cómo se asigna el tratante en su servicio. Devuelve el modo vigente. */
+export async function configurarTratanteModo(
+  cliente: ClienteSupabase,
+  modo: "quien_ingresa" | "rol_al_ingresar" | "rol_al_asignar_cama",
+): Promise<string> {
+  return llamar(cliente, "fn_configurar_tratante_modo", { p_modo: modo });
+}
+
+export interface CargaPorMedico {
+  modo: string;
+  sin_tratante: number;
+  temporales_sin_base: number;
+  medicos: {
+    id: string;
+    nombre: string;
+    orden_rol: number | null;
+    ausente: boolean;
+    pacientes: number;
+    graves: number;
+    en_evolucion: number;
+    temporales: number;
+  }[];
+}
+
+/** Solo el jefe: pacientes que lleva cada médico de base hoy (para decidir reasignaciones). */
+export async function leerCargaPorMedico(cliente: ClienteSupabase): Promise<CargaPorMedico> {
+  return (await llamar(cliente, "carga_por_medico", {})) as unknown as CargaPorMedico;
 }

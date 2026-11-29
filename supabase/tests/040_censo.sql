@@ -1,6 +1,6 @@
 -- Pruebas del censo (0040–0043): configuración, pendientes de regla, semáforo y estado deducido,
 -- laboratorios y sus alertas, valoraciones, pendientes encadenados, estados con regreso,
--- grave e impedimentos, salida del operado, tercer nivel, a cargo de otro servicio con
+-- grave, salida del operado, tercer nivel, a cargo de otro servicio con
 -- actualización diaria, cama única y cambio de cama, egreso y deshacer, médico por rol,
 -- lectura del censo del día, y por cada tabla: propio sí, otro servicio no, quirófano solo
 -- lectura, anónimo no. La concurrencia está en concurrencia_censo.sh.
@@ -276,7 +276,7 @@ begin
   assert (pg_temp.est('mayor')).estado = 'listo_para_programar';
 end $$;
 
--- ── Grave e impedimentos ───────────────────────────────────────────────────────
+-- ── Grave (los impedimentos quedaron obsoletos en 0074) ────────────────────────
 do $$
 declare e public.estancias;
 begin
@@ -285,13 +285,13 @@ begin
   assert e.grave and e.estado = 'recien_ingresado' and pg_temp.claves('mayor') = array['grave'], 'grave: nunca verde';
   e := app.fn_marcar_grave(pg_temp.k('mayor'), false);
   assert not e.grave and e.grave_motivo is null and e.estado = 'listo_para_programar';
-  e := app.fn_marcar_impedimentos(pg_temp.k('mayor'), array['derrame_pleural', 'tce_sin_resolver', 'derrame_pleural']);
-  assert e.impedimentos = array['derrame_pleural', 'tce_sin_resolver'] and e.estado = 'recien_ingresado';
-  assert pg_temp.claves('mayor') = array['tce_sin_resolver', 'derrame_pleural'];
-  e := app.fn_marcar_impedimentos(pg_temp.k('mayor'), '{}');
+  -- TCE o derrame pleural son motivos de gravedad (texto libre con sugerencias), no casillas
+  e := app.fn_marcar_grave(pg_temp.k('mayor'), true, 'Traumatismo craneoencefálico');
+  assert pg_temp.claves('mayor') = array['grave'] and 'Traumatismo craneoencefálico' = any (app.motivos_grave());
+  e := app.fn_marcar_grave(pg_temp.k('mayor'), false);
   assert e.estado = 'listo_para_programar';
-  assert pg_temp.error_de(format($q$select app.fn_marcar_impedimentos(%L, array['fiebre'])$q$, pg_temp.k('mayor')))
-    like '22023:%';
+  assert pg_temp.error_de(format($q$select app.fn_marcar_impedimentos(%L, array['tce_sin_resolver'])$q$, pg_temp.k('mayor')))
+    like '22023:%Ya no se usa%', 'impedimentos obsoletos';
 end $$;
 
 -- ── Pendientes: rápidos, idempotentes, encadenados ─────────────────────────────
@@ -534,9 +534,15 @@ begin
   assert jsonb_array_length(c -> 'pacientes') = n, 'una fila por estancia activa';
   assert (c #>> '{contadores_base,ingresos}')::int = 5 and (c #>> '{contadores_base,egresos}')::int = 1,
     c -> 'contadores_base';
-  assert (c #>> '{contadores_base,cirugias_realizadas}')::int = 1;
-  assert jsonb_array_length(c -> 'cirugias_dia_previo') = 1
-     and c #>> '{cirugias_dia_previo,0,planeada}' = 'Clavo centromedular', c -> 'cirugias_dia_previo';
+  -- Las de la bitácora previa (cc01 cae en ella o en la actual según la hora en que se corre).
+  select count(*) into n from public.cirugias x
+   where x.servicio_id = '00000000-0000-0000-0000-0000000000b1' and x.estado = 'realizada'
+     and x.entrada_quirofano >= (c ->> 'desde')::timestamptz - interval '24 hours'
+     and x.entrada_quirofano < (c ->> 'desde')::timestamptz;
+  assert n >= 1 and (c #>> '{contadores_base,cirugias_realizadas}')::int = n;
+  assert jsonb_array_length(c -> 'cirugias_dia_previo') = n
+     and exists (select from jsonb_array_elements(c -> 'cirugias_dia_previo') x
+                  where x ->> 'planeada' = 'Clavo centromedular'), c -> 'cirugias_dia_previo';
   assert (c #>> '{ocupacion,en_cama_ajena}')::int = 1 and (c #>> '{ocupacion,camas_censables}')::int = 20,
     'la cama de otro servicio no suma a la ocupación';
   f := pg_temp.fila('tiroides');
@@ -657,7 +663,6 @@ begin
   assert exists (select from auditoria.cambios where tabla = 'public.valoraciones');
   assert exists (select from auditoria.cambios where tabla = 'public.pendiente_actualizaciones');
   assert exists (select from auditoria.cambios where tabla = 'public.salidas_operado');
-  assert exists (select from auditoria.cambios where tabla = 'public.estancias' and campos @> array['impedimentos']);
   assert not exists (select from auditoria.cambios where tabla in ('public.laboratorios', 'public.pendientes')
                        and (despues ? 'version' or antes ? 'version'));
   assert auditoria.verificar_cadena('00000000-0000-0000-0000-0000000000b1') is null, 'cadena A íntegra';

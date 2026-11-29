@@ -30,6 +30,12 @@ export interface PendienteAbierto {
   anterior_id: string | null;
   /** Grupo de "Hoy en el piso" (app.grupo_pendiente). */
   grupo?: string;
+  /** Quién lo creó (ronda 2). */
+  creado_por?: { id: string; nombre: string | null } | null;
+  /** Lo creó el jefe (tarea para el equipo). */
+  del_jefe?: boolean;
+  /** Manual y nadie distinto de quien lo creó ha abierto la ficha. */
+  nuevo?: boolean;
 }
 
 export interface SalidaMarcada {
@@ -78,6 +84,7 @@ export interface FilaCenso {
   grave: boolean;
   grave_motivo: string | null;
   grave_desde: string | null;
+  /** @deprecated Ronda 2: siempre vacío (ver MOTIVOS_GRAVE). */
   impedimentos: string[];
   /** ¿Requiere protocolo prequirúrgico? (decisión del 29-nov). */
   requiere_protocolo?: boolean;
@@ -89,7 +96,14 @@ export interface FilaCenso {
   estado_motivo: string | null;
   estado_manual: boolean;
   prealta_hasta: string | null;
-  medico_tratante: { id: string; nombre: string | null } | null;
+  /** temporal: modo "rol al asignar cama" sin cama todavía (es quien hizo el ingreso). */
+  medico_tratante: { id: string; nombre: string | null; temporal?: boolean } | null;
+  /** Quién ingresó y hasta cuándo se puede anular el ingreso (ronda 2). */
+  ingreso?: { por: { id: string; nombre: string | null } | null; anulable_hasta: string } | null;
+  /** ¿La cama está en el catálogo de camas censables? null sin catálogo o sin cama. */
+  cama_censable?: boolean | null;
+  /** Avisos para la programación (app.avisos_programacion): Hb < 10 y comentarios de VPO/VPA. */
+  avisos_programacion?: string[];
   /** Posquirúrgico: operó el cirujano en suplencia del titular (que es el tratante). */
   suplencia?: {
     cirujano_id: string;
@@ -181,11 +195,19 @@ export interface CensoCrudo {
   servicio: { id: string; nombre: string } | null;
   config: unknown;
   ocupacion: {
+    /** A cargo del servicio fuera de cama ajena (incluye a los que esperan cama). */
     estancias_activas: number;
     en_cama_ajena: number;
+    /** Del catálogo de camas si tiene activas; si no, el parámetro del jefe. */
     camas_censables: number | null;
     porcentaje: number | null;
+    en_espera_cama?: number;
+    camas_fuente?: "catalogo" | "parametro" | null;
+    /** Puntos porcentuales sobre 100 (0 si no se pasa). */
+    sobreocupacion?: number | null;
   } | null;
+  /** Camas libres para ofrecer (catálogo, o las usadas en 120 días si no hay catálogo). */
+  camas_libres?: string[];
   contadores_base: { ingresos: number; egresos: number; cirugias_realizadas: number };
   pacientes: FilaCenso[];
   egresos_del_dia: EgresoDelDia[];
@@ -231,12 +253,26 @@ export interface HoyEnElPisoCrudo {
   pendientes_por_tipo: {
     grupo: string;
     conteo: number;
+    nuevos?: number;
+    del_jefe?: number;
     pacientes: (PacienteBreve & {
+      /**
+       * En "sin_actualizar_hoy" de un paciente en evolución (sin pendiente "a cargo"), es el id de
+       * la estancia y el tipo es "otro" con el texto "En evolución: <motivo>".
+       */
       pendiente_id: string;
       tipo: TipoPendiente;
       descripcion: string | null;
+      nuevo?: boolean;
+      del_jefe?: boolean;
     })[];
   }[];
+  pendientes_resumen?: {
+    abiertos: number;
+    nuevos: number;
+    del_jefe: number;
+    sin_actualizar_hoy: number;
+  };
   salidas: {
     por_egresar: (PacienteBreve & {
       estado: EstadoEstancia;

@@ -40,3 +40,5 @@
 
 - **Tratante en urgencias, por omisión:** el médico de base que ingresa se queda con el paciente (modo A). Debe poder cambiarse en el panel de jefatura: el modo de asignación, el orden del rol y la reasignación manual de cualquier paciente, para resolver conflictos.
 - **PaddleOCR:** de acuerdo con evaluarlo como siguiente escalón gratuito del lector de cartilla.
+- **Reasignar el tratante a mano:** solo el jefe.
+- **Primera descarga del lector de cartilla:** el usuario ve una pantalla "Configurando el lector" con animación de carga y un porcentaje que avanza (no tiene que ser el porcentaje exacto de la descarga), para que no piense que algo falló.

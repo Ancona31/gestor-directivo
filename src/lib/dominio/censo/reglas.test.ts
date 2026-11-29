@@ -20,6 +20,9 @@ import {
   avisosProgramacion,
   tratantePosquirurgico,
   textoSuplencia,
+  tratanteAlIngresar,
+  faltaActualizacionHoy,
+  anulableAun,
 } from "./reglas";
 
 const ahora = new Date("2026-11-29T18:00:00Z");
@@ -198,11 +201,21 @@ describe("decisiones del 29-nov", () => {
       }),
     ).toEqual([
       "La última hemoglobina registrada es menor de 10. Actualice el dato; riesgo alto de suspensión.",
-      "VPA condicionada: Con monitoreo invasivo",
+      "VPA apto con recomendación: Con monitoreo invasivo",
     ]);
     expect(
       avisosProgramacion(12, { vpo: { resultado: "condicionada", riesgo: "ASA III" } }),
-    ).toEqual(["VPO condicionada: ASA III"]);
+    ).toEqual(["VPO apto con recomendación: ASA III"]);
+    // Ronda 2 (mismos textos que app.avisos_programacion, 076)
+    expect(
+      avisosProgramacion(12, {
+        vpo: { resultado: "apto", nota: "Corregir Hb antes de cirugía" },
+        vpa: { resultado: "no_apto", nota: "TSH elevada; control tiroideo" },
+      }),
+    ).toEqual(["VPO: Corregir Hb antes de cirugía", "VPA no apto: TSH elevada; control tiroideo"]);
+    expect(
+      avisosProgramacion(12, { vpo: { resultado: "apto" }, vpa: { resultado: "no_apto" } }),
+    ).toEqual(["VPA no apto"]);
   });
   it("posquirúrgico: tratante = cirujano, o el titular suplido (distinto del cirujano)", () => {
     expect(tratantePosquirurgico({ cirujanoId: "m1", suplido: false, titularId: null })).toEqual({
@@ -234,5 +247,44 @@ describe("decisiones del 29-nov", () => {
       "Operó Dr. Prueba M2 en suplencia de Dr. Prueba M3",
     );
     expect(textoSuplencia(null)).toBeNull();
+  });
+});
+
+describe("ronda 2", () => {
+  it("tratante al ingresar según el modo (mismos casos que 076)", () => {
+    const base = { quienIngresaEsMedicoDeBase: true, tieneCama: false, via: "urgencias" as const };
+    expect(tratanteAlIngresar("quien_ingresa", base)).toBe("quien_ingresa");
+    expect(
+      tratanteAlIngresar("quien_ingresa", { ...base, quienIngresaEsMedicoDeBase: false }),
+    ).toBe("rol");
+    expect(tratanteAlIngresar("rol_al_ingresar", base)).toBe("rol");
+    expect(tratanteAlIngresar("rol_al_asignar_cama", base)).toBe("temporal");
+    expect(tratanteAlIngresar("rol_al_asignar_cama", { ...base, tieneCama: true })).toBe("rol");
+    expect(tratanteAlIngresar("rol_al_asignar_cama", { ...base, via: "otro_servicio" })).toBe(
+      "rol",
+    );
+  });
+  it("sin actualizar hoy: otro servicio, o en evolución desde antes de la guardia", () => {
+    const guardia = horasAntes(3);
+    const f = {
+      estado: "en_evolucion" as const,
+      estado_desde: horasAntes(30),
+      a_cargo_otro_servicio: null,
+    };
+    expect(faltaActualizacionHoy(f, guardia)).toBe(true);
+    expect(faltaActualizacionHoy({ ...f, actualizacion: { hoy: true } }, guardia)).toBe(false);
+    expect(faltaActualizacionHoy({ ...f, estado_desde: horasAntes(1) }, guardia)).toBe(false);
+    expect(faltaActualizacionHoy({ ...f, estado: "listo_para_alta" }, guardia)).toBe(false);
+    expect(
+      faltaActualizacionHoy(
+        { ...f, estado: "listo_para_alta", a_cargo_otro_servicio: { actualizado_hoy: false } },
+        guardia,
+      ),
+    ).toBe(true);
+  });
+  it("anulable mientras no venza el plazo", () => {
+    expect(anulableAun(new Date(ahora.getTime() + 60_000).toISOString(), ahora)).toBe(true);
+    expect(anulableAun(horasAntes(1), ahora)).toBe(false);
+    expect(anulableAun(null, ahora)).toBe(false);
   });
 });
