@@ -3,9 +3,15 @@
 import { refresh } from "next/cache";
 import {
   crearPendiente,
+  crearPendienteLibre,
   deshacerPendiente,
   ErrorCenso,
+  leerCargaPorMedico,
   leerRegistroEstancia,
+  marcarPendientesVistos,
+  reasignarTratante,
+  retirarPorError,
+  type CargaPorMedico,
   marcarGrave,
   marcarPreparacion,
   resolverPendiente,
@@ -98,4 +104,48 @@ export async function marcarGraveAccion(
 /** Registro de cambios de la ficha ("Más"); solo lectura, no refresca. */
 export async function leerRegistroAccion(estanciaId: string): Promise<Resultado<CambioRegistro[]>> {
   return conCaptura((c) => leerRegistroEstancia(c, estanciaId), false);
+}
+
+/** Pendiente de texto libre ("Solicitar interconsulta a Hematología"); del jefe si lo crea él. */
+export async function crearPendienteLibreAccion(
+  estanciaId: string,
+  texto: string,
+): Promise<Resultado<{ id: string }>> {
+  const limpio = texto.trim();
+  if (!limpio) return { ok: false, error: "Escribe el pendiente." };
+  return conCaptura(async (c) => ({ id: (await crearPendienteLibre(c, estanciaId, limpio)).id }));
+}
+
+/**
+ * Al abrir la ficha: los pendientes nuevos que puso otra persona quedan vistos. La ficha conserva
+ * en pantalla la marca de lo que era nuevo al abrirla.
+ */
+export async function marcarVistosAccion(estanciaId: string): Promise<Resultado<number>> {
+  return conCaptura((c) => marcarPendientesVistos(c, estanciaId));
+}
+
+/** Solo el jefe (la base lo exige): carga actual de cada médico de base para reasignar. */
+export async function leerCargaAccion(): Promise<Resultado<CargaPorMedico>> {
+  return conCaptura((c) => leerCargaPorMedico(c), false);
+}
+
+/** Solo el jefe: reasignar el médico tratante (no mueve el rol). */
+export async function reasignarAccion(estanciaId: string, medicoId: string): Promise<Resultado> {
+  return conCaptura(async (c) => {
+    await reasignarTratante(c, estanciaId, medicoId);
+    return undefined;
+  });
+}
+
+/** Solo el jefe, con motivo: retira al paciente del censo por error (reversible desde Jefatura). */
+export async function retirarPorErrorAccion(
+  estanciaId: string,
+  motivo: string,
+): Promise<Resultado> {
+  const limpio = motivo.trim();
+  if (!limpio) return { ok: false, error: "Escribe el motivo." };
+  return conCaptura(async (c) => {
+    await retirarPorError(c, estanciaId, limpio);
+    return undefined;
+  });
 }

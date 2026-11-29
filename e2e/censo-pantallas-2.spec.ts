@@ -1,0 +1,320 @@
+import { createClient } from "@supabase/supabase-js";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import type { Database } from "../src/tipos/bd";
+import {
+  crearEnlacePersona,
+  dispositivoDe,
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  sembrarJefatura,
+  type Jefatura,
+} from "./apoyo/supabase";
+
+// Pantallas del censo, ronda 2 (docs/decisiones/2026-11-29-ronda-nocturna.md y "Gravedad" de
+// 2026-11-30-acceso.md): pendientes libres y del jefe, ocupación con sobreocupación, gravedad con
+// motivo, valoraciones con comentario, reasignar/retirar/restituir y catálogo de camas.
+test.skip(!haySupabase, motivoSinSupabase);
+test.use({ viewport: { width: 1440, height: 900 } });
+// Recorridos largos (varias sesiones y navegaciones): margen para el contenedor compartido.
+test.describe.configure({ timeout: 90_000 });
+
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+
+function bd() {
+  return createClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SECRET_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+}
+
+const nss = () => String(1_000_000_000 + Math.floor(Math.random() * 8_999_999_999)).slice(0, 10);
+
+/** Servicio propio con jefe y un ingreso (o varios) hechos por el residente. */
+async function servicio(nombres = ["Paciente Prueba R2 Uno"]) {
+  const j = await sembrarJefatura();
+  const dispositivo = await dispositivoDe(j.servicioId, j.residente);
+  const estancias: string[] = [];
+  for (const [i, nombre] of nombres.entries()) {
+    const { data, error } = await dispositivo.schema("app").rpc("fn_ingresar_paciente", {
+      p_clave_idempotencia: crypto.randomUUID(),
+      p_nombre_completo: nombre,
+      p_via_ingreso: "urgencias",
+      p_nss: nss(),
+      p_agregado: "1M1980OR",
+      p_diagnostico_texto: "Fractura de prueba",
+      p_cama: `R2-${i + 1}`,
+    });
+    if (error) throw new Error(`ingreso: ${error.message}`);
+    estancias.push((data as { estancia_id: string }).estancia_id);
+  }
+  return { j, dispositivo, estancias };
+}
+
+async function entrarJefe(page: Page, j: Jefatura) {
+  await page.goto("/entrar");
+  await page.getByLabel("Correo").fill(j.correo);
+  await page.getByLabel("Contraseña").fill(j.contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/);
+}
+
+async function residenteEn(browser: Browser, j: Jefatura) {
+  const ctx = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await ctx.newPage();
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  return { ctx, page };
+}
+
+/** Abre la ficha (inspector) desde la tabla del censo de escritorio. */
+async function abrirFicha(page: Page, nombre: string) {
+  await page.goto("/censo");
+  await page
+    .getByRole("region", { name: "Pacientes del censo (datos de prueba)" })
+    .locator("tr[data-clave]", { hasText: nombre })
+    .locator('td[data-columna="numero"]')
+    .click();
+  const ficha = page.getByRole("complementary", { name: nombre });
+  await expect(ficha).toBeVisible();
+  return ficha;
+}
+
+async function abrirMas(ficha: ReturnType<Page["getByRole"]>) {
+  const mas = ficha.getByRole("button", { name: /^Más/ });
+  if ((await mas.getAttribute("aria-expanded")) !== "true") await mas.click();
+}
+
+test("el jefe asigna un pendiente libre desde la tabla; al equipo le llega nuevo y del jefe", async ({
+  page,
+  browser,
+}) => {
+  const { j, estancias } = await servicio();
+  await entrarJefe(page, j);
+  await page.goto("/censo");
+  await page.getByRole("button", { name: "Agregar pendiente a Paciente Prueba R2 Uno" }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Agregar pendiente" });
+  await tarjeta
+    .getByRole("textbox", { name: "Pendiente" })
+    .fill("Solicitar interconsulta a Hematología");
+  await tarjeta.getByRole("button", { name: "Agregar", exact: true }).click();
+  await expect(tarjeta).toBeHidden();
+  const leer = async () =>
+    (
+      await bd()
+        .from("pendientes")
+        .select("id, tipo, descripcion, del_jefe, visto_en")
+        .eq("estancia_id", estancias[0])
+        .eq("tipo", "otro")
+    ).data ?? [];
+  await expect.poll(async () => (await leer()).length).toBe(1);
+  expect((await leer())[0]).toMatchObject({ del_jefe: true, visto_en: null });
+
+  // El residente: "Otros" con "1 nuevo · 1 del jefe" en Hoy en el piso.
+  const { ctx, page: celular } = await residenteEn(browser, j);
+  const otros = celular.getByRole("button", { name: /^Otros: 1/ });
+  await expect(otros).toBeVisible();
+  await expect(otros).toContainText("1 nuevo");
+  await expect(otros).toContainText("1 del jefe");
+
+  // Al abrir la ficha lo ve marcado y queda visto.
+  const ficha = await abrirFicha(celular, "Paciente Prueba R2 Uno");
+  const fila = ficha.getByRole("button", {
+    name: "Resolver: Solicitar interconsulta a Hematología",
+  });
+  await expect(fila).toContainText("Nuevo");
+  await expect(fila).toContainText("Del jefe");
+  await expect.poll(async () => (await leer())[0].visto_en).not.toBeNull();
+
+  // Y agrega uno propio con texto libre: dos toques más escribir.
+  await ficha.getByRole("button", { name: "Agregar pendiente" }).click();
+  const propia = celular.getByRole("dialog", { name: "Agregar pendiente" });
+  await propia.getByRole("textbox", { name: "Pendiente" }).fill("Pedir valoración por Nefrología");
+  await propia.getByRole("button", { name: "Agregar", exact: true }).click();
+  await expect.poll(async () => (await leer()).length).toBe(2);
+  const nueva = (await leer()).find((x) => x.descripcion === "Pedir valoración por Nefrología");
+  expect(nueva?.del_jefe).toBe(false);
+  await ctx.close();
+});
+
+test("ocupación: el que espera cama cuenta y se ve la sobreocupación, sin rojo", async ({
+  browser,
+}) => {
+  const { j } = await servicio(["Paciente Prueba R2 Uno", "Paciente Prueba R2 Dos"]);
+  await bd()
+    .from("configuracion_servicio")
+    .update({ camas_censables: 1 })
+    .eq("servicio_id", j.servicioId);
+  const { ctx, page } = await residenteEn(browser, j);
+  await expect(page.getByText("2/1")).toBeVisible();
+  const sobre = page.getByText("Sobreocupación +100 %");
+  await expect(sobre).toBeVisible();
+  expect(await sobre.evaluate((el) => el.className)).not.toMatch(/rojo/);
+  await ctx.close();
+});
+
+test("marcar grave con un motivo sugerido y quitarlo (cualquier médico)", async ({ browser }) => {
+  const { j, estancias } = await servicio();
+  const { ctx, page } = await residenteEn(browser, j);
+  const ficha = await abrirFicha(page, "Paciente Prueba R2 Uno");
+  await abrirMas(ficha);
+  await ficha.getByRole("button", { name: /^Marcar grave/ }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Marcar grave" });
+  await tarjeta.getByRole("button", { name: "Derrame pleural" }).click();
+  const estancia = async () =>
+    (await bd().from("estancias").select("grave, grave_motivo").eq("id", estancias[0]).single())
+      .data;
+  await expect.poll(estancia).toMatchObject({ grave: true, grave_motivo: "Derrame pleural" });
+  await expect(ficha.getByText("Grave · Derrame pleural")).toBeVisible();
+  // Ningún rastro de "impedimentos".
+  await expect(page.getByText(/impedimento/i)).toHaveCount(0);
+
+  await abrirMas(ficha);
+  await ficha.getByRole("button", { name: /^Quitar grave/ }).click();
+  await expect.poll(estancia).toMatchObject({ grave: false });
+  await ctx.close();
+});
+
+test("valoraciones: 'Apto con recomendación' con su comentario y el motivo del no apto a la vista", async ({
+  browser,
+}) => {
+  const { j, dispositivo, estancias } = await servicio();
+  for (const [tipo, resultado, nota] of [
+    ["vpo", "condicionada", "Corregir Hb antes de la cirugía"],
+    ["vpa", "no_apto", "TSH elevada; control tiroideo antes de operar"],
+  ] as const) {
+    const { error } = await dispositivo.schema("app").rpc("fn_capturar_valoracion", {
+      p_estancia: estancias[0],
+      p_tipo: tipo,
+      p_resultado: resultado,
+      p_nota: nota,
+    });
+    expect(error).toBeNull();
+  }
+  const { ctx, page } = await residenteEn(browser, j);
+  const ficha = await abrirFicha(page, "Paciente Prueba R2 Uno");
+  // Sin desplegar "Más".
+  await expect(
+    ficha.getByText("VPA no apto: TSH elevada; control tiroideo antes de operar"),
+  ).toBeVisible();
+  await abrirMas(ficha);
+  const valoraciones = ficha.getByRole("region", { name: "Valoraciones" });
+  await expect(valoraciones.getByText("Apto con recomendación")).toBeVisible();
+  await expect(valoraciones.getByText("Corregir Hb antes de la cirugía")).toBeVisible();
+  await expect(valoraciones.getByText(/Condicionada/)).toHaveCount(0);
+  await ctx.close();
+});
+
+test("solo el jefe: reasigna el tratante, retira por error y restituye desde Jefatura", async ({
+  page,
+  browser,
+}) => {
+  const { j, estancias } = await servicio();
+  const tratante = async () =>
+    (
+      await bd()
+        .from("estancias")
+        .select("medico_tratante_id, invalidada_en")
+        .eq("id", estancias[0])
+        .single()
+    ).data!;
+  const antes = (await tratante()).medico_tratante_id;
+
+  // El residente no ve las acciones del jefe.
+  const residente = await residenteEn(browser, j);
+  const suya = await abrirFicha(residente.page, "Paciente Prueba R2 Uno");
+  await abrirMas(suya);
+  await expect(suya.getByRole("button", { name: /Reasignar médico tratante/ })).toHaveCount(0);
+  await residente.ctx.close();
+
+  await entrarJefe(page, j);
+  let ficha = await abrirFicha(page, "Paciente Prueba R2 Uno");
+  await abrirMas(ficha);
+  await ficha.getByRole("button", { name: /^Reasignar médico tratante/ }).click();
+  const lista = page.getByRole("dialog", { name: "Reasignar médico tratante" });
+  await expect(
+    lista
+      .getByRole("button")
+      .filter({ hasText: /pacientes?/ })
+      .first(),
+  ).toBeVisible();
+  // Un médico distinto del actual (el actual queda deshabilitado).
+  await lista
+    .locator("button:not([disabled])")
+    .filter({ hasText: /pacientes?/ })
+    .first()
+    .click();
+  await expect.poll(async () => (await tratante()).medico_tratante_id).not.toBe(antes);
+
+  ficha = await abrirFicha(page, "Paciente Prueba R2 Uno");
+  await abrirMas(ficha);
+  await ficha.getByRole("button", { name: /^Retirar por error/ }).click();
+  const retirar = page.getByRole("dialog", { name: "Retirar por error" });
+  await expect(retirar.getByText(/no cuenta en ninguna estadística/)).toBeVisible();
+  await retirar.getByRole("textbox").fill("Se capturó dos veces");
+  await retirar.getByRole("button", { name: "Retirar del censo" }).click();
+  await expect.poll(async () => (await tratante()).invalidada_en).not.toBeNull();
+  await page.goto("/censo");
+  await expect(page.getByText("El censo está vacío").filter({ visible: true })).toBeVisible();
+
+  await page.goto("/jefatura/servicio");
+  const fila = page.getByRole("listitem").filter({ hasText: "Paciente Prueba R2 Uno" });
+  await expect(fila).toContainText("Retirado por error");
+  await fila.getByRole("button", { name: "Restituir" }).click();
+  await expect.poll(async () => (await tratante()).invalidada_en).toBeNull();
+});
+
+test("Servicio: camas pegando una lista, desactivar una, modo del tratante y carga por médico", async ({
+  page,
+}) => {
+  const { j } = await servicio();
+  await entrarJefe(page, j);
+  await page.goto("/jefatura/servicio");
+  await page.getByRole("button", { name: "Agregar camas…" }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Agregar camas" });
+  await tarjeta.getByLabel("Camas").fill("401\n402, 403");
+  await tarjeta.getByRole("button", { name: "Agregar", exact: true }).click();
+  const camas = async () =>
+    (
+      await bd()
+        .from("camas")
+        .select("identificador, activa")
+        .eq("servicio_id", j.servicioId)
+        .order("identificador")
+    ).data ?? [];
+  await expect
+    .poll(async () => (await camas()).map((c) => c.identificador))
+    .toEqual(["401", "402", "403"]);
+  await page.getByRole("button", { name: "Cama 402", exact: true }).click();
+  const cama = page.getByRole("dialog", { name: "Cama 402" });
+  await cama.getByRole("switch", { name: "Activa" }).click();
+  await expect
+    .poll(async () => (await camas()).find((c) => c.identificador === "402")?.activa)
+    .toBe(false);
+  await cama.getByRole("button", { name: "Cerrar", exact: true }).last().click();
+  await expect(cama).toBeHidden();
+
+  // Por omisión: quien ingresa se lo queda. Cambiar a "por rol, al ingresar".
+  const modo = (nombre: RegExp) => page.getByRole("button", { name: nombre });
+  await expect(modo(/El médico de base que ingresa se queda al paciente/)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+    { timeout: 15_000 },
+  );
+  await modo(/Por rol, al ingresar/).click();
+  await expect(page.getByText("Médico tratante: por rol, al ingresar.")).toBeVisible();
+  await page.reload();
+  await expect(modo(/Por rol, al ingresar/)).toHaveAttribute("aria-pressed", "true", {
+    timeout: 15_000,
+  });
+
+  // Carga por médico: los tres médicos de la prueba.
+  const carga = page.getByRole("region", { name: "Carga por médico" });
+  for (const m of j.medicos) await expect(carga.getByText(m)).toBeVisible();
+});

@@ -6,15 +6,15 @@
  * datos o cualquier dato de pacientes, incluidos los archivos de Storage (fotos de
  * cartillas, hojas de consumo, PDFs: van por URL firmada de corta vida y este service
  * worker no los toca, ni los de otro origen). Lo único guardado es la página estática
- * de "sin conexión" (sin datos) y los archivos ESTÁTICOS del lector de cartilla local
- * (/ocr/<versión>/: worker, núcleo WebAssembly y modelo de idioma de Tesseract; ~3.6 MB que
- * no cambian dentro de una versión). Nunca fotos ni resultados de lectura: esos no pasan por
- * la red. No hay captura sin conexión.
+ * de "sin conexión" (sin datos) y los archivos ESTÁTICOS del lector de cartilla local bajo
+ * /ocr/ (motor de OCR: worker, núcleo WebAssembly y modelos; no cambian dentro de una versión,
+ * cada versión vive en su carpeta). El manifiesto (/ocr/manifiesto.json) no se guarda; la página
+ * borra de esta caché lo que ya no está en el manifiesto. Nunca fotos ni resultados de lectura:
+ * esos no pasan por la red. No hay captura sin conexión.
  */
 const CACHE = "gestor-sin-conexion-v1";
 const CACHE_OCR = "gestor-ocr-v1";
-const RE_OCR =
-  /^\/ocr\/([^/]+)\/(worker\.min\.js|nucleo\/[\w.-]+\.wasm\.js|idioma\/[\w.-]+\.traineddata\.gz)$/;
+const RE_OCR = /^\/ocr\/[\w./-]+\.(js|mjs|wasm|onnx|gz)$/;
 const PAGINA_SIN_CONEXION = "/sin-conexion.html";
 
 self.addEventListener("install", (evento) => {
@@ -39,18 +39,13 @@ self.addEventListener("activate", (evento) => {
   );
 });
 
-/** Archivos del OCR: primero la caché; si no está, red y se guarda. Borra otras versiones. */
-async function archivoOcr(request, version) {
+/** Archivos del OCR: primero la caché; si no está, red y se guarda. */
+async function archivoOcr(request) {
   const cache = await caches.open(CACHE_OCR);
   const guardada = await cache.match(request);
   if (guardada) return guardada;
   const respuesta = await fetch(request);
-  if (respuesta.ok && respuesta.type === "basic") {
-    await cache.put(request, respuesta.clone());
-    for (const vieja of await cache.keys()) {
-      if (!new URL(vieja.url).pathname.startsWith(`/ocr/${version}/`)) await cache.delete(vieja);
-    }
-  }
+  if (respuesta.ok && respuesta.type === "basic") await cache.put(request, respuesta.clone());
   return respuesta;
 }
 
@@ -61,7 +56,7 @@ self.addEventListener("fetch", (evento) => {
       ? RE_OCR.exec(url.pathname)
       : null;
   if (ocr) {
-    evento.respondWith(archivoOcr(evento.request, ocr[1]));
+    evento.respondWith(archivoOcr(evento.request));
     return;
   }
   // Solo navegaciones de página; todo lo demás (API, datos, recursos) va directo a la red.

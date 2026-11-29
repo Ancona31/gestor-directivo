@@ -66,6 +66,126 @@
     "agregado": "1M1990OR"
   },
   {
+    "archivo": "cartilla-p1-sello-grande-nombre.jpg",
+    "variante": "sello-grande-nombre",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
+    "archivo": "cartilla-p1-sello-nss.jpg",
+    "variante": "sello-nss",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
+    "archivo": "cartilla-p1-firma.jpg",
+    "variante": "firma",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
+    "archivo": "cartilla-p1-perspectiva.jpg",
+    "variante": "perspectiva",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
+    "archivo": "cartilla-p1-sombra-mano.jpg",
+    "variante": "sombra-mano",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
+    "archivo": "cartilla-p1-arrugado.jpg",
+    "variante": "arrugado",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
+    "archivo": "cartilla-p1-baja-luz-ruido.jpg",
+    "variante": "baja-luz-ruido",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
+    "archivo": "cartilla-p1-movimiento.jpg",
+    "variante": "movimiento",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
+    "archivo": "cartilla-p1-reflejo.jpg",
+    "variante": "reflejo",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
+    "archivo": "cartilla-p1-baja-resolucion.jpg",
+    "variante": "baja-resolucion",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "PRUEBA FICTICIO",
+      "nombres": "PACIENTE"
+    },
+    "nss": "9900000012",
+    "verificador": "7",
+    "agregado": "1M1990OR"
+  },
+  {
     "archivo": "cartilla-p2-limpia.jpg",
     "variante": "limpia",
     "nombre": {
@@ -132,6 +252,126 @@
     "agregado": "2F1985OR"
   },
   {
+    "archivo": "cartilla-p2-sello-grande-nombre.jpg",
+    "variante": "sello-grande-nombre",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
+    "archivo": "cartilla-p2-sello-nss.jpg",
+    "variante": "sello-nss",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
+    "archivo": "cartilla-p2-firma.jpg",
+    "variante": "firma",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
+    "archivo": "cartilla-p2-perspectiva.jpg",
+    "variante": "perspectiva",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
+    "archivo": "cartilla-p2-sombra-mano.jpg",
+    "variante": "sombra-mano",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
+    "archivo": "cartilla-p2-arrugado.jpg",
+    "variante": "arrugado",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
+    "archivo": "cartilla-p2-baja-luz-ruido.jpg",
+    "variante": "baja-luz-ruido",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
+    "archivo": "cartilla-p2-movimiento.jpg",
+    "variante": "movimiento",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
+    "archivo": "cartilla-p2-reflejo.jpg",
+    "variante": "reflejo",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
+    "archivo": "cartilla-p2-baja-resolucion.jpg",
+    "variante": "baja-resolucion",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "EJEMPLO DEMOSTRACION",
+      "nombres": "MARIA ELENA"
+    },
+    "nss": "9900000029",
+    "verificador": "1",
+    "agregado": "2F1985OR"
+  },
+  {
     "archivo": "cartilla-p3-limpia.jpg",
     "variante": "limpia",
     "nombre": {
@@ -189,6 +429,126 @@
   {
     "archivo": "cartilla-p3-contraluz.jpg",
     "variante": "contraluz",
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  },
+  {
+    "archivo": "cartilla-p3-sello-grande-nombre.jpg",
+    "variante": "sello-grande-nombre",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  },
+  {
+    "archivo": "cartilla-p3-sello-nss.jpg",
+    "variante": "sello-nss",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  },
+  {
+    "archivo": "cartilla-p3-firma.jpg",
+    "variante": "firma",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  },
+  {
+    "archivo": "cartilla-p3-perspectiva.jpg",
+    "variante": "perspectiva",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  },
+  {
+    "archivo": "cartilla-p3-sombra-mano.jpg",
+    "variante": "sombra-mano",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  },
+  {
+    "archivo": "cartilla-p3-arrugado.jpg",
+    "variante": "arrugado",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  },
+  {
+    "archivo": "cartilla-p3-baja-luz-ruido.jpg",
+    "variante": "baja-luz-ruido",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  },
+  {
+    "archivo": "cartilla-p3-movimiento.jpg",
+    "variante": "movimiento",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  },
+  {
+    "archivo": "cartilla-p3-reflejo.jpg",
+    "variante": "reflejo",
+    "dificil": true,
+    "nombre": {
+      "apellidos": "DE LA PRUEBA SIMULADO",
+      "nombres": "JOSE LUIS"
+    },
+    "nss": "9900000045",
+    "verificador": "7",
+    "agregado": "3M2001ES"
+  },
+  {
+    "archivo": "cartilla-p3-baja-resolucion.jpg",
+    "variante": "baja-resolucion",
+    "dificil": true,
     "nombre": {
       "apellidos": "DE LA PRUEBA SIMULADO",
       "nombres": "JOSE LUIS"

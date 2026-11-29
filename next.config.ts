@@ -9,6 +9,13 @@ const nextConfig: NextConfig = {
     "/api/pdf/**": ["./src/lib/pdf/fuentes/*.otf"],
   },
   turbopack: {
+    // onnxruntime-web (motor opcional PaddleOCR): la variante sin el runtime empaquetado. Así el
+    // build no copia su .wasm de 15 MB a .next/static en cada despliegue; el worker recibe el
+    // .wasm ya descargado desde /ocr/ort/ (solo existe si se compila con PaddleOCR) y carga su
+    // pegamento .mjs de la misma carpeta (src/lib/cartilla/ocr/paddle/trabajador.ts).
+    resolveAlias: {
+      "onnxruntime-web/wasm": "./node_modules/onnxruntime-web/dist/ort.wasm.min.mjs",
+    },
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

@@ -411,7 +411,7 @@ export function Demostracion() {
           <div className="relative h-56 overflow-hidden rounded-[22px]">
             <CapaProceso
               texto="Configurando el lector"
-              fraccion={0.42}
+              progreso={42}
               detalle="La primera vez se descarga; después es inmediato."
             />
           </div>

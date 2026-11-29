@@ -220,6 +220,9 @@ describe("procesarLectura", () => {
   it("CURP con O por 0: se usa solo si su verificador la confirma", () => {
     expect(datosDeCurp("PUFP9OO315HYNRCCO8")).toEqual({ anio: 1990, sexo: "M", iniciales: "PUFP" });
     expect(datosDeCurp("PUFP9OO315HYNRCCO9")).toBeNull();
+    // Verificador leído como letra parecida: vale el dígito calculado si esa letra puede serlo.
+    expect(datosDeCurp("PUFP9OO315HYNRCCOS")?.anio).toBe(1990);
+    expect(datosDeCurp("PUFP9OO315HYNRCCOZ")).toBeNull();
   });
 
   it("letra en el NSS que el verificador confirma: corregida y segura", () => {
@@ -245,6 +248,32 @@ describe("procesarLectura", () => {
     expect(r.nombre.confianza).toBe("no_leida");
     expect(r.nss).toMatchObject({ valor: "", confianza: "no_leida" });
     expect(r.avisos[0]).toMatch(/no parece una cartilla/);
+  });
+
+  it("sin CURP ni fecha legibles, ningún campo queda 'segura' por sí solo salvo el NSS con Luhn", () => {
+    const r = procesarLectura(
+      conRenglones({
+        curp: { texto: null, estado: "ilegible", obstruccion: "ninguna" },
+        nacimiento_anio: { texto: null, estado: "ilegible", obstruccion: "ninguna" },
+      }),
+      { hoy: HOY },
+    );
+    expect(r.nss.confianza).toBe("segura");
+    expect(r.agregado.confianza).toBe("dudosa");
+    expect(r.agregado.motivos).toContain(
+      "No se pudo comprobar con la CURP ni con la fecha de nacimiento.",
+    );
+    expect(r.nombre.confianza).toBe("dudosa");
+    expect(r.nombre.motivos).toContain("No se pudo comprobar con la CURP.");
+  });
+
+  it("signos sueltos en el nombre (rayas, pliegues) se quitan y queda dudoso", () => {
+    expect(normalizarRenglonNombre("EJEMPLO - DEMOSTRACION .")).toEqual({
+      texto: "Ejemplo Demostracion",
+      extrano: true,
+    });
+    const r = procesarLectura(conRenglones({ apellidos: bien("PRUEBA - FICTICIO") }), { hoy: HOY });
+    expect(r.nombre).toMatchObject({ valor: "Paciente Prueba Ficticio", confianza: "dudosa" });
   });
 
   it("año del agregado en el futuro: dudoso", () => {

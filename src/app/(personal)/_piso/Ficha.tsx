@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import {
   Boton,
   Campo,
@@ -23,11 +23,21 @@ import {
   ETIQUETA_RESULTADO_VALORACION,
   ETIQUETA_VIA,
   GRUPO_PENDIENTE,
+  MOTIVOS_GRAVE,
   type AlertaLab,
   type EstudioLab,
   type TipoPendiente,
 } from "@/lib/dominio/censo";
-import { crearPendienteAccion, leerRegistroAccion, marcarGraveAccion } from "./acciones";
+import {
+  crearPendienteAccion,
+  crearPendienteLibreAccion,
+  leerCargaAccion,
+  leerRegistroAccion,
+  marcarGraveAccion,
+  marcarVistosAccion,
+  reasignarAccion,
+  retirarPorErrorAccion,
+} from "./acciones";
 import { usePiso } from "./contexto";
 import {
   AlertasEnLinea,
@@ -105,6 +115,14 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   const [mas, setMas] = useState(false);
   const [ocupado, iniciar] = useTransition();
   const [modalGrave, setModalGrave] = useState(false);
+  const [modalAgregar, setModalAgregar] = useState(false);
+  const [modalReasignar, setModalReasignar] = useState(false);
+  const [modalRetirar, setModalRetirar] = useState(false);
+  // Lo que era nuevo al abrir la ficha se sigue marcando mientras esté abierta, aunque el
+  // servidor ya lo haya dado por visto.
+  const [nuevosAlAbrir, setNuevosAlAbrir] = useState<ReadonlySet<string>>(
+    () => new Set(p.pendientes.filter((x) => x.nuevo).map((x) => x.id)),
+  );
   const idMas = useId();
   const idPendientes = useId();
   const pendientes = p.pendientes.filter((x) => !piso.oculto(x.id));
@@ -114,7 +132,17 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   if (visto !== p.estancia_id) {
     setVisto(p.estancia_id);
     setMas(false);
+    setNuevosAlAbrir(new Set(p.pendientes.filter((x) => x.nuevo).map((x) => x.id)));
   }
+
+  // Al abrir la ficha, los pendientes nuevos (puestos por otra persona) quedan vistos.
+  const vistosDe = useRef<string | null>(null);
+  const hayNuevos = p.pendientes.some((x) => x.nuevo);
+  useEffect(() => {
+    if (!hayNuevos || vistosDe.current === p.estancia_id) return;
+    vistosDe.current = p.estancia_id;
+    void marcarVistosAccion(p.estancia_id);
+  }, [p.estancia_id, hayNuevos]);
 
   /** Paso "resolver pendientes": uno solo se resuelve en un toque; varios, se va a la lista. */
   function resolverDesdePaso() {
@@ -205,6 +233,21 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             <span className="min-w-0">Grave{p.grave_motivo ? ` · ${p.grave_motivo}` : ""}</span>
           </p>
         ) : null}
+        {(["vpo", "vpa"] as const).map((k) => {
+          const v = p.valoraciones[k];
+          if (v?.resultado !== "no_apto") return null;
+          return (
+            <p
+              key={k}
+              className="flex items-start gap-1.5 text-subencabezado font-semibold text-rojo-texto"
+            >
+              <Icono nombre="estetoscopio" tamano={15} grosor={2.2} className="mt-0.5 shrink-0" />
+              <span className="min-w-0">
+                {k.toUpperCase()} no apto{v.nota ? `: ${v.nota}` : " (sin motivo escrito)"}
+              </span>
+            </p>
+          );
+        })}
       </div>
 
       <BotonSiguientePaso
@@ -225,32 +268,44 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         >
           {pendientes.length === 0 ? (
             <FilaLista titulo={<span className="text-texto-secundario">Sin pendientes</span>} />
-          ) : (
-            pendientes.map((x) => {
-              const texto =
-                p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
-              const g = ICONO_GRUPO[GRUPO_PENDIENTE[x.tipo]];
-              return (
-                <FilaLista
-                  key={x.id}
-                  chevron={false}
-                  etiqueta={`Resolver: ${texto}`}
-                  onClick={() => piso.resolver(x.id, texto)}
-                  inicio={
-                    <span className="flex items-center gap-3">
-                      <span
-                        aria-hidden="true"
-                        className="size-6 shrink-0 rounded-[7px] border-2 border-borde-control"
-                      />
-                      <IconoRecuadro icono={g.icono} color={g.color} className="size-7!" />
-                    </span>
-                  }
-                  titulo={texto}
-                  detalle={x.origen === "cadena" ? "Encadenado" : undefined}
-                />
-              );
-            })
-          )}
+          ) : null}
+          {pendientes.length === 0
+            ? null
+            : pendientes.map((x) => {
+                const texto =
+                  p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
+                const g = ICONO_GRUPO[GRUPO_PENDIENTE[x.tipo]];
+                return (
+                  <FilaLista
+                    key={x.id}
+                    chevron={false}
+                    etiqueta={`Resolver: ${texto}`}
+                    onClick={() => piso.resolver(x.id, texto)}
+                    inicio={
+                      <span className="flex items-center gap-3">
+                        <span
+                          aria-hidden="true"
+                          className="size-6 shrink-0 rounded-[7px] border-2 border-borde-control"
+                        />
+                        <IconoRecuadro icono={g.icono} color={g.color} className="size-7!" />
+                      </span>
+                    }
+                    titulo={texto}
+                    detalle={detallePendiente({
+                      nuevo: nuevosAlAbrir.has(x.id),
+                      delJefe: Boolean(x.del_jefe),
+                      encadenado: x.origen === "cadena",
+                    })}
+                  />
+                );
+              })}
+          <FilaLista
+            icono="mas"
+            colorIcono="gris"
+            titulo={<span className="text-acento">Agregar pendiente</span>}
+            chevron={false}
+            onClick={() => setModalAgregar(true)}
+          />
         </Lista>
       </div>
 
@@ -339,31 +394,24 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               />
             </Lista>
 
-            <section className="flex flex-col gap-2" aria-label="Agregar pendiente">
-              <h3 className="px-4 text-pie text-texto-secundario uppercase">Agregar pendiente</h3>
-              <div className="flex flex-wrap gap-2 px-1">
-                {RAPIDOS.filter((t) => !p.pendientes.some((x) => x.tipo === t)).map((t) => {
-                  const g = ICONO_GRUPO[GRUPO_PENDIENTE[t]];
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      disabled={ocupado}
-                      onClick={() => agregar(t)}
-                      className="boton-resorte inline-flex h-9 items-center gap-2 rounded-full bg-superficie pr-3.5 pl-1.5 text-subencabezado text-texto disabled:opacity-50"
-                    >
-                      <IconoRecuadro
-                        icono={g.icono}
-                        color={g.color}
-                        className="size-6! rounded-full! [&_svg]:size-[14px]"
-                      />
-                      <Icono nombre="mas" tamano={13} grosor={2.6} className="text-acento" />
-                      {ETIQUETA_PENDIENTE[t]}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+            {piso.esJefe ? (
+              <Lista titulo="Solo el jefe">
+                <FilaLista
+                  icono="persona"
+                  colorIcono="indigo"
+                  titulo="Reasignar médico tratante"
+                  detalle={`Ahora: ${p.medico_tratante?.nombre ?? "sin asignar"}${p.tratanteTemporal ? " (temporal)" : ""}`}
+                  onClick={() => setModalReasignar(true)}
+                />
+                <FilaLista
+                  icono="deshacer"
+                  colorIcono="gris"
+                  titulo="Retirar por error"
+                  detalle="Sale del censo sin egreso; se puede restituir"
+                  onClick={() => setModalRetirar(true)}
+                />
+              </Lista>
+            ) : null}
 
             <Laboratorios p={p} />
             <Valoraciones p={p} />
@@ -466,6 +514,21 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       </div>
 
       <MarcarGrave abierto={modalGrave} alCerrar={() => setModalGrave(false)} p={p} />
+      <AgregarPendiente
+        abierto={modalAgregar}
+        alCerrar={() => setModalAgregar(false)}
+        p={p}
+        agregarRapido={(t) => {
+          setModalAgregar(false);
+          agregar(t);
+        }}
+      />
+      {piso.esJefe ? (
+        <>
+          <Reasignar abierto={modalReasignar} alCerrar={() => setModalReasignar(false)} p={p} />
+          <Retirar abierto={modalRetirar} alCerrar={() => setModalRetirar(false)} p={p} />
+        </>
+      ) : null}
     </div>
   );
 }
@@ -508,9 +571,9 @@ function MarcarGrave({
   const [motivo, setMotivo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
-  function guardar() {
+  function guardar(texto: string) {
     iniciar(async () => {
-      const r = await marcarGraveAccion(p.estancia_id, true, motivo);
+      const r = await marcarGraveAccion(p.estancia_id, true, texto);
       if (!r.ok) {
         if (r.sesionVencida) piso.revisar(r);
         setError(r.error);
@@ -521,7 +584,7 @@ function MarcarGrave({
       alCerrar();
       piso.avisar({
         titulo: "Marcado grave",
-        mensaje: p.paciente.nombre,
+        mensaje: `${p.paciente.nombre} · ${texto.trim()}`,
         icono: "atencion",
         tono: "naranja",
       });
@@ -532,13 +595,293 @@ function MarcarGrave({
       abierto={abierto}
       alCerrar={alCerrar}
       titulo="Marcar grave"
-      descripcion={`${p.paciente.nombre} · sale arriba en el censo y en la entrega de guardia`}
+      descripcion={`${p.paciente.nombre} · un paciente grave no se opera; sale arriba en el censo y en la entrega`}
       tamano="chico"
       cerrarConVelo={!motivo}
       acciones={
         <>
-          <Boton onClick={guardar} cargando={guardando} disabled={!motivo.trim()}>
+          <Boton onClick={() => guardar(motivo)} cargando={guardando} disabled={!motivo.trim()}>
             Marcar grave
+          </Boton>
+          <Boton variante="gris" onClick={alCerrar}>
+            Cancelar
+          </Boton>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3 pb-1">
+        <div className="flex flex-col gap-2" role="group" aria-label="Motivos frecuentes">
+          <p className="px-1 text-pie text-texto-secundario">Toca un motivo o escríbelo</p>
+          <div className="flex flex-wrap gap-2">
+            {MOTIVOS_GRAVE.map((m) => (
+              <button
+                key={m}
+                type="button"
+                disabled={guardando}
+                onClick={() => guardar(m)}
+                className="boton-resorte inline-flex h-9 items-center rounded-full bg-superficie px-3.5 text-subencabezado text-texto disabled:opacity-50"
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        </div>
+        <Campo
+          variante="area"
+          etiqueta="Otro motivo"
+          rows={2}
+          value={motivo}
+          onChange={(e) => setMotivo(e.target.value)}
+          error={error ?? undefined}
+          maxLength={300}
+        />
+      </div>
+    </Modal>
+  );
+}
+
+/** Pendiente de texto libre (uno o dos toques más escribir) o uno de los rápidos (un toque). */
+export function AgregarPendiente({
+  abierto,
+  alCerrar,
+  p,
+  agregarRapido,
+}: {
+  abierto: boolean;
+  alCerrar: () => void;
+  p: PacienteDelCenso;
+  agregarRapido: (t: TipoPendiente) => void;
+}) {
+  const piso = usePiso();
+  const [texto, setTexto] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, iniciar] = useTransition();
+  function guardar() {
+    iniciar(async () => {
+      const r = await crearPendienteLibreAccion(p.estancia_id, texto);
+      if (!r.ok) {
+        if (r.sesionVencida) piso.revisar(r);
+        setError(r.error);
+        return;
+      }
+      piso.avisar({
+        titulo: piso.esJefe ? "Pendiente asignado al equipo" : "Pendiente agregado",
+        mensaje: texto.trim(),
+        icono: "mas",
+        tono: "acento",
+      });
+      setTexto("");
+      setError(null);
+      alCerrar();
+    });
+  }
+  const rapidos = RAPIDOS.filter((t) => !p.pendientes.some((x) => x.tipo === t));
+  return (
+    <Modal
+      abierto={abierto}
+      alCerrar={alCerrar}
+      titulo="Agregar pendiente"
+      descripcion={
+        piso.esJefe
+          ? `${p.paciente.nombre} · al equipo le aparece como nuevo, marcado como del jefe`
+          : p.paciente.nombre
+      }
+      tamano="chico"
+      cerrarConVelo={!texto}
+      acciones={
+        <>
+          <Boton onClick={guardar} cargando={guardando} disabled={!texto.trim()}>
+            Agregar
+          </Boton>
+          <Boton variante="gris" onClick={alCerrar}>
+            Cancelar
+          </Boton>
+        </>
+      }
+    >
+      <form
+        className="flex flex-col gap-3 pb-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (texto.trim()) guardar();
+        }}
+      >
+        <Campo
+          etiqueta="Pendiente"
+          placeholder="Ej. Solicitar interconsulta a Hematología"
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          error={error ?? undefined}
+          maxLength={300}
+          autoFocus
+          enterKeyHint="done"
+        />
+        {rapidos.length > 0 ? (
+          <div className="flex flex-col gap-2" role="group" aria-label="Pendientes rápidos">
+            <p className="px-1 text-pie text-texto-secundario">O uno rápido, con un toque</p>
+            <div className="flex flex-wrap gap-2">
+              {rapidos.map((t) => {
+                const g = ICONO_GRUPO[GRUPO_PENDIENTE[t]];
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    disabled={guardando}
+                    onClick={() => agregarRapido(t)}
+                    className="boton-resorte inline-flex h-9 items-center gap-2 rounded-full bg-superficie pr-3.5 pl-1.5 text-subencabezado text-texto disabled:opacity-50"
+                  >
+                    <IconoRecuadro
+                      icono={g.icono}
+                      color={g.color}
+                      className="size-6! rounded-full! [&_svg]:size-[14px]"
+                    />
+                    {ETIQUETA_PENDIENTE[t]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+      </form>
+    </Modal>
+  );
+}
+
+/** Solo el jefe: lista de médicos de base con su carga actual; un toque reasigna. */
+function Reasignar({
+  abierto,
+  alCerrar,
+  p,
+}: {
+  abierto: boolean;
+  alCerrar: () => void;
+  p: PacienteDelCenso;
+}) {
+  const piso = usePiso();
+  const [carga, setCarga] = useState<Awaited<ReturnType<typeof leerCargaAccion>> | null>(null);
+  const [guardando, iniciar] = useTransition();
+  useEffect(() => {
+    if (!abierto) return;
+    let vigente = true;
+    void leerCargaAccion().then((r) => {
+      if (vigente) setCarga(r);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [abierto]);
+  function elegir(id: string, nombre: string) {
+    const anterior = p.medico_tratante?.id ?? null;
+    iniciar(async () => {
+      const r = await reasignarAccion(p.estancia_id, id);
+      if (!piso.revisar(r)) return;
+      alCerrar();
+      piso.avisar({
+        titulo: "Médico tratante reasignado",
+        mensaje: `${p.paciente.nombre} → ${nombre}`,
+        icono: "persona",
+        tono: "acento",
+        accion: anterior
+          ? {
+              etiqueta: "Deshacer",
+              alElegir: () =>
+                iniciar(async () => {
+                  if (piso.revisar(await reasignarAccion(p.estancia_id, anterior)))
+                    piso.avisar({ titulo: "Se deshizo", icono: "deshacer", tono: "acento" });
+                }),
+            }
+          : undefined,
+      });
+    });
+  }
+  return (
+    <Modal
+      abierto={abierto}
+      alCerrar={alCerrar}
+      titulo="Reasignar médico tratante"
+      descripcion={`${p.paciente.nombre} · no mueve el rol; queda registrado`}
+    >
+      {!carga ? (
+        <Esqueleto forma="linea" lineas={4} etiqueta="Cargando médicos" />
+      ) : !carga.ok ? (
+        <p className="px-1 pb-2 text-subencabezado text-rojo-texto">{carga.error}</p>
+      ) : (
+        <Lista aria-label="Médicos de base">
+          {carga.valor.medicos.map((m) => {
+            const actual = m.id === p.medico_tratante?.id;
+            return (
+              <FilaLista
+                key={m.id}
+                titulo={m.nombre}
+                detalle={[
+                  `${m.pacientes} ${m.pacientes === 1 ? "paciente" : "pacientes"}`,
+                  m.graves ? `${m.graves} ${m.graves === 1 ? "grave" : "graves"}` : null,
+                  m.ausente ? "ausente hoy" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                seleccionada={actual}
+                deshabilitada={guardando || actual}
+                onClick={() => elegir(m.id, m.nombre)}
+                chevron={false}
+              />
+            );
+          })}
+        </Lista>
+      )}
+    </Modal>
+  );
+}
+
+/** Solo el jefe: retirar del censo por error, con motivo (sin egreso; se restituye en Jefatura). */
+function Retirar({
+  abierto,
+  alCerrar,
+  p,
+}: {
+  abierto: boolean;
+  alCerrar: () => void;
+  p: PacienteDelCenso;
+}) {
+  const piso = usePiso();
+  const [motivo, setMotivo] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, iniciar] = useTransition();
+  function retirar() {
+    iniciar(async () => {
+      const r = await retirarPorErrorAccion(p.estancia_id, motivo);
+      if (!r.ok) {
+        if (r.sesionVencida) piso.revisar(r);
+        setError(r.error);
+        return;
+      }
+      setMotivo("");
+      alCerrar();
+      piso.avisar({
+        titulo: "Retirado del censo por error",
+        mensaje: `${p.paciente.nombre} · se restituye en Jefatura › Servicio`,
+        icono: "deshacer",
+        tono: "acento",
+      });
+    });
+  }
+  return (
+    <Modal
+      abierto={abierto}
+      alCerrar={alCerrar}
+      titulo="Retirar por error"
+      descripcion="Sale del censo sin egreso y no cuenta en ninguna estadística. Se puede restituir desde Jefatura."
+      tamano="chico"
+      cerrarConVelo={!motivo}
+      acciones={
+        <>
+          <Boton
+            variante="peligro"
+            onClick={retirar}
+            cargando={guardando}
+            disabled={!motivo.trim()}
+          >
+            Retirar del censo
           </Boton>
           <Boton variante="gris" onClick={alCerrar}>
             Cancelar
@@ -548,14 +891,52 @@ function MarcarGrave({
     >
       <Campo
         variante="area"
-        etiqueta="Motivo"
-        rows={3}
+        etiqueta={`Motivo · ${p.paciente.nombre}`}
+        placeholder="Ej. Se capturó dos veces"
+        rows={2}
         value={motivo}
         onChange={(e) => setMotivo(e.target.value)}
         error={error ?? undefined}
         maxLength={300}
       />
     </Modal>
+  );
+}
+
+/** "Nuevo · Del jefe · Encadenado", discreto, bajo el texto del pendiente. */
+function detallePendiente({
+  nuevo,
+  delJefe,
+  encadenado,
+}: {
+  nuevo: boolean;
+  delJefe: boolean;
+  encadenado: boolean;
+}) {
+  if (!nuevo && !delJefe && !encadenado) return undefined;
+  const partes = [
+    nuevo ? (
+      <span key="n" className="inline-flex items-center gap-1 font-semibold text-acento">
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-acento-solido" />
+        Nuevo
+      </span>
+    ) : null,
+    delJefe ? <span key="j">Del jefe</span> : null,
+    encadenado ? <span key="e">Encadenado</span> : null,
+  ].filter(Boolean);
+  return (
+    <span className="flex flex-wrap items-center gap-x-1.5 text-pie">
+      {partes.flatMap((x, i) =>
+        i === 0
+          ? [x]
+          : [
+              <span key={`s${i}`} aria-hidden="true">
+                ·
+              </span>,
+              x,
+            ],
+      )}
+    </span>
   );
 }
 
@@ -626,7 +1007,7 @@ function Valoraciones({ p }: { p: PacienteDelCenso }) {
   return (
     <section className="flex flex-col gap-2" aria-label="Valoraciones">
       <h3 className="px-4 text-pie text-texto-secundario uppercase">Valoraciones</h3>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 items-start gap-2">
         {items.map(({ clave, v }) => (
           <div
             key={clave}
@@ -658,6 +1039,11 @@ function Valoraciones({ p }: { p: PacienteDelCenso }) {
                   {fechaCorta(v.fecha)}
                   {v.riesgo ? ` · ${v.riesgo}` : ""}
                 </span>
+                {v.nota ? (
+                  <span className="mt-0.5 text-pie text-texto select-text">{v.nota}</span>
+                ) : v.resultado !== "apto" ? (
+                  <span className="mt-0.5 text-pie text-texto-secundario">Sin comentario</span>
+                ) : null}
               </>
             ) : (
               <span className="text-subencabezado text-texto-secundario">Sin valoración</span>

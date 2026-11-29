@@ -13,6 +13,7 @@ import {
   AlertaEnLinea,
   Aviso,
   BloqueRiesgo,
+  Boton,
   BotonPie,
   CampoEmbudo,
   CapaProceso,
@@ -52,7 +53,11 @@ import {
   type JuicioValor,
   type TonoCampo,
 } from "@/componentes/ui";
-import { motivoDeCampo, useLecturaDeCartilla } from "@/componentes/cartilla/LectorCartilla";
+import {
+  motivoDeCampo,
+  TEXTOS_CONFIGURANDO,
+  useLecturaDeCartilla,
+} from "@/componentes/cartilla/LectorCartilla";
 import {
   leerConLectorLocal,
   precargarLectorLocal,
@@ -441,14 +446,6 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     });
   };
   const lectura = useLecturaDeCartilla(leer, alLeer);
-  // Primera descarga del lector: un porcentaje que siempre avanza (no tiene que ser exacto; lo
-  // pidió el dueño para que no parezca detenido), sin pasar de 95 % hasta que termine.
-  const [avance, setAvance] = useState(0);
-  useEffect(() => {
-    if (lectura.etapa !== "preparando") return;
-    const t = window.setInterval(() => setAvance((a) => Math.min(0.95, a + 0.012)), 200);
-    return () => window.clearInterval(t);
-  }, [lectura.etapa]);
 
   // ── Acciones de los pasos ──
   const ocupado = e.ocupado || enviando;
@@ -796,7 +793,6 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   onClick={() => {
                     if (ocupado) return;
                     precargarLectorLocal();
-                    setAvance(0);
                     lectura.abrir();
                   }}
                 />
@@ -2580,16 +2576,38 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
         alCerrado={alCerrado}
         ocupado={enviando}
         superposicion={
-          lectura.etapa ? (
+          lectura.etapa === "configurando" ? (
             <CapaProceso
               texto={
-                lectura.etapa === "preparando" ? "Configurando el lector" : "Leyendo cartilla…"
+                lectura.falloDescarga ? TEXTOS_CONFIGURANDO.errorTitulo : TEXTOS_CONFIGURANDO.titulo
               }
-              fraccion={
-                lectura.etapa === "preparando"
-                  ? Math.min(0.95, Math.max(avance, lectura.fraccion))
-                  : null
+              detalle={lectura.falloDescarga ?? TEXTOS_CONFIGURANDO.detalle}
+              progreso={lectura.falloDescarga ? undefined : lectura.porcentaje}
+              acciones={
+                <>
+                  {lectura.falloDescarga ? (
+                    <Boton variante="vidrio" ancho="completo" onClick={lectura.reintentar}>
+                      Reintentar
+                    </Boton>
+                  ) : null}
+                  <Boton
+                    variante="plano"
+                    ancho="completo"
+                    icono="lapiz"
+                    className="text-white"
+                    onClick={() => {
+                      lectura.cancelar();
+                      elegir((x) => ({ ...x, ocr: false, dudosos: {} }), ["revisar"]);
+                    }}
+                  >
+                    Escribir a mano
+                  </Boton>
+                </>
               }
+            />
+          ) : lectura.etapa ? (
+            <CapaProceso
+              texto={lectura.etapa === "preparando" ? "Preparando el lector…" : "Leyendo cartilla…"}
               detalle={
                 lectura.etapa === "preparando"
                   ? "La primera vez se descarga; después es inmediato. La foto no sale del teléfono."

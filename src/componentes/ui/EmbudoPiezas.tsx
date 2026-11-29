@@ -22,6 +22,7 @@
  *            AlertaEnLinea (alergia/anticoagulante: ícono rojo + texto, sin bloque).
  *   TarjetaEleccion     tarjeta modal centrada con opciones grandes (la del botón +).
  */
+import { BarraProgreso } from "./BarraProgreso";
 import {
   useEffect,
   useRef,
@@ -712,43 +713,37 @@ export function BotonPie({
 }
 
 /**
- * Capa oscura mientras algo trabaja. Con `fraccion` (0 a 1) muestra el porcentaje y una barra
- * (p. ej. "Configurando el lector · 42 %" la primera vez), para que no parezca detenido.
+ * Capa oscura de proceso sobre el embudo ("Leyendo cartilla…"). Con `progreso` (0–100) muestra
+ * una barra con porcentaje en lugar del indicador giratorio (p. ej. la primera descarga del
+ * lector); `acciones` van debajo (p. ej. "Escribir a mano", "Reintentar").
  */
 export function CapaProceso({
   texto,
   detalle,
-  fraccion,
+  progreso,
+  acciones,
 }: {
   texto: string;
   detalle?: string;
-  fraccion?: number | null;
+  progreso?: number;
+  acciones?: ReactNode;
 }) {
-  const pct = fraccion == null ? null : Math.round(Math.min(1, Math.max(0, fraccion)) * 100);
   return (
     <div
       role="status"
       className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-[#05070a] px-8 text-center text-white"
     >
-      <span className="grid size-16 place-items-center rounded-full bg-white/10">
-        <IndicadorActividad className="size-8" />
-      </span>
-      <p className="text-encabezado text-white/90">
-        {texto}
-        {pct !== null ? <span className="tabular-nums"> · {pct} %</span> : null}
-      </p>
-      {pct !== null ? (
-        <span
-          aria-hidden="true"
-          className="block h-1.5 w-48 overflow-hidden rounded-full bg-white/15"
-        >
-          <span
-            className="block h-full origin-left rounded-full bg-white/80 transition-transform duration-500"
-            style={{ transform: `scaleX(${pct / 100})` }}
-          />
+      {progreso === undefined ? (
+        <span className="grid size-16 place-items-center rounded-full bg-white/10">
+          <IndicadorActividad className="size-8" />
         </span>
       ) : null}
+      <p className="text-encabezado text-white/90">{texto}</p>
+      {progreso !== undefined ? (
+        <BarraProgreso valor={progreso} etiqueta={texto} tono="oscuro" className="max-w-xs" />
+      ) : null}
       {detalle ? <p className="text-pie text-white/70">{detalle}</p> : null}
+      {acciones ? <div className="flex w-full max-w-xs flex-col gap-2">{acciones}</div> : null}
     </div>
   );
 }

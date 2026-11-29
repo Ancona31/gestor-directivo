@@ -76,6 +76,26 @@ function union(palabras: PalabraOcr[]): PalabraOcr {
   };
 }
 
+/**
+ * Separa un rótulo pegado a su valor ("EDAD:021" → "EDAD:" y "021"), repartiendo la caja en
+ * proporción al número de caracteres. Algunos motores (PaddleOCR) entregan renglones y no
+ * siempre cortan entre el rótulo y el valor.
+ */
+export function separarRotulosPegados(palabras: PalabraOcr[]): PalabraOcr[] {
+  return palabras.flatMap((p) => {
+    // Solo si después del rótulo (y sus dos puntos) viene una letra o un dígito: "CURP:" solo
+    // es el rótulo, no rótulo + valor.
+    const m = /^(NOMBRE|CURP|EDAD)(:?)([\p{L}\p{N}].*)$/iu.exec(p.texto);
+    if (!m) return [p];
+    const rotulo = m[1] + m[2];
+    const corte = p.x0 + ((p.x1 - p.x0) * rotulo.length) / p.texto.length;
+    return [
+      { ...p, texto: rotulo, x1: corte },
+      { ...p, texto: m[3], x0: corte },
+    ];
+  });
+}
+
 /** Ubica los rótulos impresos. Si un rótulo aparece varias veces, el más arriba. */
 export function buscarRotulos(todas: PalabraOcr[]): Rotulos {
   const rotulos: Rotulos = {};
@@ -190,6 +210,11 @@ function primerRenglon(palabras: PalabraOcr[]): PalabraOcr[] {
   return palabras.filter((p) => mismoRenglon(p, arriba)).sort((a, b) => a.x0 - b.x0);
 }
 
+/** Palabras en el mismo renglón que el rótulo, de izquierda a derecha. */
+function renglonDe(rotulo: PalabraOcr, palabras: PalabraOcr[]): PalabraOcr[] {
+  return palabras.filter((p) => mismoRenglon(p, rotulo)).sort((a, b) => a.x0 - b.x0);
+}
+
 /** Corta un renglón donde hay un hueco grande (fin del valor). */
 function hastaHueco(renglon: PalabraOcr[], hueco: number): PalabraOcr[] {
   const salida: PalabraOcr[] = [];
@@ -226,8 +251,10 @@ function zona(
   const cy = centroY(ref);
   // Margen al menos de media altura del valor (suele ir en letra más grande que el rótulo).
   margen = Math.max(margen, hRef * 0.5);
-  const x0 = ensanchar ? Math.min(u.x0 - margen, esperado.x) : u.x0 - margen;
-  const x1 = ensanchar ? Math.max(u.x1 + margen, esperado.x + esperado.ancho) : u.x1 + margen;
+  // A los lados, más aire: la caja de la palabra puede quedarse corta en la última letra.
+  const lado = Math.max(margen, hRef * 0.8);
+  const x0 = ensanchar ? Math.min(u.x0 - lado, esperado.x) : u.x0 - lado;
+  const x1 = ensanchar ? Math.max(u.x1 + lado, esperado.x + esperado.ancho) : u.x1 + lado;
   return {
     rect: { x: x0, y: cy - hRef / 2 - margen, ancho: x1 - x0, alto: hRef + margen * 2 },
     origen: "palabras",
@@ -308,7 +335,7 @@ export function zonasDeValores(palabras: PalabraOcr[], rotulos: Rotulos, ancho: 
     const h = alturaDe(N);
     const derecha = Math.min(ancho, N.x1 + h * 45);
     const r1 = { x0: N.x1, y0: N.y0 - h * 1.2, x1: derecha, y1: N.y1 + h * 1.2 };
-    const linea1 = hastaHueco(primerRenglon(enRegion(palabras, usados, r1)), h * 4);
+    const linea1 = hastaHueco(renglonDe(N, enRegion(palabras, usados, r1)), h * 4);
     zonas.apellidos = zona(
       linea1,
       { x: N.x1 + h * 0.3, y: N.y0 - h, ancho: Math.min(h * 38, ancho - N.x1), alto: h * 3 },
@@ -348,7 +375,7 @@ export function zonasDeValores(palabras: PalabraOcr[], rotulos: Rotulos, ancho: 
     const h = alturaDe(C);
     const limite = rotulos.edad && mismoRenglon(rotulos.edad, C) ? rotulos.edad.x0 : C.x1 + h * 40;
     const r = { x0: C.x1, y0: C.y0 - h * 1.2, x1: limite, y1: C.y1 + h * 1.2 };
-    const valor = hastaHueco(primerRenglon(enRegion(palabras, usados, r)), h * 2.5);
+    const valor = hastaHueco(renglonDe(C, enRegion(palabras, usados, r)), h * 2.5);
     zonas.curp = zona(
       valor,
       {
@@ -367,7 +394,7 @@ export function zonasDeValores(palabras: PalabraOcr[], rotulos: Rotulos, ancho: 
     const E = rotulos.edad;
     const h = alturaDe(E);
     const r = { x0: E.x1, y0: E.y0 - h * 1.2, x1: E.x1 + h * 12, y1: E.y1 + h * 1.2 };
-    const valor = hastaHueco(primerRenglon(enRegion(palabras, usados, r)), h * 3);
+    const valor = hastaHueco(renglonDe(E, enRegion(palabras, usados, r)), h * 3);
     zonas.edad = zona(
       valor,
       { x: E.x1 + h * 0.3, y: E.y0 - h, ancho: h * 10, alto: h * 3 },
@@ -386,6 +413,21 @@ export function zonasDeValores(palabras: PalabraOcr[], rotulos: Rotulos, ancho: 
       { x: Y.x0 - h * 2.5, y: Y.y1, ancho: Y.x1 - Y.x0 + h * 6, alto: h * 3 },
       h * 0.6,
     );
+  }
+  // Los valores que van a la DERECHA de su rótulo no empiezan antes de que termine el rótulo
+  // (el margen de la zona metería los dos puntos de "NOMBRE:" como una letra más).
+  const despuesDe: [NombreZona, PalabraOcr | undefined][] = [
+    ["apellidos", rotulos.nombre],
+    ["curp", rotulos.curp],
+    ["edad", rotulos.edad],
+  ];
+  for (const [nombre, rotulo] of despuesDe) {
+    const z = zonas[nombre];
+    if (!z || !rotulo) continue;
+    const inicio = rotulo.x1 + alturaDe(rotulo) * 0.15;
+    if (z.rect.x < inicio) {
+      z.rect = { ...z.rect, ancho: z.rect.ancho - (inicio - z.rect.x), x: inicio };
+    }
   }
   return zonas;
 }
