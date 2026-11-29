@@ -229,6 +229,9 @@ const trazos = {
       <path d="M8.8 8.2 20 18M8.8 15.8 20 6" />
     </>
   ),
+  clip: (
+    <path d="M20 11.5 12.4 19a5 5 0 0 1-7.1-7.1l7.8-7.7a3.3 3.3 0 0 1 4.7 4.7l-7.7 7.7a1.7 1.7 0 0 1-2.4-2.4l7.1-7" />
+  ),
   deshacer: <path d="M9 14.5 4.5 10 9 5.5M4.5 10h10a5 5 0 0 1 0 10H11" />,
   // Embudo de ingreso (teclado, cámara, salida del operado).
   camara: (
