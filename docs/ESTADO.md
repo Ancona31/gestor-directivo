@@ -37,21 +37,34 @@ Lint, tipos, 229 pruebas, build, E2E, 3 verificadores y 16 baterías de base de 
 Maquetas (publicadas como artifacts y guardadas en `docs/maquetas/`):
 
 - Interacciones: https://claude.ai/artifact/UL4AgRXnEY9rib3FTwrnQn — Ángel ya eligió (ver `docs/decisiones/2026-11-28-diseno.md`).
-- Censo en pantalla: https://claude.ai/artifact/HYLbeEibDp7a9Avzn28fu9 — pendiente de la revisión de Ángel.
+- Censo en pantalla: https://claude.ai/artifact/HYLbeEibDp7a9Avzn28fu9 — revisada: estética 10/10, uso 6/10; ver `docs/decisiones/2026-11-29-jerarquia-visual.md`.
+- Mi día y embudos de salida: https://claude.ai/artifact/Vy2n5CssEdNqPqNnuqQqWR — pendiente de revisión de Ángel.
+- Embudos de ingreso: https://claude.ai/artifact/SvDCLiuewUBVdHQToJF5sX — pendiente de revisión de Ángel.
 
 Los escritores no pueden hacer `git push`: el orquestador integra sus ramas locales con `git merge --no-ff` y empuja `foundation`.
 
+## Integrado el 29 nov (todo en `foundation`)
+
+- `tabla-cama-fija`: en la tabla del censo solo la cama queda fija.
+- `f0-14-16`: archivos con almacenamiento privado (0018) y semilla local de datos ficticios (`npm run bd:semilla`).
+- `f1-jefatura`: acceso del jefe con correo y contraseña, plantilla, rol, servicio, turnos (0030–0031).
+- `f1-censo-servidor`: tablas y operaciones del censo (0040–0043), reglas en `src/lib/dominio/censo/`, envoltorios en `src/lib/datos/censo/`.
+- Staging: migraciones 0001–0017 aplicadas (PR 1 y 2 a `develop`). Faltan 0018–0043.
+
+Reportes de cada escritor en `docs/estado/reportes/`; cada uno trae su lista "Requiere decisión".
+
 ## Siguiente
 
-1. Recoger correcciones de Ángel a la maqueta del censo. Detalles del censo de muestra por pulir en Fase 1: en teléfono el diagnóstico se corta y los nombres largos saltan de renglón.
-2. PR `foundation` → `develop`: primer despliegue a Supabase de staging (probar secretos y token; riesgo conocido de IPv6 en `db push`; subir el límite de sesiones anónimas en el panel).
-3. Fase 1: equipos Censo y Jefatura (plantilla, turnos, conflictos), con `docs/especificacion/censo.md`.
+1. Ángel recorre las maquetas de embudos; luego entrevista de decisiones (embudos de ingreso y salida, jefatura, censo en servidor) y corrección de maquetas.
+2. Con los embudos aprobados: pantallas reales del censo (Mi día, ficha, embudos) sobre `src/lib/datos/censo/`, comparando captura contra maqueta. Aplicar la jerarquía visual a los componentes (`AlertaClinica` en bloque solo en momento de riesgo, sin latidos).
+3. PR `foundation` → `develop` con 0018–0043 (un solo despliegue). En el panel de Supabase: exponer el esquema `app`, subir el límite de sesiones anónimas, comprobar que Storage está activo.
 4. Estandarización del bloque quirúrgico y del administrativo antes de construirlos.
 
 ## Pendientes de Ángel
 
 - Probar el censo impreso en la impresora real (legibilidad a 5 pt y margen de 7 mm).
-- Revisar la maqueta del censo en pantalla (teléfono y escritorio).
+- Recorrer las dos maquetas de embudos (ingreso; Mi día y salidas).
+- En Supabase staging: exponer esquema `app`, límite de sesiones anónimas, inicios anónimos activos.
 - Color del anticoagulante: rojo (como está) o morado.
 - Especificación detallada de los bloques quirúrgico y administrativo (prompt entregado).
 - Decisiones abiertas de la auditoría: E-01, E-02, E-14, E-16, E-18, E-19, E-21, E-22.

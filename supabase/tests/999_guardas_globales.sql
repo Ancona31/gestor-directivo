@@ -242,6 +242,60 @@ begin
     ('app.personal_ausente(uuid, date)', '{}'),
     ('app.asignar_medico_rol(uuid, date)', '{}'),
     ('app.medico_tratante_valido(uuid, uuid)', '{}'),
+    -- Censo (0040–0043)
+    ('app.censo_valores_de_fabrica()', '{authenticated,service_role}'),
+    ('app.config_censo(uuid)', '{authenticated,service_role}'),
+    ('app.censo_labs_vigentes(uuid)', '{authenticated,service_role}'),
+    ('app.censo_valoracion_vigente(uuid, public.tipo_valoracion)', '{authenticated,service_role}'),
+    ('app.semaforo_prequirurgico(public.estancias)', '{authenticated,service_role}'),
+    ('app.estado_derivado(public.estancias)', '{authenticated,service_role}'),
+    ('app.personal_actual()', '{}'),
+    ('app.recalcular_estado(uuid)', '{}'),
+    ('app.asegurar_pendientes_regla(public.estancias, boolean)', '{}'),
+    ('app.censo_tomar_estancia(uuid, integer)', '{}'),
+    ('app.censo_cerrar_pendientes(uuid, public.tipo_pendiente[], public.estado_pendiente, text)', '{}'),
+    ('app.censo_actualizar_hb(uuid)', '{}'),
+    ('app.fn_completar_ingreso(uuid, numeric, numeric, integer, numeric, numeric, timestamptz, text[], text[])', '{authenticated}'),
+    ('app.fn_asignar_tratante_rol(uuid)', '{authenticated}'),
+    ('app.fn_cambiar_estado(uuid, public.estado_estancia, text, integer)', '{authenticated}'),
+    ('app.fn_marcar_grave(uuid, boolean, text)', '{authenticated}'),
+    ('app.fn_marcar_impedimentos(uuid, text[])', '{authenticated}'),
+    ('app.fn_capturar_laboratorios(uuid, numeric, numeric, integer, numeric, numeric, timestamptz, public.contexto_laboratorio, uuid, uuid)', '{authenticated}'),
+    ('app.fn_anular_laboratorio(uuid, text)', '{authenticated}'),
+    ('app.fn_capturar_valoracion(uuid, public.tipo_valoracion, public.resultado_valoracion, date, text, text, uuid)', '{authenticated}'),
+    ('app.fn_anular_valoracion(uuid, text)', '{authenticated}'),
+    ('app.fn_crear_pendiente(uuid, public.tipo_pendiente, text, jsonb)', '{authenticated}'),
+    ('app.fn_resolver_pendiente(uuid, text)', '{authenticated}'),
+    ('app.fn_cancelar_pendiente(uuid, text)', '{authenticated}'),
+    ('app.fn_envio_tercer_nivel(uuid, boolean, timestamptz, text)', '{authenticated}'),
+    ('app.fn_a_cargo_otro_servicio(uuid, text, text)', '{authenticated}'),
+    ('app.fn_actualizacion_diaria(uuid, text, uuid)', '{authenticated}'),
+    ('app.fn_salida_operado(uuid, public.salida_operado, text, uuid)', '{authenticated}'),
+    ('app.fn_cambiar_cama(uuid, text, boolean, integer)', '{authenticated}'),
+    ('app.censo_del_dia()', '{authenticated}'),
+    -- Jefatura (0030–0031)
+    ('app.fn_ordenar_rol(uuid[])', '{authenticated}'),
+    ('app.rol_del_servicio(date)', '{authenticated}'),
+    ('app.turnos_atencion_validos(jsonb)', '{authenticated,service_role}'),
+    ('app.tomar_turno(uuid, text, text, text, public.motivo_turno, public.canal_turno, boolean)', '{}'),
+    ('app.fn_tomar_turno(text, text, text, public.motivo_turno, public.canal_turno)', '{authenticated}'),
+    ('app.fn_turno_jefe(text, public.motivo_turno, text, text)', '{authenticated}'),
+    -- Archivos (0018)
+    ('app.bucket_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
+    ('app.mimes_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
+    ('app.lectores_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
+    ('app.cargadores_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
+    ('app.limite_bytes_bucket(text)', '{authenticated,service_role}'),
+    ('app.extension_de_mime(text)', '{authenticated,service_role}'),
+    ('app.fn_reservar_archivo(public.tipo_archivo, text, bigint, text, uuid)', '{authenticated}'),
+    ('app.fn_abrir_archivo(uuid, text)', '{authenticated}'),
+    ('app.fn_anular_archivo(uuid, text)', '{authenticated}'),
+    ('app.puede_subir_objeto(text, text)', '{authenticated}'),
+    ('app.puede_leer_objeto(text, text)', '{authenticated}'),
+    ('app.fn_reservar_archivo_servidor(uuid, public.tipo_archivo, text, bigint, text, uuid)', '{service_role}'),
+    ('app.fn_confirmar_archivo(uuid, bytea)', '{service_role}'),
+    ('app.insertar_archivo(uuid, public.tipo_archivo, text, bigint, text, uuid, uuid)', '{}'),
+    ('app.configurar_almacenamiento()', '{}'),
     ('app.fn_egresar(uuid, public.tipo_egreso)', '{authenticated}'),
     ('app.fn_deshacer_egreso(uuid, text)', '{authenticated}'),
     ('app.crear_enlace(uuid, public.ambito_acceso)', '{service_role}'),
@@ -354,6 +408,38 @@ begin
     from auditoria.cadenas c
    where auditoria.verificar_cadena(nullif(c.cadena_id, '00000000-0000-0000-0000-000000000000')) is not null;
   assert culpables is null, 'Cadenas de auditoría rotas: ' || culpables;
+end $$;
+
+-- 15. Storage (0018): los buckets de la app son privados y sus políticas en storage.objects
+--     son solo para authenticated y solo de lectura o inserción (nada para anon, ni update ni
+--     delete). Sin Storage (Postgres simple sin sustituto) no hay nada que revisar.
+do $$
+declare culpables text;
+begin
+  if to_regclass('storage.objects') is null then
+    return;
+  end if;
+  execute $q$
+    select string_agg(id, ', ') from storage.buckets
+     where id in ('evidencia', 'snapshots', 'temporal', 'respaldos') and public$q$ into culpables;
+  assert culpables is null, 'Buckets de la app públicos: ' || culpables;
+  execute $q$select count(*)::text from storage.buckets
+               where id in ('evidencia', 'snapshots', 'temporal', 'respaldos')$q$ into culpables;
+  assert culpables = '4', 'Faltan buckets de la app (hay ' || culpables || ' de 4)';
+
+  select string_agg(p.polname, ', ') into culpables
+    from pg_policy p
+   where p.polrelid = 'storage.objects'::regclass and p.polname like 'gestor\_%'
+     and (p.polcmd not in ('r', 'a')
+          or p.polroles <> array[(select oid from pg_roles where rolname = 'authenticated')]);
+  assert culpables is null, 'Políticas de Storage de la app que no son solo lectura/inserción de authenticated: ' || culpables;
+
+  select string_agg(p.polname, ', ') into culpables
+    from pg_policy p
+   where p.polrelid = 'storage.objects'::regclass and p.polcmd in ('w', 'd', '*')
+     and (pg_get_expr(p.polqual, p.polrelid) ~ '(evidencia|snapshots|temporal|respaldos)'
+          or p.polroles @> array[0::oid]);
+  assert culpables is null, 'Políticas de update/delete que alcanzan los buckets de la app: ' || culpables;
 end $$;
 
 rollback;

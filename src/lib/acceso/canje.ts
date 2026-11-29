@@ -29,6 +29,29 @@ export function esRutaPersonal(ruta: string): boolean {
 }
 
 /**
+ * Pantallas del jefe de servicio, dentro de (personal). Exigen la cuenta del jefe (login real
+ * de Supabase Auth, ligada a personal.auth_user_id; Parte XI §11.2): una sesión de dispositivo
+ * no basta, porque el enlace se comparte.
+ */
+export const RUTA_JEFATURA = "/jefatura";
+
+/** Entrada del jefe con correo y contraseña (pública). */
+export const RUTA_ENTRAR_JEFE = "/entrar";
+
+export function esRutaJefatura(ruta: string): boolean {
+  return ruta === RUTA_JEFATURA || ruta.startsWith(`${RUTA_JEFATURA}/`);
+}
+
+/** Intentos de entrada del jefe por IP: 8 cada 15 minutos. */
+export const LIMITE_ENTRADA_JEFE = { maximo: 8, ventanaSegundos: 15 * 60 } as const;
+
+/** Destino seguro tras entrar: solo rutas de la jefatura, nunca otro origen. */
+export function destinoTrasEntrar(siguiente: string | null | undefined): string {
+  if (!siguiente || !siguiente.startsWith("/") || siguiente.startsWith("//")) return RUTA_JEFATURA;
+  return esRutaJefatura(siguiente.split(/[?#]/)[0]) ? siguiente : RUTA_JEFATURA;
+}
+
+/**
  * IP del cliente según el proxy de la plataforma (Vercel pone la real al inicio de
  * x-forwarded-for). Devuelve null si no hay una IP válida.
  */

@@ -1,0 +1,229 @@
+import { createClient } from "@supabase/supabase-js";
+import { expect, test, type Page } from "@playwright/test";
+import type { Database } from "../src/tipos/bd";
+import {
+  crearEnlace,
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  sembrarJefatura,
+  type Jefatura,
+} from "./apoyo/supabase";
+
+// Pantallas de la jefatura (F0-13 y bloque C1) contra el Supabase local, con datos ficticios.
+test.skip(!haySupabase, motivoSinSupabase);
+test.use({ viewport: { width: 1440, height: 900 } });
+
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+
+function bd() {
+  return createClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SECRET_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+}
+
+async function entrar(page: Page, j: Jefatura) {
+  await page.goto("/entrar");
+  await page.getByLabel("Correo").fill(j.correo);
+  await page.getByLabel("Contraseña").fill(j.contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/);
+}
+
+async function ordenDelRol(servicioId: string): Promise<string[]> {
+  const { data } = await bd()
+    .from("personal")
+    .select("nombre_completo, orden_rol")
+    .eq("servicio_id", servicioId)
+    .not("orden_rol", "is", null)
+    .order("orden_rol");
+  return (data ?? []).map((p) => p.nombre_completo);
+}
+
+/** Fecha de Mérida (UTC−6) dentro de `dias` días, AAAA-MM-DD. */
+function fechaEn(dias: number): string {
+  return new Date(Date.now() - 6 * 3_600_000 + dias * 86_400_000).toISOString().slice(0, 10);
+}
+
+test("el jefe entra con su cuenta, ve su inicio y sale", async ({ page }) => {
+  const j = await sembrarJefatura();
+  await page.goto("/jefatura/rol");
+  await expect(page).toHaveURL(/\/entrar\?siguiente=%2Fjefatura%2Frol$/);
+
+  await page.getByLabel("Correo").fill(j.correo);
+  await page.getByLabel("Contraseña").fill("contraseña-equivocada");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByText("El correo o la contraseña no son correctos.")).toBeVisible();
+  await expect(page.getByLabel("Correo")).toHaveValue(j.correo); // no se borra
+
+  await page.getByLabel("Contraseña").fill(j.contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  // Regresa a donde quería ir.
+  await expect(page).toHaveURL(/\/jefatura\/rol$/);
+  await page.goto("/jefatura");
+  await expect(page.getByRole("heading", { level: 1, name: "Jefatura" })).toBeVisible();
+  await expect(page.getByText(j.jefe).first()).toBeVisible();
+  await expect(page.getByText(j.medicos[0])).toBeVisible(); // sigue en el rol
+
+  // Las pantallas del personal lo mandan a las suyas, sin cerrarle la sesión.
+  await page.goto("/inicio");
+  await expect(page).toHaveURL(/\/jefatura$/);
+
+  await page.getByRole("button", { name: "Salir de la jefatura" }).click();
+  await expect(page).toHaveURL(/\/entrar$/);
+  await page.goto("/jefatura");
+  await expect(page).toHaveURL(/\/entrar/);
+});
+
+test("un dispositivo con el enlace del personal no entra a la jefatura", async ({ page }) => {
+  const j = await sembrarJefatura();
+  await page.goto(`/e/${await crearEnlace(j.servicioId)}`);
+  await page.getByText(j.jefe, { exact: true }).click(); // aunque elija el nombre del jefe
+  await expect(page).toHaveURL(/\/inicio$/);
+  await page.goto("/jefatura/plantilla");
+  await expect(page).toHaveURL(/\/entrar/);
+  // Y conserva su sesión de dispositivo.
+  await page.goto("/inicio");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${j.jefe}`);
+});
+
+test("alta de un médico de base en embudo: entra a la lista y al final del rol", async ({
+  page,
+}) => {
+  const j = await sembrarJefatura();
+  await entrar(page, j);
+  await page.goto("/jefatura/plantilla/alta");
+  await page.getByText("Médico de base", { exact: true }).click();
+  await page.getByRole("textbox").fill("Dr. Alta Prueba Ficticia");
+  await page.getByRole("button", { name: "Siguiente" }).click();
+  await page.getByRole("textbox").fill("88001122");
+  await page.getByRole("button", { name: "Siguiente" }).click();
+  await page.getByText("Vespertino", { exact: true }).click();
+  await page.getByText("Sí, al final del rol").click();
+  await expect(page.getByRole("heading", { name: "Revisa antes de guardar" })).toBeVisible();
+  await page.getByRole("button", { name: "Dar de alta" }).click();
+  await expect(page.getByRole("heading", { name: "Alta guardada" })).toBeVisible();
+
+  expect(await ordenDelRol(j.servicioId)).toEqual([...j.medicos, "Dr. Alta Prueba Ficticia"]);
+  await page.getByRole("link", { name: "Ver plantilla" }).click();
+  await expect(
+    page.locator("tr[data-clave]", { hasText: "Dr. Alta Prueba Ficticia" }),
+  ).toBeVisible();
+});
+
+test("el rol se reordena con flechas y se deshace en un toque", async ({ page }) => {
+  const j = await sembrarJefatura();
+  await entrar(page, j);
+  await page.goto("/jefatura/rol");
+  const [uno, dos, tres] = j.medicos;
+  await page.getByRole("button", { name: `Bajar a ${uno}` }).click();
+  await expect(page.getByText(`${uno} bajó al lugar 2.`)).toBeVisible();
+  await expect.poll(() => ordenDelRol(j.servicioId)).toEqual([dos, uno, tres]);
+
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(page.getByText("Se deshizo el cambio.")).toBeVisible();
+  await expect.poll(() => ordenDelRol(j.servicioId)).toEqual([uno, dos, tres]);
+});
+
+test("una ausencia saca al médico del rol mientras dura", async ({ page }) => {
+  const j = await sembrarJefatura();
+  await entrar(page, j);
+  await page.goto("/jefatura/plantilla");
+  await page.locator("tr[data-clave]", { hasText: j.medicos[0] }).locator("td").nth(3).click();
+  const ficha = page.getByRole("complementary", { name: j.medicos[0] });
+  await expect(ficha).toBeVisible();
+  await ficha.getByRole("link", { name: "Registrar ausencia…" }).click();
+
+  await page.getByText("Vacaciones", { exact: true }).click();
+  await expect(page.getByLabel("¿Desde qué día?")).toHaveValue(fechaEn(0));
+  await page.getByRole("button", { name: "Siguiente" }).click();
+  await page.getByLabel("¿Hasta qué día?").fill(fechaEn(7));
+  await page.getByRole("button", { name: "Revisar" }).click();
+  await page.getByRole("button", { name: "Guardar ausencia" }).click();
+  await expect(page.getByRole("heading", { name: "Ausencia guardada" })).toBeVisible();
+
+  await page.goto("/jefatura/rol");
+  const fila = page.getByRole("listitem").filter({ hasText: j.medicos[0] });
+  await expect(fila.getByText(/Ausente hasta el/)).toBeVisible();
+  const sigue = page.getByRole("listitem").filter({ hasText: j.medicos[1] });
+  await expect(sigue.getByText("Sigue", { exact: true })).toBeVisible();
+});
+
+test("camas censables: se guardan como versión nueva y se deshacen", async ({ page }) => {
+  const j = await sembrarJefatura();
+  await entrar(page, j);
+  await page.goto("/jefatura/servicio");
+  await page.getByRole("button", { name: /Camas censables/ }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Camas censables" });
+  await tarjeta.getByRole("spinbutton").fill("24");
+  await tarjeta.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText("Camas censables: 24.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Camas censables\s*24/ })).toBeVisible();
+  await expect(page.getByText("Versión 2", { exact: true })).toBeVisible();
+
+  const { data } = await bd()
+    .from("configuracion_historial")
+    .select("version")
+    .eq("servicio_id", j.servicioId);
+  expect(data?.map((v) => v.version).sort()).toEqual([1, 2]);
+
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(
+    page.getByRole("button", { name: /Camas censables\s*Sin configurar/ }),
+  ).toBeVisible();
+});
+
+test("turnos: se encienden y el jefe da uno fuera de cupo", async ({ page }) => {
+  const j = await sembrarJefatura();
+  await entrar(page, j);
+  await page.goto("/jefatura/turnos");
+  await page.getByRole("switch", { name: "Dar turnos" }).check();
+  await expect(page.getByText("Turnos encendidos. Revisa días, horario y cupo.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Días\s*Lun a vie/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Dar un turno fuera de cupo…" }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Turno fuera de cupo" });
+  await tarjeta.getByLabel("Nombre del paciente").fill("Paciente Ficticio Turno");
+  await tarjeta.getByText("Conflicto", { exact: true }).click();
+  await tarjeta.getByRole("button", { name: "Dar turno" }).click();
+  await expect(page.getByText(/^Turno 1 para Paciente Ficticio Turno/)).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Paciente Ficticio Turno" }),
+  ).toBeVisible();
+});
+
+test("el enlace nuevo deja entrar al personal y su dispositivo aparece", async ({
+  page,
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  await entrar(page, j);
+  await page.goto("/jefatura/accesos");
+  await page.getByRole("button", { name: "Crear enlace nuevo…" }).click();
+  const enlace = (await page.locator("[data-enlace]").innerText()).trim();
+  expect(enlace).toMatch(/\/e\/[A-Za-z0-9_-]{43}$/);
+  await page.getByRole("button", { name: "Listo" }).click();
+
+  const otro = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() } });
+  const celular = await otro.newPage();
+  await celular.goto(new URL(enlace).pathname);
+  await expect(celular).toHaveURL(/\/elige-nombre$/);
+  await celular.getByText(j.residente, { exact: true }).click();
+  await expect(celular).toHaveURL(/\/inicio$/);
+
+  await page.reload();
+  const fila = page.getByRole("listitem").filter({ hasText: j.residente });
+  await expect(fila).toBeVisible();
+  await fila.getByRole("button", { name: `Opciones de ${j.residente}` }).click();
+  await page.getByRole("menuitem", { name: "Cerrar este dispositivo" }).click();
+  await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(page.getByText(`Se cerró el dispositivo de ${j.residente}.`)).toBeVisible();
+
+  await celular.goto("/inicio");
+  await expect(celular).toHaveURL(/\/sin-acceso$/);
+  await otro.close();
+});

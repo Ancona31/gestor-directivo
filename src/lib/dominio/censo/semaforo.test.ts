@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+import { CONFIG_CENSO_FABRICA, normalizarConfig } from "./config";
+import { semaforoPrequirurgico, type EntradaSemaforo } from "./semaforo";
+
+const completo: EntradaSemaforo = {
+  grave: false,
+  impedimentos: [],
+  comorbilidades: [],
+  labs: { hb: { valor: 13 }, tp: { valor: 12 }, plaquetas: { valor: 250_000 } },
+  valoraciones: {},
+  pendientesAbiertos: [],
+};
+const claves = (e: Partial<EntradaSemaforo>) =>
+  semaforoPrequirurgico({ ...completo, ...e }).motivos.map((m) => m.clave);
+
+describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
+  it("joven con labs en rango y protocolo completo: verde desde el ingreso", () => {
+    expect(semaforoPrequirurgico(completo)).toEqual({ color: "verde", motivos: [] });
+  });
+
+  it("recién ingresado sin nada: amarillo con todo lo que falta, en orden", () => {
+    const s = semaforoPrequirurgico({
+      ...completo,
+      labs: {},
+      pendientesAbiertos: ["labs_prequirurgicos", "ecg", "rx_torax", "vpo", "vpa"],
+    });
+    expect(s.color).toBe("amarillo");
+    expect(s.motivos.map((m) => m.clave)).toEqual([
+      "falta_hb",
+      "falta_tp",
+      "falta_plaquetas",
+      "falta_ecg",
+      "falta_rx_torax",
+      "falta_vpo",
+      "falta_vpa",
+    ]);
+  });
+
+  it("fuera de rango: Hb < 10, TP > 15 s, plaquetas < 150,000 (bordes no cuentan)", () => {
+    expect(
+      claves({ labs: { hb: { valor: 9.9 }, tp: { valor: 15.1 }, plaquetas: { valor: 149_999 } } }),
+    ).toEqual(["hb_baja", "tp_prolongado", "plaquetas_bajas"]);
+    expect(
+      claves({ labs: { hb: { valor: 10 }, tp: { valor: 15 }, plaquetas: { valor: 150_000 } } }),
+    ).toEqual([]);
+    expect(claves({ labs: { ...completo.labs, tp: { valor: 8 } } })).toEqual([]);
+  });
+
+  it("textos con el corte configurado", () => {
+    const s = semaforoPrequirurgico({
+      ...completo,
+      labs: { ...completo.labs, plaquetas: { valor: 1 } },
+    });
+    expect(s.motivos[0].texto).toBe("Plaquetas menores de 150,000");
+  });
+
+  it("rojo: grave, TCE, derrame, glucosa > 200, no apto; nunca verde", () => {
+    const s = semaforoPrequirurgico({
+      ...completo,
+      grave: true,
+      graveMotivo: " Choque ",
+      impedimentos: ["tce_sin_resolver", "derrame_pleural"],
+      labs: { ...completo.labs, glucosa: { valor: 201 } },
+      valoraciones: { vpo: "no_apto", vpa: "condicionada" },
+    });
+    expect(s.color).toBe("rojo");
+    expect(s.motivos.map((m) => m.clave)).toEqual([
+      "grave",
+      "tce_sin_resolver",
+      "derrame_pleural",
+      "glucosa_alta",
+      "vpo_no_apto",
+    ]);
+    expect(s.motivos[0].texto).toBe("Grave: Choque");
+    expect(claves({ labs: { ...completo.labs, glucosa: { valor: 200 } } })).toEqual([]);
+  });
+
+  it("rojo con faltantes: el color es rojo y lo amarillo va después", () => {
+    const s = semaforoPrequirurgico({ ...completo, grave: true, labs: {} });
+    expect(s.color).toBe("rojo");
+    expect(s.motivos.map((m) => m.nivel)).toEqual(["rojo", "amarillo", "amarillo", "amarillo"]);
+  });
+
+  it("diabético sin glucosa y tiroideo sin TSH: amarillo", () => {
+    expect(claves({ comorbilidades: ["diabetes", "tiroides"] })).toEqual([
+      "falta_glucosa",
+      "falta_tsh",
+    ]);
+    expect(
+      claves({
+        comorbilidades: ["diabetes", "tiroides"],
+        labs: { ...completo.labs, glucosa: { valor: 110 }, tsh: { valor: 2 } },
+      }),
+    ).toEqual([]);
+  });
+
+  it("valoración condicionada no detiene; los pendientes de labs no cuentan (cuentan los valores)", () => {
+    expect(claves({ valoraciones: { vpo: "condicionada", vpa: "apto" } })).toEqual([]);
+    expect(
+      claves({ pendientesAbiertos: ["labs_prequirurgicos", "labs_tomados", "curacion"] }),
+    ).toEqual([]);
+  });
+
+  it("respeta la configuración del servicio", () => {
+    const cfg = normalizarConfig({ glucosa_no_operable: 180, hb_baja: "diez" });
+    expect(cfg.glucosa_no_operable).toBe(180);
+    expect(cfg.hb_baja).toBe(CONFIG_CENSO_FABRICA.hb_baja);
+    const s = semaforoPrequirurgico(
+      { ...completo, labs: { ...completo.labs, glucosa: { valor: 190 } } },
+      cfg,
+    );
+    expect(s.motivos[0]).toEqual({
+      clave: "glucosa_alta",
+      nivel: "rojo",
+      texto: "Glucosa mayor de 180 mg/dL",
+    });
+  });
+});
+
+describe("configuración", () => {
+  it("de fábrica según las decisiones del 28-nov-2026", () => {
+    expect(normalizarConfig(null)).toEqual(CONFIG_CENSO_FABRICA);
+    expect(CONFIG_CENSO_FABRICA).toMatchObject({
+      hb_baja: 10,
+      hb_transfusion: 8,
+      tp_prolongado_seg: 15,
+      plaquetas_bajas: 150_000,
+      glucosa_no_operable: 200,
+      edad_valoracion: 45,
+      sangrado_sugiere_hb_ml: 100,
+    });
+  });
+
+  it("ignora claves desconocidas y tipos equivocados", () => {
+    const cfg = normalizarConfig({ x: 1, cama_unica: "no", vias_sin_protocolo: ["posquirurgico"] });
+    expect(cfg).not.toHaveProperty("x");
+    expect(cfg.cama_unica).toBe(true);
+    expect(cfg.vias_sin_protocolo).toEqual(["posquirurgico"]);
+  });
+});

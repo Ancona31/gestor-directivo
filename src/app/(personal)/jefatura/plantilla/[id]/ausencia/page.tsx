@@ -1,0 +1,42 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { Esqueleto } from "@/componentes/ui";
+import { fechaMerida } from "@/lib/dominio/fechas";
+import { jefeDeLaPeticion } from "../../../datos";
+import { RegistrarAusencia } from "./RegistrarAusencia";
+
+export const metadata: Metadata = { title: "Ausencia · Jefatura · Gestor Directivo" };
+
+export default function PaginaAusencia({ params }: PageProps<"/jefatura/plantilla/[id]/ausencia">) {
+  return (
+    <main
+      data-ambiente="administrativo"
+      className="lienzo-ambiente flex min-h-dvh flex-col px-4 sm:px-6"
+    >
+      <Suspense
+        fallback={<Esqueleto forma="bloque" className="mx-auto mt-16 h-64 w-full max-w-2xl" />}
+      >
+        <Contenido params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Contenido({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const { cliente } = await jefeDeLaPeticion();
+  const { data } = await cliente
+    .from("personal")
+    .select("id, nombre_completo, tipo, activo")
+    .eq("id", id)
+    .maybeSingle();
+  if (!data || !data.activo) notFound();
+  return (
+    <RegistrarAusencia
+      persona={{ id: data.id, nombre: data.nombre_completo, esBase: data.tipo === "medico_base" }}
+      hoy={fechaMerida(new Date())}
+    />
+  );
+}

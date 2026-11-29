@@ -86,6 +86,85 @@ export async function sembrarServicio(): Promise<Servicio> {
   return { servicioId, residente, medico };
 }
 
+export interface Jefatura {
+  servicioId: string;
+  correo: string;
+  contrasena: string;
+  jefe: string;
+  medicos: string[];
+  residente: string;
+}
+
+/**
+ * Servicio con configuración, un jefe con cuenta (correo y contraseña de prueba), tres médicos
+ * de base en el rol y un residente. Todo ficticio.
+ */
+export async function sembrarJefatura(): Promise<Jefatura> {
+  const bd = base();
+  const unidadId = randomUUID();
+  const servicioId = randomUUID();
+  const sufijo = randomBytes(3).toString("hex");
+  const correo = `jefe-${sufijo}@ejemplo.test`;
+  const contrasena = `Prueba-${randomBytes(6).toString("hex")}`;
+  sinError(
+    await bd.from("unidades").insert({ id: unidadId, nombre: `Hospital E2E ${sufijo}` }),
+    "unidad",
+  );
+  sinError(
+    await bd.from("servicios").insert({
+      id: servicioId,
+      unidad_id: unidadId,
+      nombre: `Ortopedia E2E ${sufijo}`,
+      clave: "ortopedia",
+    }),
+    "servicio",
+  );
+  sinError(
+    await bd
+      .from("configuracion_servicio")
+      .insert({ servicio_id: servicioId, unidad_id: unidadId }),
+    "configuración",
+  );
+  const { data: cuenta, error } = await bd.auth.admin.createUser({
+    email: correo,
+    password: contrasena,
+    email_confirm: true,
+  });
+  if (error || !cuenta.user) throw new Error(`cuenta del jefe: ${error?.message}`);
+  const jefe = `Jefe E2E ${sufijo}`;
+  const medicos = ["Uno", "Dos", "Tres"].map((n) => `Dr. Prueba ${n} ${sufijo}`);
+  const residente = `Residente E2E ${sufijo}`;
+  sinError(
+    await bd.from("personal").insert([
+      {
+        unidad_id: unidadId,
+        servicio_id: servicioId,
+        tipo: "jefe",
+        nombre_completo: jefe,
+        auth_user_id: cuenta.user.id,
+      },
+      ...medicos.map((nombre, i) => ({
+        unidad_id: unidadId,
+        servicio_id: servicioId,
+        tipo: "medico_base" as const,
+        nombre_completo: nombre,
+        matricula: String(10_000_000 + Math.floor(Math.random() * 89_999_999)),
+        orden_rol: i + 1,
+        turno: "matutino" as const,
+      })),
+      {
+        unidad_id: unidadId,
+        servicio_id: servicioId,
+        tipo: "residente",
+        nombre_completo: residente,
+        grado: "R2",
+      },
+    ]),
+    "personal",
+  );
+  return { servicioId, correo, contrasena, jefe, medicos, residente };
+}
+
 type Ambito = Database["public"]["Enums"]["ambito_acceso"];
 
 /** Crea (o regenera, revocando el anterior) el enlace de un ámbito (por omisión, personal). */
@@ -168,6 +247,56 @@ export async function revocarSesion(sesionId: string) {
     await base().schema("app").rpc("revocar_sesion", { sesion: sesionId }),
     "revocar_sesion",
   );
+}
+
+/** Cliente sin sesión con la clave pública (lo que tendría cualquiera en internet). */
+export function clienteAnonimo() {
+  return createClient<Database>(url!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+/**
+ * Dispositivo de un servicio sin pasar por el navegador: sesión anónima de Auth canjeada por
+ * un enlace (como hace /e/[token]) y, si se da, el nombre declarado. Devuelve el cliente con
+ * esa sesión (clave pública + token del usuario: la RLS y Storage la tratan como al celular).
+ */
+export async function dispositivoDe(servicioId: string, nombre?: string) {
+  const cliente = clienteAnonimo();
+  const { data, error } = await cliente.auth.signInAnonymously();
+  if (error || !data.user) throw new Error(`signInAnonymously: ${error?.message ?? "sin usuario"}`);
+  const token = await crearEnlaceSinRevocar(servicioId);
+  sinError(
+    await base()
+      .schema("app")
+      .rpc("canjear_enlace", { token, usuario: data.user.id, navegador: "E2E", ip: null }),
+    "canjear_enlace",
+  );
+  if (nombre) {
+    const { data: persona, error: errorPersona } = await base()
+      .from("personal")
+      .select("id")
+      .eq("servicio_id", servicioId)
+      .eq("nombre_completo", nombre)
+      .single();
+    if (errorPersona || !persona) throw new Error(`No existe ${nombre} en el servicio`);
+    sinError(
+      await cliente.schema("app").rpc("declarar_personal", { personal: persona.id }),
+      "declarar_personal",
+    );
+  }
+  return cliente;
+}
+
+// Un enlace por servicio para todos sus dispositivos de la prueba (regenerarlo revocaría a los
+// que ya canjearon).
+const enlaces = new Map<string, string>();
+async function crearEnlaceSinRevocar(servicioId: string): Promise<string> {
+  const previo = enlaces.get(servicioId);
+  if (previo) return previo;
+  const token = await crearEnlace(servicioId);
+  enlaces.set(servicioId, token);
+  return token;
 }
 
 /** Token con la forma correcta (43 caracteres base64url) que no existe en la base. */

@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { EstadoVacio, Pantalla } from "@/componentes/ui";
+import { UMBRALES_EDITABLES } from "@/lib/dominio/configuracion";
+import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
+import { leerConfiguracion, leerOcupacion, leerVersiones } from "../datos";
+import { Servicio } from "./Servicio";
+
+export const metadata: Metadata = { title: "Servicio · Jefatura · Gestor Directivo" };
+
+export default function PaginaServicio() {
+  return (
+    <MarcoJefatura activo="/jefatura/servicio">
+      <Suspense fallback={<CargandoPantalla titulo="Servicio" />}>
+        <Contenido />
+      </Suspense>
+    </MarcoJefatura>
+  );
+}
+
+async function Contenido() {
+  const nombres = Object.fromEntries(UMBRALES_EDITABLES.map((u) => [u.clave, u.titulo]));
+  const [config, ocupacion, versiones] = await Promise.all([
+    leerConfiguracion(),
+    leerOcupacion(),
+    leerVersiones(nombres),
+  ]);
+  if (!config) {
+    return (
+      <Pantalla titulo="Servicio">
+        <EstadoVacio
+          icono="ajustes"
+          titulo="El servicio aún no tiene configuración"
+          descripcion="La crea el administrador al dar de alta el servicio."
+        />
+      </Pantalla>
+    );
+  }
+  return (
+    <Servicio
+      config={{
+        version: config.version,
+        camas: config.camas_censables,
+        umbrales: config.umbrales,
+        quirofano: config.quirofano,
+      }}
+      ocupacion={ocupacion}
+      versiones={versiones}
+    />
+  );
+}
