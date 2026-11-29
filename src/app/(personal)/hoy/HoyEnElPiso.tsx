@@ -711,7 +711,10 @@ function Contenido({
               {ocupacion?.sobreocupacion ? (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="font-semibold text-texto tabular-nums">
+                  <span
+                    data-aviso="sobreocupacion"
+                    className="rounded-full bg-naranja-suave px-2 py-0.5 font-semibold text-naranja-texto tabular-nums"
+                  >
                     Sobreocupación +{Math.round(ocupacion.sobreocupacion)} %
                   </span>
                 </>

@@ -124,6 +124,7 @@ begin
     ('telegram_entrantes', 'ya es un registro de solo inserción de lo que llega al bot'),
     ('estancia_estados', 'historial que escribe solo el disparador desde estancias; la auditoría de estancias ya registra cada cambio de estado con su autoría'),
     ('estancia_egresos_deshechos', 'evidencia inmutable de solo inserción escrita por app.fn_deshacer_egreso; el deshacer también queda en la auditoría de estancias'),
+    ('pendientes_vistos', 'registro de solo inserción de quién abrió qué pendiente (novedad por persona); no es dato clínico ni se edita'),
     ('rol_tratante', 'puntero técnico del rol que mueve app.asignar_medico_rol; cada asignación queda en la auditoría de estancias (medico_tratante_id)');
 
   select string_agg(c.relname, ', ' order by c.relname) into culpables
@@ -329,6 +330,8 @@ begin
     ('app.fn_retirar_por_error(uuid, text)', '{authenticated}'),
     ('app.fn_restituir_estancia(uuid, text)', '{authenticated}'),
     ('app.fn_marcar_pendientes_vistos(uuid)', '{authenticated}'),
+    -- Pantallas del censo, lote 4 (0090)
+    ('app.pendiente_nuevo(public.pendientes)', '{authenticated}'),
     ('app.fn_alta_cama(text, integer)', '{authenticated}'),
     ('app.fn_alta_camas(text[])', '{authenticated}'),
     ('app.fn_editar_cama(uuid, text, integer)', '{authenticated}'),

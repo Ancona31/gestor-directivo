@@ -786,11 +786,18 @@ function Contenido({
                 </li>
               ))}
               {c.ocupacion.porcentaje !== null ? (
-                <li className="flex items-baseline gap-1">
-                  <b className="text-subencabezado font-bold text-texto tabular-nums">
+                <li
+                  data-aviso={c.ocupacion.sobreocupacion ? "sobreocupacion" : undefined}
+                  className={`flex items-baseline gap-1 ${c.ocupacion.sobreocupacion ? "text-naranja-texto" : ""}`}
+                >
+                  <b
+                    className={`text-subencabezado font-bold tabular-nums ${
+                      c.ocupacion.sobreocupacion ? "text-naranja-texto" : "text-texto"
+                    }`}
+                  >
                     {Math.round(c.ocupacion.porcentaje)} %
                   </b>
-                  ocupación
+                  {c.ocupacion.sobreocupacion ? "ocupación · sobreocupación" : "ocupación"}
                 </li>
               ) : null}
             </ul>
