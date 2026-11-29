@@ -37,7 +37,9 @@ Lint, tipos, 229 pruebas, build, E2E, 3 verificadores y 16 baterías de base de 
 Maquetas (publicadas como artifacts y guardadas en `docs/maquetas/`):
 
 - Interacciones: https://claude.ai/artifact/UL4AgRXnEY9rib3FTwrnQn — Ángel ya eligió (ver `docs/decisiones/2026-11-28-diseno.md`).
-- Censo en pantalla: https://claude.ai/artifact/HYLbeEibDp7a9Avzn28fu9 — pendiente de la revisión de Ángel.
+- Censo en pantalla: https://claude.ai/artifact/HYLbeEibDp7a9Avzn28fu9 — revisada: estética 10/10, uso 6/10; ver `docs/decisiones/2026-11-29-jerarquia-visual.md`.
+- Mi día y embudos de salida: https://claude.ai/artifact/Vy2n5CssEdNqPqNnuqQqWR — pendiente de revisión de Ángel.
+- Embudos de ingreso: https://claude.ai/artifact/SvDCLiuewUBVdHQToJF5sX — pendiente de revisión de Ángel.
 
 Los escritores no pueden hacer `git push`: el orquestador integra sus ramas locales con `git merge --no-ff` y empuja `foundation`.
 
