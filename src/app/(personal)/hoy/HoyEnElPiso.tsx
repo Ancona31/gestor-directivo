@@ -576,7 +576,7 @@ function Contenido({
                     <button
                       type="button"
                       onClick={() => abrirFicha(m.estancia_id)}
-                      className="truncate text-left text-encabezado font-semibold text-texto hover:underline"
+                      className="min-w-[45%] shrink-[0.2] truncate text-left text-encabezado font-semibold text-texto hover:underline"
                     >
                       {m.nombre}
                     </button>
@@ -861,7 +861,7 @@ function ListaModal({
               className="flex min-w-0 flex-1 flex-col text-left disabled:cursor-default"
             >
               <span className="flex min-w-0 items-center gap-2">
-                <span className="truncate text-encabezado font-semibold text-texto">
+                <span className="min-w-[45%] shrink-[0.2] truncate text-encabezado font-semibold text-texto">
                   {f.nombre}
                 </span>
                 {p ? (
