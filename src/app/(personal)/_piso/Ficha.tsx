@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import {
   Boton,
@@ -24,7 +25,6 @@ import {
   ETIQUETA_RESULTADO_VALORACION,
   ETIQUETA_VIA,
   GRUPO_PENDIENTE,
-  MOTIVOS_GRAVE,
   type AlertaLab,
   type EstudioLab,
   type TipoPendiente,
@@ -40,6 +40,7 @@ import {
   retirarPorErrorAccion,
 } from "./acciones";
 import { TiraEstudios } from "@/componentes/censo/TiraEstudios";
+import { AnularIngreso } from "@/componentes/censo/ingreso/AnularIngreso";
 import { SeccionAdjuntos } from "./Adjuntos";
 import { usePiso } from "./contexto";
 import { LabsPersonalizados } from "./LabsPersonalizados";
@@ -121,11 +122,11 @@ const LABS: { clave: EstudioLab; nombre: string; unidad: string; fmt: (v: number
  */
 export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspector?: boolean }) {
   const piso = usePiso();
+  const router = useRouter();
   const [mas, setMas] = useState(false);
   // Pestañas de la ficha: lo aprobado ("Resumen") y "Estudios y labs" (decisión del dueño).
   const [pestana, setPestana] = useState<"resumen" | "estudios">("resumen");
   const [ocupado, iniciar] = useTransition();
-  const [modalGrave, setModalGrave] = useState(false);
   const [modalAgregar, setModalAgregar] = useState(false);
   const [modalReasignar, setModalReasignar] = useState(false);
   const [modalRetirar, setModalRetirar] = useState(false);
@@ -304,6 +305,30 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             }
             ocupado={ocupado}
           />
+          {p.siguientePaso.accion === "egresar" && p.estadoEfectivo !== "alta_demorada" ? (
+            <EnlaceTransicion
+              href={`/censo/${p.estancia_id}/alta-demorada`}
+              transicion="presentar"
+              className="-mt-2 self-center px-3 py-2.5 text-subencabezado font-semibold text-acento"
+            >
+              ¿No puede irse aún?
+            </EnlaceTransicion>
+          ) : null}
+          {p.anulableHasta ? (
+            <AnularIngreso
+              estanciaId={p.estancia_id}
+              anulableHasta={p.anulableHasta}
+              alAnular={() => {
+                piso.avisar({
+                  titulo: "Ingreso anulado",
+                  mensaje: `${p.paciente.nombre} · no cuenta en el censo ni en ninguna estadística`,
+                  icono: "deshacer",
+                  tono: "acento",
+                });
+                router.refresh();
+              }}
+            />
+          ) : null}
 
           <div id={idPendientes}>
             <Lista
@@ -407,14 +432,25 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     titulo="Cambiar estado a mano"
                     detalle={`Ahora: ${ETIQUETA_ESTADO[p.estadoEfectivo]} · queda en el registro`}
                   />
-                  <FilaLista
-                    icono="atencion"
-                    colorIcono={p.grave ? "gris" : "rojo"}
-                    titulo={p.grave ? "Quitar grave" : "Marcar grave"}
-                    detalle={p.grave ? "Queda registrado a tu nombre" : "Con motivo"}
-                    onClick={p.grave ? quitarGrave : () => setModalGrave(true)}
-                    deshabilitada={ocupado}
-                  />
+                  {p.grave ? (
+                    <FilaLista
+                      icono="atencion"
+                      colorIcono="gris"
+                      titulo="Quitar grave"
+                      detalle="Queda registrado a tu nombre"
+                      onClick={quitarGrave}
+                      deshabilitada={ocupado}
+                    />
+                  ) : (
+                    // Un solo camino para marcar grave: el embudo (motivos de un toque u otro escrito).
+                    <FilaAccion
+                      href={`/censo/${p.estancia_id}/grave`}
+                      icono="atencion"
+                      color="rojo"
+                      titulo="Marcar grave"
+                      detalle="Con motivo"
+                    />
+                  )}
                   <FilaAccion
                     href={`/censo/${p.estancia_id}/cama`}
                     icono="cama"
@@ -573,7 +609,6 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         </>
       )}
 
-      <MarcarGrave abierto={modalGrave} alCerrar={() => setModalGrave(false)} p={p} />
       <AgregarPendiente
         abierto={modalAgregar}
         alCerrar={() => setModalAgregar(false)}
@@ -615,88 +650,6 @@ function FilaAccion({
       titulo={titulo}
       detalle={detalle}
     />
-  );
-}
-
-function MarcarGrave({
-  abierto,
-  alCerrar,
-  p,
-}: {
-  abierto: boolean;
-  alCerrar: () => void;
-  p: PacienteDelCenso;
-}) {
-  const piso = usePiso();
-  const [motivo, setMotivo] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
-  function guardar(texto: string) {
-    iniciar(async () => {
-      const r = await marcarGraveAccion(p.estancia_id, true, texto);
-      if (!r.ok) {
-        if (r.sesionVencida) piso.revisar(r);
-        setError(r.error);
-        return;
-      }
-      setMotivo("");
-      setError(null);
-      alCerrar();
-      piso.avisar({
-        titulo: "Marcado grave",
-        mensaje: `${p.paciente.nombre} · ${texto.trim()}`,
-        icono: "atencion",
-        tono: "naranja",
-      });
-    });
-  }
-  return (
-    <Modal
-      abierto={abierto}
-      alCerrar={alCerrar}
-      titulo="Marcar grave"
-      descripcion={`${p.paciente.nombre} · un paciente grave no se opera; sale arriba en el censo y en la entrega`}
-      tamano="chico"
-      cerrarConVelo={!motivo}
-      acciones={
-        <>
-          <Boton onClick={() => guardar(motivo)} cargando={guardando} disabled={!motivo.trim()}>
-            Marcar grave
-          </Boton>
-          <Boton variante="gris" onClick={alCerrar}>
-            Cancelar
-          </Boton>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-3 pb-1">
-        <div className="flex flex-col gap-2" role="group" aria-label="Motivos frecuentes">
-          <p className="px-1 text-pie text-texto-secundario">Toca un motivo o escríbelo</p>
-          <div className="flex flex-wrap gap-2">
-            {MOTIVOS_GRAVE.map((m) => (
-              <button
-                key={m}
-                type="button"
-                disabled={guardando}
-                onClick={() => guardar(m)}
-                className="boton-resorte inline-flex h-9 items-center rounded-full bg-superficie px-3.5 text-subencabezado text-texto disabled:opacity-50"
-              >
-                {m}
-              </button>
-            ))}
-          </div>
-        </div>
-        <Campo
-          variante="area"
-          etiqueta="Otro motivo"
-          rows={2}
-          value={motivo}
-          onChange={(e) => setMotivo(e.target.value)}
-          error={error ?? undefined}
-          maxLength={300}
-        />
-      </div>
-    </Modal>
   );
 }
 

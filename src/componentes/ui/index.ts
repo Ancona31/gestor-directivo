@@ -135,6 +135,10 @@ export {
 } from "./embudo-flujo";
 export {
   DOCE_HORAS,
+  VIDA_REANUDAR,
+  anotarReanudar,
+  olvidarReanudar,
+  tomarReanudar,
   guardarBorrador,
   leerBorradores,
   quitarBorrador,

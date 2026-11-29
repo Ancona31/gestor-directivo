@@ -158,11 +158,13 @@ for (const [ancho, alto, tema] of [
     await expect(actual(page).locator("article")).toBeVisible();
     await foto(page, n("71-entrega-paciente"));
     await actual(page)
-      .getByRole("button", { name: /^Ver imagen/ })
+      .getByRole("button", { name: /^Ver estudios/ })
       .click();
-    await expect(page.locator("[data-visor-adjunto] img")).toBeVisible();
+    const visor = page.getByRole("dialog", { name: /^Radiografía/ });
+    await expect(visor.getByRole("img")).toBeVisible();
     await foto(page, n("73-entrega-ver-imagen"));
-    await page.locator("[data-visor-adjunto]").getByRole("button", { name: "Cerrar" }).click();
+    await visor.getByRole("button", { name: "Cerrar" }).first().click();
+    await expect(visor).toHaveCount(0);
     for (let i = 0; i < 30; i++) {
       if ((await pregunta(page).textContent()) === "Entrega completa") break;
       await boton(page, "Siguiente").click();

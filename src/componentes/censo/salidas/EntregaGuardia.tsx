@@ -7,7 +7,7 @@
  * "Siguiente"; "‹" regresa. Al final, el resumen por secciones y "Cerrar entrega".
  */
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertaEnLinea,
   BotonPie,
@@ -20,11 +20,13 @@ import {
   avanzarFlujo,
   iniciarFlujo,
   retrocederFlujo,
+  anotarReanudar,
+  tomarReanudar,
   type DefinicionFlujo,
   type EstadoFlujo,
 } from "@/componentes/ui";
-import type { Adjunto, EntregaDeGuardiaCrudo, SeccionEntrega } from "@/lib/dominio/censo";
-import { TiraEstudios, VisorAdjunto } from "./montaje-estudios";
+import type { EntregaDeGuardiaCrudo, SeccionEntrega } from "@/lib/dominio/censo";
+import { TiraEstudios } from "./montaje-estudios";
 import { Hecho } from "./Hecho";
 import { PORTADA_ENTREGA, RESUMEN, parrafosEntrega } from "./flujo-salidas";
 
@@ -66,6 +68,8 @@ export function pantallasEntrega(e: EntregaDeGuardiaCrudo): Pantalla[] {
   return lista;
 }
 
+const RUTA_ENTREGA = "/hoy/entrega";
+
 const horaAhora = () =>
   new Date().toLocaleTimeString("es-MX", {
     hour: "2-digit",
@@ -77,17 +81,12 @@ const horaAhora = () =>
 export function EntregaGuardia({
   entrega,
   quien,
-  adjuntos = {},
 }: {
   entrega: EntregaDeGuardiaCrudo;
   quien: string;
-  /** Estudios y documentos (solo sus datos; nada se descarga hasta tocar) por estancia. */
-  adjuntos?: Readonly<Record<string, readonly Adjunto[]>>;
 }) {
   const router = useRouter();
   const orden = useMemo(() => ordenEntrega(entrega), [entrega]);
-  // Visor encima de la pantalla actual: no es un paso del embudo ni mueve el progreso.
-  const [viendo, setViendo] = useState<Adjunto | null>(null);
   const pantallas = useMemo(() => pantallasEntrega(entrega), [entrega]);
   const conteo = useMemo(() => {
     const m = new Map<SeccionEntrega, number>();
@@ -103,6 +102,20 @@ export function EntregaGuardia({
   const [dir, setDir] = useState<1 | -1 | 0>(0);
   const [abierto, setAbierto] = useState(true);
   const [cerrada, setCerrada] = useState<string | null>(null);
+
+  // Bloqueo por inactividad a media entrega: al desbloquear vuelve al mismo paciente.
+  useEffect(() => {
+    const id = tomarReanudar(RUTA_ENTREGA);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
+    if (id && pantallas.some((x) => x.id === id)) setFlujo(iniciarFlujo(id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (cerrada || flujo.actual === pantallas[0]?.id) return;
+    const alIrse = () => anotarReanudar(RUTA_ENTREGA, flujo.actual);
+    window.addEventListener("pagehide", alIrse);
+    return () => window.removeEventListener("pagehide", alIrse);
+  }, [cerrada, flujo.actual, pantallas]);
   const salir = () => {
     if (window.history.length > 1) router.back();
     else router.replace("/hoy");
@@ -132,7 +145,6 @@ export function EntregaGuardia({
   const indice = pantallas.findIndex((p) => p.id === flujo.actual);
   const actual = indice >= 0 ? pantallas[indice] : null;
   const siguiente = () => {
-    setViendo(null);
     setFlujo((f) => avanzarFlujo(def, null, f));
     setDir(1);
   };
@@ -203,12 +215,10 @@ export function EntregaGuardia({
         }
         parrafos={parrafosEntrega(p, actual.seccion)}
         pie={
-          adjuntos[p.estancia_id]?.length ? (
-            <TiraEstudios
-              estanciaId={p.estancia_id}
-              adjuntos={adjuntos[p.estancia_id]}
-              onAbrir={setViendo}
-            />
+          (p.adjuntos?.estudios ?? 0) + (p.adjuntos?.documentos ?? 0) > 0 ? (
+            // Solo el conteo: la lista y la imagen se piden al tocar; el visor se abre encima
+            // sin cambiar de paso ni el progreso.
+            <TiraEstudios estanciaId={p.estancia_id} conteo={p.adjuntos} />
           ) : undefined
         }
       />
@@ -278,7 +288,6 @@ export function EntregaGuardia({
           </>
         }
         alAtras={() => {
-          if (viendo) return setViendo(null);
           const f = retrocederFlujo(def, null, flujo);
           if (!f) setAbierto(false);
           else {
@@ -286,10 +295,7 @@ export function EntregaGuardia({
             setDir(-1);
           }
         }}
-        alCerrar={() => (viendo ? setViendo(null) : setAbierto(false))}
-        superposicion={
-          viendo ? <VisorAdjunto adjunto={viendo} alCerrar={() => setViendo(null)} /> : undefined
-        }
+        alCerrar={() => setAbierto(false)}
         alCerrado={() => {
           if (!cerrada) salir();
         }}

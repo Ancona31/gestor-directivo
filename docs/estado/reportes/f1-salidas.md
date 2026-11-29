@@ -42,10 +42,19 @@ Los nombres son los que ya enlazaban la ficha (`Ficha.tsx`), `rutaSiguientePaso`
 
 ### Estudios e imágenes en la entrega (agregado del dueño)
 
-- La tarjeta de cada paciente lleva, bajo el texto, una tira compacta con sus estudios y documentos: "Ver imagen · Rx · Muñeca izquierda AP", "Ver documento · Valoración de Medicina Interna". Al tocar se abre el visor **encima de la pantalla actual, dentro de la entrega**: no es un paso del embudo, no cambia el progreso, "Cerrar", Escape o "‹" lo cierran y se queda en el mismo paciente; "Siguiente" también lo cierra.
-- **Nada se descarga al abrir la entrega.** El servidor de la página solo lee los datos de los adjuntos (`leerAdjuntos`, modalidad, región, título) de los pacientes cuyo conteo (`censo_fila.adjuntos`) es mayor que cero. La imagen o el PDF se piden al tocar con `abrirAdjuntoAccion` → `urlDeAdjunto` (URL firmada de 60 s con la sesión de quien mira; la apertura queda en `auditoria.lecturas`). La prueba lo comprueba: ninguna petición a Storage hasta tocar.
-- **Punto de montaje:** `src/componentes/censo/salidas/montaje-estudios.ts` exporta `TiraEstudios({ estanciaId, adjuntos, onAbrir })` y `VisorAdjunto({ adjunto, alCerrar })`. Hoy apunta a una **versión mínima propia** (`estudios-minimos.tsx`: chips con ícono y un visor de imagen o PDF en `<iframe>`); en el merge final con `f1-censo-pantallas-3` se cambia esa línea por los componentes compartidos de `src/componentes/censo/`, sin tocar la entrega. `TarjetaLectura` ganó la ranura genérica `pie` para la tira.
-- e2e: `entrega: la tarjeta muestra «Ver imagen»; abre el estudio sin salir ni avanzar` sube un JPEG **generado en el navegador** (un cuadro gris con una línea; ningún dato de nadie), lo abre, comprueba que la imagen carga (320 px) y que al cerrar sigue el mismo paciente y el mismo progreso. Captura `390-*-73-entrega-ver-imagen`.
+- La tarjeta de cada paciente que tiene estudios o documentos lleva, bajo el texto, la **tira compartida** `TiraEstudios` de `src/componentes/censo/` (f1-censo-pantallas-3) con `estanciaId` + `conteo` (el que ya trae `censo_fila.adjuntos`), con documentos incluidos: "Ver estudios y documentos (1)". Al tocar lee la lista y abre `VisorAdjuntos` **encima de la entrega**: no es un paso del embudo, no cambia el progreso y al cerrar se queda en el mismo paciente.
+- **Nada se descarga al abrir la entrega**: ni la lista ni las imágenes; todo al tocar (URL firmada de 60 s con la sesión de quien mira, apertura registrada). La prueba lo comprueba: ninguna petición a Storage hasta tocar.
+- **Punto de montaje:** `src/componentes/censo/salidas/montaje-estudios.ts`, que ahora reexporta los componentes compartidos. Mi versión mínima provisional y su acción se borraron. `TarjetaLectura` conserva la ranura genérica `pie`.
+- e2e: sube un JPEG **generado en el navegador** (un cuadro gris con una línea; ningún dato de nadie), lo abre desde la tira, comprueba que la imagen carga (320 px) y que al cerrar sigue el mismo paciente y el mismo progreso. Captura `390-*-73-entrega-ver-imagen`.
+
+### Con el vigilante de bloqueo (f1-acceso)
+
+Si la sesión se bloquea a mitad de un embudo (el vigilante hace navegación completa a `/desbloquear?siguiente=<ruta>`), lo capturado queda y el embudo **vuelve al mismo paso** tras desbloquear:
+- Ingreso: el borrador ya se guardaba solo; al irse la página (`pagehide`) se anota qué borrador reabrir y `/censo/ingresar` lo retoma solo al volver (antes había que tocar "Retomar").
+- Embudos de salida: ahora también tienen borrador en `sessionStorage`, uno por persona (`salidas:<persona>`), paciente y embudo. Se borra al guardar o al cerrar a propósito.
+- Entrega: vuelve al mismo paciente.
+- Piezas genéricas en `src/componentes/ui/borradores.ts`: `anotarReanudar`, `tomarReanudar` (solo en la misma ruta, una vez, dentro de 30 min) y `olvidarReanudar`, con prueba.
+- e2e `e2e/salidas-bloqueo.spec.ts` (3 pruebas: ingreso, egreso y entrega): bloquea como la base (sesión sin uso 16 min), sale como el vigilante, desbloquea con el PIN de prueba y comprueba el mismo paso con lo capturado.
 
 ## Fricción (camino más corto, medido en `e2e/salidas.spec.ts`)
 
@@ -58,17 +67,18 @@ Los nombres son los que ya enlazaban la ficha (`Ficha.tsx`), `rutaSiguientePaso`
 | Egreso con 1 pendiente abierto | 5 | **5** |
 | No hay ambulancia → alta demorada | 4 | **4** |
 | Defunción | 5 | **5** (Fila → Egresar → cambiar tipo → Defunción → Registrar) |
-| Alta demorada | 3 | **4**: la ficha no tiene el atajo "¿No puede irse aún?" (no es mi archivo); está en el egreso |
+| Alta demorada | 3 | **3** (Fila → "¿No puede irse aún?" → causa) |
 | Actualizar hoy | 3 | **3** |
 | Cambio de cama | 4 | **4** (Fila → Más → Cambiar de cama → cama) |
 | Tercer nivel | 7 · 1 escrito | **7 · 1 escrito** |
 | A cargo de otro servicio | 7 | **7** |
 | Entrega de guardia | 1 + portadas + pacientes + 1 | igual: "Siguiente" por portada y por paciente, "Cerrar entrega" |
 
-## La ficha
+## La ficha (autorizado por el coordinador; cambios mínimos en `_piso/Ficha.tsx`)
 
-- "Marcar grave" sigue siendo el modal de la ficha (ya trae las sugerencias de `MOTIVOS_GRAVE`); `/censo/[estancia]/grave` queda lista para enlazarse si se prefiere el embudo. No cambié la ficha.
-- Falta en la ficha, para la maqueta: el atajo "¿No puede irse aún?" (alta demorada en 3 toques) y montar `AnularIngreso` (de f1-ingreso-2). Cada uno es una línea para quien tenga la ficha.
+- **"Anular ingreso · quedan N minutos"** (`AnularIngreso`) bajo el siguiente paso mientras dure el plazo; al anular, aviso "Ingreso anulado" y datos frescos. Se muestra a quien abre la ficha dentro del plazo; la base solo deja anular a quien ingresó o al jefe (a los demás les responde el error). Si se quiere ocultar a los demás, hace falta saber en la ficha quién captura.
+- **"¿No puede irse aún?"** bajo el botón "Egresar" (si no está ya en alta demorada): alta demorada en 3 toques. El mismo enlace sigue en la primera pantalla del egreso.
+- **Marcar grave: un solo camino**, el embudo `/censo/[estancia]/grave`. Se quitó el modal propio de la ficha. "Quitar grave" quedó igual. La prueba de `censo-pantallas-2.spec.ts` se ajustó a ese camino (enlace → motivo de un toque → "Listo").
 
 ## Lo que la base no guarda (y por eso no se pregunta)
 
@@ -81,7 +91,7 @@ Los nombres son los que ya enlazaban la ficha (`Ficha.tsx`), `rutaSiguientePaso`
 
 `foundation` trajo su pantalla "Configurando el lector" (f1-lector-paddle). En conflicto (`LectorCartilla.tsx`, `EmbudoPiezas.tsx`) me quedé con la suya y quité mi porcentaje simulado de `EmbudoIngreso`; conservé las piezas nuevas del embudo (`SugerenciasTexto`, `ListaPortada`, `TarjetaLectura`). La muestra usa `CapaProceso progreso={42}`.
 
-Después se fusionó `foundation` 1016abc (ronda 3: laboratorios personalizados y adjuntos, 0076–0079, sin conflictos). Mi Supabase local se reinició con 0001–0079 antes de la verificación final. No escribí SQL.
+Después se fusionó `foundation` 1016abc (ronda 3, 0076–0079, sin conflictos) y luego `foundation` con f1-censo-pantallas-3 y f1-acceso (0080–0083). Único conflicto: el encabezado de Hoy en el piso (`HoyEnElPiso.tsx`), donde quedó lo de foundation ("Mi acceso") con mi enlace a `/hoy/entrega`. No escribí SQL.
 
 ## Capturas (`docs/capturas/f1-salidas/`)
 
@@ -89,13 +99,12 @@ Después se fusionó `foundation` 1016abc (ronda 3: laboratorios personalizados 
 
 ## Verificación
 
-- `npm run lint`, `npm run tipos`: limpios. `npm run pruebas`: 443.
+Tras la integración final (foundation con f1-censo-pantallas-3 y f1-acceso, 0001–0083, Supabase propio reiniciado):
+- `npm run lint`, `npm run tipos`: limpios. `npm run pruebas`: 472.
 - `BASE_REF=foundation npm run verificar`: migraciones, frontera y secretos en verde.
 - `npm run build`: correcto.
-- e2e completo, un trabajador, sin build en paralelo, Supabase propio:
-  - antes de la ronda 3 (0001–0075): **83 pasan, 12 omitidas** (las de capturas), 9.4 min;
-  - después de fusionar la ronda 3 (0001–0079) y con la tira de estudios: **83 pasan, 1 falla, 12 omitidas**. Todas las de salidas (13) pasan. La que falla es de acceso y no es de este lote (ver abajo).
-- Sin SQL: `bd:todo` no aplica.
+- e2e completo, un trabajador, sin build en paralelo: **96 pasan, 12 omitidas (capturas), 1 inestable y 1 falla** (11.6 min). La que falló fue mi prueba nueva de bloqueo en el ingreso, por una aserción mía: buscaba en esa pantalla el nombre, que ahí no se muestra. La quité (la prueba ya comprueba el nombre con "Atrás"); después pasó 12 de 12 (`salidas-bloqueo` × 4). La inestable es `acceso.spec.ts:110` (abajo). Todas las de salidas (14) y la de `censo-pantallas-2` con el nuevo camino de grave pasan.
+- Sin SQL mío: `bd:todo` no aplica. `bd.ts` no tuvo conflicto (es el de foundation) y la lista de `999` es la de foundation.
 
 ### La prueba de acceso que falla (no es de este lote; no toqué acceso)
 
@@ -103,12 +112,13 @@ Después se fusionó `foundation` 1016abc (ronda 3: laboratorios personalizados 
 - Bloqueando **todos** los prefetch (`_rsc=`): 6 de 6 pasan.
 - Bloqueando solo el de `/hoy/entrega` o solo los de `/censo`: sigue fallando (2/6 y 1/6). No depende de una ruta en particular.
 - Con la ronda 3 las lecturas del piso pesan más (`censo_fila` trae laboratorios y adjuntos) y la ventana es más grande.
-El arreglo es del proxy de acceso (no dejar que una respuesta con la sesión revocada reescriba las cookies de una sesión más nueva) o de la prueba (esperar a que Hoy termine de cargar antes de reabrir, como ya hace `entrarComoResidente`). Lo dejo al dueño de acceso.
+El arreglo es del proxy de acceso (no dejar que una respuesta con la sesión revocada reescriba las cookies de una sesión más nueva) o de la prueba (esperar a que Hoy termine de cargar antes de reabrir, como ya hace `entrarComoResidente`). Lo dejo al dueño de acceso. Tras la integración con f1-acceso **sigue fallando**: 3 de 10 corridas aisladas (`--repeat-each=10`), y en la corrida completa falló y pasó al reintento. No la arreglé ni la salté.
 
 ## Requiere decisión
 
-1. **Ambulancia "hay que pedirla"**: la base (f1-censo-decisiones) la manda a alta demorada; la maqueta egresaba con "falta solicitar ambulancia". Seguí a la base.
-2. ¿Se pregunta la **hora de la prealta** (y se agrega el parámetro a `fn_salida_operado`) o basta la de 24 h?
-3. **Traslado y alta voluntaria**: ¿unidad de destino y formato firmado se guardan? Hace falta columna o pendiente en la base.
-4. **Entrega**: ¿se registra quién entrega y quién recibe al cerrar?
-5. En la ficha: ¿"Marcar grave" pasa al embudo (`/grave`) y se agrega "¿No puede irse aún?"?
+La entrevista del 30-nov (`docs/decisiones/2026-11-30-entrevista-2.md`) no cambia estos flujos. "Hay que pedirla" se queda como lo hace la base: alta demorada.
+
+1. ¿Se pregunta la **hora de la prealta** (y se agrega el parámetro a `fn_salida_operado`) o basta la de 24 h?
+2. **Traslado y alta voluntaria**: ¿se guardan la unidad de destino y el formato firmado? Hace falta una columna o un pendiente en la base.
+3. **Entrega**: ¿se registra quién entrega y quién recibe al cerrar?
+4. **"Anular ingreso" en la ficha**: ¿se oculta a quien no ingresó (hoy la base lo rechaza con su mensaje)?

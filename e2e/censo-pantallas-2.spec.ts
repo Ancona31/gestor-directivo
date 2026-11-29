@@ -164,9 +164,11 @@ test("marcar grave con un motivo sugerido y quitarlo (cualquier médico)", async
   const { ctx, page } = await residenteEn(browser, j);
   const ficha = await abrirFicha(page, "Paciente Prueba R2 Uno");
   await abrirMas(ficha);
-  await ficha.getByRole("button", { name: /^Marcar grave/ }).click();
-  const tarjeta = page.getByRole("dialog", { name: "Marcar grave" });
-  await tarjeta.getByRole("button", { name: "Derrame pleural" }).click();
+  // Un solo camino para marcar grave: el embudo de un toque (f1-salidas).
+  await ficha.getByRole("link", { name: /^Marcar grave/ }).click();
+  const tarjeta = page.getByRole("dialog", { name: /^Marcar grave/ });
+  await tarjeta.getByRole("button", { name: /^Derrame pleural/ }).click();
+  await page.getByRole("button", { name: "Listo" }).click();
   const estancia = async () =>
     (await bd().from("estancias").select("grave, grave_motivo").eq("id", estancias[0]).single())
       .data;

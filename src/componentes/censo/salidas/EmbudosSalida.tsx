@@ -80,6 +80,21 @@ export interface PacienteSalida {
   diagnostico: string;
   estado: EstadoEstancia;
   estadoMotivo: string | null;
+  /** Espacio de borradores de quien captura (`salidas:<persona>`). */
+  espacio: string;
+}
+
+/** Borrador del embudo: uno por persona, paciente y embudo (reabre tras un bloqueo). */
+function useBorradorSalida(p: PacienteSalida, clave: string, titulo: string) {
+  return useMemo(
+    () => ({
+      espacio: p.espacio,
+      id: `${clave}:${p.estanciaId}`,
+      titulo: `Borrador · ${titulo}`,
+      detalle: p.nombre,
+    }),
+    [p.espacio, p.estanciaId, p.nombre, clave, titulo],
+  );
 }
 
 const nuevaClave = () => crypto.randomUUID();
@@ -181,6 +196,7 @@ export function EmbudoSalida({
   contexto: Omit<ContextoSalida, "ahora">;
   procedimiento: string;
 }) {
+  const borrador = useBorradorSalida(p, "salida", "Salida del operado");
   const ctx = useMemo(() => ({ ...contexto, ahora: new Date() }), [contexto]);
   const pasos = useCallback((a: Respuestas) => pasosSalida(a, ctx), [ctx]);
   return (
@@ -188,6 +204,7 @@ export function EmbudoSalida({
       estanciaId={p.estanciaId}
       render={(listo, salir) => (
         <EmbudoPasos
+          borrador={borrador}
           titulo={() => "Salida del operado"}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
@@ -252,6 +269,7 @@ export function EmbudoSalida({
 
 // ── Egreso ─────────────────────────────────────────────────────────────────────
 export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: ContextoEgreso }) {
+  const borrador = useBorradorSalida(p, "egreso", "Egreso");
   const inicial = useMemo(() => egresoPrecargado(contexto.estado), [contexto.estado]);
   const pasos = useCallback(
     (a: Respuestas) => pasosEgreso(a, contexto, inicial),
@@ -262,6 +280,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
       estanciaId={p.estanciaId}
       render={(listo, salir) => (
         <EmbudoPasos
+          borrador={borrador}
           titulo={(a) => (a.tipo === "defuncion" ? "Egreso por defunción" : "Egreso")}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
@@ -338,11 +357,13 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
 
 // ── Alta demorada (un toque) ───────────────────────────────────────────────────
 export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
+  const borrador = useBorradorSalida(p, "alta-demorada", "Alta demorada");
   return (
     <ConHecho
       estanciaId={p.estanciaId}
       render={(listo, salir) => (
         <EmbudoPasos
+          borrador={borrador}
           titulo={() => "Alta demorada"}
           resuelto={<Resuelto p={p} />}
           pasos={pasosAltaDemorada}
@@ -384,6 +405,7 @@ export function EmbudoActualizar({
   p: PacienteSalida;
   aCargoDeOtro: string | null;
 }) {
+  const borrador = useBorradorSalida(p, "actualizar", "Actualizar hoy");
   const [nota, setNota] = useState("");
   const clave = useRef(nuevaClave());
   const pasos = useCallback(
@@ -395,6 +417,7 @@ export function EmbudoActualizar({
       estanciaId={p.estanciaId}
       render={(listo, salir) => (
         <EmbudoPasos
+          borrador={borrador}
           titulo={() => "Actualizar hoy"}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
@@ -445,6 +468,7 @@ export function EmbudoGrave({
   p: PacienteSalida;
   motivoActual: string | null;
 }) {
+  const borrador = useBorradorSalida(p, "grave", "Marcar grave");
   const pasos = useCallback(
     (a: Respuestas) =>
       pasosGrave(a).map((x, i) =>
@@ -459,6 +483,7 @@ export function EmbudoGrave({
       estanciaId={p.estanciaId}
       render={(listo, salir) => (
         <EmbudoPasos
+          borrador={borrador}
           titulo={() => (motivoActual ? "Motivo de gravedad" : "Marcar grave")}
           resuelto={<Resuelto p={p} />}
           iconoResuelto="atencion"
@@ -492,6 +517,7 @@ export function EmbudoGrave({
 
 // ── Cambio de cama ─────────────────────────────────────────────────────────────
 export function EmbudoCama({ p, libres }: { p: PacienteSalida; libres: string[] }) {
+  const borrador = useBorradorSalida(p, "cama", "Cambio de cama");
   const pasos = useCallback(
     (a: Respuestas) => pasosCama(a, libres, p.cama ?? "en espera"),
     [libres, p.cama],
@@ -501,6 +527,7 @@ export function EmbudoCama({ p, libres }: { p: PacienteSalida; libres: string[] 
       estanciaId={p.estanciaId}
       render={(listo, salir) => (
         <EmbudoPasos
+          borrador={borrador}
           titulo={() => "Cambio de cama"}
           resuelto={<Resuelto p={p} />}
           iconoResuelto="cama"
@@ -532,6 +559,7 @@ export function EmbudoCama({ p, libres }: { p: PacienteSalida; libres: string[] 
 
 // ── Envío a tercer nivel ───────────────────────────────────────────────────────
 export function EmbudoTercerNivel({ p }: { p: PacienteSalida }) {
+  const borrador = useBorradorSalida(p, "tercer-nivel", "Envío a tercer nivel");
   const ahora = useMemo(() => new Date(), []);
   const pasos = useCallback((a: Respuestas) => pasosTercerNivel(a, ahora), [ahora]);
   return (
@@ -539,6 +567,7 @@ export function EmbudoTercerNivel({ p }: { p: PacienteSalida }) {
       estanciaId={p.estanciaId}
       render={(listo, salir) => (
         <EmbudoPasos
+          borrador={borrador}
           titulo={() => "Envío a tercer nivel"}
           resuelto={<Resuelto p={p} />}
           iconoResuelto="ambulancia"
@@ -591,12 +620,14 @@ export function EmbudoTercerNivel({ p }: { p: PacienteSalida }) {
 
 // ── A cargo de otro servicio ───────────────────────────────────────────────────
 export function EmbudoOtroServicio({ p }: { p: PacienteSalida }) {
+  const borrador = useBorradorSalida(p, "otro-servicio", "A cargo de otro servicio");
   const pasos = useCallback((a: Respuestas) => pasosOtroServicio(a), []);
   return (
     <ConHecho
       estanciaId={p.estanciaId}
       render={(listo, salir) => (
         <EmbudoPasos
+          borrador={borrador}
           titulo={() => "A cargo de otro servicio"}
           resuelto={<Resuelto p={p} />}
           iconoResuelto="edificio"

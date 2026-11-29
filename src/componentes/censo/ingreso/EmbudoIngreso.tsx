@@ -39,6 +39,9 @@ import {
   editarDesdeResumen,
   estadoFlujoValido,
   guardarBorrador,
+  anotarReanudar,
+  olvidarReanudar,
+  tomarReanudar,
   iniciarFlujo,
   irAlResumen,
   leerBorradores,
@@ -201,6 +204,8 @@ export interface PropsEmbudoIngreso {
   retomar: string | null;
 }
 
+const RUTA_INGRESO = "/censo/ingresar";
+
 export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbudoIngreso) {
   const router = useRouter();
   const cfg = datos.config;
@@ -308,8 +313,12 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     const lista = borradoresVisibles(espacio);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
     setBorradores(lista);
-    if (retomar) {
-      const b = lista.find((x) => x.id === retomar);
+    // Tras un bloqueo por inactividad (o una recarga) a media captura: de vuelta al mismo punto.
+    const reanudar = viaInicial === null && !retomar ? tomarReanudar(RUTA_INGRESO) : null;
+    if (viaInicial !== null || retomar) olvidarReanudar();
+    const id = retomar ?? reanudar;
+    if (id) {
+      const b = lista.find((x) => x.id === id);
       if (b) retomarBorrador(b);
       else setTarjeta(true);
     }
@@ -340,6 +349,18 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     const t = window.setTimeout(() => guardarRef.current(), 250);
     return () => window.clearTimeout(t);
   }, [abierto, hayAlgo, d, flujo, claves, hechos]);
+  // Si la página se va con el embudo a medias (el vigilante del bloqueo hace navegación
+  // completa a /desbloquear), se guarda y se anota para reabrirlo en el mismo paso al volver.
+  useEffect(() => {
+    if (!abierto || !hayAlgo) return;
+    const alIrse = () => {
+      if (terminado.current) return;
+      guardarRef.current();
+      anotarReanudar(RUTA_INGRESO, idBorrador);
+    };
+    window.addEventListener("pagehide", alIrse);
+    return () => window.removeEventListener("pagehide", alIrse);
+  }, [abierto, hayAlgo, idBorrador]);
 
   useEffect(
     () => () => {

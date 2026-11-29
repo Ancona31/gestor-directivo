@@ -209,7 +209,7 @@ test("salida en evolución exige motivo; complicación escrita y Hb sugerida por
   expect((await pendientesAbiertos(estanciaId)).map((p) => p.tipo)).toContain("hb_posquirurgica");
 });
 
-test("alta demorada desde el egreso: 4 toques y Deshacer vuelve a listo para alta", async ({
+test("alta demorada desde la ficha («¿No puede irse aún?»): 3 toques y Deshacer", async ({
   page,
 }) => {
   const s = await preparar();
@@ -221,12 +221,11 @@ test("alta demorada desde el egreso: 4 toques y Deshacer vuelve a listo para alt
   await entrar(page, s);
   const m = new Medidor(page);
   await m.fila(estanciaId);
-  await m.toca(page.getByRole("link", { name: /^Egresar/ }).first());
-  await m.toca(actual(page).getByRole("link", { name: "¿No puede irse aún?" }));
+  await m.toca(page.getByRole("link", { name: "¿No puede irse aún?" }).first());
   await expect(pregunta(page)).toHaveText("¿Por qué sigue en piso?");
   await m.toca(opcion(page, /^Papeleo/));
   await expect(resultado(page)).toHaveText("Alta demorada");
-  expect(m.toques).toBeLessThanOrEqual(4);
+  expect(m.toques).toBeLessThanOrEqual(3);
   expect((await estancia(estanciaId))?.estado_motivo).toBe("Papeleo");
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect(resultado(page)).toHaveText("Sigue en listo para alta");
@@ -435,16 +434,37 @@ test("entrega: la tarjeta muestra «Ver imagen»; abre el estudio sin salir ni a
   const progreso = embudo(page).getByText("Ingresos de la guardia · 1 de 1").first();
   await expect(progreso).toBeVisible();
   expect(pedidas).toEqual([]);
-  await tarjeta.getByRole("button", { name: /Ver imagen · Rx · Muñeca izquierda AP/ }).click();
+  // La tira compartida (TiraEstudios con el conteo) lee la lista y abre el visor al tocar.
+  await tarjeta.getByRole("button", { name: /Ver estudios y documentos \(1\)/ }).click();
   const visor = page.getByRole("dialog", { name: "Radiografía · Muñeca izquierda AP" });
-  const img = visor.getByRole("img");
+  const img = visor.getByRole("img", { name: "Radiografía · Muñeca izquierda AP" });
   await expect(img).toBeVisible();
   await expect
     .poll(() => img.evaluate((i: HTMLImageElement) => (i.complete ? i.naturalWidth : 0)))
     .toBe(320);
-  await visor.getByRole("button", { name: "Cerrar" }).click();
+  await visor.getByRole("button", { name: "Cerrar" }).first().click();
   await expect(visor).toHaveCount(0);
   // Sigue en el mismo paciente y el mismo progreso.
   await expect(tarjeta).toContainText(nombre);
   await expect(progreso).toBeVisible();
+});
+
+test("anular ingreso desde la ficha durante el plazo, con el tiempo en palabras", async ({
+  page,
+}) => {
+  const s = await preparar();
+  const { estanciaId, nss } = await pacienteEn(s, {
+    nombre: `Paciente Prueba Anular ${s.sufijo}`,
+    cama: "250",
+  });
+  await entrar(page, s);
+  await page.goto(`/censo?paciente=${estanciaId}`);
+  const anular = page.getByRole("button", { name: /^Anular ingreso · quedan 1[45] minutos$/ });
+  await expect(anular).toBeVisible();
+  await anular.click();
+  await expect(page.getByText("Ingreso anulado").first()).toBeVisible();
+  await expect
+    .poll(async () => (await estancia(estanciaId))?.egreso_tipo)
+    .toBe("registro_invalido");
+  expect(nss).toBeTruthy();
 });

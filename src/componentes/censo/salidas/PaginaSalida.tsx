@@ -113,7 +113,7 @@ async function Contenido({
 }
 
 async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSalida }) {
-  const { cliente } = await exigirCaptura();
+  const { cliente, captura } = await exigirCaptura();
   let censo: CensoDelDia;
   try {
     censo = await leerCensoDelDia(cliente);
@@ -137,6 +137,7 @@ async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSal
     diagnostico: diagnostico(f),
     estado: f.estadoEfectivo,
     estadoMotivo: f.estado_motivo,
+    espacio: `salidas:${captura.personalId ?? "jefe"}`,
   };
 
   switch (embudo) {

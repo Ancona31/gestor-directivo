@@ -18,7 +18,6 @@ import {
   sesionDeCaptura,
 } from "@/lib/datos/censo";
 import { clienteServidor } from "@/lib/datos/servidor";
-import { urlDeAdjunto } from "@/lib/servidor/adjuntos";
 import type {
   DecisionPendiente,
   EstadoEstancia,
@@ -310,27 +309,4 @@ export async function otroServicioAccion(
     await aplicarOperacion(c, estanciaId, op);
     return undefined;
   });
-}
-
-/**
- * Abrir un estudio o documento desde la entrega de guardia: URL firmada de 60 s con la sesión
- * de quien mira (la RLS decide; la apertura queda en auditoria.lecturas). No refresca nada.
- */
-export async function abrirAdjuntoAccion(
-  archivoId: string,
-): Promise<RespuestaSalida<{ url: string; mime: string }>> {
-  if (!UUID.test(archivoId)) return { ok: false, codigo: "dato", error: "Archivo no válido." };
-  const cliente = await clienteServidor();
-  const c = await sesionDeCaptura(cliente).catch(() => null);
-  if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };
-  try {
-    const r = await urlDeAdjunto(cliente, archivoId);
-    return { ok: true, valor: { url: r.url, mime: r.mime } };
-  } catch (e) {
-    return {
-      ok: false,
-      codigo: e instanceof ErrorCenso ? "regla" : "red",
-      error: e instanceof Error && e.message ? e.message : "No se pudo abrir.",
-    };
-  }
 }

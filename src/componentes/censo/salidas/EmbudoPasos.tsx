@@ -7,6 +7,7 @@
  * renglón se corrige. Con `unaPregunta`, contestar la última guarda sin resumen (embudos de un
  * toque: alta demorada, actualizar hoy, grave, cama).
  */
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Aviso,
@@ -22,6 +23,12 @@ import {
   editarDesdeResumen,
   iniciarFlujo,
   irAPasoFlujo,
+  anotarReanudar,
+  estadoFlujoValido,
+  guardarBorrador,
+  leerBorradores,
+  quitarBorrador,
+  tomarReanudar,
   marcarPaso,
   posicionEnFlujo,
   retrocederFlujo,
@@ -65,6 +72,17 @@ export interface PropsEmbudoPasos {
   alGuardar: (a: Respuestas, inmediata: OpcionPaso | null) => Promise<ResultadoGuardado>;
   /** Cerrar sin guardar (✕, Escape, Atrás en el primer paso). */
   alSalir: () => void;
+  /**
+   * Borrador en sessionStorage (por persona): si la página se va a medias (bloqueo por
+   * inactividad, recarga), al volver a la misma ruta el embudo reabre en el mismo paso.
+   */
+  borrador?: { espacio: string; id: string; titulo: string; detalle: string };
+}
+
+const VERSION_BORRADOR_SALIDA = 1;
+interface BorradorSalida {
+  a: Respuestas;
+  flujo: EstadoFlujo;
 }
 
 const reducido = () =>
@@ -85,7 +103,9 @@ export function EmbudoPasos({
   debajoDelPrimero,
   alGuardar,
   alSalir,
+  borrador,
 }: PropsEmbudoPasos) {
+  const ruta = usePathname();
   const [a, setA] = useState<Respuestas>(inicial);
   const lista = useMemo(() => pasos(a), [pasos, a]);
   const def = useMemo<DefinicionFlujo<Respuestas>>(
@@ -115,6 +135,58 @@ export function EmbudoPasos({
     },
     [],
   );
+
+  // ── Borrador y reanudación tras una interrupción ──
+  const terminado = useRef(false);
+  useEffect(() => {
+    if (!borrador) return;
+    const id = tomarReanudar(ruta);
+    if (id !== borrador.id) return;
+    const b = leerBorradores<BorradorSalida>(borrador.espacio, VERSION_BORRADOR_SALIDA).find(
+      (x) => x.id === borrador.id,
+    );
+    if (!b || !estadoFlujoValido(b.datos.flujo)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
+    setA(b.datos.a);
+    setFlujo(b.datos.flujo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const hayAlgo = flujo.historial.length > 0 || Object.keys(a).some((k) => inicial[k] !== a[k]);
+  useEffect(() => {
+    if (!borrador || !hayAlgo || terminado.current) return;
+    const t = window.setTimeout(
+      () =>
+        guardarBorrador<BorradorSalida>(borrador.espacio, {
+          id: borrador.id,
+          version: VERSION_BORRADOR_SALIDA,
+          titulo: borrador.titulo,
+          detalle: borrador.detalle,
+          datos: { a, flujo },
+        }),
+      200,
+    );
+    return () => window.clearTimeout(t);
+  }, [borrador, hayAlgo, a, flujo]);
+  useEffect(() => {
+    if (!borrador || !hayAlgo) return;
+    const alIrse = () => {
+      if (terminado.current) return;
+      guardarBorrador<BorradorSalida>(borrador.espacio, {
+        id: borrador.id,
+        version: VERSION_BORRADOR_SALIDA,
+        titulo: borrador.titulo,
+        detalle: borrador.detalle,
+        datos: { a, flujo },
+      });
+      anotarReanudar(ruta, borrador.id);
+    };
+    window.addEventListener("pagehide", alIrse);
+    return () => window.removeEventListener("pagehide", alIrse);
+  }, [borrador, hayAlgo, a, flujo, ruta]);
+  const olvidarBorrador = () => {
+    terminado.current = true;
+    if (borrador) quitarBorrador(borrador.espacio, borrador.id);
+  };
 
   const paso = flujo.actual;
   const actual = lista.find((p) => p.id === paso) ?? null;
@@ -151,6 +223,7 @@ export function EmbudoPasos({
     try {
       const r = await alGuardar(respuestas, inmediata);
       if (!r.ok) setError({ codigo: r.codigo, texto: r.error });
+      else olvidarBorrador();
     } catch {
       setError({
         codigo: "red",
@@ -423,7 +496,10 @@ export function EmbudoPasos({
         }
       }}
       alCerrar={cerrar}
-      alCerrado={alSalir}
+      alCerrado={() => {
+        olvidarBorrador();
+        alSalir();
+      }}
       ocupado={enviando}
     >
       {contenido}
