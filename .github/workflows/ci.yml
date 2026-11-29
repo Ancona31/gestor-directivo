@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+    paths-ignore: ['docs/**', '**/*.md']
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run tipos
+      - run: npm run pruebas
+      - run: npm run build
+
+  # Barreras del repo: secretos, frontera PHEDS/IMSS, propiedad de migraciones y formato.
+  guardas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # el verificador de migraciones y el de formato comparan contra la base
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Secretos
+        run: npm run verificar:secretos
+      - name: Frontera (lista blanca de hosts, sin dominios IMSS/PHEDS)
+        run: npm run verificar:frontera
+      - name: Propiedad de migraciones
+        run: npm run verificar:migraciones
+        env:
+          # En un PR: la rama destino y la rama del PR. En un push: lo que había antes del push.
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          RAMA: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
+      - name: Formato (solo archivos que cambia el PR)
+        if: github.event_name == 'pull_request'
+        # Informativo hasta el formateo global: el código de F0 escrito antes de Prettier
+        # (src/lib/pdf, src/lib/dominio, worker/) aún no está formateado. Tras
+        # `node scripts/formato.mjs --todo --escribir` en develop, quita esta línea.
+        continue-on-error: true
+        run: npm run formato:verificar
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Instalar Chromium de Playwright
+        run: npx playwright install --with-deps chromium
+      # Supabase completo (Auth + PostgREST) con la misma CLI que staging; aplica las
+      # migraciones y escribe .env.local con las claves de desarrollo del stack local.
+      - name: Supabase local
+        run: npm run supabase:local
+      - name: Pruebas SQL contra Supabase real
+        run: npm run supabase:probar
+      - name: src/tipos/bd.ts al día
+        run: npm run tipos:bd:verificar
+      # Después de levantar Supabase: NEXT_PUBLIC_* se incrustan al compilar.
+      - run: npm run build
+      - run: npm run e2e
+      - name: Guardar reporte si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-playwright
+          path: playwright-report/
+          retention-days: 7
+
+  base-de-datos:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    # Las mismas que asumen scripts/bd-local.sh y supabase/tests/*.sh por defecto; explícitas
+    # para que un cambio en el servicio de arriba se note aquí.
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      BD_LOCAL: gestor_ci
+    steps:
+      - uses: actions/checkout@v4
+      # ubuntu-latest trae bash y el cliente de PostgreSQL; si una imagen futura no lo trae, se instala.
+      - name: Cliente psql
+        run: |
+          command -v psql >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+          psql --version
+          bash --version | head -1
+          pg_isready
+      - run: scripts/bd-local.sh todo
+      # El worker es un paquete aparte y sus pruebas necesitan la misma base (la recrean).
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            worker/package-lock.json
+      - run: npm ci --prefix worker
+      - run: npm run pruebas:worker

@@ -1,0 +1,22 @@
+# Revisión obligatoria por dueño (AUDITORIA §3.1). La última regla que coincide gana.
+# Mientras no existan equipos de GitHub por bloque, todo lo revisa el dueño del repo
+# (orquestador maestro). Cuando existan, cambia las rutas de cada bloque a su equipo.
+
+*                                   @Ancona31
+
+# Esquema, migraciones y pruebas de BD: solo el maestro (MODELO-DE-DATOS §10).
+/supabase/                          @Ancona31
+/src/tipos/bd.ts                    @Ancona31
+
+# Clave de servicio de Supabase: el único lugar que salta RLS (AUDITORIA §5.2).
+/src/lib/servidor/privilegiado/     @Ancona31
+
+# Barreras de calidad y CI: cambiarlas es cambiar las reglas del juego.
+/.github/                           @Ancona31
+/scripts/                           @Ancona31
+/eslint.config.mjs                  @Ancona31
+/playwright.config.ts               @Ancona31
+/package.json                       @Ancona31
+/package-lock.json                  @Ancona31
+/CLAUDE.md                          @Ancona31
+/AGENTS.md                          @Ancona31

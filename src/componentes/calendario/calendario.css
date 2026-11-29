@@ -1,0 +1,1076 @@
+/*
+ * Calendario y rejilla de quirófano (F0-17).
+ *
+ * Usa los tokens del sistema de diseño (src/app/globals.css) directamente;
+ * el tema claro/oscuro, el contraste alto y el movimiento reducido los
+ * resuelve el sistema. Aquí no hay valores de respaldo ni manejo de tema.
+ *
+ * VARIABLES LOCALES DERIVADAS (no existen como token; candidatas a subir al
+ * sistema si se aprueban):
+ *   --cal-ausencia / --cal-ausencia-suave   color de las ausencias (violeta)
+ *   --cal-servicio / --cal-servicio-suave   color de los eventos del servicio (verde azulado)
+ * Se derivan mezclando tokens existentes, así que cambian solas con el tema.
+ */
+
+.cal-raiz {
+  --cal-ausencia: color-mix(in oklab, var(--color-acento) 45%, var(--color-rojo-texto));
+  --cal-ausencia-suave: color-mix(in oklab, var(--color-acento-suave) 50%, var(--color-rojo-suave));
+  --cal-servicio: color-mix(in oklab, var(--color-acento) 40%, var(--color-verde-texto));
+  --cal-servicio-suave: color-mix(
+    in oklab,
+    var(--color-acento-suave) 50%,
+    var(--color-verde-suave)
+  );
+
+  /* Ancla de los textos solo-lector: sin esto escapan de los contenedores con
+     scroll y ensanchan la página. */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  color: var(--color-texto);
+  font-size: var(--text-nota);
+  line-height: var(--text-nota--line-height);
+}
+
+.cal-lienzo,
+.cal-pista,
+.cal-pagina,
+.cal-celda,
+.cal-ev-contenido {
+  position: relative;
+}
+
+/* ── Utilidades ────────────────────────────────────────────────────────── */
+
+.cal-solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.cal-icono {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
+.cal-raiz button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* Presión: respuesta inmediata al tocar (solo si se permite movimiento). */
+@media (prefers-reduced-motion: no-preference) {
+  .cal-segmento:active,
+  .cal-capa:active,
+  .cal-pestana:active,
+  .cal-hueco:active,
+  .cal-cx:active {
+    transform: scale(0.97);
+  }
+}
+
+/* ── Barra superior ────────────────────────────────────────────────────── */
+
+.cal-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.cal-navegacion {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.cal-titulo {
+  margin: 0 0 0 0.5rem;
+  font-size: var(--text-titulo);
+  font-weight: var(--text-titulo--font-weight);
+  letter-spacing: var(--text-titulo--letter-spacing);
+  line-height: var(--text-titulo--line-height);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-titulo::first-letter {
+  text-transform: uppercase;
+}
+
+.cal-titulo-rango {
+  display: block;
+  font-size: var(--text-mini);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--color-texto-secundario);
+}
+
+.cal-segmentado {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--color-superficie-presionada);
+}
+
+.cal-segmento {
+  min-height: calc(var(--spacing-toque) - 4px);
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-texto-secundario);
+  font-weight: 600;
+  transition:
+    transform var(--duracion-instante) var(--ease-salida),
+    background-color var(--duracion-rapida) var(--ease-salida),
+    color var(--duracion-rapida) var(--ease-salida);
+}
+
+.cal-segmento[aria-pressed="true"] {
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  box-shadow: var(--shadow-sutil);
+}
+
+/* ── Capas ─────────────────────────────────────────────────────────────── */
+
+.cal-capas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.cal-capa {
+  --cal-capa-color: var(--color-acento);
+  --cal-capa-suave: var(--color-acento-suave);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--spacing-toque);
+  padding: 0 0.875rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-texto-secundario);
+  font-weight: 600;
+  transition:
+    transform var(--duracion-instante) var(--ease-salida),
+    background-color var(--duracion-rapida) var(--ease-salida),
+    border-color var(--duracion-rapida) var(--ease-salida);
+}
+
+.cal-capa--ausencia {
+  --cal-capa-color: var(--cal-ausencia);
+  --cal-capa-suave: var(--cal-ausencia-suave);
+}
+
+.cal-capa--evento_servicio {
+  --cal-capa-color: var(--cal-servicio);
+  --cal-capa-suave: var(--cal-servicio-suave);
+}
+
+.cal-capa .cal-icono {
+  color: var(--color-texto-secundario);
+}
+
+.cal-capa[aria-pressed="true"] {
+  border-color: color-mix(in oklab, var(--cal-capa-color) 40%, transparent);
+  background: var(--cal-capa-suave);
+  color: var(--color-texto);
+}
+
+.cal-capa[aria-pressed="true"] .cal-icono {
+  color: var(--cal-capa-color);
+}
+
+.cal-capa[aria-pressed="false"] > span:not(.cal-capa-conteo) {
+  text-decoration: line-through;
+}
+
+.cal-capa-conteo {
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  color: var(--color-texto-secundario);
+}
+
+/* ── Lienzo de FullCalendar ────────────────────────────────────────────── */
+
+.cal-lienzo {
+  min-width: 0;
+  border-radius: var(--radius-lg);
+  background: var(--color-superficie);
+  box-shadow: var(--shadow-tarjeta);
+  overflow: hidden;
+}
+
+.cal-esqueleto {
+  height: 32rem;
+  background: var(--color-superficie-hundida);
+}
+
+.cal-raiz .fc {
+  --fc-border-color: var(--color-borde);
+  --fc-page-bg-color: var(--color-superficie);
+  --fc-neutral-bg-color: var(--color-superficie-hundida);
+  --fc-neutral-text-color: var(--color-texto-secundario);
+  --fc-today-bg-color: color-mix(in oklab, var(--color-acento-suave) 55%, transparent);
+  --fc-now-indicator-color: var(--color-rojo);
+  --fc-list-event-hover-bg-color: var(--color-superficie-hundida);
+  --fc-event-bg-color: transparent;
+  --fc-event-border-color: transparent;
+  --fc-event-text-color: var(--color-texto);
+  --fc-highlight-color: var(--color-acento-suave);
+  --fc-small-font-size: var(--text-mini);
+  font-size: var(--text-nota);
+}
+
+.cal-raiz .fc .fc-scrollgrid,
+.cal-raiz .fc .fc-list {
+  border: 0;
+}
+
+.cal-raiz .fc-theme-standard td:first-child,
+.cal-raiz .fc-theme-standard th:first-child {
+  border-left: 0;
+}
+
+.cal-raiz .fc .fc-col-header-cell-cushion,
+.cal-raiz .fc .fc-daygrid-day-number,
+.cal-raiz .fc .fc-list-day-text,
+.cal-raiz .fc .fc-list-day-side-text {
+  color: var(--color-texto);
+  text-decoration: none;
+}
+
+.cal-raiz .fc .fc-col-header-cell-cushion {
+  padding: 0.5rem 0.25rem;
+  font-size: var(--text-mini);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-texto-secundario);
+}
+
+.cal-raiz .fc .fc-day-today .fc-col-header-cell-cushion,
+.cal-raiz .fc .fc-day-today .fc-daygrid-day-number {
+  color: var(--color-acento);
+}
+
+.cal-raiz .fc .fc-timegrid-slot-label-cushion,
+.cal-raiz .fc .fc-timegrid-axis-cushion {
+  font-size: var(--text-mini);
+  color: var(--color-texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-raiz .fc .fc-timegrid-slot {
+  height: 1.75rem;
+}
+
+.cal-raiz .fc .fc-timegrid-slot-minor {
+  border-top-style: dotted;
+}
+
+.cal-raiz .fc .fc-daygrid-day-number {
+  font-variant-numeric: tabular-nums;
+  padding: 0.375rem 0.5rem;
+}
+
+.cal-raiz .fc .fc-day-other .fc-daygrid-day-top {
+  opacity: 0.5;
+}
+
+.cal-raiz .fc a.fc-daygrid-day-number:hover,
+.cal-raiz .fc a.fc-col-header-cell-cushion:hover {
+  text-decoration: underline;
+}
+
+.cal-raiz .fc .fc-list-day-cushion {
+  background: var(--color-superficie-hundida);
+  padding: 0.5rem 1rem;
+}
+
+.cal-raiz .fc .fc-list-day-text::first-letter {
+  text-transform: uppercase;
+}
+
+.cal-raiz .fc .fc-list-event td {
+  padding: 0.75rem 1rem;
+  vertical-align: top;
+}
+
+.cal-raiz .fc .fc-list-event-time {
+  color: var(--color-texto-secundario);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cal-raiz .fc .fc-list-empty {
+  background: var(--color-superficie);
+  color: var(--color-texto-secundario);
+}
+
+.cal-raiz .fc .fc-more-link {
+  color: var(--color-acento);
+  font-weight: 600;
+}
+
+.cal-raiz .fc .fc-popover {
+  background: var(--color-superficie-elevada);
+  border: 0;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-flotante);
+  overflow: hidden;
+}
+
+.cal-raiz .fc .fc-popover-header {
+  background: var(--color-superficie-hundida);
+  color: var(--color-texto);
+  font-weight: 600;
+}
+
+/* ── Eventos ───────────────────────────────────────────────────────────── */
+
+.cal-ev {
+  --cal-ev-color: var(--color-acento);
+  --cal-ev-suave: var(--color-acento-suave);
+}
+
+.cal-ev--ausencia {
+  --cal-ev-color: var(--cal-ausencia);
+  --cal-ev-suave: var(--cal-ausencia-suave);
+}
+
+.cal-ev--evento_servicio {
+  --cal-ev-color: var(--cal-servicio);
+  --cal-ev-suave: var(--cal-servicio-suave);
+}
+
+.cal-ev--falta_material {
+  --cal-ev-color: var(--color-rojo-texto);
+  --cal-ev-suave: var(--color-rojo-suave);
+}
+
+.cal-ev--sin_suplente {
+  --cal-ev-color: var(--color-amarillo-texto);
+  --cal-ev-suave: var(--color-amarillo-suave);
+}
+
+.cal-ev--suspendida {
+  --cal-ev-color: var(--color-texto-secundario);
+  --cal-ev-suave: var(--color-gris-suave);
+}
+
+.cal-raiz .fc .fc-event.cal-ev:not(.fc-list-event) {
+  border: 0;
+  border-left: 3px solid var(--cal-ev-color);
+  border-radius: 6px;
+  background: var(--cal-ev-suave);
+  color: var(--color-texto);
+  box-shadow: none;
+}
+
+.cal-raiz .fc .fc-event.cal-ev:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: -3px;
+}
+
+.cal-raiz .fc .fc-event.cal-ev:focus::after {
+  display: none;
+}
+
+.cal-raiz .fc .fc-event.cal-ev--ausencia:not(.fc-list-event) {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--cal-ev-suave) 0 6px,
+    color-mix(in oklab, var(--cal-ev-suave) 45%, var(--color-superficie)) 6px 12px
+  );
+}
+
+.cal-raiz .fc .fc-event.cal-ev--tentativo:not(.fc-list-event) {
+  border-left-style: dashed;
+}
+
+.cal-raiz .fc .fc-event.cal-ev--suspendida:not(.fc-list-event) {
+  color: var(--color-texto-secundario);
+}
+
+.cal-raiz .fc .fc-event.cal-ev--realizada:not(.fc-list-event) {
+  background: color-mix(in oklab, var(--cal-ev-suave) 50%, var(--color-superficie));
+}
+
+.cal-ev--suspendida .cal-ev-titulo {
+  text-decoration: line-through;
+}
+
+.cal-ev-contenido {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.125rem 0.25rem;
+  font-size: var(--text-mini);
+  line-height: 1.3;
+  overflow: hidden;
+}
+
+.cal-ev-icono {
+  margin-top: 0.1em;
+  color: var(--cal-ev-color);
+}
+
+.cal-ev-hora {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-texto-secundario);
+}
+
+.cal-ev-texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.cal-ev-titulo {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-ev-detalle {
+  color: var(--color-texto-secundario);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-ev-estado {
+  margin-top: 0.1em;
+  color: var(--cal-ev-color);
+}
+
+.cal-ev--lista .cal-ev-estado,
+.cal-ev--realizada .cal-ev-estado {
+  color: var(--color-verde-texto);
+}
+
+.cal-ev--con_suplente .cal-ev-estado,
+.cal-ev--tentativo .cal-ev-estado {
+  color: var(--color-texto-secundario);
+}
+
+.cal-ev-insignia {
+  flex: none;
+  margin-left: auto;
+}
+
+/* En la rejilla de horas: hora e ícono arriba; el nombre en su propia línea. */
+.cal-raiz .fc-timegrid-event .cal-ev-titulo {
+  white-space: normal;
+}
+
+.cal-raiz .fc-timegrid-event .cal-ev-contenido {
+  flex-wrap: wrap;
+  height: 100%;
+}
+
+.cal-raiz .fc-timegrid-event .cal-ev-texto {
+  order: 3;
+  flex-basis: 100%;
+}
+
+.cal-raiz .fc-timegrid-event .cal-ev-estado {
+  margin-left: auto;
+}
+
+/* Agenda: el punto de color sigue al tipo; el contenido es más amplio. */
+.cal-raiz .fc .fc-list-event-dot {
+  border-color: var(--cal-ev-color);
+}
+
+.cal-raiz .fc-list-event .cal-ev-contenido {
+  font-size: var(--text-nota);
+  line-height: var(--text-nota--line-height);
+  align-items: center;
+  padding: 0;
+  gap: 0.5rem;
+}
+
+.cal-raiz .fc-list-event .cal-ev-icono {
+  align-self: flex-start;
+  margin-top: 0.2em;
+}
+
+.cal-raiz .fc-list-event .cal-ev-titulo {
+  white-space: normal;
+}
+
+.cal-raiz .fc-list-event .cal-ev-detalle {
+  font-size: var(--text-mini);
+  overflow-wrap: anywhere;
+}
+
+.cal-raiz .fc .fc-list-event:focus-visible td {
+  background: var(--color-superficie-hundida);
+}
+
+/* Agenda en el teléfono: hora angosta, sin punto ni insignia (queda el ícono de estado). */
+.cal-raiz[data-movil] .fc .fc-list-event td {
+  padding: 0.625rem 0.5rem;
+}
+
+.cal-raiz[data-movil] .fc .fc-list-event-time {
+  width: 1%;
+  font-size: var(--text-mini);
+  white-space: normal;
+}
+
+.cal-raiz[data-movil] .fc .fc-list-event-graphic,
+.cal-raiz[data-movil] .fc-list-event .cal-ev-insignia {
+  display: none;
+}
+
+/* Mes en el teléfono: cada evento es solo su ícono de color. */
+.cal-raiz[data-movil] .fc-dayGridMonth-view .fc-daygrid-event-dot,
+.cal-raiz[data-movil] .fc-dayGridMonth-view .cal-ev-hora,
+.cal-raiz[data-movil] .fc-dayGridMonth-view .cal-ev-texto,
+.cal-raiz[data-movil] .fc-dayGridMonth-view .cal-ev-estado {
+  display: none;
+}
+
+.cal-raiz[data-movil] .fc-dayGridMonth-view .fc-daygrid-day-events {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 0 2px;
+}
+
+.cal-raiz[data-movil] .fc-dayGridMonth-view .fc-daygrid-event-harness {
+  margin: 0 !important;
+}
+
+.cal-raiz[data-movil] .fc-dayGridMonth-view .fc-daygrid-event {
+  margin: 0;
+  padding: 0;
+}
+
+.cal-raiz[data-movil] .fc .fc-daygrid-day-number {
+  padding: 0.25rem;
+}
+
+.cal-raiz[data-movil] .fc .fc-daygrid-day-top {
+  justify-content: center;
+}
+
+.cal-raiz[data-movil] .fc .fc-col-header-cell-cushion {
+  padding: 0.375rem 0;
+}
+
+/* Semana en el teléfono: siete columnas de ~38 px no admiten texto legible;
+   cada evento queda como bloque de color con su ícono y se lee al tocarlo
+   (o en la agenda, que es la vista por omisión del teléfono). */
+.cal-raiz[data-movil] .fc-timeGridWeek-view .cal-ev-hora,
+.cal-raiz[data-movil] .fc-timeGridWeek-view .cal-ev-texto,
+.cal-raiz[data-movil] .fc-timeGridWeek-view .cal-ev-estado {
+  display: none;
+}
+
+.cal-raiz[data-movil] .fc .fc-timegrid-event .cal-ev-contenido {
+  padding: 0.125rem;
+}
+
+/* ── Rejilla de quirófano ──────────────────────────────────────────────── */
+
+.cal-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  color: var(--color-texto-secundario);
+}
+
+.cal-resumen strong {
+  color: var(--color-texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-resumen--aviso strong {
+  color: var(--color-amarillo-texto);
+}
+
+.cal-resumen--ausente strong {
+  color: var(--cal-ausencia);
+}
+
+.cal-rejilla-tabla-marco {
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+  background: var(--color-superficie);
+  box-shadow: var(--shadow-tarjeta);
+}
+
+.cal-rejilla-tabla {
+  width: 100%;
+  min-width: 62rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.cal-rejilla-tabla th,
+.cal-rejilla-tabla td {
+  border-bottom: 1px solid var(--color-borde);
+  text-align: left;
+}
+
+.cal-rejilla-tabla tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.cal-rejilla-esquina {
+  width: 11.5rem;
+}
+
+.cal-rejilla-dia {
+  padding: 0.625rem 0.75rem;
+  border-left: 1px solid var(--color-borde);
+  font-weight: 600;
+}
+
+.cal-rejilla-dia-nombre {
+  font-size: var(--text-mini);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-texto-secundario);
+  margin-right: 0.375rem;
+}
+
+.cal-rejilla-dia-numero {
+  font-size: var(--text-subtitulo);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-rejilla-dia--hoy .cal-rejilla-dia-nombre,
+.cal-rejilla-dia--hoy .cal-rejilla-dia-numero {
+  color: var(--color-acento);
+}
+
+.cal-rejilla-quirofano {
+  width: 6rem;
+  padding: 0.75rem;
+  vertical-align: top;
+  font-weight: 600;
+  background: var(--color-superficie-hundida);
+}
+
+.cal-rejilla-turno {
+  padding: 0.75rem 0.5rem;
+  vertical-align: top;
+  font-weight: 600;
+  border-left: 1px solid var(--color-borde);
+}
+
+.cal-rejilla-turno-hora {
+  display: block;
+  font-weight: 400;
+  font-size: var(--text-mini);
+  color: var(--color-texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-pagina-turno-nombre .cal-rejilla-turno-hora {
+  display: inline;
+  margin-left: 0.25rem;
+}
+
+/* El cambio de quirófano lleva una línea más marcada que el cambio de turno. */
+.cal-rejilla-fila--primera:not(:first-child) > * {
+  border-top: 1px solid var(--color-borde-control);
+}
+
+.cal-rejilla-td {
+  padding: 0.5rem;
+  vertical-align: top;
+  border-left: 1px solid var(--color-borde);
+}
+
+.cal-rejilla-td--hoy {
+  background: color-mix(in oklab, var(--color-acento-suave) 45%, transparent);
+}
+
+.cal-celda {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-height: 100%;
+  border-radius: var(--radius-sm);
+}
+
+.cal-celda--ausente {
+  margin: -0.25rem;
+  padding: 0.25rem;
+  outline: 1.5px solid var(--color-amarillo-borde);
+  outline-offset: -1px;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--color-amarillo-suave) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+.cal-celda-cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.375rem;
+}
+
+.cal-celda-asignado {
+  font-size: var(--text-mini);
+  color: var(--color-texto-secundario);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-cupo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.cal-cupo-marcas {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.cal-cupo-marca {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-borde-control);
+}
+
+.cal-cupo-marca--llena {
+  border-color: var(--color-acento-solido);
+  background: var(--color-acento-solido);
+}
+
+.cal-cupo-marca--extra {
+  border-color: var(--color-amarillo);
+  background: var(--color-amarillo);
+}
+
+.cal-cupo--excedido .cal-cupo-marca--extra {
+  border-color: var(--color-rojo);
+  background: var(--color-rojo);
+}
+
+.cal-celda-ausente {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  margin: 0;
+  font-size: var(--text-mini);
+  line-height: var(--text-mini--line-height);
+  color: var(--color-amarillo-texto);
+}
+
+.cal-celda-ausente .cal-icono,
+.cal-celda-ausente svg {
+  margin-top: 0.1em;
+}
+
+.cal-celda-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+/* `Aviso` del sistema en una celda angosta (~190 px): su bloque de texto pide
+   12rem de base y se iba a otra línea, dejando el ícono solo. Aquí se compacta.
+   Sugerencia para el sistema: una variante `compacto` de Aviso. */
+.cal-celda-aviso {
+  flex-wrap: nowrap;
+  padding: 0.5rem 0.625rem;
+  gap: 0.5rem;
+}
+
+.cal-celda-aviso > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cal-celda-aviso > div {
+  flex-basis: 0;
+  font-size: var(--text-mini);
+  line-height: var(--text-mini--line-height);
+}
+
+.cal-celda-avisos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.cal-cx {
+  --cal-cx-color: var(--color-acento);
+  --cal-cx-suave: var(--color-acento-suave);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.125rem 0.5rem;
+  width: 100%;
+  min-height: var(--spacing-toque);
+  padding: 0.5rem 0.5rem 0.5rem 0.625rem;
+  border: 0;
+  border-left: 3px solid var(--cal-cx-color);
+  border-radius: var(--radius-sm);
+  background: var(--cal-cx-suave);
+  text-align: left;
+  line-height: 1.3;
+  transition:
+    transform var(--duracion-instante) var(--ease-salida),
+    filter var(--duracion-rapida) var(--ease-salida);
+}
+
+button.cal-cx:hover {
+  filter: brightness(0.97);
+}
+
+.cal-cx--falta_material {
+  --cal-cx-color: var(--color-rojo-texto);
+  --cal-cx-suave: var(--color-rojo-suave);
+}
+
+.cal-cx--no-cuenta {
+  --cal-cx-color: var(--color-gris);
+  --cal-cx-suave: var(--color-gris-suave);
+  color: var(--color-texto-secundario);
+}
+
+.cal-cx--no-cuenta .cal-cx-paciente {
+  text-decoration: line-through;
+}
+
+.cal-cx-hora {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-texto-secundario);
+}
+
+.cal-cx-texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cal-cx-paciente {
+  font-weight: 600;
+}
+
+.cal-cx-detalle {
+  color: var(--color-texto-secundario);
+  font-size: var(--text-mini);
+}
+
+.cal-cx-insignias {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.125rem;
+}
+
+.cal-hueco {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  width: 100%;
+  min-height: var(--spacing-toque);
+  border: 1.5px dashed var(--color-borde-control);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-texto-secundario);
+  font-weight: 600;
+  transition:
+    transform var(--duracion-instante) var(--ease-salida),
+    background-color var(--duracion-rapida) var(--ease-salida),
+    border-color var(--duracion-rapida) var(--ease-salida),
+    color var(--duracion-rapida) var(--ease-salida);
+}
+
+button.cal-hueco:hover {
+  border-color: var(--color-acento);
+  color: var(--color-acento);
+  background: var(--color-acento-suave);
+}
+
+/* Móvil: un día a la vez. */
+.cal-rejilla-movil {
+  display: none;
+}
+
+.cal-pestanas {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 0.25rem;
+}
+
+.cal-pestana {
+  flex: 1 0 3.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--spacing-toque-grande);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  transition:
+    transform var(--duracion-instante) var(--ease-salida),
+    background-color var(--duracion-rapida) var(--ease-salida),
+    color var(--duracion-rapida) var(--ease-salida);
+}
+
+.cal-pestana-nombre {
+  font-size: var(--text-mini);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-texto-secundario);
+}
+
+.cal-pestana-numero {
+  font-size: var(--text-subtitulo);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-pestana--hoy .cal-pestana-numero {
+  color: var(--color-acento);
+}
+
+.cal-pestana[aria-pressed="true"] {
+  background: var(--color-acento-solido);
+}
+
+.cal-pestana[aria-pressed="true"] .cal-pestana-nombre,
+.cal-pestana[aria-pressed="true"] .cal-pestana-numero {
+  color: var(--color-sobre-acento);
+}
+
+.cal-pista {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.cal-pista::-webkit-scrollbar,
+.cal-pestanas::-webkit-scrollbar {
+  display: none;
+}
+
+.cal-pagina {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 2px 2px 0.75rem;
+}
+
+.cal-pagina-titulo {
+  margin: 0.25rem 0 0;
+  font-size: var(--text-subtitulo);
+  font-weight: var(--text-subtitulo--font-weight);
+  letter-spacing: var(--text-subtitulo--letter-spacing);
+}
+
+.cal-pagina-quirofano {
+  border-radius: var(--radius-lg);
+  background: var(--color-superficie);
+  box-shadow: var(--shadow-tarjeta);
+  overflow: hidden;
+}
+
+.cal-pagina-quirofano-nombre {
+  margin: 0;
+  padding: 0.625rem 1rem;
+  font-size: var(--text-cuerpo);
+  font-weight: 600;
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.cal-pagina-turno {
+  padding: 0.75rem 1rem 1rem;
+}
+
+.cal-pagina-turno + .cal-pagina-turno {
+  border-top: 1px solid var(--color-borde);
+}
+
+.cal-pagina-turno-nombre {
+  margin: 0 0 0.5rem;
+  font-weight: 600;
+}
+
+.cal-pagina .cal-celda--ausente {
+  margin: 0 -0.25rem;
+}
+
+@media (max-width: 640px) {
+  .cal-titulo {
+    font-size: var(--text-subtitulo);
+    margin-left: 0.25rem;
+  }
+
+  .cal-barra {
+    gap: 0.5rem;
+  }
+
+  .cal-segmentado {
+    width: 100%;
+  }
+
+  .cal-segmento {
+    flex: 1;
+  }
+
+  .cal-rejilla-tabla-marco {
+    display: none;
+  }
+
+  .cal-rejilla-movil {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+}

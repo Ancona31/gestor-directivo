@@ -1,0 +1,170 @@
+# Desarrollo local
+
+Requisitos: Node 22 (`.nvmrc`), npm, `git`, y para la base de datos un Postgres 16 con `psql`
+(en CI se levanta como servicio).
+
+```bash
+npm ci
+npm run dev            # http://localhost:3000
+```
+
+## Antes de entregar
+
+| Comando | Qué hace |
+| --- | --- |
+| `npm run lint` | ESLint (Next + TypeScript + regla de `privilegiado/`; Prettier apaga las reglas de estilo). |
+| `npm run tipos` | `tsc --noEmit` estricto. |
+| `npm run pruebas` | Vitest: `src/**/*.test.ts` y las pruebas de los guiones en `scripts/pruebas/`. |
+| `npm run build` | Compilación de producción de Next. |
+| `npm run e2e` | Playwright contra la app compilada (corre `npm run build` antes). |
+| `npm run formato:verificar` | Prettier solo sobre lo que cambió tu rama. `npm run formato` lo aplica. |
+| `npm run verificar` | Los tres verificadores de abajo. |
+| `npm run bd:todo` | Base local: recrea, migra y corre `supabase/tests/*.sql` (si tocaste SQL). |
+| `npm run supabase:probar` | Las mismas pruebas SQL contra el Supabase local (ver abajo). |
+| `npm run tipos:bd:verificar` | Falla si `src/tipos/bd.ts` no coincide con las migraciones. |
+
+## Supabase local (Auth, PostgREST y base reales)
+
+`scripts/bd-local.sh` prueba las migraciones contra Postgres simple con un sustituto de `auth`.
+Para la app (sesiones anónimas, RPC, cookies) hace falta Supabase de verdad, en Docker:
+
+```bash
+npm run supabase:local     # levanta Postgres 17 + Auth + PostgREST, aplica migraciones y escribe .env.local
+npm run supabase:probar    # supabase/tests/ contra esa base
+npm run tipos:bd           # regenera src/tipos/bd.ts (esquemas public y app); súbelo con tu migración
+npm run dev                # la app ya lee .env.local
+npm run supabase:parar
+```
+
+- Usa la misma CLI que CI y staging (`supabase@3.4.0`, por `npx`). Configuración en
+  `supabase/config.toml`: sesiones anónimas encendidas, `app` expuesto en la API (ahí viven las
+  funciones del canje) y apagados Studio, Storage, Realtime, correo, funciones y analítica.
+- Puertos fijos: API `54321`, base `54322` (`postgres/postgres`). Dos escritores en la misma
+  máquina no pueden tenerlo levantado a la vez; usa `bd:todo` con `BD_LOCAL` para lo de SQL.
+- `supabase db reset` (`scripts/supabase-local.sh reiniciar`) recrea la base tras cambiar
+  migraciones. Las pruebas SQL terminan en `rollback`; las E2E dejan datos ficticios propios.
+- `.env.local` lleva las claves **de desarrollo** del stack local (las imprime
+  `supabase status`). Está ignorado por git; nunca lo subas, ni copies sus valores a
+  `.env.example`. Variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+  y `SUPABASE_SECRET_KEY` (esta solo la lee `src/lib/servidor/privilegiado/`).
+- Las E2E de acceso (`e2e/acceso.spec.ts`) necesitan este stack y una compilación hecha con
+  `.env.local` presente (`NEXT_PUBLIC_*` se incrustan al compilar). Sin él se saltan; en CI
+  son obligatorias. Solo corren contra `127.0.0.1`/`localhost`. Leen la bitácora con `psql`
+  (el esquema `auditoria` no está en la API) y una de ellas espera ~2 minutos a que el token
+  venza: en local `jwt_expiry = 120` (en la nube, 3600), para que un refresco de sesión roto
+  se note aquí. Cambiar `config.toml` pide `npm run supabase:parar` y `supabase:local`.
+- Contexto del dispositivo en la bitácora: `src/lib/datos/servidor.ts` (y el proxy y el canje)
+  reenvían a Supabase `x-dispositivo-navegador` (user-agent de la petición original) y
+  `x-dispositivo-ip` (la IP que fija Vercel en `x-forwarded-for`); la bitácora las marca como
+  `contexto_origen = 'cabeceras_app'`. Nunca se reenvían las `x-dispositivo-*` que traiga la
+  petición, y el cliente del navegador las quita. **Son declarativas:** el user-agent lo
+  escribe el navegador y cualquiera con la clave pública y una sesión puede llamar a la API
+  directo con esas cabeceras; fuera de Vercel también se falsifica `x-forwarded-for`. La IP
+  fiable es la que el servidor guardó al canjear (`sesiones_dispositivo.ip`).
+- En el contenedor de los escritores, si `docker info` falla, arranca el demonio con `dockerd`
+  en segundo plano. Las imágenes vienen de `public.ecr.aws`; si responde "Data limit
+  exceeded", la CLI reintenta (y cae a `ghcr.io`) sola.
+
+### Diferencias con Postgres simple que ya se notaron
+
+- `postgres` **no** es superusuario en Supabase (sí tiene `bypassrls`, que las funciones
+  `security definer` necesitan). Por eso una prueba que hace `set role` a un rol creado en una
+  migración debe concederse antes `grant <rol> to current_user with set true` dentro de su
+  transacción (PG 16+ solo da `ADMIN` al creador).
+- `pgcrypto` vive en el esquema `extensions`, no en `public`: las funciones que lo usan llevan
+  `extensions` en su `search_path` (ver `app.crear_enlace`).
+- Privilegios por defecto: toda tabla, secuencia o función nueva en `public` se concede a `anon`,
+  `authenticated` y `service_role`. Cada migración debe revocar de forma explícita; la guarda
+  `999_guardas_globales.sql` lo comprueba. `service_role` conserva `delete` y `truncate`.
+
+## Formato (Prettier)
+
+Configuración mínima en `.prettierrc.json` (ancho 100; lo demás, por defecto). `docs/` y
+`.claude/` quedan fuera (`.prettierignore`): la prosa se formatea a mano.
+
+`formato` y `formato:verificar` solo tocan los archivos que tu rama agregó o modificó respecto a
+`origin/develop` (o `BASE_REF`), más los cambios sin confirmar; así nadie reformatea el trabajo de
+otro escritor. Para el formateo global: `node scripts/formato.mjs --todo --escribir`, en un PR
+propio, cuando no haya ramas abiertas. Hasta entonces el paso de formato del CI es informativo
+(`continue-on-error`), porque el código de F0 escrito antes de Prettier (`src/lib/pdf`,
+`src/lib/dominio`, `worker/`) aún no está formateado.
+
+## Clave de servicio de Supabase
+
+Solo se importa `src/lib/servidor/privilegiado/` desde `src/lib/servidor/**` y `src/app/api/**`.
+Cualquier otro archivo que lo importe (alias, ruta relativa, `import()` o `require`) hace fallar
+`npm run lint`. Para permitir otra ruta de servidor, agrégala de forma explícita a
+`RUTAS_CON_ACCESO_PRIVILEGIADO` en `eslint.config.mjs` y justifícalo en el PR.
+
+## Pruebas E2E (Playwright)
+
+```bash
+npm run build && npm run e2e
+```
+
+- Levanta `next start` en `127.0.0.1:3100`; si el puerto está ocupado (otro escritor), usa
+  `E2E_PUERTO=3101 npm run e2e`. Nunca reutiliza un servidor ya levantado.
+- En el contenedor usa el Chromium preinstalado en `/opt/pw-browsers/chromium`: **no** corras
+  `playwright install`. Fuera de él: `npx playwright install chromium` una vez, o
+  `PW_CHROMIUM=/ruta/a/chrome`.
+- Trazas apagadas por defecto; para depurar: `E2E_TRAZAS=retain-on-failure npm run e2e` y
+  `npx playwright show-trace test-results/.../trace.zip`.
+
+## Verificadores (`scripts/`)
+
+```bash
+npm run verificar:migraciones   # numeración y propiedad de supabase/migrations/
+npm run verificar:frontera      # hosts de src/ y worker/ contra la lista blanca
+npm run verificar:secretos      # .env* versionados y cadenas con forma de clave
+```
+
+**Migraciones.** Nombres `NNNN_nombre_en_snake_case.sql`, número de 4 dígitos sin duplicados
+(los huecos solo se avisan). Una migración nueva debe numerarse después de la última ya
+fusionada en la base, porque `supabase db push` rechaza las que quedan antes. En las ramas de
+equipo (`feat/censo`, `feat/quirurgico`, `feat/administrativo`, `feat/indicadores` y sus
+sub-ramas `feat/censo-…` o `feat/censo/…`) solo se agregan migraciones con el prefijo del equipo
+tras el número (`0013_a_pendientes.sql`) y no se toca ninguna fusionada. La base se toma de
+`BASE_REF` (o `origin/develop`) y la rama de `RAMA` (o la actual):
+
+```bash
+BASE_REF=origin/develop RAMA=feat/censo npm run verificar:migraciones
+```
+
+**Frontera.** El código solo habla con Supabase, Telegram y Resend (más `localhost`, `www.w3.org`
+y dominios reservados de ejemplo). Cualquier otra URL o host entre comillas, y cualquier dominio
+del IMSS o de PHEDS, falla. No revisa `docs/`, archivos `*.test.*`/`*.spec.*` (citan hosts
+prohibidos a propósito) ni lockfiles; en comentarios solo busca dominios institucionales, y un
+host sin punto (`HOST`, `db`) cuenta como marcador de posición. Un host nuevo legítimo se agrega a
+`LISTA_BLANCA` en `scripts/verificar-frontera.mjs` con su justificación en el PR.
+
+**Secretos.** Revisa lo versionado y lo nuevo no ignorado. Falla con `.env*` (salvo
+`.env.example`), `sb_secret_…`, un JWT con rol `service_role`, `SUPABASE_SERVICE_ROLE_KEY=<valor>`,
+tokens de bot de Telegram, claves `re_…` de Resend y llaves privadas PEM. La palabra
+`service_role` en SQL no cuenta. Nunca imprime el valor encontrado.
+
+## Base de datos local
+
+```bash
+npm run bd:todo                     # recrea, migra y prueba
+BD_LOCAL=gestor_yo npm run bd:todo  # nombre propio para no chocar con otro escritor
+```
+
+Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:5432`,
+`postgres/postgres`). Detalle en `scripts/bd-local.sh`.
+
+## CI (GitHub Actions)
+
+`.github/workflows/ci.yml`, en cada PR y en push a `main`, `develop` y `foundation`:
+
+- **verificar**: lint, tipos, pruebas, build.
+- **guardas**: secretos, frontera, migraciones (contra la rama destino del PR) y formato de los
+  archivos cambiados (solo en PR).
+- **e2e**: instala Chromium, levanta Supabase local, corre las pruebas SQL contra él, comprueba
+  `src/tipos/bd.ts`, compila y corre Playwright; sube el reporte si falla.
+- **base-de-datos**: Postgres 16 de servicio y `scripts/bd-local.sh todo`.
+
+`.github/workflows/migraciones-staging.yml`: en push a `develop` que cambie
+`supabase/migrations/**`, enlaza el proyecto de staging con la CLI de Supabase y corre
+`supabase db push --remote --dry-run` y luego `supabase db push --remote`. Usa los secretos
+`SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF` y `SUPABASE_DB_PASSWORD`; nadie los guarda en su
+máquina.

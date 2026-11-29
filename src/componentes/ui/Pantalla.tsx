@@ -1,0 +1,135 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { clases } from "./clases";
+import { Icono } from "./Icono";
+import { EnlaceTransicion } from "./navegacion-transicion";
+
+export interface PropsPantalla {
+  /** Título grande; al desplazar se colapsa en la barra de navegación. */
+  titulo: string;
+  /** Línea secundaria bajo el título grande. */
+  subtitulo?: ReactNode;
+  /** Botón de volver (chevron + nombre de la pantalla anterior). */
+  volver?: { href: string; etiqueta: string };
+  /** Contenido a la izquierda de la barra en lugar de "volver" (p. ej. "Cancelar"). */
+  izquierda?: ReactNode;
+  /** Botones a la derecha de la barra (círculos de vidrio, Menu…). */
+  acciones?: ReactNode;
+  /** Va debajo del título grande y se queda con él (p. ej. BarraBusqueda). */
+  encabezado?: ReactNode;
+  /** lectura: columna de ~720 px · amplio: hasta ~1200 px (tablas). */
+  ancho?: "lectura" | "amplio";
+  children: ReactNode;
+}
+
+const anchos = { lectura: "max-w-3xl", amplio: "max-w-6xl" } as const;
+
+/**
+ * Pantalla de iOS con título grande que se colapsa al desplazar dentro de la
+ * barra de navegación. La barra es transparente arriba y, al pasar contenido
+ * por debajo, aparece el borde de desplazamiento (desenfoque que se desvanece).
+ */
+export function Pantalla({
+  titulo,
+  subtitulo,
+  volver,
+  izquierda,
+  acciones,
+  encabezado,
+  ancho = "lectura",
+  children,
+}: PropsPantalla) {
+  const tituloRef = useRef<HTMLHeadingElement>(null);
+  const [colapsado, setColapsado] = useState(false);
+
+  useEffect(() => {
+    const h1 = tituloRef.current;
+    if (!h1 || typeof IntersectionObserver === "undefined") return;
+    const observador = new IntersectionObserver(
+      ([e]) => setColapsado(!e.isIntersecting && e.boundingClientRect.top < 80),
+      { rootMargin: "-60px 0px 0px 0px", threshold: 0 },
+    );
+    observador.observe(h1);
+    return () => observador.disconnect();
+  }, []);
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <header className="sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
+        <div
+          aria-hidden="true"
+          className={clases(
+            "borde-desplazamiento borde-barra pointer-events-none absolute inset-x-0 top-0 -bottom-5 transition-opacity duration-(--duracion-media)",
+            colapsado ? "opacity-100" : "opacity-0",
+          )}
+        />
+        <div
+          className={clases(
+            "relative mx-auto grid h-[3.25rem] grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 sm:px-6",
+            anchos[ancho],
+          )}
+        >
+          <div className="flex min-w-0 justify-start">
+            {volver ? (
+              <EnlaceTransicion
+                href={volver.href}
+                transicion="volver"
+                className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 max-w-full items-center gap-0.5 rounded-full pr-3.5 pl-2 text-cuerpo text-acento after:absolute after:-inset-1 after:content-['']"
+              >
+                <Icono nombre="chevron-derecha" tamano={20} grosor={2.6} className="rotate-180" />
+                <span className="truncate">{volver.etiqueta}</span>
+              </EnlaceTransicion>
+            ) : (
+              izquierda
+            )}
+          </div>
+          <p
+            aria-hidden="true"
+            className={clases(
+              "titulo-barra truncate text-encabezado text-texto transition-[opacity,transform] duration-(--duracion-media) ease-resorte",
+              colapsado ? "opacity-100" : "translate-y-1 opacity-0",
+            )}
+          >
+            {titulo}
+          </p>
+          <div className="flex items-center justify-end gap-2">{acciones}</div>
+        </div>
+      </header>
+      <div className={clases("mx-auto flex w-full flex-1 flex-col px-4 sm:px-6", anchos[ancho])}>
+        <div className="pb-4">
+          <h1 ref={tituloRef} className="titulo-grande-colapsable text-titulo-grande text-texto">
+            {titulo}
+          </h1>
+          {subtitulo ? (
+            <p className="mt-0.5 text-subencabezado text-texto-secundario">{subtitulo}</p>
+          ) : null}
+        </div>
+        {encabezado ? <div className="pb-4">{encabezado}</div> : null}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Botón redondo de vidrio para la barra de navegación (ícono + etiqueta accesible). */
+export function BotonBarra({
+  icono,
+  etiqueta,
+  onClick,
+}: {
+  icono: Parameters<typeof Icono>[0]["nombre"];
+  etiqueta: string;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={etiqueta}
+      onClick={onClick}
+      className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex size-9 items-center justify-center rounded-full text-acento after:absolute after:-inset-1 after:content-['']"
+    >
+      <Icono nombre={icono} tamano={19} grosor={2.2} />
+    </button>
+  );
+}

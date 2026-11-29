@@ -1,0 +1,289 @@
+import type { MembreteCenso } from "../membrete-censo";
+import type { TintaImpresion } from "../paleta";
+
+/**
+ * Contrato de datos del censo impreso. Pensado para que lo llene una vista SQL
+ * (una fila por estancia activa + contadores + cirugías del día previo) sin
+ * lógica en la plantilla más allá de pintar: los cálculos clínicos (días de
+ * estancia, estado deducido, médico tratante) llegan ya resueltos.
+ *
+ * Convenciones:
+ * - Fechas de calendario: texto AAAA-MM-DD en hora de Mérida.
+ * - `null` = sin dato (se imprime vacío o "—"); nunca se inventa un valor.
+ * - Textos libres ya recortados; la plantilla no los trunca.
+ */
+
+/**
+ * Estado de la estancia (enum `estado_estancia` de 0013_nucleo_clinico.sql
+ * más `prealta`, decidida el 28-nov-2026 y aún no migrada).
+ */
+export type EstadoCenso =
+  | "recien_ingresado"
+  | "listo_para_programar"
+  | "programado"
+  | "en_evolucion"
+  | "prealta"
+  | "listo_para_alta"
+  | "alta_demorada";
+
+/** Un valor de laboratorio con la fecha de la toma. */
+export interface MedicionLab {
+  valor: number;
+  /** AAAA-MM-DD de la toma. */
+  fecha: string;
+}
+
+/** Últimos laboratorios de referencia. Cada uno `null` si no hay dato. */
+export interface LaboratoriosCenso {
+  /** Hemoglobina, g/dL. Rojo si < 10. */
+  hb: MedicionLab | null;
+  /** Tiempo de protrombina, segundos. Rojo si > 15. */
+  tp: MedicionLab | null;
+  /** Plaquetas por µL (p. ej. 142000). Rojo si < 150,000. */
+  plaquetas: MedicionLab | null;
+  /** Glucosa sérica, mg/dL. Rojo si > 200. */
+  glucosa: MedicionLab | null;
+  /** TSH, mUI/L. Solo si el paciente tiene enfermedad tiroidea; sin corte aún. */
+  tsh: MedicionLab | null;
+}
+
+export type ResultadoValoracion = "pendiente" | "apto" | "no_apto" | "condicionada" | "no_requiere";
+
+/** Valoración preoperatoria (VPO, medicina interna) o preanestésica (VPA). */
+export interface ValoracionCenso {
+  resultado: ResultadoValoracion;
+  /** AAAA-MM-DD en que se emitió; null si está pendiente. */
+  fecha: string | null;
+  /** Clase de riesgo tal como la escribe quien valora ("Goldman II", "ASA III"…). */
+  riesgo: string | null;
+}
+
+/** Vía de ingreso al censo (especificación §2). El reingreso no es una vía. */
+export type ViaIngreso = "posquirurgico" | "urgencias" | "otro_servicio" | "consulta_externa";
+
+/** Estudios de imagen de la lesión (especificación §3, paso 9). */
+export type EstudioImagen = "radiografia" | "tac" | "rm";
+
+export type TipoSangre = "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-";
+
+export interface PacienteCenso {
+  /** Id de la estancia: clave estable de la fila. */
+  id: string;
+  /** Cama asignada; null = en espera de asignación (se imprime con su indicador). */
+  cama: string | null;
+  /**
+   * NSS: 10 dígitos (la forma canónica que guarda la base) o 11 con el verificador
+   * (especificación §3); se imprime tal cual. Para imprimir siempre los 11, la capa de datos
+   * pasa `nssCompleto(nss)` (src/lib/dominio/nss.ts). null si el ingreso es provisional.
+   */
+  nss: string | null;
+  /** Agregado médico, columna propia: "1M1990OR" (dígito 1–6, M/F, año, OR/ES/PE). */
+  agregado: string | null;
+  nombre: string;
+  /** Edad en años cumplidos a la fecha de la bitácora. */
+  edad: number | null;
+  /** Género: 'M' masculino, 'F' femenino. */
+  sexo: "M" | "F" | null;
+  /** Vía por la que entró al censo; null si no se capturó. */
+  viaIngreso: ViaIngreso | null;
+  /**
+   * Servicio que tiene hospitalizado al paciente cuando no es este (vía "de
+   * otro servicio"): "Medicina interna", "Cirugía general"… null si es propio.
+   */
+  otroServicio: string | null;
+  tipoSangre: TipoSangre | null;
+  /** Estudios de imagen de la lesión que ya tiene. */
+  estudiosImagen: EstudioImagen[];
+  /** AAAA-MM-DD del ingreso a piso. */
+  ingreso: string;
+  /** Días naturales de estancia a la fecha de la bitácora (ya calculados). */
+  diasEstancia: number;
+  diagnostico: {
+    texto: string;
+    cie10: string | null;
+    /** Comorbilidades en texto breve ("DM2", "HAS"…). */
+    comorbilidades: string[];
+  };
+  /** Nombre corto del médico tratante asignado por el rol ("Dr. Prueba Uno"). */
+  medicoTratante: string | null;
+  estado: EstadoCenso;
+  /** Motivo del estado cuando aplica (en evolución, alta demorada). */
+  estadoMotivo: string | null;
+  /** AAAA-MM-DD de la cirugía si está programado. */
+  fechaCirugia: string | null;
+  /** Bandera "grave": el paciente sale en la sección de graves. */
+  grave: boolean;
+  graveMotivo: string | null;
+  alergias: string[];
+  /** Afirmación explícita "sin alergias conocidas" (distinta de "sin dato"). */
+  sinAlergiasConocidas: boolean;
+  /** Anticoagulado: null si no; texto con el fármaco/detalle si sí ("" si sin detalle). */
+  anticoagulante: string | null;
+  /** Pendientes abiertos en orden de prioridad. */
+  pendientes: string[];
+  laboratorios: LaboratoriosCenso;
+  /** null = aún no se registra nada de esa valoración. */
+  vpo: ValoracionCenso | null;
+  vpa: ValoracionCenso | null;
+  /** Envío a tercer nivel en curso; null si no aplica. */
+  tercerNivel: { fecha: string | null; folio: string | null } | null;
+}
+
+/** Salida del operado (decisión del 28-nov-2026). */
+export type SalidaOperado = "alta" | "prealta" | "en_evolucion";
+
+export interface CirugiaDiaPrevio {
+  id: string;
+  cama: string | null;
+  paciente: string;
+  planeada: string;
+  /** true: se realizó la planeada. false: ver `realizada`. */
+  fueLaPlaneada: boolean;
+  /** Cirugía realizada cuando no fue la planeada. */
+  realizada: string | null;
+  /** Nombre corto de quien operó. */
+  cirujano: string;
+  /** Sangrado transquirúrgico en ml. > 100 sugiere Hb posquirúrgica. */
+  sangradoMl: number | null;
+  /** Complicaciones registradas; vacío = sin complicaciones. */
+  complicaciones: string[];
+  /** Material usado, en texto breve por pieza. */
+  material: string[];
+  salida: SalidaOperado;
+  /** Motivo cuando la salida es "en evolución". */
+  salidaMotivo: string | null;
+}
+
+export interface ContadoresCenso {
+  /** Pacientes a cargo del servicio al corte (incluye los que están en cama de otro servicio). */
+  hospitalizados: number;
+  /**
+   * De ellos, a cargo del servicio pero en cama de OTRO servicio (vía "de otro
+   * servicio"): se cuentan aparte y no suman a la ocupación. Equivale a
+   * `en_cama_ajena` de app.ocupacion_servicio (0016_ajustes_censo.sql).
+   */
+  enCamaAjena: number;
+  ingresos: number;
+  egresos: number;
+  /** Listos para alta (incluye demorados) que siguen en piso. */
+  pendientesDeEgresar: number;
+  /** Pacientes con más de 7 días de estancia. */
+  estanciaProlongada: number;
+  /** Cirugías realizadas en la bitácora previa. */
+  cirugiasRealizadas: number;
+  /**
+   * Camas censables del servicio (las captura el jefe); null si no está
+   * configurado. Ocupación = (hospitalizados − enCamaAjena) ÷ camas.
+   */
+  camas: number | null;
+}
+
+export interface DatosCenso {
+  /** Membrete institucional editable (logos, títulos y datos rotulados). */
+  membrete: MembreteCenso;
+  /** Día X de la bitácora: corre de las 07:00 de X a las 06:59 de X+1 (Mérida). */
+  fechaBitacora: string;
+  contadores: ContadoresCenso;
+  /** Todos los pacientes en piso; los graves se separan solos. Orden = orden impreso. */
+  pacientes: PacienteCenso[];
+  /** Cirugías realizadas el día previo a la bitácora. */
+  cirugiasDiaPrevio: CirugiaDiaPrevio[];
+  /** Leyenda en cada página ("DATOS DE PRUEBA"…). */
+  leyenda?: string | null;
+  /** Instante de generación; por omisión, ahora. */
+  generadoEn?: Date;
+}
+
+/** Columnas del censo que se pueden mostrar, ocultar y reordenar. */
+export type ColumnaCenso =
+  | "numero"
+  | "cama"
+  | "nss"
+  | "agregado"
+  | "nombre"
+  | "edad"
+  | "genero"
+  | "edadGenero"
+  | "ingreso"
+  | "diasEstancia"
+  | "diagnostico"
+  | "medico"
+  | "estado"
+  | "laboratorios"
+  | "pendientes"
+  | "valoraciones"
+  | "viaIngreso"
+  | "tipoSangre"
+  | "estudiosImagen"
+  | "tercerNivel";
+
+/** Todas las columnas disponibles, en su orden natural. */
+export const COLUMNAS_CENSO: readonly ColumnaCenso[] = [
+  "numero",
+  "cama",
+  "nss",
+  "agregado",
+  "nombre",
+  "edad",
+  "genero",
+  "edadGenero",
+  "ingreso",
+  "diasEstancia",
+  "viaIngreso",
+  "diagnostico",
+  "medico",
+  "estado",
+  "laboratorios",
+  "pendientes",
+  "valoraciones",
+  "tipoSangre",
+  "estudiosImagen",
+  "tercerNivel",
+];
+
+/**
+ * Columnas de fábrica, en el orden de la especificación §11: un dato por
+ * columna (como la bitácora de referencia), días de estancia aparte del
+ * ingreso. Apagadas por defecto: vía de ingreso, tipo de sangre, estudios de
+ * imagen y tercer nivel (el envío a tercer nivel sale dentro de "Estado"; la
+ * ubicación —en piso, en cama de otro servicio, en espera de cama— agrupa las filas).
+ */
+export const COLUMNAS_CENSO_FABRICA: readonly ColumnaCenso[] = [
+  "numero",
+  "cama",
+  "nss",
+  "agregado",
+  "nombre",
+  "edad",
+  "genero",
+  "ingreso",
+  "diasEstancia",
+  "diagnostico",
+  "medico",
+  "estado",
+  "laboratorios",
+  "pendientes",
+  "valoraciones",
+];
+
+/** Igual a las de fábrica; se conserva el nombre por compatibilidad. */
+export const COLUMNAS_CENSO_COMPACTA: readonly ColumnaCenso[] = COLUMNAS_CENSO_FABRICA;
+
+export type DensidadCenso = "compacta" | "comoda";
+
+export interface OpcionesCenso {
+  /**
+   * "compacta" (de fábrica): letra pequeña uniforme, 24+ pacientes por hoja
+   * carta, como la bitácora impresa al 50 %. "comoda": letra mayor, más hojas.
+   */
+  densidad?: DensidadCenso;
+  /**
+   * "color" (de fábrica: también se envía como archivo) o "monocromo". El color
+   * siempre tiene significado y degrada a grises; negritas y flechas lo refuerzan.
+   */
+  tinta?: TintaImpresion;
+  /** Columnas visibles en su orden. Por omisión, las de fábrica de la densidad. */
+  columnas?: readonly ColumnaCenso[];
+  /** Por omisión, carta. Oficio da más ancho para texto largo. */
+  tamano?: "carta" | "oficio";
+}

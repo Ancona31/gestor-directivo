@@ -1,0 +1,1335 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "app": {
+          Tables: {
+            [_ in never]: never
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "agregado_anio":
+{ Args: { "t": string }; Returns: number
+                           },
+"agregado_sexo":
+{ Args: { "t": string }; Returns: Database["public"]['Enums']["sexo_paciente"]
+                           },
+"agregado_valido":
+{ Args: { "t": string }; Returns: boolean
+                           },
+"ambito":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"asignar_medico_rol":
+{ Args: { "fecha": string,"servicio": string }; Returns: string
+                           },
+"avanzar_prealtas":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"buscar_diagnosticos":
+{ Args: { "limite"?: number,"texto": string }; Returns: {
+              "cie10": string,"descripcion": string,"region_anatomica": Database["public"]['Enums']["region_anatomica"],"relevancia": number
+            }[]
+                           },
+"buscar_procedimientos":
+{ Args: { "limite"?: number,"servicio": string,"texto": string }; Returns: {
+              "cie9mc": string,"complejidad": Database["public"]['Enums']["complejidad_procedimiento"],"duracion_estimada_min": number,"id": string,"nombre": string,"region_anatomica": Database["public"]['Enums']["region_anatomica"],"relevancia": number
+            }[]
+                           },
+"cambios_del_servicio":
+{ Args: { "desde"?: string,"hasta"?: string,"limite"?: number }; Returns: {
+              "ambito": string,"antes": Json,"campos": (string)[],"despues": Json,"id": number,"ip": unknown,"navegador": string,"ocurrido_en": string,"operacion": string,"personal_declarado_id": string,"personal_nombre": string,"registro_id": string,"sesion_id": string,"tabla": string
+            }[]
+                           },
+"canjear_enlace":
+{ Args: { "ip": unknown,"navegador": string,"token": string,"usuario": string }; Returns: Database["public"]['Tables']["sesiones_dispositivo"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "sesiones_dispositivo"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"cie10_empieza_con":
+{ Args: { "codigo": string,"prefijo": string }; Returns: boolean
+                           },
+"crear_enlace":
+{ Args: { "ambito": Database["public"]['Enums']["ambito_acceso"],"servicio": string }; Returns: string
+                           },
+"curp_fecha_nacimiento":
+{ Args: { "t": string }; Returns: string
+                           },
+"curp_valida":
+{ Args: { "t": string }; Returns: boolean
+                           },
+"declarar_personal":
+{ Args: { "personal": string }; Returns: undefined
+                           },
+"dias_estancia":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: number
+                           } |
+{ Args: { "estancia": string }; Returns: number
+                           },
+"dias_estancia_esperados":
+{ Args: { "cie10": string,"servicio": string }; Returns: number
+                           },
+"digito_verificador_curp":
+{ Args: { "diecisiete": string }; Returns: number
+                           },
+"digito_verificador_nss":
+{ Args: { "diez": string }; Returns: number
+                           },
+"es_jefe":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"espera_reintento":
+{ Args: { "intentos": number }; Returns: string
+                           },
+"exigir_captura":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"expandir_termino":
+{ Args: { "p": string }; Returns: string
+                           },
+"fecha_bitacora":
+{ Args: { "instante": string }; Returns: string
+                           },
+"fecha_merida":
+{ Args: { "instante": string }; Returns: string
+                           },
+"fn_deshacer_egreso":
+{ Args: { "p_estancia": string,"p_motivo"?: string }; Returns: Database["public"]['Tables']["estancias"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "estancias"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"fn_egresar":
+{ Args: { "p_estancia": string,"p_tipo": Database["public"]['Enums']["tipo_egreso"] }; Returns: Database["public"]['Tables']["estancias"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "estancias"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"fn_encolar_mensaje":
+{ Args: { "p_canal": Database["public"]['Enums']["canal_mensaje"],"p_clave_idempotencia": string,"p_correo_destino"?: string,"p_destinatario_id": string,"p_destinatario_tipo": Database["public"]['Enums']["destinatario_mensaje"],"p_enviar_desde"?: string,"p_notificacion_id"?: string,"p_plantilla": string,"p_servicio_id": string,"p_variables": Json }; Returns: string
+                           },
+"fn_ingresar_paciente":
+{ Args: { "p_agregado"?: string,"p_alergias"?: (string)[],"p_anticoagulante"?: boolean,"p_anticoagulante_detalle"?: string,"p_cama"?: string,"p_clave_idempotencia": string,"p_comorbilidad_otra"?: string,"p_comorbilidades"?: (string)[],"p_curp"?: string,"p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_edad_al_ingreso"?: number,"p_envio_tercer_nivel"?: boolean,"p_envio_tercer_nivel_en"?: string,"p_envio_tercer_nivel_folio"?: string,"p_estudios_imagen"?: (string)[],"p_fecha_nacimiento"?: string,"p_grave"?: boolean,"p_grave_motivo"?: string,"p_ingreso_en"?: string,"p_medico_tratante_id"?: string,"p_nombre_completo": string,"p_nss"?: string,"p_sexo"?: Database["public"]['Enums']["sexo_paciente"],"p_sin_afiliacion"?: boolean,"p_sin_alergias_conocidas"?: boolean,"p_telefono"?: string,"p_tipo_sangre"?: string,"p_via_ingreso": Database["public"]['Enums']["via_ingreso"],"p_via_ingreso_detalle"?: string }; Returns: Json
+                           },
+"fn_notificar":
+{ Args: { "p_clave_dedupe": string,"p_cuerpo"?: string,"p_destinatario_id"?: string,"p_recurso_id"?: string,"p_recurso_tipo"?: string,"p_servicio_id": string,"p_severidad": Database["public"]['Enums']["severidad_notificacion"],"p_tipo": string,"p_titulo": string }; Returns: string
+                           },
+"fn_reasignar_medico_tratante":
+{ Args: { "p_estancia": string,"p_medico": string }; Returns: Database["public"]['Tables']["estancias"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "estancias"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"generar_codigo_telegram_jefe":
+{ Args: { "personal": string }; Returns: string
+                           },
+"generar_codigo_vinculo_telegram":
+{ Args: { "p_personal_id": string }; Returns: string
+                           },
+"historial_de":
+{ Args: { "registro_id": string,"tabla": string }; Returns: {
+              "ambito": string,"antes": Json,"campos": (string)[],"despues": Json,"id": number,"ip": unknown,"navegador": string,"ocurrido_en": string,"operacion": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
+            }[]
+                           },
+"jefe":
+{ Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "personal"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"lecturas_del_servicio":
+{ Args: { "desde"?: string,"hasta"?: string,"limite"?: number }; Returns: {
+              "accion": "ver"|"exportar"|"reimprimir","ambito": string,"id": number,"ip": unknown,"navegador": string,"objeto_id": string,"objeto_tipo": string,"ocurrido_en": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
+            }[]
+                           },
+"marcar_enviado":
+{ Args: { "p_id": string,"p_toma_id"?: string }; Returns: boolean
+                           },
+"marcar_fallido":
+{ Args: { "p_definitivo"?: boolean,"p_error": string,"p_id": string,"p_toma_id"?: string }; Returns: Database["public"]['Enums']["estado_mensaje"]
+                           },
+"medico_tratante_valido":
+{ Args: { "medico": string,"servicio": string }; Returns: boolean
+                           },
+"mensajes_max_intentos":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"meta_tiempo_para":
+{ Args: { "cie10": string,"servicio": string }; Returns: Database["public"]['Tables']["metas_tiempo"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "metas_tiempo"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"nombre_busqueda":
+{ Args: { "t": string }; Returns: string
+                           },
+"normalizar_agregado":
+{ Args: { "t": string }; Returns: string
+                           },
+"normalizar_busqueda":
+{ Args: { "t": string }; Returns: string
+                           },
+"normalizar_cie10":
+{ Args: { "t": string }; Returns: string
+                           },
+"normalizar_curp":
+{ Args: { "t": string }; Returns: string
+                           },
+"normalizar_nss":
+{ Args: { "t": string }; Returns: string
+                           },
+"nss_canonico":
+{ Args: { "t": string }; Returns: string
+                           },
+"nss_completo":
+{ Args: { "nss": string }; Returns: string
+                           },
+"nss_valido":
+{ Args: { "t": string }; Returns: boolean
+                           },
+"ocupacion_servicio":
+{ Args: { "servicio": string }; Returns: {
+              "camas_censables": number,"en_cama_ajena": number,"estancias_activas": number,"porcentaje": number
+            }[]
+                           },
+"personal_ausente":
+{ Args: { "fecha": string,"personal": string }; Returns: boolean
+                           },
+"personal_declarado":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"personal_telegram":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "personal_id": string,"telegram_usuario": string
+            }[]
+                           },
+"plantillas_mensaje":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "asunto": string,"canales": (Database["public"]['Enums']["canal_mensaje"])[],"clave": string,"texto": string,"variables": Json
+            }[]
+                           },
+"prefijos_cie10_validos":
+{ Args: { "p": (string)[] }; Returns: boolean
+                           },
+"registrar_entrante_telegram":
+{ Args: { "p_chat_id": number,"p_comando": string,"p_resultado": string }; Returns: undefined
+                           },
+"registrar_intento":
+{ Args: { "clave": string,"maximo": number,"ventana": string }; Returns: boolean
+                           },
+"registrar_lectura":
+{ Args: { "accion": string,"objeto_id": string,"objeto_tipo": string }; Returns: undefined
+                           },
+"renderizar_mensaje":
+{ Args: { "p_plantilla": string,"p_variables": Json }; Returns: {
+              "asunto": string,"texto": string
+            }[]
+                           },
+"revocar_sesion":
+{ Args: { "sesion": string }; Returns: undefined
+                           },
+"sembrar_catalogos_servicio":
+{ Args: { "servicio": string }; Returns: Json
+                           },
+"servicio_id":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"sesion":
+{ Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["sesiones_dispositivo"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "sesiones_dispositivo"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"sin_acentos":
+{ Args: { "t": string }; Returns: string
+                           },
+"texto_de_busqueda":
+{ Args: { "base": string,"sinonimos": (string)[] }; Returns: string
+                           },
+"tomar_mensajes":
+{ Args: { "p_lote": number }; Returns: {
+              "asunto": string,"canal": Database["public"]['Enums']["canal_mensaje"],"destino": string,"id": string,"intentos": number,"texto": string,"toma_id": string
+            }[]
+                           },
+"tsquery_prefijos":
+{ Args: { "q": string }; Returns: unknown
+                           },
+"umbrales_de_fabrica":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"umbrales_validos":
+{ Args: { "u": Json }; Returns: boolean
+                           },
+"unidad_id":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"valor_variable_valido":
+{ Args: { "tipo": string,"valor": Json }; Returns: boolean
+                           },
+"vincular_telegram_personal":
+{ Args: { "p_chat_id": number,"p_codigo": string }; Returns: string
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        },"public": {
+          Tables: {
+            "ausentismos": {
+                  Row: {
+                    "actualizado_en": string,"anulado_en": string | null,"creado_en": string,"desde": string,"hasta": string,"id": string,"nota": string | null,"personal_id": string,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_ausentismo"],"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"creado_en"?: string,"desde": string,"hasta": string,"id"?: string,"nota"?: string | null,"personal_id": string,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_ausentismo"],"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"creado_en"?: string,"desde"?: string,"hasta"?: string,"id"?: string,"nota"?: string | null,"personal_id"?: string,"servicio_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_ausentismo"],"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ausentismos_personal_id_servicio_id_fkey"
+      columns: ["personal_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "ausentismos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ausentismos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "ausentismos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"cat_diagnosticos": {
+                  Row: {
+                    "actualizado_en": string,"busqueda": unknown,"busqueda_texto": string | null,"cie10": string,"creado_en": string,"descripcion": string,"region_anatomica": Database["public"]['Enums']["region_anatomica"] | null,"sinonimos": (string)[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"busqueda"?: never,"busqueda_texto"?: never,"cie10": string,"creado_en"?: string,"descripcion": string,"region_anatomica"?: Database["public"]['Enums']["region_anatomica"] | null,"sinonimos"?: (string)[]
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"busqueda"?: never,"busqueda_texto"?: never,"cie10"?: string,"creado_en"?: string,"descripcion"?: string,"region_anatomica"?: Database["public"]['Enums']["region_anatomica"] | null,"sinonimos"?: (string)[]
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"cat_procedimientos": {
+                  Row: {
+                    "activo": boolean,"actualizado_en": string,"busqueda": unknown,"busqueda_texto": string | null,"cie9mc": string | null,"complejidad": Database["public"]['Enums']["complejidad_procedimiento"],"creado_en": string,"duracion_estimada_min": number | null,"id": string,"nombre": string,"region_anatomica": Database["public"]['Enums']["region_anatomica"],"servicio_id": string,"sinonimos": (string)[],"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"actualizado_en"?: string,"busqueda"?: never,"busqueda_texto"?: never,"cie9mc"?: string | null,"complejidad": Database["public"]['Enums']["complejidad_procedimiento"],"creado_en"?: string,"duracion_estimada_min"?: number | null,"id"?: string,"nombre": string,"region_anatomica": Database["public"]['Enums']["region_anatomica"],"servicio_id": string,"sinonimos"?: (string)[],"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "activo"?: boolean,"actualizado_en"?: string,"busqueda"?: never,"busqueda_texto"?: never,"cie9mc"?: string | null,"complejidad"?: Database["public"]['Enums']["complejidad_procedimiento"],"creado_en"?: string,"duracion_estimada_min"?: number | null,"id"?: string,"nombre"?: string,"region_anatomica"?: Database["public"]['Enums']["region_anatomica"],"servicio_id"?: string,"sinonimos"?: (string)[],"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cat_procedimientos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cat_procedimientos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "cat_procedimientos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"cat_servicios_interconsulta": {
+                  Row: {
+                    "activo": boolean,"actualizado_en": string,"creado_en": string,"id": string,"nombre": string,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"actualizado_en"?: string,"creado_en"?: string,"id"?: string,"nombre": string,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "activo"?: boolean,"actualizado_en"?: string,"creado_en"?: string,"id"?: string,"nombre"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cat_servicios_interconsulta_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cat_servicios_interconsulta_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "cat_servicios_interconsulta_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"cirugias": {
+                  Row: {
+                    "actualizado_en": string,"cerrada_en": string | null,"cerrada_por": string | null,"consumo_por_enfermeria": boolean,"creado_en": string,"diagnostico_cie10": string | null,"diagnostico_texto": string | null,"entrada_quirofano": string | null,"estado": Database["public"]['Enums']["estado_cirugia"],"estancia_id": string | null,"fue_la_planeada": boolean | null,"id": string,"modalidad": Database["public"]['Enums']["modalidad_cirugia"] | null,"notas": string | null,"origen": Database["public"]['Enums']["origen_cirugia"],"paciente_estable": boolean | null,"paciente_id": string,"prioridad_calculada": number,"prioridad_manual": number | null,"prioridad_solicitada": boolean,"procedimiento_planeado_id": string | null,"procedimiento_planeado_texto": string | null,"procedimiento_realizado_id": string | null,"procedimiento_realizado_texto": string | null,"programacion_actual_id": string | null,"requiere_material": boolean,"salida_quirofano": string | null,"sangrado": Database["public"]['Enums']["sangrado_cirugia"] | null,"sangrado_ml": number | null,"servicio_id": string,"solicitada_en": string,"solicitante_id": string | null,"unidad_id": string,"valoracion_preop": Database["public"]['Enums']["valoracion_preop"] | null,"veces_suspendida": number,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"cerrada_en"?: string | null,"cerrada_por"?: string | null,"consumo_por_enfermeria"?: boolean,"creado_en"?: string,"diagnostico_cie10"?: string | null,"diagnostico_texto"?: string | null,"entrada_quirofano"?: string | null,"estado"?: Database["public"]['Enums']["estado_cirugia"],"estancia_id"?: string | null,"fue_la_planeada"?: boolean | null,"id"?: string,"modalidad"?: Database["public"]['Enums']["modalidad_cirugia"] | null,"notas"?: string | null,"origen": Database["public"]['Enums']["origen_cirugia"],"paciente_estable"?: boolean | null,"paciente_id": string,"prioridad_calculada"?: number,"prioridad_manual"?: number | null,"prioridad_solicitada"?: boolean,"procedimiento_planeado_id"?: string | null,"procedimiento_planeado_texto"?: string | null,"procedimiento_realizado_id"?: string | null,"procedimiento_realizado_texto"?: string | null,"programacion_actual_id"?: string | null,"requiere_material"?: boolean,"salida_quirofano"?: string | null,"sangrado"?: Database["public"]['Enums']["sangrado_cirugia"] | null,"sangrado_ml"?: number | null,"servicio_id": string,"solicitada_en"?: string,"solicitante_id"?: string | null,"unidad_id": string,"valoracion_preop"?: Database["public"]['Enums']["valoracion_preop"] | null,"veces_suspendida"?: number,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"cerrada_en"?: string | null,"cerrada_por"?: string | null,"consumo_por_enfermeria"?: boolean,"creado_en"?: string,"diagnostico_cie10"?: string | null,"diagnostico_texto"?: string | null,"entrada_quirofano"?: string | null,"estado"?: Database["public"]['Enums']["estado_cirugia"],"estancia_id"?: string | null,"fue_la_planeada"?: boolean | null,"id"?: string,"modalidad"?: Database["public"]['Enums']["modalidad_cirugia"] | null,"notas"?: string | null,"origen"?: Database["public"]['Enums']["origen_cirugia"],"paciente_estable"?: boolean | null,"paciente_id"?: string,"prioridad_calculada"?: number,"prioridad_manual"?: number | null,"prioridad_solicitada"?: boolean,"procedimiento_planeado_id"?: string | null,"procedimiento_planeado_texto"?: string | null,"procedimiento_realizado_id"?: string | null,"procedimiento_realizado_texto"?: string | null,"programacion_actual_id"?: string | null,"requiere_material"?: boolean,"salida_quirofano"?: string | null,"sangrado"?: Database["public"]['Enums']["sangrado_cirugia"] | null,"sangrado_ml"?: number | null,"servicio_id"?: string,"solicitada_en"?: string,"solicitante_id"?: string | null,"unidad_id"?: string,"valoracion_preop"?: Database["public"]['Enums']["valoracion_preop"] | null,"veces_suspendida"?: number,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cirugias_cerrada_por_servicio_id_fkey"
+      columns: ["cerrada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cirugias_diagnostico_cie10_fkey"
+      columns: ["diagnostico_cie10"]
+isOneToOne: false
+      referencedRelation: "cat_diagnosticos"
+      referencedColumns: ["cie10"]
+    },{
+      foreignKeyName: "cirugias_estancia_id_paciente_id_servicio_id_fkey"
+      columns: ["estancia_id","paciente_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","paciente_id","servicio_id"]
+    },{
+      foreignKeyName: "cirugias_paciente_id_unidad_id_fkey"
+      columns: ["paciente_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "pacientes"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "cirugias_procedimiento_planeado_id_servicio_id_fkey"
+      columns: ["procedimiento_planeado_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cat_procedimientos"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cirugias_procedimiento_realizado_id_servicio_id_fkey"
+      columns: ["procedimiento_realizado_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cat_procedimientos"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cirugias_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cirugias_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "cirugias_solicitante_id_servicio_id_fkey"
+      columns: ["solicitante_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cirugias_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"configuracion_historial": {
+                  Row: {
+                    "contenido": NonNullable<Json>,"id": string,"servicio_id": string,"unidad_id": string,"version": number,"vigente_desde": string,"vigente_hasta": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contenido": NonNullable<Json>,"id"?: string,"servicio_id": string,"unidad_id": string,"version": number,"vigente_desde"?: string,"vigente_hasta"?: string | null
+                  }
+                  Update: {
+                    "contenido"?: NonNullable<Json>,"id"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"vigente_desde"?: string,"vigente_hasta"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "configuracion_historial_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "configuracion_historial_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"configuracion_servicio": {
+                  Row: {
+                    "actualizado_en": string,"banderas": NonNullable<Json>,"camas_censables": number | null,"membrete": NonNullable<Json>,"quirofano": NonNullable<Json>,"servicio_id": string,"turnos_atencion": NonNullable<Json>,"umbrales": NonNullable<Json>,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"banderas"?: NonNullable<Json>,"camas_censables"?: number | null,"membrete"?: NonNullable<Json>,"quirofano"?: NonNullable<Json>,"servicio_id": string,"turnos_atencion"?: NonNullable<Json>,"umbrales"?: NonNullable<Json>,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"banderas"?: NonNullable<Json>,"camas_censables"?: number | null,"membrete"?: NonNullable<Json>,"quirofano"?: NonNullable<Json>,"servicio_id"?: string,"turnos_atencion"?: NonNullable<Json>,"umbrales"?: NonNullable<Json>,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "configuracion_servicio_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: true
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "configuracion_servicio_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "configuracion_servicio_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"estancia_egresos_deshechos": {
+                  Row: {
+                    "deshecho_en": string,"despues_del_corte": boolean,"egreso_en": string,"egreso_tipo": Database["public"]['Enums']["tipo_egreso"],"estancia_id": string,"id": string,"motivo": string | null,"personal_declarado_id": string | null,"servicio_id": string,"sesion_id": string | null,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "deshecho_en"?: string,"despues_del_corte": boolean,"egreso_en": string,"egreso_tipo": Database["public"]['Enums']["tipo_egreso"],"estancia_id": string,"id"?: string,"motivo"?: string | null,"personal_declarado_id"?: string | null,"servicio_id": string,"sesion_id"?: string | null,"unidad_id": string
+                  }
+                  Update: {
+                    "deshecho_en"?: string,"despues_del_corte"?: boolean,"egreso_en"?: string,"egreso_tipo"?: Database["public"]['Enums']["tipo_egreso"],"estancia_id"?: string,"id"?: string,"motivo"?: string | null,"personal_declarado_id"?: string | null,"servicio_id"?: string,"sesion_id"?: string | null,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "estancia_egresos_deshechos_estancia_id_fkey"
+      columns: ["estancia_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estancia_egresos_deshechos_personal_declarado_id_fkey"
+      columns: ["personal_declarado_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estancia_egresos_deshechos_personal_declarado_id_fkey"
+      columns: ["personal_declarado_id"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estancia_egresos_deshechos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estancia_egresos_deshechos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"estancia_esperada": {
+                  Row: {
+                    "actualizado_en": string,"cie10_prefijo": string,"creado_en": string,"dias": number,"id": string,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"cie10_prefijo": string,"creado_en"?: string,"dias": number,"id"?: string,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"cie10_prefijo"?: string,"creado_en"?: string,"dias"?: number,"id"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "estancia_esperada_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estancia_esperada_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "estancia_esperada_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"estancia_estados": {
+                  Row: {
+                    "desde": string,"estado": Database["public"]['Enums']["estado_estancia"],"estancia_id": string,"hasta": string | null,"id": string,"manual": boolean,"motivo": string | null,"secuencia": number,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "desde": string,"estado": Database["public"]['Enums']["estado_estancia"],"estancia_id": string,"hasta"?: string | null,"id"?: string,"manual": boolean,"motivo"?: string | null,"secuencia"?: never,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "desde"?: string,"estado"?: Database["public"]['Enums']["estado_estancia"],"estancia_id"?: string,"hasta"?: string | null,"id"?: string,"manual"?: boolean,"motivo"?: string | null,"secuencia"?: never,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "estancia_estados_estancia_id_fkey"
+      columns: ["estancia_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estancia_estados_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estancia_estados_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"estancias": {
+                  Row: {
+                    "actualizado_en": string,"anticoagulante": boolean,"anticoagulante_detalle": string | null,"cama": string | null,"clave_idempotencia": string,"comorbilidad_otra": string | null,"comorbilidades": (string)[],"creado_en": string,"diagnostico_cie10": string | null,"diagnostico_texto": string | null,"edad_al_ingreso": number,"egreso_en": string | null,"egreso_tipo": Database["public"]['Enums']["tipo_egreso"] | null,"envio_tercer_nivel": boolean,"envio_tercer_nivel_en": string | null,"envio_tercer_nivel_folio": string | null,"estado": Database["public"]['Enums']["estado_estancia"],"estado_desde": string,"estado_manual": boolean,"estado_motivo": string | null,"estudios_imagen": (string)[],"grave": boolean,"grave_desde": string | null,"grave_motivo": string | null,"hb_ultima": number | null,"hb_ultima_en": string | null,"id": string,"ingreso_en": string,"medico_tratante_id": string | null,"paciente_id": string,"prealta_hasta": string | null,"reingreso_de_id": string | null,"reingreso_dias": number | null,"servicio_id": string,"unidad_id": string,"version": number,"via_ingreso": Database["public"]['Enums']["via_ingreso"],"via_ingreso_detalle": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"anticoagulante"?: boolean,"anticoagulante_detalle"?: string | null,"cama"?: string | null,"clave_idempotencia": string,"comorbilidad_otra"?: string | null,"comorbilidades"?: (string)[],"creado_en"?: string,"diagnostico_cie10"?: string | null,"diagnostico_texto"?: string | null,"edad_al_ingreso": number,"egreso_en"?: string | null,"egreso_tipo"?: Database["public"]['Enums']["tipo_egreso"] | null,"envio_tercer_nivel"?: boolean,"envio_tercer_nivel_en"?: string | null,"envio_tercer_nivel_folio"?: string | null,"estado"?: Database["public"]['Enums']["estado_estancia"],"estado_desde"?: string,"estado_manual"?: boolean,"estado_motivo"?: string | null,"estudios_imagen"?: (string)[],"grave"?: boolean,"grave_desde"?: string | null,"grave_motivo"?: string | null,"hb_ultima"?: number | null,"hb_ultima_en"?: string | null,"id"?: string,"ingreso_en"?: string,"medico_tratante_id"?: string | null,"paciente_id": string,"prealta_hasta"?: string | null,"reingreso_de_id"?: string | null,"reingreso_dias"?: number | null,"servicio_id": string,"unidad_id": string,"version"?: number,"via_ingreso": Database["public"]['Enums']["via_ingreso"],"via_ingreso_detalle"?: string | null
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"anticoagulante"?: boolean,"anticoagulante_detalle"?: string | null,"cama"?: string | null,"clave_idempotencia"?: string,"comorbilidad_otra"?: string | null,"comorbilidades"?: (string)[],"creado_en"?: string,"diagnostico_cie10"?: string | null,"diagnostico_texto"?: string | null,"edad_al_ingreso"?: number,"egreso_en"?: string | null,"egreso_tipo"?: Database["public"]['Enums']["tipo_egreso"] | null,"envio_tercer_nivel"?: boolean,"envio_tercer_nivel_en"?: string | null,"envio_tercer_nivel_folio"?: string | null,"estado"?: Database["public"]['Enums']["estado_estancia"],"estado_desde"?: string,"estado_manual"?: boolean,"estado_motivo"?: string | null,"estudios_imagen"?: (string)[],"grave"?: boolean,"grave_desde"?: string | null,"grave_motivo"?: string | null,"hb_ultima"?: number | null,"hb_ultima_en"?: string | null,"id"?: string,"ingreso_en"?: string,"medico_tratante_id"?: string | null,"paciente_id"?: string,"prealta_hasta"?: string | null,"reingreso_de_id"?: string | null,"reingreso_dias"?: number | null,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"via_ingreso"?: Database["public"]['Enums']["via_ingreso"],"via_ingreso_detalle"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "estancias_diagnostico_cie10_fkey"
+      columns: ["diagnostico_cie10"]
+isOneToOne: false
+      referencedRelation: "cat_diagnosticos"
+      referencedColumns: ["cie10"]
+    },{
+      foreignKeyName: "estancias_medico_tratante_fk"
+      columns: ["medico_tratante_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "estancias_paciente_id_unidad_id_fkey"
+      columns: ["paciente_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "pacientes"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "estancias_reingreso_de_id_paciente_id_fkey"
+      columns: ["reingreso_de_id","paciente_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","paciente_id"]
+    },{
+      foreignKeyName: "estancias_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estancias_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "estancias_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"incapacidades": {
+                  Row: {
+                    "actualizado_en": string,"capturada_por": string | null,"cerrada_en": string | null,"cirugia_id": string | null,"creado_en": string,"id": string,"inicio": string,"motivo_cierre": string | null,"paciente_id": string,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_incapacidad"],"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"capturada_por"?: string | null,"cerrada_en"?: string | null,"cirugia_id"?: string | null,"creado_en"?: string,"id"?: string,"inicio": string,"motivo_cierre"?: string | null,"paciente_id": string,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_incapacidad"],"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"capturada_por"?: string | null,"cerrada_en"?: string | null,"cirugia_id"?: string | null,"creado_en"?: string,"id"?: string,"inicio"?: string,"motivo_cierre"?: string | null,"paciente_id"?: string,"servicio_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_incapacidad"],"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "incapacidades_capturada_por_servicio_id_fkey"
+      columns: ["capturada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "incapacidades_cirugia_id_paciente_id_fkey"
+      columns: ["cirugia_id","paciente_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","paciente_id"]
+    },{
+      foreignKeyName: "incapacidades_paciente_id_unidad_id_fkey"
+      columns: ["paciente_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "pacientes"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "incapacidades_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "incapacidades_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "incapacidades_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"mensajes_salientes": {
+                  Row: {
+                    "actualizado_en": string,"canal": Database["public"]['Enums']["canal_mensaje"],"clave_idempotencia": string,"correo_destino": string | null,"creado_en": string,"destinatario_id": string,"destinatario_tipo": Database["public"]['Enums']["destinatario_mensaje"],"enviado_en": string | null,"error": string | null,"estado": Database["public"]['Enums']["estado_mensaje"],"id": string,"intentos": number,"notificacion_id": string | null,"plantilla": string,"proximo_intento_en": string,"servicio_id": string,"toma_id": string | null,"tomado_en": string | null,"unidad_id": string,"variables": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"canal": Database["public"]['Enums']["canal_mensaje"],"clave_idempotencia": string,"correo_destino"?: string | null,"creado_en"?: string,"destinatario_id": string,"destinatario_tipo": Database["public"]['Enums']["destinatario_mensaje"],"enviado_en"?: string | null,"error"?: string | null,"estado"?: Database["public"]['Enums']["estado_mensaje"],"id"?: string,"intentos"?: number,"notificacion_id"?: string | null,"plantilla": string,"proximo_intento_en"?: string,"servicio_id": string,"toma_id"?: string | null,"tomado_en"?: string | null,"unidad_id": string,"variables"?: NonNullable<Json>
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"canal"?: Database["public"]['Enums']["canal_mensaje"],"clave_idempotencia"?: string,"correo_destino"?: string | null,"creado_en"?: string,"destinatario_id"?: string,"destinatario_tipo"?: Database["public"]['Enums']["destinatario_mensaje"],"enviado_en"?: string | null,"error"?: string | null,"estado"?: Database["public"]['Enums']["estado_mensaje"],"id"?: string,"intentos"?: number,"notificacion_id"?: string | null,"plantilla"?: string,"proximo_intento_en"?: string,"servicio_id"?: string,"toma_id"?: string | null,"tomado_en"?: string | null,"unidad_id"?: string,"variables"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mensajes_salientes_notificacion_id_fkey"
+      columns: ["notificacion_id"]
+isOneToOne: false
+      referencedRelation: "notificaciones"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mensajes_salientes_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mensajes_salientes_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "mensajes_salientes_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"metas_tiempo": {
+                  Row: {
+                    "activo": boolean,"actualizado_en": string,"cie10_prefijos": (string)[],"creado_en": string,"horas_amarillo": number,"horas_rojo": number,"id": string,"nombre": string,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"actualizado_en"?: string,"cie10_prefijos": (string)[],"creado_en"?: string,"horas_amarillo": number,"horas_rojo": number,"id"?: string,"nombre": string,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "activo"?: boolean,"actualizado_en"?: string,"cie10_prefijos"?: (string)[],"creado_en"?: string,"horas_amarillo"?: number,"horas_rojo"?: number,"id"?: string,"nombre"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "metas_tiempo_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "metas_tiempo_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "metas_tiempo_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"notificaciones": {
+                  Row: {
+                    "actualizado_en": string,"clave_dedupe": string,"creado_en": string,"cuerpo": string | null,"destinatario_id": string | null,"id": string,"leida_en": string | null,"recurso_id": string | null,"recurso_tipo": string | null,"resuelta_en": string | null,"servicio_id": string,"severidad": Database["public"]['Enums']["severidad_notificacion"],"tipo": string,"titulo": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"clave_dedupe": string,"creado_en"?: string,"cuerpo"?: string | null,"destinatario_id"?: string | null,"id"?: string,"leida_en"?: string | null,"recurso_id"?: string | null,"recurso_tipo"?: string | null,"resuelta_en"?: string | null,"servicio_id": string,"severidad"?: Database["public"]['Enums']["severidad_notificacion"],"tipo": string,"titulo": string,"unidad_id": string
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"clave_dedupe"?: string,"creado_en"?: string,"cuerpo"?: string | null,"destinatario_id"?: string | null,"id"?: string,"leida_en"?: string | null,"recurso_id"?: string | null,"recurso_tipo"?: string | null,"resuelta_en"?: string | null,"servicio_id"?: string,"severidad"?: Database["public"]['Enums']["severidad_notificacion"],"tipo"?: string,"titulo"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notificaciones_destinatario_id_fkey"
+      columns: ["destinatario_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notificaciones_destinatario_id_fkey"
+      columns: ["destinatario_id"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notificaciones_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notificaciones_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "notificaciones_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pacientes": {
+                  Row: {
+                    "actualizado_en": string,"agregado": string | null,"alergias": (string)[],"creado_en": string,"curp": string | null,"fecha_nacimiento": string | null,"fusionado_en_id": string | null,"id": string,"nombre_busqueda": string | null,"nombre_completo": string,"nss": string | null,"provisional": boolean,"servicio_id": string,"sexo": Database["public"]['Enums']["sexo_paciente"] | null,"sin_alergias_conocidas": boolean,"telefono": string | null,"tipo_sangre": string | null,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"agregado"?: string | null,"alergias"?: (string)[],"creado_en"?: string,"curp"?: string | null,"fecha_nacimiento"?: string | null,"fusionado_en_id"?: string | null,"id"?: string,"nombre_busqueda"?: never,"nombre_completo": string,"nss"?: string | null,"provisional"?: boolean,"servicio_id": string,"sexo"?: Database["public"]['Enums']["sexo_paciente"] | null,"sin_alergias_conocidas"?: boolean,"telefono"?: string | null,"tipo_sangre"?: string | null,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"agregado"?: string | null,"alergias"?: (string)[],"creado_en"?: string,"curp"?: string | null,"fecha_nacimiento"?: string | null,"fusionado_en_id"?: string | null,"id"?: string,"nombre_busqueda"?: never,"nombre_completo"?: string,"nss"?: string | null,"provisional"?: boolean,"servicio_id"?: string,"sexo"?: Database["public"]['Enums']["sexo_paciente"] | null,"sin_alergias_conocidas"?: boolean,"telefono"?: string | null,"tipo_sangre"?: string | null,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pacientes_fusionado_en_id_fkey"
+      columns: ["fusionado_en_id"]
+isOneToOne: false
+      referencedRelation: "pacientes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pacientes_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pacientes_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "pacientes_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"personal": {
+                  Row: {
+                    "activo": boolean,"actualizado_en": string,"auth_user_id": string | null,"creado_en": string,"grado": string | null,"id": string,"matricula": string | null,"nombre_completo": string,"orden_rol": number | null,"servicio_id": string,"telegram_usuario": string | null,"tipo": Database["public"]['Enums']["tipo_personal"],"turno": Database["public"]['Enums']["turno_laboral"] | null,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"actualizado_en"?: string,"auth_user_id"?: string | null,"creado_en"?: string,"grado"?: string | null,"id"?: string,"matricula"?: string | null,"nombre_completo": string,"orden_rol"?: number | null,"servicio_id": string,"telegram_usuario"?: string | null,"tipo": Database["public"]['Enums']["tipo_personal"],"turno"?: Database["public"]['Enums']["turno_laboral"] | null,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "activo"?: boolean,"actualizado_en"?: string,"auth_user_id"?: string | null,"creado_en"?: string,"grado"?: string | null,"id"?: string,"matricula"?: string | null,"nombre_completo"?: string,"orden_rol"?: number | null,"servicio_id"?: string,"telegram_usuario"?: string | null,"tipo"?: Database["public"]['Enums']["tipo_personal"],"turno"?: Database["public"]['Enums']["turno_laboral"] | null,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "personal_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "personal_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "personal_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rol_tratante": {
+                  Row: {
+                    "actualizado_en": string,"servicio_id": string,"ultimo_orden": number | null,"ultimo_personal_id": string | null,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"servicio_id": string,"ultimo_orden"?: number | null,"ultimo_personal_id"?: string | null,"unidad_id": string
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"servicio_id"?: string,"ultimo_orden"?: number | null,"ultimo_personal_id"?: string | null,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rol_tratante_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: true
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rol_tratante_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "rol_tratante_ultimo_personal_id_fkey"
+      columns: ["ultimo_personal_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rol_tratante_ultimo_personal_id_fkey"
+      columns: ["ultimo_personal_id"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rol_tratante_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"servicios": {
+                  Row: {
+                    "activo": boolean,"actualizado_en": string,"clave": string,"creado_en": string,"id": string,"nombre": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"actualizado_en"?: string,"clave": string,"creado_en"?: string,"id"?: string,"nombre": string,"unidad_id": string
+                  }
+                  Update: {
+                    "activo"?: boolean,"actualizado_en"?: string,"clave"?: string,"creado_en"?: string,"id"?: string,"nombre"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "servicios_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"sesiones_dispositivo": {
+                  Row: {
+                    "ambito": Database["public"]['Enums']["ambito_acceso"],"creado_en": string,"enlace_id": string,"etiqueta": string | null,"id": string,"ip": unknown,"navegador": string | null,"personal_declarado_id": string | null,"revocada_en": string | null,"servicio_id": string,"ultimo_uso_en": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ambito": Database["public"]['Enums']["ambito_acceso"],"creado_en"?: string,"enlace_id": string,"etiqueta"?: string | null,"id": string,"ip"?: unknown,"navegador"?: string | null,"personal_declarado_id"?: string | null,"revocada_en"?: string | null,"servicio_id": string,"ultimo_uso_en"?: string,"unidad_id": string
+                  }
+                  Update: {
+                    "ambito"?: Database["public"]['Enums']["ambito_acceso"],"creado_en"?: string,"enlace_id"?: string,"etiqueta"?: string | null,"id"?: string,"ip"?: unknown,"navegador"?: string | null,"personal_declarado_id"?: string | null,"revocada_en"?: string | null,"servicio_id"?: string,"ultimo_uso_en"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sesiones_dispositivo_personal_declarado_id_fkey"
+      columns: ["personal_declarado_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "sesiones_dispositivo_personal_declarado_id_fkey"
+      columns: ["personal_declarado_id"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "sesiones_dispositivo_personal_declarado_id_servicio_id_fkey"
+      columns: ["personal_declarado_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "sesiones_dispositivo_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "sesiones_dispositivo_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "sesiones_dispositivo_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"telegram_entrantes": {
+                  Row: {
+                    "chat_id": number,"comando": string,"id": number,"recibido_en": string,"resultado": string,"servicio_id": string | null,"unidad_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "chat_id": number,"comando": string,"id"?: never,"recibido_en"?: string,"resultado": string,"servicio_id"?: string | null,"unidad_id"?: string | null
+                  }
+                  Update: {
+                    "chat_id"?: number,"comando"?: string,"id"?: never,"recibido_en"?: string,"resultado"?: string,"servicio_id"?: string | null,"unidad_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "telegram_entrantes_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "telegram_entrantes_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"telegram_vinculos": {
+                  Row: {
+                    "actualizado_en": string,"chat_id": number,"consentimiento_en": string,"paciente_id": string | null,"personal_id": string | null,"revocado_en": string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_vinculo_telegram"],"unidad_id": string,"vinculado_en": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"chat_id": number,"consentimiento_en": string,"paciente_id"?: string | null,"personal_id"?: string | null,"revocado_en"?: string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_vinculo_telegram"],"unidad_id": string,"vinculado_en"?: string
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"chat_id"?: number,"consentimiento_en"?: string,"paciente_id"?: string | null,"personal_id"?: string | null,"revocado_en"?: string | null,"servicio_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_vinculo_telegram"],"unidad_id"?: string,"vinculado_en"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "telegram_vinculos_personal_id_fkey"
+      columns: ["personal_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "telegram_vinculos_personal_id_fkey"
+      columns: ["personal_id"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "telegram_vinculos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "telegram_vinculos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "telegram_vinculos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"unidades": {
+                  Row: {
+                    "actualizado_en": string,"clues": string | null,"creado_en": string,"id": string,"nivel_atencion": number,"nombre": string,"zona_horaria": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"clues"?: string | null,"creado_en"?: string,"id"?: string,"nivel_atencion"?: number,"nombre": string,"zona_horaria"?: string
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"clues"?: string | null,"creado_en"?: string,"id"?: string,"nivel_atencion"?: number,"nombre"?: string,"zona_horaria"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                }
+          }
+          Views: {
+            "personal_lista": {
+                  Row: {
+                    "id": string,"nombre_completo": string,"tipo": Database["public"]['Enums']["tipo_personal"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "id"?: string | null,"nombre_completo"?: string | null,"tipo"?: Database["public"]['Enums']["tipo_personal"] | null
+                         }
+                        Update: {
+                           "id"?: string | null,"nombre_completo"?: string | null,"tipo"?: Database["public"]['Enums']["tipo_personal"] | null
+                         }
+                        Relationships: [
+                    
+                  ]
+                },"v_incapacidades_dias": {
+                  Row: {
+                    "cerrada_en": string | null,"cirugia_id": string | null,"dias": number | null,"en_espera_cirugia": boolean | null,"id": string,"inicio": string,"motivo_cierre": string | null,"nivel": string | null,"paciente_id": string,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_incapacidad"],"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "incapacidades_cirugia_id_paciente_id_fkey"
+      columns: ["cirugia_id","paciente_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","paciente_id"]
+    },{
+      foreignKeyName: "incapacidades_paciente_id_unidad_id_fkey"
+      columns: ["paciente_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "pacientes"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "incapacidades_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "incapacidades_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "incapacidades_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
+          }
+          Functions: {
+            "show_limit":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"show_trgm":
+{ Args: { "": string }; Returns: (string)[]
+                           },
+"unaccent":
+{ Args: { "": string }; Returns: string
+                           }
+          }
+          Enums: {
+            "ambito_acceso": "personal"|"quirofano"|"kiosko"|"pantalla","canal_mensaje": "telegram"|"correo","complejidad_procedimiento": "menor"|"mayor"|"alta","destinatario_mensaje": "personal"|"paciente"|"proveedor","estado_cirugia": "en_cola"|"programada"|"realizada"|"suspendida"|"cancelada","estado_estancia": "recien_ingresado"|"listo_para_programar"|"programado"|"en_evolucion"|"prealta"|"listo_para_alta"|"alta_demorada","estado_mensaje": "pendiente"|"enviando"|"enviado"|"fallido"|"cancelado","modalidad_cirugia": "ambulatoria"|"hospitalizacion","origen_cirugia": "piso"|"externa"|"urgencia","region_anatomica": "hombro"|"humero"|"codo"|"antebrazo"|"muneca"|"mano"|"columna"|"pelvis"|"cadera"|"femur"|"rodilla"|"tibia"|"tobillo"|"pie"|"otro","sangrado_cirugia": "minimo"|"moderado"|"importante","severidad_notificacion": "info"|"atencion"|"urgente","sexo_paciente": "M"|"F","tipo_ausentismo": "vacaciones"|"incapacidad"|"permiso"|"comision"|"otro","tipo_egreso": "alta"|"defuncion"|"traslado"|"alta_voluntaria","tipo_incapacidad": "riesgo_trabajo"|"enfermedad_general","tipo_personal": "jefe"|"medico_base"|"residente","tipo_vinculo_telegram": "personal"|"paciente","turno_laboral": "matutino"|"vespertino"|"nocturno"|"jornada_acumulada","valoracion_preop": "si"|"no"|"no_requiere","via_ingreso": "posquirurgico"|"urgencias"|"otro_servicio"|"consulta_externa"
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "app": {
+          Enums: {
+            
+          }
+        },"public": {
+          Enums: {
+            "ambito_acceso": ["personal", "quirofano", "kiosko", "pantalla"],"canal_mensaje": ["telegram", "correo"],"complejidad_procedimiento": ["menor", "mayor", "alta"],"destinatario_mensaje": ["personal", "paciente", "proveedor"],"estado_cirugia": ["en_cola", "programada", "realizada", "suspendida", "cancelada"],"estado_estancia": ["recien_ingresado", "listo_para_programar", "programado", "en_evolucion", "prealta", "listo_para_alta", "alta_demorada"],"estado_mensaje": ["pendiente", "enviando", "enviado", "fallido", "cancelado"],"modalidad_cirugia": ["ambulatoria", "hospitalizacion"],"origen_cirugia": ["piso", "externa", "urgencia"],"region_anatomica": ["hombro", "humero", "codo", "antebrazo", "muneca", "mano", "columna", "pelvis", "cadera", "femur", "rodilla", "tibia", "tobillo", "pie", "otro"],"sangrado_cirugia": ["minimo", "moderado", "importante"],"severidad_notificacion": ["info", "atencion", "urgente"],"sexo_paciente": ["M", "F"],"tipo_ausentismo": ["vacaciones", "incapacidad", "permiso", "comision", "otro"],"tipo_egreso": ["alta", "defuncion", "traslado", "alta_voluntaria"],"tipo_incapacidad": ["riesgo_trabajo", "enfermedad_general"],"tipo_personal": ["jefe", "medico_base", "residente"],"tipo_vinculo_telegram": ["personal", "paciente"],"turno_laboral": ["matutino", "vespertino", "nocturno", "jornada_acumulada"],"valoracion_preop": ["si", "no", "no_requiere"],"via_ingreso": ["posquirurgico", "urgencias", "otro_servicio", "consulta_externa"]
+          }
+        }
+} as const

@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import {
+  cabecerasDeDispositivo,
+  CABECERAS_SIN_RASTRO,
+  destinoTrasCanje,
+  esRutaPersonal,
+  ipDeCabeceras,
+  tokenConFormaValida,
+} from "./canje";
+
+describe("tokenConFormaValida", () => {
+  it("acepta 43 caracteres base64url", () => {
+    expect(tokenConFormaValida("a".repeat(40) + "-_9")).toBe(true);
+  });
+  it("rechaza longitudes distintas, relleno y caracteres fuera de base64url", () => {
+    expect(tokenConFormaValida("a".repeat(42))).toBe(false);
+    expect(tokenConFormaValida("a".repeat(44))).toBe(false);
+    expect(tokenConFormaValida("a".repeat(42) + "=")).toBe(false);
+    expect(tokenConFormaValida("a".repeat(42) + "+")).toBe(false);
+    expect(tokenConFormaValida("a".repeat(42) + "/")).toBe(false);
+    expect(tokenConFormaValida("")).toBe(false);
+  });
+});
+
+describe("esRutaPersonal", () => {
+  it("protege las rutas del grupo y sus subrutas", () => {
+    expect(esRutaPersonal("/inicio")).toBe(true);
+    expect(esRutaPersonal("/inicio/algo")).toBe(true);
+    expect(esRutaPersonal("/elige-nombre")).toBe(true);
+  });
+  it("no confunde prefijos ni rutas públicas", () => {
+    expect(esRutaPersonal("/iniciouno")).toBe(false);
+    expect(esRutaPersonal("/")).toBe(false);
+    expect(esRutaPersonal("/sin-acceso")).toBe(false);
+    expect(esRutaPersonal("/e/abc")).toBe(false);
+  });
+});
+
+describe("ipDeCabeceras", () => {
+  it("toma la primera IP de x-forwarded-for", () => {
+    expect(ipDeCabeceras(new Headers({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }))).toBe(
+      "203.0.113.7",
+    );
+  });
+  it("acepta IPv6 y cae a x-real-ip", () => {
+    expect(ipDeCabeceras(new Headers({ "x-forwarded-for": "2001:db8::1" }))).toBe("2001:db8::1");
+    expect(ipDeCabeceras(new Headers({ "x-real-ip": "198.51.100.2" }))).toBe("198.51.100.2");
+  });
+  it("devuelve null con basura o sin cabeceras", () => {
+    expect(ipDeCabeceras(new Headers({ "x-forwarded-for": "no-es-ip" }))).toBeNull();
+    expect(ipDeCabeceras(new Headers())).toBeNull();
+  });
+});
+
+describe("destinoTrasCanje", () => {
+  it("pide el nombre en ámbitos personales sin declarar", () => {
+    expect(destinoTrasCanje("personal", null)).toBe("/elige-nombre");
+    expect(destinoTrasCanje("quirofano", null)).toBe("/elige-nombre");
+  });
+  it("va a inicio si ya hay nombre", () => {
+    expect(destinoTrasCanje("personal", "00000000-0000-0000-0000-000000000001")).toBe("/inicio");
+  });
+  it("kiosko y pantalla van a su marcador, nunca a inicio", () => {
+    expect(destinoTrasCanje("kiosko", null)).toBe("/dispositivo");
+    expect(destinoTrasCanje("pantalla", "00000000-0000-0000-0000-000000000001")).toBe(
+      "/dispositivo",
+    );
+    expect(esRutaPersonal("/dispositivo")).toBe(true);
+  });
+});
+
+describe("cabecerasDeDispositivo", () => {
+  it("arma navegador e IP desde user-agent y x-forwarded-for", () => {
+    const h = new Headers({
+      "user-agent": "Mozilla/5.0 Prueba",
+      "x-forwarded-for": "203.0.113.9, 10.0.0.1",
+    });
+    expect(cabecerasDeDispositivo(h)).toEqual({
+      "x-dispositivo-navegador": "Mozilla/5.0 Prueba",
+      "x-dispositivo-ip": "203.0.113.9",
+    });
+  });
+  it("ignora x-dispositivo-* que traiga la petición", () => {
+    const h = new Headers({ "x-dispositivo-navegador": "falso", "x-dispositivo-ip": "192.0.2.66" });
+    expect(cabecerasDeDispositivo(h)).toEqual({});
+  });
+  it("quita caracteres fuera de ASCII imprimible y recorta a 512", () => {
+    const h = { get: (n: string) => (n === "user-agent" ? `Aé\u0007B${"x".repeat(600)}` : null) };
+    const nav = cabecerasDeDispositivo(h)["x-dispositivo-navegador"];
+    expect(nav.startsWith("ABx")).toBe(true);
+    expect(nav).toHaveLength(512);
+  });
+});
+
+describe("CABECERAS_SIN_RASTRO", () => {
+  it("impide Referer y caché", () => {
+    expect(CABECERAS_SIN_RASTRO["Referrer-Policy"]).toBe("no-referrer");
+    expect(CABECERAS_SIN_RASTRO["Cache-Control"]).toContain("no-store");
+  });
+});
