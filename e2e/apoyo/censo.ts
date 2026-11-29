@@ -189,7 +189,7 @@ export async function estanciaDe(nss: string, unidadId: string) {
   const { data } = await bd()
     .from("pacientes")
     .select(
-      "id, nombre_completo, estancias(id, estado, estado_motivo, via_ingreso, medico_tratante_id, suplente_cirujano_id, suplente_de_id, cama, via_ingreso_detalle, requiere_protocolo, lado, egreso_en, tratamiento_requerido)",
+      "id, nombre_completo, estancias(id, estado, estado_motivo, via_ingreso, medico_tratante_id, suplente_cirujano_id, suplente_de_id, cama, via_ingreso_detalle, requiere_protocolo, lado, egreso_en, tratamiento_requerido, egreso_tipo, grave, grave_motivo)",
     )
     .eq("nss", nss)
     .eq("unidad_id", unidadId)

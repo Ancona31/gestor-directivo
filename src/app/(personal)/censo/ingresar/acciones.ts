@@ -3,6 +3,8 @@
 import {
   capturarLaboratorios,
   capturarValoracion,
+  anularIngreso,
+  reasignarTratante,
   cambiarEstado,
   crearPendiente,
   ErrorCenso,
@@ -228,8 +230,13 @@ export async function confirmarIngreso(entrada: {
           await capturarValoracion(cliente, estanciaId, {
             tipo: a.valoracion,
             resultado: a.resultado,
+            nota: a.nota ?? undefined,
             clave: a.valoracion === "vpo" ? claves.vpo : claves.vpa,
           });
+          break;
+        case "reasignar":
+          // Solo el jefe (la base lo comprueba): el embudo solo lo ofrece al jefe.
+          await reasignarTratante(cliente, estanciaId, a.medicoId);
           break;
         case "labs_tomados": {
           const id = await pendienteAbierto(cliente, estanciaId, "labs_prequirurgicos");
@@ -320,6 +327,7 @@ export async function guardarProtocolo(entrada: {
         await capturarValoracion(cliente, estanciaId, {
           tipo,
           resultado: v as ResultadoValoracion,
+          nota: (tipo === "vpo" ? datos.vpoNota : datos.vpaNota)?.trim() || undefined,
           clave: tipo === "vpo" ? claves.vpo : claves.vpa,
         });
     }
@@ -329,6 +337,22 @@ export async function guardarProtocolo(entrada: {
       .eq("id", estanciaId)
       .maybeSingle();
     return { ok: true, valor: { estado: (e?.estado ?? "recien_ingresado") as EstadoEstancia } };
+  } catch (e) {
+    return { ok: false, ...falla(e) };
+  }
+}
+
+// ── Anular el ingreso (plazo de la base, 15 min; quien ingresó o el jefe) ─────
+export async function anularIngresoAccion(
+  estanciaId: string,
+): Promise<Respuesta<{ anulada: boolean }>> {
+  const c = await captura();
+  if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };
+  if (!UUID.test(String(estanciaId)))
+    return { ok: false, codigo: "dato", error: "No se reconoce el ingreso." };
+  try {
+    const r = await anularIngreso(c.cliente, estanciaId, "Anulado desde el aviso del ingreso");
+    return { ok: true, valor: { anulada: r.anulada || r.repetida } };
   } catch (e) {
     return { ok: false, ...falla(e) };
   }

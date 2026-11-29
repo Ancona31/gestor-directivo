@@ -58,6 +58,11 @@ export interface PropsEmbudoGuiado {
   direccion: 1 | -1 | 0;
   /** Renglón pequeño arriba de la pregunta ("Diagnóstico", "Laboratorios · 2 de 4"). */
   seccion?: ReactNode;
+  /**
+   * Ícono grande arriba de la sección: convierte el paso en "portada de sección" (entrega de
+   * guardia: ícono, "Sección 2 de 5", título con el conteo, para qué sirve y la lista breve).
+   */
+  icono?: ReactNode;
   pregunta: ReactNode;
   ayuda?: ReactNode;
   children: ReactNode;
@@ -86,6 +91,7 @@ export function EmbudoGuiado({
   paso,
   direccion,
   seccion,
+  icono,
   pregunta,
   ayuda,
   children,
@@ -182,6 +188,17 @@ export function EmbudoGuiado({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abierto, montado]);
+
+  // Next conserva la ruta anterior oculta (<Activity>): al ocultarse corren las limpiezas de los
+  // efectos. Un <dialog> modal abierto dejaría inerte la página nueva, así que se cierra aquí; al
+  // volver a mostrarse, el efecto de arriba lo abre otra vez.
+  useLayoutEffect(
+    () => () => {
+      const d = dialogo.current;
+      if (d?.open) d.close();
+    },
+    [],
+  );
 
   useEffect(() => {
     const repintar = () => resorte.current && pintar(resorte.current.x);
@@ -362,6 +379,7 @@ export function EmbudoGuiado({
               className="absolute inset-0 flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain will-change-transform"
             >
               <div className="flex-1 px-5 pt-4 pb-3">
+                {icono ? <div className="mb-3">{icono}</div> : null}
                 {seccion ? (
                   <p className="mb-1 text-pie font-semibold text-texto-secundario">{seccion}</p>
                 ) : null}

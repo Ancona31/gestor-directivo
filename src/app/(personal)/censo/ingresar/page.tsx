@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { EmbudoIngreso } from "@/componentes/censo/ingreso/EmbudoIngreso";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
+import { espacioIngreso } from "@/componentes/censo/ingreso/borrador-ingreso";
 import { leerDatosParaIngreso, type DatosParaIngreso } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import type { ViaIngreso } from "@/lib/dominio/censo";
@@ -58,10 +59,11 @@ async function Contenido({
         <p className="text-titulo-grande text-texto">Ingresar paciente</p>
       </div>
       <EmbudoIngreso
+        key={`${via ?? ""}-${retomar ?? ""}`}
         datos={datos}
         viaInicial={via}
         retomar={retomar}
-        espacio={`ingreso:${captura.personalId ?? "sin-nombre"}`}
+        espacio={espacioIngreso(captura.personalId)}
       />
     </>
   );

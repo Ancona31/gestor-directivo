@@ -6,6 +6,7 @@
  * semáforo (reglas de src/lib/dominio/censo). Guarda con las operaciones del censo.
  */
 import { useRouter } from "next/navigation";
+import { pantallaComentario } from "./ComentarioValoracion";
 import { SESION_VENCIDA, sesionVencida } from "./Estados";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
@@ -29,6 +30,7 @@ import {
   iniciarFlujo,
   leerBorradores,
   marcarPaso,
+  desmarcarPasos,
   pasosRestantes,
   posicionEnFlujo,
   quitarBorrador,
@@ -39,6 +41,7 @@ import {
 } from "@/componentes/ui";
 import {
   ETIQUETA_PENDIENTE,
+  ETIQUETA_RESULTADO_VALORACION,
   semaforoPrequirurgico,
   type ConfigCenso,
   type ResultadoValoracion,
@@ -123,7 +126,11 @@ export function EmbudoProtocolo({
 
   type Accion =
     | { tipo: "responder"; paso: string; cambio?: (p: DatosProtocolo) => DatosProtocolo }
-    | { tipo: "cambiar"; cambio: (p: DatosProtocolo) => DatosProtocolo }
+    | {
+        tipo: "cambiar";
+        cambio: (p: DatosProtocolo) => DatosProtocolo;
+        olvidar?: readonly string[];
+      }
     | { tipo: "atras" }
     | { tipo: "editar"; paso: string }
     | { tipo: "kp"; texto: string }
@@ -150,7 +157,11 @@ export function EmbudoProtocolo({
         return entrar(avanzarFlujo(def, p, marcarPaso(e.flujo, a.paso, "hecho")), 1, p);
       }
       case "cambiar":
-        return { ...e, p: a.cambio(e.p) };
+        return {
+          ...e,
+          p: a.cambio(e.p),
+          flujo: a.olvidar ? desmarcarPasos(e.flujo, a.olvidar) : e.flujo,
+        };
       case "atras": {
         const f = retrocederFlujo(def, e.p, e.flujo);
         return f ? entrar(f, -1) : e;
@@ -232,9 +243,9 @@ export function EmbudoProtocolo({
       reducido() ? msR : ms,
     );
   }
-  function elegir(cambio: (p: DatosProtocolo) => DatosProtocolo) {
+  function elegir(cambio: (p: DatosProtocolo) => DatosProtocolo, olvidar?: readonly string[]) {
     if (ocupado) return;
-    enviar({ tipo: "cambiar", cambio });
+    enviar({ tipo: "cambiar", cambio, olvidar });
     enviar({ tipo: "esperar" });
     programar(paso, 170, 40);
   }
@@ -338,11 +349,7 @@ export function EmbudoProtocolo({
     if (!["labs_prequirurgicos", "labs_tomados", "tomar_tsh"].includes(t))
       quedan.push({ texto: ETIQUETA_PENDIENTE[t] });
 
-  const RES: Record<ResultadoValoracion, string> = {
-    apto: "Apto",
-    condicionada: "Condicionada",
-    no_apto: "No apto",
-  };
+  const RES = ETIQUETA_RESULTADO_VALORACION;
   const pantalla = (): {
     seccion?: string;
     pregunta: string;
@@ -424,7 +431,7 @@ export function EmbudoProtocolo({
               juzgar={juzgar}
               esperarAlBajar={L.menorQue}
               mostrarNotaYa={e.notaYa}
-              // eslint-disable-next-line react-hooks/refs -- se llama al teclear Enter, no al pintar
+
               alEnter={() => okTeclado(k)}
               aviso={e.riesgo ? <BloqueRiesgo {...e.riesgo} /> : null}
             />
@@ -495,30 +502,28 @@ export function EmbudoProtocolo({
           ayuda: k === "vpo" ? "Medicina interna." : "Anestesiología.",
           contenido: (
             <GrupoOpcionesEmbudo etiqueta="Resultado">
-              <OpcionEmbudo
-                id={`o-${k}-apto`}
-                titulo="Apto"
-                icono="sello"
-                color="verde"
-                seleccionada={p[k] === "apto"}
-                onClick={() => elegir((x) => ({ ...x, [k]: "apto" }))}
-              />
-              <OpcionEmbudo
-                id={`o-${k}-condicionada`}
-                titulo="Condicionada"
-                icono="atencion"
-                color="naranja"
-                seleccionada={p[k] === "condicionada"}
-                onClick={() => elegir((x) => ({ ...x, [k]: "condicionada" }))}
-              />
-              <OpcionEmbudo
-                id={`o-${k}-no_apto`}
-                titulo="No apto"
-                icono="cruz"
-                color="rojo"
-                seleccionada={p[k] === "no_apto"}
-                onClick={() => elegir((x) => ({ ...x, [k]: "no_apto" }))}
-              />
+              {(
+                [
+                  ["apto", "sello", "verde"],
+                  ["condicionada", "atencion", "naranja"],
+                  ["no_apto", "cruz", "rojo"],
+                ] as const
+              ).map(([r, icono, color]) => (
+                <OpcionEmbudo
+                  key={r}
+                  id={`o-${k}-${r}`}
+                  titulo={ETIQUETA_RESULTADO_VALORACION[r]}
+                  icono={icono}
+                  color={color}
+                  seleccionada={p[k] === r}
+                  onClick={() =>
+                    elegir(
+                      (x) => ({ ...x, [k]: r, [`${k}Nota`]: x[k] === r ? x[`${k}Nota`] : null }),
+                      p[k] === r ? undefined : [`${k}Nota`],
+                    )
+                  }
+                />
+              ))}
               <OpcionEmbudo
                 id={`o-${k}-pedir`}
                 titulo="Aún no"
@@ -526,11 +531,25 @@ export function EmbudoProtocolo({
                 icono="reloj"
                 color="gris"
                 seleccionada={p[k] === "pedir"}
-                onClick={() => elegir((x) => ({ ...x, [k]: "pedir" }))}
+                onClick={() => elegir((x) => ({ ...x, [k]: "pedir", [`${k}Nota`]: null }))}
               />
             </GrupoOpcionesEmbudo>
           ),
         };
+      }
+      case "vpoNota":
+      case "vpaNota": {
+        const k = paso === "vpoNota" ? "vpo" : "vpa";
+        const r = p[k];
+        if (!r || r === "pedir") return { pregunta: "", contenido: null };
+        return pantallaComentario({
+          tipo: k,
+          resultado: r,
+          nota: p[`${k}Nota`] ?? "",
+          alCambiar: (t) => enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, [`${k}Nota`]: t }) }),
+          alNinguna: () => elegir((x) => ({ ...x, [`${k}Nota`]: "" })),
+          alListo: () => !ocupado && enviar({ tipo: "responder", paso }),
+        });
       }
       default: {
         const ed = (x: string) => () => enviar({ tipo: "editar", paso: x });
@@ -638,9 +657,20 @@ export function EmbudoProtocolo({
                     id="s-vpo"
                     clave="VPO"
                     valor={p.vpo && p.vpo !== "pedir" ? RES[p.vpo] : "—"}
+                    detalle={
+                      p.vpo === "no_apto"
+                        ? p.vpoNota?.trim() || "Sin motivo"
+                        : p.vpo && p.vpo !== "pedir"
+                          ? p.vpoNota?.trim() || undefined
+                          : undefined
+                    }
                     tono={p.vpo === "no_apto" ? "rojo" : undefined}
-                    etiqueta={p.vpo && p.vpo !== "pedir" ? null : "pendiente"}
-                    onClick={ed("vpo")}
+                    etiqueta={
+                      !p.vpo || p.vpo === "pedir" || (p.vpo === "no_apto" && !p.vpoNota?.trim())
+                        ? "pendiente"
+                        : null
+                    }
+                    onClick={ed(p.vpo === "no_apto" && !p.vpoNota?.trim() ? "vpoNota" : "vpo")}
                   />
                 ) : null}
                 {falta.vpa ? (
@@ -648,9 +678,20 @@ export function EmbudoProtocolo({
                     id="s-vpa"
                     clave="VPA"
                     valor={p.vpa && p.vpa !== "pedir" ? RES[p.vpa] : "—"}
+                    detalle={
+                      p.vpa === "no_apto"
+                        ? p.vpaNota?.trim() || "Sin motivo"
+                        : p.vpa && p.vpa !== "pedir"
+                          ? p.vpaNota?.trim() || undefined
+                          : undefined
+                    }
                     tono={p.vpa === "no_apto" ? "rojo" : undefined}
-                    etiqueta={p.vpa && p.vpa !== "pedir" ? null : "pendiente"}
-                    onClick={ed("vpa")}
+                    etiqueta={
+                      !p.vpa || p.vpa === "pedir" || (p.vpa === "no_apto" && !p.vpaNota?.trim())
+                        ? "pendiente"
+                        : null
+                    }
+                    onClick={ed(p.vpa === "no_apto" && !p.vpaNota?.trim() ? "vpaNota" : "vpa")}
                   />
                 ) : null}
               </GrupoResumen>
@@ -684,6 +725,7 @@ export function EmbudoProtocolo({
       }
     }
   };
+  // eslint-disable-next-line react-hooks/refs -- las funciones de cada paso solo corren al tocar
   const v = pantalla();
 
   return (

@@ -47,6 +47,8 @@ export function useLecturaDeCartilla(
   const entrada = useRef<HTMLInputElement>(null);
   const cancelador = useRef<AbortController | null>(null);
   const [etapa, setEtapa] = useState<EtapaLectura | null>(null);
+  /** Avance que informa el lector (0 a 1), sobre todo al bajar el modelo la primera vez. */
+  const [fraccion, setFraccion] = useState(0);
   const alLeerRef = useRef(alLeer);
   useEffect(() => {
     alLeerRef.current = alLeer;
@@ -61,9 +63,13 @@ export function useLecturaDeCartilla(
     const control = new AbortController();
     cancelador.current = control;
     setEtapa("leyendo");
+    setFraccion(0);
     const respuesta = await leer(archivo, {
       senal: control.signal,
-      alProgresar: (x) => setEtapa((s) => (s !== null && s !== x ? x : s)),
+      alProgresar: (x, f) => {
+        setEtapa((s) => (s !== null && s !== x ? x : s));
+        if (Number.isFinite(f)) setFraccion((a) => Math.max(a, f));
+      },
     });
     if (control.signal.aborted) return;
     setEtapa(null);
@@ -86,6 +92,7 @@ export function useLecturaDeCartilla(
   return {
     selector,
     etapa,
+    fraccion,
     abrir: () => entrada.current?.click(),
     cancelar: () => {
       cancelador.current?.abort();
