@@ -100,7 +100,7 @@ export function ambitoConNombre(ambito: string): boolean {
 
 /**
  * A dónde va el dispositivo después de canjear: URL limpia, sin el token. El enlace personal
- * (uno por persona, 0032) ya trae su nombre y va directo a /inicio; solo el dispositivo
+ * (uno por persona, 0050) ya trae su nombre y va directo a /inicio; solo el dispositivo
  * compartido de quirófano pasa por "elige tu nombre".
  */
 export function destinoTrasCanje(ambito: string, personalDeclarado: string | null): string {

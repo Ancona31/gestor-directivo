@@ -26,7 +26,7 @@ export default function PaginaEligeNombre() {
 
 async function Lista() {
   const { cliente, sesion } = await exigirSesion({ conNombre: true });
-  // El dispositivo de una persona (enlace personal, 0032) no elige nombre: ya es suyo.
+  // El dispositivo de una persona (enlace personal, 0050) no elige nombre: ya es suyo.
   if (sesion.nombre_fijo) redirect("/inicio");
   const { data, error } = await cliente
     .from("personal_lista")

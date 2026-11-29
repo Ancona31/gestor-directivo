@@ -29,7 +29,7 @@ async function Saludo() {
     .eq("id", sesion.personal_declarado_id)
     .maybeSingle();
   // Si la persona se dio de baja, la lista ya no la muestra. Un dispositivo compartido elige de
-  // nuevo; el de una persona (enlace personal, 0032) ya no tiene a quién volver.
+  // nuevo; el de una persona (enlace personal, 0050) ya no tiene a quién volver.
   if (!data?.nombre_completo) redirect(sesion.nombre_fijo ? RUTA_SIN_ACCESO : "/elige-nombre");
 
   return (

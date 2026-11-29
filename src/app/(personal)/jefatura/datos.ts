@@ -41,7 +41,7 @@ export interface PersonaFicha {
   /** La que cubre hoy, si hay. */
   ausenteHoy: AusenciaFicha | null;
   dispositivos: number;
-  /** Enlace personal vigente (0032): desde cuándo y cuántos dispositivos entraron con él. */
+  /** Enlace personal vigente (0050): desde cuándo y cuántos dispositivos entraron con él. */
   enlace: { desde: string; dispositivos: number } | null;
 }
 

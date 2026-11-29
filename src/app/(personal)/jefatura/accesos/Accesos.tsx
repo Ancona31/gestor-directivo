@@ -50,7 +50,7 @@ const AMBITOS: Record<string, string> = {
 };
 
 /**
- * Dispositivos con acceso al servicio. Los enlaces son por persona (0032) y se administran en
+ * Dispositivos con acceso al servicio. Los enlaces son por persona (0050) y se administran en
  * la ficha de cada una; aquí se ve quién está dentro y se cierra un dispositivo suelto.
  */
 export function Accesos({ dispositivos }: { dispositivos: Dispositivo[] }) {

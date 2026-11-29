@@ -193,7 +193,7 @@ export async function idDe(servicioId: string, nombre: string): Promise<string> 
   return data.id;
 }
 
-/** Crea (o regenera) el enlace personal de alguien del servicio (0032). */
+/** Crea (o regenera) el enlace personal de alguien del servicio (0050). */
 export async function crearEnlacePersona(servicioId: string, nombre: string): Promise<string> {
   const persona = await idDe(servicioId, nombre);
   return sinError(

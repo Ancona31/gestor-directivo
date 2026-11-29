@@ -13,7 +13,7 @@ import {
   ultimaBitacoraDeSesion,
 } from "./apoyo/supabase";
 
-// Canje del enlace secreto contra el Supabase local (AUDITORIA §5.2, F0-06). Desde 0032 el
+// Canje del enlace secreto contra el Supabase local (AUDITORIA §5.2, F0-06). Desde 0050 el
 // enlace del personal es por persona: el dispositivo queda ligado a ella, sin elegir nombre.
 test.skip(!haySupabase, motivoSinSupabase);
 

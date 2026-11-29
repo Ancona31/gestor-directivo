@@ -9,7 +9,7 @@
 #   c) canje concurrente con regeneración del enlace (en los dos órdenes): ninguna sesión
 #      vigente queda colgando de un enlace revocado.
 #   d) dos regeneraciones simultáneas del mismo ámbito: ambas terminan y queda un solo enlace vigente.
-#   Enlace por persona (0032):
+#   Enlace por persona (0050):
 #   f) canje del enlace de una persona mientras se regenera (en los dos órdenes): ninguna sesión
 #      vigente cuelga de un enlace revocado; la sesión que sobrevive es de esa persona.
 #   g) canje del enlace de una persona mientras se le da de baja: ninguna sesión vigente de una

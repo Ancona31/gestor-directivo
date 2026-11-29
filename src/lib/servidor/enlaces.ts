@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 
 /**
- * Enlaces de acceso por persona (0032), del lado del servidor. Sin la clave de servicio: corre
+ * Enlaces de acceso por persona (0050), del lado del servidor. Sin la clave de servicio: corre
  * con la sesión del jefe y la base (app.fn_crear_enlace_persona) comprueba que lo es.
  *
  * No es una Server Action: el token en claro solo vive dentro del servidor. La acción de la

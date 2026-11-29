@@ -1,6 +1,6 @@
 # F1 · Enlace de acceso por persona
 
-Rama `f1-enlace-por-persona`, creada desde `foundation` (63f122f). Datos 100 % ficticios. Migración nueva: `0032_enlace_por_persona.sql`. No se empujó ni se fusionó.
+Rama `f1-enlace-por-persona`, creada desde `foundation` (63f122f). Datos 100 % ficticios. Migración nueva: `0050_enlace_por_persona.sql`. No se empujó ni se fusionó.
 
 Decisión que se implementa (entrevista del 29-nov, `docs/decisiones/2026-11-29-embudos.md`): "Enlaces de acceso: uno por persona (dar de baja a alguien no afecta a los demás; desaparece 'elige tu nombre')". Se suman dos precisiones del dueño:
 
@@ -9,7 +9,7 @@ Decisión que se implementa (entrevista del 29-nov, `docs/decisiones/2026-11-29-
 
 ## 1. Qué cambió
 
-### Modelo (0032)
+### Modelo (0050)
 
 - **Personal vs. compartidos.**
   - `privado.enlaces_acceso.personal_id` marca el enlace de una persona, y solo existe en el ámbito `personal`.
@@ -54,15 +54,14 @@ Decisión que se implementa (entrevista del 29-nov, `docs/decisiones/2026-11-29-
 
 ### Migración de datos (lo ya sembrado y staging)
 
-- 0032 **revoca los enlaces de personal por servicio vigentes**. Por el disparador de 0004, sus sesiones caen en cascada: nadie queda entrando con un enlace compartido.
+- 0050 **revoca los enlaces de personal por servicio vigentes**. Por el disparador de 0004, sus sesiones caen en cascada: nadie queda entrando con un enlace compartido.
   - Tras aplicarla en staging, todo el personal debe recibir su enlace nuevo desde su ficha.
   - Quirófano, kiosko y pantalla no se tocan.
 - **Probado encima de staging simulado:**
   - escenario: base con 0001–0043, la semilla, un enlace de personal por servicio vigente y un dispositivo dentro;
-  - 0032 corre limpia: 0 enlaces vigentes y la sesión heredada revocada;
+  - 0050 corre limpia: 0 enlaces vigentes y la sesión heredada revocada;
   - la cadena de auditoría queda íntegra.
-- **⚠ Numeración.** El rango asignado era 0032–0039, pero staging ya tiene 0043. `npm run verificar` pasa (sin `develop` local solo revisa la estructura). Con `BASE_REF=foundation` marca "numerada antes de la última fusionada", y `supabase db push` la rechazaría sin `--include-all`.
-  - **Al integrar, renumérala después de la última fusionada** (p. ej. 0050). Su contenido no depende del orden respecto a 0040–0049.
+- **Numeración.** Nació como 0050, pero staging ya tiene 0043 y `supabase db push` la habría rechazado. Se renumeró a **0050**, después del rango del censo (0044–0049); `BASE_REF=foundation npm run verificar` pasa. Su contenido no depende del orden respecto a 0040–0049.
 - `app.crear_enlace(servicio, 'personal')` se conserva solo por compatibilidad: muchas pruebas SQL de otros equipos lo usan. Ninguna ruta de la app lo llama.
 
 ## 2. Verificación
@@ -74,14 +73,14 @@ Decisión que se implementa (entrevista del 29-nov, `docs/decisiones/2026-11-29-
 | `npm run pruebas` | ✓ 311 |
 | `npm run build` | ✓ |
 | `npm run verificar` | ✓ (con la salvedad de numeración de arriba) |
-| `npm run e2e -- --trace off` | ✓ 39 pruebas, contra el Supabase propio (0001–0043 + 0032) |
+| `npm run e2e -- --trace off` | ✓ 39 pruebas, contra el Supabase propio (0001–0043 + 0050) |
 | `BD_LOCAL=f1_jefatura npm run bd:todo` (dos veces) | 1.ª: todo ✓ salvo `020_semilla` (inestabilidad ajena, ver abajo) · 2.ª: las 25 baterías ✓ |
 | `npm run bd:semilla` / `ENLACES=1` | ✓ |
-| `src/tipos/bd.ts` | regenerado desde el Supabase propio con 0001–0043 + 0032 |
+| `src/tipos/bd.ts` | regenerado desde el Supabase propio con 0001–0043 + 0050 |
 
 Pruebas nuevas o ampliadas:
 
-- **`032_enlace_por_persona.sql`:**
+- **`050_enlace_por_persona.sql`:**
   - crear, regenerar y revocar;
   - el canje con nombre fijo, sin elegir nombre;
   - otra persona, el quirófano y el kiosko no se ven afectados;
@@ -105,16 +104,15 @@ Pruebas nuevas o ampliadas:
   - crear, copiar y regenerar desde la ficha, con el médico intacto, y cerrar un dispositivo;
   - la baja cierra solo sus dispositivos.
 
-**Inestabilidad ajena:** `020_semilla.sql` falló una vez, a las 00:04 de Mérida, con "reingreso": `reingreso_dias` dio 11 en vez de 12. La semilla fija el egreso previo a una hora fija hace 12 días y el reingreso a "ahora", así que justo después de la medianoche de Mérida la diferencia es de 11. No lo causa 0032, que no toca estancias. Es del equipo de la semilla (F0-16).
+**Inestabilidad ajena:** `020_semilla.sql` falló una vez, a las 00:04 de Mérida, con "reingreso": `reingreso_dias` dio 11 en vez de 12. La semilla fija el egreso previo a una hora fija hace 12 días y el reingreso a "ahora", así que justo después de la medianoche de Mérida la diferencia es de 11. No lo causa 0050, que no toca estancias. Es del equipo de la semilla (F0-16).
 
 ## 3. Requiere decisión
 
 1. **Caducidad del enlace:** apagada (precisión del dueño). Si se quiere mensual, basta con poner `banderas.enlace_caducidad_dias = 30`; falta decidir si va con pantalla.
 2. **Dispositivos por persona: sin límite.** Hoy una persona puede abrir su enlace en varios aparatos. La ficha muestra cuántos y se pueden cerrar. Lo conservador sin decisión es no bloquear; un tope (p. ej. 2) se agrega en el canje.
-3. **Renumerar 0032** al integrar (ver arriba).
-4. **Retirar del todo `crear_enlace(servicio, 'personal')`.** Requiere reescribir pruebas SQL de otros equipos (009, 011–016, 018, 040 y concurrencias); conviene hacerlo en un lote coordinado.
-5. **Aviso al jefe cuando un enlace se canjea desde un dispositivo nuevo** (AUDITORIA §5.2 lo recomendaba). No está construido.
-6. **Etiqueta del dispositivo** ("celular de guardia"). La columna existe, pero no hay pantalla.
+3. **Retirar del todo `crear_enlace(servicio, 'personal')`.** Requiere reescribir pruebas SQL de otros equipos (009, 011–016, 018, 040 y concurrencias); conviene hacerlo en un lote coordinado.
+4. **Aviso al jefe cuando un enlace se canjea desde un dispositivo nuevo** (AUDITORIA §5.2 lo recomendaba). No está construido.
+5. **Etiqueta del dispositivo** ("celular de guardia"). La columna existe, pero no hay pantalla.
 
 ## 4. Riesgos del acceso por enlace (para el módulo de autenticación)
 
@@ -161,5 +159,5 @@ Cómo colgarlo:
 ## 6. Lo que no se pudo probar sin Supabase real
 
 - Todo corrió contra Supabase local (Auth, PostgREST y Postgres 17) y Postgres 16 simple.
-- 0032 encima de staging solo se simuló, con una base local con 0001–0043 y datos. No se probó en el proyecto real ni con `supabase db push` (ver numeración).
+- 0050 encima de staging solo se simuló, con una base local con 0001–0043 y datos. No se probó en el proyecto real ni con `supabase db push` (ver numeración).
 - El origen de la URL del enlace (`x-forwarded-host` y `x-forwarded-proto`) no se probó detrás de Vercel.

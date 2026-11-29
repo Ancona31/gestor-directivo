@@ -1,4 +1,4 @@
--- Pruebas de 0032 (enlace por persona): el jefe crea, regenera y revoca el enlace de cada
+-- Pruebas de 0050 (enlace por persona): el jefe crea, regenera y revoca el enlace de cada
 -- persona; el canje liga el dispositivo a ESA persona (sin "elige tu nombre"); la baja cierra
 -- solo sus dispositivos; los enlaces compartidos no tocan los personales; todo auditado sin la
 -- huella. La concurrencia está en concurrencia_acceso.sh (f–i).
