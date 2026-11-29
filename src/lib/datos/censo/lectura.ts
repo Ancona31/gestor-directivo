@@ -9,6 +9,7 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import {
   alertaTiempoEnEstado,
   alertasLaboratorio,
+  faltaActualizacionHoy,
   ambulanciaSugerida,
   avisosProgramacion,
   diagnosticoHbControl,
@@ -58,8 +59,12 @@ export interface PacienteDelCenso extends FilaCenso {
   pendientesTexto: string[];
   /** A cargo de otro servicio sin la actualización de hoy. */
   faltaActualizacionHoy: boolean;
-  /** Lo que viaja a la programación: Hb < 10, valoraciones condicionadas con su condición. */
+  /** Lo que viaja a la programación: Hb < 10 y comentarios de VPO/VPA (app.avisos_programacion). */
   avisosProgramacion: string[];
+  /** Tratante temporal (modo "rol al asignar cama", sin cama todavía). */
+  tratanteTemporal: boolean;
+  /** Hasta cuándo puede anular el ingreso quien lo hizo (o el jefe). */
+  anulableHasta: string | null;
   ambulanciaSugerida: boolean;
   /** "Operó Dr. X en suplencia de Dr. Y" o null. */
   suplenciaTexto: string | null;
@@ -129,9 +134,12 @@ export function armarCenso(c: CensoCrudo, ahora: Date): CensoDelDia {
       diasCamaPerdidos: diasCamaPerdidos(f.horas_alta_demorada),
       alertaRoja: f.paciente.alergias.length > 0 || f.anticoagulante,
       pendientesTexto: f.pendientes.map(textoPendiente),
-      faltaActualizacionHoy:
-        f.a_cargo_otro_servicio !== null && !f.a_cargo_otro_servicio.actualizado_hoy,
-      avisosProgramacion: avisosProgramacion(f.labs.hb?.valor ?? null, f.valoraciones, config),
+      faltaActualizacionHoy: faltaActualizacionHoy(f, c.desde),
+      avisosProgramacion:
+        f.avisos_programacion ??
+        avisosProgramacion(f.labs.hb?.valor ?? null, f.valoraciones, config),
+      tratanteTemporal: f.medico_tratante?.temporal ?? false,
+      anulableHasta: f.ingreso?.anulable_hasta ?? null,
       ambulanciaSugerida: f.ambulancia_sugerida ?? ambulanciaSugerida(f.diagnostico.cie10, config),
       suplenciaTexto: textoSuplencia(f.suplencia ?? null),
     };

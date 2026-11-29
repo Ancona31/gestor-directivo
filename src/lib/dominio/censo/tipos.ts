@@ -23,6 +23,7 @@ export type TareaPreparacion = Enum["tarea_preparacion"];
 export type Comorbilidad = "hipertension" | "diabetes" | "tiroides" | "cardiopatia" | "otra";
 
 /** Lo que impide operar además de "grave" (§4; 0040). */
+/** @deprecated Ronda 2: ya no hay impedimentos; se marca grave con su motivo (MOTIVOS_GRAVE). */
 export type Impedimento = "tce_sin_resolver" | "derrame_pleural";
 
 export type ColorSemaforo = "verde" | "amarillo" | "rojo";

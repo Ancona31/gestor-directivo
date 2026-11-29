@@ -31,7 +31,16 @@ export interface ContadoresEncabezado {
   graves: number;
   listosParaProgramar: number;
   programados: number;
-  ocupacion: { ocupadas: number; camas: number | null; porcentaje: number | null };
+  /**
+   * Ocupadas = a cargo del servicio fuera de cama ajena (el que espera cama ocupa cama).
+   * sobreocupacion: puntos sobre 100 % (0 si no se pasa).
+   */
+  ocupacion: {
+    ocupadas: number;
+    camas: number | null;
+    porcentaje: number | null;
+    sobreocupacion: number | null;
+  };
 }
 
 const porcentaje = (parte: number, total: number) =>
@@ -76,6 +85,13 @@ export function contadoresEncabezado(
     graves,
     listosParaProgramar: listos,
     programados,
-    ocupacion: { ocupadas, camas, porcentaje: camas ? porcentaje(ocupadas, camas) : null },
+    ocupacion: {
+      ocupadas,
+      camas,
+      porcentaje: camas ? porcentaje(ocupadas, camas) : null,
+      sobreocupacion: camas
+        ? Math.max(0, Math.round(((porcentaje(ocupadas, camas) ?? 0) - 100) * 10) / 10)
+        : null,
+    },
   };
 }

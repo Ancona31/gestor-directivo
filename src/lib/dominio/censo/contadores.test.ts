@@ -29,7 +29,7 @@ describe("contadores del encabezado", () => {
     expect(c.hospitalizados).toBe(6);
     expect(c.enCamaAjena).toBe(1);
     expect(c.enEsperaDeCama).toBe(1);
-    expect(c.ocupacion).toEqual({ ocupadas: 5, camas: 10, porcentaje: 50 });
+    expect(c.ocupacion).toEqual({ ocupadas: 5, camas: 10, porcentaje: 50, sobreocupacion: 0 });
   });
 
   it("pendientes de egresar: listos, demorados y prealtas cumplidas", () => {
@@ -52,7 +52,7 @@ describe("contadores del encabezado", () => {
     expect(
       contadoresEncabezado(filas, { ingresos: 0, egresos: 0, cirugiasRealizadas: 0 }, null, AHORA)
         .ocupacion,
-    ).toEqual({ ocupadas: 5, camas: null, porcentaje: null });
+    ).toEqual({ ocupadas: 5, camas: null, porcentaje: null, sobreocupacion: null });
     expect(
       contadoresEncabezado([], { ingresos: 0, egresos: 0, cirugiasRealizadas: 0 }, 10, AHORA)
         .estanciaProlongada,
@@ -217,5 +217,33 @@ describe("siguiente paso: una sola acción principal (orden de nextStep de la ma
         accionable: false,
       });
     });
+  });
+});
+
+describe("ocupación con espera y sobreocupación (ronda 2, mismo caso que 076)", () => {
+  it("4 a cargo (uno en espera de cama) sobre 2 camas: 200 %, 100 puntos de sobreocupación", () => {
+    const filas = [
+      filaPrueba({ cama: "A1" }),
+      filaPrueba({ cama: null }),
+      filaPrueba({ cama: "B7" }),
+      filaPrueba({ cama: "B8" }),
+      filaPrueba({ cama: "X", via_ingreso: "otro_servicio" }),
+    ];
+    const c = contadoresEncabezado(
+      filas,
+      { ingresos: 0, egresos: 0, cirugiasRealizadas: 0 },
+      2,
+      AHORA,
+    );
+    expect(c.ocupacion).toEqual({ ocupadas: 4, camas: 2, porcentaje: 200, sobreocupacion: 100 });
+    expect(c.enEsperaDeCama).toBe(1);
+    expect(
+      contadoresEncabezado(
+        filas.slice(0, 3),
+        { ingresos: 0, egresos: 0, cirugiasRealizadas: 0 },
+        9,
+        AHORA,
+      ).ocupacion,
+    ).toEqual({ ocupadas: 3, camas: 9, porcentaje: 33.3, sobreocupacion: 0 });
   });
 });

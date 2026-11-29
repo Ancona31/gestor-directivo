@@ -43,7 +43,17 @@ export interface ConfigCenso {
   hb_control_cie10: string[];
   /** Prefijos CIE-10 en que se sugiere ambulancia al egreso. */
   ambulancia_cie10: string[];
+  /**
+   * Cómo se asigna el tratante en ingresos que no son posquirúrgicos ni reingresos (consulta
+   * externa conserva su regla): quien_ingresa (por omisión), rol_al_ingresar o rol_al_asignar_cama.
+   */
+  tratante_modo: ModoTratante | string;
+  /** Minutos en que quien ingresó (o el jefe) puede anular el ingreso. */
+  anular_ingreso_min: number;
 }
+
+/** Modos de asignación del médico tratante (banderas.censo.tratante_modo, 0073). */
+export type ModoTratante = "quien_ingresa" | "rol_al_ingresar" | "rol_al_asignar_cama";
 
 export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
   hb_baja: 10,
@@ -100,6 +110,8 @@ export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
     "M50",
     "M51",
   ],
+  tratante_modo: "quien_ingresa",
+  anular_ingreso_min: 15,
 });
 
 function mismoTipo(fabrica: unknown, valor: unknown): boolean {
