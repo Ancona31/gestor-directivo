@@ -49,7 +49,7 @@ Los escritores no pueden hacer `git push`: el orquestador integra sus ramas loca
 - `f0-14-16`: archivos con almacenamiento privado (0018) y semilla local de datos ficticios (`npm run bd:semilla`).
 - `f1-jefatura`: acceso del jefe con correo y contraseña, plantilla, rol, servicio, turnos (0030–0031).
 - `f1-censo-servidor`: tablas y operaciones del censo (0040–0043), reglas en `src/lib/dominio/censo/`, envoltorios en `src/lib/datos/censo/`.
-- Staging: migraciones 0001–0017 aplicadas (PR 1 y 2 a `develop`). Faltan 0018–0043.
+- Staging: PR 1, 2 y 3 fusionados a `develop`. Autorización permanente de Ángel para fusionar a `develop` con lote completo y CI en verde (no aplica a `main`).
 
 Reportes de cada escritor en `docs/estado/reportes/`; cada uno trae su lista "Requiere decisión".
 
