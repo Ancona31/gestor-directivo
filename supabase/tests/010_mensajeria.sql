@@ -35,8 +35,8 @@ begin
   b := app.fn_notificar('00000000-0000-0000-0000-0000000000b1', 'estancia_prolongada', 'atencion',
                         'Estancia prolongada (repetida)', 'estancia:123:2026-11-28');
   assert a = b, 'la misma clave devuelve la misma notificación';
-  assert (select count(*) from public.notificaciones) = 1, 'no se duplica';
-  assert (select titulo from public.notificaciones) = 'Estancia prolongada', 'no se sobrescribe';
+  assert (select count(*) from public.notificaciones where servicio_id = '00000000-0000-0000-0000-0000000000b1') = 1, 'no se duplica';
+  assert (select titulo from public.notificaciones where servicio_id = '00000000-0000-0000-0000-0000000000b1') = 'Estancia prolongada', 'no se sobrescribe';
   -- La misma clave en otro servicio es otra notificación.
   c := app.fn_notificar('00000000-0000-0000-0000-0000000000b2', 'estancia_prolongada', 'atencion',
                         'Estancia prolongada', 'estancia:123:2026-11-28');

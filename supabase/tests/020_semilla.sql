@@ -101,6 +101,43 @@ begin
   assert coalesce(current_setting('app.navegador', true), '') = '';
 end $$;
 
+-- Lo del censo (0040–0043): por sus funciones, a nombre del jefe de prueba
+do $$
+declare
+  s constant uuid := '5e3d0000-0000-4000-8000-000000000101';
+  c jsonb;
+begin
+  assert (select count(*) from public.laboratorios where servicio_id = s) = 22, 'un laboratorio por paciente con Hb';
+  assert not exists (select from public.estancias e where e.servicio_id = s and e.hb_ultima is distinct from
+           (select l.hb from public.laboratorios l where l.estancia_id = e.id and l.hb is not null
+             order by l.tomado_en desc, l.secuencia desc limit 1)), 'hb_ultima sale del laboratorio';
+  assert (select count(*) from public.valoraciones where servicio_id = s) > 0;
+  assert (select count(*) from public.pendientes where servicio_id = s and origen = 'regla' and estado = 'abierto') > 0,
+    'los recién ingresados conservan sus pendientes automáticos';
+  assert (select count(*) from public.pendientes where servicio_id = s and origen = 'manual' and estado = 'abierto') >= 7;
+  assert (select count(*) from public.salidas_operado where servicio_id = s) = 9;
+  assert (select count(*) from public.pendiente_actualizaciones where servicio_id = s) = 1;
+  assert exists (select from public.estancias where servicio_id = s and 'tce_sin_resolver' = any (impedimentos));
+  assert exists (select from public.notificaciones where servicio_id = s and tipo = 'hb_posquirurgica_baja'),
+    'aviso de Hb posquirúrgica baja (paciente 20)';
+  -- Los listos para programar están en verde (el semáforo coincide con el estado sembrado)
+  assert not exists (select from public.estancias e where e.servicio_id = s and e.egreso_en is null
+                       and e.estado = 'listo_para_programar' and app.semaforo_prequirurgico(e) ->> 'color' <> 'verde');
+  assert not exists (select from auditoria.cambios where servicio_id = s and ambito <> 'jefe'
+                       and tabla in ('public.laboratorios', 'public.valoraciones', 'public.pendientes',
+                                     'public.salidas_operado', 'public.pendiente_actualizaciones'));
+  -- El censo del día se lee completo como el jefe de prueba
+  perform set_config('request.jwt.claim.sub', '5e3d0000-0000-4000-8000-00000000a001', true);
+  c := app.censo_del_dia();
+  perform set_config('request.jwt.claim.sub', '', true);
+  assert jsonb_array_length(c -> 'pacientes') = 24 and (c #>> '{ocupacion,en_cama_ajena}')::int = 1, c -> 'ocupacion';
+end $$;
+
+create temp table conteo_censo as
+  select (select count(*) from public.laboratorios) as labs, (select count(*) from public.valoraciones) as val,
+         (select count(*) from public.pendientes) as pend, (select count(*) from public.salidas_operado) as salidas,
+         (select count(*) from public.pendiente_actualizaciones) as act, (select count(*) from public.notificaciones) as notif;
+
 -- Segunda corrida: nada nuevo
 \ir ../seed/semilla.sql
 
@@ -114,6 +151,10 @@ begin
          (select sum(version) from public.estancias), (select ultimo_orden from public.rol_tratante)
     into b;
   assert a = b, format('la segunda corrida cambió algo: %s → %s', a, b);
+  assert (select c from conteo_censo c) = (select row((select count(*) from public.laboratorios),
+           (select count(*) from public.valoraciones), (select count(*) from public.pendientes),
+           (select count(*) from public.salidas_operado), (select count(*) from public.pendiente_actualizaciones),
+           (select count(*) from public.notificaciones))::conteo_censo), 'la segunda corrida duplicó lo del censo';
   assert auditoria.verificar_cadena('5e3d0000-0000-4000-8000-000000000101') is null, 'cadena del servicio';
   assert auditoria.verificar_cadena(null) is null, 'cadena global';
 end $$;

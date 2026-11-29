@@ -24,8 +24,9 @@
 -- espera de cama, prealta, alta demorada, envío a tercer nivel, consulta externa, reingreso,
 -- operados de ayer con cirugía cerrada, programados, en cola y una suspendida, alergias,
 -- anticoagulante y hemoglobina fuera de rango; y dos egresos recientes.
--- Pendientes, valoraciones, interconsultas y los demás laboratorios (glucosa, TP, plaquetas)
--- llegan con las tablas del equipo A (A-05, A-06, A-11): cuando existan, se agregan aquí.
+-- Laboratorios, valoraciones VPO/VPA, pendientes (automáticos y manuales), "a cargo de otro
+-- servicio" con su actualización diaria y salidas del operado entran por las funciones del censo
+-- (0040–0043). Interconsultas: cuando exista su tabla, se agregan aquí.
 
 -- ── Guarda ─────────────────────────────────────────────────────────────────────
 do $$
@@ -288,6 +289,83 @@ update public.estancias set egreso_en = pg_temp.semilla_hora(1, '12:00'), egreso
 -- El paciente 19 regresa con infección posquirúrgica: reingreso detectado por la base (con su
 -- médico tratante anterior, sin avanzar el rol).
 do $$ begin perform pg_temp.semilla_ingresar(s) from semilla_pacientes s where s.n = 19; end $$;
+
+-- ── Lo del censo (0040–0043), por sus funciones ────────────────────────────────
+-- Antes de fijar los estados: estas funciones recalculan "recién ingresado / listo para
+-- programar" con el semáforo, y abajo se fijan los estados del escenario. Idempotente: claves
+-- fijas en laboratorios y valoraciones, pendientes que ya existen abiertos, y salidas, "a cargo"
+-- e impedimentos solo si faltan (cada UPDATE sube la versión de la estancia, aunque no cambie).
+-- Los internados que no son "recién ingresado" tienen el protocolo completo: Hb (la de la
+-- tabla), TP, plaquetas, glucosa del diabético, TSH del tiroideo, ECG, tele de tórax y VPO/VPA
+-- aptas cuando se requieren. Los recién ingresados conservan sus pendientes automáticos.
+create or replace function pg_temp.semilla_uuid(tipo text, n int) returns uuid
+language sql immutable as $$ select md5('semilla:' || tipo || ':' || n)::uuid $$;
+
+do $$
+declare
+  p semilla_pacientes;
+  e public.estancias;
+  completo boolean;
+begin
+  for p in select * from semilla_pacientes order by n loop
+    select * into e from public.estancias where id = pg_temp.semilla_estancia(p.n);
+    completo := p.estado <> 'recien_ingresado';
+    if p.hb is not null then
+      perform app.fn_capturar_laboratorios(
+        p_estancia => e.id, p_hb => p.hb,
+        p_tp_seg => case when completo then 12.5 end,
+        p_plaquetas => case when completo then 240000 end,
+        p_glucosa => case when completo and 'diabetes' = any (p.comorbilidades) then 145 end,
+        p_tsh => case when completo and 'tiroides' = any (p.comorbilidades) then 2.4 end,
+        p_tomado_en => least(e.ingreso_en + interval '1 hour', now()),
+        p_clave_idempotencia => pg_temp.semilla_uuid('labs', p.n));
+    end if;
+    if completo then
+      perform app.fn_completar_ingreso(e.id, p_protocolo => array['ecg', 'rx_torax']);
+      if e.edad_al_ingreso > 45 or cardinality(e.comorbilidades) > 0 then
+        perform app.fn_capturar_valoracion(e.id, 'vpo', 'apto', app.fecha_merida(e.ingreso_en),
+          p_riesgo => 'Goldman I', p_clave_idempotencia => pg_temp.semilla_uuid('vpo', p.n));
+        perform app.fn_capturar_valoracion(e.id, 'vpa',
+          case when e.edad_al_ingreso > 75 then 'condicionada' else 'apto' end::public.resultado_valoracion,
+          app.fecha_merida(e.ingreso_en), p_riesgo => 'ASA II',
+          p_clave_idempotencia => pg_temp.semilla_uuid('vpa', p.n));
+      end if;
+    end if;
+  end loop;
+
+  -- Pendientes manuales rápidos (si ya están abiertos, la función devuelve el mismo)
+  perform app.fn_crear_pendiente(pg_temp.semilla_estancia(1), 'otro', 'Ecocardiograma (lo pidió medicina interna)');
+  perform app.fn_crear_pendiente(pg_temp.semilla_estancia(7), 'curacion');
+  perform app.fn_crear_pendiente(pg_temp.semilla_estancia(10), 'donadores');
+  perform app.fn_crear_pendiente(pg_temp.semilla_estancia(20), 'rx_control');
+  perform app.fn_crear_pendiente(pg_temp.semilla_estancia(21), 'actualizar_labs');
+
+  -- TCE sin resolver del politraumatizado
+  if not exists (select from public.estancias
+                  where id = pg_temp.semilla_estancia(9) and 'tce_sin_resolver' = any (impedimentos)) then
+    perform app.fn_marcar_impedimentos(pg_temp.semilla_estancia(9), array['tce_sin_resolver']);
+  end if;
+
+  -- A cargo de Medicina Interna, con su actualización de hoy
+  if not exists (select from public.pendientes
+                  where estancia_id = pg_temp.semilla_estancia(8) and tipo = 'a_cargo_otro_servicio') then
+    perform app.fn_a_cargo_otro_servicio(pg_temp.semilla_estancia(8), 'Descompensación cardiaca', 'Medicina Interna');
+  end if;
+  perform app.fn_actualizacion_diaria(
+    (select id from public.pendientes where estancia_id = pg_temp.semilla_estancia(8)
+        and tipo = 'a_cargo_otro_servicio' and estado = 'abierto'),
+    'Estable; interna ajusta diurético (prueba)', pg_temp.semilla_uuid('actualizacion', 8));
+
+  -- Salida de los operados (una por cirugía; el estado final lo fija la sección de abajo)
+  for p in select s.* from semilla_pacientes s where s.n in (7, 10, 11, 12, 13, 14, 15, 16, 20) order by s.n loop
+    if not exists (select from public.salidas_operado where estancia_id = pg_temp.semilla_estancia(p.n)) then
+      perform app.fn_salida_operado(pg_temp.semilla_estancia(p.n),
+        case when p.estado = 'prealta' then 'prealta' when p.estado = 'en_evolucion' then 'en_evolucion'
+             else 'alta' end::public.salida_operado,
+        case when p.estado = 'en_evolucion' then p.motivo end);
+    end if;
+  end loop;
+end $$;
 
 -- ── Estados y hemoglobina ──────────────────────────────────────────────────────
 -- Los de juicio clínico (en evolución, prealta, listo para alta, alta demorada) van marcados a

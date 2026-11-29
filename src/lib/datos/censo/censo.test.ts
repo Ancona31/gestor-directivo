@@ -1,0 +1,316 @@
+import { describe, expect, it } from "vitest";
+import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { AHORA, filaPrueba, horasAntes } from "@/lib/dominio/censo/fixtura.test-util";
+import type { CensoCrudo } from "@/lib/dominio/censo";
+import { ErrorCenso, errorCenso } from "./errores";
+import { armarCenso, leerCensoDelDia } from "./lectura";
+import {
+  cambiarCama,
+  capturarLaboratorios,
+  egresar,
+  ingresarPaciente,
+  marcarAltaDemorada,
+  registrarEnvioTercerNivel,
+  resolverPendiente,
+} from "./operaciones";
+
+type Respuesta = { data?: unknown; error?: { code: string; message: string; hint?: string } };
+
+/** Cliente falso: registra cada llamada a app.* y responde lo que diga `responder`. */
+function clienteFalso(responder: (nombre: string, args: Record<string, unknown>) => Respuesta) {
+  const llamadas: { esquema: string; nombre: string; args: Record<string, unknown> }[] = [];
+  const cliente = {
+    schema: (esquema: string) => ({
+      rpc: async (nombre: string, args: Record<string, unknown> = {}) => {
+        llamadas.push({ esquema, nombre, args });
+        const r = responder(nombre, args);
+        return { data: r.data ?? null, error: r.error ?? null };
+      },
+    }),
+  } as unknown as ClienteSupabase;
+  return { cliente, llamadas };
+}
+
+describe("errores de la base", () => {
+  it("SQLSTATE y hint → código estable; el mensaje en español se conserva", () => {
+    expect(
+      errorCenso({
+        code: "23505",
+        message: "La cama 1 ya está ocupada por X",
+        hint: "cama_ocupada",
+      }),
+    ).toMatchObject({ codigo: "cama_ocupada", message: "La cama 1 ya está ocupada por X" });
+    expect(errorCenso({ code: "40001", message: "cambió" }).codigo).toBe("conflicto_version");
+    expect(errorCenso({ code: "22023", message: "Falta el diagnóstico" }).codigo).toBe(
+      "dato_invalido",
+    );
+    expect(errorCenso({ code: "P0002", message: "x" }).codigo).toBe("no_encontrado");
+    expect(errorCenso({ code: "P0001", message: "x" }).codigo).toBe("regla");
+    expect(errorCenso({ code: "42501", message: "permission denied for function x" }).message).toBe(
+      "Tu sesión no tiene permiso para esta acción.",
+    );
+    expect(errorCenso({ code: "42501", message: "Solo el jefe reasigna" }).message).toBe(
+      "Solo el jefe reasigna",
+    );
+    expect(errorCenso({ code: "XX000", message: "boom" }).codigo).toBe("desconocido");
+  });
+});
+
+describe("operaciones: arman la llamada a app.fn_*", () => {
+  it("ingreso con lo que ya traía: dos llamadas idempotentes, sin argumentos vacíos", async () => {
+    const { cliente, llamadas } = clienteFalso((n) =>
+      n === "fn_ingresar_paciente"
+        ? {
+            data: {
+              estancia_id: "e",
+              paciente_id: "p",
+              resultado: "creada",
+              medico_tratante_id: "m",
+              reingreso_de_id: null,
+              reingreso_dias: null,
+            },
+          }
+        : { data: { estado: "listo_para_programar", semaforo: { color: "verde", motivos: [] } } },
+    );
+    const r = await ingresarPaciente(cliente, {
+      clave: "c",
+      nombre: "Paciente Prueba",
+      via: "urgencias",
+      nss: "9900000001",
+      agregado: "1M1990OR",
+      diagnosticoTexto: "Fractura",
+      labs: { hb: 13, tpSeg: 12, plaquetas: 200_000 },
+      protocolo: ["ecg", "rx_torax"],
+    });
+    expect(llamadas.map((l) => [l.esquema, l.nombre])).toEqual([
+      ["app", "fn_ingresar_paciente"],
+      ["app", "fn_completar_ingreso"],
+    ]);
+    expect(llamadas[0].args).toEqual({
+      p_clave_idempotencia: "c",
+      p_nombre_completo: "Paciente Prueba",
+      p_via_ingreso: "urgencias",
+      p_nss: "9900000001",
+      p_agregado: "1M1990OR",
+      p_diagnostico_texto: "Fractura",
+    });
+    expect(llamadas[1].args).toEqual({
+      p_estancia: "e",
+      p_hb: 13,
+      p_tp_seg: 12,
+      p_plaquetas: 200_000,
+      p_protocolo: ["ecg", "rx_torax"],
+    });
+    expect(r).toMatchObject({
+      estanciaId: "e",
+      resultado: "creada",
+      completado: { estado: "listo_para_programar" },
+    });
+  });
+
+  it("ya internado: no completa nada", async () => {
+    const { cliente, llamadas } = clienteFalso(() => ({
+      data: {
+        estancia_id: "e",
+        paciente_id: "p",
+        resultado: "ya_internado",
+        medico_tratante_id: null,
+      },
+    }));
+    const r = await ingresarPaciente(cliente, {
+      clave: "c",
+      nombre: "X",
+      via: "urgencias",
+      nss: "1",
+      agregado: "1M1990OR",
+      labs: { hb: 9 },
+    });
+    expect(llamadas).toHaveLength(1);
+    expect(r.completado).toBeNull();
+  });
+
+  it("errores se lanzan como ErrorCenso", async () => {
+    const { cliente } = clienteFalso(() => ({
+      error: {
+        code: "23505",
+        message: "La cama 3 ya está ocupada por Paciente Prueba",
+        hint: "cama_ocupada",
+      },
+    }));
+    await expect(cambiarCama(cliente, "e", "3")).rejects.toBeInstanceOf(ErrorCenso);
+    await expect(cambiarCama(cliente, "e", "3")).rejects.toMatchObject({ codigo: "cama_ocupada" });
+  });
+
+  it("cada envoltorio usa su función y sus parámetros", async () => {
+    const { cliente, llamadas } = clienteFalso((n) => ({
+      data:
+        n === "fn_capturar_laboratorios"
+          ? {
+              laboratorio_id: "l",
+              repetido: false,
+              contexto: "posquirurgico",
+              cirugia_id: "c",
+              alertas: [],
+            }
+          : n === "fn_cambiar_cama"
+            ? { cama: null, intercambiada_con: null, cama_de_la_otra: null }
+            : n === "fn_resolver_pendiente"
+              ? { pendiente: { id: "p" }, siguiente: null }
+              : {},
+    }));
+    await capturarLaboratorios(cliente, "e", { hb: 7.5, clave: "k" });
+    await marcarAltaDemorada(cliente, "e", "Sin ambulancia", 4);
+    await cambiarCama(cliente, "e", null);
+    await registrarEnvioTercerNivel(cliente, "e", null);
+    await resolverPendiente(cliente, "p");
+    await egresar(cliente, "e", "defuncion");
+    expect(llamadas.map((l) => [l.nombre, l.args])).toEqual([
+      ["fn_capturar_laboratorios", { p_estancia: "e", p_hb: 7.5, p_clave_idempotencia: "k" }],
+      [
+        "fn_cambiar_estado",
+        { p_estancia: "e", p_estado: "alta_demorada", p_motivo: "Sin ambulancia", p_version: 4 },
+      ],
+      ["fn_cambiar_cama", { p_estancia: "e", p_cama: "" }],
+      ["fn_envio_tercer_nivel", { p_estancia: "e", p_enviar: false }],
+      ["fn_resolver_pendiente", { p_pendiente: "p" }],
+      ["fn_egresar", { p_estancia: "e", p_tipo: "defuncion" }],
+    ]);
+  });
+});
+
+function crudo(pacientes = [filaPrueba()]): CensoCrudo {
+  return {
+    fecha_bitacora: "2026-11-29",
+    desde: "2026-11-29T13:00:00Z",
+    hasta: "2026-11-30T13:00:00Z",
+    generado_en: AHORA.toISOString(),
+    servicio: { id: "s", nombre: "Ortopedia de prueba" },
+    config: { glucosa_no_operable: 180 },
+    ocupacion: {
+      estancias_activas: pacientes.length,
+      en_cama_ajena: 0,
+      camas_censables: 10,
+      porcentaje: 10,
+    },
+    contadores_base: { ingresos: 1, egresos: 0, cirugias_realizadas: 1 },
+    pacientes,
+    egresos_del_dia: [],
+    cirugias_dia_previo: [],
+  };
+}
+
+describe("censo del día armado", () => {
+  it("lee app.censo_del_dia con la sesión y deriva lo de cada paciente", async () => {
+    const { cliente, llamadas } = clienteFalso(() => ({ data: crudo() }));
+    const c = await leerCensoDelDia(cliente, AHORA);
+    expect(llamadas).toEqual([{ esquema: "app", nombre: "censo_del_dia", args: {} }]);
+    expect(c.config.glucosa_no_operable).toBe(180);
+    expect(c.contadores).toMatchObject({
+      hospitalizados: 1,
+      ingresos: 1,
+      ocupacion: { porcentaje: 10 },
+    });
+    expect(c.pacientes[0]).toMatchObject({
+      numero: 1,
+      estadoEfectivo: "recien_ingresado",
+      siguientePaso: { accion: "completar_protocolo" },
+      relojMeta: { nivel: "amarillo", detenido: false },
+      alertaRoja: false,
+    });
+  });
+
+  it("operado con sangrado > 100 ml sin Hb posterior: sugiere Hb; transfusión con Hb < 8", () => {
+    const cirugia = {
+      id: "c",
+      estado: "realizada" as const,
+      entrada_quirofano: horasAntes(6),
+      salida_quirofano: horasAntes(4),
+      sangrado_ml: 350,
+      procedimiento: "Hemiartroplastia",
+      salida: null,
+    };
+    const sinHb = armarCenso(crudo([filaPrueba({ cirugia })]), AHORA).pacientes[0];
+    expect(sinHb.sugerirHbPosquirurgica).toBe(true);
+    expect(sinHb.relojMeta).toMatchObject({ detenido: true, nivel: "amarillo" });
+    expect(sinHb.siguientePaso.accion).toBe("marcar_salida");
+    const conHb = armarCenso(
+      crudo([
+        filaPrueba({
+          cirugia,
+          labs: {
+            hb: {
+              valor: 7.6,
+              tomado_en: horasAntes(1),
+              contexto: "posquirurgico",
+              laboratorio_id: "l",
+            },
+            tp: null,
+            plaquetas: null,
+            glucosa: null,
+            tsh: null,
+          },
+          paciente: { ...filaPrueba().paciente, alergias: ["penicilina"] },
+        }),
+      ]),
+      AHORA,
+    ).pacientes[0];
+    expect(conHb.sugerirHbPosquirurgica).toBe(false);
+    expect(conHb.alertasLab.map((a) => a.clave)).toEqual([
+      "hb_posquirurgica_baja",
+      "valorar_transfusion",
+    ]);
+    expect(conHb.alertaRoja).toBe(true);
+  });
+
+  it("graves aparte, pendientes en texto, falta de actualización diaria y días-cama perdidos", () => {
+    const c = armarCenso(
+      crudo([
+        filaPrueba({ estancia_id: "a" }),
+        filaPrueba({
+          estancia_id: "b",
+          grave: true,
+          estado: "alta_demorada",
+          estado_motivo: "Sin ambulancia",
+          estado_desde: horasAntes(50),
+          horas_alta_demorada: 48,
+          pendientes: [
+            {
+              id: "p1",
+              tipo: "otro",
+              descripcion: "Ecocardiograma",
+              origen: "manual",
+              datos: {},
+              creado_en: horasAntes(2),
+              anterior_id: null,
+            },
+            {
+              id: "p2",
+              tipo: "a_cargo_otro_servicio",
+              descripcion: "TEP",
+              origen: "manual",
+              datos: {},
+              creado_en: horasAntes(2),
+              anterior_id: null,
+            },
+          ],
+          a_cargo_otro_servicio: {
+            pendiente_id: "p2",
+            motivo: "TEP",
+            servicio: null,
+            desde: horasAntes(2),
+            ultima_actualizacion: null,
+            actualizado_hoy: false,
+          },
+        }),
+      ]),
+      AHORA,
+    );
+    expect(c.graves).toEqual(["b"]);
+    const b = c.pacientes[1];
+    expect(b.numero).toBe(2);
+    expect(b.pendientesTexto).toEqual(["Ecocardiograma", "A cargo de otro servicio: TEP"]);
+    expect(b.faltaActualizacionHoy).toBe(true);
+    expect(b.diasCamaPerdidos).toBe(2);
+    expect(c.contadores.pendientesDeEgresar).toBe(1);
+  });
+});
