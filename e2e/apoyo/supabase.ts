@@ -111,14 +111,12 @@ export async function sembrarJefatura(): Promise<Jefatura> {
     "unidad",
   );
   sinError(
-    await bd
-      .from("servicios")
-      .insert({
-        id: servicioId,
-        unidad_id: unidadId,
-        nombre: `Ortopedia E2E ${sufijo}`,
-        clave: "ortopedia",
-      }),
+    await bd.from("servicios").insert({
+      id: servicioId,
+      unidad_id: unidadId,
+      nombre: `Ortopedia E2E ${sufijo}`,
+      clave: "ortopedia",
+    }),
     "servicio",
   );
   sinError(

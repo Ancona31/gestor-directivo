@@ -95,9 +95,8 @@ async function Inicio() {
             href="/jefatura/rol"
             icono="ordenar"
             colorIcono="indigo"
-            titulo="Siguiente paciente"
-            detalle="Médico tratante por rol"
-            valor={sigue?.nombre ?? "Nadie disponible"}
+            titulo={sigue?.nombre ?? "Nadie disponible en el rol"}
+            detalle="Recibe el siguiente ingreso"
           />
           <FilaLista
             href="/jefatura/turnos"
@@ -114,8 +113,8 @@ async function Inicio() {
             titulo="Ocupación"
             detalle={
               ocupacion?.en_cama_ajena
-                ? `${ocupacion.en_cama_ajena} en cama de otro servicio (no cuentan)`
-                : "Pacientes del servicio ÷ camas censables"
+                ? `${ocupacion.en_cama_ajena} en cama de otro servicio`
+                : undefined
             }
             valor={
               ocupacion?.camas_censables
