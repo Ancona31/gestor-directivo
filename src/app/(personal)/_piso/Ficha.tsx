@@ -27,13 +27,7 @@ import {
   type EstudioLab,
   type TipoPendiente,
 } from "@/lib/dominio/censo";
-import {
-  crearPendienteAccion,
-  leerRegistroAccion,
-  listoParaAltaAccion,
-  marcarGraveAccion,
-  regresarAEvolucionAccion,
-} from "./acciones";
+import { crearPendienteAccion, leerRegistroAccion, marcarGraveAccion } from "./acciones";
 import { usePiso } from "./contexto";
 import {
   AlertasEnLinea,
@@ -112,6 +106,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   const [ocupado, iniciar] = useTransition();
   const [modalGrave, setModalGrave] = useState(false);
   const idMas = useId();
+  const idPendientes = useId();
   const pendientes = p.pendientes.filter((x) => !piso.oculto(x.id));
 
   // Al cambiar de paciente (flechas en el inspector), "Más" vuelve a plegarse.
@@ -121,27 +116,16 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     setMas(false);
   }
 
-  function listoParaAlta() {
-    const motivo = p.estado_motivo ?? "Manejo médico";
-    iniciar(async () => {
-      const r = await listoParaAltaAccion(p.estancia_id, p.version);
-      if (!piso.revisar(r)) return;
-      piso.avisar({
-        titulo: "Listo para alta",
-        mensaje: p.paciente.nombre,
-        icono: "cheque",
-        tono: "verde",
-        accion: {
-          etiqueta: "Deshacer",
-          alElegir: () =>
-            iniciar(async () => {
-              const d = await regresarAEvolucionAccion(p.estancia_id, motivo, r.valor.version);
-              if (piso.revisar(d))
-                piso.avisar({ titulo: "Sigue en evolución", icono: "deshacer", tono: "acento" });
-            }),
-        },
-      });
-    });
+  /** Paso "resolver pendientes": uno solo se resuelve en un toque; varios, se va a la lista. */
+  function resolverDesdePaso() {
+    if (pendientes.length === 1) {
+      const x = pendientes[0];
+      piso.resolver(x.id, p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo]);
+      return;
+    }
+    const lista = document.getElementById(idPendientes);
+    lista?.scrollIntoView({ behavior: "smooth", block: "center" });
+    lista?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
   }
 
   function quitarGrave() {
@@ -226,46 +210,49 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       <BotonSiguientePaso
         paso={p.siguientePaso}
         estanciaId={p.estancia_id}
-        alTocar={p.siguientePaso.accion === "valorar_alta" ? listoParaAlta : undefined}
+        alTocar={p.siguientePaso.accion === "resolver_pendientes" ? resolverDesdePaso : undefined}
         ocupado={ocupado}
       />
 
-      <Lista
-        titulo={`Pendientes · ${pendientes.length}`}
-        accion={
-          pendientes.length > 0 ? (
-            <span className="text-pie text-texto-secundario">Toca para resolver</span>
-          ) : undefined
-        }
-      >
-        {pendientes.length === 0 ? (
-          <FilaLista titulo={<span className="text-texto-secundario">Sin pendientes</span>} />
-        ) : (
-          pendientes.map((x) => {
-            const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
-            const g = ICONO_GRUPO[GRUPO_PENDIENTE[x.tipo]];
-            return (
-              <FilaLista
-                key={x.id}
-                chevron={false}
-                etiqueta={`Resolver: ${texto}`}
-                onClick={() => piso.resolver(x.id, texto)}
-                inicio={
-                  <span className="flex items-center gap-3">
-                    <span
-                      aria-hidden="true"
-                      className="size-6 shrink-0 rounded-[7px] border-2 border-borde-control"
-                    />
-                    <IconoRecuadro icono={g.icono} color={g.color} className="size-7!" />
-                  </span>
-                }
-                titulo={texto}
-                detalle={x.origen === "cadena" ? "Encadenado" : undefined}
-              />
-            );
-          })
-        )}
-      </Lista>
+      <div id={idPendientes}>
+        <Lista
+          titulo={`Pendientes · ${pendientes.length}`}
+          accion={
+            pendientes.length > 0 ? (
+              <span className="text-pie text-texto-secundario">Toca para resolver</span>
+            ) : undefined
+          }
+        >
+          {pendientes.length === 0 ? (
+            <FilaLista titulo={<span className="text-texto-secundario">Sin pendientes</span>} />
+          ) : (
+            pendientes.map((x) => {
+              const texto =
+                p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
+              const g = ICONO_GRUPO[GRUPO_PENDIENTE[x.tipo]];
+              return (
+                <FilaLista
+                  key={x.id}
+                  chevron={false}
+                  etiqueta={`Resolver: ${texto}`}
+                  onClick={() => piso.resolver(x.id, texto)}
+                  inicio={
+                    <span className="flex items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="size-6 shrink-0 rounded-[7px] border-2 border-borde-control"
+                      />
+                      <IconoRecuadro icono={g.icono} color={g.color} className="size-7!" />
+                    </span>
+                  }
+                  titulo={texto}
+                  detalle={x.origen === "cadena" ? "Encadenado" : undefined}
+                />
+              );
+            })
+          )}
+        </Lista>
+      </div>
 
       <p className="px-1 text-subencabezado text-texto-secundario">
         {textoDiagnostico(p)}

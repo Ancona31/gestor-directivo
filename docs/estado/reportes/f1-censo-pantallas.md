@@ -71,7 +71,7 @@ En el teléfono entra empujada (`PantallaEmpujada`); en escritorio es el inspect
 | Actualizar hoy | `/censo/[estancia]/actualizar` | Lote posterior |
 | Programar | `/censo/[estancia]/programar` | Lote posterior |
 | Cambiar estado, cama, tercer nivel, otro servicio | sus rutas | Lote posterior |
-| Marcar listo para alta | aquí mismo: un toque con Deshacer (regresa a "en evolución" con su motivo) | Hecho |
+| Resolver pendientes | aquí mismo: si hay uno, un toque con Deshacer; si hay varios, lleva a la lista | Hecho |
 | Marcar o quitar grave | aquí mismo: marcar pide motivo en una tarjeta; quitar tiene Deshacer | Hecho |
 
 Las rutas que aún no existen caen en `censo/[estancia]/[embudo]` y `censo/[estancia]` y muestran **"Próximamente"** con "Regresar": no se rompe nada. Las rutas fijas que traiga el otro escritor (`censo/ingresar`, `censo/[estancia]/protocolo`) tienen prioridad sobre estas dinámicas, así que no hay choque de archivos. `/censo/<uuid>` abre el censo con esa ficha.
@@ -197,7 +197,7 @@ Las 4 pruebas E2E nuevas:
 2. **Ocupación**: muestro lo del servidor (`estancias_activas / camas`). Incluye a los que esperan cama. ¿Un paciente en espera ocupa cama?
 3. **La entrada del jefe sigue en `/jefatura`**: `/inicio` lo manda ahí. Desde la navegación llega a Hoy y Censo. ¿Prefiere entrar a Hoy?
 4. **Quién marca las tareas de "Preparar para mañana"**: cualquier sesión de captura (la base lo permite), y queda auditado.
-5. **"Marcar listo para alta"** se hace de un toque desde el siguiente paso, sin embudo. "Marcar grave" pide motivo en una tarjeta.
+5. **"Marcar grave"** pide motivo en una tarjeta. "Listo para alta" ya no es un paso principal: llega con la actualización diaria ("Ya puede irse") del lote de salidas.
 6. **Registro de cambios en la ficha**: solo estados y pendientes cerrados. La bitácora completa (`app.historial_de`) es solo del jefe.
 7. **Color de los pendientes por tipo**: decorativo, en tonos de sistema. El rojo de ícono queda para grave.
 
@@ -210,3 +210,46 @@ Al detener mi stack usé `supabase stop --workdir` sobre una carpeta del scratch
 - **Otro escritor de ingreso y protocolo:** sus rutas fijas ganan sobre mis `[estancia]` y `[estancia]/[embudo]`. Para el "ingresar" de la navegación, nada que hacer.
 - **Otro escritor de acceso:** mira la lista de archivos compartidos en la sección 6.
 - **`src/tipos/bd.ts`:** regenerarlo con todas las migraciones al integrar (0070 agrega `fn_deshacer_pendiente`).
+
+## Segunda vuelta (tras auditoría)
+
+### Merge de `foundation` (enlace por persona, 0050)
+
+- Resolví `inicio/page.tsx` conservando las dos intenciones: `nombre_fijo` de 0050 y que el dispositivo personal aterrice en `/hoy`. Quirófano conserva el saludo y sigue eligiendo nombre.
+- `canje.ts` se combinó solo. En las E2E de acceso y de jefatura tomé las de `foundation` y adapté "Hola, X" en `/inicio` a "/hoy con el nombre visible". La prueba de quirófano sigue esperando el saludo.
+- Mi E2E entra ahora con `crearEnlacePersona`.
+- `999` tiene todas las listas. `bd.ts` coincide byte a byte con lo que genera la CLI con 0001–0070.
+- Mi Supabase usa una carpeta propia (`scratchpad/f1-censo-pantallas-supabase/`) y se detiene con `--project-id gestor-f1-censo`.
+
+### Corrección del siguiente paso (`src/lib/dominio/censo/siguiente-paso.ts`)
+
+El error salía del dominio: a todo paciente "en evolución" le ofrecía "Marcar listo para alta" (`valorar_alta`), aunque estuviera grave. El orden ahora es el de `nextStep` de la maqueta:
+
+1. operado sin salida → marcar salida;
+2. listo para alta o alta demorada → egresar;
+3. a cargo de otro servicio sin actualizar hoy → actualizar hoy;
+4. en evolución sin actualizar hoy → actualizar hoy;
+5. prequirúrgico:
+   - en rojo → resolver lo que impide operar;
+   - con protocolo incompleto → "Completar protocolo · faltan n";
+   - listo para programar en verde → programar;
+6. con pendientes → "Resolver: X" o "Resolver pendientes · n";
+7. si no hay nada: cirugía programada, prealta o **"Al corriente"**.
+
+**Paciente grave:** nunca se le ofrece egresar, marcar salida ni programar. Solo actualizar hoy o resolver pendientes; si no hay nada, "Al corriente".
+
+Desaparecen `valorar_alta` y su acción de un toque. Entran `resolver_pendientes` y `al_corriente`. Los pendientes "a cargo de otro servicio" y "tercer nivel" no cuentan como "por resolver", porque tienen operación propia.
+
+Hay pruebas nuevas en `contadores.test.ts`, entre ellas el grave en cada estado. La captura corregida está en `comparacion-ficha-390.jpg`, `ficha-390-*.jpg` y `hoy-ficha-1440-claro.jpg`: el paciente grave con TEP ahora muestra "Actualizar hoy".
+
+**Pendiente del servidor:** el grupo "Sin actualizar hoy" de `app.hoy_en_el_piso()` solo cuenta a los que están a cargo de otro servicio, no a los que están en evolución sin actualizar. Con esta regla la cifra queda por debajo de lo real. No lo cambié en esta rama.
+
+### Verificación de la segunda vuelta
+
+| Paso | Resultado |
+|---|---|
+| lint, tipos, build | ✓ |
+| pruebas | ✓ 382 |
+| `BASE_REF=foundation npm run verificar` | ✓ |
+| `e2e --trace off` | ✓ 48 |
+| `BD_LOCAL=f1_censo_ui npm run bd:todo` (×2) | ✓ 27/27 |

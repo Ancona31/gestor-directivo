@@ -217,7 +217,7 @@ export const ICONO_GRUPO: Record<
  * Ruta del embudo de cada acción principal. Ingreso y protocolo los construye otro equipo
  * (/censo/ingresar y /censo/[estancia]/protocolo); salida, egreso, actualización diaria y
  * programación llegan en un lote posterior: mientras, su ruta muestra "Próximamente".
- * "valorar_alta" se resuelve aquí con un toque (no tiene embudo).
+ * "resolver_pendientes" se resuelve aquí mismo (un toque o la lista de abajo).
  */
 export function rutaSiguientePaso(accion: AccionPrincipal, estanciaId: string): string | null {
   const embudo: Partial<Record<AccionPrincipal, string>> = {
@@ -239,7 +239,8 @@ const ICONO_ACCION: Record<AccionPrincipal, NombreIcono> = {
   completar_protocolo: "lista",
   programar: "calendario",
   esperar_cirugia: "bisturi",
-  valorar_alta: "cheque",
+  resolver_pendientes: "cheque",
+  al_corriente: "cheque",
   esperar_prealta: "reloj",
   egresar: "salir",
 };
@@ -256,7 +257,7 @@ export function BotonSiguientePaso({
 }: {
   paso: SiguientePaso;
   estanciaId: string;
-  /** Para acciones que se hacen aquí mismo (valorar_alta). */
+  /** Para acciones que se hacen aquí mismo (resolver pendientes). */
   alTocar?: () => void;
   ocupado?: boolean;
 }) {

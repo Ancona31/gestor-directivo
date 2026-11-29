@@ -2,7 +2,6 @@
 
 import { refresh } from "next/cache";
 import {
-  cambiarEstado,
   crearPendiente,
   deshacerPendiente,
   ErrorCenso,
@@ -92,32 +91,6 @@ export async function marcarGraveAccion(
   if (grave && !limpio) return { ok: false, error: "Escribe el motivo." };
   return conCaptura(async (c) => {
     await marcarGrave(c, estanciaId, grave, limpio);
-    return undefined;
-  });
-}
-
-/**
- * "Marcar listo para alta" (siguiente paso de un paciente en evolución). Devuelve el estado y
- * motivo anteriores para deshacer.
- */
-export async function listoParaAltaAccion(
-  estanciaId: string,
-  version: number,
-): Promise<Resultado<{ version: number }>> {
-  return conCaptura(async (c) => {
-    const e = await cambiarEstado(c, estanciaId, "listo_para_alta", { version });
-    return { version: e.version };
-  });
-}
-
-/** Deshace "listo para alta": regresa a "en evolución" con su motivo (queda en el historial). */
-export async function regresarAEvolucionAccion(
-  estanciaId: string,
-  motivo: string,
-  version: number,
-): Promise<Resultado> {
-  return conCaptura(async (c) => {
-    await cambiarEstado(c, estanciaId, "en_evolucion", { motivo, version });
     return undefined;
   });
 }
