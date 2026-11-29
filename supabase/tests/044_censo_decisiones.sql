@@ -422,7 +422,7 @@ begin
             from jsonb_array_elements(h -> 'pendientes_por_tipo') x where x ->> 'grupo' = 'laboratorios');
   assert jsonb_array_length(h #> '{salidas,por_egresar}') >= 1, 'otro: ya puede irse';
   assert (select array_agg(x ->> 'clave' order by o) from jsonb_array_elements(g -> 'secciones') with ordinality s (x, o))
-       = array['ingresos', 'posoperados', 'altas', 'prealtas', 'detenidos'], 'orden fijo';
+       = array['ingresos', 'posoperados', 'altas', 'prealtas', 'detenidos', 'laboratorios'], 'orden fijo';
   assert (select bool_or(p ->> 'manejo_inicial' = 'Férula posterior')
             from jsonb_array_elements(g #> '{secciones,0,pacientes}') p), 'presentación del ingreso';
 end $$;
