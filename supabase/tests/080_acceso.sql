@@ -68,9 +68,17 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   ('00000000-0000-0000-0000-0000000080e3', '00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1',
    'residente', 'Residente Rotante', null, 'R2', null);
 
+-- Lo que Storage guarda al subir (sustituto en Postgres simple, como en 077).
+create or replace function pg_temp.subir(archivo uuid) returns void
+language sql as $$
+  insert into storage.objects (bucket_id, name, owner, metadata)
+  select a.bucket, a.ruta, auth.uid(), jsonb_build_object('size', a.bytes, 'mimetype', a.mime)
+    from public.archivos a where a.id = archivo
+$$;
+
 create temp table t (nombre text primary key, valor text);
 grant execute on all functions in schema pg_temp to public;
-grant select, insert, update on t to authenticated;
+grant select, insert, update on t to authenticated, service_role;
 
 -- ── 1. Máximo de dispositivos y enlace agotado ─────────────────────────────────
 insert into t values ('uno', app.crear_enlace_persona('00000000-0000-0000-0000-0000000080e1'));
@@ -179,6 +187,10 @@ begin
   assert app.reto_consumir(r, '00000000-0000-0000-0000-000000008002', 'desbloqueo_dispositivo') is null, 'una sola vez';
   assert app.passkey_usada_dispositivo('credencial-residente-0001', '00000000-0000-0000-0000-000000008002', 3);
   assert not app.passkey_usada_dispositivo('credencial-ajena', '00000000-0000-0000-0000-000000008002', 3);
+  -- El contador de firmas debe subir: repetir o bajar es una firma copiada.
+  assert not app.passkey_usada_dispositivo('credencial-residente-0001', '00000000-0000-0000-0000-000000008002', 3), 'repetido';
+  assert not app.passkey_usada_dispositivo('credencial-residente-0001', '00000000-0000-0000-0000-000000008002', 2), 'menor';
+  assert app.passkey_usada_dispositivo('credencial-residente-0001', '00000000-0000-0000-0000-000000008002', 4);
 end $$;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-000000008002');
@@ -320,6 +332,19 @@ begin
   assert (select requiere_segundo_factor and not verificada from app.fn_estado_cuenta());
 end $$;
 reset role;
+-- Passkey de la cuenta: el mismo contador que la del dispositivo; 0 siempre se admite si nunca subió.
+select app.passkey_registrar('credencial-jefe-00001', null, '00000000-0000-0000-0000-0000000080f1', '\x01'::bytea, 0, '{internal}');
+select app.passkey_registrar('credencial-jefe-00002', null, '00000000-0000-0000-0000-0000000080f1', '\x02'::bytea, 7, '{internal}');
+do $$
+begin
+  assert app.passkey_usada_cuenta('credencial-jefe-00001', '00000000-0000-0000-0000-0000000080f1', 0), 'sin contador';
+  assert app.passkey_usada_cuenta('credencial-jefe-00001', '00000000-0000-0000-0000-0000000080f1', 0), 'sigue sin contador';
+  assert app.passkey_usada_cuenta('credencial-jefe-00002', '00000000-0000-0000-0000-0000000080f1', 8);
+  assert not app.passkey_usada_cuenta('credencial-jefe-00002', '00000000-0000-0000-0000-0000000080f1', 8), 'repetido';
+  assert not app.passkey_usada_cuenta('credencial-jefe-00002', '00000000-0000-0000-0000-0000000080f1', 0), 'regresó a 0';
+  assert not app.passkey_usada_cuenta('credencial-jefe-00002', '00000000-0000-0000-0000-0000000080f2', 9), 'de otra cuenta';
+  assert (select contador from privado.credenciales_webauthn where id = 'credencial-jefe-00002') = 8;
+end $$;
 select app.marcar_segundo_factor('00000000-0000-0000-0000-0000000080f1', '00000000-0000-0000-0000-00000000aa01');
 set local role authenticated;
 do $$
@@ -419,5 +444,52 @@ begin
                   ('00000000-0000-0000-0000-000000008009'::uuid, '00000000-0000-0000-0000-0000000080e1'::uuid))) = 4,
     'residente y médico capturan igual, cada quien a su nombre';
 end $$;
+
+-- ── 9. Adjuntos (0076–0079): una sesión bloqueada no sube ni abre ──────────────
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-000000008009');
+do $$
+declare e uuid; r jsonb; p jsonb;
+begin
+  e := pg_temp.ingresar('Adjuntos', '6666666688');
+  r := app.fn_reservar_adjunto(e, 'estudio', 'image/jpeg', 1000, p_modalidad => 'rx');
+  p := app.fn_reservar_adjunto(e, 'estudio', 'image/jpeg', 1000, p_modalidad => 'tac');
+  insert into t values ('adj_estancia', e::text), ('adj_archivo', r ->> 'archivo_id'),
+    ('adj_bucket', r ->> 'bucket'), ('adj_ruta', r ->> 'ruta'), ('adj_pendiente', p ->> 'ruta');
+  perform pg_temp.subir((r ->> 'archivo_id')::uuid);
+end $$;
+reset role;
+set local role service_role;
+select app.fn_confirmar_archivo((select valor::uuid from t where nombre = 'adj_archivo'), sha256('rx sintética')) is not null;
+reset role;
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-000000008009');
+do $$
+declare b text := (select valor from t where nombre = 'adj_bucket');
+begin
+  assert jsonb_array_length(app.adjuntos_de_estancia((select valor::uuid from t where nombre = 'adj_estancia'))) = 1,
+    'vigente: ve su adjunto';
+  assert app.puede_leer_objeto(b, (select valor from t where nombre = 'adj_ruta')), 'vigente: lo abre';
+  assert app.puede_subir_objeto(b, (select valor from t where nombre = 'adj_pendiente')), 'vigente: sube lo reservado';
+end $$;
+reset role;
+select pg_temp.envejecer('00000000-0000-0000-0000-000000008009', interval '16 minutes');
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-000000008009');
+do $$
+declare b text := (select valor from t where nombre = 'adj_bucket');
+begin
+  assert (app.sesion()).id is null, 'bloqueada';
+  assert pg_temp.error_de(format($q$select app.fn_reservar_adjunto('%s', 'estudio', 'image/jpeg', 1000, p_modalidad => 'rx')$q$,
+           (select valor from t where nombre = 'adj_estancia'))) = '42501', 'bloqueada no reserva';
+  assert not app.puede_subir_objeto(b, (select valor from t where nombre = 'adj_pendiente')), 'ni sube lo ya reservado';
+  assert not app.puede_leer_objeto(b, (select valor from t where nombre = 'adj_ruta')), 'ni abre el archivo';
+  assert (select count(*) from public.adjuntos) = 0, 'ni ve los adjuntos';
+  assert coalesce(app.adjuntos_de_estancia((select valor::uuid from t where nombre = 'adj_estancia')), '[]') = '[]',
+    'ni en la ficha';
+  assert pg_temp.error_de(format($q$select app.fn_registrar_compartido('%s')$q$,
+           (select valor from t where nombre = 'adj_archivo'))) = '42501', 'ni lo comparte';
+end $$;
+reset role;
 
 rollback;

@@ -391,6 +391,7 @@ begin
     ('app.sesion_auth_id()', '{authenticated,service_role}'),
     ('app.fn_estado_cuenta()', '{authenticated}'),
     ('app.marcar_segundo_factor(uuid, uuid)', '{service_role}'),
+    ('app.passkey_usada_cuenta(text, uuid, bigint)', '{service_role}'),
     ('app.crear_instalacion_cuenta(uuid)', '{service_role}'),
     ('app.consumir_instalacion_cuenta(text)', '{service_role}'),
     ('app.instalacion_vigente(text)', '{service_role}'),

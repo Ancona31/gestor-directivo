@@ -18,6 +18,7 @@ import {
   consumirReto,
   guardarReto,
   marcarSegundoFactor,
+  passkeyUsadaEnCuenta,
   passkeysDe,
   passkeyUsadaEnDispositivo,
   registrarPasskey,
@@ -277,6 +278,8 @@ export async function verificarCuenta(
       requireUserVerification: true,
     });
     if (!r.verified) return { ok: false, error: NO_SIRVE };
+    if (!(await passkeyUsadaEnCuenta(credencial.id, q.usuario, r.authenticationInfo.newCounter)))
+      return { ok: false, error: NO_SIRVE };
     await marcarSegundoFactor(q.usuario, q.sesionAuth);
     return { ok: true, valor: null };
   } catch {

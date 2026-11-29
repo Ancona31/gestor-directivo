@@ -41,6 +41,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
           hoy={lectura.datos.hoy}
           censo={lectura.datos.censo}
           esJefe={quien.esJefe}
+          miAcceso={quien.miAcceso}
           pacienteInicial={paciente}
         />
       ) : (

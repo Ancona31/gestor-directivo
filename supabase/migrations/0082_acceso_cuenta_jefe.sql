@@ -173,6 +173,21 @@ begin
   perform app.registrar_evento_acceso(p.servicio_id, 'segundo_factor', p.id, null, null, usuario);
 end $$;
 
+-- Uso de la passkey de la cuenta: misma regla del contador que la del dispositivo (0081).
+create or replace function app.passkey_usada_cuenta(credencial text, usuario uuid, contador bigint)
+returns boolean
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  n integer;
+begin
+  update privado.credenciales_webauthn c set contador = passkey_usada_cuenta.contador, usado_en = now()
+   where c.id = credencial and c.auth_user_id = usuario and c.revocada_en is null
+     and (passkey_usada_cuenta.contador > c.contador
+          or (passkey_usada_cuenta.contador = 0 and c.contador = 0));
+  get diagnostics n = row_count;
+  return n = 1;
+end $$;
+
 -- ── Enlace de instalación (un solo uso) ────────────────────────────────────────
 create table privado.instalaciones_cuenta (
   id uuid primary key default gen_random_uuid(),
@@ -267,6 +282,7 @@ revoke all on function app.validar_suplencia() from public, anon, authenticated;
 revoke all on function app.sesion_auth_id() from public, anon;
 revoke all on function app.fn_estado_cuenta() from public, anon;
 revoke all on function app.marcar_segundo_factor(uuid, uuid) from public, anon, authenticated;
+revoke all on function app.passkey_usada_cuenta(text, uuid, bigint) from public, anon, authenticated;
 revoke all on function app.crear_instalacion_cuenta(uuid) from public, anon, authenticated;
 revoke all on function app.consumir_instalacion_cuenta(text) from public, anon, authenticated;
 revoke all on function app.instalacion_vigente(text) from public, anon, authenticated;
@@ -275,6 +291,7 @@ revoke all on function app.fn_puede_instalar_suplente(uuid) from public, anon;
 grant execute on function app.sesion_auth_id() to authenticated, service_role;
 grant execute on function app.fn_estado_cuenta() to authenticated;
 grant execute on function app.marcar_segundo_factor(uuid, uuid) to service_role;
+grant execute on function app.passkey_usada_cuenta(text, uuid, bigint) to service_role;
 grant execute on function app.crear_instalacion_cuenta(uuid) to service_role;
 grant execute on function app.consumir_instalacion_cuenta(text) to service_role;
 grant execute on function app.instalacion_vigente(text) to service_role;

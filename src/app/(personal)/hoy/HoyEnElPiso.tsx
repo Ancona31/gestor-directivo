@@ -29,6 +29,7 @@ import {
   type TareaPreparacion,
 } from "@/lib/dominio/censo";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
+import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
 import { AvisoSesionVencida } from "../_piso/Estados";
 import { textoDiagnostico } from "../_piso/Ficha";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
@@ -95,6 +96,7 @@ export function HoyEnElPiso(props: {
   hoy: HoyEnElPisoCrudo;
   censo: CensoDelDia;
   esJefe: boolean;
+  miAcceso?: boolean;
   pacienteInicial: string | null;
 }) {
   return (
@@ -108,11 +110,13 @@ function Contenido({
   hoy,
   censo,
   esJefe,
+  miAcceso = false,
   pacienteInicial,
 }: {
   hoy: HoyEnElPisoCrudo;
   censo: CensoDelDia;
   esJefe: boolean;
+  miAcceso?: boolean;
   pacienteInicial: string | null;
 }) {
   const piso = usePiso();
@@ -671,16 +675,19 @@ function Contenido({
             </Insignia>
           }
           acciones={
-            <EnlaceTransicion
-              href="/censo/entrega-de-guardia"
-              transicion="presentar"
-              className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
-            >
-              <Icono nombre="documento" tamano={16} grosor={2.2} />
-              <span className="whitespace-nowrap">
-                Entregar<span className="max-sm:hidden"> guardia</span>
-              </span>
-            </EnlaceTransicion>
+            <>
+              {miAcceso ? <EnlaceMiAcceso /> : null}
+              <EnlaceTransicion
+                href="/censo/entrega-de-guardia"
+                transicion="presentar"
+                className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
+              >
+                <Icono nombre="documento" tamano={16} grosor={2.2} />
+                <span className="whitespace-nowrap">
+                  Entregar<span className="max-sm:hidden"> guardia</span>
+                </span>
+              </EnlaceTransicion>
+            </>
           }
           subtitulo={
             <>

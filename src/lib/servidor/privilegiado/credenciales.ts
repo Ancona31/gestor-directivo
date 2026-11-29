@@ -90,6 +90,18 @@ export async function passkeyUsadaEnDispositivo(
   return data === true;
 }
 
+/**
+ * Uso de la passkey de la cuenta (jefe o suplente): guarda el contador de firmas nuevo. La base
+ * rechaza un contador que no sube (firma repetida o copiada), igual que en los dispositivos.
+ */
+export async function passkeyUsadaEnCuenta(credencial: string, usuario: string, contador: number) {
+  const { data, error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("passkey_usada_cuenta", { credencial, usuario, contador });
+  if (error) falla("passkey_usada_cuenta", error);
+  return data === true;
+}
+
 /** Tras verificar la firma de la cuenta: esta sesión de Auth queda con segundo factor. */
 export async function marcarSegundoFactor(usuario: string, sesionAuth: string) {
   const { error } = await clientePrivilegiado()

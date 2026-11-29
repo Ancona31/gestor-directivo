@@ -353,8 +353,13 @@ begin
   if s.id is null or app.estado_de_sesion(s) = 'cerrada' then
     return false;
   end if;
-  update privado.credenciales_webauthn c set contador = greatest(c.contador, passkey_usada_dispositivo.contador), usado_en = now()
-   where c.id = credencial and c.sesion_id = sesion and c.revocada_en is null;
+  -- Contador de firmas: si el autenticador lo lleva, debe subir en cada uso (si no, la firma pudo
+  -- copiarse). Se comprueba aquí, con la fila tomada, para que dos usos simultáneos no pasen ambos.
+  -- Las passkeys que siempre reportan 0 (muchas de plataforma) no tienen contador que comparar.
+  update privado.credenciales_webauthn c set contador = passkey_usada_dispositivo.contador, usado_en = now()
+   where c.id = credencial and c.sesion_id = sesion and c.revocada_en is null
+     and (passkey_usada_dispositivo.contador > c.contador
+          or (passkey_usada_dispositivo.contador = 0 and c.contador = 0));
   get diagnostics n = row_count;
   if n = 0 then
     return false;

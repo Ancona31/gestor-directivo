@@ -189,6 +189,26 @@ export async function crearEnlacePiso(servicioId: string): Promise<string> {
   );
 }
 
+/** Enlace de instalación (o contraseña nueva) de la cuenta de alguien (0082), como el script de operador. */
+export async function crearInstalacionCuenta(personaId: string): Promise<string> {
+  return sinError(
+    await base().schema("app").rpc("crear_instalacion_cuenta", { persona: personaId }),
+    "crear_instalacion_cuenta",
+  );
+}
+
+/** Nombra suplente de jefatura a un médico de base, de hoy a mañana (hora de Mérida). */
+export function nombrarSuplenteHoy(personaId: string) {
+  psql(`insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta)
+        select p.unidad_id, p.servicio_id, p.id, app.fecha_merida(now()), app.fecha_merida(now()) + 1
+          from public.personal p where p.id = '${uuid(personaId)}'`);
+}
+
+/** Exige segundo factor (passkey) a la cuenta de una persona (como tras instalarla, 0082). */
+export function exigirSegundoFactor(personaId: string) {
+  psql(`update public.personal set requiere_segundo_factor = true where id = '${uuid(personaId)}'`);
+}
+
 /** Id de una persona del servicio por su nombre. */
 export async function idDe(servicioId: string, nombre: string): Promise<string> {
   const { data, error } = await base()

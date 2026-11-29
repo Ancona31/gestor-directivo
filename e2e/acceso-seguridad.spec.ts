@@ -5,6 +5,10 @@ import {
   avisosDelJefe,
   crearEnlacePersona,
   crearEnlacePiso,
+  crearInstalacionCuenta,
+  dispositivoDe,
+  exigirSegundoFactor,
+  nombrarSuplenteHoy,
   darPin,
   envejecerSesion,
   haySupabase,
@@ -130,6 +134,15 @@ test("sin passkey: PIN de respaldo para desbloquear el teléfono", async ({ page
   await page.getByLabel("PIN", { exact: true }).fill("4826");
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page).toHaveURL(/\/hoy$/);
+
+  // "Mi acceso": en escritorio, el bloque de usuario de la barra lateral; en teléfono, el encabezado.
+  await page.getByRole("link", { name: `${residente}: Mi acceso` }).click();
+  await expect(page).toHaveURL(/\/mi-acceso$/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/hoy");
+  await page.getByRole("link", { name: "Mi acceso", exact: true }).click();
+  await expect(page).toHaveURL(/\/mi-acceso$/);
+  await expect(page.getByRole("button", { name: "Cambiar mi PIN" })).toBeVisible();
 });
 
 test("máximo 2 dispositivos: el enlace se apaga, el jefe recibe aviso y la persona puede cerrar el nuevo", async ({
@@ -287,4 +300,109 @@ test("jefe suplente: cuenta por enlace de un solo uso y segundo factor con passk
   await telefono.getByRole("button", { name: "Confirmar con huella o cara" }).click();
   await expect(telefono).toHaveURL(/\/jefatura$/);
   await suyo.close();
+});
+
+/**
+ * Lo que solo hace el jefe (Jefatura › Servicio y acciones del jefe en la ficha del paciente)
+ * con el titular con segundo factor y con el suplente en su periodo. Todo en localhost (passkey).
+ */
+async function accionesDeJefe(page: Page, servicioId: string, cama: string, paciente: string) {
+  const bd = createClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SECRET_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+  await page.goto(`${LOCAL}/jefatura/servicio`);
+  await page.getByRole("button", { name: "Agregar camas…" }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Agregar camas" });
+  await tarjeta.getByLabel("Camas").fill(cama);
+  await tarjeta.getByRole("button", { name: "Agregar", exact: true }).click();
+  await expect
+    .poll(async () =>
+      (
+        (await bd.from("camas").select("identificador").eq("servicio_id", servicioId)).data ?? []
+      ).map((c) => c.identificador),
+    )
+    .toContain(cama);
+
+  const tratante = async () =>
+    (await bd.from("estancias").select("medico_tratante_id").eq("servicio_id", servicioId).single())
+      .data!.medico_tratante_id;
+  const antes = await tratante();
+  await page.goto(`${LOCAL}/censo`);
+  await page
+    .getByRole("region", { name: "Pacientes del censo (datos de prueba)" })
+    .locator("tr[data-clave]", { hasText: paciente })
+    .locator('td[data-columna="numero"]')
+    .click();
+  const ficha = page.getByRole("complementary", { name: paciente });
+  const mas = ficha.getByRole("button", { name: /^Más/ });
+  if ((await mas.getAttribute("aria-expanded")) !== "true") await mas.click();
+  await ficha.getByRole("button", { name: /^Reasignar médico tratante/ }).click();
+  await page
+    .getByRole("dialog", { name: "Reasignar médico tratante" })
+    .locator("button:not([disabled])")
+    .filter({ hasText: /pacientes?/ })
+    .first()
+    .click();
+  await expect.poll(tratante).not.toBe(antes);
+}
+
+test("titular con segundo factor y suplente: Servicio y acciones del jefe en la ficha", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const j = await sembrarJefatura();
+  const paciente = "Paciente Prueba Acceso Jefe";
+  const residente = await dispositivoDe(j.servicioId, j.residente);
+  const ingreso = await residente.schema("app").rpc("fn_ingresar_paciente", {
+    p_clave_idempotencia: crypto.randomUUID(),
+    p_nombre_completo: paciente,
+    p_via_ingreso: "urgencias",
+    p_nss: String(1_000_000_000 + Math.floor(Math.random() * 8_999_999_999)).slice(0, 10),
+    p_agregado: "1M1980OR",
+    p_diagnostico_texto: "Fractura de prueba",
+  });
+  expect(ingreso.error).toBeNull();
+  const nuevo = () =>
+    browser.newContext({
+      baseURL: LOCAL,
+      viewport: { width: 1440, height: 900 },
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+
+  // Titular: contraseña y, la primera vez, registra su huella o cara.
+  exigirSegundoFactor(await idDe(j.servicioId, j.jefe));
+  const ctxTitular = await nuevo();
+  const titular = await ctxTitular.newPage();
+  await autenticadorVirtual(ctxTitular, titular);
+  await titular.goto(`${LOCAL}/entrar`);
+  await titular.getByLabel("Correo").fill(j.correo);
+  await titular.getByLabel("Contraseña").fill(j.contrasena);
+  await titular.getByRole("button", { name: "Entrar" }).click();
+  await expect(titular).toHaveURL(/\/entrar\/segundo-factor/);
+  await titular.goto(`${LOCAL}/jefatura/servicio`);
+  await expect(titular).toHaveURL(/\/entrar\/segundo-factor/); // sin passkey no entra
+  await titular.getByRole("button", { name: "Registrar huella o cara" }).click();
+  await expect(titular).toHaveURL(/\/jefatura/);
+  await accionesDeJefe(titular, j.servicioId, "501", paciente);
+  await ctxTitular.close();
+
+  // Suplente (médico de base) en su periodo, con su propia cuenta y passkey.
+  const suplenteId = await idDe(j.servicioId, j.medicos[2]);
+  nombrarSuplenteHoy(suplenteId);
+  const token = await crearInstalacionCuenta(suplenteId);
+  const ctxSuplente = await nuevo();
+  const suplente = await ctxSuplente.newPage();
+  await autenticadorVirtual(ctxSuplente, suplente);
+  await suplente.goto(`${LOCAL}/instalar/${token}`);
+  await suplente.getByLabel("Correo").fill(`suplente-${Date.now()}@ejemplo.test`);
+  await suplente.getByLabel("Contraseña", { exact: true }).fill("Suplente-de-prueba-2");
+  await suplente.getByLabel("Escríbela otra vez").fill("Suplente-de-prueba-2");
+  await suplente.getByRole("button", { name: "Crear cuenta" }).click();
+  await expect(suplente).toHaveURL(/\/entrar\/segundo-factor/);
+  await suplente.getByRole("button", { name: "Registrar huella o cara" }).click();
+  await expect(suplente).toHaveURL(/\/jefatura$/);
+  await accionesDeJefe(suplente, j.servicioId, "502", paciente);
+  await ctxSuplente.close();
 });
