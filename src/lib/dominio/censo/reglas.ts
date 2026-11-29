@@ -4,7 +4,13 @@
  * repiten exactamente la regla de 0041/0042.
  */
 import { CONFIG_CENSO_FABRICA, type ConfigCenso } from "./config";
-import type { ContextoLaboratorio, EstadoEstancia, EstudioLab, LabsVigentes } from "./tipos";
+import type {
+  ContextoLaboratorio,
+  EstadoEstancia,
+  EstudioLab,
+  LabsVigentes,
+  ViaIngreso,
+} from "./tipos";
 
 const HORA_MS = 3_600_000;
 const DIA_MS = 24 * HORA_MS;
@@ -26,7 +32,7 @@ export function requiereTsh(comorbilidades: readonly string[], tsh: number | nul
 }
 
 // ── Alertas de laboratorio (§6) ────────────────────────────────────────────────
-export type NivelAlerta = "rojo" | "urgente";
+export type NivelAlerta = "amarillo" | "rojo" | "urgente";
 
 export interface AlertaLab {
   clave:
@@ -35,7 +41,10 @@ export interface AlertaLab {
     | "valorar_transfusion"
     | "tp_prolongado"
     | "plaquetas_bajas"
-    | "glucosa_no_operable";
+    | "glucosa_no_operable"
+    | "tsh_elevada"
+    | "tsh_baja"
+    | "tsh_critica";
   estudio: EstudioLab;
   nivel: NivelAlerta;
   texto: string;
@@ -46,7 +55,8 @@ export interface AlertaLab {
  * - Hb < 10: rojo (posquirúrgica: rojo + un solo aviso breve, que manda la base).
  * - Hb posquirúrgica < 8: "valorar transfusión" (urgente).
  * - TP > 15 s, plaquetas < 150,000, glucosa > 200 (no operable): rojo.
- * - TSH: sin corte.
+ * - TSH (cortes del 29-nov-2026): > 10 rojo ("probable hipotiroidismo sin control; valorar antes
+ *   de programar"); > 4.5 o < 0.4 amarillo; 0.4–4.5 normal.
  */
 export function alertasLaboratorio(
   labs: Partial<Record<EstudioLab, { valor: number; contexto?: ContextoLaboratorio } | null>>,
@@ -95,6 +105,26 @@ export function alertasLaboratorio(
       texto: `Glucosa mayor de ${cfg.glucosa_no_operable}: no operable`,
     });
   }
+  const tsh = labs.tsh?.valor;
+  if (tsh !== undefined) {
+    if (tsh > cfg.tsh_critica) {
+      alertas.push({
+        clave: "tsh_critica",
+        estudio: "tsh",
+        nivel: "rojo",
+        texto: "TSH elevada · Probable hipotiroidismo sin control · Valorar antes de programar",
+      });
+    } else if (tsh > cfg.tsh_alta) {
+      alertas.push({
+        clave: "tsh_elevada",
+        estudio: "tsh",
+        nivel: "amarillo",
+        texto: "TSH elevada",
+      });
+    } else if (tsh < cfg.tsh_baja) {
+      alertas.push({ clave: "tsh_baja", estudio: "tsh", nivel: "amarillo", texto: "TSH baja" });
+    }
+  }
   return alertas;
 }
 
@@ -114,7 +144,7 @@ export function labEnRojo(
     case "glucosa":
       return valor > cfg.glucosa_no_operable;
     case "tsh":
-      return false;
+      return valor > cfg.tsh_critica;
   }
 }
 
@@ -131,16 +161,20 @@ export function avisoHbAlProgramar(
 }
 
 /**
- * Sugerir Hb posquirúrgica: sangrado transquirúrgico > 100 ml y sin Hb tomada después de la
- * cirugía (la misma regla que devuelve app.fn_salida_operado como `sugerir_hb`).
+ * Sugerir Hb posquirúrgica ("laboratorios de control"): cirugía mayor (huesos largos o grandes:
+ * `cat_procedimientos.hb_control` o el CIE-10 en `hb_control_cie10`) O sangrado transquirúrgico
+ * > 100 ml, y sin Hb tomada después de la cirugía. La misma regla que devuelve
+ * app.fn_salida_operado como `sugerir_hb`.
  */
 export function sugerirHbPosquirurgica(
-  sangradoMl: number | null,
-  finCirugia: string | null,
+  cirugia: { sangradoMl: number | null; mayor: boolean; fin: string | null },
   labs: Pick<LabsVigentes, "hb">,
   cfg: ConfigCenso = CONFIG_CENSO_FABRICA,
 ): boolean {
-  if (sangradoMl === null || sangradoMl <= cfg.sangrado_sugiere_hb_ml) return false;
+  const porSangrado =
+    cirugia.sangradoMl !== null && cirugia.sangradoMl > cfg.sangrado_sugiere_hb_ml;
+  if (!cirugia.mayor && !porSangrado) return false;
+  const finCirugia = cirugia.fin;
   const hb = labs.hb;
   if (!hb) return true;
   return finCirugia !== null && ms(hb.tomado_en) < ms(finCirugia);
@@ -231,4 +265,121 @@ export function estanciaProlongada(dias: number, cfg: ConfigCenso = CONFIG_CENSO
 /** Días-cama perdidos por alta demorada (días, con un decimal). */
 export function diasCamaPerdidos(horasAltaDemorada: number | null): number {
   return horasAltaDemorada ? Math.round((horasAltaDemorada / 24) * 10) / 10 : 0;
+}
+
+// ── Decisiones del 29-nov-2026 ─────────────────────────────────────────────────
+/**
+ * ¿Requiere protocolo prequirúrgico? Valor sugerido por vía (lo confirma el médico con un
+ * toque): urgencias sí; consulta externa no; de otro servicio se pregunta (null; sin respuesta
+ * vale sí); posquirúrgico nunca. Igual que app.protocolo_sugerido.
+ */
+export function protocoloSugerido(via: ViaIngreso): boolean | null {
+  switch (via) {
+    case "urgencias":
+      return true;
+    case "consulta_externa":
+    case "posquirurgico":
+      return false;
+    case "otro_servicio":
+      return null;
+  }
+}
+
+/** Lo que vale la respuesta: la del médico, si no la sugerencia, si no sí. Posquirúrgico: no. */
+export function requiereProtocolo(via: ViaIngreso, respuesta: boolean | null | undefined): boolean {
+  if (via === "posquirurgico") return false;
+  return respuesta ?? protocoloSugerido(via) ?? true;
+}
+
+/** ¿El CIE-10 empieza con alguno de los prefijos? (igual que app.cie10_en_lista) */
+export function cie10EnLista(
+  cie10: string | null | undefined,
+  prefijos: readonly string[],
+): boolean {
+  if (!cie10) return false;
+  const c = cie10.toUpperCase().replace(/\./g, "");
+  return prefijos.some((p) => c.startsWith(p.toUpperCase().replace(/\./g, "")));
+}
+
+/** Ambulancia sugerida al egreso por diagnóstico (cadera, fémur, huesos largos, pelvis, columna, hernia discal). */
+export function ambulanciaSugerida(
+  cie10: string | null | undefined,
+  cfg: ConfigCenso = CONFIG_CENSO_FABRICA,
+): boolean {
+  return cie10EnLista(cie10, cfg.ambulancia_cie10);
+}
+
+/** ¿El diagnóstico es de cirugía mayor por CIE-10? (la otra mitad es la bandera del procedimiento) */
+export function diagnosticoHbControl(
+  cie10: string | null | undefined,
+  cfg: ConfigCenso = CONFIG_CENSO_FABRICA,
+): boolean {
+  return cie10EnLista(cie10, cfg.hb_control_cie10);
+}
+
+/** "En evolución" exige motivo (entrevista del 29-nov), en el cambio manual y en la salida. */
+export function motivoRequerido(estado: EstadoEstancia): boolean {
+  return estado === "en_evolucion" || estado === "alta_demorada";
+}
+
+/**
+ * Avisos que viajan a la programación (no bloquean): Hb < 10 y valoraciones condicionadas con
+ * su condición (la nota o, si no hay, la clase de riesgo).
+ */
+export function avisosProgramacion(
+  hbUltima: number | null,
+  valoraciones: Partial<
+    Record<
+      "vpo" | "vpa",
+      { resultado: string; nota?: string | null; riesgo?: string | null } | null
+    >
+  >,
+  cfg: ConfigCenso = CONFIG_CENSO_FABRICA,
+): string[] {
+  const avisos: string[] = [];
+  const hb = avisoHbAlProgramar(hbUltima, cfg);
+  if (hb) avisos.push(hb);
+  for (const tipo of ["vpo", "vpa"] as const) {
+    const v = valoraciones[tipo];
+    if (v?.resultado === "condicionada") {
+      const condicion = v.nota?.trim() || v.riesgo?.trim();
+      avisos.push(`${tipo.toUpperCase()} condicionada${condicion ? `: ${condicion}` : ""}`);
+    }
+  }
+  return avisos;
+}
+
+/** "Operó Dr. X en suplencia de Dr. Y". */
+export function textoSuplencia(
+  s: { cirujano: string | null; titular: string | null } | null,
+): string | null {
+  if (!s) return null;
+  return `Operó ${s.cirujano ?? "otro médico"} en suplencia de ${s.titular ?? "el titular"}`;
+}
+
+/**
+ * Médico tratante del posquirúrgico (decisión del 29-nov, igual que app.fn_ingresar_paciente):
+ * con suplencia, el titular (distinto del cirujano); si no, el indicado o el cirujano. El rol
+ * nunca avanza. Devuelve el error en español si la combinación no vale.
+ */
+export function tratantePosquirurgico(e: {
+  cirujanoId: string | null;
+  suplido: boolean;
+  titularId: string | null;
+  indicadoId?: string | null;
+}):
+  | { tratanteId: string | null; suplencia: { cirujanoId: string; titularId: string } | null }
+  | { error: string } {
+  if (e.suplido) {
+    if (!e.titularId)
+      return { error: "Indica el médico tratante titular al que suplió el cirujano" };
+    if (!e.cirujanoId) return { error: "Falta el cirujano que operó en suplencia" };
+    if (e.titularId === e.cirujanoId)
+      return { error: "El titular y el cirujano que lo suplió deben ser distintos" };
+    return {
+      tratanteId: e.titularId,
+      suplencia: { cirujanoId: e.cirujanoId, titularId: e.titularId },
+    };
+  }
+  return { tratanteId: e.indicadoId ?? e.cirujanoId ?? null, suplencia: null };
 }

@@ -152,10 +152,14 @@ language sql stable as $$ select id from public.estancias where clave_idempotenc
 create or replace function pg_temp.semilla_paciente(n int) returns uuid
 language sql stable as $$ select paciente_id from public.estancias where clave_idempotencia = pg_temp.semilla_clave(n) $$;
 -- Hora de Mérida de hace `dias` días (nunca en el futuro: la base rechaza ingresos futuros).
+-- El tope "ahora − 10 min" nunca baja de la medianoche de hoy en Mérida: si no, entre las 00:00 y
+-- las 00:10 una hora de "hoy" caía en el día anterior y los días del reingreso daban 11 y no 12
+-- (falla según la hora; corregida el 29-nov-2026). Todas las fechas salen del mismo reloj y zona.
 create or replace function pg_temp.semilla_hora(dias int, hora time) returns timestamptz
 language sql stable as $$
   select least(((app.fecha_merida(now()) - dias)::timestamp + hora) at time zone 'America/Merida',
-               now() - interval '10 minutes')
+               greatest(now() - interval '10 minutes',
+                        app.fecha_merida(now())::timestamp at time zone 'America/Merida'))
 $$;
 
 -- Antecedentes: la estancia previa del paciente 19 (para que su ingreso sea un reingreso) y el
@@ -166,12 +170,12 @@ begin
   r := app.fn_ingresar_paciente(
     p_clave_idempotencia => pg_temp.semilla_clave(119), p_nombre_completo => 'Paciente Prueba 19',
     p_via_ingreso => 'urgencias', p_nss => '9900000019', p_agregado => '1M1968OR', p_edad_al_ingreso => 58,
-    p_cama => '305-B', p_ingreso_en => pg_temp.semilla_hora(25, '10:00'), p_diagnostico_cie10 => 'S82.6',
+    p_cama => '305-B', p_ingreso_en => pg_temp.semilla_hora(25, '10:00'), p_diagnostico_cie10 => 'S82.6', p_lado => 'izquierdo',
     p_comorbilidades => '{diabetes}', p_sin_alergias_conocidas => true);
   r := app.fn_ingresar_paciente(
     p_clave_idempotencia => pg_temp.semilla_clave(125), p_nombre_completo => 'Paciente Prueba 25',
     p_via_ingreso => 'urgencias', p_nss => '9900000025', p_agregado => '1M1980OR', p_edad_al_ingreso => 46,
-    p_cama => '313-B', p_ingreso_en => pg_temp.semilla_hora(5, '11:00'), p_diagnostico_cie10 => 'S82.6',
+    p_cama => '313-B', p_ingreso_en => pg_temp.semilla_hora(5, '11:00'), p_diagnostico_cie10 => 'S82.6', p_lado => 'derecho',
     p_sin_alergias_conocidas => true);
 end $$;
 
@@ -195,7 +199,19 @@ begin
       p_envio_tercer_nivel => p.envio_folio is not null,
       p_envio_tercer_nivel_en => case when p.envio_folio is not null then pg_temp.semilla_hora(1, '12:00') end,
       p_envio_tercer_nivel_folio => p.envio_folio,
-      p_medico_tratante_id => p.medico_ce);
+      p_lado => case when exists (select from public.cat_diagnosticos d
+                                   where d.cie10 = app.normalizar_cie10(p.cie10) and d.admite_lado)
+                     then (case when p.n % 2 = 0 then 'derecho' else 'izquierdo' end)::public.lado_diagnostico end,
+      -- Consulta externa que se va a operar: con protocolo (la sugerencia de la vía es "no").
+      p_requiere_protocolo => case when p.via = 'consulta_externa' then true end,
+      -- Posquirúrgico (20): operó el Dr. Prueba Cinco en suplencia de la titular, Dra. Prueba Cuatro.
+      p_cirujano_id => case when p.n = 20 then '5e3d0000-0000-4000-8000-000000000215'::uuid end,
+      p_tratante_suplido => p.n = 20,
+      p_medico_tratante_id => case when p.n = 20 then '5e3d0000-0000-4000-8000-000000000214'::uuid else p.medico_ce end,
+      p_manejo_inicial => case when p.n in (1, 2, 9, 19, 23) then 'Inmovilización con férula; analgesia' end,
+      p_tratamiento_requerido => case when p.n = 7 then 'Antibiótico intravenoso' end,
+      -- Ingreso con "Ir al resumen": lo saltado queda como pregunta pendiente.
+      p_sin_contestar => case when p.n = 23 then array['alergias', 'anticoagulante'] end);
 end $f$;
 
 -- Los internados, en orden (el rol asigna el médico tratante; repetir no lo avanza). El 19 entra
@@ -281,9 +297,11 @@ on conflict (id) do nothing;
 -- ── Egresos pasados ────────────────────────────────────────────────────────────
 -- Directo (no por fn_egresar, que siempre egresa "ahora"); el disparador cierra el historial y
 -- la auditoría lo registra. Solo si aún no están egresadas.
-update public.estancias set egreso_en = pg_temp.semilla_hora(12, '12:00'), egreso_tipo = 'alta'
+update public.estancias set egreso_en = pg_temp.semilla_hora(12, '12:00'), egreso_tipo = 'alta',
+       egreso_medio = 'propios_medios'
  where id = pg_temp.semilla_estancia(119) and egreso_en is null;
-update public.estancias set egreso_en = pg_temp.semilla_hora(1, '12:00'), egreso_tipo = 'alta'
+update public.estancias set egreso_en = pg_temp.semilla_hora(1, '12:00'), egreso_tipo = 'alta',
+       egreso_medio = 'ambulancia'
  where id = pg_temp.semilla_estancia(125) and egreso_en is null;
 
 -- El paciente 19 regresa con infección posquirúrgica: reingreso detectado por la base (con su
@@ -309,7 +327,7 @@ declare
 begin
   for p in select * from semilla_pacientes order by n loop
     select * into e from public.estancias where id = pg_temp.semilla_estancia(p.n);
-    completo := p.estado <> 'recien_ingresado';
+    completo := p.estado <> 'recien_ingresado' and e.requiere_protocolo;
     if p.hb is not null then
       perform app.fn_capturar_laboratorios(
         p_estancia => e.id, p_hb => p.hb,
@@ -351,10 +369,20 @@ begin
                   where estancia_id = pg_temp.semilla_estancia(8) and tipo = 'a_cargo_otro_servicio') then
     perform app.fn_a_cargo_otro_servicio(pg_temp.semilla_estancia(8), 'Descompensación cardiaca', 'Medicina Interna');
   end if;
-  perform app.fn_actualizacion_diaria(
-    (select id from public.pendientes where estancia_id = pg_temp.semilla_estancia(8)
-        and tipo = 'a_cargo_otro_servicio' and estado = 'abierto'),
+  perform app.fn_actualizacion_diaria(pg_temp.semilla_estancia(8), 'sigue_igual',
     'Estable; interna ajusta diurético (prueba)', pg_temp.semilla_uuid('actualizacion', 8));
+
+  -- Laboratorio especial pedido por anestesia al posoperado de cadera
+  perform app.fn_crear_pendiente(pg_temp.semilla_estancia(20), 'lab_especial', 'Tiempos de coagulación');
+
+  -- Preparación para mañana de dos programados (la fecha se fija una sola vez); el ayuno de uno ya está
+  if not exists (select from public.cirugia_preparacion where cirugia_id = '5e3d0000-0000-4000-8000-00000000c110') then
+    perform app.fn_preparar_cirugia('5e3d0000-0000-4000-8000-00000000c110', app.fecha_merida(app.guardia_desde()) + 1);
+  end if;
+  if not exists (select from public.cirugia_preparacion where cirugia_id = '5e3d0000-0000-4000-8000-00000000c112') then
+    perform app.fn_preparar_cirugia('5e3d0000-0000-4000-8000-00000000c112', app.fecha_merida(app.guardia_desde()) + 1);
+  end if;
+  perform app.fn_marcar_preparacion('5e3d0000-0000-4000-8000-00000000c110', 'ayuno');
 
   -- Salida de los operados (una por cirugía; el estado final lo fija la sección de abajo)
   for p in select s.* from semilla_pacientes s where s.n in (7, 10, 11, 12, 13, 14, 15, 16, 20) order by s.n loop

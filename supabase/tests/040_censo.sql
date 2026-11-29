@@ -44,8 +44,8 @@ create or replace function pg_temp.ingresar(clave text, nss text, agregado text,
   detalle text default null) returns jsonb
 language sql as $$
   select app.fn_ingresar_paciente(p_clave_idempotencia => clave::uuid, p_nombre_completo => 'Paciente ' || right(clave, 3),
-    p_via_ingreso => via, p_nss => nss, p_agregado => agregado, p_diagnostico_cie10 => 'S72.0',
-    p_cama => cama, p_comorbilidades => comorb, p_via_ingreso_detalle => detalle)
+    p_via_ingreso => via, p_nss => nss, p_agregado => agregado, p_diagnostico_cie10 => 'S72.0', p_lado => 'derecho',
+    p_cama => cama, p_comorbilidades => comorb, p_via_ingreso_detalle => detalle, p_requiere_protocolo => true)
 $$;
 create or replace function pg_temp.est(n text) returns public.estancias
 language sql as $$ select * from public.estancias where id = pg_temp.k(n) $$;
@@ -160,8 +160,8 @@ begin
   assert pg_temp.abiertos('joven') = array['ecg', 'labs_prequirurgicos', 'rx_torax'], pg_temp.abiertos('joven')::text;
   assert (pg_temp.est('joven')).cama is null, 'en espera de cama';
 
-  -- Joven con tiroides (comorbilidad) por posquirúrgico: valoraciones y tomar TSH
-  r := pg_temp.ingresar('00000000-0000-0000-0000-00000000a003', '1000000003', '2F2001ES', 'posquirurgico', '3',
+  -- Joven con tiroides (comorbilidad) por urgencias: valoraciones y tomar TSH
+  r := pg_temp.ingresar('00000000-0000-0000-0000-00000000a003', '1000000003', '2F2001ES', 'urgencias', '3',
                         array['tiroides', 'diabetes']);
   perform pg_temp.guardar('tiroides', (r ->> 'estancia_id')::uuid);
   assert pg_temp.abiertos('tiroides') = array['ecg', 'labs_prequirurgicos', 'rx_torax', 'tomar_tsh', 'vpa', 'vpo'];
@@ -447,14 +447,15 @@ begin
   assert (pg_temp.est('mayor')).estado_motivo = 'A cargo de Medicina interna: Tromboembolia pulmonar';
   f := pg_temp.fila('mayor');
   assert not (f #>> '{a_cargo_otro_servicio,actualizado_hoy}')::boolean, 'falta la actualización de hoy';
-  a := app.fn_actualizacion_diaria((r #>> '{pendiente,id}')::uuid, 'Anticoagulado, estable', '00000000-0000-0000-0000-00000000add1');
-  assert (app.fn_actualizacion_diaria((r #>> '{pendiente,id}')::uuid, 'Otra vez', '00000000-0000-0000-0000-00000000add1')).id = a.id;
+  a := jsonb_populate_record(null::public.pendiente_actualizaciones, app.fn_actualizacion_diaria(pg_temp.k('mayor'),
+         'sigue_igual', 'Anticoagulado, estable', '00000000-0000-0000-0000-00000000add1') -> 'actualizacion');
+  assert (app.fn_actualizacion_diaria(pg_temp.k('mayor'), 'mejoro', 'Otra vez',
+            '00000000-0000-0000-0000-00000000add1') #>> '{actualizacion,id}') = a.id::text;
   f := pg_temp.fila('mayor');
   assert (f #>> '{a_cargo_otro_servicio,actualizado_hoy}')::boolean
      and f #>> '{a_cargo_otro_servicio,ultima_actualizacion,texto}' = 'Anticoagulado, estable', f::text;
-  assert pg_temp.error_de(format($q$select app.fn_actualizacion_diaria(%L, 'x')$q$,
-    (select id from public.pendientes where estancia_id = pg_temp.k('mayor') and tipo = 'curacion')))
-    like 'P0001:%';
+  assert pg_temp.error_de(format($q$select app.fn_actualizacion_diaria(%L, 'sigue_igual')$q$, pg_temp.k('joven')))
+    like 'P0001:%', 'ni en evolución ni a cargo de otro servicio';
   assert pg_temp.error_de(format($q$update public.pendiente_actualizaciones set texto = 'x' where id = %L$q$, a.id))
     like '42501:%';
 end $$;

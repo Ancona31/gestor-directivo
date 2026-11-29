@@ -1,6 +1,11 @@
 /** Textos de interfaz de los enumerados del censo (una sola fuente para pantallas e impreso). */
 import type {
+  DecisionPendiente,
   EstadoEstancia,
+  LadoDiagnostico,
+  MedioEgreso,
+  TareaPreparacion,
+  ValorActualizacion,
   ResultadoValoracion,
   SalidaOperado,
   TipoEgreso,
@@ -35,6 +40,11 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
   envio_tercer_nivel: "Envío a tercer nivel",
   a_cargo_otro_servicio: "A cargo de otro servicio",
   otro: "Otro",
+  preguntar_cronicas: "Preguntar enfermedades crónicas",
+  preguntar_alergias: "Preguntar alergias",
+  preguntar_anticoagulante: "Preguntar si toma anticoagulante",
+  lab_especial: "Laboratorio especial",
+  solicitar_ambulancia: "Solicitar ambulancia",
 };
 
 /** Pendientes manuales rápidos que ofrece la burbuja (§7), en orden. */
@@ -85,8 +95,115 @@ export const ETIQUETA_RESULTADO_VALORACION: Record<ResultadoValoracion, string> 
 
 /** Texto de un pendiente abierto: el suyo si es libre o lleva motivo, si no el del tipo. */
 export function textoPendiente(p: { tipo: TipoPendiente; descripcion: string | null }): string {
-  if ((p.tipo === "otro" || p.tipo === "a_cargo_otro_servicio") && p.descripcion) {
-    return p.tipo === "otro" ? p.descripcion : `A cargo de otro servicio: ${p.descripcion}`;
+  if (
+    p.descripcion &&
+    (p.tipo === "otro" || p.tipo === "a_cargo_otro_servicio" || p.tipo === "lab_especial")
+  ) {
+    if (p.tipo === "otro") return p.descripcion;
+    return `${ETIQUETA_PENDIENTE[p.tipo]}: ${p.descripcion}`;
   }
   return ETIQUETA_PENDIENTE[p.tipo];
 }
+
+/** Grupos de "Hoy en el piso" (igual que app.grupo_pendiente), con su texto. */
+export type GrupoPendiente =
+  | "laboratorios"
+  | "hb_posquirurgica"
+  | "rayos_x"
+  | "ecg"
+  | "vpo"
+  | "vpa"
+  | "tercer_nivel"
+  | "curaciones"
+  | "sangre"
+  | "preguntas"
+  | "ambulancia"
+  | "otro_servicio"
+  | "otros";
+
+export const GRUPO_PENDIENTE: Record<TipoPendiente, GrupoPendiente> = {
+  labs_prequirurgicos: "laboratorios",
+  labs_tomados: "laboratorios",
+  actualizar_labs: "laboratorios",
+  tomar_tsh: "laboratorios",
+  lab_especial: "laboratorios",
+  hb_posquirurgica: "hb_posquirurgica",
+  rx_torax: "rayos_x",
+  rx_control: "rayos_x",
+  ecg: "ecg",
+  vpo: "vpo",
+  vpa: "vpa",
+  envio_tercer_nivel: "tercer_nivel",
+  curacion: "curaciones",
+  donadores: "sangre",
+  transfundir: "sangre",
+  preguntar_cronicas: "preguntas",
+  preguntar_alergias: "preguntas",
+  preguntar_anticoagulante: "preguntas",
+  solicitar_ambulancia: "ambulancia",
+  a_cargo_otro_servicio: "otro_servicio",
+  otro: "otros",
+};
+
+export const ETIQUETA_GRUPO: Record<GrupoPendiente | "sin_actualizar_hoy", string> = {
+  laboratorios: "Laboratorios",
+  hb_posquirurgica: "Hb posquirúrgica",
+  rayos_x: "Rayos X",
+  ecg: "Electrocardiograma",
+  vpo: "VPO",
+  vpa: "VPA",
+  tercer_nivel: "Envíos a tercer nivel",
+  curaciones: "Curaciones",
+  sangre: "Donadores y transfusión",
+  preguntas: "Preguntas pendientes del ingreso",
+  ambulancia: "Ambulancias por pedir",
+  otro_servicio: "A cargo de otro servicio",
+  otros: "Otros",
+  sin_actualizar_hoy: "Sin actualizar hoy",
+};
+
+/** Motivos de un toque para "En evolución" (igual que app.motivos_en_evolucion). */
+export const MOTIVOS_EN_EVOLUCION: readonly string[] = [
+  "Manejo médico",
+  "Vigilancia posquirúrgica",
+  "Complicación posquirúrgica",
+  "Se agravó",
+  "A cargo de otro servicio",
+  "Espera de estudio",
+  "Espera de envío a tercer nivel",
+];
+
+/** Laboratorios especiales que pide interna o anestesia (más "otro" con texto). */
+export const LABS_ESPECIALES: readonly string[] = ["Tiempos de coagulación", "Enzimas hepáticas"];
+
+export const ETIQUETA_LADO: Record<LadoDiagnostico, string> = {
+  derecho: "Derecho",
+  izquierdo: "Izquierdo",
+  bilateral: "Bilateral",
+};
+
+export const ETIQUETA_MEDIO_EGRESO: Record<MedioEgreso, string> = {
+  propios_medios: "Por sus medios",
+  ambulancia: "Ambulancia",
+};
+
+export const ETIQUETA_VALOR_ACTUALIZACION: Record<ValorActualizacion, string> = {
+  sigue_igual: "Sigue igual",
+  mejoro: "Mejoró",
+  empeoro: "Empeoró",
+  puede_irse: "Ya puede irse",
+  regresa_ortopedia: "Regresa a Ortopedia",
+};
+
+export const ETIQUETA_DECISION: Record<DecisionPendiente, string> = {
+  hecho: "Hecho",
+  no_aplica: "Ya no aplica",
+  consulta_externa: "Se resuelve en consulta externa",
+};
+
+export const ETIQUETA_TAREA_PREPARACION: Record<TareaPreparacion, string> = {
+  ayuno: "Indicar ayuno",
+  indicaciones: "Indicaciones prequirúrgicas",
+  suspender_anticoagulante: "Suspender anticoagulante",
+  antibiotico: "Antibiótico profiláctico",
+};

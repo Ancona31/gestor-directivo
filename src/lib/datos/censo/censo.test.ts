@@ -3,7 +3,7 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { AHORA, filaPrueba, horasAntes } from "@/lib/dominio/censo/fixtura.test-util";
 import type { CensoCrudo } from "@/lib/dominio/censo";
 import { ErrorCenso, errorCenso } from "./errores";
-import { armarCenso, leerCensoDelDia } from "./lectura";
+import { armarCenso, leerCensoDelDia, leerEntregaDeGuardia, leerHoyEnElPiso } from "./lectura";
 import {
   cambiarCama,
   capturarLaboratorios,
@@ -12,6 +12,7 @@ import {
   marcarAltaDemorada,
   registrarEnvioTercerNivel,
   resolverPendiente,
+  sinContestar,
 } from "./operaciones";
 
 type Respuesta = { data?: unknown; error?: { code: string; message: string; hint?: string } };
@@ -93,6 +94,7 @@ describe("operaciones: arman la llamada a app.fn_*", () => {
       p_nss: "9900000001",
       p_agregado: "1M1990OR",
       p_diagnostico_texto: "Fractura",
+      p_sin_contestar: ["cronicas", "alergias", "anticoagulante"],
     });
     expect(llamadas[1].args).toEqual({
       p_estancia: "e",
@@ -163,7 +165,14 @@ describe("operaciones: arman la llamada a app.fn_*", () => {
     await cambiarCama(cliente, "e", null);
     await registrarEnvioTercerNivel(cliente, "e", null);
     await resolverPendiente(cliente, "p");
-    await egresar(cliente, "e", "defuncion");
+    await egresar(cliente, "e", { tipo: "defuncion" });
+    await egresar(cliente, "e", {
+      tipo: "alta",
+      medio: "ambulancia",
+      ambulancia: "no_solicitada",
+      pendientes: "uno_por_uno",
+      decisiones: [{ pendienteId: "p", decision: "consulta_externa" }],
+    });
     expect(llamadas.map((l) => [l.nombre, l.args])).toEqual([
       ["fn_capturar_laboratorios", { p_estancia: "e", p_hb: 7.5, p_clave_idempotencia: "k" }],
       [
@@ -173,7 +182,18 @@ describe("operaciones: arman la llamada a app.fn_*", () => {
       ["fn_cambiar_cama", { p_estancia: "e", p_cama: "" }],
       ["fn_envio_tercer_nivel", { p_estancia: "e", p_enviar: false }],
       ["fn_resolver_pendiente", { p_pendiente: "p" }],
-      ["fn_egresar", { p_estancia: "e", p_tipo: "defuncion" }],
+      ["fn_egresar_censo", { p_estancia: "e", p_tipo: "defuncion" }],
+      [
+        "fn_egresar_censo",
+        {
+          p_estancia: "e",
+          p_tipo: "alta",
+          p_medio: "ambulancia",
+          p_ambulancia: "no_solicitada",
+          p_pendientes: "uno_por_uno",
+          p_decisiones: [{ pendiente_id: "p", decision: "consulta_externa" }],
+        },
+      ],
     ]);
   });
 });
@@ -198,6 +218,74 @@ function crudo(pacientes = [filaPrueba()]): CensoCrudo {
     cirugias_dia_previo: [],
   };
 }
+
+describe("ingreso: lo saltado y el posquirúrgico con suplencia", () => {
+  it("solo lo no contestado queda como pregunta", () => {
+    expect(sinContestar({})).toEqual(["cronicas", "alergias", "anticoagulante"]);
+    expect(
+      sinContestar({ comorbilidades: [], sinAlergiasConocidas: true, anticoagulante: false }),
+    ).toEqual([]);
+    expect(sinContestar({ comorbilidades: ["diabetes"], alergias: ["penicilina"] })).toEqual([
+      "anticoagulante",
+    ]);
+  });
+
+  it("posquirúrgico: cirugía, titular suplido, lado y labs de control", async () => {
+    const { cliente, llamadas } = clienteFalso((n) =>
+      n === "fn_ingresar_paciente"
+        ? {
+            data: {
+              estancia_id: "e",
+              paciente_id: "p",
+              resultado: "creada",
+              medico_tratante_id: "m3",
+              reingreso_de_id: null,
+              reingreso_dias: null,
+              requiere_protocolo: false,
+              estado: "en_evolucion",
+            },
+          }
+        : { data: { estado: "en_evolucion", semaforo: { color: "amarillo", motivos: [] } } },
+    );
+    const r = await ingresarPaciente(cliente, {
+      clave: "c",
+      nombre: "Paciente Prueba",
+      via: "posquirurgico",
+      nss: "9900000001",
+      agregado: "1M1990OR",
+      diagnosticoCie10: "S72.0",
+      lado: "derecho",
+      cirugiaId: "cx",
+      suplencia: true,
+      medicoTratanteId: "m3",
+      comorbilidades: [],
+      sinAlergiasConocidas: true,
+      anticoagulante: false,
+      pedirHbPosquirurgica: true,
+      labsEspeciales: ["Tiempos de coagulación"],
+    });
+    expect(llamadas[0].args).toMatchObject({
+      p_lado: "derecho",
+      p_cirugia_id: "cx",
+      p_tratante_suplido: true,
+      p_medico_tratante_id: "m3",
+      p_sin_contestar: [],
+    });
+    expect(llamadas[1]).toMatchObject({
+      nombre: "fn_completar_ingreso",
+      args: {
+        p_estancia: "e",
+        p_pedir_hb_posquirurgica: true,
+        p_labs_especiales: ["Tiempos de coagulación"],
+      },
+    });
+    expect(r).toMatchObject({
+      requiereProtocolo: false,
+      estado: "en_evolucion",
+      medicoTratanteId: "m3",
+    });
+  });
+});
 
 describe("censo del día armado", () => {
   it("lee app.censo_del_dia con la sesión y deriva lo de cada paciente", async () => {
@@ -312,5 +400,82 @@ describe("censo del día armado", () => {
     expect(b.faltaActualizacionHoy).toBe(true);
     expect(b.diasCamaPerdidos).toBe(2);
     expect(c.contadores.pendientesDeEgresar).toBe(1);
+  });
+});
+
+describe("decisiones del 29-nov en la lectura", () => {
+  it("avisos a la programación, ambulancia sugerida y texto de suplencia", () => {
+    const p = armarCenso(
+      crudo([
+        filaPrueba({
+          labs: {
+            hb: {
+              valor: 9.2,
+              tomado_en: horasAntes(2),
+              contexto: "prequirurgico",
+              laboratorio_id: "l",
+            },
+            tp: null,
+            plaquetas: null,
+            glucosa: null,
+            tsh: null,
+          },
+          valoraciones: {
+            vpo: null,
+            vpa: {
+              valoracion_id: "v",
+              resultado: "condicionada",
+              fecha: "2026-11-29",
+              riesgo: "ASA III",
+              nota: null,
+            },
+          },
+          suplencia: {
+            cirujano_id: "m2",
+            cirujano: "Dr. Prueba M2",
+            titular_id: "m3",
+            titular: "Dr. Prueba M3",
+          },
+        }),
+      ]),
+      AHORA,
+    ).pacientes[0];
+    expect(p.avisosProgramacion).toHaveLength(2);
+    expect(p.avisosProgramacion[1]).toBe("VPA condicionada: ASA III");
+    expect(p.ambulanciaSugerida).toBe(true);
+    expect(p.suplenciaTexto).toBe("Operó Dr. Prueba M2 en suplencia de Dr. Prueba M3");
+  });
+
+  it("hoy en el piso y entrega de guardia: una llamada cada una", async () => {
+    const { cliente, llamadas } = clienteFalso((n) => ({
+      data:
+        n === "entrega_de_guardia"
+          ? {
+              guardia: { fecha: "2026-11-29", desde: "x", hasta: "y" },
+              generado_en: "z",
+              secciones: [
+                {
+                  clave: "posoperados",
+                  titulo: "Posoperados",
+                  pacientes: [
+                    filaPrueba({
+                      suplencia: {
+                        cirujano_id: "a",
+                        cirujano: "Dr. A",
+                        titular_id: "b",
+                        titular: "Dr. B",
+                      },
+                    }),
+                  ],
+                },
+              ],
+            }
+          : { guardia: { fecha: "2026-11-29" } },
+    }));
+    const h = await leerHoyEnElPiso(cliente);
+    const g = await leerEntregaDeGuardia(cliente);
+    expect(llamadas.map((l) => l.nombre)).toEqual(["hoy_en_el_piso", "entrega_de_guardia"]);
+    expect(h.guardia.fecha).toBe("2026-11-29");
+    expect(g.secciones[0].suplencias).toEqual(["Operó Dr. A en suplencia de Dr. B"]);
   });
 });

@@ -11,6 +11,15 @@ import {
   requiereTsh,
   requiereValoraciones,
   sugerirHbPosquirurgica,
+  protocoloSugerido,
+  requiereProtocolo,
+  cie10EnLista,
+  diagnosticoHbControl,
+  ambulanciaSugerida,
+  motivoRequerido,
+  avisosProgramacion,
+  tratantePosquirurgico,
+  textoSuplencia,
 } from "./reglas";
 
 const ahora = new Date("2026-11-29T18:00:00Z");
@@ -51,7 +60,7 @@ describe("alertas de laboratorio", () => {
     expect(alertasLaboratorio({ hb: { valor: 8, contexto: "posquirurgico" } })).toHaveLength(1);
     expect(alertasLaboratorio({ hb: { valor: 7, contexto: "prequirurgico" } })).toHaveLength(1);
   });
-  it("TP > 15, plaquetas < 150,000, glucosa > 200; TSH sin corte", () => {
+  it("TP > 15, plaquetas < 150,000, glucosa > 200; TSH > 10 rojo", () => {
     expect(
       alertasLaboratorio({
         tp: { valor: 16 },
@@ -59,7 +68,7 @@ describe("alertas de laboratorio", () => {
         glucosa: { valor: 250 },
         tsh: { valor: 40 },
       }).map((a) => a.clave),
-    ).toEqual(["tp_prolongado", "plaquetas_bajas", "glucosa_no_operable"]);
+    ).toEqual(["tp_prolongado", "plaquetas_bajas", "glucosa_no_operable", "tsh_critica"]);
     expect(
       alertasLaboratorio({
         tp: { valor: 15 },
@@ -67,7 +76,8 @@ describe("alertas de laboratorio", () => {
         glucosa: { valor: 200 },
       }),
     ).toEqual([]);
-    expect(labEnRojo("tsh", 99)).toBe(false);
+    expect(labEnRojo("tsh", 99)).toBe(true);
+    expect(labEnRojo("tsh", 10)).toBe(false);
     expect(labEnRojo("hb", 9.9)).toBe(true);
     expect(labEnRojo("tp", 9)).toBe(false);
   });
@@ -80,12 +90,18 @@ describe("alertas de laboratorio", () => {
 
 describe("Hb posquirúrgica sugerida", () => {
   const fin = horasAntes(3);
+  const cx = (sangradoMl: number | null, mayor = false) => ({ sangradoMl, mayor, fin });
   it("sangrado > 100 ml sin Hb posterior a la cirugía", () => {
-    expect(sugerirHbPosquirurgica(101, fin, { hb: null })).toBe(true);
-    expect(sugerirHbPosquirurgica(101, fin, { hb: lab(11, horasAntes(5)) })).toBe(true);
-    expect(sugerirHbPosquirurgica(101, fin, { hb: lab(11, horasAntes(1)) })).toBe(false);
-    expect(sugerirHbPosquirurgica(100, fin, { hb: null })).toBe(false);
-    expect(sugerirHbPosquirurgica(null, fin, { hb: null })).toBe(false);
+    expect(sugerirHbPosquirurgica(cx(101), { hb: null })).toBe(true);
+    expect(sugerirHbPosquirurgica(cx(101), { hb: lab(11, horasAntes(5)) })).toBe(true);
+    expect(sugerirHbPosquirurgica(cx(101), { hb: lab(11, horasAntes(1)) })).toBe(false);
+    expect(sugerirHbPosquirurgica(cx(100), { hb: null })).toBe(false);
+    expect(sugerirHbPosquirurgica(cx(null), { hb: null })).toBe(false);
+  });
+  it("cirugía mayor (fémur con 50 ml): se sugiere igual (mismo caso que 044)", () => {
+    expect(sugerirHbPosquirurgica(cx(50, true), { hb: null })).toBe(true);
+    expect(sugerirHbPosquirurgica(cx(50, false), { hb: null })).toBe(false);
+    expect(sugerirHbPosquirurgica(cx(50, true), { hb: lab(11, horasAntes(1)) })).toBe(false);
   });
 });
 
@@ -133,5 +149,90 @@ describe("estado efectivo y tiempo en estado", () => {
     expect(estanciaProlongada(8)).toBe(true);
     expect(diasCamaPerdidos(36)).toBe(1.5);
     expect(diasCamaPerdidos(null)).toBe(0);
+  });
+});
+
+describe("TSH (cortes del 29-nov)", () => {
+  const t = (valor: number) =>
+    alertasLaboratorio({ tsh: { valor } }).map((a) => [a.clave, a.nivel]);
+  it("0.4–4.5 normal; > 4.5 hasta 10 y < 0.4 amarillo; > 10 rojo", () => {
+    expect(t(0.4)).toEqual([]);
+    expect(t(4.5)).toEqual([]);
+    expect(t(4.6)).toEqual([["tsh_elevada", "amarillo"]]);
+    expect(t(10)).toEqual([["tsh_elevada", "amarillo"]]);
+    expect(t(10.1)).toEqual([["tsh_critica", "rojo"]]);
+    expect(t(0.3)).toEqual([["tsh_baja", "amarillo"]]);
+  });
+});
+
+describe("decisiones del 29-nov", () => {
+  it("protocolo sugerido por vía; sin respuesta vale la sugerencia o sí; posquirúrgico nunca", () => {
+    expect(protocoloSugerido("urgencias")).toBe(true);
+    expect(protocoloSugerido("consulta_externa")).toBe(false);
+    expect(protocoloSugerido("otro_servicio")).toBeNull();
+    expect(requiereProtocolo("otro_servicio", undefined)).toBe(true);
+    expect(requiereProtocolo("consulta_externa", undefined)).toBe(false);
+    expect(requiereProtocolo("consulta_externa", true)).toBe(true);
+    expect(requiereProtocolo("posquirurgico", true)).toBe(false);
+  });
+  it("listas por prefijo CIE-10: cirugía mayor y ambulancia", () => {
+    expect(cie10EnLista("S72.0", ["S72"])).toBe(true);
+    expect(cie10EnLista("s820", ["S82.0"])).toBe(true);
+    expect(cie10EnLista("S82.6", ["S82.1", "S82.2"])).toBe(false);
+    expect(diagnosticoHbControl("S82.2")).toBe(true);
+    expect(diagnosticoHbControl("S42.0")).toBe(false);
+    expect(ambulanciaSugerida("M51.1")).toBe(true);
+    expect(ambulanciaSugerida("S62.0")).toBe(false);
+    expect(ambulanciaSugerida(null)).toBe(false);
+  });
+  it("en evolución y alta demorada exigen motivo", () => {
+    expect(motivoRequerido("en_evolucion")).toBe(true);
+    expect(motivoRequerido("alta_demorada")).toBe(true);
+    expect(motivoRequerido("listo_para_alta")).toBe(false);
+  });
+  it("avisos a la programación: Hb < 10 y condicionadas con su condición", () => {
+    expect(
+      avisosProgramacion(9.5, {
+        vpo: { resultado: "apto" },
+        vpa: { resultado: "condicionada", nota: "Con monitoreo invasivo" },
+      }),
+    ).toEqual([
+      "La última hemoglobina registrada es menor de 10. Actualice el dato; riesgo alto de suspensión.",
+      "VPA condicionada: Con monitoreo invasivo",
+    ]);
+    expect(
+      avisosProgramacion(12, { vpo: { resultado: "condicionada", riesgo: "ASA III" } }),
+    ).toEqual(["VPO condicionada: ASA III"]);
+  });
+  it("posquirúrgico: tratante = cirujano, o el titular suplido (distinto del cirujano)", () => {
+    expect(tratantePosquirurgico({ cirujanoId: "m1", suplido: false, titularId: null })).toEqual({
+      tratanteId: "m1",
+      suplencia: null,
+    });
+    expect(
+      tratantePosquirurgico({
+        cirujanoId: "m1",
+        suplido: false,
+        titularId: null,
+        indicadoId: "m2",
+      }),
+    ).toEqual({
+      tratanteId: "m2",
+      suplencia: null,
+    });
+    expect(tratantePosquirurgico({ cirujanoId: "m2", suplido: true, titularId: "m3" })).toEqual({
+      tratanteId: "m3",
+      suplencia: { cirujanoId: "m2", titularId: "m3" },
+    });
+    expect(tratantePosquirurgico({ cirujanoId: "m2", suplido: true, titularId: "m2" })).toEqual({
+      error: "El titular y el cirujano que lo suplió deben ser distintos",
+    });
+    expect(
+      tratantePosquirurgico({ cirujanoId: "m2", suplido: true, titularId: null }),
+    ).toHaveProperty("error");
+    expect(textoSuplencia({ cirujano: "Dr. Prueba M2", titular: "Dr. Prueba M3" })).toBe(
+      "Operó Dr. Prueba M2 en suplencia de Dr. Prueba M3",
+    );
+    expect(textoSuplencia(null)).toBeNull();
   });
 });
