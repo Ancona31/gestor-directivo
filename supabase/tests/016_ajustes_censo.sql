@@ -98,9 +98,13 @@ insert into public.unidades (id, nombre) values
 insert into public.servicios (id, unidad_id, nombre, clave) values
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000a1', 'Ortopedia A', 'ortopedia'),
   ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000a2', 'Ortopedia B', 'ortopedia');
-insert into public.configuracion_servicio (servicio_id, unidad_id) values
-  ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000a1'),
-  ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000a2');
+-- Estas pruebas son del rol al ingresar (0016); el modo por omisión desde 0073 es "quien
+-- ingresa" (lo prueba 076), así que aquí se fija el modo de siempre.
+insert into public.configuracion_servicio (servicio_id, unidad_id, banderas) values
+  ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000a1',
+   '{"censo": {"tratante_modo": "rol_al_ingresar"}}'),
+  ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000a2',
+   '{"censo": {"tratante_modo": "rol_al_ingresar"}}');
 insert into auth.users (id, is_anonymous) values
   ('00000000-0000-0000-0000-0000000000f1', false), ('00000000-0000-0000-0000-0000000000f2', false);
 insert into auth.users (id, is_anonymous)
