@@ -1,0 +1,87 @@
+/**
+ * Adjuntos del paciente: lecturas y datos (ronda 3, 0077–0078). La subida, la confirmación,
+ * la URL firmada de lectura y "compartido" van por el servidor de la app
+ * (src/lib/servidor/adjuntos.ts); la anulación es la del módulo de archivos (solo el jefe, con
+ * motivo: `anularArchivo`). Con el cliente de la sesión: la RLS decide (otro servicio y
+ * quirófano no ven nada; los anulados, solo el jefe).
+ */
+import type { Database } from "@/tipos/bd";
+import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { Adjunto, ModalidadEstudio } from "@/lib/dominio/censo";
+import { errorCenso } from "./errores";
+
+export type FilaAdjunto = Database["public"]["Tables"]["adjuntos"]["Row"];
+
+async function rpc<T>(
+  cliente: ClienteSupabase,
+  nombre: string,
+  args: Record<string, unknown>,
+): Promise<T> {
+  const llamar = cliente.schema("app").rpc as unknown as (
+    n: string,
+    a: unknown,
+  ) => PromiseLike<{
+    data: unknown;
+    error: { code?: string; message: string; hint?: string } | null;
+  }>;
+  const { data, error } = await llamar.call(cliente.schema("app"), nombre, args);
+  if (error) throw errorCenso(error);
+  return data as T;
+}
+
+const sinVacios = (o: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null));
+
+/** Ficha: estudios y documentos confirmados de la estancia (fecha más reciente primero). */
+export async function leerAdjuntos(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<Adjunto[]> {
+  return rpc(cliente, "adjuntos_de_estancia", { p_estancia: estanciaId });
+}
+
+/** Historial del paciente: sus adjuntos de todos los internamientos en el servicio. */
+export async function leerAdjuntosDelPaciente(
+  cliente: ClienteSupabase,
+  pacienteId: string,
+): Promise<Adjunto[]> {
+  return rpc(cliente, "adjuntos_de_paciente", { p_paciente: pacienteId });
+}
+
+/**
+ * Corrige los datos de un adjunto (no su contenido). Se mandan todos: estudio con su
+ * modalidad y descripción; documento con su título.
+ */
+export async function editarAdjunto(
+  cliente: ClienteSupabase,
+  adjuntoId: string,
+  datos: {
+    modalidad?: ModalidadEstudio;
+    descripcion?: string | null;
+    titulo?: string;
+    fecha?: string;
+  },
+  versionLeida?: number,
+): Promise<FilaAdjunto> {
+  return rpc(
+    cliente,
+    "fn_editar_adjunto",
+    sinVacios({
+      p_adjunto: adjuntoId,
+      p_modalidad: datos.modalidad,
+      p_descripcion: datos.descripcion,
+      p_titulo: datos.titulo,
+      p_fecha: datos.fecha,
+      p_version_leida: versionLeida,
+    }),
+  );
+}
+
+/** Solo el jefe, con motivo (módulo de archivos): el adjunto deja de verse para el personal. */
+export async function anularArchivo(
+  cliente: ClienteSupabase,
+  archivoId: string,
+  motivo: string,
+): Promise<Database["public"]["Tables"]["archivos"]["Row"]> {
+  return rpc(cliente, "fn_anular_archivo", { p_archivo: archivoId, p_motivo: motivo });
+}

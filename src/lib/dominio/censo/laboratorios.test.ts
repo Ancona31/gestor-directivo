@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import {
+  esLaboratorioFijo,
+  filtrarSugerencias,
+  problemaLaboratorio,
+  textoAdjunto,
+  textoCorto,
+  textoLaboratorio,
+  valorNumerico,
+} from "./laboratorios";
+
+// Mismos casos que supabase/tests/077_censo_ronda3.sql.
+describe("laboratorios personalizados (ronda 3)", () => {
+  it("texto corto como app.texto_corto", () => {
+    expect(textoCorto("  NT-proBNP ")).toBe("NT-proBNP");
+    expect(textoCorto("Anticuerpos   antinucleares")).toBe("Anticuerpos antinucleares");
+    expect(textoCorto("   ")).toBeNull();
+    expect(textoCorto(null)).toBeNull();
+  });
+
+  it("valor numérico solo de números simples (como la columna generada)", () => {
+    expect(valorNumerico("1450")).toBe(1450);
+    expect(valorNumerico("-2.5")).toBe(-2.5);
+    expect(valorNumerico("0.8")).toBe(0.8);
+    expect(valorNumerico("1:160")).toBeNull();
+    expect(valorNumerico("< 0.01")).toBeNull();
+    expect(valorNumerico("Negativo")).toBeNull();
+    expect(valorNumerico("1,450")).toBeNull();
+    expect(valorNumerico(".5")).toBeNull();
+  });
+
+  it("los fijos no se capturan aquí", () => {
+    expect(esLaboratorioFijo("Hb")).toBe(true);
+    expect(esLaboratorioFijo(" glucosa ")).toBe(true);
+    expect(esLaboratorioFijo("Glucosa capilar")).toBe(false);
+    expect(esLaboratorioFijo("NT-proBNP")).toBe(false);
+  });
+
+  it("lo que la base rechazaría", () => {
+    const ingreso = new Date("2026-11-28T10:00:00Z");
+    const ahora = new Date("2026-11-30T10:00:00Z");
+    expect(
+      problemaLaboratorio({ nombre: "NT-proBNP", valor: "1450", unidad: "pg/mL" }, ingreso, ahora),
+    ).toBeNull();
+    expect(problemaLaboratorio({ nombre: "Hb", valor: "9" }, ingreso, ahora)).toMatch(/fijo/);
+    expect(problemaLaboratorio({ nombre: " ", valor: "9" }, ingreso, ahora)).toMatch(/nombre/);
+    expect(problemaLaboratorio({ nombre: "Lactato", valor: "" }, ingreso, ahora)).toMatch(/valor/);
+    expect(
+      problemaLaboratorio(
+        { nombre: "Lactato", valor: "2", unidad: "x".repeat(21) },
+        ingreso,
+        ahora,
+      ),
+    ).toMatch(/unidad/);
+    expect(
+      problemaLaboratorio(
+        { nombre: "Lactato", valor: "2", tomadoEn: new Date(ahora.getTime() + 3_600_000) },
+        ingreso,
+        ahora,
+      ),
+    ).toMatch(/futura/);
+    expect(
+      problemaLaboratorio(
+        { nombre: "Lactato", valor: "2", tomadoEn: new Date(ingreso.getTime() - 40 * 86_400_000) },
+        ingreso,
+        ahora,
+      ),
+    ).toMatch(/internamiento/);
+  });
+
+  it("texto para el censo y filtro de sugerencias", () => {
+    expect(textoLaboratorio({ nombre: "NT-proBNP", valor: "1450", unidad: "pg/mL" })).toBe(
+      "NT-proBNP 1450 pg/mL",
+    );
+    expect(textoLaboratorio({ nombre: "ANA", valor: "1:160", unidad: null })).toBe("ANA 1:160");
+    const s = [
+      { nombre: "Procalcitonina", unidad: "ng/mL", usos: 5 },
+      { nombre: "NT-proBNP", unidad: "pg/mL", usos: 3 },
+      { nombre: "Troponina I", unidad: "ng/mL", usos: 2 },
+    ];
+    expect(filtrarSugerencias(s, "pro").map((x) => x.nombre)).toEqual([
+      "Procalcitonina",
+      "NT-proBNP",
+    ]);
+    expect(filtrarSugerencias(s, "")).toHaveLength(3);
+  });
+});
+
+describe("adjuntos (ronda 3)", () => {
+  it("nombre corto para la lista", () => {
+    expect(
+      textoAdjunto({
+        tipo: "estudio",
+        modalidad: "rx",
+        descripcion: "Cadera derecha AP",
+        titulo: null,
+      }),
+    ).toBe("Radiografía · Cadera derecha AP");
+    expect(
+      textoAdjunto({ tipo: "estudio", modalidad: "tac", descripcion: null, titulo: null }),
+    ).toBe("TAC");
+    expect(
+      textoAdjunto({
+        tipo: "documento",
+        modalidad: null,
+        descripcion: null,
+        titulo: "Valoración de Medicina Interna",
+      }),
+    ).toBe("Valoración de Medicina Interna");
+  });
+});
