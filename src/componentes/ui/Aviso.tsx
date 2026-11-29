@@ -30,9 +30,10 @@ export interface PropsAviso {
    */
   anunciar?: "cortes" | "urgente";
   /**
-   * 8B · alerta clínica llamativa: bloque de color sólido (rojo para error,
-   * naranja para atención), entrada con sacudida y brillo que recorre. Para
-   * "Valorar transfusión" y el aviso no bloqueante de Hb < 10.
+   * Bloque de color sólido (rojo para error, naranja para atención) que entra
+   * con una sacudida y un brillo, UNA sola vez. Jerarquía visual (29-nov): solo
+   * para el momento de riesgo, dentro del paso donde importa (p. ej. "Valorar
+   * transfusión" al indicar). En reposo usa el aviso normal, que pesa menos.
    */
   llamativo?: boolean;
   className?: string;

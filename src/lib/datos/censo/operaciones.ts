@@ -493,6 +493,20 @@ export async function resolverPendiente(
   };
 }
 
+/**
+ * "Deshacer" tras resolver con un toque (0070): abre uno nuevo igual, encadenado al que se cerró
+ * (lo cerrado no se reabre), y cancela el "¿ya se tomaron?" que haya abierto ese cierre. Solo
+ * quien lo cerró y dentro de 10 minutos. Repetirlo devuelve el mismo.
+ */
+export async function deshacerPendiente(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+): Promise<{ pendiente: Pendiente; cancelado: Pendiente | null }> {
+  return (await llamar(cliente, "fn_deshacer_pendiente", {
+    p_pendiente: pendienteId,
+  })) as unknown as { pendiente: Pendiente; cancelado: Pendiente | null };
+}
+
 export async function cancelarPendiente(
   cliente: ClienteSupabase,
   pendienteId: string,

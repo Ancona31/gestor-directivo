@@ -1077,9 +1077,10 @@ html:active-view-transition-type(despedir)::view-transition-new(root) {
   }
 }
 
-/* ── 8B · Alertas clínicas llamativas: bloque sólido, entrada con sacudida,
-   brillo que recorre y pulso continuo (como la maqueta). Con movimiento
-   reducido quedan quietas: solo el bloque sólido. ── */
+/* ── 8B · Alertas clínicas llamativas, ajustadas por la jerarquía visual del
+   29-nov: el bloque sólido es solo para el momento de riesgo y se anima UNA
+   vez al aparecer (sacudida y un brillo que recorre). Nada late ni brilla de
+   forma continua. Con movimiento reducido quedan quietas. ── */
 .alerta-llamativa {
   position: relative;
   isolation: isolate;
@@ -1093,7 +1094,7 @@ html:active-view-transition-type(despedir)::view-transition-new(root) {
   pointer-events: none;
   background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.3) 50%, transparent 65%);
   transform: translateX(-120%);
-  animation: alerta-lustre 3.2s ease-in-out infinite;
+  animation: alerta-lustre 1.6s ease-in-out 0.4s 1 both;
 }
 .alerta-pulso {
   position: absolute;
@@ -1102,7 +1103,7 @@ html:active-view-transition-type(despedir)::view-transition-new(root) {
   border: 2px solid var(--pulso-color, var(--color-clinica));
   opacity: 0;
   pointer-events: none;
-  animation: alerta-pulso 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+  animation: alerta-pulso 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) 1 both;
 }
 @keyframes alerta-sacudida {
   0% {

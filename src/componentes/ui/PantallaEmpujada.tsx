@@ -14,6 +14,16 @@ import { clases } from "./clases";
 import { Icono } from "./Icono";
 import { elastico, prefiereMenosMovimiento, proyectar, Resorte, RESORTES } from "./resorte";
 
+/**
+ * La escena de la pantalla actual. Con Cache Components, Next conserva ocultas (Activity,
+ * display: none) hasta tres rutas visitadas, cada una con su [data-escena]: se toma la visible.
+ */
+function escenaVisible(): HTMLElement | null {
+  const escenas = document.querySelectorAll<HTMLElement>("[data-escena]");
+  for (const e of escenas) if (e.getClientRects().length > 0) return e;
+  return escenas[0] ?? null;
+}
+
 export interface PropsPantallaEmpujada {
   /** Hay detalle abierto. */
   abierto: boolean;
@@ -78,7 +88,7 @@ export function PantallaEmpujada({
       c.style.visibility = oculto ? "hidden" : "visible";
       a.style.visibility = oculto ? "hidden" : "visible";
       a.style.opacity = String(0.12 * pc);
-      const escena = activaAqui() ? document.querySelector<HTMLElement>("[data-escena]") : null;
+      const escena = activaAqui() ? escenaVisible() : null;
       if (prefiereMenosMovimiento()) {
         c.style.transform = "";
         c.style.opacity = String(pc);
@@ -95,7 +105,7 @@ export function PantallaEmpujada({
   useLayoutEffect(() => {
     if (!montada) return;
     const r = obtener();
-    const escena = activaAqui() ? document.querySelector<HTMLElement>("[data-escena]") : null;
+    const escena = activaAqui() ? escenaVisible() : null;
     if (abierto) {
       origenFoco.current = document.activeElement as HTMLElement | null;
       if (desplazable.current) desplazable.current.scrollTop = 0;
@@ -120,7 +130,7 @@ export function PantallaEmpujada({
   useEffect(
     () => () => {
       resorte.current?.detener();
-      const escena = document.querySelector<HTMLElement>("[data-escena]");
+      const escena = escenaVisible();
       escena?.removeAttribute("inert");
       if (escena) escena.style.transform = "";
     },
