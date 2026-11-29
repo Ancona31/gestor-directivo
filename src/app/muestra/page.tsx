@@ -100,7 +100,7 @@ export default function Muestra() {
         <div className="flex flex-col gap-12 pb-10">
           <Lista
             titulo="Pantallas de ejemplo"
-            pie="Tres pantallas completas armadas solo con estos componentes."
+            pie="Pantallas completas armadas solo con estos componentes."
           >
             <FilaLista
               href="/muestra/censo"
@@ -115,6 +115,13 @@ export default function Muestra() {
               colorIcono="verde"
               titulo="Ingreso"
               detalle="Asistente de cuatro pasos a pantalla completa"
+            />
+            <FilaLista
+              href="/muestra/embudo"
+              icono="lista"
+              colorIcono="indigo"
+              titulo="Embudo guiado"
+              detalle="El de la maqueta aprobada: piezas, avance al tocar, resumen editable"
             />
             <FilaLista
               href="/muestra/ajustes"

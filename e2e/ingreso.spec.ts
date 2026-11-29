@@ -1,0 +1,284 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
+import {
+  entrarComoResidente,
+  estanciaDe,
+  nssFicticio,
+  pendientesDe,
+  prepararCirugia,
+  prepararRecienIngresado,
+  sembrarCensoIngreso,
+} from "./apoyo/censo";
+
+/**
+ * Embudos de INGRESO y COMPLETAR PROTOCOLO contra el Supabase local (datos ficticios), con la
+ * fricción medida: cada prueba cuenta los toques y los campos escritos del camino más corto y
+ * falla si pasan del tope acordado (docs/maquetas/embudos-ingreso.REPORTE.md):
+ *   urgencias 8 toques / 0 escritos con foto · posquirúrgico 8 · con suplencia 10 ·
+ *   de otro servicio 8 con "Ir al resumen" · completar protocolo 7.
+ * El primer toque es el + del censo, que abre /censo/ingresar (aquí: la navegación).
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.use({ viewport: { width: 390, height: 844 } });
+
+const FIXTURES = "src/lib/cartilla/__fixtures__";
+
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+
+class Medidor {
+  toques = 0;
+  escritos = new Set<string>();
+  constructor(private readonly page: Page) {}
+  /** El + del censo: abre el embudo. */
+  async abrir(ruta: string) {
+    await this.page.goto(ruta);
+    this.toques++;
+  }
+  async toca(l: Locator) {
+    await expect(l).toBeEnabled();
+    await l.click();
+    this.toques++;
+  }
+  async escribe(l: Locator, texto: string, campo: string) {
+    await l.fill(texto);
+    this.escritos.add(campo);
+  }
+  async foto(archivo: string) {
+    const elegir = this.page.waitForEvent("filechooser");
+    await this.toca(this.page.getByRole("button", { name: /Tomar foto de la cartilla/ }));
+    await (await elegir).setFiles(`${FIXTURES}/${archivo}`);
+  }
+}
+
+const embudo = (page: Page) => page.getByRole("dialog");
+const pregunta = (page: Page) =>
+  embudo(page).locator("[data-paso]:not([data-saliente]) [data-pregunta]");
+const opcion = (page: Page, nombre: string | RegExp) =>
+  embudo(page)
+    .locator("[data-paso]:not([data-saliente])")
+    .getByRole("button", { name: nombre })
+    .first();
+
+test("urgencias con foto: 8 toques y 0 escritos (lado obligatorio, Ir al resumen)", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  await entrarComoResidente(page, s);
+  const m = new Medidor(page);
+  // El + del censo (navegación ya integrada) abre este embudo.
+  await page.goto("/censo");
+  await m.toca(page.getByRole("link", { name: /Ingresar/ }).first());
+  await expect(page.getByRole("heading", { name: "Ingresar paciente" })).toBeVisible();
+  await m.toca(page.getByRole("button", { name: /^Urgencias/ }));
+  await expect(pregunta(page)).toHaveText("Datos del paciente");
+  // "Escribir a mano" siempre a la vista.
+  await expect(opcion(page, /Escribir a mano/)).toBeVisible();
+  await m.foto("cartilla-p1-limpia.jpg");
+  await expect(pregunta(page)).toHaveText("Revisa lo que se leyó", { timeout: 30_000 });
+  await expect(page.getByLabel("Nombre")).toHaveValue("Paciente Prueba Ficticio");
+  await expect(page.getByLabel("Agregado")).toHaveValue("1M1990OR");
+  await m.toca(opcion(page, "Sí, están correctos"));
+  await expect(pregunta(page)).toHaveText("¿Cuál es el diagnóstico?");
+  // "Ir al resumen" no aparece sin el lado.
+  await m.toca(opcion(page, /Fractura del cuello del fémur/));
+  await expect(pregunta(page)).toHaveText("¿De qué lado?");
+  await expect(embudo(page).getByRole("button", { name: /Ir al resumen/ })).toHaveCount(0);
+  await m.toca(opcion(page, /Derecho/));
+  await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
+  await m.toca(embudo(page).getByRole("button", { name: /Ir al resumen/ }));
+  await expect(pregunta(page)).toHaveText("Revisa y confirma");
+  await expect(embudo(page).getByText("Entrará como: Recién ingresado")).toBeVisible();
+  await expect(embudo(page).getByText("Sugerido; no se confirmó")).toBeVisible();
+  await m.toca(opcion(page, "Ingresar al censo"));
+  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+
+  expect(m.toques, "toques del camino más corto").toBeLessThanOrEqual(8);
+  expect(m.escritos.size, "campos escritos").toBe(0);
+
+  const p = await estanciaDe("9900000012", s.unidadId);
+  const e = p?.estancias?.[0];
+  expect(e?.via_ingreso).toBe("urgencias");
+  expect(e?.lado).toBe("derecho");
+  expect(e?.requiere_protocolo).toBe(true);
+  expect(e?.medico_tratante_id).toBe(s.medicos[0].id);
+  const tipos = (await pendientesDe(e!.id)).map((x) => x.tipo).sort();
+  expect(tipos).toEqual(
+    expect.arrayContaining([
+      "labs_prequirurgicos",
+      "ecg",
+      "rx_torax",
+      "preguntar_cronicas",
+      "preguntar_alergias",
+      "preguntar_anticoagulante",
+    ]),
+  );
+});
+
+test("posquirúrgico de una cirugía registrada: 8 toques; su cirujano queda de tratante", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  const cx = await prepararCirugia(s);
+  await entrarComoResidente(page, s);
+  const m = new Medidor(page);
+  await m.abrir("/censo/ingresar");
+  await m.toca(page.getByRole("button", { name: /^Posquirúrgico/ }));
+  await expect(pregunta(page)).toHaveText("¿De qué cirugía viene?");
+  await m.toca(opcion(page, new RegExp(cx.nombre)));
+  await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
+  await expect(embudo(page).getByText(s.medicos[2].nombre, { exact: true })).toBeVisible();
+  await m.toca(embudo(page).locator('[data-cama="305-A"]'));
+  await expect(pregunta(page)).toHaveText("Hemoglobina posquirúrgica");
+  await m.toca(opcion(page, "Pedir Hb"));
+  await expect(pregunta(page)).toHaveText("¿Pidieron algún laboratorio especial?");
+  await m.toca(opcion(page, /^Ninguno/));
+  await expect(pregunta(page)).toHaveText("¿Cómo sigue?");
+  await m.toca(opcion(page, /^Prealta/));
+  await expect(pregunta(page)).toHaveText("Revisa y confirma");
+  await expect(embudo(page).getByText("Entrará como: Prealta")).toBeVisible();
+  // Nunca pregunta el protocolo prequirúrgico.
+  await expect(embudo(page).getByText("Protocolo prequirúrgico")).toHaveCount(0);
+  await m.toca(opcion(page, "Ingresar al censo"));
+  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+  expect(m.toques).toBeLessThanOrEqual(8);
+  expect(m.escritos.size).toBe(0);
+
+  const p = await estanciaDe(cx.nss, s.unidadId);
+  const e = p?.estancias?.find((x) => !x.egreso_en);
+  expect(e?.via_ingreso).toBe("posquirurgico");
+  expect(e?.medico_tratante_id).toBe(s.medicos[2].id);
+  expect(e?.estado).toBe("prealta");
+  expect(e?.requiere_protocolo).toBe(false);
+  const tipos = (await pendientesDe(e!.id)).map((x) => x.tipo);
+  expect(tipos).toContain("hb_posquirurgica");
+  expect(tipos).not.toContain("labs_prequirurgicos");
+});
+
+test("posquirúrgico con suplencia: 10 toques; el titular queda de tratante", async ({ page }) => {
+  const s = await sembrarCensoIngreso();
+  const cx = await prepararCirugia(s);
+  await entrarComoResidente(page, s);
+  const m = new Medidor(page);
+  await m.abrir("/censo/ingresar");
+  await m.toca(page.getByRole("button", { name: /^Posquirúrgico/ }));
+  await m.toca(opcion(page, /El médico fue suplido/));
+  await m.toca(opcion(page, new RegExp(cx.nombre)));
+  await expect(pregunta(page)).toHaveText("¿Quién es su médico tratante?");
+  // El cirujano no se ofrece como su propio titular.
+  await expect(opcion(page, s.medicos[2].nombre)).toHaveCount(0);
+  await m.toca(opcion(page, s.medicos[1].nombre));
+  await m.toca(embudo(page).locator('[data-cama="305-A"]'));
+  await m.toca(opcion(page, "Pedir Hb"));
+  await m.toca(opcion(page, /^Ninguno/));
+  await m.toca(opcion(page, /^Prealta/));
+  await expect(embudo(page).getByText(`Operó ${s.medicos[2].nombre} en suplencia`)).toBeVisible();
+  await m.toca(opcion(page, "Ingresar al censo"));
+  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+  expect(m.toques).toBeLessThanOrEqual(10);
+  expect(m.escritos.size).toBe(0);
+  const e = (await estanciaDe(cx.nss, s.unidadId))?.estancias?.find((x) => !x.egreso_en);
+  expect(e?.medico_tratante_id).toBe(s.medicos[1].id);
+  expect(e?.suplente_cirujano_id).toBe(s.medicos[2].id);
+  expect(e?.suplente_de_id).toBe(s.medicos[1].id);
+});
+
+test("de otro servicio con Ir al resumen: 8 toques y 0 escritos con foto", async ({ page }) => {
+  const s = await sembrarCensoIngreso();
+  await entrarComoResidente(page, s);
+  const m = new Medidor(page);
+  await m.abrir("/censo/ingresar");
+  await m.toca(page.getByRole("button", { name: /^De otro servicio/ }));
+  await m.foto("cartilla-p2-limpia.jpg");
+  await expect(pregunta(page)).toHaveText("Revisa lo que se leyó", { timeout: 30_000 });
+  await m.toca(opcion(page, "Sí, están correctos"));
+  await m.toca(opcion(page, /Fractura de la epífisis inferior del radio/));
+  await m.toca(opcion(page, /Izquierdo/));
+  // "¿En qué servicio está internado?" solo en esta vía.
+  await expect(pregunta(page)).toHaveText("¿En qué servicio está internado?");
+  await m.toca(embudo(page).getByRole("button", { name: /Ir al resumen/ }));
+  await expect(embudo(page).getByText("Sugerido; no se confirmó")).toBeVisible();
+  await m.toca(opcion(page, "Ingresar al censo"));
+  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+  expect(m.toques).toBeLessThanOrEqual(8);
+  expect(m.escritos.size).toBe(0);
+  const e = (await estanciaDe("9900000029", s.unidadId))?.estancias?.[0];
+  expect(e?.via_ingreso).toBe("otro_servicio");
+  expect(e?.requiere_protocolo).toBe(true);
+  expect(e?.cama).toBeNull();
+  const pend = await pendientesDe(e!.id);
+  expect(pend.map((x) => x.descripcion)).toContain("Anotar por qué está en otro servicio");
+});
+
+test("consulta externa sin protocolo: entra En evolución · manejo médico, sin pendientes de protocolo", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  await entrarComoResidente(page, s);
+  const m = new Medidor(page);
+  const nss = nssFicticio();
+  await m.abrir("/censo/ingresar?via=consulta_externa");
+  await m.toca(opcion(page, /Escribir a mano/));
+  await m.escribe(page.getByLabel("Nombre completo"), "Paciente Prueba Consulta", "nombre");
+  await m.toca(opcion(page, "Continuar"));
+  await m.escribe(embudo(page).getByLabel("NSS"), nss, "nss");
+  await expect(embudo(page).getByText("NSS completo.")).toBeVisible();
+  await m.toca(opcion(page, "Continuar"));
+  await m.escribe(embudo(page).getByLabel("Agregado"), "2f1980or", "agregado");
+  await expect(embudo(page).getByText(/Mujer · nació en 1980/)).toBeVisible();
+  await m.toca(opcion(page, "Continuar"));
+  await m.escribe(embudo(page).getByLabel("Buscar diagnóstico"), "gonartrosis", "dx");
+  await m.toca(opcion(page, /Gonartrosis primaria, bilateral/));
+  await m.toca(opcion(page, /Bilateral/));
+  await m.toca(opcion(page, /Toma de estudios/));
+  await m.toca(opcion(page, /En espera de cama/));
+  await m.toca(opcion(page, /No, ninguna/));
+  await m.toca(opcion(page, /Sin alergias conocidas/));
+  await m.toca(opcion(page, /No toma/));
+  await expect(pregunta(page)).toHaveText("¿Requiere protocolo prequirúrgico?");
+  await expect(opcion(page, /^No/)).toContainText("Sugerido");
+  await m.toca(opcion(page, /^No/));
+  await expect(pregunta(page)).toHaveText("¿Qué estudios de imagen ya tiene?");
+  await m.toca(opcion(page, /Ninguno todavía/));
+  await expect(embudo(page).getByText("Entrará como: En evolución · manejo médico")).toBeVisible();
+  await m.toca(opcion(page, "Ingresar al censo"));
+  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+  const e = (await estanciaDe(nss, s.unidadId))?.estancias?.[0];
+  expect(e?.via_ingreso).toBe("consulta_externa");
+  expect(e?.requiere_protocolo).toBe(false);
+  expect(e?.estado).toBe("en_evolucion");
+  expect(e?.via_ingreso_detalle).toBeNull();
+  expect(e?.tratamiento_requerido).toBe("Toma de estudios");
+  const tipos = (await pendientesDe(e!.id)).map((x) => x.tipo);
+  expect(tipos).not.toContain("labs_prequirurgicos");
+  expect(tipos).not.toContain("ecg");
+  expect(m.escritos.size).toBe(4);
+});
+
+test("completar protocolo de un recién ingresado: 7 toques", async ({ page }) => {
+  const s = await sembrarCensoIngreso();
+  const { estanciaId } = await prepararRecienIngresado(s);
+  await entrarComoResidente(page, s);
+  const m = new Medidor(page);
+  // Desde la ficha del censo: su "siguiente paso" abre este embudo (el toque cuenta).
+  await page.goto(`/censo?paciente=${estanciaId}`);
+  await m.toca(page.getByRole("link", { name: /Completar protocolo/ }).first());
+  await expect(page).toHaveURL(new RegExp(`/censo/${estanciaId}/protocolo$`));
+  await expect(pregunta(page)).toHaveText(/^Faltan /);
+  await m.toca(opcion(page, /Aún no se piden/));
+  for (const q of [
+    "¿Ya tiene electrocardiograma?",
+    "¿Ya tiene tele de tórax?",
+    "Valoración preoperatoria (VPO)",
+    "Valoración preanestésica (VPA)",
+  ]) {
+    await expect(pregunta(page)).toHaveText(q);
+    await m.toca(opcion(page, /^Aún no/));
+  }
+  await expect(pregunta(page)).toHaveText("Revisa y guarda");
+  await m.toca(opcion(page, "Guardar protocolo"));
+  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+  expect(m.toques).toBeLessThanOrEqual(7);
+  expect(m.escritos.size).toBe(0);
+});

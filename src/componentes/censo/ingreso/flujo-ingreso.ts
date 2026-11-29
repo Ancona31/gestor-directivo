@@ -1,0 +1,952 @@
+/**
+ * Lógica pura del embudo de INGRESO y de COMPLETAR PROTOCOLO (maqueta aprobada
+ * docs/maquetas/embudos-ingreso.html, decisiones docs/decisiones/2026-11-29-embudos.md).
+ *
+ * Qué pasos aplican según lo contestado, qué depende de qué al corregir desde el resumen,
+ * cuándo se puede saltar al resumen, qué pendientes y qué estado se prevén (con las reglas de
+ * src/lib/dominio/censo, sin reescribirlas) y cómo se traduce todo a las operaciones del
+ * servidor (src/lib/datos/censo). Sin React.
+ */
+import type { DefinicionFlujo } from "@/componentes/ui";
+import type { DatosIngreso } from "@/lib/datos/censo/operaciones";
+import {
+  CONFIG_CENSO_FABRICA,
+  ETIQUETA_PENDIENTE,
+  ETIQUETA_VIA,
+  protocoloSugerido,
+  requiereProtocolo,
+  requiereValoraciones,
+  semaforoPrequirurgico,
+  type ConfigCenso,
+  type LadoDiagnostico,
+  type ResultadoValoracion,
+  type SalidaOperado,
+  type TipoPendiente,
+  type ViaIngreso,
+} from "@/lib/dominio/censo";
+import { edadAproximada, validarAgregado } from "@/lib/dominio/agregado";
+import { validarNss } from "@/lib/dominio/nss";
+
+// ── Catálogos de un toque ──────────────────────────────────────────────────────
+export const VIAS: readonly {
+  via: ViaIngreso;
+  titulo: string;
+  descripcion: string;
+  icono: "ambulancia" | "tijeras" | "edificio" | "calendario";
+  color: "rojo" | "morado" | "indigo" | "turquesa";
+}[] = [
+  {
+    via: "urgencias",
+    titulo: "Urgencias",
+    descripcion: "Lesión quirúrgica, complicación o antibiótico IV",
+    icono: "ambulancia",
+    color: "rojo",
+  },
+  {
+    via: "posquirurgico",
+    titulo: "Posquirúrgico",
+    descripcion: "Viene de cirugía, urgente o programada",
+    icono: "tijeras",
+    color: "morado",
+  },
+  {
+    via: "otro_servicio",
+    titulo: "De otro servicio",
+    descripcion: "Ya internado; también a cargo de ortopedia",
+    icono: "edificio",
+    color: "indigo",
+  },
+  {
+    via: "consulta_externa",
+    titulo: "Consulta externa",
+    descripcion: "Programado; conserva a su médico",
+    icono: "calendario",
+    color: "turquesa",
+  },
+];
+
+export const CRONICAS = [
+  { valor: "hipertension", titulo: "Hipertensión" },
+  { valor: "diabetes", titulo: "Diabetes" },
+  { valor: "tiroides", titulo: "Tiroides" },
+  { valor: "cardiopatia", titulo: "Cardiaca" },
+  { valor: "otra", titulo: "Otra" },
+] as const;
+
+export const ALERGIAS = [
+  { valor: "Penicilina", titulo: "Penicilina" },
+  { valor: "Sulfas", titulo: "Sulfas" },
+  { valor: "AINE", titulo: "AINE" },
+  { valor: "Látex", titulo: "Látex" },
+  { valor: "Otra", titulo: "Otra" },
+] as const;
+
+export const ANTICOAGULANTES = [
+  "Enoxaparina",
+  "Rivaroxabán",
+  "Apixabán",
+  "Warfarina",
+  "Acenocumarol",
+  "Otro",
+] as const;
+
+export const ESTUDIOS_LESION = [
+  { valor: "rx", titulo: "Radiografía" },
+  { valor: "tac", titulo: "Tomografía (TAC)" },
+  { valor: "rm", titulo: "Resonancia (RM)" },
+] as const;
+export const ESTUDIOS_PROTOCOLO = [
+  { valor: "ecg", titulo: "Electrocardiograma" },
+  { valor: "tele", titulo: "Tele de tórax" },
+] as const;
+
+/** Servicios de origen (no se inventan camas de otros servicios: la cama se escribe). */
+export const SERVICIOS_ORIGEN = [
+  { valor: "Medicina Interna", icono: "estetoscopio", color: "morado" },
+  { valor: "Cirugía General", icono: "tijeras", color: "indigo" },
+  { valor: "Terapia intensiva", icono: "actividad", color: "rojo" },
+  { valor: "Pediatría", icono: "persona", color: "turquesa" },
+  { valor: "Ginecoobstetricia", icono: "persona", color: "rosa" },
+  { valor: "Neurocirugía", icono: "actividad", color: "azul" },
+] as const;
+
+export const MOTIVOS_OTRO_SERVICIO = [
+  "Manejo conjunto",
+  "Infarto",
+  "Tromboembolia pulmonar",
+  "Desaturación",
+  "Insuficiencia cardiaca",
+  "Sepsis",
+  "Otro motivo",
+] as const;
+
+/** Motivos de "En evolución" tras la cirugía (motivo obligatorio). */
+export const MOTIVOS_EVOLUCION_POSQX = [
+  "Complicación posquirúrgica",
+  "Se agravó",
+  "A cargo de otro servicio",
+  "Espera de envío a tercer nivel",
+  "Otro motivo",
+] as const;
+
+export const LABS_ESPECIALES_OPCIONES = [
+  { valor: "Tiempos de coagulación", titulo: "Tiempos de coagulación" },
+  { valor: "Enzimas hepáticas", titulo: "Enzimas hepáticas" },
+  { valor: "Otro laboratorio", titulo: "Otro laboratorio" },
+] as const;
+
+// ── Laboratorios (cortes de ConfigCenso: una sola fuente) ─────────────────────
+export type ClaveLab = "hb" | "tp" | "plaquetas" | "glucosa" | "tsh";
+export type ClaveTeclado = ClaveLab | "hbpq";
+
+export interface DefLab {
+  corto: string;
+  nombre: string;
+  pregunta: string;
+  unidad: string;
+  decimales: number;
+  /** Umbral "menor que": la nota espera a que se deje de teclear. */
+  menorQue: boolean;
+  /** Ayuda bajo la pregunta. */
+  rango: string;
+  /** Botón de "sin dato". */
+  sinDato: string;
+  /** Rojo (fuera de rango) y nota discreta. */
+  fuera: (v: number) => boolean;
+  nota: (v: number) => string;
+  /** Riesgo real: bloque rojo una sola vez. */
+  riesgo?: (v: number) => { titulo: string; subtitulo: string; detalle: string } | null;
+}
+
+const fmt = (v: number, dec: number) =>
+  v.toLocaleString("es-MX", { maximumFractionDigits: dec, minimumFractionDigits: 0 });
+
+export function definicionesLabs(
+  cfg: ConfigCenso = CONFIG_CENSO_FABRICA,
+): Record<ClaveTeclado, DefLab> {
+  const pltMil = cfg.plaquetas_bajas / 1000;
+  return {
+    hb: {
+      corto: "Hb",
+      nombre: "Hemoglobina",
+      pregunta: "Hemoglobina",
+      unidad: "g/dL",
+      decimales: 1,
+      menorQue: true,
+      rango: `Rojo si es menor de ${cfg.hb_baja} g/dL.`,
+      sinDato: "No hay dato · pedir",
+      fuera: (v) => v < cfg.hb_baja,
+      nota: () => `Menor de ${cfg.hb_baja} g/dL · quedará en rojo`,
+    },
+    tp: {
+      corto: "TP",
+      nombre: "Tiempo de protrombina",
+      pregunta: "Tiempo de protrombina (TP)",
+      unidad: "s",
+      decimales: 1,
+      menorQue: false,
+      rango: `Rojo si es mayor de ${cfg.tp_prolongado_seg} s. Bajo no es problema.`,
+      sinDato: "No hay dato · pedir",
+      fuera: (v) => v > cfg.tp_prolongado_seg,
+      nota: () => `Prolongado: mayor de ${cfg.tp_prolongado_seg} s · quedará en rojo`,
+    },
+    plaquetas: {
+      corto: "Plt",
+      nombre: "Plaquetas",
+      pregunta: "Plaquetas",
+      unidad: "mil/µL",
+      decimales: 0,
+      menorQue: true,
+      rango: `En miles: 182 = 182,000. Rojo si es menor de ${fmt(cfg.plaquetas_bajas, 0)}.`,
+      sinDato: "No hay dato · pedir",
+      fuera: (v) => v < pltMil,
+      nota: (v) => `${fmt(v * 1000, 0)}: menos de ${fmt(cfg.plaquetas_bajas, 0)} · quedará en rojo`,
+    },
+    glucosa: {
+      corto: "Glu",
+      nombre: "Glucosa",
+      pregunta: "Glucosa",
+      unidad: "mg/dL",
+      decimales: 0,
+      menorQue: false,
+      rango: `Mayor de ${cfg.glucosa_no_operable}: no operable.`,
+      sinDato: "No hay dato · pedir",
+      fuera: (v) => v > cfg.glucosa_no_operable,
+      nota: () => `Mayor de ${cfg.glucosa_no_operable} · no operable`,
+      riesgo: (v) =>
+        v > cfg.glucosa_no_operable
+          ? {
+              titulo: `Glucosa mayor de ${cfg.glucosa_no_operable}`,
+              subtitulo: "No operable por ahora",
+              detalle: `${fmt(v, 0)} mg/dL. No bloquea el ingreso; el semáforo queda en rojo.`,
+            }
+          : null,
+    },
+    tsh: {
+      corto: "TSH",
+      nombre: "TSH",
+      pregunta: "Última TSH",
+      unidad: "mUI/L",
+      decimales: 2,
+      menorQue: true,
+      rango: `Normal ${cfg.tsh_baja}–${cfg.tsh_alta} mUI/L. Mayor de ${cfg.tsh_critica}: valorar antes de programar.`,
+      sinDato: "No hay dato · tomar TSH",
+      fuera: (v) => v < cfg.tsh_baja || v > cfg.tsh_alta,
+      nota: (v) =>
+        v < cfg.tsh_baja
+          ? `TSH baja · menor de ${cfg.tsh_baja}`
+          : `TSH elevada · mayor de ${cfg.tsh_alta}`,
+      riesgo: (v) =>
+        v > cfg.tsh_critica
+          ? {
+              titulo: "TSH elevada",
+              subtitulo: "Probable hipotiroidismo sin control",
+              detalle: `${fmt(v, 2)} mUI/L. Valorar antes de programar. No bloquea el ingreso; el semáforo queda en rojo.`,
+            }
+          : null,
+    },
+    hbpq: {
+      corto: "Hb posqx",
+      nombre: "Hb posquirúrgica",
+      pregunta: "Hemoglobina posquirúrgica",
+      unidad: "g/dL",
+      decimales: 1,
+      menorQue: true,
+      rango: `Menor de ${cfg.hb_baja}: rojo y un aviso. Menor de ${cfg.hb_transfusion}: valorar transfusión.`,
+      sinDato: "Pedir Hb",
+      fuera: (v) => v < cfg.hb_baja,
+      nota: () => `Menor de ${cfg.hb_baja} · se pinta en rojo y avisa una vez`,
+      riesgo: (v) =>
+        v < cfg.hb_transfusion
+          ? {
+              titulo: `Hb posquirúrgica menor de ${cfg.hb_transfusion}`,
+              subtitulo: "Valorar transfusión",
+              detalle: `${fmt(v, 1)} g/dL. Es un aviso: no bloquea.`,
+            }
+          : null,
+    },
+  };
+}
+
+export const formatoLab = fmt;
+
+// ── Datos del embudo ───────────────────────────────────────────────────────────
+export type FuenteMedico = "rol" | "propio" | "reingreso" | "manual" | "cirujano" | "suplencia";
+export interface Persona {
+  id: string;
+  nombre: string;
+}
+export interface Diagnostico {
+  cie10: string | null;
+  texto: string;
+  admiteLado: boolean;
+  /** Cirugía mayor por CIE-10 (Hb de control). */
+  mayor: boolean;
+}
+/** Valor de un laboratorio en el embudo: número, o "pedir" (no hay dato). */
+export type ValorLab = number | "pedir";
+
+export interface DatosEmbudoIngreso {
+  via: ViaIngreso;
+  /** ISO; por omisión, la hora en que se abrió. */
+  ingresoEn: string;
+  medico: (Persona & { fuente: FuenteMedico }) | null;
+  /** Posquirúrgico: id de la cirugía registrada, "urgencia" (sin programar) o null. */
+  cirugia: string | null;
+  cirugiaInfo: {
+    procedimiento: string | null;
+    fin: string | null;
+    sangradoMl: number | null;
+    mayor: boolean;
+  } | null;
+  cirujano: Persona | null;
+  suplido: boolean;
+  titular: Persona | null;
+  /** Los datos de identidad vienen de la foto (paso "revisar"). */
+  ocr: boolean;
+  /** Campos que la lectura marcó dudosos, con su motivo. */
+  dudosos: Partial<Record<"nombre" | "nss" | "agregado", string>>;
+  nombre: string;
+  nss: string;
+  agregado: string;
+  dx: Diagnostico | null;
+  lado: LadoDiagnostico | null;
+  dxDetalle: string;
+  /** null sin contestar · "espera" · la cama. */
+  cama: string | null;
+  servicio: string | null;
+  /** null sin contestar · "nose" · la cama escrita. */
+  camaOtro: string | null;
+  motivoOtro: string | null;
+  proposito: "cirugia" | "estudios" | null;
+  hbpq: ValorLab | null;
+  labEsp: string[] | null;
+  salida: SalidaOperado | null;
+  motivoEvol: string | null;
+  cronicas: string[] | null;
+  alergias: string[] | null;
+  /** "no" o el nombre del anticoagulante. */
+  anticoag: string | null;
+  preq: "si" | "no" | null;
+  labsModo: "capt" | "pedir" | "tomados" | null;
+  labs: Partial<Record<ClaveLab, ValorLab>>;
+  estudios: string[] | null;
+  valModo: "pedir" | "capt" | null;
+  vpo: ResultadoValoracion | null;
+  vpa: ResultadoValoracion | null;
+}
+
+export function datosEnBlanco(
+  via: ViaIngreso,
+  ctx: { siguienteRol: Persona | null; yo: (Persona & { esMedico: boolean }) | null },
+  ahora = new Date(),
+): DatosEmbudoIngreso {
+  const medico =
+    via === "consulta_externa"
+      ? ctx.yo?.esMedico
+        ? { id: ctx.yo.id, nombre: ctx.yo.nombre, fuente: "propio" as const }
+        : null
+      : via === "posquirurgico"
+        ? null
+        : ctx.siguienteRol
+          ? { ...ctx.siguienteRol, fuente: "rol" as const }
+          : null;
+  return {
+    via,
+    ingresoEn: ahora.toISOString(),
+    medico,
+    cirugia: null,
+    cirugiaInfo: null,
+    cirujano: null,
+    suplido: false,
+    titular: null,
+    ocr: false,
+    dudosos: {},
+    nombre: "",
+    nss: "",
+    agregado: "",
+    dx: null,
+    lado: null,
+    dxDetalle: "",
+    cama: null,
+    servicio: null,
+    camaOtro: null,
+    motivoOtro: null,
+    proposito: null,
+    hbpq: null,
+    labEsp: null,
+    salida: null,
+    motivoEvol: null,
+    cronicas: null,
+    alergias: null,
+    anticoag: null,
+    preq: null,
+    labsModo: null,
+    labs: {},
+    estudios: null,
+    valModo: null,
+    vpo: null,
+    vpa: null,
+  };
+}
+
+// ── Reglas del embudo ──────────────────────────────────────────────────────────
+export const nombreOk = (s: string) =>
+  s.trim().replace(/\s+/g, " ").length >= 3 && !s.includes("?");
+export const nssOk = (s: string) => validarNss(s).valido;
+export const agregadoOk = (s: string) => validarAgregado(s).valido;
+export const identidadOk = (d: DatosEmbudoIngreso) =>
+  nombreOk(d.nombre) && nssOk(d.nss) && agregadoOk(d.agregado);
+export const ladoOk = (d: DatosEmbudoIngreso) => !d.dx?.admiteLado || d.lado !== null;
+/** Los cuatro obligatorios (nombre, NSS, agregado, diagnóstico) y el lado si el CIE lo admite. */
+export const obligatoriosOk = (d: DatosEmbudoIngreso) =>
+  identidadOk(d) && d.dx !== null && ladoOk(d);
+
+export const tiroides = (d: DatosEmbudoIngreso) => !!d.cronicas?.includes("tiroides");
+export const diabetes = (d: DatosEmbudoIngreso) => !!d.cronicas?.includes("diabetes");
+export function edadDe(d: Pick<DatosEmbudoIngreso, "agregado">, ahora = new Date()): number | null {
+  const a = validarAgregado(d.agregado);
+  return a.valido ? edadAproximada(a.anioNacimiento, ahora) : null;
+}
+/** VPO y VPA: más de 45 años o alguna comorbilidad (regla del dominio). */
+export const necesitaValoraciones = (d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA) =>
+  requiereValoraciones(edadDe(d) ?? 0, d.cronicas ?? [], cfg);
+export const conProtocolo = (d: DatosEmbudoIngreso) =>
+  requiereProtocolo(d.via, d.preq === null ? null : d.preq === "si");
+export const preqSugerido = (via: ViaIngreso): "si" | "no" | null => {
+  const s = protocoloSugerido(via);
+  return s === null ? null : s ? "si" : "no";
+};
+export const labsDelIngreso = (d: DatosEmbudoIngreso): ClaveLab[] => [
+  "hb",
+  "tp",
+  "plaquetas",
+  "glucosa",
+  ...(tiroides(d) ? (["tsh"] as const) : []),
+];
+/** Hb posquirúrgica sugerida: cirugía mayor o sangrado > 100 ml (o urgencia sin registro: se ofrece). */
+export function hbPosqxSugerida(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA): boolean {
+  if (d.via !== "posquirurgico") return false;
+  if (d.cirugia === "urgencia") return true;
+  const c = d.cirugiaInfo;
+  if (!c) return false;
+  return (
+    c.mayor || (c.sangradoMl !== null && c.sangradoMl > cfg.sangrado_sugiere_hb_ml) || !!d.dx?.mayor
+  );
+}
+
+// ── Pasos ──────────────────────────────────────────────────────────────────────
+export const PASOS_IDENTIDAD = ["foto", "revisar", "nombre", "nss", "agregado"] as const;
+/** Pasos donde no se ofrece "Ir al resumen" (son o llevan a los obligatorios). */
+export const SIN_IR_AL_RESUMEN = new Set<string>([
+  ...PASOS_IDENTIDAD,
+  "dx",
+  "lado",
+  "qx",
+  "cirujano",
+  "titular",
+]);
+
+export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA): string[] {
+  const s: string[] = [];
+  if (d.via === "posquirurgico") {
+    s.push("qx");
+    if (d.cirugia === "urgencia") s.push("cirujano");
+    if (d.suplido) s.push("titular");
+  }
+  s.push("foto");
+  if (d.ocr) s.push("revisar");
+  else s.push("nombre", "nss", "agregado");
+  s.push("dx");
+  if (d.dx?.admiteLado) s.push("lado");
+  if (d.via === "otro_servicio") s.push("servicio", "camaOtro", "motivoOtro");
+  if (d.via === "consulta_externa") s.push("proposito");
+  if (d.via !== "otro_servicio") s.push("cama");
+  if (d.via === "posquirurgico") {
+    if (hbPosqxSugerida(d, cfg)) s.push("hbpq");
+    s.push("labesp");
+  }
+  s.push("cronicas", "alergias", "anticoag");
+  if (d.via !== "posquirurgico") {
+    s.push("preq");
+    if (conProtocolo(d)) {
+      s.push("labs");
+      if (d.labsModo === "capt") s.push(...labsDelIngreso(d));
+    }
+    s.push("estudios");
+    if (conProtocolo(d) && necesitaValoraciones(d, cfg)) {
+      s.push("val");
+      if (d.valModo === "capt") s.push("vpo", "vpa");
+    }
+  } else {
+    s.push("salida");
+    if (d.salida === "en_evolucion") s.push("motivoEvol");
+  }
+  s.push("resumen");
+  return s;
+}
+
+/** Al corregir un paso desde el resumen, qué otros pasos puede volver necesarios. */
+export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
+  foto: ["revisar", "nombre", "nss", "agregado"],
+  dx: ["lado"],
+  labs: ["hb", "tp", "plaquetas", "glucosa", "tsh"],
+  val: ["vpo", "vpa"],
+  servicio: ["camaOtro"],
+  qx: [
+    "cirujano",
+    "titular",
+    "foto",
+    "revisar",
+    "nombre",
+    "nss",
+    "agregado",
+    "dx",
+    "lado",
+    "hbpq",
+    "cronicas",
+    "alergias",
+    "anticoag",
+  ],
+  cronicas: ["tsh", "val", "vpo", "vpa"],
+  agregado: ["val", "vpo", "vpa"],
+  revisar: ["val", "vpo", "vpa"],
+  salida: ["motivoEvol"],
+  preq: ["labs", "hb", "tp", "plaquetas", "glucosa", "tsh", "estudios", "val", "vpo", "vpa"],
+};
+
+export function definicionIngreso(cfg = CONFIG_CENSO_FABRICA): DefinicionFlujo<DatosEmbudoIngreso> {
+  return { pasos: (d) => pasosIngreso(d, cfg), dependencias: DEPENDENCIAS_INGRESO };
+}
+
+// ── Lo que se prevé (resumen) ──────────────────────────────────────────────────
+export interface PendientePrevisto {
+  texto: string;
+  icono:
+    | "documento"
+    | "escudo"
+    | "pastilla"
+    | "gota"
+    | "matraz"
+    | "ecg"
+    | "radiografia"
+    | "estetoscopio"
+    | "reloj"
+    | "edificio"
+    | "puerta"
+    | "actividad"
+    | "persona";
+}
+
+/** "Falta electrocardiograma" → "falta electrocardiograma"; siglas y unidades intactas (Hb, TP, VPO, g/dL). */
+export const minusculaInicial = (t: string) =>
+  /^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2}/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
+
+const yLista = (a: readonly string[]) =>
+  a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} y ${a[a.length - 1]}`;
+
+/** Lo que tiene un valor (no "pedir"). */
+const conValor = (v: ValorLab | undefined | null): v is number => typeof v === "number";
+
+export function pendientesPrevistos(
+  d: DatosEmbudoIngreso,
+  cfg = CONFIG_CENSO_FABRICA,
+): PendientePrevisto[] {
+  const p: PendientePrevisto[] = [];
+  const P = (texto: string, icono: PendientePrevisto["icono"]) => p.push({ texto, icono });
+  if (d.cronicas === null) P(ETIQUETA_PENDIENTE.preguntar_cronicas, "documento");
+  if (d.alergias === null) P(ETIQUETA_PENDIENTE.preguntar_alergias, "escudo");
+  else if (d.alergias.includes("Otra")) P("Especificar la alergia «otra»", "escudo");
+  if (d.anticoag === null) P(ETIQUETA_PENDIENTE.preguntar_anticoagulante, "pastilla");
+  if (d.via === "posquirurgico") {
+    if (hbPosqxSugerida(d, cfg) && !conValor(d.hbpq))
+      P(ETIQUETA_PENDIENTE.hb_posquirurgica, "gota");
+    if (d.labEsp === null) P("¿Pidieron laboratorio especial?", "matraz");
+    else for (const l of d.labEsp) P(`Laboratorio especial: ${l.toLowerCase()}`, "matraz");
+    if (!d.salida) P("Definir salida: alta, prealta o evolución", "puerta");
+    if (d.salida === "en_evolucion" && !d.motivoEvol) P("Anotar motivo de evolución", "actividad");
+    if (d.cirugia === "urgencia" && !d.cirujano) P("Anotar quién lo operó", "persona");
+  } else if (conProtocolo(d)) {
+    const faltan = (["hb", "tp", "plaquetas"] as const).filter((k) => !conValor(d.labs[k]));
+    if (d.labsModo === "tomados") P(ETIQUETA_PENDIENTE.labs_tomados, "matraz");
+    else if (d.labsModo !== "capt") P(ETIQUETA_PENDIENTE.labs_prequirurgicos, "matraz");
+    else if (faltan.length)
+      P(
+        `${ETIQUETA_PENDIENTE.labs_prequirurgicos} (faltan ${yLista(faltan.map((k) => definicionesLabs(cfg)[k].corto))})`,
+        "matraz",
+      );
+    if (tiroides(d) && !conValor(d.labs.tsh)) P(ETIQUETA_PENDIENTE.tomar_tsh, "matraz");
+    if (!d.estudios?.includes("ecg")) P(ETIQUETA_PENDIENTE.ecg, "ecg");
+    if (!d.estudios?.includes("tele")) P(ETIQUETA_PENDIENTE.rx_torax, "radiografia");
+    if (necesitaValoraciones(d, cfg)) {
+      if (!d.vpo) P(ETIQUETA_PENDIENTE.vpo, "estetoscopio");
+      if (!d.vpa) P(ETIQUETA_PENDIENTE.vpa, "estetoscopio");
+    }
+  }
+  if (d.via === "otro_servicio") {
+    if (d.motivoOtro) P("Actualización diaria (a cargo de otro servicio)", "reloj");
+    else P("Anotar por qué está en otro servicio", "edificio");
+  }
+  return p;
+}
+
+export interface EstadoPrevisto {
+  color: "verde" | "amarillo" | "rojo" | "gris";
+  titulo: string;
+  detalle: string;
+}
+
+/** Cómo entrará al censo, con las reglas del dominio (semáforo de app.semaforo_prequirurgico). */
+export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA): EstadoPrevisto {
+  if (d.via === "posquirurgico") {
+    if (d.salida === "alta")
+      return {
+        color: "verde",
+        titulo: "Entrará como: Listo para alta",
+        detalle: "Menos de 24 h; puede irse hoy.",
+      };
+    if (d.salida === "prealta")
+      return {
+        color: "verde",
+        titulo: "Entrará como: Prealta",
+        detalle: "Más de 24 h; pasa sola a listo para alta.",
+      };
+    if (d.salida === "en_evolucion")
+      return {
+        color: "gris",
+        titulo: `Entrará como: En evolución${d.motivoEvol ? ` · ${d.motivoEvol.toLowerCase()}` : ""}`,
+        detalle: "Sin fecha: complicación, grave u otro servicio.",
+      };
+    return {
+      color: "gris",
+      titulo: "Entrará como: En evolución · vigilancia posquirúrgica",
+      detalle: "Hasta que definas la salida.",
+    };
+  }
+  if (!conProtocolo(d))
+    return {
+      color: "gris",
+      titulo: "Entrará como: En evolución · manejo médico",
+      detalle: "Sin protocolo prequirúrgico: no se crean pendientes de protocolo.",
+    };
+  if (d.via === "otro_servicio" && d.motivoOtro)
+    return {
+      color: "gris",
+      titulo: `Entrará como: En evolución · a cargo de ${d.servicio ?? "otro servicio"}`,
+      detalle: "Pedirá una actualización diaria. El protocolo queda pendiente.",
+    };
+  const abiertos: TipoPendiente[] = [];
+  if (!d.estudios?.includes("ecg")) abiertos.push("ecg");
+  if (!d.estudios?.includes("tele")) abiertos.push("rx_torax");
+  if (necesitaValoraciones(d, cfg)) {
+    if (!d.vpo) abiertos.push("vpo");
+    if (!d.vpa) abiertos.push("vpa");
+  }
+  const labs = Object.fromEntries(
+    (["hb", "tp", "plaquetas", "glucosa", "tsh"] as const).map((k) => {
+      const v = d.labs[k];
+      return [k, conValor(v) ? { valor: k === "plaquetas" ? v * 1000 : v } : null];
+    }),
+  );
+  const s = semaforoPrequirurgico(
+    {
+      grave: false,
+      impedimentos: [],
+      comorbilidades: d.cronicas ?? [],
+      labs,
+      valoraciones: { vpo: d.vpo, vpa: d.vpa },
+      pendientesAbiertos: abiertos,
+    },
+    cfg,
+  );
+  const condicionadas = (["vpo", "vpa"] as const)
+    .filter((k) => d[k] === "condicionada")
+    .map((k) => `${k.toUpperCase()} condicionada: la condición se muestra al programar`);
+  if (s.color === "verde")
+    return {
+      color: "verde",
+      titulo: "Entrará como: Listo para programar",
+      detalle: ["Tiene protocolo completo.", ...condicionadas].join(" "),
+    };
+  const motivos = s.motivos.slice(0, 4).map((m) => minusculaInicial(m.texto));
+  return {
+    color: s.color,
+    titulo: "Entrará como: Recién ingresado",
+    detalle:
+      `${s.color === "rojo" ? "No operable por ahora" : "Le falta protocolo"}: ${motivos.join(", ")}${s.motivos.length > 4 ? "…" : "."}` +
+      (condicionadas.length ? ` ${condicionadas.join(". ")}.` : ""),
+  };
+}
+
+export function lineaResuelto(d: DatosEmbudoIngreso): {
+  via: string;
+  hora: string;
+  medico: string | null;
+  fuente: string;
+} {
+  const hora = new Date(d.ingresoEn).toLocaleTimeString("es-MX", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "America/Merida",
+  });
+  const fuente: Record<FuenteMedico, string> = {
+    rol: "por rol",
+    propio: "quien lo ingresa",
+    reingreso: "su médico anterior",
+    manual: "asignado a mano",
+    cirujano: "lo operó",
+    suplencia: `operó ${d.cirujano?.nombre ?? "otro médico"} en suplencia`,
+  };
+  return {
+    via: ETIQUETA_VIA[d.via],
+    hora,
+    medico: d.medico?.nombre ?? null,
+    fuente: d.medico ? fuente[d.medico.fuente] : "",
+  };
+}
+
+// ── Traducción a las operaciones del servidor ──────────────────────────────────
+export type AccionDespues =
+  | { tipo: "a_cargo"; motivo: string; servicio: string | null }
+  | { tipo: "salida"; salida: SalidaOperado; motivo: string | null; cirugiaId: string | null }
+  | { tipo: "estado"; estado: "listo_para_alta" | "prealta" | "en_evolucion"; motivo: string }
+  | { tipo: "pendiente"; pendiente: TipoPendiente; descripcion?: string }
+  | { tipo: "hb_posquirurgica"; valor: number }
+  | { tipo: "valoracion"; valoracion: "vpo" | "vpa"; resultado: ResultadoValoracion }
+  | { tipo: "labs_tomados" };
+
+export interface PlanIngreso {
+  ingreso: Omit<DatosIngreso, "clave">;
+  despues: AccionDespues[];
+}
+
+const LADOS: Record<string, "derecho" | "izquierdo" | "bilateral"> = {
+  derecho: "derecho",
+  izquierdo: "izquierdo",
+  bilateral: "bilateral",
+};
+
+/** Lo capturado → DatosIngreso (app.fn_ingresar_paciente + fn_completar_ingreso) y lo que sigue. */
+export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA): PlanIngreso {
+  const nss = validarNss(d.nss);
+  const agr = validarAgregado(d.agregado);
+  const posqx = d.via === "posquirurgico";
+  const proto = conProtocolo(d);
+  const lab = (k: ClaveLab) => (conValor(d.labs[k]) ? (d.labs[k] as number) : undefined);
+  const labsCapturados =
+    proto && d.labsModo === "capt"
+      ? {
+          hb: lab("hb"),
+          tpSeg: lab("tp"),
+          plaquetas:
+            lab("plaquetas") !== undefined
+              ? Math.round((lab("plaquetas") as number) * 1000)
+              : undefined,
+          glucosa: lab("glucosa"),
+          tsh: tiroides(d) ? lab("tsh") : undefined,
+        }
+      : undefined;
+  const hayLabs = labsCapturados && Object.values(labsCapturados).some((v) => v !== undefined);
+  const labsCompletos =
+    !!labsCapturados &&
+    labsCapturados.hb !== undefined &&
+    labsCapturados.tpSeg !== undefined &&
+    labsCapturados.plaquetas !== undefined;
+  const protocolo: ("labs" | "ecg" | "rx_torax")[] = [];
+  if (proto) {
+    if (labsCompletos) protocolo.push("labs");
+    if (d.estudios?.includes("ecg")) protocolo.push("ecg");
+    if (d.estudios?.includes("tele")) protocolo.push("rx_torax");
+  }
+  const otroServicio = d.via === "otro_servicio";
+  const camaOtro = d.camaOtro && d.camaOtro !== "nose" ? d.camaOtro : null;
+  // via_ingreso_detalle solo vale para "de otro servicio" (check estancias_via_detalle). El
+  // "¿Para qué ingresa?" de consulta externa viaja como tratamiento que requiere (entrega de guardia).
+  const detalle = otroServicio
+    ? `${d.servicio ?? "Otro servicio"} · ${camaOtro ? `cama ${camaOtro}` : "cama sin anotar"}`
+    : undefined;
+  const tratamientoRequerido =
+    d.via === "consulta_externa" && d.proposito
+      ? d.proposito === "cirugia"
+        ? "Cirugía programada"
+        : "Toma de estudios"
+      : undefined;
+
+  let medicoTratanteId: string | undefined;
+  if (posqx) {
+    if (d.suplido && d.titular) medicoTratanteId = d.titular.id;
+    else if (d.medico?.fuente === "manual") medicoTratanteId = d.medico.id;
+  } else if (d.via === "consulta_externa" && d.medico) medicoTratanteId = d.medico.id;
+
+  const ingreso: Omit<DatosIngreso, "clave"> = {
+    nombre: d.nombre.trim().replace(/\s+/g, " "),
+    via: d.via,
+    nss: nss.valido ? nss.nss : d.nss,
+    agregado: agr.valido ? agr.agregado : d.agregado,
+    diagnosticoCie10: d.dx?.cie10 ?? undefined,
+    diagnosticoTexto: d.dx
+      ? d.dx.cie10
+        ? d.dxDetalle.trim() || undefined
+        : [d.dx.texto, d.dxDetalle.trim()].filter(Boolean).join(" · ")
+      : undefined,
+    lado: d.lado ? LADOS[d.lado] : undefined,
+    cama: otroServicio ? undefined : d.cama && d.cama !== "espera" ? d.cama : undefined,
+    viaDetalle: detalle,
+    tratamientoRequerido,
+    ingresoEn: d.ingresoEn,
+    comorbilidades: d.cronicas ?? undefined,
+    alergias: d.alergias === null ? undefined : d.alergias,
+    sinAlergiasConocidas: d.alergias === null ? undefined : d.alergias.length === 0,
+    anticoagulante: d.anticoag === null ? undefined : d.anticoag !== "no",
+    anticoagulanteDetalle: d.anticoag && d.anticoag !== "no" ? d.anticoag : undefined,
+    estudiosImagen: (d.estudios ?? [])
+      .map((e) => ({ rx: "radiografia", tac: "tac", rm: "rm" })[e as "rx" | "tac" | "rm"])
+      .filter((x): x is "radiografia" | "tac" | "rm" => !!x),
+    requiereProtocolo: posqx ? undefined : d.preq === null ? undefined : d.preq === "si",
+    medicoTratanteId,
+    cirugiaId: posqx && d.cirugia && d.cirugia !== "urgencia" ? d.cirugia : undefined,
+    cirujanoId: posqx && d.cirugia === "urgencia" ? d.cirujano?.id : undefined,
+    suplencia: posqx && d.suplido ? true : undefined,
+    pedirHbPosquirurgica:
+      posqx && hbPosqxSugerida(d, cfg) && d.hbpq !== null && !conValor(d.hbpq) ? true : undefined,
+    labsEspeciales: posqx && d.labEsp?.length ? d.labEsp : undefined,
+    labs: hayLabs ? labsCapturados : undefined,
+    protocolo: protocolo.length ? protocolo : undefined,
+  };
+  // Sin respuesta a la pregunta de protocolo vale la sugerencia; los envoltorios mandan
+  // `undefined` y la base aplica app.protocolo_sugerido.
+
+  const despues: AccionDespues[] = [];
+  if (posqx) {
+    if (conValor(d.hbpq)) despues.push({ tipo: "hb_posquirurgica", valor: d.hbpq });
+    if (d.labEsp === null)
+      despues.push({
+        tipo: "pendiente",
+        pendiente: "otro",
+        descripcion: "¿Pidieron laboratorio especial?",
+      });
+    if (d.salida && (d.salida !== "en_evolucion" || d.motivoEvol)) {
+      if (d.cirugia && d.cirugia !== "urgencia")
+        despues.push({
+          tipo: "salida",
+          salida: d.salida,
+          motivo: d.motivoEvol,
+          cirugiaId: d.cirugia,
+        });
+      else
+        despues.push({
+          tipo: "estado",
+          estado: d.salida === "alta" ? "listo_para_alta" : d.salida,
+          motivo:
+            d.salida === "en_evolucion"
+              ? (d.motivoEvol as string)
+              : d.salida === "alta"
+                ? "Alta tras cirugía"
+                : "Prealta (24 h)",
+        });
+    }
+    if (!d.salida)
+      despues.push({
+        tipo: "pendiente",
+        pendiente: "otro",
+        descripcion: "Definir salida: alta, prealta o evolución",
+      });
+    if (d.salida === "en_evolucion" && !d.motivoEvol)
+      despues.push({
+        tipo: "pendiente",
+        pendiente: "otro",
+        descripcion: "Anotar motivo de evolución",
+      });
+  }
+  if (d.alergias?.includes("Otra"))
+    despues.push({
+      tipo: "pendiente",
+      pendiente: "otro",
+      descripcion: "Especificar la alergia «otra»",
+    });
+  if (proto && d.labsModo === "tomados") despues.push({ tipo: "labs_tomados" });
+  if (proto && necesitaValoraciones(d, cfg)) {
+    if (d.vpo) despues.push({ tipo: "valoracion", valoracion: "vpo", resultado: d.vpo });
+    if (d.vpa) despues.push({ tipo: "valoracion", valoracion: "vpa", resultado: d.vpa });
+  }
+  if (otroServicio) {
+    if (d.motivoOtro) despues.push({ tipo: "a_cargo", motivo: d.motivoOtro, servicio: d.servicio });
+    else
+      despues.push({
+        tipo: "pendiente",
+        pendiente: "otro",
+        descripcion: "Anotar por qué está en otro servicio",
+      });
+  }
+  return { ingreso, despues };
+}
+
+// ── Completar protocolo ────────────────────────────────────────────────────────
+export interface FaltaProtocolo {
+  labs: ClaveLab[];
+  ecg: boolean;
+  tele: boolean;
+  vpo: boolean;
+  vpa: boolean;
+}
+
+export interface DatosProtocolo {
+  /** "capt" captura los faltantes; "tomados" se tomaron sin resultado; "pedir" aún no. */
+  labsModo: "capt" | "pedir" | "tomados" | null;
+  labs: Partial<Record<ClaveLab, ValorLab>>;
+  ecg: boolean | null;
+  tele: boolean | null;
+  vpo: ResultadoValoracion | "pedir" | null;
+  vpa: ResultadoValoracion | "pedir" | null;
+}
+
+export const protocoloEnBlanco = (): DatosProtocolo => ({
+  labsModo: null,
+  labs: {},
+  ecg: null,
+  tele: null,
+  vpo: null,
+  vpa: null,
+});
+
+export function pasosProtocolo(f: FaltaProtocolo, p: DatosProtocolo): string[] {
+  const s: string[] = [];
+  if (f.labs.length) {
+    s.push("pl");
+    if (p.labsModo === "capt") s.push(...f.labs);
+  }
+  if (f.ecg) s.push("ecg");
+  if (f.tele) s.push("tele");
+  if (f.vpo) s.push("vpo");
+  if (f.vpa) s.push("vpa");
+  s.push("presumen");
+  return s;
+}
+
+export function definicionProtocolo(f: FaltaProtocolo): DefinicionFlujo<DatosProtocolo> {
+  return { pasos: (p) => pasosProtocolo(f, p), dependencias: { pl: f.labs } };
+}
+
+/**
+ * Qué le falta del protocolo a un paciente del censo, con los mismos criterios del semáforo:
+ * Hb, TP y plaquetas siempre; glucosa del diabético; TSH del tiroideo; ECG, tele, VPO y VPA
+ * mientras su pendiente siga abierto.
+ */
+export function faltaDelProtocolo(fila: {
+  labs: Partial<Record<ClaveLab, { valor: number } | null>>;
+  comorbilidades: readonly string[];
+  pendientes: readonly { tipo: TipoPendiente }[];
+}): FaltaProtocolo {
+  const abiertos = new Set(fila.pendientes.map((p) => p.tipo));
+  const labs: ClaveLab[] = (["hb", "tp", "plaquetas"] as const).filter((k) => !fila.labs[k]);
+  if (fila.comorbilidades.includes("diabetes") && !fila.labs.glucosa) labs.push("glucosa");
+  if (fila.comorbilidades.includes("tiroides") && !fila.labs.tsh) labs.push("tsh");
+  return {
+    labs,
+    ecg: abiertos.has("ecg"),
+    tele: abiertos.has("rx_torax"),
+    vpo: abiertos.has("vpo"),
+    vpa: abiertos.has("vpa"),
+  };
+}

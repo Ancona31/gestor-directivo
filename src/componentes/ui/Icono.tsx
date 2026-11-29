@@ -230,6 +230,47 @@ const trazos = {
     </>
   ),
   deshacer: <path d="M9 14.5 4.5 10 9 5.5M4.5 10h10a5 5 0 0 1 0 10H11" />,
+  // Embudo de ingreso (teclado, cámara, salida del operado).
+  camara: (
+    <>
+      <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="13.5" r="3.5" />
+    </>
+  ),
+  "reloj-arena": <path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9" />,
+  ecg: <path d="M2.5 12h4l2-5 3.5 11 2.5-8 1.5 2h5.5" />,
+  "tecla-borrar": (
+    <>
+      <path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7z" />
+      <path d="m12 9.5 5 5M17 9.5l-5 5" />
+    </>
+  ),
+  capas: (
+    <>
+      <path d="M12 3l9 5-9 5-9-5z" />
+      <path d="M3 13l9 5 9-5" />
+    </>
+  ),
+  actividad: <path d="M2.5 12h4l3-8 4.5 16 3-8h4.5" />,
+  pastilla: (
+    <>
+      <path d="M10.6 20.1a5 5 0 0 1-7-7l9.5-9.5a5 5 0 0 1 7 7z" />
+      <path d="m8.3 8.3 7.4 7.4" />
+    </>
+  ),
+  puerta: <path d="M13 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7M10 12h11M17.5 8.5 21 12l-3.5 3.5" />,
+  portapapeles: (
+    <>
+      <rect x="5" y="4.5" width="14" height="16.5" rx="2.5" />
+      <path d="M9 4.5V3h6v1.5M9 10h6M9 14h6M9 18h3" />
+    </>
+  ),
+  sello: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m8 12.3 2.8 2.8 5.2-5.6" />
+    </>
+  ),
 } as const;
 
 export type NombreIcono = keyof typeof trazos;

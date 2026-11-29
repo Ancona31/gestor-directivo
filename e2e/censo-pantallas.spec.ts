@@ -147,10 +147,10 @@ test("resolver un pendiente con un toque y deshacerlo", async ({ page }) => {
   await expect.poll(async () => (await abiertos(estanciaId, "ecg")).length).toBe(0);
   await expect(ficha.getByRole("button", { name: "Resolver: Electrocardiograma" })).toHaveCount(0);
 
-  // El siguiente paso lleva al embudo; si aún no existe en esta rama, "Próximamente" sin romper.
+  // El siguiente paso abre el embudo real de "Completar protocolo" (f1-ingreso-pantallas).
   await ficha.getByRole("link", { name: /Completar protocolo/ }).click();
   await expect(page).toHaveURL(new RegExp(`/censo/${estanciaId}/protocolo$`));
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("dialog").locator("[data-pregunta]").first()).toHaveText(/^Faltan /);
 });
 
 test("en la tabla del censo solo la cama queda fija", async ({ page }) => {
