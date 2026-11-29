@@ -26,3 +26,8 @@
 - Las fotos y PDF viven en el bucket privado de la nube; se consultan de forma remota desde cualquier dispositivo con sesión.
 - Teléfono: menú normal de compartir del teléfono. Computadora: descargar el PDF.
 - Telegram por API (módulo del final): se podrá enviar a cualquier usuario de Telegram, no solo a la plantilla. No debe estorbarle al jefe. Antes de enviar aparece un aviso de privacidad: son datos sensibles de un paciente y quien comparte es responsable. Queda registrado quién envió qué y a quién.
+
+## Dónde se ven (precisión de Ángel)
+
+- En la ficha del paciente, una pestaña propia para laboratorios, estudios de imagen y documentos: agregar y ver.
+- En la entrega de guardia, la tarjeta de cada paciente muestra sus estudios de imagen (miniaturas o "Ver imagen"); al tocar se abre la imagen sin salir de la entrega. Sobre todo en los ingresos: se entrega "fractura distal de radio" y hay que poder ver la radiografía ahí mismo.
