@@ -179,7 +179,7 @@ begin
   r := app.fn_ingresar_paciente(
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e001', p_nombre_completo => 'Ana Uno',
     p_via_ingreso => 'urgencias', p_nss => '1234-5678-903', p_agregado => '2f1960or',
-    p_diagnostico_cie10 => 'S72.0', p_comorbilidades => array['diabetes', 'otra'],
+    p_diagnostico_cie10 => 'S72.0', p_lado => 'izquierdo', p_comorbilidades => array['diabetes', 'otra'],
     p_comorbilidad_otra => 'Artritis reumatoide', p_estudios_imagen => array['radiografia', 'tac'],
     p_alergias => array['penicilina'], p_anticoagulante => true, p_anticoagulante_detalle => 'Apixabán');
   assert r ->> 'resultado' = 'creada', r::text;

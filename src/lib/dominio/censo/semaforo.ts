@@ -1,13 +1,16 @@
 /**
- * Semáforo de "listo para programar" (especificación §4). Equivale a
- * `app.semaforo_prequirurgico` (0041_censo_reglas.sql): mismas claves, mismos textos y mismo
- * orden (primero lo rojo, luego lo amarillo). Nunca bloquea nada; solo deduce el estado.
+ * Semáforo de "listo para programar" (especificación §4 y entrevista del 29-nov-2026).
+ * Equivale a `app.semaforo_prequirurgico` (0046_censo_decisiones_reglas.sql): mismas claves,
+ * mismos textos y mismo orden (primero lo rojo, luego lo amarillo). Nunca bloquea nada; solo
+ * deduce el estado.
  *
- * - Rojo (no operable): grave, TCE sin resolver, derrame pleural, glucosa > 200, VPO o VPA
- *   "no apto".
- * - Amarillo (le falta algo): Hb, TP o plaquetas sin capturar o fuera de rango; glucosa del
- *   diabético; TSH del tiroideo; ECG, tele de tórax, VPO o VPA con pendiente abierto.
- * - Verde: listo.
+ * - Rojo (no operable), SOLO: grave, glucosa > 200, TSH > 10, VPO o VPA "no apto".
+ * - Amarillo (le falta algo o algo está fuera de rango): TCE sin resolver, derrame pleural; Hb,
+ *   TP o plaquetas sin capturar o fuera de rango (Hb < 10, TP > 15 s, plaquetas < 150,000);
+ *   glucosa del diabético; TSH del tiroideo, TSH > 4.5 o < 0.4; ECG, tele de tórax, VPO o VPA
+ *   con pendiente abierto.
+ * - Verde: listo. La valoración "condicionada" cuenta como hecha (su condición va como aviso a
+ *   la programación: `avisosProgramacion`).
  *
  * Turno, cirujano y material son de la programación, no del censo.
  */
@@ -59,15 +62,20 @@ export function semaforoPrequirurgico(
     const m = e.graveMotivo?.trim();
     rojo("grave", m ? `Grave: ${m}` : "Grave");
   }
-  if (e.impedimentos.includes("tce_sin_resolver")) rojo("tce_sin_resolver", "TCE sin resolver");
-  if (e.impedimentos.includes("derrame_pleural")) rojo("derrame_pleural", "Derrame pleural");
   const glucosa = valor("glucosa");
   if (glucosa !== null && glucosa > cfg.glucosa_no_operable) {
     rojo("glucosa_alta", `Glucosa mayor de ${cfg.glucosa_no_operable} mg/dL`);
   }
+  const tsh = valor("tsh");
+  if (tsh !== null && tsh > cfg.tsh_critica) {
+    rojo("tsh_critica", `TSH mayor de ${cfg.tsh_critica}: probable hipotiroidismo sin control`);
+  }
   if (e.valoraciones.vpo === "no_apto") rojo("vpo_no_apto", "VPO: no apto");
   if (e.valoraciones.vpa === "no_apto") rojo("vpa_no_apto", "VPA: no apto");
   const hayRojo = motivos.length > 0;
+
+  if (e.impedimentos.includes("tce_sin_resolver")) amarillo("tce_sin_resolver", "TCE sin resolver");
+  if (e.impedimentos.includes("derrame_pleural")) amarillo("derrame_pleural", "Derrame pleural");
 
   const hb = valor("hb");
   if (hb === null) amarillo("falta_hb", "Falta hemoglobina");
@@ -85,8 +93,12 @@ export function semaforoPrequirurgico(
   if (e.comorbilidades.includes("diabetes") && glucosa === null) {
     amarillo("falta_glucosa", "Falta glucosa (diabético)");
   }
-  if (e.comorbilidades.includes("tiroides") && valor("tsh") === null) {
-    amarillo("falta_tsh", "Falta TSH");
+  if (tsh === null) {
+    if (e.comorbilidades.includes("tiroides")) amarillo("falta_tsh", "Falta TSH");
+  } else if (tsh <= cfg.tsh_critica && tsh > cfg.tsh_alta) {
+    amarillo("tsh_elevada", `TSH elevada (mayor de ${cfg.tsh_alta})`);
+  } else if (tsh < cfg.tsh_baja) {
+    amarillo("tsh_baja", `TSH baja (menor de ${cfg.tsh_baja})`);
   }
   const abierto = (t: TipoPendiente) => e.pendientesAbiertos.includes(t);
   if (abierto("ecg")) amarillo("falta_ecg", "Falta electrocardiograma");
