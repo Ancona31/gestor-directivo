@@ -19,6 +19,7 @@
 --    dispositivos). "Cerrar sus dispositivos" sigue siendo el update de sesiones de 0005.
 -- 5. Baja lógica (personal.activo = false): revoca su enlace y cierra todos sus dispositivos.
 -- 6. privado.enlaces_acceso entra a la auditoría (sin token_hash, columna reservada).
+-- 7. Caducidad del enlace personal: parámetro apagado (banderas.enlace_caducidad_dias).
 --
 -- Carreras (concurrencia_acceso.sh): el canje sigue tomando "for share" del enlace (0004), la
 -- creación toma el candado de la fila de la persona y la baja revoca por update del enlace, así
@@ -88,6 +89,21 @@ end $$;
 create trigger nombre_fijo before update on public.sesiones_dispositivo
   for each row execute function app.sesion_nombre_fijo();
 
+-- Caducidad del enlace personal: APAGADA por omisión (decisión del dueño, 29-nov: el enlace vive
+-- hasta que el jefe lo regenera o le quita el acceso). Se enciende con la bandera
+-- configuracion_servicio.banderas.enlace_caducidad_dias (entero de 1 a 9999, p. ej. 30). Sin
+-- bandera o con otro valor: sin caducidad. Solo afecta al canje (las sesiones abiertas siguen).
+create or replace function app.caducidad_enlace(servicio uuid) returns interval
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce((
+    select make_interval(days => (c.banderas ->> 'enlace_caducidad_dias')::integer)
+      from public.configuracion_servicio c
+     where c.servicio_id = servicio
+       and jsonb_typeof(c.banderas -> 'enlace_caducidad_dias') = 'number'
+       and (c.banderas ->> 'enlace_caducidad_dias') ~ '^[1-9][0-9]{0,3}$'
+  ), interval '1000 years')
+$$;
+
 -- Canje: un enlace personal crea la sesión ya con su persona (que debe estar activa).
 create or replace function app.canjear_enlace(token text, usuario uuid, navegador text, ip inet)
 returns public.sesiones_dispositivo
@@ -106,7 +122,9 @@ begin
      for share of e;
   if enlace.id is null
      or (enlace.personal_id is not null and not exists (
-           select from public.personal p where p.id = enlace.personal_id and p.activo)) then
+           select from public.personal p where p.id = enlace.personal_id and p.activo))
+     or (enlace.personal_id is not null
+         and enlace.creado_en < now() - app.caducidad_enlace(enlace.servicio_id)) then
     raise exception 'Enlace no válido' using errcode = '28000';
   end if;
 
@@ -266,6 +284,7 @@ call auditoria.activar('privado.enlaces_acceso');
 
 -- Ejecución (0015; misma lista en 999).
 revoke all on function app.sesion_nombre_fijo() from public, anon, authenticated;
+revoke all on function app.caducidad_enlace(uuid) from public, anon, authenticated;
 revoke all on function app.baja_cierra_accesos() from public, anon, authenticated;
 revoke all on function app.crear_enlace_persona(uuid) from public, anon, authenticated;
 revoke all on function app.fn_crear_enlace_persona(uuid) from public, anon;

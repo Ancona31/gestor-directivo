@@ -25,6 +25,8 @@ insert into public.unidades (id, nombre) values
 insert into public.servicios (id, unidad_id, nombre, clave) values
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000a1', 'Ortopedia A', 'ortopedia'),
   ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000a2', 'Ortopedia B', 'ortopedia');
+insert into public.configuracion_servicio (servicio_id, unidad_id) values
+  ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000a1');
 insert into auth.users (id, is_anonymous) values
   ('00000000-0000-0000-0000-0000000000f1', false), ('00000000-0000-0000-0000-0000000000f2', false);
 insert into auth.users (id, is_anonymous)
@@ -139,6 +141,30 @@ begin
            (select valor from t where nombre = 'uno'), '00000000-0000-0000-0000-0000000000d5')) = '28000';
 end $$;
 select (app.canjear_enlace((select valor from t where nombre = 'uno_nuevo'), '00000000-0000-0000-0000-0000000000d6', null, null)).id;
+
+-- ── Caducidad: apagada por omisión; con la bandera, un enlace viejo ya no canjea ──
+reset role;
+select pg_temp.como(null);
+insert into t values ('viejo', app.crear_enlace_persona('00000000-0000-0000-0000-0000000000e2'));
+update privado.enlaces_acceso set creado_en = now() - interval '40 days'
+ where personal_id = '00000000-0000-0000-0000-0000000000e2' and revocado_en is null;
+insert into auth.users (id, is_anonymous) values ('00000000-0000-0000-0000-0000000000d9', true);
+do $$
+begin
+  assert app.caducidad_enlace('00000000-0000-0000-0000-0000000000b1') > interval '100 years', 'apagada';
+  update public.configuracion_servicio set banderas = banderas || '{"enlace_caducidad_dias": 30}'
+   where servicio_id = '00000000-0000-0000-0000-0000000000b1';
+  assert pg_temp.error_de(format('select app.canjear_enlace(%L, %L, null, null)',
+           (select valor from t where nombre = 'viejo'), '00000000-0000-0000-0000-0000000000d9')) = '28000',
+    'encendida a 30 días: el enlace de 40 días ya no canjea';
+  update public.configuracion_servicio set banderas = banderas - 'enlace_caducidad_dias'
+   where servicio_id = '00000000-0000-0000-0000-0000000000b1';
+  perform app.canjear_enlace((select valor from t where nombre = 'viejo'),
+                             '00000000-0000-0000-0000-0000000000d9', null, null);
+end $$;
+update public.sesiones_dispositivo set revocada_en = now() where id = '00000000-0000-0000-0000-0000000000d9';
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 
 -- ── Revocar ────────────────────────────────────────────────────────────────────
 set local role authenticated;

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { EstadoVacio, Esqueleto } from "@/componentes/ui";
 import { exigirSesion } from "@/lib/datos/exigir-sesion";
@@ -25,6 +26,8 @@ export default function PaginaEligeNombre() {
 
 async function Lista() {
   const { cliente, sesion } = await exigirSesion({ conNombre: true });
+  // El dispositivo de una persona (enlace personal, 0032) no elige nombre: ya es suyo.
+  if (sesion.nombre_fijo) redirect("/inicio");
   const { data, error } = await cliente
     .from("personal_lista")
     .select("id, nombre_completo, tipo")

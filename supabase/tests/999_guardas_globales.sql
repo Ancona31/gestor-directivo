@@ -299,6 +299,7 @@ begin
     ('app.fn_egresar(uuid, public.tipo_egreso)', '{authenticated}'),
     ('app.fn_deshacer_egreso(uuid, text)', '{authenticated}'),
     ('app.crear_enlace_persona(uuid)', '{service_role}'),
+    ('app.caducidad_enlace(uuid)', '{}'),
     ('app.fn_crear_enlace_persona(uuid)', '{authenticated}'),
     ('app.fn_revocar_enlace_persona(uuid)', '{authenticated}'),
     ('app.enlaces_del_personal()', '{authenticated}'),

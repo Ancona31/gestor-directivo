@@ -41,6 +41,8 @@ export interface PersonaFicha {
   /** La que cubre hoy, si hay. */
   ausenteHoy: AusenciaFicha | null;
   dispositivos: number;
+  /** Enlace personal vigente (0032): desde cuándo y cuántos dispositivos entraron con él. */
+  enlace: { desde: string; dispositivos: number } | null;
 }
 
 function falla(que: string, error: { message: string } | null): never {
@@ -51,7 +53,7 @@ function falla(que: string, error: { message: string } | null): never {
 export async function leerPlantilla(): Promise<{ personas: PersonaFicha[]; hoy: string }> {
   const { cliente } = await jefeDeLaPeticion();
   const hoy = fechaMerida(new Date());
-  const [personal, telegram, dias, ausencias, sesiones] = await Promise.all([
+  const [personal, telegram, dias, ausencias, sesiones, enlaces] = await Promise.all([
     cliente
       .from("personal")
       .select("id, tipo, nombre_completo, matricula, grado, turno, activo, orden_rol, version")
@@ -72,12 +74,15 @@ export async function leerPlantilla(): Promise<{ personas: PersonaFicha[]; hoy: 
       .select("personal_declarado_id")
       .is("revocada_en", null)
       .not("personal_declarado_id", "is", null),
+    cliente.schema("app").rpc("enlaces_del_personal"),
   ]);
   if (personal.error || !personal.data) falla("la plantilla", personal.error);
   if (dias.error) falla("los días", dias.error);
   if (ausencias.error) falla("las ausencias", ausencias.error);
   if (sesiones.error) falla("los dispositivos", sesiones.error);
 
+  if (enlaces.error) falla("los enlaces", enlaces.error);
+  const enlaceDe = new Map((enlaces.data ?? []).map((e) => [e.personal_id, e]));
   const telegramDe = new Map((telegram.data ?? []).map((t) => [t.personal_id, t.telegram_usuario]));
   const personas = personal.data.map((p): PersonaFicha => {
     const suyas = (ausencias.data ?? [])
@@ -110,6 +115,9 @@ export async function leerPlantilla(): Promise<{ personas: PersonaFicha[]; hoy: 
       ausencias: suyas,
       ausenteHoy: suyas.find((a) => a.desde <= hoy && hoy <= a.hasta) ?? null,
       dispositivos: (sesiones.data ?? []).filter((s) => s.personal_declarado_id === p.id).length,
+      enlace: enlaceDe.has(p.id)
+        ? { desde: enlaceDe.get(p.id)!.creado_en, dispositivos: enlaceDe.get(p.id)!.dispositivos }
+        : null,
     };
   });
   return { personas, hoy };

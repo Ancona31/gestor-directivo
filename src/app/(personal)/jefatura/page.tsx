@@ -171,7 +171,7 @@ async function Inicio() {
             href="/jefatura/accesos"
             icono="escudo"
             colorIcono="turquesa"
-            titulo="Enlace y dispositivos"
+            titulo="Dispositivos con acceso"
             valor={String(dispositivos.length)}
           />
         </Lista>

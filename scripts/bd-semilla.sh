@@ -72,3 +72,16 @@ select format('✓ %s internados (%s), %s egresados, %s cirugías; auditoría í
   from public.estancias e
  where e.servicio_id = '5e3d0000-0000-4000-8000-000000000101';
 SQL
+
+# Enlaces personales de prueba (0032), solo si se piden: ENLACES=1 npm run supabase:semilla.
+# Cada corrida los regenera (el anterior de cada persona deja de servir) y los imprime una vez;
+# la semilla en sí no crea enlaces, para seguir siendo idempotente y no guardar ningún token.
+if [[ "${ENLACES:-0}" == 1 ]]; then
+  BASE_ENLACES="${BASE_ENLACES:-http://127.0.0.1:3000}"
+  echo "→ Enlaces personales de prueba (se muestran una sola vez):"
+  sql -At -F '  →  ' -c "
+    select p.nombre_completo, '${BASE_ENLACES}/e/' || app.crear_enlace_persona(p.id)
+      from public.personal p
+     where p.servicio_id = '5e3d0000-0000-4000-8000-000000000101' and p.activo and p.tipo <> 'jefe'
+     order by p.tipo, p.nombre_completo"
+fi

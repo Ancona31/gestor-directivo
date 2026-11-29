@@ -167,14 +167,38 @@ export async function sembrarJefatura(): Promise<Jefatura> {
 
 type Ambito = Database["public"]["Enums"]["ambito_acceso"];
 
-/** Crea (o regenera, revocando el anterior) el enlace de un ámbito (por omisión, personal). */
+/**
+ * Crea (o regenera, revocando el anterior) el enlace de un dispositivo compartido del servicio
+ * (quirófano, kiosko o pantalla). El del personal es por persona: crearEnlacePersona.
+ */
 export async function crearEnlace(
   servicioId: string,
-  ambito: Ambito = "personal",
+  ambito: Exclude<Ambito, "personal">,
 ): Promise<string> {
   return sinError(
     await base().schema("app").rpc("crear_enlace", { servicio: servicioId, ambito }),
     "crear_enlace",
+  );
+}
+
+/** Id de una persona del servicio por su nombre. */
+export async function idDe(servicioId: string, nombre: string): Promise<string> {
+  const { data, error } = await base()
+    .from("personal")
+    .select("id")
+    .eq("servicio_id", servicioId)
+    .eq("nombre_completo", nombre)
+    .single();
+  if (error || !data) throw new Error(`No existe ${nombre} en el servicio`);
+  return data.id;
+}
+
+/** Crea (o regenera) el enlace personal de alguien del servicio (0032). */
+export async function crearEnlacePersona(servicioId: string, nombre: string): Promise<string> {
+  const persona = await idDe(servicioId, nombre);
+  return sinError(
+    await base().schema("app").rpc("crear_enlace_persona", { persona }),
+    "crear_enlace_persona",
   );
 }
 
@@ -257,45 +281,47 @@ export function clienteAnonimo() {
 }
 
 /**
- * Dispositivo de un servicio sin pasar por el navegador: sesión anónima de Auth canjeada por
- * un enlace (como hace /e/[token]) y, si se da, el nombre declarado. Devuelve el cliente con
- * esa sesión (clave pública + token del usuario: la RLS y Storage la tratan como al celular).
+ * Dispositivo de una persona del servicio sin pasar por el navegador: sesión anónima de Auth
+ * canjeada por el enlace personal de esa persona (como hace /e/[token]); queda ligado a ella.
+ * Sin nombre, es el dispositivo del médico de base de la prueba. Devuelve el cliente con esa
+ * sesión (clave pública + token del usuario: la RLS y Storage la tratan como al celular).
  */
 export async function dispositivoDe(servicioId: string, nombre?: string) {
   const cliente = clienteAnonimo();
   const { data, error } = await cliente.auth.signInAnonymously();
   if (error || !data.user) throw new Error(`signInAnonymously: ${error?.message ?? "sin usuario"}`);
-  const token = await crearEnlaceSinRevocar(servicioId);
+  const persona = nombre ?? (await medicoDe(servicioId));
+  const token = await enlaceSinRevocar(servicioId, persona);
   sinError(
     await base()
       .schema("app")
       .rpc("canjear_enlace", { token, usuario: data.user.id, navegador: "E2E", ip: null }),
     "canjear_enlace",
   );
-  if (nombre) {
-    const { data: persona, error: errorPersona } = await base()
-      .from("personal")
-      .select("id")
-      .eq("servicio_id", servicioId)
-      .eq("nombre_completo", nombre)
-      .single();
-    if (errorPersona || !persona) throw new Error(`No existe ${nombre} en el servicio`);
-    sinError(
-      await cliente.schema("app").rpc("declarar_personal", { personal: persona.id }),
-      "declarar_personal",
-    );
-  }
   return cliente;
 }
 
-// Un enlace por servicio para todos sus dispositivos de la prueba (regenerarlo revocaría a los
+async function medicoDe(servicioId: string): Promise<string> {
+  const { data } = await base()
+    .from("personal")
+    .select("nombre_completo")
+    .eq("servicio_id", servicioId)
+    .eq("tipo", "medico_base")
+    .limit(1)
+    .single();
+  if (!data) throw new Error("El servicio de prueba no tiene médico de base");
+  return data.nombre_completo;
+}
+
+// Un enlace por persona para todos sus dispositivos de la prueba (regenerarlo revocaría a los
 // que ya canjearon).
 const enlaces = new Map<string, string>();
-async function crearEnlaceSinRevocar(servicioId: string): Promise<string> {
-  const previo = enlaces.get(servicioId);
+async function enlaceSinRevocar(servicioId: string, nombre: string): Promise<string> {
+  const llave = `${servicioId}:${nombre}`;
+  const previo = enlaces.get(llave);
   if (previo) return previo;
-  const token = await crearEnlace(servicioId);
-  enlaces.set(servicioId, token);
+  const token = await crearEnlacePersona(servicioId, nombre);
+  enlaces.set(llave, token);
   return token;
 }
 
