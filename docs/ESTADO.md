@@ -26,58 +26,44 @@ Lint, tipos, 229 pruebas, build, E2E, 3 verificadores y 16 baterías de base de 
 - Supabase local con Docker; canje del enlace, elegir nombre, proxy de sesión.
 - Sistema de diseño v1, calendario y rejilla de quirófano, motor de PDF con plantillas de censo y hoja de programación quirúrgica.
 
-## Trabajo en curso al cierre
+## Estado al 30 nov
 
-| Rama | Tarea | Estado |
-|---|---|---|
-| `f0-11-diseno` | Rediseño iOS con Liquid Glass + PWA instalable | Integrado en `foundation` |
-| `f0-pdf-plantillas` | Censo impreso compacto, a color, membrete editable | Integrado en `foundation` |
-| `f0-11-diseno-v3` | Las 9 elecciones de diseño, marco de escritorio tipo macOS, ambientes sobrios, tabla densa | Integrado en `foundation` (reporte en `docs/estado/reportes/f0-11-diseno-v3.md`, capturas en `docs/capturas/f0-11-v3/`) |
+En `develop` (PR 1–7, staging con migraciones hasta 0090): cimiento completo y censo completo.
 
-Maquetas (publicadas como artifacts y guardadas en `docs/maquetas/`):
+- Hoy en el piso (`/hoy`), censo (`/censo`), ficha con pestaña "Estudios y labs", embudos de ingreso (4 vías), protocolo, todos los embudos de salida, entrega de guardia.
+- Módulo de acceso: cuenta del jefe con segundo factor, enlace por persona (máx. 2 dispositivos), bloqueo, PIN en la computadora del piso, jefe suplente, alertas.
+- Jefatura: servicio, camas, plantilla, rol, dispositivos. Labs personalizados, adjuntos (fotos a PDF), lector de cartilla local (Tesseract; PaddleOCR opcional apagado).
 
-- Interacciones: https://claude.ai/artifact/UL4AgRXnEY9rib3FTwrnQn — Ángel ya eligió (ver `docs/decisiones/2026-11-28-diseno.md`).
-- Censo en pantalla: https://claude.ai/artifact/HYLbeEibDp7a9Avzn28fu9 — revisada: estética 10/10, uso 6/10; ver `docs/decisiones/2026-11-29-jerarquia-visual.md`.
-- Mi día y embudos de salida: https://claude.ai/artifact/Vy2n5CssEdNqPqNnuqQqWR — pendiente de revisión de Ángel.
-- Embudos de ingreso: https://claude.ai/artifact/SvDCLiuewUBVdHQToJF5sX — pendiente de revisión de Ángel.
+En `foundation`, PR 8 abierto hacia `develop`: primer arranque (`/instalar`), recuperación del jefe (`/recuperar-jefe`), prueba de humo (`npm run humo`), migración 0091. Guía: `docs/operacion/primer-arranque.md`.
 
-Los escritores no pueden hacer `git push`: el orquestador integra sus ramas locales con `git merge --no-ff` y empuja `foundation`.
+No hay escritores corriendo. Los escritores no pueden hacer `git push`: el orquestador integra sus ramas locales con `git merge --no-ff` y empuja `foundation`.
 
-## Integrado el 29 nov (todo en `foundation`)
+Maquetas aprobadas (artifacts y `docs/maquetas/`): interacciones https://claude.ai/artifact/UL4AgRXnEY9rib3FTwrnQn, censo https://claude.ai/artifact/HYLbeEibDp7a9Avzn28fu9, Hoy en el piso y salidas https://claude.ai/artifact/Vy2n5CssEdNqPqNnuqQqWR, ingreso https://claude.ai/artifact/SvDCLiuewUBVdHQToJF5sX.
 
-- Tabla del censo con solo la cama fija; archivos y Storage (0018); semilla local; jefatura (0030–0031); censo en servidor (0040–0048, con las decisiones del 29 nov); enlace de acceso por persona (0050); lector de cartilla local sin IA.
-- Pantallas reales: Hoy en el piso (`/hoy`), censo (`/censo`), ficha simplificada, embudos de ingreso (`/censo/ingresar`) y de completar protocolo; migraciones 0070 y 0071; jerarquía visual sobria en los componentes.
-- Staging: PR 1–4 fusionados a `develop` (base hasta 0050). Autorización permanente de Ángel para fusionar a `develop` con lote completo y CI en verde (no aplica a `main`).
+Decisiones: `docs/decisiones/` (censo, diseño, jerarquía visual, embudos, Telegram, indicadores, ronda nocturna, acceso, salidas/labs/adjuntos, entrevista 2). Reportes de cada escritor en `docs/estado/reportes/`, con su lista "Requiere decisión".
 
-Reportes de cada escritor en `docs/estado/reportes/`; cada uno trae su lista "Requiere decisión".
+Autorización permanente de Ángel: fusionar `foundation` → `develop` con lote completo y CI en verde, sin preguntar y en lotes (pocos despliegues). No aplica a `main`.
 
 ## Siguiente
 
-1. Ángel revisa la versión 2 de la maqueta de salidas (Hoy en el piso, entrega de guardia, egreso). Con su visto bueno: embudos reales de salida del operado, egreso, alta demorada, tercer nivel, otro servicio, actualizar hoy y entrega de guardia (reusan `EmbudoGuiado`).
-2. Entrevista con Ángel: propuesta de acceso del personal (`docs/propuestas/autenticacion-del-personal.md`) y decisiones abiertas de los reportes.
-3. Servidor: "Sin actualizar hoy" de `app.hoy_en_el_piso()` debe contar también a los pacientes en evolución sin actualizar.
-4. En el panel de Supabase staging: exponer el esquema `app`, subir el límite de sesiones anónimas, comprobar Storage.
-5. Estandarización del bloque quirúrgico y del administrativo antes de construirlos.
+1. Fusionar el PR 8 con CI en verde y comprobar "Migraciones a staging" (0091).
+2. Primer arranque en staging con Ángel: variables en Vercel (Preview), `/instalar`, huella, prueba de humo. Falta la dirección estable de `develop` en Vercel.
+3. Tablero global de jefatura (planear con Ángel).
+4. Estandarizar en entrevista el bloque quirúrgico y el administrativo (incluye indicadores e historial del paciente) antes de construirlos.
+5. Vistas de tarjetas y tablero del censo; embudos "estado" y "programar" (hoy "Próximamente").
+6. Telegram al final: propuesta a fondo; compartir adjuntos con aviso de privacidad.
 
-Notas de operación: el contenedor comparte memoria; no correr el build mientras un escritor corre e2e. Cada escritor usa su propio Supabase (proyecto y carpeta de configuración propios) y lo detiene por nombre. Numerar migraciones nuevas siempre después de la última de `foundation`.
-
-## Pendientes del orquestador
-
-- Propuesta del módulo de autenticación del personal (enlace por persona, caducidad, dispositivos, qué pasa si se filtra un enlace, alta de la cuenta del jefe, recuperación, segundo factor) para decidir con Ángel en entrevista. Ver `docs/decisiones/2026-11-29-telegram.md`.
-- Propuesta a fondo del módulo de Telegram (personal, avisos, bot de pacientes) — al final, con la plataforma ya diseñada. No construir antes.
-
-- Indicadores de movimiento e historial del paciente en el servicio: incluir al estandarizar el bloque administrativo (`docs/decisiones/2026-11-29-indicadores-e-historial.md`).
+Notas de operación: el contenedor comparte memoria; el build en el checkout del orquestador suele morir por memoria (137) si hay escritores corriendo: apoyarse en el build del escritor y el CI; vitest con `--maxWorkers=3`. Cada escritor usa su propio Supabase (proyecto, puertos y carpeta propios) y lo detiene por nombre; si Docker muere, reiniciar `dockerd`. Numerar migraciones nuevas siempre después de la última aplicada en staging y en `foundation`. `bd.ts` se regenera, no se fusiona a mano; ante conflicto en `999_guardas_globales.sql`, el escritor fusiona `foundation` en su rama.
 
 ## Pendientes de Ángel
 
-- Probar el censo impreso en la impresora real (legibilidad a 5 pt y margen de 7 mm).
-- Recorrer las dos maquetas de embudos (ingreso; Mi día y salidas).
-- En Supabase staging: exponer esquema `app`, límite de sesiones anónimas, inicios anónimos activos.
-- Color del anticoagulante: rojo (como está) o morado.
-- Especificación detallada de los bloques quirúrgico y administrativo (prompt entregado).
-- Decisiones abiertas de la auditoría: E-01, E-02, E-14, E-16, E-18, E-19, E-21, E-22.
-- Insumos: layout de cartilla, catálogos/Exceles de contratos, manual de indicadores, usuarios de Telegram, dominio para correo.
-- Confirmar: pacientes en cama de otro servicio no suman a la ocupación; una sola incapacidad abierta por paciente y tipo; presión de la "actualización diaria".
+- Dirección estable de la rama `develop` en Vercel y confirmar que el despliegue está "Ready".
+- Confirmar el límite de sesiones anónimas (300/h) en Supabase staging.
+- Residencia de datos (¿México?) antes de producción: staging está en us-east-1.
+- Probar con su teléfono: lector de cartilla y compresión de radiografías/documentos; después, elegir motor de OCR.
+- Probar el censo impreso en la impresora real.
+- Decisiones menores: ocultar "Anular ingreso" a quien no lo hizo; ambulancia "hay que pedirla"; hora de prealta; unidad de traslado y formato de alta voluntaria; quién recibe la entrega; listas de lateralidad, cirugía mayor y ambulancia; "cirugías de hoy"; turnos; ausencias; E-01, E-02, E-14, E-16, E-18, E-21, E-22.
+- Insumos: Exceles de contratos, manual de indicadores, usuarios de Telegram, dominio para correo.
 
 ## Descartado (no retomar)
 

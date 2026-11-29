@@ -23,6 +23,8 @@
     "tipos:bd": "scripts/supabase-local.sh tipos",
     "tipos:bd:verificar": "scripts/supabase-local.sh tipos-verificar",
     "e2e": "playwright test",
+    "humo": "node scripts/humo.mjs",
+    "e2e:primer-arranque": "scripts/e2e-primer-arranque.sh",
     "formato": "node scripts/formato.mjs --escribir",
     "formato:verificar": "node scripts/formato.mjs",
     "verificar:migraciones": "node scripts/verificar-migraciones.mjs",
