@@ -31,6 +31,7 @@ import {
 import type { Json } from "@/tipos/bd";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
+import { crearEnlaceDePersona } from "@/lib/servidor/enlaces";
 
 /**
  * Cambios de la jefatura. Corren con la sesión del jefe: la RLS (app.es_jefe y el servicio de
@@ -227,6 +228,41 @@ export async function cerrarDispositivosDe(personaId: string): Promise<Resultado
     .select("id");
   if (error) return mal(mensajeDeBase(error));
   return bien(data?.length ?? 0);
+}
+
+/**
+ * Crea (o regenera) el enlace personal de alguien. Regenerar deja fuera los dispositivos del
+ * enlace anterior de esa persona y de nadie más. La URL se devuelve una sola vez.
+ */
+export async function crearEnlacePersona(
+  personaId: string,
+): Promise<Resultado<{ enlace: string }>> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  try {
+    const { url } = await crearEnlaceDePersona(s.cliente, personaId);
+    return bien({ enlace: url });
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    return mal(
+      code === "P0002"
+        ? "Esa persona no está activa en el servicio."
+        : code === "42501"
+          ? "No tienes permiso para este cambio."
+          : "No se pudo crear el enlace. Vuelve a intentarlo.",
+    );
+  }
+}
+
+/** Revoca el enlace personal de alguien: sus dispositivos de ese enlace quedan fuera. */
+export async function revocarEnlacePersona(personaId: string): Promise<Resultado<number>> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  const { data, error } = await s.cliente
+    .schema("app")
+    .rpc("fn_revocar_enlace_persona", { persona: personaId });
+  if (error) return mal(mensajeDeBase(error));
+  return bien(data ?? 0);
 }
 
 /** Cierra un dispositivo (celular perdido, residente que rotó). */

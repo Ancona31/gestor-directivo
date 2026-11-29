@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import {
   Aviso,
+  Boton,
   Embudo,
   EnlaceTransicion,
   Icono,
@@ -20,7 +21,8 @@ import {
   type Grado,
   type TurnoLaboral,
 } from "@/lib/dominio/plantilla";
-import { altaPersonal, cambiarActivo } from "../../acciones";
+import { altaPersonal, cambiarActivo, crearEnlacePersona } from "../../acciones";
+import { EnlaceNuevo } from "../../_componentes/EnlaceNuevo";
 
 const esBase = (r: Respuestas) => r.tipo === "medico_base";
 
@@ -95,6 +97,8 @@ export function AltaPersonal() {
   const [deshecho, setDeshecho] = useState(false);
   const [errorDeshacer, setErrorDeshacer] = useState<string | null>(null);
   const [deshaciendo, iniciar] = useTransition();
+  const [enlace, setEnlace] = useState<string | null>(null);
+  const [creandoEnlace, iniciarEnlace] = useTransition();
 
   if (listo) {
     return (
@@ -120,10 +124,29 @@ export function AltaPersonal() {
           </Aviso>
         ) : null}
         <div className="mt-4 flex w-full flex-col gap-2.5">
+          {!deshecho ? (
+            <Boton
+              tamano="grande"
+              ancho="completo"
+              icono="escudo"
+              cargando={creandoEnlace}
+              textoCargando="Creando enlace…"
+              onClick={() =>
+                iniciarEnlace(async () => {
+                  setErrorDeshacer(null);
+                  const r = await crearEnlacePersona(listo.id);
+                  if (r.ok) setEnlace(r.valor.enlace);
+                  else setErrorDeshacer(r.error);
+                })
+              }
+            >
+              Crear su enlace
+            </Boton>
+          ) : null}
           <EnlaceTransicion
             href="/jefatura/plantilla"
             transicion="despedir"
-            className={clasesBoton({ tamano: "grande", ancho: "completo" })}
+            className={clasesBoton({ variante: "gris", tamano: "grande", ancho: "completo" })}
           >
             Ver plantilla
           </EnlaceTransicion>
@@ -133,7 +156,7 @@ export function AltaPersonal() {
               setListo(null);
               setDeshecho(false);
             }}
-            className={clasesBoton({ variante: "gris", tamano: "grande", ancho: "completo" })}
+            className={clasesBoton({ variante: "plano", ancho: "completo" })}
           >
             Dar de alta a otra persona
           </button>
@@ -155,6 +178,7 @@ export function AltaPersonal() {
             </button>
           ) : null}
         </div>
+        <EnlaceNuevo enlace={enlace} nombre={listo.nombre} alCerrar={() => setEnlace(null)} />
       </div>
     );
   }

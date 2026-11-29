@@ -45,6 +45,9 @@ export type Database = {
               "cie9mc": string,"complejidad": Database["public"]['Enums']["complejidad_procedimiento"],"duracion_estimada_min": number,"id": string,"nombre": string,"region_anatomica": Database["public"]['Enums']["region_anatomica"],"relevancia": number
             }[]
                            },
+"caducidad_enlace":
+{ Args: { "servicio": string }; Returns: string
+                           },
 "cambios_del_servicio":
 { Args: { "desde"?: string,"hasta"?: string,"limite"?: number }; Returns: {
               "ambito": string,"antes": Json,"campos": (string)[],"despues": Json,"id": number,"ip": unknown,"navegador": string,"ocurrido_en": string,"operacion": string,"personal_declarado_id": string,"personal_nombre": string,"registro_id": string,"sesion_id": string,"tabla": string
@@ -105,6 +108,9 @@ export type Database = {
 "crear_enlace":
 { Args: { "ambito": Database["public"]['Enums']["ambito_acceso"],"servicio": string }; Returns: string
                            },
+"crear_enlace_persona":
+{ Args: { "persona": string }; Returns: string
+                           },
 "curp_fecha_nacimiento":
 { Args: { "t": string }; Returns: string
                            },
@@ -127,6 +133,11 @@ export type Database = {
                            },
 "digito_verificador_nss":
 { Args: { "diez": string }; Returns: number
+                           },
+"enlaces_del_personal":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "creado_en": string,"dispositivos": number,"personal_id": string
+            }[]
                            },
 "entrega_de_guardia":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -239,6 +250,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_crear_enlace_persona":
+{ Args: { "persona": string }; Returns: string
+                           },
 "fn_crear_pendiente":
 { Args: { "p_datos"?: Json,"p_descripcion"?: string,"p_estancia": string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Database["public"]['Tables']["pendientes"]['Row']
                           SetofOptions: {
@@ -355,6 +369,9 @@ export type Database = {
       } },
 "fn_resolver_pendiente":
 { Args: { "p_nota"?: string,"p_pendiente": string }; Returns: Json
+                           },
+"fn_revocar_enlace_persona":
+{ Args: { "persona": string }; Returns: number
                            },
 "fn_salida_operado":
 { Args: { "p_cirugia"?: string,"p_estancia": string,"p_motivo"?: string,"p_salida": Database["public"]['Enums']["salida_operado"] }; Returns: Json
@@ -1673,14 +1690,14 @@ isOneToOne: false
                   ]
                 },"sesiones_dispositivo": {
                   Row: {
-                    "ambito": Database["public"]['Enums']["ambito_acceso"],"creado_en": string,"enlace_id": string,"etiqueta": string | null,"id": string,"ip": unknown,"navegador": string | null,"personal_declarado_id": string | null,"revocada_en": string | null,"servicio_id": string,"ultimo_uso_en": string,"unidad_id": string
+                    "ambito": Database["public"]['Enums']["ambito_acceso"],"creado_en": string,"enlace_id": string,"etiqueta": string | null,"id": string,"ip": unknown,"navegador": string | null,"nombre_fijo": boolean,"personal_declarado_id": string | null,"revocada_en": string | null,"servicio_id": string,"ultimo_uso_en": string,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ambito": Database["public"]['Enums']["ambito_acceso"],"creado_en"?: string,"enlace_id": string,"etiqueta"?: string | null,"id": string,"ip"?: unknown,"navegador"?: string | null,"personal_declarado_id"?: string | null,"revocada_en"?: string | null,"servicio_id": string,"ultimo_uso_en"?: string,"unidad_id": string
+                    "ambito": Database["public"]['Enums']["ambito_acceso"],"creado_en"?: string,"enlace_id": string,"etiqueta"?: string | null,"id": string,"ip"?: unknown,"navegador"?: string | null,"nombre_fijo"?: boolean,"personal_declarado_id"?: string | null,"revocada_en"?: string | null,"servicio_id": string,"ultimo_uso_en"?: string,"unidad_id": string
                   }
                   Update: {
-                    "ambito"?: Database["public"]['Enums']["ambito_acceso"],"creado_en"?: string,"enlace_id"?: string,"etiqueta"?: string | null,"id"?: string,"ip"?: unknown,"navegador"?: string | null,"personal_declarado_id"?: string | null,"revocada_en"?: string | null,"servicio_id"?: string,"ultimo_uso_en"?: string,"unidad_id"?: string
+                    "ambito"?: Database["public"]['Enums']["ambito_acceso"],"creado_en"?: string,"enlace_id"?: string,"etiqueta"?: string | null,"id"?: string,"ip"?: unknown,"navegador"?: string | null,"nombre_fijo"?: boolean,"personal_declarado_id"?: string | null,"revocada_en"?: string | null,"servicio_id"?: string,"ultimo_uso_en"?: string,"unidad_id"?: string
                   }
                   Relationships: [
                     {

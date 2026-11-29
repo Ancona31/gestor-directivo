@@ -1,6 +1,5 @@
 "use server";
 
-import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
@@ -13,14 +12,13 @@ import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente, sesionVigente } from "@/lib/datos/sesion";
 import {
   claveDeIntento,
-  crearEnlace,
   registrarIntento,
   revocarSesion,
 } from "@/lib/servidor/privilegiado/acceso";
 
 /**
- * Acciones del servidor de la jefatura que necesitan la clave de servicio (freno de intentos,
- * enlaces). Cada una comprueba por su cuenta, con la sesión de quien llama, que es el jefe del
+ * Acciones del servidor de la jefatura que necesitan la clave de servicio (freno de intentos y
+ * revocar la sesión del dispositivo al entrar). Los enlaces personales van por src/lib/servidor/enlaces.ts, con la sesión del jefe. Cada una comprueba por su cuenta, con la sesión de quien llama, que es el jefe del
  * servicio; la clave de servicio solo se usa después y solo para su propio servicio.
  */
 
@@ -75,29 +73,4 @@ export async function salirJefe(): Promise<void> {
   const cliente = await clienteServidor();
   await cliente.auth.signOut({ scope: "local" }).catch(() => undefined);
   redirect(RUTA_ENTRAR_JEFE);
-}
-
-export type ResultadoEnlace = { enlace: string } | { error: string };
-
-/**
- * Genera (o regenera) el enlace del personal del servicio del jefe. El anterior deja de servir
- * y todos los dispositivos que entraron con él quedan fuera (app.crear_enlace). El enlace en
- * claro solo existe en esta respuesta: la base guarda su huella.
- */
-export async function generarEnlacePersonal(): Promise<ResultadoEnlace> {
-  const cliente = await clienteServidor();
-  const jefe = await jefeVigente(cliente).catch(() => null);
-  if (!jefe) return { error: "Tu sesión de jefe terminó. Vuelve a entrar." };
-  try {
-    const token = await crearEnlace(jefe.servicioId, "personal");
-    refresh();
-    const cabeceras = await headers();
-    const host = cabeceras.get("x-forwarded-host") ?? cabeceras.get("host") ?? "localhost";
-    const protocolo =
-      cabeceras.get("x-forwarded-proto") ??
-      (host.startsWith("127.") || host.startsWith("localhost") ? "http" : "https");
-    return { enlace: `${protocolo}://${host}/e/${token}` };
-  } catch {
-    return { error: "No se pudo crear el enlace. Vuelve a intentarlo." };
-  }
 }
