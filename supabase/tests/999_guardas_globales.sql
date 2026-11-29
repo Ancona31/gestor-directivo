@@ -288,6 +288,11 @@ begin
     ('app.fn_salida_operado(uuid, public.salida_operado, text, uuid)', '{authenticated}'),
     ('app.fn_cambiar_cama(uuid, text, boolean, integer)', '{authenticated}'),
     ('app.censo_del_dia()', '{authenticated}'),
+    -- Embudo de ingreso (0060)
+    ('app.lado_de_texto(text)', '{authenticated,service_role}'),
+    ('app.datos_para_ingreso()', '{authenticated}'),
+    ('app.buscar_diagnosticos_ingreso(text, integer)', '{authenticated}'),
+    ('app.paciente_por_nss(text, text)', '{authenticated}'),
     -- Jefatura (0030–0031)
     ('app.fn_ordenar_rol(uuid[])', '{authenticated}'),
     ('app.rol_del_servicio(date)', '{authenticated}'),
