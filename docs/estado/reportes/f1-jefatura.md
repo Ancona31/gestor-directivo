@@ -137,3 +137,15 @@ RLS y auditoría:
 - **Equipo del censo:** el jefe ahora puede abrir `/inicio` y las rutas del personal con su cuenta, pero `exigirSesion` lo manda a `/jefatura`. Si el censo debe servirle también al jefe, sus páginas tienen que aceptar `jefeVigente()` además de la sesión de dispositivo.
 - **Escritor de 0018–0029:** `999_guardas_globales.sql` tendrá conflicto en la lista blanca; basta con unir ambas listas.
 - **`src/tipos/bd.ts`:** se regeneró con 0030–0031. Al integrar, hay que regenerarlo con todas las migraciones.
+
+## 6. Integración con foundation (F0-14/F0-16)
+
+- Se hizo `git merge foundation`. En `999_guardas_globales.sql` quedaron las dos listas blancas (archivos y jefatura). `src/tipos/bd.ts` no se resolvió a mano: se regeneró con 0001–0031 aplicadas. Contra la versión de foundation solo cambian los enums nuevos.
+- La semilla (`npm run bd:semilla` y `supabase:semilla`) y su prueba 020 pasan con 0030/0031; no hubo choque con el rol.
+- La plantilla de escritorio usa la nueva API de columnas fijas. El nombre es la columna fija y se dibuja antes de la casilla; las capturas ya muestran cómo queda.
+- Verificación de nuevo, todo en verde:
+  - lint, tipos y build;
+  - 265 pruebas unitarias y `verificar`;
+  - 36 E2E;
+  - `bd:todo` dos veces, incluidas 018, 020 y `semilla_guardas.sh`;
+  - las baterías SQL contra el Supabase propio.
