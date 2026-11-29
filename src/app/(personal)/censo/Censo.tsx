@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   AlertaClinica,
   BarraBusqueda,
@@ -24,10 +24,11 @@ import {
   type ColumnaDatos,
 } from "@/componentes/ui";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
-import { ETIQUETA_ESTADO, type EstadoEstancia } from "@/lib/dominio/censo";
+import { ETIQUETA_ESTADO, ETIQUETA_PENDIENTE, type EstadoEstancia } from "@/lib/dominio/censo";
+import { crearPendienteAccion } from "../_piso/acciones";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { AvisoSesionVencida } from "../_piso/Estados";
-import { ENCABEZADO_COPIA, textoCopia, textoDiagnostico } from "../_piso/Ficha";
+import { AgregarPendiente, ENCABEZADO_COPIA, textoCopia, textoDiagnostico } from "../_piso/Ficha";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
 import { AlertasEnLinea, CajaCama, fechaCorta, plural, textoCama } from "../_piso/piezas";
 
@@ -321,6 +322,9 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
           <span className="block max-w-[10rem] truncate text-texto-secundario">
             {p.pendientesTexto.slice(0, 2).join(", ")}
           </span>
+          {p.pendientes.some((x) => x.nuevo) ? (
+            <span className="font-semibold text-acento">nuevo</span>
+          ) : null}
         </span>
       ) : (
         <span className="text-texto-secundario">—</span>
@@ -336,7 +340,30 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
   },
 ];
 
-const ETIQUETA_CORTA = { apto: "Apto", no_apto: "No apto", condicionada: "Cond." } as const;
+const ETIQUETA_CORTA = { apto: "Apto", no_apto: "No apto", condicionada: "Apto c/rec." } as const;
+
+/** Solo el jefe: columna para asignar un pendiente al equipo sin abrir la ficha. */
+function columnaTareaJefe(
+  alAgregar: (p: PacienteDelCenso) => void,
+): ColumnaDatos<PacienteDelCenso> {
+  return {
+    clave: "tarea",
+    titulo: "Tarea",
+    ancho: 104,
+    ocultable: false,
+    celda: (p) => (
+      <button
+        type="button"
+        onClick={() => alAgregar(p)}
+        aria-label={`Agregar pendiente a ${p.paciente.nombre}`}
+        className="boton-resorte relative inline-flex h-6 items-center gap-1 rounded-[6px] bg-acento-suave px-2 text-pie font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
+      >
+        <Icono nombre="mas" tamano={12} grosor={2.6} />
+        Pendiente
+      </button>
+    ),
+  };
+}
 
 export function Censo(props: {
   censo: CensoDelDia;
@@ -344,7 +371,7 @@ export function Censo(props: {
   pacienteInicial: string | null;
 }) {
   return (
-    <ProveedorPiso>
+    <ProveedorPiso esJefe={props.esJefe}>
       <Contenido {...props} />
     </ProveedorPiso>
   );
@@ -371,6 +398,15 @@ function Contenido({
   const [densidad, setDensidad] = useState<"compacta" | "comoda">("compacta");
   const buscador = useRef<HTMLInputElement>(null);
   const [arribaInspector, setArribaInspector] = useState(68);
+  const [agregarA, setAgregarA] = useState<string | null>(null);
+  const [, iniciarRapido] = useTransition();
+  const columnasVista = useMemo(
+    () =>
+      esJefe
+        ? [columnas[0], columnaTareaJefe((p) => setAgregarA(p.estancia_id)), ...columnas.slice(1)]
+        : columnas,
+    [esJefe],
+  );
 
   // El conteo de pendientes descuenta los resueltos con un toque que aún no llegan del servidor.
   const pacientes = useMemo(
@@ -709,7 +745,7 @@ function Contenido({
           <AvisoSesionVencida esJefe={esJefe} />
           <TablaDatos
             titulo="Pacientes del censo (datos de prueba)"
-            columnas={columnas}
+            columnas={columnasVista}
             filas={visibles}
             claveFila={(p) => p.estancia_id}
             ocultas={ocultas}
@@ -767,6 +803,31 @@ function Contenido({
           </div>
         </div>
       </div>
+
+      {esJefe && pacientes.length > 0 ? (
+        <AgregarPendiente
+          abierto={agregarA !== null}
+          alCerrar={() => setAgregarA(null)}
+          p={
+            pacientes.find((x) => x.estancia_id === agregarA) ?? pacientes[0] ?? censo.pacientes[0]
+          }
+          agregarRapido={(t) => {
+            const id = agregarA;
+            setAgregarA(null);
+            if (!id) return;
+            iniciarRapido(async () => {
+              const r = await crearPendienteAccion(id, t);
+              if (piso.revisar(r))
+                piso.avisar({
+                  titulo: "Pendiente asignado al equipo",
+                  mensaje: ETIQUETA_PENDIENTE[t],
+                  icono: "mas",
+                  tono: "acento",
+                });
+            });
+          }}
+        />
+      ) : null}
 
       <PanelFicha
         p={elegido}
