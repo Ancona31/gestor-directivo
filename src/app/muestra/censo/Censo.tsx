@@ -61,21 +61,39 @@ function Alertas({ p, quieta = false }: { p: PacientePrueba; quieta?: boolean })
 }
 
 /** Columnas de la tabla densa (§11 de la especificación del censo). */
+// Solo la cama queda fija al desplazar a los lados; va primero, antes de la casilla.
 const columnas: ColumnaDatos<PacientePrueba>[] = [
+  {
+    clave: "cama",
+    titulo: "Cama",
+    ancho: 74,
+    fija: true,
+    valor: (p) => p.cama,
+    numerica: true,
+    celda: (p) =>
+      p.cama ?? (
+        <Indicador
+          icono="cama"
+          tono="naranja"
+          texto="Cama en espera de asignación"
+          soloIcono
+          punteado
+        />
+      ),
+  },
   {
     clave: "numero",
     titulo: "#",
     ancho: 40,
     valor: (p) => p.numero,
     numerica: true,
-    fija: true,
     secundaria: true,
   },
   {
     clave: "nombre",
     titulo: "Nombre",
     ancho: 236,
-    fija: true,
+    ocultable: false,
     copiable: true,
     valor: (p) => p.nombre,
     texto: (p) => p.nombre,
@@ -98,29 +116,12 @@ const columnas: ColumnaDatos<PacientePrueba>[] = [
     clave: "nss",
     titulo: "NSS",
     ancho: 132,
-    fija: true,
+    ocultable: false,
     copiable: true,
     valor: (p) => p.nss,
     numerica: true,
   },
   { clave: "agregado", titulo: "Agregado", ancho: 92, valor: (p) => p.agregado, numerica: true },
-  {
-    clave: "cama",
-    titulo: "Cama",
-    ancho: 74,
-    valor: (p) => p.cama,
-    numerica: true,
-    celda: (p) =>
-      p.cama ?? (
-        <Indicador
-          icono="cama"
-          tono="naranja"
-          texto="Cama en espera de asignación"
-          soloIcono
-          punteado
-        />
-      ),
-  },
   {
     clave: "edad",
     titulo: "Edad",
@@ -483,7 +484,7 @@ export function Censo() {
                 }
                 claseDisparador="boton-resorte texto-sobre-vidrio relative inline-flex h-8 items-center rounded-[0.5rem] px-2 text-pie font-medium text-texto after:absolute after:-inset-1.5 after:content-[''] [@media(hover:hover)]:hover:bg-relleno"
                 opciones={columnas
-                  .filter((c) => !c.fija)
+                  .filter((c) => !c.fija && c.ocultable !== false)
                   .map((c) => ({
                     etiqueta: c.titulo,
                     marcada: !ocultas.includes(c.clave),
