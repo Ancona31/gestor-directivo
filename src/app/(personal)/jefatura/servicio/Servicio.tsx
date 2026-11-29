@@ -178,9 +178,16 @@ export function Servicio({
             colorIcono="verde"
             titulo="Ocupación hoy"
             valor={
-              ocupacion?.camas_censables
-                ? `${ocupacion.estancias_activas} de ${ocupacion.camas_censables} · ${ocupacion.porcentaje} %`
-                : `${ocupacion?.estancias_activas ?? 0} pacientes`
+              ocupacion?.camas_censables ? (
+                <span
+                  data-aviso={(ocupacion.porcentaje ?? 0) > 100 ? "sobreocupacion" : undefined}
+                  className={(ocupacion.porcentaje ?? 0) > 100 ? "font-semibold text-naranja-texto" : undefined}
+                >
+                  {`${ocupacion.estancias_activas} de ${ocupacion.camas_censables} · ${ocupacion.porcentaje} %`}
+                </span>
+              ) : (
+                `${ocupacion?.estancias_activas ?? 0} pacientes`
+              )
             }
             detalle={
               ocupacion?.en_cama_ajena

@@ -1,0 +1,213 @@
+/**
+ * Página (servidor) de un embudo de salida: lee el censo con la sesión de quien captura, busca al
+ * paciente y arma lo que su embudo necesita. Sin paciente (ya egresó u otro servicio) o sin lo que
+ * el embudo pide (p. ej. salida sin cirugía), lo dice con un estado vacío y una salida clara.
+ */
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
+import { EstadoVacio, clasesBoton } from "@/componentes/ui";
+import {
+  leerCamasLibres,
+  leerCensoDelDia,
+  type CensoDelDia,
+  type PacienteDelCenso,
+} from "@/lib/datos/censo";
+import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
+import { ETIQUETA_LADO } from "@/lib/dominio/censo";
+import {
+  EmbudoActualizar,
+  EmbudoAltaDemorada,
+  EmbudoCama,
+  EmbudoEgreso,
+  EmbudoGrave,
+  EmbudoOtroServicio,
+  EmbudoSalida,
+  EmbudoTercerNivel,
+  MarcoSalida,
+  type PacienteSalida,
+} from "./EmbudosSalida";
+import { cuando } from "./flujo-salidas";
+
+export type ClaveSalida =
+  | "salida"
+  | "egreso"
+  | "alta-demorada"
+  | "actualizar"
+  | "grave"
+  | "cama"
+  | "tercer-nivel"
+  | "otro-servicio";
+
+export function PaginaSalida({
+  params,
+  embudo,
+}: {
+  params: Promise<{ estancia: string }>;
+  embudo: ClaveSalida;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <main data-ambiente="clinico" className="lienzo-ambiente flex min-h-dvh flex-col">
+          <CargandoEmbudo />
+        </main>
+      }
+    >
+      <Contenido params={params} embudo={embudo} />
+    </Suspense>
+  );
+}
+
+function Vacio({
+  titulo,
+  descripcion,
+  estanciaId,
+}: {
+  titulo: string;
+  descripcion: string;
+  estanciaId?: string;
+}) {
+  return (
+    <div className="flex flex-1 flex-col px-4">
+      <EstadoVacio
+        icono="bandeja"
+        titulo={titulo}
+        descripcion={descripcion}
+        className="mt-16"
+        accion={
+          <Link
+            href={estanciaId ? `/censo?paciente=${estanciaId}` : "/censo"}
+            className={clasesBoton({})}
+          >
+            Ir al censo
+          </Link>
+        }
+      />
+    </div>
+  );
+}
+
+function diagnostico(f: PacienteDelCenso): string {
+  const base = f.diagnostico.descripcion ?? f.diagnostico.texto ?? "Sin diagnóstico";
+  return f.diagnostico.lado ? `${base} ${ETIQUETA_LADO[f.diagnostico.lado].toLowerCase()}` : base;
+}
+
+async function Contenido({
+  params,
+  embudo,
+}: {
+  params: Promise<{ estancia: string }>;
+  embudo: ClaveSalida;
+}) {
+  const { estancia } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(estancia)) notFound();
+  // La raíz es siempre el mismo marco: si el servidor vuelve a pintar sin el paciente (egresado),
+  // la pantalla "Hecho" con su Deshacer sigue a la vista.
+  return (
+    <MarcoSalida estanciaId={estancia}>
+      <Cuerpo estancia={estancia} embudo={embudo} />
+    </MarcoSalida>
+  );
+}
+
+async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSalida }) {
+  const { cliente, captura } = await exigirCaptura();
+  let censo: CensoDelDia;
+  try {
+    censo = await leerCensoDelDia(cliente);
+  } catch {
+    return (
+      <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
+    );
+  }
+  const f = censo.pacientes.find((x) => x.estancia_id === estancia);
+  if (!f)
+    return (
+      <Vacio
+        titulo="No está en el censo"
+        descripcion="El paciente ya egresó o no es de este servicio. No se cambió nada."
+      />
+    );
+  const p: PacienteSalida = {
+    estanciaId: f.estancia_id,
+    nombre: f.paciente.nombre,
+    cama: f.cama,
+    diagnostico: diagnostico(f),
+    estado: f.estadoEfectivo,
+    estadoMotivo: f.estado_motivo,
+    espacio: `salidas:${captura.personalId ?? "jefe"}`,
+  };
+
+  switch (embudo) {
+    case "salida": {
+      const c = f.cirugia;
+      if (!c || !c.salida_quirofano)
+        return (
+          <Vacio
+            titulo="Aún no se opera"
+            descripcion={`${f.paciente.nombre} no tiene una cirugía realizada; la salida se marca después de operarse.`}
+            estanciaId={f.estancia_id}
+          />
+        );
+      const prealta = new Date(Date.parse(c.salida_quirofano) + 24 * 3_600_000).toISOString();
+      return (
+        <EmbudoSalida
+          p={p}
+          cirugiaId={c.id}
+          procedimiento={c.procedimiento ?? "Cirugía"}
+          contexto={{
+            sugerirHb: f.sugerirHbPosquirurgica,
+            sangradoMl: c.sangrado_ml,
+            cirugiaMayor: !!c.mayor,
+            prealtaEstimada: cuando(prealta),
+          }}
+        />
+      );
+    }
+    case "egreso":
+      return (
+        <EmbudoEgreso
+          p={p}
+          contexto={{
+            estado: f.estadoEfectivo,
+            ambulanciaSugerida: f.ambulanciaSugerida,
+            diagnostico: p.diagnostico,
+            pendientes: f.pendientes.map((x, i) => ({
+              id: x.id,
+              texto: f.pendientesTexto[i] ?? x.descripcion ?? x.tipo,
+            })),
+          }}
+        />
+      );
+    case "alta-demorada":
+      return <EmbudoAltaDemorada p={p} />;
+    case "actualizar":
+      return (
+        <EmbudoActualizar
+          p={p}
+          aCargoDeOtro={
+            f.a_cargo_otro_servicio
+              ? `A cargo de ${f.a_cargo_otro_servicio.servicio ?? "otro servicio"}: ${f.a_cargo_otro_servicio.motivo.toLowerCase()}`
+              : null
+          }
+        />
+      );
+    case "grave":
+      return <EmbudoGrave p={p} motivoActual={f.grave ? (f.grave_motivo ?? "Grave") : null} />;
+    case "cama": {
+      let libres: string[] = [];
+      try {
+        libres = censo.servicio ? await leerCamasLibres(cliente, censo.servicio.id) : [];
+      } catch {
+        libres = [];
+      }
+      return <EmbudoCama p={p} libres={libres.filter((c) => c !== f.cama)} />;
+    }
+    case "tercer-nivel":
+      return <EmbudoTercerNivel p={p} />;
+    case "otro-servicio":
+      return <EmbudoOtroServicio p={p} />;
+  }
+}

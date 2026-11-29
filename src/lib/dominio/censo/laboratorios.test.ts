@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   esLaboratorioFijo,
+  fechaMerida,
   filtrarSugerencias,
+  horaMerida,
+  instanteDeToma,
   problemaLaboratorio,
   textoAdjunto,
   textoCorto,
@@ -83,6 +86,24 @@ describe("laboratorios personalizados (ronda 3)", () => {
       "NT-proBNP",
     ]);
     expect(filtrarSugerencias(s, "")).toHaveLength(3);
+  });
+
+  it("instante de toma: fecha obligatoria, hora opcional (lote 4)", () => {
+    const ahora = new Date("2026-11-29T16:30:00Z"); // 10:30 en Mérida
+    expect(fechaMerida(ahora)).toBe("2026-11-29");
+    expect(horaMerida(ahora)).toBe("10:30");
+    // Con hora: la hora real de Mérida, hoy u otro día.
+    expect(instanteDeToma("2026-11-29", "07:15", ahora).toISOString()).toBe("2026-11-29T13:15:00.000Z");
+    expect(instanteDeToma("2026-11-27", "22:40", ahora).toISOString()).toBe("2026-11-28T04:40:00.000Z");
+    // Sin hora: hoy = ahora; otro día = 08:00.
+    expect(instanteDeToma("2026-11-29", "", ahora)).toBe(ahora);
+    expect(instanteDeToma("2026-11-29", null, ahora)).toBe(ahora);
+    expect(instanteDeToma("2026-11-28", undefined, ahora).toISOString()).toBe("2026-11-28T14:00:00.000Z");
+    // Una hora de hoy aún no llegada es futura: la regla la rechaza.
+    const futura = instanteDeToma("2026-11-29", "18:00", ahora);
+    expect(problemaLaboratorio({ nombre: "NT-proBNP", valor: "1450", tomadoEn: futura }, ahora, ahora)).toBe(
+      "La fecha del laboratorio no puede ser futura",
+    );
   });
 });
 

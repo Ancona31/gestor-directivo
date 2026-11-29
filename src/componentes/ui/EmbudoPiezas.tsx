@@ -748,6 +748,125 @@ export function CapaProceso({
   );
 }
 
+/**
+ * Sugerencias de un toque para un texto libre (recomendación de la valoración, motivo de grave…):
+ * cada una se agrega al texto; se puede escribir encima.
+ */
+export function SugerenciasTexto({
+  sugerencias,
+  valor,
+  alCambiar,
+  etiqueta = "Sugerencias",
+}: {
+  sugerencias: readonly string[];
+  valor: string;
+  alCambiar: (texto: string) => void;
+  etiqueta?: string;
+}) {
+  return (
+    <div role="group" aria-label={etiqueta} className="flex flex-wrap gap-2">
+      {sugerencias.map((t) => {
+        const puesta = valor.split(/\s*·\s*/).includes(t);
+        return (
+          <button
+            key={t}
+            type="button"
+            data-resorte
+            aria-pressed={puesta}
+            onClick={() =>
+              alCambiar(
+                puesta
+                  ? valor
+                      .split(/\s*·\s*/)
+                      .filter((x) => x && x !== t)
+                      .join(" · ")
+                  : [valor.trim(), t].filter(Boolean).join(" · "),
+              )
+            }
+            className={clases(
+              "inline-flex min-h-11 items-center rounded-full px-3.5 text-subencabezado font-semibold transition-colors",
+              puesta ? "bg-acento-solido text-sobre-acento" : "bg-relleno text-texto",
+            )}
+          >
+            {t}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Lista breve de una portada de sección (camas · nombres), o "Nada que … en esta sección". */
+export function ListaPortada({
+  renglones,
+  vacio,
+}: {
+  renglones: readonly string[];
+  vacio: string;
+}) {
+  return (
+    <p className="mx-1 text-subencabezado leading-[22px] text-texto-secundario tabular-nums">
+      {renglones.length
+        ? renglones.map((r, i) => (
+            <span key={`${r}-${i}`} className="block">
+              {r}
+            </span>
+          ))
+        : vacio}
+    </p>
+  );
+}
+
+/**
+ * Tarjeta de lectura: un paciente presentado en texto, para leerse en voz alta (entrega de
+ * guardia). Arriba la cama y el nombre; abajo párrafos (el primero en negritas).
+ */
+export function TarjetaLectura({
+  cama,
+  nombre,
+  detalle,
+  alertas,
+  parrafos,
+  pie,
+}: {
+  cama: ReactNode;
+  nombre: string;
+  detalle?: string;
+  alertas?: ReactNode;
+  parrafos: readonly string[];
+  /** Bajo el texto (p. ej. la tira de estudios: "Ver imagen · Rx de muñeca"). */
+  pie?: ReactNode;
+}) {
+  return (
+    <article className={clases(celda, "flex flex-col gap-3 rounded-[22px] p-4")}>
+      <header className="flex items-center gap-3">
+        <span className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-relleno text-[15px] font-bold tabular-nums">
+          {cama}
+        </span>
+        <div className="min-w-0">
+          <b className="block text-[19px] font-bold tracking-[-0.025em]">{nombre}</b>
+          {detalle ? <span className="text-pie text-texto-secundario">{detalle}</span> : null}
+        </div>
+      </header>
+      {alertas ? <div className="flex flex-wrap gap-x-3 gap-y-1">{alertas}</div> : null}
+      <div className="flex flex-col gap-1.5">
+        {parrafos.map((p, i) => (
+          <p
+            key={i}
+            className={clases(
+              "text-[19px] leading-[26px] tracking-[-0.02em] text-texto",
+              i === 0 && "font-semibold",
+            )}
+          >
+            {p}
+          </p>
+        ))}
+      </div>
+      {pie}
+    </article>
+  );
+}
+
 // ── Resumen ───────────────────────────────────────────────────────────────────
 export function AlertaEnLinea({
   tipo,

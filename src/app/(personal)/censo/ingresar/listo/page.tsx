@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Aterrizaje } from "@/componentes/censo/ingreso/Aterrizaje";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
+import { espacioIngreso } from "@/componentes/censo/ingreso/borrador-ingreso";
 import { leerCensoDelDia, type PacienteDelCenso } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 
@@ -26,10 +27,11 @@ async function Contenido({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { cliente } = await exigirCaptura();
+  const { cliente, captura } = await exigirCaptura();
   const sp = await searchParams;
   const id = typeof sp.e === "string" && /^[0-9a-f-]{36}$/i.test(sp.e) ? sp.e : null;
   const resultado = typeof sp.r === "string" ? sp.r : "creada";
+  const borradorId = typeof sp.b === "string" && /^[0-9a-f-]{36}$/i.test(sp.b) ? sp.b : null;
   let paciente: PacienteDelCenso | null = null;
   try {
     const censo = id ? await leerCensoDelDia(cliente) : null;
@@ -41,8 +43,11 @@ async function Contenido({
   }
   return (
     <Aterrizaje
+      key={`${id}-${resultado}`}
       estanciaId={id}
       resultado={resultado}
+      borradorId={borradorId}
+      espacio={espacioIngreso(captura.personalId)}
       paciente={
         paciente
           ? {
@@ -58,6 +63,8 @@ async function Contenido({
                 ? (paciente.anticoagulante_detalle ?? "Anticoagulante")
                 : null,
               diagnostico: paciente.diagnostico.descripcion ?? paciente.diagnostico.texto ?? "",
+              anulableHasta: paciente.anulableHasta,
+              tratanteTemporal: paciente.tratanteTemporal,
             }
           : null
       }

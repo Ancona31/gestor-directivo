@@ -16,6 +16,7 @@ import {
   protocoloSugerido,
   requiereProtocolo,
   requiereValoraciones,
+  tratanteAlIngresar,
   semaforoPrequirurgico,
   type ConfigCenso,
   type LadoDiagnostico,
@@ -271,7 +272,15 @@ export function definicionesLabs(
 export const formatoLab = fmt;
 
 // ── Datos del embudo ───────────────────────────────────────────────────────────
-export type FuenteMedico = "rol" | "propio" | "reingreso" | "manual" | "cirujano" | "suplencia";
+export type FuenteMedico =
+  | "rol"
+  | "propio"
+  | "reingreso"
+  | "manual"
+  | "cirujano"
+  | "suplencia"
+  /** Modo "rol al asignar cama" sin cama: quien ingresa, hasta que le den cama. */
+  | "temporal";
 export interface Persona {
   id: string;
   nombre: string;
@@ -334,6 +343,56 @@ export interface DatosEmbudoIngreso {
   valModo: "pedir" | "capt" | null;
   vpo: ResultadoValoracion | null;
   vpa: ResultadoValoracion | null;
+  /** Comentario de la valoración: la recomendación (apto) o el porqué (no apto). */
+  vpoNota: string | null;
+  vpaNota: string | null;
+  /** null = no se tocó (no grave). */
+  grave: boolean | null;
+  graveMotivo: string;
+}
+
+/** Quién ingresa y cómo asigna el servicio el tratante (banderas.censo.tratante_modo). */
+export interface ContextoTratante {
+  modo: string;
+  yo: (Persona & { esMedico: boolean }) | null;
+  siguienteRol: Persona | null;
+}
+
+/**
+ * Médico tratante que se muestra (y que asignará la base) en urgencias y de otro servicio, con
+ * `tratanteAlIngresar` del dominio. Reingreso y cambio manual del jefe mandan; posquirúrgico y
+ * consulta externa llevan el suyo en `d.medico`.
+ */
+export function tratanteMostrado(
+  d: DatosEmbudoIngreso,
+  ctx: ContextoTratante,
+): (Persona & { fuente: FuenteMedico }) | null {
+  if (d.via === "posquirurgico" || d.via === "consulta_externa") return d.medico;
+  if (d.medico && (d.medico.fuente === "reingreso" || d.medico.fuente === "manual"))
+    return d.medico;
+  const t = tratanteAlIngresar(ctx.modo, {
+    quienIngresaEsMedicoDeBase: !!ctx.yo?.esMedico,
+    tieneCama: !!d.cama && d.cama !== "espera",
+    via: d.via,
+  });
+  if (t === "quien_ingresa" && ctx.yo)
+    return { id: ctx.yo.id, nombre: ctx.yo.nombre, fuente: "propio" };
+  if (t === "temporal")
+    return ctx.yo ? { id: ctx.yo.id, nombre: ctx.yo.nombre, fuente: "temporal" } : null;
+  return ctx.siguienteRol ? { ...ctx.siguienteRol, fuente: "rol" } : null;
+}
+
+/** Texto del origen del tratante (línea de lo resuelto y resumen). */
+export function textoFuente(fuente: FuenteMedico, cirujano?: string | null): string {
+  return {
+    rol: "por rol",
+    propio: "lo ingresa",
+    reingreso: "su médico anterior",
+    manual: "asignado por el jefe",
+    cirujano: "lo operó",
+    suplencia: `operó ${cirujano ?? "otro médico"} en suplencia`,
+    temporal: "temporal: quien ingresa · se asigna al darle cama",
+  }[fuente];
 }
 
 export function datosEnBlanco(
@@ -346,11 +405,7 @@ export function datosEnBlanco(
       ? ctx.yo?.esMedico
         ? { id: ctx.yo.id, nombre: ctx.yo.nombre, fuente: "propio" as const }
         : null
-      : via === "posquirurgico"
-        ? null
-        : ctx.siguienteRol
-          ? { ...ctx.siguienteRol, fuente: "rol" as const }
-          : null;
+      : null;
   return {
     via,
     ingresoEn: ahora.toISOString(),
@@ -387,6 +442,10 @@ export function datosEnBlanco(
     valModo: null,
     vpo: null,
     vpa: null,
+    vpoNota: null,
+    vpaNota: null,
+    grave: null,
+    graveMotivo: "",
   };
 }
 
@@ -398,9 +457,9 @@ export const agregadoOk = (s: string) => validarAgregado(s).valido;
 export const identidadOk = (d: DatosEmbudoIngreso) =>
   nombreOk(d.nombre) && nssOk(d.nss) && agregadoOk(d.agregado);
 export const ladoOk = (d: DatosEmbudoIngreso) => !d.dx?.admiteLado || d.lado !== null;
-/** Los cuatro obligatorios (nombre, NSS, agregado, diagnóstico) y el lado si el CIE lo admite. */
+/** Los cuatro obligatorios, el lado si el CIE lo admite y, si se marcó grave, su motivo. */
 export const obligatoriosOk = (d: DatosEmbudoIngreso) =>
-  identidadOk(d) && d.dx !== null && ladoOk(d);
+  identidadOk(d) && d.dx !== null && ladoOk(d) && (!d.grave || d.graveMotivo.trim() !== "");
 
 export const tiroides = (d: DatosEmbudoIngreso) => !!d.cronicas?.includes("tiroides");
 export const diabetes = (d: DatosEmbudoIngreso) => !!d.cronicas?.includes("diabetes");
@@ -476,18 +535,27 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
     s.push("estudios");
     if (conProtocolo(d) && necesitaValoraciones(d, cfg)) {
       s.push("val");
-      if (d.valModo === "capt") s.push("vpo", "vpa");
+      if (d.valModo === "capt") {
+        s.push("vpo");
+        if (d.vpo) s.push("vpoNota");
+        s.push("vpa");
+        if (d.vpa) s.push("vpaNota");
+      }
     }
   } else {
     s.push("salida");
     if (d.salida === "en_evolucion") s.push("motivoEvol");
   }
+  if (d.grave) s.push("graveMotivo");
   s.push("resumen");
   return s;
 }
 
 /** Al corregir un paso desde el resumen, qué otros pasos puede volver necesarios. */
 export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
+  grave: ["graveMotivo"],
+  vpo: ["vpoNota"],
+  vpa: ["vpaNota"],
   foto: ["revisar", "nombre", "nss", "agregado"],
   dx: ["lado"],
   labs: ["hb", "tp", "plaquetas", "glucosa", "tsh"],
@@ -650,7 +718,8 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
   );
   const s = semaforoPrequirurgico(
     {
-      grave: false,
+      grave: !!d.grave,
+      graveMotivo: d.graveMotivo,
       impedimentos: [],
       comorbilidades: d.cronicas ?? [],
       labs,
@@ -678,7 +747,10 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
   };
 }
 
-export function lineaResuelto(d: DatosEmbudoIngreso): {
+export function lineaResuelto(
+  d: DatosEmbudoIngreso,
+  medico: (Persona & { fuente: FuenteMedico }) | null = d.medico,
+): {
   via: string;
   hora: string;
   medico: string | null;
@@ -690,19 +762,11 @@ export function lineaResuelto(d: DatosEmbudoIngreso): {
     hour12: false,
     timeZone: "America/Merida",
   });
-  const fuente: Record<FuenteMedico, string> = {
-    rol: "por rol",
-    propio: "quien lo ingresa",
-    reingreso: "su médico anterior",
-    manual: "asignado a mano",
-    cirujano: "lo operó",
-    suplencia: `operó ${d.cirujano?.nombre ?? "otro médico"} en suplencia`,
-  };
   return {
     via: ETIQUETA_VIA[d.via],
     hora,
-    medico: d.medico?.nombre ?? null,
-    fuente: d.medico ? fuente[d.medico.fuente] : "",
+    medico: medico?.nombre ?? null,
+    fuente: medico ? textoFuente(medico.fuente, d.cirujano?.nombre) : "",
   };
 }
 
@@ -713,7 +777,14 @@ export type AccionDespues =
   | { tipo: "estado"; estado: "listo_para_alta" | "prealta" | "en_evolucion"; motivo: string }
   | { tipo: "pendiente"; pendiente: TipoPendiente; descripcion?: string }
   | { tipo: "hb_posquirurgica"; valor: number }
-  | { tipo: "valoracion"; valoracion: "vpo" | "vpa"; resultado: ResultadoValoracion }
+  | {
+      tipo: "valoracion";
+      valoracion: "vpo" | "vpa";
+      resultado: ResultadoValoracion;
+      nota: string | null;
+    }
+  /** Cambio del tratante hecho por el jefe en urgencias o de otro servicio (la base lo asigna sola). */
+  | { tipo: "reasignar"; medicoId: string }
   | { tipo: "labs_tomados" };
 
 export interface PlanIngreso {
@@ -811,6 +882,8 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     pedirHbPosquirurgica:
       posqx && hbPosqxSugerida(d, cfg) && d.hbpq !== null && !conValor(d.hbpq) ? true : undefined,
     labsEspeciales: posqx && d.labEsp?.length ? d.labEsp : undefined,
+    grave: d.grave ? true : undefined,
+    graveMotivo: d.grave ? d.graveMotivo.trim() || undefined : undefined,
     labs: hayLabs ? labsCapturados : undefined,
     protocolo: protocolo.length ? protocolo : undefined,
   };
@@ -818,6 +891,8 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   // `undefined` y la base aplica app.protocolo_sugerido.
 
   const despues: AccionDespues[] = [];
+  if ((d.via === "urgencias" || d.via === "otro_servicio") && d.medico?.fuente === "manual")
+    despues.push({ tipo: "reasignar", medicoId: d.medico.id });
   if (posqx) {
     if (conValor(d.hbpq)) despues.push({ tipo: "hb_posquirurgica", valor: d.hbpq });
     if (d.labEsp === null)
@@ -867,8 +942,20 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     });
   if (proto && d.labsModo === "tomados") despues.push({ tipo: "labs_tomados" });
   if (proto && necesitaValoraciones(d, cfg)) {
-    if (d.vpo) despues.push({ tipo: "valoracion", valoracion: "vpo", resultado: d.vpo });
-    if (d.vpa) despues.push({ tipo: "valoracion", valoracion: "vpa", resultado: d.vpa });
+    if (d.vpo)
+      despues.push({
+        tipo: "valoracion",
+        valoracion: "vpo",
+        resultado: d.vpo,
+        nota: d.vpoNota?.trim() || null,
+      });
+    if (d.vpa)
+      despues.push({
+        tipo: "valoracion",
+        valoracion: "vpa",
+        resultado: d.vpa,
+        nota: d.vpaNota?.trim() || null,
+      });
   }
   if (otroServicio) {
     if (d.motivoOtro) despues.push({ tipo: "a_cargo", motivo: d.motivoOtro, servicio: d.servicio });
@@ -899,6 +986,8 @@ export interface DatosProtocolo {
   tele: boolean | null;
   vpo: ResultadoValoracion | "pedir" | null;
   vpa: ResultadoValoracion | "pedir" | null;
+  vpoNota: string | null;
+  vpaNota: string | null;
 }
 
 export const protocoloEnBlanco = (): DatosProtocolo => ({
@@ -908,6 +997,8 @@ export const protocoloEnBlanco = (): DatosProtocolo => ({
   tele: null,
   vpo: null,
   vpa: null,
+  vpoNota: null,
+  vpaNota: null,
 });
 
 export function pasosProtocolo(f: FaltaProtocolo, p: DatosProtocolo): string[] {
@@ -918,14 +1009,23 @@ export function pasosProtocolo(f: FaltaProtocolo, p: DatosProtocolo): string[] {
   }
   if (f.ecg) s.push("ecg");
   if (f.tele) s.push("tele");
-  if (f.vpo) s.push("vpo");
-  if (f.vpa) s.push("vpa");
+  if (f.vpo) {
+    s.push("vpo");
+    if (p.vpo && p.vpo !== "pedir") s.push("vpoNota");
+  }
+  if (f.vpa) {
+    s.push("vpa");
+    if (p.vpa && p.vpa !== "pedir") s.push("vpaNota");
+  }
   s.push("presumen");
   return s;
 }
 
 export function definicionProtocolo(f: FaltaProtocolo): DefinicionFlujo<DatosProtocolo> {
-  return { pasos: (p) => pasosProtocolo(f, p), dependencias: { pl: f.labs } };
+  return {
+    pasos: (p) => pasosProtocolo(f, p),
+    dependencias: { pl: f.labs, vpo: ["vpoNota"], vpa: ["vpaNota"] },
+  };
 }
 
 /**
@@ -949,4 +1049,25 @@ export function faltaDelProtocolo(fila: {
     vpo: abiertos.has("vpo"),
     vpa: abiertos.has("vpa"),
   };
+}
+
+// ── Comentario de la valoración (decisión del 29-nov, ronda nocturna) ──────────
+/** Sugerencias de un toque para la recomendación de un apto. */
+export const RECOMENDACIONES_VALORACION = [
+  "Corregir Hb antes de cirugía",
+  "Antihipertensivo previo",
+  "Manejo de líquidos",
+  "Control de glucosa",
+] as const;
+/** Sugerencias del porqué de un no apto. */
+export const MOTIVOS_NO_APTO = [
+  "TSH elevada: control tiroideo antes de cirugía",
+  "Glucosa descontrolada",
+  "Cardiopatía por estudiar",
+  "Hb baja",
+] as const;
+
+/** Pregunta del comentario según el resultado. */
+export function preguntaNota(resultado: ResultadoValoracion): string {
+  return resultado === "no_apto" ? "¿Por qué no fue apto?" : "¿Alguna recomendación?";
 }

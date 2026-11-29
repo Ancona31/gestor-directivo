@@ -318,14 +318,17 @@ begin
   assert p.del_jefe and p.creado_por = '00000000-0000-0000-0000-0000000076c1';
   h := app.hoy_en_el_piso();
   select x into g from jsonb_array_elements(h -> 'pendientes_por_tipo') x where x ->> 'grupo' = 'otros';
-  assert (g ->> 'conteo')::int = 2 and (g ->> 'nuevos')::int = 2 and (g ->> 'del_jefe')::int = 1, g::text;
-  assert (h #>> '{pendientes_resumen,del_jefe}')::int = 1 and (h #>> '{pendientes_resumen,nuevos}')::int >= 2;
-  assert (select bool_or((x ->> 'nuevo')::boolean and (x ->> 'del_jefe')::boolean)
-            from jsonb_array_elements(pg_temp.fila('temp') -> 'pendientes') x);
+  -- "Nuevo" es por persona (0090): para el jefe, su propia tarea no es nueva; la del residente sí.
+  assert (g ->> 'conteo')::int = 2 and (g ->> 'nuevos')::int = 1 and (g ->> 'del_jefe')::int = 1, g::text;
+  assert (h #>> '{pendientes_resumen,del_jefe}')::int = 1 and (h #>> '{pendientes_resumen,nuevos}')::int >= 1;
+  assert not (select bool_or((x ->> 'nuevo')::boolean)
+                from jsonb_array_elements(pg_temp.fila('temp') -> 'pendientes') x where x ->> 'tipo' = 'otro');
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000076d1');
 do $$
 begin
+  assert (select bool_or((x ->> 'nuevo')::boolean and (x ->> 'del_jefe')::boolean)
+            from jsonb_array_elements(pg_temp.fila('temp') -> 'pendientes') x), 'nueva y del jefe para el residente';
   assert app.fn_marcar_pendientes_vistos(pg_temp.k('temp')) = 1, 'el residente abre la ficha: visto';
   assert not (select bool_or((x ->> 'nuevo')::boolean) from jsonb_array_elements(pg_temp.fila('temp') -> 'pendientes') x
                where x ->> 'tipo' = 'otro');

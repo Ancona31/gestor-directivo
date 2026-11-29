@@ -1,0 +1,1054 @@
+/**
+ * Embudos de salida (maqueta aprobada docs/maquetas/embudos-salida.html, v2): qué se pregunta,
+ * en qué orden y qué operaciones del censo resultan. Puro (sin React ni red), con pruebas.
+ *
+ * Cada embudo es una lista de pasos que depende de lo contestado (`Respuestas`, texto por paso).
+ * Una opción "Otra…" vale `OTRA` y abre el paso `<id>_txt` para escribirla; "Después" vale
+ * `DESPUES` y deja un pendiente. Las reglas clínicas (ambulancia sugerida, Hb posquirúrgica,
+ * motivo obligatorio en evolución…) son las del dominio y de la base; aquí no se reescriben.
+ */
+import type { ColorSistema, NombreIcono } from "@/componentes/ui";
+import {
+  ETIQUETA_DECISION,
+  ETIQUETA_EGRESO,
+  ETIQUETA_LADO,
+  ETIQUETA_MEDIO_EGRESO,
+  ETIQUETA_VALOR_ACTUALIZACION,
+  ETIQUETA_VIA,
+  MOTIVOS_GRAVE,
+  textoLaboratorio,
+  textoPendiente,
+  type DecisionPendiente,
+  type EstadoEstancia,
+  type FilaCenso,
+  type MedioEgreso,
+  type SalidaOperado,
+  type SeccionEntrega,
+  type TipoEgreso,
+  type TipoPendiente,
+  type ValorActualizacion,
+} from "@/lib/dominio/censo";
+
+export const OTRA = "__otra";
+export const DESPUES = "__despues";
+export const RESUMEN = "resumen";
+
+export type Respuestas = Readonly<Record<string, string | undefined>>;
+
+export interface OpcionPaso {
+  valor: string;
+  titulo: string;
+  descripcion?: string;
+  icono?: NombreIcono;
+  color?: ColorSistema;
+  sugerida?: boolean;
+  /** Guarda en ese toque, sin resumen (p. ej. "No hay ambulancia" → alta demorada). */
+  inmediata?: boolean;
+}
+
+export interface PasoSalida {
+  id: string;
+  seccion?: string;
+  pregunta: string;
+  ayuda?: string;
+  opciones?: readonly OpcionPaso[];
+  /** Opciones cortas (horas, camas) en cuadrícula de 4. */
+  rejilla?: boolean;
+  entrada?: {
+    tipo: "texto" | "hora" | "fecha";
+    etiqueta: string;
+    placeholder?: string;
+    mayusculas?: boolean;
+    /** Se puede seguir vacío (nota opcional). */
+    opcional?: boolean;
+  };
+  /** Botón "Después": vale DESPUES y queda como pendiente. */
+  despues?: string;
+  /** Etiqueta del renglón en el resumen. */
+  resumen: string;
+  formato?: (v: string, a: Respuestas) => string;
+  /** Paso del que depende (al corregir desde el resumen, se vuelve a pasar por este). */
+  depende?: string;
+  /** Enlace discreto al pie (p. ej. "No es alta: cambiar tipo de egreso"). */
+  enlacePie?: { texto: string; paso: string };
+}
+
+/** Respuesta efectiva: la escrita si se eligió "Otra…". */
+export function valor(a: Respuestas, k: string): string | undefined {
+  const v = a[k];
+  if (v === OTRA) return a[`${k}_txt`]?.trim() || undefined;
+  return v;
+}
+
+/** Texto de una respuesta para el resumen. */
+export function textoRespuesta(p: PasoSalida, a: Respuestas): string {
+  const v = a[p.id];
+  if (v === undefined) return "—";
+  if (v === DESPUES) return "Después · queda pendiente";
+  if (v === OTRA) return a[`${p.id}_txt`]?.trim() || "—";
+  if (p.formato) return p.formato(v, a);
+  return p.opciones?.find((o) => o.valor === v)?.titulo ?? v;
+}
+
+/** Dependencias para el motor (cerradura transitiva de `depende`). */
+export function dependenciasDe(pasos: readonly PasoSalida[]): Record<string, string[]> {
+  const deps: Record<string, string[]> = {};
+  const padre = new Map(pasos.map((p) => [p.id, p.depende]));
+  for (const p of pasos) {
+    let d = p.depende;
+    const vistos = new Set<string>();
+    while (d && !vistos.has(d)) {
+      vistos.add(d);
+      (deps[d] ??= []).push(p.id);
+      d = padre.get(d);
+    }
+  }
+  return deps;
+}
+
+/** ¿Está contestado lo que el resumen necesita? (entradas de texto vacías no cuentan). */
+export function faltaContestar(pasos: readonly PasoSalida[], a: Respuestas): PasoSalida | null {
+  for (const p of pasos) {
+    const v = a[p.id];
+    if (p.entrada?.opcional) continue;
+    if (v === undefined || (p.entrada && v !== DESPUES && !v.trim())) return p;
+  }
+  return null;
+}
+
+const otraOpcion = (titulo = "Otra"): OpcionPaso => ({
+  valor: OTRA,
+  titulo,
+  icono: "lapiz",
+  color: "gris",
+});
+
+function pasoTexto(
+  id: string,
+  pregunta: string,
+  etiqueta: string,
+  resumen: string,
+  placeholder?: string,
+): PasoSalida {
+  return {
+    id: `${id}_txt`,
+    pregunta,
+    entrada: { tipo: "texto", etiqueta, placeholder },
+    resumen,
+    depende: id,
+  };
+}
+
+// ── Pasos reutilizables (grave, otro servicio, tercer nivel) ──────────────────
+export function pasosGrave(a: Respuestas, pre = "", depende?: string): PasoSalida[] {
+  const id = `${pre}gm`;
+  const pasos: PasoSalida[] = [
+    {
+      id,
+      pregunta: "¿Por qué está grave?",
+      ayuda: "Sale arriba en Hoy en el piso y siempre en la entrega de guardia.",
+      resumen: "Grave por",
+      depende,
+      opciones: [
+        ...MOTIVOS_GRAVE.map((m) => ({
+          valor: m,
+          titulo: m,
+          icono: "atencion" as const,
+          color: "rojo" as const,
+        })),
+        otraOpcion("Otro motivo"),
+      ],
+    },
+  ];
+  if (a[id] === OTRA)
+    pasos.push(pasoTexto(id, "Escribe el motivo", "Motivo", "Grave por", "Motivo breve"));
+  return pasos;
+}
+
+export const SERVICIOS_INTERCONSULTA = [
+  "Medicina Interna",
+  "Terapia intensiva",
+  "Cardiología",
+  "Cirugía general",
+] as const;
+export const MOTIVOS_OTRO_SERVICIO = [
+  "Infarto",
+  "Tromboembolia pulmonar",
+  "Desaturación",
+  "Insuficiencia cardiaca descompensada",
+  "Sepsis",
+] as const;
+
+export function pasosOtroServicio(a: Respuestas, pre = "", depende?: string): PasoSalida[] {
+  const os = `${pre}os`;
+  const om = `${pre}om`;
+  const ou = `${pre}ou`;
+  const pasos: PasoSalida[] = [
+    {
+      id: os,
+      pregunta: "¿Qué servicio lo lleva?",
+      resumen: "A cargo de",
+      depende,
+      opciones: [
+        ...SERVICIOS_INTERCONSULTA.map((s, i) => ({
+          valor: s,
+          titulo: s,
+          icono: (["estetoscopio", "actividad", "corazon", "tijeras"] as const)[i],
+          color: "morado" as const,
+        })),
+        otraOpcion("Otro servicio"),
+      ],
+    },
+  ];
+  if (a[os] === OTRA)
+    pasos.push(pasoTexto(os, "¿Qué servicio?", "Servicio", "A cargo de", "Nombre del servicio"));
+  pasos.push({
+    id: om,
+    pregunta: "¿Por qué está a su cargo?",
+    ayuda: "Obligatorio. Desde hoy pedirá la actualización diaria.",
+    resumen: "Motivo",
+    depende,
+    opciones: [
+      ...MOTIVOS_OTRO_SERVICIO.map((m) => ({ valor: m, titulo: m })),
+      otraOpcion("Otro motivo"),
+    ],
+  });
+  if (a[om] === OTRA)
+    pasos.push(pasoTexto(om, "Escribe el motivo", "Motivo", "Motivo", "Motivo breve"));
+  pasos.push({
+    id: ou,
+    pregunta: "¿Dónde está?",
+    resumen: "Ubicación",
+    depende,
+    opciones: [
+      {
+        valor: "su_cama",
+        titulo: "Sigue en su cama",
+        icono: "cama",
+        color: "azul",
+        sugerida: true,
+      },
+      { valor: OTRA, titulo: "En cama de otro servicio", icono: "edificio", color: "morado" },
+      {
+        valor: "fuera",
+        titulo: "Fuera de la unidad",
+        descripcion: "Por ejemplo, en otra unidad para un estudio",
+        icono: "ambulancia",
+        color: "naranja",
+      },
+    ],
+  });
+  if (a[ou] === OTRA)
+    pasos.push({
+      id: `${ou}_txt`,
+      pregunta: "¿Qué cama de otro servicio?",
+      entrada: { tipo: "texto", etiqueta: "Cama", placeholder: "p. ej. MI-214", mayusculas: true },
+      resumen: "Ubicación",
+      depende: ou,
+      formato: (v) => `Cama ${v}`,
+    });
+  return pasos;
+}
+
+/** Fechas de un toque para el envío a tercer nivel: hoy y los tres días siguientes (Mérida). */
+export function fechasProximas(ahora: Date): { valor: string; titulo: string }[] {
+  const dia = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Merida" }); // AAAA-MM-DD
+  const bonita = (d: Date) =>
+    d.toLocaleDateString("es-MX", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      timeZone: "America/Merida",
+    });
+  return [0, 1, 2, 3].map((n) => {
+    const d = new Date(ahora.getTime() + n * 86_400_000);
+    const pre = n === 0 ? "Hoy · " : n === 1 ? "Mañana · " : "";
+    return { valor: dia(d), titulo: `${pre}${bonita(d)}` };
+  });
+}
+
+export const HORAS_TERCER_NIVEL = ["07:00", "08:00", "09:00", "10:00", "12:00"] as const;
+
+export function pasosTercerNivel(
+  a: Respuestas,
+  ahora: Date,
+  pre = "",
+  depende?: string,
+): PasoSalida[] {
+  const tf = `${pre}tf`;
+  const th = `${pre}th`;
+  const fechas = fechasProximas(ahora);
+  const pasos: PasoSalida[] = [
+    {
+      id: tf,
+      seccion: "Envío a tercer nivel",
+      pregunta: "¿Qué día lo reciben?",
+      resumen: "Fecha",
+      depende,
+      opciones: [
+        ...fechas.map((f) => ({ ...f, icono: "calendario" as const, color: "naranja" as const })),
+        otraOpcion("Otra fecha"),
+      ],
+      formato: (v) => fechas.find((f) => f.valor === v)?.titulo ?? v,
+    },
+  ];
+  if (a[tf] === OTRA)
+    pasos.push({
+      id: `${tf}_txt`,
+      pregunta: "¿Qué fecha?",
+      entrada: { tipo: "fecha", etiqueta: "Fecha" },
+      resumen: "Fecha",
+      depende: tf,
+    });
+  pasos.push({
+    id: th,
+    pregunta: "¿A qué hora?",
+    resumen: "Hora",
+    rejilla: true,
+    depende,
+    opciones: [
+      ...HORAS_TERCER_NIVEL.map((h) => ({ valor: h, titulo: h })),
+      { valor: OTRA, titulo: "Otra" },
+    ],
+  });
+  if (a[th] === OTRA)
+    pasos.push({
+      id: `${th}_txt`,
+      pregunta: "¿A qué hora?",
+      entrada: { tipo: "hora", etiqueta: "Hora" },
+      resumen: "Hora",
+      depende: th,
+    });
+  pasos.push({
+    id: `${pre}tfo`,
+    pregunta: "¿Folio del envío?",
+    ayuda: "Si aún no lo tienes, toca Después y queda como pendiente.",
+    entrada: {
+      tipo: "texto",
+      etiqueta: "Folio",
+      placeholder: "p. ej. 3N-2026-0512",
+      mayusculas: true,
+    },
+    despues: "Después",
+    resumen: "Folio",
+    depende,
+  });
+  return pasos;
+}
+
+/** "2026-11-30" + "08:00" → instante ISO en hora de Mérida (UTC−6, sin horario de verano). */
+export function instanteMerida(fecha: string, hora: string): string {
+  return new Date(`${fecha}T${hora}:00-06:00`).toISOString();
+}
+
+// ── Salida del operado ─────────────────────────────────────────────────────────
+export const COMPLICACIONES = [
+  "Infección de sitio quirúrgico",
+  "Sangrado",
+  "Trombosis",
+  "Lesión neurovascular",
+  "Falla de material",
+] as const;
+
+/** Motivos de un toque de "en evolución" en la salida (subconjunto de MOTIVOS_EN_EVOLUCION). */
+export const MOTIVOS_SALIDA_EVOLUCION = [
+  "Complicación posquirúrgica",
+  "Se agravó",
+  "A cargo de otro servicio",
+  "Espera de envío a tercer nivel",
+] as const;
+
+export interface ContextoSalida {
+  /** app.fn_salida_operado sugiere Hb (cirugía mayor o sangrado > 100 ml, sin Hb posterior). */
+  sugerirHb: boolean;
+  sangradoMl: number | null;
+  cirugiaMayor: boolean;
+  /** "mañana 14:20" (24 h después de la salida de quirófano); la base fija el reloj. */
+  prealtaEstimada: string | null;
+  ahora: Date;
+}
+
+export function pasosSalida(a: Respuestas, c: ContextoSalida): PasoSalida[] {
+  const ev = a.salida === "en_evolucion";
+  const pasos: PasoSalida[] = [
+    {
+      id: "salida",
+      pregunta: "¿Cómo sale?",
+      resumen: "Salida",
+      opciones: [
+        {
+          valor: "alta",
+          titulo: "Alta",
+          descripcion: "Se va hoy · se quedó menos de 24 h",
+          icono: "puerta",
+          color: "verde",
+        },
+        {
+          valor: "prealta",
+          titulo: "Prealta",
+          descripcion: c.prealtaEstimada
+            ? `Se va ${c.prealtaEstimada}, 24 h después de la cirugía`
+            : "Se queda 24 h y se va seguro",
+          icono: "reloj",
+          color: "turquesa",
+        },
+        {
+          valor: "en_evolucion",
+          titulo: "En evolución",
+          descripcion: "Todavía no se sabe cuándo se va",
+          icono: "actividad",
+          color: "naranja",
+        },
+      ],
+    },
+  ];
+  if (ev) {
+    pasos.push({
+      id: "motivo",
+      pregunta: "¿Por qué sigue en evolución?",
+      ayuda: "Obligatorio.",
+      resumen: "Motivo",
+      depende: "salida",
+      opciones: [
+        {
+          valor: "Complicación posquirúrgica",
+          titulo: "Complicación",
+          icono: "atencion",
+          color: "naranja",
+        },
+        { valor: "Se agravó", titulo: "Se agravó", icono: "actividad", color: "rojo" },
+        {
+          valor: "A cargo de otro servicio",
+          titulo: "A cargo de otro servicio",
+          icono: "edificio",
+          color: "morado",
+        },
+        {
+          valor: "Espera de envío a tercer nivel",
+          titulo: "Envío a tercer nivel",
+          icono: "ambulancia",
+          color: "naranja",
+        },
+      ],
+    });
+    if (a.motivo === "Complicación posquirúrgica") {
+      pasos.push({
+        id: "comp",
+        pregunta: "¿Qué complicación?",
+        resumen: "Complicación",
+        depende: "motivo",
+        despues: "Después",
+        opciones: [...COMPLICACIONES.map((s) => ({ valor: s, titulo: s })), otraOpcion()],
+      });
+      if (a.comp === OTRA) pasos.push(pasoTexto("comp", "¿Cuál?", "Complicación", "Complicación"));
+    }
+    if (a.motivo === "Se agravó") {
+      pasos.push({
+        id: "gq",
+        pregunta: "¿Lo marcamos como grave?",
+        resumen: "Grave",
+        depende: "motivo",
+        opciones: [
+          { valor: "si", titulo: "Sí, marcar grave", icono: "atencion", color: "rojo" },
+          { valor: "no", titulo: "No por ahora", icono: "cruz", color: "gris" },
+        ],
+      });
+      if (a.gq === "si") pasos.push(...pasosGrave(a, "s_", "gq"));
+    }
+    if (a.motivo === "A cargo de otro servicio")
+      pasos.push(...pasosOtroServicio(a, "s_", "motivo"));
+    if (a.motivo === "Espera de envío a tercer nivel")
+      pasos.push(...pasosTercerNivel(a, c.ahora, "s_", "motivo"));
+  }
+  if (c.sugerirHb)
+    pasos.push({
+      id: "hb",
+      pregunta: "¿Pedimos Hb posquirúrgica?",
+      ayuda:
+        c.sangradoMl !== null && c.sangradoMl > 100
+          ? `Sangró ${c.sangradoMl} ml, más de 100 ml.`
+          : "Cirugía mayor: laboratorio de control.",
+      resumen: "Hb posquirúrgica",
+      opciones: [
+        {
+          valor: "si",
+          titulo: "Sí, agregar pendiente",
+          icono: "gota",
+          color: "rojo",
+          sugerida: true,
+        },
+        { valor: "no", titulo: "No hace falta", icono: "cruz", color: "gris" },
+      ],
+      formato: (v) => (v === "si" ? "Se agrega a pendientes" : "No"),
+    });
+  return pasos;
+}
+
+/** Operaciones de la salida, en orden. La primera es siempre la salida (con su motivo). */
+export type OperacionSalida =
+  | { tipo: "salida"; salida: SalidaOperado; motivo?: string }
+  | { tipo: "pendiente"; pendiente: TipoPendiente }
+  | { tipo: "pendiente_libre"; texto: string }
+  | { tipo: "grave"; motivo: string }
+  | { tipo: "otro_servicio"; servicio: string; motivo: string; cama?: string; fuera?: boolean }
+  | { tipo: "tercer_nivel"; fecha: string; folio?: string };
+
+export function planOtroServicio(a: Respuestas, pre = ""): OperacionSalida {
+  const ou = a[`${pre}ou`];
+  return {
+    tipo: "otro_servicio",
+    servicio: valor(a, `${pre}os`) ?? "",
+    motivo: valor(a, `${pre}om`) ?? "",
+    cama: ou === OTRA ? (valor(a, `${pre}ou`) ?? "").toUpperCase() : undefined,
+    fuera: ou === "fuera" || undefined,
+  };
+}
+
+export function planTercerNivel(a: Respuestas, pre = ""): OperacionSalida[] {
+  const fecha = valor(a, `${pre}tf`) ?? "";
+  const hora = valor(a, `${pre}th`) ?? "08:00";
+  const folio = a[`${pre}tfo`];
+  const ops: OperacionSalida[] = [
+    {
+      tipo: "tercer_nivel",
+      fecha: instanteMerida(fecha, hora),
+      folio: folio && folio !== DESPUES ? folio.trim().toUpperCase() : undefined,
+    },
+  ];
+  if (!folio || folio === DESPUES)
+    ops.push({ tipo: "pendiente_libre", texto: "Capturar folio de tercer nivel" });
+  return ops;
+}
+
+export function planSalida(a: Respuestas, c: ContextoSalida): OperacionSalida[] {
+  const salida = a.salida as SalidaOperado;
+  const ops: OperacionSalida[] = [];
+  if (salida === "en_evolucion") {
+    const m = a.motivo ?? "";
+    const comp = a.comp && a.comp !== DESPUES ? valor(a, "comp") : undefined;
+    ops.push({ tipo: "salida", salida, motivo: comp ? `${m}: ${comp}` : m });
+    if (m === "Complicación posquirúrgica" && (!a.comp || a.comp === DESPUES))
+      ops.push({ tipo: "pendiente_libre", texto: "Registrar la complicación" });
+    if (m === "Se agravó" && a.gq === "si")
+      ops.push({ tipo: "grave", motivo: valor(a, "s_gm") ?? "" });
+    if (m === "A cargo de otro servicio") ops.push(planOtroServicio(a, "s_"));
+    if (m === "Espera de envío a tercer nivel") ops.push(...planTercerNivel(a, "s_"));
+  } else {
+    ops.push({ tipo: "salida", salida });
+  }
+  if (c.sugerirHb && a.hb === "si") ops.push({ tipo: "pendiente", pendiente: "hb_posquirurgica" });
+  return ops;
+}
+
+export function textoGuardarSalida(a: Respuestas): string {
+  return a.salida === "alta"
+    ? "Guardar · Alta"
+    : a.salida === "prealta"
+      ? "Guardar · Prealta"
+      : "Guardar · En evolución";
+}
+
+// ── Egreso ─────────────────────────────────────────────────────────────────────
+export interface PendienteParaEgreso {
+  id: string;
+  texto: string;
+}
+
+export interface ContextoEgreso {
+  estado: EstadoEstancia;
+  ambulanciaSugerida: boolean;
+  /** "Fractura de cadera" para la línea "Sugerido por su diagnóstico". */
+  diagnostico: string;
+  pendientes: readonly PendienteParaEgreso[];
+}
+
+/** Tipo de egreso precargado: el paciente ya está para irse (el tipo es Alta y no se pregunta). */
+export function egresoPrecargado(estado: EstadoEstancia): Respuestas {
+  return ["listo_para_alta", "alta_demorada", "prealta"].includes(estado) ? { tipo: "alta" } : {};
+}
+
+const minusculaInicial = (s: string) =>
+  /^[A-ZÁÉÍÓÚÑ]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1);
+
+export function pasosEgreso(
+  a: Respuestas,
+  c: ContextoEgreso,
+  precargado: Respuestas,
+): PasoSalida[] {
+  const def = a.tipo === "defuncion";
+  const pasos: PasoSalida[] = [
+    {
+      id: "tipo",
+      pregunta: "¿Cómo egresa?",
+      ayuda: "Sale del censo y cuenta como egreso.",
+      resumen: "Tipo de egreso",
+      opciones: [
+        {
+          valor: "alta",
+          titulo: "Alta",
+          descripcion: "Se va a su casa",
+          icono: "puerta",
+          color: "verde",
+        },
+        { valor: "defuncion", titulo: "Defunción", icono: "cruz", color: "gris" },
+        { valor: "traslado", titulo: "Traslado a otra unidad", icono: "edificio", color: "azul" },
+        {
+          valor: "alta_voluntaria",
+          titulo: "Alta voluntaria",
+          descripcion: "A petición del paciente o familiar",
+          icono: "lapiz",
+          color: "gris",
+        },
+      ],
+    },
+  ];
+  if (a.tipo && !def) {
+    pasos.push({
+      id: "medio",
+      pregunta: "¿Cómo se va?",
+      ayuda: c.ambulanciaSugerida
+        ? `Sugerido por su diagnóstico: ${minusculaInicial(c.diagnostico)}.`
+        : undefined,
+      resumen: "Medio de egreso",
+      depende: "tipo",
+      opciones: [
+        {
+          valor: "propios_medios",
+          titulo: "Por sus medios",
+          descripcion: "Auto particular",
+          icono: "persona",
+          color: "gris",
+          sugerida: !c.ambulanciaSugerida,
+        },
+        {
+          valor: "ambulancia",
+          titulo: "En ambulancia",
+          icono: "ambulancia",
+          color: "azul",
+          sugerida: c.ambulanciaSugerida,
+        },
+      ],
+      enlacePie:
+        precargado.tipo !== undefined && a.tipo === precargado.tipo
+          ? { texto: "No es alta: cambiar tipo de egreso", paso: "tipo" }
+          : undefined,
+    });
+    if (a.medio === "ambulancia")
+      pasos.push({
+        id: "amb",
+        pregunta: "¿Ya está la ambulancia?",
+        resumen: "Ambulancia",
+        depende: "medio",
+        opciones: [
+          {
+            valor: "disponible",
+            titulo: "Sí, ya está",
+            descripcion: "Se va ahora",
+            icono: "cheque",
+            color: "verde",
+          },
+          {
+            valor: "no_solicitada",
+            titulo: "No, hay que pedirla",
+            descripcion: "Alta demorada · queda «Solicitar ambulancia»",
+            icono: "reloj",
+            color: "gris",
+            inmediata: true,
+          },
+          {
+            valor: "solicitada",
+            titulo: "Ya se pidió, no hay ambulancia",
+            descripcion:
+              c.estado === "alta_demorada"
+                ? "Se queda en alta demorada · sin ambulancia"
+                : "Pasa a alta demorada · sin ambulancia",
+            icono: "pausa",
+            color: "naranja",
+            inmediata: true,
+          },
+        ],
+        formato: (v) => (v === "disponible" ? "Ya está" : v),
+      });
+  }
+  if (c.pendientes.length) {
+    pasos.push({
+      id: "pend",
+      pregunta:
+        c.pendientes.length === 1
+          ? "Tiene 1 pendiente abierto"
+          : `Tiene ${c.pendientes.length} pendientes abiertos`,
+      ayuda: "Antes de egresar, ¿qué pasa con ellos?",
+      resumen: "Pendientes abiertos",
+      opciones: [
+        { valor: "resueltos", titulo: "Ya se resolvieron", icono: "cheque", color: "verde" },
+        { valor: "no_aplican", titulo: "Ya no aplican", icono: "cruz", color: "gris" },
+        { valor: "uno_por_uno", titulo: "Revisar uno por uno", icono: "lista", color: "azul" },
+      ],
+      formato: (v) =>
+        ({
+          resueltos: "Resueltos",
+          no_aplican: "Ya no aplican",
+          uno_por_uno: "Revisados uno por uno",
+        })[v] ?? v,
+    });
+    if (a.pend === "uno_por_uno")
+      for (const p of c.pendientes)
+        pasos.push({
+          id: `pi_${p.id}`,
+          pregunta: p.texto,
+          ayuda: "Pendiente abierto",
+          resumen: p.texto,
+          depende: "pend",
+          opciones: (["hecho", "no_aplica", "consulta_externa"] as const).map((d) => ({
+            valor: d,
+            titulo: d === "hecho" ? "Ya se hizo" : ETIQUETA_DECISION[d],
+            icono: d === "hecho" ? "cheque" : d === "no_aplica" ? "cruz" : "calendario",
+            color: d === "hecho" ? "verde" : d === "no_aplica" ? "gris" : "azul",
+          })),
+        });
+  }
+  return pasos;
+}
+
+export interface PlanEgreso {
+  tipo: TipoEgreso;
+  medio?: MedioEgreso;
+  ambulancia?: "disponible" | "solicitada" | "no_solicitada";
+  pendientes?: "resueltos" | "no_aplican" | "uno_por_uno";
+  decisiones?: { pendienteId: string; decision: DecisionPendiente }[];
+}
+
+export function planEgreso(a: Respuestas, c: ContextoEgreso): PlanEgreso {
+  const tipo = a.tipo as TipoEgreso;
+  const def = tipo === "defuncion";
+  const pend = a.pend as PlanEgreso["pendientes"];
+  return {
+    tipo,
+    medio: def ? undefined : (a.medio as MedioEgreso | undefined),
+    ambulancia: !def && a.medio === "ambulancia" ? (a.amb as PlanEgreso["ambulancia"]) : undefined,
+    pendientes: c.pendientes.length ? pend : undefined,
+    decisiones:
+      pend === "uno_por_uno"
+        ? c.pendientes
+            .filter((p) => a[`pi_${p.id}`])
+            .map((p) => ({ pendienteId: p.id, decision: a[`pi_${p.id}`] as DecisionPendiente }))
+        : undefined,
+  };
+}
+
+/** Con ambulancia que aún no está, la base NO egresa: queda en alta demorada. */
+export const egresaDeVerdad = (p: PlanEgreso) =>
+  p.tipo === "defuncion" || p.medio !== "ambulancia" || p.ambulancia === "disponible";
+
+export function textoConfirmarEgreso(a: Respuestas): string {
+  if (a.tipo === "defuncion") return "Registrar defunción";
+  return `Egresar · ${a.tipo === "traslado" ? "Traslado" : (ETIQUETA_EGRESO[a.tipo as TipoEgreso] ?? "")}`;
+}
+
+export const textoMedio = (m: MedioEgreso) => ETIQUETA_MEDIO_EGRESO[m];
+
+// ── Alta demorada, actualizar hoy, grave, cama ─────────────────────────────────
+export const CAUSAS_ALTA_DEMORADA = [
+  { valor: "Sin ambulancia para traslado", titulo: "Sin ambulancia", icono: "ambulancia" },
+  { valor: "Papeleo", titulo: "Papeleo", icono: "documento" },
+  { valor: "Familiar no llega", titulo: "Familiar no llega", icono: "persona" },
+  { valor: "Espera de material", titulo: "Espera de material", icono: "capas" },
+] as const;
+
+export function pasosAltaDemorada(a: Respuestas): PasoSalida[] {
+  const pasos: PasoSalida[] = [
+    {
+      id: "causa",
+      pregunta: "¿Por qué sigue en piso?",
+      ayuda: "Ya puede irse; la causa no es médica. Cuenta días-cama perdidos.",
+      resumen: "Causa",
+      opciones: [
+        ...CAUSAS_ALTA_DEMORADA.map((c) => ({ ...c, color: "naranja" as const })),
+        otraOpcion("Otra causa"),
+      ],
+    },
+  ];
+  if (a.causa === OTRA)
+    pasos.push(pasoTexto("causa", "¿Cuál es la causa?", "Causa", "Causa", "Causa breve"));
+  return pasos;
+}
+
+export function pasosActualizar(
+  aCargoDeOtro: string | null,
+  motivoEstado: string | null,
+): PasoSalida[] {
+  const valores: ValorActualizacion[] = aCargoDeOtro
+    ? ["sigue_igual", "mejoro", "empeoro", "regresa_ortopedia"]
+    : ["sigue_igual", "mejoro", "empeoro", "puede_irse"];
+  const icono: Record<ValorActualizacion, NombreIcono> = {
+    sigue_igual: "pausa",
+    mejoro: "grafica",
+    empeoro: "actividad",
+    puede_irse: "sello",
+    regresa_ortopedia: "entrar",
+  };
+  const color: Record<ValorActualizacion, ColorSistema> = {
+    sigue_igual: "gris",
+    mejoro: "verde",
+    empeoro: "naranja",
+    puede_irse: "verde",
+    regresa_ortopedia: "azul",
+  };
+  return [
+    {
+      id: "u",
+      pregunta: aCargoDeOtro ? "¿En qué va hoy?" : "¿Cómo sigue hoy?",
+      ayuda: aCargoDeOtro ?? (motivoEstado ? `En evolución · ${motivoEstado}` : "En evolución"),
+      resumen: "Hoy",
+      opciones: valores.map((v) => ({
+        valor: v,
+        titulo: ETIQUETA_VALOR_ACTUALIZACION[v],
+        descripcion:
+          v === "puede_irse"
+            ? "Pasa a «listo para alta»"
+            : v === "regresa_ortopedia"
+              ? "Vuelve a cargo del servicio"
+              : undefined,
+        icono: icono[v],
+        color: color[v],
+        inmediata: true,
+      })),
+    },
+  ];
+}
+
+export function pasosCama(a: Respuestas, libres: readonly string[], ahora: string): PasoSalida[] {
+  const pasos: PasoSalida[] = [
+    {
+      id: "c",
+      pregunta: "¿A qué cama?",
+      ayuda: `Ahora: ${ahora}${libres.length ? " · camas libres del piso" : ""}`,
+      resumen: "Cama",
+      rejilla: true,
+      opciones: [
+        ...libres.map((c) => ({ valor: c, titulo: c, inmediata: true })),
+        { valor: OTRA, titulo: "Otra" },
+        { valor: "__espera", titulo: "En espera", inmediata: true },
+      ],
+    },
+  ];
+  if (a.c === OTRA)
+    pasos.push({
+      id: "c_txt",
+      pregunta: "¿Qué cama?",
+      ayuda: "Otra cama del piso o de otro servicio (p. ej. MI-214).",
+      entrada: {
+        tipo: "texto",
+        etiqueta: "Cama",
+        placeholder: "p. ej. 214 o MI-214",
+        mayusculas: true,
+      },
+      resumen: "Cama",
+      depende: "c",
+    });
+  return pasos;
+}
+
+/** La cama elegida (null = en espera). */
+export function camaElegida(a: Respuestas): string | null {
+  if (a.c === "__espera") return null;
+  return (valor(a, "c") ?? "").trim().toUpperCase() || null;
+}
+
+// ── Entrega de guardia: tarjeta de lectura ────────────────────────────────────
+type FilaEntrega = FilaCenso & {
+  laboratorios_guardia?: { nombre: string; valor: string; unidad: string | null }[];
+  cirugia_guardia?: {
+    procedimiento: string | null;
+    fue_la_planeada: boolean | null;
+    sangrado_ml: number | null;
+    paciente_estable: boolean | null;
+    cirujano: string | null;
+  };
+};
+
+export const PORTADA_ENTREGA: Record<
+  SeccionEntrega,
+  { titulo: string; para: string; vacio: string; icono: NombreIcono; color: ColorSistema }
+> = {
+  ingresos: {
+    titulo: "Ingresos de la guardia",
+    para: "Los que llegaron desde las 07:00: qué traen, qué se les hizo y qué les falta.",
+    vacio: "Nadie ingresó en esta guardia.",
+    icono: "entrar",
+    color: "azul",
+  },
+  posoperados: {
+    titulo: "Posoperados",
+    para: "Los operados ayer: qué cirugía, cómo salieron y su salida.",
+    vacio: "Nadie se operó ayer.",
+    icono: "tijeras",
+    color: "indigo",
+  },
+  altas: {
+    titulo: "Altas",
+    para: "Amanecieron en alta: ya pueden irse hoy.",
+    vacio: "Nadie amaneció en alta.",
+    icono: "puerta",
+    color: "verde",
+  },
+  prealtas: {
+    titulo: "Prealtas",
+    para: "Evolucionan bien y probablemente se van en menos de 24 h.",
+    vacio: "Sin prealtas.",
+    icono: "reloj",
+    color: "turquesa",
+  },
+  laboratorios: {
+    titulo: "Laboratorios de la guardia",
+    para: "Resultados capturados a mano en esta guardia; no entran al semáforo.",
+    vacio: "Sin laboratorios nuevos en la guardia.",
+    icono: "matraz",
+    color: "azul",
+  },
+  detenidos: {
+    titulo: "Egresos detenidos",
+    para: "Ya podrían irse pero siguen en piso por una causa no médica.",
+    vacio: "Nadie detenido.",
+    icono: "pausa",
+    color: "naranja",
+  },
+};
+
+const sexoTexto = (s: "M" | "F" | null) =>
+  s === "F" ? "Femenino" : s === "M" ? "Masculino" : "Paciente";
+const fmt1 = (v: number) => v.toFixed(1);
+
+function hora(iso: string): string {
+  return new Date(iso).toLocaleTimeString("es-MX", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "America/Merida",
+  });
+}
+
+function diagnosticoDe(f: FilaCenso): string {
+  const base = f.diagnostico.descripcion ?? f.diagnostico.texto ?? "diagnóstico sin capturar";
+  const lado = f.diagnostico.lado ? ` ${ETIQUETA_LADO[f.diagnostico.lado].toLowerCase()}` : "";
+  return `${base}${lado}`;
+}
+
+const PROTOCOLO: TipoPendiente[] = [
+  "labs_prequirurgicos",
+  "labs_tomados",
+  "tomar_tsh",
+  "ecg",
+  "rx_torax",
+  "vpo",
+  "vpa",
+];
+const FALTA_CORTO: Partial<Record<TipoPendiente, string>> = {
+  labs_prequirurgicos: "laboratorios prequirúrgicos",
+  labs_tomados: "resultado de laboratorios",
+  tomar_tsh: "TSH",
+  ecg: "ECG",
+  rx_torax: "tele de tórax",
+  vpo: "VPO",
+  vpa: "VPA",
+};
+
+function tieneTexto(f: FilaCenso): string {
+  const l = f.labs;
+  const t: string[] = [];
+  if (l.hb) t.push(`Hb ${fmt1(l.hb.valor)}`);
+  if (l.tp) t.push(`TP ${fmt1(l.tp.valor)} s`);
+  if (l.plaquetas) t.push(`plaquetas ${Math.round(l.plaquetas.valor / 1000)} mil`);
+  if (l.glucosa) t.push(`glucosa ${Math.round(l.glucosa.valor)}`);
+  if (l.tsh) t.push(`TSH ${l.tsh.valor.toFixed(2)}`);
+  const e: string[] = [];
+  if (f.estudios_imagen.length)
+    e.push(...f.estudios_imagen.map((x) => (x === "radiografia" ? "Rx" : x.toUpperCase())));
+  const res = { apto: "apta", condicionada: "apta con recomendación", no_apto: "no apta" } as const;
+  if (f.valoraciones.vpo) e.push(`VPO ${res[f.valoraciones.vpo.resultado]}`);
+  if (f.valoraciones.vpa) e.push(`VPA ${res[f.valoraciones.vpa.resultado]}`);
+  return [t.join(", "), e.join(", ")].filter(Boolean).join("; ");
+}
+
+/**
+ * Párrafos de la tarjeta de lectura (se leen en voz alta), según la sección. Generados de los
+ * datos del paciente; la primera línea es sexo y edad.
+ */
+export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string[] {
+  const p: string[] = [`${sexoTexto(f.paciente.sexo)} de ${f.paciente.edad} años.`];
+  const pend = f.pendientes;
+  const otros = pend
+    .filter((x) => !PROTOCOLO.includes(x.tipo))
+    .map((x) => minusculaInicial(textoPendiente(x)));
+  const dx = minusculaInicial(diagnosticoDe(f));
+  if (seccion === "ingresos") {
+    p.push(
+      `Ingresó por ${ETIQUETA_VIA[f.via_ingreso].toLowerCase()} a las ${hora(f.ingreso_en)} con ${dx}.`,
+    );
+    if (f.manejo_inicial) p.push(`${f.manejo_inicial.replace(/\.$/, "")}.`);
+    if (f.tratamiento_requerido) p.push(`${f.tratamiento_requerido.replace(/\.$/, "")}.`);
+    const ti = tieneTexto(f);
+    if (ti) p.push(`Tiene: ${ti}.`);
+    const falta = pend
+      .filter((x) => PROTOCOLO.includes(x.tipo))
+      .map((x) => FALTA_CORTO[x.tipo] ?? textoPendiente(x));
+    if (falta.length) p.push(`Le falta: ${falta.join(", ")}.`);
+    else if (f.requiere_protocolo === false) p.push("No requiere protocolo prequirúrgico.");
+    if (otros.length) p.push(`Pendiente: ${otros.join(", ")}.`);
+  } else if (seccion === "posoperados") {
+    const c = f.cirugia_guardia;
+    const proc = c?.procedimiento ?? f.cirugia?.procedimiento ?? "cirugía";
+    p.push(`Se operó ayer: ${minusculaInicial(proc)}${c?.cirujano ? ` (${c.cirujano})` : ""}.`);
+    const sangro = c?.sangrado_ml ?? f.cirugia?.sangrado_ml;
+    p.push(
+      `${c?.paciente_estable === false ? "Salió inestable" : "Sin complicaciones"}${sangro !== null && sangro !== undefined ? `; sangró ${sangro} ml` : ""}.`,
+    );
+    const s = f.cirugia?.salida;
+    p.push(
+      s
+        ? `Salida: ${s.salida === "en_evolucion" ? "en evolución" : s.salida}${s.motivo ? ` (${minusculaInicial(s.motivo)})` : ""}.`
+        : "Falta marcar su salida.",
+    );
+    if (pend.length)
+      p.push(`Pendiente: ${pend.map((x) => minusculaInicial(textoPendiente(x))).join(", ")}.`);
+  } else if (seccion === "altas") {
+    p.push(`${diagnosticoDe(f)}.`);
+    p.push("Amaneció en alta: ya puede irse.");
+    p.push(
+      pend.length
+        ? `Pendiente: ${pend.map((x) => minusculaInicial(textoPendiente(x))).join(", ")}.`
+        : "Sin pendientes.",
+    );
+  } else if (seccion === "prealtas") {
+    p.push(`${diagnosticoDe(f)}.`);
+    p.push(
+      f.prealta_hasta
+        ? `Evoluciona bien; probablemente se va ${cuando(f.prealta_hasta)}.`
+        : "Evoluciona bien; probablemente se va en menos de 24 h.",
+    );
+    if (pend.length)
+      p.push(`Pendiente: ${pend.map((x) => minusculaInicial(textoPendiente(x))).join(", ")}.`);
+  } else if (seccion === "laboratorios") {
+    p.push(`${diagnosticoDe(f)}.`);
+    const labs = (f.laboratorios_guardia ?? []).map((l) => textoLaboratorio(l));
+    p.push(labs.length ? `Laboratorios: ${labs.join("; ")}.` : "Sin laboratorios nuevos.");
+  } else {
+    p.push(`${diagnosticoDe(f)}.`);
+    p.push(
+      `Ya puede irse; sigue en piso: ${minusculaInicial(f.estado_motivo ?? "causa no médica")}.`,
+    );
+    const d = f.horas_alta_demorada === null ? 0 : Math.floor(f.horas_alta_demorada / 24);
+    if (d > 0) p.push(`Lleva ${d} ${d === 1 ? "día-cama perdido" : "días-cama perdidos"}.`);
+  }
+  return p;
+}
+
+/** "hoy a las 14:20" · "mañana a las 08:00" · "el 2 dic a las 08:00" (Mérida). */
+export function cuando(iso: string, ahora = new Date()): string {
+  const dia = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Merida" });
+  const d = new Date(iso);
+  const h = hora(iso);
+  if (dia(d) === dia(ahora)) return `hoy a las ${h}`;
+  if (dia(d) === dia(new Date(ahora.getTime() + 86_400_000))) return `mañana a las ${h}`;
+  return `el ${d.toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "America/Merida" })} a las ${h}`;
+}

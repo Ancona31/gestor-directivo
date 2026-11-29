@@ -97,6 +97,36 @@ export function problemaLaboratorio(
   return null;
 }
 
+/** Mérida no cambia de horario: UTC−6 todo el año. */
+const DESFASE_MERIDA = "-06:00";
+
+/** AAAA-MM-DD de un instante, en Mérida. */
+export function fechaMerida(instante: Date = new Date()): string {
+  return instante.toLocaleDateString("en-CA", { timeZone: "America/Merida" });
+}
+
+/** HH:MM de un instante, en Mérida. */
+export function horaMerida(instante: Date): string {
+  return instante.toLocaleTimeString("en-GB", {
+    timeZone: "America/Merida",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+/**
+ * Instante de toma de un laboratorio personalizado (lote 4): la fecha es obligatoria y la hora
+ * opcional. Con hora, se guarda esa hora real (de Mérida). Sin hora: hoy = ahora; otro día =
+ * 08:00 de ese día, como antes.
+ */
+export function instanteDeToma(fecha: string, hora: string | null | undefined, ahora: Date = new Date()): Date {
+  const h = hora?.trim();
+  if (h && /^\d{2}:\d{2}$/.test(h)) return new Date(`${fecha}T${h}:00${DESFASE_MERIDA}`);
+  if (fecha === fechaMerida(ahora)) return ahora;
+  return new Date(`${fecha}T08:00:00${DESFASE_MERIDA}`);
+}
+
 /** Texto de una línea para el censo: "NT-proBNP 1450 pg/mL". */
 export function textoLaboratorio(l: Pick<LabPersonalizado, "nombre" | "valor" | "unidad">): string {
   return [l.nombre, l.valor, l.unidad].filter(Boolean).join(" ");

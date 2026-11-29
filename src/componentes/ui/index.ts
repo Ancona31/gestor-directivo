@@ -97,8 +97,11 @@ export {
   GrupoResumen,
   OpcionEmbudo,
   PendientesResumen,
+  ListaPortada,
   SegmentosCampo,
+  SugerenciasTexto,
   TarjetaEleccion,
+  TarjetaLectura,
   TarjetaNota,
   TecladoNumerico,
   aplicarTecla,
@@ -132,6 +135,10 @@ export {
 } from "./embudo-flujo";
 export {
   DOCE_HORAS,
+  VIDA_REANUDAR,
+  anotarReanudar,
+  olvidarReanudar,
+  tomarReanudar,
   guardarBorrador,
   leerBorradores,
   quitarBorrador,
