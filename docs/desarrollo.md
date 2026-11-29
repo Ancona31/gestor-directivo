@@ -86,6 +86,7 @@ npm run supabase:parar
 ```bash
 npm run bd:semilla          # Postgres local (BD_LOCAL=<base>, ya migrada con bd:reiniciar o bd:todo)
 npm run supabase:semilla    # el Supabase local (127.0.0.1:54322)
+ENLACES=1 npm run supabase:semilla   # además imprime un enlace personal por persona (los regenera)
 ```
 
 `supabase/seed/semilla.sql` (F0-16) deja un servicio de ortopedia de prueba con 24 camas

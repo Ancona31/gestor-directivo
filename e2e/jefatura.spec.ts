@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import type { Database } from "../src/tipos/bd";
 import {
-  crearEnlace,
+  crearEnlacePersona,
   haySupabase,
   ipDePrueba,
   motivoSinSupabase,
@@ -81,14 +81,13 @@ test("el jefe entra con su cuenta, ve su inicio y sale", async ({ page }) => {
 
 test("un dispositivo con el enlace del personal no entra a la jefatura", async ({ page }) => {
   const j = await sembrarJefatura();
-  await page.goto(`/e/${await crearEnlace(j.servicioId)}`);
-  await page.getByText(j.jefe, { exact: true }).click(); // aunque elija el nombre del jefe
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
   await expect(page).toHaveURL(/\/hoy$/);
   await page.goto("/jefatura/plantilla");
   await expect(page).toHaveURL(/\/entrar/);
   // Y conserva su sesión de dispositivo.
   await page.goto("/inicio");
-  await expect(page.getByText(j.jefe).first()).toBeVisible(); // Hoy en el piso, con su nombre
+  await expect(page.getByText(j.residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 });
 
 test("alta de un médico de base en embudo: entra a la lista y al final del rol", async ({
@@ -196,34 +195,93 @@ test("turnos: se encienden y el jefe da uno fuera de cupo", async ({ page }) => 
   ).toBeVisible();
 });
 
-test("el enlace nuevo deja entrar al personal y su dispositivo aparece", async ({
+test("cada persona tiene su enlace: crear, copiar, regenerar y cerrar sin tocar a otros", async ({
   page,
   browser,
 }) => {
   const j = await sembrarJefatura();
   await entrar(page, j);
-  await page.goto("/jefatura/accesos");
-  await page.getByRole("button", { name: "Crear enlace nuevo…" }).click();
-  const enlace = (await page.locator("[data-enlace]").innerText()).trim();
-  expect(enlace).toMatch(/\/e\/[A-Za-z0-9_-]{43}$/);
-  await page.getByRole("button", { name: "Listo" }).click();
 
-  const otro = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() } });
-  const celular = await otro.newPage();
+  // Otra persona ya tiene su dispositivo dentro.
+  const ajeno = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() } });
+  const celularMedico = await ajeno.newPage();
+  await celularMedico.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
+  await expect(celularMedico.getByText(j.medicos[0]).first()).toBeVisible(); // Hoy en el piso, con su nombre
+
+  // El jefe crea el enlace del residente desde su ficha.
+  await page.goto("/jefatura/plantilla");
+  await page.locator("tr[data-clave]", { hasText: j.residente }).locator("td").nth(3).click();
+  const ficha = page.getByRole("complementary", { name: j.residente });
+  await ficha.getByRole("button", { name: "Crear enlace" }).click();
+  const tarjeta = page.getByRole("dialog", { name: `Enlace de ${j.residente}` });
+  await expect(tarjeta.locator("[data-enlace]")).toHaveText(/\/e\/[A-Za-z0-9_-]{43}$/);
+  const enlace = (await tarjeta.locator("[data-enlace]").innerText()).trim();
+  await tarjeta.getByRole("button", { name: "Listo" }).click();
+
+  // Al abrirlo entra directo con su nombre, sin elegirlo.
+  const propio = await browser.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const celular = await propio.newPage();
   await celular.goto(new URL(enlace).pathname);
-  await expect(celular).toHaveURL(/\/elige-nombre$/);
-  await celular.getByText(j.residente, { exact: true }).click();
   await expect(celular).toHaveURL(/\/hoy$/);
+  await expect(celular.getByText(j.residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
+  // Regenerar saca su dispositivo y no el del médico.
   await page.reload();
-  const fila = page.getByRole("listitem").filter({ hasText: j.residente });
-  await expect(fila).toBeVisible();
-  await fila.getByRole("button", { name: `Opciones de ${j.residente}` }).click();
-  await page.getByRole("menuitem", { name: "Cerrar este dispositivo" }).click();
-  await page.getByRole("button", { name: "Cerrar", exact: true }).click();
-  await expect(page.getByText(`Se cerró el dispositivo de ${j.residente}.`)).toBeVisible();
-
+  await page.locator("tr[data-clave]", { hasText: j.residente }).locator("td").nth(3).click();
+  await ficha.getByRole("button", { name: "Regenerar enlace…" }).click();
+  await page.getByRole("button", { name: "Regenerar", exact: true }).click();
+  await expect(tarjeta.locator("[data-enlace]")).toHaveText(/\/e\/[A-Za-z0-9_-]{43}$/);
+  const nuevo = (await tarjeta.locator("[data-enlace]").innerText()).trim();
+  expect(nuevo).not.toBe(enlace);
+  await tarjeta.getByRole("button", { name: "Listo" }).click();
   await celular.goto("/inicio");
   await expect(celular).toHaveURL(/\/sin-acceso$/);
-  await otro.close();
+  await celularMedico.goto("/inicio");
+  await expect(celularMedico.getByText(j.medicos[0]).first()).toBeVisible(); // Hoy en el piso, con su nombre
+
+  // La lista de dispositivos permite cerrar el del médico.
+  await page.goto("/jefatura/accesos");
+  const fila = page.getByRole("listitem").filter({ hasText: j.medicos[0] });
+  await fila.getByRole("button", { name: `Opciones de ${j.medicos[0]}` }).click();
+  await page.getByRole("menuitem", { name: "Cerrar este dispositivo" }).click();
+  await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(page.getByText(`Se cerró el dispositivo de ${j.medicos[0]}.`)).toBeVisible();
+  await celularMedico.goto("/inicio");
+  await expect(celularMedico).toHaveURL(/\/sin-acceso$/);
+  await propio.close();
+  await ajeno.close();
+});
+
+test("dar de baja a alguien cierra solo sus dispositivos", async ({ page, browser }) => {
+  const j = await sembrarJefatura();
+  await entrar(page, j);
+  const contexto = await browser.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const suyo = await contexto.newPage();
+  await suyo.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
+  const otroContexto = await browser.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const otro = await otroContexto.newPage();
+  await otro.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[1])}`);
+  await expect(otro.getByText(j.medicos[1]).first()).toBeVisible(); // Hoy en el piso, con su nombre
+
+  await page.goto("/jefatura/plantilla");
+  await page.locator("tr[data-clave]", { hasText: j.residente }).locator("td").nth(3).click();
+  await page
+    .getByRole("complementary", { name: j.residente })
+    .getByRole("button", { name: "Dar de baja…" })
+    .click();
+  await page.getByRole("button", { name: "Dar de baja", exact: true }).click();
+  await expect(page.getByText(`${j.residente} quedó inactivo.`).first()).toBeVisible();
+
+  await suyo.goto("/inicio");
+  await expect(suyo).toHaveURL(/\/sin-acceso$/);
+  await otro.goto("/inicio");
+  await expect(otro.getByText(j.medicos[1]).first()).toBeVisible(); // Hoy en el piso, con su nombre
+  await contexto.close();
+  await otroContexto.close();
 });

@@ -4,7 +4,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import type { Database } from "../src/tipos/bd";
 import { ETIQUETA_GRUPO, type HoyEnElPisoCrudo } from "../src/lib/dominio/censo";
 import {
-  crearEnlace,
+  crearEnlacePersona,
   dispositivoDe,
   haySupabase,
   ipDePrueba,
@@ -32,10 +32,9 @@ function bd() {
   );
 }
 
-/** Abre el enlace del servicio en el navegador y elige el nombre: queda en Hoy en el piso. */
+/** Abre el enlace personal (0050) en el navegador: aterriza en Hoy en el piso con su nombre. */
 async function entrarComo(page: Page, servicioId: string, nombre: string) {
-  await page.goto(`/e/${await crearEnlace(servicioId)}`);
-  await page.getByText(nombre, { exact: true }).click();
+  await page.goto(`/e/${await crearEnlacePersona(servicioId, nombre)}`);
   await expect(page).toHaveURL(/\/hoy$/);
 }
 
