@@ -554,7 +554,7 @@ reset role;
 create temp table total as
   select (select count(*) from public.pacientes where unidad_id = '00000000-0000-0000-0000-0000000000a1'
             and servicio_id = '00000000-0000-0000-0000-0000000000b1') as pacientes_a,
-         (select count(*) from public.estancias) as estancias_a;
+         (select count(*) from public.estancias where servicio_id = '00000000-0000-0000-0000-0000000000b1') as estancias_a;
 grant select on total to authenticated;
 set local role authenticated;
 

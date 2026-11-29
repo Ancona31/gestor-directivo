@@ -1,0 +1,121 @@
+-- Pruebas de la semilla de datos de prueba (F0-16, supabase/seed/semilla.sql): el escenario del
+-- censo completo, solo datos evidentemente ficticios, idempotencia (dos corridas = lo mismo, sin
+-- filas nuevas en la auditoría) y cadenas íntegras. Las guardas (sin marca, host remoto, base con
+-- pacientes reales) están en semilla_guardas.sh.
+begin;
+set constraints all immediate;  -- encadena la auditoría en cada sentencia para poder verificarla
+select set_config('gestor.semilla', 'local', true) as marca \gset
+
+\ir ../seed/semilla.sql
+
+create temp table conteo_1 as
+  select (select count(*) from auditoria.cambios) as auditoria,
+         (select count(*) from public.pacientes) as pacientes,
+         (select count(*) from public.estancias) as estancias,
+         (select count(*) from public.estancia_estados) as estados,
+         (select count(*) from public.cirugias) as cirugias,
+         (select count(*) from public.personal) as personal,
+         (select sum(version) from public.estancias) as versiones,
+         (select ultimo_orden from public.rol_tratante) as rol;
+
+do $$
+declare
+  s constant uuid := '5e3d0000-0000-4000-8000-000000000101';
+  n bigint;
+begin
+  -- Plantilla
+  assert (select count(*) from public.personal where servicio_id = s and tipo = 'jefe' and auth_user_id is not null) = 1;
+  assert (select count(*) from public.personal where servicio_id = s and tipo = 'medico_base' and orden_rol is not null) = 6;
+  assert (select count(*) from public.personal where servicio_id = s and tipo = 'residente') = 8;
+  assert (select camas_censables from public.configuracion_servicio where servicio_id = s) = 24;
+  assert (select count(*) from public.cat_procedimientos where servicio_id = s) > 20, 'catálogos sembrados';
+
+  -- Todos los estados del censo, 24 internados y 2 egresos recientes
+  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null) = 24;
+  assert (select count(distinct estado) from public.estancias where servicio_id = s and egreso_en is null)
+       = cardinality(enum_range(null::public.estado_estancia)), 'cada estado tiene al menos un paciente';
+  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is not null) = 2;
+  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null
+            and estado = 'alta_demorada' and length(estado_motivo) > 0) = 2;
+  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null
+            and estado = 'prealta' and prealta_hasta > now()) = 2, 'prealtas con su reloj corriendo';
+
+  -- Banderas del censo
+  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null and grave) = 2;
+  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null
+            and via_ingreso = 'otro_servicio' and via_ingreso_detalle is not null) = 1, 'en cama de otro servicio';
+  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null
+            and cama is null and via_ingreso <> 'otro_servicio') = 2, 'en espera de cama';
+  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null
+            and envio_tercer_nivel and envio_tercer_nivel_folio is not null) = 1;
+  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null and anticoagulante) = 3;
+  assert (select count(*) from public.estancias e join public.pacientes p on p.id = e.paciente_id
+           where e.servicio_id = s and e.egreso_en is null and cardinality(p.alergias) > 0) = 4;
+  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null
+            and hb_ultima < 10) = 5, 'hemoglobina fuera de rango';
+  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null
+            and via_ingreso = 'consulta_externa'
+            and medico_tratante_id = '5e3d0000-0000-4000-8000-000000000212') = 1, 'consulta externa con su médico';
+  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null
+            and app.dias_estancia(estancias) > 7) >= 3, 'estancias prolongadas';
+  assert (select o.estancias_activas = 23 and o.en_cama_ajena = 1 and o.camas_censables = 24
+            from app.ocupacion_servicio(s) o), 'ocupación';
+
+  -- Reingreso detectado por la base, con su médico anterior
+  assert (select count(*) from public.estancias e join public.estancias previa on previa.id = e.reingreso_de_id
+           where e.servicio_id = s and e.egreso_en is null and e.reingreso_dias = 12
+             and e.medico_tratante_id = previa.medico_tratante_id) = 1, 'reingreso';
+
+  -- Rol: todos los internados con médico de base activo; la de vacaciones no recibe a nadie
+  assert not exists (select from public.estancias where servicio_id = s and medico_tratante_id is null);
+  assert not exists (select from public.estancias
+                      where servicio_id = s and medico_tratante_id = '5e3d0000-0000-4000-8000-000000000216');
+
+  -- Cirugías: operados de ayer con cirugía cerrada, en cola, programadas y una suspendida
+  assert (select count(*) from public.cirugias where servicio_id = s) = 18;
+  assert (select count(*) from public.cirugias
+           where servicio_id = s and estado = 'realizada' and cerrada_en is not null
+             and app.fecha_bitacora(salida_quirofano) >= app.fecha_bitacora(now()) - 1) >= 3,
+    'operados de la bitácora previa o de la actual';
+  assert (select count(*) from public.cirugias where servicio_id = s and estado = 'programada') = 3;
+  assert (select count(*) from public.cirugias where servicio_id = s and estado = 'en_cola') = 4;
+  assert (select count(*) from public.cirugias where servicio_id = s and estado = 'suspendida' and veces_suspendida = 1) = 1;
+
+  -- Solo datos evidentemente ficticios
+  assert not exists (select from public.pacientes where unidad_id = '5e3d0000-0000-4000-8000-000000000001'
+                      and (nombre_completo !~ '^Paciente Prueba [0-9]{2}$' or nss !~ '^99000000[0-9]{2}$'
+                           or not app.agregado_valido(agregado)));
+  assert not exists (select from public.personal where servicio_id = s and nombre_completo !~ 'Prueba');
+  assert (select email from auth.users where id = '5e3d0000-0000-4000-8000-00000000a001') like '%@ejemplo.invalid';
+
+  -- Auditoría: lo clínico a nombre del jefe de prueba, con la marca de la semilla
+  select count(*) into n from auditoria.cambios
+   where servicio_id = s and tabla = 'public.estancias' and operacion = 'I'
+     and ambito = 'jefe' and personal_declarado_id = '5e3d0000-0000-4000-8000-000000000201'
+     and navegador like 'Semilla de datos de prueba%' and contexto_origen = 'servidor';
+  assert n = 26, 'ingresos auditados a nombre del jefe: ' || n;
+  assert not exists (select from auditoria.cambios where servicio_id = s and ambito <> 'jefe'
+                       and tabla in ('public.estancias', 'public.pacientes', 'public.cirugias'));
+  -- Lo que fija la semilla no se queda en la sesión
+  assert coalesce(current_setting('request.jwt.claim.sub', true), '') = '';
+  assert coalesce(current_setting('app.navegador', true), '') = '';
+end $$;
+
+-- Segunda corrida: nada nuevo
+\ir ../seed/semilla.sql
+
+do $$
+declare a conteo_1; b conteo_1;
+begin
+  select * into a from conteo_1;
+  select (select count(*) from auditoria.cambios), (select count(*) from public.pacientes),
+         (select count(*) from public.estancias), (select count(*) from public.estancia_estados),
+         (select count(*) from public.cirugias), (select count(*) from public.personal),
+         (select sum(version) from public.estancias), (select ultimo_orden from public.rol_tratante)
+    into b;
+  assert a = b, format('la segunda corrida cambió algo: %s → %s', a, b);
+  assert auditoria.verificar_cadena('5e3d0000-0000-4000-8000-000000000101') is null, 'cadena del servicio';
+  assert auditoria.verificar_cadena(null) is null, 'cadena global';
+end $$;
+
+rollback;
