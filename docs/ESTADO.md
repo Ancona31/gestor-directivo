@@ -60,6 +60,11 @@ Reportes de cada escritor en `docs/estado/reportes/`; cada uno trae su lista "Re
 3. PR `foundation` → `develop` con 0018–0043 (un solo despliegue). En el panel de Supabase: exponer el esquema `app`, subir el límite de sesiones anónimas, comprobar que Storage está activo.
 4. Estandarización del bloque quirúrgico y del administrativo antes de construirlos.
 
+## Pendientes del orquestador
+
+- Propuesta del módulo de autenticación del personal (enlace por persona, caducidad, dispositivos, qué pasa si se filtra un enlace, alta de la cuenta del jefe, recuperación, segundo factor) para decidir con Ángel en entrevista. Ver `docs/decisiones/2026-11-29-telegram.md`.
+- Propuesta a fondo del módulo de Telegram (personal, avisos, bot de pacientes) — al final, con la plataforma ya diseñada. No construir antes.
+
 ## Pendientes de Ángel
 
 - Probar el censo impreso en la impresora real (legibilidad a 5 pt y margen de 7 mm).
