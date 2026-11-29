@@ -524,10 +524,10 @@ function Contenido({
   );
 
   const pendientesPiso = (
-    <Seccion
-      titulo="Pendientes del piso"
-      aparte={["por tipo", resumenNuevos].filter(Boolean).join(" · ")}
-    >
+    <Seccion titulo="Pendientes del piso" aparte="por tipo">
+      {resumenNuevos ? (
+        <p className="-mt-1 px-1 text-subencabezado text-texto-secundario">{resumenNuevos}</p>
+      ) : null}
       <Lista aria-label="Pendientes del piso por tipo">
         {pendientes.map((g) => {
           const ig = ICONO_GRUPO[g.grupo];

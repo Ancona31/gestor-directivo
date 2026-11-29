@@ -16,6 +16,8 @@ import {
 // motivo, valoraciones con comentario, reasignar/retirar/restituir y catálogo de camas.
 test.skip(!haySupabase, motivoSinSupabase);
 test.use({ viewport: { width: 1440, height: 900 } });
+// Recorridos largos (varias sesiones y navegaciones): margen para el contenedor compartido.
+test.describe.configure({ timeout: 90_000 });
 
 test.beforeEach(async ({ context }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
@@ -98,7 +100,9 @@ test("el jefe asigna un pendiente libre desde la tabla; al equipo le llega nuevo
   await page.goto("/censo");
   await page.getByRole("button", { name: "Agregar pendiente a Paciente Prueba R2 Uno" }).click();
   const tarjeta = page.getByRole("dialog", { name: "Agregar pendiente" });
-  await tarjeta.getByRole("textbox", { name: "Pendiente" }).fill("Solicitar interconsulta a Hematología");
+  await tarjeta
+    .getByRole("textbox", { name: "Pendiente" })
+    .fill("Solicitar interconsulta a Hematología");
   await tarjeta.getByRole("button", { name: "Agregar", exact: true }).click();
   await expect(tarjeta).toBeHidden();
   const leer = async () =>
@@ -287,20 +291,28 @@ test("Servicio: camas pegando una lista, desactivar una, modo del tratante y car
   await expect
     .poll(async () => (await camas()).map((c) => c.identificador))
     .toEqual(["401", "402", "403"]);
-  await page.getByRole("switch", { name: "Cama 402 activa" }).click();
+  await page.getByRole("button", { name: "Cama 402", exact: true }).click();
+  const cama = page.getByRole("dialog", { name: "Cama 402" });
+  await cama.getByRole("switch", { name: "Activa" }).click();
   await expect
     .poll(async () => (await camas()).find((c) => c.identificador === "402")?.activa)
     .toBe(false);
+  await cama.getByRole("button", { name: "Cerrar", exact: true }).last().click();
+  await expect(cama).toBeHidden();
 
   // Por omisión: quien ingresa se lo queda. Cambiar a "por rol, al ingresar".
   const modo = (nombre: RegExp) => page.getByRole("button", { name: nombre });
   await expect(modo(/El médico de base que ingresa se queda al paciente/)).toHaveAttribute(
     "aria-pressed",
     "true",
+    { timeout: 15_000 },
   );
   await modo(/Por rol, al ingresar/).click();
+  await expect(page.getByText("Médico tratante: por rol, al ingresar.")).toBeVisible();
   await page.reload();
-  await expect(modo(/Por rol, al ingresar/)).toHaveAttribute("aria-pressed", "true");
+  await expect(modo(/Por rol, al ingresar/)).toHaveAttribute("aria-pressed", "true", {
+    timeout: 15_000,
+  });
 
   // Carga por médico: los tres médicos de la prueba.
   const carga = page.getByRole("region", { name: "Carga por médico" });

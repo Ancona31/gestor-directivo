@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Boton, Campo, FilaLista, Icono, Interruptor, Lista, Modal } from "@/componentes/ui";
+import { Boton, Campo, clases, FilaLista, Interruptor, Lista, Modal } from "@/componentes/ui";
 import type { CargaPorMedico, EstanciaInvalidada } from "@/lib/datos/censo";
 import type { Cama } from "@/lib/datos/censo/camas";
 import { ETIQUETA_TRATANTE_MODO, type ModoTratante } from "@/lib/dominio/censo";
@@ -81,54 +81,55 @@ export function CensoServicio({
     <div className="flex flex-col gap-8">
       {avisos}
 
-      <Lista
-        titulo={`Camas del piso · ${activas} ${activas === 1 ? "activa" : "activas"}`}
-        pie="Teclea el identificador tal como se usa en el piso (p. ej. 253 o 305-B); no se valida su lógica. Una cama desactivada deja de contar para la ocupación; nunca se borra."
-      >
-        {camas.map((c) => (
-          <FilaLista
-            key={c.id}
-            icono="cama"
-            colorIcono={c.activa ? "azul" : "gris"}
-            titulo={
-              <span className={c.activa ? undefined : "text-texto-secundario"}>
-                {c.identificador}
-              </span>
-            }
-            accesorio={
-              <span className="flex items-center gap-2">
-                <button
-                  type="button"
-                  aria-label={`Renombrar cama ${c.identificador}`}
-                  onClick={() => {
-                    setNuevoId(c.identificador);
-                    setEditando(c);
-                  }}
-                  className="boton-resorte relative inline-flex size-8 items-center justify-center rounded-full text-acento after:absolute after:-inset-1.5 after:content-[''] hover:bg-relleno"
-                >
-                  <Icono nombre="lapiz" tamano={16} />
-                </button>
-                <Interruptor
-                  etiquetaAccesible={`Cama ${c.identificador} activa`}
-                  checked={c.activa}
-                  disabled={ocupado}
-                  onChange={(e) => {
-                    const activa = e.target.checked;
-                    guardar(
-                      () => activarCamaAccion(c.id, activa),
-                      () => ({
-                        mensaje: `Cama ${c.identificador} ${activa ? "activada" : "desactivada"}.`,
-                        deshacer: () => activarCamaAccion(c.id, !activa),
-                      }),
-                    );
-                  }}
-                />
-              </span>
-            }
-          />
-        ))}
-        <FilaLista accion titulo="Agregar camas…" onClick={() => setAgregar(true)} />
-      </Lista>
+      <section className="flex flex-col" aria-labelledby="titulo-camas">
+        <h3 id="titulo-camas" className="px-4 pb-1.5 text-pie text-texto-secundario uppercase">
+          Camas del piso · {activas} {activas === 1 ? "activa" : "activas"}
+        </h3>
+        <div className="esquina-continua flex flex-col rounded-grupo bg-superficie">
+          {camas.length > 0 ? (
+            <ul role="list" className="flex list-none flex-wrap gap-2 p-3 pl-3">
+              {camas.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNuevoId(c.identificador);
+                      setEditando(c);
+                    }}
+                    aria-label={`Cama ${c.identificador}${c.activa ? "" : " (desactivada)"}`}
+                    className={clases(
+                      "boton-resorte inline-flex h-9 min-w-14 items-center justify-center rounded-[0.625rem] px-3 text-subencabezado font-semibold tabular-nums",
+                      c.activa
+                        ? "bg-relleno text-texto"
+                        : "bg-transparent text-texto-secundario line-through ring-1 ring-separador",
+                    )}
+                  >
+                    {c.identificador}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-4 py-3 text-subencabezado text-texto-secundario">
+              Sin catálogo: la ocupación usa el número de camas censables.
+            </p>
+          )}
+          <div className="border-t border-separador">
+            <button
+              type="button"
+              onClick={() => setAgregar(true)}
+              className="flex min-h-fila w-full items-center justify-center text-cuerpo text-acento"
+            >
+              Agregar camas…
+            </button>
+          </div>
+        </div>
+        <p className="px-4 pt-1.5 text-pie text-texto-secundario">
+          Teclea el identificador tal como se usa en el piso (p. ej. 253 o 305-B); no se valida su
+          lógica. Toca una cama para renombrarla o desactivarla: deja de contar para la ocupación,
+          nunca se borra.
+        </p>
+      </section>
 
       <Lista
         titulo="Cómo se asigna el médico tratante"
@@ -270,7 +271,7 @@ export function CensoServicio({
         abierto={editando !== null}
         alCerrar={() => setEditando(null)}
         titulo={`Cama ${editando?.identificador ?? ""}`}
-        descripcion="Cambia cómo se llama. Una cama ocupada no se renombra."
+        descripcion="Una cama ocupada no se renombra."
         tamano="chico"
         acciones={
           <>
@@ -282,17 +283,39 @@ export function CensoServicio({
               Guardar
             </Boton>
             <Boton variante="gris" onClick={() => setEditando(null)}>
-              Cancelar
+              Cerrar
             </Boton>
           </>
         }
       >
-        <Campo
-          etiqueta="Identificador"
-          value={nuevoId}
-          onChange={(e) => setNuevoId(e.target.value)}
-          autoFocus
-        />
+        <div className="flex flex-col gap-3 pb-1">
+          <Campo
+            etiqueta="Identificador"
+            value={nuevoId}
+            onChange={(e) => setNuevoId(e.target.value)}
+            autoFocus
+          />
+          {editando ? (
+            <Interruptor
+              etiqueta="Activa"
+              descripcion="Cuenta para la ocupación y se ofrece al asignar cama."
+              checked={editando.activa}
+              disabled={ocupado}
+              onChange={(e) => {
+                const cama = editando;
+                const activa = e.target.checked;
+                setEditando({ ...cama, activa });
+                guardar(
+                  () => activarCamaAccion(cama.id, activa),
+                  () => ({
+                    mensaje: `Cama ${cama.identificador} ${activa ? "activada" : "desactivada"}.`,
+                    deshacer: () => activarCamaAccion(cama.id, !activa),
+                  }),
+                );
+              }}
+            />
+          ) : null}
+        </div>
       </Modal>
     </div>
   );
