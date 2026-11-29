@@ -258,6 +258,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_deshacer_pendiente":
+{ Args: { "p_pendiente": string }; Returns: Json
+                           },
 "fn_egresar":
 { Args: { "p_estancia": string,"p_tipo": Database["public"]['Enums']["tipo_egreso"] }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {

@@ -288,6 +288,8 @@ begin
     ('app.fn_salida_operado(uuid, public.salida_operado, text, uuid)', '{authenticated}'),
     ('app.fn_cambiar_cama(uuid, text, boolean, integer)', '{authenticated}'),
     ('app.censo_del_dia()', '{authenticated}'),
+    -- Pantallas del censo (0070)
+    ('app.fn_deshacer_pendiente(uuid)', '{authenticated}'),
     -- Jefatura (0030–0031)
     ('app.fn_ordenar_rol(uuid[])', '{authenticated}'),
     ('app.rol_del_servicio(date)', '{authenticated}'),

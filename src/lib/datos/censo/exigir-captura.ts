@@ -1,0 +1,39 @@
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { destinoTrasCanje, RUTA_SIN_ACCESO } from "@/lib/acceso/canje";
+import { clienteServidor } from "@/lib/datos/servidor";
+import { sesionVigente } from "@/lib/datos/sesion";
+import { sesionDeCaptura, type SesionDeCaptura } from "./sesion";
+
+/**
+ * Guarda de las pantallas del piso (Hoy en el piso, Censo): dispositivo del personal con nombre
+ * elegido, o el jefe con su cuenta. No cambia el modelo de acceso: es `sesionDeCaptura` (la
+ * misma regla que `app.exigir_captura` en la base, que sigue siendo la barrera real). A
+ * diferencia de `exigirSesion`, NO manda al jefe a /jefatura.
+ *
+ *  - sin sesión (o revocada) → /sin-acceso;
+ *  - dispositivo de otro ámbito (quirófano, kiosko, pantalla) → a lo suyo;
+ *  - personal sin nombre elegido → /elige-nombre.
+ */
+export async function exigirCaptura(): Promise<{
+  cliente: Awaited<ReturnType<typeof clienteServidor>>;
+  captura: SesionDeCaptura;
+}> {
+  await connection();
+  const cliente = await clienteServidor();
+  const captura = await sesionDeCaptura(cliente).catch(() => null);
+  if (!captura) {
+    const sesion = await sesionVigente(cliente).catch(() => null);
+    if (sesion) redirect(destinoTrasCanje(sesion.ambito, sesion.personal_declarado_id));
+    redirect(RUTA_SIN_ACCESO);
+  }
+  if (captura.tipo === "dispositivo" && !captura.personalId) redirect("/elige-nombre");
+  return { cliente, captura };
+}
+
+/** Quién captura, para la acción del servidor; null si la sesión ya no sirve (vencida o revocada). */
+export async function capturaVigente() {
+  const cliente = await clienteServidor();
+  const captura = await sesionDeCaptura(cliente).catch(() => null);
+  return captura ? { cliente, captura } : null;
+}

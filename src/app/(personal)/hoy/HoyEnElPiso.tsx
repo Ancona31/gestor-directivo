@@ -1,0 +1,904 @@
+"use client";
+
+import { useMemo, useState, type ReactNode } from "react";
+import {
+  AlertaClinica,
+  Casilla,
+  clases,
+  EnlaceTransicion,
+  EstadoVacio,
+  FilaLista,
+  Icono,
+  IconoRecuadro,
+  Insignia,
+  Lista,
+  Modal,
+  Pantalla,
+  type ColorSistema,
+  type NombreIcono,
+} from "@/componentes/ui";
+import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
+import {
+  ETIQUETA_ESTADO,
+  ETIQUETA_GRUPO,
+  ETIQUETA_TAREA_PREPARACION,
+  ETIQUETA_VIA,
+  textoPendiente,
+  type GrupoPendiente,
+  type HoyEnElPisoCrudo,
+  type TareaPreparacion,
+} from "@/lib/dominio/censo";
+import { ProveedorPiso, usePiso } from "../_piso/contexto";
+import { AvisoSesionVencida } from "../_piso/Estados";
+import { textoDiagnostico } from "../_piso/Ficha";
+import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
+import {
+  AlertasEnLinea,
+  CajaCama,
+  CifraToque,
+  fechaCorta,
+  fechaLarga,
+  hora,
+  ICONO_GRUPO,
+  plural,
+} from "../_piso/piezas";
+
+type Grupo = GrupoPendiente | "sin_actualizar_hoy";
+
+/** Una fila de las listas que se abren al tocar una cifra o un tipo de pendiente. */
+interface FilaPaciente {
+  clave: string;
+  estanciaId: string | null;
+  nombre: string;
+  cama: string | null;
+  detalle: string;
+  /** Pendiente que se resuelve con ✓. */
+  pendiente?: { id: string; texto: string };
+  /** Enlace de acción a la derecha (Egresar, Actualizar). */
+  enlace?: { etiqueta: string; href: string };
+}
+
+interface DefLista {
+  titulo: string;
+  icono: NombreIcono;
+  color: ColorSistema;
+  filas: FilaPaciente[];
+  vacio: string;
+}
+
+/** Grupos que se muestran aunque estén en cero (atenuados al final), como la maqueta. */
+const GRUPOS_FIJOS: Grupo[] = [
+  "laboratorios",
+  "rayos_x",
+  "ecg",
+  "vpo",
+  "vpa",
+  "curaciones",
+  "sin_actualizar_hoy",
+  "tercer_nivel",
+  "hb_posquirurgica",
+];
+/** Pendientes que tienen su propia operación: no se resuelven con ✓ desde la lista. */
+const SIN_TOQUE: Grupo[] = ["otro_servicio", "tercer_nivel", "sin_actualizar_hoy"];
+
+const TAREAS: TareaPreparacion[] = [
+  "ayuno",
+  "indicaciones",
+  "suspender_anticoagulante",
+  "antibiotico",
+];
+
+export function HoyEnElPiso(props: {
+  hoy: HoyEnElPisoCrudo;
+  censo: CensoDelDia;
+  esJefe: boolean;
+  pacienteInicial: string | null;
+}) {
+  return (
+    <ProveedorPiso>
+      <Contenido {...props} />
+    </ProveedorPiso>
+  );
+}
+
+function Contenido({
+  hoy,
+  censo,
+  esJefe,
+  pacienteInicial,
+}: {
+  hoy: HoyEnElPisoCrudo;
+  censo: CensoDelDia;
+  esJefe: boolean;
+  pacienteInicial: string | null;
+}) {
+  const piso = usePiso();
+  const [lista, setLista] = useState<string | null>(null);
+  const [activa, setActiva] = useState<string | null>(pacienteInicial);
+  const porId = useMemo(
+    () => new Map(censo.pacientes.map((p) => [p.estancia_id, p])),
+    [censo.pacientes],
+  );
+  const elegido = activa ? (porId.get(activa) ?? null) : null;
+
+  const pendientes = useMemo(() => {
+    const conCifra = hoy.pendientes_por_tipo
+      .map((g) => ({
+        ...g,
+        grupo: g.grupo as Grupo,
+        pacientes: g.pacientes.filter((x) => !piso.oculto(x.pendiente_id)),
+      }))
+      .map((g) => ({ ...g, conteo: g.pacientes.length }))
+      .filter((g) => g.conteo > 0)
+      .sort((a, b) => b.conteo - a.conteo);
+    const ceros = GRUPOS_FIJOS.filter((g) => !conCifra.some((x) => x.grupo === g)).map((g) => ({
+      grupo: g,
+      conteo: 0,
+      pacientes: [],
+    }));
+    return [...conCifra, ...ceros];
+  }, [hoy.pendientes_por_tipo, piso]);
+
+  const ocupacion = hoy.ocupacion;
+  const enEspera = censo.pacientes.filter(
+    (p) => p.cama === null && p.via_ingreso !== "otro_servicio",
+  );
+  const enOtro = censo.pacientes.filter((p) => p.via_ingreso === "otro_servicio");
+  const sinAyuno = hoy.preparar_manana.filter(
+    (m) => !piso.tarea(m.cirugia_id, "ayuno", m.tareas.ayuno),
+  ).length;
+
+  function filaCenso(p: PacienteDelCenso, detalle: string): FilaPaciente {
+    return {
+      clave: p.estancia_id,
+      estanciaId: p.estancia_id,
+      nombre: p.paciente.nombre,
+      cama: p.cama,
+      detalle,
+    };
+  }
+  const diag = (id: string | null) => {
+    const p = id ? porId.get(id) : undefined;
+    return p ? textoDiagnostico(p) : "";
+  };
+
+  function definir(clave: string): DefLista | null {
+    const ing = hoy.ingresos.lista;
+    const ingreso = (i: (typeof ing)[number]): FilaPaciente => ({
+      clave: i.estancia_id,
+      estanciaId: i.egresado ? null : i.estancia_id,
+      nombre: i.nombre,
+      cama: i.cama,
+      detalle: [
+        hora(i.ingreso_en),
+        ETIQUETA_VIA[i.via_ingreso],
+        i.egresado ? "ya egresó" : diag(i.estancia_id),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    });
+    const cx = hoy.cirugias_hoy.lista;
+    const cirugia = (c: (typeof cx)[number]): FilaPaciente => ({
+      clave: c.cirugia_id,
+      estanciaId: c.estancia_id,
+      nombre: c.nombre,
+      cama: c.cama,
+      detalle: [
+        c.procedimiento ?? "Procedimiento sin capturar",
+        ESTADO_CX[c.estado] ?? c.estado,
+      ].join(" · "),
+    });
+    switch (clave) {
+      case "graves":
+        return {
+          titulo: "Pacientes graves",
+          icono: "atencion",
+          color: "rojo",
+          vacio: "No hay pacientes graves.",
+          filas: hoy.graves.map((g) => ({
+            clave: g.estancia_id,
+            estanciaId: g.estancia_id,
+            nombre: g.nombre,
+            cama: g.cama,
+            detalle: g.motivo ?? "Sin motivo",
+          })),
+        };
+      case "ing":
+        return {
+          titulo: "Ingresos de la guardia",
+          icono: "entrar",
+          color: "azul",
+          vacio: "Sin ingresos desde las 07:00.",
+          filas: ing.map(ingreso),
+        };
+      case "ingp":
+        return {
+          titulo: "Ingresos con pendientes",
+          icono: "entrar",
+          color: "azul",
+          vacio: "Ningún ingreso tiene pendientes.",
+          filas: ing
+            .filter((i) => i.pendientes > 0)
+            .map((i) => ({
+              ...ingreso(i),
+              detalle: `${plural(i.pendientes, "pendiente", "pendientes")} · ${hora(i.ingreso_en)}`,
+            })),
+        };
+      case "ingsc":
+        return {
+          titulo: "Ingresos sin cama",
+          icono: "cama",
+          color: "naranja",
+          vacio: "Todos los ingresos tienen cama.",
+          filas: ing
+            .filter((i) => i.cama === null && i.via_ingreso !== "otro_servicio" && !i.egresado)
+            .map(ingreso),
+        };
+      case "qx":
+        return {
+          titulo: "Cirugías de hoy",
+          icono: "bisturi",
+          color: "indigo",
+          vacio: "Sin cirugías hoy.",
+          filas: cx.map(cirugia),
+        };
+      case "qxr":
+        return {
+          titulo: "Cirugías realizadas",
+          icono: "bisturi",
+          color: "indigo",
+          vacio: "Aún no hay cirugías realizadas.",
+          filas: cx.filter((c) => c.estado === "realizada").map(cirugia),
+        };
+      case "qxs":
+        return {
+          titulo: "Cirugías suspendidas",
+          icono: "bisturi",
+          color: "gris",
+          vacio: "Ninguna suspendida.",
+          filas: cx.filter((c) => c.estado === "suspendida").map(cirugia),
+        };
+      case "qxp":
+        return {
+          titulo: "Por operar",
+          icono: "bisturi",
+          color: "indigo",
+          vacio: "No queda nadie por operar.",
+          filas: cx.filter((c) => c.estado === "programada").map(cirugia),
+        };
+      case "egr":
+        return {
+          titulo: "Por egresar hoy",
+          icono: "salir",
+          color: "verde",
+          vacio: "Nadie está listo para alta.",
+          filas: hoy.salidas.por_egresar.map((s) => ({
+            clave: s.estancia_id,
+            estanciaId: s.estancia_id,
+            nombre: s.nombre,
+            cama: s.cama,
+            detalle: [
+              `${ETIQUETA_ESTADO[s.estado === "prealta" ? "listo_para_alta" : s.estado]} desde ${fechaCorta(s.desde)}`,
+              s.ambulancia_sugerida ? "sugerir ambulancia" : null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            enlace: { etiqueta: "Egresar", href: `/censo/${s.estancia_id}/egreso` },
+          })),
+        };
+      case "det":
+        return {
+          titulo: "Altas detenidas",
+          icono: "pausa",
+          color: "gris",
+          vacio: "No hay altas detenidas.",
+          filas: hoy.salidas.altas_detenidas.map((s) => ({
+            clave: s.estancia_id,
+            estanciaId: s.estancia_id,
+            nombre: s.nombre,
+            cama: s.cama,
+            detalle: [
+              s.causa ?? "Sin causa",
+              s.dias_cama_perdidos ? `${s.dias_cama_perdidos} días-cama perdidos` : null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            enlace: { etiqueta: "Egresar", href: `/censo/${s.estancia_id}/egreso` },
+          })),
+        };
+      case "pre":
+        return {
+          titulo: "Prealtas",
+          icono: "reloj",
+          color: "turquesa",
+          vacio: "No hay prealtas corriendo.",
+          filas: hoy.salidas.prealtas.map((s) => ({
+            clave: s.estancia_id,
+            estanciaId: s.estancia_id,
+            nombre: s.nombre,
+            cama: s.cama,
+            detalle: `Listo para alta: ${fechaCorta(s.prealta_hasta)} ${hora(s.prealta_hasta)}`,
+          })),
+        };
+      case "esp":
+        return {
+          titulo: "En espera de cama",
+          icono: "cama",
+          color: "naranja",
+          vacio: "Nadie espera cama.",
+          filas: enEspera.map((p) => filaCenso(p, textoDiagnostico(p))),
+        };
+      case "otr":
+        return {
+          titulo: "En cama de otro servicio",
+          icono: "edificio",
+          color: "morado",
+          vacio: "Nadie está en cama de otro servicio.",
+          filas: enOtro.map((p) =>
+            filaCenso(p, [p.cama ?? "Cama sin anotar", textoDiagnostico(p)].join(" · ")),
+          ),
+        };
+    }
+    if (clave.startsWith("p:")) {
+      const grupo = clave.slice(2) as Grupo;
+      const g = pendientes.find((x) => x.grupo === grupo);
+      const ig = ICONO_GRUPO[grupo];
+      return {
+        titulo:
+          grupo === "sin_actualizar_hoy"
+            ? "Sin actualizar hoy"
+            : `${ETIQUETA_GRUPO[grupo]} pendientes`,
+        icono: ig.icono,
+        color: ig.color,
+        vacio: "Nada pendiente de este tipo.",
+        filas: (g?.pacientes ?? []).map((x) => {
+          const texto = textoPendiente(x);
+          return {
+            clave: x.pendiente_id,
+            estanciaId: x.estancia_id,
+            nombre: x.nombre,
+            cama: x.cama,
+            detalle:
+              grupo === "sin_actualizar_hoy" ? `${texto} · falta la actualización de hoy` : texto,
+            pendiente: SIN_TOQUE.includes(grupo) ? undefined : { id: x.pendiente_id, texto },
+            enlace:
+              grupo === "sin_actualizar_hoy"
+                ? { etiqueta: "Actualizar", href: `/censo/${x.estancia_id}/actualizar` }
+                : undefined,
+          };
+        }),
+      };
+    }
+    return null;
+  }
+
+  const def = lista ? definir(lista) : null;
+  const abrirFicha = (id: string | null) => {
+    if (!id || !porId.has(id)) return;
+    setLista(null);
+    setActiva(id);
+  };
+
+  const servicio = censo.servicio?.nombre ?? "Servicio";
+  const n = censo.pacientes.length;
+
+  // ── Bloques ────────────────────────────────────────────────────────────────
+  const prioritarios = (
+    <Seccion titulo="Prioritarios">
+      <Lista aria-label="Prioritarios">
+        <FilaLista
+          icono="atencion"
+          colorIcono={hoy.graves.length > 0 ? "rojo" : "gris"}
+          titulo="Pacientes graves"
+          detalle={
+            hoy.graves.length > 0
+              ? hoy.graves
+                  .map((g) => `${g.cama ?? "Espera"} · ${nombreCorto(g.nombre)}`)
+                  .join(" · ")
+              : "Ninguno"
+          }
+          valor={
+            <span
+              className={clases(
+                "text-titulo-1 font-bold",
+                hoy.graves.length > 0 ? "text-rojo-texto" : "text-texto-secundario",
+              )}
+            >
+              {hoy.graves.length}
+            </span>
+          }
+          onClick={hoy.graves.length > 0 ? () => setLista("graves") : undefined}
+          etiqueta={`Pacientes graves: ${hoy.graves.length}`}
+        />
+      </Lista>
+    </Seccion>
+  );
+
+  const guardia = (
+    <Seccion titulo="Cómo va la guardia" aparte={`desde las ${hora(hoy.guardia.desde)}`}>
+      <div className="esquina-continua flex flex-col rounded-grupo bg-superficie">
+        <div className="flex flex-col gap-1.5 px-4 py-3.5">
+          <Rotulo icono="entrar">Ingresos</Rotulo>
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
+            <CifraToque
+              n={hoy.ingresos.total}
+              texto={hoy.ingresos.total === 1 ? "ingreso" : "ingresos"}
+              alTocar={() => setLista("ing")}
+            />
+            <CifraToque
+              n={hoy.ingresos.con_pendientes}
+              texto="con pendientes"
+              alTocar={() => setLista("ingp")}
+            />
+            <CifraToque
+              n={hoy.ingresos.sin_cama}
+              texto="sin cama"
+              alTocar={() => setLista("ingsc")}
+            />
+          </div>
+        </div>
+        <div className="mx-4 h-px bg-separador" />
+        <div className="flex flex-col gap-1.5 px-4 py-3.5">
+          <Rotulo icono="tijeras">Cirugías de hoy</Rotulo>
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
+            <CifraToque
+              n={hoy.cirugias_hoy.programadas}
+              texto={hoy.cirugias_hoy.programadas === 1 ? "programada" : "programadas"}
+              alTocar={() => setLista("qx")}
+            />
+            <CifraToque
+              n={hoy.cirugias_hoy.realizadas}
+              texto={hoy.cirugias_hoy.realizadas === 1 ? "realizada" : "realizadas"}
+              alTocar={() => setLista("qxr")}
+            />
+            <CifraToque
+              n={hoy.cirugias_hoy.suspendidas}
+              texto={hoy.cirugias_hoy.suspendidas === 1 ? "suspendida" : "suspendidas"}
+              alTocar={() => setLista("qxs")}
+            />
+            <CifraToque
+              n={hoy.cirugias_hoy.por_operar}
+              texto="por operar"
+              alTocar={() => setLista("qxp")}
+            />
+          </div>
+        </div>
+      </div>
+    </Seccion>
+  );
+
+  const diasCama =
+    Math.round(
+      hoy.salidas.altas_detenidas.reduce((s, a) => s + Number(a.dias_cama_perdidos ?? 0), 0) * 10,
+    ) / 10;
+  const salidas = (
+    <Seccion titulo="Salidas">
+      <Lista aria-label="Salidas">
+        <FilaSalida
+          icono="salir"
+          color="verde"
+          titulo="Por egresar hoy"
+          n={hoy.salidas.por_egresar.length}
+          alTocar={() => setLista("egr")}
+        />
+        <FilaSalida
+          icono="pausa"
+          color="gris"
+          titulo="Altas detenidas"
+          detalle={
+            diasCama > 0 ? `${diasCama.toLocaleString("es-MX")} días-cama perdidos` : undefined
+          }
+          n={hoy.salidas.altas_detenidas.length}
+          alTocar={() => setLista("det")}
+        />
+        <FilaSalida
+          icono="reloj"
+          color="turquesa"
+          titulo="Prealtas"
+          n={hoy.salidas.prealtas.length}
+          alTocar={() => setLista("pre")}
+        />
+      </Lista>
+    </Seccion>
+  );
+
+  const pendientesPiso = (
+    <Seccion titulo="Pendientes del piso" aparte="por tipo">
+      <Lista aria-label="Pendientes del piso por tipo">
+        {pendientes.map((g) => {
+          const ig = ICONO_GRUPO[g.grupo];
+          const cero = g.conteo === 0;
+          return (
+            <FilaLista
+              key={g.grupo}
+              icono={ig.icono}
+              colorIcono={ig.color}
+              className={cero ? "opacity-45" : undefined}
+              titulo={ETIQUETA_GRUPO[g.grupo]}
+              valor={
+                <span
+                  className={clases(
+                    "text-titulo-3 font-bold",
+                    cero ? "text-texto-secundario" : "text-texto",
+                  )}
+                >
+                  {g.conteo}
+                </span>
+              }
+              onClick={cero ? undefined : () => setLista(`p:${g.grupo}`)}
+              etiqueta={`${ETIQUETA_GRUPO[g.grupo]}: ${g.conteo}`}
+            />
+          );
+        })}
+      </Lista>
+    </Seccion>
+  );
+
+  const manana = (
+    <Seccion titulo="Preparar para mañana">
+      <p className="-mt-1 px-1 text-subencabezado text-texto-secundario">
+        <b className="text-texto">{hoy.preparar_manana.length}</b>{" "}
+        {hoy.preparar_manana.length === 1 ? "se opera mañana" : "se operan mañana"}
+        {hoy.preparar_manana.length > 0 ? (
+          <>
+            {" · "}
+            <b className="text-texto">{sinAyuno}</b> sin ayuno indicado
+          </>
+        ) : null}
+      </p>
+      {hoy.preparar_manana.length === 0 ? (
+        <div className="esquina-continua rounded-grupo bg-superficie">
+          <EstadoVacio
+            icono="calendario"
+            titulo="Nadie se opera mañana"
+            descripcion="Cuando el jefe programe una cirugía para mañana, aparecerá aquí con sus tareas."
+            className="py-8"
+          />
+        </div>
+      ) : (
+        hoy.preparar_manana.map((m) => {
+          const p = porId.get(m.estancia_id);
+          const aplican = TAREAS.filter(
+            (t) => t !== "suspender_anticoagulante" || m.tareas.suspender_anticoagulante !== null,
+          );
+          const hechas = aplican.filter((t) =>
+            piso.tarea(m.cirugia_id, t, Boolean(m.tareas[t])),
+          ).length;
+          return (
+            <article
+              key={m.cirugia_id}
+              className="esquina-continua flex flex-col gap-1 rounded-grupo bg-superficie px-4 pt-3.5 pb-2"
+            >
+              <header className="flex items-start gap-3">
+                <CajaCama cama={m.cama} via={p?.via_ingreso} tamano="chico" />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => abrirFicha(m.estancia_id)}
+                      className="truncate text-left text-encabezado font-semibold text-texto hover:underline"
+                    >
+                      {m.nombre}
+                    </button>
+                    {p ? (
+                      <AlertasEnLinea
+                        alergias={p.paciente.alergias}
+                        anticoagulante={false}
+                        anticoagulanteDetalle={null}
+                      />
+                    ) : null}
+                  </span>
+                  <span className="truncate text-pie text-texto-secundario">
+                    {m.procedimiento ?? "Procedimiento por definir"} · {fechaCorta(m.fecha_cirugia)}
+                  </span>
+                </div>
+                <span className="mt-0.5 rounded-full bg-relleno px-2 py-0.5 text-pie font-semibold text-texto-secundario tabular-nums">
+                  {hechas}/{aplican.length}
+                </span>
+              </header>
+              {m.anticoagulante ? (
+                <AlertaClinica
+                  tipo="anticoagulante"
+                  forma="franja"
+                  detalle={`Toma ${m.anticoagulante_detalle ?? "anticoagulante"}`}
+                  nota="suspender antes de la cirugía"
+                  className="mt-2"
+                />
+              ) : null}
+              <div className="flex flex-col">
+                {aplican.map((t) => (
+                  <Casilla
+                    key={t}
+                    checked={piso.tarea(m.cirugia_id, t, Boolean(m.tareas[t]))}
+                    onChange={(e) => piso.marcarTarea(m.cirugia_id, t, e.target.checked)}
+                    etiqueta={
+                      t === "suspender_anticoagulante"
+                        ? `Suspender ${m.anticoagulante_detalle ?? "anticoagulante"}`
+                        : ETIQUETA_TAREA_PREPARACION[t]
+                    }
+                    descripcion={
+                      t === "antibiotico" && p && p.paciente.alergias.length > 0
+                        ? `Alergia: ${p.paciente.alergias.join(", ")}`
+                        : undefined
+                    }
+                  />
+                ))}
+              </div>
+            </article>
+          );
+        })
+      )}
+    </Seccion>
+  );
+
+  return (
+    <>
+      <div
+        style={{ paddingRight: elegido ? ANCHO_INSPECTOR + 8 : undefined }}
+        className="flex flex-1 flex-col max-lg:pr-0!"
+      >
+        <Pantalla
+          titulo="Hoy en el piso"
+          ancho="amplio"
+          izquierda={
+            <Insignia tono="amarillo" icono="atencion" className="lg:hidden">
+              Datos de prueba
+            </Insignia>
+          }
+          acciones={
+            <EnlaceTransicion
+              href="/censo/entrega-de-guardia"
+              transicion="presentar"
+              className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
+            >
+              <Icono nombre="documento" tamano={16} grosor={2.2} />
+              <span className="whitespace-nowrap">
+                Entregar<span className="max-sm:hidden"> guardia</span>
+              </span>
+            </EnlaceTransicion>
+          }
+          subtitulo={
+            <>
+              <span className="block text-pie font-semibold">{servicio}</span>
+              {fechaLarga(hoy.generado_en)} · {plural(n, "paciente", "pacientes")} en el servicio
+            </>
+          }
+          encabezado={
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-subencabezado text-texto-secundario">
+              <Icono nombre="cama" tamano={16} grosor={2} />
+              <span>
+                <b className="text-texto tabular-nums">
+                  {ocupacion?.camas_censables
+                    ? `${ocupacion.estancias_activas}/${ocupacion.camas_censables}`
+                    : (ocupacion?.estancias_activas ?? n)}
+                </b>{" "}
+                camas
+              </span>
+              <span aria-hidden="true">·</span>
+              <CifraLinea n={enEspera.length} texto="en espera" alTocar={() => setLista("esp")} />
+              <span aria-hidden="true">·</span>
+              <CifraLinea
+                n={enOtro.length}
+                texto="en otro servicio"
+                alTocar={() => setLista("otr")}
+              />
+            </p>
+          }
+        >
+          <div className="flex flex-col gap-4 pb-8">
+            <AvisoSesionVencida esJefe={esJefe} />
+            <div
+              className={clases(
+                "flex flex-col gap-7 lg:grid lg:items-start lg:gap-x-5 lg:gap-y-7",
+                elegido ? "lg:grid-cols-2" : "lg:grid-cols-3",
+              )}
+            >
+              <div className="contents lg:flex lg:flex-col lg:gap-7">
+                <div className="order-1">{prioritarios}</div>
+                <div className="order-2">{guardia}</div>
+                <div className="order-5">{salidas}</div>
+              </div>
+              <div className="order-3 lg:order-none">{pendientesPiso}</div>
+              <div className="order-4 lg:order-none">{manana}</div>
+            </div>
+          </div>
+        </Pantalla>
+      </div>
+
+      <Modal
+        abierto={def !== null}
+        alCerrar={() => setLista(null)}
+        titulo={
+          def ? (
+            <span className="flex items-center gap-3">
+              <IconoRecuadro
+                icono={def.icono}
+                color={def.color}
+                className="size-10! rounded-[11px]! [&_svg]:size-[22px]"
+              />
+              {def.titulo}
+            </span>
+          ) : (
+            ""
+          )
+        }
+        descripcion={
+          def
+            ? `${plural(def.filas.length, "paciente", "pacientes")} · toca un nombre para abrir su ficha`
+            : undefined
+        }
+      >
+        {def ? <ListaModal def={def} porId={porId} alAbrir={abrirFicha} /> : null}
+      </Modal>
+
+      <PanelFicha p={elegido} alCerrar={() => setActiva(null)} volverEtiqueta="Hoy" />
+    </>
+  );
+}
+
+const ESTADO_CX: Record<string, string> = {
+  programada: "por operar",
+  realizada: "realizada",
+  suspendida: "suspendida",
+  en_quirofano: "en quirófano",
+};
+
+function nombreCorto(nombre: string): string {
+  const partes = nombre.split(" ");
+  return partes.length > 2 ? partes.slice(1).join(" ") : nombre;
+}
+
+function Seccion({
+  titulo,
+  aparte,
+  children,
+}: {
+  titulo: string;
+  aparte?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-2.5">
+      <h2 className="flex items-baseline gap-2 px-1 text-titulo-3 font-bold text-texto">
+        {titulo}
+        {aparte ? (
+          <span className="text-pie font-normal text-texto-secundario">{aparte}</span>
+        ) : null}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Rotulo({ icono, children }: { icono: NombreIcono; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5 text-pie text-texto-secundario">
+      <Icono nombre={icono} tamano={14} grosor={2} />
+      {children}
+    </span>
+  );
+}
+
+function CifraLinea({ n, texto, alTocar }: { n: number; texto: string; alTocar: () => void }) {
+  const cuerpo = (
+    <>
+      <b className="text-acento tabular-nums">{n}</b> {texto}
+    </>
+  );
+  return n > 0 ? (
+    <button
+      type="button"
+      onClick={alTocar}
+      className="rounded-[6px] text-texto-secundario hover:text-texto"
+    >
+      {cuerpo}
+    </button>
+  ) : (
+    <span>{cuerpo}</span>
+  );
+}
+
+function FilaSalida({
+  icono,
+  color,
+  titulo,
+  detalle,
+  n,
+  alTocar,
+}: {
+  icono: NombreIcono;
+  color: ColorSistema;
+  titulo: string;
+  detalle?: string;
+  n: number;
+  alTocar: () => void;
+}) {
+  return (
+    <FilaLista
+      icono={icono}
+      colorIcono={color}
+      titulo={titulo}
+      detalle={detalle}
+      className={n === 0 ? "opacity-45" : undefined}
+      valor={<span className="text-titulo-3 font-bold text-texto">{n}</span>}
+      onClick={n > 0 ? alTocar : undefined}
+      etiqueta={`${titulo}: ${n}`}
+    />
+  );
+}
+
+function ListaModal({
+  def,
+  porId,
+  alAbrir,
+}: {
+  def: DefLista;
+  porId: Map<string, PacienteDelCenso>;
+  alAbrir: (id: string | null) => void;
+}) {
+  const piso = usePiso();
+  const filas = def.filas.filter((f) => !f.pendiente || !piso.oculto(f.pendiente.id));
+  if (filas.length === 0) {
+    return <EstadoVacio icono="cheque" titulo="Listo" descripcion={def.vacio} className="py-8" />;
+  }
+  return (
+    <ul
+      role="list"
+      className="esquina-continua flex list-none flex-col overflow-hidden rounded-grupo bg-superficie pl-0"
+    >
+      {filas.map((f) => {
+        const p = f.estanciaId ? porId.get(f.estanciaId) : undefined;
+        return (
+          <li
+            key={f.clave}
+            className="relative flex min-h-fila items-center gap-3 px-3 py-2.5 after:absolute after:right-0 after:bottom-0 after:left-[3.9rem] after:h-px after:bg-separador after:content-[''] last:after:hidden"
+          >
+            <CajaCama cama={f.cama} via={p?.via_ingreso} tamano="chico" />
+            <button
+              type="button"
+              disabled={!p}
+              onClick={() => alAbrir(f.estanciaId)}
+              className="flex min-w-0 flex-1 flex-col text-left disabled:cursor-default"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="truncate text-encabezado font-semibold text-texto">
+                  {f.nombre}
+                </span>
+                {p ? (
+                  <AlertasEnLinea
+                    alergias={p.paciente.alergias}
+                    anticoagulante={p.anticoagulante}
+                    anticoagulanteDetalle={p.anticoagulante_detalle}
+                  />
+                ) : null}
+              </span>
+              <span className="line-clamp-2 text-subencabezado text-texto-secundario">
+                {f.detalle}
+              </span>
+            </button>
+            {f.pendiente ? (
+              <button
+                type="button"
+                aria-label={`Resolver: ${f.pendiente.texto} de ${f.nombre}`}
+                onClick={() =>
+                  piso.resolver(f.pendiente!.id, `${f.pendiente!.texto} · ${f.nombre}`)
+                }
+                className="boton-resorte relative inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-verde-suave text-verde-texto after:absolute after:-inset-0.5 after:content-['']"
+              >
+                <Icono nombre="cheque" tamano={20} grosor={2.6} />
+              </button>
+            ) : f.enlace ? (
+              <EnlaceTransicion
+                href={f.enlace.href}
+                transicion="presentar"
+                className="boton-resorte inline-flex h-9 shrink-0 items-center rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento"
+              >
+                {f.enlace.etiqueta}
+              </EnlaceTransicion>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

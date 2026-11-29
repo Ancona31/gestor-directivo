@@ -1,0 +1,204 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
+import { Notificacion, type NombreIcono } from "@/componentes/ui";
+import type { TareaPreparacion } from "@/lib/dominio/censo";
+import {
+  deshacerPendienteAccion,
+  marcarPreparacionAccion,
+  resolverPendienteAccion,
+  type Resultado,
+} from "./acciones";
+
+interface AvisoPiso {
+  titulo: string;
+  mensaje?: string;
+  icono: NombreIcono;
+  tono: "acento" | "verde" | "naranja" | "rojo";
+  accion?: { etiqueta: string; alElegir: () => void };
+}
+
+interface ValorPiso {
+  /** Pendientes resueltos con un toque que aún no desaparecen del servidor (optimista). */
+  oculto: (pendienteId: string) => boolean;
+  resolver: (pendienteId: string, texto: string) => void;
+  /** Tareas de "Preparar para mañana" marcadas aquí antes de que el servidor responda. */
+  tarea: (cirugiaId: string, tarea: TareaPreparacion, servidor: boolean) => boolean;
+  marcarTarea: (cirugiaId: string, tarea: TareaPreparacion, hecho: boolean) => void;
+  avisar: (a: AvisoPiso) => void;
+  /** Manejo común del resultado de una acción: error o sesión vencida. */
+  revisar: <T>(r: Resultado<T>) => r is { ok: true; valor: T };
+  sesionVencida: boolean;
+}
+
+const Contexto = createContext<ValorPiso | null>(null);
+
+export function usePiso(): ValorPiso {
+  const v = useContext(Contexto);
+  if (!v) throw new Error("usePiso fuera de <ProveedorPiso>");
+  return v;
+}
+
+/** Cada cuánto, como mínimo, se piden datos frescos al volver a la pestaña. */
+const FRESCURA_MS = 20_000;
+
+/**
+ * Estado compartido de una pantalla del piso: lo optimista de los toques (pendientes resueltos,
+ * tareas marcadas), el aviso con "Deshacer" y los datos frescos al volver a la pestaña o a la
+ * red (router.refresh: nada de pacientes se guarda en el navegador ni en el service worker).
+ */
+export function ProveedorPiso({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const [, iniciar] = useTransition();
+  const [ocultos, setOcultos] = useState<ReadonlySet<string>>(() => new Set());
+  const [tareas, setTareas] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const [aviso, setAviso] = useState<AvisoPiso | null>(null);
+  const [sesionVencida, setSesionVencida] = useState(false);
+  const ultimaCarga = useRef(0);
+
+  useEffect(() => {
+    ultimaCarga.current = Date.now();
+    const refrescar = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - ultimaCarga.current < FRESCURA_MS) return;
+      ultimaCarga.current = Date.now();
+      iniciar(() => router.refresh());
+    };
+    document.addEventListener("visibilitychange", refrescar);
+    window.addEventListener("online", refrescar);
+    window.addEventListener("focus", refrescar);
+    return () => {
+      document.removeEventListener("visibilitychange", refrescar);
+      window.removeEventListener("online", refrescar);
+      window.removeEventListener("focus", refrescar);
+    };
+  }, [router]);
+
+  // Con una tarjeta modal abierta (lista de Hoy en el piso), el resto de la página queda inerte:
+  // el aviso con "Deshacer" se pinta dentro del <dialog> para poder tocarlo.
+  const [destino, setDestino] = useState<Element | null>(null);
+  const mostrar = useCallback((a: AvisoPiso | null) => {
+    setDestino(a ? document.querySelector("dialog[open]") : null);
+    setAviso(a);
+  }, []);
+  const avisar = useCallback((a: AvisoPiso) => mostrar(a), [mostrar]);
+
+  const revisar = useCallback(
+    <T,>(r: Resultado<T>): r is { ok: true; valor: T } => {
+      if (r.ok) return true;
+      if (r.sesionVencida) setSesionVencida(true);
+      mostrar({ titulo: r.error, icono: "atencion", tono: "rojo" });
+      return false;
+    },
+    [mostrar],
+  );
+
+  const quitar = useCallback(
+    (id: string) =>
+      setOcultos((s) => {
+        const n = new Set(s);
+        n.delete(id);
+        return n;
+      }),
+    [],
+  );
+
+  const resolver = useCallback(
+    (pendienteId: string, texto: string) => {
+      setOcultos((s) => new Set(s).add(pendienteId));
+      iniciar(async () => {
+        const r = await resolverPendienteAccion(pendienteId);
+        if (!revisar(r)) {
+          quitar(pendienteId);
+          return;
+        }
+        mostrar({
+          titulo: "Resuelto",
+          mensaje: r.valor.siguiente ? `${texto} · sigue "¿ya se tomaron?"` : texto,
+          icono: "cheque",
+          tono: "verde",
+          accion: {
+            etiqueta: "Deshacer",
+            alElegir: () =>
+              iniciar(async () => {
+                const d = await deshacerPendienteAccion(pendienteId);
+                if (revisar(d)) {
+                  quitar(pendienteId);
+                  mostrar({
+                    titulo: "Se deshizo",
+                    mensaje: texto,
+                    icono: "deshacer",
+                    tono: "acento",
+                  });
+                }
+              }),
+          },
+        });
+      });
+    },
+    [revisar, quitar, mostrar],
+  );
+
+  const marcarTarea = useCallback(
+    (cirugiaId: string, tarea: TareaPreparacion, hecho: boolean) => {
+      const clave = `${cirugiaId}:${tarea}`;
+      setTareas((m) => new Map(m).set(clave, hecho));
+      iniciar(async () => {
+        const r = await marcarPreparacionAccion(cirugiaId, tarea, hecho);
+        setTareas((m) => {
+          const n = new Map(m);
+          n.delete(clave);
+          return n;
+        });
+        revisar(r);
+      });
+    },
+    [revisar],
+  );
+
+  const valor = useMemo<ValorPiso>(
+    () => ({
+      oculto: (id) => ocultos.has(id),
+      resolver,
+      tarea: (cirugiaId, t, servidor) => tareas.get(`${cirugiaId}:${t}`) ?? servidor,
+      marcarTarea,
+      avisar,
+      revisar,
+      sesionVencida,
+    }),
+    [ocultos, resolver, tareas, marcarTarea, avisar, revisar, sesionVencida],
+  );
+
+  return (
+    <Contexto.Provider value={valor}>
+      {children}
+      {(() => {
+        const n = (
+          <Notificacion
+            visible={aviso !== null}
+            alCerrar={() => mostrar(null)}
+            titulo={aviso?.titulo ?? ""}
+            mensaje={aviso?.mensaje}
+            icono={aviso?.icono}
+            tono={aviso?.tono}
+            accion={aviso?.accion}
+            duracion={aviso?.accion ? 6000 : 3200}
+          />
+        );
+        return destino?.isConnected ? createPortal(n, destino) : n;
+      })()}
+    </Contexto.Provider>
+  );
+}

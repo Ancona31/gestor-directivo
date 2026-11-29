@@ -41,19 +41,20 @@ import {
 type Filtro = "todos" | "operar" | "graves" | "alta";
 const ANCHO_INSPECTOR = 384;
 
-function Alertas({ p, quieta = false }: { p: PacientePrueba; quieta?: boolean }) {
+/** Alergia y anticoagulante en celda o fila: solo el símbolo, quieto (jerarquía 29-nov). */
+function Alertas({ p }: { p: PacientePrueba }) {
   if (!p.alergia && !p.anticoagulante) return null;
   return (
     <span className="inline-flex shrink-0 gap-2 px-1 align-middle">
       {p.alergia ? (
-        <AlertaClinica tipo="alergia" detalle={p.alergia} tamano="chico" quieta={quieta} />
+        <AlertaClinica forma="icono" tipo="alergia" detalle={p.alergia} tamano="chico" />
       ) : null}
       {p.anticoagulante ? (
         <AlertaClinica
+          forma="icono"
           tipo="anticoagulante"
           detalle={p.anticoagulante}
           tamano="chico"
-          quieta={quieta}
         />
       ) : null}
     </span>
@@ -100,7 +101,7 @@ const columnas: ColumnaDatos<PacientePrueba>[] = [
     celda: (p) => (
       <span className="flex items-center gap-2">
         <span className="font-semibold">{p.nombre}</span>
-        <Alertas p={p} quieta />
+        <Alertas p={p} />
         {p.envioTercerNivel ? (
           <Indicador
             icono="enviar"
@@ -217,7 +218,7 @@ const columnas: ColumnaDatos<PacientePrueba>[] = [
     alinear: "centro",
     celda: (p) =>
       p.pendientes > 0 ? (
-        <span className="inline-flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-rojo px-1 text-leyenda-2 font-bold text-sobre-rojo tabular-nums">
+        <span className="inline-flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-relleno-fuerte px-1 text-leyenda-2 font-bold text-texto tabular-nums">
           {p.pendientes}
         </span>
       ) : (
@@ -389,7 +390,11 @@ export function Censo() {
                       <span className="flex items-center gap-2">
                         <span className="font-semibold">{p.nombre}</span>
                         <Alertas p={p} />
-                        <Burbuja cantidad={p.pendientes} etiqueta={`${p.pendientes} pendientes`} />
+                        <Burbuja
+                          cantidad={p.pendientes}
+                          tono="neutro"
+                          etiqueta={`${p.pendientes} pendientes`}
+                        />
                       </span>
                     }
                     detalle={
@@ -736,28 +741,22 @@ function Ficha({
         </div>
       ) : null}
 
-      {p.alergia ? (
-        <AlertaClinica
-          tipo="alergia"
-          forma="bloque"
-          detalle={`${p.alergia} (dato de prueba)`}
-          nota="Reacción registrada: urticaria (ficticia)"
-        />
-      ) : null}
-      {p.anticoagulante ? (
-        <AlertaClinica
-          tipo="anticoagulante"
-          forma="bloque"
-          detalle={`${p.anticoagulante} · última dosis hace 10 h`}
-          nota="Confirmar antes de cirugía o bloqueo"
-        />
+      {p.alergia || p.anticoagulante ? (
+        // Jerarquía visual (29-nov): alergia y anticoagulante en una línea, quietas; el bloque
+        // llamativo queda para el momento de riesgo dentro del embudo.
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
+          {p.alergia ? <AlertaClinica tipo="alergia" detalle={p.alergia} /> : null}
+          {p.anticoagulante ? (
+            <AlertaClinica tipo="anticoagulante" detalle={p.anticoagulante} />
+          ) : null}
+        </div>
       ) : null}
       {p.hb !== null && p.hb < 8 ? (
-        <Aviso tono="error" llamativo titulo="Valorar transfusión" anunciar="urgente">
+        <Aviso tono="error" titulo="Valorar transfusión" anunciar="urgente">
           Hb {p.hb.toFixed(1)} g/dL, menor de 8 (dato ficticio).
         </Aviso>
       ) : p.hb !== null && p.hb < 10 ? (
-        <Aviso tono="atencion" llamativo titulo="La última hemoglobina es menor de 10">
+        <Aviso tono="atencion" titulo="La última hemoglobina es menor de 10">
           {p.hb.toFixed(1)} g/dL. Actualice el dato; riesgo de suspensión. No bloquea.
         </Aviso>
       ) : null}
@@ -780,19 +779,14 @@ function Ficha({
 
       <div className="flex flex-wrap gap-2">
         {p.pendientes > 0 ? (
-          <Indicador icono="lista" tono="rojo" texto={`${p.pendientes} pendientes`} latido />
+          <Indicador icono="lista" tono="gris" texto={`${p.pendientes} pendientes`} />
         ) : null}
         {p.sinActualizarHoy ? (
-          <Indicador icono="reloj" tono="naranja" texto="Sin actualizar hoy" latido />
+          <Indicador icono="reloj" tono="naranja" texto="Sin actualizar hoy" />
         ) : null}
         {(p.estado === "Listo para alta" && (p.diasEnEstado ?? 0) > 1) ||
         (p.estado === "En evolución" && (p.diasEnEstado ?? 0) > 3) ? (
-          <Indicador
-            icono="reloj"
-            tono="naranja"
-            texto={`${p.estado} · ${p.diasEnEstado} días`}
-            latido
-          />
+          <Indicador icono="reloj" tono="naranja" texto={`${p.estado} · ${p.diasEnEstado} días`} />
         ) : null}
         {p.envioTercerNivel ? (
           <Indicador

@@ -69,7 +69,8 @@ test.describe("censo en el teléfono", () => {
     await page.getByRole("button", { name: /Paciente Prueba 07/ }).click();
     const ficha = page.getByRole("region", { name: "Paciente Prueba 07" });
     await expect(ficha).toBeVisible();
-    await expect(ficha.getByRole("alert").first()).toContainText("Alergia");
+    // Jerarquía visual (29-nov): la alergia va en línea, quieta (sin bloque de alerta).
+    await expect(ficha.getByText("Alergia:").first()).toBeAttached();
     await ficha.getByRole("button", { name: "Censo" }).click();
     await expect(ficha).toBeHidden();
   });

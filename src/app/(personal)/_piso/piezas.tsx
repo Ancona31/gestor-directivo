@@ -1,0 +1,347 @@
+"use client";
+
+import {
+  AlertaClinica,
+  clases,
+  EnlaceTransicion,
+  Icono,
+  SimboloSemaforo,
+  type ColorSistema,
+  type NombreIcono,
+} from "@/componentes/ui";
+import type {
+  AccionPrincipal,
+  GrupoPendiente,
+  SiguientePaso,
+  ViaIngreso,
+} from "@/lib/dominio/censo";
+
+// ── Formato ────────────────────────────────────────────────────────────────────
+const ZONA = "America/Merida";
+
+export function hora(iso: string): string {
+  return new Date(iso).toLocaleTimeString("es-MX", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: ZONA,
+  });
+}
+
+/** "28 nov" */
+export function fechaCorta(iso: string): string {
+  const fecha = iso.length === 10 ? new Date(`${iso}T12:00:00`) : new Date(iso);
+  return fecha
+    .toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: ZONA })
+    .replace(".", "");
+}
+
+/** "Domingo 29 nov · 13:40" */
+export function fechaLarga(iso: string): string {
+  const d = new Date(iso);
+  const dia = d.toLocaleDateString("es-MX", { weekday: "long", timeZone: ZONA });
+  return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} ${fechaCorta(iso)} · ${hora(iso)}`;
+}
+
+export function textoSexo(sexo: "M" | "F" | null, largo = false): string {
+  if (!sexo) return "";
+  if (largo) return sexo === "F" ? "Mujer" : "Hombre";
+  return sexo;
+}
+
+export function plural(n: number, uno: string, varios: string): string {
+  return `${n} ${n === 1 ? uno : varios}`;
+}
+
+/** Cama para leer en voz alta: "Cama 305-B", "En espera de cama", "MI-214 (otro servicio)". */
+export function textoCama(cama: string | null, via?: ViaIngreso): string {
+  if (via === "otro_servicio") return cama ? `${cama} (otro servicio)` : "Otro servicio";
+  return cama ? `Cama ${cama}` : "En espera de cama";
+}
+
+// ── Cama ───────────────────────────────────────────────────────────────────────
+/**
+ * Recuadro de la cama como en la maqueta: número grande y letra abajo ("305 / B"); reloj de
+ * arena si espera cama; edificio si está en cama de otro servicio. Con el semáforo prequirúrgico
+ * en la esquina cuando aplica.
+ */
+export function CajaCama({
+  cama,
+  via,
+  semaforo,
+  tamano = "normal",
+}: {
+  cama: string | null;
+  via?: ViaIngreso;
+  semaforo?: "verde" | "amarillo" | "rojo" | null;
+  tamano?: "normal" | "chico";
+}) {
+  const otro = via === "otro_servicio";
+  const [numero, letra] = (() => {
+    if (!cama || otro) return [cama ?? "", ""];
+    const i = cama.lastIndexOf("-");
+    return i > 0 ? [cama.slice(0, i), cama.slice(i + 1)] : [cama, ""];
+  })();
+  return (
+    <span
+      aria-hidden="true"
+      className={clases(
+        "esquina-continua relative inline-flex shrink-0 flex-col items-center justify-center leading-none tabular-nums",
+        tamano === "chico" ? "size-10 rounded-[10px]" : "size-11 rounded-[12px]",
+        otro
+          ? "border border-[color-mix(in_srgb,var(--color-sistema-morado)_45%,transparent)] bg-[color-mix(in_srgb,var(--color-sistema-morado)_12%,var(--color-superficie))] text-[color-mix(in_srgb,var(--color-sistema-morado)_85%,var(--color-texto))]"
+          : !cama
+            ? "bg-naranja-suave text-naranja-texto"
+            : "bg-relleno text-texto",
+      )}
+    >
+      {otro ? (
+        <>
+          <Icono nombre="edificio" tamano={14} grosor={2} />
+          <span className="mt-0.5 max-w-full truncate px-0.5 text-[9px] font-semibold">
+            {cama ?? "—"}
+          </span>
+        </>
+      ) : !cama ? (
+        <>
+          <Icono nombre="reloj" tamano={14} grosor={2.2} />
+          <span className="mt-0.5 text-[9px] font-semibold">Espera</span>
+        </>
+      ) : (
+        <>
+          <span
+            className={clases("font-bold", tamano === "chico" ? "text-pie" : "text-subencabezado")}
+          >
+            {numero}
+          </span>
+          {letra ? (
+            <span className="mt-0.5 text-[9px] font-semibold text-texto-secundario">{letra}</span>
+          ) : null}
+        </>
+      )}
+      {semaforo ? (
+        <SimboloSemaforo
+          estado={semaforo}
+          className="absolute -top-1 -right-1 size-3.5 rounded-full ring-2 ring-superficie"
+        />
+      ) : null}
+    </span>
+  );
+}
+
+// ── Alertas en línea ───────────────────────────────────────────────────────────
+/** Alergia y anticoagulante compactos, en una línea junto al nombre (jerarquía 29-nov). */
+export function AlertasEnLinea({
+  alergias,
+  anticoagulante,
+  anticoagulanteDetalle,
+  tamano = "chico",
+  completas = false,
+  soloIcono = false,
+}: {
+  alergias: readonly string[];
+  anticoagulante: boolean;
+  anticoagulanteDetalle: string | null;
+  tamano?: "normal" | "chico";
+  /** Todas las alergias (ficha) o solo la primera con "+N" (listas). */
+  completas?: boolean;
+  /** Solo los símbolos (filas angostas del teléfono); el texto queda accesible y como tooltip. */
+  soloIcono?: boolean;
+}) {
+  if (alergias.length === 0 && !anticoagulante) return null;
+  if (soloIcono) {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1">
+        {alergias.length > 0 ? (
+          <AlertaClinica
+            forma="icono"
+            tamano="chico"
+            tipo="alergia"
+            detalle={alergias.join(", ")}
+          />
+        ) : null}
+        {anticoagulante ? (
+          <AlertaClinica
+            forma="icono"
+            tamano="chico"
+            tipo="anticoagulante"
+            detalle={anticoagulanteDetalle ?? undefined}
+          />
+        ) : null}
+      </span>
+    );
+  }
+  const alergia =
+    alergias.length === 0
+      ? null
+      : completas || alergias.length === 1
+        ? alergias.join(", ")
+        : `${alergias[0]} +${alergias.length - 1}`;
+  return (
+    <span className="inline-flex min-w-0 shrink items-center gap-2.5">
+      {alergia ? <AlertaClinica tipo="alergia" detalle={alergia} tamano={tamano} /> : null}
+      {anticoagulante ? (
+        <AlertaClinica
+          tipo="anticoagulante"
+          detalle={anticoagulanteDetalle ?? "Anticoagulante"}
+          tamano={tamano}
+        />
+      ) : null}
+    </span>
+  );
+}
+
+// ── Pendientes por tipo ────────────────────────────────────────────────────────
+export const ICONO_GRUPO: Record<
+  GrupoPendiente | "sin_actualizar_hoy",
+  { icono: NombreIcono; color: ColorSistema }
+> = {
+  laboratorios: { icono: "matraz", color: "azul" },
+  hb_posquirurgica: { icono: "gota", color: "rosa" },
+  rayos_x: { icono: "radiografia", color: "gris" },
+  ecg: { icono: "electro", color: "rosa" },
+  vpo: { icono: "estetoscopio", color: "morado" },
+  vpa: { icono: "estetoscopio", color: "indigo" },
+  tercer_nivel: { icono: "enviar", color: "naranja" },
+  curaciones: { icono: "vendaje", color: "naranja" },
+  sangre: { icono: "gota", color: "rosa" },
+  preguntas: { icono: "pregunta", color: "turquesa" },
+  ambulancia: { icono: "ambulancia", color: "naranja" },
+  otro_servicio: { icono: "edificio", color: "morado" },
+  otros: { icono: "documento", color: "gris" },
+  sin_actualizar_hoy: { icono: "reloj", color: "amarillo" },
+};
+
+// ── Siguiente paso ─────────────────────────────────────────────────────────────
+/**
+ * Ruta del embudo de cada acción principal. Ingreso y protocolo los construye otro equipo
+ * (/censo/ingresar y /censo/[estancia]/protocolo); salida, egreso, actualización diaria y
+ * programación llegan en un lote posterior: mientras, su ruta muestra "Próximamente".
+ * "valorar_alta" se resuelve aquí con un toque (no tiene embudo).
+ */
+export function rutaSiguientePaso(accion: AccionPrincipal, estanciaId: string): string | null {
+  const embudo: Partial<Record<AccionPrincipal, string>> = {
+    actualizar_hoy: "actualizar",
+    marcar_salida: "salida",
+    resolver_impedimento: "protocolo",
+    completar_protocolo: "protocolo",
+    programar: "programar",
+    egresar: "egreso",
+  };
+  const e = embudo[accion];
+  return e ? `/censo/${estanciaId}/${e}` : null;
+}
+
+const ICONO_ACCION: Record<AccionPrincipal, NombreIcono> = {
+  actualizar_hoy: "lapiz",
+  marcar_salida: "salir",
+  resolver_impedimento: "atencion",
+  completar_protocolo: "lista",
+  programar: "calendario",
+  esperar_cirugia: "bisturi",
+  valorar_alta: "cheque",
+  esperar_prealta: "reloj",
+  egresar: "salir",
+};
+
+const clasesPaso =
+  "boton-resorte esquina-continua flex min-h-[3.75rem] w-full items-center gap-3 rounded-[1.125rem] px-3.5 py-3 text-left";
+
+/** El botón principal de la ficha: UNA sola acción, la que calcula el dominio. */
+export function BotonSiguientePaso({
+  paso,
+  estanciaId,
+  alTocar,
+  ocupado = false,
+}: {
+  paso: SiguientePaso;
+  estanciaId: string;
+  /** Para acciones que se hacen aquí mismo (valorar_alta). */
+  alTocar?: () => void;
+  ocupado?: boolean;
+}) {
+  const contenido = (
+    <>
+      <span
+        className={clases(
+          "flex size-9 shrink-0 items-center justify-center rounded-[10px]",
+          paso.accionable ? "bg-white/20" : "bg-relleno-fuerte text-texto-secundario",
+        )}
+      >
+        <Icono nombre={ICONO_ACCION[paso.accion]} tamano={19} grosor={2.3} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-encabezado font-semibold">{paso.texto}</span>
+        {paso.detalle ? (
+          <span
+            className={clases(
+              "truncate text-pie",
+              paso.accionable ? "text-sobre-acento/85" : "text-texto-secundario",
+            )}
+          >
+            {paso.detalle}
+          </span>
+        ) : null}
+      </span>
+      {paso.accionable ? (
+        <Icono nombre="chevron-derecha" tamano={18} grosor={2.6} className="opacity-80" />
+      ) : null}
+    </>
+  );
+  if (!paso.accionable) {
+    return (
+      <div className={clases(clasesPaso, "bg-superficie text-texto")} role="status">
+        {contenido}
+      </div>
+    );
+  }
+  const ruta = rutaSiguientePaso(paso.accion, estanciaId);
+  const estilo = clases(
+    clasesPaso,
+    "bg-acento-solido text-sobre-acento shadow-[0_10px_24px_-14px_var(--color-acento-solido)]",
+    ocupado && "pointer-events-none opacity-70",
+  );
+  if (ruta) {
+    return (
+      <EnlaceTransicion href={ruta} transicion="presentar" className={estilo}>
+        {contenido}
+      </EnlaceTransicion>
+    );
+  }
+  return (
+    <button type="button" onClick={alTocar} className={estilo} aria-busy={ocupado || undefined}>
+      {contenido}
+    </button>
+  );
+}
+
+// ── Cifras de "Cómo va la guardia" ─────────────────────────────────────────────
+/** "4 ingresos": cifra en azul, que se toca para ver los pacientes. */
+export function CifraToque({
+  n,
+  texto,
+  alTocar,
+}: {
+  n: number;
+  texto: string;
+  alTocar?: () => void;
+}) {
+  const cuerpo = (
+    <>
+      <b className="text-titulo-3 font-bold text-acento tabular-nums">{n}</b>
+      <span className="text-cuerpo text-texto">{texto}</span>
+    </>
+  );
+  if (!alTocar || n === 0) {
+    return <span className="inline-flex items-baseline gap-1.5">{cuerpo}</span>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={alTocar}
+      className="boton-resorte -mx-1 inline-flex items-baseline gap-1.5 rounded-[8px] px-1 [@media(hover:hover)]:hover:bg-relleno"
+    >
+      {cuerpo}
+    </button>
+  );
+}

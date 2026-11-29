@@ -83,12 +83,12 @@ test("un dispositivo con el enlace del personal no entra a la jefatura", async (
   const j = await sembrarJefatura();
   await page.goto(`/e/${await crearEnlace(j.servicioId)}`);
   await page.getByText(j.jefe, { exact: true }).click(); // aunque elija el nombre del jefe
-  await expect(page).toHaveURL(/\/inicio$/);
+  await expect(page).toHaveURL(/\/hoy$/);
   await page.goto("/jefatura/plantilla");
   await expect(page).toHaveURL(/\/entrar/);
   // Y conserva su sesión de dispositivo.
   await page.goto("/inicio");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${j.jefe}`);
+  await expect(page.getByText(j.jefe).first()).toBeVisible(); // Hoy en el piso, con su nombre
 });
 
 test("alta de un médico de base en embudo: entra a la lista y al final del rol", async ({
@@ -213,7 +213,7 @@ test("el enlace nuevo deja entrar al personal y su dispositivo aparece", async (
   await celular.goto(new URL(enlace).pathname);
   await expect(celular).toHaveURL(/\/elige-nombre$/);
   await celular.getByText(j.residente, { exact: true }).click();
-  await expect(celular).toHaveURL(/\/inicio$/);
+  await expect(celular).toHaveURL(/\/hoy$/);
 
   await page.reload();
   const fila = page.getByRole("listitem").filter({ hasText: j.residente });

@@ -50,10 +50,10 @@ test("canjear el enlace, elegir nombre y ver el saludo", async ({ page }) => {
   expect(sesiones[0].personal_declarado_id).toBeNull();
   expect(sesiones[0].ip).toMatch(/^2001:db8:/);
 
-  // Un toque sobre el nombre lo guarda y lleva al inicio.
+  // Un toque sobre el nombre lo guarda y lleva a Hoy en el piso (pasa por /inicio).
   await page.getByText(residente, { exact: true }).click();
-  await expect(page).toHaveURL(/\/inicio$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await expect(page.getByText(residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   // La elección vive en la sesión de dispositivo (no solo en el navegador) y se recuerda.
   sesiones = await sesionesDe(servicioId);
@@ -71,7 +71,7 @@ test("canjear el enlace, elegir nombre y ver el saludo", async ({ page }) => {
   expect(bitacora?.ip).toMatch(/^2001:db8:/);
 
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await expect(page.getByText(residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
   await page.goto("/elige-nombre");
   await expect(page.getByRole("radio", { name: residente })).toBeChecked();
 });
@@ -108,7 +108,7 @@ test("revocar la sesión desde la base deja fuera en la siguiente navegación", 
   const { servicioId, medico } = await sembrarServicio();
   await page.goto(`/e/${await crearEnlace(servicioId)}`);
   await page.getByText(medico, { exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${medico}`);
+  await expect(page.getByText(medico).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   const [sesion] = await sesionesDe(servicioId);
   await revocarSesion(sesion.id);
@@ -126,11 +126,11 @@ test("volver a abrir el enlace en el mismo dispositivo conserva el nombre", asyn
   const token = await crearEnlace(servicioId);
   await page.goto(`/e/${token}`);
   await page.getByText(residente, { exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await expect(page.getByText(residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   await page.goto(`/e/${token}`);
-  await expect(page).toHaveURL(/\/inicio$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await expect(page.getByText(residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   // La sesión anterior queda revocada; la nueva hereda el nombre.
   const sesiones = await sesionesDe(servicioId);
@@ -171,7 +171,7 @@ test("la sesión sobrevive a que el token venza (refresco real)", async ({ page,
   const { servicioId, residente } = await sembrarServicio();
   await page.goto(`/e/${await crearEnlace(servicioId)}`);
   await page.getByText(residente, { exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await expect(page.getByText(residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   const antes = sesionDeCookies(await context.cookies());
   expect(antes).not.toBeNull();
@@ -181,8 +181,8 @@ test("la sesión sobrevive a que el token venza (refresco real)", async ({ page,
   expect(Date.now()).toBeGreaterThan(antes!.expires_at * 1000);
 
   await page.goto("/inicio");
-  await expect(page).toHaveURL(/\/inicio$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await expect(page.getByText(residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   const despues = sesionDeCookies(await context.cookies());
   expect(despues!.access_token).not.toBe(antes!.access_token);
@@ -200,7 +200,7 @@ test("la sesión sobrevive a que el token venza (refresco real)", async ({ page,
 });
 
 test("sin sesión, las páginas personales no revelan nada", async ({ page }) => {
-  for (const ruta of ["/inicio", "/elige-nombre"]) {
+  for (const ruta of ["/inicio", "/elige-nombre", "/hoy", "/censo"]) {
     await page.goto(ruta);
     await expect(page).toHaveURL(/\/sin-acceso$/);
     await expect(page.getByText(SIN_ACCESO)).toBeVisible();

@@ -30,6 +30,13 @@ describe("esRutaPersonal", () => {
     expect(esRutaPersonal("/inicio/algo")).toBe(true);
     expect(esRutaPersonal("/elige-nombre")).toBe(true);
   });
+  it("protege las pantallas del piso (Hoy en el piso y Censo, con sus embudos)", () => {
+    expect(esRutaPersonal("/hoy")).toBe(true);
+    expect(esRutaPersonal("/censo")).toBe(true);
+    expect(esRutaPersonal("/censo/ingresar")).toBe(true);
+    expect(esRutaPersonal("/censo/00000000-0000-0000-0000-000000000001/protocolo")).toBe(true);
+    expect(esRutaPersonal("/censos")).toBe(false);
+  });
   it("no confunde prefijos ni rutas públicas", () => {
     expect(esRutaPersonal("/iniciouno")).toBe(false);
     expect(esRutaPersonal("/")).toBe(false);

@@ -1,0 +1,73 @@
+import { cache } from "react";
+import type { HoyEnElPisoCrudo } from "@/lib/dominio/censo";
+import { ErrorCenso, leerCensoDelDia, leerHoyEnElPiso, type CensoDelDia } from "@/lib/datos/censo";
+import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
+
+/**
+ * Lecturas de las pantallas del piso (Hoy en el piso, Censo) con la sesión de quien mira: la RLS
+ * de su servicio decide qué ve. Una sola comprobación de sesión por petición.
+ */
+export const capturaDeLaPeticion = cache(exigirCaptura);
+
+export interface Quien {
+  nombre: string;
+  /** "Jefe de servicio", "Residente R2", "Médico de base". */
+  rol: string;
+  esJefe: boolean;
+}
+
+const ROL: Record<string, string> = {
+  jefe: "Jefe de servicio",
+  medico_base: "Médico de base",
+  residente: "Residente",
+};
+
+/** Nombre y rol de quien captura (para el pie de la barra lateral). */
+export const leerQuien = cache(async (): Promise<Quien> => {
+  const { cliente, captura } = await capturaDeLaPeticion();
+  if (captura.tipo === "jefe") {
+    return { nombre: captura.jefe.nombre, rol: ROL.jefe, esJefe: true };
+  }
+  const { data } = await cliente
+    .from("personal_lista")
+    .select("nombre_completo, tipo")
+    .eq("id", captura.personalId!)
+    .maybeSingle();
+  return {
+    nombre: data?.nombre_completo ?? "Personal del servicio",
+    rol: data ? (ROL[data.tipo] ?? "") : "",
+    esJefe: false,
+  };
+});
+
+export type Lectura<T> = { ok: true; datos: T } | { ok: false; error: string };
+
+function mensaje(e: unknown): string {
+  if (e instanceof ErrorCenso) {
+    return e.codigo === "sin_permiso"
+      ? "Tu sesión ya no tiene permiso para ver el censo. Vuelve a entrar con tu enlace."
+      : e.message;
+  }
+  return "No se pudo cargar. Revisa la conexión y vuelve a intentarlo.";
+}
+
+/** Censo del día completo (filas con todo lo que deduce el dominio). */
+export async function cargarCenso(): Promise<Lectura<CensoDelDia>> {
+  const { cliente } = await capturaDeLaPeticion();
+  try {
+    return { ok: true, datos: await leerCensoDelDia(cliente) };
+  } catch (e) {
+    return { ok: false, error: mensaje(e) };
+  }
+}
+
+/** Hoy en el piso más el censo (la ficha se abre desde cualquier lista). */
+export async function cargarHoy(): Promise<Lectura<{ hoy: HoyEnElPisoCrudo; censo: CensoDelDia }>> {
+  const { cliente } = await capturaDeLaPeticion();
+  try {
+    const [hoy, censo] = await Promise.all([leerHoyEnElPiso(cliente), leerCensoDelDia(cliente)]);
+    return { ok: true, datos: { hoy, censo } };
+  } catch (e) {
+    return { ok: false, error: mensaje(e) };
+  }
+}
