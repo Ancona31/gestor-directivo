@@ -42,6 +42,8 @@ const eslintConfig = defineConfig([
     // Casos sembrados que las pruebas de scripts/ analizan a propósito.
     "scripts/pruebas/casos/**",
     "playwright-report/**",
+    // Archivos de terceros del OCR local, copiados de node_modules (scripts/copiar-ocr.mjs).
+    "public/ocr/**",
     "test-results/**",
   ]),
   {

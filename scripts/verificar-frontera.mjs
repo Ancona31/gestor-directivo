@@ -35,6 +35,9 @@ export const LISTA_BLANCA = [
   "api.telegram.org", // bot y worker
   "t.me", // enlaces para vincular el chat del bot
   "api.resend.com", // correo saliente
+  // Lector de cartilla (Gemini, solo desde el servidor: src/lib/cartilla/gemini.ts). AUDITORIA
+  // H-29 y plan maestro (IA: Google Gemini). Solo la foto que toma el usuario; nada del IMSS.
+  "generativelanguage.googleapis.com",
   "www.w3.org", // espacios de nombres de SVG/XML, no son peticiones
   // Dominios reservados para ejemplos y pruebas (RFC 2606 / 6761).
   ".example.com",

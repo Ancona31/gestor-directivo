@@ -16,7 +16,7 @@ import { confirmarArchivoSubido } from "@/lib/servidor/privilegiado/archivos";
  *                 por Vercel; cacheControl "0" para que el navegador no guarde la foto al leerla
  *   4. servidor:  confirmarSubida()
  * Para mostrarla: urlDeLectura() → URL firmada de pocos segundos. No se guarda ni se cachea
- * (el service worker, public/sw.js, solo atiende navegaciones de la app).
+ * (el service worker, public/sw.js, solo atiende navegaciones y los estáticos del OCR local).
  */
 
 type Cliente = SupabaseClient<Database>;
