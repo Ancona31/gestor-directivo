@@ -41,6 +41,8 @@ interface ValorPiso {
   /** Manejo común del resultado de una acción: error o sesión vencida. */
   revisar: <T>(r: Resultado<T>) => r is { ok: true; valor: T };
   sesionVencida: boolean;
+  /** Quien mira es el jefe con su cuenta (reasignar, retirar por error, tareas del jefe). */
+  esJefe: boolean;
 }
 
 const Contexto = createContext<ValorPiso | null>(null);
@@ -59,7 +61,13 @@ const FRESCURA_MS = 20_000;
  * tareas marcadas), el aviso con "Deshacer" y los datos frescos al volver a la pestaña o a la
  * red (router.refresh: nada de pacientes se guarda en el navegador ni en el service worker).
  */
-export function ProveedorPiso({ children }: { children: ReactNode }) {
+export function ProveedorPiso({
+  children,
+  esJefe = false,
+}: {
+  children: ReactNode;
+  esJefe?: boolean;
+}) {
   const router = useRouter();
   const [, iniciar] = useTransition();
   const [ocultos, setOcultos] = useState<ReadonlySet<string>>(() => new Set());
@@ -177,8 +185,9 @@ export function ProveedorPiso({ children }: { children: ReactNode }) {
       avisar,
       revisar,
       sesionVencida,
+      esJefe,
     }),
-    [ocultos, resolver, tareas, marcarTarea, avisar, revisar, sesionVencida],
+    [ocultos, resolver, tareas, marcarTarea, avisar, revisar, sesionVencida, esJefe],
   );
 
   return (

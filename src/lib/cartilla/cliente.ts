@@ -13,6 +13,10 @@ import { crearLectorFalso, type EscenarioFalso } from "./falso";
 import { procesarLectura } from "./procesar";
 import { ErrorLector, fotoDeBytes, type CodigoErrorLector, type LectorCartilla } from "./proveedor";
 import type { ResultadoCartilla } from "./tipos";
+import type { MotorLocal } from "./ocr/lector-local";
+import type { EstadoPreparacion } from "./ocr/preparacion";
+
+export type { MotorLocal, EstadoPreparacion };
 
 export type RespuestaLectura =
   | { ok: true; resultado: ResultadoCartilla }
@@ -25,7 +29,16 @@ export interface OpcionesLeer {
   alProgresar?: (etapa: EtapaLectura, fraccion: number) => void;
 }
 
-export type FuncionLeer = (archivo: Blob, opciones?: OpcionesLeer) => Promise<RespuestaLectura>;
+export type FuncionLeer = ((
+  archivo: Blob,
+  opciones?: OpcionesLeer,
+) => Promise<RespuestaLectura>) & {
+  /**
+   * Si lee con un motor local, cuál: la pieza de interfaz lo prepara antes (descarga con
+   * progreso la primera vez: "Configurando el lector").
+   */
+  motorLocal?: MotorLocal;
+};
 
 const MENSAJE_GENERICO = "No se pudo leer la cartilla. Intenta otra vez o escribe los datos.";
 
@@ -85,20 +98,38 @@ export async function registrarUso(senal?: AbortSignal): Promise<RespuestaLectur
   };
 }
 
-export function leerConLectorLocal({ auditar = true }: { auditar?: boolean } = {}): FuncionLeer {
-  return async (archivo, opciones = {}) => {
+export function leerConLectorLocal({
+  auditar = true,
+  motor,
+}: { auditar?: boolean; motor?: MotorLocal } = {}): FuncionLeer {
+  const motorElegido: MotorLocal =
+    motor ?? (process.env.NEXT_PUBLIC_LECTOR_CARTILLA_MOTOR === "paddle" ? "paddle" : "tesseract");
+  const leer: FuncionLeer = async (archivo, opciones = {}) => {
     if (auditar) {
       const negado = await registrarUso(opciones.senal);
       if (negado) return negado;
     }
     const { crearLectorLocal } = await import("./ocr/lector-local");
-    return leerAqui(crearLectorLocal({ alProgresar: opciones.alProgresar }), archivo, opciones);
+    return leerAqui(crearLectorLocal({ motor: motorElegido }), archivo, opciones);
   };
+  leer.motorLocal = motorElegido;
+  return leer;
 }
 
-/** Empieza a bajar el lector local (al tocar "Tomar foto"). Errores silenciosos: se reintenta al leer. */
-export function precargarLectorLocal(): void {
-  void import("./ocr/lector-local").then((m) => m.precargarLectorLocal()).catch(() => undefined);
+/** Preparación del motor local (estado y progreso de la primera descarga). */
+export async function preparacionLocal(motor: MotorLocal) {
+  const { preparacionDe } = await import("./ocr/lector-local");
+  return preparacionDe(motor);
+}
+
+/**
+ * Empieza a bajar el lector local (al tocar "Tomar foto"), mientras se toma la foto. Errores
+ * silenciosos: quedan en el estado de la preparación y la pieza ofrece reintentar.
+ */
+export function precargarLectorLocal(motor?: MotorLocal): void {
+  void import("./ocr/lector-local")
+    .then((m) => m.precargarLectorLocal(motor))
+    .catch(() => undefined);
 }
 
 export function leerConServidor(): FuncionLeer {

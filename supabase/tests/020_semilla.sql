@@ -41,6 +41,15 @@ begin
   assert (select count(*) from public.camas where servicio_id = s and activa) = 24, 'catálogo de camas';
   assert exists (select from public.pendientes where servicio_id = s and del_jefe and visto_en is null),
     'tarea del jefe, nueva para el equipo';
+  -- Ronda 3: laboratorios personalizados y adjuntos ficticios (sin archivo real)
+  assert (select count(*) from public.laboratorios_personalizados where servicio_id = s and anulado_en is null) = 3;
+  assert exists (select from public.laboratorios_personalizados where servicio_id = s and nombre = 'NT-proBNP'
+                    and valor_numero = 1450 and unidad = 'pg/mL'), 'NT-proBNP';
+  assert exists (select from public.laboratorios_personalizados where servicio_id = s and valor = '1:160'
+                    and valor_numero is null), 'resultado que no es número';
+  assert (select count(*) from public.adjuntos j join public.archivos a on a.id = j.archivo_id
+           where j.servicio_id = s and a.subido_en is not null and a.sha256 is not null and a.anulado_en is null) = 3;
+  assert (select count(*) from public.adjuntos where servicio_id = s and tipo = 'documento' and paginas = 2) = 1;
   assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null
             and estado = 'alta_demorada' and length(estado_motivo) > 0) = 2;
   assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null

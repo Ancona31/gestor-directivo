@@ -1,4 +1,11 @@
-import { CALIDAD_FOTO, LADO_MAXIMO_FOTO, dimensionesReducidas } from "./reglas";
+import {
+  BYTES_MAXIMOS_ESTUDIO,
+  CALIDAD_FOTO,
+  LADO_MAXIMO_FOTO,
+  OBJETIVO_ESTUDIO,
+  dimensionesReducidas,
+  siguienteIntentoEstudio,
+} from "./reglas";
 
 /**
  * Compresión de fotos en el navegador antes de subirlas (H-31): las funciones de Vercel no
@@ -30,4 +37,27 @@ export async function comprimirFoto(
   } finally {
     imagen.close();
   }
+}
+
+/**
+ * Foto de un estudio (Rx, TAC, RM…) para guardarla en el paciente: lado mayor 2000 px y
+ * ~300–500 KB, bajando calidad y luego tamaño mientras pese de más (reglas.ts,
+ * siguienteIntentoEstudio). Falla si ni así cabe en el tope de la base (3 MB).
+ */
+export async function comprimirEstudio(original: Blob): Promise<Blob> {
+  let intento: { ladoMaximo: number; calidad: number } = {
+    ladoMaximo: OBJETIVO_ESTUDIO.ladoMaximo,
+    calidad: OBJETIVO_ESTUDIO.calidadInicial,
+  };
+  let foto = await comprimirFoto(original, intento);
+  for (
+    let otro = siguienteIntentoEstudio(intento, foto.size);
+    otro;
+    otro = siguienteIntentoEstudio(intento, foto.size)
+  ) {
+    intento = otro;
+    foto = await comprimirFoto(original, intento);
+  }
+  if (foto.size > BYTES_MAXIMOS_ESTUDIO) throw new Error("La foto pesa demasiado aun comprimida");
+  return foto;
 }

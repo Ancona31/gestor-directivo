@@ -10,7 +10,15 @@ import {
   type Gris,
 } from "./imagen";
 import { VERSION_OCR } from "./recursos";
-import { buscarRotulos, distancia, plano, zonasDeValores, type PalabraOcr } from "./zonas";
+import {
+  buscarRotulos,
+  distancia,
+  plano,
+  separarRotulosPegados,
+  zonasDeValores,
+  type PalabraOcr,
+} from "./zonas";
+import { comparable } from "./canal";
 
 function lienzo(ancho: number, alto: number, fondo = 255): Gris {
   return { ancho, alto, datos: new Uint8Array(ancho * alto).fill(fondo) };
@@ -143,6 +151,34 @@ describe("zonas guiadas por el layout", () => {
     expect(zonas.anio?.textoPrevio).toBe("1990");
     // El nombre se ensancha a lo esperado (un sello pudo partir el renglón).
     expect(zonas.apellidos!.rect.ancho).toBeGreaterThan(507 - 249);
+  });
+
+  it("rótulo pegado a su valor (como lo entrega PaddleOCR) se separa", () => {
+    const [rotulo, valor] = separarRotulosPegados([p("EDAD:021", 550, 505, 650, 545)]);
+    expect(rotulo).toMatchObject({ texto: "EDAD:", x0: 550 });
+    expect(valor).toMatchObject({ texto: "021", x1: 650 });
+    expect(valor.x0).toBeCloseTo(550 + (100 * 5) / 8);
+    expect(separarRotulosPegados([p("PRUEBA", 1, 1, 2, 2)])).toHaveLength(1);
+    expect(separarRotulosPegados([p("curp:", 1, 1, 2, 2)])).toHaveLength(1);
+  });
+
+  it("valores a la derecha: solo del mismo renglón y sin invadir el rótulo", () => {
+    // Un título justo encima de CURP (caja alta, como la de PaddleOCR) no entra en su zona.
+    const hoja = [
+      ...HOJA.filter((x) => x.texto !== "CURP:" && x.texto !== "PUFP900315HYNRCC08"),
+      p("GENERALES", 211, 483, 321, 499),
+      p("CURP:", 141, 512, 204, 536),
+      p("PUFP900315HYNRCC08", 210, 512, 511, 536),
+    ];
+    const zonas = zonasDeValores(hoja, buscarRotulos(hoja), 1240);
+    expect(zonas.curp?.textoPrevio).toBe("PUFP900315HYNRCC08");
+    expect(zonas.curp!.rect.x).toBeGreaterThanOrEqual(204);
+    expect(zonas.apellidos!.rect.x).toBeGreaterThanOrEqual(225);
+  });
+
+  it("dos lecturas se comparan sin signos ni espacios dobles", () => {
+    expect(comparable("Prueba  Ficticio.")).toBe(comparable("PRUEBA FICTICIO"));
+    expect(comparable("PRUEBAFICTICIO")).not.toBe(comparable("PRUEBA FICTICIO"));
   });
 
   it("sin encabezados legibles, NSS y agregado se ubican por su forma", () => {

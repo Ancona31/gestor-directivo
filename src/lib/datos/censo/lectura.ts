@@ -219,6 +219,51 @@ export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
   };
 }
 
+// ── Estancias retiradas por error o anuladas (para restituir, solo el jefe) ────
+export interface EstanciaInvalidada {
+  id: string;
+  nombre: string;
+  cama: string | null;
+  ingresoEn: string;
+  invalidadaEn: string;
+  tipo: "anulado" | "error";
+  motivo: string | null;
+}
+
+/**
+ * Ingresos anulados o retirados por error del servicio, del más reciente al más viejo (RLS de
+ * la sesión). La restitución la hace `restituirEstancia` (solo el jefe).
+ */
+export async function leerEstanciasInvalidadas(
+  cliente: ClienteSupabase,
+  limite = 50,
+): Promise<EstanciaInvalidada[]> {
+  const { data, error } = await cliente
+    .from("estancias")
+    .select("id, paciente_id, cama, ingreso_en, invalidada_en, invalidada_tipo, invalidada_motivo")
+    .not("invalidada_en", "is", null)
+    .order("invalidada_en", { ascending: false })
+    .limit(limite);
+  if (error) throw errorCenso(error);
+  const filas = data ?? [];
+  const ids = [...new Set(filas.map((f) => f.paciente_id))];
+  const nombres = new Map<string, string>();
+  if (ids.length > 0) {
+    const pa = await cliente.from("pacientes").select("id, nombre_completo").in("id", ids);
+    if (pa.error) throw errorCenso(pa.error);
+    for (const x of pa.data ?? []) nombres.set(x.id, x.nombre_completo);
+  }
+  return filas.map((f) => ({
+    id: f.id,
+    nombre: nombres.get(f.paciente_id) ?? "Paciente",
+    cama: f.cama,
+    ingresoEn: f.ingreso_en,
+    invalidadaEn: f.invalidada_en!,
+    tipo: f.invalidada_tipo ?? "error",
+    motivo: f.invalidada_motivo,
+  }));
+}
+
 // ── Registro de cambios de un paciente (ficha → "Más") ─────────────────────────
 export interface CambioRegistro {
   /** ISO 8601. */

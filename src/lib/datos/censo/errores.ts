@@ -2,7 +2,8 @@
  * Errores de las operaciones del censo con un código estable para la interfaz. Las funciones
  * de 0042 responden con SQLSTATE y mensaje ya en español:
  *   22023 dato inválido · 42501 sin permiso · P0002 no encontrado · P0001 regla de negocio ·
- *   23505 + hint cama_ocupada · 40001 + hint conflicto_version.
+ *   23505 + hint cama_ocupada · 40001 + hint conflicto_version · 22023 + hint cuota_adjuntos
+ *   (ronda 3: el internamiento llegó al límite de adjuntos).
  */
 export type CodigoErrorCenso =
   | "dato_invalido"
@@ -11,6 +12,7 @@ export type CodigoErrorCenso =
   | "regla"
   | "cama_ocupada"
   | "conflicto_version"
+  | "cuota_adjuntos"
   | "desconocido";
 
 export class ErrorCenso extends Error {
@@ -39,17 +41,19 @@ export function errorCenso(error: ErrorPostgrest): ErrorCenso {
       ? "cama_ocupada"
       : error.hint === "conflicto_version" || code === "40001"
         ? "conflicto_version"
-        : code === "22023" || code === "23514" || code === "22P02"
-          ? "dato_invalido"
-          : code === "42501"
-            ? "sin_permiso"
-            : code === "P0002"
-              ? "no_encontrado"
-              : code === "P0001"
-                ? "regla"
-                : code === "23505"
-                  ? "cama_ocupada"
-                  : "desconocido";
+        : error.hint === "cuota_adjuntos"
+          ? "cuota_adjuntos"
+          : code === "22023" || code === "23514" || code === "22P02"
+            ? "dato_invalido"
+            : code === "42501"
+              ? "sin_permiso"
+              : code === "P0002"
+                ? "no_encontrado"
+                : code === "P0001"
+                  ? "regla"
+                  : code === "23505"
+                    ? "cama_ocupada"
+                    : "desconocido";
   const mensaje =
     codigo === "sin_permiso" && /permission denied/i.test(error.message)
       ? "Tu sesión no tiene permiso para esta acción."

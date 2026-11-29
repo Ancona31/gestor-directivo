@@ -10,8 +10,14 @@
  * nativo (<input capture>), sin getUserMedia.
  */
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Aviso, Boton, Campo, Icono, Tarjeta } from "@/componentes/ui";
-import type { EtapaLectura, FuncionLeer, RespuestaLectura } from "@/lib/cartilla/cliente";
+import { Aviso, BarraProgreso, Boton, Campo, Icono, Tarjeta } from "@/componentes/ui";
+import {
+  preparacionLocal,
+  type EtapaLectura,
+  type FuncionLeer,
+  type RespuestaLectura,
+} from "@/lib/cartilla/cliente";
+import { avanzarPorcentaje, type EstadoPreparacion } from "@/lib/cartilla/ocr/preparacion";
 import type {
   CampoCartilla,
   DatosConfirmadosCartilla,
@@ -35,10 +41,49 @@ type Estado =
   | { fase: "error"; respuesta: Extract<RespuestaLectura, { ok: false }> }
   | { fase: "revisar"; resultado: ResultadoCartilla };
 
+/** Textos de la primera descarga del lector (iguales en la pieza y en el embudo). */
+export const TEXTOS_CONFIGURANDO = {
+  titulo: "Configurando el lector",
+  detalle: "Solo la primera vez · unos segundos",
+  errorTitulo: "No se pudo descargar el lector",
+  error: "Revisa la conexión e intenta otra vez, o escribe los datos a mano.",
+} as const;
+
+/** Etapa visible de la lectura: "configurando" solo cuando de verdad se descarga el lector. */
+export type EtapaVisible = EtapaLectura | "configurando";
+
+/**
+ * Porcentaje mostrado de la primera descarga: sigue los bytes reales y, mientras el motor
+ * arranca, avanza estimado sin retroceder, sin quedarse quieto más de ~2 s y sin llegar a 100 %
+ * antes de estar listo (avanzarPorcentaje).
+ */
+function usePorcentajeSuave(estado: EstadoPreparacion | null): number {
+  const [mostrado, setMostrado] = useState(0);
+  const quieto = useRef({ valor: 0, desde: 0 });
+  const fraccion = estado?.fase === "preparando" ? estado.fraccion : 0;
+  const lista = estado?.fase === "lista";
+  const activo = estado?.fase === "preparando";
+  useEffect(() => {
+    if (!activo && !lista) return;
+    const paso = () =>
+      setMostrado((m) => {
+        const ahora = performance.now();
+        if (quieto.current.valor !== m) quieto.current = { valor: m, desde: ahora };
+        return avanzarPorcentaje(m, fraccion, ahora - quieto.current.desde, lista);
+      });
+    paso();
+    if (lista) return;
+    const t = window.setInterval(paso, 400);
+    return () => window.clearInterval(t);
+  }, [fraccion, lista, activo]);
+  return mostrado;
+}
+
 /**
  * Lectura de una foto de cartilla con el lector elegido (local por omisión), reutilizable: la usa
  * esta pieza y el embudo de ingreso real. Devuelve el <input capture> oculto que hay que montar,
- * `abrir()` para la cámara, la etapa en curso y `cancelar()`.
+ * `abrir()` para la cámara, la etapa en curso, `cancelar()` y, durante la primera descarga del
+ * lector, el porcentaje (`porcentaje`), el fallo (`falloDescarga`) y `reintentar()`.
  */
 export function useLecturaDeCartilla(
   leer: FuncionLeer | null,
@@ -46,12 +91,61 @@ export function useLecturaDeCartilla(
 ) {
   const entrada = useRef<HTMLInputElement>(null);
   const cancelador = useRef<AbortController | null>(null);
-  const [etapa, setEtapa] = useState<EtapaLectura | null>(null);
+  const pendiente = useRef<Blob | null>(null);
+  const [etapa, setEtapa] = useState<EtapaVisible | null>(null);
+  const [preparacion, setPreparacion] = useState<EstadoPreparacion | null>(null);
   const alLeerRef = useRef(alLeer);
   useEffect(() => {
     alLeerRef.current = alLeer;
   });
   useEffect(() => () => cancelador.current?.abort(), []);
+  const porcentaje = usePorcentajeSuave(preparacion);
+
+  const leerAhora = async (archivo: Blob, control: AbortController) => {
+    if (!leer) return;
+    setEtapa("leyendo");
+    const respuesta = await leer(archivo, {
+      senal: control.signal,
+      alProgresar: (x) => setEtapa((s) => (s !== null && s !== x ? x : s)),
+    });
+    if (control.signal.aborted) return;
+    setEtapa(null);
+    setPreparacion(null);
+    pendiente.current = null;
+    alLeerRef.current(respuesta);
+  };
+
+  /** Prepara el motor local (si hace falta) y luego lee la foto pendiente. */
+  const continuar = async (control: AbortController) => {
+    const archivo = pendiente.current;
+    if (!archivo || !leer) return;
+    if (leer.motorLocal) {
+      const prep = await preparacionLocal(leer.motorLocal);
+      if (control.signal.aborted) return;
+      if (prep.estado.fase !== "lista") {
+        const quitar = prep.suscribir((e) => {
+          if (control.signal.aborted) return;
+          setPreparacion(e);
+          // Solo se anuncia "Configurando" si de verdad se baja algo (no con la caché llena).
+          if (e.fase === "preparando" && e.descargando) setEtapa("configurando");
+          if (e.fase === "error") setEtapa("configurando");
+        });
+        setPreparacion(prep.estado);
+        if (prep.estado.fase === "preparando" && prep.estado.descargando) setEtapa("configurando");
+        else setEtapa("leyendo");
+        try {
+          await prep.obtener();
+        } catch {
+          quitar();
+          return; // queda el fallo a la vista con "Reintentar" y "Escribir a mano"
+        }
+        quitar();
+        if (control.signal.aborted) return;
+        setPreparacion({ fase: "lista" });
+      }
+    }
+    await leerAhora(archivo, control);
+  };
 
   const alElegir = async (e: ChangeEvent<HTMLInputElement>) => {
     const archivo = e.target.files?.[0];
@@ -60,14 +154,8 @@ export function useLecturaDeCartilla(
     cancelador.current?.abort();
     const control = new AbortController();
     cancelador.current = control;
-    setEtapa("leyendo");
-    const respuesta = await leer(archivo, {
-      senal: control.signal,
-      alProgresar: (x) => setEtapa((s) => (s !== null && s !== x ? x : s)),
-    });
-    if (control.signal.aborted) return;
-    setEtapa(null);
-    alLeerRef.current(respuesta);
+    pendiente.current = archivo;
+    await continuar(control);
   };
 
   const selector = (
@@ -86,12 +174,69 @@ export function useLecturaDeCartilla(
   return {
     selector,
     etapa,
+    /** 0–100 durante "configurando". */
+    porcentaje,
+    /** Mensaje si falló la primera descarga del lector (con `reintentar`). */
+    falloDescarga:
+      etapa === "configurando" && preparacion?.fase === "error" ? TEXTOS_CONFIGURANDO.error : null,
+    reintentar: () => {
+      cancelador.current?.abort();
+      const control = new AbortController();
+      cancelador.current = control;
+      setPreparacion({ fase: "preparando", fraccion: 0, descargando: true });
+      void continuar(control);
+    },
     abrir: () => entrada.current?.click(),
     cancelar: () => {
       cancelador.current?.abort();
+      pendiente.current = null;
       setEtapa(null);
+      setPreparacion(null);
     },
   };
+}
+
+/**
+ * Pantalla "Configurando el lector" (primera descarga): barra con porcentaje real, una línea de
+ * texto y "Escribir a mano" siempre visible; si falla, mensaje claro con "Reintentar".
+ */
+export function ConfigurandoLector({
+  porcentaje,
+  fallo,
+  onReintentar,
+  botonAMano,
+}: {
+  porcentaje: number;
+  fallo: string | null;
+  onReintentar: () => void;
+  botonAMano: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-4" data-prueba="configurando-lector">
+      {fallo ? (
+        <Aviso
+          tono="atencion"
+          titulo={TEXTOS_CONFIGURANDO.errorTitulo}
+          anunciar="cortes"
+          accion={
+            <Boton variante="tintado" tamano="compacto" onClick={onReintentar}>
+              Reintentar
+            </Boton>
+          }
+        >
+          {fallo}
+        </Aviso>
+      ) : (
+        <Tarjeta titulo={TEXTOS_CONFIGURANDO.titulo}>
+          <div className="flex flex-col gap-2" role="status">
+            <BarraProgreso valor={porcentaje} etiqueta={TEXTOS_CONFIGURANDO.titulo} />
+            <p className="text-pie text-texto-secundario">{TEXTOS_CONFIGURANDO.detalle}</p>
+          </div>
+        </Tarjeta>
+      )}
+      {botonAMano}
+    </div>
+  );
 }
 
 /** Motivo breve de un campo leído que hay que revisar (null si es seguro). */
@@ -118,7 +263,8 @@ export function LectorCartilla({
   );
   const selector = lectura.selector;
   const enCurso = lectura.etapa;
-  const visible: Estado = enCurso ? { fase: "leyendo", etapa: enCurso } : estado;
+  const visible: Estado =
+    enCurso && enCurso !== "configurando" ? { fase: "leyendo", etapa: enCurso } : estado;
 
   const abrirCamara = () => {
     alAbrirCamara?.();
@@ -135,6 +281,20 @@ export function LectorCartilla({
       Escribir a mano
     </Boton>
   );
+
+  if (enCurso === "configurando") {
+    return (
+      <>
+        {selector}
+        <ConfigurandoLector
+          porcentaje={lectura.porcentaje}
+          fallo={lectura.falloDescarga}
+          onReintentar={lectura.reintentar}
+          botonAMano={botonAMano}
+        />
+      </>
+    );
+  }
 
   if (visible.fase === "revisar") {
     return (

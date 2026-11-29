@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { FilaLista, Lista, Pantalla } from "@/componentes/ui";
 import {
   errorCamas,
@@ -39,6 +39,7 @@ export function Servicio({
   config,
   ocupacion,
   versiones,
+  censo,
 }: {
   config: { version: number; camas: number | null; umbrales: unknown; quirofano: unknown };
   ocupacion: {
@@ -48,6 +49,8 @@ export function Servicio({
     porcentaje: number | null;
   } | null;
   versiones: VersionConfig[];
+  /** Catálogo de camas, médico tratante y restituciones (CensoServicio). */
+  censo?: ReactNode;
 }) {
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -186,6 +189,8 @@ export function Servicio({
             }
           />
         </Lista>
+
+        {censo}
 
         {grupos.map((grupo) => (
           <Lista
