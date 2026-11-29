@@ -11,10 +11,14 @@ export function EnlaceNuevo({
   enlace,
   nombre,
   alCerrar,
+  titulo,
+  descripcion = "Cópialo y envíaselo. Por seguridad no se vuelve a mostrar; si se pierde, regéneralo.",
 }: {
   enlace: string | null;
   nombre: string;
   alCerrar: () => void;
+  titulo?: string;
+  descripcion?: string;
 }) {
   const [copiado, setCopiado] = useState(false);
   return (
@@ -22,8 +26,8 @@ export function EnlaceNuevo({
       <Modal
         abierto={enlace !== null}
         alCerrar={alCerrar}
-        titulo={`Enlace de ${nombre}`}
-        descripcion="Cópialo y envíaselo. Por seguridad no se vuelve a mostrar; si se pierde, regéneralo."
+        titulo={titulo ?? `Enlace de ${nombre}`}
+        descripcion={descripcion}
         tamano="chico"
         acciones={
           <>

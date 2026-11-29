@@ -181,6 +181,34 @@ export async function crearEnlace(
   );
 }
 
+/** Enlace de la computadora compartida del piso (0080): nombre + PIN para capturar. */
+export async function crearEnlacePiso(servicioId: string): Promise<string> {
+  return sinError(
+    await base().schema("app").rpc("crear_enlace_piso", { servicio: servicioId }),
+    "crear_enlace_piso",
+  );
+}
+
+/** Enlace de instalación (o contraseña nueva) de la cuenta de alguien (0082), como el script de operador. */
+export async function crearInstalacionCuenta(personaId: string): Promise<string> {
+  return sinError(
+    await base().schema("app").rpc("crear_instalacion_cuenta", { persona: personaId }),
+    "crear_instalacion_cuenta",
+  );
+}
+
+/** Nombra suplente de jefatura a un médico de base, de hoy a mañana (hora de Mérida). */
+export function nombrarSuplenteHoy(personaId: string) {
+  psql(`insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta)
+        select p.unidad_id, p.servicio_id, p.id, app.fecha_merida(now()), app.fecha_merida(now()) + 1
+          from public.personal p where p.id = '${uuid(personaId)}'`);
+}
+
+/** Exige segundo factor (passkey) a la cuenta de una persona (como tras instalarla, 0082). */
+export function exigirSegundoFactor(personaId: string) {
+  psql(`update public.personal set requiere_segundo_factor = true where id = '${uuid(personaId)}'`);
+}
+
 /** Id de una persona del servicio por su nombre. */
 export async function idDe(servicioId: string, nombre: string): Promise<string> {
   const { data, error } = await base()
@@ -193,13 +221,91 @@ export async function idDe(servicioId: string, nombre: string): Promise<string> 
   return data.id;
 }
 
-/** Crea (o regenera) el enlace personal de alguien del servicio (0050). */
-export async function crearEnlacePersona(servicioId: string, nombre: string): Promise<string> {
+/** PIN de prueba que reciben por omisión las personas con enlace (ver crearEnlacePersona). */
+export const PIN_DE_PRUEBA = "2468";
+
+/**
+ * Crea (o regenera) el enlace personal de alguien del servicio (0050). Por omisión le deja un
+ * PIN de prueba, para que su dispositivo no pase por /proteger (0081); `{ pin: null }` lo deja
+ * sin PIN (y sin quitar uno previo).
+ */
+export async function crearEnlacePersona(
+  servicioId: string,
+  nombre: string,
+  { pin = PIN_DE_PRUEBA }: { pin?: string | null } = {},
+): Promise<string> {
   const persona = await idDe(servicioId, nombre);
+  if (pin !== null) darPin(persona, pin);
   return sinError(
     await base().schema("app").rpc("crear_enlace_persona", { persona }),
     "crear_enlace_persona",
   );
+}
+
+/**
+ * SQL directo como postgres de la base LOCAL (credenciales de desarrollo del stack local), para
+ * lo que la API no expone: `privado`, `auditoria` y el reloj de las sesiones.
+ */
+export function psql(consulta: string): string {
+  return execFileSync("psql", ["-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", consulta], {
+    env: {
+      ...process.env,
+      PGHOST: "127.0.0.1",
+      PGPORT: process.env.SUPABASE_BD_PUERTO ?? "54322",
+      PGUSER: "postgres",
+      PGPASSWORD: "postgres",
+      PGDATABASE: "postgres",
+    },
+    encoding: "utf8",
+  }).trim();
+}
+
+function uuid(valor: string): string {
+  if (!/^[0-9a-f-]{36}$/.test(valor)) throw new Error("id inválido");
+  return valor;
+}
+
+/** Deja (o cambia) el PIN de una persona, con el mismo hash que usa la base (bcrypt). */
+export function darPin(personaId: string, pin: string) {
+  if (!/^\d{4}$/.test(pin)) throw new Error("PIN de 4 dígitos");
+  psql(`insert into privado.pines (personal_id, hash)
+        values ('${uuid(personaId)}', extensions.crypt('${pin}', extensions.gen_salt('bf', 4)))
+        on conflict (personal_id) do update set hash = excluded.hash, actualizado_en = now()`);
+}
+
+/** Lleva la última actividad de una sesión N minutos al pasado (para probar el bloqueo). */
+export function envejecerSesion(sesionId: string, minutos: number) {
+  const hace = `now() - make_interval(mins => ${Math.trunc(minutos)})`;
+  psql(`update public.sesiones_dispositivo
+           set creado_en = least(creado_en, ${hace}), ultimo_uso_en = least(ultimo_uso_en, ${hace})
+         where id = '${uuid(sesionId)}';
+        update privado.actividad_sesiones
+           set actividad_en = least(actividad_en, ${hace}),
+               desbloqueada_en = least(desbloqueada_en, ${hace})
+         where sesion_id = '${uuid(sesionId)}'`);
+}
+
+/** Avisos sin leer del jefe de un servicio (tipo y título). */
+export function avisosDelJefe(servicioId: string): { tipo: string; titulo: string }[] {
+  const salida = psql(`select coalesce(json_agg(json_build_object('tipo', tipo, 'titulo', titulo)
+                         order by creado_en), '[]')::text
+                         from public.notificaciones
+                        where servicio_id = '${uuid(servicioId)}' and destinatario_id is null
+                          and leida_en is null`);
+  return JSON.parse(salida || "[]");
+}
+
+/**
+ * Sube el máximo de dispositivos por persona de un servicio de prueba (0080; por omisión 2):
+ * los ayudantes que abren varios "celulares" de la misma persona no prueban ese límite.
+ */
+export function ampliarDispositivos(servicioId: string, maximo = 50) {
+  psql(`insert into public.configuracion_servicio (servicio_id, unidad_id)
+        select id, unidad_id from public.servicios where id = '${uuid(servicioId)}'
+        on conflict do nothing;
+        update public.configuracion_servicio
+           set banderas = banderas || jsonb_build_object('dispositivos_por_persona', ${Math.trunc(maximo)})
+         where servicio_id = '${uuid(servicioId)}'`);
 }
 
 /**
@@ -214,27 +320,12 @@ export function ultimaBitacoraDeSesion(sesionId: string): {
   contexto_origen: string;
   campos: string[];
 } | null {
-  if (!/^[0-9a-f-]{36}$/.test(sesionId)) throw new Error("id de sesión inválido");
-  const consulta = `select coalesce(json_build_object('operacion', operacion, 'navegador', navegador,
+  const salida =
+    psql(`select coalesce(json_build_object('operacion', operacion, 'navegador', navegador,
       'ip', host(ip), 'contexto_origen', contexto_origen, 'campos', campos)::text, '')
     from auditoria.cambios
-   where tabla = 'public.sesiones_dispositivo' and registro_id = '${sesionId}'
-   order by id desc limit 1`;
-  const salida = execFileSync(
-    "psql",
-    ["-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", consulta],
-    {
-      env: {
-        ...process.env,
-        PGHOST: "127.0.0.1",
-        PGPORT: process.env.SUPABASE_BD_PUERTO ?? "54322",
-        PGUSER: "postgres",
-        PGPASSWORD: "postgres",
-        PGDATABASE: "postgres",
-      },
-      encoding: "utf8",
-    },
-  ).trim();
+   where tabla = 'public.sesiones_dispositivo' and registro_id = '${uuid(sesionId)}'
+   order by id desc limit 1`);
   return salida ? JSON.parse(salida) : null;
 }
 
@@ -298,6 +389,10 @@ export async function dispositivoDe(servicioId: string, nombre?: string) {
       .rpc("canjear_enlace", { token, usuario: data.user.id, navegador: "E2E", ip: null }),
     "canjear_enlace",
   );
+  // Es un "celular" de la prueba, no un intruso: su aviso de dispositivo nuevo queda leído para
+  // que la alerta "¿No fuiste tú?" no tape las pantallas del navegador de la misma persona.
+  psql(`update public.notificaciones set leida_en = now()
+         where tipo = 'dispositivo_nuevo' and recurso_id = '${uuid(data.user.id)}'`);
   return cliente;
 }
 
@@ -320,6 +415,7 @@ async function enlaceSinRevocar(servicioId: string, nombre: string): Promise<str
   const llave = `${servicioId}:${nombre}`;
   const previo = enlaces.get(llave);
   if (previo) return previo;
+  ampliarDispositivos(servicioId);
   const token = await crearEnlacePersona(servicioId, nombre);
   enlaces.set(llave, token);
   return token;

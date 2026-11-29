@@ -41,3 +41,81 @@ export async function jefeVigente(cliente: ClienteSupabase): Promise<JefeVigente
     unidadId: data.unidad_id,
   };
 }
+
+/** Estado del dispositivo de quien llama, aunque esté bloqueado (app.fn_estado_sesion, 0081). */
+export interface EstadoDispositivo {
+  estado: "vigente" | "bloqueada" | "cerrada";
+  ambito: string;
+  compartida: boolean;
+  nombreFijo: boolean;
+  personaId: string | null;
+  personaNombre: string | null;
+  tienePasskey: boolean;
+  tienePin: boolean;
+  bloqueoMin: number | null;
+}
+
+/**
+ * Estado del dispositivo (marca actividad si está vigente). null si quien llama no tiene sesión
+ * de dispositivo (sin sesión o cuenta del jefe).
+ */
+export async function estadoDispositivo(
+  cliente: ClienteSupabase,
+): Promise<EstadoDispositivo | null> {
+  const { data: claims } = await cliente.auth.getClaims();
+  if (!claims?.claims?.sub || !claims.claims.is_anonymous) return null;
+  const { data, error } = await cliente.schema("app").rpc("fn_estado_sesion");
+  if (error) throw new Error(`No se pudo leer el estado del dispositivo: ${error.message}`);
+  const fila = data?.[0];
+  if (!fila) return null;
+  return {
+    estado: fila.estado as EstadoDispositivo["estado"],
+    ambito: fila.ambito,
+    compartida: fila.compartida,
+    nombreFijo: fila.nombre_fijo,
+    personaId: fila.personal_id,
+    personaNombre: fila.personal_nombre,
+    tienePasskey: fila.tiene_passkey,
+    tienePin: fila.tiene_pin,
+    bloqueoMin: fila.bloqueo_min,
+  };
+}
+
+/** Cuenta con contraseña de quien llama (jefe o suplente), aunque aún falte su segundo factor. */
+export interface EstadoCuenta {
+  personaId: string;
+  nombre: string;
+  titular: boolean;
+  suplenciaVigente: boolean;
+  requiereSegundoFactor: boolean;
+  tienePasskey: boolean;
+  verificada: boolean;
+}
+
+export async function estadoCuenta(cliente: ClienteSupabase): Promise<EstadoCuenta | null> {
+  const { data: claims } = await cliente.auth.getClaims();
+  if (!claims?.claims?.sub || claims.claims.is_anonymous) return null;
+  const { data, error } = await cliente.schema("app").rpc("fn_estado_cuenta");
+  if (error) throw new Error(`No se pudo leer la cuenta: ${error.message}`);
+  const fila = data?.[0];
+  if (!fila) return null;
+  return {
+    personaId: fila.personal_id,
+    nombre: fila.nombre,
+    titular: fila.titular,
+    suplenciaVigente: fila.suplencia_vigente,
+    requiereSegundoFactor: fila.requiere_segundo_factor,
+    tienePasskey: fila.tiene_passkey,
+    verificada: fila.verificada,
+  };
+}
+
+/** Pantalla que le toca a una cuenta que entró con contraseña pero aún no es jefe vigente. */
+export function pasoDeCuenta(
+  cuenta: EstadoCuenta,
+): "/entrar/segundo-factor" | "/entrar/verificar" | null {
+  if (!cuenta.titular && !cuenta.suplenciaVigente) return null;
+  if (cuenta.requiereSegundoFactor && !cuenta.tienePasskey) return "/entrar/segundo-factor";
+  if (cuenta.requiereSegundoFactor && !cuenta.verificada) return "/entrar/verificar";
+  return null;
+}

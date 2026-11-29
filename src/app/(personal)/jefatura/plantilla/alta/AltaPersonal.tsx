@@ -77,6 +77,16 @@ const pasos: PasoEmbudo[] = [
     opciones: Object.entries(TURNOS_LABORALES).map(([valor, etiqueta]) => ({ valor, etiqueta })),
   },
   {
+    id: "acceso_hasta",
+    tipo: "fecha",
+    pregunta: "¿Hasta cuándo rota?",
+    ayuda:
+      "Solo si es residente rotante: su último día. Al terminar ese día su acceso se apaga solo y te avisamos 7 días antes. En blanco si es del servicio.",
+    obligatorio: false,
+    minimo: () => new Date().toISOString().slice(0, 10),
+    mostrarSi: (r) => r.tipo === "residente",
+  },
+  {
     id: "rol",
     tipo: "unica",
     pregunta: "¿Recibe pacientes por rol?",
@@ -203,6 +213,10 @@ export function AltaPersonal() {
           grado: typeof r.grado === "string" ? (r.grado as Grado) : undefined,
           turno: typeof r.turno === "string" && r.turno ? (r.turno as TurnoLaboral) : undefined,
           entraAlRol: r.rol === "si",
+          accesoHasta:
+            r.tipo === "residente" && typeof r.acceso_hasta === "string" && r.acceso_hasta
+              ? r.acceso_hasta
+              : undefined,
         });
         if (!resultado.ok) throw new Error(resultado.error);
         setListo({ id: resultado.valor.id, nombre });

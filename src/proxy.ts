@@ -2,14 +2,19 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   esRutaJefatura,
   esRutaPersonal,
+  RUTA_DESBLOQUEAR,
   RUTA_ENTRAR_JEFE,
+  RUTA_PROTEGER,
   RUTA_SIN_ACCESO,
+  rutaDeAcceso,
 } from "@/lib/acceso/canje";
 import { clienteConCookies } from "@/lib/datos/cookies";
-import { jefeVigente, sesionVigente } from "@/lib/datos/sesion";
+import { estadoCuenta, estadoDispositivo, jefeVigente, pasoDeCuenta } from "@/lib/datos/sesion";
 
 /**
  * Antes de cada página: refresca la sesión de Supabase (escribe las cookies renovadas) y,
+ * en las rutas de (personal), lee el estado del dispositivo (vigente, bloqueado o cerrado; marca
+ * actividad) y manda a desbloquear o a proteger el dispositivo cuando toca. Además,
  * en las rutas de (personal), exige una sesión de dispositivo vigente o la cuenta del jefe. Sin
  * ninguna, a la página genérica "pide el enlace a tu jefe de servicio". Las pantallas de la
  * jefatura exigen la cuenta del jefe; sin ella, a la entrada con correo y contraseña. Es una
@@ -39,13 +44,21 @@ export async function proxy(request: NextRequest) {
     request.headers,
   );
 
-  if (esRutaJefatura(ruta)) {
-    // Sin cuenta de jefe: a la entrada, sin cerrar la sesión del dispositivo que hubiera.
-    const jefe = await jefeVigente(cliente).catch(() => null);
-    if (jefe) return respuesta;
-    const fuera = redirigir(request, `${RUTA_ENTRAR_JEFE}?siguiente=${encodeURIComponent(ruta)}`);
+  const conCookies = (fuera: NextResponse) => {
     for (const cookie of respuesta.cookies.getAll()) fuera.cookies.set(cookie);
     return fuera;
+  };
+
+  if (esRutaJefatura(ruta)) {
+    // Sin cuenta de jefe: a la entrada, sin cerrar la sesión del dispositivo que hubiera. Una
+    // cuenta que entró con contraseña pero aún no pasa su huella o cara: a su segundo factor.
+    const jefe = await jefeVigente(cliente).catch(() => null);
+    if (jefe) return respuesta;
+    const cuenta = await estadoCuenta(cliente).catch(() => null);
+    const paso = cuenta ? pasoDeCuenta(cuenta) : null;
+    return conCookies(
+      redirigir(request, `${paso ?? RUTA_ENTRAR_JEFE}?siguiente=${encodeURIComponent(ruta)}`),
+    );
   }
 
   if (!esRutaPersonal(ruta)) {
@@ -54,15 +67,33 @@ export async function proxy(request: NextRequest) {
     return respuesta;
   }
 
-  const sesion = await sesionVigente(cliente).catch(() => null);
-  // El jefe con su cuenta también usa las pantallas del personal (censo).
-  if (!sesion && (await jefeVigente(cliente).catch(() => null))) return respuesta;
-  if (!sesion) {
-    // Revocada o inexistente: se limpian las cookies locales para no reintentar con ellas.
+  // Estado del dispositivo (0080–0081); marca actividad si está vigente.
+  const dispositivo = await estadoDispositivo(cliente).catch(() => null);
+  if (!dispositivo) {
+    // El jefe con su cuenta también usa las pantallas del personal (censo).
+    if (!rutaDeAcceso(ruta) && (await jefeVigente(cliente).catch(() => null))) return respuesta;
+  }
+  if (!dispositivo || dispositivo.estado === "cerrada") {
+    // Revocada, vencida o inexistente: se limpian las cookies locales para no reintentar con ellas.
     await cliente.auth.signOut({ scope: "local" }).catch(() => undefined);
-    const fuera = redirigir(request, RUTA_SIN_ACCESO);
-    for (const cookie of respuesta.cookies.getAll()) fuera.cookies.set(cookie);
-    return fuera;
+    return conCookies(redirigir(request, RUTA_SIN_ACCESO));
+  }
+  const conNombre = dispositivo.ambito === "personal" || dispositivo.ambito === "quirofano";
+  if (conNombre && dispositivo.estado === "bloqueada") {
+    // Bloqueado de verdad en la base: solo la pantalla de desbloqueo.
+    if (ruta === RUTA_DESBLOQUEAR) return respuesta;
+    return conCookies(
+      redirigir(request, `${RUTA_DESBLOQUEAR}?siguiente=${encodeURIComponent(ruta)}`),
+    );
+  }
+  if (
+    dispositivo.nombreFijo &&
+    !dispositivo.tienePasskey &&
+    !dispositivo.tienePin &&
+    ruta !== RUTA_PROTEGER
+  ) {
+    // Dispositivo personal recién dado de alta: primero su huella, cara o PIN.
+    return conCookies(redirigir(request, RUTA_PROTEGER));
   }
   return respuesta;
 }

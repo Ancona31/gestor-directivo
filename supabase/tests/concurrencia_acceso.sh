@@ -16,6 +16,11 @@
 #      persona inactiva.
 #   h) dos regeneraciones simultáneas del enlace de la misma persona: ambas terminan y queda uno.
 #   i) regenerar o dar de baja a una persona no toca los dispositivos de otra.
+#   Acceso (0080–0081):
+#   j) 5 canjes simultáneos del enlace de una persona con máximo 2: exactamente 2 dispositivos
+#      y el enlace queda agotado.
+#   k) 8 intentos simultáneos de PIN equivocado en la computadora del piso: el conteo es exacto
+#      (4 "incorrecto", 4 "bloqueado"), un solo aviso al jefe.
 #   e) dos jefes se desactivan mutuamente a la vez: el servicio nunca queda sin jefe activo.
 set -euo pipefail
 
@@ -35,12 +40,17 @@ bien() { echo "  ✓ $*"; }
 uuid() { q -c "select gen_random_uuid()"; }
 UNIDAD="$(uuid)"; SERVICIO="$(uuid)"; J1="$(uuid)"; J2="$(uuid)"; P1="$(uuid)"; P2="$(uuid)"
 R1="$(uuid)"; R2="$(uuid)"; R3="$(uuid)"
-D=(); for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do D+=("$(uuid)"); done
+D=(); for _ in $(seq 26); do D+=("$(uuid)"); done
 CORRIDA="${SERVICIO:0:8}"
 
 limpiar() {
   q <<SQL >/dev/null 2>&1 || true
 set session_replication_role = replica;
+delete from public.notificaciones where servicio_id = '$SERVICIO';
+delete from public.eventos_acceso where servicio_id = '$SERVICIO';
+delete from privado.pin_intentos where personal_id in ('$R1', '$R2', '$R3');
+delete from privado.pines where personal_id in ('$R1', '$R2', '$R3');
+delete from privado.actividad_sesiones a using public.sesiones_dispositivo s where s.id = a.sesion_id and s.servicio_id = '$SERVICIO';
 delete from public.sesiones_dispositivo where servicio_id = '$SERVICIO';
 delete from privado.enlaces_acceso where servicio_id = '$SERVICIO';
 delete from public.personal where servicio_id = '$SERVICIO';
@@ -253,6 +263,43 @@ otra=$(q -c "select count(*) from public.sesiones_dispositivo where personal_dec
 [[ "$otra" == 2 ]] && bien "los dos dispositivos de la otra persona siguen dentro" || falla "dispositivos vigentes de la otra persona: $otra"
 cerrada=$(q -c "select count(*) from public.sesiones_dispositivo where id = '${D[8]}' and revocada_en is not null")
 [[ "$cerrada" == 1 ]] && bien "el dispositivo del enlace regenerado quedó fuera" || falla "el dispositivo del enlace regenerado sigue dentro"
+
+echo "j) 5 canjes simultáneos del enlace de una persona (máximo 2)"
+q -c "update public.personal set activo = true where id = '$R1'" >/dev/null
+TJ="$(q -c "select app.crear_enlace_persona('$R1')")"
+abrir_barrera_en 0.8; sleep 0.3
+for i in 13 14 15 16 17; do
+  { esperar_barrera; echo "select (app.canjear_enlace('$TJ', '${D[$i]}', 'concurrencia', null)).id;"; } \
+    | q_tolerante > "$TMP/j_$i.out" &
+done
+wait
+vivas=$(q -c "select count(*) from public.sesiones_dispositivo s join privado.enlaces_acceso e on e.id = s.enlace_id
+               where e.personal_id = '$R1' and e.revocado_en is null and s.revocada_en is null")
+agotado=$(q -c "select agotado_en is not null from privado.enlaces_acceso where personal_id = '$R1' and revocado_en is null")
+[[ "$vivas" == 2 ]] && bien "exactamente 2 dispositivos" || falla "dispositivos: $vivas"
+[[ "$agotado" == t ]] && bien "el enlace quedó agotado" || falla "enlace agotado: $agotado"
+
+echo "k) 8 intentos simultáneos de PIN equivocado en el piso"
+q -c "insert into privado.pines (personal_id, hash) values ('$R1', crypt('1234', gen_salt('bf', 4)))
+      on conflict (personal_id) do update set hash = excluded.hash" >/dev/null
+TP="$(q -c "select app.crear_enlace_piso('$SERVICIO')")"
+q -c "select (app.canjear_enlace('$TP', '${D[18]}', 'piso', null)).id" >/dev/null
+abrir_barrera_en 0.8; sleep 0.3
+for i in $(seq 8); do
+  { esperar_barrera; cat <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.sub', '${D[18]}', false) is null;
+select app.fn_desbloquear_piso('$R1', '9999');
+SQL
+  } | q_tolerante > "$TMP/k_$i.out" &
+done
+wait
+incorrectos=$(cat "$TMP"/k_*.out | grep -c '^incorrecto$' || true)
+bloqueados=$(cat "$TMP"/k_*.out | grep -c '^bloqueado$' || true)
+avisos=$(q -c "select count(*) from public.notificaciones where servicio_id = '$SERVICIO' and tipo = 'pin_bloqueado'")
+[[ "$incorrectos" == 4 && "$bloqueados" == 4 ]] && bien "4 incorrectos y 4 bloqueados" \
+  || { falla "incorrectos $incorrectos, bloqueados $bloqueados"; cat "$TMP"/k_*.out | grep -v '^t$\|^f$' | head -5; }
+[[ "$avisos" == 1 ]] && bien "un solo aviso al jefe" || falla "avisos: $avisos"
 
 echo "e) dos jefes se desactivan mutuamente a la vez"
 q_tolerante > "$TMP/e1.out" <<SQL &

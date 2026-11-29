@@ -55,6 +55,8 @@ export async function canjearEnlace(entrada: {
   usuarioId: string;
   navegador: string | null;
   ip: string | null;
+  /** Sesión anterior de ESTE dispositivo: si era del mismo enlace, no gasta un lugar (0080). */
+  reemplaza?: string | null;
 }): Promise<SesionCanjeada | null> {
   const { data, error } = await clientePrivilegiado()
     .schema("app")
@@ -63,6 +65,7 @@ export async function canjearEnlace(entrada: {
       usuario: entrada.usuarioId,
       navegador: entrada.navegador ?? "",
       ip: entrada.ip,
+      reemplaza: (entrada.reemplaza ?? null) as string,
     });
   if (error?.code === "28000") return null;
   if (error || !data) throw new Error(`canjear_enlace falló: ${error?.message ?? "sin sesión"}`);
