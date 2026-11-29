@@ -1,0 +1,153 @@
+/**
+ * Lectura del censo del día en una sola llamada (`app.censo_del_dia()`, 0043): respeta la RLS
+ * de la sesión. `armarCenso` le agrega lo que deducen las reglas puras (src/lib/dominio/censo):
+ * número de paciente, estado efectivo, siguiente paso, alertas de laboratorio y de tiempo,
+ * reloj de cadera, sugerencia de Hb posquirúrgica y contadores del encabezado. Es todo lo que
+ * necesitan las vistas lista, tabla y tablero, la entrega de guardia y el impreso.
+ */
+import type { ClienteSupabase } from "@/lib/datos/cookies";
+import {
+  alertaTiempoEnEstado,
+  alertasLaboratorio,
+  contadoresEncabezado,
+  diasCamaPerdidos,
+  estadoEfectivo,
+  estanciaProlongada,
+  normalizarConfig,
+  relojMeta,
+  siguientePaso,
+  sugerirHbPosquirurgica,
+  textoPendiente,
+  type AlertaLab,
+  type AlertaTiempo,
+  type CensoCrudo,
+  type CirugiaDiaPrevio,
+  type ConfigCenso,
+  type ContadoresEncabezado,
+  type EgresoDelDia,
+  type EstadoEstancia,
+  type FilaCenso,
+  type RelojMeta,
+  type SiguientePaso,
+} from "@/lib/dominio/censo";
+import { errorCenso } from "./errores";
+
+export interface PacienteDelCenso extends FilaCenso {
+  /** 1, 2, 3… en el orden en que llega (cama; en espera al final). */
+  numero: number;
+  estadoEfectivo: EstadoEstancia;
+  siguientePaso: SiguientePaso;
+  alertasLab: AlertaLab[];
+  alertaTiempo: AlertaTiempo | null;
+  estanciaProlongada: boolean;
+  /** Días de estancia por arriba de lo esperado para el diagnóstico. */
+  estanciaMayorQueEsperada: boolean;
+  relojMeta: RelojMeta | null;
+  sugerirHbPosquirurgica: boolean;
+  diasCamaPerdidos: number;
+  /** Alergias o anticoagulante: ícono rojo siempre visible. */
+  alertaRoja: boolean;
+  /** Textos de la burbuja de pendientes, en orden. */
+  pendientesTexto: string[];
+  /** A cargo de otro servicio sin la actualización de hoy. */
+  faltaActualizacionHoy: boolean;
+}
+
+export interface CensoDelDia {
+  /** Día X de la bitácora (07:00 de X a 06:59 de X+1, Mérida). */
+  fechaBitacora: string;
+  desde: string;
+  hasta: string;
+  generadoEn: string;
+  servicio: { id: string; nombre: string } | null;
+  config: ConfigCenso;
+  contadores: ContadoresEncabezado;
+  pacientes: PacienteDelCenso[];
+  /** Ids de los graves, para su sección propia arriba. */
+  graves: string[];
+  egresosDelDia: EgresoDelDia[];
+  cirugiasDiaPrevio: (CirugiaDiaPrevio & { sugerirHbPosquirurgica: boolean })[];
+}
+
+export async function leerCensoCrudo(cliente: ClienteSupabase): Promise<CensoCrudo> {
+  const { data, error } = await cliente.schema("app").rpc("censo_del_dia");
+  if (error) throw errorCenso(error);
+  return data as unknown as CensoCrudo;
+}
+
+export async function leerCensoDelDia(
+  cliente: ClienteSupabase,
+  ahora = new Date(),
+): Promise<CensoDelDia> {
+  return armarCenso(await leerCensoCrudo(cliente), ahora);
+}
+
+export function armarCenso(c: CensoCrudo, ahora: Date): CensoDelDia {
+  const config = normalizarConfig(c.config);
+  const pacientes = c.pacientes.map((f, i): PacienteDelCenso => {
+    const fin = f.cirugia?.salida_quirofano ?? f.cirugia?.entrada_quirofano ?? null;
+    const operado = f.cirugia?.estado === "realizada";
+    const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora);
+    return {
+      ...f,
+      numero: i + 1,
+      estadoEfectivo: estado,
+      siguientePaso: siguientePaso(f, ahora),
+      alertasLab: alertasLaboratorio(f.labs, config),
+      alertaTiempo: alertaTiempoEnEstado(estado, f.estado_desde, ahora, config),
+      estanciaProlongada: estanciaProlongada(f.dias_estancia, config),
+      estanciaMayorQueEsperada: f.dias_estancia > f.dias_esperados,
+      relojMeta: relojMeta(
+        f.meta_tiempo,
+        f.ingreso_en,
+        ahora,
+        operado ? (f.cirugia?.entrada_quirofano ?? null) : null,
+      ),
+      sugerirHbPosquirurgica: operado
+        ? sugerirHbPosquirurgica(f.cirugia?.sangrado_ml ?? null, fin, f.labs, config)
+        : false,
+      diasCamaPerdidos: diasCamaPerdidos(f.horas_alta_demorada),
+      alertaRoja: f.paciente.alergias.length > 0 || f.anticoagulante,
+      pendientesTexto: f.pendientes.map(textoPendiente),
+      faltaActualizacionHoy:
+        f.a_cargo_otro_servicio !== null && !f.a_cargo_otro_servicio.actualizado_hoy,
+    };
+  });
+  const porEstancia = new Map(c.pacientes.map((f) => [f.estancia_id, f]));
+  return {
+    fechaBitacora: c.fecha_bitacora,
+    desde: c.desde,
+    hasta: c.hasta,
+    generadoEn: c.generado_en,
+    servicio: c.servicio,
+    config,
+    contadores: contadoresEncabezado(
+      c.pacientes,
+      {
+        ingresos: c.contadores_base.ingresos,
+        egresos: c.contadores_base.egresos,
+        cirugiasRealizadas: c.contadores_base.cirugias_realizadas,
+      },
+      c.ocupacion?.camas_censables ?? null,
+      ahora,
+      config,
+    ),
+    pacientes,
+    graves: pacientes.filter((p) => p.grave).map((p) => p.estancia_id),
+    egresosDelDia: c.egresos_del_dia,
+    cirugiasDiaPrevio: c.cirugias_dia_previo.map((cx) => {
+      const fila = cx.estancia_id ? porEstancia.get(cx.estancia_id) : undefined;
+      return {
+        ...cx,
+        sugerirHbPosquirurgica: fila
+          ? sugerirHbPosquirurgica(
+              cx.sangrado_ml,
+              cx.salida_quirofano ?? cx.entrada_quirofano,
+              fila.labs,
+              config,
+            )
+          : false,
+      };
+    }),
+  };
+}

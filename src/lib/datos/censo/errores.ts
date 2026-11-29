@@ -1,0 +1,60 @@
+/**
+ * Errores de las operaciones del censo con un código estable para la interfaz. Las funciones
+ * de 0042 responden con SQLSTATE y mensaje ya en español:
+ *   22023 dato inválido · 42501 sin permiso · P0002 no encontrado · P0001 regla de negocio ·
+ *   23505 + hint cama_ocupada · 40001 + hint conflicto_version.
+ */
+export type CodigoErrorCenso =
+  | "dato_invalido"
+  | "sin_permiso"
+  | "no_encontrado"
+  | "regla"
+  | "cama_ocupada"
+  | "conflicto_version"
+  | "desconocido";
+
+export class ErrorCenso extends Error {
+  readonly codigo: CodigoErrorCenso;
+  readonly sqlstate: string | null;
+
+  constructor(codigo: CodigoErrorCenso, mensaje: string, sqlstate: string | null = null) {
+    super(mensaje);
+    this.name = "ErrorCenso";
+    this.codigo = codigo;
+    this.sqlstate = sqlstate;
+  }
+}
+
+interface ErrorPostgrest {
+  code?: string | null;
+  message: string;
+  hint?: string | null;
+}
+
+/** Traduce el error de PostgREST. El mensaje de la base se muestra tal cual (ya es para el usuario). */
+export function errorCenso(error: ErrorPostgrest): ErrorCenso {
+  const code = error.code ?? null;
+  const codigo: CodigoErrorCenso =
+    error.hint === "cama_ocupada"
+      ? "cama_ocupada"
+      : error.hint === "conflicto_version" || code === "40001"
+        ? "conflicto_version"
+        : code === "22023" || code === "23514" || code === "22P02"
+          ? "dato_invalido"
+          : code === "42501"
+            ? "sin_permiso"
+            : code === "P0002"
+              ? "no_encontrado"
+              : code === "P0001"
+                ? "regla"
+                : code === "23505"
+                  ? "cama_ocupada"
+                  : "desconocido";
+  const mensaje =
+    codigo === "sin_permiso" && /permission denied/i.test(error.message)
+      ? "Tu sesión no tiene permiso para esta acción."
+      : codigo === "desconocido"
+        ? `No se pudo completar la operación (${error.message}).`
+        : error.message;
+  return new ErrorCenso(codigo, mensaje, code);
+}
