@@ -1,0 +1,1878 @@
+"use client";
+
+/**
+ * Embudo de INGRESO real (maqueta aprobada docs/maquetas/embudos-ingreso.html): las cuatro vías
+ * contra Supabase, con la lógica de src/lib/dominio/censo y los envoltorios de src/lib/datos/censo.
+ * Una pregunta por pantalla; al tocar una opción avanza sola; "Ir al resumen" en cuanto están
+ * los obligatorios; resumen editable con un solo confirmar; borrador que se retoma.
+ */
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import {
+  AlertaEnLinea,
+  Aviso,
+  BloqueRiesgo,
+  BotonPie,
+  CampoEmbudo,
+  CapaProceso,
+  CasillaEmbudo,
+  CasillasConNinguna,
+  EmbudoGuiado,
+  EncabezadoGrupo,
+  EstadoResumen,
+  FichaResumen,
+  FilaResumen,
+  GrupoOpcionesEmbudo,
+  GrupoResumen,
+  Icono,
+  OpcionEmbudo,
+  PendientesResumen,
+  SegmentosCampo,
+  TarjetaEleccion,
+  TarjetaNota,
+  TecladoNumerico,
+  avanzarFlujo,
+  desmarcarPasos,
+  editarDesdeResumen,
+  estadoFlujoValido,
+  guardarBorrador,
+  iniciarFlujo,
+  irAlResumen,
+  leerBorradores,
+  marcarPaso,
+  pasosRestantes,
+  posicionEnFlujo,
+  quitarBorrador,
+  retrocederFlujo,
+  valorDeTexto,
+  type Borrador,
+  type EstadoFlujo,
+  type JuicioValor,
+  type TonoCampo,
+} from "@/componentes/ui";
+import { motivoDeCampo, useLecturaDeCartilla } from "@/componentes/cartilla/LectorCartilla";
+import { leerConLectorLocal, precargarLectorLocal, type RespuestaLectura } from "@/lib/cartilla/cliente";
+import type { DatosParaIngreso, DiagnosticoIngreso, PacientePorNss } from "@/lib/datos/censo/ingreso";
+import { ETIQUETA_LADO, type ViaIngreso } from "@/lib/dominio/censo";
+import { validarAgregado } from "@/lib/dominio/agregado";
+import { digitoVerificadorNss, validarNss } from "@/lib/dominio/nss";
+import { buscarDiagnosticos, buscarPorNss, confirmarIngreso, type ClavesIngreso } from "@/app/(personal)/censo/ingresar/acciones";
+import {
+  ALERGIAS,
+  ANTICOAGULANTES,
+  CRONICAS,
+  ESTUDIOS_LESION,
+  ESTUDIOS_PROTOCOLO,
+  LABS_ESPECIALES_OPCIONES,
+  MOTIVOS_EVOLUCION_POSQX,
+  MOTIVOS_OTRO_SERVICIO,
+  SERVICIOS_ORIGEN,
+  SIN_IR_AL_RESUMEN,
+  VIAS,
+  agregadoOk,
+  conProtocolo,
+  datosEnBlanco,
+  definicionIngreso,
+  definicionesLabs,
+  edadDe,
+  estadoPrevisto,
+  formatoLab,
+  hbPosqxSugerida,
+  identidadOk,
+  labsDelIngreso,
+  lineaResuelto,
+  necesitaValoraciones,
+  nombreOk,
+  nssOk,
+  obligatoriosOk,
+  pendientesPrevistos,
+  preqSugerido,
+  tiroides,
+  type ClaveLab,
+  type ClaveTeclado,
+  type DatosEmbudoIngreso,
+} from "./flujo-ingreso";
+
+const VERSION_BORRADOR = 1;
+const ESPERA_TOQUE = 170;
+
+interface ContenidoBorrador {
+  d: DatosEmbudoIngreso;
+  flujo: EstadoFlujo;
+  claves: ClavesIngreso;
+  hechos: string[];
+}
+
+interface Estado {
+  d: DatosEmbudoIngreso;
+  flujo: EstadoFlujo;
+  dir: 1 | -1 | 0;
+  /** Texto del teclado numérico del paso actual. */
+  kp: string;
+  /** Esperando el avance automático (no se aceptan más toques). */
+  ocupado: boolean;
+  notaYa: boolean;
+  riesgo: { titulo: string; subtitulo: string; detalle: string } | null;
+}
+
+type Accion =
+  | {
+      tipo: "cambiar";
+      cambio: (d: DatosEmbudoIngreso) => DatosEmbudoIngreso;
+      /** Pasos que dejan de estar resueltos y los que pasan a venir ya resueltos. */
+      previos?: { limpiar: readonly string[]; marcar: readonly string[] };
+    }
+  | { tipo: "responder"; paso: string; cambio?: (d: DatosEmbudoIngreso) => DatosEmbudoIngreso; marca?: "hecho" | "despues"; olvidar?: readonly string[] }
+  | { tipo: "avanzarSi"; paso: string }
+  | { tipo: "atras" }
+  | { tipo: "resumen" }
+  | { tipo: "editar"; paso: string }
+  | { tipo: "kp"; texto: string }
+  | { tipo: "esperar"; notaYa?: boolean; riesgo?: Estado["riesgo"] }
+  | { tipo: "reiniciar"; estado: Estado };
+
+const LABS_TECLADO = new Set<string>(["hb", "tp", "plaquetas", "glucosa", "tsh", "hbpq"]);
+const nuevaClave = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
+        (Number(c) ^ (Math.random() * 16) >> (Number(c) / 4)).toString(16),
+      );
+const nuevasClaves = (): ClavesIngreso => ({ ingreso: nuevaClave(), hbpq: nuevaClave(), vpo: nuevaClave(), vpa: nuevaClave() });
+
+function valorTeclado(d: DatosEmbudoIngreso, paso: string): string {
+  if (paso === "hbpq") return typeof d.hbpq === "number" ? String(d.hbpq) : "";
+  const v = d.labs[paso as ClaveLab];
+  return typeof v === "number" ? String(v) : "";
+}
+
+const hora = (iso: string) =>
+  new Date(iso).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Merida" });
+
+export interface PropsEmbudoIngreso {
+  datos: DatosParaIngreso;
+  /** Vía elegida antes (?via=…); null muestra la tarjeta "¿Por dónde llega?". */
+  viaInicial: ViaIngreso | null;
+  /** "ingreso:<personal>": los borradores de cada quien. */
+  espacio: string;
+  /** Borrador a retomar (?retomar=…). */
+  retomar: string | null;
+}
+
+export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbudoIngreso) {
+  const router = useRouter();
+  const cfg = datos.config;
+  const def = useMemo(() => definicionIngreso(cfg), [cfg]);
+  const labsDef = useMemo(() => definicionesLabs(cfg), [cfg]);
+  const ctx = useMemo(
+    () => ({
+      siguienteRol: datos.siguienteRol,
+      yo: datos.yo ? { id: datos.yo.id, nombre: datos.yo.nombre, esMedico: datos.yo.tipo === "medico_base" } : null,
+    }),
+    [datos.siguienteRol, datos.yo],
+  );
+
+  const [tarjeta, setTarjeta] = useState(viaInicial === null && retomar === null);
+  const [abierto, setAbierto] = useState(viaInicial !== null);
+  const [borradores, setBorradores] = useState<Borrador<ContenidoBorrador>[]>([]);
+  const [idBorrador, setIdBorrador] = useState(() => nuevaClave());
+  const [claves, setClaves] = useState<ClavesIngreso>(nuevasClaves);
+  const [hechos, setHechos] = useState<string[]>([]);
+  const [enviando, setEnviando] = useState(false);
+  const enviandoRef = useRef(false);
+  const [errorEnvio, setErrorEnvio] = useState<{ codigo: string; texto: string } | null>(null);
+  const [errorLectura, setErrorLectura] = useState<string | null>(null);
+  const [dxQ, setDxQ] = useState("");
+  const [dxRes, setDxRes] = useState<DiagnosticoIngreso[] | null>(null);
+  const [dxError, setDxError] = useState(false);
+  const [nssInfo, setNssInfo] = useState<PacientePorNss | null>(null);
+  const [camaEscrita, setCamaEscrita] = useState("");
+  const temporizador = useRef<number | null>(null);
+
+  const estadoInicial = (via: ViaIngreso): Estado => {
+    const d = datosEnBlanco(via, ctx);
+    return { d, flujo: iniciarFlujo(via === "posquirurgico" ? "qx" : "foto"), dir: 0, kp: "", ocupado: false, notaYa: false, riesgo: null };
+  };
+
+  function reductor(e: Estado, a: Accion): Estado {
+    const entrar = (flujo: EstadoFlujo, dir: 1 | -1 | 0, d = e.d): Estado => ({
+      ...e,
+      d,
+      flujo,
+      dir,
+      kp: LABS_TECLADO.has(flujo.actual) ? valorTeclado(d, flujo.actual) : "",
+      ocupado: false,
+      notaYa: false,
+      riesgo: null,
+    });
+    switch (a.tipo) {
+      case "cambiar": {
+        if (!a.previos) return { ...e, d: a.cambio(e.d) };
+        const limpio = desmarcarPasos(e.flujo, a.previos.limpiar);
+        return {
+          ...e,
+          d: a.cambio(e.d),
+          flujo: a.previos.marcar.reduce((f, x) => marcarPaso(f, x, "previo"), limpio),
+        };
+      }
+      case "responder": {
+        const d = a.cambio ? a.cambio(e.d) : e.d;
+        let flujo = marcarPaso(e.flujo, a.paso, a.marca ?? "hecho");
+        if (a.olvidar) flujo = desmarcarPasos(flujo, a.olvidar);
+        return entrar(avanzarFlujo(def, d, flujo), 1, d);
+      }
+      case "avanzarSi":
+        if (e.flujo.actual !== a.paso) return e;
+        return entrar(avanzarFlujo(def, e.d, e.flujo), 1);
+      case "atras": {
+        const f = retrocederFlujo(def, e.d, e.flujo);
+        return f ? entrar(f, -1) : e;
+      }
+      case "resumen":
+        return entrar(irAlResumen(def, e.d, e.flujo), 1);
+      case "editar":
+        return entrar(editarDesdeResumen(def, e.d, e.flujo, a.paso), 1);
+      case "kp":
+        return { ...e, kp: a.texto, notaYa: false, riesgo: null };
+      case "esperar":
+        return { ...e, ocupado: true, notaYa: a.notaYa ?? e.notaYa, riesgo: a.riesgo ?? e.riesgo };
+      case "reiniciar":
+        return a.estado;
+    }
+  }
+  const [e, enviar] = useReducer(reductor, viaInicial ?? "urgencias", estadoInicial);
+  const { d, flujo } = e;
+  const paso = flujo.actual;
+  const posicion = posicionEnFlujo(def, d, flujo);
+
+  // ── Borradores: se leen al montar y se guardan en cada cambio ──
+  useEffect(() => {
+    const lista = leerBorradores<ContenidoBorrador>(espacio, VERSION_BORRADOR);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
+    setBorradores(lista);
+    if (retomar) {
+      const b = lista.find((x) => x.id === retomar);
+      if (b) retomarBorrador(b);
+      else setTarjeta(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const hayAlgo = Object.values(flujo.marcas).some((m) => m !== "previo") || d.nombre !== "";
+  useEffect(() => {
+    if (!abierto || !hayAlgo) return;
+    const t = window.setTimeout(() => {
+      const via = VIAS.find((v) => v.via === d.via)?.titulo ?? "";
+      const faltan = pasosRestantes(def, d, flujo);
+      guardarBorrador<ContenidoBorrador>(espacio, {
+        id: idBorrador,
+        version: VERSION_BORRADOR,
+        titulo: `Borrador · ${via}`,
+        detalle: `${d.nombre || "Sin nombre aún"} · ${faltan ? `faltan ${faltan}` : "en el resumen"}`,
+        // Sin fotos ni lo que el servidor puede volver a dar (cirugías, búsquedas, reingreso).
+        datos: { d: { ...d, dudosos: {} }, flujo, claves, hechos },
+      });
+    }, 250);
+    return () => window.clearTimeout(t);
+  }, [abierto, hayAlgo, d, flujo, claves, hechos, espacio, idBorrador, def]);
+
+  useEffect(
+    () => () => {
+      if (temporizador.current !== null) window.clearTimeout(temporizador.current);
+    },
+    [],
+  );
+
+  // ── Reingreso / ya internado por NSS (aviso en vivo; la base decide al guardar) ──
+  const nssCanonico = validarNss(d.nss);
+  const nssClave = nssCanonico.valido ? nssCanonico.nss : "";
+  const agrClave = agregadoOk(d.agregado) ? d.agregado.toUpperCase() : "";
+  useEffect(() => {
+    if (!nssClave || !abierto) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- limpiar el aviso al borrar el NSS
+      setNssInfo(null);
+      return;
+    }
+    let vigente = true;
+    void buscarPorNss(nssClave, agrClave || undefined)
+      .then((r) => {
+        if (vigente && r.ok) setNssInfo(r.valor);
+      })
+      .catch(() => undefined);
+    return () => {
+      vigente = false;
+    };
+  }, [nssClave, agrClave, abierto]);
+  const previo = nssInfo?.previo ?? null;
+  useEffect(() => {
+    if (d.via === "posquirurgico" || d.via === "consulta_externa") return;
+    if (previo?.medico && d.medico?.fuente !== "reingreso") {
+      const medico = previo.medico;
+      enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, medico: { ...medico, fuente: "reingreso" } }) });
+    } else if (!previo?.medico && d.medico?.fuente === "reingreso") {
+      enviar({
+        tipo: "cambiar",
+        cambio: (x) => ({ ...x, medico: datos.siguienteRol ? { ...datos.siguienteRol, fuente: "rol" } : null }),
+      });
+    }
+  }, [previo, d.via, d.medico?.fuente, datos.siguienteRol]);
+
+  // ── Diagnóstico: búsqueda en CIE-10 ──
+  useEffect(() => {
+    const q = dxQ.trim();
+    if (q.length < 2) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sin consulta: vuelven los frecuentes
+      setDxRes(null);
+      return;
+    }
+    let vigente = true;
+    const t = window.setTimeout(() => {
+      void buscarDiagnosticos(q)
+        .then((r) => {
+          if (!vigente) return;
+          setDxError(!r.ok);
+          if (r.ok) setDxRes(r.valor);
+        })
+        .catch(() => vigente && setDxError(true));
+    }, 220);
+    return () => {
+      vigente = false;
+      window.clearTimeout(t);
+    };
+  }, [dxQ]);
+
+  // ── Cartilla ──
+  const leer = useMemo(() => leerConLectorLocal(), []);
+  const alLeer = (r: RespuestaLectura) => {
+    if (!r.ok) {
+      setErrorLectura(r.mensaje);
+      return;
+    }
+    const res = r.resultado;
+    const conVerificador = res.nss.valor && res.nss.verificador ? `${res.nss.valor}${res.nss.verificador}` : res.nss.valor;
+    const nss = validarNss(conVerificador).valido ? conVerificador : res.nss.valor;
+    const dudosos: DatosEmbudoIngreso["dudosos"] = {};
+    for (const k of ["nombre", "nss", "agregado"] as const) {
+      const m = motivoDeCampo(res[k]);
+      if (m) dudosos[k] = m;
+    }
+    setErrorLectura(null);
+    enviar({
+      tipo: "responder",
+      paso: "foto",
+      olvidar: ["revisar", "nombre", "nss", "agregado"],
+      cambio: (x) => ({ ...x, ocr: true, nombre: res.nombre.valor, nss, agregado: res.agregado.valor.toUpperCase(), dudosos }),
+    });
+  };
+  const lectura = useLecturaDeCartilla(leer, alLeer);
+
+  // ── Acciones de los pasos ──
+  const ocupado = e.ocupado || enviando;
+  /** Un toque: queda marcado, y a los 170 ms avanza solo (como iOS). */
+  function elegir(
+    cambio: (d: DatosEmbudoIngreso) => DatosEmbudoIngreso,
+    olvidar?: readonly string[],
+    previos?: { limpiar: readonly string[]; marcar: readonly string[] },
+  ) {
+    if (ocupado) return;
+    const p = paso;
+    enviar({ tipo: "cambiar", cambio, previos });
+    enviar({ tipo: "esperar" });
+    if (temporizador.current !== null) window.clearTimeout(temporizador.current);
+    temporizador.current = window.setTimeout(
+      () => {
+        temporizador.current = null;
+        enviar({ tipo: "responder", paso: p, olvidar });
+      },
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 40 : ESPERA_TOQUE,
+    );
+  }
+  const listo = (cambio?: (d: DatosEmbudoIngreso) => DatosEmbudoIngreso, olvidar?: readonly string[]) => {
+    if (ocupado) return;
+    enviar({ tipo: "responder", paso, cambio, olvidar });
+  };
+  const despues = (cambio: (d: DatosEmbudoIngreso) => DatosEmbudoIngreso) => {
+    if (ocupado) return;
+    enviar({ tipo: "responder", paso, cambio, marca: "despues" });
+  };
+  const cambiar = (cambio: (d: DatosEmbudoIngreso) => DatosEmbudoIngreso) => enviar({ tipo: "cambiar", cambio });
+
+  function empezar(via: ViaIngreso) {
+    setTarjeta(false);
+    setIdBorrador(nuevaClave());
+    setClaves(nuevasClaves());
+    setHechos([]);
+    setErrorEnvio(null);
+    setDxQ("");
+    setCamaEscrita("");
+    enviar({ tipo: "reiniciar", estado: estadoInicial(via) });
+    setAbierto(true);
+  }
+  function retomarBorrador(b: Borrador<ContenidoBorrador>) {
+    const c = b.datos;
+    if (!c || !estadoFlujoValido(c.flujo) || !c.d) return;
+    setTarjeta(false);
+    setIdBorrador(b.id);
+    setClaves(c.claves);
+    setHechos(c.hechos ?? []);
+    setErrorEnvio(null);
+    setDxQ("");
+    enviar({
+      tipo: "reiniciar",
+      estado: { d: c.d, flujo: c.flujo, dir: 0, kp: valorTeclado(c.d, c.flujo.actual), ocupado: false, notaYa: false, riesgo: null },
+    });
+    setAbierto(true);
+  }
+  function descartar(id: string) {
+    quitarBorrador(espacio, id);
+    setBorradores(leerBorradores(espacio, VERSION_BORRADOR));
+  }
+
+  /** ✕, Escape o Atrás en el primer paso: se guarda el borrador (ya va guardándose) y se cierra. */
+  function cerrar() {
+    if (enviando) return;
+    setAbierto(false);
+  }
+  function alCerrado() {
+    if (typeof window !== "undefined" && window.history.length > 1 && document.referrer.startsWith(window.location.origin)) {
+      router.back();
+      return;
+    }
+    setBorradores(leerBorradores(espacio, VERSION_BORRADOR));
+    setTarjeta(true);
+  }
+
+  async function confirmar() {
+    if (enviandoRef.current || !obligatoriosOk(d)) return;
+    enviandoRef.current = true;
+    setEnviando(true);
+    setErrorEnvio(null);
+    try {
+      const r = await confirmarIngreso({ claves, datos: d, hechos });
+      if (r.ok) {
+        quitarBorrador(espacio, idBorrador);
+        router.replace(`/censo/ingresar/listo?e=${r.valor.estanciaId}&r=${r.valor.resultado}`);
+        return;
+      }
+      if (r.parcial) setHechos(r.parcial.hechos);
+      setErrorEnvio({ codigo: r.codigo, texto: r.error });
+    } catch {
+      setErrorEnvio({ codigo: "red", texto: "No hubo conexión. Lo capturado sigue aquí; intenta de nuevo." });
+    } finally {
+      enviandoRef.current = false;
+      setEnviando(false);
+    }
+  }
+
+  // ── Teclado numérico ──
+  function okTeclado(k: ClaveTeclado) {
+    if (ocupado) return;
+    const v = valorDeTexto(e.kp);
+    if (v === null) return;
+    const L = labsDef[k];
+    const guardar = (x: DatosEmbudoIngreso): DatosEmbudoIngreso =>
+      k === "hbpq" ? { ...x, hbpq: v } : { ...x, labs: { ...x.labs, [k]: v } };
+    const riesgo = L.riesgo?.(v) ?? null;
+    if (riesgo) {
+      enviar({ tipo: "cambiar", cambio: guardar });
+      enviar({ tipo: "esperar", riesgo });
+      programar(paso, 1500, 900);
+      return;
+    }
+    if (L.menorQue && L.fuera(v) && !e.notaYa) {
+      enviar({ tipo: "cambiar", cambio: guardar });
+      enviar({ tipo: "esperar", notaYa: true });
+      programar(paso, 700, 300);
+      return;
+    }
+    listo(guardar);
+  }
+  function programar(p: string, ms: number, msReducido: number) {
+    if (temporizador.current !== null) window.clearTimeout(temporizador.current);
+    const reducido = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    temporizador.current = window.setTimeout(() => {
+      temporizador.current = null;
+      enviar({ tipo: "responder", paso: p });
+    }, reducido ? msReducido : ms);
+  }
+
+  // ── Pistas en vivo de identidad ──
+  const agrPartes = partesAgregado(d.agregado);
+  const agr = validarAgregado(d.agregado);
+  const pistaNss = pistaDeNss(d);
+  const pistaAgregado: { tono: TonoCampo; texto: ReactNode } =
+    agr.valido
+      ? { tono: "ok", texto: <Deduccion texto={`${agr.sexo === "F" ? "Mujer" : "Hombre"} · nació en ${agr.anioNacimiento} · ${edadDe(d) ?? "?"} años aprox.`} /> }
+      : d.agregado.length === 8 || agrPartes.some((s) => s.estado === "mal")
+        ? { tono: "error", texto: <><Icono nombre="atencion" tamano={15} />No coincide con el formato 1M1990OR.</> }
+        : { tono: null, texto: null };
+
+  const avisosNss =
+    nssInfo?.activo ? (
+      <TarjetaNota icono="cama" color="naranja" titulo="Ya está en el censo">
+        {nssInfo.activo.otroServicio
+          ? "Tiene un internamiento activo en otro servicio."
+          : `${nssInfo.activo.nombre ?? "Este paciente"} sigue internado${nssInfo.activo.cama ? ` en la ${nssInfo.activo.cama}` : " (en espera de cama)"}. Al confirmar no se duplica.`}
+      </TarjetaNota>
+    ) : previo ? (
+      <TarjetaNota icono="reloj" color="azul" titulo="Reingreso">
+        {`${previo.nombre} egresó el ${fechaCorta(previo.egresoEn)}.`}
+        {d.via === "posquirurgico" || d.via === "consulta_externa"
+          ? ""
+          : previo.medico
+            ? ` Vuelve con ${previo.medico.nombre}; el rol no avanza.`
+            : " Su médico anterior ya no está activo: lo asigna el rol."}
+      </TarjetaNota>
+    ) : null;
+
+  // ── Pantalla del paso actual ──
+  const p = pantallaDelPaso();
+  function pantallaDelPaso(): { seccion?: ReactNode; pregunta: ReactNode; ayuda?: ReactNode; contenido: ReactNode; pie?: ReactNode } {
+    const vacio = { contenido: null };
+    switch (paso) {
+      case "qx":
+        return {
+          seccion: "Cirugía",
+          pregunta: "¿De qué cirugía viene?",
+          ayuda: "Si eliges una, sus datos ya vienen llenos y su cirujano queda como médico tratante.",
+          contenido: (
+            <>
+              <CasillaEmbudo
+                id="o-qx-suplido"
+                titulo="El médico fue suplido"
+                descripcion="Márcalo antes de elegir; luego eliges a su médico tratante"
+                marcada={d.suplido}
+                onClick={() =>
+                  cambiar((x) => {
+                    const suplido = !x.suplido;
+                    return {
+                      ...x,
+                      suplido,
+                      titular: suplido ? x.titular : null,
+                      medico: medicoPosqx({ ...x, suplido, titular: suplido ? x.titular : null }),
+                    };
+                  })
+                }
+              />
+              <GrupoOpcionesEmbudo titulo={datos.cirugias.length ? "Terminadas hoy" : "No hay cirugías terminadas en las últimas 36 h"}>
+                {datos.cirugias.map((c) => (
+                  <OpcionEmbudo
+                    key={c.id}
+                    data-cirugia={c.id}
+                    titulo={c.paciente.nombre}
+                    descripcion={[c.procedimiento, c.fin ? `terminó ${hora(c.fin)}` : null, c.cirujano?.nombre].filter(Boolean).join(" · ")}
+                    icono="tijeras"
+                    color="morado"
+                    seleccionada={d.cirugia === c.id}
+                    onClick={() => elegirCirugia(c.id)}
+                  />
+                ))}
+                <OpcionEmbudo
+                  id="o-qx-urgencia"
+                  titulo="Cirugía de urgencia sin programar"
+                  descripcion="Capturas sus datos aquí"
+                  icono="ambulancia"
+                  color="gris"
+                  seleccionada={d.cirugia === "urgencia"}
+                  onClick={() => elegirCirugia("urgencia")}
+                />
+              </GrupoOpcionesEmbudo>
+            </>
+          ),
+        };
+      case "cirujano":
+      case "titular": {
+        const titular = paso === "titular";
+        const lista = datos.medicos.filter((m) => !titular || m.id !== d.cirujano?.id);
+        return {
+          seccion: "Cirugía",
+          pregunta: titular ? "¿Quién es su médico tratante?" : "¿Quién lo operó?",
+          ayuda: titular
+            ? `${d.cirujano?.nombre ?? "El cirujano"} operó en suplencia.`
+            : d.suplido
+              ? "Operó en suplencia; después eliges a su médico tratante."
+              : "Queda como su médico tratante. El rol no avanza.",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Médicos de base">
+              {lista.map((m) => (
+                <OpcionEmbudo
+                  key={m.id}
+                  titulo={m.nombre}
+                  icono="persona"
+                  color="azul"
+                  seleccionada={(titular ? d.titular?.id : d.cirujano?.id) === m.id}
+                  onClick={() =>
+                    elegir((x) => {
+                      const y = titular
+                        ? { ...x, titular: { id: m.id, nombre: m.nombre } }
+                        : { ...x, cirujano: { id: m.id, nombre: m.nombre }, titular: x.titular?.id === m.id ? null : x.titular };
+                      return { ...y, medico: medicoPosqx(y) };
+                    })
+                  }
+                />
+              ))}
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      }
+      case "foto":
+        return {
+          seccion: "Identificación",
+          pregunta: "Datos del paciente",
+          ayuda: "La foto de la cartilla llena nombre, NSS y agregado. Tú solo revisas.",
+          contenido: (
+            <>
+              {lectura.selector}
+              {errorLectura ? (
+                <Aviso tono="atencion" titulo="No se pudo leer" anunciar="cortes">
+                  {errorLectura}
+                </Aviso>
+              ) : null}
+              <GrupoOpcionesEmbudo etiqueta="Cómo capturar">
+                <OpcionEmbudo
+                  id="o-foto-foto"
+                  titulo={errorLectura ? "Tomar otra foto" : "Tomar foto de la cartilla"}
+                  descripcion="Se lee sola en este teléfono · después revisas"
+                  icono="camara"
+                  color="indigo"
+                  tamano="alta"
+                  seleccionada={d.ocr}
+                  onClick={() => {
+                    if (ocupado) return;
+                    precargarLectorLocal();
+                    lectura.abrir();
+                  }}
+                />
+                <OpcionEmbudo
+                  id="o-foto-manual"
+                  titulo="Escribir a mano"
+                  descripcion="Nombre, NSS y agregado"
+                  icono="lapiz"
+                  color="gris"
+                  onClick={() => elegir((x) => ({ ...x, ocr: false, dudosos: {} }), ["revisar"])}
+                />
+              </GrupoOpcionesEmbudo>
+            </>
+          ),
+        };
+      case "revisar":
+        return {
+          seccion: "Identificación",
+          pregunta: "Revisa lo que se leyó",
+          ayuda: "Compara con la cartilla. Toca un dato para corregirlo.",
+          contenido: (
+            <>
+              <CampoEmbudo
+                etiqueta="Nombre"
+                etiquetaVisible
+                nombreCampo="nombre"
+                valor={d.nombre}
+                autoCapitalize="words"
+                alCambiar={(v) => cambiar((x) => ({ ...x, nombre: v, dudosos: { ...x.dudosos, nombre: undefined } }))}
+                tono={d.dudosos.nombre ? "aviso" : nombreOk(d.nombre) ? null : d.nombre ? "error" : null}
+                pista={d.dudosos.nombre ? <><Icono nombre="atencion" tamano={15} />{d.dudosos.nombre}</> : null}
+              />
+              <CampoEmbudo
+                etiqueta="NSS"
+                etiquetaVisible
+                nombreCampo="nss"
+                valor={d.nss}
+                monoespaciado
+                inputMode="numeric"
+                maxLength={11}
+                limpiar={(v) => v.replace(/\D/g, "").slice(0, 11)}
+                alCambiar={(v) => cambiar((x) => ({ ...x, nss: v, dudosos: { ...x.dudosos, nss: undefined } }))}
+                tono={pistaNss.tono}
+                pista={pistaNss.texto}
+                debajo={avisosNss}
+              />
+              <CampoEmbudo
+                etiqueta="Agregado"
+                etiquetaVisible
+                nombreCampo="agregado"
+                valor={d.agregado}
+                monoespaciado
+                mayusculas
+                maxLength={8}
+                autoCapitalize="characters"
+                limpiar={(v) => v.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 8)}
+                alCambiar={(v) => cambiar((x) => ({ ...x, agregado: v, dudosos: { ...x.dudosos, agregado: undefined } }))}
+                tono={d.dudosos.agregado ? "aviso" : pistaAgregado.tono}
+                pista={d.dudosos.agregado ? <><Icono nombre="atencion" tamano={15} />{d.dudosos.agregado}</> : pistaAgregado.texto}
+                debajo={<SegmentosCampo segmentos={agrPartes} />}
+              />
+            </>
+          ),
+          pie: (
+            <BotonPie id="f-ok" disabled={!identidadOk(d)} onClick={() => listo()}>
+              Sí, están correctos
+            </BotonPie>
+          ),
+        };
+      case "nombre":
+        return {
+          seccion: "Identificación · 1 de 3",
+          pregunta: "¿Cómo se llama?",
+          ayuda: "Nombre completo, como viene en la cartilla.",
+          contenido: (
+            <CampoEmbudo
+              etiqueta="Nombre completo"
+              nombreCampo="nombre"
+              enfocar
+              valor={d.nombre}
+              placeholder="Nombre y apellidos"
+              autoCapitalize="words"
+              enterKeyHint="next"
+              alEnter={() => nombreOk(d.nombre) && listo()}
+              alCambiar={(v) => cambiar((x) => ({ ...x, nombre: v }))}
+            />
+          ),
+          pie: (
+            <BotonPie id="f-ok" disabled={!nombreOk(d.nombre)} onClick={() => listo()}>
+              Continuar
+            </BotonPie>
+          ),
+        };
+      case "nss":
+        return {
+          seccion: "Identificación · 2 de 3",
+          pregunta: "Número de seguridad social",
+          ayuda: "10 dígitos. Si trae el verificador, 11.",
+          contenido: (
+            <CampoEmbudo
+              etiqueta="NSS"
+              nombreCampo="nss"
+              enfocar
+              valor={d.nss}
+              monoespaciado
+              inputMode="numeric"
+              maxLength={11}
+              placeholder="0000000000"
+              enterKeyHint="next"
+              limpiar={(v) => v.replace(/\D/g, "").slice(0, 11)}
+              alEnter={() => nssOk(d.nss) && listo()}
+              alCambiar={(v) => cambiar((x) => ({ ...x, nss: v }))}
+              tono={pistaNss.tono}
+              pista={pistaNss.texto}
+              debajo={avisosNss}
+            />
+          ),
+          pie: (
+            <BotonPie id="f-ok" disabled={!nssOk(d.nss)} onClick={() => listo()}>
+              Continuar
+            </BotonPie>
+          ),
+        };
+      case "agregado":
+        return {
+          seccion: "Identificación · 3 de 3",
+          pregunta: "Agregado",
+          ayuda: "Como viene en la cartilla, por ejemplo 1M1990OR.",
+          contenido: (
+            <CampoEmbudo
+              etiqueta="Agregado"
+              nombreCampo="agregado"
+              enfocar
+              valor={d.agregado}
+              monoespaciado
+              mayusculas
+              maxLength={8}
+              placeholder="1M1990OR"
+              autoCapitalize="characters"
+              enterKeyHint="next"
+              limpiar={(v) => v.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 8)}
+              alEnter={() => agregadoOk(d.agregado) && listo()}
+              alCambiar={(v) => cambiar((x) => ({ ...x, agregado: v }))}
+              tono={pistaAgregado.tono}
+              pista={pistaAgregado.texto}
+              debajo={<SegmentosCampo segmentos={agrPartes} />}
+            />
+          ),
+          pie: (
+            <BotonPie id="f-ok" disabled={!agregadoOk(d.agregado)} onClick={() => listo()}>
+              Continuar
+            </BotonPie>
+          ),
+        };
+      case "dx": {
+        const q = dxQ.trim();
+        const lista = q.length >= 2 ? (dxRes ?? []) : datos.frecuentes;
+        const corto = q.length > 22 ? `${q.slice(0, 21)}…` : q;
+        return {
+          seccion: "Diagnóstico",
+          pregunta: "¿Cuál es el diagnóstico?",
+          ayuda: "Toca uno frecuente o escribe para buscar en CIE-10.",
+          contenido: (
+            <>
+              <CampoEmbudo
+                etiqueta="Buscar diagnóstico"
+                nombreCampo="dx"
+                icono="lupa"
+                type="search"
+                valor={dxQ}
+                placeholder="Buscar: cadera, S72, tobillo…"
+                enterKeyHint="search"
+                alCambiar={setDxQ}
+              />
+              <GrupoOpcionesEmbudo titulo={q.length >= 2 ? "Resultados" : "Frecuentes en ortopedia"}>
+                {lista.map((c) => (
+                  <OpcionEmbudo
+                    key={c.cie10}
+                    data-cie={c.cie10}
+                    tamano="chica"
+                    titulo={c.descripcion}
+                    descripcion={c.cie10}
+                    seleccionada={d.dx?.cie10 === c.cie10}
+                    onClick={() =>
+                      elegir(
+                        (x) => ({
+                          ...x,
+                          dx: { cie10: c.cie10, texto: c.descripcion, admiteLado: c.admiteLado, mayor: c.mayor },
+                          lado: x.dx?.cie10 === c.cie10 ? x.lado : null,
+                        }),
+                        d.dx?.cie10 === c.cie10 ? undefined : ["lado"],
+                      )
+                    }
+                  />
+                ))}
+              </GrupoOpcionesEmbudo>
+              {q.length >= 2 && dxRes && dxRes.length === 0 ? (
+                <p className="m-1.5 text-subencabezado text-texto-secundario">
+                  Sin resultados en CIE-10. Usa el botón de abajo para guardarlo como texto libre.
+                </p>
+              ) : null}
+              {dxError ? (
+                <p className="m-1.5 text-subencabezado text-texto-secundario">
+                  No se pudo buscar ahora. Puedes guardarlo como texto libre.
+                </p>
+              ) : null}
+            </>
+          ),
+          pie:
+            q.length >= 3 ? (
+              <BotonPie
+                id="f-ok"
+                onClick={() => listo((x) => ({ ...x, dx: { cie10: null, texto: q, admiteLado: false, mayor: false }, lado: null }), ["lado"])}
+              >
+                Usar «{corto}» como texto libre
+              </BotonPie>
+            ) : undefined,
+        };
+      }
+      case "lado":
+        return {
+          seccion: "Diagnóstico",
+          pregunta: "¿De qué lado?",
+          ayuda: d.dx?.texto,
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Lado">
+              {(["derecho", "izquierdo", "bilateral"] as const).map((l) => (
+                <OpcionEmbudo
+                  key={l}
+                  id={`o-lado-${l}`}
+                  letra={l === "derecho" ? "D" : l === "izquierdo" ? "I" : "B"}
+                  titulo={ETIQUETA_LADO[l]}
+                  seleccionada={d.lado === l}
+                  onClick={() => elegir((x) => ({ ...x, lado: l }))}
+                />
+              ))}
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      case "dxdet":
+        return {
+          seccion: "Diagnóstico",
+          pregunta: "Detalle del diagnóstico",
+          ayuda: "Opcional: clasificación, mecanismo, lo que ayude al pase de visita.",
+          contenido: (
+            <CampoEmbudo
+              etiqueta="Detalle"
+              nombreCampo="dxdet"
+              enfocar
+              valor={d.dxDetalle}
+              maxLength={200}
+              placeholder="p. ej. Gustilo IIIA, caída de su altura"
+              alEnter={() => listo()}
+              alCambiar={(v) => cambiar((x) => ({ ...x, dxDetalle: v }))}
+            />
+          ),
+          pie: <BotonPie id="f-ok" onClick={() => listo()}>Listo</BotonPie>,
+        };
+      case "servicio":
+        return {
+          seccion: "Otro servicio",
+          pregunta: "¿En qué servicio está internado?",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Servicios">
+              {SERVICIOS_ORIGEN.map((s) => (
+                <OpcionEmbudo
+                  key={s.valor}
+                  tamano="chica"
+                  titulo={s.valor}
+                  icono={s.icono}
+                  color={s.color}
+                  seleccionada={d.servicio === s.valor}
+                  onClick={() =>
+                    elegir(
+                      (x) => ({ ...x, servicio: s.valor, camaOtro: x.servicio === s.valor ? x.camaOtro : null }),
+                      d.servicio === s.valor ? undefined : ["camaOtro"],
+                    )
+                  }
+                />
+              ))}
+            </GrupoOpcionesEmbudo>
+          ),
+          pie: <Despues onClick={() => despues((x) => ({ ...x, servicio: null }))} />,
+        };
+      case "camaOtro": {
+        const escrita = d.camaOtro && d.camaOtro !== "nose" ? d.camaOtro : "";
+        return {
+          seccion: "Otro servicio",
+          pregunta: `¿En qué cama de ${d.servicio ?? "ese servicio"}?`,
+          ayuda: "Escríbela como la anota ese servicio.",
+          contenido: (
+            <>
+              <GrupoOpcionesEmbudo etiqueta="Sin cama">
+                <OpcionEmbudo
+                  id="o-camaotro-nose"
+                  titulo="No sé la cama"
+                  descripcion="Se anota después"
+                  icono="reloj-arena"
+                  color="naranja"
+                  seleccionada={d.camaOtro === "nose"}
+                  onClick={() => elegir((x) => ({ ...x, camaOtro: "nose" }))}
+                />
+              </GrupoOpcionesEmbudo>
+              <EncabezadoGrupo>O escríbela</EncabezadoGrupo>
+              <CampoEmbudo
+                etiqueta="Cama del otro servicio"
+                nombreCampo="camaOtro"
+                valor={escrita}
+                monoespaciado
+                mayusculas
+                maxLength={10}
+                placeholder="p. ej. 214-B"
+                autoCapitalize="characters"
+                enterKeyHint="next"
+                limpiar={(v) => v.toUpperCase().replace(/[^0-9A-Z\- ]/g, "").slice(0, 10)}
+                alEnter={() => escrita.trim() && listo()}
+                alCambiar={(v) => cambiar((x) => ({ ...x, camaOtro: v.trim() ? v : null }))}
+              />
+            </>
+          ),
+          pie: (
+            <BotonPie id="f-ok" disabled={!escrita.trim()} onClick={() => listo((x) => ({ ...x, camaOtro: escrita.trim() }))}>
+              Continuar
+            </BotonPie>
+          ),
+        };
+      }
+      case "motivoOtro":
+        return {
+          seccion: "Otro servicio",
+          pregunta: "¿Por qué sigue a cargo de ese servicio?",
+          ayuda: "Queda en evolución y pedirá una actualización diaria.",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Motivos">
+              {MOTIVOS_OTRO_SERVICIO.map((m) => (
+                <OpcionEmbudo
+                  key={m}
+                  tamano="chica"
+                  titulo={m}
+                  descripcion={m === "Manejo conjunto" ? "Ortopedia solo da seguimiento" : undefined}
+                  seleccionada={d.motivoOtro === m}
+                  onClick={() => elegir((x) => ({ ...x, motivoOtro: m }))}
+                />
+              ))}
+            </GrupoOpcionesEmbudo>
+          ),
+          pie: <Despues onClick={() => despues((x) => ({ ...x, motivoOtro: null }))} />,
+        };
+      case "proposito":
+        return {
+          seccion: "Consulta externa",
+          pregunta: "¿Para qué ingresa?",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Propósito">
+              <OpcionEmbudo
+                titulo="Cirugía programada"
+                descripcion="Protocolo y fecha"
+                icono="calendario"
+                color="turquesa"
+                seleccionada={d.proposito === "cirugia"}
+                onClick={() => elegir((x) => ({ ...x, proposito: "cirugia" }))}
+              />
+              <OpcionEmbudo
+                titulo="Toma de estudios"
+                descripcion="Laboratorios, imagen o valoraciones"
+                icono="radiografia"
+                color="gris"
+                seleccionada={d.proposito === "estudios"}
+                onClick={() => elegir((x) => ({ ...x, proposito: "estudios" }))}
+              />
+            </GrupoOpcionesEmbudo>
+          ),
+          pie: <Despues onClick={() => despues((x) => ({ ...x, proposito: null }))} />,
+        };
+      case "cama": {
+        const ocupada = camaEscrita.trim() !== "" && datos.camasOcupadas.includes(camaEscrita.trim());
+        return {
+          seccion: "Cama",
+          pregunta: "¿En qué cama queda?",
+          ayuda: datos.camasLibres.length ? "Camas libres del piso ahora mismo." : "Escribe la cama o déjalo en espera.",
+          contenido: (
+            <>
+              <GrupoOpcionesEmbudo etiqueta="Sin cama">
+                <OpcionEmbudo
+                  id="o-cama-espera"
+                  titulo="En espera de cama"
+                  descripcion="Se asigna después; en el censo sale con reloj de arena"
+                  icono="reloj-arena"
+                  color="naranja"
+                  seleccionada={d.cama === "espera"}
+                  onClick={() => elegir((x) => ({ ...x, cama: "espera" }))}
+                />
+              </GrupoOpcionesEmbudo>
+              {datos.camasLibres.length ? (
+                <GrupoOpcionesEmbudo titulo={`Libres ahora · ${datos.camasLibres.length}`} columnas={4}>
+                  {datos.camasLibres.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      data-resorte
+                      data-cama={c}
+                      aria-pressed={d.cama === c}
+                      onClick={() => elegir((x) => ({ ...x, cama: c }))}
+                      className={`esquina-continua flex min-h-16 flex-col items-center justify-center gap-px rounded-[16px] bg-superficie text-[18px] font-bold tracking-[-0.02em] tabular-nums shadow-[0_0_0_0.5px_var(--vidrio-canto)] ${d.cama === c ? "bg-[color-mix(in_srgb,var(--color-acento-solido)_8%,var(--color-superficie))] shadow-[inset_0_0_0_2.5px_var(--color-acento-solido)]" : ""}`}
+                    >
+                      {c}
+                      <small className="text-[11px] font-semibold tracking-normal text-texto-secundario">Libre</small>
+                    </button>
+                  ))}
+                </GrupoOpcionesEmbudo>
+              ) : null}
+              <EncabezadoGrupo>{datos.camasLibres.length ? "O escribe otra" : "Escríbela"}</EncabezadoGrupo>
+              <CampoEmbudo
+                etiqueta="Otra cama"
+                nombreCampo="cama"
+                valor={camaEscrita}
+                monoespaciado
+                mayusculas
+                maxLength={10}
+                placeholder="p. ej. 318-A"
+                autoCapitalize="characters"
+                limpiar={(v) => v.toUpperCase().replace(/[^0-9A-Z\- ]/g, "").slice(0, 10)}
+                alCambiar={setCamaEscrita}
+                alEnter={() => camaEscrita.trim() && !ocupada && listo((x) => ({ ...x, cama: camaEscrita.trim() }))}
+                tono={ocupada ? "error" : null}
+                pista={ocupada ? <><Icono nombre="atencion" tamano={15} />Esa cama está ocupada. Elige otra o déjalo en espera.</> : null}
+              />
+            </>
+          ),
+          pie: camaEscrita.trim() ? (
+            <BotonPie id="f-ok" disabled={ocupada} onClick={() => listo((x) => ({ ...x, cama: camaEscrita.trim() }))}>
+              Continuar
+            </BotonPie>
+          ) : undefined,
+        };
+      }
+      case "labesp":
+        return {
+          seccion: "Laboratorios de control",
+          pregunta: "¿Pidieron algún laboratorio especial?",
+          ayuda: "Por ejemplo, el internista o el anestesiólogo.",
+          contenido: (
+            <CasillasConNinguna
+              idPrefijo="o-labesp"
+              ninguna={{ titulo: "Ninguno" }}
+              encabezado="Sí: marca cuáles"
+              columnas={1}
+              opciones={LABS_ESPECIALES_OPCIONES}
+              valor={d.labEsp}
+              alElegirNinguna={() => elegir((x) => ({ ...x, labEsp: [] }))}
+              alCambiar={(v) => cambiar((x) => ({ ...x, labEsp: v }))}
+            />
+          ),
+          pie: (
+            <>
+              <Despues onClick={() => despues((x) => ({ ...x, labEsp: null }))} />
+              <BotonPie id="f-ok" disabled={!d.labEsp?.length} onClick={() => listo()}>
+                Listo
+              </BotonPie>
+            </>
+          ),
+        };
+      case "cronicas":
+        return {
+          seccion: "Antecedentes",
+          pregunta: "¿Tiene enfermedades crónicas?",
+          contenido: (
+            <CasillasConNinguna
+              idPrefijo="o-cronicas"
+              ninguna={{ titulo: "No, ninguna" }}
+              encabezado="Sí: marca las que tenga"
+              opciones={CRONICAS}
+              valor={d.cronicas}
+              alElegirNinguna={() => elegir((x) => ({ ...x, cronicas: [] }), ["tsh", "val", "vpo", "vpa"])}
+              alCambiar={(v) => cambiar((x) => ({ ...x, cronicas: v }))}
+            />
+          ),
+          pie: (
+            <>
+              <Despues onClick={() => despues((x) => ({ ...x, cronicas: null }))} />
+              <BotonPie id="f-ok" disabled={!d.cronicas?.length} onClick={() => listo()}>
+                Listo
+              </BotonPie>
+            </>
+          ),
+        };
+      case "alergias":
+        return {
+          seccion: "Antecedentes",
+          pregunta: "¿Tiene alergias?",
+          contenido: (
+            <CasillasConNinguna
+              idPrefijo="o-alergias"
+              ninguna={{ titulo: "Sin alergias conocidas" }}
+              encabezado="Sí: marca a qué"
+              opciones={ALERGIAS}
+              valor={d.alergias}
+              alElegirNinguna={() => elegir((x) => ({ ...x, alergias: [] }))}
+              alCambiar={(v) => cambiar((x) => ({ ...x, alergias: v }))}
+            />
+          ),
+          pie: (
+            <>
+              <Despues onClick={() => despues((x) => ({ ...x, alergias: null }))} />
+              <BotonPie id="f-ok" disabled={!d.alergias?.length} onClick={() => listo()}>
+                Listo
+              </BotonPie>
+            </>
+          ),
+        };
+      case "anticoag":
+        return {
+          seccion: "Antecedentes",
+          pregunta: "¿Toma anticoagulante?",
+          contenido: (
+            <>
+              <GrupoOpcionesEmbudo etiqueta="No toma">
+                <OpcionEmbudo
+                  id="o-anticoag-no"
+                  titulo="No toma"
+                  icono="cheque"
+                  color="verde"
+                  seleccionada={d.anticoag === "no"}
+                  onClick={() => elegir((x) => ({ ...x, anticoag: "no" }))}
+                />
+              </GrupoOpcionesEmbudo>
+              <GrupoOpcionesEmbudo titulo="Sí: ¿cuál?" columnas={2}>
+                {ANTICOAGULANTES.map((a) => (
+                  <OpcionEmbudo key={a} tamano="chica" titulo={a} seleccionada={d.anticoag === a} onClick={() => elegir((x) => ({ ...x, anticoag: a }))} />
+                ))}
+              </GrupoOpcionesEmbudo>
+            </>
+          ),
+          pie: <Despues onClick={() => despues((x) => ({ ...x, anticoag: null }))} />,
+        };
+      case "preq": {
+        const sug = preqSugerido(d.via);
+        return {
+          seccion: "Protocolo",
+          pregunta: "¿Requiere protocolo prequirúrgico?",
+          ayuda: "Protocolo para programar cirugía.",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Protocolo prequirúrgico">
+              <OpcionEmbudo
+                id="o-preq-si"
+                titulo="Sí, se va a operar"
+                descripcion="Se piden laboratorios, ECG, tele y valoraciones"
+                icono="tijeras"
+                color="azul"
+                etiqueta={sug === "si" ? "Sugerido" : undefined}
+                seleccionada={d.preq === "si"}
+                onClick={() => elegir((x) => ({ ...x, preq: "si" }))}
+              />
+              <OpcionEmbudo
+                id="o-preq-no"
+                titulo="No"
+                descripcion="Ingresa para impregnación antibiótica, monitorización u otro manejo"
+                icono="actividad"
+                color="gris"
+                etiqueta={sug === "no" ? "Sugerido" : undefined}
+                seleccionada={d.preq === "no"}
+                onClick={() => elegir((x) => ({ ...x, preq: "no" }))}
+              />
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      }
+      case "labs":
+        return {
+          seccion: "Laboratorios",
+          pregunta: "¿Ya tiene laboratorios?",
+          ayuda: `Hemoglobina, TP, plaquetas y glucosa${tiroides(d) ? ", y TSH por la tiroides" : ""}.`,
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Laboratorios">
+              <OpcionEmbudo id="o-labs-capt" titulo="Sí, capturarlos" descripcion="Uno por uno, con teclado grande" icono="matraz" color="azul" seleccionada={d.labsModo === "capt"} onClick={() => elegir((x) => ({ ...x, labsModo: "capt" }))} />
+              <OpcionEmbudo id="o-labs-pedir" titulo="No, pedirlos" descripcion="Queda el pendiente «Pedir laboratorios»" icono="reloj" color="gris" seleccionada={d.labsModo === "pedir"} onClick={() => elegir((x) => ({ ...x, labsModo: "pedir" }))} />
+              <OpcionEmbudo id="o-labs-tomados" titulo="Ya se tomaron, sin resultado" descripcion="Queda «¿Ya llegaron?»" icono="reloj-arena" color="gris" seleccionada={d.labsModo === "tomados"} onClick={() => elegir((x) => ({ ...x, labsModo: "tomados" }))} />
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      case "hb":
+      case "tp":
+      case "plaquetas":
+      case "glucosa":
+      case "tsh":
+      case "hbpq": {
+        const k = paso as ClaveTeclado;
+        const L = labsDef[k];
+        const lista = labsDelIngreso(d);
+        const i = lista.indexOf(k as ClaveLab);
+        const juzgar = (v: number): JuicioValor | null =>
+          L.fuera(v) ? { fuera: true, texto: L.nota(v) } : k === "plaquetas" ? { fuera: false, texto: `= ${formatoLab(v * 1000, 0)} plaquetas por µL` } : null;
+        const ayudaHb =
+          k === "hbpq"
+            ? `${[d.cirugiaInfo?.mayor || d.dx?.mayor ? "Se sugiere por cirugía mayor" : null, d.cirugiaInfo?.sangradoMl != null && d.cirugiaInfo.sangradoMl > cfg.sangrado_sugiere_hb_ml ? `sangró ${formatoLab(d.cirugiaInfo.sangradoMl, 0)} ml` : null].filter(Boolean).join(" y ") || "Si fue cirugía mayor o sangró más de 100 ml, se sugiere"}. ${L.rango}`
+            : k === "glucosa" && d.cronicas?.includes("diabetes")
+              ? `Última glucosa (tiene diabetes). ${L.rango}`
+              : L.rango;
+        return {
+          seccion: k === "hbpq" ? "Laboratorios de control" : `Laboratorios${i >= 0 ? ` · ${i + 1} de ${lista.length}` : ""}`,
+          pregunta: L.pregunta,
+          ayuda: ayudaHb,
+          contenido: (
+            <TecladoNumerico
+              etiqueta={L.nombre}
+              valor={e.kp}
+              alCambiar={(t) => enviar({ tipo: "kp", texto: t })}
+              unidad={L.unidad}
+              decimales={L.decimales}
+              juzgar={juzgar}
+              esperarAlBajar={L.menorQue}
+              mostrarNotaYa={e.notaYa}
+              alEnter={() => okTeclado(k)}
+              aviso={e.riesgo ? <BloqueRiesgo {...e.riesgo} /> : null}
+            />
+          ),
+          pie: (
+            <>
+              <BotonPie
+                variante="despues"
+                id="f-nolab"
+                onClick={() =>
+                  listo((x) => (k === "hbpq" ? { ...x, hbpq: "pedir" } : { ...x, labs: { ...x.labs, [k]: "pedir" } }))
+                }
+              >
+                {L.sinDato}
+              </BotonPie>
+              <BotonPie id="f-ok" disabled={valorDeTexto(e.kp) === null} onClick={() => okTeclado(k)}>
+                Siguiente
+              </BotonPie>
+            </>
+          ),
+        };
+      }
+      case "estudios": {
+        const proto = conProtocolo(d);
+        const marcadas = d.estudios ?? [];
+        const alternar = (v: string) =>
+          cambiar((x) => {
+            const a = x.estudios ?? [];
+            return { ...x, estudios: a.includes(v) ? a.filter((y) => y !== v) : [...a, v] };
+          });
+        return {
+          seccion: "Estudios",
+          pregunta: proto ? "¿Qué estudios ya tiene?" : "¿Qué estudios de imagen ya tiene?",
+          ayuda: proto
+            ? "Marca lo que ya está hecho. Lo que falte del protocolo queda pendiente."
+            : "De la lesión. Sin protocolo no se crean pendientes.",
+          contenido: (
+            <>
+              <GrupoOpcionesEmbudo etiqueta="Ninguno">
+                <OpcionEmbudo
+                  id="o-estudios-ninguno"
+                  titulo="Ninguno todavía"
+                  descripcion={proto ? "ECG y tele de tórax quedan pendientes" : undefined}
+                  icono="reloj"
+                  color="gris"
+                  seleccionada={d.estudios !== null && d.estudios.length === 0}
+                  onClick={() => elegir((x) => ({ ...x, estudios: [] }))}
+                />
+              </GrupoOpcionesEmbudo>
+              <GrupoOpcionesEmbudo titulo="De la lesión">
+                {ESTUDIOS_LESION.map((o) => (
+                  <CasillaEmbudo key={o.valor} id={`o-estudios-${o.valor}`} titulo={o.titulo} marcada={marcadas.includes(o.valor)} onClick={() => alternar(o.valor)} />
+                ))}
+              </GrupoOpcionesEmbudo>
+              {proto ? (
+                <GrupoOpcionesEmbudo titulo="Del protocolo">
+                  {ESTUDIOS_PROTOCOLO.map((o) => (
+                    <CasillaEmbudo key={o.valor} id={`o-estudios-${o.valor}`} titulo={o.titulo} marcada={marcadas.includes(o.valor)} onClick={() => alternar(o.valor)} />
+                  ))}
+                </GrupoOpcionesEmbudo>
+              ) : null}
+            </>
+          ),
+          pie: (
+            <>
+              <Despues onClick={() => despues((x) => ({ ...x, estudios: null }))} />
+              <BotonPie id="f-ok" disabled={!d.estudios?.length} onClick={() => listo()}>
+                Listo
+              </BotonPie>
+            </>
+          ),
+        };
+      }
+      case "val": {
+        const edad = edadDe(d);
+        const por = [edad !== null && edad > cfg.edad_valoracion ? `${edad} años` : null, d.cronicas?.length ? d.cronicas.map((c) => CRONICAS.find((x) => x.valor === c)?.titulo.toLowerCase() ?? c).join(", ") : null].filter(Boolean).join(" y ");
+        return {
+          seccion: "Valoraciones",
+          pregunta: "¿Ya tiene valoraciones?",
+          ayuda: `Las necesita por ${por}: preoperatoria (VPO) y preanestésica (VPA).`,
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Valoraciones">
+              <OpcionEmbudo id="o-val-pedir" titulo="No, pedir VPO y VPA" descripcion="Quedan los dos pendientes" icono="reloj" color="gris" seleccionada={d.valModo === "pedir"} onClick={() => elegir((x) => ({ ...x, valModo: "pedir" }))} />
+              <OpcionEmbudo id="o-val-capt" titulo="Sí, anotar el resultado" descripcion="Apto, condicionada o no apto" icono="estetoscopio" color="morado" seleccionada={d.valModo === "capt"} onClick={() => elegir((x) => ({ ...x, valModo: "capt" }))} />
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      }
+      case "vpo":
+      case "vpa": {
+        const k = paso;
+        return {
+          seccion: "Valoraciones",
+          pregunta: k === "vpo" ? "Valoración preoperatoria (VPO)" : "Valoración preanestésica (VPA)",
+          ayuda: k === "vpo" ? "Medicina interna." : "Anestesiología.",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Resultado">
+              <OpcionEmbudo id={`o-${k}-apto`} titulo="Apto" icono="sello" color="verde" seleccionada={d[k] === "apto"} onClick={() => elegir((x) => ({ ...x, [k]: "apto" }))} />
+              <OpcionEmbudo id={`o-${k}-condicionada`} titulo="Condicionada" icono="atencion" color="naranja" seleccionada={d[k] === "condicionada"} onClick={() => elegir((x) => ({ ...x, [k]: "condicionada" }))} />
+              <OpcionEmbudo id={`o-${k}-no_apto`} titulo="No apto" icono="cruz" color="rojo" seleccionada={d[k] === "no_apto"} onClick={() => elegir((x) => ({ ...x, [k]: "no_apto" }))} />
+              <OpcionEmbudo id={`o-${k}-pedir`} titulo="Aún no" descripcion="Queda pendiente" icono="reloj" color="gris" onClick={() => elegir((x) => ({ ...x, [k]: null }))} />
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      }
+      case "salida":
+        return {
+          seccion: "Después de la cirugía",
+          pregunta: "¿Cómo sigue?",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Salida">
+              <OpcionEmbudo id="o-salida-alta" titulo="Alta" descripcion="Menos de 24 h; puede irse hoy" icono="puerta" color="verde" seleccionada={d.salida === "alta"} onClick={() => elegir((x) => ({ ...x, salida: "alta", motivoEvol: null }), ["motivoEvol"])} />
+              <OpcionEmbudo id="o-salida-prealta" titulo="Prealta" descripcion="Más de 24 h; pasa sola a listo para alta" icono="reloj" color="turquesa" seleccionada={d.salida === "prealta"} onClick={() => elegir((x) => ({ ...x, salida: "prealta", motivoEvol: null }), ["motivoEvol"])} />
+              <OpcionEmbudo id="o-salida-evolucion" titulo="En evolución" descripcion="Sin fecha: complicación, grave u otro servicio" icono="actividad" color="naranja" seleccionada={d.salida === "en_evolucion"} onClick={() => elegir((x) => ({ ...x, salida: "en_evolucion" }))} />
+            </GrupoOpcionesEmbudo>
+          ),
+          pie: <Despues onClick={() => despues((x) => ({ ...x, salida: null }))} />,
+        };
+      case "motivoEvol":
+        return {
+          seccion: "Después de la cirugía",
+          pregunta: "¿Por qué queda en evolución?",
+          ayuda: "El motivo es obligatorio en «En evolución».",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Motivos">
+              {MOTIVOS_EVOLUCION_POSQX.map((m) => (
+                <OpcionEmbudo key={m} tamano="chica" titulo={m} seleccionada={d.motivoEvol === m} onClick={() => elegir((x) => ({ ...x, motivoEvol: m }))} />
+              ))}
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      case "hora": {
+        const ahora = Date.now();
+        return {
+          seccion: "Ingreso",
+          pregunta: "¿A qué hora ingresó?",
+          ayuda: "Viene puesta la hora de ahora.",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Hora">
+              {[
+                ["Ahora", 0],
+                ["Hace 1 hora", 1],
+                ["Hace 2 horas", 2],
+                ["Hace 4 horas", 4],
+                ["Hace 8 horas", 8],
+              ].map(([t, h]) => {
+                const iso = new Date(ahora - Number(h) * 3_600_000).toISOString();
+                return (
+                  <OpcionEmbudo key={String(h)} tamano="chica" titulo={String(t)} descripcion={hora(iso)} icono="reloj" color="gris" onClick={() => elegir((x) => ({ ...x, ingresoEn: iso }))} />
+                );
+              })}
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      }
+      case "med":
+        return {
+          seccion: "Ingreso",
+          pregunta: "Médico tratante",
+          ayuda:
+            d.via === "posquirurgico"
+              ? "Es el cirujano que lo operó. Si lo cambias a mano, el rol no avanza."
+              : "Quien lo mandó a programar. El rol no avanza.",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Médicos de base">
+              {datos.medicos.map((m) => (
+                <OpcionEmbudo
+                  key={m.id}
+                  titulo={m.nombre}
+                  descripcion={m.id === datos.yo?.id ? "Tú" : m.id === d.cirujano?.id ? "Lo operó" : undefined}
+                  icono="persona"
+                  color="azul"
+                  seleccionada={d.medico?.id === m.id}
+                  onClick={() =>
+                    elegir((x) => ({
+                      ...x,
+                      medico: {
+                        id: m.id,
+                        nombre: m.nombre,
+                        fuente:
+                          x.via === "posquirurgico"
+                            ? m.id === x.cirujano?.id && !x.suplido
+                              ? "cirujano"
+                              : "manual"
+                            : m.id === datos.yo?.id
+                              ? "propio"
+                              : "manual",
+                      },
+                    }))
+                  }
+                />
+              ))}
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      case "resumen":
+        return {
+          seccion: "Último paso",
+          pregunta: "Revisa y confirma",
+          ayuda: "Toca un renglón para cambiarlo.",
+          contenido: renderResumen(),
+          pie: (
+            <BotonPie id="f-confirm" icono="cheque" disabled={!obligatoriosOk(d)} cargando={enviando} onClick={() => void confirmar()}>
+              {enviando ? "Ingresando…" : obligatoriosOk(d) ? "Ingresar al censo" : "Faltan datos obligatorios"}
+            </BotonPie>
+          ),
+        };
+      default:
+        return { pregunta: "", ...vacio };
+    }
+  }
+
+  function medicoPosqx(x: DatosEmbudoIngreso): DatosEmbudoIngreso["medico"] {
+    if (x.medico?.fuente === "manual") return x.medico;
+    if (x.suplido && x.titular) return { ...x.titular, fuente: "suplencia" };
+    return x.cirujano ? { ...x.cirujano, fuente: "cirujano" } : null;
+  }
+
+  function elegirCirugia(id: string) {
+    const c = datos.cirugias.find((x) => x.id === id);
+    const previos = ["foto", "revisar", "nombre", "nss", "agregado", "dx", "lado", "cronicas", "alergias", "anticoag"];
+    elegir((x) => {
+      const limpio: DatosEmbudoIngreso = {
+        ...x,
+        cirugia: id,
+        cirugiaInfo: null,
+        cirujano: id === "urgencia" ? null : x.cirujano,
+        ...(x.cirugia && x.cirugia !== "urgencia" && x.cirugia !== id
+          ? { nombre: "", nss: "", agregado: "", dx: null, lado: null, cronicas: null, alergias: null, anticoag: null, ocr: false }
+          : {}),
+        medico: x.medico?.fuente === "manual" ? x.medico : null,
+      };
+      if (!c) return { ...limpio, medico: medicoPosqx(limpio) };
+      const titularValido = x.titular && x.titular.id !== c.cirujano?.id ? x.titular : null;
+      const y: DatosEmbudoIngreso = {
+        ...limpio,
+        cirujano: c.cirujano,
+        titular: titularValido,
+        cirugiaInfo: { procedimiento: c.procedimiento, fin: c.fin, sangradoMl: c.sangradoMl, mayor: c.mayor },
+        nombre: c.paciente.nombre,
+        nss: c.paciente.nss ?? "",
+        agregado: c.paciente.agregado ?? "",
+        ocr: false,
+        dx: c.diagnostico.cie10 || c.diagnostico.texto
+          ? {
+              cie10: c.diagnostico.cie10,
+              texto: c.diagnostico.descripcion ?? c.diagnostico.texto ?? "",
+              admiteLado: c.diagnostico.admiteLado,
+              mayor: c.mayor,
+            }
+          : null,
+        lado: c.lado,
+        cronicas: c.antecedentes ? c.antecedentes.comorbilidades : null,
+        alergias: c.paciente.alergias.length || c.paciente.sinAlergiasConocidas ? c.paciente.alergias : null,
+        anticoag: c.antecedentes ? (c.antecedentes.anticoagulante ? (c.antecedentes.anticoagulanteDetalle ?? "Otro") : "no") : null,
+      };
+      return { ...y, medico: medicoPosqx(y) };
+    }, ["cirujano", "titular"], { limpiar: previos, marcar: previosDe(c) });
+  }
+  /** Lo que vino de la cirugía no se pregunta (queda como "previo"). */
+  function previosDe(c: DatosParaIngreso["cirugias"][number] | undefined): string[] {
+    if (!c) return [];
+    const pre: string[] = [];
+    if (c.paciente.nss && c.paciente.agregado && validarNss(c.paciente.nss).valido && agregadoOk(c.paciente.agregado))
+      pre.push("foto", "revisar", "nombre", "nss", "agregado");
+    if (c.diagnostico.cie10 || c.diagnostico.texto) pre.push("dx");
+    if (c.lado || !c.diagnostico.admiteLado) pre.push("lado");
+    if (c.antecedentes) pre.push("cronicas", "anticoag");
+    if (c.paciente.alergias.length || c.paciente.sinAlergiasConocidas) pre.push("alergias");
+    return pre;
+  }
+
+  // ── Resumen ──
+  function renderResumen() {
+    const pend = pendientesPrevistos(d, cfg);
+    const est = estadoPrevisto(d, cfg);
+    const a = validarAgregado(d.agregado);
+    const edad = edadDe(d);
+    const idPaso = (k: "nombre" | "nss" | "agregado") => (d.ocr ? "revisar" : k);
+    const editar = (p: string) => () => enviar({ tipo: "editar", paso: p });
+    const etiquetaObligatorio = (ok: boolean) => (ok ? null : ("obligatorio" as const));
+    const pendiente = (falta: boolean) => (falta ? ("pendiente" as const) : null);
+    const medT: Record<string, string> = {
+      rol: "Por rol · el jefe puede reasignarlo",
+      propio: "Quien lo ingresa",
+      reingreso: "Reingreso: su médico anterior",
+      manual: "Cambio manual; el rol no avanza",
+      cirujano: "Lo operó",
+      suplencia: `Operó ${d.cirujano?.nombre ?? ""} en suplencia`,
+    };
+    const medEditable = d.via === "posquirurgico" || d.via === "consulta_externa";
+    const pasoMed = d.via === "posquirurgico" ? (d.suplido ? "titular" : d.cirugia === "urgencia" && d.medico?.fuente !== "manual" ? "cirujano" : "med") : "med";
+    const alertas = (
+      <>
+        {d.alergias?.length ? <AlertaEnLinea tipo="alergia">Alergia: {d.alergias.join(", ")}</AlertaEnLinea> : null}
+        {d.anticoag && d.anticoag !== "no" ? <AlertaEnLinea tipo="anticoagulante">{d.anticoag}</AlertaEnLinea> : null}
+      </>
+    );
+    const conAlertas = !!(d.alergias?.length || (d.anticoag && d.anticoag !== "no"));
+    const cirugia = datos.cirugias.find((c) => c.id === d.cirugia);
+    const labsTexto =
+      d.labsModo === "pedir"
+        ? "Se pedirán"
+        : d.labsModo === "tomados"
+          ? "Tomados, sin resultado"
+          : d.labsModo === "capt"
+            ? labsDelIngreso(d).map((k) => {
+                const v = d.labs[k];
+                const L = labsDef[k];
+                return (
+                  <span key={k} className={`whitespace-nowrap ${typeof v === "number" && L.fuera(v) ? "text-rojo-texto" : typeof v === "number" ? "" : "text-texto-cuaternario"}`}>
+                    {L.corto} {typeof v === "number" ? formatoLab(v, L.decimales) : "—"}
+                    {k !== labsDelIngreso(d).at(-1) ? " · " : ""}
+                  </span>
+                );
+              })
+            : null;
+    const proto = conProtocolo(d);
+    return (
+      <div className="flex flex-col">
+        <FichaResumen
+          titulo={d.nombre ? d.nombre : <span className="text-rojo-texto">Sin nombre</span>}
+          linea={`${d.nss ? `NSS ${d.nss}` : "Sin NSS"} · ${d.agregado || "sin agregado"}${a.valido ? ` · ${a.sexo === "F" ? "Mujer" : "Hombre"}, ${edad} años` : ""}`}
+          alertas={conAlertas ? alertas : undefined}
+        />
+        <EstadoResumen color={est.color} titulo={est.titulo} detalle={est.detalle} />
+        {errorEnvio ? null : nssInfo?.activo && !nssInfo.activo.otroServicio ? (
+          <div className="mt-3">{avisosNss}</div>
+        ) : null}
+        <GrupoResumen titulo="Ingreso · ya resuelto">
+          <FilaResumen clave="Vía" valor={VIAS.find((v) => v.via === d.via)?.titulo} disabled aria-disabled="true" />
+          <FilaResumen id="s-hora" clave="Fecha y hora" valor={`Hoy · ${hora(d.ingresoEn)}`} onClick={editar("hora")} />
+          <FilaResumen
+            id="s-med"
+            clave="Médico tratante"
+            valor={d.medico?.nombre ?? "—"}
+            detalle={d.medico ? medT[d.medico.fuente] : d.via === "posquirurgico" ? "Quien lo operó" : "Sin médico disponible en el rol: lo asigna el jefe"}
+            etiqueta={pendiente(!d.medico)}
+            disabled={!medEditable}
+            onClick={medEditable ? editar(pasoMed) : undefined}
+          />
+        </GrupoResumen>
+        {d.via === "posquirurgico" ? (
+          <>
+            <GrupoResumen titulo="Cirugía">
+              <FilaResumen
+                id="s-qx"
+                clave="Cirugía"
+                valor={cirugia ? (cirugia.procedimiento ?? "Cirugía registrada") : d.cirugia === "urgencia" ? "De urgencia, sin programar" : "—"}
+                detalle={cirugia?.fin ? `Terminó ${hora(cirugia.fin)}${cirugia.sangradoMl != null ? ` · sangrado ${formatoLab(cirugia.sangradoMl, 0)} ml` : ""}` : undefined}
+                etiqueta={pendiente(!d.cirugia)}
+                onClick={editar("qx")}
+              />
+              <FilaResumen id="s-salida" clave="Salida" valor={d.salida ? { alta: "Alta", prealta: "Prealta", en_evolucion: "En evolución" }[d.salida] : "—"} detalle={d.salida === "en_evolucion" ? (d.motivoEvol ?? "Falta el motivo") : undefined} etiqueta={pendiente(!d.salida)} onClick={editar("salida")} />
+            </GrupoResumen>
+            <GrupoResumen titulo="Laboratorios de control">
+              {hbPosqxSugerida(d, cfg) ? (
+                <FilaResumen
+                  id="s-hbpq"
+                  clave="Hb posquirúrgica"
+                  valor={typeof d.hbpq === "number" ? `${formatoLab(d.hbpq, 1)} g/dL` : d.hbpq === "pedir" ? "Se pedirá" : "—"}
+                  tono={typeof d.hbpq === "number" && d.hbpq < cfg.hb_baja ? "rojo" : undefined}
+                  etiqueta={pendiente(d.hbpq === null)}
+                  onClick={editar("hbpq")}
+                />
+              ) : null}
+              <FilaResumen id="s-labesp" clave="Especiales" valor={d.labEsp === null ? "—" : d.labEsp.length ? d.labEsp.join(", ") : "Ninguno"} etiqueta={pendiente(d.labEsp === null)} onClick={editar("labesp")} />
+            </GrupoResumen>
+          </>
+        ) : null}
+        <GrupoResumen titulo="Paciente">
+          <FilaResumen id="s-nombre" clave="Nombre" valor={d.nombre || "—"} etiqueta={etiquetaObligatorio(nombreOk(d.nombre))} onClick={editar(idPaso("nombre"))} />
+          <FilaResumen id="s-nss" clave="NSS" valor={d.nss || "—"} etiqueta={etiquetaObligatorio(nssOk(d.nss))} onClick={editar(idPaso("nss"))} />
+          <FilaResumen
+            id="s-agregado"
+            clave="Agregado"
+            valor={d.agregado || "—"}
+            detalle={a.valido ? `${a.sexo === "F" ? "Mujer" : "Hombre"} · ${edad} años` : undefined}
+            etiqueta={etiquetaObligatorio(a.valido)}
+            onClick={editar(idPaso("agregado"))}
+          />
+        </GrupoResumen>
+        <GrupoResumen titulo="Clínico">
+          <FilaResumen
+            id="s-dx"
+            clave="Diagnóstico"
+            valor={d.dx ? `${d.dx.texto}${d.lado ? (d.lado === "bilateral" ? " bilateral" : ` ${d.lado}`) : ""}` : "—"}
+            detalle={d.dx ? (d.dx.cie10 ?? "Texto libre") : undefined}
+            etiqueta={etiquetaObligatorio(d.dx !== null)}
+            onClick={editar("dx")}
+          />
+          {d.dx?.admiteLado ? (
+            <FilaResumen id="s-lado" clave="Lado" valor={d.lado ? ETIQUETA_LADO[d.lado] : "—"} etiqueta={etiquetaObligatorio(d.lado !== null)} onClick={editar("lado")} />
+          ) : null}
+          <FilaResumen id="s-dxdet" clave="Detalle" valor={d.dxDetalle || "Agregar (opcional)"} tono={d.dxDetalle ? undefined : "apagado"} onClick={editar("dxdet")} />
+          {d.via === "otro_servicio" ? (
+            <>
+              <FilaResumen id="s-servicio" clave="Servicio" valor={d.servicio ?? "—"} etiqueta={pendiente(!d.servicio)} onClick={editar("servicio")} />
+              <FilaResumen id="s-camaotro" clave="Cama" valor={d.camaOtro && d.camaOtro !== "nose" ? d.camaOtro : "Sin anotar"} onClick={editar("camaOtro")} />
+              <FilaResumen id="s-motivootro" clave="Motivo" valor={d.motivoOtro ?? "—"} etiqueta={pendiente(!d.motivoOtro)} onClick={editar("motivoOtro")} />
+            </>
+          ) : null}
+          {d.via === "consulta_externa" ? (
+            <FilaResumen id="s-proposito" clave="Para qué" valor={d.proposito === "cirugia" ? "Cirugía programada" : d.proposito === "estudios" ? "Toma de estudios" : "—"} onClick={editar("proposito")} />
+          ) : null}
+          {d.via !== "otro_servicio" ? (
+            <FilaResumen id="s-cama" clave="Cama" valor={d.cama === "espera" ? "En espera de cama" : (d.cama ?? "—")} etiqueta={pendiente(d.cama === null)} onClick={editar("cama")} />
+          ) : null}
+          <FilaResumen
+            id="s-cronicas"
+            clave="Crónicas"
+            valor={d.cronicas === null ? "—" : d.cronicas.length ? d.cronicas.map((c) => CRONICAS.find((x) => x.valor === c)?.titulo ?? c).join(", ") : "Ninguna"}
+            etiqueta={pendiente(d.cronicas === null)}
+            onClick={editar("cronicas")}
+          />
+          <FilaResumen
+            id="s-alergias"
+            clave="Alergias"
+            valor={d.alergias === null ? "—" : d.alergias.length ? d.alergias.join(", ") : "Sin alergias conocidas"}
+            tono={d.alergias?.length ? "rojo" : undefined}
+            etiqueta={pendiente(d.alergias === null)}
+            onClick={editar("alergias")}
+          />
+          <FilaResumen
+            id="s-anticoag"
+            clave="Anticoagulante"
+            valor={d.anticoag === null ? "—" : d.anticoag === "no" ? "No toma" : d.anticoag}
+            tono={d.anticoag && d.anticoag !== "no" ? "rojo" : undefined}
+            etiqueta={pendiente(d.anticoag === null)}
+            onClick={editar("anticoag")}
+          />
+        </GrupoResumen>
+        {d.via !== "posquirurgico" ? (
+          <GrupoResumen titulo="Protocolo prequirúrgico">
+            <FilaResumen
+              id="s-preq"
+              clave="Protocolo"
+              valor={proto ? "Sí, se va a operar" : "Sin protocolo prequirúrgico"}
+              detalle={!proto ? "No se crean pendientes de protocolo" : d.preq === null ? "Sugerido; no se confirmó" : undefined}
+              onClick={editar("preq")}
+            />
+            {proto ? <FilaResumen id="s-labs" clave="Laboratorios" valor={labsTexto ?? "—"} etiqueta={pendiente(!labsTexto)} onClick={editar("labs")} /> : null}
+            <FilaResumen
+              id="s-estudios"
+              clave={proto ? "Estudios" : "Imagen"}
+              valor={d.estudios === null ? "—" : d.estudios.length ? d.estudios.map((x) => [...ESTUDIOS_LESION, ...ESTUDIOS_PROTOCOLO].find((y) => y.valor === x)?.titulo ?? x).join(", ") : "Ninguno todavía"}
+              etiqueta={pendiente(d.estudios === null)}
+              onClick={editar("estudios")}
+            />
+            {proto && necesitaValoraciones(d, cfg) ? (
+              <FilaResumen
+                id="s-val"
+                clave="Valoraciones"
+                valor={`VPO ${d.vpo ? { apto: "apto", condicionada: "condicionada", no_apto: "no apto" }[d.vpo] : "pendiente"} · VPA ${d.vpa ? { apto: "apto", condicionada: "condicionada", no_apto: "no apto" }[d.vpa] : "pendiente"}`}
+                tono={d.vpo === "no_apto" || d.vpa === "no_apto" ? "rojo" : undefined}
+                onClick={editar("val")}
+              />
+            ) : null}
+          </GrupoResumen>
+        ) : null}
+        <PendientesResumen pendientes={pend} />
+        {errorEnvio ? (
+          <div className="mt-4">
+            <Aviso
+              tono={errorEnvio.codigo === "dato" || errorEnvio.codigo === "regla" ? "atencion" : "error"}
+              titulo={errorEnvio.codigo === "sesion" ? "Tu sesión terminó" : "No se guardó"}
+              anunciar="urgente"
+            >
+              {errorEnvio.texto}
+            </Aviso>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  // ── Línea de lo ya resuelto ──
+  const lr = lineaResuelto(d);
+  const resuelto = (
+    <>
+      <b className="font-semibold text-texto">{lr.via}</b> · hoy {lr.hora} ·{" "}
+      {lr.medico ? (
+        <>
+          <b className="font-semibold text-texto">{lr.medico}</b> ({lr.fuente})
+        </>
+      ) : d.via === "posquirurgico" ? (
+        "tratante: quien lo operó"
+      ) : (
+        "tratante: lo asigna el jefe"
+      )}
+    </>
+  );
+  const puedeSaltar = obligatoriosOk(d) && paso !== "resumen" && !SIN_IR_AL_RESUMEN.has(paso);
+  const titulo = `Ingreso · ${VIAS.find((v) => v.via === d.via)?.titulo ?? ""}`;
+
+  return (
+    <>
+      <TarjetaEleccion
+        abierto={tarjeta}
+        alCerrar={() => {
+          setTarjeta(false);
+          if (window.history.length > 1 && document.referrer.startsWith(window.location.origin)) router.back();
+          else router.push("/censo");
+        }}
+        titulo="Ingresar paciente"
+        subtitulo="¿Por dónde llega?"
+        opciones={VIAS.map((v) => ({ valor: v.via, titulo: v.titulo, descripcion: v.descripcion, icono: v.icono, color: v.color }))}
+        alElegir={(v) => empezar(v as ViaIngreso)}
+        antes={
+          borradores.length ? (
+            <div className="flex flex-col gap-2">
+              {borradores.map((b) => (
+                <div key={b.id} data-borrador={b.id} className="esquina-continua flex min-h-16 items-center gap-3 rounded-[20px] bg-superficie py-2.5 pr-2 pl-3.5 shadow-[0_0_0_0.5px_var(--vidrio-canto)]">
+                  <Icono nombre="lapiz" tamano={20} className="text-texto-secundario" />
+                  <div className="min-w-0 flex-1 text-subencabezado">
+                    <b className="font-semibold">{b.titulo}</b>
+                    <small className="block truncate text-pie text-texto-secundario">{b.detalle}</small>
+                  </div>
+                  <button type="button" data-resorte onClick={() => retomarBorrador(b)} className="inline-flex min-h-11 items-center rounded-full bg-acento-suave px-3.5 text-[14px] font-semibold text-acento">
+                    Retomar
+                  </button>
+                  <button type="button" data-resorte onClick={() => descartar(b.id)} aria-label="Descartar borrador" className="inline-flex size-11 items-center justify-center rounded-full text-texto-secundario">
+                    <Icono nombre="cruz" tamano={18} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null
+        }
+      />
+      <EmbudoGuiado
+        abierto={abierto}
+        titulo={titulo}
+        paso={paso}
+        direccion={e.dir}
+        seccion={p.seccion}
+        pregunta={p.pregunta}
+        ayuda={p.ayuda}
+        pie={p.pie}
+        posicion={posicion}
+        alIrAlResumen={puedeSaltar ? () => !ocupado && enviar({ tipo: "resumen" }) : undefined}
+        resuelto={resuelto}
+        alAtras={() => {
+          if (ocupado) return;
+          if (flujo.historial.length === 0) cerrar();
+          else enviar({ tipo: "atras" });
+        }}
+        alCerrar={cerrar}
+        alCerrado={alCerrado}
+        ocupado={enviando}
+        superposicion={
+          lectura.etapa ? (
+            <CapaProceso
+              texto={lectura.etapa === "preparando" ? "Preparando el lector…" : "Leyendo cartilla…"}
+              detalle={lectura.etapa === "preparando" ? "La primera vez se descarga; después es inmediato. La foto no sale del teléfono." : "La foto no sale del teléfono."}
+            />
+          ) : null
+        }
+      >
+        {p.contenido}
+      </EmbudoGuiado>
+    </>
+  );
+}
+
+// ── Auxiliares ─────────────────────────────────────────────────────────────────
+function Despues({ onClick }: { onClick: () => void }) {
+  return (
+    <BotonPie variante="despues" id="f-later" icono="reloj" onClick={onClick}>
+      Después
+    </BotonPie>
+  );
+}
+
+function Deduccion({ texto }: { texto: string }) {
+  return (
+    <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-texto">
+      <Icono nombre="cheque" tamano={16} grosor={2.6} className="text-verde" />
+      {texto}
+    </span>
+  );
+}
+
+function fechaCorta(iso: string) {
+  return new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Merida" });
+}
+
+/** Cómo va cada parte del agregado: 1 a 6 · M o F · año · OR/ES/PE. */
+export function partesAgregado(s: string): { texto: string; estado: "ok" | "mal" | "" }[] {
+  const t = s.toUpperCase();
+  const a = t[0] ?? "";
+  const b = t[1] ?? "";
+  const y = t.slice(2, 6);
+  const z = t.slice(6, 8);
+  const anio = new Date().getFullYear();
+  return [
+    { texto: "1 a 6", estado: a ? (/[1-6]/.test(a) ? "ok" : "mal") : "" },
+    { texto: "M o F", estado: b ? (/[MF]/.test(b) ? "ok" : "mal") : "" },
+    {
+      texto: "Año",
+      estado:
+        y.length === 4 ? (/^\d{4}$/.test(y) && +y >= 1900 && +y <= anio ? "ok" : "mal") : y && !/^\d+$/.test(y) ? "mal" : "",
+    },
+    {
+      texto: "OR · ES · PE",
+      estado: z.length === 2 ? (/^(OR|ES|PE)$/.test(z) ? "ok" : "mal") : z && !/^[OEP]$/.test(z) ? "mal" : "",
+    },
+  ];
+}
+
+/** Pista en vivo del NSS: cuántos van, completo, verificador, o la duda de la foto. */
+export function pistaDeNss(d: Pick<DatosEmbudoIngreso, "nss" | "dudosos">): { tono: TonoCampo; texto: ReactNode } {
+  const s = d.nss;
+  if (d.dudosos.nss)
+    return { tono: "aviso", texto: <><Icono nombre="atencion" tamano={15} />{d.dudosos.nss}</> };
+  if (!s) return { tono: null, texto: "10 dígitos; 11 si incluye el verificador." };
+  if (s.length < 10) return { tono: null, texto: `Van ${s.length} de 10.` };
+  if (s.length === 10) return { tono: "ok", texto: <><Icono nombre="cheque" tamano={15} />NSS completo.</> };
+  const ok = digitoVerificadorNss(s.slice(0, 10)) === Number(s[10]);
+  return ok
+    ? { tono: "ok", texto: <><Icono nombre="cheque" tamano={15} />Dígito verificador correcto.</> }
+    : { tono: "aviso", texto: <><Icono nombre="atencion" tamano={15} />El verificador no coincide; revisa los dígitos o escribe solo 10.</> };
+}
+

@@ -35,22 +35,23 @@ type Estado =
   | { fase: "error"; respuesta: Extract<RespuestaLectura, { ok: false }> }
   | { fase: "revisar"; resultado: ResultadoCartilla };
 
-export function LectorCartilla({
-  leer,
-  alAbrirCamara,
-  onConfirmar,
-  onEscribirAMano,
-}: PropsLectorCartilla) {
-  const [estado, setEstado] = useState<Estado>({ fase: "inicio" });
+/**
+ * Lectura de una foto de cartilla con el lector elegido (local por omisión), reutilizable: la usa
+ * esta pieza y el embudo de ingreso real. Devuelve el <input capture> oculto que hay que montar,
+ * `abrir()` para la cámara, la etapa en curso y `cancelar()`.
+ */
+export function useLecturaDeCartilla(
+  leer: FuncionLeer | null,
+  alLeer: (respuesta: RespuestaLectura) => void,
+) {
   const entrada = useRef<HTMLInputElement>(null);
   const cancelador = useRef<AbortController | null>(null);
-
+  const [etapa, setEtapa] = useState<EtapaLectura | null>(null);
+  const alLeerRef = useRef(alLeer);
+  useEffect(() => {
+    alLeerRef.current = alLeer;
+  });
   useEffect(() => () => cancelador.current?.abort(), []);
-
-  const abrirCamara = () => {
-    alAbrirCamara?.();
-    entrada.current?.click();
-  };
 
   const alElegir = async (e: ChangeEvent<HTMLInputElement>) => {
     const archivo = e.target.files?.[0];
@@ -59,32 +60,15 @@ export function LectorCartilla({
     cancelador.current?.abort();
     const control = new AbortController();
     cancelador.current = control;
-    setEstado({ fase: "leyendo", etapa: "leyendo" });
+    setEtapa("leyendo");
     const respuesta = await leer(archivo, {
       senal: control.signal,
-      alProgresar: (etapa) =>
-        setEstado((s) =>
-          s.fase === "leyendo" && s.etapa !== etapa ? { fase: "leyendo", etapa } : s,
-        ),
+      alProgresar: (x) => setEtapa((s) => (s !== null && s !== x ? x : s)),
     });
     if (control.signal.aborted) return;
-    setEstado(
-      respuesta.ok
-        ? { fase: "revisar", resultado: respuesta.resultado }
-        : { fase: "error", respuesta },
-    );
+    setEtapa(null);
+    alLeerRef.current(respuesta);
   };
-
-  const escribirAMano = () => {
-    cancelador.current?.abort();
-    onEscribirAMano();
-  };
-
-  const botonAMano = (
-    <Boton variante="plano" ancho="completo" icono="lapiz" onClick={escribirAMano}>
-      Escribir a mano
-    </Boton>
-  );
 
   const selector = (
     <input
@@ -99,11 +83,65 @@ export function LectorCartilla({
       onChange={alElegir}
     />
   );
+  return {
+    selector,
+    etapa,
+    abrir: () => entrada.current?.click(),
+    cancelar: () => {
+      cancelador.current?.abort();
+      setEtapa(null);
+    },
+  };
+}
 
-  if (estado.fase === "revisar") {
+/** Motivo breve de un campo leído que hay que revisar (null si es seguro). */
+export function motivoDeCampo(campo: CampoCartilla): string | null {
+  if (campo.confianza === "segura") return null;
+  return campo.confianza === "no_leida"
+    ? `${campo.motivos[0] ?? "No se leyó."} Escríbelo.`
+    : (campo.motivos[0] ?? "Revisa este dato.");
+}
+
+export function LectorCartilla({
+  leer,
+  alAbrirCamara,
+  onConfirmar,
+  onEscribirAMano,
+}: PropsLectorCartilla) {
+  const [estado, setEstado] = useState<Estado>({ fase: "inicio" });
+  const lectura = useLecturaDeCartilla(leer, (respuesta) =>
+    setEstado(
+      respuesta.ok
+        ? { fase: "revisar", resultado: respuesta.resultado }
+        : { fase: "error", respuesta },
+    ),
+  );
+  const selector = lectura.selector;
+  const enCurso = lectura.etapa;
+  const visible: Estado = enCurso ? { fase: "leyendo", etapa: enCurso } : estado;
+
+  const abrirCamara = () => {
+    alAbrirCamara?.();
+    lectura.abrir();
+  };
+
+  const escribirAMano = () => {
+    lectura.cancelar();
+    onEscribirAMano();
+  };
+
+  const botonAMano = (
+    <Boton variante="plano" ancho="completo" icono="lapiz" onClick={escribirAMano}>
+      Escribir a mano
+    </Boton>
+  );
+
+
+
+  if (visible.fase === "revisar") {
     return (
       <RevisarLectura
-        resultado={estado.resultado}
+        resultado={visible.resultado}
         onConfirmar={onConfirmar}
         onOtraFoto={abrirCamara}
         selector={selector}
@@ -115,9 +153,9 @@ export function LectorCartilla({
   return (
     <div className="flex flex-col gap-4">
       {selector}
-      {estado.fase === "error" ? (
+      {visible.fase === "error" ? (
         <Aviso tono="atencion" titulo="No se pudo leer" anunciar="cortes">
-          {estado.respuesta.mensaje}
+          {visible.respuesta.mensaje}
         </Aviso>
       ) : null}
       {leer ? (
@@ -126,19 +164,19 @@ export function LectorCartilla({
           ancho="completo"
           icono="documento"
           onClick={abrirCamara}
-          cargando={estado.fase === "leyendo"}
+          cargando={visible.fase === "leyendo"}
           textoCargando={
-            estado.fase === "leyendo" && estado.etapa === "preparando"
+            visible.fase === "leyendo" && visible.etapa === "preparando"
               ? "Preparando el lector…"
               : "Leyendo…"
           }
         >
-          {estado.fase === "error" ? "Tomar otra foto" : "Tomar foto de la cartilla"}
+          {visible.fase === "error" ? "Tomar otra foto" : "Tomar foto de la cartilla"}
         </Boton>
       ) : null}
-      {estado.fase === "leyendo" ? (
+      {visible.fase === "leyendo" ? (
         <p role="status" className="px-1 text-center text-pie text-texto-secundario">
-          {estado.etapa === "preparando"
+          {visible.etapa === "preparando"
             ? "La primera vez se descarga el lector; después es inmediato."
             : "Leyendo nombre, NSS y agregado…"}
         </p>
@@ -162,10 +200,7 @@ function AyudaCampo({ campo }: { campo: CampoCartilla }) {
       </span>
     ) : null;
   }
-  const motivo =
-    campo.confianza === "no_leida"
-      ? `${campo.motivos[0] ?? "No se leyó."} Escríbelo.`
-      : (campo.motivos[0] ?? "Revisa este dato.");
+  const motivo = motivoDeCampo(campo);
   return (
     <span className="inline-flex items-start gap-1.5 text-amarillo-texto">
       <Icono nombre="atencion" tamano={15} className="mt-0.5 shrink-0" />
