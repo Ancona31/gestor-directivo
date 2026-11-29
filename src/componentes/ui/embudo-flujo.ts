@@ -98,11 +98,10 @@ export function siguientePaso<D>(def: DefinicionFlujo<D>, datos: D, e: EstadoFlu
   const i = lista.indexOf(e.actual);
   if (e.regreso) {
     const deps = def.dependencias?.[e.regreso.raiz] ?? [];
-    if (i >= 0) {
-      for (let j = i + 1; j < lista.length - 1; j++) {
-        const p = lista[j];
-        if (deps.includes(p) && e.marcas[p] === undefined) return p;
-      }
+    // Un paso que solo se abre desde el resumen (no está en la lista) busca desde el principio.
+    for (let j = i + 1; j < lista.length - 1; j++) {
+      const p = lista[j];
+      if (deps.includes(p) && e.marcas[p] === undefined) return p;
     }
     return resumen;
   }

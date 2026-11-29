@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   datosEnBlanco,
+  obligatoriosOk,
+  pasosProtocolo as pasosProt,
+  textoFuente,
+  tratanteMostrado,
   estadoPrevisto,
   faltaDelProtocolo,
   pasosIngreso,
@@ -160,5 +164,79 @@ describe("completar protocolo", () => {
       "vpo",
       "presumen",
     ]);
+  });
+});
+
+describe("ronda nocturna: tratante, valoraciones con comentario y grave", () => {
+  const yoBase = { id: "m9", nombre: "Dr. Base", esMedico: true };
+  const yoRes = { id: "r1", nombre: "Residente", esMedico: false };
+  const rol = { id: "m1", nombre: "Dr. Prueba Uno" };
+  it("modo quien ingresa: el médico de base se lo queda; el residente va por rol", () => {
+    const d = base("urgencias");
+    expect(
+      tratanteMostrado(d, { modo: "quien_ingresa", yo: yoBase, siguienteRol: rol }),
+    ).toMatchObject({ id: "m9", fuente: "propio" });
+    expect(
+      tratanteMostrado(d, { modo: "quien_ingresa", yo: yoRes, siguienteRol: rol }),
+    ).toMatchObject({ id: "m1", fuente: "rol" });
+  });
+  it("modo rol al asignar cama: sin cama es temporal (quien ingresa); con cama, por rol", () => {
+    const ctxB = { modo: "rol_al_asignar_cama", yo: yoRes, siguienteRol: rol };
+    expect(tratanteMostrado(base("urgencias", { cama: "espera" }), ctxB)).toMatchObject({
+      id: "r1",
+      fuente: "temporal",
+    });
+    expect(tratanteMostrado(base("urgencias", { cama: "301-A" }), ctxB)).toMatchObject({
+      id: "m1",
+      fuente: "rol",
+    });
+    expect(textoFuente("temporal")).toBe("temporal: quien ingresa · se asigna al darle cama");
+  });
+  it("la nota de la valoración va con su resultado; tras elegirlo se pregunta", () => {
+    const d = base("urgencias", {
+      preq: "si",
+      cronicas: ["diabetes"],
+      valModo: "capt",
+      vpo: "no_apto",
+      vpoNota: "TSH elevada",
+      vpa: "apto",
+      vpaNota: "",
+    });
+    expect(pasosIngreso(d)).toEqual(expect.arrayContaining(["vpo", "vpoNota", "vpa", "vpaNota"]));
+    expect(planDeIngreso(d).despues).toContainEqual({
+      tipo: "valoracion",
+      valoracion: "vpo",
+      resultado: "no_apto",
+      nota: "TSH elevada",
+    });
+    expect(planDeIngreso(d).despues).toContainEqual({
+      tipo: "valoracion",
+      valoracion: "vpa",
+      resultado: "apto",
+      nota: null,
+    });
+    const f = { labs: [], ecg: false, tele: false, vpo: true, vpa: false };
+    expect(pasosProt(f, { ...protocoloEnBlanco(), vpo: "apto" })).toEqual([
+      "vpo",
+      "vpoNota",
+      "presumen",
+    ]);
+    expect(pasosProt(f, { ...protocoloEnBlanco(), vpo: "pedir" })).toEqual(["vpo", "presumen"]);
+  });
+  it("grave pide motivo: sin él no se puede ingresar; con él va al servidor", () => {
+    const d = base("urgencias", { grave: true, graveMotivo: "" });
+    expect(pasosIngreso(d)).toContain("graveMotivo");
+    expect(obligatoriosOk(d)).toBe(false);
+    const ok = { ...d, graveMotivo: "Traumatismo craneoencefálico" };
+    expect(obligatoriosOk(ok)).toBe(true);
+    expect(planDeIngreso(ok).ingreso).toMatchObject({
+      grave: true,
+      graveMotivo: "Traumatismo craneoencefálico",
+    });
+    expect(estadoPrevisto({ ...ok, preq: "si" }).color).toBe("rojo");
+  });
+  it("el jefe que cambia el tratante en urgencias lo reasigna después del ingreso", () => {
+    const d = base("urgencias", { medico: { id: "m2", nombre: "Dr. Dos", fuente: "manual" } });
+    expect(planDeIngreso(d).despues).toContainEqual({ tipo: "reasignar", medicoId: "m2" });
   });
 });

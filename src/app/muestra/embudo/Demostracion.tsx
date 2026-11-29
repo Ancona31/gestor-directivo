@@ -3,6 +3,11 @@
 import { useMemo, useState } from "react";
 import {
   AlertaEnLinea,
+  CapaProceso,
+  CuadroIcono,
+  ListaPortada,
+  SugerenciasTexto,
+  TarjetaLectura,
   BloqueRiesgo,
   BotonPie,
   CampoEmbudo,
@@ -61,6 +66,7 @@ export function Demostracion() {
     cronicas: null as string[] | null,
     kp: "9.4",
     campo: "1M19",
+    nota: "",
   });
   const pos = posicionEnFlujo(DEF, d, f);
 
@@ -349,6 +355,66 @@ export function Demostracion() {
               v < 10 ? { fuera: true, texto: "Menor de 10 g/dL · quedará en rojo" } : null
             }
           />
+        </section>
+        <section className="flex flex-col gap-2.5">
+          <h2 className="text-titulo-3">Sugerencias de un toque para un texto</h2>
+          <p className="text-subencabezado text-texto-secundario">
+            Comentario de la valoración, motivo de grave: cada sugerencia se agrega al texto y se
+            puede escribir encima.
+          </p>
+          <SugerenciasTexto
+            sugerencias={[
+              "Corregir Hb antes de cirugía",
+              "Antihipertensivo previo",
+              "Manejo de líquidos",
+            ]}
+            valor={suelto.nota}
+            alCambiar={(v) => setSuelto((x) => ({ ...x, nota: v }))}
+          />
+          <p className="text-pie text-texto-secundario">Texto: {suelto.nota || "—"}</p>
+        </section>
+        <section className="flex flex-col gap-2.5">
+          <h2 className="text-titulo-3">Portada de sección y tarjeta de lectura</h2>
+          <p className="text-subencabezado text-texto-secundario">
+            Para la entrega de guardia (maqueta de salidas). La portada es un paso del embudo con la
+            propiedad <code>icono</code> de <code>EmbudoGuiado</code> (ícono grande arriba de
+            «Sección N de M»), el título con el conteo como pregunta, la ayuda como «para qué sirve»
+            y <code>ListaPortada</code> como contenido. La tarjeta de lectura es el contenido del
+            paso de cada paciente, con un solo «Siguiente».
+          </p>
+          <div className="esquina-continua flex flex-col gap-1.5 rounded-[22px] bg-superficie-hundida p-5">
+            <CuadroIcono icono="persona-mas" color="azul" tamano="enorme" />
+            <p className="mt-2 text-pie font-semibold text-texto-secundario">Sección 1 de 5</p>
+            <p className="text-titulo-1 tracking-[-0.035em]">Ingresos de la guardia · 2</p>
+            <p className="text-subencabezado text-texto-secundario">
+              Quién llegó, qué se le hizo y qué le falta.
+            </p>
+            <ListaPortada
+              renglones={["302-A · Paciente Prueba 20", "En espera de cama · Paciente Prueba 21"]}
+              vacio="Nada que entregar en esta sección."
+            />
+          </div>
+          <TarjetaLectura
+            cama="302-A"
+            nombre="Paciente Prueba 20"
+            detalle="Ingreso por Urgencias · 08:15"
+            alertas={<AlertaEnLinea tipo="alergia">Alergia: Penicilina</AlertaEnLinea>}
+            parrafos={[
+              "Masculino de 34 años. Ingresó por Urgencias a las 08:15 con fractura diafisaria de fémur derecho.",
+              "Inmovilizado con férula muslopodálica. Requiere manejo quirúrgico.",
+              "Tiene: Hb 13.5, TP 12.0 s, plaquetas 240 mil, glucosa 95; Rx de fémur. Le falta: ECG, tele de tórax.",
+            ]}
+          />
+        </section>
+        <section className="flex flex-col gap-2.5">
+          <h2 className="text-titulo-3">Capa de proceso con porcentaje</h2>
+          <div className="relative h-56 overflow-hidden rounded-[22px]">
+            <CapaProceso
+              texto="Configurando el lector"
+              progreso={42}
+              detalle="La primera vez se descarga; después es inmediato."
+            />
+          </div>
         </section>
         <section className="flex flex-col gap-2.5">
           <h2 className="text-titulo-3">Rojo solo para el riesgo real</h2>

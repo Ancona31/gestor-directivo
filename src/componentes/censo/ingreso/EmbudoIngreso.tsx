@@ -30,6 +30,7 @@ import {
   OpcionEmbudo,
   PendientesResumen,
   SegmentosCampo,
+  SugerenciasTexto,
   TarjetaEleccion,
   TarjetaNota,
   TecladoNumerico,
@@ -38,6 +39,9 @@ import {
   editarDesdeResumen,
   estadoFlujoValido,
   guardarBorrador,
+  anotarReanudar,
+  olvidarReanudar,
+  tomarReanudar,
   iniciarFlujo,
   irAlResumen,
   leerBorradores,
@@ -67,7 +71,19 @@ import type {
   DiagnosticoIngreso,
   PacientePorNss,
 } from "@/lib/datos/censo/ingreso";
-import { ETIQUETA_LADO, type ViaIngreso } from "@/lib/dominio/censo";
+import {
+  ETIQUETA_LADO,
+  ETIQUETA_RESULTADO_VALORACION,
+  MOTIVOS_GRAVE,
+  type ViaIngreso,
+} from "@/lib/dominio/censo";
+import { pantallaComentario } from "./ComentarioValoracion";
+import {
+  VERSION_BORRADOR,
+  borradoresVisibles,
+  marcarConfirmado,
+  type ContenidoBorrador,
+} from "./borrador-ingreso";
 import { validarAgregado } from "@/lib/dominio/agregado";
 import { digitoVerificadorNss, validarNss } from "@/lib/dominio/nss";
 import {
@@ -106,21 +122,15 @@ import {
   obligatoriosOk,
   pendientesPrevistos,
   preqSugerido,
+  textoFuente,
   tiroides,
+  tratanteMostrado,
   type ClaveLab,
   type ClaveTeclado,
   type DatosEmbudoIngreso,
 } from "./flujo-ingreso";
 
-const VERSION_BORRADOR = 1;
 const ESPERA_TOQUE = 170;
-
-interface ContenidoBorrador {
-  d: DatosEmbudoIngreso;
-  flujo: EstadoFlujo;
-  claves: ClavesIngreso;
-  hechos: string[];
-}
 
 interface Estado {
   d: DatosEmbudoIngreso;
@@ -194,6 +204,8 @@ export interface PropsEmbudoIngreso {
   retomar: string | null;
 }
 
+const RUTA_INGRESO = "/censo/ingresar";
+
 export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbudoIngreso) {
   const router = useRouter();
   const cfg = datos.config;
@@ -208,6 +220,12 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     }),
     [datos.siguienteRol, datos.yo],
   );
+  const ctxTratante = useMemo(
+    () => ({ ...ctx, modo: datos.tratanteModo }),
+    [ctx, datos.tratanteModo],
+  );
+  /** Solo el jefe cambia el tratante de urgencias o de otro servicio (decisión del 29-nov). */
+  const esJefe = datos.yo?.tipo === "jefe";
 
   const [tarjeta, setTarjeta] = useState(viaInicial === null && retomar === null);
   const [abierto, setAbierto] = useState(viaInicial !== null);
@@ -292,11 +310,15 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
 
   // ── Borradores: se leen al montar y se guardan en cada cambio ──
   useEffect(() => {
-    const lista = leerBorradores<ContenidoBorrador>(espacio, VERSION_BORRADOR);
+    const lista = borradoresVisibles(espacio);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
     setBorradores(lista);
-    if (retomar) {
-      const b = lista.find((x) => x.id === retomar);
+    // Tras un bloqueo por inactividad (o una recarga) a media captura: de vuelta al mismo punto.
+    const reanudar = viaInicial === null && !retomar ? tomarReanudar(RUTA_INGRESO) : null;
+    if (viaInicial !== null || retomar) olvidarReanudar();
+    const id = retomar ?? reanudar;
+    if (id) {
+      const b = lista.find((x) => x.id === id);
       if (b) retomarBorrador(b);
       else setTarjeta(true);
     }
@@ -327,6 +349,18 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     const t = window.setTimeout(() => guardarRef.current(), 250);
     return () => window.clearTimeout(t);
   }, [abierto, hayAlgo, d, flujo, claves, hechos]);
+  // Si la página se va con el embudo a medias (el vigilante del bloqueo hace navegación
+  // completa a /desbloquear), se guarda y se anota para reabrirlo en el mismo paso al volver.
+  useEffect(() => {
+    if (!abierto || !hayAlgo) return;
+    const alIrse = () => {
+      if (terminado.current) return;
+      guardarRef.current();
+      anotarReanudar(RUTA_INGRESO, idBorrador);
+    };
+    window.addEventListener("pagehide", alIrse);
+    return () => window.removeEventListener("pagehide", alIrse);
+  }, [abierto, hayAlgo, idBorrador]);
 
   useEffect(
     () => () => {
@@ -358,7 +392,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
   const previo = nssInfo?.previo ?? null;
   useEffect(() => {
     if (d.via === "posquirurgico" || d.via === "consulta_externa") return;
-    if (previo?.medico && d.medico?.fuente !== "reingreso") {
+    if (previo?.medico && d.medico?.fuente !== "reingreso" && d.medico?.fuente !== "manual") {
       const medico = previo.medico;
       enviar({
         tipo: "cambiar",
@@ -369,7 +403,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
         tipo: "cambiar",
         cambio: (x) => ({
           ...x,
-          medico: datos.siguienteRol ? { ...datos.siguienteRol, fuente: "rol" } : null,
+          medico: null,
         }),
       });
     }
@@ -505,7 +539,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
   }
   function descartar(id: string) {
     quitarBorrador(espacio, id);
-    setBorradores(leerBorradores(espacio, VERSION_BORRADOR));
+    setBorradores(borradoresVisibles(espacio));
   }
 
   /** ✕, Escape o Atrás en el primer paso: se guarda el borrador (ya va guardándose) y se cierra. */
@@ -523,7 +557,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
       router.back();
       return;
     }
-    setBorradores(leerBorradores(espacio, VERSION_BORRADOR));
+    setBorradores(borradoresVisibles(espacio));
     setTarjeta(true);
   }
 
@@ -536,8 +570,16 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
       const r = await confirmarIngreso({ claves, datos: d, hechos });
       if (r.ok) {
         terminado.current = true;
-        quitarBorrador(espacio, idBorrador);
-        router.replace(`/censo/ingresar/listo?e=${r.valor.estanciaId}&r=${r.valor.resultado}`);
+        const b = leerBorradores<ContenidoBorrador>(espacio, VERSION_BORRADOR).find(
+          (x) => x.id === idBorrador,
+        );
+        // Se conserva oculto durante el plazo de anular: "Deshacer" lo devuelve al embudo.
+        if (b && r.valor.resultado !== "ya_internado")
+          marcarConfirmado(espacio, b, r.valor.estanciaId);
+        else quitarBorrador(espacio, idBorrador);
+        router.replace(
+          `/censo/ingresar/listo?e=${r.valor.estanciaId}&r=${r.valor.resultado}&b=${idBorrador}`,
+        );
         return;
       }
       if (r.parcial) setHechos(r.parcial.hechos);
@@ -1224,14 +1266,23 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
           pie: <Despues onClick={() => despues((x) => ({ ...x, proposito: null }))} />,
         };
       case "cama": {
+        const escrita = camaEscrita.trim().toUpperCase();
         const ocupada =
-          camaEscrita.trim() !== "" && datos.camasOcupadas.includes(camaEscrita.trim());
+          escrita !== "" && datos.camasOcupadas.some((c) => c.toUpperCase() === escrita);
+        // Con catálogo, una cama escrita que no está en él se acepta pero no es censable.
+        const fueraDeCatalogo =
+          datos.camasCatalogo &&
+          escrita !== "" &&
+          !ocupada &&
+          !datos.camasLibres.some((c) => c.toUpperCase() === escrita);
         return {
           seccion: "Cama",
           pregunta: "¿En qué cama queda?",
-          ayuda: datos.camasLibres.length
+          ayuda: datos.camasCatalogo
             ? "Camas libres del piso ahora mismo."
-            : "Escribe la cama o déjalo en espera.",
+            : datos.camasLibres.length
+              ? "Camas que el piso usó hace poco y hoy están libres."
+              : "Escribe la cama o déjalo en espera.",
           contenido: (
             <>
               <GrupoOpcionesEmbudo etiqueta="Sin cama">
@@ -1292,12 +1343,17 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   !ocupada &&
                   listo((x) => ({ ...x, cama: camaEscrita.trim() }))
                 }
-                tono={ocupada ? "error" : null}
+                tono={ocupada ? "error" : fueraDeCatalogo ? "aviso" : null}
                 pista={
                   ocupada ? (
                     <>
                       <Icono nombre="atencion" tamano={15} />
                       Esa cama está ocupada. Elige otra o déjalo en espera.
+                    </>
+                  ) : fueraDeCatalogo ? (
+                    <>
+                      <Icono nombre="info" tamano={15} />
+                      No está en el catálogo de camas: se guarda escrita y no cuenta como censable.
                     </>
                   ) : null
                 }
@@ -1653,7 +1709,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               <OpcionEmbudo
                 id="o-val-capt"
                 titulo="Sí, anotar el resultado"
-                descripcion="Apto, condicionada o no apto"
+                descripcion="Apto, apto con recomendación o no apto"
                 icono="estetoscopio"
                 color="morado"
                 seleccionada={d.valModo === "capt"}
@@ -1673,42 +1729,116 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
           ayuda: k === "vpo" ? "Medicina interna." : "Anestesiología.",
           contenido: (
             <GrupoOpcionesEmbudo etiqueta="Resultado">
-              <OpcionEmbudo
-                id={`o-${k}-apto`}
-                titulo="Apto"
-                icono="sello"
-                color="verde"
-                seleccionada={d[k] === "apto"}
-                onClick={() => elegir((x) => ({ ...x, [k]: "apto" }))}
-              />
-              <OpcionEmbudo
-                id={`o-${k}-condicionada`}
-                titulo="Condicionada"
-                icono="atencion"
-                color="naranja"
-                seleccionada={d[k] === "condicionada"}
-                onClick={() => elegir((x) => ({ ...x, [k]: "condicionada" }))}
-              />
-              <OpcionEmbudo
-                id={`o-${k}-no_apto`}
-                titulo="No apto"
-                icono="cruz"
-                color="rojo"
-                seleccionada={d[k] === "no_apto"}
-                onClick={() => elegir((x) => ({ ...x, [k]: "no_apto" }))}
-              />
+              {(
+                [
+                  ["apto", "sello", "verde"],
+                  ["condicionada", "atencion", "naranja"],
+                  ["no_apto", "cruz", "rojo"],
+                ] as const
+              ).map(([r, icono, color]) => (
+                <OpcionEmbudo
+                  key={r}
+                  id={`o-${k}-${r}`}
+                  titulo={ETIQUETA_RESULTADO_VALORACION[r]}
+                  icono={icono}
+                  color={color}
+                  seleccionada={d[k] === r}
+                  onClick={() =>
+                    elegir(
+                      (x) => ({
+                        ...x,
+                        [k]: r,
+                        [`${k}Nota`]: x[k] === r ? x[`${k}Nota`] : null,
+                      }),
+                      d[k] === r ? undefined : [`${k}Nota`],
+                    )
+                  }
+                />
+              ))}
               <OpcionEmbudo
                 id={`o-${k}-pedir`}
                 titulo="Aún no"
                 descripcion="Queda pendiente"
                 icono="reloj"
                 color="gris"
-                onClick={() => elegir((x) => ({ ...x, [k]: null }))}
+                onClick={() => elegir((x) => ({ ...x, [k]: null, [`${k}Nota`]: null }))}
               />
             </GrupoOpcionesEmbudo>
           ),
         };
       }
+      case "vpoNota":
+      case "vpaNota": {
+        const k = paso === "vpoNota" ? "vpo" : "vpa";
+        const r = d[k];
+        if (!r) return { pregunta: "", contenido: null };
+        return pantallaComentario({
+          tipo: k,
+          resultado: r,
+          nota: d[`${k}Nota`] ?? "",
+          alCambiar: (t) => cambiar((x) => ({ ...x, [`${k}Nota`]: t })),
+          alNinguna: () => elegir((x) => ({ ...x, [`${k}Nota`]: "" })),
+          alListo: () => listo(),
+        });
+      }
+      case "grave":
+        return {
+          seccion: "Gravedad",
+          pregunta: "¿Está grave?",
+          ayuda: "Los graves van arriba en el censo y siempre en la entrega de guardia.",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Gravedad">
+              <OpcionEmbudo
+                id="o-grave-no"
+                titulo="No"
+                icono="cheque"
+                color="verde"
+                seleccionada={d.grave === false}
+                onClick={() => elegir((x) => ({ ...x, grave: false, graveMotivo: "" }))}
+              />
+              <OpcionEmbudo
+                id="o-grave-si"
+                titulo="Sí, está grave"
+                descripcion="Pide el motivo"
+                icono="atencion"
+                color="rojo"
+                seleccionada={d.grave === true}
+                onClick={() => elegir((x) => ({ ...x, grave: true }), ["graveMotivo"])}
+              />
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      case "graveMotivo":
+        return {
+          seccion: "Gravedad",
+          pregunta: "¿Por qué está grave?",
+          ayuda: "Toca uno o escríbelo.",
+          contenido: (
+            <>
+              <CampoEmbudo
+                etiqueta="Motivo de grave"
+                nombreCampo="graveMotivo"
+                enfocar
+                valor={d.graveMotivo}
+                maxLength={200}
+                placeholder="p. ej. Traumatismo craneoencefálico"
+                alCambiar={(t) => cambiar((x) => ({ ...x, graveMotivo: t }))}
+                alEnter={() => d.graveMotivo.trim() && listo()}
+              />
+              <SugerenciasTexto
+                etiqueta="Motivos frecuentes"
+                sugerencias={MOTIVOS_GRAVE}
+                valor={d.graveMotivo}
+                alCambiar={(t) => cambiar((x) => ({ ...x, graveMotivo: t }))}
+              />
+            </>
+          ),
+          pie: (
+            <BotonPie id="f-ok" disabled={!d.graveMotivo.trim()} onClick={() => listo()}>
+              Continuar
+            </BotonPie>
+          ),
+        };
       case "salida":
         return {
           seccion: "Después de la cirugía",
@@ -1808,7 +1938,9 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
           ayuda:
             d.via === "posquirurgico"
               ? "Es el cirujano que lo operó. Si lo cambias a mano, el rol no avanza."
-              : "Quien lo mandó a programar. El rol no avanza.",
+              : d.via === "consulta_externa"
+                ? "Quien lo mandó a programar. El rol no avanza."
+                : "Solo el jefe lo cambia. El rol no avanza.",
           contenido: (
             <GrupoOpcionesEmbudo etiqueta="Médicos de base">
               {datos.medicos.map((m) => (
@@ -1820,7 +1952,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   }
                   icono="persona"
                   color="azul"
-                  seleccionada={d.medico?.id === m.id}
+                  seleccionada={tratanteMostrado(d, ctxTratante)?.id === m.id}
                   onClick={() =>
                     elegir((x) => ({
                       ...x,
@@ -1832,7 +1964,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                             ? m.id === x.cirujano?.id && !x.suplido
                               ? "cirujano"
                               : "manual"
-                            : m.id === datos.yo?.id
+                            : x.via === "consulta_externa" && m.id === datos.yo?.id
                               ? "propio"
                               : "manual",
                       },
@@ -1983,15 +2115,13 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     const editar = (p: string) => () => enviar({ tipo: "editar", paso: p });
     const etiquetaObligatorio = (ok: boolean) => (ok ? null : ("obligatorio" as const));
     const pendiente = (falta: boolean) => (falta ? ("pendiente" as const) : null);
-    const medT: Record<string, string> = {
-      rol: "Por rol · el jefe puede reasignarlo",
-      propio: "Quien lo ingresa",
-      reingreso: "Reingreso: su médico anterior",
-      manual: "Cambio manual; el rol no avanza",
-      cirujano: "Lo operó",
-      suplencia: `Operó ${d.cirujano?.nombre ?? ""} en suplencia`,
+    const med = tratanteMostrado(d, ctxTratante);
+    const medT = (f: NonNullable<typeof med>["fuente"]) => {
+      const t = textoFuente(f, d.cirujano?.nombre);
+      return t[0].toUpperCase() + t.slice(1);
     };
-    const medEditable = d.via === "posquirurgico" || d.via === "consulta_externa";
+    // El personal no reasigna en urgencias ni de otro servicio: solo el jefe (decisión del 29-nov).
+    const medEditable = d.via === "posquirurgico" || d.via === "consulta_externa" || esJefe;
     const pasoMed =
       d.via === "posquirurgico"
         ? d.suplido
@@ -2060,15 +2190,15 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
           <FilaResumen
             id="s-med"
             clave="Médico tratante"
-            valor={d.medico?.nombre ?? "—"}
+            valor={med?.nombre ?? "—"}
             detalle={
-              d.medico
-                ? medT[d.medico.fuente]
+              med
+                ? medT(med.fuente)
                 : d.via === "posquirurgico"
                   ? "Quien lo operó"
                   : "Sin médico disponible en el rol: lo asigna el jefe"
             }
-            etiqueta={pendiente(!d.medico)}
+            etiqueta={pendiente(!med)}
             disabled={!medEditable}
             onClick={medEditable ? editar(pasoMed) : undefined}
           />
@@ -2273,6 +2403,15 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
             etiqueta={pendiente(d.anticoag === null)}
             onClick={editar("anticoag")}
           />
+          <FilaResumen
+            id="s-grave"
+            clave="Grave"
+            valor={d.grave ? "Sí" : "No"}
+            detalle={d.grave ? d.graveMotivo || "Falta el motivo" : undefined}
+            tono={d.grave ? "rojo" : undefined}
+            etiqueta={d.grave && !d.graveMotivo.trim() ? "obligatorio" : null}
+            onClick={editar("grave")}
+          />
         </GrupoResumen>
         {d.via !== "posquirurgico" ? (
           <GrupoResumen titulo="Protocolo prequirúrgico">
@@ -2318,13 +2457,26 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               onClick={editar("estudios")}
             />
             {proto && necesitaValoraciones(d, cfg) ? (
-              <FilaResumen
-                id="s-val"
-                clave="Valoraciones"
-                valor={`VPO ${d.vpo ? { apto: "apto", condicionada: "condicionada", no_apto: "no apto" }[d.vpo] : "pendiente"} · VPA ${d.vpa ? { apto: "apto", condicionada: "condicionada", no_apto: "no apto" }[d.vpa] : "pendiente"}`}
-                tono={d.vpo === "no_apto" || d.vpa === "no_apto" ? "rojo" : undefined}
-                onClick={editar("val")}
-              />
+              <>
+                {(["vpo", "vpa"] as const).map((k) => {
+                  const r = d[k];
+                  const nota = d[`${k}Nota`]?.trim();
+                  return (
+                    <FilaResumen
+                      key={k}
+                      id={`s-${k}`}
+                      clave={k.toUpperCase()}
+                      valor={r ? ETIQUETA_RESULTADO_VALORACION[r] : "Pendiente"}
+                      detalle={
+                        r === "no_apto" ? (nota ?? "Sin motivo") : r ? nota || undefined : undefined
+                      }
+                      tono={r === "no_apto" ? "rojo" : r ? undefined : "apagado"}
+                      etiqueta={r === "no_apto" && !nota ? "pendiente" : null}
+                      onClick={editar(r === "no_apto" && !nota ? `${k}Nota` : r ? k : "val")}
+                    />
+                  );
+                })}
+              </>
             ) : null}
           </GrupoResumen>
         ) : null}
@@ -2347,7 +2499,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
   }
 
   // ── Línea de lo ya resuelto ──
-  const lr = lineaResuelto(d);
+  const lr = lineaResuelto(d, tratanteMostrado(d, ctxTratante));
   const resuelto = (
     <>
       <b className="font-semibold text-texto">{lr.via}</b> · hoy {lr.hora} ·{" "}

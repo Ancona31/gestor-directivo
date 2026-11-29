@@ -102,3 +102,43 @@ export function quitarBorrador(espacio: string, id: string, tipo: Almacen = "ses
     leerTodos(espacio, tipo).filter((x) => x.id !== id),
   );
 }
+
+// ── Reanudar tras una interrupción (bloqueo por inactividad, recarga) ─────────
+const CLAVE_REANUDAR = "gd:reanudar";
+/** Pasado este tiempo, volver a la pantalla ya no reabre el embudo solo. */
+export const VIDA_REANUDAR = 30 * 60_000;
+
+/**
+ * Al salir de la página con un embudo a medias (el vigilante del bloqueo hace navegación
+ * completa a /desbloquear): anota qué borrador reabrir al volver a esa ruta. Quien cierra el
+ * embudo a propósito (✕, Atrás, guardar) no la anota, o la olvida.
+ */
+export function anotarReanudar(ruta: string, id: string, ahora = Date.now()) {
+  try {
+    window.sessionStorage.setItem(CLAVE_REANUDAR, JSON.stringify({ ruta, id, en: ahora }));
+  } catch {
+    /* sin almacenamiento: no se reabre solo, el borrador sigue en la lista */
+  }
+}
+
+export function olvidarReanudar() {
+  try {
+    window.sessionStorage.removeItem(CLAVE_REANUDAR);
+  } catch {
+    /* nada */
+  }
+}
+
+/** Si hay una interrupción anotada para esta ruta, devuelve el id del borrador y la consume. */
+export function tomarReanudar(ruta: string, ahora = Date.now()): string | null {
+  try {
+    const crudo = window.sessionStorage.getItem(CLAVE_REANUDAR);
+    if (!crudo) return null;
+    const r = JSON.parse(crudo) as { ruta?: unknown; id?: unknown; en?: unknown };
+    if (r.ruta !== ruta || typeof r.id !== "string" || typeof r.en !== "number") return null;
+    window.sessionStorage.removeItem(CLAVE_REANUDAR);
+    return ahora - r.en <= VIDA_REANUDAR ? r.id : null;
+  } catch {
+    return null;
+  }
+}

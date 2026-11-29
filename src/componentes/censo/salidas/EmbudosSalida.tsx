@@ -1,0 +1,659 @@
+"use client";
+
+/**
+ * Los embudos de salida reales (maqueta aprobada docs/maquetas/embudos-salida.html, v2) sobre
+ * EmbudoPasos: salida del operado, egreso, alta demorada, actualizar hoy, marcar grave, cambio de
+ * cama, envío a tercer nivel y a cargo de otro servicio. Cada uno guarda con las acciones de
+ * `acciones-salidas.ts` y deja la pantalla "Hecho" con Deshacer cuando la base lo permite.
+ */
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  CampoEmbudo,
+  EstadoResumen,
+  PendientesResumen,
+  TarjetaNota,
+  clasesBoton,
+} from "@/componentes/ui";
+import {
+  ETIQUETA_ESTADO,
+  ETIQUETA_VALOR_ACTUALIZACION,
+  type EstadoEstancia,
+  type ValorActualizacion,
+} from "@/lib/dominio/censo";
+import {
+  actualizarHoyAccion,
+  altaDemoradaAccion,
+  cambiarCamaAccion,
+  cancelarTercerNivelAccion,
+  deshacerEgresoAccion,
+  egresarAccion,
+  guardarSalidaAccion,
+  marcarGraveSalidaAccion,
+  otroServicioAccion,
+  tercerNivelAccion,
+  volverAEstadoAccion,
+  type RespuestaSalida,
+} from "@/app/(personal)/censo/[estancia]/acciones-salidas";
+import { EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
+import { Hecho, type PropsHecho } from "./Hecho";
+import {
+  OTRA,
+  camaElegida,
+  egresaDeVerdad,
+  egresoPrecargado,
+  pasosActualizar,
+  pasosAltaDemorada,
+  pasosCama,
+  pasosEgreso,
+  pasosGrave,
+  pasosOtroServicio,
+  pasosSalida,
+  pasosTercerNivel,
+  planEgreso,
+  planOtroServicio,
+  planSalida,
+  planTercerNivel,
+  textoConfirmarEgreso,
+  textoGuardarSalida,
+  valor,
+  type ContextoEgreso,
+  type ContextoSalida,
+  type Respuestas,
+} from "./flujo-salidas";
+
+/** Lo mínimo del paciente que ven todos los embudos (línea de lo ya resuelto). */
+export interface PacienteSalida {
+  estanciaId: string;
+  nombre: string;
+  cama: string | null;
+  diagnostico: string;
+  estado: EstadoEstancia;
+  estadoMotivo: string | null;
+  /** Espacio de borradores de quien captura (`salidas:<persona>`). */
+  espacio: string;
+}
+
+/** Borrador del embudo: uno por persona, paciente y embudo (reabre tras un bloqueo). */
+function useBorradorSalida(p: PacienteSalida, clave: string, titulo: string) {
+  return useMemo(
+    () => ({
+      espacio: p.espacio,
+      id: `${clave}:${p.estanciaId}`,
+      titulo: `Borrador · ${titulo}`,
+      detalle: p.nombre,
+    }),
+    [p.espacio, p.estanciaId, p.nombre, clave, titulo],
+  );
+}
+
+const nuevaClave = () => crypto.randomUUID();
+
+/** Regresa a donde estaba (la ficha en el censo o Hoy en el piso). */
+function useVolver(estanciaId: string) {
+  const router = useRouter();
+  return useCallback(() => {
+    if (window.history.length > 1) router.back();
+    else router.replace(`/censo?paciente=${estanciaId}`);
+  }, [router, estanciaId]);
+}
+
+/**
+ * Con cacheComponents la ruta anterior se conserva oculta (Activity) con su estado: al volver a
+ * abrir el mismo embudo debe empezar de cero, no en "Hecho". Al ocultarse se cambia la llave.
+ */
+export function Reiniciable({ children }: { children: ReactNode }) {
+  const [n, setN] = useState(0);
+  const montado = useRef(false);
+  useLayoutEffect(() => {
+    if (montado.current) setN((x) => x + 1);
+    montado.current = true;
+    return () => undefined;
+  }, []);
+  return <ReiniciableInterno key={n}>{children}</ReiniciableInterno>;
+}
+function ReiniciableInterno({ children }: { children: ReactNode }) {
+  return <>{children}</>;
+}
+
+function Resuelto({ p }: { p: PacienteSalida }) {
+  return (
+    <>
+      <b className="font-semibold text-texto">{p.nombre}</b> ·{" "}
+      {p.cama ? `cama ${p.cama}` : "en espera de cama"} · {p.diagnostico}
+    </>
+  );
+}
+
+const aGuardado = (r: RespuestaSalida<unknown>): ResultadoGuardado =>
+  r.ok ? { ok: true } : { ok: false, codigo: r.codigo, error: r.error };
+const errorDe = (r: RespuestaSalida<unknown>) => (r.ok ? null : r.error);
+
+type DatosHecho = Omit<PropsHecho, "alTerminar">;
+const ContextoHecho = createContext<((h: DatosHecho) => void) | null>(null);
+
+/**
+ * Raíz de toda página de salida (embudo, "no está en el censo", error): guarda la pantalla
+ * "Hecho" aunque el servidor vuelva a pintar la página sin el paciente (egresado), y empieza de
+ * cero si la ruta oculta (Activity) se vuelve a mostrar.
+ */
+export function MarcoSalida({ estanciaId, children }: { estanciaId: string; children: ReactNode }) {
+  const volver = useVolver(estanciaId);
+  const [hecho, setHecho] = useState<DatosHecho | null>(null);
+  const montado = useRef(false);
+  useLayoutEffect(() => {
+    // Al volver a mostrarse la ruta oculta: de cero (el embudo, no el "Hecho" anterior).
+    if (montado.current) setHecho(null);
+    montado.current = true;
+  }, []);
+  return (
+    <main data-ambiente="clinico" className="lienzo-ambiente flex min-h-dvh flex-col">
+      {hecho ? (
+        <Hecho {...hecho} alTerminar={volver} />
+      ) : (
+        <ContextoHecho.Provider value={setHecho}>
+          <Reiniciable>{children}</Reiniciable>
+        </ContextoHecho.Provider>
+      )}
+    </main>
+  );
+}
+
+/** El embudo y, al guardar, la pantalla "Hecho" del MarcoSalida. */
+function ConHecho({
+  estanciaId,
+  render,
+}: {
+  estanciaId: string;
+  render: (listo: (h: DatosHecho) => void, salir: () => void) => ReactNode;
+}) {
+  const volver = useVolver(estanciaId);
+  const marco = useContext(ContextoHecho);
+  const [local, setLocal] = useState<DatosHecho | null>(null);
+  if (local) return <Hecho {...local} alTerminar={volver} />;
+  return <>{render(marco ?? setLocal, volver)}</>;
+}
+
+// ── Salida del operado ─────────────────────────────────────────────────────────
+export function EmbudoSalida({
+  p,
+  cirugiaId,
+  contexto,
+  procedimiento,
+}: {
+  p: PacienteSalida;
+  cirugiaId: string | null;
+  contexto: Omit<ContextoSalida, "ahora">;
+  procedimiento: string;
+}) {
+  const borrador = useBorradorSalida(p, "salida", "Salida del operado");
+  const ctx = useMemo(() => ({ ...contexto, ahora: new Date() }), [contexto]);
+  const pasos = useCallback((a: Respuestas) => pasosSalida(a, ctx), [ctx]);
+  return (
+    <ConHecho
+      estanciaId={p.estanciaId}
+      render={(listo, salir) => (
+        <EmbudoPasos
+          borrador={borrador}
+          titulo={() => "Salida del operado"}
+          resuelto={<Resuelto p={p} />}
+          pasos={pasos}
+          arribaDeOpciones={
+            <TarjetaNota icono="tijeras" color="morado" titulo={procedimiento}>
+              <span className="text-pie text-texto-secundario">
+                {contexto.sangradoMl !== null
+                  ? `Sangró ${contexto.sangradoMl} ml`
+                  : "Sangrado sin registrar"}
+                {contexto.cirugiaMayor ? " · cirugía mayor" : ""}
+              </span>
+            </TarjetaNota>
+          }
+          textoConfirmar={textoGuardarSalida}
+          abajoDelResumen={(a) => (
+            <EstadoResumen
+              color={a.salida === "en_evolucion" ? "amarillo" : "verde"}
+              titulo={`Queda como: ${a.salida === "alta" ? "Listo para alta" : a.salida === "prealta" ? "Prealta" : "En evolución"}`}
+              detalle={
+                a.salida === "alta"
+                  ? "Después se egresa desde su ficha."
+                  : a.salida === "prealta"
+                    ? `Pasa sola a «listo para alta» ${contexto.prealtaEstimada ?? "a las 24 h de la cirugía"}.`
+                    : "Pide la actualización diaria hasta que alguien lo mueva."
+              }
+            />
+          )}
+          alGuardar={async (a) => {
+            const r = await guardarSalidaAccion(p.estanciaId, cirugiaId, planSalida(a, ctx));
+            if (r.ok)
+              listo({
+                titulo:
+                  a.salida === "alta"
+                    ? "Listo para alta"
+                    : a.salida === "prealta"
+                      ? "En prealta"
+                      : "En evolución",
+                detalle: `${p.nombre}${a.salida === "en_evolucion" && a.motivo ? ` · ${a.motivo.toLowerCase()}` : ""}`,
+                acciones:
+                  a.salida === "alta" ? (
+                    <Link
+                      href={`/censo/${p.estanciaId}/egreso`}
+                      replace
+                      className={clasesBoton({
+                        variante: "tintado",
+                        tamano: "grande",
+                        ancho: "completo",
+                      })}
+                    >
+                      Egresar ahora
+                    </Link>
+                  ) : undefined,
+              });
+            return aGuardado(r);
+          }}
+          alSalir={salir}
+        />
+      )}
+    />
+  );
+}
+
+// ── Egreso ─────────────────────────────────────────────────────────────────────
+export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: ContextoEgreso }) {
+  const borrador = useBorradorSalida(p, "egreso", "Egreso");
+  const inicial = useMemo(() => egresoPrecargado(contexto.estado), [contexto.estado]);
+  const pasos = useCallback(
+    (a: Respuestas) => pasosEgreso(a, contexto, inicial),
+    [contexto, inicial],
+  );
+  return (
+    <ConHecho
+      estanciaId={p.estanciaId}
+      render={(listo, salir) => (
+        <EmbudoPasos
+          borrador={borrador}
+          titulo={(a) => (a.tipo === "defuncion" ? "Egreso por defunción" : "Egreso")}
+          resuelto={<Resuelto p={p} />}
+          pasos={pasos}
+          inicial={inicial}
+          textoConfirmar={textoConfirmarEgreso}
+          sobrio={(a) => a.tipo === "defuncion"}
+          debajoDelPrimero={
+            contexto.estado !== "alta_demorada" ? (
+              <Link
+                href={`/censo/${p.estanciaId}/alta-demorada`}
+                replace
+                className="mx-auto min-h-11 px-3 py-3 text-subencabezado font-semibold text-acento"
+              >
+                ¿No puede irse aún?
+              </Link>
+            ) : null
+          }
+          abajoDelResumen={(a) => (
+            <p className="mx-1.5 mt-4 text-pie text-texto-secundario">
+              {a.tipo === "defuncion"
+                ? "Sale del censo y cuenta como egreso por defunción."
+                : "Sale del censo y cuenta como egreso."}{" "}
+              Se puede regresar hasta el corte de las 07:00; después, solo el jefe.
+            </p>
+          )}
+          alGuardar={async (a) => {
+            const plan = planEgreso(a, contexto);
+            const r = await egresarAccion(p.estanciaId, plan);
+            if (r.ok) {
+              const defuncion = plan.tipo === "defuncion";
+              if (!r.valor.egresado || !egresaDeVerdad(plan))
+                listo({
+                  titulo: "Alta demorada · sin ambulancia",
+                  detalle: `${p.nombre} sigue en piso${plan.ambulancia === "no_solicitada" ? "; quedó «Solicitar ambulancia»" : ""}. Cuenta días-cama perdidos.`,
+                  icono: "pausa",
+                  color: "naranja",
+                  deshacer:
+                    contexto.estado !== "alta_demorada"
+                      ? {
+                          hacer: async () =>
+                            errorDe(
+                              await volverAEstadoAccion(
+                                p.estanciaId,
+                                contexto.estado,
+                                p.estadoMotivo,
+                              ),
+                            ),
+                        }
+                      : null,
+                  textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[contexto.estado].toLowerCase()}`,
+                });
+              else
+                listo({
+                  titulo: defuncion
+                    ? "Defunción registrada"
+                    : `Egresado · ${textoConfirmarEgreso(a).replace("Egresar · ", "")}`,
+                  detalle: p.nombre,
+                  icono: defuncion ? "documento" : "puerta",
+                  color: defuncion ? "gris" : "verde",
+                  deshacer: {
+                    hacer: async () => errorDe(await deshacerEgresoAccion(p.estanciaId)),
+                  },
+                  textoDeshecho: "Sigue en el censo",
+                });
+            }
+            return aGuardado(r);
+          }}
+          alSalir={salir}
+        />
+      )}
+    />
+  );
+}
+
+// ── Alta demorada (un toque) ───────────────────────────────────────────────────
+export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
+  const borrador = useBorradorSalida(p, "alta-demorada", "Alta demorada");
+  return (
+    <ConHecho
+      estanciaId={p.estanciaId}
+      render={(listo, salir) => (
+        <EmbudoPasos
+          borrador={borrador}
+          titulo={() => "Alta demorada"}
+          resuelto={<Resuelto p={p} />}
+          pasos={pasosAltaDemorada}
+          unaPregunta
+          alGuardar={async (a) => {
+            const causa = valor(a, "causa") ?? "";
+            const r = await altaDemoradaAccion(p.estanciaId, causa);
+            if (r.ok)
+              listo({
+                titulo: "Alta demorada",
+                detalle: `${p.nombre} · ${causa.toLowerCase()}`,
+                icono: "pausa",
+                color: "naranja",
+                deshacer:
+                  p.estado !== "alta_demorada"
+                    ? {
+                        hacer: async () =>
+                          errorDe(
+                            await volverAEstadoAccion(p.estanciaId, p.estado, p.estadoMotivo),
+                          ),
+                      }
+                    : null,
+                textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[p.estado].toLowerCase()}`,
+              });
+            return aGuardado(r);
+          }}
+          alSalir={salir}
+        />
+      )}
+    />
+  );
+}
+
+// ── Actualizar hoy (un toque + nota opcional) ──────────────────────────────────
+export function EmbudoActualizar({
+  p,
+  aCargoDeOtro,
+}: {
+  p: PacienteSalida;
+  aCargoDeOtro: string | null;
+}) {
+  const borrador = useBorradorSalida(p, "actualizar", "Actualizar hoy");
+  const [nota, setNota] = useState("");
+  const clave = useRef(nuevaClave());
+  const pasos = useCallback(
+    () => pasosActualizar(aCargoDeOtro, p.estadoMotivo),
+    [aCargoDeOtro, p.estadoMotivo],
+  );
+  return (
+    <ConHecho
+      estanciaId={p.estanciaId}
+      render={(listo, salir) => (
+        <EmbudoPasos
+          borrador={borrador}
+          titulo={() => "Actualizar hoy"}
+          resuelto={<Resuelto p={p} />}
+          pasos={pasos}
+          unaPregunta
+          arribaDeOpciones={
+            <CampoEmbudo
+              etiqueta="Nota (opcional)"
+              etiquetaVisible
+              valor={nota}
+              alCambiar={setNota}
+              placeholder="p. ej. afebril, tolera la vía oral"
+              nombreCampo="nota-actualizacion"
+              style={{ fontSize: 17 }}
+            />
+          }
+          alGuardar={async (a, o) => {
+            const v = (o?.valor ?? a.u) as ValorActualizacion;
+            const r = await actualizarHoyAccion(p.estanciaId, v, nota, clave.current);
+            if (r.ok)
+              listo({
+                titulo: `Actualizado · ${ETIQUETA_VALOR_ACTUALIZACION[v]}`,
+                detalle: [p.nombre, nota.trim()].filter(Boolean).join(" · "),
+                deshacer:
+                  v === "puede_irse" && r.valor.estado === "listo_para_alta"
+                    ? {
+                        hacer: async () =>
+                          errorDe(
+                            await volverAEstadoAccion(p.estanciaId, p.estado, p.estadoMotivo),
+                          ),
+                      }
+                    : null,
+                textoDeshecho: "Sigue en evolución",
+              });
+            return aGuardado(r);
+          }}
+          alSalir={salir}
+        />
+      )}
+    />
+  );
+}
+
+// ── Marcar grave (con motivo) ──────────────────────────────────────────────────
+export function EmbudoGrave({
+  p,
+  motivoActual,
+}: {
+  p: PacienteSalida;
+  motivoActual: string | null;
+}) {
+  const borrador = useBorradorSalida(p, "grave", "Marcar grave");
+  const pasos = useCallback(
+    (a: Respuestas) =>
+      pasosGrave(a).map((x, i) =>
+        i === 0 && motivoActual
+          ? { ...x, ayuda: `Ahora: ${motivoActual}. Elige el motivo nuevo.` }
+          : x,
+      ),
+    [motivoActual],
+  );
+  return (
+    <ConHecho
+      estanciaId={p.estanciaId}
+      render={(listo, salir) => (
+        <EmbudoPasos
+          borrador={borrador}
+          titulo={() => (motivoActual ? "Motivo de gravedad" : "Marcar grave")}
+          resuelto={<Resuelto p={p} />}
+          iconoResuelto="atencion"
+          pasos={pasos}
+          unaPregunta
+          alGuardar={async (a) => {
+            const m = valor(a, "gm") ?? "";
+            const r = await marcarGraveSalidaAccion(p.estanciaId, true, m);
+            if (r.ok)
+              listo({
+                titulo: "Marcado grave",
+                detalle: `${p.nombre} · ${m}`,
+                icono: "atencion",
+                color: "rojo",
+                deshacer: motivoActual
+                  ? null
+                  : {
+                      hacer: async () =>
+                        errorDe(await marcarGraveSalidaAccion(p.estanciaId, false)),
+                    },
+                textoDeshecho: "Ya no está grave",
+              });
+            return aGuardado(r);
+          }}
+          alSalir={salir}
+        />
+      )}
+    />
+  );
+}
+
+// ── Cambio de cama ─────────────────────────────────────────────────────────────
+export function EmbudoCama({ p, libres }: { p: PacienteSalida; libres: string[] }) {
+  const borrador = useBorradorSalida(p, "cama", "Cambio de cama");
+  const pasos = useCallback(
+    (a: Respuestas) => pasosCama(a, libres, p.cama ?? "en espera"),
+    [libres, p.cama],
+  );
+  return (
+    <ConHecho
+      estanciaId={p.estanciaId}
+      render={(listo, salir) => (
+        <EmbudoPasos
+          borrador={borrador}
+          titulo={() => "Cambio de cama"}
+          resuelto={<Resuelto p={p} />}
+          iconoResuelto="cama"
+          pasos={pasos}
+          unaPregunta
+          alGuardar={async (a, o) => {
+            const cama =
+              o?.valor === "__espera" ? null : o && o.valor !== OTRA ? o.valor : camaElegida(a);
+            const r = await cambiarCamaAccion(p.estanciaId, cama);
+            if (r.ok)
+              listo({
+                titulo: r.valor.cama ? `Cama ${r.valor.cama}` : "En espera de cama",
+                detalle: `${p.nombre} · antes ${p.cama ?? "en espera"}`,
+                icono: "cama",
+                color: "azul",
+                deshacer: {
+                  hacer: async () => errorDe(await cambiarCamaAccion(p.estanciaId, p.cama)),
+                },
+                textoDeshecho: p.cama ? `Sigue en la cama ${p.cama}` : "Sigue en espera de cama",
+              });
+            return aGuardado(r);
+          }}
+          alSalir={salir}
+        />
+      )}
+    />
+  );
+}
+
+// ── Envío a tercer nivel ───────────────────────────────────────────────────────
+export function EmbudoTercerNivel({ p }: { p: PacienteSalida }) {
+  const borrador = useBorradorSalida(p, "tercer-nivel", "Envío a tercer nivel");
+  const ahora = useMemo(() => new Date(), []);
+  const pasos = useCallback((a: Respuestas) => pasosTercerNivel(a, ahora), [ahora]);
+  return (
+    <ConHecho
+      estanciaId={p.estanciaId}
+      render={(listo, salir) => (
+        <EmbudoPasos
+          borrador={borrador}
+          titulo={() => "Envío a tercer nivel"}
+          resuelto={<Resuelto p={p} />}
+          iconoResuelto="ambulancia"
+          pasos={pasos}
+          textoConfirmar={() => "Registrar envío"}
+          abajoDelResumen={(a) => (
+            <>
+              <EstadoResumen
+                color="amarillo"
+                titulo="Queda en evolución · envío a tercer nivel"
+                detalle="Con su indicador en el censo y en la entrega de guardia."
+              />
+              {!a.tfo || a.tfo === "__despues" ? (
+                <PendientesResumen pendientes={[{ texto: "Capturar folio de tercer nivel" }]} />
+              ) : null}
+            </>
+          )}
+          alGuardar={async (a) => {
+            const r = await tercerNivelAccion(
+              p.estanciaId,
+              planTercerNivel(a),
+              p.estado !== "en_evolucion",
+            );
+            if (r.ok)
+              listo({
+                titulo: "Envío a tercer nivel",
+                detalle: `${p.nombre} · ${pasosTercerNivel(a, ahora)[0].formato?.(a.tf ?? "", a) ?? ""} ${valor(a, "th") ?? ""}`,
+                icono: "ambulancia",
+                color: "naranja",
+                deshacer: {
+                  etiqueta: "Cancelar el envío",
+                  hacer: async () => {
+                    const e = errorDe(await cancelarTercerNivelAccion(p.estanciaId));
+                    if (e || p.estado === "en_evolucion") return e;
+                    return errorDe(
+                      await volverAEstadoAccion(p.estanciaId, p.estado, p.estadoMotivo),
+                    );
+                  },
+                },
+                textoDeshecho: "Envío cancelado",
+              });
+            return aGuardado(r);
+          }}
+          alSalir={salir}
+        />
+      )}
+    />
+  );
+}
+
+// ── A cargo de otro servicio ───────────────────────────────────────────────────
+export function EmbudoOtroServicio({ p }: { p: PacienteSalida }) {
+  const borrador = useBorradorSalida(p, "otro-servicio", "A cargo de otro servicio");
+  const pasos = useCallback((a: Respuestas) => pasosOtroServicio(a), []);
+  return (
+    <ConHecho
+      estanciaId={p.estanciaId}
+      render={(listo, salir) => (
+        <EmbudoPasos
+          borrador={borrador}
+          titulo={() => "A cargo de otro servicio"}
+          resuelto={<Resuelto p={p} />}
+          iconoResuelto="edificio"
+          pasos={pasos}
+          textoConfirmar={(a) => `Pasar a cargo de ${valor(a, "os") ?? "otro servicio"}`}
+          abajoDelResumen={() => (
+            <EstadoResumen
+              color="amarillo"
+              titulo="Queda en evolución"
+              detalle="Cada día pedirá «Actualizar hoy» en un toque."
+            />
+          )}
+          alGuardar={async (a) => {
+            const r = await otroServicioAccion(p.estanciaId, planOtroServicio(a));
+            if (r.ok)
+              listo({
+                titulo: `A cargo de ${valor(a, "os")}`,
+                detalle: `${p.nombre} · ${(valor(a, "om") ?? "").toLowerCase()}`,
+                icono: "edificio",
+                color: "morado",
+              });
+            return aGuardado(r);
+          }}
+          alSalir={salir}
+        />
+      )}
+    />
+  );
+}

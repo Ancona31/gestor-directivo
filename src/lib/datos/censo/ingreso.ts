@@ -58,6 +58,10 @@ export interface DatosParaIngreso {
   medicos: MedicoIngreso[];
   camasLibres: string[];
   camasOcupadas: string[];
+  /** El servicio tiene catálogo de camas (las libres salen de él). */
+  camasCatalogo: boolean;
+  /** quien_ingresa · rol_al_ingresar · rol_al_asignar_cama (banderas.censo.tratante_modo). */
+  tratanteModo: string;
   cirugias: CirugiaParaIngreso[];
   frecuentes: DiagnosticoIngreso[];
   config: ConfigCenso;
@@ -69,6 +73,8 @@ interface Crudo {
   medicos: { id: string; nombre: string; en_rol: boolean; ausente: boolean }[];
   camas_libres: string[];
   camas_ocupadas: string[];
+  camas_catalogo?: boolean;
+  tratante_modo?: string;
   cirugias: {
     id: string;
     paciente: {
@@ -117,6 +123,8 @@ export function armarDatosParaIngreso(c: Crudo): DatosParaIngreso {
     })),
     camasLibres: c.camas_libres,
     camasOcupadas: c.camas_ocupadas,
+    camasCatalogo: c.camas_catalogo ?? false,
+    tratanteModo: c.tratante_modo ?? "quien_ingresa",
     cirugias: c.cirugias.map((x) => ({
       id: x.id,
       paciente: {

@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { guardarBorrador, leerBorradores, quitarBorrador } from "./borradores";
+import {
+  anotarReanudar,
+  guardarBorrador,
+  leerBorradores,
+  olvidarReanudar,
+  quitarBorrador,
+  tomarReanudar,
+} from "./borradores";
 
 class Almacen {
   m = new Map<string, string>();
@@ -51,5 +58,17 @@ describe("borradores", () => {
       guardarBorrador("x", { id: "1", titulo: "", detalle: "", version: 1, datos: null }),
     ).not.toThrow();
     expect(leerBorradores("x", 1)).toEqual([]);
+  });
+
+  it("reanudar tras un bloqueo: solo en la misma ruta, una vez y dentro de 30 min", () => {
+    anotarReanudar("/censo/ingresar", "b1", 1_000);
+    expect(tomarReanudar("/hoy", 2_000)).toBeNull(); // otra ruta: no la consume
+    expect(tomarReanudar("/censo/ingresar", 2_000)).toBe("b1");
+    expect(tomarReanudar("/censo/ingresar", 3_000)).toBeNull(); // ya se consumió
+    anotarReanudar("/hoy/entrega", "e_x", 0);
+    expect(tomarReanudar("/hoy/entrega", 31 * 60_000)).toBeNull(); // venció
+    anotarReanudar("/hoy/entrega", "e_x", 0);
+    olvidarReanudar();
+    expect(tomarReanudar("/hoy/entrega", 1)).toBeNull();
   });
 });

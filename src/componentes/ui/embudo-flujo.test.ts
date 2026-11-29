@@ -58,6 +58,16 @@ describe("embudo-flujo", () => {
     expect(e.regreso).toBeNull();
   });
 
+  it("un paso que solo se abre desde el resumen pasa por lo que vuelve necesario", () => {
+    const d2: DefinicionFlujo<{ g: boolean }> = {
+      pasos: (d) => ["a", ...(d.g ? ["motivo"] : []), "resumen"],
+      dependencias: { grave: ["motivo"] },
+    };
+    let e = editarDesdeResumen(d2, { g: false }, iniciarFlujo("resumen"), "grave");
+    e = avanzar(d2, { g: true }, marcar(e, "grave", "hecho"));
+    expect(e.actual).toBe("motivo");
+  });
+
   it("valida un estado guardado", () => {
     expect(estadoFlujoValido(iniciarFlujo("a"))).toBe(true);
     expect(estadoFlujoValido({ actual: 1 })).toBe(false);

@@ -684,7 +684,7 @@ function Contenido({
             <>
               {miAcceso ? <EnlaceMiAcceso /> : null}
               <EnlaceTransicion
-                href="/censo/entrega-de-guardia"
+                href="/hoy/entrega"
                 transicion="presentar"
                 className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
               >
