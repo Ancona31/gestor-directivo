@@ -1,0 +1,157 @@
+import { clientePrivilegiado } from "./cliente";
+
+/**
+ * Acceso con la clave de servicio para passkeys, cuentas del jefe e instalación (0081–0082).
+ * Solo se llama DESPUÉS de que el servidor verificó lo que corresponde (la firma WebAuthn con
+ * @simplewebauthn/server, o que quien pide es el jefe titular). Nunca recibe ni guarda datos
+ * biométricos: solo la llave pública de la passkey y su contador.
+ */
+
+export type Proposito =
+  "registro_dispositivo" | "desbloqueo_dispositivo" | "registro_cuenta" | "verificacion_cuenta";
+
+function falla(que: string, error: { message: string } | null): never {
+  throw new Error(`${que} falló: ${error?.message ?? "sin datos"}`);
+}
+
+/** bytea de PostgREST ("\\x…") ↔ bytes. */
+export function aBytea(bytes: Uint8Array): string {
+  return `\\x${Buffer.from(bytes).toString("hex")}`;
+}
+export function deBytea(valor: string): Uint8Array<ArrayBuffer> {
+  const hex = valor.startsWith("\\x") ? valor.slice(2) : valor;
+  return new Uint8Array(Buffer.from(hex, "hex"));
+}
+
+export async function guardarReto(sujeto: string, proposito: Proposito, reto: string) {
+  const { data, error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("reto_crear", { sujeto, proposito, reto });
+  if (error || !data) falla("reto_crear", error);
+  return data;
+}
+
+/** El reto guardado, una sola vez; null si venció o ya se usó. */
+export async function consumirReto(id: string, sujeto: string, proposito: Proposito) {
+  const { data, error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("reto_consumir", { id, sujeto, proposito });
+  if (error) falla("reto_consumir", error);
+  return data ?? null;
+}
+
+export async function registrarPasskey(entrada: {
+  credencial: string;
+  sesion: string | null;
+  usuario: string | null;
+  llave: Uint8Array;
+  contador: number;
+  transportes: string[];
+}) {
+  const { error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("passkey_registrar", {
+      credencial: entrada.credencial,
+      sesion: entrada.sesion as string,
+      auth_user: entrada.usuario as string,
+      llave: aBytea(entrada.llave),
+      contador: entrada.contador,
+      transportes: entrada.transportes,
+    });
+  if (error) falla("passkey_registrar", error);
+}
+
+export async function passkeysDe(sujeto: { sesion?: string; usuario?: string }) {
+  const { data, error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("passkeys_de", {
+      sesion: (sujeto.sesion ?? null) as string,
+      auth_user: (sujeto.usuario ?? null) as string,
+    });
+  if (error) falla("passkeys_de", error);
+  return (data ?? []).map((c) => ({
+    id: c.id,
+    llave: deBytea(c.llave_publica as unknown as string),
+    contador: Number(c.contador),
+    transportes: c.transportes ?? [],
+  }));
+}
+
+/** Tras verificar la firma: guarda el contador y desbloquea el dispositivo. */
+export async function passkeyUsadaEnDispositivo(
+  credencial: string,
+  sesion: string,
+  contador: number,
+) {
+  const { data, error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("passkey_usada_dispositivo", { credencial, sesion, contador });
+  if (error) falla("passkey_usada_dispositivo", error);
+  return data === true;
+}
+
+/** Tras verificar la firma de la cuenta: esta sesión de Auth queda con segundo factor. */
+export async function marcarSegundoFactor(usuario: string, sesionAuth: string) {
+  const { error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("marcar_segundo_factor", { usuario, sesion_auth: sesionAuth });
+  if (error) falla("marcar_segundo_factor", error);
+}
+
+/** Enlace de instalación (o restablecimiento) de la cuenta de alguien: token en claro, una vez. */
+export async function crearInstalacionCuenta(persona: string) {
+  const { data, error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("crear_instalacion_cuenta", { persona });
+  if (error || !data) falla("crear_instalacion_cuenta", error);
+  return data;
+}
+
+export async function instalacionVigente(token: string) {
+  const { data, error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("instalacion_vigente", { token });
+  if (error) falla("instalacion_vigente", error);
+  const fila = data?.[0];
+  return fila ? { nombre: fila.nombre, restablecer: fila.restablecer } : null;
+}
+
+/**
+ * Consume el enlace y crea (o restablece) la cuenta de Auth con la contraseña dada. Devuelve la
+ * persona; null si el enlace ya no sirve.
+ */
+export async function instalarCuenta(token: string, correo: string | null, contrasena: string) {
+  const privilegiado = clientePrivilegiado();
+  const { data, error } = await privilegiado
+    .schema("app")
+    .rpc("consumir_instalacion_cuenta", { token });
+  if (error) falla("consumir_instalacion_cuenta", error);
+  const fila = data?.[0];
+  if (!fila) return null;
+  let usuario = fila.auth_user_id;
+  let correoFinal = correo;
+  if (usuario) {
+    const { data: cambio, error: errorCambio } = await privilegiado.auth.admin.updateUserById(
+      usuario,
+      {
+        password: contrasena,
+      },
+    );
+    if (errorCambio) falla("restablecer contraseña", errorCambio);
+    correoFinal = cambio.user?.email ?? null;
+  } else {
+    if (!correo) throw new Error("Falta el correo");
+    const { data: alta, error: errorAlta } = await privilegiado.auth.admin.createUser({
+      email: correo,
+      password: contrasena,
+      email_confirm: true,
+    });
+    if (errorAlta || !alta.user) falla("crear la cuenta", errorAlta);
+    usuario = alta.user.id;
+  }
+  const { error: errorLiga } = await privilegiado
+    .schema("app")
+    .rpc("ligar_cuenta", { persona: fila.personal_id, usuario });
+  if (errorLiga) falla("ligar_cuenta", errorLiga);
+  return { personaId: fila.personal_id, nombre: fila.nombre, usuario, correo: correoFinal };
+}

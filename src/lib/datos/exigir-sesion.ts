@@ -3,12 +3,24 @@ import { connection } from "next/server";
 import {
   ambitoConNombre,
   destinoTrasCanje,
+  RUTA_DESBLOQUEAR,
   RUTA_ENTRAR_JEFE,
   RUTA_JEFATURA,
   RUTA_SIN_ACCESO,
 } from "@/lib/acceso/canje";
+import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { clienteServidor } from "@/lib/datos/servidor";
-import { jefeVigente, sesionVigente } from "@/lib/datos/sesion";
+import { estadoDispositivo, jefeVigente, sesionVigente } from "@/lib/datos/sesion";
+
+/**
+ * Sin sesión vigente: si el dispositivo existe pero está bloqueado (0080), a desbloquear; si no,
+ * a "pide el enlace". La base ya no deja leer ni escribir a una sesión bloqueada.
+ */
+export async function fueraSinSesion(cliente: ClienteSupabase): Promise<never> {
+  const dispositivo = await estadoDispositivo(cliente).catch(() => null);
+  if (dispositivo?.estado === "bloqueada") redirect(RUTA_DESBLOQUEAR);
+  redirect(RUTA_SIN_ACCESO);
+}
 
 /**
  * Para las páginas con sesión de dispositivo: cliente del usuario y su sesión vigente.
@@ -25,7 +37,7 @@ export async function exigirSesion({ conNombre }: { conNombre: boolean }) {
   const sesion = await sesionVigente(cliente);
   if (!sesion) {
     if (await jefeVigente(cliente).catch(() => null)) redirect(RUTA_JEFATURA);
-    redirect(RUTA_SIN_ACCESO);
+    return fueraSinSesion(cliente);
   }
   if (ambitoConNombre(sesion.ambito) !== conNombre) {
     redirect(destinoTrasCanje(sesion.ambito, sesion.personal_declarado_id));

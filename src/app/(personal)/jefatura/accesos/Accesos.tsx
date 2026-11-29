@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Alerta, EstadoVacio, FilaLista, Lista, Menu, Pantalla } from "@/componentes/ui";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
-import { revocarDispositivo } from "../acciones";
+import { crearEnlacePiso, revocarDispositivo } from "../acciones";
+import { EnlaceNuevo } from "../_componentes/EnlaceNuevo";
 import type { Dispositivo } from "../datos";
 import { useCambios } from "../_componentes/useCambios";
 
@@ -55,7 +56,9 @@ const AMBITOS: Record<string, string> = {
  */
 export function Accesos({ dispositivos }: { dispositivos: Dispositivo[] }) {
   const [revocar, setRevocar] = useState<Dispositivo | null>(null);
-  const { guardar, avisos } = useCambios();
+  const [piso, setPiso] = useState<"confirmar" | string | null>(null);
+  const { guardar, avisos, ocupado } = useCambios();
+  const compartidas = dispositivos.filter((d) => d.compartida).length;
   return (
     <Pantalla
       titulo="Dispositivos"
@@ -74,6 +77,24 @@ export function Accesos({ dispositivos }: { dispositivos: Dispositivo[] }) {
             icono="persona"
             colorIcono="verde"
             titulo="Ir a la plantilla"
+          />
+        </Lista>
+
+        <Lista
+          titulo="Computadora del piso"
+          pie="Se abre una vez en la computadora compartida. Para capturar, cada quien elige su nombre y pone su PIN; se bloquea a los 3 minutos sin uso. Crear uno nuevo saca a la computadora anterior."
+        >
+          <FilaLista
+            icono="barra-lateral"
+            colorIcono="gris"
+            titulo="Computadoras del piso con acceso"
+            valor={String(compartidas)}
+          />
+          <FilaLista
+            accion
+            titulo={ocupado ? "Creando enlace…" : "Crear enlace de la computadora del piso…"}
+            deshabilitada={ocupado}
+            onClick={() => setPiso("confirmar")}
           />
         </Lista>
 
@@ -97,7 +118,9 @@ export function Accesos({ dispositivos }: { dispositivos: Dispositivo[] }) {
                   key={d.id}
                   icono={a.icono}
                   colorIcono="gris"
-                  titulo={d.persona ?? "Sin nombre elegido"}
+                  titulo={
+                    d.compartida ? "Computadora del piso" : (d.persona ?? "Sin nombre elegido")
+                  }
                   detalle={`${d.etiqueta ?? a.nombre} · ${AMBITOS[d.ambito] ?? d.ambito} · ${fechaHoraMerida(new Date(d.ultimoUso))}`}
                   accesorio={
                     <Menu
@@ -119,6 +142,39 @@ export function Accesos({ dispositivos }: { dispositivos: Dispositivo[] }) {
           )}
         </Lista>
       </div>
+
+      <Alerta
+        abierto={piso === "confirmar"}
+        alCerrar={() => setPiso(null)}
+        icono="barra-lateral"
+        tonoIcono="naranja"
+        titulo="¿Crear el enlace de la computadora del piso?"
+        mensaje="Si ya había una computadora del piso con acceso, queda fuera."
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setPiso(null) },
+          {
+            etiqueta: "Crear",
+            alElegir: () => {
+              setPiso(null);
+              guardar(
+                () => crearEnlacePiso(),
+                (r) => {
+                  setPiso(r.enlace);
+                  return { mensaje: "Enlace de la computadora del piso creado." };
+                },
+              );
+            },
+          },
+        ]}
+      />
+
+      <EnlaceNuevo
+        enlace={piso && piso !== "confirmar" ? piso : null}
+        nombre="la computadora del piso"
+        titulo="Enlace de la computadora del piso"
+        descripcion="Ábrelo en la computadora compartida. No se vuelve a mostrar; si se pierde, crea otro."
+        alCerrar={() => setPiso(null)}
+      />
 
       <Alerta
         abierto={revocar !== null}

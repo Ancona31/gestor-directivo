@@ -26,7 +26,34 @@ export const RUTAS_PERSONAL = [
   // Pantallas del piso (personal y también el jefe con su cuenta).
   "/hoy",
   "/censo",
+  // Acceso del dispositivo (0080–0081): proteger, desbloquear, PIN y dispositivos propios.
+  "/proteger",
+  "/desbloquear",
+  "/mi-acceso",
 ] as const;
+
+/** Pantalla de desbloqueo (dispositivo bloqueado por inactividad o computadora del piso). */
+export const RUTA_DESBLOQUEAR = "/desbloquear";
+
+/** Mi PIN, mis dispositivos y "Bloquear ahora" (dispositivo personal desbloqueado). */
+export const RUTA_MI_ACCESO = "/mi-acceso";
+
+/** Registro de la huella, cara o PIN de un dispositivo personal recién dado de alta. */
+export const RUTA_PROTEGER = "/proteger";
+
+/** Pantallas que un dispositivo bloqueado o sin proteger todavía puede abrir. */
+export function rutaDeAcceso(ruta: string): boolean {
+  return [RUTA_DESBLOQUEAR, RUTA_PROTEGER].some(
+    (base) => ruta === base || ruta.startsWith(`${base}/`),
+  );
+}
+
+/** Destino seguro tras desbloquear: solo rutas del personal, nunca otro origen. */
+export function destinoTrasDesbloquear(siguiente: string | null | undefined): string {
+  if (!siguiente || !siguiente.startsWith("/") || siguiente.startsWith("//")) return "/inicio";
+  const ruta = siguiente.split(/[?#]/)[0];
+  return esRutaPersonal(ruta) && !rutaDeAcceso(ruta) ? siguiente : "/inicio";
+}
 
 /** Página única para "sin sesión", "enlace no válido" y "demasiados intentos". */
 export const RUTA_SIN_ACCESO = "/sin-acceso";

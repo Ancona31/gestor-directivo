@@ -42,7 +42,15 @@ export interface PersonaFicha {
   ausenteHoy: AusenciaFicha | null;
   dispositivos: number;
   /** Enlace personal vigente (0050): desde cuándo y cuántos dispositivos entraron con él. */
-  enlace: { desde: string; dispositivos: number } | null;
+  enlace: { desde: string; dispositivos: number; agotado: boolean } | null;
+  /** Fin de rotación (0080): desde el día siguiente su acceso se apaga solo. */
+  accesoHasta: string | null;
+  /** PIN bloqueado por intentos fallidos en algún equipo (hasta cuándo). */
+  pinBloqueadoHasta: string | null;
+  /** Ya tiene cuenta con contraseña (jefe o suplente, 0082). */
+  tieneCuenta: boolean;
+  /** Suplencias de jefatura vigentes o por venir (médicos de base). */
+  suplencias: { id: string; desde: string; hasta: string; version: number }[];
 }
 
 function falla(que: string, error: { message: string } | null): never {
@@ -53,29 +61,39 @@ function falla(que: string, error: { message: string } | null): never {
 export async function leerPlantilla(): Promise<{ personas: PersonaFicha[]; hoy: string }> {
   const { cliente } = await jefeDeLaPeticion();
   const hoy = fechaMerida(new Date());
-  const [personal, telegram, dias, ausencias, sesiones, enlaces] = await Promise.all([
-    cliente
-      .from("personal")
-      .select("id, tipo, nombre_completo, matricula, grado, turno, activo, orden_rol, version")
-      .order("nombre_completo"),
-    cliente.schema("app").rpc("personal_telegram"),
-    cliente
-      .from("asignaciones_semanales")
-      .select("personal_id, dia_semana, actividad")
-      .is("anulado_en", null),
-    cliente
-      .from("ausentismos")
-      .select("id, personal_id, tipo, desde, hasta, nota, version")
-      .is("anulado_en", null)
-      .gte("hasta", hoy)
-      .order("desde"),
-    cliente
-      .from("sesiones_dispositivo")
-      .select("personal_declarado_id")
-      .is("revocada_en", null)
-      .not("personal_declarado_id", "is", null),
-    cliente.schema("app").rpc("enlaces_del_personal"),
-  ]);
+  const [personal, telegram, dias, ausencias, sesiones, enlaces, bloqueos, suplencias] =
+    await Promise.all([
+      cliente
+        .from("personal")
+        .select(
+          "id, tipo, nombre_completo, matricula, grado, turno, activo, orden_rol, version, acceso_hasta, requiere_segundo_factor",
+        )
+        .order("nombre_completo"),
+      cliente.schema("app").rpc("personal_telegram"),
+      cliente
+        .from("asignaciones_semanales")
+        .select("personal_id, dia_semana, actividad")
+        .is("anulado_en", null),
+      cliente
+        .from("ausentismos")
+        .select("id, personal_id, tipo, desde, hasta, nota, version")
+        .is("anulado_en", null)
+        .gte("hasta", hoy)
+        .order("desde"),
+      cliente
+        .from("sesiones_dispositivo")
+        .select("personal_declarado_id")
+        .is("revocada_en", null)
+        .not("personal_declarado_id", "is", null),
+      cliente.schema("app").rpc("enlaces_del_personal"),
+      cliente.schema("app").rpc("pines_bloqueados"),
+      cliente
+        .from("suplencias_jefatura")
+        .select("id, personal_id, desde, hasta, version")
+        .is("anulado_en", null)
+        .gte("hasta", hoy)
+        .order("desde"),
+    ]);
   if (personal.error || !personal.data) falla("la plantilla", personal.error);
   if (dias.error) falla("los días", dias.error);
   if (ausencias.error) falla("las ausencias", ausencias.error);
@@ -116,8 +134,19 @@ export async function leerPlantilla(): Promise<{ personas: PersonaFicha[]; hoy: 
       ausenteHoy: suyas.find((a) => a.desde <= hoy && hoy <= a.hasta) ?? null,
       dispositivos: (sesiones.data ?? []).filter((s) => s.personal_declarado_id === p.id).length,
       enlace: enlaceDe.has(p.id)
-        ? { desde: enlaceDe.get(p.id)!.creado_en, dispositivos: enlaceDe.get(p.id)!.dispositivos }
+        ? {
+            desde: enlaceDe.get(p.id)!.creado_en,
+            dispositivos: enlaceDe.get(p.id)!.dispositivos,
+            agotado: enlaceDe.get(p.id)!.agotado,
+          }
         : null,
+      accesoHasta: p.acceso_hasta,
+      pinBloqueadoHasta:
+        (bloqueos.data ?? []).find((b) => b.personal_id === p.id)?.bloqueado_hasta ?? null,
+      tieneCuenta: p.requiere_segundo_factor,
+      suplencias: (suplencias.data ?? [])
+        .filter((x) => x.personal_id === p.id)
+        .map((x) => ({ id: x.id, desde: x.desde, hasta: x.hasta, version: x.version })),
     };
   });
   return { personas, hoy };
@@ -217,6 +246,8 @@ export interface Dispositivo {
   etiqueta: string | null;
   creado: string;
   ultimoUso: string;
+  /** Computadora compartida del piso (0080). */
+  compartida: boolean;
 }
 
 /** Dispositivos con sesión vigente en el servicio. */
@@ -225,7 +256,9 @@ export async function leerDispositivos(): Promise<Dispositivo[]> {
   const [sesiones, personal] = await Promise.all([
     cliente
       .from("sesiones_dispositivo")
-      .select("id, ambito, personal_declarado_id, navegador, etiqueta, creado_en, ultimo_uso_en")
+      .select(
+        "id, ambito, personal_declarado_id, navegador, etiqueta, creado_en, ultimo_uso_en, compartida",
+      )
       .is("revocada_en", null)
       .order("ultimo_uso_en", { ascending: false }),
     cliente.from("personal").select("id, nombre_completo"),
@@ -241,6 +274,7 @@ export async function leerDispositivos(): Promise<Dispositivo[]> {
     etiqueta: s.etiqueta,
     creado: s.creado_en,
     ultimoUso: s.ultimo_uso_en,
+    compartida: s.compartida,
   }));
 }
 
@@ -302,4 +336,39 @@ export async function leerServicio() {
     .eq("id", jefe.servicioId)
     .maybeSingle();
   return { jefe, servicio: data?.nombre ?? "Servicio" };
+}
+
+export interface AvisoJefatura {
+  id: string;
+  tipo: string;
+  severidad: string;
+  titulo: string;
+  cuerpo: string | null;
+  creado: string;
+  recursoTipo: string | null;
+  recursoId: string | null;
+}
+
+/** Avisos automáticos al jefe sin leer (dispositivo nuevo, ráfaga, alta, PIN, rotante; 0080–0083). */
+export async function leerAvisos(): Promise<AvisoJefatura[]> {
+  const { cliente } = await jefeDeLaPeticion();
+  const { data, error } = await cliente
+    .from("notificaciones")
+    .select("id, tipo, severidad, titulo, cuerpo, creado_en, recurso_tipo, recurso_id")
+    .is("destinatario_id", null)
+    .is("leida_en", null)
+    .is("resuelta_en", null)
+    .order("creado_en", { ascending: false })
+    .limit(20);
+  if (error) falla("los avisos", error);
+  return (data ?? []).map((n) => ({
+    id: n.id,
+    tipo: n.tipo,
+    severidad: n.severidad,
+    titulo: n.titulo,
+    cuerpo: n.cuerpo,
+    creado: n.creado_en,
+    recursoTipo: n.recurso_tipo,
+    recursoId: n.recurso_id,
+  }));
 }

@@ -31,7 +31,7 @@ import {
 import type { Json } from "@/tipos/bd";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
-import { crearEnlaceDePersona } from "@/lib/servidor/enlaces";
+import { crearEnlaceDePersona, urlDelEnlace } from "@/lib/servidor/enlaces";
 
 /**
  * Cambios de la jefatura. Corren con la sesión del jefe: la RLS (app.es_jefe y el servicio de
@@ -76,6 +76,8 @@ export interface DatosAlta {
   grado?: Grado;
   turno?: TurnoLaboral;
   entraAlRol?: boolean;
+  /** Residente rotante: último día con acceso (AAAA-MM-DD). */
+  accesoHasta?: string;
 }
 
 /** Alta de una persona. Un médico de base puede entrar al final del rol en el mismo paso. */
@@ -108,6 +110,8 @@ export async function altaPersonal(d: DatosAlta): Promise<Resultado<{ id: string
       grado: d.tipo === "residente" ? (d.grado ?? null) : null,
       turno: d.turno ?? null,
       orden_rol: ordenRol,
+      acceso_hasta:
+        d.accesoHasta && /^\d{4}-\d{2}-\d{2}$/.test(d.accesoHasta) ? d.accesoHasta : null,
     })
     .select("id")
     .single();
@@ -495,4 +499,112 @@ export async function turnoFueraDeCupo(
     .rpc("fn_turno_jefe", { p_nombre: limpio, p_motivo: motivo });
   if (error || !data) return mal(error ? mensajeDeBase(error) : "No se pudo dar el turno.");
   return bien({ numero: data.numero, fueraDeCupo: data.fuera_de_cupo });
+}
+
+// ── Acceso (0080–0082) ───────────────────────────────────────────────────────
+
+/** Fin de rotación: desde el día siguiente su acceso se apaga solo. null = sin fecha. */
+export async function cambiarAccesoHasta(
+  personaId: string,
+  fecha: string | null,
+): Promise<Resultado<{ anterior: string | null }>> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  if (fecha !== null && !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return mal("Elige una fecha.");
+  const { data: antes } = await s.cliente
+    .from("personal")
+    .select("acceso_hasta")
+    .eq("id", personaId)
+    .maybeSingle();
+  if (!antes) return mal("No se encontró a la persona.");
+  const { error } = await s.cliente
+    .from("personal")
+    .update({ acceso_hasta: fecha })
+    .eq("id", personaId);
+  if (error) return mal(mensajeDeBase(error));
+  return bien({ anterior: antes.acceso_hasta });
+}
+
+/** Quita el bloqueo del PIN de alguien (5 intentos fallidos) al instante. */
+export async function desbloquearPin(personaId: string): Promise<Resultado> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  const { error } = await s.cliente.schema("app").rpc("fn_desbloquear_pin", { persona: personaId });
+  if (error) return mal(mensajeDeBase(error));
+  return bien(undefined);
+}
+
+/** Borra el PIN de alguien: la persona crea otro desde su teléfono. */
+export async function restablecerPin(personaId: string): Promise<Resultado> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  const { error } = await s.cliente.schema("app").rpc("fn_restablecer_pin", { persona: personaId });
+  if (error) return mal(mensajeDeBase(error));
+  return bien(undefined);
+}
+
+/** Nombra suplente de jefatura a un médico de base por fechas (solo el titular). */
+export async function nombrarSuplente(
+  personaId: string,
+  desde: string,
+  hasta: string,
+): Promise<Resultado<{ id: string }>> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta) || hasta < desde)
+    return mal("Elige las fechas (la final no puede ser antes de la inicial).");
+  const { data, error } = await s.cliente
+    .from("suplencias_jefatura")
+    .insert({
+      unidad_id: s.jefe.unidadId,
+      servicio_id: s.jefe.servicioId,
+      personal_id: personaId,
+      desde,
+      hasta,
+    })
+    .select("id")
+    .single();
+  if (error || !data)
+    return mal(
+      error?.code === "42501"
+        ? "Solo el jefe titular nombra suplentes."
+        : error?.code === "22023"
+          ? "El suplente debe ser un médico de base activo."
+          : "No se pudo guardar.",
+    );
+  return bien({ id: data.id });
+}
+
+/** Anula una suplencia (no se borra: queda en la bitácora). */
+export async function anularSuplencia(id: string): Promise<Resultado> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  const { error } = await s.cliente
+    .from("suplencias_jefatura")
+    .update({ anulado_en: new Date().toISOString() })
+    .eq("id", id)
+    .is("anulado_en", null);
+  if (error) return mal(mensajeDeBase(error));
+  return bien(undefined);
+}
+
+/** Enlace de la computadora compartida del piso (nombre + PIN). Saca a las computadoras anteriores. */
+export async function crearEnlacePiso(): Promise<Resultado<{ enlace: string }>> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  const { data, error } = await s.cliente.schema("app").rpc("fn_crear_enlace_piso");
+  if (error || !data) return mal(error ? mensajeDeBase(error) : "No se pudo crear el enlace.");
+  return bien({ enlace: await urlDelEnlace(data) });
+}
+
+/** Marca leído un aviso del jefe. */
+export async function marcarAvisoJefe(id: string): Promise<Resultado> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  const { error } = await s.cliente
+    .from("notificaciones")
+    .update({ leida_en: new Date().toISOString() })
+    .eq("id", id);
+  if (error) return mal(mensajeDeBase(error));
+  return bien(undefined);
 }

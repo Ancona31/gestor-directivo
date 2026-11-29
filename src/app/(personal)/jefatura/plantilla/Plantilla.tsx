@@ -37,16 +37,22 @@ import {
 } from "@/lib/dominio/plantilla";
 import {
   anularAusencia,
+  anularSuplencia,
+  cambiarAccesoHasta,
   cambiarActivo,
   cerrarDispositivosDe,
   crearEnlacePersona,
+  desbloquearPin,
   editarPersona,
   guardarDias,
+  nombrarSuplente,
   registrarAusencia,
+  restablecerPin,
   revocarEnlacePersona,
   type CampoPersona,
 } from "../acciones";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
+import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
 import type { AusenciaFicha, PersonaFicha } from "../datos";
 import { EnlaceNuevo } from "../_componentes/EnlaceNuevo";
 import { Pregunta, type DefinicionPregunta } from "../_componentes/Pregunta";
@@ -176,9 +182,14 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
   const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
   const [edicion, setEdicion] = useState<EdicionAbierta | null>(null);
   const [confirmar, setConfirmar] = useState<
-    "baja" | "dispositivos" | "regenerar" | "revocar" | null
+    "baja" | "dispositivos" | "regenerar" | "revocar" | "restablecer_pin" | null
   >(null);
-  const [enlaceNuevo, setEnlaceNuevo] = useState<{ url: string; nombre: string } | null>(null);
+  const [enlaceNuevo, setEnlaceNuevo] = useState<{
+    url: string;
+    nombre: string;
+    titulo?: string;
+    descripcion?: string;
+  } | null>(null);
   const [copiado, setCopiado] = useState<string | null>(null);
   const [arribaInspector, setArribaInspector] = useState(68);
   const { guardar, ocupado, avisos, error } = useCambios();
@@ -326,6 +337,93 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
     );
   }
 
+  function editarAccesoHasta(p: PersonaFicha) {
+    setEdicion({
+      titulo: "Fin de rotación",
+      definicion: { tipo: "fecha", valor: p.accesoHasta ?? "", minimo: hoy },
+      vaciable: true,
+      guardar: (valor) => {
+        const fecha = typeof valor === "string" && valor ? valor : null;
+        guardar(
+          () => cambiarAccesoHasta(p.id, fecha),
+          (r) => ({
+            mensaje: fecha
+              ? `${p.nombre} tendrá acceso hasta el ${fechaCorta(fecha, anio)}.`
+              : `${p.nombre} ya no tiene fecha de fin.`,
+            deshacer: () => cambiarAccesoHasta(p.id, r.anterior),
+          }),
+          (ok) => ok && setEdicion(null),
+        );
+      },
+    });
+  }
+
+  function quitarBloqueoPin(p: PersonaFicha) {
+    guardar(
+      () => desbloquearPin(p.id),
+      () => ({ mensaje: `${p.nombre} ya puede volver a usar su PIN.` }),
+    );
+  }
+
+  function borrarPin(p: PersonaFicha) {
+    guardar(
+      () => restablecerPin(p.id),
+      () => ({ mensaje: `Se borró el PIN de ${p.nombre}: lo crea de nuevo en Mi acceso.` }),
+      () => setConfirmar(null),
+    );
+  }
+
+  function pedirSuplencia(p: PersonaFicha) {
+    setEdicion({
+      titulo: "Suplente desde",
+      definicion: { tipo: "fecha", valor: hoy, minimo: hoy },
+      guardar: (desde) => {
+        if (typeof desde !== "string") return;
+        setEdicion({
+          titulo: "Suplente hasta",
+          definicion: { tipo: "fecha", valor: desde, minimo: desde },
+          guardar: (hasta) => {
+            if (typeof hasta !== "string") return;
+            guardar(
+              () => nombrarSuplente(p.id, desde, hasta),
+              (r) => ({
+                mensaje: `${p.nombre} es jefe suplente: ${periodo(desde, hasta, anio)}.`,
+                deshacer: () => anularSuplencia(r.id),
+              }),
+              (ok) => ok && setEdicion(null),
+            );
+          },
+        });
+      },
+    });
+  }
+
+  function quitarSuplencia(p: PersonaFicha, id: string) {
+    guardar(
+      () => anularSuplencia(id),
+      () => ({ mensaje: `Se anuló la suplencia de ${p.nombre}.` }),
+    );
+  }
+
+  function enlaceDeCuenta(p: PersonaFicha) {
+    guardar(
+      async () => {
+        const r = await crearInstalacionSuplente(p.id);
+        return r.ok ? { ok: true as const, valor: r.enlace } : r;
+      },
+      (url) => {
+        setEnlaceNuevo({
+          url,
+          nombre: p.nombre,
+          titulo: p.tieneCuenta ? "Enlace para contraseña nueva" : `Cuenta de ${p.nombre}`,
+          descripcion:
+            "Sirve una sola vez y vence en 72 horas. Entrégaselo en persona: con él pone su contraseña y registra su huella o cara.",
+        });
+        return null;
+      },
+    );
+  }
+
   function ficha(p: PersonaFicha) {
     const esBase = p.tipo === "medico_base";
     return (
@@ -458,9 +556,13 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
               <>
                 <FilaLista
                   icono="escudo"
-                  colorIcono="gris"
+                  colorIcono={p.enlace.agotado ? "naranja" : "gris"}
                   titulo="Enlace personal"
-                  detalle={`Creado el ${fechaHoraMerida(new Date(p.enlace.desde))}`}
+                  detalle={
+                    p.enlace.agotado
+                      ? "Llegó al máximo de dispositivos: ya no abre. Regenéralo si cambió de teléfono."
+                      : `Creado el ${fechaHoraMerida(new Date(p.enlace.desde))}`
+                  }
                   valor={`${p.enlace.dispositivos} disp.`}
                 />
                 <FilaLista
@@ -498,7 +600,86 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
               onClick={() => setConfirmar("dispositivos")}
             />
           ) : null}
+          {p.activo && p.tipo === "residente" ? (
+            <FilaLista
+              icono="calendario"
+              colorIcono="gris"
+              titulo="Fin de rotación"
+              valor={p.accesoHasta ? fechaCorta(p.accesoHasta, anio) : "Sin fecha"}
+              onClick={() => editarAccesoHasta(p)}
+            />
+          ) : null}
         </Lista>
+
+        {p.activo ? (
+          <Lista
+            titulo="PIN"
+            pie="Lo crea cada quien en Mi acceso; sirve para la computadora del piso. Nadie más lo ve."
+          >
+            {p.pinBloqueadoHasta ? (
+              <>
+                <FilaLista
+                  icono="candado"
+                  colorIcono="rojo"
+                  titulo="PIN bloqueado"
+                  detalle={`Cinco intentos fallidos. Se libera solo a las ${fechaHoraMerida(new Date(p.pinBloqueadoHasta))}.`}
+                />
+                <FilaLista
+                  accion
+                  titulo={ocupado ? "Desbloqueando…" : "Desbloquear PIN"}
+                  deshabilitada={ocupado}
+                  onClick={() => quitarBloqueoPin(p)}
+                />
+              </>
+            ) : null}
+            <FilaLista
+              accion
+              destructiva
+              titulo="Restablecer PIN…"
+              onClick={() => setConfirmar("restablecer_pin")}
+            />
+          </Lista>
+        ) : null}
+
+        {esBase && p.activo ? (
+          <Lista
+            titulo="Jefe suplente"
+            pie="En esas fechas tiene los permisos de jefe con su propia cuenta; todo queda a su nombre."
+          >
+            {p.suplencias.map((x) => (
+              <FilaLista
+                key={x.id}
+                icono="persona"
+                colorIcono="indigo"
+                titulo="Suplencia"
+                detalle={periodo(x.desde, x.hasta, anio)}
+                accesorio={
+                  <Menu
+                    etiqueta={`Opciones de la suplencia ${periodo(x.desde, x.hasta, anio)}`}
+                    claseDisparador="relative inline-flex size-9 items-center justify-center rounded-full text-acento active:bg-relleno after:absolute after:-inset-1 after:content-['']"
+                    opciones={[
+                      {
+                        etiqueta: "Anular suplencia",
+                        icono: "basura",
+                        destructiva: true,
+                        alElegir: () => quitarSuplencia(p, x.id),
+                      },
+                    ]}
+                  />
+                }
+              />
+            ))}
+            <FilaLista accion titulo="Nombrar suplente…" onClick={() => pedirSuplencia(p)} />
+            {p.suplencias.length > 0 || p.tieneCuenta ? (
+              <FilaLista
+                accion
+                titulo={p.tieneCuenta ? "Enlace para contraseña nueva" : "Crear su cuenta"}
+                deshabilitada={ocupado}
+                onClick={() => enlaceDeCuenta(p)}
+              />
+            ) : null}
+          </Lista>
+        ) : null}
 
         <Lista>
           {p.activo ? (
@@ -777,9 +958,28 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
         ]}
       />
 
+      <Alerta
+        abierto={confirmar === "restablecer_pin" && elegida !== null}
+        alCerrar={() => setConfirmar(null)}
+        icono="candado"
+        tonoIcono="rojo"
+        titulo={`¿Restablecer el PIN de ${elegida?.nombre ?? ""}?`}
+        mensaje="Se borra su PIN. Hasta que cree otro en Mi acceso no podrá capturar en la computadora del piso."
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setConfirmar(null) },
+          {
+            etiqueta: "Restablecer",
+            estilo: "destructiva",
+            alElegir: () => elegida && borrarPin(elegida),
+          },
+        ]}
+      />
+
       <EnlaceNuevo
         enlace={enlaceNuevo?.url ?? null}
         nombre={enlaceNuevo?.nombre ?? ""}
+        titulo={enlaceNuevo?.titulo}
+        descripcion={enlaceNuevo?.descripcion}
         alCerrar={() => setEnlaceNuevo(null)}
       />
 
