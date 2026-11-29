@@ -8,7 +8,9 @@ import { clases } from "./clases";
 import {
   avanzar,
   deserializarEstado,
+  esFechaValida,
   irAPaso,
+  minimoFecha,
   limpiarRespuestas,
   pasosVisibles,
   progreso,
@@ -72,6 +74,16 @@ function textoRespuesta(paso: PasoEmbudo, valor: ValorRespuesta | undefined): st
     return lista.map((v) => paso.opciones.find((o) => o.valor === v)?.etiqueta ?? v).join(", ");
   }
   if (paso.tipo === "numero" && paso.sufijo) return `${valor} ${paso.sufijo}`;
+  if (paso.tipo === "fecha" && typeof valor === "string" && esFechaValida(valor)) {
+    const [a, m, d] = valor.split("-").map(Number);
+    return new Date(Date.UTC(a, m - 1, d)).toLocaleDateString("es-MX", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  }
   return Array.isArray(valor) ? valor.join(", ") : valor;
 }
 
@@ -368,6 +380,17 @@ export function Embudo({
                 max={paso.maximo}
                 step={paso.decimales ? "any" : 1}
                 inputMode={paso.decimales ? "decimal" : "numeric"}
+                value={typeof valorActual === "string" ? valorActual : ""}
+                onChange={(e) => cambiarRespuesta(e.currentTarget.value)}
+                error={error}
+              />
+            ) : paso.tipo === "fecha" ? (
+              <Campo
+                type="date"
+                etiqueta={paso.pregunta}
+                etiquetaOculta
+                min={minimoFecha(paso, estado.respuestas)}
+                max={paso.maximo}
                 value={typeof valorActual === "string" ? valorActual : ""}
                 onChange={(e) => cambiarRespuesta(e.currentTarget.value)}
                 error={error}

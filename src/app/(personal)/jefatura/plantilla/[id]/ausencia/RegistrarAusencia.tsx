@@ -1,0 +1,137 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import {
+  Aviso,
+  Embudo,
+  EnlaceTransicion,
+  Icono,
+  clasesBoton,
+  useNavegar,
+  type PasoEmbudo,
+} from "@/componentes/ui";
+import { periodo, TIPOS_AUSENCIA, type TipoAusencia } from "@/lib/dominio/plantilla";
+import { anularAusencia, registrarAusencia } from "../../../acciones";
+
+/**
+ * Ausencia en tres preguntas: tipo, desde y hasta. Mientras dure, el médico de base no entra al
+ * rol de médico tratante; al volver retoma su lugar.
+ */
+export function RegistrarAusencia({
+  persona,
+  hoy,
+}: {
+  persona: { id: string; nombre: string; esBase: boolean };
+  hoy: string;
+}) {
+  const navegar = useNavegar();
+  const [listo, setListo] = useState<{ id: string; texto: string } | null>(null);
+  const [deshecho, setDeshecho] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [deshaciendo, iniciar] = useTransition();
+  const volver = `/jefatura/plantilla?persona=${persona.id}`;
+  const anio = Number(hoy.slice(0, 4));
+
+  const pasos: PasoEmbudo[] = [
+    {
+      id: "tipo",
+      tipo: "unica",
+      pregunta: `¿Por qué se ausenta ${persona.nombre}?`,
+      opciones: (Object.entries(TIPOS_AUSENCIA) as [TipoAusencia, string][]).map(
+        ([valor, etiqueta]) => ({
+          valor,
+          etiqueta,
+        }),
+      ),
+    },
+    {
+      id: "desde",
+      tipo: "fecha",
+      pregunta: "¿Desde qué día?",
+      ayuda: "Ya viene puesto hoy; cámbialo si empieza otro día.",
+    },
+    {
+      id: "hasta",
+      tipo: "fecha",
+      pregunta: "¿Hasta qué día?",
+      ayuda: "Incluye ese día. Al día siguiente vuelve al rol.",
+      minimo: (r) => (typeof r.desde === "string" ? r.desde : undefined),
+    },
+  ];
+
+  if (listo) {
+    return (
+      <div className="mx-auto flex min-h-dvh w-full max-w-md animate-aparecer flex-col items-center justify-center gap-4 text-center">
+        <span className="flex size-20 items-center justify-center rounded-full bg-verde text-sobre-verde">
+          <Icono nombre={deshecho ? "flecha-izquierda" : "cheque"} tamano={44} grosor={3} />
+        </span>
+        <h1 className="text-titulo-1 text-texto">
+          {deshecho ? "Ausencia quitada" : "Ausencia guardada"}
+        </h1>
+        <p className="text-cuerpo text-texto-secundario">
+          {deshecho
+            ? `${persona.nombre} sigue disponible.`
+            : `${persona.nombre}: ${listo.texto}.${persona.esBase ? " Mientras tanto no recibe pacientes del rol." : ""}`}
+        </p>
+        {error ? (
+          <Aviso tono="error" anunciar="urgente">
+            {error}
+          </Aviso>
+        ) : null}
+        <div className="mt-4 flex w-full flex-col gap-2.5">
+          <EnlaceTransicion
+            href={volver}
+            transicion="despedir"
+            className={clasesBoton({ tamano: "grande", ancho: "completo" })}
+          >
+            Volver a la plantilla
+          </EnlaceTransicion>
+          {!deshecho ? (
+            <button
+              type="button"
+              disabled={deshaciendo}
+              onClick={() =>
+                iniciar(async () => {
+                  setError(null);
+                  const r = await anularAusencia(listo.id);
+                  if (r.ok) setDeshecho(true);
+                  else setError(r.error);
+                })
+              }
+              className={clasesBoton({ variante: "plano", ancho: "completo" })}
+            >
+              {deshaciendo ? "Deshaciendo…" : "Deshacer"}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Embudo
+      id={`jefatura-ausencia-${persona.id}`}
+      titulo={`Ausencia de ${persona.nombre}`}
+      pasos={pasos}
+      pantallaCompleta
+      respuestasIniciales={{ desde: hoy }}
+      textoTerminar="Guardar ausencia"
+      alCancelar={() => navegar(volver, "despedir")}
+      alTerminar={async (r) => {
+        const desde = String(r.desde);
+        const hasta = String(r.hasta);
+        const resultado = await registrarAusencia({
+          personaId: persona.id,
+          tipo: r.tipo as TipoAusencia,
+          desde,
+          hasta,
+        });
+        if (!resultado.ok) throw new Error(resultado.error);
+        setListo({
+          id: resultado.valor.id,
+          texto: `${TIPOS_AUSENCIA[r.tipo as TipoAusencia].toLowerCase()} ${periodo(desde, hasta, anio)}`,
+        });
+      }}
+    />
+  );
+}

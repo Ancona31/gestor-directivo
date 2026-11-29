@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   avanzar,
   deserializarEstado,
+  esFechaValida,
   irAPaso,
   limpiarRespuestas,
   pasosVisibles,
@@ -89,7 +90,12 @@ describe("navegación", () => {
   });
 
   it("salta pasos condicionales según las respuestas", () => {
-    expect(pasosVisibles(pasos, { edad: "30" }).map((p) => p.id)).toEqual(["turno", "edad", "extras", "nota"]);
+    expect(pasosVisibles(pasos, { edad: "30" }).map((p) => p.id)).toEqual([
+      "turno",
+      "edad",
+      "extras",
+      "nota",
+    ]);
     expect(pasosVisibles(pasos, { edad: "60" }).map((p) => p.id)).toContain("valoracion");
   });
 
@@ -108,7 +114,10 @@ describe("navegación", () => {
   });
 
   it("limpia respuestas de pasos que dejaron de verse", () => {
-    expect(limpiarRespuestas(pasos, { edad: "30", valoracion: "si", turno: "m" })).toEqual({ edad: "30", turno: "m" });
+    expect(limpiarRespuestas(pasos, { edad: "30", valoracion: "si", turno: "m" })).toEqual({
+      edad: "30",
+      turno: "m",
+    });
   });
 });
 
@@ -126,12 +135,57 @@ describe("guardado en sessionStorage", () => {
   });
 
   it("descarta claves desconocidas y tipos equivocados", () => {
-    const texto = JSON.stringify({ v: 1, indice: 0, respuestas: { turno: ["m"], edad: "30", intruso: "x", extras: [1] } });
+    const texto = JSON.stringify({
+      v: 1,
+      indice: 0,
+      respuestas: { turno: ["m"], edad: "30", intruso: "x", extras: [1] },
+    });
     expect(deserializarEstado(texto, pasos)).toEqual({ indice: 0, respuestas: { edad: "30" } });
   });
 
   it("no deja el índice más allá del primer paso sin responder", () => {
     const texto = JSON.stringify({ v: 1, indice: 9, respuestas: { turno: "m" } });
     expect(deserializarEstado(texto, pasos)?.indice).toBe(1);
+  });
+});
+
+describe("paso de fecha", () => {
+  const desde: PasoEmbudo = { id: "desde", tipo: "fecha", pregunta: "¿Desde cuándo?" };
+  const hasta: PasoEmbudo = {
+    id: "hasta",
+    tipo: "fecha",
+    pregunta: "¿Hasta cuándo?",
+    minimo: (r) => (typeof r.desde === "string" ? r.desde : undefined),
+    maximo: "2030-12-31",
+  };
+
+  it("acepta fechas reales AAAA-MM-DD y rechaza el resto", () => {
+    expect(esFechaValida("2026-12-01")).toBe(true);
+    expect(esFechaValida("2028-02-29")).toBe(true);
+    expect(esFechaValida("2026-02-29")).toBe(false);
+    expect(esFechaValida("2026-13-01")).toBe(false);
+    expect(esFechaValida("01/12/2026")).toBe(false);
+    expect(validarPaso(desde, undefined)).toBe("Este dato es obligatorio.");
+    expect(validarPaso(desde, "pronto")).toBe("Elige una fecha.");
+    expect(validarPaso(desde, "2026-12-01")).toBeNull();
+  });
+
+  it("respeta el mínimo que depende de otra respuesta y el máximo", () => {
+    expect(validarPaso(hasta, "2026-11-30", { desde: "2026-12-01" })).toBe(
+      "La fecha no puede ser anterior a la de inicio.",
+    );
+    expect(validarPaso(hasta, "2026-12-01", { desde: "2026-12-01" })).toBeNull();
+    expect(validarPaso(hasta, "2031-01-01", { desde: "2026-12-01" })).toBe(
+      "La fecha está fuera del rango.",
+    );
+  });
+
+  it("avanzar valida contra las demás respuestas", () => {
+    const r = avanzar([desde, hasta], {
+      indice: 1,
+      respuestas: { desde: "2026-12-10", hasta: "2026-12-01" },
+    });
+    expect(r.error).toBe("La fecha no puede ser anterior a la de inicio.");
+    expect(r.estado.indice).toBe(1);
   });
 });
