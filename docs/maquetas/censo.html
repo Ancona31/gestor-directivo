@@ -375,8 +375,6 @@ table.t{border-collapse:separate;border-spacing:0;width:max-content;min-width:10
 .t tbody tr:hover td{background:color-mix(in srgb,var(--fill4) 100%,var(--cell))}
 .t tbody tr:active td{background:var(--cell-press)}
 .t tbody tr:last-child td{border-bottom:0}
-.t .c-nombre{position:sticky;left:0;z-index:2;box-shadow:inset -.5px 0 0 var(--sep)}
-.t th.c-nombre{z-index:4}
 .t .bubble{margin:-10px 0}
 .t .nm{display:flex;align-items:center;gap:6px;font-weight:600;font-size:15px}
 .t .mono{font-variant-numeric:tabular-nums;letter-spacing:0}
@@ -616,14 +614,14 @@ table.t.comoda{font-size:14px;line-height:20px}
 .t th .thb{min-height:34px;padding:0 10px}
 .t .stick{position:sticky;z-index:2}
 .t th.stick{z-index:5}
-.t .c-nss{box-shadow:inset -1px 0 0 var(--sep)}
+.t .c-cama{box-shadow:inset -1px 0 0 var(--sep)}
+.t th.c-cama{box-shadow:inset -1px 0 0 var(--sep),inset 0 -.5px 0 var(--sep)}
 .t .c-sel{padding:0 0 0 12px}
 .t .c-n{padding:0 6px;text-align:right}
 .t th.c-n .thb{padding:0 6px;justify-content:flex-end}
 .t th.c-sel .thb{padding:0 0 0 12px!important}
 .t .cp-t.mono{letter-spacing:.01em}
-.t .c-acc{position:sticky;right:0;z-index:2;box-shadow:inset 1px 0 0 var(--sep);padding:0 4px;text-align:right}
-.t th.c-acc{z-index:5}
+.t .c-acc{padding:0 4px;text-align:right}
 .t tbody tr{cursor:default}
 .t tbody tr:hover td{background:color-mix(in srgb,var(--label) 3.5%,var(--cell))}
 .t tbody tr.selr td{background:color-mix(in srgb,var(--blue) 8%,var(--cell))}
@@ -1221,11 +1219,11 @@ function renderCards(list){
 
 /* ================= Vista: tabla ================= */
 const COLS=[
-  {k:'sel',l:'',fixed:1,stick:0,w:38},
+  {k:'cama',l:'Cama',fixed:1,stick:0,w:86,s:p=>bedKey(p)},
+  {k:'sel',l:'',fixed:1,w:38},
   {k:'n',l:'#',fixed:1,w:36},
-  {k:'cama',l:'Cama',fixed:1,w:86,s:p=>bedKey(p)},
-  {k:'nombre',l:'Nombre',fixed:1,stick:38,w:226,s:p=>p.nombre},
-  {k:'nss',l:'NSS',fixed:1,stick:264,w:142,s:p=>p.nss},
+  {k:'nombre',l:'Nombre',fixed:1,w:226,s:p=>p.nombre},
+  {k:'nss',l:'NSS',fixed:1,w:142,s:p=>p.nss},
   {k:'agr',l:'Agregado',w:96},
   {k:'edadg',l:'Edad · gén.',w:84,s:p=>p.edad},
   {k:'estancia',l:'Ingreso · estancia',w:128,s:p=>p.dias},
@@ -1300,7 +1298,7 @@ function renderTable(list){
     if(c.k==='sel')return`<th class="c-sel${stick}"><span class="thb" style="padding:0 10px"><input type="checkbox" class="chkb" id="sel-all" aria-label="Seleccionar todos" ${visSel&&visSel===rows.length?'checked':''}></span></th>`;
     return`<th class="c-${c.k}${stick}">${c.s?`<button type="button" class="thb ${ui.sort.k===c.k?'on':''}" id="sort-${c.k}" data-act="sort:${c.k}" aria-label="Ordenar por ${c.l}">${c.l}${ui.sort.k===c.k?ic(ui.sort.dir>0?'up':'down'):''}</button>`:`<span class="thb">${c.l}</span>`}</th>`};
   const desk=isDesk();
-  const colsMenu=`<div class="menu glass thick" id="colsMenu" role="menu"><div class="mh">Mostrar columnas</div>${COLS.filter(c=>c.l).map(c=>`<label class="${c.fixed?'dis':''}"><input type="checkbox" id="col-${c.k}" data-col="${c.k}" ${c.fixed||!ui.hidden.has(c.k)?'checked':''} ${c.fixed?'disabled':''}>${c.l}${c.fixed?' <span style="margin-left:auto;font-size:12px">fija</span>':''}</label>`).join('')}<div class="mh" style="text-transform:none;font-weight:500">Nombre y NSS siempre visibles. Alergia, anticoagulante, grave, tercer nivel y "sin actualizar" van junto al nombre.</div></div>`;
+  const colsMenu=`<div class="menu glass thick" id="colsMenu" role="menu"><div class="mh">Mostrar columnas</div>${COLS.filter(c=>c.l).map(c=>`<label class="${c.fixed?'dis':''}"><input type="checkbox" id="col-${c.k}" data-col="${c.k}" ${c.fixed||!ui.hidden.has(c.k)?'checked':''} ${c.fixed?'disabled':''}>${c.l}${c.fixed?` <span style="margin-left:auto;font-size:12px">${c.stick!=null?'fija':'siempre'}</span>`:''}</label>`).join('')}<div class="mh" style="text-transform:none;font-weight:500">La cama queda fija al desplazar. Alergia, anticoagulante, grave, tercer nivel y "sin actualizar" van junto al nombre.</div></div>`;
   const tools=`<button type="button" class="pill-btn glass" id="btn-copysel" data-act="copysel" ${ui.sel.size?'':'disabled'} title="Copia las filas seleccionadas separadas por tabuladores, con encabezados">${ic('copy','sm')}Copiar selección</button>
     ${desk?'':`<span class="lbl">Vista</span><span class="grp" role="group" aria-label="Vistas guardadas">${Object.entries(PRESETS).map(([k,v])=>`<button type="button" id="preset-${k}" data-act="preset:${k}" aria-pressed="${ui.preset===k}">${v.l}</button>`).join('')}</span>`}
     <span class="grp" role="group" aria-label="Densidad"><button type="button" id="dens-compacta" data-act="dens:compacta" aria-pressed="${ui.density==='compacta'}">Compacta</button><button type="button" id="dens-comoda" data-act="dens:comoda" aria-pressed="${ui.density==='comoda'}">Cómoda</button></span>
