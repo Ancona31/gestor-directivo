@@ -38,7 +38,11 @@ npm run supabase:parar
 
 - Usa la misma CLI que CI y staging (`supabase@3.4.0`, por `npx`). Configuración en
   `supabase/config.toml`: sesiones anónimas encendidas, `app` expuesto en la API (ahí viven las
-  funciones del canje) y apagados Studio, Storage, Realtime, correo, funciones y analítica.
+  funciones del canje), Storage encendido (buckets privados de 0018; lo prueba
+  `e2e/archivos.spec.ts`) y apagados Studio, Realtime, correo, funciones y analítica.
+- `scripts/bd-local.sh` (Postgres simple) no tiene Storage real: `supabase/local/sustituto_auth.sql`
+  crea un esquema `storage` mínimo (tablas `buckets` y `objects`) para que las políticas de 0018
+  se prueben en `supabase/tests/018_archivos.sql`. Subida y URLs firmadas solo con Supabase local.
 - Puertos fijos: API `54321`, base `54322` (`postgres/postgres`). Dos escritores en la misma
   máquina no pueden tenerlo levantado a la vez; usa `bd:todo` con `BD_LOCAL` para lo de SQL.
 - `supabase db reset` (`scripts/supabase-local.sh reiniciar`) recrea la base tras cambiar
