@@ -54,7 +54,7 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
     expect(s.motivos[0].texto).toBe("Plaquetas menores de 150,000");
   });
 
-  it("rojo SOLO: grave, glucosa > 200, TSH > 10, no apto; TCE y derrame en amarillo", () => {
+  it("rojo SOLO: grave, glucosa > 200, TSH > 10, no apto (con su motivo); sin impedimentos", () => {
     const s = semaforoPrequirurgico({
       ...completo,
       grave: true,
@@ -62,6 +62,7 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
       impedimentos: ["tce_sin_resolver", "derrame_pleural"],
       labs: { ...completo.labs, glucosa: { valor: 201 }, tsh: { valor: 10.1 } },
       valoraciones: { vpo: "no_apto", vpa: "condicionada" },
+      notasValoracion: { vpo: "TSH elevada; control tiroideo" },
     });
     expect(s.color).toBe("rojo");
     expect(s.motivos.map((m) => [m.clave, m.nivel])).toEqual([
@@ -69,11 +70,11 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
       ["glucosa_alta", "rojo"],
       ["tsh_critica", "rojo"],
       ["vpo_no_apto", "rojo"],
-      ["tce_sin_resolver", "amarillo"],
-      ["derrame_pleural", "amarillo"],
     ]);
+    expect(s.motivos[3].texto).toBe("VPO: no apto · TSH elevada; control tiroideo");
+    // Los impedimentos ya no existen (ronda 2): se ignoran; TCE es motivo de gravedad
     expect(semaforoPrequirurgico({ ...completo, impedimentos: ["tce_sin_resolver"] }).color).toBe(
-      "amarillo",
+      "verde",
     );
     expect(s.motivos[0].texto).toBe("Grave: Choque");
     expect(claves({ labs: { ...completo.labs, glucosa: { valor: 200 } } })).toEqual([]);

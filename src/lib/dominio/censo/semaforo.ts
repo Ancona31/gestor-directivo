@@ -5,7 +5,7 @@
  * deduce el estado.
  *
  * - Rojo (no operable), SOLO: grave, glucosa > 200, TSH > 10, VPO o VPA "no apto".
- * - Amarillo (le falta algo o algo está fuera de rango): TCE sin resolver, derrame pleural; Hb,
+ * - Amarillo (le falta algo o algo está fuera de rango): Hb,
  *   TP o plaquetas sin capturar o fuera de rango (Hb < 10, TP > 15 s, plaquetas < 150,000);
  *   glucosa del diabético; TSH del tiroideo, TSH > 4.5 o < 0.4; ECG, tele de tórax, VPO o VPA
  *   con pendiente abierto.
@@ -37,11 +37,14 @@ export interface Semaforo {
 export interface EntradaSemaforo {
   grave: boolean;
   graveMotivo?: string | null;
-  impedimentos: readonly Impedimento[] | readonly string[];
+  /** @deprecated Ronda 2: se ignora (TCE, derrame pleural… se marcan como grave con su motivo). */
+  impedimentos?: readonly Impedimento[] | readonly string[];
   comorbilidades: readonly string[];
   /** Solo se lee `valor` de cada estudio. */
   labs: Partial<Record<keyof LabsVigentes, { valor: number } | null>>;
   valoraciones: { vpo?: ResultadoValoracion | null; vpa?: ResultadoValoracion | null };
+  /** Comentario de cada valoración: en "no apto" es el motivo y va en el texto del rojo. */
+  notasValoracion?: { vpo?: string | null; vpa?: string | null };
   /** Tipos de los pendientes abiertos de la estancia. */
   pendientesAbiertos: readonly TipoPendiente[];
 }
@@ -70,12 +73,13 @@ export function semaforoPrequirurgico(
   if (tsh !== null && tsh > cfg.tsh_critica) {
     rojo("tsh_critica", `TSH mayor de ${cfg.tsh_critica}: probable hipotiroidismo sin control`);
   }
-  if (e.valoraciones.vpo === "no_apto") rojo("vpo_no_apto", "VPO: no apto");
-  if (e.valoraciones.vpa === "no_apto") rojo("vpa_no_apto", "VPA: no apto");
+  const motivo = (t: "vpo" | "vpa") => {
+    const n = e.notasValoracion?.[t]?.trim();
+    return n ? ` · ${n}` : "";
+  };
+  if (e.valoraciones.vpo === "no_apto") rojo("vpo_no_apto", `VPO: no apto${motivo("vpo")}`);
+  if (e.valoraciones.vpa === "no_apto") rojo("vpa_no_apto", `VPA: no apto${motivo("vpa")}`);
   const hayRojo = motivos.length > 0;
-
-  if (e.impedimentos.includes("tce_sin_resolver")) amarillo("tce_sin_resolver", "TCE sin resolver");
-  if (e.impedimentos.includes("derrame_pleural")) amarillo("derrame_pleural", "Derrame pleural");
 
   const hb = valor("hb");
   if (hb === null) amarillo("falta_hb", "Falta hemoglobina");

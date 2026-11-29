@@ -323,8 +323,10 @@ export function motivoRequerido(estado: EstadoEstancia): boolean {
 }
 
 /**
- * Avisos que viajan a la programación (no bloquean): Hb < 10 y valoraciones condicionadas con
- * su condición (la nota o, si no hay, la clase de riesgo).
+ * Avisos que viajan a la programación (no bloquean; igual que app.avisos_programacion, 0075):
+ * Hb < 10, y por valoración: "apto" con comentario → "VPO: <recomendación>"; condicionada
+ * ("Apto con recomendación" en la interfaz) → "VPO apto con recomendación: <comentario o
+ * riesgo>"; "no apto" → "VPO no apto: <motivo>".
  */
 export function avisosProgramacion(
   hbUltima: number | null,
@@ -341,9 +343,15 @@ export function avisosProgramacion(
   if (hb) avisos.push(hb);
   for (const tipo of ["vpo", "vpa"] as const) {
     const v = valoraciones[tipo];
+    const t = tipo.toUpperCase();
+    const comentario = v?.nota?.trim() || null;
     if (v?.resultado === "condicionada") {
-      const condicion = v.nota?.trim() || v.riesgo?.trim();
-      avisos.push(`${tipo.toUpperCase()} condicionada${condicion ? `: ${condicion}` : ""}`);
+      const c = comentario || v.riesgo?.trim();
+      avisos.push(`${t} apto con recomendación${c ? `: ${c}` : ""}`);
+    } else if (v?.resultado === "no_apto") {
+      avisos.push(`${t} no apto${comentario ? `: ${comentario}` : ""}`);
+    } else if (v?.resultado === "apto" && comentario) {
+      avisos.push(`${t}: ${comentario}`);
     }
   }
   return avisos;
@@ -382,4 +390,49 @@ export function tratantePosquirurgico(e: {
     };
   }
   return { tratanteId: e.indicadoId ?? e.cirujanoId ?? null, suplencia: null };
+}
+
+// ── Ronda 2 (29-nov, noche) ─────────────────────────────────────────────────────
+/**
+ * Cómo queda el tratante de un ingreso que no es posquirúrgico, reingreso ni consulta externa
+ * (igual que app.fn_ingresar_paciente, 0074):
+ * - quien_ingresa: el médico de base que ingresa ("quien_ingresa"); si no lo es, por rol ahora;
+ * - rol_al_asignar_cama: sin cama (y no de otro servicio) → temporal (quien ingresa) y el rol
+ *   avanza al asignar cama; con cama → por rol ahora;
+ * - rol_al_ingresar: por rol ahora.
+ */
+export function tratanteAlIngresar(
+  modo: string,
+  e: { quienIngresaEsMedicoDeBase: boolean; tieneCama: boolean; via: ViaIngreso },
+): "quien_ingresa" | "rol" | "temporal" {
+  if (modo === "rol_al_ingresar") return "rol";
+  if (modo === "rol_al_asignar_cama") {
+    return !e.tieneCama && e.via !== "otro_servicio" ? "temporal" : "rol";
+  }
+  return e.quienIngresaEsMedicoDeBase ? "quien_ingresa" : "rol";
+}
+
+/**
+ * ¿Le falta la actualización de hoy? A cargo de otro servicio sin la de hoy, o en evolución desde
+ * antes de que empezara la guardia sin la de hoy (igual que "sin_actualizar_hoy" de
+ * app.hoy_en_el_piso, 0075).
+ */
+export function faltaActualizacionHoy(
+  f: {
+    estado: EstadoEstancia;
+    estado_desde: string;
+    a_cargo_otro_servicio: { actualizado_hoy: boolean } | null;
+    actualizacion?: { hoy: boolean } | null;
+  },
+  guardiaDesde: string,
+): boolean {
+  if (f.a_cargo_otro_servicio) return !f.a_cargo_otro_servicio.actualizado_hoy;
+  return (
+    f.estado === "en_evolucion" && ms(f.estado_desde) < ms(guardiaDesde) && !f.actualizacion?.hoy
+  );
+}
+
+/** ¿Todavía se puede anular el ingreso? (la base vuelve a comprobarlo, con quién lo pide). */
+export function anulableAun(anulableHasta: string | null | undefined, ahora: Date): boolean {
+  return !!anulableHasta && ms(anulableHasta) > ahora.getTime();
 }

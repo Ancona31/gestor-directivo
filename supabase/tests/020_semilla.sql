@@ -34,7 +34,13 @@ begin
   assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null) = 24;
   assert (select count(distinct estado) from public.estancias where servicio_id = s and egreso_en is null)
        = cardinality(enum_range(null::public.estado_estancia)), 'cada estado tiene al menos un paciente';
-  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is not null) = 2;
+  assert (select count(*) from public.estancias where servicio_id = s and egreso_en is not null
+            and invalidada_en is null) = 2;
+  assert (select count(*) from public.estancias where servicio_id = s and invalidada_tipo = 'error') = 1,
+    'un ingreso retirado por error';
+  assert (select count(*) from public.camas where servicio_id = s and activa) = 24, 'catálogo de camas';
+  assert exists (select from public.pendientes where servicio_id = s and del_jefe and visto_en is null),
+    'tarea del jefe, nueva para el equipo';
   assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null
             and estado = 'alta_demorada' and length(estado_motivo) > 0) = 2;
   assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null
@@ -93,7 +99,7 @@ begin
    where servicio_id = s and tabla = 'public.estancias' and operacion = 'I'
      and ambito = 'jefe' and personal_declarado_id = '5e3d0000-0000-4000-8000-000000000201'
      and navegador like 'Semilla de datos de prueba%' and contexto_origen = 'servidor';
-  assert n = 26, 'ingresos auditados a nombre del jefe: ' || n;
+  assert n = 27, 'ingresos auditados a nombre del jefe: ' || n;
   assert not exists (select from auditoria.cambios where servicio_id = s and ambito <> 'jefe'
                        and tabla in ('public.estancias', 'public.pacientes', 'public.cirugias'));
   -- Lo que fija la semilla no se queda en la sesión
@@ -117,7 +123,9 @@ begin
   assert (select count(*) from public.pendientes where servicio_id = s and origen = 'manual' and estado = 'abierto') >= 7;
   assert (select count(*) from public.salidas_operado where servicio_id = s) = 9;
   assert (select count(*) from public.pendiente_actualizaciones where servicio_id = s) = 1;
-  assert exists (select from public.estancias where servicio_id = s and 'tce_sin_resolver' = any (impedimentos));
+  assert exists (select from public.estancias where servicio_id = s and grave
+                    and grave_motivo = 'Traumatismo craneoencefálico'), 'grave por TCE (ya no hay impedimentos)';
+  assert not exists (select from public.estancias where servicio_id = s and cardinality(impedimentos) > 0);
   -- Decisiones del 29-nov: suplencia, preparación para mañana, preguntas del ingreso, lab especial
   assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null
             and suplente_cirujano_id = '5e3d0000-0000-4000-8000-000000000215'
