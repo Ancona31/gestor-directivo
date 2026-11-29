@@ -214,8 +214,13 @@ test("cada persona tiene su enlace: crear, copiar, regenerar y cerrar sin tocar 
   const ficha = page.getByRole("complementary", { name: j.residente });
   await ficha.getByRole("button", { name: "Crear enlace" }).click();
   const tarjeta = page.getByRole("dialog", { name: `Enlace de ${j.residente}` });
-  await expect(tarjeta.locator("[data-enlace]")).toHaveText(/\/e\/[A-Za-z0-9_-]{43}$/);
-  const enlace = (await tarjeta.locator("[data-enlace]").innerText()).trim();
+  // La tarjeta se materializa con resorte: hasta su primer cuadro tiene visibility:hidden y
+  // innerText devuelve "" (así falló en CI). Se espera a que se vea y se lee el texto del nodo.
+  await expect(tarjeta.locator("[data-enlace]")).toBeVisible();
+  await expect(tarjeta.locator("[data-enlace]")).toHaveText(
+    /^https?:\/\/[^/\s]+\/e\/[A-Za-z0-9_-]{43}$/,
+  );
+  const enlace = ((await tarjeta.locator("[data-enlace]").textContent()) ?? "").trim();
   await tarjeta.getByRole("button", { name: "Listo" }).click();
 
   // Al abrirlo entra directo con su nombre, sin elegirlo.
@@ -232,8 +237,11 @@ test("cada persona tiene su enlace: crear, copiar, regenerar y cerrar sin tocar 
   await page.locator("tr[data-clave]", { hasText: j.residente }).locator("td").nth(3).click();
   await ficha.getByRole("button", { name: "Regenerar enlace…" }).click();
   await page.getByRole("button", { name: "Regenerar", exact: true }).click();
-  await expect(tarjeta.locator("[data-enlace]")).toHaveText(/\/e\/[A-Za-z0-9_-]{43}$/);
-  const nuevo = (await tarjeta.locator("[data-enlace]").innerText()).trim();
+  await expect(tarjeta.locator("[data-enlace]")).toBeVisible();
+  await expect(tarjeta.locator("[data-enlace]")).toHaveText(
+    /^https?:\/\/[^/\s]+\/e\/[A-Za-z0-9_-]{43}$/,
+  );
+  const nuevo = ((await tarjeta.locator("[data-enlace]").textContent()) ?? "").trim();
   expect(nuevo).not.toBe(enlace);
   await tarjeta.getByRole("button", { name: "Listo" }).click();
   await celular.goto("/inicio");
