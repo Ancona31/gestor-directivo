@@ -13,6 +13,7 @@ const ICONOS: Record<string, { icono: NombreIcono; color: "naranja" | "rojo" | "
     egreso_alta: { icono: "cama", color: "azul" },
     pin_bloqueado: { icono: "candado", color: "rojo" },
     rotante_por_vencer: { icono: "calendario", color: "naranja" },
+    recuperacion_jefe: { icono: "candado", color: "rojo" },
   };
 
 /**

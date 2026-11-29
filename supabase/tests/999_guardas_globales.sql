@@ -168,8 +168,13 @@ begin
                       where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
      and (p.proacl is null
           or exists (select from aclexplode(p.proacl) a where a.grantee = 0)
-          or has_function_privilege('anon', p.oid, 'EXECUTE'));
+          or (has_function_privilege('anon', p.oid, 'EXECUTE')
+              -- Única excepción (0091): app.salud(), security invoker, sin tablas, devuelve true.
+              and p.oid <> 'app.salud()'::regprocedure));
   assert culpables is null, 'Funciones ejecutables por anon o PUBLIC: ' || culpables;
+  assert not (select prosecdef from pg_proc where oid = 'app.salud()'::regprocedure)
+     and (select prorettype = 'boolean'::regtype from pg_proc where oid = 'app.salud()'::regprocedure),
+    'app.salud() debe seguir siendo security invoker y devolver solo boolean';
 end $$;
 
 -- 11. service_role (clave del servidor) no borra en public
@@ -395,6 +400,12 @@ begin
     ('app.fn_estado_cuenta()', '{authenticated}'),
     ('app.marcar_segundo_factor(uuid, uuid)', '{service_role}'),
     ('app.passkey_usada_cuenta(text, uuid, bigint)', '{service_role}'),
+    -- Primer arranque y salud (0091)
+    ('app.hay_cuenta_ligada()', '{service_role}'),
+    ('app.primer_arranque(text, text, text, text, uuid)', '{service_role}'),
+    ('app.salud()', '{anon,authenticated,service_role}'),
+    ('app.recuperacion_disponible(bytea)', '{service_role}'),
+    ('app.recuperar_jefe(bytea, text)', '{service_role}'),
     ('app.crear_instalacion_cuenta(uuid)', '{service_role}'),
     ('app.consumir_instalacion_cuenta(text)', '{service_role}'),
     ('app.instalacion_vigente(text)', '{service_role}'),

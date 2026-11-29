@@ -9,6 +9,11 @@ import {
   rutaDeAcceso,
 } from "@/lib/acceso/canje";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
+import { RUTA_PRIMER_ARRANQUE, RUTA_RECUPERAR_JEFE } from "@/lib/acceso/reglas-primer-arranque";
+import {
+  primerArranqueDisponible,
+  recuperacionJefeDisponible,
+} from "@/lib/servidor/primer-arranque-disponible";
 import { estadoCuenta, estadoDispositivo, jefeVigente, pasoDeCuenta } from "@/lib/datos/sesion";
 
 /**
@@ -31,6 +36,15 @@ export async function proxy(request: NextRequest) {
   let respuesta = NextResponse.next({ request });
 
   const ruta = request.nextUrl.pathname;
+  // Primer arranque (0091): sin INSTALACION_CODIGO o ya instalado, /instalar no existe (404 de
+  // verdad: la página va en streaming y su notFound() ya no podría cambiar el código HTTP).
+  if (ruta === RUTA_PRIMER_ARRANQUE && !(await primerArranqueDisponible())) {
+    return NextResponse.rewrite(new URL("/_sin-instalacion", request.url));
+  }
+  // Recuperación de emergencia del jefe (0091): igual, sin RECUPERACION_CODIGO o ya usado, 404.
+  if (ruta === RUTA_RECUPERAR_JEFE && !(await recuperacionJefeDisponible())) {
+    return NextResponse.rewrite(new URL("/_sin-recuperacion", request.url));
+  }
   // Sin Supabase configurado (p. ej. la prueba de humo) solo pasa lo público.
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
     if (esRutaJefatura(ruta)) return redirigir(request, RUTA_ENTRAR_JEFE);

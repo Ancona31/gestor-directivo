@@ -593,6 +593,9 @@ export type Database = {
 "guardia_desde":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"hay_cuenta_ligada":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "historial_de":
 { Args: { "registro_id": string,"tabla": string }; Returns: {
               "ambito": string,"antes": Json,"campos": (string)[],"despues": Json,"id": number,"ip": unknown,"navegador": string,"ocurrido_en": string,"operacion": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
@@ -778,6 +781,9 @@ export type Database = {
 "prefijos_cie10_validos":
 { Args: { "p": (string)[] }; Returns: boolean
                            },
+"primer_arranque":
+{ Args: { "p_clave": string,"p_jefe": string,"p_servicio": string,"p_unidad": string,"p_usuario": string }; Returns: string
+                           },
 "protocolo_sugerido":
 { Args: { "via": Database["public"]['Enums']["via_ingreso"] }; Returns: boolean
                            },
@@ -789,6 +795,12 @@ export type Database = {
                            },
 "recalcular_estado":
 { Args: { "estancia": string }; Returns: Database["public"]['Enums']["estado_estancia"]
+                           },
+"recuperacion_disponible":
+{ Args: { "p_codigo_hash": string }; Returns: boolean
+                           },
+"recuperar_jefe":
+{ Args: { "p_codigo_hash": string,"p_correo": string }; Returns: string
                            },
 "registrar_entrante_telegram":
 { Args: { "p_chat_id": number,"p_comando": string,"p_resultado": string }; Returns: undefined
@@ -820,6 +832,9 @@ export type Database = {
 { Args: { "fecha"?: string }; Returns: {
               "ausente": boolean,"ausente_hasta": string,"nombre_completo": string,"orden_rol": number,"personal_id": string,"siguiente": boolean,"ultimo": boolean
             }[]
+                           },
+"salud":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "semaforo_prequirurgico":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
