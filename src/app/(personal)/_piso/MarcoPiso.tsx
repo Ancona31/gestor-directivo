@@ -49,7 +49,7 @@ export function destinosPiso(esJefe: boolean): DestinoNavegacion[] {
 function Pie({ quien, servicio }: { quien: Quien; servicio: string | null }) {
   return (
     <div className="flex flex-col gap-3">
-      <Insignia tono="amarillo" intensidad="fuerte" icono="atencion" className="self-start">
+      <Insignia tono="amarillo" icono="atencion" className="self-start">
         DATOS DE PRUEBA
       </Insignia>
       {quien.miAcceso ? (

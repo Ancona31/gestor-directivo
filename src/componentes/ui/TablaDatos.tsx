@@ -356,7 +356,7 @@ export function TablaDatos<T>({
       role="region"
       aria-label={titulo}
       onKeyDown={alTeclear}
-      className="relative isolate overflow-auto overscroll-contain rounded-[0.875rem] bg-superficie shadow-[0_0_0_0.5px_var(--vidrio-canto),0_1px_3px_var(--sombra-1)] [scrollbar-width:thin]"
+      className="relative isolate overflow-auto overscroll-contain rounded-[1rem] bg-superficie shadow-tarjeta [scrollbar-width:thin]"
       style={{ maxHeight: altoMaximo }}
     >
       <table
