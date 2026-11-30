@@ -1,0 +1,346 @@
+/**
+ * Laboratorios por batería (docs/decisiones/2026-11-30-prueba-jefe-otro-servicio-labs-programar.md,
+ * §2; base: 0145). Una batería es UNA toma: la fecha va primero y una sola vez, y la elige quien
+ * captura ("Hoy", "Ayer", "Antier" u "Otra fecha"; la hora es opcional). Abajo, los laboratorios
+ * habituales; los renglones vacíos no se guardan; "Agregar otro" para uno fuera de la lista. Se
+ * guarda toda junta (app.fn_capturar_bateria), atómica e idempotente.
+ *
+ * Aquí: el borrador que llenan las pantallas, las fechas de un toque (en Mérida) y lo que la base
+ * rechazaría, para avisar antes de enviar. Quien decide es la base.
+ */
+import {
+  esLaboratorioFijo,
+  fechaMerida,
+  instanteDeToma,
+  LARGO_NOMBRE_LAB,
+  LARGO_UNIDAD_LAB,
+  LARGO_VALOR_LAB,
+  textoCorto,
+  type LabPersonalizado,
+} from "./laboratorios";
+import type { Adjunto } from "./laboratorios";
+
+/** Los cinco fijos (entran al semáforo). */
+export type FijoBateria = "hb" | "tp" | "plaquetas" | "glucosa" | "tsh";
+
+/** Un renglón agregado a mano (nombre, valor tal como se lee, unidad). */
+export interface OtroBateria {
+  /** Solo para la pantalla (llave de React y foco). */
+  id: string;
+  nombre: string;
+  valor: string;
+  unidad: string;
+}
+
+/** Lo que se va llenando en pantalla (serializable: va en el borrador del embudo). */
+export interface BorradorBateria {
+  /** AAAA-MM-DD en Mérida; null hasta que la persona la elige. */
+  fecha: string | null;
+  /** Qué botón eligió: el día exacto se recalcula al guardar si cambió la fecha del reloj. */
+  atajo: AtajoFecha | null;
+  /** HH:MM opcional. */
+  hora: string | null;
+  /** Texto tal como se tecleó, por renglón fijo. */
+  valores: Partial<Record<FijoBateria, string>>;
+  otros: OtroBateria[];
+}
+
+export const bateriaEnBlanco = (): BorradorBateria => ({
+  fecha: null,
+  atajo: null,
+  hora: null,
+  valores: {},
+  otros: [],
+});
+
+// ── Fecha de un toque ────────────────────────────────────────────────────────
+export type AtajoFecha = "hoy" | "ayer" | "antier" | "otra";
+
+export const ETIQUETA_ATAJO: Readonly<Record<AtajoFecha, string>> = {
+  hoy: "Hoy",
+  ayer: "Ayer",
+  antier: "Antier",
+  otra: "Otra fecha",
+};
+
+/** AAAA-MM-DD menos n días de calendario (sin horas: no depende del huso ni del reloj). */
+export function restarDias(fecha: string, dias: number): string {
+  const [a, m, d] = fecha.split("-").map(Number);
+  const t = new Date(Date.UTC(a, m - 1, d - dias));
+  return t.toISOString().slice(0, 10);
+}
+
+/** El día de un atajo, en Mérida ("otra" no tiene día propio). */
+export function fechaDeAtajo(atajo: Exclude<AtajoFecha, "otra">, ahora = new Date()): string {
+  const hoy = fechaMerida(ahora);
+  return atajo === "hoy" ? hoy : restarDias(hoy, atajo === "ayer" ? 1 : 2);
+}
+
+/** Qué atajo corresponde a un día (para mostrarlo elegido); "otra" si no es ninguno. */
+export function atajoDeFecha(fecha: string, ahora = new Date()): AtajoFecha {
+  for (const a of ["hoy", "ayer", "antier"] as const)
+    if (fechaDeAtajo(a, ahora) === fecha) return a;
+  return "otra";
+}
+
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+/** "lunes 30 nov" (de un AAAA-MM-DD, sin depender del huso). */
+export function textoFecha(fecha: string): string {
+  const [a, m, d] = fecha.split("-").map(Number);
+  const dia = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
+  return `${DIAS[dia]} ${d} ${MESES[m - 1]}`;
+}
+
+/** "Hoy", "Ayer", "Antier" o "28 nov" (con el año si no es el actual). */
+export function textoDia(fecha: string, ahora = new Date()): string {
+  const a = atajoDeFecha(fecha, ahora);
+  if (a !== "otra") return ETIQUETA_ATAJO[a];
+  const [anio, m, d] = fecha.split("-").map(Number);
+  return `${d} ${MESES[m - 1]}${String(anio) !== fechaMerida(ahora).slice(0, 4) ? ` ${anio}` : ""}`;
+}
+
+/** Días de calendario (Mérida) entre la toma y hoy: 0 = hoy. */
+export function diasDesde(tomadoEn: string | Date, ahora = new Date()): number {
+  const toma = fechaMerida(new Date(tomadoEn));
+  const hoy = fechaMerida(ahora);
+  const ms = Date.parse(`${hoy}T00:00:00Z`) - Date.parse(`${toma}T00:00:00Z`);
+  return Math.round(ms / 86_400_000);
+}
+
+/** "hoy", "hace 1 día", "hace 3 días". */
+export function textoAntiguedadToma(tomadoEn: string | Date, ahora = new Date()): string {
+  const n = diasDesde(tomadoEn, ahora);
+  if (n <= 0) return "hoy";
+  return n === 1 ? "hace 1 día" : `hace ${n} días`;
+}
+
+// ── Renglones habituales ─────────────────────────────────────────────────────
+export interface RenglonFijo {
+  clave: FijoBateria;
+  /** Nombre en la lista ("Hemoglobina"). */
+  nombre: string;
+  corto: string;
+  unidad: string;
+  decimales: number;
+  /** Rango que acepta la tabla (0042): fuera de él, la base lo rechaza. */
+  maximo: number;
+  /** Plaquetas se teclean en miles (182 = 182,000), como en el ingreso. */
+  factor: number;
+}
+
+export const RENGLONES_FIJOS: Readonly<Record<FijoBateria, RenglonFijo>> = {
+  hb: {
+    clave: "hb",
+    nombre: "Hemoglobina",
+    corto: "Hb",
+    unidad: "g/dL",
+    decimales: 1,
+    maximo: 30,
+    factor: 1,
+  },
+  tp: {
+    clave: "tp",
+    nombre: "Tiempo de protrombina",
+    corto: "TP",
+    unidad: "s",
+    decimales: 1,
+    maximo: 300,
+    factor: 1,
+  },
+  plaquetas: {
+    clave: "plaquetas",
+    nombre: "Plaquetas",
+    corto: "Plt",
+    unidad: "mil/µL",
+    decimales: 0,
+    maximo: 3000,
+    factor: 1000,
+  },
+  glucosa: {
+    clave: "glucosa",
+    nombre: "Glucosa",
+    corto: "Glu",
+    unidad: "mg/dL",
+    decimales: 0,
+    maximo: 3000,
+    factor: 1,
+  },
+  tsh: {
+    clave: "tsh",
+    nombre: "TSH",
+    corto: "TSH",
+    unidad: "mUI/L",
+    decimales: 2,
+    maximo: 1000,
+    factor: 1,
+  },
+};
+
+/**
+ * Los laboratorios habituales del servicio: los que maneja el protocolo prequirúrgico y el censo
+ * (Hb, TP, plaquetas, glucosa y TSH; decisión del 30-nov: "los fijos, siempre presentes"). No hay
+ * catálogo ni configuración del jefe para esto todavía. `conTsh` false la deja fuera (el ingreso
+ * solo la pide con enfermedad tiroidea, como antes).
+ */
+export function renglonesHabituales(conTsh = true): FijoBateria[] {
+  return ["hb", "tp", "plaquetas", "glucosa", ...(conTsh ? (["tsh"] as const) : [])];
+}
+
+/** Número tecleado ("12.4", "12,4", ".5"); null si está vacío o no es número. */
+export function numeroDeTexto(texto: string | null | undefined): number | null {
+  const t = (texto ?? "").trim().replace(",", ".");
+  if (!/^\d*\.?\d+$|^\d+\.$/.test(t)) return null;
+  const v = Number.parseFloat(t);
+  return Number.isFinite(v) ? v : null;
+}
+
+/** Solo dígitos y un punto (lo que cabe en un renglón numérico). */
+export function limpiarNumero(texto: string): string {
+  const t = texto.replace(",", ".").replace(/[^\d.]/g, "");
+  const i = t.indexOf(".");
+  return i < 0
+    ? t.slice(0, 7)
+    : (t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, "")).slice(0, 8);
+}
+
+/** Valores numéricos del borrador (los vacíos o mal escritos no cuentan), en la unidad tecleada. */
+export function valoresBateria(b: BorradorBateria): Partial<Record<FijoBateria, number>> {
+  const r: Partial<Record<FijoBateria, number>> = {};
+  for (const k of Object.keys(b.valores) as FijoBateria[]) {
+    const v = numeroDeTexto(b.valores[k]);
+    if (v !== null) r[k] = v;
+  }
+  return r;
+}
+
+/** Renglones agregados con algo escrito (los vacíos no se guardan). */
+export const otrosConValor = (b: BorradorBateria) =>
+  b.otros.filter((o) => textoCorto(o.nombre) || textoCorto(o.valor));
+
+/** ¿Hay al menos un valor que guardar? */
+export const bateriaTieneValores = (b: BorradorBateria) =>
+  Object.keys(valoresBateria(b)).length > 0 || otrosConValor(b).length > 0;
+
+/** Lo que se manda a la base (app.fn_capturar_bateria). */
+export interface EntradaBateria {
+  /** ISO. */
+  tomadoEn: string;
+  conHora: boolean;
+  fijos: { hb?: number; tp_seg?: number; plaquetas?: number; glucosa?: number; tsh?: number };
+  otros: { nombre: string; valor: string; unidad: string | null }[];
+  contexto?: "prequirurgico" | "posquirurgico" | "control";
+}
+
+/** Instante de la toma: la hora si la puso; si no, la regla de siempre (instanteDeToma). */
+export function tomaDeBateria(b: BorradorBateria, ahora = new Date()): Date | null {
+  if (!b.fecha) return null;
+  return instanteDeToma(b.fecha, b.hora, ahora);
+}
+
+/**
+ * Lo que la base rechazaría (null si está bien): sin fecha, fecha futura o de más de 30 días
+ * antes del ingreso, sin valores, valores fuera de rango, agregados incompletos o repetidos.
+ * `soloFijos` limita qué renglones fijos cuentan (los que la pantalla mostró).
+ */
+export function problemaBateria(
+  b: BorradorBateria,
+  ingresoEn: Date,
+  ahora = new Date(),
+  soloFijos?: readonly FijoBateria[],
+): string | null {
+  if (!b.fecha) return "Elige la fecha de la toma";
+  const toma = tomaDeBateria(b, ahora) as Date;
+  if (b.hora && !/^\d{2}:\d{2}$/.test(b.hora)) return "La hora va como 07:30";
+  if (toma.getTime() > ahora.getTime() + 5 * 60_000)
+    return "La fecha de la toma no puede ser futura";
+  if (toma.getTime() < ingresoEn.getTime() - 30 * 86_400_000)
+    return "La fecha de toma no corresponde a este internamiento";
+  for (const k of Object.keys(b.valores) as FijoBateria[]) {
+    if (soloFijos && !soloFijos.includes(k)) continue;
+    const t = (b.valores[k] ?? "").trim();
+    if (!t) continue;
+    const v = numeroDeTexto(t);
+    const R = RENGLONES_FIJOS[k];
+    if (v === null) return `${R.nombre}: escribe solo el número`;
+    if (v > R.maximo) return `${R.nombre}: revisa el valor (${t} ${R.unidad})`;
+  }
+  const vistos = new Set<string>();
+  for (const o of otrosConValor(b)) {
+    const nombre = textoCorto(o.nombre);
+    const valor = textoCorto(o.valor);
+    if (!nombre) return "Falta el nombre de un laboratorio agregado";
+    if (!valor) return `Falta el valor de ${nombre}`;
+    if (nombre.length > LARGO_NOMBRE_LAB) return "El nombre va hasta 60 caracteres";
+    if (valor.length > LARGO_VALOR_LAB) return "El valor va hasta 40 caracteres";
+    if ((textoCorto(o.unidad) ?? "").length > LARGO_UNIDAD_LAB)
+      return "La unidad va hasta 20 caracteres";
+    if (esLaboratorioFijo(nombre)) return `${nombre} ya está en la lista: escríbelo en su renglón`;
+    if (vistos.has(nombre.toLowerCase())) return `${nombre} está dos veces`;
+    vistos.add(nombre.toLowerCase());
+  }
+  const fijos = valoresBateria(b);
+  const hayFijos = (Object.keys(fijos) as FijoBateria[]).some(
+    (k) => !soloFijos || soloFijos.includes(k),
+  );
+  if (!hayFijos && otrosConValor(b).length === 0) return "Escribe al menos un valor";
+  return null;
+}
+
+/** Borrador → lo que recibe la base. Supone `problemaBateria(...) === null`. */
+export function entradaDeBateria(
+  b: BorradorBateria,
+  opciones: {
+    ahora?: Date;
+    soloFijos?: readonly FijoBateria[];
+    contexto?: EntradaBateria["contexto"];
+  } = {},
+): EntradaBateria {
+  const ahora = opciones.ahora ?? new Date();
+  const v = valoresBateria(b);
+  const usa = (k: FijoBateria) =>
+    v[k] !== undefined && (!opciones.soloFijos || opciones.soloFijos.includes(k))
+      ? v[k]
+      : undefined;
+  const plt = usa("plaquetas");
+  const fijos: EntradaBateria["fijos"] = {};
+  if (usa("hb") !== undefined) fijos.hb = usa("hb");
+  if (usa("tp") !== undefined) fijos.tp_seg = usa("tp");
+  if (plt !== undefined) fijos.plaquetas = Math.round(plt * RENGLONES_FIJOS.plaquetas.factor);
+  if (usa("glucosa") !== undefined) fijos.glucosa = usa("glucosa");
+  if (usa("tsh") !== undefined) fijos.tsh = usa("tsh");
+  return {
+    tomadoEn: (tomaDeBateria(b, ahora) as Date).toISOString(),
+    conHora: !!b.hora,
+    fijos,
+    otros: otrosConValor(b).map((o) => ({
+      nombre: textoCorto(o.nombre) as string,
+      valor: textoCorto(o.valor) as string,
+      unidad: textoCorto(o.unidad),
+    })),
+    ...(opciones.contexto ? { contexto: opciones.contexto } : {}),
+  };
+}
+
+// ── Lectura (app.baterias_de) ───────────────────────────────────────────────
+export interface ValorFijoLeido {
+  valor: number;
+  laboratorio_id: string;
+  /** El último no anulado de ese laboratorio: el que usa el semáforo. */
+  vigente: boolean;
+}
+
+export interface BateriaLeida {
+  /** null en lo guardado antes de las baterías (agrupado por su fecha). */
+  id: string | null;
+  legado: boolean;
+  tomado_en: string;
+  con_hora: boolean;
+  contexto: "prequirurgico" | "posquirurgico" | "control" | null;
+  creado_en: string;
+  capturado_por: { id: string; nombre: string | null } | null;
+  fijos: Partial<Record<FijoBateria, ValorFijoLeido>>;
+  otros: (LabPersonalizado & { vigente: boolean })[];
+  fotos: Adjunto[];
+}

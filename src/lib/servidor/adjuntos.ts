@@ -42,6 +42,11 @@ export type EntradaAdjunto =
       fecha?: string;
       /** VPO, VPA o ECG de esta estancia al que queda ligado (foto al completarlo, 0120). */
       pendienteId?: string;
+      /**
+       * Hoja de laboratorio: la batería a la que queda ligada (0145). Se reserva con
+       * app.fn_reservar_hoja_laboratorio (título "Hoja de laboratorio", fecha de la toma).
+       */
+      bateriaId?: string;
     };
 
 export interface SubidaAdjuntoPreparada extends SubidaPreparada {
@@ -69,7 +74,14 @@ export async function prepararSubidaAdjunto(
       p_pendiente: entrada.pendienteId,
     }).filter(([, v]) => v !== undefined),
   ) as Database["app"]["Functions"]["fn_reservar_adjunto"]["Args"];
-  const { data, error } = await cliente.schema("app").rpc("fn_reservar_adjunto", args);
+  const { data, error } =
+    entrada.tipo === "documento" && entrada.bateriaId
+      ? await cliente.schema("app").rpc("fn_reservar_hoja_laboratorio", {
+          p_bateria: entrada.bateriaId,
+          p_bytes: entrada.bytes,
+          p_paginas: entrada.paginas ?? 1,
+        })
+      : await cliente.schema("app").rpc("fn_reservar_adjunto", args);
   if (error || !data) {
     throw new Error(`No se pudo reservar el adjunto: ${error?.message ?? "sin fila"}`);
   }

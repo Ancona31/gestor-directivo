@@ -65,7 +65,7 @@ export const cortoPendiente = (t: TipoPendienteConFoto) =>
 let entradaVigente: HTMLInputElement | null = null;
 
 /** Abre la cámara con una entrada creada en el momento, dentro del diálogo abierto si lo hay. */
-function abrirCamara(alElegir: (f: File) => void) {
+export function abrirCamara(alElegir: (f: File) => void) {
   entradaVigente?.remove();
   const i = document.createElement("input");
   i.type = "file";

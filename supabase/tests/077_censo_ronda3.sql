@@ -105,29 +105,34 @@ begin
   perform pg_temp.guardar('p2', pg_temp.ingresar('Dos', '7700000002'));
   sem := pg_temp.fila('p1') -> 'semaforo';
 
-  l := app.fn_agregar_laboratorio(pg_temp.k('p1'), '  NT-proBNP ', '1450', 'pg/mL', p_clave_idempotencia => clave);
+  -- La fecha de toma la pone quien captura (0154): sin ella no se guarda.
+  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'NT-proBNP', '1450')$q$, pg_temp.k('p1')))
+         like '22023:%fecha de toma%', 'sin fecha no se guarda';
+  l := app.fn_agregar_laboratorio(pg_temp.k('p1'), '  NT-proBNP ', '1450', 'pg/mL', p_clave_idempotencia => clave,
+                                  p_tomado_en => now() - interval '1 hour');
   perform pg_temp.guardar('bnp', l.id);
   assert l.nombre = 'NT-proBNP' and l.valor = '1450' and l.valor_numero = 1450 and l.unidad = 'pg/mL', l::text;
   assert l.capturado_por = '00000000-0000-0000-0000-0000000077c3' and l.capturado_sesion = '00000000-0000-0000-0000-0000000077d1';
-  assert abs(extract(epoch from l.tomado_en - now())) < 1, 'por omisión, ahora';
+  assert l.tomado_en = now() - interval '1 hour', 'la fecha elegida, no la de captura';
+  assert l.bateria_id is not null, 'un laboratorio suelto es una batería de un renglón';
   -- Idempotente
-  assert (app.fn_agregar_laboratorio(pg_temp.k('p1'), 'NT-proBNP', '9999', p_clave_idempotencia => clave)).id = l.id;
-  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'X', '1', p_clave_idempotencia => '%s')$q$,
+  assert (app.fn_agregar_laboratorio(pg_temp.k('p1'), 'NT-proBNP', '9999', p_clave_idempotencia => clave, p_tomado_en => now())).id = l.id;
+  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'X', '1', p_clave_idempotencia => '%s', p_tomado_en => now())$q$,
                                  pg_temp.k('p2'), clave)) like '22023:%', 'clave de otra estancia';
   -- Valores que no son número: se guardan tal cual, sin valor_numero
   l := app.fn_agregar_laboratorio(pg_temp.k('p1'), 'Anticuerpos   antinucleares', '1:160', p_tomado_en => now() - interval '2 hours');
   perform pg_temp.guardar('ana', l.id);
   assert l.nombre = 'Anticuerpos antinucleares' and l.valor = '1:160' and l.valor_numero is null and l.unidad is null;
-  assert (app.fn_agregar_laboratorio(pg_temp.k('p1'), 'Troponina I', '< 0.01', 'ng/mL')).valor_numero is null;
-  assert (app.fn_agregar_laboratorio(pg_temp.k('p2'), 'Prueba rápida', 'Negativo')).valor = 'Negativo';
-  assert (app.fn_agregar_laboratorio(pg_temp.k('p2'), 'Base exceso', '-2.5', 'mmol/L')).valor_numero = -2.5;
+  assert (app.fn_agregar_laboratorio(pg_temp.k('p1'), 'Troponina I', '< 0.01', 'ng/mL', p_tomado_en => now())).valor_numero is null;
+  assert (app.fn_agregar_laboratorio(pg_temp.k('p2'), 'Prueba rápida', 'Negativo', p_tomado_en => now())).valor = 'Negativo';
+  assert (app.fn_agregar_laboratorio(pg_temp.k('p2'), 'Base exceso', '-2.5', 'mmol/L', p_tomado_en => now())).valor_numero = -2.5;
   -- Rechazos
-  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Hb', '9')$q$, pg_temp.k('p1')))
+  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Hb', '9', p_tomado_en => now())$q$, pg_temp.k('p1')))
          like '22023:%laboratorio fijo%', 'Hb es fijo';
-  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'glucosa', '90')$q$, pg_temp.k('p1'))) like '22023:%';
-  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', ' ', '9')$q$, pg_temp.k('p1'))) like '22023:%';
-  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '')$q$, pg_temp.k('p1'))) like '22023:%';
-  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '2', repeat('x', 21))$q$,
+  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'glucosa', '90', p_tomado_en => now())$q$, pg_temp.k('p1'))) like '22023:%';
+  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', ' ', '9', p_tomado_en => now())$q$, pg_temp.k('p1'))) like '22023:%';
+  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '', p_tomado_en => now())$q$, pg_temp.k('p1'))) like '22023:%';
+  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '2', repeat('x', 21), p_tomado_en => now())$q$,
                                  pg_temp.k('p1'))) like '22023:%';
   assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '2', p_tomado_en => now() + interval '1 hour')$q$,
                                  pg_temp.k('p1'))) like '22023:%', 'futuro';
@@ -188,8 +193,8 @@ begin
   assert (select jsonb_array_length(p -> 'laboratorios_guardia') from jsonb_array_elements(sec -> 'pacientes') p
            where p ->> 'estancia_id' = pg_temp.k('p1')::text) = 2;
   -- Sugerencias: lo usado en el servicio, con la unidad más usada
-  perform app.fn_agregar_laboratorio(pg_temp.k('p2'), 'NT-proBNP', '300', 'pg/mL');
-  perform app.fn_agregar_laboratorio(pg_temp.k('p2'), 'nt-probnp', '310');
+  perform app.fn_agregar_laboratorio(pg_temp.k('p2'), 'NT-proBNP', '300', 'pg/mL', p_tomado_en => now());
+  perform app.fn_agregar_laboratorio(pg_temp.k('p2'), 'nt-probnp', '310', p_tomado_en => now());
   s := app.sugerencias_laboratorio('probnp');
   assert jsonb_array_length(s) = 1 and s -> 0 ->> 'nombre' = 'NT-proBNP' and s -> 0 ->> 'unidad' = 'pg/mL'
      and (s -> 0 ->> 'usos')::int = 3, s::text;
@@ -202,7 +207,7 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000077d3');
 do $$
 begin
-  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '2')$q$, pg_temp.k('p1'))) like 'P0002:%';
+  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '2', p_tomado_en => now())$q$, pg_temp.k('p1'))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_corregir_laboratorio_personalizado('%s', 'X', '2')$q$, pg_temp.k('bnp'))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_anular_laboratorio_personalizado('%s', 'x')$q$, pg_temp.k('bnp'))) like 'P0002:%';
   assert (select count(*) from public.laboratorios_personalizados) = 0, 'otro servicio no ve';
@@ -213,14 +218,14 @@ select pg_temp.como('00000000-0000-0000-0000-0000000077d4');
 do $$
 begin
   assert (select count(*) from public.laboratorios_personalizados) = 7, 'quirófano los lee (como los fijos)';
-  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '2')$q$, pg_temp.k('p1'))) like '42501:%';
+  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '2', p_tomado_en => now())$q$, pg_temp.k('p1'))) like '42501:%';
 end $$;
 reset role;
 set local role anon;
 select pg_temp.como(null);
 do $$
 begin
-  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '2')$q$, pg_temp.k('p1'))) like '42501:%';
+  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '2', p_tomado_en => now())$q$, pg_temp.k('p1'))) like '42501:%';
   assert pg_temp.error_de($q$select count(*) from public.laboratorios_personalizados$q$) like '42501:%';
   assert pg_temp.error_de($q$select count(*) from public.adjuntos$q$) like '42501:%';
 end $$;

@@ -59,7 +59,7 @@ import {
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { OpcionesPendiente } from "./AnularPendiente";
 import { usePiso } from "./contexto";
-import { LabsPersonalizados } from "./LabsPersonalizados";
+import { LabsPorBateria } from "./LabsPorBateria";
 import {
   AlertasEnLinea,
   BotonSiguientePaso,
@@ -1312,7 +1312,7 @@ function Laboratorios({ p }: { p: PacienteDelCenso }) {
           {p.alertasLab.map((a) => a.texto).join(" · ")}
         </p>
       ) : null}
-      <LabsPersonalizados p={p} />
+      <LabsPorBateria p={p} />
     </section>
   );
 }

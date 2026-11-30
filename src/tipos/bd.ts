@@ -49,6 +49,9 @@ export type Database = {
 "avisos_programacion":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
+"baterias_de":
+{ Args: { "p_estancia": string }; Returns: Json
+                           },
 "bucket_de_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: string
                            },
@@ -106,8 +109,14 @@ export type Database = {
 "censo_adjuntos_conteo":
 { Args: { "estancia": string }; Returns: Json
                            },
+"censo_capturar_fijos":
+{ Args: { "b": Omit<Database["public"]['Tables']["baterias_laboratorio"]['Row'], Database["public"]['Tables']["baterias_laboratorio"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_clave": string,"p_glucosa": number,"p_hb": number,"p_plaquetas": number,"p_tp_seg": number,"p_tsh": number }; Returns: Json
+                           },
 "censo_cerrar_pendientes":
 { Args: { "estado": Database["public"]['Enums']["estado_pendiente"],"estancia": string,"nota": string,"tipos": (Database["public"]['Enums']["tipo_pendiente"])[] }; Returns: number
+                           },
+"censo_contexto_de_toma":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_cirugia": string,"p_contexto": Database["public"]['Enums']["contexto_laboratorio"],"p_tomado_en": string }; Returns: Record<string, unknown>
                            },
 "censo_del_dia":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -121,6 +130,14 @@ export type Database = {
 "censo_labs_vigentes":
 { Args: { "estancia": string }; Returns: Json
                            },
+"censo_nueva_bateria":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_cirugia": string,"p_clave": string,"p_con_hora": boolean,"p_contexto": Database["public"]['Enums']["contexto_laboratorio"],"p_tomado_en": string }; Returns: Database["public"]['Tables']["baterias_laboratorio"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "baterias_laboratorio"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "censo_tomar_estancia":
 { Args: { "estancia": string,"version_leida"?: number }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -129,6 +146,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"censo_validar_toma":
+{ Args: { "p_ingreso": string,"p_tomado_en": string }; Returns: undefined
+                           },
 "censo_valoracion_vigente":
 { Args: { "estancia": string,"tipo": Database["public"]['Enums']["tipo_valoracion"] }; Returns: Json
                            },
@@ -334,6 +354,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_capturar_bateria":
+{ Args: { "p_cirugia"?: string,"p_clave_idempotencia": string,"p_con_hora"?: boolean,"p_contexto"?: Database["public"]['Enums']["contexto_laboratorio"],"p_estancia": string,"p_fijos"?: Json,"p_otros"?: Json,"p_tomado_en": string }; Returns: Json
+                           },
 "fn_capturar_laboratorios":
 { Args: { "p_cirugia"?: string,"p_clave_idempotencia"?: string,"p_contexto"?: Database["public"]['Enums']["contexto_laboratorio"],"p_estancia": string,"p_glucosa"?: number,"p_hb"?: number,"p_plaquetas"?: number,"p_tomado_en"?: string,"p_tp_seg"?: number,"p_tsh"?: number }; Returns: Json
                            },
@@ -602,6 +625,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_reservar_hoja_laboratorio":
+{ Args: { "p_bateria": string,"p_bytes": number,"p_paginas"?: number }; Returns: Json
+                           },
 "fn_resolver_pendiente":
 { Args: { "p_nota"?: string,"p_pendiente": string }; Returns: Json
                            },
@@ -1049,14 +1075,14 @@ export type Database = {
           Tables: {
             "adjuntos": {
                   Row: {
-                    "actualizado_en": string,"archivo_id": string,"creado_en": string,"creado_por": string | null,"descripcion": string | null,"estancia_id": string,"fecha": string | null,"id": string,"modalidad": Database["public"]['Enums']["modalidad_estudio"] | null,"paciente_id": string,"paginas": number | null,"pendiente_id": string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_archivo"],"titulo": string | null,"unidad_id": string,"version": number
+                    "actualizado_en": string,"archivo_id": string,"bateria_id": string | null,"creado_en": string,"creado_por": string | null,"descripcion": string | null,"estancia_id": string,"fecha": string | null,"id": string,"modalidad": Database["public"]['Enums']["modalidad_estudio"] | null,"paciente_id": string,"paginas": number | null,"pendiente_id": string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_archivo"],"titulo": string | null,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"archivo_id": string,"creado_en"?: string,"creado_por"?: string | null,"descripcion"?: string | null,"estancia_id": string,"fecha"?: string | null,"id"?: string,"modalidad"?: Database["public"]['Enums']["modalidad_estudio"] | null,"paciente_id": string,"paginas"?: number | null,"pendiente_id"?: string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_archivo"],"titulo"?: string | null,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"archivo_id": string,"bateria_id"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"descripcion"?: string | null,"estancia_id": string,"fecha"?: string | null,"id"?: string,"modalidad"?: Database["public"]['Enums']["modalidad_estudio"] | null,"paciente_id": string,"paginas"?: number | null,"pendiente_id"?: string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_archivo"],"titulo"?: string | null,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"archivo_id"?: string,"creado_en"?: string,"creado_por"?: string | null,"descripcion"?: string | null,"estancia_id"?: string,"fecha"?: string | null,"id"?: string,"modalidad"?: Database["public"]['Enums']["modalidad_estudio"] | null,"paciente_id"?: string,"paginas"?: number | null,"pendiente_id"?: string | null,"servicio_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_archivo"],"titulo"?: string | null,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"archivo_id"?: string,"bateria_id"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"descripcion"?: string | null,"estancia_id"?: string,"fecha"?: string | null,"id"?: string,"modalidad"?: Database["public"]['Enums']["modalidad_estudio"] | null,"paciente_id"?: string,"paginas"?: number | null,"pendiente_id"?: string | null,"servicio_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_archivo"],"titulo"?: string | null,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -1065,6 +1091,12 @@ export type Database = {
 isOneToOne: true
       referencedRelation: "archivos"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "adjuntos_bateria_misma_estancia"
+      columns: ["bateria_id","estancia_id"]
+isOneToOne: false
+      referencedRelation: "baterias_laboratorio"
+      referencedColumns: ["id","estancia_id"]
     },{
       foreignKeyName: "adjuntos_creado_por_servicio_id_fkey"
       columns: ["creado_por","servicio_id"]
@@ -1217,6 +1249,56 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "ausentismos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"baterias_laboratorio": {
+                  Row: {
+                    "capturado_por": string | null,"capturado_sesion": string | null,"cirugia_id": string | null,"clave_idempotencia": string | null,"con_hora": boolean,"contexto": Database["public"]['Enums']["contexto_laboratorio"],"creado_en": string,"estancia_id": string,"id": string,"secuencia": number,"servicio_id": string,"tomado_en": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "capturado_por"?: string | null,"capturado_sesion"?: string | null,"cirugia_id"?: string | null,"clave_idempotencia"?: string | null,"con_hora"?: boolean,"contexto": Database["public"]['Enums']["contexto_laboratorio"],"creado_en"?: string,"estancia_id": string,"id"?: string,"secuencia"?: never,"servicio_id": string,"tomado_en": string,"unidad_id": string
+                  }
+                  Update: {
+                    "capturado_por"?: string | null,"capturado_sesion"?: string | null,"cirugia_id"?: string | null,"clave_idempotencia"?: string | null,"con_hora"?: boolean,"contexto"?: Database["public"]['Enums']["contexto_laboratorio"],"creado_en"?: string,"estancia_id"?: string,"id"?: string,"secuencia"?: never,"servicio_id"?: string,"tomado_en"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "baterias_laboratorio_capturado_por_servicio_id_fkey"
+      columns: ["capturado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "baterias_laboratorio_cirugia_id_fkey"
+      columns: ["cirugia_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "baterias_laboratorio_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "baterias_laboratorio_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "baterias_laboratorio_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "baterias_laboratorio_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"
@@ -1917,17 +1999,23 @@ isOneToOne: false
                   ]
                 },"laboratorios": {
                   Row: {
-                    "actualizado_en": string,"anulado_en": string | null,"anulado_motivo": string | null,"capturado_por": string | null,"cirugia_id": string | null,"clave_idempotencia": string | null,"contexto": Database["public"]['Enums']["contexto_laboratorio"],"creado_en": string,"estancia_id": string,"glucosa": number | null,"hb": number | null,"id": string,"plaquetas": number | null,"secuencia": number,"servicio_id": string,"tomado_en": string,"tp_seg": number | null,"tsh": number | null,"unidad_id": string,"version": number
+                    "actualizado_en": string,"anulado_en": string | null,"anulado_motivo": string | null,"bateria_id": string | null,"capturado_por": string | null,"cirugia_id": string | null,"clave_idempotencia": string | null,"contexto": Database["public"]['Enums']["contexto_laboratorio"],"creado_en": string,"estancia_id": string,"glucosa": number | null,"hb": number | null,"id": string,"plaquetas": number | null,"secuencia": number,"servicio_id": string,"tomado_en": string,"tp_seg": number | null,"tsh": number | null,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"anulado_en"?: string | null,"anulado_motivo"?: string | null,"capturado_por"?: string | null,"cirugia_id"?: string | null,"clave_idempotencia"?: string | null,"contexto": Database["public"]['Enums']["contexto_laboratorio"],"creado_en"?: string,"estancia_id": string,"glucosa"?: number | null,"hb"?: number | null,"id"?: string,"plaquetas"?: number | null,"secuencia"?: never,"servicio_id": string,"tomado_en": string,"tp_seg"?: number | null,"tsh"?: number | null,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"anulado_motivo"?: string | null,"bateria_id"?: string | null,"capturado_por"?: string | null,"cirugia_id"?: string | null,"clave_idempotencia"?: string | null,"contexto": Database["public"]['Enums']["contexto_laboratorio"],"creado_en"?: string,"estancia_id": string,"glucosa"?: number | null,"hb"?: number | null,"id"?: string,"plaquetas"?: number | null,"secuencia"?: never,"servicio_id": string,"tomado_en": string,"tp_seg"?: number | null,"tsh"?: number | null,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"anulado_en"?: string | null,"anulado_motivo"?: string | null,"capturado_por"?: string | null,"cirugia_id"?: string | null,"clave_idempotencia"?: string | null,"contexto"?: Database["public"]['Enums']["contexto_laboratorio"],"creado_en"?: string,"estancia_id"?: string,"glucosa"?: number | null,"hb"?: number | null,"id"?: string,"plaquetas"?: number | null,"secuencia"?: never,"servicio_id"?: string,"tomado_en"?: string,"tp_seg"?: number | null,"tsh"?: number | null,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"anulado_motivo"?: string | null,"bateria_id"?: string | null,"capturado_por"?: string | null,"cirugia_id"?: string | null,"clave_idempotencia"?: string | null,"contexto"?: Database["public"]['Enums']["contexto_laboratorio"],"creado_en"?: string,"estancia_id"?: string,"glucosa"?: number | null,"hb"?: number | null,"id"?: string,"plaquetas"?: number | null,"secuencia"?: never,"servicio_id"?: string,"tomado_en"?: string,"tp_seg"?: number | null,"tsh"?: number | null,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {
+      foreignKeyName: "laboratorios_bateria_misma_estancia"
+      columns: ["bateria_id","estancia_id"]
+isOneToOne: false
+      referencedRelation: "baterias_laboratorio"
+      referencedColumns: ["id","estancia_id"]
+    },{
       foreignKeyName: "laboratorios_capturado_por_servicio_id_fkey"
       columns: ["capturado_por","servicio_id"]
 isOneToOne: false
@@ -1967,14 +2055,14 @@ isOneToOne: false
                   ]
                 },"laboratorios_personalizados": {
                   Row: {
-                    "actualizado_en": string,"anulado_en": string | null,"anulado_motivo": string | null,"anulado_por": string | null,"capturado_por": string | null,"capturado_sesion": string | null,"clave_idempotencia": string | null,"corregido_en": string | null,"corregido_por": string | null,"creado_en": string,"estancia_id": string,"id": string,"nombre": string,"secuencia": number,"servicio_id": string,"tomado_en": string,"unidad": string | null,"unidad_id": string,"valor": string,"valor_numero": number | null,"version": number
+                    "actualizado_en": string,"anulado_en": string | null,"anulado_motivo": string | null,"anulado_por": string | null,"bateria_id": string | null,"capturado_por": string | null,"capturado_sesion": string | null,"clave_idempotencia": string | null,"corregido_en": string | null,"corregido_por": string | null,"creado_en": string,"estancia_id": string,"id": string,"nombre": string,"secuencia": number,"servicio_id": string,"tomado_en": string,"unidad": string | null,"unidad_id": string,"valor": string,"valor_numero": number | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"anulado_en"?: string | null,"anulado_motivo"?: string | null,"anulado_por"?: string | null,"capturado_por"?: string | null,"capturado_sesion"?: string | null,"clave_idempotencia"?: string | null,"corregido_en"?: string | null,"corregido_por"?: string | null,"creado_en"?: string,"estancia_id": string,"id"?: string,"nombre": string,"secuencia"?: never,"servicio_id": string,"tomado_en": string,"unidad"?: string | null,"unidad_id": string,"valor": string,"valor_numero"?: never,"version"?: number
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"anulado_motivo"?: string | null,"anulado_por"?: string | null,"bateria_id"?: string | null,"capturado_por"?: string | null,"capturado_sesion"?: string | null,"clave_idempotencia"?: string | null,"corregido_en"?: string | null,"corregido_por"?: string | null,"creado_en"?: string,"estancia_id": string,"id"?: string,"nombre": string,"secuencia"?: never,"servicio_id": string,"tomado_en": string,"unidad"?: string | null,"unidad_id": string,"valor": string,"valor_numero"?: never,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"anulado_en"?: string | null,"anulado_motivo"?: string | null,"anulado_por"?: string | null,"capturado_por"?: string | null,"capturado_sesion"?: string | null,"clave_idempotencia"?: string | null,"corregido_en"?: string | null,"corregido_por"?: string | null,"creado_en"?: string,"estancia_id"?: string,"id"?: string,"nombre"?: string,"secuencia"?: never,"servicio_id"?: string,"tomado_en"?: string,"unidad"?: string | null,"unidad_id"?: string,"valor"?: string,"valor_numero"?: never,"version"?: number
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"anulado_motivo"?: string | null,"anulado_por"?: string | null,"bateria_id"?: string | null,"capturado_por"?: string | null,"capturado_sesion"?: string | null,"clave_idempotencia"?: string | null,"corregido_en"?: string | null,"corregido_por"?: string | null,"creado_en"?: string,"estancia_id"?: string,"id"?: string,"nombre"?: string,"secuencia"?: never,"servicio_id"?: string,"tomado_en"?: string,"unidad"?: string | null,"unidad_id"?: string,"valor"?: string,"valor_numero"?: never,"version"?: number
                   }
                   Relationships: [
                     {
@@ -1983,6 +2071,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "personal"
       referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "laboratorios_personalizados_bateria_misma_estancia"
+      columns: ["bateria_id","estancia_id"]
+isOneToOne: false
+      referencedRelation: "baterias_laboratorio"
+      referencedColumns: ["id","estancia_id"]
     },{
       foreignKeyName: "laboratorios_personalizados_capturado_por_servicio_id_fkey"
       columns: ["capturado_por","servicio_id"]

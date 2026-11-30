@@ -2344,6 +2344,27 @@ kbd.tecla {
   }
 }
 
+/*
+ * Campos de fecha y hora (iOS/WebKit). Safari de iOS les da un ancho mínimo propio y no se
+ * encogen dentro de una rejilla o un flex: la hora de "Corregir laboratorio" se salía del
+ * diálogo y la fecha quedaba debajo. Sin capa, para ganar también a la hoja del navegador y a
+ * cualquier utilidad: nunca más anchos que su contenedor. En iOS además sin la apariencia nativa
+ * (sigue abriendo su selector) y el valor alineado al inicio, como los demás campos.
+ */
+html input:is([type="date"], [type="time"], [type="datetime-local"]) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+html input:is([type="date"], [type="time"], [type="datetime-local"])::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: start;
+}
+@supports (-webkit-touch-callout: none) {
+  html input:is([type="date"], [type="time"], [type="datetime-local"]) {
+    -webkit-appearance: none;
+    appearance: none;
+
 /* ── Niveles de efectos (data-efectos en <html>; src/lib/apariencia/efectos.ts) ──
    "Primero el rendimiento, luego la estética" (movimiento, 30-nov). Sin atributo = completo.
    Ligero: el mismo diseño sin lo que cuesta en cada cuadro: ningún backdrop-filter (vidrio,

@@ -265,12 +265,21 @@ test("radiografías: la de la lesión es renglón del protocolo (pendiente aunqu
   const f = await ficha(page, estanciaId, nombre);
   // Radiografía de la lesión en el protocolo, entre ECG y tele de tórax, con su antigüedad.
   const protocolo = f.getByRole("region", { name: "Protocolo prequirúrgico" });
-  const nombres = await protocolo
-    .getByRole("button")
-    .evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label") ?? ""));
-  const i = (t: string) => nombres.findIndex((n) => n.endsWith(t));
-  expect(i("Electrocardiograma")).toBeLessThan(i("Radiografía de la lesión"));
-  expect(i("Radiografía de la lesión")).toBeLessThan(i("Tele de tórax"));
+  // El orden definitivo llega con el historial (se lee después de pintar la ficha; mientras,
+  // los abiertos van en el orden del censo): se espera a que el orden sea el del protocolo.
+  const orden = async () => {
+    const nombres = await protocolo
+      .getByRole("button")
+      .evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label") ?? ""));
+    const i = (t: string) => nombres.findIndex((n) => n.endsWith(t));
+    return [i("Electrocardiograma"), i("Radiografía de la lesión"), i("Tele de tórax")];
+  };
+  await expect
+    .poll(async () => {
+      const [ecg, rx, tele] = await orden();
+      return ecg >= 0 && ecg < rx && rx < tele;
+    })
+    .toBe(true);
   await expect(
     protocolo.getByRole("button", { name: "Resolver: Radiografía de la lesión" }),
   ).toContainText(/hace (un momento|\d+ (min|h))/);

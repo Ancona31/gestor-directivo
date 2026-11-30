@@ -271,24 +271,24 @@ end $$;
 -- ── 3. Semáforo con TSH ────────────────────────────────────────────────────────
 do $$
 begin
-  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_hb => 12, p_tp_seg => 12, p_plaquetas => 200000);
+  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_hb => 12, p_tp_seg => 12, p_plaquetas => 200000);
   perform app.fn_completar_ingreso(pg_temp.k('urg'), p_protocolo => array['ecg', 'rx_lesion', 'rx_torax']);
   perform app.fn_cancelar_pendiente(id, 'Ya no lo necesita') from public.pendientes where estancia_id = pg_temp.k('urg') and tipo in ('vpo', 'vpa')
      and estado = 'abierto';
   assert (pg_temp.est('urg')).estado = 'listo_para_programar', pg_temp.claves('urg')::text;
-  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tsh => 4.5);
+  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_tsh => 4.5);
   assert pg_temp.claves('urg') = '{}', '4.5: normal';
-  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tsh => 4.6);
+  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_tsh => 4.6);
   assert pg_temp.claves('urg') = array['tsh_elevada'] and (pg_temp.est('urg')).estado = 'recien_ingresado';
-  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tsh => 10);
+  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_tsh => 10);
   assert pg_temp.claves('urg') = array['tsh_elevada'], '10: aún amarillo';
-  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tsh => 10.1);
+  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_tsh => 10.1);
   assert (app.semaforo_prequirurgico(pg_temp.est('urg')) ->> 'color') = 'rojo' and pg_temp.claves('urg') = array['tsh_critica'];
-  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tsh => 0.3);
+  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_tsh => 0.3);
   assert pg_temp.claves('urg') = array['tsh_baja'];
-  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tsh => 1.5, p_hb => 9.5);
+  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_tsh => 1.5, p_hb => 9.5);
   assert (app.semaforo_prequirurgico(pg_temp.est('urg')) ->> 'color') = 'amarillo' and pg_temp.claves('urg') = array['hb_baja'];
-  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_hb => 12);
+  perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_hb => 12);
   -- Condicionada cuenta como hecha
   perform app.fn_capturar_valoracion(pg_temp.k('urg'), 'vpa', 'condicionada', p_nota => 'Con monitoreo invasivo');
   assert (pg_temp.est('urg')).estado = 'listo_para_programar';
