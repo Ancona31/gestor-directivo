@@ -116,6 +116,7 @@ export async function prepararCirugia(s: ServicioCenso) {
       p_nss: nss,
       p_agregado: "4F1949ES",
       p_diagnostico_cie10: "S72.0",
+      p_diagnostico_texto: "Fractura de cuello femoral izquierdo",
       p_lado: "izquierdo",
       p_cama: "305-A",
       p_comorbilidades: ["hipertension"],
@@ -142,6 +143,7 @@ export async function prepararCirugia(s: ServicioCenso) {
         origen: "externa",
         estado: "realizada",
         diagnostico_cie10: "S72.0",
+        diagnostico_texto: "Fractura de cuello femoral izquierdo",
         procedimiento_realizado_texto: "Hemiartroplastia de cadera izquierda",
         cerrada_en: new Date(ahora - 3_600_000).toISOString(),
         cerrada_por: s.medicos[2].id,
@@ -167,6 +169,7 @@ export async function prepararRecienIngresado(s: ServicioCenso) {
       p_nss: nssFicticio(),
       p_agregado: "3F1959PE",
       p_diagnostico_cie10: "S52.5",
+      p_diagnostico_texto: "Fractura de radio distal izquierdo",
       p_lado: "izquierdo",
       p_comorbilidades: [],
       p_sin_alergias_conocidas: true,
@@ -189,7 +192,7 @@ export async function estanciaDe(nss: string, unidadId: string) {
   const { data } = await bd()
     .from("pacientes")
     .select(
-      "id, nombre_completo, estancias(id, estado, estado_motivo, via_ingreso, medico_tratante_id, suplente_cirujano_id, suplente_de_id, cama, via_ingreso_detalle, requiere_protocolo, lado, egreso_en, tratamiento_requerido, egreso_tipo, grave, grave_motivo)",
+      "id, nombre_completo, estancias(id, estado, estado_motivo, via_ingreso, medico_tratante_id, suplente_cirujano_id, suplente_de_id, cama, via_ingreso_detalle, requiere_protocolo, lado, egreso_en, tratamiento_requerido, egreso_tipo, grave, grave_motivo, diagnostico_cie10, diagnostico_texto)",
     )
     .eq("nss", nss)
     .eq("unidad_id", unidadId)
@@ -204,4 +207,24 @@ export async function pendientesDe(estanciaId: string) {
     .eq("estancia_id", estanciaId)
     .eq("estado", "abierto");
   return data ?? [];
+}
+
+/** La marca del médico (Sí/No) de cirugía mayor; null si nadie la marcó. */
+export async function cirugiaMayorMarcada(cirugiaId: string): Promise<boolean | null> {
+  const { data } = await bd()
+    .from("cirugias")
+    .select("mayor_medico")
+    .eq("id", cirugiaId)
+    .maybeSingle();
+  return (data as { mayor_medico: boolean | null } | null)?.mayor_medico ?? null;
+}
+
+/**
+ * Tras "Ingresar al censo": la pantalla final se queda hasta el toque (prueba 1 de Ángel: no se
+ * va sola) y "Ir al censo" lleva al censo con el paciente abierto.
+ */
+export async function irAlCensoTrasIngresar(page: Page) {
+  await expect(page.locator("[data-prueba=resultado-ingreso]")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("link", { name: "Ir al censo" }).click();
+  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
 }

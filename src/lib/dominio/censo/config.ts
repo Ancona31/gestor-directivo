@@ -54,6 +54,11 @@ export interface ConfigCenso {
   adjuntos_max_por_estancia: number;
   /** Megabytes vivos de adjuntos por internamiento (0077). */
   adjuntos_mb_por_estancia: number;
+  /**
+   * Unidades de destino de los traslados (envío a tercer nivel y egreso por traslado) que teclea
+   * el jefe en Jefatura › Servicio (0093). Vacía de fábrica; siempre se ofrece además "Otra".
+   */
+  unidades_destino: string[];
 }
 
 /** Modos de asignación del médico tratante (banderas.censo.tratante_modo, 0073). */
@@ -118,6 +123,7 @@ export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
   anular_ingreso_min: 15,
   adjuntos_max_por_estancia: 30,
   adjuntos_mb_por_estancia: 60,
+  unidades_destino: [],
 });
 
 function mismoTipo(fabrica: unknown, valor: unknown): boolean {
@@ -131,7 +137,11 @@ export function normalizarConfig(entrada: unknown): ConfigCenso {
   if (entrada && typeof entrada === "object" && !Array.isArray(entrada)) {
     for (const [clave, fabrica] of Object.entries(CONFIG_CENSO_FABRICA)) {
       const valor = (entrada as Record<string, unknown>)[clave];
-      if (mismoTipo(fabrica, valor)) salida[clave] = valor;
+      if (mismoTipo(fabrica, valor))
+        salida[clave] =
+          clave === "unidades_destino"
+            ? (valor as unknown[]).filter((x): x is string => typeof x === "string")
+            : valor;
     }
   }
   return salida as unknown as ConfigCenso;

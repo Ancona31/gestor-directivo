@@ -74,6 +74,12 @@ for (const [ancho, alto, etiqueta] of [
       await expect(pregunta(page)).toHaveText("¿Cuál es el diagnóstico?");
       if (completo) await foto(page, n("03-urg-dx"));
       await boton(page, /Fractura del cuello del fémur/).click();
+      await page
+        .getByRole("dialog")
+        .getByLabel("Complemento diagnóstico")
+        .fill("Fractura subcapital de cadera");
+      await boton(page, "Continuar").click();
+      if (completo) await foto(page, n("03b-urg-complemento"));
       await boton(page, /Derecho/).click();
       await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
       if (completo) await foto(page, n("04-urg-cama"));
@@ -123,6 +129,7 @@ for (const [ancho, alto, etiqueta] of [
         await foto(page, n("10-posqx-cirugia"));
         await boton(page, new RegExp(cx.nombre)).click();
         await boton(page, /En espera de cama/).click();
+        await boton(page, /Sí, cirugía mayor/).click();
         await expect(pregunta(page)).toHaveText("Hemoglobina posquirúrgica");
         for (const k of ["7", ".", "6"]) await page.keyboard.press(k);
         await boton(page, "Siguiente").click();
@@ -146,6 +153,11 @@ for (const [ancho, alto, etiqueta] of [
         await page.getByRole("dialog").getByLabel("Agregado").fill("1M1970OR");
         await boton(page, "Continuar").click();
         await boton(page, /Fractura de la diáfisis de la tibia/).click();
+        await page
+          .getByRole("dialog")
+          .getByLabel("Complemento diagnóstico")
+          .fill("Fractura de diáfisis tibial");
+        await boton(page, "Continuar").click();
         await boton(page, /Izquierdo/).click();
         await boton(page, /Medicina Interna/).click();
         await page.getByRole("dialog").getByLabel("Cama del otro servicio").fill("214-B");

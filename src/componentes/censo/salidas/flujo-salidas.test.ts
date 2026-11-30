@@ -7,6 +7,7 @@ import {
   PORTADA_ENTREGA,
   parrafosEntrega,
   dependenciasDe,
+  destinoElegido,
   egresaDeVerdad,
   egresoPrecargado,
   faltaContestar,
@@ -15,6 +16,7 @@ import {
   pasosActualizar,
   pasosAltaDemorada,
   pasosCama,
+  pasosDestino,
   pasosEgreso,
   pasosSalida,
   planEgreso,
@@ -79,7 +81,14 @@ describe("salida del operado", () => {
     const o = { salida: "en_evolucion", motivo: "A cargo de otro servicio" };
     expect(ids(pasosSalida(o, salida))).toEqual(["salida", "motivo", "s_os", "s_om", "s_ou"]);
     const t = { salida: "en_evolucion", motivo: "Espera de envío a tercer nivel" };
-    expect(ids(pasosSalida(t, salida))).toEqual(["salida", "motivo", "s_tf", "s_th", "s_tfo"]);
+    expect(ids(pasosSalida(t, salida))).toEqual([
+      "salida",
+      "motivo",
+      "s_ud",
+      "s_tf",
+      "s_th",
+      "s_tfo",
+    ]);
   });
 
   it("las dependencias son transitivas (corregir la salida vuelve a pedir todo lo de abajo)", () => {
@@ -206,6 +215,40 @@ describe("tercer nivel y apoyo", () => {
     });
     expect(ops[1]).toEqual({ tipo: "pendiente_libre", texto: "Capturar folio de tercer nivel" });
     expect(planTercerNivel({ tf: "2026-11-30", th: "08:00", tfo: "3n-1" })).toHaveLength(1);
+  });
+
+  it("unidad de destino: la lista del jefe más «Otra»; sin lista se escribe; «Sin anotar» no bloquea", () => {
+    const unidades = ["UMAE Prueba Uno", "Hospital Prueba Dos"];
+    const [ud] = pasosDestino({}, unidades);
+    expect(ud.opciones?.map((o) => o.titulo)).toEqual([...unidades, "Otra unidad"]);
+    expect(ids(pasosDestino({ ud: OTRA }, unidades))).toEqual(["ud", "ud_txt"]);
+    expect(destinoElegido({ ud: OTRA, ud_txt: " Hospital Prueba Tres " })).toBe(
+      "Hospital Prueba Tres",
+    );
+    expect(destinoElegido({ ud: DESPUES })).toBeUndefined();
+    expect(textoRespuesta(ud, { ud: DESPUES })).toBe("Sin anotar");
+    expect(pasosDestino({}, [])[0].entrada?.tipo).toBe("texto");
+    expect(
+      planTercerNivel({ ud: "UMAE Prueba Uno", tf: "2026-11-30", th: "08:00", tfo: "F-1" })[0],
+    ).toMatchObject({ tipo: "tercer_nivel", destino: "UMAE Prueba Uno" });
+  });
+
+  it("traslado: pregunta la unidad antes de cómo se va y la manda en el plan", () => {
+    const c = { ...egreso, unidadesDestino: ["UMAE Prueba Uno"] };
+    expect(ids(pasosEgreso({ tipo: "traslado" }, c, {}))).toEqual(["tipo", "ud", "medio"]);
+    expect(ids(pasosEgreso({ tipo: "alta" }, c, {}))).toEqual(["tipo", "medio"]);
+    expect(
+      planEgreso(
+        { tipo: "traslado", ud: "UMAE Prueba Uno", medio: "ambulancia", amb: "disponible" },
+        c,
+      ).destino,
+    ).toBe("UMAE Prueba Uno");
+    expect(
+      planEgreso({ tipo: "alta", ud: "X", medio: "propios_medios" }, c).destino,
+    ).toBeUndefined();
+    expect(dependenciasDe(pasosEgreso({ tipo: "traslado", ud: OTRA }, c, {})).tipo).toEqual(
+      expect.arrayContaining(["ud", "ud_txt", "medio"]),
+    );
   });
 
   it("falta contestar y el texto de las respuestas", () => {

@@ -72,7 +72,10 @@ import type {
   PacientePorNss,
 } from "@/lib/datos/censo/ingreso";
 import {
+  COMPLEMENTO_MAX,
   ETIQUETA_LADO,
+  formatoDiagnostico,
+  ladoDeTexto,
   ETIQUETA_RESULTADO_VALORACION,
   MOTIVOS_GRAVE,
   type ViaIngreso,
@@ -81,6 +84,7 @@ import { pantallaComentario } from "./ComentarioValoracion";
 import {
   VERSION_BORRADOR,
   borradoresVisibles,
+  datosDeBorrador,
   marcarConfirmado,
   type ContenidoBorrador,
 } from "./borrador-ingreso";
@@ -105,6 +109,7 @@ import {
   SIN_IR_AL_RESUMEN,
   VIAS,
   agregadoOk,
+  complementoOk,
   conProtocolo,
   datosEnBlanco,
   definicionIngreso,
@@ -113,6 +118,7 @@ import {
   estadoPrevisto,
   formatoLab,
   hbPosqxSugerida,
+  mayorPorRegla,
   identidadOk,
   labsDelIngreso,
   lineaResuelto,
@@ -502,6 +508,21 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
   };
   const cambiar = (cambio: (d: DatosEmbudoIngreso) => DatosEmbudoIngreso) =>
     enviar({ tipo: "cambiar", cambio });
+  /**
+   * Complemento escrito: si el código admite lado y el texto ya lo dice ("…derecho"), el lado
+   * queda resuelto y no se pregunta (un toque menos).
+   */
+  function terminarComplemento() {
+    if (ocupado || !complementoOk(e.d)) return;
+    const leido = e.d.dx?.admiteLado ? ladoDeTexto(e.d.complemento) : null;
+    if (leido)
+      enviar({
+        tipo: "cambiar",
+        cambio: (x) => ({ ...x, lado: leido }),
+        previos: { limpiar: [], marcar: ["lado"] },
+      });
+    listo();
+  }
 
   function empezar(via: ViaIngreso) {
     setTarjeta(false);
@@ -526,7 +547,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     enviar({
       tipo: "reiniciar",
       estado: {
-        d: c.d,
+        d: datosDeBorrador(c.d),
         flujo: c.flujo,
         dir: 0,
         kp: valorTeclado(c.d, c.flujo.actual),
@@ -1013,11 +1034,12 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
       case "dx": {
         const q = dxQ.trim();
         const lista = q.length >= 2 ? (dxRes ?? []) : datos.frecuentes;
-        const corto = q.length > 22 ? `${q.slice(0, 21)}…` : q;
+        // "Después" con una búsqueda en palabras (no un código): esas palabras empiezan el complemento.
+        const deBusqueda = q.length >= 3 && !/^[a-z]\d/i.test(q) ? q : "";
         return {
           seccion: "Diagnóstico",
           pregunta: "¿Cuál es el diagnóstico?",
-          ayuda: "Toca uno frecuente o escribe para buscar en CIE-10.",
+          ayuda: "Código CIE-10: toca uno frecuente o búscalo. En seguida escribes el complemento.",
           contenido: (
             <>
               <CampoEmbudo
@@ -1061,77 +1083,91 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               </GrupoOpcionesEmbudo>
               {q.length >= 2 && dxRes && dxRes.length === 0 ? (
                 <p className="m-1.5 text-subencabezado text-texto-secundario">
-                  Sin resultados en CIE-10. Usa el botón de abajo para guardarlo como texto libre.
+                  Sin resultados en CIE-10. Deja el código para después y escribe el diagnóstico en
+                  el siguiente paso.
                 </p>
               ) : null}
               {dxError ? (
                 <p className="m-1.5 text-subencabezado text-texto-secundario">
-                  No se pudo buscar ahora. Puedes guardarlo como texto libre.
+                  No se pudo buscar ahora. Deja el código para después.
                 </p>
               ) : null}
             </>
           ),
-          pie:
-            q.length >= 3 ? (
-              <BotonPie
-                id="f-ok"
-                onClick={() =>
-                  listo(
-                    (x) => ({
-                      ...x,
-                      dx: { cie10: null, texto: q, admiteLado: false, mayor: false },
-                      lado: null,
-                    }),
-                    ["lado"],
-                  )
-                }
-              >
-                Usar «{corto}» como texto libre
-              </BotonPie>
-            ) : undefined,
+          pie: (
+            <Despues
+              onClick={() =>
+                despues((x) => ({
+                  ...x,
+                  dx: null,
+                  lado: null,
+                  complemento: x.complemento.trim() ? x.complemento : deBusqueda,
+                }))
+              }
+            />
+          ),
+        };
+      }
+      case "complemento": {
+        const vista = formatoDiagnostico({
+          cie10: d.dx?.cie10,
+          complemento: d.complemento,
+          lado: d.lado,
+        });
+        return {
+          seccion: "Diagnóstico",
+          pregunta: "Complemento diagnóstico",
+          ayuda: d.dx
+            ? `${d.dx.cie10} · escribe el diagnóstico como lo maneja el servicio.`
+            : "Sin código por ahora: escribe el diagnóstico como lo maneja el servicio.",
+          contenido: (
+            <>
+              <CampoEmbudo
+                etiqueta="Complemento diagnóstico"
+                nombreCampo="complemento"
+                enfocar
+                valor={d.complemento}
+                maxLength={COMPLEMENTO_MAX}
+                placeholder="p. ej. Fractura de olécranon derecho"
+                autoCapitalize="sentences"
+                enterKeyHint="next"
+                alEnter={terminarComplemento}
+                alCambiar={(v) => cambiar((x) => ({ ...x, complemento: v }))}
+              />
+              {complementoOk(d) ? (
+                <p className="mx-1.5 text-subencabezado text-texto-secundario">
+                  En el censo: <span className="text-texto">{vista}</span>
+                </p>
+              ) : null}
+            </>
+          ),
+          pie: (
+            <BotonPie id="f-ok" disabled={!complementoOk(d)} onClick={terminarComplemento}>
+              Continuar
+            </BotonPie>
+          ),
         };
       }
       case "lado":
         return {
           seccion: "Diagnóstico",
           pregunta: "¿De qué lado?",
-          ayuda: d.dx?.texto,
+          ayuda: formatoDiagnostico({ cie10: d.dx?.cie10, complemento: d.complemento }),
           contenido: (
             <GrupoOpcionesEmbudo etiqueta="Lado">
-              {(["derecho", "izquierdo", "bilateral"] as const).map((l) => (
+              {(["derecho", "izquierdo", "bilateral", "no_aplica"] as const).map((l) => (
                 <OpcionEmbudo
                   key={l}
                   id={`o-lado-${l}`}
-                  letra={l === "derecho" ? "D" : l === "izquierdo" ? "I" : "B"}
+                  letra={
+                    l === "derecho" ? "D" : l === "izquierdo" ? "I" : l === "bilateral" ? "B" : "–"
+                  }
                   titulo={ETIQUETA_LADO[l]}
                   seleccionada={d.lado === l}
                   onClick={() => elegir((x) => ({ ...x, lado: l }))}
                 />
               ))}
             </GrupoOpcionesEmbudo>
-          ),
-        };
-      case "dxdet":
-        return {
-          seccion: "Diagnóstico",
-          pregunta: "Detalle del diagnóstico",
-          ayuda: "Opcional: clasificación, mecanismo, lo que ayude al pase de visita.",
-          contenido: (
-            <CampoEmbudo
-              etiqueta="Detalle"
-              nombreCampo="dxdet"
-              enfocar
-              valor={d.dxDetalle}
-              maxLength={200}
-              placeholder="p. ej. Gustilo IIIA, caída de su altura"
-              alEnter={() => listo()}
-              alCambiar={(v) => cambiar((x) => ({ ...x, dxDetalle: v }))}
-            />
-          ),
-          pie: (
-            <BotonPie id="f-ok" onClick={() => listo()}>
-              Listo
-            </BotonPie>
           ),
         };
       case "servicio":
@@ -1371,6 +1407,30 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
           ) : undefined,
         };
       }
+      case "mayor": {
+        const sugerida = mayorPorRegla(d) ? "si" : "no";
+        return {
+          seccion: "Laboratorios de control",
+          pregunta: "¿Fue cirugía mayor?",
+          ayuda: "Si fue mayor, se sugiere la Hb de control.",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Cirugía mayor">
+              {(["si", "no"] as const).map((v) => (
+                <OpcionEmbudo
+                  key={v}
+                  id={`o-mayor-${v}`}
+                  letra={v === "si" ? "Sí" : "No"}
+                  color={v === "si" ? "morado" : "gris"}
+                  titulo={v === "si" ? "Sí, cirugía mayor" : "No"}
+                  etiqueta={sugerida === v ? "Sugerido" : undefined}
+                  seleccionada={d.mayor === v}
+                  onClick={() => elegir((x) => ({ ...x, mayor: v }))}
+                />
+              ))}
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      }
       case "labesp":
         return {
           seccion: "Laboratorios de control",
@@ -1565,7 +1625,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               : null;
         const ayudaHb =
           k === "hbpq"
-            ? `${[d.cirugiaInfo?.mayor || d.dx?.mayor ? "Se sugiere por cirugía mayor" : null, d.cirugiaInfo?.sangradoMl != null && d.cirugiaInfo.sangradoMl > cfg.sangrado_sugiere_hb_ml ? `sangró ${formatoLab(d.cirugiaInfo.sangradoMl, 0)} ml` : null].filter(Boolean).join(" y ") || "Si fue cirugía mayor o sangró más de 100 ml, se sugiere"}. ${L.rango}`
+            ? `${[d.mayor === "si" || (!d.mayor && mayorPorRegla(d)) ? "Se sugiere por cirugía mayor" : null, d.cirugiaInfo?.sangradoMl != null && d.cirugiaInfo.sangradoMl > cfg.sangrado_sugiere_hb_ml ? `sangró ${formatoLab(d.cirugiaInfo.sangradoMl, 0)} ml` : null].filter(Boolean).join(" y ") || "Si fue cirugía mayor o sangró más de 100 ml, se sugiere"}. ${L.rango}`
             : k === "glucosa" && d.cronicas?.includes("diabetes")
               ? `Última glucosa (tiene diabetes). ${L.rango}`
               : L.rango;
@@ -2017,6 +2077,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
       "nss",
       "agregado",
       "dx",
+      "complemento",
       "lado",
       "cronicas",
       "alergias",
@@ -2036,6 +2097,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                 agregado: "",
                 dx: null,
                 lado: null,
+                complemento: "",
                 cronicas: null,
                 alergias: null,
                 anticoag: null,
@@ -2060,16 +2122,17 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
           nss: c.paciente.nss ?? "",
           agregado: c.paciente.agregado ?? "",
           ocr: false,
-          dx:
-            c.diagnostico.cie10 || c.diagnostico.texto
-              ? {
-                  cie10: c.diagnostico.cie10,
-                  texto: c.diagnostico.descripcion ?? c.diagnostico.texto ?? "",
-                  admiteLado: c.diagnostico.admiteLado,
-                  mayor: c.mayor,
-                }
-              : null,
-          lado: c.lado,
+          dx: c.diagnostico.cie10
+            ? {
+                cie10: c.diagnostico.cie10,
+                texto: c.diagnostico.descripcion ?? "",
+                admiteLado: c.diagnostico.admiteLado,
+                mayor: c.mayor,
+              }
+            : null,
+          // El complemento de la solicitud de cirugía, si lo tiene (si no, se pregunta).
+          complemento: c.diagnostico.texto?.trim() || limpio.complemento,
+          lado: c.lado ?? (c.diagnostico.admiteLado ? ladoDeTexto(c.diagnostico.texto) : null),
           cronicas: c.antecedentes ? c.antecedentes.comorbilidades : null,
           alergias:
             c.paciente.alergias.length || c.paciente.sinAlergiasConocidas
@@ -2098,8 +2161,9 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
       agregadoOk(c.paciente.agregado)
     )
       pre.push("foto", "revisar", "nombre", "nss", "agregado");
-    if (c.diagnostico.cie10 || c.diagnostico.texto) pre.push("dx");
-    if (c.lado || !c.diagnostico.admiteLado) pre.push("lado");
+    if (c.diagnostico.cie10) pre.push("dx");
+    if (complementoOk({ complemento: c.diagnostico.texto ?? "" })) pre.push("complemento");
+    if (c.lado || !c.diagnostico.admiteLado || ladoDeTexto(c.diagnostico.texto)) pre.push("lado");
     if (c.antecedentes) pre.push("cronicas", "anticoag");
     if (c.paciente.alergias.length || c.paciente.sinAlergiasConocidas) pre.push("alergias");
     return pre;
@@ -2240,6 +2304,13 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               />
             </GrupoResumen>
             <GrupoResumen titulo="Laboratorios de control">
+              <FilaResumen
+                id="s-mayor"
+                clave="Cirugía mayor"
+                valor={d.mayor === "si" ? "Sí" : d.mayor === "no" ? "No" : "—"}
+                etiqueta={pendiente(!d.mayor)}
+                onClick={editar("mayor")}
+              />
               {hbPosqxSugerida(d, cfg) ? (
                 <FilaResumen
                   id="s-hbpq"
@@ -2295,12 +2366,23 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
             id="s-dx"
             clave="Diagnóstico"
             valor={
-              d.dx
-                ? `${d.dx.texto}${d.lado ? (d.lado === "bilateral" ? " bilateral" : ` ${d.lado}`) : ""}`
+              complementoOk(d)
+                ? formatoDiagnostico({
+                    cie10: d.dx?.cie10,
+                    complemento: d.complemento,
+                    lado: d.lado,
+                  })
                 : "—"
             }
-            detalle={d.dx ? (d.dx.cie10 ?? "Texto libre") : undefined}
-            etiqueta={etiquetaObligatorio(d.dx !== null)}
+            etiqueta={etiquetaObligatorio(complementoOk(d))}
+            onClick={editar("complemento")}
+          />
+          <FilaResumen
+            id="s-cie"
+            clave="Código CIE-10"
+            valor={d.dx?.cie10 ?? "Después"}
+            tono={d.dx ? undefined : "apagado"}
+            etiqueta={pendiente(!d.dx)}
             onClick={editar("dx")}
           />
           {d.dx?.admiteLado ? (
@@ -2312,13 +2394,6 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               onClick={editar("lado")}
             />
           ) : null}
-          <FilaResumen
-            id="s-dxdet"
-            clave="Detalle"
-            valor={d.dxDetalle || "Agregar (opcional)"}
-            tono={d.dxDetalle ? undefined : "apagado"}
-            onClick={editar("dxdet")}
-          />
           {d.via === "otro_servicio" ? (
             <>
               <FilaResumen

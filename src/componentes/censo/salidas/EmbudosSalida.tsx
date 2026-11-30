@@ -46,10 +46,12 @@ import {
   type RespuestaSalida,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
+import { FotoFormato } from "./FotoFormato";
 import { Hecho, type PropsHecho } from "./Hecho";
 import {
   OTRA,
   camaElegida,
+  destinoElegido,
   egresaDeVerdad,
   egresoPrecargado,
   pasosActualizar,
@@ -299,12 +301,15 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
             ) : null
           }
           abajoDelResumen={(a) => (
-            <p className="mx-1.5 mt-4 text-pie text-texto-secundario">
-              {a.tipo === "defuncion"
-                ? "Sale del censo y cuenta como egreso por defunción."
-                : "Sale del censo y cuenta como egreso."}{" "}
-              Se puede regresar hasta el corte de las 07:00; después, solo el jefe.
-            </p>
+            <>
+              {a.tipo === "alta_voluntaria" ? <FotoFormato estanciaId={p.estanciaId} /> : null}
+              <p className="mx-1.5 mt-4 text-pie text-texto-secundario">
+                {a.tipo === "defuncion"
+                  ? "Sale del censo y cuenta como egreso por defunción."
+                  : "Sale del censo y cuenta como egreso."}{" "}
+                Se puede regresar hasta el corte de las 07:00; después, solo el jefe.
+              </p>
+            </>
           )}
           alGuardar={async (a) => {
             const plan = planEgreso(a, contexto);
@@ -337,7 +342,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                   titulo: defuncion
                     ? "Defunción registrada"
                     : `Egresado · ${textoConfirmarEgreso(a).replace("Egresar · ", "")}`,
-                  detalle: p.nombre,
+                  detalle: plan.destino ? `${p.nombre} · a ${plan.destino}` : p.nombre,
                   icono: defuncion ? "documento" : "puerta",
                   color: defuncion ? "gris" : "verde",
                   deshacer: {
@@ -558,10 +563,20 @@ export function EmbudoCama({ p, libres }: { p: PacienteSalida; libres: string[] 
 }
 
 // ── Envío a tercer nivel ───────────────────────────────────────────────────────
-export function EmbudoTercerNivel({ p }: { p: PacienteSalida }) {
+export function EmbudoTercerNivel({
+  p,
+  unidades,
+}: {
+  p: PacienteSalida;
+  /** Lista de unidades de destino que teclea el jefe (más "Otra"). */
+  unidades: readonly string[];
+}) {
   const borrador = useBorradorSalida(p, "tercer-nivel", "Envío a tercer nivel");
   const ahora = useMemo(() => new Date(), []);
-  const pasos = useCallback((a: Respuestas) => pasosTercerNivel(a, ahora), [ahora]);
+  const pasos = useCallback(
+    (a: Respuestas) => pasosTercerNivel(a, ahora, "", undefined, unidades),
+    [ahora, unidades],
+  );
   return (
     <ConHecho
       estanciaId={p.estanciaId}
@@ -594,7 +609,17 @@ export function EmbudoTercerNivel({ p }: { p: PacienteSalida }) {
             if (r.ok)
               listo({
                 titulo: "Envío a tercer nivel",
-                detalle: `${p.nombre} · ${pasosTercerNivel(a, ahora)[0].formato?.(a.tf ?? "", a) ?? ""} ${valor(a, "th") ?? ""}`,
+                detalle: [
+                  p.nombre,
+                  destinoElegido(a),
+                  `${
+                    pasosTercerNivel(a, ahora)
+                      .find((x) => x.id === "tf")
+                      ?.formato?.(a.tf ?? "", a) ?? ""
+                  } ${valor(a, "th") ?? ""}`.trim(),
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
                 icono: "ambulancia",
                 color: "naranja",
                 deshacer: {

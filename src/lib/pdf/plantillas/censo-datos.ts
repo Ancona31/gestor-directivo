@@ -99,6 +99,7 @@ export interface PacienteCenso {
   /** Días naturales de estancia a la fecha de la bitácora (ya calculados). */
   diasEstancia: number;
   diagnostico: {
+    /** Complemento diagnóstico; se imprime "CÓDIGO - Complemento" (formatoDiagnostico). */
     texto: string;
     cie10: string | null;
     /** Comorbilidades en texto breve ("DM2", "HAS"…). */

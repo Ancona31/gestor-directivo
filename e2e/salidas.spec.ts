@@ -3,8 +3,11 @@ import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
 import {
   actualizaciones,
+  documentosDe,
+  entregasDe,
   estancia,
   estudioFicticio,
+  fijarUnidadesDestino,
   pacienteEn,
   pendientesAbiertos,
 } from "./apoyo/salidas";
@@ -14,8 +17,9 @@ import {
  * con la fricción medida desde la ficha ("Fila" = abrir al paciente en el censo = 1 toque):
  *   salida por alta 4 · egreso de un listo para alta 4 · sin ambulancia → alta demorada 4 ·
  *   defunción 5 · alta demorada 4 (la ficha no tiene el atajo directo) · actualizar hoy 3 ·
- *   cambio de cama 4 · tercer nivel 7 (1 escrito) · otro servicio 7 · entrega: una pantalla
- *   por paciente más una portada por sección.
+ *   cambio de cama 4 · tercer nivel 8 (1 escrito; la unidad de destino es de un toque) · otro
+ *   servicio 7 · traslado 7 (desde un listo para alta) · entrega: una pantalla por paciente más una portada por sección y el
+ *   toque en quien recibe (cierra y queda registrada).
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.use({ viewport: { width: 390, height: 844 } });
@@ -74,6 +78,11 @@ test("salida del operado por alta: 4 toques; luego egresar y Deshacer", async ({
   await m.toca(opcion(page, "Guardar · Alta"));
   await expect(resultado(page)).toHaveText("Listo para alta");
   expect(m.toques, "salida por alta").toBeLessThanOrEqual(4);
+  // La pantalla "Hecho" tiene opciones: no regresa sola (antes se iba a los 6 s).
+  const hecho = page.url();
+  await page.waitForTimeout(7_000);
+  await expect(page).toHaveURL(hecho);
+  await expect(resultado(page)).toHaveText("Listo para alta");
   expect((await estancia(estanciaId))?.estado).toBe("listo_para_alta");
 
   // Egresar ahora: el tipo viene precargado (Alta) y solo pregunta cómo se va.
@@ -133,6 +142,7 @@ test("ambulancia sugerida por diagnóstico; sin ambulancia pasa a alta demorada 
   const { estanciaId } = await pacienteEn(s, {
     nombre: `Paciente Prueba Cadera ${s.sufijo}`,
     cie10: "S72.0",
+    complemento: "Fractura de cuello femoral izquierdo",
     cama: "204",
     estado: "listo_para_alta",
   });
@@ -282,10 +292,11 @@ test("cambio de cama del catálogo: 4 toques y Deshacer", async ({ page }) => {
   expect((await estancia(estanciaId))?.cama).toBe("209");
 });
 
-test("envío a tercer nivel: 7 toques y 1 escrito; queda en evolución con su folio", async ({
+test("envío a tercer nivel: 8 toques y 1 escrito; unidad de la lista del jefe; queda en evolución con su folio", async ({
   page,
 }) => {
   const s = await preparar();
+  fijarUnidadesDestino(s.servicioId, ["UMAE de Prueba Uno", "Hospital de Prueba Dos"]);
   const { estanciaId } = await pacienteEn(s, {
     nombre: `Paciente Prueba Tercer ${s.sufijo}`,
     cama: "211",
@@ -295,6 +306,9 @@ test("envío a tercer nivel: 7 toques y 1 escrito; queda en evolución con su fo
   await m.fila(estanciaId);
   await m.toca(masDeLaFicha(page));
   await m.toca(page.getByRole("link", { name: /^Envío a tercer nivel/ }).first());
+  await expect(pregunta(page)).toHaveText("¿Qué unidad lo recibe?");
+  await expect(opcion(page, "Otra unidad")).toBeVisible();
+  await m.toca(opcion(page, "UMAE de Prueba Uno"));
   await expect(pregunta(page)).toHaveText("¿Qué día lo reciben?");
   await m.toca(opcion(page, /^Mañana/));
   await m.toca(actual(page).getByRole("button", { name: "08:00" }));
@@ -302,11 +316,12 @@ test("envío a tercer nivel: 7 toques y 1 escrito; queda en evolución con su fo
   await m.toca(opcion(page, "Continuar"));
   await m.toca(opcion(page, "Registrar envío"));
   await expect(resultado(page)).toHaveText("Envío a tercer nivel");
-  expect(m.toques).toBeLessThanOrEqual(7);
+  expect(m.toques).toBeLessThanOrEqual(8);
   expect(m.escritos.size).toBeLessThanOrEqual(1);
   const e = await estancia(estanciaId);
   expect(e?.envio_tercer_nivel).toBe(true);
   expect(e?.envio_tercer_nivel_folio).toBe("3N-2026-0512");
+  expect(e?.envio_tercer_nivel_destino).toBe("UMAE de Prueba Uno");
   expect(e?.estado).toBe("en_evolucion");
 });
 
@@ -351,7 +366,7 @@ test("marcar grave con motivo de un toque y Deshacer", async ({ page }) => {
   expect((await estancia(estanciaId))?.grave).toBe(false);
 });
 
-test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ regresa y Cerrar entrega", async ({
+test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ regresa y quien recibe cierra", async ({
   page,
 }) => {
   const s = await preparar();
@@ -384,17 +399,27 @@ test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ re
   await expect(pregunta(page)).toHaveText(primero ?? "");
   // Hasta el resumen: 5 portadas + pacientes de cada sección.
   for (let i = 0; i < 40; i++) {
-    if ((await pregunta(page).textContent()) === "Entrega completa") break;
+    if ((await pregunta(page).textContent()) === "¿Quién recibe la guardia?") break;
     await siguiente();
   }
-  await expect(pregunta(page)).toHaveText("Entrega completa");
+  await expect(pregunta(page)).toHaveText("¿Quién recibe la guardia?");
   await expect(actual(page).locator("#s-ingresos")).toContainText("3 pacientes");
   await expect(actual(page).locator("#s-altas")).toContainText("1 paciente");
-  await opcion(page, "Cerrar entrega").click();
+  // La lista del personal, sin quien entrega; el toque en quien recibe cierra y registra.
+  await expect(opcion(page, s.residente)).toHaveCount(0);
+  const recibe = s.medicos[0];
+  await opcion(page, new RegExp(recibe.nombre)).click();
   await expect(resultado(page)).toHaveText("Entrega cerrada");
-  // 1 (Entregar) + 6 portadas + 4 pacientes (3 ingresos y 1 que amaneció en alta) + Cerrar
+  await expect(page.getByText(`la recibe ${recibe.nombre}`).first()).toBeVisible();
+  // 1 (Entregar) + 6 portadas + 4 pacientes (3 ingresos y 1 que amaneció en alta) + quien recibe
   // (+1 por el "Siguiente" repetido tras "‹").
   expect(toques + 1).toBeLessThanOrEqual(1 + 6 + 4 + 1 + 1);
+  await expect.poll(async () => (await entregasDe(s.servicioId)).length).toBe(1);
+  const [registro] = await entregasDe(s.servicioId);
+  expect(registro.recibe_id).toBe(recibe.id);
+  expect(registro.entrega_por).toBeTruthy();
+  expect(registro.pacientes).toBe(4);
+  expect((registro.secciones as Record<string, number>).ingresos).toBe(3);
 });
 
 test("entrega: la tarjeta muestra «Ver imagen»; abre el estudio sin salir ni avanzar", async ({
@@ -467,4 +492,130 @@ test("anular ingreso desde la ficha durante el plazo, con el tiempo en palabras"
     .poll(async () => (await estancia(estanciaId))?.egreso_tipo)
     .toBe("registro_invalido");
   expect(nss).toBeTruthy();
+});
+
+test("anular ingreso: quien no hizo el ingreso no ve el botón", async ({ page }) => {
+  const s = await preparar();
+  // Lo ingresa otra persona del servicio (un médico de base), dentro del plazo.
+  const { estanciaId } = await pacienteEn(s, {
+    nombre: `Paciente Prueba Ajeno ${s.sufijo}`,
+    cama: "251",
+    quien: s.medicos[0].nombre,
+  });
+  await entrar(page, s);
+  await page.goto(`/censo?paciente=${estanciaId}`);
+  await expect(page.getByText(`Paciente Prueba Ajeno ${s.sufijo}`).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Anular ingreso/ })).toHaveCount(0);
+});
+
+test("traslado: unidad de la lista del jefe («Otra» escrita también); queda en el egreso", async ({
+  page,
+}) => {
+  const s = await preparar();
+  fijarUnidadesDestino(s.servicioId, ["UMAE de Prueba Uno"]);
+  const a = await pacienteEn(s, {
+    nombre: `Paciente Prueba Traslado ${s.sufijo}`,
+    cama: "260",
+    estado: "listo_para_alta",
+  });
+  const b = await pacienteEn(s, {
+    nombre: `Paciente Prueba Traslado Otra ${s.sufijo}`,
+    cama: "261",
+    estado: "listo_para_alta",
+  });
+  await entrar(page, s);
+  const m = new Medidor(page);
+  await m.fila(a.estanciaId);
+  await m.toca(page.getByRole("link", { name: /^Egresar/ }).first());
+  await m.toca(actual(page).getByRole("button", { name: "No es alta: cambiar tipo de egreso" }));
+  await m.toca(opcion(page, /^Traslado a otra unidad/));
+  await expect(pregunta(page)).toHaveText("¿A qué unidad va?");
+  await m.toca(opcion(page, "UMAE de Prueba Uno"));
+  await m.toca(opcion(page, /^Por sus medios/));
+  await expect(actual(page).locator("#s-ud")).toContainText("UMAE de Prueba Uno");
+  await m.toca(opcion(page, "Egresar · Traslado"));
+  await expect(resultado(page)).toHaveText("Egresado · Traslado");
+  // Como la defunción (5) más la unidad y cómo se va.
+  expect(m.toques).toBeLessThanOrEqual(7);
+  const e = await estancia(a.estanciaId);
+  expect(e?.egreso_tipo).toBe("traslado");
+  expect(e?.egreso_destino).toBe("UMAE de Prueba Uno");
+
+  // "Otra unidad": se escribe.
+  await page.goto(`/censo/${b.estanciaId}/egreso`);
+  await actual(page).getByRole("button", { name: "No es alta: cambiar tipo de egreso" }).click();
+  await opcion(page, /^Traslado a otra unidad/).click();
+  await expect(pregunta(page)).toHaveText("¿A qué unidad va?");
+  await opcion(page, "Otra unidad").click();
+  await expect(pregunta(page)).toHaveText("¿Qué unidad?");
+  await embudo(page)
+    .getByLabel("Unidad de destino", { exact: true })
+    .fill("Hospital de Prueba Tres");
+  await opcion(page, "Continuar").click();
+  await expect(pregunta(page)).toHaveText("¿Cómo se va?");
+  await opcion(page, /^Por sus medios/).click();
+  await expect(pregunta(page)).toHaveText("Revisa y confirma");
+  await opcion(page, "Egresar · Traslado").click();
+  await expect(resultado(page)).toHaveText("Egresado · Traslado");
+  expect((await estancia(b.estanciaId))?.egreso_destino).toBe("Hospital de Prueba Tres");
+});
+
+test("alta voluntaria: foto del formato firmado opcional en el resumen; no bloquea", async ({
+  page,
+}) => {
+  const s = await preparar();
+  const a = await pacienteEn(s, {
+    nombre: `Paciente Prueba Voluntaria ${s.sufijo}`,
+    cama: "262",
+    estado: "listo_para_alta",
+  });
+  const b = await pacienteEn(s, {
+    nombre: `Paciente Prueba Voluntaria Sin ${s.sufijo}`,
+    cama: "263",
+    estado: "listo_para_alta",
+  });
+  await entrar(page, s);
+  // Con foto: una foto generada en el navegador (un cuadro gris, nada de nadie).
+  await page.goto(`/censo/${a.estanciaId}/egreso`);
+  await actual(page).getByRole("button", { name: "No es alta: cambiar tipo de egreso" }).click();
+  await opcion(page, /^Alta voluntaria/).click();
+  await expect(pregunta(page)).toHaveText("¿Cómo se va?");
+  await opcion(page, /^Por sus medios/).click();
+  await expect(pregunta(page)).toHaveText("Revisa y confirma");
+  await expect(pregunta(page)).toHaveText("Revisa y confirma");
+  await expect(actual(page).getByText("Opcional; no detiene el egreso.")).toBeVisible();
+  const base64 = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 600;
+    c.height = 800;
+    const x = c.getContext("2d")!;
+    x.fillStyle = "#eee";
+    x.fillRect(0, 0, 600, 800);
+    x.fillStyle = "#999";
+    x.fillRect(60, 80, 480, 20);
+    return c.toDataURL("image/jpeg", 0.8).split(",")[1];
+  });
+  await page.locator("input[data-entrada=formato-alta-voluntaria]").setInputFiles({
+    name: "formato.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from(base64, "base64"),
+  });
+  await expect(actual(page).getByText("Formato firmado guardado")).toBeVisible({ timeout: 20_000 });
+  await opcion(page, "Egresar · Alta voluntaria").click();
+  await expect(resultado(page)).toHaveText("Egresado · Alta voluntaria");
+  expect((await estancia(a.estanciaId))?.egreso_tipo).toBe("alta_voluntaria");
+  expect(await documentosDe(a.estanciaId)).toEqual([
+    { titulo: "Formato de alta voluntaria firmado", paginas: 1 },
+  ]);
+
+  // Sin foto: egresa igual.
+  await page.goto(`/censo/${b.estanciaId}/egreso`);
+  await actual(page).getByRole("button", { name: "No es alta: cambiar tipo de egreso" }).click();
+  await opcion(page, /^Alta voluntaria/).click();
+  await expect(pregunta(page)).toHaveText("¿Cómo se va?");
+  await opcion(page, /^Por sus medios/).click();
+  await expect(pregunta(page)).toHaveText("Revisa y confirma");
+  await opcion(page, "Egresar · Alta voluntaria").click();
+  await expect(resultado(page)).toHaveText("Egresado · Alta voluntaria");
+  expect(await documentosDe(b.estanciaId)).toEqual([]);
 });

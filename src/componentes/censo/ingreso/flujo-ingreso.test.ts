@@ -29,6 +29,7 @@ const base = (
   agregado: "2F1990OR",
   dx: { cie10: "S72.0", texto: "Fractura del cuello del fémur", admiteLado: true, mayor: true },
   lado: "derecho" as const,
+  complemento: "Fractura de cuello femoral derecho",
   ...extra,
 });
 
@@ -65,6 +66,73 @@ describe("pasos del ingreso", () => {
     expect(
       pasosIngreso({ ...posqx, cirugiaInfo: { ...posqx.cirugiaInfo!, sangradoMl: 150 } }),
     ).toContain("hbpq");
+  });
+  it("cirugía mayor: el médico la marca (Sí/No) y su marca decide la Hb de control", () => {
+    const posqx = base("posquirurgico", {
+      cirugia: "c1",
+      cirugiaInfo: { procedimiento: null, fin: null, sangradoMl: 50, mayor: false },
+      dx: { cie10: "S52.5", texto: "Radio", admiteLado: true, mayor: false },
+    });
+    expect(pasosIngreso(posqx)).toContain("mayor");
+    expect(pasosIngreso(base("urgencias"))).not.toContain("mayor");
+    expect(pasosIngreso(posqx)).not.toContain("hbpq");
+    expect(pasosIngreso({ ...posqx, mayor: "si" })).toContain("hbpq");
+    // Por regla sería mayor (fémur), pero el médico dice que no.
+    const femur = { ...posqx, dx: { ...posqx.dx!, mayor: true } };
+    expect(pasosIngreso(femur)).toContain("hbpq");
+    expect(pasosIngreso({ ...femur, mayor: "no" })).not.toContain("hbpq");
+    // El sangrado > 100 ml sigue sugiriéndola aunque no haya sido mayor.
+    expect(
+      pasosIngreso({
+        ...femur,
+        mayor: "no",
+        cirugiaInfo: { ...posqx.cirugiaInfo!, sangradoMl: 150 },
+      }),
+    ).toContain("hbpq");
+    // Urgencia sin registro: se ofrece salvo que el médico diga que no fue mayor.
+    expect(pasosIngreso(base("posquirurgico", { cirugia: "urgencia" }))).toContain("hbpq");
+    expect(pasosIngreso(base("posquirurgico", { cirugia: "urgencia", mayor: "no" }))).not.toContain(
+      "hbpq",
+    );
+    // La marca se guarda en la cirugía registrada, antes que la salida.
+    const plan = planDeIngreso({ ...posqx, mayor: "si", salida: "alta", labEsp: [] });
+    expect(plan.despues[0]).toEqual({ tipo: "cirugia_mayor", cirugiaId: "c1", mayor: true });
+    expect(
+      planDeIngreso({ ...base("posquirurgico", { cirugia: "urgencia" }), mayor: "si" }).despues,
+    ).not.toContainEqual(expect.objectContaining({ tipo: "cirugia_mayor" }));
+  });
+  it("lateralidad «No aplica» viaja como tal", () => {
+    expect(planDeIngreso(base("urgencias", { lado: "no_aplica" })).ingreso.lado).toBe("no_aplica");
+  });
+});
+
+describe("diagnóstico: código CIE-10 más complemento", () => {
+  it("después del código se escribe el complemento; el lado sigue si el código lo admite", () => {
+    const p = pasosIngreso(base("urgencias"));
+    expect(p.slice(p.indexOf("dx"), p.indexOf("dx") + 3)).toEqual(["dx", "complemento", "lado"]);
+    expect(pasosIngreso(base("urgencias", { dx: null, lado: null }))).not.toContain("lado");
+  });
+  it("el complemento es obligatorio; el código puede quedar para después", () => {
+    expect(obligatoriosOk(base("urgencias", { complemento: "  " }))).toBe(false);
+    expect(obligatoriosOk(base("urgencias", { complemento: "Fx" }))).toBe(false);
+    const sinCodigo = base("urgencias", { dx: null, lado: null });
+    expect(obligatoriosOk(sinCodigo)).toBe(true);
+    expect(pendientesPrevistos(sinCodigo).map((x) => x.texto)).toContain("Anotar código CIE-10");
+    expect(pendientesPrevistos(base("urgencias")).map((x) => x.texto)).not.toContain(
+      "Anotar código CIE-10",
+    );
+  });
+  it("viaja: código en diagnostico_cie10, complemento en diagnostico_texto; sin código, su pendiente", () => {
+    const plan = planDeIngreso(
+      base("urgencias", { complemento: "  Fractura de   olécranon derecho " }),
+    );
+    expect(plan.ingreso.diagnosticoCie10).toBe("S72.0");
+    expect(plan.ingreso.diagnosticoTexto).toBe("Fractura de olécranon derecho");
+    expect(plan.despues).not.toContainEqual({ tipo: "pendientes_diagnostico" });
+    const sin = planDeIngreso(base("urgencias", { dx: null, lado: null }));
+    expect(sin.ingreso.diagnosticoCie10).toBeUndefined();
+    expect(sin.ingreso.diagnosticoTexto).toBe("Fractura de cuello femoral derecho");
+    expect(sin.despues).toContainEqual({ tipo: "pendientes_diagnostico" });
   });
 });
 

@@ -5,22 +5,29 @@ import {
   type CargaPorMedico,
   type EstanciaInvalidada,
 } from "@/lib/datos/censo";
+import { normalizarConfig } from "@/lib/dominio/censo";
 import { jefeDeLaPeticion } from "../datos";
 
 /**
  * Lo del censo que configura el jefe en Servicio: catálogo de camas, cómo se asigna el médico
- * tratante con la carga de cada médico, y los ingresos retirados o anulados. Con su sesión.
+ * tratante con la carga de cada médico, las unidades de destino de los traslados y los ingresos
+ * retirados o anulados. Con su sesión.
  */
 export async function leerCensoServicio(): Promise<{
   camas: Cama[];
   carga: CargaPorMedico | null;
   invalidadas: EstanciaInvalidada[];
+  unidades: string[];
 }> {
-  const { cliente } = await jefeDeLaPeticion();
-  const [camas, carga, invalidadas] = await Promise.all([
+  const { cliente, jefe } = await jefeDeLaPeticion();
+  const [camas, carga, invalidadas, config] = await Promise.all([
     leerCamas(cliente),
     leerCargaPorMedico(cliente).catch(() => null),
     leerEstanciasInvalidadas(cliente),
+    cliente
+      .schema("app")
+      .rpc("config_censo", { servicio: jefe.servicioId })
+      .then((r) => r.data),
   ]);
-  return { camas, carga, invalidadas };
+  return { camas, carga, invalidadas, unidades: normalizarConfig(config).unidades_destino };
 }

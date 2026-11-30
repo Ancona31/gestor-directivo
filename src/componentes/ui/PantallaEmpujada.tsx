@@ -13,7 +13,8 @@ import {
 import { createPortal } from "react-dom";
 import { clases } from "./clases";
 import { Icono } from "./Icono";
-import { elastico, prefiereMenosMovimiento, proyectar, Resorte, RESORTES } from "./resorte";
+import { elastico, prefiereMenosMovimiento, proyectar, RESORTES } from "./resorte";
+import { ResorteCompositor } from "./resorte-compositor";
 
 /**
  * La escena de la pantalla actual. Con Cache Components, Next conserva ocultas (Activity,
@@ -71,7 +72,7 @@ export function PantallaEmpujada({
   const fondoBarra = useRef<HTMLDivElement>(null);
   const volver = useRef<HTMLButtonElement>(null);
   const origenFoco = useRef<HTMLElement | null>(null);
-  const resorte = useRef<Resorte | null>(null);
+  const resorte = useRef<ResorteCompositor | null>(null);
   const [montada, setMontada] = useState(abierto);
   const enCliente = useSyncExternalStore(
     sinSuscripcion,
@@ -86,29 +87,59 @@ export function PantallaEmpujada({
   const activaAqui = () =>
     !window.matchMedia(ocultaDesde === "lg" ? "(min-width: 1024px)" : "(min-width: 768px)").matches;
 
+  /**
+   * El empuje corre en el COMPOSITOR (resorte-compositor.ts): ficha, velo y escena se mueven solo
+   * con transform y opacidad aunque el hilo principal esté pintando la ficha (prueba 1 de Ángel:
+   * se sentía entrecortado). Seguir al dedo es `fijar()` (sin animar). Mientras se mueve, la ficha
+   * y la escena llevan data-moviendo (su vidrio deja el desenfoque solo durante el movimiento).
+   */
   const obtener = () =>
-    (resorte.current ??= new Resorte(0, RESORTES.empuje, (p, r) => {
-      const c = capa.current;
-      const a = atenuado.current;
-      if (!c || !a) return;
-      const pc = Math.min(1, Math.max(0, p));
-      const oculto = p < 0.002 && r.destino === 0;
-      c.style.visibility = oculto ? "hidden" : "visible";
-      a.style.visibility = oculto ? "hidden" : "visible";
-      a.style.opacity = String(0.12 * pc);
-      const escena = activaAqui() ? escenaVisible() : null;
-      if (prefiereMenosMovimiento()) {
-        c.style.transform = "";
-        c.style.opacity = String(pc);
-        return;
-      }
-      const W = ancho();
-      c.style.transform = `translate3d(${((1 - p) * W).toFixed(2)}px, 0, 0)`;
-      c.style.opacity = "";
-      if (escena)
-        escena.style.transform =
-          pc > 0.001 ? `translate3d(${(-p * W * 0.28).toFixed(2)}px, 0, 0)` : "";
-    }));
+    (resorte.current ??= new ResorteCompositor(
+      0,
+      RESORTES.empuje,
+      () => {
+        const c = capa.current;
+        const a = atenuado.current;
+        if (!c || !a) return [];
+        const reducido = prefiereMenosMovimiento();
+        const W = ancho();
+        const escena = activaAqui() ? escenaVisible() : null;
+        const pc = (p: number) => Math.min(1, Math.max(0, p));
+        return [
+          {
+            el: c,
+            estilo: (p: number) =>
+              reducido
+                ? { transform: "none", opacity: String(pc(p)) }
+                : { transform: `translate3d(${((1 - p) * W).toFixed(2)}px, 0, 0)`, opacity: "1" },
+          },
+          { el: a, estilo: (p: number) => ({ opacity: String(0.12 * pc(p)) }) },
+          ...(escena && !reducido
+            ? [
+                {
+                  el: escena,
+                  estilo: (p: number) => ({
+                    transform:
+                      pc(p) > 0.001 ? `translate3d(${(-p * W * 0.28).toFixed(2)}px, 0, 0)` : "none",
+                  }),
+                },
+              ]
+            : []),
+        ];
+      },
+      (p, moviendo) => {
+        const c = capa.current;
+        const a = atenuado.current;
+        if (!c || !a) return;
+        const oculto = p < 0.002 && resorte.current?.destino === 0;
+        c.style.visibility = oculto ? "hidden" : "visible";
+        a.style.visibility = oculto ? "hidden" : "visible";
+        c.toggleAttribute("data-moviendo", moviendo);
+        const escena = activaAqui() ? escenaVisible() : null;
+        escena?.toggleAttribute("data-moviendo", moviendo);
+        if (escena && p < 0.002) escena.style.transform = "";
+      },
+    ));
 
   useLayoutEffect(() => {
     if (!montada || !enCliente) return;
@@ -219,7 +250,8 @@ export function PantallaEmpujada({
     const r = obtener();
     const proyectado = (1 - r.x) * W + proyectar(vx, 0.995);
     if (proyectado > W * 0.5 || vx > 700) {
-      r.v = -vx / W;
+      // La inercia del dedo pasa al resorte de salida (sin costura entre gesto y animación).
+      r.impulsar(-vx / W);
       alVolver();
     } else r.ir(1, { ...RESORTES.empuje, velocidad: -vx / W });
   }

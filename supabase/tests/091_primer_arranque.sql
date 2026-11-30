@@ -64,6 +64,11 @@ begin
   assert s.nombre = 'Traumatología y Ortopedia' and s.clave = 'traumatologia-y-ortopedia' and s.activo;
   assert (select umbrales = app.umbrales_de_fabrica() from public.configuracion_servicio where servicio_id = s.id),
     'parámetros de fábrica';
+  -- 0096: los catálogos de fábrica que la semilla local sí sembraba (prueba 1 de Ángel).
+  assert (select count(*) from public.cat_procedimientos c where c.servicio_id = s.id) > 30, 'procedimientos';
+  assert (select count(*) from public.cat_servicios_interconsulta c where c.servicio_id = s.id) = 10, 'interconsultas';
+  assert exists (select from public.metas_tiempo m where m.servicio_id = s.id and m.nombre = 'Fractura de cadera'),
+    'meta de fractura de cadera';
   assert p.tipo = 'jefe' and p.activo and p.requiere_segundo_factor
      and p.auth_user_id = '00000000-0000-0000-0000-0000000084f1', 'jefe titular con segundo factor';
   assert app.hay_cuenta_ligada();

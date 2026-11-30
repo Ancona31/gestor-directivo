@@ -5,12 +5,13 @@ import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estad
 import { espacioIngreso } from "@/componentes/censo/ingreso/borrador-ingreso";
 import { leerCensoDelDia, type PacienteDelCenso } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
+import { formatoDiagnostico } from "@/lib/dominio/censo";
 
 export const metadata: Metadata = { title: "Ingresado · Censo · Gestor Directivo" };
 
 /**
- * Aterrizaje tras ingresar o guardar el protocolo: si /censo ya existe, se va ahí (con
- * ?paciente=<estancia> para resaltarlo); si no, muestra el resultado aquí.
+ * Aterrizaje tras ingresar: muestra el resultado con sus opciones y espera el toque (no se va
+ * sola). Tras guardar el protocolo va directo a /censo?paciente=<estancia>.
  */
 export default function PaginaListo({ searchParams }: PageProps<"/censo/ingresar/listo">) {
   return (
@@ -62,7 +63,7 @@ async function Contenido({
               anticoagulante: paciente.anticoagulante
                 ? (paciente.anticoagulante_detalle ?? "Anticoagulante")
                 : null,
-              diagnostico: paciente.diagnostico.descripcion ?? paciente.diagnostico.texto ?? "",
+              diagnostico: formatoDiagnostico(paciente.diagnostico, ""),
               anulableHasta: paciente.anulableHasta,
               tratanteTemporal: paciente.tratanteTemporal,
             }

@@ -11,7 +11,7 @@ import type { ColorSistema, NombreIcono } from "@/componentes/ui";
 import {
   ETIQUETA_DECISION,
   ETIQUETA_EGRESO,
-  ETIQUETA_LADO,
+  formatoDiagnostico,
   ETIQUETA_MEDIO_EGRESO,
   ETIQUETA_VALOR_ACTUALIZACION,
   ETIQUETA_VIA,
@@ -64,6 +64,8 @@ export interface PasoSalida {
   };
   /** Botón "Después": vale DESPUES y queda como pendiente. */
   despues?: string;
+  /** Texto del resumen con DESPUES cuando NO deja pendiente (p. ej. "Sin anotar"). */
+  textoDespues?: string;
   /** Etiqueta del renglón en el resumen. */
   resumen: string;
   formato?: (v: string, a: Respuestas) => string;
@@ -84,7 +86,7 @@ export function valor(a: Respuestas, k: string): string | undefined {
 export function textoRespuesta(p: PasoSalida, a: Respuestas): string {
   const v = a[p.id];
   if (v === undefined) return "—";
-  if (v === DESPUES) return "Después · queda pendiente";
+  if (v === DESPUES) return p.textoDespues ?? "Después · queda pendiente";
   if (v === OTRA) return a[`${p.id}_txt`]?.trim() || "—";
   if (p.formato) return p.formato(v, a);
   return p.opciones?.find((o) => o.valor === v)?.titulo ?? v;
@@ -250,6 +252,75 @@ export function pasosOtroServicio(a: Respuestas, pre = "", depende?: string): Pa
   return pasos;
 }
 
+/**
+ * "¿A qué unidad?" (traslados: envío a tercer nivel y egreso por traslado): la lista que teclea el
+ * jefe en Jefatura › Servicio más "Otra" escrita. Sin lista, se escribe directo. Nunca bloquea:
+ * "Sin anotar" sigue sin unidad (no deja pendiente).
+ */
+export function pasosDestino(
+  a: Respuestas,
+  unidades: readonly string[],
+  pre = "",
+  depende?: string,
+  pregunta = "¿A qué unidad va?",
+): PasoSalida[] {
+  const id = `${pre}ud`;
+  if (!unidades.length)
+    return [
+      {
+        id,
+        pregunta,
+        ayuda: "El jefe puede dejar la lista lista en Jefatura › Servicio.",
+        entrada: {
+          tipo: "texto",
+          etiqueta: "Unidad de destino",
+          placeholder: "Nombre de la unidad",
+        },
+        despues: "Sin anotar",
+        textoDespues: "Sin anotar",
+        resumen: "Unidad de destino",
+        depende,
+      },
+    ];
+  const pasos: PasoSalida[] = [
+    {
+      id,
+      pregunta,
+      resumen: "Unidad de destino",
+      depende,
+      despues: "Sin anotar",
+      textoDespues: "Sin anotar",
+      opciones: [
+        ...unidades.map((u) => ({
+          valor: u,
+          titulo: u,
+          icono: "edificio" as const,
+          color: "azul" as const,
+        })),
+        otraOpcion("Otra unidad"),
+      ],
+    },
+  ];
+  if (a[id] === OTRA)
+    pasos.push(
+      pasoTexto(
+        id,
+        "¿Qué unidad?",
+        "Unidad de destino",
+        "Unidad de destino",
+        "Nombre de la unidad",
+      ),
+    );
+  return pasos;
+}
+
+/** La unidad elegida o escrita (undefined si quedó para después). */
+export function destinoElegido(a: Respuestas, pre = ""): string | undefined {
+  const v = a[`${pre}ud`];
+  if (v === undefined || v === DESPUES) return undefined;
+  return valor(a, `${pre}ud`)?.trim() || undefined;
+}
+
 /** Fechas de un toque para el envío a tercer nivel: hoy y los tres días siguientes (Mérida). */
 export function fechasProximas(ahora: Date): { valor: string; titulo: string }[] {
   const dia = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Merida" }); // AAAA-MM-DD
@@ -274,14 +345,17 @@ export function pasosTercerNivel(
   ahora: Date,
   pre = "",
   depende?: string,
+  unidades: readonly string[] = [],
 ): PasoSalida[] {
   const tf = `${pre}tf`;
   const th = `${pre}th`;
   const fechas = fechasProximas(ahora);
   const pasos: PasoSalida[] = [
+    ...pasosDestino(a, unidades, pre, depende, "¿Qué unidad lo recibe?").map((p, i) =>
+      i === 0 ? { ...p, seccion: "Envío a tercer nivel" } : p,
+    ),
     {
       id: tf,
-      seccion: "Envío a tercer nivel",
       pregunta: "¿Qué día lo reciben?",
       resumen: "Fecha",
       depende,
@@ -366,6 +440,8 @@ export interface ContextoSalida {
   /** "mañana 14:20" (24 h después de la salida de quirófano); la base fija el reloj. */
   prealtaEstimada: string | null;
   ahora: Date;
+  /** Lista de unidades de destino del jefe (envío a tercer nivel). */
+  unidadesDestino?: readonly string[];
 }
 
 export function pasosSalida(a: Respuestas, c: ContextoSalida): PasoSalida[] {
@@ -458,7 +534,7 @@ export function pasosSalida(a: Respuestas, c: ContextoSalida): PasoSalida[] {
     if (a.motivo === "A cargo de otro servicio")
       pasos.push(...pasosOtroServicio(a, "s_", "motivo"));
     if (a.motivo === "Espera de envío a tercer nivel")
-      pasos.push(...pasosTercerNivel(a, c.ahora, "s_", "motivo"));
+      pasos.push(...pasosTercerNivel(a, c.ahora, "s_", "motivo", c.unidadesDestino));
   }
   if (c.sugerirHb)
     pasos.push({
@@ -491,7 +567,7 @@ export type OperacionSalida =
   | { tipo: "pendiente_libre"; texto: string }
   | { tipo: "grave"; motivo: string }
   | { tipo: "otro_servicio"; servicio: string; motivo: string; cama?: string; fuera?: boolean }
-  | { tipo: "tercer_nivel"; fecha: string; folio?: string };
+  | { tipo: "tercer_nivel"; fecha: string; folio?: string; destino?: string };
 
 export function planOtroServicio(a: Respuestas, pre = ""): OperacionSalida {
   const ou = a[`${pre}ou`];
@@ -513,6 +589,7 @@ export function planTercerNivel(a: Respuestas, pre = ""): OperacionSalida[] {
       tipo: "tercer_nivel",
       fecha: instanteMerida(fecha, hora),
       folio: folio && folio !== DESPUES ? folio.trim().toUpperCase() : undefined,
+      destino: destinoElegido(a, pre),
     },
   ];
   if (!folio || folio === DESPUES)
@@ -560,6 +637,8 @@ export interface ContextoEgreso {
   /** "Fractura de cadera" para la línea "Sugerido por su diagnóstico". */
   diagnostico: string;
   pendientes: readonly PendienteParaEgreso[];
+  /** Lista de unidades de destino del jefe (egreso por traslado). */
+  unidadesDestino?: readonly string[];
 }
 
 /** Tipo de egreso precargado: el paciente ya está para irse (el tipo es Alta y no se pregunta). */
@@ -602,6 +681,7 @@ export function pasosEgreso(
       ],
     },
   ];
+  if (a.tipo === "traslado") pasos.push(...pasosDestino(a, c.unidadesDestino ?? [], "", "tipo"));
   if (a.tipo && !def) {
     pasos.push({
       id: "medio",
@@ -716,6 +796,8 @@ export interface PlanEgreso {
   ambulancia?: "disponible" | "solicitada" | "no_solicitada";
   pendientes?: "resueltos" | "no_aplican" | "uno_por_uno";
   decisiones?: { pendienteId: string; decision: DecisionPendiente }[];
+  /** Traslado: unidad de destino. */
+  destino?: string;
 }
 
 export function planEgreso(a: Respuestas, c: ContextoEgreso): PlanEgreso {
@@ -733,6 +815,7 @@ export function planEgreso(a: Respuestas, c: ContextoEgreso): PlanEgreso {
             .filter((p) => a[`pi_${p.id}`])
             .map((p) => ({ pendienteId: p.id, decision: a[`pi_${p.id}`] as DecisionPendiente }))
         : undefined,
+    destino: tipo === "traslado" ? destinoElegido(a) : undefined,
   };
 }
 
@@ -929,9 +1012,7 @@ function hora(iso: string): string {
 }
 
 function diagnosticoDe(f: FilaCenso): string {
-  const base = f.diagnostico.descripcion ?? f.diagnostico.texto ?? "diagnóstico sin capturar";
-  const lado = f.diagnostico.lado ? ` ${ETIQUETA_LADO[f.diagnostico.lado].toLowerCase()}` : "";
-  return `${base}${lado}`;
+  return formatoDiagnostico(f.diagnostico, "diagnóstico sin capturar");
 }
 
 const PROTOCOLO: TipoPendiente[] = [

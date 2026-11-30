@@ -45,6 +45,8 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
   preguntar_anticoagulante: "Preguntar si toma anticoagulante",
   lab_especial: "Laboratorio especial",
   solicitar_ambulancia: "Solicitar ambulancia",
+  codigo_cie10: "Anotar código CIE-10",
+  complemento_diagnostico: "Escribir complemento diagnóstico",
 };
 
 /** Pendientes manuales rápidos que ofrece la burbuja (§7), en orden. */
@@ -142,6 +144,8 @@ export const GRUPO_PENDIENTE: Record<TipoPendiente, GrupoPendiente> = {
   preguntar_cronicas: "preguntas",
   preguntar_alergias: "preguntas",
   preguntar_anticoagulante: "preguntas",
+  codigo_cie10: "preguntas",
+  complemento_diagnostico: "preguntas",
   solicitar_ambulancia: "ambulancia",
   a_cargo_otro_servicio: "otro_servicio",
   otro: "otros",
@@ -182,7 +186,13 @@ export const ETIQUETA_LADO: Record<LadoDiagnostico, string> = {
   derecho: "Derecho",
   izquierdo: "Izquierdo",
   bilateral: "Bilateral",
+  no_aplica: "No aplica",
 };
+
+/** " derecho" · " izquierdo" · " bilateral" para seguir al diagnóstico; nada sin lado o si no aplica. */
+export function sufijoLado(lado: LadoDiagnostico | null | undefined): string {
+  return lado && lado !== "no_aplica" ? ` ${ETIQUETA_LADO[lado].toLowerCase()}` : "";
+}
 
 export const ETIQUETA_MEDIO_EGRESO: Record<MedioEgreso, string> = {
   propios_medios: "Por sus medios",

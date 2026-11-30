@@ -96,7 +96,7 @@ export interface DatosIngreso {
    */
   medicoTratanteId?: string;
   /** Lado, obligatorio cuando el CIE-10 lo admite (cat_diagnosticos.admite_lado). */
-  lado?: "derecho" | "izquierdo" | "bilateral";
+  lado?: "derecho" | "izquierdo" | "bilateral" | "no_aplica";
   /** ¿Requiere protocolo prequirúrgico? Sin respuesta vale la sugerencia de la vía (protocoloSugerido). */
   requiereProtocolo?: boolean;
   /** Posquirúrgico: la cirugía de la que viene (el tratante es su cirujano). */
@@ -529,7 +529,7 @@ export async function cancelarPendiente(
 export async function registrarEnvioTercerNivel(
   cliente: ClienteSupabase,
   estanciaId: string,
-  envio: { fecha?: string; folio?: string } | null,
+  envio: { fecha?: string; folio?: string; destino?: string } | null,
 ): Promise<Estancia> {
   return llamar(
     cliente,
@@ -539,6 +539,7 @@ export async function registrarEnvioTercerNivel(
       p_enviar: envio !== null,
       p_fecha: envio?.fecha,
       p_folio: envio?.folio,
+      p_destino: envio?.destino,
     }),
   );
 }
@@ -654,6 +655,8 @@ export interface DatosEgreso {
   pendientes?: "resueltos" | "no_aplican" | "uno_por_uno";
   /** Con "uno_por_uno". */
   decisiones?: { pendienteId: string; decision: DecisionPendiente }[];
+  /** Traslado: unidad de destino (de la lista del jefe o escrita). Opcional. */
+  destino?: string;
 }
 
 /**
@@ -684,6 +687,7 @@ export async function egresar(
         pendiente_id: x.pendienteId,
         decision: x.decision,
       })),
+      p_destino: d.destino,
     }),
   )) as unknown as {
     egresado: boolean;
@@ -820,6 +824,85 @@ export async function configurarTratanteModo(
   modo: "quien_ingresa" | "rol_al_ingresar" | "rol_al_asignar_cama",
 ): Promise<string> {
   return llamar(cliente, "fn_configurar_tratante_modo", { p_modo: modo });
+}
+
+/** Lista de unidades de destino de los traslados (la teclea el jefe). Devuelve la vigente. */
+export async function configurarUnidadesDestino(
+  cliente: ClienteSupabase,
+  unidades: string[],
+): Promise<string[]> {
+  const r = await llamar(cliente, "fn_configurar_unidades_destino", { p_unidades: unidades });
+  return Array.isArray(r) ? r.filter((x): x is string => typeof x === "string") : [];
+}
+
+/**
+ * Tras el ingreso: lo que falte del diagnóstico (código CIE-10 dejado para "Después", o el
+ * complemento) queda como pendiente de regla. Idempotente.
+ */
+export async function pendientesDeDiagnostico(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<TipoPendiente[]> {
+  const r = (await llamar(cliente, "fn_pendientes_diagnostico", {
+    p_estancia: estanciaId,
+  })) as { pendientes?: unknown } | null;
+  return Array.isArray(r?.pendientes) ? (r.pendientes as TipoPendiente[]) : [];
+}
+
+/**
+ * Corrige el diagnóstico desde la ficha: código CIE-10 (vacío = sigue sin código; uno ya
+ * anotado se cambia, no se quita), complemento (obligatorio) y lado (obligatorio si el código lo
+ * admite; si no se manda, la base lo lee del complemento o conserva el que tenía). Cierra los
+ * pendientes de diagnóstico y queda en la auditoría de estancias.
+ */
+export async function corregirDiagnostico(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: {
+    cie10: string | null;
+    complemento: string;
+    lado?: "derecho" | "izquierdo" | "bilateral" | "no_aplica" | null;
+    version?: number;
+  },
+): Promise<{ cambio: boolean; version: number }> {
+  const r = (await llamar(
+    cliente,
+    "fn_corregir_diagnostico",
+    sinVacios({
+      p_estancia: estanciaId,
+      p_diagnostico_cie10: d.cie10 ?? "",
+      p_complemento: d.complemento,
+      p_lado: d.lado ?? undefined,
+      p_version: d.version,
+    }),
+  )) as { cambio?: boolean; version?: number } | null;
+  return { cambio: !!r?.cambio, version: Number(r?.version ?? 0) };
+}
+
+/** Sí/No del médico: ¿fue cirugía mayor? (manda sobre la regla; dispara la Hb de control). */
+export async function marcarCirugiaMayor(
+  cliente: ClienteSupabase,
+  cirugiaId: string,
+  mayor: boolean,
+): Promise<void> {
+  await llamar(cliente, "fn_marcar_cirugia_mayor", { p_cirugia: cirugiaId, p_mayor: mayor });
+}
+
+/**
+ * Cierra la entrega de guardia: quién recibe (del personal del servicio), cuántos pacientes y el
+ * conteo por sección. Queda registrado quién entrega (la sesión). Idempotente por clave.
+ */
+export async function registrarEntregaGuardia(
+  cliente: ClienteSupabase,
+  d: { recibeId: string; clave: string; pacientes: number; secciones: Record<string, number> },
+): Promise<{ id: string; entregadaEn: string }> {
+  const r = await llamar(cliente, "fn_registrar_entrega_guardia", {
+    p_recibe: d.recibeId,
+    p_clave_idempotencia: d.clave,
+    p_pacientes: d.pacientes,
+    p_secciones: d.secciones,
+  });
+  return { id: r.id, entregadaEn: r.entregada_en };
 }
 
 export interface CargaPorMedico {

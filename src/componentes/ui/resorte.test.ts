@@ -3,6 +3,7 @@ import {
   elastico,
   estadoResorte,
   masCercano,
+  muestrasResorte,
   proyectar,
   Resorte,
   RESORTES,
@@ -125,5 +126,29 @@ describe("Resorte vivo", () => {
     const v = r.v;
     r.destino = 0;
     expect(r.v).toBe(v);
+  });
+});
+
+describe("muestrasResorte (fotogramas del compositor)", () => {
+  it("empieza en el origen, termina exacto en el destino y sigue la física a 60 Hz", () => {
+    const m = muestrasResorte(0, 1, 0, { amortiguacion: 1, respuesta: 0.38 }, 0.0008);
+    expect(m[0]).toBe(0);
+    expect(m.at(-1)).toBe(1);
+    expect(m[6]).toBeCloseTo(
+      estadoResorte(0, 1, 0, { amortiguacion: 1, respuesta: 0.38 }, 0.1).valor,
+      10,
+    );
+    // Crítico: nunca se pasa ni regresa.
+    for (let i = 1; i < m.length; i++) expect(m[i]).toBeGreaterThanOrEqual(m[i - 1]);
+    // Se asienta en menos de un segundo (no hay fotogramas de sobra).
+    expect(m.length).toBeLessThan(61);
+  });
+  it("arranca con la velocidad dada (interrupción sin frenazo)", () => {
+    const sin = muestrasResorte(0.5, 1, 0, critico, 0.0008);
+    const con = muestrasResorte(0.5, 1, 4, critico, 0.0008);
+    expect(con[1] - con[0]).toBeGreaterThan(sin[1] - sin[0]);
+  });
+  it("si ya está en el destino, solo dos valores", () => {
+    expect(muestrasResorte(1, 1, 0, critico, 0.0008)).toEqual([1, 1]);
   });
 });
