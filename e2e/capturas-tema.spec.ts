@@ -372,29 +372,3 @@ test("contraste AA en los cuatro temas a 40, 100 y 140 %", async ({ browser }) =
   mkdirSync(RAIZ, { recursive: true });
   writeFileSync(`${RAIZ}/contraste.json`, JSON.stringify({ resultados, fallas }, null, 2));
 });
-
-test("el oscuro no cambia con el tema", async ({ browser }) => {
-  ampliarDispositivos(SERVICIO);
-  const ctx = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
-    colorScheme: "dark",
-    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
-  });
-  const page = await ctx.newPage();
-  await page.goto(`/e/${await crearEnlacePersona(SERVICIO, RESIDENTE)}`);
-  await expect(page).toHaveURL(/\/(hoy|inicio)$/);
-  await page.waitForLoadState("networkidle");
-  const fotos: Buffer[] = [];
-  for (const tema of ["actual", "verde"] as const) {
-    preferir(tema, 140, "automatica");
-    await page.goto("/hoy");
-    await page.waitForLoadState("networkidle");
-    await expect(page.locator("html")).toHaveAttribute("data-tema", tema);
-    await page.waitForTimeout(700);
-    await foto(page, "app", `1440-oscuro-${tema}-hoy`);
-    // Barra lateral y lienzo (sin la hora, que cambia de un minuto a otro).
-    fotos.push(await page.screenshot({ clip: { x: 0, y: 0, width: 260, height: 900 } }));
-  }
-  expect(fotos[0].equals(fotos[1])).toBe(true);
-  await ctx.close();
-});

@@ -4,6 +4,7 @@ import {
   ajustarIntensidad,
   deFilaBase,
   fondoClaro,
+  fondoOscuro,
   guionApariencia,
   leerApariencia,
   mezclar,
@@ -125,6 +126,22 @@ describe("color de la barra del sistema (igual que --t-fondo)", () => {
     expect(fondoClaro(APARIENCIA_DE_FABRICA)).toBe("#f2f2f7");
     // Verde al 100 %: #F5F7F5 + 9 % de #2F6A50 (#E3EAE6, igual que la maqueta).
     expect(fondoClaro({ tema: "verde", intensidad: 100, apariencia: "clara" })).toBe("#e3eae6");
+  });
+});
+
+describe("pareja oscura (igual que --o-fondo)", () => {
+  it("casi negro teñido en los temas nuevos; negro en el Actual", () => {
+    expect(fondoOscuro(APARIENCIA_DE_FABRICA)).toBe("#000000");
+    // Maqueta: #030605 + 16 % de #0F3324 ≈ #050D0A.
+    expect(fondoOscuro({ tema: "verde", intensidad: 100, apariencia: "oscura" })).toBe("#050d0a");
+    expect(fondoOscuro({ tema: "acero", intensidad: 100, apariencia: "oscura" })).toBe("#050c0e");
+    expect(fondoOscuro({ tema: "piedra", intensidad: 100, apariencia: "oscura" })).toBe("#0c0a08");
+  });
+  it("una sola intensidad para los dos modos; el Actual oscuro no la sigue", () => {
+    expect(fondoOscuro({ tema: "actual", intensidad: 140, apariencia: "oscura" })).toBe("#000000");
+    expect(fondoOscuro({ tema: "verde", intensidad: 40, apariencia: "oscura" })).not.toBe(
+      fondoOscuro({ tema: "verde", intensidad: 140, apariencia: "oscura" }),
+    );
   });
 });
 

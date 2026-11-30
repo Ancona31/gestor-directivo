@@ -330,7 +330,7 @@ function Escritorio({ servicio, generadoEn, tablero: t, accesos }: Props) {
                       className="h-2 overflow-hidden rounded-[9px] bg-relleno"
                     >
                       <i
-                        className="block h-full rounded-[9px] bg-[color-mix(in_srgb,var(--color-sistema-azul)_70%,var(--color-relleno-fuerte))]"
+                        className="block h-full rounded-[9px] bg-barra-carga"
                         style={{ width: `${(c.pacientes / maxCarga) * 100}%` }}
                       />
                     </span>

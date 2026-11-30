@@ -12,7 +12,11 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
-import { fondoClaro, type PreferenciaApariencia } from "../src/lib/apariencia/apariencia";
+import {
+  fondoClaro,
+  fondoOscuro,
+  type PreferenciaApariencia,
+} from "../src/lib/apariencia/apariencia";
 
 /**
  * Tema por persona (0130, docs/decisiones/2026-11-30-tema-por-usuario.md): elegir tema,
@@ -173,7 +177,8 @@ test("cada persona elige su tema e intensidad; se ve en Hoy y Censo, persiste y 
     .catch(() => {});
   await page.locator("label", { hasText: /^Oscuro$/ }).click();
   await esperarTema(page, { ...elegido, apariencia: "oscura" });
-  expect(await fondo(page)).toBe("#000000");
+  // La pareja oscura del verde: casi negro teñido, con la misma intensidad.
+  expect(cerca(await fondo(page), fondoOscuro({ ...elegido, apariencia: "oscura" }))).toBe(true);
   await page.locator("label", { hasText: /^Automático$/ }).click();
   await esperarTema(page, elegido);
 
@@ -320,5 +325,37 @@ test("el jefe elige el suyo desde Configuración", async ({ browser }) => {
   await esperarTema(page, elegido);
   await page.goto("/hoy");
   await esperarTema(page, elegido);
+  await ctx.close();
+});
+
+test("con el sistema en oscuro, el tema elegido trae su pareja oscura y la misma intensidad", async ({
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  ampliarDispositivos(j.servicioId);
+  const residenteId = await idDe(j.servicioId, j.residente);
+  psql(`insert into public.preferencias_apariencia (unidad_id, servicio_id, personal_id, tema_claro, intensidad, apariencia)
+        select unidad_id, servicio_id, id, 'acero', 60, 'automatica' from public.personal where id = '${residenteId}'`);
+  const ctx = await contexto(browser, { colorScheme: "dark" });
+  const page = await abrirEnlace(ctx, j, j.residente);
+  const elegido: PreferenciaApariencia = {
+    tema: "acero",
+    intensidad: 60,
+    apariencia: "automatica",
+  };
+  for (const ruta of ["/hoy", "/censo"]) {
+    await page.goto(ruta);
+    await expect
+      .poll(() => enHtml(page))
+      .toEqual({ tema: "acero", apariencia: "automatica", k: "0.6" });
+    await expect
+      .poll(async () => cerca(await fondo(page).catch(() => "#ff00ff"), fondoOscuro(elegido)))
+      .toBe(true);
+  }
+  // El Actual oscuro sigue en negro y no se mueve con la intensidad.
+  psql(`update public.preferencias_apariencia set tema_claro = 'actual', intensidad = 140
+         where personal_id = '${residenteId}'`);
+  await page.reload();
+  await expect.poll(async () => (await fondo(page).catch(() => "")) === "#000000").toBe(true);
   await ctx.close();
 });
