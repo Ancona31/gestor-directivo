@@ -198,18 +198,32 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     const id = new URLSearchParams(window.location.search).get("pendiente");
     if (!id || enfocado.current === id || !p.pendientes.some((x) => x.id === id)) return;
     enfocado.current = id;
-    // La ficha entra animada (inspector u hoja empujada): se reintenta hasta que el renglón
-    // pueda recibir el foco, como mucho unos 2 s.
+    // La ficha entra animada (inspector u hoja empujada, que al abrir enfoca su "Volver"): se
+    // reintenta hasta que el renglón conserve el foco (al menos 1 s, como mucho 6 s). Si la
+    // persona toca o teclea algo antes, se deja de insistir.
     let intentos = 0;
+    let estable = 0;
+    const soltar = () => {
+      window.clearInterval(t);
+      window.removeEventListener("pointerdown", soltar, true);
+      window.removeEventListener("keydown", soltar, true);
+    };
+    window.addEventListener("pointerdown", soltar, true);
+    window.addEventListener("keydown", soltar, true);
     const t = window.setInterval(() => {
-      const boton = document
-        .getElementById(`pendiente-${id}`)
-        ?.querySelector<HTMLElement>("button");
-      if (boton && intentos === 0) boton.scrollIntoView({ block: "center" });
-      boton?.focus({ preventScroll: true });
-      if ((boton && document.activeElement === boton) || ++intentos > 20) window.clearInterval(t);
+      // El visible: la ficha puede estar montada dos veces (inspector y hoja del teléfono).
+      const boton = [
+        ...document.querySelectorAll<HTMLElement>(`[id="pendiente-${id}"] > button`),
+      ].find((x) => x.getClientRects().length > 0);
+      if (boton && document.activeElement === boton) estable++;
+      else if (boton) {
+        estable = 0;
+        boton.focus({ preventScroll: true });
+        boton.scrollIntoView({ block: "center" });
+      }
+      if ((estable >= 3 && intentos >= 10) || ++intentos > 60) soltar();
     }, 100);
-    return () => window.clearInterval(t);
+    return soltar;
   }, [p.pendientes]);
   const { lista: fotosPendientes } = useFotosDePendientes(p.estancia_id);
   const rxControl: RenglonProtocolo[] = [

@@ -406,11 +406,12 @@ test("capturas: tablero, vista completa, ficha con más de 72 h y anulado", asyn
         await page.goto("/jefatura/pendientes");
         await page.waitForLoadState("load");
         await captura(page, `02-vista-completa-${sufijo}`);
-        await ficha(page, ficha1, e.nombre);
+        const f = await ficha(page, ficha1, e.nombre);
+        // Abierta "en ese pendiente": el renglón queda a la vista y con el foco.
+        await expect(f.getByRole("button", { name: `Resolver: ${e.viejo}` })).toBeFocused({
+          timeout: 10_000,
+        });
         await captura(page, `03-ficha-mas-de-72h-${sufijo}`);
-        const f = page
-          .getByRole("complementary", { name: e.nombre })
-          .or(page.getByRole("region", { name: e.nombre, exact: true }));
         await f.getByRole("button", { name: /^Anulados/ }).click();
         await captura(page, `04-ficha-anulados-${sufijo}`);
         await page
