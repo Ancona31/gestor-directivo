@@ -123,6 +123,7 @@ for (const [ancho, alto, etiqueta] of [
         await foto(page, n("10-posqx-cirugia"));
         await boton(page, new RegExp(cx.nombre)).click();
         await boton(page, /En espera de cama/).click();
+        await boton(page, /Sí, cirugía mayor/).click();
         await expect(pregunta(page)).toHaveText("Hemoglobina posquirúrgica");
         for (const k of ["7", ".", "6"]) await page.keyboard.press(k);
         await boton(page, "Siguiente").click();

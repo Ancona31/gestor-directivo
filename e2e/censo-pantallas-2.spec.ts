@@ -338,3 +338,28 @@ test("Servicio: camas pegando una lista, desactivar una, modo del tratante y car
   const carga = page.getByRole("region", { name: "Carga por médico" });
   for (const m of j.medicos) await expect(carga.getByText(m)).toBeVisible();
 });
+
+test("Servicio: unidades de destino de los traslados (agregar y quitar); sin incapacidades", async ({
+  page,
+}) => {
+  const { j } = await servicio();
+  await entrarJefe(page, j);
+  await page.goto("/jefatura/servicio");
+  const lista = async () =>
+    (
+      (await bd().schema("app").rpc("config_censo", { servicio: j.servicioId })).data as {
+        unidades_destino?: string[];
+      } | null
+    )?.unidades_destino ?? [];
+  await expect(page.getByText("Sin lista: al trasladar se escribe la unidad")).toBeVisible();
+  await page.getByRole("button", { name: "Agregar unidades…" }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Agregar unidades de destino" });
+  await tarjeta.getByLabel("Unidades").fill("UMAE de Prueba Uno\nHospital de Prueba Dos");
+  await tarjeta.getByRole("button", { name: "Agregar", exact: true }).click();
+  await expect.poll(lista).toEqual(["UMAE de Prueba Uno", "Hospital de Prueba Dos"]);
+  await page.getByRole("button", { name: "Quitar UMAE de Prueba Uno" }).click();
+  await expect.poll(lista).toEqual(["Hospital de Prueba Dos"]);
+  await expect(page.getByText("Se quitó UMAE de Prueba Uno.")).toBeVisible();
+  // Incapacidades (E-18): fuera del censo; sus umbrales ya no se ofrecen.
+  await expect(page.getByText(/Incapacidad/i)).toHaveCount(0);
+});

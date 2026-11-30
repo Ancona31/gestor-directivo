@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/tipos/bd";
 import { nssFicticio, type ServicioCenso } from "./censo";
-import { dispositivoDe } from "./supabase";
+import { dispositivoDe, psql } from "./supabase";
 
 /** Pacientes ficticios en el estado que cada embudo de salida necesita (Supabase LOCAL). */
 function bd() {
@@ -29,10 +29,12 @@ export interface OpcionesPaciente {
   operado?: { sangradoMl: number; procedimiento?: string };
   /** Pendientes rápidos abiertos. */
   pendientes?: ("rx_control" | "curacion")[];
+  /** Quién lo ingresa (nombre del personal); por omisión, el residente de la prueba. */
+  quien?: string;
 }
 
 export async function pacienteEn(s: ServicioCenso, o: OpcionesPaciente) {
-  const cliente = await dispositivoDe(s.servicioId, s.residente);
+  const cliente = await dispositivoDe(s.servicioId, o.quien ?? s.residente);
   const nss = nssFicticio();
   const r = sinError(
     await cliente.schema("app").rpc("fn_ingresar_paciente", {
@@ -98,7 +100,7 @@ export async function estancia(id: string) {
   const { data } = await bd()
     .from("estancias")
     .select(
-      "estado, estado_motivo, egreso_en, egreso_tipo, egreso_medio, grave, grave_motivo, cama, envio_tercer_nivel, envio_tercer_nivel_folio",
+      "estado, estado_motivo, egreso_en, egreso_tipo, egreso_medio, egreso_destino, grave, grave_motivo, cama, envio_tercer_nivel, envio_tercer_nivel_folio, envio_tercer_nivel_destino",
     )
     .eq("id", id)
     .single();
@@ -162,4 +164,35 @@ export async function estudioFicticio(
     "confirmar",
   );
   return r.archivo_id;
+}
+
+/** La lista de unidades de destino que teclea el jefe (banderas.censo.unidades_destino). */
+export function fijarUnidadesDestino(servicioId: string, unidades: string[]) {
+  if (!/^[0-9a-f-]{36}$/.test(servicioId)) throw new Error("id inválido");
+  const lista = JSON.stringify(unidades).replace(/'/g, "''");
+  psql(`update public.configuracion_servicio
+           set banderas = jsonb_set(case when jsonb_typeof(banderas -> 'censo') = 'object' then banderas
+                                         else banderas || '{"censo": {}}'::jsonb end,
+                                    '{censo,unidades_destino}', '${lista}'::jsonb)
+         where servicio_id = '${servicioId}'`);
+}
+
+/** Entregas de guardia registradas del servicio (la más reciente primero). */
+export async function entregasDe(servicioId: string) {
+  const { data } = await bd()
+    .from("entregas_guardia")
+    .select("entrega_por, recibe_id, pacientes, secciones")
+    .eq("servicio_id", servicioId)
+    .order("entregada_en", { ascending: false });
+  return data ?? [];
+}
+
+/** Documentos de la estancia, con su título. */
+export async function documentosDe(estanciaId: string) {
+  const { data } = await bd()
+    .from("adjuntos")
+    .select("titulo, paginas")
+    .eq("estancia_id", estanciaId)
+    .eq("tipo", "documento");
+  return (data ?? []) as unknown as { titulo: string; paginas: number }[];
 }

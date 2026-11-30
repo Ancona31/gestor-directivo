@@ -205,3 +205,13 @@ export async function pendientesDe(estanciaId: string) {
     .eq("estado", "abierto");
   return data ?? [];
 }
+
+/** La marca del médico (Sí/No) de cirugía mayor; null si nadie la marcó. */
+export async function cirugiaMayorMarcada(cirugiaId: string): Promise<boolean | null> {
+  const { data } = await bd()
+    .from("cirugias")
+    .select("mayor_medico")
+    .eq("id", cirugiaId)
+    .maybeSingle();
+  return (data as { mayor_medico: boolean | null } | null)?.mayor_medico ?? null;
+}
