@@ -54,17 +54,13 @@ const AMBITOS: Record<string, string> = {
  * Dispositivos con acceso al servicio. Los enlaces son por persona (0050) y se administran en
  * la ficha de cada una; aquí se ve quién está dentro y se cierra un dispositivo suelto.
  */
-export function Accesos({ dispositivos }: { dispositivos: Dispositivo[] }) {
+export function Dispositivos({ dispositivos }: { dispositivos: Dispositivo[] }) {
   const [revocar, setRevocar] = useState<Dispositivo | null>(null);
   const [piso, setPiso] = useState<"confirmar" | string | null>(null);
   const { guardar, avisos, ocupado } = useCambios();
   const compartidas = dispositivos.filter((d) => d.compartida).length;
   return (
-    <Pantalla
-      titulo="Dispositivos"
-      subtitulo="Quién tiene acceso en este momento"
-      volver={{ href: "/jefatura", etiqueta: "Jefatura" }}
-    >
+    <Pantalla titulo="Dispositivos" subtitulo="Quién tiene acceso en este momento">
       <div className="flex flex-col gap-8 pb-8">
         {avisos}
 

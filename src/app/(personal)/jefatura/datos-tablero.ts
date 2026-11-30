@@ -1,0 +1,40 @@
+import { leerCensoCrudo, leerHoyEnElPiso } from "@/lib/datos/censo";
+import { armarTablero, type EntregaCruda, type Tablero } from "@/lib/dominio/tablero";
+import { jefeDeLaPeticion, leerAvisosAcceso, leerServicio, type AvisosAcceso } from "./datos";
+
+export interface DatosTablero {
+  servicio: string;
+  generadoEn: string;
+  tablero: Tablero;
+  accesos: AvisosAcceso;
+}
+
+/**
+ * Tablero del servicio con la sesión del jefe (la RLS de su servicio decide qué ve). Reutiliza
+ * app.hoy_en_el_piso() y app.censo_del_dia() (las mismas lecturas de Hoy en el piso), las
+ * entregas de guardia (0093, select con RLS) y los avisos de la jefatura. Sin función nueva.
+ */
+export async function leerTablero(): Promise<DatosTablero> {
+  const { cliente } = await jefeDeLaPeticion();
+  const [{ servicio }, hoy, censo, entregas, personal, accesos] = await Promise.all([
+    leerServicio(),
+    leerHoyEnElPiso(cliente),
+    leerCensoCrudo(cliente),
+    cliente
+      .from("entregas_guardia")
+      .select("entrega_por, recibe_id, pacientes, secciones, entregada_en")
+      .order("entregada_en", { ascending: false })
+      .limit(2),
+    cliente.from("personal").select("id, nombre_completo"),
+    leerAvisosAcceso(),
+  ]);
+  if (entregas.error)
+    throw new Error(`No se pudo leer la entrega de guardia: ${entregas.error.message}`);
+  const nombres = new Map((personal.data ?? []).map((p) => [p.id, p.nombre_completo]));
+  return {
+    servicio,
+    generadoEn: hoy.generado_en,
+    tablero: armarTablero(hoy, censo, (entregas.data ?? []) as EntregaCruda[], nombres),
+    accesos,
+  };
+}

@@ -1,0 +1,144 @@
+import type { DestinoNavegacion, NombreIcono } from "@/componentes/ui";
+
+/**
+ * Navegación por bloques (decisión del 30-nov, maqueta `docs/maquetas/navegacion-bloques.html`).
+ *
+ * El jefe elige arriba el bloque de trabajo y la barra lateral muestra solo sus destinos. "Inicio"
+ * (el tablero del servicio) y "Configuración" (el engrane, al fondo de la barra) no son bloques.
+ * Médicos y residentes solo tienen el bloque Piso, sin selector, sin Inicio y sin Configuración.
+ *
+ * Agregar un bloque = declararlo en BLOQUES (orden del selector). Los que aún no existen
+ * (Quirófano, Administrativo, Indicadores) no se declaran: quedan ocultos hasta que existan.
+ * Reglas puras: sin React ni red; las usan los marcos, las pruebas y el proxy.
+ */
+
+export type ClaveBloque = "piso";
+
+export interface Bloque {
+  clave: ClaveBloque;
+  etiqueta: string;
+  icono: NombreIcono;
+  /** Destinos de la barra lateral (escritorio), en orden. */
+  destinos: DestinoNavegacion[];
+  /** Pestañas del teléfono (rótulos cortos; la última suele ser "Más"). */
+  pestanas: DestinoNavegacion[];
+  /** Rutas que también pertenecen al bloque aunque no sean destinos (p. ej. la ficha, "Más"). */
+  rutas: string[];
+}
+
+export const RUTA_INICIO_JEFE = "/jefatura";
+export const RUTA_CONFIGURACION = "/jefatura/configuracion";
+export const RUTA_MAS = "/mas";
+
+const HOY: DestinoNavegacion = {
+  href: "/hoy",
+  etiqueta: "Hoy en el piso",
+  icono: "actividad",
+  color: "azul",
+  atajo: 1,
+};
+const CENSO: DestinoNavegacion = {
+  href: "/censo",
+  etiqueta: "Censo",
+  icono: "lista",
+  color: "turquesa",
+  atajo: 2,
+};
+const INGRESAR: DestinoNavegacion = {
+  href: "/censo/ingresar",
+  etiqueta: "Ingresar",
+  icono: "mas",
+  color: "verde",
+  transicion: "presentar",
+  atajo: 3,
+};
+const ENTREGA: DestinoNavegacion = {
+  href: "/hoy/entrega",
+  etiqueta: "Entrega de guardia",
+  icono: "portapapeles",
+  color: "indigo",
+  transicion: "presentar",
+  atajo: 4,
+};
+
+export const BLOQUES: readonly Bloque[] = [
+  {
+    clave: "piso",
+    etiqueta: "Piso",
+    icono: "cama",
+    destinos: [HOY, CENSO, INGRESAR, ENTREGA],
+    pestanas: [
+      { ...HOY, etiqueta: "Hoy" },
+      CENSO,
+      INGRESAR,
+      { href: RUTA_MAS, etiqueta: "Más", icono: "mas-opciones" },
+    ],
+    rutas: ["/hoy", "/censo", RUTA_MAS],
+  },
+];
+
+export const BLOQUE_DEL_PERSONAL: Bloque = BLOQUES[0];
+
+/** Atajos ⌘/Ctrl 1…4: siempre los destinos del piso, desde cualquier pantalla. */
+export const DESTINOS_CON_ATAJO: DestinoNavegacion[] = BLOQUE_DEL_PERSONAL.destinos;
+
+/** Atajo de Configuración: ⌘, (convención de macOS para "Ajustes"). */
+export const ATAJO_CONFIGURACION = ",";
+
+/** Configuración: lo que se ajusta de vez en cuando (las pantallas de /jefatura/*). */
+export const DESTINOS_CONFIGURACION: DestinoNavegacion[] = [
+  {
+    href: RUTA_CONFIGURACION,
+    etiqueta: "Resumen",
+    icono: "deslizadores",
+    color: "gris",
+  },
+  { href: "/jefatura/plantilla", etiqueta: "Plantilla", icono: "personas", color: "indigo" },
+  { href: "/jefatura/rol", etiqueta: "Rol", icono: "calendario", color: "indigo" },
+  { href: "/jefatura/turnos", etiqueta: "Turnos", icono: "reloj", color: "indigo" },
+  { href: "/jefatura/servicio", etiqueta: "Servicio", icono: "cama", color: "turquesa" },
+  { href: "/jefatura/accesos", etiqueta: "Accesos", icono: "candado", color: "gris" },
+  { href: "/jefatura/dispositivos", etiqueta: "Dispositivos", icono: "telefono", color: "gris" },
+];
+
+export type Vista =
+  { tipo: "inicio" } | { tipo: "configuracion" } | { tipo: "bloque"; bloque: Bloque };
+
+function dentro(ruta: string, base: string): boolean {
+  return ruta === base || ruta.startsWith(`${base}/`);
+}
+
+/** A qué vista pertenece una ruta (sin consulta ni ancla). */
+export function vistaDeRuta(ruta: string): Vista {
+  const r = ruta.split(/[?#]/)[0] || "/";
+  if (r === RUTA_INICIO_JEFE) return { tipo: "inicio" };
+  if (dentro(r, RUTA_INICIO_JEFE)) return { tipo: "configuracion" };
+  const bloque = BLOQUES.find((b) => b.rutas.some((base) => dentro(r, base)));
+  return bloque ? { tipo: "bloque", bloque } : { tipo: "bloque", bloque: BLOQUE_DEL_PERSONAL };
+}
+
+/**
+ * Destino de la barra lateral que corresponde a una ruta: el más largo que la contiene
+ * (/censo/ingresar gana sobre /censo). null si ninguno.
+ */
+export function destinoActivo(destinos: DestinoNavegacion[], ruta: string): string | null {
+  const r = ruta.split(/[?#]/)[0];
+  let mejor: string | null = null;
+  for (const d of destinos) {
+    if (dentro(r, d.href) && (!mejor || d.href.length > mejor.length)) mejor = d.href;
+  }
+  return mejor;
+}
+
+/** Nombre de la vista para "Volver a …" y la píldora del teléfono. */
+export function nombreVista(v: Vista): string {
+  if (v.tipo === "inicio") return "Inicio";
+  if (v.tipo === "configuracion") return "Configuración";
+  return v.bloque.etiqueta;
+}
+
+export function iconoVista(v: Vista): NombreIcono {
+  if (v.tipo === "inicio") return "casa";
+  if (v.tipo === "configuracion") return "engrane";
+  return v.bloque.icono;
+}
