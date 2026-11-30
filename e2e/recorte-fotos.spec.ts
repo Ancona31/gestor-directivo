@@ -95,7 +95,13 @@ async function ficha(page: Page, estanciaId: string, nombre: string, pestana?: "
   const f = page
     .getByRole("complementary", { name: nombre })
     .or(page.getByRole("region", { name: nombre, exact: true }));
-  await expect(f).toBeVisible();
+  // La ficha (inspector en escritorio, hoja empujada en el teléfono) se pinta en el cliente, al
+  // hidratar: el servidor entrega el censo y la ficha entra después. En CI, WebKit con 2 vCPU y
+  // tres trabajadores puede tardar más de los 5 s por omisión en hidratar la página (la prueba
+  // fallaba aquí con "element(s) not found" y pasaba al reintento). Se espera a que el documento
+  // termine de cargar y se le da a la hidratación un margen propio; la aserción no cambia.
+  await page.waitForLoadState("load");
+  await expect(f).toBeVisible({ timeout: 20_000 });
   if (pestana) {
     const r = f.getByRole("radio", { name: /^Estudios y laboratorios/ });
     await r.evaluate((x: HTMLInputElement) => x.click());

@@ -23,7 +23,7 @@ test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 180_000 });
 
 const CAPTURAS = process.env.CAPTURAS_FOTOS === "1";
-const RAIZ = resolve("docs/capturas/f1-fotos-lugar-fijo");
+const RAIZ = resolve(process.env.CAPTURAS_DIR ?? "docs/capturas/f1-fotos-lugar-fijo");
 const bd = () => clienteDePruebas();
 const nss = () => String(1_000_000_000 + Math.floor(Math.random() * 8_999_999_999)).slice(0, 10);
 
@@ -90,7 +90,13 @@ async function ficha(page: Page, estanciaId: string, nombre: string) {
   const f = page
     .getByRole("complementary", { name: nombre })
     .or(page.getByRole("region", { name: nombre, exact: true }));
-  await expect(f).toBeVisible();
+  // La ficha (inspector en escritorio, hoja empujada en el teléfono) se pinta en el cliente, al
+  // hidratar: el servidor entrega el censo y la ficha entra después. En CI, WebKit con 2 vCPU y
+  // tres trabajadores puede tardar más de los 5 s por omisión en hidratar la página (la prueba
+  // fallaba aquí con "element(s) not found" y pasaba al reintento). Se espera a que el documento
+  // termine de cargar y se le da a la hidratación un margen propio; la aserción no cambia.
+  await page.waitForLoadState("load");
+  await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
 
@@ -121,9 +127,10 @@ test("protocolo siempre a la vista: palomear lo deja hecho con fecha y quién; f
   await protocolo.getByRole("button", { name: "Resolver: Electrocardiograma" }).click();
   const hecho = protocolo.getByRole("button", { name: "Ver: Electrocardiograma" });
   await expect(hecho).toBeVisible();
-  // En la lista solo la fecha y cuánto tardó; quién lo hizo va en el detalle.
-  await expect(hecho).toContainText(/Hecho \d+ \w+ · tardó /, { timeout: 15_000 });
+  // En la ficha solo la fecha; quién lo hizo y cuánto tardó van en el detalle.
+  await expect(hecho).toContainText(/Hecho \d+ \w+/, { timeout: 15_000 });
   await expect(hecho).not.toContainText("Residente");
+  await expect(hecho).not.toContainText("tardó");
   await expect(protocolo.getByRole("button", { name: "Resolver: Electrocardiograma" })).toHaveCount(
     0,
   );
@@ -213,6 +220,10 @@ test("otros pendientes: salen de la lista al resolverse, viven en su historial p
   await lista.getByRole("button", { name: /^Otros pendientes completados/ }).click();
   const historial = page.getByRole("dialog", { name: "Otros pendientes completados" });
   await expect(historial.getByRole("button", { name: "Ver: Llamar a familiar" })).toBeVisible();
+  // En el historial, lo hecho dice cuánto tardó.
+  await expect(historial.getByRole("button", { name: "Ver: Llamar a familiar" })).toContainText(
+    "tardó",
+  );
   await expect(
     historial.getByRole("button", { name: "Ver: Pedir cita de rehabilitación" }),
   ).toBeVisible();
@@ -334,6 +345,12 @@ for (const ancho of [390, 1440] as const) {
         await otro(dispositivo, estanciaId, "Solicitar interconsulta a Medicina Interna"),
       );
       await otro(dispositivo, estanciaId, "Pedir cita de rehabilitación");
+      // Operado: su radiografía de control nace sola (resultado de la cirugía).
+      psql(`insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, solicitante_id,
+              estado, diagnostico_cie10, cerrada_por, entrada_quirofano, salida_quirofano, sangrado_ml)
+            select e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', e.medico_tratante_id, 'realizada', 'S72.0',
+                   e.medico_tratante_id, now() - interval '3 hours', now() - interval '2 hours', 50
+              from public.estancias e where e.id = '${estanciaId}'`);
       const page = await entrar(ctx, j);
       let f = await ficha(page, estanciaId, nombre);
       await expect(f.getByRole("button", { name: "Ver: Electrocardiograma" })).toBeVisible();
@@ -365,6 +382,13 @@ for (const ancho of [390, 1440] as const) {
       );
       await f.getByRole("region", { name: "Protocolo prequirúrgico" }).scrollIntoViewIfNeeded();
       await captura(page, `04-protocolo-completo-${sufijo}`);
+      await f.getByRole("region", { name: "Resultado de la cirugía" }).scrollIntoViewIfNeeded();
+      await captura(page, `05-resultado-cirugia-${sufijo}`);
+      // Hoy en el piso: la antigüedad, discreta, en la línea secundaria.
+      await page.goto("/hoy");
+      await page.getByRole("button", { name: /^Rayos X: \d/ }).click();
+      await expect(page.getByRole("dialog", { name: /Rayos X pendientes/ })).toBeVisible();
+      await captura(page, `06-hoy-antiguedad-${sufijo}`);
       await ctx.close();
     });
   }
