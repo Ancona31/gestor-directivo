@@ -18,6 +18,8 @@ import { BYTES_MAXIMOS_DOCUMENTO, OBJETIVO_ESTUDIO } from "@/lib/archivos/reglas
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   ETIQUETA_MODALIDAD,
+  ETIQUETA_PENDIENTE,
+  type TipoPendiente,
   textoAdjunto,
   type Adjunto,
   type ModalidadEstudio,
@@ -70,7 +72,8 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
     return () => {
       vigente = false;
     };
-  }, [p.estancia_id]);
+    // versionFotos: una foto de pendiente recién guardada también aparece aquí.
+  }, [p.estancia_id, piso.versionFotos]);
 
   const vivos = (adjuntos ?? []).filter((a) => !a.anulado_en);
   const bytes = vivos.reduce((s, a) => s + a.bytes, 0);
@@ -156,7 +159,8 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
       <SubirEstudio
         abierto={modal === "estudio"}
         alCerrar={() => setModal(null)}
-        p={p}
+        estanciaId={p.estancia_id}
+        nombrePaciente={p.paciente.nombre}
         alSubir={() => void cargar()}
       />
       <SubirDocumento
@@ -411,26 +415,42 @@ function ElegirFoto({
 }
 
 // ── Estudio ──────────────────────────────────────────────────────────────────
-function SubirEstudio({
+/**
+ * Foto de un estudio de imagen. Por omisión se guarda la foto COMPLETA (decisión de Ángel:
+ * una radiografía en pantalla no se recorta sola); "Recortar" en la vista previa abre el mismo
+ * paso de recorte, siempre desde la foto original. Con `pendiente` (tele de tórax, Rx de
+ * control), el estudio queda ligado a ese pendiente (0135) y la foto llega ya tomada
+ * (`archivoInicial`): el lugar fijo y el aviso de "Resuelto" abren la cámara en el mismo toque.
+ */
+export function SubirEstudio({
   abierto,
   alCerrar,
-  p,
+  estanciaId,
+  nombrePaciente,
   alSubir,
+  archivoInicial,
+  pendiente,
 }: {
   abierto: boolean;
   alCerrar: () => void;
-  p: PacienteDelCenso;
+  estanciaId: string;
+  nombrePaciente: string;
   alSubir: () => void;
+  archivoInicial?: File | null;
+  pendiente?: { id: string; tipo: TipoPendiente } | null;
 }) {
   const piso = usePiso();
-  const [foto, setFoto] = useState<{ blob: Blob; url: string } | null>(null);
-  // Foto recién tomada, en el paso de recorte (antes de comprimirla).
+  const [foto, setFoto] = useState<{ blob: Blob; url: string; recortada: boolean } | null>(null);
+  // La foto tal como se tomó: de ella parte siempre "Recortar".
+  const [original, setOriginal] = useState<File | null>(null);
   const [recortar, setRecortar] = useState<File | null>(null);
   const [comprimiendo, setComprimiendo] = useState(false);
   const [problema, setProblema] = useState<string | null>(null);
   const [modalidad, setModalidad] = useState<ModalidadEstudio>("rx");
-  const [descripcion, setDescripcion] = useState("");
-  const subida = useSubida(p.estancia_id);
+  const [descripcion, setDescripcion] = useState(() =>
+    pendiente ? ETIQUETA_PENDIENTE[pendiente.tipo] : "",
+  );
+  const subida = useSubida(estanciaId);
   const [ocupado, iniciar] = useTransition();
 
   const limpiar = useCallback(() => {
@@ -438,44 +458,66 @@ function SubirEstudio({
       if (f) URL.revokeObjectURL(f.url);
       return null;
     });
+    setOriginal(null);
     setProblema(null);
-    setDescripcion("");
+    setDescripcion(pendiente ? ETIQUETA_PENDIENTE[pendiente.tipo] : "");
     setModalidad("rx");
     subida.reiniciar();
-  }, [subida]);
+  }, [subida, pendiente]);
 
-  async function elegir([archivo]: File[]) {
-    setProblema(null);
-    if (!archivo.type.startsWith("image/")) {
-      setProblema("Elige una foto (JPG, PNG o WebP).");
-      return;
-    }
-    if (archivo.size > BYTES_MAXIMOS_ORIGINAL) {
-      setProblema("El archivo es demasiado grande para ser una foto. Toma la foto de nuevo.");
-      return;
-    }
-    setRecortar(archivo);
-  }
+  /** Comprime y muestra (la foto completa o el recorte enderezado). */
+  const comprimir = useCallback(
+    async (imagen: Blob, recortada: boolean) => {
+      setRecortar(null);
+      setComprimiendo(true);
+      try {
+        const blob = await comprimirEstudio(imagen);
+        subida.reiniciar();
+        setFoto((f) => {
+          if (f) URL.revokeObjectURL(f.url);
+          return { blob, url: URL.createObjectURL(blob), recortada };
+        });
+      } catch {
+        setProblema(
+          "La foto pesa demasiado aun comprimida (más de 3 MB). Tómala de nuevo, más cerca y con menos fondo.",
+        );
+      } finally {
+        setComprimiendo(false);
+      }
+    },
+    [subida],
+  );
 
-  /** Tras "Usar así": el recorte enderezado es lo que se comprime y se guarda. */
-  async function comprimir(recortado: Blob) {
-    setRecortar(null);
-    setComprimiendo(true);
-    try {
-      const blob = await comprimirEstudio(recortado);
-      subida.reiniciar();
-      setFoto((f) => {
-        if (f) URL.revokeObjectURL(f.url);
-        return { blob, url: URL.createObjectURL(blob) };
-      });
-    } catch {
-      setProblema(
-        "La foto pesa demasiado aun comprimida (más de 3 MB). Tómala de nuevo, más cerca y con menos fondo.",
-      );
-    } finally {
-      setComprimiendo(false);
-    }
-  }
+  const elegir = useCallback(
+    async ([archivo]: File[]) => {
+      setProblema(null);
+      if (!archivo.type.startsWith("image/")) {
+        setProblema("Elige una foto (JPG, PNG o WebP).");
+        return;
+      }
+      if (archivo.size > BYTES_MAXIMOS_ORIGINAL) {
+        setProblema("El archivo es demasiado grande para ser una foto. Toma la foto de nuevo.");
+        return;
+      }
+      setOriginal(archivo);
+      await comprimir(archivo, false);
+    },
+    [comprimir],
+  );
+
+  // La foto que ya llegó tomada (lugar fijo o aviso de "Resuelto").
+  useEffect(() => {
+    if (!archivoInicial) return;
+    let vigente = true;
+    void Promise.resolve().then(() => {
+      if (vigente) void elegir([archivoInicial]);
+    });
+    return () => {
+      vigente = false;
+    };
+    // Solo al llegar otra foto.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [archivoInicial]);
 
   function guardar() {
     if (!foto) return;
@@ -486,6 +528,7 @@ function SubirEstudio({
         bytes: foto.blob.size,
         modalidad,
         descripcion: descripcion.trim() || undefined,
+        pendienteId: pendiente?.id,
       });
       if (!ok) return;
       piso.avisar({
@@ -510,7 +553,11 @@ function SubirEstudio({
           alCerrar();
         }}
         titulo="Agregar estudio"
-        descripcion={`${p.paciente.nombre} · foto de la radiografía, TAC o resonancia`}
+        descripcion={
+          pendiente
+            ? `${nombrePaciente} · ${ETIQUETA_PENDIENTE[pendiente.tipo]}`
+            : `${nombrePaciente} · foto de la radiografía, TAC o resonancia`
+        }
         cerrarConVelo={!foto}
         acciones={
           foto ? (
@@ -542,8 +589,21 @@ function SubirEstudio({
                   alt="Vista previa del estudio"
                   className="max-h-[45dvh] w-full rounded-[0.875rem] bg-black object-contain"
                 />
-                <figcaption className="px-1 text-pie text-texto-secundario">
-                  ¿Se lee bien? Si no, toma otra. {Math.round(foto.blob.size / 1024)} KB
+                <figcaption className="flex items-center gap-2 px-1 text-pie text-texto-secundario">
+                  <span className="flex-1">
+                    {foto.recortada ? "Recortada. " : "Foto completa. "}¿Se lee bien?{" "}
+                    {Math.round(foto.blob.size / 1024)} KB
+                  </span>
+                  {original ? (
+                    <Boton
+                      variante="plano"
+                      tamano="compacto"
+                      disabled={subiendo}
+                      onClick={() => setRecortar(original)}
+                    >
+                      Recortar
+                    </Boton>
+                  ) : null}
                 </figcaption>
               </figure>
               <ControlSegmentado
@@ -579,7 +639,7 @@ function SubirEstudio({
         foto={recortar}
         titulo="Recortar el estudio"
         ladoSalida={OBJETIVO_ESTUDIO.ladoMaximo}
-        alUsar={(b) => void comprimir(b)}
+        alUsar={(b) => void comprimir(b, true)}
         alCancelar={() => setRecortar(null)}
       />
     </>

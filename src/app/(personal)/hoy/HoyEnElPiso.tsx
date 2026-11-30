@@ -29,7 +29,9 @@ import {
   type HoyEnElPisoCrudo,
   type TareaPreparacion,
   type TipoPendiente,
+  type TipoPendienteConFoto,
 } from "@/lib/dominio/censo";
+import { pendienteConFoto } from "../_piso/FotoDePendiente";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
 import { AvisoSesionVencida } from "../_piso/Estados";
@@ -962,6 +964,24 @@ function ListaModal({
                 </span>
               ) : null}
             </button>
+            {f.pendiente && f.estanciaId && pendienteConFoto(f.pendiente.tipo) ? (
+              // Lugar fijo de la foto (VPO, VPA, ECG, tele, Rx de control): discreto, en gris.
+              <button
+                type="button"
+                aria-label={`Tomar foto: ${f.pendiente.texto} de ${f.nombre}`}
+                onClick={() =>
+                  piso.tomarFoto({
+                    pendienteId: f.pendiente!.id,
+                    estanciaId: f.estanciaId!,
+                    tipo: f.pendiente!.tipo as TipoPendienteConFoto,
+                    paciente: f.nombre,
+                  })
+                }
+                className="boton-resorte relative inline-flex size-9 shrink-0 items-center justify-center rounded-full text-texto-secundario after:absolute after:-inset-1 after:content-[''] hover:bg-relleno"
+              >
+                <Icono nombre="camara" tamano={18} grosor={2.1} />
+              </button>
+            ) : null}
             {f.pendiente ? (
               <button
                 type="button"

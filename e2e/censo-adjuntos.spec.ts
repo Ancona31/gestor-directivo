@@ -198,7 +198,7 @@ test("estudio: foto comprimida, vista previa, subida con corte y reintento, viso
     mimeType: "image/png",
     buffer: pngSintetico(1200, 900),
   });
-  await usarRecorte(page);
+  // Estudio: foto completa por omisión (sin paso de recorte).
   await expect(tarjeta.getByRole("img", { name: "Vista previa del estudio" })).toBeVisible();
   // El radio del segmentado está oculto a la vista (lo cubre su etiqueta): se activa directo.
   await tarjeta.getByRole("radio", { name: "TAC" }).evaluate((r: HTMLInputElement) => r.click());
@@ -328,7 +328,7 @@ test("guardar con la sesión ya bloqueada: lo dice y conserva la foto (sin panta
     mimeType: "image/png",
     buffer: pngSintetico(800, 600),
   });
-  await usarRecorte(page);
+  // Estudio: foto completa por omisión (sin paso de recorte).
   await expect(tarjeta.getByRole("img", { name: "Vista previa del estudio" })).toBeVisible();
   // 16 minutos sin uso mientras se tomaba la foto: la base ya no reconoce la sesión.
   for (const s of await sesionesDe(j.servicioId)) if (!s.revocada_en) envejecerSesion(s.id, 16);
@@ -366,7 +366,6 @@ test("cuota de la estancia y rechazo entre servicios", async ({ browser }) => {
     mimeType: "image/png",
     buffer: pngSintetico(800, 600),
   });
-  await usarRecorte(page);
   await tarjeta.getByRole("button", { name: "Guardar estudio" }).click();
   await expect(tarjeta).toBeHidden({ timeout: 20_000 });
 

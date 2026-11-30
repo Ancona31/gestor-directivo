@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 /**
@@ -15,6 +19,8 @@ export const HOJA_EN_PERSPECTIVA = [
   { x: 0.12, y: 0.8 },
 ] as const;
 
+/** Color del papel de la hoja sintética (gris cálido, ≈ 200 de luminancia). */
+export const PAPEL = "#cfc8b6";
 export const COLUMNAS = 3;
 export const FILAS = 4;
 /** Color de la celda (i, j) de la cuadrícula; debe caer en su lugar tras enderezar. */
@@ -31,7 +37,7 @@ export async function fotoDeHoja(
   { ancho = 1500, alto = 2000, hoja = HOJA_EN_PERSPECTIVA } = {},
 ): Promise<Buffer> {
   const b64 = await page.evaluate(
-    ({ ancho, alto, hoja, COLUMNAS, FILAS }) => {
+    ({ ancho, alto, hoja, COLUMNAS, FILAS, PAPEL }) => {
       const H = (() => {
         // De la hoja (0–1) a la foto (px): homografía de 4 puntos.
         const d = [
@@ -87,7 +93,8 @@ export async function fotoDeHoja(
         x.fillStyle = color;
         x.fill();
       };
-      poligono([H(0, 0), H(1, 0), H(1, 1), H(0, 1)], "#f3f1ea");
+      // Papel gris cálido, NO blanco: así un relleno blanco del PDF se distingue del documento.
+      poligono([H(0, 0), H(1, 0), H(1, 1), H(0, 1)], PAPEL);
       // Cuadrícula de colores en u, v ∈ [0.1, 0.9] × [0.1, 0.7]; renglones debajo.
       for (let i = 0; i < COLUMNAS; i++) {
         for (let j = 0; j < FILAS; j++) {
@@ -105,7 +112,7 @@ export async function fotoDeHoja(
       }
       return c.toDataURL("image/jpeg", 0.9).split(",")[1];
     },
-    { ancho, alto, hoja: hoja.map((p) => ({ ...p })), COLUMNAS, FILAS },
+    { ancho, alto, hoja: hoja.map((p) => ({ ...p })), COLUMNAS, FILAS, PAPEL },
   );
   return Buffer.from(b64, "base64");
 }
@@ -223,4 +230,81 @@ export async function revisarDocumento(page: Page, jpeg: Buffer): Promise<Revisi
     },
     { b64: jpeg.toString("base64"), COLUMNAS, FILAS },
   );
+}
+
+export interface RevisionPdf {
+  pagina: { w: number; h: number };
+  imagen: { ancho: number; alto: number };
+  /** Píxeles casi blancos (≥ 245) en el anillo exterior de 2 px de la página renderizada. */
+  blancosEnBorde: number;
+  anillo: number;
+}
+
+/**
+ * Página `n` del PDF: su MediaBox contra la imagen que lleva, y la página RENDERIZADA (pdftoppm)
+ * revisada en su borde: sin relleno blanco, el borde de la página es el borde del documento.
+ */
+export async function revisarPdf(page: Page, pdf: Buffer, n = 0): Promise<RevisionPdf> {
+  const cajas = [...pdf.toString("latin1").matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)];
+  const caja = cajas[n];
+  if (!caja) throw new Error("El PDF no tiene esa página");
+  const dir = mkdtempSync(join(tmpdir(), "revisar-pdf-"));
+  writeFileSync(join(dir, "d.pdf"), pdf);
+  execFileSync("pdftoppm", [
+    "-png",
+    "-r",
+    "50",
+    "-f",
+    String(n + 1),
+    "-l",
+    String(n + 1),
+    "-singlefile",
+    join(dir, "d.pdf"),
+    join(dir, "p"),
+  ]);
+  const png = readFileSync(join(dir, "p.png")).toString("base64");
+  const jpeg = jpegDePdf(pdf, n).toString("base64");
+  const r = await page.evaluate(
+    async ({ png, jpeg }) => {
+      const cargar = async (src: string) => {
+        const i = new Image();
+        i.src = src;
+        await i.decode();
+        return i;
+      };
+      const foto = await cargar(`data:image/jpeg;base64,${jpeg}`);
+      const pag = await cargar(`data:image/png;base64,${png}`);
+      const c = document.createElement("canvas");
+      c.width = pag.naturalWidth;
+      c.height = pag.naturalHeight;
+      const x = c.getContext("2d")!;
+      x.drawImage(pag, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height).data;
+      let blancos = 0;
+      let anillo = 0;
+      for (let y = 0; y < c.height; y++) {
+        for (let k = 0; k < c.width; k++) {
+          if (y > 1 && y < c.height - 2 && k > 1 && k < c.width - 2) continue;
+          anillo++;
+          const i = (y * c.width + k) * 4;
+          if (d[i] >= 245 && d[i + 1] >= 245 && d[i + 2] >= 245) blancos++;
+        }
+      }
+      return {
+        imagen: { ancho: foto.naturalWidth, alto: foto.naturalHeight },
+        blancosEnBorde: blancos,
+        anillo,
+      };
+    },
+    { png, jpeg },
+  );
+  return { pagina: { w: Number(caja[1]), h: Number(caja[2]) }, ...r };
+}
+
+/** El PDF no tiene margen: página = imagen y su borde es documento, no relleno blanco. */
+export async function pdfSinMargen(page: Page, pdf: Buffer, n = 0) {
+  const r = await revisarPdf(page, pdf, n);
+  expect(r.pagina.w / r.pagina.h, JSON.stringify(r)).toBeCloseTo(r.imagen.ancho / r.imagen.alto, 3);
+  expect(r.blancosEnBorde, JSON.stringify(r)).toBe(0);
+  return r;
 }

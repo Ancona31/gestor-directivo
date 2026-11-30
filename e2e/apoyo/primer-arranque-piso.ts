@@ -121,8 +121,7 @@ async function telefono(
   // "Tomar foto": la entrada de la cámara (capture="environment").
   // Foto vertical de la cámara trasera: píxeles de lado + EXIF Orientation 6.
   await tarjeta.locator('input[data-entrada="camara"]').setInputFiles(FOTO);
-  // Paso de recorte: la foto entera (esta prueba revisa la orientación de cada esquina).
-  await usarRecorte(page, { completa: true });
+  // Estudio: se guarda la foto completa por omisión (esta prueba revisa la orientación de cada esquina).
   await expect(tarjeta.getByRole("img", { name: "Vista previa del estudio" })).toBeVisible();
 
   // Staging (prueba de Ángel): a la clave de servicio le faltaba leer public.archivos y la
