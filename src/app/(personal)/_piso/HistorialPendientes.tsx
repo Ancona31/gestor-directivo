@@ -70,8 +70,13 @@ const vivas = (r: RenglonHistorial) => r.fotos.filter((a) => !a.anulado_en);
 export function detalleHecho(r: RenglonHistorial, conDuracion = false): string {
   const e = estadoRenglon(r);
   const cuando = r.cerrado_en ? fechaCorta(r.cerrado_en) : "";
-  if (e === "anulado")
-    return [`Anulado ${cuando}`.trim(), r.cierre_nota, r.cerrado_por?.nombre]
+  if (e === "anulado" || (e === "no_aplica" && r.cierre_nota))
+    // "Anulado · motivo · quién" y "No aplica · motivo · quién" (0143): siempre a la vista.
+    return [
+      `${e === "anulado" ? "Anulado" : "No aplica"} ${cuando}`.trim(),
+      r.cierre_nota,
+      r.cerrado_por?.nombre,
+    ]
       .filter(Boolean)
       .join(" · ");
   const etiqueta =
