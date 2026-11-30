@@ -127,7 +127,7 @@ export function EditorTema({
             className={editable ? undefined : "pointer-events-none opacity-50"}
           />
           <p className="px-4 text-pie text-texto-secundario">
-            Automático sigue al sistema. El modo oscuro no cambia con el color.
+            Cada color trae su pareja clara y oscura. Automático sigue al sistema.
           </p>
         </section>
 
@@ -136,7 +136,7 @@ export function EditorTema({
             id="tema-color"
             className="px-4 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase"
           >
-            Color del modo claro
+            Color
           </h2>
           <div
             role="radiogroup"
@@ -301,6 +301,11 @@ function MuestraTema({
             <Icono nombre="cheque" tamano={13} grosor={3} />
           </span>
         ) : null}
+      </span>
+      {/* La pareja: el mismo tema de día y de noche. */}
+      <span aria-hidden="true" className="flex gap-1.5 px-1">
+        <span data-tema={tema} data-modo="claro" className="muestra-tema muestra-tema-mini" />
+        <span data-tema={tema} data-modo="oscuro" className="muestra-tema muestra-tema-mini" />
       </span>
       <span className="flex min-w-0 flex-col px-1">
         <span className="truncate text-subencabezado font-semibold text-texto">{nombre}</span>

@@ -12,7 +12,11 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
-import { fondoClaro, type PreferenciaApariencia } from "../src/lib/apariencia/apariencia";
+import {
+  fondoClaro,
+  fondoOscuro,
+  type PreferenciaApariencia,
+} from "../src/lib/apariencia/apariencia";
 
 /**
  * Tema por persona (0130, docs/decisiones/2026-11-30-tema-por-usuario.md): elegir tema,
@@ -173,7 +177,8 @@ test("cada persona elige su tema e intensidad; se ve en Hoy y Censo, persiste y 
     .catch(() => {});
   await page.locator("label", { hasText: /^Oscuro$/ }).click();
   await esperarTema(page, { ...elegido, apariencia: "oscura" });
-  expect(await fondo(page)).toBe("#000000");
+  // La pareja oscura del verde: casi negro teñido, con la misma intensidad.
+  expect(cerca(await fondo(page), fondoOscuro({ ...elegido, apariencia: "oscura" }))).toBe(true);
   await page.locator("label", { hasText: /^Automático$/ }).click();
   await esperarTema(page, elegido);
 

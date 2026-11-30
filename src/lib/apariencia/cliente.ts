@@ -4,8 +4,8 @@ import {
   APARIENCIA_DE_FABRICA,
   COOKIE_APARIENCIA,
   COOKIE_APARIENCIA_SEGUNDOS,
-  FONDO_OSCURO,
   fondoClaro,
+  fondoOscuro,
   leerApariencia,
   rutaDeFabrica,
   serializarApariencia,
@@ -40,7 +40,7 @@ export function aplicarEnDocumento(p: PreferenciaApariencia, documento: Document
     const oscuro =
       p.apariencia === "oscura" ||
       (p.apariencia === "automatica" && (m.getAttribute("media") ?? "").includes("dark"));
-    m.setAttribute("content", oscuro ? FONDO_OSCURO : claro);
+    m.setAttribute("content", oscuro ? fondoOscuro(p) : claro);
   });
 }
 
