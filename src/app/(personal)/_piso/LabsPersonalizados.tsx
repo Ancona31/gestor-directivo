@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Boton, Campo, Modal } from "@/componentes/ui";
+import { Boton, Campo, FilaCampos, Modal } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   fechaMerida,
@@ -264,7 +264,7 @@ export function EditarLab({
               ))}
             </datalist>
           </div>
-          <div className={conHora ? "grid grid-cols-[1fr_7.5rem] gap-2" : undefined}>
+          <FilaCampos>
             <Campo
               etiqueta="Fecha de la toma"
               type="date"
@@ -283,7 +283,7 @@ export function EditarLab({
                 autoFocus={!lab}
               />
             ) : null}
-          </div>
+          </FilaCampos>
           {conHora ? null : (
             <button
               type="button"

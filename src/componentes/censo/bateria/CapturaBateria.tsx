@@ -168,7 +168,7 @@ export function CapturaBateria({
               Agregar hora
             </button>
           ) : (
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex max-w-full min-w-0 items-center gap-1.5">
               <input
                 type="time"
                 aria-label="Hora de la toma (opcional)"
@@ -178,7 +178,7 @@ export function CapturaBateria({
                   const v = e.target.value;
                   alCambiar((x) => ({ ...x, hora: v }));
                 }}
-                className="h-8 rounded-[8px] bg-relleno px-2 text-pie text-texto outline-none"
+                className="h-8 w-[7.5rem] min-w-0 rounded-[8px] bg-relleno px-2 text-pie text-texto outline-none"
               />
               <button
                 type="button"

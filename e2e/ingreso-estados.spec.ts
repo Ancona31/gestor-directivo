@@ -126,6 +126,7 @@ test("teclado y movimiento reducido: Alt+← es Atrás, dígitos al renglón de 
   // Batería (30-nov): la fecha de un toque y el foco ya en el primer renglón numérico.
   await actual(page).getByRole("radio", { name: "Hoy", exact: true }).click();
   await expect(pregunta(page)).toHaveText("Resultados de laboratorio");
+  await expect(actual(page).locator('input[data-bateria-campo="hb"]')).toBeFocused();
   await page.keyboard.type("9.4");
   await expect(actual(page).locator('input[data-bateria-campo="hb"]')).toHaveValue("9.4");
   await expect(actual(page).getByText("Menor de 10 g/dL · quedará en rojo")).toBeVisible();

@@ -1,5 +1,6 @@
 import {
   useId,
+  type CSSProperties,
   type InputHTMLAttributes,
   type ReactNode,
   type TextareaHTMLAttributes,
@@ -45,7 +46,9 @@ export function EnvolturaCampo({
   children,
 }: PropsEnvoltura) {
   return (
-    <div className={clases("flex flex-col gap-1.5", className)}>
+    // min-w-0: dentro de una rejilla o un flex, el campo se encoge con su columna (fecha y hora
+    // en iOS traen un ancho mínimo propio).
+    <div className={clases("flex min-w-0 flex-col gap-1.5", className)}>
       <label
         htmlFor={id}
         className={clases(
@@ -198,5 +201,31 @@ export function Campo(props: PropsCampo) {
     >
       {control}
     </EnvolturaCampo>
+  );
+}
+
+/**
+ * Dos o más campos lado a lado (p. ej. fecha y hora) que se apilan solos cuando no caben: cada
+ * uno pide al menos `minimo` (8.5rem por omisión) y nunca se encima ni se sale del contenedor.
+ */
+export function FilaCampos({
+  children,
+  minimo = "8.5rem",
+  className,
+}: {
+  children: ReactNode;
+  minimo?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      className={clases(
+        "grid gap-2 grid-cols-[repeat(auto-fit,minmax(min(100%,var(--minimo-campo)),1fr))]",
+        className,
+      )}
+      style={{ "--minimo-campo": minimo } as CSSProperties}
+    >
+      {children}
+    </div>
   );
 }
