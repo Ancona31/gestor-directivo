@@ -1,7 +1,5 @@
-import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
-import type { Database } from "../src/tipos/bd";
-import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
+import { haySupabase, ipDePrueba, motivoSinSupabase, clienteDePruebas } from "./apoyo/supabase";
 import {
   entrarComoResidente,
   estanciaDe,
@@ -22,10 +20,7 @@ test.beforeEach(async ({ context }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
 });
 
-const bd = () =>
-  createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+const bd = () => clienteDePruebas();
 const embudo = (page: Page) => page.getByRole("dialog");
 const actual = (page: Page) => embudo(page).locator("[data-paso]:not([data-saliente])");
 const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");

@@ -10,6 +10,7 @@ import {
   motivoSinSupabase,
   sembrarJefatura,
   type Jefatura,
+  clienteDePruebas,
 } from "./apoyo/supabase";
 
 // Ficha, ronda 3 (docs/decisiones/2026-11-30-salidas-labs-adjuntos.md): laboratorios
@@ -20,11 +21,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 test.describe.configure({ timeout: 120_000 });
 
 function bd() {
-  return createClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SECRET_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  return clienteDePruebas();
 }
 
 /** PNG RGB sintético (degradado con rayas): suficiente para comprimir a JPEG en el navegador. */

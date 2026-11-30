@@ -20,6 +20,7 @@ import {
   sesionDeCookies,
   sesionesDe,
   type Jefatura,
+  clienteDePruebas,
 } from "./apoyo/supabase";
 
 // Seguridad del acceso (0080–0083): passkeys con el autenticador virtual de Chromium (CDP
@@ -307,11 +308,7 @@ test("jefe suplente: cuenta por enlace de un solo uso y segundo factor con passk
  * con el titular con segundo factor y con el suplente en su periodo. Todo en localhost (passkey).
  */
 async function accionesDeJefe(page: Page, servicioId: string, cama: string, paciente: string) {
-  const bd = createClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SECRET_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  const bd = clienteDePruebas();
   await page.goto(`${LOCAL}/jefatura/servicio`);
   await page.getByRole("button", { name: "Agregar camas…" }).click();
   const tarjeta = page.getByRole("dialog", { name: "Agregar camas" });

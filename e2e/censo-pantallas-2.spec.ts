@@ -1,6 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import type { Database } from "../src/tipos/bd";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -9,6 +7,7 @@ import {
   motivoSinSupabase,
   sembrarJefatura,
   type Jefatura,
+  clienteDePruebas,
 } from "./apoyo/supabase";
 
 // Pantallas del censo, ronda 2 (docs/decisiones/2026-11-29-ronda-nocturna.md y "Gravedad" de
@@ -24,11 +23,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 function bd() {
-  return createClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SECRET_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  return clienteDePruebas();
 }
 
 const nss = () => String(1_000_000_000 + Math.floor(Math.random() * 8_999_999_999)).slice(0, 10);

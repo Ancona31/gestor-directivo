@@ -1,9 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
-import type { Database } from "../src/tipos/bd";
-import { haySupabase, ipDePrueba } from "./apoyo/supabase";
+import { haySupabase, ipDePrueba, clienteDePruebas } from "./apoyo/supabase";
 import {
   entrarComoResidente,
   nssFicticio,
@@ -41,13 +39,7 @@ for (const [ancho, alto, tema] of [
     const page = await ctx.newPage();
     const n = (x: string) => `${ancho}-${tema === "light" ? "claro" : "oscuro"}-${x}`;
     const s = await sembrarCensoIngreso();
-    await createClient<Database>(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SECRET_KEY!,
-      {
-        auth: { persistSession: false },
-      },
-    )
+    await clienteDePruebas()
       .from("camas")
       .insert(
         ["301-A", "301-B", "302-A", "302-B", "303-A", "303-B"].map((identificador, orden) => ({
