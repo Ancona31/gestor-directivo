@@ -1,0 +1,842 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Navegación por bloques</title>
+<style>
+/* Maqueta de navegación por bloques. Misma familia que censo.html y embudos-salida.html:
+   tokens del sistema (iOS/macOS), Liquid Glass "vidrio claro" (6 px · 190 % · 12 % · brillo 1.06),
+   un protagonista por pantalla, rojo solo para lo que pide acción hoy, nada parpadea. */
+:root{
+  --bg:#F2F2F7; --bg-elev:#FFFFFF; --cell:#FFFFFF; --cell-press:#E5E5EA;
+  --label:#000000; --label2:rgba(60,60,67,.66); --label3:rgba(60,60,67,.36);
+  --sep:rgba(60,60,67,.17); --fill:rgba(120,120,128,.20); --fill2:rgba(120,120,128,.16); --fill3:rgba(118,118,128,.12); --fill4:rgba(116,116,128,.08);
+  --blue:#007AFF; --red:#FF3B30; --orange:#FF9500; --yellow:#FFCC00; --green:#34C759; --mint:#00C7BE; --teal:#30B0C7; --cyan:#32ADE6; --indigo:#5856D6; --purple:#AF52DE; --pink:#FF2D55; --brown:#A2845E; --gray:#8E8E93;
+  --red-text:#D70015; --orange-text:#C93400; --green-text:#248A3D; --blue-text:#0062CC;
+  --on-tint:#FFFFFF;
+  --glass-hi:rgba(255,255,255,.95); --glass-line:rgba(0,0,0,.07);
+  --shadow:rgba(0,0,0,.14); --shadow2:rgba(0,0,0,.06);
+  --thumb:#FFFFFF; --thumb-line:rgba(0,0,0,.04);
+  --amb1:rgba(16,70,150,.22); --amb2:rgba(40,120,200,.15); --amb3:rgba(140,190,235,.22);
+  --glass-base:#FFFFFF; --glass-rim:rgba(255,255,255,.95); --glass-rim-lo:rgba(255,255,255,.35); --glass-edge:rgba(0,0,0,.06); --glass-sheen:rgba(255,255,255,.62);
+  --sh-1:rgba(0,0,0,.07); --sh-2:rgba(0,0,0,.14); --sh-3:rgba(0,0,0,.22);
+  --focus:rgba(0,122,255,.55);
+  --desk:#E3E6EC; --bezel:#1C1C1E; --dash:rgba(60,60,67,.28);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000; --bg-elev:#1C1C1E; --cell:#1C1C1E; --cell-press:#3A3A3C;
+    --label:#FFFFFF; --label2:rgba(235,235,245,.66); --label3:rgba(235,235,245,.36);
+    --sep:rgba(84,84,88,.6); --fill:rgba(120,120,128,.36); --fill2:rgba(120,120,128,.32); --fill3:rgba(118,118,128,.24); --fill4:rgba(118,118,128,.18);
+    --blue:#0A84FF; --red:#FF453A; --orange:#FF9F0A; --yellow:#FFD60A; --green:#30D158; --mint:#63E6E2; --teal:#40C8E0; --cyan:#64D2FF; --indigo:#5E5CE6; --purple:#BF5AF2; --pink:#FF375F; --brown:#AC8E68; --gray:#98989D;
+    --red-text:#FF6961; --orange-text:#FFB340; --green-text:#30DB5B; --blue-text:#409CFF;
+    --on-tint:#FFFFFF;
+    --glass-hi:rgba(255,255,255,.30); --glass-line:rgba(255,255,255,.09);
+    --shadow:rgba(0,0,0,.55); --shadow2:rgba(0,0,0,.35);
+    --thumb:#636366; --thumb-line:rgba(255,255,255,.06);
+    --amb1:rgba(20,80,170,.40); --amb2:rgba(30,100,190,.22); --amb3:rgba(70,140,210,.14);
+    --glass-base:#2B2B30; --glass-rim:rgba(255,255,255,.42); --glass-rim-lo:rgba(255,255,255,.10); --glass-edge:rgba(255,255,255,.08); --glass-sheen:rgba(255,255,255,.16);
+    --sh-1:rgba(0,0,0,.35); --sh-2:rgba(0,0,0,.5); --sh-3:rgba(0,0,0,.6);
+    --focus:rgba(10,132,255,.7);
+    --desk:#101114; --bezel:#3A3A3C; --dash:rgba(235,235,245,.24);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#000000; --bg-elev:#1C1C1E; --cell:#1C1C1E; --cell-press:#3A3A3C;
+  --label:#FFFFFF; --label2:rgba(235,235,245,.66); --label3:rgba(235,235,245,.36);
+  --sep:rgba(84,84,88,.6); --fill:rgba(120,120,128,.36); --fill2:rgba(120,120,128,.32); --fill3:rgba(118,118,128,.24); --fill4:rgba(118,118,128,.18);
+  --blue:#0A84FF; --red:#FF453A; --orange:#FF9F0A; --yellow:#FFD60A; --green:#30D158; --mint:#63E6E2; --teal:#40C8E0; --cyan:#64D2FF; --indigo:#5E5CE6; --purple:#BF5AF2; --pink:#FF375F; --brown:#AC8E68; --gray:#98989D;
+  --red-text:#FF6961; --orange-text:#FFB340; --green-text:#30DB5B; --blue-text:#409CFF;
+  --on-tint:#FFFFFF;
+  --glass-hi:rgba(255,255,255,.30); --glass-line:rgba(255,255,255,.09);
+  --shadow:rgba(0,0,0,.55); --shadow2:rgba(0,0,0,.35);
+  --thumb:#636366; --thumb-line:rgba(255,255,255,.06);
+  --amb1:rgba(20,80,170,.40); --amb2:rgba(30,100,190,.22); --amb3:rgba(70,140,210,.14);
+  --glass-base:#2B2B30; --glass-rim:rgba(255,255,255,.42); --glass-rim-lo:rgba(255,255,255,.10); --glass-edge:rgba(255,255,255,.08); --glass-sheen:rgba(255,255,255,.16);
+  --sh-1:rgba(0,0,0,.35); --sh-2:rgba(0,0,0,.5); --sh-3:rgba(0,0,0,.6);
+  --focus:rgba(10,132,255,.7);
+  --desk:#101114; --bezel:#3A3A3C; --dash:rgba(235,235,245,.24);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+body{background:var(--desk);color:var(--label);margin:0;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,sans-serif;
+  font-size:15px;line-height:1.33;letter-spacing:-.015em;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--desk)}
+button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:10px}
+.num{font-variant-numeric:tabular-nums}
+
+/* Iconos y mosaicos (iguales a las maquetas aprobadas) */
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.ic.sm{width:15px;height:15px}.ic.xs{width:12px;height:12px;stroke-width:2.4}
+.tile{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;color:var(--on-tint);flex:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(0,0,0,.08)}
+.tile .ic{width:15px;height:15px;stroke-width:2.2}
+.tile.sm{width:20px;height:20px;border-radius:6px}.tile.sm .ic{width:12px;height:12px}
+.tile.lg{width:40px;height:40px;border-radius:11px}.tile.lg .ic{width:22px;height:22px}
+.t-red{background:linear-gradient(180deg,color-mix(in srgb,var(--red) 82%,white),var(--red))}
+.t-orange{background:linear-gradient(180deg,color-mix(in srgb,var(--orange) 82%,white),var(--orange))}
+.t-yellow{background:linear-gradient(180deg,color-mix(in srgb,var(--yellow) 82%,white),var(--yellow))}
+.t-green{background:linear-gradient(180deg,color-mix(in srgb,var(--green) 82%,white),var(--green))}
+.t-teal{background:linear-gradient(180deg,color-mix(in srgb,var(--teal) 82%,white),var(--teal))}
+.t-blue{background:linear-gradient(180deg,color-mix(in srgb,var(--blue) 82%,white),var(--blue))}
+.t-indigo{background:linear-gradient(180deg,color-mix(in srgb,var(--indigo) 82%,white),var(--indigo))}
+.t-purple{background:linear-gradient(180deg,color-mix(in srgb,var(--purple) 82%,white),var(--purple))}
+.t-pink{background:linear-gradient(180deg,color-mix(in srgb,var(--pink) 82%,white),var(--pink))}
+.t-brown{background:linear-gradient(180deg,color-mix(in srgb,var(--brown) 82%,white),var(--brown))}
+.t-gray{background:linear-gradient(180deg,color-mix(in srgb,var(--gray) 82%,white),var(--gray))}
+
+/* Liquid Glass */
+.glass{position:relative;isolation:isolate;
+  background:var(--g-fill,color-mix(in srgb,var(--glass-base) var(--g-alpha,12%),transparent));
+  -webkit-backdrop-filter:blur(var(--g-blur,6px)) saturate(var(--g-sat,190%)) brightness(var(--g-bri,1.06));
+  backdrop-filter:blur(var(--g-blur,6px)) saturate(var(--g-sat,190%)) brightness(var(--g-bri,1.06));
+  box-shadow:inset 0 1px 1px -.5px var(--glass-rim),inset 0 -1px 1px -.5px var(--glass-rim-lo),0 0 0 .5px var(--glass-edge),0 4px 12px -2px var(--sh-1),0 16px 36px -14px var(--sh-2)}
+.glass::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(140deg,var(--glass-rim) 0%,transparent 30%,transparent 62%,var(--glass-rim-lo) 82%,var(--glass-rim) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.glass::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(120% 70% at 30% 0%,var(--glass-sheen),transparent 60%);opacity:.9}
+.glass.thick{--g-alpha:40%}
+
+/* ---------- Página de la maqueta ---------- */
+.page{max-width:1240px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 56px}
+.top{display:flex;align-items:flex-start;gap:12px;justify-content:space-between}
+.top-l{min-width:0}
+.pill-fict{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px 0 8px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--orange-text);--g-alpha:40%}
+.pill-fict .ic{color:var(--orange)}
+.eyebrow{margin:12px 0 2px;font-size:13px;font-weight:600;color:var(--label2)}
+h1.title{margin:0;font-size:34px;line-height:40px;font-weight:700;letter-spacing:-.035em;text-wrap:balance}
+.lede{margin:4px 0 0;font-size:15px;color:var(--label2);max-width:64ch}
+.icon-btn{width:40px;height:40px;border-radius:999px;display:grid;place-items:center;color:var(--label);flex:none;--g-alpha:40%;transition:transform .18s cubic-bezier(.3,.7,.3,1.3)}
+.icon-btn:active{transform:scale(.92)}
+
+.scenes-bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;padding:12px 0 10px;margin-top:6px}
+.scenes{display:flex;gap:4px;padding:4px;border-radius:16px;overflow-x:auto;scrollbar-width:none;--g-alpha:40%}
+.scenes::-webkit-scrollbar{display:none}
+.scenes button{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 12px;border-radius:12px;font-size:14px;font-weight:600;color:var(--label2);white-space:nowrap;transition:background-color .24s,color .24s}
+.scenes button .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:99px;background:var(--fill3);font-size:11.5px;font-weight:700;color:var(--label2);font-variant-numeric:tabular-nums}
+.scenes button[aria-selected="true"]{background:var(--thumb);color:var(--label);box-shadow:0 2px 8px var(--shadow2),0 0 0 .5px var(--thumb-line)}
+.scenes button[aria-selected="true"] .n{background:var(--blue);color:var(--on-tint)}
+
+.note{display:flex;gap:10px;align-items:flex-start;margin:6px 2px 14px;font-size:15px;line-height:21px;color:var(--label);max-width:80ch}
+.note .ic{color:var(--blue);margin-top:1px}
+.note b{font-weight:600}
+.note-wrap{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 16px}
+.mini-seg{display:inline-flex;gap:2px;padding:2px;border-radius:10px;background:var(--fill3);flex:none}
+.mini-seg button{min-height:30px;padding:0 11px;border-radius:8px;font-size:13px;font-weight:600;color:var(--label2)}
+.mini-seg button[aria-pressed="true"]{background:var(--thumb);color:var(--label);box-shadow:0 1px 3px var(--sh-1),0 0 0 .5px var(--thumb-line)}
+
+/* Ajuste de la ventana de escritorio al ancho disponible */
+.fit{overflow-x:auto;overflow-y:hidden;border-radius:16px;scrollbar-width:thin}
+.fit-sizer{position:relative}
+.fit-hint{display:none;font-size:12.5px;color:var(--label2);margin:6px 2px 0}
+.fit.scrolls+.fit-hint{display:block}
+
+/* ---------- Ventana de escritorio (macOS) ---------- */
+.mac{position:absolute;left:0;top:0;width:1180px;height:740px;transform-origin:0 0;border-radius:16px;overflow:hidden;background:var(--bg);
+  box-shadow:0 0 0 .5px var(--glass-edge),0 22px 60px -20px var(--sh-3),0 6px 16px -6px var(--sh-1);font-size:15px}
+.mac-amb{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(55% 75% at 0% 0%,var(--amb1),transparent 72%),radial-gradient(45% 55% at 100% 0%,var(--amb2),transparent 70%),radial-gradient(60% 60% at 20% 100%,var(--amb3),transparent 70%)}
+.side{position:absolute;z-index:5;left:10px;top:10px;bottom:10px;width:232px;border-radius:22px;padding:12px 10px 10px;display:flex;flex-direction:column;--g-alpha:40%}
+.lights{display:flex;gap:8px;padding:2px 6px 12px}
+.lights i{width:12px;height:12px;border-radius:99px;background:var(--fill);box-shadow:inset 0 0 0 .5px var(--glass-edge)}
+.svc{display:flex;align-items:center;gap:10px;padding:0 6px 6px}
+.svc b{display:block;font-size:14px;font-weight:700;letter-spacing:-.02em;line-height:17px}
+.svc small{display:block;font-size:12px;color:var(--label2)}
+.sb-h{font-size:11px;font-weight:700;color:var(--label2);letter-spacing:.05em;text-transform:uppercase;padding:14px 8px 5px}
+.sb-list{display:flex;flex-direction:column;gap:1px}
+.sb-item{display:flex;align-items:center;gap:9px;width:100%;min-height:32px;padding:4px 8px;border-radius:9px;font-size:13.5px;font-weight:500;color:var(--label);transition:background-color .15s}
+.sb-item:hover{background:var(--fill4)}
+.sb-item[aria-current="page"]{background:color-mix(in srgb,var(--blue) 15%,transparent);color:var(--blue-text);font-weight:600}
+.sb-item .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-item .tag{font-size:10.5px;font-weight:600;color:var(--label2);background:var(--fill3);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.sb-item .cnt{font-size:12px;color:var(--label2);font-variant-numeric:tabular-nums}
+.sb-hint{font-size:12.5px;color:var(--label2);padding:6px 8px;line-height:17px}
+.sb-grow{flex:1}
+.sb-foot{display:flex;flex-direction:column;gap:2px;padding-top:8px;box-shadow:inset 0 .5px 0 var(--sep)}
+.sb-gear .ic{color:var(--label2)}
+.sb-gear[aria-current="page"] .ic{color:var(--blue-text)}
+.sb-gear .dot{min-width:18px;height:18px;border-radius:99px;background:var(--fill2);font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px;color:var(--label)}
+.me{display:flex;align-items:center;gap:9px;padding:6px 8px 2px;font-size:12.5px;color:var(--label2)}
+.ava{width:26px;height:26px;border-radius:99px;display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--on-tint);background:linear-gradient(180deg,color-mix(in srgb,var(--indigo) 80%,white),var(--indigo));flex:none}
+.me b{display:block;color:var(--label);font-weight:600;font-size:13px}
+.back-row{display:flex;align-items:center;gap:6px;min-height:30px;padding:2px 8px;border-radius:9px;font-size:13px;font-weight:600;color:var(--blue-text)}
+.back-row:hover{background:var(--fill4)}
+
+.main{position:absolute;left:252px;right:0;top:0;bottom:0;z-index:2;display:flex;flex-direction:column}
+.tbar{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:12px 14px 6px 10px}
+.home-btn{justify-self:start;display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px 0 10px;border-radius:999px;font-size:13.5px;font-weight:600;color:var(--label);--g-alpha:40%;transition:transform .15s}
+.home-btn:active{transform:scale(.95)}
+.home-btn[aria-pressed="true"]{color:var(--blue-text)}
+.blocks{display:grid;grid-template-columns:repeat(4,auto);gap:2px;padding:3px;border-radius:999px;--g-alpha:40%}
+.blocks button{display:flex;align-items:center;gap:6px;min-height:30px;padding:0 15px;border-radius:999px;font-size:13.5px;font-weight:600;color:var(--label);transition:background-color .24s,color .24s,transform .15s}
+.blocks button:active{transform:scale(.95)}
+.blocks button .ic{width:15px;height:15px}
+.blocks button[aria-pressed="true"]{background:var(--thumb);color:var(--label);box-shadow:0 2px 8px var(--shadow2),0 0 0 .5px var(--thumb-line),inset 0 1px 0 var(--glass-hi)}
+.blocks button[aria-pressed="true"] .ic{color:var(--blue)}
+.blocks button.later{color:var(--label2)}
+.blocks button.later[aria-pressed="true"]{color:var(--label)}
+.when{justify-self:end;font-size:12.5px;color:var(--label2);white-space:nowrap}
+.content{flex:1;min-height:0;overflow-y:auto;padding:6px 18px 22px 12px;scrollbar-width:thin}
+.content.enter{animation:enter .22s ease-out}
+@keyframes enter{from{opacity:.0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* Contenido: encabezado de vista */
+.vh{display:flex;align-items:flex-end;gap:12px;justify-content:space-between;padding:6px 6px 12px}
+.vh .eyebrow{margin:0 0 2px;font-size:12.5px}
+.vh h2{margin:0;font-size:26px;line-height:31px;font-weight:700;letter-spacing:-.03em}
+.vh p{margin:2px 0 0;font-size:13.5px;color:var(--label2)}
+.pill-btn{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 13px;border-radius:999px;font-size:13.5px;font-weight:600;color:var(--blue-text);background:var(--fill4);white-space:nowrap;transition:transform .15s}
+.pill-btn:active{transform:scale(.95)}
+.pill-btn.solid{background:var(--blue);color:var(--on-tint)}
+
+/* Tablero */
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);background:var(--cell);border-radius:22px;box-shadow:0 0 0 .5px var(--glass-line),0 8px 24px -14px var(--shadow)}
+.hero>div{padding:16px 18px 14px;min-width:0}
+.hero>div+div{box-shadow:inset .5px 0 0 var(--sep)}
+.kick{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--label2)}
+.bign{font-size:46px;line-height:50px;font-weight:700;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin-top:4px}
+.bign small{font-size:17px;font-weight:600;color:var(--label2);letter-spacing:-.015em;margin-left:4px}
+.bign.red{color:var(--red-text)}
+.gauge{height:6px;border-radius:9px;background:var(--fill3);overflow:hidden;margin:8px 0 10px;max-width:420px}
+.gauge i{display:block;height:100%;border-radius:9px;background:var(--green)}
+.facts{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--label2)}
+.facts b{color:var(--label);font-weight:700;font-variant-numeric:tabular-nums}
+.gl{list-style:none;margin:6px 0 0;padding:0;font-size:14px;display:flex;flex-direction:column;gap:3px}
+.gl span{color:var(--label2);margin-right:6px}
+.go{display:inline-flex;align-items:center;gap:2px;font-size:12.5px;font-weight:600;color:var(--blue-text);padding:4px 6px;margin:-4px -6px;border-radius:8px;white-space:nowrap}
+.go:hover{background:var(--fill4)}
+.go .ic{width:13px;height:13px}
+.hero-foot{display:flex;justify-content:flex-end;margin-top:8px}
+
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px;align-items:start}
+.cols.tb{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr)}
+.stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+.dcard{background:var(--cell);border-radius:18px;box-shadow:0 0 0 .5px var(--glass-line);overflow:hidden;min-width:0}
+.dcard-h{display:flex;align-items:center;gap:8px;padding:12px 14px 8px}
+.dcard-h h3{margin:0;flex:1;min-width:0;font-size:15px;font-weight:700;letter-spacing:-.02em}
+.dcard-h h3 span{font-weight:500;font-size:12.5px;color:var(--label2);margin-left:4px}
+.dsum{padding:0 14px 8px;font-size:13.5px;color:var(--label2)}
+.dsum b{color:var(--label);font-weight:700;font-variant-numeric:tabular-nums}
+.drow{position:relative;display:flex;align-items:center;gap:10px;min-height:38px;padding:5px 14px;font-size:14px;width:100%}
+.drow+.drow::before{content:"";position:absolute;top:0;left:44px;right:0;height:.5px;background:var(--sep)}
+.drow .l{flex:1;min-width:0}
+.drow .l small{display:block;font-size:12px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drow .n{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.drow.dim{color:var(--label3)}
+.drow.dim .n{font-size:14px;font-weight:600}
+.drow.tm .t{width:40px;flex:none;font-size:12.5px;color:var(--label2);font-variant-numeric:tabular-nums}
+.drow.tm+.drow.tm::before{left:64px}
+.st{font-size:11.5px;font-weight:600;color:var(--label2);background:var(--fill4);border-radius:6px;padding:2px 7px;white-space:nowrap}
+.bar-row{display:grid;grid-template-columns:118px minmax(0,1fr) 26px;align-items:center;gap:10px;padding:5px 14px;font-size:13.5px}
+.bar-row .bar{height:8px;border-radius:9px;background:var(--fill3);overflow:hidden}
+.bar-row .bar i{display:block;height:100%;border-radius:9px;background:color-mix(in srgb,var(--blue) 70%,var(--fill))}
+.bar-row .n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.bar-row small{display:block;font-size:11.5px;color:var(--label2)}
+.handoff{padding:0 14px 12px;font-size:14px}
+.handoff .who{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:15px;font-weight:600;margin:2px 0 4px}
+.handoff .who .ic{color:var(--label2)}
+.handoff p{margin:0;color:var(--label2);font-size:13px}
+.handoff p+p{margin-top:6px;padding-top:6px;box-shadow:inset 0 .5px 0 var(--sep)}
+.mini-btn{font-size:12.5px;font-weight:600;color:var(--blue-text);background:var(--fill4);border-radius:999px;padding:5px 10px;white-space:nowrap}
+.pad-b{padding-bottom:6px}
+
+/* Hoy en el piso (resumen) */
+.occline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:0 6px 10px;font-size:14px;color:var(--label2)}
+.occline b{font-size:17px;color:var(--label);font-variant-numeric:tabular-nums}
+.occline .ic{color:var(--label2)}
+.hblk-h{display:flex;align-items:baseline;gap:8px;margin:4px 6px 8px;font-size:16px;font-weight:700;letter-spacing:-.02em}
+.hblk-h span{font-size:12.5px;font-weight:500;color:var(--label2)}
+.hero-row{display:flex;align-items:center;gap:12px;background:var(--cell);border-radius:18px;padding:12px 14px;box-shadow:0 0 0 .5px var(--glass-line);margin-bottom:14px;width:100%}
+.hero-row .l{flex:1;min-width:0}
+.hero-row small{display:block;font-size:12.5px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-row .n{font-size:32px;line-height:34px;font-weight:700;color:var(--red-text);font-variant-numeric:tabular-nums}
+.gfacts{padding:10px 14px;font-size:14px;line-height:22px}
+.gfacts+.gfacts{box-shadow:inset 0 .5px 0 var(--sep)}
+.gfacts .f{white-space:nowrap}
+.gfacts b{font-size:18px;color:var(--blue-text);font-variant-numeric:tabular-nums;margin-right:3px}
+.gfacts .k{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--label2)}
+.ref{display:flex;gap:8px;align-items:center;margin:14px 6px 0;font-size:12.5px;color:var(--label2)}
+.ref .ic{color:var(--label3)}
+.mrow{display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:14px;position:relative}
+.mrow+.mrow::before{content:"";position:absolute;top:0;left:62px;right:0;height:.5px;background:var(--sep)}
+.bed{width:38px;height:38px;border-radius:11px;background:var(--fill3);display:grid;place-items:center;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;flex:none;line-height:1}
+.bed small{display:block;font-size:9.5px;font-weight:600;color:var(--label2)}
+.mrow .l{flex:1;min-width:0}
+.mrow .l small{display:block;font-size:12px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcnt{font-size:12px;font-weight:700;color:var(--label2);background:var(--fill4);border-radius:8px;padding:2px 7px;font-variant-numeric:tabular-nums}
+.ial{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:600;color:var(--red-text);margin-left:6px}
+.ial .ic{width:12px;height:12px}
+
+/* Censo compacto */
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{font-size:11.5px;font-weight:600;color:var(--label2);text-align:left;padding:8px 12px;box-shadow:inset 0 -.5px 0 var(--sep)}
+.tbl td{padding:8px 12px;box-shadow:inset 0 -.5px 0 var(--sep);white-space:nowrap}
+.tbl tr:last-child td{box-shadow:none}
+.tbl td.c{font-weight:700;font-variant-numeric:tabular-nums}
+.tbl td.d{color:var(--label2);white-space:normal}
+
+/* Destinos por definir */
+.tbd-chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--label);background:var(--fill3)}
+.tbd-chip .ic{color:var(--label2)}
+.tbd{border:1.5px dashed var(--dash);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.tbd .tag-line{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tbd h3{margin:0;font-size:20px;letter-spacing:-.025em}
+.tbd p{margin:0;max-width:62ch;color:var(--label2);font-size:14.5px}
+.tbd p b{color:var(--label);font-weight:600}
+.tbd .sibs{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.sib{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border-radius:12px;background:var(--fill4);font-size:13px;font-weight:600}
+.sib[aria-current="page"]{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue-text)}
+
+/* Configuración */
+.cfg-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.cfg-h{font-size:12px;font-weight:600;color:var(--label2);margin:0 6px 6px;text-transform:uppercase;letter-spacing:.04em}
+.crow{position:relative;display:flex;align-items:center;gap:11px;width:100%;min-height:52px;padding:8px 14px;font-size:15px;transition:background-color .12s}
+.crow:hover{background:var(--fill4)}
+.crow+.crow::before{content:"";position:absolute;top:0;left:51px;right:0;height:.5px;background:var(--sep)}
+.crow .l{flex:1;min-width:0}
+.crow .l small{display:block;font-size:12.5px;color:var(--label2)}
+.crow .chev{color:var(--label3)}
+.crow .v{font-size:13.5px;color:var(--label2);text-align:right}
+.crow.att .v{color:var(--orange-text);font-weight:600}
+.cfg-detail .dcard{margin-bottom:12px}
+.now-badge{font-size:11.5px;font-weight:600;color:var(--green-text);background:color-mix(in srgb,var(--green) 13%,transparent);border-radius:6px;padding:2px 7px;white-space:nowrap}
+
+/* Paso de entrada a Configuración */
+.callout{position:absolute;z-index:8;left:252px;bottom:62px;width:260px;padding:12px 14px;border-radius:16px;font-size:13.5px;line-height:18px;background:var(--bg-elev);box-shadow:0 0 0 .5px var(--glass-edge),0 12px 30px -10px var(--sh-3)}
+.callout::after{content:"";position:absolute;left:-7px;bottom:12px;width:14px;height:14px;transform:rotate(45deg);background:var(--bg-elev);box-shadow:-.5px .5px 0 var(--glass-edge)}
+.callout b{font-weight:600}
+.ring{box-shadow:0 0 0 2px var(--blue)}
+
+/* ---------- Teléfonos ---------- */
+.phones{display:flex;flex-wrap:wrap;gap:28px 40px;justify-content:center;align-items:flex-start}
+.ph-col{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:100%}
+.ph-cap{text-align:center;max-width:300px}
+.ph-cap b{display:block;font-size:15px}
+.ph-cap span{font-size:13px;color:var(--label2)}
+.phone{position:relative;width:300px;max-width:100%;height:640px;border-radius:46px;padding:9px;background:var(--bezel);box-shadow:0 24px 60px -24px var(--sh-3),0 0 0 .5px var(--glass-edge)}
+.screen{position:relative;height:100%;border-radius:38px;overflow:hidden;background:var(--bg);font-size:15px}
+.screen .mac-amb{opacity:.8}
+.sbar{position:absolute;top:0;left:0;right:0;height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:13px;font-weight:600;z-index:6}
+.sbar .isl{position:absolute;left:50%;top:9px;width:84px;height:24px;border-radius:99px;background:#000;transform:translateX(-50%)}
+.pscroll{position:absolute;inset:0;overflow-y:auto;padding:46px 14px 96px;scrollbar-width:none;z-index:2}
+.pscroll::-webkit-scrollbar{display:none}
+.ptop{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;margin-bottom:4px}
+.ptitle{margin:4px 2px 10px;font-size:28px;line-height:33px;font-weight:700;letter-spacing:-.03em}
+.peyebrow{margin:0 2px;font-size:12px;font-weight:600;color:var(--label2)}
+.blk-pill{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px 0 12px;border-radius:999px;font-size:14px;font-weight:600;--g-alpha:40%}
+.blk-pill .ic{width:14px;height:14px;color:var(--label2)}
+.blk-pill .bi{width:16px;height:16px;color:var(--blue)}
+.p-ava{width:32px;height:32px;font-size:12px}
+.plist{background:var(--cell);border-radius:18px;box-shadow:0 0 0 .5px var(--glass-line);overflow:hidden;margin-bottom:12px}
+.plist .drow{min-height:44px;font-size:15px}
+.plist .drow+.drow::before{left:48px}
+.ph-h{margin:12px 4px 6px;font-size:16px;font-weight:700;letter-spacing:-.02em}
+.tabbar{position:absolute;z-index:6;left:12px;right:12px;bottom:14px;height:58px;border-radius:999px;padding:4px;display:grid;--g-alpha:40%}
+.tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:999px;font-size:10px;font-weight:600;color:var(--label);transition:background-color .24s,color .24s;min-width:0}
+.tabbar button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+.tabbar button .ic{width:22px;height:22px;stroke-width:1.9}
+.tabbar button[aria-selected="true"]{color:var(--blue-text);background:color-mix(in srgb,var(--glass-base) 30%,transparent);box-shadow:inset 0 1px 1px var(--glass-rim),0 0 0 .5px var(--glass-edge),0 2px 8px var(--sh-1)}
+.menu{position:absolute;z-index:9;left:12px;top:86px;width:236px;border-radius:20px;padding:6px;--g-alpha:88%;--g-blur:18px;animation:fadein .24s ease-out}
+@keyframes fadein{from{opacity:0;filter:blur(4px)}to{opacity:1;filter:none}}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:0 10px;border-radius:12px;font-size:15px}
+.menu button:hover{background:var(--fill4)}
+.menu button[aria-current="true"]{font-weight:600}
+.menu button .ck{margin-left:auto;color:var(--blue)}
+.menu button small{font-size:11px;color:var(--label2);margin-left:auto}
+.menu hr{border:0;height:.5px;background:var(--sep);margin:4px 8px}
+.menu-scrim{position:absolute;inset:0;z-index:8;background:transparent}
+.ptbd{border:1.5px dashed var(--dash);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--label2)}
+.ptbd h4{margin:0;font-size:17px;color:var(--label)}
+.ptbd p{margin:0}
+
+/* Lo que necesito que me digas */
+.ask{margin-top:34px;background:var(--cell);border-radius:22px;padding:18px 20px 8px;box-shadow:0 0 0 .5px var(--glass-line)}
+.ask h2{margin:0 0 4px;font-size:22px;letter-spacing:-.025em}
+.ask>p{margin:0 0 6px;color:var(--label2);font-size:14px}
+.ask ol{margin:0;padding:0;list-style:none;counter-reset:q}
+.ask li{counter-increment:q;display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 10px;padding:12px 0;box-shadow:inset 0 -.5px 0 var(--sep)}
+.ask li:last-child{box-shadow:none}
+.ask li::before{content:counter(q);display:grid;place-items:center;width:24px;height:24px;border-radius:99px;background:var(--fill3);font-size:12.5px;font-weight:700;color:var(--label2)}
+.ask li b{font-weight:600}
+.ask .opts{grid-column:2;display:flex;flex-wrap:wrap;gap:6px}
+.ask .opts span{font-size:12.5px;color:var(--label2);background:var(--fill4);border-radius:8px;padding:3px 8px}
+.ask .opts span.cur{color:var(--blue-text);background:color-mix(in srgb,var(--blue) 12%,transparent);font-weight:600}
+
+@media (max-width:640px){
+  h1.title{font-size:28px;line-height:33px}
+  .scenes button{flex:0 0 auto;padding:0 10px}
+  .ask{padding:16px 14px 6px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></symbol>
+  <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11.5" r="1.8"/></symbol>
+  <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/></symbol>
+  <symbol id="i-allergy" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.8-3.3 8.3-7.5 9.5-4.2-1.2-7.5-4.7-7.5-9.5V6z"/><path d="M12 8v5M12 16.3v.2"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.2 9a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 9V3M7.3 15h9.4"/></symbol>
+  <symbol id="i-ecg" viewBox="0 0 24 24"><path d="M2.5 12h4l2-5 3.5 11 2.5-8 1.5 2h5.5"/></symbol>
+  <symbol id="i-xray" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M12 6v12M8.5 9c1.5.8 2.5.8 3.5 0 1 .8 2 .8 3.5 0M8.5 12.5c1.5.8 2.5.8 3.5 0 1 .8 2 .8 3.5 0M9 16c1.2.6 2.2.6 3 0 .8.6 1.8.6 3 0"/></symbol>
+  <symbol id="i-steth" viewBox="0 0 24 24"><path d="M5 3v5a4 4 0 0 0 8 0V3M9 12v2.5a5.5 5.5 0 0 0 11 0V13"/><circle cx="20" cy="10.5" r="2.2"/></symbol>
+  <symbol id="i-bandage" viewBox="0 0 24 24"><path d="M4.6 13.9l9.3-9.3a3.6 3.6 0 0 1 5.1 5.1l-9.3 9.3a3.6 3.6 0 0 1-5.1-5.1z"/><path d="M10.5 10.5h.01M13.5 13.5h.01M10.5 13.5h.01M13.5 10.5h.01"/></symbol>
+  <symbol id="i-ambulance" viewBox="0 0 24 24"><path d="M3 17V7h11v10M14 10h4.2l2.8 3.2V17M8.5 9.5v4M6.5 11.5h4M10 17h4"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></symbol>
+  <symbol id="i-chev-l" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></symbol>
+  <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="M6.5 9.5L12 15l5.5-5.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0M15.5 4.8a3.3 3.3 0 0 1 0 6.4M17.6 14.2A6 6 0 0 1 21.2 20"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6.5" r="2.8"/><circle cx="6" cy="17.5" r="2.8"/><path d="M8.3 8.2L20 18.5M8.3 15.8L20 5.5"/></symbol>
+  <symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/></symbol>
+  <symbol id="i-door" viewBox="0 0 24 24"><path d="M13 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7M10 12h11M17.5 8.5L21 12l-3.5 3.5"/></symbol>
+  <symbol id="i-login" viewBox="0 0 24 24"><path d="M11 4h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-7M3 12h11M10.5 8.5L14 12l-3.5 3.5"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M2.5 12h4l3-8 4.5 16 3-8h4.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M10.3 4.3L2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4.5M12 17.3v.2"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></symbol>
+  <symbol id="i-building" viewBox="0 0 24 24"><path d="M5 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M3 21h18M10.5 7v4M8.5 9h4M9 15h3M9 18h3"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M3.5 17a8.5 8.5 0 1 1 17 0"/><path d="M12 17l4.2-5.2"/><circle cx="12" cy="17" r="1.2"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
+  <symbol id="i-transfer" viewBox="0 0 24 24"><path d="M4 8.5h15M15.5 5L19 8.5 15.5 12M20 15.5H5M8.5 12L5 15.5 8.5 19"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2.5"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h6M9 18h3"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.2"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11.2L12 4l8.5 7.2"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.8"/><path d="M12 3.2l1.6 2.4 2.8-.7.5 2.8 2.7 1-1 2.7 1.6 2.3-2.4 1.6.2 2.9-2.9-.1-1.3 2.6-2.4-1.6-2.4 1.6-1.3-2.6-2.9.1.2-2.9-2.4-1.6 1.6-2.3-1-2.7 2.7-1 .5-2.8 2.8.7z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4L3.5 7.5 7 11M3.5 7.5H17M17 13l3.5 3.5L17 20M20.5 16.5H7"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="9.5" cy="17" r="2.3"/></symbol>
+</svg>
+
+<div class="page">
+  <header class="top">
+    <div class="top-l">
+      <span class="pill-fict glass"><svg class="ic sm" aria-hidden="true"><use href="#i-info"/></svg>Datos ficticios</span>
+      <p class="eyebrow">Traumatología y Ortopedia · Maqueta para decidir</p>
+      <h1 class="title">Navegación por bloques</h1>
+      <p class="lede">El jefe elige arriba el bloque (Piso, Quirófano, Administrativo, Indicadores) y la barra lateral muestra solo sus destinos. Al entrar ve el tablero del servicio. La configuración queda al fondo, detrás del engrane.</p>
+    </div>
+    <button class="icon-btn glass" id="btn-theme" type="button" aria-label="Apariencia: automática"><svg class="ic" aria-hidden="true"><use href="#i-auto"/></svg></button>
+  </header>
+
+  <div class="scenes-bar">
+    <nav class="scenes glass" role="tablist" aria-label="Escenas" id="scenes"></nav>
+  </div>
+
+  <main id="scene"></main>
+
+  <section class="ask" aria-labelledby="ask-h">
+    <h2 id="ask-h">Lo que necesito que me digas</h2>
+    <p>Lo resaltado es lo que muestra la maqueta. Con una palabra por pregunta basta.</p>
+    <ol>
+      <li><span><b>¿Dónde vive "Inicio"?</b> Hoy es un botón con casita a la izquierda del selector. La otra opción es una quinta pestaña "Inicio" dentro del mismo selector.</span>
+        <span class="opts"><span class="cur">Botón aparte</span><span>Quinta pestaña</span></span></li>
+      <li><span><b>¿Qué pesa más en el tablero?</b> Hoy el protagonista es la ocupación junto con los graves; los pendientes del piso van en una tarjeta normal.</span>
+        <span class="opts"><span class="cur">Ocupación y graves</span><span>Pendientes del piso</span></span></li>
+      <li><span><b>¿Los bloques que aún no existen se ven ya?</b> Hoy aparecen en el selector, en gris, con sus destinos marcados "Por definir".</span>
+        <span class="opts"><span class="cur">Sí, en gris</span><span>Ocultos hasta que existan</span></span></li>
+      <li><span><b>¿Los avisos de acceso van en el tablero?</b> Dispositivo nuevo y PIN bloqueado. La alternativa es mostrarlos solo como un número junto al engrane de Configuración.</span>
+        <span class="opts"><span class="cur">En el tablero</span><span>Solo en el engrane</span></span></li>
+      <li><span><b>En tu teléfono, ¿cambias de bloque con el menú de arriba?</b> La otra opción es que tu teléfono sea igual al del médico (solo Piso) y que los demás bloques queden para la computadora.</span>
+        <span class="opts"><span class="cur">Menú de bloque</span><span>Solo Piso en teléfono</span></span></li>
+    </ol>
+  </section>
+</div>
+
+<script>
+(()=>{
+'use strict';
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const ic=(n,c='')=>`<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const tile=(n,c,s='')=>`<span class="tile t-${c} ${s}">${ic(n)}</span>`;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+/* ---------- Datos ficticios (coherentes con la maqueta "Hoy en el piso y salidas") ---------- */
+const BLOQUES={
+  piso:{l:'Piso',i:'bed',dest:[['hoy','Hoy en el piso','activity','blue'],['censo','Censo','list','teal'],['ingresar','Ingresar','plus','green'],['entrega','Entrega de guardia','clip','indigo']]},
+  qx:{l:'Quirófano',i:'scissors',pend:1,dest:[['prog','Programación','calendar','purple','Solicitudes de cirugía y su lugar en la lista.'],['cal','Calendario','calendar','purple','Cirugías por día y por sala.'],['sala','Sala de hoy','clock','purple','Lo que pasa hoy en quirófano, cirugía por cirugía.']]},
+  adm:{l:'Administrativo',i:'building',pend:1,dest:[['contratos','Contratos e insumos','box','brown','Material de osteosíntesis y el contrato que lo cubre.'],['ausencias','Ausencias y turnos','calendar','brown','Vacaciones, incapacidades y cambios de turno.'],['historial','Historial de pacientes','doc','brown','Pacientes que ya egresaron y su estancia.']]},
+  ind:{l:'Indicadores',i:'trend',pend:1,dest:[['mov','Movimiento del servicio','transfer','teal','Ingresos, egresos y traslados por periodo.'],['estancia','Estancia','hourglass','teal','Días de estancia y días-cama perdidos.'],['prodqx','Productividad quirúrgica','gauge','teal','Cirugías realizadas por médico y por sala.']]}
+};
+const ORDEN=['piso','qx','adm','ind'];
+const CFG=[
+  ['plantilla','Plantilla','users','indigo','14 médicos · 9 residentes',0],
+  ['rol','Rol','calendar','indigo','Guardias de diciembre por publicar',0],
+  ['turnos','Turnos','clock','indigo','Matutino · Vespertino · Nocturno',0],
+  ['servicio','Servicio','bed','teal','Camas, modo del tratante, unidades de traslado',0],
+  ['accesos','Accesos','lock','gray','1 PIN bloqueado',1],
+  ['dispositivos','Dispositivos','phone','gray','1 dispositivo nuevo por revisar',1]
+];
+const PEND=[['flask','blue','Laboratorios',4],['xray','gray','Rayos X',4],['ecg','pink','Electrocardiogramas',2],['steth','purple','VPO',1],['steth','indigo','VPA',3],['bandage','orange','Curaciones',2],['clock','yellow','Sin actualizar hoy',2],['doc','gray','Otros pendientes',6],['ambulance','gray','Envíos a tercer nivel',0],['flask','gray','Hb posquirúrgica',0]];
+const GRAVES=[['312-A','Paciente Prueba 01'],['305-B','Paciente Prueba 02']];
+const QXHOY=[['08:00','Paciente Prueba 07','Osteosíntesis de tibia con placa','Realizada'],['09:30','Paciente Prueba 11','Artroplastia total de rodilla','Realizada'],['11:00','Paciente Prueba 14','Reducción de luxación de hombro','Suspendida'],['13:30','Paciente Prueba 09','Clavo centromedular de fémur','En quirófano'],['15:00','Paciente Prueba 12','Retiro de material de osteosíntesis','Por operar']];
+const CARGA=[['Dr. Prueba Uno',8,1],['Dr. Prueba Dos',7,1],['Dr. Prueba Tres',7,0]];
+const CENSO=[['301','A','Paciente Prueba 03','Fractura de cadera derecha','Dr. Prueba Uno',3],['302','B','Paciente Prueba 05','Fractura de radio distal','Dr. Prueba Dos',1],['305','B','Paciente Prueba 02','Fractura de pelvis','Dr. Prueba Dos',6],['307','A','Paciente Prueba 08','Gonartrosis grado IV','Dr. Prueba Tres',2],['310','B','Paciente Prueba 06','Fractura de cuello femoral','Dr. Prueba Uno',4],['312','A','Paciente Prueba 01','Fractura expuesta de tibia','Dr. Prueba Uno',2],['315','B','Paciente Prueba 18','Fractura de metacarpianos','Dr. Prueba Tres',1]];
+const MANANA=[['305','B','Paciente Prueba 02','Penicilina','Aseo quirúrgico y cierre de herida · 1.er turno','1/3'],['310','B','Paciente Prueba 06','','Hemiartroplastia de cadera · 1.er turno','0/4'],['315','B','Paciente Prueba 18','AINE','Aseo quirúrgico de mano derecha · 2.º turno','0/3']];
+const OCUP={ocup:19,cens:24,noCens:3,sobre:0,espera:1,otro:2,total:22};
+
+/* ---------- Escritorio ---------- */
+function destLabel(b,d){const x=BLOQUES[b].dest.find(z=>z[0]===d);return x?x[1]:''}
+function sideHTML(s){
+  let h=`<div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="svc"><span class="ava" aria-hidden="true">TO</span><span><b>Traumatología y Ortopedia</b><small>Piso 3 · Jefatura</small></span></div>`;
+  if(s.view==='cfg'){
+    const back=s.prev==='inicio'?'Inicio':BLOQUES[s.prev].l;
+    h+=`<button type="button" class="back-row" data-go="${s.prev==='inicio'?'inicio':s.prev}">${ic('chev-l','sm')}Volver a ${back}</button>
+      <div class="sb-h">Configuración</div><div class="sb-list">
+      <button type="button" class="sb-item" data-go="cfg:" ${!s.dest?'aria-current="page"':''}>${tile('sliders','gray','sm')}<span class="lbl">Resumen</span></button>
+      ${CFG.map(c=>`<button type="button" class="sb-item" data-go="cfg:${c[0]}" ${s.dest===c[0]?'aria-current="page"':''}>${tile(c[2],c[3],'sm')}<span class="lbl">${c[1]}</span>${c[5]?`<span class="cnt">${c[5]}</span>`:''}</button>`).join('')}</div>
+      <div class="sb-grow"></div>`;
+  }else if(s.view==='inicio'){
+    h+=`<div class="sb-h">Inicio</div><div class="sb-list">
+      <button type="button" class="sb-item" data-go="inicio" aria-current="page">${tile('home','blue','sm')}<span class="lbl">Tablero del servicio</span></button></div>
+      <p class="sb-hint">Elige un bloque arriba para ver sus destinos aquí.</p><div class="sb-grow"></div>`;
+  }else{
+    const B=BLOQUES[s.view];
+    h+=`<div class="sb-h">${B.l}</div><div class="sb-list">
+      ${B.dest.map(d=>`<button type="button" class="sb-item" data-go="${s.view}:${d[0]}" ${s.dest===d[0]?'aria-current="page"':''}>${tile(d[2],B.pend?'gray':d[3],'sm')}<span class="lbl">${d[1]}</span>${B.pend?'<span class="tag">Por definir</span>':''}</button>`).join('')}</div>
+      <div class="sb-grow"></div>`;
+  }
+  h+=`<div class="sb-foot">
+    <button type="button" class="sb-item sb-gear" data-go="cfg" ${s.view==='cfg'?'aria-current="page"':''} id="${s.id}-gear">${ic('gear','sm')}<span class="lbl">Configuración</span><span class="dot" aria-label="2 avisos">2</span></button>
+    <div class="me"><span class="ava" aria-hidden="true">PJ</span><span><b>Dr. Prueba Jefe</b>Jefe de servicio</span></div></div>`;
+  return h;
+}
+function tbarHTML(s){
+  return `<div class="tbar">
+    <button type="button" class="home-btn glass" data-go="inicio" aria-pressed="${s.view==='inicio'}">${ic('home','sm')}Inicio</button>
+    <div class="blocks glass" role="group" aria-label="Bloque">
+      ${ORDEN.map(b=>`<button type="button" data-go="${b}" aria-pressed="${s.view===b}" class="${BLOQUES[b].pend?'later':''}">${ic(BLOQUES[b].i)}${BLOQUES[b].l}</button>`).join('')}
+    </div>
+    <span class="when">Lunes 30 nov · 13:40</span></div>`;
+}
+const goLink=(go,txt)=>`<button type="button" class="go" data-go="${go}">${txt}${ic('chev-r')}</button>`;
+
+function tableroHTML(){
+  const pct=Math.round(OCUP.ocup/OCUP.cens*100);
+  const on=PEND.filter(p=>p[3]),off=PEND.filter(p=>!p[3]);
+  const maxC=Math.max(...CARGA.map(c=>c[1]));
+  return `<div class="vh"><div><p class="eyebrow">Traumatología y Ortopedia · Piso 3</p><h2>Tablero del servicio</h2><p>Lunes 30 nov · 13:40 · ${OCUP.total} pacientes en el servicio</p></div></div>
+  <section class="hero" aria-label="Ocupación y graves">
+    <div><span class="kick">${ic('bed','sm')}Ocupación</span>
+      <div class="bign">${OCUP.ocup}<small>/ ${OCUP.cens} camas censables</small></div>
+      <div class="gauge" role="img" aria-label="${pct} % de camas censables ocupadas"><i style="width:${pct}%"></i></div>
+      <div class="facts"><span>Sobreocupación: <b>ninguna</b> (0 de ${OCUP.noCens} no censables)</span><span><b>${OCUP.espera}</b> en espera de cama</span><span><b>${OCUP.otro}</b> en otro servicio</span></div>
+    </div>
+    <div><span class="kick">${ic('warn','sm')}Graves</span>
+      <div class="bign red">${GRAVES.length}</div>
+      <ul class="gl">${GRAVES.map(g=>`<li><span>${g[0]}</span>${g[1]}</li>`).join('')}</ul>
+      <div class="hero-foot">${goLink('piso:hoy','Ver en Hoy en el piso')}</div>
+    </div>
+  </section>
+  <div class="cols tb">
+    <div class="stack">
+      <section class="dcard pad-b"><div class="dcard-h"><h3>Pendientes del piso<span>por tipo</span></h3>${goLink('piso:hoy','Piso')}</div>
+        ${on.map(p=>`<div class="drow">${tile(p[0],p[1],'sm')}<span class="l">${p[2]}</span><span class="n">${p[3]}</span></div>`).join('')}
+        ${off.map(p=>`<div class="drow dim">${tile(p[0],'gray','sm')}<span class="l">${p[2]}</span><span class="n">0</span></div>`).join('')}
+      </section>
+    </div>
+    <div class="stack">
+      <section class="dcard pad-b"><div class="dcard-h"><h3>Cirugías de hoy</h3>${goLink('qx:sala','Quirófano')}</div>
+        <p class="dsum"><b>5</b> programadas · <b>2</b> realizadas · <b>1</b> suspendida · <b>2</b> por operar</p>
+        ${QXHOY.map(q=>`<div class="drow tm"><span class="t">${q[0]}</span><span class="l">${q[1]}<small>${q[2]}</small></span><span class="st">${q[3]}</span></div>`).join('')}
+      </section>
+      <section class="dcard"><div class="dcard-h"><h3>Entrega de guardia</h3>${goLink('piso:entrega','Piso')}</div>
+        <div class="handoff"><span class="kick">Última · hoy 07:12</span>
+          <div class="who">Dra. Prueba Cuatro ${ic('chev-r','sm')} Dr. Prueba Cinco</div>
+          <p>12 pacientes en 5 secciones · cerrada</p>
+          <p>Anterior: ayer 19:05 · Dr. Prueba Ocho entregó a Dra. Prueba Cuatro</p></div>
+      </section>
+    </div>
+    <div class="stack">
+      <section class="dcard pad-b"><div class="dcard-h"><h3>Carga por tratante</h3>${goLink('piso:censo','Censo')}</div>
+        ${CARGA.map(c=>`<div class="bar-row"><span>${c[0]}<small>${c[2]?c[2]+' grave':'sin graves'}</small></span><span class="bar" role="img" aria-label="${c[1]} pacientes"><i style="width:${c[1]/maxC*100}%"></i></span><span class="n">${c[1]}</span></div>`).join('')}
+      </section>
+      <section class="dcard pad-b"><div class="dcard-h"><h3>Avisos de acceso</h3>${goLink('cfg:accesos','Configuración')}</div>
+        <div class="drow">${tile('phone','gray','sm')}<span class="l">Dispositivo nuevo<small>Dr. Prueba Seis · teléfono · ayer 22:14</small></span><button type="button" class="mini-btn" data-go="cfg:dispositivos">Revisar</button></div>
+        <div class="drow">${tile('lock','orange','sm')}<span class="l">PIN bloqueado<small>R2 Prueba Siete · 3 intentos · hoy 06:50</small></span><button type="button" class="mini-btn" data-go="cfg:accesos">Desbloquear</button></div>
+      </section>
+    </div>
+  </div>`;
+}
+function hoyHTML(){
+  const on=PEND.filter(p=>p[3]);
+  return `<div class="vh"><div><p class="eyebrow">Piso 3 · Lunes 30 nov · 13:40</p><h2>Hoy en el piso</h2></div><button type="button" class="pill-btn" data-go="piso:entrega">${ic('clip','sm')}Entregar guardia</button></div>
+  <p class="occline">${ic('bed','sm')}<span><b>${OCUP.ocup}/${OCUP.cens}</b> camas</span><span><b>${OCUP.espera}</b> en espera</span><span><b>${OCUP.otro}</b> en otro servicio</span></p>
+  <div class="cols">
+    <div class="stack" style="gap:0">
+      <h3 class="hblk-h">Prioritarios</h3>
+      <div class="hero-row">${tile('warn','red')}<span class="l">Pacientes graves<small>${GRAVES.map(g=>g[0]+' · '+g[1].replace('Paciente ','')).join(' · ')}</small></span><span class="n">${GRAVES.length}</span></div>
+      <h3 class="hblk-h">Cómo va la guardia <span>desde las 07:00</span></h3>
+      <div class="dcard" style="margin-bottom:14px"><div class="gfacts"><span class="k">${ic('login','sm')}Ingresos</span><span class="f"><b>4</b>ingresos</span> · <span class="f"><b>4</b>con pendientes</span> · <span class="f"><b>1</b>sin cama</span></div>
+        <div class="gfacts"><span class="k">${ic('scissors','sm')}Cirugías de hoy</span><span class="f"><b>5</b>programadas</span> · <span class="f"><b>2</b>realizadas</span> · <span class="f"><b>1</b>suspendida</span> · <span class="f"><b>2</b>por operar</span></div></div>
+      <h3 class="hblk-h">Salidas</h3>
+      <div class="dcard pad-b">
+        <div class="drow">${tile('door','green','sm')}<span class="l">Por egresar hoy</span><span class="n">2</span></div>
+        <div class="drow">${tile('pause','brown','sm')}<span class="l">Altas detenidas<small>2 días-cama perdidos</small></span><span class="n">1</span></div>
+        <div class="drow">${tile('clock','teal','sm')}<span class="l">Prealtas</span><span class="n">2</span></div></div>
+    </div>
+    <div class="stack" style="gap:0">
+      <h3 class="hblk-h">Pendientes del piso <span>por tipo</span></h3>
+      <div class="dcard pad-b">${on.map(p=>`<div class="drow">${tile(p[0],p[1],'sm')}<span class="l">${p[2]}</span><span class="n">${p[3]}</span></div>`).join('')}</div>
+    </div>
+    <div class="stack" style="gap:0">
+      <h3 class="hblk-h">Preparar para mañana</h3>
+      <p class="dsum" style="padding:0 6px 8px">${MANANA.length} se operan mañana · <b>2</b> sin ayuno indicado</p>
+      <div class="dcard">${MANANA.map(m=>`<div class="mrow"><span class="bed">${m[0]}<small>${m[1]}</small></span><span class="l">${m[2]}${m[3]?`<span class="ial">${ic('allergy')}${m[3]}</span>`:''}<small>${m[4]}</small></span><span class="mcnt">${m[5]}</span></div>`).join('')}</div>
+    </div>
+  </div>
+  <p class="ref">${ic('info','sm')}Resumen. El detalle de esta vista es la maqueta aprobada "Hoy en el piso y salidas"; aquí no cambia.</p>`;
+}
+function censoHTML(){
+  return `<div class="vh"><div><p class="eyebrow">Piso 3 · ${OCUP.total} pacientes</p><h2>Censo</h2></div><button type="button" class="pill-btn" data-go="piso:ingresar">${ic('plus','sm')}Ingresar</button></div>
+  <div class="dcard" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Cama</th><th>Paciente</th><th>Diagnóstico</th><th>Tratante</th><th>Días</th></tr></thead><tbody>
+  ${CENSO.map(c=>`<tr><td class="c">${c[0]}-${c[1]}</td><td>${c[2]}</td><td class="d">${c[3]}</td><td>${c[4]}</td><td class="num">${c[5]}</td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="ref">${ic('info','sm')}Muestra de 7 de ${OCUP.total} renglones. La vista completa es la maqueta aprobada "Censo interactivo".</p>`;
+}
+function ingresarHTML(){
+  return `<div class="vh"><div><p class="eyebrow">Piso 3</p><h2>Ingresar</h2><p>Abre el embudo de ingreso tal como se aprobó.</p></div></div>
+  <div class="dcard" style="max-width:520px">
+    <div class="drow">${tile('person','green','sm')}<span class="l">Paciente nuevo<small>Nombre, edad, procedencia y diagnóstico</small></span>${ic('chev-r','sm')}</div>
+    <div class="drow">${tile('swap','teal','sm')}<span class="l">Viene de otro servicio<small>Lo recibe Traumatología</small></span>${ic('chev-r','sm')}</div>
+    <div class="drow">${tile('hourglass','gray','sm')}<span class="l">En espera de cama<small>1 paciente hoy</small></span>${ic('chev-r','sm')}</div>
+  </div>
+  <p class="ref">${ic('info','sm')}El embudo completo está en la maqueta aprobada "Embudos de ingreso".</p>`;
+}
+function entregaHTML(){
+  const secs=[['login','Ingresos de la guardia',4],['scissors','Posoperados',2],['door','Altas',3],['clock','Prealtas',2],['pause','Egresos detenidos',1]];
+  return `<div class="vh"><div><p class="eyebrow">Piso 3</p><h2>Entrega de guardia</h2><p>Última: hoy 07:12 · Dra. Prueba Cuatro entregó a Dr. Prueba Cinco</p></div><button type="button" class="pill-btn solid">${ic('clip','sm')}Entregar guardia</button></div>
+  <div class="dcard pad-b" style="max-width:520px"><div class="dcard-h"><h3>Lo que se entregará<span>12 pacientes</span></h3></div>
+    ${secs.map(s=>`<div class="drow">${tile(s[0],'indigo','sm')}<span class="l">${s[1]}</span><span class="n">${s[2]}</span></div>`).join('')}</div>
+  <p class="ref">${ic('info','sm')}El embudo de entrega (una tarjeta por paciente, botón Siguiente) es el de la maqueta aprobada.</p>`;
+}
+function pendHTML(b,d){
+  const B=BLOQUES[b],D=B.dest.find(x=>x[0]===d);
+  return `<div class="vh"><div><p class="eyebrow">${B.l}</p><h2>${D[1]}</h2></div></div>
+  <div class="tbd">
+    <div class="tag-line"><span class="tbd-chip">${ic('pause','sm')}Por definir contigo</span></div>
+    <h3>Este destino existe en la barra, pero su pantalla aún no.</h3>
+    <p>Lo que imaginamos, en una línea: <b>${D[4]}</b></p>
+    <p>Antes de construirla te preguntamos qué ves primero, qué datos usas y quién más la abre. No hay diseño inventado aquí a propósito.</p>
+    <div class="sibs" aria-label="Destinos de ${B.l}">${B.dest.map(x=>`<button type="button" class="sib" data-go="${b}:${x[0]}" ${x[0]===d?'aria-current="page"':''}>${ic(x[2],'sm')}${x[1]}</button>`).join('')}</div>
+  </div>`;
+}
+function cfgHTML(d){
+  if(!d){
+    const row=c=>`<button type="button" class="crow ${c[5]?'att':''}" data-go="cfg:${c[0]}">${tile(c[2],c[3])}<span class="l">${c[1]}${c[0]==='servicio'?`<small>${c[4]}</small>`:''}</span>${c[0]==='servicio'?'':`<span class="v">${c[4]}</span>`}${ic('chev-r','sm chev')}</button>`;
+    return `<div class="vh"><div><p class="eyebrow">Jefatura</p><h2>Configuración</h2><p>Lo que se ajusta de vez en cuando. No es trabajo diario.</p></div></div>
+    <div class="cfg-grid">
+      <div><p class="cfg-h">Personas y turnos</p><div class="dcard">${CFG.slice(0,3).map(row).join('')}</div>
+        <p class="cfg-h" style="margin-top:16px">Servicio</p><div class="dcard">${row(CFG[3])}</div></div>
+      <div><p class="cfg-h">Seguridad</p><div class="dcard">${CFG.slice(4).map(row).join('')}</div>
+        <p class="ref" style="margin-top:12px">${ic('info','sm')}Plantilla, Rol, Turnos y Servicio ya existen hoy en la barra de Jefatura; solo cambian de lugar.</p></div>
+    </div>`;
+  }
+  const C=CFG.find(c=>c[0]===d);
+  let body='';
+  if(d==='servicio'){
+    body=`<div class="dcard">
+      <div class="crow">${tile('bed','teal')}<span class="l">Camas<small>Las censables cuentan para la ocupación</small></span><span class="v">24 censables · 3 no censables</span></div>
+      <div class="crow">${tile('person','teal')}<span class="l">Modo del tratante<small>Cómo se asigna el médico de cada paciente</small></span><span class="v">Por paciente</span></div>
+      <div class="crow">${tile('ambulance','teal')}<span class="l">Unidades de traslado<small>Destinos al enviar a tercer nivel u otra unidad</small></span><span class="v">4 unidades</span></div></div>`;
+  }else if(d==='accesos'){
+    body=`<div class="dcard">
+      <div class="crow att">${tile('lock','orange')}<span class="l">R2 Prueba Siete<small>PIN bloqueado · 3 intentos · hoy 06:50</small></span><button type="button" class="mini-btn">Desbloquear</button></div>
+      <div class="crow">${tile('person','gray')}<span class="l">Dr. Prueba Uno<small>Médico de base · último acceso hoy 08:02</small></span><span class="v">Activo</span></div>
+      <div class="crow">${tile('person','gray')}<span class="l">R3 Prueba Diez<small>Residente · último acceso hoy 07:40</small></span><span class="v">Activo</span></div></div>`;
+  }else if(d==='dispositivos'){
+    body=`<div class="dcard">
+      <div class="crow att">${tile('phone','gray')}<span class="l">Dr. Prueba Seis · teléfono<small>Primera vez ayer 22:14</small></span><button type="button" class="mini-btn">Revisar</button></div>
+      <div class="crow">${tile('phone','gray')}<span class="l">Dr. Prueba Jefe · teléfono<small>Confiable desde el 3 nov</small></span><span class="v">Confiable</span></div>
+      <div class="crow">${tile('building','gray')}<span class="l">Computadora de jefatura<small>Confiable desde el 1 oct</small></span><span class="v">Confiable</span></div></div>`;
+  }else{
+    body=`<div class="dcard"><div class="crow">${tile(C[2],C[3])}<span class="l">${C[1]}<small>${C[4]}</small></span><span class="now-badge">Ya existe hoy</span></div></div>
+      <p class="ref">${ic('info','sm')}Es la misma pantalla de hoy; solo se mueve aquí.</p>`;
+  }
+  return `<div class="vh"><div><p class="eyebrow">Configuración</p><h2>${C[1]}</h2></div></div><div class="cfg-detail" style="max-width:640px">${body}</div>`;
+}
+function contentHTML(s){
+  if(s.view==='inicio')return tableroHTML();
+  if(s.view==='cfg')return cfgHTML(s.dest);
+  if(s.view==='piso')return ({hoy:hoyHTML,censo:censoHTML,ingresar:ingresarHTML,entrega:entregaHTML})[s.dest]();
+  return pendHTML(s.view,s.dest);
+}
+function renderDesk(s,el,anim){
+  el.innerHTML=`<div class="mac-amb"></div><aside class="side glass" aria-label="Barra lateral">${sideHTML(s)}</aside>
+    <div class="main">${tbarHTML(s)}<div class="content ${anim?'enter':''}">${contentHTML(s)}</div></div>
+    ${s.callout&&s.view!=='cfg'?`<div class="callout">Configuración vive aquí, al fondo de la barra, en cualquier bloque. <b>Toca el engrane.</b></div>`:''}`;
+  if(s.callout&&s.view!=='cfg'){const g=el.querySelector('.sb-gear');if(g)g.classList.add('ring')}
+}
+function deskGo(s,go){
+  const [a,b]=go.split(':');
+  if(a==='inicio'){s.view='inicio';s.dest=null}
+  else if(a==='cfg'){if(s.view!=='cfg')s.prev=s.view;s.view='cfg';s.dest=b||null}
+  else if(BLOQUES[a]){s.view=a;s.dest=b||BLOQUES[a].dest[0][0]}
+}
+function mountDesk(host,init,onChange){
+  const s=Object.assign({view:'inicio',dest:null,prev:'piso'},init);
+  host.innerHTML=`<div class="fit"><div class="fit-sizer"><div class="mac" role="region" aria-label="Ventana de escritorio del jefe"></div></div></div><p class="fit-hint">La ventana se muestra reducida; desliza de lado para recorrerla.</p>`;
+  const mac=host.querySelector('.mac');s.id='d'+Math.random().toString(36).slice(2,7);
+  renderDesk(s,mac,false);
+  mac.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(!t)return;
+    const go=t.dataset.go;if(go==='cfg:'){s.dest=null}else deskGo(s,go);
+    renderDesk(s,mac,true);onChange&&onChange(s)});
+  fitAll();
+  return {s,rerender:()=>renderDesk(s,mac,false)};
+}
+function fitAll(){
+  document.querySelectorAll('.fit').forEach(f=>{
+    const mac=f.querySelector('.mac'),sz=f.querySelector('.fit-sizer');if(!mac)return;
+    const W=1180,H=740,avail=f.clientWidth||W;
+    const sc=Math.max(.42,Math.min(1,avail/W));
+    mac.style.transform=`scale(${sc})`;sz.style.width=W*sc+'px';sz.style.height=H*sc+'px';
+    f.classList.toggle('scrolls',W*sc>avail+1);
+  });
+}
+addEventListener('resize',fitAll);
+
+/* ---------- Teléfono ---------- */
+const PTABS={
+  piso:[['hoy','Hoy','activity'],['censo','Censo','list'],['ingresar','Ingresar','plus'],['mas','Más','ellipsis']],
+  qx:[['prog','Programación','calendar'],['cal','Calendario','calendar'],['sala','Sala de hoy','clock']],
+  adm:[['contratos','Insumos','box'],['ausencias','Ausencias','calendar'],['historial','Historial','doc']],
+  ind:[['mov','Movimiento','transfer'],['estancia','Estancia','hourglass'],['prodqx','Quirúrgica','gauge']]
+};
+function phPiso(tab,jefe){
+  if(tab==='hoy')return `<p class="peyebrow">Piso 3 · 13:40</p><h3 class="ptitle">Hoy en el piso</h3>
+    <div class="hero-row" style="margin-bottom:10px">${tile('warn','red')}<span class="l">Pacientes graves<small>312-A · Prueba 01 · 305-B · Prueba 02</small></span><span class="n">2</span></div>
+    <p class="ph-h">Pendientes del piso</p>
+    <div class="plist">${PEND.filter(p=>p[3]).slice(0,5).map(p=>`<div class="drow">${tile(p[0],p[1],'sm')}<span class="l">${p[2]}</span><span class="n">${p[3]}</span></div>`).join('')}</div>
+    <p class="ph-h">Salidas</p>
+    <div class="plist"><div class="drow">${tile('door','green','sm')}<span class="l">Por egresar hoy</span><span class="n">2</span></div><div class="drow">${tile('clock','teal','sm')}<span class="l">Prealtas</span><span class="n">2</span></div></div>`;
+  if(tab==='censo')return `<p class="peyebrow">Piso 3 · ${OCUP.total} pacientes</p><h3 class="ptitle">Censo</h3>
+    <div class="plist">${CENSO.slice(0,6).map(c=>`<div class="mrow"><span class="bed">${c[0]}<small>${c[1]}</small></span><span class="l">${c[2]}<small>${c[3]}</small></span></div>`).join('')}</div>`;
+  if(tab==='ingresar')return `<p class="peyebrow">Piso 3</p><h3 class="ptitle">Ingresar</h3>
+    <div class="plist"><div class="drow">${tile('person','green','sm')}<span class="l">Paciente nuevo</span>${ic('chev-r','sm')}</div><div class="drow">${tile('swap','teal','sm')}<span class="l">Viene de otro servicio</span>${ic('chev-r','sm')}</div></div>
+    <p class="ref" style="margin:8px 4px">${ic('info','sm')}Embudo de ingreso aprobado.</p>`;
+  return `<p class="peyebrow">Piso 3</p><h3 class="ptitle">Más</h3>
+    <div class="plist"><div class="drow">${tile('clip','indigo','sm')}<span class="l">Entrega de guardia</span>${ic('chev-r','sm')}</div>
+    <div class="drow">${tile('person','gray','sm')}<span class="l">Mi acceso<small>PIN y este teléfono</small></span>${ic('chev-r','sm')}</div>
+    <div class="drow">${tile('door','gray','sm')}<span class="l">Cerrar sesión</span></div></div>
+    ${jefe?'':`<p class="ref" style="margin:8px 4px">${ic('info','sm')}Sin selector de bloques ni Configuración.</p>`}`;
+}
+function phInicio(){
+  return `<p class="peyebrow">Lunes 30 nov · 13:40</p><h3 class="ptitle">Tablero</h3>
+    <div class="dcard" style="padding:12px 14px;margin-bottom:10px"><span class="kick">${ic('bed','sm')}Ocupación</span><div class="bign" style="font-size:38px;line-height:42px">19<small>/ 24 camas</small></div>
+      <div class="facts" style="font-size:13px"><span><b>1</b> en espera</span><span><b>2</b> en otro servicio</span><span>sin sobreocupación</span></div></div>
+    <div class="hero-row" style="margin-bottom:10px">${tile('warn','red')}<span class="l">Graves<small>312-A · 305-B</small></span><span class="n">2</span></div>
+    <div class="plist">
+      <button type="button" class="drow" data-pgo="piso:hoy">${tile('activity','blue','sm')}<span class="l">Pendientes del piso<small>24 por resolver</small></span>${ic('chev-r','sm')}</button>
+      <button type="button" class="drow" data-pgo="qx:sala">${tile('scissors','purple','sm')}<span class="l">Cirugías de hoy<small>2 realizadas · 2 por operar</small></span>${ic('chev-r','sm')}</button>
+      <button type="button" class="drow" data-pgo="piso:mas">${tile('clip','indigo','sm')}<span class="l">Entrega de guardia<small>07:12 · Prueba Cuatro a Prueba Cinco</small></span>${ic('chev-r','sm')}</button>
+      <button type="button" class="drow" data-pgo="cfg">${tile('lock','orange','sm')}<span class="l">Avisos de acceso<small>1 dispositivo nuevo · 1 PIN bloqueado</small></span>${ic('chev-r','sm')}</button>
+    </div>`;
+}
+function phPend(b,d){
+  const D=BLOQUES[b].dest.find(x=>x[0]===d);
+  return `<p class="peyebrow">${BLOQUES[b].l}</p><h3 class="ptitle">${D[1]}</h3>
+  <div class="ptbd"><span class="tbd-chip" style="align-self:flex-start">${ic('pause','sm')}Por definir contigo</span><h4>Aún sin pantalla</h4><p>${D[4]}</p></div>`;
+}
+function phCfg(){
+  return `<p class="peyebrow">Jefatura</p><h3 class="ptitle">Configuración</h3>
+  <div class="plist">${CFG.map(c=>`<div class="drow">${tile(c[2],c[3],'sm')}<span class="l">${c[1]}${c[5]?`<small style="color:var(--orange-text)">${c[4]}</small>`:''}</span>${ic('chev-r','sm')}</div>`).join('')}</div>`;
+}
+function renderPhone(p,el){
+  const tabs=p.jefe?(p.blk==='inicio'||p.blk==='cfg'?null:PTABS[p.blk]):PTABS.piso;
+  let body;
+  if(!p.jefe||p.blk==='piso')body=phPiso(p.tab,p.jefe);
+  else if(p.blk==='inicio')body=phInicio();
+  else if(p.blk==='cfg')body=phCfg();
+  else body=phPend(p.blk,p.tab);
+  const blkName=p.blk==='inicio'?'Inicio':p.blk==='cfg'?'Configuración':BLOQUES[p.blk].l;
+  const blkIcon=p.blk==='inicio'?'home':p.blk==='cfg'?'gear':BLOQUES[p.blk].i;
+  const top=p.jefe?`<div class="ptop"><button type="button" class="blk-pill glass" data-pmenu aria-haspopup="true" aria-expanded="${!!p.menu}">${ic(blkIcon,'bi')}${blkName}${ic('chev-d')}</button><span class="ava p-ava" aria-hidden="true">PJ</span></div>`:
+    `<div class="ptop"><span></span><span class="ava p-ava" aria-hidden="true" style="background:linear-gradient(180deg,color-mix(in srgb,var(--teal) 80%,white),var(--teal))">R2</span></div>`;
+  const menu=p.menu?`<div class="menu-scrim" data-pclose></div><div class="menu glass" role="menu" aria-label="Cambiar de bloque">
+      <button type="button" role="menuitem" data-pgo="inicio" aria-current="${p.blk==='inicio'}">${ic('home')}Inicio${p.blk==='inicio'?ic('check','ck'):''}</button><hr>
+      ${ORDEN.map(b=>`<button type="button" role="menuitem" data-pgo="${b}" aria-current="${p.blk===b}">${ic(BLOQUES[b].i)}${BLOQUES[b].l}${p.blk===b?ic('check','ck'):BLOQUES[b].pend?'<small>Por definir</small>':''}</button>`).join('')}<hr>
+      <button type="button" role="menuitem" data-pgo="cfg" aria-current="${p.blk==='cfg'}">${ic('gear')}Configuración${p.blk==='cfg'?ic('check','ck'):''}</button></div>`:'';
+  el.innerHTML=`<div class="screen"><div class="mac-amb"></div><div class="sbar"><span>13:40</span><i class="isl"></i><span>100 %</span></div>
+    <div class="pscroll">${top}${body}</div>
+    ${tabs?`<nav class="tabbar glass" role="tablist" style="grid-template-columns:repeat(${tabs.length},1fr)">${tabs.map(t=>`<button type="button" role="tab" data-ptab="${t[0]}" aria-selected="${p.tab===t[0]}">${ic(t[2])}<span>${t[1]}</span></button>`).join('')}</nav>`:''}
+    ${menu}</div>`;
+}
+function mountPhone(host,init){
+  const p=Object.assign({jefe:false,blk:'piso',tab:'hoy',menu:false},init);
+  host.innerHTML=`<div class="phone"></div>`;const el=host.firstChild;renderPhone(p,el);
+  el.addEventListener('click',e=>{
+    const t=e.target.closest('[data-ptab],[data-pmenu],[data-pgo],[data-pclose]');if(!t)return;
+    if(t.dataset.ptab){p.tab=t.dataset.ptab}
+    else if('pmenu' in t.dataset){p.menu=!p.menu}
+    else if('pclose' in t.dataset){p.menu=false}
+    else{const [a,b]=t.dataset.pgo.split(':');p.blk=a;p.menu=false;p.tab=b||(PTABS[a]?PTABS[a][0][0]:null)}
+    renderPhone(p,el);
+  });
+}
+
+/* ---------- Escenas ---------- */
+const SCENES=[
+  {k:'tablero',l:'Tablero del servicio',note:'<b>Decides</b> si esto es lo primero que ves al entrar y si la ocupación con los graves debe pesar más que lo demás. Toca un bloque arriba o el enlace de cada tarjeta: la barra lateral y el contenido cambian.',
+    mount:h=>{h.innerHTML='<div id="d1"></div>';mountDesk($('#d1',h),{view:'inicio'})}},
+  {k:'piso',l:'Bloque Piso',note:'<b>Decides</b> si estos cuatro destinos bastan en Piso y si Entrega de guardia va en la barra o solo como botón dentro de Hoy en el piso.',
+    mount:h=>{h.innerHTML='<div id="d2"></div>';mountDesk($('#d2',h),{view:'piso',dest:'hoy'})}},
+  {k:'por-construir',l:'Bloques por construir',note:'<b>Decides</b> si los nombres de estos destinos son los correctos. Ninguno tiene pantalla todavía: el contenido de cada uno lo definimos contigo antes de construirlo.',
+    extra:`<div class="mini-seg" role="group" aria-label="Bloque" id="s3seg"><button type="button" data-b="qx" aria-pressed="true">Quirófano</button><button type="button" data-b="adm" aria-pressed="false">Administrativo</button><button type="button" data-b="ind" aria-pressed="false">Indicadores</button></div>`,
+    mount:h=>{h.innerHTML='<div id="d3"></div>';
+      const sync=s=>document.querySelectorAll('#s3seg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.b===s.view));
+      const d=mountDesk($('#d3',h),{view:'qx',dest:'prog'},sync);
+      $('#s3seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;deskGo(d.s,b.dataset.b);d.rerender();sync(d.s)}}},
+  {k:'configuracion',l:'Configuración',note:'<b>Decides</b> si estas seis opciones están completas y si te basta encontrarlas al fondo de la barra, con el engrane, en cualquier bloque.',
+    extra:`<div class="mini-seg" role="group" aria-label="Paso" id="s4seg"><button type="button" data-p="antes" aria-pressed="false">1 · Dónde está</button><button type="button" data-p="dentro" aria-pressed="true">2 · Su lista</button></div>`,
+    mount:h=>{h.innerHTML='<div id="d4"></div>';
+      const sync=s=>document.querySelectorAll('#s4seg button').forEach(x=>x.setAttribute('aria-pressed',(x.dataset.p==='dentro')===(s.view==='cfg')));
+      const d=mountDesk($('#d4',h),{view:'cfg',prev:'piso',dest:null,callout:true},sync);
+      $('#s4seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+        if(b.dataset.p==='antes'){d.s.view='piso';d.s.dest='hoy'}else{d.s.prev=d.s.view==='cfg'?d.s.prev:d.s.view;d.s.view='cfg';d.s.dest=null}
+        d.rerender();sync(d.s)}}},
+  {k:'telefono',l:'Teléfono',note:'<b>Decides</b> si médicos y residentes solo necesitan Piso en el teléfono, y si en tu teléfono te sirve cambiar de bloque con el menú de arriba. Toca las pestañas y el menú.',
+    mount:h=>{h.innerHTML=`<div class="phones">
+      <div class="ph-col"><div class="ph-cap"><b>Médico o residente</b><span>Solo Piso. Sin selector de bloques ni Configuración.</span></div><div id="p1"></div></div>
+      <div class="ph-col"><div class="ph-cap"><b>Jefe de servicio</b><span>Menú compacto de bloque arriba; las pestañas cambian según el bloque.</span></div><div id="p2"></div></div></div>`;
+      mountPhone($('#p1',h),{jefe:false,blk:'piso',tab:'hoy'});
+      mountPhone($('#p2',h),{jefe:true,blk:'piso',tab:'hoy',menu:true})}}
+];
+let cur=SCENES.findIndex(s=>s.k===store.get('nav-bloques-escena'));if(cur<0)cur=0;
+const nav=$('#scenes');
+nav.innerHTML=SCENES.map((s,i)=>`<button type="button" role="tab" id="tab-${s.k}" aria-controls="scene" aria-selected="${i===cur}"><span class="n">${i+1}</span>${s.l}</button>`).join('');
+function showScene(i){
+  cur=i;store.set('nav-bloques-escena',SCENES[i].k);
+  nav.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-selected',j===i));
+  const S=SCENES[i],m=$('#scene');
+  m.setAttribute('aria-labelledby','tab-'+S.k);
+  m.innerHTML=`<div class="note-wrap"><p class="note">${ic('info')}<span>${S.note}</span></p>${S.extra||''}</div><div id="scene-host"></div>`;
+  S.mount($('#scene-host'));fitAll();
+}
+nav.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=[...nav.children].indexOf(b);showScene(i);b.scrollIntoView({block:'nearest',inline:'nearest'})});
+nav.addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const n=(cur+(e.key==='ArrowRight'?1:-1)+SCENES.length)%SCENES.length;showScene(n);nav.children[n].focus()});
+showScene(cur);
+
+/* Apariencia: automática → clara → oscura */
+const THEMES=['auto','light','dark'];let theme='auto';
+$('#btn-theme').addEventListener('click',()=>{
+  theme=THEMES[(THEMES.indexOf(theme)+1)%3];const r=document.documentElement;
+  if(theme==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',theme);
+  const b=$('#btn-theme');b.innerHTML=ic(theme==='auto'?'auto':theme==='light'?'sun':'moon');
+  b.setAttribute('aria-label','Apariencia: '+({auto:'automática',light:'clara',dark:'oscura'})[theme]);
+});
+})();
+</script>
