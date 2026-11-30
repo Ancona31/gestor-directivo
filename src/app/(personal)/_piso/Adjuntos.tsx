@@ -11,6 +11,7 @@ import {
   Icono,
   Lista,
   Modal,
+  prefiereMenosMovimiento,
 } from "@/componentes/ui";
 import { comprimirEstudio, comprimirFoto } from "@/lib/archivos/comprimir";
 import { BYTES_MAXIMOS_DOCUMENTO } from "@/lib/archivos/reglas";
@@ -218,6 +219,9 @@ function useSubida(estanciaId: string) {
         return false;
       }
       setFase("subiendo");
+      // Paso en curso, para la referencia del error si algo truena fuera de lo previsto (una
+      // respuesta inesperada del servidor, el proxy, la red): todo fallo se muestra.
+      let paso = "reserva";
       try {
         if (!preparada.current) {
           const r = await prepararAdjuntoAccion(estanciaId, datos);
@@ -234,10 +238,12 @@ function useSubida(estanciaId: string) {
           }
           preparada.current = r.valor;
         }
+        paso = "subida";
         if (!subido.current) {
           await subirConProgreso(preparada.current.urlFirmada, archivo, datos.mime, setProgreso);
           subido.current = true;
         }
+        paso = "confirmacion";
         const c = await confirmarAdjuntoAccion(preparada.current.archivoId);
         if (!c.ok) {
           if (c.sesionVencida) piso.revisar(c);
@@ -254,11 +260,9 @@ function useSubida(estanciaId: string) {
             e instanceof SubidaInterrumpida || !navigator.onLine
               ? "Se interrumpió la subida. Lo capturado se conserva: toca Reintentar."
               : // "Storage respondió 403": el estado ayuda a saber qué pasó (ref. para soporte).
-                `No se pudo subir. Toca Reintentar.${
-                  e instanceof Error && /\d{3}/.test(e.message)
-                    ? ` (ref.: subida · ${/\d{3}/.exec(e.message)![0]})`
-                    : ""
-                }`,
+                `No se pudo guardar. Lo capturado se conserva: toca Reintentar. (ref.: ${paso} · ${
+                  (e instanceof Error && /\b\d{3}\b/.exec(e.message)?.[0]) || "sin respuesta"
+                })`,
           reintentable: true,
         });
         return false;
@@ -293,6 +297,31 @@ function Progreso({ fraccion }: { fraccion: number }) {
 }
 
 function ErrorSubida({
+  error,
+  alReintentar,
+  ocupado,
+}: {
+  error: { texto: string; reintentable: boolean };
+  alReintentar: () => void;
+  ocupado: boolean;
+}) {
+  // El aviso va al final de la tarjeta, debajo de la vista previa: en el teléfono quedaba fuera
+  // de la vista y parecía que "no pasaba nada" (prueba de Ángel en staging). Se trae a la vista.
+  const caja = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    caja.current?.scrollIntoView({
+      block: "nearest",
+      behavior: prefiereMenosMovimiento() ? "auto" : "smooth",
+    });
+  }, [error.texto]);
+  return (
+    <div ref={caja} className="scroll-mb-4">
+      <AvisoSubida error={error} alReintentar={alReintentar} ocupado={ocupado} />
+    </div>
+  );
+}
+
+function AvisoSubida({
   error,
   alReintentar,
   ocupado,
