@@ -9,6 +9,7 @@ import {
   prepararCirugia,
   prepararRecienIngresado,
   sembrarCensoIngreso,
+  irAlCensoTrasIngresar,
 } from "./apoyo/censo";
 
 /**
@@ -97,7 +98,7 @@ test("urgencias con foto: 8 toques y 0 escritos (lado obligatorio, Ir al resumen
   await expect(embudo(page).getByText("Entrará como: Recién ingresado")).toBeVisible();
   await expect(embudo(page).getByText("Sugerido; no se confirmó")).toBeVisible();
   await m.toca(opcion(page, "Ingresar al censo"));
-  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+  await irAlCensoTrasIngresar(page);
 
   expect(m.toques, "toques del camino más corto").toBeLessThanOrEqual(8);
   expect(m.escritos.size, "campos escritos").toBe(0);
@@ -151,7 +152,7 @@ test("posquirúrgico de una cirugía registrada: 9 toques; cirugía mayor Sí/No
   await expect(embudo(page).getByText("Protocolo prequirúrgico")).toHaveCount(0);
   await expect(embudo(page).locator("#s-mayor")).toContainText("Sí");
   await m.toca(opcion(page, "Ingresar al censo"));
-  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+  await irAlCensoTrasIngresar(page);
   expect(m.toques).toBeLessThanOrEqual(9);
   expect(m.escritos.size).toBe(0);
   expect(await cirugiaMayorMarcada(cx.cirugiaId)).toBe(true);
@@ -187,7 +188,7 @@ test("posquirúrgico con suplencia: 11 toques; el titular queda de tratante", as
   await m.toca(opcion(page, /^Prealta/));
   await expect(embudo(page).getByText(`Operó ${s.medicos[2].nombre} en suplencia`)).toBeVisible();
   await m.toca(opcion(page, "Ingresar al censo"));
-  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+  await irAlCensoTrasIngresar(page);
   expect(m.toques).toBeLessThanOrEqual(11);
   expect(m.escritos.size).toBe(0);
   const e = (await estanciaDe(cx.nss, s.unidadId))?.estancias?.find((x) => !x.egreso_en);
@@ -212,7 +213,7 @@ test("de otro servicio con Ir al resumen: 8 toques y 0 escritos con foto", async
   await m.toca(embudo(page).getByRole("button", { name: /Ir al resumen/ }));
   await expect(embudo(page).getByText("Sugerido; no se confirmó")).toBeVisible();
   await m.toca(opcion(page, "Ingresar al censo"));
-  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+  await irAlCensoTrasIngresar(page);
   expect(m.toques).toBeLessThanOrEqual(8);
   expect(m.escritos.size).toBe(0);
   const e = (await estanciaDe("9900000029", s.unidadId))?.estancias?.[0];
@@ -255,7 +256,7 @@ test("consulta externa sin protocolo: entra En evolución · manejo médico, sin
   await m.toca(opcion(page, /Ninguno todavía/));
   await expect(embudo(page).getByText("Entrará como: En evolución · manejo médico")).toBeVisible();
   await m.toca(opcion(page, "Ingresar al censo"));
-  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+  await irAlCensoTrasIngresar(page);
   const e = (await estanciaDe(nss, s.unidadId))?.estancias?.[0];
   expect(e?.via_ingreso).toBe("consulta_externa");
   expect(e?.requiere_protocolo).toBe(false);

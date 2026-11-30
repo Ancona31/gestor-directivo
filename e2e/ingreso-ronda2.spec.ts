@@ -8,6 +8,7 @@ import {
   nssFicticio,
   prepararRecienIngresado,
   sembrarCensoIngreso,
+  irAlCensoTrasIngresar,
 } from "./apoyo/censo";
 
 /**
@@ -65,7 +66,7 @@ test("Deshacer tras ingresar: anula sin diálogos y vuelve al embudo con lo capt
   expect(e?.egreso_tipo).toBe("registro_invalido");
   // Se puede volver a ingresar con claves nuevas.
   await opcion(page, "Ingresar al censo").click();
-  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+  await irAlCensoTrasIngresar(page);
   const activas = (await estanciaDe(nss, s.unidadId))?.estancias?.filter((x) => !x.egreso_en);
   expect(activas).toHaveLength(1);
 });
@@ -89,7 +90,7 @@ test("grave desde el resumen: pide el motivo con sugerencias y lo guarda", async
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
   await expect(actual(page).getByText("Entrará como: Recién ingresado")).toBeVisible();
   await opcion(page, "Ingresar al censo").click();
-  await expect(page).toHaveURL(/\/censo\?paciente=/, { timeout: 15_000 });
+  await irAlCensoTrasIngresar(page);
   const e = (await estanciaDe(nss, s.unidadId))?.estancias?.[0];
   expect(e?.grave).toBe(true);
   expect(e?.grave_motivo).toBe("Traumatismo craneoencefálico");
@@ -118,7 +119,7 @@ test("camas del catálogo: la rejilla ofrece las libres del catálogo", async ({
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
   await opcion(page, "Ingresar al censo").click();
-  await expect(page).toHaveURL(/\/censo\?paciente=/, { timeout: 15_000 });
+  await irAlCensoTrasIngresar(page);
   expect((await estanciaDe(nss, s.unidadId))?.estancias?.[0]?.cama).toBe("253");
 });
 
@@ -174,4 +175,33 @@ test("valoraciones: apto sin recomendación cuesta un toque; no apto pide el por
       }),
     ]),
   );
+});
+
+test("la pantalla final del ingreso espera el toque y cada botón lleva a donde dice", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  await entrarComoResidente(page, s);
+  await hastaElResumen(page, nssFicticio());
+  await embudo(page)
+    .getByRole("button", { name: /Ir al resumen/ })
+    .click();
+  await opcion(page, "Ingresar al censo").click();
+  await expect(page.locator("[data-prueba=resultado-ingreso]")).toHaveText("Ingresado al censo");
+  await expect(page).toHaveURL(/\/censo\/ingresar\/listo\?/);
+  const listo = page.url();
+  // Antes se iba sola al censo a los 6 s: ahora se queda hasta que se toca algo.
+  await page.waitForTimeout(8_000);
+  await expect(page).toHaveURL(listo);
+  await expect(page.getByText("En unos segundos")).toHaveCount(0);
+  const estancia = new URL(listo).searchParams.get("e");
+
+  await page.getByRole("link", { name: "Completar protocolo" }).click();
+  await expect(page).toHaveURL(new RegExp(`/censo/${estancia}/protocolo$`));
+  await page.goto(listo);
+  await page.getByRole("link", { name: "Ingresar otro paciente" }).click();
+  await expect(page).toHaveURL(/\/censo\/ingresar$/);
+  await page.goto(listo);
+  await page.getByRole("link", { name: "Ir al censo" }).click();
+  await expect(page).toHaveURL(new RegExp(`/censo\\?paciente=${estancia}$`));
 });

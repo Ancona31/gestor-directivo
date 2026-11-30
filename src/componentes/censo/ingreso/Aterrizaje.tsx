@@ -33,12 +33,11 @@ export interface ResultadoAterrizaje {
   tratanteTemporal: boolean;
 }
 
-/** Cuánto se queda el aviso con "Deshacer" antes de ir al censo. */
-const AVISO_MS = 6000;
-
 /**
- * Página mínima tras confirmar. Si la lista del censo ya existe (la construye otro equipo en
- * /censo), se va ahí con ?paciente=<estancia>; si no, muestra el resultado con sus salidas.
+ * Pantalla tras confirmar el ingreso. Tiene opciones (completar protocolo, ingresar otro, ir al
+ * censo y "Deshacer" mientras se puede anular), así que NO se va sola: espera el toque
+ * (decisión de la prueba 1 de Ángel). El protocolo guardado no tiene nada que elegir: va directo
+ * al censo con el paciente resaltado.
  */
 export function Aterrizaje({
   estanciaId,
@@ -55,31 +54,16 @@ export function Aterrizaje({
   espacio: string;
 }) {
   const router = useRouter();
-  const [mostrar, setMostrar] = useState(false);
   const [anulado, setAnulado] = useState(false);
-  const [pausa, setPausa] = useState(false);
-  // Recién ingresado y aún anulable: primero el aviso con "Deshacer" (sin diálogos), luego al censo.
+  const protocolo = resultado === "protocolo";
   const conDeshacer = resultado === "creada" && !!estanciaId && !!paciente?.anulableHasta;
   useEffect(() => {
-    if (anulado || pausa) return;
-    let vigente = true;
-    const ir = () =>
-      void fetch("/censo", { method: "HEAD", cache: "no-store", redirect: "manual" })
-        .then((r) => {
-          if (!vigente) return;
-          if (r.ok && estanciaId) {
-            if (borradorId) olvidarBorrador(espacio, borradorId);
-            router.replace(`/censo?paciente=${estanciaId}`);
-          } else setMostrar(true);
-        })
-        .catch(() => vigente && setMostrar(true));
-    const t = window.setTimeout(ir, conDeshacer ? AVISO_MS : 0);
-    if (conDeshacer) window.setTimeout(() => vigente && setMostrar(true), 0);
-    return () => {
-      vigente = false;
-      window.clearTimeout(t);
-    };
-  }, [estanciaId, router, conDeshacer, anulado, pausa, borradorId, espacio]);
+    if (protocolo && estanciaId) router.replace(`/censo?paciente=${estanciaId}`);
+  }, [protocolo, estanciaId, router]);
+  /** Al salir hacia el censo u otro ingreso, el borrador oculto (para "Deshacer") ya no hace falta. */
+  const soltarBorrador = () => {
+    if (borradorId) olvidarBorrador(espacio, borradorId);
+  };
 
   if (anulado) {
     return (
@@ -99,8 +83,7 @@ export function Aterrizaje({
       </div>
     );
   }
-  if (!mostrar) return null;
-  const protocolo = resultado === "protocolo";
+  if (protocolo && estanciaId) return null;
   const ya = resultado === "ya_internado";
   const color =
     paciente?.estado === "listo_para_programar" ||
@@ -163,13 +146,9 @@ export function Aterrizaje({
         <div
           role="status"
           className="esquina-continua flex items-center gap-3 rounded-grupo bg-superficie py-2 pr-2 pl-4 shadow-[0_0_0_0.5px_var(--vidrio-canto)]"
-          onPointerDown={() => setPausa(true)}
         >
           <p className="min-w-0 flex-1 text-subencabezado">
-            <b className="font-semibold">{paciente.nombre}</b> ingresado.{" "}
-            <span className="text-texto-secundario">
-              {pausa ? "" : "En unos segundos vas al censo."}
-            </span>
+            <b className="font-semibold">{paciente.nombre}</b> ingresado.
           </p>
           <AnularIngreso
             estanciaId={estanciaId}
@@ -187,6 +166,7 @@ export function Aterrizaje({
         {paciente?.estado === "recien_ingresado" && estanciaId ? (
           <Link
             href={`/censo/${estanciaId}/protocolo`}
+            onClick={soltarBorrador}
             className={clasesBoton({ tamano: "grande", ancho: "completo" })}
           >
             Completar protocolo
@@ -194,6 +174,7 @@ export function Aterrizaje({
         ) : null}
         <Link
           href="/censo/ingresar"
+          onClick={soltarBorrador}
           className={clasesBoton({
             variante: paciente?.estado === "recien_ingresado" ? "gris" : "primario",
             tamano: "grande",
@@ -202,7 +183,11 @@ export function Aterrizaje({
         >
           Ingresar otro paciente
         </Link>
-        <Link href="/censo" className={clasesBoton({ variante: "plano", ancho: "completo" })}>
+        <Link
+          href={estanciaId ? `/censo?paciente=${estanciaId}` : "/censo"}
+          onClick={soltarBorrador}
+          className={clasesBoton({ variante: "plano", ancho: "completo" })}
+        >
           Ir al censo
         </Link>
       </div>

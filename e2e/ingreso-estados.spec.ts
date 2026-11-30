@@ -6,7 +6,13 @@ import {
   revocarSesion,
   sesionesDe,
 } from "./apoyo/supabase";
-import { entrarComoResidente, estanciaDe, nssFicticio, sembrarCensoIngreso } from "./apoyo/censo";
+import {
+  entrarComoResidente,
+  estanciaDe,
+  nssFicticio,
+  sembrarCensoIngreso,
+  irAlCensoTrasIngresar,
+} from "./apoyo/censo";
 
 /** Estados reales del embudo de ingreso: borrador, red, doble toque, sesión vencida, teclado. */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -81,7 +87,7 @@ test("falla de red al confirmar: se conserva todo y el reintento (doble toque) i
     actual(page).getByRole("heading", { name: "Paciente Prueba Estados" }),
   ).toBeVisible();
   await opcion(page, "Ingresar al censo").dblclick();
-  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+  await irAlCensoTrasIngresar(page);
   const p = await estanciaDe(nss, s.unidadId);
   expect(p?.estancias).toHaveLength(1);
 });

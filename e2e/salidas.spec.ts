@@ -78,6 +78,11 @@ test("salida del operado por alta: 4 toques; luego egresar y Deshacer", async ({
   await m.toca(opcion(page, "Guardar · Alta"));
   await expect(resultado(page)).toHaveText("Listo para alta");
   expect(m.toques, "salida por alta").toBeLessThanOrEqual(4);
+  // La pantalla "Hecho" tiene opciones: no regresa sola (antes se iba a los 6 s).
+  const hecho = page.url();
+  await page.waitForTimeout(7_000);
+  await expect(page).toHaveURL(hecho);
+  await expect(resultado(page)).toHaveText("Listo para alta");
   expect((await estancia(estanciaId))?.estado).toBe("listo_para_alta");
 
   // Egresar ahora: el tipo viene precargado (Alta) y solo pregunta cómo se va.
