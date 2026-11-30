@@ -35,3 +35,9 @@ Criterio del orquestador para la programación condicionada, por confirmar con �
 - **"Listos para programar" va en el tablero del jefe**, para saber a quién ya se puede programar. Más adelante, al tocar "Programar" ahí se abrirá el módulo de Quirófano (solicitud de quirófano, material); eso se construye con ese bloque.
 - **"Hoy" sin hora** guarda la hora en que se capturó (queda como está).
 - **Laboratorios viejos con fecha asumida:** no se marcan; son datos de prueba y al salir a producción la base arranca limpia.
+
+## Programación condicionada, foto de la hoja y "Fuera de la unidad" (Ángel, 30 nov)
+
+- **Programar condicionado:** la alerta de 72 h apunta a lo que está detenido (cada faltante por su antigüedad); los condicionados tienen además su tarjeta fija en el tablero, "Programación condicionada", con conteo, qué falta, quién lo pidió y desde cuándo.
+- **Foto de la hoja de laboratorio:** disponible también en el ingreso, pero nunca sustituye la captura: solo se adjunta a una batería con valores; una foto sola no guarda batería, no cierra el pendiente de laboratorios ni completa el protocolo.
+- **"Fuera de la unidad" como estado temporal** (un paciente internado sale a un estudio o interconsulta en otra unidad y regresa): acción "Sale de la unidad" desde la ficha, con destino, motivo y hora. Mientras está fuera **su cama queda apartada y cuenta como ocupada**; el censo lo muestra en su cama con la marca "Fuera · motivo en destino · desde hh:mm"; "Regresó" de un toque; si vuelve a otra cama se usa el cambio de cama de siempre; lleva antigüedad. No se mezcla con "Pasa a otro servicio" (ahí la cama se libera).
