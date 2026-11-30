@@ -9,12 +9,15 @@
  *   TP o plaquetas sin capturar o fuera de rango (Hb < 10, TP > 15 s, plaquetas < 150,000);
  *   glucosa del diabético; TSH del tiroideo, TSH > 4.5 o < 0.4; ECG, tele de tórax, VPO o VPA
  *   con pendiente abierto.
+ * - Amarillo también: laboratorios requeridos vencidos (0155, vigencia.ts) mientras el paciente
+ *   está en su protocolo (`vigenciaAplica`): el protocolo deja de estar completo.
  * - Verde: listo. La valoración "condicionada" cuenta como hecha (su condición va como aviso a
  *   la programación: `avisosProgramacion`).
  *
  * Turno, cirujano y material son de la programación, no del censo.
  */
 import { CONFIG_CENSO_FABRICA, type ConfigCenso } from "./config";
+import { textoLabsVencidos, vigenciaDeLabs } from "./vigencia";
 import type {
   ColorSemaforo,
   Impedimento,
@@ -40,8 +43,12 @@ export interface EntradaSemaforo {
   /** @deprecated Ronda 2: se ignora (TCE, derrame pleural… se marcan como grave con su motivo). */
   impedimentos?: readonly Impedimento[] | readonly string[];
   comorbilidades: readonly string[];
-  /** Solo se lee `valor` de cada estudio. */
-  labs: Partial<Record<keyof LabsVigentes, { valor: number } | null>>;
+  /** Se lee `valor` de cada estudio y, para la vigencia, `tomado_en`. */
+  labs: Partial<Record<keyof LabsVigentes, { valor: number; tomado_en?: string } | null>>;
+  /** El paciente está en su protocolo prequirúrgico: cuenta la vigencia (app.vigencia_aplica). */
+  vigenciaAplica?: boolean;
+  /** Instante de referencia de la vigencia (por omisión, ahora). */
+  ahora?: Date | string;
   valoraciones: { vpo?: ResultadoValoracion | null; vpa?: ResultadoValoracion | null };
   /** Comentario de cada valoración: en "no apto" es el motivo y va en el texto del rojo. */
   notasValoracion?: { vpo?: string | null; vpa?: string | null };
@@ -103,6 +110,20 @@ export function semaforoPrequirurgico(
     amarillo("tsh_elevada", `TSH elevada (mayor de ${cfg.tsh_alta})`);
   } else if (tsh < cfg.tsh_baja) {
     amarillo("tsh_baja", `TSH baja (menor de ${cfg.tsh_baja})`);
+  }
+  if (e.vigenciaAplica) {
+    const conFecha = Object.fromEntries(
+      Object.entries(e.labs).map(([k, m]) => [k, m?.tomado_en ? { tomado_en: m.tomado_en } : null]),
+    );
+    const { vencidos } = vigenciaDeLabs(
+      conFecha,
+      e.comorbilidades,
+      cfg.vigencia_labs_dias,
+      e.ahora ?? new Date(),
+    );
+    if (vencidos.length) {
+      amarillo("labs_vencidos", textoLabsVencidos(vencidos, cfg.vigencia_labs_dias));
+    }
   }
   const abierto = (t: TipoPendiente) => e.pendientesAbiertos.includes(t);
   if (abierto("ecg")) amarillo("falta_ecg", "Falta electrocardiograma");

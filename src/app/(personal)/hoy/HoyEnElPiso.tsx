@@ -23,6 +23,7 @@ import {
   ETIQUETA_ESTADO,
   ETIQUETA_GRUPO,
   camaAjena,
+  condicionProgramar,
   ETIQUETA_TAREA_PREPARACION,
   ETIQUETA_VIA,
   esPendienteDeDiagnostico,
@@ -64,6 +65,8 @@ interface FilaPaciente {
   pendiente?: { id: string; texto: string; tipo: TipoPendiente };
   /** Desde cuándo está pendiente (nacimiento, nacio_en). */
   desde?: string | null;
+  /** No se resalta aunque pase del umbral ("Programar" condicionado: alertan sus faltantes). */
+  sinAlerta?: boolean;
   /** Enlace de acción a la derecha (Egresar, Actualizar). */
   enlace?: { etiqueta: string; href: string };
   /** Marcas discretas del pendiente. */
@@ -408,6 +411,12 @@ function Contenido({
             delJefe: Boolean(x.del_jefe),
             // Nacimiento (0141): deshacer o volver a pedirlo enseguida no lo reinicia.
             desde: grupo === "sin_actualizar_hoy" ? null : (x.nacio_en ?? x.creado_en ?? null),
+            sinAlerta:
+              x.tipo === "programar_cirugia" &&
+              (() => {
+                const pr = porId.get(x.estancia_id)?.programar;
+                return pr ? condicionProgramar(pr).condicion === "condicionado" : false;
+              })(),
           };
         }),
       };
@@ -978,7 +987,11 @@ function ListaModal({
                   {(f.nuevo || f.delJefe) && f.desde ? <span aria-hidden="true">·</span> : null}
                   {f.desde ? (
                     <span className="text-texto-secundario">
-                      <TextoAntiguedad nacio={f.desde} umbral={piso.umbralAntiguedad} />
+                      <TextoAntiguedad
+                        nacio={f.desde}
+                        umbral={piso.umbralAntiguedad}
+                        sinAlerta={f.sinAlerta}
+                      />
                     </span>
                   ) : null}
                 </span>

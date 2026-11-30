@@ -319,8 +319,17 @@ export function CifraToque({
  * reinicia). Si pasa del umbral del jefe (pasaDelUmbral, la regla única), en negritas con el tono
  * de atención (naranja; el rojo queda para graves y riesgo). Sin animación ni insignias.
  */
-export function TextoAntiguedad({ nacio, umbral }: { nacio: string; umbral: number }) {
-  const alerta = pasaDelUmbral(nacio, umbral);
+export function TextoAntiguedad({
+  nacio,
+  umbral,
+  sinAlerta = false,
+}: {
+  nacio: string;
+  umbral: number;
+  /** No se resalta aunque pase del umbral ("Programar" condicionado: alertan sus faltantes). */
+  sinAlerta?: boolean;
+}) {
+  const alerta = !sinAlerta && pasaDelUmbral(nacio, umbral);
   return (
     <span
       data-antiguedad=""
