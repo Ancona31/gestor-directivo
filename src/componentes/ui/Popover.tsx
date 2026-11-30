@@ -10,7 +10,8 @@ import {
   type RefObject,
 } from "react";
 import { clases } from "./clases";
-import { prefiereMenosMovimiento, Resorte, RESORTES } from "./resorte";
+import { prefiereMenosMovimiento, RESORTES } from "./resorte";
+import { ResorteCompositor, type ObjetivoCompositor } from "./resorte-compositor";
 
 export interface PropsPopover {
   abierto: boolean;
@@ -63,25 +64,38 @@ export function Popover({
   const capa = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const fondo = useRef<HTMLDivElement>(null);
-  const resorte = useRef<Resorte | null>(null);
+  const resorte = useRef<ResorteCompositor | null>(null);
   const [montado, setMontado] = useState(abierto);
   if (abierto && !montado) setMontado(true);
 
-  const obtener = () => {
-    if (!resorte.current)
-      resorte.current = new Resorte(0, RESORTES.menu, (p, r) => {
-        const m = panel.current;
-        if (!m) return;
-        const pc = Math.min(1, Math.max(0, p));
-        m.style.visibility = p < 0.002 && r.destino === 0 ? "hidden" : "visible";
-        m.style.opacity = String(pc);
-        m.style.transform = prefiereMenosMovimiento()
-          ? ""
-          : `scale(${(0.95 + 0.05 * p).toFixed(4)})`;
-        if (fondo.current) fondo.current.style.opacity = String(pc);
-      });
-    return resorte.current;
-  };
+  // En el compositor (solo transform y opacidad).
+  const obtener = () =>
+    (resorte.current ??= new ResorteCompositor(
+      0,
+      RESORTES.menu,
+      () => {
+        const lista: ObjetivoCompositor[] = [];
+        const opacidad = (p: number) => Math.min(1, Math.max(0, p)).toFixed(4);
+        if (panel.current)
+          lista.push({
+            el: panel.current,
+            estilo: (p) => ({
+              opacity: opacidad(p),
+              transform: prefiereMenosMovimiento()
+                ? "scale(1)"
+                : `scale(${(0.95 + 0.05 * p).toFixed(4)})`,
+            }),
+          });
+        if (fondo.current)
+          lista.push({ el: fondo.current, estilo: (p) => ({ opacity: opacidad(p) }) });
+        return lista;
+      },
+      (p) => {
+        if (panel.current)
+          panel.current.style.visibility =
+            p < 0.002 && resorte.current?.destino === 0 ? "hidden" : "visible";
+      },
+    ));
 
   useLayoutEffect(() => {
     if (!montado) return;

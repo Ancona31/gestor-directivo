@@ -13,7 +13,6 @@ import {
 import { clases } from "./clases";
 import { Icono } from "./Icono";
 import {
-  animarResorte,
   elastico,
   masCercano,
   prefiereMenosMovimiento,
@@ -22,8 +21,8 @@ import {
   resorteInerciaDeTokens,
   tokenNumero,
   velocidadDeMuestras,
-  type AnimacionResorte,
 } from "./resorte";
+import { ResorteCompositor, type EstiloCompositor } from "./resorte-compositor";
 
 export type Detente = "media" | "completa";
 
@@ -95,7 +94,8 @@ export function Hoja({
   // Posición: en teléfono, y en px desde arriba del panel (0 = completa, alto = cerrada).
   // En escritorio, progreso 0..1.
   const pos = useRef(0);
-  const anim = useRef<AnimacionResorte | null>(null);
+  /** Resorte en el compositor (solo transform y opacidad); uno por modo (teléfono/ventana). */
+  const anim = useRef<{ tel: boolean; r: ResorteCompositor } | null>(null);
   const modoTel = useRef(true);
   const alto = useRef(800);
   const gesto = useRef<{
@@ -113,22 +113,26 @@ export function Hoja({
     return { abiertas: lista, cerrada: h, media: Math.round(h * (1 - MEDIA)) };
   }, [detentes]);
 
-  const pintar = useCallback(
+  /**
+   * Lo que se ve para una posición: estilos del compositor (panel, velo y, si se retrae, la
+   * escena de atrás) y si la escena está retraída. Función pura del valor: la usan el dedo
+   * (pintar, sin animar) y el resorte del compositor (fotogramas clave).
+   */
+  const estilos = useCallback(
     (valor: number) => {
-      pos.current = valor;
-      const p = panel.current;
-      const v = velo.current;
-      if (!p || !v) return;
       // 3B: sin retracción de fábrica (escalas = 1): la escena no se toca.
       const retrae =
         escalas.current.media < 0.999 ||
         escalas.current.completa < 0.999 ||
         escalas.current.ventana < 0.999;
-      const escena = retrae ? document.querySelector<HTMLElement>("[data-escena]") : null;
+      let panelE: EstiloCompositor;
+      let veloE: EstiloCompositor;
+      let escenaE: EstiloCompositor | null = null;
+      let activa = false;
       if (modoTel.current) {
         const { cerrada, media } = posiciones();
         const y = valor < 0 ? elastico(valor, alto.current) : valor;
-        p.style.transform = `translate3d(0, ${y}px, 0)`;
+        panelE = { transform: `translate3d(0, ${y.toFixed(2)}px, 0)`, opacity: "1" };
         const visible = Math.max(
           0,
           Math.min(
@@ -136,57 +140,118 @@ export function Hoja({
             (cerrada - valor) / Math.max(1, cerrada - (detentes.includes("media") ? media : 0)),
           ),
         );
-        v.style.opacity = String(visible);
+        veloE = { opacity: visible.toFixed(4) };
         // Atrás: se retrae un poco al aparecer la hoja y más al llegar a pantalla completa (como iOS).
         const haciaCompleta = detentes.includes("completa")
           ? Math.max(0, Math.min(1, detentes.includes("media") ? (media - valor) / media : visible))
           : 0;
         const k = Math.min(1, visible);
-        if (escena) {
-          const activo = k > 0.001;
-          escena.style.transformOrigin = `50% ${window.scrollY + window.innerHeight * 0.3}px`;
-          escena.style.transform = activo
-            ? `translate3d(0, ${haciaCompleta * 10}px, 0) scale(${1 - (1 - escalas.current.media) * k - (escalas.current.media - escalas.current.completa) * haciaCompleta})`
-            : "";
-          // Radio y recorte fijos (no se animan: solo transform cambia por cuadro).
-          if (activo !== (escena.dataset.retraida === "1")) {
-            escena.dataset.retraida = activo ? "1" : "";
-            escena.style.borderRadius = activo ? "14px" : "";
-            escena.style.overflow = activo ? "clip" : "";
-          }
-        }
+        activa = k > 0.001;
+        if (retrae)
+          escenaE = {
+            transform: activa
+              ? `translate3d(0, ${haciaCompleta * 10}px, 0) scale(${1 - (1 - escalas.current.media) * k - (escalas.current.media - escalas.current.completa) * haciaCompleta})`
+              : "none",
+          };
       } else {
         const t = Math.max(0, Math.min(1.2, valor));
         const k = Math.min(1, t);
-        p.style.transform = `translate3d(0, ${(1 - t) * 24}px, 0) scale(${0.94 + 0.06 * k})`;
-        p.style.opacity = String(Math.min(1, t * 1.6));
-        v.style.opacity = String(k);
-        if (escena) {
-          escena.style.transformOrigin = `50% ${window.scrollY + window.innerHeight / 2}px`;
-          escena.style.transform =
-            k > 0.001 ? `scale(${1 - (1 - escalas.current.ventana) * k})` : "";
-          escena.style.borderRadius = "";
-        }
+        panelE = {
+          transform: `translate3d(0, ${((1 - t) * 24).toFixed(2)}px, 0) scale(${(0.94 + 0.06 * k).toFixed(4)})`,
+          opacity: Math.min(1, t * 1.6).toFixed(4),
+        };
+        veloE = { opacity: k.toFixed(4) };
+        activa = k > 0.001;
+        if (retrae)
+          escenaE = {
+            transform: activa ? `scale(${1 - (1 - escalas.current.ventana) * k})` : "none",
+          };
       }
+      return { panel: panelE, velo: veloE, escena: escenaE, activa };
     },
     [detentes, posiciones],
   );
 
+  /** Lo que no es del compositor: origen y recorte fijos de la escena retraída. */
+  const prepararEscena = useCallback((activa: boolean) => {
+    const escena = document.querySelector<HTMLElement>("[data-escena]");
+    if (!escena) return null;
+    escena.style.transformOrigin = modoTel.current
+      ? `50% ${window.scrollY + window.innerHeight * 0.3}px`
+      : `50% ${window.scrollY + window.innerHeight / 2}px`;
+    // Radio y recorte fijos (no se animan: solo transform cambia por cuadro).
+    if (modoTel.current && activa !== (escena.dataset.retraida === "1")) {
+      escena.dataset.retraida = activa ? "1" : "";
+      escena.style.borderRadius = activa ? "14px" : "";
+      escena.style.overflow = activa ? "clip" : "";
+    }
+    if (!modoTel.current) escena.style.borderRadius = "";
+    return escena;
+  }, []);
+
+  const aplicar = (el: HTMLElement | null, e: EstiloCompositor | null) => {
+    if (!el || !e) return;
+    if (e.transform !== undefined) el.style.transform = e.transform === "none" ? "" : e.transform;
+    if (e.opacity !== undefined) el.style.opacity = e.opacity;
+  };
+
+  /** Pinta sin animar (sigue al dedo, o el estado inicial). */
+  const pintar = useCallback(
+    (valor: number) => {
+      pos.current = valor;
+      const e = estilos(valor);
+      aplicar(panel.current, e.panel);
+      aplicar(velo.current, e.velo);
+      if (e.escena) aplicar(prepararEscena(e.activa), e.escena);
+    },
+    [estilos, prepararEscena],
+  );
+
+  /** Resorte del compositor para el modo actual (las posiciones y estilos se leen al moverse). */
+  const resorte = useCallback(() => {
+    if (anim.current?.tel !== modoTel.current) {
+      anim.current?.r.detener();
+      const tel = modoTel.current;
+      const r = new ResorteCompositor(
+        pos.current,
+        resorteDeTokens(),
+        () => {
+          const lista = [];
+          if (panel.current)
+            lista.push({ el: panel.current, estilo: (x: number) => estilos(x).panel });
+          if (velo.current)
+            lista.push({ el: velo.current, estilo: (x: number) => estilos(x).velo });
+          const e = estilos(1);
+          if (e.escena) {
+            const escena = document.querySelector<HTMLElement>("[data-escena]");
+            if (escena) lista.push({ el: escena, estilo: (x: number) => estilos(x).escena ?? {} });
+          }
+          return lista;
+        },
+        (x, moviendo) => {
+          pos.current = x;
+          if (estilos(x).escena) prepararEscena(moviendo || estilos(x).activa);
+        },
+        tel ? 0.5 : 0.002,
+      );
+      anim.current = { tel, r };
+    }
+    return anim.current.r;
+  }, [estilos, prepararEscena]);
+
   const animarA = useCallback(
     (destino: number, velocidad = 0, alTerminar?: () => void) => {
-      const desde = anim.current ? anim.current.detener().valor : pos.current;
+      const r = resorte();
+      // Tras seguir al dedo (o pintar a mano) el resorte arranca de donde quedó la hoja.
+      if (!r.moviendo) r.fijar(pos.current);
       const fuerte = Math.abs(velocidad) > 300;
-      anim.current = animarResorte({
-        desde,
-        hasta: destino,
+      r.ir(destino, {
         velocidad,
-        parametros: fuerte && modoTel.current ? resorteInerciaDeTokens() : resorteDeTokens(),
-        alCuadro: pintar,
-        alTerminar,
-        umbral: modoTel.current ? 0.5 : 0.002,
+        ...(fuerte && modoTel.current ? resorteInerciaDeTokens() : resorteDeTokens()),
+        alReposo: alTerminar,
       });
     },
-    [pintar],
+    [resorte],
   );
 
   const limpiarEscena = () => {
@@ -212,6 +277,9 @@ export function Hoja({
         ventana: tokenNumero("--escala-fondo-ventana", 0.965),
       };
       alto.current = window.innerHeight;
+      // Un fundido de salida anterior (movimiento reducido) no debe quedar aplicado.
+      panel.current?.getAnimations?.().forEach((x) => x.cancel());
+      velo.current?.getAnimations?.().forEach((x) => x.cancel());
       d.showModal();
       if (modoTel.current && escalas.current.completa < 0.999)
         document.documentElement.style.background = "#000";
@@ -235,12 +303,18 @@ export function Hoja({
     }
     if (!abierto && d.open) {
       const terminar = () => {
-        anim.current = null;
         limpiarEscena();
         if (d.open) d.close();
       };
       if (prefiereMenosMovimiento()) {
-        terminar();
+        // Movimiento reducido o nivel Mínimo: sale con un fundido corto (antes desaparecía de golpe).
+        anim.current?.r.detener();
+        const f = [{ opacity: 1 }, { opacity: 0 }];
+        const o = { duration: 160, easing: "ease-in", fill: "forwards" } as const;
+        const a = panel.current?.animate?.(f, o);
+        velo.current?.animate?.(f, o);
+        if (a) a.onfinish = terminar;
+        else terminar();
         return;
       }
       const v = velocidadSalida.current;
@@ -251,7 +325,7 @@ export function Hoja({
 
   useEffect(
     () => () => {
-      anim.current?.detener();
+      anim.current?.r.detener();
       limpiarEscena();
     },
     [],
@@ -308,10 +382,9 @@ export function Hoja({
       document.getSelection()?.removeAllRanges();
       document.body.style.userSelect = "none";
       // Agarrar a media animación: se detiene donde va y sigue al dedo.
-      if (anim.current) {
-        g.p0 = anim.current.detener().valor;
-        anim.current = null;
-      } else g.p0 = pos.current;
+      const r = anim.current?.r;
+      if (r?.moviendo) r.detener();
+      g.p0 = pos.current;
     }
     const valor = g.p0 + (e.clientY - g.y0);
     g.muestras.push({ valor, t: performance.now() });

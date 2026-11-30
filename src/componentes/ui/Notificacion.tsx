@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { clases } from "./clases";
 import { Icono, type NombreIcono } from "./Icono";
-import { elastico, proyectar, Resorte, RESORTES, prefiereMenosMovimiento } from "./resorte";
+import { elastico, proyectar, RESORTES, prefiereMenosMovimiento } from "./resorte";
+import { ResorteCompositor } from "./resorte-compositor";
 
 export interface PropsNotificacion {
   visible: boolean;
@@ -56,31 +57,40 @@ export function Notificacion({
 }: PropsNotificacion) {
   const [montada, setMontada] = useState(visible);
   const ref = useRef<HTMLDivElement>(null);
-  const resorte = useRef<Resorte | null>(null);
+  const resorte = useRef<ResorteCompositor | null>(null);
   const gesto = useRef<{ y0: number; p0: number; muestras: { valor: number; t: number }[] } | null>(
     null,
   );
 
   if (visible && !montada) setMontada(true);
 
-  const obtener = () => {
-    if (!resorte.current)
-      resorte.current = new Resorte(0, RESORTES.banner, (p, r) => {
-        const el = ref.current;
-        if (!el) return;
-        const pc = Math.min(1, Math.max(0, p));
-        el.style.visibility = p < 0.002 && r.destino === 0 ? "hidden" : "visible";
-        el.style.opacity = String(pc);
-        if (prefiereMenosMovimiento()) {
-          el.style.transform = "translate3d(-50%, 0, 0)";
-          el.style.filter = "";
-          return;
-        }
-        el.style.transform = `translate3d(-50%, ${((1 - p) * -26).toFixed(2)}px, 0) scale(${(0.9 + 0.1 * p).toFixed(4)})`;
-        el.style.filter = pc < 0.99 ? `blur(${((1 - pc) * 8).toFixed(2)}px)` : "";
-      });
-    return resorte.current;
-  };
+  // En el compositor, solo transform y opacidad (antes llevaba además un blur() animado, que
+  // obliga a desenfocar de nuevo en cada cuadro y no corre en el compositor). El dedo lo sigue
+  // con fijar().
+  const obtener = () =>
+    (resorte.current ??= new ResorteCompositor(
+      0,
+      RESORTES.banner,
+      () =>
+        ref.current
+          ? [
+              {
+                el: ref.current,
+                estilo: (p: number) => ({
+                  opacity: Math.min(1, Math.max(0, p)).toFixed(4),
+                  transform: prefiereMenosMovimiento()
+                    ? "translate3d(-50%, 0, 0)"
+                    : `translate3d(-50%, ${((1 - p) * -26).toFixed(2)}px, 0) scale(${(0.9 + 0.1 * p).toFixed(4)})`,
+                }),
+              },
+            ]
+          : [],
+      (p) => {
+        if (ref.current)
+          ref.current.style.visibility =
+            p < 0.002 && resorte.current?.destino === 0 ? "hidden" : "visible";
+      },
+    ));
 
   useEffect(() => {
     if (!ref.current) return;
@@ -141,13 +151,13 @@ export function Notificacion({
         const vy = dt > 0 ? (ultimas[ultimas.length - 1].valor - ultimas[0].valor) / dt : 0;
         const r = obtener();
         if (r.x + proyectar(vy, 0.99) / RECORRIDO < 0.6) {
-          r.v = vy / RECORRIDO;
+          r.impulsar(vy / RECORRIDO);
           alCerrar();
         } else r.ir(1, { ...RESORTES.banner, velocidad: vy / RECORRIDO });
       }}
       style={{ transform: "translate3d(-50%, -26px, 0)", opacity: 0, visibility: "hidden" }}
       className={clases(
-        "vidrio vidrio-barra esquina-continua left-1/2 z-50 flex w-[min(24rem,calc(100%-1.5rem))] cursor-pointer touch-none items-center gap-3 rounded-[1.6rem] px-3.5 py-3 will-change-[transform,opacity,filter]",
+        "vidrio vidrio-barra esquina-continua left-1/2 z-50 flex w-[min(24rem,calc(100%-1.5rem))] cursor-pointer touch-none items-center gap-3 rounded-[1.6rem] px-3.5 py-3 will-change-[transform,opacity]",
         posicion === "pantalla"
           ? "fixed top-[max(0.5rem,env(safe-area-inset-top))]"
           : "absolute top-2",

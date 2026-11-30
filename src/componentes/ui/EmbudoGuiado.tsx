@@ -10,11 +10,16 @@
  *  - Cromo fijo: "‹ Atrás" (en el primer paso cierra y guarda), ✕ (cierra y guarda),
  *    "Pregunta N de M" + "Faltan K" (o "Faltan K · Ir al resumen ›"), barra de progreso con
  *    resorte y una línea de lo ya resuelto (13 px, discreta).
- *  - Cada paso nuevo entra deslizándose y el anterior se corre 30 % y se apaga (1 · 0.38 s).
- *    Con movimiento reducido no se desliza nada.
- *  - Fluidez (prueba 1 de Ángel): en el teléfono la entrada del panel y el cambio de paso corren
- *    en el compositor (resorte-compositor.ts, solo transform y opacidad); la pantalla que sale es
- *    el nodo que React quitó, no una copia hecha en cada render.
+ *  - Cambio de paso con la coreografía única de coreografia.ts (1 · 0.38 s): el paso anterior
+ *    se apaga y se corre poco y termina ANTES de que el nuevo sea legible; el nuevo entra con el
+ *    resorte. Nunca hay dos textos encimados (antes la saliente seguía opaca encima de la
+ *    entrante: el "fantasma" del video de Ángel del 30-nov). Con movimiento reducido o nivel
+ *    Mínimo, solo un fundido corto.
+ *  - El pie (botón principal) es UNO para todos los pasos y no se mueve: ya no viaja dentro de
+ *    cada pantalla (se duplicaba durante el cruce).
+ *  - Fluidez: la presentación (teléfono y escritorio), el cambio de paso y la barra de progreso
+ *    corren en el compositor (resorte-compositor.ts, solo transform y opacidad; sin filtros
+ *    animados); la pantalla que sale es el nodo que React quitó, no una copia.
  *  - Accesible: <dialog> modal nativo (fondo inerte, foco atrapado), Escape cierra con borrador,
  *    Alt+← es Atrás, el foco va al campo del paso o a la pregunta (que el lector anuncia).
  *
@@ -34,8 +39,15 @@ import {
 } from "react";
 import { clases } from "./clases";
 import { Icono, type NombreIcono } from "./Icono";
-import { prefiereMenosMovimiento, Resorte, RESORTES } from "./resorte";
-import { ResorteCompositor } from "./resorte-compositor";
+import {
+  alfaEntrante,
+  estiloEntrante,
+  estiloSaliente,
+  xEntrante,
+  type OpcionesCruce,
+} from "./coreografia";
+import { prefiereMenosMovimiento, RESORTES } from "./resorte";
+import { ResorteCompositor, type ObjetivoCompositor } from "./resorte-compositor";
 
 const ESCRITORIO = "(min-width: 1024px)";
 const esEscritorio = () =>
@@ -120,11 +132,10 @@ export function EmbudoGuiado({
   const barra = useRef<HTMLSpanElement>(null);
   /** La pantalla que React acaba de quitar al cambiar de paso: es la que sale (el nodo real). */
   const saliente = useRef<{ paso: string; nodo: HTMLDivElement } | null>(null);
-  const resorte = useRef<Resorte | null>(null);
-  const resorteTelefono = useRef<ResorteCompositor | null>(null);
-  const resorteBarra = useRef<Resorte | null>(null);
+  const resorte = useRef<ResorteCompositor | null>(null);
+  const resorteBarra = useRef<ResorteCompositor | null>(null);
   const resortePaso = useRef<ResorteCompositor | null>(null);
-  const pasoEnMovimiento = useRef<{ nuevo: HTMLElement; dir: number; ancho: number } | null>(null);
+  const pasoEnMovimiento = useRef<{ nuevo: HTMLElement; cruce: OpcionesCruce } | null>(null);
   // La pantalla del paso: al quitarla React (cambio de paso), se guarda para animar su salida.
   // Antes se clonaba TODA la pantalla después de cada render (cada tecla): trabajo de sobra en
   // el hilo principal justo cuando hace falta para el movimiento.
@@ -161,62 +172,49 @@ export function EmbudoGuiado({
     return () => document.removeEventListener("keydown", alTeclear);
   }, [abierto]);
 
-  // ── Presentación (abrir / cerrar) ──
-  const pintar = (q: number) => {
-    const p = panel.current;
-    const v = velo.current;
-    if (!p) return;
+  // ── Presentación (abrir / cerrar), en el COMPOSITOR: no se entrecorta aunque React esté
+  // pintando el primer paso al mismo tiempo. Solo transform y opacidad (antes, en escritorio, la
+  // tarjeta llevaba además un blur() animado: caro a 2× y fuera del compositor).
+  //  - Teléfono: entra de lado a pantalla completa (1 · 0.40 s). Mientras se mueve, el panel
+  //    lleva data-moviendo: sus botones de vidrio dejan el desenfoque (debajo solo está el fondo
+  //    liso del propio panel, así que no cambia lo que se ve).
+  //  - Escritorio: la tarjeta se materializa (escala 0.84 → 1 y opacidad) sobre el velo.
+  //  - Movimiento reducido o nivel Mínimo: solo funde.
+  const estiloPanel = (q: number) => {
     const c = Math.min(1, Math.max(0, q));
-    p.style.visibility = q < 0.002 && !abiertoRef.current ? "hidden" : "visible";
-    if (prefiereMenosMovimiento()) {
-      p.style.transform = esEscritorio() ? "translate(-50%,-50%)" : "";
-      p.style.opacity = String(c);
-      p.style.filter = "";
-    } else if (esEscritorio()) {
-      p.style.transform = `translate(-50%,-50%) scale(${(0.84 + 0.16 * q).toFixed(4)})`;
-      p.style.opacity = String(Math.min(1, Math.max(0, q * 1.6)));
-      p.style.filter = c < 0.97 ? `blur(${((1 - c) * 10).toFixed(2)}px)` : "";
-    } else {
-      p.style.transform = `translate3d(${((1 - q) * 100).toFixed(3)}%,0,0)`;
-      p.style.opacity = "1";
-      p.style.filter = "";
-    }
-    if (v) v.style.opacity = String(c);
+    if (prefiereMenosMovimiento())
+      return {
+        transform: esEscritorio() ? "translate(-50%,-50%)" : "translate3d(0,0,0)",
+        opacity: c.toFixed(4),
+      };
+    if (esEscritorio())
+      return {
+        transform: `translate(-50%,-50%) scale(${(0.84 + 0.16 * q).toFixed(4)})`,
+        opacity: Math.min(1, Math.max(0, q * 1.6)).toFixed(4),
+      };
+    return { transform: `translate3d(${((1 - q) * 100).toFixed(3)}%,0,0)`, opacity: "1" };
   };
-  const obtener = () => {
-    if (!resorte.current) resorte.current = new Resorte(0, RESORTES.modal, (x) => pintar(x));
-    return resorte.current;
-  };
-
-  /**
-   * Teléfono: entra de lado a pantalla completa con un resorte en el COMPOSITOR (solo
-   * transform), así no se entrecorta aunque React esté pintando el primer paso al mismo tiempo.
-   * Mientras se mueve, el panel lleva data-moviendo: sus botones de vidrio dejan el desenfoque
-   * (debajo solo hay el fondo liso del panel, así que no cambia lo que se ve).
-   */
-  const obtenerTelefono = () =>
-    (resorteTelefono.current ??= new ResorteCompositor(
+  const obtener = () =>
+    (resorte.current ??= new ResorteCompositor(
       0,
-      { amortiguacion: 1, respuesta: 0.4 },
-      () =>
-        panel.current
-          ? [
-              {
-                el: panel.current,
-                estilo: (q) => ({ transform: `translate3d(${((1 - q) * 100).toFixed(3)}%,0,0)` }),
-              },
-            ]
-          : [],
+      RESORTES.modal,
+      () => {
+        const lista: ObjetivoCompositor[] = [];
+        if (panel.current) lista.push({ el: panel.current, estilo: estiloPanel });
+        if (velo.current && esEscritorio())
+          lista.push({
+            el: velo.current,
+            estilo: (q: number) => ({ opacity: Math.min(1, Math.max(0, q)).toFixed(4) }),
+          });
+        return lista;
+      },
       (q, moviendo) => {
         const p = panel.current;
         if (!p) return;
-        p.style.visibility = q < 0.002 && !abiertoRef.current ? "hidden" : "visible";
-        p.style.opacity = "1";
-        p.style.filter = "";
-        p.toggleAttribute("data-moviendo", moviendo);
+        p.style.visibility = q < 0.002 && resorte.current?.destino === 0 ? "hidden" : "visible";
+        p.toggleAttribute("data-moviendo", moviendo && !esEscritorio());
       },
     ));
-  const enTelefono = () => !esEscritorio() && !prefiereMenosMovimiento();
 
   useLayoutEffect(() => {
     const d = dialogo.current;
@@ -226,17 +224,6 @@ export function EmbudoGuiado({
       setMontado(false);
       alCerradoRef.current?.();
     };
-    if (enTelefono()) {
-      const r = obtenerTelefono();
-      if (abierto && !d.open) {
-        d.showModal();
-        r.fijar(0);
-        r.ir(1);
-      } else if (!abierto && d.open) {
-        r.ir(0, { amortiguacion: 1, respuesta: 0.4, alReposo: alCerrarse });
-      }
-      return;
-    }
     const r = obtener();
     if (abierto && !d.open) {
       d.showModal();
@@ -264,20 +251,24 @@ export function EmbudoGuiado({
   );
 
   useEffect(() => {
-    const repintar = () => resorte.current && pintar(resorte.current.x);
+    // Al cruzar el ancho de escritorio cambia la forma de la presentación: se repinta quieta.
+    const repintar = () => {
+      const r = resorte.current;
+      if (r && !r.moviendo) r.fijar(r.destino);
+    };
     window.addEventListener("resize", repintar);
     return () => {
       window.removeEventListener("resize", repintar);
       resorte.current?.detener();
-      resorteTelefono.current?.detener();
       resorteBarra.current?.detener();
       resortePaso.current?.detener();
     };
   }, []);
 
-  // ── Cambio de paso: el nuevo entra de lado y el anterior (el nodo que React quitó, ya inerte)
-  // se corre y se apaga. Resorte en el compositor (1 · 0.38 s): no espera al hilo principal. Si
-  // llega otro paso a medio camino, el que entraba sale desde donde va (sin salto).
+  // ── Cambio de paso (coreografia.ts): la saliente (el nodo que React quitó, ya inerte) va
+  // DEBAJO de la entrante, se apaga en ~65 ms y se corre poco; la entrante aparece cuando la
+  // saliente ya no se ve y llega con el resorte. Todo en el compositor (1 · 0.38 s). Si llega
+  // otro paso a medio camino, la que entraba sale desde su posición y opacidad presentes.
   useLayoutEffect(() => {
     const anterior = saliente.current;
     saliente.current = null;
@@ -291,46 +282,37 @@ export function EmbudoGuiado({
     pasoEnMovimiento.current = null;
     esc.querySelectorAll("[data-saliente]").forEach((n) => n.remove());
     nuevo.style.transform = "";
+    nuevo.style.opacity = "";
     nuevo.scrollTop = 0;
-    if (
-      anterior &&
-      anterior.paso !== paso &&
-      anterior.nodo !== nuevo &&
-      direccion !== 0 &&
-      !prefiereMenosMovimiento()
-    ) {
+    if (anterior && anterior.paso !== paso && anterior.nodo !== nuevo && direccion !== 0) {
       const viejo = anterior.nodo;
       viejo.getAnimations().forEach((a) => a.cancel());
       viejo.setAttribute("data-saliente", "");
       viejo.setAttribute("aria-hidden", "true");
       viejo.inert = true;
       viejo.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
-      esc.appendChild(viejo);
-      const ancho = esc.clientWidth || 390;
-      // La que sale arranca donde estaba: en su sitio, o a medio entrar si se interrumpió.
-      const x0 = enCurso && enCurso.nuevo === viejo ? enCurso.dir * (1 - p0) * enCurso.ancho : 0;
+      // Debajo de la nueva: aunque algo se cruzara, lo que entra tapa a lo que sale.
+      esc.insertBefore(viejo, nuevo);
+      const interrumpida = enCurso && enCurso.nuevo === viejo ? enCurso.cruce : null;
+      const cruce: OpcionesCruce = {
+        direccion,
+        ancho: esc.clientWidth || 390,
+        soloFundido: prefiereMenosMovimiento(),
+        xInicial: interrumpida ? xEntrante(p0, interrumpida) : 0,
+        alfaInicial: interrumpida ? alfaEntrante(p0) : 1,
+      };
       const r = new ResorteCompositor(0, { amortiguacion: 1, respuesta: 0.38 }, () => [
-        {
-          el: nuevo,
-          estilo: (p) => ({
-            transform: `translate3d(${(direccion * (1 - p) * ancho).toFixed(2)}px,0,0)`,
-          }),
-        },
-        {
-          el: viejo,
-          estilo: (p) => ({
-            transform: `translate3d(${(x0 + (-direccion * ancho * 0.3 - x0) * p).toFixed(2)}px,0,0)`,
-            opacity: String(1 - p * 0.85),
-          }),
-        },
+        { el: nuevo, estilo: (p) => estiloEntrante(p, cruce) },
+        { el: viejo, estilo: (p) => estiloSaliente(p, cruce) },
       ]);
       resortePaso.current = r;
-      pasoEnMovimiento.current = { nuevo, dir: direccion, ancho };
+      pasoEnMovimiento.current = { nuevo, cruce };
       r.fijar(0);
       r.ir(1, {
         alReposo: () => {
           viejo.remove();
           nuevo.style.transform = "";
+          nuevo.style.opacity = "";
           if (pasoEnMovimiento.current?.nuevo === nuevo) pasoEnMovimiento.current = null;
         },
       });
@@ -353,12 +335,16 @@ export function EmbudoGuiado({
   // ── Barra de progreso con resorte ──
   useLayoutEffect(() => {
     if (posicion.fraccion === null) return;
-    if (!resorteBarra.current) {
-      resorteBarra.current = new Resorte(0, { amortiguacion: 1, respuesta: 0.4 }, (x) => {
-        if (barra.current)
-          barra.current.style.transform = `scaleX(${Math.min(1, Math.max(0, x)).toFixed(4)})`;
-      });
-    }
+    resorteBarra.current ??= new ResorteCompositor(0, { amortiguacion: 1, respuesta: 0.4 }, () =>
+      barra.current
+        ? [
+            {
+              el: barra.current,
+              estilo: (x) => ({ transform: `scaleX(${Math.min(1, Math.max(0, x)).toFixed(4)})` }),
+            },
+          ]
+        : [],
+    );
     resorteBarra.current.ir(posicion.fraccion);
   }, [posicion.fraccion, montado]);
 
@@ -481,14 +467,21 @@ export function EmbudoGuiado({
                 ) : null}
                 <div className="mt-[18px] flex flex-col gap-2.5">{children}</div>
               </div>
-              {pie ? (
-                <div className="sticky bottom-0 flex shrink-0 gap-2.5 bg-[linear-gradient(to_bottom,transparent,var(--fondo-embudo)_28%)] px-5 pt-3.5 pb-[calc(14px+env(safe-area-inset-bottom))]">
-                  {pie}
-                </div>
-              ) : null}
             </div>
             {superposicion}
           </div>
+          {/* Pie: uno para todos los pasos, fijo (no viaja con la pantalla ni se duplica en el
+              cruce). Lleva data-paso del paso actual: es parte de la pantalla visible. El
+              degradado de arriba funde el contenido que se desplaza por debajo. */}
+          {pie ? (
+            <div
+              data-paso={paso}
+              data-pie
+              className="relative flex shrink-0 gap-2.5 bg-(--fondo-embudo) px-5 pt-3.5 pb-[calc(14px+env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-[linear-gradient(to_bottom,transparent,var(--fondo-embudo))] before:content-['']"
+            >
+              {pie}
+            </div>
+          ) : null}
         </div>
       </dialog>
     </ContextoEmbudo.Provider>

@@ -76,6 +76,10 @@
  *    desplazar) y .borde-pie (barra de botones fija al pie). Con prefers-reduced-transparency
  *    pierden el desenfoque y quedan sólidas. .material-traslucido (primera
  *    vuelta) sigue funcionando.
+ *    Niveles de efectos por dispositivo (data-efectos en <html>, bloque al
+ *    final; src/lib/apariencia/efectos.ts): completo · ligero (sin
+ *    backdrop-filter ni tramado) · minimo (fondos planos, sin sombras grandes,
+ *    solo fundidos). Los componentes no saben del nivel: todo va aquí.
  *
  *  ── FORMA ──
  *    radius: sm 8 · md 12 (campos) · lg 16 · xl 22 · grupo 22 (secciones
@@ -1879,15 +1883,32 @@ html:active-view-transition-type(tema)::view-transition-new(*) {
   }
 }
 
-/* Sin backdrop-filter (navegadores viejos): materiales casi sólidos. */
+/* Sin backdrop-filter (navegadores viejos): materiales casi sólidos y velos un poco más
+   oscuros (sin desenfoque, lo de atrás se lee más). El guion del <head> pone además el nivel
+   Ligero (data-efectos), que hace lo mismo por su lado. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .material-hoja {
     background: var(--color-fondo);
   }
   .vidrio,
   .material-barra,
-  .material-grueso {
+  .material-grueso,
+  .material-traslucido {
     background: var(--color-superficie-elevada);
+  }
+  .borde-desplazamiento {
+    background: linear-gradient(
+      to bottom,
+      var(--color-fondo) calc(100% - 1.5rem),
+      transparent 100%
+    );
+  }
+  .borde-pie::before {
+    background: linear-gradient(to top, var(--color-fondo) 60%, transparent 100%);
+  }
+  .velo-desenfocado,
+  dialog.con-velo::backdrop {
+    background: rgb(0 0 0 / calc(var(--velo-opacidad) + 0.12));
   }
 }
 
@@ -2320,5 +2341,85 @@ kbd.tecla {
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+}
+
+/* ── Niveles de efectos (data-efectos en <html>; src/lib/apariencia/efectos.ts) ──
+   "Primero el rendimiento, luego la estética" (movimiento, 30-nov). Sin atributo = completo.
+   Ligero: el mismo diseño sin lo que cuesta en cada cuadro: ningún backdrop-filter (vidrio,
+   barras, menús, hojas y velos quedan con su tinte sólido equivalente) y el ambiente sin
+   tramado. Mismas animaciones.
+   Mínimo: además fondos planos (sin ambiente), sin vidrio especular ni sombras grandes, y el
+   movimiento solo funde (resorte.ts: prefiereMenosMovimiento). En los tres el texto conserva
+   sus tokens (AA sobre el fondo plano, que es el caso más claro). Va al final para ganar a las
+   ramas oscuras de igual especificidad. */
+:root:is([data-efectos="ligero"], [data-efectos="minimo"]) {
+  .vidrio,
+  .material-barra,
+  .material-grueso,
+  .material-traslucido,
+  .material-hoja,
+  .borde-desplazamiento,
+  .borde-pie::before,
+  .velo-desenfocado,
+  .velo-menu,
+  dialog.con-velo::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .vidrio,
+  .material-barra,
+  .material-grueso,
+  .material-traslucido {
+    background: var(--color-superficie-elevada);
+  }
+  .material-hoja {
+    background: var(--color-fondo);
+  }
+  .borde-desplazamiento {
+    background: linear-gradient(
+      to bottom,
+      var(--color-fondo) calc(100% - 1.5rem),
+      transparent 100%
+    );
+  }
+  .borde-pie::before {
+    background: linear-gradient(to top, var(--color-fondo) 60%, transparent 100%);
+  }
+  .velo-desenfocado,
+  dialog.con-velo::backdrop {
+    background: rgb(0 0 0 / calc(var(--velo-opacidad) + 0.12));
+  }
+  .velo-menu {
+    background: rgb(0 0 0 / calc(var(--velo-menu-opacidad) + 0.1));
+  }
+  /* Sobre un material sólido el halo ya no hace falta. */
+  .texto-sobre-vidrio {
+    text-shadow: none;
+  }
+  .lienzo-ambiente::before {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+:root[data-efectos="minimo"] {
+  --shadow-flotante: 0 0 0 0.5px var(--vidrio-canto);
+  --shadow-modal: 0 0 0 0.5px var(--vidrio-canto);
+  --sombra-2: transparent;
+  --sombra-3: transparent;
+  .vidrio::before,
+  .lienzo-ambiente::before {
+    display: none;
+  }
+  /* Sin sombras, el borde de una línea entera es lo que separa el botón del fondo. */
+  .vidrio {
+    box-shadow: 0 0 0 1px var(--color-separador);
+  }
+  .material-hoja {
+    box-shadow: 0 0 0 0.5px var(--vidrio-canto);
+  }
+  [data-escena] {
+    transition: none;
+    scale: none;
   }
 }

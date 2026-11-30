@@ -5,15 +5,18 @@
  * resorte.ts escribe `style.transform` en cada requestAnimationFrame. Si el hilo principal está
  * ocupado (React pinta la pantalla nueva, llega la respuesta del servidor, hidrata), ese cuadro
  * no se dibuja y el movimiento se entrecorta. Aquí la misma física (solución exacta de
- * estadoResorte) se muestrea a 60 Hz y se entrega como fotogramas clave de `element.animate`
- * con solo transform y opacidad: Chromium y WebKit la corren en el compositor aunque el hilo
- * principal esté trabado.
+ * estadoResorte) se muestrea a 120 Hz y se entrega como fotogramas clave de `element.animate`
+ * con solo transform y opacidad: Chromium, WebKit y Firefox la corren en el compositor aunque el
+ * hilo principal esté trabado, y el compositor la presenta al ritmo de la pantalla (60, 90, 120
+ * Hz): con fotogramas cada 8.3 ms la curva es la del resorte también a 120 Hz, sin tramos
+ * rectos entre muestras de 60 Hz (movimiento 2026-11-30).
  *
  * Interrumpible como pide la skill apple-design: `x` y `v` se calculan en cualquier instante con
  * la física (el tiempo real de la animación), y `ir()` vuelve a arrancar desde ese valor y esa
  * velocidad: sin saltos ni frenazos. `fijar()` sigue al dedo (sin animar).
  */
 import {
+  HZ_COMPOSITOR,
   estadoResorte,
   muestrasResorte,
   prefiereMenosMovimiento,
@@ -135,7 +138,14 @@ export class ResorteCompositor {
     this.parametros = parametros;
     this.alReposo = o.alReposo ?? null;
 
-    const valores = muestrasResorte(desde, destino, velocidad, parametros, this.umbral);
+    const valores = muestrasResorte(
+      desde,
+      destino,
+      velocidad,
+      parametros,
+      this.umbral,
+      HZ_COMPOSITOR,
+    );
     const objetivos = this.objetivos();
     const puede = objetivos.every((ob) => typeof ob.el.animate === "function");
     if (valores.length <= 2 || !puede) {
@@ -144,7 +154,7 @@ export class ResorteCompositor {
       r?.();
       return;
     }
-    const duracion = ((valores.length - 1) * 1000) / 60;
+    const duracion = ((valores.length - 1) * 1000) / HZ_COMPOSITOR;
     this.alEstado?.(desde, true);
     this.animaciones = objetivos.map((ob) => {
       const cuadros = valores.map((x, i) => ({
