@@ -2364,6 +2364,8 @@ html input:is([type="date"], [type="time"], [type="datetime-local"])::-webkit-da
   html input:is([type="date"], [type="time"], [type="datetime-local"]) {
     -webkit-appearance: none;
     appearance: none;
+  }
+}
 
 /* ── Niveles de efectos (data-efectos en <html>; src/lib/apariencia/efectos.ts) ──
    "Primero el rendimiento, luego la estética" (movimiento, 30-nov). Sin atributo = completo.
