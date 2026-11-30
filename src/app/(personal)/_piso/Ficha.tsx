@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import {
   Boton,
   Campo,
@@ -27,7 +27,7 @@ import {
   GRUPO_PENDIENTE,
   esDeProtocolo,
   esPendienteDeDiagnostico,
-  haceCuanto,
+  nacimiento,
   type RenglonHistorial,
   type AlertaLab,
   type EstudioLab,
@@ -55,6 +55,7 @@ import {
   useHistorialPendientes,
 } from "./HistorialPendientes";
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
+import { OpcionesPendiente } from "./AnularPendiente";
 import { usePiso } from "./contexto";
 import { LabsPersonalizados } from "./LabsPersonalizados";
 import {
@@ -65,6 +66,8 @@ import {
   hora,
   ICONO_GRUPO,
   textoCama,
+  textoEnProceso,
+  TextoAntiguedad,
   textoSexo,
 } from "./piezas";
 
@@ -173,6 +176,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   // Historial (0136): protocolo siempre a la vista y "Otros pendientes completados".
   const [detalle, setDetalle] = useState<string | null>(null);
   const [verOtros, setVerOtros] = useState(false);
+  const [verAnulados, setVerAnulados] = useState(false);
   const { historial, recargar: recargarHistorial } = useHistorialPendientes(
     p.estancia_id,
     p.pendientes.map((x) => x.id).join(","),
@@ -185,6 +189,28 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   // (abierta o hecha), y no se va a "Otros pendientes completados".
   const abiertosOtros = pendientes.filter((x) => !esDeProtocolo(x.tipo) && x.tipo !== "rx_control");
   const otrosCompletados = (historial?.otros ?? []).filter((r) => r.tipo !== "rx_control");
+  // Solo el jefe los recibe (0142): lo anulado, apagado, con motivo y quién.
+  const anulados = historial?.anulados ?? [];
+
+  // Abierta desde "Pendientes más antiguos" (?pendiente=): lleva el foco a ese renglón.
+  const enfocado = useRef<string | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("pendiente");
+    if (!id || enfocado.current === id || !p.pendientes.some((x) => x.id === id)) return;
+    enfocado.current = id;
+    // La ficha entra animada (inspector u hoja empujada): se reintenta hasta que el renglón
+    // pueda recibir el foco, como mucho unos 2 s.
+    let intentos = 0;
+    const t = window.setInterval(() => {
+      const boton = document
+        .getElementById(`pendiente-${id}`)
+        ?.querySelector<HTMLElement>("button");
+      if (boton && intentos === 0) boton.scrollIntoView({ block: "center" });
+      boton?.focus({ preventScroll: true });
+      if ((boton && document.activeElement === boton) || ++intentos > 20) window.clearInterval(t);
+    }, 100);
+    return () => window.clearInterval(t);
+  }, [p.pendientes]);
   const { lista: fotosPendientes } = useFotosDePendientes(p.estancia_id);
   const rxControl: RenglonProtocolo[] = [
     ...(historial?.otros ?? [])
@@ -238,7 +264,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   const renglonDetalle =
     detalle === null
       ? null
-      : ([...(historial?.protocolo ?? []), ...(historial?.otros ?? [])].find(
+      : ([...(historial?.protocolo ?? []), ...(historial?.otros ?? []), ...anulados].find(
           (r) => r.id === detalle,
         ) ?? null);
 
@@ -246,11 +272,18 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   function filaAbierta(x: (typeof pendientes)[number]) {
     const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
     const g = ICONO_GRUPO[GRUPO_PENDIENTE[x.tipo]];
+    const nacio = nacimiento(x);
     return (
       <FilaLista
         key={x.id}
+        id={`pendiente-${x.id}`}
         chevron={false}
         etiqueta={esPendienteDeDiagnostico(x.tipo) ? `Corregir: ${texto}` : `Resolver: ${texto}`}
+        extremo={
+          x.puede_anular ? (
+            <OpcionesPendiente p={x} texto={texto} paciente={p.paciente.nombre} />
+          ) : undefined
+        }
         onClick={() =>
           esPendienteDeDiagnostico(x.tipo)
             ? setModalDx(true)
@@ -273,8 +306,10 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         detalle={detallePendiente({
           nuevo: nuevosAlAbrir.has(x.id),
           delJefe: Boolean(x.del_jefe),
-          encadenado: x.origen === "cadena",
-          hace: haceCuanto(x.creado_en),
+          // Un reabierto (deshacer, valoración anulada) es el mismo pendiente: no es eslabón.
+          encadenado: x.origen === "cadena" && !x.nacio_de,
+          hace: <TextoAntiguedad nacio={nacio} umbral={piso.umbralAntiguedad} />,
+          enProceso: textoEnProceso(nacio, x.proceso_desde),
         })}
       />
     );
@@ -530,6 +565,15 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                   onClick={() => setVerOtros(true)}
                 />
               ) : null}
+              {anulados.length > 0 ? (
+                <FilaLista
+                  icono="basura"
+                  colorIcono="gris"
+                  titulo={<span className="text-texto-secundario">Anulados</span>}
+                  valor={String(anulados.length)}
+                  onClick={() => setVerAnulados(true)}
+                />
+              ) : null}
             </Lista>
           </div>
           <OtrosCompletados
@@ -538,6 +582,14 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             otros={otrosCompletados}
             alElegir={(r) => setDetalle(r.id)}
             paciente={p.paciente.nombre}
+          />
+          <OtrosCompletados
+            abierto={verAnulados}
+            alCerrar={() => setVerAnulados(false)}
+            otros={anulados}
+            alElegir={(r) => setDetalle(r.id)}
+            paciente={p.paciente.nombre}
+            titulo="Anulados"
           />
           <DetallePendiente
             r={renglonDetalle}
@@ -1105,12 +1157,18 @@ function detallePendiente({
   delJefe,
   encadenado,
   hace,
+  enProceso,
 }: {
   nuevo: boolean;
   delJefe: boolean;
   encadenado: boolean;
-  /** Cuánto lleva sin completarse ("hace 3 h"): discreto, sin color. */
-  hace: string;
+  /**
+   * Cuánto lleva sin completarse ("hace 3 h"), desde su nacimiento: discreto, sin color; en
+   * negritas con el tono de atención si pasa del umbral del jefe (TextoAntiguedad).
+   */
+  hace: ReactNode;
+  /** Eslabón de una cadena: "en proceso desde hace 3 días". */
+  enProceso?: string | null;
 }) {
   const partes = [
     nuevo ? (
@@ -1121,9 +1179,12 @@ function detallePendiente({
     ) : null,
     delJefe ? <span key="j">Del jefe</span> : null,
     encadenado ? <span key="e">Encadenado</span> : null,
-    <span key="h" data-antiguedad="" suppressHydrationWarning>
-      {hace}
-    </span>,
+    <span key="h">{hace}</span>,
+    enProceso ? (
+      <span key="p" suppressHydrationWarning>
+        {enProceso}
+      </span>
+    ) : null,
   ].filter(Boolean);
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 text-pie">

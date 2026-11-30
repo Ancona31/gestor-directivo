@@ -122,6 +122,11 @@ export interface PropsFilaLista {
   inicio?: ReactNode;
   /** Control a la derecha (Interruptor, Stepper, insignia). */
   accesorio?: ReactNode;
+  /**
+   * Botón propio a la derecha, FUERA de la fila tocable (no anidado en su botón): p. ej. las
+   * opciones de un pendiente cuya fila se resuelve con un toque.
+   */
+  extremo?: ReactNode;
   /** Muestra ">" al final. Por omisión, sí cuando la fila navega. */
   chevron?: boolean;
   href?: string;
@@ -136,6 +141,8 @@ export interface PropsFilaLista {
   deshabilitada?: boolean;
   /** Para lectores de pantalla cuando el contenido visual no basta. */
   etiqueta?: string;
+  /** id del renglón (ancla para llevar el foco a él). */
+  id?: string;
   className?: string;
 }
 
@@ -148,6 +155,7 @@ export function FilaLista({
   colorIcono,
   inicio,
   accesorio,
+  extremo,
   chevron,
   href,
   transicion = "avanzar",
@@ -157,6 +165,7 @@ export function FilaLista({
   seleccionada,
   deshabilitada,
   etiqueta,
+  id,
   className,
 }: PropsFilaLista) {
   const interactiva = Boolean(href || onClick);
@@ -207,6 +216,7 @@ export function FilaLista({
   );
   const clasesFila = clases(
     "flex w-full min-h-fila items-center gap-3 px-4 text-left escritorio:min-h-12 escritorio:px-3.5",
+    Boolean(extremo) && "min-w-0 flex-1 pr-1 escritorio:pr-1",
     interactiva &&
       "cursor-pointer active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60",
     "focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco",
@@ -214,8 +224,10 @@ export function FilaLista({
   );
   return (
     <li
+      id={id}
       className={clases(
         "relative",
+        Boolean(extremo) && "flex items-center",
         // Separador con sangría hasta el texto, como en iOS.
         "after:absolute after:right-0 after:bottom-0 after:h-(--grosor-linea) after:bg-separador after:content-[''] last:after:hidden",
         conInicio
@@ -250,6 +262,7 @@ export function FilaLista({
           {contenido}
         </div>
       )}
+      {extremo ? <span className="flex shrink-0 items-center pr-2">{extremo}</span> : null}
     </li>
   );
 }

@@ -26,9 +26,16 @@ export interface RenglonHistorial {
   descripcion: string | null;
   estado: "abierto" | "resuelto" | "cancelado";
   origen: string;
-  cierre_decision: "hecho" | "no_aplica" | "consulta_externa" | null;
+  cierre_decision: "hecho" | "no_aplica" | "consulta_externa" | "anulado" | null;
+  /** Comentario del cierre; en un anulado, el motivo. */
   cierre_nota: string | null;
   creado_en: string;
+  /** Nacimiento (0141): lo que mide la antigüedad y "cuánto tardó". */
+  nacio_en?: string;
+  nacio_de?: string | null;
+  proceso_desde?: string;
+  /** Quién lo pidió (0142). */
+  creado_por?: { id: string; nombre: string | null } | null;
   cerrado_en: string | null;
   cerrado_por: { id: string; nombre: string | null } | null;
   fotos: Adjunto[];
@@ -37,7 +44,13 @@ export interface RenglonHistorial {
 export interface HistorialPendientes {
   protocolo: RenglonHistorial[];
   otros: RenglonHistorial[];
+  /** Solo para el jefe (0142): los anulados, con motivo y quién. Vacío para los demás. */
+  anulados?: RenglonHistorial[];
 }
+
+/** Nacimiento de un renglón: `nacio_en` (0141) o, en datos anteriores, `creado_en`. */
+export const nacimiento = (r: { nacio_en?: string | null; creado_en: string }) =>
+  r.nacio_en ?? r.creado_en;
 
 const ZONA = "America/Merida";
 
@@ -70,8 +83,9 @@ export function agruparPorDia(
 /** "Hecho 30 nov · Dr. Pérez" / "No aplica 30 nov" / "Pendiente". */
 export function estadoRenglon(
   r: Pick<RenglonHistorial, "estado" | "cierre_decision">,
-): "pendiente" | "hecho" | "no_aplica" | "consulta_externa" {
+): "pendiente" | "hecho" | "no_aplica" | "consulta_externa" | "anulado" {
   if (r.estado === "abierto") return "pendiente";
+  if (r.cierre_decision === "anulado") return "anulado";
   if (r.estado === "cancelado" || r.cierre_decision === "no_aplica") return "no_aplica";
   if (r.cierre_decision === "consulta_externa") return "consulta_externa";
   return "hecho";
