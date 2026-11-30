@@ -10,7 +10,10 @@
  * 5. Prequirúrgico (recién ingresado o listo para programar):
  *    - recién ingresado en rojo → resolver lo que impide operar;
  *    - le falta protocolo (pendientes de protocolo o semáforo incompleto) → completar protocolo;
- *    - listo para programar en verde → programar.
+ *    - con el pendiente "Programar cirugía" (0152): condicionado → lo que falta; listo sin
+ *      confirmar → "Programar cirugía" (pregunta si está completo y apto); confirmado → "Listo
+ *      para programar" (espera la fecha del jefe);
+ *    - listo para programar en verde (aún sin el pendiente) → programar.
  * 6. Con pendientes abiertos → resolverlos ("Resolver: X" o "Resolver pendientes · n").
  * 7. Nada que tocar: se informa (cirugía programada, prealta corriendo o "Al corriente").
  *
@@ -58,7 +61,20 @@ export const PENDIENTES_PROTOCOLO: readonly TipoPendiente[] = [
 const CON_OPERACION_PROPIA: readonly TipoPendiente[] = [
   "a_cargo_otro_servicio",
   "envio_tercer_nivel",
+  "programar_cirugia",
 ];
+
+/**
+ * Pendientes que no se palomean con un toque: se resuelven en su embudo (0150–0152). Tocar el
+ * renglón (ficha, Hoy en el piso) lleva ahí.
+ */
+export const EMBUDO_DE_PENDIENTE: Partial<
+  Record<TipoPendiente, { embudo: string; etiqueta: string }>
+> = {
+  programar_cirugia: { embudo: "programar", etiqueta: "Abrir" },
+  preguntar_cirugia: { embudo: "requiere-cirugia", etiqueta: "Responder" },
+  anotar_cama: { embudo: "cama", etiqueta: "Anotar" },
+};
 
 type Entrada = Pick<
   FilaCenso,
@@ -71,7 +87,24 @@ type Entrada = Pick<
   | "grave"
   | "pendientes"
 > &
-  Partial<Pick<FilaCenso, "actualizacion">>;
+  Partial<Pick<FilaCenso, "actualizacion" | "programar">>;
+
+/** Condición que se ve de "Programar": la guardada, o condicionado si al leer ya no cumple. */
+export function condicionProgramar(p: NonNullable<FilaCenso["programar"]>): {
+  condicion: "listo" | "condicionado";
+  falta: string[];
+} {
+  const falta = [
+    ...p.faltantes.map(
+      (x) =>
+        x.descripcion?.replace(/^Para programar: /, "").replace(/ \(pidió [^)]*\)$/, "") ??
+        "lo que se pidió",
+    ),
+    ...(p.ahora?.motivos ?? p.motivos),
+  ];
+  const condicionado = p.condicion === "condicionado" || (p.ahora ? !p.ahora.cumple : false);
+  return { condicion: condicionado ? "condicionado" : "listo", falta };
+}
 
 export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
   const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora);
@@ -149,6 +182,29 @@ export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
           protocolo.length > 0
             ? protocolo.map(textoPendiente).join(", ")
             : (primero?.texto ?? null),
+        accionable: true,
+      };
+    }
+    if (f.programar) {
+      const { condicion, falta } = condicionProgramar(f.programar);
+      if (condicion === "condicionado")
+        return {
+          accion: "programar",
+          texto: "Programar: condicionado",
+          detalle: falta.length ? `Falta: ${falta.join(", ")}` : "Falta resolver lo que se pidió",
+          accionable: true,
+        };
+      if (f.programar.confirmado_en)
+        return {
+          accion: "programar",
+          texto: "Listo para programar",
+          detalle: "Completo y apto · espera la fecha del jefe",
+          accionable: true,
+        };
+      return {
+        accion: "programar",
+        texto: "Programar cirugía",
+        detalle: "¿El protocolo está completo y es apto?",
         accionable: true,
       };
     }

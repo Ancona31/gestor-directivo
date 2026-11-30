@@ -54,6 +54,58 @@ export interface PendienteAbierto {
   nuevo?: boolean;
 }
 
+/** Lo que hizo falta para programar (multiselección de un toque, 0152). */
+export type FaltanteProgramar =
+  | "mas_laboratorios"
+  | "valoracion_otro_servicio"
+  | "control_metabolico"
+  | "suspender_anticoagulante"
+  | "material"
+  | "tiempo_quirurgico"
+  | "piel_infeccion"
+  | "otro";
+export type QuienPidio = "anestesiologia" | "medicina_interna" | "cirujano" | "otro";
+
+export interface EventoProgramar {
+  id: string;
+  tipo: "nace" | "condicionado" | "listo" | "confirmado" | "cerrado";
+  origen: "automatico" | "manual";
+  faltantes: FaltanteProgramar[];
+  otro_texto: string | null;
+  pidio: QuienPidio | null;
+  pidio_otro: string | null;
+  motivos: string[];
+  creado_en: string;
+  por: string | null;
+  deshecho: boolean;
+  puede_deshacer: boolean;
+}
+
+/** app.programar_json: el pendiente "Programar cirugía" de una estancia. */
+export interface ProgramarCirugia {
+  pendiente_id: string;
+  /** Nacimiento del pendiente (antigüedad). */
+  desde: string;
+  /** Guardada (se sincroniza con cada cambio y cada hora). */
+  condicion: "listo" | "condicionado";
+  /** Motivos automáticos guardados. */
+  motivos: string[];
+  /** Calculado al leer: lo que vence con el reloj se ve antes de la sincronización. */
+  ahora: { cumple: boolean; motivos: string[] };
+  confirmado_en: string | null;
+  confirmado_por: string | null;
+  /** Faltantes abiertos (pendientes propios ligados a este). */
+  faltantes: {
+    id: string;
+    tipo: TipoPendiente;
+    descripcion: string | null;
+    faltante: string | null;
+    creado_en: string;
+  }[];
+  veces_condicionado: number;
+  historial: EventoProgramar[];
+}
+
 export interface SalidaMarcada {
   salida: SalidaOperado;
   motivo: string | null;
@@ -79,8 +131,13 @@ export interface FilaCenso {
     sin_alergias_conocidas: boolean;
     provisional: boolean;
   };
-  /** null = en espera de asignación. */
+  /**
+   * null = en espera de asignación (Ortopedia) o "Sin cama" (otro servicio). Con `cama_ajena`, es
+   * la cama real escrita del otro servicio.
+   */
   cama: string | null;
+  /** La cama es de otro servicio (0151): su color propio, fuera de la ocupación de Ortopedia. */
+  cama_ajena?: boolean;
   via_ingreso: ViaIngreso;
   via_ingreso_detalle: string | null;
   ingreso_en: string;
@@ -168,6 +225,8 @@ export interface FilaCenso {
     hoy: boolean;
   } | null;
   semaforo: { color: ColorSemaforo; motivos: MotivoSemaforo[] };
+  /** "Programar cirugía" abierto (0152): condición, faltantes e historial; null si no hay. */
+  programar?: ProgramarCirugia | null;
   cirugia: {
     id: string;
     estado: EstadoCirugia;
@@ -261,6 +320,8 @@ export interface HoyEnElPisoCrudo {
     sin_cama: number;
     lista: (PacienteBreve & {
       via_ingreso: ViaIngreso;
+      /** Cama de otro servicio (0151): no cuenta como "sin cama" de Ortopedia. */
+      cama_ajena?: boolean;
       ingreso_en: string;
       pendientes: number;
       egresado: boolean;

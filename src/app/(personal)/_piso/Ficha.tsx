@@ -23,8 +23,10 @@ import {
   formatoDiagnostico,
   ETIQUETA_PENDIENTE,
   ETIQUETA_RESULTADO_VALORACION,
+  EMBUDO_DE_PENDIENTE,
   ETIQUETA_VIA,
   GRUPO_PENDIENTE,
+  camaAjena,
   esDeProtocolo,
   esPendienteDeDiagnostico,
   nacimiento,
@@ -287,12 +289,22 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
     const g = ICONO_GRUPO[GRUPO_PENDIENTE[x.tipo]];
     const nacio = nacimiento(x);
+    // Programar, "¿Va a requerir cirugía?" y "Anotar la cama" se resuelven en su embudo.
+    const embudo = EMBUDO_DE_PENDIENTE[x.tipo];
     return (
       <FilaLista
         key={x.id}
         id={`pendiente-${x.id}`}
-        chevron={false}
-        etiqueta={esPendienteDeDiagnostico(x.tipo) ? `Corregir: ${texto}` : `Resolver: ${texto}`}
+        chevron={Boolean(embudo)}
+        href={embudo ? `/censo/${p.estancia_id}/${embudo.embudo}` : undefined}
+        transicion="presentar"
+        etiqueta={
+          embudo
+            ? `${embudo.etiqueta}: ${texto}`
+            : esPendienteDeDiagnostico(x.tipo)
+              ? `Corregir: ${texto}`
+              : `Resolver: ${texto}`
+        }
         extremo={
           // Anular es para lo agregado a mano por error; lo que nace solo se cierra con su
           // decisión ("No aplica", "Sin protocolo"). Sin ruido de ⋯ en el protocolo.
@@ -300,14 +312,17 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             <OpcionesPendiente p={x} texto={texto} paciente={p.paciente.nombre} />
           ) : undefined
         }
-        onClick={() =>
-          esPendienteDeDiagnostico(x.tipo)
-            ? setModalDx(true)
-            : piso.resolver(x.id, texto, {
-                estanciaId: p.estancia_id,
-                tipo: x.tipo,
-                paciente: p.paciente.nombre,
-              })
+        onClick={
+          embudo
+            ? undefined
+            : () =>
+                esPendienteDeDiagnostico(x.tipo)
+                  ? setModalDx(true)
+                  : piso.resolver(x.id, texto, {
+                      estanciaId: p.estancia_id,
+                      tipo: x.tipo,
+                      paciente: p.paciente.nombre,
+                    })
         }
         inicio={
           <span className="flex items-center gap-3">
@@ -338,6 +353,11 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       // El código CIE-10 y el complemento se resuelven corrigiendo el diagnóstico.
       if (esPendienteDeDiagnostico(x.tipo)) {
         setModalDx(true);
+        return;
+      }
+      const embudo = EMBUDO_DE_PENDIENTE[x.tipo];
+      if (embudo) {
+        router.push(`/censo/${p.estancia_id}/${embudo.embudo}`);
         return;
       }
       piso.resolver(
@@ -411,7 +431,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     <div className={clases("flex flex-col", enInspector ? "gap-3.5" : "gap-4 pb-4")}>
       {!enInspector ? (
         <div className="flex items-center gap-3 px-1 pt-1">
-          <CajaCama cama={p.cama} via={p.via_ingreso} />
+          <CajaCama cama={p.cama} ajena={camaAjena(p)} />
           <div className="flex min-w-0 flex-col">
             <h2 className="truncate text-titulo-2 font-bold text-texto select-text">
               {p.paciente.nombre}
@@ -706,7 +726,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     icono="cama"
                     color="azul"
                     titulo="Cambiar de cama"
-                    detalle={textoCama(p.cama, p.via_ingreso)}
+                    detalle={textoCama(p.cama, camaAjena(p))}
                   />
                   <FilaAccion
                     href={`/censo/${p.estancia_id}/tercer-nivel`}
@@ -723,13 +743,26 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     href={`/censo/${p.estancia_id}/otro-servicio`}
                     icono="edificio"
                     color="morado"
-                    titulo="A cargo de otro servicio"
+                    titulo="Pasa a otro servicio / manejo conjunto"
                     detalle={
                       p.a_cargo_otro_servicio
-                        ? `${p.a_cargo_otro_servicio.servicio ?? "Otro servicio"} · ${p.a_cargo_otro_servicio.motivo}`
-                        : "Motivo obligatorio"
+                        ? `Ahora: ${p.a_cargo_otro_servicio.servicio ?? "Otro servicio"} · ${p.a_cargo_otro_servicio.motivo}`
+                        : "Servicio, motivo y cama"
                     }
                   />
+                  {p.a_cargo_otro_servicio || camaAjena(p) ? (
+                    <FilaAccion
+                      href={`/censo/${p.estancia_id}/regresa`}
+                      icono="entrar"
+                      color="azul"
+                      titulo="Regresa a Ortopedia"
+                      detalle={
+                        camaAjena(p)
+                          ? `Elige su cama de Ortopedia · ahora ${p.cama ?? "sin cama"}`
+                          : `Se queda en la ${p.cama ?? "misma"} o elige otra`
+                      }
+                    />
+                  ) : null}
                   <FilaAccion
                     href={`/censo/${p.estancia_id}/egreso`}
                     icono="salir"
@@ -804,7 +837,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     }
                   />
                   <FilaLista titulo="Agregado" valor={p.paciente.agregado ?? "—"} />
-                  <FilaLista titulo="Cama" valor={textoCama(p.cama, p.via_ingreso)} />
+                  <FilaLista titulo="Cama" valor={textoCama(p.cama, camaAjena(p))} />
                   <FilaLista
                     titulo="Ingreso"
                     valor={`${fechaCorta(p.ingreso_en)} ${hora(p.ingreso_en)} · ${ETIQUETA_VIA[p.via_ingreso]}`}

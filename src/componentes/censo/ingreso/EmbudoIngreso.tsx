@@ -1568,6 +1568,45 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
         };
       case "preq": {
         const sug = preqSugerido(d.via);
+        if (d.via === "otro_servicio")
+          // Decisión del 30 nov (otro servicio): Sí → protocolo como cualquier quirúrgico; No →
+          // seguimiento con actualización diaria; No se sabe → pregunta pendiente.
+          return {
+            seccion: "Otro servicio",
+            pregunta: "¿Va a requerir cirugía?",
+            ayuda: "Si se va a operar, entra al protocolo prequirúrgico.",
+            contenido: (
+              <GrupoOpcionesEmbudo etiqueta="¿Va a requerir cirugía?">
+                <OpcionEmbudo
+                  id="o-preq-si"
+                  titulo="Sí, se va a operar"
+                  descripcion="Protocolo prequirúrgico: laboratorios, ECG, radiografías y valoraciones"
+                  icono="tijeras"
+                  color="azul"
+                  seleccionada={d.preq === "si"}
+                  onClick={() => elegir((x) => ({ ...x, preq: "si", motivoOtro: null }))}
+                />
+                <OpcionEmbudo
+                  id="o-preq-no"
+                  titulo="No"
+                  descripcion="Seguimiento con actualización diaria"
+                  icono="actividad"
+                  color="gris"
+                  seleccionada={d.preq === "no"}
+                  onClick={() => elegir((x) => ({ ...x, preq: "no" }))}
+                />
+                <OpcionEmbudo
+                  id="o-preq-nose"
+                  titulo="No se sabe"
+                  descripcion="Queda como pregunta pendiente; seguimiento diario mientras"
+                  icono="pregunta"
+                  color="turquesa"
+                  seleccionada={d.preq === "nose"}
+                  onClick={() => elegir((x) => ({ ...x, preq: "nose" }))}
+                />
+              </GrupoOpcionesEmbudo>
+            ),
+          };
         return {
           seccion: "Protocolo",
           pregunta: "¿Requiere protocolo prequirúrgico?",
@@ -2449,13 +2488,15 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                 valor={d.camaOtro && d.camaOtro !== "nose" ? d.camaOtro : "Sin anotar"}
                 onClick={editar("camaOtro")}
               />
-              <FilaResumen
-                id="s-motivootro"
-                clave="Motivo"
-                valor={d.motivoOtro ?? "—"}
-                etiqueta={pendiente(!d.motivoOtro)}
-                onClick={editar("motivoOtro")}
-              />
+              {d.preq !== "si" ? (
+                <FilaResumen
+                  id="s-motivootro"
+                  clave="Motivo"
+                  valor={d.motivoOtro ?? "—"}
+                  etiqueta={pendiente(!d.motivoOtro)}
+                  onClick={editar("motivoOtro")}
+                />
+              ) : null}
             </>
           ) : null}
           {d.via === "consulta_externa" ? (
@@ -2530,19 +2571,42 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
         </GrupoResumen>
         {d.via !== "posquirurgico" ? (
           <GrupoResumen titulo="Protocolo prequirúrgico">
-            <FilaResumen
-              id="s-preq"
-              clave="Protocolo"
-              valor={proto ? "Sí, se va a operar" : "Sin protocolo prequirúrgico"}
-              detalle={
-                !proto
-                  ? "No se crean pendientes de protocolo"
-                  : d.preq === null
-                    ? "Sugerido; no se confirmó"
-                    : undefined
-              }
-              onClick={editar("preq")}
-            />
+            {d.via === "otro_servicio" ? (
+              <FilaResumen
+                id="s-preq"
+                clave="¿Cirugía?"
+                valor={
+                  d.preq === "si"
+                    ? "Sí, se va a operar"
+                    : d.preq === "no"
+                      ? "No · seguimiento diario"
+                      : "No se sabe"
+                }
+                detalle={
+                  proto
+                    ? undefined
+                    : d.preq === "no"
+                      ? "Sin protocolo prequirúrgico"
+                      : "Queda como pregunta pendiente"
+                }
+                etiqueta={d.preq === null ? "pendiente" : null}
+                onClick={editar("preq")}
+              />
+            ) : (
+              <FilaResumen
+                id="s-preq"
+                clave="Protocolo"
+                valor={proto ? "Sí, se va a operar" : "Sin protocolo prequirúrgico"}
+                detalle={
+                  !proto
+                    ? "No se crean pendientes de protocolo"
+                    : d.preq === null
+                      ? "Sugerido; no se confirmó"
+                      : undefined
+                }
+                onClick={editar("preq")}
+              />
+            )}
             {proto ? (
               <FilaResumen
                 id="s-labs"

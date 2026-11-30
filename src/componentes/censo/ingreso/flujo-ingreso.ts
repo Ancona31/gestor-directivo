@@ -355,7 +355,11 @@ export interface DatosEmbudoIngreso {
   alergias: string[] | null;
   /** "no" o el nombre del anticoagulante. */
   anticoag: string | null;
-  preq: "si" | "no" | null;
+  /**
+   * ¿Requiere protocolo prequirúrgico? En la vía "de otro servicio" es "¿Va a requerir cirugía?"
+   * y admite "nose" (No se sabe: queda como pregunta pendiente, sin protocolo por ahora).
+   */
+  preq: "si" | "no" | "nose" | null;
   labsModo: "capt" | "pedir" | "tomados" | null;
   /** @deprecated Antes de la batería (30-nov): se deriva de `bateria` con `labsDe`. */
   labs: Partial<Record<ClaveLab, ValorLab>>;
@@ -503,7 +507,12 @@ export function edadDe(d: Pick<DatosEmbudoIngreso, "agregado">, ahora = new Date
 export const necesitaValoraciones = (d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA) =>
   requiereValoraciones(edadDe(d) ?? 0, d.cronicas ?? [], cfg);
 export const conProtocolo = (d: DatosEmbudoIngreso) =>
-  requiereProtocolo(d.via, d.preq === null ? null : d.preq === "si");
+  d.via === "otro_servicio"
+    ? d.preq === "si"
+    : requiereProtocolo(d.via, d.preq === null ? null : d.preq === "si");
+/** Otro servicio: "¿Va a requerir cirugía?" sin respuesta o "No se sabe" → pregunta pendiente. */
+export const cirugiaPorDefinir = (d: DatosEmbudoIngreso) =>
+  d.via === "otro_servicio" && d.preq !== "si" && d.preq !== "no";
 export const preqSugerido = (via: ViaIngreso): "si" | "no" | null => {
   const s = protocoloSugerido(via);
   return s === null ? null : s ? "si" : "no";
@@ -586,7 +595,12 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
   else s.push("nombre", "nss", "agregado");
   s.push("dx", "complemento");
   if (d.dx?.admiteLado) s.push("lado");
-  if (d.via === "otro_servicio") s.push("servicio", "camaOtro", "motivoOtro");
+  // Otro servicio: "¿Va a requerir cirugía?" en lugar de la pregunta de protocolo; el motivo (y
+  // la actualización diaria) solo si no se va a operar o no se sabe.
+  if (d.via === "otro_servicio") {
+    s.push("servicio", "camaOtro", "preq");
+    if (d.preq !== "si") s.push("motivoOtro");
+  }
   if (d.via === "consulta_externa") s.push("proposito");
   if (d.via !== "otro_servicio") s.push("cama");
   if (d.via === "posquirurgico") {
@@ -596,7 +610,7 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
   }
   s.push("cronicas", "alergias", "anticoag");
   if (d.via !== "posquirurgico") {
-    s.push("preq");
+    if (d.via !== "otro_servicio") s.push("preq");
     if (conProtocolo(d)) {
       s.push("labs");
       if (d.labsModo === "capt") s.push("bateria");
@@ -652,7 +666,7 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
   agregado: ["val", "vpo", "vpa"],
   revisar: ["val", "vpo", "vpa"],
   salida: ["motivoEvol"],
-  preq: ["labs", "bateria", "estudios", "val", "vpo", "vpa"],
+  preq: ["labs", "bateria", "estudios", "val", "vpo", "vpa", "motivoOtro"],
 };
 
 export function definicionIngreso(cfg = CONFIG_CENSO_FABRICA): DefinicionFlujo<DatosEmbudoIngreso> {
@@ -728,8 +742,12 @@ export function pendientesPrevistos(
     }
   }
   if (d.via === "otro_servicio") {
-    if (d.motivoOtro) P("Actualización diaria (a cargo de otro servicio)", "reloj");
-    else P("Anotar por qué está en otro servicio", "edificio");
+    if (cirugiaPorDefinir(d)) P(ETIQUETA_PENDIENTE.preguntar_cirugia, "persona");
+    if (d.preq !== "si") {
+      if (d.motivoOtro) P("Actualización diaria (a cargo de otro servicio)", "reloj");
+      else P("Anotar por qué está en otro servicio", "edificio");
+    }
+    if (!d.camaOtro || d.camaOtro === "nose") P(ETIQUETA_PENDIENTE.anotar_cama, "edificio");
   }
   return p;
 }
@@ -767,17 +785,21 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
       detalle: "Hasta que definas la salida.",
     };
   }
+  if (d.via === "otro_servicio" && !conProtocolo(d))
+    return {
+      color: "gris",
+      titulo: d.motivoOtro
+        ? `Entrará como: En evolución · a cargo de ${d.servicio ?? "otro servicio"}`
+        : "Entrará como: En evolución · manejo médico",
+      detalle: cirugiaPorDefinir(d)
+        ? "Pedirá una actualización diaria. «¿Va a requerir cirugía?» queda por responder."
+        : "Seguimiento con actualización diaria; sin protocolo prequirúrgico.",
+    };
   if (!conProtocolo(d))
     return {
       color: "gris",
       titulo: "Entrará como: En evolución · manejo médico",
       detalle: "Sin protocolo prequirúrgico: no se crean pendientes de protocolo.",
-    };
-  if (d.via === "otro_servicio" && d.motivoOtro)
-    return {
-      color: "gris",
-      titulo: `Entrará como: En evolución · a cargo de ${d.servicio ?? "otro servicio"}`,
-      detalle: "Pedirá una actualización diaria. El protocolo queda pendiente.",
     };
   const abiertos: TipoPendiente[] = [];
   if (!d.estudios?.includes("ecg")) abiertos.push("ecg");
@@ -908,12 +930,12 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     if (d.estudios?.includes("tele")) protocolo.push("rx_torax");
   }
   const otroServicio = d.via === "otro_servicio";
-  const camaOtro = d.camaOtro && d.camaOtro !== "nose" ? d.camaOtro : null;
-  // via_ingreso_detalle solo vale para "de otro servicio" (check estancias_via_detalle). El
-  // "¿Para qué ingresa?" de consulta externa viaja como tratamiento que requiere (entrega de guardia).
-  const detalle = otroServicio
-    ? `${d.servicio ?? "Otro servicio"} · ${camaOtro ? `cama ${camaOtro}` : "cama sin anotar"}`
-    : undefined;
+  const camaOtro = d.camaOtro && d.camaOtro !== "nose" ? d.camaOtro.trim().toUpperCase() : null;
+  // via_ingreso_detalle solo vale para "de otro servicio" (check estancias_via_detalle): el
+  // servicio. Su cama se guarda como cama real (cama ajena, 0151); sin cama queda "Sin cama" y
+  // el pendiente de anotarla. El "¿Para qué ingresa?" de consulta externa viaja como tratamiento
+  // que requiere (entrega de guardia).
+  const detalle = otroServicio ? (d.servicio ?? "Otro servicio") : undefined;
   const tratamientoRequerido =
     d.via === "consulta_externa" && d.proposito
       ? d.proposito === "cirugia"
@@ -936,7 +958,11 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     // El complemento va en diagnostico_texto (la descripción del CIE-10 no se guarda aparte).
     diagnosticoTexto: d.complemento.trim().replace(/\s+/g, " ") || undefined,
     lado: d.lado ? LADOS[d.lado] : undefined,
-    cama: otroServicio ? undefined : d.cama && d.cama !== "espera" ? d.cama : undefined,
+    cama: otroServicio
+      ? (camaOtro ?? undefined)
+      : d.cama && d.cama !== "espera"
+        ? d.cama
+        : undefined,
     viaDetalle: detalle,
     tratamientoRequerido,
     ingresoEn: d.ingresoEn,
@@ -948,7 +974,13 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     estudiosImagen: (d.estudios ?? [])
       .map((e) => ({ rx: "radiografia", tac: "tac", rm: "rm" })[e as "rx" | "tac" | "rm"])
       .filter((x): x is "radiografia" | "tac" | "rm" => !!x),
-    requiereProtocolo: posqx ? undefined : d.preq === null ? undefined : d.preq === "si",
+    requiereProtocolo: posqx
+      ? undefined
+      : otroServicio
+        ? proto
+        : d.preq === null
+          ? undefined
+          : d.preq === "si",
     medicoTratanteId,
     cirugiaId: posqx && d.cirugia && d.cirugia !== "urgencia" ? d.cirugia : undefined,
     cirujanoId: posqx && d.cirugia === "urgencia" ? d.cirujano?.id : undefined,
@@ -1035,13 +1067,19 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
       });
   }
   if (otroServicio) {
-    if (d.motivoOtro) despues.push({ tipo: "a_cargo", motivo: d.motivoOtro, servicio: d.servicio });
-    else
-      despues.push({
-        tipo: "pendiente",
-        pendiente: "otro",
-        descripcion: "Anotar por qué está en otro servicio",
-      });
+    // Sí se va a operar: entra al protocolo como cualquier quirúrgico (sin "a cargo"). No, o no se
+    // sabe: seguimiento con actualización diaria (a cargo de ese servicio, con su motivo).
+    if (cirugiaPorDefinir(d)) despues.push({ tipo: "pendiente", pendiente: "preguntar_cirugia" });
+    if (d.preq !== "si") {
+      if (d.motivoOtro)
+        despues.push({ tipo: "a_cargo", motivo: d.motivoOtro, servicio: d.servicio });
+      else
+        despues.push({
+          tipo: "pendiente",
+          pendiente: "otro",
+          descripcion: "Anotar por qué está en otro servicio",
+        });
+    }
   }
   return { ingreso, despues };
 }

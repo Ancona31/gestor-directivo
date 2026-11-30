@@ -53,6 +53,8 @@ create or replace function pg_temp.abiertos(n text) returns text[]
 language sql as $$
   select coalesce(array_agg(tipo::text order by tipo::text), '{}') from public.pendientes
    where estancia_id = pg_temp.k(n) and estado = 'abierto'
+     -- Los que nacen solos de 0151–0152 se prueban en 150_otro_servicio_programar.sql.
+     and tipo not in ('programar_cirugia', 'anotar_cama')
 $$;
 create or replace function pg_temp.semaforo(n text) returns jsonb
 language sql as $$ select app.semaforo_prequirurgico(pg_temp.est(n)) $$;
