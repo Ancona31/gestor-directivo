@@ -548,3 +548,58 @@ test("WebKit escritorio: abrir, cerrar y abrir otra ficha", async ({ baseURL }) 
     await navegador.close();
   }
 });
+
+// Capas que entran y salen interrumpidas (f1-movimiento-limpio): abrir y cerrar a media
+// animación, abrir otra mientras la anterior sale y doble clic. El estado visible del panel no
+// puede depender de que una animación termine o se cancele (resorte-compositor.ts): al final,
+// o hay inspector que de verdad se ve, o reposo exacto. Chromium y WebKit de escritorio.
+for (const motor of ["chromium", "webkit"] as const)
+  test(`${motor} escritorio: abrir y cerrar interrumpidos y doble clic`, async ({
+    browser,
+    baseURL,
+  }) => {
+    test.skip(motor === "webkit" && process.env.E2E_WEBKIT === "0", "E2E_WEBKIT=0");
+    const navegador =
+      motor === "webkit"
+        ? await webkit.launch({
+            executablePath: existsSync(WEBKIT_LOCAL) ? WEBKIT_LOCAL : webkit.executablePath(),
+          })
+        : browser;
+    const ctx = await navegador.newContext({
+      baseURL,
+      viewport: { width: 1440, height: 900 },
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+    try {
+      const page = await ctx.newPage();
+      const errores: string[] = [];
+      page.on("pageerror", (x) => errores.push(`${x.name}: ${x.message}`));
+      const e = await escenario();
+      await entrarJefe(page, e.j);
+      await esperarHidratacion(page.getByRole("link", { name: "Ver en el censo" }));
+      await irAlCenso(page, "tablero");
+      const reposo = await geometria(tabla(page));
+      const cerrar = page.getByRole("button", { name: "Cerrar el inspector" });
+      for (let i = 0; i < 3; i++) {
+        // Abrir y, sin esperar a que llegue, cerrar: sale desde donde iba.
+        await celda(page, UNO).click();
+        await cerrar.click();
+        // Abrir otra mientras la anterior aún sale, y con doble clic.
+        await celda(page, OTRO).click();
+        await celda(page, DOS).dblclick();
+        await esperarInspectorVisible(tabla(page));
+        await expect(page.locator("aside[data-inspector] h2")).toHaveText(DOS);
+        // Cerrar y reabrir de inmediato la misma: debe quedar abierta y visible.
+        await cerrar.click();
+        await celda(page, DOS).click();
+        await esperarInspectorVisible(tabla(page));
+        await cerrar.click();
+        await esperarReposo(tabla(page), reposo);
+      }
+      // Ni siquiera el AbortError de una View Transition saltada (ya se atiende).
+      expect(errores).toEqual([]);
+    } finally {
+      await ctx.close();
+      if (motor === "webkit") await navegador.close();
+    }
+  });

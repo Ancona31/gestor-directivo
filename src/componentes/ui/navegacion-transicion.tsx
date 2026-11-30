@@ -21,9 +21,29 @@ function terminarPendiente() {
   resolverPendiente = null;
 }
 
+interface TransicionDeVista {
+  ready?: Promise<unknown>;
+  finished?: Promise<unknown>;
+  updateCallbackDone?: Promise<unknown>;
+}
 type DocumentoConTipos = Document & {
-  startViewTransition?: (opciones: { update: () => Promise<void>; types: string[] }) => unknown;
+  startViewTransition?: (opciones: {
+    update: () => Promise<void>;
+    types: string[];
+  }) => TransicionDeVista | undefined;
 };
+
+/**
+ * Una transición que otra interrumpe (dos toques seguidos, atrás a media animación) rechaza sus
+ * promesas con AbortError: es lo esperado, no un fallo. Se atienden para que no queden como
+ * rechazos sin manejar en la consola ni en el registro de errores.
+ */
+function silenciarSaltos(t: TransicionDeVista | undefined) {
+  const nada = () => {};
+  t?.ready?.catch(nada);
+  t?.finished?.catch(nada);
+  t?.updateCallbackDone?.catch(nada);
+}
 
 export function navegarConTransicion(navegar: () => void, tipo: TipoTransicion) {
   const doc = document as DocumentoConTipos;
@@ -32,7 +52,7 @@ export function navegarConTransicion(navegar: () => void, tipo: TipoTransicion) 
     return;
   }
   try {
-    doc.startViewTransition({
+    const t = doc.startViewTransition({
       types: [tipo],
       update: () =>
         new Promise<void>((resolver) => {
@@ -45,6 +65,7 @@ export function navegarConTransicion(navegar: () => void, tipo: TipoTransicion) 
           startTransition(navegar);
         }),
     });
+    silenciarSaltos(t);
   } catch {
     // Navegadores con View Transitions sin "types": navegación directa.
     navegar();

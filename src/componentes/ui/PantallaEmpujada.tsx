@@ -109,8 +109,10 @@ export function PantallaEmpujada({
           {
             el: c,
             estilo: (p: number) =>
+              // Con movimiento reducido (o nivel Mínimo) solo funde, y rápido: la ficha es opaca
+              // del todo en el primer 40 % (no se leen dos pantallas a la vez).
               reducido
-                ? { transform: "none", opacity: String(pc(p)) }
+                ? { transform: "none", opacity: String(Math.min(1, pc(p) * 2.5)) }
                 : { transform: `translate3d(${((1 - p) * W).toFixed(2)}px, 0, 0)`, opacity: "1" },
           },
           { el: a, estilo: (p: number) => ({ opacity: String(0.12 * pc(p)) }) },

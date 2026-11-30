@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import {
   Avatar,
   clases,
@@ -145,26 +145,37 @@ export function BarraLateralBloques({
     recordarUbicacion({ etiqueta: etiquetaVista, href: `${ruta}${window.location.search}` });
   }, [esJefe, vista.tipo, etiquetaVista, ruta]);
 
-  useEffect(() => {
+  // Atajos de teclado. El escuchador se registra UNA vez y antes de pintar (layout), y lee lo
+  // vigente de una referencia: antes se quitaba y volvía a poner tras cada navegación (efecto
+  // pasivo, después del pintado) y un atajo pulsado en ese hueco se perdía.
+  const vigente = useRef({
+    activo,
+    esJefe,
+    navegar,
+    configuracion: vista.tipo === "configuracion",
+  });
+  useLayoutEffect(() => {
+    vigente.current = { activo, esJefe, navegar, configuracion: vista.tipo === "configuracion" };
+  });
+  useLayoutEffect(() => {
     const alTeclear = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
       if (window.matchMedia("(max-width: 767px)").matches) return;
-      if (esJefe && e.key === ATAJO_CONFIGURACION) {
+      const v = vigente.current;
+      if (v.esJefe && e.key === ATAJO_CONFIGURACION) {
         e.preventDefault();
-        if (vista.tipo !== "configuracion") navegar(RUTA_CONFIGURACION, "pestana");
+        if (!v.configuracion) v.navegar(RUTA_CONFIGURACION, "pestana");
         return;
       }
       const n = Number(e.key);
       const d = DESTINOS_CON_ATAJO.find((x) => x.atajo === n);
       if (!d) return;
       e.preventDefault();
-      if (d.href !== activo) navegar(d.href, d.transicion ?? "pestana");
+      if (d.href !== v.activo) v.navegar(d.href, d.transicion ?? "pestana");
     };
     window.addEventListener("keydown", alTeclear);
     return () => window.removeEventListener("keydown", alTeclear);
-    // vista se deriva de activo.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activo, esJefe, navegar]);
+  }, []);
 
   let medio: ReactNode;
   if (vista.tipo === "configuracion") {

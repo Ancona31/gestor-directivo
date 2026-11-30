@@ -630,6 +630,9 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
       setErrorEnvio({ codigo: "dato", texto: `Laboratorios: ${problema}.` });
       return;
     }
+    // El borrador queda exactamente con lo que se manda (se guarda con 250 ms de espera): si se
+    // confirma enseguida de llegar al resumen, "Deshacer" debe volver aquí y no a un paso viejo.
+    guardarAhora();
     enviandoRef.current = true;
     setEnviando(true);
     setErrorEnvio(null);

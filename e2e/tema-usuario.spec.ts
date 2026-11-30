@@ -184,7 +184,10 @@ test("cada persona elige su tema e intensidad; se ve en Hoy y Censo, persiste y 
   await esperarTema(page, { ...elegido, apariencia: "oscura" });
   // La pareja oscura del verde: casi negro teñido, con la misma intensidad.
   expect(cerca(await fondo(page), fondoOscuro({ ...elegido, apariencia: "oscura" }))).toBe(true);
-  await page.locator("label", { hasText: /^Automático$/ }).click();
+  await page
+    .getByRole("radiogroup", { name: "Apariencia" })
+    .locator("label", { hasText: /^Automático$/ })
+    .click();
   await esperarTema(page, elegido);
 
   // Otra persona del servicio no lo ve.

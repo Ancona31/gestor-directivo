@@ -22,6 +22,7 @@ import {
   escribirCookieApariencia,
 } from "@/lib/apariencia/cliente";
 import { guardarApariencia } from "@/lib/servidor/apariencia";
+import { SelectorEfectos } from "./SelectorEfectos";
 
 /** Espera tras el último cambio antes de guardar (el deslizador manda muchos). */
 const ESPERA_GUARDAR_MS = 450;
@@ -201,6 +202,8 @@ export function EditorTema({
             <span>{INTENSIDAD_MAX} %</span>
           </div>
         </section>
+
+        <SelectorEfectos />
 
         <div className="flex flex-col items-center gap-3">
           <Boton
