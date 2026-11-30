@@ -12,23 +12,23 @@
         "falla": 0
       },
       "actual 140": {
-        "min": 15.76,
+        "min": 15.65,
         "texto": "Ctrl",
         "falla": 0
       },
       "verde 40": {
-        "min": 12.54,
+        "min": 12.53,
         "texto": "Ctrl",
         "falla": 0
       },
       "verde 100": {
-        "min": 11.65,
+        "min": 11.63,
         "texto": "Ctrl",
         "falla": 0
       },
       "verde 140": {
-        "min": 11.09,
-        "texto": "Gestor Directivo",
+        "min": 11.13,
+        "texto": "Ctrl",
         "falla": 0
       },
       "acero 40": {
@@ -37,7 +37,7 @@
         "falla": 0
       },
       "acero 100": {
-        "min": 11.84,
+        "min": 11.83,
         "texto": "Ctrl",
         "falla": 0
       },
@@ -52,12 +52,12 @@
         "falla": 0
       },
       "piedra 100": {
-        "min": 11.61,
+        "min": 11.6,
         "texto": "Ctrl",
         "falla": 0
       },
       "piedra 140": {
-        "min": 11.19,
+        "min": 11.16,
         "texto": "Ctrl",
         "falla": 0
       }
@@ -126,79 +126,79 @@
     },
     "seleccion sobre vidrio": {
       "actual 40": {
-        "min": 5.28,
-        "texto": "Hoy",
+        "min": 5.34,
+        "texto": "Hoy en el piso",
         "falla": 0
       },
       "actual 100": {
-        "min": 4.85,
-        "texto": "Hoy",
+        "min": 5.08,
+        "texto": "Hoy en el piso",
         "falla": 0
       },
       "actual 140": {
-        "min": 4.61,
-        "texto": "Hoy",
+        "min": 4.89,
+        "texto": "Hoy en el piso",
         "falla": 0
       },
       "verde 40": {
-        "min": 6.27,
-        "texto": "Hoy",
+        "min": 6.4,
+        "texto": "Hoy en el piso",
         "falla": 0
       },
       "verde 100": {
-        "min": 5.34,
-        "texto": "Censo",
+        "min": 5.63,
+        "texto": "Hoy en el piso",
         "falla": 0
       },
       "verde 140": {
-        "min": 4.8,
-        "texto": "Censo",
+        "min": 5.15,
+        "texto": "Hoy en el piso",
         "falla": 0
       },
       "acero 40": {
-        "min": 6.26,
-        "texto": "Hoy",
+        "min": 6.42,
+        "texto": "Hoy en el piso",
         "falla": 0
       },
       "acero 100": {
-        "min": 5.33,
-        "texto": "Censo",
+        "min": 5.58,
+        "texto": "Hoy en el piso",
         "falla": 0
       },
       "acero 140": {
-        "min": 4.77,
-        "texto": "Censo",
+        "min": 5.12,
+        "texto": "Hoy en el piso",
         "falla": 0
       },
       "piedra 40": {
-        "min": 9.21,
-        "texto": "Censo",
+        "min": 9.37,
+        "texto": "Hoy en el piso",
         "falla": 0
       },
       "piedra 100": {
-        "min": 8.11,
-        "texto": "Censo",
+        "min": 8.43,
+        "texto": "Hoy en el piso",
         "falla": 0
       },
       "piedra 140": {
-        "min": 7.43,
-        "texto": "Censo",
+        "min": 7.89,
+        "texto": "Hoy en el piso",
         "falla": 0
       }
     },
     "acento sobre vidrio": {
       "actual 40": {
-        "min": 5.74,
+        "min": 5.75,
         "texto": "guardia",
         "falla": 0
       },
       "actual 100": {
-        "min": 5.5,
+        "min": 5.51,
         "texto": "guardia",
         "falla": 0
       },
       "actual 140": {
-        "min": 5.37,
+        "min": 5.38,
         "texto": "guardia",
         "falla": 0
       },
@@ -208,7 +208,7 @@
         "falla": 0
       },
       "verde 100": {
-        "min": 5.72,
+        "min": 5.74,
         "texto": "guardia",
         "falla": 0
       },
@@ -218,17 +218,17 @@
         "falla": 0
       },
       "acero 40": {
-        "min": 6.64,
+        "min": 6.69,
         "texto": "guardia",
         "falla": 0
       },
       "acero 100": {
-        "min": 5.69,
+        "min": 5.7,
         "texto": "guardia",
         "falla": 0
       },
       "acero 140": {
-        "min": 5.15,
+        "min": 5.2,
         "texto": "guardia",
         "falla": 0
       },
@@ -238,12 +238,12 @@
         "falla": 0
       },
       "piedra 100": {
-        "min": 5.81,
+        "min": 5.83,
         "texto": "guardia",
         "falla": 0
       },
       "piedra 140": {
-        "min": 5.26,
+        "min": 5.32,
         "texto": "guardia",
         "falla": 0
       }
@@ -266,7 +266,7 @@
       },
       "verde 40": {
         "min": 12.41,
-        "texto": "Ctrl",
+        "texto": "C",
         "falla": 0
       },
       "verde 100": {
@@ -281,7 +281,7 @@
       },
       "acero 40": {
         "min": 12.38,
-        "texto": "Ctrl",
+        "texto": "C",
         "falla": 0
       },
       "acero 100": {
@@ -296,7 +296,7 @@
       },
       "piedra 40": {
         "min": 12.17,
-        "texto": "Ctrl",
+        "texto": "C",
         "falla": 0
       },
       "piedra 100": {
@@ -305,14 +305,14 @@
         "falla": 0
       },
       "piedra 140": {
-        "min": 9.61,
+        "min": 9.53,
         "texto": "24",
         "falla": 0
       }
     },
     "secundario sobre fondo": {
       "actual 40": {
-        "min": 5.87,
+        "min": 5.84,
         "texto": "Ortopedia y Traumatología (prueba)",
         "falla": 0
       },
@@ -327,7 +327,7 @@
         "falla": 0
       },
       "verde 40": {
-        "min": 6.77,
+        "min": 6.72,
         "texto": "Hospitalizados",
         "falla": 0
       },
@@ -342,7 +342,7 @@
         "falla": 0
       },
       "acero 40": {
-        "min": 6.72,
+        "min": 6.71,
         "texto": "Hospitalizados",
         "falla": 0
       },
@@ -374,125 +374,125 @@
     },
     "acento sobre fondo": {
       "actual 40": {
-        "min": 5.16,
+        "min": 5.11,
         "texto": "1",
         "falla": 0
       },
       "actual 100": {
-        "min": 4.92,
+        "min": 4.79,
         "texto": "1",
         "falla": 0
       },
       "actual 140": {
-        "min": 4.74,
+        "min": 4.61,
         "texto": "1",
         "falla": 0
       },
       "verde 40": {
-        "min": 6.19,
+        "min": 6.13,
         "texto": "1",
         "falla": 0
       },
       "verde 100": {
-        "min": 5.32,
+        "min": 5.2,
         "texto": "1",
         "falla": 0
       },
       "verde 140": {
-        "min": 4.82,
+        "min": 4.62,
         "texto": "1",
         "falla": 0
       },
       "acero 40": {
-        "min": 6.12,
+        "min": 6.07,
         "texto": "1",
         "falla": 0
       },
       "acero 100": {
-        "min": 5.24,
+        "min": 5.13,
         "texto": "1",
         "falla": 0
       },
       "acero 140": {
-        "min": 4.74,
+        "min": 4.54,
         "texto": "1",
         "falla": 0
       },
       "piedra 40": {
-        "min": 6.24,
+        "min": 6.18,
         "texto": "1",
         "falla": 0
       },
       "piedra 100": {
-        "min": 5.49,
+        "min": 5.38,
         "texto": "1",
         "falla": 0
       },
       "piedra 140": {
-        "min": 5.09,
+        "min": 4.94,
         "texto": "1",
         "falla": 0
       }
     },
     "principal sobre tarjeta": {
       "actual 40": {
-        "min": 15.92,
-        "texto": "Paciente Prueba 02",
+        "min": 15.48,
+        "texto": "1",
         "falla": 0
       },
       "actual 100": {
-        "min": 15.92,
-        "texto": "Paciente Prueba 02",
+        "min": 15.48,
+        "texto": "1",
         "falla": 0
       },
       "actual 140": {
-        "min": 15.92,
-        "texto": "Paciente Prueba 02",
+        "min": 15.48,
+        "texto": "1",
         "falla": 0
       },
       "verde 40": {
-        "min": 13.72,
-        "texto": "Paciente Prueba 02",
+        "min": 13.34,
+        "texto": "1",
         "falla": 0
       },
       "verde 100": {
-        "min": 13.72,
-        "texto": "Paciente Prueba 02",
+        "min": 13.34,
+        "texto": "1",
         "falla": 0
       },
       "verde 140": {
-        "min": 13.72,
-        "texto": "Paciente Prueba 02",
+        "min": 13.34,
+        "texto": "1",
         "falla": 0
       },
       "acero 40": {
-        "min": 14.04,
-        "texto": "Paciente Prueba 02",
+        "min": 13.64,
+        "texto": "1",
         "falla": 0
       },
       "acero 100": {
-        "min": 14.04,
-        "texto": "Paciente Prueba 02",
+        "min": 13.64,
+        "texto": "1",
         "falla": 0
       },
       "acero 140": {
-        "min": 14.04,
-        "texto": "Paciente Prueba 02",
+        "min": 13.64,
+        "texto": "1",
         "falla": 0
       },
       "piedra 40": {
-        "min": 13.47,
-        "texto": "Paciente Prueba 02",
+        "min": 13.09,
+        "texto": "1",
         "falla": 0
       },
       "piedra 100": {
-        "min": 13.47,
-        "texto": "Paciente Prueba 02",
+        "min": 13.09,
+        "texto": "1",
         "falla": 0
       },
       "piedra 140": {
-        "min": 13.47,
-        "texto": "Paciente Prueba 02",
+        "min": 13.09,
+        "texto": "1",
         "falla": 0
       }
     },
@@ -622,62 +622,62 @@
     },
     "acento sobre tarjeta": {
       "actual 40": {
-        "min": 5.77,
+        "min": 5.92,
         "texto": "2",
         "falla": 0
       },
       "actual 100": {
-        "min": 5.77,
+        "min": 5.92,
         "texto": "2",
         "falla": 0
       },
       "actual 140": {
-        "min": 5.77,
+        "min": 5.92,
         "texto": "2",
         "falla": 0
       },
       "verde 40": {
-        "min": 7.14,
+        "min": 7.35,
         "texto": "2",
         "falla": 0
       },
       "verde 100": {
-        "min": 7.01,
+        "min": 7.35,
         "texto": "2",
         "falla": 0
       },
       "verde 140": {
-        "min": 6.89,
+        "min": 7.35,
         "texto": "2",
         "falla": 0
       },
       "acero 40": {
-        "min": 7.09,
+        "min": 7.35,
         "texto": "2",
         "falla": 0
       },
       "acero 100": {
-        "min": 6.97,
+        "min": 7.35,
         "texto": "2",
         "falla": 0
       },
       "acero 140": {
-        "min": 6.9,
+        "min": 7.35,
         "texto": "2",
         "falla": 0
       },
       "piedra 40": {
-        "min": 7.11,
+        "min": 7.35,
         "texto": "2",
         "falla": 0
       },
       "piedra 100": {
-        "min": 6.99,
+        "min": 7.35,
         "texto": "2",
         "falla": 0
       },
       "piedra 140": {
-        "min": 6.92,
+        "min": 7.35,
         "texto": "2",
         "falla": 0
       }
