@@ -892,7 +892,8 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   // "Pedir laboratorios" cuando quedan Hb, TP y plaquetas. Sin fecha o con valores que la base
   // rechazaría no se manda (el embudo no deja confirmar así).
   const conBateria =
-    ((proto && d.labsModo === "capt") || (posqx && hbPosqxSugerida(d, cfg) && conValor(hbpqDe(d)))) &&
+    ((proto && d.labsModo === "capt") ||
+      (posqx && hbPosqxSugerida(d, cfg) && conValor(hbpqDe(d)))) &&
     !!d.bateria &&
     problemaBateria(d.bateria, new Date(d.ingresoEn), new Date(), renglonesIngreso(d)) === null;
   const bateria: EntradaBateria | null = conBateria
@@ -1141,7 +1142,13 @@ export function faltaDelProtocolo(fila: {
  * y la TSH si la pide el protocolo o el paciente es tiroideo; lo que falta va marcado.
  */
 export function renglonesProtocolo(f: FaltaProtocolo, tiroideo = false): FijoBateria[] {
-  return ["hb", "tp", "plaquetas", "glucosa", ...(tiroideo || f.labs.includes("tsh") ? (["tsh"] as const) : [])];
+  return [
+    "hb",
+    "tp",
+    "plaquetas",
+    "glucosa",
+    ...(tiroideo || f.labs.includes("tsh") ? (["tsh"] as const) : []),
+  ];
 }
 
 // ── Comentario de la valoración (decisión del 29-nov, ronda nocturna) ──────────

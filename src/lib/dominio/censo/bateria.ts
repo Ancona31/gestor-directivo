@@ -78,7 +78,8 @@ export function fechaDeAtajo(atajo: Exclude<AtajoFecha, "otra">, ahora = new Dat
 
 /** Qué atajo corresponde a un día (para mostrarlo elegido); "otra" si no es ninguno. */
 export function atajoDeFecha(fecha: string, ahora = new Date()): AtajoFecha {
-  for (const a of ["hoy", "ayer", "antier"] as const) if (fechaDeAtajo(a, ahora) === fecha) return a;
+  for (const a of ["hoy", "ayer", "antier"] as const)
+    if (fechaDeAtajo(a, ahora) === fecha) return a;
   return "otra";
 }
 
@@ -130,7 +131,15 @@ export interface RenglonFijo {
 }
 
 export const RENGLONES_FIJOS: Readonly<Record<FijoBateria, RenglonFijo>> = {
-  hb: { clave: "hb", nombre: "Hemoglobina", corto: "Hb", unidad: "g/dL", decimales: 1, maximo: 30, factor: 1 },
+  hb: {
+    clave: "hb",
+    nombre: "Hemoglobina",
+    corto: "Hb",
+    unidad: "g/dL",
+    decimales: 1,
+    maximo: 30,
+    factor: 1,
+  },
   tp: {
     clave: "tp",
     nombre: "Tiempo de protrombina",
@@ -158,7 +167,15 @@ export const RENGLONES_FIJOS: Readonly<Record<FijoBateria, RenglonFijo>> = {
     maximo: 3000,
     factor: 1,
   },
-  tsh: { clave: "tsh", nombre: "TSH", corto: "TSH", unidad: "mUI/L", decimales: 2, maximo: 1000, factor: 1 },
+  tsh: {
+    clave: "tsh",
+    nombre: "TSH",
+    corto: "TSH",
+    unidad: "mUI/L",
+    decimales: 2,
+    maximo: 1000,
+    factor: 1,
+  },
 };
 
 /**
@@ -183,7 +200,9 @@ export function numeroDeTexto(texto: string | null | undefined): number | null {
 export function limpiarNumero(texto: string): string {
   const t = texto.replace(",", ".").replace(/[^\d.]/g, "");
   const i = t.indexOf(".");
-  return i < 0 ? t.slice(0, 7) : (t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, "")).slice(0, 8);
+  return i < 0
+    ? t.slice(0, 7)
+    : (t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, "")).slice(0, 8);
 }
 
 /** Valores numéricos del borrador (los vacíos o mal escritos no cuentan), en la unidad tecleada. */
@@ -234,7 +253,8 @@ export function problemaBateria(
   if (!b.fecha) return "Elige la fecha de la toma";
   const toma = tomaDeBateria(b, ahora) as Date;
   if (b.hora && !/^\d{2}:\d{2}$/.test(b.hora)) return "La hora va como 07:30";
-  if (toma.getTime() > ahora.getTime() + 5 * 60_000) return "La fecha de la toma no puede ser futura";
+  if (toma.getTime() > ahora.getTime() + 5 * 60_000)
+    return "La fecha de la toma no puede ser futura";
   if (toma.getTime() < ingresoEn.getTime() - 30 * 86_400_000)
     return "La fecha de toma no corresponde a este internamiento";
   for (const k of Object.keys(b.valores) as FijoBateria[]) {
@@ -254,13 +274,16 @@ export function problemaBateria(
     if (!valor) return `Falta el valor de ${nombre}`;
     if (nombre.length > LARGO_NOMBRE_LAB) return "El nombre va hasta 60 caracteres";
     if (valor.length > LARGO_VALOR_LAB) return "El valor va hasta 40 caracteres";
-    if ((textoCorto(o.unidad) ?? "").length > LARGO_UNIDAD_LAB) return "La unidad va hasta 20 caracteres";
+    if ((textoCorto(o.unidad) ?? "").length > LARGO_UNIDAD_LAB)
+      return "La unidad va hasta 20 caracteres";
     if (esLaboratorioFijo(nombre)) return `${nombre} ya está en la lista: escríbelo en su renglón`;
     if (vistos.has(nombre.toLowerCase())) return `${nombre} está dos veces`;
     vistos.add(nombre.toLowerCase());
   }
   const fijos = valoresBateria(b);
-  const hayFijos = (Object.keys(fijos) as FijoBateria[]).some((k) => !soloFijos || soloFijos.includes(k));
+  const hayFijos = (Object.keys(fijos) as FijoBateria[]).some(
+    (k) => !soloFijos || soloFijos.includes(k),
+  );
   if (!hayFijos && otrosConValor(b).length === 0) return "Escribe al menos un valor";
   return null;
 }
@@ -277,7 +300,9 @@ export function entradaDeBateria(
   const ahora = opciones.ahora ?? new Date();
   const v = valoresBateria(b);
   const usa = (k: FijoBateria) =>
-    v[k] !== undefined && (!opciones.soloFijos || opciones.soloFijos.includes(k)) ? v[k] : undefined;
+    v[k] !== undefined && (!opciones.soloFijos || opciones.soloFijos.includes(k))
+      ? v[k]
+      : undefined;
   const plt = usa("plaquetas");
   const fijos: EntradaBateria["fijos"] = {};
   if (usa("hb") !== undefined) fijos.hb = usa("hb");

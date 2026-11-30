@@ -85,7 +85,11 @@ export function CapturaBateria({
   const lista = useRef<HTMLDivElement>(null);
   const hoy = fechaMerida();
   const minimo = ingresoEn ? restarDias(fechaMerida(new Date(ingresoEn)), 30) : undefined;
-  const atajo: AtajoFecha | null = b.fecha ? (b.atajo === "otra" ? "otra" : atajoDeFecha(b.fecha)) : b.atajo;
+  const atajo: AtajoFecha | null = b.fecha
+    ? b.atajo === "otra"
+      ? "otra"
+      : atajoDeFecha(b.fecha)
+    : b.atajo;
 
   /** Enter: al siguiente campo de la lista; en el último, termina. */
   function siguiente(desde: HTMLElement) {
@@ -117,7 +121,10 @@ export function CapturaBateria({
   }
 
   const cambiarOtro = (id: string, cambio: Partial<OtroBateria>) =>
-    alCambiar((x) => ({ ...x, otros: x.otros.map((o) => (o.id === id ? { ...o, ...cambio } : o)) }));
+    alCambiar((x) => ({
+      ...x,
+      otros: x.otros.map((o) => (o.id === id ? { ...o, ...cambio } : o)),
+    }));
 
   return (
     <div className="flex flex-col gap-4" data-bateria>
@@ -137,6 +144,7 @@ export function CapturaBateria({
               max={hoy}
               min={minimo}
               autoFocus={!b.fecha}
+              data-autofocus={!b.fecha ? "" : undefined}
               onChange={(e) => {
                 const v = e.target.value;
                 alCambiar((x) => ({ ...x, atajo: "otra", fecha: v || null }));
@@ -147,7 +155,9 @@ export function CapturaBateria({
         ) : null}
         <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 px-1">
           <span className="text-pie text-texto-secundario" aria-live="polite">
-            {b.fecha ? `Tomados el ${textoFecha(b.fecha)}${b.hora ? ` a las ${b.hora}` : ""}` : "Elige el día en que se tomaron"}
+            {b.fecha
+              ? `Tomados el ${textoFecha(b.fecha)}${b.hora ? ` a las ${b.hora}` : ""}`
+              : "Elige el día en que se tomaron"}
           </span>
           {b.hora === null ? (
             <button
@@ -188,8 +198,11 @@ export function CapturaBateria({
           aria-label="Laboratorios"
           className="esquina-continua overflow-hidden rounded-[14px] bg-superficie"
         >
-          {renglones.map((k) => {
+          {renglones.map((k, i) => {
             const R = RENGLONES_FIJOS[k];
+            // Con la fecha ya elegida, el embudo lleva el foco al primer renglón vacío.
+            const primerVacio =
+              !!b.fecha && renglones.findIndex((x) => !(b.valores[x] ?? "").trim()) === i;
             const texto = b.valores[k] ?? "";
             const v = numeroDeTexto(texto);
             const juicio = v !== null && juzgar ? juzgar(k, v) : null;
@@ -202,14 +215,19 @@ export function CapturaBateria({
               >
                 <div className="flex min-h-11 items-center gap-3">
                   <label htmlFor={id} className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-cuerpo text-texto">{nombres?.[k] ?? R.nombre}</span>
+                    <span className="truncate text-cuerpo text-texto">
+                      {nombres?.[k] ?? R.nombre}
+                    </span>
                     {faltan?.includes(k) ? (
-                      <span className="text-leyenda text-texto-secundario">Falta para el protocolo</span>
+                      <span className="text-leyenda text-texto-secundario">
+                        Falta para el protocolo
+                      </span>
                     ) : null}
                   </label>
                   <input
                     id={id}
                     data-bateria-campo={k}
+                    data-autofocus={primerVacio ? "" : undefined}
                     inputMode="decimal"
                     enterKeyHint="next"
                     autoComplete="off"
@@ -250,7 +268,9 @@ export function CapturaBateria({
             n={i + 1}
             sugerencias={sugerencias}
             alCambiar={(c) => cambiarOtro(o.id, c)}
-            alQuitar={() => alCambiar((x) => ({ ...x, otros: x.otros.filter((y) => y.id !== o.id) }))}
+            alQuitar={() =>
+              alCambiar((x) => ({ ...x, otros: x.otros.filter((y) => y.id !== o.id) }))
+            }
             alTecla={alTecla}
           />
         ))}
@@ -259,9 +279,15 @@ export function CapturaBateria({
             type="button"
             onClick={() => {
               const id = nuevoId();
-              alCambiar((x) => ({ ...x, otros: [...x.otros, { id, nombre: "", valor: "", unidad: "" }] }));
+              alCambiar((x) => ({
+                ...x,
+                otros: [...x.otros, { id, nombre: "", valor: "", unidad: "" }],
+              }));
               window.setTimeout(
-                () => lista.current?.querySelector<HTMLInputElement>(`[data-otro="${id}"] input`)?.focus(),
+                () =>
+                  lista.current
+                    ?.querySelector<HTMLInputElement>(`[data-otro="${id}"] input`)
+                    ?.focus(),
                 0,
               );
             }}
@@ -313,7 +339,9 @@ export function AtajosFecha({
             onClick={() => alElegir(a)}
             className={clases(
               "boton-resorte esquina-continua min-h-11 rounded-[12px] px-1 text-subencabezado font-semibold transition-[background-color,color] duration-150",
-              sel ? "bg-acento-solido text-sobre-acento" : "bg-relleno text-texto hover:bg-relleno-fuerte",
+              sel
+                ? "bg-acento-solido text-sobre-acento"
+                : "bg-relleno text-texto hover:bg-relleno-fuerte",
             )}
           >
             {ETIQUETA_ATAJO[a]}

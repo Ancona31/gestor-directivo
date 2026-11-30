@@ -109,7 +109,7 @@ test("sesión vencida al confirmar: lo dice claro, no guarda y el borrador queda
   expect(await estanciaDe(nss, s.unidadId)).toBeNull();
 });
 
-test("teclado y movimiento reducido: Alt+← es Atrás, dígitos al teclado numérico, Escape cierra con borrador", async ({
+test("teclado y movimiento reducido: Alt+← es Atrás, dígitos al renglón de la batería, Escape cierra con borrador", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -123,10 +123,11 @@ test("teclado y movimiento reducido: Alt+← es Atrás, dígitos al teclado num�
   await opcion(page, /Sin alergias conocidas/).click();
   await opcion(page, /No toma/).click();
   await opcion(page, /^Sí, se va a operar/).click();
-  await opcion(page, /Sí, capturarlos/).click();
-  await expect(pregunta(page)).toHaveText("Hemoglobina");
+  // Batería (30-nov): la fecha de un toque y el foco ya en el primer renglón numérico.
+  await actual(page).getByRole("radio", { name: "Hoy", exact: true }).click();
+  await expect(pregunta(page)).toHaveText("Resultados de laboratorio");
   await page.keyboard.type("9.4");
-  await expect(actual(page).locator('[data-medir="valor-teclado"]')).toHaveText("9.4");
+  await expect(actual(page).locator('input[data-bateria-campo="hb"]')).toHaveValue("9.4");
   await expect(actual(page).getByText("Menor de 10 g/dL · quedará en rojo")).toBeVisible();
   // Nota discreta, no bloque rojo.
   await expect(actual(page).locator("[data-riesgo]")).toHaveCount(0);

@@ -19,7 +19,10 @@ import {
 import { bateriaEnBlanco, type FijoBateria } from "@/lib/dominio/censo";
 
 /** Batería con fecha elegida (ayer respecto del ingreso de prueba) y los valores tecleados. */
-const bateria = (valores: Partial<Record<FijoBateria, string>>, fecha: string | null = "2026-11-28") => ({
+const bateria = (
+  valores: Partial<Record<FijoBateria, string>>,
+  fecha: string | null = "2026-11-28",
+) => ({
   ...bateriaEnBlanco(),
   fecha,
   atajo: fecha ? ("otra" as const) : null,
@@ -63,10 +66,12 @@ describe("pasos del ingreso", () => {
   });
   it("TSH solo con tiroides; Hb posquirúrgica por cirugía mayor o sangrado > 100 ml", () => {
     // Una sola pantalla de batería (fecha arriba, renglones abajo): TSH es un renglón más.
-    expect(pasosIngreso(base("urgencias", { labsModo: "capt", cronicas: [] }))).toContain("bateria");
-    expect(renglonesIngreso(base("urgencias", { labsModo: "capt", cronicas: ["tiroides"] }))).toContain(
-      "tsh",
+    expect(pasosIngreso(base("urgencias", { labsModo: "capt", cronicas: [] }))).toContain(
+      "bateria",
     );
+    expect(
+      renglonesIngreso(base("urgencias", { labsModo: "capt", cronicas: ["tiroides"] })),
+    ).toContain("tsh");
     expect(renglonesIngreso(base("urgencias", { labsModo: "capt", cronicas: [] }))).not.toContain(
       "tsh",
     );
@@ -280,7 +285,12 @@ describe("completar protocolo", () => {
     });
     expect(pasosProtocolo(f, protocoloEnBlanco())).toEqual(["pl", "ecg", "vpo", "presumen"]);
     expect(renglonesProtocolo(f, true)).toEqual(["hb", "tp", "plaquetas", "glucosa", "tsh"]);
-    expect(renglonesProtocolo({ ...f, labs: ["tp"] })).toEqual(["hb", "tp", "plaquetas", "glucosa"]);
+    expect(renglonesProtocolo({ ...f, labs: ["tp"] })).toEqual([
+      "hb",
+      "tp",
+      "plaquetas",
+      "glucosa",
+    ]);
     expect(pasosProtocolo(f, { ...protocoloEnBlanco(), labsModo: "capt" })).toEqual([
       "pl",
       "bateria",

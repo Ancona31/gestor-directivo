@@ -1622,25 +1622,25 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                 </div>
               </GrupoOpcionesEmbudo>
               <GrupoOpcionesEmbudo etiqueta="Laboratorios">
-              <OpcionEmbudo
-                id="o-labs-pedir"
-                titulo="No, pedirlos"
-                descripcion="Queda el pendiente «Pedir laboratorios»"
-                icono="reloj"
-                color="gris"
-                seleccionada={d.labsModo === "pedir"}
-                onClick={() => elegir((x) => ({ ...x, labsModo: "pedir" }))}
-              />
-              <OpcionEmbudo
-                id="o-labs-tomados"
-                titulo="Ya se tomaron, sin resultado"
-                descripcion="Queda «¿Ya llegaron?»"
-                icono="reloj-arena"
-                color="gris"
-                seleccionada={d.labsModo === "tomados"}
-                onClick={() => elegir((x) => ({ ...x, labsModo: "tomados" }))}
-              />
-            </GrupoOpcionesEmbudo>
+                <OpcionEmbudo
+                  id="o-labs-pedir"
+                  titulo="No, pedirlos"
+                  descripcion="Queda el pendiente «Pedir laboratorios»"
+                  icono="reloj"
+                  color="gris"
+                  seleccionada={d.labsModo === "pedir"}
+                  onClick={() => elegir((x) => ({ ...x, labsModo: "pedir" }))}
+                />
+                <OpcionEmbudo
+                  id="o-labs-tomados"
+                  titulo="Ya se tomaron, sin resultado"
+                  descripcion="Queda «¿Ya llegaron?»"
+                  icono="reloj-arena"
+                  color="gris"
+                  seleccionada={d.labsModo === "tomados"}
+                  onClick={() => elegir((x) => ({ ...x, labsModo: "tomados" }))}
+                />
+              </GrupoOpcionesEmbudo>
             </>
           ),
         };
@@ -1650,8 +1650,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
         const renglones: FijoBateria[] = posqx ? ["hb"] : labsDelIngreso(d);
         const riesgo = riesgoBateria(labsDef, d.bateria, renglones, posqx);
         const ayudaHb = `${[d.mayor === "si" || (!d.mayor && mayorPorRegla(d)) ? "Se sugiere por cirugía mayor" : null, d.cirugiaInfo?.sangradoMl != null && d.cirugiaInfo.sangradoMl > cfg.sangrado_sugiere_hb_ml ? `sangró ${formatoLab(d.cirugiaInfo.sangradoMl, 0)} ml` : null].filter(Boolean).join(" y ") || "Si fue cirugía mayor o sangró más de 100 ml, se sugiere"}. ${labsDef.hbpq.rango}`;
-        const continuar = () =>
-          terminarBateria(posqx ? (x) => ({ ...x, hbpq: null }) : undefined);
+        const continuar = () => terminarBateria(posqx ? (x) => ({ ...x, hbpq: null }) : undefined);
         return {
           seccion: posqx ? "Laboratorios de control" : "Laboratorios",
           pregunta: posqx ? "Hemoglobina posquirúrgica" : "Resultados de laboratorio",
@@ -2243,18 +2242,18 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   {" · "}
                 </span>,
                 ...labsDelIngreso(d).map((k) => {
-                const v = labsCapt[k];
-                const L = labsDef[k];
-                return (
-                  <span
-                    key={k}
-                    className={`whitespace-nowrap ${typeof v === "number" && L.fuera(v) ? "text-rojo-texto" : typeof v === "number" ? "" : "text-texto-cuaternario"}`}
-                  >
-                    {L.corto} {typeof v === "number" ? formatoLab(v, L.decimales) : "—"}
-                    {k !== labsDelIngreso(d).at(-1) ? " · " : ""}
-                  </span>
-                );
-              }),
+                  const v = labsCapt[k];
+                  const L = labsDef[k];
+                  return (
+                    <span
+                      key={k}
+                      className={`whitespace-nowrap ${typeof v === "number" && L.fuera(v) ? "text-rojo-texto" : typeof v === "number" ? "" : "text-texto-cuaternario"}`}
+                    >
+                      {L.corto} {typeof v === "number" ? formatoLab(v, L.decimales) : "—"}
+                      {k !== labsDelIngreso(d).at(-1) ? " · " : ""}
+                    </span>
+                  );
+                }),
                 ...(d.bateria.otros.some((o) => o.nombre.trim())
                   ? [
                       <span key="otros">

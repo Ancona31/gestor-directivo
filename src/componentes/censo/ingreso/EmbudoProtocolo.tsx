@@ -56,11 +56,7 @@ import {
   type DatosProtocolo,
   type FaltaProtocolo,
 } from "./flujo-ingreso";
-import {
-  AtajosFecha,
-  CapturaBateria,
-  conAtajo,
-} from "@/componentes/censo/bateria/CapturaBateria";
+import { AtajosFecha, CapturaBateria, conAtajo } from "@/componentes/censo/bateria/CapturaBateria";
 import {
   bateriaEnBlanco,
   problemaBateria,
@@ -108,7 +104,6 @@ interface Estado {
   notaYa: boolean;
   riesgo: { titulo: string; subtitulo: string; detalle: string } | null;
 }
-
 
 export function EmbudoProtocolo({
   paciente,
@@ -268,7 +263,12 @@ export function EmbudoProtocolo({
   };
   function terminarBateria() {
     if (ocupado) return;
-    const problema = problemaBateria(p.bateria, new Date(paciente.ingresoEn), new Date(), renglones);
+    const problema = problemaBateria(
+      p.bateria,
+      new Date(paciente.ingresoEn),
+      new Date(),
+      renglones,
+    );
     if (problema) {
       setErrorBateria(problema);
       return;
@@ -401,25 +401,25 @@ export function EmbudoProtocolo({
                 </div>
               </GrupoOpcionesEmbudo>
               <GrupoOpcionesEmbudo etiqueta="Laboratorios">
-              <OpcionEmbudo
-                id="o-pl-tomados"
-                titulo="Se tomaron, falta el resultado"
-                descripcion="Queda «¿Ya llegaron?»"
-                icono="reloj-arena"
-                color="gris"
-                seleccionada={p.labsModo === "tomados"}
-                onClick={() => elegir((x) => ({ ...x, labsModo: "tomados" }))}
-              />
-              <OpcionEmbudo
-                id="o-pl-pedir"
-                titulo="Aún no se piden"
-                descripcion="Queda «Pedir laboratorios»"
-                icono="reloj"
-                color="gris"
-                seleccionada={p.labsModo === "pedir"}
-                onClick={() => elegir((x) => ({ ...x, labsModo: "pedir" }))}
-              />
-            </GrupoOpcionesEmbudo>
+                <OpcionEmbudo
+                  id="o-pl-tomados"
+                  titulo="Se tomaron, falta el resultado"
+                  descripcion="Queda «¿Ya llegaron?»"
+                  icono="reloj-arena"
+                  color="gris"
+                  seleccionada={p.labsModo === "tomados"}
+                  onClick={() => elegir((x) => ({ ...x, labsModo: "tomados" }))}
+                />
+                <OpcionEmbudo
+                  id="o-pl-pedir"
+                  titulo="Aún no se piden"
+                  descripcion="Queda «Pedir laboratorios»"
+                  icono="reloj"
+                  color="gris"
+                  seleccionada={p.labsModo === "pedir"}
+                  onClick={() => elegir((x) => ({ ...x, labsModo: "pedir" }))}
+                />
+              </GrupoOpcionesEmbudo>
             </>
           ),
         };
@@ -653,7 +653,9 @@ export function EmbudoProtocolo({
                         etiqueta={v === null ? "pendiente" : null}
                         disabled={!falta.labs.includes(k)}
                         onClick={
-                          falta.labs.includes(k) ? ed(p.labsModo === "capt" ? "bateria" : "pl") : undefined
+                          falta.labs.includes(k)
+                            ? ed(p.labsModo === "capt" ? "bateria" : "pl")
+                            : undefined
                         }
                       />
                     );

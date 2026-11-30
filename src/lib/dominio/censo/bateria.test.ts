@@ -23,7 +23,13 @@ describe("fecha de un toque (en Mérida, sin depender de la hora)", () => {
   it.each([
     ["07:05", "2026-11-30 07:05", "2026-11-30", "2026-11-29", "2026-11-28"],
     ["00:10 (en UTC ya es otro día)", "2026-11-30 00:10", "2026-11-30", "2026-11-29", "2026-11-28"],
-    ["fin de mes 23:50 (en UTC ya es diciembre)", "2026-11-30 23:50", "2026-11-30", "2026-11-29", "2026-11-28"],
+    [
+      "fin de mes 23:50 (en UTC ya es diciembre)",
+      "2026-11-30 23:50",
+      "2026-11-30",
+      "2026-11-29",
+      "2026-11-28",
+    ],
     ["primero de mes 00:10", "2026-12-01 00:10", "2026-12-01", "2026-11-30", "2026-11-29"],
     ["primero de año", "2027-01-01 06:00", "2027-01-01", "2026-12-31", "2026-12-30"],
     ["después de un febrero", "2028-03-01 08:00", "2028-03-01", "2028-02-29", "2028-02-28"],
@@ -70,21 +76,33 @@ describe("lo que la base rechazaría", () => {
   });
   it("futura, o de más de 30 días antes del ingreso", () => {
     expect(
-      problemaBateria(b({ fecha: "2026-11-30", hora: "09:00", valores: { hb: "12" } }), ingreso, ahora),
+      problemaBateria(
+        b({ fecha: "2026-11-30", hora: "09:00", valores: { hb: "12" } }),
+        ingreso,
+        ahora,
+      ),
     ).toMatch(/futura/);
-    expect(problemaBateria(b({ fecha: "2026-10-20", valores: { hb: "12" } }), ingreso, ahora)).toMatch(
-      /internamiento/,
-    );
+    expect(
+      problemaBateria(b({ fecha: "2026-10-20", valores: { hb: "12" } }), ingreso, ahora),
+    ).toMatch(/internamiento/);
   });
   it("vacía, fuera de rango, agregados incompletos, fijos repetidos o nombres dobles", () => {
     const f = { fecha: "2026-11-29" };
     expect(problemaBateria(b(f), ingreso, ahora)).toBe("Escribe al menos un valor");
     expect(problemaBateria(b({ ...f, valores: { hb: "120" } }), ingreso, ahora)).toMatch(/revisa/);
     expect(
-      problemaBateria(b({ ...f, otros: [{ id: "1", nombre: "LDH", valor: "", unidad: "" }] }), ingreso, ahora),
+      problemaBateria(
+        b({ ...f, otros: [{ id: "1", nombre: "LDH", valor: "", unidad: "" }] }),
+        ingreso,
+        ahora,
+      ),
     ).toMatch(/Falta el valor/);
     expect(
-      problemaBateria(b({ ...f, otros: [{ id: "1", nombre: "Hb", valor: "9", unidad: "" }] }), ingreso, ahora),
+      problemaBateria(
+        b({ ...f, otros: [{ id: "1", nombre: "Hb", valor: "9", unidad: "" }] }),
+        ingreso,
+        ahora,
+      ),
     ).toMatch(/ya está en la lista/);
     expect(
       problemaBateria(
@@ -102,7 +120,11 @@ describe("lo que la base rechazaría", () => {
     // Un renglón agregado en blanco no cuenta ni estorba.
     expect(
       problemaBateria(
-        b({ ...f, valores: { hb: "12" }, otros: [{ id: "1", nombre: " ", valor: "", unidad: "" }] }),
+        b({
+          ...f,
+          valores: { hb: "12" },
+          otros: [{ id: "1", nombre: " ", valor: "", unidad: "" }],
+        }),
         ingreso,
         ahora,
       ),

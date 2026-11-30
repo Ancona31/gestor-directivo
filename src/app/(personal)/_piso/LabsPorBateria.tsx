@@ -44,7 +44,10 @@ const TITULO_HOJA = "Hoja de laboratorio";
 const formato = (k: FijoBateria, v: number) => {
   const R = RENGLONES_FIJOS[k];
   const x = k === "plaquetas" ? v / R.factor : v;
-  return x.toLocaleString("es-MX", { maximumFractionDigits: R.decimales, minimumFractionDigits: 0 });
+  return x.toLocaleString("es-MX", {
+    maximumFractionDigits: R.decimales,
+    minimumFractionDigits: 0,
+  });
 };
 
 const CONTEXTO: Record<string, string> = {
@@ -478,10 +481,16 @@ function CapturarLabs({
         titulo="Capturar laboratorios"
         descripcion={`${p.paciente.nombre} · una toma`}
         tamano="mediano"
-        cerrarConVelo={!b.fecha && Object.values(b.valores).every((v) => !v) && b.otros.length === 0}
+        cerrarConVelo={
+          !b.fecha && Object.values(b.valores).every((v) => !v) && b.otros.length === 0
+        }
         acciones={
           <>
-            <Boton onClick={() => void guardar()} cargando={ocupado || subiendo} textoCargando="Guardando…">
+            <Boton
+              onClick={() => void guardar()}
+              cargando={ocupado || subiendo}
+              textoCargando="Guardando…"
+            >
               {guardada ? "Reintentar la foto" : "Guardar"}
             </Boton>
             <Boton
@@ -529,7 +538,9 @@ function CapturarLabs({
                 <span className="min-w-0 flex-1 text-subencabezado text-texto">
                   {hoja ? "Foto de la hoja lista" : "Foto de la hoja"}
                   <span className="block text-leyenda text-texto-secundario">
-                    {hoja ? "Se guarda como PDF junto a esta toma" : "Opcional · se guarda como PDF"}
+                    {hoja
+                      ? "Se guarda como PDF junto a esta toma"
+                      : "Opcional · se guarda como PDF"}
                   </span>
                 </span>
                 {hoja ? (

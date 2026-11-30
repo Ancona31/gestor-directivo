@@ -123,10 +123,13 @@ export async function capturarBateriaAccion(
     return { ok: true, valor: { bateriaId: x.bateriaId, repetido: x.repetido } };
   } catch (e) {
     if (e instanceof ErrorCenso) {
-      if (e.codigo === "sin_permiso") return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
+      if (e.codigo === "sin_permiso")
+        return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
       return { ok: false, error: `${e.message} ${ref}` };
     }
-    console.error(`[laboratorios] falló la batería ${ref}: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(
+      `[laboratorios] falló la batería ${ref}: ${e instanceof Error ? e.message : String(e)}`,
+    );
     return {
       ok: false,
       error: `No se pudo guardar. Lo capturado sigue aquí; revisa la conexión y vuelve a intentarlo. ${ref}`,
