@@ -280,6 +280,32 @@ const trazos = {
       <path d="m8 12.3 2.8 2.8 5.2-5.6" />
     </>
   ),
+  // Navegación por bloques (maqueta navegacion-bloques.html).
+  casa: (
+    <>
+      <path d="M3.5 11.2 12 4l8.5 7.2" />
+      <path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5" />
+    </>
+  ),
+  engrane: (
+    <>
+      <circle cx="12" cy="12" r="2.8" />
+      <path d="m12 3.2 1.6 2.4 2.8-.7.5 2.8 2.7 1-1 2.7 1.6 2.3-2.4 1.6.2 2.9-2.9-.1-1.3 2.6-2.4-1.6-2.4 1.6-1.3-2.6-2.9.1.2-2.9-2.4-1.6 1.6-2.3-1-2.7 2.7-1 .5-2.8 2.8.7z" />
+    </>
+  ),
+  personas: (
+    <>
+      <circle cx="9" cy="8" r="3.4" />
+      <path d="M2.8 20a6.2 6.2 0 0 1 12.4 0M15.5 4.8a3.3 3.3 0 0 1 0 6.4M17.6 14.2A6 6 0 0 1 21.2 20" />
+    </>
+  ),
+  deslizadores: (
+    <>
+      <path d="M4 7h9M18 7h2M4 17h3M12 17h8" />
+      <circle cx="15.5" cy="7" r="2.3" />
+      <circle cx="9.5" cy="17" r="2.3" />
+    </>
+  ),
 } as const;
 
 export type NombreIcono = keyof typeof trazos;

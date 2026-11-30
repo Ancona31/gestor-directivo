@@ -1,0 +1,201 @@
+import type { CensoCrudo, GrupoPendiente, HoyEnElPisoCrudo } from "./censo";
+import { fechaMerida, paredMerida } from "./fechas";
+
+/**
+ * Tablero del servicio (inicio del jefe, maqueta navegacion-bloques.html). Reglas puras que arman
+ * lo que se pinta a partir de lecturas que ya existen: app.hoy_en_el_piso(), app.censo_del_dia() y
+ * las entregas de guardia (0093). Sin red: las prueba vitest.
+ */
+
+export type GrupoTablero = GrupoPendiente | "sin_actualizar_hoy";
+
+/** Grupos que se ven aunque estén en cero (atenuados al final), igual que Hoy en el piso. */
+export const GRUPOS_FIJOS: GrupoTablero[] = [
+  "laboratorios",
+  "rayos_x",
+  "ecg",
+  "vpo",
+  "vpa",
+  "curaciones",
+  "sin_actualizar_hoy",
+  "tercer_nivel",
+  "hb_posquirurgica",
+];
+
+export interface OcupacionTablero {
+  /** Pacientes a cargo del servicio en cama del servicio (o esperando cama). */
+  ocupadas: number;
+  /** null: el servicio aún no tiene camas censables. */
+  censables: number | null;
+  porcentaje: number | null;
+  /** Puntos sobre 100 % (0 si no hay). */
+  sobreocupacion: number;
+  enEspera: number;
+  enOtroServicio: number;
+  /** Todos los pacientes del censo. */
+  total: number;
+}
+
+export interface GraveTablero {
+  estanciaId: string;
+  nombre: string;
+  cama: string | null;
+}
+
+export interface PendienteTablero {
+  grupo: GrupoTablero;
+  conteo: number;
+}
+
+export interface CargaTratante {
+  id: string;
+  nombre: string;
+  pacientes: number;
+  graves: number;
+}
+
+export interface EntregaCruda {
+  entrega_por: string | null;
+  recibe_id: string;
+  pacientes: number;
+  secciones: unknown;
+  entregada_en: string;
+}
+
+export interface EntregaTablero {
+  de: string;
+  a: string;
+  pacientes: number;
+  /** Secciones con al menos un paciente. */
+  secciones: number;
+  en: string;
+}
+
+export interface Tablero {
+  ocupacion: OcupacionTablero;
+  graves: GraveTablero[];
+  pendientes: PendienteTablero[];
+  /** Total de pendientes abiertos (sin "sin actualizar hoy", que no es un pendiente). */
+  pendientesAbiertos: number;
+  carga: CargaTratante[];
+  /** Pacientes sin médico tratante asignado. */
+  sinTratante: number;
+  entregas: EntregaTablero[];
+}
+
+/** Pendientes por tipo: con cifra primero (de más a menos), luego los fijos en cero. */
+export function pendientesDelTablero(hoy: HoyEnElPisoCrudo): PendienteTablero[] {
+  const conCifra = hoy.pendientes_por_tipo
+    .filter((g) => g.conteo > 0)
+    .map((g) => ({ grupo: g.grupo as GrupoTablero, conteo: g.conteo }))
+    .sort((a, b) => b.conteo - a.conteo);
+  const ceros = GRUPOS_FIJOS.filter((g) => !conCifra.some((x) => x.grupo === g)).map((grupo) => ({
+    grupo,
+    conteo: 0,
+  }));
+  return [...conCifra, ...ceros];
+}
+
+/** Carga por médico tratante: cuántos pacientes y cuántos graves, de más a menos. */
+export function cargaPorTratante(censo: CensoCrudo): {
+  carga: CargaTratante[];
+  sinTratante: number;
+} {
+  const porId = new Map<string, CargaTratante>();
+  let sinTratante = 0;
+  for (const p of censo.pacientes) {
+    const t = p.medico_tratante;
+    if (!t) {
+      sinTratante += 1;
+      continue;
+    }
+    const c = porId.get(t.id) ?? {
+      id: t.id,
+      nombre: t.nombre ?? "Sin nombre",
+      pacientes: 0,
+      graves: 0,
+    };
+    c.pacientes += 1;
+    if (p.grave) c.graves += 1;
+    porId.set(t.id, c);
+  }
+  const carga = [...porId.values()].sort(
+    (a, b) =>
+      b.pacientes - a.pacientes || b.graves - a.graves || a.nombre.localeCompare(b.nombre, "es"),
+  );
+  return { carga, sinTratante };
+}
+
+function seccionesConPacientes(secciones: unknown): number {
+  if (!secciones || typeof secciones !== "object" || Array.isArray(secciones)) return 0;
+  return Object.values(secciones as Record<string, unknown>).filter(
+    (v) => typeof v === "number" && v > 0,
+  ).length;
+}
+
+/** Últimas entregas de guardia con nombres (la más reciente primero). */
+export function entregasDelTablero(
+  crudas: EntregaCruda[],
+  nombres: Map<string, string>,
+): EntregaTablero[] {
+  return [...crudas]
+    .sort((a, b) => b.entregada_en.localeCompare(a.entregada_en))
+    .map((e) => ({
+      de: (e.entrega_por && nombres.get(e.entrega_por)) || "Alguien del servicio",
+      a: nombres.get(e.recibe_id) ?? "Alguien del servicio",
+      pacientes: e.pacientes,
+      secciones: seccionesConPacientes(e.secciones),
+      en: e.entregada_en,
+    }));
+}
+
+export function armarTablero(
+  hoy: HoyEnElPisoCrudo,
+  censo: CensoCrudo,
+  entregas: EntregaCruda[],
+  nombres: Map<string, string>,
+): Tablero {
+  const oc = hoy.ocupacion ?? censo.ocupacion;
+  // Como Hoy en el piso: "en espera" es sin cama (y no de otro servicio); "en otro servicio", los
+  // que llegaron de otro servicio.
+  const enEspera = censo.pacientes.filter(
+    (p) => p.cama === null && p.via_ingreso !== "otro_servicio",
+  ).length;
+  const enOtroServicio = censo.pacientes.filter((p) => p.via_ingreso === "otro_servicio").length;
+  const { carga, sinTratante } = cargaPorTratante(censo);
+  const pendientes = pendientesDelTablero(hoy);
+  return {
+    ocupacion: {
+      ocupadas: oc?.estancias_activas ?? censo.pacientes.length,
+      censables: oc?.camas_censables ? oc.camas_censables : null,
+      porcentaje: oc?.porcentaje ?? null,
+      sobreocupacion: Math.max(0, Math.round(oc?.sobreocupacion ?? 0)),
+      enEspera,
+      enOtroServicio,
+      total: censo.pacientes.length,
+    },
+    graves: hoy.graves.map((g) => ({ estanciaId: g.estancia_id, nombre: g.nombre, cama: g.cama })),
+    pendientes,
+    pendientesAbiertos:
+      hoy.pendientes_resumen?.abiertos ??
+      pendientes.filter((p) => p.grupo !== "sin_actualizar_hoy").reduce((n, p) => n + p.conteo, 0),
+    carga,
+    sinTratante,
+    entregas: entregasDelTablero(entregas, nombres),
+  };
+}
+
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/** "hoy 07:12", "ayer 19:05" o "28 nov 07:12" (hora de Mérida). */
+export function cuandoCorto(iso: string, ahora: Date): string {
+  const instante = new Date(iso);
+  const pared = paredMerida(instante); // AAAA-MM-DDTHH:MM:SS
+  const hhmm = pared.slice(11, 16);
+  const dia = pared.slice(0, 10);
+  const hoy = fechaMerida(ahora);
+  const ayer = fechaMerida(new Date(ahora.getTime() - 86_400_000));
+  if (dia === hoy) return `hoy ${hhmm}`;
+  if (dia === ayer) return `ayer ${hhmm}`;
+  return `${Number(dia.slice(8, 10))} ${MESES[Number(dia.slice(5, 7)) - 1]} ${hhmm}`;
+}

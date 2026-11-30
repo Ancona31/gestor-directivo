@@ -104,6 +104,12 @@ test.describe("con INSTALACION_CODIGO en una base vacía", () => {
     await page.getByRole("button", { name: "Registrar huella o cara" }).click();
     await expect(page).toHaveURL(/\/jefatura$/);
     await expect(page.getByText("Dr. Dueño Prueba").first()).toBeVisible();
+    // Cae en el tablero del servicio, con su estado vacío (servicio recién instalado).
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Tablero del servicio" }),
+    ).toBeVisible();
+    await expect(page.getByText("Ningún paciente grave.")).toBeVisible();
+    await expect(page.getByText("Aún no se ha entregado ninguna guardia")).toBeVisible();
 
     const fila = JSON.parse(
       psql(`select json_build_object('zona', u.zona_horaria, 'clave', s.clave, 'segundo', p.requiere_segundo_factor,

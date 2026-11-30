@@ -1,0 +1,188 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { clases, EnlaceTransicion, Icono, PildoraDelMarco } from "@/componentes/ui";
+import { describirTurnos, leerConfigTurnos } from "@/lib/dominio/turnos";
+import { DESTINOS_CONFIGURACION } from "@/lib/navegacion/bloques";
+import { plural } from "../../_piso/formato";
+import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
+import { Mosaico } from "../_componentes/piezas-tablero";
+import { Salir } from "../_componentes/Salir";
+import {
+  leerAvisosAcceso,
+  leerConfiguracion,
+  leerDispositivos,
+  leerPlantilla,
+  leerRol,
+} from "../datos";
+
+export const metadata: Metadata = { title: "Configuración · Gestor Directivo" };
+
+/**
+ * Configuración (el engrane al fondo de la barra): lo que se ajusta de vez en cuando. Plantilla,
+ * Rol, Turnos, Servicio, Accesos y Dispositivos son las mismas pantallas de antes; solo cambiaron
+ * de lugar y de marco (maqueta navegacion-bloques.html, escena 4).
+ */
+export default function PaginaConfiguracion() {
+  return (
+    <MarcoJefatura activo="/jefatura/configuracion">
+      <Suspense fallback={<CargandoPantalla titulo="Configuración" />}>
+        <Contenido />
+      </Suspense>
+    </MarcoJefatura>
+  );
+}
+
+interface Opcion {
+  href: string;
+  valor: string;
+  /** Pide atención (naranja): PIN bloqueado, dispositivo nuevo. */
+  atencion?: boolean;
+  /** Va como segunda línea en lugar de a la derecha (Servicio). */
+  comoDetalle?: boolean;
+}
+
+const destino = (href: string) => DESTINOS_CONFIGURACION.find((d) => d.href === href)!;
+
+function Fila({ o }: { o: Opcion }) {
+  const d = destino(o.href);
+  return (
+    <li className="renglon-tablero relative [--sangria:51px]">
+      <EnlaceTransicion
+        href={d.href}
+        transicion="avanzar"
+        className="flex min-h-[52px] w-full items-center gap-[11px] px-3.5 py-2 text-[0.9375rem] text-texto transition-colors active:bg-relleno [@media(hover:hover)]:hover:bg-relleno-suave max-md:min-h-11"
+      >
+        <span className="max-md:hidden">
+          <Mosaico icono={d.icono} color={d.color ?? "gris"} grande />
+        </span>
+        <span className="md:hidden">
+          <Mosaico icono={d.icono} color={d.color ?? "gris"} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block">{d.etiqueta}</span>
+          {o.comoDetalle || o.atencion ? (
+            <small
+              className={clases(
+                "block text-[0.78125rem]",
+                o.atencion ? "font-semibold text-naranja-texto" : "text-texto-secundario",
+                !o.comoDetalle && "md:hidden",
+              )}
+            >
+              {o.valor}
+            </small>
+          ) : null}
+        </span>
+        {o.comoDetalle ? null : (
+          <span
+            className={clases(
+              "text-right text-[0.84375rem] max-md:hidden",
+              o.atencion ? "font-semibold text-naranja-texto" : "text-texto-secundario",
+            )}
+          >
+            {o.valor}
+          </span>
+        )}
+        <Icono nombre="chevron-derecha" tamano={15} className="text-texto-cuaternario" />
+      </EnlaceTransicion>
+    </li>
+  );
+}
+
+function Grupo({ titulo, opciones }: { titulo: string; opciones: Opcion[] }) {
+  return (
+    <section aria-label={titulo} className="flex flex-col">
+      <h2 className="mx-1.5 mb-1.5 text-[0.75rem] font-semibold tracking-[0.04em] text-texto-secundario uppercase">
+        {titulo}
+      </h2>
+      <ul
+        role="list"
+        className="esquina-continua list-none overflow-hidden rounded-[18px] bg-superficie pl-0 shadow-tarjeta"
+      >
+        {opciones.map((o) => (
+          <Fila key={o.href} o={o} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+async function Contenido() {
+  const [{ personas }, rol, config, dispositivos, accesos] = await Promise.all([
+    leerPlantilla(),
+    leerRol(),
+    leerConfiguracion(),
+    leerDispositivos(),
+    leerAvisosAcceso(),
+  ]);
+  const activos = personas.filter((p) => p.activo && p.tipo !== "jefe");
+  const medicos = activos.filter((p) => p.tipo === "medico_base").length;
+  const residentes = activos.filter((p) => p.tipo === "residente").length;
+  const sigue = rol.find((r) => r.siguiente);
+  const turnos = leerConfigTurnos(config?.turnos_atencion);
+
+  const personasYTurnos: Opcion[] = [
+    {
+      href: "/jefatura/plantilla",
+      valor: activos.length
+        ? `${plural(medicos, "médico", "médicos")} · ${plural(residentes, "residente", "residentes")}`
+        : "Nadie dado de alta",
+    },
+    {
+      href: "/jefatura/rol",
+      valor: sigue ? `Sigue: ${sigue.nombre}` : "Nadie disponible en el rol",
+    },
+    { href: "/jefatura/turnos", valor: turnos ? describirTurnos(turnos) : "Apagados" },
+  ];
+  const servicio: Opcion[] = [
+    {
+      href: "/jefatura/servicio",
+      valor: "Camas, umbrales, quirófano y opciones del servicio",
+      comoDetalle: true,
+    },
+  ];
+  const seguridad: Opcion[] = [
+    {
+      href: "/jefatura/accesos",
+      valor: accesos.pinesBloqueados
+        ? plural(accesos.pinesBloqueados, "PIN bloqueado", "PIN bloqueados")
+        : "Sin PIN bloqueados",
+      atencion: accesos.pinesBloqueados > 0,
+    },
+    {
+      href: "/jefatura/dispositivos",
+      valor: accesos.dispositivosNuevos
+        ? `${plural(accesos.dispositivosNuevos, "dispositivo nuevo", "dispositivos nuevos")} por revisar`
+        : plural(dispositivos.length, "con acceso", "con acceso"),
+      atencion: accesos.dispositivosNuevos > 0,
+    },
+  ];
+
+  return (
+    <div className="px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6 md:px-3 md:pt-1.5 md:pr-[18px]">
+      <div className="mb-1 flex min-h-9 items-center md:hidden">
+        <PildoraDelMarco />
+      </div>
+      <header className="px-0.5 pb-3 md:px-1.5 md:pt-1.5">
+        <p className="mb-0.5 text-[0.75rem] font-semibold text-texto-secundario md:text-[0.78125rem]">
+          Jefatura
+        </p>
+        <h1 className="text-[1.75rem]/[2.0625rem] font-bold tracking-[-0.03em] text-texto md:text-[1.625rem]/[1.9375rem]">
+          Configuración
+        </h1>
+        <p className="mt-0.5 text-[0.84375rem] text-texto-secundario max-md:hidden">
+          Lo que se ajusta de vez en cuando. No es trabajo diario.
+        </p>
+      </header>
+      <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2">
+        <div className="flex flex-col gap-4">
+          <Grupo titulo="Personas y turnos" opciones={personasYTurnos} />
+          <Grupo titulo="Servicio" opciones={servicio} />
+        </div>
+        <div className="flex flex-col gap-4">
+          <Grupo titulo="Seguridad" opciones={seguridad} />
+          <Salir />
+        </div>
+      </div>
+    </div>
+  );
+}

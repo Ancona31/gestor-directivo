@@ -60,14 +60,17 @@ test("el jefe entra con su cuenta, ve su inicio y sale", async ({ page }) => {
   // Regresa a donde quería ir.
   await expect(page).toHaveURL(/\/jefatura\/rol$/);
   await page.goto("/jefatura");
-  await expect(page.getByRole("heading", { level: 1, name: "Jefatura" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Tablero del servicio" })).toBeVisible();
   await expect(page.getByText(j.jefe).first()).toBeVisible();
-  await expect(page.getByText(j.medicos[0])).toBeVisible(); // sigue en el rol
+  // Lo que antes estaba en el inicio de la jefatura vive en Configuración.
+  await page.goto("/jefatura/configuracion");
+  await expect(page.getByText(`Sigue: ${j.medicos[0]}`)).toBeVisible(); // sigue en el rol
 
   // Las pantallas del personal lo mandan a las suyas, sin cerrarle la sesión.
   await page.goto("/inicio");
   await expect(page).toHaveURL(/\/jefatura$/);
 
+  await page.goto("/jefatura/configuracion");
   await page.getByRole("button", { name: "Salir de la jefatura" }).click();
   await expect(page).toHaveURL(/\/entrar$/);
   await page.goto("/jefatura");
@@ -251,7 +254,7 @@ test("cada persona tiene su enlace: crear, copiar, regenerar y cerrar sin tocar 
   await expect(celularMedico.getByText(j.medicos[0]).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   // La lista de dispositivos permite cerrar el del médico.
-  await page.goto("/jefatura/accesos");
+  await page.goto("/jefatura/dispositivos");
   const fila = page.getByRole("listitem").filter({ hasText: j.medicos[0] });
   await fila.getByRole("button", { name: `Opciones de ${j.medicos[0]}` }).click();
   await page.getByRole("menuitem", { name: "Cerrar este dispositivo" }).click();
