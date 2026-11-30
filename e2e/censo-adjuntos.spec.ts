@@ -135,20 +135,21 @@ test("laboratorios: los cinco fijos siempre; agregar, corregir y anular uno pers
     await expect(labs.getByText(n, { exact: true })).toBeVisible();
   }
   await expect(labs.getByText("Sin dato")).toHaveCount(5);
-  await expect(labs.getByText("no entran al semáforo")).toBeVisible();
+  await expect(labs.getByText("Sin laboratorios capturados.")).toBeVisible();
 
-  await labs.getByRole("button", { name: "Agregar laboratorio" }).click();
-  const tarjeta = page.getByRole("dialog", { name: "Agregar laboratorio" });
-  await tarjeta.getByRole("textbox", { name: "Laboratorio" }).fill("Troponina I");
-  await tarjeta.getByRole("textbox", { name: "Valor" }).fill("< 0.01");
-  await tarjeta.getByLabel("Unidad", { exact: true }).fill("ng/mL");
-  // Fecha obligatoria (hoy por omisión); la hora es opcional y va plegada.
-  await expect(tarjeta.getByLabel("Fecha de la toma")).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
-  await expect(tarjeta.getByLabel("Hora", { exact: true })).toHaveCount(0);
+  // Un laboratorio suelto es una batería de un renglón: la fecha la elige quien captura.
+  await labs.getByRole("button", { name: "Capturar laboratorios" }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Capturar laboratorios" });
+  await expect(tarjeta.getByRole("radio", { checked: true })).toHaveCount(0);
+  await tarjeta.getByRole("button", { name: "Agregar otro" }).click();
+  await tarjeta.getByLabel("Nombre del laboratorio").fill("Troponina I");
+  await tarjeta.getByLabel("Valor").fill("< 0.01");
+  await tarjeta.getByLabel("Unidad").fill("ng/mL");
+  await tarjeta.getByRole("radio", { name: "Hoy", exact: true }).click();
   await tarjeta.getByRole("button", { name: "Agregar hora" }).click();
-  await tarjeta.getByLabel("Hora", { exact: true }).fill("00:00");
-  await tarjeta.getByRole("button", { name: "Guardar", exact: true }).click();
-  await expect(tarjeta).toBeHidden();
+  await tarjeta.getByLabel("Hora de la toma (opcional)").fill("00:00");
+  await tarjeta.getByRole("button", { name: "Guardar" }).click();
+  await expect(tarjeta).toBeHidden({ timeout: 20_000 });
   const fila = labs.getByRole("button", { name: /^Troponina I: < 0\.01 ng\/mL/ });
   await expect(fila).toBeVisible();
   // Se guardó la hora real dada (00:00 de Mérida, UTC−6).

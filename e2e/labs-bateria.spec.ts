@@ -248,6 +248,7 @@ test("posquirúrgico: la Hb de control es una batería de un renglón con su fec
   await opcion(page, /Sí, cirugía mayor/).click();
   await expect(pregunta(page)).toHaveText("Hemoglobina posquirúrgica");
   await atajo(actual(page), "Hoy").click();
+  await expect(actual(page).locator("input[data-bateria-campo]").first()).toBeFocused();
   await page.keyboard.type("7.6");
   // Riesgo real: el bloque aparece en el paso donde importa.
   await expect(actual(page).locator("[data-riesgo]")).toBeVisible();
@@ -443,6 +444,7 @@ for (const ancho of [390, 1440] as const) {
     // Otra toma, más reciente y sin hoja: la Hb anterior deja de ser la vigente.
     await f.getByRole("button", { name: "Capturar laboratorios" }).click();
     await atajo(modal, "Hoy").click();
+    await expect(modal.locator("input[data-bateria-campo]").first()).toBeFocused();
     await page.keyboard.type("11.2");
     await page.keyboard.press("Enter");
     await modal.getByRole("button", { name: "Guardar" }).click();
@@ -474,6 +476,7 @@ test("capturas en oscuro (390 y 1440)", async ({ browser }) => {
     await hastaElProtocolo(page, nssFicticio(), "Paciente Prueba Bateria Oscuro");
     await captura(page, `07-ingreso-pregunta-oscuro-${ancho}`);
     await atajo(actual(page), "Hoy").click();
+    await expect(actual(page).locator("input[data-bateria-campo]").first()).toBeFocused();
     for (const v of ["9.4", "13", "182", "245"]) {
       await page.keyboard.type(v);
       await page.keyboard.press("Tab");
@@ -483,6 +486,7 @@ test("capturas en oscuro (390 y 1440)", async ({ browser }) => {
     await f.getByRole("button", { name: "Capturar laboratorios" }).click();
     const modal = page.getByRole("dialog", { name: "Capturar laboratorios" });
     await atajo(modal, "Ayer").click();
+    await expect(modal.locator("input[data-bateria-campo]").first()).toBeFocused();
     await page.keyboard.type("12.1");
     await captura(page, `09-ficha-captura-oscuro-${ancho}`);
     await modal.getByRole("button", { name: "Guardar" }).click();
@@ -500,6 +504,7 @@ test("capturas en claro a 1440 del ingreso", async ({ page }) => {
   await hastaElProtocolo(page, nssFicticio(), "Paciente Prueba Bateria Claro");
   await captura(page, "01-ingreso-pregunta-1440");
   await atajo(actual(page), "Ayer").click();
+  await expect(actual(page).locator("input[data-bateria-campo]").first()).toBeFocused();
   for (const v of ["12.4", "13.1", "245"]) {
     await page.keyboard.type(v);
     await page.keyboard.press("Enter");
@@ -524,7 +529,10 @@ test("iPhone (WebKit, 390 px), claro y oscuro: batería con hoja en la ficha", a
       });
       const page = await ctx.newPage();
       await page.goto(`/e/${await crearEnlacePersona(s.servicioId, s.residente)}`);
-      await expect(page).toHaveURL(/\/(hoy|inicio|proteger)$/);
+      // Se espera el destino final (no un paso intermedio que todavía redirige) y su carga:
+      // navegar antes de que termine la redirección la interrumpe.
+      await expect(page).toHaveURL(/\/(hoy|proteger)$/, { timeout: 20_000 });
+      await page.waitForLoadState("load");
       if (/\/proteger$/.test(page.url())) {
         await page.getByRole("button", { name: /Crear mi PIN|Prefiero un PIN/ }).click();
         await page.getByLabel("PIN nuevo").fill("3141");
