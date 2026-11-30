@@ -186,6 +186,8 @@ export interface Adjunto {
   /** Foto de VPO, VPA o ECG: el pendiente al que quedó ligada (0120). */
   pendiente_id?: string | null;
   pendiente_tipo?: TipoPendienteConFoto | null;
+  /** Foto de la hoja de laboratorio: la batería a la que quedó ligada (0145). */
+  bateria_id?: string | null;
 }
 
 /**

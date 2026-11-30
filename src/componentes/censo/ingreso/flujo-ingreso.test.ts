@@ -12,8 +12,19 @@ import {
   pendientesPrevistos,
   planDeIngreso,
   protocoloEnBlanco,
+  renglonesIngreso,
+  renglonesProtocolo,
   type DatosEmbudoIngreso,
 } from "./flujo-ingreso";
+import { bateriaEnBlanco, type FijoBateria } from "@/lib/dominio/censo";
+
+/** Batería con fecha elegida (ayer respecto del ingreso de prueba) y los valores tecleados. */
+const bateria = (valores: Partial<Record<FijoBateria, string>>, fecha: string | null = "2026-11-28") => ({
+  ...bateriaEnBlanco(),
+  fecha,
+  atajo: fecha ? ("otra" as const) : null,
+  valores,
+});
 
 const ctx = {
   siguienteRol: { id: "m1", nombre: "Dr. Prueba Uno" },
@@ -51,12 +62,15 @@ describe("pasos del ingreso", () => {
     expect(pasosIngreso(base("posquirurgico", { suplido: true }))).toContain("titular");
   });
   it("TSH solo con tiroides; Hb posquirúrgica por cirugía mayor o sangrado > 100 ml", () => {
-    expect(pasosIngreso(base("urgencias", { labsModo: "capt", cronicas: ["tiroides"] }))).toContain(
+    // Una sola pantalla de batería (fecha arriba, renglones abajo): TSH es un renglón más.
+    expect(pasosIngreso(base("urgencias", { labsModo: "capt", cronicas: [] }))).toContain("bateria");
+    expect(renglonesIngreso(base("urgencias", { labsModo: "capt", cronicas: ["tiroides"] }))).toContain(
       "tsh",
     );
-    expect(pasosIngreso(base("urgencias", { labsModo: "capt", cronicas: [] }))).not.toContain(
+    expect(renglonesIngreso(base("urgencias", { labsModo: "capt", cronicas: [] }))).not.toContain(
       "tsh",
     );
+    expect(renglonesIngreso(base("posquirurgico"))).toEqual(["hb"]);
     const posqx = base("posquirurgico", {
       cirugia: "c1",
       cirugiaInfo: { procedimiento: null, fin: null, sangradoMl: 90, mayor: false },
@@ -147,14 +161,14 @@ describe("previsión y plan", () => {
       preq: "si",
       cronicas: ["diabetes"],
       labsModo: "capt",
-      labs: { hb: 13, tp: 12, plaquetas: 250, glucosa: 245 },
+      bateria: bateria({ hb: "13", tp: "12", plaquetas: "250", glucosa: "245" }),
     });
     expect(estadoPrevisto(d).color).toBe("rojo");
     const t = base("urgencias", {
       preq: "si",
       cronicas: ["tiroides"],
       labsModo: "capt",
-      labs: { hb: 13, tp: 12, plaquetas: 250, tsh: 6 },
+      bateria: bateria({ hb: "13", tp: "12", plaquetas: "250", tsh: "6" }),
       estudios: ["ecg", "tele", "rx"],
       vpo: "apto",
       vpa: "apto",
@@ -162,22 +176,60 @@ describe("previsión y plan", () => {
     expect(estadoPrevisto(t).color).toBe("amarillo");
     // Con TSH normal solo falta la radiografía de la lesión: ninguna radiografía se da por hecha
     // al ingresar (aunque se anote que la trae), así que sigue amarillo hasta que se marque.
-    const tshNormal = estadoPrevisto({ ...t, labs: { ...t.labs, tsh: 2 } });
+    const tshNormal = estadoPrevisto({
+      ...t,
+      bateria: { ...t.bateria, valores: { ...t.bateria.valores, tsh: "2" } },
+    });
     expect(tshNormal.color).toBe("amarillo");
   });
   it("lo saltado queda sin mandar (la base lo vuelve «preguntar …») y las plaquetas van en unidades", () => {
     const d = base("urgencias", {
       preq: "si",
       labsModo: "capt",
-      labs: { hb: 9.4, tp: 12, plaquetas: 182 },
+      bateria: bateria({ hb: "9.4", tp: "12", plaquetas: "182", glucosa: "" }),
     });
-    const { ingreso } = planDeIngreso(d);
+    const { ingreso, despues } = planDeIngreso(d);
     expect(ingreso.comorbilidades).toBeUndefined();
     expect(ingreso.alergias).toBeUndefined();
     expect(ingreso.anticoagulante).toBeUndefined();
-    expect(ingreso.labs?.plaquetas).toBe(182000);
-    expect(ingreso.protocolo).toEqual(["labs"]);
     expect(ingreso.lado).toBe("derecho");
+    // La batería va aparte, en una sola operación, con la fecha elegida (nunca la del ingreso).
+    expect(ingreso).not.toHaveProperty("labs");
+    expect(ingreso.protocolo).toBeUndefined();
+    const b = despues.find((a) => a.tipo === "bateria");
+    expect(b && b.tipo === "bateria" ? b.entrada : null).toEqual({
+      tomadoEn: "2026-11-28T14:00:00.000Z",
+      conHora: false,
+      fijos: { hb: 9.4, tp_seg: 12, plaquetas: 182000 },
+      otros: [],
+      contexto: "prequirurgico",
+    });
+  });
+  it("sin fecha de toma no se manda la batería (el embudo no deja confirmar así)", () => {
+    const d = base("urgencias", {
+      preq: "si",
+      labsModo: "capt",
+      bateria: bateria({ hb: "12" }, null),
+    });
+    expect(planDeIngreso(d).despues.some((a) => a.tipo === "bateria")).toBe(false);
+  });
+  it("Hb posquirúrgica: batería de un renglón en contexto posquirúrgico; «Pedir Hb» deja el pendiente", () => {
+    const d = base("posquirurgico", {
+      cirugia: "urgencia",
+      mayor: "si",
+      bateria: { ...bateria({ hb: "8.9" }), hora: "06:30" },
+    });
+    const b = planDeIngreso(d).despues.find((a) => a.tipo === "bateria");
+    expect(b && b.tipo === "bateria" ? b.entrada : null).toEqual({
+      tomadoEn: "2026-11-28T12:30:00.000Z",
+      conHora: true,
+      fijos: { hb: 8.9 },
+      otros: [],
+      contexto: "posquirurgico",
+    });
+    const pedir = planDeIngreso({ ...d, hbpq: "pedir", bateria: bateria({}) });
+    expect(pedir.ingreso.pedirHbPosquirurgica).toBe(true);
+    expect(pedir.despues.some((a) => a.tipo === "bateria")).toBe(false);
   });
   it("posquirúrgico con suplencia manda al titular y la salida va después", () => {
     const d = base("posquirurgico", {
@@ -227,11 +279,11 @@ describe("completar protocolo", () => {
       vpa: false,
     });
     expect(pasosProtocolo(f, protocoloEnBlanco())).toEqual(["pl", "ecg", "vpo", "presumen"]);
+    expect(renglonesProtocolo(f, true)).toEqual(["hb", "tp", "plaquetas", "glucosa", "tsh"]);
+    expect(renglonesProtocolo({ ...f, labs: ["tp"] })).toEqual(["hb", "tp", "plaquetas", "glucosa"]);
     expect(pasosProtocolo(f, { ...protocoloEnBlanco(), labsModo: "capt" })).toEqual([
       "pl",
-      "tp",
-      "plaquetas",
-      "tsh",
+      "bateria",
       "ecg",
       "vpo",
       "presumen",

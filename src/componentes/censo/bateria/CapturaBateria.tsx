@@ -1,0 +1,424 @@
+"use client";
+
+/**
+ * Captura de laboratorios por batería (docs/decisiones/2026-11-30-prueba-jefe-otro-servicio-labs-programar.md,
+ * §2): arriba la fecha de la toma, una sola vez y elegida por la persona ("Hoy", "Ayer", "Antier",
+ * "Otra fecha"; la hora es opcional); abajo los laboratorios habituales, donde solo se escriben
+ * valores con el teclado numérico del teléfono y Enter/Siguiente salta al siguiente renglón; los
+ * vacíos no se guardan; "Agregar otro" para uno fuera de la lista (nombre, valor y unidad).
+ *
+ * Es controlado: el borrador vive en quien lo usa (embudo de ingreso, completar protocolo, ficha),
+ * que también decide cuándo y cómo se guarda (una sola operación: app.fn_capturar_bateria).
+ * Nada de fecha por omisión: sin elegirla, la pantalla no deja guardar.
+ */
+import { useId, useRef, type ReactNode } from "react";
+import { Icono, clases } from "@/componentes/ui";
+import {
+  ETIQUETA_ATAJO,
+  RENGLONES_FIJOS,
+  atajoDeFecha,
+  fechaDeAtajo,
+  fechaMerida,
+  filtrarSugerencias,
+  limpiarNumero,
+  numeroDeTexto,
+  restarDias,
+  textoCorto,
+  textoFecha,
+  type AtajoFecha,
+  type BorradorBateria,
+  type FijoBateria,
+  type OtroBateria,
+  type SugerenciaLaboratorio,
+} from "@/lib/dominio/censo";
+
+export interface JuicioRenglon {
+  fuera: boolean;
+  texto: string;
+}
+
+export interface PropsCapturaBateria {
+  valor: BorradorBateria;
+  alCambiar: (cambio: (b: BorradorBateria) => BorradorBateria) => void;
+  /** Renglones fijos a mostrar, en orden (los habituales del servicio). */
+  renglones: readonly FijoBateria[];
+  /** Nombre propio de un renglón ("Hb posquirúrgica"). */
+  nombres?: Partial<Record<FijoBateria, string>>;
+  /** Marca discreta "Falta" (lo que pide el protocolo). */
+  faltan?: readonly FijoBateria[];
+  /** Nota bajo el renglón (fuera de corte, plaquetas en miles…). */
+  juzgar?: (k: FijoBateria, v: number) => JuicioRenglon | null;
+  /** Para "Agregar otro": lo usado en el servicio. */
+  sugerencias?: readonly SugerenciaLaboratorio[];
+  /** Enter en el último renglón. */
+  alTerminar?: () => void;
+  /** Fecha mínima del selector (30 días antes del ingreso). */
+  ingresoEn?: string;
+  /** Sin "Agregar otro" (p. ej. si la pantalla no lo admite). */
+  sinOtros?: boolean;
+  /** Mensaje de error (la fecha falta, un valor fuera de rango…). */
+  error?: string | null;
+  /** Lo que va debajo de la lista (foto de la hoja, nota). */
+  pie?: ReactNode;
+}
+
+const nuevoId = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `o-${Math.random().toString(36).slice(2)}`;
+
+export function CapturaBateria({
+  valor: b,
+  alCambiar,
+  renglones,
+  nombres,
+  faltan,
+  juzgar,
+  sugerencias = [],
+  alTerminar,
+  ingresoEn,
+  sinOtros = false,
+  error,
+  pie,
+}: PropsCapturaBateria) {
+  const base = useId();
+  const lista = useRef<HTMLDivElement>(null);
+  const hoy = fechaMerida();
+  const minimo = ingresoEn ? restarDias(fechaMerida(new Date(ingresoEn)), 30) : undefined;
+  const atajo: AtajoFecha | null = b.fecha ? (b.atajo === "otra" ? "otra" : atajoDeFecha(b.fecha)) : b.atajo;
+
+  /** Enter: al siguiente campo de la lista; en el último, termina. */
+  function siguiente(desde: HTMLElement) {
+    const campos = Array.from(
+      lista.current?.querySelectorAll<HTMLInputElement>("input[data-bateria-campo]") ?? [],
+    );
+    const i = campos.indexOf(desde as HTMLInputElement);
+    if (i >= 0 && i < campos.length - 1) campos[i + 1].focus();
+    else alTerminar?.();
+  }
+  const alTecla = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      siguiente(e.currentTarget);
+    }
+  };
+
+  function elegir(a: AtajoFecha) {
+    alCambiar((x) => conAtajo(x, a));
+    if (a !== "otra") {
+      // La fecha ya está: al primer renglón vacío.
+      window.setTimeout(() => {
+        const vacio = Array.from(
+          lista.current?.querySelectorAll<HTMLInputElement>("input[data-bateria-campo]") ?? [],
+        ).find((i) => !i.value);
+        vacio?.focus({ preventScroll: true });
+      }, 0);
+    }
+  }
+
+  const cambiarOtro = (id: string, cambio: Partial<OtroBateria>) =>
+    alCambiar((x) => ({ ...x, otros: x.otros.map((o) => (o.id === id ? { ...o, ...cambio } : o)) }));
+
+  return (
+    <div className="flex flex-col gap-4" data-bateria>
+      <section aria-labelledby={`${base}-fecha`} className="flex flex-col gap-2">
+        <h3 id={`${base}-fecha`} className="px-1 text-pie font-semibold text-texto-secundario">
+          Fecha de la toma
+        </h3>
+        <AtajosFecha etiquetadoPor={`${base}-fecha`} marcado={atajo} alElegir={elegir} />
+        {atajo === "otra" ? (
+          <label className="flex min-h-11 items-center gap-3 rounded-[12px] bg-superficie px-3 esquina-continua">
+            <span className="text-subencabezado text-texto-secundario">Día</span>
+            <input
+              type="date"
+              aria-label="Día de la toma"
+              data-bateria-dia
+              value={b.fecha ?? ""}
+              max={hoy}
+              min={minimo}
+              autoFocus={!b.fecha}
+              onChange={(e) => {
+                const v = e.target.value;
+                alCambiar((x) => ({ ...x, atajo: "otra", fecha: v || null }));
+              }}
+              className="min-w-0 flex-1 border-0 bg-transparent text-cuerpo text-texto outline-none"
+            />
+          </label>
+        ) : null}
+        <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 px-1">
+          <span className="text-pie text-texto-secundario" aria-live="polite">
+            {b.fecha ? `Tomados el ${textoFecha(b.fecha)}${b.hora ? ` a las ${b.hora}` : ""}` : "Elige el día en que se tomaron"}
+          </span>
+          {b.hora === null ? (
+            <button
+              type="button"
+              onClick={() => alCambiar((x) => ({ ...x, hora: "" }))}
+              className="boton-resorte min-h-8 py-1 text-pie text-acento"
+            >
+              Agregar hora
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <input
+                type="time"
+                aria-label="Hora de la toma (opcional)"
+                value={b.hora}
+                autoFocus={b.hora === ""}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  alCambiar((x) => ({ ...x, hora: v }));
+                }}
+                className="h-8 rounded-[8px] bg-relleno px-2 text-pie text-texto outline-none"
+              />
+              <button
+                type="button"
+                aria-label="Quitar la hora"
+                onClick={() => alCambiar((x) => ({ ...x, hora: null }))}
+                className="boton-resorte inline-flex size-8 items-center justify-center rounded-full text-texto-secundario"
+              >
+                <Icono nombre="cruz" tamano={14} grosor={2.2} />
+              </button>
+            </span>
+          )}
+        </div>
+      </section>
+
+      <div ref={lista} className="flex flex-col gap-3">
+        <ul
+          aria-label="Laboratorios"
+          className="esquina-continua overflow-hidden rounded-[14px] bg-superficie"
+        >
+          {renglones.map((k) => {
+            const R = RENGLONES_FIJOS[k];
+            const texto = b.valores[k] ?? "";
+            const v = numeroDeTexto(texto);
+            const juicio = v !== null && juzgar ? juzgar(k, v) : null;
+            const id = `${base}-${k}`;
+            return (
+              <li
+                key={k}
+                data-renglon={k}
+                className="relative flex flex-col px-4 py-2 after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-separador after:content-[''] last:after:hidden"
+              >
+                <div className="flex min-h-11 items-center gap-3">
+                  <label htmlFor={id} className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-cuerpo text-texto">{nombres?.[k] ?? R.nombre}</span>
+                    {faltan?.includes(k) ? (
+                      <span className="text-leyenda text-texto-secundario">Falta para el protocolo</span>
+                    ) : null}
+                  </label>
+                  <input
+                    id={id}
+                    data-bateria-campo={k}
+                    inputMode="decimal"
+                    enterKeyHint="next"
+                    autoComplete="off"
+                    placeholder="—"
+                    value={texto}
+                    onChange={(e) => {
+                      const t = limpiarNumero(e.target.value);
+                      alCambiar((x) => ({ ...x, valores: { ...x.valores, [k]: t } }));
+                    }}
+                    onKeyDown={alTecla}
+                    aria-describedby={juicio ? `${id}-nota` : undefined}
+                    className={clases(
+                      "h-10 w-24 rounded-[10px] bg-relleno px-3 text-right text-cuerpo font-semibold tabular-nums text-texto outline-none placeholder:font-normal placeholder:text-texto-cuaternario focus:shadow-[0_0_0_3px_var(--color-foco)]",
+                    )}
+                  />
+                  <span className="w-14 shrink-0 text-pie text-texto-secundario">{R.unidad}</span>
+                </div>
+                {juicio ? (
+                  <p
+                    id={`${id}-nota`}
+                    className={clases(
+                      "-mt-0.5 pb-0.5 text-leyenda",
+                      juicio.fuera ? "text-rojo-texto" : "text-texto-secundario",
+                    )}
+                  >
+                    {juicio.texto}
+                  </p>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+
+        {b.otros.map((o, i) => (
+          <OtroRenglon
+            key={o.id}
+            o={o}
+            n={i + 1}
+            sugerencias={sugerencias}
+            alCambiar={(c) => cambiarOtro(o.id, c)}
+            alQuitar={() => alCambiar((x) => ({ ...x, otros: x.otros.filter((y) => y.id !== o.id) }))}
+            alTecla={alTecla}
+          />
+        ))}
+        {sinOtros ? null : (
+          <button
+            type="button"
+            onClick={() => {
+              const id = nuevoId();
+              alCambiar((x) => ({ ...x, otros: [...x.otros, { id, nombre: "", valor: "", unidad: "" }] }));
+              window.setTimeout(
+                () => lista.current?.querySelector<HTMLInputElement>(`[data-otro="${id}"] input`)?.focus(),
+                0,
+              );
+            }}
+            className="boton-resorte inline-flex min-h-11 items-center gap-2 self-start rounded-full px-2 text-subencabezado font-medium text-acento"
+          >
+            <Icono nombre="mas" tamano={16} grosor={2.4} />
+            Agregar otro
+          </button>
+        )}
+      </div>
+      {error ? (
+        <p role="alert" className="px-1 text-pie font-medium text-rojo-texto">
+          {error}
+        </p>
+      ) : null}
+      {pie}
+    </div>
+  );
+}
+
+/** "Hoy", "Ayer", "Antier", "Otra fecha": un toque, sin ninguno elegido de antemano. */
+export function AtajosFecha({
+  marcado,
+  alElegir,
+  etiquetadoPor,
+  etiqueta,
+}: {
+  marcado: AtajoFecha | null;
+  alElegir: (a: AtajoFecha) => void;
+  etiquetadoPor?: string;
+  etiqueta?: string;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-labelledby={etiquetadoPor}
+      aria-label={etiquetadoPor ? undefined : (etiqueta ?? "Fecha de la toma")}
+      className="grid grid-cols-4 gap-1.5"
+    >
+      {(["hoy", "ayer", "antier", "otra"] as const).map((a) => {
+        const sel = marcado === a;
+        return (
+          <button
+            key={a}
+            type="button"
+            role="radio"
+            aria-checked={sel}
+            data-atajo={a}
+            onClick={() => alElegir(a)}
+            className={clases(
+              "boton-resorte esquina-continua min-h-11 rounded-[12px] px-1 text-subencabezado font-semibold transition-[background-color,color] duration-150",
+              sel ? "bg-acento-solido text-sobre-acento" : "bg-relleno text-texto hover:bg-relleno-fuerte",
+            )}
+          >
+            {ETIQUETA_ATAJO[a]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Cambio de fecha por atajo sobre un borrador ("otra" conserva el día si ya era otra). */
+export function conAtajo(x: BorradorBateria, a: AtajoFecha): BorradorBateria {
+  return a === "otra"
+    ? { ...x, atajo: "otra", fecha: x.atajo === "otra" ? x.fecha : null }
+    : { ...x, atajo: a, fecha: fechaDeAtajo(a) };
+}
+
+function OtroRenglon({
+  o,
+  n,
+  sugerencias,
+  alCambiar,
+  alQuitar,
+  alTecla,
+}: {
+  o: OtroBateria;
+  n: number;
+  sugerencias: readonly SugerenciaLaboratorio[];
+  alCambiar: (c: Partial<OtroBateria>) => void;
+  alQuitar: () => void;
+  alTecla: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+}) {
+  const coincidencias = (o.nombre ? filtrarSugerencias(sugerencias, o.nombre) : [...sugerencias])
+    .filter((s) => s.nombre.toLowerCase() !== (textoCorto(o.nombre) ?? "").toLowerCase())
+    .slice(0, 4);
+  const campo =
+    "h-10 min-w-0 rounded-[10px] bg-relleno px-3 text-subencabezado text-texto outline-none placeholder:text-texto-cuaternario focus:shadow-[0_0_0_3px_var(--color-foco)]";
+  return (
+    <div
+      data-otro={o.id}
+      role="group"
+      aria-label={`Otro laboratorio ${n}`}
+      className="esquina-continua flex flex-col gap-2 rounded-[14px] bg-superficie p-3"
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_4.5rem_2rem] items-center gap-1.5">
+        <input
+          aria-label="Nombre del laboratorio"
+          data-bateria-campo="nombre"
+          placeholder="Nombre"
+          autoComplete="off"
+          enterKeyHint="next"
+          maxLength={60}
+          value={o.nombre}
+          onChange={(e) => alCambiar({ nombre: e.target.value })}
+          onKeyDown={alTecla}
+          className={campo}
+        />
+        <input
+          aria-label="Valor"
+          data-bateria-campo="valor"
+          placeholder="Valor"
+          autoComplete="off"
+          enterKeyHint="next"
+          maxLength={40}
+          value={o.valor}
+          onChange={(e) => alCambiar({ valor: e.target.value })}
+          onKeyDown={alTecla}
+          className={clases(campo, "text-right tabular-nums")}
+        />
+        <input
+          aria-label="Unidad"
+          data-bateria-campo="unidad"
+          placeholder="Unidad"
+          autoComplete="off"
+          enterKeyHint="next"
+          maxLength={20}
+          value={o.unidad}
+          onChange={(e) => alCambiar({ unidad: e.target.value })}
+          onKeyDown={alTecla}
+          className={campo}
+        />
+        <button
+          type="button"
+          aria-label={`Quitar ${textoCorto(o.nombre) ?? "este laboratorio"}`}
+          onClick={alQuitar}
+          className="boton-resorte inline-flex size-8 items-center justify-center rounded-full text-texto-secundario"
+        >
+          <Icono nombre="cruz" tamano={14} grosor={2.2} />
+        </button>
+      </div>
+      {coincidencias.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Usados en el servicio">
+          {coincidencias.map((s) => (
+            <button
+              key={s.nombre}
+              type="button"
+              onClick={() => alCambiar({ nombre: s.nombre, unidad: o.unidad || (s.unidad ?? "") })}
+              className="boton-resorte inline-flex h-8 items-center rounded-full bg-relleno px-3 text-pie text-texto"
+            >
+              {s.nombre}
+              {s.unidad ? <span className="ml-1 text-texto-secundario">{s.unidad}</span> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -4,6 +4,8 @@ import { refresh } from "next/cache";
 import {
   agregarLaboratorio,
   anularLaboratorioPersonalizado,
+  capturarBateria,
+  leerBaterias,
   corregirLaboratorio,
   ErrorCenso,
   leerAdjuntos,
@@ -15,6 +17,8 @@ import {
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import type {
   Adjunto,
+  BateriaLeida,
+  EntradaBateria,
   FotosDePendiente,
   HistorialPendientes,
   LabPersonalizado,
@@ -85,6 +89,49 @@ export async function leerLabsAccion(
     ]);
     return { labs, sugerencias };
   });
+}
+
+// ── Baterías (0145) ────────────────────────────────────────────────────────────
+/** Baterías del internamiento y lo usado en el servicio (para "Agregar otro"). */
+export async function leerBateriasAccion(
+  estanciaId: string,
+): Promise<Resultado<{ baterias: BateriaLeida[]; sugerencias: SugerenciaLaboratorio[] }>> {
+  return conSesion(async (c) => {
+    const [baterias, sugerencias] = await Promise.all([
+      leerBaterias(c, estanciaId),
+      leerSugerenciasLaboratorio(c).catch(() => [] as SugerenciaLaboratorio[]),
+    ]);
+    return { baterias, sugerencias };
+  });
+}
+
+/**
+ * Guarda la batería completa en una sola operación. `clave`: UUID del formulario abierto; el
+ * reintento con la misma clave no duplica. Si falla, el mensaje lleva una referencia corta.
+ */
+export async function capturarBateriaAccion(
+  estanciaId: string,
+  entrada: EntradaBateria,
+  clave: string,
+): Promise<Resultado<{ bateriaId: string; repetido: boolean }>> {
+  const ref = `(ref.: laboratorios · ${String(clave).slice(0, 8)})`;
+  const s = await capturaVigente();
+  if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
+  try {
+    const x = await capturarBateria(s.cliente, estanciaId, entrada, clave);
+    refresh();
+    return { ok: true, valor: { bateriaId: x.bateriaId, repetido: x.repetido } };
+  } catch (e) {
+    if (e instanceof ErrorCenso) {
+      if (e.codigo === "sin_permiso") return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
+      return { ok: false, error: `${e.message} ${ref}` };
+    }
+    console.error(`[laboratorios] falló la batería ${ref}: ${e instanceof Error ? e.message : String(e)}`);
+    return {
+      ok: false,
+      error: `No se pudo guardar. Lo capturado sigue aquí; revisa la conexión y vuelve a intentarlo. ${ref}`,
+    };
+  }
 }
 
 export interface DatosLab {
@@ -162,6 +209,8 @@ export type DatosAdjunto =
       paginas: number;
       /** Foto de VPO, VPA o ECG: el pendiente al que queda ligada (0120). */
       pendienteId?: string;
+      /** Foto de la hoja de laboratorio: la batería a la que queda ligada (0145). */
+      bateriaId?: string;
     };
 
 /** Reserva (cuota y datos) y firma la subida. El navegador sube con PUT a `urlFirmada`. */
@@ -188,6 +237,7 @@ export async function prepararAdjuntoAccion(
               titulo: datos.titulo.trim(),
               paginas: datos.paginas,
               pendienteId: datos.pendienteId,
+              bateriaId: datos.bateriaId,
             };
       const p = await prepararSubidaAdjunto(c, estanciaId, entrada);
       return { archivoId: p.archivoId, urlFirmada: p.urlFirmada };

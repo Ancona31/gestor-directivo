@@ -24,6 +24,14 @@ import {
   type SalidaOperado,
   type TipoPendiente,
   type ViaIngreso,
+  bateriaEnBlanco,
+  entradaDeBateria,
+  numeroDeTexto,
+  problemaBateria,
+  valoresBateria,
+  type BorradorBateria,
+  type EntradaBateria,
+  type FijoBateria,
 } from "@/lib/dominio/censo";
 import { complementoValido } from "@/lib/dominio/censo/diagnostico";
 import { edadAproximada, validarAgregado } from "@/lib/dominio/agregado";
@@ -338,6 +346,7 @@ export interface DatosEmbudoIngreso {
    * la regla: procedimiento o diagnóstico). Dispara la Hb de control.
    */
   mayor?: "si" | "no" | null;
+  /** Posquirúrgico: "pedir" si no hay dato; el valor vive en `bateria` (hbpqDe). */
   hbpq: ValorLab | null;
   labEsp: string[] | null;
   salida: SalidaOperado | null;
@@ -348,7 +357,13 @@ export interface DatosEmbudoIngreso {
   anticoag: string | null;
   preq: "si" | "no" | null;
   labsModo: "capt" | "pedir" | "tomados" | null;
+  /** @deprecated Antes de la batería (30-nov): se deriva de `bateria` con `labsDe`. */
   labs: Partial<Record<ClaveLab, ValorLab>>;
+  /**
+   * Batería de laboratorios (0145): la fecha la elige quien captura; los valores tal como se
+   * teclean. Vía posquirúrgica: el renglón "hb" es la Hb posquirúrgica.
+   */
+  bateria: BorradorBateria;
   estudios: string[] | null;
   valModo: "pedir" | "capt" | null;
   vpo: ResultadoValoracion | null;
@@ -449,6 +464,7 @@ export function datosEnBlanco(
     preq: null,
     labsModo: null,
     labs: {},
+    bateria: bateriaEnBlanco(),
     estudios: null,
     valModo: null,
     vpo: null,
@@ -499,6 +515,31 @@ export const labsDelIngreso = (d: DatosEmbudoIngreso): ClaveLab[] => [
   "glucosa",
   ...(tiroides(d) ? (["tsh"] as const) : []),
 ];
+/** Valores de laboratorio capturados en la batería (plaquetas en miles, como se teclean). */
+export function labsDe(d: DatosEmbudoIngreso): Partial<Record<ClaveLab, ValorLab>> {
+  if (d.labsModo !== "capt" || !d.bateria) return {};
+  const v = valoresBateria(d.bateria);
+  const r: Partial<Record<ClaveLab, ValorLab>> = {};
+  for (const k of labsDelIngreso(d)) if (v[k] !== undefined) r[k] = v[k] as number;
+  return r;
+}
+
+/** Hb posquirúrgica: el valor de la batería, "pedir" o null (sin contestar). */
+export function hbpqDe(d: DatosEmbudoIngreso): ValorLab | null {
+  if (d.hbpq === "pedir") return "pedir";
+  const v = numeroDeTexto(d.bateria?.valores.hb);
+  return v ?? (typeof d.hbpq === "number" ? d.hbpq : null);
+}
+
+/** Renglones de la batería del ingreso: los habituales; en posquirúrgico, la Hb de control. */
+export const renglonesIngreso = (d: DatosEmbudoIngreso): FijoBateria[] =>
+  d.via === "posquirurgico" ? ["hb"] : labsDelIngreso(d);
+
+/** Lo que la base rechazaría de la batería del ingreso (null si está bien o no hay batería). */
+export function problemaBateriaIngreso(d: DatosEmbudoIngreso, ahora = new Date()): string | null {
+  return problemaBateria(d.bateria, new Date(d.ingresoEn), ahora, renglonesIngreso(d));
+}
+
 /** Cirugía mayor por la regla (procedimiento o diagnóstico): la sugerencia del Sí/No del médico. */
 export function mayorPorRegla(d: DatosEmbudoIngreso): boolean {
   return !!d.cirugiaInfo?.mayor || !!d.dx?.mayor;
@@ -558,7 +599,7 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
     s.push("preq");
     if (conProtocolo(d)) {
       s.push("labs");
-      if (d.labsModo === "capt") s.push(...labsDelIngreso(d));
+      if (d.labsModo === "capt") s.push("bateria");
     }
     s.push("estudios");
     if (conProtocolo(d) && necesitaValoraciones(d, cfg)) {
@@ -587,7 +628,7 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
   foto: ["revisar", "nombre", "nss", "agregado"],
   dx: ["lado"],
   mayor: ["hbpq"],
-  labs: ["hb", "tp", "plaquetas", "glucosa", "tsh"],
+  labs: ["bateria"],
   val: ["vpo", "vpa"],
   servicio: ["camaOtro"],
   qx: [
@@ -607,11 +648,11 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
     "alergias",
     "anticoag",
   ],
-  cronicas: ["tsh", "val", "vpo", "vpa"],
+  cronicas: ["val", "vpo", "vpa"],
   agregado: ["val", "vpo", "vpa"],
   revisar: ["val", "vpo", "vpa"],
   salida: ["motivoEvol"],
-  preq: ["labs", "hb", "tp", "plaquetas", "glucosa", "tsh", "estudios", "val", "vpo", "vpa"],
+  preq: ["labs", "bateria", "estudios", "val", "vpo", "vpa"],
 };
 
 export function definicionIngreso(cfg = CONFIG_CENSO_FABRICA): DefinicionFlujo<DatosEmbudoIngreso> {
@@ -659,7 +700,7 @@ export function pendientesPrevistos(
   else if (d.alergias.includes("Otra")) P("Especificar la alergia «otra»", "escudo");
   if (d.anticoag === null) P(ETIQUETA_PENDIENTE.preguntar_anticoagulante, "pastilla");
   if (d.via === "posquirurgico") {
-    if (hbPosqxSugerida(d, cfg) && !conValor(d.hbpq))
+    if (hbPosqxSugerida(d, cfg) && !conValor(hbpqDe(d)))
       P(ETIQUETA_PENDIENTE.hb_posquirurgica, "gota");
     if (d.labEsp === null) P("¿Pidieron laboratorio especial?", "matraz");
     else for (const l of d.labEsp) P(`Laboratorio especial: ${l.toLowerCase()}`, "matraz");
@@ -667,7 +708,8 @@ export function pendientesPrevistos(
     if (d.salida === "en_evolucion" && !d.motivoEvol) P("Anotar motivo de evolución", "actividad");
     if (d.cirugia === "urgencia" && !d.cirujano) P("Anotar quién lo operó", "persona");
   } else if (conProtocolo(d)) {
-    const faltan = (["hb", "tp", "plaquetas"] as const).filter((k) => !conValor(d.labs[k]));
+    const labs = labsDe(d);
+    const faltan = (["hb", "tp", "plaquetas"] as const).filter((k) => !conValor(labs[k]));
     if (d.labsModo === "tomados") P(ETIQUETA_PENDIENTE.labs_tomados, "matraz");
     else if (d.labsModo !== "capt") P(ETIQUETA_PENDIENTE.labs_prequirurgicos, "matraz");
     else if (faltan.length)
@@ -675,7 +717,7 @@ export function pendientesPrevistos(
         `${ETIQUETA_PENDIENTE.labs_prequirurgicos} (faltan ${yLista(faltan.map((k) => definicionesLabs(cfg)[k].corto))})`,
         "matraz",
       );
-    if (tiroides(d) && !conValor(d.labs.tsh)) P(ETIQUETA_PENDIENTE.tomar_tsh, "matraz");
+    if (tiroides(d) && !conValor(labs.tsh)) P(ETIQUETA_PENDIENTE.tomar_tsh, "matraz");
     if (!d.estudios?.includes("ecg")) P(ETIQUETA_PENDIENTE.ecg, "ecg");
     // Ninguna radiografía se da por hecha: la de la lesión queda pendiente hasta que se marque.
     P(ETIQUETA_PENDIENTE.rx_lesion, "radiografia");
@@ -745,9 +787,10 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
     if (!d.vpo) abiertos.push("vpo");
     if (!d.vpa) abiertos.push("vpa");
   }
+  const capt = labsDe(d);
   const labs = Object.fromEntries(
     (["hb", "tp", "plaquetas", "glucosa", "tsh"] as const).map((k) => {
-      const v = d.labs[k];
+      const v = capt[k];
       return [k, conValor(v) ? { valor: k === "plaquetas" ? v * 1000 : v } : null];
     }),
   );
@@ -811,7 +854,8 @@ export type AccionDespues =
   | { tipo: "salida"; salida: SalidaOperado; motivo: string | null; cirugiaId: string | null }
   | { tipo: "estado"; estado: "listo_para_alta" | "prealta" | "en_evolucion"; motivo: string }
   | { tipo: "pendiente"; pendiente: TipoPendiente; descripcion?: string }
-  | { tipo: "hb_posquirurgica"; valor: number }
+  /** La batería de laboratorios (o la Hb posquirúrgica), en una sola operación (0145). */
+  | { tipo: "bateria"; entrada: EntradaBateria }
   /** Sí/No del médico sobre la cirugía registrada (la de urgencia sin registro no tiene dónde). */
   | { tipo: "cirugia_mayor"; cirugiaId: string; mayor: boolean }
   | {
@@ -844,29 +888,21 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   const agr = validarAgregado(d.agregado);
   const posqx = d.via === "posquirurgico";
   const proto = conProtocolo(d);
-  const lab = (k: ClaveLab) => (conValor(d.labs[k]) ? (d.labs[k] as number) : undefined);
-  const labsCapturados =
-    proto && d.labsModo === "capt"
-      ? {
-          hb: lab("hb"),
-          tpSeg: lab("tp"),
-          plaquetas:
-            lab("plaquetas") !== undefined
-              ? Math.round((lab("plaquetas") as number) * 1000)
-              : undefined,
-          glucosa: lab("glucosa"),
-          tsh: tiroides(d) ? lab("tsh") : undefined,
-        }
-      : undefined;
-  const hayLabs = labsCapturados && Object.values(labsCapturados).some((v) => v !== undefined);
-  const labsCompletos =
-    !!labsCapturados &&
-    labsCapturados.hb !== undefined &&
-    labsCapturados.tpSeg !== undefined &&
-    labsCapturados.plaquetas !== undefined;
+  // Laboratorios: una batería con la fecha que eligió quien captura (0145); la base cierra
+  // "Pedir laboratorios" cuando quedan Hb, TP y plaquetas. Sin fecha o con valores que la base
+  // rechazaría no se manda (el embudo no deja confirmar así).
+  const conBateria =
+    ((proto && d.labsModo === "capt") || (posqx && hbPosqxSugerida(d, cfg) && conValor(hbpqDe(d)))) &&
+    !!d.bateria &&
+    problemaBateria(d.bateria, new Date(d.ingresoEn), new Date(), renglonesIngreso(d)) === null;
+  const bateria: EntradaBateria | null = conBateria
+    ? entradaDeBateria(d.bateria, {
+        soloFijos: renglonesIngreso(d),
+        contexto: posqx ? "posquirurgico" : "prequirurgico",
+      })
+    : null;
   const protocolo: ("labs" | "ecg" | "rx_lesion" | "rx_torax")[] = [];
   if (proto) {
-    if (labsCompletos) protocolo.push("labs");
     if (d.estudios?.includes("ecg")) protocolo.push("ecg");
     if (d.estudios?.includes("tele")) protocolo.push("rx_torax");
   }
@@ -917,11 +953,10 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     cirujanoId: posqx && d.cirugia === "urgencia" ? d.cirujano?.id : undefined,
     suplencia: posqx && d.suplido ? true : undefined,
     pedirHbPosquirurgica:
-      posqx && hbPosqxSugerida(d, cfg) && d.hbpq !== null && !conValor(d.hbpq) ? true : undefined,
+      posqx && hbPosqxSugerida(d, cfg) && hbpqDe(d) === "pedir" ? true : undefined,
     labsEspeciales: posqx && d.labEsp?.length ? d.labEsp : undefined,
     grave: d.grave ? true : undefined,
     graveMotivo: d.grave ? d.graveMotivo.trim() || undefined : undefined,
-    labs: hayLabs ? labsCapturados : undefined,
     protocolo: protocolo.length ? protocolo : undefined,
   };
   // Sin respuesta a la pregunta de protocolo vale la sugerencia; los envoltorios mandan
@@ -929,13 +964,13 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
 
   const despues: AccionDespues[] = [];
   if (!d.dx) despues.push({ tipo: "pendientes_diagnostico" });
+  if (bateria) despues.push({ tipo: "bateria", entrada: bateria });
   if ((d.via === "urgencias" || d.via === "otro_servicio") && d.medico?.fuente === "manual")
     despues.push({ tipo: "reasignar", medicoId: d.medico.id });
   if (posqx) {
     // Primero la marca: la salida del operado ya la toma en cuenta para sugerir la Hb.
     if (d.cirugia && d.cirugia !== "urgencia" && d.mayor)
       despues.push({ tipo: "cirugia_mayor", cirugiaId: d.cirugia, mayor: d.mayor === "si" });
-    if (conValor(d.hbpq)) despues.push({ tipo: "hb_posquirurgica", valor: d.hbpq });
     if (d.labEsp === null)
       despues.push({
         tipo: "pendiente",
@@ -1023,7 +1058,10 @@ export interface FaltaProtocolo {
 export interface DatosProtocolo {
   /** "capt" captura los faltantes; "tomados" se tomaron sin resultado; "pedir" aún no. */
   labsModo: "capt" | "pedir" | "tomados" | null;
+  /** @deprecated Antes de la batería: se deriva de `bateria`. */
   labs: Partial<Record<ClaveLab, ValorLab>>;
+  /** Batería de laboratorios (0145): fecha elegida por quien captura y valores tecleados. */
+  bateria: BorradorBateria;
   ecg: boolean | null;
   rxLesion: boolean | null;
   tele: boolean | null;
@@ -1036,6 +1074,7 @@ export interface DatosProtocolo {
 export const protocoloEnBlanco = (): DatosProtocolo => ({
   labsModo: null,
   labs: {},
+  bateria: bateriaEnBlanco(),
   ecg: null,
   rxLesion: null,
   tele: null,
@@ -1049,7 +1088,7 @@ export function pasosProtocolo(f: FaltaProtocolo, p: DatosProtocolo): string[] {
   const s: string[] = [];
   if (f.labs.length) {
     s.push("pl");
-    if (p.labsModo === "capt") s.push(...f.labs);
+    if (p.labsModo === "capt") s.push("bateria");
   }
   if (f.ecg) s.push("ecg");
   if (f.rxLesion) s.push("rxLesion");
@@ -1069,7 +1108,7 @@ export function pasosProtocolo(f: FaltaProtocolo, p: DatosProtocolo): string[] {
 export function definicionProtocolo(f: FaltaProtocolo): DefinicionFlujo<DatosProtocolo> {
   return {
     pasos: (p) => pasosProtocolo(f, p),
-    dependencias: { pl: f.labs, vpo: ["vpoNota"], vpa: ["vpaNota"] },
+    dependencias: { pl: ["bateria"], vpo: ["vpoNota"], vpa: ["vpaNota"] },
   };
 }
 
@@ -1095,6 +1134,14 @@ export function faltaDelProtocolo(fila: {
     vpo: abiertos.has("vpo"),
     vpa: abiertos.has("vpa"),
   };
+}
+
+/**
+ * Renglones de la batería al completar el protocolo: los habituales (Hb, TP, plaquetas, glucosa)
+ * y la TSH si la pide el protocolo o el paciente es tiroideo; lo que falta va marcado.
+ */
+export function renglonesProtocolo(f: FaltaProtocolo, tiroideo = false): FijoBateria[] {
+  return ["hb", "tp", "plaquetas", "glucosa", ...(tiroideo || f.labs.includes("tsh") ? (["tsh"] as const) : [])];
 }
 
 // ── Comentario de la valoración (decisión del 29-nov, ronda nocturna) ──────────

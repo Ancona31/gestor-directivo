@@ -24,6 +24,8 @@ export interface DatosFotoPdf {
   titulo: string;
   /** Pendiente (VPO, VPA, ECG) al que queda ligado el documento. */
   pendienteId?: string;
+  /** Batería de laboratorio a la que queda ligada la hoja (0145). */
+  bateriaId?: string;
 }
 
 export function useFotoComoPdf(estanciaId: string) {
@@ -90,6 +92,7 @@ export function useFotoComoPdf(estanciaId: string) {
             titulo: meta.titulo,
             paginas: 1,
             pendienteId: meta.pendienteId,
+            bateriaId: meta.bateriaId,
           });
           if (!r.ok) {
             const conRef = /\(ref\.:/.test(r.error) ? r.error : `${r.error} (ref.: reserva)`;

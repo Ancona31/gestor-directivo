@@ -1,7 +1,7 @@
 "use server";
 
 import {
-  capturarLaboratorios,
+  capturarBateria,
   capturarValoracion,
   anularIngreso,
   reasignarTratante,
@@ -21,6 +21,7 @@ import {
   type PacientePorNss,
 } from "@/lib/datos/censo";
 import { clienteServidor } from "@/lib/datos/servidor";
+import { entradaDeBateria, problemaBateria } from "@/lib/dominio/censo";
 import {
   normalizarConfig,
   type EstadoEstancia,
@@ -30,8 +31,8 @@ import {
 import {
   complementoOk,
   planDeIngreso,
+  renglonesProtocolo,
   type AccionDespues,
-  type ClaveLab,
   type DatosEmbudoIngreso,
   type DatosProtocolo,
   type FaltaProtocolo,
@@ -116,6 +117,9 @@ export async function buscarPorNss(
 // ── Ingreso ────────────────────────────────────────────────────────────────────
 export interface ClavesIngreso {
   ingreso: string;
+  /** La batería de laboratorios (o la Hb posquirúrgica) del ingreso. */
+  bateria: string;
+  /** @deprecated Antes de la batería; se conserva para borradores viejos. */
   hbpq: string;
   vpo: string;
   vpa: string;
@@ -166,7 +170,7 @@ export async function confirmarIngreso(entrada: {
   const { claves, datos } = entrada ?? ({} as typeof entrada);
   if (
     !claves ||
-    ![claves.ingreso, claves.hbpq, claves.vpo, claves.vpa].every((x) => UUID.test(String(x)))
+    ![claves.ingreso, claves.bateria, claves.vpo, claves.vpa].every((x) => UUID.test(String(x)))
   )
     return { ok: false, codigo: "dato", error: "El envío llegó incompleto. Intenta de nuevo." };
   if (
@@ -232,12 +236,9 @@ export async function confirmarIngreso(entrada: {
         case "cirugia_mayor":
           await marcarCirugiaMayor(cliente, a.cirugiaId, a.mayor);
           break;
-        case "hb_posquirurgica":
-          await capturarLaboratorios(cliente, estanciaId, {
-            hb: a.valor,
-            contexto: "posquirurgico",
-            clave: claves.hbpq,
-          });
+        case "bateria":
+          // Una sola operación atómica; la clave hace que el reintento no duplique.
+          await capturarBateria(cliente, estanciaId, a.entrada, claves.bateria);
           break;
         case "valoracion":
           await capturarValoracion(cliente, estanciaId, {
@@ -306,22 +307,27 @@ export async function guardarProtocolo(entrada: {
     return { ok: false, codigo: "dato", error: "El envío llegó incompleto. Intenta de nuevo." };
   const { cliente } = c;
   try {
-    const num = (k: ClaveLab) =>
-      typeof datos.labs[k] === "number" ? (datos.labs[k] as number) : undefined;
-    if (datos.labsModo === "capt") {
-      const plt = num("plaquetas");
-      const labs = {
-        hb: falta.labs.includes("hb") ? num("hb") : undefined,
-        tpSeg: falta.labs.includes("tp") ? num("tp") : undefined,
-        plaquetas:
-          falta.labs.includes("plaquetas") && plt !== undefined
-            ? Math.round(plt * 1000)
-            : undefined,
-        glucosa: falta.labs.includes("glucosa") ? num("glucosa") : undefined,
-        tsh: falta.labs.includes("tsh") ? num("tsh") : undefined,
-      };
-      if (Object.values(labs).some((v) => v !== undefined))
-        await capturarLaboratorios(cliente, estanciaId, { ...labs, clave: claves.labs });
+    if (datos.labsModo === "capt" && datos.bateria) {
+      // La batería con la fecha que eligió quien captura (0145), en una sola operación.
+      const { data: est } = await cliente
+        .from("estancias")
+        .select("ingreso_en, comorbilidades")
+        .eq("id", estanciaId)
+        .maybeSingle();
+      const renglones = renglonesProtocolo(falta, !!est?.comorbilidades?.includes("tiroides"));
+      const problema = problemaBateria(
+        datos.bateria,
+        new Date(est?.ingreso_en ?? Date.now()),
+        new Date(),
+        renglones,
+      );
+      if (problema) return { ok: false, codigo: "dato", error: `Laboratorios: ${problema}.` };
+      await capturarBateria(
+        cliente,
+        estanciaId,
+        entradaDeBateria(datos.bateria, { soloFijos: renglones }),
+        claves.labs,
+      );
     } else if (datos.labsModo === "tomados") {
       const id = await pendienteAbierto(cliente, estanciaId, "labs_prequirurgicos");
       if (id) await resolverPendiente(cliente, id, "Se tomaron; falta el resultado");

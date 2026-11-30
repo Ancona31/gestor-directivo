@@ -22,7 +22,6 @@ import {
   GrupoResumen,
   OpcionEmbudo,
   PendientesResumen,
-  TecladoNumerico,
   avanzarFlujo,
   editarDesdeResumen,
   estadoFlujoValido,
@@ -35,9 +34,7 @@ import {
   posicionEnFlujo,
   quitarBorrador,
   retrocederFlujo,
-  valorDeTexto,
   type EstadoFlujo,
-  type JuicioValor,
 } from "@/componentes/ui";
 import {
   ETIQUETA_PENDIENTE,
@@ -54,16 +51,32 @@ import {
   formatoLab,
   minusculaInicial,
   protocoloEnBlanco,
+  renglonesProtocolo,
   type ClaveLab,
   type DatosProtocolo,
   type FaltaProtocolo,
 } from "./flujo-ingreso";
+import {
+  AtajosFecha,
+  CapturaBateria,
+  conAtajo,
+} from "@/componentes/censo/bateria/CapturaBateria";
+import {
+  bateriaEnBlanco,
+  problemaBateria,
+  textoDia,
+  valoresBateria,
+  type BorradorBateria,
+  type FijoBateria,
+} from "@/lib/dominio/censo";
 
 const VERSION = 1;
 const nuevaClave = () => crypto.randomUUID();
 
 export interface PacienteProtocolo {
   estanciaId: string;
+  /** ISO: la toma no puede ser de más de 30 días antes. */
+  ingresoEn: string;
   nombre: string;
   edad: number;
   sexo: "M" | "F" | null;
@@ -96,7 +109,6 @@ interface Estado {
   riesgo: { titulo: string; subtitulo: string; detalle: string } | null;
 }
 
-const LABS = new Set(["hb", "tp", "plaquetas", "glucosa", "tsh"]);
 
 export function EmbudoProtocolo({
   paciente,
@@ -136,17 +148,13 @@ export function EmbudoProtocolo({
     | { tipo: "kp"; texto: string }
     | { tipo: "esperar"; notaYa?: boolean; riesgo?: Estado["riesgo"] }
     | { tipo: "reiniciar"; estado: Estado };
-  const valorKp = (p: DatosProtocolo, paso: string) => {
-    const v = p.labs[paso as ClaveLab];
-    return typeof v === "number" ? String(v) : "";
-  };
   function reductor(e: Estado, a: Accion): Estado {
     const entrar = (flujo: EstadoFlujo, dir: 1 | -1, p = e.p): Estado => ({
       ...e,
       p,
       flujo,
       dir,
-      kp: LABS.has(flujo.actual) ? valorKp(p, flujo.actual) : "",
+      kp: "",
       ocupado: false,
       notaYa: false,
       riesgo: null,
@@ -198,10 +206,11 @@ export function EmbudoProtocolo({
       enviar({
         tipo: "reiniciar",
         estado: {
-          p: b.datos.p,
+          // Borradores de antes de la batería: sin fecha (la elige quien captura al retomar).
+          p: { ...b.datos.p, bateria: b.datos.p.bateria ?? bateriaEnBlanco() },
           flujo: b.datos.flujo,
           dir: 0,
-          kp: valorKp(b.datos.p, b.datos.flujo.actual),
+          kp: "",
           ocupado: false,
           notaYa: false,
           riesgo: null,
@@ -249,26 +258,22 @@ export function EmbudoProtocolo({
     enviar({ tipo: "esperar" });
     programar(paso, 170, 40);
   }
-  function okTeclado(k: ClaveLab) {
+  // ── Batería de laboratorios ──
+  const tiroideo = paciente.comorbilidades.includes("tiroides");
+  const renglones: FijoBateria[] = renglonesProtocolo(falta, tiroideo);
+  const [errorBateria, setErrorBateria] = useState<string | null>(null);
+  const cambiarBateria = (c: (b: BorradorBateria) => BorradorBateria) => {
+    setErrorBateria(null);
+    enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, bateria: c(x.bateria) }) });
+  };
+  function terminarBateria() {
     if (ocupado) return;
-    const v = valorDeTexto(e.kp);
-    if (v === null) return;
-    const L = labsDef[k];
-    const guardar = (x: DatosProtocolo): DatosProtocolo => ({ ...x, labs: { ...x.labs, [k]: v } });
-    const riesgo = L.riesgo?.(v) ?? null;
-    if (riesgo) {
-      enviar({ tipo: "cambiar", cambio: guardar });
-      enviar({ tipo: "esperar", riesgo });
-      programar(paso, 1500, 900);
+    const problema = problemaBateria(p.bateria, new Date(paciente.ingresoEn), new Date(), renglones);
+    if (problema) {
+      setErrorBateria(problema);
       return;
     }
-    if (L.menorQue && L.fuera(v) && !e.notaYa) {
-      enviar({ tipo: "cambiar", cambio: guardar });
-      enviar({ tipo: "esperar", notaYa: true });
-      programar(paso, 700, 300);
-      return;
-    }
-    enviar({ tipo: "responder", paso, cambio: guardar });
+    enviar({ tipo: "responder", paso });
   }
 
   async function confirmar() {
@@ -305,8 +310,10 @@ export function EmbudoProtocolo({
   }
 
   // ── Cómo queda (semáforo del dominio con lo de antes más lo de ahora) ──
+  const nuevos: Partial<Record<FijoBateria, number>> =
+    p.labsModo === "capt" && p.bateria ? valoresBateria(p.bateria) : {};
   const valor = (k: ClaveLab): number | null => {
-    const nuevo = p.labs[k];
+    const nuevo = renglones.includes(k) ? nuevos[k] : undefined;
     if (typeof nuevo === "number") return k === "plaquetas" ? nuevo * 1000 : nuevo;
     return paciente.labs[k]?.valor ?? null;
   };
@@ -338,7 +345,7 @@ export function EmbudoProtocolo({
     cfg,
   );
   const quedan: { texto: string }[] = [];
-  const labsFaltan = falta.labs.filter((k) => typeof p.labs[k] !== "number");
+  const labsFaltan = falta.labs.filter((k) => typeof nuevos[k] !== "number");
   if (labsFaltan.length)
     quedan.push({
       texto:
@@ -372,16 +379,28 @@ export function EmbudoProtocolo({
           pregunta: `Faltan ${y}`,
           ayuda: "¿Ya llegaron los resultados?",
           contenido: (
-            <GrupoOpcionesEmbudo etiqueta="Laboratorios">
-              <OpcionEmbudo
-                id="o-pl-capt"
-                titulo="Sí, capturarlos"
-                descripcion="Solo los que faltan"
-                icono="matraz"
-                color="azul"
-                seleccionada={p.labsModo === "capt"}
-                onClick={() => elegir((x) => ({ ...x, labsModo: "capt" }))}
-              />
+            <>
+              <GrupoOpcionesEmbudo titulo="Sí, ¿de cuándo son?">
+                <div className="px-0.5 pb-1">
+                  <AtajosFecha
+                    etiqueta="Sí, ¿de cuándo son?"
+                    marcado={
+                      p.labsModo === "capt" && (p.bateria?.fecha || p.bateria?.atajo === "otra")
+                        ? p.bateria.atajo
+                        : null
+                    }
+                    alElegir={(a) => {
+                      setErrorBateria(null);
+                      elegir((x) => ({
+                        ...x,
+                        labsModo: "capt",
+                        bateria: conAtajo(x.bateria ?? bateriaEnBlanco(), a),
+                      }));
+                    }}
+                  />
+                </div>
+              </GrupoOpcionesEmbudo>
+              <GrupoOpcionesEmbudo etiqueta="Laboratorios">
               <OpcionEmbudo
                 id="o-pl-tomados"
                 titulo="Se tomaron, falta el resultado"
@@ -401,40 +420,40 @@ export function EmbudoProtocolo({
                 onClick={() => elegir((x) => ({ ...x, labsModo: "pedir" }))}
               />
             </GrupoOpcionesEmbudo>
+            </>
           ),
         };
       }
-      case "hb":
-      case "tp":
-      case "plaquetas":
-      case "glucosa":
-      case "tsh": {
-        const k = paso as ClaveLab;
-        const L = labsDef[k];
-        const i = falta.labs.indexOf(k);
-        const juzgar = (v: number): JuicioValor | null =>
-          L.fuera(v)
-            ? { fuera: true, texto: L.nota(v) }
-            : k === "plaquetas"
-              ? { fuera: false, texto: `= ${formatoLab(v * 1000, 0)} plaquetas por µL` }
-              : null;
+      case "bateria": {
+        const riesgo = (() => {
+          for (const k of renglones) {
+            const v = nuevos[k];
+            const r = v === undefined ? null : (labsDef[k].riesgo?.(v) ?? null);
+            if (r) return r;
+          }
+          return null;
+        })();
         return {
-          seccion: `Laboratorios · ${i + 1} de ${falta.labs.length}`,
-          pregunta: L.pregunta,
-          ayuda: L.rango,
+          seccion: "Laboratorios",
+          pregunta: "Resultados de laboratorio",
+          ayuda: "Escribe los que tengas; los vacíos no se guardan.",
           contenido: (
-            <TecladoNumerico
-              etiqueta={L.nombre}
-              valor={e.kp}
-              alCambiar={(t) => enviar({ tipo: "kp", texto: t })}
-              unidad={L.unidad}
-              decimales={L.decimales}
-              juzgar={juzgar}
-              esperarAlBajar={L.menorQue}
-              mostrarNotaYa={e.notaYa}
-
-              alEnter={() => okTeclado(k)}
-              aviso={e.riesgo ? <BloqueRiesgo {...e.riesgo} /> : null}
+            <CapturaBateria
+              valor={p.bateria}
+              alCambiar={cambiarBateria}
+              renglones={renglones}
+              faltan={falta.labs}
+              juzgar={(k, v) =>
+                labsDef[k].fuera(v)
+                  ? { fuera: true, texto: labsDef[k].nota(v) }
+                  : k === "plaquetas"
+                    ? { fuera: false, texto: `= ${formatoLab(v * 1000, 0)} plaquetas por µL` }
+                    : null
+              }
+              ingresoEn={paciente.ingresoEn}
+              alTerminar={terminarBateria}
+              error={errorBateria}
+              pie={riesgo ? <BloqueRiesgo {...riesgo} /> : null}
             />
           ),
           pie: (
@@ -447,17 +466,13 @@ export function EmbudoProtocolo({
                   enviar({
                     tipo: "responder",
                     paso,
-                    cambio: (x) => ({ ...x, labs: { ...x.labs, [k]: "pedir" } }),
+                    cambio: (x) => ({ ...x, labsModo: "pedir" }),
                   })
                 }
               >
-                {L.sinDato}
+                Sin resultados · pedirlos
               </BotonPie>
-              <BotonPie
-                id="f-ok"
-                disabled={valorDeTexto(e.kp) === null}
-                onClick={() => okTeclado(k)}
-              >
+              <BotonPie id="f-ok" onClick={terminarBateria}>
                 Siguiente
               </BotonPie>
             </>
@@ -603,7 +618,7 @@ export function EmbudoProtocolo({
                   .filter((k) => falta.labs.includes(k) || paciente.labs[k])
                   .map((k) => {
                     const L = labsDef[k];
-                    const nuevo = p.labs[k];
+                    const nuevo = renglones.includes(k) ? nuevos[k] : undefined;
                     const antes = paciente.labs[k];
                     const v =
                       typeof nuevo === "number"
@@ -627,7 +642,9 @@ export function EmbudoProtocolo({
                         }
                         detalle={
                           typeof nuevo === "number"
-                            ? "Hoy"
+                            ? p.bateria.fecha
+                              ? textoDia(p.bateria.fecha)
+                              : "Sin fecha"
                             : antes
                               ? `${antes.fecha} · ya estaba`
                               : undefined
@@ -636,7 +653,7 @@ export function EmbudoProtocolo({
                         etiqueta={v === null ? "pendiente" : null}
                         disabled={!falta.labs.includes(k)}
                         onClick={
-                          falta.labs.includes(k) ? ed(p.labsModo === "capt" ? k : "pl") : undefined
+                          falta.labs.includes(k) ? ed(p.labsModo === "capt" ? "bateria" : "pl") : undefined
                         }
                       />
                     );

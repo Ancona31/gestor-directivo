@@ -99,6 +99,7 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
       falta={falta}
       paciente={{
         estanciaId: f.estancia_id,
+        ingresoEn: f.ingreso_en,
         nombre: f.paciente.nombre,
         edad: f.paciente.edad,
         sexo: f.paciente.sexo,
