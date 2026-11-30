@@ -10,3 +10,10 @@
 ## Foto en espejo con el teléfono plegable abierto (cerrado, sin cambios en la app)
 
 Ángel lo aisló: con el teléfono plegable abierto, la vista de la cámara del sistema se pone en espejo después de que la pantalla rota; la foto guardada sale normal. Es comportamiento de la cámara del sistema, no de la app. Decisión: no se corrige desde la app ni se agregan botones de voltear o girar.
+
+## Radiografías y antigüedad de los pendientes (Ángel, 30 nov)
+
+- **Ninguna radiografía se da por hecha.** Llegue por la vía que llegue (incluido el posquirúrgico, que con frecuencia sube sin rayos X), la radiografía solo cuenta como hecha si el usuario la marca. Si no la marca, no está.
+- **La radiografía de la lesión** es renglón del protocolo y nace pendiente siempre.
+- **Radiografía de control posquirúrgica:** al completarse una cirugía aparece sola como pendiente. El residente la marca como completada y agrega la foto si la tiene; si no, sigue pendiente.
+- **Antigüedad:** el sistema guarda fecha y hora en que nació cada pendiente y muestra cuánto tiempo lleva sin completarse.
