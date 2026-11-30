@@ -28,6 +28,8 @@ export interface Bloque {
 
 export const RUTA_INICIO_JEFE = "/jefatura";
 export const RUTA_CONFIGURACION = "/jefatura/configuracion";
+/** Vista completa de los pendientes más antiguos: se abre desde el tablero y es parte de Inicio. */
+export const RUTA_PENDIENTES_ANTIGUOS = "/jefatura/pendientes";
 export const RUTA_MAS = "/mas";
 
 const HOY: DestinoNavegacion = {
@@ -111,7 +113,7 @@ function dentro(ruta: string, base: string): boolean {
 /** A qué vista pertenece una ruta (sin consulta ni ancla). */
 export function vistaDeRuta(ruta: string): Vista {
   const r = ruta.split(/[?#]/)[0] || "/";
-  if (r === RUTA_INICIO_JEFE) return { tipo: "inicio" };
+  if (r === RUTA_INICIO_JEFE || dentro(r, RUTA_PENDIENTES_ANTIGUOS)) return { tipo: "inicio" };
   if (dentro(r, RUTA_INICIO_JEFE)) return { tipo: "configuracion" };
   const bloque = BLOQUES.find((b) => b.rutas.some((base) => dentro(r, base)));
   return bloque ? { tipo: "bloque", bloque } : { tipo: "bloque", bloque: BLOQUE_DEL_PERSONAL };

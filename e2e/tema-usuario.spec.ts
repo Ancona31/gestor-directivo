@@ -155,11 +155,16 @@ test("cada persona elige su tema e intensidad; se ve en Hoy y Censo, persiste y 
     await esperarTema(page, elegido);
   }
   // La selección de la barra lateral toma el verde bosque (no el azul).
-  const seleccion = await page
-    .locator('nav a[aria-current="page"]')
-    .first()
-    .evaluate((a) => getComputedStyle(a).color);
-  expect(seleccion).toBe("rgb(26, 84, 61)"); // #1a543d
+  // Con sondeo: justo tras recargar, la hidratación puede reemplazar la barra y el elemento leído
+  // queda fuera del documento (getComputedStyle devuelve "").
+  await expect
+    .poll(() =>
+      page
+        .locator('nav a[aria-current="page"]')
+        .first()
+        .evaluate((a) => (a.isConnected ? getComputedStyle(a).color : "")),
+    )
+    .toBe("rgb(26, 84, 61)"); // #1a543d
 
   // Otro dispositivo de la misma persona: la sigue, sin haber elegido ahí.
   const computadora = await contexto(browser);

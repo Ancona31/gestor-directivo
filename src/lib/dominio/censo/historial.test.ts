@@ -4,6 +4,7 @@ import {
   diaMerida,
   esDeProtocolo,
   estadoRenglon,
+  nacimiento,
   type RenglonHistorial,
 } from "./historial";
 
@@ -53,12 +54,19 @@ describe("historial de pendientes", () => {
     expect(diaMerida("2026-12-01T05:59:00Z")).toBe("2026-11-30");
     expect(estadoRenglon({ estado: "abierto", cierre_decision: null })).toBe("pendiente");
     expect(estadoRenglon({ estado: "resuelto", cierre_decision: "hecho" })).toBe("hecho");
-    expect(estadoRenglon({ estado: "cancelado", cierre_decision: "no_aplica" })).toBe(
-      "no_aplica",
-    );
+    expect(estadoRenglon({ estado: "cancelado", cierre_decision: "no_aplica" })).toBe("no_aplica");
     expect(estadoRenglon({ estado: "resuelto", cierre_decision: "consulta_externa" })).toBe(
       "consulta_externa",
     );
+    // La anulación (0141) es un cancelado con su propia decisión, distinta de "no aplica".
+    expect(estadoRenglon({ estado: "cancelado", cierre_decision: "anulado" })).toBe("anulado");
+  });
+
+  it("el nacimiento manda sobre el registro (0141)", () => {
+    expect(
+      nacimiento({ creado_en: "2026-11-30T10:00:00Z", nacio_en: "2026-11-26T10:00:00Z" }),
+    ).toBe("2026-11-26T10:00:00Z");
+    expect(nacimiento({ creado_en: "2026-11-30T10:00:00Z" })).toBe("2026-11-30T10:00:00Z");
   });
 
   it("protocolo prequirúrgico", () => {

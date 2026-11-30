@@ -16,6 +16,7 @@ import {
   textoSuplencia,
   type EntregaDeGuardiaCrudo,
   type HoyEnElPisoCrudo,
+  type PendientesAntiguosCrudo,
   contadoresEncabezado,
   diasCamaPerdidos,
   estadoEfectivo,
@@ -198,6 +199,18 @@ export async function leerHoyEnElPiso(cliente: ClienteSupabase): Promise<HoyEnEl
   const { data, error } = await cliente.schema("app").rpc("hoy_en_el_piso");
   if (error) throw errorCenso(error);
   return data as unknown as HoyEnElPisoCrudo;
+}
+
+/**
+ * Pendientes sin resolver de todo el servicio, del más viejo al más nuevo (0142). Solo el jefe:
+ * la base lo exige (42501 para los demás).
+ */
+export async function leerPendientesAntiguos(
+  cliente: ClienteSupabase,
+): Promise<PendientesAntiguosCrudo> {
+  const { data, error } = await cliente.schema("app").rpc("pendientes_antiguos");
+  if (error) throw errorCenso(error);
+  return data as unknown as PendientesAntiguosCrudo;
 }
 
 /**

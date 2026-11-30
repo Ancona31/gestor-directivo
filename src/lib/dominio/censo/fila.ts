@@ -29,6 +29,21 @@ export interface PendienteAbierto {
   datos: Record<string, unknown>;
   creado_en: string;
   anterior_id: string | null;
+  /**
+   * Nacimiento del pendiente (0141): mide la antigüedad. La base lo hereda al reabrir (deshacer,
+   * valoración anulada, volver a pedirlo enseguida), así que nunca vuelve a cero.
+   */
+  nacio_en?: string;
+  /** El pendiente original cuyo nacimiento heredó (rastro); nulo si es propio. */
+  nacio_de?: string | null;
+  /** Nacimiento del primer eslabón de su cadena ("en proceso desde"). */
+  proceso_desde?: string;
+  /** Quien mira puede anularlo (quien lo agregó en sus primeros 10 min, o el jefe). */
+  puede_anular?: boolean;
+  /** Hasta cuándo puede anularlo quien lo agregó; nulo para el jefe (sin plazo). */
+  anulable_hasta?: string | null;
+  /** Nació solo (regla, cadena o flujo del sistema): la ficha no ofrece anularlo. */
+  nace_solo?: boolean;
   /** Grupo de "Hoy en el piso" (app.grupo_pendiente). */
   grupo?: string;
   /** Quién lo creó (ronda 2). */
@@ -280,8 +295,12 @@ export interface HoyEnElPisoCrudo {
       descripcion: string | null;
       nuevo?: boolean;
       del_jefe?: boolean;
-      /** Nacimiento del pendiente (0139); nulo en "sin actualizar hoy" de un paciente en evolución. */
+      /** Registro del pendiente (0139); nulo en "sin actualizar hoy" de un paciente en evolución. */
       creado_en?: string | null;
+      /** Nacimiento (0141): mide la antigüedad; nulo en "sin actualizar hoy". */
+      nacio_en?: string | null;
+      /** Nacimiento del primer eslabón de su cadena. */
+      proceso_desde?: string | null;
     })[];
   }[];
   pendientes_resumen?: {

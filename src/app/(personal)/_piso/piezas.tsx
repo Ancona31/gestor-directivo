@@ -8,7 +8,14 @@ import {
   SimboloSemaforo,
   type NombreIcono,
 } from "@/componentes/ui";
-import type { AccionPrincipal, SiguientePaso, ViaIngreso } from "@/lib/dominio/censo";
+import {
+  duracionCorta,
+  haceCuanto,
+  pasaDelUmbral,
+  type AccionPrincipal,
+  type SiguientePaso,
+  type ViaIngreso,
+} from "@/lib/dominio/censo";
 import { fechaCorta, fechaLarga, hora, ICONO_GRUPO, plural } from "./formato";
 
 // Formato y mosaicos de grupo: viven en ./formato (sin "use client") para que también los usen
@@ -292,4 +299,36 @@ export function CifraToque({
       {cuerpo}
     </button>
   );
+}
+
+// ── Antigüedad de un pendiente abierto ─────────────────────────────────────────
+/**
+ * "hace 3 h" desde el NACIMIENTO del pendiente (0141: deshacer o volver a pedirlo enseguida no lo
+ * reinicia). Si pasa del umbral del jefe (pasaDelUmbral, la regla única), en negritas con el tono
+ * de atención (naranja; el rojo queda para graves y riesgo). Sin animación ni insignias.
+ */
+export function TextoAntiguedad({ nacio, umbral }: { nacio: string; umbral: number }) {
+  const alerta = pasaDelUmbral(nacio, umbral);
+  return (
+    <span
+      data-antiguedad=""
+      data-alerta={alerta ? "" : undefined}
+      className={alerta ? "font-bold text-naranja-texto" : undefined}
+      suppressHydrationWarning
+    >
+      {haceCuanto(nacio)}
+    </span>
+  );
+}
+
+/**
+ * Eslabón de una cadena ("¿ya se tomaron?" tras pedir labs): cada eslabón tiene su nacimiento, y
+ * además se dice desde cuándo está en proceso (el nacimiento del primero). Nulo si es el mismo.
+ */
+export function textoEnProceso(
+  nacio: string,
+  procesoDesde: string | null | undefined,
+): string | null {
+  if (!procesoDesde || Date.parse(nacio) - Date.parse(procesoDesde) < 60_000) return null;
+  return `en proceso desde hace ${duracionCorta(procesoDesde, new Date())}`;
 }
