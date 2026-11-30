@@ -639,6 +639,9 @@ export type Database = {
               "ambito": string,"antes": Json,"campos": (string)[],"despues": Json,"id": number,"ip": unknown,"navegador": string,"ocurrido_en": string,"operacion": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
             }[]
                            },
+"historial_pendientes":
+{ Args: { "p_estancia": string }; Returns: Json
+                           },
 "hoy_en_el_piso":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -783,6 +786,9 @@ export type Database = {
 { Args: { "auth_user": string,"sesion": string }; Returns: {
               "contador": number,"id": string,"llave_publica": string,"transportes": (string)[]
             }[]
+                           },
+"pendiente_historial_json":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: Json
                            },
 "pendiente_nuevo":
 { Args: { "x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean

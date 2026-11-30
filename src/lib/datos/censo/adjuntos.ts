@@ -7,7 +7,12 @@
  */
 import type { Database } from "@/tipos/bd";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import type { Adjunto, FotosDePendiente, ModalidadEstudio } from "@/lib/dominio/censo";
+import type {
+  Adjunto,
+  FotosDePendiente,
+  HistorialPendientes,
+  ModalidadEstudio,
+} from "@/lib/dominio/censo";
 import { errorCenso } from "./errores";
 
 export type FilaAdjunto = Database["public"]["Tables"]["adjuntos"]["Row"];
@@ -49,6 +54,17 @@ export async function leerFotosDePendientes(
   estanciaId: string,
 ): Promise<FotosDePendiente[]> {
   return rpc(cliente, "fotos_de_pendientes", { p_estancia: estanciaId });
+}
+
+/**
+ * Historial de pendientes de la ficha (0136): el protocolo prequirúrgico en cualquier estado y
+ * los demás pendientes ya cerrados, con fecha, quién y sus fotos. Nada se borra: es una lectura.
+ */
+export async function leerHistorialPendientes(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<HistorialPendientes> {
+  return rpc(cliente, "historial_pendientes", { p_estancia: estanciaId });
 }
 
 /** Historial del paciente: sus adjuntos de todos los internamientos en el servicio. */

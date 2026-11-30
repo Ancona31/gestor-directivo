@@ -25,7 +25,9 @@ import {
   ETIQUETA_RESULTADO_VALORACION,
   ETIQUETA_VIA,
   GRUPO_PENDIENTE,
+  esDeProtocolo,
   esPendienteDeDiagnostico,
+  type RenglonHistorial,
   type AlertaLab,
   type EstudioLab,
   type TipoPendiente,
@@ -48,6 +50,12 @@ import {
   useFotosDePendientes,
 } from "./FotosDePendientes";
 import { SeccionAdjuntos } from "./Adjuntos";
+import {
+  DetallePendiente,
+  FilaHecha,
+  OtrosCompletados,
+  useHistorialPendientes,
+} from "./HistorialPendientes";
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { usePiso } from "./contexto";
 import { LabsPersonalizados } from "./LabsPersonalizados";
@@ -163,6 +171,85 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     vistosDe.current = p.estancia_id;
     void marcarVistosAccion(p.estancia_id);
   }, [p.estancia_id, hayNuevos]);
+
+  // Historial (0136): protocolo siempre a la vista y "Otros pendientes completados".
+  const [detalle, setDetalle] = useState<string | null>(null);
+  const [verOtros, setVerOtros] = useState(false);
+  const { historial, recargar: recargarHistorial } = useHistorialPendientes(
+    p.estancia_id,
+    p.pendientes.map((x) => x.id).join(","),
+  );
+  const abiertosProtocolo = pendientes.filter((x) => esDeProtocolo(x.tipo));
+  const abiertosOtros = pendientes.filter((x) => !esDeProtocolo(x.tipo));
+  const otrosCompletados = historial?.otros ?? [];
+  type RenglonProtocolo =
+    | { tipo: "abierto"; p: (typeof pendientes)[number] }
+    | { tipo: "hecho" | "optimista"; r: RenglonHistorial };
+  const protocolo: RenglonProtocolo[] = (() => {
+    const abiertos = new Map(abiertosProtocolo.map((x) => [x.id, x]));
+    const filas: RenglonProtocolo[] = [];
+    for (const r of historial?.protocolo ?? []) {
+      if (r.estado === "abierto") {
+        const a = abiertos.get(r.id);
+        if (a) {
+          filas.push({ tipo: "abierto", p: a });
+          abiertos.delete(r.id);
+        } else if (piso.oculto(r.id)) {
+          // Recién palomeado aquí: se ve hecho de inmediato.
+          filas.push({
+            tipo: "optimista",
+            r: { ...r, estado: "resuelto", cierre_decision: "hecho" },
+          });
+        }
+      } else filas.push({ tipo: "hecho", r });
+    }
+    for (const a of abiertos.values()) filas.push({ tipo: "abierto", p: a });
+    return filas;
+  })();
+  const hechosProtocolo = protocolo.filter((x) => x.tipo !== "abierto").length;
+  const renglonDetalle =
+    detalle === null
+      ? null
+      : ([...(historial?.protocolo ?? []), ...(historial?.otros ?? [])].find(
+          (r) => r.id === detalle,
+        ) ?? null);
+
+  /** Renglón de un pendiente abierto: casilla vacía; un toque lo resuelve (o corrige el dx). */
+  function filaAbierta(x: (typeof pendientes)[number]) {
+    const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
+    const g = ICONO_GRUPO[GRUPO_PENDIENTE[x.tipo]];
+    return (
+      <FilaLista
+        key={x.id}
+        chevron={false}
+        etiqueta={esPendienteDeDiagnostico(x.tipo) ? `Corregir: ${texto}` : `Resolver: ${texto}`}
+        onClick={() =>
+          esPendienteDeDiagnostico(x.tipo)
+            ? setModalDx(true)
+            : piso.resolver(x.id, texto, {
+                estanciaId: p.estancia_id,
+                tipo: x.tipo,
+                paciente: p.paciente.nombre,
+              })
+        }
+        inicio={
+          <span className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="size-6 shrink-0 rounded-[7px] border-2 border-borde-control"
+            />
+            <IconoRecuadro icono={g.icono} color={g.color} className="size-7!" />
+          </span>
+        }
+        titulo={texto}
+        detalle={detallePendiente({
+          nuevo: nuevosAlAbrir.has(x.id),
+          delJefe: Boolean(x.del_jefe),
+          encadenado: x.origen === "cadena",
+        })}
+      />
+    );
+  }
 
   /** Paso "resolver pendientes": uno solo se resuelve en un toque; varios, se va a la lista. */
   function resolverDesdePaso() {
@@ -347,60 +434,47 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             />
           ) : null}
 
-          <div id={idPendientes}>
+          <div id={idPendientes} className="flex flex-col gap-4">
+            {protocolo.length > 0 ? (
+              <Lista
+                titulo="Protocolo prequirúrgico"
+                accion={
+                  abiertosProtocolo.length > 0 ? (
+                    <span className="text-pie text-texto-secundario">
+                      {hechosProtocolo} de {protocolo.length} hechos
+                    </span>
+                  ) : (
+                    <span className="text-pie text-texto-secundario">Completo</span>
+                  )
+                }
+              >
+                {protocolo.map((x) =>
+                  x.tipo === "abierto" ? (
+                    filaAbierta(x.p)
+                  ) : (
+                    <FilaHecha
+                      key={x.r.id}
+                      r={x.r}
+                      optimista={x.tipo === "optimista"}
+                      alAbrir={() => setDetalle(x.r.id)}
+                    />
+                  ),
+                )}
+              </Lista>
+            ) : null}
             <Lista
-              titulo={`Pendientes · ${pendientes.length}`}
+              titulo={`Pendientes · ${abiertosOtros.length}`}
               accion={
-                pendientes.length > 0 ? (
+                abiertosOtros.length > 0 ? (
                   <span className="text-pie text-texto-secundario">Toca para resolver</span>
                 ) : undefined
               }
             >
-              {pendientes.length === 0 ? (
+              {abiertosOtros.length === 0 ? (
                 <FilaLista titulo={<span className="text-texto-secundario">Sin pendientes</span>} />
-              ) : null}
-              {pendientes.length === 0
-                ? null
-                : pendientes.map((x) => {
-                    const texto =
-                      p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
-                    const g = ICONO_GRUPO[GRUPO_PENDIENTE[x.tipo]];
-                    return (
-                      <FilaLista
-                        key={x.id}
-                        chevron={false}
-                        etiqueta={
-                          esPendienteDeDiagnostico(x.tipo)
-                            ? `Corregir: ${texto}`
-                            : `Resolver: ${texto}`
-                        }
-                        onClick={() =>
-                          esPendienteDeDiagnostico(x.tipo)
-                            ? setModalDx(true)
-                            : piso.resolver(x.id, texto, {
-                                estanciaId: p.estancia_id,
-                                tipo: x.tipo,
-                                paciente: p.paciente.nombre,
-                              })
-                        }
-                        inicio={
-                          <span className="flex items-center gap-3">
-                            <span
-                              aria-hidden="true"
-                              className="size-6 shrink-0 rounded-[7px] border-2 border-borde-control"
-                            />
-                            <IconoRecuadro icono={g.icono} color={g.color} className="size-7!" />
-                          </span>
-                        }
-                        titulo={texto}
-                        detalle={detallePendiente({
-                          nuevo: nuevosAlAbrir.has(x.id),
-                          delJefe: Boolean(x.del_jefe),
-                          encadenado: x.origen === "cadena",
-                        })}
-                      />
-                    );
-                  })}
+              ) : (
+                abiertosOtros.map((x) => filaAbierta(x))
+              )}
               <FilaLista
                 icono="mas"
                 colorIcono="gris"
@@ -408,8 +482,34 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                 chevron={false}
                 onClick={() => setModalAgregar(true)}
               />
+              {otrosCompletados.length > 0 ? (
+                <FilaLista
+                  icono="reloj"
+                  colorIcono="gris"
+                  titulo="Otros pendientes completados"
+                  valor={String(otrosCompletados.length)}
+                  onClick={() => setVerOtros(true)}
+                />
+              ) : null}
             </Lista>
           </div>
+          <OtrosCompletados
+            abierto={verOtros}
+            alCerrar={() => setVerOtros(false)}
+            otros={otrosCompletados}
+            alElegir={(r) => setDetalle(r.id)}
+            paciente={p.paciente.nombre}
+          />
+          <DetallePendiente
+            r={renglonDetalle}
+            alCerrar={() => setDetalle(null)}
+            estanciaId={p.estancia_id}
+            paciente={p.paciente.nombre}
+            alCambiar={() => {
+              recargarHistorial();
+              router.refresh();
+            }}
+          />
 
           <p className="px-1 text-subencabezado text-texto-secundario">
             <button

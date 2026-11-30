@@ -8,6 +8,7 @@ import {
   ErrorCenso,
   leerAdjuntos,
   leerFotosDePendientes,
+  leerHistorialPendientes,
   leerLaboratoriosPersonalizados,
   leerSugerenciasLaboratorio,
 } from "@/lib/datos/censo";
@@ -15,6 +16,7 @@ import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import type {
   Adjunto,
   FotosDePendiente,
+  HistorialPendientes,
   LabPersonalizado,
   ModalidadEstudio,
   SugerenciaLaboratorio,
@@ -133,6 +135,13 @@ export async function leerFotosDePendientesAccion(
   estanciaId: string,
 ): Promise<Resultado<FotosDePendiente[]>> {
   return conSesion((c) => leerFotosDePendientes(c, estanciaId));
+}
+
+/** Historial de pendientes de la ficha: protocolo siempre visible y "Otros" ya cerrados. */
+export async function leerHistorialPendientesAccion(
+  estanciaId: string,
+): Promise<Resultado<HistorialPendientes>> {
+  return conSesion((c) => leerHistorialPendientes(c, estanciaId));
 }
 
 export type DatosAdjunto =

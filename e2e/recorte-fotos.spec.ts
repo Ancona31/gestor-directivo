@@ -42,7 +42,7 @@ test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 180_000 });
 
 const CAPTURAS = process.env.CAPTURAS_RECORTE === "1";
-const RAIZ = resolve("docs/capturas/f1-recorte-fotos");
+const RAIZ = resolve(process.env.CAPTURAS_DIR ?? "docs/capturas/f1-recorte-fotos");
 const bd = () => clienteDePruebas();
 const nss = () => String(1_000_000_000 + Math.floor(Math.random() * 8_999_999_999)).slice(0, 10);
 

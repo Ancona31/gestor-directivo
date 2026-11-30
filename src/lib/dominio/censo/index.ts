@@ -8,3 +8,4 @@ export * from "./etiquetas";
 export type * from "./fila";
 export * from "./laboratorios";
 export * from "./diagnostico";
+export * from "./historial";

@@ -1,0 +1,294 @@
+"use client";
+
+/**
+ * Historial de pendientes en la ficha (docs/decisiones/2026-11-30-historial-de-pendientes.md):
+ *  - Protocolo prequirúrgico SIEMPRE a la vista (labs, "¿ya se tomaron?", TSH, ECG, tele, VPO,
+ *    VPA): lo pendiente manda (casilla vacía, un toque resuelve, como siempre); lo hecho se ve
+ *    apagado, con palomita, la fecha y quién.
+ *  - Los demás pendientes salen de la lista al resolverse y se consultan en "Otros pendientes
+ *    completados", agrupados por día (estancias de 30–50+ días: nada infinito en la pantalla
+ *    principal).
+ *  - Tocar un renglón hecho abre su detalle: fecha, quién, comentario, sus fotos y "Agregar foto"
+ *    aunque ya haya pasado el día (el lugar fijo de la foto). "Deshacer" sigue con sus reglas
+ *    (quien lo cerró, 10 min; lo decide la base, 0070).
+ * Nada se borra: la base guarda lo cerrado (0040) y esto solo lo lee (app.historial_pendientes,
+ * 0136). "Hoy en el piso" no cambia.
+ */
+import { useEffect, useState, useTransition } from "react";
+import { Aviso, Boton, FilaLista, Icono, IconoRecuadro, Lista, Modal } from "@/componentes/ui";
+import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
+import {
+  GRUPO_PENDIENTE,
+  agruparPorDia,
+  esPendienteConFoto,
+  estadoRenglon,
+  fotoEsEstudio,
+  textoAdjunto,
+  textoPendiente,
+  type HistorialPendientes as Historial,
+  type RenglonHistorial,
+} from "@/lib/dominio/censo";
+import { deshacerPendienteAccion } from "./acciones";
+import { leerHistorialPendientesAccion } from "./acciones-adjuntos";
+import { usePiso } from "./contexto";
+import { fechaCorta, fechaLarga, ICONO_GRUPO } from "./piezas";
+
+/** Lee el historial; se vuelve a leer cuando cambian los pendientes abiertos o se guarda una foto. */
+export function useHistorialPendientes(estanciaId: string, clave: string) {
+  const piso = usePiso();
+  const [historial, setHistorial] = useState<Historial | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [vuelta, setVuelta] = useState(0);
+  useEffect(() => {
+    let vigente = true;
+    void leerHistorialPendientesAccion(estanciaId).then((r) => {
+      if (!vigente) return;
+      if (r.ok) {
+        setHistorial(r.valor);
+        setError(null);
+      } else setError(r.error);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [estanciaId, clave, piso.versionFotos, vuelta]);
+  return { historial, error, recargar: () => setVuelta((v) => v + 1) };
+}
+
+const vivas = (r: RenglonHistorial) => r.fotos.filter((a) => !a.anulado_en);
+
+/** "Hecho 30 nov · Dr. Pérez · 1 foto". */
+export function detalleHecho(r: RenglonHistorial): string {
+  const e = estadoRenglon(r);
+  const cuando = r.cerrado_en ? fechaCorta(r.cerrado_en) : "";
+  const etiqueta =
+    e === "no_aplica" ? "No aplica" : e === "consulta_externa" ? "En consulta externa" : "Hecho";
+  const n = vivas(r).length;
+  return [
+    `${etiqueta} ${cuando}`.trim(),
+    r.cerrado_por?.nombre ?? null,
+    n ? (n === 1 ? "1 foto" : `${n} fotos`) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Casilla con palomita (hecho) o con raya (no aplica), apagada: lo hecho no compite. */
+export function CasillaHecha({ noAplica = false }: { noAplica?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex size-6 shrink-0 items-center justify-center rounded-[7px] bg-relleno-fuerte text-texto-secundario"
+    >
+      <Icono nombre={noAplica ? "menos" : "cheque"} tamano={14} grosor={2.8} />
+    </span>
+  );
+}
+
+/** Renglón hecho (o no aplica): apagado; tocar abre su detalle. */
+export function FilaHecha({
+  r,
+  alAbrir,
+  optimista = false,
+}: {
+  r: RenglonHistorial;
+  alAbrir: () => void;
+  /** Recién palomeado aquí: el servidor aún no responde. */
+  optimista?: boolean;
+}) {
+  const g = ICONO_GRUPO[GRUPO_PENDIENTE[r.tipo]];
+  const texto = textoPendiente(r);
+  return (
+    <FilaLista
+      etiqueta={`Ver: ${texto}`}
+      onClick={alAbrir}
+      inicio={
+        <span className="flex items-center gap-3" data-renglon-hecho={r.tipo}>
+          <CasillaHecha noAplica={estadoRenglon(r) === "no_aplica"} />
+          <IconoRecuadro icono={g.icono} color={g.color} className="size-7! opacity-45" />
+        </span>
+      }
+      titulo={<span className="text-texto-secundario">{texto}</span>}
+      detalle={optimista ? "Hecho ahora" : detalleHecho(r)}
+    />
+  );
+}
+
+/** Detalle de un pendiente hecho: fecha, quién, comentario, fotos y "Agregar foto". */
+export function DetallePendiente({
+  r,
+  alCerrar,
+  estanciaId,
+  paciente,
+  alCambiar,
+}: {
+  r: RenglonHistorial | null;
+  alCerrar: () => void;
+  estanciaId: string;
+  paciente: string;
+  /** Tras deshacer o anular: volver a leer. */
+  alCambiar: () => void;
+}) {
+  const piso = usePiso();
+  const [visor, setVisor] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ocupado, iniciar] = useTransition();
+  const texto = r ? textoPendiente(r) : "";
+  const fotos = r ? vivas(r) : [];
+  const conFoto = r ? esPendienteConFoto(r.tipo) : false;
+  const e = r ? estadoRenglon(r) : "hecho";
+
+  function deshacer() {
+    if (!r) return;
+    setError(null);
+    iniciar(async () => {
+      const d = await deshacerPendienteAccion(r.id);
+      if (!d.ok) {
+        // La base decide (quien lo cerró, 10 min): el motivo se muestra aquí, sin cerrar.
+        setError(d.error);
+        return;
+      }
+      piso.avisar({ titulo: "Se deshizo", mensaje: texto, icono: "deshacer", tono: "acento" });
+      alCambiar();
+      alCerrar();
+    });
+  }
+
+  return (
+    <>
+      <Modal
+        abierto={r !== null}
+        alCerrar={alCerrar}
+        titulo={texto}
+        descripcion={paciente}
+        tamano="chico"
+        acciones={
+          r ? (
+            <>
+              {conFoto && r.tipo !== "labs_tomados" ? (
+                <Boton
+                  variante={fotos.length ? "gris" : "relleno"}
+                  icono="camara"
+                  onClick={() =>
+                    piso.tomarFoto({
+                      pendienteId: r.id,
+                      estanciaId,
+                      tipo: r.tipo as Parameters<typeof piso.tomarFoto>[0]["tipo"],
+                      paciente,
+                    })
+                  }
+                >
+                  {fotos.length ? "Agregar otra foto" : "Agregar foto"}
+                </Boton>
+              ) : null}
+              {e === "hecho" ? (
+                <Boton variante="plano" onClick={deshacer} cargando={ocupado}>
+                  Deshacer
+                </Boton>
+              ) : null}
+            </>
+          ) : undefined
+        }
+      >
+        {r ? (
+          <div className="flex flex-col gap-3 pb-1">
+            <Lista>
+              <FilaLista
+                titulo={
+                  e === "no_aplica"
+                    ? "No aplica"
+                    : e === "consulta_externa"
+                      ? "Se resuelve en consulta externa"
+                      : "Hecho"
+                }
+                detalle={r.cerrado_en ? fechaLarga(r.cerrado_en) : undefined}
+              />
+              {r.cerrado_por?.nombre ? (
+                <FilaLista titulo="Quién" valor={r.cerrado_por.nombre} />
+              ) : null}
+              {r.cierre_nota ? (
+                <FilaLista
+                  titulo="Comentario"
+                  detalle={<span className="select-text">{r.cierre_nota}</span>}
+                />
+              ) : null}
+            </Lista>
+            {conFoto ? (
+              <Lista titulo={fotos.length ? "Fotos" : undefined}>
+                {fotos.length ? (
+                  fotos.map((a) => (
+                    <FilaLista
+                      key={a.id}
+                      icono={fotoEsEstudio(r.tipo as never) ? "radiografia" : "documento"}
+                      colorIcono="gris"
+                      titulo={textoAdjunto(a)}
+                      detalle={`${fechaCorta(a.subido_en ?? a.creado_en)}${a.creado_por?.nombre ? ` · ${a.creado_por.nombre}` : ""}`}
+                      onClick={() => setVisor(a.id)}
+                      etiqueta={`Ver foto: ${textoAdjunto(a)}`}
+                    />
+                  ))
+                ) : (
+                  <FilaLista
+                    titulo={<span className="text-texto-secundario">Sin foto</span>}
+                    detalle="Se puede agregar aunque ya haya pasado el día."
+                  />
+                )}
+              </Lista>
+            ) : null}
+            {error ? (
+              <Aviso tono="atencion" anunciar="urgente">
+                {error}
+              </Aviso>
+            ) : null}
+          </div>
+        ) : null}
+      </Modal>
+      <VisorAdjuntos
+        adjuntos={fotos}
+        abierto={visor}
+        alCerrar={() => setVisor(null)}
+        alCambiar={setVisor}
+        esJefe={piso.esJefe}
+        alAnular={() => {
+          setVisor(null);
+          alCambiar();
+        }}
+      />
+    </>
+  );
+}
+
+/** "Otros pendientes completados": el historial de los demás, agrupado por día. */
+export function OtrosCompletados({
+  abierto,
+  alCerrar,
+  otros,
+  alElegir,
+  paciente,
+}: {
+  abierto: boolean;
+  alCerrar: () => void;
+  otros: RenglonHistorial[];
+  alElegir: (r: RenglonHistorial) => void;
+  paciente: string;
+}) {
+  const grupos = agruparPorDia(otros);
+  return (
+    <Modal
+      abierto={abierto}
+      alCerrar={alCerrar}
+      titulo="Otros pendientes completados"
+      descripcion={`${paciente} · ${otros.length} en este internamiento`}
+    >
+      <div className="flex flex-col gap-4 pb-2">
+        {grupos.map((g) => (
+          <Lista key={g.dia} titulo={fechaCorta(g.dia)}>
+            {g.renglones.map((r) => (
+              <FilaHecha key={r.id} r={r} alAbrir={() => alElegir(r)} />
+            ))}
+          </Lista>
+        ))}
+      </div>
+    </Modal>
+  );
+}

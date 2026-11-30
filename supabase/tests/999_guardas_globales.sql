@@ -358,6 +358,8 @@ begin
     ('app.adjuntos_ocupacion(uuid)', '{}'),
     ('app.fn_reservar_adjunto(uuid, public.tipo_archivo, text, bigint, public.modalidad_estudio, text, text, date, integer, uuid)', '{authenticated}'),
     ('app.fotos_de_pendientes(uuid)', '{authenticated}'),
+    ('app.historial_pendientes(uuid)', '{authenticated}'),
+    ('app.pendiente_historial_json(public.pendientes)', '{authenticated}'),
     ('app.pendientes_con_foto(public.tipo_archivo)', '{authenticated,service_role}'),
     ('app.fn_editar_adjunto(uuid, public.modalidad_estudio, text, text, date, integer)', '{authenticated}'),
     ('app.fn_registrar_compartido(uuid)', '{authenticated}'),
