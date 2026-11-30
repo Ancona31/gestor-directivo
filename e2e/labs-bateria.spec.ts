@@ -274,14 +274,23 @@ test("completar protocolo: «Hoy» abre la batería con lo que falta marcado", a
   await page.goto(`/censo/${estanciaId}/protocolo`);
   await page.waitForLoadState("load");
   await expect(pregunta(page)).toHaveText(/^Faltan /);
+  // Hoy (1) · Hb ⏎ TP ⏎ (2) · Plaquetas y Siguiente (1) = 4, como antes (Sí, capturarlos +
+  // Siguiente en cada uno de los 3 que faltan).
+  let toques = 0;
   await atajo(actual(page), "Hoy").click();
+  toques++;
   await expect(pregunta(page)).toHaveText("Resultados de laboratorio");
   await expect(actual(page).getByText("Falta para el protocolo")).toHaveCount(3);
-  for (const v of ["11", "12", "190"]) {
+  await expect(actual(page).locator('input[data-bateria-campo="hb"]')).toBeFocused();
+  for (const v of ["11", "12"]) {
     await page.keyboard.type(v);
     await page.keyboard.press("Enter");
+    toques++;
   }
-  await page.keyboard.press("Enter"); // glucosa vacía → termina
+  await page.keyboard.type("190");
+  await opcion(page, "Siguiente").click();
+  toques++;
+  expect(toques, "toques de la captura").toBeLessThanOrEqual(4);
   for (const q of [
     "¿Ya tiene electrocardiograma?",
     "¿Ya tiene radiografía de la lesión?",

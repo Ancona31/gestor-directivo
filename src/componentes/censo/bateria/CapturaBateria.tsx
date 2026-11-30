@@ -200,9 +200,13 @@ export function CapturaBateria({
         >
           {renglones.map((k, i) => {
             const R = RENGLONES_FIJOS[k];
-            // Con la fecha ya elegida, el embudo lleva el foco al primer renglón vacío.
-            const primerVacio =
-              !!b.fecha && renglones.findIndex((x) => !(b.valores[x] ?? "").trim()) === i;
+            // Con la fecha ya elegida, el embudo lleva el foco al primer renglón vacío (de lo
+            // que falta para el protocolo, si se marcó).
+            const vacio = (x: FijoBateria) => !(b.valores[x] ?? "").trim();
+            const candidatos = faltan?.some((x) => renglones.includes(x) && vacio(x))
+              ? renglones.filter((x) => faltan.includes(x))
+              : renglones;
+            const primerVacio = !!b.fecha && candidatos.find(vacio) === renglones[i];
             const texto = b.valores[k] ?? "";
             const v = numeroDeTexto(texto);
             const juicio = v !== null && juzgar ? juzgar(k, v) : null;
