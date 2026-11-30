@@ -321,7 +321,7 @@ end $$;
 select pg_temp.debe_fallar(
   $q$insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
      values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-             '00000000-0000-0000-0000-000000000102', 'permiso', current_date, current_date)$q$,
+             '00000000-0000-0000-0000-000000000102', 'permiso', app.fecha_merida(now()), app.fecha_merida(now()))$q$,
   'el personal no registra ausencias');
 -- Otro servicio: su rol es aparte y no ve ausencias de A
 select pg_temp.como('00000000-0000-0000-0000-0000000000d2');

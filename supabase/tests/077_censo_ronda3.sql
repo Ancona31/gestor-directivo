@@ -273,7 +273,7 @@ begin
                                  pg_temp.k('p1'))) like '22023:%10 MB%', 'tope del documento';
   assert pg_temp.error_de(format($q$select app.fn_reservar_adjunto('%s', 'cartilla', 'image/jpeg', 1000)$q$, pg_temp.k('p1')))
          like '22023:%';
-  assert pg_temp.error_de(format($q$select app.fn_reservar_adjunto('%s', 'estudio', 'image/jpeg', 1000, p_modalidad => 'rx', p_fecha => current_date + 3)$q$,
+  assert pg_temp.error_de(format($q$select app.fn_reservar_adjunto('%s', 'estudio', 'image/jpeg', 1000, p_modalidad => 'rx', p_fecha => app.fecha_merida(now()) + 3)$q$,
                                  pg_temp.k('p1'))) like '22023:%futura%';
   assert pg_temp.error_de(format($q$select app.fn_reservar_adjunto('%s', 'estudio', 'image/jpeg', 1000, p_modalidad => 'rx', p_paginas => 2)$q$,
                                  pg_temp.k('p1'))) like '22023:%';

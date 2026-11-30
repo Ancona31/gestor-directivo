@@ -23,6 +23,9 @@ reiniciar() {
 # varias conexiones), que reciben la base en BD_LOCAL y deben dejarla como la encontraron.
 probar() {
   local fallas=0
+  # Registro propio de esta corrida: varios escritores (o bd-reloj.sh) pueden probar a la vez.
+  REGISTRO="$(mktemp)"
+  trap 'rm -f "$REGISTRO"' RETURN
   shopt -s nullglob
   for archivo in "$RAIZ"/supabase/tests/*.sql "$RAIZ"/supabase/tests/*.sh; do
     if [[ "$archivo" == *.sh ]]; then
@@ -30,10 +33,10 @@ probar() {
     else
       ejecutar=(sql -d "$BD" -f "$archivo")
     fi
-    if "${ejecutar[@]}" >/tmp/bd-prueba.log 2>&1; then
+    if "${ejecutar[@]}" >"$REGISTRO" 2>&1; then
       echo "✓ $(basename "$archivo")"
     else
-      echo "✗ $(basename "$archivo")"; cat /tmp/bd-prueba.log; fallas=1
+      echo "✗ $(basename "$archivo")"; cat "$REGISTRO"; fallas=1
     fi
   done
   return $fallas
