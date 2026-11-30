@@ -19,14 +19,9 @@ function partes(fecha: string): [number, number, number] {
  * fecha AAAA-MM-DD. Quien nació un 29 de febrero cumple, en años no
  * bisiestos, el 1 de marzo.
  */
-export function edadEnAnios(
-  fechaNacimiento: string,
-  referencia: Date | string = new Date(),
-): number {
+export function edadEnAnios(fechaNacimiento: string, referencia: Date | string = new Date()): number {
   const [an, mn, dn] = partes(fechaNacimiento);
-  const [ar, mr, dr] = partes(
-    typeof referencia === "string" ? referencia : fechaMerida(referencia),
-  );
+  const [ar, mr, dr] = partes(typeof referencia === "string" ? referencia : fechaMerida(referencia));
   let edad = ar - an;
   if (mr < mn || (mr === mn && dr < dn)) edad -= 1;
   if (edad < 0) throw new Error("La fecha de nacimiento es posterior a la referencia.");

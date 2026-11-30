@@ -96,13 +96,7 @@ const c = StyleSheet.create({
   bloqueTitulo: { alignItems: "flex-end", width: "27%", flexShrink: 0 },
   titulo: { fontWeight: PESO.semi, fontSize: 8.2, textAlign: "right", color: TINTA.principal },
   subtitulo: { fontSize: 5.3, color: TINTA.secundaria, marginTop: 0.5, textAlign: "right" },
-  leyenda: {
-    fontSize: 5,
-    marginLeft: 4,
-    paddingVertical: 1,
-    paddingHorizontal: 3.5,
-    borderRadius: 2,
-  },
+  leyenda: { fontSize: 5, marginLeft: 4, paddingVertical: 1, paddingHorizontal: 3.5, borderRadius: 2 },
   raya: { height: 0.9, marginTop: 2.5 },
   pie: { fontSize: 5, paddingTop: 1.5 },
 });
@@ -177,15 +171,9 @@ export function DocumentoPDF({
               <View style={c.bloqueTitulo}>
                 <View style={e.filaTitulo}>
                   <Text style={c.titulo}>{titulo}</Text>
-                  {leyenda ? (
-                    <Text style={[e.leyenda, c.leyenda, leyendaMono]}>{leyenda}</Text>
-                  ) : null}
+                  {leyenda ? <Text style={[e.leyenda, c.leyenda, leyendaMono]}>{leyenda}</Text> : null}
                 </View>
-                {subtitulo ? (
-                  <Text style={[c.subtitulo, monocromo ? { color: "#000000" } : {}]}>
-                    {subtitulo}
-                  </Text>
-                ) : null}
+                {subtitulo ? <Text style={[c.subtitulo, monocromo ? { color: "#000000" } : {}]}>{subtitulo}</Text> : null}
               </View>
             </View>
             <View style={[c.raya, { backgroundColor: color }]} />
@@ -193,66 +181,42 @@ export function DocumentoPDF({
         ) : null}
 
         {compacta ? null : (
-          <View fixed style={e.encabezado}>
-            <View style={e.fila}>
-              {membrete.logo ? (
-                // eslint-disable-next-line jsx-a11y/alt-text -- Image de react-pdf no admite alt
-                <Image src={membrete.logo} style={e.logo} />
-              ) : null}
-              <View style={e.bloqueTexto}>
-                <Text style={[e.unidad, { color }]}>{membrete.unidad}</Text>
-                <Text style={e.servicio}>{membrete.servicio}</Text>
-                {membrete.responsable ? (
-                  <Text style={[e.responsable, monocromo ? { color: "#000000" } : {}]}>
-                    {membrete.responsable}
-                  </Text>
-                ) : null}
-              </View>
-              <View style={e.bloqueTitulo}>
-                <View style={e.filaTitulo}>
-                  <Text style={e.titulo}>{titulo}</Text>
-                  {leyenda ? <Text style={[e.leyenda, leyendaMono]}>{leyenda}</Text> : null}
-                </View>
-                {subtitulo ? (
-                  <Text style={[e.subtitulo, monocromo ? { color: "#000000" } : {}]}>
-                    {subtitulo}
-                  </Text>
-                ) : null}
-              </View>
+        <View fixed style={e.encabezado}>
+          <View style={e.fila}>
+            {membrete.logo ? (
+              // eslint-disable-next-line jsx-a11y/alt-text -- Image de react-pdf no admite alt
+              <Image src={membrete.logo} style={e.logo} />
+            ) : null}
+            <View style={e.bloqueTexto}>
+              <Text style={[e.unidad, { color }]}>{membrete.unidad}</Text>
+              <Text style={e.servicio}>{membrete.servicio}</Text>
+              {membrete.responsable ? <Text style={[e.responsable, monocromo ? { color: "#000000" } : {}]}>{membrete.responsable}</Text> : null}
             </View>
-            <View style={e.raya}>
-              <View style={{ flexGrow: 3, backgroundColor: color }} />
-              <View
-                style={{
-                  flexGrow: 1,
-                  backgroundColor: monocromo ? "#000000" : aclarar(color, 0.65),
-                }}
-              />
+            <View style={e.bloqueTitulo}>
+              <View style={e.filaTitulo}>
+                <Text style={e.titulo}>{titulo}</Text>
+                {leyenda ? <Text style={[e.leyenda, leyendaMono]}>{leyenda}</Text> : null}
+              </View>
+              {subtitulo ? <Text style={[e.subtitulo, monocromo ? { color: "#000000" } : {}]}>{subtitulo}</Text> : null}
             </View>
           </View>
+          <View style={e.raya}>
+            <View style={{ flexGrow: 3, backgroundColor: color }} />
+            <View style={{ flexGrow: 1, backgroundColor: monocromo ? "#000000" : aclarar(color, 0.65) }} />
+          </View>
+        </View>
         )}
 
         {children}
 
         <View
           fixed
-          style={[
-            e.pie,
-            compacta ? c.pie : {},
-            pieMono,
-            { left: margen, right: margen, bottom: compacta ? margen - 8 : margen - 14 },
-          ]}
+          style={[e.pie, compacta ? c.pie : {}, pieMono, { left: margen, right: margen, bottom: compacta ? margen - 8 : margen - 14 }]}
         >
           <Text>{sinEncabezado ? `${titulo} · ${generado}` : generado}</Text>
           {pieCentro ? (
             <View style={{ flexDirection: "row", alignItems: "center" }}>
-              {leyenda ? (
-                <Text
-                  style={[e.pieCentro, monocromo ? { color: "#000000" } : {}, { marginRight: 8 }]}
-                >
-                  {leyenda}
-                </Text>
-              ) : null}
+              {leyenda ? <Text style={[e.pieCentro, monocromo ? { color: "#000000" } : {}, { marginRight: 8 }]}>{leyenda}</Text> : null}
               {pieCentro}
             </View>
           ) : leyenda ? (

@@ -133,11 +133,7 @@ async function Inicio() {
               ocupacion?.camas_censables ? (
                 <span
                   data-aviso={(ocupacion.porcentaje ?? 0) > 100 ? "sobreocupacion" : undefined}
-                  className={
-                    (ocupacion.porcentaje ?? 0) > 100
-                      ? "font-semibold text-naranja-texto"
-                      : undefined
-                  }
+                  className={(ocupacion.porcentaje ?? 0) > 100 ? "font-semibold text-naranja-texto" : undefined}
                 >
                   {`${ocupacion.estancias_activas} de ${ocupacion.camas_censables} · ${ocupacion.porcentaje} %`}
                 </span>
