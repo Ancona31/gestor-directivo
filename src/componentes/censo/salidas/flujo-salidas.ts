@@ -11,7 +11,7 @@ import type { ColorSistema, NombreIcono } from "@/componentes/ui";
 import {
   ETIQUETA_DECISION,
   ETIQUETA_EGRESO,
-  sufijoLado,
+  formatoDiagnostico,
   ETIQUETA_MEDIO_EGRESO,
   ETIQUETA_VALOR_ACTUALIZACION,
   ETIQUETA_VIA,
@@ -1012,9 +1012,7 @@ function hora(iso: string): string {
 }
 
 function diagnosticoDe(f: FilaCenso): string {
-  const base = f.diagnostico.descripcion ?? f.diagnostico.texto ?? "diagnóstico sin capturar";
-  const lado = sufijoLado(f.diagnostico.lado);
-  return `${base}${lado}`;
+  return formatoDiagnostico(f.diagnostico, "diagnóstico sin capturar");
 }
 
 const PROTOCOLO: TipoPendiente[] = [

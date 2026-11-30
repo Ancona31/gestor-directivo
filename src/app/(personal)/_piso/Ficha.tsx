@@ -20,11 +20,12 @@ import {
 import type { CambioRegistro, PacienteDelCenso } from "@/lib/datos/censo";
 import {
   ETIQUETA_ESTADO,
-  sufijoLado,
+  formatoDiagnostico,
   ETIQUETA_PENDIENTE,
   ETIQUETA_RESULTADO_VALORACION,
   ETIQUETA_VIA,
   GRUPO_PENDIENTE,
+  esPendienteDeDiagnostico,
   type AlertaLab,
   type EstudioLab,
   type TipoPendiente,
@@ -42,6 +43,7 @@ import {
 import { TiraEstudios } from "@/componentes/censo/TiraEstudios";
 import { AnularIngreso } from "@/componentes/censo/ingreso/AnularIngreso";
 import { SeccionAdjuntos } from "./Adjuntos";
+import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { usePiso } from "./contexto";
 import { LabsPersonalizados } from "./LabsPersonalizados";
 import {
@@ -74,10 +76,9 @@ export function textoCopia(p: PacienteDelCenso): string {
   ].join("\t");
 }
 
+/** "S52.0 - Fractura de olécranon derecho": el formato único del dominio (formatoDiagnostico). */
 export function textoDiagnostico(p: PacienteDelCenso): string {
-  const base = p.diagnostico.descripcion ?? p.diagnostico.texto ?? "Sin diagnóstico";
-  const lado = sufijoLado(p.diagnostico.lado);
-  return `${base}${lado}`;
+  return formatoDiagnostico(p.diagnostico);
 }
 
 /** Línea gris de identidad: "58 años · Hombre · 12 días · En evolución". */
@@ -130,6 +131,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   const [modalAgregar, setModalAgregar] = useState(false);
   const [modalReasignar, setModalReasignar] = useState(false);
   const [modalRetirar, setModalRetirar] = useState(false);
+  const [modalDx, setModalDx] = useState(false);
   // Lo que era nuevo al abrir la ficha se sigue marcando mientras esté abierta, aunque el
   // servidor ya lo haya dado por visto.
   const [nuevosAlAbrir, setNuevosAlAbrir] = useState<ReadonlySet<string>>(
@@ -161,6 +163,11 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   function resolverDesdePaso() {
     if (pendientes.length === 1) {
       const x = pendientes[0];
+      // El código CIE-10 y el complemento se resuelven corrigiendo el diagnóstico.
+      if (esPendienteDeDiagnostico(x.tipo)) {
+        setModalDx(true);
+        return;
+      }
       piso.resolver(x.id, p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo]);
       return;
     }
@@ -352,8 +359,16 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                       <FilaLista
                         key={x.id}
                         chevron={false}
-                        etiqueta={`Resolver: ${texto}`}
-                        onClick={() => piso.resolver(x.id, texto)}
+                        etiqueta={
+                          esPendienteDeDiagnostico(x.tipo)
+                            ? `Corregir: ${texto}`
+                            : `Resolver: ${texto}`
+                        }
+                        onClick={() =>
+                          esPendienteDeDiagnostico(x.tipo)
+                            ? setModalDx(true)
+                            : piso.resolver(x.id, texto)
+                        }
                         inicio={
                           <span className="flex items-center gap-3">
                             <span
@@ -383,8 +398,15 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
           </div>
 
           <p className="px-1 text-subencabezado text-texto-secundario">
-            {textoDiagnostico(p)}
-            {p.diagnostico.cie10 ? ` · ${p.diagnostico.cie10}` : ""}
+            <button
+              type="button"
+              aria-label={`Corregir diagnóstico: ${textoDiagnostico(p)}`}
+              onClick={() => setModalDx(true)}
+              className="inline text-left select-text hover:text-texto"
+              data-diagnostico=""
+            >
+              {textoDiagnostico(p)}
+            </button>
             {p.medico_tratante?.nombre ? ` · ${p.medico_tratante.nombre}` : ""}
           </p>
 
@@ -425,6 +447,13 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             {mas ? (
               <>
                 <Lista titulo="Acciones">
+                  <FilaLista
+                    icono="lapiz"
+                    colorIcono="gris"
+                    titulo="Corregir diagnóstico"
+                    detalle={textoDiagnostico(p)}
+                    onClick={() => setModalDx(true)}
+                  />
                   <FilaAccion
                     href={`/censo/${p.estancia_id}/estado`}
                     icono="ajustes"
@@ -618,6 +647,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
           agregar(t);
         }}
       />
+      <CorregirDiagnostico abierto={modalDx} alCerrar={() => setModalDx(false)} p={p} />
       {piso.esJefe ? (
         <>
           <Reasignar abierto={modalReasignar} alCerrar={() => setModalReasignar(false)} p={p} />

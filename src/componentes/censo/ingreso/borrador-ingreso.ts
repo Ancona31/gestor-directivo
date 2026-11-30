@@ -26,6 +26,28 @@ export interface ContenidoBorrador {
   confirmado?: string;
 }
 
+/**
+ * Borradores de antes del complemento diagnóstico (30-nov): el texto libre del diagnóstico y su
+ * "detalle" opcional pasan al complemento, y un diagnóstico sin código deja el código para después.
+ */
+export function datosDeBorrador(d: DatosEmbudoIngreso): DatosEmbudoIngreso {
+  const viejo = d as DatosEmbudoIngreso & {
+    dxDetalle?: string;
+    dx: (Omit<NonNullable<DatosEmbudoIngreso["dx"]>, "cie10"> & { cie10: string | null }) | null;
+  };
+  if (typeof viejo.complemento === "string" && (!viejo.dx || viejo.dx.cie10)) return d;
+  const libre = viejo.dx && !viejo.dx.cie10 ? viejo.dx.texto : "";
+  const { dxDetalle, ...resto } = viejo;
+  return {
+    ...resto,
+    dx: viejo.dx?.cie10 ? { ...viejo.dx, cie10: viejo.dx.cie10 } : null,
+    complemento:
+      typeof viejo.complemento === "string"
+        ? viejo.complemento
+        : [libre, dxDetalle?.trim()].filter(Boolean).join(" · "),
+  };
+}
+
 export const espacioIngreso = (personalId: string | null) =>
   `ingreso:${personalId ?? "sin-nombre"}`;
 

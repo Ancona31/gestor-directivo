@@ -23,6 +23,7 @@ import {
   ETIQUETA_GRUPO,
   ETIQUETA_TAREA_PREPARACION,
   ETIQUETA_VIA,
+  esPendienteDeDiagnostico,
   textoPendiente,
   type GrupoPendiente,
   type HoyEnElPisoCrudo,
@@ -380,7 +381,11 @@ function Contenido({
             cama: x.cama,
             detalle:
               grupo === "sin_actualizar_hoy" ? `${texto} · falta la actualización de hoy` : texto,
-            pendiente: SIN_TOQUE.includes(grupo) ? undefined : { id: x.pendiente_id, texto },
+            // Código CIE-10 y complemento no se palomean: se corrigen en la ficha (toca la fila).
+            pendiente:
+              SIN_TOQUE.includes(grupo) || esPendienteDeDiagnostico(x.tipo)
+                ? undefined
+                : { id: x.pendiente_id, texto },
             enlace:
               grupo === "sin_actualizar_hoy"
                 ? { etiqueta: "Actualizar", href: `/censo/${x.estancia_id}/actualizar` }

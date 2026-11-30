@@ -16,9 +16,11 @@ import {
  * Embudos de INGRESO y COMPLETAR PROTOCOLO contra el Supabase local (datos ficticios), con la
  * fricción medida: cada prueba cuenta los toques y los campos escritos del camino más corto y
  * falla si pasan del tope acordado (docs/maquetas/embudos-ingreso.REPORTE.md):
- *   urgencias 8 toques / 0 escritos con foto · posquirúrgico 9 · con suplencia 11 (la cirugía
+ *   urgencias 8 toques / 1 escrito con foto · posquirúrgico 9 · con suplencia 11 (la cirugía
  *   mayor Sí/No la marca el médico: entrevista 3) ·
- *   de otro servicio 8 con "Ir al resumen" · completar protocolo 7.
+ *   de otro servicio 8 / 1 escrito con "Ir al resumen" · completar protocolo 7.
+ * El escrito es el complemento diagnóstico (obligatorio desde el 30-nov); si dice el lado
+ * ("…derecho"), el paso del lado no se pregunta, así que los toques no suben.
  * El primer toque es el + del censo, que abre /censo/ingresar (aquí: la navegación).
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -64,7 +66,7 @@ const opcion = (page: Page, nombre: string | RegExp) =>
     .getByRole("button", { name: nombre })
     .first();
 
-test("urgencias con foto: 8 toques y 0 escritos (lado obligatorio, Ir al resumen)", async ({
+test("urgencias con foto: 8 toques y 1 escrito (complemento con el lado, Ir al resumen)", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
@@ -84,29 +86,41 @@ test("urgencias con foto: 8 toques y 0 escritos (lado obligatorio, Ir al resumen
   await expect(page.getByLabel("Agregado")).toHaveValue("1M1990OR");
   await m.toca(opcion(page, "Sí, están correctos"));
   await expect(pregunta(page)).toHaveText("¿Cuál es el diagnóstico?");
-  // "Ir al resumen" no aparece sin el lado.
   await m.toca(opcion(page, /Fractura del cuello del fémur/));
-  await expect(pregunta(page)).toHaveText("¿De qué lado?");
+  // Complemento diagnóstico: obligatorio, sin "Ir al resumen".
+  await expect(pregunta(page)).toHaveText("Complemento diagnóstico");
   await expect(embudo(page).getByRole("button", { name: /Ir al resumen/ })).toHaveCount(0);
-  // Lateralidad: Derecho, Izquierdo, Bilateral, No aplica (entrevista 3).
-  for (const lado of ["Derecho", "Izquierdo", "Bilateral", "No aplica"])
-    await expect(opcion(page, lado)).toBeVisible();
-  await m.toca(opcion(page, /Derecho/));
+  await expect(opcion(page, "Continuar")).toBeDisabled();
+  await m.escribe(
+    embudo(page).getByLabel("Complemento diagnóstico"),
+    "Fractura subcapital de cadera derecha",
+    "complemento",
+  );
+  await expect(
+    embudo(page).getByText("S72.0 - Fractura subcapital de cadera derecha"),
+  ).toBeVisible();
+  // Dice "derecha": el lado no se pregunta.
+  await m.toca(opcion(page, "Continuar"));
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   await m.toca(embudo(page).getByRole("button", { name: /Ir al resumen/ }));
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
   await expect(embudo(page).getByText("Entrará como: Recién ingresado")).toBeVisible();
   await expect(embudo(page).getByText("Sugerido; no se confirmó")).toBeVisible();
+  await expect(embudo(page).locator("#s-dx")).toContainText(
+    "S72.0 - Fractura subcapital de cadera derecha",
+  );
   await m.toca(opcion(page, "Ingresar al censo"));
   await irAlCensoTrasIngresar(page);
 
   expect(m.toques, "toques del camino más corto").toBeLessThanOrEqual(8);
-  expect(m.escritos.size, "campos escritos").toBe(0);
+  expect(m.escritos.size, "campos escritos").toBe(1);
 
   const p = await estanciaDe("9900000012", s.unidadId);
   const e = p?.estancias?.[0];
   expect(e?.via_ingreso).toBe("urgencias");
   expect(e?.lado).toBe("derecho");
+  expect(e?.diagnostico_cie10).toBe("S72.0");
+  expect(e?.diagnostico_texto).toBe("Fractura subcapital de cadera derecha");
   expect(e?.requiere_protocolo).toBe(true);
   expect(e?.medico_tratante_id).toBe(s.medicos[0].id);
   const tipos = (await pendientesDe(e!.id)).map((x) => x.tipo).sort();
@@ -197,7 +211,7 @@ test("posquirúrgico con suplencia: 11 toques; el titular queda de tratante", as
   expect(e?.suplente_de_id).toBe(s.medicos[1].id);
 });
 
-test("de otro servicio con Ir al resumen: 8 toques y 0 escritos con foto", async ({ page }) => {
+test("de otro servicio con Ir al resumen: 8 toques y 1 escrito con foto", async ({ page }) => {
   const s = await sembrarCensoIngreso();
   await entrarComoResidente(page, s);
   const m = new Medidor(page);
@@ -207,7 +221,12 @@ test("de otro servicio con Ir al resumen: 8 toques y 0 escritos con foto", async
   await expect(pregunta(page)).toHaveText("Revisa lo que se leyó", { timeout: 30_000 });
   await m.toca(opcion(page, "Sí, están correctos"));
   await m.toca(opcion(page, /Fractura de la epífisis inferior del radio/));
-  await m.toca(opcion(page, /Izquierdo/));
+  await m.escribe(
+    embudo(page).getByLabel("Complemento diagnóstico"),
+    "Fractura de radio distal izquierdo",
+    "complemento",
+  );
+  await m.toca(opcion(page, "Continuar"));
   // "¿En qué servicio está internado?" solo en esta vía.
   await expect(pregunta(page)).toHaveText("¿En qué servicio está internado?");
   await m.toca(embudo(page).getByRole("button", { name: /Ir al resumen/ }));
@@ -215,9 +234,10 @@ test("de otro servicio con Ir al resumen: 8 toques y 0 escritos con foto", async
   await m.toca(opcion(page, "Ingresar al censo"));
   await irAlCensoTrasIngresar(page);
   expect(m.toques).toBeLessThanOrEqual(8);
-  expect(m.escritos.size).toBe(0);
+  expect(m.escritos.size).toBe(1);
   const e = (await estanciaDe("9900000029", s.unidadId))?.estancias?.[0];
   expect(e?.via_ingreso).toBe("otro_servicio");
+  expect(e?.lado).toBe("izquierdo");
   expect(e?.requiere_protocolo).toBe(true);
   expect(e?.cama).toBeNull();
   const pend = await pendientesDe(e!.id);
@@ -243,6 +263,17 @@ test("consulta externa sin protocolo: entra En evolución · manejo médico, sin
   await m.toca(opcion(page, "Continuar"));
   await m.escribe(embudo(page).getByLabel("Buscar diagnóstico"), "gonartrosis", "dx");
   await m.toca(opcion(page, /Gonartrosis primaria, bilateral/));
+  // El complemento no dice el lado: se pregunta (Derecho, Izquierdo, Bilateral, No aplica).
+  await m.escribe(
+    embudo(page).getByLabel("Complemento diagnóstico"),
+    "Gonartrosis grado IV",
+    "complemento",
+  );
+  await m.toca(opcion(page, "Continuar"));
+  await expect(pregunta(page)).toHaveText("¿De qué lado?");
+  await expect(embudo(page).getByRole("button", { name: /Ir al resumen/ })).toHaveCount(0);
+  for (const lado of ["Derecho", "Izquierdo", "Bilateral", "No aplica"])
+    await expect(opcion(page, lado)).toBeVisible();
   await m.toca(opcion(page, /Bilateral/));
   await m.toca(opcion(page, /Toma de estudios/));
   await m.toca(opcion(page, /En espera de cama/));
@@ -266,7 +297,9 @@ test("consulta externa sin protocolo: entra En evolución · manejo médico, sin
   const tipos = (await pendientesDe(e!.id)).map((x) => x.tipo);
   expect(tipos).not.toContain("labs_prequirurgicos");
   expect(tipos).not.toContain("ecg");
-  expect(m.escritos.size).toBe(4);
+  expect(m.escritos.size).toBe(5);
+  expect(e?.diagnostico_texto).toBe("Gonartrosis grado IV");
+  expect(e?.lado).toBe("bilateral");
 });
 
 test("completar protocolo de un recién ingresado: 7 toques", async ({ page }) => {

@@ -25,6 +25,7 @@ import {
   type TipoPendiente,
   type ViaIngreso,
 } from "@/lib/dominio/censo";
+import { complementoValido } from "@/lib/dominio/censo/diagnostico";
 import { edadAproximada, validarAgregado } from "@/lib/dominio/agregado";
 import { validarNss } from "@/lib/dominio/nss";
 
@@ -285,8 +286,10 @@ export interface Persona {
   id: string;
   nombre: string;
 }
+/** Código CIE-10 elegido en el buscador (la descripción oficial solo se ve ahí). */
 export interface Diagnostico {
-  cie10: string | null;
+  cie10: string;
+  /** Descripción oficial del catálogo: ayuda del buscador, no se muestra en el censo. */
   texto: string;
   admiteLado: boolean;
   /** Cirugía mayor por CIE-10 (Hb de control). */
@@ -318,9 +321,11 @@ export interface DatosEmbudoIngreso {
   nombre: string;
   nss: string;
   agregado: string;
+  /** Código CIE-10; null sin elegir o dejado para "Después" (queda como pendiente). */
   dx: Diagnostico | null;
   lado: LadoDiagnostico | null;
-  dxDetalle: string;
+  /** Complemento diagnóstico: el diagnóstico como lo maneja el servicio (obligatorio). */
+  complemento: string;
   /** null sin contestar · "espera" · la cama. */
   cama: string | null;
   servicio: string | null;
@@ -427,7 +432,7 @@ export function datosEnBlanco(
     agregado: "",
     dx: null,
     lado: null,
-    dxDetalle: "",
+    complemento: "",
     cama: null,
     servicio: null,
     camaOtro: null,
@@ -463,9 +468,14 @@ export const agregadoOk = (s: string) => validarAgregado(s).valido;
 export const identidadOk = (d: DatosEmbudoIngreso) =>
   nombreOk(d.nombre) && nssOk(d.nss) && agregadoOk(d.agregado);
 export const ladoOk = (d: DatosEmbudoIngreso) => !d.dx?.admiteLado || d.lado !== null;
-/** Los cuatro obligatorios, el lado si el CIE lo admite y, si se marcó grave, su motivo. */
+export const complementoOk = (d: Pick<DatosEmbudoIngreso, "complemento">) =>
+  complementoValido(d.complemento);
+/**
+ * Los cuatro obligatorios (nombre, NSS, agregado y el complemento diagnóstico; el código CIE-10
+ * puede quedar para después), el lado si el CIE lo admite y, si se marcó grave, su motivo.
+ */
 export const obligatoriosOk = (d: DatosEmbudoIngreso) =>
-  identidadOk(d) && d.dx !== null && ladoOk(d) && (!d.grave || d.graveMotivo.trim() !== "");
+  identidadOk(d) && complementoOk(d) && ladoOk(d) && (!d.grave || d.graveMotivo.trim() !== "");
 
 export const tiroides = (d: DatosEmbudoIngreso) => !!d.cronicas?.includes("tiroides");
 export const diabetes = (d: DatosEmbudoIngreso) => !!d.cronicas?.includes("diabetes");
@@ -516,6 +526,7 @@ export const PASOS_IDENTIDAD = ["foto", "revisar", "nombre", "nss", "agregado"] 
 export const SIN_IR_AL_RESUMEN = new Set<string>([
   ...PASOS_IDENTIDAD,
   "dx",
+  "complemento",
   "lado",
   "qx",
   "cirujano",
@@ -532,7 +543,7 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
   s.push("foto");
   if (d.ocr) s.push("revisar");
   else s.push("nombre", "nss", "agregado");
-  s.push("dx");
+  s.push("dx", "complemento");
   if (d.dx?.admiteLado) s.push("lado");
   if (d.via === "otro_servicio") s.push("servicio", "camaOtro", "motivoOtro");
   if (d.via === "consulta_externa") s.push("proposito");
@@ -588,6 +599,7 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
     "nss",
     "agregado",
     "dx",
+    "complemento",
     "lado",
     "mayor",
     "hbpq",
@@ -641,6 +653,7 @@ export function pendientesPrevistos(
 ): PendientePrevisto[] {
   const p: PendientePrevisto[] = [];
   const P = (texto: string, icono: PendientePrevisto["icono"]) => p.push({ texto, icono });
+  if (!d.dx) P(ETIQUETA_PENDIENTE.codigo_cie10, "documento");
   if (d.cronicas === null) P(ETIQUETA_PENDIENTE.preguntar_cronicas, "documento");
   if (d.alergias === null) P(ETIQUETA_PENDIENTE.preguntar_alergias, "escudo");
   else if (d.alergias.includes("Otra")) P("Especificar la alergia «otra»", "escudo");
@@ -804,6 +817,8 @@ export type AccionDespues =
       resultado: ResultadoValoracion;
       nota: string | null;
     }
+  /** El código CIE-10 quedó para después: la base abre su pendiente (app.fn_pendientes_diagnostico). */
+  | { tipo: "pendientes_diagnostico" }
   /** Cambio del tratante hecho por el jefe en urgencias o de otro servicio (la base lo asigna sola). */
   | { tipo: "reasignar"; medicoId: string }
   | { tipo: "labs_tomados" };
@@ -878,11 +893,8 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     nss: nss.valido ? nss.nss : d.nss,
     agregado: agr.valido ? agr.agregado : d.agregado,
     diagnosticoCie10: d.dx?.cie10 ?? undefined,
-    diagnosticoTexto: d.dx
-      ? d.dx.cie10
-        ? d.dxDetalle.trim() || undefined
-        : [d.dx.texto, d.dxDetalle.trim()].filter(Boolean).join(" · ")
-      : undefined,
+    // El complemento va en diagnostico_texto (la descripción del CIE-10 no se guarda aparte).
+    diagnosticoTexto: d.complemento.trim().replace(/\s+/g, " ") || undefined,
     lado: d.lado ? LADOS[d.lado] : undefined,
     cama: otroServicio ? undefined : d.cama && d.cama !== "espera" ? d.cama : undefined,
     viaDetalle: detalle,
@@ -913,6 +925,7 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   // `undefined` y la base aplica app.protocolo_sugerido.
 
   const despues: AccionDespues[] = [];
+  if (!d.dx) despues.push({ tipo: "pendientes_diagnostico" });
   if ((d.via === "urgencias" || d.via === "otro_servicio") && d.medico?.fuente === "manual")
     despues.push({ tipo: "reasignar", medicoId: d.medico.id });
   if (posqx) {

@@ -47,6 +47,7 @@ for (const [ancho, alto, tema] of [
     const cadera = await pacienteEn(s, {
       nombre: "Paciente Prueba Cadera",
       cie10: "S72.0",
+      complemento: "Fractura de cuello femoral izquierdo",
       cama: "302-A",
       estado: "listo_para_alta",
       pendientes: ["rx_control"],

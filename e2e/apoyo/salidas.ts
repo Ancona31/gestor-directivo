@@ -21,6 +21,8 @@ function sinError<T>(r: { data: T | null; error: { message: string } | null }, q
 export interface OpcionesPaciente {
   nombre: string;
   cie10?: string;
+  /** Complemento diagnóstico; por omisión, uno de radio distal (con el código por omisión). */
+  complemento?: string;
   cama?: string;
   /** Estado manual después de ingresar (con su motivo si es "en evolución" o "alta demorada"). */
   estado?: "listo_para_alta" | "en_evolucion" | "alta_demorada";
@@ -44,6 +46,7 @@ export async function pacienteEn(s: ServicioCenso, o: OpcionesPaciente) {
       p_nss: nss,
       p_agregado: "1M1970OR",
       p_diagnostico_cie10: o.cie10 ?? "S52.5",
+      p_diagnostico_texto: o.complemento ?? (o.cie10 ? null : "Fractura de radio distal izquierdo"),
       p_lado: "izquierdo",
       p_cama: o.cama ?? null,
       p_comorbilidades: [],

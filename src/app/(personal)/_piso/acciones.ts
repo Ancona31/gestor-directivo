@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import {
+  corregirDiagnostico,
   crearPendiente,
   crearPendienteLibre,
   deshacerPendiente,
@@ -18,7 +19,12 @@ import {
   type CambioRegistro,
 } from "@/lib/datos/censo";
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
-import type { TareaPreparacion, TipoPendiente } from "@/lib/dominio/censo";
+import {
+  complementoValido,
+  type LadoDiagnostico,
+  type TareaPreparacion,
+  type TipoPendiente,
+} from "@/lib/dominio/censo";
 
 /**
  * Operaciones de un toque de las pantallas del piso. Corren con la sesión de quien toca
@@ -98,6 +104,31 @@ export async function marcarGraveAccion(
   return conCaptura(async (c) => {
     await marcarGrave(c, estanciaId, grave, limpio);
     return undefined;
+  });
+}
+
+/**
+ * Corregir el diagnóstico desde la ficha: código CIE-10 y complemento (obligatorio). Mismos
+ * permisos de captura que el resto de la ficha; la base lo deja en la auditoría y cierra los
+ * pendientes de diagnóstico.
+ */
+export async function corregirDiagnosticoAccion(
+  estanciaId: string,
+  d: { cie10: string | null; complemento: string; lado: LadoDiagnostico | null; version?: number },
+): Promise<Resultado<{ cambio: boolean }>> {
+  const complemento = String(d?.complemento ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
+  if (!complementoValido(complemento))
+    return { ok: false, error: "Escribe el complemento diagnóstico." };
+  return conCaptura(async (c) => {
+    const r = await corregirDiagnostico(c, estanciaId, {
+      cie10: d.cie10 ? String(d.cie10) : null,
+      complemento,
+      lado: d.lado ?? null,
+      version: typeof d.version === "number" ? d.version : undefined,
+    });
+    return { cambio: r.cambio };
   });
 }
 

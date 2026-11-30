@@ -216,9 +216,10 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
   {
     clave: "diagnostico",
     titulo: "Diagnóstico",
-    ancho: 230,
+    // "CÓDIGO - Complemento" (formatoDiagnostico): un poco más ancho por el código delante.
+    ancho: 280,
     valor: (p) => textoDiagnostico(p),
-    celda: (p) => <span className="block max-w-[14rem] truncate">{textoDiagnostico(p)}</span>,
+    celda: (p) => <span className="block max-w-[17rem] truncate">{textoDiagnostico(p)}</span>,
   },
   {
     clave: "medico",

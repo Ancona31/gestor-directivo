@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import { CodigoBarras } from "../CodigoBarras";
 import { CodigoQR } from "../CodigoQR";
 import { coloresDeMembrete, DocumentoPDF } from "../DocumentoPDF";
+import { formatoDiagnostico } from "@/lib/dominio/censo/diagnostico";
 import { fechaLarga } from "../formato";
 import { paletaImpresion, TINTA, type TintaImpresion } from "../paleta";
 import { TablaPDF } from "../TablaPDF";
@@ -20,9 +21,22 @@ const SECUNDARIA = "#3A3A3F";
 const TURNOS = { matutino: "Matutino", vespertino: "Vespertino", nocturno: "Nocturno" } as const;
 
 const e = StyleSheet.create({
-  alerta: { flexDirection: "row", alignItems: "center", borderRadius: 4, paddingVertical: 6, paddingHorizontal: 9, marginBottom: 5 },
+  alerta: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 9,
+    marginBottom: 5,
+  },
   alertaEtiqueta: { fontSize: 8, fontWeight: PESO.semi, color: "#FFFFFF", width: 92 },
-  alertaTexto: { fontSize: 10.5, fontWeight: PESO.semi, color: "#FFFFFF", flexGrow: 1, flexShrink: 1 },
+  alertaTexto: {
+    fontSize: 10.5,
+    fontWeight: PESO.semi,
+    color: "#FFFFFF",
+    flexGrow: 1,
+    flexShrink: 1,
+  },
   calma: { fontSize: 8, marginBottom: 6 },
   etiqueta: { fontSize: 7, color: SECUNDARIA, fontWeight: PESO.medio, marginBottom: 1.5 },
   nombre: { fontSize: 18, fontWeight: PESO.semi, lineHeight: 1.15 },
@@ -39,12 +53,36 @@ const e = StyleSheet.create({
   seccion: { fontSize: 9, fontWeight: PESO.semi, marginBottom: 4 },
   equipo: { flexDirection: "row", marginBottom: 12 },
   codigos: { flexDirection: "row", marginTop: 4 },
-  tarjetaQR: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderRadius: 6, padding: 10, flexGrow: 1, flexBasis: 0, marginRight: 10 },
+  tarjetaQR: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderRadius: 6,
+    padding: 10,
+    flexGrow: 1,
+    flexBasis: 0,
+    marginRight: 10,
+  },
   textoQR: { fontSize: 12, fontWeight: PESO.semi, lineHeight: 1.3 },
   ayudaQR: { fontSize: 7.5, color: SECUNDARIA, marginTop: 5, lineHeight: 1.35 },
-  tarjetaBarras: { width: 214, borderWidth: 0.75, borderColor: TINTA.lineaFuerte, borderRadius: 6, padding: 10, alignItems: "center", justifyContent: "center" },
+  tarjetaBarras: {
+    width: 214,
+    borderWidth: 0.75,
+    borderColor: TINTA.lineaFuerte,
+    borderRadius: 6,
+    padding: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   firmas: { flexDirection: "row", marginTop: 34 },
-  firma: { flexGrow: 1, flexBasis: 0, marginHorizontal: 10, borderTopWidth: 0.75, borderTopColor: TINTA.principal, paddingTop: 3 },
+  firma: {
+    flexGrow: 1,
+    flexBasis: 0,
+    marginHorizontal: 10,
+    borderTopWidth: 0.75,
+    borderTopColor: TINTA.principal,
+    paddingTop: 3,
+  },
   firmaTexto: { fontSize: 7.5, color: SECUNDARIA, textAlign: "center" },
 });
 
@@ -61,13 +99,21 @@ function Campo({ etiqueta, children }: { etiqueta: string; children: React.React
 /** Tinta de fábrica de la hoja: blanco y negro, como sale de la mayoría de las impresoras del hospital. */
 export const TINTA_HOJA_FABRICA: TintaImpresion = "monocromo";
 
-export function PlantillaHojaCirugia({ datos, opciones = {} }: { datos: DatosHojaCirugia; opciones?: { tinta?: TintaImpresion } }) {
+export function PlantillaHojaCirugia({
+  datos,
+  opciones = {},
+}: {
+  datos: DatosHojaCirugia;
+  opciones?: { tinta?: TintaImpresion };
+}) {
   const pal = paletaImpresion(opciones.tinta ?? TINTA_HOJA_FABRICA);
   const mono = pal.monocromo;
   const base = coloresDeMembrete(datos.membrete);
   const colores = mono ? { ...base, principal: "#000000" } : base;
   const p = datos.paciente;
-  const horario = datos.horario.fin ? `${datos.horario.inicio} a ${datos.horario.fin}` : `${datos.horario.inicio}`;
+  const horario = datos.horario.fin
+    ? `${datos.horario.inicio} a ${datos.horario.fin}`
+    : `${datos.horario.inicio}`;
 
   return (
     <DocumentoPDF
@@ -93,14 +139,20 @@ export function PlantillaHojaCirugia({ datos, opciones = {} }: { datos: DatosHoj
         // Anticoagulante: marco grueso (no invertido) para distinguirlo de la alergia también en gris.
         <View style={[e.alerta, { borderWidth: 2, borderColor: pal.tono.lila.tinta }]} wrap={false}>
           <Text style={[e.alertaEtiqueta, { color: pal.tono.lila.tinta }]}>ANTICOAGULADO</Text>
-          <Text style={[e.alertaTexto, { color: pal.tono.lila.tinta }]}>{datos.anticoagulante || "Sí (sin detalle registrado)"}</Text>
+          <Text style={[e.alertaTexto, { color: pal.tono.lila.tinta }]}>
+            {datos.anticoagulante || "Sí (sin detalle registrado)"}
+          </Text>
         </View>
       ) : null}
       {datos.alergias.length === 0 ? (
         datos.sinAlergiasConocidas ? (
-          <Text style={[e.calma, { color: pal.tono.verde.tinta }]}>Sin alergias conocidas{datos.anticoagulante === null ? " · sin anticoagulante" : ""}</Text>
+          <Text style={[e.calma, { color: pal.tono.verde.tinta }]}>
+            Sin alergias conocidas{datos.anticoagulante === null ? " · sin anticoagulante" : ""}
+          </Text>
         ) : (
-          <Text style={[e.calma, { color: pal.tono.ambar.tinta, fontWeight: PESO.semi }]}>⚠ Alergias: sin dato registrado. Confirmar antes de pasar a quirófano.</Text>
+          <Text style={[e.calma, { color: pal.tono.ambar.tinta, fontWeight: PESO.semi }]}>
+            ⚠ Alergias: sin dato registrado. Confirmar antes de pasar a quirófano.
+          </Text>
         )
       ) : null}
 
@@ -132,8 +184,10 @@ export function PlantillaHojaCirugia({ datos, opciones = {} }: { datos: DatosHoj
         <View style={e.colIzq}>
           <Campo etiqueta="Diagnóstico">
             <Text style={e.texto}>
-              {datos.diagnostico.texto}
-              {datos.diagnostico.cie10 ? <Text style={{ color: pal.secundaria }}>{`  CIE-10 ${datos.diagnostico.cie10}`}</Text> : null}
+              {formatoDiagnostico(
+                { cie10: datos.diagnostico.cie10, complemento: datos.diagnostico.texto },
+                "",
+              )}
             </Text>
           </Campo>
           <Campo etiqueta="Cirugía planeada">
@@ -145,7 +199,14 @@ export function PlantillaHojaCirugia({ datos, opciones = {} }: { datos: DatosHoj
             </Campo>
           ) : null}
         </View>
-        <View style={[e.tarjeta, mono ? { borderWidth: 0.8, borderColor: "#000000" } : { backgroundColor: colores.suave }]}>
+        <View
+          style={[
+            e.tarjeta,
+            mono
+              ? { borderWidth: 0.8, borderColor: "#000000" }
+              : { backgroundColor: colores.suave },
+          ]}
+        >
           <Campo etiqueta="Fecha">
             <Text style={e.valorTarjeta}>{fechaLarga(datos.fecha)}</Text>
           </Campo>
@@ -170,7 +231,9 @@ export function PlantillaHojaCirugia({ datos, opciones = {} }: { datos: DatosHoj
         <View style={e.colIzq}>
           <Text style={e.etiqueta}>Médico que opera</Text>
           <Text style={[e.valorDato, { fontWeight: PESO.semi }]}>{datos.cirujano.nombre}</Text>
-          <Text style={[e.texto, TABULAR, { color: pal.secundaria }]}>Matrícula {datos.cirujano.matricula}</Text>
+          <Text style={[e.texto, TABULAR, { color: pal.secundaria }]}>
+            Matrícula {datos.cirujano.matricula}
+          </Text>
         </View>
         {datos.ayudantes.length > 0 ? (
           <View style={e.colIzq}>
@@ -178,7 +241,11 @@ export function PlantillaHojaCirugia({ datos, opciones = {} }: { datos: DatosHoj
             {datos.ayudantes.map((a) => (
               <Text key={a.nombre} style={e.texto}>
                 {a.matricula ? `${a.nombre} ` : a.nombre}
-                {a.matricula ? <Text style={[{ color: pal.secundaria }, TABULAR]}>{`· Matrícula ${a.matricula}`}</Text> : null}
+                {a.matricula ? (
+                  <Text
+                    style={[{ color: pal.secundaria }, TABULAR]}
+                  >{`· Matrícula ${a.matricula}`}</Text>
+                ) : null}
               </Text>
             ))}
           </View>
@@ -189,13 +256,25 @@ export function PlantillaHojaCirugia({ datos, opciones = {} }: { datos: DatosHoj
       <View style={{ marginBottom: 14 }}>
         <TablaPDF
           columnas={[
-            { titulo: "Material", ancho: 6, valor: (m) => <Text style={{ fontSize: 8.5, lineHeight: 1.3 }}>{m.nombre}</Text> },
-            { titulo: "Clave", ancho: 2.2, valor: (m) => <Text style={{ fontSize: 8.5 }}>{m.clave ?? "—"}</Text> },
+            {
+              titulo: "Material",
+              ancho: 6,
+              valor: (m) => <Text style={{ fontSize: 8.5, lineHeight: 1.3 }}>{m.nombre}</Text>,
+            },
+            {
+              titulo: "Clave",
+              ancho: 2.2,
+              valor: (m) => <Text style={{ fontSize: 8.5 }}>{m.clave ?? "—"}</Text>,
+            },
             {
               titulo: "Cantidad",
               ancho: 1,
               alinear: "right",
-              valor: (m) => <Text style={[{ fontSize: 8.5, textAlign: "right" }, TABULAR]}>{m.cantidad ?? "—"}</Text>,
+              valor: (m) => (
+                <Text style={[{ fontSize: 8.5, textAlign: "right" }, TABULAR]}>
+                  {m.cantidad ?? "—"}
+                </Text>
+              ),
             },
           ]}
           filas={datos.material}
@@ -213,14 +292,25 @@ export function PlantillaHojaCirugia({ datos, opciones = {} }: { datos: DatosHoj
           <View style={{ flexGrow: 1, flexBasis: 0, marginLeft: 12 }}>
             <Text style={[e.textoQR, { color: colores.principal }]}>{TEXTO_QR_CIERRE}</Text>
             <Text style={e.ayudaQR}>
-              Abre con la cámara del celular el formulario de cierre de esta cirugía: si se realizó, sangrado,
-              complicaciones y material usado. No requiere iniciar sesión.
+              Abre con la cámara del celular el formulario de cierre de esta cirugía: si se realizó,
+              sangrado, complicaciones y material usado. No requiere iniciar sesión.
             </Text>
-            <Text style={[e.ayudaQR, { color: pal.tono.ambar.tinta, fontWeight: PESO.semi, marginTop: 4 }]}>{AVISO_QR_CADUCA}</Text>
+            <Text
+              style={[
+                e.ayudaQR,
+                { color: pal.tono.ambar.tinta, fontWeight: PESO.semi, marginTop: 4 },
+              ]}
+            >
+              {AVISO_QR_CADUCA}
+            </Text>
           </View>
         </View>
         <View style={[e.tarjetaBarras, mono ? { borderColor: "#000000" } : {}]}>
-          <Text style={[e.etiqueta, { marginBottom: 6, textAlign: "center", color: pal.secundaria }]}>Lector de quirófano · hoja de consumo</Text>
+          <Text
+            style={[e.etiqueta, { marginBottom: 6, textAlign: "center", color: pal.secundaria }]}
+          >
+            Lector de quirófano · hoja de consumo
+          </Text>
           <CodigoBarras valor={datos.folio} alto={46} modulo={1.1} anchoMaximo={194} />
         </View>
       </View>

@@ -142,6 +142,7 @@ test("ambulancia sugerida por diagnóstico; sin ambulancia pasa a alta demorada 
   const { estanciaId } = await pacienteEn(s, {
     nombre: `Paciente Prueba Cadera ${s.sufijo}`,
     cie10: "S72.0",
+    complemento: "Fractura de cuello femoral izquierdo",
     cama: "204",
     estado: "listo_para_alta",
   });

@@ -835,6 +835,50 @@ export async function configurarUnidadesDestino(
   return Array.isArray(r) ? r.filter((x): x is string => typeof x === "string") : [];
 }
 
+/**
+ * Tras el ingreso: lo que falte del diagnóstico (código CIE-10 dejado para "Después", o el
+ * complemento) queda como pendiente de regla. Idempotente.
+ */
+export async function pendientesDeDiagnostico(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<TipoPendiente[]> {
+  const r = (await llamar(cliente, "fn_pendientes_diagnostico", {
+    p_estancia: estanciaId,
+  })) as { pendientes?: unknown } | null;
+  return Array.isArray(r?.pendientes) ? (r.pendientes as TipoPendiente[]) : [];
+}
+
+/**
+ * Corrige el diagnóstico desde la ficha: código CIE-10 (vacío = sigue sin código; uno ya
+ * anotado se cambia, no se quita), complemento (obligatorio) y lado (obligatorio si el código lo
+ * admite; si no se manda, la base lo lee del complemento o conserva el que tenía). Cierra los
+ * pendientes de diagnóstico y queda en la auditoría de estancias.
+ */
+export async function corregirDiagnostico(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: {
+    cie10: string | null;
+    complemento: string;
+    lado?: "derecho" | "izquierdo" | "bilateral" | "no_aplica" | null;
+    version?: number;
+  },
+): Promise<{ cambio: boolean; version: number }> {
+  const r = (await llamar(
+    cliente,
+    "fn_corregir_diagnostico",
+    sinVacios({
+      p_estancia: estanciaId,
+      p_diagnostico_cie10: d.cie10 ?? "",
+      p_complemento: d.complemento,
+      p_lado: d.lado ?? undefined,
+      p_version: d.version,
+    }),
+  )) as { cambio?: boolean; version?: number } | null;
+  return { cambio: !!r?.cambio, version: Number(r?.version ?? 0) };
+}
+
 /** Sí/No del médico: ¿fue cirugía mayor? (manda sobre la regla; dispara la Hb de control). */
 export async function marcarCirugiaMayor(
   cliente: ClienteSupabase,
