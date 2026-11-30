@@ -328,6 +328,7 @@ export async function guardarProtocolo(entrada: {
     }
     for (const [hecho, tipo] of [
       [datos.ecg, "ecg"],
+      [datos.rxLesion, "rx_lesion"],
       [datos.tele, "rx_torax"],
     ] as const) {
       if (hecho !== true) continue;

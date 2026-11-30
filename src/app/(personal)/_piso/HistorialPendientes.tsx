@@ -20,6 +20,8 @@ import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import {
   GRUPO_PENDIENTE,
   agruparPorDia,
+  cuantoTardo,
+  fechaHoraMerida,
   esPendienteConFoto,
   estadoRenglon,
   fotoEsEstudio,
@@ -31,7 +33,7 @@ import {
 import { deshacerPendienteAccion } from "./acciones";
 import { leerHistorialPendientesAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
-import { fechaCorta, fechaLarga, ICONO_GRUPO } from "./piezas";
+import { fechaCorta, ICONO_GRUPO } from "./piezas";
 
 /** Lee el historial; se vuelve a leer cuando cambian los pendientes abiertos o se guarda una foto. */
 export function useHistorialPendientes(estanciaId: string, clave: string) {
@@ -57,8 +59,12 @@ export function useHistorialPendientes(estanciaId: string, clave: string) {
 
 const vivas = (r: RenglonHistorial) => r.fotos.filter((a) => !a.anulado_en);
 
-/** "Hecho 30 nov · Dr. Pérez · 1 foto". */
-export function detalleHecho(r: RenglonHistorial): string {
+/**
+ * "Hecho 30 nov · 1 foto": en la ficha solo la fecha (a 390 px el nombre de quién lo hizo y cuánto
+ * tardó la llevaban a tres líneas); el "quién" y las horas exactas están en el detalle.
+ * `conDuracion`: en el historial de "Otros pendientes completados" (más ancho) agrega cuánto tardó.
+ */
+export function detalleHecho(r: RenglonHistorial, conDuracion = false): string {
   const e = estadoRenglon(r);
   const cuando = r.cerrado_en ? fechaCorta(r.cerrado_en) : "";
   const etiqueta =
@@ -66,7 +72,7 @@ export function detalleHecho(r: RenglonHistorial): string {
   const n = vivas(r).length;
   return [
     `${etiqueta} ${cuando}`.trim(),
-    r.cerrado_por?.nombre ?? null,
+    conDuracion && e === "hecho" && r.cerrado_en ? cuantoTardo(r.creado_en, r.cerrado_en) : null,
     n ? (n === 1 ? "1 foto" : `${n} fotos`) : null,
   ]
     .filter(Boolean)
@@ -90,11 +96,14 @@ export function FilaHecha({
   r,
   alAbrir,
   optimista = false,
+  conDuracion = false,
 }: {
   r: RenglonHistorial;
   alAbrir: () => void;
   /** Recién palomeado aquí: el servidor aún no responde. */
   optimista?: boolean;
+  /** Muestra cuánto tardó (historial de "Otros"). */
+  conDuracion?: boolean;
 }) {
   const g = ICONO_GRUPO[GRUPO_PENDIENTE[r.tipo]];
   const texto = textoPendiente(r);
@@ -109,7 +118,7 @@ export function FilaHecha({
         </span>
       }
       titulo={<span className="text-texto-secundario">{texto}</span>}
-      detalle={optimista ? "Hecho ahora" : detalleHecho(r)}
+      detalle={optimista ? "Hecho ahora" : detalleHecho(r, conDuracion)}
     />
   );
 }
@@ -201,8 +210,13 @@ export function DetallePendiente({
                       ? "Se resuelve en consulta externa"
                       : "Hecho"
                 }
-                detalle={r.cerrado_en ? fechaLarga(r.cerrado_en) : undefined}
+                detalle={
+                  r.cerrado_en
+                    ? `${fechaHoraMerida(r.cerrado_en)}${e === "hecho" ? ` · ${cuantoTardo(r.creado_en, r.cerrado_en)}` : ""}`
+                    : undefined
+                }
               />
+              <FilaLista titulo="Nació" valor={fechaHoraMerida(r.creado_en)} />
               {r.cerrado_por?.nombre ? (
                 <FilaLista titulo="Quién" valor={r.cerrado_por.nombre} />
               ) : null}
@@ -284,7 +298,7 @@ export function OtrosCompletados({
         {grupos.map((g) => (
           <Lista key={g.dia} titulo={fechaCorta(g.dia)}>
             {g.renglones.map((r) => (
-              <FilaHecha key={r.id} r={r} alAbrir={() => alElegir(r)} />
+              <FilaHecha key={r.id} r={r} alAbrir={() => alElegir(r)} conDuracion />
             ))}
           </Lista>
         ))}

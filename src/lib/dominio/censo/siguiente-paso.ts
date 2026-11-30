@@ -48,6 +48,7 @@ export const PENDIENTES_PROTOCOLO: readonly TipoPendiente[] = [
   "labs_prequirurgicos",
   "labs_tomados",
   "ecg",
+  "rx_lesion",
   "rx_torax",
   "vpo",
   "vpa",
