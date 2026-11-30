@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { RastreadorRuta, ResortePresion } from "@/componentes/ui";
 import { guionApariencia } from "@/lib/apariencia/apariencia";
 import { AplicadorApariencia } from "./AplicadorApariencia";
+import { AvisoVersionNueva } from "./AvisoVersionNueva";
 import { RegistroServicio } from "./RegistroServicio";
 import "./globals.css";
 
@@ -50,6 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         {children}
         <RegistroServicio />
+        <AvisoVersionNueva />
         <ResortePresion />
         <Suspense fallback={null}>
           <RastreadorRuta />

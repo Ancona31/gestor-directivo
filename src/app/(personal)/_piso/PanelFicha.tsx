@@ -5,6 +5,7 @@ import type { PacienteDelCenso } from "@/lib/datos/censo";
 import { camaAjena } from "@/lib/dominio/censo";
 import { usePiso } from "./contexto";
 import { Ficha, lineaIdentidad, textoCopia } from "./Ficha";
+import { LimiteFicha } from "./LimiteFicha";
 import { textoCama } from "./piezas";
 
 export const ANCHO_INSPECTOR = 392;
@@ -69,7 +70,9 @@ export function PanelFicha({
       >
         {p ? (
           <div className="mx-auto max-w-2xl px-4">
-            <Ficha p={p} />
+            <LimiteFicha clave={p.estancia_id}>
+              <Ficha p={p} />
+            </LimiteFicha>
           </div>
         ) : null}
       </PantallaEmpujada>
@@ -83,7 +86,11 @@ export function PanelFicha({
         subtitulo={p ? `${textoCama(p.cama, camaAjena(p))} · ${lineaIdentidad(p)}` : ""}
         acciones={copiar}
       >
-        {p ? <Ficha p={p} enInspector /> : null}
+        {p ? (
+          <LimiteFicha clave={p.estancia_id}>
+            <Ficha p={p} enInspector />
+          </LimiteFicha>
+        ) : null}
       </Inspector>
     </>
   );
