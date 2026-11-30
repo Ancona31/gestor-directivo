@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
+import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
 import { camasDelCatalogo, estancia, fijarUnidadesDestino, pacienteEn } from "./apoyo/salidas";
 
@@ -270,4 +270,82 @@ test("en cama de otro servicio no se ofrece «Sale de la unidad»", async ({ pag
   await page.goto(`/censo/${estanciaId}/fuera`);
   await expect(page.getByText("Está en cama de otro servicio")).toBeVisible({ timeout: 20_000 });
   expect(salidas(estanciaId)).toEqual([]);
+});
+
+test("entrega de guardia: sección «Fuera de la unidad» entre detenidos y laboratorios (1 portada + 1 por paciente)", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  const fuera = await pacienteEn(s, { nombre: `Paciente Prueba Afuera ${s.sufijo}`, cama: "301" });
+  const volvio = await pacienteEn(s, { nombre: `Paciente Prueba Volvio ${s.sufijo}`, cama: "302" });
+  await pacienteEn(s, { nombre: `Paciente Prueba Quieto ${s.sufijo}`, cama: "303" });
+  // Con el teléfono de un médico de base (el enlace del residente lo usa la página).
+  const c = await dispositivoDe(s.servicioId, s.medicos[0].nombre);
+  const llamar = async (nombre: string, args: Record<string, unknown>) => {
+    const { error } = await c.schema("app").rpc(nombre as never, args as never);
+    if (error) throw new Error(`${nombre}: ${error.message}`);
+  };
+  await llamar("fn_sale_de_unidad", {
+    p_estancia: fuera.estanciaId,
+    p_destino: "HGZ de prueba 1",
+    p_motivo: "estudio",
+  });
+  await llamar("fn_sale_de_unidad", {
+    p_estancia: volvio.estanciaId,
+    p_destino: "UMAE de prueba",
+    p_motivo: "interconsulta",
+  });
+  await llamar("fn_regreso_a_unidad", { p_estancia: volvio.estanciaId });
+  await entrarComoResidente(page, s);
+  await page.goto("/hoy/entrega");
+  await page.waitForLoadState("load");
+  await expect(pregunta(page)).toHaveText("Ingresos de la guardia · 3", { timeout: 20_000 });
+  // Con alguien fuera son 7 secciones; sin nadie, 6 (salidas.spec: la vacía no agrega toques).
+  await expect(actual(page).getByText("Sección 1 de 7")).toBeVisible();
+  let toques = 1; // "Entregar"
+  const titulos: string[] = [];
+  for (let i = 0; i < 40; i++) {
+    const t = (await pregunta(page).textContent()) ?? "";
+    titulos.push(t);
+    if (t === "¿Quién recibe la guardia?") break;
+    if (t === "Fuera de la unidad · 2") {
+      await expect(
+        embudo(page).getByText(`301 · Paciente Prueba Afuera ${s.sufijo} · fuera de la unidad`),
+      ).toBeVisible();
+      await expect(
+        embudo(page).getByText(`302 · Paciente Prueba Volvio ${s.sufijo}`),
+      ).toBeVisible();
+    }
+    const antes = titulos.filter((x) => x === "Fuera de la unidad · 2").length;
+    await opcion(page, "Siguiente").click();
+    toques++;
+    if (t === "Fuera de la unidad · 2" && antes === 1) {
+      // Primero el que está fuera (cama apartada), luego el que salió y regresó.
+      await expect(
+        embudo(page)
+          .locator("article [data-fuera]")
+          .filter({ hasText: "Fuera · Estudio en HGZ de prueba 1 · desde" }),
+      ).toBeVisible();
+      await expect(embudo(page).getByText(/su cama sigue apartada/)).toBeVisible();
+      await opcion(page, "Siguiente").click();
+      toques++;
+      await expect(
+        embudo(page)
+          .locator("article [data-regreso]")
+          .filter({ hasText: "Regresó · Interconsulta en UMAE de prueba" }),
+      ).toBeVisible();
+    }
+  }
+  const portadas = titulos.filter((t) => / · \d+$/.test(t)).map((t) => t.replace(/ · \d+$/, ""));
+  expect(portadas).toEqual([
+    "Ingresos de la guardia",
+    "Posoperados",
+    "Altas",
+    "Prealtas",
+    "Egresos detenidos",
+    "Fuera de la unidad",
+    "Laboratorios de la guardia",
+  ]);
+  // 1 (Entregar) + 7 portadas + 3 ingresos + 2 fuera: la sección suma 1 portada + 2 pacientes.
+  expect(toques).toBe(1 + 7 + 3 + 2);
 });

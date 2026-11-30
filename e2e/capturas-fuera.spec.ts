@@ -150,6 +150,29 @@ for (const [ancho, alto, tema] of [
       .first()
       .scrollIntoViewIfNeeded();
     await foto(page, n("15-ficha-historial"));
+
+    // Entrega de guardia: la sección "Fuera de la unidad" (portada, el de más de 8 h y uno que
+    // salió y regresó en la guardia).
+    await abrir(page, "/hoy/entrega");
+    await expect(pregunta(page)).toHaveText(/^Ingresos de la guardia/, { timeout: 20_000 });
+    for (let i = 0; i < 40; i++) {
+      if (/^Fuera de la unidad/.test((await pregunta(page).textContent()) ?? "")) break;
+      await boton(page, "Siguiente").click();
+      await page.waitForTimeout(250);
+    }
+    await expect(pregunta(page)).toHaveText(/^Fuera de la unidad · \d+$/);
+    await foto(page, n("16-entrega-portada-fuera"));
+    await boton(page, "Siguiente").click();
+    await expect(page.getByRole("dialog").locator("article [data-fuera]").first()).toBeVisible();
+    await foto(page, n("17-entrega-paciente-fuera"));
+    for (let i = 0; i < 6; i++) {
+      if (await page.getByRole("dialog").locator("article [data-regreso]").first().isVisible())
+        break;
+      await boton(page, "Siguiente").click();
+      await page.waitForTimeout(400);
+    }
+    await expect(page.getByRole("dialog").locator("article [data-regreso]").first()).toBeVisible();
+    await foto(page, n("18-entrega-salio-y-regreso"));
     await ctx.close();
   });
 }

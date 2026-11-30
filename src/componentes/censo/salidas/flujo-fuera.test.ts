@@ -127,3 +127,47 @@ describe("entrega de guardia", () => {
     );
   });
 });
+
+describe("entrega: sección «Fuera de la unidad»", () => {
+  afterEach(() => vi.useRealTimers());
+  it("cuánto lleva fuera y lo que salió y regresó en la guardia", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(merida("2026-11-30T14:00"));
+    const fila = {
+      paciente: { sexo: "F", edad: 70 },
+      diagnostico: { descripcion: "Fractura de cadera", texto: null, lado: null },
+      pendientes: [],
+      fuera: null,
+      salidas_guardia: [
+        {
+          destino: "UMAE de prueba",
+          motivo: "interconsulta",
+          motivo_texto: null,
+          salio_en: merida("2026-11-30T09:30").toISOString(),
+          cerrada_en: merida("2026-11-30T11:45").toISOString(),
+        },
+      ],
+    } as unknown as Parameters<typeof parrafosEntrega>[0];
+    expect(parrafosEntrega(fila, "fuera")).toEqual([
+      "Femenino de 70 años.",
+      "Fractura de cadera.",
+      "Salió a interconsulta en UMAE de prueba de 09:30 a 11:45 (2 h).",
+    ]);
+    const fuera = {
+      ...fila,
+      salidas_guardia: [],
+      fuera: {
+        destino: "HGZ de prueba 1",
+        motivo: "estudio",
+        motivo_texto: null,
+        salio_en: merida("2026-11-30T05:00").toISOString(),
+      },
+    } as unknown as Parameters<typeof parrafosEntrega>[0];
+    expect(parrafosEntrega(fuera, "fuera")).toEqual([
+      "Femenino de 70 años.",
+      "Está fuera de la unidad: estudio en HGZ de prueba 1, desde las 05:00.",
+      "Fractura de cadera.",
+      "Lleva fuera 9 h; su cama sigue apartada.",
+    ]);
+  });
+});

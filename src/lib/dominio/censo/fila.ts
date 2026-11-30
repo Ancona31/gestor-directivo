@@ -417,6 +417,8 @@ export type SeccionEntrega =
   | "altas"
   | "prealtas"
   | "detenidos"
+  /** Fuera de la unidad (0168): quien está fuera y quien salió y regresó en la guardia. */
+  | "fuera"
   /** Ronda 3: laboratorios personalizados de la guardia (cada paciente con laboratorios_guardia). */
   | "laboratorios";
 
@@ -426,6 +428,8 @@ export interface EntregaDeGuardiaCrudo {
   secciones: {
     clave: SeccionEntrega;
     titulo: string;
+    /** Sección "fuera": horas a partir de las cuales se resalta (fuera_alerta_horas). */
+    umbral_horas?: number | null;
     pacientes: (FilaCenso & {
       cirugia_guardia?: {
         cirugia_id: string;
@@ -436,6 +440,8 @@ export interface EntregaDeGuardiaCrudo {
         cirujano: string | null;
       };
       laboratorios_guardia?: LabPersonalizado[];
+      /** Sección "fuera": salidas que regresaron durante la guardia. */
+      salidas_guardia?: SalidaDeUnidad[];
     })[];
   }[];
 }

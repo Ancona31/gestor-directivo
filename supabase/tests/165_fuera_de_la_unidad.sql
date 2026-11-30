@@ -314,6 +314,21 @@ end $$;
 -- ── 7. Sin escritura directa; no se edita ni se borra ──────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000165d1');
 select app.declarar_personal('00000000-0000-0000-0000-0000000165c1');
+-- Entrega de guardia: sección "Fuera de la unidad" entre detenidos y laboratorios, con quien está
+-- fuera (o1: s3 abierta) y lo que salió y regresó en la guardia (o1: s2), y el umbral del jefe.
+do $$
+declare g jsonb := app.entrega_de_guardia(); sec jsonb; p jsonb;
+begin
+  assert (select array_agg(x ->> 'clave' order by o) from jsonb_array_elements(g -> 'secciones') with ordinality s (x, o))
+       = array['ingresos', 'posoperados', 'altas', 'prealtas', 'detenidos', 'fuera', 'laboratorios'], g::text;
+  select x into sec from jsonb_array_elements(g -> 'secciones') x where x ->> 'clave' = 'fuera';
+  assert (sec ->> 'umbral_horas')::integer = 12, sec::text;
+  assert jsonb_array_length(sec -> 'pacientes') = 1, sec::text;  -- o2 egresó; mi nunca salió
+  p := sec -> 'pacientes' -> 0;
+  assert p ->> 'estancia_id' = pg_temp.k('o1')::text and p -> 'fuera' ->> 'id' = pg_temp.k('s3')::text, p::text;
+  assert jsonb_array_length(p -> 'salidas_guardia') = 1 and p -> 'salidas_guardia' -> 0 ->> 'id' = pg_temp.k('s2')::text,
+         p -> 'salidas_guardia';
+end $$;
 do $$
 begin
   assert (select count(*) from public.salidas_de_unidad where estancia_id = pg_temp.k('o1')) = 3;

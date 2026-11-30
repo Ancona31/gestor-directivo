@@ -13,7 +13,9 @@ import {
   ETIQUETA_DECISION,
   ETIQUETA_EGRESO,
   formatoDiagnostico,
+  duracionCorta,
   horaCorta,
+  type SalidaDeUnidad,
   queYDonde,
   ETIQUETA_MEDIO_EGRESO,
   ETIQUETA_VALOR_ACTUALIZACION,
@@ -1281,6 +1283,7 @@ export function camaElegida(a: Respuestas): string | null {
 
 // ── Entrega de guardia: tarjeta de lectura ────────────────────────────────────
 type FilaEntrega = FilaCenso & {
+  salidas_guardia?: SalidaDeUnidad[];
   laboratorios_guardia?: { nombre: string; valor: string; unidad: string | null }[];
   cirugia_guardia?: {
     procedimiento: string | null;
@@ -1329,6 +1332,13 @@ export const PORTADA_ENTREGA: Record<
     vacio: "Sin laboratorios nuevos en la guardia.",
     icono: "matraz",
     color: "azul",
+  },
+  fuera: {
+    titulo: "Fuera de la unidad",
+    para: "Quién está fuera ahora (su cama queda apartada) y quién salió y regresó en esta guardia.",
+    vacio: "Nadie salió de la unidad.",
+    icono: "salir",
+    color: "gris",
   },
   detenidos: {
     titulo: "Egresos detenidos",
@@ -1467,6 +1477,16 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
     );
     if (pend.length)
       p.push(`Pendiente: ${pend.map((x) => minusculaInicial(textoPendiente(x))).join(", ")}.`);
+  } else if (seccion === "fuera") {
+    p.push(`${diagnosticoDe(f)}.`);
+    if (f.fuera)
+      p.push(`Lleva fuera ${duracionCorta(f.fuera.salio_en, new Date())}; su cama sigue apartada.`);
+    for (const s of f.salidas_guardia ?? [])
+      p.push(
+        `Salió a ${minusculaInicial(queYDonde(s))} ${tramoSalida(s)}${s.cerrada_en ? ` (${duracionCorta(s.salio_en, s.cerrada_en)})` : ""}.`,
+      );
+    if (pend.length)
+      p.push(`Pendiente: ${pend.map((x) => minusculaInicial(textoPendiente(x))).join(", ")}.`);
   } else if (seccion === "laboratorios") {
     p.push(`${diagnosticoDe(f)}.`);
     const labs = (f.laboratorios_guardia ?? []).map((l) => textoLaboratorio(l));
@@ -1480,6 +1500,12 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
     if (d > 0) p.push(`Lleva ${d} ${d === 1 ? "día-cama perdido" : "días-cama perdidos"}.`);
   }
   return p;
+}
+
+/** "de 10:30 a 12:45" (o "de ayer 23:40 a 01:10"). */
+function tramoSalida(s: SalidaDeUnidad): string {
+  const a = horaCorta(s.salio_en);
+  return s.cerrada_en ? `de ${a} a ${horaCorta(s.cerrada_en)}` : `desde ${a}`;
 }
 
 /** "hoy a las 14:20" · "mañana a las 08:00" · "el 2 dic a las 08:00" (Mérida). */
