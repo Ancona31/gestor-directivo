@@ -91,6 +91,11 @@ export interface PacienteCenso {
    * otro servicio"): "Medicina interna", "Cirugía general"… null si es propio.
    */
   otroServicio: string | null;
+  /**
+   * La cama es de otro servicio (0151): se imprime la cama real escrita (o "Sin cama") en el
+   * grupo de cama de otro servicio. Sin el dato, vale la vía "de otro servicio" u `otroServicio`.
+   */
+  camaAjena?: boolean;
   tipoSangre: TipoSangre | null;
   /** Estudios de imagen de la lesión que ya tiene. */
   estudiosImagen: EstudioImagen[];

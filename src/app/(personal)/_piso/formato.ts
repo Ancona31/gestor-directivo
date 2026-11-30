@@ -53,6 +53,7 @@ export const ICONO_GRUPO: Record<
   preguntas: { icono: "pregunta", color: "turquesa" },
   ambulancia: { icono: "ambulancia", color: "naranja" },
   otro_servicio: { icono: "edificio", color: "morado" },
+  programar: { icono: "calendario", color: "verde" },
   otros: { icono: "documento", color: "gris" },
   sin_actualizar_hoy: { icono: "reloj", color: "amarillo" },
 };

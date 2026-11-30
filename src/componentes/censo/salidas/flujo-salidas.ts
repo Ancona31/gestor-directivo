@@ -9,6 +9,7 @@
  */
 import type { ColorSistema, NombreIcono } from "@/componentes/ui";
 import {
+  camaAjena,
   ETIQUETA_DECISION,
   ETIQUETA_EGRESO,
   formatoDiagnostico,
@@ -28,6 +29,7 @@ import {
   type TipoPendiente,
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
+import type { FaltanteProgramar, QuienPidio } from "@/lib/dominio/censo";
 
 export const OTRA = "__otra";
 export const DESPUES = "__despues";
@@ -54,6 +56,11 @@ export interface PasoSalida {
   opciones?: readonly OpcionPaso[];
   /** Opciones cortas (horas, camas) en cuadrícula de 4. */
   rejilla?: boolean;
+  /**
+   * Selección múltiple (un toque marca o desmarca; "Continuar" sigue). La respuesta son los
+   * valores separados por SEP.
+   */
+  multiple?: boolean;
   entrada?: {
     tipo: "texto" | "hora" | "fecha";
     etiqueta: string;
@@ -89,6 +96,14 @@ export function textoRespuesta(p: PasoSalida, a: Respuestas): string {
   if (v === DESPUES) return p.textoDespues ?? "Después · queda pendiente";
   if (v === OTRA) return a[`${p.id}_txt`]?.trim() || "—";
   if (p.formato) return p.formato(v, a);
+  if (p.multiple)
+    return (
+      v
+        .split(",")
+        .filter(Boolean)
+        .map((x) => p.opciones?.find((o) => o.valor === x)?.titulo ?? x)
+        .join(", ") || "—"
+    );
   return p.opciones?.find((o) => o.valor === v)?.titulo ?? v;
 }
 
@@ -114,6 +129,7 @@ export function faltaContestar(pasos: readonly PasoSalida[], a: Respuestas): Pas
     const v = a[p.id];
     if (p.entrada?.opcional) continue;
     if (v === undefined || (p.entrada && v !== DESPUES && !v.trim())) return p;
+    if (p.multiple && !v.split(",").filter(Boolean).length) return p;
   }
   return null;
 }
@@ -174,6 +190,7 @@ export const SERVICIOS_INTERCONSULTA = [
   "Cirugía general",
 ] as const;
 export const MOTIVOS_OTRO_SERVICIO = [
+  "Manejo conjunto",
   "Infarto",
   "Tromboembolia pulmonar",
   "Desaturación",
@@ -181,21 +198,57 @@ export const MOTIVOS_OTRO_SERVICIO = [
   "Sepsis",
 ] as const;
 
-export function pasosOtroServicio(a: Respuestas, pre = "", depende?: string): PasoSalida[] {
+export interface ContextoOtroServicio {
+  /** Servicios del catálogo de interconsultas (vacío: los de fábrica). */
+  servicios?: readonly string[];
+  /** Su cama de ahora (para "Conserva su cama"). */
+  camaActual?: string | null;
+  /** Ya está en cama de otro servicio. */
+  camaAjena?: boolean;
+}
+
+const ICONO_SERVICIO: Record<string, NombreIcono> = {
+  cardiologia: "corazon",
+  "medicina interna": "estetoscopio",
+  "terapia intensiva": "actividad",
+  "cirugia general": "tijeras",
+  neurocirugia: "actividad",
+  anestesiologia: "estetoscopio",
+};
+const sinAcentos = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+/**
+ * "Pasa a otro servicio / manejo conjunto" (decisión del 30 nov, §5): servicio (catálogo de
+ * interconsultas u "Otro" escrito), motivo corto y cama: "Conserva su cama" o una del otro
+ * servicio (escrita o "No sé la cama"). Con cama del otro servicio, la de Ortopedia se libera.
+ */
+export function pasosOtroServicio(
+  a: Respuestas,
+  pre = "",
+  depende?: string,
+  c: ContextoOtroServicio = {},
+): PasoSalida[] {
   const os = `${pre}os`;
   const om = `${pre}om`;
   const ou = `${pre}ou`;
+  const lista = c.servicios?.length ? c.servicios : SERVICIOS_INTERCONSULTA;
+  const servicio = valor(a, os);
   const pasos: PasoSalida[] = [
     {
       id: os,
-      pregunta: "¿Qué servicio lo lleva?",
-      resumen: "A cargo de",
+      pregunta: "¿A qué servicio pasa?",
+      ayuda: "Queda a cargo de ese servicio o en manejo conjunto.",
+      resumen: "Servicio",
       depende,
       opciones: [
-        ...SERVICIOS_INTERCONSULTA.map((s, i) => ({
+        ...lista.map((s) => ({
           valor: s,
           titulo: s,
-          icono: (["estetoscopio", "actividad", "corazon", "tijeras"] as const)[i],
+          icono: ICONO_SERVICIO[sinAcentos(s)] ?? ("edificio" as const),
           color: "morado" as const,
         })),
         otraOpcion("Otro servicio"),
@@ -203,10 +256,10 @@ export function pasosOtroServicio(a: Respuestas, pre = "", depende?: string): Pa
     },
   ];
   if (a[os] === OTRA)
-    pasos.push(pasoTexto(os, "¿Qué servicio?", "Servicio", "A cargo de", "Nombre del servicio"));
+    pasos.push(pasoTexto(os, "¿Qué servicio?", "Servicio", "Servicio", "Nombre del servicio"));
   pasos.push({
     id: om,
-    pregunta: "¿Por qué está a su cargo?",
+    pregunta: "¿Por qué?",
     ayuda: "Obligatorio. Desde hoy pedirá la actualización diaria.",
     resumen: "Motivo",
     depende,
@@ -217,39 +270,59 @@ export function pasosOtroServicio(a: Respuestas, pre = "", depende?: string): Pa
   });
   if (a[om] === OTRA)
     pasos.push(pasoTexto(om, "Escribe el motivo", "Motivo", "Motivo", "Motivo breve"));
+  const deServicio = servicio ? `de ${servicio}` : "del otro servicio";
   pasos.push({
     id: ou,
-    pregunta: "¿Dónde está?",
-    resumen: "Ubicación",
+    pregunta: "¿Y su cama?",
+    resumen: "Cama",
     depende,
     opciones: [
       {
-        valor: "su_cama",
-        titulo: "Sigue en su cama",
+        valor: "conserva",
+        titulo: "Conserva su cama",
+        descripcion: c.camaActual
+          ? c.camaAjena
+            ? `Sigue en ${c.camaActual}`
+            : `Cama ${c.camaActual} · sigue contando en Ortopedia`
+          : c.camaAjena
+            ? "Sigue sin cama anotada"
+            : "Sigue en espera de cama",
         icono: "cama",
         color: "azul",
         sugerida: true,
       },
-      { valor: OTRA, titulo: "En cama de otro servicio", icono: "edificio", color: "morado" },
       {
-        valor: "fuera",
-        titulo: "Fuera de la unidad",
-        descripcion: "Por ejemplo, en otra unidad para un estudio",
-        icono: "ambulancia",
-        color: "naranja",
+        valor: OTRA,
+        titulo: `Pasa a una cama ${deServicio}`,
+        descripcion:
+          c.camaActual && !c.camaAjena
+            ? `Su cama ${c.camaActual} de Ortopedia se libera ahora`
+            : "Escribe la cama o «No sé la cama»",
+        icono: "edificio",
+        color: "morado",
       },
     ],
+    formato: (v) =>
+      v === "conserva" ? (c.camaActual ? `Conserva la ${c.camaActual}` : "Conserva su cama") : v,
   });
   if (a[ou] === OTRA)
     pasos.push({
       id: `${ou}_txt`,
-      pregunta: "¿Qué cama de otro servicio?",
+      pregunta: `¿Qué cama ${deServicio}?`,
+      ayuda: "Escríbela como la anota ese servicio.",
       entrada: { tipo: "texto", etiqueta: "Cama", placeholder: "p. ej. MI-214", mayusculas: true },
-      resumen: "Ubicación",
+      despues: "No sé la cama",
+      textoDespues: "Sin cama · queda pendiente anotarla",
+      resumen: "Cama nueva",
       depende: ou,
-      formato: (v) => `Cama ${v}`,
+      formato: (v) => `Cama ${v.toUpperCase()}`,
     });
   return pasos;
+}
+
+/** ¿Este "pasa a otro servicio" libera la cama de Ortopedia? */
+export function liberaCama(a: Respuestas, c: ContextoOtroServicio, pre = ""): string | null {
+  return a[`${pre}ou`] === OTRA && c.camaActual && !c.camaAjena ? c.camaActual : null;
 }
 
 /**
@@ -442,6 +515,8 @@ export interface ContextoSalida {
   ahora: Date;
   /** Lista de unidades de destino del jefe (envío a tercer nivel). */
   unidadesDestino?: readonly string[];
+  /** Servicios y cama para "A cargo de otro servicio". */
+  otroServicio?: ContextoOtroServicio;
 }
 
 export function pasosSalida(a: Respuestas, c: ContextoSalida): PasoSalida[] {
@@ -532,7 +607,7 @@ export function pasosSalida(a: Respuestas, c: ContextoSalida): PasoSalida[] {
       if (a.gq === "si") pasos.push(...pasosGrave(a, "s_", "gq"));
     }
     if (a.motivo === "A cargo de otro servicio")
-      pasos.push(...pasosOtroServicio(a, "s_", "motivo"));
+      pasos.push(...pasosOtroServicio(a, "s_", "motivo", c.otroServicio));
     if (a.motivo === "Espera de envío a tercer nivel")
       pasos.push(...pasosTercerNivel(a, c.ahora, "s_", "motivo", c.unidadesDestino));
   }
@@ -566,17 +641,21 @@ export type OperacionSalida =
   | { tipo: "pendiente"; pendiente: TipoPendiente }
   | { tipo: "pendiente_libre"; texto: string }
   | { tipo: "grave"; motivo: string }
-  | { tipo: "otro_servicio"; servicio: string; motivo: string; cama?: string; fuera?: boolean }
+  | { tipo: "otro_servicio"; servicio: string; motivo: string; conserva: boolean; cama?: string }
   | { tipo: "tercer_nivel"; fecha: string; folio?: string; destino?: string };
 
-export function planOtroServicio(a: Respuestas, pre = ""): OperacionSalida {
+export function planOtroServicio(
+  a: Respuestas,
+  pre = "",
+): Extract<OperacionSalida, { tipo: "otro_servicio" }> {
   const ou = a[`${pre}ou`];
+  const txt = a[`${pre}ou_txt`];
   return {
     tipo: "otro_servicio",
     servicio: valor(a, `${pre}os`) ?? "",
     motivo: valor(a, `${pre}om`) ?? "",
-    cama: ou === OTRA ? (valor(a, `${pre}ou`) ?? "").toUpperCase() : undefined,
-    fuera: ou === "fuera" || undefined,
+    conserva: ou !== OTRA,
+    cama: ou === OTRA && txt && txt !== DESPUES ? txt.trim().toUpperCase() : undefined,
   };
 }
 
@@ -890,7 +969,7 @@ export function pasosActualizar(
           v === "puede_irse"
             ? "Pasa a «listo para alta»"
             : v === "regresa_ortopedia"
-              ? "Vuelve a cargo del servicio"
+              ? "Elige su cama de Ortopedia"
               : undefined,
         icono: icono[v],
         color: color[v],
@@ -900,7 +979,54 @@ export function pasosActualizar(
   ];
 }
 
-export function pasosCama(a: Respuestas, libres: readonly string[], ahora: string): PasoSalida[] {
+export function pasosCama(
+  a: Respuestas,
+  libres: readonly string[],
+  ahora: string,
+  ajena = false,
+): PasoSalida[] {
+  if (ajena) {
+    // Cama de otro servicio: se escribe como la anota ese servicio (no es del catálogo).
+    const pasos: PasoSalida[] = [
+      {
+        id: "c",
+        pregunta: "¿En qué cama del otro servicio está?",
+        ayuda: `Ahora: ${ahora}`,
+        resumen: "Cama",
+        opciones: [
+          {
+            valor: OTRA,
+            titulo: "Escribir la cama",
+            descripcion: "Como la anota ese servicio",
+            icono: "lapiz",
+            color: "morado",
+          },
+          {
+            valor: "__espera",
+            titulo: "No sé la cama",
+            descripcion: "Queda «Sin cama» y pendiente de anotarla",
+            icono: "reloj-arena",
+            color: "gris",
+            inmediata: true,
+          },
+        ],
+      },
+    ];
+    if (a.c === OTRA)
+      pasos.push({
+        id: "c_txt",
+        pregunta: "¿Qué cama?",
+        entrada: {
+          tipo: "texto",
+          etiqueta: "Cama",
+          placeholder: "p. ej. MI-214",
+          mayusculas: true,
+        },
+        resumen: "Cama",
+        depende: "c",
+      });
+    return pasos;
+  }
   const pasos: PasoSalida[] = [
     {
       id: "c",
@@ -930,6 +1056,219 @@ export function pasosCama(a: Respuestas, libres: readonly string[], ahora: strin
       depende: "c",
     });
   return pasos;
+}
+
+// ── Regresa a Ortopedia (con cama) ─────────────────────────────────────────────
+export const MISMA = "__misma";
+/**
+ * "Regresa a Ortopedia" (decisión del 30 nov, §5): una cama libre del catálogo de Ortopedia, o
+ * "Se queda en la misma" si conservó su cama de Ortopedia. Además "Otra" escrita y "En espera".
+ */
+export function pasosRegresa(
+  a: Respuestas,
+  libres: readonly string[],
+  c: { cama: string | null; camaAjena: boolean; servicio: string | null },
+): PasoSalida[] {
+  const misma = !c.camaAjena && c.cama;
+  const pasos: PasoSalida[] = [
+    {
+      id: "c",
+      pregunta: "¿A qué cama regresa?",
+      ayuda: [
+        c.servicio ? `Ahora con ${c.servicio}` : null,
+        c.camaAjena ? (c.cama ? `en ${c.cama}` : "sin cama anotada") : null,
+        libres.length ? "camas libres de Ortopedia" : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      resumen: "Cama",
+      rejilla: true,
+      opciones: [
+        ...(misma
+          ? [{ valor: MISMA, titulo: `Se queda en la ${c.cama}`, inmediata: true, sugerida: true }]
+          : []),
+        ...libres.map((x) => ({ valor: x, titulo: x, inmediata: true })),
+        { valor: OTRA, titulo: "Otra" },
+        { valor: "__espera", titulo: "En espera", inmediata: true },
+      ],
+    },
+  ];
+  if (a.c === OTRA)
+    pasos.push({
+      id: "c_txt",
+      pregunta: "¿Qué cama de Ortopedia?",
+      entrada: { tipo: "texto", etiqueta: "Cama", placeholder: "p. ej. 214", mayusculas: true },
+      resumen: "Cama",
+      depende: "c",
+    });
+  return pasos;
+}
+
+/** Lo elegido en "Regresa a Ortopedia": la misma, una cama o en espera (null). */
+export function camaDeRegreso(
+  a: Respuestas,
+  inmediata?: OpcionPaso | null,
+): { misma: true } | { misma: false; cama: string | null } {
+  const v = inmediata && inmediata.valor !== OTRA ? inmediata.valor : a.c;
+  if (v === MISMA) return { misma: true };
+  if (v === "__espera") return { misma: false, cama: null };
+  const cama = (v === OTRA ? (a.c_txt ?? "") : (v ?? "")).trim().toUpperCase();
+  return { misma: false, cama: cama || null };
+}
+
+// ── ¿Va a requerir cirugía? (pregunta pendiente del ingreso por otro servicio) ──
+export function pasosRequiereCirugia(): PasoSalida[] {
+  return [
+    {
+      id: "r",
+      pregunta: "¿Va a requerir cirugía?",
+      ayuda: "Quedó pendiente al ingresar por otro servicio.",
+      resumen: "Cirugía",
+      opciones: [
+        {
+          valor: "si",
+          titulo: "Sí, se va a operar",
+          descripcion: "Entra al protocolo prequirúrgico",
+          icono: "tijeras",
+          color: "azul",
+          inmediata: true,
+        },
+        {
+          valor: "no",
+          titulo: "No",
+          descripcion: "Seguimiento con actualización diaria",
+          icono: "actividad",
+          color: "gris",
+          inmediata: true,
+        },
+      ],
+    },
+  ];
+}
+
+// ── Programar cirugía (condicionado) ───────────────────────────────────────────
+export const FALTANTES_PROGRAMAR: readonly { valor: FaltanteProgramar; titulo: string }[] = [
+  { valor: "mas_laboratorios", titulo: "Más laboratorios" },
+  { valor: "valoracion_otro_servicio", titulo: "Valoración por otro servicio" },
+  { valor: "control_metabolico", titulo: "Control metabólico o de presión" },
+  { valor: "suspender_anticoagulante", titulo: "Suspender anticoagulante" },
+  { valor: "material", titulo: "Material no disponible" },
+  { valor: "tiempo_quirurgico", titulo: "Sin tiempo quirúrgico" },
+  { valor: "piel_infeccion", titulo: "Condición de piel o infección" },
+  { valor: "otro", titulo: "Otro" },
+];
+export const QUIEN_PIDIO: readonly { valor: QuienPidio; titulo: string; icono: NombreIcono }[] = [
+  { valor: "anestesiologia", titulo: "Anestesiología", icono: "estetoscopio" },
+  { valor: "medicina_interna", titulo: "Medicina interna", icono: "estetoscopio" },
+  { valor: "cirujano", titulo: "El cirujano", icono: "tijeras" },
+  { valor: "otro", titulo: "Otro", icono: "lapiz" },
+];
+/** Separador de las respuestas de selección múltiple. */
+export const SEP = ",";
+export const elegidos = (v: string | undefined) => (v ? v.split(SEP).filter(Boolean) : []);
+
+/**
+ * Al abrir "Programar": "¿El protocolo está completo y el paciente es apto?". Sí guarda en ese
+ * toque. No: qué hizo falta (varios, un toque cada uno; "Otro" con texto) y, opcional, quién lo
+ * pidió. Con `soloFaltantes` empieza en lo que hizo falta (ya confirmado o ya condicionado).
+ */
+export function pasosProgramar(a: Respuestas, soloFaltantes = false): PasoSalida[] {
+  const pasos: PasoSalida[] = [];
+  if (!soloFaltantes)
+    pasos.push({
+      id: "apto",
+      pregunta: "¿El protocolo está completo y el paciente es apto?",
+      ayuda: "Laboratorios vigentes, ECG, radiografías y valoraciones.",
+      resumen: "¿Completo y apto?",
+      opciones: [
+        {
+          valor: "si",
+          titulo: "Sí, está listo",
+          descripcion: "Queda «Listo para programar» para el jefe",
+          icono: "cheque",
+          color: "verde",
+          inmediata: true,
+        },
+        {
+          valor: "no",
+          titulo: "No, hizo falta algo",
+          descripcion: "Queda condicionado; no se pierde",
+          icono: "pausa",
+          color: "naranja",
+        },
+      ],
+      formato: (v) => (v === "si" ? "Sí" : "No"),
+    });
+  if (soloFaltantes || a.apto === "no") {
+    pasos.push({
+      id: "falta",
+      pregunta: "¿Qué hizo falta?",
+      ayuda: "Marca todo lo que aplique. Cada cosa queda como pendiente propio.",
+      resumen: "Hizo falta",
+      depende: soloFaltantes ? undefined : "apto",
+      multiple: true,
+      opciones: FALTANTES_PROGRAMAR.map((f) => ({ valor: f.valor, titulo: f.titulo })),
+      formato: (v) =>
+        elegidos(v)
+          .map((x) =>
+            x === "otro"
+              ? (a.falta_txt?.trim() ?? "Otro")
+              : (FALTANTES_PROGRAMAR.find((f) => f.valor === x)?.titulo ?? x),
+          )
+          .join(", "),
+    });
+    if (elegidos(a.falta).includes("otro"))
+      pasos.push(
+        pasoTexto(
+          "falta",
+          "¿Qué otra cosa hizo falta?",
+          "Qué hizo falta",
+          "Otro",
+          "p. ej. ecocardiograma",
+        ),
+      );
+    pasos.push({
+      id: "pidio",
+      pregunta: "¿Quién lo pidió?",
+      ayuda: "Opcional.",
+      resumen: "Lo pidió",
+      depende: soloFaltantes ? undefined : "apto",
+      despues: "No anotar",
+      textoDespues: "Sin anotar",
+      opciones: QUIEN_PIDIO.map((q) => ({
+        valor: q.valor === "otro" ? OTRA : q.valor,
+        titulo: q.titulo,
+        icono: q.icono,
+        color: "gris" as const,
+      })),
+    });
+    if (a.pidio === OTRA)
+      pasos.push(pasoTexto("pidio", "¿Quién lo pidió?", "Quién", "Lo pidió", "p. ej. Cardiología"));
+  }
+  return pasos;
+}
+
+export interface PlanCondicion {
+  faltantes: FaltanteProgramar[];
+  otro?: string;
+  pidio?: QuienPidio;
+  pidioOtro?: string;
+}
+
+export function planCondicion(a: Respuestas): PlanCondicion {
+  const faltantes = elegidos(a.falta) as FaltanteProgramar[];
+  const pidio =
+    a.pidio === undefined || a.pidio === DESPUES
+      ? undefined
+      : a.pidio === OTRA
+        ? "otro"
+        : (a.pidio as QuienPidio);
+  return {
+    faltantes,
+    otro: faltantes.includes("otro") ? a.falta_txt?.trim() || undefined : undefined,
+    pidio,
+    pidioOtro: pidio === "otro" ? a.pidio_txt?.trim() || undefined : undefined,
+  };
 }
 
 /** La cama elegida (null = en espera). */
@@ -1068,6 +1407,16 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
     p.push(
       `Ingresó por ${ETIQUETA_VIA[f.via_ingreso].toLowerCase()} a las ${hora(f.ingreso_en)} con ${dx}.`,
     );
+    if (camaAjena(f)) {
+      const servicio =
+        f.a_cargo_otro_servicio?.servicio ??
+        (f.via_ingreso === "otro_servicio" ? f.via_ingreso_detalle : null);
+      p.push(
+        f.cama
+          ? `Está en la cama ${f.cama}${servicio ? ` de ${servicio}` : " de otro servicio"}.`
+          : `Está en ${servicio ?? "otro servicio"}; falta anotar su cama.`,
+      );
+    }
     if (f.manejo_inicial) p.push(`${f.manejo_inicial.replace(/\.$/, "")}.`);
     if (f.tratamiento_requerido) p.push(`${f.tratamiento_requerido.replace(/\.$/, "")}.`);
     const ti = tieneTexto(f);

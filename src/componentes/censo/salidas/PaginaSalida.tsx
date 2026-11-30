@@ -11,11 +11,12 @@ import { EstadoVacio, clasesBoton } from "@/componentes/ui";
 import {
   leerCamasLibres,
   leerCensoDelDia,
+  leerServiciosInterconsulta,
   type CensoDelDia,
   type PacienteDelCenso,
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
-import { formatoDiagnostico } from "@/lib/dominio/censo";
+import { camaAjena, formatoDiagnostico } from "@/lib/dominio/censo";
 import {
   EmbudoActualizar,
   EmbudoAltaDemorada,
@@ -23,11 +24,14 @@ import {
   EmbudoEgreso,
   EmbudoGrave,
   EmbudoOtroServicio,
+  EmbudoRegresa,
+  EmbudoRequiereCirugia,
   EmbudoSalida,
   EmbudoTercerNivel,
   MarcoSalida,
   type PacienteSalida,
 } from "./EmbudosSalida";
+import { EmbudoProgramar } from "./EmbudoProgramar";
 import { cuando } from "./flujo-salidas";
 
 export type ClaveSalida =
@@ -38,7 +42,10 @@ export type ClaveSalida =
   | "grave"
   | "cama"
   | "tercer-nivel"
-  | "otro-servicio";
+  | "otro-servicio"
+  | "regresa"
+  | "requiere-cirugia"
+  | "programar";
 
 export function PaginaSalida({
   params,
@@ -89,6 +96,15 @@ function Vacio({
   );
 }
 
+/** Catálogo de interconsultas; si falla o está vacío, el embudo usa los de fábrica. */
+async function serviciosDe(cliente: Parameters<typeof leerServiciosInterconsulta>[0]) {
+  try {
+    return await leerServiciosInterconsulta(cliente);
+  } catch {
+    return [];
+  }
+}
+
 function diagnostico(f: PacienteDelCenso): string {
   return formatoDiagnostico(f.diagnostico);
 }
@@ -133,6 +149,7 @@ async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSal
     estanciaId: f.estancia_id,
     nombre: f.paciente.nombre,
     cama: f.cama,
+    camaAjena: camaAjena(f),
     diagnostico: diagnostico(f),
     estado: f.estadoEfectivo,
     estadoMotivo: f.estado_motivo,
@@ -162,6 +179,11 @@ async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSal
             cirugiaMayor: !!c.mayor,
             prealtaEstimada: cuando(prealta),
             unidadesDestino: censo.config.unidades_destino,
+            otroServicio: {
+              servicios: await serviciosDe(cliente),
+              camaActual: f.cama,
+              camaAjena: camaAjena(f),
+            },
           }}
         />
       );
@@ -209,6 +231,51 @@ async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSal
     case "tercer-nivel":
       return <EmbudoTercerNivel p={p} unidades={censo.config.unidades_destino} />;
     case "otro-servicio":
-      return <EmbudoOtroServicio p={p} />;
+      return <EmbudoOtroServicio p={p} servicios={await serviciosDe(cliente)} />;
+    case "regresa": {
+      if (!f.a_cargo_otro_servicio && !camaAjena(f))
+        return (
+          <Vacio
+            titulo="Ya está en Ortopedia"
+            descripcion={`${f.paciente.nombre} está a cargo de Ortopedia en su cama. No se cambió nada.`}
+            estanciaId={f.estancia_id}
+          />
+        );
+      let libres: string[] = [];
+      try {
+        libres = censo.servicio ? await leerCamasLibres(cliente, censo.servicio.id) : [];
+      } catch {
+        libres = [];
+      }
+      return (
+        <EmbudoRegresa
+          p={p}
+          libres={libres.filter((c) => c !== f.cama)}
+          servicio={
+            f.a_cargo_otro_servicio?.servicio ??
+            (f.via_ingreso === "otro_servicio" ? f.via_ingreso_detalle : null)
+          }
+        />
+      );
+    }
+    case "requiere-cirugia":
+      return <EmbudoRequiereCirugia p={p} />;
+    case "programar":
+      if (!f.programar)
+        return (
+          <Vacio
+            titulo="Aún no está para programar"
+            descripcion={
+              f.requiere_protocolo === false
+                ? `${f.paciente.nombre} no requiere protocolo prequirúrgico.`
+                : `«Programar cirugía» aparece solo cuando el protocolo está completo. Falta: ${
+                    f.semaforo.motivos.map((m) => m.texto.toLowerCase()).join(", ") ||
+                    "completar el protocolo"
+                  }.`
+            }
+            estanciaId={f.estancia_id}
+          />
+        );
+      return <EmbudoProgramar p={p} programar={f.programar} />;
   }
 }

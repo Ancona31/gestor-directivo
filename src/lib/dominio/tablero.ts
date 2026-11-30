@@ -1,4 +1,5 @@
 import type { CensoCrudo, GrupoPendiente, HoyEnElPisoCrudo } from "./censo";
+import { camaAjena } from "./censo";
 import { fechaMerida, paredMerida } from "./fechas";
 
 /**
@@ -157,11 +158,9 @@ export function armarTablero(
 ): Tablero {
   const oc = hoy.ocupacion ?? censo.ocupacion;
   // Como Hoy en el piso: "en espera" es sin cama (y no de otro servicio); "en otro servicio", los
-  // que llegaron de otro servicio.
-  const enEspera = censo.pacientes.filter(
-    (p) => p.cama === null && p.via_ingreso !== "otro_servicio",
-  ).length;
-  const enOtroServicio = censo.pacientes.filter((p) => p.via_ingreso === "otro_servicio").length;
+  // que están en cama de otro servicio (0151: cama_ajena).
+  const enEspera = censo.pacientes.filter((p) => p.cama === null && !camaAjena(p)).length;
+  const enOtroServicio = censo.pacientes.filter((p) => camaAjena(p)).length;
   const { carga, sinTratante } = cargaPorTratante(censo);
   const pendientes = pendientesDelTablero(hoy);
   return {

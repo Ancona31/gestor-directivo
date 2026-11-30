@@ -234,7 +234,8 @@ test("de otro servicio con Ir al resumen: 8 toques y 1 escrito con foto", async 
   // "¿En qué servicio está internado?" solo en esta vía.
   await expect(pregunta(page)).toHaveText("¿En qué servicio está internado?");
   await m.toca(embudo(page).getByRole("button", { name: /Ir al resumen/ }));
-  await expect(embudo(page).getByText("Sugerido; no se confirmó")).toBeVisible();
+  // "¿Va a requerir cirugía?" sin contestar: queda como pregunta pendiente (0150).
+  await expect(embudo(page).getByText("Queda como pregunta pendiente")).toBeVisible();
   await m.toca(opcion(page, "Ingresar al censo"));
   await irAlCensoTrasIngresar(page);
   expect(m.toques).toBeLessThanOrEqual(8);
@@ -242,10 +243,14 @@ test("de otro servicio con Ir al resumen: 8 toques y 1 escrito con foto", async 
   const e = (await estanciaDe("9900000029", s.unidadId))?.estancias?.[0];
   expect(e?.via_ingreso).toBe("otro_servicio");
   expect(e?.lado).toBe("izquierdo");
-  expect(e?.requiere_protocolo).toBe(true);
+  expect(e?.requiere_protocolo).toBe(false);
   expect(e?.cama).toBeNull();
   const pend = await pendientesDe(e!.id);
   expect(pend.map((x) => x.descripcion)).toContain("Anotar por qué está en otro servicio");
+  // Sin cama conocida del otro servicio y con la cirugía por definir: sus pendientes (0151).
+  expect(pend.map((x) => x.tipo)).toEqual(
+    expect.arrayContaining(["anotar_cama", "preguntar_cirugia"]),
+  );
 });
 
 test("consulta externa sin protocolo: entra En evolución · manejo médico, sin pendientes de protocolo", async ({
