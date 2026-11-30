@@ -148,7 +148,7 @@ async function esquinas(page: Page) {
 async function captura(page: Page, nombre: string) {
   if (!CAPTURAS) return;
   mkdirSync(RAIZ, { recursive: true });
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(1200);
   await page.screenshot({ path: `${RAIZ}/${nombre}.png` });
 }
 

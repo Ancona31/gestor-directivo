@@ -166,7 +166,15 @@ export function Notificacion({
           {titulo}
         </span>
         {mensaje ? (
-          <span className="text-subencabezado text-texto-secundario">{mensaje}</span>
+          <span
+            className={clases(
+              "text-subencabezado text-texto-secundario",
+              // Con dos botones el espacio es poco: el mensaje en una línea.
+              accionIcono && accion && "truncate",
+            )}
+          >
+            {mensaje}
+          </span>
         ) : null}
       </span>
       {accionIcono ? (

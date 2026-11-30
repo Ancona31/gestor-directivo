@@ -437,10 +437,17 @@ export function detectarHoja(img: ImagenGris): Deteccion {
     };
   }
   const q = ordenarEsquinas(buenos[0].esquinas);
-  const n = q.map((p) => ({
-    x: Math.min(1, Math.max(0, p.x / w)),
-    y: Math.min(1, Math.max(0, p.y / h)),
-  }));
+  // El borde de la hoja en la imagen reducida es una franja mezclada con la mesa: se mete cada
+  // esquina ~1 px de detección hacia el centro para que el recorte no arrastre una línea oscura.
+  const c = { x: q.reduce((s, p) => s + p.x, 0) / 4, y: q.reduce((s, p) => s + p.y, 0) / 4 };
+  const n = q.map((p) => {
+    const d = Math.hypot(p.x - c.x, p.y - c.y) || 1;
+    const k = Math.min(1.2, d * 0.2) / d;
+    return {
+      x: Math.min(1, Math.max(0, (p.x - (p.x - c.x) * k) / w)),
+      y: Math.min(1, Math.max(0, (p.y - (p.y - c.y) * k) / h)),
+    };
+  });
   return { esquinas: [n[0], n[1], n[2], n[3]], confiable: true, motivo: null };
 }
 
