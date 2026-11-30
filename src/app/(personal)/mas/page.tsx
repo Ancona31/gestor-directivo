@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FilaLista, Lista, Pantalla } from "@/componentes/ui";
-import { RUTA_MI_ACCESO } from "@/lib/acceso/rutas-acceso";
+import { RUTA_MI_ACCESO, RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
 import { leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { CerrarSesion } from "./CerrarSesion";
@@ -49,6 +49,13 @@ async function Contenido() {
                 detalle="PIN y este teléfono"
               />
             ) : null}
+            <FilaLista
+              href={RUTA_TEMA}
+              icono="luna"
+              colorIcono="indigo"
+              titulo="Tema"
+              detalle="Color del modo claro y claro u oscuro"
+            />
             <CerrarSesion esJefe={quien.esJefe} />
           </Lista>
         </div>

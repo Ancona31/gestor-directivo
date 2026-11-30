@@ -433,6 +433,10 @@ begin
     ('app.marcar_fallido(uuid, text, uuid, boolean)', '{trabajador_mensajes}'),
     ('app.vincular_telegram_personal(bigint, text)', '{trabajador_mensajes}'),
     ('app.registrar_entrante_telegram(bigint, text, text)', '{trabajador_mensajes}'),
+    -- Apariencia por persona (0130).
+    ('app.fn_mi_apariencia()', '{authenticated}'),
+    ('app.fn_guardar_apariencia(text, integer, text)', '{authenticated}'),
+    ('app.persona_apariencia()', '{}'),
     -- Nadie: las llaman funciones security definer o solo el dueño.
     ('app.fecha_bitacora(timestamptz)', '{}'),
     ('app.plantillas_mensaje()', '{}'),

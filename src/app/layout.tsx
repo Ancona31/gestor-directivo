@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { RastreadorRuta, ResortePresion } from "@/componentes/ui";
+import { guionApariencia } from "@/lib/apariencia/apariencia";
+import { AplicadorApariencia } from "./AplicadorApariencia";
 import { RegistroServicio } from "./RegistroServicio";
 import "./globals.css";
 
@@ -22,6 +24,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   // Ocupa toda la pantalla (muesca, isla, indicador de inicio); el diseño usa env(safe-area-inset-*).
   viewportFit: "cover",
+  // Los del tema de fábrica; el guion de apariencia los ajusta al de cada persona.
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f2f2f7" },
     { media: "(prefers-color-scheme: dark)", color: "#000000" },
@@ -29,15 +32,28 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
 };
 
+// Se arma una vez: es el mismo para todos (la preferencia la trae la cookie, no el HTML).
+const GUION_APARIENCIA = guionApariencia();
+
+/**
+ * El <html> es estático (con Cache Components, leer cookies aquí volvería dinámica toda la app).
+ * La apariencia de cada persona la pone el guion del <head> antes del primer pintado, leyendo la
+ * cookie espejo que el proxy mantiene al día (src/lib/apariencia/apariencia.ts). Por eso <html>
+ * lleva suppressHydrationWarning: React acepta los atributos que puso el guion.
+ */
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es-MX" className="h-full antialiased">
+    <html lang="es-MX" className="h-full antialiased" suppressHydrationWarning>
+      <head>
+        <script id="guion-apariencia" dangerouslySetInnerHTML={{ __html: GUION_APARIENCIA }} />
+      </head>
       <body className="flex min-h-full flex-col">
         {children}
         <RegistroServicio />
         <ResortePresion />
         <Suspense fallback={null}>
           <RastreadorRuta />
+          <AplicadorApariencia />
         </Suspense>
       </body>
     </html>

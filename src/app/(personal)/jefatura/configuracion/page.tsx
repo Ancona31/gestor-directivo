@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { clases, EnlaceTransicion, Icono, PildoraDelMarco } from "@/componentes/ui";
+import {
+  clases,
+  EnlaceTransicion,
+  Icono,
+  PildoraDelMarco,
+  type DestinoNavegacion,
+} from "@/componentes/ui";
+import { RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
 import { describirTurnos, leerConfigTurnos } from "@/lib/dominio/turnos";
 import { DESTINOS_CONFIGURACION } from "@/lib/navegacion/bloques";
 import { plural } from "../../_piso/formato";
@@ -39,12 +46,14 @@ interface Opcion {
   atencion?: boolean;
   /** Va como segunda línea en lugar de a la derecha (Servicio). */
   comoDetalle?: boolean;
+  /** Fila que no es de la jefatura (Tema): su propio destino, fuera de la barra. */
+  destino?: DestinoNavegacion;
 }
 
 const destino = (href: string) => DESTINOS_CONFIGURACION.find((d) => d.href === href)!;
 
 function Fila({ o }: { o: Opcion }) {
-  const d = destino(o.href);
+  const d = o.destino ?? destino(o.href);
   return (
     <li className="renglon-tablero relative [--sangria:51px]">
       <EnlaceTransicion
@@ -157,6 +166,16 @@ async function Contenido() {
     },
   ];
 
+  // Apariencia del propio jefe (0130): su tema, no el del servicio.
+  const cuenta: Opcion[] = [
+    {
+      href: RUTA_TEMA,
+      valor: "Color del modo claro, intensidad y claro u oscuro",
+      comoDetalle: true,
+      destino: { href: RUTA_TEMA, etiqueta: "Tema", icono: "luna", color: "indigo" },
+    },
+  ];
+
   return (
     <div className="px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6 md:px-3 md:pt-1.5 md:pr-[18px]">
       <div className="mb-1 flex min-h-9 items-center md:hidden">
@@ -180,6 +199,7 @@ async function Contenido() {
         </div>
         <div className="flex flex-col gap-4">
           <Grupo titulo="Seguridad" opciones={seguridad} />
+          <Grupo titulo="Tu cuenta" opciones={cuenta} />
           <Salir />
         </div>
       </div>
