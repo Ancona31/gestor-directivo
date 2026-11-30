@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { devices, expect, test, type BrowserContext, type Page } from "@playwright/test";
 import {
+  psql,
   clienteDePruebas,
   crearEnlacePersona,
   dispositivoDe,
@@ -61,13 +62,11 @@ async function resolver(d: Dispositivo, id: string) {
 }
 
 async function otro(d: Dispositivo, estanciaId: string, texto: string) {
-  const { data, error } = await d
-    .schema("app")
-    .rpc("fn_crear_pendiente", {
-      p_estancia: estanciaId,
-      p_tipo: "otro",
-      p_descripcion: texto,
-    } as never);
+  const { data, error } = await d.schema("app").rpc("fn_crear_pendiente", {
+    p_estancia: estanciaId,
+    p_tipo: "otro",
+    p_descripcion: texto,
+  } as never);
   if (error) throw new Error(`otro: ${error.message}`);
   return (data as { id: string }).id;
 }
@@ -122,7 +121,9 @@ test("protocolo siempre a la vista: palomear lo deja hecho con fecha y quién; f
   await protocolo.getByRole("button", { name: "Resolver: Electrocardiograma" }).click();
   const hecho = protocolo.getByRole("button", { name: "Ver: Electrocardiograma" });
   await expect(hecho).toBeVisible();
-  await expect(hecho).toContainText(/Hecho \d+ \w+ · Residente/, { timeout: 15_000 });
+  // En la lista solo la fecha y cuánto tardó; quién lo hizo va en el detalle.
+  await expect(hecho).toContainText(/Hecho \d+ \w+ · tardó /, { timeout: 15_000 });
+  await expect(hecho).not.toContainText("Residente");
   await expect(protocolo.getByRole("button", { name: "Resolver: Electrocardiograma" })).toHaveCount(
     0,
   );
@@ -135,6 +136,9 @@ test("protocolo siempre a la vista: palomear lo deja hecho con fecha y quién; f
     .click();
   const detalle = page.getByRole("dialog", { name: "Electrocardiograma" });
   await expect(detalle.getByText("Hecho", { exact: true })).toBeVisible();
+  // Nacimiento y cierre exactos; quién lo hizo.
+  await expect(detalle.getByText("Nació")).toBeVisible();
+  await expect(detalle.getByText("Quién")).toBeVisible();
   await expect(detalle.getByText("Sin foto")).toBeVisible();
   // Agregar la foto después: cámara → recorte → PDF ligado al pendiente.
   const espera = page.waitForEvent("filechooser");
@@ -224,6 +228,83 @@ test("otros pendientes: salen de la lista al resolverse, viven en su historial p
   await expect
     .poll(async () => (await abiertos(estanciaId)).some((x) => x.tipo === "otro"))
     .toBe(true);
+  await ctx.close();
+});
+
+test("radiografías: la de la lesión es renglón del protocolo (pendiente aunque el ingreso la anote); la de control nace al operar y se queda como resultado de la cirugía", async ({
+  browser,
+}) => {
+  const nombre = "Paciente Prueba Radiografias";
+  const { j, estanciaId } = await servicio(nombre);
+  // Cirugía realizada de esta estancia (lo que registra quirófano): nace la Rx de control.
+  psql(`insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, solicitante_id, estado,
+          diagnostico_cie10, cerrada_por, entrada_quirofano, salida_quirofano, sangrado_ml)
+        select e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', e.medico_tratante_id, 'realizada', 'S72.0',
+               e.medico_tratante_id, now() - interval '3 hours', now() - interval '2 hours', 50
+          from public.estancias e where e.id = '${estanciaId}'`);
+  expect(
+    psql(`select count(*) from public.pendientes where estancia_id = '${estanciaId}' and tipo = 'rx_control'
+                 and estado = 'abierto' and origen = 'regla'`),
+  ).toBe("1");
+  const ctx = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await entrar(ctx, j);
+  const f = await ficha(page, estanciaId, nombre);
+  // Radiografía de la lesión en el protocolo, entre ECG y tele de tórax, con su antigüedad.
+  const protocolo = f.getByRole("region", { name: "Protocolo prequirúrgico" });
+  const nombres = await protocolo
+    .getByRole("button")
+    .evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label") ?? ""));
+  const i = (t: string) => nombres.findIndex((n) => n.endsWith(t));
+  expect(i("Electrocardiograma")).toBeLessThan(i("Radiografía de la lesión"));
+  expect(i("Radiografía de la lesión")).toBeLessThan(i("Tele de tórax"));
+  await expect(
+    protocolo.getByRole("button", { name: "Resolver: Radiografía de la lesión" }),
+  ).toContainText(/hace (un momento|\d+ (min|h))/);
+  // Resultado de la cirugía: la Rx de control con su foto.
+  const resultado = f.getByRole("region", { name: "Resultado de la cirugía" });
+  await expect(
+    resultado.getByRole("button", { name: "Resolver: Radiografía de control" }),
+  ).toBeVisible();
+  await expect(
+    resultado.getByRole("button", { name: "Tomar foto: Radiografía de control" }),
+  ).toBeVisible();
+  await expect(f.getByRole("region", { name: /^Pendientes · / })).not.toContainText(
+    "Radiografía de control",
+  );
+  await captura(page, "05-resultado-cirugia-pendiente");
+  // Se palomea: se queda en su bloque, hecha (no se va a "Otros pendientes completados").
+  await resultado.getByRole("button", { name: "Resolver: Radiografía de control" }).click();
+  await expect(resultado.getByRole("button", { name: "Ver: Radiografía de control" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(f.getByRole("button", { name: /^Otros pendientes completados/ })).toHaveCount(0);
+  // Foto después, desde el bloque: estudio completo, ligado.
+  const foto = await fotoDeHoja(page);
+  const espera = page.waitForEvent("filechooser");
+  await resultado.getByRole("button", { name: "Tomar foto: Radiografía de control" }).click();
+  await (await espera).setFiles({ name: "rx.jpg", mimeType: "image/jpeg", buffer: foto });
+  const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
+  await expect(tarjeta.getByText("Foto completa.", { exact: false })).toBeVisible({
+    timeout: 20_000,
+  });
+  await tarjeta.getByRole("button", { name: "Guardar estudio" }).click();
+  await expect(tarjeta).toBeHidden({ timeout: 20_000 });
+  await expect(
+    resultado.getByRole("button", { name: "Ver foto: Radiografía de control" }),
+  ).toBeVisible({
+    timeout: 15_000,
+  });
+  await captura(page, "06-resultado-cirugia-hecha-con-foto");
+  // Hoy en el piso: la de la lesión pendiente, con su antigüedad discreta.
+  await page.goto("/hoy");
+  await page.getByRole("button", { name: /^Rayos X: \d/ }).click();
+  const lista = page.getByRole("dialog", { name: /Rayos X pendientes/ });
+  await expect(
+    lista.locator("li", { hasText: "Radiografía de la lesión" }).locator("[data-antiguedad]"),
+  ).toHaveText(/hace /);
   await ctx.close();
 });
 
