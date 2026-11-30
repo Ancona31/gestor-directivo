@@ -280,6 +280,8 @@ export interface HoyEnElPisoCrudo {
       descripcion: string | null;
       nuevo?: boolean;
       del_jefe?: boolean;
+      /** Nacimiento del pendiente (0139); nulo en "sin actualizar hoy" de un paciente en evolución. */
+      creado_en?: string | null;
     })[];
   }[];
   pendientes_resumen?: {

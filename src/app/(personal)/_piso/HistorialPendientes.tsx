@@ -20,6 +20,8 @@ import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import {
   GRUPO_PENDIENTE,
   agruparPorDia,
+  cuantoTardo,
+  fechaHoraMerida,
   esPendienteConFoto,
   estadoRenglon,
   fotoEsEstudio,
@@ -31,7 +33,7 @@ import {
 import { deshacerPendienteAccion } from "./acciones";
 import { leerHistorialPendientesAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
-import { fechaCorta, fechaLarga, ICONO_GRUPO } from "./piezas";
+import { fechaCorta, ICONO_GRUPO } from "./piezas";
 
 /** Lee el historial; se vuelve a leer cuando cambian los pendientes abiertos o se guarda una foto. */
 export function useHistorialPendientes(estanciaId: string, clave: string) {
@@ -67,7 +69,11 @@ export function detalleHecho(r: RenglonHistorial): string {
   const etiqueta =
     e === "no_aplica" ? "No aplica" : e === "consulta_externa" ? "En consulta externa" : "Hecho";
   const n = vivas(r).length;
-  return [`${etiqueta} ${cuando}`.trim(), n ? (n === 1 ? "1 foto" : `${n} fotos`) : null]
+  return [
+    `${etiqueta} ${cuando}`.trim(),
+    e === "hecho" && r.cerrado_en ? cuantoTardo(r.creado_en, r.cerrado_en) : null,
+    n ? (n === 1 ? "1 foto" : `${n} fotos`) : null,
+  ]
     .filter(Boolean)
     .join(" · ");
 }
@@ -200,8 +206,13 @@ export function DetallePendiente({
                       ? "Se resuelve en consulta externa"
                       : "Hecho"
                 }
-                detalle={r.cerrado_en ? fechaLarga(r.cerrado_en) : undefined}
+                detalle={
+                  r.cerrado_en
+                    ? `${fechaHoraMerida(r.cerrado_en)}${e === "hecho" ? ` · ${cuantoTardo(r.creado_en, r.cerrado_en)}` : ""}`
+                    : undefined
+                }
               />
+              <FilaLista titulo="Nació" valor={fechaHoraMerida(r.creado_en)} />
               {r.cerrado_por?.nombre ? (
                 <FilaLista titulo="Quién" valor={r.cerrado_por.nombre} />
               ) : null}

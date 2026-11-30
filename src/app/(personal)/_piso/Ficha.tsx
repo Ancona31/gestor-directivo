@@ -27,6 +27,7 @@ import {
   GRUPO_PENDIENTE,
   esDeProtocolo,
   esPendienteDeDiagnostico,
+  haceCuanto,
   type RenglonHistorial,
   type AlertaLab,
   type EstudioLab,
@@ -273,6 +274,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
           nuevo: nuevosAlAbrir.has(x.id),
           delJefe: Boolean(x.del_jefe),
           encadenado: x.origen === "cadena",
+          hace: haceCuanto(x.creado_en),
         })}
       />
     );
@@ -1102,12 +1104,14 @@ function detallePendiente({
   nuevo,
   delJefe,
   encadenado,
+  hace,
 }: {
   nuevo: boolean;
   delJefe: boolean;
   encadenado: boolean;
+  /** Cuánto lleva sin completarse ("hace 3 h"): discreto, sin color. */
+  hace: string;
 }) {
-  if (!nuevo && !delJefe && !encadenado) return undefined;
   const partes = [
     nuevo ? (
       <span key="n" className="inline-flex items-center gap-1 font-semibold text-acento">
@@ -1117,6 +1121,9 @@ function detallePendiente({
     ) : null,
     delJefe ? <span key="j">Del jefe</span> : null,
     encadenado ? <span key="e">Encadenado</span> : null,
+    <span key="h" data-antiguedad="" suppressHydrationWarning>
+      {hace}
+    </span>,
   ].filter(Boolean);
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 text-pie">
