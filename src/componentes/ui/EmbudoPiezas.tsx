@@ -25,6 +25,7 @@
 import { BarraProgreso } from "./BarraProgreso";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -392,8 +393,9 @@ export function TecladoNumerico({
     if (nuevo !== r.valor) r.alCambiar(nuevo);
   };
 
-  // Teclado físico: dígitos, punto o coma, Borrar y Enter.
-  useEffect(() => {
+  // Teclado físico: dígitos, punto o coma, Borrar y Enter. Se registra antes de pintar
+  // (layout): con un efecto pasivo, lo tecleado justo al cambiar de paso se perdía.
+  useLayoutEffect(() => {
     if (!dentro) return;
     const alTeclear = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;

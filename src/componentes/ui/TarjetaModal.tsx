@@ -118,10 +118,13 @@ export function TarjetaModal({
     if (!d || !montado) return;
     const r = obtener();
     if (abierto && !d.open) {
+      d.inert = false;
       d.showModal();
       r.fijar(0);
       r.ir(1, RESORTES.modal);
     } else if (!abierto && d.open) {
+      // Lo que sale ya no recibe foco ni toques desde el primer cuadro de la salida.
+      d.inert = true;
       // Con la velocidad presente (o la del dedo al soltar: impulsar).
       r.ir(0, {
         ...RESORTES.modalCierre,

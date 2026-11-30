@@ -226,10 +226,13 @@ export function EmbudoGuiado({
     };
     const r = obtener();
     if (abierto && !d.open) {
+      d.inert = false;
       d.showModal();
       r.fijar(0);
       r.ir(1, esEscritorio() ? RESORTES.modal : { amortiguacion: 1, respuesta: 0.4 });
     } else if (!abierto && d.open) {
+      // Lo que sale ya no recibe foco ni toques desde el primer cuadro de la salida.
+      d.inert = true;
       r.ir(0, {
         amortiguacion: 1,
         respuesta: esEscritorio() ? 0.3 : 0.4,
@@ -317,18 +320,23 @@ export function EmbudoGuiado({
         },
       });
     }
-    // Foco: al campo del paso (abre el teclado) o a la pregunta (el lector la anuncia).
-    const t = window.setTimeout(
-      () => {
-        if (!nuevo.isConnected) return;
-        const campo = nuevo.querySelector<HTMLElement>("[data-autofocus]");
-        (campo ?? nuevo.querySelector<HTMLElement>("[data-pregunta]"))?.focus({
-          preventScroll: true,
-        });
-      },
-      direccion ? 60 : 30,
-    );
-    return () => window.clearTimeout(t);
+    // Foco: al campo del paso (abre el teclado) o a la pregunta (el lector la anuncia), EN EL
+    // MISMO cuadro del cambio, antes de pintar. Antes esperaba 30–60 ms: lo que se tecleaba en
+    // ese hueco (quien escribe rápido al cambiar de paso) caía en <body> y se perdía. La
+    // pantalla que sale ya es inert desde aquí: ni foco ni toques. La entrante es accionable
+    // desde el primer cuadro (no se bloquea el puntero mientras entra).
+    const enfocar = () => {
+      if (!nuevo.isConnected || nuevo.contains(document.activeElement)) return true;
+      const destino =
+        nuevo.querySelector<HTMLElement>("[data-autofocus]") ??
+        nuevo.querySelector<HTMLElement>("[data-pregunta]");
+      destino?.focus({ preventScroll: true });
+      return Boolean(destino);
+    };
+    if (enfocar()) return;
+    // Un campo que aparece un instante después (montaje diferido): en el siguiente cuadro.
+    const id = requestAnimationFrame(() => void enfocar());
+    return () => cancelAnimationFrame(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paso]);
 

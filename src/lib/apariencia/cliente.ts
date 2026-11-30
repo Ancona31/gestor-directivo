@@ -62,12 +62,18 @@ export function aplicarConTransicion(p: PreferenciaApariencia) {
   const reducido = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const iniciar = (
     document as Document & {
-      startViewTransition?: (o: { update: () => void; types: string[] }) => unknown;
+      startViewTransition?: (o: {
+        update: () => void;
+        types: string[];
+      }) => { ready?: Promise<unknown>; finished?: Promise<unknown> } | undefined;
     }
   ).startViewTransition;
   if (!iniciar || reducido) return aplicar();
   try {
-    iniciar.call(document, { update: aplicar, types: ["tema"] });
+    const t = iniciar.call(document, { update: aplicar, types: ["tema"] });
+    // Dos toques seguidos: la primera transición se salta (AbortError esperado, sin ruido).
+    t?.ready?.catch(() => {});
+    t?.finished?.catch(() => {});
   } catch {
     aplicar();
   }

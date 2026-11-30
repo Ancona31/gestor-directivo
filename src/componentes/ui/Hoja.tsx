@@ -280,6 +280,7 @@ export function Hoja({
       // Un fundido de salida anterior (movimiento reducido) no debe quedar aplicado.
       panel.current?.getAnimations?.().forEach((x) => x.cancel());
       velo.current?.getAnimations?.().forEach((x) => x.cancel());
+      d.inert = false;
       d.showModal();
       if (modoTel.current && escalas.current.completa < 0.999)
         document.documentElement.style.background = "#000";
@@ -302,6 +303,8 @@ export function Hoja({
       return;
     }
     if (!abierto && d.open) {
+      // Lo que sale ya no recibe foco ni toques desde el primer cuadro de la salida.
+      d.inert = true;
       const terminar = () => {
         limpiarEscena();
         if (d.open) d.close();

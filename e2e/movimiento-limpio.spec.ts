@@ -46,6 +46,21 @@ async function revisarCambio(page: Page, tocar: () => Promise<void>, etiqueta: s
   await congelar(page);
   await tocar();
   await esperarAnimaciones(page);
+  // Desde el primer cuadro del cambio: el foco ya está en la pantalla que entra (lo tecleado
+  // llega ahí) y la que sale es inert (ni foco ni toques).
+  const estado = await page.evaluate(() => {
+    const d = document.querySelector("dialog[open]")!;
+    const entra = d.querySelector("[data-paso]:not([data-saliente]):not([data-pie])");
+    const sale = d.querySelector<HTMLElement>("[data-saliente]");
+    return {
+      foco: Boolean(entra?.contains(document.activeElement)),
+      saleInerte: sale ? sale.inert : true,
+    };
+  });
+  expect(estado, `${etiqueta}: foco y salida inerte al empezar`).toEqual({
+    foco: true,
+    saleInerte: true,
+  });
   const duracion = await duracionCongelada(page);
   for (const ms of [...INSTANTES.filter((t) => t < duracion), duracion]) {
     await irA(page, ms);
@@ -101,9 +116,11 @@ test("con movimiento reducido: solo fundido, tampoco se enciman", async ({ brows
   await prepararCongelado(ctx);
   const page = await entrega(ctx);
   // Sin desplazamiento: la pantalla nueva no se mueve de lado.
-  expect(await actual(page).first().evaluate((n) => getComputedStyle(n).transform)).toMatch(
-    /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/,
-  );
+  expect(
+    await actual(page)
+      .first()
+      .evaluate((n) => getComputedStyle(n).transform),
+  ).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
   await ctx.close();
 });
 
