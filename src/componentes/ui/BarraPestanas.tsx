@@ -95,7 +95,7 @@ export function BarraPestanas({ destinos, activo }: PropsBarraPestanas) {
     tomado: boolean;
     muestras: { x: number; t: number }[];
   } | null>(null);
-  const anchoPestana = () => ((barra.current?.offsetWidth ?? 320) - 8) / n;
+  const anchoPestana = () => ((barra.current?.offsetWidth ?? 320) - 10) / n;
 
   function alPresionar(e: EventoPuntero<HTMLUListElement>) {
     if (e.button > 0) return;
@@ -164,17 +164,17 @@ export function BarraPestanas({ destinos, activo }: PropsBarraPestanas) {
         onPointerMove={alMover}
         onPointerUp={alSoltar}
         onPointerCancel={alSoltar}
-        className="vidrio vidrio-pestanas mx-auto grid h-16 max-w-md touch-none list-none rounded-[2rem] p-1"
+        className="vidrio vidrio-pestanas mx-auto grid h-[62px] max-w-md touch-none list-none rounded-full p-[5px]"
       >
         <li
           ref={lente}
           role="presentation"
           aria-hidden="true"
           style={{
-            width: `calc((100% - 8px) / ${n})`,
+            width: `calc((100% - 10px) / ${n})`,
             transform: `translate3d(${indiceActivo * 100}%, 0, 0)`,
           }}
-          className="absolute top-1 bottom-1 left-1 z-0 rounded-[1.75rem] bg-[color-mix(in_srgb,var(--vidrio-base)_30%,transparent)] shadow-[inset_0_1px_1px_var(--vidrio-borde-alto),inset_0_-1px_1px_var(--vidrio-borde-bajo),0_0_0_0.5px_var(--vidrio-canto)] will-change-transform"
+          className="absolute top-[5px] bottom-[5px] left-[5px] z-0 rounded-full bg-[color-mix(in_srgb,var(--vidrio-base)_30%,transparent)] shadow-[inset_0_1px_1px_var(--vidrio-borde-alto),inset_0_-1px_1px_var(--vidrio-borde-bajo),0_0_0_0.5px_var(--vidrio-canto),0_2px_8px_var(--sombra-1)] will-change-transform"
         />
         {destinos.map((d, i) => {
           const actual = i === indiceActivo;
@@ -195,11 +195,11 @@ export function BarraPestanas({ destinos, activo }: PropsBarraPestanas) {
                   ir(j);
                 }}
                 className={clases(
-                  "texto-sobre-vidrio flex flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.75rem] text-leyenda-2 font-semibold select-none",
+                  "texto-sobre-vidrio flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[0.65625rem]/[0.8125rem] font-semibold tracking-normal select-none",
                   actual ? "text-acento" : "text-texto",
                 )}
               >
-                <Icono nombre={d.icono} tamano={23} grosor={actual ? 2.2 : 1.9} />
+                <Icono nombre={d.icono} tamano={24} grosor={actual ? 2.1 : 1.9} />
                 {d.etiqueta}
               </a>
             </li>

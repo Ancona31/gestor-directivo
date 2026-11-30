@@ -28,6 +28,7 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type CSSProperties,
   type InputHTMLAttributes,
   type ReactNode,
 } from "react";
@@ -65,13 +66,10 @@ export function CuadroIcono({
     <span
       aria-hidden="true"
       className={clases(
-        "esquina-continua inline-grid shrink-0 place-items-center text-white",
-        "shadow-[inset_0_1px_0_rgb(255_255_255/0.28),inset_0_-1px_0_rgb(0_0_0/0.08)]",
+        "mosaico esquina-continua inline-grid shrink-0 place-items-center",
         medidas,
       )}
-      style={{
-        background: `linear-gradient(180deg, color-mix(in srgb, var(--color-sistema-${color}) 82%, white), var(--color-sistema-${color}))`,
-      }}
+      style={{ "--mosaico": `var(--color-sistema-${color})` } as CSSProperties}
     >
       {icono ? (
         <Icono nombre={icono} tamano={icon} grosor={tamano === "enorme" ? 1.9 : 2.2} />

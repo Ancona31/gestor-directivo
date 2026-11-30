@@ -61,16 +61,16 @@ export function BarraLateral({ nombre, destinos, activo, pie }: PropsBarraLatera
     <nav
       aria-label="Secciones"
       style={{ viewTransitionName: "barra-lateral" }}
-      className="vidrio vidrio-herramientas esquina-continua fixed top-2 bottom-2 left-2 z-30 hidden w-[14.75rem] flex-col rounded-[1.375rem] px-2 pt-3 pb-2 md:flex lg:w-[15.5rem]"
+      className="vidrio esquina-continua fixed top-2.5 bottom-2.5 left-2.5 z-30 hidden w-[14.25rem] flex-col rounded-[1.5rem] px-2.5 pt-3.5 pb-2.5 md:flex lg:w-[15.125rem]"
     >
-      <p className="texto-sobre-vidrio px-2.5 pt-1 pb-3 text-encabezado font-bold text-texto">
+      <p className="texto-sobre-vidrio px-1.5 pt-0.5 pb-1 text-[1.0625rem]/[1.375rem] font-bold tracking-[-0.02em] text-texto">
         {nombre}
       </p>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+      <div className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pb-1.5 [scrollbar-width:none]">
         {secciones.map((s, k) => (
           <div key={s.titulo ?? `s${k}`} className="flex flex-col gap-px">
             {s.titulo ? (
-              <p className="texto-sobre-vidrio px-2.5 pb-1 text-leyenda-2 font-semibold tracking-wide text-texto-secundario uppercase">
+              <p className="texto-sobre-vidrio px-2 pt-3 pb-1 text-[0.6875rem]/[0.8125rem] font-bold tracking-[0.04em] text-texto-secundario uppercase">
                 {s.titulo}
               </p>
             ) : null}
@@ -85,29 +85,25 @@ export function BarraLateral({ nombre, destinos, activo, pie }: PropsBarraLatera
                       aria-current={actual ? "page" : undefined}
                       aria-keyshortcuts={n <= 9 ? `Meta+${n} Control+${n}` : undefined}
                       className={clases(
-                        "group flex min-h-toque items-center gap-2.5 rounded-[0.625rem] pr-2 pl-1.5 text-subencabezado [@media(pointer:fine)]:min-h-9",
+                        // Como .sb-item de las maquetas: 30 px con puntero fino, 44 px táctil.
+                        "group flex min-h-toque items-center gap-[9px] rounded-[9px] px-2 py-[3px] text-subencabezado tracking-[-0.01em] [@media(pointer:fine)]:min-h-[30px] [@media(pointer:fine)]:text-[0.8125rem]",
                         "transition-colors duration-(--duracion-instante)",
+                        // Elegido: tinte azul suave con texto azul (no un bloque sólido).
                         actual
-                          ? "bg-acento-solido font-semibold text-sobre-acento"
-                          : "texto-sobre-vidrio text-texto active:bg-relleno-fuerte [@media(hover:hover)]:hover:bg-relleno",
+                          ? "bg-[color-mix(in_srgb,var(--color-acento-solido)_15%,transparent)] font-semibold text-acento-seleccion"
+                          : "texto-sobre-vidrio font-medium text-texto active:bg-relleno [@media(hover:hover)]:hover:bg-relleno-suave",
                       )}
                     >
                       <IconoRecuadro
                         icono={d.icono}
                         color={d.color ?? "azul"}
-                        className={clases(
-                          "size-6! rounded-[6px]! [&_svg]:size-[15px]",
-                          actual && "shadow-[0_0_0_1px_rgb(255_255_255/0.5)]",
-                        )}
+                        className="size-6! rounded-[7px]! [@media(pointer:fine)]:size-5! [@media(pointer:fine)]:rounded-[6px]! [&_svg]:size-[15px] [@media(pointer:fine)]:[&_svg]:size-3"
                       />
                       <span className="min-w-0 flex-1 truncate">{d.etiqueta}</span>
                       {n <= 9 ? (
                         <kbd
                           aria-hidden="true"
-                          className={clases(
-                            "font-sans text-leyenda tabular-nums",
-                            actual ? "text-sobre-acento/80" : "text-texto-secundario",
-                          )}
+                          className="font-sans text-leyenda font-normal text-texto-secundario tabular-nums"
                         >
                           {mando}
                           {n}
@@ -121,7 +117,11 @@ export function BarraLateral({ nombre, destinos, activo, pie }: PropsBarraLatera
           </div>
         ))}
       </div>
-      {pie ? <div className="mt-2 px-1">{pie}</div> : null}
+      {pie ? (
+        <div className="mt-1 px-0.5 pt-2.5 shadow-[inset_0_0.5px_0_var(--color-separador)]">
+          {pie}
+        </div>
+      ) : null}
     </nav>
   );
 }
