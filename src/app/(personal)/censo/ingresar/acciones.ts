@@ -10,6 +10,7 @@ import {
   ErrorCenso,
   ingresarPaciente,
   marcarACargoDeOtroServicio,
+  marcarCirugiaMayor,
   marcarSalidaOperado,
   resolverPendiente,
   sesionDeCaptura,
@@ -218,6 +219,9 @@ export async function confirmarIngreso(entrada: {
           break;
         case "pendiente":
           await crearPendiente(cliente, estanciaId, a.pendiente, { descripcion: a.descripcion });
+          break;
+        case "cirugia_mayor":
+          await marcarCirugiaMayor(cliente, a.cirugiaId, a.mayor);
           break;
         case "hb_posquirurgica":
           await capturarLaboratorios(cliente, estanciaId, {

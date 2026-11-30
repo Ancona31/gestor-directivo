@@ -2,7 +2,12 @@
 
 import { refresh } from "next/cache";
 import { activarCama, altaCama, altaCamas, editarCama } from "@/lib/datos/censo/camas";
-import { configurarTratanteModo, ErrorCenso, restituirEstancia } from "@/lib/datos/censo";
+import {
+  configurarTratanteModo,
+  configurarUnidadesDestino,
+  ErrorCenso,
+  restituirEstancia,
+} from "@/lib/datos/censo";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
 import type { ModoTratante } from "@/lib/dominio/censo";
@@ -77,6 +82,15 @@ export async function activarCamaAccion(camaId: string, activa: boolean): Promis
 
 export async function modoTratanteAccion(modo: ModoTratante): Promise<Resultado<string>> {
   return comoJefe((c) => configurarTratanteModo(c, modo));
+}
+
+/** La lista completa de unidades de destino (traslados); la base quita vacíos y repetidos. */
+export async function unidadesDestinoAccion(lista: string[]): Promise<Resultado<string[]>> {
+  const limpia = lista.map((x) => x.trim().replace(/\s+/g, " ")).filter(Boolean);
+  if (limpia.some((x) => x.length > 120))
+    return { ok: false, error: "Cada nombre, hasta 120 caracteres." };
+  if (limpia.length > 40) return { ok: false, error: "Hasta 40 unidades." };
+  return comoJefe((c) => configurarUnidadesDestino(c, limpia));
 }
 
 export async function restituirAccion(estanciaId: string): Promise<Resultado> {

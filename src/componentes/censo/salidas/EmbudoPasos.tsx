@@ -330,7 +330,7 @@ export function EmbudoPasos({
               id={`s-${p.id}`}
               clave={p.resumen}
               valor={textoRespuesta(p, a)}
-              etiqueta={a[p.id] === DESPUES ? "pendiente" : null}
+              etiqueta={a[p.id] === DESPUES && !p.textoDespues ? "pendiente" : null}
               onClick={() => editar(p.id)}
             />
           ))}

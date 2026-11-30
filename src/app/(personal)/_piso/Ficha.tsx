@@ -20,7 +20,7 @@ import {
 import type { CambioRegistro, PacienteDelCenso } from "@/lib/datos/censo";
 import {
   ETIQUETA_ESTADO,
-  ETIQUETA_LADO,
+  sufijoLado,
   ETIQUETA_PENDIENTE,
   ETIQUETA_RESULTADO_VALORACION,
   ETIQUETA_VIA,
@@ -76,7 +76,7 @@ export function textoCopia(p: PacienteDelCenso): string {
 
 export function textoDiagnostico(p: PacienteDelCenso): string {
   const base = p.diagnostico.descripcion ?? p.diagnostico.texto ?? "Sin diagnóstico";
-  const lado = p.diagnostico.lado ? ` ${ETIQUETA_LADO[p.diagnostico.lado].toLowerCase()}` : "";
+  const lado = sufijoLado(p.diagnostico.lado);
   return `${base}${lado}`;
 }
 
@@ -465,7 +465,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     titulo="Envío a tercer nivel"
                     detalle={
                       p.envio_tercer_nivel
-                        ? `En curso${p.envio_tercer_nivel.folio ? ` · folio ${p.envio_tercer_nivel.folio}` : ""}`
+                        ? `En curso${p.envio_tercer_nivel.destino ? ` · ${p.envio_tercer_nivel.destino}` : ""}${p.envio_tercer_nivel.folio ? ` · folio ${p.envio_tercer_nivel.folio}` : ""}`
                         : "Fecha, hora y folio"
                     }
                   />

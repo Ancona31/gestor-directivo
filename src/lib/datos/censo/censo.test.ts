@@ -182,6 +182,7 @@ describe("operaciones: arman la llamada a app.fn_*", () => {
     await registrarEnvioTercerNivel(cliente, "e", null);
     await resolverPendiente(cliente, "p");
     await egresar(cliente, "e", { tipo: "defuncion" });
+    await egresar(cliente, "e", { tipo: "traslado", medio: "propios_medios", destino: "UMAE" });
     await egresar(cliente, "e", {
       tipo: "alta",
       medio: "ambulancia",
@@ -199,6 +200,10 @@ describe("operaciones: arman la llamada a app.fn_*", () => {
       ["fn_envio_tercer_nivel", { p_estancia: "e", p_enviar: false }],
       ["fn_resolver_pendiente", { p_pendiente: "p" }],
       ["fn_egresar_censo", { p_estancia: "e", p_tipo: "defuncion" }],
+      [
+        "fn_egresar_censo",
+        { p_estancia: "e", p_tipo: "traslado", p_medio: "propios_medios", p_destino: "UMAE" },
+      ],
       [
         "fn_egresar_censo",
         {
@@ -321,6 +326,18 @@ describe("censo del día armado", () => {
       relojMeta: { nivel: "amarillo", detenido: false },
       alertaRoja: false,
     });
+  });
+
+  it("«Anular ingreso» solo para quien ingresó o el jefe (la fila lo dice)", () => {
+    const hasta = new Date(AHORA.getTime() + 10 * 60_000).toISOString();
+    const leer = (puede_anular?: boolean) =>
+      armarCenso(
+        crudo([filaPrueba({ ingreso: { por: null, anulable_hasta: hasta, puede_anular } })]),
+        AHORA,
+      ).pacientes[0].anulableHasta;
+    expect(leer(true)).toBe(hasta);
+    expect(leer(false)).toBeNull();
+    expect(leer(undefined)).toBe(hasta);
   });
 
   it("operado con sangrado > 100 ml sin Hb posterior: sugiere Hb; transfusión con Hb < 8", () => {

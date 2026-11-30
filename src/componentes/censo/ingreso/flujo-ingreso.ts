@@ -328,6 +328,11 @@ export interface DatosEmbudoIngreso {
   camaOtro: string | null;
   motivoOtro: string | null;
   proposito: "cirugia" | "estudios" | null;
+  /**
+   * Posquirúrgico: ¿fue cirugía mayor? La marca el médico (entrevista 3); null sin contestar (vale
+   * la regla: procedimiento o diagnóstico). Dispara la Hb de control.
+   */
+  mayor?: "si" | "no" | null;
   hbpq: ValorLab | null;
   labEsp: string[] | null;
   salida: SalidaOperado | null;
@@ -428,6 +433,7 @@ export function datosEnBlanco(
     camaOtro: null,
     motivoOtro: null,
     proposito: null,
+    mayor: null,
     hbpq: null,
     labEsp: null,
     salida: null,
@@ -483,15 +489,25 @@ export const labsDelIngreso = (d: DatosEmbudoIngreso): ClaveLab[] => [
   "glucosa",
   ...(tiroides(d) ? (["tsh"] as const) : []),
 ];
-/** Hb posquirúrgica sugerida: cirugía mayor o sangrado > 100 ml (o urgencia sin registro: se ofrece). */
+/** Cirugía mayor por la regla (procedimiento o diagnóstico): la sugerencia del Sí/No del médico. */
+export function mayorPorRegla(d: DatosEmbudoIngreso): boolean {
+  return !!d.cirugiaInfo?.mayor || !!d.dx?.mayor;
+}
+
+/**
+ * Hb posquirúrgica sugerida: cirugía mayor o sangrado > 100 ml. La cirugía mayor la marca el médico
+ * (Sí/No); sin marcar vale la regla. Urgencia sin registro de sangrado: se ofrece salvo que el médico
+ * diga que no fue mayor.
+ */
 export function hbPosqxSugerida(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA): boolean {
   if (d.via !== "posquirurgico") return false;
-  if (d.cirugia === "urgencia") return true;
+  if (d.mayor === "si") return true;
+  if (d.cirugia === "urgencia") return d.mayor !== "no";
   const c = d.cirugiaInfo;
   if (!c) return false;
-  return (
-    c.mayor || (c.sangradoMl !== null && c.sangradoMl > cfg.sangrado_sugiere_hb_ml) || !!d.dx?.mayor
-  );
+  const sangro = c.sangradoMl !== null && c.sangradoMl > cfg.sangrado_sugiere_hb_ml;
+  if (d.mayor === "no") return sangro;
+  return mayorPorRegla(d) || sangro;
 }
 
 // ── Pasos ──────────────────────────────────────────────────────────────────────
@@ -522,6 +538,7 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
   if (d.via === "consulta_externa") s.push("proposito");
   if (d.via !== "otro_servicio") s.push("cama");
   if (d.via === "posquirurgico") {
+    s.push("mayor");
     if (hbPosqxSugerida(d, cfg)) s.push("hbpq");
     s.push("labesp");
   }
@@ -558,6 +575,7 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
   vpa: ["vpaNota"],
   foto: ["revisar", "nombre", "nss", "agregado"],
   dx: ["lado"],
+  mayor: ["hbpq"],
   labs: ["hb", "tp", "plaquetas", "glucosa", "tsh"],
   val: ["vpo", "vpa"],
   servicio: ["camaOtro"],
@@ -571,6 +589,7 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
     "agregado",
     "dx",
     "lado",
+    "mayor",
     "hbpq",
     "cronicas",
     "alergias",
@@ -777,6 +796,8 @@ export type AccionDespues =
   | { tipo: "estado"; estado: "listo_para_alta" | "prealta" | "en_evolucion"; motivo: string }
   | { tipo: "pendiente"; pendiente: TipoPendiente; descripcion?: string }
   | { tipo: "hb_posquirurgica"; valor: number }
+  /** Sí/No del médico sobre la cirugía registrada (la de urgencia sin registro no tiene dónde). */
+  | { tipo: "cirugia_mayor"; cirugiaId: string; mayor: boolean }
   | {
       tipo: "valoracion";
       valoracion: "vpo" | "vpa";
@@ -792,10 +813,11 @@ export interface PlanIngreso {
   despues: AccionDespues[];
 }
 
-const LADOS: Record<string, "derecho" | "izquierdo" | "bilateral"> = {
+const LADOS: Record<string, LadoDiagnostico> = {
   derecho: "derecho",
   izquierdo: "izquierdo",
   bilateral: "bilateral",
+  no_aplica: "no_aplica",
 };
 
 /** Lo capturado → DatosIngreso (app.fn_ingresar_paciente + fn_completar_ingreso) y lo que sigue. */
@@ -894,6 +916,9 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   if ((d.via === "urgencias" || d.via === "otro_servicio") && d.medico?.fuente === "manual")
     despues.push({ tipo: "reasignar", medicoId: d.medico.id });
   if (posqx) {
+    // Primero la marca: la salida del operado ya la toma en cuenta para sugerir la Hb.
+    if (d.cirugia && d.cirugia !== "urgencia" && d.mayor)
+      despues.push({ tipo: "cirugia_mayor", cirugiaId: d.cirugia, mayor: d.mayor === "si" });
     if (conValor(d.hbpq)) despues.push({ tipo: "hb_posquirurgica", valor: d.hbpq });
     if (d.labEsp === null)
       despues.push({

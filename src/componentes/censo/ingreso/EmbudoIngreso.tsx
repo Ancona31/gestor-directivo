@@ -73,6 +73,7 @@ import type {
 } from "@/lib/datos/censo/ingreso";
 import {
   ETIQUETA_LADO,
+  sufijoLado,
   ETIQUETA_RESULTADO_VALORACION,
   MOTIVOS_GRAVE,
   type ViaIngreso,
@@ -113,6 +114,7 @@ import {
   estadoPrevisto,
   formatoLab,
   hbPosqxSugerida,
+  mayorPorRegla,
   identidadOk,
   labsDelIngreso,
   lineaResuelto,
@@ -1098,11 +1100,13 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
           ayuda: d.dx?.texto,
           contenido: (
             <GrupoOpcionesEmbudo etiqueta="Lado">
-              {(["derecho", "izquierdo", "bilateral"] as const).map((l) => (
+              {(["derecho", "izquierdo", "bilateral", "no_aplica"] as const).map((l) => (
                 <OpcionEmbudo
                   key={l}
                   id={`o-lado-${l}`}
-                  letra={l === "derecho" ? "D" : l === "izquierdo" ? "I" : "B"}
+                  letra={
+                    l === "derecho" ? "D" : l === "izquierdo" ? "I" : l === "bilateral" ? "B" : "–"
+                  }
                   titulo={ETIQUETA_LADO[l]}
                   seleccionada={d.lado === l}
                   onClick={() => elegir((x) => ({ ...x, lado: l }))}
@@ -1371,6 +1375,30 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
           ) : undefined,
         };
       }
+      case "mayor": {
+        const sugerida = mayorPorRegla(d) ? "si" : "no";
+        return {
+          seccion: "Laboratorios de control",
+          pregunta: "¿Fue cirugía mayor?",
+          ayuda: "Si fue mayor, se sugiere la Hb de control.",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Cirugía mayor">
+              {(["si", "no"] as const).map((v) => (
+                <OpcionEmbudo
+                  key={v}
+                  id={`o-mayor-${v}`}
+                  letra={v === "si" ? "Sí" : "No"}
+                  color={v === "si" ? "morado" : "gris"}
+                  titulo={v === "si" ? "Sí, cirugía mayor" : "No"}
+                  etiqueta={sugerida === v ? "Sugerido" : undefined}
+                  seleccionada={d.mayor === v}
+                  onClick={() => elegir((x) => ({ ...x, mayor: v }))}
+                />
+              ))}
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      }
       case "labesp":
         return {
           seccion: "Laboratorios de control",
@@ -1565,7 +1593,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               : null;
         const ayudaHb =
           k === "hbpq"
-            ? `${[d.cirugiaInfo?.mayor || d.dx?.mayor ? "Se sugiere por cirugía mayor" : null, d.cirugiaInfo?.sangradoMl != null && d.cirugiaInfo.sangradoMl > cfg.sangrado_sugiere_hb_ml ? `sangró ${formatoLab(d.cirugiaInfo.sangradoMl, 0)} ml` : null].filter(Boolean).join(" y ") || "Si fue cirugía mayor o sangró más de 100 ml, se sugiere"}. ${L.rango}`
+            ? `${[d.mayor === "si" || (!d.mayor && mayorPorRegla(d)) ? "Se sugiere por cirugía mayor" : null, d.cirugiaInfo?.sangradoMl != null && d.cirugiaInfo.sangradoMl > cfg.sangrado_sugiere_hb_ml ? `sangró ${formatoLab(d.cirugiaInfo.sangradoMl, 0)} ml` : null].filter(Boolean).join(" y ") || "Si fue cirugía mayor o sangró más de 100 ml, se sugiere"}. ${L.rango}`
             : k === "glucosa" && d.cronicas?.includes("diabetes")
               ? `Última glucosa (tiene diabetes). ${L.rango}`
               : L.rango;
@@ -2240,6 +2268,13 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               />
             </GrupoResumen>
             <GrupoResumen titulo="Laboratorios de control">
+              <FilaResumen
+                id="s-mayor"
+                clave="Cirugía mayor"
+                valor={d.mayor === "si" ? "Sí" : d.mayor === "no" ? "No" : "—"}
+                etiqueta={pendiente(!d.mayor)}
+                onClick={editar("mayor")}
+              />
               {hbPosqxSugerida(d, cfg) ? (
                 <FilaResumen
                   id="s-hbpq"
@@ -2294,11 +2329,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
           <FilaResumen
             id="s-dx"
             clave="Diagnóstico"
-            valor={
-              d.dx
-                ? `${d.dx.texto}${d.lado ? (d.lado === "bilateral" ? " bilateral" : ` ${d.lado}`) : ""}`
-                : "—"
-            }
+            valor={d.dx ? `${d.dx.texto}${sufijoLado(d.lado)}` : "—"}
             detalle={d.dx ? (d.dx.cie10 ?? "Texto libre") : undefined}
             etiqueta={etiquetaObligatorio(d.dx !== null)}
             onClick={editar("dx")}

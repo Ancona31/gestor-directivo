@@ -6,12 +6,16 @@
  * él pidió editables (decisiones del 28-nov-2026, especificación del censo §16). Los que la
  * tercera ronda sustituyó (TP, INR, TTPa, plaquetas, lista de regiones de control de Hb) NO se
  * muestran hasta que la base tenga los valores nuevos: editarlos aquí confundiría.
+ *
+ * Incapacidades (E-18, entrevista 3): se quitan del censo; sus umbrales (incapacidad_aviso_1_dias,
+ * incapacidad_aviso_2_dias, incapacidad_prolongada_dias) siguen guardados en la base, sin
+ * mostrarse ni alertar. Si se ocupan, se agregan después.
  */
 
 export interface DefinicionUmbral {
   clave: string;
   titulo: string;
-  grupo: "Clínicos" | "Alertas de tiempo" | "Incapacidades" | "Quirófano y turnos";
+  grupo: "Clínicos" | "Alertas de tiempo" | "Quirófano y turnos";
   unidad: string;
   minimo: number;
   maximo: number;
@@ -130,33 +134,6 @@ export const UMBRALES_EDITABLES: DefinicionUmbral[] = [
     unidad: "horas",
     minimo: 1,
     maximo: 168,
-    paso: 1,
-  },
-  {
-    clave: "incapacidad_aviso_1_dias",
-    titulo: "Primer aviso",
-    grupo: "Incapacidades",
-    unidad: "días",
-    minimo: 1,
-    maximo: 365,
-    paso: 1,
-  },
-  {
-    clave: "incapacidad_aviso_2_dias",
-    titulo: "Segundo aviso",
-    grupo: "Incapacidades",
-    unidad: "días",
-    minimo: 1,
-    maximo: 365,
-    paso: 1,
-  },
-  {
-    clave: "incapacidad_prolongada_dias",
-    titulo: "Incapacidad prolongada",
-    grupo: "Incapacidades",
-    unidad: "días",
-    minimo: 1,
-    maximo: 365,
     paso: 1,
   },
   {
