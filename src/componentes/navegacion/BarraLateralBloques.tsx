@@ -52,8 +52,7 @@ export interface PropsBarraLateralBloques {
 const FILA =
   // Como .sb-item de navegacion-bloques.html: 32 px y 13.5 px con puntero fino; 44 px táctil.
   "group flex min-h-toque w-full items-center gap-[9px] rounded-[9px] px-2 py-1 text-subencabezado tracking-[-0.01em] [@media(pointer:fine)]:min-h-8 [@media(pointer:fine)]:text-[0.84375rem] transition-colors duration-(--duracion-instante)";
-const FILA_ELEGIDA =
-  "bg-[color-mix(in_srgb,var(--color-acento-solido)_15%,transparent)] font-semibold text-acento-seleccion";
+const FILA_ELEGIDA = "bg-seleccion font-semibold text-acento-seleccion";
 const FILA_NORMAL =
   "texto-sobre-vidrio font-medium text-texto active:bg-relleno [@media(hover:hover)]:hover:bg-relleno-suave";
 const MOSAICO =

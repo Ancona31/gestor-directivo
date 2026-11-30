@@ -88,9 +88,10 @@ export function BarraLateral({ nombre, destinos, activo, pie }: PropsBarraLatera
                         // Como .sb-item de las maquetas: 30 px con puntero fino, 44 px táctil.
                         "group flex min-h-toque items-center gap-[9px] rounded-[9px] px-2 py-[3px] text-subencabezado tracking-[-0.01em] [@media(pointer:fine)]:min-h-[30px] [@media(pointer:fine)]:text-[0.8125rem]",
                         "transition-colors duration-(--duracion-instante)",
-                        // Elegido: tinte azul suave con texto azul (no un bloque sólido).
+                        // Elegido: tinte suave del tema con su texto (no un bloque sólido); en el
+                        // tema "Actual" y en oscuro, azul.
                         actual
-                          ? "bg-[color-mix(in_srgb,var(--color-acento-solido)_15%,transparent)] font-semibold text-acento-seleccion"
+                          ? "bg-seleccion font-semibold text-acento-seleccion"
                           : "texto-sobre-vidrio font-medium text-texto active:bg-relleno [@media(hover:hover)]:hover:bg-relleno-suave",
                       )}
                     >

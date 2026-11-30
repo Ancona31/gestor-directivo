@@ -12,6 +12,7 @@ import {
   Modal,
   Pantalla,
 } from "@/componentes/ui";
+import { RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { bloquearAhora, cerrarMiDispositivo, definirPin } from "@/lib/servidor/acceso-personal";
 import { CampoPin } from "../_acceso/CampoPin";
@@ -104,6 +105,10 @@ export function MiAcceso({
               setPinAbierto(true);
             }}
           />
+        </Lista>
+
+        <Lista titulo="Apariencia" pie="Color del modo claro, intensidad y claro u oscuro.">
+          <FilaLista href={RUTA_TEMA} icono="luna" colorIcono="indigo" titulo="Tema" />
         </Lista>
 
         <Lista
