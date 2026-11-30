@@ -11,8 +11,9 @@
 - **Plantilla de residentes** con su propia pantalla y su propio flujo de alta (copia el de médico de base, con sus campos).
 - **Entrega de guardia:** la hacen los residentes; los médicos de base rara vez reciben guardia (sigue disponible para todos).
 
-## Criterios del orquestador, por confirmar con Ángel al verlo
+## Respuestas de Ángel (30 nov)
 
-- Rotación en orden fijo, una guardia por día a partir de una fecha de arranque, con ajustes a mano del jefe para un día concreto (festivos, cambios entre residentes).
-- En la entrega, el sistema propone quién entrega y quién recibe según el rol; se corrige de un toque.
-- Todo residente puede tener guardia, también los rotantes; la guardia es opcional (un residente puede estar sin guardia asignada), modelada como asignación y no como campo vacío.
+- **Rotación en orden fijo, una guardia por día, sin saltar** (A, B, C, D, A…), calculada desde una fecha de arranque. Sin ajustes a mano por fecha ni intercambios, por ahora.
+- **En la entrega, el sistema propone** quién entrega y quién recibe según el rol; se corrige de un toque.
+- **Todos los residentes pertenecen a una guardia, de planta y rotantes.** La guardia es obligatoria al dar de alta a un residente.
+- En la consola de Jefatura, médicos de base y residentes van en **dos plantillas separadas**, cada una con sus columnas propias; hoy aparecían mezclados en la misma tabla.
