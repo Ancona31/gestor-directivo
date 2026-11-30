@@ -31,15 +31,25 @@ describe("diasRestantesLab (app.lab_dias_restantes)", () => {
   });
   it("plazo inválido: nunca menos de 1 día; vacío usa el de fábrica", () => {
     expect(diasRestantesLab("2026-11-01T10:00:00-06:00", 0, "2026-11-02T10:00:00-06:00")).toBe(0);
-    expect(diasRestantesLab("2026-11-01T10:00:00-06:00", null, "2026-12-01T10:00:00-06:00")).toBe(0);
-    expect(diasRestantesLab("2026-11-01T10:00:00-06:00", Number.NaN, "2026-12-01T10:00:00-06:00")).toBe(0);
+    expect(diasRestantesLab("2026-11-01T10:00:00-06:00", null, "2026-12-01T10:00:00-06:00")).toBe(
+      0,
+    );
+    expect(
+      diasRestantesLab("2026-11-01T10:00:00-06:00", Number.NaN, "2026-12-01T10:00:00-06:00"),
+    ).toBe(0);
   });
 });
 
 describe("requeridos, vencidos y texto", () => {
   it("Hb, TP y plaquetas siempre; glucosa del diabético; TSH del tiroideo", () => {
     expect(labsRequeridos([])).toEqual(["hb", "tp", "plaquetas"]);
-    expect(labsRequeridos(["tiroides", "diabetes"])).toEqual(["hb", "tp", "plaquetas", "glucosa", "tsh"]);
+    expect(labsRequeridos(["tiroides", "diabetes"])).toEqual([
+      "hb",
+      "tp",
+      "plaquetas",
+      "glucosa",
+      "tsh",
+    ]);
   });
   it("vigenciaDeLabs: solo los requeridos con valor; el más próximo manda", () => {
     const ahora = "2026-12-01T09:00:00-06:00";
@@ -88,8 +98,16 @@ describe("vigenciaDeToma", () => {
     vencidos: [],
   };
   it("la toma que tiene el valor vigente dice cuándo vence", () => {
-    expect(vigenciaDeToma(v, ["L1"])).toEqual({ restantes: 2, texto: "Vence en 2 días", atencion: true });
-    expect(vigenciaDeToma(v, ["L2"])).toEqual({ restantes: 29, texto: "Vence en 29 días", atencion: false });
+    expect(vigenciaDeToma(v, ["L1"])).toEqual({
+      restantes: 2,
+      texto: "Vence en 2 días",
+      atencion: true,
+    });
+    expect(vigenciaDeToma(v, ["L2"])).toEqual({
+      restantes: 29,
+      texto: "Vence en 29 días",
+      atencion: false,
+    });
   });
   it("una toma reemplazada o sin requeridos no dice nada; sin protocolo tampoco", () => {
     expect(vigenciaDeToma(v, ["L0"])).toBeNull();

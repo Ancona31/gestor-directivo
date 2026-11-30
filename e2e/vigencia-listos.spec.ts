@@ -86,7 +86,11 @@ async function protocoloCon(s: ServicioCenso, estanciaId: string, tomado: string
     p_fijos: { hb: 13.1, tp_seg: 12, plaquetas: 240000 },
   });
   for (const tipo of ["vpo", "vpa"])
-    await llamar("fn_capturar_valoracion", { p_estancia: estanciaId, p_tipo: tipo, p_resultado: "apto" });
+    await llamar("fn_capturar_valoracion", {
+      p_estancia: estanciaId,
+      p_tipo: tipo,
+      p_resultado: "apto",
+    });
   for (let vuelta = 0; vuelta < 2; vuelta++) {
     const ids = psql(`select string_agg(id::text, ',') from public.pendientes
                        where estancia_id = '${estanciaId}' and estado = 'abierto'
@@ -313,9 +317,13 @@ test.describe("escritorio", () => {
     await esperarHidratacion(de45);
     await expect(async () => {
       await de45.click();
-      await expect(page.getByText("Laboratorios vigentes 45 días.")).toBeVisible({ timeout: 2_000 });
+      await expect(page.getByText("Laboratorios vigentes 45 días.")).toBeVisible({
+        timeout: 2_000,
+      });
     }).toPass({ timeout: 20_000 });
-    expect(psql(`select app.config_censo('${e.j.servicioId}') ->> 'vigencia_labs_dias'`)).toBe("45");
+    expect(psql(`select app.config_censo('${e.j.servicioId}') ->> 'vigencia_labs_dias'`)).toBe(
+      "45",
+    );
     await page.goto("/jefatura");
     await page.waitForLoadState("load");
     await expect(
@@ -328,7 +336,9 @@ test.describe("escritorio", () => {
 });
 
 test.describe("teléfono del jefe", () => {
-  test("la programación en la versión compacta; cada renglón abre la ficha", async ({ browser }) => {
+  test("la programación en la versión compacta; cada renglón abre la ficha", async ({
+    browser,
+  }) => {
     const ctx = await contexto(browser, 390, false);
     const page = await ctx.newPage();
     const e = await escenario();
@@ -370,7 +380,9 @@ test.describe("ingreso con foto de la hoja", () => {
     await embudo(page).getByLabel("Agregado").fill("1M1990OR");
     await opcion(page, "Continuar").click();
     await opcion(page, /Fractura de la epífisis inferior del radio/).click();
-    await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal izquierdo");
+    await embudo(page)
+      .getByLabel("Complemento diagnóstico")
+      .fill("Fractura de radio distal izquierdo");
     await opcion(page, "Continuar").click();
     await opcion(page, /En espera de cama/).click();
     await opcion(page, /No, ninguna/).click();
@@ -447,7 +459,9 @@ test.describe("ingreso con foto de la hoja", () => {
     } as never);
     expect(error).toBeNull();
     const bateriaId = (b as { bateria_id: string }).bateria_id;
-    const lab = psql(`select id from public.laboratorios_personalizados where bateria_id = '${bateriaId}'`);
+    const lab = psql(
+      `select id from public.laboratorios_personalizados where bateria_id = '${bateriaId}'`,
+    );
     await c.schema("app").rpc("fn_anular_laboratorio_personalizado", {
       p_laboratorio: lab,
       p_motivo: "Prueba",
@@ -464,9 +478,9 @@ test.describe("ingreso con foto de la hoja", () => {
       p_clave_idempotencia: crypto.randomUUID(),
     } as never);
     expect(vacia.error?.message).toContain("Captura al menos un valor");
-    expect(
-      psql(`select count(*) from public.adjuntos where estancia_id = '${estanciaId}'`),
-    ).toBe("0");
+    expect(psql(`select count(*) from public.adjuntos where estancia_id = '${estanciaId}'`)).toBe(
+      "0",
+    );
     expect(
       psql(`select count(*) from public.pendientes where estancia_id = '${estanciaId}'
               and tipo = 'labs_prequirurgicos' and estado = 'abierto'`),

@@ -170,7 +170,10 @@ describe("bateriaTieneValores (la hoja nunca sustituye la captura)", () => {
     expect(bateriaTieneValores({ ...bateriaEnBlanco(), valores: { hb: " " } })).toBe(false);
     expect(bateriaTieneValores({ ...bateriaEnBlanco(), valores: { hb: "12.1" } })).toBe(true);
     expect(
-      bateriaTieneValores({ ...bateriaEnBlanco(), otros: [{ id: "o", nombre: "PCR", valor: "3", unidad: "" }] }),
+      bateriaTieneValores({
+        ...bateriaEnBlanco(),
+        otros: [{ id: "o", nombre: "PCR", valor: "3", unidad: "" }],
+      }),
     ).toBe(true);
   });
 });

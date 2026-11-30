@@ -16,7 +16,12 @@ const fila = (id: string, x: Partial<ProgramarCrudo>): ProgramarCrudo => ({
   cama: "301-A",
   cama_ajena: false,
   nombre: `Paciente ${id}`,
-  diagnostico: { cie10: "S82.2", texto: "Fractura de tibia derecha", lado: "derecho", descripcion: null },
+  diagnostico: {
+    cie10: "S82.2",
+    texto: "Fractura de tibia derecha",
+    lado: "derecho",
+    descripcion: null,
+  },
   nacio_en: hace(100),
   condicion: "listo",
   motivos: [],
@@ -123,12 +128,17 @@ describe("programación del tablero (app.programacion_servicio)", () => {
   });
 
   it("textos de apoyo", () => {
-    expect(textoFaltante({ faltante: "otro", descripcion: "Para programar: ecocardiograma (pidió el cirujano)" })).toBe(
-      "Ecocardiograma",
-    );
+    expect(
+      textoFaltante({
+        faltante: "otro",
+        descripcion: "Para programar: ecocardiograma (pidió el cirujano)",
+      }),
+    ).toBe("Ecocardiograma");
     expect(textoQuienPidio("otro", "Cardiología")).toBe("Cardiología");
     expect(textoQuienPidio("cirujano")).toBe("El cirujano");
     expect(textoQuienPidio(null)).toBeNull();
-    expect(rutaProgramar({ estancia_id: "e", pendiente_id: "p" })).toBe("/censo?paciente=e&pendiente=p");
+    expect(rutaProgramar({ estancia_id: "e", pendiente_id: "p" })).toBe(
+      "/censo?paciente=e&pendiente=p",
+    );
   });
 });

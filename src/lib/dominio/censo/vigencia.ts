@@ -34,7 +34,9 @@ export function diasRestantesLab(
   dias: number | null | undefined,
   ahora: string | Date = new Date(),
 ): number {
-  const plazo = Number.isFinite(dias) ? Math.max(1, Math.trunc(dias as number)) : VIGENCIA_LABS_FABRICA;
+  const plazo = Number.isFinite(dias)
+    ? Math.max(1, Math.trunc(dias as number))
+    : VIGENCIA_LABS_FABRICA;
   return aDias(diaMerida(tomadoEn)) + plazo - aDias(diaMerida(ahora));
 }
 

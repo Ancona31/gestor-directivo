@@ -158,9 +158,9 @@ describe("vigencia de laboratorios (0155)", () => {
   });
   it("el día 30 sigue verde; fuera del protocolo no cuenta", () => {
     const hoy = "2026-11-30T23:59:00-06:00";
-    expect(semaforoPrequirurgico({ ...completo, labs, vigenciaAplica: true, ahora: hoy }).color).toBe(
-      "verde",
-    );
+    expect(
+      semaforoPrequirurgico({ ...completo, labs, vigenciaAplica: true, ahora: hoy }).color,
+    ).toBe("verde");
     expect(semaforoPrequirurgico({ ...completo, labs, ahora }).color).toBe("verde");
   });
   it("el plazo es del servicio", () => {

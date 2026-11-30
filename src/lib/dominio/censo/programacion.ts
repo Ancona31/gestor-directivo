@@ -115,7 +115,10 @@ export function textoFaltante(f: Pick<FaltanteProgramacion, "faltante" | "descri
 }
 
 /** "Anestesiología" · el texto de "Otro" · null. */
-export function textoQuienPidio(pidio: string | null | undefined, otro?: string | null): string | null {
+export function textoQuienPidio(
+  pidio: string | null | undefined,
+  otro?: string | null,
+): string | null {
   if (!pidio) return null;
   if (pidio === "otro") return otro?.trim() || "Otro servicio";
   return QUIEN[pidio] ?? pidio;
@@ -175,12 +178,20 @@ export function armarProgramacion(
     };
   };
   const orden = (a: RenglonProgramacion, b: RenglonProgramacion) =>
-    t(a.desde) - t(b.desde) || t(a.nacioEn) - t(b.nacioEn) || a.pendienteId.localeCompare(b.pendienteId);
+    t(a.desde) - t(b.desde) ||
+    t(a.nacioEn) - t(b.nacioEn) ||
+    a.pendienteId.localeCompare(b.pendienteId);
   const todos = (crudo.programar ?? []).map((p) => ({ p, r: renglon(p) }));
   return {
     generadoEn: crudo.generado_en,
     umbralHoras,
-    listos: todos.filter((x) => x.p.condicion === "listo").map((x) => x.r).sort(orden),
-    condicionados: todos.filter((x) => x.p.condicion === "condicionado").map((x) => x.r).sort(orden),
+    listos: todos
+      .filter((x) => x.p.condicion === "listo")
+      .map((x) => x.r)
+      .sort(orden),
+    condicionados: todos
+      .filter((x) => x.p.condicion === "condicionado")
+      .map((x) => x.r)
+      .sort(orden),
   };
 }

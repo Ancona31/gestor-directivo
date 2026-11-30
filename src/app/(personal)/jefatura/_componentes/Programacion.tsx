@@ -99,7 +99,7 @@ export function RenglonCondicionado({ r, ahora }: { r: RenglonProgramacion; ahor
             Falta: {r.falta}
             {r.pidio ? <span className="text-texto-secundario"> · pidió {r.pidio}</span> : null}
           </small>
-          <small className="block truncate text-[0.75rem] text-texto-secundario tabular-nums">
+          <small className="line-clamp-2 text-[0.75rem] text-texto-secundario tabular-nums">
             <span
               data-alerta={alerta ? "" : undefined}
               className={alerta ? "font-bold text-naranja-texto" : undefined}

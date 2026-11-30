@@ -34,20 +34,20 @@ export async function leerTablero(): Promise<DatosTablero> {
   const { cliente } = await jefeDeLaPeticion();
   const [{ servicio }, hoy, censo, entregas, personal, accesos, antiguos, programacion] =
     await Promise.all([
-    leerServicio(),
-    leerHoyEnElPiso(cliente),
-    leerCensoCrudo(cliente),
-    cliente
-      .from("entregas_guardia")
-      .select("entrega_por, recibe_id, pacientes, secciones, entregada_en")
-      .order("entregada_en", { ascending: false })
-      .limit(2),
-    cliente.from("personal").select("id, nombre_completo"),
-    leerAvisosAcceso(),
-    // Una tarjeta más: si falla, el tablero se muestra sin ella.
-    leerPendientesAntiguos(cliente).catch(() => null),
-    leerProgramacion(cliente).catch(() => null),
-  ]);
+      leerServicio(),
+      leerHoyEnElPiso(cliente),
+      leerCensoCrudo(cliente),
+      cliente
+        .from("entregas_guardia")
+        .select("entrega_por, recibe_id, pacientes, secciones, entregada_en")
+        .order("entregada_en", { ascending: false })
+        .limit(2),
+      cliente.from("personal").select("id, nombre_completo"),
+      leerAvisosAcceso(),
+      // Una tarjeta más: si falla, el tablero se muestra sin ella.
+      leerPendientesAntiguos(cliente).catch(() => null),
+      leerProgramacion(cliente).catch(() => null),
+    ]);
   if (entregas.error)
     throw new Error(`No se pudo leer la entrega de guardia: ${entregas.error.message}`);
   const nombres = new Map((personal.data ?? []).map((p) => [p.id, p.nombre_completo]));
