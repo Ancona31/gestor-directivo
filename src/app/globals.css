@@ -236,7 +236,9 @@
   --color-borde-control: #8a8a8e;
   --color-foco: #0071e3;
 
-  --color-acento: #0066d6;
+  /* Texto azul (enlaces, botón plano): azul en todos los temas; en los de color, un punto más
+     oscuro para AA sobre el ambiente teñido y su resplandor. */
+  --color-acento: var(--t-acento);
   --color-acento-solido: #0071e3;
   --color-acento-solido-presionado: #0060c2;
   --color-sobre-acento: #ffffff;
@@ -643,8 +645,8 @@
   --t-saturacion: 190%;
   --t-brillo: 1.06;
   --t-texto: #000000;
-  --t-texto-2: #5e5e63;
-  --t-texto-2-vidrio: #525257;
+  --t-texto-2: #58585d;
+  --t-texto-2-vidrio: #4c4c51;
   --t-texto-3: #616166;
   --t-texto-4: #b8b8bd;
   --t-separador: rgb(60 60 67 / 0.17);
@@ -657,6 +659,7 @@
   --t-sel: #0071e3;
   --t-sel-p: 15%;
   --t-seleccion-texto: #0057b8;
+  --t-acento: #0060c9;
   --t-verde-texto: #1b7a34;
   --t-naranja-texto: #a33f00;
   --t-rojo-texto: #c4140c;
@@ -694,6 +697,7 @@
   --t-sel: #1f5e45;
   --t-sel-p: 14%;
   --t-seleccion-texto: #1a543d;
+  --t-acento: #0052b0;
   --t-verde-texto: #17773a;
   --t-naranja-texto: #b03800;
   --t-rojo-texto: #b3000f;
@@ -732,6 +736,7 @@
   --t-sel: #1e5a8a;
   --t-sel-p: 14%;
   --t-seleccion-texto: #1a4e78;
+  --t-acento: #0052b0;
   --t-verde-texto: #1a7a35;
   --t-naranja-texto: #b03800;
   --t-rojo-texto: #b3000f;
@@ -771,6 +776,7 @@
   --t-sel: #3a414c;
   --t-sel-p: 11%;
   --t-seleccion-texto: #2f353e;
+  --t-acento: #0052b0;
   --t-verde-texto: #1a7a35;
   --t-naranja-texto: #b03800;
   --t-rojo-texto: #b3000f;
@@ -1705,6 +1711,8 @@ html:active-view-transition-type(tema)::view-transition-new(*) {
 
 /* ── TablaDatos (escritorio denso) ── */
 .encabezado-vidrio {
+  /* Como .vidrio: el secundario un punto más oscuro sobre el material. */
+  --color-texto-secundario: var(--texto-secundario-vidrio);
   position: sticky;
   top: 0;
   height: 2rem;
@@ -1841,10 +1849,14 @@ kbd.tecla {
   height: 32.5rem;
   z-index: -1;
   pointer-events: none;
+  /* Geometría del teléfono de docs/maquetas/modo-claro-color.html (.screen .mac-amb, al 80 %),
+     llevada a la capa de 520 px: el resplandor fuerte queda en la esquina y no detrás del
+     encabezado, así el texto secundario y los enlaces pasan AA también al 140 %. */
+  opacity: 0.8;
   background:
-    radial-gradient(60% 70% at 12% 8%, var(--resplandor-1, transparent), transparent 70%),
-    radial-gradient(50% 60% at 88% 0%, var(--resplandor-2, transparent), transparent 70%),
-    radial-gradient(40% 50% at 60% 40%, var(--resplandor-3, transparent), transparent 70%);
+    radial-gradient(90% 73% at 0% 0%, var(--resplandor-1, transparent), transparent 72%),
+    radial-gradient(70% 57% at 100% 19%, var(--resplandor-2, transparent), transparent 70%),
+    radial-gradient(60% 38% at 45% 50%, var(--resplandor-3, transparent), transparent 70%);
 }
 /* Tableta y escritorio (como .amb-fixed de la maqueta): a toda la ventana y fija, en su capa
    propia (no background-attachment: fixed, que repinta todo al desplazar). */
@@ -1853,6 +1865,7 @@ kbd.tecla {
     position: fixed;
     inset: 0;
     height: auto;
+    opacity: 1;
     /* Geometría de docs/maquetas/modo-claro-color.html (.mac-amb): resplandores más grandes y
        un cuarto abajo a la derecha (el segundo al 60 %). */
     background:
@@ -1864,6 +1877,41 @@ kbd.tecla {
         color-mix(in srgb, var(--resplandor-2, transparent) 60%, transparent),
         transparent 70%
       );
+  }
+}
+/* El oscuro NO cambia (decisión del 30-nov): conserva la geometría de antes del tema por
+   persona (la nueva, de modo-claro-color.html, es solo del claro). Mismas dos ramas que la
+   variante `dark`: forzado con data-apariencia="oscura", o el del sistema si no es "clara". */
+:root[data-apariencia="oscura"] .lienzo-ambiente::before {
+  opacity: 1;
+  background:
+    radial-gradient(60% 70% at 12% 8%, var(--resplandor-1, transparent), transparent 70%),
+    radial-gradient(50% 60% at 88% 0%, var(--resplandor-2, transparent), transparent 70%),
+    radial-gradient(40% 50% at 60% 40%, var(--resplandor-3, transparent), transparent 70%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-apariencia="clara"]) .lienzo-ambiente::before {
+    opacity: 1;
+    background:
+      radial-gradient(60% 70% at 12% 8%, var(--resplandor-1, transparent), transparent 70%),
+      radial-gradient(50% 60% at 88% 0%, var(--resplandor-2, transparent), transparent 70%),
+      radial-gradient(40% 50% at 60% 40%, var(--resplandor-3, transparent), transparent 70%);
+  }
+}
+@media (min-width: 48rem) {
+  :root[data-apariencia="oscura"] .lienzo-ambiente::before {
+    background:
+      radial-gradient(55% 75% at 0% 0%, var(--resplandor-1, transparent), transparent 72%),
+      radial-gradient(45% 55% at 100% 0%, var(--resplandor-2, transparent), transparent 70%),
+      radial-gradient(60% 60% at 20% 100%, var(--resplandor-3, transparent), transparent 70%);
+  }
+}
+@media (min-width: 48rem) and (prefers-color-scheme: dark) {
+  :root:not([data-apariencia="clara"]) .lienzo-ambiente::before {
+    background:
+      radial-gradient(55% 75% at 0% 0%, var(--resplandor-1, transparent), transparent 72%),
+      radial-gradient(45% 55% at 100% 0%, var(--resplandor-2, transparent), transparent 70%),
+      radial-gradient(60% 60% at 20% 100%, var(--resplandor-3, transparent), transparent 70%);
   }
 }
 /* Dentro de una caja (muestras): el ambiente se queda en la caja. */

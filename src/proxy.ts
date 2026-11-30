@@ -184,10 +184,12 @@ async function conApariencia(
   cliente: ReturnType<typeof clienteConCookies>,
   fuera: NextResponse,
 ): Promise<NextResponse> {
-  const destino = request.headers.get("sec-fetch-dest");
+  // Carga de página: pide HTML y no es una petición de React (RSC) ni una precarga. No se usa
+  // Sec-Fetch-Dest: cuando el service worker (public/sw.js) reenvía la navegación, llega vacío.
   const esDocumento =
     request.method === "GET" &&
-    (destino ? destino === "document" : !request.headers.has("rsc")) &&
+    (request.headers.get("accept") ?? "").includes("text/html") &&
+    !request.headers.has("rsc") &&
     !request.headers.has("next-router-prefetch");
   if (!esDocumento) return fuera;
   const { data, error } = await cliente

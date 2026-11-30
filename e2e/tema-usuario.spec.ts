@@ -91,6 +91,7 @@ async function entrarJefe(page: Page, j: Jefatura) {
   await page.getByLabel("Contraseña").fill(j.contrasena);
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page).toHaveURL(/\/jefatura$/);
+  await page.waitForLoadState("networkidle");
 }
 
 function enBase(personaId: string) {
@@ -195,6 +196,9 @@ test("cada persona elige su tema e intensidad; se ve en Hoy y Censo, persiste y 
   await esperarTema(page, DE_FABRICA);
   await expect(page.locator("[data-estado-tema]")).toHaveAttribute("data-estado-tema", "guardado");
   await expect.poll(() => enBase(residenteId)).toBe("actual.100.automatica");
+  // Su otro dispositivo (con el service worker ya activo) lo recoge en la siguiente carga.
+  await otra.reload();
+  await esperarTema(otra, DE_FABRICA);
 
   await Promise.all([telefono.close(), computadora.close(), medico.close()]);
 });
@@ -211,7 +215,7 @@ test("sin parpadeo: el primer pintado ya trae el tema (HTML servido y sin JavaSc
   const elegido: PreferenciaApariencia = { tema: "piedra", intensidad: 70, apariencia: "clara" };
 
   const ctx = await contexto(browser);
-  const page = await abrirEnlace(ctx, j, j.residente);
+  await abrirEnlace(ctx, j, j.residente);
 
   // El HTML servido: el proxy manda la cookie espejo al día EN LA MISMA respuesta, y el guion
   // del <head> va antes del <body>. Se pide con la cookie vieja (de fábrica) para que la corrija.
@@ -220,7 +224,7 @@ test("sin parpadeo: el primer pintado ya trae el tema (HTML servido y sin JavaSc
     .map((c) => `${c.name}=${c.name === "gd_apariencia" ? "actual.100.automatica" : c.value}`)
     .join("; ");
   const respuesta = await ctx.request.get("/hoy", {
-    headers: { cookie: cabecera, "sec-fetch-dest": "document" },
+    headers: { cookie: cabecera, accept: "text/html", "sec-fetch-dest": "document" },
     maxRedirects: 0,
   });
   expect(respuesta.status()).toBe(200);

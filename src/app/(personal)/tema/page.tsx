@@ -1,29 +1,34 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { Esqueleto } from "@/componentes/ui";
 import { deFilaBase } from "@/lib/apariencia/apariencia";
 import { RUTA_MI_ACCESO } from "@/lib/acceso/rutas-acceso";
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
-import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { EditorTema } from "./EditorTema";
 
 export const metadata: Metadata = { title: "Tema · Gestor Directivo" };
 
 /**
- * Tema de cada persona (0130): jefe, médicos de base y residentes. Va dentro del marco del piso
- * para que la vista previa sea la interfaz misma (ambiente, vidrio y barra lateral cambian en
- * vivo). Se llega desde Mi acceso (teléfono y computadora propios) y desde la jefatura.
+ * Tema de cada persona (0130): jefe, médicos de base y residentes. Pantalla empujada (con
+ * "volver", sin pestañas), sobre el ambiente clínico: el fondo, sus resplandores, el vidrio del
+ * botón de volver y las tarjetas cambian en vivo con cada toque, y cada muestra enseña la
+ * interfaz en miniatura. Se llega desde Mi acceso (teléfono y computadora propios) y desde la
+ * jefatura.
  */
 export default function PaginaTema() {
   return (
-    <Suspense
-      fallback={
-        <MarcoPiso activo="/tema" quien={null}>
-          <CargandoPiso titulo="Tema" />
-        </MarcoPiso>
-      }
-    >
-      <Contenido />
-    </Suspense>
+    <main data-ambiente="clinico" className="lienzo-ambiente flex min-h-dvh flex-col">
+      <Suspense
+        fallback={
+          <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-gutter pt-20">
+            <Esqueleto forma="linea" etiqueta="Cargando Tema" className="w-1/3" />
+            <Esqueleto forma="bloque" className="h-48 w-full" etiqueta="" />
+          </div>
+        }
+      >
+        <Contenido />
+      </Suspense>
+    </main>
   );
 }
 
@@ -40,8 +45,6 @@ async function Contenido() {
       ? { href: RUTA_MI_ACCESO, etiqueta: "Mi acceso" }
       : { href: "/hoy", etiqueta: "Hoy" };
   return (
-    <MarcoPiso activo="/tema" quien={quien}>
-      <EditorTema inicial={deFilaBase(fila)} editable={Boolean(fila?.editable)} volver={volver} />
-    </MarcoPiso>
+    <EditorTema inicial={deFilaBase(fila)} editable={Boolean(fila?.editable)} volver={volver} />
   );
 }
