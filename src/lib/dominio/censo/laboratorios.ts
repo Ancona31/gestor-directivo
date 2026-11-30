@@ -185,7 +185,33 @@ export interface Adjunto {
   ingreso_en?: string;
   /** Foto de VPO, VPA o ECG: el pendiente al que quedó ligada (0120). */
   pendiente_id?: string | null;
-  pendiente_tipo?: "vpo" | "vpa" | "ecg" | null;
+  pendiente_tipo?: TipoPendienteConFoto | null;
+}
+
+/**
+ * Pendientes cuya foto tiene lugar fijo (0135): VPO, VPA y ECG van como documento (PDF);
+ * tele de tórax y radiografía de control, como estudio de imagen (Rx por omisión, editable).
+ */
+export type TipoPendienteConFoto = "vpo" | "vpa" | "ecg" | "rx_torax" | "rx_control";
+export const PENDIENTES_DOCUMENTO_CON_FOTO: readonly TipoPendienteConFoto[] = ["vpo", "vpa", "ecg"];
+export const PENDIENTES_ESTUDIO_CON_FOTO: readonly TipoPendienteConFoto[] = [
+  "rx_torax",
+  "rx_control",
+];
+export const esPendienteConFoto = (t: string): t is TipoPendienteConFoto =>
+  (PENDIENTES_DOCUMENTO_CON_FOTO as readonly string[]).includes(t) ||
+  (PENDIENTES_ESTUDIO_CON_FOTO as readonly string[]).includes(t);
+export const fotoEsEstudio = (t: TipoPendienteConFoto) =>
+  (PENDIENTES_ESTUDIO_CON_FOTO as readonly string[]).includes(t);
+
+/** Lugar fijo: un pendiente con foto (abierto o resuelto) y sus fotos (app.fotos_de_pendientes). */
+export interface FotosDePendiente {
+  pendiente_id: string;
+  tipo: TipoPendienteConFoto;
+  estado: "abierto" | "resuelto";
+  creado_en: string;
+  cerrado_en: string | null;
+  fotos: Adjunto[];
 }
 
 /** Nombre corto para la lista: "Radiografía · Cadera derecha AP" o el título del documento. */

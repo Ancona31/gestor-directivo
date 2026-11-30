@@ -616,6 +616,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fotos_de_pendientes":
+{ Args: { "p_estancia": string }; Returns: Json
+                           },
 "generar_codigo_telegram_jefe":
 { Args: { "personal": string }; Returns: string
                            },
@@ -783,6 +786,9 @@ export type Database = {
                            },
 "pendiente_nuevo":
 { Args: { "x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
+                           },
+"pendientes_con_foto":
+{ Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: (Database["public"]['Enums']["tipo_pendiente"])[]
                            },
 "persona_apariencia":
 { Args: Record<PropertyKey, never>; Returns: string

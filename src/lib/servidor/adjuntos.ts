@@ -30,6 +30,8 @@ export type EntradaAdjunto =
       descripcion?: string;
       /** AAAA-MM-DD del estudio; por omisión, hoy. */
       fecha?: string;
+      /** Pendiente de imagen (tele de tórax, Rx de control) al que queda ligado (0135). */
+      pendienteId?: string;
     }
   | {
       tipo: "documento";
@@ -64,7 +66,7 @@ export async function prepararSubidaAdjunto(
       p_titulo: entrada.tipo === "documento" ? entrada.titulo : undefined,
       p_paginas: entrada.tipo === "documento" ? entrada.paginas : undefined,
       p_fecha: entrada.fecha,
-      p_pendiente: entrada.tipo === "documento" ? entrada.pendienteId : undefined,
+      p_pendiente: entrada.pendienteId,
     }).filter(([, v]) => v !== undefined),
   ) as Database["app"]["Functions"]["fn_reservar_adjunto"]["Args"];
   const { data, error } = await cliente.schema("app").rpc("fn_reservar_adjunto", args);

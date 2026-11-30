@@ -7,12 +7,14 @@ import {
   corregirLaboratorio,
   ErrorCenso,
   leerAdjuntos,
+  leerFotosDePendientes,
   leerLaboratoriosPersonalizados,
   leerSugerenciasLaboratorio,
 } from "@/lib/datos/censo";
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import type {
   Adjunto,
+  FotosDePendiente,
   LabPersonalizado,
   ModalidadEstudio,
   SugerenciaLaboratorio,
@@ -126,6 +128,13 @@ export async function leerAdjuntosAccion(estanciaId: string): Promise<Resultado<
   return conSesion((c) => leerAdjuntos(c, estanciaId));
 }
 
+/** Lugar fijo: pendientes con foto (VPO, VPA, ECG, tele, Rx de control) y sus fotos. */
+export async function leerFotosDePendientesAccion(
+  estanciaId: string,
+): Promise<Resultado<FotosDePendiente[]>> {
+  return conSesion((c) => leerFotosDePendientes(c, estanciaId));
+}
+
 export type DatosAdjunto =
   | {
       tipo: "estudio";
@@ -133,6 +142,8 @@ export type DatosAdjunto =
       bytes: number;
       modalidad: ModalidadEstudio;
       descripcion?: string;
+      /** Foto de un pendiente de imagen (tele de tórax, Rx de control): el pendiente (0135). */
+      pendienteId?: string;
     }
   | {
       tipo: "documento";
@@ -159,6 +170,7 @@ export async function prepararAdjuntoAccion(
               bytes: datos.bytes,
               modalidad: datos.modalidad,
               descripcion: datos.descripcion?.trim() || undefined,
+              pendienteId: datos.pendienteId,
             }
           : {
               tipo: "documento",

@@ -42,6 +42,11 @@ import {
 } from "./acciones";
 import { TiraEstudios } from "@/componentes/censo/TiraEstudios";
 import { AnularIngreso } from "@/componentes/censo/ingreso/AnularIngreso";
+import {
+  FotoDeValoracion,
+  SeccionFotosDePendientes,
+  useFotosDePendientes,
+} from "./FotosDePendientes";
 import { SeccionAdjuntos } from "./Adjuntos";
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { usePiso } from "./contexto";
@@ -304,6 +309,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       {pestana === "estudios" ? (
         <div className="flex flex-col gap-6">
           <Laboratorios p={p} />
+          <SeccionFotosDePendientes estanciaId={p.estancia_id} paciente={p.paciente.nombre} />
           <SeccionAdjuntos p={p} />
         </div>
       ) : (
@@ -1062,6 +1068,9 @@ function Valoraciones({ p }: { p: PacienteDelCenso }) {
     { clave: "VPO", v: p.valoraciones.vpo },
     { clave: "VPA", v: p.valoraciones.vpa },
   ];
+  // Lugar fijo de la foto de cada valoración (el pendiente más reciente de ese tipo).
+  const { lista: fotos } = useFotosDePendientes(p.estancia_id);
+  const fotoDe = (clave: string) => fotos?.filter((f) => f.tipo === clave.toLowerCase()).at(-1);
   return (
     <section className="flex flex-col gap-2" aria-label="Valoraciones">
       <h3 className="px-4 text-pie text-texto-secundario uppercase">Valoraciones</h3>
@@ -1106,6 +1115,11 @@ function Valoraciones({ p }: { p: PacienteDelCenso }) {
             ) : (
               <span className="text-subencabezado text-texto-secundario">Sin valoración</span>
             )}
+            <FotoDeValoracion
+              item={fotoDe(clave)}
+              estanciaId={p.estancia_id}
+              paciente={p.paciente.nombre}
+            />
           </div>
         ))}
       </div>

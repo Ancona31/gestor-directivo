@@ -17,9 +17,10 @@ import { Notificacion, type NombreIcono } from "@/componentes/ui";
 import type { TareaPreparacion, TipoPendiente } from "@/lib/dominio/censo";
 import {
   FotoDePendiente,
-  PENDIENTES_CON_FOTO,
+  pendienteConFoto,
   tituloFotoPendiente,
   type ControlFotoPendiente,
+  type ObjetivoFoto,
 } from "./FotoDePendiente";
 import {
   deshacerPendienteAccion,
@@ -63,6 +64,13 @@ interface ValorPiso {
   esJefe: boolean;
   /** Cuota de adjuntos por internamiento (banderas.censo): para avisar antes de subir. */
   cuotaAdjuntos: { archivos: number; mb: number };
+  /**
+   * Foto de un pendiente (VPO, VPA, ECG, tele, Rx de control) desde su lugar fijo: abre la
+   * cámara en el mismo toque. Siempre disponible, también después de resuelto.
+   */
+  tomarFoto: (o: ObjetivoFoto) => void;
+  /** Sube cada vez que se guarda una foto de pendiente: las listas de adjuntos se vuelven a leer. */
+  versionFotos: number;
 }
 
 const Contexto = createContext<ValorPiso | null>(null);
@@ -121,13 +129,11 @@ export function ProveedorPiso({
   // Con una tarjeta modal abierta (lista de Hoy en el piso), el resto de la página queda inerte:
   // el aviso con "Deshacer" se pinta dentro del <dialog> para poder tocarlo.
   const [destino, setDestino] = useState<Element | null>(null);
-  // Dónde vive la entrada de la cámara de "Foto": el diálogo del último aviso. No vuelve a
-  // null al cerrarse el aviso: la cámara ya abierta entrega la foto a esa misma entrada.
-  const [destinoFoto, setDestinoFoto] = useState<Element | null>(null);
   const foto = useRef<ControlFotoPendiente>(null);
+  const [versionFotos, setVersionFotos] = useState(0);
+  const tomarFoto = useCallback((o: ObjetivoFoto) => foto.current?.tomar(o), []);
   const mostrar = useCallback((a: AvisoPiso | null) => {
     setDestino(a ? document.querySelector("dialog[open]") : null);
-    if (a) setDestinoFoto(document.querySelector("dialog[open]"));
     setAviso(a);
   }, []);
   const avisar = useCallback((a: AvisoPiso) => mostrar(a), [mostrar]);
@@ -161,20 +167,27 @@ export function ProveedorPiso({
           quitar(pendienteId);
           return;
         }
-        const conFoto = de && PENDIENTES_CON_FOTO.includes(de.tipo) ? de : null;
+        const tipoFoto = de && pendienteConFoto(de.tipo) ? de.tipo : null;
         mostrar({
           titulo: "Resuelto",
           mensaje: r.valor.siguiente ? `${texto} · sigue "¿ya se tomaron?"` : texto,
           icono: "cheque",
           tono: "verde",
-          accionIcono: conFoto
-            ? {
-                etiqueta: `Tomar foto: ${tituloFotoPendiente(conFoto.tipo)}`,
-                texto: "Foto",
-                icono: "camara",
-                alElegir: () => foto.current?.tomar({ pendienteId, ...conFoto }),
-              }
-            : undefined,
+          accionIcono:
+            de && tipoFoto
+              ? {
+                  etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
+                  texto: "Foto",
+                  icono: "camara",
+                  alElegir: () =>
+                    foto.current?.tomar({
+                      pendienteId,
+                      estanciaId: de.estanciaId,
+                      tipo: tipoFoto,
+                      paciente: de.paciente,
+                    }),
+                }
+              : undefined,
           accion: {
             etiqueta: "Deshacer",
             alElegir: () =>
@@ -225,8 +238,22 @@ export function ProveedorPiso({
       sesionVencida,
       esJefe,
       cuotaAdjuntos,
+      tomarFoto,
+      versionFotos,
     }),
-    [ocultos, resolver, tareas, marcarTarea, avisar, revisar, sesionVencida, esJefe, cuotaAdjuntos],
+    [
+      ocultos,
+      resolver,
+      tareas,
+      marcarTarea,
+      avisar,
+      revisar,
+      sesionVencida,
+      esJefe,
+      cuotaAdjuntos,
+      tomarFoto,
+      versionFotos,
+    ],
   );
 
   return (
@@ -256,17 +283,18 @@ export function ProveedorPiso({
       })()}
       <FotoDePendiente
         ref={foto}
-        destinoEntrada={destinoFoto}
         alGuardando={() =>
           mostrar({ titulo: "Guardando la foto…", icono: "reloj-arena", tono: "acento" })
         }
-        alGuardar={(o) => {
-          mostrar({
-            titulo: "Foto guardada",
-            mensaje: `${tituloFotoPendiente(o.tipo)}${o.paciente ? ` · ${o.paciente}` : ""} · en Estudios y labs`,
-            icono: "documento",
-            tono: "verde",
-          });
+        alGuardar={(o, aviso) => {
+          if (aviso)
+            mostrar({
+              titulo: "Foto guardada",
+              mensaje: `${tituloFotoPendiente(o.tipo)}${o.paciente ? ` · ${o.paciente}` : ""} · en Estudios y labs`,
+              icono: "documento",
+              tono: "verde",
+            });
+          setVersionFotos((v) => v + 1);
           iniciar(() => router.refresh());
         }}
       />

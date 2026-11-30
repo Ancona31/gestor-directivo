@@ -119,7 +119,7 @@ begin
 
   -- Reglas
   assert pg_temp.error_de(format($q$select app.fn_reservar_adjunto('%s', 'estudio', 'image/jpeg', 1000, p_modalidad => 'rx', p_pendiente => '%s')$q$,
-                                 pg_temp.k('p1'), pg_temp.k('vpa'))) like '22023:%VPO, VPA o electrocardiograma%', 'solo documentos';
+                                 pg_temp.k('p1'), pg_temp.k('vpa'))) like '22023:%VPO, VPA, electrocardiograma%', 'VPA: solo como documento (0135)';
   assert pg_temp.error_de(format($q$select app.fn_reservar_adjunto('%s', 'documento', 'application/pdf', 1000, p_titulo => 'X', p_pendiente => '%s')$q$,
                                  pg_temp.k('p1'), pg_temp.k('otro'))) like '22023:%', 'solo VPO, VPA o ECG';
   assert pg_temp.error_de(format($q$select app.fn_reservar_adjunto('%s', 'documento', 'application/pdf', 1000, p_titulo => 'X', p_pendiente => '%s')$q$,
@@ -191,11 +191,7 @@ begin
        select j.unidad_id, j.servicio_id, j.estancia_id, j.paciente_id, '%s', 'documento', 'X', '%s'
          from public.adjuntos j where j.id = '%s'$q$, pg_temp.k('suelto'), pg_temp.k('vpa2'), pg_temp.k('adj_vpa')))
     like '23503:%adjuntos_pendiente_misma_estancia%', 'el pendiente debe ser de la misma estancia';
-  assert pg_temp.error_de(format(
-    $q$insert into public.adjuntos (unidad_id, servicio_id, estancia_id, paciente_id, archivo_id, tipo, modalidad, pendiente_id)
-       select j.unidad_id, j.servicio_id, j.estancia_id, j.paciente_id, '%s', 'estudio', 'rx', '%s'
-         from public.adjuntos j where j.id = '%s'$q$, pg_temp.k('suelto'), pg_temp.k('vpa'), pg_temp.k('adj_vpa')))
-    like '23514:%', 'solo documentos';
+  -- La pareja tipo de archivo ↔ tipo de pendiente la valida la reserva (0135; ver 135_*.sql).
 end $$;
 
 rollback;
