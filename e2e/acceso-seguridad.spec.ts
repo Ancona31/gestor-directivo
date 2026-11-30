@@ -127,6 +127,9 @@ test("enlace reabierto en el mismo teléfono: la pantalla vieja de Desbloquear n
   await page.getByRole("button", { name: "Usar huella o cara" }).click();
   await page.getByRole("button", { name: "Ahora no" }).click();
   await expect(page).toHaveURL(/\/(hoy|inicio)$/);
+  // El toque anterior manda un latido de actividad (POST /api/actividad); si llega después de
+  // envejecer la sesión, la rejuvenece. Se espera a que la red quede quieta.
+  await page.waitForLoadState("networkidle");
   const [vieja] = await sesionesDe(servicioId);
   envejecerSesion(vieja.id, 16);
   await page.goto(`${LOCAL}/hoy`);
@@ -156,6 +159,9 @@ test("sin passkey: PIN de respaldo para desbloquear el teléfono", async ({ page
   await page.getByRole("button", { name: "Guardar PIN" }).click();
   await expect(page).toHaveURL(/\/(hoy|inicio)$/);
 
+  // El toque anterior manda un latido de actividad (POST /api/actividad); si llega después de
+  // envejecer la sesión, la rejuvenece. Se espera a que la red quede quieta.
+  await page.waitForLoadState("networkidle");
   const [sesion] = await sesionesDe(servicioId);
   envejecerSesion(sesion.id, 16);
   await page.goto("/hoy");
