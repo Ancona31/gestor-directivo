@@ -15,6 +15,7 @@ import {
 } from "react";
 import { Notificacion, type NombreIcono } from "@/componentes/ui";
 import {
+  EMBUDO_DE_PENDIENTE,
   UMBRAL_ANTIGUEDAD_FABRICA,
   type TareaPreparacion,
   type TipoPendiente,
@@ -184,6 +185,12 @@ export function ProveedorPiso({
 
   const resolver = useCallback(
     (pendienteId: string, texto: string, de?: ContextoPendiente) => {
+      // Los que no se palomean (Programar, "¿Va a requerir cirugía?", anotar cama): a su embudo.
+      const embudo = de ? EMBUDO_DE_PENDIENTE[de.tipo] : undefined;
+      if (de && embudo) {
+        router.push(`/censo/${de.estanciaId}/${embudo.embudo}`);
+        return;
+      }
       setOcultos((s) => new Set(s).add(pendienteId));
       iniciar(async () => {
         const r = await resolverPendienteAccion(pendienteId);
@@ -231,7 +238,7 @@ export function ProveedorPiso({
         });
       });
     },
-    [revisar, quitar, mostrar],
+    [revisar, quitar, mostrar, router],
   );
 
   const marcarTarea = useCallback(

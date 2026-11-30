@@ -13,6 +13,7 @@ import {
   Aviso,
   BotonPie,
   CampoEmbudo,
+  CasillaEmbudo,
   EmbudoGuiado,
   FilaResumen,
   GrupoOpcionesEmbudo,
@@ -272,6 +273,23 @@ export function EmbudoPasos({
     );
   }
 
+  /** Selección múltiple: un toque marca o desmarca; no avanza (avanza "Continuar"). */
+  function alternar(p: PasoSalida, o: OpcionPaso) {
+    if (ocupado) return;
+    const actuales = (a[p.id] ?? "").split(",").filter(Boolean);
+    const nuevos = actuales.includes(o.valor)
+      ? actuales.filter((x) => x !== o.valor)
+      : [...actuales, o.valor];
+    // Conserva el orden de las opciones (resumen estable).
+    const orden = (p.opciones ?? []).map((x) => x.valor).filter((x) => nuevos.includes(x));
+    setA((x) => {
+      const n: Record<string, string | undefined> = { ...x, [p.id]: orden.join(",") || undefined };
+      if (!orden.includes("otro")) delete n[`${p.id}_txt`];
+      return n as Respuestas;
+    });
+    setError(null);
+  }
+
   function continuar(p: PasoSalida, v?: string) {
     if (ocupado) return;
     const { a: n, f } = v === undefined ? { a, f: flujo } : conRespuesta(a, flujo, p.id, v);
@@ -404,7 +422,20 @@ export function EmbudoPasos({
       contenido = (
         <div className="flex flex-col gap-3">
           {flujo.historial.length === 0 ? arribaDeOpciones : null}
-          {actual.rejilla ? (
+          {actual.multiple ? (
+            <div role="group" aria-label={actual.pregunta} className="flex flex-col gap-2">
+              {opciones.map((o) => (
+                <CasillaEmbudo
+                  key={o.valor}
+                  id={`o-${actual.id}-${o.valor}`}
+                  titulo={o.titulo}
+                  descripcion={o.descripcion}
+                  marcada={(a[actual.id] ?? "").split(",").includes(o.valor)}
+                  onClick={() => alternar(actual, o)}
+                />
+              ))}
+            </div>
+          ) : actual.rejilla ? (
             <div role="group" aria-label={actual.pregunta} className="grid grid-cols-4 gap-2">
               {opciones.map((o) => (
                 <button
@@ -456,7 +487,15 @@ export function EmbudoPasos({
           {errorAviso}
         </div>
       );
-      pie = actual.despues ? (
+      pie = actual.multiple ? (
+        <BotonPie
+          id="f-ok"
+          disabled={!(a[actual.id] ?? "").split(",").filter(Boolean).length}
+          onClick={() => continuar(actual)}
+        >
+          Continuar
+        </BotonPie>
+      ) : actual.despues ? (
         <BotonPie variante="despues" id="f-despues" onClick={() => continuar(actual, DESPUES)}>
           {actual.despues}
         </BotonPie>

@@ -329,7 +329,9 @@ test("envío a tercer nivel: 8 toques y 1 escrito; unidad de la lista del jefe; 
   expect(e?.estado).toBe("en_evolucion");
 });
 
-test("a cargo de otro servicio: 7 toques; pide la actualización diaria", async ({ page }) => {
+test("pasa a otro servicio conservando su cama: 7 toques; pide la actualización diaria", async ({
+  page,
+}) => {
   const s = await preparar();
   const { estanciaId } = await pacienteEn(s, {
     nombre: `Paciente Prueba Otro ${s.sufijo}`,
@@ -339,13 +341,14 @@ test("a cargo de otro servicio: 7 toques; pide la actualización diaria", async 
   const m = new Medidor(page);
   await m.fila(estanciaId);
   await m.toca(masDeLaFicha(page));
-  await m.toca(page.getByRole("link", { name: /^A cargo de otro servicio/ }).first());
-  await m.toca(opcion(page, /^Medicina Interna/));
+  await m.toca(page.getByRole("link", { name: /^Pasa a otro servicio/ }).first());
+  await m.toca(opcion(page, /^Medicina interna/));
   await m.toca(opcion(page, /^Sepsis/));
-  await m.toca(opcion(page, /^Sigue en su cama/));
-  await m.toca(opcion(page, "Pasar a cargo de Medicina Interna"));
-  await expect(resultado(page)).toHaveText("A cargo de Medicina Interna");
+  await m.toca(opcion(page, /^Conserva su cama/));
+  await m.toca(opcion(page, "Pasar a Medicina interna"));
+  await expect(resultado(page)).toHaveText("Pasa a Medicina interna");
   expect(m.toques).toBeLessThanOrEqual(7);
+  expect((await estancia(estanciaId))?.cama).toBe("212");
   const e = await estancia(estanciaId);
   expect(e?.estado).toBe("en_evolucion");
   expect((await pendientesAbiertos(estanciaId)).map((p) => p.tipo)).toContain(

@@ -5,7 +5,7 @@
  * suman a la ocupación (precisión del 28-nov-2026; misma cuenta que app.ocupacion_servicio).
  */
 import { CONFIG_CENSO_FABRICA, type ConfigCenso } from "./config";
-import { estadoEfectivo, estanciaProlongada } from "./reglas";
+import { camaAjena, estadoEfectivo, estanciaProlongada } from "./reglas";
 import type { EstadoEstancia, ViaIngreso } from "./tipos";
 
 export interface FilaParaContar {
@@ -13,6 +13,8 @@ export interface FilaParaContar {
   prealta_hasta: string | null;
   dias_estancia: number;
   via_ingreso: ViaIngreso;
+  /** Cama de otro servicio (0151). */
+  cama_ajena?: boolean;
   cama: string | null;
   grave: boolean;
 }
@@ -62,7 +64,7 @@ export function contadoresEncabezado(
   let programados = 0;
   for (const f of filas) {
     const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora);
-    if (f.via_ingreso === "otro_servicio") enCamaAjena++;
+    if (camaAjena(f)) enCamaAjena++;
     else if (f.cama === null) enEspera++;
     if (estado === "listo_para_alta" || estado === "alta_demorada") pendientesDeEgresar++;
     if (estanciaProlongada(f.dias_estancia, cfg)) prolongada++;

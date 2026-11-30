@@ -222,6 +222,8 @@ function IconoEspera({ color, lado }: { color: string; lado: number }) {
 }
 
 function CeldaCama({ p, k }: { p: PacienteCenso; k: Kit }) {
+  // Cama de otro servicio: su número real; sin él, "Sin cama" (no espera cama de este servicio).
+  if (ubicacion(p) === "otro") return <Text style={k.e.centro}>{p.cama ?? "Sin cama"}</Text>;
   if (!p.cama) {
     return (
       <View style={{ alignItems: "center" }}>
@@ -761,7 +763,7 @@ function LeyendaColores({ k }: { k: Kit }) {
 
 /** Ubicación del paciente, para agrupar como la bitácora: piso, cama de otro servicio, sin cama. */
 function ubicacion(p: PacienteCenso): "piso" | "otro" | "sinCama" {
-  if (p.viaIngreso === "otro_servicio" || p.otroServicio) return "otro";
+  if (p.camaAjena ?? (p.viaIngreso === "otro_servicio" || p.otroServicio)) return "otro";
   if (!p.cama) return "sinCama";
   return "piso";
 }
