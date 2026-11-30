@@ -8,7 +8,7 @@ Rama `f1-tema-usuario`, creada desde `origin/foundation` (7a8cca8). Manda `docs/
    - **Crudos por tema** (`--t-papel`, `--t-tinte`, `--t-a1…`, tintas, separadores, rellenos, sombra de tarjeta, selección, semánticos de texto) en `:root, [data-tema="actual"]` y `[data-tema="verde|acero|piedra"]`.
    - **Derivados** (`--t-fondo`, `--t-hundida`, `--t-vidrio-base`, `--t-amb1/2/3`, `--t-seleccion-fondo`, `--t-material-barra`) en `:root, [data-tema]`. Multiplican el tinte y los alfas por `--k`, la intensidad.
    - Los tokens de la app (`--color-fondo`, `--color-texto*`, `--color-separador`, `--color-relleno*`, `--color-seleccion`, `--color-acento-seleccion`, `--color-acento`, `--color-{verde,naranja,rojo}-texto`, `--vidrio-base`, `--vidrio-saturacion`, `--vidrio-brillo-filtro`, `--vidrio-canto`, `--texto-secundario-vidrio`, `--resplandor-clinico-*`, `--linea-tarjeta`, `--shadow-tarjeta`, `--color-material-barra`, cabecera de la tabla) apuntan a los derivados **solo en claro**.
-   - Toda la app los hereda sin tocar ninguna pantalla. El único componente que se tocó es `BarraLateral`: la fila elegida usa el nuevo `bg-seleccion` en vez de un azul en crudo.
+   - Toda la app los hereda sin tocar ninguna pantalla. Los únicos componentes que se tocaron son `BarraLateral` y `BarraLateralBloques` (la de foundation): la fila elegida usa el nuevo `bg-seleccion` en vez de un azul en crudo.
 2. **Reglas de la decisión.** Las tarjetas siguen blancas. El rojo es el único que grita: los rellenos semánticos no cambian; los textos rojo, naranja y verde se oscurecen por tema para cumplir AA. Botones y enlaces siguen en azul en todos los temas: el relleno `--color-acento-solido` no cambia y el texto `--color-acento` es un azul un punto más oscuro en los temas de color (ver contraste).
 3. **"Actual" corregido para AA.** El secundario pasa de `#6c6c70` a `#58585d`, el secundario sobre vidrio de `#58585d` a `#4c4c51` y el terciario a `#616166`. Los rojo, naranja y verde de texto se quedan como estaban.
 4. **Intensidad.** Deslizador nativo de 40 a 140 % en pasos de 5, aplicado en vivo: pone `--k` en `<html>`, sin transición, cuadro a cuadro.
@@ -28,9 +28,10 @@ Rama `f1-tema-usuario`, creada desde `origin/foundation` (7a8cca8). Manda `docs/
    - Después, la tarjeta de intensidad y el botón "Volver al de fábrica".
    - Se guarda solo, sin botón Guardar. El deshacer es implícito: basta tocar otra vez la opción anterior.
    - Al tocar una muestra o la apariencia, la pantalla se funde en 200 ms con View Transitions (tipo `tema`). Es una captura del compositor y no anima `backdrop-filter`. Con movimiento reducido el cambio es instantáneo.
-   - **Accesos:**
-     - **Mi acceso**, sección Apariencia › Tema. Mi acceso se abre con el candado del teléfono y con el bloque de usuario de la barra lateral.
-     - **Jefatura**, fila "Tema" en el bloque de la cuenta del jefe. No se reestructuró la navegación: cuando `f1-navegacion-bloques` mueva la jefatura a Configuración, la fila se va con ella.
+   - **Accesos** (tras fusionar foundation con `f1-navegacion-bloques`, sin reestructurar la navegación):
+     - **Más** (cuarta pestaña del piso en el teléfono): fila "Tema", para médicos y residentes.
+     - **Mi acceso**, sección Apariencia › Tema (dispositivo propio; en escritorio, desde el bloque de usuario de la barra lateral).
+     - **Configuración** del jefe (el engrane): grupo "Tu cuenta" › Tema. Su "volver" regresa a Configuración.
    - En la computadora del piso la pantalla avisa que ahí se usa el de fábrica y no deja cambiarlo.
 8. **Persistencia por persona** (migración `0130_preferencias_apariencia.sql`):
    - `public.preferencias_apariencia` tiene una fila por persona (`tema_claro`, `intensidad`, `apariencia`), RLS activo y forzado, y `select` solo de la propia mediante una política con `app.personal_declarado()` o `app.jefe()`, nunca en la computadora compartida.
@@ -56,7 +57,7 @@ Next 16 con `cacheComponents`: leer `cookies()` en el layout raíz vuelve dinám
    - En `/entrar`, `/sin-acceso`, `/instalar`, `/recuperar-jefe` y `/e/…` ignora la cookie: siempre la de fábrica.
    - `<html>` sigue siendo estático. Lleva `suppressHydrationWarning` porque React acepta los atributos que puso el guion.
 4. **`AplicadorApariencia`** (cliente, `useLayoutEffect`) reaplica al navegar sin recargar, por ejemplo al salir hacia `/entrar`, y en el remontaje de desarrollo que borra atributos.
-5. Al elegir, la cookie se escribe en el navegador **y** la acción del servidor la vuelve a escribir con lo que guardó la base. Los guardados van en fila, para que el último gane.
+5. Al elegir, la cookie se escribe en el navegador **y** la acción del servidor la vuelve a escribir con lo que guardó la base. Los guardados van en fila, para que el último gane. Si el deslizador se mueve mientras corre el fundido de un toque, el fundido aplica lo más reciente (era una carrera que hacía fallar a veces el E2E del jefe; corregida).
 
 `src/lib/apariencia/apariencia.test.ts` comprueba que el guion del `<head>` y el aplicador de cliente producen lo mismo en 7 casos. El E2E "sin parpadeo" comprueba en el **HTML servido** que:
 
@@ -152,19 +153,21 @@ Lo que queda distinto es estructura de pantalla y no color:
 
 Supabase local propio: proyecto `gd-tema`, API 59421, base 59422, carpeta de trabajo en el scratchpad con enlaces a `supabase/migrations`, `seed` y `local`. App en `E2E_PUERTO=3191`.
 
+Todo lo de esta tabla corrió **después** de fusionar `origin/foundation` (6b1077d: navegación por bloques, recorte de fotos, 0120) en la rama.
+
 | Comando | Resultado |
 |---|---|
 | `npm run lint` | sin errores ni advertencias |
 | `npm run tipos` | correcto |
-| `npm run pruebas` (`vitest run --maxWorkers=3`) | 47 archivos, 537 pruebas, todas pasan (18 nuevas en `src/lib/apariencia/apariencia.test.ts`) |
-| `npm run build` | correcto; `/tema` y las demás siguen ◐ (Partial Prerender): el cascarón estático no se perdió |
+| `npm run pruebas` (`vitest run --maxWorkers=3`) | 50 archivos, 563 pruebas, todas pasan (18 nuevas en `src/lib/apariencia/apariencia.test.ts`) |
+| `npm run build` | correcto; `/tema`, `/mas` y las demás siguen ◐ (Partial Prerender): el cascarón estático no se perdió |
 | `npm run verificar` | migraciones en orden, frontera limpia, sin secretos |
 | `npm run formato:verificar` | correcto |
-| `BD_LOCAL=tema npm run bd:todo` | todas las pruebas .sql y .sh pasan, incluidas `130_preferencias_apariencia.sql` y `999_guardas_globales.sql` |
-| `npx playwright test e2e/tema-usuario.spec.ts` | 4 pasan (también con `--repeat-each=4`: 16/16). Una corrida previa tuvo una falla aislada en "el jefe elige el suyo" que no se reprodujo; se agregó una espera a red quieta tras entrar |
+| `BD_LOCAL=tema npm run bd:todo` | las 37 pruebas .sql y .sh pasan, incluidas `120_adjunto_de_pendiente.sql`, `130_preferencias_apariencia.sql` y `999_guardas_globales.sql` |
+| `npx playwright test e2e/tema-usuario.spec.ts --repeat-each=3` | 12/12. Antes de fusionar hubo una falla intermitente en "el jefe elige el suyo": era una carrera real (el fundido del toque pisaba el deslizador), corregida en `cliente.ts` |
 | `CAPTURAS_TEMA=1 npx playwright test e2e/capturas-tema.spec.ts` | 4 pasan: capturas 1440, capturas 390, contraste (0 fallas) y "el oscuro no cambia con el tema" |
-| Suite E2E completa (`npx playwright test`) | PENDIENTE |
-| `npm run e2e:primer-arranque` | PENDIENTE |
+| Suite E2E completa (`npx playwright test`) | **128 pasan, 0 fallan, 33 saltadas** (las de capturas y medición, que piden su variable; `primer-arranque`, que pide base vacía; y las que ya se saltaban por diseño) |
+| `npm run e2e:primer-arranque` (con `SUPABASE_WORKDIR` del stack propio) | **6 pasan, 2 saltadas**. En el registro del servidor aparecieron dos líneas `[adjuntos] falló confirmacion (42501): permission denied for table archivos` durante "piso sin semilla… agrega un estudio", que aun así pasó. No toqué `archivos` ni sus grants: `service_role` tiene `select (id, bucket, ruta)` en la base después de la corrida. Sospecho la caché de esquema de PostgREST justo tras el `db reset`; no aparece en la suite completa. Lo dejo anotado |
 
 No verificado:
 
@@ -176,6 +179,6 @@ No verificado:
 
 1. **Acento de enlaces más oscuro** en los temas de color y en Actual, para AA sobre el resplandor a 140 %. Si Ángel prefiere el azul de siempre, hay dos salidas: bajar el tope de intensidad a ~120 % o dejar el enlace igual que antes en Actual.
 2. **Zona quirúrgica:** cuando existan sus pantallas, ¿toma el tema de la persona o conserva su verde militar?
-3. **Dónde vive "Tema" para el jefe** cuando llegue Configuración con engrane (`f1-navegacion-bloques`). Hoy es una fila en el bloque de su cuenta en `/jefatura`.
+3. **Dónde vive "Tema" para el jefe:** quedó en Configuración › "Tu cuenta". No se agregó a la lista de la barra lateral de Configuración, porque `/tema` es del piso (sirve a todos) y la barra marcaría mal la sección activa.
 4. **Un cambio hecho en otro dispositivo** se ve en la siguiente carga completa: abrir la app o recargar. No llega en vivo a una pestaña ya abierta. Si se quiere en vivo, el vigilante de sesión podría consultarlo.
 5. **Los avisos de la computadora del piso** siguen sin tema propio: de fábrica para todos, como pide la decisión.
