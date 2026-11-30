@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ajustarAPagina, contarPaginasPdf, dimensionesJpeg, pdfDeJpegs } from "./pdf-fotos";
+import {
+  LADO_PAGINA,
+  contarPaginasPdf,
+  dimensionesJpeg,
+  paginaDeImagen,
+  pdfDeJpegs,
+} from "./pdf-fotos";
 
 /** JPEG mínimo sintético: SOI, APP0 corto, SOF0 con ancho/alto, datos y EOI (no es una foto real). */
 function jpegFalso(ancho: number, alto: number, componentes = 3): Uint8Array {
@@ -59,15 +65,26 @@ describe("dimensionesJpeg", () => {
   });
 });
 
-describe("ajustarAPagina", () => {
-  it("cabe en la carta, centrado y sin deformar", () => {
-    const vertical = ajustarAPagina(1200, 1600);
-    expect(vertical.w / vertical.h).toBeCloseTo(0.75, 5);
-    expect(vertical.x + vertical.w).toBeLessThanOrEqual(612);
-    expect(vertical.y + vertical.h).toBeLessThanOrEqual(792);
-    const horizontal = ajustarAPagina(2000, 1000);
-    expect(horizontal.w).toBeCloseTo(612 - 36, 5);
-    expect(horizontal.x).toBeCloseTo(18, 5);
+describe("paginaDeImagen", () => {
+  it("la página tiene la proporción exacta de la foto, sin margen", () => {
+    const vertical = paginaDeImagen(1200, 1600);
+    expect(vertical.h).toBeCloseTo(LADO_PAGINA, 5);
+    expect(vertical.w / vertical.h).toBeCloseTo(1200 / 1600, 9);
+    const horizontal = paginaDeImagen(2000, 1000);
+    expect(horizontal).toEqual({ w: LADO_PAGINA, h: LADO_PAGINA / 2 });
+    expect(() => paginaDeImagen(0, 10)).toThrow();
+  });
+});
+
+describe("PDF sin márgenes", () => {
+  it("MediaBox = imagen y la imagen se dibuja desde 0 0 con el tamaño de la página", () => {
+    const t = latin(pdfDeJpegs([{ bytes: jpegFalso(1131, 1463) }]));
+    const caja = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(t)!;
+    const [w, h] = [Number(caja[1]), Number(caja[2])];
+    expect(w / h).toBeCloseTo(1131 / 1463, 4);
+    expect(Math.max(w, h)).toBeCloseTo(LADO_PAGINA, 1);
+    expect(t).toContain(`q ${caja[1]} 0 0 ${caja[2]} 0 0 cm /Im0 Do Q`);
+    expect(t).not.toMatch(/MediaBox \[0 0 612 792\]/);
   });
 });
 

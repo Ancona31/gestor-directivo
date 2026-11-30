@@ -1,6 +1,6 @@
 /**
  * Varias fotos JPEG → UN PDF, en el navegador y sin dependencias (documentos del paciente,
- * ronda 3). Cada foto es una página tamaño carta con la imagen centrada y ajustada; el JPEG se
+ * ronda 3). Cada foto es una página del tamaño y la proporción exactos de la foto, sin márgenes; el JPEG se
  * incrusta tal cual (filtro DCTDecode), así que no se vuelve a comprimir ni se pierde calidad:
  * la compresión ya la hizo comprimirFoto(). Pura (bytes de entrada → bytes de salida), probada
  * en pdf-fotos.test.ts. Se carga de forma diferida (import()) solo al armar un documento.
@@ -9,24 +9,24 @@ import { dimensionesJpeg } from "./orientacion";
 
 export { dimensionesJpeg };
 
-/** Carta en puntos (1/72 in). */
-const ANCHO_PAGINA = 612;
-const ALTO_PAGINA = 792;
-const MARGEN = 18;
+/**
+ * Lado mayor de la página, en puntos (1/72 in): 11 in, como el lado largo de una carta, para que
+ * se imprima a un tamaño razonable. La página toma la PROPORCIÓN EXACTA de la foto y la foto la
+ * llena de borde a borde: sin márgenes ni fondo blanco (antes era una carta fija con margen de
+ * 18 pt y la foto centrada "como una instantánea"; defecto visto por Ángel en el iPhone).
+ */
+export const LADO_PAGINA = 792;
 
 export interface PaginaJpeg {
   /** Bytes de un JPEG (baseline o progresivo). */
   bytes: Uint8Array;
 }
 
-/** Tamaño y posición de la imagen ajustada a la página, centrada, sin deformarla. */
-export function ajustarAPagina(ancho: number, alto: number) {
-  const anchoUtil = ANCHO_PAGINA - 2 * MARGEN;
-  const altoUtil = ALTO_PAGINA - 2 * MARGEN;
-  const escala = Math.min(anchoUtil / ancho, altoUtil / alto);
-  const w = ancho * escala;
-  const h = alto * escala;
-  return { w, h, x: (ANCHO_PAGINA - w) / 2, y: (ALTO_PAGINA - h) / 2 };
+/** Página = imagen: mismo cociente ancho/alto, lado mayor de LADO_PAGINA puntos. */
+export function paginaDeImagen(ancho: number, alto: number): { w: number; h: number } {
+  if (!(ancho > 0 && alto > 0)) throw new Error("Dimensiones inválidas");
+  const escala = LADO_PAGINA / Math.max(ancho, alto);
+  return { w: ancho * escala, h: alto * escala };
 }
 
 const texto = new TextEncoder();
@@ -64,12 +64,13 @@ export function pdfDeJpegs(paginas: readonly PaginaJpeg[]): Uint8Array {
     const d = dimensionesJpeg(p.bytes);
     if (!d) throw new Error(`La página ${k + 1} no es una foto JPEG`);
     const [nPagina, nImagen, nContenido] = [3 + 3 * k, 4 + 3 * k, 5 + 3 * k];
-    const { w, h, x, y } = ajustarAPagina(d.ancho, d.alto);
-    const contenido = `q ${num(w)} 0 0 ${num(h)} ${num(x)} ${num(y)} cm /Im${k} Do Q`;
+    const { w, h } = paginaDeImagen(d.ancho, d.alto);
+    // La imagen ocupa la página entera: MediaBox = imagen.
+    const contenido = `q ${num(w)} 0 0 ${num(h)} 0 0 cm /Im${k} Do Q`;
     const espacio =
       d.componentes === 1 ? "/DeviceGray" : d.componentes === 4 ? "/DeviceCMYK" : "/DeviceRGB";
     objeto(nPagina, [
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${ANCHO_PAGINA} ${ALTO_PAGINA}] ` +
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(w)} ${num(h)}] ` +
         `/Resources << /XObject << /Im${k} ${nImagen} 0 R >> >> /Contents ${nContenido} 0 R >>`,
     ]);
     objeto(nImagen, [

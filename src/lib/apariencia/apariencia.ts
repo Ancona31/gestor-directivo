@@ -148,7 +148,19 @@ export const FONDO_CLARO: Record<TemaClaro, { papel: string; tinte: string; porc
     acero: { papel: "#f4f6f8", tinte: "#2a5578", porcentaje: 9 },
     piedra: { papel: "#f7f6f3", tinte: "#7a6a55", porcentaje: 10 },
   };
-export const FONDO_OSCURO = "#000000";
+/**
+ * Igual que --o-fondo: la pareja oscura de cada tema (casi negro teñido). El Actual oscuro no
+ * sigue la intensidad (sigue: false), como en la maqueta.
+ */
+export const FONDO_OSCURO: Record<
+  TemaClaro,
+  { papel: string; tinte: string; porcentaje: number; sigue: boolean }
+> = {
+  actual: { papel: "#000000", tinte: "#000000", porcentaje: 0, sigue: false },
+  verde: { papel: "#030605", tinte: "#0f3324", porcentaje: 16, sigue: true },
+  acero: { papel: "#030607", tinte: "#0d2a30", porcentaje: 16, sigue: true },
+  piedra: { papel: "#070605", tinte: "#221c14", porcentaje: 18, sigue: true },
+};
 
 export function mezclar(tinte: string, papel: string, porcentaje: number): string {
   const a = parseInt(tinte.slice(1), 16);
@@ -168,6 +180,11 @@ export function mezclar(tinte: string, papel: string, porcentaje: number): strin
 export function fondoClaro(p: PreferenciaApariencia): string {
   const f = FONDO_CLARO[p.tema];
   return mezclar(f.tinte, f.papel, (f.porcentaje * p.intensidad) / 100);
+}
+
+export function fondoOscuro(p: PreferenciaApariencia): string {
+  const f = FONDO_OSCURO[p.tema];
+  return mezclar(f.tinte, f.papel, (f.porcentaje * (f.sigue ? p.intensidad : 100)) / 100);
 }
 
 // ── Guion del <head> ──────────────────────────────────────────────────────────────────────────
@@ -197,9 +214,10 @@ if(!fab){var m=document.cookie.match(new RegExp("(?:^|; )"+D.c+"=([^;]*)"));if(m
 var t=D.d.tema,k=D.d.intensidad,a=D.d.apariencia;
 if(v&&D.t.indexOf(v[0])>=0&&D.a.indexOf(v[2])>=0){var n=+v[1];if(n>=D.min&&n<=D.max&&n%D.paso===0){t=v[0];k=n;a=v[2]}}
 h.setAttribute("data-tema",t);h.setAttribute("data-apariencia",a);h.style.setProperty("--k",String(k/100));
-var f=D.f[t],x=parseInt(f.tinte.slice(1),16),y=parseInt(f.papel.slice(1),16),q=f.porcentaje*k/10000,c="#",s=[16,8,0];
-for(i=0;i<3;i++){c+=("0"+Math.round(((x>>s[i])&255)*q+((y>>s[i])&255)*(1-q)).toString(16)).slice(-2)}
+function mx(f,q){var x=parseInt(f.tinte.slice(1),16),y=parseInt(f.papel.slice(1),16),r="#",s=[16,8,0],j;
+for(j=0;j<3;j++){r+=("0"+Math.round(((x>>s[j])&255)*q+((y>>s[j])&255)*(1-q)).toString(16)).slice(-2)}return r}
+var c=mx(D.f[t],D.f[t].porcentaje*k/10000),fo=D.o[t],o=mx(fo,fo.porcentaje*(fo.sigue?k:100)/10000);
 var ms=document.querySelectorAll('meta[name="theme-color"]');for(i=0;i<ms.length;i++){var md=ms[i].getAttribute("media")||"";
-ms[i].setAttribute("content",a==="oscura"?D.o:a==="clara"?c:md.indexOf("dark")>=0?D.o:c)}
+ms[i].setAttribute("content",a==="oscura"?o:a==="clara"?c:md.indexOf("dark")>=0?o:c)}
 }catch(e){}})()`;
 }

@@ -71,6 +71,10 @@ jobs:
       - run: npm ci
       - name: Instalar Chromium de Playwright
         run: npx playwright install --with-deps chromium webkit
+      # Las pruebas de fotos convierten a imagen el PDF descargado de Storage (pdftoppm) para
+      # comprobar que la página no lleva márgenes ni relleno.
+      - name: Poppler (pdftoppm)
+        run: command -v pdftoppm >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q poppler-utils; }
       # Supabase completo (Auth + PostgREST) con la misma CLI que staging; aplica las
       # migraciones y escribe .env.local con las claves de desarrollo del stack local.
       - name: Supabase local
@@ -129,3 +133,32 @@ jobs:
             worker/package-lock.json
       - run: npm ci --prefix worker
       - run: npm run pruebas:worker
+
+  # La misma suite "como si fueran" las horas traicioneras de Mérida, para que el CI no dependa de
+  # la hora a la que corre: justo después del cambio de guardia (07:05), justo después de la
+  # medianoche (00:10) y el último día del mes a las 23:50 (en UTC ya es otro día y otro mes; no
+  # más tarde: de 23:59 a 00:00 los turnos de atención están cerrados por diseño, ver
+  # docs/estado/reportes/f1-pruebas-sin-hora.md). Postgres desechable con libfaketime, sin tocar
+  # el esquema: ver scripts/bd-reloj.sh.
+  base-de-datos-horas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostgreSQL 16 (servidor) y libfaketime
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q faketime
+          # La imagen del runner no siempre trae PostgreSQL 16 en sus repositorios: se toma del
+          # repositorio oficial de PostgreSQL (PGDG), que conserva todas las versiones vigentes.
+          if ! test -x /usr/lib/postgresql/16/bin/initdb; then
+            sudo apt-get install -y -q postgresql-common
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            sudo apt-get install -y -q postgresql-16
+          fi
+          /usr/lib/postgresql/16/bin/initdb --version
+      - name: Matriz de horas
+        run: |
+          hoy=$(TZ=America/Merida date +%F)
+          fin_de_mes=$(date -d "$(TZ=America/Merida date +%Y-%m-01) +1 month -1 day" +%F)
+          BD_RELOJ_PARALELO=1 scripts/bd-reloj.sh "$hoy 07:05" "$hoy 00:10" "$fin_de_mes 23:50"

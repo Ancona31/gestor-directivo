@@ -291,6 +291,12 @@
   --color-sistema-gris: #8e8e93;
 
   --color-interruptor: #34c759;
+  /* Barras de "Carga por tratante" (tablero del jefe). En oscuro, las del tema. */
+  --color-barra-carga: color-mix(
+    in srgb,
+    var(--color-sistema-azul) 70%,
+    var(--color-relleno-fuerte)
+  );
   --color-velo: rgb(0 0 0 / 0.22);
   --color-clinica: #d70015;
 
@@ -622,9 +628,7 @@
    derivados solo en modo claro; el oscuro los redefine abajo y no depende de --t-*.
    Reglas: el color vive en el ambiente y el vidrio; las tarjetas siguen blancas; el rojo es el
    único que grita; botones y enlaces siguen en azul (--color-acento*) en todos los temas.
-   OSCURO, A FUTURO: el oscuro ya está separado en crudos --o-* (bloque "TEMAS DEL MODO
-   OSCURO") con un solo tema, "actual". Agregar variantes de oscuro = un bloque
-   [data-tema-oscuro="x"] con sus --o-* y la columna en la base; nada de aquí cambia.
+   OSCURO: cada tema trae su pareja oscura (crudos --o-* en el bloque "TEMAS DEL MODO OSCURO").
    ───────────────────────────────────────────────────────────────────────────── */
 :root {
   --k: 1;
@@ -814,15 +818,43 @@
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   TEMAS DEL MODO OSCURO: por ahora uno solo ("actual", el oscuro de siempre). Crudos --o-*;
-   el bloque oscuro de abajo los mapea a los tokens de la app. Una variante futura solo agrega
-   [data-tema-oscuro="x"] { --o-… } (el oscuro todavía NO cambia: no hay otras).
+   TEMAS DEL MODO OSCURO (docs/maquetas/modo-oscuro-color.html; decisión del 30-nov, "Color en
+   el modo oscuro"): CADA TEMA TRAE SU PAREJA. El mismo data-tema gobierna el claro (--t-*) y el
+   oscuro (--o-*): se elige una vez y aplica de día y de noche. Misma arquitectura: crudos por
+   tema y derivados con la intensidad. Una sola barra (--k) para los dos modos; el Actual oscuro
+   no se mueve con ella (--o-sigue-k: 0), como en la maqueta.
+   En los temas nuevos el fondo es casi negro teñido (no #000), el resplandor cae en curva S
+   (paradas --o-e1…e4) con un tramado (--o-tramado, máscara de ruido estática) contra el
+   escalonado, el vidrio baja a brillo 1.00 y saturación 115–145 %, las tarjetas son gris oscuro
+   apenas teñido con canto y luz superior, el texto es casi blanco, y los botones usan el azul
+   #0a6cdb (relleno) y #64b2ff (texto).
    ───────────────────────────────────────────────────────────────────────────── */
 :root,
-[data-tema-oscuro="actual"] {
-  --o-fondo: #000000;
-  --o-fondo-elevado: #1c1c1e;
-  --o-hundida: #2c2c2e;
+[data-tema="actual"] {
+  /* El oscuro de siempre, con los fallos AA corregidos (ver f1-tema-oscuro.md). */
+  --o-sigue-k: 0;
+  --o-papel: #000000;
+  --o-tinte: #000000;
+  --o-tinte-fondo: 0%;
+  --o-vidrio-neutro: #2b2b30;
+  --o-vidrio-tinte: #2b2b30;
+  --o-tinte-vidrio: 0%;
+  --o-a1: 20 80 170;
+  --o-a1a: 0.4;
+  --o-a2: 30 100 190;
+  --o-a2a: 0.22;
+  --o-a3: 70 140 210;
+  --o-a3a: 0.14;
+  /* Caída lineal (la de hoy) escrita con las mismas cinco paradas que la curva S. */
+  --o-e1: 72.2%;
+  --o-e2: 44.4%;
+  --o-e3: 23.6%;
+  --o-e4: 9.7%;
+  --o-tramado: none;
+  --o-saturacion: 190%;
+  --o-brillo: 1.06;
+  --o-superficie: #1c1c1e;
+  --o-superficie-elevada: #2c2c2e;
   --o-texto: #ffffff;
   --o-texto-2: #aeaeb2;
   --o-texto-2-vidrio: #aeaeb2;
@@ -832,20 +864,175 @@
   --o-relleno: rgb(118 118 128 / 0.24);
   --o-relleno-fuerte: rgb(120 120 128 / 0.36);
   --o-relleno-suave: rgb(118 118 128 / 0.18);
-  --o-amb1: rgb(20 80 170 / 0.4);
-  --o-amb2: rgb(30 100 190 / 0.22);
-  --o-amb3: rgb(70 140 210 / 0.14);
-  --o-vidrio-base: #2b2b30;
-  --o-saturacion: 190%;
-  --o-brillo: 1.06;
   --o-linea: rgb(255 255 255 / 0.09);
   --o-canto: rgb(255 255 255 / 0.08);
-  --o-seleccion-fondo: color-mix(in srgb, #0071e3 15%, transparent);
+  --o-sombra-tarjeta: 0 0 0 0.5px rgb(255 255 255 / 0.09);
+  --o-sel: #0071e3;
+  --o-sel-p: 15%;
   --o-seleccion-texto: #7ab8ff;
+  --o-acento: #3b9bff;
+  --o-acento-solido: #0071e3;
+  --o-acento-solido-presionado: #005fc0;
+  --o-barra-carga: color-mix(in srgb, #0a84ff 70%, rgb(120 120 128 / 0.36));
+  --o-clinica: #e5251b;
   --o-verde-texto: #30d158;
   --o-naranja-texto: #ff9f0a;
   --o-rojo-texto: #ff6961;
   --o-material-barra: rgb(22 22 24 / 0.78);
+}
+/* Base común de las tres parejas oscuras nuevas. */
+[data-tema="verde"],
+[data-tema="acero"],
+[data-tema="piedra"] {
+  --o-sigue-k: 1;
+  /* Curva S (81/42/14/3 %): el borde del resplandor se funde en el piso del mismo matiz. */
+  --o-e1: 81.1%;
+  --o-e2: 41.7%;
+  --o-e3: 14.1%;
+  --o-e4: 2.7%;
+  /* Ruido de 128 px que modula solo el alfa del resplandor (0.74–1): rompe los escalones de
+     8 bits sin ensuciar el fondo. Es una máscara estática: se rasteriza una vez. */
+  --o-tramado: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .3 .74'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)'/%3E%3C/svg%3E");
+  --o-brillo: 1;
+  --o-acento: #64b2ff;
+  --o-acento-solido: #0a6cdb;
+  --o-acento-solido-presionado: #095cbb;
+  --o-clinica: #cf261c;
+  --o-verde-texto: #30d158;
+  --o-naranja-texto: #ff9f0a;
+  --o-rojo-texto: #ff6961;
+  --o-barra-carga: color-mix(in srgb, var(--o-sel) 72%, var(--o-relleno-fuerte));
+  --o-material-barra: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--o-vidrio-base) 45%, var(--o-fondo)) 78%,
+    transparent
+  );
+}
+/* A · Verde institucional, de noche: bosque. */
+[data-tema="verde"] {
+  --o-papel: #030605;
+  --o-tinte: #0f3324;
+  --o-tinte-fondo: 16%;
+  --o-vidrio-neutro: #292c2a;
+  --o-vidrio-tinte: #2e6b52;
+  --o-tinte-vidrio: 9%;
+  --o-a1: 30 112 74;
+  --o-a1a: 0.46;
+  --o-a2: 34 98 74;
+  --o-a2a: 0.3;
+  --o-a3: 96 150 112;
+  --o-a3a: 0.17;
+  --o-saturacion: 140%;
+  --o-superficie: #1b1e1c;
+  --o-superficie-elevada: #272b28;
+  --o-texto: #eef2ef;
+  --o-texto-2: #b3bdb7;
+  --o-texto-2-vidrio: #c3ccc6; /* un punto más claro que la maqueta: AA al 140 % sobre el vidrio */
+  --o-texto-3: #9aa49e;
+  --o-texto-4: #586059;
+  --o-separador: rgb(86 96 90 / 0.6);
+  --o-relleno: rgb(116 128 121 / 0.24);
+  --o-relleno-fuerte: rgb(118 130 123 / 0.36);
+  --o-relleno-suave: rgb(116 128 121 / 0.18);
+  --o-linea: rgb(220 255 236 / 0.09);
+  --o-canto: rgb(220 255 236 / 0.08);
+  --o-sombra-tarjeta:
+    0 0 0 0.5px rgb(220 255 236 / 0.1), inset 0 0.5px 0 rgb(255 255 255 / 0.05),
+    0 12px 28px -18px rgb(0 0 0 / 0.9);
+  --o-sel: #5dbb8e;
+  --o-sel-p: 16%;
+  --o-seleccion-texto: #a6ddc0;
+  /* Barras de carga apagadas a salvia: el verde vivo de "bien" es el único del tablero. */
+  --o-barra-carga: color-mix(in srgb, var(--o-sel) 38%, var(--o-relleno-fuerte));
+}
+/* B · Azul acero, de noche: petróleo y acero, sin el azul eléctrico del Actual. */
+[data-tema="acero"] {
+  --o-papel: #030607;
+  --o-tinte: #0d2a30;
+  --o-tinte-fondo: 16%;
+  --o-vidrio-neutro: #292c2f;
+  --o-vidrio-tinte: #2d5e66;
+  --o-tinte-vidrio: 9%;
+  --o-a1: 22 106 116;
+  --o-a1a: 0.46;
+  --o-a2: 72 98 120;
+  --o-a2a: 0.3;
+  --o-a3: 96 136 140;
+  --o-a3a: 0.17;
+  --o-saturacion: 145%;
+  --o-superficie: #1b1d20;
+  --o-superficie-elevada: #272a2e;
+  --o-texto: #edf1f4;
+  --o-texto-2: #b2bbc3;
+  --o-texto-2-vidrio: #c1cad2; /* ídem */
+  --o-texto-3: #99a2aa;
+  --o-texto-4: #575d63;
+  --o-separador: rgb(86 92 98 / 0.6);
+  --o-relleno: rgb(116 124 132 / 0.24);
+  --o-relleno-fuerte: rgb(118 126 134 / 0.36);
+  --o-relleno-suave: rgb(116 124 132 / 0.18);
+  --o-linea: rgb(220 240 255 / 0.09);
+  --o-canto: rgb(220 240 255 / 0.08);
+  --o-sombra-tarjeta:
+    0 0 0 0.5px rgb(220 240 255 / 0.1), inset 0 0.5px 0 rgb(255 255 255 / 0.05),
+    0 12px 28px -18px rgb(0 0 0 / 0.9);
+  --o-sel: #5fa8c2;
+  --o-sel-p: 16%;
+  --o-seleccion-texto: #a4d3e4;
+}
+/* C · Piedra y grafito, de noche: grafito tibio, rescoldo ámbar. */
+[data-tema="piedra"] {
+  --o-papel: #070605;
+  --o-tinte: #221c14;
+  --o-tinte-fondo: 18%;
+  --o-vidrio-neutro: #2b2a28;
+  --o-vidrio-tinte: #6e5f4a;
+  --o-tinte-vidrio: 8%;
+  --o-a1: 130 98 58;
+  --o-a1a: 0.32;
+  --o-a2: 80 82 78;
+  --o-a2a: 0.22;
+  --o-a3: 100 120 96;
+  --o-a3a: 0.16;
+  --o-saturacion: 115%;
+  --o-superficie: #1e1d1b;
+  --o-superficie-elevada: #2b2a27;
+  --o-texto: #f2f0ec;
+  --o-texto-2: #bdb8b0;
+  --o-texto-2-vidrio: #bdb8b0;
+  --o-texto-3: #a39e96;
+  --o-texto-4: #5f5b55;
+  --o-separador: rgb(94 90 84 / 0.6);
+  --o-relleno: rgb(128 122 114 / 0.24);
+  --o-relleno-fuerte: rgb(130 124 116 / 0.36);
+  --o-relleno-suave: rgb(128 122 114 / 0.18);
+  --o-linea: rgb(255 244 228 / 0.09);
+  --o-canto: rgb(255 244 228 / 0.08);
+  --o-sombra-tarjeta:
+    0 0 0 0.5px rgb(255 244 228 / 0.1), inset 0 0.5px 0 rgb(255 255 255 / 0.05),
+    0 12px 28px -18px rgb(0 0 0 / 0.9);
+  --o-sel: #c8b79a;
+  --o-sel-p: 14%;
+  --o-seleccion-texto: #e3d8c4;
+}
+/* Derivados oscuros: crudos × intensidad (--ko: la de la barra, o 1 si el tema no la sigue). */
+:root,
+[data-tema] {
+  --ko: calc(1 + (var(--k) - 1) * var(--o-sigue-k));
+  --o-fondo: color-mix(
+    in srgb,
+    var(--o-tinte) calc(var(--o-tinte-fondo) * var(--ko)),
+    var(--o-papel)
+  );
+  --o-vidrio-base: color-mix(
+    in srgb,
+    var(--o-vidrio-tinte) calc(var(--o-tinte-vidrio) * var(--ko)),
+    var(--o-vidrio-neutro)
+  );
+  --o-amb1: rgb(var(--o-a1) / calc(var(--o-a1a) * var(--ko)));
+  --o-amb2: rgb(var(--o-a2) / calc(var(--o-a2a) * var(--ko)));
+  --o-amb3: rgb(var(--o-a3) / calc(var(--o-a3a) * var(--ko)));
+  --o-seleccion-fondo: color-mix(in srgb, var(--o-sel) var(--o-sel-p), transparent);
 }
 
 /* Apariencia elegida: forzar claro u oscuro (los controles nativos y las barras siguen). */
@@ -861,12 +1048,12 @@
 :root {
   @variant dark {
     --color-fondo: var(--o-fondo);
-    --color-superficie: #1c1c1e;
-    --color-superficie-elevada: #2c2c2e;
-    --color-superficie-hundida: var(--o-hundida);
+    --color-superficie: var(--o-superficie);
+    --color-superficie-elevada: var(--o-superficie-elevada);
+    --color-superficie-hundida: var(--o-superficie-elevada);
     --color-superficie-presionada: #3a3a3c;
     --color-resaltado: #3a3a3c;
-    --color-fondo-elevado: var(--o-fondo-elevado);
+    --color-fondo-elevado: var(--o-superficie);
 
     --color-relleno: var(--o-relleno);
     --color-relleno-fuerte: var(--o-relleno-fuerte);
@@ -880,11 +1067,11 @@
     --color-separador: var(--o-separador);
     --color-borde: #38383a;
     --color-borde-control: #78787e;
-    --color-foco: #3b9bff;
+    --color-foco: var(--o-acento);
 
-    --color-acento: #3b9bff;
-    --color-acento-solido: #0071e3;
-    --color-acento-solido-presionado: #005fc0;
+    --color-acento: var(--o-acento);
+    --color-acento-solido: var(--o-acento-solido);
+    --color-acento-solido-presionado: var(--o-acento-solido-presionado);
     --color-sobre-acento: #ffffff;
     --color-acento-suave: #13314f;
     --color-acento-borde: #1f4f86;
@@ -934,7 +1121,8 @@
 
     --color-interruptor: #30d158;
     --color-velo: rgb(0 0 0 / 0.22);
-    --color-clinica: #e5251b;
+    --color-clinica: var(--o-clinica);
+    --color-barra-carga: var(--o-barra-carga);
 
     --vidrio-base: var(--o-vidrio-base);
     --vidrio-saturacion: var(--o-saturacion);
@@ -958,7 +1146,7 @@
     --resplandor-neutro-2: rgb(120 120 128 / 0.14);
     --resplandor-neutro-3: rgb(120 120 128 / 0.1);
     --linea-tarjeta: var(--o-linea);
-    --sombra-tarjeta: 0 0 0 0.5px var(--o-linea);
+    --sombra-tarjeta: var(--o-sombra-tarjeta);
     --encabezado-tabla: color-mix(in srgb, var(--color-superficie) 72%, transparent);
 
     --color-vidrio: rgb(38 38 40 / 0.58);
@@ -1250,25 +1438,83 @@ html[data-menu-abierto] [data-escena] {
       inset 0 1px 0 rgb(255 255 255 / 0.28),
       inset 0 -1px 0 rgb(0 0 0 / 0.08);
   }
-  /* Pantalla Tema: muestra de un tema del modo claro (la interfaz en miniatura). Solo usa los
-     tokens --t-* de SU data-tema, así se ve igual con la app en claro u oscuro. Sin
-     backdrop-filter (son cuatro a la vez): el vidrio es la base teñida, sin desenfoque. */
+  /* Pantalla Tema: muestra de un tema (la interfaz en miniatura). Usa solo los tokens de SU
+     data-tema: --t-* en claro, --o-* en oscuro. data-modo="claro|oscuro" la fija (la pareja);
+     sin data-modo sigue la apariencia elegida (variante dark). Sin backdrop-filter (son varias
+     a la vez): el vidrio es la base teñida, sin desenfoque. */
   .muestra-tema {
+    --m-fondo: var(--t-fondo);
+    --m-texto: var(--t-texto);
+    --m-texto-2: var(--t-texto-2);
+    --m-linea: var(--t-linea);
+    --m-amb1: var(--t-amb1);
+    --m-amb2: var(--t-amb2);
+    --m-amb3: var(--t-amb3);
+    --m-vidrio: color-mix(in srgb, var(--t-vidrio-base) 40%, transparent);
+    --m-vidrio-luz: rgb(255 255 255 / 0.95);
+    --m-canto: var(--t-canto);
+    --m-sel-fondo: var(--t-seleccion-fondo);
+    --m-sel-texto: var(--t-seleccion-texto);
+    --m-tarjeta: #ffffff;
+    --m-sombra-tarjeta: var(--t-sombra-tarjeta);
+    --m-rojo: var(--t-rojo-texto);
+    --m-verde: var(--t-verde-texto);
+    --m-boton: #0071e3;
     position: relative;
     isolation: isolate;
     display: block;
     overflow: hidden;
     aspect-ratio: 4 / 3;
     border-radius: 14px;
-    background: var(--t-fondo);
-    color: var(--t-texto);
+    background: var(--m-fondo);
+    color: var(--m-texto);
     font-size: 9px;
     line-height: 1.2;
     letter-spacing: -0.01em;
     box-shadow:
-      inset 0 0 0 0.5px var(--t-linea),
+      inset 0 0 0 0.5px var(--m-linea),
       0 1px 2px rgb(0 0 0 / 0.06);
     transition: box-shadow var(--duracion-rapida) ease-out;
+  }
+  .muestra-tema[data-modo="oscuro"] {
+    --m-fondo: var(--o-fondo);
+    --m-texto: var(--o-texto);
+    --m-texto-2: var(--o-texto-2);
+    --m-linea: var(--o-linea);
+    --m-amb1: var(--o-amb1);
+    --m-amb2: var(--o-amb2);
+    --m-amb3: var(--o-amb3);
+    --m-vidrio: color-mix(in srgb, var(--o-vidrio-base) 40%, transparent);
+    --m-vidrio-luz: rgb(255 255 255 / 0.42);
+    --m-canto: var(--o-canto);
+    --m-sel-fondo: var(--o-seleccion-fondo);
+    --m-sel-texto: var(--o-seleccion-texto);
+    --m-tarjeta: var(--o-superficie);
+    --m-sombra-tarjeta: var(--o-sombra-tarjeta);
+    --m-rojo: var(--o-rojo-texto);
+    --m-verde: var(--o-verde-texto);
+    --m-boton: var(--o-acento-solido);
+  }
+  .muestra-tema:not([data-modo]) {
+    @variant dark {
+      --m-fondo: var(--o-fondo);
+      --m-texto: var(--o-texto);
+      --m-texto-2: var(--o-texto-2);
+      --m-linea: var(--o-linea);
+      --m-amb1: var(--o-amb1);
+      --m-amb2: var(--o-amb2);
+      --m-amb3: var(--o-amb3);
+      --m-vidrio: color-mix(in srgb, var(--o-vidrio-base) 40%, transparent);
+      --m-vidrio-luz: rgb(255 255 255 / 0.42);
+      --m-canto: var(--o-canto);
+      --m-sel-fondo: var(--o-seleccion-fondo);
+      --m-sel-texto: var(--o-seleccion-texto);
+      --m-tarjeta: var(--o-superficie);
+      --m-sombra-tarjeta: var(--o-sombra-tarjeta);
+      --m-rojo: var(--o-rojo-texto);
+      --m-verde: var(--o-verde-texto);
+      --m-boton: var(--o-acento-solido);
+    }
   }
   .muestra-tema::before {
     content: "";
@@ -1276,15 +1522,21 @@ html[data-menu-abierto] [data-escena] {
     inset: 0;
     z-index: -1;
     background:
-      radial-gradient(58% 80% at 0% 0%, var(--t-amb1), transparent 72%),
-      radial-gradient(55% 65% at 100% 0%, var(--t-amb2), transparent 70%),
-      radial-gradient(70% 70% at 20% 100%, var(--t-amb3), transparent 70%);
+      radial-gradient(58% 80% at 0% 0%, var(--m-amb1), transparent 72%),
+      radial-gradient(55% 65% at 100% 0%, var(--m-amb2), transparent 70%),
+      radial-gradient(70% 70% at 20% 100%, var(--m-amb3), transparent 70%);
   }
   .muestra-tema[data-elegida] {
     box-shadow:
       0 0 0 2.5px var(--color-acento-solido),
       0 0 0 4.5px var(--color-superficie),
       0 1px 2px rgb(0 0 0 / 0.06);
+  }
+  /* La pareja (claro y oscuro) bajo cada muestra: solo fondo y resplandor, sin interfaz. */
+  .muestra-tema-mini {
+    flex: 1;
+    aspect-ratio: 5 / 2;
+    border-radius: 7px;
   }
   .muestra-tema-lateral {
     position: absolute;
@@ -1297,10 +1549,10 @@ html[data-menu-abierto] [data-escena] {
     gap: 3px;
     padding: 10px 4px 4px;
     border-radius: 10px;
-    background: color-mix(in srgb, var(--t-vidrio-base) 40%, transparent);
+    background: var(--m-vidrio);
     box-shadow:
-      inset 0 1px 1px -0.5px rgb(255 255 255 / 0.95),
-      0 0 0 0.5px var(--t-canto),
+      inset 0 1px 1px -0.5px var(--m-vidrio-luz),
+      0 0 0 0.5px var(--m-canto),
       0 4px 10px -4px rgb(0 0 0 / 0.12);
   }
   .muestra-tema-fila {
@@ -1314,8 +1566,8 @@ html[data-menu-abierto] [data-escena] {
     overflow: hidden;
   }
   .muestra-tema-fila[data-sel] {
-    background: var(--t-seleccion-fondo);
-    color: var(--t-seleccion-texto);
+    background: var(--m-sel-fondo);
+    color: var(--m-sel-texto);
     font-weight: 700;
   }
   .muestra-tema-mosaico {
@@ -1334,8 +1586,8 @@ html[data-menu-abierto] [data-escena] {
     flex-direction: column;
     padding: 5px 6px;
     border-radius: 9px;
-    background: #ffffff;
-    box-shadow: var(--t-sombra-tarjeta);
+    background: var(--m-tarjeta);
+    box-shadow: var(--m-sombra-tarjeta);
   }
   .muestra-tema-tarjeta-2 {
     top: 63%;
@@ -1349,16 +1601,16 @@ html[data-menu-abierto] [data-escena] {
   }
   .muestra-tema-tarjeta small {
     font-size: 8px;
-    color: var(--t-texto-2);
+    color: var(--m-texto-2);
   }
   .muestra-tema-tarjeta em {
     font-style: normal;
     font-weight: 700;
     font-size: 8.5px;
-    color: var(--t-rojo-texto);
+    color: var(--m-rojo);
   }
   .muestra-tema-tarjeta em[data-tono="verde"] {
-    color: var(--t-verde-texto);
+    color: var(--m-verde);
   }
   .muestra-tema-boton {
     margin-top: auto;
@@ -1366,7 +1618,7 @@ html[data-menu-abierto] [data-escena] {
     width: 46%;
     height: 7px;
     border-radius: 999px;
-    background: #0071e3;
+    background: var(--m-boton);
   }
   .muestra-tema-marca {
     position: absolute;
@@ -1879,39 +2131,96 @@ kbd.tecla {
       );
   }
 }
-/* El oscuro NO cambia (decisión del 30-nov): conserva la geometría de antes del tema por
-   persona (la nueva, de modo-claro-color.html, es solo del claro). Mismas dos ramas que la
-   variante `dark`: forzado con data-apariencia="oscura", o el del sistema si no es "clara". */
+/* Oscuro: la geometría de siempre (la nueva, de modo-claro-color.html, es solo del claro), con la
+   caída del tema oscuro: lineal en el Actual (paradas --o-e* lineales: se ve igual que antes) y
+   en curva S con tramado en los nuevos (modo-oscuro-color.html, .mac-amb). El tramado es una
+   máscara estática sobre esta capa fija: no se anima ni lleva desenfoque. Mismas dos ramas que
+   la variante `dark`: forzado con data-apariencia="oscura", o el del sistema si no es "clara".
+   Los degradados se arman en .lienzo-ambiente (donde viven --resplandor-*) y los usa ::before. */
+.lienzo-ambiente {
+  --caida-oscura-telefono:
+    radial-gradient(
+      60% 70% at 12% 8%,
+      var(--resplandor-1, transparent),
+      color-mix(in srgb, var(--resplandor-1, transparent) var(--o-e1), transparent) 19.4%,
+      color-mix(in srgb, var(--resplandor-1, transparent) var(--o-e2), transparent) 38.9%,
+      color-mix(in srgb, var(--resplandor-1, transparent) var(--o-e3), transparent) 53.5%,
+      color-mix(in srgb, var(--resplandor-1, transparent) var(--o-e4), transparent) 63.2%,
+      transparent 70%
+    ),
+    radial-gradient(
+      50% 60% at 88% 0%,
+      var(--resplandor-2, transparent),
+      color-mix(in srgb, var(--resplandor-2, transparent) var(--o-e1), transparent) 19.4%,
+      color-mix(in srgb, var(--resplandor-2, transparent) var(--o-e2), transparent) 38.9%,
+      color-mix(in srgb, var(--resplandor-2, transparent) var(--o-e3), transparent) 53.5%,
+      color-mix(in srgb, var(--resplandor-2, transparent) var(--o-e4), transparent) 63.2%,
+      transparent 70%
+    ),
+    radial-gradient(
+      40% 50% at 60% 40%,
+      var(--resplandor-3, transparent),
+      color-mix(in srgb, var(--resplandor-3, transparent) var(--o-e1), transparent) 19.4%,
+      color-mix(in srgb, var(--resplandor-3, transparent) var(--o-e2), transparent) 38.9%,
+      color-mix(in srgb, var(--resplandor-3, transparent) var(--o-e3), transparent) 53.5%,
+      color-mix(in srgb, var(--resplandor-3, transparent) var(--o-e4), transparent) 63.2%,
+      transparent 70%
+    );
+  --caida-oscura-escritorio:
+    radial-gradient(
+      55% 75% at 0% 0%,
+      var(--resplandor-1, transparent),
+      color-mix(in srgb, var(--resplandor-1, transparent) var(--o-e1), transparent) 20%,
+      color-mix(in srgb, var(--resplandor-1, transparent) var(--o-e2), transparent) 40%,
+      color-mix(in srgb, var(--resplandor-1, transparent) var(--o-e3), transparent) 55%,
+      color-mix(in srgb, var(--resplandor-1, transparent) var(--o-e4), transparent) 65%,
+      transparent 72%
+    ),
+    radial-gradient(
+      45% 55% at 100% 0%,
+      var(--resplandor-2, transparent),
+      color-mix(in srgb, var(--resplandor-2, transparent) var(--o-e1), transparent) 19.4%,
+      color-mix(in srgb, var(--resplandor-2, transparent) var(--o-e2), transparent) 38.9%,
+      color-mix(in srgb, var(--resplandor-2, transparent) var(--o-e3), transparent) 53.5%,
+      color-mix(in srgb, var(--resplandor-2, transparent) var(--o-e4), transparent) 63.2%,
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 60% at 20% 100%,
+      var(--resplandor-3, transparent),
+      color-mix(in srgb, var(--resplandor-3, transparent) var(--o-e1), transparent) 19.4%,
+      color-mix(in srgb, var(--resplandor-3, transparent) var(--o-e2), transparent) 38.9%,
+      color-mix(in srgb, var(--resplandor-3, transparent) var(--o-e3), transparent) 53.5%,
+      color-mix(in srgb, var(--resplandor-3, transparent) var(--o-e4), transparent) 63.2%,
+      transparent 70%
+    );
+}
 :root[data-apariencia="oscura"] .lienzo-ambiente::before {
   opacity: 1;
-  background:
-    radial-gradient(60% 70% at 12% 8%, var(--resplandor-1, transparent), transparent 70%),
-    radial-gradient(50% 60% at 88% 0%, var(--resplandor-2, transparent), transparent 70%),
-    radial-gradient(40% 50% at 60% 40%, var(--resplandor-3, transparent), transparent 70%);
+  background: var(--caida-oscura-telefono);
+  -webkit-mask-image: var(--o-tramado);
+  mask-image: var(--o-tramado);
+  -webkit-mask-size: 128px;
+  mask-size: 128px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-apariencia="clara"]) .lienzo-ambiente::before {
     opacity: 1;
-    background:
-      radial-gradient(60% 70% at 12% 8%, var(--resplandor-1, transparent), transparent 70%),
-      radial-gradient(50% 60% at 88% 0%, var(--resplandor-2, transparent), transparent 70%),
-      radial-gradient(40% 50% at 60% 40%, var(--resplandor-3, transparent), transparent 70%);
+    background: var(--caida-oscura-telefono);
+    -webkit-mask-image: var(--o-tramado);
+    mask-image: var(--o-tramado);
+    -webkit-mask-size: 128px;
+    mask-size: 128px;
   }
 }
 @media (min-width: 48rem) {
   :root[data-apariencia="oscura"] .lienzo-ambiente::before {
-    background:
-      radial-gradient(55% 75% at 0% 0%, var(--resplandor-1, transparent), transparent 72%),
-      radial-gradient(45% 55% at 100% 0%, var(--resplandor-2, transparent), transparent 70%),
-      radial-gradient(60% 60% at 20% 100%, var(--resplandor-3, transparent), transparent 70%);
+    background: var(--caida-oscura-escritorio);
   }
 }
 @media (min-width: 48rem) and (prefers-color-scheme: dark) {
   :root:not([data-apariencia="clara"]) .lienzo-ambiente::before {
-    background:
-      radial-gradient(55% 75% at 0% 0%, var(--resplandor-1, transparent), transparent 72%),
-      radial-gradient(45% 55% at 100% 0%, var(--resplandor-2, transparent), transparent 70%),
-      radial-gradient(60% 60% at 20% 100%, var(--resplandor-3, transparent), transparent 70%);
+    background: var(--caida-oscura-escritorio);
   }
 }
 /* Renglones de las tarjetas del tablero y de Configuración (.drow + .drow::before de

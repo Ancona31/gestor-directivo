@@ -462,7 +462,7 @@ declare
   adj record;
 begin
   perform app.fn_agregar_laboratorio(pg_temp.semilla_estancia(8), 'NT-proBNP', '1450', 'pg/mL',
-    p_tomado_en => greatest(app.guardia_desde() + interval '30 minutes', now() - interval '6 hours'),
+    p_tomado_en => least(now(), greatest(app.guardia_desde() + interval '30 minutes', now() - interval '6 hours')),
     p_clave_idempotencia => pg_temp.semilla_uuid('lab_libre', 1));
   perform app.fn_agregar_laboratorio(pg_temp.semilla_estancia(3), 'Anticuerpos antinucleares', '1:160', null,
     p_tomado_en => (select least(ingreso_en + interval '3 hours', now()) from public.estancias where id = pg_temp.semilla_estancia(3)),

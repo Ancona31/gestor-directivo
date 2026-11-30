@@ -1,31 +1,43 @@
 "use client";
 
 /**
- * Foto al completar VPO, VPA o electrocardiograma (docs/decisiones/2026-11-30-fotos-recorte-y-valoraciones.md):
- * OPCIONAL y sin bloquear. Al palomear uno de esos pendientes (ficha o Hoy en el piso), el aviso
- * de "Resuelto" ofrece "Foto" junto a "Deshacer": un toque abre la cámara; la foto pasa por el
- * recorte ("Usar así"), se arma un PDF de una página y queda como documento del paciente LIGADO
- * al pendiente (0120). Se ve en "Estudios y labs" y en la entrega de guardia como los demás
- * adjuntos (ver, descargar y compartir registrado).
+ * Foto de un pendiente (docs/decisiones/2026-11-30-fotos-recorte-y-valoraciones.md): OPCIONAL y sin
+ * bloquear, y siempre ligada a su pendiente.
+ *  - VPO, VPA y electrocardiograma: la foto pasa por el recorte (propone la hoja), se arma un PDF
+ *    de una página y queda como documento del paciente (0120).
+ *  - Tele de tórax y radiografía de control: la foto COMPLETA va como estudio de imagen (Rx por
+ *    omisión, editable; "Recortar" en la vista previa), en "Agregar estudio" (0135).
+ * Se pide desde el aviso de "Resuelto" ("Foto", 9 s) y desde el lugar fijo (FotosDePendientes:
+ * pestaña "Estudios y labs", tarjeta de valoraciones, renglón del pendiente en la ficha y en Hoy en
+ * el piso), también después de resuelto. Se ve en "Estudios y labs" y en la entrega de guardia
+ * como los demás adjuntos.
  *
- * Toques: sin foto, 1 (como antes). Con foto: ✓ → Foto → disparador de la cámara → Usar así.
+ * La entrada de la cámara se crea en el momento del toque, dentro del <dialog> abierto si lo hay
+ * (lo de fuera de un diálogo modal queda inerte), para que la cámara abra en el mismo gesto.
  * Si el guardado falla, una tarjeta dice por qué (con referencia), conserva la foto y ofrece
  * Reintentar; nada se pierde en silencio.
  */
-import { forwardRef, useImperativeHandle, useRef, useState, type ChangeEvent } from "react";
-import { createPortal } from "react-dom";
+import { forwardRef, useImperativeHandle, useState } from "react";
 import { Aviso, Boton, Modal } from "@/componentes/ui";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
-import { ETIQUETA_PENDIENTE, type TipoPendiente } from "@/lib/dominio/censo";
+import {
+  ETIQUETA_PENDIENTE,
+  esPendienteConFoto,
+  fotoEsEstudio,
+  type TipoPendiente,
+  type TipoPendienteConFoto,
+} from "@/lib/dominio/censo";
+import { SubirEstudio } from "./Adjuntos";
 
-/** Pendientes que, al completarse, ofrecen tomar la foto del estudio o la valoración. */
-export const PENDIENTES_CON_FOTO: readonly TipoPendiente[] = ["vpo", "vpa", "ecg"];
+/** Pendientes que ofrecen tomar la foto del estudio o la valoración. */
+export const pendienteConFoto = (t: TipoPendiente): t is TipoPendienteConFoto =>
+  esPendienteConFoto(t);
 
 export interface ObjetivoFoto {
   pendienteId: string;
   estanciaId: string;
-  tipo: TipoPendiente;
+  tipo: TipoPendienteConFoto;
   /** Nombre del paciente, para los avisos. */
   paciente?: string;
 }
@@ -38,91 +50,107 @@ export interface ControlFotoPendiente {
 /** Título del documento: el nombre del pendiente ("Valoración preanestésica (VPA)"). */
 export const tituloFotoPendiente = (tipo: TipoPendiente) => ETIQUETA_PENDIENTE[tipo];
 
+/** Abreviatura para títulos cortos. */
+export const cortoPendiente = (t: TipoPendienteConFoto) =>
+  t === "ecg"
+    ? "ECG"
+    : t === "rx_torax"
+      ? "Tele de tórax"
+      : t === "rx_control"
+        ? "Rx de control"
+        : t.toUpperCase();
+
+let entradaVigente: HTMLInputElement | null = null;
+
+/** Abre la cámara con una entrada creada en el momento, dentro del diálogo abierto si lo hay. */
+function abrirCamara(alElegir: (f: File) => void) {
+  entradaVigente?.remove();
+  const i = document.createElement("input");
+  i.type = "file";
+  i.accept = "image/*";
+  i.setAttribute("capture", "environment");
+  i.className = "sr-only";
+  i.tabIndex = -1;
+  i.setAttribute("aria-hidden", "true");
+  i.dataset.entrada = "foto-pendiente";
+  i.addEventListener("change", () => {
+    const f = i.files?.[0];
+    i.remove();
+    if (entradaVigente === i) entradaVigente = null;
+    if (f && f.type.startsWith("image/")) alElegir(f);
+  });
+  (document.querySelector("dialog[open]") ?? document.body).appendChild(i);
+  entradaVigente = i;
+  i.click();
+}
+
 export const FotoDePendiente = forwardRef<
   ControlFotoPendiente,
   {
-    alGuardar: (o: ObjetivoFoto) => void;
+    /** Guardada. `aviso`: si toca avisar aquí (el estudio ya avisa por su cuenta). */
+    alGuardar: (o: ObjetivoFoto, aviso: boolean) => void;
     alGuardando: (o: ObjetivoFoto) => void;
-    /**
-     * <dialog> abierto donde se mostró el aviso (lista de Hoy en el piso): la entrada de la
-     * cámara vive ahí, porque lo de fuera de un diálogo modal queda inerte.
-     */
-    destinoEntrada?: Element | null;
   }
->(function FotoDePendiente({ alGuardar, alGuardando, destinoEntrada }, ref) {
-  const camara = useRef<HTMLInputElement>(null);
-  const [objetivo, setObjetivo] = useState<ObjetivoFoto | null>(null);
-  const [foto, setFoto] = useState<File | null>(null);
+>(function FotoDePendiente({ alGuardar, alGuardando }, ref) {
+  const [captura, setCaptura] = useState<{ objetivo: ObjetivoFoto; foto: File } | null>(null);
   const [problema, setProblema] = useState(false);
 
   useImperativeHandle(ref, () => ({
-    tomar: (o) => {
-      setObjetivo(o);
-      camara.current?.click();
-    },
+    tomar: (o) => abrirCamara((foto) => setCaptura({ objetivo: o, foto })),
   }));
 
-  const elegir = (e: ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    e.target.value = "";
-    if (f && f.type.startsWith("image/")) setFoto(f);
+  if (!captura) return null;
+  const { objetivo, foto } = captura;
+  const terminar = (ok: boolean) => {
+    if (ok) alGuardar(objetivo, !fotoEsEstudio(objetivo.tipo));
+    setCaptura(null);
+    setProblema(false);
   };
-
-  const entrada = (
-    <input
-      ref={camara}
-      type="file"
-      accept="image/*"
-      capture="environment"
-      className="sr-only"
-      tabIndex={-1}
-      aria-hidden="true"
-      data-entrada="foto-pendiente"
-      onChange={elegir}
-    />
-  );
+  if (fotoEsEstudio(objetivo.tipo)) {
+    return (
+      <SubirEstudio
+        key={`${objetivo.pendienteId}:${foto.name}:${foto.lastModified}:${foto.size}`}
+        abierto
+        alCerrar={() => terminar(false)}
+        estanciaId={objetivo.estanciaId}
+        nombrePaciente={objetivo.paciente ?? ""}
+        alSubir={() => alGuardar(objetivo, false)}
+        archivoInicial={foto}
+        pendiente={{ id: objetivo.pendienteId, tipo: objetivo.tipo }}
+      />
+    );
+  }
   return (
-    <>
-      {destinoEntrada?.isConnected ? createPortal(entrada, destinoEntrada) : entrada}
-      {objetivo ? (
-        <GuardarFoto
-          key={objetivo.pendienteId}
-          objetivo={objetivo}
-          foto={foto}
-          alSoltarFoto={() => setFoto(null)}
-          problema={problema}
-          alProblema={setProblema}
-          alGuardando={alGuardando}
-          alTerminar={(ok) => {
-            if (ok) alGuardar(objetivo);
-            setObjetivo(null);
-            setFoto(null);
-            setProblema(false);
-          }}
-        />
-      ) : null}
-    </>
+    <GuardarFoto
+      key={`${objetivo.pendienteId}:${foto.name}:${foto.lastModified}:${foto.size}`}
+      objetivo={objetivo}
+      foto={foto}
+      problema={problema}
+      alProblema={setProblema}
+      alGuardando={alGuardando}
+      alTerminar={terminar}
+    />
   );
 });
 
 function GuardarFoto({
   objetivo,
-  foto,
-  alSoltarFoto,
+  foto: tomada,
   problema,
   alProblema,
   alGuardando,
   alTerminar,
 }: {
   objetivo: ObjetivoFoto;
-  foto: File | null;
-  alSoltarFoto: () => void;
+  foto: File;
   problema: boolean;
   alProblema: (v: boolean) => void;
   alGuardando: (o: ObjetivoFoto) => void;
   alTerminar: (ok: boolean) => void;
 }) {
   const subida = useFotoComoPdf(objetivo.estanciaId);
+  // La foto sigue en el paso de recorte hasta "Usar así".
+  const [foto, setFoto] = useState<File | null>(tomada);
   const titulo = tituloFotoPendiente(objetivo.tipo);
 
   async function guardar(recortada?: Blob) {
@@ -140,10 +168,10 @@ function GuardarFoto({
     <>
       <RecorteDocumento
         foto={foto}
-        titulo={`Recortar · ${objetivo.tipo === "ecg" ? "ECG" : objetivo.tipo.toUpperCase()}`}
+        titulo={`Recortar · ${cortoPendiente(objetivo.tipo)}`}
         ladoSalida={1600}
         alUsar={(b) => {
-          alSoltarFoto();
+          setFoto(null);
           void guardar(b);
         }}
         alCancelar={() => alTerminar(false)}
@@ -178,8 +206,7 @@ function GuardarFoto({
             {subida.error?.texto ?? "No se pudo guardar la foto."}
           </Aviso>
           <p className="px-1 text-pie text-texto-secundario">
-            El pendiente ya quedó resuelto; la foto se conserva aquí hasta que la guardes o la
-            descartes.
+            La foto se conserva aquí hasta que la guardes o la descartes; el pendiente no cambia.
           </p>
         </div>
       </Modal>

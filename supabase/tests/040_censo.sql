@@ -263,7 +263,7 @@ begin
   -- Anular el no apto: vale la condicionada anterior
   perform app.fn_anular_valoracion(v.id, 'Capturada en el paciente equivocado');
   assert (pg_temp.est('mayor')).estado = 'listo_para_programar';
-  assert pg_temp.error_de(format($q$select app.fn_capturar_valoracion(%L, 'vpo', 'apto', p_fecha => current_date + 3)$q$,
+  assert pg_temp.error_de(format($q$select app.fn_capturar_valoracion(%L, 'vpo', 'apto', p_fecha => app.fecha_merida(now()) + 3)$q$,
     pg_temp.k('mayor'))) like '22023:%futura%';
 end $$;
 -- Anular la única VPO vigente reabre su pendiente

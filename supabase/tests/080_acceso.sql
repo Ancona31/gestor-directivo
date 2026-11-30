@@ -172,9 +172,12 @@ begin
   assert h like '$2%' and h <> '1234', 'bcrypt con sal';
   assert (select hash from privado.pines where personal_id = '00000000-0000-0000-0000-0000000080e2') <> h,
     'sal distinta aunque el PIN se pareciera';
+  -- Ni el PIN como valor (en cualquier nivel del JSON) ni su hash. No se busca "1234" como
+  -- subcadena del texto: sellos de tiempo con microsegundos y UUID aleatorios lo contienen a veces.
   assert not exists (select from auditoria.cambios where servicio_id = '00000000-0000-0000-0000-0000000080b1'
-                       and (coalesce(despues::text, '') like '%1234%'
-                         or coalesce(despues::text, '') like '%4321%')),
+                       and (jsonb_path_exists(coalesce(antes, '{}') || coalesce(despues, '{}'),
+                                              'strict $.** ? (@ == "1234" || @ == "4321" || @ == 1234 || @ == 4321)')
+                         or coalesce(antes::text, '') || coalesce(despues::text, '') like '%$2_$__$%')),
     'el PIN nunca llega a la bitácora';
 end $$;
 -- Reto de un solo uso; passkey desbloquea un dispositivo bloqueado.
@@ -365,7 +368,7 @@ do $$
 begin
   assert pg_temp.error_de($q$insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta)
      values ('00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1',
-             '00000000-0000-0000-0000-0000000080e1', current_date, current_date)$q$) = '22023', 'solo médicos de base';
+             '00000000-0000-0000-0000-0000000080e1', app.fecha_merida(now()), app.fecha_merida(now()))$q$) = '22023', 'solo médicos de base';
   assert app.fn_puede_instalar_suplente('00000000-0000-0000-0000-0000000080e2');
 end $$;
 reset role;
@@ -391,7 +394,7 @@ begin
   assert not app.fn_puede_instalar_suplente('00000000-0000-0000-0000-0000000080e2'), 'el suplente no instala';
   assert pg_temp.error_de($q$insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta)
      values ('00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1',
-             '00000000-0000-0000-0000-0000000080e2', current_date, current_date + 30)$q$) = '42501',
+             '00000000-0000-0000-0000-0000000080e2', app.fecha_merida(now()), app.fecha_merida(now()) + 30)$q$) = '42501',
     'el suplente no se extiende la suplencia';
 end $$;
 reset role;
