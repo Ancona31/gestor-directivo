@@ -417,6 +417,10 @@ begin
     ('app.fn_registrar_entrega_guardia(uuid, uuid, integer, jsonb)', '{authenticated}'),
     ('app.puede_anular_ingreso(public.estancias)', '{authenticated}'),
     ('app.texto_destino(text)', '{}'),
+    -- Complemento diagnóstico (0101)
+    ('app.fn_pendientes_diagnostico(uuid)', '{authenticated}'),
+    ('app.fn_corregir_diagnostico(uuid, text, text, public.lado_diagnostico, integer)', '{authenticated}'),
+    ('app.sincronizar_pendientes_diagnostico(uuid)', '{}'),
     ('app.revocar_sesion(uuid)', '{service_role}'),
     ('app.registrar_intento(text, integer, interval)', '{service_role}'),
     ('app.fn_notificar(uuid, text, public.severidad_notificacion, text, text, text, uuid, text, uuid)', '{service_role}'),

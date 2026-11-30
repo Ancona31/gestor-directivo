@@ -142,8 +142,42 @@ insert into semilla_pacientes values
   (20, '9900000020', '2F1949OR', 77, 'posquirurgico', null, '311-B', 1, '04:30', 'S72.0', '{hipertension,otra}', null, null, null, 'en_evolucion', 'Vigilancia neurovascular posquirúrgica', null, null, 9.4, '{radiografia}'),
   (21, '9900000021', '1M1965OR', 61, 'urgencias', null, '312-A', 10, '09:40', 'S72.1', '{cardiopatia}', null, null, null, 'listo_para_programar', null, null, null, 11.5, '{radiografia}'),
   (22, '9900000022', '2F1982ES', 44, 'urgencias', null, '312-B', 2, '20:10', 'S42.0', '{}', '{latex,aine}', null, null, 'listo_para_programar', null, null, null, 12.7, '{radiografia}'),
-  (23, '9900000023', '1M1987OR', 39, 'urgencias', null, null, 0, '02:30', 'M86.1', '{diabetes}', null, null, null, 'recien_ingresado', null, null, null, null, '{}'),
+  (23, '9900000023', '1M1987OR', 39, 'urgencias', null, null, 0, '02:30', null, '{diabetes}', null, null, null, 'recien_ingresado', null, null, null, null, '{}'),
   (24, '9900000024', '2F1976PE', 50, 'urgencias', null, '313-A', 2, '18:00', 'S82.0', '{tiroides}', null, null, null, 'programado', null, null, null, 12.3, '{radiografia}');
+
+-- Complemento diagnóstico (decisión del 30-nov): el diagnóstico como lo maneja el servicio. En
+-- pantalla sale "CÓDIGO - Complemento". El 2 es un paciente "de antes" (código sin complemento:
+-- se ve el código y su descripción y tiene el pendiente de escribirlo); el 23 dejó el código para
+-- "Después" (solo complemento, con el pendiente de anotar el código). El lado de la tabla de
+-- arriba (pares derecho, nones izquierdo) coincide con el que dice el texto.
+drop table if exists pg_temp.semilla_complementos;
+create temp table semilla_complementos (n int primary key, complemento text);
+insert into semilla_complementos values
+  (  1, 'Fractura subcapital de cadera izquierda, Garden IV'),
+  (  3, 'Fractura de radio distal izquierdo tipo Colles'),
+  (  4, 'Fractura de diáfisis de tibia derecha expuesta, Gustilo II'),
+  (  5, 'Fractura de diáfisis femoral izquierda'),
+  (  6, 'Fractura de húmero proximal derecho en tres partes'),
+  (  7, 'Infección de material de osteosíntesis de tibia izquierda'),
+  (  8, 'Fractura de acetábulo derecho, pared posterior'),
+  (  9, 'Fractura conminuta de diáfisis femoral izquierda'),
+  ( 10, 'Fractura intertrocantérica de cadera derecha'),
+  ( 11, 'Fractura de peroné distal izquierdo, Weber B'),
+  ( 12, 'Fractura de radio distal derecho tipo Smith'),
+  ( 13, 'Lesión de menisco medial de rodilla izquierda'),
+  ( 14, 'Fractura de tercio medio de clavícula derecha'),
+  ( 15, 'Fractura de cuello femoral izquierdo'),
+  ( 16, 'Fractura pertrocantérea de cadera derecha'),
+  ( 17, 'Fractura de L1 por estallamiento, sin déficit neurológico'),
+  ( 18, 'Coxartrosis derecha grado IV'),
+  ( 19, 'Infección de herida quirúrgica de tobillo izquierdo'),
+  ( 20, 'Fractura de cuello femoral derecho'),
+  ( 21, 'Fractura intertrocantérica de cadera izquierda'),
+  ( 22, 'Fractura de clavícula derecha, tercio distal'),
+  ( 23, 'Osteomielitis aguda de calcáneo izquierdo'),
+  ( 24, 'Fractura transversa de rótula derecha'),
+  (119, 'Fractura de peroné distal izquierdo'),
+  (125, 'Fractura bimaleolar de tobillo derecho');
 
 create or replace function pg_temp.semilla_clave(n int) returns uuid
 language sql immutable as $$ select ('5e3d0000-0000-4000-8000-0000000c' || lpad(n::text, 4, '0'))::uuid $$;
@@ -171,11 +205,13 @@ begin
     p_clave_idempotencia => pg_temp.semilla_clave(119), p_nombre_completo => 'Paciente Prueba 19',
     p_via_ingreso => 'urgencias', p_nss => '9900000019', p_agregado => '1M1968OR', p_edad_al_ingreso => 58,
     p_cama => '305-B', p_ingreso_en => pg_temp.semilla_hora(25, '10:00'), p_diagnostico_cie10 => 'S82.6', p_lado => 'izquierdo',
+    p_diagnostico_texto => (select complemento from semilla_complementos where n = 119),
     p_comorbilidades => '{diabetes}', p_sin_alergias_conocidas => true);
   r := app.fn_ingresar_paciente(
     p_clave_idempotencia => pg_temp.semilla_clave(125), p_nombre_completo => 'Paciente Prueba 25',
     p_via_ingreso => 'urgencias', p_nss => '9900000025', p_agregado => '1M1980OR', p_edad_al_ingreso => 46,
     p_cama => '313-B', p_ingreso_en => pg_temp.semilla_hora(5, '11:00'), p_diagnostico_cie10 => 'S82.6', p_lado => 'derecho',
+    p_diagnostico_texto => (select complemento from semilla_complementos where n = 125),
     p_sin_alergias_conocidas => true);
 end $$;
 
@@ -190,6 +226,7 @@ begin
       p_nss => p.nss, p_agregado => p.agregado, p_edad_al_ingreso => p.edad,
       p_cama => p.cama, p_ingreso_en => pg_temp.semilla_hora(p.dias, p.hora),
       p_diagnostico_cie10 => p.cie10,
+      p_diagnostico_texto => (select c.complemento from semilla_complementos c where c.n = p.n),
       p_comorbilidades => p.comorbilidades,
       p_comorbilidad_otra => case when 'otra' = any (p.comorbilidades) then 'Enfermedad renal crónica' end,
       p_alergias => coalesce(p.alergias, '{}'), p_sin_alergias_conocidas => p.alergias is null and p.n % 3 <> 0,
@@ -221,6 +258,8 @@ declare p semilla_pacientes;
 begin
   for p in select * from semilla_pacientes where n <> 19 order by n loop
     perform pg_temp.semilla_ingresar(p);
+    -- Lo que falte del diagnóstico (código o complemento) queda como pendiente, como en la app.
+    perform app.fn_pendientes_diagnostico(pg_temp.semilla_estancia(p.n));
   end loop;
 end $$;
 
@@ -256,12 +295,12 @@ insert into semilla_cirugias values
 
 insert into public.cirugias
   (id, unidad_id, servicio_id, paciente_id, estancia_id, origen, solicitada_en, solicitante_id,
-   diagnostico_cie10, procedimiento_planeado_id, requiere_material, valoracion_preop, estado,
+   diagnostico_cie10, diagnostico_texto, procedimiento_planeado_id, requiere_material, valoracion_preop, estado,
    veces_suspendida, cerrada_en, cerrada_por, fue_la_planeada, procedimiento_realizado_id, sangrado,
    sangrado_ml, paciente_estable, entrada_quirofano, salida_quirofano, modalidad, notas)
 select c.id, e.unidad_id, e.servicio_id, e.paciente_id, e.id, c.origen,
        greatest(e.ingreso_en, least(now(), e.ingreso_en + interval '2 hours')),
-       '5e3d0000-0000-4000-8000-000000000225', e.diagnostico_cie10, pr.id, true,
+       '5e3d0000-0000-4000-8000-000000000225', e.diagnostico_cie10, e.diagnostico_texto, pr.id, true,
        case when e.edad_al_ingreso > 45 or cardinality(e.comorbilidades) > 0 then 'si' else 'no_requiere' end::public.valoracion_preop,
        c.estado, case when c.estado = 'suspendida' then 1 else 0 end,
        case when c.estado = 'realizada' then t.salida + interval '30 minutes' end,
@@ -283,10 +322,10 @@ on conflict (id) do nothing;
 -- Cirugía de la estancia previa del paciente 19 (antes de su egreso)
 insert into public.cirugias
   (id, unidad_id, servicio_id, paciente_id, estancia_id, origen, solicitada_en, diagnostico_cie10,
-   procedimiento_planeado_id, estado, cerrada_en, cerrada_por, fue_la_planeada, procedimiento_realizado_id,
+   diagnostico_texto, procedimiento_planeado_id, estado, cerrada_en, cerrada_por, fue_la_planeada, procedimiento_realizado_id,
    sangrado, sangrado_ml, paciente_estable, entrada_quirofano, salida_quirofano, modalidad)
 select '5e3d0000-0000-4000-8000-00000000c119', e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso',
-       e.ingreso_en + interval '1 hour', e.diagnostico_cie10, pr.id, 'realizada',
+       e.ingreso_en + interval '1 hour', e.diagnostico_cie10, e.diagnostico_texto, pr.id, 'realizada',
        pg_temp.semilla_hora(23, '12:00'), '5e3d0000-0000-4000-8000-000000000211', true, pr.id, 'minimo', 50,
        true, pg_temp.semilla_hora(23, '10:00'), pg_temp.semilla_hora(23, '11:30'), 'hospitalizacion'
   from public.estancias e
@@ -306,7 +345,10 @@ update public.estancias set egreso_en = pg_temp.semilla_hora(1, '12:00'), egreso
 
 -- El paciente 19 regresa con infección posquirúrgica: reingreso detectado por la base (con su
 -- médico tratante anterior, sin avanzar el rol).
-do $$ begin perform pg_temp.semilla_ingresar(s) from semilla_pacientes s where s.n = 19; end $$;
+do $$ begin
+  perform pg_temp.semilla_ingresar(s) from semilla_pacientes s where s.n = 19;
+  perform app.fn_pendientes_diagnostico(pg_temp.semilla_estancia(19));
+end $$;
 
 -- ── Lo del censo (0040–0043), por sus funciones ────────────────────────────────
 -- Antes de fijar los estados: estas funciones recalculan "recién ingresado / listo para
