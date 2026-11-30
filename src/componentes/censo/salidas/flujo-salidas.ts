@@ -13,6 +13,8 @@ import {
   ETIQUETA_DECISION,
   ETIQUETA_EGRESO,
   formatoDiagnostico,
+  horaCorta,
+  queYDonde,
   ETIQUETA_MEDIO_EGRESO,
   ETIQUETA_VALOR_ACTUALIZACION,
   ETIQUETA_VIA,
@@ -1398,6 +1400,11 @@ function tieneTexto(f: FilaCenso): string {
  */
 export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string[] {
   const p: string[] = [`${sexoTexto(f.paciente.sexo)} de ${f.paciente.edad} años.`];
+  // Fuera de la unidad: se dice primero (sigue en su cama, apartada).
+  if (f.fuera)
+    p.push(
+      `Está fuera de la unidad: ${minusculaInicial(queYDonde(f.fuera))}, desde ${horaCorta(f.fuera.salio_en).replace(/^(\d)/, "las $1")}.`,
+    );
   const pend = f.pendientes;
   const otros = pend
     .filter((x) => !PROTOCOLO.includes(x.tipo))

@@ -1,5 +1,5 @@
 import type { CensoCrudo, GrupoPendiente, HoyEnElPisoCrudo } from "./censo";
-import { camaAjena } from "./censo";
+import { camaAjena, fueraPasaDelUmbral, normalizarConfig } from "./censo";
 import { fechaMerida, paredMerida } from "./fechas";
 
 /**
@@ -39,6 +39,17 @@ export interface OcupacionTablero {
   total: number;
 }
 
+/**
+ * Fuera de la unidad (0166): siguen en su cama (cuentan en la ocupación). Solo una línea en los
+ * hechos de la ocupación; los que pasan del umbral del jefe, con su cama, en tono de atención.
+ */
+export interface FueraTablero {
+  total: number;
+  umbralHoras: number;
+  /** Los que llevan fuera más del umbral (al leer, sin proceso en segundo plano). */
+  mucho: { estanciaId: string; nombre: string; cama: string | null }[];
+}
+
 export interface GraveTablero {
   estanciaId: string;
   nombre: string;
@@ -76,6 +87,7 @@ export interface EntregaTablero {
 
 export interface Tablero {
   ocupacion: OcupacionTablero;
+  fuera: FueraTablero;
   graves: GraveTablero[];
   pendientes: PendienteTablero[];
   /** Total de pendientes abiertos (sin "sin actualizar hoy", que no es un pendiente). */
@@ -164,6 +176,8 @@ export function armarTablero(
   const enEspera = censo.pacientes.filter((p) => p.cama === null && !camaAjena(p)).length;
   const enOtroServicio = censo.pacientes.filter((p) => camaAjena(p)).length;
   const { carga, sinTratante } = cargaPorTratante(censo);
+  const umbralFuera = normalizarConfig(censo.config).fuera_alerta_horas;
+  const fuera = censo.pacientes.filter((p) => p.fuera);
   const pendientes = pendientesDelTablero(hoy);
   return {
     ocupacion: {
@@ -174,6 +188,13 @@ export function armarTablero(
       enEspera,
       enOtroServicio,
       total: censo.pacientes.length,
+    },
+    fuera: {
+      total: fuera.length,
+      umbralHoras: umbralFuera,
+      mucho: fuera
+        .filter((p) => fueraPasaDelUmbral(p.fuera, umbralFuera, hoy.generado_en))
+        .map((p) => ({ estanciaId: p.estancia_id, nombre: p.paciente.nombre, cama: p.cama })),
     },
     graves: hoy.graves.map((g) => ({ estanciaId: g.estancia_id, nombre: g.nombre, cama: g.cama })),
     pendientes,

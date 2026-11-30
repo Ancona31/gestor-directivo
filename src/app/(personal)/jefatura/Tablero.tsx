@@ -83,6 +83,19 @@ function Hechos({ t, compacto = false }: { t: DatosDelTablero; compacto?: boolea
       <span>
         <b className="font-bold text-texto tabular-nums">{o.enOtroServicio}</b> en otro servicio
       </span>
+      {t.fuera.total > 0 ? (
+        // Siguen en su cama (apartada): solo se dice cuántos y, si alguno pasa del umbral, cuál.
+        <span data-aviso="fuera">
+          <b className="font-bold text-texto tabular-nums">{t.fuera.total}</b> fuera de la unidad
+          {t.fuera.mucho.length ? (
+            <span className="font-semibold text-naranja-texto">
+              {" "}
+              · {t.fuera.mucho.length} más de {t.fuera.umbralHoras} h (
+              {t.fuera.mucho.map((m) => m.cama ?? m.nombre).join(", ")})
+            </span>
+          ) : null}
+        </span>
+      ) : null}
       {o.censables !== null && compacto ? (
         o.sobreocupacion > 0 ? (
           <span data-aviso="sobreocupacion" className="font-semibold text-naranja-texto">

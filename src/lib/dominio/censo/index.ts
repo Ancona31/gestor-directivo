@@ -12,3 +12,4 @@ export * from "./diagnostico";
 export * from "./historial";
 export * from "./antiguedad";
 export * from "./antiguos";
+export * from "./fuera";

@@ -31,7 +31,12 @@ import {
   type DefinicionFlujo,
   type EstadoFlujo,
 } from "@/componentes/ui";
-import { camaAjena, type EntregaDeGuardiaCrudo, type SeccionEntrega } from "@/lib/dominio/censo";
+import {
+  camaAjena,
+  textoFuera,
+  type EntregaDeGuardiaCrudo,
+  type SeccionEntrega,
+} from "@/lib/dominio/censo";
 import { CLASE_TEXTO_CAMA_AJENA } from "@/app/(personal)/_piso/piezas";
 import { registrarEntregaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { TiraEstudios } from "./montaje-estudios";
@@ -218,7 +223,7 @@ export function EntregaGuardia({
       <ListaPortada
         renglones={ps.map(
           (p) =>
-            `${camaAjena(p) ? `${p.cama ?? "Sin cama"} (otro servicio)` : (p.cama ?? "En espera")} · ${p.paciente.nombre}`,
+            `${camaAjena(p) ? `${p.cama ?? "Sin cama"} (otro servicio)` : (p.cama ?? "En espera")} · ${p.paciente.nombre}${p.fuera ? " · fuera de la unidad" : ""}`,
         )}
         vacio="Nada que entregar en esta sección."
       />
@@ -258,7 +263,7 @@ export function EntregaGuardia({
           .filter(Boolean)
           .join(" · ")}
         alertas={
-          p.paciente.alergias.length || p.anticoagulante || p.grave ? (
+          p.paciente.alergias.length || p.anticoagulante || p.grave || p.fuera ? (
             <>
               {p.paciente.alergias.length ? (
                 <AlertaEnLinea tipo="alergia">
@@ -273,6 +278,16 @@ export function EntregaGuardia({
               {p.grave ? (
                 <span className="text-pie font-semibold text-rojo-texto">
                   Grave{p.grave_motivo ? ` · ${p.grave_motivo}` : ""}
+                </span>
+              ) : null}
+              {p.fuera ? (
+                // Sobria: sigue en su cama (apartada); grave sigue siendo lo que grita.
+                <span
+                  data-fuera=""
+                  className="inline-flex items-center gap-1 text-pie text-texto-secundario"
+                >
+                  <Icono nombre="salir" tamano={13} grosor={2.2} />
+                  {textoFuera(p.fuera)}
                 </span>
               ) : null}
             </>

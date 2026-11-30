@@ -127,6 +127,42 @@ describe("tablero del servicio", () => {
     });
   });
 
+  it("fuera de la unidad: siguen en su cama; el umbral del jefe se mide al leer", () => {
+    const fuera = (salio: string) => ({
+      id: salio,
+      destino: "HGZ de prueba 1",
+      motivo: "estudio" as const,
+      motivo_texto: null,
+      salio_en: salio,
+      creado_en: salio,
+      cierre: null,
+      cerrada_en: null,
+      cierre_registrado_en: null,
+      creado_por: null,
+      cerrada_por: null,
+    });
+    const censo = censoCon([
+      // generado_en de hoyVacio: 19:40Z. 9 h 10 min fuera (pasa de 8 h) y 1 h 40 min (no).
+      filaPrueba({ estancia_id: "a", cama: "101", fuera: fuera("2026-11-30T10:30:00Z") }),
+      filaPrueba({ estancia_id: "b", cama: "102", fuera: fuera("2026-11-30T18:00:00Z") }),
+      filaPrueba({ estancia_id: "c", cama: "103" }),
+    ]);
+    const t = armarTablero(hoyVacio(), censo, [], new Map());
+    expect(t.fuera.total).toBe(2);
+    expect(t.fuera.umbralHoras).toBe(8);
+    expect(t.fuera.mucho.map((m) => m.cama)).toEqual(["101"]);
+    // No cambian la ocupación (siguen en su cama).
+    expect(t.ocupacion.enEspera).toBe(0);
+    // Con el umbral del jefe en 12 h, nadie pasa.
+    const t12 = armarTablero(
+      hoyVacio(),
+      { ...censo, config: { fuera_alerta_horas: 12 } },
+      [],
+      new Map(),
+    );
+    expect(t12.fuera.mucho).toEqual([]);
+  });
+
   it("entregas con nombres, la más reciente primero, y secciones con pacientes", () => {
     const nombres = new Map([
       ["p4", "Dra. Prueba Cuatro"],

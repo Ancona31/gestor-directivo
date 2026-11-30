@@ -470,6 +470,14 @@ begin
     ('app.programar_tomar(uuid)', '{}'),
     ('app.sincronizar_programar(uuid)', '{}'),
     ('app.sincronizar_programar_todos()', '{}'),
+    -- Fuera de la unidad (0166).
+    ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid)', '{authenticated}'),
+    ('app.fn_regreso_a_unidad(uuid, timestamptz, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_salida_unidad(uuid, text)', '{authenticated}'),
+    ('app.fn_configurar_alerta_fuera(integer)', '{authenticated}'),
+    ('app.salida_unidad_json(public.salidas_de_unidad)', '{authenticated}'),
+    ('app.fuera_de_unidad_json(public.estancias)', '{authenticated}'),
+    ('app.salidas_de_unidad_json(public.estancias)', '{authenticated}'),
     -- Apariencia por persona (0130).
     ('app.fn_mi_apariencia()', '{authenticated}'),
     ('app.fn_guardar_apariencia(text, integer, text)', '{authenticated}'),

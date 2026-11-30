@@ -17,6 +17,7 @@ import type {
   ValoracionVigente,
   ViaIngreso,
 } from "./tipos";
+import type { SalidaDeUnidad } from "./fuera";
 import type { LabPersonalizado, ResumenLabsPersonalizados } from "./laboratorios";
 import type { MotivoSemaforo } from "./semaforo";
 import type { ColorSemaforo } from "./tipos";
@@ -138,6 +139,13 @@ export interface FilaCenso {
   cama: string | null;
   /** La cama es de otro servicio (0151): su color propio, fuera de la ocupación de Ortopedia. */
   cama_ajena?: boolean;
+  /**
+   * Fuera de la unidad (0166–0167): la salida abierta (estudio, interconsulta… en otra unidad) o
+   * null. Su cama queda apartada: sigue ocupada y cuenta en la ocupación.
+   */
+  fuera?: SalidaDeUnidad | null;
+  /** Historial: salidas que ocurrieron (regresó o egresó estando fuera), la más reciente primero. */
+  salidas_unidad?: SalidaDeUnidad[];
   via_ingreso: ViaIngreso;
   via_ingreso_detalle: string | null;
   ingreso_en: string;

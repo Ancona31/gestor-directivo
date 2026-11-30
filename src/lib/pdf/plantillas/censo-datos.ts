@@ -120,6 +120,11 @@ export interface PacienteCenso {
   /** Bandera "grave": el paciente sale en la sección de graves. */
   grave: boolean;
   graveMotivo: string | null;
+  /**
+   * Fuera de la unidad (0166): "Estudio en HGZ 1 desde 10:30" (sigue en su cama, apartada). Se
+   * imprime sobrio al inicio de la celda de pendientes; null si está en la unidad.
+   */
+  fuera?: string | null;
   alergias: string[];
   /** Afirmación explícita "sin alergias conocidas" (distinta de "sin dato"). */
   sinAlergiasConocidas: boolean;

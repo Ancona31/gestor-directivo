@@ -294,6 +294,7 @@ function textoTercerNivel(p: PacienteCenso): string {
 function CeldaPendientes({ p, k }: { p: PacienteCenso; k: Kit }) {
   const grave = p.grave && p.graveMotivo ? `GRAVE: ${p.graveMotivo}.` : null;
   const resto = [
+    p.fuera ? `Fuera: ${p.fuera}.` : null,
     p.estadoMotivo ? `${p.estadoMotivo}.` : null,
     p.pendientes.length > 0 ? p.pendientes.join(" / ") : null,
   ]

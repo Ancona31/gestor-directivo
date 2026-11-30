@@ -7,3 +7,4 @@ export * from "./camas";
 export * from "./laboratorios";
 export * from "./baterias";
 export * from "./adjuntos";
+export * from "./fuera";
