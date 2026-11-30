@@ -64,6 +64,7 @@ describe("historial de pendientes", () => {
   it("protocolo prequirúrgico", () => {
     expect(esDeProtocolo("vpa")).toBe(true);
     expect(esDeProtocolo("labs_tomados")).toBe(true);
+    expect(esDeProtocolo("rx_lesion")).toBe(true);
     expect(esDeProtocolo("otro")).toBe(false);
     expect(esDeProtocolo("rx_control")).toBe(false);
   });

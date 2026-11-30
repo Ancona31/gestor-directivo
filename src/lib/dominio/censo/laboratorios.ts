@@ -192,9 +192,10 @@ export interface Adjunto {
  * Pendientes cuya foto tiene lugar fijo (0135): VPO, VPA y ECG van como documento (PDF);
  * tele de tórax y radiografía de control, como estudio de imagen (Rx por omisión, editable).
  */
-export type TipoPendienteConFoto = "vpo" | "vpa" | "ecg" | "rx_torax" | "rx_control";
+export type TipoPendienteConFoto = "vpo" | "vpa" | "ecg" | "rx_lesion" | "rx_torax" | "rx_control";
 export const PENDIENTES_DOCUMENTO_CON_FOTO: readonly TipoPendienteConFoto[] = ["vpo", "vpa", "ecg"];
 export const PENDIENTES_ESTUDIO_CON_FOTO: readonly TipoPendienteConFoto[] = [
+  "rx_lesion",
   "rx_torax",
   "rx_control",
 ];

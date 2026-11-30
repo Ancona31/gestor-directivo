@@ -22,7 +22,7 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
     const s = semaforoPrequirurgico({
       ...completo,
       labs: {},
-      pendientesAbiertos: ["labs_prequirurgicos", "ecg", "rx_torax", "vpo", "vpa"],
+      pendientesAbiertos: ["labs_prequirurgicos", "ecg", "rx_lesion", "rx_torax", "vpo", "vpa"],
     });
     expect(s.color).toBe("amarillo");
     expect(s.motivos.map((m) => m.clave)).toEqual([
@@ -30,6 +30,7 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
       "falta_tp",
       "falta_plaquetas",
       "falta_ecg",
+      "falta_rx_lesion",
       "falta_rx_torax",
       "falta_vpo",
       "falta_vpa",

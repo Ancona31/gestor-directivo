@@ -106,6 +106,7 @@ export function semaforoPrequirurgico(
   }
   const abierto = (t: TipoPendiente) => e.pendientesAbiertos.includes(t);
   if (abierto("ecg")) amarillo("falta_ecg", "Falta electrocardiograma");
+  if (abierto("rx_lesion")) amarillo("falta_rx_lesion", "Falta radiografía de la lesión");
   if (abierto("rx_torax")) amarillo("falta_rx_torax", "Falta tele de tórax");
   if (abierto("vpo")) amarillo("falta_vpo", "Falta valoración preoperatoria (VPO)");
   if (abierto("vpa")) amarillo("falta_vpa", "Falta valoración preanestésica (VPA)");

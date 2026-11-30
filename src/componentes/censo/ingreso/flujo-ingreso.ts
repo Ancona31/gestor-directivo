@@ -677,6 +677,7 @@ export function pendientesPrevistos(
       );
     if (tiroides(d) && !conValor(d.labs.tsh)) P(ETIQUETA_PENDIENTE.tomar_tsh, "matraz");
     if (!d.estudios?.includes("ecg")) P(ETIQUETA_PENDIENTE.ecg, "ecg");
+    if (!d.estudios?.includes("rx")) P(ETIQUETA_PENDIENTE.rx_lesion, "radiografia");
     if (!d.estudios?.includes("tele")) P(ETIQUETA_PENDIENTE.rx_torax, "radiografia");
     if (necesitaValoraciones(d, cfg)) {
       if (!d.vpo) P(ETIQUETA_PENDIENTE.vpo, "estetoscopio");
@@ -737,6 +738,7 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
     };
   const abiertos: TipoPendiente[] = [];
   if (!d.estudios?.includes("ecg")) abiertos.push("ecg");
+  if (!d.estudios?.includes("rx")) abiertos.push("rx_lesion");
   if (!d.estudios?.includes("tele")) abiertos.push("rx_torax");
   if (necesitaValoraciones(d, cfg)) {
     if (!d.vpo) abiertos.push("vpo");
@@ -861,10 +863,12 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     labsCapturados.hb !== undefined &&
     labsCapturados.tpSeg !== undefined &&
     labsCapturados.plaquetas !== undefined;
-  const protocolo: ("labs" | "ecg" | "rx_torax")[] = [];
+  const protocolo: ("labs" | "ecg" | "rx_lesion" | "rx_torax")[] = [];
   if (proto) {
     if (labsCompletos) protocolo.push("labs");
     if (d.estudios?.includes("ecg")) protocolo.push("ecg");
+    // La radiografía de la lesión que ya trae: el renglón nace hecho (con "Agregar foto").
+    if (d.estudios?.includes("rx")) protocolo.push("rx_lesion");
     if (d.estudios?.includes("tele")) protocolo.push("rx_torax");
   }
   const otroServicio = d.via === "otro_servicio";
@@ -1011,6 +1015,7 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
 export interface FaltaProtocolo {
   labs: ClaveLab[];
   ecg: boolean;
+  rxLesion: boolean;
   tele: boolean;
   vpo: boolean;
   vpa: boolean;
@@ -1021,6 +1026,7 @@ export interface DatosProtocolo {
   labsModo: "capt" | "pedir" | "tomados" | null;
   labs: Partial<Record<ClaveLab, ValorLab>>;
   ecg: boolean | null;
+  rxLesion: boolean | null;
   tele: boolean | null;
   vpo: ResultadoValoracion | "pedir" | null;
   vpa: ResultadoValoracion | "pedir" | null;
@@ -1032,6 +1038,7 @@ export const protocoloEnBlanco = (): DatosProtocolo => ({
   labsModo: null,
   labs: {},
   ecg: null,
+  rxLesion: null,
   tele: null,
   vpo: null,
   vpa: null,
@@ -1046,6 +1053,7 @@ export function pasosProtocolo(f: FaltaProtocolo, p: DatosProtocolo): string[] {
     if (p.labsModo === "capt") s.push(...f.labs);
   }
   if (f.ecg) s.push("ecg");
+  if (f.rxLesion) s.push("rxLesion");
   if (f.tele) s.push("tele");
   if (f.vpo) {
     s.push("vpo");
@@ -1083,6 +1091,7 @@ export function faltaDelProtocolo(fila: {
   return {
     labs,
     ecg: abiertos.has("ecg"),
+    rxLesion: abiertos.has("rx_lesion"),
     tele: abiertos.has("rx_torax"),
     vpo: abiertos.has("vpo"),
     vpa: abiertos.has("vpa"),

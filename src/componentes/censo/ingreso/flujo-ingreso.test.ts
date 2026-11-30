@@ -155,11 +155,15 @@ describe("previsión y plan", () => {
       cronicas: ["tiroides"],
       labsModo: "capt",
       labs: { hb: 13, tp: 12, plaquetas: 250, tsh: 6 },
-      estudios: ["ecg", "tele"],
+      // Con la radiografía de la lesión: no queda nada del protocolo por pedir.
+      estudios: ["ecg", "tele", "rx"],
       vpo: "apto",
       vpa: "apto",
     });
     expect(estadoPrevisto(t).color).toBe("amarillo");
+    expect(
+      estadoPrevisto({ ...t, labs: { ...t.labs, tsh: 2 }, estudios: ["ecg", "tele"] }).color,
+    ).toBe("amarillo");
     expect(estadoPrevisto({ ...t, labs: { ...t.labs, tsh: 2 } }).color).toBe("verde");
   });
   it("lo saltado queda sin mandar (la base lo vuelve «preguntar …») y las plaquetas van en unidades", () => {
@@ -218,6 +222,7 @@ describe("completar protocolo", () => {
     expect(f).toEqual({
       labs: ["tp", "plaquetas", "tsh"],
       ecg: true,
+      rxLesion: false,
       tele: false,
       vpo: true,
       vpa: false,
@@ -283,7 +288,7 @@ describe("ronda nocturna: tratante, valoraciones con comentario y grave", () => 
       resultado: "apto",
       nota: null,
     });
-    const f = { labs: [], ecg: false, tele: false, vpo: true, vpa: false };
+    const f = { labs: [], ecg: false, rxLesion: false, tele: false, vpo: true, vpa: false };
     expect(pasosProt(f, { ...protocoloEnBlanco(), vpo: "apto" })).toEqual([
       "vpo",
       "vpoNota",

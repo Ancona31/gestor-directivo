@@ -12,6 +12,7 @@ export const PENDIENTES_DE_PROTOCOLO: readonly TipoPendiente[] = [
   "labs_tomados",
   "tomar_tsh",
   "ecg",
+  "rx_lesion",
   "rx_torax",
   "vpo",
   "vpa",
