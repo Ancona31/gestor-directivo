@@ -373,7 +373,9 @@ function Contenido({
         titulo:
           grupo === "sin_actualizar_hoy"
             ? "Sin actualizar hoy"
-            : `${ETIQUETA_GRUPO[grupo]} pendientes`,
+            : grupo === "programar"
+              ? "Por programar"
+              : `${ETIQUETA_GRUPO[grupo]} pendientes`,
         icono: ig.icono,
         color: ig.color,
         vacio: "Nada pendiente de este tipo.",

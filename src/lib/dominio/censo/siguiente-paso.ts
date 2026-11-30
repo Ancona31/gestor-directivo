@@ -95,7 +95,11 @@ export function condicionProgramar(p: NonNullable<FilaCenso["programar"]>): {
   falta: string[];
 } {
   const falta = [
-    ...p.faltantes.map((x) => x.descripcion?.replace(/^Para programar: /, "") ?? "lo que se pidió"),
+    ...p.faltantes.map(
+      (x) =>
+        x.descripcion?.replace(/^Para programar: /, "").replace(/ \(pidió [^)]*\)$/, "") ??
+        "lo que se pidió",
+    ),
     ...(p.ahora?.motivos ?? p.motivos),
   ];
   const condicionado = p.condicion === "condicionado" || (p.ahora ? !p.ahora.cumple : false);

@@ -225,7 +225,12 @@ function EstadoProgramar({
         {falta.length ? (
           <Lista titulo="Lo que falta">
             {falta.map((t) => (
-              <FilaLista key={t} icono="pausa" colorIcono="naranja" titulo={t} />
+              <FilaLista
+                key={t}
+                icono="pausa"
+                colorIcono="naranja"
+                titulo={t.charAt(0).toUpperCase() + t.slice(1)}
+              />
             ))}
           </Lista>
         ) : null}

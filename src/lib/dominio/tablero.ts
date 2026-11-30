@@ -21,6 +21,8 @@ export const GRUPOS_FIJOS: GrupoTablero[] = [
   "sin_actualizar_hoy",
   "tercer_nivel",
   "hb_posquirurgica",
+  // "Programar cirugía" (0152): el jefe ve siempre cuántos están por programar.
+  "programar",
 ];
 
 export interface OcupacionTablero {
