@@ -863,6 +863,11 @@ export async function configurarAlertaPendientes(
   return llamar(cliente, "fn_configurar_alerta_pendientes", { p_horas: horas });
 }
 
+/** Días de vigencia de los laboratorios prequirúrgicos (0155; solo el jefe, de 1 a 180). */
+export async function configurarVigenciaLabs(cliente: ClienteSupabase, dias: number): Promise<number> {
+  return llamar(cliente, "fn_configurar_vigencia_labs", { p_dias: dias });
+}
+
 /**
  * Tras el ingreso: lo que falte del diagnóstico (código CIE-10 dejado para "Después", o el
  * complemento) queda como pendiente de regla. Idempotente.

@@ -162,3 +162,15 @@ describe("lo que se manda", () => {
     expect(hoy.contexto).toBe("posquirurgico");
   });
 });
+
+describe("bateriaTieneValores (la hoja nunca sustituye la captura)", () => {
+  it("solo con un valor fijo o un agregado escrito", async () => {
+    const { bateriaTieneValores, bateriaEnBlanco } = await import("./bateria");
+    expect(bateriaTieneValores(bateriaEnBlanco())).toBe(false);
+    expect(bateriaTieneValores({ ...bateriaEnBlanco(), valores: { hb: " " } })).toBe(false);
+    expect(bateriaTieneValores({ ...bateriaEnBlanco(), valores: { hb: "12.1" } })).toBe(true);
+    expect(
+      bateriaTieneValores({ ...bateriaEnBlanco(), otros: [{ id: "o", nombre: "PCR", valor: "3", unidad: "" }] }),
+    ).toBe(true);
+  });
+});

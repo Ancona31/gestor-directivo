@@ -1,5 +1,15 @@
-import { leerCensoCrudo, leerHoyEnElPiso, leerPendientesAntiguos } from "@/lib/datos/censo";
-import { armarAntiguos, type PendientesAntiguos } from "@/lib/dominio/censo";
+import {
+  leerCensoCrudo,
+  leerHoyEnElPiso,
+  leerPendientesAntiguos,
+  leerProgramacion,
+} from "@/lib/datos/censo";
+import {
+  armarAntiguos,
+  armarProgramacion,
+  type PendientesAntiguos,
+  type Programacion,
+} from "@/lib/dominio/censo";
 import { armarTablero, type EntregaCruda, type Tablero } from "@/lib/dominio/tablero";
 import { jefeDeLaPeticion, leerAvisosAcceso, leerServicio, type AvisosAcceso } from "./datos";
 
@@ -10,6 +20,8 @@ export interface DatosTablero {
   accesos: AvisosAcceso;
   /** Pendientes más antiguos del servicio (0142); null si no se pudieron leer. */
   antiguos: PendientesAntiguos | null;
+  /** Listos para programar y programación condicionada (0156); null si no se pudo leer. */
+  programacion: Programacion | null;
 }
 
 /**
@@ -20,7 +32,8 @@ export interface DatosTablero {
  */
 export async function leerTablero(): Promise<DatosTablero> {
   const { cliente } = await jefeDeLaPeticion();
-  const [{ servicio }, hoy, censo, entregas, personal, accesos, antiguos] = await Promise.all([
+  const [{ servicio }, hoy, censo, entregas, personal, accesos, antiguos, programacion] =
+    await Promise.all([
     leerServicio(),
     leerHoyEnElPiso(cliente),
     leerCensoCrudo(cliente),
@@ -33,6 +46,7 @@ export async function leerTablero(): Promise<DatosTablero> {
     leerAvisosAcceso(),
     // Una tarjeta más: si falla, el tablero se muestra sin ella.
     leerPendientesAntiguos(cliente).catch(() => null),
+    leerProgramacion(cliente).catch(() => null),
   ]);
   if (entregas.error)
     throw new Error(`No se pudo leer la entrega de guardia: ${entregas.error.message}`);
@@ -43,5 +57,6 @@ export async function leerTablero(): Promise<DatosTablero> {
     tablero: armarTablero(hoy, censo, (entregas.data ?? []) as EntregaCruda[], nombres),
     accesos,
     antiguos: antiguos ? armarAntiguos(antiguos) : null,
+    programacion: programacion ? armarProgramacion(programacion) : null,
   };
 }

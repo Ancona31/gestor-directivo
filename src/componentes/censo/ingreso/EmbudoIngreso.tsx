@@ -141,11 +141,16 @@ import {
   type JuicioRenglon,
 } from "@/componentes/censo/bateria/CapturaBateria";
 import {
+  bateriaTieneValores,
   textoDia,
   valoresBateria,
   type BorradorBateria,
   type FijoBateria,
 } from "@/lib/dominio/censo";
+import { FotoHoja } from "@/componentes/censo/bateria/FotoHoja";
+import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
+import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
+import { abrirCamara } from "@/app/(personal)/_piso/FotoDePendiente";
 
 const ESPERA_TOQUE = 170;
 
@@ -275,6 +280,12 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
   const [idBorrador, setIdBorrador] = useState(() => nuevaClave());
   const [claves, setClaves] = useState<ClavesIngreso>(nuevasClaves);
   const [errorBateria, setErrorBateria] = useState<string | null>(null);
+  // Foto de la hoja (opcional; nunca sustituye los valores, 0157). Vive en memoria: el borrador
+  // no guarda fotos. Se sube al confirmar, ligada a la batería ya guardada.
+  const [hojaTomada, setHojaTomada] = useState<File | null>(null);
+  const [hoja, setHoja] = useState<Blob | null>(null);
+  const subidaHoja = useFotoComoPdf("");
+  const [fallaHoja, setFallaHoja] = useState<{ ir: () => void } | null>(null);
   const [hechos, setHechos] = useState<string[]>([]);
   const [enviando, setEnviando] = useState(false);
   const enviandoRef = useRef(false);
@@ -647,9 +658,24 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
         if (b && r.valor.resultado !== "ya_internado")
           marcarConfirmado(espacio, b, r.valor.estanciaId);
         else quitarBorrador(espacio, idBorrador);
-        router.replace(
-          `/censo/ingresar/listo?e=${r.valor.estanciaId}&r=${r.valor.resultado}&b=${idBorrador}`,
-        );
+        const ir = () =>
+          router.replace(
+            `/censo/ingresar/listo?e=${r.valor.estanciaId}&r=${r.valor.resultado}&b=${idBorrador}`,
+          );
+        // La hoja va junto a la batería ya guardada (con valores). Si falla, el paciente y los
+        // laboratorios ya quedaron: se ofrece reintentar la foto o seguir sin ella.
+        if (hoja && r.valor.bateriaId && bateriaTieneValores(d.bateria)) {
+          const ok = await subidaHoja.guardar(hoja, {
+            titulo: "Hoja de laboratorio",
+            bateriaId: r.valor.bateriaId,
+            estanciaId: r.valor.estanciaId,
+          });
+          if (!ok) {
+            setFallaHoja({ ir });
+            return;
+          }
+        }
+        ir();
         return;
       }
       if (r.parcial) setHechos(r.parcial.hechos);
@@ -1709,7 +1735,17 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               ingresoEn={d.ingresoEn}
               alTerminar={continuar}
               error={errorBateria}
-              pie={riesgo ? <BloqueRiesgo {...riesgo} /> : null}
+              pie={
+                <>
+                  {riesgo ? <BloqueRiesgo {...riesgo} /> : null}
+                  <FotoHoja
+                    hoja={hoja}
+                    hayValores={bateriaTieneValores(d.bateria)}
+                    alTomar={() => abrirCamara(setHojaTomada)}
+                    alQuitar={() => setHoja(null)}
+                  />
+                </>
+              }
             />
           ),
           pie: (
@@ -2306,6 +2342,13 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                       </span>,
                     ]
                   : []),
+                ...(hoja && bateriaTieneValores(d.bateria)
+                  ? [
+                      <span key="hoja" data-resumen-hoja="" className="text-texto-secundario">
+                        {" · con foto de la hoja"}
+                      </span>,
+                    ]
+                  : []),
               ]
             : null;
     const proto = conProtocolo(d);
@@ -2779,7 +2822,37 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
         alCerrado={alCerrado}
         ocupado={enviando}
         superposicion={
-          lectura.etapa === "configurando" ? (
+          fallaHoja ? (
+            <CapaProceso
+              texto="No se guardó la foto de la hoja"
+              detalle={`El paciente ya ingresó y sus laboratorios quedaron guardados; solo falta la foto. ${subidaHoja.error?.texto ?? ""}`}
+              acciones={
+                <>
+                  {subidaHoja.error?.reintentable !== false ? (
+                    <Boton
+                      variante="vidrio"
+                      ancho="completo"
+                      cargando={subidaHoja.fase === "preparando" || subidaHoja.fase === "subiendo"}
+                      textoCargando="Guardando…"
+                      onClick={async () => {
+                        if (await subidaHoja.guardar()) fallaHoja.ir();
+                      }}
+                    >
+                      Reintentar la foto
+                    </Boton>
+                  ) : null}
+                  <Boton
+                    variante="plano"
+                    ancho="completo"
+                    className="text-white"
+                    onClick={() => fallaHoja.ir()}
+                  >
+                    Seguir sin la foto
+                  </Boton>
+                </>
+              }
+            />
+          ) : lectura.etapa === "configurando" ? (
             <CapaProceso
               texto={
                 lectura.falloDescarga ? TEXTOS_CONFIGURANDO.errorTitulo : TEXTOS_CONFIGURANDO.titulo
@@ -2822,6 +2895,16 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
       >
         {p.contenido}
       </EmbudoGuiado>
+      <RecorteDocumento
+        foto={hojaTomada}
+        titulo="Recortar · Hoja de laboratorio"
+        ladoSalida={1600}
+        alUsar={(r) => {
+          setHojaTomada(null);
+          setHoja(r);
+        }}
+        alCancelar={() => setHojaTomada(null)}
+      />
     </>
   );
 }

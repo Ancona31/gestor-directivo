@@ -26,6 +26,8 @@ export interface DatosFotoPdf {
   pendienteId?: string;
   /** Batería de laboratorio a la que queda ligada la hoja (0145). */
   bateriaId?: string;
+  /** Internamiento, si el hook se creó sin él (embudo de ingreso: se sabe al confirmar). */
+  estanciaId?: string;
 }
 
 export function useFotoComoPdf(estanciaId: string) {
@@ -85,7 +87,7 @@ export function useFotoComoPdf(estanciaId: string) {
       setFase("subiendo");
       try {
         if (!preparada.current) {
-          const r = await prepararAdjuntoAccion(estanciaId, {
+          const r = await prepararAdjuntoAccion(meta.estanciaId ?? estanciaId, {
             tipo: "documento",
             mime: "application/pdf",
             bytes: archivo.size,

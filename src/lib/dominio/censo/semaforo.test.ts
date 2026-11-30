@@ -138,6 +138,39 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
   });
 });
 
+describe("vigencia de laboratorios (0155)", () => {
+  const ahora = "2026-12-01T09:00:00-06:00";
+  const labs = {
+    hb: { valor: 12, tomado_en: "2026-10-31T08:00:00-06:00" },
+    tp: { valor: 12, tomado_en: "2026-10-31T08:00:00-06:00" },
+    plaquetas: { valor: 200_000, tomado_en: "2026-11-30T08:00:00-06:00" },
+  };
+  it("vencidos en protocolo: amarillo con el mismo texto que la base", () => {
+    const s = semaforoPrequirurgico({ ...completo, labs, vigenciaAplica: true, ahora });
+    expect(s.color).toBe("amarillo");
+    expect(s.motivos).toEqual([
+      {
+        clave: "labs_vencidos",
+        nivel: "amarillo",
+        texto: "Laboratorios vencidos: Hb, TP (más de 30 días)",
+      },
+    ]);
+  });
+  it("el día 30 sigue verde; fuera del protocolo no cuenta", () => {
+    const hoy = "2026-11-30T23:59:00-06:00";
+    expect(semaforoPrequirurgico({ ...completo, labs, vigenciaAplica: true, ahora: hoy }).color).toBe(
+      "verde",
+    );
+    expect(semaforoPrequirurgico({ ...completo, labs, ahora }).color).toBe("verde");
+  });
+  it("el plazo es del servicio", () => {
+    const cfg = normalizarConfig({ vigencia_labs_dias: 45 });
+    expect(
+      semaforoPrequirurgico({ ...completo, labs, vigenciaAplica: true, ahora }, cfg).color,
+    ).toBe("verde");
+  });
+});
+
 describe("configuración", () => {
   it("de fábrica según las decisiones del 28-nov-2026", () => {
     expect(normalizarConfig(null)).toEqual(CONFIG_CENSO_FABRICA);
