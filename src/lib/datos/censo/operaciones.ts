@@ -22,6 +22,7 @@ import type {
   ValorActualizacion,
   MedioEgreso,
   DecisionPendiente,
+  MotivoAnulacion,
   TareaPreparacion,
 } from "@/lib/dominio/censo";
 import type { MotivoSemaforo } from "@/lib/dominio/censo";
@@ -513,6 +514,25 @@ export async function deshacerPendiente(
   })) as unknown as { pendiente: Pendiente; cancelado: Pendiente | null };
 }
 
+/**
+ * Quitar un pendiente agregado por error = ANULAR (0141), no borrar: motivo obligatorio (lista
+ * de un toque o "otro" con texto), quién y cuándo, en la auditoría. Quien lo agregó, en sus
+ * primeros 10 minutos; después, solo el jefe. Los que nacen solos no los anula el personal.
+ * Lo decide la base; repetirlo devuelve el mismo.
+ */
+export async function anularPendiente(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  motivo: MotivoAnulacion,
+  detalle?: string,
+): Promise<{ pendiente: Pendiente; repetido: boolean }> {
+  return (await llamar(
+    cliente,
+    "fn_anular_pendiente",
+    sinVacios({ p_pendiente: pendienteId, p_motivo: motivo, p_detalle: detalle }),
+  )) as unknown as { pendiente: Pendiente; repetido: boolean };
+}
+
 export async function cancelarPendiente(
   cliente: ClienteSupabase,
   pendienteId: string,
@@ -833,6 +853,14 @@ export async function configurarUnidadesDestino(
 ): Promise<string[]> {
   const r = await llamar(cliente, "fn_configurar_unidades_destino", { p_unidades: unidades });
   return Array.isArray(r) ? r.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** Solo el jefe (0142): horas a partir de las cuales un pendiente es alerta. Devuelve el vigente. */
+export async function configurarAlertaPendientes(
+  cliente: ClienteSupabase,
+  horas: number,
+): Promise<number> {
+  return llamar(cliente, "fn_configurar_alerta_pendientes", { p_horas: horas });
 }
 
 /**

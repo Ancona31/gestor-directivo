@@ -3,7 +3,12 @@ import { ETIQUETA_GRUPO } from "@/lib/dominio/censo";
 import { cuandoCorto, type Tablero as DatosDelTablero } from "@/lib/dominio/tablero";
 import { fechaLarga, hora, ICONO_GRUPO, plural } from "../_piso/formato";
 import { AvisosAcceso } from "./_componentes/AvisosAcceso";
+import {
+  RenglonTelefonoAntiguos,
+  TarjetaPendientesAntiguos,
+} from "./_componentes/PendientesAntiguos";
 import { Cifra, Ir, Mosaico, Renglon, TarjetaTablero } from "./_componentes/piezas-tablero";
+import type { PendientesAntiguos } from "@/lib/dominio/censo";
 import type { AvisosAcceso as DatosAvisos } from "./datos";
 
 const RUTA_HOY = "/hoy";
@@ -18,12 +23,14 @@ interface Props {
   generadoEn: string;
   tablero: DatosDelTablero;
   accesos: DatosAvisos;
+  /** Pendientes más antiguos del servicio (0142); null si no se pudieron leer. */
+  antiguos: PendientesAntiguos | null;
 }
 
 /**
  * Tablero del servicio: inicio del jefe (maqueta navegacion-bloques.html, escena 1). Protagonista,
- * ocupación y graves; luego pendientes del piso, última entrega de guardia, carga por tratante y
- * avisos de acceso. Cada tarjeta lleva a su destino. "Cirugías de hoy" se oculta hasta que exista
+ * ocupación y graves; luego pendientes del piso, última entrega de guardia, pendientes más antiguos
+ * (en el lugar de "Cirugías de hoy", oculta), carga por tratante y avisos de acceso. Cada tarjeta lleva a su destino. "Cirugías de hoy" se oculta hasta que exista
  * el bloque de Quirófano. En el teléfono, la versión compacta de la maqueta.
  */
 export function Tablero(props: Props) {
@@ -127,7 +134,7 @@ function Rotulo({ icono, children }: { icono: "cama" | "atencion"; children: str
   );
 }
 
-function Escritorio({ servicio, generadoEn, tablero: t, accesos }: Props) {
+function Escritorio({ servicio, generadoEn, tablero: t, accesos, antiguos }: Props) {
   const pct = textoOcupacion(t);
   const ahora = new Date(generadoEn);
   const maxCarga = Math.max(1, ...t.carga.map((c) => c.pacientes));
@@ -300,6 +307,7 @@ function Escritorio({ servicio, generadoEn, tablero: t, accesos }: Props) {
               )}
             </div>
           </TarjetaTablero>
+          {antiguos ? <TarjetaPendientesAntiguos antiguos={antiguos} /> : null}
         </div>
 
         <div className="flex min-w-0 flex-col gap-3.5">
@@ -381,7 +389,7 @@ function cuandos(accesos: DatosAvisos, ahora: Date): Record<string, string> {
   return r;
 }
 
-function Telefono({ generadoEn, tablero: t, accesos }: Props) {
+function Telefono({ generadoEn, tablero: t, accesos, antiguos }: Props) {
   const ahora = new Date(generadoEn);
   const [ultima] = t.entregas;
   const resumenAvisos = [
@@ -476,6 +484,7 @@ function Telefono({ generadoEn, tablero: t, accesos }: Props) {
             <Icono nombre="chevron-derecha" tamano={15} className="text-texto-cuaternario" />
           </EnlaceTransicion>
         </li>
+        {antiguos ? <RenglonTelefonoAntiguos antiguos={antiguos} clase={fila} /> : null}
         <li className="renglon-tablero relative">
           <EnlaceTransicion href={RUTA_ENTREGA} transicion="presentar" className={fila}>
             <Mosaico icono="portapapeles" color="indigo" />

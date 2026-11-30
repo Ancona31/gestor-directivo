@@ -25,6 +25,9 @@ describe("navegación por bloques", () => {
   it("cada ruta cae en su vista", () => {
     expect(vistaDeRuta("/jefatura").tipo).toBe("inicio");
     expect(vistaDeRuta("/jefatura?x=1").tipo).toBe("inicio");
+    // La vista completa de pendientes antiguos se abre desde el tablero: es de Inicio.
+    expect(vistaDeRuta("/jefatura/pendientes").tipo).toBe("inicio");
+    expect(vistaDeRuta("/jefatura/pendientes?grupo=laboratorios").tipo).toBe("inicio");
     for (const r of [
       "/jefatura/configuracion",
       "/jefatura/plantilla/alta",

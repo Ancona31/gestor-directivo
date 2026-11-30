@@ -13,6 +13,8 @@
  *    (quien lo cerró, 10 min; lo decide la base, 0070).
  * Nada se borra: la base guarda lo cerrado (0040) y esto solo lo lee (app.historial_pendientes,
  * 0136). "Hoy en el piso" no cambia.
+ *  - Antigüedad desde el NACIMIENTO (0141): "Nació" y "tardó" no vuelven a cero al deshacer.
+ *  - Anulados (0141–0142): solo el jefe los recibe; se ven apagados, "Anulado · motivo · quién".
  */
 import { useEffect, useState, useTransition } from "react";
 import { Aviso, Boton, FilaLista, Icono, IconoRecuadro, Lista, Modal } from "@/componentes/ui";
@@ -24,6 +26,7 @@ import {
   fechaHoraMerida,
   esPendienteConFoto,
   estadoRenglon,
+  nacimiento,
   fotoEsEstudio,
   textoAdjunto,
   textoPendiente,
@@ -67,12 +70,16 @@ const vivas = (r: RenglonHistorial) => r.fotos.filter((a) => !a.anulado_en);
 export function detalleHecho(r: RenglonHistorial, conDuracion = false): string {
   const e = estadoRenglon(r);
   const cuando = r.cerrado_en ? fechaCorta(r.cerrado_en) : "";
+  if (e === "anulado")
+    return [`Anulado ${cuando}`.trim(), r.cierre_nota, r.cerrado_por?.nombre]
+      .filter(Boolean)
+      .join(" · ");
   const etiqueta =
     e === "no_aplica" ? "No aplica" : e === "consulta_externa" ? "En consulta externa" : "Hecho";
   const n = vivas(r).length;
   return [
     `${etiqueta} ${cuando}`.trim(),
-    conDuracion && e === "hecho" && r.cerrado_en ? cuantoTardo(r.creado_en, r.cerrado_en) : null,
+    conDuracion && e === "hecho" && r.cerrado_en ? cuantoTardo(nacimiento(r), r.cerrado_en) : null,
     n ? (n === 1 ? "1 foto" : `${n} fotos`) : null,
   ]
     .filter(Boolean)
@@ -113,7 +120,7 @@ export function FilaHecha({
       onClick={alAbrir}
       inicio={
         <span className="flex items-center gap-3" data-renglon-hecho={r.tipo}>
-          <CasillaHecha noAplica={estadoRenglon(r) === "no_aplica"} />
+          <CasillaHecha noAplica={["no_aplica", "anulado"].includes(estadoRenglon(r))} />
           <IconoRecuadro icono={g.icono} color={g.color} className="size-7! opacity-45" />
         </span>
       }
@@ -174,7 +181,7 @@ export function DetallePendiente({
         acciones={
           r ? (
             <>
-              {conFoto && r.tipo !== "labs_tomados" ? (
+              {conFoto && r.tipo !== "labs_tomados" && e !== "anulado" ? (
                 <Boton
                   variante={fotos.length ? "gris" : "relleno"}
                   icono="camara"
@@ -204,30 +211,38 @@ export function DetallePendiente({
             <Lista>
               <FilaLista
                 titulo={
-                  e === "no_aplica"
-                    ? "No aplica"
-                    : e === "consulta_externa"
-                      ? "Se resuelve en consulta externa"
-                      : "Hecho"
+                  e === "anulado"
+                    ? "Anulado"
+                    : e === "no_aplica"
+                      ? "No aplica"
+                      : e === "consulta_externa"
+                        ? "Se resuelve en consulta externa"
+                        : "Hecho"
                 }
                 detalle={
                   r.cerrado_en
-                    ? `${fechaHoraMerida(r.cerrado_en)}${e === "hecho" ? ` · ${cuantoTardo(r.creado_en, r.cerrado_en)}` : ""}`
+                    ? `${fechaHoraMerida(r.cerrado_en)}${e === "hecho" ? ` · ${cuantoTardo(nacimiento(r), r.cerrado_en)}` : ""}`
                     : undefined
                 }
               />
-              <FilaLista titulo="Nació" valor={fechaHoraMerida(r.creado_en)} />
+              <FilaLista titulo="Nació" valor={fechaHoraMerida(nacimiento(r))} />
+              {r.creado_por?.nombre && e === "anulado" ? (
+                <FilaLista titulo="Lo pidió" valor={r.creado_por.nombre} />
+              ) : null}
               {r.cerrado_por?.nombre ? (
-                <FilaLista titulo="Quién" valor={r.cerrado_por.nombre} />
+                <FilaLista
+                  titulo={e === "anulado" ? "Lo anuló" : "Quién"}
+                  valor={r.cerrado_por.nombre}
+                />
               ) : null}
               {r.cierre_nota ? (
                 <FilaLista
-                  titulo="Comentario"
+                  titulo={e === "anulado" ? "Motivo" : "Comentario"}
                   detalle={<span className="select-text">{r.cierre_nota}</span>}
                 />
               ) : null}
             </Lista>
-            {conFoto ? (
+            {conFoto && (e !== "anulado" || fotos.length > 0) ? (
               <Lista titulo={fotos.length ? "Fotos" : undefined}>
                 {fotos.length ? (
                   fotos.map((a) => (
@@ -272,26 +287,31 @@ export function DetallePendiente({
   );
 }
 
-/** "Otros pendientes completados": el historial de los demás, agrupado por día. */
+/**
+ * "Otros pendientes completados": el historial de los demás, agrupado por día. La misma hoja
+ * muestra al jefe los "Anulados" (apagados, con motivo y quién).
+ */
 export function OtrosCompletados({
   abierto,
   alCerrar,
   otros,
   alElegir,
   paciente,
+  titulo = "Otros pendientes completados",
 }: {
   abierto: boolean;
   alCerrar: () => void;
   otros: RenglonHistorial[];
   alElegir: (r: RenglonHistorial) => void;
   paciente: string;
+  titulo?: string;
 }) {
   const grupos = agruparPorDia(otros);
   return (
     <Modal
       abierto={abierto}
       alCerrar={alCerrar}
-      titulo="Otros pendientes completados"
+      titulo={titulo}
       descripcion={`${paciente} · ${otros.length} en este internamiento`}
     >
       <div className="flex flex-col gap-4 pb-2">
