@@ -1,13 +1,13 @@
 -- Radiografía de la lesión como renglón del protocolo prequirúrgico (decisión del dueño, 30 nov).
 -- Entra en las MISMAS vías y condiciones que labs, ECG y tele de tórax: al ingresar, solo con
 -- protocolo (urgencias siempre; consulta externa y otro servicio si se responde que sí;
--- posquirúrgico nunca: app.protocolo_sugerido). Si el ingreso dice que ya la trae (estudios de la
--- lesión: "Radiografía"), nace HECHA ("La trajo al ingresar"), para que el renglón quede a la
--- vista y se le pueda agregar la foto. Su foto es un ESTUDIO (Rx, foto completa por omisión),
--- como tele de tórax y Rx de control (0135).
+-- posquirúrgico solo si se responde que sí). NACE PENDIENTE SIEMPRE: "ninguna radiografía se da
+-- por hecha" (docs/decisiones/2026-11-30-historial-de-pendientes.md); aunque el ingreso anote
+-- que trae radiografía, solo cuenta cuando alguien la marca. Su foto es un ESTUDIO (Rx, foto
+-- completa por omisión), como tele de tórax y Rx de control (0135).
 --
 -- Se reemplazan, con el mismo cuerpo más rx_lesion:
---   app.asegurar_pendientes_regla   la crea al ingresar con protocolo (y la cierra si ya la trae)
+--   app.asegurar_pendientes_regla   la crea al ingresar con protocolo (siempre abierta)
 --   app.semaforo_prequirurgico      abierta = amarillo "Falta radiografía de la lesión"
 --   app.grupo_pendiente             grupo "rayos_x" de Hoy en el piso
 --   app.fn_requiere_protocolo       "Sin protocolo" también la cancela
@@ -19,7 +19,7 @@
 -- Estancias activas existentes: se crea el renglón SOLO a las que tienen protocolo, siguen sin
 -- egresar y están "recién ingresado" (protocolo abierto) sin cirugía realizada. Así ninguna cambia
 -- de estado: las "listas para programar" o "programadas" ya completaron su protocolo y no se les
--- agrega nada. Si la estancia registró la radiografía en sus estudios del ingreso, nace hecha.
+-- agrega nada. Nace abierta aunque la estancia anote radiografía en sus estudios del ingreso.
 -- Sin privilegios nuevos de tabla; las funciones conservan sus grants (create or replace).
 
 create or replace function app.asegurar_pendientes_regla(e public.estancias, al_ingresar boolean)
@@ -49,12 +49,6 @@ begin
     from unnest(tipos) t
   on conflict do nothing;
   get diagnostics n = row_count;
-  -- La radiografía de la lesión que el paciente YA trae (estudios del ingreso) nace hecha: el
-  -- renglón queda a la vista con "Agregar foto".
-  if al_ingresar and 'radiografia' = any (coalesce(e.estudios_imagen, '{}')) then
-    perform app.censo_cerrar_pendientes(e.id, array['rx_lesion']::public.tipo_pendiente[], 'resuelto',
-                                        'La trajo al ingresar');
-  end if;
   return n;
 end $$;
 
@@ -333,9 +327,5 @@ begin
     insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, origen, regla_clave)
     values (e.unidad_id, e.servicio_id, e.id, 'rx_lesion', 'regla', 'rx_lesion')
     on conflict do nothing;
-    if 'radiografia' = any (coalesce(e.estudios_imagen, '{}')) then
-      perform app.censo_cerrar_pendientes(e.id, array['rx_lesion']::public.tipo_pendiente[], 'resuelto',
-                                          'La trajo al ingresar');
-    end if;
   end loop;
 end $$;

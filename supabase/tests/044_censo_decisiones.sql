@@ -204,7 +204,8 @@ begin
   assert e.medico_tratante_id = '00000000-0000-0000-0000-000000000101', 'tratante = cirujano';
   assert not e.requiere_protocolo and e.estado = 'en_evolucion' and e.estado_motivo = 'Vigilancia posquirúrgica',
     'posquirúrgico: nunca protocolo';
-  assert pg_temp.abiertos('posqx') = '{}';
+  -- Posquirúrgico: sin protocolo, pero con su radiografía de control (0139: nace al ligar la cirugía realizada).
+  assert pg_temp.abiertos('posqx') = array['rx_control'], pg_temp.abiertos('posqx')::text;
   assert (select estancia_id from public.cirugias where id = '00000000-0000-0000-0000-00000000cc01') = e.id,
     'la cirugía queda ligada';
   assert e.suplente_cirujano_id is null;

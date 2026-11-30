@@ -1,5 +1,5 @@
 -- Pruebas de 0137–0138: la radiografía de la lesión es renglón del protocolo prequirúrgico.
--- Nace al ingresar con protocolo (abierta; hecha si el ingreso ya la trae), pinta amarillo
+-- Nace al ingresar con protocolo, SIEMPRE abierta (ninguna radiografía se da por hecha), pinta amarillo
 -- mientras falta, va en "Rayos X", "ya la tenía" la cierra, "Sin protocolo" la cancela, su foto
 -- es un estudio ligado y el historial la pone entre ECG y tele de tórax. Posquirúrgico: no nace.
 begin;
@@ -91,12 +91,13 @@ begin
                   where m ->> 'clave' = 'falta_rx_lesion' and m ->> 'texto' = 'Falta radiografía de la lesión'), s::text;
   assert app.grupo_pendiente('rx_lesion') = 'rayos_x';
 
-  -- Urgencias que YA la trae: nace hecha, a la vista con "Agregar foto".
+  -- Aunque el ingreso anote que trae radiografía, NO se da por hecha: solo cuenta si alguien la marca.
   perform pg_temp.guardar('con', pg_temp.ingresar_via('Con', '1380000002', 'urgencias', array['radiografia']));
-  assert pg_temp.estado_de(pg_temp.k('con'), 'rx_lesion') = 'resuelto:La trajo al ingresar',
-         pg_temp.estado_de(pg_temp.k('con'), 'rx_lesion');
+  assert pg_temp.estado_de(pg_temp.k('con'), 'rx_lesion') = 'abierto', pg_temp.estado_de(pg_temp.k('con'), 'rx_lesion');
   s := app.semaforo_prequirurgico((select e from public.estancias e where e.id = pg_temp.k('con')));
-  assert not exists (select from jsonb_array_elements(s -> 'motivos') m where m ->> 'clave' = 'falta_rx_lesion');
+  assert exists (select from jsonb_array_elements(s -> 'motivos') m where m ->> 'clave' = 'falta_rx_lesion');
+  -- Ninguna radiografía hecha por la vía: tampoco la tele de tórax.
+  assert pg_temp.estado_de(pg_temp.k('con'), 'rx_torax') = 'abierto', pg_temp.estado_de(pg_temp.k('con'), 'rx_torax');
 
   -- Posquirúrgico: sin protocolo, sin renglón.
   perform pg_temp.guardar('posqx', pg_temp.ingresar_via('Posqx', '1380000003', 'posquirurgico', '{}'));

@@ -381,7 +381,7 @@ begin
         p_clave_idempotencia => pg_temp.semilla_uuid('labs', p.n));
     end if;
     if completo then
-      perform app.fn_completar_ingreso(e.id, p_protocolo => array['ecg', 'rx_torax']);
+      perform app.fn_completar_ingreso(e.id, p_protocolo => array['ecg', 'rx_lesion', 'rx_torax']);
       if e.edad_al_ingreso > 45 or cardinality(e.comorbilidades) > 0 then
         perform app.fn_capturar_valoracion(e.id, 'vpo', 'apto', app.fecha_merida(e.ingreso_en),
           p_riesgo => 'Goldman I',

@@ -603,7 +603,7 @@ do $$
 begin
   assert (select count(*) from public.pendientes) > 0 and (select count(*) from public.salidas_operado) = 3;
   assert (select count(*) from public.notificaciones where tipo = 'valorar_transfusion') = 2, 'el jefe ve los avisos';
-  assert (app.fn_crear_pendiente(pg_temp.k('joven'), 'rx_control')).creado_por = '00000000-0000-0000-0000-0000000000c1',
+  assert (app.fn_crear_pendiente(pg_temp.k('joven'), 'curacion')).creado_por = '00000000-0000-0000-0000-0000000000c1',
     'el jefe captura a su nombre';
 end $$;
 -- Sin sesión

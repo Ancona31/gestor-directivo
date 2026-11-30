@@ -677,7 +677,8 @@ export function pendientesPrevistos(
       );
     if (tiroides(d) && !conValor(d.labs.tsh)) P(ETIQUETA_PENDIENTE.tomar_tsh, "matraz");
     if (!d.estudios?.includes("ecg")) P(ETIQUETA_PENDIENTE.ecg, "ecg");
-    if (!d.estudios?.includes("rx")) P(ETIQUETA_PENDIENTE.rx_lesion, "radiografia");
+    // Ninguna radiografía se da por hecha: la de la lesión queda pendiente hasta que se marque.
+    P(ETIQUETA_PENDIENTE.rx_lesion, "radiografia");
     if (!d.estudios?.includes("tele")) P(ETIQUETA_PENDIENTE.rx_torax, "radiografia");
     if (necesitaValoraciones(d, cfg)) {
       if (!d.vpo) P(ETIQUETA_PENDIENTE.vpo, "estetoscopio");
@@ -738,7 +739,7 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
     };
   const abiertos: TipoPendiente[] = [];
   if (!d.estudios?.includes("ecg")) abiertos.push("ecg");
-  if (!d.estudios?.includes("rx")) abiertos.push("rx_lesion");
+  abiertos.push("rx_lesion");
   if (!d.estudios?.includes("tele")) abiertos.push("rx_torax");
   if (necesitaValoraciones(d, cfg)) {
     if (!d.vpo) abiertos.push("vpo");
@@ -867,8 +868,6 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   if (proto) {
     if (labsCompletos) protocolo.push("labs");
     if (d.estudios?.includes("ecg")) protocolo.push("ecg");
-    // La radiografía de la lesión que ya trae: el renglón nace hecho (con "Agregar foto").
-    if (d.estudios?.includes("rx")) protocolo.push("rx_lesion");
     if (d.estudios?.includes("tele")) protocolo.push("rx_torax");
   }
   const otroServicio = d.via === "otro_servicio";
