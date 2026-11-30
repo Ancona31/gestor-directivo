@@ -215,3 +215,13 @@ export async function cirugiaMayorMarcada(cirugiaId: string): Promise<boolean | 
     .maybeSingle();
   return (data as { mayor_medico: boolean | null } | null)?.mayor_medico ?? null;
 }
+
+/**
+ * Tras "Ingresar al censo": la pantalla final se queda hasta el toque (prueba 1 de Ángel: no se
+ * va sola) y "Ir al censo" lleva al censo con el paciente abierto.
+ */
+export async function irAlCensoTrasIngresar(page: Page) {
+  await expect(page.locator("[data-prueba=resultado-ingreso]")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("link", { name: "Ir al censo" }).click();
+  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+}

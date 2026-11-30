@@ -796,6 +796,14 @@ html[data-menu-abierto] [data-escena] {
     --vidrio-alfa-local: var(--vidrio-alfa-menu);
     --vidrio-desenfoque-local: var(--menu-desenfoque);
   }
+  /* Mientras una capa entera se desliza (embudo en el teléfono, ficha empujada y la pantalla de
+     atrás), el vidrio que va DENTRO de ella deja el desenfoque: moverlo obliga a desenfocar de
+     nuevo en cada cuadro (caro en WebKit/iOS) y lo que tiene debajo se mueve con él, así que casi
+     no cambia lo que se ve. Solo dura la animación (prueba 1 de Ángel). */
+  [data-moviendo] .vidrio {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
   /* Texto sobre vidrio claro: halo muy suave del color contrario. No se nota
      sobre fondos lisos y sostiene el contraste cuando pasa algo vivo debajo. */
   .texto-sobre-vidrio {

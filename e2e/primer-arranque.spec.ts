@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { pisoTrasPrimerArranque } from "./apoyo/primer-arranque-piso";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 // Primer arranque (0091, docs/operacion/primer-arranque.md). Dos modos:
@@ -46,6 +47,12 @@ async function llenar(page: Page, codigo: string, correo: string) {
 test.describe("con INSTALACION_CODIGO en una base vacía", () => {
   test.skip(CODIGO === "", "solo con `npm run e2e:primer-arranque`");
   test.describe.configure({ mode: "serial" });
+  // La sesión del jefe recién instalado (con su passkey virtual) sigue abierta para la prueba
+  // del piso: así se arma la plantilla y los enlaces desde Jefatura, como lo hará el dueño.
+  let jefe: BrowserContext | null = null;
+  test.afterAll(async () => {
+    await jefe?.close();
+  });
 
   test("código malo: rechazo genérico y freno por IP", async ({ browser }) => {
     expect(psql("select count(*) from public.personal where auth_user_id is not null")).toBe("0");
@@ -111,7 +118,15 @@ test.describe("con INSTALACION_CODIGO en una base vacía", () => {
       segundo: true,
       confirmada: true, // confirmada por el servidor, sin depender del correo
     });
-    await ctx.close();
+    jefe = ctx;
+  });
+
+  test("piso sin semilla: el médico de base entra con su enlace, ingresa y agrega un estudio", async ({
+    browser,
+  }) => {
+    test.setTimeout(240_000);
+    test.skip(!jefe, "la instalación no quedó");
+    await pisoTrasPrimerArranque(jefe!, browser);
   });
 
   test("una vez instalada, /instalar no existe aunque el código siga puesto", async ({

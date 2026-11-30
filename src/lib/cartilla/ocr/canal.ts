@@ -11,6 +11,7 @@
  *
  * Solo navegador: usa canvas y createImageBitmap. La foto no sale del dispositivo.
  */
+import { fotoOrientada } from "@/lib/archivos/comprimir";
 import { validarAgregado } from "@/lib/dominio/agregado";
 import { comprobarVerificadorNss, datosDeCurp } from "../comprobar";
 import { normalizarAgregadoLeido, normalizarNssLeido } from "../normalizar";
@@ -178,15 +179,14 @@ const ILEGIBLE: RenglonLeido = { texto: null, estado: "ilegible", obstruccion: "
 
 /** Foto → grises normalizados y enderezados, más su RGBA (para ver la tinta de los sellos). */
 export async function prepararImagen(foto: FotoCartilla) {
-  const mapa = await createImageBitmap(new Blob([foto.bytes as BlobPart], { type: foto.mime }), {
-    imageOrientation: "from-image",
-  });
-  const escala = Math.min(1, LADO_MAXIMO / Math.max(mapa.width, mapa.height));
-  const ancho = Math.round(mapa.width * escala);
-  const alto = Math.round(mapa.height * escala);
+  // Orientada como se ve (EXIF aplicado, nunca en espejo): ver archivos/orientacion.ts.
+  const mapa = await fotoOrientada(new Blob([foto.bytes as BlobPart], { type: foto.mime }));
+  const escala = Math.min(1, LADO_MAXIMO / Math.max(mapa.ancho, mapa.alto));
+  const ancho = Math.round(mapa.ancho * escala);
+  const alto = Math.round(mapa.alto * escala);
   const original = lienzo(ancho, alto);
-  contexto(original).drawImage(mapa, 0, 0, ancho, alto);
-  mapa.close();
+  mapa.pintar(contexto(original), ancho, alto);
+  mapa.cerrar();
   let rgba = contexto(original).getImageData(0, 0, ancho, alto).data;
   let gris = normalizarIluminacion(grisDeRgba(rgba, ancho, alto));
   const grados = estimarInclinacion(gris);

@@ -23,6 +23,7 @@ import {
   type EntradaAdjunto,
 } from "@/lib/servidor/adjuntos";
 import type { Resultado } from "./acciones";
+import { diagnosticarAdjunto, type PasoAdjunto } from "./errores-adjuntos";
 
 /**
  * Laboratorios personalizados y adjuntos (estudios y documentos) desde la ficha, con la sesión
@@ -34,22 +35,26 @@ const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
 
 type Cliente = NonNullable<Awaited<ReturnType<typeof capturaVigente>>>["cliente"];
 
-/** Mensaje claro de la base; "cuota" marca el límite de adjuntos del internamiento. */
-function mensaje(e: unknown): { error: string; cuota?: boolean } {
+/**
+ * Mensaje claro de la base; "cuota" marca el límite de adjuntos del internamiento. Lo que no es
+ * un error del censo se diagnostica por paso (errores-adjuntos.ts) y queda en el registro del
+ * servidor, para saber en staging qué falló sin pedirle capturas a nadie.
+ */
+function mensaje(
+  e: unknown,
+  paso: PasoAdjunto,
+): { error: string; cuota?: boolean; sesionVencida?: boolean } {
   if (e instanceof ErrorCenso) return { error: e.message, cuota: e.codigo === "cuota_adjuntos" };
-  const texto = e instanceof Error ? e.message : "";
-  if (/límite de adjuntos/i.test(texto)) {
-    return { error: texto.replace(/^No se pudo reservar el adjunto: /, ""), cuota: true };
-  }
-  if (/permission|permiso|42501/i.test(texto)) {
-    return { error: "Tu sesión no tiene permiso para este paciente." };
-  }
-  return { error: "No se pudo completar. Revisa la conexión y vuelve a intentarlo." };
+  const texto = e instanceof Error ? e.message : String(e);
+  const d = diagnosticarAdjunto(texto, paso);
+  if (!d.cuota) console.error(`[adjuntos] falló ${d.paso} (${d.codigo}): ${texto}`);
+  return { error: d.error, cuota: d.cuota, sesionVencida: d.sesionVencida };
 }
 
 async function conSesion<T>(
   hacer: (c: Cliente) => Promise<T>,
   refrescar = false,
+  paso: PasoAdjunto = "lectura",
 ): Promise<Resultado<T> & { cuota?: boolean }> {
   const s = await capturaVigente();
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
@@ -58,7 +63,10 @@ async function conSesion<T>(
     if (refrescar) refresh();
     return { ok: true, valor };
   } catch (e) {
-    return { ok: false, ...mensaje(e) };
+    const m = mensaje(e, paso);
+    return m.sesionVencida
+      ? { ok: false, error: m.error, sesionVencida: true }
+      : { ok: false, error: m.error, cuota: m.cuota };
   }
 }
 
@@ -133,32 +141,40 @@ export async function prepararAdjuntoAccion(
   estanciaId: string,
   datos: DatosAdjunto,
 ): Promise<Resultado<{ archivoId: string; urlFirmada: string }> & { cuota?: boolean }> {
-  return conSesion(async (c) => {
-    const entrada: EntradaAdjunto =
-      datos.tipo === "estudio"
-        ? {
-            tipo: "estudio",
-            mime: datos.mime,
-            bytes: datos.bytes,
-            modalidad: datos.modalidad,
-            descripcion: datos.descripcion?.trim() || undefined,
-          }
-        : {
-            tipo: "documento",
-            mime: datos.mime,
-            bytes: datos.bytes,
-            titulo: datos.titulo.trim(),
-            paginas: datos.paginas,
-          };
-    const p = await prepararSubidaAdjunto(c, estanciaId, entrada);
-    return { archivoId: p.archivoId, urlFirmada: p.urlFirmada };
-  });
+  return conSesion(
+    async (c) => {
+      const entrada: EntradaAdjunto =
+        datos.tipo === "estudio"
+          ? {
+              tipo: "estudio",
+              mime: datos.mime,
+              bytes: datos.bytes,
+              modalidad: datos.modalidad,
+              descripcion: datos.descripcion?.trim() || undefined,
+            }
+          : {
+              tipo: "documento",
+              mime: datos.mime,
+              bytes: datos.bytes,
+              titulo: datos.titulo.trim(),
+              paginas: datos.paginas,
+            };
+      const p = await prepararSubidaAdjunto(c, estanciaId, entrada);
+      return { archivoId: p.archivoId, urlFirmada: p.urlFirmada };
+    },
+    false,
+    "reserva",
+  );
 }
 
 /** Tras el PUT: el servidor calcula el SHA-256 y la base confirma tamaño y tipo. */
 export async function confirmarAdjuntoAccion(archivoId: string): Promise<Resultado> {
-  return conSesion(async (c) => {
-    await confirmarSubidaAdjunto(c, archivoId);
-    return undefined;
-  }, true);
+  return conSesion(
+    async (c) => {
+      await confirmarSubidaAdjunto(c, archivoId);
+      return undefined;
+    },
+    true,
+    "confirmacion",
+  );
 }

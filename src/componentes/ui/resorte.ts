@@ -339,3 +339,28 @@ export class Resorte {
     this.alCuadro(this.x, this);
   }
 }
+
+/**
+ * Valores del resorte cuadro a cuadro (a `hz`) desde `desde` hasta asentarse en `hasta`: los
+ * fotogramas clave de una animación del compositor (resorte-compositor.ts). El último es
+ * exactamente `hasta`. Con `maximoS` se corta una física que no se asienta.
+ */
+export function muestrasResorte(
+  desde: number,
+  hasta: number,
+  velocidad: number,
+  parametros: ParametrosResorte,
+  umbral: number,
+  hz = 60,
+  maximoS = 2,
+): number[] {
+  const valores = [desde];
+  const n = Math.ceil(maximoS * hz);
+  for (let i = 1; i <= n; i++) {
+    const e = estadoResorte(desde, hasta, velocidad, parametros, i / hz);
+    if (Math.abs(e.valor - hasta) < umbral && Math.abs(e.velocidad) < umbral * 12) break;
+    valores.push(e.valor);
+  }
+  valores.push(hasta);
+  return valores;
+}

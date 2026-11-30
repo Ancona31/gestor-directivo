@@ -5,6 +5,9 @@
  * la compresión ya la hizo comprimirFoto(). Pura (bytes de entrada → bytes de salida), probada
  * en pdf-fotos.test.ts. Se carga de forma diferida (import()) solo al armar un documento.
  */
+import { dimensionesJpeg } from "./orientacion";
+
+export { dimensionesJpeg };
 
 /** Carta en puntos (1/72 in). */
 const ANCHO_PAGINA = 612;
@@ -14,49 +17,6 @@ const MARGEN = 18;
 export interface PaginaJpeg {
   /** Bytes de un JPEG (baseline o progresivo). */
   bytes: Uint8Array;
-}
-
-/**
- * Ancho, alto y componentes de color de un JPEG, leídos de su marcador SOF. null si no es un
- * JPEG reconocible.
- */
-export function dimensionesJpeg(
-  b: Uint8Array,
-): { ancho: number; alto: number; componentes: number } | null {
-  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null;
-  let i = 2;
-  while (i + 9 < b.length) {
-    if (b[i] !== 0xff) {
-      i++;
-      continue;
-    }
-    const marcador = b[i + 1];
-    // Marcadores sin longitud: relleno, RSTn, SOI, EOI.
-    if (marcador === 0xff) {
-      i++;
-      continue;
-    }
-    if ((marcador >= 0xd0 && marcador <= 0xd9) || marcador === 0x01) {
-      i += 2;
-      continue;
-    }
-    const largo = (b[i + 2] << 8) | b[i + 3];
-    // SOF0–SOF15 salvo DHT (C4), JPG (C8) y DAC (CC).
-    if (
-      marcador >= 0xc0 &&
-      marcador <= 0xcf &&
-      marcador !== 0xc4 &&
-      marcador !== 0xc8 &&
-      marcador !== 0xcc
-    ) {
-      const alto = (b[i + 5] << 8) | b[i + 6];
-      const ancho = (b[i + 7] << 8) | b[i + 8];
-      const componentes = b[i + 9];
-      return ancho > 0 && alto > 0 ? { ancho, alto, componentes } : null;
-    }
-    i += 2 + largo;
-  }
-  return null;
 }
 
 /** Tamaño y posición de la imagen ajustada a la página, centrada, sin deformarla. */
