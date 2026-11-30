@@ -1,6 +1,21 @@
 # F1 · Laboratorios por batería y fecha de toma obligatoria
 
-Rama local `f1-labs-bateria`, desde `origin/foundation` (6563a7d). `foundation` se fusionó dos veces sin conflictos: 5205f13 (0140–0142) a mitad del trabajo y d7962a2 (0143–0144, metas de movimiento) al cierre; 0143–0144 no redefinen ninguna función de 0145, y `bd.ts` regenerado tras la fusión quedó idéntico. Todas las verificaciones de abajo son posteriores a la última fusión. Sin push.
+Rama local `f1-labs-bateria`, desde `origin/foundation` (6563a7d). Sin push.
+
+Fusioné `foundation` cuatro veces:
+
+| Fusión | Qué traía | Resultado |
+|---|---|---|
+| 5205f13 | 0140–0142 | sin conflictos |
+| d7962a2 | 0143–0144, metas de movimiento | sin conflictos |
+| 5297400 | f1-otro-servicio-programar, 0150–0153 | un conflicto, ver abajo |
+| 25a3879 | f1-censo-contraido, sin SQL | sin conflictos |
+
+- **El conflicto (5297400):** en `DEPENDENCIAS_INGRESO.preq` de `flujo-ingreso.ts`. Quedó `["labs", "bateria", "estudios", "val", "vpo", "vpa", "motivoOtro"]`.
+- **Funciones:** ninguna migración 0140–0153 redefine funciones de 0145; las de 0152 (`recalcular_estado` y otras) solo se llaman desde 0145.
+- **`bd.ts`:** regenerado con la CLI tras cada fusión, quedó idéntico al fusionado.
+- **Su e2e:** `otro-servicio-programar.spec.ts` llamaba `fn_capturar_laboratorios` sin fecha. La base ahora lo rechaza en silencio, así que le agregué `p_tomado_en` y que compruebe el error.
+- Todas las verificaciones de abajo son posteriores a la última fusión.
 
 El trabajo lo empezó otro escritor, que se detuvo con el e2e de protocolo y el foco a medias; lo retomé, lo terminé y corregí tres pruebas (ver «E2E ajustados»).
 
@@ -199,7 +214,49 @@ select count(*) filter (where l.clave_idempotencia = md5('censo:ingreso:labs:' |
 
 ## Verificaciones (resultados exactos)
 
-RESULTADOS_AQUI
+Todo sobre el árbol final: la fusión de 25a3879 más mis commits. Supabase propio `gd-bateria`, carpeta `sb-bateria` en el scratchpad, puertos 573xx, `SUPABASE_BD_PUERTO=57322`, `E2E_PUERTO=3245`.
+
+| Verificación | Resultado |
+|---|---|
+| `npm run lint` | 0 errores |
+| `npm run tipos` | 0 errores |
+| `npm run formato:verificar` | sin cambios |
+| `npm run pruebas` (vitest `--maxWorkers=3`) | 56 archivos, **615 pruebas pasan** |
+| `npm run build` | OK |
+| `npm run verificar` | migraciones en orden, frontera y secretos ✓ |
+| `BD_LOCAL=bateria npm run bd:todo` | **45 ✓, 0 ✗** (incluye `145_baterias_laboratorio.sql`, guardas de 999 y la concurrencia) |
+| `scripts/bd-reloj.sh` paralelo, 30-nov 07:05, 00:10 y 23:50 (fin de mes) | las tres horas ✓, 0 ✗ |
+| `bd.ts` | idéntico a lo que genera la CLI (`supabase gen types`) sobre la base reiniciada |
+| `npm run e2e:primer-arranque` (con `SUPABASE_WORKDIR` propio) | 6 pasan, 2 omitidas por diseño |
+| E2E completo, `--workers=3`, incluye WebKit (corrida final) | **168 pasan, 47 omitidas, 1 falla** (ver punto 5) |
+
+**Corridas e2e completas anteriores (para que se vea lo que falló y por qué):**
+
+1. Antes de los arreglos: 144 pasan y 2 fallan.
+   - `historial-pendientes` «radiografías»: leía el orden antes de que llegara el historial. Ahora espera el orden.
+   - `ingreso-estados` «teclado»: tecleaba antes del foco.
+2. 145 pasan y 2 fallan, ambas en `acceso-seguridad` (116 y 147). El latido de actividad que manda el último toque llegaba después de envejecer la sesión y la rejuvenecía. Ahora espera a que la red quede quieta; pasó 8 de 8.
+3. Tras la fusión de 5297400: 149 pasan y 3 fallan.
+   - `campos-fecha-hora`: excedió el tiempo con las 8 combinaciones en una sola prueba. Ahora es una prueba por ancho y tema.
+   - `censo-pantallas` «Hoy en el piso…» y `censo-pantallas-2` «el jefe asigna…»: pasan 11 de 11 aisladas. Son de la semilla compartida bajo carga. No toqué esas pruebas ni su código; si se repiten, investigar.
+4. Tras esos ajustes: **155 pasan, 46 omitidas, 0 fallan.** Las omitidas son las de capturas, que corren con su variable, y las del primer arranque, que tienen su propio comando.
+5. **Final, tras la fusión de 25a3879: 168 pasan, 47 omitidas, 1 falla.**
+   - La que falla es `censo-pantallas-2.spec.ts:199` «valoraciones: 'Apto con recomendación'…». Excedió el tiempo esperando que el botón «Más» de la ficha quedara quieto (`stable`) mientras corría `censo-contraido.spec.ts`, el archivo nuevo de esa fusión, que tardó 6.3 min.
+   - Aislada pasa 3 de 3.
+   - No es código de esta rama y no ajusté la prueba, así que no repetí la suite.
+   - Todas las de laboratorios, batería, fecha y hora, protocolo e ingreso pasan.
+
+**Capturas** (`docs/capturas/f1-labs-bateria/`), con `CAPTURAS_BATERIA=1`; las revisé todas:
+
+- 390 y 1440 en claro y oscuro: ingreso, ficha y tomas.
+- iPhone WebKit en claro y oscuro.
+- Fecha y hora antes y después, a 390 y 720.
+
+**No corrí:**
+
+- `npm run supabase:probar` (la suite SQL contra el Supabase local), porque corre lo mismo que `bd:todo`.
+- El `humo` contra staging.
+- Nada en un iPhone real: el ancho mínimo de iOS está modelado, no medido en el aparato.
 
 ## Requiere decisión
 
@@ -213,3 +270,5 @@ RESULTADOS_AQUI
 5. **Mínimo de fecha 30 días antes del ingreso para toda toma:** antes solo aplicaba a los personalizados. ¿Correcto para los fijos (laboratorios traídos de otra unidad)?
 6. **«Hoy» sin hora** guarda la hora de captura como convención (`con_hora = false`, no se muestra). Para la vigencia por días bastaría el día; si se quisiera exactitud de horas, la hora tendría que ser obligatoria.
 7. **Hoja de laboratorio también en la lista general de documentos:** como las fotos de VPO/VPA. ¿Se oculta ahí y queda solo junto a su batería?
+8. **Fecha y hora en el iPhone plegable:** la corrección está probada en WebKit con el ancho mínimo de iOS modelado; falta confirmarla en el aparato de Ángel («Corregir laboratorio» en oscuro).
+9. **Pruebas que fallaron una vez con carga y pasan aisladas** (`censo-pantallas` 36, `censo-pantallas-2` 89 y 199): no las toqué. La 199 espera que «Más» de la ficha quede quieto y coincidió con `censo-contraido`, recién integrado; vigilar en CI.
