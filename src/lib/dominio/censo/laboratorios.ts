@@ -120,7 +120,11 @@ export function horaMerida(instante: Date): string {
  * opcional. Con hora, se guarda esa hora real (de Mérida). Sin hora: hoy = ahora; otro día =
  * 08:00 de ese día, como antes.
  */
-export function instanteDeToma(fecha: string, hora: string | null | undefined, ahora: Date = new Date()): Date {
+export function instanteDeToma(
+  fecha: string,
+  hora: string | null | undefined,
+  ahora: Date = new Date(),
+): Date {
   const h = hora?.trim();
   if (h && /^\d{2}:\d{2}$/.test(h)) return new Date(`${fecha}T${h}:00${DESFASE_MERIDA}`);
   if (fecha === fechaMerida(ahora)) return ahora;
@@ -179,6 +183,9 @@ export interface Adjunto {
   anulado_motivo: string | null;
   /** Solo en el historial del paciente. */
   ingreso_en?: string;
+  /** Foto de VPO, VPA o ECG: el pendiente al que quedó ligada (0120). */
+  pendiente_id?: string | null;
+  pendiente_tipo?: "vpo" | "vpa" | "ecg" | null;
 }
 
 /** Nombre corto para la lista: "Radiografía · Cadera derecha AP" o el título del documento. */

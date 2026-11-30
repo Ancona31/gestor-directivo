@@ -38,6 +38,8 @@ export type EntradaAdjunto =
       titulo: string;
       paginas?: number;
       fecha?: string;
+      /** VPO, VPA o ECG de esta estancia al que queda ligado (foto al completarlo, 0120). */
+      pendienteId?: string;
     };
 
 export interface SubidaAdjuntoPreparada extends SubidaPreparada {
@@ -62,6 +64,7 @@ export async function prepararSubidaAdjunto(
       p_titulo: entrada.tipo === "documento" ? entrada.titulo : undefined,
       p_paginas: entrada.tipo === "documento" ? entrada.paginas : undefined,
       p_fecha: entrada.fecha,
+      p_pendiente: entrada.tipo === "documento" ? entrada.pendienteId : undefined,
     }).filter(([, v]) => v !== undefined),
   ) as Database["app"]["Functions"]["fn_reservar_adjunto"]["Args"];
   const { data, error } = await cliente.schema("app").rpc("fn_reservar_adjunto", args);

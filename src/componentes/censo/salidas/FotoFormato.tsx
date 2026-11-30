@@ -3,69 +3,39 @@
 /**
  * Foto del formato de alta voluntaria firmado (entrevista 3): OPCIONAL y nunca detiene el egreso.
  * Va en el resumen del egreso (cero toques si no se toma). Reusa los adjuntos del paciente: la foto
- * se comprime en el teléfono, se arma un PDF de una página y se guarda como documento
- * "Formato de alta voluntaria firmado" del internamiento (bucket privado, URL firmada, cuota). Se
- * sube ANTES de egresar: con el paciente ya egresado la base no acepta adjuntos.
+ * pasa por el recorte (solo el formato, enderezado), se comprime en el teléfono, se arma un PDF de
+ * una página y se guarda como documento "Formato de alta voluntaria firmado" del internamiento
+ * (bucket privado, URL firmada, cuota). Se sube ANTES de egresar: con el paciente ya egresado la
+ * base no acepta adjuntos. Si falla, la foto se conserva y "Reintentar" sigue donde quedó.
  */
 import { useRef, useState, type ChangeEvent } from "react";
 import { Boton, TarjetaNota } from "@/componentes/ui";
-import { comprimirFoto } from "@/lib/archivos/comprimir";
-import {
-  confirmarAdjuntoAccion,
-  prepararAdjuntoAccion,
-} from "@/app/(personal)/_piso/acciones-adjuntos";
-import { subirConProgreso } from "@/app/(personal)/_piso/subida";
+import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
+import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 
 export const TITULO_FORMATO_ALTA_VOLUNTARIA = "Formato de alta voluntaria firmado";
 
-type Fase = "idle" | "subiendo" | "listo" | "error";
-
 export function FotoFormato({ estanciaId }: { estanciaId: string }) {
   const camara = useRef<HTMLInputElement>(null);
-  const [fase, setFase] = useState<Fase>("idle");
-  const [progreso, setProgreso] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-
-  async function subir(archivo: File) {
-    setError(null);
-    setFase("subiendo");
-    setProgreso(0);
-    try {
-      if (!archivo.type.startsWith("image/")) throw new Error("Elige una foto.");
-      const jpeg = await comprimirFoto(archivo, { ladoMaximo: 1600, calidad: 0.72 });
-      const { pdfDeJpegs } = await import("@/lib/archivos/pdf-fotos");
-      const pdf = new Blob(
-        [pdfDeJpegs([{ bytes: new Uint8Array(await jpeg.arrayBuffer()) }]) as BlobPart],
-        { type: "application/pdf" },
-      );
-      const r = await prepararAdjuntoAccion(estanciaId, {
-        tipo: "documento",
-        mime: "application/pdf",
-        bytes: pdf.size,
-        titulo: TITULO_FORMATO_ALTA_VOLUNTARIA,
-        paginas: 1,
-      });
-      if (!r.ok) throw new Error(r.error);
-      await subirConProgreso(r.valor.urlFirmada, pdf, "application/pdf", setProgreso);
-      const c = await confirmarAdjuntoAccion(r.valor.archivoId);
-      if (!c.ok) throw new Error(c.error);
-      setFase("listo");
-    } catch (e) {
-      setFase("error");
-      setError(
-        e instanceof Error && e.message && !/^Storage|interrump|cancel/i.test(e.message)
-          ? e.message
-          : "No se pudo subir la foto. Puedes egresar sin ella o intentar de nuevo.",
-      );
-    }
-  }
+  const subida = useFotoComoPdf(estanciaId);
+  const [problema, setProblema] = useState<string | null>(null);
+  // Foto recién tomada, en el paso de recorte: lo que se guarda es solo el formato.
+  const [recortar, setRecortar] = useState<File | null>(null);
+  const { fase, progreso, error } = subida;
 
   const elegir = (e: ChangeEvent<HTMLInputElement>) => {
     const archivo = e.target.files?.[0];
     e.target.value = "";
-    if (archivo) void subir(archivo);
+    if (!archivo) return;
+    if (!archivo.type.startsWith("image/")) {
+      setProblema("Elige una foto.");
+      return;
+    }
+    setProblema(null);
+    setRecortar(archivo);
   };
 
+  const ocupado = fase === "preparando" || fase === "subiendo";
   return (
     <div className="mt-4 flex flex-col gap-2">
       <input
@@ -89,21 +59,43 @@ export function FotoFormato({ estanciaId }: { estanciaId: string }) {
             ? "Queda en los documentos del paciente."
             : fase === "subiendo"
               ? `Subiendo… ${Math.round(progreso * 100)} %`
-              : (error ?? "Opcional; no detiene el egreso.")}
+              : fase === "preparando"
+                ? "Preparando la foto…"
+                : (error?.texto ?? problema ?? "Opcional; no detiene el egreso.")}
         </span>
       </TarjetaNota>
-      {fase !== "listo" ? (
+      {fase === "error" && error?.reintentable ? (
         <Boton
           variante="tintado"
+          ancho="completo"
+          onClick={() => void subida.guardar()}
+          cargando={ocupado}
+        >
+          Reintentar
+        </Boton>
+      ) : null}
+      {fase !== "listo" ? (
+        <Boton
+          variante={fase === "error" && error?.reintentable ? "gris" : "tintado"}
           icono="camara"
           ancho="completo"
-          cargando={fase === "subiendo"}
+          cargando={ocupado}
           textoCargando="Subiendo…"
           onClick={() => camara.current?.click()}
         >
-          {fase === "error" ? "Intentar de nuevo" : "Tomar foto del formato"}
+          {fase === "error" ? "Tomar otra foto" : "Tomar foto del formato"}
         </Boton>
       ) : null}
+      <RecorteDocumento
+        foto={recortar}
+        titulo="Recortar el formato"
+        ladoSalida={1600}
+        alUsar={(b) => {
+          setRecortar(null);
+          void subida.guardar(b, { titulo: TITULO_FORMATO_ALTA_VOLUNTARIA });
+        }}
+        alCancelar={() => setRecortar(null)}
+      />
     </div>
   );
 }
