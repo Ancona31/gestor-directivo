@@ -61,7 +61,7 @@ Prueba e2e nueva `e2e/movimiento-limpio.spec.ts`:
 | Pasos del embudo clásico (alta de personal, ausencias) | `Embudo` | sí (el viejo se quita y el nuevo funde) | sí (CSS) | sin cambios |
 | Aterrizaje y "Hecho" tras un embudo | `Aterrizaje`, `Hecho` | sí | sí (CSS `aparecer`) | sin cambios |
 | Ficha en el teléfono (pantalla empujada) | `PantallaEmpujada` | sí (capa opaca) | sí → sí | con movimiento reducido o Mínimo la ficha queda opaca en el primer 40 % (antes se cruzaban a medias) |
-| Panel lateral de la ficha (escritorio) | `Inspector` | sí (vidrio flotante por diseño) | **no** (rAF) → sí | solo el resorte; nada de la ficha del censo |
+| Panel lateral de la ficha (escritorio) | `Inspector` | sí (vidrio flotante por diseño) | **no** (rAF) → sí | solo el resorte. Conserva el arreglo de f1-censo-contraido: cada movimiento toma el `<aside>` montado ahora |
 | Navegación: avanzar, volver, presentar, despedir | View Transitions (`navegacion-transicion.tsx`) | sí (captura de la raíz opaca) | sí | sin cambios |
 | Cambio de pestaña o bloque | View Transitions `pestana` | sí (la vieja se va en 60 ms antes de que la nueva se lea) | sí | sin cambios |
 | Hojas (teléfono con dedo y ventana) | `Hoja` | sí; **con movimiento reducido desaparecía de golpe** → fundido de 160 ms | **no** (rAF) → sí | estilos puros por posición; el dedo con `fijar()` |
@@ -278,14 +278,76 @@ Orden de decisión (`src/lib/apariencia/efectos.ts`, el guion del `<head>` y `ef
   - Detección de GPU por WebGL (`UNMASKED_RENDERER`): frágil, enmascarada en Safari, y abre un contexto WebGL en cada arranque.
 - **Señal de valor dudoso:** la medición única. Es barata y no se repite, pero en headless no la pude validar contra hardware real. Si da falsos "bajos", el interruptor manual lo corrige; ver "Requiere decisión".
 
-## 6. Lo que solo se confirma en hardware real
+## 6. La primitiva ya no depende de que la animación termine
+
+`ResorteCompositor` (`src/componentes/ui/resorte-compositor.ts`, con `resorte-compositor.test.ts`):
+
+- **El estado lo fija el estilo en línea.** Al arrancar se escribe el destino en línea y la animación (con `fill: backwards`) solo decora el camino encima.
+  - Si la animación se cancela, no arranca, o su `finish` no llega (WebKit con el hilo ocupado, nodo desmontado), lo que queda a la vista es el destino.
+  - Nunca queda un `opacity: 0` o un desplazamiento a medias.
+- **El reposo tiene respaldo.** `alReposo` (desmontar, cerrar el diálogo) se cumple también por un temporizador al pasar la duración.
+  - Si la animación está pausada (capturas) o arrancó tarde, el temporizador espera lo que falta.
+- **`x` y `v` leen el destino** si alguien canceló la animación desde fuera.
+
+Como todas las capas que entran y salen usan esta primitiva, aplica a todas: pasos de embudo, presentación del embudo, ficha empujada, inspector, hojas, tarjeta modal, menús y banners.
+
+## 7. Interacción durante las transiciones (foco, teclado, inert)
+
+Pedido del orquestador: las pruebas intermitentes apuntaban a interactuar antes de que la pantalla nueva escuche.
+
+- **Paso del embudo** (`EmbudoGuiado`):
+  - El foco pasa al campo o a la pregunta entrante EN EL MISMO cuadro del cambio, antes de pintar. Antes esperaba 30–60 ms y lo tecleado en ese hueco caía en `<body>`.
+  - La pantalla que sale es `inert` (y `aria-hidden`) desde el primer cuadro.
+  - La entrante es accionable desde el primer cuadro: no se bloquea el puntero mientras entra.
+  - `movimiento-limpio.spec.ts` lo comprueba en el cuadro 0 de cada cambio.
+- **Teclado numérico** (`EmbudoPiezas`): su escuchador se registra en `useLayoutEffect`, antes de pintar, no en un efecto pasivo.
+- **Atajos ⌘/Ctrl 1…4 y ⌘,** (`BarraLateralBloques`): UN escuchador, registrado en layout una sola vez, que lee lo vigente de una referencia. Antes se quitaba y se volvía a poner tras cada navegación, en un efecto pasivo, y el atajo pulsado en ese hueco se perdía.
+- **Diálogos que salen** (`TarjetaModal`, `Hoja`, `EmbudoGuiado`): el `<dialog>` es `inert` desde que empieza a salir. Su cierre ya no depende del bucle de rAF del hilo principal (compositor + respaldo), que era lo que se estiraba bajo carga.
+- **View Transitions saltadas** (`navegacion-transicion.tsx` y el cambio de tema): se atienden las promesas `ready`, `finished` y `updateCallbackDone`, así que no queda el `AbortError` sin manejar.
+- **Pruebas:** `navegacion-bloques.spec.ts:50` ya no repite el atajo hasta que pase (un solo toque basta).
+
+Las otras tres no se tocaron: no esperaban de más.
+
+Corridas con `--repeat-each=8`, `--workers=2`, `--retries=0` y **toda la prueba fijada a UNA CPU** (`taskset -c 0`: servidor, navegador y Playwright compartiendo un núcleo). "Antes" es la compilación de `foundation` en 94118f3; "después" es esta rama.
+
+| Prueba | Antes (fallos/corridas) | Después | Qué fallaba |
+|---|---|---|---|
+| `ingreso-estados.spec.ts:112` (teclear al cambiar de paso) | 1/6 con 2 CPU · 0/8 con 1 CPU | 0/8 | lo tecleado no llegaba al teclado numérico ("—" en vez de "9.4") |
+| `navegacion-bloques.spec.ts:50` (atajos, sin reintentos) | 1/8 | 0/8 | Ctrl+, se perdió: se quedó en /hoy |
+| `censo-adjuntos.spec.ts:127` (diálogo que cierra) | 1/8 | 0/8 | el `<dialog>` seguía abierto a los 5 s |
+| `jefatura.spec.ts:196` (enlace de cada persona) | **8/8** | 4/8 | ver abajo |
+
+**`jefatura.spec.ts:196`.**
+- **Antes**, a una CPU con dos trabajadores, siempre se atascaba en "Listo" de la tarjeta modal: Playwright esperaba a que el botón dejara de moverse ("element is not stable") mientras el resorte de rAF se arrastraba.
+- **Después** pasa ese punto. Cuando falla es por el tiempo total de la prueba (30 s), más adelante (botón "Cerrar" de la alerta).
+- Con un solo trabajador en una CPU pasa 4/4 en 17–19 s.
+- Lo que queda es la duración de una prueba larga con dos navegadores compartiendo un núcleo, no un control que no responda. No le subí el tiempo para no esconder nada; ver "Requiere decisión".
+
+### El inspector en WebKit de escritorio (`censo-contraido.spec.ts:522`, flaky en el CI del PR 16)
+
+- **El fallo del CI no fue del inspector.** En la bitácora del job 142150740034 falló `irAlCenso` (línea 135, llamada desde 539): tras el clic en "Ver en el censo", la URL siguió en `/jefatura` 5 s.
+  - Fue antes de abrir ninguna ficha: es la primera navegación de un WebKit en frío.
+  - En el reintento pasó.
+- **Reproducción**, WebKit escritorio 1440×900, una CPU, dos trabajadores, sin reintentos:
+
+| Prueba | Inspector de `foundation` (rAF, con su arreglo) | Esta rama (compositor, estado por estilo) |
+|---|---|---|
+| `:522` abrir, cerrar y abrir otra (×30) | 0/30 | 0/30 |
+| nueva: abrir y cerrar interrumpidos, otra mientras sale, doble clic, cerrar y reabrir la misma (Chromium y WebKit, ×10 cada uno) | 0/20 | 0/20 |
+
+- Con `esperarInspectorVisible` y `esperarReposo` en cada vuelta, no encontré una carrera del inspector.
+- Aun así, la primitiva quedó blindada (sección 6): el estado visible ya no depende de `finish`.
+- La prueba nueva exige además cero errores de página, AbortError incluido. Está en `e2e/censo-contraido.spec.ts`, al final.
+- Lo de la navegación en frío de WebKit queda en "Requiere decisión".
+
+## 8. Lo que solo se confirma en hardware real
 
 - 120 Hz reales en la MacBook (ProMotion) y en iPhone Pro: el muestreo a 120 Hz y que el compositor no pierda cuadros con el velo de escritorio desenfocado en Completo.
 - El costo real del velo de 7 px a pantalla completa y del vidrio en GPU integradas (Intel UHD de la computadora del piso, Android de gama media). Aquí solo hay composición por software.
 - Que la medición única no degrade equipos buenos por un mal momento (pestaña con mucha carga al abrir).
 - El aspecto de Ligero y Mínimo en pantallas reales (contraste del vidrio sólido sobre el ambiente).
 
-## 7. Verificación
+## 9. Verificación
 
 VERIFICACION
 
@@ -295,4 +357,6 @@ VERIFICACION
 2. **Recorrido del paso:** la entrante ahora viene de un 40 % (tope 160 px) con fundido, no del ancho completo, y la saliente apenas se mueve. Es lo que garantiza "nunca dos textos". ¿Le gusta a Ángel en el iPhone?
 3. **Umbrales de Automático:** 4 GB → Sencillos y 2 GB → Mínimos (solo Chromium declara memoria). ¿Bien para la computadora del piso, o prefiere fijarla a mano en Sencillos o Mínimos desde `/tema`?
 4. **Medición única:** ¿se queda (y se revisa tras probar en equipos reales) o se quita y Automático usa solo lo declarado?
-5. **Nombres en `/tema`:** "Completos · Sencillos · Mínimos" (el encargo pedía al menos los dos primeros). ¿Se quita "Mínimos" del interruptor y queda solo para la detección?
+5. **`jefatura.spec.ts:196` con la máquina muy cargada:** dura 17–19 s con una CPU y un trabajador, y pasa de 30 s con dos trabajadores en una CPU. ¿Se le pone `test.slow()` o se deja así (en el CI, con 2 núcleos, pasa)?
+6. **Primera navegación de WebKit en frío** (`censo-contraido.spec.ts:535`, `irAlCenso`): ¿se le da más de 5 s a esa primera `toHaveURL`, o se investiga el servidor del CI en frío? No lo reproduje localmente (0/30).
+7. **Nombres en `/tema`:** "Completos · Sencillos · Mínimos" (el encargo pedía al menos los dos primeros). ¿Se quita "Mínimos" del interruptor y queda solo para la detección?
