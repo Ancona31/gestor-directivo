@@ -139,11 +139,11 @@ rafaga() { # $1 dispositivo, $2 variante
   como "$1"
   for i in $(seq "$CICLOS"); do
     case "$2" in
-      0) echo "select app.fn_capturar_laboratorios('$E1', p_hb => round((9 + random() * 4)::numeric, 1), p_tp_seg => 12, p_plaquetas => 200000) is null;"
+      0) echo "select app.fn_capturar_laboratorios('$E1', p_tomado_en => now(), p_hb => round((9 + random() * 4)::numeric, 1), p_tp_seg => 12, p_plaquetas => 200000) is null;"
          echo "select app.fn_crear_pendiente('$E2', 'actualizar_labs') is null;"
          echo "select app.fn_cambiar_cama('$E1', 'B2', true) is null;" ;;
       1) echo "select app.fn_resolver_pendiente(id) is null from public.pendientes where estancia_id = '$E2' and tipo = 'actualizar_labs' and estado = 'abierto';"
-         echo "select app.fn_capturar_laboratorios('$E2', p_hb => 11) is null;"
+         echo "select app.fn_capturar_laboratorios('$E2', p_tomado_en => now(), p_hb => 11) is null;"
          echo "select app.fn_cambiar_cama('$E2', 'B1', true) is null;" ;;
       2) echo "select app.fn_marcar_grave('$E1', $(( i % 2 )) = 0, 'Prueba') is null;"
          echo "select app.fn_cambiar_estado('$E2', 'en_evolucion', 'Prueba') is null;"

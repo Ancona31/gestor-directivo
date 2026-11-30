@@ -15,7 +15,7 @@ export {
   type AnchoBoton,
   type FormaBoton,
 } from "./Boton";
-export { Campo, clasesControl, type PropsCampo } from "./Campo";
+export { Campo, clasesControl, FilaCampos, type PropsCampo } from "./Campo";
 export { Selector, type PropsSelector, type OpcionSelector } from "./Selector";
 export { Casilla, type PropsCasilla } from "./Casilla";
 export { GrupoOpciones, type PropsGrupoOpciones, type OpcionGrupo } from "./GrupoOpciones";

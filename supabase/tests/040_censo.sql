@@ -201,13 +201,13 @@ select app.fn_cancelar_pendiente(p.id, 'Sin comorbilidad: error de captura')
 do $$
 declare r jsonb;
 begin
-  r := app.fn_completar_ingreso(pg_temp.k('joven'), p_hb => 13.5, p_tp_seg => 12, p_plaquetas => 230000,
+  r := app.fn_completar_ingreso(pg_temp.k('joven'), p_labs_tomados_en => now(), p_hb => 13.5, p_tp_seg => 12, p_plaquetas => 230000,
                                 p_protocolo => array['ecg', 'rx_lesion', 'rx_torax']);
   assert r ->> 'estado' = 'listo_para_programar' and r #>> '{semaforo,color}' = 'verde', r::text;
   assert pg_temp.abiertos('joven') = '{}', 'labs prequirúrgicos cerrados al tener Hb, TP y plaquetas';
   assert (pg_temp.est('joven')).hb_ultima = 13.5;
   -- Repetir no duplica
-  r := app.fn_completar_ingreso(pg_temp.k('joven'), p_hb => 13.5, p_tp_seg => 12, p_plaquetas => 230000);
+  r := app.fn_completar_ingreso(pg_temp.k('joven'), p_labs_tomados_en => now(), p_hb => 13.5, p_tp_seg => 12, p_plaquetas => 230000);
   assert (select count(*) from public.laboratorios where estancia_id = pg_temp.k('joven')) = 1;
   assert pg_temp.error_de(format($q$select app.fn_completar_ingreso(%L, p_protocolo => array['tac'])$q$,
     pg_temp.k('joven'))) like '22023:%';
@@ -217,7 +217,7 @@ end $$;
 do $$
 declare r jsonb; l uuid;
 begin
-  r := app.fn_capturar_laboratorios(pg_temp.k('joven'), p_hb => 9.4);
+  r := app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_hb => 9.4);
   l := (r ->> 'laboratorio_id')::uuid;
   assert r ->> 'contexto' = 'prequirurgico' and r -> 'alertas' = '[]'::jsonb, 'Hb baja prequirúrgica: solo rojo';
   assert (pg_temp.est('joven')).estado = 'recien_ingresado', 'Hb < 10: ya no está listo';
@@ -228,23 +228,23 @@ begin
   assert pg_temp.error_de(format('update public.laboratorios set hb = 1 where id = %L', l)) like '42501:%',
     'la app no edita laboratorios';
   -- TP > 15 y plaquetas < 150,000: amarillo; TP bajo no es problema
-  perform app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tp_seg => 15.5, p_plaquetas => 149999);
+  perform app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_tp_seg => 15.5, p_plaquetas => 149999);
   assert pg_temp.claves('joven') = array['tp_prolongado', 'plaquetas_bajas'], pg_temp.claves('joven')::text;
-  perform app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tp_seg => 9, p_plaquetas => 150000);
+  perform app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_tp_seg => 9, p_plaquetas => 150000);
   assert pg_temp.semaforo('joven') ->> 'color' = 'verde';
   -- Glucosa > 200: no operable
-  perform app.fn_capturar_laboratorios(pg_temp.k('joven'), p_glucosa => 201);
+  perform app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_glucosa => 201);
   assert pg_temp.semaforo('joven') ->> 'color' = 'rojo' and pg_temp.claves('joven') = array['glucosa_alta'];
   assert (pg_temp.est('joven')).estado = 'recien_ingresado';
-  perform app.fn_capturar_laboratorios(pg_temp.k('joven'), p_glucosa => 110);
+  perform app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_glucosa => 110);
   assert (pg_temp.est('joven')).estado = 'listo_para_programar';
   -- Sin valores, fecha futura
   assert pg_temp.error_de(format('select app.fn_capturar_laboratorios(%L)', pg_temp.k('joven'))) like '22023:%';
   assert pg_temp.error_de(format($q$select app.fn_capturar_laboratorios(%L, p_hb => 12, p_tomado_en => now() + interval '1 day')$q$,
     pg_temp.k('joven'))) like '22023:%futura%';
   -- Idempotencia por clave
-  r := app.fn_capturar_laboratorios(pg_temp.k('joven'), p_hb => 12.1, p_clave_idempotencia => '00000000-0000-0000-0000-00000000c0c0');
-  assert (app.fn_capturar_laboratorios(pg_temp.k('joven'), p_hb => 12.1,
+  r := app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_hb => 12.1, p_clave_idempotencia => '00000000-0000-0000-0000-00000000c0c0');
+  assert (app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_hb => 12.1,
             p_clave_idempotencia => '00000000-0000-0000-0000-00000000c0c0') ->> 'repetido')::boolean;
 end $$;
 
@@ -252,7 +252,7 @@ end $$;
 do $$
 declare v public.valoraciones;
 begin
-  perform app.fn_completar_ingreso(pg_temp.k('mayor'), p_hb => 12, p_tp_seg => 13, p_plaquetas => 250000,
+  perform app.fn_completar_ingreso(pg_temp.k('mayor'), p_labs_tomados_en => now(), p_hb => 12, p_tp_seg => 13, p_plaquetas => 250000,
                                    p_protocolo => array['ecg', 'rx_lesion', 'rx_torax']);
   assert pg_temp.claves('mayor') = array['falta_vpo', 'falta_vpa'];
   perform app.fn_capturar_valoracion(pg_temp.k('mayor'), 'vpo', 'apto', p_riesgo => 'Goldman II');
@@ -318,7 +318,7 @@ begin
   -- Repetir sobre el resuelto no hace nada y devuelve el siguiente abierto
   assert (app.fn_resolver_pendiente(p.id) #>> '{siguiente,id}') = r #>> '{siguiente,id}';
   -- Capturar resultados cierra el "¿ya se tomaron?"
-  perform app.fn_capturar_laboratorios(pg_temp.k('mayor'), p_hb => 12.2);
+  perform app.fn_capturar_laboratorios(pg_temp.k('mayor'), p_tomado_en => now(), p_hb => 12.2);
   assert not ('labs_tomados' = any (pg_temp.abiertos('mayor'))), 'el ciclo se cierra con los resultados';
   -- Cancelar y no reabrir
   p := app.fn_crear_pendiente(pg_temp.k('mayor'), 'donadores');
@@ -401,7 +401,7 @@ begin
   -- < 8: valorar transfusión (urgente), cada toma así
   r := app.fn_capturar_laboratorios(pg_temp.k('tiroides'), p_hb => 7.6, p_tomado_en => now() - interval '10 minutes');
   assert r -> 'alertas' @> '[{"clave": "valorar_transfusion", "nueva": true}]'::jsonb, r::text;
-  r := app.fn_capturar_laboratorios(pg_temp.k('tiroides'), p_hb => 7.4);
+  r := app.fn_capturar_laboratorios(pg_temp.k('tiroides'), p_tomado_en => now(), p_hb => 7.4);
   assert r -> 'alertas' @> '[{"clave": "valorar_transfusion", "nueva": true}]'::jsonb;
   assert (select count(*) from public.notificaciones) = 0, 'el residente no ve avisos ajenos (van al tratante)';
   -- Salida alta: listo para alta de inmediato
@@ -582,7 +582,7 @@ begin
   assert (select count(*) from public.laboratorios) + (select count(*) from public.valoraciones)
        + (select count(*) from public.pendientes) + (select count(*) from public.pendiente_actualizaciones)
        + (select count(*) from public.salidas_operado) = 0;
-  assert pg_temp.error_de(format($q$select app.fn_capturar_laboratorios(%L, p_hb => 12)$q$, pg_temp.k('joven')))
+  assert pg_temp.error_de(format($q$select app.fn_capturar_laboratorios(%L, p_tomado_en => now(), p_hb => 12)$q$, pg_temp.k('joven')))
     like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_resolver_pendiente(%L)$q$,
     (select id from k where nombre = 'joven'))) like 'P0002:%';
@@ -630,7 +630,7 @@ set local role anon;
 select pg_temp.debe_fallar($q$select app.censo_del_dia()$q$, 'anon no lee el censo');
 select pg_temp.debe_fallar($q$select count(*) from public.laboratorios$q$, 'anon');
 select pg_temp.debe_fallar($q$select count(*) from public.pendientes$q$, 'anon');
-select pg_temp.debe_fallar(format($q$select app.fn_capturar_laboratorios(%L, p_hb => 1)$q$, pg_temp.k('joven')), 'anon');
+select pg_temp.debe_fallar(format($q$select app.fn_capturar_laboratorios(%L, p_tomado_en => now(), p_hb => 1)$q$, pg_temp.k('joven')), 'anon');
 reset role;
 
 -- ── Prealta → listo para alta (tarea existente) con lo nuevo ───────────────────

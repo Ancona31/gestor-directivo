@@ -304,12 +304,15 @@ test("Programar: nace solo; «Sí» en 3 toques; «No» condiciona en 8 y vuelve
 
   // Al resolverse todo, vuelve solo a "listo" (y vuelve a preguntar).
   const c = await dispositivoDe(s.servicioId, s.medicos[0].nombre);
-  await c.schema("app").rpc("fn_capturar_laboratorios", {
+  // La fecha de toma es obligatoria (0145): sin ella la base rechaza la captura.
+  const labs = await c.schema("app").rpc("fn_capturar_laboratorios", {
     p_estancia: pb.estanciaId,
     p_hb: 13,
     p_tp_seg: 12,
     p_plaquetas: 250000,
+    p_tomado_en: new Date().toISOString(),
   } as never);
+  expect(labs.error).toBeNull();
   const material = (await pendientesAbiertos(pb.estanciaId)).find((p) => p.tipo === "otro");
   const { data: ids } = await c
     .from("pendientes")

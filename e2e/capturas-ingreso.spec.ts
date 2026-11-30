@@ -92,22 +92,17 @@ for (const [ancho, alto, etiqueta] of [
       await expect(pregunta(page)).toHaveText("¿Requiere protocolo prequirúrgico?");
       if (completo) await foto(page, n("05-urg-protocolo"));
       await boton(page, /^Sí, se va a operar/).click();
-      await boton(page, /Sí, capturarlos/).click();
-      await expect(pregunta(page)).toHaveText("Hemoglobina");
-      for (const k of ["9", "."]) await page.keyboard.press(k);
-      await page.keyboard.press("4");
+      // Batería (30-nov): fecha de un toque y los renglones en una pantalla.
+      await actual(page).getByRole("radio", { name: "Hoy", exact: true }).click();
+      await expect(pregunta(page)).toHaveText("Resultados de laboratorio");
+      await page.keyboard.type("9.4");
       await page.waitForTimeout(900);
       if (completo || ancho === 1440) await foto(page, n("06-urg-hb-baja"));
-      await boton(page, "Siguiente").click();
-      await expect(pregunta(page)).toHaveText("Tiempo de protrombina (TP)");
-      await boton(page, /No hay dato/).click();
-      await expect(pregunta(page)).toHaveText("Plaquetas");
-      await boton(page, /No hay dato/).click();
-      await expect(pregunta(page)).toHaveText("Glucosa");
-      for (const k of ["2", "4", "5"]) await page.keyboard.press(k);
-      await boton(page, "Siguiente").click();
+      for (const k of ["Enter", "Enter", "Enter"]) await page.keyboard.press(k);
+      await page.keyboard.type("245");
       await expect(actual(page).locator("[data-riesgo]")).toBeVisible();
       if (completo || tema === "dark") await foto(page, n("07-urg-glucosa-riesgo"));
+      await page.keyboard.press("Enter");
       await expect(pregunta(page)).toHaveText(/estudios/, { timeout: 5_000 });
       await page
         .getByRole("dialog")
@@ -131,10 +126,11 @@ for (const [ancho, alto, etiqueta] of [
         await boton(page, /En espera de cama/).click();
         await boton(page, /Sí, cirugía mayor/).click();
         await expect(pregunta(page)).toHaveText("Hemoglobina posquirúrgica");
-        for (const k of ["7", ".", "6"]) await page.keyboard.press(k);
-        await boton(page, "Siguiente").click();
+        await actual(page).getByRole("radio", { name: "Hoy", exact: true }).click();
+        await page.keyboard.type("7.6");
         await expect(actual(page).locator("[data-riesgo]")).toBeVisible();
         if (completo) await foto(page, n("11-posqx-transfusion"));
+        await page.keyboard.press("Enter");
         await expect(pregunta(page)).toHaveText("¿Pidieron algún laboratorio especial?");
         await boton(page, /^Ninguno/).click();
         await boton(page, /^En evolución/).click();

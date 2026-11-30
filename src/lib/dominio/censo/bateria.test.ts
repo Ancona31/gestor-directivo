@@ -1,0 +1,164 @@
+import { describe, expect, it } from "vitest";
+import {
+  atajoDeFecha,
+  bateriaEnBlanco,
+  diasDesde,
+  entradaDeBateria,
+  fechaDeAtajo,
+  limpiarNumero,
+  numeroDeTexto,
+  problemaBateria,
+  restarDias,
+  textoAntiguedadToma,
+  textoDia,
+  textoFecha,
+  type BorradorBateria,
+} from "./bateria";
+
+/** Mérida es UTC−6 todo el año. */
+const merida = (fechaHora: string) => new Date(`${fechaHora}:00-06:00`);
+const b = (x: Partial<BorradorBateria>): BorradorBateria => ({ ...bateriaEnBlanco(), ...x });
+
+describe("fecha de un toque (en Mérida, sin depender de la hora)", () => {
+  it.each([
+    ["07:05", "2026-11-30 07:05", "2026-11-30", "2026-11-29", "2026-11-28"],
+    ["00:10 (en UTC ya es otro día)", "2026-11-30 00:10", "2026-11-30", "2026-11-29", "2026-11-28"],
+    [
+      "fin de mes 23:50 (en UTC ya es diciembre)",
+      "2026-11-30 23:50",
+      "2026-11-30",
+      "2026-11-29",
+      "2026-11-28",
+    ],
+    ["primero de mes 00:10", "2026-12-01 00:10", "2026-12-01", "2026-11-30", "2026-11-29"],
+    ["primero de año", "2027-01-01 06:00", "2027-01-01", "2026-12-31", "2026-12-30"],
+    ["después de un febrero", "2028-03-01 08:00", "2028-03-01", "2028-02-29", "2028-02-28"],
+  ])("%s", (_, ahora, hoy, ayer, antier) => {
+    const t = merida(ahora);
+    expect(fechaDeAtajo("hoy", t)).toBe(hoy);
+    expect(fechaDeAtajo("ayer", t)).toBe(ayer);
+    expect(fechaDeAtajo("antier", t)).toBe(antier);
+    expect(atajoDeFecha(ayer, t)).toBe("ayer");
+    expect(atajoDeFecha(restarDias(antier, 1), t)).toBe("otra");
+  });
+  it("textos de día y antigüedad", () => {
+    const t = merida("2026-11-30 23:50");
+    expect(textoFecha("2026-11-30")).toBe("lunes 30 nov");
+    expect(textoDia("2026-11-29", t)).toBe("Ayer");
+    expect(textoDia("2026-11-20", t)).toBe("20 nov");
+    expect(textoDia("2025-12-20", t)).toBe("20 dic 2025");
+    expect(diasDesde(merida("2026-11-29 23:59"), t)).toBe(1);
+    expect(textoAntiguedadToma(merida("2026-11-30 00:01"), t)).toBe("hoy");
+    expect(textoAntiguedadToma(merida("2026-11-27 08:00"), t)).toBe("hace 3 días");
+  });
+});
+
+describe("números del teclado", () => {
+  it("acepta coma o punto y rechaza lo demás", () => {
+    expect(numeroDeTexto("12,4")).toBe(12.4);
+    expect(numeroDeTexto(".5")).toBe(0.5);
+    expect(numeroDeTexto("12.")).toBe(12);
+    expect(numeroDeTexto("")).toBeNull();
+    expect(numeroDeTexto("1.2.3")).toBeNull();
+    expect(limpiarNumero("12,4a")).toBe("12.4");
+    expect(limpiarNumero("1.2.3")).toBe("1.23");
+  });
+});
+
+describe("lo que la base rechazaría", () => {
+  const ingreso = merida("2026-11-29 10:00");
+  const ahora = merida("2026-11-30 07:05");
+  it("sin fecha no se guarda; el sistema no la pone", () => {
+    expect(bateriaEnBlanco().fecha).toBeNull();
+    expect(problemaBateria(b({ valores: { hb: "12" } }), ingreso, ahora)).toBe(
+      "Elige la fecha de la toma",
+    );
+  });
+  it("futura, o de más de 30 días antes del ingreso", () => {
+    expect(
+      problemaBateria(
+        b({ fecha: "2026-11-30", hora: "09:00", valores: { hb: "12" } }),
+        ingreso,
+        ahora,
+      ),
+    ).toMatch(/futura/);
+    expect(
+      problemaBateria(b({ fecha: "2026-10-20", valores: { hb: "12" } }), ingreso, ahora),
+    ).toMatch(/internamiento/);
+  });
+  it("vacía, fuera de rango, agregados incompletos, fijos repetidos o nombres dobles", () => {
+    const f = { fecha: "2026-11-29" };
+    expect(problemaBateria(b(f), ingreso, ahora)).toBe("Escribe al menos un valor");
+    expect(problemaBateria(b({ ...f, valores: { hb: "120" } }), ingreso, ahora)).toMatch(/revisa/);
+    expect(
+      problemaBateria(
+        b({ ...f, otros: [{ id: "1", nombre: "LDH", valor: "", unidad: "" }] }),
+        ingreso,
+        ahora,
+      ),
+    ).toMatch(/Falta el valor/);
+    expect(
+      problemaBateria(
+        b({ ...f, otros: [{ id: "1", nombre: "Hb", valor: "9", unidad: "" }] }),
+        ingreso,
+        ahora,
+      ),
+    ).toMatch(/ya está en la lista/);
+    expect(
+      problemaBateria(
+        b({
+          ...f,
+          otros: [
+            { id: "1", nombre: "LDH", valor: "1", unidad: "" },
+            { id: "2", nombre: "ldh", valor: "2", unidad: "" },
+          ],
+        }),
+        ingreso,
+        ahora,
+      ),
+    ).toMatch(/dos veces/);
+    // Un renglón agregado en blanco no cuenta ni estorba.
+    expect(
+      problemaBateria(
+        b({
+          ...f,
+          valores: { hb: "12" },
+          otros: [{ id: "1", nombre: " ", valor: "", unidad: "" }],
+        }),
+        ingreso,
+        ahora,
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("lo que se manda", () => {
+  it("los vacíos no se mandan; plaquetas en unidades; la hora solo si la puso", () => {
+    const ahora = merida("2026-11-30 07:05");
+    const e = entradaDeBateria(
+      b({
+        fecha: "2026-11-28",
+        valores: { hb: "12.4", tp: "", plaquetas: "245", tsh: "2,35" },
+        otros: [
+          { id: "1", nombre: " NT-proBNP ", valor: "1450", unidad: "pg/mL" },
+          { id: "2", nombre: "", valor: "", unidad: "" },
+        ],
+      }),
+      { ahora },
+    );
+    expect(e).toEqual({
+      tomadoEn: "2026-11-28T14:00:00.000Z",
+      conHora: false,
+      fijos: { hb: 12.4, plaquetas: 245000, tsh: 2.35 },
+      otros: [{ nombre: "NT-proBNP", valor: "1450", unidad: "pg/mL" }],
+    });
+    const hoy = entradaDeBateria(b({ fecha: "2026-11-30", hora: "06:40", valores: { hb: "9" } }), {
+      ahora,
+      soloFijos: ["hb"],
+      contexto: "posquirurgico",
+    });
+    expect(hoy.tomadoEn).toBe("2026-11-30T12:40:00.000Z");
+    expect(hoy.conHora).toBe(true);
+    expect(hoy.contexto).toBe("posquirurgico");
+  });
+});
