@@ -71,6 +71,10 @@ jobs:
       - run: npm ci
       - name: Instalar Chromium de Playwright
         run: npx playwright install --with-deps chromium webkit
+      # Las pruebas de fotos convierten a imagen el PDF descargado de Storage (pdftoppm) para
+      # comprobar que la página no lleva márgenes ni relleno.
+      - name: Poppler (pdftoppm)
+        run: command -v pdftoppm >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q poppler-utils; }
       # Supabase completo (Auth + PostgREST) con la misma CLI que staging; aplica las
       # migraciones y escribe .env.local con las claves de desarrollo del stack local.
       - name: Supabase local
