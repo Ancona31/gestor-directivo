@@ -563,4 +563,45 @@ begin
   assert culpables is null, 'Políticas de update/delete que alcanzan los buckets de la app: ' || culpables;
 end $$;
 
+-- 16. Sin privilegios implícitos (0102). El proyecto hospedado NO da privilegios por omisión en
+--     public a anon, authenticated ni service_role: lo que la app usa debe concederlo su
+--     migración. a) Los privilegios por omisión de quien crea las tablas (el dueño de
+--     public.archivos, el rol que corre las migraciones) no dan nada a esos tres roles. b) La clave
+--     de servicio solo tiene lo que el servidor lee directo (lista blanca, por columna); todo lo
+--     demás lo hace con funciones security definer. Agregar un .from() con la clave de servicio
+--     obliga a decidirlo aquí y en una migración.
+do $$
+declare culpables text;
+begin
+  select string_agg(format('%s %s → %s', d.defaclobjtype, coalesce(d.defaclnamespace::regnamespace::text, '(todos)'),
+                           r.rolname), ', ') into culpables
+    from pg_default_acl d
+    cross join lateral aclexplode(d.defaclacl) a
+    join pg_roles r on r.oid = a.grantee
+   where d.defaclrole = (select relowner from pg_class where oid = 'public.archivos'::regclass)
+     and (d.defaclnamespace = 'public'::regnamespace or d.defaclnamespace = 0)
+     and d.defaclobjtype in ('r', 'S')
+     and r.rolname in ('anon', 'authenticated', 'service_role');
+  assert culpables is null, 'Privilegios por omisión en public (en la nube no existen): ' || culpables;
+
+  create temp table servicio_permitido (tabla text, columna text, privilegio text) on commit drop;
+  insert into servicio_permitido values
+    ('archivos', 'id', 'SELECT'), ('archivos', 'bucket', 'SELECT'), ('archivos', 'ruta', 'SELECT');
+
+  select string_agg(format('%s.%s %s', c.relname, a.attname, p.privilegio), ', ' order by 1) into culpables
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+    cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('REFERENCES')) p (privilegio)
+   where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm')
+     and has_column_privilege('service_role', c.oid, a.attnum, p.privilegio)
+     and not exists (select from servicio_permitido s
+                      where s.tabla = c.relname and s.columna = a.attname and s.privilegio = p.privilegio);
+  assert culpables is null, 'service_role con privilegios fuera de la lista blanca: ' || culpables;
+
+  select string_agg(format('%s.%s', s.tabla, s.columna), ', ') into culpables
+    from servicio_permitido s
+   where not has_column_privilege('service_role', ('public.' || s.tabla)::regclass, s.columna, s.privilegio);
+  assert culpables is null, 'A service_role le falta lo que el servidor usa: ' || culpables;
+end $$;
+
 rollback;

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { randomBytes, randomUUID } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/tipos/bd";
 
 /**
@@ -23,10 +23,47 @@ if (!haySupabase && process.env.CI) {
   throw new Error(`En CI las pruebas de acceso son obligatorias. ${motivoSinSupabase}`);
 }
 
-function base() {
-  return createClient<Database>(url!, secreta!, {
+/**
+ * JWT del rol `pruebas_e2e` (supabase/local/rol_pruebas_e2e.sql), firmado con el secreto JWT
+ * del stack LOCAL (SUPABASE_JWT_SECRET, que escribe scripts/supabase-local.sh en .env.local).
+ */
+function jwtDePruebas(): string {
+  const secreto = process.env.SUPABASE_JWT_SECRET;
+  if (!secreto) throw new Error("Falta SUPABASE_JWT_SECRET (corre `npm run supabase:local`).");
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const cabeza = b64({ alg: "HS256", typ: "JWT" });
+  const cuerpo = b64({
+    role: "pruebas_e2e",
+    iss: "pruebas-e2e",
+    exp: Math.floor(Date.now() / 1000) + 3600,
+  });
+  const firma = createHmac("sha256", secreto).update(`${cabeza}.${cuerpo}`).digest("base64url");
+  return `${cabeza}.${cuerpo}.${firma}`;
+}
+
+/**
+ * "La base" de las pruebas: tablas y funciones (PostgREST) con el rol `pruebas_e2e`; Auth
+ * (cuentas) y Storage con la clave de servicio. Las tablas NO van con la clave de servicio: la
+ * app usa esa clave con los privilegios de la nube (0102, sin privilegios implícitos), y sembrar
+ * con ella obligaría a dárselos otra vez y ocultaría defectos como el de staging.
+ */
+export function clienteDePruebas(): SupabaseClient<Database> {
+  const rest = createClient<Database>(url!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    accessToken: async () => jwtDePruebas(),
+  });
+  const servicio = createClient<Database>(url!, secreta!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  return new Proxy(rest, {
+    get(destino, prop) {
+      if (prop === "auth" || prop === "storage") return Reflect.get(servicio, prop);
+      return Reflect.get(destino, prop);
+    },
+  });
+}
+
+function base() {
+  return clienteDePruebas();
 }
 
 function sinError<T>(r: { data: T | null; error: { message: string } | null }, que: string): T {

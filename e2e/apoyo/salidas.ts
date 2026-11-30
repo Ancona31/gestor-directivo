@@ -1,16 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "../../src/tipos/bd";
 import { nssFicticio, type ServicioCenso } from "./censo";
-import { dispositivoDe, psql } from "./supabase";
+import { dispositivoDe, psql, clienteDePruebas } from "./supabase";
 
 /** Pacientes ficticios en el estado que cada embudo de salida necesita (Supabase LOCAL). */
 function bd() {
-  return createClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SECRET_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  return clienteDePruebas();
 }
 
 function sinError<T>(r: { data: T | null; error: { message: string } | null }, que: string): T {
