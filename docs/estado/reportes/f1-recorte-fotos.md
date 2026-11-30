@@ -1,6 +1,6 @@
 # F1 · Recorte del documento tras la foto y foto al completar VPO, VPA y ECG
 
-Rama local `f1-recorte-fotos`, desde `origin/foundation` (cce2ca1). A mitad del trabajo `foundation` avanzó a 28db91d (integración de `f1-adjuntos-staging`, con 0102) y lo fusioné en la rama sin conflictos. Sin push.
+Rama local `f1-recorte-fotos`, desde `origin/foundation` (cce2ca1). A mitad del trabajo `foundation` avanzó a 28db91d (integración de `f1-adjuntos-staging`, con 0102) y lo fusioné en la rama sin conflictos. Al final volví a fusionar `foundation` (d5d30c9, navegación por bloques), también sin conflictos, y repetí lint, tipos, pruebas, build, bd:todo y la suite E2E. Sin push.
 
 Decisión de origen: `docs/decisiones/2026-11-30-fotos-recorte-y-valoraciones.md`.
 
@@ -156,14 +156,14 @@ Si algo no se cumple, las esquinas arrancan en un margen del 8 % y el texto lo d
 |---|---|
 | `npm run lint` | sin errores ni avisos |
 | `npm run tipos` | sin errores |
-| `npm run pruebas -- --maxWorkers=3` | 47 archivos, **535 pruebas pasan**, contando las **16 nuevas** de `src/lib/archivos/recorte.test.ts` (homografía, geometría, detección con hojas sintéticas en perspectiva, girada 28°, polaridad inversa, sin hoja, hoja que llena la foto, poco contraste, disco, enderezado de una cuadrícula, y de punta a punta: detectar en la versión reducida y enderezar la grande sin fondo en el contorno) |
+| `npm run pruebas -- --maxWorkers=3` | tras fusionar la última `foundation` (d5d30c9): 49 archivos, **545 pruebas pasan**, contando las **16 nuevas** de `src/lib/archivos/recorte.test.ts` (homografía, geometría, detección con hojas sintéticas en perspectiva, girada 28°, polaridad inversa, sin hoja, hoja que llena la foto, poco contraste, disco, enderezado de una cuadrícula, y de punta a punta: detectar en la versión reducida y enderezar la grande sin fondo en el contorno) |
 | `npm run build` | compila (Next 16.4.6) |
 | `npm run verificar` | migraciones en orden · frontera sin hosts fuera de la lista · sin secretos |
 | `BD_LOCAL=recorte npm run bd:todo` | todas las baterías ✓, incluidas `120_adjunto_de_pendiente.sql` y `999_guardas_globales.sql` |
 | `supabase:probar` contra mi Supabase local (`SUPABASE_BD_PUERTO=58322`) | todas ✓ (077, 120, 999 incluidas) |
 | `src/tipos/bd.ts` | regenerado con la CLI 3.4.0; idéntico a lo que genera la base |
 | E2E nuevo `e2e/recorte-fotos.spec.ts` | **8/8 pasan** (ver abajo) |
-| Suite E2E completa (Chromium, `--workers=3`) | **118 pasan, 0 fallan, 25 omitidas** (las de capturas, que piden su variable, y las de primer arranque, que corren con su propio guion), en 5.7 min |
+| Suite E2E completa (Chromium, `--workers=3`) | **118 pasan, 0 fallan, 25 omitidas** (las de capturas, que piden su variable, y las de primer arranque, que corren con su propio guion), en 5.7 min. Tras fusionar la última `foundation` (d5d30c9, navegación por bloques), otra vez: **124 pasan, 0 fallan, 29 omitidas** (6.0 min) |
 | `npm run e2e:primer-arranque` (reinicia mi base) | **6 pasan, 2 omitidas** (las de «sin INSTALACION_CODIGO», como siempre). Incluye el piso del médico en Chromium Pixel 7 y en WebKit iPhone 15: estudio con recorte («Toda la foto») sin giro ni espejo, y documento con recorte |
 
 Qué cubre `e2e/recorte-fotos.spec.ts`. Usa Storage real del Supabase local, fotos sintéticas en perspectiva y, en cada caso, **descarga el archivo de Storage y revisa** que el contorno no tenga la mesa (0 píxeles oscuros a 1.5 % del borde) y que las 12 celdas de la cuadrícula estén en su lugar, es decir, enderezado.
