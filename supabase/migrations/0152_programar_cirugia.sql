@@ -7,7 +7,10 @@
 --     (Hb, TP y plaquetas en rango; glucosa/TSH cuando aplican; ECG, radiografía de la lesión,
 --     tele de tórax, VPO y VPA hechos y sin "no apto"; no grave), sin pendientes de laboratorio
 --     abiertos y con laboratorios vigentes (vigencia_labs_dias, 30 por omisión, configurable por
---     servicio); y sin cirugía programada. Su antigüedad es creado_en, como todo pendiente.
+--     servicio); y sin cirugía programada. Su antigüedad es su nacimiento (nacio_en, 0141): si
+--     vuelve a nacer tras cerrarse sin que el paciente se operara, se encadena al anterior y lo
+--     hereda (0143: no hay vía para reiniciar la antigüedad de algo que sigue sin hacerse). Sus
+--     faltantes y su historial se ligan a la raíz del linaje (coalesce(nacio_de, id)).
 --   · SE CIERRA SOLO al programarse: estado "programado" (app.fn_preparar_cirugia), una cirugía
 --     de la estancia en estado "programada", o una realizada después de que nació. Si deja de
 --     requerir protocolo se cancela ("no aplica"). Nunca se borra.
@@ -163,6 +166,7 @@ language plpgsql security definer set search_path = pg_catalog, public, pg_temp 
 declare
   e public.estancias;
   p public.pendientes;
+  a public.pendientes;
   r jsonb;
   faltan boolean;
   nueva text;
@@ -199,9 +203,23 @@ begin
   motivos := array(select jsonb_array_elements_text(r -> 'motivos'));
   if p.id is null then
     if (r ->> 'cumple')::boolean then
-      insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, origen, regla_clave, datos)
-      values (e.unidad_id, e.servicio_id, e.id, 'programar_cirugia', 'regla',
-              'prog_' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 16),
+      -- Antigüedad sin falseo (0141/0143): si ya hubo un "Programar" que se cerró sin que el
+      -- paciente se operara (dejó de requerir protocolo, se desprogramó la cirugía, se anuló…),
+      -- el nuevo es el mismo pendiente que vuelve: se encadena y hereda su nacimiento.
+      select * into a from public.pendientes x
+       where x.estancia_id = e.id and x.tipo = 'programar_cirugia' and x.estado <> 'abierto'
+         and not exists (select from public.pendientes s where s.anterior_id = x.id and s.tipo = x.tipo)
+       order by x.cerrado_en desc, x.id
+       limit 1;
+      if a.id is not null and exists (select from public.cirugias c
+                                       where c.estancia_id = e.id and c.estado = 'realizada'
+                                         and coalesce(c.salida_quirofano, c.entrada_quirofano, c.cerrada_en) >= a.nacio_en) then
+        a := null;  -- ya se operó: un "Programar" nuevo es legítimamente nuevo (otra cirugía).
+      end if;
+      insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, origen, anterior_id, regla_clave, datos)
+      values (e.unidad_id, e.servicio_id, e.id, 'programar_cirugia',
+              case when a.id is null then 'regla' else 'cadena' end::public.origen_pendiente, a.id,
+              case when a.id is null then 'prog_' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 16) end,
               jsonb_build_object('condicion', 'listo', 'motivos', '[]'::jsonb))
       on conflict do nothing
       returning * into p;
@@ -213,7 +231,7 @@ begin
   end if;
 
   faltan := exists (select from public.pendientes x
-                     where x.estancia_id = e.id and x.estado = 'abierto' and x.datos ->> 'programar_id' = p.id::text);
+                     where x.estancia_id = e.id and x.estado = 'abierto' and x.datos ->> 'programar_id' = coalesce(p.nacio_de, p.id)::text);
   nueva := case when (r ->> 'cumple')::boolean and not faltan then 'listo' else 'condicionado' end;
   vieja := coalesce(p.datos ->> 'condicion', 'listo');
   if nueva = vieja and to_jsonb(motivos) = coalesce(p.datos -> 'motivos', '[]'::jsonb) then
@@ -387,7 +405,7 @@ begin
    where id = p.id returning * into p;
 
   foreach f in array v_faltantes loop
-    v_datos := jsonb_strip_nulls(jsonb_build_object('programar_id', p.id, 'faltante', f, 'pidio', v_pidio,
+    v_datos := jsonb_strip_nulls(jsonb_build_object('programar_id', coalesce(p.nacio_de, p.id), 'faltante', f, 'pidio', v_pidio,
                                                     'pidio_otro', v_pidio_otro));
     v_id := null;
     if f = 'mas_laboratorios' then
@@ -493,7 +511,8 @@ create or replace function app.programar_json(e public.estancias) returns jsonb
 language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select jsonb_build_object(
     'pendiente_id', p.id,
-    'desde', p.creado_en,
+    -- Su nacimiento (0141): se conserva al condicionarse y al volver tras cerrarse sin operarse.
+    'desde', p.nacio_en,
     'condicion', coalesce(p.datos ->> 'condicion', 'listo'),
     'motivos', coalesce(p.datos -> 'motivos', '[]'::jsonb),
     -- En vivo (lo que vence con el reloj se ve antes de la sincronización de cada hora).
@@ -506,10 +525,13 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
                                           'faltante', x.datos ->> 'faltante', 'creado_en', x.creado_en)
                        order by x.creado_en, x.id)
         from public.pendientes x
-       where x.estancia_id = e.id and x.estado = 'abierto' and x.datos ->> 'programar_id' = p.id::text), '[]'::jsonb),
+       where x.estancia_id = e.id and x.estado = 'abierto' and x.datos ->> 'programar_id' = coalesce(p.nacio_de, p.id)::text), '[]'::jsonb),
     'veces_condicionado', (
       select count(*) from public.programar_eventos v
-       where v.pendiente_id = p.id and v.tipo = 'condicionado'
+       where v.pendiente_id in (select y.id from public.pendientes y
+                                 where y.estancia_id = e.id and y.tipo = 'programar_cirugia'
+                                   and coalesce(y.nacio_de, y.id) = coalesce(p.nacio_de, p.id))
+         and v.tipo = 'condicionado'
          and not exists (select from public.programar_eventos d where d.deshace_id = v.id)),
     'historial', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -523,7 +545,11 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
                                  and not exists (select from public.programar_eventos d where d.deshace_id = v.id)
                                  and app.es_mio_o_jefe(v.creado_por))
              order by v.secuencia)
-        from public.programar_eventos v where v.pendiente_id = p.id and v.tipo <> 'deshecho'), '[]'::jsonb))
+        from public.programar_eventos v
+       where v.pendiente_id in (select y.id from public.pendientes y
+                                 where y.estancia_id = e.id and y.tipo = 'programar_cirugia'
+                                   and coalesce(y.nacio_de, y.id) = coalesce(p.nacio_de, p.id))
+         and v.tipo <> 'deshecho'), '[]'::jsonb))
     from public.pendientes p
    where p.estancia_id = e.id and p.tipo = 'programar_cirugia' and p.estado = 'abierto'
 $$;

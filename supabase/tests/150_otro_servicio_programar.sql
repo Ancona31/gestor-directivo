@@ -363,6 +363,46 @@ begin
 end $$;
 reset role;
 
+-- Vuelve a requerir protocolo: el "Programar" que renace es el mismo pendiente (se encadena al
+-- cancelado y hereda su nacimiento: 0141/0143). Se envejece el cancelado para que se note.
+alter table public.pendientes disable trigger user;
+update public.pendientes
+   set creado_en = creado_en - interval '2 days', nacio_en = nacio_en - interval '2 days',
+       proceso_desde = proceso_desde - interval '2 days'
+ where estancia_id = pg_temp.k('q2') and tipo = 'programar_cirugia';
+alter table public.pendientes enable trigger user;
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000150d1');
+select app.declarar_personal('00000000-0000-0000-0000-0000000150c1');
+do $$
+declare v public.pendientes; p public.pendientes; f jsonb; r jsonb;
+begin
+  select * into v from public.pendientes where estancia_id = pg_temp.k('q2') and tipo = 'programar_cirugia';
+  assert v.nacio_en < now() - interval '1 day', v::text;
+  perform app.fn_requiere_protocolo(pg_temp.k('q2'), true);
+  p := pg_temp.prog(pg_temp.k('q2'));
+  assert p.id is not null and p.id <> v.id and p.origen = 'cadena' and p.anterior_id = v.id
+         and p.nacio_en = v.nacio_en and p.nacio_de = v.id, p::text;
+  select app.censo_fila(e) -> 'programar' into f from public.estancias e where e.id = pg_temp.k('q2');
+  assert (f ->> 'desde')::timestamptz = v.nacio_en, f::text;
+  -- Condicionado tras renacer: su faltante se liga a la raíz y conserva el nacimiento.
+  r := app.fn_condicionar_programar(p.id, '{material}');
+  select app.censo_fila(e) -> 'programar' into f from public.estancias e where e.id = pg_temp.k('q2');
+  assert f ->> 'condicion' = 'condicionado' and jsonb_array_length(f -> 'faltantes') = 1
+         and (f ->> 'desde')::timestamptz = v.nacio_en and (f ->> 'veces_condicionado')::integer = 1, f::text;
+  assert (select datos ->> 'programar_id' from public.pendientes
+           where estancia_id = pg_temp.k('q2') and tipo = 'otro' and estado = 'abierto') = v.id::text;
+  -- Un historial que viene del pendiente anterior también se ve.
+  assert exists (select from jsonb_array_elements(f -> 'historial') x
+                  where x ->> 'tipo' = 'cerrado'), f::text;
+  -- Se resuelve: vuelve solo a listo, mismo nacimiento.
+  perform app.fn_decidir_pendiente((select id from public.pendientes where estancia_id = pg_temp.k('q2')
+                                     and tipo = 'otro' and estado = 'abierto'), 'hecho');
+  p := pg_temp.prog(pg_temp.k('q2'));
+  assert p.datos ->> 'condicion' = 'listo' and p.nacio_en = v.nacio_en, p::text;
+end $$;
+reset role;
+
 -- Vencen con el reloj (la toma envejece sin que nadie toque al paciente): la sincronización de
 -- cada hora lo condiciona.
 alter table public.laboratorios disable trigger user;

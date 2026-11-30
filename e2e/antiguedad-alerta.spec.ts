@@ -285,6 +285,10 @@ test.describe("jefe", () => {
       page.getByRole("heading", { level: 1, name: "Pendientes más antiguos" }),
     ).toBeVisible();
     await expect(page.locator("[data-pendiente-antiguo]").first()).toContainText(e.viejo);
+    // En escritorio un solo "Inicio": el de la barra superior (sin el «‹ Inicio» duplicado).
+    await expect(
+      page.getByRole("link", { name: "Inicio", exact: true }).filter({ visible: true }),
+    ).toHaveCount(1);
     const filtro = page.getByRole("navigation", { name: "Filtrar por tipo" });
     await filtro.getByRole("link", { name: /^Laboratorios/ }).click();
     await expect(page).toHaveURL(/grupo=laboratorios/);
