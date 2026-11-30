@@ -971,6 +971,9 @@ export type Database = {
 "texto_destino":
 { Args: { "t": string }; Returns: string
                            },
+"texto_pendiente_normalizado":
+{ Args: { "t": string }; Returns: string
+                           },
 "tomar_mensajes":
 { Args: { "p_lote": number }; Returns: {
               "asunto": string,"canal": Database["public"]['Enums']["canal_mensaje"],"destino": string,"id": string,"intentos": number,"texto": string,"toma_id": string

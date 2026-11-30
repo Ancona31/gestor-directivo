@@ -11,8 +11,11 @@ export interface PropsPantalla {
   titulo: string;
   /** Línea secundaria bajo el título grande. */
   subtitulo?: ReactNode;
-  /** Botón de volver (chevron + nombre de la pantalla anterior). */
-  volver?: { href: string; etiqueta: string };
+  /**
+   * Botón de volver (chevron + nombre de la pantalla anterior). `soloTelefono`: en escritorio no
+   * se muestra (la barra superior del jefe ya lleva a ese destino, p. ej. "Inicio").
+   */
+  volver?: { href: string; etiqueta: string; soloTelefono?: boolean };
   /** Contenido a la izquierda de la barra en lugar de "volver" (p. ej. "Cancelar"). */
   izquierda?: ReactNode;
   /** Botones a la derecha de la barra (círculos de vidrio, Menu…). */
@@ -65,7 +68,11 @@ export function Pantalla({
           "sticky top-0 z-20 pt-[env(safe-area-inset-top)]",
           conBarraSuperior && "md:static",
           // Sin nada que mostrar en escritorio (ni volver ni acciones), la barra no ocupa lugar.
-          conBarraSuperior && !volver && !izquierda && !acciones && "md:hidden",
+          conBarraSuperior &&
+            (!volver || volver.soloTelefono) &&
+            !izquierda &&
+            !acciones &&
+            "md:hidden",
         )}
       >
         <div
@@ -87,7 +94,10 @@ export function Pantalla({
               <EnlaceTransicion
                 href={volver.href}
                 transicion="volver"
-                className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 max-w-full items-center gap-0.5 rounded-full pr-3.5 pl-2 text-cuerpo text-acento after:absolute after:-inset-1 after:content-['']"
+                className={clases(
+                  "vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 max-w-full items-center gap-0.5 rounded-full pr-3.5 pl-2 text-cuerpo text-acento after:absolute after:-inset-1 after:content-['']",
+                  volver.soloTelefono && "md:hidden",
+                )}
               >
                 <Icono nombre="chevron-derecha" tamano={20} grosor={2.6} className="rotate-180" />
                 <span className="truncate">{volver.etiqueta}</span>

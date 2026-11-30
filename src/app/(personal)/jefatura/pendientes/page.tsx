@@ -47,7 +47,8 @@ async function Contenido({
   } catch (e) {
     unstable_rethrow(e);
   }
-  const volver = { href: RUTA_INICIO_JEFE, etiqueta: "Inicio" };
+  // En escritorio la barra superior ya lleva "Inicio": el volver es solo del teléfono.
+  const volver = { href: RUTA_INICIO_JEFE, etiqueta: "Inicio", soloTelefono: true };
   if (!a)
     return (
       <Pantalla titulo="Pendientes más antiguos" volver={volver}>
