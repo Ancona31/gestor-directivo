@@ -356,7 +356,7 @@ begin
     ('app.censo_labs_personalizados(uuid)', '{authenticated}'),
     ('app.sugerencias_laboratorio(text)', '{authenticated}'),
     ('app.adjuntos_ocupacion(uuid)', '{}'),
-    ('app.fn_reservar_adjunto(uuid, public.tipo_archivo, text, bigint, public.modalidad_estudio, text, text, date, integer)', '{authenticated}'),
+    ('app.fn_reservar_adjunto(uuid, public.tipo_archivo, text, bigint, public.modalidad_estudio, text, text, date, integer, uuid)', '{authenticated}'),
     ('app.fn_editar_adjunto(uuid, public.modalidad_estudio, text, text, date, integer)', '{authenticated}'),
     ('app.fn_registrar_compartido(uuid)', '{authenticated}'),
     ('app.adjunto_json(public.adjuntos, public.archivos)', '{authenticated}'),

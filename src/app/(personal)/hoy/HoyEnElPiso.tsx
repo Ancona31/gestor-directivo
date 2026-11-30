@@ -28,6 +28,7 @@ import {
   type GrupoPendiente,
   type HoyEnElPisoCrudo,
   type TareaPreparacion,
+  type TipoPendiente,
 } from "@/lib/dominio/censo";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
@@ -55,7 +56,7 @@ interface FilaPaciente {
   cama: string | null;
   detalle: string;
   /** Pendiente que se resuelve con ✓. */
-  pendiente?: { id: string; texto: string };
+  pendiente?: { id: string; texto: string; tipo: TipoPendiente };
   /** Enlace de acción a la derecha (Egresar, Actualizar). */
   enlace?: { etiqueta: string; href: string };
   /** Marcas discretas del pendiente. */
@@ -385,7 +386,7 @@ function Contenido({
             pendiente:
               SIN_TOQUE.includes(grupo) || esPendienteDeDiagnostico(x.tipo)
                 ? undefined
-                : { id: x.pendiente_id, texto },
+                : { id: x.pendiente_id, texto, tipo: x.tipo },
             enlace:
               grupo === "sin_actualizar_hoy"
                 ? { etiqueta: "Actualizar", href: `/censo/${x.estancia_id}/actualizar` }
@@ -966,7 +967,13 @@ function ListaModal({
                 type="button"
                 aria-label={`Resolver: ${f.pendiente.texto} de ${f.nombre}`}
                 onClick={() =>
-                  piso.resolver(f.pendiente!.id, `${f.pendiente!.texto} · ${f.nombre}`)
+                  piso.resolver(
+                    f.pendiente!.id,
+                    `${f.pendiente!.texto} · ${f.nombre}`,
+                    f.estanciaId
+                      ? { estanciaId: f.estanciaId, tipo: f.pendiente!.tipo, paciente: f.nombre }
+                      : undefined,
+                  )
                 }
                 className="boton-resorte relative inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-verde-suave text-verde-texto after:absolute after:-inset-0.5 after:content-['']"
               >

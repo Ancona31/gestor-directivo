@@ -1,0 +1,129 @@
+"use client";
+
+/**
+ * Foto (ya recortada) → PDF de una página → documento del paciente, para los flujos de UN toque
+ * que no viven en la pestaña de adjuntos: el formato de alta voluntaria firmado y la foto de
+ * VPO, VPA o electrocardiograma al completar el pendiente. Mismo camino que "Agregar documento"
+ * (reserva → subida directa a Storage con URL firmada → confirmación; acciones-adjuntos.ts).
+ *
+ * Nunca se queda mudo ni pierde lo capturado: cada paso hecho se conserva (el PDF armado, la
+ * reserva con su URL firmada, la subida), el error dice el paso con una referencia corta y
+ * "Reintentar" sigue desde donde quedó.
+ */
+import { useCallback, useRef, useState } from "react";
+import { comprimirFoto } from "@/lib/archivos/comprimir";
+import {
+  confirmarAdjuntoAccion,
+  prepararAdjuntoAccion,
+} from "@/app/(personal)/_piso/acciones-adjuntos";
+import { SubidaInterrumpida, subirConProgreso } from "@/app/(personal)/_piso/subida";
+
+export type FaseFoto = "idle" | "preparando" | "subiendo" | "listo" | "error";
+
+export interface DatosFotoPdf {
+  titulo: string;
+  /** Pendiente (VPO, VPA, ECG) al que queda ligado el documento. */
+  pendienteId?: string;
+}
+
+export function useFotoComoPdf(estanciaId: string) {
+  const [fase, setFase] = useState<FaseFoto>("idle");
+  const [progreso, setProgreso] = useState(0);
+  const [error, setError] = useState<{ texto: string; reintentable: boolean } | null>(null);
+  const pdf = useRef<Blob | null>(null);
+  const datos = useRef<DatosFotoPdf | null>(null);
+  const preparada = useRef<{ archivoId: string; urlFirmada: string } | null>(null);
+  const subido = useRef(false);
+
+  const reiniciar = useCallback(() => {
+    pdf.current = null;
+    datos.current = null;
+    preparada.current = null;
+    subido.current = false;
+    setFase("idle");
+    setProgreso(0);
+    setError(null);
+  }, []);
+
+  const fallar = useCallback((texto: string, reintentable = true) => {
+    setFase("error");
+    setError({ texto, reintentable });
+    return false;
+  }, []);
+
+  /** Sube lo que ya está armado (reintento) o arma primero con `recortada`. */
+  const guardar = useCallback(
+    async (recortada?: Blob, d?: DatosFotoPdf): Promise<boolean> => {
+      setError(null);
+      if (recortada) {
+        pdf.current = null;
+        preparada.current = null;
+        subido.current = false;
+        datos.current = d ?? datos.current;
+        setFase("preparando");
+        try {
+          const jpeg = await comprimirFoto(recortada, { ladoMaximo: 1600, calidad: 0.72 });
+          const { pdfDeJpegs } = await import("@/lib/archivos/pdf-fotos");
+          pdf.current = new Blob(
+            [pdfDeJpegs([{ bytes: new Uint8Array(await jpeg.arrayBuffer()) }]) as BlobPart],
+            { type: "application/pdf" },
+          );
+        } catch {
+          return fallar("No se pudo preparar la foto. Tómala de nuevo. (ref.: foto · pdf)", false);
+        }
+      }
+      const archivo = pdf.current;
+      const meta = datos.current;
+      if (!archivo || !meta) return fallar("No hay foto que guardar. (ref.: foto · vacía)", false);
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        return fallar(
+          "Sin conexión. La foto se conserva: toca Reintentar cuando vuelva la señal. (ref.: subida · red)",
+        );
+      }
+      setFase("subiendo");
+      try {
+        if (!preparada.current) {
+          const r = await prepararAdjuntoAccion(estanciaId, {
+            tipo: "documento",
+            mime: "application/pdf",
+            bytes: archivo.size,
+            titulo: meta.titulo,
+            paginas: 1,
+            pendienteId: meta.pendienteId,
+          });
+          if (!r.ok) {
+            const conRef = /\(ref\.:/.test(r.error) ? r.error : `${r.error} (ref.: reserva)`;
+            return fallar(conRef, !r.cuota && !r.sesionVencida);
+          }
+          preparada.current = r.valor;
+        }
+        if (!subido.current) {
+          await subirConProgreso(
+            preparada.current.urlFirmada,
+            archivo,
+            "application/pdf",
+            setProgreso,
+          );
+          subido.current = true;
+        }
+        const c = await confirmarAdjuntoAccion(preparada.current.archivoId);
+        if (!c.ok) {
+          const conRef = /\(ref\.:/.test(c.error) ? c.error : `${c.error} (ref.: confirmacion)`;
+          return fallar(conRef, !c.sesionVencida);
+        }
+        setFase("listo");
+        return true;
+      } catch (e) {
+        const estado = e instanceof Error ? /\d{3}/.exec(e.message)?.[0] : undefined;
+        return fallar(
+          e instanceof SubidaInterrumpida || (typeof navigator !== "undefined" && !navigator.onLine)
+            ? "Se interrumpió la subida. La foto se conserva: toca Reintentar. (ref.: subida · red)"
+            : `No se pudo subir la foto. Toca Reintentar. (ref.: subida · ${estado ?? "?"})`,
+        );
+      }
+    },
+    [estanciaId, fallar],
+  );
+
+  return { fase, progreso, error, guardar, reiniciar };
+}
