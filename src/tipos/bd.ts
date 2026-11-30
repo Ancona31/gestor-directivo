@@ -458,6 +458,11 @@ export type Database = {
               "ambito": string,"bloqueo_min": number,"compartida": boolean,"estado": string,"nombre_fijo": boolean,"personal_id": string,"personal_nombre": string,"tiene_passkey": boolean,"tiene_pin": boolean
             }[]
                            },
+"fn_guardar_apariencia":
+{ Args: { "p_apariencia": string,"p_intensidad": number,"p_tema_claro": string }; Returns: {
+              "apariencia": string,"intensidad": number,"tema_claro": string
+            }[]
+                           },
 "fn_ingresar_paciente":
 { Args: { "p_agregado"?: string,"p_alergias"?: (string)[],"p_anticoagulante"?: boolean,"p_anticoagulante_detalle"?: string,"p_cama"?: string,"p_cirugia_id"?: string,"p_cirujano_id"?: string,"p_clave_idempotencia": string,"p_comorbilidad_otra"?: string,"p_comorbilidades"?: (string)[],"p_curp"?: string,"p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_edad_al_ingreso"?: number,"p_envio_tercer_nivel"?: boolean,"p_envio_tercer_nivel_en"?: string,"p_envio_tercer_nivel_folio"?: string,"p_estudios_imagen"?: (string)[],"p_fecha_nacimiento"?: string,"p_grave"?: boolean,"p_grave_motivo"?: string,"p_ingreso_en"?: string,"p_lado"?: Database["public"]['Enums']["lado_diagnostico"],"p_manejo_inicial"?: string,"p_medico_tratante_id"?: string,"p_nombre_completo": string,"p_nss"?: string,"p_requiere_protocolo"?: boolean,"p_sexo"?: Database["public"]['Enums']["sexo_paciente"],"p_sin_afiliacion"?: boolean,"p_sin_alergias_conocidas"?: boolean,"p_sin_contestar"?: (string)[],"p_telefono"?: string,"p_tipo_sangre"?: string,"p_tratamiento_requerido"?: string,"p_tratante_suplido"?: boolean,"p_via_ingreso": Database["public"]['Enums']["via_ingreso"],"p_via_ingreso_detalle"?: string }; Returns: Json
                            },
@@ -499,6 +504,11 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_mi_apariencia":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "apariencia": string,"de_fabrica": boolean,"editable": boolean,"intensidad": number,"tema_claro": string
+            }[]
+                           },
 "fn_notificar":
 { Args: { "p_clave_dedupe": string,"p_cuerpo"?: string,"p_destinatario_id"?: string,"p_recurso_id"?: string,"p_recurso_tipo"?: string,"p_servicio_id": string,"p_severidad": Database["public"]['Enums']["severidad_notificacion"],"p_tipo": string,"p_titulo": string }; Returns: string
                            },
@@ -773,6 +783,9 @@ export type Database = {
                            },
 "pendiente_nuevo":
 { Args: { "x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
+                           },
+"persona_apariencia":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "personal_actual":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -2191,6 +2204,44 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "personal_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"preferencias_apariencia": {
+                  Row: {
+                    "actualizado_en": string,"apariencia": string,"creado_en": string,"id": string,"intensidad": number,"personal_id": string,"servicio_id": string,"tema_claro": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"apariencia"?: string,"creado_en"?: string,"id"?: string,"intensidad"?: number,"personal_id": string,"servicio_id": string,"tema_claro"?: string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"apariencia"?: string,"creado_en"?: string,"id"?: string,"intensidad"?: number,"personal_id"?: string,"servicio_id"?: string,"tema_claro"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "preferencias_apariencia_personal_id_servicio_id_fkey"
+      columns: ["personal_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "preferencias_apariencia_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "preferencias_apariencia_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "preferencias_apariencia_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

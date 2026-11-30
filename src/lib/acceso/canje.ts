@@ -31,6 +31,8 @@ export const RUTAS_PERSONAL = [
   "/proteger",
   "/desbloquear",
   "/mi-acceso",
+  // Apariencia de cada persona (0130): tema del modo claro, intensidad y claro/oscuro.
+  "/tema",
 ] as const;
 
 export { RUTA_DESBLOQUEAR, RUTA_MI_ACCESO, RUTA_PROTEGER, rutaDeAcceso } from "./rutas-acceso";

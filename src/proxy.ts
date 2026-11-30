@@ -15,6 +15,13 @@ import {
   recuperacionJefeDisponible,
 } from "@/lib/servidor/primer-arranque-disponible";
 import { estadoCuenta, estadoDispositivo, jefeVigente, pasoDeCuenta } from "@/lib/datos/sesion";
+import {
+  COOKIE_APARIENCIA,
+  deFilaBase,
+  leerApariencia,
+  OPCIONES_COOKIE_APARIENCIA,
+  serializarApariencia,
+} from "@/lib/apariencia/apariencia";
 
 /**
  * Antes de cada página: refresca la sesión de Supabase (escribe las cookies renovadas) y,
@@ -81,6 +88,9 @@ export async function proxy(request: NextRequest) {
     fuera.headers.set("Cache-Control", "private, no-store");
     return fuera;
   };
+  /** Pantalla con sesión usable que se va a mostrar: sesión renovada y apariencia al día. */
+  const listo = async (fuera: NextResponse) =>
+    conSesion(await conApariencia(request, cliente, fuera));
 
   // Acciones del servidor (POST con la cabecera Next-Action): NUNCA se redirigen. El navegador
   // sigue la redirección y la acción recibe la página de destino en vez de su respuesta: la
@@ -99,7 +109,7 @@ export async function proxy(request: NextRequest) {
     // Sin cuenta de jefe: a la entrada, sin cerrar la sesión del dispositivo que hubiera. Una
     // cuenta que entró con contraseña pero aún no pasa su huella o cara: a su segundo factor.
     const jefe = await jefeVigente(cliente).catch(() => null);
-    if (jefe) return conSesion(respuesta);
+    if (jefe) return listo(respuesta);
     const cuenta = await estadoCuenta(cliente).catch(() => null);
     const paso = cuenta ? pasoDeCuenta(cuenta) : null;
     const fuera = redirigir(
@@ -125,7 +135,7 @@ export async function proxy(request: NextRequest) {
   if (!dispositivo) {
     // El jefe con su cuenta también usa las pantallas del personal (censo).
     if (!rutaDeAcceso(ruta) && (await jefeVigente(cliente).catch(() => null)))
-      return conSesion(respuesta);
+      return listo(respuesta);
   }
   if (esAccion) {
     // Sin redirigir (ver arriba); las cookies solo si la sesión sigue siendo usable.
@@ -143,7 +153,7 @@ export async function proxy(request: NextRequest) {
   const conNombre = dispositivo.ambito === "personal" || dispositivo.ambito === "quirofano";
   if (conNombre && dispositivo.estado === "bloqueada") {
     // Bloqueado de verdad en la base: solo la pantalla de desbloqueo.
-    if (ruta === RUTA_DESBLOQUEAR) return conSesion(respuesta);
+    if (ruta === RUTA_DESBLOQUEAR) return listo(respuesta);
     return conSesion(
       redirigir(request, `${RUTA_DESBLOQUEAR}?siguiente=${encodeURIComponent(ruta)}`),
     );
@@ -157,7 +167,43 @@ export async function proxy(request: NextRequest) {
     // Dispositivo personal recién dado de alta: primero su huella, cara o PIN.
     return conSesion(redirigir(request, RUTA_PROTEGER));
   }
-  return conSesion(respuesta);
+  return listo(respuesta);
+}
+
+/**
+ * Apariencia por persona (0130) sin parpadeo: en cada carga completa de una pantalla con sesión,
+ * la base dice cuál toca (la de la persona, o la de fábrica en la computadora compartida del
+ * piso) y, si la cookie espejo de este navegador no coincide (la cambió en otro dispositivo, o
+ * es la de quien usó antes este navegador), se reescribe en ESTA respuesta. El guion del <head>
+ * la lee al analizar el HTML, antes del primer pintado. Las navegaciones dentro de la app (RSC,
+ * precargas) no preguntan: la apariencia ya está puesta en <html>. Si la base no contesta, se
+ * deja la cookie como está.
+ */
+async function conApariencia(
+  request: NextRequest,
+  cliente: ReturnType<typeof clienteConCookies>,
+  fuera: NextResponse,
+): Promise<NextResponse> {
+  const destino = request.headers.get("sec-fetch-dest");
+  const esDocumento =
+    request.method === "GET" &&
+    (destino ? destino === "document" : !request.headers.has("rsc")) &&
+    !request.headers.has("next-router-prefetch");
+  if (!esDocumento) return fuera;
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_mi_apariencia")
+    .then(
+      (r) => r,
+      () => ({ data: null, error: true }),
+    );
+  if (error || !data?.[0]) return fuera;
+  const valor = serializarApariencia(deFilaBase(data[0]));
+  const actual = request.cookies.get(COOKIE_APARIENCIA)?.value;
+  if (!actual || serializarApariencia(leerApariencia(actual)) !== valor) {
+    fuera.cookies.set(COOKIE_APARIENCIA, valor, OPCIONES_COOKIE_APARIENCIA);
+  }
+  return fuera;
 }
 
 /**

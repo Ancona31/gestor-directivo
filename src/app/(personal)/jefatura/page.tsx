@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Avatar, FilaLista, Lista, Pantalla } from "@/componentes/ui";
+import { RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
 import { iniciales, periodo } from "@/lib/dominio/plantilla";
 import { describirTurnos, leerConfigTurnos } from "@/lib/dominio/turnos";
 import { CargandoPantalla, MarcoJefatura } from "./_componentes/MarcoJefatura";
@@ -89,6 +90,7 @@ async function Inicio() {
             titulo={<span className="text-titulo-3">{jefe.nombre}</span>}
             detalle={`Jefe de servicio · ${servicio}`}
           />
+          <FilaLista href={RUTA_TEMA} icono="luna" colorIcono="indigo" titulo="Tema" />
         </Lista>
 
         <div className="grid grid-cols-3 gap-2.5">
@@ -133,7 +135,11 @@ async function Inicio() {
               ocupacion?.camas_censables ? (
                 <span
                   data-aviso={(ocupacion.porcentaje ?? 0) > 100 ? "sobreocupacion" : undefined}
-                  className={(ocupacion.porcentaje ?? 0) > 100 ? "font-semibold text-naranja-texto" : undefined}
+                  className={
+                    (ocupacion.porcentaje ?? 0) > 100
+                      ? "font-semibold text-naranja-texto"
+                      : undefined
+                  }
                 >
                   {`${ocupacion.estancias_activas} de ${ocupacion.camas_censables} · ${ocupacion.porcentaje} %`}
                 </span>

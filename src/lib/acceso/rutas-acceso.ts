@@ -7,6 +7,9 @@ export const RUTA_DESBLOQUEAR = "/desbloquear";
 /** Mi PIN, mis dispositivos y "Bloquear ahora" (dispositivo personal desbloqueado). */
 export const RUTA_MI_ACCESO = "/mi-acceso";
 
+/** Tema de cada persona: color del modo claro, intensidad y claro/oscuro/automático (0130). */
+export const RUTA_TEMA = "/tema";
+
 /** Registro de la huella, cara o PIN de un dispositivo personal recién dado de alta. */
 export const RUTA_PROTEGER = "/proteger";
 
