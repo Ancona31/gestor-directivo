@@ -1,0 +1,334 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
+import {
+  Avatar,
+  clases,
+  EnlaceTransicion,
+  Icono,
+  IconoRecuadro,
+  useNavegar,
+  useTeclaMando,
+  type DestinoNavegacion,
+} from "@/componentes/ui";
+import {
+  ATAJO_CONFIGURACION,
+  BLOQUES,
+  DESTINOS_CON_ATAJO,
+  DESTINOS_CONFIGURACION,
+  RUTA_CONFIGURACION,
+  RUTA_INICIO_JEFE,
+  destinoActivo,
+  nombreVista,
+  vistaDeRuta,
+} from "@/lib/navegacion/bloques";
+import { recordarUbicacion, useUbicacion } from "./ubicacion";
+
+export interface PersonaMarco {
+  nombre: string;
+  /** "Jefe de servicio", "Residente", "Médico de base". */
+  rol: string;
+  esJefe: boolean;
+  /** Dispositivo propio: el renglón de la persona abre "Mi acceso". */
+  miAcceso: boolean;
+}
+
+export interface PropsBarraLateralBloques {
+  /** Ruta de la pantalla (destino activo o una de sus subpáginas). */
+  activo: string;
+  servicio: string | null;
+  persona: PersonaMarco | null;
+  /** Número de avisos junto al engrane (solo el jefe; llega en streaming). */
+  contador?: ReactNode;
+  /** Valor a la derecha de un destino de Configuración, por href (p. ej. avisos pendientes). */
+  cuentas?: Partial<Record<string, ReactNode>>;
+  /** Ruta de "Mi acceso" (dispositivo propio). */
+  rutaMiAcceso: string;
+  /** Renglón de la persona ya armado (p. ej. en streaming); si falta, se arma con `persona`. */
+  filaPersona?: ReactNode;
+}
+
+const FILA =
+  // Como .sb-item de navegacion-bloques.html: 32 px y 13.5 px con puntero fino; 44 px táctil.
+  "group flex min-h-toque w-full items-center gap-[9px] rounded-[9px] px-2 py-1 text-subencabezado tracking-[-0.01em] [@media(pointer:fine)]:min-h-8 [@media(pointer:fine)]:text-[0.84375rem] transition-colors duration-(--duracion-instante)";
+const FILA_ELEGIDA =
+  "bg-[color-mix(in_srgb,var(--color-acento-solido)_15%,transparent)] font-semibold text-acento-seleccion";
+const FILA_NORMAL =
+  "texto-sobre-vidrio font-medium text-texto active:bg-relleno [@media(hover:hover)]:hover:bg-relleno-suave";
+const MOSAICO =
+  "size-6! rounded-[7px]! [@media(pointer:fine)]:size-5! [@media(pointer:fine)]:rounded-[6px]! [&_svg]:size-[15px] [@media(pointer:fine)]:[&_svg]:size-3";
+const ROTULO =
+  "texto-sobre-vidrio px-2 pt-3.5 pb-[5px] text-[0.6875rem]/[0.8125rem] font-bold tracking-[0.05em] text-texto-secundario uppercase";
+
+function iniciales(texto: string): string {
+  const palabras = texto
+    .split(/\s+/)
+    .filter((p) => p.length > 2 || /^[A-ZÁÉÍÓÚÑ]/.test(p))
+    .filter((p) => !/^(de|del|la|las|los|y)$/i.test(p));
+  return (
+    palabras
+      .slice(0, 2)
+      .map((p) => p[0])
+      .join("")
+      .toUpperCase() || "GD"
+  );
+}
+
+function Seccion({
+  titulo,
+  destinos,
+  actual,
+  cuentas,
+  mando,
+}: {
+  titulo: string;
+  destinos: DestinoNavegacion[];
+  actual: string | null;
+  cuentas?: Partial<Record<string, ReactNode>>;
+  mando: string;
+}) {
+  return (
+    <div className="flex flex-col">
+      <p className={ROTULO}>{titulo}</p>
+      <ul role="list" className="flex list-none flex-col gap-px pl-0">
+        {destinos.map((d) => {
+          const elegido = d.href === actual;
+          return (
+            <li key={d.href}>
+              <EnlaceTransicion
+                href={d.href}
+                transicion={d.transicion ?? "pestana"}
+                aria-current={elegido ? "page" : undefined}
+                aria-keyshortcuts={d.atajo ? `Meta+${d.atajo} Control+${d.atajo}` : undefined}
+                title={d.atajo ? `${d.etiqueta} (${mando}${d.atajo})` : undefined}
+                className={clases(FILA, elegido ? FILA_ELEGIDA : FILA_NORMAL)}
+              >
+                <IconoRecuadro icono={d.icono} color={d.color ?? "azul"} className={MOSAICO} />
+                <span className="min-w-0 flex-1 truncate">{d.etiqueta}</span>
+                {cuentas?.[d.href] ?? null}
+              </EnlaceTransicion>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Barra lateral de vidrio de la navegación por bloques (escritorio y tableta). Arriba el servicio;
+ * en medio solo los destinos de la vista activa (el bloque, Inicio o Configuración); al fondo el
+ * engrane de Configuración (solo el jefe, en cualquier bloque) y la persona.
+ * Atajos: ⌘/Ctrl 1…4 van a Hoy, Censo, Ingresar y Entrega desde cualquier pantalla; ⌘, abre
+ * Configuración (jefe).
+ */
+export function BarraLateralBloques({
+  activo,
+  servicio,
+  persona,
+  contador,
+  cuentas,
+  rutaMiAcceso,
+  filaPersona,
+}: PropsBarraLateralBloques) {
+  const navegar = useNavegar();
+  const mando = useTeclaMando();
+  const ruta = usePathname();
+  const vista = vistaDeRuta(activo);
+  const etiquetaVista = nombreVista(vista);
+  const esJefe = persona?.esJefe ?? false;
+  const volver = useUbicacion();
+
+  // Recuerda la pantalla de trabajo para "Volver a …" desde Configuración.
+  useEffect(() => {
+    if (!esJefe || vista.tipo === "configuracion") return;
+    recordarUbicacion({ etiqueta: etiquetaVista, href: `${ruta}${window.location.search}` });
+  }, [esJefe, vista.tipo, etiquetaVista, ruta]);
+
+  useEffect(() => {
+    const alTeclear = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      if (window.matchMedia("(max-width: 767px)").matches) return;
+      if (esJefe && e.key === ATAJO_CONFIGURACION) {
+        e.preventDefault();
+        if (vista.tipo !== "configuracion") navegar(RUTA_CONFIGURACION, "pestana");
+        return;
+      }
+      const n = Number(e.key);
+      const d = DESTINOS_CON_ATAJO.find((x) => x.atajo === n);
+      if (!d) return;
+      e.preventDefault();
+      if (d.href !== activo) navegar(d.href, d.transicion ?? "pestana");
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+    // vista se deriva de activo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activo, esJefe, navegar]);
+
+  let medio: ReactNode;
+  if (vista.tipo === "configuracion") {
+    medio = (
+      <>
+        <EnlaceTransicion
+          href={volver.href}
+          transicion="volver"
+          className="texto-sobre-vidrio mt-1 flex min-h-[30px] items-center gap-1.5 rounded-[9px] px-2 py-0.5 text-[0.8125rem] font-semibold text-acento-seleccion [@media(hover:hover)]:hover:bg-relleno-suave"
+        >
+          <Icono nombre="chevron-derecha" tamano={15} grosor={2.4} className="rotate-180" />
+          Volver a {volver.etiqueta}
+        </EnlaceTransicion>
+        <Seccion
+          titulo="Configuración"
+          destinos={DESTINOS_CONFIGURACION}
+          actual={destinoActivo(DESTINOS_CONFIGURACION, activo)}
+          cuentas={cuentas}
+          mando={mando}
+        />
+      </>
+    );
+  } else if (vista.tipo === "inicio") {
+    medio = (
+      <>
+        <Seccion
+          titulo="Inicio"
+          destinos={[
+            {
+              href: RUTA_INICIO_JEFE,
+              etiqueta: "Tablero del servicio",
+              icono: "casa",
+              color: "azul",
+            },
+          ]}
+          actual={RUTA_INICIO_JEFE}
+          mando={mando}
+        />
+        {/* Con un solo bloque, Inicio lleva directo a sus destinos (un clic a Hoy, Censo e
+            Ingresar). Con varios, se elige el bloque arriba. */}
+        {BLOQUES.length === 1 ? (
+          <Seccion
+            titulo={BLOQUES[0].etiqueta}
+            destinos={BLOQUES[0].destinos}
+            actual={null}
+            mando={mando}
+          />
+        ) : (
+          <p className="texto-sobre-vidrio px-2 py-1.5 text-[0.78125rem]/[1.0625rem] text-texto-secundario">
+            Elige un bloque arriba para ver sus destinos aquí.
+          </p>
+        )}
+      </>
+    );
+  } else {
+    medio = (
+      <Seccion
+        titulo={vista.bloque.etiqueta}
+        destinos={vista.bloque.destinos}
+        actual={destinoActivo(vista.bloque.destinos, activo)}
+        mando={mando}
+      />
+    );
+  }
+
+  const enConfiguracion = vista.tipo === "configuracion";
+
+  return (
+    <nav
+      aria-label="Secciones"
+      style={{ viewTransitionName: "barra-lateral" }}
+      className="vidrio vidrio-pestanas esquina-continua fixed top-2.5 bottom-2.5 left-2.5 z-30 hidden w-[14.5rem] flex-col rounded-[1.375rem] px-2.5 pt-3 pb-2.5 md:flex"
+    >
+      <div className="flex items-center gap-2.5 px-1.5 pb-1.5">
+        <span
+          aria-hidden="true"
+          className="mosaico inline-flex size-[26px] shrink-0 items-center justify-center rounded-full text-[0.6875rem] font-bold"
+          style={{ "--mosaico": "var(--color-sistema-indigo)" } as CSSProperties}
+        >
+          {iniciales(servicio ?? "Gestor Directivo")}
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <b className="texto-sobre-vidrio line-clamp-2 text-[0.875rem]/[1.0625rem] font-bold tracking-[-0.02em] text-texto">
+            {servicio ?? "Gestor Directivo"}
+          </b>
+          <small className="texto-sobre-vidrio flex items-center gap-1 truncate text-[0.75rem]/[1rem] text-texto-secundario">
+            <Icono nombre="atencion" tamano={11} grosor={2.4} className="text-amarillo-texto" />
+            Datos de prueba{esJefe ? " · Jefatura" : ""}
+          </small>
+        </span>
+      </div>
+
+      <div className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pb-1.5 [scrollbar-width:none]">
+        {medio}
+      </div>
+
+      <div className="flex flex-col gap-0.5 pt-2 shadow-[inset_0_0.5px_0_var(--color-separador)]">
+        {esJefe ? (
+          <EnlaceTransicion
+            href={RUTA_CONFIGURACION}
+            transicion="pestana"
+            aria-current={enConfiguracion ? "page" : undefined}
+            aria-keyshortcuts={`Meta+${ATAJO_CONFIGURACION} Control+${ATAJO_CONFIGURACION}`}
+            title={`Configuración (${mando}${ATAJO_CONFIGURACION})`}
+            data-engrane
+            className={clases(FILA, enConfiguracion ? FILA_ELEGIDA : FILA_NORMAL)}
+          >
+            <Icono
+              nombre="engrane"
+              tamano={15}
+              className={enConfiguracion ? "text-acento-seleccion" : "text-texto-secundario"}
+            />
+            <span className="min-w-0 flex-1 truncate">Configuración</span>
+            {contador}
+          </EnlaceTransicion>
+        ) : null}
+        {filaPersona ??
+          (persona ? <FilaPersona persona={persona} rutaMiAcceso={rutaMiAcceso} /> : null)}
+      </div>
+    </nav>
+  );
+}
+
+/** Renglón de la persona al pie de la barra (con "Mi acceso" en un dispositivo propio). */
+export function FilaPersona({
+  persona,
+  rutaMiAcceso = "/mi-acceso",
+}: {
+  persona: Pick<PersonaMarco, "nombre" | "rol" | "miAcceso">;
+  rutaMiAcceso?: string;
+}) {
+  const contenido = (
+    <>
+      <Avatar
+        texto={iniciales(persona.nombre)}
+        semilla={persona.nombre}
+        tamano="chico"
+        className="size-[26px]! text-[0.6875rem]!"
+      />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <b className="texto-sobre-vidrio truncate text-[0.8125rem] font-semibold text-texto">
+          {persona.nombre}
+        </b>
+        <span className="texto-sobre-vidrio truncate text-[0.78125rem] text-texto-secundario">
+          {persona.rol}
+        </span>
+      </span>
+    </>
+  );
+  const base = "flex items-center gap-[9px] rounded-[9px] px-2 pt-1.5 pb-0.5";
+  return persona.miAcceso ? (
+    <EnlaceTransicion
+      href={rutaMiAcceso}
+      aria-label={`${persona.nombre}: Mi acceso`}
+      className={clases(
+        base,
+        "pb-1.5 active:bg-relleno [@media(hover:hover)]:hover:bg-relleno-suave",
+      )}
+    >
+      {contenido}
+      <Icono nombre="candado" tamano={14} className="shrink-0 text-texto-secundario" />
+    </EnlaceTransicion>
+  ) : (
+    <div className={base}>{contenido}</div>
+  );
+}

@@ -1,91 +1,16 @@
 import type { ReactNode } from "react";
-import {
-  Avatar,
-  EnlaceTransicion,
-  Esqueleto,
-  Icono,
-  Insignia,
-  MarcoApp,
-  Pantalla,
-  type DestinoNavegacion,
-} from "@/componentes/ui";
-import { iniciales } from "@/lib/dominio/plantilla";
+import { Esqueleto, Pantalla } from "@/componentes/ui";
+import { MarcoBloques } from "@/componentes/navegacion/MarcoBloques";
 import { RUTA_MI_ACCESO } from "@/lib/acceso/rutas-acceso";
+import { ContadorEngrane } from "../jefatura/_componentes/Contadores";
 import type { Quien } from "./datos";
-
-export const NOMBRE_APP = "Gestor Directivo";
+import { fechaLarga } from "./formato";
 
 /**
- * Navegación del piso: Hoy, Censo e Ingresar para todos; Jefatura además para el jefe. En el
- * teléfono, pestañas de vidrio; en escritorio, barra lateral con atajos ⌘1…⌘4.
+ * Marco de las pantallas del bloque Piso (Hoy, Censo, Más): navegación por bloques. Médicos y
+ * residentes ven solo Piso (barra lateral en escritorio; Hoy · Censo · Ingresar · Más en el
+ * teléfono). El jefe además tiene Inicio, el selector de bloques y el engrane de Configuración.
  */
-export function destinosPiso(esJefe: boolean): DestinoNavegacion[] {
-  const piso: DestinoNavegacion[] = [
-    { href: "/hoy", etiqueta: "Hoy", icono: "cuadricula", seccion: "Piso", color: "azul" },
-    { href: "/censo", etiqueta: "Censo", icono: "lista", seccion: "Piso", color: "verde" },
-    {
-      href: "/censo/ingresar",
-      etiqueta: "Ingresar",
-      icono: "persona-mas",
-      seccion: "Piso",
-      color: "indigo",
-      transicion: "presentar",
-    },
-  ];
-  return esJefe
-    ? [
-        ...piso,
-        {
-          href: "/jefatura",
-          etiqueta: "Jefatura",
-          icono: "escudo",
-          seccion: "Servicio",
-          color: "turquesa",
-        },
-      ]
-    : piso;
-}
-
-function Pie({ quien, servicio }: { quien: Quien; servicio: string | null }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <Insignia tono="amarillo" icono="atencion" className="self-start">
-        DATOS DE PRUEBA
-      </Insignia>
-      {quien.miAcceso ? (
-        // El bloque de usuario abre "Mi acceso" (PIN, dispositivos, bloquear ahora).
-        <EnlaceTransicion
-          href={RUTA_MI_ACCESO}
-          aria-label={`${quien.nombre}: Mi acceso`}
-          className="flex items-center gap-3 rounded-xl px-2 py-2 active:bg-relleno [@media(hover:hover)]:hover:bg-relleno"
-        >
-          <Usuario quien={quien} servicio={servicio} />
-          <Icono nombre="candado" tamano={16} className="shrink-0 text-texto-secundario" />
-        </EnlaceTransicion>
-      ) : (
-        <div className="flex items-center gap-3 rounded-xl px-2 py-2">
-          <Usuario quien={quien} servicio={servicio} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Usuario({ quien, servicio }: { quien: Quien; servicio: string | null }) {
-  return (
-    <>
-      <Avatar texto={iniciales(quien.nombre)} semilla={quien.nombre} tamano="chico" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-subencabezado font-semibold text-texto">{quien.nombre}</span>
-        <span className="truncate text-pie text-texto-secundario">
-          {[quien.rol, servicio].filter(Boolean).join(" · ")}
-        </span>
-      </div>
-    </>
-  );
-}
-
-/** Marco de las pantallas del piso: ambiente clínico, barra lateral y pestañas. */
 export function MarcoPiso({
   activo,
   quien,
@@ -100,17 +25,19 @@ export function MarcoPiso({
   denso?: boolean;
   children: ReactNode;
 }) {
+  const esJefe = quien?.esJefe ?? false;
   return (
-    <MarcoApp
-      ambiente="clinico"
-      nombre={NOMBRE_APP}
-      destinos={destinosPiso(quien?.esJefe ?? false)}
+    <MarcoBloques
       activo={activo}
+      persona={quien}
+      servicio={servicio}
+      fecha={esJefe ? fechaLarga(new Date().toISOString()) : ""}
+      contador={esJefe ? <ContadorEngrane /> : null}
+      rutaMiAcceso={RUTA_MI_ACCESO}
       denso={denso}
-      pieLateral={quien ? <Pie quien={quien} servicio={servicio} /> : <Esqueleto lineas={2} />}
     >
       {children}
-    </MarcoApp>
+    </MarcoBloques>
   );
 }
 

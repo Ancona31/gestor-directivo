@@ -1,0 +1,509 @@
+import { clases, EnlaceTransicion, Icono, IconoRecuadro, PildoraDelMarco } from "@/componentes/ui";
+import { ETIQUETA_GRUPO } from "@/lib/dominio/censo";
+import { cuandoCorto, type Tablero as DatosDelTablero } from "@/lib/dominio/tablero";
+import { fechaLarga, hora, ICONO_GRUPO, plural } from "../_piso/formato";
+import { AvisosAcceso } from "./_componentes/AvisosAcceso";
+import { Cifra, Ir, Mosaico, Renglon, TarjetaTablero } from "./_componentes/piezas-tablero";
+import type { AvisosAcceso as DatosAvisos } from "./datos";
+
+const RUTA_HOY = "/hoy";
+const RUTA_CENSO = "/censo";
+const RUTA_ENTREGA = "/hoy/entrega";
+const RUTA_INGRESAR = "/censo/ingresar";
+const RUTA_ACCESOS = "/jefatura/accesos";
+const RUTA_SERVICIO = "/jefatura/servicio";
+
+interface Props {
+  servicio: string;
+  generadoEn: string;
+  tablero: DatosDelTablero;
+  accesos: DatosAvisos;
+}
+
+/**
+ * Tablero del servicio: inicio del jefe (maqueta navegacion-bloques.html, escena 1). Protagonista,
+ * ocupación y graves; luego pendientes del piso, última entrega de guardia, carga por tratante y
+ * avisos de acceso. Cada tarjeta lleva a su destino. "Cirugías de hoy" se oculta hasta que exista
+ * el bloque de Quirófano. En el teléfono, la versión compacta de la maqueta.
+ */
+export function Tablero(props: Props) {
+  return (
+    <>
+      <div className="hidden md:block">
+        <Escritorio {...props} />
+      </div>
+      <div className="md:hidden">
+        <Telefono {...props} />
+      </div>
+    </>
+  );
+}
+
+function textoOcupacion(t: DatosDelTablero) {
+  const o = t.ocupacion;
+  return o.censables === null
+    ? null
+    : Math.min(100, Math.round((o.ocupadas / Math.max(1, o.censables)) * 100));
+}
+
+function Sobreocupacion({ t }: { t: DatosDelTablero }) {
+  const s = t.ocupacion.sobreocupacion;
+  return s > 0 ? (
+    <span data-aviso="sobreocupacion">
+      Sobreocupación: <b className="font-bold text-naranja-texto tabular-nums">+{s} %</b>
+    </span>
+  ) : (
+    <span>
+      Sobreocupación: <b className="font-bold text-texto">ninguna</b>
+    </span>
+  );
+}
+
+function Hechos({ t, compacto = false }: { t: DatosDelTablero; compacto?: boolean }) {
+  const o = t.ocupacion;
+  return (
+    <div
+      className={clases(
+        "flex flex-wrap gap-x-[18px] gap-y-1 text-texto-secundario",
+        compacto ? "text-[0.8125rem]" : "text-[0.875rem]",
+      )}
+    >
+      {o.censables !== null && !compacto ? <Sobreocupacion t={t} /> : null}
+      <span>
+        <b className="font-bold text-texto tabular-nums">{o.enEspera}</b> en espera
+        {compacto ? "" : " de cama"}
+      </span>
+      <span>
+        <b className="font-bold text-texto tabular-nums">{o.enOtroServicio}</b> en otro servicio
+      </span>
+      {o.censables !== null && compacto ? (
+        o.sobreocupacion > 0 ? (
+          <span data-aviso="sobreocupacion" className="font-semibold text-naranja-texto">
+            Sobreocupación +{o.sobreocupacion} %
+          </span>
+        ) : (
+          <span>sin sobreocupación</span>
+        )
+      ) : null}
+    </div>
+  );
+}
+
+function CifraGrande({
+  n,
+  sufijo,
+  rojo = false,
+  compacta = false,
+}: {
+  n: number;
+  sufijo?: string;
+  rojo?: boolean;
+  compacta?: boolean;
+}) {
+  return (
+    <p
+      className={clases(
+        "mt-1 font-bold tracking-[-0.04em] tabular-nums",
+        compacta ? "text-[2.375rem]/[2.625rem]" : "text-[2.875rem]/[3.125rem]",
+        rojo ? "text-rojo-texto" : "text-texto",
+      )}
+    >
+      {n}
+      {sufijo ? (
+        <small className="ml-1 text-[1.0625rem] font-semibold tracking-[-0.015em] text-texto-secundario">
+          {sufijo}
+        </small>
+      ) : null}
+    </p>
+  );
+}
+
+function Rotulo({ icono, children }: { icono: "cama" | "atencion"; children: string }) {
+  return (
+    <span className="flex items-center gap-1.5 text-[0.78125rem] font-semibold text-texto-secundario">
+      <Icono nombre={icono} tamano={15} />
+      {children}
+    </span>
+  );
+}
+
+function Escritorio({ servicio, generadoEn, tablero: t, accesos }: Props) {
+  const pct = textoOcupacion(t);
+  const ahora = new Date(generadoEn);
+  const maxCarga = Math.max(1, ...t.carga.map((c) => c.pacientes));
+  const cuando = cuandos(accesos, ahora);
+  const [ultima, anterior] = t.entregas;
+  return (
+    <div className="px-3 pt-1.5 pr-[18px] pb-6">
+      {/* Encabezado de vista (.vh) */}
+      <header className="px-1.5 pt-1.5 pb-3">
+        <p className="mb-0.5 text-[0.78125rem] font-semibold text-texto-secundario">{servicio}</p>
+        <h1 className="text-[1.625rem]/[1.9375rem] font-bold tracking-[-0.03em] text-texto">
+          Tablero del servicio
+        </h1>
+        <p className="mt-0.5 text-[0.84375rem] text-texto-secundario">
+          {fechaLarga(generadoEn)} · {plural(t.ocupacion.total, "paciente", "pacientes")} en el
+          servicio
+        </p>
+      </header>
+
+      {/* Protagonista: ocupación y graves (.hero) */}
+      <section
+        aria-label="Ocupación y graves"
+        className="esquina-continua grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] rounded-[22px] bg-superficie shadow-[0_0_0_0.5px_var(--linea-tarjeta),0_8px_24px_-14px_rgb(0_0_0/0.14)] dark:shadow-[0_0_0_0.5px_var(--linea-tarjeta),0_8px_24px_-14px_rgb(0_0_0/0.55)]"
+      >
+        <div className="min-w-0 px-[18px] pt-4 pb-3.5" data-tarjeta="ocupacion">
+          <Rotulo icono="cama">Ocupación</Rotulo>
+          {t.ocupacion.censables !== null ? (
+            <>
+              <CifraGrande
+                n={t.ocupacion.ocupadas}
+                sufijo={`/ ${t.ocupacion.censables} camas censables`}
+              />
+              <div
+                role="img"
+                aria-label={`${t.ocupacion.porcentaje !== null ? Math.round(t.ocupacion.porcentaje) : pct} % de camas censables ocupadas`}
+                className="mt-2 mb-2.5 h-1.5 max-w-[420px] overflow-hidden rounded-[9px] bg-relleno"
+              >
+                <i
+                  className={clases(
+                    "block h-full rounded-[9px]",
+                    t.ocupacion.sobreocupacion > 0 ? "bg-sistema-naranja" : "bg-sistema-verde",
+                  )}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <Hechos t={t} />
+            </>
+          ) : (
+            <>
+              <CifraGrande
+                n={t.ocupacion.ocupadas}
+                sufijo={t.ocupacion.ocupadas === 1 ? "paciente" : "pacientes"}
+              />
+              <p className="mt-2 mb-2.5 text-[0.875rem] text-texto-secundario">
+                Aún no hay camas censables: la ocupación se calcula cuando las registres.
+              </p>
+              <div className="flex flex-wrap items-center gap-x-[18px] gap-y-1">
+                <Ir href={RUTA_SERVICIO}>Registrar camas</Ir>
+                {t.ocupacion.total === 0 ? (
+                  <Ir href={RUTA_INGRESAR} transicion="presentar">
+                    Ingresar paciente
+                  </Ir>
+                ) : null}
+              </div>
+            </>
+          )}
+        </div>
+        <div
+          className="min-w-0 px-[18px] pt-4 pb-3.5 shadow-[inset_0.5px_0_0_var(--color-separador)]"
+          data-tarjeta="graves"
+        >
+          <Rotulo icono="atencion">Graves</Rotulo>
+          <CifraGrande n={t.graves.length} rojo={t.graves.length > 0} />
+          {t.graves.length ? (
+            <ul className="mt-1.5 flex list-none flex-col gap-[3px] pl-0 text-[0.875rem]">
+              {t.graves.slice(0, 5).map((g) => (
+                <li key={g.estanciaId} className="truncate">
+                  <span className="mr-1.5 text-texto-secundario tabular-nums">
+                    {g.cama ?? "Sin cama"}
+                  </span>
+                  {g.nombre}
+                </li>
+              ))}
+              {t.graves.length > 5 ? (
+                <li className="text-texto-secundario">y {t.graves.length - 5} más</li>
+              ) : null}
+            </ul>
+          ) : (
+            <p className="mt-1.5 text-[0.875rem] text-texto-secundario">Ningún paciente grave.</p>
+          )}
+          <div className="mt-2 flex justify-end">
+            <Ir href={RUTA_HOY}>Ver en Hoy en el piso</Ir>
+          </div>
+        </div>
+      </section>
+
+      <div className="mt-3.5 grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-3.5">
+          <TarjetaTablero
+            titulo="Pendientes del piso"
+            aparte="por tipo"
+            ir={
+              <Ir href={RUTA_HOY} etiqueta="Pendientes en Hoy en el piso">
+                Piso
+              </Ir>
+            }
+          >
+            <ul role="list" className="list-none pl-0">
+              {t.pendientes.map((p) => {
+                const ig = ICONO_GRUPO[p.grupo];
+                const cero = p.conteo === 0;
+                return (
+                  <Renglon
+                    key={p.grupo}
+                    atenuado={cero}
+                    inicio={<Mosaico icono={ig.icono} color={cero ? "gris" : ig.color} />}
+                    titulo={ETIQUETA_GRUPO[p.grupo]}
+                    fin={<Cifra n={p.conteo} atenuado={cero} />}
+                  />
+                );
+              })}
+            </ul>
+          </TarjetaTablero>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-3.5">
+          <TarjetaTablero
+            titulo="Entrega de guardia"
+            relleno={false}
+            ir={
+              <Ir href={RUTA_ENTREGA} transicion="presentar" etiqueta="Ir a la entrega de guardia">
+                Piso
+              </Ir>
+            }
+          >
+            <div className="px-3.5 pb-3 text-[0.875rem]">
+              {ultima ? (
+                <>
+                  <span className="text-[0.78125rem] font-semibold text-texto-secundario">
+                    Última · {cuandoCorto(ultima.en, ahora)}
+                  </span>
+                  <p className="mt-0.5 mb-1 flex flex-wrap items-center gap-1.5 text-[0.9375rem] font-semibold text-texto">
+                    {ultima.de}
+                    <Icono
+                      nombre="chevron-derecha"
+                      tamano={15}
+                      titulo="entregó a"
+                      className="text-texto-secundario"
+                    />
+                    {ultima.a}
+                  </p>
+                  <p className="text-[0.8125rem] text-texto-secundario">
+                    {plural(ultima.pacientes, "paciente", "pacientes")}
+                    {ultima.secciones
+                      ? ` en ${plural(ultima.secciones, "sección", "secciones")}`
+                      : ""}{" "}
+                    · cerrada
+                  </p>
+                  {anterior ? (
+                    <p className="mt-1.5 pt-1.5 text-[0.8125rem] text-texto-secundario shadow-[inset_0_0.5px_0_var(--color-separador)]">
+                      Anterior: {cuandoCorto(anterior.en, ahora)} · {anterior.de} entregó a{" "}
+                      {anterior.a}
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                <p className="text-[0.8125rem] text-texto-secundario">
+                  Aún no se ha entregado ninguna guardia en este servicio.
+                </p>
+              )}
+            </div>
+          </TarjetaTablero>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-3.5">
+          <TarjetaTablero
+            titulo="Carga por tratante"
+            ir={
+              <Ir href={RUTA_CENSO} etiqueta="Ver en el censo">
+                Censo
+              </Ir>
+            }
+          >
+            {t.carga.length ? (
+              <ul role="list" className="list-none pl-0">
+                {t.carga.map((c) => (
+                  <li
+                    key={c.id}
+                    className="grid grid-cols-[118px_minmax(0,1fr)_26px] items-center gap-2.5 px-3.5 py-[5px] text-[0.84375rem]"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-texto">{c.nombre}</span>
+                      <small className="block text-[0.71875rem] text-texto-secundario">
+                        {c.graves ? plural(c.graves, "grave", "graves") : "sin graves"}
+                      </small>
+                    </span>
+                    <span
+                      role="img"
+                      aria-label={plural(c.pacientes, "paciente", "pacientes")}
+                      className="h-2 overflow-hidden rounded-[9px] bg-relleno"
+                    >
+                      <i
+                        className="block h-full rounded-[9px] bg-[color-mix(in_srgb,var(--color-sistema-azul)_70%,var(--color-relleno-fuerte))]"
+                        style={{ width: `${(c.pacientes / maxCarga) * 100}%` }}
+                      />
+                    </span>
+                    <span className="text-right font-bold text-texto tabular-nums">
+                      {c.pacientes}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-3.5 pb-2 text-[0.8125rem] text-texto-secundario">
+                Sin pacientes con médico tratante asignado.
+              </p>
+            )}
+            {t.sinTratante ? (
+              <p className="px-3.5 pt-1 pb-1.5 text-[0.75rem] text-texto-secundario">
+                {plural(t.sinTratante, "paciente", "pacientes")} sin tratante.
+              </p>
+            ) : null}
+          </TarjetaTablero>
+
+          <TarjetaTablero
+            titulo="Avisos de acceso"
+            ir={
+              <Ir href={RUTA_ACCESOS} etiqueta="Accesos en Configuración">
+                Configuración
+              </Ir>
+            }
+          >
+            {accesos.total ? (
+              <AvisosAcceso avisos={accesos.avisos} pines={accesos.pinesSinAviso} cuando={cuando} />
+            ) : (
+              <p className="px-3.5 pb-2 text-[0.8125rem] text-texto-secundario">
+                Sin avisos: nadie con PIN bloqueado ni dispositivos nuevos por revisar.
+              </p>
+            )}
+          </TarjetaTablero>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function cuandos(accesos: DatosAvisos, ahora: Date): Record<string, string> {
+  const r: Record<string, string> = {};
+  for (const a of accesos.avisos) r[a.id] = cuandoCorto(a.creado, ahora);
+  for (const p of accesos.pinesSinAviso) r[`pin-${p.personaId}`] = `hasta las ${hora(p.hasta)}`;
+  return r;
+}
+
+function Telefono({ generadoEn, tablero: t, accesos }: Props) {
+  const ahora = new Date(generadoEn);
+  const [ultima] = t.entregas;
+  const resumenAvisos = [
+    accesos.dispositivosNuevos
+      ? plural(accesos.dispositivosNuevos, "dispositivo nuevo", "dispositivos nuevos")
+      : null,
+    accesos.pinesBloqueados
+      ? plural(accesos.pinesBloqueados, "PIN bloqueado", "PIN bloqueados")
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const fila =
+    "flex min-h-11 w-full items-center gap-2.5 px-3.5 py-[5px] text-[0.9375rem] text-texto active:bg-relleno";
+  return (
+    <div className="px-3.5 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-4">
+      <div className="mb-1 flex min-h-9 items-center justify-between gap-2">
+        <PildoraDelMarco />
+      </div>
+      <p className="mx-0.5 text-[0.75rem] font-semibold text-texto-secundario">
+        {fechaLarga(generadoEn)}
+      </p>
+      <h1 className="mx-0.5 mt-1 mb-2.5 text-[1.75rem]/[2.0625rem] font-bold tracking-[-0.03em] text-texto">
+        Tablero
+      </h1>
+
+      <section
+        aria-label="Ocupación"
+        className="esquina-continua mb-2.5 rounded-[18px] bg-superficie px-3.5 py-3 shadow-tarjeta"
+      >
+        <Rotulo icono="cama">Ocupación</Rotulo>
+        <CifraGrande
+          compacta
+          n={t.ocupacion.ocupadas}
+          sufijo={
+            t.ocupacion.censables !== null
+              ? `/ ${t.ocupacion.censables} camas`
+              : t.ocupacion.ocupadas === 1
+                ? "paciente"
+                : "pacientes"
+          }
+        />
+        {t.ocupacion.censables !== null ? (
+          <Hechos t={t} compacto />
+        ) : (
+          <p className="text-[0.8125rem] text-texto-secundario">Aún no hay camas censables.</p>
+        )}
+      </section>
+
+      <EnlaceTransicion
+        href={RUTA_HOY}
+        transicion="pestana"
+        className="esquina-continua mb-2.5 flex w-full items-center gap-3 rounded-[18px] bg-superficie px-3.5 py-3 shadow-tarjeta active:bg-relleno"
+      >
+        <IconoRecuadro
+          icono="atencion"
+          color="rojo"
+          className="size-[26px]! rounded-[7px]! [&_svg]:size-[15px]"
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[0.9375rem] text-texto">Graves</span>
+          <small className="block truncate text-[0.78125rem] text-texto-secundario">
+            {t.graves.length
+              ? t.graves.map((g) => g.cama ?? g.nombre).join(" · ")
+              : "Ningún paciente grave"}
+          </small>
+        </span>
+        <span
+          className={clases(
+            "text-[2rem]/[2.125rem] font-bold tabular-nums",
+            t.graves.length ? "text-rojo-texto" : "text-texto",
+          )}
+        >
+          {t.graves.length}
+        </span>
+      </EnlaceTransicion>
+
+      <ul
+        role="list"
+        aria-label="Del servicio"
+        className="esquina-continua mb-3 list-none overflow-hidden rounded-[18px] bg-superficie pl-0 shadow-tarjeta [--sangria:48px]"
+      >
+        <li className="renglon-tablero relative">
+          <EnlaceTransicion href={RUTA_HOY} transicion="pestana" className={fila}>
+            <Mosaico icono="actividad" color="azul" />
+            <span className="min-w-0 flex-1">
+              <span className="block">Pendientes del piso</span>
+              <small className="block truncate text-[0.75rem] text-texto-secundario">
+                {t.pendientesAbiertos ? `${t.pendientesAbiertos} por resolver` : "Nada pendiente"}
+              </small>
+            </span>
+            <Icono nombre="chevron-derecha" tamano={15} className="text-texto-cuaternario" />
+          </EnlaceTransicion>
+        </li>
+        <li className="renglon-tablero relative">
+          <EnlaceTransicion href={RUTA_ENTREGA} transicion="presentar" className={fila}>
+            <Mosaico icono="portapapeles" color="indigo" />
+            <span className="min-w-0 flex-1">
+              <span className="block">Entrega de guardia</span>
+              <small className="block truncate text-[0.75rem] text-texto-secundario">
+                {ultima
+                  ? `${cuandoCorto(ultima.en, ahora)} · ${ultima.de} a ${ultima.a}`
+                  : "Aún sin entregas"}
+              </small>
+            </span>
+            <Icono nombre="chevron-derecha" tamano={15} className="text-texto-cuaternario" />
+          </EnlaceTransicion>
+        </li>
+        <li className="renglon-tablero relative">
+          <EnlaceTransicion href={RUTA_ACCESOS} transicion="avanzar" className={fila}>
+            <Mosaico icono="candado" color={accesos.total ? "naranja" : "gris"} />
+            <span className="min-w-0 flex-1">
+              <span className="block">Avisos de acceso</span>
+              <small className="block truncate text-[0.75rem] text-texto-secundario">
+                {resumenAvisos ||
+                  (accesos.total ? plural(accesos.total, "aviso", "avisos") : "Sin avisos")}
+              </small>
+            </span>
+            <Icono nombre="chevron-derecha" tamano={15} className="text-texto-cuaternario" />
+          </EnlaceTransicion>
+        </li>
+      </ul>
+    </div>
+  );
+}

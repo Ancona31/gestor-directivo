@@ -6,51 +6,19 @@ import {
   EnlaceTransicion,
   Icono,
   SimboloSemaforo,
-  type ColorSistema,
   type NombreIcono,
 } from "@/componentes/ui";
-import type {
-  AccionPrincipal,
-  GrupoPendiente,
-  SiguientePaso,
-  ViaIngreso,
-} from "@/lib/dominio/censo";
+import type { AccionPrincipal, SiguientePaso, ViaIngreso } from "@/lib/dominio/censo";
+import { fechaCorta, fechaLarga, hora, ICONO_GRUPO, plural } from "./formato";
 
-// ── Formato ────────────────────────────────────────────────────────────────────
-const ZONA = "America/Merida";
-
-export function hora(iso: string): string {
-  return new Date(iso).toLocaleTimeString("es-MX", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: ZONA,
-  });
-}
-
-/** "28 nov" */
-export function fechaCorta(iso: string): string {
-  const fecha = iso.length === 10 ? new Date(`${iso}T12:00:00`) : new Date(iso);
-  return fecha
-    .toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: ZONA })
-    .replace(".", "");
-}
-
-/** "Domingo 29 nov · 13:40" */
-export function fechaLarga(iso: string): string {
-  const d = new Date(iso);
-  const dia = d.toLocaleDateString("es-MX", { weekday: "long", timeZone: ZONA });
-  return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} ${fechaCorta(iso)} · ${hora(iso)}`;
-}
+// Formato y mosaicos de grupo: viven en ./formato (sin "use client") para que también los usen
+// los componentes del servidor (el tablero del jefe).
+export { fechaCorta, fechaLarga, hora, ICONO_GRUPO, plural };
 
 export function textoSexo(sexo: "M" | "F" | null, largo = false): string {
   if (!sexo) return "";
   if (largo) return sexo === "F" ? "Mujer" : "Hombre";
   return sexo;
-}
-
-export function plural(n: number, uno: string, varios: string): string {
-  return `${n} ${n === 1 ? uno : varios}`;
 }
 
 /** Cama para leer en voz alta: "Cama 305-B", "En espera de cama", "MI-214 (otro servicio)". */
@@ -190,27 +158,6 @@ export function AlertasEnLinea({
     </span>
   );
 }
-
-// ── Pendientes por tipo ────────────────────────────────────────────────────────
-export const ICONO_GRUPO: Record<
-  GrupoPendiente | "sin_actualizar_hoy",
-  { icono: NombreIcono; color: ColorSistema }
-> = {
-  laboratorios: { icono: "matraz", color: "azul" },
-  hb_posquirurgica: { icono: "gota", color: "rosa" },
-  rayos_x: { icono: "radiografia", color: "gris" },
-  ecg: { icono: "electro", color: "rosa" },
-  vpo: { icono: "estetoscopio", color: "morado" },
-  vpa: { icono: "estetoscopio", color: "indigo" },
-  tercer_nivel: { icono: "enviar", color: "naranja" },
-  curaciones: { icono: "vendaje", color: "naranja" },
-  sangre: { icono: "gota", color: "rosa" },
-  preguntas: { icono: "pregunta", color: "turquesa" },
-  ambulancia: { icono: "ambulancia", color: "naranja" },
-  otro_servicio: { icono: "edificio", color: "morado" },
-  otros: { icono: "documento", color: "gris" },
-  sin_actualizar_hoy: { icono: "reloj", color: "amarillo" },
-};
 
 // ── Siguiente paso ─────────────────────────────────────────────────────────────
 /**

@@ -29,7 +29,7 @@ export function BarraHerramientas({
   return (
     <header
       className={clases(
-        "vidrio vidrio-herramientas esquina-continua sticky top-2 z-20 flex min-h-[3.25rem] flex-wrap items-center gap-x-3 gap-y-2 rounded-[1.125rem] py-2 pr-2 pl-4",
+        "vidrio vidrio-herramientas esquina-continua sticky top-[calc(var(--alto-barra-superior,0px)+0.5rem)] z-20 flex min-h-[3.25rem] flex-wrap items-center gap-x-3 gap-y-2 rounded-[1.125rem] py-2 pr-2 pl-4",
         className,
       )}
     >

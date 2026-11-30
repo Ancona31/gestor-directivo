@@ -197,13 +197,15 @@ test("el jefe entra a Hoy en el piso y al censo con su cuenta", async ({ page, b
   await expect(page).toHaveURL(/\/hoy$/);
   await expect(page.getByRole("heading", { level: 1, name: "Hoy en el piso" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Secciones" });
-  await expect(nav.getByRole("link", { name: /Jefatura/ })).toBeVisible();
+  // Navegación por bloques: Inicio (el tablero) arriba y el engrane de Configuración al fondo.
+  await expect(page.getByRole("link", { name: "Inicio" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /Configuración/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Pacientes graves: 0" })).toHaveCount(0);
 
   await nav.getByRole("link", { name: /Censo/ }).click();
   await expect(page).toHaveURL(/\/censo$/);
   await expect(page.getByText("El censo está vacío").filter({ visible: true })).toBeVisible();
 
-  await nav.getByRole("link", { name: /Jefatura/ }).click();
+  await page.getByRole("link", { name: "Inicio" }).click();
   await expect(page).toHaveURL(/\/jefatura$/);
 });

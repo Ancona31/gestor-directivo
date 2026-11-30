@@ -1379,6 +1379,17 @@ kbd.tecla {
       radial-gradient(60% 60% at 20% 100%, var(--resplandor-3, transparent), transparent 70%);
   }
 }
+/* Renglones de las tarjetas del tablero y de Configuración (.drow + .drow::before de
+   navegacion-bloques.html): línea de media pulgada que empieza después del mosaico. */
+.renglon-tablero + .renglon-tablero::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--sangria, 44px);
+  height: var(--grosor-linea);
+  background: var(--color-separador);
+}
 /* Dentro de una caja (muestras): el ambiente se queda en la caja. */
 .lienzo-ambiente.ambiente-local {
   position: relative;

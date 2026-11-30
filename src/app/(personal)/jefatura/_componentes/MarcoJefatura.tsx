@@ -1,77 +1,43 @@
 import { Suspense, type ReactNode } from "react";
-import {
-  Avatar,
-  Esqueleto,
-  Insignia,
-  MarcoApp,
-  Pantalla,
-  type DestinoNavegacion,
-} from "@/componentes/ui";
-import { iniciales } from "@/lib/dominio/plantilla";
+import { Esqueleto, Pantalla } from "@/componentes/ui";
+import { MarcoBloques } from "@/componentes/navegacion/MarcoBloques";
+import { fechaLarga } from "../../_piso/formato";
 import { leerServicio } from "../datos";
+import { ContadorEngrane, cuentasConfiguracion } from "./Contadores";
 
-export const NOMBRE_APP = "Gestor Directivo";
+const ROL_JEFE = "Jefe de servicio";
 
-/** Pantallas del jefe de servicio (sección Jefatura de la barra lateral; pestañas en el teléfono). */
-export const destinosJefatura: DestinoNavegacion[] = [
-  {
-    href: "/jefatura",
-    etiqueta: "Inicio",
-    icono: "cuadricula",
-    seccion: "Jefatura",
-    color: "azul",
-  },
-  {
-    href: "/jefatura/plantilla",
-    etiqueta: "Plantilla",
-    icono: "persona",
-    seccion: "Jefatura",
-    color: "verde",
-  },
-  {
-    href: "/jefatura/rol",
-    etiqueta: "Rol",
-    icono: "ordenar",
-    seccion: "Jefatura",
-    color: "indigo",
-  },
-  {
-    href: "/jefatura/turnos",
-    etiqueta: "Turnos",
-    icono: "reloj",
-    seccion: "Jefatura",
-    color: "naranja",
-  },
-  {
-    href: "/jefatura/servicio",
-    etiqueta: "Servicio",
-    icono: "ajustes",
-    seccion: "Configuración",
-    color: "gris",
-  },
-];
-
-async function PieJefatura() {
+async function MarcoListo({
+  activo,
+  denso,
+  children,
+}: {
+  activo: string;
+  denso: boolean;
+  children: ReactNode;
+}) {
   const { jefe, servicio } = await leerServicio();
   return (
-    <div className="flex flex-col gap-3">
-      <Insignia tono="amarillo" icono="atencion" className="self-start">
-        DATOS DE PRUEBA
-      </Insignia>
-      <div className="flex items-center gap-3 rounded-xl px-2 py-2">
-        <Avatar texto={iniciales(jefe.nombre)} semilla={jefe.id} tamano="chico" />
-        <div className="flex min-w-0 flex-col">
-          <span className="truncate text-subencabezado font-semibold text-texto">
-            {jefe.nombre}
-          </span>
-          <span className="truncate text-pie text-texto-secundario">{servicio}</span>
-        </div>
-      </div>
-    </div>
+    <MarcoBloques
+      activo={activo}
+      persona={{ nombre: jefe.nombre, rol: ROL_JEFE, esJefe: true, miAcceso: false }}
+      servicio={servicio}
+      fecha={fechaLarga(new Date().toISOString())}
+      contador={<ContadorEngrane />}
+      cuentas={cuentasConfiguracion()}
+      rutaMiAcceso="/jefatura"
+      denso={denso}
+    >
+      {children}
+    </MarcoBloques>
   );
 }
 
-/** Marco de la jefatura: ambiente administrativo, barra lateral y pestañas del jefe. */
+/**
+ * Marco de las pantallas del jefe que no son de un bloque: Inicio (el tablero del servicio,
+ * /jefatura) y Configuración (/jefatura/*). Misma navegación por bloques que el piso: Inicio y el
+ * selector arriba, el engrane al fondo de la barra.
+ */
 export function MarcoJefatura({
   activo,
   denso = false,
@@ -82,20 +48,23 @@ export function MarcoJefatura({
   children: ReactNode;
 }) {
   return (
-    <MarcoApp
-      ambiente="administrativo"
-      nombre={NOMBRE_APP}
-      destinos={destinosJefatura}
-      activo={activo}
-      denso={denso}
-      pieLateral={
-        <Suspense fallback={<Esqueleto forma="linea" lineas={2} />}>
-          <PieJefatura />
-        </Suspense>
+    <Suspense
+      fallback={
+        <MarcoBloques
+          activo={activo}
+          persona={{ nombre: "", rol: ROL_JEFE, esJefe: true, miAcceso: false }}
+          filaPersona={<Esqueleto forma="linea" lineas={2} />}
+          rutaMiAcceso="/jefatura"
+          denso={denso}
+        >
+          <CargandoPantalla titulo="" />
+        </MarcoBloques>
       }
     >
-      {children}
-    </MarcoApp>
+      <MarcoListo activo={activo} denso={denso}>
+        {children}
+      </MarcoListo>
+    </Suspense>
   );
 }
 
