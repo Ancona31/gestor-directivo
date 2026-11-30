@@ -128,6 +128,8 @@ export function TablaDatos<T>({
 }: PropsTablaDatos<T>) {
   const [orden, setOrden] = useState<Orden | null>(ordenInicial);
   const ancla = useRef<string | null>(null);
+  /** Dónde se presionó la fila (para distinguir un clic de arrastrar para seleccionar texto). */
+  const presion = useRef<{ x: number; y: number } | null>(null);
   const cuerpo = useRef<HTMLTableSectionElement>(null);
 
   const visibles = useMemo(
@@ -241,8 +243,13 @@ export function TablaDatos<T>({
   function alClicFila(e: MouseEvent<HTMLTableRowElement>, f: T, clave: string) {
     const objetivo = e.target as HTMLElement;
     if (objetivo.closest("button, a, input, label")) return;
-    // Arrastrar para seleccionar texto no abre nada.
-    if (!window.getSelection()?.isCollapsed) return;
+    // Arrastrar para seleccionar texto no abre nada. Solo cuenta si ESTE clic arrastró: una
+    // selección que quedó de antes (doble clic en un nombre, texto de la ficha) no puede dejar
+    // las filas sin abrir.
+    const p0 = presion.current;
+    presion.current = null;
+    const arrastro = !p0 || Math.hypot(e.clientX - p0.x, e.clientY - p0.y) > 4;
+    if (arrastro && !window.getSelection()?.isCollapsed) return;
     if (e.shiftKey) {
       e.preventDefault();
       alternar(clave, true, true);
@@ -416,6 +423,7 @@ export function TablaDatos<T>({
                   aria-selected={sel}
                   aria-label={etiquetaFila?.(f)}
                   tabIndex={act || (activa === null && clave === claves[0]) ? 0 : -1}
+                  onPointerDown={(e) => (presion.current = { x: e.clientX, y: e.clientY })}
                   onClick={(e) => alClicFila(e, f, clave)}
                   className="fila-datos group outline-none"
                 >

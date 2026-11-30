@@ -5,6 +5,7 @@ import { guionApariencia } from "@/lib/apariencia/apariencia";
 import { guionEfectos } from "@/lib/apariencia/efectos";
 import { AplicadorApariencia } from "./AplicadorApariencia";
 import { AplicadorEfectos } from "./AplicadorEfectos";
+import { AvisoVersionNueva } from "./AvisoVersionNueva";
 import { RegistroServicio } from "./RegistroServicio";
 import "./globals.css";
 
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         {children}
         <RegistroServicio />
+        <AvisoVersionNueva />
         <ResortePresion />
         <AplicadorEfectos />
         <Suspense fallback={null}>

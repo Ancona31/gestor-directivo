@@ -45,26 +45,30 @@ export function Inspector({
   if (abierto && !montado) setMontado(true);
 
   useLayoutEffect(() => {
-    const el = panel.current;
-    if (!el) return;
-    // En el compositor (solo transform y opacidad): entra y sale aunque React esté pintando.
+    if (!panel.current) return;
+    // El resorte vive lo que vive el componente, pero el <aside> se desmonta al terminar de
+    // salir y al volver a abrir es OTRO elemento: cada movimiento toma el panel montado AHORA
+    // (f1-censo-contraido: antes se animaba un nodo ya desconectado). Corre en el compositor
+    // (solo transform y opacidad): entra y sale aunque React esté pintando.
     resorte.current ??= new ResorteCompositor(
       0,
       RESORTES.empuje,
-      () =>
-        panel.current
-          ? [
-              {
-                el: panel.current,
-                estilo: (p: number) => ({
-                  opacity: Math.min(1, Math.max(0, p) * 1.4).toFixed(4),
-                  transform: prefiereMenosMovimiento()
-                    ? "translate3d(0,0,0)"
-                    : `translate3d(${((1 - p) * (ancho * 0.6)).toFixed(2)}px, 0, 0)`,
-                }),
-              },
-            ]
-          : [],
+      () => {
+        const el = panel.current;
+        if (!el) return [];
+        const recorrido = (parseFloat(el.style.width) || ancho) * 0.6;
+        return [
+          {
+            el,
+            estilo: (p: number) => ({
+              opacity: Math.min(1, Math.max(0, p) * 1.4).toFixed(4),
+              transform: prefiereMenosMovimiento()
+                ? "translate3d(0,0,0)"
+                : `translate3d(${((1 - p) * recorrido).toFixed(2)}px, 0, 0)`,
+            }),
+          },
+        ];
+      },
       (p) => {
         if (panel.current)
           panel.current.style.visibility =
@@ -83,6 +87,7 @@ export function Inspector({
     <aside
       ref={panel}
       aria-labelledby={idTitulo}
+      data-inspector={abierto ? "abierto" : "cerrando"}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
