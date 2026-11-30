@@ -105,7 +105,7 @@ begin
   perform pg_temp.guardar('p2', pg_temp.ingresar('Dos', '7700000002'));
   sem := pg_temp.fila('p1') -> 'semaforo';
 
-  -- La fecha de toma la pone quien captura (0145): sin ella no se guarda.
+  -- La fecha de toma la pone quien captura (0154): sin ella no se guarda.
   assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'NT-proBNP', '1450')$q$, pg_temp.k('p1')))
          like '22023:%fecha de toma%', 'sin fecha no se guarda';
   l := app.fn_agregar_laboratorio(pg_temp.k('p1'), '  NT-proBNP ', '1450', 'pg/mL', p_clave_idempotencia => clave,

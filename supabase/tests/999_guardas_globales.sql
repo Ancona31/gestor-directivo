@@ -376,7 +376,7 @@ begin
     ('app.adjuntos_de_estancia(uuid)', '{authenticated}'),
     ('app.adjuntos_de_paciente(uuid)', '{authenticated}'),
     ('app.censo_adjuntos_conteo(uuid)', '{authenticated}'),
-    -- Baterías de laboratorio (0145)
+    -- Baterías de laboratorio (0154)
     ('app.censo_validar_toma(timestamptz, timestamptz)', '{}'),
     ('app.censo_contexto_de_toma(public.estancias, timestamptz, public.contexto_laboratorio, uuid)', '{}'),
     ('app.censo_nueva_bateria(public.estancias, timestamptz, boolean, public.contexto_laboratorio, uuid, uuid)', '{}'),

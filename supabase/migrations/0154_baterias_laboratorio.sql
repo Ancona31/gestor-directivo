@@ -568,7 +568,7 @@ $$;
 
 -- ── 6. Lectura por batería ─────────────────────────────────────────────────────
 -- Baterías del internamiento, la toma más reciente primero. Los renglones guardados antes de
--- 0145 (sin batería) se agrupan por su fecha y hora exactas y van con legado = true.
+-- 0154 (sin batería) se agrupan por su fecha y hora exactas y van con legado = true.
 -- Vigencia: la que ya existe; un valor fijo es "vigente" si es el último no anulado de ese
 -- laboratorio (app.censo_labs_vigentes, el que usa el semáforo); uno agregado, si es el último
 -- de su nombre. SECURITY INVOKER: la RLS decide (otro servicio no ve nada; quirófano no ve fotos).

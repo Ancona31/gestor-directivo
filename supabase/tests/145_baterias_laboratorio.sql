@@ -1,4 +1,4 @@
--- Pruebas de 0145 (docs/decisiones/2026-11-30-prueba-jefe-otro-servicio-labs-programar.md, §2):
+-- Pruebas de 0154 (docs/decisiones/2026-11-30-prueba-jefe-otro-servicio-labs-programar.md, §2):
 -- la fecha de toma la pone quien captura (ninguna función cae a now() ni al ingreso), la batería
 -- se guarda en UNA operación atómica e idempotente, cada renglón cuelga de su batería, la foto de
 -- la hoja queda ligada a la batería, la lectura agrupa por batería con la vigencia de siempre.
