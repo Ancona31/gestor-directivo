@@ -7,7 +7,6 @@
  *  - Pestaña "Estudios y labs": una fila por pendiente (abierto o resuelto). Sin foto: tocar la
  *    fila abre la cámara (un toque). Con foto: tocar la fila la abre en el visor (ver, descargar,
  *    compartir registrado; el jefe la anula); la cámara discreta a la derecha agrega otra.
- *  - Tarjeta de valoraciones (VPO, VPA): "Tomar foto" o "Ver foto", en texto, sin botón gritón.
  * La foto queda ligada a su pendiente (0120, 0135). No hay borrar: "reemplazar" es agregar otra
  * y que el jefe anule la anterior, como el resto de los adjuntos.
  */
@@ -144,55 +143,6 @@ export function SeccionFotosDePendientes({
             tono: "acento",
           });
         }}
-      />
-    </>
-  );
-}
-
-/**
- * En la tarjeta de una valoración (VPO o VPA): "Tomar foto" o "Ver foto", en texto. Solo si la
- * valoración tiene su pendiente (abierto o resuelto) en este internamiento.
- */
-export function FotoDeValoracion({
-  item,
-  estanciaId,
-  paciente,
-}: {
-  item: FotosDePendiente | undefined;
-  estanciaId: string;
-  paciente: string;
-}) {
-  const piso = usePiso();
-  const [abierto, setAbierto] = useState<string | null>(null);
-  if (!item) return null;
-  const fotos = vivas(item);
-  const nombre = ETIQUETA_PENDIENTE[item.tipo];
-  return (
-    <>
-      <button
-        type="button"
-        aria-label={fotos.length ? `Ver foto: ${nombre}` : `Tomar foto: ${nombre}`}
-        onClick={() =>
-          fotos.length
-            ? setAbierto(fotos[0].id)
-            : piso.tomarFoto({
-                pendienteId: item.pendiente_id,
-                estanciaId,
-                tipo: item.tipo,
-                paciente,
-              })
-        }
-        className="mt-1 inline-flex items-center gap-1 self-start text-pie font-medium text-acento"
-      >
-        <Icono nombre="camara" tamano={13} grosor={2.2} />
-        {fotos.length ? "Ver foto" : "Tomar foto"}
-      </button>
-      <VisorAdjuntos
-        adjuntos={fotos}
-        abierto={abierto}
-        alCerrar={() => setAbierto(null)}
-        alCambiar={setAbierto}
-        esJefe={piso.esJefe}
       />
     </>
   );

@@ -57,18 +57,17 @@ export function useHistorialPendientes(estanciaId: string, clave: string) {
 
 const vivas = (r: RenglonHistorial) => r.fotos.filter((a) => !a.anulado_en);
 
-/** "Hecho 30 nov · Dr. Pérez · 1 foto". */
+/**
+ * "Hecho 30 nov · 1 foto": en la lista solo la fecha (a 390 px el nombre de quién lo hizo la
+ * llevaba a tres líneas); el "quién" se ve en el detalle.
+ */
 export function detalleHecho(r: RenglonHistorial): string {
   const e = estadoRenglon(r);
   const cuando = r.cerrado_en ? fechaCorta(r.cerrado_en) : "";
   const etiqueta =
     e === "no_aplica" ? "No aplica" : e === "consulta_externa" ? "En consulta externa" : "Hecho";
   const n = vivas(r).length;
-  return [
-    `${etiqueta} ${cuando}`.trim(),
-    r.cerrado_por?.nombre ?? null,
-    n ? (n === 1 ? "1 foto" : `${n} fotos`) : null,
-  ]
+  return [`${etiqueta} ${cuando}`.trim(), n ? (n === 1 ? "1 foto" : `${n} fotos`) : null]
     .filter(Boolean)
     .join(" · ");
 }
