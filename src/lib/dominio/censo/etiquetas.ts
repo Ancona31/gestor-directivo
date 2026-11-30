@@ -221,7 +221,20 @@ export const ETIQUETA_DECISION: Record<DecisionPendiente, string> = {
   hecho: "Hecho",
   no_aplica: "Ya no aplica",
   consulta_externa: "Se resuelve en consulta externa",
+  anulado: "Anulado",
 };
+
+/**
+ * Motivos de anular un pendiente agregado por error (0141): lista de un toque más "Otro" con su
+ * texto. La base guarda el texto en cierre_nota y la clave en datos.anulado.motivo.
+ */
+export type MotivoAnulacion = "repetido" | "paciente_equivocado" | "no_se_pidio" | "otro";
+export const MOTIVOS_ANULACION: readonly { valor: MotivoAnulacion; etiqueta: string }[] = [
+  { valor: "repetido", etiqueta: "Repetido" },
+  { valor: "paciente_equivocado", etiqueta: "Paciente equivocado" },
+  { valor: "no_se_pidio", etiqueta: "No se pidió" },
+  { valor: "otro", etiqueta: "Otro" },
+];
 
 export const ETIQUETA_TAREA_PREPARACION: Record<TareaPreparacion, string> = {
   ayuno: "Indicar ayuno",

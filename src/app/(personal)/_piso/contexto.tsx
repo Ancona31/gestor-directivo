@@ -16,6 +16,7 @@ import {
 import { Notificacion, type NombreIcono } from "@/componentes/ui";
 import {
   EMBUDO_DE_PENDIENTE,
+  UMBRAL_ANTIGUEDAD_FABRICA,
   type TareaPreparacion,
   type TipoPendiente,
 } from "@/lib/dominio/censo";
@@ -40,6 +41,11 @@ interface AvisoPiso {
   tono: "acento" | "verde" | "naranja" | "rojo";
   accion?: { etiqueta: string; alElegir: () => void };
   accionIcono?: { etiqueta: string; icono: NombreIcono; texto?: string; alElegir: () => void };
+  /**
+   * Siempre en la página, aunque haya un diálogo abierto: para avisos que se dan al cerrar una
+   * hoja que puede desmontarse con los datos nuevos (p. ej. anular un pendiente).
+   */
+  enPagina?: boolean;
 }
 
 /** Del pendiente que se resuelve, lo necesario para ofrecer su foto (VPO, VPA, ECG). */
@@ -75,6 +81,8 @@ interface ValorPiso {
   tomarFoto: (o: ObjetivoFoto) => void;
   /** Sube cada vez que se guarda una foto de pendiente: las listas de adjuntos se vuelven a leer. */
   versionFotos: number;
+  /** Horas a partir de las cuales un pendiente abierto es alerta (banderas.censo, 0142). */
+  umbralAntiguedad: number;
 }
 
 const Contexto = createContext<ValorPiso | null>(null);
@@ -99,10 +107,12 @@ export function ProveedorPiso({
   children,
   esJefe = false,
   cuotaAdjuntos = CUOTA_FABRICA,
+  umbralAntiguedad = UMBRAL_ANTIGUEDAD_FABRICA,
 }: {
   children: ReactNode;
   esJefe?: boolean;
   cuotaAdjuntos?: { archivos: number; mb: number };
+  umbralAntiguedad?: number;
 }) {
   const router = useRouter();
   const [, iniciar] = useTransition();
@@ -137,10 +147,21 @@ export function ProveedorPiso({
   const [versionFotos, setVersionFotos] = useState(0);
   const tomarFoto = useCallback((o: ObjetivoFoto) => foto.current?.tomar(o), []);
   const mostrar = useCallback((a: AvisoPiso | null) => {
-    setDestino(a ? document.querySelector("dialog[open]") : null);
+    // Uno que ya se está cerrando (data-cerrando, useDialogo) no cuenta: el aviso se iría con él.
+    setDestino(
+      a && !a.enPagina ? document.querySelector("dialog[open]:not([data-cerrando])") : null,
+    );
     setAviso(a);
   }, []);
   const avisar = useCallback((a: AvisoPiso) => mostrar(a), [mostrar]);
+  // Si el diálogo donde se pintó el aviso se cierra (p. ej. la hoja desde la que se actuó), el
+  // aviso pasa a la página: no se va con él.
+  useEffect(() => {
+    if (!destino) return;
+    const alCerrarDialogo = () => setDestino(null);
+    destino.addEventListener("close", alCerrarDialogo);
+    return () => destino.removeEventListener("close", alCerrarDialogo);
+  }, [destino]);
 
   const revisar = useCallback(
     <T,>(r: Resultado<T>): r is { ok: true; valor: T } => {
@@ -250,6 +271,7 @@ export function ProveedorPiso({
       cuotaAdjuntos,
       tomarFoto,
       versionFotos,
+      umbralAntiguedad,
     }),
     [
       ocultos,
@@ -263,6 +285,7 @@ export function ProveedorPiso({
       cuotaAdjuntos,
       tomarFoto,
       versionFotos,
+      umbralAntiguedad,
     ],
   );
 

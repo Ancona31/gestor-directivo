@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { activarCama, altaCama, altaCamas, editarCama } from "@/lib/datos/censo/camas";
 import {
+  configurarAlertaPendientes,
   configurarTratanteModo,
   configurarUnidadesDestino,
   ErrorCenso,
@@ -98,4 +99,11 @@ export async function restituirAccion(estanciaId: string): Promise<Resultado> {
     await restituirEstancia(c, estanciaId);
     return undefined;
   });
+}
+
+/** Horas sin resolver a partir de las cuales un pendiente es alerta (0142; 12 h a 30 días). */
+export async function alertaPendientesAccion(horas: number): Promise<Resultado<number>> {
+  if (!Number.isInteger(horas) || horas < 12 || horas > 720)
+    return { ok: false, error: "El umbral va de 12 horas a 30 días." };
+  return comoJefe((c) => configurarAlertaPendientes(c, horas));
 }

@@ -360,6 +360,13 @@ begin
     ('app.fotos_de_pendientes(uuid)', '{authenticated}'),
     ('app.historial_pendientes(uuid)', '{authenticated}'),
     ('app.pendiente_historial_json(public.pendientes)', '{authenticated}'),
+    -- Antigüedad sin falseo y alerta de pendientes antiguos (0141–0142)
+    ('app.pendiente_nace_solo(public.pendientes)', '{authenticated}'),
+    ('app.puede_anular_pendiente(public.pendientes)', '{authenticated}'),
+    ('app.pendiente_anulable_hasta(public.pendientes)', '{authenticated}'),
+    ('app.fn_anular_pendiente(uuid, text, text)', '{authenticated}'),
+    ('app.fn_configurar_alerta_pendientes(integer)', '{authenticated}'),
+    ('app.pendientes_antiguos()', '{authenticated}'),
     ('app.pendientes_con_foto(public.tipo_archivo)', '{authenticated,service_role}'),
     ('app.fn_editar_adjunto(uuid, public.modalidad_estudio, text, text, date, integer)', '{authenticated}'),
     ('app.fn_registrar_compartido(uuid)', '{authenticated}'),

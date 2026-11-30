@@ -26,7 +26,6 @@ import {
   ETIQUETA_TAREA_PREPARACION,
   ETIQUETA_VIA,
   esPendienteDeDiagnostico,
-  haceCuanto,
   textoPendiente,
   type GrupoPendiente,
   type HoyEnElPisoCrudo,
@@ -49,6 +48,7 @@ import {
   hora,
   ICONO_GRUPO,
   plural,
+  TextoAntiguedad,
 } from "../_piso/piezas";
 
 type Grupo = GrupoPendiente | "sin_actualizar_hoy";
@@ -62,7 +62,7 @@ interface FilaPaciente {
   detalle: string;
   /** Pendiente que se resuelve con ✓. */
   pendiente?: { id: string; texto: string; tipo: TipoPendiente };
-  /** Desde cuándo está pendiente (creado_en). */
+  /** Desde cuándo está pendiente (nacimiento, nacio_en). */
   desde?: string | null;
   /** Enlace de acción a la derecha (Egresar, Actualizar). */
   enlace?: { etiqueta: string; href: string };
@@ -115,6 +115,7 @@ export function HoyEnElPiso(props: {
         archivos: props.censo.config.adjuntos_max_por_estancia,
         mb: props.censo.config.adjuntos_mb_por_estancia,
       }}
+      umbralAntiguedad={props.censo.config.alerta_pendiente_horas}
     >
       <Contenido {...props} />
     </ProveedorPiso>
@@ -403,7 +404,8 @@ function Contenido({
                   : undefined,
             nuevo: Boolean(x.nuevo),
             delJefe: Boolean(x.del_jefe),
-            desde: grupo === "sin_actualizar_hoy" ? null : (x.creado_en ?? null),
+            // Nacimiento (0141): deshacer o volver a pedirlo enseguida no lo reinicia.
+            desde: grupo === "sin_actualizar_hoy" ? null : (x.nacio_en ?? x.creado_en ?? null),
           };
         }),
       };
@@ -972,12 +974,8 @@ function ListaModal({
                   {f.delJefe ? <span className="text-texto-secundario">Del jefe</span> : null}
                   {(f.nuevo || f.delJefe) && f.desde ? <span aria-hidden="true">·</span> : null}
                   {f.desde ? (
-                    <span
-                      className="text-texto-secundario"
-                      data-antiguedad=""
-                      suppressHydrationWarning
-                    >
-                      {haceCuanto(f.desde)}
+                    <span className="text-texto-secundario">
+                      <TextoAntiguedad nacio={f.desde} umbral={piso.umbralAntiguedad} />
                     </span>
                   ) : null}
                 </span>

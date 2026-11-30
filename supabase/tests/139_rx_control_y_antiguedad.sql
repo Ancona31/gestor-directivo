@@ -87,7 +87,8 @@ language sql as $$
 $$;
 create or replace function pg_temp.rx_control(estancia uuid) returns text
 language sql as $$
-  select coalesce(string_agg(p.estado::text || ':' || p.origen::text || ':' || (p.datos ->> 'cirugia_id'), ',' order by p.creado_en), '')
+  -- Desempate estable: en una misma transacción todos tienen el mismo creado_en (now()).
+  select coalesce(string_agg(p.estado::text || ':' || p.origen::text || ':' || (p.datos ->> 'cirugia_id'), ',' order by p.creado_en, p.estado = 'abierto'), '')
     from public.pendientes p where p.estancia_id = estancia and p.tipo = 'rx_control'
 $$;
 

@@ -394,6 +394,7 @@ export function Censo(props: {
         archivos: props.censo.config.adjuntos_max_por_estancia,
         mb: props.censo.config.adjuntos_mb_por_estancia,
       }}
+      umbralAntiguedad={props.censo.config.alerta_pendiente_horas}
     >
       <Contenido {...props} />
     </ProveedorPiso>

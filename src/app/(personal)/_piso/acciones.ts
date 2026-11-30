@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import {
+  anularPendiente,
   corregirDiagnostico,
   crearPendiente,
   crearPendienteLibre,
@@ -22,6 +23,7 @@ import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import {
   complementoValido,
   type LadoDiagnostico,
+  type MotivoAnulacion,
   type TareaPreparacion,
   type TipoPendiente,
 } from "@/lib/dominio/censo";
@@ -71,6 +73,23 @@ export async function resolverPendienteAccion(
 export async function deshacerPendienteAccion(pendienteId: string): Promise<Resultado> {
   return conCaptura(async (c) => {
     await deshacerPendiente(c, pendienteId);
+    return undefined;
+  });
+}
+
+/**
+ * Anular un pendiente agregado por error (0141): motivo de un toque u "otro" con texto. Quien lo
+ * agregó, en sus primeros 10 minutos; después, solo el jefe. Lo decide la base.
+ */
+export async function anularPendienteAccion(
+  pendienteId: string,
+  motivo: MotivoAnulacion,
+  detalle?: string,
+): Promise<Resultado> {
+  const texto = detalle?.trim().replace(/\s+/g, " ");
+  if (motivo === "otro" && !texto) return { ok: false, error: "Escribe el motivo." };
+  return conCaptura(async (c) => {
+    await anularPendiente(c, pendienteId, motivo, motivo === "otro" ? texto : undefined);
     return undefined;
   });
 }
