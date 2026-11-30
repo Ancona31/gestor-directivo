@@ -15,10 +15,10 @@ import {
   elastico,
   prefiereMenosMovimiento,
   proyectar,
-  Resorte,
   RESORTES,
   velocidadDeMuestras,
 } from "./resorte";
+import { ResorteCompositor } from "./resorte-compositor";
 
 const enfocables =
   'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -71,46 +71,63 @@ export function TarjetaModal({
   const dialogo = useRef<HTMLDialogElement>(null);
   const tarjeta = useRef<HTMLDivElement>(null);
   const velo = useRef<HTMLDivElement>(null);
-  const resorte = useRef<Resorte | null>(null);
+  const resorte = useRef<ResorteCompositor | null>(null);
   const abiertoRef = useRef(abierto);
   const [montado, setMontado] = useState(abierto);
   if (abierto && !montado) setMontado(true);
 
-  // Un solo resorte por tarjeta; pinta tarjeta y velo.
-  const obtener = () => {
-    if (!resorte.current)
-      resorte.current = new Resorte(0, RESORTES.modal, (p, r) => {
+  // Un solo resorte por tarjeta, en el COMPOSITOR (solo transform y opacidad): mueve tarjeta y
+  // velo aunque el hilo principal esté ocupado; el arrastre lo sigue con fijar().
+  const obtener = () =>
+    (resorte.current ??= new ResorteCompositor(
+      0,
+      RESORTES.modal,
+      () => {
         const t = tarjeta.current;
         const v = velo.current;
-        if (!t || !v) return;
-        const pc = Math.min(1, Math.max(0, p));
-        const oculto = p <= 0.001 && r.destino === 0;
-        t.style.visibility = oculto ? "hidden" : "visible";
-        if (prefiereMenosMovimiento()) {
-          t.style.transform = "";
-          t.style.opacity = String(pc);
-        } else {
-          const s = 0.86 + 0.14 * Math.min(1.15, Math.max(0, p));
-          t.style.transform = `translate3d(0, ${((1 - p) * RECORRIDO).toFixed(2)}px, 0) scale(${s.toFixed(4)})`;
-          t.style.opacity = String(Math.min(1, Math.max(0, p * 2.4)));
-        }
-        v.style.opacity = String(pc);
-      });
-    return resorte.current;
-  };
+        if (!t || !v) return [];
+        return [
+          {
+            el: t,
+            estilo: (p: number) => {
+              const pc = Math.min(1, Math.max(0, p));
+              if (prefiereMenosMovimiento())
+                return { transform: "translate3d(0,0,0)", opacity: pc.toFixed(4) };
+              const s = 0.86 + 0.14 * Math.min(1.15, Math.max(0, p));
+              return {
+                transform: `translate3d(0, ${((1 - p) * RECORRIDO).toFixed(2)}px, 0) scale(${s.toFixed(4)})`,
+                opacity: Math.min(1, Math.max(0, p * 2.4)).toFixed(4),
+              };
+            },
+          },
+          {
+            el: v,
+            estilo: (p: number) => ({ opacity: Math.min(1, Math.max(0, p)).toFixed(4) }),
+          },
+        ];
+      },
+      (p) => {
+        const t = tarjeta.current;
+        if (t)
+          t.style.visibility = p <= 0.001 && resorte.current?.destino === 0 ? "hidden" : "visible";
+      },
+    ));
 
   useLayoutEffect(() => {
     const d = dialogo.current;
     if (!d || !montado) return;
     const r = obtener();
     if (abierto && !d.open) {
+      d.inert = false;
       d.showModal();
       r.fijar(0);
       r.ir(1, RESORTES.modal);
     } else if (!abierto && d.open) {
+      // Lo que sale ya no recibe foco ni toques desde el primer cuadro de la salida.
+      d.inert = true;
+      // Con la velocidad presente (o la del dedo al soltar: impulsar).
       r.ir(0, {
         ...RESORTES.modalCierre,
-        velocidad: r.v,
         alReposo: () => {
           if (d.open) d.close();
           setMontado(false);
@@ -198,7 +215,7 @@ export function TarjetaModal({
     const vy = velocidadDeMuestras(g.muestras, performance.now());
     const proyectado = r.x - proyectar(vy, 0.995) / RECORRIDO;
     if (cerrarConGesto && (proyectado < 0.55 || vy > 900)) {
-      r.v = -vy / RECORRIDO;
+      r.impulsar(-vy / RECORRIDO);
       pedirCierre();
     } else r.ir(1, { ...RESORTES.modal, velocidad: -vy / RECORRIDO });
   }

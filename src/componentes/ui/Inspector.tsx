@@ -3,7 +3,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { clases } from "./clases";
 import { Icono } from "./Icono";
-import { prefiereMenosMovimiento, Resorte, RESORTES } from "./resorte";
+import { prefiereMenosMovimiento, RESORTES } from "./resorte";
+import { ResorteCompositor } from "./resorte-compositor";
 
 export interface PropsInspector {
   /** Si hay algo que inspeccionar. Al pasar a false el panel sale por donde entró. */
@@ -38,7 +39,7 @@ export function Inspector({
   arriba = 8,
 }: PropsInspector) {
   const panel = useRef<HTMLElement>(null);
-  const resorte = useRef<Resorte | null>(null);
+  const resorte = useRef<ResorteCompositor | null>(null);
   const [montado, setMontado] = useState(abierto);
   const idTitulo = useId();
   if (abierto && !montado) setMontado(true);
@@ -46,19 +47,34 @@ export function Inspector({
   useLayoutEffect(() => {
     if (!panel.current) return;
     // El resorte vive lo que vive el componente, pero el <aside> se desmonta al terminar de
-    // salir y al volver a abrir es OTRO elemento: cada cuadro pinta el panel montado AHORA.
-    // (Antes se guardaba el primero: desde la segunda apertura se animaba un nodo ya
-    // desconectado y el nuevo se quedaba invisible, con la tabla angosta reservándole sitio.)
-    resorte.current ??= new Resorte(0, RESORTES.empuje, (p, r) => {
-      const el = panel.current;
-      if (!el) return;
-      const pc = Math.min(1, Math.max(0, p));
-      el.style.visibility = p < 0.002 && r.destino === 0 ? "hidden" : "visible";
-      el.style.opacity = String(Math.min(1, pc * 1.4));
-      el.style.transform = prefiereMenosMovimiento()
-        ? ""
-        : `translate3d(${((1 - p) * ((parseFloat(el.style.width) || ancho) * 0.6)).toFixed(2)}px, 0, 0)`;
-    });
+    // salir y al volver a abrir es OTRO elemento: cada movimiento toma el panel montado AHORA
+    // (f1-censo-contraido: antes se animaba un nodo ya desconectado). Corre en el compositor
+    // (solo transform y opacidad): entra y sale aunque React esté pintando.
+    resorte.current ??= new ResorteCompositor(
+      0,
+      RESORTES.empuje,
+      () => {
+        const el = panel.current;
+        if (!el) return [];
+        const recorrido = (parseFloat(el.style.width) || ancho) * 0.6;
+        return [
+          {
+            el,
+            estilo: (p: number) => ({
+              opacity: Math.min(1, Math.max(0, p) * 1.4).toFixed(4),
+              transform: prefiereMenosMovimiento()
+                ? "translate3d(0,0,0)"
+                : `translate3d(${((1 - p) * recorrido).toFixed(2)}px, 0, 0)`,
+            }),
+          },
+        ];
+      },
+      (p) => {
+        if (panel.current)
+          panel.current.style.visibility =
+            p < 0.002 && resorte.current?.destino === 0 ? "hidden" : "visible";
+      },
+    );
     const r = resorte.current;
     if (abierto) r.ir(1, RESORTES.empuje);
     else r.ir(0, { ...RESORTES.empuje, alReposo: () => setMontado(false) });

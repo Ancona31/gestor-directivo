@@ -5,15 +5,25 @@
  * resorte.ts escribe `style.transform` en cada requestAnimationFrame. Si el hilo principal está
  * ocupado (React pinta la pantalla nueva, llega la respuesta del servidor, hidrata), ese cuadro
  * no se dibuja y el movimiento se entrecorta. Aquí la misma física (solución exacta de
- * estadoResorte) se muestrea a 60 Hz y se entrega como fotogramas clave de `element.animate`
- * con solo transform y opacidad: Chromium y WebKit la corren en el compositor aunque el hilo
- * principal esté trabado.
+ * estadoResorte) se muestrea a 120 Hz y se entrega como fotogramas clave de `element.animate`
+ * con solo transform y opacidad: Chromium, WebKit y Firefox la corren en el compositor aunque el
+ * hilo principal esté trabado, y el compositor la presenta al ritmo de la pantalla (60, 90, 120
+ * Hz): con fotogramas cada 8.3 ms la curva es la del resorte también a 120 Hz, sin tramos
+ * rectos entre muestras de 60 Hz (movimiento 2026-11-30).
+ *
+ * El ESTADO lo fija el estilo en línea, no la animación (censo contraído en WebKit, 30-nov): al
+ * arrancar, el destino ya queda escrito en línea y la animación solo "decora" el camino encima
+ * (fill: backwards). Si la animación se cancela, no arranca, o su `finish` no llega (WebKit con
+ * el hilo ocupado, nodo que se desmonta), lo que queda a la vista es el destino, nunca un
+ * `opacity:0` o un desplazamiento a medias. El reposo (alReposo: desmontar, cerrar) tampoco
+ * depende solo de `finish`: hay un respaldo al cumplirse la duración.
  *
  * Interrumpible como pide la skill apple-design: `x` y `v` se calculan en cualquier instante con
  * la física (el tiempo real de la animación), y `ir()` vuelve a arrancar desde ese valor y esa
  * velocidad: sin saltos ni frenazos. `fijar()` sigue al dedo (sin animar).
  */
 import {
+  HZ_COMPOSITOR,
   estadoResorte,
   muestrasResorte,
   prefiereMenosMovimiento,
@@ -60,6 +70,14 @@ export class ResorteCompositor {
     this.parametros = parametros;
   }
 
+  private respaldo: ReturnType<typeof setTimeout> | null = null;
+
+  /** ¿La animación en curso sigue viva? (alguien pudo cancelarla desde fuera). */
+  private viva(): boolean {
+    const a = this.animaciones[0];
+    return Boolean(a) && a.playState !== "idle" && a.playState !== "finished";
+  }
+
   /** Segundos transcurridos de la animación en curso (0 si no hay). */
   private t(): number {
     const a = this.animaciones[0];
@@ -70,13 +88,13 @@ export class ResorteCompositor {
 
   /** Valor presente (lo que está en pantalla). */
   get x(): number {
-    if (!this.animaciones.length) return this.destino;
+    if (!this.viva()) return this.destino;
     return estadoResorte(this.desde, this.destino, this.v0, this.parametros, this.t()).valor;
   }
 
   /** Velocidad presente (unidades/s). */
   get v(): number {
-    if (!this.animaciones.length) return 0;
+    if (!this.viva()) return 0;
     return estadoResorte(this.desde, this.destino, this.v0, this.parametros, this.t()).velocidad;
   }
 
@@ -85,6 +103,8 @@ export class ResorteCompositor {
   }
 
   private cancelar() {
+    if (this.respaldo) clearTimeout(this.respaldo);
+    this.respaldo = null;
     for (const a of this.animaciones) {
       a.onfinish = null;
       a.cancel();
@@ -126,8 +146,6 @@ export class ResorteCompositor {
     if (prefiereMenosMovimiento()) {
       parametros = { amortiguacion: 1, respuesta: Math.min(parametros.respuesta, 0.25) };
     }
-    // Lo anterior queda fijo en su valor presente antes de soltar la animación (sin parpadeo).
-    for (const ob of this.objetivos()) aplicar(ob.el, ob.estilo(desde));
     this.cancelar();
     this.desde = desde;
     this.destino = destino;
@@ -135,7 +153,14 @@ export class ResorteCompositor {
     this.parametros = parametros;
     this.alReposo = o.alReposo ?? null;
 
-    const valores = muestrasResorte(desde, destino, velocidad, parametros, this.umbral);
+    const valores = muestrasResorte(
+      desde,
+      destino,
+      velocidad,
+      parametros,
+      this.umbral,
+      HZ_COMPOSITOR,
+    );
     const objetivos = this.objetivos();
     const puede = objetivos.every((ob) => typeof ob.el.animate === "function");
     if (valores.length <= 2 || !puede) {
@@ -144,27 +169,49 @@ export class ResorteCompositor {
       r?.();
       return;
     }
-    const duracion = ((valores.length - 1) * 1000) / 60;
+    const duracion = ((valores.length - 1) * 1000) / HZ_COMPOSITOR;
     this.alEstado?.(desde, true);
+    // El destino, ya en línea: es el estado. La animación (que arranca en `desde`, en el mismo
+    // cuadro) solo lo decora y al terminar no deja nada propio.
+    for (const ob of objetivos) aplicar(ob.el, ob.estilo(destino));
     this.animaciones = objetivos.map((ob) => {
       const cuadros = valores.map((x, i) => ({
         ...ob.estilo(x),
         offset: i / (valores.length - 1),
       })) as Keyframe[];
-      return ob.el.animate(cuadros, { duration: duracion, easing: "linear", fill: "forwards" });
+      return ob.el.animate(cuadros, { duration: duracion, easing: "linear", fill: "backwards" });
     });
     const primera = this.animaciones[0];
-    primera.onfinish = () => {
+    const llegar = () => {
       if (this.animaciones[0] !== primera) return;
-      // El estilo final queda en línea y se suelta la animación (no se acumulan efectos).
+      if (this.respaldo) clearTimeout(this.respaldo);
+      this.respaldo = null;
+      // Por si algo pisó el estilo en línea a media animación (el dedo, React): el destino.
       for (const ob of this.objetivos()) aplicar(ob.el, ob.estilo(destino));
-      for (const a of this.animaciones) a.cancel();
+      for (const a of this.animaciones) {
+        a.onfinish = null;
+        a.cancel();
+      }
       this.animaciones = [];
       this.desde = destino;
       this.v0 = 0;
       this.alEstado?.(destino, false);
       this.terminar();
     };
+    primera.onfinish = llegar;
+    // Respaldo del reposo: si `finish` no llega (o alguien canceló la animación desde fuera),
+    // el estado de llegada se cumple igual poco después de la duración.
+    const vigilar = () => {
+      if (this.animaciones[0] !== primera) return;
+      const t = Number(primera.currentTime ?? 0);
+      // Pausada a propósito (capturas) o aún en camino (arrancó tarde): se espera lo que falta.
+      if (primera.playState === "paused" || (primera.playState === "running" && t < duracion)) {
+        this.respaldo = setTimeout(vigilar, Math.max(50, duracion - t) + 250);
+        return;
+      }
+      llegar();
+    };
+    this.respaldo = setTimeout(vigilar, duracion + 250);
   }
 
   private terminar() {

@@ -116,7 +116,14 @@ export function velocidadDeMuestras(
   return b.t > a.t ? ((b.valor - a.valor) / (b.t - a.t)) * 1000 : 0;
 }
 
+/**
+ * Movimiento reducido: lo pide el sistema (prefers-reduced-motion) o el nivel de efectos Mínimo
+ * del dispositivo (data-efectos="minimo", src/lib/apariencia/efectos.ts). En ambos casos nada se
+ * desliza ni rebota: solo desvanecimientos cortos.
+ */
 export function prefiereMenosMovimiento(): boolean {
+  if (typeof document !== "undefined" && document.documentElement?.dataset?.efectos === "minimo")
+    return true;
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
   try {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -356,6 +363,9 @@ export class Resorte {
     this.alCuadro(this.x, this);
   }
 }
+
+/** Muestreo de los fotogramas clave del compositor: uno por cuadro de una pantalla de 120 Hz. */
+export const HZ_COMPOSITOR = 120;
 
 /**
  * Valores del resorte cuadro a cuadro (a `hz`) desde `desde` hasta asentarse en `hasta`: los
