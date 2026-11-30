@@ -113,6 +113,37 @@ test("passkey: se registra al dar de alta el teléfono y desbloquea; bloqueado n
   expect(despues.data?.length).toBeGreaterThan(0);
 });
 
+test("enlace reabierto en el mismo teléfono: la pantalla vieja de Desbloquear no dice «no tiene huella», lleva a lo de la sesión nueva", async ({
+  page,
+  context,
+}) => {
+  // Prueba de Ángel en staging: «Este dispositivo no tiene huella registrada» en un teléfono
+  // donde sí la había registrado. La passkey es de la sesión que creó el enlace; al reabrirlo
+  // (otra pestaña, el mensaje otra vez) empieza una sesión nueva sin passkey.
+  const { servicioId, residente } = await sembrarServicio();
+  const token = await crearEnlacePersona(servicioId, residente, { pin: null });
+  await autenticadorVirtual(context, page);
+  await page.goto(`${LOCAL}/e/${token}`);
+  await page.getByRole("button", { name: "Usar huella o cara" }).click();
+  await page.getByRole("button", { name: "Ahora no" }).click();
+  await expect(page).toHaveURL(/\/(hoy|inicio)$/);
+  const [vieja] = await sesionesDe(servicioId);
+  envejecerSesion(vieja.id, 16);
+  await page.goto(`${LOCAL}/hoy`);
+  await expect(page).toHaveURL(/\/desbloquear/);
+  await expect(page.getByRole("button", { name: "Desbloquear" })).toBeVisible();
+
+  // Otra pestaña del mismo teléfono abre el enlace otra vez: sesión nueva, sin huella.
+  const otra = await context.newPage();
+  await otra.goto(`${LOCAL}/e/${token}`);
+  await expect(otra).toHaveURL(/\/proteger$/);
+
+  // La pestaña vieja: tocar Desbloquear ya no se queda en «no tiene huella registrada».
+  await page.getByRole("button", { name: "Desbloquear" }).click();
+  await expect(page).toHaveURL(/\/proteger$/, { timeout: 15_000 });
+  await expect(page.getByText("no tiene huella registrada")).toHaveCount(0);
+});
+
 test("sin passkey: PIN de respaldo para desbloquear el teléfono", async ({ page }) => {
   const { servicioId, residente } = await sembrarServicio();
   const token = await crearEnlacePersona(servicioId, residente, { pin: null });
