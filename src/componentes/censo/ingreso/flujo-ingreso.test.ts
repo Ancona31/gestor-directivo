@@ -205,9 +205,37 @@ describe("previsión y plan", () => {
       planDeIngreso(base("otro_servicio", { motivoOtro: "Sepsis", servicio: "Medicina Interna" }))
         .despues,
     ).toContainEqual({ tipo: "a_cargo", motivo: "Sepsis", servicio: "Medicina Interna" });
-    expect(planDeIngreso(base("otro_servicio")).ingreso.viaDetalle).toBe(
-      "Otro servicio · cama sin anotar",
-    );
+    // El detalle es solo el servicio; la cama va como cama real (cama de otro servicio, 0151).
+    expect(planDeIngreso(base("otro_servicio")).ingreso.viaDetalle).toBe("Otro servicio");
+    const conCama = planDeIngreso(
+      base("otro_servicio", { servicio: "Medicina Interna", camaOtro: "mi-214" }),
+    ).ingreso;
+    expect(conCama).toMatchObject({ viaDetalle: "Medicina Interna", cama: "MI-214" });
+    expect(planDeIngreso(base("otro_servicio", { camaOtro: "nose" })).ingreso.cama).toBeUndefined();
+  });
+  it("de otro servicio: «¿Va a requerir cirugía?» (sí, no, no se sabe)", () => {
+    // La pregunta va con lo del otro servicio; el motivo solo si no se va a operar.
+    const pasos = pasosIngreso(base("otro_servicio", { preq: "si" }));
+    expect(pasos.indexOf("preq")).toBe(pasos.indexOf("camaOtro") + 1);
+    expect(pasos).not.toContain("motivoOtro");
+    expect(pasos).toContain("labs");
+    expect(pasosIngreso(base("otro_servicio", { preq: "nose" }))).toContain("motivoOtro");
+    expect(pasosIngreso(base("otro_servicio", { preq: "nose" }))).not.toContain("labs");
+    // Sí: protocolo como cualquier quirúrgico, sin "a cargo" ni pregunta pendiente.
+    const si = planDeIngreso(base("otro_servicio", { preq: "si", motivoOtro: "Sepsis" }));
+    expect(si.ingreso.requiereProtocolo).toBe(true);
+    expect(si.despues.some((a) => a.tipo === "a_cargo")).toBe(false);
+    // No: sin protocolo, a cargo (actualización diaria), sin pregunta pendiente.
+    const no = planDeIngreso(base("otro_servicio", { preq: "no", motivoOtro: "Sepsis" }));
+    expect(no.ingreso.requiereProtocolo).toBe(false);
+    expect(no.despues.some((a) => a.tipo === "a_cargo")).toBe(true);
+    expect(no.despues).not.toContainEqual({ tipo: "pendiente", pendiente: "preguntar_cirugia" });
+    // No se sabe (o sin contestar): sin protocolo y la pregunta pendiente.
+    for (const preq of ["nose", null] as const) {
+      const ns = planDeIngreso(base("otro_servicio", { preq, motivoOtro: "Sepsis" }));
+      expect(ns.ingreso.requiereProtocolo).toBe(false);
+      expect(ns.despues).toContainEqual({ tipo: "pendiente", pendiente: "preguntar_cirugia" });
+    }
   });
 });
 

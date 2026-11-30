@@ -40,7 +40,10 @@ import {
   egresarAccion,
   guardarSalidaAccion,
   marcarGraveSalidaAccion,
+  deshacerCambioServicioAccion,
   otroServicioAccion,
+  regresaAccion,
+  responderCirugiaAccion,
   tercerNivelAccion,
   volverAEstadoAccion,
   type RespuestaSalida,
@@ -50,7 +53,11 @@ import { FotoFormato } from "./FotoFormato";
 import { Hecho, type PropsHecho } from "./Hecho";
 import {
   OTRA,
+  camaDeRegreso,
   camaElegida,
+  liberaCama,
+  pasosRegresa,
+  pasosRequiereCirugia,
   destinoElegido,
   egresaDeVerdad,
   egresoPrecargado,
@@ -70,6 +77,7 @@ import {
   textoGuardarSalida,
   valor,
   type ContextoEgreso,
+  type ContextoOtroServicio,
   type ContextoSalida,
   type Respuestas,
 } from "./flujo-salidas";
@@ -79,6 +87,8 @@ export interface PacienteSalida {
   estanciaId: string;
   nombre: string;
   cama: string | null;
+  /** La cama es de otro servicio (0151). */
+  camaAjena: boolean;
   diagnostico: string;
   estado: EstadoEstancia;
   estadoMotivo: string | null;
@@ -132,7 +142,14 @@ function Resuelto({ p }: { p: PacienteSalida }) {
   return (
     <>
       <b className="font-semibold text-texto">{p.nombre}</b> ·{" "}
-      {p.cama ? `cama ${p.cama}` : "en espera de cama"} · {p.diagnostico}
+      {p.camaAjena
+        ? p.cama
+          ? `cama ${p.cama} (otro servicio)`
+          : "sin cama (otro servicio)"
+        : p.cama
+          ? `cama ${p.cama}`
+          : "en espera de cama"}{" "}
+      · {p.diagnostico}
     </>
   );
 }
@@ -172,7 +189,7 @@ export function MarcoSalida({ estanciaId, children }: { estanciaId: string; chil
 }
 
 /** El embudo y, al guardar, la pantalla "Hecho" del MarcoSalida. */
-function ConHecho({
+export function ConHecho({
   estanciaId,
   render,
 }: {
@@ -411,6 +428,7 @@ export function EmbudoActualizar({
   aCargoDeOtro: string | null;
 }) {
   const borrador = useBorradorSalida(p, "actualizar", "Actualizar hoy");
+  const router = useRouter();
   const [nota, setNota] = useState("");
   const clave = useRef(nuevaClave());
   const pasos = useCallback(
@@ -440,6 +458,12 @@ export function EmbudoActualizar({
           }
           alGuardar={async (a, o) => {
             const v = (o?.valor ?? a.u) as ValorActualizacion;
+            if (v === "regresa_ortopedia") {
+              // Regresar pide la cama: su propio embudo (la nota escrita aquí no se pierde
+              // porque no se ha guardado nada; se vuelve a escribir si hace falta).
+              router.replace(`/censo/${p.estanciaId}/regresa`);
+              return { ok: true };
+            }
             const r = await actualizarHoyAccion(p.estanciaId, v, nota, clave.current);
             if (r.ok)
               listo({
@@ -523,9 +547,10 @@ export function EmbudoGrave({
 // ── Cambio de cama ─────────────────────────────────────────────────────────────
 export function EmbudoCama({ p, libres }: { p: PacienteSalida; libres: string[] }) {
   const borrador = useBorradorSalida(p, "cama", "Cambio de cama");
+  const ahora = p.camaAjena ? (p.cama ?? "sin cama") : (p.cama ?? "en espera");
   const pasos = useCallback(
-    (a: Respuestas) => pasosCama(a, libres, p.cama ?? "en espera"),
-    [libres, p.cama],
+    (a: Respuestas) => pasosCama(a, p.camaAjena ? [] : libres, ahora, p.camaAjena),
+    [libres, ahora, p.camaAjena],
   );
   return (
     <ConHecho
@@ -544,7 +569,11 @@ export function EmbudoCama({ p, libres }: { p: PacienteSalida; libres: string[] 
             const r = await cambiarCamaAccion(p.estanciaId, cama);
             if (r.ok)
               listo({
-                titulo: r.valor.cama ? `Cama ${r.valor.cama}` : "En espera de cama",
+                titulo: r.valor.cama
+                  ? `Cama ${r.valor.cama}`
+                  : p.camaAjena
+                    ? "Sin cama · pendiente de anotarla"
+                    : "En espera de cama",
                 detalle: `${p.nombre} · antes ${p.cama ?? "en espera"}`,
                 icono: "cama",
                 color: "azul",
@@ -643,36 +672,173 @@ export function EmbudoTercerNivel({
   );
 }
 
-// ── A cargo de otro servicio ───────────────────────────────────────────────────
-export function EmbudoOtroServicio({ p }: { p: PacienteSalida }) {
-  const borrador = useBorradorSalida(p, "otro-servicio", "A cargo de otro servicio");
-  const pasos = useCallback((a: Respuestas) => pasosOtroServicio(a), []);
+// ── Pasa a otro servicio / manejo conjunto ─────────────────────────────────────
+export function EmbudoOtroServicio({
+  p,
+  servicios,
+}: {
+  p: PacienteSalida;
+  /** Catálogo de interconsultas del servicio (vacío: los de fábrica). */
+  servicios: readonly string[];
+}) {
+  const borrador = useBorradorSalida(p, "otro-servicio", "Pasa a otro servicio");
+  const ctx = useMemo<ContextoOtroServicio>(
+    () => ({ servicios, camaActual: p.cama, camaAjena: p.camaAjena }),
+    [servicios, p.cama, p.camaAjena],
+  );
+  const pasos = useCallback((a: Respuestas) => pasosOtroServicio(a, "", undefined, ctx), [ctx]);
   return (
     <ConHecho
       estanciaId={p.estanciaId}
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
-          titulo={() => "A cargo de otro servicio"}
+          titulo={() => "Pasa a otro servicio"}
           resuelto={<Resuelto p={p} />}
           iconoResuelto="edificio"
           pasos={pasos}
-          textoConfirmar={(a) => `Pasar a cargo de ${valor(a, "os") ?? "otro servicio"}`}
-          abajoDelResumen={() => (
-            <EstadoResumen
-              color="amarillo"
-              titulo="Queda en evolución"
-              detalle="Cada día pedirá «Actualizar hoy» en un toque."
-            />
-          )}
+          textoConfirmar={(a) => `Pasar a ${valor(a, "os") ?? "otro servicio"}`}
+          abajoDelResumen={(a) => {
+            const libre = liberaCama(a, ctx);
+            return (
+              <>
+                <EstadoResumen
+                  color="amarillo"
+                  titulo={`Queda a cargo de ${valor(a, "os") ?? "otro servicio"} · en evolución`}
+                  detalle="Cada día pedirá «Actualizar hoy»: qué pasó y qué dijo el otro servicio."
+                />
+                {libre ? (
+                  <EstadoResumen
+                    color="verde"
+                    titulo={`La cama ${libre} de Ortopedia queda libre`}
+                    detalle="Deja de contar en la ocupación; puede ingresar otro paciente."
+                  />
+                ) : null}
+              </>
+            );
+          }}
           alGuardar={async (a) => {
-            const r = await otroServicioAccion(p.estanciaId, planOtroServicio(a));
+            const plan = planOtroServicio(a);
+            const r = await otroServicioAccion(p.estanciaId, plan);
             if (r.ok)
               listo({
-                titulo: `A cargo de ${valor(a, "os")}`,
-                detalle: `${p.nombre} · ${(valor(a, "om") ?? "").toLowerCase()}`,
+                titulo: `Pasa a ${valor(a, "os")}`,
+                detalle: [
+                  p.nombre,
+                  (valor(a, "om") ?? "").toLowerCase(),
+                  plan.conserva
+                    ? p.cama
+                      ? `sigue en ${p.cama}`
+                      : null
+                    : plan.cama
+                      ? `cama ${plan.cama}`
+                      : "sin cama anotada",
+                  r.valor.camaLiberada ? `la ${r.valor.camaLiberada} queda libre` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
                 icono: "edificio",
                 color: "morado",
+                deshacer: {
+                  hacer: async () =>
+                    errorDe(await deshacerCambioServicioAccion(p.estanciaId, r.valor.cambioId)),
+                },
+                textoDeshecho: p.cama ? `Sigue en la cama ${p.cama}` : "Sigue como estaba",
+              });
+            return aGuardado(r);
+          }}
+          alSalir={salir}
+        />
+      )}
+    />
+  );
+}
+
+// ── Regresa a Ortopedia (con cama) ─────────────────────────────────────────────
+export function EmbudoRegresa({
+  p,
+  libres,
+  servicio,
+}: {
+  p: PacienteSalida;
+  libres: string[];
+  /** Servicio que lo tenía (para la ayuda). */
+  servicio: string | null;
+}) {
+  const borrador = useBorradorSalida(p, "regresa", "Regresa a Ortopedia");
+  const clave = useRef(nuevaClave());
+  const pasos = useCallback(
+    (a: Respuestas) => pasosRegresa(a, libres, { cama: p.cama, camaAjena: p.camaAjena, servicio }),
+    [libres, p.cama, p.camaAjena, servicio],
+  );
+  return (
+    <ConHecho
+      estanciaId={p.estanciaId}
+      render={(listo, salir) => (
+        <EmbudoPasos
+          borrador={borrador}
+          titulo={() => "Regresa a Ortopedia"}
+          resuelto={<Resuelto p={p} />}
+          iconoResuelto="cama"
+          pasos={pasos}
+          unaPregunta
+          alGuardar={async (a, o) => {
+            const destino = camaDeRegreso(a, o);
+            const r = await regresaAccion(p.estanciaId, destino, clave.current);
+            if (r.ok)
+              listo({
+                titulo: "Regresa a Ortopedia",
+                detalle: [
+                  p.nombre,
+                  destino.misma
+                    ? `se queda en la ${p.cama}`
+                    : r.valor.cama
+                      ? `cama ${r.valor.cama}`
+                      : "en espera de cama",
+                ].join(" · "),
+                icono: "cama",
+                color: "azul",
+                deshacer: {
+                  hacer: async () =>
+                    errorDe(await deshacerCambioServicioAccion(p.estanciaId, r.valor.cambioId)),
+                },
+                textoDeshecho: servicio ? `Sigue con ${servicio}` : "Sigue en otro servicio",
+              });
+            return aGuardado(r);
+          }}
+          alSalir={salir}
+        />
+      )}
+    />
+  );
+}
+
+// ── ¿Va a requerir cirugía? (pregunta pendiente) ───────────────────────────────
+export function EmbudoRequiereCirugia({ p }: { p: PacienteSalida }) {
+  const borrador = useBorradorSalida(p, "requiere-cirugia", "¿Va a requerir cirugía?");
+  const pasos = useCallback(() => pasosRequiereCirugia(), []);
+  return (
+    <ConHecho
+      estanciaId={p.estanciaId}
+      render={(listo, salir) => (
+        <EmbudoPasos
+          borrador={borrador}
+          titulo={() => "¿Va a requerir cirugía?"}
+          resuelto={<Resuelto p={p} />}
+          iconoResuelto="tijeras"
+          pasos={pasos}
+          unaPregunta
+          alGuardar={async (a, o) => {
+            const si = (o?.valor ?? a.r) === "si";
+            const r = await responderCirugiaAccion(p.estanciaId, si);
+            if (r.ok)
+              listo({
+                titulo: si ? "Entra al protocolo prequirúrgico" : "Seguimiento diario",
+                detalle: si
+                  ? `${p.nombre} · laboratorios, ECG, radiografías y valoraciones quedan pendientes`
+                  : `${p.nombre} · sin protocolo; pedirá la actualización diaria`,
+                icono: si ? "tijeras" : "actividad",
+                color: si ? "azul" : "gris",
               });
             return aGuardado(r);
           }}

@@ -2,6 +2,7 @@
 
 import { copiarTexto, Icono, Inspector, PantallaEmpujada } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
+import { camaAjena } from "@/lib/dominio/censo";
 import { usePiso } from "./contexto";
 import { Ficha, lineaIdentidad, textoCopia } from "./Ficha";
 import { LimiteFicha } from "./LimiteFicha";
@@ -82,7 +83,7 @@ export function PanelFicha({
         ancho={ANCHO_INSPECTOR}
         arriba={arriba}
         titulo={p?.paciente.nombre ?? ""}
-        subtitulo={p ? `${textoCama(p.cama, p.via_ingreso)} · ${lineaIdentidad(p)}` : ""}
+        subtitulo={p ? `${textoCama(p.cama, camaAjena(p))} · ${lineaIdentidad(p)}` : ""}
         acciones={copiar}
       >
         {p ? (

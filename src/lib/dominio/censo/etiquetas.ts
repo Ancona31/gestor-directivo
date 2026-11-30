@@ -48,6 +48,9 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
   solicitar_ambulancia: "Solicitar ambulancia",
   codigo_cie10: "Anotar código CIE-10",
   complemento_diagnostico: "Escribir complemento diagnóstico",
+  preguntar_cirugia: "¿Va a requerir cirugía?",
+  anotar_cama: "Anotar la cama del otro servicio",
+  programar_cirugia: "Programar cirugía",
 };
 
 /** Pendientes manuales rápidos que ofrece la burbuja (§7), en orden. */
@@ -124,6 +127,7 @@ export type GrupoPendiente =
   | "preguntas"
   | "ambulancia"
   | "otro_servicio"
+  | "programar"
   | "otros";
 
 export const GRUPO_PENDIENTE: Record<TipoPendiente, GrupoPendiente> = {
@@ -148,8 +152,11 @@ export const GRUPO_PENDIENTE: Record<TipoPendiente, GrupoPendiente> = {
   preguntar_anticoagulante: "preguntas",
   codigo_cie10: "preguntas",
   complemento_diagnostico: "preguntas",
+  preguntar_cirugia: "preguntas",
   solicitar_ambulancia: "ambulancia",
   a_cargo_otro_servicio: "otro_servicio",
+  anotar_cama: "otro_servicio",
+  programar_cirugia: "programar",
   otro: "otros",
 };
 
@@ -166,6 +173,7 @@ export const ETIQUETA_GRUPO: Record<GrupoPendiente | "sin_actualizar_hoy", strin
   preguntas: "Preguntas pendientes del ingreso",
   ambulancia: "Ambulancias por pedir",
   otro_servicio: "A cargo de otro servicio",
+  programar: "Por programar",
   otros: "Otros",
   sin_actualizar_hoy: "Sin actualizar hoy",
 };

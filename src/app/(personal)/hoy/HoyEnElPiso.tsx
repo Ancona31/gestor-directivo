@@ -19,8 +19,10 @@ import {
 } from "@/componentes/ui";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import {
+  EMBUDO_DE_PENDIENTE,
   ETIQUETA_ESTADO,
   ETIQUETA_GRUPO,
+  camaAjena,
   ETIQUETA_TAREA_PREPARACION,
   ETIQUETA_VIA,
   esPendienteDeDiagnostico,
@@ -90,7 +92,7 @@ const GRUPOS_FIJOS: Grupo[] = [
   "hb_posquirurgica",
 ];
 /** Pendientes que tienen su propia operación: no se resuelven con ✓ desde la lista. */
-const SIN_TOQUE: Grupo[] = ["otro_servicio", "tercer_nivel", "sin_actualizar_hoy"];
+const SIN_TOQUE: Grupo[] = ["otro_servicio", "tercer_nivel", "sin_actualizar_hoy", "programar"];
 
 const TAREAS: TareaPreparacion[] = [
   "ayuno",
@@ -168,10 +170,8 @@ function Contenido({
   }, [hoy.pendientes_por_tipo, piso]);
 
   const ocupacion = hoy.ocupacion;
-  const enEspera = censo.pacientes.filter(
-    (p) => p.cama === null && p.via_ingreso !== "otro_servicio",
-  );
-  const enOtro = censo.pacientes.filter((p) => p.via_ingreso === "otro_servicio");
+  const enEspera = censo.pacientes.filter((p) => p.cama === null && !camaAjena(p));
+  const enOtro = censo.pacientes.filter((p) => camaAjena(p));
   const sinAyuno = hoy.preparar_manana.filter(
     (m) => !piso.tarea(m.cirugia_id, "ayuno", m.tareas.ayuno),
   ).length;
@@ -258,9 +258,7 @@ function Contenido({
           icono: "cama",
           color: "naranja",
           vacio: "Todos los ingresos tienen cama.",
-          filas: ing
-            .filter((i) => i.cama === null && i.via_ingreso !== "otro_servicio" && !i.egresado)
-            .map(ingreso),
+          filas: ing.filter((i) => i.cama === null && !camaAjena(i) && !i.egresado).map(ingreso),
         };
       case "qx":
         return {
@@ -363,7 +361,7 @@ function Contenido({
           color: "morado",
           vacio: "Nadie está en cama de otro servicio.",
           filas: enOtro.map((p) =>
-            filaCenso(p, [p.cama ?? "Cama sin anotar", textoDiagnostico(p)].join(" · ")),
+            filaCenso(p, [p.cama ?? "Sin cama", textoDiagnostico(p)].join(" · ")),
           ),
         };
     }
@@ -375,7 +373,9 @@ function Contenido({
         titulo:
           grupo === "sin_actualizar_hoy"
             ? "Sin actualizar hoy"
-            : `${ETIQUETA_GRUPO[grupo]} pendientes`,
+            : grupo === "programar"
+              ? "Por programar"
+              : `${ETIQUETA_GRUPO[grupo]} pendientes`,
         icono: ig.icono,
         color: ig.color,
         vacio: "Nada pendiente de este tipo.",
@@ -390,13 +390,20 @@ function Contenido({
               grupo === "sin_actualizar_hoy" ? `${texto} · falta la actualización de hoy` : texto,
             // Código CIE-10 y complemento no se palomean: se corrigen en la ficha (toca la fila).
             pendiente:
-              SIN_TOQUE.includes(grupo) || esPendienteDeDiagnostico(x.tipo)
+              SIN_TOQUE.includes(grupo) ||
+              esPendienteDeDiagnostico(x.tipo) ||
+              EMBUDO_DE_PENDIENTE[x.tipo]
                 ? undefined
                 : { id: x.pendiente_id, texto, tipo: x.tipo },
             enlace:
               grupo === "sin_actualizar_hoy"
                 ? { etiqueta: "Actualizar", href: `/censo/${x.estancia_id}/actualizar` }
-                : undefined,
+                : EMBUDO_DE_PENDIENTE[x.tipo]
+                  ? {
+                      etiqueta: EMBUDO_DE_PENDIENTE[x.tipo]!.etiqueta,
+                      href: `/censo/${x.estancia_id}/${EMBUDO_DE_PENDIENTE[x.tipo]!.embudo}`,
+                    }
+                  : undefined,
             nuevo: Boolean(x.nuevo),
             delJefe: Boolean(x.del_jefe),
             // Nacimiento (0141): deshacer o volver a pedirlo enseguida no lo reinicia.
@@ -619,7 +626,7 @@ function Contenido({
               className="esquina-continua flex flex-col gap-1 rounded-grupo bg-superficie px-4 pt-3.5 pb-2"
             >
               <header className="flex items-start gap-3">
-                <CajaCama cama={m.cama} via={p?.via_ingreso} tamano="chico" />
+                <CajaCama cama={m.cama} ajena={p ? camaAjena(p) : false} tamano="chico" />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="flex min-w-0 items-center gap-2">
                     <button
@@ -936,7 +943,7 @@ function ListaModal({
             key={f.clave}
             className="relative flex min-h-fila items-center gap-3 px-3 py-2.5 after:absolute after:right-0 after:bottom-0 after:left-[3.9rem] after:h-px after:bg-separador after:content-[''] last:after:hidden"
           >
-            <CajaCama cama={f.cama} via={p?.via_ingreso} tamano="chico" />
+            <CajaCama cama={f.cama} ajena={p ? camaAjena(p) : false} tamano="chico" />
             <button
               type="button"
               disabled={!p}

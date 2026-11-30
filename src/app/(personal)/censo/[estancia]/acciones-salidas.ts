@@ -4,12 +4,18 @@ import { revalidatePath } from "next/cache";
 import {
   cambiarCama,
   cambiarEstado,
+  condicionarProgramar,
+  confirmarProgramar,
+  deshacerCambioServicio,
+  deshacerCondicionProgramar,
+  pasarAOtroServicio,
+  regresarAOrtopedia,
+  responderRequiereCirugia,
   crearPendiente,
   crearPendienteLibre,
   deshacerEgreso,
   egresar,
   ErrorCenso,
-  marcarACargoDeOtroServicio,
   marcarAltaDemorada,
   marcarGrave,
   marcarSalidaOperado,
@@ -27,7 +33,11 @@ import type {
   TipoEgreso,
   ValorActualizacion,
 } from "@/lib/dominio/censo";
-import type { OperacionSalida, PlanEgreso } from "@/componentes/censo/salidas/flujo-salidas";
+import type {
+  OperacionSalida,
+  PlanCondicion,
+  PlanEgreso,
+} from "@/componentes/censo/salidas/flujo-salidas";
 
 /**
  * Acciones de los embudos de salida (salida del operado, egreso, alta demorada, tercer nivel,
@@ -120,15 +130,13 @@ async function aplicarOperacion(
       const m = texto(op.motivo);
       if (!m) throw new ErrorCenso("dato_invalido", "Falta el motivo: es obligatorio.");
       const s = texto(op.servicio, 100);
-      await marcarACargoDeOtroServicio(
-        c,
-        estanciaId,
-        op.fuera ? `${m} · fuera de la unidad` : m,
-        s,
-      );
-      const cama = texto(op.cama, 20);
-      if (cama) await cambiarCama(c, estanciaId, cama.toUpperCase());
-      return;
+      if (!s) throw new ErrorCenso("dato_invalido", "Falta el servicio.");
+      return pasarAOtroServicio(c, estanciaId, {
+        servicio: s,
+        motivo: m,
+        conserva: op.conserva !== false,
+        cama: texto(op.cama, 20)?.toUpperCase(),
+      });
     }
     case "tercer_nivel": {
       const f = new Date(op.fecha);
@@ -232,7 +240,7 @@ const VALORES: readonly ValorActualizacion[] = [
   "mejoro",
   "empeoro",
   "puede_irse",
-  "regresa_ortopedia",
+  // "regresa_ortopedia" ya no va aquí: pide la cama (regresaAccion).
 ];
 
 export async function actualizarHoyAccion(
@@ -302,14 +310,118 @@ export async function cancelarTercerNivelAccion(estanciaId: string): Promise<Res
   });
 }
 
+/** Pasa a otro servicio / manejo conjunto (con su cama). Devuelve el cambio para deshacerlo. */
 export async function otroServicioAccion(
   estanciaId: string,
   op: OperacionSalida,
-): Promise<RespuestaSalida> {
+): Promise<RespuestaSalida<{ cambioId: string; camaLiberada: string | null }>> {
   if (op.tipo !== "otro_servicio")
     return { ok: false, codigo: "dato", error: "Falta el servicio." };
   return conCaptura(estanciaId, async (c) => {
-    await aplicarOperacion(c, estanciaId, op);
+    const r = await aplicarOperacion(c, estanciaId, op);
+    const cambio = r as { cambioId: string; camaLiberada: string | null };
+    return { cambioId: cambio.cambioId, camaLiberada: cambio.camaLiberada };
+  });
+}
+
+/** Regresa a Ortopedia con su cama (o la misma, o en espera). */
+export async function regresaAccion(
+  estanciaId: string,
+  destino: { misma: true } | { misma: false; cama: string | null },
+  clave: string,
+): Promise<RespuestaSalida<{ cambioId: string; cama: string | null }>> {
+  const cama = destino.misma ? null : destino.cama === null ? null : texto(destino.cama, 20);
+  if (!destino.misma && destino.cama !== null && !cama)
+    return { ok: false, codigo: "dato", error: "Escribe la cama." };
+  return conCaptura(estanciaId, async (c) => {
+    const r = await regresarAOrtopedia(c, estanciaId, {
+      misma: destino.misma,
+      cama: cama?.toUpperCase() ?? null,
+      clave: UUID.test(clave) ? clave : undefined,
+    });
+    return { cambioId: r.cambioId, cama: r.cama };
+  });
+}
+
+/** Deshace "Pasa a otro servicio" o "Regresa a Ortopedia" en su plazo. */
+export async function deshacerCambioServicioAccion(
+  estanciaId: string,
+  cambioId: string,
+): Promise<RespuestaSalida> {
+  if (!UUID.test(cambioId)) return { ok: false, codigo: "dato", error: "Cambio no válido." };
+  return conCaptura(estanciaId, async (c) => {
+    await deshacerCambioServicio(c, cambioId);
+    return undefined;
+  });
+}
+
+/** "¿Va a requerir cirugía?" (pregunta pendiente del ingreso por otro servicio). */
+export async function responderCirugiaAccion(
+  estanciaId: string,
+  requiere: boolean,
+): Promise<RespuestaSalida<{ estado: EstadoEstancia }>> {
+  return conCaptura(estanciaId, async (c) => {
+    const r = await responderRequiereCirugia(c, estanciaId, requiere === true);
+    return { estado: r.estado };
+  });
+}
+
+/** Programar: "¿Completo y apto?" → Sí. */
+export async function confirmarProgramarAccion(
+  estanciaId: string,
+  pendienteId: string,
+): Promise<RespuestaSalida> {
+  if (!UUID.test(pendienteId)) return { ok: false, codigo: "dato", error: "Pendiente no válido." };
+  return conCaptura(estanciaId, async (c) => {
+    await confirmarProgramar(c, pendienteId);
+    return undefined;
+  });
+}
+
+const FALTANTES = [
+  "mas_laboratorios",
+  "valoracion_otro_servicio",
+  "control_metabolico",
+  "suspender_anticoagulante",
+  "material",
+  "tiempo_quirurgico",
+  "piel_infeccion",
+  "otro",
+];
+const QUIENES = ["anestesiologia", "medicina_interna", "cirujano", "otro"];
+
+/** Programar → No: lo que hizo falta (cada uno es un pendiente propio) y quién lo pidió. */
+export async function condicionarProgramarAccion(
+  estanciaId: string,
+  pendienteId: string,
+  plan: PlanCondicion,
+): Promise<RespuestaSalida<{ eventoId: string }>> {
+  if (!UUID.test(pendienteId)) return { ok: false, codigo: "dato", error: "Pendiente no válido." };
+  const faltantes = (plan.faltantes ?? []).filter((f) => FALTANTES.includes(f));
+  if (!faltantes.length) return { ok: false, codigo: "dato", error: "Elige qué hizo falta." };
+  const otro = texto(plan.otro, 200);
+  if (faltantes.includes("otro") && !otro)
+    return { ok: false, codigo: "dato", error: "Escribe qué otra cosa hizo falta." };
+  const pidio = plan.pidio && QUIENES.includes(plan.pidio) ? plan.pidio : undefined;
+  return conCaptura(estanciaId, async (c) => {
+    const r = await condicionarProgramar(c, pendienteId, {
+      faltantes,
+      otro,
+      pidio,
+      pidioOtro: pidio === "otro" ? texto(plan.pidioOtro, 100) : undefined,
+    });
+    return { eventoId: r.eventoId };
+  });
+}
+
+/** Deshace un condicionamiento en su plazo. */
+export async function deshacerCondicionAccion(
+  estanciaId: string,
+  eventoId: string,
+): Promise<RespuestaSalida> {
+  if (!UUID.test(eventoId)) return { ok: false, codigo: "dato", error: "Condición no válida." };
+  return conCaptura(estanciaId, async (c) => {
+    await deshacerCondicionProgramar(c, eventoId);
     return undefined;
   });
 }
