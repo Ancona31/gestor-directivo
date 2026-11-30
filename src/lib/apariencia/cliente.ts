@@ -23,8 +23,12 @@ export function aparienciaParaRuta(ruta: string, documento: Document = document)
   return rutaDeFabrica(ruta) ? APARIENCIA_DE_FABRICA : leerCookieApariencia(documento);
 }
 
+/** Lo último que se pidió aplicar (para que una transición en curso no lo pise). */
+let ultima: PreferenciaApariencia | null = null;
+
 /** Pone tema, apariencia e intensidad en <html> y el color de la barra del sistema. */
 export function aplicarEnDocumento(p: PreferenciaApariencia, documento: Document = document) {
+  ultima = p;
   const h = documento.documentElement;
   if (h.getAttribute("data-tema") !== p.tema) h.setAttribute("data-tema", p.tema);
   if (h.getAttribute("data-apariencia") !== p.apariencia)
@@ -51,7 +55,10 @@ export function escribirCookieApariencia(p: PreferenciaApariencia, documento: Do
  * reducido, al instante. El deslizador no lo usa: aplica en vivo.
  */
 export function aplicarConTransicion(p: PreferenciaApariencia) {
-  const aplicar = () => aplicarEnDocumento(p);
+  ultima = p;
+  // La transición aplica al final de su captura: si mientras tanto llegó otro cambio (p. ej.
+  // el deslizador justo después de tocar una muestra), gana el más reciente.
+  const aplicar = () => aplicarEnDocumento(ultima ?? p);
   const reducido = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const iniciar = (
     document as Document & {
