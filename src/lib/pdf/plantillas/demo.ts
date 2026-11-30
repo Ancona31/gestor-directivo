@@ -274,8 +274,6 @@ export function pacientesDemo(fechaBitacora: string): PacienteCenso[] {
       vpo: valoracion(fechaBitacora, c.vpo),
       vpa: valoracion(fechaBitacora, c.vpa),
       tercerNivel: c.tercer ? { fecha: sumarDias(fechaBitacora, -c.tercer[0]), folio: c.tercer[1] } : null,
-      // Uno fuera de la unidad (estudio en otra unidad): sigue en su cama.
-      fuera: n === 9 ? "Estudio en Hospital de prueba desde 10:30" : null,
     };
   });
 }
