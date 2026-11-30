@@ -246,7 +246,13 @@ export function ProveedorPiso({
             duracion={aviso?.accionIcono ? 9000 : aviso?.accion ? 6000 : 3200}
           />
         );
-        return destino?.isConnected ? createPortal(n, destino) : n;
+        // Sin diálogo abierto, al <body>: en el teléfono la ficha es una hoja fija por encima de
+        // la escena, y el aviso (con Deshacer y Foto) quedaba debajo de ella, sin poder tocarse.
+        return destino?.isConnected
+          ? createPortal(n, destino)
+          : typeof document !== "undefined"
+            ? createPortal(n, document.body)
+            : n;
       })()}
       <FotoDePendiente
         ref={foto}

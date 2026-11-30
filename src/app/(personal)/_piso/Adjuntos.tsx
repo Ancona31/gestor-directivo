@@ -889,7 +889,7 @@ function SubirDocumento({
       </Modal>
       <RecorteDocumento
         foto={cola[0] ?? null}
-        titulo={`Recortar la página ${paginas.length + 1}`}
+        titulo={`Recortar la página ${paginas.length + (preparando ? 1 : 0) + 1}`}
         ladoSalida={1600}
         alUsar={(b) => void agregarPagina(b)}
         alCancelar={() => setCola([])}

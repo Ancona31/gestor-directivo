@@ -11,6 +11,7 @@ import {
   pacienteEn,
   pendientesAbiertos,
 } from "./apoyo/salidas";
+import { usarRecorte } from "./apoyo/recorte";
 
 /**
  * Embudos de salida reales (maqueta docs/maquetas/embudos-salida.html v2) contra el Supabase local,
@@ -600,6 +601,8 @@ test("alta voluntaria: foto del formato firmado opcional en el resumen; no bloqu
     mimeType: "image/jpeg",
     buffer: Buffer.from(base64, "base64"),
   });
+  // Paso de recorte (la foto sintética es toda hoja: no hay borde que encontrar).
+  await usarRecorte(page, { detectada: false });
   await expect(actual(page).getByText("Formato firmado guardado")).toBeVisible({ timeout: 20_000 });
   await opcion(page, "Egresar · Alta voluntaria").click();
   await expect(resultado(page)).toHaveText("Egresado · Alta voluntaria");

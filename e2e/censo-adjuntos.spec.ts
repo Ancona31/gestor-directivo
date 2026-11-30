@@ -14,6 +14,7 @@ import {
   type Jefatura,
   clienteDePruebas,
 } from "./apoyo/supabase";
+import { usarRecorte } from "./apoyo/recorte";
 
 // Ficha, ronda 3 (docs/decisiones/2026-11-30-salidas-labs-adjuntos.md): laboratorios
 // personalizados y estudios/documentos contra el Storage REAL del Supabase local. Las imágenes
@@ -197,6 +198,7 @@ test("estudio: foto comprimida, vista previa, subida con corte y reintento, viso
     mimeType: "image/png",
     buffer: pngSintetico(1200, 900),
   });
+  await usarRecorte(page);
   await expect(tarjeta.getByRole("img", { name: "Vista previa del estudio" })).toBeVisible();
   // El radio del segmentado está oculto a la vista (lo cubre su etiqueta): se activa directo.
   await tarjeta.getByRole("radio", { name: "TAC" }).evaluate((r: HTMLInputElement) => r.click());
@@ -278,6 +280,8 @@ test("documento: dos fotos se convierten en UN PDF en el navegador y se sube", a
     { name: "p1.png", mimeType: "image/png", buffer: pngSintetico(900, 1200, 1) },
     { name: "p2.png", mimeType: "image/png", buffer: pngSintetico(900, 1200, 2) },
   ]);
+  await usarRecorte(page, { siguiente: "Recortar la página 2" });
+  await usarRecorte(page);
   const paginas = tarjeta.getByRole("list", { name: "Páginas" });
   await expect(paginas.getByText(/^Página \d$/)).toHaveCount(2);
   await tarjeta.getByRole("button", { name: "Bajar la página 1" }).click();
@@ -324,6 +328,7 @@ test("guardar con la sesión ya bloqueada: lo dice y conserva la foto (sin panta
     mimeType: "image/png",
     buffer: pngSintetico(800, 600),
   });
+  await usarRecorte(page);
   await expect(tarjeta.getByRole("img", { name: "Vista previa del estudio" })).toBeVisible();
   // 16 minutos sin uso mientras se tomaba la foto: la base ya no reconoce la sesión.
   for (const s of await sesionesDe(j.servicioId)) if (!s.revocada_en) envejecerSesion(s.id, 16);
@@ -361,6 +366,7 @@ test("cuota de la estancia y rechazo entre servicios", async ({ browser }) => {
     mimeType: "image/png",
     buffer: pngSintetico(800, 600),
   });
+  await usarRecorte(page);
   await tarjeta.getByRole("button", { name: "Guardar estudio" }).click();
   await expect(tarjeta).toBeHidden({ timeout: 20_000 });
 

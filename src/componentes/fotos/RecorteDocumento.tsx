@@ -350,7 +350,7 @@ export function RecorteDocumento({
       onPointerUp={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
       onTouchMove={(e) => e.stopPropagation()}
-      className="fixed inset-0 m-0 flex h-dvh max-h-none w-full max-w-none flex-col overflow-hidden overscroll-none bg-fondo p-0 text-texto backdrop:bg-black/60"
+      className="fixed inset-0 m-0 hidden h-dvh max-h-none w-full max-w-none flex-col open:flex overflow-hidden overscroll-none bg-fondo p-0 text-texto backdrop:bg-black/60"
     >
       <input
         ref={camara}

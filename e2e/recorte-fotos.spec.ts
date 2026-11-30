@@ -1,0 +1,630 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import {
+  devices,
+  expect,
+  test,
+  webkit,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from "@playwright/test";
+import {
+  clienteDePruebas,
+  crearEnlacePersona,
+  dispositivoDe,
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  sembrarJefatura,
+  type Jefatura,
+} from "./apoyo/supabase";
+import {
+  HOJA_EN_PERSPECTIVA,
+  fotoDeHoja,
+  jpegDePdf,
+  pasoRecorte,
+  revisarDocumento,
+  usarRecorte,
+} from "./apoyo/recorte";
+
+// Recorte del documento después de la foto y foto al completar VPO, VPA y ECG
+// (docs/decisiones/2026-11-30-fotos-recorte-y-valoraciones.md), contra el Storage REAL del
+// Supabase local. Fotos sintéticas (hoja clara en perspectiva sobre fondo oscuro), nunca reales.
+// Lo guardado se descarga de Storage y se revisa: solo el documento (sin la mesa) y enderezado
+// (cada celda de la cuadrícula en su lugar). Escritorio en Chromium; teléfono en Chromium
+// (toque real por CDP) y en WebKit emulando un iPhone de 390 px (E2E_WEBKIT=0 lo omite).
+// Capturas en docs/capturas/f1-recorte-fotos/ solo con CAPTURAS_RECORTE=1.
+test.skip(!haySupabase, motivoSinSupabase);
+test.describe.configure({ timeout: 180_000 });
+
+const CAPTURAS = process.env.CAPTURAS_RECORTE === "1";
+const RAIZ = resolve("docs/capturas/f1-recorte-fotos");
+const bd = () => clienteDePruebas();
+const nss = () => String(1_000_000_000 + Math.floor(Math.random() * 8_999_999_999)).slice(0, 10);
+
+async function servicio(nombre: string) {
+  const j = await sembrarJefatura();
+  const dispositivo = await dispositivoDe(j.servicioId, j.residente);
+  const { data, error } = await dispositivo.schema("app").rpc("fn_ingresar_paciente", {
+    p_clave_idempotencia: crypto.randomUUID(),
+    p_nombre_completo: nombre,
+    p_via_ingreso: "urgencias",
+    p_nss: nss(),
+    p_agregado: "1M1950OR",
+    p_diagnostico_texto: "Fractura de prueba",
+    p_cama: "RC-1",
+  });
+  if (error) throw new Error(`ingreso: ${error.message}`);
+  return { j, dispositivo, estanciaId: (data as { estancia_id: string }).estancia_id };
+}
+
+async function pendiente(
+  dispositivo: Awaited<ReturnType<typeof dispositivoDe>>,
+  estanciaId: string,
+  tipo: "vpa" | "vpo" | "ecg",
+) {
+  const { data, error } = await dispositivo
+    .schema("app")
+    .rpc("fn_crear_pendiente", { p_estancia: estanciaId, p_tipo: tipo } as never);
+  if (error) throw new Error(`pendiente: ${error.message}`);
+  return (data as { id: string }).id;
+}
+
+/** Entra con el enlace del residente; en el teléfono, protege con PIN si lo pide. */
+async function entrar(ctx: BrowserContext, j: Jefatura) {
+  const page = await ctx.newPage();
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
+  await expect(page).toHaveURL(/\/(hoy|proteger)$/);
+  if (/\/proteger$/.test(page.url())) {
+    await page.getByRole("button", { name: /Crear mi PIN|Prefiero un PIN/ }).click();
+    await page.getByLabel("PIN nuevo").fill("3141");
+    await page.getByLabel("Escríbelo otra vez").fill("3141");
+    await page.getByRole("button", { name: "Guardar PIN" }).click();
+    await expect(page).toHaveURL(/\/hoy$/);
+  }
+  return page;
+}
+
+/** La ficha del paciente (panel en escritorio, hoja en el teléfono). */
+async function ficha(page: Page, estanciaId: string, nombre: string, pestana?: "estudios") {
+  await page.goto(`/censo?paciente=${estanciaId}`);
+  const f = page
+    .getByRole("complementary", { name: nombre })
+    .or(page.getByRole("region", { name: nombre, exact: true }));
+  await expect(f).toBeVisible();
+  if (pestana) {
+    const r = f.getByRole("radio", { name: /^Estudios y laboratorios/ });
+    await r.evaluate((x: HTMLInputElement) => x.click());
+    await expect(r).toBeChecked();
+  }
+  return f;
+}
+
+async function adjuntosDe(estanciaId: string) {
+  const { data } = await bd()
+    .from("adjuntos")
+    .select("id, tipo, titulo, paginas, archivo_id, pendiente_id")
+    .eq("estancia_id", estanciaId);
+  return data ?? [];
+}
+
+async function descargar(archivoId: string): Promise<{ bytes: Buffer; mime: string }> {
+  const { data: a } = await bd()
+    .from("archivos")
+    .select("bucket, ruta, mime, sha256")
+    .eq("id", archivoId)
+    .single();
+  expect(a?.sha256, "confirmado por el servidor").not.toBeNull();
+  const { data, error } = await bd().storage.from(a!.bucket).download(a!.ruta);
+  if (error || !data) throw new Error(`descarga: ${error?.message}`);
+  return { bytes: Buffer.from(await data.arrayBuffer()), mime: a!.mime };
+}
+
+/** Lo guardado es solo el documento y está enderezado. */
+async function soloDocumento(page: Page, jpeg: Buffer) {
+  const r = await revisarDocumento(page, jpeg);
+  expect(r.bordeOscuro, `contorno con la mesa: ${JSON.stringify(r)}`).toBe(0);
+  expect(r.celdasEnSuLugar, `cuadrícula: ${JSON.stringify(r)}`).toBe(r.celdas);
+  return r;
+}
+
+/** Centro de cada esquina en fracción de la foto mostrada. */
+async function esquinas(page: Page) {
+  const caja = await pasoRecorte(page).locator("canvas[data-vista-recorte]").boundingBox();
+  const r: { x: number; y: number }[] = [];
+  for (let i = 0; i < 4; i++) {
+    const b = await pasoRecorte(page).locator(`[data-esquina="${i}"]`).boundingBox();
+    r.push({
+      x: (b!.x + b!.width / 2 - caja!.x) / caja!.width,
+      y: (b!.y + b!.height / 2 - caja!.y) / caja!.height,
+    });
+  }
+  return { r, caja: caja! };
+}
+
+async function captura(page: Page, nombre: string) {
+  if (!CAPTURAS) return;
+  mkdirSync(RAIZ, { recursive: true });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${RAIZ}/${nombre}.png` });
+}
+
+/** Página del PDF a PNG (pdftoppm), para ver el resultado tal como lo abre cualquiera. */
+function capturaPdf(pdf: Buffer, nombre: string) {
+  if (!CAPTURAS) return;
+  mkdirSync(RAIZ, { recursive: true });
+  const dir = mkdtempSync(join(tmpdir(), "recorte-pdf-"));
+  writeFileSync(join(dir, "doc.pdf"), pdf);
+  execFileSync("pdftoppm", [
+    "-png",
+    "-r",
+    "60",
+    "-singlefile",
+    join(dir, "doc.pdf"),
+    join(dir, "p"),
+  ]);
+  writeFileSync(`${RAIZ}/${nombre}.png`, readFileSync(join(dir, "p.png")));
+}
+
+// ── Escritorio (Chromium) ──────────────────────────────────────────────────────
+
+test("estudio: propone las esquinas de la hoja, endereza y guarda solo el documento", async ({
+  browser,
+}) => {
+  const nombre = "Paciente Prueba Recorte Estudio";
+  const { j, estanciaId } = await servicio(nombre);
+  const ctx = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await entrar(ctx, j);
+  const f = await ficha(page, estanciaId, nombre, "estudios");
+  await f.getByRole("button", { name: "Agregar estudio" }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
+  const foto = await fotoDeHoja(page);
+  await tarjeta.locator('input[data-entrada="camara"]').setInputFiles({
+    name: "foto.jpg",
+    mimeType: "image/jpeg",
+    buffer: foto,
+  });
+  // Paso de recorte: la hoja se encontró y las esquinas están sobre ella (< 2.5 %).
+  const paso = pasoRecorte(page);
+  await expect(paso.getByRole("heading", { name: "Recortar el estudio" })).toBeVisible();
+  await expect(paso.getByText("Se encontró la hoja.", { exact: false })).toBeVisible();
+  const { r } = await esquinas(page);
+  r.forEach((p, i) => {
+    expect(Math.abs(p.x - HOJA_EN_PERSPECTIVA[i].x), `esquina ${i} x`).toBeLessThan(0.025);
+    expect(Math.abs(p.y - HOJA_EN_PERSPECTIVA[i].y), `esquina ${i} y`).toBeLessThan(0.025);
+  });
+  await usarRecorte(page);
+  await expect(tarjeta.getByRole("img", { name: "Vista previa del estudio" })).toBeVisible();
+  await tarjeta.getByRole("button", { name: "Guardar estudio" }).click();
+  await expect(tarjeta).toBeHidden({ timeout: 20_000 });
+
+  await expect.poll(async () => (await adjuntosDe(estanciaId)).length).toBe(1);
+  const { bytes, mime } = await descargar((await adjuntosDe(estanciaId))[0].archivo_id);
+  expect(mime).toBe("image/jpeg");
+  const rev = await soloDocumento(page, bytes);
+  // Lado mayor ≤ 2000 px (objetivo del estudio) y en vertical, como la hoja.
+  expect(Math.max(rev.ancho, rev.alto)).toBeLessThanOrEqual(2000);
+  expect(rev.alto).toBeGreaterThan(rev.ancho);
+  await ctx.close();
+});
+
+test("gestos del recorte: arrastre 1:1 con lupa, flechas, toda la foto y tomar otra", async ({
+  browser,
+}) => {
+  const nombre = "Paciente Prueba Recorte Gestos";
+  const { j, estanciaId } = await servicio(nombre);
+  const ctx = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await entrar(ctx, j);
+  const f = await ficha(page, estanciaId, nombre, "estudios");
+  await f.getByRole("button", { name: "Agregar estudio" }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
+  await tarjeta.locator('input[data-entrada="galeria"]').setInputFiles({
+    name: "foto.jpg",
+    mimeType: "image/jpeg",
+    buffer: await fotoDeHoja(page),
+  });
+  const paso = pasoRecorte(page);
+  await expect(paso.getByText("Se encontró la hoja.", { exact: false })).toBeVisible();
+  const antes = await esquinas(page);
+  const b = await paso.locator('[data-esquina="0"]').boundingBox();
+  // Se toma 6 px fuera del centro: la esquina conserva ese desfase (no salta al dedo).
+  const x0 = b!.x + b!.width / 2 + 6;
+  const y0 = b!.y + b!.height / 2 + 6;
+  await page.mouse.move(x0, y0);
+  await page.mouse.down();
+  await page.mouse.move(x0 + 20, y0 + 15, { steps: 4 });
+  await page.mouse.move(x0 + 40, y0 + 30, { steps: 4 });
+  await expect(paso.locator("canvas[data-lupa]")).toBeVisible();
+  await page.mouse.up();
+  await expect(paso.locator("canvas[data-lupa]")).toHaveCount(0);
+  const despues = await esquinas(page);
+  expect((despues.r[0].x - antes.r[0].x) * antes.caja.width).toBeCloseTo(40, -0.5);
+  expect((despues.r[0].y - antes.r[0].y) * antes.caja.height).toBeCloseTo(30, -0.5);
+  // Las demás no se movieron.
+  for (const i of [1, 2, 3]) expect(despues.r[i]).toEqual(antes.r[i]);
+
+  // Teclado: flechas mueven la esquina con foco.
+  await paso.getByRole("button", { name: "Esquina superior derecha" }).focus();
+  for (let k = 0; k < 5; k++) await page.keyboard.press("ArrowLeft");
+  const tecla = await esquinas(page);
+  expect(tecla.r[1].x).toBeLessThan(despues.r[1].x - 0.015);
+
+  // Toda la foto ↔ ajustar a la hoja.
+  await paso.getByRole("button", { name: "Toda la foto" }).click();
+  await expect(paso.getByText("Se usará la foto completa.")).toBeVisible();
+  const toda = await esquinas(page);
+  expect(toda.r[0].x).toBeCloseTo(0, 2);
+  expect(toda.r[2].y).toBeCloseTo(1, 2);
+  await paso.getByRole("button", { name: "Ajustar a la hoja" }).click();
+  await expect(paso.getByText("Se encontró la hoja.", { exact: false })).toBeVisible();
+
+  // Tomar otra: la cámara se abre desde el mismo paso; una foto sin hoja arranca en el margen.
+  const [selector] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    paso.getByRole("button", { name: "Tomar otra" }).click(),
+  ]);
+  const pareja = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 800;
+    c.height = 1000;
+    const x = c.getContext("2d")!;
+    x.fillStyle = "#8a8a8a";
+    x.fillRect(0, 0, 800, 1000);
+    return c.toDataURL("image/jpeg", 0.9).split(",")[1];
+  });
+  await selector.setFiles({
+    name: "otra.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from(pareja, "base64"),
+  });
+  await expect(paso.getByText(/No se encontró la hoja con certeza/)).toBeVisible();
+  const margen = await esquinas(page);
+  expect(margen.r[0].x).toBeCloseTo(0.08, 2);
+
+  // Cancelar: no se guarda nada.
+  await paso.getByRole("button", { name: "Cancelar" }).click();
+  await expect(paso).toHaveCount(0);
+  await expect(tarjeta.getByRole("button", { name: "Tomar foto" })).toBeVisible();
+  expect(await adjuntosDe(estanciaId)).toHaveLength(0);
+  await ctx.close();
+});
+
+test("documento: cada página se recorta al tomarla y el PDF lleva solo el documento", async ({
+  browser,
+}) => {
+  const nombre = "Paciente Prueba Recorte Documento";
+  const { j, estanciaId } = await servicio(nombre);
+  const ctx = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await entrar(ctx, j);
+  const f = await ficha(page, estanciaId, nombre, "estudios");
+  await f.getByRole("button", { name: "Agregar documento" }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Agregar documento" });
+  const foto = await fotoDeHoja(page);
+  for (const n of [1, 2]) {
+    await tarjeta.locator('input[data-entrada="camara"]').setInputFiles({
+      name: `p${n}.jpg`,
+      mimeType: "image/jpeg",
+      buffer: foto,
+    });
+    await expect(pasoRecorte(page).getByRole("heading")).toHaveText(`Recortar la página ${n}`);
+    await usarRecorte(page, { detectada: true });
+    await expect(
+      tarjeta.getByRole("list", { name: "Páginas" }).getByText(/^Página \d$/),
+    ).toHaveCount(n);
+  }
+  await tarjeta.getByRole("textbox", { name: "Título" }).fill("Hoja de prueba");
+  await tarjeta.getByRole("button", { name: "Guardar documento" }).click();
+  await expect(tarjeta).toBeHidden({ timeout: 20_000 });
+  await expect.poll(async () => (await adjuntosDe(estanciaId)).length).toBe(1);
+  const { bytes, mime } = await descargar((await adjuntosDe(estanciaId))[0].archivo_id);
+  expect(mime).toBe("application/pdf");
+  expect(bytes.toString("latin1")).toContain("/Type /Pages /Count 2");
+  for (const n of [0, 1]) await soloDocumento(page, jpegDePdf(bytes, n));
+  await ctx.close();
+});
+
+test("VPA desde la ficha: ✓ → Foto → recorte → PDF ligado al pendiente, en Estudios y labs y en la entrega", async ({
+  browser,
+}) => {
+  const nombre = "Paciente Prueba Recorte VPA";
+  const { j, dispositivo, estanciaId } = await servicio(nombre);
+  const vpa = await pendiente(dispositivo, estanciaId, "vpa");
+  const ctx = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await entrar(ctx, j);
+  let f = await ficha(page, estanciaId, nombre);
+  await f.getByRole("button", { name: "Resolver: Valoración preanestésica (VPA)" }).click();
+  const aviso = page.getByRole("status").filter({ hasText: "Resuelto" });
+  await expect(aviso).toBeVisible();
+  await expect(aviso.getByRole("button", { name: "Deshacer" })).toBeVisible();
+  const foto = await fotoDeHoja(page);
+  const [selector] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    aviso.getByRole("button", { name: "Tomar foto: Valoración preanestésica (VPA)" }).click(),
+  ]);
+  await selector.setFiles({ name: "vpa.jpg", mimeType: "image/jpeg", buffer: foto });
+  await expect(pasoRecorte(page).getByRole("heading")).toHaveText("Recortar · VPA");
+  await usarRecorte(page, { detectada: true });
+  await expect(page.getByRole("status").filter({ hasText: "Foto guardada" })).toBeVisible({
+    timeout: 20_000,
+  });
+
+  await expect.poll(async () => (await adjuntosDe(estanciaId)).length).toBe(1);
+  const adj = (await adjuntosDe(estanciaId))[0];
+  expect(adj).toMatchObject({
+    tipo: "documento",
+    titulo: "Valoración preanestésica (VPA)",
+    paginas: 1,
+    pendiente_id: vpa,
+  });
+  const { bytes } = await descargar(adj.archivo_id);
+  await soloDocumento(page, jpegDePdf(bytes));
+  // El pendiente quedó resuelto con el toque (la foto no lo bloqueó).
+  const { data: p } = await bd().from("pendientes").select("estado").eq("id", vpa).single();
+  expect(p?.estado).toBe("resuelto");
+
+  // Estudios y labs: ahí está, se abre en el visor (con descargar y compartir).
+  f = await ficha(page, estanciaId, nombre, "estudios");
+  await f.getByRole("button", { name: /^Abrir Valoración preanestésica \(VPA\)/ }).click();
+  const visor = page.getByRole("dialog", { name: "Valoración preanestésica (VPA)" });
+  await expect(visor).toBeVisible();
+  await expect(visor.getByRole("button", { name: /Descargar/ })).toBeVisible();
+  await visor.getByRole("button", { name: "Cerrar" }).first().click();
+
+  // Entrega de guardia: el ingreso lleva su documento, como los demás adjuntos.
+  await page.goto("/hoy/entrega");
+  for (let i = 0; i < 12; i++) {
+    if (await page.getByRole("button", { name: /Ver estudios y documentos \(1\)/ }).count()) break;
+    await page.getByRole("button", { name: "Siguiente" }).first().click();
+  }
+  await page.getByRole("button", { name: /Ver estudios y documentos \(1\)/ }).click();
+  await expect(page.getByRole("dialog", { name: "Valoración preanestésica (VPA)" })).toBeVisible();
+  await ctx.close();
+});
+
+test("ECG desde Hoy en el piso (lista en diálogo): si la subida falla lo dice con referencia, conserva la foto y Reintentar la guarda", async ({
+  browser,
+}) => {
+  const nombre = "Paciente Prueba Recorte ECG";
+  const { j, dispositivo, estanciaId } = await servicio(nombre);
+  const ecg = await pendiente(dispositivo, estanciaId, "ecg");
+  const ctx = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await entrar(ctx, j);
+  await page.getByRole("button", { name: /^Electrocardiograma: 1/ }).click();
+  const lista = page.getByRole("dialog", { name: /Electrocardiograma pendientes/ });
+  await lista.getByRole("button", { name: new RegExp(`^Resolver: .* de ${nombre}$`) }).click();
+  const aviso = page.getByRole("status").filter({ hasText: "Resuelto" });
+  await expect(aviso).toBeVisible();
+  const foto = await fotoDeHoja(page);
+  const [selector] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    aviso.getByRole("button", { name: "Tomar foto: Electrocardiograma" }).click(),
+  ]);
+  // La primera subida se corta.
+  let cortes = 0;
+  await page.route("**/storage/v1/object/upload/sign/**", async (ruta) => {
+    if (cortes++ === 0) return ruta.abort("connectionreset");
+    return ruta.continue();
+  });
+  await selector.setFiles({ name: "ecg.jpg", mimeType: "image/jpeg", buffer: foto });
+  await expect(pasoRecorte(page).getByRole("heading")).toHaveText("Recortar · ECG");
+  await usarRecorte(page);
+  const fallo = page.getByRole("dialog", { name: "No se guardó la foto" });
+  await expect(fallo).toBeVisible({ timeout: 20_000 });
+  await expect(fallo.getByText(/ref\.: subida · red/)).toBeInViewport();
+  await fallo.getByRole("button", { name: "Reintentar" }).click();
+  await expect(fallo).toBeHidden({ timeout: 20_000 });
+  await expect(page.getByRole("status").filter({ hasText: "Foto guardada" })).toBeVisible();
+  await page.unroute("**/storage/v1/object/upload/sign/**");
+  await expect.poll(async () => (await adjuntosDe(estanciaId)).length).toBe(1);
+  const adj = (await adjuntosDe(estanciaId))[0];
+  expect(adj).toMatchObject({ titulo: "Electrocardiograma", pendiente_id: ecg });
+  await soloDocumento(page, jpegDePdf((await descargar(adj.archivo_id)).bytes));
+  await ctx.close();
+});
+
+test("sin foto: resolver VPO sigue siendo un toque y no crea nada", async ({ browser }) => {
+  const nombre = "Paciente Prueba Recorte VPO";
+  const { j, dispositivo, estanciaId } = await servicio(nombre);
+  await pendiente(dispositivo, estanciaId, "vpo");
+  const ctx = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await entrar(ctx, j);
+  const f = await ficha(page, estanciaId, nombre);
+  await f.getByRole("button", { name: "Resolver: Valoración preoperatoria (VPO)" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Resuelto" })).toBeVisible();
+  // Se ofrece la foto, pero no hace falta: el aviso se va solo y no queda nada.
+  await expect(
+    page.getByRole("button", { name: "Tomar foto: Valoración preoperatoria (VPO)" }),
+  ).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Resuelto" })).toBeHidden({
+    timeout: 15_000,
+  });
+  expect(await adjuntosDe(estanciaId)).toHaveLength(0);
+  await ctx.close();
+});
+
+// ── Teléfono ───────────────────────────────────────────────────────────────────
+
+test("teléfono (Chromium, toque real): arrastrar una esquina no desplaza la página", async ({
+  browser,
+}) => {
+  const nombre = "Paciente Prueba Recorte Toque";
+  const { j, estanciaId } = await servicio(nombre);
+  const ctx = await browser.newContext({
+    ...devices["Pixel 7"],
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await entrar(ctx, j);
+  const f = await ficha(page, estanciaId, nombre, "estudios");
+  await f.getByRole("button", { name: "Agregar estudio" }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
+  await tarjeta.locator('input[data-entrada="camara"]').setInputFiles({
+    name: "foto.jpg",
+    mimeType: "image/jpeg",
+    buffer: await fotoDeHoja(page),
+  });
+  const paso = pasoRecorte(page);
+  await expect(paso.getByText("Se encontró la hoja.", { exact: false })).toBeVisible();
+  const antes = await esquinas(page);
+  const b = await paso.locator('[data-esquina="2"]').boundingBox();
+  const x = b!.x + b!.width / 2;
+  const y = b!.y + b!.height / 2;
+  const scrollAntes = await page.evaluate(() => [
+    window.scrollY,
+    document.scrollingElement?.scrollTop,
+  ]);
+  const cdp = await ctx.newCDPSession(page);
+  const toque = (type: "touchStart" | "touchMove" | "touchEnd", px: number, py: number) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x: px, y: py, id: 1 }],
+    });
+  await toque("touchStart", x, y);
+  for (let k = 1; k <= 8; k++) await toque("touchMove", x - 3 * k, y - 5 * k);
+  await expect(paso.locator("canvas[data-lupa]")).toBeVisible();
+  await toque("touchEnd", x - 24, y - 40);
+  const despues = await esquinas(page);
+  expect((antes.r[2].x - despues.r[2].x) * antes.caja.width).toBeCloseTo(24, -0.5);
+  expect((antes.r[2].y - despues.r[2].y) * antes.caja.height).toBeCloseTo(40, -0.5);
+  expect(await page.evaluate(() => [window.scrollY, document.scrollingElement?.scrollTop])).toEqual(
+    scrollAntes,
+  );
+  await ctx.close();
+});
+
+test("iPhone (WebKit, 390 px): estudio, documento y VPA con foto → recorte → Storage, solo el documento", async ({
+  baseURL,
+}) => {
+  test.skip(process.env.E2E_WEBKIT === "0", "E2E_WEBKIT=0");
+  const nombre = "Paciente Prueba Recorte iPhone";
+  const { j, dispositivo, estanciaId } = await servicio(nombre);
+  const vpa = await pendiente(dispositivo, estanciaId, "vpa");
+  const navegador: Browser = await webkit.launch({ executablePath: webkit.executablePath() });
+  try {
+    for (const tema of ["light", "dark"] as const) {
+      const ctx = await navegador.newContext({
+        ...devices["iPhone 13"],
+        baseURL,
+        colorScheme: tema,
+        extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+      });
+      const page = await entrar(ctx, j);
+      const sufijo = tema === "light" ? "claro" : "oscuro";
+      const foto = await fotoDeHoja(page);
+      if (CAPTURAS && tema === "light") {
+        mkdirSync(RAIZ, { recursive: true });
+        writeFileSync(`${RAIZ}/00-foto-sintetica.jpg`, foto);
+      }
+
+      // Estudio.
+      let f = await ficha(page, estanciaId, nombre, "estudios");
+      await f.getByRole("button", { name: "Agregar estudio" }).click();
+      const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
+      await tarjeta.locator('input[data-entrada="camara"]').setInputFiles({
+        name: "IMG_0001.jpg",
+        mimeType: "image/jpeg",
+        buffer: foto,
+      });
+      const paso = pasoRecorte(page);
+      await expect(paso.getByText("Se encontró la hoja.", { exact: false })).toBeVisible({
+        timeout: 20_000,
+      });
+      const { r } = await esquinas(page);
+      r.forEach((p, i) => {
+        expect(Math.abs(p.x - HOJA_EN_PERSPECTIVA[i].x)).toBeLessThan(0.03);
+        expect(Math.abs(p.y - HOJA_EN_PERSPECTIVA[i].y)).toBeLessThan(0.03);
+      });
+      await captura(page, `01-recorte-estudio-${sufijo}`);
+      // Arrastre (puntero) con la lupa a la vista: captura y regreso al mismo lugar.
+      const b = await paso.locator('[data-esquina="1"]').boundingBox();
+      const cx = b!.x + b!.width / 2;
+      const cy = b!.y + b!.height / 2;
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx - 12, cy + 10, { steps: 3 });
+      await expect(paso.locator("canvas[data-lupa]")).toBeVisible();
+      await captura(page, `02-recorte-lupa-${sufijo}`);
+      await page.mouse.move(cx, cy, { steps: 3 });
+      await page.mouse.up();
+      await usarRecorte(page);
+      await expect(tarjeta.getByRole("img", { name: "Vista previa del estudio" })).toBeVisible();
+      await captura(page, `03-vista-previa-estudio-${sufijo}`);
+      if (tema === "dark") {
+        // En oscuro solo se miran las pantallas: no se guarda otro estudio.
+        await ctx.close();
+        continue;
+      }
+      await tarjeta.getByRole("button", { name: "Guardar estudio" }).click();
+      await expect(tarjeta).toBeHidden({ timeout: 30_000 });
+      await expect.poll(async () => (await adjuntosDe(estanciaId)).length).toBe(1);
+      const estudio = await descargar((await adjuntosDe(estanciaId))[0].archivo_id);
+      await soloDocumento(page, estudio.bytes);
+      if (CAPTURAS) writeFileSync(`${RAIZ}/04-estudio-guardado.jpg`, estudio.bytes);
+
+      // Documento de una página.
+      await f.getByRole("button", { name: "Agregar documento" }).click();
+      const doc = page.getByRole("dialog", { name: "Agregar documento" });
+      await doc.locator('input[data-entrada="camara"]').setInputFiles({
+        name: "IMG_0002.jpg",
+        mimeType: "image/jpeg",
+        buffer: foto,
+      });
+      await usarRecorte(page, { detectada: true });
+      await doc.getByRole("textbox", { name: "Título" }).fill("Hoja de prueba iPhone");
+      await doc.getByRole("button", { name: "Guardar documento" }).click();
+      await expect(doc).toBeHidden({ timeout: 30_000 });
+      await expect.poll(async () => (await adjuntosDe(estanciaId)).length).toBe(2);
+      const documento = (await adjuntosDe(estanciaId)).find((a) => a.tipo === "documento")!;
+      const pdf = (await descargar(documento.archivo_id)).bytes;
+      await soloDocumento(page, jpegDePdf(pdf));
+      capturaPdf(pdf, "05-pdf-documento");
+
+      // VPA: ✓ → Foto → recorte → guardada y ligada.
+      f = await ficha(page, estanciaId, nombre);
+      await f.getByRole("button", { name: "Resolver: Valoración preanestésica (VPA)" }).click();
+      const aviso = page.getByRole("status").filter({ hasText: "Resuelto" });
+      await expect(aviso).toBeVisible();
+      await captura(page, `06-aviso-foto-vpa-${sufijo}`);
+      const espera = page.waitForEvent("filechooser");
+      await aviso
+        .getByRole("button", { name: "Tomar foto: Valoración preanestésica (VPA)" })
+        .click();
+      const selector = await espera;
+      await selector.setFiles({ name: "IMG_0003.jpg", mimeType: "image/jpeg", buffer: foto });
+      await usarRecorte(page, { detectada: true });
+      await expect(page.getByRole("status").filter({ hasText: "Foto guardada" })).toBeVisible({
+        timeout: 30_000,
+      });
+      await captura(page, `07-foto-vpa-guardada-${sufijo}`);
+      await expect.poll(async () => (await adjuntosDe(estanciaId)).length).toBe(3);
+      const delVpa = (await adjuntosDe(estanciaId)).find((a) => a.pendiente_id === vpa)!;
+      expect(delVpa.titulo).toBe("Valoración preanestésica (VPA)");
+      const pdfVpa = (await descargar(delVpa.archivo_id)).bytes;
+      await soloDocumento(page, jpegDePdf(pdfVpa));
+      capturaPdf(pdfVpa, "08-pdf-vpa");
+      await ctx.close();
+    }
+  } finally {
+    await navegador.close();
+  }
+});

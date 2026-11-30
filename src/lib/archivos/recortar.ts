@@ -84,6 +84,7 @@ export async function prepararFoto(original: Blob): Promise<FotoPreparada> {
     vista.c.style.height = "100%";
     vista.c.style.display = "block";
     vista.c.setAttribute("aria-hidden", "true");
+    vista.c.dataset.vistaRecorte = "";
     // La detección sale de la versión de pantalla (ya reducida), no de la foto completa.
     const ed = Math.min(1, LADO_DETECCION / Math.max(vista.c.width, vista.c.height));
     const det = lienzo(vista.c.width * ed, vista.c.height * ed);
@@ -136,7 +137,11 @@ export async function aplicarRecorte(
     fuente = null;
     const s = lienzo(t.ancho, t.alto);
     salida = s.c;
-    s.ctx.putImageData(new ImageData(recto.datos as Uint8ClampedArray<ArrayBuffer>, t.ancho, t.alto), 0, 0);
+    s.ctx.putImageData(
+      new ImageData(recto.datos as Uint8ClampedArray<ArrayBuffer>, t.ancho, t.alto),
+      0,
+      0,
+    );
     const blob = await new Promise<Blob | null>((r) =>
       s.c.toBlob(r, "image/jpeg", CALIDAD_RECORTE),
     );
