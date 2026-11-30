@@ -129,3 +129,25 @@ jobs:
             worker/package-lock.json
       - run: npm ci --prefix worker
       - run: npm run pruebas:worker
+
+  # La misma suite "como si fueran" las horas traicioneras de Mérida, para que el CI no dependa de
+  # la hora a la que corre: justo después del cambio de guardia (07:05), justo después de la
+  # medianoche (00:10) y el último día del mes a las 23:50 (en UTC ya es otro día y otro mes; no
+  # más tarde: de 23:59 a 00:00 los turnos de atención están cerrados por diseño, ver
+  # docs/estado/reportes/f1-pruebas-sin-hora.md). Postgres desechable con libfaketime, sin tocar
+  # el esquema: ver scripts/bd-reloj.sh.
+  base-de-datos-horas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostgreSQL 16 (servidor) y libfaketime
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q faketime
+          test -x /usr/lib/postgresql/16/bin/initdb || sudo apt-get install -y -q postgresql-16
+      - name: Matriz de horas
+        run: |
+          hoy=$(TZ=America/Merida date +%F)
+          fin_de_mes=$(date -d "$(TZ=America/Merida date +%Y-%m-01) +1 month -1 day" +%F)
+          BD_RELOJ_PARALELO=1 scripts/bd-reloj.sh "$hoy 07:05" "$hoy 00:10" "$fin_de_mes 23:50"

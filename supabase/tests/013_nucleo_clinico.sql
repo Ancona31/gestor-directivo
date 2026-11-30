@@ -532,7 +532,7 @@ end $$;
 select pg_temp.debe_fallar(
   $q$insert into public.incapacidades (unidad_id, servicio_id, paciente_id, cirugia_id, tipo, inicio) values
      ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-      pg_temp.k('titular'), pg_temp.k('cirugia_externa'), 'riesgo_trabajo', current_date)$q$,
+      pg_temp.k('titular'), pg_temp.k('cirugia_externa'), 'riesgo_trabajo', app.fecha_merida(now()))$q$,
   'cirugía de otra persona');
 
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');

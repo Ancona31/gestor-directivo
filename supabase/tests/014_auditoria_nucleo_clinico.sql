@@ -177,15 +177,15 @@ begin
   insert into k values ('cirugia', c);
   insert into public.incapacidades (unidad_id, servicio_id, paciente_id, tipo, inicio)
   values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-          pg_temp.k('paciente'), 'riesgo_trabajo', current_date - 10) returning id into i;
+          pg_temp.k('paciente'), 'riesgo_trabajo', app.fecha_merida(now()) - 10) returning id into i;
   insert into k values ('incapacidad', i);
   -- Otro tipo abierto a la vez sí se permite
   insert into public.incapacidades (unidad_id, servicio_id, paciente_id, tipo, inicio)
   values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-          pg_temp.k('paciente'), 'enfermedad_general', current_date - 3);
+          pg_temp.k('paciente'), 'enfermedad_general', app.fecha_merida(now()) - 3);
   assert pg_temp.error_de($q$insert into public.incapacidades (unidad_id, servicio_id, paciente_id, tipo, inicio)
     values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-            pg_temp.k('paciente'), 'riesgo_trabajo', current_date)$q$) like '23505:%',
+            pg_temp.k('paciente'), 'riesgo_trabajo', app.fecha_merida(now()))$q$) like '23505:%',
     'segunda incapacidad abierta del mismo tipo';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
@@ -193,7 +193,7 @@ update public.incapacidades set cerrada_en = now(), motivo_cierre = 'Alta labora
 -- Cerrada la anterior, una nueva del mismo tipo es válida (recaída o nuevo accidente)
 insert into public.incapacidades (unidad_id, servicio_id, paciente_id, tipo, inicio)
 values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-        pg_temp.k('paciente'), 'riesgo_trabajo', current_date);
+        pg_temp.k('paciente'), 'riesgo_trabajo', app.fecha_merida(now()));
 reset role;
 do $$
 declare c auditoria.cambios;

@@ -167,7 +167,10 @@ end $$;
 reset role;
 
 -- ── 2. Posquirúrgico: cirujano, suplencia, rol quieto ──────────────────────────
--- Persona con cirugía de urgencia ya cerrada por M1 (la registra Quirófano; aquí el superusuario)
+-- Persona con cirugía de urgencia ya cerrada por M1 (la registra Quirófano; aquí el superusuario).
+-- Entró y salió de quirófano en ESTA guardia y antes de ahora (tercios del tramo guardia → ahora):
+-- "Hoy en el piso" cuenta las realizadas por guardia (07:00 a 07:00); con "now() − 3 h" la
+-- cirugía caía en la guardia anterior entre las 07:00 y las 10:00 de Mérida.
 insert into public.pacientes (id, unidad_id, servicio_id, nss, agregado, nombre_completo, sexo)
 values ('00000000-0000-0000-0000-00000000aa01', '00000000-0000-0000-0000-0000000000a1',
         '00000000-0000-0000-0000-0000000000b1', '3000000001', '1M1960OR', 'Paciente Operado', 'M'),
@@ -177,7 +180,8 @@ insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, origen, es
                              cerrada_por, entrada_quirofano, salida_quirofano, sangrado_ml, diagnostico_cie10)
 select x.id, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', x.paciente, 'urgencia',
        'realizada', (select id from public.cat_procedimientos where servicio_id = '00000000-0000-0000-0000-0000000000b1' and nombre = x.proc), x.cirujano,
-       now() - interval '3 hours', now() - interval '1 hour', x.sangrado, x.cie10
+       app.guardia_desde() + (now() - app.guardia_desde()) / 3, app.guardia_desde() + (now() - app.guardia_desde()) * 2 / 3,
+       x.sangrado, x.cie10
   from (values ('00000000-0000-0000-0000-00000000cc01'::uuid, '00000000-0000-0000-0000-00000000aa01'::uuid,
                 'Clavo centromedular de fémur', '00000000-0000-0000-0000-000000000101'::uuid, 50, 'S72.3'),
                ('00000000-0000-0000-0000-00000000cc02', '00000000-0000-0000-0000-00000000aa02',
