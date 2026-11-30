@@ -174,3 +174,27 @@ for (const ancho of [1440, 390] as const) {
     });
   }
 }
+
+/** Preferencias del sistema: sin transparencia y con más contraste (Chromium, por CDP). */
+for (const preferencia of ["prefers-reduced-transparency", "prefers-contrast"] as const) {
+  test(`acabado 1440 oscuro con ${preferencia}`, async ({ browser }) => {
+    ampliarDispositivos(SERVICIO);
+    const ctx = await contexto(browser, 1440, "dark");
+    const page = await ctx.newPage();
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send("Emulation.setEmulatedMedia", {
+      features: [
+        { name: "prefers-color-scheme", value: "dark" },
+        {
+          name: preferencia,
+          value: preferencia === "prefers-contrast" ? "more" : "reduce",
+        },
+      ],
+    });
+    await page.goto(`/e/${await crearEnlacePersona(SERVICIO, RESIDENTE)}`);
+    await expect(page).toHaveURL(/\/(hoy|inicio)$/);
+    await page.waitForLoadState("networkidle");
+    await foto(page, ETAPA!, `1440-oscuro-hoy-${preferencia.replace("prefers-", "")}`);
+    await ctx.close();
+  });
+}
