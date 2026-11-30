@@ -48,6 +48,9 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
   solicitar_ambulancia: "Solicitar ambulancia",
   codigo_cie10: "Anotar código CIE-10",
   complemento_diagnostico: "Escribir complemento diagnóstico",
+  preguntar_cirugia: "¿Va a requerir cirugía?",
+  anotar_cama: "Anotar la cama del otro servicio",
+  programar_cirugia: "Programar cirugía",
 };
 
 /** Pendientes manuales rápidos que ofrece la burbuja (§7), en orden. */
@@ -124,6 +127,7 @@ export type GrupoPendiente =
   | "preguntas"
   | "ambulancia"
   | "otro_servicio"
+  | "programar"
   | "otros";
 
 export const GRUPO_PENDIENTE: Record<TipoPendiente, GrupoPendiente> = {
@@ -148,8 +152,11 @@ export const GRUPO_PENDIENTE: Record<TipoPendiente, GrupoPendiente> = {
   preguntar_anticoagulante: "preguntas",
   codigo_cie10: "preguntas",
   complemento_diagnostico: "preguntas",
+  preguntar_cirugia: "preguntas",
   solicitar_ambulancia: "ambulancia",
   a_cargo_otro_servicio: "otro_servicio",
+  anotar_cama: "otro_servicio",
+  programar_cirugia: "programar",
   otro: "otros",
 };
 
@@ -166,6 +173,7 @@ export const ETIQUETA_GRUPO: Record<GrupoPendiente | "sin_actualizar_hoy", strin
   preguntas: "Preguntas pendientes del ingreso",
   ambulancia: "Ambulancias por pedir",
   otro_servicio: "A cargo de otro servicio",
+  programar: "Por programar",
   otros: "Otros",
   sin_actualizar_hoy: "Sin actualizar hoy",
 };
@@ -213,7 +221,20 @@ export const ETIQUETA_DECISION: Record<DecisionPendiente, string> = {
   hecho: "Hecho",
   no_aplica: "Ya no aplica",
   consulta_externa: "Se resuelve en consulta externa",
+  anulado: "Anulado",
 };
+
+/**
+ * Motivos de anular un pendiente agregado por error (0141): lista de un toque más "Otro" con su
+ * texto. La base guarda el texto en cierre_nota y la clave en datos.anulado.motivo.
+ */
+export type MotivoAnulacion = "repetido" | "paciente_equivocado" | "no_se_pidio" | "otro";
+export const MOTIVOS_ANULACION: readonly { valor: MotivoAnulacion; etiqueta: string }[] = [
+  { valor: "repetido", etiqueta: "Repetido" },
+  { valor: "paciente_equivocado", etiqueta: "Paciente equivocado" },
+  { valor: "no_se_pidio", etiqueta: "No se pidió" },
+  { valor: "otro", etiqueta: "Otro" },
+];
 
 export const ETIQUETA_TAREA_PREPARACION: Record<TareaPreparacion, string> = {
   ayuno: "Indicar ayuno",

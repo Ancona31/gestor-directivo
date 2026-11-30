@@ -9,6 +9,11 @@
  *   1–59 minutos       → "12 min"
  *   1–23 horas         → "3 h"            (horas completas)
  *   1 día o más        → "1 día", "2 días" (días completos de 24 h)
+ *
+ * La antigüedad se mide desde el NACIMIENTO del pendiente (`nacio_en`, 0141), que la base hereda
+ * al reabrir (deshacer, valoración anulada, volver a pedirlo enseguida): nunca vuelve a cero.
+ * `pasaDelUmbral` es la ÚNICA regla de "pendiente antiguo" (alerta de 72 h, configurable por el
+ * jefe): la usan el tablero del jefe, la vista completa, la ficha y Hoy en el piso.
  */
 
 const ZONA = "America/Merida";
@@ -58,4 +63,34 @@ export function fechaHoraMerida(iso: string | Date): string {
     timeZone: ZONA,
   });
   return `${fecha}, ${hora}`;
+}
+
+/** Umbral de fábrica de la alerta de pendientes antiguos (banderas.censo.alerta_pendiente_horas). */
+export const UMBRAL_ANTIGUEDAD_FABRICA = 72;
+
+/** Horas sin resolver desde el nacimiento (puede ser fraccionaria; nunca negativa). */
+export function horasSinResolver(nacio: string | Date, ahora: string | Date = new Date()): number {
+  const ms = instante(ahora) - instante(nacio);
+  return Number.isFinite(ms) ? Math.max(0, ms) / HORA : 0;
+}
+
+/**
+ * ¿El pendiente abierto pasa del umbral? Estrictamente MÁS de `umbralHoras` desde su nacimiento
+ * ("más de 72 h"): a las 72 h justas todavía no. Un umbral inválido usa el de fábrica.
+ */
+export function pasaDelUmbral(
+  nacio: string | Date | null | undefined,
+  umbralHoras: number = UMBRAL_ANTIGUEDAD_FABRICA,
+  ahora: string | Date = new Date(),
+): boolean {
+  if (!nacio) return false;
+  const umbral =
+    Number.isFinite(umbralHoras) && umbralHoras > 0 ? umbralHoras : UMBRAL_ANTIGUEDAD_FABRICA;
+  return instante(ahora) - instante(nacio) > umbral * HORA;
+}
+
+/** "72 h" · "48 h" · "7 días": el umbral dicho corto (días si es múltiplo de 24 y ≥ 4 días). */
+export function textoUmbral(horas: number): string {
+  if (horas >= 96 && horas % 24 === 0) return `${horas / 24} días`;
+  return `${horas} h`;
 }

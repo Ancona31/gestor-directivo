@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import {
   Boton,
   Campo,
@@ -23,11 +23,13 @@ import {
   formatoDiagnostico,
   ETIQUETA_PENDIENTE,
   ETIQUETA_RESULTADO_VALORACION,
+  EMBUDO_DE_PENDIENTE,
   ETIQUETA_VIA,
   GRUPO_PENDIENTE,
+  camaAjena,
   esDeProtocolo,
   esPendienteDeDiagnostico,
-  haceCuanto,
+  nacimiento,
   type RenglonHistorial,
   type AlertaLab,
   type EstudioLab,
@@ -55,6 +57,7 @@ import {
   useHistorialPendientes,
 } from "./HistorialPendientes";
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
+import { OpcionesPendiente } from "./AnularPendiente";
 import { usePiso } from "./contexto";
 import { LabsPersonalizados } from "./LabsPersonalizados";
 import {
@@ -65,6 +68,8 @@ import {
   hora,
   ICONO_GRUPO,
   textoCama,
+  textoEnProceso,
+  TextoAntiguedad,
   textoSexo,
 } from "./piezas";
 
@@ -173,6 +178,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   // Historial (0136): protocolo siempre a la vista y "Otros pendientes completados".
   const [detalle, setDetalle] = useState<string | null>(null);
   const [verOtros, setVerOtros] = useState(false);
+  const [verAnulados, setVerAnulados] = useState(false);
   const { historial, recargar: recargarHistorial } = useHistorialPendientes(
     p.estancia_id,
     p.pendientes.map((x) => x.id).join(","),
@@ -185,6 +191,42 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   // (abierta o hecha), y no se va a "Otros pendientes completados".
   const abiertosOtros = pendientes.filter((x) => !esDeProtocolo(x.tipo) && x.tipo !== "rx_control");
   const otrosCompletados = (historial?.otros ?? []).filter((r) => r.tipo !== "rx_control");
+  // Solo el jefe los recibe (0142): lo anulado, apagado, con motivo y quién.
+  const anulados = historial?.anulados ?? [];
+
+  // Abierta desde "Pendientes más antiguos" (?pendiente=): lleva el foco a ese renglón.
+  const enfocado = useRef<string | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("pendiente");
+    if (!id || enfocado.current === id || !p.pendientes.some((x) => x.id === id)) return;
+    enfocado.current = id;
+    // La ficha entra animada (inspector u hoja empujada, que al abrir enfoca su "Volver"): se
+    // reintenta hasta que el renglón conserve el foco (al menos 1 s, como mucho 6 s). Si la
+    // persona toca o teclea algo antes, se deja de insistir.
+    let intentos = 0;
+    let estable = 0;
+    const soltar = () => {
+      window.clearInterval(t);
+      window.removeEventListener("pointerdown", soltar, true);
+      window.removeEventListener("keydown", soltar, true);
+    };
+    window.addEventListener("pointerdown", soltar, true);
+    window.addEventListener("keydown", soltar, true);
+    const t = window.setInterval(() => {
+      // El visible: la ficha puede estar montada dos veces (inspector y hoja del teléfono).
+      const boton = [
+        ...document.querySelectorAll<HTMLElement>(`[id="pendiente-${id}"] > button`),
+      ].find((x) => x.getClientRects().length > 0);
+      if (boton && document.activeElement === boton) estable++;
+      else if (boton) {
+        estable = 0;
+        boton.focus({ preventScroll: true });
+        boton.scrollIntoView({ block: "center" });
+      }
+      if ((estable >= 3 && intentos >= 10) || ++intentos > 60) soltar();
+    }, 100);
+    return soltar;
+  }, [p.pendientes]);
   const { lista: fotosPendientes } = useFotosDePendientes(p.estancia_id);
   const rxControl: RenglonProtocolo[] = [
     ...(historial?.otros ?? [])
@@ -238,7 +280,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   const renglonDetalle =
     detalle === null
       ? null
-      : ([...(historial?.protocolo ?? []), ...(historial?.otros ?? [])].find(
+      : ([...(historial?.protocolo ?? []), ...(historial?.otros ?? []), ...anulados].find(
           (r) => r.id === detalle,
         ) ?? null);
 
@@ -246,19 +288,41 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   function filaAbierta(x: (typeof pendientes)[number]) {
     const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
     const g = ICONO_GRUPO[GRUPO_PENDIENTE[x.tipo]];
+    const nacio = nacimiento(x);
+    // Programar, "¿Va a requerir cirugía?" y "Anotar la cama" se resuelven en su embudo.
+    const embudo = EMBUDO_DE_PENDIENTE[x.tipo];
     return (
       <FilaLista
         key={x.id}
-        chevron={false}
-        etiqueta={esPendienteDeDiagnostico(x.tipo) ? `Corregir: ${texto}` : `Resolver: ${texto}`}
-        onClick={() =>
-          esPendienteDeDiagnostico(x.tipo)
-            ? setModalDx(true)
-            : piso.resolver(x.id, texto, {
-                estanciaId: p.estancia_id,
-                tipo: x.tipo,
-                paciente: p.paciente.nombre,
-              })
+        id={`pendiente-${x.id}`}
+        chevron={Boolean(embudo)}
+        href={embudo ? `/censo/${p.estancia_id}/${embudo.embudo}` : undefined}
+        transicion="presentar"
+        etiqueta={
+          embudo
+            ? `${embudo.etiqueta}: ${texto}`
+            : esPendienteDeDiagnostico(x.tipo)
+              ? `Corregir: ${texto}`
+              : `Resolver: ${texto}`
+        }
+        extremo={
+          // Anular es para lo agregado a mano por error; lo que nace solo se cierra con su
+          // decisión ("No aplica", "Sin protocolo"). Sin ruido de ⋯ en el protocolo.
+          x.puede_anular && !x.nace_solo ? (
+            <OpcionesPendiente p={x} texto={texto} paciente={p.paciente.nombre} />
+          ) : undefined
+        }
+        onClick={
+          embudo
+            ? undefined
+            : () =>
+                esPendienteDeDiagnostico(x.tipo)
+                  ? setModalDx(true)
+                  : piso.resolver(x.id, texto, {
+                      estanciaId: p.estancia_id,
+                      tipo: x.tipo,
+                      paciente: p.paciente.nombre,
+                    })
         }
         inicio={
           <span className="flex items-center gap-3">
@@ -273,8 +337,10 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         detalle={detallePendiente({
           nuevo: nuevosAlAbrir.has(x.id),
           delJefe: Boolean(x.del_jefe),
-          encadenado: x.origen === "cadena",
-          hace: haceCuanto(x.creado_en),
+          // Un reabierto (deshacer, valoración anulada) es el mismo pendiente: no es eslabón.
+          encadenado: x.origen === "cadena" && !x.nacio_de,
+          hace: <TextoAntiguedad nacio={nacio} umbral={piso.umbralAntiguedad} />,
+          enProceso: textoEnProceso(nacio, x.proceso_desde),
         })}
       />
     );
@@ -287,6 +353,11 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       // El código CIE-10 y el complemento se resuelven corrigiendo el diagnóstico.
       if (esPendienteDeDiagnostico(x.tipo)) {
         setModalDx(true);
+        return;
+      }
+      const embudo = EMBUDO_DE_PENDIENTE[x.tipo];
+      if (embudo) {
+        router.push(`/censo/${p.estancia_id}/${embudo.embudo}`);
         return;
       }
       piso.resolver(
@@ -360,7 +431,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     <div className={clases("flex flex-col", enInspector ? "gap-3.5" : "gap-4 pb-4")}>
       {!enInspector ? (
         <div className="flex items-center gap-3 px-1 pt-1">
-          <CajaCama cama={p.cama} via={p.via_ingreso} />
+          <CajaCama cama={p.cama} ajena={camaAjena(p)} />
           <div className="flex min-w-0 flex-col">
             <h2 className="truncate text-titulo-2 font-bold text-texto select-text">
               {p.paciente.nombre}
@@ -530,6 +601,15 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                   onClick={() => setVerOtros(true)}
                 />
               ) : null}
+              {anulados.length > 0 ? (
+                <FilaLista
+                  icono="basura"
+                  colorIcono="gris"
+                  titulo={<span className="text-texto-secundario">Anulados</span>}
+                  valor={String(anulados.length)}
+                  onClick={() => setVerAnulados(true)}
+                />
+              ) : null}
             </Lista>
           </div>
           <OtrosCompletados
@@ -538,6 +618,14 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             otros={otrosCompletados}
             alElegir={(r) => setDetalle(r.id)}
             paciente={p.paciente.nombre}
+          />
+          <OtrosCompletados
+            abierto={verAnulados}
+            alCerrar={() => setVerAnulados(false)}
+            otros={anulados}
+            alElegir={(r) => setDetalle(r.id)}
+            paciente={p.paciente.nombre}
+            titulo="Anulados"
           />
           <DetallePendiente
             r={renglonDetalle}
@@ -638,7 +726,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     icono="cama"
                     color="azul"
                     titulo="Cambiar de cama"
-                    detalle={textoCama(p.cama, p.via_ingreso)}
+                    detalle={textoCama(p.cama, camaAjena(p))}
                   />
                   <FilaAccion
                     href={`/censo/${p.estancia_id}/tercer-nivel`}
@@ -655,13 +743,26 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     href={`/censo/${p.estancia_id}/otro-servicio`}
                     icono="edificio"
                     color="morado"
-                    titulo="A cargo de otro servicio"
+                    titulo="Pasa a otro servicio / manejo conjunto"
                     detalle={
                       p.a_cargo_otro_servicio
-                        ? `${p.a_cargo_otro_servicio.servicio ?? "Otro servicio"} · ${p.a_cargo_otro_servicio.motivo}`
-                        : "Motivo obligatorio"
+                        ? `Ahora: ${p.a_cargo_otro_servicio.servicio ?? "Otro servicio"} · ${p.a_cargo_otro_servicio.motivo}`
+                        : "Servicio, motivo y cama"
                     }
                   />
+                  {p.a_cargo_otro_servicio || camaAjena(p) ? (
+                    <FilaAccion
+                      href={`/censo/${p.estancia_id}/regresa`}
+                      icono="entrar"
+                      color="azul"
+                      titulo="Regresa a Ortopedia"
+                      detalle={
+                        camaAjena(p)
+                          ? `Elige su cama de Ortopedia · ahora ${p.cama ?? "sin cama"}`
+                          : `Se queda en la ${p.cama ?? "misma"} o elige otra`
+                      }
+                    />
+                  ) : null}
                   <FilaAccion
                     href={`/censo/${p.estancia_id}/egreso`}
                     icono="salir"
@@ -736,7 +837,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     }
                   />
                   <FilaLista titulo="Agregado" valor={p.paciente.agregado ?? "—"} />
-                  <FilaLista titulo="Cama" valor={textoCama(p.cama, p.via_ingreso)} />
+                  <FilaLista titulo="Cama" valor={textoCama(p.cama, camaAjena(p))} />
                   <FilaLista
                     titulo="Ingreso"
                     valor={`${fechaCorta(p.ingreso_en)} ${hora(p.ingreso_en)} · ${ETIQUETA_VIA[p.via_ingreso]}`}
@@ -1105,12 +1206,18 @@ function detallePendiente({
   delJefe,
   encadenado,
   hace,
+  enProceso,
 }: {
   nuevo: boolean;
   delJefe: boolean;
   encadenado: boolean;
-  /** Cuánto lleva sin completarse ("hace 3 h"): discreto, sin color. */
-  hace: string;
+  /**
+   * Cuánto lleva sin completarse ("hace 3 h"), desde su nacimiento: discreto, sin color; en
+   * negritas con el tono de atención si pasa del umbral del jefe (TextoAntiguedad).
+   */
+  hace: ReactNode;
+  /** Eslabón de una cadena: "en proceso desde hace 3 días". */
+  enProceso?: string | null;
 }) {
   const partes = [
     nuevo ? (
@@ -1121,9 +1228,12 @@ function detallePendiente({
     ) : null,
     delJefe ? <span key="j">Del jefe</span> : null,
     encadenado ? <span key="e">Encadenado</span> : null,
-    <span key="h" data-antiguedad="" suppressHydrationWarning>
-      {hace}
-    </span>,
+    <span key="h">{hace}</span>,
+    enProceso ? (
+      <span key="p" suppressHydrationWarning>
+        {enProceso}
+      </span>
+    ) : null,
   ].filter(Boolean);
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 text-pie">

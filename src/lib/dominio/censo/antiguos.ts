@@ -1,0 +1,91 @@
+/**
+ * Pendientes más antiguos del servicio (docs/decisiones/2026-11-30-historial-de-pendientes.md,
+ * "alerta de 72 horas"): lo que devuelve app.pendientes_antiguos() (0142, solo el jefe) y cómo se
+ * arma la tarjeta del tablero y la vista completa. Puro y probado (antiguos.test.ts). Si un
+ * pendiente pasa del umbral lo decide SOLO `pasaDelUmbral` (antiguedad.ts).
+ */
+import { pasaDelUmbral, UMBRAL_ANTIGUEDAD_FABRICA } from "./antiguedad";
+import type { GrupoPendiente } from "./etiquetas";
+import type { TipoPendiente } from "./tipos";
+
+export interface PendienteAntiguoCrudo {
+  pendiente_id: string;
+  estancia_id: string;
+  cama: string | null;
+  nombre: string;
+  tipo: TipoPendiente;
+  grupo: string;
+  descripcion: string | null;
+  origen: string;
+  del_jefe: boolean;
+  creado_en: string;
+  nacio_en: string;
+  nacio_de: string | null;
+  proceso_desde: string;
+  creado_por: { id: string; nombre: string | null } | null;
+}
+
+export interface PendientesAntiguosCrudo {
+  generado_en: string;
+  umbral_horas: number | null;
+  pendientes: PendienteAntiguoCrudo[];
+}
+
+export interface PendienteAntiguo extends PendienteAntiguoCrudo {
+  /** Pasa del umbral (alerta). */
+  alerta: boolean;
+}
+
+export interface PendientesAntiguos {
+  generadoEn: string;
+  umbralHoras: number;
+  /** Del más viejo al más nuevo (todos los sin resolver del servicio). */
+  lista: PendienteAntiguo[];
+  /** Cuántos pasan del umbral. */
+  enAlerta: number;
+  /** Grupos presentes, en el orden en que aparecen (filtro de la vista completa). */
+  grupos: GrupoPendiente[];
+}
+
+/** Arma la lista: orden del más viejo al más nuevo, alerta por umbral, conteo y grupos. */
+export function armarAntiguos(
+  crudo: PendientesAntiguosCrudo,
+  ahora: string | Date = crudo.generado_en,
+): PendientesAntiguos {
+  const umbralHoras =
+    typeof crudo.umbral_horas === "number" && crudo.umbral_horas > 0
+      ? crudo.umbral_horas
+      : UMBRAL_ANTIGUEDAD_FABRICA;
+  const lista = [...(crudo.pendientes ?? [])]
+    .sort(
+      (a, b) =>
+        Date.parse(a.nacio_en) - Date.parse(b.nacio_en) ||
+        a.pendiente_id.localeCompare(b.pendiente_id),
+    )
+    .map((p) => ({ ...p, alerta: pasaDelUmbral(p.nacio_en, umbralHoras, ahora) }));
+  const grupos: GrupoPendiente[] = [];
+  for (const p of lista) {
+    const g = p.grupo as GrupoPendiente;
+    if (!grupos.includes(g)) grupos.push(g);
+  }
+  return {
+    generadoEn: crudo.generado_en,
+    umbralHoras,
+    lista,
+    enAlerta: lista.filter((p) => p.alerta).length,
+    grupos,
+  };
+}
+
+/** Filtra por grupo ("todos" = sin filtro); conserva el orden. */
+export function filtrarAntiguos(
+  lista: readonly PendienteAntiguo[],
+  grupo: GrupoPendiente | "todos" | null | undefined,
+): PendienteAntiguo[] {
+  return !grupo || grupo === "todos" ? [...lista] : lista.filter((p) => p.grupo === grupo);
+}
+
+/** Ruta de la ficha del paciente abierta en ese pendiente. */
+export function rutaFichaPendiente(p: Pick<PendienteAntiguoCrudo, "estancia_id" | "pendiente_id">) {
+  return `/censo?paciente=${encodeURIComponent(p.estancia_id)}&pendiente=${encodeURIComponent(p.pendiente_id)}`;
+}

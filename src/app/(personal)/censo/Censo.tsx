@@ -24,13 +24,25 @@ import {
   type ColumnaDatos,
 } from "@/componentes/ui";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
-import { ETIQUETA_ESTADO, ETIQUETA_PENDIENTE, type EstadoEstancia } from "@/lib/dominio/censo";
+import {
+  ETIQUETA_ESTADO,
+  ETIQUETA_PENDIENTE,
+  camaAjena,
+  type EstadoEstancia,
+} from "@/lib/dominio/censo";
 import { crearPendienteAccion } from "../_piso/acciones";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { AvisoSesionVencida } from "../_piso/Estados";
 import { AgregarPendiente, ENCABEZADO_COPIA, textoCopia, textoDiagnostico } from "../_piso/Ficha";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
-import { AlertasEnLinea, CajaCama, fechaCorta, plural, textoCama } from "../_piso/piezas";
+import {
+  AlertasEnLinea,
+  CajaCama,
+  CLASE_TEXTO_CAMA_AJENA,
+  fechaCorta,
+  plural,
+  textoCama,
+} from "../_piso/piezas";
 
 type Filtro = "todos" | "pendientes" | "estancia" | "sin_actualizar";
 
@@ -67,7 +79,7 @@ function nivelHb(p: PacienteDelCenso): "rojo" | "amarillo" | null {
 }
 
 function etiquetaFila(p: PacienteDelCenso) {
-  return `${p.paciente.nombre}, ${textoCama(p.cama, p.via_ingreso).toLowerCase()}`;
+  return `${p.paciente.nombre}, ${textoCama(p.cama, camaAjena(p)).toLowerCase()}`;
 }
 
 /** Columnas de la tabla densa (§11). Solo la cama queda fija; nombre y NSS no se ocultan. */
@@ -80,10 +92,13 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
     valor: (p) => p.cama ?? "~",
     numerica: true,
     celda: (p) =>
-      p.via_ingreso === "otro_servicio" ? (
-        <span className="inline-flex items-center gap-1 font-semibold text-[color-mix(in_srgb,var(--color-sistema-morado)_85%,var(--color-texto))]">
+      camaAjena(p) ? (
+        <span
+          className={`inline-flex items-center gap-1 font-semibold ${CLASE_TEXTO_CAMA_AJENA}`}
+          title="Cama de otro servicio"
+        >
           <Icono nombre="edificio" tamano={12} grosor={2.2} />
-          {p.cama ?? "Otro"}
+          {p.cama ?? "Sin cama"}
         </span>
       ) : p.cama ? (
         <span className="font-semibold">{p.cama}</span>
@@ -379,6 +394,7 @@ export function Censo(props: {
         archivos: props.censo.config.adjuntos_max_por_estancia,
         mb: props.censo.config.adjuntos_mb_por_estancia,
       }}
+      umbralAntiguedad={props.censo.config.alerta_pendiente_horas}
     >
       <Contenido {...props} />
     </ProveedorPiso>
@@ -748,6 +764,7 @@ function Contenido({
 
         <div
           className="flex min-w-0 flex-col gap-2"
+          data-reserva-inspector={elegido ? "si" : "no"}
           style={{ paddingRight: elegido ? ANCHO_INSPECTOR + 8 : undefined }}
         >
           <AvisoSesionVencida esJefe={esJefe} />
@@ -866,8 +883,8 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
   return (
     <FilaLista
       onClick={alAbrir}
-      etiqueta={`${p.paciente.nombre}, ${textoCama(p.cama, p.via_ingreso)}${p.pendientes.length ? `, ${plural(p.pendientes.length, "pendiente", "pendientes")}` : ""}`}
-      inicio={<CajaCama cama={p.cama} via={p.via_ingreso} semaforo={semaforoDe(p)} />}
+      etiqueta={`${p.paciente.nombre}, ${textoCama(p.cama, camaAjena(p))}${p.pendientes.length ? `, ${plural(p.pendientes.length, "pendiente", "pendientes")}` : ""}`}
+      inicio={<CajaCama cama={p.cama} ajena={camaAjena(p)} semaforo={semaforoDe(p)} />}
       titulo={
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate font-semibold">{p.paciente.nombre}</span>

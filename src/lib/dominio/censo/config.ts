@@ -59,6 +59,11 @@ export interface ConfigCenso {
    * el jefe en Jefatura › Servicio (0093). Vacía de fábrica; siempre se ofrece además "Otra".
    */
   unidades_destino: string[];
+  /**
+   * Horas sin resolver a partir de las cuales un pendiente es alerta (0142; de fábrica 72). Lo
+   * cambia el jefe en Configuración › Servicio. La regla está en `pasaDelUmbral` (antiguedad.ts).
+   */
+  alerta_pendiente_horas: number;
 }
 
 /** Modos de asignación del médico tratante (banderas.censo.tratante_modo, 0073). */
@@ -124,6 +129,7 @@ export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
   adjuntos_max_por_estancia: 30,
   adjuntos_mb_por_estancia: 60,
   unidades_destino: [],
+  alerta_pendiente_horas: 72,
 });
 
 function mismoTipo(fabrica: unknown, valor: unknown): boolean {

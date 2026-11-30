@@ -38,6 +38,8 @@ create or replace function pg_temp.abiertos(n text) returns text[]
 language sql as $$
   select coalesce(array_agg(tipo::text order by tipo::text), '{}') from public.pendientes
    where estancia_id = pg_temp.k(n) and estado = 'abierto'
+     -- Los que nacen solos de 0151–0152 se prueban en 150_otro_servicio_programar.sql.
+     and tipo not in ('programar_cirugia', 'anotar_cama')
 $$;
 create or replace function pg_temp.claves(n text) returns text[]
 language sql as $$
@@ -271,7 +273,7 @@ do $$
 begin
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_hb => 12, p_tp_seg => 12, p_plaquetas => 200000);
   perform app.fn_completar_ingreso(pg_temp.k('urg'), p_protocolo => array['ecg', 'rx_lesion', 'rx_torax']);
-  perform app.fn_cancelar_pendiente(id) from public.pendientes where estancia_id = pg_temp.k('urg') and tipo in ('vpo', 'vpa')
+  perform app.fn_cancelar_pendiente(id, 'Ya no lo necesita') from public.pendientes where estancia_id = pg_temp.k('urg') and tipo in ('vpo', 'vpa')
      and estado = 'abierto';
   assert (pg_temp.est('urg')).estado = 'listo_para_programar', pg_temp.claves('urg')::text;
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tsh => 4.5);
@@ -320,8 +322,11 @@ begin
   perform app.fn_a_cargo_otro_servicio(pg_temp.k('otro'), 'Infarto', 'Medicina interna');
   r := app.fn_actualizacion_diaria(pg_temp.k('otro'), 'sigue_igual');
   assert r #>> '{actualizacion,valor}' = 'sigue_igual' and r #>> '{actualizacion,texto}' is null, 'nota opcional';
-  r := app.fn_actualizacion_diaria(pg_temp.k('otro'), 'regresa_ortopedia', 'Ya estable');
+  -- "Regresa a Ortopedia" pide la cama (0151): fn_regresa_ortopedia, con la misma actualización.
+  r := app.fn_regresa_ortopedia(pg_temp.k('otro'), 'R-1', false, 'Ya estable');
   assert not ('a_cargo_otro_servicio' = any (pg_temp.abiertos('otro'))), 'regresa: se resuelve';
+  assert exists (select from public.pendiente_actualizaciones u where u.estancia_id = pg_temp.k('otro')
+                    and u.valor = 'regresa_ortopedia' and u.texto = 'Ya estable');
   assert (pg_temp.est('otro')).estado = 'en_evolucion';
   assert pg_temp.error_de(format($q$select app.fn_actualizacion_diaria(%L, 'regresa_ortopedia')$q$, pg_temp.k('otro')))
     like '22023:%';

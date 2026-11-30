@@ -17,3 +17,14 @@
 - **La radiografía de la lesión** es renglón del protocolo y nace pendiente siempre.
 - **Radiografía de control posquirúrgica:** al completarse una cirugía aparece sola como pendiente. El residente la marca como completada y agrega la foto si la tiene; si no, sigue pendiente.
 - **Antigüedad:** el sistema guarda fecha y hora en que nació cada pendiente y muestra cuánto tiempo lleva sin completarse.
+
+## La antigüedad no se puede falsear; alerta de 72 horas (Ángel, 30 nov)
+
+Para qué sirve la fecha de nacimiento: el jefe lleva el seguimiento (por ejemplo, desde cuándo se pidió una interconsulta a cardiología, para reclamar) y comprueba que el trabajo se hace. Por eso:
+
+- **Posquirúrgico:** solo nace la radiografía de control, no la de la lesión (queda como está).
+- **Deshacer conserva la fecha de nacimiento.** Deshacer un "hecho" reabre el mismo pendiente con su fecha original; el contador nunca vuelve a cero. No debe existir ninguna vía para reiniciar la antigüedad de un pendiente que sigue sin hacerse (ni deshacer, ni anular y volver a crear sin dejar rastro).
+- **Pendiente agregado por error:** se puede quitar, pero como anulación con motivo y registro (sin borrar), visible para el jefe.
+- **Alerta de 72 horas:** un pendiente con más de 72 horas sin resolver es alerta. En la consola del jefe (tablero del servicio) hay una vista de los pendientes más antiguos por completar, con esa alerta.
+
+Criterio del orquestador, por confirmar con Ángel al verlo: el umbral de 72 h es configurable por el jefe; anula sin restricción quien creó el pendiente durante los primeros 10 minutos y después solo el jefe; los pendientes que nacen solos (protocolo, Rx de control) no se anulan por el personal; el jefe ve los anulados.

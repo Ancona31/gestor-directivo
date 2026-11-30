@@ -22,6 +22,7 @@ import type {
   ValorActualizacion,
   MedioEgreso,
   DecisionPendiente,
+  MotivoAnulacion,
   TareaPreparacion,
 } from "@/lib/dominio/censo";
 import type { MotivoSemaforo } from "@/lib/dominio/censo";
@@ -513,6 +514,25 @@ export async function deshacerPendiente(
   })) as unknown as { pendiente: Pendiente; cancelado: Pendiente | null };
 }
 
+/**
+ * Quitar un pendiente agregado por error = ANULAR (0141), no borrar: motivo obligatorio (lista
+ * de un toque o "otro" con texto), quién y cuándo, en la auditoría. Quien lo agregó, en sus
+ * primeros 10 minutos; después, solo el jefe. Los que nacen solos no los anula el personal.
+ * Lo decide la base; repetirlo devuelve el mismo.
+ */
+export async function anularPendiente(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  motivo: MotivoAnulacion,
+  detalle?: string,
+): Promise<{ pendiente: Pendiente; repetido: boolean }> {
+  return (await llamar(
+    cliente,
+    "fn_anular_pendiente",
+    sinVacios({ p_pendiente: pendienteId, p_motivo: motivo, p_detalle: detalle }),
+  )) as unknown as { pendiente: Pendiente; repetido: boolean };
+}
+
 export async function cancelarPendiente(
   cliente: ClienteSupabase,
   pendienteId: string,
@@ -835,6 +855,14 @@ export async function configurarUnidadesDestino(
   return Array.isArray(r) ? r.filter((x): x is string => typeof x === "string") : [];
 }
 
+/** Solo el jefe (0142): horas a partir de las cuales un pendiente es alerta. Devuelve el vigente. */
+export async function configurarAlertaPendientes(
+  cliente: ClienteSupabase,
+  horas: number,
+): Promise<number> {
+  return llamar(cliente, "fn_configurar_alerta_pendientes", { p_horas: horas });
+}
+
 /**
  * Tras el ingreso: lo que falte del diagnóstico (código CIE-10 dejado para "Después", o el
  * complemento) queda como pendiente de regla. Idempotente.
@@ -924,4 +952,149 @@ export interface CargaPorMedico {
 /** Solo el jefe: pacientes que lleva cada médico de base hoy (para decidir reasignaciones). */
 export async function leerCargaPorMedico(cliente: ClienteSupabase): Promise<CargaPorMedico> {
   return (await llamar(cliente, "carga_por_medico", {})) as unknown as CargaPorMedico;
+}
+
+// ── Otro servicio (0151) ───────────────────────────────────────────────────────
+export interface ResultadoCambioServicio {
+  cambioId: string;
+  estado: EstadoEstancia;
+  cama: string | null;
+  camaAjena: boolean;
+  /** "Pasa" a una cama del otro servicio: la cama de Ortopedia que quedó libre. */
+  camaLiberada: string | null;
+}
+
+const aCambio = (r: unknown): ResultadoCambioServicio => {
+  const x = r as {
+    cambio_id: string;
+    estado: EstadoEstancia;
+    cama: string | null;
+    cama_ajena: boolean;
+    cama_liberada?: string | null;
+  };
+  return {
+    cambioId: x.cambio_id,
+    estado: x.estado,
+    cama: x.cama,
+    camaAjena: x.cama_ajena,
+    camaLiberada: x.cama_liberada ?? null,
+  };
+};
+
+/**
+ * Pasa a otro servicio / manejo conjunto: a cargo de ese servicio (actualización diaria) y, si
+ * se va a una cama del otro servicio (`conserva: false`), su cama de Ortopedia se libera ya.
+ * `cama` vacía con `conserva: false` = "no sé la cama" (queda "Sin cama" y su pendiente).
+ */
+export async function pasarAOtroServicio(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: { servicio: string; motivo: string; conserva: boolean; cama?: string },
+): Promise<ResultadoCambioServicio> {
+  return aCambio(
+    await llamar(
+      cliente,
+      "fn_pasa_a_otro_servicio",
+      sinVacios({
+        p_estancia: estanciaId,
+        p_servicio: d.servicio,
+        p_motivo: d.motivo,
+        p_conserva: d.conserva,
+        p_cama: d.cama,
+      }),
+    ),
+  );
+}
+
+/** Regresa a Ortopedia: a una cama (validada: única) o "se queda en la misma" (`misma`). */
+export async function regresarAOrtopedia(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: { cama?: string | null; misma?: boolean; nota?: string; clave?: string },
+): Promise<ResultadoCambioServicio> {
+  return aCambio(
+    await llamar(
+      cliente,
+      "fn_regresa_ortopedia",
+      sinVacios({
+        p_estancia: estanciaId,
+        p_cama: d.cama ?? undefined,
+        p_misma: d.misma,
+        p_nota: d.nota,
+        p_clave_idempotencia: d.clave,
+      }),
+    ),
+  );
+}
+
+/** Deshace "Pasa a otro servicio" o "Regresa a Ortopedia" (10 min; quien lo hizo o el jefe). */
+export async function deshacerCambioServicio(
+  cliente: ClienteSupabase,
+  cambioId: string,
+): Promise<ResultadoCambioServicio> {
+  return aCambio(await llamar(cliente, "fn_deshacer_cambio_servicio", { p_cambio: cambioId }));
+}
+
+/** Responde "¿Va a requerir cirugía?": Sí → protocolo; No → seguimiento con actualización diaria. */
+export async function responderRequiereCirugia(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  requiere: boolean,
+): Promise<{ estado: EstadoEstancia; requiereProtocolo: boolean }> {
+  const r = (await llamar(cliente, "fn_responder_cirugia", {
+    p_estancia: estanciaId,
+    p_requiere: requiere,
+  })) as unknown as { estado: EstadoEstancia; requiere_protocolo: boolean };
+  return { estado: r.estado, requiereProtocolo: r.requiere_protocolo };
+}
+
+/** Servicios del catálogo de interconsultas (Medicina interna, Cardiología…), activos. */
+export async function leerServiciosInterconsulta(cliente: ClienteSupabase): Promise<string[]> {
+  const { data, error } = await cliente
+    .from("cat_servicios_interconsulta")
+    .select("nombre")
+    .eq("activo", true)
+    .order("nombre", { ascending: true });
+  if (error) throw errorCenso(error);
+  return (data ?? []).map((x) => x.nombre);
+}
+
+// ── Programar cirugía (0152) ───────────────────────────────────────────────────
+/** "¿El protocolo está completo y el paciente es apto?" → Sí. */
+export async function confirmarProgramar(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+): Promise<{ confirmadoEn: string }> {
+  const r = (await llamar(cliente, "fn_confirmar_programar", {
+    p_pendiente: pendienteId,
+  })) as unknown as { confirmado_en: string };
+  return { confirmadoEn: r.confirmado_en };
+}
+
+/** → No: lo que hizo falta (cada uno nace como pendiente propio) y, opcional, quién lo pidió. */
+export async function condicionarProgramar(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  d: { faltantes: string[]; otro?: string; pidio?: string; pidioOtro?: string },
+): Promise<{ eventoId: string; pendientes: string[] }> {
+  const r = (await llamar(
+    cliente,
+    "fn_condicionar_programar",
+    sinVacios({
+      p_pendiente: pendienteId,
+      p_faltantes: d.faltantes,
+      p_otro: d.otro,
+      p_pidio: d.pidio,
+      p_pidio_otro: d.pidioOtro,
+    }),
+  )) as unknown as { evento_id: string; pendientes: string[] };
+  return { eventoId: r.evento_id, pendientes: r.pendientes };
+}
+
+/** Deshace un condicionamiento en su plazo: cancela los faltantes que creó. */
+export async function deshacerCondicionProgramar(
+  cliente: ClienteSupabase,
+  eventoId: string,
+): Promise<void> {
+  await llamar(cliente, "fn_deshacer_condicion", { p_evento: eventoId });
 }

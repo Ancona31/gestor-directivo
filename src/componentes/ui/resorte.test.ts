@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   elastico,
   estadoResorte,
@@ -150,5 +150,40 @@ describe("muestrasResorte (fotogramas del compositor)", () => {
   });
   it("si ya está en el destino, solo dos valores", () => {
     expect(muestrasResorte(1, 1, 0, critico, 0.0008)).toEqual([1, 1]);
+  });
+});
+
+describe("bucle compartido de resortes", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("un cuadro que truena no congela a los demás resortes (censo contraído)", () => {
+    const cola: FrameRequestCallback[] = [];
+    let t = 0;
+    const reportados: unknown[] = [];
+    vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => cola.push(f));
+    vi.stubGlobal("reportError", (e: unknown) => reportados.push(e));
+    const roto = new Resorte(0, RESORTES.empuje, () => {
+      throw new Error("nodo desconectado");
+    });
+    let llego = false;
+    const sano = new Resorte(0, RESORTES.empuje, () => {});
+    roto.ir(1);
+    sano.ir(1, { alReposo: () => (llego = true) });
+    for (let i = 0; i < 300 && cola.length; i++) {
+      t += 1000 / 60;
+      cola.shift()!(t);
+    }
+    expect(llego).toBe(true);
+    expect(roto.moviendo).toBe(false);
+    expect(sano.moviendo).toBe(false);
+    expect(reportados).toHaveLength(1);
+    // El bucle se puede volver a arrancar: un resorte nuevo sigue animando.
+    let otra = false;
+    new Resorte(0, RESORTES.empuje, () => {}).ir(1, { alReposo: () => (otra = true) });
+    for (let i = 0; i < 300 && cola.length; i++) {
+      t += 1000 / 60;
+      cola.shift()!(t);
+    }
+    expect(otra).toBe(true);
   });
 });

@@ -8,7 +8,13 @@ import {
   SimboloSemaforo,
   type NombreIcono,
 } from "@/componentes/ui";
-import type { AccionPrincipal, SiguientePaso, ViaIngreso } from "@/lib/dominio/censo";
+import {
+  duracionCorta,
+  haceCuanto,
+  pasaDelUmbral,
+  type AccionPrincipal,
+  type SiguientePaso,
+} from "@/lib/dominio/censo";
 import { fechaCorta, fechaLarga, hora, ICONO_GRUPO, plural } from "./formato";
 
 // Formato y mosaicos de grupo: viven en ./formato (sin "use client") para que también los usen
@@ -21,30 +27,38 @@ export function textoSexo(sexo: "M" | "F" | null, largo = false): string {
   return sexo;
 }
 
-/** Cama para leer en voz alta: "Cama 305-B", "En espera de cama", "MI-214 (otro servicio)". */
-export function textoCama(cama: string | null, via?: ViaIngreso): string {
-  if (via === "otro_servicio") return cama ? `${cama} (otro servicio)` : "Otro servicio";
+/**
+ * Cama para leer en voz alta: "Cama 305-B", "En espera de cama", "MI-214 (otro servicio)",
+ * "Sin cama (otro servicio)". `ajena`: la cama es de otro servicio (camaAjena de la fila).
+ */
+export function textoCama(cama: string | null, ajena?: boolean): string {
+  if (ajena) return cama ? `${cama} (otro servicio)` : "Sin cama (otro servicio)";
   return cama ? `Cama ${cama}` : "En espera de cama";
 }
+
+/** Color "cama de otro servicio" (morado del sistema, en tokens): texto, fondo y borde. */
+export const CLASE_TEXTO_CAMA_AJENA =
+  "text-[color-mix(in_srgb,var(--color-sistema-morado)_85%,var(--color-texto))]";
 
 // ── Cama ───────────────────────────────────────────────────────────────────────
 /**
  * Recuadro de la cama como en la maqueta: número grande y letra abajo ("305 / B"); reloj de
- * arena si espera cama; edificio si está en cama de otro servicio. Con el semáforo prequirúrgico
- * en la esquina cuando aplica.
+ * arena si espera cama; en cama de otro servicio, su color propio con el edificio y la cama real
+ * escrita (o "Sin cama"). Con el semáforo prequirúrgico en la esquina cuando aplica.
  */
 export function CajaCama({
   cama,
-  via,
+  ajena = false,
   semaforo,
   tamano = "normal",
 }: {
   cama: string | null;
-  via?: ViaIngreso;
+  /** La cama es de otro servicio (camaAjena de la fila). */
+  ajena?: boolean;
   semaforo?: "verde" | "amarillo" | "rojo" | null;
   tamano?: "normal" | "chico";
 }) {
-  const otro = via === "otro_servicio";
+  const otro = ajena;
   const [numero, letra] = (() => {
     if (!cama || otro) return [cama ?? "", ""];
     const i = cama.lastIndexOf("-");
@@ -65,9 +79,14 @@ export function CajaCama({
     >
       {otro ? (
         <>
-          <Icono nombre="edificio" tamano={14} grosor={2} />
-          <span className="mt-0.5 max-w-full truncate px-0.5 text-[9px] font-semibold">
-            {cama ?? "—"}
+          <Icono nombre="edificio" tamano={cama ? 12 : 13} grosor={2} />
+          <span
+            className={clases(
+              "mt-0.5 max-w-full truncate px-0.5 font-semibold",
+              cama && cama.length <= 5 ? "text-[11px]" : "text-[9px]",
+            )}
+          >
+            {cama ?? "Sin cama"}
           </span>
         </>
       ) : !cama ? (
@@ -292,4 +311,36 @@ export function CifraToque({
       {cuerpo}
     </button>
   );
+}
+
+// ── Antigüedad de un pendiente abierto ─────────────────────────────────────────
+/**
+ * "hace 3 h" desde el NACIMIENTO del pendiente (0141: deshacer o volver a pedirlo enseguida no lo
+ * reinicia). Si pasa del umbral del jefe (pasaDelUmbral, la regla única), en negritas con el tono
+ * de atención (naranja; el rojo queda para graves y riesgo). Sin animación ni insignias.
+ */
+export function TextoAntiguedad({ nacio, umbral }: { nacio: string; umbral: number }) {
+  const alerta = pasaDelUmbral(nacio, umbral);
+  return (
+    <span
+      data-antiguedad=""
+      data-alerta={alerta ? "" : undefined}
+      className={alerta ? "font-bold text-naranja-texto" : undefined}
+      suppressHydrationWarning
+    >
+      {haceCuanto(nacio)}
+    </span>
+  );
+}
+
+/**
+ * Eslabón de una cadena ("¿ya se tomaron?" tras pedir labs): cada eslabón tiene su nacimiento, y
+ * además se dice desde cuándo está en proceso (el nacimiento del primero). Nulo si es el mismo.
+ */
+export function textoEnProceso(
+  nacio: string,
+  procesoDesde: string | null | undefined,
+): string | null {
+  if (!procesoDesde || Date.parse(nacio) - Date.parse(procesoDesde) < 60_000) return null;
+  return `en proceso desde hace ${duracionCorta(procesoDesde, new Date())}`;
 }

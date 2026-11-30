@@ -238,10 +238,27 @@ const vivos = new Set<Resorte>();
 let idBucle = 0;
 let ultimoT = 0;
 
+function reportarSinDetener(e: unknown) {
+  if (typeof reportError === "function") reportError(e);
+  else
+    setTimeout(() => {
+      throw e;
+    });
+}
+
 function bucle(t: number) {
   const dt = Math.min(0.05, Math.max(0.001, (t - ultimoT) / 1000));
   ultimoT = t;
-  for (const r of Array.from(vivos)) r.avanzar(dt);
+  for (const r of Array.from(vivos)) {
+    // Un cuadro que truena (p. ej. pinta un nodo que ya no existe) no puede congelar el bucle
+    // compartido: se suelta ese resorte y los demás siguen. El error se reporta sin detener nada.
+    try {
+      r.avanzar(dt);
+    } catch (e) {
+      vivos.delete(r);
+      reportarSinDetener(e);
+    }
+  }
   idBucle = vivos.size ? requestAnimationFrame(bucle) : 0;
 }
 

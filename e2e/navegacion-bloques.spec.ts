@@ -79,14 +79,18 @@ test.describe("escritorio", () => {
     await bloques.getByRole("link", { name: "Piso" }).click();
     await expect(page).toHaveURL(/\/hoy$/);
 
-    // Atajos: Ctrl 2 → Censo, Ctrl 1 → Hoy, Ctrl , → Configuración.
-    await page.keyboard.press("Control+2");
-    await expect(page).toHaveURL(/\/censo$/);
-    await page.keyboard.press("Control+1");
-    await expect(page).toHaveURL(/\/hoy$/);
+    // Atajos: Ctrl 2 → Censo, Ctrl 1 → Hoy, Ctrl , → Configuración. El escuchador del teclado se
+    // registra al hidratar la página nueva: un atajo pulsado antes se pierde, así que se repite
+    // (cada atajo es idempotente) hasta ver la ruta.
+    const atajo = async (tecla: string, ruta: RegExp) =>
+      expect(async () => {
+        await page.keyboard.press(tecla);
+        await expect(page).toHaveURL(ruta, { timeout: 1_500 });
+      }).toPass({ timeout: 15_000 });
+    await atajo("Control+2", /\/censo$/);
+    await atajo("Control+1", /\/hoy$/);
     await expect(page.locator("[data-engrane]:visible")).toHaveCount(1); // el marco del jefe ya cargó
-    await page.keyboard.press("Control+Comma");
-    await expect(page).toHaveURL(/\/jefatura\/configuracion$/);
+    await atajo("Control+Comma", /\/jefatura\/configuracion$/);
   });
 
   test("engrane → Configuración → volver al bloque", async ({ page }) => {

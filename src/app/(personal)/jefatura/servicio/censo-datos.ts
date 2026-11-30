@@ -18,6 +18,7 @@ export async function leerCensoServicio(): Promise<{
   carga: CargaPorMedico | null;
   invalidadas: EstanciaInvalidada[];
   unidades: string[];
+  alertaHoras: number;
 }> {
   const { cliente, jefe } = await jefeDeLaPeticion();
   const [camas, carga, invalidadas, config] = await Promise.all([
@@ -29,5 +30,12 @@ export async function leerCensoServicio(): Promise<{
       .rpc("config_censo", { servicio: jefe.servicioId })
       .then((r) => r.data),
   ]);
-  return { camas, carga, invalidadas, unidades: normalizarConfig(config).unidades_destino };
+  const cfg = normalizarConfig(config);
+  return {
+    camas,
+    carga,
+    invalidadas,
+    unidades: cfg.unidades_destino,
+    alertaHoras: cfg.alerta_pendiente_horas,
+  };
 }

@@ -4,11 +4,17 @@ import { useState } from "react";
 import { Boton, Campo, clases, FilaLista, Interruptor, Lista, Modal } from "@/componentes/ui";
 import type { CargaPorMedico, EstanciaInvalidada } from "@/lib/datos/censo";
 import type { Cama } from "@/lib/datos/censo/camas";
-import { ETIQUETA_TRATANTE_MODO, type ModoTratante } from "@/lib/dominio/censo";
+import {
+  ETIQUETA_TRATANTE_MODO,
+  textoUmbral,
+  UMBRAL_ANTIGUEDAD_FABRICA,
+  type ModoTratante,
+} from "@/lib/dominio/censo";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { useCambios } from "../_componentes/useCambios";
 import {
   activarCamaAccion,
+  alertaPendientesAccion,
   altaCamasAccion,
   editarCamaAccion,
   modoTratanteAccion,
@@ -31,6 +37,9 @@ const MODOS: { modo: ModoTratante; explicacion: string }[] = [
   },
 ];
 
+/** Opciones del umbral de pendientes antiguos (un toque); el de fábrica es 72 h. */
+const UMBRALES_ANTIGUEDAD = [24, 48, 72, 96, 168];
+
 /**
  * Lo del censo en Servicio: catálogo de camas del piso, cómo se asigna el médico tratante (con
  * la carga actual de cada médico), unidades de destino de los traslados e ingresos retirados por
@@ -41,12 +50,15 @@ export function CensoServicio({
   carga,
   invalidadas,
   unidades,
+  alertaHoras = UMBRAL_ANTIGUEDAD_FABRICA,
 }: {
   camas: Cama[];
   carga: CargaPorMedico | null;
   invalidadas: EstanciaInvalidada[];
   /** Lista de unidades de destino (envío a tercer nivel y traslado), en su orden. */
   unidades: string[];
+  /** Horas sin resolver a partir de las cuales un pendiente es alerta (0142). */
+  alertaHoras?: number;
 }) {
   const { guardar, ocupado, avisos } = useCambios();
   const [agregar, setAgregar] = useState(false);
@@ -189,6 +201,34 @@ export function CensoServicio({
             }
           />
         ))}
+      </Lista>
+
+      <Lista
+        titulo="Pendientes antiguos"
+        pie="Un pendiente que pasa de este tiempo sin resolverse se marca en tu tablero, en la ficha y en Hoy en el piso. Cuenta desde que se pidió: deshacer o volver a pedirlo no lo reinicia."
+      >
+        {[...new Set([...UMBRALES_ANTIGUEDAD, alertaHoras])]
+          .sort((a, b) => a - b)
+          .map((h) => (
+            <FilaLista
+              key={h}
+              titulo={`Más de ${textoUmbral(h)}`}
+              detalle={h === UMBRAL_ANTIGUEDAD_FABRICA ? "De fábrica" : undefined}
+              seleccionada={alertaHoras === h}
+              deshabilitada={ocupado}
+              chevron={false}
+              onClick={() =>
+                alertaHoras !== h &&
+                guardar(
+                  () => alertaPendientesAccion(h),
+                  () => ({
+                    mensaje: `Pendientes antiguos: más de ${textoUmbral(h)}.`,
+                    deshacer: () => alertaPendientesAccion(alertaHoras),
+                  }),
+                )
+              }
+            />
+          ))}
       </Lista>
 
       <Lista
