@@ -1,209 +1,55 @@
 import type { Metadata } from "next";
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
-import { Avatar, FilaLista, Lista, Pantalla } from "@/componentes/ui";
-import { RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
-import { iniciales, periodo } from "@/lib/dominio/plantilla";
-import { describirTurnos, leerConfigTurnos } from "@/lib/dominio/turnos";
-import { CargandoPantalla, MarcoJefatura } from "./_componentes/MarcoJefatura";
-import { AvisosJefatura } from "./_componentes/AvisosJefatura";
-import { Salir } from "./_componentes/Salir";
-import {
-  leerAvisos,
-  leerConfiguracion,
-  leerDispositivos,
-  leerOcupacion,
-  leerPlantilla,
-  leerRol,
-  leerServicio,
-  leerTurnosDeHoy,
-} from "./datos";
+import { Esqueleto } from "@/componentes/ui";
+import { ErrorCarga } from "../_piso/Estados";
+import { MarcoJefatura } from "./_componentes/MarcoJefatura";
+import { leerTablero } from "./datos-tablero";
+import { Tablero } from "./Tablero";
 
-export const metadata: Metadata = { title: "Jefatura · Gestor Directivo" };
+export const metadata: Metadata = { title: "Tablero del servicio · Gestor Directivo" };
 
-export default function PaginaJefatura() {
+/**
+ * Inicio del jefe: el tablero del servicio (decisión del 30-nov). Es la ruta de aterrizaje tras
+ * entrar, instalar o recuperar el acceso. Lo que antes estaba aquí (plantilla, rol, turnos,
+ * servicio, dispositivos) vive en Configuración (/jefatura/configuracion).
+ */
+export default function PaginaTablero() {
   return (
     <MarcoJefatura activo="/jefatura">
-      <Suspense fallback={<CargandoPantalla titulo="Jefatura" />}>
-        <Inicio />
+      <Suspense fallback={<Cargando />}>
+        <Contenido />
       </Suspense>
     </MarcoJefatura>
   );
 }
 
-function Cifra({
-  n,
-  texto,
-  tono = "text-texto",
-}: {
-  n: number | string;
-  texto: string;
-  tono?: string;
-}) {
+async function Contenido() {
+  let d: Awaited<ReturnType<typeof leerTablero>> | null = null;
+  try {
+    d = await leerTablero();
+  } catch (e) {
+    unstable_rethrow(e); // la redirección a /entrar sigue su camino
+  }
+  if (d) return <Tablero {...d} />;
   return (
-    <div className="esquina-continua flex flex-col rounded-grupo bg-superficie px-4 py-3">
-      <span className={`text-titulo-1 tabular-nums ${tono}`}>{n}</span>
-      <span className="text-pie text-texto-secundario">{texto}</span>
+    <div className="px-4 py-6 md:px-6">
+      <h1 className="text-titulo-1 text-texto">Tablero del servicio</h1>
+      <ErrorCarga mensaje="No se pudo cargar el tablero. Revisa la conexión y vuelve a intentarlo." />
     </div>
   );
 }
 
-async function Inicio() {
-  const [
-    { jefe, servicio },
-    { personas, hoy },
-    rol,
-    config,
-    dispositivos,
-    ocupacion,
-    turnos,
-    avisos,
-  ] = await Promise.all([
-    leerServicio(),
-    leerPlantilla(),
-    leerRol(),
-    leerConfiguracion(),
-    leerDispositivos(),
-    leerOcupacion(),
-    leerTurnosDeHoy(),
-    leerAvisos(),
-  ]);
-  const activos = personas.filter((p) => p.activo && p.tipo !== "jefe");
-  const ausentes = activos.filter((p) => p.ausenteHoy);
-  const enRol = rol.filter((r) => r.ordenRol !== null);
-  const sigue = rol.find((r) => r.siguiente);
-  const configTurnos = leerConfigTurnos(config?.turnos_atencion);
-  const anio = Number(hoy.slice(0, 4));
-
+function Cargando() {
   return (
-    <Pantalla titulo="Jefatura" subtitulo={servicio}>
-      <div className="flex flex-col gap-8 pb-8">
-        <Lista aria-label="Cuenta">
-          <FilaLista
-            inicio={
-              <Avatar
-                texto={iniciales(jefe.nombre)}
-                semilla={jefe.id}
-                tamano="grande"
-                className="my-2.5 size-[3.75rem]!"
-              />
-            }
-            titulo={<span className="text-titulo-3">{jefe.nombre}</span>}
-            detalle={`Jefe de servicio · ${servicio}`}
-          />
-          <FilaLista href={RUTA_TEMA} icono="luna" colorIcono="indigo" titulo="Tema" />
-        </Lista>
-
-        <div className="grid grid-cols-3 gap-2.5">
-          <Cifra n={activos.length} texto="En plantilla" />
-          <Cifra n={enRol.length} texto="En el rol" tono="text-acento" />
-          <Cifra
-            n={ausentes.length}
-            texto="Ausentes hoy"
-            tono={ausentes.length ? "text-naranja-texto" : "text-texto"}
-          />
-        </div>
-
-        <AvisosJefatura avisos={avisos} />
-
-        <Lista titulo="Hoy">
-          <FilaLista
-            href="/jefatura/rol"
-            icono="ordenar"
-            colorIcono="indigo"
-            titulo={sigue?.nombre ?? "Nadie disponible en el rol"}
-            detalle="Recibe el siguiente ingreso"
-          />
-          <FilaLista
-            href="/jefatura/turnos"
-            icono="reloj"
-            colorIcono="naranja"
-            titulo="Turnos de atención"
-            detalle={describirTurnos(configTurnos)}
-            valor={configTurnos ? `${turnos.length} de ${configTurnos.cupo}` : "Apagados"}
-          />
-          <FilaLista
-            href="/jefatura/servicio"
-            icono="cama"
-            colorIcono="azul"
-            titulo="Ocupación"
-            detalle={
-              ocupacion?.en_cama_ajena
-                ? `${ocupacion.en_cama_ajena} en cama de otro servicio`
-                : undefined
-            }
-            valor={
-              ocupacion?.camas_censables ? (
-                <span
-                  data-aviso={(ocupacion.porcentaje ?? 0) > 100 ? "sobreocupacion" : undefined}
-                  className={
-                    (ocupacion.porcentaje ?? 0) > 100
-                      ? "font-semibold text-naranja-texto"
-                      : undefined
-                  }
-                >
-                  {`${ocupacion.estancias_activas} de ${ocupacion.camas_censables} · ${ocupacion.porcentaje} %`}
-                </span>
-              ) : (
-                "Sin camas"
-              )
-            }
-          />
-          {ausentes.map((p) => (
-            <FilaLista
-              key={p.id}
-              href={`/jefatura/plantilla?persona=${p.id}`}
-              icono="calendario"
-              colorIcono="gris"
-              titulo={p.nombre}
-              detalle={`Ausente ${periodo(p.ausenteHoy!.desde, p.ausenteHoy!.hasta, anio)}`}
-            />
-          ))}
-        </Lista>
-
-        <Lista titulo="Administrar">
-          <FilaLista
-            href="/jefatura/plantilla"
-            icono="persona"
-            colorIcono="verde"
-            titulo="Plantilla"
-            valor={String(activos.length)}
-          />
-          <FilaLista
-            href="/jefatura/plantilla/alta"
-            transicion="presentar"
-            icono="persona-mas"
-            colorIcono="verde"
-            titulo="Dar de alta a alguien"
-          />
-          <FilaLista
-            href="/jefatura/rol"
-            icono="ordenar"
-            colorIcono="indigo"
-            titulo="Rol de médico tratante"
-          />
-          <FilaLista
-            href="/jefatura/turnos"
-            icono="reloj"
-            colorIcono="naranja"
-            titulo="Turnos de atención"
-          />
-          <FilaLista
-            href="/jefatura/servicio"
-            icono="ajustes"
-            colorIcono="gris"
-            titulo="Configuración del servicio"
-          />
-          <FilaLista
-            href="/jefatura/accesos"
-            icono="escudo"
-            colorIcono="turquesa"
-            titulo="Dispositivos con acceso"
-            valor={String(dispositivos.length)}
-          />
-        </Lista>
-
-        <Salir />
+    <div aria-busy="true" className="flex flex-col gap-3.5 px-4 pt-3 pb-6 md:pr-[18px] md:pl-3">
+      <Esqueleto forma="linea" etiqueta="Cargando el tablero" className="w-1/4" />
+      <Esqueleto forma="bloque" className="h-40 w-full" etiqueta="" />
+      <div className="grid gap-3.5 lg:grid-cols-3">
+        <Esqueleto forma="bloque" className="h-64 w-full" etiqueta="" />
+        <Esqueleto forma="bloque" className="h-40 w-full" etiqueta="" />
+        <Esqueleto forma="bloque" className="h-52 w-full" etiqueta="" />
       </div>
-    </Pantalla>
+    </div>
   );
 }

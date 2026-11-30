@@ -1,0 +1,89 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import { clases, EnlaceTransicion, Icono } from "@/componentes/ui";
+import { BLOQUES, RUTA_INICIO_JEFE, vistaDeRuta } from "@/lib/navegacion/bloques";
+
+/**
+ * Barra superior del jefe en escritorio (como .tbar de navegacion-bloques.html): "Inicio" aparte a
+ * la izquierda, el selector de bloques al centro y la fecha a la derecha. Es la única barra fija
+ * del escritorio del jefe: al desplazar aparece el borde de desplazamiento detrás (la Pantalla deja
+ * de fijar la suya). Ningún desenfoque se anima: solo la opacidad de esa capa.
+ *
+ * Con un solo bloque (hoy, Piso) el selector se muestra como píldora única: conserva la
+ * composición aprobada, dice en qué bloque está el jefe y es el clic directo a Hoy en el piso.
+ */
+export function BarraSuperior({ activo, fecha }: { activo: string; fecha: ReactNode }) {
+  const vista = vistaDeRuta(activo);
+  const [desplazado, setDesplazado] = useState(false);
+
+  useEffect(() => {
+    const alDesplazar = () => setDesplazado(window.scrollY > 2);
+    alDesplazar();
+    window.addEventListener("scroll", alDesplazar, { passive: true });
+    return () => window.removeEventListener("scroll", alDesplazar);
+  }, []);
+
+  const enInicio = vista.tipo === "inicio";
+  return (
+    <div
+      data-barra-superior
+      className="sticky top-0 z-20 hidden pt-[env(safe-area-inset-top)] md:block"
+    >
+      <div
+        aria-hidden="true"
+        className={clases(
+          "borde-desplazamiento pointer-events-none absolute inset-x-0 top-0 -bottom-4 transition-opacity duration-(--duracion-media)",
+          desplazado ? "opacity-100" : "opacity-0",
+        )}
+      />
+      <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 pt-3 pr-3.5 pb-1.5 pl-2.5">
+        <EnlaceTransicion
+          href={RUTA_INICIO_JEFE}
+          transicion="pestana"
+          aria-current={enInicio ? "page" : undefined}
+          className={clases(
+            "vidrio vidrio-pestanas boton-resorte texto-sobre-vidrio inline-flex h-9 items-center gap-[7px] justify-self-start rounded-full pr-[13px] pl-2.5 text-[0.84375rem] font-semibold",
+            enInicio ? "text-acento-seleccion" : "text-texto",
+          )}
+        >
+          <Icono nombre="casa" tamano={15} />
+          Inicio
+        </EnlaceTransicion>
+
+        <nav
+          aria-label="Bloque"
+          className="vidrio vidrio-pestanas grid auto-cols-auto grid-flow-col gap-0.5 rounded-full p-[3px]"
+        >
+          {BLOQUES.map((b) => {
+            const actual = vista.tipo === "bloque" && vista.bloque.clave === b.clave;
+            return (
+              <EnlaceTransicion
+                key={b.clave}
+                href={b.destinos[0].href}
+                transicion="pestana"
+                aria-current={actual ? "true" : undefined}
+                className={clases(
+                  "boton-resorte texto-sobre-vidrio flex min-h-[30px] items-center gap-1.5 rounded-full px-[15px] text-[0.84375rem] font-semibold text-texto transition-[background-color,color] duration-(--duracion-media)",
+                  actual &&
+                    "bg-superficie [text-shadow:none] shadow-[0_2px_8px_var(--sombra-1),0_0_0_0.5px_rgb(0_0_0/0.04),inset_0_1px_0_rgb(255_255_255/0.95)] dark:bg-[#636366] dark:shadow-[0_2px_8px_var(--sombra-1),0_0_0_0.5px_rgb(255_255_255/0.06),inset_0_1px_0_rgb(255_255_255/0.3)]",
+                )}
+              >
+                <Icono
+                  nombre={b.icono}
+                  tamano={15}
+                  className={actual ? "text-sistema-azul" : undefined}
+                />
+                {b.etiqueta}
+              </EnlaceTransicion>
+            );
+          })}
+        </nav>
+
+        <span className="texto-sobre-vidrio justify-self-end text-[0.78125rem] whitespace-nowrap text-texto-secundario tabular-nums">
+          {fecha}
+        </span>
+      </div>
+    </div>
+  );
+}

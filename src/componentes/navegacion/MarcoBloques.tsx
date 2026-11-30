@@ -1,0 +1,109 @@
+import type { ReactNode } from "react";
+import { ActivadorToque, BarraPestanas, clases, ProveedorMarco } from "@/componentes/ui";
+import { BLOQUE_DEL_PERSONAL, vistaDeRuta } from "@/lib/navegacion/bloques";
+import { BarraLateralBloques, type PersonaMarco } from "./BarraLateralBloques";
+import { BarraSuperior } from "./BarraSuperior";
+import { PildoraBloque } from "./PildoraBloque";
+
+export type { PersonaMarco } from "./BarraLateralBloques";
+
+export interface PropsMarcoBloques {
+  /** Ruta de la pantalla: decide la vista (Inicio, bloque o Configuración) y el destino elegido. */
+  activo: string;
+  /** null mientras carga (aún no se sabe quién es). */
+  persona: PersonaMarco | null;
+  servicio?: string | null;
+  /** Fecha y hora para la barra superior del jefe ("Lunes 30 nov · 13:40"). */
+  fecha?: ReactNode;
+  /** Renglón de la persona ya armado (en streaming). */
+  filaPersona?: ReactNode;
+  /** Número junto al engrane (jefe). */
+  contador?: ReactNode;
+  /** Valores a la derecha de los destinos de Configuración, por href. */
+  cuentas?: Partial<Record<string, ReactNode>>;
+  rutaMiAcceso: string;
+  /** Escritorio denso (tablas a todo lo ancho). */
+  denso?: boolean;
+  children: ReactNode;
+}
+
+/**
+ * Marco de la navegación por bloques (maqueta navegacion-bloques.html), una pieza para todos los
+ * tamaños:
+ *  - escritorio y tableta: barra lateral de vidrio con los destinos de la vista activa y, solo el
+ *    jefe, la barra superior con Inicio y el selector de bloques.
+ *  - teléfono: pestañas del bloque (Hoy · Censo · Ingresar · Más); el jefe además tiene la
+ *    píldora de bloque arriba, y en Inicio y Configuración no hay pestañas.
+ * Ambiente azul del piso; una sola capa de vidrio por barra.
+ */
+export function MarcoBloques({
+  activo,
+  persona,
+  servicio = null,
+  fecha = null,
+  filaPersona,
+  contador,
+  cuentas,
+  rutaMiAcceso,
+  denso = false,
+  children,
+}: PropsMarcoBloques) {
+  const vista = vistaDeRuta(activo);
+  const esJefe = persona?.esJefe ?? false;
+  const pestanas = esJefe
+    ? vista.tipo === "bloque"
+      ? vista.bloque.pestanas
+      : null
+    : BLOQUE_DEL_PERSONAL.pestanas;
+
+  return (
+    <div
+      data-ambiente={vista.tipo === "bloque" ? "clinico" : "administrativo"}
+      data-vista={vista.tipo === "bloque" ? vista.bloque.clave : vista.tipo}
+      className="lienzo-ambiente flex min-h-dvh flex-col"
+    >
+      <ActivadorToque />
+      <a
+        href="#contenido"
+        className="sr-only z-50 rounded-full bg-acento-solido px-4 py-2 text-sobre-acento focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        Saltar al contenido
+      </a>
+
+      <BarraLateralBloques
+        activo={activo}
+        servicio={servicio}
+        persona={persona}
+        contador={contador}
+        cuentas={cuentas}
+        rutaMiAcceso={rutaMiAcceso}
+        filaPersona={filaPersona}
+      />
+
+      <div
+        data-escena
+        id="contenido"
+        className={clases(
+          "flex flex-1 flex-col md:pb-8 md:pl-[15.75rem]",
+          pestanas ? "pb-[calc(env(safe-area-inset-bottom)+6.5rem)]" : "pb-8",
+          denso && "md:pb-2",
+          // Lo pegajoso del contenido (barra de herramientas del censo) queda debajo de la barra
+          // superior del jefe.
+          esJefe && "md:[--alto-barra-superior:3.375rem]",
+        )}
+      >
+        {esJefe ? <BarraSuperior activo={activo} fecha={fecha} /> : null}
+        <ProveedorMarco
+          valor={{
+            conBarraSuperior: esJefe,
+            pildoraTelefono: esJefe ? <PildoraBloque activo={activo} /> : null,
+          }}
+        >
+          {children}
+        </ProveedorMarco>
+      </div>
+
+      {pestanas ? <BarraPestanas destinos={pestanas} activo={activo} /> : null}
+    </div>
+  );
+}

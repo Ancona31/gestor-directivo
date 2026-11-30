@@ -27,6 +27,8 @@ export const RUTAS_PERSONAL = [
   // Pantallas del piso (personal y también el jefe con su cuenta).
   "/hoy",
   "/censo",
+  // "Más" del teléfono (navegación por bloques): entrega de guardia, Mi acceso y cerrar sesión.
+  "/mas",
   // Acceso del dispositivo (0080–0081): proteger, desbloquear, PIN y dispositivos propios.
   "/proteger",
   "/desbloquear",

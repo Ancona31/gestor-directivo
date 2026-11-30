@@ -154,6 +154,7 @@ export {
 } from "./MarcoApp";
 export { BarraLateral, useTeclaMando, type PropsBarraLateral } from "./BarraLateral";
 export { BarraPestanas, type PropsBarraPestanas } from "./BarraPestanas";
+export { ActivadorToque } from "./ActivadorToque";
 export {
   BarraHerramientas,
   BotonHerramienta,
@@ -163,6 +164,7 @@ export { Inspector, type PropsInspector } from "./Inspector";
 export { PantallaEmpujada, type PropsPantallaEmpujada } from "./PantallaEmpujada";
 export { TablaDatos, copiarTexto, type ColumnaDatos, type PropsTablaDatos } from "./TablaDatos";
 export { Pantalla, BotonBarra, type PropsPantalla } from "./Pantalla";
+export { ProveedorMarco, PildoraDelMarco, useMarco, type ContextoMarco } from "./contexto-marco";
 export { ResortePresion } from "./ResortePresion";
 export {
   Resorte,

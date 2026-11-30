@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { clases } from "./clases";
+import { useMarco } from "./contexto-marco";
 import { Icono } from "./Icono";
 import { EnlaceTransicion } from "./navegacion-transicion";
 
@@ -42,6 +43,9 @@ export function Pantalla({
 }: PropsPantalla) {
   const tituloRef = useRef<HTMLHeadingElement>(null);
   const [colapsado, setColapsado] = useState(false);
+  // Marco por bloques: en escritorio la barra superior del jefe ya es la barra fija (una sola
+  // capa de vidrio); en el teléfono del jefe la píldora de bloque va a la izquierda.
+  const { conBarraSuperior, pildoraTelefono } = useMarco();
 
   useEffect(() => {
     const h1 = tituloRef.current;
@@ -56,12 +60,20 @@ export function Pantalla({
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
+      <header
+        className={clases(
+          "sticky top-0 z-20 pt-[env(safe-area-inset-top)]",
+          conBarraSuperior && "md:static",
+          // Sin nada que mostrar en escritorio (ni volver ni acciones), la barra no ocupa lugar.
+          conBarraSuperior && !volver && !izquierda && !acciones && "md:hidden",
+        )}
+      >
         <div
           aria-hidden="true"
           className={clases(
             "borde-desplazamiento borde-barra pointer-events-none absolute inset-x-0 top-0 -bottom-5 transition-opacity duration-(--duracion-media)",
             colapsado ? "opacity-100" : "opacity-0",
+            conBarraSuperior && "md:hidden",
           )}
         />
         <div
@@ -80,6 +92,11 @@ export function Pantalla({
                 <Icono nombre="chevron-derecha" tamano={20} grosor={2.6} className="rotate-180" />
                 <span className="truncate">{volver.etiqueta}</span>
               </EnlaceTransicion>
+            ) : pildoraTelefono ? (
+              <>
+                <span className="contents md:hidden">{pildoraTelefono}</span>
+                {izquierda ? <span className="contents max-md:hidden">{izquierda}</span> : null}
+              </>
             ) : (
               izquierda
             )}
@@ -89,6 +106,7 @@ export function Pantalla({
             className={clases(
               "titulo-barra truncate text-encabezado text-texto transition-[opacity,transform] duration-(--duracion-media) ease-resorte",
               colapsado ? "opacity-100" : "translate-y-1 opacity-0",
+              conBarraSuperior && "md:invisible",
             )}
           >
             {titulo}

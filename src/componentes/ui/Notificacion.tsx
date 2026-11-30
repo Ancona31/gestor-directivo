@@ -19,6 +19,11 @@ export interface PropsNotificacion {
   posicion?: "pantalla" | "contenedor";
   /** Botón a la derecha (p. ej. "Deshacer"). Al elegirlo también se cierra. */
   accion?: { etiqueta: string; alElegir: () => void };
+  /**
+   * Segundo botón, redondo y con ícono, antes de `accion` (p. ej. "Tomar foto" junto a
+   * "Deshacer"). Se elige en el mismo toque del gesto (puede abrir la cámara). También cierra.
+   */
+  accionIcono?: { etiqueta: string; icono: NombreIcono; texto?: string; alElegir: () => void };
 }
 
 const tonos = {
@@ -47,6 +52,7 @@ export function Notificacion({
   duracion = 4000,
   posicion = "pantalla",
   accion,
+  accionIcono,
 }: PropsNotificacion) {
   const [montada, setMontada] = useState(visible);
   const ref = useRef<HTMLDivElement>(null);
@@ -160,9 +166,37 @@ export function Notificacion({
           {titulo}
         </span>
         {mensaje ? (
-          <span className="text-subencabezado text-texto-secundario">{mensaje}</span>
+          <span
+            className={clases(
+              "text-subencabezado text-texto-secundario",
+              // Con dos botones el espacio es poco: el mensaje en una línea.
+              accionIcono && accion && "truncate",
+            )}
+          >
+            {mensaje}
+          </span>
         ) : null}
       </span>
+      {accionIcono ? (
+        <button
+          type="button"
+          aria-label={accionIcono.etiqueta}
+          title={accionIcono.etiqueta}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            accionIcono.alElegir();
+            alCerrar();
+          }}
+          className={clases(
+            "boton-resorte relative -my-1 inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-acento-suave text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']",
+            accionIcono.texto ? "px-3" : "w-9",
+          )}
+        >
+          <Icono nombre={accionIcono.icono} tamano={17} grosor={2.2} />
+          {accionIcono.texto ? <span aria-hidden="true">{accionIcono.texto}</span> : null}
+        </button>
+      ) : null}
       {accion ? (
         <button
           type="button"

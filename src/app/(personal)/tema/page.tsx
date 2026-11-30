@@ -40,7 +40,7 @@ async function Contenido() {
   ]);
   const fila = data?.[0];
   const volver = quien.esJefe
-    ? { href: "/jefatura", etiqueta: "Jefatura" }
+    ? { href: "/jefatura/configuracion", etiqueta: "Configuración" }
     : quien.miAcceso
       ? { href: RUTA_MI_ACCESO, etiqueta: "Mi acceso" }
       : { href: "/hoy", etiqueta: "Hoy" };

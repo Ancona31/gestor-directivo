@@ -8,6 +8,7 @@ import {
 } from "@playwright/test";
 import { irAlCensoTrasIngresar } from "./censo";
 import { ipDePrueba, psql, clienteDePruebas } from "./supabase";
+import { usarRecorte } from "./recorte";
 
 /**
  * El piso en una base instalada con /instalar (0091) y SIN semilla, como staging: el jefe arma
@@ -120,6 +121,8 @@ async function telefono(
   // "Tomar foto": la entrada de la cámara (capture="environment").
   // Foto vertical de la cámara trasera: píxeles de lado + EXIF Orientation 6.
   await tarjeta.locator('input[data-entrada="camara"]').setInputFiles(FOTO);
+  // Paso de recorte: la foto entera (esta prueba revisa la orientación de cada esquina).
+  await usarRecorte(page, { completa: true });
   await expect(tarjeta.getByRole("img", { name: "Vista previa del estudio" })).toBeVisible();
 
   // Staging (prueba de Ángel): a la clave de servicio le faltaba leer public.archivos y la
@@ -144,6 +147,7 @@ async function telefono(
   await ficha.getByRole("button", { name: "Agregar documento" }).click();
   const doc = page.getByRole("dialog", { name: "Agregar documento" });
   await doc.locator('input[data-entrada="camara"]').setInputFiles(FOTO);
+  await usarRecorte(page);
   await expect(doc.getByRole("list", { name: "Páginas" }).getByText(/^Página 1$/)).toBeVisible();
   await doc.getByRole("textbox", { name: "Título" }).fill("Valoración de prueba");
   await doc.getByRole("button", { name: "Guardar documento" }).click();

@@ -8,8 +8,10 @@
 
 Criterio del orquestador, por confirmar con Ángel al verlo:
 - La preferencia se guarda por persona y la sigue a sus dispositivos; se aplica al instante y sin parpadeo al cargar.
-- De fábrica: Verde institucional al 100 %.
+- **De fábrica: el tema Actual al 100 %** (decisión de Ángel; corrige mi propuesta inicial de verde). Cada quien decide si cambia.
 - Botones y enlaces siguen en azul en todos los temas.
 - El modo oscuro no cambia. La misma pantalla deja elegir claro, oscuro o automático.
 - El tema "Actual" corrige el gris secundario para cumplir contraste AA.
 - La computadora compartida del piso usa el tema de fábrica del servicio, no el de quien desbloquea.
+
+Ángel pidió además ver opciones de color para el modo oscuro en maqueta (`docs/maquetas/modo-oscuro-color.html`), para decidir si entran en la siguiente tanda. Hasta entonces el oscuro no cambia.
