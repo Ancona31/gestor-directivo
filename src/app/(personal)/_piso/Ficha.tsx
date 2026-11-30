@@ -280,7 +280,9 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         chevron={false}
         etiqueta={esPendienteDeDiagnostico(x.tipo) ? `Corregir: ${texto}` : `Resolver: ${texto}`}
         extremo={
-          x.puede_anular ? (
+          // Anular es para lo agregado a mano por error; lo que nace solo se cierra con su
+          // decisión ("No aplica", "Sin protocolo"). Sin ruido de ⋯ en el protocolo.
+          x.puede_anular && !x.nace_solo ? (
             <OpcionesPendiente p={x} texto={texto} paciente={p.paciente.nombre} />
           ) : undefined
         }

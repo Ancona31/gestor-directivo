@@ -9,7 +9,9 @@
 --    quién lo creó y el umbral. Si pasa del umbral lo decide la interfaz con una sola función de
 --    dominio (src/lib/dominio/censo/antiguedad.ts, pasaDelUmbral).
 --  · La ficha (app.censo_fila) y Hoy en el piso (app.hoy_en_el_piso) traen nacio_en y
---    proceso_desde; la ficha además si quien mira puede anular el pendiente y hasta cuándo.
+--    proceso_desde; la ficha además si quien mira puede anular el pendiente, hasta cuándo y si
+--    nació solo (la ficha ofrece anular solo lo agregado a mano; el jefe anula lo demás desde la
+--    base si hiciera falta).
 --  · Historial (app.historial_pendientes): lo anulado no cuenta en el protocolo ni en "otros"; el
 --    jefe lo ve aparte ("anulados"), con motivo y quién.
 
@@ -236,6 +238,7 @@ AS $function$
                                           'nacio_en', x.nacio_en, 'nacio_de', x.nacio_de,
                                           'proceso_desde', x.proceso_desde,
                                           'puede_anular', app.puede_anular_pendiente(x),
+                                          'nace_solo', app.pendiente_nace_solo(x),
                                           'anulable_hasta', app.pendiente_anulable_hasta(x),
                                           'creado_por', case when x.creado_por is not null then jsonb_build_object(
                                             'id', x.creado_por,

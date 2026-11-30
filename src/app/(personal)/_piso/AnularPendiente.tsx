@@ -185,7 +185,7 @@ function ModalAnular({
             ) : null}
             <FilaLista
               titulo="Lo pidió"
-              valor={p.creado_por?.nombre ?? (p.origen === "manual" ? "—" : "Nació solo")}
+              valor={p.creado_por?.nombre ?? (p.origen === "manual" ? "—" : "Automático")}
             />
           </Lista>
         ) : null}

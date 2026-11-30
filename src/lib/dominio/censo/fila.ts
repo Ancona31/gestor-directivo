@@ -42,6 +42,8 @@ export interface PendienteAbierto {
   puede_anular?: boolean;
   /** Hasta cuándo puede anularlo quien lo agregó; nulo para el jefe (sin plazo). */
   anulable_hasta?: string | null;
+  /** Nació solo (regla, cadena o flujo del sistema): la ficha no ofrece anularlo. */
+  nace_solo?: boolean;
   /** Grupo de "Hoy en el piso" (app.grupo_pendiente). */
   grupo?: string;
   /** Quién lo creó (ronda 2). */

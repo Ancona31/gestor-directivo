@@ -264,6 +264,12 @@ begin
                                               where e.id = pg_temp.k('p2')) -> 'pendientes') y
    where y ->> 'id' = x.id::text;
   assert (r ->> 'puede_anular')::boolean and (r ->> 'anulable_hasta')::timestamptz = x.creado_en + interval '10 minutes', r::text;
+  assert not (r ->> 'nace_solo')::boolean, r::text;
+  -- Un renglón del protocolo nació solo: la ficha no ofrece anularlo al personal.
+  select y into r from jsonb_array_elements((select app.censo_fila(e) from public.estancias e
+                                              where e.id = pg_temp.k('p2')) -> 'pendientes') y
+   where y ->> 'tipo' = 'ecg';
+  assert (r ->> 'nace_solo')::boolean and not (r ->> 'puede_anular')::boolean, r::text;
   -- Sin motivo, con motivo desconocido u "otro" sin texto: no.
   assert pg_temp.error_de(format('select app.fn_anular_pendiente(%L, null)', x.id)) like '22023:%';
   assert pg_temp.error_de(format('select app.fn_anular_pendiente(%L, %L)', x.id, 'porque si')) like '22023:%';

@@ -7,6 +7,7 @@ import {
 } from "@/componentes/ui";
 import {
   duracionCorta,
+  haceCuanto,
   rutaFichaPendiente,
   textoPendiente,
   textoUmbral,
@@ -45,6 +46,7 @@ export function RenglonAntiguo({
 }) {
   const texto = textoPendiente(p);
   const lleva = duracionCorta(p.nacio_en, ahora);
+  const hace = haceCuanto(p.nacio_en, ahora);
   const g = ICONO_GRUPO[p.grupo as GrupoPendiente] ?? ICONO_GRUPO.otros;
   const enProceso =
     Date.parse(p.nacio_en) - Date.parse(p.proceso_desde) >= 60_000
@@ -66,13 +68,11 @@ export function RenglonAntiguo({
           {p.cama ?? "—"}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate">
-            <span className="font-semibold">{texto}</span>
-            <span className="text-texto-secundario"> · {p.nombre}</span>
-          </span>
+          <span className="block truncate font-semibold">{texto}</span>
           <small className="block truncate text-[0.75rem] text-texto-secundario">
             {[
-              p.creado_por?.nombre ? `Lo pidió ${p.creado_por.nombre}` : "Nació solo",
+              p.nombre,
+              p.creado_por?.nombre ? `Lo pidió ${p.creado_por.nombre}` : "Automático",
               p.del_jefe ? "Del jefe" : null,
               enProceso,
             ]
@@ -87,7 +87,7 @@ export function RenglonAntiguo({
             p.alerta ? "font-bold text-naranja-texto" : "text-texto-secundario",
           )}
         >
-          hace {lleva}
+          {hace}
         </span>
       </EnlaceTransicion>
     </li>
