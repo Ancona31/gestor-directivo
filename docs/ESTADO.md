@@ -26,44 +26,53 @@ Lint, tipos, 229 pruebas, build, E2E, 3 verificadores y 16 baterías de base de 
 - Supabase local con Docker; canje del enlace, elegir nombre, proxy de sesión.
 - Sistema de diseño v1, calendario y rejilla de quirófano, motor de PDF con plantillas de censo y hoja de programación quirúrgica.
 
-## Estado al 30 nov
+## Estado al 30 nov (cierre de la primera prueba real)
 
-En `develop` (PR 1–7, staging con migraciones hasta 0090): cimiento completo y censo completo.
+`develop` contiene los PR 1–13; staging (Vercel Preview + Supabase) tiene las migraciones hasta 0130. Ángel ya instaló (`/instalar`), creó su cuenta de jefe con passkey y probó desde computadora e iPhone. Dirección de staging: `gestor-directivo-git-develop-ancona31s-projects.vercel.app` (la protección de despliegues de Vercel está apagada; `WEBAUTHN_RP_ID` y `WEBAUTHN_ORIGENES` apuntan a ese alias).
 
-- Hoy en el piso (`/hoy`), censo (`/censo`), ficha con pestaña "Estudios y labs", embudos de ingreso (4 vías), protocolo, todos los embudos de salida, entrega de guardia.
-- Módulo de acceso: cuenta del jefe con segundo factor, enlace por persona (máx. 2 dispositivos), bloqueo, PIN en la computadora del piso, jefe suplente, alertas.
-- Jefatura: servicio, camas, plantilla, rol, dispositivos. Labs personalizados, adjuntos (fotos a PDF), lector de cartilla local (Tesseract; PaddleOCR opcional apagado).
+Construido y desplegado el 30 nov:
 
-En `foundation`, PR 8 abierto hacia `develop`: primer arranque (`/instalar`), recuperación del jefe (`/recuperar-jefe`), prueba de humo (`npm run humo`), migración 0091. Guía: `docs/operacion/primer-arranque.md`.
+- PR 9: complemento diagnóstico (`CÓDIGO - Complemento`), pantallas finales que esperan el toque, orientación de fotos, transiciones en el compositor, decisiones de la entrevista 3 (0092–0096, 0100–0101).
+- PR 10: privilegios explícitos del servidor (0102; la nube no da privilegios implícitos a `service_role`, causa del 42501 al guardar adjuntos), errores de guardado siempre visibles, mensaje de sesión nueva sin huella, acabado visual igual a las maquetas.
+- PR 11: navegación por bloques, tablero del servicio como inicio del jefe, Configuración en el engrane (solo existe el bloque Piso; los demás quedan ocultos).
+- PR 12: recorte del documento tras la foto y foto al completar VPO/VPA/ECG (0120); el CI instala WebKit.
+- PR 13: tema del modo claro por persona, con cuatro temas, intensidad y apariencia (0130); de fábrica el Actual.
 
-No hay escritores corriendo. Los escritores no pueden hacer `git push`: el orquestador integra sus ramas locales con `git merge --no-ff` y empuja `foundation`.
+Maquetas (artifacts y `docs/maquetas/`): interacciones https://claude.ai/artifact/UL4AgRXnEY9rib3FTwrnQn, censo https://claude.ai/artifact/HYLbeEibDp7a9Avzn28fu9, Hoy en el piso y salidas https://claude.ai/artifact/Vy2n5CssEdNqPqNnuqQqWR, ingreso https://claude.ai/artifact/SvDCLiuewUBVdHQToJF5sX, navegación por bloques https://claude.ai/artifact/StKJUoEba8WJxgCQYHWA9N (aprobada), color en claro https://claude.ai/artifact/4PhM6Ab6TkV3Ztkq5D1zi4 (se volvió tema por usuario), color en oscuro https://claude.ai/artifact/9XDfBKSJHndrbjMWsNntR9 (pendiente de decisión).
 
-Maquetas aprobadas (artifacts y `docs/maquetas/`): interacciones https://claude.ai/artifact/UL4AgRXnEY9rib3FTwrnQn, censo https://claude.ai/artifact/HYLbeEibDp7a9Avzn28fu9, Hoy en el piso y salidas https://claude.ai/artifact/Vy2n5CssEdNqPqNnuqQqWR, ingreso https://claude.ai/artifact/SvDCLiuewUBVdHQToJF5sX.
+Decisiones: `docs/decisiones/`. Reportes de cada escritor con su "Requiere decisión": `docs/estado/reportes/`. No hay escritores corriendo. Los escritores no pueden hacer `git push`: el orquestador integra sus ramas locales con `git merge --no-ff` y empuja `foundation`.
 
-Decisiones: `docs/decisiones/` (censo, diseño, jerarquía visual, embudos, Telegram, indicadores, ronda nocturna, acceso, salidas/labs/adjuntos, entrevista 2). Reportes de cada escritor en `docs/estado/reportes/`, con su lista "Requiere decisión".
-
-Autorización permanente de Ángel: fusionar `foundation` → `develop` con lote completo y CI en verde, sin preguntar y en lotes (pocos despliegues). No aplica a `main`.
+Autorización permanente de Ángel: fusionar `foundation` → `develop` con lote completo y CI en verde, sin preguntar. No aplica a `main`.
 
 ## Siguiente
 
-1. Fusionar el PR 8 con CI en verde y comprobar "Migraciones a staging" (0091).
-2. Primer arranque en staging con Ángel: variables en Vercel (Preview), `/instalar`, huella, prueba de humo. Falta la dirección estable de `develop` en Vercel.
-3. Tablero global de jefatura (planear con Ángel).
-4. Estandarizar en entrevista el bloque quirúrgico y el administrativo (incluye indicadores e historial del paciente) antes de construirlos.
-5. Vistas de tarjetas y tablero del censo; embudos "estado" y "programar" (hoy "Próximamente").
-6. Telegram al final: propuesta a fondo; compartir adjuntos con aviso de privacidad.
+1. Resultado de la prueba de Ángel en iPhone: guardar adjuntos, foto en espejo, fluidez de transiciones, recorte con el dedo, memoria con fotos grandes, vidrio. Nada de esto se pudo verificar sin iPhone real.
+2. Decisiones abiertas de Ángel (abajo) y lo que resulte de ellas.
+3. Estandarizar en entrevista el bloque quirúrgico y el administrativo (incluye indicadores e historial del paciente) antes de construirlos; al existir, aparecen en el selector de bloques.
+4. Vistas de tarjetas y tablero del censo; embudos "estado" y "programar" (hoy "Próximamente").
+5. Telegram al final: propuesta a fondo; compartir adjuntos con aviso de privacidad.
 
-Notas de operación: el contenedor comparte memoria; el build en el checkout del orquestador suele morir por memoria (137) si hay escritores corriendo: apoyarse en el build del escritor y el CI; vitest con `--maxWorkers=3`. Cada escritor usa su propio Supabase (proyecto, puertos y carpeta propios) y lo detiene por nombre; si Docker muere, reiniciar `dockerd`. Numerar migraciones nuevas siempre después de la última aplicada en staging y en `foundation`. `bd.ts` se regenera, no se fusiona a mano; ante conflicto en `999_guardas_globales.sql`, el escritor fusiona `foundation` en su rama.
+Notas de operación:
+
+- El contenedor comparte memoria: el build en el checkout del orquestador suele morir (137) con escritores corriendo; apoyarse en el build del escritor y el CI. vitest con `--maxWorkers=3`.
+- Cada escritor usa su propio Supabase (proyecto, puertos y carpeta propios) y lo detiene por nombre; si Docker muere, reiniciar `dockerd`.
+- Migraciones: numerar siempre después de la última aplicada en staging (0130) y reservar rangos distintos a escritores en paralelo. `bd.ts` se regenera, no se fusiona a mano.
+- La nube no concede privilegios implícitos: todo acceso necesita `grant` explícito o función security definer; la guarda 16 de `999_guardas_globales.sql` lo exige en local y en CI.
+- No empujar a `foundation` mientras corre el CI de un PR abierto: lo reinicia.
+- Tras cada despliegue: `npm run humo -- https://<alias>` y leer el registro de "Migraciones a staging".
 
 ## Pendientes de Ángel
 
-- Dirección estable de la rama `develop` en Vercel y confirmar que el despliegue está "Ready".
-- Confirmar el límite de sesiones anónimas (300/h) en Supabase staging.
-- Residencia de datos (¿México?) antes de producción: staging está en us-east-1.
-- Probar con su teléfono: lector de cartilla y compresión de radiografías/documentos; después, elegir motor de OCR.
-- Probar el censo impreso en la impresora real.
-- Decisiones menores: ocultar "Anular ingreso" a quien no lo hizo; ambulancia "hay que pedirla"; hora de prealta; unidad de traslado y formato de alta voluntaria; quién recibe la entrega; listas de lateralidad, cirugía mayor y ambulancia; "cirugías de hoy"; turnos; ausencias; E-01, E-02, E-14, E-16, E-18, E-21, E-22.
-- Insumos: Exceles de contratos, manual de indicadores, usuarios de Telegram, dominio para correo.
+- Probar en iPhone lo del punto 1 de "Siguiente".
+- Color del modo oscuro: ¿entra?, ¿cada tema con su pareja o por separado?, intensidad.
+- Foto de valoraciones: hoy solo se ofrece en el aviso de 9 s; ¿lugar fijo en la tarjeta de valoraciones?
+- Radiografías fotografiadas de un monitor: ¿completas por omisión o recorte detectado?
+- Lector de cartilla sin recorte: ¿así se queda?
+- Al reabrir el enlace personal en el mismo teléfono: ¿registrar la huella otra vez (como está) o heredarla?
+- "Cerrar sesión" del personal bloquea en vez de desconectar: ¿correcto?
+- Confirmar criterios del orquestador: complemento obligatorio y código CIE-10 para "Después"; azul de enlaces más oscuro; recorte de cuatro esquinas.
+- Decisiones menores de los reportes (`docs/estado/reportes/`), E-02 y E-21; residencia de datos antes de producción (staging está en us-east-1).
+- Probar el censo impreso en la impresora real. Insumos: Exceles de contratos, manual de indicadores, usuarios de Telegram, dominio para correo.
 
 ## Descartado (no retomar)
 
