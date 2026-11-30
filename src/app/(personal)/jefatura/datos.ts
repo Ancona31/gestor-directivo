@@ -372,3 +372,92 @@ export async function leerAvisos(): Promise<AvisoJefatura[]> {
     recursoId: n.recurso_id,
   }));
 }
+
+// ── Avisos de acceso (tablero, engrane y Configuración) ──────────────────────
+
+export interface AvisoAcceso extends AvisoJefatura {
+  /** Acción propia del aviso además de "Listo". */
+  accion:
+    | { tipo: "revisar"; href: string }
+    | { tipo: "desbloquear"; personaId: string; nombre: string }
+    | null;
+}
+
+export interface PinBloqueado {
+  personaId: string;
+  nombre: string;
+  hasta: string;
+}
+
+export interface AvisosAcceso {
+  avisos: AvisoAcceso[];
+  /** Avisos que no son de acceso (alta de un paciente): solo en la pantalla de Accesos. */
+  otros: AvisoAcceso[];
+  /** PIN bloqueados ahora sin aviso pendiente (ya leído o anterior). */
+  pinesSinAviso: PinBloqueado[];
+  /** Renglones del tablero: el número del engrane. */
+  total: number;
+  /** Para Configuración: PIN bloqueados (Accesos) y dispositivos nuevos por revisar. */
+  pinesBloqueados: number;
+  dispositivosNuevos: number;
+}
+
+export const RUTA_DISPOSITIVOS = "/jefatura/dispositivos";
+
+/** Avisos automáticos que no son de acceso (0083): no van al tablero ni al número del engrane. */
+const TIPOS_NO_ACCESO = new Set(["egreso_alta"]);
+
+/**
+ * Avisos sin leer más los PIN bloqueados en este momento (app.pines_bloqueados). Una lectura por
+ * petición: la usan el tablero, el contador del engrane y Configuración.
+ */
+export const leerAvisosAcceso = cache(async (): Promise<AvisosAcceso> => {
+  const { cliente } = await jefeDeLaPeticion();
+  const [todos, pines, personal] = await Promise.all([
+    leerAvisos(),
+    cliente.schema("app").rpc("pines_bloqueados"),
+    cliente.from("personal").select("id, nombre_completo"),
+  ]);
+  if (pines.error) falla("los PIN bloqueados", pines.error);
+  const avisos = todos.filter((a) => !TIPOS_NO_ACCESO.has(a.tipo));
+  const otros = todos
+    .filter((a) => TIPOS_NO_ACCESO.has(a.tipo))
+    .map((a): AvisoAcceso => ({ ...a, accion: null }));
+  const nombres = new Map((personal.data ?? []).map((p) => [p.id, p.nombre_completo]));
+  const bloqueados = (pines.data ?? []).map((b) => ({
+    personaId: b.personal_id,
+    nombre: nombres.get(b.personal_id) ?? "Alguien del servicio",
+    hasta: b.bloqueado_hasta,
+  }));
+  const conAccion: AvisoAcceso[] = avisos.map((a): AvisoAcceso => {
+    if (a.tipo === "dispositivo_nuevo") {
+      return { ...a, accion: { tipo: "revisar", href: RUTA_DISPOSITIVOS } };
+    }
+    const bloqueado =
+      a.tipo === "pin_bloqueado" && a.recursoId
+        ? bloqueados.find((b) => b.personaId === a.recursoId)
+        : undefined;
+    return {
+      ...a,
+      accion: bloqueado
+        ? { tipo: "desbloquear", personaId: bloqueado.personaId, nombre: bloqueado.nombre }
+        : null,
+    };
+  });
+  // Un aviso por persona bloqueada basta; los avisos repetidos del mismo PIN se quedan sin botón.
+  const vistos = new Set<string>();
+  for (const a of conAccion) {
+    if (a.accion?.tipo !== "desbloquear") continue;
+    if (vistos.has(a.accion.personaId)) a.accion = null;
+    else vistos.add(a.accion.personaId);
+  }
+  const pinesSinAviso = bloqueados.filter((b) => !vistos.has(b.personaId));
+  return {
+    avisos: conAccion,
+    otros,
+    pinesSinAviso,
+    total: conAccion.length + pinesSinAviso.length,
+    pinesBloqueados: bloqueados.length,
+    dispositivosNuevos: avisos.filter((a) => a.tipo === "dispositivo_nuevo").length,
+  };
+});

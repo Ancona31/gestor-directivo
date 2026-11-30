@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+import type { CensoCrudo, HoyEnElPisoCrudo } from "./censo";
+import { filaPrueba } from "./censo/fixtura.test-util";
+import {
+  armarTablero,
+  cargaPorTratante,
+  cuandoCorto,
+  entregasDelTablero,
+  pendientesDelTablero,
+} from "./tablero";
+
+function hoyVacio(cambios: Partial<HoyEnElPisoCrudo> = {}): HoyEnElPisoCrudo {
+  return {
+    guardia: { fecha: "2026-11-30", desde: "2026-11-30T13:00:00Z", hasta: "2026-12-01T13:00:00Z" },
+    generado_en: "2026-11-30T19:40:00Z",
+    graves: [],
+    ingresos: { total: 0, con_pendientes: 0, sin_cama: 0, lista: [] },
+    cirugias_hoy: { programadas: 0, realizadas: 0, suspendidas: 0, por_operar: 0, lista: [] },
+    pendientes_por_tipo: [],
+    salidas: { por_egresar: [], altas_detenidas: [], prealtas: [] },
+    preparar_manana: [],
+    ocupacion: null,
+    ...cambios,
+  };
+}
+
+function censoCon(pacientes: CensoCrudo["pacientes"]): CensoCrudo {
+  return {
+    fecha_bitacora: "2026-11-30",
+    desde: "",
+    hasta: "",
+    generado_en: "",
+    servicio: { id: "s", nombre: "Traumatología y Ortopedia" },
+    config: {},
+    ocupacion: null,
+    contadores_base: { ingresos: 0, egresos: 0, cirugias_realizadas: 0 },
+    pacientes,
+    egresos_del_dia: [],
+    cirugias_dia_previo: [],
+  };
+}
+
+describe("tablero del servicio", () => {
+  it("servicio recién instalado: todo en cero y sin camas censables", () => {
+    const t = armarTablero(hoyVacio(), censoCon([]), [], new Map());
+    expect(t.ocupacion).toEqual({
+      ocupadas: 0,
+      censables: null,
+      porcentaje: null,
+      sobreocupacion: 0,
+      enEspera: 0,
+      enOtroServicio: 0,
+      total: 0,
+    });
+    expect(t.graves).toEqual([]);
+    expect(t.carga).toEqual([]);
+    expect(t.entregas).toEqual([]);
+    expect(t.pendientesAbiertos).toBe(0);
+    // Los grupos fijos se ven en cero.
+    expect(t.pendientes.every((p) => p.conteo === 0)).toBe(true);
+    expect(t.pendientes[0].grupo).toBe("laboratorios");
+  });
+
+  it("pendientes: con cifra primero de más a menos, luego los fijos en cero sin repetir", () => {
+    const hoy = hoyVacio({
+      pendientes_por_tipo: [
+        { grupo: "rayos_x", conteo: 2, pacientes: [] },
+        { grupo: "laboratorios", conteo: 4, pacientes: [] },
+        { grupo: "sangre", conteo: 1, pacientes: [] },
+      ],
+    });
+    const p = pendientesDelTablero(hoy);
+    expect(p.slice(0, 3)).toEqual([
+      { grupo: "laboratorios", conteo: 4 },
+      { grupo: "rayos_x", conteo: 2 },
+      { grupo: "sangre", conteo: 1 },
+    ]);
+    expect(p.filter((x) => x.grupo === "laboratorios")).toHaveLength(1);
+    expect(p.slice(3).every((x) => x.conteo === 0)).toBe(true);
+  });
+
+  it("carga por tratante cuenta pacientes y graves; sin tratante aparte", () => {
+    const uno = { id: "m1", nombre: "Dr. Prueba Uno" };
+    const dos = { id: "m2", nombre: "Dr. Prueba Dos" };
+    const { carga, sinTratante } = cargaPorTratante(
+      censoCon([
+        filaPrueba({ estancia_id: "a", medico_tratante: uno, grave: true }),
+        filaPrueba({ estancia_id: "b", medico_tratante: uno }),
+        filaPrueba({ estancia_id: "c", medico_tratante: dos }),
+        filaPrueba({ estancia_id: "d", medico_tratante: null }),
+      ]),
+    );
+    expect(carga).toEqual([
+      { id: "m1", nombre: "Dr. Prueba Uno", pacientes: 2, graves: 1 },
+      { id: "m2", nombre: "Dr. Prueba Dos", pacientes: 1, graves: 0 },
+    ]);
+    expect(sinTratante).toBe(1);
+  });
+
+  it("ocupación, espera y otro servicio como en Hoy en el piso", () => {
+    const hoy = hoyVacio({
+      ocupacion: {
+        estancias_activas: 26,
+        en_cama_ajena: 1,
+        camas_censables: 24,
+        porcentaje: 108.3,
+        sobreocupacion: 8.3,
+      },
+    });
+    const t = armarTablero(
+      hoy,
+      censoCon([
+        filaPrueba({ estancia_id: "a", cama: null, via_ingreso: "urgencias" }),
+        filaPrueba({ estancia_id: "b", cama: "MI-214", via_ingreso: "otro_servicio" }),
+        filaPrueba({ estancia_id: "c", cama: "301-A" }),
+      ]),
+      [],
+      new Map(),
+    );
+    expect(t.ocupacion).toMatchObject({
+      ocupadas: 26,
+      censables: 24,
+      sobreocupacion: 8,
+      enEspera: 1,
+      enOtroServicio: 1,
+      total: 3,
+    });
+  });
+
+  it("entregas con nombres, la más reciente primero, y secciones con pacientes", () => {
+    const nombres = new Map([
+      ["p4", "Dra. Prueba Cuatro"],
+      ["p5", "Dr. Prueba Cinco"],
+    ]);
+    const e = entregasDelTablero(
+      [
+        {
+          entrega_por: null,
+          recibe_id: "p4",
+          pacientes: 9,
+          secciones: {},
+          entregada_en: "2026-11-30T01:05:00Z",
+        },
+        {
+          entrega_por: "p4",
+          recibe_id: "p5",
+          pacientes: 12,
+          secciones: { ingresos: 4, altas: 3, prealtas: 0, detenidos: 1 },
+          entregada_en: "2026-11-30T13:12:00Z",
+        },
+      ],
+      nombres,
+    );
+    expect(e[0]).toEqual({
+      de: "Dra. Prueba Cuatro",
+      a: "Dr. Prueba Cinco",
+      pacientes: 12,
+      secciones: 3,
+      en: "2026-11-30T13:12:00Z",
+    });
+    expect(e[1].de).toBe("Alguien del servicio");
+  });
+});
+
+describe("cuandoCorto", () => {
+  const ahora = new Date("2026-11-30T19:40:00Z"); // 13:40 en Mérida
+  it("hoy, ayer y otra fecha en hora de Mérida", () => {
+    expect(cuandoCorto("2026-11-30T13:12:00Z", ahora)).toBe("hoy 07:12");
+    expect(cuandoCorto("2026-11-30T01:05:00Z", ahora)).toBe("ayer 19:05");
+    expect(cuandoCorto("2026-11-28T13:00:00Z", ahora)).toBe("28 nov 07:00");
+  });
+});
