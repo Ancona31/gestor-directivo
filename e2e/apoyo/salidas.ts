@@ -27,6 +27,10 @@ export interface OpcionesPaciente {
   pendientes?: ("rx_control" | "curacion")[];
   /** Quién lo ingresa (nombre del personal); por omisión, el residente de la prueba. */
   quien?: string;
+  /** Vía "de otro servicio" (0151): su cama es la de ese servicio (o ninguna). */
+  otroServicio?: { servicio: string; motivo?: string; porDefinir?: boolean };
+  /** Con protocolo prequirúrgico (por omisión, sin protocolo). */
+  protocolo?: boolean;
 }
 
 export async function pacienteEn(s: ServicioCenso, o: OpcionesPaciente) {
@@ -36,7 +40,8 @@ export async function pacienteEn(s: ServicioCenso, o: OpcionesPaciente) {
     await cliente.schema("app").rpc("fn_ingresar_paciente", {
       p_clave_idempotencia: randomUUID(),
       p_nombre_completo: o.nombre,
-      p_via_ingreso: "urgencias",
+      p_via_ingreso: o.otroServicio ? "otro_servicio" : "urgencias",
+      p_via_ingreso_detalle: o.otroServicio?.servicio ?? null,
       p_nss: nss,
       p_agregado: "1M1970OR",
       p_diagnostico_cie10: o.cie10 ?? "S52.5",
@@ -46,7 +51,7 @@ export async function pacienteEn(s: ServicioCenso, o: OpcionesPaciente) {
       p_comorbilidades: [],
       p_sin_alergias_conocidas: true,
       p_anticoagulante: false,
-      p_requiere_protocolo: false,
+      p_requiere_protocolo: o.protocolo ?? false,
     } as never),
     "ingreso",
   ) as unknown as { estancia_id: string; paciente_id: string };
@@ -83,6 +88,23 @@ export async function pacienteEn(s: ServicioCenso, o: OpcionesPaciente) {
       } as never),
       "estado",
     );
+  if (o.otroServicio?.motivo)
+    sinError(
+      await cliente.schema("app").rpc("fn_a_cargo_otro_servicio", {
+        p_estancia: estanciaId,
+        p_motivo: o.otroServicio.motivo,
+        p_servicio: o.otroServicio.servicio,
+      } as never),
+      "a cargo",
+    );
+  if (o.otroServicio?.porDefinir)
+    sinError(
+      await cliente.schema("app").rpc("fn_crear_pendiente", {
+        p_estancia: estanciaId,
+        p_tipo: "preguntar_cirugia",
+      } as never),
+      "pregunta",
+    );
   for (const t of o.pendientes ?? [])
     sinError(
       await cliente
@@ -93,11 +115,72 @@ export async function pacienteEn(s: ServicioCenso, o: OpcionesPaciente) {
   return { estanciaId, nss };
 }
 
+/**
+ * Protocolo prequirúrgico completo: laboratorios de hoy, VPO y VPA aptas, y ECG, radiografía de
+ * la lesión y tele de tórax hechos. Con esto nace solo "Programar cirugía" (0152).
+ */
+export async function completarProtocolo(s: ServicioCenso, estanciaId: string) {
+  const cliente = await dispositivoDe(s.servicioId, s.residente);
+  sinError(
+    await cliente.schema("app").rpc("fn_capturar_laboratorios", {
+      p_estancia: estanciaId,
+      p_hb: 13.1,
+      p_tp_seg: 12,
+      p_plaquetas: 240000,
+      p_tomado_en: new Date().toISOString(),
+    } as never),
+    "laboratorios",
+  );
+  // Mayor de 45: VPO y VPA aptas.
+  for (const tipo of ["vpo", "vpa"])
+    sinError(
+      await cliente.schema("app").rpc("fn_capturar_valoracion", {
+        p_estancia: estanciaId,
+        p_tipo: tipo,
+        p_resultado: "apto",
+      } as never),
+      tipo,
+    );
+  for (let vuelta = 0; vuelta < 2; vuelta++) {
+    const { data } = await bd()
+      .from("pendientes")
+      .select("id, tipo")
+      .eq("estancia_id", estanciaId)
+      .eq("estado", "abierto")
+      .in("tipo", ["labs_prequirurgicos", "labs_tomados", "ecg", "rx_lesion", "rx_torax"]);
+    for (const p of data ?? [])
+      sinError(
+        await cliente
+          .schema("app")
+          .rpc("fn_decidir_pendiente", { p_pendiente: p.id, p_decision: "hecho" } as never),
+        "pendiente",
+      );
+  }
+}
+
+/** Catálogo de camas censables del servicio (las libres se ofrecen en un toque). */
+export async function camasDelCatalogo(s: ServicioCenso, camas: string[]) {
+  sinError(
+    await bd()
+      .from("camas")
+      .insert(
+        camas.map((identificador, i) => ({
+          unidad_id: s.unidadId,
+          servicio_id: s.servicioId,
+          identificador,
+          orden: i + 1,
+        })) as never,
+      )
+      .select("id"),
+    "camas",
+  );
+}
+
 export async function estancia(id: string) {
   const { data } = await bd()
     .from("estancias")
     .select(
-      "estado, estado_motivo, egreso_en, egreso_tipo, egreso_medio, egreso_destino, grave, grave_motivo, cama, envio_tercer_nivel, envio_tercer_nivel_folio, envio_tercer_nivel_destino",
+      "estado, estado_motivo, egreso_en, egreso_tipo, egreso_medio, egreso_destino, grave, grave_motivo, cama, cama_ajena, requiere_protocolo, envio_tercer_nivel, envio_tercer_nivel_folio, envio_tercer_nivel_destino",
     )
     .eq("id", id)
     .single();
@@ -107,7 +190,7 @@ export async function estancia(id: string) {
 export async function pendientesAbiertos(id: string) {
   const { data } = await bd()
     .from("pendientes")
-    .select("tipo, descripcion")
+    .select("tipo, descripcion, datos, creado_en")
     .eq("estancia_id", id)
     .eq("estado", "abierto");
   return data ?? [];

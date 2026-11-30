@@ -18,6 +18,7 @@ import {
   EmbudoGuiado,
   FilaResumen,
   GrupoOpcionesEmbudo,
+  Icono,
   GrupoResumen,
   ListaPortada,
   OpcionEmbudo,
@@ -30,7 +31,8 @@ import {
   type DefinicionFlujo,
   type EstadoFlujo,
 } from "@/componentes/ui";
-import type { EntregaDeGuardiaCrudo, SeccionEntrega } from "@/lib/dominio/censo";
+import { camaAjena, type EntregaDeGuardiaCrudo, type SeccionEntrega } from "@/lib/dominio/censo";
+import { CLASE_TEXTO_CAMA_AJENA } from "@/app/(personal)/_piso/piezas";
 import { registrarEntregaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { TiraEstudios } from "./montaje-estudios";
 import { Hecho } from "./Hecho";
@@ -214,7 +216,10 @@ export function EntregaGuardia({
     icono = <CuadroIcono icono={portada.icono} color={portada.color} tamano="enorme" />;
     contenido = (
       <ListaPortada
-        renglones={ps.map((p) => `${p.cama ?? "En espera"} · ${p.paciente.nombre}`)}
+        renglones={ps.map(
+          (p) =>
+            `${camaAjena(p) ? `${p.cama ?? "Sin cama"} (otro servicio)` : (p.cama ?? "En espera")} · ${p.paciente.nombre}`,
+        )}
         vacio="Nada que entregar en esta sección."
       />
     );
@@ -232,7 +237,19 @@ export function EntregaGuardia({
     pregunta = <span className="sr-only">{p.paciente.nombre}</span>;
     contenido = (
       <TarjetaLectura
-        cama={p.cama ?? "—"}
+        cama={
+          camaAjena(p) ? (
+            <span
+              className={`flex flex-col items-center leading-none ${CLASE_TEXTO_CAMA_AJENA}`}
+              title="Cama de otro servicio"
+            >
+              <Icono nombre="edificio" tamano={13} grosor={2} />
+              <span className="mt-0.5 max-w-11 truncate text-[11px]">{p.cama ?? "Sin cama"}</span>
+            </span>
+          ) : (
+            (p.cama ?? "—")
+          )
+        }
         nombre={p.paciente.nombre}
         detalle={[
           p.medico_tratante?.nombre,

@@ -16,6 +16,15 @@ const HORA_MS = 3_600_000;
 const DIA_MS = 24 * HORA_MS;
 const ms = (iso: string | Date) => (typeof iso === "string" ? Date.parse(iso) : iso.getTime());
 
+// ── Cama ───────────────────────────────────────────────────────────────────────
+/**
+ * ¿La cama del paciente es de otro servicio? (0151: `cama_ajena`; antes de 0151, la vía "de otro
+ * servicio"). Esas camas no son del catálogo de Ortopedia ni cuentan en su ocupación.
+ */
+export function camaAjena(f: { cama_ajena?: boolean | null; via_ingreso: ViaIngreso }): boolean {
+  return f.cama_ajena ?? f.via_ingreso === "otro_servicio";
+}
+
 // ── Valoraciones (§7) ──────────────────────────────────────────────────────────
 /** VPO y VPA: más de 45 años o alguna comorbilidad (igual que app.asegurar_pendientes_regla). */
 export function requiereValoraciones(

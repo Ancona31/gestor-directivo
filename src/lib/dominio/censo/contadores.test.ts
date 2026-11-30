@@ -247,3 +247,71 @@ describe("ocupación con espera y sobreocupación (ronda 2, mismo caso que 076)"
     ).toEqual({ ocupadas: 3, camas: 9, porcentaje: 33.3, sobreocupacion: 0 });
   });
 });
+
+describe("cama de otro servicio y Programar (0151–0152)", () => {
+  it("la cama ajena se decide por cama_ajena, no por la vía de ingreso", () => {
+    const filas = [
+      // Llegó de otro servicio y ya regresó a una cama de Ortopedia: cuenta.
+      filaPrueba({ cama: "A1", via_ingreso: "otro_servicio", cama_ajena: false }),
+      // De Ortopedia que pasó a una cama de otro servicio: no cuenta; sin cama no es "en espera".
+      filaPrueba({ cama: null, via_ingreso: "urgencias", cama_ajena: true }),
+    ];
+    const c = contadoresEncabezado(
+      filas,
+      { ingresos: 0, egresos: 0, cirugiasRealizadas: 0 },
+      10,
+      AHORA,
+    );
+    expect(c.enCamaAjena).toBe(1);
+    expect(c.enEsperaDeCama).toBe(0);
+    expect(c.ocupacion.ocupadas).toBe(1);
+  });
+
+  const programar = (cambios: Record<string, unknown> = {}) => ({
+    pendiente_id: "pr",
+    desde: horasAntes(30),
+    condicion: "listo" as const,
+    motivos: [],
+    ahora: { cumple: true, motivos: [] },
+    confirmado_en: null,
+    confirmado_por: null,
+    faltantes: [],
+    veces_condicionado: 0,
+    historial: [],
+    ...cambios,
+  });
+  const verde = { color: "verde" as const, motivos: [] };
+  const paso = (p: Record<string, unknown>) =>
+    siguientePaso(
+      filaPrueba({ estado: "listo_para_programar", semaforo: verde, programar: programar(p) }),
+      AHORA,
+    );
+  it("listo sin confirmar pregunta; confirmado espera la fecha; condicionado dice qué falta", () => {
+    expect(paso({})).toMatchObject({ accion: "programar", texto: "Programar cirugía" });
+    expect(paso({ confirmado_en: horasAntes(1) })).toMatchObject({
+      accion: "programar",
+      texto: "Listo para programar",
+    });
+    expect(
+      paso({
+        condicion: "condicionado",
+        faltantes: [
+          {
+            id: "f",
+            tipo: "otro",
+            descripcion: "Para programar: material no disponible",
+            faltante: "material",
+            creado_en: horasAntes(2),
+          },
+        ],
+      }),
+    ).toMatchObject({ texto: "Programar: condicionado", detalle: "Falta: material no disponible" });
+    // Lo que vence con el reloj se ve al leer, antes de la sincronización de cada hora.
+    expect(
+      paso({ ahora: { cumple: false, motivos: ["Laboratorios vencidos (más de 30 días)"] } }),
+    ).toMatchObject({
+      texto: "Programar: condicionado",
+      detalle: "Falta: Laboratorios vencidos (más de 30 días)",
+    });
+  });
+});
