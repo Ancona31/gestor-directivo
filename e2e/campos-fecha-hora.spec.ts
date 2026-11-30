@@ -124,13 +124,13 @@ const ANCHOS = [
   { nombre: "plegable-720", viewport: { width: 720, height: 860 } },
 ] as const;
 
-test("fecha y hora no se enciman ni salen del diálogo (WebKit: iPhone y plegable, claro y oscuro)", async ({
-  baseURL,
-}) => {
-  const navegador = await webkit.launch({ executablePath: webkit.executablePath() });
-  try {
-    for (const tema of ["dark", "light"] as const) {
-      for (const a of ANCHOS) {
+for (const tema of ["dark", "light"] as const)
+  for (const a of ANCHOS)
+    test(`fecha y hora no se enciman ni salen del diálogo (WebKit, ${a.nombre}, ${tema === "dark" ? "oscuro" : "claro"})`, async ({
+      baseURL,
+    }) => {
+      const navegador = await webkit.launch({ executablePath: webkit.executablePath() });
+      try {
         const s = await sembrarCensoIngreso();
         const { estanciaId } = await prepararRecienIngresado(s);
         const ctx = await navegador.newContext({
@@ -216,9 +216,7 @@ test("fecha y hora no se enciman ni salen del diálogo (WebKit: iPhone y plegabl
         await captura(page, `14-corregir-lab-${sufijo}`);
         await sinChoques(corregir, campos);
         await ctx.close();
+      } finally {
+        await navegador.close();
       }
-    }
-  } finally {
-    await navegador.close();
-  }
-});
+    });
