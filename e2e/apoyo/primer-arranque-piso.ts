@@ -1,4 +1,3 @@
-import { createClient } from "@supabase/supabase-js";
 import {
   devices,
   expect,
@@ -8,7 +7,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { irAlCensoTrasIngresar } from "./censo";
-import { ipDePrueba, psql } from "./supabase";
+import { ipDePrueba, psql, clienteDePruebas } from "./supabase";
 
 /**
  * El piso en una base instalada con /instalar (0091) y SIN semilla, como staging: el jefe arma
@@ -122,8 +121,23 @@ async function telefono(
   // Foto vertical de la cámara trasera: píxeles de lado + EXIF Orientation 6.
   await tarjeta.locator('input[data-entrada="camara"]').setInputFiles(FOTO);
   await expect(tarjeta.getByRole("img", { name: "Vista previa del estudio" })).toBeVisible();
-  await tarjeta.getByRole("button", { name: "Guardar estudio" }).click();
-  await expect(tarjeta.getByText(/no tiene permiso/)).toHaveCount(0);
+
+  // Staging (prueba de Ángel): a la clave de servicio le faltaba leer public.archivos y la
+  // confirmación fallaba con 42501; en el iPhone el error quedaba fuera de la vista y "no pasaba
+  // nada". Se recrea quitando el grant de 0102: el error debe VERSE, con su referencia, y la foto
+  // seguir ahí; al devolver el grant, Reintentar lo guarda.
+  psql("revoke select (id, bucket, ruta) on public.archivos from service_role");
+  try {
+    await tarjeta.getByRole("button", { name: "Guardar estudio" }).click();
+    const aviso = tarjeta.getByText(/ref\.: confirmacion · 42501/);
+    await expect(aviso).toBeVisible({ timeout: 30_000 });
+    await expect(aviso).toBeInViewport();
+    await expect(tarjeta.getByRole("img", { name: "Vista previa del estudio" })).toBeAttached();
+  } finally {
+    psql("grant select (id, bucket, ruta) on public.archivos to service_role");
+  }
+  await tarjeta.getByRole("button", { name: "Reintentar" }).click();
+  await expect(tarjeta.getByText(/no tiene permiso|ref\./)).toHaveCount(0);
   await expect(tarjeta).toBeHidden({ timeout: 30_000 });
 
   // Y un documento (foto de la página → PDF), por la misma ruta de adjuntos.
@@ -151,13 +165,7 @@ async function comprobarOrientacion(page: Page, nombre: string) {
                        join public.personal p on p.id = j.creado_por
                       where j.tipo = 'estudio' and p.nombre_completo = '${nombre}'`);
   const [bucket, ...resto] = ruta.split("/");
-  const { data, error } = await createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SECRET_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  )
-    .storage.from(bucket)
-    .download(resto.join("/"));
+  const { data, error } = await clienteDePruebas().storage.from(bucket).download(resto.join("/"));
   if (error || !data) throw new Error(`descarga: ${error?.message}`);
   const b64 = Buffer.from(await data.arrayBuffer()).toString("base64");
   const esquinas = await page.evaluate(async (b64) => {

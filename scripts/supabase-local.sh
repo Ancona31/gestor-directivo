@@ -21,23 +21,27 @@ escribir_env() {
   local estado
   estado="$(supabase status -o env 2>/dev/null)"
   valor() { grep -E "^$1=" <<<"$estado" | head -n1 | cut -d= -f2- | tr -d '"'; }
-  local url publica secreta
+  local url publica secreta jwt
   url="$(valor API_URL)"
   publica="$(valor PUBLISHABLE_KEY)"
   secreta="$(valor SECRET_KEY)"
-  if [[ -z "$url" || -z "$publica" || -z "$secreta" ]]; then
+  # Secreto JWT de desarrollo del stack local: con él las pruebas E2E firman el JWT de su rol
+  # propio (pruebas_e2e, supabase/local/rol_pruebas_e2e.sql). La app no lo usa.
+  jwt="$(valor JWT_SECRET)"
+  if [[ -z "$url" || -z "$publica" || -z "$secreta" || -z "$jwt" ]]; then
     echo "No pude leer las claves de 'supabase status'." >&2
     exit 1
   fi
   # Conserva otras variables que la persona haya puesto en .env.local.
   local destino="$RAIZ/.env.local" previo=""
   [[ -f "$destino" ]] &&
-    previo="$(grep -vE '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY|SUPABASE_SECRET_KEY)=' "$destino" || true)"
+    previo="$(grep -vE '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY|SUPABASE_SECRET_KEY|SUPABASE_JWT_SECRET)=' "$destino" || true)"
   {
     [[ -n "$previo" ]] && printf '%s\n' "$previo"
     echo "NEXT_PUBLIC_SUPABASE_URL=$url"
     echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$publica"
     echo "SUPABASE_SECRET_KEY=$secreta"
+    echo "SUPABASE_JWT_SECRET=$jwt"
   } >"$destino"
   echo "→ .env.local actualizado (API en $url)"
 }
@@ -48,15 +52,23 @@ generar_tipos() {
   supabase gen types typescript --schema public --schema app 2>/dev/null
 }
 
+# Rol de las pruebas E2E (solo local; la base se crea sin él en cada reinicio).
+rol_pruebas() {
+  PGHOST=127.0.0.1 PGPORT="${SUPABASE_BD_PUERTO:-54322}" PGUSER=postgres PGPASSWORD=postgres \
+    psql -X -q -v ON_ERROR_STOP=1 -d postgres -f "$RAIZ/supabase/local/rol_pruebas_e2e.sql"
+  echo "→ rol pruebas_e2e listo"
+}
+
 probar() {
   PGHOST=127.0.0.1 PGPORT="${SUPABASE_BD_PUERTO:-54322}" PGUSER=postgres PGPASSWORD=postgres \
     BD_LOCAL=postgres "$RAIZ/scripts/bd-local.sh" probar
 }
 
 case "${1:-arrancar}" in
-  arrancar) supabase start && escribir_env ;;
+  arrancar) supabase start && escribir_env && rol_pruebas ;;
   env) escribir_env ;;
-  reiniciar) supabase db reset ;;
+  reiniciar) supabase db reset && rol_pruebas ;;
+  rol-pruebas) rol_pruebas ;;
   probar) probar ;;
   tipos) generar_tipos >"$RAIZ/src/tipos/bd.ts" && echo "→ src/tipos/bd.ts regenerado" ;;
   tipos-verificar)
@@ -71,5 +83,5 @@ case "${1:-arrancar}" in
     echo "✓ src/tipos/bd.ts al día"
     ;;
   parar) supabase stop ;;
-  *) echo "uso: $0 arrancar|env|reiniciar|probar|tipos|tipos-verificar|parar" >&2; exit 2 ;;
+  *) echo "uso: $0 arrancar|env|reiniciar|rol-pruebas|probar|tipos|tipos-verificar|parar" >&2; exit 2 ;;
 esac

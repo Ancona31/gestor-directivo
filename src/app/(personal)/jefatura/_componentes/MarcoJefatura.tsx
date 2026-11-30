@@ -55,7 +55,7 @@ async function PieJefatura() {
   const { jefe, servicio } = await leerServicio();
   return (
     <div className="flex flex-col gap-3">
-      <Insignia tono="amarillo" intensidad="fuerte" icono="atencion" className="self-start">
+      <Insignia tono="amarillo" icono="atencion" className="self-start">
         DATOS DE PRUEBA
       </Insignia>
       <div className="flex items-center gap-3 rounded-xl px-2 py-2">

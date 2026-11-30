@@ -1,6 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
-import type { Database } from "../src/tipos/bd";
 import {
   crearEnlacePersona,
   haySupabase,
@@ -8,6 +6,7 @@ import {
   motivoSinSupabase,
   sembrarJefatura,
   type Jefatura,
+  clienteDePruebas,
 } from "./apoyo/supabase";
 
 // Pantallas de la jefatura (F0-13 y bloque C1) contra el Supabase local, con datos ficticios.
@@ -19,11 +18,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 function bd() {
-  return createClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SECRET_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  return clienteDePruebas();
 }
 
 async function entrar(page: Page, j: Jefatura) {

@@ -1,4 +1,10 @@
-import { useId, type InputHTMLAttributes, type MouseEventHandler, type ReactNode } from "react";
+import {
+  useId,
+  type CSSProperties,
+  type InputHTMLAttributes,
+  type MouseEventHandler,
+  type ReactNode,
+} from "react";
 import { clases } from "./clases";
 import { Icono, type NombreIcono } from "./Icono";
 import { EnlaceTransicion, type TipoTransicion } from "./navegacion-transicion";
@@ -15,20 +21,7 @@ export type ColorSistema =
   | "amarillo"
   | "gris";
 
-const fondosIcono: Record<ColorSistema, string> = {
-  azul: "bg-sistema-azul",
-  verde: "bg-sistema-verde",
-  indigo: "bg-sistema-indigo",
-  naranja: "bg-sistema-naranja",
-  rosa: "bg-sistema-rosa",
-  morado: "bg-sistema-morado",
-  rojo: "bg-sistema-rojo",
-  turquesa: "bg-sistema-turquesa",
-  amarillo: "bg-sistema-amarillo",
-  gris: "bg-sistema-gris",
-};
-
-/** Recuadro de color con ícono blanco, como en Ajustes. Decorativo. */
+/** Recuadro de color con ícono blanco, como en Ajustes (.mosaico: degradado y canto de luz). Decorativo. */
 export function IconoRecuadro({
   icono,
   color = "azul",
@@ -42,12 +35,12 @@ export function IconoRecuadro({
     <span
       aria-hidden="true"
       className={clases(
-        "esquina-continua inline-flex size-[30px] shrink-0 items-center justify-center rounded-[8px] text-white",
-        fondosIcono[color],
+        "mosaico esquina-continua inline-flex size-[30px] shrink-0 items-center justify-center rounded-[8px]",
         className,
       )}
+      style={{ "--mosaico": `var(--color-sistema-${color})` } as CSSProperties}
     >
-      <Icono nombre={icono} tamano={19} grosor={2.1} />
+      <Icono nombre={icono} tamano={18} grosor={2.2} />
     </span>
   );
 }
@@ -89,7 +82,10 @@ export function Lista({
       {titulo || accion ? (
         <div className="flex items-end justify-between gap-3 px-4 pb-1.5">
           {titulo ? (
-            <h3 id={id} className="text-pie font-normal text-texto-secundario uppercase">
+            <h3
+              id={id}
+              className="text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase"
+            >
               {titulo}
             </h3>
           ) : (
@@ -177,7 +173,7 @@ export function FilaLista({
       >
         <span
           className={clases(
-            "text-cuerpo",
+            "text-cuerpo escritorio:text-subencabezado",
             destructiva ? "text-rojo-texto" : accion ? "text-acento" : "text-texto",
             seleccionada && "font-semibold",
           )}
@@ -185,11 +181,13 @@ export function FilaLista({
           {titulo}
         </span>
         {detalle ? (
-          <span className="text-subencabezado text-texto-secundario">{detalle}</span>
+          <span className="text-subencabezado text-texto-secundario escritorio:text-pie">
+            {detalle}
+          </span>
         ) : null}
       </span>
       {valor !== undefined && valor !== null ? (
-        <span className="max-w-[50%] shrink-0 truncate text-cuerpo text-texto-secundario tabular-nums">
+        <span className="max-w-[50%] shrink-0 truncate text-cuerpo text-texto-secundario tabular-nums escritorio:text-subencabezado">
           {valor}
         </span>
       ) : null}
@@ -208,7 +206,7 @@ export function FilaLista({
     </>
   );
   const clasesFila = clases(
-    "flex w-full min-h-fila items-center gap-3 px-4 text-left",
+    "flex w-full min-h-fila items-center gap-3 px-4 text-left escritorio:min-h-12 escritorio:px-3.5",
     interactiva &&
       "cursor-pointer active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60",
     "focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco",
@@ -219,8 +217,10 @@ export function FilaLista({
       className={clases(
         "relative",
         // Separador con sangría hasta el texto, como en iOS.
-        "after:absolute after:right-0 after:bottom-0 after:h-px after:bg-separador after:content-[''] last:after:hidden",
-        conInicio ? "after:left-[3.6rem]" : "after:left-4",
+        "after:absolute after:right-0 after:bottom-0 after:h-(--grosor-linea) after:bg-separador after:content-[''] last:after:hidden",
+        conInicio
+          ? "after:left-[3.6rem] escritorio:after:left-14"
+          : "after:left-4 escritorio:after:left-3.5",
         className,
       )}
     >
@@ -266,7 +266,7 @@ export function FilaCampo({ etiqueta, sufijo, error, id: idDado, ...resto }: Pro
   const idAuto = useId();
   const id = idDado ?? idAuto;
   return (
-    <li className="relative after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-separador after:content-[''] last:after:hidden">
+    <li className="relative after:absolute after:right-0 after:bottom-0 after:left-4 after:h-(--grosor-linea) after:bg-separador after:content-[''] last:after:hidden">
       <label
         htmlFor={id}
         className="flex min-h-fila cursor-text items-center gap-3 px-4 has-focus-visible:bg-superficie-presionada/40"

@@ -13,6 +13,7 @@ import {
 import { opcionesDesbloqueo, verificarDesbloqueo } from "@/lib/servidor/passkeys";
 import { CampoPin } from "../_acceso/CampoPin";
 import { usarPasskey } from "@/lib/acceso/passkey-cliente";
+import { SESION_SIN_HUELLA } from "@/lib/acceso/mensajes-passkey";
 
 type Modo = "passkey" | "pin" | "piso" | "sin_proteccion";
 
@@ -49,7 +50,14 @@ export function Desbloquear({
     setError(null);
     iniciar(async () => {
       const e = await usarPasskey(opcionesDesbloqueo, verificarDesbloqueo);
-      if (e) setError(e);
+      if (e === SESION_SIN_HUELLA) {
+        // La pantalla era de una sesión ya cerrada: se vuelve a cargar completa con la de ahora
+        // (su PIN, proteger el teléfono o, si no está bloqueada, a donde iba). Carga completa y
+        // no router.refresh(): el proxy decide el destino y una redirección en una recarga
+        // parcial deja la pantalla en "no se pudo cargar".
+        setError(`${e} Abriendo lo que corresponde a esta sesión…`);
+        window.location.reload();
+      } else if (e) setError(e);
       else seguir();
     });
   }
