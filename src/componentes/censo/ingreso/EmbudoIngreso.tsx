@@ -33,7 +33,6 @@ import {
   SugerenciasTexto,
   TarjetaEleccion,
   TarjetaNota,
-  TecladoNumerico,
   avanzarFlujo,
   desmarcarPasos,
   editarDesdeResumen,
@@ -50,10 +49,8 @@ import {
   posicionEnFlujo,
   quitarBorrador,
   retrocederFlujo,
-  valorDeTexto,
   type Borrador,
   type EstadoFlujo,
-  type JuicioValor,
   type TonoCampo,
 } from "@/componentes/ui";
 import {
@@ -121,6 +118,9 @@ import {
   mayorPorRegla,
   identidadOk,
   labsDelIngreso,
+  labsDe,
+  hbpqDe,
+  problemaBateriaIngreso,
   lineaResuelto,
   necesitaValoraciones,
   nombreOk,
@@ -131,10 +131,21 @@ import {
   textoFuente,
   tiroides,
   tratanteMostrado,
-  type ClaveLab,
   type ClaveTeclado,
   type DatosEmbudoIngreso,
 } from "./flujo-ingreso";
+import {
+  AtajosFecha,
+  CapturaBateria,
+  conAtajo,
+  type JuicioRenglon,
+} from "@/componentes/censo/bateria/CapturaBateria";
+import {
+  textoDia,
+  valoresBateria,
+  type BorradorBateria,
+  type FijoBateria,
+} from "@/lib/dominio/censo";
 
 const ESPERA_TOQUE = 170;
 
@@ -172,7 +183,6 @@ type Accion =
   | { tipo: "esperar"; notaYa?: boolean; riesgo?: Estado["riesgo"] }
   | { tipo: "reiniciar"; estado: Estado };
 
-const LABS_TECLADO = new Set<string>(["hb", "tp", "plaquetas", "glucosa", "tsh", "hbpq"]);
 const nuevaClave = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
@@ -181,15 +191,41 @@ const nuevaClave = () =>
       );
 const nuevasClaves = (): ClavesIngreso => ({
   ingreso: nuevaClave(),
+  bateria: nuevaClave(),
   hbpq: nuevaClave(),
   vpo: nuevaClave(),
   vpa: nuevaClave(),
 });
 
-function valorTeclado(d: DatosEmbudoIngreso, paso: string): string {
-  if (paso === "hbpq") return typeof d.hbpq === "number" ? String(d.hbpq) : "";
-  const v = d.labs[paso as ClaveLab];
-  return typeof v === "number" ? String(v) : "";
+/** Nota bajo un renglón de la batería: fuera de corte (rojo discreto) o plaquetas en miles. */
+function juzgarRenglon(
+  labsDef: ReturnType<typeof definicionesLabs>,
+  clave: ClaveTeclado,
+): (k: FijoBateria, v: number) => JuicioRenglon | null {
+  return (k, v) => {
+    const L = labsDef[k === "hb" ? clave : k];
+    if (L.fuera(v)) return { fuera: true, texto: L.nota(v) };
+    if (k === "plaquetas")
+      return { fuera: false, texto: `= ${formatoLab(v * 1000, 0)} plaquetas por µL` };
+    return null;
+  };
+}
+
+/** El riesgo real de la batería (bloque rojo en el paso): glucosa, TSH, Hb posquirúrgica. */
+function riesgoBateria(
+  labsDef: ReturnType<typeof definicionesLabs>,
+  b: BorradorBateria,
+  renglones: readonly FijoBateria[],
+  posqx: boolean,
+) {
+  const v = valoresBateria(b);
+  for (const k of renglones) {
+    const x = v[k];
+    if (x === undefined) continue;
+    const r = labsDef[k === "hb" && posqx ? "hbpq" : k].riesgo?.(x) ?? null;
+    if (r) return r;
+  }
+  return null;
 }
 
 const hora = (iso: string) =>
@@ -238,6 +274,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
   const [borradores, setBorradores] = useState<Borrador<ContenidoBorrador>[]>([]);
   const [idBorrador, setIdBorrador] = useState(() => nuevaClave());
   const [claves, setClaves] = useState<ClavesIngreso>(nuevasClaves);
+  const [errorBateria, setErrorBateria] = useState<string | null>(null);
   const [hechos, setHechos] = useState<string[]>([]);
   const [enviando, setEnviando] = useState(false);
   const enviandoRef = useRef(false);
@@ -269,7 +306,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
       d,
       flujo,
       dir,
-      kp: LABS_TECLADO.has(flujo.actual) ? valorTeclado(d, flujo.actual) : "",
+      kp: "",
       ocupado: false,
       notaYa: false,
       riesgo: null,
@@ -540,7 +577,8 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     if (!c || !estadoFlujoValido(c.flujo) || !c.d) return;
     setTarjeta(false);
     setIdBorrador(b.id);
-    setClaves(c.claves);
+    // Borradores de antes de la batería no traen su clave.
+    setClaves({ ...c.claves, bateria: c.claves.bateria ?? nuevaClave() });
     setHechos(c.hechos ?? []);
     setErrorEnvio(null);
     setDxQ("");
@@ -550,7 +588,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
         d: datosDeBorrador(c.d),
         flujo: c.flujo,
         dir: 0,
-        kp: valorTeclado(c.d, c.flujo.actual),
+        kp: "",
         ocupado: false,
         notaYa: false,
         riesgo: null,
@@ -584,6 +622,14 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
 
   async function confirmar() {
     if (enviandoRef.current || !obligatoriosOk(d)) return;
+    const conLabs =
+      (conProtocolo(d) && d.via !== "posquirurgico" && d.labsModo === "capt") ||
+      (d.via === "posquirurgico" && hbPosqxSugerida(d, cfg) && typeof hbpqDe(d) === "number");
+    const problema = conLabs ? problemaBateriaIngreso(d) : null;
+    if (problema) {
+      setErrorEnvio({ codigo: "dato", texto: `Laboratorios: ${problema}.` });
+      return;
+    }
     enviandoRef.current = true;
     setEnviando(true);
     setErrorEnvio(null);
@@ -620,39 +666,21 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     }
   }
 
-  // ── Teclado numérico ──
-  function okTeclado(k: ClaveTeclado) {
+  // ── Batería de laboratorios ──
+  const cambiarBateria = (c: (b: BorradorBateria) => BorradorBateria) => {
+    setErrorBateria(null);
+    cambiar((x) => ({ ...x, bateria: c(x.bateria) }));
+  };
+  /** Continuar desde la batería: con fecha y valores que la base acepte. */
+  function terminarBateria(extra?: (x: DatosEmbudoIngreso) => DatosEmbudoIngreso) {
     if (ocupado) return;
-    const v = valorDeTexto(e.kp);
-    if (v === null) return;
-    const L = labsDef[k];
-    const guardar = (x: DatosEmbudoIngreso): DatosEmbudoIngreso =>
-      k === "hbpq" ? { ...x, hbpq: v } : { ...x, labs: { ...x.labs, [k]: v } };
-    const riesgo = L.riesgo?.(v) ?? null;
-    if (riesgo) {
-      enviar({ tipo: "cambiar", cambio: guardar });
-      enviar({ tipo: "esperar", riesgo });
-      programar(paso, 1500, 900);
+    const problema = problemaBateriaIngreso(d);
+    if (problema) {
+      setErrorBateria(problema);
       return;
     }
-    if (L.menorQue && L.fuera(v) && !e.notaYa) {
-      enviar({ tipo: "cambiar", cambio: guardar });
-      enviar({ tipo: "esperar", notaYa: true });
-      programar(paso, 700, 300);
-      return;
-    }
-    listo(guardar);
-  }
-  function programar(p: string, ms: number, msReducido: number) {
-    if (temporizador.current !== null) window.clearTimeout(temporizador.current);
-    const reducido = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    temporizador.current = window.setTimeout(
-      () => {
-        temporizador.current = null;
-        enviar({ tipo: "responder", paso: p });
-      },
-      reducido ? msReducido : ms,
-    );
+    setErrorBateria(null);
+    listo(extra);
   }
 
   // ── Pistas en vivo de identidad ──
@@ -1615,78 +1643,70 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
           pregunta: "¿Ya tiene laboratorios?",
           ayuda: `Hemoglobina, TP, plaquetas y glucosa${tiroides(d) ? ", y TSH por la tiroides" : ""}.`,
           contenido: (
-            <GrupoOpcionesEmbudo etiqueta="Laboratorios">
-              <OpcionEmbudo
-                id="o-labs-capt"
-                titulo="Sí, capturarlos"
-                descripcion="Uno por uno, con teclado grande"
-                icono="matraz"
-                color="azul"
-                seleccionada={d.labsModo === "capt"}
-                onClick={() => elegir((x) => ({ ...x, labsModo: "capt" }))}
-              />
-              <OpcionEmbudo
-                id="o-labs-pedir"
-                titulo="No, pedirlos"
-                descripcion="Queda el pendiente «Pedir laboratorios»"
-                icono="reloj"
-                color="gris"
-                seleccionada={d.labsModo === "pedir"}
-                onClick={() => elegir((x) => ({ ...x, labsModo: "pedir" }))}
-              />
-              <OpcionEmbudo
-                id="o-labs-tomados"
-                titulo="Ya se tomaron, sin resultado"
-                descripcion="Queda «¿Ya llegaron?»"
-                icono="reloj-arena"
-                color="gris"
-                seleccionada={d.labsModo === "tomados"}
-                onClick={() => elegir((x) => ({ ...x, labsModo: "tomados" }))}
-              />
-            </GrupoOpcionesEmbudo>
+            <>
+              <GrupoOpcionesEmbudo titulo="Sí, ¿de cuándo son?">
+                <div className="px-0.5 pb-1">
+                  <AtajosFecha
+                    etiqueta="Sí, ¿de cuándo son?"
+                    marcado={
+                      d.labsModo === "capt" && (d.bateria.fecha || d.bateria.atajo === "otra")
+                        ? d.bateria.atajo
+                        : null
+                    }
+                    alElegir={(a) => {
+                      setErrorBateria(null);
+                      elegir((x) => ({ ...x, labsModo: "capt", bateria: conAtajo(x.bateria, a) }));
+                    }}
+                  />
+                </div>
+              </GrupoOpcionesEmbudo>
+              <GrupoOpcionesEmbudo etiqueta="Laboratorios">
+                <OpcionEmbudo
+                  id="o-labs-pedir"
+                  titulo="No, pedirlos"
+                  descripcion="Queda el pendiente «Pedir laboratorios»"
+                  icono="reloj"
+                  color="gris"
+                  seleccionada={d.labsModo === "pedir"}
+                  onClick={() => elegir((x) => ({ ...x, labsModo: "pedir" }))}
+                />
+                <OpcionEmbudo
+                  id="o-labs-tomados"
+                  titulo="Ya se tomaron, sin resultado"
+                  descripcion="Queda «¿Ya llegaron?»"
+                  icono="reloj-arena"
+                  color="gris"
+                  seleccionada={d.labsModo === "tomados"}
+                  onClick={() => elegir((x) => ({ ...x, labsModo: "tomados" }))}
+                />
+              </GrupoOpcionesEmbudo>
+            </>
           ),
         };
-      case "hb":
-      case "tp":
-      case "plaquetas":
-      case "glucosa":
-      case "tsh":
+      case "bateria":
       case "hbpq": {
-        const k = paso as ClaveTeclado;
-        const L = labsDef[k];
-        const lista = labsDelIngreso(d);
-        const i = lista.indexOf(k as ClaveLab);
-        const juzgar = (v: number): JuicioValor | null =>
-          L.fuera(v)
-            ? { fuera: true, texto: L.nota(v) }
-            : k === "plaquetas"
-              ? { fuera: false, texto: `= ${formatoLab(v * 1000, 0)} plaquetas por µL` }
-              : null;
-        const ayudaHb =
-          k === "hbpq"
-            ? `${[d.mayor === "si" || (!d.mayor && mayorPorRegla(d)) ? "Se sugiere por cirugía mayor" : null, d.cirugiaInfo?.sangradoMl != null && d.cirugiaInfo.sangradoMl > cfg.sangrado_sugiere_hb_ml ? `sangró ${formatoLab(d.cirugiaInfo.sangradoMl, 0)} ml` : null].filter(Boolean).join(" y ") || "Si fue cirugía mayor o sangró más de 100 ml, se sugiere"}. ${L.rango}`
-            : k === "glucosa" && d.cronicas?.includes("diabetes")
-              ? `Última glucosa (tiene diabetes). ${L.rango}`
-              : L.rango;
+        const posqx = paso === "hbpq";
+        const renglones: FijoBateria[] = posqx ? ["hb"] : labsDelIngreso(d);
+        const riesgo = riesgoBateria(labsDef, d.bateria, renglones, posqx);
+        const ayudaHb = `${[d.mayor === "si" || (!d.mayor && mayorPorRegla(d)) ? "Se sugiere por cirugía mayor" : null, d.cirugiaInfo?.sangradoMl != null && d.cirugiaInfo.sangradoMl > cfg.sangrado_sugiere_hb_ml ? `sangró ${formatoLab(d.cirugiaInfo.sangradoMl, 0)} ml` : null].filter(Boolean).join(" y ") || "Si fue cirugía mayor o sangró más de 100 ml, se sugiere"}. ${labsDef.hbpq.rango}`;
+        const continuar = () => terminarBateria(posqx ? (x) => ({ ...x, hbpq: null }) : undefined);
         return {
-          seccion:
-            k === "hbpq"
-              ? "Laboratorios de control"
-              : `Laboratorios${i >= 0 ? ` · ${i + 1} de ${lista.length}` : ""}`,
-          pregunta: L.pregunta,
-          ayuda: ayudaHb,
+          seccion: posqx ? "Laboratorios de control" : "Laboratorios",
+          pregunta: posqx ? "Hemoglobina posquirúrgica" : "Resultados de laboratorio",
+          ayuda: posqx
+            ? ayudaHb
+            : `Escribe los que tengas; los vacíos no se guardan.${d.cronicas?.includes("diabetes") ? " Última glucosa: tiene diabetes." : ""}`,
           contenido: (
-            <TecladoNumerico
-              etiqueta={L.nombre}
-              valor={e.kp}
-              alCambiar={(t) => enviar({ tipo: "kp", texto: t })}
-              unidad={L.unidad}
-              decimales={L.decimales}
-              juzgar={juzgar}
-              esperarAlBajar={L.menorQue}
-              mostrarNotaYa={e.notaYa}
-              alEnter={() => okTeclado(k)}
-              aviso={e.riesgo ? <BloqueRiesgo {...e.riesgo} /> : null}
+            <CapturaBateria
+              valor={d.bateria}
+              alCambiar={cambiarBateria}
+              renglones={renglones}
+              nombres={posqx ? { hb: "Hb posquirúrgica" } : undefined}
+              juzgar={juzgarRenglon(labsDef, posqx ? "hbpq" : "hb")}
+              ingresoEn={d.ingresoEn}
+              alTerminar={continuar}
+              error={errorBateria}
+              pie={riesgo ? <BloqueRiesgo {...riesgo} /> : null}
             />
           ),
           pie: (
@@ -1694,21 +1714,18 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               <BotonPie
                 variante="despues"
                 id="f-nolab"
-                onClick={() =>
+                onClick={() => {
+                  setErrorBateria(null);
                   listo((x) =>
-                    k === "hbpq"
-                      ? { ...x, hbpq: "pedir" }
-                      : { ...x, labs: { ...x.labs, [k]: "pedir" } },
-                  )
-                }
+                    posqx
+                      ? { ...x, hbpq: "pedir", bateria: { ...x.bateria, valores: {} } }
+                      : { ...x, labsModo: "pedir" },
+                  );
+                }}
               >
-                {L.sinDato}
+                {posqx ? labsDef.hbpq.sinDato : "Sin resultados · pedirlos"}
               </BotonPie>
-              <BotonPie
-                id="f-ok"
-                disabled={valorDeTexto(e.kp) === null}
-                onClick={() => okTeclado(k)}
-              >
+              <BotonPie id="f-ok" onClick={continuar}>
                 Siguiente
               </BotonPie>
             </>
@@ -2245,25 +2262,48 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     );
     const conAlertas = !!(d.alergias?.length || (d.anticoag && d.anticoag !== "no"));
     const cirugia = datos.cirugias.find((c) => c.id === d.cirugia);
+    const labsCapt = labsDe(d);
+    const hbpq = hbpqDe(d);
     const labsTexto =
       d.labsModo === "pedir"
         ? "Se pedirán"
         : d.labsModo === "tomados"
           ? "Tomados, sin resultado"
           : d.labsModo === "capt"
-            ? labsDelIngreso(d).map((k) => {
-                const v = d.labs[k];
-                const L = labsDef[k];
-                return (
-                  <span
-                    key={k}
-                    className={`whitespace-nowrap ${typeof v === "number" && L.fuera(v) ? "text-rojo-texto" : typeof v === "number" ? "" : "text-texto-cuaternario"}`}
-                  >
-                    {L.corto} {typeof v === "number" ? formatoLab(v, L.decimales) : "—"}
-                    {k !== labsDelIngreso(d).at(-1) ? " · " : ""}
-                  </span>
-                );
-              })
+            ? [
+                <span
+                  key="fecha"
+                  className={d.bateria.fecha ? "whitespace-nowrap" : "text-rojo-texto"}
+                >
+                  {d.bateria.fecha
+                    ? `${textoDia(d.bateria.fecha)}${d.bateria.hora ? ` ${d.bateria.hora}` : ""}`
+                    : "Sin fecha"}
+                  {" · "}
+                </span>,
+                ...labsDelIngreso(d).map((k) => {
+                  const v = labsCapt[k];
+                  const L = labsDef[k];
+                  return (
+                    <span
+                      key={k}
+                      className={`whitespace-nowrap ${typeof v === "number" && L.fuera(v) ? "text-rojo-texto" : typeof v === "number" ? "" : "text-texto-cuaternario"}`}
+                    >
+                      {L.corto} {typeof v === "number" ? formatoLab(v, L.decimales) : "—"}
+                      {k !== labsDelIngreso(d).at(-1) ? " · " : ""}
+                    </span>
+                  );
+                }),
+                ...(d.bateria.otros.some((o) => o.nombre.trim())
+                  ? [
+                      <span key="otros">
+                        {` · ${d.bateria.otros
+                          .filter((o) => o.nombre.trim())
+                          .map((o) => o.nombre.trim())
+                          .join(", ")}`}
+                      </span>,
+                    ]
+                  : []),
+              ]
             : null;
     const proto = conProtocolo(d);
     return (
@@ -2355,14 +2395,14 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   id="s-hbpq"
                   clave="Hb posquirúrgica"
                   valor={
-                    typeof d.hbpq === "number"
-                      ? `${formatoLab(d.hbpq, 1)} g/dL`
-                      : d.hbpq === "pedir"
+                    typeof hbpq === "number"
+                      ? `${formatoLab(hbpq, 1)} g/dL · ${d.bateria.fecha ? textoDia(d.bateria.fecha) : "sin fecha"}`
+                      : hbpq === "pedir"
                         ? "Se pedirá"
                         : "—"
                   }
-                  tono={typeof d.hbpq === "number" && d.hbpq < cfg.hb_baja ? "rojo" : undefined}
-                  etiqueta={pendiente(d.hbpq === null)}
+                  tono={typeof hbpq === "number" && hbpq < cfg.hb_baja ? "rojo" : undefined}
+                  etiqueta={pendiente(hbpq === null)}
                   onClick={editar("hbpq")}
                 />
               ) : null}
@@ -2572,7 +2612,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                 id="s-labs"
                 clave="Laboratorios"
                 valor={labsTexto ?? "—"}
-                etiqueta={pendiente(!labsTexto)}
+                etiqueta={pendiente(!labsTexto || (d.labsModo === "capt" && !d.bateria.fecha))}
                 onClick={editar("labs")}
               />
             ) : null}

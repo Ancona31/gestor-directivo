@@ -12,6 +12,7 @@ import {
 } from "@/componentes/ui";
 import type { ClavesIngreso } from "@/app/(personal)/censo/ingresar/acciones";
 import type { DatosEmbudoIngreso } from "./flujo-ingreso";
+import { bateriaEnBlanco, RENGLONES_FIJOS, type FijoBateria } from "@/lib/dominio/censo";
 
 export const VERSION_BORRADOR = 1;
 /** Lo que dura el plazo de anular en la base (anular_ingreso_min). */
@@ -30,7 +31,8 @@ export interface ContenidoBorrador {
  * Borradores de antes del complemento diagnóstico (30-nov): el texto libre del diagnóstico y su
  * "detalle" opcional pasan al complemento, y un diagnóstico sin código deja el código para después.
  */
-export function datosDeBorrador(d: DatosEmbudoIngreso): DatosEmbudoIngreso {
+export function datosDeBorrador(dato: DatosEmbudoIngreso): DatosEmbudoIngreso {
+  const d = conBateria(dato);
   const viejo = d as DatosEmbudoIngreso & {
     dxDetalle?: string;
     dx: (Omit<NonNullable<DatosEmbudoIngreso["dx"]>, "cie10"> & { cie10: string | null }) | null;
@@ -46,6 +48,21 @@ export function datosDeBorrador(d: DatosEmbudoIngreso): DatosEmbudoIngreso {
         ? viejo.complemento
         : [libre, dxDetalle?.trim()].filter(Boolean).join(" · "),
   };
+}
+
+/**
+ * Borradores de antes de la batería (30-nov): los valores tecleados pasan a la batería SIN fecha
+ * (la elige quien captura al retomar; nunca se asume) y la Hb posquirúrgica, a su renglón.
+ */
+function conBateria(d: DatosEmbudoIngreso): DatosEmbudoIngreso {
+  if (d.bateria) return d;
+  const b = bateriaEnBlanco();
+  for (const k of Object.keys(RENGLONES_FIJOS) as FijoBateria[]) {
+    const v = d.labs?.[k];
+    if (typeof v === "number") b.valores[k] = String(v);
+  }
+  if (d.via === "posquirurgico" && typeof d.hbpq === "number") b.valores.hb = String(d.hbpq);
+  return { ...d, bateria: b, hbpq: d.hbpq === "pedir" ? "pedir" : null };
 }
 
 export const espacioIngreso = (personalId: string | null) =>
@@ -88,7 +105,13 @@ export function reabrirTrasAnular(
       ...b.datos,
       confirmado: undefined,
       hechos: [],
-      claves: { ingreso: nuevaClave(), hbpq: nuevaClave(), vpo: nuevaClave(), vpa: nuevaClave() },
+      claves: {
+        ingreso: nuevaClave(),
+        bateria: nuevaClave(),
+        hbpq: nuevaClave(),
+        vpo: nuevaClave(),
+        vpa: nuevaClave(),
+      },
     },
   });
   return id;

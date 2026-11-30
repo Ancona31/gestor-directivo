@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
-import { Boton, Campo, Esqueleto, FilaLista, Lista, Modal } from "@/componentes/ui";
+import { useState, useTransition } from "react";
+import { Boton, Campo, FilaCampos, Modal } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   fechaMerida,
@@ -13,100 +13,20 @@ import {
   type LabPersonalizado,
   type SugerenciaLaboratorio,
 } from "@/lib/dominio/censo";
-import {
-  agregarLabAccion,
-  anularLabAccion,
-  corregirLabAccion,
-  leerLabsAccion,
-} from "./acciones-adjuntos";
+import { agregarLabAccion, anularLabAccion, corregirLabAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
-import { fechaCorta, hora } from "./piezas";
 
-/** AAAA-MM-DD de hoy en Mérida. */
+/** AAAA-MM-DD de hoy en Mérida (tope del selector; nunca valor por omisión). */
 function hoyMerida(): string {
   return fechaMerida();
 }
 
 /**
- * Laboratorios agregados a mano (NT-proBNP, anticuerpos, troponina…): nombre, valor tal como se
- * lee, unidad y fecha. Quedan como respaldo y no entran al semáforo. Se corrigen o se anulan con
- * motivo; nunca se borran.
+ * Corregir o anular un laboratorio agregado a mano (NT-proBNP, anticuerpos, troponina…). Los
+ * nuevos se capturan en su batería (LabsPorBateria): aquí la fecha es la que ya tenía; si se
+ * borra, no se guarda (la fecha de toma la pone siempre quien captura).
  */
-export function LabsPersonalizados({ p }: { p: PacienteDelCenso }) {
-  const [labs, setLabs] = useState<LabPersonalizado[] | null>(null);
-  const [sugerencias, setSugerencias] = useState<SugerenciaLaboratorio[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [editando, setEditando] = useState<LabPersonalizado | "nuevo" | null>(null);
-
-  const cargar = useCallback(async () => {
-    const r = await leerLabsAccion(p.estancia_id);
-    if (r.ok) {
-      setLabs(r.valor.labs);
-      setSugerencias(r.valor.sugerencias);
-      setError(null);
-    } else setError(r.error);
-  }, [p.estancia_id]);
-
-  useEffect(() => {
-    let vigente = true;
-    void leerLabsAccion(p.estancia_id).then((r) => {
-      if (!vigente) return;
-      if (r.ok) {
-        setLabs(r.valor.labs);
-        setSugerencias(r.valor.sugerencias);
-      } else setError(r.error);
-    });
-    return () => {
-      vigente = false;
-    };
-  }, [p.estancia_id]);
-
-  return (
-    <>
-      <Lista
-        titulo="Otros laboratorios"
-        pie="Agregados a mano como respaldo: no entran al semáforo."
-      >
-        {error ? (
-          <FilaLista titulo={<span className="text-texto-secundario">{error}</span>} />
-        ) : !labs ? (
-          <li className="px-4 py-3">
-            <Esqueleto forma="linea" lineas={2} etiqueta="Cargando laboratorios" />
-          </li>
-        ) : (
-          labs.map((l) => (
-            <FilaLista
-              key={l.id}
-              titulo={l.nombre}
-              detalle={`${fechaCorta(l.tomado_en)} ${hora(l.tomado_en)}${l.corregido_en ? " · corregido" : ""}`}
-              valor={
-                <span className="font-semibold text-texto select-text">
-                  {l.valor}
-                  {l.unidad ? (
-                    <span className="ml-1 font-normal text-texto-secundario">{l.unidad}</span>
-                  ) : null}
-                </span>
-              }
-              onClick={() => setEditando(l)}
-              etiqueta={`${l.nombre}: ${l.valor}${l.unidad ? ` ${l.unidad}` : ""}. Corregir o anular`}
-            />
-          ))
-        )}
-        <FilaLista accion titulo="Agregar laboratorio" onClick={() => setEditando("nuevo")} />
-      </Lista>
-      <EditarLab
-        abierto={editando !== null}
-        lab={editando === "nuevo" ? null : editando}
-        p={p}
-        sugerencias={sugerencias}
-        alCerrar={() => setEditando(null)}
-        alGuardar={() => void cargar()}
-      />
-    </>
-  );
-}
-
-function EditarLab({
+export function EditarLab({
   abierto,
   lab,
   p,
@@ -125,7 +45,7 @@ function EditarLab({
   const [nombre, setNombre] = useState("");
   const [valor, setValor] = useState("");
   const [unidad, setUnidad] = useState("");
-  const [fecha, setFecha] = useState(hoyMerida);
+  const [fecha, setFecha] = useState<string>("");
   // Hora opcional: plegada hasta que alguien la pide; vacía = la regla de siempre.
   const [hora, setHora] = useState("");
   const [conHora, setConHora] = useState(false);
@@ -143,7 +63,8 @@ function EditarLab({
       setNombre(lab?.nombre ?? "");
       setValor(lab?.valor ?? "");
       setUnidad(lab?.unidad ?? "");
-      setFecha(lab ? fechaMerida(new Date(lab.tomado_en)) : hoyMerida());
+      // La fecha de toma la pone quien captura: al corregir, la que ya tenía; nunca "hoy".
+      setFecha(lab ? fechaMerida(new Date(lab.tomado_en)) : "");
       // Al corregir se muestra la hora que ya tenía; uno nuevo empieza sin hora.
       setHora(lab ? horaMerida(new Date(lab.tomado_en)) : "");
       setConHora(!!lab);
@@ -162,6 +83,10 @@ function EditarLab({
   const unidades = [...new Set(sugerencias.map((s) => s.unidad).filter((u): u is string => !!u))];
 
   function guardar() {
+    if (!fecha) {
+      setError("Elige la fecha de la toma");
+      return;
+    }
     const datos = {
       nombre,
       valor,
@@ -339,14 +264,14 @@ function EditarLab({
               ))}
             </datalist>
           </div>
-          <div className={conHora ? "grid grid-cols-[1fr_7.5rem] gap-2" : undefined}>
+          <FilaCampos>
             <Campo
               etiqueta="Fecha de la toma"
               type="date"
               required
               value={fecha}
               max={hoyMerida()}
-              onChange={(e) => setFecha(e.target.value || hoyMerida())}
+              onChange={(e) => setFecha(e.target.value)}
               error={error ?? undefined}
             />
             {conHora ? (
@@ -358,7 +283,7 @@ function EditarLab({
                 autoFocus={!lab}
               />
             ) : null}
-          </div>
+          </FilaCampos>
           {conHora ? null : (
             <button
               type="button"
