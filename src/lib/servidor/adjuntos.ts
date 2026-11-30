@@ -79,7 +79,11 @@ export async function prepararSubidaAdjunto(
     .from(r.bucket)
     .createSignedUploadUrl(r.ruta);
   if (errorFirma || !firmada) {
-    throw new Error(`Storage no firmó la subida: ${errorFirma?.message ?? "sin URL"}`);
+    // Con el estado HTTP de Storage: sin él, "permiso" de la base y de Storage se confundían.
+    const estado = (errorFirma as { statusCode?: string } | null)?.statusCode;
+    throw new Error(
+      `Storage no firmó la subida: ${errorFirma?.message ?? "sin URL"}${estado ? ` (HTTP ${estado})` : ""}`,
+    );
   }
   return {
     adjuntoId: r.adjunto_id,

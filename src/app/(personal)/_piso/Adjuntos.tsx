@@ -253,7 +253,12 @@ function useSubida(estanciaId: string) {
           texto:
             e instanceof SubidaInterrumpida || !navigator.onLine
               ? "Se interrumpió la subida. Lo capturado se conserva: toca Reintentar."
-              : "No se pudo subir. Toca Reintentar.",
+              : // "Storage respondió 403": el estado ayuda a saber qué pasó (ref. para soporte).
+                `No se pudo subir. Toca Reintentar.${
+                  e instanceof Error && /\d{3}/.test(e.message)
+                    ? ` (ref.: subida · ${/\d{3}/.exec(e.message)![0]})`
+                    : ""
+                }`,
           reintentable: true,
         });
         return false;
