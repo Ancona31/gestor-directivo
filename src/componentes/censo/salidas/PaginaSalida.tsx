@@ -15,7 +15,7 @@ import {
   type PacienteDelCenso,
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
-import { sufijoLado } from "@/lib/dominio/censo";
+import { formatoDiagnostico } from "@/lib/dominio/censo";
 import {
   EmbudoActualizar,
   EmbudoAltaDemorada,
@@ -90,8 +90,7 @@ function Vacio({
 }
 
 function diagnostico(f: PacienteDelCenso): string {
-  const base = f.diagnostico.descripcion ?? f.diagnostico.texto ?? "Sin diagnóstico";
-  return `${base}${sufijoLado(f.diagnostico.lado)}`;
+  return formatoDiagnostico(f.diagnostico);
 }
 
 async function Contenido({

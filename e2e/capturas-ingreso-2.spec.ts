@@ -69,6 +69,11 @@ for (const [ancho, alto, tema] of [
     await page.getByRole("dialog").getByLabel("Agregado").fill("1M1960OR");
     await boton(page, "Continuar").click();
     await boton(page, /Fractura del cuello del fémur/).click();
+    await page
+      .getByRole("dialog")
+      .getByLabel("Complemento diagnóstico")
+      .fill("Fractura subcapital de cadera");
+    await boton(page, "Continuar").click();
     await boton(page, /Derecho/).click();
     await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
     await foto(page, n("01-cama-catalogo"));

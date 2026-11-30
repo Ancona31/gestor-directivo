@@ -12,6 +12,7 @@ import {
   marcarACargoDeOtroServicio,
   marcarCirugiaMayor,
   marcarSalidaOperado,
+  pendientesDeDiagnostico,
   resolverPendiente,
   sesionDeCaptura,
   buscarDiagnosticosIngreso,
@@ -27,6 +28,7 @@ import {
   type TipoPendiente,
 } from "@/lib/dominio/censo";
 import {
+  complementoOk,
   planDeIngreso,
   type AccionDespues,
   type ClaveLab,
@@ -173,6 +175,10 @@ export async function confirmarIngreso(entrada: {
     !["urgencias", "posquirurgico", "otro_servicio", "consulta_externa"].includes(datos.via)
   )
     return { ok: false, codigo: "dato", error: "El envío llegó incompleto. Intenta de nuevo." };
+  // El complemento diagnóstico es obligatorio (el código CIE-10 puede quedar para después). La
+  // base aún acepta solo el código para no romper capturas viejas; la regla se cuida aquí.
+  if (!complementoOk({ complemento: String(datos.complemento ?? "") }))
+    return { ok: false, codigo: "dato", error: "Falta el complemento diagnóstico." };
 
   const { cliente } = c;
   let estanciaId: string | null = null;
@@ -219,6 +225,9 @@ export async function confirmarIngreso(entrada: {
           break;
         case "pendiente":
           await crearPendiente(cliente, estanciaId, a.pendiente, { descripcion: a.descripcion });
+          break;
+        case "pendientes_diagnostico":
+          await pendientesDeDiagnostico(cliente, estanciaId);
           break;
         case "cirugia_mayor":
           await marcarCirugiaMayor(cliente, a.cirugiaId, a.mayor);

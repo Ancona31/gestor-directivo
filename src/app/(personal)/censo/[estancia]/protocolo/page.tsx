@@ -8,7 +8,7 @@ import { faltaDelProtocolo } from "@/componentes/censo/ingreso/flujo-ingreso";
 import { EstadoVacio, clasesBoton } from "@/componentes/ui";
 import { leerCensoDelDia, type CensoDelDia } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
-import { sufijoLado, type ResultadoValoracion } from "@/lib/dominio/censo";
+import { formatoDiagnostico, type ResultadoValoracion } from "@/lib/dominio/censo";
 
 export const metadata: Metadata = { title: "Completar protocolo · Censo · Gestor Directivo" };
 
@@ -91,7 +91,6 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
       month: "short",
       timeZone: "America/Merida",
     });
-  const dx = f.diagnostico.descripcion ?? f.diagnostico.texto ?? "";
   return (
     <EmbudoProtocolo
       espacio={`protocolo:${captura.personalId ?? "sin-nombre"}`}
@@ -104,7 +103,7 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
         sexo: f.paciente.sexo,
         nss: f.paciente.nss,
         agregado: f.paciente.agregado,
-        diagnostico: `${dx}${sufijoLado(f.diagnostico.lado)}`,
+        diagnostico: formatoDiagnostico(f.diagnostico, ""),
         alergias: f.paciente.alergias,
         anticoagulante: f.anticoagulante ? (f.anticoagulante_detalle ?? "Anticoagulante") : null,
         comorbilidades: f.comorbilidades,

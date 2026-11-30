@@ -1,5 +1,12 @@
 import { Image, Path, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
-import { estanciaProlongada, fueraDeCorte, LAB, sangradoSugiereHb, type ClaveLab } from "@/lib/dominio/laboratorios";
+import {
+  estanciaProlongada,
+  fueraDeCorte,
+  LAB,
+  sangradoSugiereHb,
+  type ClaveLab,
+} from "@/lib/dominio/laboratorios";
+import { formatoDiagnostico } from "@/lib/dominio/censo/diagnostico";
 import { DocumentoPDF } from "../DocumentoPDF";
 import { fechaCorta, fechaLarga, numero, porcentaje, sumarDias, tituloBitacora } from "../formato";
 import { colorSeguro } from "../membrete";
@@ -176,7 +183,11 @@ const VALORACION: Record<ResultadoValoracion, string> = {
   no_requiere: "no requiere",
 };
 
-const SALIDAS: Record<SalidaOperado, string> = { alta: "Alta", prealta: "Prealta", en_evolucion: "En evolución" };
+const SALIDAS: Record<SalidaOperado, string> = {
+  alta: "Alta",
+  prealta: "Prealta",
+  en_evolucion: "En evolución",
+};
 
 const VIAS: Record<ViaIngreso, string> = {
   posquirurgico: "Posquirúrgico",
@@ -192,8 +203,10 @@ const ORDEN_LABS: ClaveLab[] = ["hb", "tp", "plaquetas", "glucosa", "tsh"];
 /** Se omite el tratamiento ("Dr.", "Dra."): no es dato clínico y ahorra ancho. */
 const sinTratamiento = (nombre: string) => nombre.replace(/^(Dra?\.|Dr\.)\s+/, "");
 
-const listoParaAlta = (p: PacienteCenso) => p.estado === "listo_para_alta" || p.estado === "alta_demorada";
-const programadoConFecha = (p: PacienteCenso) => p.estado === "programado" && p.fechaCirugia !== null;
+const listoParaAlta = (p: PacienteCenso) =>
+  p.estado === "listo_para_alta" || p.estado === "alta_demorada";
+const programadoConFecha = (p: PacienteCenso) =>
+  p.estado === "programado" && p.fechaCirugia !== null;
 
 // ── Celdas ────────────────────────────────────────────────────────────────
 
@@ -232,19 +245,29 @@ function CeldaNombre({ p, k }: { p: PacienteCenso; k: Kit }) {
   return (
     <View>
       <Text style={k.e.texto}>{p.nombre}</Text>
-      {faltantes.length > 0 ? <Text style={[k.e.texto, TABULAR]}>{faltantes.join(" · ")}</Text> : null}
+      {faltantes.length > 0 ? (
+        <Text style={[k.e.texto, TABULAR]}>{faltantes.join(" · ")}</Text>
+      ) : null}
       {p.otroServicio ? <Text style={k.e.texto}>{`En ${p.otroServicio}`}</Text> : null}
-      {p.alergias.length > 0 ? <Text style={[k.e.texto, k.e.alarma]}>{`⚠ Alergia: ${p.alergias.join(", ")}`}</Text> : null}
+      {p.alergias.length > 0 ? (
+        <Text style={[k.e.texto, k.e.alarma]}>{`⚠ Alergia: ${p.alergias.join(", ")}`}</Text>
+      ) : null}
       {p.anticoagulante !== null ? (
-        <Text style={[k.e.texto, k.e.alarma]}>{p.anticoagulante ? `⚠ Anticoagulado: ${p.anticoagulante}` : "⚠ Anticoagulado"}</Text>
+        <Text style={[k.e.texto, k.e.alarma]}>
+          {p.anticoagulante ? `⚠ Anticoagulado: ${p.anticoagulante}` : "⚠ Anticoagulado"}
+        </Text>
       ) : null}
     </View>
   );
 }
 
+/** "S52.0 - Fractura de olécranon derecho" (formato único del dominio) y las comorbilidades. */
 function CeldaDiagnostico({ p }: { p: PacienteCenso; k: Kit }) {
   const { texto, cie10, comorbilidades } = p.diagnostico;
-  return [texto, cie10, comorbilidades.length > 0 ? comorbilidades.join(", ") : null].filter(Boolean).join(" · ");
+  const dx = formatoDiagnostico({ cie10, complemento: texto }, "");
+  return [dx, comorbilidades.length > 0 ? comorbilidades.join(", ") : null]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function CeldaEstado({ p, k }: { p: PacienteCenso; k: Kit }) {
@@ -268,7 +291,10 @@ function textoTercerNivel(p: PacienteCenso): string {
 /** Un solo párrafo: GRAVE (alarma), motivo del estado y pendientes separados por "/". */
 function CeldaPendientes({ p, k }: { p: PacienteCenso; k: Kit }) {
   const grave = p.grave && p.graveMotivo ? `GRAVE: ${p.graveMotivo}.` : null;
-  const resto = [p.estadoMotivo ? `${p.estadoMotivo}.` : null, p.pendientes.length > 0 ? p.pendientes.join(" / ") : null]
+  const resto = [
+    p.estadoMotivo ? `${p.estadoMotivo}.` : null,
+    p.pendientes.length > 0 ? p.pendientes.join(" / ") : null,
+  ]
     .filter(Boolean)
     .join(" ");
   if (!grave && !resto) return <Vacio k={k} />;
@@ -309,7 +335,11 @@ function CeldaLaboratorios({ p, k }: { p: PacienteCenso; k: Kit }) {
             const flecha = fuera ? (clave === "tp" || clave === "glucosa" ? "▲" : "▼") : "";
             const cifra = numero(valor, clave === "hb" || clave === "tp" ? 1 : undefined);
             return (
-              <Text key={clave} wrap={false} style={[k.e.texto, TABULAR, { marginRight: 2.2 }, fuera ? k.e.alarma : {}]}>
+              <Text
+                key={clave}
+                wrap={false}
+                style={[k.e.texto, TABULAR, { marginRight: 2.2 }, fuera ? k.e.alarma : {}]}
+              >
                 {`${LAB[clave].etiqueta} ${cifra}${flecha}`}
               </Text>
             );
@@ -341,12 +371,31 @@ function definirColumnas(k: Kit): Record<ColumnaCenso, ColumnaPDF<FilaCenso>> {
   const { e, m } = k;
   const a = m.anchos;
   const centro = (texto: string | number | null) =>
-    texto === null || texto === "" ? <Vacio k={k} /> : <Text style={[e.centro, TABULAR]}>{texto}</Text>;
+    texto === null || texto === "" ? (
+      <Vacio k={k} />
+    ) : (
+      <Text style={[e.centro, TABULAR]}>{texto}</Text>
+    );
   return {
     numero: { titulo: "#", ancho: a.numero, alinear: "center", valor: (p) => centro(p.n) },
-    cama: { titulo: "Cama", ancho: a.cama, alinear: "center", valor: (p) => <CeldaCama p={p} k={k} /> },
-    nss: { titulo: "NSS", ancho: a.nss, alinear: "center", valor: (p) => centro(p.nss ?? "Provisional") },
-    agregado: { titulo: "Agregado", ancho: a.agregado, alinear: "center", valor: (p) => (p.agregado ? <Text style={e.centro}>{p.agregado}</Text> : <Vacio k={k} />) },
+    cama: {
+      titulo: "Cama",
+      ancho: a.cama,
+      alinear: "center",
+      valor: (p) => <CeldaCama p={p} k={k} />,
+    },
+    nss: {
+      titulo: "NSS",
+      ancho: a.nss,
+      alinear: "center",
+      valor: (p) => centro(p.nss ?? "Provisional"),
+    },
+    agregado: {
+      titulo: "Agregado",
+      ancho: a.agregado,
+      alinear: "center",
+      valor: (p) => (p.agregado ? <Text style={e.centro}>{p.agregado}</Text> : <Vacio k={k} />),
+    },
     nombre: { titulo: "Nombre", ancho: a.nombre, valor: (p) => <CeldaNombre p={p} k={k} /> },
     edad: { titulo: "Edad", ancho: a.edad, alinear: "center", valor: (p) => centro(p.edad) },
     genero: { titulo: "Género", ancho: a.genero, alinear: "center", valor: (p) => centro(p.sexo) },
@@ -356,27 +405,59 @@ function definirColumnas(k: Kit): Record<ColumnaCenso, ColumnaPDF<FilaCenso>> {
       alinear: "center",
       valor: (p) => centro([p.edad ?? "—", p.sexo ?? ""].join(" ").trim()),
     },
-    ingreso: { titulo: "Ingreso", ancho: a.ingreso, alinear: "center", valor: (p) => centro(fechaCorta(p.ingreso)) },
+    ingreso: {
+      titulo: "Ingreso",
+      ancho: a.ingreso,
+      alinear: "center",
+      valor: (p) => centro(fechaCorta(p.ingreso)),
+    },
     diasEstancia: {
       titulo: "Días",
       ancho: a.diasEstancia,
       alinear: "center",
       valor: (p) => (
-        <Text style={[e.centro, TABULAR, estanciaProlongada(p.diasEstancia) ? e.alarma : {}]}>{p.diasEstancia}</Text>
+        <Text style={[e.centro, TABULAR, estanciaProlongada(p.diasEstancia) ? e.alarma : {}]}>
+          {p.diasEstancia}
+        </Text>
       ),
     },
-    viaIngreso: { titulo: "Vía de ingreso", ancho: a.viaIngreso, alinear: "center", valor: (p) => centro(p.viaIngreso ? VIAS[p.viaIngreso] : null) },
-    diagnostico: { titulo: "Diagnóstico", ancho: a.diagnostico, valor: (p) => <Text style={e.texto}>{CeldaDiagnostico({ p, k })}</Text> },
-    medico: { titulo: "Médico", ancho: a.medico, alinear: "center", valor: (p) => centro(p.medicoTratante ? sinTratamiento(p.medicoTratante) : null) },
+    viaIngreso: {
+      titulo: "Vía de ingreso",
+      ancho: a.viaIngreso,
+      alinear: "center",
+      valor: (p) => centro(p.viaIngreso ? VIAS[p.viaIngreso] : null),
+    },
+    diagnostico: {
+      titulo: "Diagnóstico",
+      ancho: a.diagnostico,
+      valor: (p) => <Text style={e.texto}>{CeldaDiagnostico({ p, k })}</Text>,
+    },
+    medico: {
+      titulo: "Médico",
+      ancho: a.medico,
+      alinear: "center",
+      valor: (p) => centro(p.medicoTratante ? sinTratamiento(p.medicoTratante) : null),
+    },
     estado: {
       titulo: "Estado",
       ancho: a.estado,
       alinear: "center",
       valor: (p) => <CeldaEstado p={p} k={k} />,
-      estilo: (p) => (programadoConFecha(p) && !listoParaAlta(p) ? { backgroundColor: k.c.programado } : undefined),
+      estilo: (p) =>
+        programadoConFecha(p) && !listoParaAlta(p)
+          ? { backgroundColor: k.c.programado }
+          : undefined,
     },
-    laboratorios: { titulo: "Laboratorios", ancho: a.laboratorios, valor: (p) => <CeldaLaboratorios p={p} k={k} /> },
-    pendientes: { titulo: "Pendientes", ancho: a.pendientes, valor: (p) => <CeldaPendientes p={p} k={k} /> },
+    laboratorios: {
+      titulo: "Laboratorios",
+      ancho: a.laboratorios,
+      valor: (p) => <CeldaLaboratorios p={p} k={k} />,
+    },
+    pendientes: {
+      titulo: "Pendientes",
+      ancho: a.pendientes,
+      valor: (p) => <CeldaPendientes p={p} k={k} />,
+    },
     valoraciones: {
       titulo: "Valoraciones",
       ancho: a.valoraciones,
@@ -387,14 +468,24 @@ function definirColumnas(k: Kit): Record<ColumnaCenso, ColumnaPDF<FilaCenso>> {
         </View>
       ),
     },
-    tipoSangre: { titulo: "Sangre", ancho: a.tipoSangre, alinear: "center", valor: (p) => centro(p.tipoSangre) },
+    tipoSangre: {
+      titulo: "Sangre",
+      ancho: a.tipoSangre,
+      alinear: "center",
+      valor: (p) => centro(p.tipoSangre),
+    },
     estudiosImagen: {
       titulo: "Imagen",
       ancho: a.estudiosImagen,
       alinear: "center",
       valor: (p) => centro(p.estudiosImagen.map((i) => IMAGEN[i]).join(" · ") || null),
     },
-    tercerNivel: { titulo: "3.er nivel", ancho: a.tercerNivel, alinear: "center", valor: (p) => centro(p.tercerNivel ? textoTercerNivel(p) : null) },
+    tercerNivel: {
+      titulo: "3.er nivel",
+      ancho: a.tercerNivel,
+      alinear: "center",
+      valor: (p) => centro(p.tercerNivel ? textoTercerNivel(p) : null),
+    },
   };
 }
 
@@ -402,9 +493,22 @@ function columnasCirugia(k: Kit): ColumnaPDF<CirugiaDiaPrevio>[] {
   const { e } = k;
   const a = k.m.anchos;
   return [
-    { titulo: "Cama", ancho: a.numero + a.cama, alinear: "center", valor: (c) => <Text style={e.centro}>{c.cama ?? "—"}</Text> },
-    { titulo: "Nombre", ancho: a.nss + a.agregado + a.nombre, valor: (c) => <Text style={e.texto}>{c.paciente}</Text> },
-    { titulo: "Cirugía planeada", ancho: 6.2, valor: (c) => <Text style={e.texto}>{c.planeada}</Text> },
+    {
+      titulo: "Cama",
+      ancho: a.numero + a.cama,
+      alinear: "center",
+      valor: (c) => <Text style={e.centro}>{c.cama ?? "—"}</Text>,
+    },
+    {
+      titulo: "Nombre",
+      ancho: a.nss + a.agregado + a.nombre,
+      valor: (c) => <Text style={e.texto}>{c.paciente}</Text>,
+    },
+    {
+      titulo: "Cirugía planeada",
+      ancho: 6.2,
+      valor: (c) => <Text style={e.texto}>{c.planeada}</Text>,
+    },
     {
       titulo: "Cirugía realizada",
       ancho: 6.2,
@@ -415,7 +519,12 @@ function columnasCirugia(k: Kit): ColumnaPDF<CirugiaDiaPrevio>[] {
           <Text style={[e.texto, { fontWeight: PESO.semi }]}>{c.realizada ?? "Sin registrar"}</Text>
         ),
     },
-    { titulo: "Cirujano", ancho: a.medico, alinear: "center", valor: (c) => <Text style={e.centro}>{sinTratamiento(c.cirujano)}</Text> },
+    {
+      titulo: "Cirujano",
+      ancho: a.medico,
+      alinear: "center",
+      valor: (c) => <Text style={e.centro}>{sinTratamiento(c.cirujano)}</Text>,
+    },
     {
       titulo: "Sangrado",
       ancho: 2.2,
@@ -424,7 +533,9 @@ function columnasCirugia(k: Kit): ColumnaPDF<CirugiaDiaPrevio>[] {
         c.sangradoMl === null ? (
           <Vacio k={k} />
         ) : sangradoSugiereHb(c.sangradoMl) ? (
-          <Text style={[e.centro, TABULAR, e.alarma]}>{`${numero(c.sangradoMl)} ml ▲\nsugerir Hb`}</Text>
+          <Text
+            style={[e.centro, TABULAR, e.alarma]}
+          >{`${numero(c.sangradoMl)} ml ▲\nsugerir Hb`}</Text>
         ) : (
           <Text style={[e.centro, TABULAR]}>{`${numero(c.sangradoMl)} ml`}</Text>
         ),
@@ -439,7 +550,16 @@ function columnasCirugia(k: Kit): ColumnaPDF<CirugiaDiaPrevio>[] {
           <Text style={[e.texto, e.alarma]}>{`⚠ ${c.complicaciones.join(" / ")}`}</Text>
         ),
     },
-    { titulo: "Material", ancho: 6.4, valor: (c) => (c.material.length === 0 ? <Text style={e.centro}>Sin material</Text> : <Text style={e.texto}>{c.material.join(" / ")}</Text>) },
+    {
+      titulo: "Material",
+      ancho: 6.4,
+      valor: (c) =>
+        c.material.length === 0 ? (
+          <Text style={e.centro}>Sin material</Text>
+        ) : (
+          <Text style={e.texto}>{c.material.join(" / ")}</Text>
+        ),
+    },
     {
       titulo: "Salida",
       ancho: 4,
@@ -459,7 +579,16 @@ function columnasCirugia(k: Kit): ColumnaPDF<CirugiaDiaPrevio>[] {
 function ImagenLateral({ imagen }: { imagen: ImagenMembrete | null | undefined }) {
   if (!imagen) return <View style={{ width: 1 }} />;
   // eslint-disable-next-line jsx-a11y/alt-text -- Image de react-pdf no admite alt
-  return <Image src={imagen.src} style={{ height: imagen.alto ?? 22, maxWidth: imagen.anchoMaximo ?? 110, objectFit: "contain" }} />;
+  return (
+    <Image
+      src={imagen.src}
+      style={{
+        height: imagen.alto ?? 22,
+        maxWidth: imagen.anchoMaximo ?? 110,
+        objectFit: "contain",
+      }}
+    />
+  );
 }
 
 function valorCampo(campo: CampoMembreteCenso, datos: DatosCenso, m: MembreteCenso): string | null {
@@ -522,17 +651,41 @@ function BloqueMembrete({ datos, k }: { datos: DatosCenso; k: Kit }) {
   const linea = { borderColor: k.c.rejilla, borderWidth: 0.35 };
   return (
     <View style={{ marginBottom: 3 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 2 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginBottom: 2,
+        }}
+      >
         <ImagenLateral imagen={m.imagenIzquierda} />
         <View style={{ flexGrow: 1, flexBasis: 0, alignItems: "center", paddingHorizontal: 8 }}>
           {titulos.map((t, i) => (
             <View key={i} style={{ flexDirection: "row", alignItems: "center" }}>
-              <Text style={{ fontSize: i === 0 ? 7.4 : 5.8, fontWeight: i === 0 ? PESO.semi : PESO.regular, color: k.c.texto, lineHeight: 1.15 }}>
+              <Text
+                style={{
+                  fontSize: i === 0 ? 7.4 : 5.8,
+                  fontWeight: i === 0 ? PESO.semi : PESO.regular,
+                  color: k.c.texto,
+                  lineHeight: 1.15,
+                }}
+              >
                 {t}
               </Text>
               {/* La leyenda ("DATOS DE PRUEBA") va junto a la última línea, sin sumar alto. */}
               {datos.leyenda && i === titulos.length - 1 ? (
-                <Text style={{ fontSize: 4.8, fontWeight: PESO.semi, color: "#FFFFFF", backgroundColor: k.c.alarma, paddingHorizontal: 2.5, paddingVertical: 0.4, marginLeft: 4 }}>
+                <Text
+                  style={{
+                    fontSize: 4.8,
+                    fontWeight: PESO.semi,
+                    color: "#FFFFFF",
+                    backgroundColor: k.c.alarma,
+                    paddingHorizontal: 2.5,
+                    paddingVertical: 0.4,
+                    marginLeft: 4,
+                  }}
+                >
                   {datos.leyenda}
                 </Text>
               ) : null}
@@ -543,7 +696,15 @@ function BloqueMembrete({ datos, k }: { datos: DatosCenso; k: Kit }) {
       </View>
       <View style={[{ flexDirection: "row" }, linea, { borderRightWidth: 0 }]}>
         {campos.map(({ campo, valor }) => (
-          <View key={campo} style={{ flexGrow: PESO_CAMPO[campo], flexBasis: 0, borderRightWidth: 0.35, borderRightColor: k.c.rejilla }}>
+          <View
+            key={campo}
+            style={{
+              flexGrow: PESO_CAMPO[campo],
+              flexBasis: 0,
+              borderRightWidth: 0.35,
+              borderRightColor: k.c.rejilla,
+            }}
+          >
             <Text
               style={{
                 fontSize: 4.9,
@@ -557,7 +718,9 @@ function BloqueMembrete({ datos, k }: { datos: DatosCenso; k: Kit }) {
             >
               {m.etiquetas?.[campo] ?? ETIQUETAS_MEMBRETE_CENSO[campo]}
             </Text>
-            <Text style={[k.e.centro, TABULAR, { paddingVertical: 1, paddingHorizontal: 1.5 }]}>{valor}</Text>
+            <Text style={[k.e.centro, TABULAR, { paddingVertical: 1, paddingHorizontal: 1.5 }]}>
+              {valor}
+            </Text>
           </View>
         ))}
       </View>
@@ -568,7 +731,16 @@ function BloqueMembrete({ datos, k }: { datos: DatosCenso; k: Kit }) {
 /** Leyenda mínima de colores, en el pie de cada hoja. */
 function LeyendaColores({ k }: { k: Kit }) {
   const muestra = (fondo: string) => (
-    <View style={{ width: 7, height: 4.5, backgroundColor: fondo, borderWidth: 0.35, borderColor: k.c.rejilla, marginRight: 2 }} />
+    <View
+      style={{
+        width: 7,
+        height: 4.5,
+        backgroundColor: fondo,
+        borderWidth: 0.35,
+        borderColor: k.c.rejilla,
+        marginRight: 2,
+      }}
+    />
   );
   const t = { fontSize: 5, color: k.c.texto };
   return (
@@ -578,7 +750,9 @@ function LeyendaColores({ k }: { k: Kit }) {
       {muestra(k.c.programado)}
       <Text style={[t, { marginRight: 6 }]}>Programado, con fecha</Text>
       <Text style={[t, { fontWeight: PESO.semi, color: k.c.alarma }]}>{"Negrita roja ▲▼ ⚠"}</Text>
-      <Text style={[t, { marginLeft: 2 }]}>{"alarma: laboratorio fuera de corte, estancia > 7 días, alergia o anticoagulante, grave"}</Text>
+      <Text style={[t, { marginLeft: 2 }]}>
+        {"alarma: laboratorio fuera de corte, estancia > 7 días, alergia o anticoagulante, grave"}
+      </Text>
     </View>
   );
 }
@@ -597,7 +771,13 @@ function ubicacion(p: PacienteCenso): "piso" | "otro" | "sinCama" {
  * editable, tabla con rejilla agrupada por ubicación (graves arriba) y, al
  * final, las cirugías realizadas el día previo con el mismo lenguaje visual.
  */
-export function PlantillaCenso({ datos, opciones = {} }: { datos: DatosCenso; opciones?: OpcionesCenso }) {
+export function PlantillaCenso({
+  datos,
+  opciones = {},
+}: {
+  datos: DatosCenso;
+  opciones?: OpcionesCenso;
+}) {
   const densidad = opciones.densidad ?? DENSIDAD_CENSO_FABRICA;
   const tinta = opciones.tinta ?? TINTA_CENSO_FABRICA;
   const m = MEDIDAS[densidad];
@@ -631,7 +811,8 @@ export function PlantillaCenso({ datos, opciones = {} }: { datos: DatosCenso; op
     centrarVertical: true,
     fondoGrupo: c.grupo,
   };
-  const filaListoAlta = (p: PacienteCenso): EstiloPDF | undefined => (listoParaAlta(p) ? { backgroundColor: c.listoAlta } : undefined);
+  const filaListoAlta = (p: PacienteCenso): EstiloPDF | undefined =>
+    listoParaAlta(p) ? { backgroundColor: c.listoAlta } : undefined;
   const diaPrevio = sumarDias(datos.fechaBitacora, -1);
   const titulo = tituloBitacora(datos.fechaBitacora);
 
