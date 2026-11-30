@@ -121,7 +121,7 @@ declare e uuid; antes smallint;
 begin
   e := pg_temp.guardar('urg', pg_temp.ingresar('Urgencias', '2000000001', 'urgencias'));
   assert (pg_temp.est('urg')).requiere_protocolo and (pg_temp.est('urg')).estado = 'recien_ingresado';
-  assert pg_temp.abiertos('urg') @> array['ecg', 'labs_prequirurgicos', 'rx_torax'], 'urgencias: sugerido sí';
+  assert pg_temp.abiertos('urg') @> array['ecg', 'labs_prequirurgicos', 'rx_lesion', 'rx_torax'], 'urgencias: sugerido sí';
 
   e := pg_temp.guardar('ce', pg_temp.ingresar('Externa', '2000000002', 'consulta_externa'));
   assert not (pg_temp.est('ce')).requiere_protocolo, 'consulta externa: sugerido no';
@@ -269,7 +269,7 @@ end $$;
 do $$
 begin
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_hb => 12, p_tp_seg => 12, p_plaquetas => 200000);
-  perform app.fn_completar_ingreso(pg_temp.k('urg'), p_protocolo => array['ecg', 'rx_torax']);
+  perform app.fn_completar_ingreso(pg_temp.k('urg'), p_protocolo => array['ecg', 'rx_lesion', 'rx_torax']);
   perform app.fn_cancelar_pendiente(id) from public.pendientes where estancia_id = pg_temp.k('urg') and tipo in ('vpo', 'vpa')
      and estado = 'abierto';
   assert (pg_temp.est('urg')).estado = 'listo_para_programar', pg_temp.claves('urg')::text;
