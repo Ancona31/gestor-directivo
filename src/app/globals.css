@@ -927,7 +927,7 @@
   --o-superficie-elevada: #272b28;
   --o-texto: #eef2ef;
   --o-texto-2: #b3bdb7;
-  --o-texto-2-vidrio: #b3bdb7;
+  --o-texto-2-vidrio: #c3ccc6; /* un punto más claro que la maqueta: AA al 140 % sobre el vidrio */
   --o-texto-3: #9aa49e;
   --o-texto-4: #586059;
   --o-separador: rgb(86 96 90 / 0.6);
@@ -964,7 +964,7 @@
   --o-superficie-elevada: #272a2e;
   --o-texto: #edf1f4;
   --o-texto-2: #b2bbc3;
-  --o-texto-2-vidrio: #b2bbc3;
+  --o-texto-2-vidrio: #c1cad2; /* ídem */
   --o-texto-3: #99a2aa;
   --o-texto-4: #575d63;
   --o-separador: rgb(86 92 98 / 0.6);
