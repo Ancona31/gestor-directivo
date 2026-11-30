@@ -465,10 +465,10 @@ begin
     p_tomado_en => greatest(app.guardia_desde() + interval '30 minutes', now() - interval '6 hours'),
     p_clave_idempotencia => pg_temp.semilla_uuid('lab_libre', 1));
   perform app.fn_agregar_laboratorio(pg_temp.semilla_estancia(3), 'Anticuerpos antinucleares', '1:160', null,
-    p_tomado_en => (select ingreso_en + interval '3 hours' from public.estancias where id = pg_temp.semilla_estancia(3)),
+    p_tomado_en => (select least(ingreso_en + interval '3 hours', now()) from public.estancias where id = pg_temp.semilla_estancia(3)),
     p_clave_idempotencia => pg_temp.semilla_uuid('lab_libre', 2));
   perform app.fn_agregar_laboratorio(pg_temp.semilla_estancia(1), 'Troponina I', '< 0.01', 'ng/mL',
-    p_tomado_en => (select ingreso_en + interval '2 hours' from public.estancias where id = pg_temp.semilla_estancia(1)),
+    p_tomado_en => (select least(ingreso_en + interval '2 hours', now()) from public.estancias where id = pg_temp.semilla_estancia(1)),
     p_clave_idempotencia => pg_temp.semilla_uuid('lab_libre', 3));
 
   for adj in
