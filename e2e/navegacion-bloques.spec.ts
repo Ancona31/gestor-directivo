@@ -84,7 +84,7 @@ test.describe("escritorio", () => {
     await expect(page).toHaveURL(/\/censo$/);
     await page.keyboard.press("Control+1");
     await expect(page).toHaveURL(/\/hoy$/);
-    await expect(page.locator("[data-engrane]")).toBeVisible(); // el marco del jefe ya cargó
+    await expect(page.locator("[data-engrane]:visible")).toHaveCount(1); // el marco del jefe ya cargó
     await page.keyboard.press("Control+Comma");
     await expect(page).toHaveURL(/\/jefatura\/configuracion$/);
   });
