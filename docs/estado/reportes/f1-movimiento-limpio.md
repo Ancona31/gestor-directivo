@@ -304,6 +304,10 @@ Pedido del orquestador: las pruebas intermitentes apuntaban a interactuar antes 
 - **Atajos ⌘/Ctrl 1…4 y ⌘,** (`BarraLateralBloques`): UN escuchador, registrado en layout una sola vez, que lee lo vigente de una referencia. Antes se quitaba y se volvía a poner tras cada navegación, en un efecto pasivo, y el atajo pulsado en ese hueco se perdía.
 - **Diálogos que salen** (`TarjetaModal`, `Hoja`, `EmbudoGuiado`): el `<dialog>` es `inert` desde que empieza a salir. Su cierre ya no depende del bucle de rAF del hilo principal (compositor + respaldo), que era lo que se estiraba bajo carga.
 - **View Transitions saltadas** (`navegacion-transicion.tsx` y el cambio de tema): se atienden las promesas `ready`, `finished` y `updateCallbackDone`, así que no queda el `AbortError` sin manejar.
+- **Borrador del ingreso al confirmar** (`EmbudoIngreso`, una línea): con el pie fijo, "Ingresar al censo" es accionable desde el primer cuadro del resumen.
+  - Antes había que esperar a que la pantalla dejara de moverse.
+  - El borrador se guardaba 250 ms después del último cambio, así que confirmar enseguida dejaba el borrador en un paso viejo, y "Deshacer" reabría en "¿De qué lado?" (`ingreso-ronda2.spec.ts:46` lo detectó, 3/3).
+  - Ahora se guarda en el momento de confirmar: lo que se manda es lo que queda.
 - **Pruebas:** `navegacion-bloques.spec.ts:50` ya no repite el atajo hasta que pase (un solo toque basta).
 
 Las otras tres no se tocaron: no esperaban de más.
@@ -349,7 +353,21 @@ Corridas con `--repeat-each=8`, `--workers=2`, `--retries=0` y **toda la prueba 
 
 ## 9. Verificación
 
-VERIFICACION
+Rama al día con `origin/foundation` (5f70a55). Sin migraciones ni SQL (no hizo falta `bd:todo`; la base local se reinició para aplicar 0144–0154 de foundation).
+
+- `npm run lint`, `npm run tipos`, `npm run verificar` y formato: limpios.
+- `npm run pruebas`: 59 archivos, 641 pruebas. Nuevas: `coreografia.test.ts`, `resorte-compositor.test.ts` y `efectos.test.ts`, que comprueba que el guion del `<head>` decide igual que `resolverNivel`.
+- `npm run build`: bien.
+- **Suite e2e completa** (incluye WebKit): 174 pasaron, 0 fallaron. Las 53 omitidas dependen de variables de capturas, medición y primer arranque.
+  - Antes de la última corrida completa ajusté y corregí, y repetí la suite completa después:
+    - `tema-usuario.spec.ts:187`: el «Automático» de Apariencia, buscado dentro de su grupo, porque ahora hay otro en Efectos.
+    - `navegacion-bloques.spec.ts:50`: sin reintentos.
+    - `EmbudoIngreso`: el borrador se guarda al confirmar.
+- `npm run e2e:primer-arranque` (contra mi Supabase): 6 pasaron, 2 omitidas, como en el CI.
+- Nuevas e2e:
+  - `movimiento-limpio.spec.ts`: Chromium 2×, movimiento reducido y WebKit 3×. Con la compilación anterior falla.
+  - `censo-contraido.spec.ts`: "abrir y cerrar interrumpidos y doble clic", en Chromium y WebKit.
+- Solo con variables (no corren en el CI): `capturas-movimiento.spec.ts` (tiras y niveles) y `medicion-movimiento.spec.ts`. Firefox solo lo usa la medición: no se agregó al CI. `scripts/tira-cuadros.py` (Pillow) solo arma las tiras de documentación.
 
 ## Requiere decisión
 
