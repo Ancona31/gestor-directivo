@@ -70,7 +70,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Instalar Chromium de Playwright
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
       # Supabase completo (Auth + PostgREST) con la misma CLI que staging; aplica las
       # migraciones y escribe .env.local con las claves de desarrollo del stack local.
       - name: Supabase local
