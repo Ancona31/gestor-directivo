@@ -5,11 +5,14 @@ import type { Database } from "../src/tipos/bd";
 import {
   crearEnlacePersona,
   dispositivoDe,
+  envejecerSesion,
+  sesionesDe,
   haySupabase,
   ipDePrueba,
   motivoSinSupabase,
   sembrarJefatura,
   type Jefatura,
+  clienteDePruebas,
 } from "./apoyo/supabase";
 
 // Ficha, ronda 3 (docs/decisiones/2026-11-30-salidas-labs-adjuntos.md): laboratorios
@@ -20,11 +23,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 test.describe.configure({ timeout: 120_000 });
 
 function bd() {
-  return createClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SECRET_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  return clienteDePruebas();
 }
 
 /** PNG RGB sintético (degradado con rayas): suficiente para comprimir a JPEG en el navegador. */
@@ -304,6 +303,36 @@ test("documento: dos fotos se convierten en UN PDF en el navegador y se sube", a
   expect(pdf.startsWith("%PDF-1.4")).toBe(true);
   expect(pdf).toContain("/Type /Pages /Count 2");
   expect(pdf.trimEnd().endsWith("%%EOF")).toBe(true);
+  await ctx.close();
+});
+
+test("guardar con la sesión ya bloqueada: lo dice y conserva la foto (sin pantalla rota)", async ({
+  browser,
+}) => {
+  // Antes, el proxy redirigía la acción del servidor (303 a /desbloquear) y la acción recibía
+  // otra página: "no pasaba nada" o "no se pudo cargar".
+  const { j } = await servicio();
+  const { ctx, page } = await residenteEn(browser, j);
+  const ficha = await abrirEstudios(page);
+  await ficha
+    .getByRole("region", { name: "Estudios y documentos" })
+    .getByRole("button", { name: "Agregar estudio" })
+    .click();
+  const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
+  await tarjeta.locator('input[data-entrada="galeria"]').setInputFiles({
+    name: "foto.png",
+    mimeType: "image/png",
+    buffer: pngSintetico(800, 600),
+  });
+  await expect(tarjeta.getByRole("img", { name: "Vista previa del estudio" })).toBeVisible();
+  // 16 minutos sin uso mientras se tomaba la foto: la base ya no reconoce la sesión.
+  for (const s of await sesionesDe(j.servicioId)) if (!s.revocada_en) envejecerSesion(s.id, 16);
+  await tarjeta.getByRole("button", { name: "Guardar estudio" }).click();
+  await expect(
+    tarjeta.getByText("Tu sesión terminó. Vuelve a entrar para seguir.").first(),
+  ).toBeInViewport();
+  await expect(tarjeta.getByRole("img", { name: "Vista previa del estudio" })).toBeAttached();
+  await expect(page.getByText("This page couldn’t load")).toHaveCount(0);
   await ctx.close();
 });
 

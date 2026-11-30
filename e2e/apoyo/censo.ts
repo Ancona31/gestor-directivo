@@ -1,19 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
 import { expect, type Page } from "@playwright/test";
-import type { Database } from "../../src/tipos/bd";
-import { crearEnlacePersona, dispositivoDe } from "./supabase";
+import { crearEnlacePersona, dispositivoDe, clienteDePruebas } from "./supabase";
 
 /**
  * Datos ficticios para el embudo de ingreso contra el Supabase LOCAL: un servicio con jefe,
  * residente y tres médicos de base en el rol, catálogos sembrados y 20 camas censables.
  */
 function bd() {
-  return createClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SECRET_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  return clienteDePruebas();
 }
 
 function sinError<T>(r: { data: T | null; error: { message: string } | null }, que: string): T {

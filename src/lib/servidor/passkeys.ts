@@ -25,6 +25,7 @@ import {
   type Proposito,
 } from "@/lib/servidor/privilegiado/credenciales";
 import { configuracionWebAuthn } from "@/lib/servidor/webauthn-config";
+import { SESION_SIN_HUELLA } from "@/lib/acceso/mensajes-passkey";
 
 /**
  * Passkeys (WebAuthn) del dispositivo personal y de la cuenta del jefe, con @simplewebauthn/server.
@@ -129,8 +130,9 @@ export async function opcionesDesbloqueo(): Promise<
   const q = await quien();
   if (!q?.anonimo) return { ok: false, error: NO_SIRVE };
   const credenciales = await passkeysDe({ sesion: q.usuario });
-  if (credenciales.length === 0)
-    return { ok: false, error: "Este dispositivo no tiene huella registrada." };
+  // La sesión de esta petición no tiene passkey: casi siempre, el enlace se volvió a abrir en
+  // este teléfono (sesión nueva) y la pantalla de "Desbloquear" era de la anterior.
+  if (credenciales.length === 0) return { ok: false, error: SESION_SIN_HUELLA };
   const { rpID } = await configuracionWebAuthn();
   const opciones = await generateAuthenticationOptions({
     rpID,

@@ -82,7 +82,20 @@ export async function proxy(request: NextRequest) {
     return fuera;
   };
 
+  // Acciones del servidor (POST con la cabecera Next-Action): NUNCA se redirigen. El navegador
+  // sigue la redirección y la acción recibe la página de destino en vez de su respuesta: la
+  // pantalla queda en "no se pudo cargar" o la acción devuelve nada y no se muestra ningún error
+  // (prueba de Ángel en staging: "Desbloquear" de una sesión ya reemplazada, y guardar con la
+  // sesión bloqueada). Cada acción valida la sesión por su cuenta y lo dice (sesión vencida,
+  // sin permiso); la barrera real sigue siendo la base.
+  const esAccion = request.method === "POST" && request.headers.has("next-action");
+
   if (esRutaJefatura(ruta)) {
+    if (esAccion) {
+      const jefe = await jefeVigente(cliente).catch(() => null);
+      const cuenta = jefe ? null : await estadoCuenta(cliente).catch(() => null);
+      return jefe || cuenta ? conSesion(respuesta) : sinTocarSesion(respuesta);
+    }
     // Sin cuenta de jefe: a la entrada, sin cerrar la sesión del dispositivo que hubiera. Una
     // cuenta que entró con contraseña pero aún no pasa su huella o cara: a su segundo factor.
     const jefe = await jefeVigente(cliente).catch(() => null);
@@ -113,6 +126,13 @@ export async function proxy(request: NextRequest) {
     // El jefe con su cuenta también usa las pantallas del personal (censo).
     if (!rutaDeAcceso(ruta) && (await jefeVigente(cliente).catch(() => null)))
       return conSesion(respuesta);
+  }
+  if (esAccion) {
+    // Sin redirigir (ver arriba); las cookies solo si la sesión sigue siendo usable.
+    if (dispositivo && dispositivo.estado !== "cerrada") return conSesion(respuesta);
+    return (await jefeVigente(cliente).catch(() => null))
+      ? conSesion(respuesta)
+      : sinTocarSesion(respuesta);
   }
   if (!dispositivo || dispositivo.estado === "cerrada") {
     // Revocada, vencida, reemplazada al reabrir el enlace o inexistente. NO se borran las cookies:

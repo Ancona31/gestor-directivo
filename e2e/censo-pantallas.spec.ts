@@ -1,7 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import type { Database } from "../src/tipos/bd";
 import { ETIQUETA_GRUPO, type HoyEnElPisoCrudo } from "../src/lib/dominio/censo";
 import {
   crearEnlacePersona,
@@ -10,6 +8,7 @@ import {
   ipDePrueba,
   motivoSinSupabase,
   sembrarJefatura,
+  clienteDePruebas,
 } from "./apoyo/supabase";
 
 // Pantallas reales del censo (Hoy en el piso, Censo, ficha) contra el Supabase local, con la
@@ -25,11 +24,7 @@ test.beforeEach(async ({ context }) => {
 const SERVICIO_SEMILLA = "5e3d0000-0000-4000-8000-000000000101";
 
 function bd() {
-  return createClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SECRET_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  return clienteDePruebas();
 }
 
 /** Abre el enlace personal (0050) en el navegador: aterriza en Hoy en el piso con su nombre. */

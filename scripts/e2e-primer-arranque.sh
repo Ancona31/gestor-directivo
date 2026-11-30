@@ -16,6 +16,8 @@ fi
 
 echo "→ Reiniciando la base local (queda vacía, sin semilla)…"
 npx --yes "${SUPABASE_CLI:-supabase@3.4.0}" db reset --workdir "${SUPABASE_WORKDIR:-.}" >/dev/null
+# El reinicio borra el rol de las pruebas (solo local): se vuelve a crear.
+scripts/supabase-local.sh rol-pruebas >/dev/null
 
 azar() { node -e 'process.stdout.write(require("node:crypto").randomBytes(24).toString("base64url"))'; }
 INSTALACION_CODIGO="$(azar)"
