@@ -91,7 +91,8 @@ export function useRegresar() {
         if (!piso.revisar(r)) return;
         const s = r.valor;
         piso.avisar({
-          titulo: "Regresó a la unidad",
+          // Corto: el aviso lleva dos acciones (Otra cama y Deshacer) en el teléfono.
+          titulo: "Regresó",
           mensaje: [
             p.nombre,
             s.cerrada_en ? `fuera ${duracionCorta(s.salio_en, s.cerrada_en)}` : null,
@@ -101,7 +102,6 @@ export function useRegresar() {
             .join(" · "),
           icono: "entrar",
           tono: "acento",
-          enPagina: true,
           accionIcono: {
             etiqueta: "Volvió a otra cama",
             texto: "Otra cama",
@@ -115,7 +115,7 @@ export function useRegresar() {
                 const d = comoResultado(await deshacerFueraAccion(p.estanciaId, s.id, "regreso"));
                 if (piso.revisar(d))
                   piso.avisar({
-                    titulo: "Sigue fuera de la unidad",
+                    titulo: "Sigue fuera",
                     mensaje: p.nombre,
                     icono: "deshacer",
                     tono: "acento",
