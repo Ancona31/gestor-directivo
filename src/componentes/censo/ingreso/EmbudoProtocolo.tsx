@@ -313,6 +313,7 @@ export function EmbudoProtocolo({
   const abiertos = paciente.pendientes.filter(
     (t) =>
       !(t === "ecg" && p.ecg) &&
+      !(t === "rx_lesion" && p.rxLesion) &&
       !(t === "rx_torax" && p.tele) &&
       !(t === "vpo" && p.vpo && p.vpo !== "pedir") &&
       !(t === "vpa" && p.vpa && p.vpa !== "pedir"),
@@ -464,11 +465,17 @@ export function EmbudoProtocolo({
         };
       }
       case "ecg":
+      case "rxLesion":
       case "tele": {
         const k = paso;
         return {
           seccion: "Estudios",
-          pregunta: k === "ecg" ? "¿Ya tiene electrocardiograma?" : "¿Ya tiene tele de tórax?",
+          pregunta:
+            k === "ecg"
+              ? "¿Ya tiene electrocardiograma?"
+              : k === "rxLesion"
+                ? "¿Ya tiene radiografía de la lesión?"
+                : "¿Ya tiene tele de tórax?",
           contenido: (
             <GrupoOpcionesEmbudo etiqueta="Estudio">
               <OpcionEmbudo
@@ -641,6 +648,15 @@ export function EmbudoProtocolo({
                     valor={p.ecg ? "Ya está" : "—"}
                     etiqueta={p.ecg ? null : "pendiente"}
                     onClick={ed("ecg")}
+                  />
+                ) : null}
+                {falta.rxLesion ? (
+                  <FilaResumen
+                    id="s-rxLesion"
+                    clave="Radiografía de la lesión"
+                    valor={p.rxLesion ? "Ya está" : "—"}
+                    etiqueta={p.rxLesion ? null : "pendiente"}
+                    onClick={ed("rxLesion")}
                   />
                 ) : null}
                 {falta.tele ? (

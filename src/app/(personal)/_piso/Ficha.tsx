@@ -27,6 +27,7 @@ import {
   GRUPO_PENDIENTE,
   esDeProtocolo,
   esPendienteDeDiagnostico,
+  haceCuanto,
   type RenglonHistorial,
   type AlertaLab,
   type EstudioLab,
@@ -44,12 +45,9 @@ import {
 } from "./acciones";
 import { TiraEstudios } from "@/componentes/censo/TiraEstudios";
 import { AnularIngreso } from "@/componentes/censo/ingreso/AnularIngreso";
-import {
-  FotoDeValoracion,
-  SeccionFotosDePendientes,
-  useFotosDePendientes,
-} from "./FotosDePendientes";
+import { SeccionFotosDePendientes, useFotosDePendientes } from "./FotosDePendientes";
 import { SeccionAdjuntos } from "./Adjuntos";
+import { ResultadoCirugia } from "./ResultadoCirugia";
 import {
   DetallePendiente,
   FilaHecha,
@@ -179,12 +177,42 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     p.estancia_id,
     p.pendientes.map((x) => x.id).join(","),
   );
-  const abiertosProtocolo = pendientes.filter((x) => esDeProtocolo(x.tipo));
-  const abiertosOtros = pendientes.filter((x) => !esDeProtocolo(x.tipo));
-  const otrosCompletados = historial?.otros ?? [];
   type RenglonProtocolo =
     | { tipo: "abierto"; p: (typeof pendientes)[number] }
     | { tipo: "hecho" | "optimista"; r: RenglonHistorial };
+  const abiertosProtocolo = pendientes.filter((x) => esDeProtocolo(x.tipo));
+  // La Rx de control es el resultado de la cirugía: va en su propio bloque, siempre a la vista
+  // (abierta o hecha), y no se va a "Otros pendientes completados".
+  const abiertosOtros = pendientes.filter((x) => !esDeProtocolo(x.tipo) && x.tipo !== "rx_control");
+  const otrosCompletados = (historial?.otros ?? []).filter((r) => r.tipo !== "rx_control");
+  const { lista: fotosPendientes } = useFotosDePendientes(p.estancia_id);
+  const rxControl: RenglonProtocolo[] = [
+    ...(historial?.otros ?? [])
+      .filter((r) => r.tipo === "rx_control")
+      .map((r) => ({ tipo: "hecho" as const, r })),
+    ...p.pendientes
+      .filter((x) => x.tipo === "rx_control")
+      .map((x): RenglonProtocolo =>
+        piso.oculto(x.id)
+          ? {
+              tipo: "optimista",
+              r: {
+                id: x.id,
+                tipo: x.tipo,
+                descripcion: x.descripcion ?? null,
+                estado: "resuelto",
+                origen: x.origen,
+                cierre_decision: "hecho",
+                cierre_nota: null,
+                creado_en: x.creado_en,
+                cerrado_en: new Date().toISOString(),
+                cerrado_por: null,
+                fotos: [],
+              },
+            }
+          : { tipo: "abierto", p: x },
+      ),
+  ];
   const protocolo: RenglonProtocolo[] = (() => {
     const abiertos = new Map(abiertosProtocolo.map((x) => [x.id, x]));
     const filas: RenglonProtocolo[] = [];
@@ -246,6 +274,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
           nuevo: nuevosAlAbrir.has(x.id),
           delJefe: Boolean(x.del_jefe),
           encadenado: x.origen === "cadena",
+          hace: haceCuanto(x.creado_en),
         })}
       />
     );
@@ -461,6 +490,16 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                   ),
                 )}
               </Lista>
+            ) : null}
+            {rxControl.length > 0 ? (
+              <ResultadoCirugia
+                filas={rxControl}
+                fotos={fotosPendientes ?? []}
+                filaAbierta={filaAbierta}
+                alAbrir={setDetalle}
+                estanciaId={p.estancia_id}
+                paciente={p.paciente.nombre}
+              />
             ) : null}
             <Lista
               titulo={`Pendientes · ${abiertosOtros.length}`}
@@ -1065,12 +1104,14 @@ function detallePendiente({
   nuevo,
   delJefe,
   encadenado,
+  hace,
 }: {
   nuevo: boolean;
   delJefe: boolean;
   encadenado: boolean;
+  /** Cuánto lleva sin completarse ("hace 3 h"): discreto, sin color. */
+  hace: string;
 }) {
-  if (!nuevo && !delJefe && !encadenado) return undefined;
   const partes = [
     nuevo ? (
       <span key="n" className="inline-flex items-center gap-1 font-semibold text-acento">
@@ -1080,6 +1121,9 @@ function detallePendiente({
     ) : null,
     delJefe ? <span key="j">Del jefe</span> : null,
     encadenado ? <span key="e">Encadenado</span> : null,
+    <span key="h" data-antiguedad="" suppressHydrationWarning>
+      {hace}
+    </span>,
   ].filter(Boolean);
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 text-pie">
@@ -1168,9 +1212,6 @@ function Valoraciones({ p }: { p: PacienteDelCenso }) {
     { clave: "VPO", v: p.valoraciones.vpo },
     { clave: "VPA", v: p.valoraciones.vpa },
   ];
-  // Lugar fijo de la foto de cada valoración (el pendiente más reciente de ese tipo).
-  const { lista: fotos } = useFotosDePendientes(p.estancia_id);
-  const fotoDe = (clave: string) => fotos?.filter((f) => f.tipo === clave.toLowerCase()).at(-1);
   return (
     <section className="flex flex-col gap-2" aria-label="Valoraciones">
       <h3 className="px-4 text-pie text-texto-secundario uppercase">Valoraciones</h3>
@@ -1215,11 +1256,6 @@ function Valoraciones({ p }: { p: PacienteDelCenso }) {
             ) : (
               <span className="text-subencabezado text-texto-secundario">Sin valoración</span>
             )}
-            <FotoDeValoracion
-              item={fotoDe(clave)}
-              estanciaId={p.estancia_id}
-              paciente={p.paciente.nombre}
-            />
           </div>
         ))}
       </div>

@@ -24,6 +24,7 @@ import {
   ETIQUETA_TAREA_PREPARACION,
   ETIQUETA_VIA,
   esPendienteDeDiagnostico,
+  haceCuanto,
   textoPendiente,
   type GrupoPendiente,
   type HoyEnElPisoCrudo,
@@ -59,6 +60,8 @@ interface FilaPaciente {
   detalle: string;
   /** Pendiente que se resuelve con ✓. */
   pendiente?: { id: string; texto: string; tipo: TipoPendiente };
+  /** Desde cuándo está pendiente (creado_en). */
+  desde?: string | null;
   /** Enlace de acción a la derecha (Egresar, Actualizar). */
   enlace?: { etiqueta: string; href: string };
   /** Marcas discretas del pendiente. */
@@ -395,6 +398,7 @@ function Contenido({
                 : undefined,
             nuevo: Boolean(x.nuevo),
             delJefe: Boolean(x.del_jefe),
+            desde: grupo === "sin_actualizar_hoy" ? null : (x.creado_en ?? null),
           };
         }),
       };
@@ -951,7 +955,7 @@ function ListaModal({
               <span className="line-clamp-2 text-subencabezado text-texto-secundario">
                 {f.detalle}
               </span>
-              {f.nuevo || f.delJefe ? (
+              {f.nuevo || f.delJefe || f.desde ? (
                 <span className="flex items-center gap-1.5 text-pie">
                   {f.nuevo ? (
                     <span className="inline-flex items-center gap-1 font-semibold text-acento">
@@ -961,6 +965,16 @@ function ListaModal({
                   ) : null}
                   {f.nuevo && f.delJefe ? <span aria-hidden="true">·</span> : null}
                   {f.delJefe ? <span className="text-texto-secundario">Del jefe</span> : null}
+                  {(f.nuevo || f.delJefe) && f.desde ? <span aria-hidden="true">·</span> : null}
+                  {f.desde ? (
+                    <span
+                      className="text-texto-secundario"
+                      data-antiguedad=""
+                      suppressHydrationWarning
+                    >
+                      {haceCuanto(f.desde)}
+                    </span>
+                  ) : null}
                 </span>
               ) : null}
             </button>

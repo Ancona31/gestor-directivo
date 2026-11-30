@@ -121,7 +121,7 @@ export interface DatosIngreso {
     tomadosEn?: string;
   };
   /** Lo que ya tiene del protocolo. */
-  protocolo?: ("labs" | "ecg" | "rx_torax")[];
+  protocolo?: ("labs" | "ecg" | "rx_lesion" | "rx_torax")[];
   /** @deprecated Ronda 2: se ignora (TCE, derrame pleural… son motivos de gravedad). */
   impedimentos?: Impedimento[];
 }

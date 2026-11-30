@@ -95,7 +95,13 @@ async function ficha(page: Page, estanciaId: string, nombre: string, pestana?: "
   const f = page
     .getByRole("complementary", { name: nombre })
     .or(page.getByRole("region", { name: nombre, exact: true }));
-  await expect(f).toBeVisible();
+  // La ficha (inspector en escritorio, hoja empujada en el teléfono) se pinta en el cliente, al
+  // hidratar: el servidor entrega el censo y la ficha entra después. En CI, WebKit con 2 vCPU y
+  // tres trabajadores puede tardar más de los 5 s por omisión en hidratar la página (la prueba
+  // fallaba aquí con "element(s) not found" y pasaba al reintento). Se espera a que el documento
+  // termine de cargar y se le da a la hidratación un margen propio; la aserción no cambia.
+  await page.waitForLoadState("load");
+  await expect(f).toBeVisible({ timeout: 20_000 });
   if (pestana) {
     const r = f.getByRole("radio", { name: /^Estudios y laboratorios/ });
     await r.evaluate((x: HTMLInputElement) => x.click());
@@ -483,7 +489,7 @@ test("sin foto: resolver VPO sigue siendo un toque y no crea nada", async ({ bro
   await ctx.close();
 });
 
-test("lugar fijo: la VPA ya resuelta (sin aviso) se fotografía desde Estudios y labs; luego Ver, agregar otra y la tarjeta de valoraciones", async ({
+test("lugar fijo: la VPA ya resuelta (sin aviso) se fotografía desde Estudios y labs; luego Ver y agregar otra; la tarjeta de valoraciones ya no la ofrece", async ({
   browser,
 }) => {
   const nombre = "Paciente Prueba Lugar Fijo VPA";
@@ -536,12 +542,15 @@ test("lugar fijo: la VPA ya resuelta (sin aviso) se fotografía desde Estudios y
   expect(adjuntos.filter((a) => a.pendiente_id === vpa)).toHaveLength(2);
   for (const a of adjuntos) await pdfSinMargen(page, (await descargar(a.archivo_id)).bytes);
 
-  // Tarjeta de valoraciones (en "Más"): "Ver foto".
+  // La tarjeta de valoraciones (en "Más") ya no es un lugar de la foto (f1-fotos-ajustes): solo
+  // quedan el renglón del protocolo (y su detalle) y "Estudios y labs".
   const resumen = f.getByRole("radio", { name: "Resumen" });
   await resumen.evaluate((x: HTMLInputElement) => x.click());
   await f.getByRole("button", { name: /^Más/ }).click();
-  await f.getByRole("button", { name: "Ver foto: Valoración preanestésica (VPA)" }).click();
-  await expect(page.getByRole("dialog", { name: "Valoración preanestésica (VPA)" })).toBeVisible();
+  await expect(f.getByRole("region", { name: "Valoraciones" })).toBeVisible();
+  await expect(
+    f.getByRole("region", { name: "Valoraciones" }).getByRole("button", { name: /foto/i }),
+  ).toHaveCount(0);
   await ctx.close();
 });
 

@@ -63,7 +63,8 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
     comorbilidades: f.comorbilidades,
     pendientes: f.pendientes,
   });
-  const nada = !falta.labs.length && !falta.ecg && !falta.tele && !falta.vpo && !falta.vpa;
+  const nada =
+    !falta.labs.length && !falta.ecg && !falta.rxLesion && !falta.tele && !falta.vpo && !falta.vpa;
   if (nada || f.requiere_protocolo === false) {
     return (
       <EstadoVacio

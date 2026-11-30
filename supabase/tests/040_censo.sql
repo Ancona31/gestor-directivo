@@ -145,26 +145,26 @@ begin
   -- Adulto mayor por urgencias, cama 1: protocolo + valoraciones
   r := pg_temp.ingresar('00000000-0000-0000-0000-00000000a001', '1000000001', '1F1950OR', 'urgencias', '1');
   perform pg_temp.guardar('mayor', (r ->> 'estancia_id')::uuid);
-  assert pg_temp.abiertos('mayor') = array['ecg', 'labs_prequirurgicos', 'rx_torax', 'vpa', 'vpo'],
+  assert pg_temp.abiertos('mayor') = array['ecg', 'labs_prequirurgicos', 'rx_lesion', 'rx_torax', 'vpa', 'vpo'],
     pg_temp.abiertos('mayor')::text;
   assert (pg_temp.est('mayor')).estado = 'recien_ingresado';
   assert pg_temp.semaforo('mayor') ->> 'color' = 'amarillo';
-  assert pg_temp.claves('mayor') = array['falta_hb', 'falta_tp', 'falta_plaquetas', 'falta_ecg', 'falta_rx_torax',
+  assert pg_temp.claves('mayor') = array['falta_hb', 'falta_tp', 'falta_plaquetas', 'falta_ecg', 'falta_rx_lesion', 'falta_rx_torax',
                                          'falta_vpo', 'falta_vpa'], pg_temp.claves('mayor')::text;
   assert (select count(*) from public.pendientes where estancia_id = pg_temp.k('mayor')
-            and origen = 'regla' and creado_por is null) = 5, 'de regla, por el sistema';
+            and origen = 'regla' and creado_por is null) = 6, 'de regla, por el sistema';
 
   -- Joven sin comorbilidades por consulta externa, sin cama: solo protocolo
   r := pg_temp.ingresar('00000000-0000-0000-0000-00000000a002', '1000000002', '1M2000OR', 'consulta_externa');
   perform pg_temp.guardar('joven', (r ->> 'estancia_id')::uuid);
-  assert pg_temp.abiertos('joven') = array['ecg', 'labs_prequirurgicos', 'rx_torax'], pg_temp.abiertos('joven')::text;
+  assert pg_temp.abiertos('joven') = array['ecg', 'labs_prequirurgicos', 'rx_lesion', 'rx_torax'], pg_temp.abiertos('joven')::text;
   assert (pg_temp.est('joven')).cama is null, 'en espera de cama';
 
   -- Joven con tiroides (comorbilidad) por urgencias: valoraciones y tomar TSH
   r := pg_temp.ingresar('00000000-0000-0000-0000-00000000a003', '1000000003', '2F2001ES', 'urgencias', '3',
                         array['tiroides', 'diabetes']);
   perform pg_temp.guardar('tiroides', (r ->> 'estancia_id')::uuid);
-  assert pg_temp.abiertos('tiroides') = array['ecg', 'labs_prequirurgicos', 'rx_torax', 'tomar_tsh', 'vpa', 'vpo'];
+  assert pg_temp.abiertos('tiroides') = array['ecg', 'labs_prequirurgicos', 'rx_lesion', 'rx_torax', 'tomar_tsh', 'vpa', 'vpo'];
   assert pg_temp.claves('tiroides') @> array['falta_glucosa', 'falta_tsh'];
 
   -- De otro servicio: cama ajena, no choca con la cama 1 del servicio
@@ -187,7 +187,7 @@ end $$;
 update public.estancias set comorbilidades = array['hipertension'] where id = pg_temp.k('joven');
 do $$
 begin
-  assert pg_temp.abiertos('joven') = array['ecg', 'labs_prequirurgicos', 'rx_torax', 'vpa', 'vpo'],
+  assert pg_temp.abiertos('joven') = array['ecg', 'labs_prequirurgicos', 'rx_lesion', 'rx_torax', 'vpa', 'vpo'],
     pg_temp.abiertos('joven')::text;
 end $$;
 update public.estancias set comorbilidades = '{}' where id = pg_temp.k('joven');
@@ -200,7 +200,7 @@ do $$
 declare r jsonb;
 begin
   r := app.fn_completar_ingreso(pg_temp.k('joven'), p_hb => 13.5, p_tp_seg => 12, p_plaquetas => 230000,
-                                p_protocolo => array['ecg', 'rx_torax']);
+                                p_protocolo => array['ecg', 'rx_lesion', 'rx_torax']);
   assert r ->> 'estado' = 'listo_para_programar' and r #>> '{semaforo,color}' = 'verde', r::text;
   assert pg_temp.abiertos('joven') = '{}', 'labs prequirúrgicos cerrados al tener Hb, TP y plaquetas';
   assert (pg_temp.est('joven')).hb_ultima = 13.5;
@@ -251,7 +251,7 @@ do $$
 declare v public.valoraciones;
 begin
   perform app.fn_completar_ingreso(pg_temp.k('mayor'), p_hb => 12, p_tp_seg => 13, p_plaquetas => 250000,
-                                   p_protocolo => array['ecg', 'rx_torax']);
+                                   p_protocolo => array['ecg', 'rx_lesion', 'rx_torax']);
   assert pg_temp.claves('mayor') = array['falta_vpo', 'falta_vpa'];
   perform app.fn_capturar_valoracion(pg_temp.k('mayor'), 'vpo', 'apto', p_riesgo => 'Goldman II');
   v := app.fn_capturar_valoracion(pg_temp.k('mayor'), 'vpa', 'condicionada', p_riesgo => 'ASA III');
@@ -603,7 +603,7 @@ do $$
 begin
   assert (select count(*) from public.pendientes) > 0 and (select count(*) from public.salidas_operado) = 3;
   assert (select count(*) from public.notificaciones where tipo = 'valorar_transfusion') = 2, 'el jefe ve los avisos';
-  assert (app.fn_crear_pendiente(pg_temp.k('joven'), 'rx_control')).creado_por = '00000000-0000-0000-0000-0000000000c1',
+  assert (app.fn_crear_pendiente(pg_temp.k('joven'), 'curacion')).creado_por = '00000000-0000-0000-0000-0000000000c1',
     'el jefe captura a su nombre';
 end $$;
 -- Sin sesión

@@ -54,11 +54,13 @@ export const tituloFotoPendiente = (tipo: TipoPendiente) => ETIQUETA_PENDIENTE[t
 export const cortoPendiente = (t: TipoPendienteConFoto) =>
   t === "ecg"
     ? "ECG"
-    : t === "rx_torax"
-      ? "Tele de tórax"
-      : t === "rx_control"
-        ? "Rx de control"
-        : t.toUpperCase();
+    : t === "rx_lesion"
+      ? "Rx de la lesión"
+      : t === "rx_torax"
+        ? "Tele de tórax"
+        : t === "rx_control"
+          ? "Rx de control"
+          : t.toUpperCase();
 
 let entradaVigente: HTMLInputElement | null = null;
 

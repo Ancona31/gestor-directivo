@@ -128,7 +128,11 @@ test("valoraciones: apto sin recomendación cuesta un toque; no apto pide el por
   await entrarComoResidente(page, s);
   await page.goto(`/censo/${estanciaId}/protocolo`);
   await opcion(page, /Aún no se piden/).click();
-  for (const q of ["¿Ya tiene electrocardiograma?", "¿Ya tiene tele de tórax?"]) {
+  for (const q of [
+    "¿Ya tiene electrocardiograma?",
+    "¿Ya tiene radiografía de la lesión?",
+    "¿Ya tiene tele de tórax?",
+  ]) {
     await expect(pregunta(page)).toHaveText(q);
     await opcion(page, /^Aún no/).click();
   }

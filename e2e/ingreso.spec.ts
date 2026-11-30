@@ -306,7 +306,9 @@ test("consulta externa sin protocolo: entra En evolución · manejo médico, sin
   expect(e?.lado).toBe("bilateral");
 });
 
-test("completar protocolo de un recién ingresado: 7 toques", async ({ page }) => {
+test("completar protocolo de un recién ingresado: 8 toques (con la radiografía de la lesión)", async ({
+  page,
+}) => {
   const s = await sembrarCensoIngreso();
   const { estanciaId } = await prepararRecienIngresado(s);
   await entrarComoResidente(page, s);
@@ -324,6 +326,7 @@ test("completar protocolo de un recién ingresado: 7 toques", async ({ page }) =
   await m.toca(opcion(page, /Aún no se piden/));
   for (const q of [
     "¿Ya tiene electrocardiograma?",
+    "¿Ya tiene radiografía de la lesión?",
     "¿Ya tiene tele de tórax?",
     "Valoración preoperatoria (VPO)",
     "Valoración preanestésica (VPA)",
@@ -334,6 +337,6 @@ test("completar protocolo de un recién ingresado: 7 toques", async ({ page }) =
   await expect(pregunta(page)).toHaveText("Revisa y guarda");
   await m.toca(opcion(page, "Guardar protocolo"));
   await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
-  expect(m.toques).toBeLessThanOrEqual(7);
+  expect(m.toques).toBeLessThanOrEqual(8);
   expect(m.escritos.size).toBe(0);
 });
