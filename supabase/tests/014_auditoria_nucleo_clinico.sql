@@ -4,6 +4,8 @@
 -- Como en 012, se encadena al final de cada sentencia para poder verificar dentro de la prueba.
 begin;
 set constraints all immediate;
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
@@ -40,9 +42,10 @@ insert into auth.users (id, is_anonymous) values
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
   ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1',
    '00000000-0000-0000-0000-0000000000b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000000f1');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000a1',
-   '00000000-0000-0000-0000-0000000000b1', 'residente', 'Residente Prueba A', 'R2');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'residente', 'Residente Prueba A');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', null, 'R2');
 select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal'),
   '00000000-0000-0000-0000-0000000000d1', 'Celular de guardia', '10.0.0.7')).id;
 

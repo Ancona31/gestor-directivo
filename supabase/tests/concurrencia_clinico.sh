@@ -49,6 +49,8 @@ delete from public.pacientes where unidad_id = '$UNIDAD';
 delete from public.ausentismos where unidad_id = '$UNIDAD';
 delete from public.rol_tratante where unidad_id = '$UNIDAD';
 delete from public.sesiones_dispositivo where unidad_id = '$UNIDAD';
+delete from public.medicos_base where unidad_id = '$UNIDAD';
+delete from public.residentes where unidad_id = '$UNIDAD';
 delete from public.personal where unidad_id = '$UNIDAD';
 delete from privado.enlaces_acceso where unidad_id = '$UNIDAD';
 delete from public.servicios where unidad_id = '$UNIDAD';
@@ -212,10 +214,18 @@ done
 
 echo "f) rol de médico tratante bajo concurrencia"
 q <<SQL >/dev/null
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, matricula, orden_rol) values
-  ('${M[0]}', '$UNIDAD', '$SERVICIO', 'medico_base', 'Médico Rol Uno', '9' || lpad(floor(random() * 1e7)::bigint::text, 7, '0') || '1', 1),
-  ('${M[1]}', '$UNIDAD', '$SERVICIO', 'medico_base', 'Médico Rol Dos', '9' || lpad(floor(random() * 1e7)::bigint::text, 7, '0') || '2', 2),
-  ('${M[2]}', '$UNIDAD', '$SERVICIO', 'medico_base', 'Médico Rol Tres', '9' || lpad(floor(random() * 1e7)::bigint::text, 7, '0') || '3', 3);
+begin;  -- persona y datos propios juntos (0171)
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('${M[0]}', '$UNIDAD', '$SERVICIO', 'medico_base', 'Médico Rol Uno'),
+  ('${M[1]}', '$UNIDAD', '$SERVICIO', 'medico_base', 'Médico Rol Dos'),
+  ('${M[2]}', '$UNIDAD', '$SERVICIO', 'medico_base', 'Médico Rol Tres');
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
+  ('${M[0]}', '$UNIDAD', '$SERVICIO', '9' || lpad(floor(random() * 1e7)::bigint::text, 7, '0') || '1', null, 1);
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
+  ('${M[1]}', '$UNIDAD', '$SERVICIO', '9' || lpad(floor(random() * 1e7)::bigint::text, 7, '0') || '2', null, 2);
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
+  ('${M[2]}', '$UNIDAD', '$SERVICIO', '9' || lpad(floor(random() * 1e7)::bigint::text, 7, '0') || '3', null, 3);
+commit;
 SQL
 rafaga_rol() { # $1 = cuántos ingresos simultáneos, $2 = etiqueta
   abrir_barrera_en 0.8; sleep 0.3
@@ -233,11 +243,12 @@ SQL
   wait
 }
 reparto() { q -c "select string_agg(n::text, ',' order by orden) from (
-  select p.orden_rol as orden, count(e.id) as n from public.personal p
+  select m.orden_rol as orden, count(e.id) as n from public.personal p
+      left join public.medicos_base m on m.personal_id = p.id
     left join public.estancias e on e.medico_tratante_id = p.id and e.via_ingreso = 'urgencias'
      and e.diagnostico_texto = 'Fractura' and exists (select from public.pacientes x
          where x.id = e.paciente_id and x.nombre_completo like 'Rol $1 %')
-   where p.id in ('${M[0]}', '${M[1]}', '${M[2]}') group by p.orden_rol) t"; }
+   where p.id in ('${M[0]}', '${M[1]}', '${M[2]}') group by m.orden_rol) t"; }
 rafaga_rol 9 uno
 errores=$(cat "$TMP"/f_uno_*.out | grep -c ERROR || true)
 [[ "$errores" == 0 ]] && bien "9 ingresos sin error" || { falla "$errores error(es)"; grep ERROR "$TMP"/f_uno_*.out | head -3; }

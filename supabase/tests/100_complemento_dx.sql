@@ -9,6 +9,8 @@
 --  · el texto libre que ya había es el complemento (la fila del censo lo trae en diagnostico.texto).
 begin;
 set constraints all immediate;
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
@@ -51,14 +53,17 @@ insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censabl
   ('00000000-0000-0000-0000-0000000100b2', '00000000-0000-0000-0000-0000000100a2', 20);
 insert into auth.users (id, is_anonymous)
   select ('00000000-0000-0000-0000-0000000100d' || n)::uuid, true from generate_series(1, 2) n;
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('00000000-0000-0000-0000-0000000100c1', '00000000-0000-0000-0000-0000000100a1',
-   '00000000-0000-0000-0000-0000000100b1', 'residente', 'Residente Prueba 100 Uno', 'R2'),
-  ('00000000-0000-0000-0000-0000000100c2', '00000000-0000-0000-0000-0000000100a2',
-   '00000000-0000-0000-0000-0000000100b2', 'residente', 'Residente Prueba 100 Otro', 'R1');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, matricula, orden_rol) values
-  ('00000000-0000-0000-0000-0000000100e1', '00000000-0000-0000-0000-0000000100a1',
-   '00000000-0000-0000-0000-0000000100b1', 'medico_base', 'Dr. Prueba 100', '99010001', 1);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000100c1', '00000000-0000-0000-0000-0000000100a1', '00000000-0000-0000-0000-0000000100b1', 'residente', 'Residente Prueba 100 Uno'),
+  ('00000000-0000-0000-0000-0000000100c2', '00000000-0000-0000-0000-0000000100a2', '00000000-0000-0000-0000-0000000100b2', 'residente', 'Residente Prueba 100 Otro');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000100c1', '00000000-0000-0000-0000-0000000100a1', '00000000-0000-0000-0000-0000000100b1', null, 'R2');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000100c2', '00000000-0000-0000-0000-0000000100a2', '00000000-0000-0000-0000-0000000100b2', null, 'R1');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000100e1', '00000000-0000-0000-0000-0000000100a1', '00000000-0000-0000-0000-0000000100b1', 'medico_base', 'Dr. Prueba 100');
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
+  ('00000000-0000-0000-0000-0000000100e1', '00000000-0000-0000-0000-0000000100a1', '00000000-0000-0000-0000-0000000100b1', '99010001', null, 1);
 create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000100b1', 'personal') as a,
                                 app.crear_enlace('00000000-0000-0000-0000-0000000100b2', 'personal') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000100d1', null, null)).id;

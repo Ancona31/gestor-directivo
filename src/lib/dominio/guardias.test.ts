@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import {
+  cobertura,
+  detalleResidente,
+  diaDeGuardia,
+  diasDelRelevo,
+  guardiaDelDia,
+  ordenQueEmpiezaEn,
+  siguienteNombreGuardia,
+  type AsignacionGuardia,
+  type ResidenteGuardia,
+} from "./guardias";
+
+// Mismos casos que supabase/tests/170_residentes_guardias.sql (Mérida, UTC−6).
+describe("día de guardia (07:00 a 07:00)", () => {
+  it.each([
+    ["2026-11-30T06:59:59-06:00", "2026-11-29"],
+    ["2026-11-30T07:00:00-06:00", "2026-11-30"],
+    ["2026-11-30T23:59:00-06:00", "2026-11-30"],
+    ["2026-12-01T00:10:00-06:00", "2026-11-30"],
+    ["2026-12-01T06:00:00-06:00", "2026-11-30"],
+    ["2026-12-01T07:05:00-06:00", "2026-12-01"],
+    ["2027-01-01T06:59:00-06:00", "2026-12-31"],
+    ["2027-01-01T07:00:00-06:00", "2027-01-01"],
+    ["2026-12-01T05:30:00Z", "2026-11-30"],
+  ])("%s → %s", (instante, dia) => {
+    expect(diaDeGuardia(new Date(instante))).toBe(dia);
+  });
+});
+
+describe("rotación en orden fijo", () => {
+  const rot = [{ desde: "2026-12-30", orden: ["A", "B", "C", "D"] }];
+  it("una por día, sin saltar, cruza el año y vuelve a empezar", () => {
+    const dias = ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"];
+    expect(dias.map((d) => guardiaDelDia(rot, d))).toEqual(["A", "B", "C", "D", "A"]);
+  });
+  it("antes del arranque no hay guardia", () => {
+    expect(guardiaDelDia(rot, "2026-12-29")).toBeNull();
+  });
+  it("un cambio rige desde su fecha y el pasado conserva su rotación", () => {
+    const dos = [...rot, { desde: "2027-01-02", orden: ["B", "A"] }];
+    expect(guardiaDelDia(dos, "2027-01-01")).toBe("C");
+    expect(["2027-01-02", "2027-01-03", "2027-01-04"].map((d) => guardiaDelDia(dos, d))).toEqual([
+      "B",
+      "A",
+      "B",
+    ]);
+  });
+  it("hoy cubre la elegida conservando el ciclo", () => {
+    expect(ordenQueEmpiezaEn(["A", "B", "C", "D"], "C")).toEqual(["C", "D", "A", "B"]);
+  });
+});
+
+describe("cobertura y ausencias", () => {
+  const residentes: ResidenteGuardia[] = [
+    { id: "uno", nombre: "Res Uno", grado: "R1", activo: true, finRotacion: null },
+    { id: "dos", nombre: "Res Dos", grado: "R2", activo: true, finRotacion: null },
+    { id: "cuatro", nombre: "Res Cuatro", grado: "R4", activo: true, finRotacion: null },
+    { id: "rot", nombre: "Res Rotante", grado: "R2", activo: true, finRotacion: "2027-01-01" },
+    { id: "baja", nombre: "Res Inactivo", grado: "R3", activo: false, finRotacion: null },
+  ];
+  const asignaciones: AsignacionGuardia[] = [
+    { residenteId: "uno", guardiaId: "A", desde: "2026-12-01", hasta: "2027-01-01" },
+    { residenteId: "uno", guardiaId: "C", desde: "2027-01-02", hasta: null },
+    { residenteId: "dos", guardiaId: "A", desde: "2026-12-01", hasta: null },
+    { residenteId: "cuatro", guardiaId: "A", desde: "2026-12-01", hasta: null },
+    { residenteId: "rot", guardiaId: "B", desde: "2026-12-01", hasta: null },
+    { residenteId: "baja", guardiaId: "A", desde: "2026-12-01", hasta: null },
+  ];
+  const ausencias = [
+    { personaId: "cuatro", tipo: "vacaciones", desde: "2026-12-30", hasta: "2027-01-05" },
+  ];
+  const nombres = (x: { nombre: string }[]) => x.map((r) => r.nombre);
+
+  it("cubren de mayor a menor grado; el de vacaciones falta; el inactivo no aparece", () => {
+    const c = cobertura("A", "2026-12-30", asignaciones, residentes, ausencias);
+    expect(nombres(c.cubren)).toEqual(["Res Dos", "Res Uno"]);
+    expect(c.faltan).toEqual([expect.objectContaining({ nombre: "Res Cuatro", motivo: "vacaciones", hasta: "2027-01-05" })]);
+  });
+  it("al volver de vacaciones cubre otra vez", () => {
+    expect(nombres(cobertura("A", "2027-01-07", asignaciones, residentes, ausencias).cubren)).toEqual([
+      "Res Cuatro",
+      "Res Dos",
+    ]);
+  });
+  it("el rotante deja de cubrir tras su fecha de fin", () => {
+    expect(nombres(cobertura("B", "2026-12-31", asignaciones, residentes, ausencias).cubren)).toEqual([
+      "Res Rotante",
+    ]);
+    expect(cobertura("B", "2027-01-04", asignaciones, residentes, ausencias).cubren).toEqual([]);
+  });
+  it("el cambio de guardia rige desde su fecha", () => {
+    expect(nombres(cobertura("C", "2027-01-05", asignaciones, residentes, ausencias).cubren)).toEqual([
+      "Res Uno",
+    ]);
+  });
+});
+
+describe("relevo de las 07:00", () => {
+  it.each([
+    ["2026-12-31T06:40:00-06:00", "2026-12-30", "2026-12-31"],
+    ["2026-12-31T08:15:00-06:00", "2026-12-30", "2026-12-31"],
+    ["2026-12-31T20:00:00-06:00", "2026-12-31", "2027-01-01"],
+    ["2027-01-01T00:10:00-06:00", "2026-12-31", "2027-01-01"],
+  ])("%s: entrega %s, recibe %s", (instante, entrega, recibe) => {
+    expect(diasDelRelevo(new Date(instante))).toEqual({ entrega, recibe });
+  });
+});
+
+describe("etiquetas", () => {
+  it("R2 · Guardia A", () => {
+    expect(detalleResidente("R2", "A")).toBe("R2 · Guardia A");
+    expect(detalleResidente("R2", null)).toBe("R2");
+    expect(detalleResidente(null, null)).toBeNull();
+  });
+  it("siguiente nombre libre", () => {
+    expect(siguienteNombreGuardia(["A", "b", "D"])).toBe("C");
+  });
+});

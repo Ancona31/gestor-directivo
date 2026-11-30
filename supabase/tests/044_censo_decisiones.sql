@@ -5,6 +5,8 @@
 -- quitar grave, preparación prequirúrgica, "Hoy en el piso" y entrega de guardia, y RLS.
 begin;
 set constraints all immediate;
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
@@ -75,14 +77,16 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
    '00000000-0000-0000-0000-0000000000b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000000f1'),
   ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000a2',
    '00000000-0000-0000-0000-0000000000b2', 'jefe', 'Jefe Prueba B', '00000000-0000-0000-0000-0000000000f2');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000a1',
-   '00000000-0000-0000-0000-0000000000b1', 'residente', 'Residente Prueba A', 'R2');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'residente', 'Residente Prueba A');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', null, 'R2');
 -- M1, M2, M3 de base en el rol; M4 inactivo
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, matricula, orden_rol, activo)
-  select ('00000000-0000-0000-0000-0000000001' || lpad(n::text, 2, '0'))::uuid,
-         '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-         'medico_base', 'Dr. Prueba M' || n, '9900000' || n, case when n < 4 then n end, n < 4
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, activo)
+  select ('00000000-0000-0000-0000-0000000001' || lpad(n::text, 2, '0'))::uuid, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'medico_base', 'Dr. Prueba M' || n, n < 4
+    from generate_series(1, 4) n;
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, orden_rol)
+  select ('00000000-0000-0000-0000-0000000001' || lpad(n::text, 2, '0'))::uuid, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', '9900000' || n, case when n < 4 then n end
     from generate_series(1, 4) n;
 -- M3 de vacaciones (puede ser titular suplido)
 insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)

@@ -53,6 +53,8 @@ delete from privado.pines where personal_id in ('$R1', '$R2', '$R3');
 delete from privado.actividad_sesiones a using public.sesiones_dispositivo s where s.id = a.sesion_id and s.servicio_id = '$SERVICIO';
 delete from public.sesiones_dispositivo where servicio_id = '$SERVICIO';
 delete from privado.enlaces_acceso where servicio_id = '$SERVICIO';
+delete from public.medicos_base where servicio_id = '$SERVICIO';
+delete from public.residentes where servicio_id = '$SERVICIO';
 delete from public.personal where servicio_id = '$SERVICIO';
 delete from public.servicios where id = '$SERVICIO';
 delete from public.unidades where id = '$UNIDAD';
@@ -67,6 +69,7 @@ SQL
 trap limpiar EXIT
 
 q <<SQL >/dev/null
+begin;  -- persona y datos propios juntos (0171)
 insert into public.unidades (id, nombre) values ('$UNIDAD', 'Hospital concurrencia');
 insert into public.servicios (id, unidad_id, nombre, clave) values ('$SERVICIO', '$UNIDAD', 'Servicio concurrencia', 'conc-$CORRIDA');
 insert into auth.users (id, is_anonymous) values ('$J1', false), ('$J2', false);
@@ -74,10 +77,17 @@ insert into auth.users (id, is_anonymous) select unnest(array[$(printf "'%s'," "
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
   ('$P1', '$UNIDAD', '$SERVICIO', 'jefe', 'Jefe Uno', '$J1'),
   ('$P2', '$UNIDAD', '$SERVICIO', 'jefe', 'Jefe Dos', '$J2');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('$R1', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Uno', 'R1'),
-  ('$R2', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Dos', 'R2'),
-  ('$R3', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Tres', 'R3');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('$R1', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Uno'),
+  ('$R2', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Dos'),
+  ('$R3', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Tres');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('$R1', '$UNIDAD', '$SERVICIO', null, 'R1');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('$R2', '$UNIDAD', '$SERVICIO', null, 'R2');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('$R3', '$UNIDAD', '$SERVICIO', null, 'R3');
+commit;
 SQL
 
 # Barrera: una conexión toma un candado exclusivo; las demás esperan el compartido y arrancan juntas.

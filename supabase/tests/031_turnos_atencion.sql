@@ -3,6 +3,8 @@
 -- La concurrencia (50 tomas simultáneas) está en concurrencia_turnos.sh.
 begin;
 set constraints all immediate;
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$

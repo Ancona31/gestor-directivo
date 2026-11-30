@@ -19,7 +19,8 @@
 -- en días pasados) se escribe directo, también auditado.
 --
 -- Escenario (docs/especificacion/censo.md §2, §4, §9, §11, §12): un servicio de ortopedia con 24
--- camas censables; jefe, 6 médicos de base en el rol (uno de vacaciones) y 8 residentes; 24
+-- camas censables; jefe, 6 médicos de base en el rol (uno de vacaciones), 8 residentes R1–R4 y
+-- un rotante en cuatro guardias A–D (una residente de vacaciones); 24
 -- pacientes internados en todos los estados del censo, con graves, en cama de otro servicio, en
 -- espera de cama, prealta, alta demorada, envío a tercer nivel, consulta externa, reingreso,
 -- operados de ayer con cirugía cerrada, programados, en cola y una suspendida, alergias,
@@ -72,36 +73,103 @@ insert into auth.users (id, email, is_anonymous) values
   ('5e3d0000-0000-4000-8000-00000000a001', 'jefe.prueba@ejemplo.invalid', false)
 on conflict (id) do nothing;
 
-insert into public.personal
-  (id, unidad_id, servicio_id, tipo, nombre_completo, matricula, grado, turno, orden_rol, auth_user_id)
+-- Identidad común en personal; lo propio de cada tipo en medicos_base y residentes (0171). El
+-- disparador diferido exige las dos filas al confirmar (la semilla corre en una transacción).
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
 select v.id::uuid, '5e3d0000-0000-4000-8000-000000000001', '5e3d0000-0000-4000-8000-000000000101',
-       v.tipo::public.tipo_personal, v.nombre, v.matricula, v.grado, v.turno::public.turno_laboral,
-       v.orden, v.usuario::uuid
+       v.tipo::public.tipo_personal, v.nombre, v.usuario::uuid
   from (values
-    ('5e3d0000-0000-4000-8000-000000000201', 'jefe', 'Dr. Prueba Jefe', '99000001', null, 'matutino', null::smallint,
-     '5e3d0000-0000-4000-8000-00000000a001'),
-    ('5e3d0000-0000-4000-8000-000000000211', 'medico_base', 'Dr. Prueba Uno', '99000011', null, 'matutino', 1, null),
-    ('5e3d0000-0000-4000-8000-000000000212', 'medico_base', 'Dra. Prueba Dos', '99000012', null, 'matutino', 2, null),
-    ('5e3d0000-0000-4000-8000-000000000213', 'medico_base', 'Dr. Prueba Tres', '99000013', null, 'matutino', 3, null),
-    ('5e3d0000-0000-4000-8000-000000000214', 'medico_base', 'Dra. Prueba Cuatro', '99000014', null, 'vespertino', 4, null),
-    ('5e3d0000-0000-4000-8000-000000000215', 'medico_base', 'Dr. Prueba Cinco', '99000015', null, 'vespertino', 5, null),
-    ('5e3d0000-0000-4000-8000-000000000216', 'medico_base', 'Dra. Prueba Seis', '99000016', null, 'jornada_acumulada', 6, null),
-    ('5e3d0000-0000-4000-8000-000000000221', 'residente', 'Residente Prueba Uno', null, 'R1', null, null, null),
-    ('5e3d0000-0000-4000-8000-000000000222', 'residente', 'Residente Prueba Dos', null, 'R1', null, null, null),
-    ('5e3d0000-0000-4000-8000-000000000223', 'residente', 'Residente Prueba Tres', null, 'R2', null, null, null),
-    ('5e3d0000-0000-4000-8000-000000000224', 'residente', 'Residente Prueba Cuatro', null, 'R2', null, null, null),
-    ('5e3d0000-0000-4000-8000-000000000225', 'residente', 'Residente Prueba Cinco', null, 'R3', null, null, null),
-    ('5e3d0000-0000-4000-8000-000000000226', 'residente', 'Residente Prueba Seis', null, 'R3', null, null, null),
-    ('5e3d0000-0000-4000-8000-000000000227', 'residente', 'Residente Prueba Siete', null, 'R4', null, null, null),
-    ('5e3d0000-0000-4000-8000-000000000228', 'residente', 'Residente Prueba Ocho', null, 'R4', null, null, null)
-  ) as v (id, tipo, nombre, matricula, grado, turno, orden, usuario)
+    ('5e3d0000-0000-4000-8000-000000000201', 'jefe', 'Dr. Prueba Jefe', '5e3d0000-0000-4000-8000-00000000a001'),
+    ('5e3d0000-0000-4000-8000-000000000211', 'medico_base', 'Dr. Prueba Uno', null),
+    ('5e3d0000-0000-4000-8000-000000000212', 'medico_base', 'Dra. Prueba Dos', null),
+    ('5e3d0000-0000-4000-8000-000000000213', 'medico_base', 'Dr. Prueba Tres', null),
+    ('5e3d0000-0000-4000-8000-000000000214', 'medico_base', 'Dra. Prueba Cuatro', null),
+    ('5e3d0000-0000-4000-8000-000000000215', 'medico_base', 'Dr. Prueba Cinco', null),
+    ('5e3d0000-0000-4000-8000-000000000216', 'medico_base', 'Dra. Prueba Seis', null),
+    ('5e3d0000-0000-4000-8000-000000000221', 'residente', 'Residente Prueba Uno', null),
+    ('5e3d0000-0000-4000-8000-000000000222', 'residente', 'Residente Prueba Dos', null),
+    ('5e3d0000-0000-4000-8000-000000000223', 'residente', 'Residente Prueba Tres', null),
+    ('5e3d0000-0000-4000-8000-000000000224', 'residente', 'Residente Prueba Cuatro', null),
+    ('5e3d0000-0000-4000-8000-000000000225', 'residente', 'Residente Prueba Cinco', null),
+    ('5e3d0000-0000-4000-8000-000000000226', 'residente', 'Residente Prueba Seis', null),
+    ('5e3d0000-0000-4000-8000-000000000227', 'residente', 'Residente Prueba Siete', null),
+    ('5e3d0000-0000-4000-8000-000000000228', 'residente', 'Residente Prueba Ocho', null),
+    ('5e3d0000-0000-4000-8000-000000000229', 'residente', 'Residente Rotante Prueba', null)
+  ) as v (id, tipo, nombre, usuario)
 on conflict (id) do nothing;
+
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
+select v.id::uuid, '5e3d0000-0000-4000-8000-000000000001', '5e3d0000-0000-4000-8000-000000000101',
+       v.matricula, v.turno::public.turno_laboral, v.orden::smallint
+  from (values
+    ('5e3d0000-0000-4000-8000-000000000211', '99000011', 'matutino', 1),
+    ('5e3d0000-0000-4000-8000-000000000212', '99000012', 'matutino', 2),
+    ('5e3d0000-0000-4000-8000-000000000213', '99000013', 'matutino', 3),
+    ('5e3d0000-0000-4000-8000-000000000214', '99000014', 'vespertino', 4),
+    ('5e3d0000-0000-4000-8000-000000000215', '99000015', 'vespertino', 5),
+    ('5e3d0000-0000-4000-8000-000000000216', '99000016', 'nocturno', 6)
+  ) as v (id, matricula, turno, orden)
+on conflict (personal_id) do nothing;
+
+-- Residentes R1–R4 y un rotante (de otro hospital, con fecha de fin).
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado, rotante, fin_rotacion)
+select v.id::uuid, '5e3d0000-0000-4000-8000-000000000001', '5e3d0000-0000-4000-8000-000000000101',
+       v.matricula, v.grado, v.fin is not null, app.fecha_merida(now()) + v.fin
+  from (values
+    ('5e3d0000-0000-4000-8000-000000000221', '99100021', 'R1', null::integer),
+    ('5e3d0000-0000-4000-8000-000000000222', '99100022', 'R1', null),
+    ('5e3d0000-0000-4000-8000-000000000223', '99100023', 'R2', null),
+    ('5e3d0000-0000-4000-8000-000000000224', '99100024', 'R2', null),
+    ('5e3d0000-0000-4000-8000-000000000225', '99100025', 'R3', null),
+    ('5e3d0000-0000-4000-8000-000000000226', '99100026', 'R3', null),
+    ('5e3d0000-0000-4000-8000-000000000227', '99100027', 'R4', null),
+    ('5e3d0000-0000-4000-8000-000000000228', '99100028', 'R4', null),
+    ('5e3d0000-0000-4000-8000-000000000229', null, 'R2', 40)
+  ) as v (id, matricula, grado, fin)
+on conflict (personal_id) do nothing;
+
+-- ── Guardias (0172) ─────────────────────────────────────────────────────────────
+-- Cuatro guardias A–D en rotación desde hace 8 días de guardia: hoy cubre A (8 mod 4 = 0),
+-- mañana B. Todo residente tiene guardia; el rotante está en B.
+insert into public.guardias (id, unidad_id, servicio_id, nombre)
+select v.id::uuid, '5e3d0000-0000-4000-8000-000000000001', '5e3d0000-0000-4000-8000-000000000101', v.nombre
+  from (values ('5e3d0000-0000-4000-8000-000000000501', 'A'), ('5e3d0000-0000-4000-8000-000000000502', 'B'),
+               ('5e3d0000-0000-4000-8000-000000000503', 'C'), ('5e3d0000-0000-4000-8000-000000000504', 'D')) v (id, nombre)
+on conflict (id) do nothing;
+
+insert into public.guardia_rotaciones (id, unidad_id, servicio_id, desde, orden) values
+  ('5e3d0000-0000-4000-8000-000000000511', '5e3d0000-0000-4000-8000-000000000001',
+   '5e3d0000-0000-4000-8000-000000000101', app.dia_de_guardia(now()) - 8,
+   array['5e3d0000-0000-4000-8000-000000000501', '5e3d0000-0000-4000-8000-000000000502',
+         '5e3d0000-0000-4000-8000-000000000503', '5e3d0000-0000-4000-8000-000000000504']::uuid[])
+on conflict (id) do nothing;
+
+insert into public.guardia_asignaciones (id, unidad_id, servicio_id, residente_id, guardia_id, desde)
+select ('5e3d0000-0000-4000-8000-0000000005' || v.n)::uuid, '5e3d0000-0000-4000-8000-000000000001',
+       '5e3d0000-0000-4000-8000-000000000101', v.residente::uuid, v.guardia::uuid, app.dia_de_guardia(now()) - 60
+  from (values
+    ('21', '5e3d0000-0000-4000-8000-000000000227', '5e3d0000-0000-4000-8000-000000000501'),
+    ('22', '5e3d0000-0000-4000-8000-000000000223', '5e3d0000-0000-4000-8000-000000000501'),
+    ('23', '5e3d0000-0000-4000-8000-000000000221', '5e3d0000-0000-4000-8000-000000000501'),
+    ('24', '5e3d0000-0000-4000-8000-000000000228', '5e3d0000-0000-4000-8000-000000000502'),
+    ('25', '5e3d0000-0000-4000-8000-000000000224', '5e3d0000-0000-4000-8000-000000000502'),
+    ('26', '5e3d0000-0000-4000-8000-000000000229', '5e3d0000-0000-4000-8000-000000000502'),
+    ('27', '5e3d0000-0000-4000-8000-000000000225', '5e3d0000-0000-4000-8000-000000000503'),
+    ('28', '5e3d0000-0000-4000-8000-000000000222', '5e3d0000-0000-4000-8000-000000000503'),
+    ('29', '5e3d0000-0000-4000-8000-000000000226', '5e3d0000-0000-4000-8000-000000000504')
+  ) as v (n, residente, guardia)
+on conflict (id) do nothing;
+
 
 -- Dra. Prueba Seis de vacaciones: el rol la salta.
 insert into public.ausentismos (id, unidad_id, servicio_id, personal_id, tipo, desde, hasta, nota) values
   ('5e3d0000-0000-4000-8000-000000000301', '5e3d0000-0000-4000-8000-000000000001',
    '5e3d0000-0000-4000-8000-000000000101', '5e3d0000-0000-4000-8000-000000000216', 'vacaciones',
-   app.fecha_merida(now()) - 30, app.fecha_merida(now()) + 10, 'Primer periodo vacacional (prueba)')
+   app.fecha_merida(now()) - 30, app.fecha_merida(now()) + 10, 'Primer periodo vacacional (prueba)'),
+  -- Residente Prueba Tres (guardia A) de vacaciones: hoy falta en su guardia.
+  ('5e3d0000-0000-4000-8000-000000000302', '5e3d0000-0000-4000-8000-000000000001',
+   '5e3d0000-0000-4000-8000-000000000101', '5e3d0000-0000-4000-8000-000000000223', 'vacaciones',
+   app.fecha_merida(now()) - 2, app.fecha_merida(now()) + 5, 'Vacaciones de residente (prueba)')
 on conflict (id) do nothing;
 
 -- De aquí en adelante actúa el jefe de prueba.

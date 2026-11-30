@@ -7,6 +7,8 @@
 -- concurrencia_acceso.sh (j–k).
 begin;
 set constraints all immediate;
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
@@ -58,15 +60,17 @@ insert into auth.users (id, is_anonymous) values
   ('00000000-0000-0000-0000-0000000080f1', false), ('00000000-0000-0000-0000-0000000080f2', false);
 insert into auth.users (id, is_anonymous)
   select ('00000000-0000-0000-0000-00000000800' || n)::uuid, true from generate_series(1, 9) n;
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id, grado, matricula) values
-  ('00000000-0000-0000-0000-0000000080c1', '00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1',
-   'jefe', 'Jefe Acceso', '00000000-0000-0000-0000-0000000080f1', null, null),
-  ('00000000-0000-0000-0000-0000000080e1', '00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1',
-   'residente', 'Residente Uno', null, 'R1', null),
-  ('00000000-0000-0000-0000-0000000080e2', '00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1',
-   'medico_base', 'Médico Dos', null, null, '77080002'),
-  ('00000000-0000-0000-0000-0000000080e3', '00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1',
-   'residente', 'Residente Rotante', null, 'R2', null);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
+  ('00000000-0000-0000-0000-0000000080c1', '00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1', 'jefe', 'Jefe Acceso', '00000000-0000-0000-0000-0000000080f1'),
+  ('00000000-0000-0000-0000-0000000080e1', '00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1', 'residente', 'Residente Uno', null),
+  ('00000000-0000-0000-0000-0000000080e2', '00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1', 'medico_base', 'Médico Dos', null),
+  ('00000000-0000-0000-0000-0000000080e3', '00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1', 'residente', 'Residente Rotante', null);
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000080e1', '00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1', null, 'R1');
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
+  ('00000000-0000-0000-0000-0000000080e2', '00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1', '77080002', null, null);
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000080e3', '00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1', null, 'R2');
 
 -- Lo que Storage guarda al subir (sustituto en Postgres simple, como en 077).
 create or replace function pg_temp.subir(archivo uuid) returns void
@@ -288,7 +292,7 @@ end $$;
 -- ── 5. Rotantes y 30 días sin entrar ───────────────────────────────────────────
 insert into t values ('rotante', app.crear_enlace_persona('00000000-0000-0000-0000-0000000080e3'));
 select (app.canjear_enlace((select valor from t where nombre = 'rotante'), '00000000-0000-0000-0000-000000008007', null, null)).id;
-update public.personal set acceso_hasta = app.fecha_merida(now()) + 5 where id = '00000000-0000-0000-0000-0000000080e3';
+update public.residentes set rotante = true, fin_rotacion = app.fecha_merida(now()) + 5 where personal_id = '00000000-0000-0000-0000-0000000080e3';
 select app.mantener_accesos();
 do $$
 begin
@@ -299,7 +303,7 @@ do $$
 begin
   assert pg_temp.avisos('rotante_por_vencer') = 1, 'sin duplicar';
 end $$;
-update public.personal set acceso_hasta = app.fecha_merida(now()) - 1 where id = '00000000-0000-0000-0000-0000000080e3';
+update public.residentes set fin_rotacion = app.fecha_merida(now()) - 1 where personal_id = '00000000-0000-0000-0000-0000000080e3';
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-000000008007');
 do $$

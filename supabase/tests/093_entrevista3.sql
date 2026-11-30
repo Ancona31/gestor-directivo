@@ -8,6 +8,8 @@
 --  · el censo no muestra incapacidades.
 begin;
 set constraints all immediate;
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
@@ -51,20 +53,26 @@ insert into auth.users (id, is_anonymous)
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
   ('00000000-0000-0000-0000-0000000093c1', '00000000-0000-0000-0000-0000000093a1',
    '00000000-0000-0000-0000-0000000093b1', 'jefe', 'Jefe Prueba 93', '00000000-0000-0000-0000-0000000093f1');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('00000000-0000-0000-0000-0000000093c2', '00000000-0000-0000-0000-0000000093a1',
-   '00000000-0000-0000-0000-0000000093b1', 'residente', 'Residente Prueba 93 Uno', 'R2'),
-  ('00000000-0000-0000-0000-0000000093c3', '00000000-0000-0000-0000-0000000093a1',
-   '00000000-0000-0000-0000-0000000093b1', 'residente', 'Residente Prueba 93 Dos', 'R3'),
-  ('00000000-0000-0000-0000-0000000093c4', '00000000-0000-0000-0000-0000000093a2',
-   '00000000-0000-0000-0000-0000000093b2', 'residente', 'Residente Prueba 93 Otro', 'R1'),
-  ('00000000-0000-0000-0000-0000000093c5', '00000000-0000-0000-0000-0000000093a1',
-   '00000000-0000-0000-0000-0000000093b1', 'residente', 'Residente Prueba 93 Cinco', 'R2'),
-  ('00000000-0000-0000-0000-0000000093c6', '00000000-0000-0000-0000-0000000093a1',
-   '00000000-0000-0000-0000-0000000093b1', 'residente', 'Residente Prueba 93 Seis', 'R1');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, matricula, orden_rol) values
-  ('00000000-0000-0000-0000-0000000093e1', '00000000-0000-0000-0000-0000000093a1',
-   '00000000-0000-0000-0000-0000000093b1', 'medico_base', 'Dr. Prueba 93', '99009301', 1);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000093c2', '00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1', 'residente', 'Residente Prueba 93 Uno'),
+  ('00000000-0000-0000-0000-0000000093c3', '00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1', 'residente', 'Residente Prueba 93 Dos'),
+  ('00000000-0000-0000-0000-0000000093c4', '00000000-0000-0000-0000-0000000093a2', '00000000-0000-0000-0000-0000000093b2', 'residente', 'Residente Prueba 93 Otro'),
+  ('00000000-0000-0000-0000-0000000093c5', '00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1', 'residente', 'Residente Prueba 93 Cinco'),
+  ('00000000-0000-0000-0000-0000000093c6', '00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1', 'residente', 'Residente Prueba 93 Seis');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000093c2', '00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1', null, 'R2');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000093c3', '00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1', null, 'R3');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000093c4', '00000000-0000-0000-0000-0000000093a2', '00000000-0000-0000-0000-0000000093b2', null, 'R1');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000093c5', '00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1', null, 'R2');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000093c6', '00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1', null, 'R1');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000093e1', '00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1', 'medico_base', 'Dr. Prueba 93');
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
+  ('00000000-0000-0000-0000-0000000093e1', '00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1', '99009301', null, 1);
 insert into privado.pines (personal_id, hash, actualizado_en) values
   ('00000000-0000-0000-0000-0000000093c5', crypt('1234', gen_salt('bf', 4)), now()),
   ('00000000-0000-0000-0000-0000000093c6', crypt('5678', gen_salt('bf', 4)), now());

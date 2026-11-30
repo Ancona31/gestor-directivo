@@ -29,9 +29,10 @@ UNIDAD="$(uuid)"; SERVICIO="$(uuid)"; SERVICIO2="$(uuid)"; P1="$(uuid)"; P2="$(u
 REPETICIONES="${AUDITORIA_REPETICIONES:-150}"  # transacciones cruzadas por conexión en d)
 
 limpiar() {
-  q -c "alter table public.personal enable trigger auditar" >/dev/null 2>&1 || true
+  q -c "alter table public.residentes enable trigger auditar" >/dev/null 2>&1 || true
   q <<SQL >/dev/null 2>&1 || true
 set session_replication_role = replica;
+delete from public.residentes where servicio_id in ('$SERVICIO', '$SERVICIO2');
 delete from public.personal where servicio_id in ('$SERVICIO', '$SERVICIO2');
 delete from public.servicios where id in ('$SERVICIO', '$SERVICIO2');
 delete from public.unidades where id = '$UNIDAD';
@@ -44,24 +45,33 @@ SQL
 trap limpiar EXIT
 
 q <<SQL >/dev/null
+begin;  -- persona y datos propios juntos (0171)
 insert into public.unidades (id, nombre) values ('$UNIDAD', 'Hospital auditoría');
 insert into public.servicios (id, unidad_id, nombre, clave) values ('$SERVICIO', '$UNIDAD', 'Servicio auditoría', 'aud-${SERVICIO:0:8}');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('$P1', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Auditoría Uno', 'R1'),
-  ('$P2', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Auditoría Dos', 'R1');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('$P1', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Auditoría Uno'),
+  ('$P2', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Auditoría Dos');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('$P1', '$UNIDAD', '$SERVICIO', null, 'R1');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('$P2', '$UNIDAD', '$SERVICIO', null, 'R1');
 -- Para d): segundo servicio y 10 residentes por conexión en cada servicio (filas distintas,
 -- así la única contención entre las dos conexiones son las cabezas de las cadenas).
 insert into public.servicios (id, unidad_id, nombre, clave) values ('$SERVICIO2', '$UNIDAD', 'Servicio auditoría B', 'audb-${SERVICIO:0:8}');
-insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo, grado)
-  select '$UNIDAD', s, 'residente', format('Cruce %s %s', c, n), 'R1'
+insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo)
+  select '$UNIDAD', s, 'residente', format('Cruce %s %s', c, n)
     from unnest(array['$SERVICIO', '$SERVICIO2']::uuid[]) s, unnest(array['uno', 'dos']) c,
          generate_series(1, 10) n;
+insert into public.residentes (personal_id, unidad_id, servicio_id, grado, matricula)
+  select p.id, p.unidad_id, p.servicio_id, 'R1', null from public.personal p
+   where p.servicio_id in ('$SERVICIO', '$SERVICIO2') and p.nombre_completo like 'Cruce %';
+commit;
 SQL
 
 # Archivo con n updates que siempre cambian algo (alternan el grado), uno por sentencia.
 updates() { # $1 = id, $2 = n
   for _ in $(seq "$2"); do
-    echo "update public.personal set grado = case grado when 'R1' then 'R2' else 'R1' end where id = '$1';"
+    echo "update public.residentes set grado = case grado when 'R1' then 'R2' else 'R1' end where personal_id = '$1';"
   done
 }
 
@@ -72,9 +82,9 @@ filas_cadena() { q -c "select count(*) from auditoria.cambios where cadena_id = 
 
 echo "a) costo por escritura ($N updates, cada uno confirmado)"
 updates "$P1" "$N" > "$TMP/costo.sql"
-q -c "alter table public.personal disable trigger auditar"
+q -c "alter table public.residentes disable trigger auditar"
 t0=$(ms); q -f "$TMP/costo.sql" >/dev/null; t1=$(ms)
-q -c "alter table public.personal enable trigger auditar"
+q -c "alter table public.residentes enable trigger auditar"
 t2=$(ms); q -f "$TMP/costo.sql" >/dev/null; t3=$(ms)
 sin=$((t1 - t0)); con=$((t3 - t2))
 echo "  sin auditoría: ${sin} ms ($(awk "BEGIN{printf \"%.3f\", $sin/$N}") ms/escritura)"
@@ -111,13 +121,13 @@ cabeza=$(q -c "select c.posicion = (select max(posicion) from auditoria.cambios 
 echo "c) una transacción larga no frena a las demás del servicio"
 q > "$TMP/larga.out" 2>&1 <<SQL &
 begin;
-update public.personal set grado = 'R3' where id = '$P1';
+update public.residentes set grado = 'R3' where personal_id = '$P1';
 select pg_sleep(2);
 commit;
 SQL
 sleep 0.4
 t0=$(ms)
-q -c "update public.personal set grado = 'R4' where id = '$P2'" >/dev/null
+q -c "update public.residentes set grado = 'R4' where personal_id = '$P2'" >/dev/null
 t1=$(ms)
 espera_ms=$((t1 - t0))
 wait
@@ -133,8 +143,8 @@ echo "d) transacciones cruzadas A→B y B→A, $REPETICIONES por conexión"
 cruce() { # $1 = nombre de la conexión, $2 = primer servicio, $3 = segundo servicio
   for _ in $(seq "$REPETICIONES"); do
     echo "begin;"
-    echo "update public.personal set grado = case grado when 'R1' then 'R2' else 'R1' end where servicio_id = '$2' and nombre_completo like 'Cruce $1 %';"
-    echo "update public.personal set grado = case grado when 'R1' then 'R2' else 'R1' end where servicio_id = '$3' and nombre_completo like 'Cruce $1 %';"
+    echo "update public.residentes r set grado = case r.grado when 'R1' then 'R2' else 'R1' end from public.personal p where p.id = r.personal_id and r.servicio_id = '$2' and p.nombre_completo like 'Cruce $1 %';"
+    echo "update public.residentes r set grado = case r.grado when 'R1' then 'R2' else 'R1' end from public.personal p where p.id = r.personal_id and r.servicio_id = '$3' and p.nombre_completo like 'Cruce $1 %';"
     echo "commit;"
   done
 }

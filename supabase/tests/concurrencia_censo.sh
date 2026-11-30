@@ -48,6 +48,8 @@ delete from public.estancias where unidad_id = '$UNIDAD';
 delete from public.pacientes where unidad_id = '$UNIDAD';
 delete from public.rol_tratante where unidad_id = '$UNIDAD';
 delete from public.sesiones_dispositivo where unidad_id = '$UNIDAD';
+delete from public.medicos_base where unidad_id = '$UNIDAD';
+delete from public.residentes where unidad_id = '$UNIDAD';
 delete from public.personal where unidad_id = '$UNIDAD';
 delete from public.configuracion_historial where unidad_id = '$UNIDAD';
 delete from public.configuracion_servicio where unidad_id = '$UNIDAD';
@@ -63,14 +65,20 @@ SQL
 trap limpiar EXIT
 
 q <<SQL >/dev/null
+begin;  -- persona y datos propios juntos (0171)
 insert into public.unidades (id, nombre) values ('$UNIDAD', 'Hospital concurrencia censo');
 insert into public.servicios (id, unidad_id, nombre, clave) values ('$SERVICIO', '$UNIDAD', 'Ortopedia censo', 'censo-$CORRIDA');
 insert into public.configuracion_servicio (servicio_id, unidad_id) values ('$SERVICIO', '$UNIDAD');
 insert into auth.users (id, is_anonymous)
   select unnest(array['${D[0]}', '${D[1]}', '${D[2]}', '${D[3]}']::uuid[]), true;
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, matricula, orden_rol) values
-  ('${M[0]}', '$UNIDAD', '$SERVICIO', 'medico_base', 'Médico Censo Uno', '8' || lpad(floor(random() * 1e7)::bigint::text, 7, '0') || '1', 1),
-  ('${M[1]}', '$UNIDAD', '$SERVICIO', 'medico_base', 'Médico Censo Dos', '8' || lpad(floor(random() * 1e7)::bigint::text, 7, '0') || '2', 2);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('${M[0]}', '$UNIDAD', '$SERVICIO', 'medico_base', 'Médico Censo Uno'),
+  ('${M[1]}', '$UNIDAD', '$SERVICIO', 'medico_base', 'Médico Censo Dos');
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
+  ('${M[0]}', '$UNIDAD', '$SERVICIO', '8' || lpad(floor(random() * 1e7)::bigint::text, 7, '0') || '1', null, 1);
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
+  ('${M[1]}', '$UNIDAD', '$SERVICIO', '8' || lpad(floor(random() * 1e7)::bigint::text, 7, '0') || '2', null, 2);
+commit;
 SQL
 TOKEN="$(q -c "select app.crear_enlace('$SERVICIO', 'personal')")"
 for i in 0 1 2 3; do
@@ -97,10 +105,11 @@ camas_repetidas() {
 }
 reparto() { # $1 patrón de nombre
   q -c "select string_agg(n::text, ',' order by orden) from (
-    select p.orden_rol as orden, count(e.id) as n from public.personal p
+    select m.orden_rol as orden, count(e.id) as n from public.personal p
+      left join public.medicos_base m on m.personal_id = p.id
       left join public.estancias e on e.medico_tratante_id = p.id
        and exists (select from public.pacientes x where x.id = e.paciente_id and x.nombre_completo like '$1')
-     where p.servicio_id = '$SERVICIO' group by p.orden_rol) t"
+     where p.servicio_id = '$SERVICIO' group by m.orden_rol) t"
 }
 
 echo "a) dos ingresos simultáneos a la misma cama"
