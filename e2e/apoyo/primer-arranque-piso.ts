@@ -96,6 +96,9 @@ async function telefono(
   await embudo(page).getByLabel("Agregado").fill("1M1980OR");
   await opcion(page, "Continuar").click();
   await opcion(page, /Fractura de la epífisis inferior del radio/).click();
+  // Complemento diagnóstico (obligatorio desde f1-complemento-dx); sin lado escrito, se pregunta.
+  await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
+  await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   await embudo(page)

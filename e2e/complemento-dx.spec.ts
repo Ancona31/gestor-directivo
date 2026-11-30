@@ -3,7 +3,13 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { crearEnlacePersona, haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
-import { entrarComoResidente, estanciaDe, pendientesDe, sembrarCensoIngreso } from "./apoyo/censo";
+import {
+  entrarComoResidente,
+  estanciaDe,
+  irAlCensoTrasIngresar,
+  pendientesDe,
+  sembrarCensoIngreso,
+} from "./apoyo/censo";
 
 /**
  * Diagnóstico en dos partes (decisión del 30-nov): código CIE-10 más complemento diagnóstico.
@@ -74,7 +80,13 @@ test("código para después: con el complemento ingresa, queda el pendiente y se
   await expect(embudo(page).getByText("Anotar código CIE-10")).toBeVisible();
   await captura(page, "390-ingreso-resumen");
   await toca(opcion(page, "Ingresar al censo"));
-  await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
+  // La pantalla final (título y su resumen) espera el toque y muestra el diagnóstico: sin
+  // código, solo el complemento. "Ir al censo" no cuenta como toque, igual que en ingreso.spec.
+  await expect(
+    page.locator("[data-prueba=resultado-ingreso]").locator("xpath=../.."),
+  ).toContainText("Fractura de olécranon derecho", { timeout: 15_000 });
+  await captura(page, "390-ingreso-hecho");
+  await irAlCensoTrasIngresar(page);
   // Igual que urgencias con código (8): el "Después" ocupa el toque del código.
   expect(toques, "toques").toBeLessThanOrEqual(8);
 
