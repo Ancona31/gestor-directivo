@@ -32,8 +32,9 @@ interface Props {
 
 /**
  * Tablero del servicio: inicio del jefe (maqueta navegacion-bloques.html, escena 1). Protagonista,
- * ocupación y graves; luego pendientes del piso con la programación debajo (listos para programar y
- * programación condicionada, 0156), última entrega de guardia, pendientes más antiguos
+ * ocupación y graves; luego pendientes del piso, la programación (listos para programar y
+ * programación condicionada, 0156, arriba de la columna central: el lugar de "Cirugías de hoy"),
+ * última entrega de guardia, pendientes más antiguos
  * (en el lugar de "Cirugías de hoy", oculta), carga por tratante y avisos de acceso. Cada tarjeta lleva a su destino. "Cirugías de hoy" se oculta hasta que exista
  * el bloque de Quirófano. En el teléfono, la versión compacta de la maqueta.
  */
@@ -262,10 +263,11 @@ function Escritorio({ servicio, generadoEn, tablero: t, accesos, antiguos, progr
               })}
             </ul>
           </TarjetaTablero>
-          {programacion ? <TarjetaProgramacion programacion={programacion} /> : null}
         </div>
 
         <div className="flex min-w-0 flex-col gap-3.5">
+          {/* En el lugar de "Cirugías de hoy" de la maqueta (oculta hasta que exista Quirófano). */}
+          {programacion ? <TarjetaProgramacion programacion={programacion} /> : null}
           <TarjetaTablero
             titulo="Entrega de guardia"
             relleno={false}

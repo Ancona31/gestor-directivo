@@ -55,9 +55,10 @@ $$;
 
 create or replace function app.vigencia_labs(e public.estancias) returns jsonb
 language sql stable set search_path = pg_catalog, public, pg_temp as $$
-  with cfg as (
+  -- materialized: cada lectura una sola vez (si no, se repite en cada uso de la columna).
+  with cfg as materialized (
     select greatest(coalesce((app.config_censo(e.servicio_id) ->> 'vigencia_labs_dias')::integer, 30), 1) as dias
-  ), v as (select app.censo_labs_vigentes(e.id) as labs),
+  ), v as materialized (select app.censo_labs_vigentes(e.id) as labs),
   req as (
     select k, o from unnest(array['hb', 'tp', 'plaquetas']
                 || case when 'diabetes' = any (e.comorbilidades) then array['glucosa'] else '{}'::text[] end
@@ -67,7 +68,7 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
     select req.k, req.o, (v.labs -> req.k ->> 'tomado_en')::timestamptz as tomado_en,
            v.labs -> req.k ->> 'laboratorio_id' as laboratorio_id
       from req, v where jsonb_typeof(v.labs -> req.k) = 'object'
-  ), y as (
+  ), y as materialized (
     select x.*, app.fecha_merida(x.tomado_en) + cfg.dias as vence_el,
            app.lab_dias_restantes(x.tomado_en, cfg.dias, now()) as restantes
       from x, cfg

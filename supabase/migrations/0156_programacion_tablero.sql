@@ -18,7 +18,7 @@
 
 create or replace function app.programar_condicion_viva(p public.pendientes, e public.estancias) returns jsonb
 language sql stable set search_path = pg_catalog, public, pg_temp as $$
-  with r as (select app.protocolo_para_programar(e) as r),
+  with r as materialized (select app.protocolo_para_programar(e) as r),
   f as (select exists (select from public.pendientes x
                         where x.estancia_id = e.id and x.estado = 'abierto'
                           and x.datos ->> 'programar_id' = coalesce(p.nacio_de, p.id)::text) as faltan)
@@ -79,7 +79,10 @@ begin
             from public.pendientes p
             join public.estancias e on e.id = p.estancia_id
             join public.pacientes pa on pa.id = e.paciente_id
-            cross join lateral (select app.programar_condicion_viva(p, e) as viva, app.vigencia_labs(e) as vig) c
+            -- offset 0: cada cálculo una sola vez por renglón (sin él, el planificador sustituye
+            -- la expresión en cada uso y la repite).
+            cross join lateral (select app.programar_condicion_viva(p, e) as viva, app.vigencia_labs(e) as vig
+                                offset 0) c
             cross join lateral (
               with linaje as (
                 select v.* from public.programar_eventos v

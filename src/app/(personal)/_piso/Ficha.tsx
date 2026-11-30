@@ -218,7 +218,10 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     const t = window.setInterval(() => {
       // El visible: la ficha puede estar montada dos veces (inspector y hoja del teléfono).
       const boton = [
-        ...document.querySelectorAll<HTMLElement>(`[id="pendiente-${id}"] > button`),
+        // Botón, o enlace si el pendiente se resuelve en su embudo ("Programar cirugía").
+        ...document.querySelectorAll<HTMLElement>(
+          `[id="pendiente-${id}"] > button, [id="pendiente-${id}"] > a`,
+        ),
       ].find((x) => x.getClientRects().length > 0);
       if (boton && document.activeElement === boton) estable++;
       else if (boton) {

@@ -45,7 +45,7 @@ function Cama({ r }: { r: RenglonProgramacion }) {
 const CLASE_RENGLON =
   "flex min-h-11 w-full items-start gap-2.5 px-3.5 py-[6px] text-[0.875rem] text-texto active:bg-relleno [@media(hover:hover)]:hover:bg-relleno-suave";
 
-/** Renglón listo: cama, paciente, diagnóstico; a la derecha desde cuándo está listo. */
+/** Renglón listo: cama, paciente, diagnóstico y desde cuándo está listo. */
 export function RenglonListo({ r, ahora }: { r: RenglonProgramacion; ahora: string }) {
   return (
     <li className="renglon-tablero relative [--sangria:14px]" data-listo-programar={r.pendienteId}>
@@ -61,9 +61,10 @@ export function RenglonListo({ r, ahora }: { r: RenglonProgramacion; ahora: stri
           <small className="block truncate text-[0.75rem] text-texto-secundario">
             {r.diagnostico}
           </small>
-        </span>
-        <span className="shrink-0 pt-px text-right text-[0.8125rem] whitespace-nowrap text-texto-secundario tabular-nums">
-          {haceCuanto(r.desde, ahora).replace(/^hace /, "desde hace ")}
+          <small className="block truncate text-[0.75rem] text-texto-secundario tabular-nums">
+            Listo {haceCuanto(r.desde, ahora)}
+            {r.confirmado ? " · completo y apto" : ""}
+          </small>
         </span>
       </EnlaceTransicion>
     </li>
@@ -71,8 +72,9 @@ export function RenglonListo({ r, ahora }: { r: RenglonProgramacion; ahora: stri
 }
 
 /**
- * Renglón condicionado: cama, paciente, diagnóstico; abajo qué le falta y quién lo pidió; a la
- * derecha desde cuándo está condicionado y, debajo, desde cuándo nació el "Programar".
+ * Renglón condicionado: cama, paciente, diagnóstico; qué le falta y quién lo pidió; desde cuándo
+ * está condicionado (en el tono de atención si un faltante pasa del umbral) y desde cuándo está
+ * por programar (el nacimiento original del pendiente).
  */
 export function RenglonCondicionado({ r, ahora }: { r: RenglonProgramacion; ahora: string }) {
   const alerta = r.faltanteEnAlerta;
@@ -97,19 +99,14 @@ export function RenglonCondicionado({ r, ahora }: { r: RenglonProgramacion; ahor
             Falta: {r.falta}
             {r.pidio ? <span className="text-texto-secundario"> · pidió {r.pidio}</span> : null}
           </small>
-        </span>
-        <span className="flex shrink-0 flex-col items-end pt-px text-right tabular-nums">
-          <span
-            data-alerta={alerta ? "" : undefined}
-            className={clases(
-              "text-[0.8125rem] whitespace-nowrap",
-              alerta ? "font-bold text-naranja-texto" : "text-texto-secundario",
-            )}
-          >
-            {haceCuanto(r.desde, ahora)}
-          </span>
-          <small className="text-[0.71875rem] whitespace-nowrap text-texto-secundario">
-            nació {haceCuanto(r.nacioEn, ahora)}
+          <small className="block truncate text-[0.75rem] text-texto-secundario tabular-nums">
+            <span
+              data-alerta={alerta ? "" : undefined}
+              className={alerta ? "font-bold text-naranja-texto" : undefined}
+            >
+              Condicionado {haceCuanto(r.desde, ahora)}
+            </span>
+            {` · por programar desde ${haceCuanto(r.nacioEn, ahora)}`}
           </small>
         </span>
       </EnlaceTransicion>
