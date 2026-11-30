@@ -683,6 +683,7 @@ function Contenido({
   return (
     <>
       <div
+        data-reserva-inspector={elegido ? "si" : "no"}
         style={{ paddingRight: elegido ? ANCHO_INSPECTOR + 8 : undefined }}
         className="flex flex-1 flex-col max-lg:pr-0!"
       >
