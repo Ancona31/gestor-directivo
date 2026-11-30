@@ -28,3 +28,10 @@ En el embudo de ingreso por manejo conjunto se pregunta "¿Va a requerir cirugí
 - **Pasa a otro servicio / manejo conjunto** (acción nueva desde la ficha de un paciente de ortopedia): servicio (medicina interna, cardiología, otro), motivo y cama ("conserva la suya" o escribir la nueva). **Si se va a una cama del otro servicio, su cama de ortopedia se libera de inmediato** y cambia la ocupación. Se activa la actualización diaria, donde el residente anota qué pasa cada día y qué ha dicho el otro servicio, hasta que regrese.
 
 Criterio del orquestador para la programación condicionada, por confirmar con Ángel al verlo: lo que hizo falta se elige en multiselección (más laboratorios, valoración por otro servicio, control metabólico o de presión, suspender anticoagulante, material no disponible, sin tiempo quirúrgico, condición de piel o infección, otro) con "quién lo pidió" opcional; cada faltante nace como pendiente propio con su antigüedad; al resolverse todos, "Programar" vuelve solo a listo; queda el historial de cuántas veces y por qué se condicionó.
+
+## Respuestas de Ángel tras verlo construido (30 nov)
+
+- **Vigencia de los laboratorios prequirúrgicos: 30 días** desde la fecha de toma.
+- **"Listos para programar" va en el tablero del jefe**, para saber a quién ya se puede programar. Más adelante, al tocar "Programar" ahí se abrirá el módulo de Quirófano (solicitud de quirófano, material); eso se construye con ese bloque.
+- **"Hoy" sin hora** guarda la hora en que se capturó (queda como está).
+- **Laboratorios viejos con fecha asumida:** no se marcan; son datos de prueba y al salir a producción la base arranca limpia.
