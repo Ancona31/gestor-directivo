@@ -14,7 +14,13 @@ import {
   type ReactNode,
 } from "react";
 import { Notificacion, type NombreIcono } from "@/componentes/ui";
-import type { TareaPreparacion } from "@/lib/dominio/censo";
+import type { TareaPreparacion, TipoPendiente } from "@/lib/dominio/censo";
+import {
+  FotoDePendiente,
+  PENDIENTES_CON_FOTO,
+  tituloFotoPendiente,
+  type ControlFotoPendiente,
+} from "./FotoDePendiente";
 import {
   deshacerPendienteAccion,
   marcarPreparacionAccion,
@@ -28,12 +34,24 @@ interface AvisoPiso {
   icono: NombreIcono;
   tono: "acento" | "verde" | "naranja" | "rojo";
   accion?: { etiqueta: string; alElegir: () => void };
+  accionIcono?: { etiqueta: string; icono: NombreIcono; texto?: string; alElegir: () => void };
+}
+
+/** Del pendiente que se resuelve, lo necesario para ofrecer su foto (VPO, VPA, ECG). */
+export interface ContextoPendiente {
+  estanciaId: string;
+  tipo: TipoPendiente;
+  paciente?: string;
 }
 
 interface ValorPiso {
   /** Pendientes resueltos con un toque que aún no desaparecen del servidor (optimista). */
   oculto: (pendienteId: string) => boolean;
-  resolver: (pendienteId: string, texto: string) => void;
+  /**
+   * Resolver con un toque. Con `de` (tipo y estancia), si es VPO, VPA o ECG el aviso ofrece
+   * además "Foto" (opcional; no bloquea nada).
+   */
+  resolver: (pendienteId: string, texto: string, de?: ContextoPendiente) => void;
   /** Tareas de "Preparar para mañana" marcadas aquí antes de que el servidor responda. */
   tarea: (cirugiaId: string, tarea: TareaPreparacion, servidor: boolean) => boolean;
   marcarTarea: (cirugiaId: string, tarea: TareaPreparacion, hecho: boolean) => void;
@@ -103,8 +121,13 @@ export function ProveedorPiso({
   // Con una tarjeta modal abierta (lista de Hoy en el piso), el resto de la página queda inerte:
   // el aviso con "Deshacer" se pinta dentro del <dialog> para poder tocarlo.
   const [destino, setDestino] = useState<Element | null>(null);
+  // Dónde vive la entrada de la cámara de "Foto": el diálogo del último aviso. No vuelve a
+  // null al cerrarse el aviso: la cámara ya abierta entrega la foto a esa misma entrada.
+  const [destinoFoto, setDestinoFoto] = useState<Element | null>(null);
+  const foto = useRef<ControlFotoPendiente>(null);
   const mostrar = useCallback((a: AvisoPiso | null) => {
     setDestino(a ? document.querySelector("dialog[open]") : null);
+    if (a) setDestinoFoto(document.querySelector("dialog[open]"));
     setAviso(a);
   }, []);
   const avisar = useCallback((a: AvisoPiso) => mostrar(a), [mostrar]);
@@ -130,7 +153,7 @@ export function ProveedorPiso({
   );
 
   const resolver = useCallback(
-    (pendienteId: string, texto: string) => {
+    (pendienteId: string, texto: string, de?: ContextoPendiente) => {
       setOcultos((s) => new Set(s).add(pendienteId));
       iniciar(async () => {
         const r = await resolverPendienteAccion(pendienteId);
@@ -138,11 +161,20 @@ export function ProveedorPiso({
           quitar(pendienteId);
           return;
         }
+        const conFoto = de && PENDIENTES_CON_FOTO.includes(de.tipo) ? de : null;
         mostrar({
           titulo: "Resuelto",
           mensaje: r.valor.siguiente ? `${texto} · sigue "¿ya se tomaron?"` : texto,
           icono: "cheque",
           tono: "verde",
+          accionIcono: conFoto
+            ? {
+                etiqueta: `Tomar foto: ${tituloFotoPendiente(conFoto.tipo)}`,
+                texto: "Foto",
+                icono: "camara",
+                alElegir: () => foto.current?.tomar({ pendienteId, ...conFoto }),
+              }
+            : undefined,
           accion: {
             etiqueta: "Deshacer",
             alElegir: () =>
@@ -210,11 +242,28 @@ export function ProveedorPiso({
             icono={aviso?.icono}
             tono={aviso?.tono}
             accion={aviso?.accion}
-            duracion={aviso?.accion ? 6000 : 3200}
+            accionIcono={aviso?.accionIcono}
+            duracion={aviso?.accionIcono ? 9000 : aviso?.accion ? 6000 : 3200}
           />
         );
         return destino?.isConnected ? createPortal(n, destino) : n;
       })()}
+      <FotoDePendiente
+        ref={foto}
+        destinoEntrada={destinoFoto}
+        alGuardando={() =>
+          mostrar({ titulo: "Guardando la foto…", icono: "reloj-arena", tono: "acento" })
+        }
+        alGuardar={(o) => {
+          mostrar({
+            titulo: "Foto guardada",
+            mensaje: `${tituloFotoPendiente(o.tipo)}${o.paciente ? ` · ${o.paciente}` : ""} · en Estudios y labs`,
+            icono: "documento",
+            tono: "verde",
+          });
+          iniciar(() => router.refresh());
+        }}
+      />
     </Contexto.Provider>
   );
 }

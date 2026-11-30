@@ -40,13 +40,24 @@ export function trazoCode128(valor: string): { modulos: number; d: string } {
 }
 
 /** Código de barras Code 128 vectorial para documentos PDF. */
-export function CodigoBarras({ valor, alto = 36, modulo = 1, anchoMaximo, mostrarTexto = true }: CodigoBarrasProps) {
+export function CodigoBarras({
+  valor,
+  alto = 36,
+  modulo = 1,
+  anchoMaximo,
+  mostrarTexto = true,
+}: CodigoBarrasProps) {
   const { modulos, d } = trazoCode128(valor);
   const total = modulos + ZONA_SILENCIO * 2;
   const ancho = total * (anchoMaximo ? Math.min(modulo, anchoMaximo / total) : modulo);
   return (
     <View style={{ width: ancho, alignItems: "center", backgroundColor: "#FFFFFF" }}>
-      <Svg width={ancho} height={alto} viewBox={`${-ZONA_SILENCIO} 0 ${total} 1`} preserveAspectRatio="none">
+      <Svg
+        width={ancho}
+        height={alto}
+        viewBox={`${-ZONA_SILENCIO} 0 ${total} 1`}
+        preserveAspectRatio="none"
+      >
         <Path d={d} fill="#000000" />
       </Svg>
       {mostrarTexto ? <Text style={{ fontSize: 8, marginTop: 2 }}>{valor}</Text> : null}

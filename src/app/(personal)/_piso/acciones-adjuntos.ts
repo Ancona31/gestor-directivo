@@ -134,7 +134,15 @@ export type DatosAdjunto =
       modalidad: ModalidadEstudio;
       descripcion?: string;
     }
-  | { tipo: "documento"; mime: "application/pdf"; bytes: number; titulo: string; paginas: number };
+  | {
+      tipo: "documento";
+      mime: "application/pdf";
+      bytes: number;
+      titulo: string;
+      paginas: number;
+      /** Foto de VPO, VPA o ECG: el pendiente al que queda ligada (0120). */
+      pendienteId?: string;
+    };
 
 /** Reserva (cuota y datos) y firma la subida. El navegador sube con PUT a `urlFirmada`. */
 export async function prepararAdjuntoAccion(
@@ -158,6 +166,7 @@ export async function prepararAdjuntoAccion(
               bytes: datos.bytes,
               titulo: datos.titulo.trim(),
               paginas: datos.paginas,
+              pendienteId: datos.pendienteId,
             };
       const p = await prepararSubidaAdjunto(c, estanciaId, entrada);
       return { archivoId: p.archivoId, urlFirmada: p.urlFirmada };

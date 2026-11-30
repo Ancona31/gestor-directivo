@@ -168,7 +168,11 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         setModalDx(true);
         return;
       }
-      piso.resolver(x.id, p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo]);
+      piso.resolver(
+        x.id,
+        p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo],
+        { estanciaId: p.estancia_id, tipo: x.tipo, paciente: p.paciente.nombre },
+      );
       return;
     }
     const lista = document.getElementById(idPendientes);
@@ -367,7 +371,11 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                         onClick={() =>
                           esPendienteDeDiagnostico(x.tipo)
                             ? setModalDx(true)
-                            : piso.resolver(x.id, texto)
+                            : piso.resolver(x.id, texto, {
+                                estanciaId: p.estancia_id,
+                                tipo: x.tipo,
+                                paciente: p.paciente.nombre,
+                              })
                         }
                         inicio={
                           <span className="flex items-center gap-3">

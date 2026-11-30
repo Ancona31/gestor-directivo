@@ -32,7 +32,14 @@ export function Pastilla({ texto, tono, tamano = 6, solida = false, marco }: Pas
         marginRight: 2,
       }}
     >
-      <Text style={{ fontSize: tamano, fontWeight: PESO.semi, color: solida ? "#FFFFFF" : tono.tinta, lineHeight: 1.15 }}>
+      <Text
+        style={{
+          fontSize: tamano,
+          fontWeight: PESO.semi,
+          color: solida ? "#FFFFFF" : tono.tinta,
+          lineHeight: 1.15,
+        }}
+      >
         {texto}
       </Text>
     </View>

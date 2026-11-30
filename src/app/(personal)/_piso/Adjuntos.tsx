@@ -13,7 +13,7 @@ import {
   Modal,
 } from "@/componentes/ui";
 import { comprimirEstudio, comprimirFoto } from "@/lib/archivos/comprimir";
-import { BYTES_MAXIMOS_DOCUMENTO } from "@/lib/archivos/reglas";
+import { BYTES_MAXIMOS_DOCUMENTO, OBJETIVO_ESTUDIO } from "@/lib/archivos/reglas";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   ETIQUETA_MODALIDAD,
@@ -22,6 +22,7 @@ import {
   type ModalidadEstudio,
 } from "@/lib/dominio/censo";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
+import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import {
   confirmarAdjuntoAccion,
   leerAdjuntosAccion,
@@ -394,6 +395,8 @@ function SubirEstudio({
 }) {
   const piso = usePiso();
   const [foto, setFoto] = useState<{ blob: Blob; url: string } | null>(null);
+  // Foto recién tomada, en el paso de recorte (antes de comprimirla).
+  const [recortar, setRecortar] = useState<File | null>(null);
   const [comprimiendo, setComprimiendo] = useState(false);
   const [problema, setProblema] = useState<string | null>(null);
   const [modalidad, setModalidad] = useState<ModalidadEstudio>("rx");
@@ -422,9 +425,15 @@ function SubirEstudio({
       setProblema("El archivo es demasiado grande para ser una foto. Toma la foto de nuevo.");
       return;
     }
+    setRecortar(archivo);
+  }
+
+  /** Tras "Usar así": el recorte enderezado es lo que se comprime y se guarda. */
+  async function comprimir(recortado: Blob) {
+    setRecortar(null);
     setComprimiendo(true);
     try {
-      const blob = await comprimirEstudio(archivo);
+      const blob = await comprimirEstudio(recortado);
       subida.reiniciar();
       setFoto((f) => {
         if (f) URL.revokeObjectURL(f.url);
@@ -464,78 +473,87 @@ function SubirEstudio({
 
   const subiendo = subida.fase === "subiendo";
   return (
-    <Modal
-      abierto={abierto}
-      alCerrar={() => {
-        if (subiendo) return;
-        alCerrar();
-      }}
-      titulo="Agregar estudio"
-      descripcion={`${p.paciente.nombre} · foto de la radiografía, TAC o resonancia`}
-      cerrarConVelo={!foto}
-      acciones={
-        foto ? (
-          <>
-            <Boton onClick={guardar} cargando={ocupado || subiendo} disabled={comprimiendo}>
-              Guardar estudio
-            </Boton>
-            <Boton variante="gris" onClick={limpiar} disabled={subiendo}>
-              Tomar otra
-            </Boton>
-          </>
-        ) : undefined
-      }
-    >
-      <div className="flex flex-col gap-3 pb-1">
-        {problema ? (
-          <Aviso tono="error" anunciar="urgente">
-            {problema}
-          </Aviso>
-        ) : null}
-        {comprimiendo ? (
-          <Esqueleto forma="bloque" className="h-48 w-full" etiqueta="Preparando la foto" />
-        ) : foto ? (
-          <>
-            <figure className="flex flex-col gap-1.5">
-              {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:) */}
-              <img
-                src={foto.url}
-                alt="Vista previa del estudio"
-                className="max-h-[45dvh] w-full rounded-[0.875rem] bg-black object-contain"
+    <>
+      <Modal
+        abierto={abierto}
+        alCerrar={() => {
+          if (subiendo) return;
+          alCerrar();
+        }}
+        titulo="Agregar estudio"
+        descripcion={`${p.paciente.nombre} · foto de la radiografía, TAC o resonancia`}
+        cerrarConVelo={!foto}
+        acciones={
+          foto ? (
+            <>
+              <Boton onClick={guardar} cargando={ocupado || subiendo} disabled={comprimiendo}>
+                Guardar estudio
+              </Boton>
+              <Boton variante="gris" onClick={limpiar} disabled={subiendo}>
+                Tomar otra
+              </Boton>
+            </>
+          ) : undefined
+        }
+      >
+        <div className="flex flex-col gap-3 pb-1">
+          {problema ? (
+            <Aviso tono="error" anunciar="urgente">
+              {problema}
+            </Aviso>
+          ) : null}
+          {comprimiendo ? (
+            <Esqueleto forma="bloque" className="h-48 w-full" etiqueta="Preparando la foto" />
+          ) : foto ? (
+            <>
+              <figure className="flex flex-col gap-1.5">
+                {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:) */}
+                <img
+                  src={foto.url}
+                  alt="Vista previa del estudio"
+                  className="max-h-[45dvh] w-full rounded-[0.875rem] bg-black object-contain"
+                />
+                <figcaption className="px-1 text-pie text-texto-secundario">
+                  ¿Se lee bien? Si no, toma otra. {Math.round(foto.blob.size / 1024)} KB
+                </figcaption>
+              </figure>
+              <ControlSegmentado
+                etiqueta="Tipo de estudio"
+                valor={modalidad}
+                alCambiar={(v) => setModalidad(v as ModalidadEstudio)}
+                anchoCompleto
+                opciones={[
+                  { valor: "rx", etiqueta: "Rx", etiquetaAccesible: "Radiografía" },
+                  { valor: "tac", etiqueta: "TAC" },
+                  { valor: "rm", etiqueta: "RM", etiquetaAccesible: "Resonancia" },
+                  { valor: "otro", etiqueta: "Otro" },
+                ]}
               />
-              <figcaption className="px-1 text-pie text-texto-secundario">
-                ¿Se lee bien? Si no, toma otra. {Math.round(foto.blob.size / 1024)} KB
-              </figcaption>
-            </figure>
-            <ControlSegmentado
-              etiqueta="Tipo de estudio"
-              valor={modalidad}
-              alCambiar={(v) => setModalidad(v as ModalidadEstudio)}
-              anchoCompleto
-              opciones={[
-                { valor: "rx", etiqueta: "Rx", etiquetaAccesible: "Radiografía" },
-                { valor: "tac", etiqueta: "TAC" },
-                { valor: "rm", etiqueta: "RM", etiquetaAccesible: "Resonancia" },
-                { valor: "otro", etiqueta: "Otro" },
-              ]}
-            />
-            <Campo
-              etiqueta="Descripción (opcional)"
-              placeholder="Ej. Cadera derecha AP"
-              value={descripcion}
-              onChange={(e) => setDescripcion(e.target.value)}
-              maxLength={80}
-            />
-            {subiendo ? <Progreso fraccion={subida.progreso} /> : null}
-            {subida.error ? (
-              <ErrorSubida error={subida.error} alReintentar={guardar} ocupado={ocupado} />
-            ) : null}
-          </>
-        ) : (
-          <ElegirFoto alElegir={(a) => void elegir(a)} />
-        )}
-      </div>
-    </Modal>
+              <Campo
+                etiqueta="Descripción (opcional)"
+                placeholder="Ej. Cadera derecha AP"
+                value={descripcion}
+                onChange={(e) => setDescripcion(e.target.value)}
+                maxLength={80}
+              />
+              {subiendo ? <Progreso fraccion={subida.progreso} /> : null}
+              {subida.error ? (
+                <ErrorSubida error={subida.error} alReintentar={guardar} ocupado={ocupado} />
+              ) : null}
+            </>
+          ) : (
+            <ElegirFoto alElegir={(a) => void elegir(a)} />
+          )}
+        </div>
+      </Modal>
+      <RecorteDocumento
+        foto={recortar}
+        titulo="Recortar el estudio"
+        ladoSalida={OBJETIVO_ESTUDIO.ladoMaximo}
+        alUsar={(b) => void comprimir(b)}
+        alCancelar={() => setRecortar(null)}
+      />
+    </>
   );
 }
 
@@ -563,6 +581,8 @@ function SubirDocumento({
   const [titulo, setTitulo] = useState("");
   const [preparando, setPreparando] = useState(false);
   const [problema, setProblema] = useState<string | null>(null);
+  // Fotos por recortar: cada página pasa por el recorte al tomarla (en orden).
+  const [cola, setCola] = useState<File[]>([]);
   const subida = useSubida(p.estancia_id);
   const armado = useRef<{ blob: Blob; paginas: number; clave: string } | null>(null);
   const [ocupado, iniciar] = useTransition();
@@ -576,29 +596,36 @@ function SubirDocumento({
     setPdf(null);
     setTitulo("");
     setProblema(null);
+    setCola([]);
     armado.current = null;
     subida.reiniciar();
   }, [subida]);
 
-  async function agregarFotos(archivos: File[]) {
+  function agregarFotos(archivos: File[]) {
     setProblema(null);
     setPdf(null);
     const fotos = archivos.filter((a) => a.type.startsWith("image/"));
     if (fotos.length < archivos.length)
       setProblema("Solo se agregan fotos; usa “Elegir PDF” para un PDF.");
+    const caben = fotos.filter((f) => f.size <= BYTES_MAXIMOS_ORIGINAL);
+    if (caben.length < fotos.length)
+      setProblema("Una de las fotos es demasiado grande para ser una foto. Tómala de nuevo.");
+    setCola((c) => [...c, ...caben]);
+  }
+
+  /** "Usar así" en el recorte de la página: se comprime y se agrega; sigue la siguiente foto. */
+  async function agregarPagina(recortada: Blob) {
+    setCola((c) => c.slice(1));
     setPreparando(true);
     try {
-      const nuevas: Pagina[] = [];
-      for (const f of fotos) {
-        if (f.size > BYTES_MAXIMOS_ORIGINAL) continue;
-        const blob = await comprimirFoto(f, { ladoMaximo: 1600, calidad: 0.72 });
-        nuevas.push({ id: crypto.randomUUID(), blob, url: URL.createObjectURL(blob) });
-      }
+      const blob = await comprimirFoto(recortada, { ladoMaximo: 1600, calidad: 0.72 });
       armado.current = null;
       subida.reiniciar();
-      setPaginas((ps) => [...ps, ...nuevas].slice(0, 50));
+      setPaginas((ps) =>
+        [...ps, { id: crypto.randomUUID(), blob, url: URL.createObjectURL(blob) }].slice(0, 50),
+      );
     } catch {
-      setProblema("No se pudo leer una de las fotos. Vuelve a tomarla.");
+      setProblema("No se pudo preparar la página. Vuelve a tomarla.");
     } finally {
       setPreparando(false);
     }
@@ -691,145 +718,154 @@ function SubirDocumento({
   const subiendo = subida.fase === "subiendo";
   const hay = paginas.length > 0 || pdf !== null;
   return (
-    <Modal
-      abierto={abierto}
-      alCerrar={() => {
-        if (subiendo) return;
-        alCerrar();
-      }}
-      titulo="Agregar documento"
-      descripcion={`${p.paciente.nombre} · una o varias fotos se guardan como un PDF`}
-      cerrarConVelo={!hay}
-      acciones={
-        hay ? (
-          <>
-            <Boton onClick={guardar} cargando={ocupado || subiendo} disabled={preparando}>
-              Guardar documento
-            </Boton>
-            <Boton variante="gris" onClick={limpiar} disabled={subiendo}>
-              Empezar de nuevo
-            </Boton>
-          </>
-        ) : undefined
-      }
-    >
-      <div className="flex flex-col gap-3 pb-1">
-        {problema ? (
-          <Aviso tono="error" anunciar="urgente">
-            {problema}
-          </Aviso>
-        ) : null}
-        {hay ? (
-          <Campo
-            etiqueta="Título"
-            placeholder="Ej. Valoración de Medicina Interna"
-            value={titulo}
-            onChange={(e) => setTitulo(e.target.value)}
-            maxLength={80}
-          />
-        ) : null}
-        {pdf ? (
-          <Lista aria-label="PDF elegido">
-            <FilaLista
-              icono="documento"
-              colorIcono="naranja"
-              titulo="PDF elegido"
-              detalle={`${mb(pdf.size)} MB`}
-              accesorio={
-                <button
-                  type="button"
-                  aria-label="Quitar el PDF"
-                  onClick={() => {
-                    setPdf(null);
-                    armado.current = null;
-                  }}
-                  className="boton-resorte inline-flex size-8 items-center justify-center rounded-full text-texto-secundario hover:bg-relleno"
+    <>
+      <Modal
+        abierto={abierto}
+        alCerrar={() => {
+          if (subiendo) return;
+          alCerrar();
+        }}
+        titulo="Agregar documento"
+        descripcion={`${p.paciente.nombre} · una o varias fotos se guardan como un PDF`}
+        cerrarConVelo={!hay}
+        acciones={
+          hay ? (
+            <>
+              <Boton onClick={guardar} cargando={ocupado || subiendo} disabled={preparando}>
+                Guardar documento
+              </Boton>
+              <Boton variante="gris" onClick={limpiar} disabled={subiendo}>
+                Empezar de nuevo
+              </Boton>
+            </>
+          ) : undefined
+        }
+      >
+        <div className="flex flex-col gap-3 pb-1">
+          {problema ? (
+            <Aviso tono="error" anunciar="urgente">
+              {problema}
+            </Aviso>
+          ) : null}
+          {hay ? (
+            <Campo
+              etiqueta="Título"
+              placeholder="Ej. Valoración de Medicina Interna"
+              value={titulo}
+              onChange={(e) => setTitulo(e.target.value)}
+              maxLength={80}
+            />
+          ) : null}
+          {pdf ? (
+            <Lista aria-label="PDF elegido">
+              <FilaLista
+                icono="documento"
+                colorIcono="naranja"
+                titulo="PDF elegido"
+                detalle={`${mb(pdf.size)} MB`}
+                accesorio={
+                  <button
+                    type="button"
+                    aria-label="Quitar el PDF"
+                    onClick={() => {
+                      setPdf(null);
+                      armado.current = null;
+                    }}
+                    className="boton-resorte inline-flex size-8 items-center justify-center rounded-full text-texto-secundario hover:bg-relleno"
+                  >
+                    <Icono nombre="cruz" tamano={15} grosor={2.4} />
+                  </button>
+                }
+              />
+            </Lista>
+          ) : null}
+          {paginas.length > 0 ? (
+            <ol className="flex list-none flex-col gap-2 pl-0" aria-label="Páginas">
+              {paginas.map((x, i) => (
+                <li
+                  key={x.id}
+                  className="esquina-continua flex items-center gap-3 rounded-[0.875rem] bg-superficie p-2"
                 >
-                  <Icono nombre="cruz" tamano={15} grosor={2.4} />
-                </button>
-              }
+                  {/* eslint-disable-next-line @next/next/no-img-element -- miniatura local (blob:) */}
+                  <img
+                    src={x.url}
+                    alt=""
+                    className="h-16 w-12 rounded-[6px] bg-relleno object-cover"
+                  />
+                  <span className="flex-1 text-subencabezado text-texto">Página {i + 1}</span>
+                  <BotonPequeno
+                    etiqueta={`Subir la página ${i + 1}`}
+                    icono="chevron-arriba"
+                    disabled={i === 0}
+                    onClick={() => mover(i, -1)}
+                  />
+                  <BotonPequeno
+                    etiqueta={`Bajar la página ${i + 1}`}
+                    icono="chevron-abajo"
+                    disabled={i === paginas.length - 1}
+                    onClick={() => mover(i, 1)}
+                  />
+                  <BotonPequeno
+                    etiqueta={`Quitar la página ${i + 1}`}
+                    icono="cruz"
+                    onClick={() => quitar(x.id)}
+                  />
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          {preparando ? (
+            <Esqueleto forma="bloque" className="h-16 w-full" etiqueta="Preparando la foto" />
+          ) : null}
+          {!pdf ? (
+            <ElegirFoto
+              multiple
+              secundario={paginas.length > 0}
+              alElegir={agregarFotos}
+              etiquetaCamara={paginas.length ? "Agregar página" : "Tomar foto de la página"}
             />
-          </Lista>
-        ) : null}
-        {paginas.length > 0 ? (
-          <ol className="flex list-none flex-col gap-2 pl-0" aria-label="Páginas">
-            {paginas.map((x, i) => (
-              <li
-                key={x.id}
-                className="esquina-continua flex items-center gap-3 rounded-[0.875rem] bg-superficie p-2"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- miniatura local (blob:) */}
-                <img
-                  src={x.url}
-                  alt=""
-                  className="h-16 w-12 rounded-[6px] bg-relleno object-cover"
-                />
-                <span className="flex-1 text-subencabezado text-texto">Página {i + 1}</span>
-                <BotonPequeno
-                  etiqueta={`Subir la página ${i + 1}`}
-                  icono="chevron-arriba"
-                  disabled={i === 0}
-                  onClick={() => mover(i, -1)}
-                />
-                <BotonPequeno
-                  etiqueta={`Bajar la página ${i + 1}`}
-                  icono="chevron-abajo"
-                  disabled={i === paginas.length - 1}
-                  onClick={() => mover(i, 1)}
-                />
-                <BotonPequeno
-                  etiqueta={`Quitar la página ${i + 1}`}
-                  icono="cruz"
-                  onClick={() => quitar(x.id)}
-                />
-              </li>
-            ))}
-          </ol>
-        ) : null}
-        {preparando ? (
-          <Esqueleto forma="bloque" className="h-16 w-full" etiqueta="Preparando la foto" />
-        ) : null}
-        {!pdf ? (
-          <ElegirFoto
-            multiple
-            secundario={paginas.length > 0}
-            alElegir={(a) => void agregarFotos(a)}
-            etiquetaCamara={paginas.length ? "Agregar página" : "Tomar foto de la página"}
-          />
-        ) : null}
-        {paginas.length === 0 && !pdf ? (
-          <>
-            <input
-              ref={entradaPdf}
-              type="file"
-              accept="application/pdf"
-              className="sr-only"
-              tabIndex={-1}
-              aria-hidden="true"
-              data-entrada="pdf"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                e.target.value = "";
-                if (!f) return;
-                if (f.type !== "application/pdf") return setProblema("Elige un archivo PDF.");
-                if (f.size > BYTES_MAXIMOS_DOCUMENTO)
-                  return setProblema(`El PDF pesa ${mb(f.size)} MB y el máximo es 10 MB.`);
-                armado.current = null;
-                setPdf(f);
-                setProblema(null);
-              }}
-            />
-            <Boton variante="plano" ancho="completo" onClick={() => entradaPdf.current?.click()}>
-              Elegir un PDF que ya tengo
-            </Boton>
-          </>
-        ) : null}
-        {subiendo ? <Progreso fraccion={subida.progreso} /> : null}
-        {subida.error ? (
-          <ErrorSubida error={subida.error} alReintentar={guardar} ocupado={ocupado} />
-        ) : null}
-      </div>
-    </Modal>
+          ) : null}
+          {paginas.length === 0 && !pdf ? (
+            <>
+              <input
+                ref={entradaPdf}
+                type="file"
+                accept="application/pdf"
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+                data-entrada="pdf"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!f) return;
+                  if (f.type !== "application/pdf") return setProblema("Elige un archivo PDF.");
+                  if (f.size > BYTES_MAXIMOS_DOCUMENTO)
+                    return setProblema(`El PDF pesa ${mb(f.size)} MB y el máximo es 10 MB.`);
+                  armado.current = null;
+                  setPdf(f);
+                  setProblema(null);
+                }}
+              />
+              <Boton variante="plano" ancho="completo" onClick={() => entradaPdf.current?.click()}>
+                Elegir un PDF que ya tengo
+              </Boton>
+            </>
+          ) : null}
+          {subiendo ? <Progreso fraccion={subida.progreso} /> : null}
+          {subida.error ? (
+            <ErrorSubida error={subida.error} alReintentar={guardar} ocupado={ocupado} />
+          ) : null}
+        </div>
+      </Modal>
+      <RecorteDocumento
+        foto={cola[0] ?? null}
+        titulo={`Recortar la página ${paginas.length + 1}`}
+        ladoSalida={1600}
+        alUsar={(b) => void agregarPagina(b)}
+        alCancelar={() => setCola([])}
+      />
+    </>
   );
 }
 
