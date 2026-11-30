@@ -2,11 +2,14 @@
 
 import { useEffect } from "react";
 import { Boton, EstadoVacio } from "@/componentes/ui";
+import { avisarVersionNueva, esClienteDesactualizado } from "@/lib/navegacion/version-nueva";
 
 /** Falla inesperada de una pantalla del piso: mensaje sobrio y reintento del segmento. */
 export function ErrorRuta({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error(error);
+    // Cliente de un despliegue anterior: reintentar no lo arregla; se avisa y se recarga.
+    if (esClienteDesactualizado(error)) avisarVersionNueva();
   }, [error]);
   return (
     <main

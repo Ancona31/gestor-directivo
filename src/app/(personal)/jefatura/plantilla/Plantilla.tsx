@@ -844,6 +844,7 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
 
         <div
           className="flex min-w-0 flex-col gap-2"
+          data-reserva-inspector={elegida ? "si" : "no"}
           style={{ paddingRight: elegida ? ANCHO_INSPECTOR + 8 : undefined }}
         >
           {elegida ? null : avisos}

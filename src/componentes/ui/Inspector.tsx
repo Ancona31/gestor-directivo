@@ -44,15 +44,20 @@ export function Inspector({
   if (abierto && !montado) setMontado(true);
 
   useLayoutEffect(() => {
-    const el = panel.current;
-    if (!el) return;
+    if (!panel.current) return;
+    // El resorte vive lo que vive el componente, pero el <aside> se desmonta al terminar de
+    // salir y al volver a abrir es OTRO elemento: cada cuadro pinta el panel montado AHORA.
+    // (Antes se guardaba el primero: desde la segunda apertura se animaba un nodo ya
+    // desconectado y el nuevo se quedaba invisible, con la tabla angosta reservándole sitio.)
     resorte.current ??= new Resorte(0, RESORTES.empuje, (p, r) => {
+      const el = panel.current;
+      if (!el) return;
       const pc = Math.min(1, Math.max(0, p));
       el.style.visibility = p < 0.002 && r.destino === 0 ? "hidden" : "visible";
       el.style.opacity = String(Math.min(1, pc * 1.4));
       el.style.transform = prefiereMenosMovimiento()
         ? ""
-        : `translate3d(${((1 - p) * (ancho * 0.6)).toFixed(2)}px, 0, 0)`;
+        : `translate3d(${((1 - p) * ((parseFloat(el.style.width) || ancho) * 0.6)).toFixed(2)}px, 0, 0)`;
     });
     const r = resorte.current;
     if (abierto) r.ir(1, RESORTES.empuje);
@@ -66,6 +71,7 @@ export function Inspector({
     <aside
       ref={panel}
       aria-labelledby={idTitulo}
+      data-inspector={abierto ? "abierto" : "cerrando"}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();

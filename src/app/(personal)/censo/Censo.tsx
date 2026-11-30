@@ -764,6 +764,7 @@ function Contenido({
 
         <div
           className="flex min-w-0 flex-col gap-2"
+          data-reserva-inspector={elegido ? "si" : "no"}
           style={{ paddingRight: elegido ? ANCHO_INSPECTOR + 8 : undefined }}
         >
           <AvisoSesionVencida esJefe={esJefe} />
