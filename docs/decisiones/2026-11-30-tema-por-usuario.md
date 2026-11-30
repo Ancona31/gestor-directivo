@@ -15,3 +15,12 @@ Criterio del orquestador, por confirmar con Ángel al verlo:
 - La computadora compartida del piso usa el tema de fábrica del servicio, no el de quien desbloquea.
 
 Ángel pidió además ver opciones de color para el modo oscuro en maqueta (`docs/maquetas/modo-oscuro-color.html`), para decidir si entran en la siguiente tanda. Hasta entonces el oscuro no cambia.
+
+## Color en el modo oscuro (respuesta de Ángel, 30 nov)
+
+Maqueta: https://claude.ai/artifact/9XDfBKSJHndrbjMWsNntR9 (`docs/maquetas/modo-oscuro-color.html`).
+
+- **Sí entra color al oscuro:** Verde, Acero y Piedra, además del Actual.
+- **Cada tema trae su pareja clara y oscura:** se elige una sola vez (p. ej. "Verde") y aplica de día y de noche.
+- **Intensidad 100 %** de fábrica; una sola barra para los dos modos.
+- De fábrica sigue el Actual. Se corrigen de paso los tres fallos de contraste AA del oscuro Actual que midió la maqueta (blanco sobre botón azul, pestaña activa, selección de la barra lateral).
