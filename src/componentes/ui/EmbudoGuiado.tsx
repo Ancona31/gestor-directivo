@@ -12,6 +12,9 @@
  *    resorte y una línea de lo ya resuelto (13 px, discreta).
  *  - Cada paso nuevo entra deslizándose y el anterior se corre 30 % y se apaga (1 · 0.38 s).
  *    Con movimiento reducido no se desliza nada.
+ *  - Fluidez (prueba 1 de Ángel): en el teléfono la entrada del panel y el cambio de paso corren
+ *    en el compositor (resorte-compositor.ts, solo transform y opacidad); la pantalla que sale es
+ *    el nodo que React quitó, no una copia hecha en cada render.
  *  - Accesible: <dialog> modal nativo (fondo inerte, foco atrapado), Escape cierra con borrador,
  *    Alt+← es Atrás, el foco va al campo del paso o a la pregunta (que el lector anuncia).
  *
@@ -20,6 +23,7 @@
  */
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -31,6 +35,7 @@ import {
 import { clases } from "./clases";
 import { Icono, type NombreIcono } from "./Icono";
 import { prefiereMenosMovimiento, Resorte, RESORTES } from "./resorte";
+import { ResorteCompositor } from "./resorte-compositor";
 
 const ESCRITORIO = "(min-width: 1024px)";
 const esEscritorio = () =>
@@ -113,10 +118,26 @@ export function EmbudoGuiado({
   const escenario = useRef<HTMLDivElement>(null);
   const pantalla = useRef<HTMLDivElement>(null);
   const barra = useRef<HTMLSpanElement>(null);
-  const copia = useRef<{ paso: string; nodo: HTMLElement } | null>(null);
+  /** La pantalla que React acaba de quitar al cambiar de paso: es la que sale (el nodo real). */
+  const saliente = useRef<{ paso: string; nodo: HTMLDivElement } | null>(null);
   const resorte = useRef<Resorte | null>(null);
+  const resorteTelefono = useRef<ResorteCompositor | null>(null);
   const resorteBarra = useRef<Resorte | null>(null);
-  const resortePaso = useRef<Resorte | null>(null);
+  const resortePaso = useRef<ResorteCompositor | null>(null);
+  const pasoEnMovimiento = useRef<{ nuevo: HTMLElement; dir: number; ancho: number } | null>(null);
+  // La pantalla del paso: al quitarla React (cambio de paso), se guarda para animar su salida.
+  // Antes se clonaba TODA la pantalla después de cada render (cada tecla): trabajo de sobra en
+  // el hilo principal justo cuando hace falta para el movimiento.
+  const refPantalla = useCallback(
+    (n: HTMLDivElement | null) => {
+      pantalla.current = n;
+      if (!n) return;
+      return () => {
+        saliente.current = { paso, nodo: n };
+      };
+    },
+    [paso],
+  );
   const [montado, setMontado] = useState(abierto);
   if (abierto && !montado) setMontado(true);
   const abiertoRef = useRef(abierto);
@@ -167,9 +188,55 @@ export function EmbudoGuiado({
     return resorte.current;
   };
 
+  /**
+   * Teléfono: entra de lado a pantalla completa con un resorte en el COMPOSITOR (solo
+   * transform), así no se entrecorta aunque React esté pintando el primer paso al mismo tiempo.
+   * Mientras se mueve, el panel lleva data-moviendo: sus botones de vidrio dejan el desenfoque
+   * (debajo solo hay el fondo liso del panel, así que no cambia lo que se ve).
+   */
+  const obtenerTelefono = () =>
+    (resorteTelefono.current ??= new ResorteCompositor(
+      0,
+      { amortiguacion: 1, respuesta: 0.4 },
+      () =>
+        panel.current
+          ? [
+              {
+                el: panel.current,
+                estilo: (q) => ({ transform: `translate3d(${((1 - q) * 100).toFixed(3)}%,0,0)` }),
+              },
+            ]
+          : [],
+      (q, moviendo) => {
+        const p = panel.current;
+        if (!p) return;
+        p.style.visibility = q < 0.002 && !abiertoRef.current ? "hidden" : "visible";
+        p.style.opacity = "1";
+        p.style.filter = "";
+        p.toggleAttribute("data-moviendo", moviendo);
+      },
+    ));
+  const enTelefono = () => !esEscritorio() && !prefiereMenosMovimiento();
+
   useLayoutEffect(() => {
     const d = dialogo.current;
     if (!d || !montado) return;
+    const alCerrarse = () => {
+      if (d.open) d.close();
+      setMontado(false);
+      alCerradoRef.current?.();
+    };
+    if (enTelefono()) {
+      const r = obtenerTelefono();
+      if (abierto && !d.open) {
+        d.showModal();
+        r.fijar(0);
+        r.ir(1);
+      } else if (!abierto && d.open) {
+        r.ir(0, { amortiguacion: 1, respuesta: 0.4, alReposo: alCerrarse });
+      }
+      return;
+    }
     const r = obtener();
     if (abierto && !d.open) {
       d.showModal();
@@ -179,11 +246,7 @@ export function EmbudoGuiado({
       r.ir(0, {
         amortiguacion: 1,
         respuesta: esEscritorio() ? 0.3 : 0.4,
-        alReposo: () => {
-          if (d.open) d.close();
-          setMontado(false);
-          alCerradoRef.current?.();
-        },
+        alReposo: alCerrarse,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -206,40 +269,69 @@ export function EmbudoGuiado({
     return () => {
       window.removeEventListener("resize", repintar);
       resorte.current?.detener();
+      resorteTelefono.current?.detener();
       resorteBarra.current?.detener();
       resortePaso.current?.detener();
     };
   }, []);
 
-  // ── Cambio de paso: el nuevo entra de lado y el anterior (copia inerte) se corre y se apaga ──
+  // ── Cambio de paso: el nuevo entra de lado y el anterior (el nodo que React quitó, ya inerte)
+  // se corre y se apaga. Resorte en el compositor (1 · 0.38 s): no espera al hilo principal. Si
+  // llega otro paso a medio camino, el que entraba sale desde donde va (sin salto).
   useLayoutEffect(() => {
-    const anterior = copia.current;
+    const anterior = saliente.current;
+    saliente.current = null;
     const nuevo = pantalla.current;
     const esc = escenario.current;
     if (!nuevo || !esc) return;
+    // Dónde iba la pantalla que estaba entrando (si la interrumpe este paso).
+    const enCurso = pasoEnMovimiento.current;
+    const p0 = resortePaso.current?.moviendo ? resortePaso.current.x : 1;
     resortePaso.current?.detener();
+    pasoEnMovimiento.current = null;
     esc.querySelectorAll("[data-saliente]").forEach((n) => n.remove());
     nuevo.style.transform = "";
     nuevo.scrollTop = 0;
-    if (anterior && anterior.paso !== paso && direccion !== 0 && !prefiereMenosMovimiento()) {
+    if (
+      anterior &&
+      anterior.paso !== paso &&
+      anterior.nodo !== nuevo &&
+      direccion !== 0 &&
+      !prefiereMenosMovimiento()
+    ) {
       const viejo = anterior.nodo;
+      viejo.getAnimations().forEach((a) => a.cancel());
       viejo.setAttribute("data-saliente", "");
       viejo.setAttribute("aria-hidden", "true");
       viejo.inert = true;
       viejo.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
       esc.appendChild(viejo);
       const ancho = esc.clientWidth || 390;
-      const r = new Resorte(0, { amortiguacion: 1, respuesta: 0.38 }, (p) => {
-        nuevo.style.transform = `translate3d(${(direccion * (1 - p) * ancho).toFixed(2)}px,0,0)`;
-        viejo.style.transform = `translate3d(${(-direccion * p * ancho * 0.3).toFixed(2)}px,0,0)`;
-        viejo.style.opacity = String(1 - p * 0.85);
-      });
+      // La que sale arranca donde estaba: en su sitio, o a medio entrar si se interrumpió.
+      const x0 = enCurso && enCurso.nuevo === viejo ? enCurso.dir * (1 - p0) * enCurso.ancho : 0;
+      const r = new ResorteCompositor(0, { amortiguacion: 1, respuesta: 0.38 }, () => [
+        {
+          el: nuevo,
+          estilo: (p) => ({
+            transform: `translate3d(${(direccion * (1 - p) * ancho).toFixed(2)}px,0,0)`,
+          }),
+        },
+        {
+          el: viejo,
+          estilo: (p) => ({
+            transform: `translate3d(${(x0 + (-direccion * ancho * 0.3 - x0) * p).toFixed(2)}px,0,0)`,
+            opacity: String(1 - p * 0.85),
+          }),
+        },
+      ]);
       resortePaso.current = r;
+      pasoEnMovimiento.current = { nuevo, dir: direccion, ancho };
       r.fijar(0);
       r.ir(1, {
         alReposo: () => {
           viejo.remove();
           nuevo.style.transform = "";
+          if (pasoEnMovimiento.current?.nuevo === nuevo) pasoEnMovimiento.current = null;
         },
       });
     }
@@ -257,13 +349,6 @@ export function EmbudoGuiado({
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paso]);
-
-  // Después de cada render se guarda una copia estática de la pantalla: es la que sale.
-  useLayoutEffect(() => {
-    if (pantalla.current) {
-      copia.current = { paso, nodo: pantalla.current.cloneNode(true) as HTMLElement };
-    }
-  });
 
   // ── Barra de progreso con resorte ──
   useLayoutEffect(() => {
@@ -373,7 +458,7 @@ export function EmbudoGuiado({
           {/* Escenario: la pantalla del paso */}
           <div ref={escenario} className="relative min-h-0 flex-1 overflow-hidden">
             <div
-              ref={pantalla}
+              ref={refPantalla}
               key={paso}
               data-paso={paso}
               className="absolute inset-0 flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain will-change-transform"
