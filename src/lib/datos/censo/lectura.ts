@@ -139,7 +139,9 @@ export function armarCenso(c: CensoCrudo, ahora: Date): CensoDelDia {
         f.avisos_programacion ??
         avisosProgramacion(f.labs.hb?.valor ?? null, f.valoraciones, config),
       tratanteTemporal: f.medico_tratante?.temporal ?? false,
-      anulableHasta: f.ingreso?.anulable_hasta ?? null,
+      // Solo quien ingresó y el jefe ven "Anular ingreso" (la base lo exige igual).
+      anulableHasta:
+        f.ingreso && f.ingreso.puede_anular !== false ? f.ingreso.anulable_hasta : null,
       ambulanciaSugerida: f.ambulancia_sugerida ?? ambulanciaSugerida(f.diagnostico.cie10, config),
       suplenciaTexto: textoSuplencia(f.suplencia ?? null),
     };

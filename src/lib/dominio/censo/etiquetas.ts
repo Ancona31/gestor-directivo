@@ -182,7 +182,13 @@ export const ETIQUETA_LADO: Record<LadoDiagnostico, string> = {
   derecho: "Derecho",
   izquierdo: "Izquierdo",
   bilateral: "Bilateral",
+  no_aplica: "No aplica",
 };
+
+/** " derecho" · " izquierdo" · " bilateral" para seguir al diagnóstico; nada sin lado o si no aplica. */
+export function sufijoLado(lado: LadoDiagnostico | null | undefined): string {
+  return lado && lado !== "no_aplica" ? ` ${ETIQUETA_LADO[lado].toLowerCase()}` : "";
+}
 
 export const ETIQUETA_MEDIO_EGRESO: Record<MedioEgreso, string> = {
   propios_medios: "Por sus medios",

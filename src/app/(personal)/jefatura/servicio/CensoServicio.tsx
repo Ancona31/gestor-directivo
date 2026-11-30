@@ -13,6 +13,7 @@ import {
   editarCamaAccion,
   modoTratanteAccion,
   restituirAccion,
+  unidadesDestinoAccion,
 } from "./censo-acciones";
 
 const MODOS: { modo: ModoTratante; explicacion: string }[] = [
@@ -32,22 +33,28 @@ const MODOS: { modo: ModoTratante; explicacion: string }[] = [
 
 /**
  * Lo del censo en Servicio: catálogo de camas del piso, cómo se asigna el médico tratante (con
- * la carga actual de cada médico) e ingresos retirados por error o anulados para restituir.
+ * la carga actual de cada médico), unidades de destino de los traslados e ingresos retirados por
+ * error o anulados para restituir.
  */
 export function CensoServicio({
   camas,
   carga,
   invalidadas,
+  unidades,
 }: {
   camas: Cama[];
   carga: CargaPorMedico | null;
   invalidadas: EstanciaInvalidada[];
+  /** Lista de unidades de destino (envío a tercer nivel y traslado), en su orden. */
+  unidades: string[];
 }) {
   const { guardar, ocupado, avisos } = useCambios();
   const [agregar, setAgregar] = useState(false);
   const [lista, setLista] = useState("");
   const [editando, setEditando] = useState<Cama | null>(null);
   const [nuevoId, setNuevoId] = useState("");
+  const [agregarUnidades, setAgregarUnidades] = useState(false);
+  const [listaUnidades, setListaUnidades] = useState("");
   const activas = camas.filter((c) => c.activa).length;
   const modo = (carga?.modo ?? "quien_ingresa") as ModoTratante;
 
@@ -59,6 +66,33 @@ export function CensoServicio({
         if (ok) {
           setLista("");
           setAgregar(false);
+        }
+      },
+    );
+  }
+
+  function guardarUnidades(nueva: string[], mensaje: string, alTerminar?: (ok: boolean) => void) {
+    const anterior = unidades;
+    guardar(
+      () => unidadesDestinoAccion(nueva),
+      () => ({ mensaje, deshacer: () => unidadesDestinoAccion(anterior) }),
+      alTerminar,
+    );
+  }
+
+  function agregarALista() {
+    const nuevas = listaUnidades
+      .split(/\n+/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+    if (!nuevas.length) return;
+    guardarUnidades(
+      [...unidades, ...nuevas],
+      nuevas.length === 1 ? `Se agregó ${nuevas[0]}.` : `Se agregaron ${nuevas.length} unidades.`,
+      (ok) => {
+        if (ok) {
+          setListaUnidades("");
+          setAgregarUnidades(false);
         }
       },
     );
@@ -199,6 +233,46 @@ export function CensoServicio({
       </Lista>
 
       <Lista
+        titulo={`Unidades de destino · ${unidades.length}`}
+        pie="Se ofrecen al registrar un envío a tercer nivel o un egreso por traslado, siempre con «Otra» para escribirla. Quitar una no cambia los traslados ya registrados."
+      >
+        {unidades.map((u) => (
+          <FilaLista
+            key={u}
+            icono="edificio"
+            colorIcono="azul"
+            titulo={u}
+            accesorio={
+              <Boton
+                variante="gris"
+                tamano="compacto"
+                disabled={ocupado}
+                aria-label={`Quitar ${u}`}
+                onClick={() =>
+                  guardarUnidades(
+                    unidades.filter((x) => x !== u),
+                    `Se quitó ${u}.`,
+                  )
+                }
+              >
+                Quitar
+              </Boton>
+            }
+          />
+        ))}
+        {unidades.length === 0 ? (
+          <FilaLista
+            titulo={
+              <span className="text-texto-secundario">
+                Sin lista: al trasladar se escribe la unidad
+              </span>
+            }
+          />
+        ) : null}
+        <FilaLista accion titulo="Agregar unidades…" onClick={() => setAgregarUnidades(true)} />
+      </Lista>
+
+      <Lista
         titulo="Retirados por error y anulados"
         pie="No cuentan en ninguna estadística. Restituir los devuelve al censo; si su cama ya está ocupada, vuelven en espera de cama."
       >
@@ -263,6 +337,35 @@ export function CensoServicio({
           placeholder={"301-A\n301-B\n302-A"}
           value={lista}
           onChange={(e) => setLista(e.target.value)}
+          autoFocus
+        />
+      </Modal>
+
+      <Modal
+        abierto={agregarUnidades}
+        alCerrar={() => setAgregarUnidades(false)}
+        titulo="Agregar unidades de destino"
+        descripcion="Una o varias: una por renglón. Se agregan al final de la lista."
+        tamano="chico"
+        cerrarConVelo={!listaUnidades}
+        acciones={
+          <>
+            <Boton onClick={agregarALista} cargando={ocupado} disabled={!listaUnidades.trim()}>
+              Agregar
+            </Boton>
+            <Boton variante="gris" onClick={() => setAgregarUnidades(false)}>
+              Cancelar
+            </Boton>
+          </>
+        }
+      >
+        <Campo
+          variante="area"
+          etiqueta="Unidades"
+          rows={5}
+          placeholder={"UMAE de prueba\nHospital General de prueba"}
+          value={listaUnidades}
+          onChange={(e) => setListaUnidades(e.target.value)}
           autoFocus
         />
       </Modal>

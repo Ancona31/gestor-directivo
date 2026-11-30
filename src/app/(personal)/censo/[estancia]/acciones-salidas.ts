@@ -14,6 +14,7 @@ import {
   marcarGrave,
   marcarSalidaOperado,
   registrarActualizacionDiaria,
+  registrarEntregaGuardia,
   registrarEnvioTercerNivel,
   sesionDeCaptura,
 } from "@/lib/datos/censo";
@@ -136,6 +137,7 @@ async function aplicarOperacion(
       return registrarEnvioTercerNivel(c, estanciaId, {
         fecha: f.toISOString(),
         folio: texto(op.folio, 60),
+        destino: texto(op.destino, 120),
       });
     }
   }
@@ -187,6 +189,7 @@ export async function egresarAccion(
       decisiones: plan.decisiones?.filter(
         (d) => UUID.test(d.pendienteId) && DECISIONES.includes(d.decision),
       ),
+      destino: plan.tipo === "traslado" ? texto(plan.destino, 120) : undefined,
     });
     return { egresado: r.egresado, estado: r.estado };
   });
@@ -309,4 +312,33 @@ export async function otroServicioAccion(
     await aplicarOperacion(c, estanciaId, op);
     return undefined;
   });
+}
+
+/**
+ * Cierra la entrega de guardia: quien entrega (la sesión) elige a quien recibe de la lista del
+ * personal; queda registrado con el conteo por sección. Idempotente por clave (doble toque).
+ */
+export async function registrarEntregaAccion(
+  recibeId: string,
+  clave: string,
+  pacientes: number,
+  secciones: Record<string, number>,
+): Promise<RespuestaSalida<{ id: string; entregadaEn: string }>> {
+  if (!UUID.test(recibeId))
+    return { ok: false, codigo: "dato", error: "Elige a quien recibe la guardia." };
+  if (!UUID.test(clave)) return { ok: false, codigo: "dato", error: "Vuelve a intentarlo." };
+  const conteo = Object.fromEntries(
+    Object.entries(secciones)
+      .filter(([k, v]) => /^[a-z_]{1,30}$/.test(k) && Number.isInteger(v) && v >= 0)
+      .slice(0, 12),
+  );
+  // conCaptura valida un UUID cualquiera: aquí, el de quien recibe (ya validado arriba).
+  return conCaptura(recibeId, (c) =>
+    registrarEntregaGuardia(c, {
+      recibeId,
+      clave,
+      pacientes: Math.max(0, Math.trunc(pacientes) || 0),
+      secciones: conteo,
+    }),
+  );
 }

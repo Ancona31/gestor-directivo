@@ -15,7 +15,7 @@ import {
   type PacienteDelCenso,
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
-import { ETIQUETA_LADO } from "@/lib/dominio/censo";
+import { sufijoLado } from "@/lib/dominio/censo";
 import {
   EmbudoActualizar,
   EmbudoAltaDemorada,
@@ -91,7 +91,7 @@ function Vacio({
 
 function diagnostico(f: PacienteDelCenso): string {
   const base = f.diagnostico.descripcion ?? f.diagnostico.texto ?? "Sin diagnóstico";
-  return f.diagnostico.lado ? `${base} ${ETIQUETA_LADO[f.diagnostico.lado].toLowerCase()}` : base;
+  return `${base}${sufijoLado(f.diagnostico.lado)}`;
 }
 
 async function Contenido({
@@ -162,6 +162,7 @@ async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSal
             sangradoMl: c.sangrado_ml,
             cirugiaMayor: !!c.mayor,
             prealtaEstimada: cuando(prealta),
+            unidadesDestino: censo.config.unidades_destino,
           }}
         />
       );
@@ -174,6 +175,7 @@ async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSal
             estado: f.estadoEfectivo,
             ambulanciaSugerida: f.ambulanciaSugerida,
             diagnostico: p.diagnostico,
+            unidadesDestino: censo.config.unidades_destino,
             pendientes: f.pendientes.map((x, i) => ({
               id: x.id,
               texto: f.pendientesTexto[i] ?? x.descripcion ?? x.tipo,
@@ -206,7 +208,7 @@ async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSal
       return <EmbudoCama p={p} libres={libres.filter((c) => c !== f.cama)} />;
     }
     case "tercer-nivel":
-      return <EmbudoTercerNivel p={p} />;
+      return <EmbudoTercerNivel p={p} unidades={censo.config.unidades_destino} />;
     case "otro-servicio":
       return <EmbudoOtroServicio p={p} />;
   }

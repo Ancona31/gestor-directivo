@@ -4,18 +4,23 @@
  * Entrega de guardia (maqueta de salidas v2, decisión del 29-nov): embudo de orden fijo. Cada
  * sección abre con su portada (ícono, "Ingresos de la guardia · 4", para qué sirve y las camas)
  * y luego un paciente por pantalla en una tarjeta que se lee en voz alta. Un solo botón grande,
- * "Siguiente"; "‹" regresa. Al final, el resumen por secciones y "Cerrar entrega".
+ * "Siguiente"; "‹" regresa. Al final, "¿Quién recibe la guardia?": quien entrega toca a quien
+ * recibe en la lista del personal y ese toque cierra la entrega y la deja registrada (entrevista 3),
+ * con el resumen por secciones debajo.
  */
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertaEnLinea,
+  Aviso,
   BotonPie,
   CuadroIcono,
   EmbudoGuiado,
   FilaResumen,
+  GrupoOpcionesEmbudo,
   GrupoResumen,
   ListaPortada,
+  OpcionEmbudo,
   TarjetaLectura,
   avanzarFlujo,
   iniciarFlujo,
@@ -26,11 +31,25 @@ import {
   type EstadoFlujo,
 } from "@/componentes/ui";
 import type { EntregaDeGuardiaCrudo, SeccionEntrega } from "@/lib/dominio/censo";
+import { registrarEntregaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { TiraEstudios } from "./montaje-estudios";
 import { Hecho } from "./Hecho";
 import { PORTADA_ENTREGA, RESUMEN, parrafosEntrega } from "./flujo-salidas";
 
 type Paciente = EntregaDeGuardiaCrudo["secciones"][number]["pacientes"][number];
+
+/** Alguien del personal activo del servicio que puede recibir la guardia. */
+export interface PersonaQueRecibe {
+  id: string;
+  nombre: string;
+  tipo: string | null;
+}
+
+const ETIQUETA_TIPO: Record<string, string> = {
+  residente: "Residente",
+  medico_base: "Médico de base",
+  jefe: "Jefe de servicio",
+};
 
 interface Pantalla {
   id: string;
@@ -81,9 +100,12 @@ const horaAhora = () =>
 export function EntregaGuardia({
   entrega,
   quien,
+  personal,
 }: {
   entrega: EntregaDeGuardiaCrudo;
   quien: string;
+  /** A quién se puede entregar (sin quien entrega). */
+  personal: PersonaQueRecibe[];
 }) {
   const router = useRouter();
   const orden = useMemo(() => ordenEntrega(entrega), [entrega]);
@@ -101,7 +123,11 @@ export function EntregaGuardia({
   const [flujo, setFlujo] = useState<EstadoFlujo>(() => iniciarFlujo(pantallas[0]?.id ?? RESUMEN));
   const [dir, setDir] = useState<1 | -1 | 0>(0);
   const [abierto, setAbierto] = useState(true);
-  const [cerrada, setCerrada] = useState<string | null>(null);
+  const [cerrada, setCerrada] = useState<{ hora: string; recibe: string | null } | null>(null);
+  const [cerrando, setCerrando] = useState<string | null>(null);
+  const [errorCierre, setErrorCierre] = useState<string | null>(null);
+  // Una clave por cierre: el doble toque no duplica; "Volver a la entrega" abre otro cierre.
+  const clave = useRef<string>(crypto.randomUUID());
 
   // Bloqueo por inactividad a media entrega: al desbloquear vuelve al mismo paciente.
   useEffect(() => {
@@ -126,12 +152,19 @@ export function EntregaGuardia({
       <main data-ambiente="clinico" className="lienzo-ambiente flex min-h-dvh flex-col">
         <Hecho
           titulo="Entrega cerrada"
-          detalle={`${total} ${total === 1 ? "paciente" : "pacientes"} · ${cerrada}`}
+          detalle={[
+            `${total} ${total === 1 ? "paciente" : "pacientes"}`,
+            cerrada.recibe ? `la recibe ${cerrada.recibe}` : null,
+            cerrada.hora,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
           icono="cheque"
           color="verde"
           deshacer={{
             etiqueta: "Volver a la entrega",
             hacer: async () => {
+              clave.current = crypto.randomUUID();
               setCerrada(null);
               setAbierto(true);
               return null;
@@ -141,6 +174,21 @@ export function EntregaGuardia({
         />
       </main>
     );
+
+  async function cerrarCon(x: PersonaQueRecibe) {
+    if (cerrando) return;
+    setCerrando(x.id);
+    setErrorCierre(null);
+    const r = await registrarEntregaAccion(
+      x.id,
+      clave.current,
+      total,
+      Object.fromEntries(conteo),
+    ).catch(() => null);
+    setCerrando(null);
+    if (r?.ok) setCerrada({ hora: horaAhora(), recibe: x.nombre });
+    else setErrorCierre(r?.error ?? "No hubo conexión. Toca de nuevo a quien recibe.");
+  }
 
   const indice = pantallas.findIndex((p) => p.id === flujo.actual);
   const actual = indice >= 0 ? pantallas[indice] : null;
@@ -230,10 +278,37 @@ export function EntregaGuardia({
     };
   } else {
     seccion = "Último paso";
-    pregunta = "Entrega completa";
-    ayuda = `Todo el servicio · ${total} ${total === 1 ? "paciente" : "pacientes"}`;
+    pregunta = personal.length ? "¿Quién recibe la guardia?" : "Entrega completa";
+    ayuda = personal.length
+      ? `Toca a quien recibe: con eso se cierra y queda registrado · ${total} ${total === 1 ? "paciente" : "pacientes"}`
+      : `Todo el servicio · ${total} ${total === 1 ? "paciente" : "pacientes"}`;
     contenido = (
       <div className="flex flex-col">
+        {personal.length ? (
+          <GrupoOpcionesEmbudo etiqueta="Quién recibe la guardia">
+            {personal.map((x) => (
+              <OpcionEmbudo
+                key={x.id}
+                id={`o-recibe-${x.id}`}
+                tamano="chica"
+                icono="persona"
+                color="gris"
+                titulo={x.nombre}
+                descripcion={x.tipo ? ETIQUETA_TIPO[x.tipo] : undefined}
+                seleccionada={cerrando === x.id}
+                disabled={cerrando !== null}
+                onClick={() => void cerrarCon(x)}
+              />
+            ))}
+          </GrupoOpcionesEmbudo>
+        ) : null}
+        {errorCierre ? (
+          <div className="mt-3">
+            <Aviso tono="error" titulo="No se cerró" anunciar="urgente">
+              {errorCierre}
+            </Aviso>
+          </div>
+        ) : null}
         <GrupoResumen titulo="Lo que se entregó">
           {orden.map((clave, i) => {
             const c = conteo.get(clave) ?? 0;
@@ -258,9 +333,16 @@ export function EntregaGuardia({
   }
   const pie =
     flujo.actual === RESUMEN ? (
-      <BotonPie id="f-confirm" icono="cheque" onClick={() => setCerrada(horaAhora())}>
-        Cerrar entrega
-      </BotonPie>
+      // Con personal, el toque en quien recibe cierra; sin lista (no debería pasar) se cierra igual.
+      personal.length ? undefined : (
+        <BotonPie
+          id="f-confirm"
+          icono="cheque"
+          onClick={() => setCerrada({ hora: horaAhora(), recibe: null })}
+        >
+          Cerrar entrega
+        </BotonPie>
+      )
     ) : (
       <BotonPie id="f-siguiente" onClick={siguiente}>
         Siguiente

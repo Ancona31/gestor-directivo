@@ -66,6 +66,43 @@ describe("pasos del ingreso", () => {
       pasosIngreso({ ...posqx, cirugiaInfo: { ...posqx.cirugiaInfo!, sangradoMl: 150 } }),
     ).toContain("hbpq");
   });
+  it("cirugía mayor: el médico la marca (Sí/No) y su marca decide la Hb de control", () => {
+    const posqx = base("posquirurgico", {
+      cirugia: "c1",
+      cirugiaInfo: { procedimiento: null, fin: null, sangradoMl: 50, mayor: false },
+      dx: { cie10: "S52.5", texto: "Radio", admiteLado: true, mayor: false },
+    });
+    expect(pasosIngreso(posqx)).toContain("mayor");
+    expect(pasosIngreso(base("urgencias"))).not.toContain("mayor");
+    expect(pasosIngreso(posqx)).not.toContain("hbpq");
+    expect(pasosIngreso({ ...posqx, mayor: "si" })).toContain("hbpq");
+    // Por regla sería mayor (fémur), pero el médico dice que no.
+    const femur = { ...posqx, dx: { ...posqx.dx!, mayor: true } };
+    expect(pasosIngreso(femur)).toContain("hbpq");
+    expect(pasosIngreso({ ...femur, mayor: "no" })).not.toContain("hbpq");
+    // El sangrado > 100 ml sigue sugiriéndola aunque no haya sido mayor.
+    expect(
+      pasosIngreso({
+        ...femur,
+        mayor: "no",
+        cirugiaInfo: { ...posqx.cirugiaInfo!, sangradoMl: 150 },
+      }),
+    ).toContain("hbpq");
+    // Urgencia sin registro: se ofrece salvo que el médico diga que no fue mayor.
+    expect(pasosIngreso(base("posquirurgico", { cirugia: "urgencia" }))).toContain("hbpq");
+    expect(pasosIngreso(base("posquirurgico", { cirugia: "urgencia", mayor: "no" }))).not.toContain(
+      "hbpq",
+    );
+    // La marca se guarda en la cirugía registrada, antes que la salida.
+    const plan = planDeIngreso({ ...posqx, mayor: "si", salida: "alta", labEsp: [] });
+    expect(plan.despues[0]).toEqual({ tipo: "cirugia_mayor", cirugiaId: "c1", mayor: true });
+    expect(
+      planDeIngreso({ ...base("posquirurgico", { cirugia: "urgencia" }), mayor: "si" }).despues,
+    ).not.toContainEqual(expect.objectContaining({ tipo: "cirugia_mayor" }));
+  });
+  it("lateralidad «No aplica» viaja como tal", () => {
+    expect(planDeIngreso(base("urgencias", { lado: "no_aplica" })).ingreso.lado).toBe("no_aplica");
+  });
 });
 
 describe("previsión y plan", () => {

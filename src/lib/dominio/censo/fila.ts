@@ -100,7 +100,12 @@ export interface FilaCenso {
   /** temporal: modo "rol al asignar cama" sin cama todavía (es quien hizo el ingreso). */
   medico_tratante: { id: string; nombre: string | null; temporal?: boolean } | null;
   /** Quién ingresó y hasta cuándo se puede anular el ingreso (ronda 2). */
-  ingreso?: { por: { id: string; nombre: string | null } | null; anulable_hasta: string } | null;
+  ingreso?: {
+    por: { id: string; nombre: string | null } | null;
+    anulable_hasta: string;
+    /** ¿Quien mira puede anular? Quien lo ingresó o el jefe (0095; la base lo exige). */
+    puede_anular?: boolean;
+  } | null;
   /** ¿La cama está en el catálogo de camas censables? null sin catálogo o sin cama. */
   cama_censable?: boolean | null;
   /** Avisos para la programación (app.avisos_programacion): Hb < 10 y comentarios de VPO/VPA. */
@@ -115,7 +120,12 @@ export interface FilaCenso {
   /** Por diagnóstico (lista ambulancia_cie10). */
   ambulancia_sugerida?: boolean;
   reingreso: { de_id: string; dias: number } | null;
-  envio_tercer_nivel: { fecha: string | null; folio: string | null } | null;
+  envio_tercer_nivel: {
+    fecha: string | null;
+    folio: string | null;
+    /** Unidad que lo recibe (0095). */
+    destino?: string | null;
+  } | null;
   horas_alta_demorada: number | null;
   labs: LabsVigentes;
   hb_posquirurgica: { valor: number; tomado_en: string; cirugia_id: string | null } | null;
