@@ -90,6 +90,9 @@ test("salida del operado por alta: 4 toques; luego egresar y Deshacer", async ({
   await page.getByRole("link", { name: "Egresar ahora" }).click();
   await expect(pregunta(page)).toHaveText("¿Cómo se va?");
   await opcion(page, /^Por sus medios/).click();
+  // Operado: su radiografía de control nació sola al registrar la cirugía (0139) y sigue abierta.
+  await expect(pregunta(page)).toHaveText("Tiene 1 pendiente abierto");
+  await opcion(page, /^Ya se resolvieron/).click();
   await opcion(page, "Egresar · Alta").click();
   await expect(resultado(page)).toHaveText("Egresado · Alta");
   let e = await estancia(estanciaId);
