@@ -41,6 +41,8 @@ async function hastaElResumen(page: Page, nss: string) {
   await embudo(page).getByLabel("Agregado").fill("1M1980OR");
   await opcion(page, "Continuar").click();
   await opcion(page, /Fractura de la epífisis inferior del radio/).click();
+  await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
+  await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
 }

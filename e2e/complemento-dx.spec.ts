@@ -1,7 +1,8 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
+import { crearEnlacePersona, haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
 import { entrarComoResidente, estanciaDe, pendientesDe, sembrarCensoIngreso } from "./apoyo/censo";
 
 /**
@@ -17,6 +18,8 @@ test.setTimeout(120_000);
 const FIXTURES = "src/lib/cartilla/__fixtures__";
 const CAPTURAS = !!process.env.CAPTURAS_COMPLEMENTO;
 const DIR = resolve("docs/capturas/f1-complemento-dx");
+/** Servicio de la semilla (supabase/seed/semilla.sql). */
+const SERVICIO_SEMILLA = "5e3d0000-0000-4000-8000-000000000101";
 
 test.beforeEach(async ({ context }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
@@ -114,4 +117,31 @@ test("código para después: con el complemento ingresa, queda el pendiente y se
   const celda = region.locator('td[data-columna="diagnostico"]').first();
   await expect(celda).toHaveText("S52.0 - Fractura de olécranon derecho");
   await captura(page, "1440-censo-tabla");
+});
+
+test("capturas con la semilla: censo y ficha con «CÓDIGO - Complemento»", async ({ page }) => {
+  test.skip(!CAPTURAS, "Solo con CAPTURAS_COMPLEMENTO=1");
+  execFileSync("bash", ["scripts/bd-semilla.sh", "supabase"], {
+    env: { ...process.env, SUPABASE_BD_PUERTO: process.env.SUPABASE_BD_PUERTO ?? "54322" },
+    stdio: "pipe",
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/e/${await crearEnlacePersona(SERVICIO_SEMILLA, "Residente Prueba Uno")}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await page.goto("/censo");
+  const region = page.getByRole("region", { name: "Pacientes del censo (datos de prueba)" });
+  await expect(region.getByText(/S72\.0 - Fractura subcapital de cadera izquierda/)).toBeVisible();
+  // Paciente "de antes" (sin complemento): el código y su descripción como respaldo.
+  await expect(region.getByText(/S82\.6 - Fractura del maléolo externo derecho/)).toBeVisible();
+  // Código para después: solo el complemento.
+  await expect(region.getByText("Osteomielitis aguda de calcáneo izquierdo")).toBeVisible();
+  await captura(page, "1440-censo-tabla-semilla");
+  await region
+    .getByText(/Fractura subcapital de cadera izquierda/)
+    .first()
+    .click();
+  await expect(page.locator("[data-diagnostico]").first()).toHaveText(
+    "S72.0 - Fractura subcapital de cadera izquierda, Garden IV",
+  );
+  await captura(page, "1440-ficha-semilla");
 });

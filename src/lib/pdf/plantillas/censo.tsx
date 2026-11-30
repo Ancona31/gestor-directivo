@@ -578,8 +578,8 @@ function columnasCirugia(k: Kit): ColumnaPDF<CirugiaDiaPrevio>[] {
 
 function ImagenLateral({ imagen }: { imagen: ImagenMembrete | null | undefined }) {
   if (!imagen) return <View style={{ width: 1 }} />;
-  // eslint-disable-next-line jsx-a11y/alt-text -- Image de react-pdf no admite alt
   return (
+    // eslint-disable-next-line jsx-a11y/alt-text -- Image de react-pdf no admite alt
     <Image
       src={imagen.src}
       style={{

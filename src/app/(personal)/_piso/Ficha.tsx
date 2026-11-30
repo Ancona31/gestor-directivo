@@ -402,7 +402,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               type="button"
               aria-label={`Corregir diagnóstico: ${textoDiagnostico(p)}`}
               onClick={() => setModalDx(true)}
-              className="text-left select-text hover:text-texto"
+              className="inline text-left select-text hover:text-texto"
               data-diagnostico=""
             >
               {textoDiagnostico(p)}

@@ -216,7 +216,8 @@ export function CorregirDiagnostico({
           </Lista>
         ) : null}
 
-        {pideLado ? (
+        {/* Si el complemento ya dice el lado, no se pregunta (la vista previa lo muestra). */}
+        {pideLado && !ladoDeTexto(complemento) ? (
           <Lista titulo="Lado">
             {LADOS.map((l) => (
               <FilaLista
