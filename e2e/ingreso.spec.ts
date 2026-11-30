@@ -110,6 +110,10 @@ test("urgencias con foto: 8 toques y 1 escrito (complemento con el lado, Ir al r
     "S72.0 - Fractura subcapital de cadera derecha",
   );
   await m.toca(opcion(page, "Ingresar al censo"));
+  // La pantalla final (título y su resumen) muestra el diagnóstico como "CÓDIGO - Complemento".
+  await expect(
+    page.locator("[data-prueba=resultado-ingreso]").locator("xpath=../.."),
+  ).toContainText("S72.0 - Fractura subcapital de cadera derecha", { timeout: 15_000 });
   await irAlCensoTrasIngresar(page);
 
   expect(m.toques, "toques del camino más corto").toBeLessThanOrEqual(8);
