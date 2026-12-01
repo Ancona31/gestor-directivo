@@ -189,7 +189,20 @@ export function sugerirHbPosquirurgica(
   return finCirugia !== null && ms(hb.tomado_en) < ms(finCirugia);
 }
 
-// ── Reloj de meta (cadera) desde el ingreso a piso (§16) ───────────────────────
+// ── Reloj de meta (cadera) desde la llegada a urgencias (§16; decisión del 1 dic) ──
+/**
+ * Desde cuándo corre el reloj: la llegada a urgencias (la hora capturada para la espera de cama,
+ * 0182–0183) o, si no esperó en urgencias, el ingreso. Único punto de verdad: al subir a piso la
+ * espera se cierra pero la llegada se conserva, así que el reloj no se reinicia.
+ */
+export function inicioRelojMeta(f: {
+  ingreso_en: string;
+  llegada_urgencias?: string | null;
+}): string {
+  const l = f.llegada_urgencias;
+  return l && ms(l) < ms(f.ingreso_en) + 2 * 60_000 ? l : f.ingreso_en;
+}
+
 export interface Meta {
   nombre: string;
   horas_amarillo: number;
@@ -205,8 +218,8 @@ export interface RelojMeta {
 }
 
 /**
- * Horas desde el ingreso a piso hasta la entrada a quirófano (o hasta ahora). Amarillo a las
- * 24 h y rojo a las 48 h de fábrica (las horas vienen de metas_tiempo).
+ * Horas desde `inicio` (ver `inicioRelojMeta`: llegada a urgencias o ingreso) hasta la entrada a
+ * quirófano (o hasta ahora). Amarillo a las 24 h y rojo a las 48 h de fábrica (metas_tiempo).
  */
 export function relojMeta(
   meta: Meta | null,

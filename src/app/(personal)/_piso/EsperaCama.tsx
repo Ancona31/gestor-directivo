@@ -78,10 +78,18 @@ export function TarjetaEspera({
   e,
   estanciaId,
   nombre,
+  reloj = null,
 }: {
   e: EsperaCama;
   estanciaId: string;
   nombre: string;
+  /** Reloj de meta (cadera): corre desde la llegada a urgencias y no se reinicia al subir. */
+  reloj?: {
+    nombre: string;
+    horas: number;
+    meta: number;
+    nivel: "verde" | "amarillo" | "rojo";
+  } | null;
 }) {
   const piso = usePiso();
   const [editando, setEditando] = useState(false);
@@ -129,6 +137,22 @@ export function TarjetaEspera({
             <span data-lugar-espera="">{lugarEspera(e)}</span> · desde {horaCorta(e.desde)} ·{" "}
             <TiempoEspera e={e} umbral={piso.umbralEspera} />
           </p>
+          {reloj ? (
+            <p
+              data-reloj-meta=""
+              className={clases(
+                "text-pie",
+                reloj.nivel === "rojo"
+                  ? "font-bold text-rojo-texto"
+                  : reloj.nivel === "amarillo"
+                    ? "font-semibold text-naranja-texto"
+                    : "text-texto-secundario",
+              )}
+              suppressHydrationWarning
+            >
+              {reloj.nombre}: {Math.round(reloj.horas)} h de {reloj.meta} h desde que llegó
+            </p>
+          ) : null}
           {editando ? null : (
             <button
               type="button"

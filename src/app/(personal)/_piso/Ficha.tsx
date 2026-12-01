@@ -33,6 +33,8 @@ import {
   esDeProtocolo,
   queYDonde,
   textoHistorialSalida,
+  horaCorta,
+  inicioRelojMeta,
   esPendienteDeDiagnostico,
   nacimiento,
   textoVigencia,
@@ -452,12 +454,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     <div className={clases("flex flex-col", enInspector ? "gap-3.5" : "gap-4 pb-4")}>
       {!enInspector ? (
         <div className="flex items-center gap-3 px-1 pt-1">
-          <CajaCama
-            cama={p.cama}
-            ajena={camaAjena(p)}
-            fuera={!!p.fuera}
-            espera={!!p.espera_cama}
-          />
+          <CajaCama cama={p.cama} ajena={camaAjena(p)} fuera={!!p.fuera} espera={!!p.espera_cama} />
           <div className="flex min-w-0 flex-col">
             <h2 className="truncate text-titulo-2 font-bold text-texto select-text">
               {p.paciente.nombre}
@@ -501,7 +498,21 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         />
       ) : null}
       {p.espera_cama ? (
-        <TarjetaEspera e={p.espera_cama} estanciaId={p.estancia_id} nombre={p.paciente.nombre} />
+        <TarjetaEspera
+          e={p.espera_cama}
+          estanciaId={p.estancia_id}
+          nombre={p.paciente.nombre}
+          reloj={
+            p.relojMeta && p.meta_tiempo
+              ? {
+                  nombre: p.relojMeta.nombre,
+                  horas: p.relojMeta.horas,
+                  meta: Number(p.meta_tiempo.horas_rojo),
+                  nivel: p.relojMeta.nivel,
+                }
+              : null
+          }
+        />
       ) : null}
 
       <ControlSegmentado
@@ -854,7 +865,9 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                       <p className="text-pie text-texto-secundario">
                         {p.relojMeta.detenido
                           ? "Hasta la entrada a quirófano"
-                          : "Desde el ingreso a piso"}{" "}
+                          : inicioRelojMeta(p) !== p.ingreso_en
+                            ? `Desde la llegada a urgencias (${horaCorta(inicioRelojMeta(p))})`
+                            : "Desde el ingreso"}{" "}
                         · meta: cirugía antes de {Number(p.meta_tiempo.horas_rojo)} h
                       </p>
                     </div>

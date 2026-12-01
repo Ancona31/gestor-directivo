@@ -512,6 +512,7 @@ begin
     ('app.espera_cama_json(public.esperas_de_cama)', '{authenticated}'),
     ('app.espera_cama_abierta_json(public.estancias)', '{authenticated}'),
     ('app.umbral_espera_cama(uuid)', '{authenticated}'),
+    ('app.llegada_urgencias(public.estancias)', '{authenticated}'),
     ('app.sincronizar_espera_cama(uuid, timestamptz)', '{}'),
     ('app.fn_deshacer_salida_unidad(uuid, text)', '{authenticated}'),
     ('app.fn_configurar_alerta_fuera(integer)', '{authenticated}'),

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
+import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import { entrarComoResidente, estanciaDe, nssFicticio, sembrarCensoIngreso } from "./apoyo/censo";
 import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
 
@@ -209,4 +209,32 @@ test("censo, ficha, Hoy y entrega: se lee dónde espera y cuánto; «Asignar cam
   const horas = (Date.parse(cerrada.hasta!) - Date.parse(cerrada.desde)) / 3_600_000;
   expect(horas).toBeGreaterThan(18.9);
   expect(horas).toBeLessThan(19.5);
+});
+
+test("cadera: el reloj corre desde la llegada a urgencias y no se reinicia al subir a piso", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  const nombre = `Paciente Prueba Cadera ${s.sufijo}`;
+  const { estanciaId } = await pacienteEn(s, { nombre, cie10: "S72.0" });
+  // Llegó a urgencias hace 30 h (la hora que anota quien lo ingresa).
+  esperaDesdeHace(estanciaId, 30);
+  await entrarComoResidente(page, s);
+  await page.goto(`/censo?paciente=${estanciaId}`);
+  await page.waitForLoadState("load");
+  const reloj = ficha(page, nombre).locator("[data-tarjeta-espera] [data-reloj-meta]");
+  await expect(reloj).toHaveText(/30 h de 48 h desde que llegó/, { timeout: 20_000 });
+  // Sube a piso: la espera se cierra y el reloj sigue desde la llegada (no desde la cama).
+  const c = await dispositivoDe(s.servicioId, s.medicos[0].nombre);
+  const { error } = await c.schema("app").rpc("fn_cambiar_cama", {
+    p_estancia: estanciaId,
+    p_cama: "MI-30",
+  } as never);
+  if (error) throw new Error(error.message);
+  await page.reload();
+  await expect(ficha(page, nombre)).toBeVisible({ timeout: 20_000 });
+  await expect(ficha(page, nombre).locator("[data-tarjeta-espera]")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Más/ }).first().click();
+  await expect(page.getByText(/Desde la llegada a urgencias/)).toBeVisible();
+  expect(espera(estanciaId)).toMatchObject({ cierre: "cama", cama: "MI-30" });
 });

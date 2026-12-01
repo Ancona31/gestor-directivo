@@ -49,11 +49,15 @@ async function captura(page: Page, nombre: string) {
   await page.screenshot({ path: `${RAIZ}/${nombre}.png` });
 }
 
-/** 07:00 de Mérida de hace `dias` días, en ISO. */
+/**
+ * 07:00 de Mérida de hace `dias` días, en ISO. Entre las 00:00 y las 07:00 la de "hoy" sería
+ * futura (la base la rechaza): entonces vale un minuto antes de ahora, que sigue siendo de hoy.
+ */
 function diaMerida(dias: number) {
   const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Merida" });
   const [a, m, d] = hoy.split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1, d - dias, 13, 0)).toISOString();
+  const t = Date.UTC(a, m - 1, d - dias, 13, 0);
+  return new Date(Math.min(t, Date.now() - 60_000)).toISOString();
 }
 
 interface Escenario {

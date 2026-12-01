@@ -861,6 +861,9 @@ export type Database = {
 "limite_bytes_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: number
                            },
+"llegada_urgencias":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: string
+                           },
 "mantener_accesos":
 { Args: Record<PropertyKey, never>; Returns: number
                            },

@@ -192,6 +192,28 @@ begin
   assert a.ubicacion = 'URG' and a.desde = now() - interval '5 minutes', a::text;
 end $$;
 
+-- ── 3b. Llegada a urgencias (0183): cadera que espera 30 h y sube a piso conserva su reloj ──
+do $$
+declare llegada timestamptz;
+begin
+  perform pg_temp.guardar('cx', pg_temp.ingresar('Cadera', '1820000006', null, interval '30 hours'));
+  llegada := (pg_temp.e(pg_temp.k('cx'))).ingreso_en;
+  assert (pg_temp.fila(pg_temp.k('cx')) ->> 'llegada_urgencias')::timestamptz = llegada;
+  -- Llegó antes de que lo ingresaran: la hora anotada.
+  perform app.fn_espera_cama(pg_temp.k('cx'), null, now() - interval '31 hours');
+  llegada := now() - interval '31 hours';
+  assert (pg_temp.fila(pg_temp.k('cx')) ->> 'llegada_urgencias')::timestamptz = llegada;
+  -- Sube a piso: la espera se cierra y la llegada se conserva (el reloj no se reinicia).
+  perform app.fn_cambiar_cama(pg_temp.k('cx'), 'MI-30');
+  assert pg_temp.fila(pg_temp.k('cx')) -> 'espera_cama' = 'null'::jsonb;
+  assert (pg_temp.fila(pg_temp.k('cx')) ->> 'llegada_urgencias')::timestamptz = llegada;
+  -- Una espera posterior (cambio a "en espera" más tarde) no es la llegada.
+  perform pg_temp.guardar('p3', pg_temp.ingresar('Con cama', '1820000007', 'MI-31'));
+  assert pg_temp.fila(pg_temp.k('p3')) -> 'llegada_urgencias' = 'null'::jsonb;
+  perform app.fn_cambiar_cama(pg_temp.k('p3'), null);
+  assert pg_temp.fila(pg_temp.k('p3')) -> 'llegada_urgencias' = 'null'::jsonb;
+end $$;
+
 -- ── 4. Egreso y pase a otro servicio la cierran; deshacer el egreso la reabre ──
 do $$
 declare a public.esperas_de_cama;
