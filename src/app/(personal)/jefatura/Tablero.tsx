@@ -309,7 +309,10 @@ function Escritorio({
                   <span className="text-[0.78125rem] font-semibold text-texto-secundario">
                     Última · {cuandoCorto(ultima.en, ahora)}
                   </span>
-                  <p className="mt-0.5 mb-1 flex flex-wrap items-center gap-1.5 text-[0.9375rem] font-semibold text-texto">
+                  <p
+                    data-ultima-entrega=""
+                    className="mt-0.5 mb-1 flex flex-wrap items-center gap-1.5 text-[0.9375rem] font-semibold text-texto"
+                  >
                     {ultima.de}
                     <Icono
                       nombre="chevron-derecha"
@@ -320,7 +323,6 @@ function Escritorio({
                     {ultima.a}
                   </p>
                   <p className="text-[0.8125rem] text-texto-secundario">
-                    {ultima.guardias ? `${ultima.guardias} · ` : null}
                     {plural(ultima.pacientes, "paciente", "pacientes")}
                     {ultima.secciones
                       ? ` en ${plural(ultima.secciones, "sección", "secciones")}`
@@ -329,8 +331,7 @@ function Escritorio({
                   </p>
                   {anterior ? (
                     <p className="mt-1.5 pt-1.5 text-[0.8125rem] text-texto-secundario shadow-[inset_0_0.5px_0_var(--color-separador)]">
-                      Anterior: {cuandoCorto(anterior.en, ahora)} · {anterior.de} entregó a{" "}
-                      {anterior.a}
+                      Anterior: {cuandoCorto(anterior.en, ahora)} · {anterior.de} → {anterior.a}
                     </p>
                   ) : null}
                 </>
@@ -529,7 +530,7 @@ function Telefono({ generadoEn, tablero: t, accesos, antiguos, programacion, gua
               <span className="block">Entrega de guardia</span>
               <small className="block truncate text-[0.75rem] text-texto-secundario">
                 {ultima
-                  ? `${cuandoCorto(ultima.en, ahora)} · ${ultima.de} a ${ultima.a}`
+                  ? `${cuandoCorto(ultima.en, ahora)} · ${ultima.de} → ${ultima.a}`
                   : "Aún sin entregas"}
               </small>
             </span>

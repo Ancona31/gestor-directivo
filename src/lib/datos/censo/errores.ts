@@ -3,7 +3,8 @@
  * de 0042 responden con SQLSTATE y mensaje ya en español:
  *   22023 dato inválido · 42501 sin permiso · P0002 no encontrado · P0001 regla de negocio ·
  *   23505 + hint cama_ocupada · 40001 + hint conflicto_version · 22023 + hint cuota_adjuntos
- *   (ronda 3: el internamiento llegó al límite de adjuntos).
+ *   (ronda 3: el internamiento llegó al límite de adjuntos) · 42501 + hint solo_residentes (0185:
+ *   la entrega la cierran residentes; es regla, la sesión sigue sirviendo).
  */
 export type CodigoErrorCenso =
   | "dato_invalido"
@@ -43,17 +44,21 @@ export function errorCenso(error: ErrorPostgrest): ErrorCenso {
         ? "conflicto_version"
         : error.hint === "cuota_adjuntos"
           ? "cuota_adjuntos"
-          : code === "22023" || code === "23514" || code === "22P02"
-            ? "dato_invalido"
-            : code === "42501"
-              ? "sin_permiso"
-              : code === "P0002"
-                ? "no_encontrado"
-                : code === "P0001"
-                  ? "regla"
-                  : code === "23505"
-                    ? "cama_ocupada"
-                    : "desconocido";
+          : // Permiso del papel, no de la sesión (0185: la entrega la cierran residentes): la
+            // sesión sigue sirviendo, así que no se manda a abrir el enlace de nuevo.
+            error.hint === "solo_residentes"
+            ? "regla"
+            : code === "22023" || code === "23514" || code === "22P02"
+              ? "dato_invalido"
+              : code === "42501"
+                ? "sin_permiso"
+                : code === "P0002"
+                  ? "no_encontrado"
+                  : code === "P0001"
+                    ? "regla"
+                    : code === "23505"
+                      ? "cama_ocupada"
+                      : "desconocido";
   const mensaje =
     codigo === "sin_permiso" && /permission denied/i.test(error.message)
       ? "Tu sesión no tiene permiso para esta acción."

@@ -4,7 +4,7 @@
 --    lo exige; en la computadora compartida del piso cuenta la persona, no el dispositivo;
 --  · cirugía mayor marcada por el médico (manda sobre la regla y dispara la Hb de control);
 --  · unidades de destino: lista del jefe, destino del envío a tercer nivel y del traslado;
---  · entrega de guardia registrada (quién entrega y a quién), solo por función, sin delete;
+--  · entrega de guardia registrada (de guardia a guardia desde 0185), solo por función, sin delete;
 --  · el censo no muestra incapacidades.
 begin;
 set constraints all immediate;
@@ -238,21 +238,33 @@ begin
 end $$;
 
 -- ── 5. Entrega de guardia ─────────────────────────────────────────────────────
+-- Desde 0185 es de guardia a guardia y la cierra un residente (detalle en 185_entrega_por_guardia).
 do $$
-declare r public.entregas_guardia; clave uuid := gen_random_uuid();
 begin
-  assert pg_temp.error_de(format($q$select app.fn_registrar_entrega_guardia(null, %L)$q$, clave)) like '22023:%';
-  assert pg_temp.error_de(format($q$select app.fn_registrar_entrega_guardia(
-    '00000000-0000-0000-0000-0000000093c2', %L)$q$, clave)) like '22023:%ti%', 'no a sí mismo';
-  assert pg_temp.error_de(format($q$select app.fn_registrar_entrega_guardia(
-    '00000000-0000-0000-0000-0000000093c4', %L)$q$, clave)) like '22023:%', 'no a otro servicio';
-  r := app.fn_registrar_entrega_guardia('00000000-0000-0000-0000-0000000093c3', clave, 7,
-                                        '{"ingresos": 2, "altas": 5}');
-  assert r.entrega_por = '00000000-0000-0000-0000-0000000093c2' and r.recibe_id = '00000000-0000-0000-0000-0000000093c3'
-     and r.pacientes = 7 and r.secciones ->> 'altas' = '5' and r.guardia_desde = app.guardia_desde()
-     and r.entrega_sesion = '00000000-0000-0000-0000-0000000093d1';
-  assert (app.fn_registrar_entrega_guardia('00000000-0000-0000-0000-0000000093e1', clave)).id = r.id,
-    'misma clave: la misma entrega';
+  assert pg_temp.error_de('select app.fn_entregar_guardia(null)') like '22023:%';
+  -- Sin guardias configuradas no se inventan equipos.
+  assert pg_temp.error_de('select app.fn_entregar_guardia(gen_random_uuid())') like 'P0001:%guardias%',
+    'sin guardias no se cierra';
+end $$;
+reset role;
+insert into public.guardias (id, unidad_id, servicio_id, nombre) values
+  ('00000000-0000-0000-0000-000000009391', '00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1', 'A'),
+  ('00000000-0000-0000-0000-000000009392', '00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1', 'B');
+insert into public.guardia_rotaciones (unidad_id, servicio_id, desde, orden) values
+  ('00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1', app.dia_de_guardia(now()) - 10,
+   array['00000000-0000-0000-0000-000000009391', '00000000-0000-0000-0000-000000009392']::uuid[]);
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000093d1');
+do $$
+declare r jsonb; e public.entregas_guardia; clave uuid := gen_random_uuid();
+begin
+  r := app.fn_entregar_guardia(clave, 7, '{"ingresos": 2, "altas": 5}');
+  select * into e from public.entregas_guardia where id = (r ->> 'id')::uuid;
+  assert e.entrega_por = '00000000-0000-0000-0000-0000000093c2' and e.recibe_id is null
+     and e.pacientes = 7 and e.secciones ->> 'altas' = '5' and e.guardia_desde = app.guardia_desde()
+     and e.entrega_sesion = '00000000-0000-0000-0000-0000000093d1'
+     and e.guardia_entrega_id is not null and e.guardia_recibe_id is not null;
+  assert (app.fn_entregar_guardia(clave) ->> 'id')::uuid = e.id, 'misma clave: la misma entrega';
   assert (select count(*) from public.entregas_guardia) = 1, 'la ve el personal del servicio';
   assert pg_temp.error_de($q$insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia,
     guardia_desde, recibe_id, pacientes) values ('00000000-0000-0000-0000-0000000093a1',
@@ -264,8 +276,8 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000093f1');
 do $$
 begin
-  assert (app.fn_registrar_entrega_guardia('00000000-0000-0000-0000-0000000093e1', gen_random_uuid())).entrega_por
-       = '00000000-0000-0000-0000-0000000093c1', 'el jefe también entrega';
+  assert pg_temp.error_de('select app.fn_entregar_guardia(gen_random_uuid())') like '42501:%residentes%',
+    'el jefe no entrega guardia';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000093d3');
 do $$

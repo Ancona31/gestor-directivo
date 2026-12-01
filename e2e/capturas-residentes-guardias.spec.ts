@@ -45,11 +45,11 @@ async function foto(page: Page, nombre: string, completa = false) {
   });
 }
 
-/** Avanza el embudo de la entrega hasta "¿Quién recibe la guardia?". */
+/** Avanza el embudo de la entrega hasta el último paso ("Guardia D entrega a Guardia A"). */
 async function hastaQuienRecibe(page: Page) {
   const actual = page.getByRole("dialog").locator("[data-paso]:not([data-saliente])");
   for (let i = 0; i < 60; i++) {
-    if ((await actual.locator("[data-pregunta]").textContent()) === "¿Quién recibe la guardia?")
+    if (/ entrega a Guardia /.test((await actual.locator("[data-pregunta]").textContent()) ?? ""))
       return;
     await actual.getByRole("button", { name: "Siguiente" }).first().click();
     await page.waitForTimeout(120);

@@ -629,4 +629,15 @@ describe("ronda 3: laboratorios personalizados y adjuntos", () => {
       errorCenso({ code: "22023", message: "Hb es fijo", hint: "laboratorio_fijo" }).codigo,
     ).toBe("dato_invalido");
   });
+
+  it("la entrega que no cierra un residente es regla, no sesión vencida", () => {
+    const e = errorCenso({
+      code: "42501",
+      message: "La entrega la cierran los residentes de la guardia",
+      hint: "solo_residentes",
+    });
+    expect(e.codigo).toBe("regla");
+    expect(e.message).toBe("La entrega la cierran los residentes de la guardia");
+    expect(errorCenso({ code: "42501", message: "permission denied" }).codigo).toBe("sin_permiso");
+  });
 });

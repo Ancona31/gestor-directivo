@@ -53,7 +53,7 @@ export async function leerTablero(): Promise<DatosTablero> {
     cliente
       .from("entregas_guardia")
       .select(
-        "entrega_por, recibe_id, pacientes, secciones, entregada_en, guardia_entrega_id, guardia_recibe_id",
+        "recibe_id, pacientes, secciones, entregada_en, guardia_entrega_id, guardia_recibe_id",
       )
       .order("entregada_en", { ascending: false })
       .limit(2),
@@ -68,7 +68,8 @@ export async function leerTablero(): Promise<DatosTablero> {
   if (entregas.error)
     throw new Error(`No se pudo leer la entrega de guardia: ${entregas.error.message}`);
   const nombres = new Map((personal.data ?? []).map((p) => [p.id, p.nombre_completo]));
-  // Qué guardia entregó y cuál recibió, según el rol al momento de la entrega (0177).
+  // De guardia a guardia, según la rotación al entregar (0177, 0185). Quien tocó el botón
+  // (entrega_por) es solo auditoría: no se lee aquí. Las entregas viejas traen recibe_id.
   const guardiaPorId = new Map((guardias.data ?? []).map((g) => [g.id, g.nombre]));
   const crudas: EntregaCruda[] = (entregas.data ?? []).map((e) => ({
     ...e,
