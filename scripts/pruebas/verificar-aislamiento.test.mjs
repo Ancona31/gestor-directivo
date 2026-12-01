@@ -114,7 +114,8 @@ describe("revisarRaiz", () => {
     const raiz = repo({
       "supabase/migrations/0013_nueva.sql": "select app.fecha_merida(now());",
       "supabase/migrations/0014_comentario.sql": "-- antes: app.fecha_bitacora(now())\nselect 1;",
-      "supabase/migrations/0015_bitacora.sql": "select app.fecha_bitacora (now()), app.fecha_merida(now());",
+      "supabase/migrations/0015_bitacora.sql":
+        "select app.fecha_bitacora (now()), app.fecha_merida(now());",
     });
     const { hallazgos } = revisarRaiz(raiz, { ...opciones, ultimaMigracionFechas: 12 });
     expect(hallazgos.map((h) => h.archivo)).toEqual([

@@ -19,7 +19,9 @@ const SQL = readFileSync(
   new URL("../../../../supabase/tests/243_ocupacion_una_definicion.sql", import.meta.url),
   "utf8",
 );
-const FIXTURA = JSON.parse(/\$fixtura\$(\{[\s\S]*?)\$fixtura\$::jsonb/.exec(SQL)![1]) as Required<OcupacionCruda>;
+const FIXTURA = JSON.parse(
+  /\$fixtura\$(\{[\s\S]*?)\$fixtura\$::jsonb/.exec(SQL)![1],
+) as Required<OcupacionCruda>;
 
 // Ocho pacientes del escenario (las filas solo importan para contar hospitalizados).
 const filas = Array.from({ length: 8 }, (_, i) => filaPrueba({ estancia_id: `e${i}` }));
@@ -105,7 +107,9 @@ describe("ocupación: una sola definición (0243) en tablero, encabezado e impre
   it("las reglas: el que espera no ocupa cama propia; la cama fuera del catálogo es prestada", () => {
     const o = ocupacionDe(FIXTURA);
     expect(o.camasPropias).toBe(FIXTURA.en_cama_propia + FIXTURA.fuera_cama_guardada);
-    expect(o.prestadas).toBe(FIXTURA.prestadas + FIXTURA.a_cargo_de_otro + FIXTURA.fuera_de_catalogo);
+    expect(o.prestadas).toBe(
+      FIXTURA.prestadas + FIXTURA.a_cargo_de_otro + FIXTURA.fuera_de_catalogo,
+    );
     expect(o.cargaReal).toBe(FIXTURA.pacientes - FIXTURA.fuera_sin_cama);
     expect(o.enUrgencias).toBe(1);
   });

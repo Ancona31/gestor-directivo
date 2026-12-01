@@ -45,7 +45,9 @@ export function ocupacionDe(oc: OcupacionCruda | null | undefined, pacientes = 0
     censables,
     pacientes: total,
     cargaReal,
-    cargaRealPct: censables ? (oc?.carga_real_pct ?? Math.round((100 * cargaReal) / censables)) : null,
+    cargaRealPct: censables
+      ? (oc?.carga_real_pct ?? Math.round((100 * cargaReal) / censables))
+      : null,
     camasPropias,
     camasPropiasPct: censables
       ? (oc?.camas_propias_pct ?? Math.round((100 * camasPropias) / censables))

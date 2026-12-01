@@ -103,7 +103,13 @@ describe("contadores del encabezado", () => {
         oc({ estancias_activas: 4, camas_censables: null }),
         AHORA,
       ).ocupacion,
-    ).toEqual({ ocupadas: 4, camas: null, porcentaje: null, cargaReal: null, sobreocupacion: null });
+    ).toEqual({
+      ocupadas: 4,
+      camas: null,
+      porcentaje: null,
+      cargaReal: null,
+      sobreocupacion: null,
+    });
     expect(
       contadoresEncabezado(
         [],
