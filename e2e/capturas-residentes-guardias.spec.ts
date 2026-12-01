@@ -37,7 +37,12 @@ async function contexto(navegador: Browser, ancho: number, tema: Tema) {
 async function foto(page: Page, nombre: string, completa = false) {
   mkdirSync(RAIZ, { recursive: true });
   await page.waitForTimeout(1200);
-  await page.screenshot({ path: `${RAIZ}/${nombre}.jpg`, type: "jpeg", quality: 78, fullPage: completa });
+  await page.screenshot({
+    path: `${RAIZ}/${nombre}.jpg`,
+    type: "jpeg",
+    quality: 78,
+    fullPage: completa,
+  });
 }
 
 /** Avanza el embudo de la entrega hasta "¿Quién recibe la guardia?". */
@@ -66,8 +71,15 @@ async function serie(navegador: Browser, ancho: number, tema: Tema) {
   await alta.getByRole("textbox").fill("Dra. Residente Nueva Ficticia");
   await foto(jefe, `${sufijo}-alta-residente-1-nombre`);
   await alta.getByRole("button", { name: "Siguiente" }).click();
+  await alta.getByRole("heading", { name: "¿Qué grado cursa?" }).waitFor();
   await alta.getByText("R1", { exact: true }).click();
-  await jefe.waitForTimeout(500);
+  // En WebKit el clic sintético llega con detail 0 (como el teclado) y no avanza solo.
+  const guardia = alta.getByRole("heading", { name: "¿En qué guardia está?" });
+  if (!(await guardia.isVisible().catch(() => false))) {
+    await jefe.waitForTimeout(800);
+    if (!(await guardia.isVisible())) await alta.getByRole("button", { name: "Siguiente" }).click();
+  }
+  await guardia.waitFor();
   await foto(jefe, `${sufijo}-alta-residente-2-guardia`);
 
   await jefe.goto("/jefatura/guardias");

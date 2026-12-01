@@ -467,7 +467,7 @@ function Calendario({ dias, hoy, anio }: { dias: DiaDeGuardia[]; hoy: string; an
             key={d.dia}
             data-dia={d.dia}
             className={clases(
-              "esquina-continua flex min-h-[4.5rem] flex-col gap-0.5 rounded-[14px] bg-superficie px-2.5 py-2 shadow-tarjeta max-md:flex-row max-md:items-center max-md:gap-3",
+              "esquina-continua flex flex-col gap-0.5 rounded-[14px] bg-superficie px-2.5 py-2 shadow-tarjeta max-md:flex-row max-md:items-center max-md:gap-3 md:min-h-[4.5rem]",
               esHoy && "ring-2 ring-acento",
             )}
           >
@@ -479,17 +479,36 @@ function Calendario({ dias, hoy, anio }: { dias: DiaDeGuardia[]; hoy: string; an
                 {d.guardia ? d.guardia.nombre : "—"}
               </span>
             </div>
-            <div className="min-w-0 flex-1 text-[0.75rem] leading-snug">
+            <div
+              className="min-w-0 flex-1 text-[0.75rem] leading-snug"
+              title={[
+                d.cubren.map((c) => c.nombre).join(", "),
+                d.faltan.length ? `Falta: ${d.faltan.map((f) => f.nombre).join(", ")}` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            >
               {d.cubren.length ? (
-                <p className="truncate text-texto-secundario">
-                  {d.cubren.map((c) => c.nombre).join(", ")}
-                </p>
+                <>
+                  {/* Teléfono: renglón ancho, con nombres. Escritorio: celda chica, con grados. */}
+                  <p className="text-texto-secundario md:hidden">
+                    {d.cubren.map((c) => c.nombre).join(", ")}
+                  </p>
+                  <p className="text-texto-secundario tabular-nums max-md:hidden">
+                    {d.cubren.map((c) => c.grado ?? "R?").join(" · ")}
+                  </p>
+                </>
               ) : d.guardia ? (
                 <p className="text-texto-terciario">Nadie</p>
               ) : null}
               {d.faltan.length ? (
-                <p className="truncate font-semibold text-naranja-texto">
-                  Falta: {d.faltan.map((f) => f.nombre).join(", ")}
+                <p className="font-semibold text-naranja-texto">
+                  <span className="md:hidden">
+                    Falta: {d.faltan.map((f) => f.nombre).join(", ")}
+                  </span>
+                  <span className="max-md:hidden">
+                    Falta {d.faltan.map((f) => f.grado ?? "R?").join(" · ")}
+                  </span>
                 </p>
               ) : null}
             </div>
