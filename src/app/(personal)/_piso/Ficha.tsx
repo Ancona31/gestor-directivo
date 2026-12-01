@@ -463,6 +463,26 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
 
       <div className="flex flex-col gap-1 px-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">{alergiasLinea}</div>
+        {/* El estado a la vista, y a un toque su embudo (el mismo que abre el censo). */}
+        <EnlaceTransicion
+          href={`/censo/${p.estancia_id}/estado`}
+          transicion="presentar"
+          aria-label={`Cambiar estado (ahora ${ETIQUETA_ESTADO[p.estadoEfectivo]})`}
+          data-cambiar-estado=""
+          className="boton-resorte relative -mx-1 flex min-w-0 items-center gap-1.5 self-start rounded-[0.5rem] px-1 py-0.5 text-subencabezado after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] [@media(hover:hover)]:hover:bg-relleno"
+        >
+          <span className="truncate text-texto-secundario">
+            <span className="font-semibold text-texto">{ETIQUETA_ESTADO[p.estadoEfectivo]}</span>
+            {p.estado_motivo && p.estadoEfectivo === p.estado ? ` · ${p.estado_motivo}` : ""}
+          </span>
+          <span className="shrink-0 font-semibold text-acento">Cambiar</span>
+          <Icono
+            nombre="chevron-derecha"
+            tamano={13}
+            grosor={2.6}
+            className="shrink-0 text-acento"
+          />
+        </EnlaceTransicion>
         {p.grave ? (
           <p className="flex items-center gap-1.5 text-subencabezado font-semibold text-rojo-texto">
             <Icono nombre="atencion" tamano={15} grosor={2.4} />

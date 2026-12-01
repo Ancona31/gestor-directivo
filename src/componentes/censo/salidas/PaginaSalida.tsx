@@ -22,6 +22,7 @@ import {
   EmbudoAltaDemorada,
   EmbudoCama,
   EmbudoEgreso,
+  EmbudoEstado,
   EmbudoGrave,
   EmbudoOtroServicio,
   EmbudoRegresa,
@@ -39,6 +40,7 @@ export type ClaveSalida =
   | "salida"
   | "egreso"
   | "alta-demorada"
+  | "estado"
   | "actualizar"
   | "grave"
   | "cama"
@@ -209,6 +211,8 @@ async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSal
       );
     case "alta-demorada":
       return <EmbudoAltaDemorada p={p} />;
+    case "estado":
+      return <EmbudoEstado p={p} />;
     case "actualizar":
       return (
         <EmbudoActualizar

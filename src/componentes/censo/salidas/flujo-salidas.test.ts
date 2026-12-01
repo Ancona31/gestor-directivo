@@ -18,8 +18,11 @@ import {
   pasosCama,
   pasosDestino,
   pasosEgreso,
+  pasosEstado,
   pasosSalida,
   planEgreso,
+  planEstado,
+  SEGUN_PROTOCOLO,
   planSalida,
   planTercerNivel,
   textoConfirmarEgreso,
@@ -283,5 +286,57 @@ describe("entrega: laboratorios de la guardia", () => {
       "Fractura de cadera derecho.",
       "Laboratorios: NT-proBNP 1450 pg/mL; Anticuerpos antinucleares 1:160.",
     ]);
+  });
+});
+
+describe("cambiar estado a mano", () => {
+  const valores = (p: ReturnType<typeof pasosEstado>[number]) =>
+    (p.opciones ?? []).map((o) => o.valor);
+
+  it("un solo paso; no ofrece el estado actual ni «según su protocolo» si ya lo calcula el semáforo", () => {
+    expect(ids(pasosEstado({}, "recien_ingresado"))).toEqual(["estado"]);
+    expect(valores(pasosEstado({}, "recien_ingresado")[0])).toEqual([
+      "en_evolucion",
+      "prealta",
+      "listo_para_alta",
+      "alta_demorada",
+    ]);
+    expect(valores(pasosEstado({}, "listo_para_programar")[0])).not.toContain(SEGUN_PROTOCOLO);
+    const desdeEvolucion = valores(pasosEstado({}, "en_evolucion")[0]);
+    expect(desdeEvolucion).toContain(SEGUN_PROTOCOLO);
+    expect(desdeEvolucion).not.toContain("en_evolucion");
+    expect(pasosEstado({}, "en_evolucion")[0].ayuda).toContain("Ahora: En evolución");
+  });
+
+  it("listo para alta y prealta guardan sin motivo", () => {
+    expect(planEstado({ estado: "listo_para_alta" })).toEqual({
+      estado: "listo_para_alta",
+      motivo: null,
+    });
+    expect(ids(pasosEstado({ estado: "prealta" }, "en_evolucion"))).toEqual(["estado"]);
+  });
+
+  it("en evolución pide motivo (un toque u «Otro motivo» escrito)", () => {
+    expect(ids(pasosEstado({ estado: "en_evolucion" }, "listo_para_alta"))).toEqual([
+      "estado",
+      "motivo",
+    ]);
+    expect(planEstado({ estado: "en_evolucion", motivo: "Manejo médico" })).toEqual({
+      estado: "en_evolucion",
+      motivo: "Manejo médico",
+    });
+    const a = { estado: "en_evolucion", motivo: OTRA, motivo_txt: " Cultivo " };
+    expect(ids(pasosEstado(a, "listo_para_alta"))).toEqual(["estado", "motivo", "motivo_txt"]);
+    expect(planEstado(a).motivo).toBe("Cultivo");
+  });
+
+  it("alta demorada reusa las causas del embudo de alta demorada, dependientes del estado", () => {
+    const pasos = pasosEstado({ estado: "alta_demorada" }, "listo_para_alta");
+    expect(ids(pasos)).toEqual(["estado", "causa"]);
+    expect(pasos[1].depende).toBe("estado");
+    expect(planEstado({ estado: "alta_demorada", causa: "Papeleo" })).toEqual({
+      estado: "alta_demorada",
+      motivo: "Papeleo",
+    });
   });
 });

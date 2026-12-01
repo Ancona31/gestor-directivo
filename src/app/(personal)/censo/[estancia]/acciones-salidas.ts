@@ -229,6 +229,35 @@ export async function altaDemoradaAccion(
   });
 }
 
+const ESTADOS_A_MANO: readonly EstadoEstancia[] = [
+  "recien_ingresado",
+  "en_evolucion",
+  "prealta",
+  "listo_para_alta",
+  "alta_demorada",
+];
+
+/**
+ * Cambiar estado a mano (embudo «estado»). La base pone las reglas (`fn_cambiar_estado`: motivo
+ * en evolución y alta demorada; "recién ingresado" lo recalcula el semáforo). Devuelve el estado
+ * con el que quedó, que puede ser "listo para programar" si el protocolo ya está completo.
+ */
+export async function cambiarEstadoAccion(
+  estanciaId: string,
+  estado: EstadoEstancia,
+  motivo: string | null,
+): Promise<RespuestaSalida<{ estado: EstadoEstancia }>> {
+  if (!ESTADOS_A_MANO.includes(estado))
+    return { ok: false, codigo: "dato", error: "Ese estado no se elige a mano." };
+  const m = texto(motivo);
+  if ((estado === "en_evolucion" || estado === "alta_demorada") && !m)
+    return { ok: false, codigo: "dato", error: "Falta el motivo." };
+  return conCaptura(estanciaId, async (c) => {
+    const e = await cambiarEstado(c, estanciaId, estado, { motivo: m });
+    return { estado: e.estado as EstadoEstancia };
+  });
+}
+
 /** Deshacer un cambio de estado de un toque (alta demorada, "ya puede irse"): vuelve al anterior. */
 export async function volverAEstadoAccion(
   estanciaId: string,

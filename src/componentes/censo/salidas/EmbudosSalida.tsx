@@ -35,6 +35,7 @@ import {
   actualizarHoyAccion,
   altaDemoradaAccion,
   cambiarCamaAccion,
+  cambiarEstadoAccion,
   cancelarTercerNivelAccion,
   deshacerEgresoAccion,
   egresarAccion,
@@ -65,11 +66,13 @@ import {
   pasosAltaDemorada,
   pasosCama,
   pasosEgreso,
+  pasosEstado,
   pasosGrave,
   pasosOtroServicio,
   pasosSalida,
   pasosTercerNivel,
   planEgreso,
+  planEstado,
   planOtroServicio,
   planSalida,
   planTercerNivel,
@@ -410,6 +413,58 @@ export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
                     : null,
                 textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[p.estado].toLowerCase()}`,
               });
+            return aGuardado(r);
+          }}
+          alSalir={salir}
+        />
+      )}
+    />
+  );
+}
+
+// ── Cambiar estado a mano (un toque; motivo donde la base lo pide) ─────────────
+const COLOR_ESTADO: Partial<Record<EstadoEstancia, PropsHecho["color"]>> = {
+  en_evolucion: "naranja",
+  alta_demorada: "naranja",
+  prealta: "turquesa",
+  listo_para_alta: "verde",
+};
+
+export function EmbudoEstado({ p }: { p: PacienteSalida }) {
+  const borrador = useBorradorSalida(p, "estado", "Cambiar estado");
+  const pasos = useCallback((a: Respuestas) => pasosEstado(a, p.estado), [p.estado]);
+  return (
+    <ConHecho
+      estanciaId={p.estanciaId}
+      render={(listo, salir) => (
+        <EmbudoPasos
+          borrador={borrador}
+          titulo={() => "Cambiar estado"}
+          resuelto={<Resuelto p={p} />}
+          pasos={pasos}
+          unaPregunta
+          alGuardar={async (a) => {
+            const plan = planEstado(a);
+            const r = await cambiarEstadoAccion(p.estanciaId, plan.estado, plan.motivo);
+            if (r.ok) {
+              const quedo = r.valor.estado;
+              listo({
+                titulo: ETIQUETA_ESTADO[quedo],
+                detalle: `${p.nombre}${plan.motivo ? ` · ${plan.motivo.toLowerCase()}` : ""} · antes: ${ETIQUETA_ESTADO[p.estado].toLowerCase()}`,
+                icono: quedo === "alta_demorada" ? "pausa" : "cheque",
+                color: COLOR_ESTADO[quedo] ?? "azul",
+                deshacer:
+                  quedo !== p.estado
+                    ? {
+                        hacer: async () =>
+                          errorDe(
+                            await volverAEstadoAccion(p.estanciaId, p.estado, p.estadoMotivo),
+                          ),
+                      }
+                    : null,
+                textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[p.estado].toLowerCase()}`,
+              });
+            }
             return aGuardado(r);
           }}
           alSalir={salir}

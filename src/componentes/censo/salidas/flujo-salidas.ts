@@ -12,6 +12,7 @@ import {
   camaAjena,
   ETIQUETA_DECISION,
   ETIQUETA_EGRESO,
+  ETIQUETA_ESTADO,
   formatoDiagnostico,
   duracionCorta,
   horaCorta,
@@ -937,6 +938,117 @@ export function pasosAltaDemorada(a: Respuestas): PasoSalida[] {
   if (a.causa === OTRA)
     pasos.push(pasoTexto("causa", "¿Cuál es la causa?", "Causa", "Causa", "Causa breve"));
   return pasos;
+}
+
+// ── Cambiar estado a mano (maqueta embudos-salida.html, FUN.estado) ───────────
+/**
+ * "Según su protocolo": se manda `recien_ingresado` y la base decide con el semáforo
+ * (`app.estado_derivado`: recién ingresado o listo para programar). "Programado" no se elige: lo
+ * pone el calendario de quirófano.
+ */
+export const SEGUN_PROTOCOLO = "recien_ingresado" as const;
+
+/** Estados que se eligen a mano en el embudo, en el orden del recorrido del paciente. */
+export type EstadoAMano =
+  typeof SEGUN_PROTOCOLO | "en_evolucion" | "prealta" | "listo_para_alta" | "alta_demorada";
+
+const OPCIONES_ESTADO: readonly (OpcionPaso & { valor: EstadoAMano })[] = [
+  {
+    valor: SEGUN_PROTOCOLO,
+    titulo: "Según su protocolo",
+    descripcion: "Recién ingresado o listo para programar: lo calcula el semáforo",
+    icono: "lista",
+    color: "azul",
+  },
+  {
+    valor: "en_evolucion",
+    titulo: "En evolución",
+    descripcion: "Sin fecha para irse · pide actualización diaria",
+    icono: "actividad",
+    color: "naranja",
+  },
+  {
+    valor: "prealta",
+    titulo: "Prealta",
+    descripcion: "Pasa sola a «listo para alta» a las 24 h de su cirugía",
+    icono: "reloj",
+    color: "turquesa",
+  },
+  {
+    valor: "listo_para_alta",
+    titulo: "Listo para alta",
+    descripcion: "Ya puede irse",
+    icono: "sello",
+    color: "verde",
+  },
+  {
+    valor: "alta_demorada",
+    titulo: "Alta demorada",
+    descripcion: "Ya puede irse, pero sigue por una causa no médica",
+    icono: "pausa",
+    color: "naranja",
+  },
+];
+
+/** Motivos de un toque para "en evolución" a mano (la base exige motivo). */
+export const MOTIVOS_ESTADO_EVOLUCION = [
+  { valor: "Complicación", titulo: "Complicación", icono: "atencion" },
+  { valor: "Se agravó", titulo: "Se agravó", icono: "actividad" },
+  { valor: "Manejo médico", titulo: "Manejo médico", icono: "estetoscopio" },
+] as const;
+
+/** Lo que calcula el sistema: "Según su protocolo" no cambia nada si ya está ahí. */
+const DERIVADOS: readonly EstadoEstancia[] = ["recien_ingresado", "listo_para_programar"];
+
+/**
+ * Cambiar estado a mano: un toque elige el estado (y guarda); "en evolución" y "alta demorada"
+ * piden además su motivo (un toque u "Otro…"). No ofrece el estado en el que ya está.
+ */
+export function pasosEstado(a: Respuestas, actual: EstadoEstancia): PasoSalida[] {
+  const opciones = OPCIONES_ESTADO.filter((o) =>
+    o.valor === SEGUN_PROTOCOLO ? !DERIVADOS.includes(actual) : o.valor !== actual,
+  );
+  const pasos: PasoSalida[] = [
+    {
+      id: "estado",
+      pregunta: "¿A qué estado?",
+      ayuda: `Ahora: ${ETIQUETA_ESTADO[actual]}. Normalmente cambia solo al terminar un embudo; esto queda en el registro.`,
+      resumen: "Nuevo estado",
+      opciones,
+    },
+  ];
+  if (a.estado === "en_evolucion") {
+    pasos.push({
+      id: "motivo",
+      pregunta: "¿Por qué en evolución?",
+      ayuda: "Obligatorio.",
+      resumen: "Motivo",
+      depende: "estado",
+      opciones: [
+        ...MOTIVOS_ESTADO_EVOLUCION.map((m) => ({ ...m, color: "naranja" as const })),
+        otraOpcion("Otro motivo"),
+      ],
+    });
+    if (a.motivo === OTRA)
+      pasos.push(pasoTexto("motivo", "¿Cuál es el motivo?", "Motivo", "Motivo", "Motivo breve"));
+  }
+  if (a.estado === "alta_demorada")
+    pasos.push(
+      ...pasosAltaDemorada(a).map((p): PasoSalida => ({ ...p, depende: p.depende ?? "estado" })),
+    );
+  return pasos;
+}
+
+/** Estado y motivo que se guardan (motivo solo donde la base lo pide). */
+export function planEstado(a: Respuestas): { estado: EstadoAMano; motivo: string | null } {
+  const estado = a.estado as EstadoAMano;
+  const motivo =
+    estado === "en_evolucion"
+      ? (valor(a, "motivo") ?? null)
+      : estado === "alta_demorada"
+        ? (valor(a, "causa") ?? null)
+        : null;
+  return { estado, motivo };
 }
 
 export function pasosActualizar(

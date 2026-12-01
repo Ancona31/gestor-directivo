@@ -257,8 +257,17 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
     texto: (p) => ETIQUETA_ESTADO[p.estadoEfectivo],
     celda: (p) => {
       const s = semaforoDe(p);
+      // Un clic en el estado abre "Cambiar estado" (el mismo embudo de la ficha); el resto de
+      // la fila abre la ficha.
       return (
-        <span className="inline-flex items-center gap-1.5">
+        <EnlaceTransicion
+          href={`/censo/${p.estancia_id}/estado`}
+          transicion="presentar"
+          aria-label={`Cambiar estado de ${p.paciente.nombre} (ahora ${ETIQUETA_ESTADO[p.estadoEfectivo]})`}
+          title="Cambiar estado"
+          data-cambiar-estado=""
+          className="-mx-1 inline-flex max-w-full items-center gap-1.5 rounded-[0.375rem] px-1 [@media(hover:hover)]:hover:bg-relleno"
+        >
           {s ? (
             <Semaforo
               estado={s}
@@ -267,10 +276,12 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
               className="size-4!"
             />
           ) : null}
-          <span className={p.alertaTiempo ? "font-semibold text-naranja-texto" : ""}>
+          <span
+            className={clases("truncate", p.alertaTiempo && "font-semibold text-naranja-texto")}
+          >
             {ETIQUETA_ESTADO[p.estadoEfectivo]}
           </span>
-        </span>
+        </EnlaceTransicion>
       );
     },
   },
