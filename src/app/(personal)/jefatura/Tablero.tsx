@@ -130,10 +130,11 @@ function Hechos({ t, compacto = false }: { t: DatosDelTablero; compacto?: boolea
           ) : null}
         </span>
       ) : null}
-      {t.cargaReal.porcentaje !== null && !compacto ? (
-        // Carga real: a cargo ÷ camas censables (puede pasar de 100 %), con su desglose sobrio.
+      {t.cargaReal.porcentaje !== null ? (
+        // Carga real: a cargo ÷ camas censables (puede pasar de 100 %), con su desglose sobrio
+        // (en el teléfono, solo la cifra: los dos números caben en una línea).
         <span data-carga-real="">
-          Carga real:{" "}
+          Carga real{compacto ? " " : ": "}
           <b
             className={clases(
               "font-bold tabular-nums",
@@ -141,19 +142,26 @@ function Hechos({ t, compacto = false }: { t: DatosDelTablero; compacto?: boolea
             )}
           >
             {t.cargaReal.porcentaje} %
-          </b>{" "}
-          · {t.cargaReal.enPiso} en piso · {t.cargaReal.prestadas} prestadas ·{" "}
-          {t.cargaReal.enUrgencias} en urgencias
-          {t.cargaReal.fueraSinCama ? ` · ${t.cargaReal.fueraSinCama} fuera sin cama` : ""}
+          </b>
+          {compacto ? null : (
+            <>
+              {" "}
+              · {t.cargaReal.enPiso} en piso · {t.cargaReal.prestadas} prestadas ·{" "}
+              {t.cargaReal.enUrgencias} en urgencias
+              {t.cargaReal.fueraSinCama ? ` · ${t.cargaReal.fueraSinCama} fuera sin cama` : ""}
+            </>
+          )}
         </span>
       ) : null}
-      {t.cargaReal.camasPropias.porcentaje !== null && !compacto ? (
+      {t.cargaReal.camasPropias.porcentaje !== null ? (
         <span data-camas-propias="">
-          Camas propias ocupadas:{" "}
+          {compacto ? "Camas propias " : "Camas propias ocupadas: "}
           <b className="font-bold text-texto tabular-nums">
             {t.cargaReal.camasPropias.porcentaje} %
-          </b>{" "}
-          ({t.cargaReal.camasPropias.ocupadas} de {t.cargaReal.camasPropias.censables})
+          </b>
+          {compacto
+            ? null
+            : ` (${t.cargaReal.camasPropias.ocupadas} de ${t.cargaReal.camasPropias.censables})`}
         </span>
       ) : null}
       {o.censables !== null && compacto ? (

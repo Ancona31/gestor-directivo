@@ -55,7 +55,7 @@ async function serie(navegador: Browser, ancho: number, tema: Tema, servicio: st
   const ctx = await contexto(navegador, ancho, tema);
   const jefe = await entrarJefeSemilla(ctx, servicio);
   await jefe.goto("/jefatura");
-  const ocupacion = jefe.locator("[data-tarjeta='ocupacion']").first();
+  const ocupacion = jefe.locator("[data-carga-real]:visible").first();
   await ocupacion.waitFor({ timeout: 60_000 });
   await ocupacion.scrollIntoViewIfNeeded();
   await foto(jefe, `${s}-11-tablero-dos-numeros`);
@@ -66,7 +66,8 @@ async function serie(navegador: Browser, ancho: number, tema: Tema, servicio: st
   await medico.goto(`/e/${await crearEnlacePersona(servicio, MEDICO)}`);
   await medico.waitForURL(/\/hoy$/);
   await medico.goto("/censo");
-  const grupo = medico.getByText(/^En espera de cama/).first();
+  // Teléfono: el grupo «En espera de cama»; escritorio: la tabla con su celda de espera.
+  const grupo = medico.locator("[data-espera-cama]:visible, [data-celda-espera]:visible").first();
   await grupo.waitFor({ timeout: 60_000 });
   if (ancho < 600) await grupo.scrollIntoViewIfNeeded();
   await foto(medico, `${s}-12-censo-en-espera-de-cama`);
