@@ -3,7 +3,8 @@
 /**
  * "Sale de la unidad" y "Regresó" (a otra hora) sobre EmbudoPasos, como los demás embudos de
  * salida: resumen, confirmar y la pantalla "Hecho" con Deshacer en su plazo. Volver a otra cama
- * es el cambio de cama de siempre: se ofrece como segundo paso opcional en "Hecho".
+ * es el cambio de cama de siempre: se ofrece como segundo paso opcional en "Hecho". Al salir se
+ * contesta si su cama se guarda o se libera (0180); si se liberó, "Regresó" pide cama.
  */
 import Link from "next/link";
 import { useCallback, useMemo, useRef } from "react";
@@ -25,11 +26,14 @@ import {
 } from "./EmbudosSalida";
 import {
   AHORA,
+  destinoDeRegreso,
   horaElegida,
   pasosFuera,
   pasosRegreso,
   planFuera,
+  textoCamaAlSalir,
   textoConfirmarFuera,
+  type CamaDeRegreso,
 } from "./flujo-fuera";
 import { OTRA, type Respuestas } from "./flujo-salidas";
 
@@ -59,7 +63,12 @@ export function EmbudoFuera({
   const borrador = useBorradorSalida(p, "fuera", "Sale de la unidad");
   const clave = useRef(nuevaClave());
   const ahora = useMemo(() => new Date(), []);
-  const pasos = useCallback((a: Respuestas) => pasosFuera(a, unidades, ahora), [unidades, ahora]);
+  // Solo con cama propia se pregunta si se guarda (en espera o en cama ajena no hay qué guardar).
+  const cama = p.camaAjena ? null : p.cama;
+  const pasos = useCallback(
+    (a: Respuestas) => pasosFuera(a, unidades, ahora, cama),
+    [unidades, ahora, cama],
+  );
   return (
     <ConHecho
       estanciaId={p.estanciaId}
@@ -71,13 +80,22 @@ export function EmbudoFuera({
           iconoResuelto="salir"
           pasos={pasos}
           textoConfirmar={textoConfirmarFuera}
-          abajoDelResumen={() => (
-            <EstadoResumen
-              color="gris"
-              titulo={p.cama ? `Su cama ${p.cama} queda apartada` : "Sigue en el censo"}
-              detalle="Sigue ocupada y con sus pendientes. Al volver, toca «Regresó» en su ficha."
-            />
-          )}
+          abajoDelResumen={(a) => {
+            const guarda = planFuera(a, ahora).guardaCama;
+            return (
+              <EstadoResumen
+                color="gris"
+                titulo={textoCamaAlSalir(cama, guarda) ?? "Sigue en el censo"}
+                detalle={
+                  cama && guarda === false
+                    ? "Sigue en el censo con sus pendientes, sin cama. Al volver, «Regresó» te pide cama."
+                    : cama
+                      ? "Sigue ocupada y con sus pendientes. Al volver, toca «Regresó» en su ficha."
+                      : "Sigue con sus pendientes. Al volver, toca «Regresó» en su ficha."
+                }
+              />
+            );
+          }}
           alGuardar={async (a) => {
             const plan = planFuera(a, new Date());
             if (a.fh === OTRA && !plan.salioEn)
@@ -90,7 +108,7 @@ export function EmbudoFuera({
                   p.nombre,
                   queYDonde(r.valor),
                   `desde ${horaCorta(r.valor.salio_en)}`,
-                  p.cama ? `su cama ${p.cama} queda apartada` : null,
+                  textoCamaAlSalir(cama, plan.guardaCama)?.replace(/^Su/, "su") ?? null,
                 ]
                   .filter(Boolean)
                   .join(" · "),
@@ -116,21 +134,31 @@ export function EmbudoRegreso({
   p,
   salioEn,
   queDonde,
+  pideCama = null,
+  horaAhora = false,
 }: {
   p: PacienteSalida;
   salioEn: string;
   /** "Estudio en HGZ 1" (para la ayuda). */
   queDonde: string;
+  /** Su cama se liberó: pide cama (la de antes si sigue libre, las libres o en espera). */
+  pideCama?: CamaDeRegreso | null;
+  /** Vino del botón "Regresó" (hora = ahora): solo se pregunta la cama. */
+  horaAhora?: boolean;
 }) {
   const borrador = useBorradorSalida(p, "regreso", "Regresó");
   const clave = useRef(nuevaClave());
   const ahora = useMemo(() => new Date(), []);
+  const inicial = useMemo<Respuestas>(
+    () => (pideCama && horaAhora ? { rh: AHORA } : {}),
+    [pideCama, horaAhora],
+  );
   const pasos = useCallback(
     (a: Respuestas) =>
-      pasosRegreso(a, ahora, salioEn).map((x, i) =>
+      pasosRegreso(a, ahora, salioEn, pideCama).map((x, i) =>
         i === 0 ? { ...x, ayuda: `${queDonde} · ${x.ayuda ?? ""}`.trim() } : x,
       ),
-    [ahora, salioEn, queDonde],
+    [ahora, salioEn, queDonde, pideCama],
   );
   return (
     <ConHecho
@@ -142,17 +170,22 @@ export function EmbudoRegreso({
           resuelto={<Resuelto p={p} />}
           iconoResuelto="entrar"
           pasos={pasos}
+          inicial={inicial}
           unaPregunta
           alGuardar={async (a, o) => {
-            const v = o?.valor ?? a.rh;
+            const v = a.rh ?? o?.valor;
             let regresoEn: string | null = null;
             if (v !== AHORA) {
               regresoEn = horaElegida(a, "rh", new Date());
               if (!regresoEn)
                 return { ok: false, codigo: "dato", error: "Revisa la hora de regreso." };
             }
-            const r = await regresoAUnidadAccion(p.estanciaId, regresoEn, clave.current);
-            if (r.ok)
+            const destino = pideCama ? destinoDeRegreso(a, o) : null;
+            if (pideCama && !destino)
+              return { ok: false, codigo: "dato", error: "Elige a qué cama regresa." };
+            const r = await regresoAUnidadAccion(p.estanciaId, regresoEn, clave.current, destino);
+            if (r.ok) {
+              const camaNueva = r.valor.cama ?? null;
               listo({
                 titulo: "Regresó a la unidad",
                 detalle: [
@@ -160,19 +193,29 @@ export function EmbudoRegreso({
                   r.valor.cerrada_en
                     ? `fuera ${duracionCorta(r.valor.salio_en, r.valor.cerrada_en)}`
                     : null,
-                  p.cama ? `en su cama ${p.cama}` : null,
+                  camaNueva
+                    ? pideCama
+                      ? `cama ${camaNueva}`
+                      : `en su cama ${camaNueva}`
+                    : pideCama
+                      ? "en espera de cama"
+                      : null,
                 ]
                   .filter(Boolean)
                   .join(" · "),
                 icono: "entrar",
                 color: "azul",
-                acciones: <OtraCama estanciaId={p.estanciaId} />,
+                // Volvió sin cama o eligió la suya: "Otra cama" solo si regresó con cama.
+                acciones: camaNueva ? <OtraCama estanciaId={p.estanciaId} /> : undefined,
                 deshacer: {
                   hacer: async () =>
                     errorDe(await deshacerFueraAccion(p.estanciaId, r.valor.id, "regreso")),
                 },
-                textoDeshecho: "Sigue fuera de la unidad",
+                textoDeshecho: pideCama
+                  ? "Sigue fuera de la unidad, sin cama"
+                  : "Sigue fuera de la unidad",
               });
+            }
             return aGuardado(r);
           }}
           alSalir={salir}

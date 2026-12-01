@@ -51,10 +51,13 @@ export function CajaCama({
   ajena = false,
   semaforo,
   tamano = "normal",
+  fuera = false,
 }: {
   cama: string | null;
   /** La cama es de otro servicio (camaAjena de la fila). */
   ajena?: boolean;
+  /** Fuera de la unidad (0180): sin cama no "espera" cama; se dice "Fuera", en gris. */
+  fuera?: boolean;
   semaforo?: "verde" | "amarillo" | "rojo" | null;
   tamano?: "normal" | "chico";
 }) {
@@ -73,7 +76,9 @@ export function CajaCama({
         otro
           ? "border border-[color-mix(in_srgb,var(--color-sistema-morado)_45%,transparent)] bg-[color-mix(in_srgb,var(--color-sistema-morado)_12%,var(--color-superficie))] text-[color-mix(in_srgb,var(--color-sistema-morado)_85%,var(--color-texto))]"
           : !cama
-            ? "bg-naranja-suave text-naranja-texto"
+            ? fuera
+              ? "bg-relleno text-texto-secundario"
+              : "bg-naranja-suave text-naranja-texto"
             : "bg-relleno text-texto",
       )}
     >
@@ -88,6 +93,11 @@ export function CajaCama({
           >
             {cama ?? "Sin cama"}
           </span>
+        </>
+      ) : !cama && fuera ? (
+        <>
+          <Icono nombre="salir" tamano={14} grosor={2.2} />
+          <span className="mt-0.5 text-[9px] font-semibold">Fuera</span>
         </>
       ) : !cama ? (
         <>

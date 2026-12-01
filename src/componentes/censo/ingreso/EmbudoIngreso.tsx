@@ -151,6 +151,9 @@ import { FotoHoja } from "@/componentes/censo/bateria/FotoHoja";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import { abrirCamara } from "@/app/(personal)/_piso/FotoDePendiente";
+import { liberarCamaFueraAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
+import { CamasApartadas } from "@/componentes/censo/salidas/CamasApartadas";
+import { camaApartadaDe } from "@/componentes/censo/salidas/camas-apartadas";
 
 const ESPERA_TOQUE = 170;
 
@@ -296,6 +299,8 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
   const [dxError, setDxError] = useState(false);
   const [nssInfo, setNssInfo] = useState<PacientePorNss | null>(null);
   const [camaEscrita, setCamaEscrita] = useState("");
+  // Camas apartadas que se liberaron aquí con "Liberar y usar" (0180): ya están libres.
+  const [liberadas, setLiberadas] = useState<readonly string[]>([]);
   const temporizador = useRef<number | null>(null);
 
   const estadoInicial = (via: ViaIngreso): Estado => {
@@ -1360,20 +1365,25 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
         };
       case "cama": {
         const escrita = camaEscrita.trim().toUpperCase();
+        const camasLibres = [...datos.camasLibres, ...liberadas];
+        const apartadas = datos.camasApartadas
+          .filter((c) => !liberadas.includes(c.cama))
+          .map(camaApartadaDe);
         const ocupada =
-          escrita !== "" && datos.camasOcupadas.some((c) => c.toUpperCase() === escrita);
+          escrita !== "" &&
+          datos.camasOcupadas.some((c) => c.toUpperCase() === escrita && !liberadas.includes(c));
         // Con catálogo, una cama escrita que no está en él se acepta pero no es censable.
         const fueraDeCatalogo =
           datos.camasCatalogo &&
           escrita !== "" &&
           !ocupada &&
-          !datos.camasLibres.some((c) => c.toUpperCase() === escrita);
+          !camasLibres.some((c) => c.toUpperCase() === escrita);
         return {
           seccion: "Cama",
           pregunta: "¿En qué cama queda?",
           ayuda: datos.camasCatalogo
             ? "Camas libres del piso ahora mismo."
-            : datos.camasLibres.length
+            : camasLibres.length
               ? "Camas que el piso usó hace poco y hoy están libres."
               : "Escribe la cama o déjalo en espera.",
           contenido: (
@@ -1389,12 +1399,9 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   onClick={() => elegir((x) => ({ ...x, cama: "espera" }))}
                 />
               </GrupoOpcionesEmbudo>
-              {datos.camasLibres.length ? (
-                <GrupoOpcionesEmbudo
-                  titulo={`Libres ahora · ${datos.camasLibres.length}`}
-                  columnas={4}
-                >
-                  {datos.camasLibres.map((c) => (
+              {camasLibres.length ? (
+                <GrupoOpcionesEmbudo titulo={`Libres ahora · ${camasLibres.length}`} columnas={4}>
+                  {camasLibres.map((c) => (
                     <button
                       key={c}
                       type="button"
@@ -1412,8 +1419,19 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   ))}
                 </GrupoOpcionesEmbudo>
               ) : null}
+              <CamasApartadas
+                apartadas={apartadas}
+                alUsar={async (c) => {
+                  // Se libera ya (queda registrado quién); el ingreso la ocupa al confirmar.
+                  const r = await liberarCamaFueraAccion(c.estanciaId, crypto.randomUUID());
+                  if (!r.ok) return r.error;
+                  setLiberadas((x) => [...x, c.cama]);
+                  elegir((x) => ({ ...x, cama: c.cama }));
+                  return null;
+                }}
+              />
               <EncabezadoGrupo>
-                {datos.camasLibres.length ? "O escribe otra" : "Escríbela"}
+                {camasLibres.length ? "O escribe otra" : "Escríbela"}
               </EncabezadoGrupo>
               <CampoEmbudo
                 etiqueta="Otra cama"

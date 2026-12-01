@@ -1,5 +1,5 @@
 import type { CensoCrudo, GrupoPendiente, HoyEnElPisoCrudo } from "./censo";
-import { camaAjena, fueraPasaDelUmbral, normalizarConfig } from "./censo";
+import { camaAjena, fueraPasaDelUmbral, fueraSinCama, normalizarConfig } from "./censo";
 import { fechaMerida, paredMerida } from "./fechas";
 
 /**
@@ -45,6 +45,8 @@ export interface OcupacionTablero {
  */
 export interface FueraTablero {
   total: number;
+  /** De ellos, sin cama (se liberó al salir o después; 0180). */
+  sinCama: number;
   umbralHoras: number;
   /** Los que llevan fuera más del umbral (al leer, sin proceso en segundo plano). */
   mucho: { estanciaId: string; nombre: string; cama: string | null }[];
@@ -182,7 +184,10 @@ export function armarTablero(
   const oc = hoy.ocupacion ?? censo.ocupacion;
   // Como Hoy en el piso: "en espera" es sin cama (y no de otro servicio); "en otro servicio", los
   // que están en cama de otro servicio (0151: cama_ajena).
-  const enEspera = censo.pacientes.filter((p) => p.cama === null && !camaAjena(p)).length;
+  // Fuera de la unidad sin cama (0180) no espera cama mientras está fuera.
+  const enEspera = censo.pacientes.filter(
+    (p) => p.cama === null && !camaAjena(p) && !fueraSinCama(p),
+  ).length;
   const enOtroServicio = censo.pacientes.filter((p) => camaAjena(p)).length;
   const { carga, sinTratante } = cargaPorTratante(censo);
   const umbralFuera = normalizarConfig(censo.config).fuera_alerta_horas;
@@ -200,6 +205,7 @@ export function armarTablero(
     },
     fuera: {
       total: fuera.length,
+      sinCama: fuera.filter(fueraSinCama).length,
       umbralHoras: umbralFuera,
       mucho: fuera
         .filter((p) => fueraPasaDelUmbral(p.fuera, umbralFuera, hoy.generado_en))

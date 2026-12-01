@@ -93,9 +93,15 @@ function Hechos({ t, compacto = false }: { t: DatosDelTablero; compacto?: boolea
         <b className="font-bold text-texto tabular-nums">{o.enOtroServicio}</b> en otro servicio
       </span>
       {t.fuera.total > 0 ? (
-        // Siguen en su cama (apartada): solo se dice cuántos y, si alguno pasa del umbral, cuál.
+        // Solo cuántos (y cuántos sin cama: su cama se liberó) y, si alguno pasa del umbral, cuál.
         <span data-aviso="fuera">
           <b className="font-bold text-texto tabular-nums">{t.fuera.total}</b> fuera de la unidad
+          {t.fuera.sinCama > 0 ? (
+            <span data-fuera-sin-cama="">
+              {" · "}
+              <b className="font-bold text-texto tabular-nums">{t.fuera.sinCama}</b> sin cama
+            </span>
+          ) : null}
           {t.fuera.mucho.length ? (
             <span className="font-semibold text-naranja-texto">
               {" "}

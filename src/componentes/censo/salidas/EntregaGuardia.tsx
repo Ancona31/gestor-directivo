@@ -36,6 +36,7 @@ import {
   fueraPasaDelUmbral,
   haceCuantoFuera,
   queYDonde,
+  fueraSinCama,
   textoFuera,
   textoHistorialSalida,
   UMBRAL_FUERA_FABRICA,
@@ -254,7 +255,7 @@ export function EntregaGuardia({
       <ListaPortada
         renglones={ps.map(
           (p) =>
-            `${camaAjena(p) ? `${p.cama ?? "Sin cama"} (otro servicio)` : (p.cama ?? "En espera")} · ${p.paciente.nombre}${p.fuera ? " · fuera de la unidad" : ""}`,
+            `${camaAjena(p) ? `${p.cama ?? "Sin cama"} (otro servicio)` : (p.cama ?? "En espera")} · ${p.paciente.nombre}${p.fuera ? (fueraSinCama(p) ? " · fuera de la unidad · cama liberada" : " · fuera de la unidad") : ""}`,
         )}
         vacio="Nada que entregar en esta sección."
       />
@@ -316,14 +317,14 @@ export function EntregaGuardia({
                 </span>
               ) : null}
               {p.fuera ? (
-                // Sobria: sigue en su cama (apartada); grave sigue siendo lo que grita.
+                // Sobria: su cama apartada (o "sin cama" si se liberó); grave sigue siendo lo que grita.
                 <span
                   data-fuera=""
                   className="inline-flex items-center gap-1 text-pie text-texto-secundario"
                 >
                   <Icono nombre="salir" tamano={13} grosor={2.2} />
                   <span suppressHydrationWarning>
-                    {textoFuera(p.fuera)} ·{" "}
+                    {textoFuera(p.fuera, new Date(), fueraSinCama(p))} ·{" "}
                     <span
                       data-antiguedad-fuera=""
                       data-alerta={fueraPasaDelUmbral(p.fuera, umbralFuera) ? "" : undefined}

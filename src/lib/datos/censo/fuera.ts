@@ -1,6 +1,7 @@
 /**
- * "Fuera de la unidad" (0166): envoltorios tipados de app.fn_sale_de_unidad, fn_regreso_a_unidad,
- * fn_deshacer_salida_unidad y fn_configurar_alerta_fuera. Con el cliente de la sesión de quien
+ * "Fuera de la unidad" (0166, 0180): envoltorios tipados de app.fn_sale_de_unidad,
+ * fn_regreso_a_unidad, fn_deshacer_salida_unidad, fn_liberar_cama_fuera, fn_deshacer_liberar_cama
+ * y fn_configurar_alerta_fuera. Con el cliente de la sesión de quien
  * captura: la base valida servicio, rol, reglas y RLS. Nunca con la clave de servicio.
  */
 import type { Database } from "@/tipos/bd";
@@ -34,7 +35,10 @@ export type ResultadoSalidaUnidad = SalidaDeUnidad & {
   repetido?: boolean;
 };
 
-/** Sale de la unidad. `salioEn` omitido = ahora (lo pone la base). Idempotente por `clave`. */
+/**
+ * Sale de la unidad. `salioEn` omitido = ahora (lo pone la base). `guardaCama`: con cama propia es
+ * obligatorio (true = apartada, false = se libera). Idempotente por `clave`.
+ */
 export async function salirDeUnidad(
   cliente: ClienteSupabase,
   estanciaId: string,
@@ -44,6 +48,7 @@ export async function salirDeUnidad(
     motivoTexto?: string;
     salioEn?: string;
     clave?: string;
+    guardaCama?: boolean;
   },
 ): Promise<ResultadoSalidaUnidad> {
   return (await llamar(cliente, "fn_sale_de_unidad", {
@@ -53,19 +58,47 @@ export async function salirDeUnidad(
     ...(d.motivoTexto ? { p_motivo_texto: d.motivoTexto } : {}),
     ...(d.salioEn ? { p_salio_en: d.salioEn } : {}),
     ...(d.clave ? { p_clave_idempotencia: d.clave } : {}),
+    ...(d.guardaCama !== undefined ? { p_guarda_cama: d.guardaCama } : {}),
   })) as ResultadoSalidaUnidad;
 }
 
-/** Regresó. `regresoEn` omitido = ahora. Idempotente por `clave`. */
+/**
+ * Regresó. `regresoEn` omitido = ahora. Si su cama se liberó, pide `cama` (la valida la regla de
+ * cama única) o `enEspera`. Idempotente por `clave`.
+ */
 export async function regresarAUnidad(
   cliente: ClienteSupabase,
   estanciaId: string,
-  d: { regresoEn?: string; clave?: string } = {},
+  d: { regresoEn?: string; clave?: string; cama?: string; enEspera?: boolean } = {},
 ): Promise<ResultadoSalidaUnidad> {
   return (await llamar(cliente, "fn_regreso_a_unidad", {
     p_estancia: estanciaId,
     ...(d.regresoEn ? { p_regreso_en: d.regresoEn } : {}),
     ...(d.clave ? { p_clave_idempotencia: d.clave } : {}),
+    ...(d.cama ? { p_cama: d.cama } : {}),
+    ...(d.enEspera ? { p_en_espera: true } : {}),
+  })) as ResultadoSalidaUnidad;
+}
+
+/** Libera la cama apartada de quien sigue fuera (ficha o "Liberar y usar"). Idempotente por clave. */
+export async function liberarCamaFuera(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  clave?: string,
+): Promise<ResultadoSalidaUnidad> {
+  return (await llamar(cliente, "fn_liberar_cama_fuera", {
+    p_estancia: estanciaId,
+    ...(clave ? { p_clave_idempotencia: clave } : {}),
+  })) as ResultadoSalidaUnidad;
+}
+
+/** Deshace la liberación (10 min) si la cama sigue libre. */
+export async function deshacerLiberarCama(
+  cliente: ClienteSupabase,
+  salidaId: string,
+): Promise<ResultadoSalidaUnidad> {
+  return (await llamar(cliente, "fn_deshacer_liberar_cama", {
+    p_salida: salidaId,
   })) as ResultadoSalidaUnidad;
 }
 

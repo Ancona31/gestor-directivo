@@ -5,8 +5,11 @@
  *
  *   Sale de la unidad: ¿A qué unidad va? (lista del jefe + "Otra") → ¿A qué va? (Estudio,
  *   Interconsulta, Procedimiento, Otro escrito) → ¿A qué hora salió? (Ahora, de un toque, u otra
- *   hora) → resumen.
- *   Regresó (con otra hora): ¿A qué hora regresó? (Ahora u otra hora); guarda en ese toque.
+ *   hora) → ¿Se guarda su cama? (Se guarda / Se libera, sin opción preseleccionada; solo si tiene
+ *   cama propia, 0180) → resumen.
+ *   Regresó (con otra hora): ¿A qué hora regresó? (Ahora u otra hora); guarda en ese toque. Si su
+ *   cama se liberó, además ¿A qué cama regresa? (la que tenía si sigue libre, las libres, o en
+ *   espera de cama si no hay).
  */
 import {
   ETIQUETA_MOTIVO_SALIDA,
@@ -68,8 +71,19 @@ function pasosHora(
   return pasos;
 }
 
-/** Sale de la unidad. `unidades`: la lista que teclea el jefe en Configuración › Servicio. */
-export function pasosFuera(a: Respuestas, unidades: readonly string[], ahora: Date): PasoSalida[] {
+export const GUARDA = "guarda";
+export const LIBERA = "libera";
+
+/**
+ * Sale de la unidad. `unidades`: la lista que teclea el jefe en Configuración › Servicio. `cama`:
+ * su cama propia (null si está en espera o en cama de otro servicio: no se pregunta).
+ */
+export function pasosFuera(
+  a: Respuestas,
+  unidades: readonly string[],
+  ahora: Date,
+  cama: string | null = null,
+): PasoSalida[] {
   // El destino es obligatorio (la marca dice "en <destino>"): sin "Sin anotar".
   const pasos: PasoSalida[] = pasosDestino(a, unidades, "", undefined, "¿A qué unidad va?").map(
     (p) => ({
@@ -99,6 +113,31 @@ export function pasosFuera(a: Respuestas, unidades: readonly string[], ahora: Da
       depende: "fm",
     });
   pasos.push(...pasosHora(a, "fh", "¿A qué hora salió?", "Salió", ahora));
+  if (cama)
+    // Sin opción preseleccionada: hay hospitales donde tarda uno o dos días en volver.
+    pasos.push({
+      id: "fc",
+      pregunta: "¿Se guarda su cama?",
+      ayuda: `Cama ${cama}. Si va a tardar en volver, libérala para otro paciente.`,
+      resumen: "Su cama",
+      opciones: [
+        {
+          valor: GUARDA,
+          titulo: "Se guarda",
+          descripcion: `La ${cama} queda apartada; nadie la ocupa`,
+          icono: "cama",
+          color: "azul",
+        },
+        {
+          valor: LIBERA,
+          titulo: "Se libera",
+          descripcion: `La ${cama} queda libre; al volver se le asigna cama`,
+          icono: "salir",
+          color: "gris",
+        },
+      ],
+      formato: (v) => (v === LIBERA ? `Se libera la ${cama}` : `Se guarda la ${cama}`),
+    });
   return pasos;
 }
 
@@ -108,6 +147,8 @@ export interface PlanFuera {
   motivoTexto?: string;
   /** null = ahora (lo pone la base al guardar). */
   salioEn: string | null;
+  /** null = no tiene cama propia (no se preguntó). */
+  guardaCama: boolean | null;
 }
 
 /** Hora elegida: null con "Ahora"; la más reciente no futura con otra hora. */
@@ -123,16 +164,90 @@ export function planFuera(a: Respuestas, ahora: Date): PlanFuera {
     motivo,
     motivoTexto: motivo === "otro" ? a.fm_txt?.trim() || undefined : undefined,
     salioEn: horaElegida(a, "fh", ahora),
+    guardaCama: a.fc === GUARDA ? true : a.fc === LIBERA ? false : null,
   };
+}
+
+/** Lo que pasa con su cama, para el resumen y la pantalla "Hecho". */
+export function textoCamaAlSalir(cama: string | null, guarda: boolean | null): string | null {
+  if (!cama) return null;
+  return guarda === false
+    ? `Su cama ${cama} queda libre para otro paciente`
+    : `Su cama ${cama} queda apartada`;
 }
 
 export function textoConfirmarFuera(): string {
   return "Registrar salida";
 }
 
-/** Regresó a otra hora (desde la ficha, "Regresó antes"): la hora y guarda. */
-export function pasosRegreso(a: Respuestas, ahora: Date, salio: string): PasoSalida[] {
-  return pasosHora(a, "rh", "¿A qué hora regresó?", "Regresó", ahora, true).map((p, i) =>
-    i === 0 ? { ...p, ayuda: `Salió ${horaCorta(salio, ahora)}.` } : p,
+export const ESPERA = "__espera";
+
+/** Para "Regresó" cuando su cama se liberó (0180). */
+export interface CamaDeRegreso {
+  /** La que tenía (se liberó). */
+  liberada: string | null;
+  /** Camas libres del piso ahora. */
+  libres: readonly string[];
+}
+
+/**
+ * Regresó (desde la ficha). Sin `pideCama`: la hora y guarda en ese toque ("Regresó antes · otra
+ * hora"). Con `pideCama` (su cama se liberó): la hora y luego la cama: primero la que tenía si
+ * sigue libre (un toque), luego las libres, y "En espera de cama" (si no hay libres, es lo único y
+ * se dice claro). No se inventan camas: solo las libres del piso.
+ */
+export function pasosRegreso(
+  a: Respuestas,
+  ahora: Date,
+  salio: string,
+  pideCama: CamaDeRegreso | null = null,
+): PasoSalida[] {
+  const pasos = pasosHora(a, "rh", "¿A qué hora regresó?", "Regresó", ahora, !pideCama).map(
+    (p, i) => (i === 0 ? { ...p, ayuda: `Salió ${horaCorta(salio, ahora)}.` } : p),
   );
+  if (!pideCama) return pasos;
+  const suya =
+    pideCama.liberada && pideCama.libres.includes(pideCama.liberada) ? pideCama.liberada : null;
+  const otras = pideCama.libres.filter((c) => c !== suya);
+  const hay = !!suya || otras.length > 0;
+  pasos.push({
+    id: "rc",
+    pregunta: "¿A qué cama regresa?",
+    ayuda: hay
+      ? [
+          pideCama.liberada ? `Su cama ${pideCama.liberada} se liberó` : null,
+          suya ? "sigue libre" : pideCama.liberada ? "ya la ocupa otro" : null,
+        ]
+          .filter(Boolean)
+          .join(" y ") + "."
+      : "No hay camas libres. Queda en espera de cama, como cualquier paciente sin cama.",
+    resumen: "Cama",
+    rejilla: hay,
+    opciones: [
+      ...(suya
+        ? [{ valor: suya, titulo: `${suya} · su cama`, sugerida: true, inmediata: true }]
+        : []),
+      ...otras.map((c) => ({ valor: c, titulo: c, inmediata: true })),
+      {
+        valor: ESPERA,
+        titulo: hay ? "En espera" : "En espera de cama",
+        descripcion: hay ? undefined : "Regresa sin cama; se le asigna después",
+        icono: hay ? undefined : ("reloj-arena" as const),
+        color: hay ? undefined : ("naranja" as const),
+        inmediata: true,
+      },
+    ],
+    formato: (v) => (v === ESPERA ? "En espera de cama" : `Cama ${v}`),
+  });
+  return pasos;
+}
+
+/** La cama elegida al regresar sin cama: { cama } o { enEspera }; null si no se preguntó. */
+export function destinoDeRegreso(
+  a: Respuestas,
+  inmediata?: { valor: string } | null,
+): { cama: string } | { enEspera: true } | null {
+  const v = a.rc ?? inmediata?.valor;
+  if (v === undefined) return null;
+  return v === ESPERA ? { enEspera: true } : { cama: v };
 }

@@ -23,6 +23,7 @@ import {
   ETIQUETA_ESTADO,
   ETIQUETA_GRUPO,
   camaAjena,
+  fueraSinCama,
   fueraPasaDelUmbral,
   horaCorta,
   queYDonde,
@@ -391,7 +392,12 @@ function Contenido({
           color: "gris",
           vacio: "Nadie está fuera de la unidad.",
           filas: fuera.map((p) => ({
-            ...filaCenso(p, `${queYDonde(p.fuera!)} · desde ${horaCorta(p.fuera!.salio_en)}`),
+            ...filaCenso(
+              p,
+              `${queYDonde(p.fuera!)} · desde ${horaCorta(p.fuera!.salio_en)}${
+                fueraSinCama(p) ? " · sin cama" : ""
+              }`,
+            ),
             fuera: p.fuera!,
           })),
         };
@@ -663,7 +669,12 @@ function Contenido({
               className="esquina-continua flex flex-col gap-1 rounded-grupo bg-superficie px-4 pt-3.5 pb-2"
             >
               <header className="flex items-start gap-3">
-                <CajaCama cama={m.cama} ajena={p ? camaAjena(p) : false} tamano="chico" />
+                <CajaCama
+                  cama={m.cama}
+                  ajena={p ? camaAjena(p) : false}
+                  fuera={!!p?.fuera}
+                  tamano="chico"
+                />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="flex min-w-0 items-center gap-2">
                     <button
@@ -1011,7 +1022,12 @@ function ListaModal({
             key={f.clave}
             className="relative flex min-h-fila items-center gap-3 px-3 py-2.5 after:absolute after:right-0 after:bottom-0 after:left-[3.9rem] after:h-px after:bg-separador after:content-[''] last:after:hidden"
           >
-            <CajaCama cama={f.cama} ajena={p ? camaAjena(p) : false} tamano="chico" />
+            <CajaCama
+              cama={f.cama}
+              ajena={p ? camaAjena(p) : false}
+              fuera={!!p?.fuera}
+              tamano="chico"
+            />
             <button
               type="button"
               disabled={!p}
@@ -1102,7 +1118,12 @@ function ListaModal({
                 disabled={ocupado}
                 aria-label={`Regresó: ${f.nombre}`}
                 onClick={() =>
-                  regresar({ estanciaId: f.estanciaId!, nombre: f.nombre, cama: f.cama })
+                  regresar({
+                    estanciaId: f.estanciaId!,
+                    nombre: f.nombre,
+                    cama: f.cama,
+                    camaLiberada: p && fueraSinCama(p) ? (p.fuera?.cama_liberada ?? null) : null,
+                  })
                 }
                 className="boton-resorte inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento disabled:opacity-50"
               >

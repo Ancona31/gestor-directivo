@@ -1,8 +1,9 @@
 /**
  * "Fuera de la unidad" (docs/decisiones/2026-11-30-prueba-jefe-otro-servicio-labs-programar.md,
  * última sección): un paciente internado sale a un estudio, interconsulta o procedimiento en otra
- * unidad y regresa. Su cama queda apartada (sigue ocupada); la salida abierta viene en la fila del
- * censo (`fuera`, 0167) y el historial en `salidas_unidad`.
+ * unidad y regresa. Al salir se decide si su cama se guarda (apartada: sigue ocupada) o se libera
+ * (0180: queda libre para otro paciente; él sigue en el censo, fuera y sin cama). La salida abierta
+ * viene en la fila del censo (`fuera`, 0167) y el historial en `salidas_unidad`.
  *
  * Una sola forma de decirlo en todas las pantallas: "Fuera · Estudio en HGZ 1 · desde 10:30". La
  * antigüedad se mide desde la hora de salida y la alerta usa la misma regla que los pendientes
@@ -11,6 +12,8 @@
  */
 import { paredMerida, instanteDesdeParedMerida } from "../fechas";
 import { duracionCorta, haceCuanto, pasaDelUmbral } from "./antiguedad";
+import { camaAjena } from "./reglas";
+import type { ViaIngreso } from "./tipos";
 
 export type MotivoSalidaUnidad = "estudio" | "interconsulta" | "procedimiento" | "otro";
 export type CierreSalidaUnidad = "regreso" | "egreso" | "otro_servicio" | "deshecho";
@@ -30,6 +33,34 @@ export interface SalidaDeUnidad {
   cierre_registrado_en: string | null;
   creado_por: { id: string; nombre: string | null } | null;
   cerrada_por: { id: string; nombre: string | null } | null;
+  /** 0180: la cama que se liberó (al salir o después); null si se guardó. */
+  cama_liberada?: string | null;
+  cama_liberada_en?: string | null;
+  cama_liberada_por?: { id: string; nombre: string | null } | null;
+  /** 0180: la cama que tomó al regresar porque la suya se había liberado. */
+  cama_al_regresar?: string | null;
+}
+
+/** Lo de la fila del censo que decide si está fuera sin cama. */
+export interface FilaFuera {
+  fuera?: Pick<SalidaDeUnidad, "salio_en"> | null;
+  cama: string | null;
+  cama_ajena?: boolean | null;
+  via_ingreso: ViaIngreso;
+}
+
+/**
+ * Fuera de la unidad y sin cama (se liberó, o ya estaba en espera): no ocupa cama ni espera cama
+ * mientras está fuera (misma regla que app.fuera_sin_cama).
+ */
+export function fueraSinCama(f: FilaFuera): boolean {
+  return !!f.fuera && f.cama === null && !camaAjena(f);
+}
+
+/** "Fuera · 3 · sin cama 2" (tablero y Hoy en el piso): cuántos fuera y cuántos de ellos sin cama. */
+export function cuentaFuera(filas: readonly FilaFuera[]): { total: number; sinCama: number } {
+  const fuera = filas.filter((f) => f.fuera);
+  return { total: fuera.length, sinCama: fuera.filter(fueraSinCama).length };
 }
 
 /** Umbral de fábrica de "lleva mucho fuera" (banderas.censo.fuera_alerta_horas). */
@@ -76,12 +107,35 @@ export function queYDonde(s: Pick<SalidaDeUnidad, "motivo" | "motivo_texto" | "d
   return `${motivoDeSalida(s)} en ${s.destino}`;
 }
 
-/** La marca sobria: "Fuera · Estudio en HGZ 1 · desde 10:30". */
+/** La marca sobria: "Fuera · Estudio en HGZ 1 · desde 10:30" (y " · sin cama" si no tiene). */
 export function textoFuera(
   s: Pick<SalidaDeUnidad, "motivo" | "motivo_texto" | "destino" | "salio_en">,
   ahora: string | Date = new Date(),
+  sinCama = false,
 ): string {
-  return `Fuera · ${queYDonde(s)} · desde ${horaCorta(s.salio_en, ahora)}`;
+  return `Fuera · ${queYDonde(s)} · desde ${horaCorta(s.salio_en, ahora)}${sinCama ? " · sin cama" : ""}`;
+}
+
+/**
+ * Lo de su cama mientras está fuera, para la ficha y la entrega: "cama 104 apartada", "su cama 104
+ * se liberó" o "sin cama". `cama` es la de la estancia ahora.
+ */
+export function textoCamaFuera(
+  s: Pick<SalidaDeUnidad, "cama_liberada">,
+  cama: string | null,
+): string {
+  if (cama) return `cama ${cama} apartada`;
+  if (s.cama_liberada) return `su cama ${s.cama_liberada} se liberó`;
+  return "sin cama";
+}
+
+/** ¿Se puede deshacer la liberación de su cama? (10 minutos desde que se liberó). */
+export function liberacionDeshacible(
+  s: Pick<SalidaDeUnidad, "cama_liberada_en" | "cierre">,
+  ahora: string | Date = new Date(),
+): boolean {
+  if (!s.cama_liberada_en || s.cierre) return false;
+  return new Date(ahora).getTime() - Date.parse(s.cama_liberada_en) < 10 * 60_000;
 }
 
 /** ¿Lleva fuera más del umbral? (misma regla que los pendientes antiguos). */
@@ -138,5 +192,13 @@ export function textoHistorialSalida(s: SalidaDeUnidad, ahora: string | Date = n
       : s.cierre === "otro_servicio"
         ? "pasó a otro servicio estando fuera"
         : null;
-  return [tramo, dur ? `fuera ${dur}` : null, cierre].filter(Boolean).join(" · ");
+  const cama = s.cama_liberada
+    ? [
+        `cama ${s.cama_liberada} liberada${s.cama_liberada_en ? ` ${horaCorta(s.cama_liberada_en, ahora)}` : ""}`,
+        s.cama_al_regresar ? `regresó a la ${s.cama_al_regresar}` : null,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : null;
+  return [tramo, dur ? `fuera ${dur}` : null, cierre, cama].filter(Boolean).join(" · ");
 }

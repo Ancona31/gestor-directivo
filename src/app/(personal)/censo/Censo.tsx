@@ -28,6 +28,7 @@ import {
   ETIQUETA_ESTADO,
   ETIQUETA_PENDIENTE,
   camaAjena,
+  fueraSinCama,
   type EstadoEstancia,
 } from "@/lib/dominio/censo";
 import { crearPendienteAccion } from "../_piso/acciones";
@@ -103,6 +104,15 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
         </span>
       ) : p.cama ? (
         <span className="font-semibold">{p.cama}</span>
+      ) : p.fuera ? (
+        // Fuera de la unidad sin cama (0180): no espera cama mientras está fuera.
+        <span
+          className="inline-flex items-center gap-1 font-semibold text-texto-secundario"
+          title={p.fuera.cama_liberada ? `Se liberó la ${p.fuera.cama_liberada}` : "Sin cama"}
+        >
+          <Icono nombre="salir" tamano={12} grosor={2.2} />
+          Fuera
+        </span>
       ) : (
         <span className="inline-flex items-center gap-1 font-semibold text-naranja-texto">
           <Icono nombre="reloj" tamano={12} grosor={2.2} />
@@ -173,7 +183,14 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
           />
         ) : null}
         <MarcaAdjuntos p={p} />
-        {p.fuera ? <MarcaFueraFila f={p.fuera} conHace={false} className="text-pie" /> : null}
+        {p.fuera ? (
+          <MarcaFueraFila
+            f={p.fuera}
+            sinCama={fueraSinCama(p)}
+            conHace={false}
+            className="text-pie"
+          />
+        ) : null}
       </span>
     ),
   },
@@ -887,7 +904,14 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
     <FilaLista
       onClick={alAbrir}
       etiqueta={`${p.paciente.nombre}, ${textoCama(p.cama, camaAjena(p))}${p.pendientes.length ? `, ${plural(p.pendientes.length, "pendiente", "pendientes")}` : ""}`}
-      inicio={<CajaCama cama={p.cama} ajena={camaAjena(p)} semaforo={semaforoDe(p)} />}
+      inicio={
+        <CajaCama
+          cama={p.cama}
+          ajena={camaAjena(p)}
+          fuera={!!p.fuera}
+          semaforo={semaforoDe(p)}
+        />
+      }
       titulo={
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate font-semibold">{p.paciente.nombre}</span>
@@ -900,9 +924,9 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
         </span>
       }
       detalle={
-        // Fuera de la unidad: la marca ocupa la línea de datos (sigue en su cama, apartada).
+        // Fuera de la unidad: la marca ocupa la línea de datos (su cama apartada, o "sin cama").
         p.fuera ? (
-          <MarcaFueraFila f={p.fuera} className="max-w-full" />
+          <MarcaFueraFila f={p.fuera} sinCama={fueraSinCama(p)} className="max-w-full" />
         ) : (
           <span className="line-clamp-1">
             {p.paciente.edad} a · {p.paciente.sexo ?? "—"} ·{" "}

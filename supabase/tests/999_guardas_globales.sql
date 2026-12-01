@@ -494,8 +494,15 @@ begin
     ('app.sincronizar_programar(uuid)', '{}'),
     ('app.sincronizar_programar_todos()', '{}'),
     -- Fuera de la unidad (0166).
-    ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid)', '{authenticated}'),
-    ('app.fn_regreso_a_unidad(uuid, timestamptz, uuid)', '{authenticated}'),
+    -- Se guarda o se libera su cama (0180–0181).
+    ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),
+    ('app.fn_regreso_a_unidad(uuid, timestamptz, uuid, text, boolean)', '{authenticated}'),
+    ('app.fn_liberar_cama_fuera(uuid, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_liberar_cama(uuid)', '{authenticated}'),
+    ('app.fuera_sin_cama(public.estancias)', '{authenticated,service_role}'),
+    ('app.salida_tomar_cama(public.estancias, text, text)', '{}'),
+    ('app.camas_apartadas(uuid)', '{}'),
+    ('app.zona_horaria_servicio(uuid)', '{}'),
     ('app.fn_deshacer_salida_unidad(uuid, text)', '{authenticated}'),
     ('app.fn_configurar_alerta_fuera(integer)', '{authenticated}'),
     ('app.salida_unidad_json(public.salidas_de_unidad)', '{authenticated}'),

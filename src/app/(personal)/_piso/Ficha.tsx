@@ -451,7 +451,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     <div className={clases("flex flex-col", enInspector ? "gap-3.5" : "gap-4 pb-4")}>
       {!enInspector ? (
         <div className="flex items-center gap-3 px-1 pt-1">
-          <CajaCama cama={p.cama} ajena={camaAjena(p)} />
+          <CajaCama cama={p.cama} ajena={camaAjena(p)} fuera={!!p.fuera} />
           <div className="flex min-w-0 flex-col">
             <h2 className="truncate text-titulo-2 font-bold text-texto select-text">
               {p.paciente.nombre}

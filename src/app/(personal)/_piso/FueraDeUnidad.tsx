@@ -6,22 +6,28 @@
  *   neutro y sin rojo; pasado el umbral del jefe (8 h de fábrica) la antigüedad toma el tono de
  *   atención de los pendientes antiguos.
  * · useRegresar: "Regresó" de un toque (hora = ahora), con aviso, Deshacer y "Otra cama" (el cambio
- *   de cama de siempre, como segundo paso opcional).
- * · TarjetaFuera: en la ficha, la marca con "Regresó" y "Regresó antes" (otra hora).
+ *   de cama de siempre, como segundo paso opcional). Si su cama se liberó (0180) no es de un toque:
+ *   abre "Regresó" pidiendo cama (la de antes si sigue libre, las libres o en espera).
+ * · TarjetaFuera: en la ficha, la marca con "Regresó", "Regresó antes" (otra hora) y, si su cama
+ *   sigue apartada, "Liberar su cama" con confirmación en la misma tarjeta (0180).
  */
 import { useRouter } from "next/navigation";
-import { useCallback, useTransition } from "react";
+import { useCallback, useState, useTransition } from "react";
 import { Boton, EnlaceTransicion, Icono, clases } from "@/componentes/ui";
 import {
   duracionCorta,
   fueraPasaDelUmbral,
   haceCuantoFuera,
   horaCorta,
+  liberacionDeshacible,
   queYDonde,
+  textoCamaFuera,
   type SalidaDeUnidad,
 } from "@/lib/dominio/censo";
 import {
   deshacerFueraAccion,
+  deshacerLiberarCamaAccion,
+  liberarCamaFueraAccion,
   regresoAUnidadAccion,
   type RespuestaSalida,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
@@ -51,11 +57,14 @@ export function MarcaFuera({
   f,
   umbral,
   conHace = true,
+  sinCama = false,
   className,
 }: {
   f: SalidaDeUnidad;
   umbral: number;
   conHace?: boolean;
+  /** Fuera y sin cama (se liberó): " · sin cama". */
+  sinCama?: boolean;
   className?: string;
 }) {
   return (
@@ -66,6 +75,7 @@ export function MarcaFuera({
       <Icono nombre="salir" tamano={13} grosor={2.2} className="shrink-0" />
       <span className="min-w-0 truncate" suppressHydrationWarning>
         Fuera · {queYDonde(f)} · desde {horaCorta(f.salio_en)}
+        {sinCama ? <span data-fuera-sin-cama=""> · sin cama</span> : null}
         {conHace ? (
           <>
             {" · "}
@@ -83,7 +93,17 @@ export function useRegresar() {
   const router = useRouter();
   const [ocupado, iniciar] = useTransition();
   const regresar = useCallback(
-    (p: { estanciaId: string; nombre: string; cama: string | null }) =>
+    (p: {
+      estanciaId: string;
+      nombre: string;
+      cama: string | null;
+      /** Su cama se liberó y no tiene otra: "Regresó" pide cama. */
+      camaLiberada?: string | null;
+    }) => {
+      if (p.camaLiberada) {
+        router.push(`/censo/${p.estanciaId}/regreso?hora=ahora`);
+        return;
+      }
       iniciar(async () => {
         const r = comoResultado(
           await regresoAUnidadAccion(p.estanciaId, null, crypto.randomUUID()),
@@ -123,10 +143,51 @@ export function useRegresar() {
               }),
           },
         });
-      }),
+      });
+    },
     [piso, router],
   );
   return { regresar, ocupado };
+}
+
+/** "Liberar su cama" (ficha): libera ahora, con aviso y Deshacer (10 min, si sigue libre). */
+function useLiberarCama() {
+  const piso = usePiso();
+  const [ocupado, iniciar] = useTransition();
+  const deshacer = useCallback(
+    (p: { estanciaId: string; nombre: string; salidaId: string; cama: string }) =>
+      iniciar(async () => {
+        const d = comoResultado(await deshacerLiberarCamaAccion(p.estanciaId, p.salidaId));
+        if (piso.revisar(d))
+          piso.avisar({
+            titulo: `Cama ${p.cama} apartada otra vez`,
+            mensaje: p.nombre,
+            icono: "deshacer",
+            tono: "acento",
+          });
+      }),
+    [piso],
+  );
+  const liberar = useCallback(
+    (p: { estanciaId: string; nombre: string; cama: string }, alTerminar: () => void) =>
+      iniciar(async () => {
+        const r = comoResultado(await liberarCamaFueraAccion(p.estanciaId, crypto.randomUUID()));
+        alTerminar();
+        if (!piso.revisar(r)) return;
+        piso.avisar({
+          titulo: `Cama ${p.cama} liberada`,
+          mensaje: `${p.nombre} sigue fuera, sin cama`,
+          icono: "cama",
+          tono: "acento",
+          accion: {
+            etiqueta: "Deshacer",
+            alElegir: () => deshacer({ ...p, salidaId: r.valor.id }),
+          },
+        });
+      }),
+    [piso, deshacer],
+  );
+  return { liberar, deshacer, ocupado };
 }
 
 /** En la ficha: la marca con "Regresó" (un toque) y "Regresó antes" (otra hora). */
@@ -143,13 +204,18 @@ export function TarjetaFuera({
 }) {
   const piso = usePiso();
   const { regresar, ocupado } = useRegresar();
+  const lib = useLiberarCama();
+  const [confirmando, setConfirmando] = useState(false);
   const alerta = fueraPasaDelUmbral(f, piso.umbralFuera);
+  // Sin cama: si se liberó la suya, "Regresó" pide cama.
+  const camaLiberada = !cama ? (f.cama_liberada ?? null) : null;
   return (
     <section
       aria-label="Fuera de la unidad"
       data-tarjeta-fuera=""
-      className="esquina-continua flex items-center gap-3 rounded-grupo bg-superficie px-4 py-3"
+      className="esquina-continua flex flex-col rounded-grupo bg-superficie px-4 py-3"
     >
+      <div className="flex items-center gap-3">
       <span
         aria-hidden="true"
         className="inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-relleno text-texto-secundario"
@@ -161,15 +227,42 @@ export function TarjetaFuera({
         <p className="text-pie text-texto-secundario" suppressHydrationWarning>
           {queYDonde(f)} · desde {horaCorta(f.salio_en)} ·{" "}
           <HaceFuera f={f} umbral={piso.umbralFuera} />
-          {alerta ? null : cama ? ` · cama ${cama} apartada` : null}
+          {/* Con la alerta, la línea se corta: la cama la dice la línea de abajo si no tiene. */}
+          {alerta && cama ? null : (
+            <span data-cama-fuera=""> · {textoCamaFuera(f, cama)}</span>
+          )}
         </p>
-        <EnlaceTransicion
-          href={`/censo/${estanciaId}/regreso`}
-          transicion="presentar"
-          className="-ml-0.5 self-start py-1 text-pie font-semibold text-acento"
-        >
-          Regresó antes · otra hora
-        </EnlaceTransicion>
+        <span className="-ml-0.5 flex flex-wrap items-center gap-x-4 self-start">
+          <EnlaceTransicion
+            href={`/censo/${estanciaId}/regreso`}
+            transicion="presentar"
+            className="py-1 text-pie font-semibold text-acento"
+          >
+            Regresó antes · otra hora
+          </EnlaceTransicion>
+          {cama && !f.cama_liberada_en && !confirmando ? (
+            <button
+              type="button"
+              onClick={() => setConfirmando(true)}
+              className="py-1 text-pie font-semibold text-acento"
+            >
+              Liberar su cama
+            </button>
+          ) : null}
+          {!cama && f.cama_liberada && liberacionDeshacible(f) ? (
+            <button
+              type="button"
+              disabled={lib.ocupado}
+              onClick={() =>
+                lib.deshacer({ estanciaId, nombre, salidaId: f.id, cama: f.cama_liberada! })
+              }
+              className="py-1 text-pie font-semibold text-acento disabled:opacity-50"
+              suppressHydrationWarning
+            >
+              Deshacer liberación
+            </button>
+          ) : null}
+        </span>
       </div>
       <Boton
         variante="tintado"
@@ -178,10 +271,40 @@ export function TarjetaFuera({
         cargando={ocupado}
         textoCargando="Guardando…"
         aria-label={`Regresó: ${nombre}`}
-        onClick={() => regresar({ estanciaId, nombre, cama })}
+        onClick={() => regresar({ estanciaId, nombre, cama, camaLiberada })}
       >
         Regresó
       </Boton>
+      </div>
+      {confirmando && cama ? (
+        <div data-confirmar-liberar="" className="mt-3 flex animate-aparecer flex-col gap-2.5">
+          <p className="text-pie text-texto-secundario">
+            ¿Liberar la cama {cama}? Queda libre para otro paciente; {nombre} sigue en el censo, sin
+            cama, y al volver se le asigna una.
+          </p>
+          <div className="flex gap-2">
+            <Boton
+              variante="gris"
+              tamano="compacto"
+              className="flex-1"
+              disabled={lib.ocupado}
+              onClick={() => setConfirmando(false)}
+            >
+              Cancelar
+            </Boton>
+            <Boton
+              variante="relleno"
+              tamano="compacto"
+              className="flex-1"
+              cargando={lib.ocupado}
+              textoCargando="Liberando…"
+              onClick={() => lib.liberar({ estanciaId, nombre, cama }, () => setConfirmando(false))}
+            >
+              Liberar la {cama}
+            </Boton>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

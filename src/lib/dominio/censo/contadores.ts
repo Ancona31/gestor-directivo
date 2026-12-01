@@ -2,9 +2,11 @@
  * Encabezado del censo (especificación §14): hospitalizados, ingresos, egresos, pendientes de
  * egresar, estancia prolongada (número y %), cirugías realizadas y ocupación sobre camas
  * censables. Los pacientes a cargo que están en cama de OTRO servicio se cuentan aparte y no
- * suman a la ocupación (precisión del 28-nov-2026; misma cuenta que app.ocupacion_servicio).
+ * suman a la ocupación (precisión del 28-nov-2026; misma cuenta que app.ocupacion_servicio). Los
+ * que están fuera de la unidad sin cama (0180) tampoco ocupan ni esperan cama mientras están fuera.
  */
 import { CONFIG_CENSO_FABRICA, type ConfigCenso } from "./config";
+import { fueraSinCama } from "./fuera";
 import { camaAjena, estadoEfectivo, estanciaProlongada } from "./reglas";
 import type { EstadoEstancia, ViaIngreso } from "./tipos";
 
@@ -17,6 +19,8 @@ export interface FilaParaContar {
   cama_ajena?: boolean;
   cama: string | null;
   grave: boolean;
+  /** Fuera de la unidad (0166); fuera y sin cama no ocupa cama (0180). */
+  fuera?: { salio_en: string } | null;
 }
 
 export interface ContadoresEncabezado {
@@ -24,6 +28,8 @@ export interface ContadoresEncabezado {
   hospitalizados: number;
   enCamaAjena: number;
   enEsperaDeCama: number;
+  /** Fuera de la unidad sin cama (se liberó): no ocupa cama ni la espera mientras está fuera. */
+  fueraSinCama: number;
   ingresos: number;
   egresos: number;
   /** Listos para alta (incluye demorados y prealtas cumplidas) que siguen en piso. */
@@ -57,6 +63,7 @@ export function contadoresEncabezado(
 ): ContadoresEncabezado {
   let enCamaAjena = 0;
   let enEspera = 0;
+  let sinCamaFuera = 0;
   let pendientesDeEgresar = 0;
   let prolongada = 0;
   let graves = 0;
@@ -65,6 +72,7 @@ export function contadoresEncabezado(
   for (const f of filas) {
     const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora);
     if (camaAjena(f)) enCamaAjena++;
+    else if (fueraSinCama(f)) sinCamaFuera++;
     else if (f.cama === null) enEspera++;
     if (estado === "listo_para_alta" || estado === "alta_demorada") pendientesDeEgresar++;
     if (estanciaProlongada(f.dias_estancia, cfg)) prolongada++;
@@ -73,12 +81,13 @@ export function contadoresEncabezado(
     if (estado === "programado") programados++;
   }
   const hospitalizados = filas.length;
-  const ocupadas = hospitalizados - enCamaAjena;
+  const ocupadas = hospitalizados - enCamaAjena - sinCamaFuera;
   const camas = camasCensables && camasCensables > 0 ? camasCensables : null;
   return {
     hospitalizados,
     enCamaAjena,
     enEsperaDeCama: enEspera,
+    fueraSinCama: sinCamaFuera,
     ingresos: base.ingresos,
     egresos: base.egresos,
     pendientesDeEgresar,

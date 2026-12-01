@@ -39,6 +39,7 @@ import {
   deshacerEgresoAccion,
   egresarAccion,
   guardarSalidaAccion,
+  liberarCamaFueraAccion,
   marcarGraveSalidaAccion,
   deshacerCambioServicioAccion,
   otroServicioAccion,
@@ -48,6 +49,8 @@ import {
   volverAEstadoAccion,
   type RespuestaSalida,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
+import { CamasApartadas } from "./CamasApartadas";
+import type { CamaApartada } from "./camas-apartadas";
 import { EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
 import { FotoFormato } from "./FotoFormato";
 import { Hecho, type PropsHecho } from "./Hecho";
@@ -89,6 +92,8 @@ export interface PacienteSalida {
   cama: string | null;
   /** La cama es de otro servicio (0151). */
   camaAjena: boolean;
+  /** Fuera de la unidad sin cama (0180): la cama que se liberó, o "" si no tenía. */
+  fueraSinCama?: string | null;
   diagnostico: string;
   estado: EstadoEstancia;
   estadoMotivo: string | null;
@@ -148,7 +153,11 @@ export function Resuelto({ p }: { p: PacienteSalida }) {
           : "sin cama (otro servicio)"
         : p.cama
           ? `cama ${p.cama}`
-          : "en espera de cama"}{" "}
+          : p.fueraSinCama != null
+            ? p.fueraSinCama
+              ? `fuera, sin cama (tenía la ${p.fueraSinCama})`
+              : "fuera, sin cama"
+            : "en espera de cama"}{" "}
       · {p.diagnostico}
     </>
   );
@@ -545,7 +554,16 @@ export function EmbudoGrave({
 }
 
 // ── Cambio de cama ─────────────────────────────────────────────────────────────
-export function EmbudoCama({ p, libres }: { p: PacienteSalida; libres: string[] }) {
+export function EmbudoCama({
+  p,
+  libres,
+  apartadas = [],
+}: {
+  p: PacienteSalida;
+  libres: string[];
+  /** Camas apartadas por una salida de la unidad: "Liberar y usar" (0180). */
+  apartadas?: readonly CamaApartada[];
+}) {
   const borrador = useBorradorSalida(p, "cama", "Cambio de cama");
   const ahora = p.camaAjena ? (p.cama ?? "sin cama") : (p.cama ?? "en espera");
   const pasos = useCallback(
@@ -563,6 +581,33 @@ export function EmbudoCama({ p, libres }: { p: PacienteSalida; libres: string[] 
           iconoResuelto="cama"
           pasos={pasos}
           unaPregunta
+          debajoDelPrimero={
+            p.camaAjena ? null : (
+              <CamasApartadas
+                apartadas={apartadas}
+                alUsar={async (c) => {
+                  // Primero se libera (queda registrado quién), luego se usa: la cama única la valida.
+                  const l = await liberarCamaFueraAccion(c.estanciaId, nuevaClave());
+                  if (!l.ok) return l.error;
+                  const r = await cambiarCamaAccion(p.estanciaId, c.cama);
+                  if (!r.ok) return r.error;
+                  listo({
+                    titulo: `Cama ${c.cama}`,
+                    detalle: `${p.nombre} · antes ${p.cama ?? "en espera"} · era de ${c.nombre}, que sigue fuera, sin cama`,
+                    icono: "cama",
+                    color: "azul",
+                    deshacer: {
+                      hacer: async () => errorDe(await cambiarCamaAccion(p.estanciaId, p.cama)),
+                    },
+                    textoDeshecho: p.cama
+                      ? `Sigue en la cama ${p.cama}`
+                      : "Sigue en espera de cama",
+                  });
+                  return null;
+                }}
+              />
+            )
+          }
           alGuardar={async (a, o) => {
             const cama =
               o?.valor === "__espera" ? null : o && o.valor !== OTRA ? o.valor : camaElegida(a);

@@ -163,6 +163,36 @@ describe("tablero del servicio", () => {
     expect(t12.fuera.mucho).toEqual([]);
   });
 
+  it("fuera sin cama (0180): se cuenta aparte y no está «en espera de cama»", () => {
+    const salida = {
+      id: "s",
+      destino: "HGZ de prueba 1",
+      motivo: "estudio" as const,
+      motivo_texto: null,
+      salio_en: "2026-11-30T18:00:00Z",
+      creado_en: "2026-11-30T18:00:00Z",
+      cierre: null,
+      cerrada_en: null,
+      cierre_registrado_en: null,
+      creado_por: null,
+      cerrada_por: null,
+      cama_liberada: "101",
+      cama_liberada_en: "2026-11-30T18:00:00Z",
+    };
+    const t = armarTablero(
+      hoyVacio(),
+      censoCon([
+        filaPrueba({ estancia_id: "a", cama: null, fuera: salida }),
+        filaPrueba({ estancia_id: "b", cama: "102", fuera: { ...salida, cama_liberada: null } }),
+        filaPrueba({ estancia_id: "c", cama: null }),
+      ]),
+      [],
+      new Map(),
+    );
+    expect(t.fuera).toMatchObject({ total: 2, sinCama: 1 });
+    expect(t.ocupacion.enEspera).toBe(1);
+  });
+
   it("entregas con nombres, la más reciente primero, y secciones con pacientes", () => {
     const nombres = new Map([
       ["p4", "Dra. Prueba Cuatro"],

@@ -16,7 +16,13 @@ import {
   type PacienteDelCenso,
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
-import { camaAjena, formatoDiagnostico, horaCorta, queYDonde } from "@/lib/dominio/censo";
+import {
+  camaAjena,
+  formatoDiagnostico,
+  fueraSinCama,
+  horaCorta,
+  queYDonde,
+} from "@/lib/dominio/censo";
 import {
   EmbudoActualizar,
   EmbudoAltaDemorada,
@@ -33,6 +39,7 @@ import {
 } from "./EmbudosSalida";
 import { EmbudoProgramar } from "./EmbudoProgramar";
 import { EmbudoFuera, EmbudoRegreso } from "./EmbudosFuera";
+import { camaApartadaDe } from "./camas-apartadas";
 import { cuando } from "./flujo-salidas";
 
 export type ClaveSalida =
@@ -53,9 +60,12 @@ export type ClaveSalida =
 export function PaginaSalida({
   params,
   embudo,
+  busqueda,
 }: {
   params: Promise<{ estancia: string }>;
   embudo: ClaveSalida;
+  /** Parámetros de la dirección (p. ej. `?hora=ahora` en "Regresó" sin cama). */
+  busqueda?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
     <Suspense
@@ -65,7 +75,7 @@ export function PaginaSalida({
         </main>
       }
     >
-      <Contenido params={params} embudo={embudo} />
+      <Contenido params={params} embudo={embudo} busqueda={busqueda} />
     </Suspense>
   );
 }
@@ -115,22 +125,33 @@ function diagnostico(f: PacienteDelCenso): string {
 async function Contenido({
   params,
   embudo,
+  busqueda,
 }: {
   params: Promise<{ estancia: string }>;
   embudo: ClaveSalida;
+  busqueda?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { estancia } = await params;
+  const horaAhora = (await busqueda)?.hora === "ahora";
   if (!/^[0-9a-f-]{36}$/i.test(estancia)) notFound();
   // La raíz es siempre el mismo marco: si el servidor vuelve a pintar sin el paciente (egresado),
   // la pantalla "Hecho" con su Deshacer sigue a la vista.
   return (
     <MarcoSalida estanciaId={estancia}>
-      <Cuerpo estancia={estancia} embudo={embudo} />
+      <Cuerpo estancia={estancia} embudo={embudo} horaAhora={horaAhora} />
     </MarcoSalida>
   );
 }
 
-async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSalida }) {
+async function Cuerpo({
+  estancia,
+  embudo,
+  horaAhora,
+}: {
+  estancia: string;
+  embudo: ClaveSalida;
+  horaAhora: boolean;
+}) {
   const { cliente, captura } = await exigirCaptura();
   let censo: CensoDelDia;
   try {
@@ -153,6 +174,7 @@ async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSal
     nombre: f.paciente.nombre,
     cama: f.cama,
     camaAjena: camaAjena(f),
+    fueraSinCama: fueraSinCama(f) ? (f.fuera?.cama_liberada ?? "") : null,
     diagnostico: diagnostico(f),
     estado: f.estadoEfectivo,
     estadoMotivo: f.estado_motivo,
@@ -229,7 +251,18 @@ async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSal
       } catch {
         libres = [];
       }
-      return <EmbudoCama p={p} libres={libres.filter((c) => c !== f.cama)} />;
+      // Apartadas por una salida de la unidad (0180): se ven y se pueden liberar para usarlas.
+      const apartadas = censo.pacientes
+        .filter((x) => x.fuera && x.cama && !camaAjena(x) && x.estancia_id !== f.estancia_id)
+        .map((x) =>
+          camaApartadaDe({
+            ...x.fuera!,
+            cama: x.cama!,
+            estancia_id: x.estancia_id,
+            nombre: x.paciente.nombre,
+          }),
+        );
+      return <EmbudoCama p={p} libres={libres.filter((c) => c !== f.cama)} apartadas={apartadas} />;
     }
     case "tercer-nivel":
       return <EmbudoTercerNivel p={p} unidades={censo.config.unidades_destino} />;
@@ -307,6 +340,24 @@ async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSal
             estanciaId={f.estancia_id}
           />
         );
+      if (fueraSinCama(f) && f.fuera.cama_liberada) {
+        // Su cama se liberó: pide cama (la de antes si sigue libre, las libres o en espera).
+        let libres: string[] = [];
+        try {
+          libres = censo.servicio ? await leerCamasLibres(cliente, censo.servicio.id) : [];
+        } catch {
+          libres = [];
+        }
+        return (
+          <EmbudoRegreso
+            p={p}
+            salioEn={f.fuera.salio_en}
+            queDonde={queYDonde(f.fuera)}
+            pideCama={{ liberada: f.fuera.cama_liberada, libres }}
+            horaAhora={horaAhora}
+          />
+        );
+      }
       return <EmbudoRegreso p={p} salioEn={f.fuera.salio_en} queDonde={queYDonde(f.fuera)} />;
   }
 }
