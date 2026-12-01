@@ -78,7 +78,7 @@ Capturas de un toque que estos indicadores **dan por hechas** (todas dentro de e
 
 Si se aceptan las dos propuestas de un toque (tipo de herida al cierre y tipo de infección en el registro del tratante):
 
-- **Automáticos:** 11 renglones, que cubren 20 claves del manual (CAISN 01, 02, 06, 07, 08, 09, 11; CUMAE 02, 06, 07, 08, 10, 11, 12, 13, 14, 15; IN_AAS 01, 02) y todos los propios del servicio.
+- **Automáticos:** 19 claves del manual (CAISN 01, 02, 06, 07, 08, 09, 11; CUMAE 02, 06, 07, 08, 10, 11, 12, 13, 14, 15; IN_AAS 01, 02) y todos los propios del servicio.
 - **A mano cada mes, como máximo cuatro datos:** consultas otorgadas, consultas de primera vez, pacientes con cita oportuna / referidos, y horas-paciente de urgencias. Los dos primeros desaparecen si se adopta el conteo diario de consulta.
 - **Una vez (configuración):** tipo de hospital, camas censables, salas por turno, festivos, corte de mes, número de consultorios y de camillas de urgencias.
 
