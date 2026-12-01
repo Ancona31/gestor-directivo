@@ -42,7 +42,7 @@ select id, unidad_id from public.servicios where id::text like '00000000-0000-00
 insert into auth.users (id, is_anonymous) values
   ('00000000-0000-0000-0000-0000000219f1', false), ('00000000-0000-0000-0000-0000000219f2', false);
 insert into auth.users (id, is_anonymous)
-select ('00000000-0000-0000-0000-000000021' || n)::uuid, true from generate_series(901, 905) n;
+select ('00000000-0000-0000-0000-000000021' || n)::uuid, true from generate_series(901, 906) n;
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
   ('00000000-0000-0000-0000-0000000219c0', '00000000-0000-0000-0000-0000000219a1',
    '00000000-0000-0000-0000-0000000219b1', 'jefe', 'Jefe Corte A', '00000000-0000-0000-0000-0000000219f1'),
@@ -55,7 +55,8 @@ select v.id::uuid, v.u::uuid, v.s::uuid, 'residente', v.nombre
     ('00000000-0000-0000-0000-0000000219e2', '00000000-0000-0000-0000-0000000219a1', '00000000-0000-0000-0000-0000000219b1', 'Res Corte Recibe'),
     ('00000000-0000-0000-0000-0000000219e3', '00000000-0000-0000-0000-0000000219a1', '00000000-0000-0000-0000-0000000219b1', 'Res Corte Otra'),
     ('00000000-0000-0000-0000-0000000219e4', '00000000-0000-0000-0000-0000000219a2', '00000000-0000-0000-0000-0000000219b2', 'Res Corte Vecina Entrega'),
-    ('00000000-0000-0000-0000-0000000219e5', '00000000-0000-0000-0000-0000000219a2', '00000000-0000-0000-0000-0000000219b2', 'Res Corte Vecina Recibe')
+    ('00000000-0000-0000-0000-0000000219e5', '00000000-0000-0000-0000-0000000219a2', '00000000-0000-0000-0000-0000000219b2', 'Res Corte Vecina Recibe'),
+    ('00000000-0000-0000-0000-0000000219e6', '00000000-0000-0000-0000-0000000219a2', '00000000-0000-0000-0000-0000000219b2', 'Res Corte Vecina Cambio')
   ) v (id, u, s, nombre);
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado)
 select p.id, p.unidad_id, p.servicio_id, 'R2' from public.personal p
@@ -81,7 +82,17 @@ select p.unidad_id, p.servicio_id, p.id,
                      and g.id not in (r.entrega, r.recibe) order by g.nombre limit 1) end,
        app.dia_de_guardia(now()) - 30
   from public.personal p join relevos r on r.servicio = p.servicio_id
- where p.id::text like '00000000-0000-0000-0000-0000000219e%';
+ where p.id::text like '00000000-0000-0000-0000-0000000219e%' and p.nombre_completo not like '%Cambio';
+-- En B, e6 cambió de guardia «desde hoy»: hasta el día de guardia que se entrega estuvo en la que
+-- entrega; desde el corte, en otra (0220: puede cerrar la entrega de su guardia anterior).
+insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde, hasta)
+select '00000000-0000-0000-0000-0000000219a2', r.servicio, '00000000-0000-0000-0000-0000000219e6', x.g, x.desde, x.hasta
+  from relevos r,
+       lateral (values (r.entrega, r.corte - 30, r.corte - 1),
+                       ((select g.id from public.guardias g where g.servicio_id = r.servicio
+                           and g.id not in (r.entrega, r.recibe) order by g.nombre limit 1), r.corte, null::date)
+               ) x (g, desde, hasta)
+ where r.servicio = '00000000-0000-0000-0000-0000000219b2';
 -- En A, toda la guardia que entrega (solo e1) faltó su día de guardia (el anterior al corte).
 insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
 select '00000000-0000-0000-0000-0000000219a1', '00000000-0000-0000-0000-0000000219b1',
@@ -94,7 +105,7 @@ create temp table tok as
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-000000021' || n)::uuid, null, null)).id
   from generate_series(901, 903) n;
 select (app.canjear_enlace((select b from tok), ('00000000-0000-0000-0000-000000021' || n)::uuid, null, null)).id
-  from generate_series(904, 905) n;
+  from generate_series(904, 906) n;
 create temp table hechas (que text primary key, r jsonb);
 grant execute on all functions in schema pg_temp to public;
 grant select, insert on hechas to authenticated;
@@ -126,7 +137,7 @@ begin
     perform pg_temp.como(('00000000-0000-0000-0000-000000021' || (900 + n))::uuid);
     perform app.declarar_personal(('00000000-0000-0000-0000-0000000219e' || n)::uuid);
   end loop;
-  for n in 4..5 loop
+  for n in 4..6 loop
     perform pg_temp.como(('00000000-0000-0000-0000-000000021' || (900 + n))::uuid);
     perform app.declarar_personal(('00000000-0000-0000-0000-0000000219e' || n)::uuid);
   end loop;
@@ -235,6 +246,13 @@ begin
     like '42501: La entrega la cierra la Guardia % [otra_guardia]';
   -- La misma clave que usó A es otra entrega aquí (todavía no hay ninguna).
   assert (select count(*) from public.entregas_guardia) = 0;
+end $$;
+
+-- Cambió de guardia «desde hoy»: cierra la de su guardia anterior (le tocó ese día).
+select pg_temp.como('00000000-0000-0000-0000-000000021906');
+do $$
+begin
+  assert (app.estado_entrega() ->> 'puedo_cerrar')::boolean, 'cambio de guardia desde hoy';
 end $$;
 
 -- ── 5. Pasó la hora de corte: «No se entregó» y ya no se cierra ────────────────

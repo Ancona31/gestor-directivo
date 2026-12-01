@@ -91,7 +91,9 @@ select p.id, p.unidad_id, p.servicio_id, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000186%' and p.tipo = 'residente';
 update public.residentes set rotante = true, fin_rotacion = app.dia_de_guardia(now()) + 10
  where personal_id = '00000000-0000-0000-0000-0000000186c3';
-update public.residentes set rotante = true, fin_rotacion = app.dia_de_guardia(now()) - 1
+-- Rotante vencido: su rotación terminó antes del día de guardia que se entrega (el anterior al
+-- corte de las 07:00; 0220 mide la pertenencia en ese día).
+update public.residentes set rotante = true, fin_rotacion = app.dia_de_guardia(now() + interval '12 hours') - 2
  where personal_id = '00000000-0000-0000-0000-0000000186c7';
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values
   ('00000000-0000-0000-0000-0000000186c8', '00000000-0000-0000-0000-0000000186a1', '00000000-0000-0000-0000-0000000186b1', '99018601');

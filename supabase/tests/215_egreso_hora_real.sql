@@ -102,6 +102,10 @@ begin
                                  pg_temp.k('tarde'))) like '22023:%futura%';
   assert pg_temp.error_de(format($q$select app.fn_egresar_censo(%L, 'alta', 'propios_medios', p_egreso_en => now() - interval '3 hours')$q$,
                                  pg_temp.k('reciente'))) like '22023:%anterior al ingreso%';
+  -- Hasta 72 h hacia atrás (0220): el de hace 3 días no se puede declarar a 73 h.
+  assert pg_temp.error_de(format($q$select app.fn_egresar_censo(%L, 'alta', 'propios_medios', p_egreso_en => now() - interval '73 hours')$q$,
+                                 pg_temp.k('corte'))) like '22023:%72 horas%';
+  assert (pg_temp.e(pg_temp.k('corte'))).egreso_en is null;
   assert pg_temp.error_de(format($q$select app.fn_egresar_censo(%L, 'registro_invalido')$q$,
                                  pg_temp.k('tarde'))) like '22023:%registro inválido%';
   assert (pg_temp.e(pg_temp.k('tarde'))).egreso_en is null and (pg_temp.e(pg_temp.k('reciente'))).egreso_en is null;
