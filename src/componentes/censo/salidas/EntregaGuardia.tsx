@@ -31,7 +31,17 @@ import {
   type DefinicionFlujo,
   type EstadoFlujo,
 } from "@/componentes/ui";
-import { camaAjena, type EntregaDeGuardiaCrudo, type SeccionEntrega } from "@/lib/dominio/censo";
+import {
+  camaAjena,
+  fueraPasaDelUmbral,
+  haceCuantoFuera,
+  queYDonde,
+  textoFuera,
+  textoHistorialSalida,
+  UMBRAL_FUERA_FABRICA,
+  type EntregaDeGuardiaCrudo,
+  type SeccionEntrega,
+} from "@/lib/dominio/censo";
 import { CLASE_TEXTO_CAMA_AJENA } from "@/app/(personal)/_piso/piezas";
 import { registrarEntregaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { TiraEstudios } from "./montaje-estudios";
@@ -68,12 +78,19 @@ const ORDEN: SeccionEntrega[] = [
   "altas",
   "prealtas",
   "detenidos",
+  "fuera",
   "laboratorios",
 ];
 
 /** El orden fijo lo da la base (app.entrega_de_guardia); sin secciones, el de la maqueta. */
 export const ordenEntrega = (e: EntregaDeGuardiaCrudo): SeccionEntrega[] =>
-  e.secciones.length ? e.secciones.map((s) => s.clave).filter((c) => c in PORTADA_ENTREGA) : ORDEN;
+  (e.secciones.length
+    ? e.secciones.map((s) => s.clave).filter((c) => c in PORTADA_ENTREGA)
+    : ORDEN
+  ).filter(
+    // "Fuera de la unidad" vacía no agrega portada ni toque: solo se entrega si hubo algo.
+    (c) => c !== "fuera" || e.secciones.some((s) => s.clave === "fuera" && s.pacientes.length > 0),
+  );
 
 /** Las pantallas en su orden fijo: portada de cada sección (aunque esté vacía) y sus pacientes. */
 export function pantallasEntrega(e: EntregaDeGuardiaCrudo): Pantalla[] {
@@ -118,6 +135,9 @@ export function EntregaGuardia({
     return m;
   }, [entrega]);
   const total = pantallas.filter((p) => p.paciente).length;
+  const umbralFuera = Number(
+    entrega.secciones.find((x) => x.clave === "fuera")?.umbral_horas ?? UMBRAL_FUERA_FABRICA,
+  );
   const def = useMemo<DefinicionFlujo<null>>(
     () => ({ pasos: () => [...pantallas.map((p) => p.id), RESUMEN] }),
     [pantallas],
@@ -218,7 +238,7 @@ export function EntregaGuardia({
       <ListaPortada
         renglones={ps.map(
           (p) =>
-            `${camaAjena(p) ? `${p.cama ?? "Sin cama"} (otro servicio)` : (p.cama ?? "En espera")} · ${p.paciente.nombre}`,
+            `${camaAjena(p) ? `${p.cama ?? "Sin cama"} (otro servicio)` : (p.cama ?? "En espera")} · ${p.paciente.nombre}${p.fuera ? " · fuera de la unidad" : ""}`,
         )}
         vacio="Nada que entregar en esta sección."
       />
@@ -258,7 +278,11 @@ export function EntregaGuardia({
           .filter(Boolean)
           .join(" · ")}
         alertas={
-          p.paciente.alergias.length || p.anticoagulante || p.grave ? (
+          p.paciente.alergias.length ||
+          p.anticoagulante ||
+          p.grave ||
+          p.fuera ||
+          p.salidas_guardia?.length ? (
             <>
               {p.paciente.alergias.length ? (
                 <AlertaEnLinea tipo="alergia">
@@ -275,6 +299,39 @@ export function EntregaGuardia({
                   Grave{p.grave_motivo ? ` · ${p.grave_motivo}` : ""}
                 </span>
               ) : null}
+              {p.fuera ? (
+                // Sobria: sigue en su cama (apartada); grave sigue siendo lo que grita.
+                <span
+                  data-fuera=""
+                  className="inline-flex items-center gap-1 text-pie text-texto-secundario"
+                >
+                  <Icono nombre="salir" tamano={13} grosor={2.2} />
+                  <span suppressHydrationWarning>
+                    {textoFuera(p.fuera)} ·{" "}
+                    <span
+                      data-antiguedad-fuera=""
+                      data-alerta={fueraPasaDelUmbral(p.fuera, umbralFuera) ? "" : undefined}
+                      className={
+                        fueraPasaDelUmbral(p.fuera, umbralFuera)
+                          ? "font-bold text-naranja-texto"
+                          : undefined
+                      }
+                    >
+                      {haceCuantoFuera(p.fuera)}
+                    </span>
+                  </span>
+                </span>
+              ) : null}
+              {(p.salidas_guardia ?? []).map((x) => (
+                <span
+                  key={x.id}
+                  data-regreso=""
+                  className="inline-flex items-center gap-1 text-pie text-texto-secundario"
+                >
+                  <Icono nombre="entrar" tamano={13} grosor={2.2} />
+                  Regresó · {queYDonde(x)} · {textoHistorialSalida(x)}
+                </span>
+              ))}
             </>
           ) : undefined
         }

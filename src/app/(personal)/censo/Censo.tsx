@@ -33,6 +33,7 @@ import {
 import { crearPendienteAccion } from "../_piso/acciones";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { AvisoSesionVencida } from "../_piso/Estados";
+import { MarcaFuera } from "../_piso/FueraDeUnidad";
 import { AgregarPendiente, ENCABEZADO_COPIA, textoCopia, textoDiagnostico } from "../_piso/Ficha";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
 import {
@@ -172,6 +173,7 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
           />
         ) : null}
         <MarcaAdjuntos p={p} />
+        {p.fuera ? <MarcaFueraFila f={p.fuera} conHace={false} className="text-pie" /> : null}
       </span>
     ),
   },
@@ -395,6 +397,7 @@ export function Censo(props: {
         mb: props.censo.config.adjuntos_mb_por_estancia,
       }}
       umbralAntiguedad={props.censo.config.alerta_pendiente_horas}
+      umbralFuera={props.censo.config.fuera_alerta_horas}
     >
       <Contenido {...props} />
     </ProveedorPiso>
@@ -897,13 +900,18 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
         </span>
       }
       detalle={
-        <span className="line-clamp-1">
-          {p.paciente.edad} a · {p.paciente.sexo ?? "—"} ·{" "}
-          <span className={p.estanciaProlongada ? "font-semibold text-naranja-texto" : undefined}>
-            {p.dias_estancia} d
-          </span>{" "}
-          · {textoDiagnostico(p)}
-        </span>
+        // Fuera de la unidad: la marca ocupa la línea de datos (sigue en su cama, apartada).
+        p.fuera ? (
+          <MarcaFueraFila f={p.fuera} className="max-w-full" />
+        ) : (
+          <span className="line-clamp-1">
+            {p.paciente.edad} a · {p.paciente.sexo ?? "—"} ·{" "}
+            <span className={p.estanciaProlongada ? "font-semibold text-naranja-texto" : undefined}>
+              {p.dias_estancia} d
+            </span>{" "}
+            · {textoDiagnostico(p)}
+          </span>
+        )
       }
       accesorio={
         p.pendientes.length > 0 || totalAdjuntos(p) > 0 ? (
@@ -921,6 +929,12 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
       }
     />
   );
+}
+
+/** La marca "Fuera · …" con el umbral del jefe (contexto del piso). */
+function MarcaFueraFila(props: Omit<Parameters<typeof MarcaFuera>[0], "umbral">) {
+  const piso = usePiso();
+  return <MarcaFuera {...props} umbral={piso.umbralFuera} />;
 }
 
 function totalAdjuntos(p: PacienteDelCenso): number {

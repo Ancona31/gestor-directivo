@@ -17,6 +17,7 @@ import type {
   ValoracionVigente,
   ViaIngreso,
 } from "./tipos";
+import type { SalidaDeUnidad } from "./fuera";
 import type { LabPersonalizado, ResumenLabsPersonalizados } from "./laboratorios";
 import type { VigenciaLabs } from "./vigencia";
 import type { MotivoSemaforo } from "./semaforo";
@@ -139,6 +140,13 @@ export interface FilaCenso {
   cama: string | null;
   /** La cama es de otro servicio (0151): su color propio, fuera de la ocupación de Ortopedia. */
   cama_ajena?: boolean;
+  /**
+   * Fuera de la unidad (0166–0167): la salida abierta (estudio, interconsulta… en otra unidad) o
+   * null. Su cama queda apartada: sigue ocupada y cuenta en la ocupación.
+   */
+  fuera?: SalidaDeUnidad | null;
+  /** Historial: salidas que ocurrieron (regresó o egresó estando fuera), la más reciente primero. */
+  salidas_unidad?: SalidaDeUnidad[];
   via_ingreso: ViaIngreso;
   via_ingreso_detalle: string | null;
   ingreso_en: string;
@@ -412,6 +420,8 @@ export type SeccionEntrega =
   | "altas"
   | "prealtas"
   | "detenidos"
+  /** Fuera de la unidad (0168): quien está fuera y quien salió y regresó en la guardia. */
+  | "fuera"
   /** Ronda 3: laboratorios personalizados de la guardia (cada paciente con laboratorios_guardia). */
   | "laboratorios";
 
@@ -421,6 +431,8 @@ export interface EntregaDeGuardiaCrudo {
   secciones: {
     clave: SeccionEntrega;
     titulo: string;
+    /** Sección "fuera": horas a partir de las cuales se resalta (fuera_alerta_horas). */
+    umbral_horas?: number | null;
     pacientes: (FilaCenso & {
       cirugia_guardia?: {
         cirugia_id: string;
@@ -431,6 +443,8 @@ export interface EntregaDeGuardiaCrudo {
         cirujano: string | null;
       };
       laboratorios_guardia?: LabPersonalizado[];
+      /** Sección "fuera": salidas que regresaron durante la guardia. */
+      salidas_guardia?: SalidaDeUnidad[];
     })[];
   }[];
 }

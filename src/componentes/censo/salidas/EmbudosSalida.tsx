@@ -97,7 +97,7 @@ export interface PacienteSalida {
 }
 
 /** Borrador del embudo: uno por persona, paciente y embudo (reabre tras un bloqueo). */
-function useBorradorSalida(p: PacienteSalida, clave: string, titulo: string) {
+export function useBorradorSalida(p: PacienteSalida, clave: string, titulo: string) {
   return useMemo(
     () => ({
       espacio: p.espacio,
@@ -138,7 +138,7 @@ function ReiniciableInterno({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-function Resuelto({ p }: { p: PacienteSalida }) {
+export function Resuelto({ p }: { p: PacienteSalida }) {
   return (
     <>
       <b className="font-semibold text-texto">{p.nombre}</b> ·{" "}
@@ -154,9 +154,9 @@ function Resuelto({ p }: { p: PacienteSalida }) {
   );
 }
 
-const aGuardado = (r: RespuestaSalida<unknown>): ResultadoGuardado =>
+export const aGuardado = (r: RespuestaSalida<unknown>): ResultadoGuardado =>
   r.ok ? { ok: true } : { ok: false, codigo: r.codigo, error: r.error };
-const errorDe = (r: RespuestaSalida<unknown>) => (r.ok ? null : r.error);
+export const errorDe = (r: RespuestaSalida<unknown>) => (r.ok ? null : r.error);
 
 type DatosHecho = Omit<PropsHecho, "alTerminar">;
 const ContextoHecho = createContext<((h: DatosHecho) => void) | null>(null);
