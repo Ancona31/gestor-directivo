@@ -1435,6 +1435,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   }
                 />
               ) : null}
+              <EncabezadoGrupo>Dónde espera, si no es «URG» (opcional)</EncabezadoGrupo>
               <CampoEmbudo
                 etiqueta="¿Dónde espera? (opcional)"
                 nombreCampo="esperaUbicacion"

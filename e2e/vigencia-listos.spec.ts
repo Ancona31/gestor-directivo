@@ -384,7 +384,7 @@ test.describe("ingreso con foto de la hoja", () => {
       .getByLabel("Complemento diagnóstico")
       .fill("Fractura de radio distal izquierdo");
     await opcion(page, "Continuar").click();
-    await opcion(page, /En espera de cama/).click();
+    await opcion(page, /Sin cama · espera en Urgencias/).click();
     await opcion(page, /No, ninguna/).click();
     await opcion(page, /Sin alergias conocidas/).click();
     await opcion(page, /No toma/).click();
