@@ -18,7 +18,7 @@ ni grants o políticas de `estancias`, ni `fn_egresar`.
 | `57e2b7f` | 2 · cierre 9 | Una sola definición de ocupación, en la base (0243), y las pantallas la leen |
 | `3b883bd` | 1 | Foto diaria de ocupación, automática, servicio por servicio (0244); tipos regenerados |
 | `aac45eb` | — | Formato (Prettier) de los archivos de 0243 y del verificador |
-| (último) | — | Este reporte |
+| (último) | — | Este reporte (y su actualización tras fusionar `foundation` en `c58564f`) |
 
 Los commits intermedios no se verificaron uno por uno (la lista blanca de 999 entra con el de la
 foto); la verificación de abajo es la del árbol final.
@@ -207,30 +207,36 @@ Numeración de `docs/indicadores/auditoria-piso-urgencias.md` («I-n») y de
    pedido); el verificador ya impide llamadas nuevas a `fecha_merida`/`fecha_bitacora`.
 8. **Foto de días anteriores al despliegue**: la tarea reconstruye 31 días sola. ¿Se quiere más
    (la función del jefe llega a 400)?
+9. **«salió ayer/hoy» en Egresos de hoy** (0221, otro escritor): la lista usa la zona de la unidad y la
+   etiqueta la hora de Mérida fija; `e2e/egresos-de-hoy.spec.ts` falla después de las ~13:00 de
+   Mérida. Arreglo sugerido: que `diaYHora` use la zona que manda la base, o que la base mande el
+   «hoy/ayer».
 
-## Verificación (una sola corrida, árbol final)
+## Verificación (corrida final, árbol final)
 
-Guion propio, una sola vez sobre el árbol final (1 dic, 16:01–16:26 UTC = 10:01–10:26 de Mérida):
+Tras el reinicio del contenedor se fusionó otra vez `foundation` (`c58564f`: solo documentos del
+bloque quirúrgico, sin conflictos ni migraciones) y se repitió todo una vez, con Docker y Postgres
+levantados de nuevo y `node_modules` reinstalado con `npm ci` (1 dic, 22:46–23:27 UTC = 16:46–17:27
+de Mérida; la máquina en carga 15–35 sobre 4 núcleos por otros escritores):
 
 | Paso | Resultado |
 | --- | --- |
 | `npm run lint` | 0 errores |
 | `npm run tipos` | sin errores |
-| `npx vitest run --maxWorkers=3` | 75 archivos, 814 pruebas en verde |
+| `npx vitest run --maxWorkers=3` | 813 de 814; la que falló es la de tiempo de `impreso.test.ts` («45 pacientes en varias hojas», tope 8 s: tardó 10.3 s con la carga). Repetida sola al bajar la carga: 12 de 12 en verde. En la corrida anterior de esta rama (16:01 UTC) los 814 pasaron |
 | `npm run build` | compila |
-| `npm run verificar` | migraciones en orden, frontera, secretos y aislamiento en verde |
+| `BASE_REF=origin/develop npm run verificar` | migraciones en orden, frontera, secretos y aislamiento en verde |
+| `npm run formato:verificar` | en verde |
 | `BD_LOCAL=cimientos npm run bd:todo` | 65 de 65 (SQL y guiones), 0 fallas |
 | `npm run tipos:bd:verificar` (CLI supabase@3.4.0, mi stack) | `src/tipos/bd.ts` idéntico al regenerado |
 | `npm run bd:demo:probar` | doble siembra idéntica, conteos, 999, lecturas, corrida nueva y retiro |
-| `scripts/bd-reloj.sh` 00:10 · 2026-11-30 23:50 · 2026-12-31 23:50 | en verde |
-| `scripts/bd-reloj.sh` 07:05 | la primera vez no arrancó: el puerto 55471 lo tenía otro escritor (`could not bind … Address already in use`, ninguna prueba corrió); repetido en el puerto 55497: en verde |
-| e2e (Chromium; WebKit en sus pruebas): jefatura, navegacion-bloques, censo-pantallas, censo-pantallas-2, censo-contraido, censo-impreso, espera-cama, fuera-cama, fuera-de-la-unidad, egreso-hora, egresos-de-hoy, salidas, columnas-tipo-hospital | 95 en verde, 1 omitida (la de movimiento reducido, por diseño), **1 falla**: `censo-contraido.spec.ts:279` «desde el tablero: toda vía…» — al navegar del tablero al censo, la tabla seguía en «Cargando Censo» a los 5 s (tope de la prueba). La misma prueba pasó en la corrida e2e anterior de esta rama (91 en verde) y al repetir el archivo solo (16 en verde, 1 omitida). No la toqué. No encontré relación con 0240–0245 (en la demo, `censo_del_dia` no se hizo más lento: 2.8 s → 2.3 s); es la lectura del censo bajo carga, que es justo lo que trabaja el escritor de rendimiento (0230–0239). |
+| `scripts/bd-reloj.sh` 07:05 · 00:10 · 2026-11-30 23:50 · 2026-12-31 23:50 | las cuatro en verde |
+| e2e (Chromium; WebKit en sus pruebas): jefatura, navegacion-bloques, censo-pantallas, censo-pantallas-2, censo-contraido, censo-impreso, espera-cama, fuera-cama, fuera-de-la-unidad, egreso-hora, egresos-de-hoy, salidas, columnas-tipo-hospital | 94 en verde, 1 omitida (movimiento reducido, por diseño), **2 fallas, ambas en `egresos-de-hoy.spec.ts`** (de foundation, 0221): esperan «salió ayer 04:21» y la pantalla dice «salió hoy 04:21». Causa (no es de esta rama): la prueba pone la unidad en una zona donde «ahora» es mediodía, así el egreso de hace 13 h es «ayer» para la base (0221 usa `app.zona_horaria_servicio` directo), pero la etiqueta «hoy/ayer» la calcula `diaYHora` (`src/lib/dominio/censo/egresos-hoy.ts`) con la hora de Mérida fija; después de las ~13:00 de Mérida las dos no coinciden. En la corrida de las 10:01 de Mérida pasaron. No la toqué (es de otro escritor); ver «Requiere decisión» 9 |
 
-Después de la corrida: `npm run formato:verificar` (no está en la lista pedida) marcó 5 archivos
-míos sin formato; se pasaron por Prettier (solo espacios y saltos: commit aparte) y se repitieron
-sus pruebas: verificador, contadores y ocupación en verde; en `impreso.test.ts` pasan 11 y la de
-tiempo «45 pacientes en varias hojas» (< 8 s) tardó 10.7–11 s con la máquina en carga 35 sobre 4
-núcleos (otros escritores); en la corrida única, con la máquina menos cargada, pasó.
+Corrida anterior (16:01–16:26 UTC, antes del reinicio): todo en verde salvo `bd-reloj 07:05` (puerto
+ocupado por otro escritor; repetido en otro puerto: verde) y una espera de 5 s en
+`censo-contraido.spec.ts:279` (la tabla seguía «Cargando Censo»; repetida sola: 16 en verde). En la
+corrida final esa prueba pasó.
 
 Antes de la corrida única: comparación de la demo sembrada antes y después de 0240–0245
 (`cimientos_antes`/`cimientos_despues`) con la cuenta vieja del tablero sobre `censo_fila`: igual en
