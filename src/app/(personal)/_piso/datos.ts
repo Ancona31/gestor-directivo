@@ -1,6 +1,12 @@
 import { cache } from "react";
-import type { HoyEnElPisoCrudo } from "@/lib/dominio/censo";
-import { ErrorCenso, leerCensoDelDia, leerHoyEnElPiso, type CensoDelDia } from "@/lib/datos/censo";
+import type { EgresosDeHoy, HoyEnElPisoCrudo } from "@/lib/dominio/censo";
+import {
+  ErrorCenso,
+  leerCensoDelDia,
+  leerEgresosDeHoy,
+  leerHoyEnElPiso,
+  type CensoDelDia,
+} from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import { leerGuardiaEn, type GuardiaEn } from "@/lib/datos/guardias";
 import { detalleResidente } from "@/lib/dominio/guardias";
@@ -82,13 +88,22 @@ export async function cargarCenso(): Promise<Lectura<CensoDelDia>> {
   }
 }
 
-/** Hoy en el piso más el censo (la ficha se abre desde cualquier lista). */
+/**
+ * «Egresos de hoy» del censo (0221). null si no se pudo leer: el censo se ve igual y la lista dice
+ * «No se pudo leer» con «Reintentar».
+ */
+export async function cargarEgresosDeHoy(): Promise<EgresosDeHoy | null> {
+  const { cliente } = await capturaDeLaPeticion();
+  return leerEgresosDeHoy(cliente).catch(() => null);
+}
+
 /** Guardia de hoy según el rol de guardias (null si no hay rotación o falla: no se muestra). */
 export async function cargarGuardiaHoy(): Promise<GuardiaEn | null> {
   const { cliente } = await capturaDeLaPeticion();
   return leerGuardiaEn(cliente).catch(() => null);
 }
 
+/** Hoy en el piso más el censo (la ficha se abre desde cualquier lista). */
 export async function cargarHoy(): Promise<Lectura<{ hoy: HoyEnElPisoCrudo; censo: CensoDelDia }>> {
   const { cliente } = await capturaDeLaPeticion();
   try {

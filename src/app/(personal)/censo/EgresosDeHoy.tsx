@@ -1,0 +1,320 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  EstadoVacio,
+  FilaLista,
+  Icono,
+  Lista,
+  TablaDatos,
+  clases,
+  type ColumnaDatos,
+} from "@/componentes/ui";
+import {
+  formatoDiagnostico,
+  horaEgresoReal,
+  textoMedioEgreso,
+  diaYHora,
+  marcaEgreso,
+  textoTipoEgreso,
+  type EgresoDeHoy,
+  type EgresosDeHoy,
+} from "@/lib/dominio/censo";
+import { paredMerida } from "@/lib/dominio/fechas";
+import { ErrorDeLectura } from "../_piso/HistorialPendientes";
+import { CajaCama, CLASE_TEXTO_CAMA_AJENA, plural } from "../_piso/piezas";
+
+/**
+ * «Egresos de hoy» del censo (decisión del dueño, 1 dic; app.egresos_de_hoy, 0221): los egresos
+ * del día natural, solo lectura. Cama que tenía, paciente, NSS, diagnóstico, tipo de egreso (la
+ * defunción en el mismo tono sobrio que las demás), hora REAL del egreso con la marca discreta
+ * «registrado después» y quién lo registró. No hay ficha de egresados: las filas no abren nada.
+ */
+
+const dx = (e: EgresoDeHoy) => formatoDiagnostico(e.diagnostico);
+const nss = (e: EgresoDeHoy) => e.nss_completo ?? e.nss ?? "";
+
+/** Filtra por la misma búsqueda del censo (nombre, NSS, cama o diagnóstico). */
+export function egresosQueCoinciden(
+  egresos: readonly EgresoDeHoy[],
+  busqueda: string,
+): EgresoDeHoy[] {
+  const q = busqueda.trim().toLowerCase();
+  if (!q) return [...egresos];
+  return egresos.filter((e) =>
+    `${e.nombre} ${e.nss ?? ""} ${e.cama ?? ""} ${dx(e)}`.toLowerCase().includes(q),
+  );
+}
+
+function quien(e: EgresoDeHoy): string {
+  return e.registrado_por?.nombre ?? "Sin nombre";
+}
+
+/** Hora real: «13:40»; si salió un día anterior, «ayer 23:10». */
+const horaDe = (e: EgresoDeHoy, ahora: Date) =>
+  e.salio_antes ? diaYHora(e.egreso_en, ahora) : horaEgresoReal(e);
+
+/**
+ * La marca discreta: «registrado después» o, si salió un día anterior y se registró hoy,
+ * «registrado hoy · salió ayer 23:10». La hora de captura, al pasar el puntero.
+ */
+function MarcaEgreso({ e, ahora, className }: { e: EgresoDeHoy; ahora: Date; className?: string }) {
+  const texto = marcaEgreso(e, ahora);
+  if (!texto) return null;
+  return (
+    <span
+      data-registrado-despues=""
+      data-salio-antes={e.salio_antes ? "" : undefined}
+      title={
+        e.egreso_capturado_en
+          ? `Se registró a las ${paredMerida(new Date(e.egreso_capturado_en)).slice(11, 16)}`
+          : undefined
+      }
+      className={clases(
+        "inline-flex shrink-0 items-center gap-0.5 text-texto-secundario",
+        className,
+      )}
+    >
+      <Icono nombre="reloj" tamano={11} grosor={2.2} />
+      {texto}
+    </span>
+  );
+}
+
+function FallaEgresos({ alReintentar }: { alReintentar: () => void }) {
+  return (
+    <ErrorDeLectura
+      que="los egresos de hoy"
+      error="Tardó demasiado o no hubo conexión."
+      alReintentar={alReintentar}
+    />
+  );
+}
+
+function Vacio({ hayBusqueda }: { hayBusqueda: boolean }) {
+  return hayBusqueda ? (
+    <EstadoVacio
+      icono="lupa"
+      titulo="Sin resultados"
+      descripcion="Ningún egreso de hoy coincide con la búsqueda."
+    />
+  ) : (
+    <EstadoVacio
+      icono="puerta"
+      titulo="Sin egresos hoy"
+      descripcion="Los egresos del día (desde las 00:00) aparecen aquí con su hora real."
+    />
+  );
+}
+
+/** Teléfono: lista equivalente a la tabla. */
+export function ListaEgresosDeHoy({
+  egresos,
+  busqueda,
+}: {
+  egresos: EgresosDeHoy | null;
+  busqueda: string;
+}) {
+  const router = useRouter();
+  if (!egresos) return <FallaEgresos alReintentar={() => router.refresh()} />;
+  const filas = egresosQueCoinciden(egresos.egresos, busqueda);
+  if (filas.length === 0) return <Vacio hayBusqueda={busqueda.trim() !== ""} />;
+  const ahora = new Date(egresos.generado_en);
+  const deHoy = filas.filter((e) => !e.salio_antes);
+  const antes = filas.filter((e) => e.salio_antes);
+  const fila = (e: EgresoDeHoy) => (
+    <FilaLista
+      key={e.estancia_id}
+      id={`egreso-${e.estancia_id}`}
+      etiqueta={`${e.nombre}, ${textoTipoEgreso(e)} ${horaDe(e, ahora)}${
+        marcaEgreso(e, ahora) ? `, ${marcaEgreso(e, ahora)}` : ""
+      }`}
+      inicio={
+        e.cama ? (
+          <CajaCama cama={e.cama} ajena={!!e.cama_ajena} />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="esquina-continua inline-flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-relleno text-[9px] font-semibold text-texto-secundario"
+          >
+            Sin cama
+          </span>
+        )
+      }
+      titulo={<span className="truncate font-semibold">{e.nombre}</span>}
+      detalle={
+        <span data-egreso-de-hoy="" className="flex min-w-0 flex-col gap-0.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+            <span className="text-texto">{textoTipoEgreso(e)}</span>
+            <span aria-hidden="true">·</span>
+            <span className="text-texto tabular-nums">{horaDe(e, ahora)}</span>
+            <MarcaEgreso e={e} ahora={ahora} />
+          </span>
+          <span className="line-clamp-1">
+            {nss(e)} · {dx(e)}
+          </span>
+          <span className="line-clamp-1">Registró: {quien(e)}</span>
+        </span>
+      }
+      chevron={false}
+    />
+  );
+  // Aparte: los que se registraron hoy con hora real de un día anterior (auditoría, hallazgo 7).
+  return (
+    <div className="flex flex-col gap-6" data-egresos-total={filas.length}>
+      {deHoy.length ? (
+        <Lista titulo={`Egresos de hoy · ${deHoy.length}`}>{deHoy.map(fila)}</Lista>
+      ) : null}
+      {antes.length ? (
+        <Lista titulo={`Registrados hoy, salieron antes · ${antes.length}`}>
+          {antes.map(fila)}
+        </Lista>
+      ) : null}
+    </div>
+  );
+}
+
+const columnasDe = (ahora: Date): ColumnaDatos<EgresoDeHoy>[] => [
+  {
+    clave: "cama",
+    titulo: "Cama",
+    ancho: 80,
+    fija: true,
+    numerica: true,
+    valor: (e) => e.cama ?? "~",
+    celda: (e) =>
+      e.cama_ajena ? (
+        <span
+          className={`inline-flex items-center gap-1 font-semibold ${CLASE_TEXTO_CAMA_AJENA}`}
+          title="Cama de otro servicio"
+        >
+          <Icono nombre="edificio" tamano={12} grosor={2.2} />
+          {e.cama ?? "Sin cama"}
+        </span>
+      ) : (
+        <span className={clases("font-semibold", !e.cama && "text-texto-secundario")}>
+          {e.cama ?? "Sin cama"}
+        </span>
+      ),
+  },
+  {
+    clave: "nombre",
+    titulo: "Nombre",
+    ancho: 248,
+    ocultable: false,
+    copiable: true,
+    valor: (e) => e.nombre,
+    celda: (e) => <span className="truncate font-semibold">{e.nombre}</span>,
+  },
+  {
+    clave: "nss",
+    titulo: "NSS",
+    ancho: 132,
+    ocultable: false,
+    copiable: true,
+    numerica: true,
+    valor: (e) => e.nss ?? "",
+    texto: nss,
+  },
+  {
+    clave: "diagnostico",
+    titulo: "Diagnóstico",
+    ancho: 280,
+    valor: dx,
+    celda: (e) => <span className="block max-w-[17rem] truncate">{dx(e)}</span>,
+  },
+  {
+    clave: "tipo",
+    titulo: "Egreso",
+    ancho: 190,
+    valor: (e) => textoTipoEgreso(e),
+    celda: (e) => (
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate">{textoTipoEgreso(e)}</span>
+        {textoMedioEgreso(e) ? (
+          <span className="truncate text-leyenda text-texto-secundario">{textoMedioEgreso(e)}</span>
+        ) : null}
+      </span>
+    ),
+  },
+  {
+    clave: "hora",
+    titulo: "Hora",
+    ancho: 150,
+    numerica: true,
+    valor: (e) => e.egreso_en,
+    texto: (e) =>
+      `${horaDe(e, ahora)}${marcaEgreso(e, ahora) ? ` (${marcaEgreso(e, ahora)})` : ""}`,
+    celda: (e) => (
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="font-semibold tabular-nums">{horaDe(e, ahora)}</span>
+        <MarcaEgreso e={e} ahora={ahora} className="text-leyenda" />
+      </span>
+    ),
+  },
+  {
+    clave: "registro",
+    titulo: "Registró",
+    ancho: 170,
+    secundaria: true,
+    valor: quien,
+  },
+];
+
+const ENCABEZADO = "Cama\tNombre\tNSS\tDiagnóstico\tEgreso\tHora";
+const textoFila = (e: EgresoDeHoy) =>
+  [
+    e.cama ?? "",
+    e.nombre,
+    nss(e),
+    dx(e),
+    textoTipoEgreso(e),
+    paredMerida(new Date(e.egreso_en)).slice(0, 16).replace("T", " "),
+  ].join("\t");
+
+/** Escritorio: tabla densa de solo lectura (la cama fija al inicio, como el censo). */
+export function TablaEgresosDeHoy({
+  egresos,
+  busqueda,
+  densidad,
+  alCopiar,
+}: {
+  egresos: EgresosDeHoy | null;
+  busqueda: string;
+  densidad: "compacta" | "comoda";
+  alCopiar: (mensaje: string) => void;
+}) {
+  const router = useRouter();
+  const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
+  const filas = useMemo(
+    () => (egresos ? egresosQueCoinciden(egresos.egresos, busqueda) : []),
+    [egresos, busqueda],
+  );
+  const generado = egresos?.generado_en;
+  const columnas = useMemo(
+    () => columnasDe(generado ? new Date(generado) : new Date(0)),
+    [generado],
+  );
+  if (!egresos) return <FallaEgresos alReintentar={() => router.refresh()} />;
+  return (
+    <TablaDatos
+      titulo={`Egresos de hoy (datos de prueba) · ${plural(filas.length, "egreso", "egresos")}`}
+      columnas={columnas}
+      filas={filas}
+      claveFila={(e) => e.estancia_id}
+      densidad={densidad}
+      seleccion={seleccion}
+      alCambiarSeleccion={setSeleccion}
+      textoFila={textoFila}
+      encabezadoCopia={ENCABEZADO}
+      alCopiar={alCopiar}
+      etiquetaFila={(e) =>
+        `${e.nombre}, ${textoTipoEgreso(e)} ${horaDe(e, new Date(egresos.generado_en))}`
+      }
+      ordenInicial={{ clave: "hora", direccion: "asc" }}
+      altoMaximo="calc(100dvh - 6.75rem)"
+      vacio={<Vacio hayBusqueda={busqueda.trim() !== ""} />}
+    />
+  );
+}

@@ -3,6 +3,8 @@ import { ETIQUETA_GRUPO, tiempoEsperaDe } from "@/lib/dominio/censo";
 import {
   cuandoCorto,
   estadoDeLaEntrega,
+  textoEntregasNoHechas,
+  type EntregasNoHechasMes,
   type Tablero as DatosDelTablero,
 } from "@/lib/dominio/tablero";
 import { fechaLarga, hora, ICONO_GRUPO, plural } from "../_piso/formato";
@@ -41,6 +43,8 @@ interface Props {
   guardia?: GuardiaEn | null;
   /** Lecturas que fallaron: su tarjeta dice «No se pudo leer» con «Reintentar». */
   fallas?: FallasTablero;
+  /** Entregas «No se entregó» del mes por guardia (0222); null o sin ninguna: no se muestra. */
+  noHechas?: EntregasNoHechasMes | null;
 }
 
 const SIN_FALLAS: FallasTablero = { censo: false, hoy: false, entregas: false };
@@ -109,8 +113,7 @@ function Hechos({ t, compacto = false }: { t: DatosDelTablero; compacto?: boolea
         {t.espera.masAntiguo && !compacto ? (
           <span suppressHydrationWarning>
             {" "}
-            · el más antiguo{" "}
-            {/* Enlaza a su ficha (decisión del dueño, 1 dic). */}
+            · el más antiguo {/* Enlaza a su ficha (decisión del dueño, 1 dic). */}
             <EnlaceTransicion
               href={`/censo?paciente=${t.espera.masAntiguo.estanciaId}`}
               transicion="avanzar"
@@ -135,8 +138,7 @@ function Hechos({ t, compacto = false }: { t: DatosDelTablero; compacto?: boolea
           {t.relojCadera.pasados > 0 ? (
             <span className="font-semibold text-naranja-texto">
               {" "}
-              · {t.relojCadera.pasados}{" "}
-              {t.relojCadera.pasados === 1 ? "pasada" : "pasadas"} de{" "}
+              · {t.relojCadera.pasados} {t.relojCadera.pasados === 1 ? "pasada" : "pasadas"} de{" "}
               {t.relojCadera.horasRojo ?? 48} h
             </span>
           ) : null}
@@ -260,8 +262,10 @@ function Escritorio({
   programacion,
   guardia,
   fallas = SIN_FALLAS,
+  noHechas,
 }: Props) {
   const pct = textoOcupacion(t);
+  const cuentaMes = textoEntregasNoHechas(noHechas);
   const ahora = new Date(generadoEn);
   const maxCarga = Math.max(1, ...t.carga.map((c) => c.pacientes));
   const cuando = cuandos(accesos, ahora);
@@ -448,6 +452,20 @@ function Escritorio({
                   Aún no se ha entregado ninguna guardia en este servicio.
                 </p>
               )}
+              {cuentaMes && !fallas.entregas ? (
+                <p
+                  data-entregas-no-hechas=""
+                  className="mt-1.5 flex items-start gap-1.5 pt-1.5 text-[0.8125rem] text-texto-secundario shadow-[inset_0_0.5px_0_var(--color-separador)]"
+                >
+                  <Icono
+                    nombre="atencion"
+                    tamano={14}
+                    grosor={2.2}
+                    className="mt-0.5 shrink-0 text-naranja-texto"
+                  />
+                  {cuentaMes}
+                </p>
+              ) : null}
             </div>
           </TarjetaTablero>
           {antiguos ? <TarjetaPendientesAntiguos antiguos={antiguos} /> : null}
@@ -542,9 +560,11 @@ function Telefono({
   programacion,
   guardia,
   fallas = SIN_FALLAS,
+  noHechas,
 }: Props) {
   const ahora = new Date(generadoEn);
   const [ultima] = t.entregas;
+  const cuentaMes = textoEntregasNoHechas(noHechas);
   const deHoy = estadoDeLaEntrega(guardia?.entrega, ahora);
   const resumenAvisos = [
     accesos.dispositivosNuevos
@@ -669,12 +689,20 @@ function Telefono({
                   ? "No se pudo leer"
                   : deHoy
                     ? deHoy.noSeEntrego
-                      ? "No se entregó"
+                      ? deHoy.texto
                       : `${deHoy.cerrada ? "Cerrada" : "Pendiente"} · ${deHoy.cerrada ? deHoy.texto : `la cierra la Guardia ${deHoy.laCierra}`}`
                     : ultima
                       ? `${cuandoCorto(ultima.en, ahora)} · ${ultima.de} → ${ultima.a}`
                       : "Aún sin entregas"}
               </small>
+              {cuentaMes ? (
+                <small
+                  data-entregas-no-hechas=""
+                  className="block truncate text-[0.75rem] text-texto-secundario"
+                >
+                  {cuentaMes}
+                </small>
+              ) : null}
             </span>
             <Icono nombre="chevron-derecha" tamano={15} className="text-texto-cuaternario" />
           </EnlaceTransicion>

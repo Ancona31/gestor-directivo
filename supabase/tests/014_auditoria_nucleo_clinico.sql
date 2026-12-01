@@ -117,8 +117,8 @@ do $$
 declare c auditoria.cambios;
 begin
   c := pg_temp.ultimo('public.estancias', pg_temp.k('estancia'));
-  -- 0215: la hora de captura la sella el disparador en la misma escritura.
-  assert c.campos = array['egreso_capturado_en', 'egreso_en', 'egreso_tipo'], 'egreso: ' || c.campos::text;
+  -- 0215: la hora de captura la sella el disparador en la misma escritura; 0221: también quién.
+  assert c.campos = array['egreso_capturado_en', 'egreso_en', 'egreso_registrado_por', 'egreso_tipo'], 'egreso: ' || c.campos::text;
   assert c.despues ->> 'egreso_tipo' = 'alta' and c.antes -> 'egreso_tipo' = 'null'::jsonb;
   assert c.ambito = 'personal' and c.personal_declarado_id = '00000000-0000-0000-0000-0000000000c3';
 end $$;
@@ -131,7 +131,7 @@ do $$
 declare c auditoria.cambios;
 begin
   c := pg_temp.ultimo('public.estancias', pg_temp.k('estancia'));
-  assert c.campos = array['egreso_capturado_en', 'egreso_en', 'egreso_tipo'], 'deshacer: ' || c.campos::text;
+  assert c.campos = array['egreso_capturado_en', 'egreso_en', 'egreso_registrado_por', 'egreso_tipo'], 'deshacer: ' || c.campos::text;
   assert c.antes ->> 'egreso_tipo' = 'alta' and c.despues -> 'egreso_tipo' = 'null'::jsonb;
   assert c.personal_declarado_id = '00000000-0000-0000-0000-0000000000c3' and c.ambito = 'personal';
 end $$;
