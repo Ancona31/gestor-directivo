@@ -469,6 +469,10 @@ begin
     ('app.fn_configurar_corte_entrega(time without time zone)', '{authenticated}'),
     ('app.entrega_del_relevo(uuid, date)', '{}'),
     ('app.guardia_que_cierra(uuid, uuid, date)', '{}'),
+    -- Egresos del día natural en el censo y de la guardia (0221).
+    ('app.egresos_de_hoy()', '{authenticated}'),
+    ('app.egresos_de_la_guardia()', '{authenticated}'),
+    ('app.egresos_entre(uuid, timestamptz, timestamptz)', '{}'),
     ('app.rotar_orden(uuid[], integer)', '{}'),
     ('app.fn_ordenar_rotacion(uuid[])', '{authenticated}'),
     ('app.relevo_de_entrega(uuid, timestamptz)', '{}'),

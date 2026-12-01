@@ -50,6 +50,11 @@ import {
   textoFuera,
   textoHistorialSalida,
   UMBRAL_FUERA_FABRICA,
+  diaYHora,
+  horaEgresoReal,
+  marcaEgreso,
+  textoTipoEgreso,
+  type EgresosDeHoy,
   type EntregaDeGuardiaCrudo,
   type SeccionEntrega,
 } from "@/lib/dominio/censo";
@@ -194,8 +199,14 @@ export function EntregaGuardia({
   relevo,
   estado,
   esJefe = false,
+  egresos = null,
 }: {
   entrega: EntregaDeGuardiaCrudo;
+  /**
+   * Egresos de la guardia (app.egresos_de_la_guardia, 0221) con su hora real y la marca
+   * «registrado después» (auditoría de cierre de Piso, hallazgo 7); null si no se pudo leer.
+   */
+  egresos?: EgresosDeHoy | null;
   /** Guardia que entrega y guardia que recibe según la rotación; null sin guardias configuradas. */
   relevo: RelevoDeLaEntrega | null;
   /**
@@ -558,6 +569,33 @@ export function EntregaGuardia({
             );
           })}
         </GrupoResumen>
+        {egresos && egresos.egresos.length ? (
+          <div data-egresos-guardia="">
+            <GrupoResumen titulo={`Egresos de la guardia · ${egresos.egresos.length}`}>
+              {egresos.egresos.map((e) => {
+                const ahora = new Date(egresos.generado_en);
+                const marca = marcaEgreso(e, ahora, "en la guardia");
+                return (
+                  <FilaResumen
+                    key={e.estancia_id}
+                    id={`eg-${e.estancia_id}`}
+                    clave={e.cama ?? "Sin cama"}
+                    valor={e.nombre}
+                    detalle={[
+                      textoTipoEgreso(e),
+                      e.salio_antes ? diaYHora(e.egreso_en, ahora) : horaEgresoReal(e),
+                      marca,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    data-registrado-despues={marca ? "" : undefined}
+                    disabled
+                  />
+                );
+              })}
+            </GrupoResumen>
+          </div>
+        ) : null}
         <p className="mx-1.5 mt-4 text-pie text-texto-secundario">
           Las eventualidades de la guardia se dicen de palabra; no van aquí.
         </p>
