@@ -126,6 +126,7 @@ begin
     ('estancia_egresos_deshechos', 'evidencia inmutable de solo inserción escrita por app.fn_deshacer_egreso; el deshacer también queda en la auditoría de estancias'),
     ('pendientes_vistos', 'registro de solo inserción de quién abrió qué pendiente (novedad por persona); no es dato clínico ni se edita'),
     ('eventos_acceso', 'registro de solo inserción de los eventos del acceso (desbloqueos, PIN, passkeys); ya es la bitácora de lo que registra'),
+    ('fotos_ocupacion', 'cálculo derivado que escriben solo la tarea programada y la reconstrucción (0244); no es captura de nadie y se rehace cada hora el día en curso'),
     ('rol_tratante', 'puntero técnico del rol que mueve app.asignar_medico_rol; cada asignación queda en la auditoría de estancias (medico_tratante_id)');
 
   select string_agg(c.relname, ', ' order by c.relname) into culpables
@@ -531,7 +532,23 @@ begin
     ('app.umbral_espera_cama(uuid)', '{authenticated,service_role}'),
     ('app.llegada_urgencias(public.estancias)', '{authenticated}'),
     ('app.llegada_urgencias_aproximada(public.estancias)', '{authenticated}'),
-    ('app.sincronizar_espera_cama(uuid, timestamptz)', '{}'),
+    ('app.sincronizar_espera_cama(uuid, timestamptz, timestamptz, text)', '{}'),
+    -- Esperas de cama por tramo, con origen; base de la llegada en todo ingreso (0242).
+    ('app.espera_inicio(public.esperas_de_cama)', '{authenticated}'),
+    ('app.espera_tiempo_fuera(public.esperas_de_cama)', '{authenticated}'),
+    ('app.espera_duracion(public.esperas_de_cama)', '{authenticated}'),
+    ('app.registrar_llegada_urgencias(uuid, timestamptz, boolean)', '{}'),
+    -- Zona de la unidad (0240, 0245), umbral oficial (0241), ocupación única (0243), foto diaria (0244).
+    ('app.fecha_local(timestamptz, text)', '{authenticated,service_role}'),
+    ('app.zona_horaria_de_fabrica()', '{authenticated,service_role}'),
+    ('app.zona_horaria_sesion()', '{authenticated,service_role}'),
+    ('app.umbral_indicador_espera_urgencias(uuid)', '{authenticated,service_role}'),
+    ('app.ocupacion_cuenta_a_cargo_de_otro()', '{authenticated,service_role}'),
+    ('app.ocupacion_en(uuid, timestamptz)', '{authenticated,service_role}'),
+    ('app.guardar_foto_ocupacion(uuid, date, boolean)', '{}'),
+    ('app.tomar_fotos_ocupacion_servicio(uuid)', '{}'),
+    ('app.tomar_fotos_ocupacion()', '{}'),
+    ('app.fn_reconstruir_fotos_ocupacion(date, date)', '{authenticated}'),
     ('app.fn_deshacer_salida_unidad(uuid, text)', '{authenticated}'),
     ('app.fn_configurar_alerta_fuera(integer)', '{authenticated}'),
     ('app.salida_unidad_json(public.salidas_de_unidad)', '{authenticated}'),
