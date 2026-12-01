@@ -130,6 +130,8 @@ export interface IngresoHecho {
   resultado: "creada" | "repetida" | "ya_internado";
   estado: EstadoEstancia;
   hechos: string[];
+  /** La batería de laboratorio guardada (para ligarle la foto de la hoja); null si no hubo. */
+  bateriaId?: string | null;
 }
 
 /** Clave estable de una acción posterior al ingreso (para no repetirla al reintentar). */
@@ -265,6 +267,16 @@ export async function confirmarIngreso(entrada: {
       .select("estado")
       .eq("id", estanciaId)
       .maybeSingle();
+    // La batería (también si ya se había guardado en un intento anterior): por su clave.
+    const bateriaId = plan.despues.some((a) => a.tipo === "bateria")
+      ? ((
+          await cliente
+            .from("baterias_laboratorio")
+            .select("id")
+            .eq("clave_idempotencia", claves.bateria)
+            .maybeSingle()
+        ).data?.id ?? null)
+      : null;
     return {
       ok: true,
       valor: {
@@ -272,6 +284,7 @@ export async function confirmarIngreso(entrada: {
         resultado: r.resultado,
         estado: (e?.estado ?? r.estado) as EstadoEstancia,
         hechos: [...hechos],
+        bateriaId,
       },
     };
   } catch (e) {

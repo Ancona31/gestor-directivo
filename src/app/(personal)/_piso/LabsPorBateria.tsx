@@ -15,12 +15,14 @@ import { useEffect, useState } from "react";
 import { Aviso, Boton, Esqueleto, FilaLista, Icono, Lista, Modal } from "@/componentes/ui";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import { CapturaBateria } from "@/componentes/censo/bateria/CapturaBateria";
+import { FotoHoja } from "@/componentes/censo/bateria/FotoHoja";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   RENGLONES_FIJOS,
   bateriaEnBlanco,
+  bateriaTieneValores,
   entradaDeBateria,
   fechaMerida,
   horaMerida,
@@ -28,6 +30,7 @@ import {
   renglonesHabituales,
   textoAntiguedadToma,
   textoDia,
+  vigenciaDeToma,
   type BateriaLeida,
   type BorradorBateria,
   type FijoBateria,
@@ -127,8 +130,27 @@ export function LabsPorBateria({ p }: { p: PacienteDelCenso }) {
                 </span>
               }
               accion={
-                <span className="pr-1 text-pie text-texto-secundario">
+                <span className="pr-1 text-pie text-texto-secundario" suppressHydrationWarning>
                   {textoAntiguedadToma(b.tomado_en)}
+                  {(() => {
+                    // Vigencia (0155): solo la toma con el valor vigente de un requerido.
+                    const v = vigenciaDeToma(
+                      p.vigencia_labs,
+                      Object.values(b.fijos).flatMap((x) => (x?.vigente ? [x.laboratorio_id] : [])),
+                    );
+                    return v ? (
+                      <>
+                        {" · "}
+                        <span
+                          data-vigencia-toma={b.id ?? "legado"}
+                          data-atencion={v.atencion ? "" : undefined}
+                          className={v.atencion ? "font-semibold text-naranja-texto" : undefined}
+                        >
+                          {v.texto.charAt(0).toLowerCase() + v.texto.slice(1)}
+                        </span>
+                      </>
+                    ) : null;
+                  })()}
                 </span>
               }
               pie={[
@@ -375,7 +397,6 @@ function CapturarLabs({
   // Foto: la tomada (en recorte) y la recortada que espera al guardado.
   const [tomada, setTomada] = useState<File | null>(null);
   const [hoja, setHoja] = useState<Blob | null>(null);
-  const [vista, setVista] = useState<string | null>(null);
   const subida = useFotoComoPdf(p.estancia_id);
   // Batería ya guardada cuya foto falló: no se vuelve a guardar, solo la foto.
   const [guardada, setGuardada] = useState<string | null>(null);
@@ -388,26 +409,18 @@ function CapturarLabs({
       setError(null);
     }
   }
-  useEffect(() => {
-    if (!hoja) return;
-    const url = URL.createObjectURL(hoja);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL del blob, solo en el navegador
-    setVista(url);
-    return () => URL.revokeObjectURL(url);
-  }, [hoja]);
-
   function limpiar() {
     setB(bateriaEnBlanco());
     setClave(crypto.randomUUID());
     setHoja(null);
-    setVista(null);
     setGuardada(null);
     setError(null);
     subida.reiniciar();
   }
 
   async function subirHoja(bateriaId: string, reintento = false): Promise<boolean> {
-    if (!hoja) return true;
+    // La hoja va junto a valores (0157): sin valores no hay batería ni hoja.
+    if (!hoja || !bateriaTieneValores(b)) return true;
     const ok = await subida.guardar(
       reintento ? undefined : hoja,
       reintento ? undefined : { titulo: TITULO_HOJA, bateriaId },
@@ -524,43 +537,12 @@ function CapturarLabs({
             alTerminar={() => void guardar()}
             error={error}
             pie={
-              <div className="flex min-h-11 items-center gap-3 rounded-[14px] bg-superficie px-3 py-2 esquina-continua">
-                {vista ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:)
-                  <img
-                    src={vista}
-                    alt="Hoja de laboratorio recortada"
-                    className="h-12 w-9 rounded-[4px] object-cover"
-                  />
-                ) : (
-                  <Icono nombre="camara" tamano={18} className="text-texto-secundario" />
-                )}
-                <span className="min-w-0 flex-1 text-subencabezado text-texto">
-                  {hoja ? "Foto de la hoja lista" : "Foto de la hoja"}
-                  <span className="block text-leyenda text-texto-secundario">
-                    {hoja
-                      ? "Se guarda como PDF junto a esta toma"
-                      : "Opcional · se guarda como PDF"}
-                  </span>
-                </span>
-                {hoja ? (
-                  <button
-                    type="button"
-                    onClick={() => setHoja(null)}
-                    className="boton-resorte min-h-9 px-2 text-subencabezado text-acento"
-                  >
-                    Quitar
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => abrirCamara(setTomada)}
-                    className="boton-resorte min-h-9 px-2 text-subencabezado font-medium text-acento"
-                  >
-                    Tomar foto
-                  </button>
-                )}
-              </div>
+              <FotoHoja
+                hoja={hoja}
+                hayValores={bateriaTieneValores(b)}
+                alTomar={() => abrirCamara(setTomada)}
+                alQuitar={() => setHoja(null)}
+              />
             }
           />
         )}

@@ -39,6 +39,11 @@ export interface RenglonHistorial {
   cerrado_en: string | null;
   cerrado_por: { id: string; nombre: string | null } | null;
   fotos: Adjunto[];
+  /**
+   * Renglón de laboratorios del protocolo hecho, pero los laboratorios requeridos ya vencieron
+   * (0155): no cuenta como cumplido. Lo calcula la lectura (app.historial_pendientes).
+   */
+  vencido?: boolean;
 }
 
 export interface HistorialPendientes {

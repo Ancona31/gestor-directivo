@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { activarCama, altaCama, altaCamas, editarCama } from "@/lib/datos/censo/camas";
 import {
   configurarAlertaPendientes,
+  configurarVigenciaLabs,
   configurarTratanteModo,
   configurarUnidadesDestino,
   ErrorCenso,
@@ -106,4 +107,11 @@ export async function alertaPendientesAccion(horas: number): Promise<Resultado<n
   if (!Number.isInteger(horas) || horas < 12 || horas > 720)
     return { ok: false, error: "El umbral va de 12 horas a 30 días." };
   return comoJefe((c) => configurarAlertaPendientes(c, horas));
+}
+
+/** Días de vigencia de los laboratorios prequirúrgicos desde la toma (0155; de 1 a 180). */
+export async function vigenciaLabsAccion(dias: number): Promise<Resultado<number>> {
+  if (!Number.isInteger(dias) || dias < 1 || dias > 180)
+    return { ok: false, error: "La vigencia va de 1 a 180 días." };
+  return comoJefe((c) => configurarVigenciaLabs(c, dias));
 }

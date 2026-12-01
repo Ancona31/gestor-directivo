@@ -62,6 +62,7 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
     labs,
     comorbilidades: f.comorbilidades,
     pendientes: f.pendientes,
+    vencidos: f.vigencia_labs?.aplica ? f.vigencia_labs.vencidos : [],
   });
   const nada =
     !falta.labs.length && !falta.ecg && !falta.rxLesion && !falta.tele && !falta.vpo && !falta.vpa;
