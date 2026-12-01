@@ -288,3 +288,31 @@ test("cadera: el reloj corre desde la llegada a urgencias y no se reinicia al su
   await expect(page.getByText(/Desde la llegada a urgencias/)).toBeVisible();
   expect(espera(estanciaId)).toMatchObject({ cierre: "cama", cama: "MI-30" });
 });
+
+test("ocupación única (0243): el que espera y la cama fuera del catálogo no ocupan cama propia; Hoy dice lo de la base", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  await camasDelCatalogo(s, ["101", "102"]);
+  await pacienteEn(s, { nombre: `Paciente Prueba Propia ${s.sufijo}`, cama: "101" });
+  await pacienteEn(s, { nombre: `Paciente Prueba Pasillo ${s.sufijo}`, cama: "PASILLO-9" });
+  await pacienteEn(s, { nombre: `Paciente Prueba Espera ${s.sufijo}` });
+  // La base: 1 cama propia de 2 (50 %); carga real 3 de 2 (150 %), sobreocupación real +50.
+  const o = JSON.parse(
+    psql(`select row_to_json(o)::text from app.ocupacion_servicio('${uuid(s.servicioId)}') o`),
+  ) as Record<string, number>;
+  expect(o).toMatchObject({
+    estancias_activas: 1,
+    camas_censables: 2,
+    en_espera_cama: 1,
+    fuera_de_catalogo: 1,
+    carga_real: 3,
+    carga_real_pct: 150,
+    sobreocupacion: 50,
+  });
+  await entrarComoResidente(page, s);
+  await page.goto("/hoy");
+  await page.waitForLoadState("load");
+  await expect(page.getByText("1/2", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Sobreocupación +50 %")).toBeVisible();
+});

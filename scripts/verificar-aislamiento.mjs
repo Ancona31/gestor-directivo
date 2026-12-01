@@ -13,7 +13,12 @@
 //       bajar aquí el número para que no vuelvan a subir.
 //     - supabase/migrations/: solo las migraciones nuevas (número mayor que ULTIMA_MIGRACION) y
 //       ninguna aparición. Las de la rama f1-residentes-guardias (0171–0175), escritas antes de
-//       esta regla, quedan fuera por nombre.
+//       esta regla, quedan fuera por nombre: sus archivos conservan el literal (una migración
+//       aplicada no se edita), pero las funciones que lo usaban (app.dia_de_guardia, app.guardia_en)
+//       ya se reescribieron con la zona de la unidad en 0245; la exención solo cubre el texto viejo.
+//     - Además, desde ULTIMA_MIGRACION_FECHAS en adelante, ni una llamada a app.fecha_merida( ni a
+//       app.fecha_bitacora( (zona fija por dentro); fuera de comentarios. La hora local se pide a
+//       app.fecha_local(instante, zona) con la zona de la unidad del servicio.
 //
 // Uso: node scripts/verificar-aislamiento.mjs [--raiz DIR]
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -40,6 +45,19 @@ export const ZONA_PERMITIDA_SRC = {
 
 /** Última migración existente al congelar la regla: de ahí en adelante, ni una aparición. */
 export const ULTIMA_MIGRACION = 168;
+
+/** Última migración que todavía podía llamar a app.fecha_merida / app.fecha_bitacora. */
+export const ULTIMA_MIGRACION_FECHAS = 239;
+
+const FUNCIONES_ZONA_FIJA = /\bapp\.(fecha_merida|fecha_bitacora)\s*\(/g;
+
+/** Llamadas a funciones con la zona fija en un texto SQL, sin contar comentarios «--». */
+export function contarFechaFija(texto) {
+  return texto
+    .split("\n")
+    .map((l) => l.replace(/--.*$/, ""))
+    .reduce((n, l) => n + [...l.matchAll(FUNCIONES_ZONA_FIJA)].length, 0);
+}
 
 /** Migraciones de la rama f1-residentes-guardias, anteriores a la regla (entran después). */
 export const MIGRACIONES_ANTERIORES_A_LA_REGLA = new Set([
@@ -118,6 +136,7 @@ export function revisarRaiz(
     permitidos = ZONA_PERMITIDA_SRC,
     ultimaMigracion = ULTIMA_MIGRACION,
     anteriores = MIGRACIONES_ANTERIORES_A_LA_REGLA,
+    ultimaMigracionFechas = ULTIMA_MIGRACION_FECHAS,
   } = {},
 ) {
   const hallazgos = [];
@@ -167,7 +186,19 @@ export function revisarRaiz(
     for (const nombre of readdirSync(migraciones).sort()) {
       const numero = numeroDeMigracion(nombre);
       if (numero === null || numero <= ultimaMigracion || anteriores.has(nombre)) continue;
-      const n = contarZona(readFileSync(join(migraciones, nombre), "utf8"));
+      const texto = readFileSync(join(migraciones, nombre), "utf8");
+      if (numero > ultimaMigracionFechas) {
+        const f = contarFechaFija(texto);
+        if (f > 0) {
+          hallazgos.push({
+            archivo: `supabase/migrations/${nombre}`,
+            motivo:
+              `${f} ${f === 1 ? "llamada" : "llamadas"} a app.fecha_merida/app.fecha_bitacora (zona fija); ` +
+              `usa app.fecha_local(instante, zona) con la zona de la unidad del servicio`,
+          });
+        }
+      }
+      const n = contarZona(texto);
       if (n > 0) {
         hallazgos.push({
           archivo: `supabase/migrations/${nombre}`,

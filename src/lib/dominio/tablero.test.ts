@@ -101,7 +101,7 @@ describe("tablero del servicio", () => {
     expect(sinTratante).toBe(1);
   });
 
-  it("ocupación, espera y otro servicio como en Hoy en el piso", () => {
+  it("ocupación, espera y otro servicio: los de la base (app.ocupacion_servicio)", () => {
     const hoy = hoyVacio({
       ocupacion: {
         estancias_activas: 26,
@@ -109,6 +109,7 @@ describe("tablero del servicio", () => {
         camas_censables: 24,
         porcentaje: 108.3,
         sobreocupacion: 8.3,
+        en_espera_cama: 1,
       },
     });
     const t = armarTablero(
@@ -184,7 +185,17 @@ describe("tablero del servicio", () => {
       cama_liberada_en: "2026-11-30T18:00:00Z",
     };
     const t = armarTablero(
-      hoyVacio(),
+      // La base: 1 fuera sin cama, 1 esperando (0243).
+      hoyVacio({
+        ocupacion: {
+          estancias_activas: 1,
+          en_cama_ajena: 0,
+          camas_censables: null,
+          porcentaje: null,
+          en_espera_cama: 1,
+          fuera_sin_cama: 1,
+        },
+      }),
       censoCon([
         filaPrueba({ estancia_id: "a", cama: null, fuera: salida }),
         filaPrueba({ estancia_id: "b", cama: "102", fuera: { ...salida, cama_liberada: null } }),
@@ -211,8 +222,26 @@ describe("tablero del servicio", () => {
       }),
       filaPrueba({ estancia_id: "d", cama: null, espera_cama: espera("2026-11-30T18:40:00Z") }),
     ]);
+    // Lo que da la base para esas filas (0243): 1 propia, 1 prestada, 2 esperando.
     const t = armarTablero(
-      hoyVacio({ ocupacion: { ...hoyVacio().ocupacion!, camas_censables: 2 } }),
+      hoyVacio({
+        ocupacion: {
+          estancias_activas: 1,
+          en_cama_ajena: 1,
+          camas_censables: 2,
+          porcentaje: 50,
+          sobreocupacion: 100,
+          en_espera_cama: 2,
+          pacientes: 4,
+          carga_real: 4,
+          carga_real_pct: 200,
+          camas_propias_ocupadas: 1,
+          camas_propias_pct: 50,
+          prestadas: 1,
+          fuera_de_catalogo: 0,
+          fuera_sin_cama: 0,
+        },
+      }),
       censo,
       [],
       new Map(),
@@ -266,8 +295,25 @@ describe("tablero del servicio", () => {
         } as never,
       }),
     ]);
+    // Lo que da la base para esas filas (0243): 1 propia, 1 fuera del catálogo, 1 fuera sin cama.
     const t = armarTablero(
-      hoyVacio({ ocupacion: { ...hoyVacio().ocupacion!, camas_censables: 2 } }),
+      hoyVacio({
+        ocupacion: {
+          estancias_activas: 1,
+          en_cama_ajena: 0,
+          camas_censables: 2,
+          porcentaje: 50,
+          sobreocupacion: 0,
+          en_espera_cama: 0,
+          pacientes: 3,
+          carga_real: 2,
+          carga_real_pct: 100,
+          camas_propias_ocupadas: 1,
+          camas_propias_pct: 50,
+          fuera_de_catalogo: 1,
+          fuera_sin_cama: 1,
+        },
+      }),
       censo,
       [],
       new Map(),

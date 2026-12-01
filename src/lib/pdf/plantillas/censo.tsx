@@ -670,7 +670,7 @@ function ImagenLateral({ imagen }: { imagen: ImagenMembrete | null | undefined }
 
 function valorCampo(campo: CampoMembreteCenso, datos: DatosCenso, m: MembreteCenso): string | null {
   const c = datos.contadores;
-  const ocupan = c.hospitalizados - c.enCamaAjena;
+  const ocupan = c.camasPropiasOcupadas ?? c.hospitalizados - c.enCamaAjena;
   switch (campo) {
     case "organo":
       return m.organo ?? null;

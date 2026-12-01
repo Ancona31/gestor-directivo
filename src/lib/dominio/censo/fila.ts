@@ -299,6 +299,41 @@ export interface CirugiaDiaPrevio {
   salida: SalidaMarcada | null;
 }
 
+/**
+ * Ocupación del servicio (app.ocupacion_servicio, 0243): LA definición única, en la base. La leen
+ * el tablero, el encabezado del censo, el impreso y Hoy en el piso; nadie la recalcula en
+ * TypeScript. Los campos opcionales son el desglose (0243); faltan solo en datos viejos de prueba.
+ */
+export interface OcupacionCruda {
+  /** Camas propias ocupadas: en cama del catálogo del servicio o fuera con la suya apartada. */
+  estancias_activas: number;
+  /** En cama de otro servicio: prestadas + a cargo de otro servicio. */
+  en_cama_ajena: number;
+  /** Del catálogo de camas si tiene activas; si no, el parámetro del jefe. */
+  camas_censables: number | null;
+  /** Camas propias ocupadas ÷ camas censables (un decimal). */
+  porcentaje: number | null;
+  en_espera_cama?: number;
+  camas_fuente?: "catalogo" | "parametro" | null;
+  /** Puntos de la carga real sobre 100 (0 si no se pasa). */
+  sobreocupacion?: number | null;
+  /** Todos los pacientes a cargo (incluye fuera sin cama). */
+  pacientes?: number;
+  /** Carga real: a cargo sin los que están fuera con la cama liberada. */
+  carga_real?: number;
+  carga_real_pct?: number | null;
+  camas_propias_ocupadas?: number;
+  camas_propias_pct?: number | null;
+  en_cama_propia?: number;
+  fuera_cama_guardada?: number;
+  /** Cama escrita fuera del catálogo: cuenta como prestada. */
+  fuera_de_catalogo?: number;
+  prestadas?: number;
+  a_cargo_de_otro?: number;
+  a_cargo_de_otro_conserva_cama?: number;
+  fuera_sin_cama?: number;
+}
+
 export interface CensoCrudo {
   fecha_bitacora: string;
   desde: string;
@@ -306,18 +341,7 @@ export interface CensoCrudo {
   generado_en: string;
   servicio: { id: string; nombre: string } | null;
   config: unknown;
-  ocupacion: {
-    /** A cargo del servicio fuera de cama ajena (incluye a los que esperan cama). */
-    estancias_activas: number;
-    en_cama_ajena: number;
-    /** Del catálogo de camas si tiene activas; si no, el parámetro del jefe. */
-    camas_censables: number | null;
-    porcentaje: number | null;
-    en_espera_cama?: number;
-    camas_fuente?: "catalogo" | "parametro" | null;
-    /** Puntos porcentuales sobre 100 (0 si no se pasa). */
-    sobreocupacion?: number | null;
-  } | null;
+  ocupacion: OcupacionCruda | null;
   /** Camas libres para ofrecer (catálogo, o las usadas en 120 días si no hay catálogo). */
   camas_libres?: string[];
   contadores_base: { ingresos: number; egresos: number; cirugias_realizadas: number };

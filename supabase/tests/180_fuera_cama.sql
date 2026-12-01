@@ -219,9 +219,10 @@ begin
   r := app.fn_regreso_a_unidad(pg_temp.k('a1'), null, null, null, true);
   assert r ->> 'cierre' = 'regreso' and r -> 'cama' = 'null'::jsonb and r -> 'cama_al_regresar' = 'null'::jsonb, r::text;
   assert not app.fuera_sin_cama(pg_temp.e(pg_temp.k('a1')));
-  -- Ahora sí cuenta: ocupa (sobreocupación) y está en espera.
+  -- Ahora sí cuenta: en la carga real (sobreocupación) y en espera; no ocupa cama propia (0243).
   assert pg_temp.espera('00000000-0000-0000-0000-0000000180b1') = 1;
-  assert pg_temp.ocupan('00000000-0000-0000-0000-0000000180b1') = 5;
+  assert pg_temp.ocupan('00000000-0000-0000-0000-0000000180b1') = 4;
+  assert (select carga_real from app.ocupacion_servicio('00000000-0000-0000-0000-0000000180b1')) = 5;
   -- El historial dice qué cama se liberó.
   assert pg_temp.fila(pg_temp.k('a1')) -> 'salidas_unidad' -> 0 ->> 'cama_liberada' = '101';
 end $$;

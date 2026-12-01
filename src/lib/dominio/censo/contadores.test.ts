@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import { contadoresEncabezado } from "./contadores";
 import { AHORA, filaPrueba, horasAntes } from "./fixtura.test-util";
 import { siguientePaso } from "./siguiente-paso";
-import type { PendienteAbierto } from "./fila";
+import type { OcupacionCruda, PendienteAbierto } from "./fila";
+
+/** Lo que manda la base (app.ocupacion_servicio, 0243); aquí solo se relee. */
+const oc = (o: Partial<OcupacionCruda> & { camas_censables: number | null }): OcupacionCruda => ({
+  estancias_activas: 0,
+  en_cama_ajena: 0,
+  porcentaje: null,
+  ...o,
+});
 
 describe("contadores del encabezado", () => {
   const filas = [
@@ -21,18 +29,38 @@ describe("contadores del encabezado", () => {
   const c = contadoresEncabezado(
     filas,
     { ingresos: 4, egresos: 2, cirugiasRealizadas: 3 },
-    10,
+    // Lo que da la base para estas filas: 4 en cama propia, 1 ajena, 1 esperando (0243).
+    oc({
+      estancias_activas: 4,
+      en_cama_ajena: 1,
+      en_espera_cama: 1,
+      camas_censables: 10,
+      porcentaje: 40,
+      sobreocupacion: 0,
+      pacientes: 6,
+      carga_real: 6,
+      carga_real_pct: 60,
+      camas_propias_ocupadas: 4,
+      camas_propias_pct: 40,
+      fuera_sin_cama: 0,
+    }),
     AHORA,
   );
 
-  it("hospitalizados incluyen la cama ajena; la ocupación no", () => {
+  it("la ocupación es la de la base: hospitalizados incluyen la cama ajena; las camas propias no", () => {
     expect(c.hospitalizados).toBe(6);
     expect(c.enCamaAjena).toBe(1);
     expect(c.enEsperaDeCama).toBe(1);
-    expect(c.ocupacion).toEqual({ ocupadas: 5, camas: 10, porcentaje: 50, sobreocupacion: 0 });
+    expect(c.ocupacion).toEqual({
+      ocupadas: 4,
+      camas: 10,
+      porcentaje: 40,
+      cargaReal: 60,
+      sobreocupacion: 0,
+    });
   });
 
-  it("fuera de la unidad sin cama (0191): no ocupa ni espera cama mientras está fuera", () => {
+  it("fuera de la unidad sin cama (0191): lo dice la base", () => {
     const fuera = { salio_en: horasAntes(2) };
     const c2 = contadoresEncabezado(
       [
@@ -42,13 +70,13 @@ describe("contadores del encabezado", () => {
         filaPrueba({ cama: null }),
       ],
       { ingresos: 0, egresos: 0, cirugiasRealizadas: 0 },
-      4,
+      oc({ estancias_activas: 2, en_espera_cama: 1, fuera_sin_cama: 1, camas_censables: 4 }),
       AHORA,
     );
     expect(c2.hospitalizados).toBe(4);
     expect(c2.fueraSinCama).toBe(1);
     expect(c2.enEsperaDeCama).toBe(1);
-    expect(c2.ocupacion.ocupadas).toBe(3);
+    expect(c2.ocupacion.ocupadas).toBe(2);
   });
 
   it("pendientes de egresar: listos, demorados y prealtas cumplidas", () => {
@@ -69,12 +97,26 @@ describe("contadores del encabezado", () => {
 
   it("sin camas censables no hay porcentaje; censo vacío no divide entre cero", () => {
     expect(
-      contadoresEncabezado(filas, { ingresos: 0, egresos: 0, cirugiasRealizadas: 0 }, null, AHORA)
-        .ocupacion,
-    ).toEqual({ ocupadas: 5, camas: null, porcentaje: null, sobreocupacion: null });
+      contadoresEncabezado(
+        filas,
+        { ingresos: 0, egresos: 0, cirugiasRealizadas: 0 },
+        oc({ estancias_activas: 4, camas_censables: null }),
+        AHORA,
+      ).ocupacion,
+    ).toEqual({
+      ocupadas: 4,
+      camas: null,
+      porcentaje: null,
+      cargaReal: null,
+      sobreocupacion: null,
+    });
     expect(
-      contadoresEncabezado([], { ingresos: 0, egresos: 0, cirugiasRealizadas: 0 }, 10, AHORA)
-        .estanciaProlongada,
+      contadoresEncabezado(
+        [],
+        { ingresos: 0, egresos: 0, cirugiasRealizadas: 0 },
+        oc({ camas_censables: 10 }),
+        AHORA,
+      ).estanciaProlongada,
     ).toEqual({ numero: 0, porcentaje: null });
   });
 });
@@ -239,8 +281,8 @@ describe("siguiente paso: una sola acción principal (orden de nextStep de la ma
   });
 });
 
-describe("ocupación con espera y sobreocupación (ronda 2, mismo caso que 076)", () => {
-  it("4 a cargo (uno en espera de cama) sobre 2 camas: 200 %, 100 puntos de sobreocupación", () => {
+describe("ocupación con espera y sobreocupación (0243: la cuenta es de la base)", () => {
+  it("4 a cargo y 1 ajena sobre 2 camas: camas propias 3 (150 %), carga real 250 %, +150", () => {
     const filas = [
       filaPrueba({ cama: "A1" }),
       filaPrueba({ cama: null }),
@@ -251,19 +293,27 @@ describe("ocupación con espera y sobreocupación (ronda 2, mismo caso que 076)"
     const c = contadoresEncabezado(
       filas,
       { ingresos: 0, egresos: 0, cirugiasRealizadas: 0 },
-      2,
+      oc({
+        estancias_activas: 3,
+        en_cama_ajena: 1,
+        en_espera_cama: 1,
+        camas_censables: 2,
+        porcentaje: 150,
+        sobreocupacion: 150,
+        pacientes: 5,
+        carga_real: 5,
+        carga_real_pct: 250,
+      }),
       AHORA,
     );
-    expect(c.ocupacion).toEqual({ ocupadas: 4, camas: 2, porcentaje: 200, sobreocupacion: 100 });
+    expect(c.ocupacion).toEqual({
+      ocupadas: 3,
+      camas: 2,
+      porcentaje: 150,
+      cargaReal: 250,
+      sobreocupacion: 150,
+    });
     expect(c.enEsperaDeCama).toBe(1);
-    expect(
-      contadoresEncabezado(
-        filas.slice(0, 3),
-        { ingresos: 0, egresos: 0, cirugiasRealizadas: 0 },
-        9,
-        AHORA,
-      ).ocupacion,
-    ).toEqual({ ocupadas: 3, camas: 9, porcentaje: 33.3, sobreocupacion: 0 });
   });
 });
 
@@ -278,7 +328,7 @@ describe("cama de otro servicio y Programar (0151–0152)", () => {
     const c = contadoresEncabezado(
       filas,
       { ingresos: 0, egresos: 0, cirugiasRealizadas: 0 },
-      10,
+      oc({ estancias_activas: 1, en_cama_ajena: 1, en_espera_cama: 0, camas_censables: 10 }),
       AHORA,
     );
     expect(c.enCamaAjena).toBe(1);

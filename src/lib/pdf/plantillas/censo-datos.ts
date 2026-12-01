@@ -228,9 +228,14 @@ export interface ContadoresCenso {
   cirugiasRealizadas: number;
   /**
    * Camas censables del servicio (las captura el jefe); null si no está
-   * configurado. Ocupación = (hospitalizados − enCamaAjena) ÷ camas.
+   * configurado. Ocupación = camasPropiasOcupadas ÷ camas.
    */
   camas: number | null;
+  /**
+   * Camas propias ocupadas (app.ocupacion_servicio, 0243: el que espera cama no ocupa una y la
+   * cama fuera del catálogo es prestada). Ausente en datos viejos: hospitalizados − enCamaAjena.
+   */
+  camasPropiasOcupadas?: number;
   /** Graves (sección propia); ausente en datos viejos: se cuentan de la lista. */
   graves?: number;
   /** Sin cama del servicio (en espera); ausente: se cuentan de la lista. */
