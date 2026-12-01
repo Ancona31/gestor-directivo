@@ -811,7 +811,7 @@ Regla: **un toque equivocado no puede quedar como hecho para siempre**, y nada s
 
 | Lo que se marcó | Cómo se deshace | Quién y cuándo | Qué se revierte |
 |---|---|---|---|
-| «Sí» (solicitud de piso) | Deshacer la confirmación (ya existe en Piso) | Quien lo marcó o el jefe | La solicitud queda anulada; el pendiente vuelve a abierto |
+| «Sí» (solicitud de piso) marcado al paciente equivocado | «Anular solicitud» (registro por error) | Quien lo marcó, ventana corta; después el jefe | La solicitud queda anulada y fuera de toda cuenta; el pendiente «Programar» vuelve a quedar abierto, sin confirmar |
 | Dar fecha (programar) | «Deshacer» | Quien programó, ventana corta | La fecha no cuenta como reprogramación; la cirugía vuelve a la cola; el paciente deja de estar «Programado» |
 | Mover de fecha | «Deshacer» | Quien movió, ventana corta | Vuelve a su fecha anterior; no cuenta como reprogramación ni como cambio tardío. Pasada la ventana: se mueve de nuevo (y sí cuenta) |
 | Quitar de la programación | Programar de nuevo | El jefe | — |
