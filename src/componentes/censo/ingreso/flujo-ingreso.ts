@@ -334,7 +334,7 @@ export interface DatosEmbudoIngreso {
   lado: LadoDiagnostico | null;
   /** Complemento diagnóstico: el diagnóstico como lo maneja el servicio (obligatorio). */
   complemento: string;
-  /** null sin contestar · "espera" (sin cama: espera en Urgencias, 0182) · la cama. */
+  /** null sin contestar · "espera" (sin cama: espera en Urgencias, 0193) · la cama. */
   cama: string | null;
   /** Sin cama: dónde espera, texto libre opcional ("Pasillo 1"); vacío = "URG". */
   esperaUbicacion?: string | null;
@@ -342,7 +342,7 @@ export interface DatosEmbudoIngreso {
   esperaLlego?: string | null;
   /**
    * Sin cama y no se sabe cuándo llegó a Urgencias: se cuenta desde el ingreso, marcada
-   * aproximada (0184). Excluye `esperaLlego`.
+   * aproximada (0195). Excluye `esperaLlego`.
    */
   esperaAproximada?: boolean | null;
   servicio: string | null;
@@ -900,7 +900,7 @@ export type AccionDespues =
   | { tipo: "pendientes_diagnostico" }
   /** Cambio del tratante hecho por el jefe en urgencias o de otro servicio (la base lo asigna sola). */
   | { tipo: "reasignar"; medicoId: string }
-  /** Sin cama en Urgencias (0182): dónde espera (si no es "URG") y cuándo llegó (si no es ahora). */
+  /** Sin cama en Urgencias (0193): dónde espera (si no es "URG") y cuándo llegó (si no es ahora). */
   | {
       tipo: "espera_cama";
       ubicacion: string | null;

@@ -3,7 +3,7 @@
  * egresar, estancia prolongada (número y %), cirugías realizadas y ocupación sobre camas
  * censables. Los pacientes a cargo que están en cama de OTRO servicio se cuentan aparte y no
  * suman a la ocupación (precisión del 28-nov-2026; misma cuenta que app.ocupacion_servicio). Los
- * que están fuera de la unidad sin cama (0180) tampoco ocupan ni esperan cama mientras están fuera.
+ * que están fuera de la unidad sin cama (0191) tampoco ocupan ni esperan cama mientras están fuera.
  */
 import { CONFIG_CENSO_FABRICA, type ConfigCenso } from "./config";
 import { fueraSinCama } from "./fuera";
@@ -19,7 +19,7 @@ export interface FilaParaContar {
   cama_ajena?: boolean;
   cama: string | null;
   grave: boolean;
-  /** Fuera de la unidad (0166); fuera y sin cama no ocupa cama (0180). */
+  /** Fuera de la unidad (0166); fuera y sin cama no ocupa cama (0191). */
   fuera?: { salio_en: string } | null;
 }
 

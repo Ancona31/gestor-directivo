@@ -71,7 +71,7 @@ export function CensoServicio({
   alertaHoras?: number;
   /** Horas fuera de la unidad a partir de las cuales se resalta (0166). */
   fueraHoras?: number;
-  /** Horas esperando cama a partir de las cuales se resalta (0182). */
+  /** Horas esperando cama a partir de las cuales se resalta (0193). */
   esperaHoras?: number;
   /** Días de vigencia de los laboratorios prequirúrgicos desde la toma (0155). */
   vigenciaDias?: number;

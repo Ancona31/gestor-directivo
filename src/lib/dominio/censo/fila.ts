@@ -146,14 +146,14 @@ export interface FilaCenso {
    * null. Su cama queda apartada: sigue ocupada y cuenta en la ocupación.
    */
   fuera?: SalidaDeUnidad | null;
-  /** Esperando cama (0182): dónde ("URG", "Pasillo 1") y desde cuándo; null si tiene cama. */
+  /** Esperando cama (0193): dónde ("URG", "Pasillo 1") y desde cuándo; null si tiene cama. */
   espera_cama?: EsperaCama | null;
   /**
-   * Llegada a urgencias (0183): inicio de la espera de cama del ingreso; se conserva al subir a
+   * Llegada a urgencias (0194): inicio de la espera de cama del ingreso; se conserva al subir a
    * piso. null si no esperó en urgencias. Inicio del reloj de cadera (`inicioRelojMeta`).
    */
   llegada_urgencias?: string | null;
-  /** La llegada no se supo (0184): el reloj cuenta desde el ingreso y se dice aproximado. */
+  /** La llegada no se supo (0195): el reloj cuenta desde el ingreso y se dice aproximado. */
   llegada_aproximada?: boolean | null;
   /** Historial: salidas que ocurrieron (regresó o egresó estando fuera), la más reciente primero. */
   salidas_unidad?: SalidaDeUnidad[];

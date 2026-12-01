@@ -18,8 +18,8 @@ const espera = (desde: string, ubicacion = "URG") => ({
   desde: merida(desde).toISOString(),
 });
 
-describe("esperando cama (0182)", () => {
-  it("llegada desconocida (0184): el tiempo lleva «~» en todas partes", () => {
+describe("esperando cama (0193)", () => {
+  it("llegada desconocida (0195): el tiempo lleva «~» en todas partes", () => {
     const ahora = merida("2026-12-01T10:00");
     const e = { ...espera("2026-11-30T15:00", "Pasillo 1"), aproximada: true };
     expect(tiempoEsperaDe(e, ahora)).toBe("~19 h");

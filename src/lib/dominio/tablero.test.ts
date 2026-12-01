@@ -166,7 +166,7 @@ describe("tablero del servicio", () => {
     expect(t12.fuera.mucho).toEqual([]);
   });
 
-  it("fuera sin cama (0180): se cuenta aparte y no está «en espera de cama»", () => {
+  it("fuera sin cama (0191): se cuenta aparte y no está «en espera de cama»", () => {
     const salida = {
       id: "s",
       destino: "HGZ de prueba 1",
@@ -196,7 +196,7 @@ describe("tablero del servicio", () => {
     expect(t.ocupacion.enEspera).toBe(1);
   });
 
-  it("esperando cama (0182) y carga real: a cargo ÷ censables, con su desglose", () => {
+  it("esperando cama (0193) y carga real: a cargo ÷ censables, con su desglose", () => {
     // generado_en de hoyVacio: 2026-11-30 19:40Z.
     const espera = (desde: string, ubicacion = "URG") => ({ id: desde, ubicacion, desde });
     const censo = censoCon([

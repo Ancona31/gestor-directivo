@@ -113,7 +113,7 @@ describe("fuera de la unidad", () => {
   });
 });
 
-describe("se guarda o se libera su cama (0180)", () => {
+describe("se guarda o se libera su cama (0191)", () => {
   it("fuera sin cama: fuera, sin cama propia ni de otro servicio", () => {
     const f = salida();
     expect(fueraSinCama({ fuera: f, cama: null, via_ingreso: "urgencias" })).toBe(true);

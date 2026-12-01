@@ -502,7 +502,7 @@ begin
     ('app.sincronizar_programar(uuid)', '{}'),
     ('app.sincronizar_programar_todos()', '{}'),
     -- Fuera de la unidad (0166).
-    -- Se guarda o se libera su cama (0180–0181).
+    -- Se guarda o se libera su cama (0191–0192).
     ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),
     ('app.fn_regreso_a_unidad(uuid, timestamptz, uuid, text, boolean)', '{authenticated}'),
     ('app.fn_liberar_cama_fuera(uuid, uuid)', '{authenticated}'),
@@ -511,7 +511,7 @@ begin
     ('app.salida_tomar_cama(public.estancias, text, text)', '{}'),
     ('app.camas_apartadas(uuid)', '{}'),
     ('app.zona_horaria_servicio(uuid)', '{}'),
-    -- Espera de cama en Urgencias (0182).
+    -- Espera de cama en Urgencias (0193).
     ('app.fn_espera_cama(uuid, text, timestamptz, boolean)', '{authenticated}'),
     ('app.fn_configurar_alerta_espera_cama(integer)', '{authenticated}'),
     ('app.espera_cama_json(public.esperas_de_cama)', '{authenticated}'),

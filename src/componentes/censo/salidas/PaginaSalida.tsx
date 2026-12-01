@@ -259,7 +259,7 @@ async function Cuerpo({
       } catch {
         libres = [];
       }
-      // Apartadas por una salida de la unidad (0180): se ven y se pueden liberar para usarlas.
+      // Apartadas por una salida de la unidad (0191): se ven y se pueden liberar para usarlas.
       const apartadas = censo.pacientes
         .filter((x) => x.fuera && x.cama && !camaAjena(x) && x.estancia_id !== f.estancia_id)
         .map((x) =>

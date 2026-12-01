@@ -110,7 +110,7 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
       ) : p.cama ? (
         <span className="font-semibold">{p.cama}</span>
       ) : p.fuera ? (
-        // Fuera de la unidad sin cama (0180): no espera cama mientras está fuera.
+        // Fuera de la unidad sin cama (0191): no espera cama mientras está fuera.
         <span
           className="inline-flex items-center gap-1 font-semibold text-texto-secundario"
           title={p.fuera.cama_liberada ? `Se liberó la ${p.fuera.cama_liberada}` : "Sin cama"}
@@ -119,7 +119,7 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
           Fuera
         </span>
       ) : p.espera_cama ? (
-        // Espera cama en Urgencias (0182): se lee dónde ("URG", "Pasillo 1") y cuánto lleva.
+        // Espera cama en Urgencias (0193): se lee dónde ("URG", "Pasillo 1") y cuánto lleva.
         <CeldaEspera p={p} />
       ) : (
         <span className="inline-flex items-center gap-1 font-semibold text-naranja-texto">
@@ -613,7 +613,7 @@ function Contenido({
       marcada: estado === "graves",
       alElegir: () => setEstado("graves"),
     },
-    // 0182: los que esperan cama en Urgencias, el más antiguo primero.
+    // 0193: los que esperan cama en Urgencias, el más antiguo primero.
     {
       etiqueta: `En espera de cama · ${esperan}`,
       marcada: estado === "espera",
@@ -630,7 +630,7 @@ function Contenido({
   // Lista del teléfono: graves arriba, luego por estado.
   const grupos = useMemo(() => {
     const graves = visibles.filter((p) => p.grave);
-    // 0182: grupo propio de quien espera cama, el que lleva más tiempo primero.
+    // 0193: grupo propio de quien espera cama, el que lleva más tiempo primero.
     const espera = porTiempoDeEspera(visibles.filter((p) => !p.grave && p.espera_cama));
     const resto = visibles.filter((p) => !p.grave && !p.espera_cama);
     return [

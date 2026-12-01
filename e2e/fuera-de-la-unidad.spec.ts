@@ -116,7 +116,7 @@ test("sale de la unidad en 8 toques (se guarda): su cama queda apartada; regres�
   await m.toca(opcion(page, /^Estudio/));
   await expect(pregunta(page)).toHaveText("¿A qué hora salió?");
   await m.toca(opcion(page, /^Ahora/));
-  // 0180: sin opción preseleccionada (un toque más que antes).
+  // 0191: sin opción preseleccionada (un toque más que antes).
   await expect(pregunta(page)).toHaveText("¿Se guarda su cama?");
   await m.toca(opcion(page, /^Se guarda/));
   await expect(embudo(page).getByText("Su cama 101 queda apartada")).toBeVisible();

@@ -400,7 +400,7 @@ export function EntregaGuardia({
                 </span>
               ) : null}
               {p.espera_cama ? (
-                // Esperando cama (0182): dónde y cuánto lleva; pasado el umbral, tono de atención.
+                // Esperando cama (0193): dónde y cuánto lleva; pasado el umbral, tono de atención.
                 <span
                   data-espera-cama=""
                   className="inline-flex items-center gap-1 text-pie text-texto-secundario"

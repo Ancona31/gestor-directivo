@@ -53,7 +53,7 @@ export interface OcupacionTablero {
  */
 export interface FueraTablero {
   total: number;
-  /** De ellos, sin cama (se liberó al salir o después; 0180). */
+  /** De ellos, sin cama (se liberó al salir o después; 0191). */
   sinCama: number;
   umbralHoras: number;
   /** Los que llevan fuera más del umbral (al leer, sin proceso en segundo plano). */
@@ -61,7 +61,7 @@ export interface FueraTablero {
 }
 
 /**
- * Esperando cama (0182): cuántos, cuántos pasan del umbral del jefe y el más antiguo (con dónde
+ * Esperando cama (0193): cuántos, cuántos pasan del umbral del jefe y el más antiguo (con dónde
  * espera y desde cuándo; el tiempo se mide al leer).
  */
 export interface EsperaTablero {
@@ -91,7 +91,7 @@ export interface CargaReal {
   prestadas: number;
   /** Sin cama, esperando en Urgencias. */
   enUrgencias: number;
-  /** Fuera de la unidad y sin cama (0180). */
+  /** Fuera de la unidad y sin cama (0191). */
   fueraSinCama: number;
   /** Camas propias ocupadas: en cama del servicio ÷ camas censables (no pasa de lo que hay). */
   camasPropias: { ocupadas: number; censables: number | null; porcentaje: number | null };
@@ -241,7 +241,7 @@ export function armarTablero(
   const oc = hoy.ocupacion ?? censo.ocupacion;
   // Como Hoy en el piso: "en espera" es sin cama (y no de otro servicio); "en otro servicio", los
   // que están en cama de otro servicio (0151: cama_ajena).
-  // Fuera de la unidad sin cama (0180) no espera cama mientras está fuera.
+  // Fuera de la unidad sin cama (0191) no espera cama mientras está fuera.
   const enEspera = censo.pacientes.filter(
     (p) => p.cama === null && !camaAjena(p) && !fueraSinCama(p),
   ).length;

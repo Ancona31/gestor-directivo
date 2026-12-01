@@ -4,7 +4,7 @@ import { entrarComoResidente, estanciaDe, nssFicticio, sembrarCensoIngreso } fro
 import { camasDelCatalogo, estancia, fijarUnidadesDestino, pacienteEn } from "./apoyo/salidas";
 
 /**
- * "Sale de la unidad": ¿se guarda su cama o se libera? (0180–0181), contra el Supabase local, con
+ * "Sale de la unidad": ¿se guarda su cama o se libera? (0191–0192), contra el Supabase local, con
  * los toques medidos desde la ficha ("Fila" = abrir al paciente en el censo = 1 toque):
  *   sale y se libera 8 (uno más que antes: la pregunta de la cama, sin opción preseleccionada) ·
  *   regresó pidiendo cama, a la suya que sigue libre, 3 · liberar después desde la ficha 3 ·

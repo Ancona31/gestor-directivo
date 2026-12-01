@@ -1,7 +1,7 @@
 -- Reloj de fractura de cadera desde la LLEGADA a urgencias (docs/decisiones/2026-12-01-indicadores.md:
 -- cambia la decisión del 28 nov, "desde el ingreso a piso").
 --
--- La hora de llegada es la que se captura para la espera de cama (0182): el inicio de la espera
+-- La hora de llegada es la que se captura para la espera de cama (0193): el inicio de la espera
 -- que abrió el ingreso (la primera de la estancia, si empezó a más tardar con el ingreso). Si el
 -- paciente no esperó en urgencias, no hay llegada y el reloj sigue contando desde el ingreso.
 -- La espera se cierra al subir a piso, pero su inicio queda guardado: el reloj NO se reinicia.

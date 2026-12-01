@@ -5,7 +5,7 @@
 --
 -- · public.esperas_de_cama.llegada_aproximada: true = «desde» es la hora del ingreso porque no se
 --   supo la de llegada. Corregir la hora (fn_espera_cama con p_desde) la vuelve exacta.
--- · Las esperas que 0182 sembró para quienes ya esperaban (desde = ingreso, sin quién) son de este
+-- · Las esperas que 0193 sembró para quienes ya esperaban (desde = ingreso, sin quién) son de este
 --   tipo: se marcan.
 -- · app.fn_espera_cama gana p_aproximada (firma vieja borrada: no quedan dos en la API).
 -- · espera_cama_json lleva 'aproximada'; censo_fila, 'llegada_aproximada' (reloj de cadera).

@@ -842,7 +842,7 @@ function LeyendaColores({ k }: { k: Kit }) {
 /** Ubicación del paciente, para agrupar como la bitácora: piso, cama de otro servicio, sin cama. */
 function ubicacion(p: PacienteCenso): "piso" | "otro" | "sinCama" | "fuera" {
   if (p.camaAjena ?? (p.viaIngreso === "otro_servicio" || p.otroServicio)) return "otro";
-  // Fuera de la unidad sin cama (0180): no ocupa ni espera cama mientras está fuera.
+  // Fuera de la unidad sin cama (0191): no ocupa ni espera cama mientras está fuera.
   if (!p.cama && p.fuera && !p.espera) return "fuera";
   if (!p.cama || p.espera) return "sinCama";
   return "piso";
@@ -876,7 +876,7 @@ export function PlantillaCenso({
   const resto = datos.pacientes.filter((p) => !p.grave);
   const enPiso = numerar(resto.filter((p) => ubicacion(p) === "piso"));
   const enOtro = numerar(resto.filter((p) => ubicacion(p) === "otro"));
-  // Quien lleva más tiempo esperando cama, primero (0182).
+  // Quien lleva más tiempo esperando cama, primero (0193).
   const sinCama = numerar(
     resto
       .filter((p) => ubicacion(p) === "sinCama")

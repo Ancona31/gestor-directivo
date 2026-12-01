@@ -2,7 +2,7 @@
  * "Fuera de la unidad" (docs/decisiones/2026-11-30-prueba-jefe-otro-servicio-labs-programar.md,
  * última sección): un paciente internado sale a un estudio, interconsulta o procedimiento en otra
  * unidad y regresa. Al salir se decide si su cama se guarda (apartada: sigue ocupada) o se libera
- * (0180: queda libre para otro paciente; él sigue en el censo, fuera y sin cama). La salida abierta
+ * (0191: queda libre para otro paciente; él sigue en el censo, fuera y sin cama). La salida abierta
  * viene en la fila del censo (`fuera`, 0167) y el historial en `salidas_unidad`.
  *
  * Una sola forma de decirlo en todas las pantallas: "Fuera · Estudio en HGZ 1 · desde 10:30". La
@@ -33,11 +33,11 @@ export interface SalidaDeUnidad {
   cierre_registrado_en: string | null;
   creado_por: { id: string; nombre: string | null } | null;
   cerrada_por: { id: string; nombre: string | null } | null;
-  /** 0180: la cama que se liberó (al salir o después); null si se guardó. */
+  /** 0191: la cama que se liberó (al salir o después); null si se guardó. */
   cama_liberada?: string | null;
   cama_liberada_en?: string | null;
   cama_liberada_por?: { id: string; nombre: string | null } | null;
-  /** 0180: la cama que tomó al regresar porque la suya se había liberado. */
+  /** 0191: la cama que tomó al regresar porque la suya se había liberado. */
   cama_al_regresar?: string | null;
 }
 

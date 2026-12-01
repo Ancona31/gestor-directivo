@@ -404,7 +404,7 @@ describe("ronda nocturna: tratante, valoraciones con comentario y grave", () => 
   });
 });
 
-describe("sin cama · espera en Urgencias (0182)", () => {
+describe("sin cama · espera en Urgencias (0193)", () => {
   it("sin texto queda en URG (lo pone la base); con texto, la acción que lo anota", () => {
     const urg = planDeIngreso(base("urgencias", { cama: "espera" }));
     expect(urg.ingreso.cama).toBeUndefined();
@@ -426,7 +426,7 @@ describe("sin cama · espera en Urgencias (0182)", () => {
       ubicacion: null,
       desde: "2026-12-01T08:00:00.000Z",
     });
-    // No se sabe cuándo llegó: desde el ingreso, marcada aproximada (0184).
+    // No se sabe cuándo llegó: desde el ingreso, marcada aproximada (0195).
     const nose = planDeIngreso(base("urgencias", { cama: "espera", esperaAproximada: true }));
     expect(nose.despues).toContainEqual({
       tipo: "espera_cama",

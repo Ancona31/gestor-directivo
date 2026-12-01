@@ -7,7 +7,7 @@ import { jefeVigente } from "@/lib/datos/sesion";
 import type { Resultado } from "../acciones";
 
 /**
- * Umbral de "lleva mucho esperando cama" (0182; 1 a 72 h, de fábrica 8). Solo el jefe: la base
+ * Umbral de "lleva mucho esperando cama" (0193; 1 a 72 h, de fábrica 8). Solo el jefe: la base
  * (app.es_jefe) es la barrera; aquí solo se da un mensaje claro.
  */
 export async function alertaEsperaCamaAccion(horas: number): Promise<Resultado<number>> {

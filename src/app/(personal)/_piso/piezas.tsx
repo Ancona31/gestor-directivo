@@ -57,9 +57,9 @@ export function CajaCama({
   cama: string | null;
   /** La cama es de otro servicio (camaAjena de la fila). */
   ajena?: boolean;
-  /** Fuera de la unidad (0180): sin cama no "espera" cama; se dice "Fuera", en gris. */
+  /** Fuera de la unidad (0191): sin cama no "espera" cama; se dice "Fuera", en gris. */
   fuera?: boolean;
-  /** Espera cama en Urgencias (0182): se lee "URG". */
+  /** Espera cama en Urgencias (0193): se lee "URG". */
   espera?: boolean;
   semaforo?: "verde" | "amarillo" | "rojo" | null;
   tamano?: "normal" | "chico";

@@ -125,7 +125,7 @@ begin
   assert not exists (select from public.salidas_de_unidad where estancia_id = pg_temp.k('o1'));
 
   -- Sale a un estudio, con hora de hace 20 minutos y clave.
-  -- (0180: con cama propia hay que decir si se guarda; aquí, apartada como siempre.)
+  -- (0191: con cama propia hay que decir si se guarda; aquí, apartada como siempre.)
   r := app.fn_sale_de_unidad(pg_temp.k('o1'), '  HGZ   de prueba 1 ', 'estudio', 'ignorado', now() - interval '20 minutes',
                              '00000000-0000-0000-0000-00000165c1a1', true);
   perform pg_temp.guardar('s1', (r ->> 'id')::uuid);

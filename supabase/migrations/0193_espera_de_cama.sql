@@ -4,7 +4,7 @@
 --
 -- Es el MISMO estado que ya existía para un paciente del servicio sin cama ("en espera de cama":
 -- estancias.cama nula y sin cama ajena; ingreso "en espera", "Regresa a Ortopedia" en espera,
--- regresó de fuera sin cama libre, 0180). Lo nuevo es medir la espera y decir dónde espera:
+-- regresó de fuera sin cama libre, 0191). Lo nuevo es medir la espera y decir dónde espera:
 --
 -- · public.esperas_de_cama: un tramo por espera, con su ubicación (por omisión "URG"; texto libre y
 --   corto: "Pasillo 1", "Cama 10 de choque") y desde cuándo (la hora de llegada que capture quien
@@ -14,7 +14,7 @@
 --     abre  : sin cama propia ni ajena, no egresado y no fuera de la unidad;
 --     cierra: al tener cama (cierre 'cama', con la cama: del servicio o prestada), al pasar a cama
 --             de otro servicio ('otro_servicio'), al egresar ('egreso') o al salir de la unidad
---             ('fuera': fuera no espera cama, 0180).
+--             ('fuera': fuera no espera cama, 0191).
 --   Al volver a quedar sin cama se reabre la MISMA espera (con su hora de inicio) si se cerró por
 --   salir de la unidad o hace menos de 10 minutos (deshacer un cambio de cama o un egreso); si
 --   no, empieza una nueva. Así lo que duró queda guardado (desde, hasta) para el futuro indicador.

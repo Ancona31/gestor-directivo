@@ -6,7 +6,7 @@
  *   Sale de la unidad: ¿A qué unidad va? (lista del jefe + "Otra") → ¿A qué va? (Estudio,
  *   Interconsulta, Procedimiento, Otro escrito) → ¿A qué hora salió? (Ahora, de un toque, u otra
  *   hora) → ¿Se guarda su cama? (Se guarda / Se libera, sin opción preseleccionada; solo si tiene
- *   cama propia, 0180) → resumen.
+ *   cama propia, 0191) → resumen.
  *   Regresó (con otra hora): ¿A qué hora regresó? (Ahora u otra hora); guarda en ese toque. Si su
  *   cama se liberó, además ¿A qué cama regresa? (la que tenía si sigue libre, las libres, o en
  *   espera de cama si no hay).
@@ -182,7 +182,7 @@ export function textoConfirmarFuera(): string {
 
 export const ESPERA = "__espera";
 
-/** Para "Regresó" cuando su cama se liberó (0180). */
+/** Para "Regresó" cuando su cama se liberó (0191). */
 export interface CamaDeRegreso {
   /** La que tenía (se liberó). */
   liberada: string | null;

@@ -4,7 +4,7 @@ import { entrarComoResidente, estanciaDe, nssFicticio, sembrarCensoIngreso } fro
 import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
 
 /**
- * Pacientes esperando cama en Urgencias (0182), contra el Supabase local:
+ * Pacientes esperando cama en Urgencias (0193), contra el Supabase local:
  *   ingreso: «Sin cama · espera en Urgencias» cuesta 1 toque en el paso de la cama, igual que
  *   elegir una cama libre (la ubicación escrita es opcional y no agrega toques) · el censo la lee
  *   en la columna de cama y la marca, con el filtro «Espera» (más antiguo primero) · la ficha

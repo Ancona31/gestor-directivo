@@ -89,7 +89,7 @@ interface FilaPaciente {
   delJefe?: boolean;
   /** Fuera de la unidad: su antigüedad (umbral propio) y "Regresó" de un toque. */
   fuera?: SalidaDeUnidad;
-  /** Esperando cama (0182): cuánto lleva (umbral propio). */
+  /** Esperando cama (0193): cuánto lleva (umbral propio). */
   espera?: EsperaCama;
 }
 
@@ -198,7 +198,7 @@ function Contenido({
   }, [hoy.pendientes_por_tipo, piso]);
 
   const ocupacion = hoy.ocupacion;
-  // En espera de cama (0182): sin cama propia ni ajena y en la unidad (fuera sin cama no espera);
+  // En espera de cama (0193): sin cama propia ni ajena y en la unidad (fuera sin cama no espera);
   // quien lleva más tiempo esperando, primero.
   const enEspera = porTiempoDeEspera(
     censo.pacientes.filter((p) => p.cama === null && !camaAjena(p) && !fueraSinCama(p)),

@@ -1,5 +1,5 @@
 /**
- * Una cama apartada por una salida de la unidad (0180), como la ven los selectores de cama del
+ * Una cama apartada por una salida de la unidad (0191), como la ven los selectores de cama del
  * ingreso y del cambio de cama. Puro: lo usan la página (servidor) y el componente (cliente).
  */
 import type { MotivoSalidaUnidad } from "@/lib/dominio/censo";
