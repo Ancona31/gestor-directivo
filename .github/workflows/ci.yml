@@ -75,7 +75,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Instalar Chromium de Playwright
+      # `chromium` instala el «headless shell» (sin visor de PDF; lo usa `chromium.launch()` y todo
+      # el proyecto de Playwright) y el Chromium completo (`channel: "chromium"`, con visor de PDF;
+      # lo lanza e2e/censo-impreso.spec.ts para probar la pestaña del impreso con y sin visor).
+      - name: Instalar Chromium y WebKit de Playwright
         run: npx playwright install --with-deps chromium webkit
       # Las pruebas de fotos convierten a imagen el PDF descargado de Storage (pdftoppm) para
       # comprobar que la página no lleva márgenes ni relleno.
