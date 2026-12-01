@@ -342,7 +342,12 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
 begin
-  assert (select count(*) from public.ausentismos) = 1, 'el personal ve las ausencias';
+  -- 0270: la fila (con su motivo) es del jefe y de la propia persona; los demás saben que está
+  -- ausente y hasta cuándo, sin el motivo.
+  assert (select count(*) from public.ausentismos) = 0, 'el personal no lee la ausencia ajena';
+  assert (select count(*) from app.ausentes(app.fecha_merida(now()), app.fecha_merida(now())) x
+           where x.personal_id = '00000000-0000-0000-0000-000000000101' and x.motivo is null) = 1,
+    'el personal ve que está ausente, sin el motivo';
   assert pg_temp.medico(pg_temp.ingresar('00000000-0000-0000-0000-00000000e011', '1212121212', '1M1980OR')) = 'M2',
     'M1 ausente: tras M3 sigue M2';
   assert pg_temp.medico(pg_temp.ingresar('00000000-0000-0000-0000-00000000e012', '1313131313', '1M1980OR')) = 'M3';
@@ -534,7 +539,10 @@ set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d4');
 do $$
 begin
-  assert (select count(*) from public.ausentismos) = 1, 'quirófano ve las ausencias';
+  -- 0270: el quirófano (sin nombre) sabe quién está ausente, sin el motivo; la fila no la lee.
+  assert (select count(*) from public.ausentismos) = 0, 'quirófano no lee la fila';
+  assert (select count(*) from app.ausentes(app.fecha_merida(now()), app.fecha_merida(now())) x
+           where x.motivo is null) = 1, 'quirófano ve que está ausente, sin el motivo';
   assert (select count(*) from public.rol_tratante) = 0, 'quirófano no ve el puntero';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f2');
