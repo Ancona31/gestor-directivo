@@ -24,3 +24,21 @@ Ver `docs/decisiones/2026-11-28-censo.md` y `docs/especificacion/censo.md`.
 | Administrativo §6.4 y §12.8 | Tele: nombre o número | Solo número de fábrica (decisión del orquestador, pendiente de confirmar) |
 | Administrativo §2 | Otros ausentismos | Existe la tabla mínima de ausentismos (vacaciones y otros tipos); el médico ausente sale del rol |
 | Administrativo §11.3 | Conflictos por médico | Solo los ve el jefe |
+
+## Cotejo del 1-dic-2026
+
+Ángel volvió a pegar los dos documentos en el chat del orquestador; son idénticos a los guardados aquí (cotejados por frases distintivas en todas las secciones). No faltaba nada.
+
+### Lo que cambió por decisiones posteriores de Ángel (mandan las decisiones nuevas)
+- Quirúrgico §3: de «dos turnos» a cuatro configurables (matutino, vespertino, nocturno, jornada acumulada). Ver `docs/decisiones/2026-12-01-quirofano-y-agenda-rondas-1-6.md`.
+- Administrativo §2: los residentes ya no son «nomás para saber»: tienen plantilla propia, guardias y regla de mínimo 2 por guardia; sus vacaciones las reparte el jefe. Los médicos de base siguen igual: periodos dados por personal (máximo cuatro al año), captura a mano.
+- Administrativo §11.7: las guardias dentro del calendario maestro quedaron confirmadas (agenda única con capas).
+- Administrativo §7 y §9: «los Kaizen» son los indicadores CAISN; tercer nivel usa CUMAE; el tipo de hospital lo elige el jefe. Ver `docs/indicadores/`.
+
+### Puntos de Administrativo que tocan bloques que se construyen antes
+- §4: alerta prioritaria de cirugía programada que ya pasó sin registrarse como hecha ni suspendida; el cierre muestra el material planeado y el médico confirma, cambia o ajusta cantidad; foto de la hoja de consumo. (Bloque quirúrgico, cierre.)
+- §2: días quirúrgicos y de consulta por médico; al programar en vacaciones el calendario avisa y se busca suplente; recordatorio «buscar suplencia para tal periodo». (Agenda.)
+- §1: el formulario de consulta externa lleva tipo de incapacidad y fecha de inicio; días naturales; aviso al acercarse a 100 días. (Solicitud de externa.)
+- §3: avisos al estilo Spinus, también por Telegram; el servicio se rige por quincenas.
+- §9: para los indicadores sin dato en Argus (p. ej. consulta externa), **calculadoras con las fórmulas del manual** donde el jefe mete los datos; con eso arma el reporte de junta directiva.
+- §7: censos que pide la autoridad (estancia prolongada >7 días, infecciones nosocomiales, productividad, procedimientos mensuales), exportables en la plantilla oficial de Excel.
