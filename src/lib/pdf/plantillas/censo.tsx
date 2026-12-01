@@ -7,6 +7,8 @@ import {
   type ClaveLab,
 } from "@/lib/dominio/laboratorios";
 import { formatoDiagnostico } from "@/lib/dominio/censo/diagnostico";
+import { fechaHoraMerida } from "@/lib/dominio/fechas";
+import { marcaDePie } from "@/lib/marca";
 import { DocumentoPDF } from "../DocumentoPDF";
 import { fechaCorta, fechaLarga, numero, porcentaje, sumarDias, tituloBitacora } from "../formato";
 import { colorSeguro } from "../membrete";
@@ -18,7 +20,6 @@ import {
   type ImagenMembrete,
   type MembreteCenso,
 } from "../membrete-censo";
-import type { TintaImpresion } from "../paleta";
 import { TablaPDF, type ColumnaPDF, type EstiloPDF, type GrupoPDF } from "../TablaPDF";
 import { PESO, TABULAR } from "../tipografia";
 import {
@@ -33,6 +34,7 @@ import {
   type PacienteCenso,
   type ResultadoValoracion,
   type SalidaOperado,
+  type TintaCenso,
   type ValoracionCenso,
   type ViaIngreso,
 } from "./censo-datos";
@@ -66,7 +68,7 @@ interface Medidas {
 
 export const DENSIDAD_CENSO_FABRICA: DensidadCenso = "compacta";
 /** A color de fábrica: el censo también se envía como archivo. */
-export const TINTA_CENSO_FABRICA: TintaImpresion = "color";
+export const TINTA_CENSO_FABRICA: TintaCenso = "color";
 
 const ANCHOS: Record<ColumnaCenso, number> = {
   numero: 0.55,
@@ -121,9 +123,23 @@ interface Colores {
   programado: string;
   grupo: string;
   banda: string;
+  /** "ahorro": ningún fondo; el significado va en negritas, flechas y la leyenda. */
+  sinRellenos: boolean;
 }
 
-function colores(tinta: TintaImpresion, banda: string): Colores {
+function colores(tinta: TintaCenso, banda: string): Colores {
+  if (tinta === "ahorro") {
+    return {
+      texto: "#000000",
+      rejilla: "#5A5A5A",
+      alarma: "#000000",
+      listoAlta: "#FFFFFF",
+      programado: "#FFFFFF",
+      grupo: "#FFFFFF",
+      banda: "#000000",
+      sinRellenos: true,
+    };
+  }
   if (tinta === "monocromo") {
     return {
       texto: "#000000",
@@ -133,6 +149,7 @@ function colores(tinta: TintaImpresion, banda: string): Colores {
       programado: "#E4E4E4",
       grupo: "#F0F0F0",
       banda: "#000000",
+      sinRellenos: false,
     };
   }
   return {
@@ -143,6 +160,7 @@ function colores(tinta: TintaImpresion, banda: string): Colores {
     programado: "#DCEED3",
     grupo: "#ECECEE",
     banda,
+    sinRellenos: false,
   };
 }
 
@@ -158,6 +176,7 @@ function crearEstilos(m: Medidas, c: Colores) {
     texto: { fontSize: m.letra, lineHeight: m.interlinea, color: c.texto },
     centro: { fontSize: m.letra, lineHeight: m.interlinea, color: c.texto, textAlign: "center" },
     alarma: { fontWeight: PESO.semi, color: c.alarma },
+    marcado: { fontWeight: PESO.semi },
     vacio: { fontSize: m.letra, color: c.rejilla, textAlign: "center" },
     piezas: { flexDirection: "row", flexWrap: "wrap" },
   });
@@ -224,11 +243,15 @@ function IconoEspera({ color, lado }: { color: string; lado: number }) {
 function CeldaCama({ p, k }: { p: PacienteCenso; k: Kit }) {
   // Cama de otro servicio: su número real; sin él, "Sin cama" (no espera cama de este servicio).
   if (ubicacion(p) === "otro") return <Text style={k.e.centro}>{p.cama ?? "Sin cama"}</Text>;
-  if (!p.cama) {
+  if (ubicacion(p) === "sinCama") {
+    const e = p.espera;
+    const lineas = e
+      ? [e.lugar, e.detalle, e.horas !== null ? `${e.horas} h` : null].filter(Boolean).join("\n")
+      : "Sin cama";
     return (
       <View style={{ alignItems: "center" }}>
         <IconoEspera color={k.c.texto} lado={k.m.letra + 0.6} />
-        <Text style={k.e.centro}>Sin cama</Text>
+        <Text style={k.e.centro}>{lineas}</Text>
       </View>
     );
   }
@@ -265,36 +288,43 @@ function CeldaNombre({ p, k }: { p: PacienteCenso; k: Kit }) {
 
 /** "S52.0 - Fractura de olécranon derecho" (formato único del dominio) y las comorbilidades. */
 function CeldaDiagnostico({ p }: { p: PacienteCenso; k: Kit }) {
-  const { texto, cie10, comorbilidades } = p.diagnostico;
-  const dx = formatoDiagnostico({ cie10, complemento: texto }, "");
+  const { texto, cie10, comorbilidades, lado, descripcion } = p.diagnostico;
+  const dx = formatoDiagnostico({ cie10, complemento: texto, lado, descripcion }, "");
   return [dx, comorbilidades.length > 0 ? comorbilidades.join(", ") : null]
     .filter(Boolean)
     .join(" · ");
 }
 
+/**
+ * Estado, en negrita si es listo para alta o programado con fecha (así se lee también sin
+ * rellenos). La cirugía y el envío a tercer nivel van en la celda ancha de pendientes.
+ */
 function CeldaEstado({ p, k }: { p: PacienteCenso; k: Kit }) {
   const base = ESTADOS[p.estado];
   const texto = programadoConFecha(p) ? `${base} ${fechaCorta(p.fechaCirugia!)}` : base;
-  const tercer = p.tercerNivel && !k.visibles.has("tercerNivel") ? textoTercerNivel(p) : null;
-  return (
-    <Text style={k.e.centro}>
-      {texto}
-      {tercer ? `\n${tercer}` : ""}
-    </Text>
-  );
+  const marcado = listoParaAlta(p) || programadoConFecha(p);
+  return <Text style={[k.e.centro, marcado ? k.e.marcado : {}]}>{texto}</Text>;
 }
 
 function textoTercerNivel(p: PacienteCenso): string {
   if (!p.tercerNivel) return "";
   const { fecha, folio } = p.tercerNivel;
-  return [fecha ? `3N ${fechaCorta(fecha)}` : "3N", folio].filter(Boolean).join(" · ");
+  return [fecha ? `3.er nivel ${fechaCorta(fecha)}` : "3.er nivel", folio ? `folio ${folio}` : null]
+    .filter(Boolean)
+    .join(" · ");
 }
 
-/** Un solo párrafo: GRAVE (alarma), motivo del estado y pendientes separados por "/". */
+/**
+ * Un solo párrafo: GRAVE (alarma), fuera de la unidad, cirugía de la estancia, envío a tercer
+ * nivel, motivo del estado y pendientes separados por "/".
+ */
 function CeldaPendientes({ p, k }: { p: PacienteCenso; k: Kit }) {
   const grave = p.grave && p.graveMotivo ? `GRAVE: ${p.graveMotivo}.` : null;
+  const tercer = p.tercerNivel && !k.visibles.has("tercerNivel") ? textoTercerNivel(p) : null;
   const resto = [
-    p.fuera ? `Fuera: ${p.fuera}.` : null,
+    p.fuera ? (/^fuera\b/i.test(p.fuera) ? `${p.fuera}.` : `Fuera · ${p.fuera}.`) : null,
+    p.cirugia ? `${p.cirugia}.` : null,
+    tercer ? `${tercer}.` : null,
     p.estadoMotivo ? `${p.estadoMotivo}.` : null,
     p.pendientes.length > 0 ? p.pendientes.join(" / ") : null,
   ]
@@ -526,7 +556,8 @@ function columnasCirugia(k: Kit): ColumnaPDF<CirugiaDiaPrevio>[] {
       titulo: "Cirujano",
       ancho: a.medico,
       alinear: "center",
-      valor: (c) => <Text style={e.centro}>{sinTratamiento(c.cirujano)}</Text>,
+      valor: (c) =>
+        c.cirujano ? <Text style={e.centro}>{sinTratamiento(c.cirujano)}</Text> : <Vacio k={k} />,
     },
     {
       titulo: "Sangrado",
@@ -547,7 +578,9 @@ function columnasCirugia(k: Kit): ColumnaPDF<CirugiaDiaPrevio>[] {
       titulo: "Complicaciones",
       ancho: 4.2,
       valor: (c) =>
-        c.complicaciones.length === 0 ? (
+        c.complicaciones === null ? (
+          <Vacio k={k} />
+        ) : c.complicaciones.length === 0 ? (
           <Text style={e.centro}>Ninguna</Text>
         ) : (
           <Text style={[e.texto, e.alarma]}>{`⚠ ${c.complicaciones.join(" / ")}`}</Text>
@@ -557,7 +590,9 @@ function columnasCirugia(k: Kit): ColumnaPDF<CirugiaDiaPrevio>[] {
       titulo: "Material",
       ancho: 6.4,
       valor: (c) =>
-        c.material.length === 0 ? (
+        c.material === null ? (
+          <Vacio k={k} />
+        ) : c.material.length === 0 ? (
           <Text style={e.centro}>Sin material</Text>
         ) : (
           <Text style={e.texto}>{c.material.join(" / ")}</Text>
@@ -569,7 +604,7 @@ function columnasCirugia(k: Kit): ColumnaPDF<CirugiaDiaPrevio>[] {
       alinear: "center",
       valor: (c) => (
         <Text style={e.centro}>
-          {SALIDAS[c.salida]}
+          {c.salida ? SALIDAS[c.salida] : "Sin marcar"}
           {c.salidaMotivo ? `\n${c.salidaMotivo}` : ""}
         </Text>
       ),
@@ -608,6 +643,18 @@ function valorCampo(campo: CampoMembreteCenso, datos: DatosCenso, m: MembreteCen
       return m.responsable ?? null;
     case "fecha":
       return tituloBitacora(datos.fechaBitacora).replace(/^Bitácora del /, "");
+    case "generado":
+      return fechaHoraMerida(datos.generadoEn ?? new Date());
+    case "guardia":
+      return datos.guardia ?? null;
+    case "pacientes":
+      return String(c.hospitalizados);
+    case "graves":
+      return String(c.graves ?? datos.pacientes.filter((p) => p.grave).length);
+    case "enEspera":
+      return String(
+        c.enEsperaDeCama ?? datos.pacientes.filter((p) => ubicacion(p) === "sinCama").length,
+      );
     case "camas":
       return c.camas ? `${ocupan} de ${c.camas} (${porcentaje(ocupan, c.camas)})` : String(ocupan);
     case "camaAjena":
@@ -628,11 +675,16 @@ function valorCampo(campo: CampoMembreteCenso, datos: DatosCenso, m: MembreteCen
 const PESO_CAMPO: Record<CampoMembreteCenso, number> = {
   organo: 3,
   unidad: 3.2,
-  servicio: 3,
+  servicio: 2.6,
   fecha: 3.6,
+  generado: 2.4,
+  guardia: 4.4,
   responsable: 3.2,
+  pacientes: 1.2,
   camas: 2.2,
   camaAjena: 2.2,
+  enEspera: 2,
+  graves: 1,
   ingresos: 1.2,
   egresos: 1.2,
   porEgresar: 1.4,
@@ -682,8 +734,10 @@ function BloqueMembrete({ datos, k }: { datos: DatosCenso; k: Kit }) {
                   style={{
                     fontSize: 4.8,
                     fontWeight: PESO.semi,
-                    color: "#FFFFFF",
-                    backgroundColor: k.c.alarma,
+                    color: k.c.sinRellenos ? k.c.texto : "#FFFFFF",
+                    backgroundColor: k.c.sinRellenos ? undefined : k.c.alarma,
+                    borderWidth: k.c.sinRellenos ? 0.6 : 0,
+                    borderColor: k.c.texto,
                     paddingHorizontal: 2.5,
                     paddingVertical: 0.4,
                     marginLeft: 4,
@@ -712,8 +766,10 @@ function BloqueMembrete({ datos, k }: { datos: DatosCenso; k: Kit }) {
               style={{
                 fontSize: 4.9,
                 fontWeight: PESO.semi,
-                color: "#FFFFFF",
-                backgroundColor: k.c.banda,
+                color: k.c.sinRellenos ? k.c.texto : "#FFFFFF",
+                backgroundColor: k.c.sinRellenos ? undefined : k.c.banda,
+                borderBottomWidth: k.c.sinRellenos ? 0.35 : 0,
+                borderBottomColor: k.c.rejilla,
                 textAlign: "center",
                 paddingVertical: 1,
                 paddingHorizontal: 1.5,
@@ -733,6 +789,19 @@ function BloqueMembrete({ datos, k }: { datos: DatosCenso; k: Kit }) {
 
 /** Leyenda mínima de colores, en el pie de cada hoja. */
 function LeyendaColores({ k }: { k: Kit }) {
+  if (k.c.sinRellenos) {
+    const t = { fontSize: 5, color: k.c.texto };
+    return (
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <Text style={[t, { fontWeight: PESO.semi }]}>Estado en negrita</Text>
+        <Text style={[t, { marginLeft: 2, marginRight: 6 }]}>listo para alta o con fecha</Text>
+        <Text style={[t, { fontWeight: PESO.semi }]}>{"Negrita ▲▼ ⚠"}</Text>
+        <Text style={[t, { marginLeft: 2 }]}>
+          {"alarma (laboratorio, estancia > 7 d, alergia, anticoagulante, grave)"}
+        </Text>
+      </View>
+    );
+  }
   const muestra = (fondo: string) => (
     <View
       style={{
@@ -765,7 +834,7 @@ function LeyendaColores({ k }: { k: Kit }) {
 /** Ubicación del paciente, para agrupar como la bitácora: piso, cama de otro servicio, sin cama. */
 function ubicacion(p: PacienteCenso): "piso" | "otro" | "sinCama" {
   if (p.camaAjena ?? (p.viaIngreso === "otro_servicio" || p.otroServicio)) return "otro";
-  if (!p.cama) return "sinCama";
+  if (!p.cama || p.espera) return "sinCama";
   return "piso";
 }
 
@@ -802,13 +871,13 @@ export function PlantillaCenso({
     { titulo: `Graves · ${graves.length}`, filas: graves, estiloTitulo: { color: c.alarma } },
     { titulo: `En piso · ${enPiso.length}`, filas: enPiso },
     { titulo: `A cargo, en cama de otro servicio · ${enOtro.length}`, filas: enOtro },
-    { titulo: `En espera de cama (urgencias) · ${sinCama.length}`, filas: sinCama },
+    { titulo: `En espera de cama · ${sinCama.length}`, filas: sinCama },
   ].filter((g) => g.filas.length > 0);
 
   const comun = {
     relleno: m.relleno,
     tamanoEncabezado: m.encabezadoTabla,
-    encabezado: "oscuro" as const,
+    encabezado: c.sinRellenos ? ("regla" as const) : ("oscuro" as const),
     color: c.banda,
     rejilla: { color: c.rejilla, grosor: 0.35 },
     centrarVertical: true,
@@ -836,8 +905,10 @@ export function PlantillaCenso({
       margen={m.margen}
       tamanoLetra={m.letra}
       variante="sinEncabezado"
-      monocromo={tinta === "monocromo"}
+      monocromo={tinta !== "color"}
       pieCentro={<LeyendaColores k={k} />}
+      rotuloPagina="Hoja"
+      marca={marcaDePie()}
     >
       <BloqueMembrete datos={datos} k={k} />
 
@@ -856,7 +927,15 @@ export function PlantillaCenso({
       */}
       <View style={{ marginTop: 5 }} wrap={datos.cirugiasDiaPrevio.length > 12}>
         <TablaPDF
-          columnas={columnasCirugia(k)}
+          columnas={columnasCirugia(k).filter(
+            (col) =>
+              !(
+                (col.titulo === "Complicaciones" &&
+                  datos.cirugiasDiaPrevio.every((x) => x.complicaciones === null)) ||
+                (col.titulo === "Material" &&
+                  datos.cirugiasDiaPrevio.every((x) => x.material === null))
+              ),
+          )}
           filas={[]}
           grupos={[
             {

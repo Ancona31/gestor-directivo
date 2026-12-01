@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
+import { MARCA } from "@/lib/marca";
 import { aclarar, colorSeguro, MEMBRETE_DE_FABRICA, textoSobre, type Membrete } from "./membrete";
 import { TINTA, TONO } from "./paleta";
 import { FUENTE, PESO, prepararTipografia } from "./tipografia";
@@ -43,6 +44,10 @@ export interface DocumentoPDFProps {
    * p. ej. la leyenda de colores del censo.
    */
   pieCentro?: ReactNode;
+  /** Rótulo de la paginación: "Página X de Y" (por omisión) u "Hoja X de Y". */
+  rotuloPagina?: "Página" | "Hoja";
+  /** Marca de autoría discreta antes de la paginación (p. ej. marcaDePie()). */
+  marca?: string;
   children: ReactNode;
 }
 
@@ -120,6 +125,8 @@ export function DocumentoPDF({
   complementoEncabezado,
   monocromo = false,
   pieCentro,
+  rotuloPagina = "Página",
+  marca,
   children,
 }: DocumentoPDFProps) {
   // "sinEncabezado": la plantilla pone su propio membrete (solo en la 1.ª hoja) y el
@@ -137,8 +144,8 @@ export function DocumentoPDF({
       title={titulo}
       subject={[membrete.servicio, membrete.unidad].filter(Boolean).join(" · ")}
       author={membrete.responsable ?? undefined}
-      creator="Gestor Directivo"
-      producer="Gestor Directivo"
+      creator={MARCA.nombre}
+      producer={MARCA.nombre}
       language="es-MX"
       creationDate={generadoEn}
     >
@@ -215,14 +222,18 @@ export function DocumentoPDF({
         >
           <Text>{sinEncabezado ? `${titulo} · ${generado}` : generado}</Text>
           {pieCentro ? (
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <View style={{ flexDirection: "row", alignItems: "center", marginHorizontal: 8 }}>
               {leyenda ? <Text style={[e.pieCentro, monocromo ? { color: "#000000" } : {}, { marginRight: 8 }]}>{leyenda}</Text> : null}
               {pieCentro}
             </View>
           ) : leyenda ? (
             <Text style={[e.pieCentro, monocromo ? { color: "#000000" } : {}]}>{leyenda}</Text>
           ) : null}
-          <Text render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
+          <Text
+            render={({ pageNumber, totalPages }) =>
+              `${marca ? `${marca} · ` : ""}${rotuloPagina} ${pageNumber} de ${totalPages}`
+            }
+          />
         </View>
       </Page>
     </Document>
