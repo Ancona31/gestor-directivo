@@ -484,8 +484,9 @@ test("computadora del piso: al elegir nombre se ve «R2 · Guardia A»", async (
   await expect(page.getByText("Residente · R4 · Guardia B")).toBeVisible();
 });
 
-test("un residente de vacaciones no figura cubriendo su guardia: se ve que falta", async ({
+test("un residente de vacaciones no figura cubriendo su guardia: los demás leen «ausente»; él y el jefe, el motivo", async ({
   page,
+  browser,
 }) => {
   const { j } = await conDosGuardias();
   const id = await idDe(j.servicioId, j.residente);
@@ -493,11 +494,36 @@ test("un residente de vacaciones no figura cubriendo su guardia: se ve que falta
         select unidad_id, servicio_id, id, 'vacaciones', app.dia_de_guardia(now()) - 1,
                app.dia_de_guardia(now()) + 3
           from public.personal where id = '${id}'`);
+  // Un médico de base: sabe que falta, no por qué (0270).
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
   await expect(page).toHaveURL(/\/hoy$/);
   const linea = page.locator("[data-guardia-hoy='A']").first();
   await expect(linea).toContainText("nadie la cubre");
-  await expect(linea).toContainText(`Falta: ${j.residente} (vacaciones)`);
+  await expect(linea).toContainText(`Falta: ${j.residente} (ausente)`);
+  await expect(linea).not.toContainText("vacaciones");
+
+  // El propio residente, en su teléfono: el motivo de la suya.
+  const contexto = await browser.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const suyo = await contexto.newPage();
+  await suyo.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
+  await expect(suyo).toHaveURL(/\/hoy$/);
+  await expect(suyo.locator("[data-guardia-hoy='A']").first()).toContainText(
+    `Falta: ${j.residente} (vacaciones)`,
+  );
+  await contexto.close();
+
+  // El jefe, en su tablero: el motivo.
+  const jefe = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  await entrarJefe(jefe, j);
+  await expect(jefe.locator("[data-guardia-hoy='A']:visible").first()).toContainText(
+    `Falta: ${j.residente} (vacaciones)`,
+  );
+  await jefe.close();
 });
 
 test.describe("baja", () => {

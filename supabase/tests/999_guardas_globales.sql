@@ -421,6 +421,9 @@ begin
     ('app.cobertura_personas(uuid, date, uuid)', '{}'),
     ('app.guardia_en(timestamptz)', '{authenticated}'),
     ('app.calendario_guardias(date, date)', '{authenticated}'),
+    -- Ausencias: el motivo solo al jefe y a la propia persona (0270).
+    ('app.motivo_ausencia_visible(uuid)', '{}'),
+    ('app.ausentes(date, date)', '{authenticated}'),
     ('app.exigir_jefe_guardias()', '{}'),
     ('app.guardar_rotacion(uuid, date, uuid[], date)', '{}'),
     ('app.continuar_rotacion(uuid, uuid[])', '{}'),

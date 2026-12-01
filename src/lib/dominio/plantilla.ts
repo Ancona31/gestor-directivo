@@ -34,6 +34,15 @@ export const TIPOS_AUSENCIA: Record<TipoAusencia, string> = {
   otro: "Otra ausencia",
 };
 
+/**
+ * Cómo se nombra una ausencia en pantalla. La base solo manda el motivo al jefe (y su suplente) y a
+ * la propia persona (0270); para los demás llega nulo y se dice «Ausente», sin el porqué.
+ */
+export function textoAusencia(motivo: string | null | undefined): string {
+  if (!motivo) return "Ausente";
+  return TIPOS_AUSENCIA[motivo as TipoAusencia] ?? motivo;
+}
+
 export const ACTIVIDADES: Record<ActividadSemanal, string> = {
   quirofano: "Quirófano",
   consulta: "Consulta",

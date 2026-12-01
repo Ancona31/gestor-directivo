@@ -62,7 +62,8 @@ export interface EventoAusencia extends EventoBase {
   tipo: "ausencia";
   estado: EstadoAusencia;
   persona: string;
-  motivo: MotivoAusencia;
+  /** Null para quien no es el jefe ni la propia persona: ve «Ausente», sin el porqué (0270). */
+  motivo: MotivoAusencia | null;
   suplente?: string;
 }
 
