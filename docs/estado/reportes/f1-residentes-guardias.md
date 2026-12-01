@@ -1,6 +1,6 @@
 # f1-residentes-guardias: residentes aparte y sistema de guardias
 
-Rama `f1-residentes-guardias` (desde `origin/foundation` d9ffffd; fusionada con `origin/foundation` 4df0e94, que trajo 0155–0157 de vigencia-listos). Fuentes: `docs/decisiones/2026-11-30-residentes-y-guardias.md` y las tres respuestas de Ángel que me pasó el orquestador (sustituyen los "criterios del orquestador"):
+Rama `f1-residentes-guardias` (desde `origin/foundation` d9ffffd; fusionada con `origin/foundation` dos veces: 4df0e94, que trajo 0155–0157 de vigencia-listos, y 7c68c62, navegación inmediata de navegacion-webkit). Fuentes: `docs/decisiones/2026-11-30-residentes-y-guardias.md` y las tres respuestas de Ángel que me pasó el orquestador (sustituyen los "criterios del orquestador"):
 
 1. Rotación en orden fijo, una guardia por día, sin saltar, desde una fecha de arranque. **Sin ajustes a mano por fecha ni intercambios** (no se construyeron; el modelo los admite después sin rehacer nada).
 2. En la entrega, el sistema propone quién entrega y quién recibe, corregible de un toque.
@@ -83,7 +83,7 @@ Supabase local propio: proyecto `gd-residentes`, API 57821, base 57822, carpeta 
 |---|---|
 | `npm run lint` | sin errores ni advertencias |
 | `npm run tipos` | correcto |
-| `npm run pruebas` (`--maxWorkers=3`) | 62 archivos, 683 pruebas, todas pasan |
+| `npm run pruebas` (`--maxWorkers=3`) | tras la última fusión: 63 archivos, 688 pruebas, todas pasan |
 | `npm run build` | correcto |
 | `BASE_REF=origin/foundation npm run verificar` | migraciones en orden (aviso de huecos, incluido 0170), frontera y secretos limpios |
 | `BD_LOCAL=residentes npm run bd:todo` | 47/47 (incluye 155 de vigencia-listos y la nueva 170) |
@@ -92,6 +92,7 @@ Supabase local propio: proyecto `gd-residentes`, API 57821, base 57822, carpeta 
 | `scripts/probar-migracion-residentes.sh` | ver abajo |
 | `BD_RELOJ_PARALELO=1 scripts/bd-reloj.sh "07:05" "00:10" "2027-02-28 23:50" "2026-12-31 23:50"` | las cuatro horas en verde (07:05 y 00:10 de hoy; fin de mes 23:50; fin de año 23:50), 47/47 cada una |
 | E2E completa (`npx playwright test --workers=3`, tras fusionar foundation) | **185 pasan, 0 fallan, 55 saltadas** (capturas y las que piden variables, por diseño). Incluye las de WebKit (recorte iPhone, campos fecha/hora) y las de acceso (enlaces, PIN, computadora del piso, suplente, refresco de sesión) |
+| E2E completa otra vez tras fusionar 7c68c62 (navegación inmediata) y recompilar | **186 pasan, 1 falla, 58 saltadas**. La falla: `censo-adjuntos.spec.ts:127` (laboratorios personalizados): el diálogo decía "Falta el valor de Troponina I< 0.01" (el valor cayó en otro campo al escribir). No toca nada de esta rama; repetida sola `--repeat-each=3`: 15/15 pasan. Intermitente; no ajusté ninguna prueba |
 | `npm run e2e:primer-arranque` (`SUPABASE_WORKDIR` propio) | 6 pasan, 2 saltadas (las de "sin INSTALACION_CODIGO", por diseño). Aparecieron las dos líneas conocidas `[adjuntos] … permission denied for table archivos` justo tras el `db reset` (ya anotadas en f1-tema-usuario y f1-otro-servicio-programar); la prueba pasa |
 | Tras el último ajuste (calendario de Guardias: grados en la celda de escritorio, nombres en el teléfono) | recompilado; `residentes-guardias`, `jefatura`, `navegacion-bloques` y capturas: 22 pasan. No repetí la suite completa: el cambio fue solo de presentación en esa pantalla, sin pruebas ajustadas por falla |
 
