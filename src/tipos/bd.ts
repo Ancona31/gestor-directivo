@@ -43,6 +43,11 @@ export type Database = {
 "asignar_medico_rol":
 { Args: { "fecha": string,"servicio": string }; Returns: string
                            },
+"ausentes":
+{ Args: { "p_desde": string,"p_hasta": string }; Returns: {
+              "desde": string,"hasta": string,"motivo": string,"nombre": string,"personal_id": string,"tipo_personal": string
+            }[]
+                           },
 "avanzar_prealtas":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -961,6 +966,9 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: {
               "creado_en": string,"es_este": boolean,"navegador": string,"sesion_id": string,"ultimo_uso": string
             }[]
+                           },
+"motivo_ausencia_visible":
+{ Args: { "persona": string }; Returns: boolean
                            },
 "motivos_en_evolucion":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
