@@ -641,6 +641,16 @@ describe("ronda 3: laboratorios personalizados y adjuntos", () => {
     expect(errorCenso({ code: "42501", message: "permission denied" }).codigo).toBe("sin_permiso");
   });
 
+  it("capturar sin nombre elegido es regla con el mensaje de la base, no sesión vencida (0252)", () => {
+    const e = errorCenso({
+      code: "42501",
+      message: "Elige tu nombre antes de capturar: lo que guardes queda a tu nombre",
+      hint: "sin_nombre",
+    });
+    expect(e.codigo).toBe("regla");
+    expect(e.message).toMatch(/^Elige tu nombre/);
+  });
+
   it("la entrega de otra guardia y el relevo que cambió son regla (0187)", () => {
     const otra = errorCenso({
       code: "42501",

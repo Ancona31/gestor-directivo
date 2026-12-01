@@ -131,6 +131,20 @@ select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b
   '00000000-0000-0000-0000-0000000000d5', null, null)).id;
 select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b3', 'personal'),
   '00000000-0000-0000-0000-0000000000d6', null, null)).id;
+-- 0252: capturar exige persona declarada. Cada dispositivo personal eligió su nombre (lo que
+-- hace /elige-nombre con app.declarar_personal); B y b3 tienen su residente.
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000000c4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', 'residente', 'Residente Prueba B'),
+  ('00000000-0000-0000-0000-0000000000c5', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b3', 'residente', 'Residente Prueba Cirugía');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000000c4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', null, 'R2'),
+  ('00000000-0000-0000-0000-0000000000c5', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b3', null, 'R2');
+update public.sesiones_dispositivo s
+   set personal_declarado_id = v.persona
+  from (values ('00000000-0000-0000-0000-0000000000d1'::uuid, '00000000-0000-0000-0000-0000000000c3'::uuid),
+               ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000c4'),
+               ('00000000-0000-0000-0000-0000000000d6', '00000000-0000-0000-0000-0000000000c5')) v (sesion, persona)
+ where s.id = v.sesion;
 
 -- ── Restricciones de tabla (como superusuario) ─────────────────────────────────
 select pg_temp.debe_fallar(

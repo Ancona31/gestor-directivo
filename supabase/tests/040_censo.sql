@@ -109,6 +109,13 @@ create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-000000
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000000d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000000d2', null, null)).id;
 select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000000d4', null, null)).id;
+-- 0252: capturar exige persona declarada: el dispositivo de B eligió a su residente.
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000000c4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', 'residente', 'Residente Prueba B');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000000c4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', null, 'R2');
+update public.sesiones_dispositivo set personal_declarado_id = '00000000-0000-0000-0000-0000000000c4'
+ where id = '00000000-0000-0000-0000-0000000000d2';
 
 -- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
 -- devuelve la fila, como hacía la vieja.

@@ -30,6 +30,7 @@ uuid() { q -c "select gen_random_uuid()"; }
 UNIDAD="$(uuid)"; SERVICIO="$(uuid)"
 D=(); for _ in 1 2 3 4; do D+=("$(uuid)"); done
 M=(); for _ in 1 2; do M+=("$(uuid)"); done
+RES="$(uuid)"
 CICLOS="${CENSO_CICLOS:-60}"
 CORRIDA="${SERVICIO:0:8}"
 
@@ -78,12 +79,18 @@ insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula,
   ('${M[0]}', '$UNIDAD', '$SERVICIO', '8' || lpad(floor(random() * 1e7)::bigint::text, 7, '0') || '1', null, 1);
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
   ('${M[1]}', '$UNIDAD', '$SERVICIO', '8' || lpad(floor(random() * 1e7)::bigint::text, 7, '0') || '2', null, 2);
+-- 0252: capturar exige persona declarada; los dispositivos son de una residente (no de un médico
+-- de base: con «quien ingresa» el tratante sería él y no se probaría el rol).
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('$RES', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Censo');
+insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values ('$RES', '$UNIDAD', '$SERVICIO', 'R2');
 commit;
 SQL
 TOKEN="$(q -c "select app.crear_enlace('$SERVICIO', 'personal')")"
 for i in 0 1 2 3; do
   q -c "select (app.canjear_enlace('$TOKEN', '${D[$i]}', 'concurrencia', null)).id" >/dev/null
 done
+q -c "update public.sesiones_dispositivo set personal_declarado_id = '$RES' where servicio_id = '$SERVICIO'" >/dev/null
 
 BARRERA=$((RANDOM + 300000))
 abrir_barrera_en() { q -c "select pg_advisory_lock($BARRERA)" -c "select pg_sleep($1)" >/dev/null & }
@@ -109,7 +116,7 @@ reparto() { # $1 patrón de nombre
       left join public.medicos_base m on m.personal_id = p.id
       left join public.estancias e on e.medico_tratante_id = p.id
        and exists (select from public.pacientes x where x.id = e.paciente_id and x.nombre_completo like '$1')
-     where p.servicio_id = '$SERVICIO' group by m.orden_rol) t"
+     where p.servicio_id = '$SERVICIO' and p.tipo = 'medico_base' group by m.orden_rol) t"
 }
 
 echo "a) dos ingresos simultáneos a la misma cama"

@@ -354,6 +354,7 @@ select pg_temp.debe_fallar(
   'el personal no registra ausencias');
 -- Otro servicio: su rol es aparte y no ve ausencias de A
 select pg_temp.como('00000000-0000-0000-0000-0000000000d2');
+select app.declarar_personal('00000000-0000-0000-0000-000000000201');  -- 0252: captura con nombre
 do $$
 begin
   assert (select count(*) from public.ausentismos) = 0;

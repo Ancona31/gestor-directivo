@@ -36,6 +36,7 @@ UNIDAD="$(uuid)"; SERVICIO="$(uuid)"; SERVICIO2="$(uuid)"
 D=(); for _ in 1 2 3 4 5 6 7; do D+=("$(uuid)"); done
 D1="${D[0]}"; D2="${D[1]}"; JEFE="$(uuid)"; PJEFE="$(uuid)"
 M=(); for _ in 1 2 3; do M+=("$(uuid)"); done
+RES1="$(uuid)"; RES2="$(uuid)"
 CICLOS="${CLINICO_CICLOS:-120}"
 CORRIDA="${SERVICIO:0:8}"
 
@@ -83,6 +84,18 @@ for i in 0 1 2 3 4 5; do
 done
 TOKEN2="$(q -c "select app.crear_enlace('$SERVICIO2', 'personal')")"
 q -c "select (app.canjear_enlace('$TOKEN2', '${D[6]}', 'concurrencia', null)).id" >/dev/null
+# 0252: capturar exige persona declarada: una residente por servicio.
+q <<SQL >/dev/null
+begin;  -- persona y datos propios juntos (0171)
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('$RES1', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Concurrencia'),
+  ('$RES2', '$UNIDAD', '$SERVICIO2', 'residente', 'Residente Concurrencia Dos');
+insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values
+  ('$RES1', '$UNIDAD', '$SERVICIO', 'R2'), ('$RES2', '$UNIDAD', '$SERVICIO2', 'R2');
+update public.sesiones_dispositivo set personal_declarado_id = case servicio_id when '$SERVICIO' then '$RES1'::uuid else '$RES2'::uuid end
+ where unidad_id = '$UNIDAD';
+commit;
+SQL
 
 BARRERA=$((RANDOM + 200000))
 abrir_barrera_en() { q -c "select pg_advisory_lock($BARRERA)" -c "select pg_sleep($1)" >/dev/null & }

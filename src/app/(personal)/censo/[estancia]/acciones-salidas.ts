@@ -32,6 +32,7 @@ import {
   salirDeUnidad,
   type ResultadoSalidaUnidad,
 } from "@/lib/datos/censo";
+import { exigirNombre } from "@/lib/datos/censo/exigir-captura";
 import { clienteServidor } from "@/lib/datos/servidor";
 import type {
   MotivoSalidaUnidad,
@@ -81,6 +82,7 @@ async function conCaptura<T>(
   const cliente = await clienteServidor();
   const c = await sesionDeCaptura(cliente).catch(() => null);
   if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };
+  exigirNombre(c);
   try {
     const valor = await hacer(cliente);
     refrescarPiso();
