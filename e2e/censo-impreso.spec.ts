@@ -156,6 +156,22 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
       await esperarHidratacion(boton);
       const antes = impresionesDe(s.servicioId);
 
+      // Los bytes que respondió el servidor se toman al pasar por la red, no con
+      // `response.body()`: el Chromium 153 de `playwright install` (el del CI) devuelve un cuerpo
+      // VACÍO cuando la página lo leyó con `Response.blob()`, como hace el censo (ver «Nota: el
+      // impreso en el CI (2)» en docs/estado/reportes/f1-censo-impreso.md). La ruta solo
+      // reenvía la petición tal cual; cuenta además cuántas llegan al servidor.
+      const servidos: Buffer[] = [];
+      await ctx.route("**/api/censo/impreso", async (ruta) => {
+        const delServidor = await ruta.fetch();
+        servidos.push(await delServidor.body());
+        await ruta.fulfill({ response: delServidor });
+      });
+      const peticiones: string[] = [];
+      ctx.on("request", (q) => {
+        if (new URL(q.url()).pathname === "/api/censo/impreso") peticiones.push(q.url());
+      });
+
       const respuesta = page.waitForResponse((r) => r.url().endsWith("/api/censo/impreso"));
       const pestana = ctx.waitForEvent("page");
       await boton.click();
@@ -168,7 +184,12 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
       const { pdf, visor } = await pdfDeLaPestana(nueva);
       if (motor === "chromium") expect(visor).toBe(false);
       if (motor === "chromium con visor de PDF") expect(visor).toBe(true);
-      expect(pdf.equals(await r.body())).toBe(true);
+      // Una impresión, una sola petición (ni precarga ni doble invocación) y el PDF de la pestaña
+      // es, byte por byte, el que generó el servidor.
+      expect(peticiones).toHaveLength(1);
+      expect(servidos).toHaveLength(1);
+      expect(servidos[0].length).toBeGreaterThan(1000);
+      expect(pdf.equals(servidos[0])).toBe(true);
       await expect(page.getByText("No se pudo imprimir el censo")).toHaveCount(0);
       await expect(boton).not.toHaveAttribute("aria-busy", "true");
 
@@ -185,14 +206,17 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
       // Nada del servicio vecino.
       expect(texto).not.toContain(vecino.nombres[0]);
       expect(texto).not.toContain(`Ortopedia E2E ${vecino.s.sufijo}`);
-      // Quedó en la bitácora: quién (la persona declarada) y cuándo.
+      // Quedó en la bitácora, una sola vez: quién (la persona declarada) y cuándo.
       expect(impresionesDe(s.servicioId)).toBe(antes + 1);
 
-      // Atajo de teclado: ⌘P / Ctrl+P imprime el censo, no la página.
+      // Atajo de teclado: ⌘P / Ctrl+P imprime el censo, no la página. Otra petición, otro registro.
       const otra = ctx.waitForEvent("page");
       await page.keyboard.press("ControlOrMeta+p");
-      for (const n of nombres)
-        expect(textoPDF((await pdfDeLaPestana(await otra)).pdf)).toContain(n);
+      const segundo = (await pdfDeLaPestana(await otra)).pdf;
+      for (const n of nombres) expect(textoPDF(segundo)).toContain(n);
+      expect(peticiones).toHaveLength(2);
+      expect(servidos).toHaveLength(2);
+      expect(segundo.equals(servidos[1])).toBe(true);
       expect(impresionesDe(s.servicioId)).toBe(antes + 2);
 
       // Si el servidor falla, el error se ve en el censo y la pestaña vacía no se queda.

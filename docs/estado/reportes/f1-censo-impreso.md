@@ -186,6 +186,56 @@ El PR 22 se detuvo porque `chromium, escritorio` fallaba en el CI (dos veces) co
   - lint, tipos, vitest (731/731), build y verificar: limpios.
 - **No probado:** el iframe con el visor de Chrome, Safari o Edge reales de escritorio, ni la impresión física desde «Imprimir».
 
+## Nota: el impreso en el CI (2) (rama `f1-impreso-ci-2`)
+
+Tras el arreglo anterior, el PR 22 siguió detenido: en GitHub, `chromium` y `chromium con visor de PDF` (no WebKit) fallaban, dos veces cada una, en `expect(pdf.equals(await r.body())).toBe(true)`. En el contenedor pasaba 15/15, también con `CI=1`.
+
+- **Por qué `CI=1` en el contenedor no bastaba.** `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers` apunta a Chromium 153 (revisión 1243, la misma versión que pide Playwright 1.63), pero no a la misma compilación: el headless shell del contenedor es otro binario detrás de un guion envoltorio, y el Chromium completo también va envuelto. Los de `playwright install`, los del CI, son otros.
+- **Reproducción equivalente al CI.**
+  - Navegadores: `PLAYWRIGHT_BROWSERS_PATH=<scratchpad>/pw npx playwright install chromium` baja los dos Chromium del CI.
+  - App: igual que el job `e2e`, `npm run build` y luego Playwright arranca `next start`.
+  - Pruebas: `CI=1` (reintentos 1 y 2 trabajadores, como en GitHub).
+  - Con el código de foundation, falla exactamente como en GitHub: `chromium` y `chromium con visor de PDF` fallan en la línea 171 (con su reintento), y WebKit pasa.
+- **Causa demostrada (hipótesis b).** El PDF de la pestaña está bien. Lo que viene vacío es `response.body()`: 0 bytes.
+  - **Medido, por clic, en producción:**
+
+    | Navegador | Peticiones a `/api/censo/impreso` | Registros `censo_impreso` en la bitácora | PDF en la pestaña | `response.body()` |
+    |---|---|---|---|---|
+    | Chromium (shell), del CI | 1 | 1 | ≈27 KB | 0 bytes |
+    | Chromium completo, del CI | 1 | 1 | ≈27 KB | 0 bytes |
+    | WebKit | 1 | 1 | ≈27 KB | ≈27 KB, idéntico |
+    | Chromium del contenedor | 1 | 1 | ≈27 KB | ≈27 KB, idéntico |
+
+  - **Aislado sin la app.** Un servidor mínimo que responde 27 000 bytes y una página que hace `fetch` y lee el cuerpo de tres formas:
+    - con `Response.blob()`, `response.body()` devuelve 0 bytes en los dos Chromium de `playwright install`;
+    - con `arrayBuffer()` o `text()`, devuelve los 27 000;
+    - en WebKit y en los Chromium del contenedor, devuelve los 27 000 en los tres casos.
+  - **Conclusión.** En esas compilaciones, un cuerpo que la página consume como `Blob` no queda en el búfer de DevTools del que Playwright lo lee. El censo lo lee con `r.blob()`.
+  - **Descartadas:**
+    - (a) No hay doble petición, precarga ni doble bitácora: una petición y un registro por impresión, también con ⌘P.
+    - (c) El PDF no se regenera al armar la pestaña.
+    - No hay compresión: la respuesta llega `chunked`, sin `content-encoding`.
+- **No es defecto del producto.** No cambia nada en `src/`.
+- **Arreglo de la prueba** (`e2e/censo-impreso.spec.ts`). Ya no depende de `response.body()`:
+  - `ctx.route` reenvía la petición tal cual (`route.fetch()` y luego `fulfill({ response })`) y guarda los bytes que generó el servidor;
+  - exige que el PDF leído desde la pestaña sea idéntico a esos bytes;
+  - exige **exactamente una petición** (contada con `ctx.on("request")`, en todas las pestañas) y **exactamente un registro** en la bitácora por impresión. Con ⌘P: dos peticiones, dos PDF idénticos a lo servido y +2.
+  - Siguen las comprobaciones de estado, `content-type` y `no-store` de la respuesta, del texto, del orden, de que no aparezca nada del vecino, del visor y del error 500.
+  - Sin `skip`, `fixme` ni reintentos.
+- **`playwright.config.ts`:** solo el comentario. Advierte que los navegadores del contenedor no son la compilación del CI y explica cómo correr con los del CI.
+- **Resultados.** Supabase propio `gd-impci2`, en una carpeta propia del scratchpad (API 58621, base 58622), con `E2E_PUERTO=3621` y con build de producción.
+
+  | Corrida | Resultado |
+  |---|---|
+  | Antes del arreglo, navegadores del CI, `CI=1` | 2 fallan (las dos de Chromium, con su reintento) y 3 pasan |
+  | Después, navegadores del CI, `CI=1 --retries=0 --repeat-each=3` | 15/15 |
+  | Después, navegadores del contenedor, sin `CI` | 5/5 |
+  | Suites del censo con los navegadores del CI y `CI=1 --retries=0` (`censo-impreso`, `censo-pantallas`, `censo-pantallas-2`, `censo-contraido`, `censo-adjuntos`, `muestra-censo` y `fuera-de-la-unidad`) | 46 pasan y 1 se omite (por su variable) |
+  | `npm run lint`, `npm run tipos`, `npm run build` y `npm run verificar` | limpios |
+  | `npx vitest run --maxWorkers=2` | 738/738 |
+
+- **Hora.** Corrió de madrugada en Mérida y ninguna de estas suites falló por usar «las 07:00 de hoy» como hora futura.
+
 ## Requiere decisión
 
 1. **Tinta del botón.** La especificación dice «a color de fábrica, degrada a B/N», con banda oscura y fila verde. El pedido de este lote dice «sin fondos de color que gasten tinta». Usé la nueva tinta «ahorro» (sin fondos) para el botón. ¿Queda así, o el botón usa «color» y «ahorro» pasa a ser opción?
