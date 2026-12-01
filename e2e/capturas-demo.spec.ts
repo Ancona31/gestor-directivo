@@ -75,6 +75,16 @@ async function serie(navegador: Browser, ancho: number, tema: Tema, servicio: st
   const ctx = await contexto(navegador, ancho, tema);
   const jefe = await entrarJefeSemilla(ctx, servicio);
   await jefe.goto("/jefatura");
+  // El tablero lee censo, Hoy, programación y antiguos a la vez; con la máquina cargada la primera
+  // lectura puede pasar del tope de 8 s de PostgREST (ver el reporte). Se anota y se reintenta.
+  for (let i = 0; i < 3; i++) {
+    const error = jefe.getByText("No se pudo cargar el tablero", { exact: false });
+    await jefe.waitForLoadState("networkidle").catch(() => {});
+    if (!(await error.isVisible().catch(() => false))) break;
+    console.log(`[capturas-demo] ${sufijo}: el tablero no cargó (intento ${i + 1}); se reintenta`);
+    await foto(jefe, `${sufijo}-tablero-no-cargo-${i + 1}`);
+    await jefe.reload();
+  }
   await foto(jefe, `${sufijo}-tablero`);
   await foto(jefe, `${sufijo}-tablero-completo`, true);
   await ctx.close();

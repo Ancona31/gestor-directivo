@@ -327,7 +327,7 @@ end $$;
 -- ingreso (o «guardia»: fracción de la guardia actual) · CIE-10 · lado · complemento · crónicas ·
 -- alergias (null = sin alergias conocidas) · anticoagulante · grave · médico tratante (1–10) ·
 -- residente que lo atiende (1–20) · escenario.
--- grupo: piso (cama 301–330 libre, en orden de n; si no queda cama, no se siembra), prestada
+-- grupo: piso (cama 301–330 libre, en orden de prioridad; si no queda cama, no se siembra), prestada
 -- (paciente de Ortopedia en cama de otro servicio que se va a operar), otro (a cargo de otro
 -- servicio), egresado.
 drop table if exists pg_temp.demo_pacientes;
@@ -853,7 +853,10 @@ declare
   x record;
 begin
   foreach g in array array['egresado', 'piso', 'prestada', 'otro'] loop
-    for p in select * from demo_pacientes where grupo = g order by n loop
+    -- Si faltan camas (el jefe ocupa algunas de 301–330), los primeros en quedarse fuera son el
+    -- relleno (31–33) y luego los escenarios repetidos (6, 13, 29).
+    for p in select * from demo_pacientes where grupo = g
+              order by case when n >= 31 then 3 when n in (6, 13, 29) then 2 else 1 end, n loop
       v_ingreso := case when p.guardia_f is not null
                         then pg_temp.demo_entre(app.guardia_desde(), now() - interval '15 minutes', p.guardia_f)
                         else now() - make_interval(secs => p.horas * 3600) end;
