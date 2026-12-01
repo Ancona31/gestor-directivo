@@ -10,11 +10,14 @@ import {
 import { RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
 import { describirTurnos, leerConfigTurnos } from "@/lib/dominio/turnos";
 import { DESTINOS_CONFIGURACION } from "@/lib/navegacion/bloques";
+import { leerTipoHospital } from "@/lib/datos/tipo-hospital";
+import { TIPO_HOSPITAL } from "@/lib/dominio/tipo-hospital";
 import { plural } from "../../_piso/formato";
 import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
 import { Mosaico } from "../_componentes/piezas-tablero";
 import { Salir } from "../_componentes/Salir";
 import {
+  jefeDeLaPeticion,
   leerAvisosAcceso,
   leerConfiguracion,
   leerDispositivos,
@@ -117,13 +120,15 @@ function Grupo({ titulo, opciones }: { titulo: string; opciones: Opcion[] }) {
 }
 
 async function Contenido() {
-  const [{ personas }, rol, config, dispositivos, accesos, guardias] = await Promise.all([
+  const { cliente, jefe } = await jefeDeLaPeticion();
+  const [{ personas }, rol, config, dispositivos, accesos, guardias, tipo] = await Promise.all([
     leerPlantilla(),
     leerRol(),
     leerConfiguracion(),
     leerDispositivos(),
     leerAvisosAcceso(),
     leerGuardias(1),
+    leerTipoHospital(cliente, jefe.servicioId).catch(() => null),
   ]);
   const activos = personas.filter((p) => p.activo && p.tipo !== "jefe");
   const medicos = activos.filter((p) => p.tipo === "medico_base").length;
@@ -164,8 +169,13 @@ async function Contenido() {
   const servicio: Opcion[] = [
     {
       href: "/jefatura/servicio",
-      valor: "Camas, umbrales, quirófano y opciones del servicio",
+      // Sin tipo de hospital, una invitación sobria a elegirlo (de él salen nivel e indicadores).
+      valor:
+        tipo && !tipo.tipo
+          ? "Falta elegir el tipo de hospital"
+          : `${tipo?.tipo ? `${TIPO_HOSPITAL[tipo.tipo].sigla} · ` : ""}Camas, umbrales, quirófano y opciones del servicio`,
       comoDetalle: true,
+      atencion: Boolean(tipo && !tipo.tipo),
     },
   ];
   const seguridad: Opcion[] = [

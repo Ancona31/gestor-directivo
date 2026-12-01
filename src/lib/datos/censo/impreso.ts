@@ -70,7 +70,7 @@ export function ordenarPorCama<T extends Pick<PacienteDelCenso, "cama" | "ingres
 
 /**
  * AAAA-MM-DD del calendario de la unidad para lo que la plantilla imprime como fecha: unos campos
- * llegan como fecha (valoraciones) y otros como instante (envío a tercer nivel, timestamptz).
+ * llegan como fecha (valoraciones) y otros como instante (traslado a otra unidad, timestamptz).
  */
 export function diaDe(valor: string | null | undefined): string | null {
   if (!valor) return null;

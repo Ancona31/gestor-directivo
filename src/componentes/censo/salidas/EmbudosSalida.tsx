@@ -3,7 +3,7 @@
 /**
  * Los embudos de salida reales (maqueta aprobada docs/maquetas/embudos-salida.html, v2) sobre
  * EmbudoPasos: salida del operado, egreso, alta demorada, actualizar hoy, marcar grave, cambio de
- * cama, envío a tercer nivel y a cargo de otro servicio. Cada uno guarda con las acciones de
+ * cama, traslado a otra unidad y a cargo de otro servicio. Cada uno guarda con las acciones de
  * `acciones-salidas.ts` y deja la pantalla "Hecho" con Deshacer cuando la base lo permite.
  */
 import Link from "next/link";
@@ -643,7 +643,7 @@ export function EmbudoCama({
   );
 }
 
-// ── Envío a tercer nivel ───────────────────────────────────────────────────────
+// ── Traslado a otra unidad ───────────────────────────────────────────────────────
 export function EmbudoTercerNivel({
   p,
   unidades,
@@ -652,7 +652,7 @@ export function EmbudoTercerNivel({
   /** Lista de unidades de destino que teclea el jefe (más "Otra"). */
   unidades: readonly string[];
 }) {
-  const borrador = useBorradorSalida(p, "tercer-nivel", "Envío a tercer nivel");
+  const borrador = useBorradorSalida(p, "tercer-nivel", "Traslado a otra unidad");
   const ahora = useMemo(() => new Date(), []);
   const pasos = useCallback(
     (a: Respuestas) => pasosTercerNivel(a, ahora, "", undefined, unidades),
@@ -664,7 +664,7 @@ export function EmbudoTercerNivel({
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
-          titulo={() => "Envío a tercer nivel"}
+          titulo={() => "Traslado a otra unidad"}
           resuelto={<Resuelto p={p} />}
           iconoResuelto="ambulancia"
           pasos={pasos}
@@ -673,11 +673,11 @@ export function EmbudoTercerNivel({
             <>
               <EstadoResumen
                 color="amarillo"
-                titulo="Queda en evolución · envío a tercer nivel"
+                titulo="Queda en evolución · traslado a otra unidad"
                 detalle="Con su indicador en el censo y en la entrega de guardia."
               />
               {!a.tfo || a.tfo === "__despues" ? (
-                <PendientesResumen pendientes={[{ texto: "Capturar folio de tercer nivel" }]} />
+                <PendientesResumen pendientes={[{ texto: "Capturar folio del traslado" }]} />
               ) : null}
             </>
           )}
@@ -689,7 +689,7 @@ export function EmbudoTercerNivel({
             );
             if (r.ok)
               listo({
-                titulo: "Envío a tercer nivel",
+                titulo: "Traslado a otra unidad",
                 detalle: [
                   p.nombre,
                   destinoElegido(a),

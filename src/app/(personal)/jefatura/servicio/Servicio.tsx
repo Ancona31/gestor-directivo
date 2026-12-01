@@ -40,6 +40,7 @@ export function Servicio({
   ocupacion,
   versiones,
   censo,
+  tipo,
 }: {
   config: { version: number; camas: number | null; umbrales: unknown; quirofano: unknown };
   ocupacion: {
@@ -51,6 +52,8 @@ export function Servicio({
   versiones: VersionConfig[];
   /** Catálogo de camas, médico tratante y restituciones (CensoServicio). */
   censo?: ReactNode;
+  /** Tipo de hospital y lo que se deriva de él (TipoHospital). */
+  tipo?: ReactNode;
 }) {
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -162,6 +165,8 @@ export function Servicio({
       <div className="flex flex-col gap-8 pb-8">
         {avisos}
 
+        {tipo}
+
         <Lista
           titulo="Camas"
           pie="Los pacientes a cargo que están en cama de otro servicio se cuentan aparte y no suman a la ocupación."
@@ -181,7 +186,11 @@ export function Servicio({
               ocupacion?.camas_censables ? (
                 <span
                   data-aviso={(ocupacion.porcentaje ?? 0) > 100 ? "sobreocupacion" : undefined}
-                  className={(ocupacion.porcentaje ?? 0) > 100 ? "font-semibold text-naranja-texto" : undefined}
+                  className={
+                    (ocupacion.porcentaje ?? 0) > 100
+                      ? "font-semibold text-naranja-texto"
+                      : undefined
+                  }
                 >
                   {`${ocupacion.estancias_activas} de ${ocupacion.camas_censables} · ${ocupacion.porcentaje} %`}
                 </span>

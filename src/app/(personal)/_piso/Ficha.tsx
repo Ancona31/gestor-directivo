@@ -781,7 +781,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     href={`/censo/${p.estancia_id}/tercer-nivel`}
                     icono="ambulancia"
                     color="naranja"
-                    titulo="Envío a tercer nivel"
+                    titulo="Traslado a otra unidad"
                     detalle={
                       p.envio_tercer_nivel
                         ? `En curso${p.envio_tercer_nivel.destino ? ` · ${p.envio_tercer_nivel.destino}` : ""}${p.envio_tercer_nivel.folio ? ` · folio ${p.envio_tercer_nivel.folio}` : ""}`

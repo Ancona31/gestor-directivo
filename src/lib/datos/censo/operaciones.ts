@@ -545,7 +545,7 @@ export async function cancelarPendiente(
   );
 }
 
-// ── Tercer nivel, otro servicio, actualización diaria ──────────────────────────
+// ── Traslado a otra unidad (envio_tercer_nivel), otro servicio, actualización diaria ──────────────────────────
 export async function registrarEnvioTercerNivel(
   cliente: ClienteSupabase,
   estanciaId: string,

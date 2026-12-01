@@ -38,7 +38,7 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
   donadores: "Donadores de sangre",
   transfundir: "Transfundir",
   curacion: "Curación",
-  envio_tercer_nivel: "Envío a tercer nivel",
+  envio_tercer_nivel: "Traslado a otra unidad",
   a_cargo_otro_servicio: "A cargo de otro servicio",
   otro: "Otro",
   preguntar_cronicas: "Preguntar enfermedades crónicas",
@@ -171,7 +171,7 @@ export const ETIQUETA_GRUPO: Record<GrupoPendiente | "sin_actualizar_hoy", strin
   ecg: "Electrocardiograma",
   vpo: "VPO",
   vpa: "VPA",
-  tercer_nivel: "Envíos a tercer nivel",
+  tercer_nivel: "Traslados a otra unidad",
   curaciones: "Curaciones",
   sangre: "Donadores y transfusión",
   preguntas: "Preguntas pendientes del ingreso",
@@ -182,6 +182,16 @@ export const ETIQUETA_GRUPO: Record<GrupoPendiente | "sin_actualizar_hoy", strin
   sin_actualizar_hoy: "Sin actualizar hoy",
 };
 
+/**
+ * «Envíos a tercer nivel» pasó a «Traslados a otra unidad» (1 dic, 0207): las estancias que ya
+ * tenían el motivo con el texto anterior se leen con el nuevo.
+ */
+export const MOTIVO_ESPERA_TRASLADO = "Espera de traslado a otra unidad";
+const MOTIVO_ESPERA_TRASLADO_ANTERIOR = "Espera de envío a tercer nivel";
+export function motivoVigente(motivo: string | null): string | null {
+  return motivo === MOTIVO_ESPERA_TRASLADO_ANTERIOR ? MOTIVO_ESPERA_TRASLADO : motivo;
+}
+
 /** Motivos de un toque para "En evolución" (igual que app.motivos_en_evolucion). */
 export const MOTIVOS_EN_EVOLUCION: readonly string[] = [
   "Manejo médico",
@@ -190,7 +200,7 @@ export const MOTIVOS_EN_EVOLUCION: readonly string[] = [
   "Se agravó",
   "A cargo de otro servicio",
   "Espera de estudio",
-  "Espera de envío a tercer nivel",
+  "Espera de traslado a otra unidad",
 ];
 
 /** Laboratorios especiales que pide interna o anestesia (más "otro" con texto). */

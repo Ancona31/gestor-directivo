@@ -278,7 +278,7 @@ describe("mapeo del censo al impreso", () => {
     expect(p.ingreso).toBe("2026-11-28");
   });
 
-  it("envío a tercer nivel con instante: se imprime su día", () => {
+  it("traslado a otra unidad con instante: se imprime su día", () => {
     expect(por("e-1").tercerNivel).toEqual({ fecha: "2026-11-29", folio: "F-1" });
   });
 

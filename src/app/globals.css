@@ -2028,6 +2028,37 @@ html:active-view-transition-type(tema)::view-transition-new(*) {
 .sombra-columna-fija {
   box-shadow: inset -1px 0 0 var(--color-separador);
 }
+/* Orden de columnas del jefe (TablaDatos + arrastre-columnas.ts): el encabezado se toma con el
+   puntero; la columna que se arrastra se levanta sobre sus vecinas con un tinte de acento y una
+   sombra lateral (en el nivel Mínimo la sombra es transparente y queda el tinte). */
+.encabezado-movible {
+  cursor: grab;
+}
+[data-arrastrada] {
+  z-index: 6;
+  box-shadow:
+    -12px 0 16px -14px var(--sombra-3),
+    12px 0 16px -14px var(--sombra-3);
+}
+td[data-arrastrada] {
+  position: relative;
+  --fondo-fila: color-mix(in srgb, var(--color-acento-solido) 8%, var(--color-superficie));
+}
+/* Fila de una lista reordenable que se arrastra (ListaReordenable): flota sobre las demás. */
+.fila-reordenable[data-arrastrada] {
+  z-index: 6;
+  border-radius: 9px;
+  background: var(--color-superficie-elevada);
+  box-shadow:
+    0 0 0 0.5px var(--color-separador),
+    0 8px 22px -10px var(--sombra-3);
+}
+th[data-arrastrada] {
+  z-index: 40;
+  cursor: grabbing;
+  color: var(--color-texto);
+  background: color-mix(in srgb, var(--color-acento-solido) 12%, var(--encabezado-tabla));
+}
 /* Si la columna fija es la primera (cama), conserva su línea separadora al activar o enfocar. */
 .fila-datos[data-activa] > td.sombra-columna-fija:first-child {
   box-shadow:

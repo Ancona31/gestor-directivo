@@ -49,7 +49,7 @@ import type {
 } from "@/componentes/censo/salidas/flujo-salidas";
 
 /**
- * Acciones de los embudos de salida (salida del operado, egreso, alta demorada, tercer nivel,
+ * Acciones de los embudos de salida (salida del operado, egreso, alta demorada, traslado a otra unidad,
  * otro servicio, actualizar hoy, grave y cama). Corren con la sesión de quien captura; la base
  * (app.exigir_captura, RLS y reglas) es la barrera. Aquí solo se valida la forma y se ordenan las
  * llamadas. Cada una pide datos frescos al terminar (Hoy en el piso y el censo).
@@ -294,7 +294,7 @@ export async function cambiarCamaAccion(
   });
 }
 
-/** Envío a tercer nivel; si no estaba en evolución, queda "en evolución" con ese motivo. */
+/** Traslado a otra unidad; si no estaba en evolución, queda "en evolución" con ese motivo. */
 export async function tercerNivelAccion(
   estanciaId: string,
   ops: OperacionSalida[],
@@ -306,7 +306,7 @@ export async function tercerNivelAccion(
     for (const op of ops) await aplicarOperacion(c, estanciaId, op);
     if (pasarAEvolucion)
       await cambiarEstado(c, estanciaId, "en_evolucion", {
-        motivo: "Espera de envío a tercer nivel",
+        motivo: "Espera de traslado a otra unidad",
       });
     return undefined;
   });

@@ -74,13 +74,13 @@ describe("salida del operado", () => {
     expect(despues).toContainEqual({ tipo: "pendiente_libre", texto: "Registrar la complicación" });
   });
 
-  it("se agravó → marcar grave con motivo; otro servicio y tercer nivel encadenan sus pasos", () => {
+  it("se agravó → marcar grave con motivo; otro servicio y traslado encadenan sus pasos", () => {
     const g = { salida: "en_evolucion", motivo: "Se agravó", gq: "si", s_gm: "Derrame pleural" };
     expect(ids(pasosSalida(g, salida))).toEqual(["salida", "motivo", "gq", "s_gm"]);
     expect(planSalida(g, salida)).toContainEqual({ tipo: "grave", motivo: "Derrame pleural" });
     const o = { salida: "en_evolucion", motivo: "A cargo de otro servicio" };
     expect(ids(pasosSalida(o, salida))).toEqual(["salida", "motivo", "s_os", "s_om", "s_ou"]);
-    const t = { salida: "en_evolucion", motivo: "Espera de envío a tercer nivel" };
+    const t = { salida: "en_evolucion", motivo: "Espera de traslado a otra unidad" };
     expect(ids(pasosSalida(t, salida))).toEqual([
       "salida",
       "motivo",
@@ -197,7 +197,7 @@ describe("un toque: alta demorada, actualizar, cama", () => {
   });
 });
 
-describe("tercer nivel y apoyo", () => {
+describe("traslado a otra unidad y apoyo", () => {
   it("fechas de un toque desde hoy en Mérida y la hora en su zona", () => {
     const f = fechasProximas(ahora);
     expect(f[0].valor).toBe("2026-11-29");
@@ -213,7 +213,7 @@ describe("tercer nivel y apoyo", () => {
       fecha: "2026-11-30T14:00:00.000Z",
       folio: undefined,
     });
-    expect(ops[1]).toEqual({ tipo: "pendiente_libre", texto: "Capturar folio de tercer nivel" });
+    expect(ops[1]).toEqual({ tipo: "pendiente_libre", texto: "Capturar folio del traslado" });
     expect(planTercerNivel({ tf: "2026-11-30", th: "08:00", tfo: "3n-1" })).toHaveLength(1);
   });
 

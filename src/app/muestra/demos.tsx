@@ -709,10 +709,14 @@ export function DemoAlertas() {
         activo={<Indicador icono="reloj" tono="naranja" texto="Sin actualizar hoy" />}
       />
       <Par
-        titulo="Envío a tercer nivel"
+        titulo="Traslado a otra unidad"
         reposo={<Indicador icono="enviar" tono="gris" texto="Sin envío" />}
         activo={
-          <Indicador icono="enviar" tono="indigo" texto="Envío a 3.er nivel · folio 000-PRUEBA" />
+          <Indicador
+            icono="enviar"
+            tono="indigo"
+            texto="Traslado a otra unidad · folio 000-PRUEBA"
+          />
         }
       />
       <Par

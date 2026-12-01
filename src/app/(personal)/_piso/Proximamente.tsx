@@ -17,7 +17,7 @@ export const EMBUDOS: Record<string, { titulo: string; lote: string }> = {
   programar: { titulo: "Programar cirugía", lote: "Llega con el bloque quirúrgico." },
   estado: { titulo: "Cambiar estado", lote: "Llega con los embudos de salida." },
   cama: { titulo: "Cambiar de cama", lote: "Llega con los embudos de salida." },
-  "tercer-nivel": { titulo: "Envío a tercer nivel", lote: "Llega con los embudos de salida." },
+  "tercer-nivel": { titulo: "Traslado a otra unidad", lote: "Llega con los embudos de salida." },
   "otro-servicio": { titulo: "A cargo de otro servicio", lote: "Llega con los embudos de salida." },
 };
 
