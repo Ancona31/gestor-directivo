@@ -30,4 +30,4 @@ La ficha lo clasifica en el nivel «Propósito» (estratégico).
 ## Dudas y ambigüedades
 1. La ficha se contradice en el plazo: el **objetivo** habla de no rebasar **12 horas**, la **fórmula** y el título dicen **más de 8 horas**, y la interpretación dice «8 horas **o más**». Tomar la fórmula: estrictamente más de 8.
 2. Como en CAISN 01, es de toda el área, no de un servicio, y el reloj arranca al entrar a observación.
-3. Falta definir el amarillo para el semáforo de Argus.
+3. Decidido el 1-dic: en tercer nivel el semáforo es de dos colores (cumple / no cumple); el reloj corre desde la llegada a urgencias.

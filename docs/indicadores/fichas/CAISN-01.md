@@ -37,4 +37,4 @@ Calidad · Gestión.
 ## Dudas y ambigüedades
 1. El indicador es de **toda el área de observación**, no de los pacientes de un servicio. La versión de Argus («pacientes de ortopedia que esperaron cama más de 12 h») es una adaptación, no el indicador oficial.
 2. El reloj oficial arranca cuando el paciente **entra a observación**, no cuando ortopedia lo acepta. Argus hoy solo conoce la hora en que se le ingresa al censo.
-3. El aviso ya decidido en Argus es a las **8 horas**; ese número es el de tercer nivel (CUMAE 02). En segundo nivel el umbral del indicador es **12 horas**. Ver preguntas en `propuesta-primera-tanda.md`.
+3. Decidido el 1-dic: en Argus el umbral (aviso e indicador) se asigna según el tipo de unidad —12 h aquí, 8 h en tercer nivel— y el reloj corre desde la llegada a urgencias que anota quien ingresa.

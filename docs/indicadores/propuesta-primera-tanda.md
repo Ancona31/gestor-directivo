@@ -47,23 +47,31 @@ En tercer nivel se añade sin costo el **uso de quirófano en fin de semana** (C
 - **Tasa global de infecciones** (IN_AAS 01) y las de dispositivos (03–05): las dictamina epidemiología.
 - **Incapacidades** (CST 01–03): las construye Prestaciones Económicas con otra población.
 
-## Decisiones que le tocan al jefe
+## Decisiones tomadas (1-dic-2026)
 
-Van en orden de urgencia. Cada una trae una recomendación.
+Las doce preguntas de esta propuesta ya tienen respuesta; el registro oficial es `docs/decisiones/2026-12-01-indicadores.md`.
 
-1. **Umbral de la espera en urgencias.** El manual dice 12 horas en segundo nivel y 8 en tercer nivel. Argus ya tiene decidido un aviso a las 8 horas.
-   *Recomendación:* separar dos cosas. El **aviso** al jefe queda configurable (8 horas sirve como alerta temprana en cualquier nivel). El **indicador mensual** usa el umbral oficial del tipo de unidad (12 u 8).
-2. **¿Desde cuándo corre el reloj?** El oficial arranca cuando el paciente entra a observación de urgencias; Argus hoy lo conoce desde que ortopedia lo ingresa al censo.
-   *Recomendación:* empezar con la hora de ingreso al censo, y permitir anotar la hora de llegada a urgencias cuando se sepa (un toque, opcional).
-3. **Qué cuenta como ocupación.** ¿Se cuentan los pacientes en camas prestadas y los que esperan en urgencias?
-   *Recomendación:* mostrar dos números: «carga real» (todos los pacientes a cargo entre las camas del servicio) y «camas propias ocupadas».
-4. **Tipo de hospital y metas.** Las metas cambian según sea HGZ, HGR, HGS o UMAE de Traumatología, y las de segundo nivel son del hospital o de la División de Cirugía entera, no de ortopedia.
-   *Recomendación:* elegir el tipo de hospital en Configuración, cargar las metas del manual como punto de partida y dejar que el jefe las ajuste.
-5. **Amarillo en tercer nivel.** El manual de alta especialidad solo da un valor de referencia. ¿Semáforo de dos colores o definimos un margen (por ejemplo, 10 % alrededor del valor)?
-6. **Mes de calendario o mes estadístico del Instituto.** Si el jefe compara contra la cifra oficial, necesita el mismo corte. ¿Qué fechas usa su hospital?
-7. **El «día» estadístico:** de 0 a 24 horas, o de 7 a 7 como la guardia (pendiente desde el 29-nov). El manual usa el día natural.
-8. **Cuándo una cirugía cuenta como suspendida.** ¿Mover la fecha con días de anticipación es suspensión? ¿O solo la que se cae el mismo día o ya con el paciente preparado?
-9. **Salas y días festivos.** Para medir el uso de quirófano hace falta decir cuántas salas tiene ortopedia cada día y turno, y qué días son festivos.
-10. **Cirugía concertada o no concertada.** El indicador de tercer nivel excluye la concertada. ¿Vale la pena pedir ese dato al solicitar la cirugía (un toque), o medimos todas las electivas juntas?
-11. **Infección de sitio quirúrgico.** ¿Quiere llevar el registro del servicio en Argus, sabiendo que la cifra oficial es de epidemiología? Si sí: ¿quién la anota y por cuánto tiempo se sigue cada cirugía (30 días; 90 con implante)?
-12. **Vigencia del manual.** El que tenemos es 2019–2024. ¿Hay una edición más reciente o un oficio con metas actualizadas?
+| # | Tema | Decisión |
+|---|---|---|
+| 1 | Umbral de la espera en urgencias | Se asigna solo según el tipo de unidad, para el aviso y para el indicador: 12 h en segundo nivel, 8 h en tercero. |
+| 2 | Inicio del reloj | Desde la llegada a urgencias (la anota quien ingresa al paciente). Se guarda además cuándo se le asigna cama. |
+| 3 | Ocupación | Dos números: carga real y camas propias ocupadas. |
+| 4 | Tipo de hospital y metas | El jefe elige el tipo de hospital; de ahí salen nivel, juego de indicadores y metas del manual, que puede ajustar. |
+| 5 | Semáforo de tercer nivel | Dos colores: cumple / no cumple. |
+| 6 | Corte de mes | Configurable; por omisión, mes de calendario. |
+| 7 | Día estadístico | De 0 a 24 horas. |
+| 8 | Suspensión | La que se cae el mismo día, con causa. Mover la fecha con anticipación es reprogramación. |
+| 9 | Salas y festivos | Los captura el jefe en Configuración (salas por turno). |
+| 10 | Concertada / no concertada | Se marca con un toque al solicitar la cirugía. |
+| 11 | Infección de sitio quirúrgico | Vigilancia interna; la anota el médico tratante; seguimiento de 30 días, 90 con implante. |
+| 12 | Vigencia del manual | El 2019–2024 es el vigente. |
+
+También quedó anotado como pendiente de construir: poder capturar la **hora real del egreso**.
+
+## Puntos finos que siguen abiertos (para cuando se construya cada uno)
+
+1. **Hora de llegada a urgencias desconocida.** Si quien ingresa no la sabe, ¿se deja vacía y el reloj corre desde el ingreso al censo, marcando el dato como aproximado?
+2. **Suspendida «el mismo día».** El indicador divide entre las cirugías *programadas*. Con la regla decidida, una cirugía que se mueve la víspera no cuenta como suspendida ni deja de contar como programada para su nueva fecha; conviene mostrar aparte el número de reprogramaciones para que no se pierdan de vista.
+3. **Oportunidad quirúrgica con reprogramación.** El manual suma los días de la reprogramación a la espera: se mide de la solicitud a la cirugía **realizada**, sin importar cuántas veces cambió de fecha.
+4. **Infección detectada después del egreso.** El médico tratante necesita poder anotarla sobre una cirugía de un paciente que ya no está en el censo (consulta externa o reingreso).
+5. **Qué mes se atribuye la infección:** el de la cirugía (recomendado: así la tasa de cada mes compara infecciones contra las cirugías de ese mismo mes, y queda firme al cerrar el seguimiento).
