@@ -87,8 +87,9 @@ describe("destinoTrasCanje", () => {
     expect(destinoTrasCanje("personal", null)).toBe("/elige-nombre");
     expect(destinoTrasCanje("quirofano", null)).toBe("/elige-nombre");
   });
-  it("va a inicio si ya hay nombre", () => {
-    expect(destinoTrasCanje("personal", "00000000-0000-0000-0000-000000000001")).toBe("/inicio");
+  it("con nombre: el personal entra a Hoy en el piso; quirófano, a su saludo", () => {
+    expect(destinoTrasCanje("personal", "00000000-0000-0000-0000-000000000001")).toBe("/hoy");
+    expect(destinoTrasCanje("quirofano", "00000000-0000-0000-0000-000000000001")).toBe("/inicio");
   });
   it("kiosko y pantalla van a su marcador, nunca a inicio", () => {
     expect(destinoTrasCanje("kiosko", null)).toBe("/dispositivo");

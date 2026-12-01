@@ -4,6 +4,8 @@
 -- pacientes reales) están en semilla_guardas.sh.
 begin;
 set constraints all immediate;  -- encadena la auditoría en cada sentencia para poder verificarla
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 select set_config('gestor.semilla', 'local', true) as marca \gset
 
 \ir ../seed/semilla.sql
@@ -25,8 +27,14 @@ declare
 begin
   -- Plantilla
   assert (select count(*) from public.personal where servicio_id = s and tipo = 'jefe' and auth_user_id is not null) = 1;
-  assert (select count(*) from public.personal where servicio_id = s and tipo = 'medico_base' and orden_rol is not null) = 6;
-  assert (select count(*) from public.personal where servicio_id = s and tipo = 'residente') = 8;
+  assert (select count(*) from public.medicos_base where servicio_id = s and orden_rol is not null) = 6;
+  assert (select count(*) from public.personal where servicio_id = s and tipo = 'residente') = 9;
+  assert (select count(*) from public.residentes where servicio_id = s and rotante and fin_rotacion is not null) = 1, 'un rotante';
+  assert (select count(*) from public.guardias where servicio_id = s and activa) = 4, 'cuatro guardias';
+  assert (select count(*) from public.guardia_asignaciones where servicio_id = s and anulado_en is null) = 9;
+  assert (select nombre from app.guardia_del_dia(s, app.dia_de_guardia(now()))) = 'A', 'hoy cubre A';
+  assert jsonb_array_length(app.cobertura_guardia(s, app.dia_de_guardia(now())) -> 'faltan') = 1,
+    'la residente de vacaciones falta en su guardia';
   assert (select camas_censables from public.configuracion_servicio where servicio_id = s) = 24;
   assert (select count(*) from public.cat_procedimientos where servicio_id = s) > 20, 'catálogos sembrados';
 

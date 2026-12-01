@@ -4,6 +4,8 @@
 -- La concurrencia del rol está en concurrencia_clinico.sh f).
 begin;
 set constraints all immediate;  -- encadena la auditoría en cada sentencia para poder verificarla
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.debe_fallar(consulta text, motivo text) returns void
 language plpgsql as $$
@@ -114,19 +116,22 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
    '00000000-0000-0000-0000-0000000000b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000000f1'),
   ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000a2',
    '00000000-0000-0000-0000-0000000000b2', 'jefe', 'Jefe Prueba B', '00000000-0000-0000-0000-0000000000f2');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000a1',
-   '00000000-0000-0000-0000-0000000000b1', 'residente', 'Residente A', 'R2');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'residente', 'Residente A');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', null, 'R2');
 -- Médicos de base de A: M1, M2, M3 en el rol; M4 sin lugar en el rol; M5 inactivo con lugar.
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, matricula, orden_rol, activo)
-  select ('00000000-0000-0000-0000-0000000001' || lpad(n::text, 2, '0'))::uuid,
-         '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-         'medico_base', 'Dr. M' || n, '9900000' || n, case when n = 4 then null else n end, n <> 5
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, activo)
+  select ('00000000-0000-0000-0000-0000000001' || lpad(n::text, 2, '0'))::uuid, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'medico_base', 'Dr. M' || n, n <> 5
+    from generate_series(1, 5) n;
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, orden_rol)
+  select ('00000000-0000-0000-0000-0000000001' || lpad(n::text, 2, '0'))::uuid, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', '9900000' || n, case when n = 4 then null else n end
     from generate_series(1, 5) n;
 -- Un médico de base de B en el rol de B
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, matricula, orden_rol) values
-  ('00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-0000000000a2',
-   '00000000-0000-0000-0000-0000000000b2', 'medico_base', 'Dr. MB', '99000201', 1);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', 'medico_base', 'Dr. MB');
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
+  ('00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', '99000201', null, 1);
 
 -- d1 y d3 personal A (d3 declara a un médico de base) · d2 personal B · d4 quirófano A
 create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal') as a,
@@ -141,21 +146,24 @@ select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 
+-- El lugar en el rol vive en medicos_base (0171): un residente no tiene dónde guardarlo.
 select pg_temp.debe_fallar(
-  $q$update public.personal set orden_rol = 9 where id = '00000000-0000-0000-0000-0000000000c3'$q$,
+  $q$insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, orden_rol)
+     values ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000a1',
+             '00000000-0000-0000-0000-0000000000b1', '99000999', 9)$q$,
   'lugar en el rol solo para médicos de base');
 select pg_temp.debe_fallar(
-  $q$update public.personal set orden_rol = 1 where id = '00000000-0000-0000-0000-000000000102'$q$,
+  $q$update public.medicos_base set orden_rol = 1 where personal_id = '00000000-0000-0000-0000-000000000102'$q$,
   'lugar del rol repetido');
 -- Intercambio de lugares en una transacción (restricción diferible)
 do $$
 begin
-  set constraints personal_orden_rol_unico deferred;
-  update public.personal set orden_rol = 2 where id = '00000000-0000-0000-0000-000000000101';
-  update public.personal set orden_rol = 1 where id = '00000000-0000-0000-0000-000000000102';
-  update public.personal set orden_rol = 1 where id = '00000000-0000-0000-0000-000000000101';
-  update public.personal set orden_rol = 2 where id = '00000000-0000-0000-0000-000000000102';
-  set constraints personal_orden_rol_unico immediate;
+  set constraints medicos_base_orden_rol_unico deferred;
+  update public.medicos_base set orden_rol = 2 where personal_id = '00000000-0000-0000-0000-000000000101';
+  update public.medicos_base set orden_rol = 1 where personal_id = '00000000-0000-0000-0000-000000000102';
+  update public.medicos_base set orden_rol = 1 where personal_id = '00000000-0000-0000-0000-000000000101';
+  update public.medicos_base set orden_rol = 2 where personal_id = '00000000-0000-0000-0000-000000000102';
+  set constraints medicos_base_orden_rol_unico immediate;
 end $$;
 
 -- Restricciones de pacientes

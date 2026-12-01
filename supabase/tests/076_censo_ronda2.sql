@@ -4,6 +4,8 @@
 -- del jefe), anular ingreso, retiro por error y restitución; RLS (propio, otro servicio, anónimo).
 begin;
 set constraints all immediate;
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
@@ -66,12 +68,15 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
    '00000000-0000-0000-0000-0000000076b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000076f1'),
   ('00000000-0000-0000-0000-0000000076c2', '00000000-0000-0000-0000-0000000076a2',
    '00000000-0000-0000-0000-0000000076b2', 'jefe', 'Jefe Prueba B', '00000000-0000-0000-0000-0000000076f2');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('00000000-0000-0000-0000-0000000076c3', '00000000-0000-0000-0000-0000000076a1',
-   '00000000-0000-0000-0000-0000000076b1', 'residente', 'Residente Prueba A', 'R2');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, matricula, orden_rol)
-  select ('00000000-0000-0000-0000-00000000761' || n)::uuid, '00000000-0000-0000-0000-0000000076a1',
-         '00000000-0000-0000-0000-0000000076b1', 'medico_base', 'Dr. Prueba M' || n, '9976000' || n, n
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000076c3', '00000000-0000-0000-0000-0000000076a1', '00000000-0000-0000-0000-0000000076b1', 'residente', 'Residente Prueba A');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000076c3', '00000000-0000-0000-0000-0000000076a1', '00000000-0000-0000-0000-0000000076b1', null, 'R2');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo)
+  select ('00000000-0000-0000-0000-00000000761' || n)::uuid, '00000000-0000-0000-0000-0000000076a1', '00000000-0000-0000-0000-0000000076b1', 'medico_base', 'Dr. Prueba M' || n
+    from generate_series(1, 3) n;
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, orden_rol)
+  select ('00000000-0000-0000-0000-00000000761' || n)::uuid, '00000000-0000-0000-0000-0000000076a1', '00000000-0000-0000-0000-0000000076b1', '9976000' || n, n
     from generate_series(1, 3) n;
 -- d1: residente A · d2: médico M1 de A · d3: personal B
 create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000076b1', 'personal') as a,

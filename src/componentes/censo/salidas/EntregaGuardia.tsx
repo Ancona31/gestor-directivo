@@ -55,6 +55,19 @@ export interface PersonaQueRecibe {
   id: string;
   nombre: string;
   tipo: string | null;
+  /** "R2 · Guardia A" (residentes). */
+  detalle?: string | null;
+}
+
+/**
+ * Propuesta del rol de guardias (app.guardia_en, 0174): qué guardia entrega y cuál recibe en el
+ * relevo de las 07:00 más cercano, y los residentes presentes de la que recibe.
+ */
+export interface RelevoPropuesto {
+  entrega: string | null;
+  recibe: string | null;
+  /** Ids de los residentes presentes de la guardia que recibe (quien falta no se propone). */
+  propuestos: string[];
 }
 
 const ETIQUETA_TIPO: Record<string, string> = {
@@ -120,11 +133,14 @@ export function EntregaGuardia({
   entrega,
   quien,
   personal,
+  relevo = null,
 }: {
   entrega: EntregaDeGuardiaCrudo;
   quien: string;
   /** A quién se puede entregar (sin quien entrega). */
   personal: PersonaQueRecibe[];
+  /** Propuesta según el rol de guardias; corregible de un toque (cualquiera de la lista). */
+  relevo?: RelevoPropuesto | null;
 }) {
   const router = useRouter();
   const orden = useMemo(() => ordenEntrega(entrega), [entrega]);
@@ -353,27 +369,47 @@ export function EntregaGuardia({
   } else {
     seccion = "Último paso";
     pregunta = personal.length ? "¿Quién recibe la guardia?" : "Entrega completa";
+    const relevoTexto =
+      relevo?.entrega && relevo.recibe
+        ? `Guardia ${relevo.entrega} entrega a Guardia ${relevo.recibe}`
+        : null;
     ayuda = personal.length
-      ? `Toca a quien recibe: con eso se cierra y queda registrado · ${total} ${total === 1 ? "paciente" : "pacientes"}`
+      ? `${relevoTexto ? `${relevoTexto} · ` : ""}Toca a quien recibe: con eso se cierra y queda registrado · ${total} ${total === 1 ? "paciente" : "pacientes"}`
       : `Todo el servicio · ${total} ${total === 1 ? "paciente" : "pacientes"}`;
+    const propuestos = relevo ? personal.filter((x) => relevo.propuestos.includes(x.id)) : [];
+    const otros = personal.filter((x) => !propuestos.includes(x));
+    const opcion = (x: PersonaQueRecibe, propuesto: boolean) => (
+      <OpcionEmbudo
+        key={x.id}
+        id={`o-recibe-${x.id}`}
+        tamano="chica"
+        icono="persona"
+        color={propuesto ? "verde" : "gris"}
+        titulo={x.nombre}
+        descripcion={
+          [x.tipo ? ETIQUETA_TIPO[x.tipo] : null, x.detalle].filter(Boolean).join(" · ") ||
+          undefined
+        }
+        seleccionada={cerrando === x.id}
+        disabled={cerrando !== null}
+        onClick={() => void cerrarCon(x)}
+      />
+    );
     contenido = (
       <div className="flex flex-col">
-        {personal.length ? (
-          <GrupoOpcionesEmbudo etiqueta="Quién recibe la guardia">
-            {personal.map((x) => (
-              <OpcionEmbudo
-                key={x.id}
-                id={`o-recibe-${x.id}`}
-                tamano="chica"
-                icono="persona"
-                color="gris"
-                titulo={x.nombre}
-                descripcion={x.tipo ? ETIQUETA_TIPO[x.tipo] : undefined}
-                seleccionada={cerrando === x.id}
-                disabled={cerrando !== null}
-                onClick={() => void cerrarCon(x)}
-              />
-            ))}
+        {propuestos.length ? (
+          <div data-propuesta-relevo className="mb-4">
+            <GrupoOpcionesEmbudo titulo={`Recibe la Guardia ${relevo?.recibe} (según el rol)`}>
+              {propuestos.map((x) => opcion(x, true))}
+            </GrupoOpcionesEmbudo>
+          </div>
+        ) : null}
+        {otros.length ? (
+          <GrupoOpcionesEmbudo
+            titulo={propuestos.length ? "Otra persona" : undefined}
+            etiqueta="Quién recibe la guardia"
+          >
+            {otros.map((x) => opcion(x, false))}
           </GrupoOpcionesEmbudo>
         ) : null}
         {errorCierre ? (

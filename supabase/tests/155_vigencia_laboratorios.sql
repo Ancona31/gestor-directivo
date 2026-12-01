@@ -8,6 +8,7 @@
 -- cruzan el día 30, la medianoche de Mérida (≠ UTC) y el cambio de mes. Corre con bd-reloj.sh.
 begin;
 set constraints all immediate;
+set constraints public.datos_propios deferred;  -- persona y datos propios en dos sentencias (0171)
 
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
@@ -77,9 +78,10 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
    '00000000-0000-0000-0000-0000000155b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000155f1'),
   ('00000000-0000-0000-0000-0000000155e2', '00000000-0000-0000-0000-0000000155a2',
    '00000000-0000-0000-0000-0000000155b2', 'jefe', 'Jefe Prueba B', '00000000-0000-0000-0000-0000000155f2');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('00000000-0000-0000-0000-0000000155c1', '00000000-0000-0000-0000-0000000155a1',
-   '00000000-0000-0000-0000-0000000155b1', 'residente', 'Residente Prueba A', 'R2');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000155c1', '00000000-0000-0000-0000-0000000155a1', '00000000-0000-0000-0000-0000000155b1', 'residente', 'Residente Prueba A');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000155c1', '00000000-0000-0000-0000-0000000155a1', '00000000-0000-0000-0000-0000000155b1', null, 'R2');
 create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000155b1', 'personal') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000155d1', null, null)).id;
 grant execute on all functions in schema pg_temp to public;

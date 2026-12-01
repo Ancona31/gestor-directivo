@@ -20,16 +20,21 @@ import { anularAusencia, registrarAusencia } from "../../../acciones";
 export function RegistrarAusencia({
   persona,
   hoy,
+  desdeGuardias = false,
 }: {
   persona: { id: string; nombre: string; esBase: boolean };
   hoy: string;
+  /** Se abrió desde Guardias: al terminar vuelve ahí. */
+  desdeGuardias?: boolean;
 }) {
   const navegar = useNavegar();
   const [listo, setListo] = useState<{ id: string; texto: string } | null>(null);
   const [deshecho, setDeshecho] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deshaciendo, iniciar] = useTransition();
-  const volver = `/jefatura/plantilla?persona=${persona.id}`;
+  const volver = desdeGuardias
+    ? "/jefatura/guardias"
+    : `${persona.esBase ? "/jefatura/plantilla" : "/jefatura/residentes"}?persona=${persona.id}`;
   const anio = Number(hoy.slice(0, 4));
 
   const pasos: PasoEmbudo[] = [
@@ -84,7 +89,7 @@ export function RegistrarAusencia({
             transicion="despedir"
             className={clasesBoton({ tamano: "grande", ancho: "completo" })}
           >
-            Volver a la plantilla
+            {desdeGuardias ? "Volver a Guardias" : "Volver a la plantilla"}
           </EnlaceTransicion>
           {!deshecho ? (
             <button

@@ -72,7 +72,7 @@ test.describe("escritorio", () => {
       "page",
     );
     // La barra lateral del bloque muestra solo sus destinos (Configuración va aparte, al fondo).
-    await expect(lateral.getByRole("link", { name: "Plantilla" })).toHaveCount(0);
+    await expect(lateral.getByRole("link", { name: "Médicos de base" })).toHaveCount(0);
 
     await page.getByRole("link", { name: "Inicio" }).click();
     await expect(page).toHaveURL(/\/jefatura$/);
@@ -100,12 +100,21 @@ test.describe("escritorio", () => {
     await lateral.getByRole("link", { name: /^Configuración/ }).click();
     await expect(page).toHaveURL(/\/jefatura\/configuracion$/);
     await expect(page.getByRole("heading", { level: 1, name: "Configuración" })).toBeVisible();
-    for (const n of ["Plantilla", "Rol", "Turnos", "Servicio", "Accesos", "Dispositivos"]) {
+    for (const n of [
+      "Médicos de base",
+      "Residentes",
+      "Guardias",
+      "Rol",
+      "Turnos",
+      "Servicio",
+      "Accesos",
+      "Dispositivos",
+    ]) {
       await expect(lateral.getByRole("link", { name: new RegExp(`^${n}`) })).toBeVisible();
     }
-    await lateral.getByRole("link", { name: /^Plantilla/ }).click();
+    await lateral.getByRole("link", { name: /^Médicos de base/ }).click();
     await expect(page).toHaveURL(/\/jefatura\/plantilla$/);
-    await expect(lateral.getByRole("link", { name: /^Plantilla/ })).toHaveAttribute(
+    await expect(lateral.getByRole("link", { name: /^Médicos de base/ })).toHaveAttribute(
       "aria-current",
       "page",
     );

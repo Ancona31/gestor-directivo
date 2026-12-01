@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Alerta, EstadoVacio, FilaLista, Lista, Menu, Pantalla } from "@/componentes/ui";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
+import { TIPOS_PERSONAL } from "@/lib/dominio/plantilla";
 import { crearEnlacePiso, revocarDispositivo } from "../acciones";
 import { EnlaceNuevo } from "../_componentes/EnlaceNuevo";
 import type { Dispositivo } from "../datos";
@@ -117,7 +118,14 @@ export function Dispositivos({ dispositivos }: { dispositivos: Dispositivo[] }) 
                   titulo={
                     d.compartida ? "Computadora del piso" : (d.persona ?? "Sin nombre elegido")
                   }
-                  detalle={`${d.etiqueta ?? a.nombre} · ${AMBITOS[d.ambito] ?? d.ambito} · ${fechaHoraMerida(new Date(d.ultimoUso))}`}
+                  detalle={[
+                    !d.compartida && d.personaTipo ? TIPOS_PERSONAL[d.personaTipo] : null,
+                    d.etiqueta ?? a.nombre,
+                    AMBITOS[d.ambito] ?? d.ambito,
+                    fechaHoraMerida(new Date(d.ultimoUso)),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                   accesorio={
                     <Menu
                       etiqueta={`Opciones de ${d.persona ?? a.nombre}`}

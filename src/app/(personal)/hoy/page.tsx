@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Pantalla } from "@/componentes/ui";
-import { cargarHoy, leerQuien } from "../_piso/datos";
+import { cargarGuardiaHoy, cargarHoy, leerQuien } from "../_piso/datos";
 import { ErrorCarga } from "../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { HoyEnElPiso } from "./HoyEnElPiso";
@@ -28,7 +28,12 @@ export default function PaginaHoy({ searchParams }: PageProps<"/hoy">) {
 }
 
 async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
-  const [quien, lectura, params] = await Promise.all([leerQuien(), cargarHoy(), searchParams]);
+  const [quien, lectura, params, guardia] = await Promise.all([
+    leerQuien(),
+    cargarHoy(),
+    searchParams,
+    cargarGuardiaHoy(),
+  ]);
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
   return (
     <MarcoPiso
@@ -43,6 +48,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
           esJefe={quien.esJefe}
           miAcceso={quien.miAcceso}
           pacienteInicial={paciente}
+          guardia={guardia}
         />
       ) : (
         <Pantalla titulo="Hoy en el piso">

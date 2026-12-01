@@ -31,7 +31,6 @@ const opcion = (page: Page, n: string | RegExp) =>
 /** Alta de un médico de base desde Jefatura y su enlace personal (lo que copia el jefe). */
 async function altaConEnlace(jefe: Page, nombre: string, matricula: string): Promise<string> {
   await jefe.goto("/jefatura/plantilla/alta");
-  await jefe.getByText("Médico de base", { exact: true }).click();
   await jefe.getByRole("textbox").fill(nombre);
   await jefe.getByRole("button", { name: "Siguiente" }).click();
   await jefe.getByRole("textbox").fill(matricula);

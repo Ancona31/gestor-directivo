@@ -256,11 +256,10 @@ begin
   assert pg_temp.error_de($q$select auth_user_id from public.personal$q$) like '42501:%',
     'jefe pide auth_user_id';
   assert (app.jefe()).id = '00000000-0000-0000-0000-0000000000c1', 'el jefe se reconoce';
-  assert pg_temp.filas($q$update public.personal set turno = 'matutino'
+  assert pg_temp.filas($q$update public.personal set nombre_completo = 'Jefe Prueba A'
     where id = '00000000-0000-0000-0000-0000000000c1'$q$) = 1, 'el jefe sigue editando personal';
-  insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo, grado)
-  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-          'residente', 'Residente Nuevo', 'R1');
+  perform app.fn_guardias_iniciar(array['A']);
+  perform app.fn_alta_residente('Residente Nuevo', 'R1', (select id from public.guardias where nombre = 'A'));
   assert (select count(*) from public.personal) = 2;
 end $$;
 select pg_temp.debe_fallar(

@@ -40,10 +40,15 @@ async function Contenido({
   const destino = estado.compartida && siguiente === "/inicio" ? "/hoy" : siguiente;
   if (estado.estado === "vigente") redirect(destino);
 
-  let personas: { id: string; nombre: string; tipo: string }[] = [];
+  let personas: { id: string; nombre: string; tipo: string; detalle: string | null }[] = [];
   if (estado.compartida) {
     const { data } = await cliente.schema("app").rpc("personal_para_piso");
-    personas = (data ?? []).map((p) => ({ id: p.id, nombre: p.nombre_completo, tipo: p.tipo }));
+    personas = (data ?? []).map((p) => ({
+      id: p.id,
+      nombre: p.nombre_completo,
+      tipo: p.tipo,
+      detalle: p.detalle,
+    }));
   }
   return (
     <Desbloquear

@@ -105,7 +105,7 @@ export function Turnos({
           }
         : campo === "cupo"
           ? { tipo: "numero", valor: config.cupo, sufijo: "turnos", minimo: 1, maximo: 500 }
-          : { tipo: "hora", valor: config[campo] };
+          : { tipo: "hora", valor: config[campo], finDelDia: campo === "cierra" };
     setEdicion({
       titulo: titulos[campo],
       definicion,

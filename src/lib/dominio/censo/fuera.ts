@@ -13,7 +13,7 @@ import { paredMerida, instanteDesdeParedMerida } from "../fechas";
 import { duracionCorta, haceCuanto, pasaDelUmbral } from "./antiguedad";
 
 export type MotivoSalidaUnidad = "estudio" | "interconsulta" | "procedimiento" | "otro";
-export type CierreSalidaUnidad = "regreso" | "egreso" | "deshecho";
+export type CierreSalidaUnidad = "regreso" | "egreso" | "otro_servicio" | "deshecho";
 
 export interface SalidaDeUnidad {
   id: string;
@@ -132,7 +132,11 @@ export function textoHistorialSalida(s: SalidaDeUnidad, ahora: string | Date = n
   const fin = s.cerrada_en ? horaCorta(s.cerrada_en, ahora) : null;
   const tramo = fin ? `${horaCorta(s.salio_en, ahora)} a ${fin}` : horaCorta(s.salio_en, ahora);
   const dur = duracionSalida(s);
-  return [tramo, dur ? `fuera ${dur}` : null, s.cierre === "egreso" ? "egresó estando fuera" : null]
-    .filter(Boolean)
-    .join(" · ");
+  const cierre =
+    s.cierre === "egreso"
+      ? "egresó estando fuera"
+      : s.cierre === "otro_servicio"
+        ? "pasó a otro servicio estando fuera"
+        : null;
+  return [tramo, dur ? `fuera ${dur}` : null, cierre].filter(Boolean).join(" · ");
 }

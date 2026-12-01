@@ -465,7 +465,7 @@ test.describe("las otras pantallas con inspector (mismo componente)", () => {
       tablaPlantilla.locator("tr[data-clave]").filter({ hasText: n });
     await esperarHidratacion(tablaPlantilla.locator("tr[data-clave]").first());
     const reposoPlantilla = await geometria(tablaPlantilla);
-    for (const n of [e.j.medicos[0], e.j.medicos[1], e.j.residente]) {
+    for (const n of [e.j.medicos[0], e.j.medicos[1]]) {
       await filaPersona(n).getByText(n, { exact: true }).click();
       await esperarInspectorVisible(tablaPlantilla);
       await cerrarConBoton(page);

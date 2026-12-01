@@ -66,15 +66,19 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
    '00000000-0000-0000-0000-0000000000b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000000f1'),
   ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000a2',
    '00000000-0000-0000-0000-0000000000b2', 'jefe', 'Jefe Prueba B', '00000000-0000-0000-0000-0000000000f2');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, matricula, grado, activo, telegram_usuario) values
-  ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000a1',
-   '00000000-0000-0000-0000-0000000000b1', 'residente', 'Residente Activo A', null, 'R2', true, 'res_a'),
-  ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000a1',
-   '00000000-0000-0000-0000-0000000000b1', 'residente', 'Residente Inactivo A', null, 'R4', false, null),
-  ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000a1',
-   '00000000-0000-0000-0000-0000000000b1', 'medico_base', 'Médico Base A', '99000001', null, true, null),
-  ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000a2',
-   '00000000-0000-0000-0000-0000000000b2', 'residente', 'Residente B', null, 'R1', true, null);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, activo, telegram_usuario) values
+  ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'residente', 'Residente Activo A', true, 'res_a'),
+  ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'residente', 'Residente Inactivo A', false, null),
+  ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'medico_base', 'Médico Base A', true, null),
+  ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', 'residente', 'Residente B', true, null);
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', null, 'R2');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', null, 'R4');
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
+  ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', '99000001', null, null);
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', null, 'R1');
 
 -- (Las guardas globales de RLS y privilegios viven en 999_guardas_globales.sql.)
 do $$
@@ -319,8 +323,12 @@ begin
   assert pg_temp.error_de($q$select * from app.personal_telegram()$q$) like '42501:%',
     'dispositivo usa app.personal_telegram()';
   -- La matrícula sí (se imprime en la hoja de programación)
-  assert (select matricula from public.personal
-           where id = '00000000-0000-0000-0000-0000000000e3') = '99000001', 'matrícula visible';
+  assert (select matricula from public.medicos_base
+           where personal_id = '00000000-0000-0000-0000-0000000000e3') = '99000001', 'matrícula visible';
+  assert (select grado from public.residentes
+           where personal_id = '00000000-0000-0000-0000-0000000000e1') is not null, 'grado visible';
+  assert not exists (select from public.residentes
+           where personal_id = '00000000-0000-0000-0000-0000000000e2'), 'datos del inactivo, no';
 end $$;
 
 -- ── Dispositivo del servicio B (d2): no ve nada de A ───────────────────────────
@@ -420,11 +428,15 @@ begin
     set umbrales = jsonb_set(umbrales, '{hb_minima_cirugia}', '9')$q$) = 1, 'jefe edita su config';
   assert (select version from public.configuracion_servicio) = 2;
   assert (select count(*) from public.configuracion_historial) = 2, 'versión nueva en historial';
-  assert pg_temp.filas($q$update public.personal set turno = 'matutino'
+  assert pg_temp.filas($q$update public.personal set nombre_completo = 'Residente Activo A.'
     where id = '00000000-0000-0000-0000-0000000000e1'$q$) = 1, 'jefe edita su personal';
-  insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo, grado) values
-    ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-     'residente', 'Residente Nuevo A', 'R1');
+  assert pg_temp.filas($q$update public.residentes set grado = 'R3'
+    where personal_id = '00000000-0000-0000-0000-0000000000e1'$q$) = 1, 'jefe edita su residente';
+  assert pg_temp.filas($q$update public.residentes set grado = 'R3'
+    where personal_id = '00000000-0000-0000-0000-0000000000e4'$q$) = 0, 'jefe A edita residente B';
+  -- Alta: persona y datos propios en una transacción, por la función (0173).
+  perform app.fn_guardias_iniciar(array['A']);
+  perform app.fn_alta_residente('Residente Nuevo A', 'R1', (select id from public.guardias where nombre = 'A'));
 end $$;
 select pg_temp.debe_fallar(
   $q$insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo) values

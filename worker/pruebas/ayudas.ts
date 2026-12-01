@@ -37,43 +37,63 @@ export async function limpiarYSembrar(): Promise<void> {
                public.servicios, public.unidades cascade;
       insert into public.unidades (id, nombre) values ('${UNIDAD}', 'Hospital de prueba A');
       insert into public.servicios (id, unidad_id, nombre, clave) values ('${SERVICIO}', '${UNIDAD}', 'Ortopedia', 'ortopedia');
-      insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, matricula)
-        values ('${MEDICO}', '${UNIDAD}', '${SERVICIO}', 'medico_base', 'Dr. Prueba Uno', '99000001');
+      insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo)
+        values ('${MEDICO}', '${UNIDAD}', '${SERVICIO}', 'medico_base', 'Dr. Prueba Uno');
+      insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
+        values ('${MEDICO}', '${UNIDAD}', '${SERVICIO}', '99000001');
     `);
   });
 }
 
-export async function encolar(clave: string, canal: "telegram" | "correo" = "telegram"): Promise<string> {
+export async function encolar(
+  clave: string,
+  canal: "telegram" | "correo" = "telegram",
+): Promise<string> {
   return conAdmin(async (c) => {
-    const r = canal === "telegram"
-      ? await c.query<{ id: string }>(
-          `select app.fn_encolar_mensaje($1, 'telegram', 'personal', $2, 'prueba', $3, $4) as id`,
-          [SERVICIO, MEDICO, { folio: clave }, `prueba:${clave}`])
-      : await c.query<{ id: string }>(
-          `select app.fn_encolar_mensaje($1, 'correo', 'proveedor', gen_random_uuid(), 'prueba', $2, $3, 'ventas@proveedor.example.org') as id`,
-          [SERVICIO, { folio: clave }, `prueba:${clave}`]);
+    const r =
+      canal === "telegram"
+        ? await c.query<{ id: string }>(
+            `select app.fn_encolar_mensaje($1, 'telegram', 'personal', $2, 'prueba', $3, $4) as id`,
+            [SERVICIO, MEDICO, { folio: clave }, `prueba:${clave}`],
+          )
+        : await c.query<{ id: string }>(
+            `select app.fn_encolar_mensaje($1, 'correo', 'proveedor', gen_random_uuid(), 'prueba', $2, $3, 'ventas@proveedor.example.org') as id`,
+            [SERVICIO, { folio: clave }, `prueba:${clave}`],
+          );
     return r.rows[0]!.id;
   });
 }
 
 export async function vincularChatDirecto(): Promise<void> {
   await conAdmin(async (c) => {
-    const { rows } = await c.query<{ codigo: string }>(`select app.generar_codigo_vinculo_telegram($1) as codigo`, [MEDICO]);
+    const { rows } = await c.query<{ codigo: string }>(
+      `select app.generar_codigo_vinculo_telegram($1) as codigo`,
+      [MEDICO],
+    );
     await c.query(`select app.vincular_telegram_personal($1, $2)`, [CHAT, rows[0]!.codigo]);
   });
 }
 
 export async function estadoDe(id: string) {
   return conAdmin(async (c) => {
-    const r = await c.query<{ estado: string; intentos: number; error: string | null; espera_s: number }>(
+    const r = await c.query<{
+      estado: string;
+      intentos: number;
+      error: string | null;
+      espera_s: number;
+    }>(
       `select estado, intentos, error,
               extract(epoch from proximo_intento_en - now())::int as espera_s
-         from public.mensajes_salientes where id = $1`, [id]);
+         from public.mensajes_salientes where id = $1`,
+      [id],
+    );
     return r.rows[0]!;
   });
 }
 
 /** Adelanta el reloj del mensaje para no esperar el backoff real. */
 export async function vencerEspera(id: string): Promise<void> {
-  await conAdmin((c) => c.query(`update public.mensajes_salientes set proximo_intento_en = now() where id = $1`, [id]));
+  await conAdmin((c) =>
+    c.query(`update public.mensajes_salientes set proximo_intento_en = now() where id = $1`, [id]),
+  );
 }

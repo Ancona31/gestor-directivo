@@ -34,6 +34,8 @@ delete from public.turnos_jornadas where unidad_id = '$UNIDAD';
 delete from public.sesiones_dispositivo where unidad_id = '$UNIDAD';
 delete from public.configuracion_historial where unidad_id = '$UNIDAD';
 delete from public.configuracion_servicio where unidad_id = '$UNIDAD';
+delete from public.medicos_base where unidad_id = '$UNIDAD';
+delete from public.residentes where unidad_id = '$UNIDAD';
 delete from public.personal where unidad_id = '$UNIDAD';
 delete from privado.enlaces_acceso where unidad_id = '$UNIDAD';
 delete from public.servicios where unidad_id = '$UNIDAD';
@@ -50,7 +52,7 @@ q <<SQL >/dev/null
 insert into public.unidades (id, nombre) values ('$UNIDAD', 'Hospital concurrencia turnos');
 insert into public.servicios (id, unidad_id, nombre, clave) values ('$SERVICIO', '$UNIDAD', 'Ortopedia turnos', 'turnos-$CORRIDA');
 insert into public.configuracion_servicio (servicio_id, unidad_id, turnos_atencion) values
-  ('$SERVICIO', '$UNIDAD', '{"dias":[1,2,3,4,5,6,7],"abre":"00:00","cierra":"23:59","cupo":40}');
+  ('$SERVICIO', '$UNIDAD', '{"dias":[1,2,3,4,5,6,7],"abre":"00:00","cierra":"24:00","cupo":40}');
 insert into auth.users (id, is_anonymous)
   select unnest(array['${D[0]}', '${D[1]}', '${D[2]}', '${D[3]}', '${D[4]}']::uuid[]), true;
 insert into auth.users (id, is_anonymous) values ('$JEFE', false);

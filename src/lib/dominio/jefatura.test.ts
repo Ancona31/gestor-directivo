@@ -91,6 +91,20 @@ describe("turnos de atención", () => {
     expect(leerConfigTurnos({})).toBeNull();
     expect(leerConfigTurnos(null)).toBeNull();
     expect(leerConfigTurnos({ dias: [1], abre: "09:00", cierra: "08:00", cupo: 3 })).toBeNull();
+    // "24:00" cierra al fin del día (entrevista 4); cruzar la medianoche sigue sin poderse.
+    expect(errorConfigTurnos({ dias: [1], abre: "20:00", cierra: "24:00", cupo: 3 })).toBeNull();
+    expect(leerConfigTurnos({ dias: [1], abre: "20:00", cierra: "24:00", cupo: 3 })?.cierra).toBe(
+      "24:00",
+    );
+    expect(errorConfigTurnos({ dias: [1], abre: "22:00", cierra: "02:00", cupo: 3 })).toBe(
+      "La hora de cierre debe ser después de la de apertura.",
+    );
+    expect(errorConfigTurnos({ dias: [1], abre: "24:00", cierra: "24:00", cupo: 3 })).toBe(
+      "Escribe la hora como 08:00.",
+    );
+    expect(errorConfigTurnos({ dias: [1], abre: "08:00", cierra: "24:30", cupo: 3 })).toBe(
+      "Escribe la hora como 08:00.",
+    );
     expect(leerConfigTurnos({ dias: [5, 1], abre: "08:00", cierra: "12:00", cupo: 3 })).toEqual({
       dias: [5, 1],
       abre: "08:00",

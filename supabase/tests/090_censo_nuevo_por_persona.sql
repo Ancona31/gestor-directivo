@@ -3,6 +3,8 @@
 -- la tabla de vistos es de solo lectura propia (RLS), sin escritura directa ni delete.
 begin;
 set constraints all immediate;
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
@@ -47,16 +49,20 @@ insert into auth.users (id, is_anonymous)
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
   ('00000000-0000-0000-0000-0000000090c1', '00000000-0000-0000-0000-0000000090a1',
    '00000000-0000-0000-0000-0000000090b1', 'jefe', 'Jefe Prueba 90', '00000000-0000-0000-0000-0000000090f1');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('00000000-0000-0000-0000-0000000090c2', '00000000-0000-0000-0000-0000000090a1',
-   '00000000-0000-0000-0000-0000000090b1', 'residente', 'Residente Prueba 90 Uno', 'R2'),
-  ('00000000-0000-0000-0000-0000000090c3', '00000000-0000-0000-0000-0000000090a1',
-   '00000000-0000-0000-0000-0000000090b1', 'residente', 'Residente Prueba 90 Dos', 'R3'),
-  ('00000000-0000-0000-0000-0000000090c4', '00000000-0000-0000-0000-0000000090a1',
-   '00000000-0000-0000-0000-0000000090b1', 'residente', 'Residente Prueba 90 Tres', 'R1');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, matricula, orden_rol) values
-  ('00000000-0000-0000-0000-0000000090e1', '00000000-0000-0000-0000-0000000090a1',
-   '00000000-0000-0000-0000-0000000090b1', 'medico_base', 'Dr. Prueba 90', '99009001', 1);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000090c2', '00000000-0000-0000-0000-0000000090a1', '00000000-0000-0000-0000-0000000090b1', 'residente', 'Residente Prueba 90 Uno'),
+  ('00000000-0000-0000-0000-0000000090c3', '00000000-0000-0000-0000-0000000090a1', '00000000-0000-0000-0000-0000000090b1', 'residente', 'Residente Prueba 90 Dos'),
+  ('00000000-0000-0000-0000-0000000090c4', '00000000-0000-0000-0000-0000000090a1', '00000000-0000-0000-0000-0000000090b1', 'residente', 'Residente Prueba 90 Tres');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000090c2', '00000000-0000-0000-0000-0000000090a1', '00000000-0000-0000-0000-0000000090b1', null, 'R2');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000090c3', '00000000-0000-0000-0000-0000000090a1', '00000000-0000-0000-0000-0000000090b1', null, 'R3');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000090c4', '00000000-0000-0000-0000-0000000090a1', '00000000-0000-0000-0000-0000000090b1', null, 'R1');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000090e1', '00000000-0000-0000-0000-0000000090a1', '00000000-0000-0000-0000-0000000090b1', 'medico_base', 'Dr. Prueba 90');
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
+  ('00000000-0000-0000-0000-0000000090e1', '00000000-0000-0000-0000-0000000090a1', '00000000-0000-0000-0000-0000000090b1', '99009001', null, 1);
 create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000090b1', 'personal') as a,
                                 app.crear_enlace('00000000-0000-0000-0000-0000000090b2', 'personal') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000090d' || n)::uuid, null, null)).id
@@ -152,11 +158,13 @@ reset role;
 insert into auth.users (id, is_anonymous) values
   ('00000000-0000-0000-0000-0000000090d5', true), ('00000000-0000-0000-0000-0000000090d6', true),
   ('00000000-0000-0000-0000-0000000090f2', false);
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('00000000-0000-0000-0000-0000000090c5', '00000000-0000-0000-0000-0000000090a1',
-   '00000000-0000-0000-0000-0000000090b1', 'residente', 'Residente Prueba 90 Cinco', 'R2'),
-  ('00000000-0000-0000-0000-0000000090c6', '00000000-0000-0000-0000-0000000090a1',
-   '00000000-0000-0000-0000-0000000090b1', 'residente', 'Residente Prueba 90 Seis', 'R1');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000090c5', '00000000-0000-0000-0000-0000000090a1', '00000000-0000-0000-0000-0000000090b1', 'residente', 'Residente Prueba 90 Cinco'),
+  ('00000000-0000-0000-0000-0000000090c6', '00000000-0000-0000-0000-0000000090a1', '00000000-0000-0000-0000-0000000090b1', 'residente', 'Residente Prueba 90 Seis');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000090c5', '00000000-0000-0000-0000-0000000090a1', '00000000-0000-0000-0000-0000000090b1', null, 'R2');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000090c6', '00000000-0000-0000-0000-0000000090a1', '00000000-0000-0000-0000-0000000090b1', null, 'R1');
 insert into privado.pines (personal_id, hash, actualizado_en) values
   ('00000000-0000-0000-0000-0000000090c5', crypt('1234', gen_salt('bf', 4)), now()),
   ('00000000-0000-0000-0000-0000000090c6', crypt('5678', gen_salt('bf', 4)), now());

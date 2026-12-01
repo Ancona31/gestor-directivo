@@ -183,6 +183,8 @@ describe("tablero del servicio", () => {
           pacientes: 12,
           secciones: { ingresos: 4, altas: 3, prealtas: 0, detenidos: 1 },
           entregada_en: "2026-11-30T13:12:00Z",
+          guardia_entrega: "D",
+          guardia_recibe: "A",
         },
       ],
       nombres,
@@ -193,8 +195,11 @@ describe("tablero del servicio", () => {
       pacientes: 12,
       secciones: 3,
       en: "2026-11-30T13:12:00Z",
+      // Lo que propuso el rol al entregar (0177).
+      guardias: "Guardia D → Guardia A",
     });
     expect(e[1].de).toBe("Alguien del servicio");
+    expect(e[1].guardias).toBeNull(); // entrega sin rotación (o de antes de 0177)
   });
 });
 
