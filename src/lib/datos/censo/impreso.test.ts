@@ -1,0 +1,491 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { CensoCrudo, FilaCenso } from "@/lib/dominio/censo";
+import { AHORA, filaPrueba, horasAntes } from "@/lib/dominio/censo/fixtura.test-util";
+import { marcaDePie } from "@/lib/marca";
+import { ErrorImpreso, generarCensoImpreso } from "@/lib/servidor/censo-impreso";
+import { compararCamas, datosDelImpreso, diaDe, ordenarPorCama, textoGuardia } from "./impreso";
+import { armarCenso } from "./lectura";
+
+/** Texto del PDF con pdftotext (poppler-utils: en el CI se instala en el trabajo de pruebas). */
+function textoPDF(pdf: Buffer): string[] {
+  const dir = mkdtempSync(join(tmpdir(), "censo-impreso-"));
+  try {
+    const archivo = join(dir, "censo.pdf");
+    writeFileSync(archivo, pdf);
+    const texto = execFileSync("pdftotext", ["-layout", archivo, "-"], { encoding: "utf8" });
+    return texto.split("\f").filter((h) => h.trim().length > 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Primera hoja a 50 ppp en RGB (pdftoppm, formato PPM P6). */
+function primeraHojaEnPixeles(pdf: Buffer) {
+  const dir = mkdtempSync(join(tmpdir(), "censo-impreso-"));
+  try {
+    const archivo = join(dir, "censo.pdf");
+    writeFileSync(archivo, pdf);
+    const ppm = execFileSync("pdftoppm", ["-r", "50", "-f", "1", "-l", "1", archivo]);
+    const cabecera = /^P6\s+(\d+)\s+(\d+)\s+255\s/.exec(ppm.subarray(0, 40).toString("latin1"));
+    if (!cabecera) throw new Error("PPM inesperado");
+    return {
+      ancho: Number(cabecera[1]),
+      alto: Number(cabecera[2]),
+      pixeles: ppm.subarray(cabecera[0].length),
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const SERVICIO = { id: "00000000-0000-4000-8000-00000000000a", nombre: "Ortopedia Prueba" };
+
+function crudo(pacientes: FilaCenso[]): CensoCrudo {
+  return {
+    fecha_bitacora: "2026-11-29",
+    desde: "2026-11-29T13:00:00Z",
+    hasta: "2026-11-30T13:00:00Z",
+    generado_en: AHORA.toISOString(),
+    servicio: SERVICIO,
+    config: {},
+    ocupacion: {
+      estancias_activas: pacientes.length,
+      en_cama_ajena: 0,
+      camas_censables: 30,
+      porcentaje: null,
+    },
+    contadores_base: { ingresos: 3, egresos: 1, cirugias_realizadas: 1 },
+    pacientes,
+    egresos_del_dia: [],
+    cirugias_dia_previo: [
+      {
+        cirugia_id: "cx-1",
+        estancia_id: "e-3",
+        paciente: "Paciente Prueba 03",
+        cama: "2",
+        estancia_activa: true,
+        estado_paciente: "en_evolucion",
+        planeada: "Osteosíntesis de radio distal",
+        fue_la_planeada: true,
+        realizada: null,
+        cirujano: "Dr. Prueba Dos",
+        sangrado_ml: 50,
+        sangrado: "minimo",
+        paciente_estable: true,
+        entrada_quirofano: horasAntes(26),
+        salida_quirofano: horasAntes(25),
+        salida: null,
+      },
+    ],
+  };
+}
+
+const fila = (n: number, cambios: Partial<FilaCenso> = {}): FilaCenso => {
+  const base = filaPrueba();
+  return filaPrueba({
+    estancia_id: `e-${n}`,
+    paciente: {
+      ...base.paciente,
+      id: `p-${n}`,
+      nombre: `Paciente Prueba ${String(n).padStart(2, "0")}`,
+      nss: `99000000${String(n).padStart(2, "0")}`,
+      nss_completo: null,
+    },
+    ...cambios,
+  });
+};
+
+/** Un censo variado: camas fuera de orden, sin cama, cama de otro servicio, grave, fuera… */
+function censoVariado() {
+  return armarCenso(
+    crudo([
+      fila(1, {
+        cama: "10",
+        envio_tercer_nivel: { fecha: "2026-11-29T18:00:00+00:00", folio: "F-1" },
+      }),
+      fila(2, { cama: null, ingreso_en: horasAntes(5) }),
+      fila(3, {
+        cama: "2",
+        diagnostico: {
+          cie10: "s52.5",
+          descripcion: "Fractura de radio",
+          texto: "Fractura de radio distal",
+          lado: "izquierdo",
+        },
+        comorbilidades: ["hipertension", "otra"],
+        comorbilidad_otra: "EPOC",
+        fuera: {
+          id: "s-1",
+          destino: "HGZ 1",
+          motivo: "estudio",
+          motivo_texto: null,
+          salio_en: horasAntes(2),
+          creado_en: horasAntes(2),
+          cierre: null,
+          cerrada_en: null,
+          cierre_registrado_en: null,
+          creado_por: null,
+          cerrada_por: null,
+        },
+        cirugia: {
+          id: "cx-1",
+          estado: "realizada",
+          entrada_quirofano: horasAntes(26),
+          salida_quirofano: horasAntes(25),
+          sangrado_ml: 50,
+          procedimiento: "Osteosíntesis de radio distal",
+          salida: null,
+        },
+      }),
+      fila(4, {
+        cama: "305-B",
+        cama_ajena: true,
+        via_ingreso: "otro_servicio",
+        a_cargo_otro_servicio: {
+          pendiente_id: "pa-4",
+          motivo: "Manejo conjunto",
+          servicio: "Medicina interna",
+          desde: horasAntes(40),
+          ultima_actualizacion: null,
+          actualizado_hoy: false,
+        },
+      }),
+      fila(5, { cama: "1", grave: true, grave_motivo: "Choque hipovolémico" }),
+      fila(6, {
+        cama: "3",
+        pendientes: [
+          {
+            id: "pd-6",
+            tipo: "programar_cirugia",
+            descripcion: null,
+            origen: "regla",
+            datos: {},
+            creado_en: horasAntes(10),
+            anterior_id: null,
+          },
+          {
+            id: "pd-7",
+            tipo: "curacion",
+            descripcion: null,
+            origen: "manual",
+            datos: {},
+            creado_en: horasAntes(3),
+            anterior_id: null,
+          },
+        ],
+        programar: {
+          pendiente_id: "pd-6",
+          desde: horasAntes(10),
+          condicion: "condicionado",
+          motivos: [],
+          ahora: { cumple: false, motivos: [] },
+          confirmado_en: null,
+          confirmado_por: null,
+          faltantes: [
+            {
+              id: "f-1",
+              tipo: "otro",
+              descripcion: null,
+              faltante: "mas_laboratorios",
+              creado_en: horasAntes(9),
+            },
+          ],
+          veces_condicionado: 1,
+          historial: [],
+        },
+      }),
+    ]),
+    AHORA,
+  );
+}
+
+describe("orden del impreso", () => {
+  it("camas como las lee una persona; sin cama al final, por antigüedad", () => {
+    expect(["10", "2", null, "1", "10-B", "3"].sort(compararCamas)).toEqual([
+      "1",
+      "2",
+      "3",
+      "10",
+      "10-B",
+      null,
+    ]);
+    const filas = ordenarPorCama([
+      { cama: null, ingreso_en: horasAntes(1) },
+      { cama: "12", ingreso_en: horasAntes(9) },
+      { cama: null, ingreso_en: horasAntes(8) },
+      { cama: "4", ingreso_en: horasAntes(2) },
+    ]);
+    expect(filas.map((f) => f.cama ?? f.ingreso_en)).toEqual([
+      "4",
+      "12",
+      horasAntes(8),
+      horasAntes(1),
+    ]);
+  });
+});
+
+describe("fechas del impreso", () => {
+  it("fecha tal cual; instante (timestamptz) al día de la unidad; basura, null", () => {
+    expect(diaDe("2026-11-28")).toBe("2026-11-28");
+    expect(diaDe("2026-11-29T03:00:00+00:00")).toBe("2026-11-28");
+    expect(diaDe("2026-11-29T18:00:00+00:00")).toBe("2026-11-29");
+    expect(diaDe("no")).toBeNull();
+    expect(diaDe(null)).toBeNull();
+  });
+});
+
+describe("mapeo del censo al impreso", () => {
+  const datos = datosDelImpreso(censoVariado(), {
+    unidad: "Hospital Prueba",
+    guardia: null,
+    ahora: AHORA,
+    leyenda: "DATOS DE PRUEBA",
+  });
+  const por = (id: string) => datos.pacientes.find((p) => p.id === id)!;
+
+  it("todo el servicio, ordenado por cama, con encabezado de la sesión", () => {
+    expect(datos.pacientes.map((p) => p.cama)).toEqual(["1", "2", "3", "10", "305-B", null]);
+    expect(datos.membrete.unidad).toBe("Hospital Prueba");
+    expect(datos.membrete.servicio).toBe("Ortopedia Prueba");
+    expect(datos.fechaBitacora).toBe("2026-11-29");
+    expect(datos.contadores).toMatchObject({
+      hospitalizados: 6,
+      enCamaAjena: 1,
+      enEsperaDeCama: 1,
+      graves: 1,
+      ingresos: 3,
+      egresos: 1,
+      camas: 30,
+    });
+  });
+
+  it("diagnóstico CÓDIGO - Complemento, comorbilidades legibles, fuera y cirugía", () => {
+    const p = por("e-3");
+    expect(p.diagnostico).toMatchObject({
+      cie10: "s52.5",
+      texto: "Fractura de radio distal",
+      lado: "izquierdo",
+    });
+    expect(p.diagnostico.comorbilidades).toEqual(["HAS", "EPOC"]);
+    expect(p.fuera).toMatch(/^Fuera · Estudio en HGZ 1 · desde \d{2}:\d{2}$/);
+    expect(p.cirugia).toBe("Operado 28/11: Osteosíntesis de radio distal");
+    expect(p.nss).toBe("9900000003");
+    expect(p.ingreso).toBe("2026-11-28");
+  });
+
+  it("envío a tercer nivel con instante: se imprime su día", () => {
+    expect(por("e-1").tercerNivel).toEqual({ fecha: "2026-11-29", folio: "F-1" });
+  });
+
+  it("cama de otro servicio con su servicio; sin cama queda sin espera (aún no hay dato)", () => {
+    expect(por("e-4")).toMatchObject({
+      camaAjena: true,
+      otroServicio: "Medicina interna",
+      cama: "305-B",
+    });
+    expect(por("e-2")).toMatchObject({ cama: null, camaAjena: false, espera: null });
+  });
+
+  it("pendientes legibles; Programar cirugía dice si está condicionada y a qué", () => {
+    expect(por("e-6").pendientes).toEqual([
+      "Programar cirugía (condicionada: Más laboratorios)",
+      "Curación",
+    ]);
+  });
+
+  it("guardia en una línea", () => {
+    expect(textoGuardia(null)).toBeNull();
+    expect(
+      textoGuardia({
+        instante: AHORA.toISOString(),
+        configurada: true,
+        actual: {
+          dia: "2026-11-29",
+          desde: "",
+          hasta: "",
+          guardia: { id: "g", nombre: "Guardia A", origen: "rotacion" },
+          cubren: [
+            { id: "r1", nombre: "Res. Uno", grado: "R2" },
+            { id: "r2", nombre: "Res. Dos", grado: null },
+          ],
+          faltan: [{ id: "r3", nombre: "Res. Tres", grado: "R1", motivo: "vacaciones", hasta: "" }],
+        },
+        relevo: {} as never,
+      }),
+    ).toBe("Guardia A · Res. Uno (R2), Res. Dos · falta: Res. Tres");
+  });
+});
+
+/** Cliente falso con lo que lee el impreso: censo, unidad, guardia y la bitácora de lecturas. */
+function clienteFalso(
+  censo: CensoCrudo,
+  opciones: { errorCenso?: { code: string; message: string }; errorBitacora?: boolean } = {},
+) {
+  const rpcs: { nombre: string; args: Record<string, unknown> }[] = [];
+  const cliente = {
+    schema: () => ({
+      rpc: async (nombre: string, args: Record<string, unknown> = {}) => {
+        rpcs.push({ nombre, args });
+        if (nombre === "censo_del_dia")
+          return opciones.errorCenso
+            ? { data: null, error: opciones.errorCenso }
+            : { data: censo, error: null };
+        if (nombre === "registrar_lectura")
+          return { data: null, error: opciones.errorBitacora ? { message: "falló" } : null };
+        return { data: null, error: null }; // guardia_en: sin rotación
+      },
+    }),
+    from: () => ({ select: async () => ({ data: [{ nombre: "Hospital Prueba" }], error: null }) }),
+  } as unknown as ClienteSupabase;
+  return { cliente, rpcs };
+}
+
+/** 45 pacientes con textos largos de verdad (varios renglones por fila). */
+function censoGrande(): CensoCrudo {
+  const filas = Array.from({ length: 45 }, (_, i) =>
+    fila(i + 1, {
+      cama: i % 9 === 8 ? null : String(100 + i),
+      grave: i % 15 === 0,
+      grave_motivo: i % 15 === 0 ? "Inestabilidad hemodinámica" : null,
+      diagnostico: {
+        cie10: "S72.0",
+        descripcion: null,
+        texto:
+          "Fractura de cuello femoral izquierdo con desplazamiento, Garden IV, en paciente con osteoporosis",
+      },
+      comorbilidades: ["hipertension", "diabetes"],
+      labs: {
+        hb: {
+          valor: 9.4,
+          tomado_en: horasAntes(20),
+          contexto: "prequirurgico",
+          laboratorio_id: "l",
+        },
+        tp: {
+          valor: 13.1,
+          tomado_en: horasAntes(20),
+          contexto: "prequirurgico",
+          laboratorio_id: "l",
+        },
+        plaquetas: {
+          valor: 210000,
+          tomado_en: horasAntes(20),
+          contexto: "prequirurgico",
+          laboratorio_id: "l",
+        },
+        glucosa: {
+          valor: 240,
+          tomado_en: horasAntes(44),
+          contexto: "control",
+          laboratorio_id: "l",
+        },
+        tsh: null,
+      },
+      pendientes: [
+        {
+          id: `a${i}`,
+          tipo: "ecg",
+          descripcion: null,
+          origen: "regla",
+          datos: {},
+          creado_en: horasAntes(5),
+          anterior_id: null,
+        },
+        {
+          id: `b${i}`,
+          tipo: "otro",
+          descripcion: "Valoración por medicina interna por descontrol glucémico",
+          origen: "manual",
+          datos: {},
+          creado_en: horasAntes(5),
+          anterior_id: null,
+        },
+      ],
+    }),
+  );
+  return crudo(filas);
+}
+
+describe("generar el censo impreso (servidor)", () => {
+  it("lee con la sesión, registra la exportación del servicio y dibuja; 45 pacientes en varias hojas", async () => {
+    const { cliente, rpcs } = clienteFalso(censoGrande());
+    const inicio = performance.now();
+    const r = await generarCensoImpreso(cliente, undefined, AHORA);
+    const ms = performance.now() - inicio;
+
+    expect(rpcs.map((x) => x.nombre).sort()).toEqual([
+      "censo_del_dia",
+      "guardia_en",
+      "registrar_lectura",
+    ]);
+    // Sin parámetros de servicio: la base lo toma de la sesión.
+    expect(rpcs.find((x) => x.nombre === "censo_del_dia")!.args).toEqual({});
+    expect(rpcs.find((x) => x.nombre === "registrar_lectura")!.args).toEqual({
+      objeto_tipo: "censo_impreso",
+      objeto_id: SERVICIO.id,
+      accion: "exportar",
+    });
+    expect(r.archivo).toBe("censo-2026-11-29.pdf");
+    expect(r.pacientes).toBe(45);
+    // Objetivo < 2 s en local (lo medido va al reporte); margen para el CI.
+    expect(ms).toBeLessThan(8_000);
+
+    const hojas = textoPDF(r.pdf);
+    expect(hojas.length).toBeGreaterThanOrEqual(2);
+    hojas.forEach((h, i) => {
+      expect(h).toContain(`Hoja ${i + 1} de ${hojas.length}`);
+      expect(h).toContain(marcaDePie());
+    });
+    const todo = hojas.join("\n");
+    for (let n = 1; n <= 45; n++)
+      expect(todo).toContain(`Paciente Prueba ${String(n).padStart(2, "0")}`);
+    expect(todo).toContain("S72.0 - Fractura de cuello femoral izquierdo");
+    expect(todo).toContain("Hospital Prueba");
+    expect(todo).toContain("Ortopedia Prueba");
+    expect(todo).toMatch(/En espera de cama · 5/);
+    expect(todo).toContain("Graves · 3");
+    expect(todo).toContain("DATOS DE PRUEBA");
+    // Cada paciente aparece una sola vez: ninguna fila se parte ni se repite entre hojas.
+    expect(todo.match(/Paciente Prueba 01\b/g)).toHaveLength(1);
+  }, 30_000);
+
+  it("sin fondos: todo en grises (ninguna tinta de color) y sin bandas oscuras", async () => {
+    const { cliente } = clienteFalso(
+      crudo([
+        fila(1, { estado: "listo_para_alta", grave: true, grave_motivo: "Sangrado activo" }),
+        fila(2, { cama: "2", estado: "programado" }),
+      ]),
+    );
+    const r = await generarCensoImpreso(cliente, undefined, AHORA);
+    expect(textoPDF(r.pdf).join("")).toContain("Listo para alta");
+    const { ancho, alto, pixeles } = primeraHojaEnPixeles(r.pdf);
+    let color = 0;
+    let oscuros = 0;
+    for (let i = 0; i < ancho * alto * 3; i += 3) {
+      const [rr, g, b] = [pixeles[i], pixeles[i + 1], pixeles[i + 2]];
+      if (Math.max(rr, g, b) - Math.min(rr, g, b) > 24) color++;
+      if (rr + g + b < 3 * 128) oscuros++;
+    }
+    expect(color).toBe(0);
+    // Solo texto y rejilla fina: muy lejos de una banda o fila rellena.
+    expect(oscuros / (ancho * alto)).toBeLessThan(0.06);
+  }, 30_000);
+
+  it("si la base niega el permiso, 403 sin PDF; si no se puede registrar, tampoco hay PDF", async () => {
+    const sinPermiso = clienteFalso(crudo([]), { errorCenso: { code: "42501", message: "no" } });
+    await expect(generarCensoImpreso(sinPermiso.cliente, undefined, AHORA)).rejects.toMatchObject({
+      estado: 403,
+    });
+    expect(sinPermiso.rpcs.some((x) => x.nombre === "registrar_lectura")).toBe(false);
+
+    const sinBitacora = clienteFalso(crudo([fila(1)]), { errorBitacora: true });
+    const e = await generarCensoImpreso(sinBitacora.cliente, undefined, AHORA).catch((x) => x);
+    expect(e).toBeInstanceOf(ErrorImpreso);
+    expect(e.estado).toBe(500);
+  }, 30_000);
+});

@@ -2,6 +2,13 @@ import type { MembreteCenso } from "../membrete-censo";
 import type { TintaImpresion } from "../paleta";
 
 /**
+ * Tinta del censo: "color" y "monocromo" (rellenos con significado), o "ahorro": sin ningún
+ * fondo (ni banda oscura ni fila resaltada), el significado va en negritas, flechas y la leyenda.
+ * Es la del botón «Imprimir» (impresora de piso en blanco y negro).
+ */
+export type TintaCenso = TintaImpresion | "ahorro";
+
+/**
  * Contrato de datos del censo impreso. Pensado para que lo llene una vista SQL
  * (una fila por estancia activa + contadores + cirugías del día previo) sin
  * lógica en la plantilla más allá de pintar: los cálculos clínicos (días de
@@ -107,6 +114,10 @@ export interface PacienteCenso {
     /** Complemento diagnóstico; se imprime "CÓDIGO - Complemento" (formatoDiagnostico). */
     texto: string;
     cie10: string | null;
+    /** Lado guardado: se agrega al complemento si este no lo dice ya. */
+    lado?: "derecho" | "izquierdo" | "bilateral" | "no_aplica" | null;
+    /** Descripción oficial del CIE-10: solo respaldo si falta el complemento. */
+    descripcion?: string | null;
     /** Comorbilidades en texto breve ("DM2", "HAS"…). */
     comorbilidades: string[];
   };
@@ -121,10 +132,22 @@ export interface PacienteCenso {
   grave: boolean;
   graveMotivo: string | null;
   /**
-   * Fuera de la unidad (0166): "Estudio en HGZ 1 desde 10:30" (sigue en su cama, apartada). Se
-   * imprime sobrio al inicio de la celda de pendientes; null si está en la unidad.
+   * Fuera de la unidad (0166): la marca única de `textoFuera` ("Fuera · Estudio en HGZ 1 · desde
+   * 10:30"; sigue en su cama, apartada). Se imprime al inicio de la celda de pendientes; null si
+   * está en la unidad.
    */
   fuera?: string | null;
+  /**
+   * Sin cama del servicio, esperando en otro lugar (p. ej. Urgencias): se imprime en la celda de
+   * la cama ("URG", el texto libre y las horas de espera) y la fila va al grupo «En espera de
+   * cama». null o ausente: sin dato de espera (un paciente sin cama sigue en ese grupo).
+   */
+  espera?: EsperaDeCama | null;
+  /**
+   * Cirugía de la estancia en una línea: "Operado 30/11: Hemiartroplastia…" o "Qx 02/12: …".
+   * Va en la celda de estado; null si no tiene.
+   */
+  cirugia?: string | null;
   alergias: string[];
   /** Afirmación explícita "sin alergias conocidas" (distinta de "sin dato"). */
   sinAlergiasConocidas: boolean;
@@ -140,6 +163,16 @@ export interface PacienteCenso {
   tercerNivel: { fecha: string | null; folio: string | null } | null;
 }
 
+/** Lugar donde espera cama un paciente sin cama del servicio. */
+export interface EsperaDeCama {
+  /** Clave corta del lugar: "URG". */
+  lugar: string;
+  /** Texto libre (pasillo, cubículo…); null si no se escribió. */
+  detalle: string | null;
+  /** Horas enteras de espera al generar; null si no se sabe desde cuándo. */
+  horas: number | null;
+}
+
 /** Salida del operado (decisión del 28-nov-2026). */
 export type SalidaOperado = "alta" | "prealta" | "en_evolucion";
 
@@ -152,15 +185,19 @@ export interface CirugiaDiaPrevio {
   fueLaPlaneada: boolean;
   /** Cirugía realizada cuando no fue la planeada. */
   realizada: string | null;
-  /** Nombre corto de quien operó. */
-  cirujano: string;
+  /** Nombre corto de quien operó; null si no se registró. */
+  cirujano: string | null;
   /** Sangrado transquirúrgico en ml. > 100 sugiere Hb posquirúrgica. */
   sangradoMl: number | null;
-  /** Complicaciones registradas; vacío = sin complicaciones. */
-  complicaciones: string[];
-  /** Material usado, en texto breve por pieza. */
-  material: string[];
-  salida: SalidaOperado;
+  /**
+   * Complicaciones registradas; vacío = sin complicaciones; null = el modelo aún no las guarda
+   * (la columna no se imprime si ninguna cirugía trae el dato).
+   */
+  complicaciones: string[] | null;
+  /** Material usado, en texto breve por pieza; null = sin dato (como `complicaciones`). */
+  material: string[] | null;
+  /** null = aún no se marca la salida del operado. */
+  salida: SalidaOperado | null;
   /** Motivo cuando la salida es "en evolución". */
   salidaMotivo: string | null;
 }
@@ -187,6 +224,10 @@ export interface ContadoresCenso {
    * configurado. Ocupación = (hospitalizados − enCamaAjena) ÷ camas.
    */
   camas: number | null;
+  /** Graves (sección propia); ausente en datos viejos: se cuentan de la lista. */
+  graves?: number;
+  /** Sin cama del servicio (en espera); ausente: se cuentan de la lista. */
+  enEsperaDeCama?: number;
 }
 
 export interface DatosCenso {
@@ -201,6 +242,8 @@ export interface DatosCenso {
   cirugiasDiaPrevio: CirugiaDiaPrevio[];
   /** Leyenda en cada página ("DATOS DE PRUEBA"…). */
   leyenda?: string | null;
+  /** Guardia de hoy en una línea ("Guardia A · Res. Uno (R2), Res. Dos (R1)"); null sin rol. */
+  guardia?: string | null;
   /** Instante de generación; por omisión, ahora. */
   generadoEn?: Date;
 }
@@ -292,7 +335,7 @@ export interface OpcionesCenso {
    * "color" (de fábrica: también se envía como archivo) o "monocromo". El color
    * siempre tiene significado y degrada a grises; negritas y flechas lo refuerzan.
    */
-  tinta?: TintaImpresion;
+  tinta?: TintaCenso;
   /** Columnas visibles en su orden. Por omisión, las de fábrica de la densidad. */
   columnas?: readonly ColumnaCenso[];
   /** Por omisión, carta. Oficio da más ancho para texto largo. */
