@@ -509,6 +509,13 @@ begin
     ('app.salida_unidad_json(public.salidas_de_unidad)', '{authenticated}'),
     ('app.fuera_de_unidad_json(public.estancias)', '{authenticated}'),
     ('app.salidas_de_unidad_json(public.estancias)', '{authenticated}'),
+    -- Tipo de hospital y orden de las columnas del censo (0205–0206).
+    ('app.nivel_de_tipo_hospital(public.tipo_hospital)', '{authenticated,service_role}'),
+    ('app.umbral_urgencias_por_tipo(uuid)', '{authenticated,service_role}'),
+    ('app.tipo_hospital_servicio(uuid)', '{authenticated,service_role}'),
+    ('app.fn_elegir_tipo_hospital(public.tipo_hospital)', '{authenticated}'),
+    ('app.columnas_censo_fabrica()', '{authenticated,service_role}'),
+    ('app.fn_ordenar_columnas_censo(text[])', '{authenticated}'),
     -- Vigencia de laboratorios, programación en el tablero y hoja con valores (0155–0157).
     ('app.lab_dias_restantes(timestamptz, integer, timestamptz)', '{authenticated,service_role}'),
     ('app.vigencia_aplica(public.estancias)', '{authenticated,service_role}'),
