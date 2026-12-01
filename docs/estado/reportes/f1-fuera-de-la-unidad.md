@@ -1,9 +1,10 @@
 # f1-fuera-de-la-unidad — "Fuera de la unidad" como estado temporal
 
-Rama local `f1-fuera-de-la-unidad`, desde `origin/foundation` e3c0fb6; fusionada al final con
-`origin/foundation` d9ffffd (solo traía `docs/decisiones/2026-11-30-residentes-y-guardias.md`; sin
-conflictos). Manda `docs/decisiones/2026-11-30-prueba-jefe-otro-servicio-labs-programar.md`, punto
-"Fuera de la unidad como estado temporal". Migraciones **0165–0167** (rango 0165–0169).
+Rama local `f1-fuera-de-la-unidad`, desde `origin/foundation` e3c0fb6; fusionada con
+`origin/foundation` dos veces (d9ffffd y luego la que trae `docs/decisiones/2026-11-30-multiunidad.md`;
+solo documentos, sin conflictos; aún no traía `f1-vigencia-listos`, `f1-navegacion-webkit` ni
+`f1-residentes-guardias`). Manda `docs/decisiones/2026-11-30-prueba-jefe-otro-servicio-labs-programar.md`, punto
+"Fuera de la unidad como estado temporal". Migraciones **0165–0168** (rango 0165–0169).
 
 ## Qué construí
 
@@ -77,8 +78,9 @@ conflictos). Manda `docs/decisiones/2026-11-30-prueba-jefe-otro-servicio-labs-pr
     **"Regresó"** y el enlace "Regresó antes · otra hora";
   - Hoy en el piso: "· N fuera de la unidad" en la línea de ocupación (solo si hay alguno), que
     abre la lista con su antigüedad y "Regresó" de un toque por renglón;
-  - entrega de guardia: la marca en la tarjeta de lectura, "· fuera de la unidad" en la portada y
-    un párrafo que se lee primero: "Está fuera de la unidad: estudio en HGZ 1, desde las 10:30.";
+  - entrega de guardia: la marca en la tarjeta de lectura de cualquier sección, "· fuera de la
+    unidad" en la portada, un párrafo que se lee primero ("Está fuera de la unidad: estudio en HGZ
+    1, desde las 10:30.") y su sección propia (abajo);
   - tablero del jefe: ver "Antigüedad";
   - impreso: `PacienteCenso.fuera` se imprime sobrio al inicio de la celda de pendientes
     ("Fuera: Estudio en … desde 10:30."). El impreso real aún no existe (solo la demo); no toqué la
@@ -92,6 +94,30 @@ conflictos). Manda `docs/decisiones/2026-11-30-prueba-jefe-otro-servicio-labs-pr
 - **Historial** en la ficha › Más: "Salidas de la unidad · N" con motivo y destino, tramo
   ("10:30 a 12:45 · fuera 2 h"; "egresó estando fuera" si aplica), quién registró la salida y el
   regreso. Las deshechas no ocurrieron: no salen (quedan en la auditoría).
+
+### Entrega de guardia: sección "Fuera de la unidad" (0168, aprobada por el dueño a media tarea)
+
+- `app.entrega_de_guardia()` (modificada sobre la definición vigente, con comprobación) agrega la
+  sección `fuera`, **después de "Egresos detenidos" y antes de "Laboratorios de la guardia"**:
+  orden fijo `ingresos, posoperados, altas, prealtas, detenidos, fuera, laboratorios`
+  (`044_censo_decisiones.sql` actualizada; `077` sigue: laboratorios al final). Trae
+  `umbral_horas` (el del jefe) para el tono de atención.
+- Lista a quien **está fuera al entregar** (primero, el más antiguo arriba; su fila trae
+  `fuera`) y a quien **salió y regresó durante la guardia** (`salidas_guardia`: cada salida cuyo
+  regreso cae en la guardia).
+- Embudo de entrega: misma presentación (portada con la lista "103 · Paciente … · fuera de la
+  unidad", un paciente por pantalla, "Ver imagen" si tiene estudios, coreografía y niveles de
+  efectos de siempre). La tarjeta lleva la marca "Fuera · … · desde 08:44 · **hace 9 h**" (tono de
+  atención si pasa del umbral) y, para los que regresaron, "Regresó · Estudio en … · 17:44 a 17:45
+  · fuera 1 h". Párrafos: "Está fuera de la unidad: …, desde las 08:44." / "Lleva fuera 9 h; su
+  cama sigue apartada." / "Salió a estudio en … de 10:30 a 12:45 (2 h)."
+- **Vacía no agrega toques**: si nadie está fuera ni regresó en la guardia, la sección no se
+  muestra (ni portada ni "Sección x de 7": siguen siendo 6). Las demás secciones vacías sí muestran
+  su portada (así estaban); esta es la única que se omite, para cumplir "no agrega toques".
+- No toqué el paso final (quién entrega y quién recibe) ni la página de la entrega.
+- Toques de la entrega: **antes = después** sin nadie fuera (1 + 6 portadas + 1 por paciente +
+  quien recibe; `salidas.spec.ts` sin cambios y en verde). Con gente fuera: **+1 portada + 1 por
+  paciente** de la sección (e2e: 1 + 7 portadas + 3 ingresos + 2 fuera = 13 hasta "¿Quién recibe?").
 
 ### Antigüedad y umbral
 
@@ -120,14 +146,49 @@ conflictos). Manda `docs/decisiones/2026-11-30-prueba-jefe-otro-servicio-labs-pr
 | Regresó y volvió a otra cama (aviso › Otra cama › cama libre) | 4 | 0 |
 | Regresó a otra hora ("Regresó antes" › Otra hora › Guardar) | 4 | 1 (la hora) |
 | Regresó desde Hoy en el piso (cifra › Regresó) | 2 | 0 |
+| Entrega sin nadie fuera (antes = después) | igual que antes | 0 |
+| Entrega con 2 en la sección (3 ingresos) | 13 hasta "¿Quién recibe?" (+3) | 0 |
 
 ## Resultados
 
 Sobre el árbol final (fusión con `origin/foundation` d9ffffd), en este contenedor, con Supabase
 propio `gd-fuera` (carpeta propia en el scratchpad, API 56621, base 56622,
-`SUPABASE_BD_PUERTO=56622`, `E2E_PUERTO=3366`):
+`SUPABASE_BD_PUERTO=56622`, `E2E_PUERTO=3366`), detenido por nombre al terminar:
 
-RESULTADOS_PENDIENTES
+- `npm run lint`: sin errores. `npm run tipos`: sin errores. `npm run verificar`: migraciones en
+  orden, frontera y secretos limpios.
+- `npx vitest run --maxWorkers=3`: 61 archivos, 654 pruebas; en la corrida completa 653 pasan y 1
+  agotó su tiempo (`scripts/pruebas/regla-privilegiado.test.mjs`, 5 s, con la máquina cargada por
+  otros escritores; ajena a este cambio). Repetida sola: 16/16 pasan.
+- `npm run build`: compila.
+- `BD_LOCAL=fuera npm run bd:todo`: 0001–0168 aplican; **46/46** pruebas SQL y guiones pasan
+  (nuevas: `165_fuera_de_la_unidad.sql`; actualizadas: `044_censo_decisiones.sql` orden de la
+  entrega, `999_guardas_globales.sql` lista blanca).
+- `scripts/bd-reloj.sh "07:05" "00:10" "2026-11-30 23:50"`: 46/46 en cada hora (138 ✓).
+- `npm run supabase:probar` contra mi Supabase recién reiniciado: 46/46. (Corrido antes sobre la
+  base ensuciada por las e2e y por `e2e:primer-arranque` falla en 002, 020, 050 y 091 por datos
+  acumulados de enlaces/instalación; con la base limpia pasan.)
+- `src/tipos/bd.ts`: regenerado con la CLI 3.4.0 sobre 0001–0168; comparado tras la última fusión:
+  al día (0168 no cambia firmas).
+- e2e completo (`npx playwright test`, Chromium + los de WebKit): **177 pasan, 57 se saltan**
+  (capturas y opcionales por variable; `primer-arranque` corre aparte), **1 falla**:
+  `recorte-fotos.spec.ts:662` iPhone WebKit (tiempo agotado, la intermitente ya anotada en
+  ESTADO). Repetida sola `--repeat-each=2`: 2/2 pasan. No ajusté ninguna prueba después de la
+  corrida completa. Nuevas: `e2e/fuera-de-la-unidad.spec.ts` (4 pruebas, todas pasan en la
+  completa), sin tocar `salidas.spec.ts` (su entrega sigue con 6 secciones y en verde).
+- `npm run e2e:primer-arranque` (con `SUPABASE_WORKDIR` apuntando a mi carpeta, para no reiniciar
+  el Supabase de nadie más): 6 pasan, 2 se saltan.
+- Capturas (`CAPTURAS_FUERA=1 npx playwright test e2e/capturas-fuera.spec.ts`): 18 × 390/1440 ×
+  claro/oscuro = 72 en `docs/capturas/f1-fuera-de-la-unidad/`, revisadas: censo (lista y tabla),
+  ficha (normal, más de 8 h en tono de atención, grave + fuera), embudo (destino, motivo, hora,
+  resumen, hecho), Hoy en el piso (cifra y lista), regreso (hora, aviso, hecho), historial y la
+  entrega (portada de la sección, paciente fuera con "hace 9 h", uno que salió y regresó). No hay
+  captura del tablero del jefe ni de Configuración (requieren sesión de jefe; cubiertos por vitest
+  de `tablero.ts` y por la prueba SQL del umbral).
+- No corrí: la medición de movimiento (`MEDIR_MOVIMIENTO`), porque no cambié transiciones.
+- Nota de operación: el scratchpad es compartido entre escritores; otro escritor escribió en un
+  registro con el mismo nombre que uno mío a media corrida. Los resultados de arriba son de
+  registros con prefijo `fuera-`.
 
 ## Decisiones tomadas (por confirmar con Ángel)
 
@@ -152,8 +213,8 @@ RESULTADOS_PENDIENTES
 ## Requiere decisión
 
 - Umbral de "lleva mucho fuera": 8 h de fábrica, opciones 4, 6, 8, 12 y 24 h. ¿Correcto?
-- ¿La entrega de guardia debe tener una **sección propia** "Fuera de la unidad"? Hoy la marca y
-  el párrafo salen solo si el paciente ya está en alguna sección (ingresos, altas, detenidos…).
+- Entrega: la sección "Fuera de la unidad" se omite cuando está vacía (las demás muestran su
+  portada vacía). ¿Correcto, o debe verse siempre como las otras (+1 toque)?
 - ¿Pasar a otro servicio (cama ajena) estando fuera debería cerrar la salida sola en vez de pedir
   "Regresó" primero?
 - ¿Debe "Sale de la unidad" ofrecerse también desde Hoy en el piso? (Hoy solo "Regresó".)
