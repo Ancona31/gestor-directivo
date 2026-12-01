@@ -19,6 +19,18 @@ Un commit por hallazgo, más la regeneración de `src/tipos/bd.ts` y un arreglo 
 | Bajos (12, 13, 15, 20) | barrido de los guiones de concurrencia, 0255, prueba 255, `src/lib/demostraciones.ts` |
 | Tipos | `src/tipos/bd.ts` regenerado con la CLI 3.4.0 |
 | e2e | `e2e/apoyo/censo.ts`: el egreso previo de la siembra usaba `fn_egresar` |
+| 0254 | dispositivos por persona hasta 100 al leer (las e2e amplían a 50; con tope 20 fallaban los canjes) |
+| Merge de `foundation` | trae 0221–0222 («Egresos de hoy», `egreso_registrado_por`, «No se entregó»); conflicto en la prueba 014 (campos del egreso: ahora con `egreso_medio` y `egreso_registrado_por`) y ajuste de la prueba 221 (abajo) |
+
+**Con 0221–0222 (`f1-cierre-piso-3`).** Las lecturas (`app.egresos_de_hoy`,
+`app.egresos_de_la_guardia`, «No se entregó») y el disparador que anota `egreso_registrado_por`
+siguen igual; la guarda 21 no se movió (la 221 ya pedía que el cliente no escribiera esa columna).
+La prueba 221 tenía dos cosas que esta rama ya no permite y se ajustaron: ponía la cama de un
+paciente con `update` directo (ahora la trae desde el ingreso; asignarla «ahora» impediría además,
+por 0253, declarar su egreso de hace 3 h) y probaba que **un dispositivo sin nombre egresa «sin
+quién»**, que es justo lo que 0252 cierra: ahora se comprueba que lo rechaza y que con nombre el
+egreso sale a su nombre. Es un cambio de comportamiento respecto a lo que decidió cierre-piso-3
+(ver «Requiere decisión», 7).
 
 **Para quien integre:** las ramas paralelas que agreguen pruebas SQL o e2e con (a) `update`/`insert`
 directo de authenticated sobre estancias, pacientes, cirugías, catálogos, servicio, unidad, turnos
@@ -258,21 +270,37 @@ Reportado, sin cambiar:
 
 ---
 
-## Verificación (una sola vez, sobre el árbol final)
+## Verificación (sobre el árbol final, ya con `foundation` 0221–0222)
 
 | Paso | Resultado |
 |---|---|
 | `npm run lint` | sin avisos |
 | `npm run tipos` | ✓ |
-| `npx vitest run --maxWorkers=3` | 76 archivos, **810 pruebas** ✓ |
+| `npx vitest run --maxWorkers=3` | 77 archivos, **820 pruebas** ✓ |
 | `npm run build` | ✓ |
 | `npm run verificar` y `BASE_REF=origin/develop node scripts/verificar-migraciones.mjs` | ✓ (0250–0255 en orden; solo el aviso de huecos de siempre) |
-| `BD_LOCAL=endurecer npm run bd:todo` | 0001–0255 aplican; **63 baterías** ✓ (56 `.sql` y 7 `.sh`) |
+| `BD_LOCAL=endurecer npm run bd:todo` | 0001–0255 aplican; **66 baterías** ✓ (59 `.sql` y 7 `.sh`); 0 filas huérfanas al terminar |
 | `scripts/bd-reloj.sh` 07:05, 00:10 y 2026-12-31 23:50 (en paralelo, puertos propios) | las tres ✓ |
 | `npm run bd:demo:probar` (`BD_LOCAL=endurecer_demo`) | ✓ (idempotente, sin fechas futuras, guardas 999, retirar) |
-| `src/tipos/bd.ts` con la CLI 3.4.0 | regenerado (sale `fn_egresar`; entran `quirofano_valido`, `rango_bandera_censo`, `ultimo_hecho_de_estancia`) |
-| e2e completo (Chromium y WebKit de los specs) | PENDIENTE |
-| `npm run e2e:primer-arranque` | PENDIENTE |
+| `src/tipos/bd.ts` con la CLI 3.4.0 | regenerado; idéntico al resultado del merge (sale `fn_egresar`; entran `quirofano_valido`, `rango_bandera_censo`, `ultimo_hecho_de_estancia`) |
+| e2e completo, `--workers=3` (Chromium y los WebKit de los specs) | **235 pasan, 7 fallan, 88 omitidas** (las omitidas: capturas y mediciones opcionales y `primer-arranque`). Las 7, abajo |
+| Las 5 que fallaron por carga, otra vez con `--workers=1` | **28 pasan** (los cinco archivos completos, WebKit incluido) |
+| `npm run e2e:primer-arranque` (`SUPABASE_WORKDIR` propio) | 6 pasan, 2 omitidas (por diseño) |
+
+Las 7 fallas de la corrida completa:
+- **5 por carga**, pasan solas: `censo-pantallas` (Hoy en el piso: `statement timeout` de 8 s bajo
+  tres trabajadores; medí `app.hoy_en_el_piso` del servicio de la semilla en 22 ms con y sin el
+  cambio de 0254), `censo-contraido` 1440, `ingreso` con foto, `lector-configurando` (red lenta,
+  2 min) y `residentes-guardias` («el elemento no hidrató»). En la corrida anterior a juntar
+  `foundation` fallaron por lo mismo otras tantas y además los canjes de `dispositivoDe` («Enlace
+  no válido»), que sí eran míos: el tope de 20 dispositivos por persona al leer; las e2e amplían
+  a 50. Se subió a 100 y esas pasaron.
+- **2 de `egresos-de-hoy.spec.ts` (de `f1-cierre-piso-3`), dependen de la hora:** esperan
+  «registrado hoy · salió **ayer** 04:06» para un egreso de hace 13 h y la pantalla dice «salió
+  **hoy**». La unidad de la prueba usa una zona en la que ahora es mediodía, pero la etiqueta
+  hoy/ayer se ve con la hora de Mérida (`paredMerida`); corrí a las 17:06 de Mérida, cuando hace
+  13 h todavía es hoy. No toca nada de esta rama (ni la lectura ni el disparador cambiaron);
+  queda para quien la escribió.
 
 Supabase propio: proyecto `gd-endurecer`, puertos 58120–58122, carpeta en mi scratchpad (no
 `scratchpad/sb/`); detenido por nombre y borrado al terminar, con `.next`, `.env.local` y las bases
@@ -304,5 +332,11 @@ Supabase propio: proyecto `gd-endurecer`, puertos 58120–58122, carpeta en mi s
    como «production» de otro proyecto de Vercel, ahí también desaparecen. ¿Es lo que se quiere?
 6. **Restricciones `NOT VALID`** de camas y quirófano: validarlas (`alter table … validate
    constraint`) después de revisar los datos de staging.
-7. **Persona declarada dada de baja** (ver «misma familia»): ¿exigir también que esté activa en
+7. **«Egresos de hoy» con egresos «sin quién»:** 0221 contemplaba que la computadora o un
+   dispositivo sin nombre egresara sin `egreso_registrado_por`; con 0252 ya no ocurre en filas
+   nuevas (solo quedan las viejas). Confirmar que la lista no necesita ese caso.
+8. **Rendimiento:** `app.config_censo` con la validación de rangos tarda ~0.5 ms más por llamada
+   (medido: 1305 llamadas, 3.2 s → 3.8 s en el stack local; ya costaba ~2.5 ms). Si
+   `f1-rendimiento-censo` la llama por paciente, conviene que la lea una vez por servicio.
+9. **Persona declarada dada de baja** (ver «misma familia»): ¿exigir también que esté activa en
    `app.exigir_captura`?
