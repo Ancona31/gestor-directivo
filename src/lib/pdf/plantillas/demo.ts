@@ -132,7 +132,7 @@ const CASOS: Caso[] = [
     estado: "en_evolucion", motivo: "En espera de traslado a otra unidad",
     pend: ["Traslado a otra unidad: confirmar fecha de recepción", "Donadores de sangre"],
     labs: [[11.9, 6], [12.4, 6], [244000, 6], null], vpo: ["apto", 7, "Goldman I"], vpa: ["apto", 7, "ASA II"], sac: true,
-    tercer: [3, "3N-2026-0418"], dias: 19, edad: 45, sexo: "M",
+    tercer: [3, "TR-2026-0418"], dias: 19, edad: 45, sexo: "M",
   },
   {
     dx: "Fractura de meseta tibial derecha, Schatzker V", cie: "S82.1", com: ["HAS"], estado: "programado", qx: 2,
@@ -188,7 +188,7 @@ const CASOS: Caso[] = [
     com: ["Pérdida de peso"], estado: "en_evolucion", motivo: "Estudio oncológico en curso",
     pend: ["Traslado a otra unidad (oncología ortopédica)", "Gammagrama óseo", "Transfundir 2 PG"],
     labs: [[8.9, 0], [13.2, 0], [121000, 0], [95, 0]], vpo: ["condicionada", 3, "Goldman II"], vpa: ["pendiente", null, null],
-    anticoag: "Profilaxis con enoxaparina 40 mg", tercer: [1, "3N-2026-0431"], dias: 13, edad: 68, sexo: "M",
+    anticoag: "Profilaxis con enoxaparina 40 mg", tercer: [1, "TR-2026-0431"], dias: 13, edad: 68, sexo: "M",
   },
   {
     dx: "Fractura de escafoides izquierdo con desplazamiento", cie: "S62.0", estado: "listo_para_programar",

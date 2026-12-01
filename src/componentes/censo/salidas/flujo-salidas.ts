@@ -482,12 +482,12 @@ export function pasosTercerNivel(
     });
   pasos.push({
     id: `${pre}tfo`,
-    pregunta: "¿Folio del envío?",
+    pregunta: "¿Folio del traslado?",
     ayuda: "Si aún no lo tienes, toca Después y queda como pendiente.",
     entrada: {
       tipo: "texto",
       etiqueta: "Folio",
-      placeholder: "p. ej. 3N-2026-0512",
+      placeholder: "p. ej. TR-2026-0512",
       mayusculas: true,
     },
     despues: "Después",

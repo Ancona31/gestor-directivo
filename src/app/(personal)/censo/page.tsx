@@ -10,8 +10,8 @@ export const metadata: Metadata = { title: "Censo" };
 
 /**
  * Censo del día: lista agrupada por estado en el teléfono y tabla densa en escritorio (solo la
- * cama queda fija), con búsqueda, filtros y la ficha simplificada del paciente.
- * Las vistas Tarjetas (pase de visita) y Tablero de la maqueta quedan para otro lote.
+ * cama queda fija), con búsqueda, filtros y la ficha simplificada del paciente. Piso cierra con
+ * tabla y lista: las vistas Tarjetas y Tablero de la maqueta se quitaron (decisión del 1 dic).
  */
 export default function PaginaCenso({ searchParams }: PageProps<"/censo">) {
   return (

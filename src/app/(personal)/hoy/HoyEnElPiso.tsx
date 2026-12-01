@@ -10,7 +10,6 @@ import {
   FilaLista,
   Icono,
   IconoRecuadro,
-  Insignia,
   Lista,
   Modal,
   Pantalla,
@@ -52,6 +51,7 @@ import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
 import { AvisoSesionVencida } from "../_piso/Estados";
 import type { GuardiaEn } from "@/lib/datos/guardias";
 import { textoDiagnostico } from "../_piso/Ficha";
+import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
 import { LineaEntrega } from "../_piso/LineaEntrega";
 import { LineaGuardia } from "../_piso/LineaGuardia";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
@@ -770,11 +770,7 @@ function Contenido({
         <Pantalla
           titulo="Hoy en el piso"
           ancho="amplio"
-          izquierda={
-            <Insignia tono="amarillo" icono="atencion" className="lg:hidden">
-              Datos de prueba
-            </Insignia>
-          }
+          izquierda={<AvisoDatosPrueba className="lg:hidden" />}
           acciones={
             <>
               {miAcceso ? <EnlaceMiAcceso /> : null}

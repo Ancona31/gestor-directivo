@@ -28,7 +28,8 @@ async function cajas(page: Page) {
     .locator("header")
     .filter({ has: page.locator(".titulo-barra") })
     .first();
-  const aviso = barra.getByText("Datos de prueba");
+  // Solo el ícono en el teléfono (decisión del 1 dic): se busca por su nombre accesible.
+  const aviso = barra.getByRole("button", { name: "Datos de prueba" });
   const titulo = barra.locator(".titulo-barra");
   return {
     aviso: await aviso.boundingBox(),
@@ -77,6 +78,12 @@ for (const motor of ["webkit", "chromium"] as const) {
           `${ruta} ${nivel}: el título empieza después del aviso`,
         ).toBeGreaterThanOrEqual(aviso!.x + aviso!.width - 0.5);
       }
+      // El ícono no lleva texto; al tocarlo dice «Datos de prueba».
+      const icono = page.locator("[data-aviso-prueba]").first();
+      await expect(icono).toHaveText("");
+      await icono.click();
+      await expect(page.getByRole("status").getByText("Datos de prueba")).toBeVisible();
+      await page.keyboard.press("Escape");
     }
     await ctx.close();
     if (navegador !== browser) await navegador.close();

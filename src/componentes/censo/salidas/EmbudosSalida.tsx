@@ -688,9 +688,10 @@ export function EmbudoCama({
                   : p.camaAjena
                     ? "Sin cama · pendiente de anotarla"
                     : "En espera de cama",
-                detalle: p.espera && r.valor.cama
-                  ? `${p.nombre} · esperó ${tiempoEsperaDe(p.espera)} en ${p.espera.lugar}`
-                  : `${p.nombre} · antes ${p.cama ?? "en espera"}`,
+                detalle:
+                  p.espera && r.valor.cama
+                    ? `${p.nombre} · esperó ${tiempoEsperaDe(p.espera)} en ${p.espera.lugar}`
+                    : `${p.nombre} · antes ${p.cama ?? "en espera"}`,
                 icono: "cama",
                 color: "azul",
                 deshacer: {
@@ -732,7 +733,7 @@ export function EmbudoTercerNivel({
           resuelto={<Resuelto p={p} />}
           iconoResuelto="ambulancia"
           pasos={pasos}
-          textoConfirmar={() => "Registrar envío"}
+          textoConfirmar={() => "Registrar traslado"}
           abajoDelResumen={(a) => (
             <>
               <EstadoResumen
@@ -768,7 +769,7 @@ export function EmbudoTercerNivel({
                 icono: "ambulancia",
                 color: "naranja",
                 deshacer: {
-                  etiqueta: "Cancelar el envío",
+                  etiqueta: "Cancelar el traslado",
                   hacer: async () => {
                     const e = errorDe(await cancelarTercerNivelAccion(p.estanciaId));
                     if (e || p.estado === "en_evolucion") return e;
@@ -777,7 +778,7 @@ export function EmbudoTercerNivel({
                     );
                   },
                 },
-                textoDeshecho: "Envío cancelado",
+                textoDeshecho: "Traslado cancelado",
               });
             return aGuardado(r);
           }}

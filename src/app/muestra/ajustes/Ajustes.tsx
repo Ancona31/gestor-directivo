@@ -182,13 +182,9 @@ export function Ajustes() {
             alCambiar={setVista}
             opciones={[
               { valor: "lista", etiqueta: "Lista" },
-              { valor: "tarjetas", etiqueta: "Tarjetas" },
               { valor: "tabla", etiqueta: "Tabla" },
             ]}
           />
-          <p className="px-4 text-pie text-texto-secundario">
-            En el teléfono, “Tarjetas” muestra un paciente a la vez para el pase de visita.
-          </p>
         </section>
 
         <Lista

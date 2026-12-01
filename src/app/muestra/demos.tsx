@@ -829,7 +829,7 @@ export function DemoEscritorio() {
           etiqueta="Vista"
           opciones={[
             { valor: "tabla", etiqueta: "Tabla" },
-            { valor: "tarjetas", etiqueta: "Tarjetas" },
+            { valor: "lista", etiqueta: "Lista" },
           ]}
         />
       </BarraHerramientas>

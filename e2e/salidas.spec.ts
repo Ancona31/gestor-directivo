@@ -318,7 +318,7 @@ test("traslado a otra unidad: 8 toques y 1 escrito; unidad de la lista del jefe;
   await m.toca(actual(page).getByRole("button", { name: "08:00" }));
   await m.escribe(embudo(page).getByLabel("Folio", { exact: true }), "3n-2026-0512", "folio");
   await m.toca(opcion(page, "Continuar"));
-  await m.toca(opcion(page, "Registrar envío"));
+  await m.toca(opcion(page, "Registrar traslado"));
   await expect(resultado(page)).toHaveText("Traslado a otra unidad");
   expect(m.toques).toBeLessThanOrEqual(8);
   expect(m.escritos.size).toBeLessThanOrEqual(1);

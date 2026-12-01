@@ -347,7 +347,7 @@ export async function tercerNivelAccion(
   pasarAEvolucion: boolean,
 ): Promise<RespuestaSalida> {
   if (!ops.some((o) => o.tipo === "tercer_nivel"))
-    return { ok: false, codigo: "dato", error: "Falta la fecha del envío." };
+    return { ok: false, codigo: "dato", error: "Falta la fecha del traslado." };
   return conCaptura(estanciaId, async (c) => {
     for (const op of ops) await aplicarOperacion(c, estanciaId, op);
     if (pasarAEvolucion)
