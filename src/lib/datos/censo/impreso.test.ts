@@ -291,6 +291,46 @@ describe("mapeo del censo al impreso", () => {
     expect(por("e-2")).toMatchObject({ cama: null, camaAjena: false, espera: null });
   });
 
+  it("esperando cama (0182) y fuera sin cama (0180): la celda de la cama lo dice", () => {
+    const salida = {
+      id: "s-9",
+      destino: "HGZ 1",
+      motivo: "estudio" as const,
+      motivo_texto: null,
+      salio_en: horasAntes(2),
+      creado_en: horasAntes(2),
+      cierre: null,
+      cerrada_en: null,
+      cierre_registrado_en: null,
+      creado_por: null,
+      cerrada_por: null,
+      cama_liberada: "104",
+    };
+    const d = datosDelImpreso(
+      armarCenso(
+        crudo([
+          fila(1, {
+            cama: null,
+            espera_cama: { id: "x", ubicacion: "Pasillo 1", desde: horasAntes(19) },
+          }),
+          fila(2, {
+            cama: null,
+            espera_cama: { id: "y", ubicacion: "URG", desde: horasAntes(3), aproximada: true },
+          }),
+          fila(3, { cama: null, fuera: salida }),
+        ]),
+        AHORA,
+      ),
+      { unidad: "Hospital Prueba", guardia: null, ahora: AHORA, leyenda: "DATOS DE PRUEBA" },
+    );
+    const de = (id: string) => d.pacientes.find((p) => p.id === id)!;
+    expect(de("e-1").espera).toEqual({ lugar: "URG", detalle: "Pasillo 1", horas: 19 });
+    // Llegada desconocida (0184): desde el ingreso, marcada aproximada ("~3 h" en la hoja).
+    expect(de("e-2").espera).toEqual({ lugar: "URG", detalle: null, horas: 3, aproximada: true });
+    expect(de("e-3")).toMatchObject({ espera: null, camaLiberada: "104" });
+    expect(de("e-3").fuera).toMatch(/ · sin cama$/);
+  });
+
   it("pendientes legibles; Programar cirugía dice si está condicionada y a qué", () => {
     expect(por("e-6").pendientes).toEqual([
       "Programar cirugía (condicionada: Más laboratorios)",

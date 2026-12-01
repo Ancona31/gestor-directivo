@@ -13,5 +13,6 @@ export * from "./historial";
 export * from "./antiguedad";
 export * from "./antiguos";
 export * from "./fuera";
+export * from "./espera";
 export * from "./vigencia";
 export * from "./programacion";

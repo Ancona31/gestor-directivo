@@ -126,7 +126,8 @@ declare
   v_disp text;
   tablas text[] := array['pendientes', 'programar_eventos', 'baterias_laboratorio', 'laboratorios',
     'laboratorios_personalizados', 'valoraciones', 'pendiente_actualizaciones', 'salidas_operado',
-    'cambios_de_servicio', 'salidas_de_unidad', 'cirugia_preparacion', 'estancia_estados', 'estancias'];
+    'cambios_de_servicio', 'salidas_de_unidad', 'esperas_de_cama', 'cirugia_preparacion', 'estancia_estados',
+    'estancias'];
 begin
   if p_momento > now() then
     raise exception 'demo_fechar: momento futuro %', p_momento;
@@ -159,6 +160,12 @@ begin
                      and tgname <> 'auditar' loop
       execute format('alter table public.%I disable trigger %I', t, v_disp);
     end loop;
+    -- Estados: primero se acorta el que terminó ahora y luego se adelanta el que empezó ahora. En
+    -- un solo update la exclusión (sin traslape, inmediata por renglón) fallaba según el orden
+    -- físico de los renglones: [ayer, ahora) contra [t, …) antes de volverse [ayer, t).
+    if t = 'estancia_estados' then
+      update public.estancia_estados set hasta = p_momento where estancia_id = p_estancia and hasta = now();
+    end if;
     execute format('update public.%I set %s where %s = $1 and now() in (%s)', t, array_to_string(v_sets, ', '),
                    case when t = 'estancias' then 'id' else 'estancia_id' end, array_to_string(v_fechas, ', '))
       using p_estancia, p_momento, v_jefe, p_autor;
@@ -238,7 +245,8 @@ begin
   end if;
   v_vigente := app.orden_vigente((select servicio from demo_ctx));
   if v_vigente is distinct from v_orden
-     or (select r.desde from public.guardia_rotaciones r
+     -- (La fase la da el ancla, 0186: la fila de fn_fijar_rotacion rige desde ayer con su ancla.)
+     or (select coalesce(r.ancla, r.desde) from public.guardia_rotaciones r
           where r.servicio_id = (select servicio from demo_ctx) and r.anulado_en is null
             and r.desde <= app.dia_de_guardia(now()) order by r.desde desc limit 1) > app.dia_de_guardia(now()) - 13 then
     perform app.fn_fijar_rotacion(app.dia_de_guardia(now()) - 13, v_orden);
@@ -596,8 +604,10 @@ begin
     perform app.fn_condicionar_programar(v_id, array['valoracion_otro_servicio'], p_pidio => 'anestesiologia');
     perform pg_temp.demo_fechar(p_e, now() - interval '46 hours', a2);
     t := now() - interval '95 minutes';
+    -- Sale con su cama apartada (0180: con cama propia se contesta si se guarda).
     perform app.fn_sale_de_unidad(p_e, 'HGR No. 1 (prueba)', 'estudio', p_salio_en => t,
-                                  p_clave_idempotencia => pg_temp.demo_clave('fuera:' || p.n));
+                                  p_clave_idempotencia => pg_temp.demo_clave('fuera:' || p.n),
+                                  p_guarda_cama => true);
     perform pg_temp.demo_fechar(p_e, t, a);
   when 'tercer_nivel' then
     perform app.fn_cambiar_estado(p_e, 'en_evolucion', 'Espera de envío a tercer nivel (columna)');
@@ -772,8 +782,10 @@ begin
                                         pg_temp.demo_clave('actualizacion:' || p.n));
     perform pg_temp.demo_fechar(p_e, now() - interval '13 hours', a2);
     t := now() - interval '10 hours';
+    -- 7b. Lleva 10 h fuera y su cama se liberó al salir (0180): sigue en el censo, sin cama.
     perform app.fn_sale_de_unidad(p_e, 'HGR No. 1 (prueba)', 'interconsulta', p_motivo_texto => null, p_salio_en => t,
-                                  p_clave_idempotencia => pg_temp.demo_clave('fuera:' || p.n));
+                                  p_clave_idempotencia => pg_temp.demo_clave('fuera:' || p.n),
+                                  p_guarda_cama => false);
     perform pg_temp.demo_fechar(p_e, t, a2);
   when 'retiro_material' then
     perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '2 hours', a, array['rx_lesion', 'ecg', 'rx_torax'],
@@ -873,13 +885,38 @@ begin
   end loop;
 end $$;
 
--- ── 7. Pendiente de otra rama (vacío a propósito) ──────────────────────────────
--- Se llenará cuando se integre la rama `f1-fuera-cama` (paciente del servicio esperando cama en
--- urgencias como estado propio, y «fuera de la unidad» con la cama liberada):
---   7a. Urgencias sin cama: 3–4 pacientes (uno reciente, uno de más de 8 h, uno de varios días y
---       uno grave), con la función de esa rama (ubicación «URG» por omisión).
---   7b. Fuera de la unidad con cama liberada (la variante nueva de fn_sale_de_unidad).
--- Hoy no se representan con lo que existe (instrucción del orquestador).
+-- ── 7. Rama f1-fuera-cama (0180–0183) ──────────────────────────────────────────
+--   7a. Pacientes de Ortopedia esperando cama en Urgencias (sin cama: la espera la abre el
+--       ingreso, desde su llegada): uno reciente, uno de más de 8 h, uno de varios días y uno
+--       grave, en «URG» o en el lugar que usa el personal (app.fn_espera_cama). El de varios
+--       días no supo su hora de llegada: cuenta desde el ingreso, marcada aproximada (0184).
+--   7b. Fuera de la unidad con la cama liberada: el escenario «interconsulta» de arriba
+--       (fn_sale_de_unidad con p_guarda_cama => false).
+insert into demo_pacientes values
+  (71, 'urgencias', 'Gerardo Ek Tun', 'M', 45, 'urgencias', null, null, 1, null, 'S82.2', 'derecho', 'Fractura de diáfisis de tibia derecha cerrada', '{}', null, null, null, 3, 11, 'urg'),
+  (72, 'urgencias', 'Leticia Balam Noh', 'F', 79, 'urgencias', null, null, 11, null, 'S72.0', 'derecho', 'Fractura de cuello femoral derecho, Garden III', '{hipertension}', null, null, null, 1, 12, 'urg'),
+  (73, 'urgencias', 'Bernardo Caamal Yam', 'M', 58, 'urgencias', null, null, 52, null, 'S32.4', 'izquierdo', 'Fractura de acetábulo izquierdo', '{diabetes}', null, null, null, 2, 13, 'urg'),
+  (74, 'urgencias', 'Ofelia Dzib Chablé', 'F', 86, 'urgencias', null, null, 4, null, 'S72.1', 'izquierdo', 'Fractura pertrocantérea de cadera izquierda', '{cardiopatia}', null, null, 'Fibrilación auricular con respuesta rápida', 1, 14, 'urg');
+
+do $$
+declare
+  p demo_pacientes;
+  x record;
+  v_ingreso timestamptz;
+begin
+  for p in select * from demo_pacientes where grupo = 'urgencias' order by n loop
+    v_ingreso := now() - make_interval(secs => p.horas * 3600);
+    -- Sin cama (grupo distinto de piso/egresado y sin cama ajena): el ingreso abre la espera.
+    select * into x from pg_temp.demo_ingresar(p, v_ingreso);
+    if x.nueva then
+      perform app.fn_espera_cama(x.estancia,
+                                 case p.n when 72 then 'Pasillo 1' when 73 then 'Camilla 4'
+                                          when 74 then 'Cama 10 de choque' end,
+                                 null, p.n = 73);
+      perform pg_temp.demo_fechar(x.estancia, v_ingreso, pg_temp.demo_residente(p.residente));
+    end if;
+  end loop;
+end $$;
 
 -- ── 8. Cierre ──────────────────────────────────────────────────────────────────
 -- Estadísticas al día de lo sembrado: sin ellas, recién sembrado, el planificador elige mal y la

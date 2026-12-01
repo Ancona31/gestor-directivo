@@ -92,6 +92,9 @@ test("passkey: se registra al dar de alta el teléfono y desbloquea; bloqueado n
   ).toBeVisible();
   await page.getByRole("button", { name: "Ahora no" }).click();
   await expect(page).toHaveURL(/\/(hoy|inicio)$/);
+  // La página termina de cargar (su lectura y el aviso de actividad tocan la sesión) antes de
+  // envejecerla: si llegan después, la renuevan y "bloqueado" vuelve a leer (falla intermitente).
+  await page.waitForLoadState("networkidle");
 
   const navegador = await comoElNavegador(context);
   const antes = await navegador.from("personal_lista").select("id");

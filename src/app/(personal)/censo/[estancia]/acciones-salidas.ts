@@ -24,7 +24,10 @@ import {
   type EntregaCerrada,
   registrarEnvioTercerNivel,
   sesionDeCaptura,
+  deshacerLiberarCama,
+  fijarEsperaCama,
   deshacerSalidaUnidad,
+  liberarCamaFuera,
   regresarAUnidad,
   salirDeUnidad,
   type ResultadoSalidaUnidad,
@@ -473,10 +476,19 @@ const MOTIVOS_SALIDA_UNIDAD: readonly MotivoSalidaUnidad[] = [
 const instanteValido = (v: string | null | undefined) =>
   typeof v === "string" && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : undefined;
 
-/** Sale de la unidad: destino, motivo y hora (null = ahora, la pone la base). */
+/**
+ * Sale de la unidad: destino, motivo, hora (null = ahora, la pone la base) y si se guarda su cama
+ * (null = no tiene cama propia: no se pregunta).
+ */
 export async function saleDeUnidadAccion(
   estanciaId: string,
-  d: { destino: string; motivo: MotivoSalidaUnidad; motivoTexto?: string; salioEn: string | null },
+  d: {
+    destino: string;
+    motivo: MotivoSalidaUnidad;
+    motivoTexto?: string;
+    salioEn: string | null;
+    guardaCama: boolean | null;
+  },
   clave: string,
 ): Promise<RespuestaSalida<ResultadoSalidaUnidad>> {
   const destino = texto(d.destino, 120);
@@ -495,24 +507,59 @@ export async function saleDeUnidadAccion(
       motivoTexto,
       salioEn: instanteValido(d.salioEn),
       clave: UUID.test(clave) ? clave : undefined,
+      guardaCama: typeof d.guardaCama === "boolean" ? d.guardaCama : undefined,
     }),
   );
 }
 
-/** Regresó (null = ahora). Idempotente por clave (doble toque). */
+/**
+ * Regresó (null = ahora). Si su cama se liberó: `destino` con la cama o "en espera". Idempotente
+ * por clave (doble toque).
+ */
 export async function regresoAUnidadAccion(
   estanciaId: string,
   regresoEn: string | null,
   clave: string,
+  destino: { cama: string } | { enEspera: true } | null = null,
 ): Promise<RespuestaSalida<ResultadoSalidaUnidad>> {
   if (regresoEn !== null && !instanteValido(regresoEn))
     return { ok: false, codigo: "dato", error: "Revisa la hora de regreso." };
+  const cama = destino && "cama" in destino ? texto(destino.cama, 20)?.toUpperCase() : undefined;
+  if (destino && "cama" in destino && !cama)
+    return { ok: false, codigo: "dato", error: "Elige la cama." };
   return conCaptura(estanciaId, (c) =>
     regresarAUnidad(c, estanciaId, {
       regresoEn: instanteValido(regresoEn),
       clave: UUID.test(clave) ? clave : undefined,
+      cama,
+      enEspera: !!destino && "enEspera" in destino,
     }),
   );
+}
+
+/**
+ * Libera la cama apartada de quien sigue fuera (su ficha o "Liberar y usar" al elegir cama). Va
+ * con la sesión de quien captura: la base comprueba servicio, que esté fuera y con cama.
+ */
+export async function liberarCamaFueraAccion(
+  estanciaId: string,
+  clave: string,
+): Promise<RespuestaSalida<ResultadoSalidaUnidad>> {
+  return conCaptura(estanciaId, (c) =>
+    liberarCamaFuera(c, estanciaId, UUID.test(clave) ? clave : undefined),
+  );
+}
+
+/** Deshace la liberación en su plazo (10 min) si la cama sigue libre. */
+export async function deshacerLiberarCamaAccion(
+  estanciaId: string,
+  salidaId: string,
+): Promise<RespuestaSalida<{ cama: string | null }>> {
+  if (!UUID.test(salidaId)) return { ok: false, codigo: "dato", error: "Salida no válida." };
+  return conCaptura(estanciaId, async (c) => {
+    const r = await deshacerLiberarCama(c, salidaId);
+    return { cama: r.cama ?? null };
+  });
 }
 
 /** Deshace la salida o el regreso en su plazo (10 min, quien lo hizo o el jefe). */
@@ -527,5 +574,23 @@ export async function deshacerFueraAccion(
   return conCaptura(estanciaId, async (c) => {
     await deshacerSalidaUnidad(c, salidaId, que);
     return undefined;
+  });
+}
+
+// ── Espera de cama (0182) ──────────────────────────────────────────────────────
+/** Dónde espera cama (vacío = "URG") y, si se da, desde cuándo llegó a Urgencias. */
+export async function esperaCamaAccion(
+  estanciaId: string,
+  ubicacion: string,
+  desde: string | null,
+): Promise<RespuestaSalida<{ ubicacion: string; desde: string }>> {
+  if (desde !== null && !instanteValido(desde))
+    return { ok: false, codigo: "dato", error: "Revisa la hora de llegada." };
+  return conCaptura(estanciaId, async (c) => {
+    const r = await fijarEsperaCama(c, estanciaId, {
+      ubicacion: texto(ubicacion, 40),
+      desde: instanteValido(desde),
+    });
+    return { ubicacion: r.ubicacion, desde: r.desde };
   });
 }

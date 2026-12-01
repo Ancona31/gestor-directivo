@@ -1,0 +1,224 @@
+"use client";
+
+/**
+ * Pacientes esperando cama (0182) en las pantallas del piso:
+ * · TiempoEspera: "19 h", en el tono de atención de los pendientes antiguos pasado el umbral del
+ *   jefe (8 h de fábrica).
+ * · MarcaEspera: "URG · Pasillo 1 · 19 h" con el reloj de arena (una línea, sobria; el tiempo
+ *   no se corta).
+ * · TarjetaEspera: en la ficha, dónde espera y desde cuándo, "Cambiar" (un toque + texto, en la
+ *   misma tarjeta) y "Asignar cama" (el cambio de cama de siempre, que cierra la espera).
+ */
+import { useState, useTransition } from "react";
+import { Boton, CampoEmbudo, EnlaceTransicion, Icono, clases } from "@/componentes/ui";
+import {
+  esperaPasaDelUmbral,
+  horaCorta,
+  instanteDeHoraPasada,
+  lugarEspera,
+  tiempoEsperaDe,
+  type EsperaCama,
+} from "@/lib/dominio/censo";
+import {
+  esperaCamaAccion,
+  type RespuestaSalida,
+} from "@/app/(personal)/censo/[estancia]/acciones-salidas";
+import { usePiso } from "./contexto";
+import type { Resultado } from "./acciones";
+
+const comoResultado = <T,>(r: RespuestaSalida<T>): Resultado<T> =>
+  r.ok ? r : { ok: false, error: r.error, sesionVencida: r.codigo === "sesion" };
+
+/** "19 h", en tono de atención si pasa del umbral. */
+export function TiempoEspera({ e, umbral }: { e: EsperaCama; umbral: number }) {
+  const alerta = esperaPasaDelUmbral(e, umbral);
+  return (
+    <span
+      data-tiempo-espera=""
+      data-alerta={alerta ? "" : undefined}
+      className={alerta ? "font-bold text-naranja-texto" : undefined}
+      suppressHydrationWarning
+    >
+      {tiempoEsperaDe(e)}
+    </span>
+  );
+}
+
+/** La marca en una línea: ⏳ "URG · Pasillo 1 · 19 h" (si no cabe, se corta el lugar, no el tiempo). */
+export function MarcaEspera({
+  e,
+  umbral,
+  className,
+}: {
+  e: EsperaCama;
+  umbral: number;
+  className?: string;
+}) {
+  return (
+    <span
+      data-espera-cama=""
+      suppressHydrationWarning
+      aria-label={`Espera cama en ${lugarEspera(e)}, ${tiempoEsperaDe(e)}`}
+      className={clases("inline-flex min-w-0 items-center gap-1 text-texto-secundario", className)}
+    >
+      <Icono nombre="reloj-arena" tamano={13} grosor={2.2} className="shrink-0" />
+      <span className="min-w-0 truncate" aria-hidden="true">
+        {lugarEspera(e)}
+      </span>
+      <span className="shrink-0" aria-hidden="true" suppressHydrationWarning>
+        {" · "}
+        <TiempoEspera e={e} umbral={umbral} />
+      </span>
+    </span>
+  );
+}
+
+/** En la ficha: dónde espera, desde cuándo, "Cambiar" y "Asignar cama". */
+export function TarjetaEspera({
+  e,
+  estanciaId,
+  nombre,
+  reloj = null,
+}: {
+  e: EsperaCama;
+  estanciaId: string;
+  nombre: string;
+  /** Reloj de meta (cadera): corre desde la llegada a urgencias y no se reinicia al subir. */
+  reloj?: {
+    nombre: string;
+    horas: number;
+    meta: number;
+    nivel: "verde" | "amarillo" | "rojo";
+  } | null;
+}) {
+  const piso = usePiso();
+  const [editando, setEditando] = useState(false);
+  const [lugar, setLugar] = useState("");
+  const [hora, setHora] = useState("");
+  const [ocupado, iniciar] = useTransition();
+  const abrir = () => {
+    setLugar(e.ubicacion === "URG" ? "" : e.ubicacion);
+    setHora("");
+    setEditando(true);
+  };
+  const guardar = () =>
+    iniciar(async () => {
+      const desde = hora ? instanteDeHoraPasada(hora) : null;
+      if (hora && !desde) {
+        piso.avisar({ titulo: "Revisa la hora", icono: "atencion", tono: "naranja" });
+        return;
+      }
+      const r = comoResultado(await esperaCamaAccion(estanciaId, lugar, desde));
+      if (!piso.revisar(r)) return;
+      setEditando(false);
+      piso.avisar({
+        titulo: `Espera en ${lugarEspera(r.valor)}`,
+        mensaje: nombre,
+        icono: "reloj-arena",
+        tono: "acento",
+      });
+    });
+  return (
+    <section
+      aria-label="Esperando cama"
+      data-tarjeta-espera=""
+      className="esquina-continua flex flex-col rounded-grupo bg-superficie px-4 py-3"
+    >
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-naranja-suave text-naranja-texto"
+        >
+          <Icono nombre="reloj-arena" tamano={17} grosor={2.2} />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="text-subencabezado font-semibold text-texto">Esperando cama</p>
+          <p className="text-pie text-texto-secundario" suppressHydrationWarning>
+            <span data-lugar-espera="">{lugarEspera(e)}</span> · desde {horaCorta(e.desde)}
+            {e.aproximada ? (
+              <span data-llegada-aproximada=""> (aprox., hora del ingreso)</span>
+            ) : null}{" "}
+            · <TiempoEspera e={e} umbral={piso.umbralEspera} />
+          </p>
+          {reloj ? (
+            <p
+              data-reloj-meta=""
+              className={clases(
+                "text-pie",
+                reloj.nivel === "rojo"
+                  ? "font-bold text-rojo-texto"
+                  : reloj.nivel === "amarillo"
+                    ? "font-semibold text-naranja-texto"
+                    : "text-texto-secundario",
+              )}
+              suppressHydrationWarning
+            >
+              {reloj.nombre}: {Math.round(reloj.horas)} h de {reloj.meta} h desde que llegó
+              {e.aproximada ? " (aprox.)" : ""}
+            </p>
+          ) : null}
+          {editando ? null : (
+            <button
+              type="button"
+              onClick={abrir}
+              className="-ml-0.5 self-start py-1 text-pie font-semibold text-acento"
+            >
+              Cambiar dónde espera
+            </button>
+          )}
+        </div>
+        <EnlaceTransicion
+          href={`/censo/${estanciaId}/cama`}
+          transicion="presentar"
+          aria-label={`Asignar cama: ${nombre}`}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento"
+        >
+          <Icono nombre="cama" tamano={16} grosor={2.2} />
+          Asignar cama
+        </EnlaceTransicion>
+      </div>
+      {editando ? (
+        <div data-editar-espera="" className="mt-3 flex animate-aparecer flex-col gap-2.5">
+          <CampoEmbudo
+            etiqueta="¿Dónde espera?"
+            nombreCampo="ubicacion"
+            valor={lugar}
+            maxLength={40}
+            placeholder="URG · p. ej. Pasillo 1"
+            enfocar
+            alCambiar={setLugar}
+            alEnter={guardar}
+          />
+          <CampoEmbudo
+            etiqueta="Llegó a Urgencias (opcional)"
+            nombreCampo="llego"
+            valor={hora}
+            type="time"
+            alCambiar={setHora}
+          />
+          <div className="flex gap-2">
+            <Boton
+              variante="gris"
+              tamano="compacto"
+              className="flex-1"
+              disabled={ocupado}
+              onClick={() => setEditando(false)}
+            >
+              Cancelar
+            </Boton>
+            <Boton
+              variante="relleno"
+              tamano="compacto"
+              className="flex-1"
+              cargando={ocupado}
+              textoCargando="Guardando…"
+              onClick={guardar}
+            >
+              Guardar
+            </Boton>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  cuentaFuera,
   duracionSalida,
+  fueraSinCama,
+  liberacionDeshacible,
+  textoCamaFuera,
   fueraPasaDelUmbral,
   horaCorta,
   instanteDeHoraPasada,
@@ -106,5 +110,58 @@ describe("fuera de la unidad", () => {
         ahora,
       ),
     ).toBe("10:30 a 11:15 · fuera 45 min · pasó a otro servicio estando fuera");
+  });
+});
+
+describe("se guarda o se libera su cama (0180)", () => {
+  it("fuera sin cama: fuera, sin cama propia ni de otro servicio", () => {
+    const f = salida();
+    expect(fueraSinCama({ fuera: f, cama: null, via_ingreso: "urgencias" })).toBe(true);
+    expect(fueraSinCama({ fuera: f, cama: "104", via_ingreso: "urgencias" })).toBe(false);
+    expect(fueraSinCama({ fuera: null, cama: null, via_ingreso: "urgencias" })).toBe(false);
+    expect(fueraSinCama({ fuera: f, cama: null, cama_ajena: true, via_ingreso: "urgencias" })).toBe(
+      false,
+    );
+    expect(
+      cuentaFuera([
+        { fuera: f, cama: null, via_ingreso: "urgencias" },
+        { fuera: f, cama: "102", via_ingreso: "urgencias" },
+        { fuera: null, cama: null, via_ingreso: "urgencias" },
+      ]),
+    ).toEqual({ total: 2, sinCama: 1 });
+  });
+
+  it("la marca y la ficha dicen qué pasó con su cama", () => {
+    const ahora = merida("2026-11-30T12:00");
+    expect(textoFuera(salida(), ahora, true)).toBe(
+      "Fuera · Estudio en HGZ de prueba 1 · desde 10:30 · sin cama",
+    );
+    expect(textoCamaFuera(salida(), "104")).toBe("cama 104 apartada");
+    expect(textoCamaFuera(salida({ cama_liberada: "104" }), null)).toBe("su cama 104 se liberó");
+    expect(textoCamaFuera(salida(), null)).toBe("sin cama");
+  });
+
+  it("el historial dice qué cama se liberó y a cuál regresó", () => {
+    const s = salida({
+      cierre: "regreso",
+      cerrada_en: merida("2026-11-30T12:45").toISOString(),
+      cama_liberada: "104",
+      cama_liberada_en: merida("2026-11-30T10:30").toISOString(),
+      cama_al_regresar: "102",
+    });
+    expect(textoHistorialSalida(s, merida("2026-11-30T13:00"))).toBe(
+      "10:30 a 12:45 · fuera 2 h · cama 104 liberada 10:30, regresó a la 102",
+    );
+  });
+
+  it("deshacer la liberación: 10 minutos y solo mientras sigue fuera", () => {
+    const en = merida("2026-11-30T10:30").toISOString();
+    const s = salida({ cama_liberada: "104", cama_liberada_en: en });
+    expect(liberacionDeshacible(s, merida("2026-11-30T10:39"))).toBe(true);
+    expect(liberacionDeshacible(s, merida("2026-11-30T10:41"))).toBe(false);
+    expect(liberacionDeshacible({ ...s, cierre: "regreso" }, merida("2026-11-30T10:31"))).toBe(
+      false,
+    );
+    expect(liberacionDeshacible(salida(), merida("2026-11-30T10:31"))).toBe(false);
   });
 });

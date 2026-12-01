@@ -138,6 +138,11 @@ export interface PacienteCenso {
    */
   fuera?: string | null;
   /**
+   * 0180: estando fuera, su cama se liberó (la que tenía, como dato histórico). Sin cama y fuera
+   * no espera cama: va en su propio grupo y la celda dice "Fuera · liberó 104".
+   */
+  camaLiberada?: string | null;
+  /**
    * Sin cama del servicio, esperando en otro lugar (p. ej. Urgencias): se imprime en la celda de
    * la cama ("URG", el texto libre y las horas de espera) y la fila va al grupo «En espera de
    * cama». null o ausente: sin dato de espera (un paciente sin cama sigue en ese grupo).
@@ -171,6 +176,8 @@ export interface EsperaDeCama {
   detalle: string | null;
   /** Horas enteras de espera al generar; null si no se sabe desde cuándo. */
   horas: number | null;
+  /** La hora de llegada no se supo: se cuenta desde el ingreso (se imprime "~19 h"). */
+  aproximada?: boolean;
 }
 
 /** Salida del operado (decisión del 28-nov-2026). */

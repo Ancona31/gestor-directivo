@@ -10,6 +10,9 @@
 import type { ColorSistema, NombreIcono } from "@/componentes/ui";
 import {
   camaAjena,
+  fueraSinCama,
+  lugarEspera,
+  tiempoEsperaDe,
   ETIQUETA_DECISION,
   ETIQUETA_EGRESO,
   formatoDiagnostico,
@@ -1335,7 +1338,7 @@ export const PORTADA_ENTREGA: Record<
   },
   fuera: {
     titulo: "Fuera de la unidad",
-    para: "Quién está fuera ahora (su cama queda apartada) y quién salió y regresó en esta guardia.",
+    para: "Quién está fuera ahora (con su cama apartada o liberada) y quién salió y regresó en esta guardia.",
     vacio: "Nadie salió de la unidad.",
     icono: "salir",
     color: "gris",
@@ -1410,10 +1413,15 @@ function tieneTexto(f: FilaCenso): string {
  */
 export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string[] {
   const p: string[] = [`${sexoTexto(f.paciente.sexo)} de ${f.paciente.edad} años.`];
-  // Fuera de la unidad: se dice primero (sigue en su cama, apartada).
+  // Esperando cama (0182): dónde y desde cuándo, primero (es lo que el que recibe debe resolver).
+  if (f.espera_cama)
+    p.push(
+      `Espera cama en ${lugarEspera(f.espera_cama)} desde ${horaCorta(f.espera_cama.desde).replace(/^(\d)/, "las $1")}${f.espera_cama.aproximada ? ", hora aproximada del ingreso" : ""} (${tiempoEsperaDe(f.espera_cama)}).`,
+    );
+  // Fuera de la unidad: se dice primero (con su cama apartada, o sin cama si se liberó).
   if (f.fuera)
     p.push(
-      `Está fuera de la unidad: ${minusculaInicial(queYDonde(f.fuera))}, desde ${horaCorta(f.fuera.salio_en).replace(/^(\d)/, "las $1")}.`,
+      `Está fuera de la unidad: ${minusculaInicial(queYDonde(f.fuera))}, desde ${horaCorta(f.fuera.salio_en).replace(/^(\d)/, "las $1")}${fueraSinCama(f) ? ", sin cama" : ""}.`,
     );
   const pend = f.pendientes;
   const otros = pend
@@ -1480,7 +1488,15 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
   } else if (seccion === "fuera") {
     p.push(`${diagnosticoDe(f)}.`);
     if (f.fuera)
-      p.push(`Lleva fuera ${duracionCorta(f.fuera.salio_en, new Date())}; su cama sigue apartada.`);
+      p.push(
+        `Lleva fuera ${duracionCorta(f.fuera.salio_en, new Date())}; ${
+          !fueraSinCama(f)
+            ? "su cama sigue apartada"
+            : f.fuera.cama_liberada
+              ? `cama liberada (tenía la ${f.fuera.cama_liberada}): al volver hay que asignarle cama`
+              : "no tiene cama: al volver hay que asignarle una"
+        }.`,
+      );
     for (const s of f.salidas_guardia ?? [])
       p.push(
         `Salió a ${minusculaInicial(queYDonde(s))} ${tramoSalida(s)}${s.cerrada_en ? ` (${duracionCorta(s.salio_en, s.cerrada_en)})` : ""}.`,

@@ -243,10 +243,18 @@ function IconoEspera({ color, lado }: { color: string; lado: number }) {
 function CeldaCama({ p, k }: { p: PacienteCenso; k: Kit }) {
   // Cama de otro servicio: su número real; sin él, "Sin cama" (no espera cama de este servicio).
   if (ubicacion(p) === "otro") return <Text style={k.e.centro}>{p.cama ?? "Sin cama"}</Text>;
+  if (ubicacion(p) === "fuera")
+    return (
+      <Text style={k.e.centro}>
+        {p.camaLiberada ? `Fuera · liberó ${p.camaLiberada}` : "Fuera · sin cama"}
+      </Text>
+    );
   if (ubicacion(p) === "sinCama") {
     const e = p.espera;
     const lineas = e
-      ? [e.lugar, e.detalle, e.horas !== null ? `${e.horas} h` : null].filter(Boolean).join("\n")
+      ? [e.lugar, e.detalle, e.horas !== null ? `${e.aproximada ? "~" : ""}${e.horas} h` : null]
+          .filter(Boolean)
+          .join("\n")
       : "Sin cama";
     return (
       <View style={{ alignItems: "center" }}>
@@ -832,8 +840,10 @@ function LeyendaColores({ k }: { k: Kit }) {
 // ── Plantilla ─────────────────────────────────────────────────────────────
 
 /** Ubicación del paciente, para agrupar como la bitácora: piso, cama de otro servicio, sin cama. */
-function ubicacion(p: PacienteCenso): "piso" | "otro" | "sinCama" {
+function ubicacion(p: PacienteCenso): "piso" | "otro" | "sinCama" | "fuera" {
   if (p.camaAjena ?? (p.viaIngreso === "otro_servicio" || p.otroServicio)) return "otro";
+  // Fuera de la unidad sin cama (0180): no ocupa ni espera cama mientras está fuera.
+  if (!p.cama && p.fuera && !p.espera) return "fuera";
   if (!p.cama || p.espera) return "sinCama";
   return "piso";
 }
@@ -866,12 +876,19 @@ export function PlantillaCenso({
   const resto = datos.pacientes.filter((p) => !p.grave);
   const enPiso = numerar(resto.filter((p) => ubicacion(p) === "piso"));
   const enOtro = numerar(resto.filter((p) => ubicacion(p) === "otro"));
-  const sinCama = numerar(resto.filter((p) => ubicacion(p) === "sinCama"));
+  // Quien lleva más tiempo esperando cama, primero (0182).
+  const sinCama = numerar(
+    resto
+      .filter((p) => ubicacion(p) === "sinCama")
+      .sort((a, b) => (b.espera?.horas ?? -1) - (a.espera?.horas ?? -1)),
+  );
+  const fueraSinCama = numerar(resto.filter((p) => ubicacion(p) === "fuera"));
   const grupos: GrupoPDF<FilaCenso>[] = [
     { titulo: `Graves · ${graves.length}`, filas: graves, estiloTitulo: { color: c.alarma } },
     { titulo: `En piso · ${enPiso.length}`, filas: enPiso },
     { titulo: `A cargo, en cama de otro servicio · ${enOtro.length}`, filas: enOtro },
     { titulo: `En espera de cama · ${sinCama.length}`, filas: sinCama },
+    { titulo: `Fuera de la unidad, sin cama · ${fueraSinCama.length}`, filas: fueraSinCama },
   ].filter((g) => g.filas.length > 0);
 
   const comun = {

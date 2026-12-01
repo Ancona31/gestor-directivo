@@ -24,6 +24,7 @@ import {
   estanciaProlongada,
   normalizarConfig,
   relojMeta,
+  inicioRelojMeta,
   siguientePaso,
   sugerirHbPosquirurgica,
   textoPendiente,
@@ -118,7 +119,7 @@ export function armarCenso(c: CensoCrudo, ahora: Date): CensoDelDia {
       estanciaMayorQueEsperada: f.dias_estancia > f.dias_esperados,
       relojMeta: relojMeta(
         f.meta_tiempo,
-        f.ingreso_en,
+        inicioRelojMeta(f),
         ahora,
         operado ? (f.cirugia?.entrada_quirofano ?? null) : null,
       ),

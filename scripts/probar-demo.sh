@@ -47,7 +47,8 @@ declare
 begin
   select count(*) into v_demo from public.estancias e join public.pacientes p on p.id = e.paciente_id
    where e.egreso_en is null and p.nss ~ '^99017[0-9]{5}$';
-  assert v_demo between 34 and 40, 'internados de la demo: ' || v_demo;
+  -- +4 esperando cama en Urgencias (7a, f1-fuera-cama).
+  assert v_demo between 38 and 44, 'internados de la demo: ' || v_demo;
   select count(*) into v_libres from public.camas c
    where c.activa and c.identificador ~ '^3[0-3][0-9]$' and c.identificador::int between 301 and 330
      and not exists (select from public.estancias e where e.egreso_en is null and not e.cama_ajena and e.cama = c.identificador);
@@ -56,7 +57,8 @@ begin
   select count(*) into v_ajenas from public.estancias where egreso_en is null and cama_ajena;
   assert v_ajenas between 6 and 8, 'en cama de otro servicio: ' || v_ajenas;
   select count(*) into v_graves from public.estancias where egreso_en is null and grave;
-  assert v_graves = 3, 'graves: ' || v_graves;
+  -- +1 grave esperando cama en Urgencias (7a, f1-fuera-cama).
+  assert v_graves = 4, 'graves: ' || v_graves;
   assert (select count(*) from public.medicos_base where matricula ~ '^998000') = 10, 'médicos de la demo';
   assert (select count(*) from public.medicos_base where orden_rol is not null) = 11, 'todos en el rol';
   assert (select count(*) from public.residentes where matricula ~ '^998100') = 20, 'residentes de la demo';
@@ -70,6 +72,17 @@ begin
   assert (select count(*) from public.salidas_de_unidad where cierre is null) = 2, 'dos fuera de la unidad';
   assert (select count(*) from public.salidas_de_unidad where cierre is null and salio_en < now() - interval '8 hours') = 1,
     'uno fuera de muchas horas';
+  -- f1-fuera-cama: el de muchas horas salió con su cama liberada (7b); cuatro esperan cama en
+  -- Urgencias (7a), uno de más de 8 h y otro de varios días, con su lugar.
+  assert (select count(*) from public.salidas_de_unidad where cierre is null and cama_liberada is not null) = 1,
+    'uno fuera con la cama liberada';
+  assert (select count(*) from public.esperas_de_cama where hasta is null) >= 4, 'esperando cama en Urgencias';
+  assert (select count(*) from public.esperas_de_cama where hasta is null and desde < now() - interval '48 hours') >= 1,
+    'uno esperando cama varios días';
+  assert (select count(*) from public.esperas_de_cama where hasta is null and ubicacion <> 'URG') = 3,
+    'lugares de espera escritos';
+  assert (select count(*) from public.esperas_de_cama where hasta is null and llegada_aproximada) = 1,
+    'una llegada a urgencias aproximada';
   assert (select count(*) from public.pendientes where tipo = 'programar_cirugia' and estado = 'abierto'
             and datos ->> 'condicion' = 'condicionado') >= 4, 'programación condicionada';
   assert (select count(*) from public.pendientes where tipo = 'programar_cirugia' and estado = 'abierto'
@@ -113,8 +126,8 @@ begin
   assert (select count(*) from public.estancias e join public.pacientes p on p.id = e.paciente_id
            where e.egreso_en is null and p.nss ~ '^99017') = 0, 'la corrida 1 sigue internada';
   assert (select count(*) from public.estancias e join public.pacientes p on p.id = e.paciente_id
-           where e.egreso_en is null and p.nss ~ '^99027') between 34 and 40, 'la corrida 2 no se sembró';
-  assert (select count(*) from public.estancias where invalidada_tipo = 'error') between 34 and 40, 'retiradas por error';
+           where e.egreso_en is null and p.nss ~ '^99027') between 38 and 44, 'la corrida 2 no se sembró';
+  assert (select count(*) from public.estancias where invalidada_tipo = 'error') between 38 and 44, 'retiradas por error';
   assert (select count(*) from public.medicos_base where matricula ~ '^998000') = 10, 'no duplica médicos';
   assert (select count(*) from public.residentes where matricula ~ '^998100') = 20, 'no duplica residentes';
 end $$;

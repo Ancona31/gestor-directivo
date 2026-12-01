@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AHORA, pasosFuera, pasosRegreso, planFuera } from "./flujo-fuera";
+import {
+  AHORA,
+  ESPERA,
+  GUARDA,
+  LIBERA,
+  destinoDeRegreso,
+  pasosFuera,
+  pasosRegreso,
+  planFuera,
+  textoCamaAlSalir,
+} from "./flujo-fuera";
 import { OTRA, faltaContestar, parrafosEntrega, textoRespuesta } from "./flujo-salidas";
 
 const merida = (pared: string) => new Date(`${pared}:00-06:00`);
@@ -53,6 +63,7 @@ describe("Sale de la unidad", () => {
       motivo: "estudio",
       motivoTexto: undefined,
       salioEn: null,
+      guardaCama: null,
     });
     const b = {
       ud: OTRA,
@@ -67,6 +78,7 @@ describe("Sale de la unidad", () => {
       motivo: "otro",
       motivoTexto: "Hemodiálisis",
       salioEn: merida("2026-11-30T23:40").toISOString(),
+      guardaCama: null,
     });
     const pasos = pasosFuera(b, [], ahora);
     expect(
@@ -169,5 +181,86 @@ describe("entrega: sección «Fuera de la unidad»", () => {
       "Fractura de cadera.",
       "Lleva fuera 9 h; su cama sigue apartada.",
     ]);
+  });
+});
+
+describe("¿Se guarda su cama? (0180)", () => {
+  const base = { ud: "HGZ de prueba 1", fm: "estudio", fh: AHORA };
+
+  it("con cama propia se pregunta al final, sin opción preseleccionada", () => {
+    const pasos = pasosFuera({}, ["HGZ de prueba 1"], ahora, "104");
+    expect(pasos.map((p) => p.id)).toEqual(["ud", "fm", "fh", "fc"]);
+    const fc = pasos[3];
+    expect(fc.pregunta).toBe("¿Se guarda su cama?");
+    expect(fc.opciones?.map((o) => o.titulo)).toEqual(["Se guarda", "Se libera"]);
+    expect(fc.opciones?.some((o) => o.sugerida || o.inmediata)).toBe(false);
+    // Sin contestar no llega al resumen.
+    expect(faltaContestar(pasosFuera(base, ["HGZ de prueba 1"], ahora, "104"), base)?.id).toBe(
+      "fc",
+    );
+  });
+
+  it("sin cama propia (en espera) no se pregunta", () => {
+    expect(pasosFuera({}, ["X"], ahora, null).map((p) => p.id)).toEqual(["ud", "fm", "fh"]);
+  });
+
+  it("el plan lleva la respuesta y el resumen dice lo que corresponde", () => {
+    expect(planFuera({ ...base, fc: GUARDA }, ahora).guardaCama).toBe(true);
+    expect(planFuera({ ...base, fc: LIBERA }, ahora).guardaCama).toBe(false);
+    const fc = pasosFuera(base, ["X"], ahora, "104").find((p) => p.id === "fc")!;
+    expect(textoRespuesta(fc, { ...base, fc: LIBERA })).toBe("Se libera la 104");
+    expect(textoRespuesta(fc, { ...base, fc: GUARDA })).toBe("Se guarda la 104");
+    expect(textoCamaAlSalir("104", true)).toBe("Su cama 104 queda apartada");
+    expect(textoCamaAlSalir("104", false)).toBe("Su cama 104 queda libre para otro paciente");
+    expect(textoCamaAlSalir(null, null)).toBeNull();
+  });
+});
+
+describe("Regresó sin cama (0180)", () => {
+  const salio = merida("2026-11-30T10:30").toISOString();
+
+  it("ofrece primero la que tenía si sigue libre (un toque), luego las libres y en espera", () => {
+    const pasos = pasosRegreso({ rh: AHORA }, ahora, salio, {
+      liberada: "104",
+      libres: ["102", "104"],
+    });
+    expect(pasos.map((p) => p.id)).toEqual(["rh", "rc"]);
+    // "Ahora" ya no guarda solo: falta la cama.
+    expect(pasos[0].opciones?.[0].inmediata).toBeFalsy();
+    const rc = pasos[1];
+    expect(rc.opciones?.map((o) => o.valor)).toEqual(["104", "102", ESPERA]);
+    expect(rc.opciones?.[0]).toMatchObject({
+      titulo: "104 · su cama",
+      sugerida: true,
+      inmediata: true,
+    });
+    expect(rc.ayuda).toBe("Su cama 104 se liberó y sigue libre.");
+  });
+
+  it("si su cama ya la ocupa otro, lo dice y ofrece las libres", () => {
+    const rc = pasosRegreso({}, ahora, salio, { liberada: "104", libres: ["102"] })[1];
+    expect(rc.ayuda).toBe("Su cama 104 se liberó y ya la ocupa otro.");
+    expect(rc.opciones?.map((o) => o.valor)).toEqual(["102", ESPERA]);
+  });
+
+  it("sin camas libres lo dice claro y solo queda en espera (no inventa camas)", () => {
+    const rc = pasosRegreso({}, ahora, salio, { liberada: "104", libres: [] })[1];
+    expect(rc.ayuda).toMatch(/^No hay camas libres/);
+    expect(rc.rejilla).toBe(false);
+    expect(rc.opciones?.map((o) => o.valor)).toEqual([ESPERA]);
+    expect(rc.opciones?.[0].titulo).toBe("Sin cama · espera en Urgencias");
+  });
+
+  it("lo elegido: la cama o en espera", () => {
+    expect(destinoDeRegreso({ rc: "104" })).toEqual({ cama: "104" });
+    expect(destinoDeRegreso({ rc: ESPERA })).toEqual({ enEspera: true });
+    expect(destinoDeRegreso({}, { valor: "102" })).toEqual({ cama: "102" });
+    expect(destinoDeRegreso({})).toBeNull();
+  });
+
+  it("sin cama que pedir, «Regresó antes» sigue siendo de un toque", () => {
+    const pasos = pasosRegreso({}, ahora, salio);
+    expect(pasos.map((p) => p.id)).toEqual(["rh"]);
+    expect(pasos[0].opciones?.[0].inmediata).toBe(true);
   });
 });
