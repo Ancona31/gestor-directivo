@@ -22,6 +22,7 @@ import {
 } from "@/lib/dominio/censo";
 import { leerFotosDePendientesAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
+import { ErrorDeLectura, SIN_RESPUESTA } from "./HistorialPendientes";
 import { fechaCorta, ICONO_GRUPO } from "./piezas";
 
 /** Pendientes con foto del internamiento; se vuelve a leer al guardar o anular una foto. */
@@ -32,13 +33,19 @@ export function useFotosDePendientes(estanciaId: string) {
   const [vuelta, setVuelta] = useState(0);
   useEffect(() => {
     let vigente = true;
-    void leerFotosDePendientesAccion(estanciaId).then((r) => {
-      if (!vigente) return;
-      if (r.ok) {
-        setLista(r.valor);
-        setError(null);
-      } else setError(r.error);
-    });
+    // Sin red la acción rechaza: sin este catch la sección se quedaba vacía y sin aviso.
+    leerFotosDePendientesAccion(estanciaId).then(
+      (r) => {
+        if (!vigente) return;
+        if (r.ok) {
+          setLista(r.valor);
+          setError(null);
+        } else setError(r.error);
+      },
+      () => {
+        if (vigente) setError(SIN_RESPUESTA);
+      },
+    );
     return () => {
       vigente = false;
     };
@@ -69,9 +76,11 @@ export function SeccionFotosDePendientes({
   const [visor, setVisor] = useState<{ tipo: TipoPendienteConFoto; id: string } | null>(null);
   if (error) {
     return (
-      <p className="px-4 text-pie text-texto-secundario" role="status">
-        No se pudieron leer las fotos de valoraciones y estudios. {error}
-      </p>
+      <ErrorDeLectura
+        que="las fotos de valoraciones y estudios"
+        error={error}
+        alReintentar={recargar}
+      />
     );
   }
   if (!lista || lista.length === 0) return null;

@@ -33,6 +33,7 @@ import {
   type DatosAdjunto,
 } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
+import { SIN_RESPUESTA } from "./HistorialPendientes";
 import { fechaCorta } from "./piezas";
 import { subirConProgreso, SubidaInterrumpida } from "./subida";
 
@@ -54,17 +55,23 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
   const [modal, setModal] = useState<"estudio" | "documento" | null>(null);
   const [visor, setVisor] = useState<string | null>(null);
 
+  // Sin red la acción rechaza: se dice en la lista con «Reintentar» (antes, vacía sin aviso).
+  const leer = useCallback(
+    () =>
+      leerAdjuntosAccion(p.estancia_id).catch(() => ({ ok: false, error: SIN_RESPUESTA }) as const),
+    [p.estancia_id],
+  );
   const cargar = useCallback(async () => {
-    const r = await leerAdjuntosAccion(p.estancia_id);
+    const r = await leer();
     if (r.ok) {
       setAdjuntos(r.valor);
       setError(null);
     } else setError(r.error);
-  }, [p.estancia_id]);
+  }, [leer]);
 
   useEffect(() => {
     let vigente = true;
-    void leerAdjuntosAccion(p.estancia_id).then((r) => {
+    void leer().then((r) => {
       if (!vigente) return;
       if (r.ok) setAdjuntos(r.valor);
       else setError(r.error);
@@ -73,7 +80,7 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
       vigente = false;
     };
     // versionFotos: una foto de pendiente recién guardada también aparece aquí.
-  }, [p.estancia_id, piso.versionFotos]);
+  }, [leer, piso.versionFotos]);
 
   const vivos = (adjuntos ?? []).filter((a) => !a.anulado_en);
   const bytes = vivos.reduce((s, a) => s + a.bytes, 0);

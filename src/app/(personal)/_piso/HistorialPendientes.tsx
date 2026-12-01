@@ -46,18 +46,58 @@ export function useHistorialPendientes(estanciaId: string, clave: string) {
   const [vuelta, setVuelta] = useState(0);
   useEffect(() => {
     let vigente = true;
-    void leerHistorialPendientesAccion(estanciaId).then((r) => {
-      if (!vigente) return;
-      if (r.ok) {
-        setHistorial(r.valor);
-        setError(null);
-      } else setError(r.error);
-    });
+    // Sin red la acción RECHAZA (no devuelve {ok:false}): sin este catch la ficha se quedaba sin
+    // historial y sin aviso. El error se ve en su lugar, con «Reintentar».
+    leerHistorialPendientesAccion(estanciaId).then(
+      (r) => {
+        if (!vigente) return;
+        if (r.ok) {
+          setHistorial(r.valor);
+          setError(null);
+        } else setError(r.error);
+      },
+      () => {
+        if (vigente) setError(SIN_RESPUESTA);
+      },
+    );
     return () => {
       vigente = false;
     };
   }, [estanciaId, clave, piso.versionFotos, vuelta]);
   return { historial, error, recargar: () => setVuelta((v) => v + 1) };
+}
+
+/** Lo que se dice cuando una lectura de la ficha no llega (sin red o el servidor no responde). */
+export const SIN_RESPUESTA = "No hubo respuesta del servidor. Revisa la conexión.";
+
+/**
+ * Una parte de la ficha que no se pudo leer: lo dice en su lugar y deja reintentar sin tocar el
+ * resto (lo que ya se ve sigue a la vista).
+ */
+export function ErrorDeLectura({
+  que,
+  error,
+  alReintentar,
+}: {
+  que: string;
+  error: string;
+  alReintentar: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      data-error-lectura=""
+      className="esquina-continua flex items-center gap-3 rounded-grupo bg-superficie px-4 py-3"
+    >
+      <Icono nombre="atencion" tamano={17} grosor={2.4} className="shrink-0 text-naranja-texto" />
+      <p className="min-w-0 flex-1 text-pie text-texto-secundario">
+        <span className="font-semibold text-texto">No se pudo leer {que}.</span> {error}
+      </p>
+      <Boton variante="tintado" tamano="compacto" icono="deshacer" onClick={alReintentar}>
+        Reintentar
+      </Boton>
+    </div>
+  );
 }
 
 const vivas = (r: RenglonHistorial) => r.fotos.filter((a) => !a.anulado_en);

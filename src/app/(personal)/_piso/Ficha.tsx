@@ -58,8 +58,10 @@ import { SeccionAdjuntos } from "./Adjuntos";
 import { ResultadoCirugia } from "./ResultadoCirugia";
 import {
   DetallePendiente,
+  ErrorDeLectura,
   FilaHecha,
   OtrosCompletados,
+  SIN_RESPUESTA,
   useHistorialPendientes,
 } from "./HistorialPendientes";
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
@@ -185,10 +187,11 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   const [detalle, setDetalle] = useState<string | null>(null);
   const [verOtros, setVerOtros] = useState(false);
   const [verAnulados, setVerAnulados] = useState(false);
-  const { historial, recargar: recargarHistorial } = useHistorialPendientes(
-    p.estancia_id,
-    p.pendientes.map((x) => x.id).join(","),
-  );
+  const {
+    historial,
+    error: errorHistorial,
+    recargar: recargarHistorial,
+  } = useHistorialPendientes(p.estancia_id, p.pendientes.map((x) => x.id).join(","));
   type RenglonProtocolo =
     | { tipo: "abierto"; p: (typeof pendientes)[number] }
     | { tipo: "hecho" | "optimista"; r: RenglonHistorial };
@@ -219,7 +222,8 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     window.addEventListener("pointerdown", soltar, true);
     window.addEventListener("keydown", soltar, true);
     const t = window.setInterval(() => {
-      // El visible: la ficha puede estar montada dos veces (inspector y hoja del teléfono).
+      // El visible (la ficha se monta una sola vez, pero una hoja de Hoy en el piso puede seguir
+      // oculta por la navegación).
       const boton = [
         // Botón, o enlace si el pendiente se resuelve en su embudo ("Programar cirugía").
         ...document.querySelectorAll<HTMLElement>(
@@ -584,6 +588,14 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
           ) : null}
 
           <div id={idPendientes} className="flex flex-col gap-4">
+            {errorHistorial && !historial ? (
+              // Lo abierto sigue a la vista (viene con el censo); falta lo ya hecho.
+              <ErrorDeLectura
+                que="lo ya hecho de sus pendientes"
+                error={errorHistorial}
+                alReintentar={recargarHistorial}
+              />
+            ) : null}
             {protocolo.length > 0 ? (
               <Lista
                 titulo="Protocolo prequirúrgico"
@@ -1141,9 +1153,15 @@ function Reasignar({
   useEffect(() => {
     if (!abierto) return;
     let vigente = true;
-    void leerCargaAccion().then((r) => {
-      if (vigente) setCarga(r);
-    });
+    // Sin red la acción rechaza: se muestra como un error del Resultado (no "cargando" sin fin).
+    void leerCargaAccion()
+      .catch((): Awaited<ReturnType<typeof leerCargaAccion>> => ({
+        ok: false,
+        error: SIN_RESPUESTA,
+      }))
+      .then((r) => {
+        if (vigente) setCarga(r);
+      });
     return () => {
       vigente = false;
     };
@@ -1505,10 +1523,11 @@ function Registro({ estanciaId }: { estanciaId: string }) {
   useEffect(() => {
     let vigente = true;
     iniciar(async () => {
-      const r = await leerRegistroAccion(estanciaId);
+      // Sin red la acción rechaza; dentro de una transición eso subía al límite de la ficha.
+      const r = await leerRegistroAccion(estanciaId).catch(() => null);
       if (!vigente) return;
-      if (r.ok) setCambios(r.valor);
-      else setError(r.error);
+      if (r?.ok) setCambios(r.valor);
+      else setError(r ? r.error : `No se pudo leer el registro. ${SIN_RESPUESTA}`);
     });
     return () => {
       vigente = false;
