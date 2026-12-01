@@ -33,3 +33,6 @@ Base de conocimiento: `docs/indicadores/` (manual metodológico 2019–2024, vig
 - **Regla:** todo indicador que se pueda calcular con lo que ya está en Argus se calcula solo; la captura a mano (calculadoras con la fórmula del manual) es solo para lo que la app no puede saber. Cada indicador se clasifica en automático, mixto o manual.
 - **Reloj de fractura de cadera:** cuenta desde que el paciente llega a urgencias (cambia la decisión del 28 nov, «desde ingreso a piso»).
 - **Censo de infecciones nosocomiales:** abarca todas las infecciones de los pacientes del servicio; el registro lleva tipo de infección.
+- **Tipo de herida** al cierre de cirugía: un toque, precargado «limpia con implante» si lleva material.
+- **Indicadores de consulta externa: quedan fuera de la plataforma** (ni automáticos, ni calculadora, ni conteo diario). Cambia lo dicho en planeación (Administrativo §9).
+- Clasificación completa en `docs/indicadores/clasificacion.md`.
