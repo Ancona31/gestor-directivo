@@ -17,6 +17,7 @@ import type {
   ValoracionVigente,
   ViaIngreso,
 } from "./tipos";
+import type { EsperaCama } from "./espera";
 import type { SalidaDeUnidad } from "./fuera";
 import type { LabPersonalizado, ResumenLabsPersonalizados } from "./laboratorios";
 import type { VigenciaLabs } from "./vigencia";
@@ -145,6 +146,8 @@ export interface FilaCenso {
    * null. Su cama queda apartada: sigue ocupada y cuenta en la ocupación.
    */
   fuera?: SalidaDeUnidad | null;
+  /** Esperando cama (0182): dónde ("URG", "Pasillo 1") y desde cuándo; null si tiene cama. */
+  espera_cama?: EsperaCama | null;
   /** Historial: salidas que ocurrieron (regresó o egresó estando fuera), la más reciente primero. */
   salidas_unidad?: SalidaDeUnidad[];
   via_ingreso: ViaIngreso;

@@ -21,6 +21,7 @@ import {
   formatoDiagnostico,
   fueraSinCama,
   horaCorta,
+  lugarEspera,
   queYDonde,
 } from "@/lib/dominio/censo";
 import {
@@ -175,6 +176,9 @@ async function Cuerpo({
     cama: f.cama,
     camaAjena: camaAjena(f),
     fueraSinCama: fueraSinCama(f) ? (f.fuera?.cama_liberada ?? "") : null,
+    espera: f.espera_cama
+      ? { lugar: lugarEspera(f.espera_cama), desde: f.espera_cama.desde }
+      : null,
     diagnostico: diagnostico(f),
     estado: f.estadoEfectivo,
     estadoMotivo: f.estado_motivo,

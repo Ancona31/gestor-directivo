@@ -36,7 +36,10 @@ import {
   fueraPasaDelUmbral,
   haceCuantoFuera,
   queYDonde,
+  esperaPasaDelUmbral,
   fueraSinCama,
+  lugarEspera,
+  tiempoEspera,
   textoFuera,
   textoHistorialSalida,
   UMBRAL_FUERA_FABRICA,
@@ -255,7 +258,7 @@ export function EntregaGuardia({
       <ListaPortada
         renglones={ps.map(
           (p) =>
-            `${camaAjena(p) ? `${p.cama ?? "Sin cama"} (otro servicio)` : (p.cama ?? "En espera")} · ${p.paciente.nombre}${p.fuera ? (fueraSinCama(p) ? " · fuera de la unidad · cama liberada" : " · fuera de la unidad") : ""}`,
+            `${camaAjena(p) ? `${p.cama ?? "Sin cama"} (otro servicio)` : (p.cama ?? (p.espera_cama ? `${lugarEspera(p.espera_cama)} · ${tiempoEspera(p.espera_cama.desde)}` : "En espera"))} · ${p.paciente.nombre}${p.fuera ? (fueraSinCama(p) ? " · fuera de la unidad · cama liberada" : " · fuera de la unidad") : ""}`,
         )}
         vacio="Nada que entregar en esta sección."
       />
@@ -299,6 +302,7 @@ export function EntregaGuardia({
           p.anticoagulante ||
           p.grave ||
           p.fuera ||
+          p.espera_cama ||
           p.salidas_guardia?.length ? (
             <>
               {p.paciente.alergias.length ? (
@@ -314,6 +318,33 @@ export function EntregaGuardia({
               {p.grave ? (
                 <span className="text-pie font-semibold text-rojo-texto">
                   Grave{p.grave_motivo ? ` · ${p.grave_motivo}` : ""}
+                </span>
+              ) : null}
+              {p.espera_cama ? (
+                // Esperando cama (0182): dónde y cuánto lleva; pasado el umbral, tono de atención.
+                <span
+                  data-espera-cama=""
+                  className="inline-flex items-center gap-1 text-pie text-texto-secundario"
+                >
+                  <Icono nombre="reloj-arena" tamano={13} grosor={2.2} />
+                  <span suppressHydrationWarning>
+                    Espera cama · {lugarEspera(p.espera_cama)} ·{" "}
+                    <span
+                      data-tiempo-espera=""
+                      data-alerta={
+                        esperaPasaDelUmbral(p.espera_cama, p.espera_cama.umbral_horas ?? undefined)
+                          ? ""
+                          : undefined
+                      }
+                      className={
+                        esperaPasaDelUmbral(p.espera_cama, p.espera_cama.umbral_horas ?? undefined)
+                          ? "font-bold text-naranja-texto"
+                          : undefined
+                      }
+                    >
+                      {tiempoEspera(p.espera_cama.desde)}
+                    </span>
+                  </span>
                 </span>
               ) : null}
               {p.fuera ? (

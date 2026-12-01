@@ -503,6 +503,13 @@ begin
     ('app.salida_tomar_cama(public.estancias, text, text)', '{}'),
     ('app.camas_apartadas(uuid)', '{}'),
     ('app.zona_horaria_servicio(uuid)', '{}'),
+    -- Espera de cama en Urgencias (0182).
+    ('app.fn_espera_cama(uuid, text, timestamptz)', '{authenticated}'),
+    ('app.fn_configurar_alerta_espera_cama(integer)', '{authenticated}'),
+    ('app.espera_cama_json(public.esperas_de_cama)', '{authenticated}'),
+    ('app.espera_cama_abierta_json(public.estancias)', '{authenticated}'),
+    ('app.umbral_espera_cama(uuid)', '{authenticated}'),
+    ('app.sincronizar_espera_cama(uuid, timestamptz)', '{}'),
     ('app.fn_deshacer_salida_unidad(uuid, text)', '{authenticated}'),
     ('app.fn_configurar_alerta_fuera(integer)', '{authenticated}'),
     ('app.salida_unidad_json(public.salidas_de_unidad)', '{authenticated}'),

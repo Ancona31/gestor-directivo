@@ -193,6 +193,43 @@ describe("tablero del servicio", () => {
     expect(t.ocupacion.enEspera).toBe(1);
   });
 
+  it("esperando cama (0182) y carga real: a cargo ÷ censables, con su desglose", () => {
+    // generado_en de hoyVacio: 2026-11-30 19:40Z.
+    const espera = (desde: string, ubicacion = "URG") => ({ id: desde, ubicacion, desde });
+    const censo = censoCon([
+      filaPrueba({ estancia_id: "a", cama: "101" }),
+      filaPrueba({ estancia_id: "b", cama: "MI-2", cama_ajena: true }),
+      filaPrueba({
+        estancia_id: "c",
+        cama: null,
+        espera_cama: espera("2026-11-30T00:40:00Z", "Pasillo 1"),
+        paciente: { ...filaPrueba().paciente, nombre: "Paciente Prueba Antiguo" },
+      }),
+      filaPrueba({ estancia_id: "d", cama: null, espera_cama: espera("2026-11-30T18:40:00Z") }),
+    ]);
+    const t = armarTablero(
+      hoyVacio({ ocupacion: { ...hoyVacio().ocupacion!, camas_censables: 2 } }),
+      censo,
+      [],
+      new Map(),
+    );
+    expect(t.espera).toMatchObject({ total: 2, mucho: 1, umbralHoras: 8 });
+    expect(t.espera.masAntiguo).toMatchObject({
+      estanciaId: "c",
+      nombre: "Paciente Prueba Antiguo",
+      lugar: "URG · Pasillo 1",
+    });
+    expect(t.cargaReal).toEqual({
+      porcentaje: 200,
+      aCargo: 4,
+      enPiso: 1,
+      prestadas: 1,
+      enUrgencias: 2,
+      fueraSinCama: 0,
+      camasPropias: { ocupadas: 1, censables: 2, porcentaje: 50 },
+    });
+  });
+
   it("entregas con nombres, la más reciente primero, y secciones con pacientes", () => {
     const nombres = new Map([
       ["p4", "Dra. Prueba Cuatro"],

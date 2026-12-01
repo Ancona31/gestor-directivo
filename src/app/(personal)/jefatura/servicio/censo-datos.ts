@@ -5,7 +5,7 @@ import {
   type CargaPorMedico,
   type EstanciaInvalidada,
 } from "@/lib/datos/censo";
-import { normalizarConfig } from "@/lib/dominio/censo";
+import { normalizarConfig, umbralEsperaCama } from "@/lib/dominio/censo";
 import { jefeDeLaPeticion } from "../datos";
 
 /**
@@ -20,6 +20,7 @@ export async function leerCensoServicio(): Promise<{
   unidades: string[];
   alertaHoras: number;
   fueraHoras: number;
+  esperaHoras: number;
   vigenciaDias: number;
 }> {
   const { cliente, jefe } = await jefeDeLaPeticion();
@@ -40,6 +41,7 @@ export async function leerCensoServicio(): Promise<{
     unidades: cfg.unidades_destino,
     alertaHoras: cfg.alerta_pendiente_horas,
     fueraHoras: cfg.fuera_alerta_horas,
+    esperaHoras: umbralEsperaCama(cfg),
     vigenciaDias: cfg.vigencia_labs_dias,
   };
 }

@@ -52,12 +52,15 @@ export function CajaCama({
   semaforo,
   tamano = "normal",
   fuera = false,
+  espera = false,
 }: {
   cama: string | null;
   /** La cama es de otro servicio (camaAjena de la fila). */
   ajena?: boolean;
   /** Fuera de la unidad (0180): sin cama no "espera" cama; se dice "Fuera", en gris. */
   fuera?: boolean;
+  /** Espera cama en Urgencias (0182): se lee "URG". */
+  espera?: boolean;
   semaforo?: "verde" | "amarillo" | "rojo" | null;
   tamano?: "normal" | "chico";
 }) {
@@ -102,7 +105,7 @@ export function CajaCama({
       ) : !cama ? (
         <>
           <Icono nombre="reloj" tamano={14} grosor={2.2} />
-          <span className="mt-0.5 text-[9px] font-semibold">Espera</span>
+          <span className="mt-0.5 text-[9px] font-semibold">{espera ? "URG" : "Espera"}</span>
         </>
       ) : (
         <>

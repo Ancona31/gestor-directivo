@@ -28,6 +28,7 @@ import {
 import {
   ETIQUETA_ESTADO,
   ETIQUETA_VALOR_ACTUALIZACION,
+  tiempoEspera,
   type EstadoEstancia,
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
@@ -94,6 +95,8 @@ export interface PacienteSalida {
   camaAjena: boolean;
   /** Fuera de la unidad sin cama (0180): la cama que se liberó, o "" si no tenía. */
   fueraSinCama?: string | null;
+  /** Esperando cama (0182): "URG · Pasillo 1" y desde cuándo. */
+  espera?: { lugar: string; desde: string } | null;
   diagnostico: string;
   estado: EstadoEstancia;
   estadoMotivo: string | null;
@@ -157,7 +160,9 @@ export function Resuelto({ p }: { p: PacienteSalida }) {
             ? p.fueraSinCama
               ? `fuera, sin cama (tenía la ${p.fueraSinCama})`
               : "fuera, sin cama"
-            : "en espera de cama"}{" "}
+            : p.espera
+              ? `espera cama en ${p.espera.lugar}`
+              : "en espera de cama"}{" "}
       · {p.diagnostico}
     </>
   );
@@ -619,7 +624,9 @@ export function EmbudoCama({
                   : p.camaAjena
                     ? "Sin cama · pendiente de anotarla"
                     : "En espera de cama",
-                detalle: `${p.nombre} · antes ${p.cama ?? "en espera"}`,
+                detalle: p.espera && r.valor.cama
+                  ? `${p.nombre} · esperó ${tiempoEspera(p.espera.desde)} en ${p.espera.lugar}`
+                  : `${p.nombre} · antes ${p.cama ?? "en espera"}`,
                 icono: "cama",
                 color: "azul",
                 deshacer: {

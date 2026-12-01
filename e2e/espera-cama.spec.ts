@@ -1,0 +1,212 @@
+import { expect, test, type Page } from "@playwright/test";
+import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
+import { entrarComoResidente, estanciaDe, nssFicticio, sembrarCensoIngreso } from "./apoyo/censo";
+import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
+
+/**
+ * Pacientes esperando cama en Urgencias (0182), contra el Supabase local:
+ *   ingreso: «Sin cama · espera en Urgencias» cuesta 1 toque en el paso de la cama, igual que
+ *   elegir una cama libre (la ubicación escrita es opcional y no agrega toques) · el censo la lee
+ *   en la columna de cama y la marca, con el filtro «Espera» (más antiguo primero) · la ficha
+ *   cambia dónde espera (un toque + texto) y «Asignar cama» la cierra guardando cuánto duró ·
+ *   Hoy en el piso cuenta los que pasan del umbral · la entrega lo dice en su portada.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.use({ viewport: { width: 390, height: 844 } });
+test.setTimeout(150_000);
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+
+const embudo = (page: Page) => page.getByRole("dialog");
+const actual = (page: Page) => embudo(page).locator("[data-paso]:not([data-saliente])");
+const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
+const opcion = (page: Page, n: string | RegExp) =>
+  actual(page).getByRole("button", { name: n }).first();
+const ficha = (page: Page, nombre: string) =>
+  page
+    .getByRole("complementary", { name: nombre })
+    .or(page.getByRole("region", { name: nombre, exact: true }));
+
+const uuid = (x: string) => {
+  if (!/^[0-9a-f-]{36}$/.test(x)) throw new Error("id inválido");
+  return x;
+};
+function espera(estanciaId: string) {
+  const t = psql(
+    `select coalesce((select row_to_json(x) from (
+        select ubicacion, desde, hasta, cierre, cama from public.esperas_de_cama
+         where estancia_id = '${uuid(estanciaId)}' order by secuencia desc limit 1) x)::text, 'null')`,
+  );
+  return JSON.parse(t) as {
+    ubicacion: string;
+    desde: string;
+    hasta: string | null;
+    cierre: string | null;
+    cama: string | null;
+  } | null;
+}
+/** Lleva hacia atrás el inicio de la espera abierta, como dueño (para el umbral de 8 h). */
+function esperaDesdeHace(estanciaId: string, horas: number) {
+  psql(`update public.esperas_de_cama set desde = now() - interval '${Number(horas)} hours'
+         where estancia_id = '${uuid(estanciaId)}' and hasta is null`);
+}
+
+test("ingreso sin cama en 1 toque (igual que elegir cama), con dónde espera opcional", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  await camasDelCatalogo(s, ["101", "102"]);
+  await entrarComoResidente(page, s);
+  const nss = nssFicticio();
+  const nombre = `Paciente Prueba Urgencias ${s.sufijo}`;
+  await page.goto("/censo/ingresar?via=urgencias");
+  await opcion(page, /Escribir a mano/).click();
+  await page.getByLabel("Nombre completo").fill(nombre);
+  await opcion(page, "Continuar").click();
+  await embudo(page).getByLabel("NSS").fill(nss);
+  await opcion(page, "Continuar").click();
+  await embudo(page).getByLabel("Agregado").fill("1M1980OR");
+  await opcion(page, "Continuar").click();
+  await opcion(page, /Fractura de la epífisis inferior del radio/).click();
+  await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
+  await opcion(page, "Continuar").click();
+  await opcion(page, /Izquierdo/).click();
+  await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
+  // Las camas libres (un toque) y, al mismo nivel, sin cama (un toque).
+  await expect(actual(page).locator("[data-cama='101']")).toBeVisible();
+  await embudo(page).getByLabel("¿Dónde espera? (opcional)").fill("Pasillo 1");
+  let toques = 0;
+  await opcion(page, /^Sin cama · espera en Urgencias/).click();
+  toques++;
+  await expect(pregunta(page)).not.toHaveText("¿En qué cama queda?");
+  expect(toques, "sin cama en el paso de la cama").toBe(1);
+  await embudo(page)
+    .getByRole("button", { name: /Ir al resumen/ })
+    .click();
+  await expect(embudo(page).getByText("Sin cama · URG · Pasillo 1")).toBeVisible();
+  await opcion(page, "Ingresar al censo").click();
+  await expect(page.locator("[data-prueba=resultado-ingreso]")).toBeVisible({ timeout: 15_000 });
+  const e = (await estanciaDe(nss, s.unidadId))?.estancias as { id: string; cama: string | null }[];
+  expect(e[0].cama).toBeNull();
+  await expect.poll(() => espera(e[0].id)?.ubicacion).toBe("Pasillo 1");
+  expect(espera(e[0].id)).toMatchObject({ hasta: null, cierre: null });
+});
+
+test("ingreso sin cama, llegó antes: la hora anotada (nunca futura) es el inicio de la espera", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  await entrarComoResidente(page, s);
+  const nss = nssFicticio();
+  await page.goto("/censo/ingresar?via=urgencias");
+  await opcion(page, /Escribir a mano/).click();
+  await page.getByLabel("Nombre completo").fill(`Paciente Prueba Llego Antes ${s.sufijo}`);
+  await opcion(page, "Continuar").click();
+  await embudo(page).getByLabel("NSS").fill(nss);
+  await opcion(page, "Continuar").click();
+  await embudo(page).getByLabel("Agregado").fill("1M1980OR");
+  await opcion(page, "Continuar").click();
+  await opcion(page, /Fractura de la epífisis inferior del radio/).click();
+  await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
+  await opcion(page, "Continuar").click();
+  await opcion(page, /Izquierdo/).click();
+  await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
+  await opcion(page, /^Sin cama · llegó antes/).click();
+  // Hace 3 h, en hora de Mérida (UTC−6, sin horario de verano).
+  const hace3 = new Date(Date.now() - 3 * 3_600_000 - 6 * 3_600_000).toISOString().slice(11, 16);
+  await embudo(page).getByLabel("Llegó a Urgencias", { exact: true }).fill(hace3);
+  await opcion(page, "Continuar").click();
+  await expect(pregunta(page)).not.toHaveText("¿En qué cama queda?");
+  await embudo(page)
+    .getByRole("button", { name: /Ir al resumen/ })
+    .click();
+  await expect(embudo(page).getByText(/^Sin cama · URG · llegó/)).toBeVisible();
+  await opcion(page, "Ingresar al censo").click();
+  await expect(page.locator("[data-prueba=resultado-ingreso]")).toBeVisible({ timeout: 15_000 });
+  const e = (await estanciaDe(nss, s.unidadId))?.estancias as { id: string }[];
+  await expect
+    .poll(() => (Date.now() - Date.parse(espera(e[0].id)?.desde ?? "")) / 3_600_000)
+    .toBeGreaterThan(2.9);
+  const h = (Date.now() - Date.parse(espera(e[0].id)!.desde)) / 3_600_000;
+  expect(h).toBeLessThan(3.1);
+  expect(espera(e[0].id)?.ubicacion).toBe("URG");
+});
+
+test("censo, ficha, Hoy y entrega: se lee dónde espera y cuánto; «Asignar cama» la cierra guardando lo que duró", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  await camasDelCatalogo(s, ["101", "102"]);
+  const viejo = `Paciente Prueba Espera Larga ${s.sufijo}`;
+  const nuevo = `Paciente Prueba Espera Corta ${s.sufijo}`;
+  const a = await pacienteEn(s, { nombre: viejo });
+  const b = await pacienteEn(s, { nombre: nuevo });
+  await pacienteEn(s, { nombre: `Paciente Prueba Con Cama ${s.sufijo}`, cama: "102" });
+  esperaDesdeHace(a.estanciaId, 19);
+  esperaDesdeHace(b.estanciaId, 2);
+  await entrarComoResidente(page, s);
+
+  // Censo (teléfono): la marca y el filtro «Espera», el más antiguo primero.
+  await page.goto("/censo");
+  await page.waitForLoadState("load");
+  const marca = page.locator("[data-espera-cama]:visible", { hasText: "URG · 19 h" });
+  await expect(marca).toBeVisible({ timeout: 20_000 });
+  await expect(marca.locator("[data-tiempo-espera][data-alerta]")).toBeVisible();
+  // Grupo propio «En espera de cama», el que lleva más tiempo primero.
+  await expect(page.getByText("En espera de cama · 2", { exact: true })).toBeVisible();
+  const nombres = page.locator("[data-espera-cama]:visible");
+  await expect(nombres).toHaveCount(2);
+  await expect(nombres.first()).toContainText("19 h");
+  await expect(nombres.nth(1)).toContainText("2 h");
+
+  // Ficha: dónde espera (un toque + texto) y la hora de llegada.
+  await page.goto(`/censo?paciente=${a.estanciaId}`);
+  await page.waitForLoadState("load");
+  const tarjeta = ficha(page, viejo).locator("[data-tarjeta-espera]");
+  await expect(tarjeta).toContainText("URG · desde", { timeout: 20_000 });
+  await tarjeta.getByRole("button", { name: "Cambiar dónde espera" }).click();
+  await tarjeta.getByLabel("¿Dónde espera?").fill("Camilla 4");
+  await tarjeta.getByRole("button", { name: "Guardar" }).click();
+  await expect.poll(() => espera(a.estanciaId)?.ubicacion).toBe("Camilla 4");
+  await expect(tarjeta.locator("[data-lugar-espera]")).toHaveText("URG · Camilla 4");
+
+  // Hoy en el piso: la cifra con su alerta y la lista, el más antiguo arriba.
+  await page.goto("/hoy");
+  await page.waitForLoadState("load");
+  const cifra = page.getByRole("button", { name: /esperando cama \(1 más de 8 h\)/ });
+  await expect(cifra).toBeVisible({ timeout: 20_000 });
+  await cifra.click();
+  const lista = page.getByRole("dialog", { name: /En espera de cama/ });
+  await expect(lista.getByText(/URG · Camilla 4/)).toBeVisible();
+  await expect(lista.locator("[data-tiempo-espera][data-alerta]")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+
+  // Entrega de guardia: en la portada de su sección se lee dónde y cuánto.
+  await page.goto("/hoy/entrega");
+  await page.waitForLoadState("load");
+  await expect(pregunta(page)).toHaveText(/^Ingresos de la guardia/, { timeout: 20_000 });
+  await expect(embudo(page).getByText(`URG · Camilla 4 · 19 h · ${viejo}`)).toBeVisible();
+
+  // Sube a piso: el cambio de cama de siempre cierra la espera y guarda cuánto duró.
+  await page.goto(`/censo?paciente=${a.estanciaId}`);
+  await page.waitForLoadState("load");
+  let toques = 1; // la fila
+  await ficha(page, viejo)
+    .locator("[data-tarjeta-espera]")
+    .getByRole("link", { name: `Asignar cama: ${viejo}` })
+    .click();
+  toques++;
+  await expect(pregunta(page)).toHaveText("¿A qué cama?", { timeout: 20_000 });
+  await actual(page).getByRole("button", { name: "101", exact: true }).click();
+  toques++;
+  await expect(page.locator("[data-prueba=resultado-salida]:visible")).toHaveText("Cama 101");
+  await expect(page.getByText(/esperó 19 h en URG · Camilla 4/)).toBeVisible();
+  expect(toques, "subir a piso desde la ficha").toBeLessThanOrEqual(3);
+  expect(await estancia(a.estanciaId)).toMatchObject({ cama: "101" });
+  const cerrada = espera(a.estanciaId)!;
+  expect(cerrada).toMatchObject({ cierre: "cama", cama: "101", ubicacion: "Camilla 4" });
+  const horas = (Date.parse(cerrada.hasta!) - Date.parse(cerrada.desde)) / 3_600_000;
+  expect(horas).toBeGreaterThan(18.9);
+  expect(horas).toBeLessThan(19.5);
+});

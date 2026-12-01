@@ -130,6 +130,13 @@ export interface PacienteCenso {
    * no espera cama: va en su propio grupo y la celda dice "Fuera · liberó 104".
    */
   camaLiberada?: string | null;
+  /**
+   * 0182: sin cama, esperando en Urgencias: "URG · Pasillo 1 · 19 h". Se imprime en la celda de
+   * la cama del grupo "En espera de cama (urgencias)", ordenado por más tiempo esperando.
+   */
+  espera?: string | null;
+  /** Instante de inicio de la espera (para ordenar el grupo); ISO. */
+  esperaDesde?: string | null;
   alergias: string[];
   /** Afirmación explícita "sin alergias conocidas" (distinta de "sin dato"). */
   sinAlergiasConocidas: boolean;

@@ -24,6 +24,7 @@ import {
   registrarEnvioTercerNivel,
   sesionDeCaptura,
   deshacerLiberarCama,
+  fijarEsperaCama,
   deshacerSalidaUnidad,
   liberarCamaFuera,
   regresarAUnidad,
@@ -570,5 +571,23 @@ export async function deshacerFueraAccion(
   return conCaptura(estanciaId, async (c) => {
     await deshacerSalidaUnidad(c, salidaId, que);
     return undefined;
+  });
+}
+
+// ── Espera de cama (0182) ──────────────────────────────────────────────────────
+/** Dónde espera cama (vacío = "URG") y, si se da, desde cuándo llegó a Urgencias. */
+export async function esperaCamaAccion(
+  estanciaId: string,
+  ubicacion: string,
+  desde: string | null,
+): Promise<RespuestaSalida<{ ubicacion: string; desde: string }>> {
+  if (desde !== null && !instanteValido(desde))
+    return { ok: false, codigo: "dato", error: "Revisa la hora de llegada." };
+  return conCaptura(estanciaId, async (c) => {
+    const r = await fijarEsperaCama(c, estanciaId, {
+      ubicacion: texto(ubicacion, 40),
+      desde: instanteValido(desde),
+    });
+    return { ubicacion: r.ubicacion, desde: r.desde };
   });
 }

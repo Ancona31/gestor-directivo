@@ -250,6 +250,12 @@ export type Database = {
 "es_mio_o_jefe":
 { Args: { "por": string }; Returns: boolean
                            },
+"espera_cama_abierta_json":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
+                           },
+"espera_cama_json":
+{ Args: { "a": Omit<Database["public"]['Tables']["esperas_de_cama"]['Row'], Database["public"]['Tables']["esperas_de_cama"]['ComputedFields']> }; Returns: Json
+                           },
 "espera_reintento":
 { Args: { "intentos": number }; Returns: string
                            },
@@ -418,6 +424,9 @@ export type Database = {
 "fn_condicionar_programar":
 { Args: { "p_faltantes": (string)[],"p_otro"?: string,"p_pendiente": string,"p_pidio"?: string,"p_pidio_otro"?: string }; Returns: Json
                            },
+"fn_configurar_alerta_espera_cama":
+{ Args: { "p_horas": number }; Returns: number
+                           },
 "fn_configurar_alerta_fuera":
 { Args: { "p_horas": number }; Returns: number
                            },
@@ -545,6 +554,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_espera_cama":
+{ Args: { "p_desde"?: string,"p_estancia": string,"p_ubicacion"?: string }; Returns: Json
+                           },
 "fn_estado_cuenta":
 { Args: Record<PropertyKey, never>; Returns: {
               "nombre": string,"personal_id": string,"requiere_segundo_factor": boolean,"suplencia_vigente": boolean,"tiene_passkey": boolean,"titular": boolean,"verificada": boolean
@@ -1125,6 +1137,9 @@ export type Database = {
                            },
 "sin_acentos":
 { Args: { "t": string }; Returns: string
+                           },
+"sincronizar_espera_cama":
+{ Args: { "p_desde"?: string,"p_estancia": string }; Returns: undefined
                            },
 "sincronizar_pendientes_diagnostico":
 { Args: { "p_estancia": string }; Returns: undefined
@@ -1862,6 +1877,62 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "entregas_guardia_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"esperas_de_cama": {
+                  Row: {
+                    "actualizado_en": string,"actualizado_por": string | null,"cama": string | null,"cerrada_por": string | null,"cierre": string | null,"creado_en": string,"creado_por": string | null,"desde": string,"estancia_id": string,"hasta": string | null,"id": string,"secuencia": number,"servicio_id": string,"ubicacion": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"actualizado_por"?: string | null,"cama"?: string | null,"cerrada_por"?: string | null,"cierre"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"desde": string,"estancia_id": string,"hasta"?: string | null,"id"?: string,"secuencia"?: never,"servicio_id": string,"ubicacion"?: string,"unidad_id": string
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"actualizado_por"?: string | null,"cama"?: string | null,"cerrada_por"?: string | null,"cierre"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"estancia_id"?: string,"hasta"?: string | null,"id"?: string,"secuencia"?: never,"servicio_id"?: string,"ubicacion"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "esperas_de_cama_actualizado_por_servicio_id_fkey"
+      columns: ["actualizado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "esperas_de_cama_cerrada_por_servicio_id_fkey"
+      columns: ["cerrada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "esperas_de_cama_creado_por_servicio_id_fkey"
+      columns: ["creado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "esperas_de_cama_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "esperas_de_cama_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "esperas_de_cama_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "esperas_de_cama_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

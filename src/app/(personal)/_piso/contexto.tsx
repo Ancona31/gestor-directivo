@@ -18,6 +18,7 @@ import {
   EMBUDO_DE_PENDIENTE,
   UMBRAL_ANTIGUEDAD_FABRICA,
   UMBRAL_FUERA_FABRICA,
+  UMBRAL_ESPERA_FABRICA,
   type TareaPreparacion,
   type TipoPendiente,
 } from "@/lib/dominio/censo";
@@ -86,6 +87,8 @@ interface ValorPiso {
   umbralAntiguedad: number;
   /** Horas fuera de la unidad a partir de las cuales se resalta (banderas.censo, 0166). */
   umbralFuera: number;
+  /** Horas esperando cama a partir de las cuales se resalta (banderas.censo, 0182). */
+  umbralEspera: number;
 }
 
 const Contexto = createContext<ValorPiso | null>(null);
@@ -112,12 +115,14 @@ export function ProveedorPiso({
   cuotaAdjuntos = CUOTA_FABRICA,
   umbralAntiguedad = UMBRAL_ANTIGUEDAD_FABRICA,
   umbralFuera = UMBRAL_FUERA_FABRICA,
+  umbralEspera = UMBRAL_ESPERA_FABRICA,
 }: {
   children: ReactNode;
   esJefe?: boolean;
   cuotaAdjuntos?: { archivos: number; mb: number };
   umbralAntiguedad?: number;
   umbralFuera?: number;
+  umbralEspera?: number;
 }) {
   const router = useRouter();
   const [, iniciar] = useTransition();
@@ -278,6 +283,7 @@ export function ProveedorPiso({
       versionFotos,
       umbralAntiguedad,
       umbralFuera,
+      umbralEspera,
     }),
     [
       ocultos,
@@ -293,6 +299,7 @@ export function ProveedorPiso({
       versionFotos,
       umbralAntiguedad,
       umbralFuera,
+      umbralEspera,
     ],
   );
 

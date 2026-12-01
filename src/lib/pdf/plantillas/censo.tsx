@@ -234,7 +234,7 @@ function CeldaCama({ p, k }: { p: PacienteCenso; k: Kit }) {
     return (
       <View style={{ alignItems: "center" }}>
         <IconoEspera color={k.c.texto} lado={k.m.letra + 0.6} />
-        <Text style={k.e.centro}>Sin cama</Text>
+        <Text style={k.e.centro}>{p.espera ?? "Sin cama"}</Text>
       </View>
     );
   }
@@ -805,7 +805,12 @@ export function PlantillaCenso({
   const resto = datos.pacientes.filter((p) => !p.grave);
   const enPiso = numerar(resto.filter((p) => ubicacion(p) === "piso"));
   const enOtro = numerar(resto.filter((p) => ubicacion(p) === "otro"));
-  const sinCama = numerar(resto.filter((p) => ubicacion(p) === "sinCama"));
+  // Quien lleva más tiempo esperando cama, primero (0182).
+  const sinCama = numerar(
+    resto
+      .filter((p) => ubicacion(p) === "sinCama")
+      .sort((a, b) => (a.esperaDesde ?? "~").localeCompare(b.esperaDesde ?? "~")),
+  );
   const fueraSinCama = numerar(resto.filter((p) => ubicacion(p) === "fuera"));
   const grupos: GrupoPDF<FilaCenso>[] = [
     { titulo: `Graves · ${graves.length}`, filas: graves, estiloTitulo: { color: c.alarma } },

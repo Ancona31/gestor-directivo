@@ -11,6 +11,8 @@ import type { ColorSistema, NombreIcono } from "@/componentes/ui";
 import {
   camaAjena,
   fueraSinCama,
+  lugarEspera,
+  tiempoEspera,
   ETIQUETA_DECISION,
   ETIQUETA_EGRESO,
   formatoDiagnostico,
@@ -1411,6 +1413,11 @@ function tieneTexto(f: FilaCenso): string {
  */
 export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string[] {
   const p: string[] = [`${sexoTexto(f.paciente.sexo)} de ${f.paciente.edad} años.`];
+  // Esperando cama (0182): dónde y desde cuándo, primero (es lo que el que recibe debe resolver).
+  if (f.espera_cama)
+    p.push(
+      `Espera cama en ${lugarEspera(f.espera_cama)} desde ${horaCorta(f.espera_cama.desde).replace(/^(\d)/, "las $1")} (${tiempoEspera(f.espera_cama.desde)}).`,
+    );
   // Fuera de la unidad: se dice primero (con su cama apartada, o sin cama si se liberó).
   if (f.fuera)
     p.push(

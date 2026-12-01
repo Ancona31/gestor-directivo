@@ -24,6 +24,11 @@ import {
   ETIQUETA_GRUPO,
   camaAjena,
   fueraSinCama,
+  umbralEsperaCama,
+  esperaPasaDelUmbral,
+  lugarEspera,
+  porTiempoDeEspera,
+  type EsperaCama,
   fueraPasaDelUmbral,
   horaCorta,
   queYDonde,
@@ -41,6 +46,7 @@ import {
 } from "@/lib/dominio/censo";
 import { pendienteConFoto } from "../_piso/FotoDePendiente";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
+import { TiempoEspera } from "../_piso/EsperaCama";
 import { HaceFuera, useRegresar } from "../_piso/FueraDeUnidad";
 import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
 import { AvisoSesionVencida } from "../_piso/Estados";
@@ -82,6 +88,8 @@ interface FilaPaciente {
   delJefe?: boolean;
   /** Fuera de la unidad: su antigüedad (umbral propio) y "Regresó" de un toque. */
   fuera?: SalidaDeUnidad;
+  /** Esperando cama (0182): cuánto lleva (umbral propio). */
+  espera?: EsperaCama;
 }
 
 interface DefLista {
@@ -132,6 +140,7 @@ export function HoyEnElPiso(props: {
       }}
       umbralAntiguedad={props.censo.config.alerta_pendiente_horas}
       umbralFuera={props.censo.config.fuera_alerta_horas}
+      umbralEspera={umbralEsperaCama(props.censo.config)}
     >
       <Contenido {...props} />
     </ProveedorPiso>
@@ -188,7 +197,14 @@ function Contenido({
   }, [hoy.pendientes_por_tipo, piso]);
 
   const ocupacion = hoy.ocupacion;
-  const enEspera = censo.pacientes.filter((p) => p.cama === null && !camaAjena(p));
+  // En espera de cama (0182): sin cama propia ni ajena y en la unidad (fuera sin cama no espera);
+  // quien lleva más tiempo esperando, primero.
+  const enEspera = porTiempoDeEspera(
+    censo.pacientes.filter((p) => p.cama === null && !camaAjena(p) && !fueraSinCama(p)),
+  );
+  const esperaMucho = enEspera.filter((p) =>
+    esperaPasaDelUmbral(p.espera_cama, piso.umbralEspera),
+  ).length;
   const enOtro = censo.pacientes.filter((p) => camaAjena(p));
   // Fuera de la unidad: siguen en su cama (apartada); solo se cuentan aparte.
   const fuera = censo.pacientes.filter((p) => p.fuera);
@@ -373,7 +389,15 @@ function Contenido({
           icono: "cama",
           color: "naranja",
           vacio: "Nadie espera cama.",
-          filas: enEspera.map((p) => filaCenso(p, textoDiagnostico(p))),
+          filas: enEspera.map((p) => ({
+            ...filaCenso(
+              p,
+              p.espera_cama
+                ? `${lugarEspera(p.espera_cama)} · ${textoDiagnostico(p)}`
+                : textoDiagnostico(p),
+            ),
+            espera: p.espera_cama ?? undefined,
+          })),
         };
       case "otr":
         return {
@@ -798,7 +822,16 @@ function Contenido({
                   </>
                 ) : null}
                 <span aria-hidden="true">·</span>
-                <CifraLinea n={enEspera.length} texto="en espera" alTocar={() => setLista("esp")} />
+                <CifraLinea
+                  n={enEspera.length}
+                  texto={
+                    esperaMucho
+                      ? `esperando cama (${esperaMucho} más de ${piso.umbralEspera} h)`
+                      : "esperando cama"
+                  }
+                  alerta={esperaMucho > 0}
+                  alTocar={() => setLista("esp")}
+                />
                 <span aria-hidden="true">·</span>
                 <CifraLinea
                   n={enOtro.length}
@@ -1026,6 +1059,7 @@ function ListaModal({
               cama={f.cama}
               ajena={p ? camaAjena(p) : false}
               fuera={!!p?.fuera}
+              espera={!!p?.espera_cama}
               tamano="chico"
             />
             <button
@@ -1052,6 +1086,11 @@ function ListaModal({
               {f.fuera ? (
                 <span className="text-pie text-texto-secundario">
                   <HaceFuera f={f.fuera} umbral={piso.umbralFuera} />
+                </span>
+              ) : null}
+              {f.espera ? (
+                <span className="text-pie text-texto-secundario">
+                  Esperando <TiempoEspera e={f.espera} umbral={piso.umbralEspera} />
                 </span>
               ) : null}
               {f.nuevo || f.delJefe || f.desde ? (

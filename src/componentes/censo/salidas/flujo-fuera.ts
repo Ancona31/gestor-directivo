@@ -220,7 +220,7 @@ export function pasosRegreso(
         ]
           .filter(Boolean)
           .join(" y ") + "."
-      : "No hay camas libres. Queda en espera de cama, como cualquier paciente sin cama.",
+      : "No hay camas libres. Espera en Urgencias, como cualquier paciente del servicio sin cama.",
     resumen: "Cama",
     rejilla: hay,
     opciones: [
@@ -230,8 +230,8 @@ export function pasosRegreso(
       ...otras.map((c) => ({ valor: c, titulo: c, inmediata: true })),
       {
         valor: ESPERA,
-        titulo: hay ? "En espera" : "En espera de cama",
-        descripcion: hay ? undefined : "Regresa sin cama; se le asigna después",
+        titulo: hay ? "En espera" : "Sin cama · espera en Urgencias",
+        descripcion: hay ? undefined : "Regresa sin cama; cuenta su espera hasta que se le asigne",
         icono: hay ? undefined : ("reloj-arena" as const),
         color: hay ? undefined : ("naranja" as const),
         inmediata: true,

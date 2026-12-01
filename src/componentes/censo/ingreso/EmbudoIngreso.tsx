@@ -133,6 +133,7 @@ import {
   tratanteMostrado,
   type ClaveTeclado,
   type DatosEmbudoIngreso,
+  textoSinCamaIngreso,
 } from "./flujo-ingreso";
 import {
   AtajosFecha,
@@ -142,6 +143,8 @@ import {
 } from "@/componentes/censo/bateria/CapturaBateria";
 import {
   bateriaTieneValores,
+  horaCorta,
+  instanteDeHoraPasada,
   textoDia,
   valoresBateria,
   type BorradorBateria,
@@ -301,6 +304,9 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
   const [camaEscrita, setCamaEscrita] = useState("");
   // Camas apartadas que se liberaron aquí con "Liberar y usar" (0180): ya están libres.
   const [liberadas, setLiberadas] = useState<readonly string[]>([]);
+  // Sin cama, llegó a Urgencias antes de ahora: la hora escrita (docs/decisiones/2026-12-01-indicadores.md).
+  const [llegoAntes, setLlegoAntes] = useState(false);
+  const [horaLlego, setHoraLlego] = useState("");
   const temporizador = useRef<number | null>(null);
 
   const estadoInicial = (via: ViaIngreso): Estado => {
@@ -1391,14 +1397,52 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               <GrupoOpcionesEmbudo etiqueta="Sin cama">
                 <OpcionEmbudo
                   id="o-cama-espera"
-                  titulo="En espera de cama"
-                  descripcion="Se asigna después; en el censo sale con reloj de arena"
+                  titulo="Sin cama · espera en Urgencias"
+                  descripcion={`Llegó ahora · ${textoSinCamaIngreso(d).replace(/^Sin cama · /, "")}; cuenta su espera`}
                   icono="reloj-arena"
                   color="naranja"
-                  seleccionada={d.cama === "espera"}
-                  onClick={() => elegir((x) => ({ ...x, cama: "espera" }))}
+                  seleccionada={d.cama === "espera" && !d.esperaLlego && !llegoAntes}
+                  onClick={() => {
+                    setLlegoAntes(false);
+                    elegir((x) => ({ ...x, cama: "espera", esperaLlego: null }));
+                  }}
+                />
+                <OpcionEmbudo
+                  id="o-cama-espera-antes"
+                  titulo="Sin cama · llegó antes"
+                  descripcion="Escribe la hora en que llegó a Urgencias"
+                  icono="reloj"
+                  color="naranja"
+                  tamano="chica"
+                  seleccionada={llegoAntes || !!d.esperaLlego}
+                  onClick={() => setLlegoAntes(true)}
                 />
               </GrupoOpcionesEmbudo>
+              {llegoAntes ? (
+                <CampoEmbudo
+                  etiqueta="Llegó a Urgencias"
+                  nombreCampo="esperaLlego"
+                  type="time"
+                  valor={horaLlego}
+                  enfocar
+                  alCambiar={setHoraLlego}
+                  tono={horaLlego && !instanteDeHoraPasada(horaLlego) ? "error" : null}
+                  pista={
+                    <>
+                      <Icono nombre="info" tamano={15} />
+                      Nunca futura: si es de antes de la medianoche, se toma la de ayer.
+                    </>
+                  }
+                />
+              ) : null}
+              <CampoEmbudo
+                etiqueta="¿Dónde espera? (opcional)"
+                nombreCampo="esperaUbicacion"
+                valor={d.esperaUbicacion ?? ""}
+                maxLength={40}
+                placeholder="URG · p. ej. Pasillo 1"
+                alCambiar={(v) => cambiar((x) => ({ ...x, esperaUbicacion: v || null }))}
+              />
               {camasLibres.length ? (
                 <GrupoOpcionesEmbudo titulo={`Libres ahora · ${camasLibres.length}`} columnas={4}>
                   {camasLibres.map((c) => (
@@ -1471,7 +1515,21 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               />
             </>
           ),
-          pie: camaEscrita.trim() ? (
+          pie: llegoAntes ? (
+            <BotonPie
+              id="f-ok"
+              disabled={!instanteDeHoraPasada(horaLlego)}
+              onClick={() =>
+                listo((x) => ({
+                  ...x,
+                  cama: "espera",
+                  esperaLlego: instanteDeHoraPasada(horaLlego),
+                }))
+              }
+            >
+              Continuar
+            </BotonPie>
+          ) : camaEscrita.trim() ? (
             <BotonPie
               id="f-ok"
               disabled={ocupada}
@@ -2581,7 +2639,11 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
             <FilaResumen
               id="s-cama"
               clave="Cama"
-              valor={d.cama === "espera" ? "En espera de cama" : (d.cama ?? "—")}
+              valor={
+                d.cama === "espera"
+                  ? `${textoSinCamaIngreso(d)}${d.esperaLlego ? ` · llegó ${horaCorta(d.esperaLlego)}` : ""}`
+                  : (d.cama ?? "—")
+              }
               etiqueta={pendiente(d.cama === null)}
               onClick={editar("cama")}
             />

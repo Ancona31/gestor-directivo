@@ -1,5 +1,5 @@
 import { clases, EnlaceTransicion, Icono, IconoRecuadro, PildoraDelMarco } from "@/componentes/ui";
-import { ETIQUETA_GRUPO } from "@/lib/dominio/censo";
+import { ETIQUETA_GRUPO, tiempoEspera } from "@/lib/dominio/censo";
 import { cuandoCorto, type Tablero as DatosDelTablero } from "@/lib/dominio/tablero";
 import { fechaLarga, hora, ICONO_GRUPO, plural } from "../_piso/formato";
 import { AvisosAcceso } from "./_componentes/AvisosAcceso";
@@ -85,9 +85,23 @@ function Hechos({ t, compacto = false }: { t: DatosDelTablero; compacto?: boolea
       )}
     >
       {o.censables !== null && !compacto ? <Sobreocupacion t={t} /> : null}
-      <span>
+      <span data-aviso="espera-cama">
         <b className="font-bold text-texto tabular-nums">{o.enEspera}</b> en espera
         {compacto ? "" : " de cama"}
+        {/* 0182: cuántos pasan del umbral del jefe y el más antiguo (dónde y cuánto lleva). */}
+        {t.espera.mucho > 0 ? (
+          <span className="font-semibold text-naranja-texto">
+            {" "}
+            · {t.espera.mucho} más de {t.espera.umbralHoras} h
+          </span>
+        ) : null}
+        {t.espera.masAntiguo && !compacto ? (
+          <span suppressHydrationWarning>
+            {" "}
+            · el más antiguo {t.espera.masAntiguo.nombre} ({t.espera.masAntiguo.lugar},{" "}
+            {tiempoEspera(t.espera.masAntiguo.desde)})
+          </span>
+        ) : null}
       </span>
       <span>
         <b className="font-bold text-texto tabular-nums">{o.enOtroServicio}</b> en otro servicio
@@ -109,6 +123,32 @@ function Hechos({ t, compacto = false }: { t: DatosDelTablero; compacto?: boolea
               {t.fuera.mucho.map((m) => m.cama ?? m.nombre).join(", ")})
             </span>
           ) : null}
+        </span>
+      ) : null}
+      {t.cargaReal.porcentaje !== null && !compacto ? (
+        // Carga real: a cargo ÷ camas censables (puede pasar de 100 %), con su desglose sobrio.
+        <span data-carga-real="">
+          Carga real:{" "}
+          <b
+            className={clases(
+              "font-bold tabular-nums",
+              t.cargaReal.porcentaje > 100 ? "text-naranja-texto" : "text-texto",
+            )}
+          >
+            {t.cargaReal.porcentaje} %
+          </b>{" "}
+          · {t.cargaReal.enPiso} en piso · {t.cargaReal.prestadas} prestadas ·{" "}
+          {t.cargaReal.enUrgencias} en urgencias
+          {t.cargaReal.fueraSinCama ? ` · ${t.cargaReal.fueraSinCama} fuera sin cama` : ""}
+        </span>
+      ) : null}
+      {t.cargaReal.camasPropias.porcentaje !== null && !compacto ? (
+        <span data-camas-propias="">
+          Camas propias ocupadas:{" "}
+          <b className="font-bold text-texto tabular-nums">
+            {t.cargaReal.camasPropias.porcentaje} %
+          </b>{" "}
+          ({t.cargaReal.camasPropias.ocupadas} de {t.cargaReal.camasPropias.censables})
         </span>
       ) : null}
       {o.censables !== null && compacto ? (
