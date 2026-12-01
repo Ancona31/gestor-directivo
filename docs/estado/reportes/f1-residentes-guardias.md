@@ -73,6 +73,26 @@ Seguridad: RLS activo y forzado en las cinco tablas nuevas; sin privilegios impl
 - Jefe: `fn_guardias_iniciar(nombres)` (primera configuración en un toque), `fn_guardia_crear`, `fn_guardia_renombrar`, `fn_guardia_activa` (desactivar/reactivar: la rotación sigue **desde mañana sin saltar**: mañana cubre la que seguía a la de hoy), `fn_fijar_rotacion(desde, orden)`, `fn_asignar_guardia` (cierra la anterior el día previo: historia; no admite "ninguna"), `calendario_guardias(desde, hasta)` (hasta 62 días).
 - Espejo de dominio: `src/lib/dominio/guardias.ts` con los mismos casos que `supabase/tests/170_residentes_guardias.sql` (07:00, medianoche, fin de mes, fin de año, relevo, ausencias, rotante vencido, cambio de guardia con historia).
 
+### Verificación de la segunda entrega (sobre foundation 80735b7 + f1-guardas-aislamiento)
+
+| Comando | Resultado |
+|---|---|
+| lint, tipos | limpios |
+| `npm run pruebas` (`--maxWorkers=3`) | 66 archivos, 718 pruebas, todas pasan |
+| `npm run build` | correcto |
+| `BASE_REF=origin/foundation npm run verificar` (incluye `verificar:aislamiento`) | migraciones en orden, frontera, secretos y aislamiento limpios (sin `'America/Merida'` nuevo: 0177 usa `app.dia_de_guardia`) |
+| `BD_LOCAL=residentes npm run bd:todo` | 48/48 (incluye 999 con las guardas 17–20) |
+| `scripts/supabase-local.sh probar` (Supabase propio, tras `db reset`) | 48/48. Corrida sobre la base que dejó `e2e:primer-arranque` sin reiniciar: 002, 050 y 091 fallan porque esperan una base vacía (correo del jefe ya existe, enlaces de otro servicio); no es de la rama |
+| `src/tipos/bd.ts` | regenerado con la CLI con 0171–0179 |
+| `bd-reloj.sh "07:05" "00:10" "2026-11-30 23:50" "2026-11-30 23:59:30"` | las cuatro en verde (la de 23:59:30 prueba el minuto que el cierre 24:00 ya cubre) |
+| `scripts/probar-migracion-residentes.sh foundation` | ✓ en los dos escenarios (semilla de foundation con fuera de la unidad e instalación con altas a la antigua), con re-ejecución de 0171–0179 y acceso intacto |
+| `npm run e2e:primer-arranque` | 6 pasan, 2 saltadas (por diseño) |
+| E2E completa (3 trabajadores, WebKit incluido) | **193 pasan, 1 falla, 62 saltadas**. La falla: `lector-configurando.spec.ts:46` (OCR con red lenta) agotó sus 2 min con la máquina cargada (3 trabajadores en 4 núcleos y el modelo del OCR descargándose a velocidad simulada); sola pasa en 10.7 s y no toca nada de esta rama. `censo-adjuntos:127` pasó en las dos últimas corridas completas |
+
+**`acceso.spec:238` ("un dispositivo personal no se queda en el marcador de kiosko")** falló dos corridas seguidas con `ERR_ABORTED` en `goto("/dispositivo")`. Causa real (traza): tras el canje el personal iba a `/inicio`, y `/inicio` lo manda a `/hoy` con un `redirect()` DENTRO de un `Suspense` (obligado por `cacheComponents`), que llega como redirección del cliente después de `load`; la siguiente navegación de la prueba chocaba con ella. Con la lista de nombres un poco más pesada (grado y guardia), esa redirección llegó más tarde que antes y se volvió constante. Arreglo de raíz: el enlace personal entra directo a `/hoy` (`destinoTrasCanje`; quirófano sigue en `/inicio`). Ajusté dos expectativas que fijaban el destino viejo (`canje.test.ts` y `acceso.spec:283`, `location` `/inicio` → `/hoy`) y repetí la suite completa.
+
+**`censo-adjuntos:127`** (el valor de troponina "en otro campo"): no volvió a fallar en tres corridas completas. Leí la prueba: escribe el nombre y el valor con `fill` justo tras abrir el diálogo "Capturar laboratorios"; el mensaje "Falta el valor de Troponina I< 0.01" indica que el texto del valor quedó concatenado al nombre, es decir que el foco seguía en el campo del nombre cuando llegó el `fill` del valor (el diálogo aún animando su entrada o reubicando el foco). Es de esa prueba y su diálogo (otro escritor); no lo cambié.
+
 ## Interfaz
 
 - **Configuración** (engrane): "Médicos de base" (`/jefatura/plantilla`), "Residentes" (`/jefatura/residentes`) y "Guardias" (`/jefatura/guardias`) como destinos separados, con su cifra en el Resumen ("2 residentes sin guardia" en naranja si aplica).
