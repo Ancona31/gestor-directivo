@@ -1,0 +1,1218 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Programar quirófano</title>
+<meta name="description" content="Maqueta navegable de la cola y la programación quirúrgica de Argus. Datos ficticios.">
+<style>
+/* ── Tokens de la app (src/app/globals.css, tema «Actual»), con los nombres cortos de las
+   maquetas aprobadas. Claro en :root; oscuro con el sistema o forzado con data-theme. ── */
+:root{
+  --bg:#F2F2F7; --cell:#FFFFFF; --cell2:#FFFFFF; --sunk:#F2F2F7; --press:#E5E5EA;
+  --label:#000000; --label2:#58585d; --label2g:#4c4c51; --label3:#616166; --label4:#b8b8bd;
+  --sep:rgba(60,60,67,.17); --fill:rgba(120,120,128,.20); --fill3:rgba(118,118,128,.12); --fill4:rgba(116,116,128,.08);
+  --blue:#007AFF; --red:#FF3B30; --orange:#FF9500; --yellow:#FFCC00; --green:#34C759; --teal:#30B0C7; --indigo:#5856D6; --purple:#AF52DE; --pink:#FF2D55; --gray:#8E8E93; --mint:#00C7BE; --brown:#A2845E;
+  --acc:#0060c9; --acc-solid:#0071e3; --acc-press:#0060c2; --acc-soft:#dcebff; --sel-bg:color-mix(in srgb,#0071e3 15%,transparent); --sel-text:#0057b8;
+  --red-text:#c4140c; --red-soft:#ffe0de; --red-line:#f7aaa4;
+  --orange-text:#a33f00; --orange-soft:#ffeed6; --orange-line:#f7c48a;
+  --yellow-text:#8a5a00; --yellow-soft:#fff7d6; --yellow-line:#f2d870;
+  --green-text:#1b7a34; --green-soft:#dff6e4; --green-line:#a6deb3;
+  --gray-text:#48484d; --gray-soft:#ededee;
+  --clinica:#d70015; --on-tint:#FFFFFF;
+  --glass-base:#FFFFFF; --glass-rim:rgba(255,255,255,.95); --glass-rim-lo:rgba(255,255,255,.35); --glass-edge:rgba(0,0,0,.06); --glass-sheen:rgba(255,255,255,.62);
+  --line:rgba(0,0,0,.07); --sh-1:rgba(0,0,0,.07); --sh-2:rgba(0,0,0,.14); --sh-3:rgba(0,0,0,.22);
+  --thumb:#FFFFFF; --thumb-line:rgba(0,0,0,.04);
+  --amb-c1:rgba(16,70,150,.22); --amb-c2:rgba(40,120,200,.15); --amb-c3:rgba(140,190,235,.22);
+  --amb-q1:rgba(60,90,30,.20); --amb-q2:rgba(100,130,60,.14); --amb-q3:rgba(170,195,130,.22);
+  --desk:#E6E8EC; --bezel:#1C1C1E; --dash:rgba(60,60,67,.30); --velo:rgba(0,0,0,.22);
+  --hatch:rgba(60,60,67,.10); --focus:rgba(0,113,227,.55);
+  --ev-aus:color-mix(in oklab,#0060c9 45%,#c4140c); --ev-aus-soft:color-mix(in oklab,#dcebff 50%,#ffe0de);
+  --ev-gua:#5856D6; --ev-gua-soft:color-mix(in srgb,#5856D6 12%,#fff);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000; --cell:#1C1C1E; --cell2:#2C2C2E; --sunk:#2C2C2E; --press:#3A3A3C;
+    --label:#FFFFFF; --label2:#aeaeb2; --label2g:#aeaeb2; --label3:#98989f; --label4:#5a5a5f;
+    --sep:rgba(84,84,88,.6); --fill:rgba(120,120,128,.36); --fill3:rgba(118,118,128,.24); --fill4:rgba(118,118,128,.18);
+    --blue:#0A84FF; --red:#FF453A; --orange:#FF9F0A; --yellow:#FFD60A; --green:#30D158; --teal:#40C8E0; --indigo:#5E5CE6; --purple:#BF5AF2; --pink:#FF375F; --gray:#8E8E93; --mint:#63E6E2; --brown:#AC8E68;
+    --acc:#3b9bff; --acc-solid:#0071e3; --acc-press:#005fc0; --acc-soft:#13314f; --sel-bg:color-mix(in srgb,#0071e3 15%,transparent); --sel-text:#7ab8ff;
+    --red-text:#ff6961; --red-soft:#44201f; --red-line:#7a2a27;
+    --orange-text:#ff9f0a; --orange-soft:#42301a; --orange-line:#6e4d1c;
+    --yellow-text:#ffd60a; --yellow-soft:#3f3714; --yellow-line:#6b5c17;
+    --green-text:#30d158; --green-soft:#1d3a25; --green-line:#2a6138;
+    --gray-text:#c7c7cc; --gray-soft:#37373a;
+    --clinica:#e5251b; --on-tint:#FFFFFF;
+    --glass-base:#2B2B30; --glass-rim:rgba(255,255,255,.42); --glass-rim-lo:rgba(255,255,255,.10); --glass-edge:rgba(255,255,255,.08); --glass-sheen:rgba(255,255,255,.16);
+    --line:rgba(255,255,255,.09); --sh-1:rgba(0,0,0,.35); --sh-2:rgba(0,0,0,.5); --sh-3:rgba(0,0,0,.6);
+    --thumb:#636366; --thumb-line:rgba(255,255,255,.06);
+    --amb-c1:rgba(20,80,170,.40); --amb-c2:rgba(30,100,190,.22); --amb-c3:rgba(70,140,210,.14);
+    --amb-q1:rgba(70,100,40,.38); --amb-q2:rgba(100,130,60,.20); --amb-q3:rgba(130,160,90,.13);
+    --desk:#0E0F12; --bezel:#3A3A3C; --dash:rgba(235,235,245,.26); --velo:rgba(0,0,0,.45);
+    --hatch:rgba(235,235,245,.08); --focus:rgba(59,155,255,.7);
+    --ev-aus:color-mix(in oklab,#3b9bff 45%,#ff6961); --ev-aus-soft:color-mix(in oklab,#13314f 50%,#44201f);
+    --ev-gua:#7d7bf0; --ev-gua-soft:color-mix(in srgb,#5E5CE6 22%,#1C1C1E);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#000000; --cell:#1C1C1E; --cell2:#2C2C2E; --sunk:#2C2C2E; --press:#3A3A3C;
+  --label:#FFFFFF; --label2:#aeaeb2; --label2g:#aeaeb2; --label3:#98989f; --label4:#5a5a5f;
+  --sep:rgba(84,84,88,.6); --fill:rgba(120,120,128,.36); --fill3:rgba(118,118,128,.24); --fill4:rgba(118,118,128,.18);
+  --blue:#0A84FF; --red:#FF453A; --orange:#FF9F0A; --yellow:#FFD60A; --green:#30D158; --teal:#40C8E0; --indigo:#5E5CE6; --purple:#BF5AF2; --pink:#FF375F; --gray:#8E8E93; --mint:#63E6E2; --brown:#AC8E68;
+  --acc:#3b9bff; --acc-solid:#0071e3; --acc-press:#005fc0; --acc-soft:#13314f; --sel-bg:color-mix(in srgb,#0071e3 15%,transparent); --sel-text:#7ab8ff;
+  --red-text:#ff6961; --red-soft:#44201f; --red-line:#7a2a27;
+  --orange-text:#ff9f0a; --orange-soft:#42301a; --orange-line:#6e4d1c;
+  --yellow-text:#ffd60a; --yellow-soft:#3f3714; --yellow-line:#6b5c17;
+  --green-text:#30d158; --green-soft:#1d3a25; --green-line:#2a6138;
+  --gray-text:#c7c7cc; --gray-soft:#37373a;
+  --clinica:#e5251b; --on-tint:#FFFFFF;
+  --glass-base:#2B2B30; --glass-rim:rgba(255,255,255,.42); --glass-rim-lo:rgba(255,255,255,.10); --glass-edge:rgba(255,255,255,.08); --glass-sheen:rgba(255,255,255,.16);
+  --line:rgba(255,255,255,.09); --sh-1:rgba(0,0,0,.35); --sh-2:rgba(0,0,0,.5); --sh-3:rgba(0,0,0,.6);
+  --thumb:#636366; --thumb-line:rgba(255,255,255,.06);
+  --amb-c1:rgba(20,80,170,.40); --amb-c2:rgba(30,100,190,.22); --amb-c3:rgba(70,140,210,.14);
+  --amb-q1:rgba(70,100,40,.38); --amb-q2:rgba(100,130,60,.20); --amb-q3:rgba(130,160,90,.13);
+  --desk:#0E0F12; --bezel:#3A3A3C; --dash:rgba(235,235,245,.26); --velo:rgba(0,0,0,.45);
+  --hatch:rgba(235,235,245,.08); --focus:rgba(59,155,255,.7);
+  --ev-aus:color-mix(in oklab,#3b9bff 45%,#ff6961); --ev-aus-soft:color-mix(in oklab,#13314f 50%,#44201f);
+  --ev-gua:#7d7bf0; --ev-gua-soft:color-mix(in srgb,#5E5CE6 22%,#1C1C1E);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--desk);color:var(--label);margin:0;overflow-x:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,sans-serif;
+  font-size:15px;line-height:1.33;letter-spacing:-.015em;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit;touch-action:manipulation}
+input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:10px}
+.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Iconos y mosaicos */
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.ic.s15{width:15px;height:15px}.ic.s13{width:13px;height:13px;stroke-width:2.3}.ic.s11{width:11px;height:11px;stroke-width:2.5}.ic.s24{width:24px;height:24px}
+.tile{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;color:#fff;flex:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(0,0,0,.08)}
+.tile .ic{width:15px;height:15px;stroke-width:2.2}
+.tile.sm{width:20px;height:20px;border-radius:6px}.tile.sm .ic{width:12px;height:12px}
+.tile.lg{width:36px;height:36px;border-radius:10px}.tile.lg .ic{width:20px;height:20px}
+.t-red{background:linear-gradient(180deg,color-mix(in srgb,var(--red) 82%,white),var(--red))}
+.t-orange{background:linear-gradient(180deg,color-mix(in srgb,var(--orange) 82%,white),var(--orange))}
+.t-yellow{background:linear-gradient(180deg,color-mix(in srgb,var(--yellow) 82%,white),var(--yellow))}
+.t-green{background:linear-gradient(180deg,color-mix(in srgb,var(--green) 82%,white),var(--green))}
+.t-teal{background:linear-gradient(180deg,color-mix(in srgb,var(--teal) 82%,white),var(--teal))}
+.t-blue{background:linear-gradient(180deg,color-mix(in srgb,var(--blue) 82%,white),var(--blue))}
+.t-indigo{background:linear-gradient(180deg,color-mix(in srgb,var(--indigo) 82%,white),var(--indigo))}
+.t-purple{background:linear-gradient(180deg,color-mix(in srgb,var(--purple) 82%,white),var(--purple))}
+.t-pink{background:linear-gradient(180deg,color-mix(in srgb,var(--pink) 82%,white),var(--pink))}
+.t-gray{background:linear-gradient(180deg,color-mix(in srgb,var(--gray) 82%,white),var(--gray))}
+.t-mint{background:linear-gradient(180deg,color-mix(in srgb,var(--mint) 82%,white),var(--mint))}
+
+/* Vidrio (Liquid Glass, vidrio claro 6 px · 190 % · 1.06) */
+.glass{position:relative;isolation:isolate;
+  background:var(--g-fill,color-mix(in srgb,var(--glass-base) var(--g-alpha,12%),transparent));
+  -webkit-backdrop-filter:blur(var(--g-blur,6px)) saturate(var(--g-sat,190%)) brightness(var(--g-bri,1.06));
+  backdrop-filter:blur(var(--g-blur,6px)) saturate(var(--g-sat,190%)) brightness(var(--g-bri,1.06));
+  box-shadow:inset 0 1px 1px -.5px var(--glass-rim),inset 0 -1px 1px -.5px var(--glass-rim-lo),0 0 0 .5px var(--glass-edge),0 4px 12px -2px var(--sh-1),0 16px 36px -14px var(--sh-2)}
+.glass::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(140deg,var(--glass-rim) 0%,transparent 30%,transparent 62%,var(--glass-rim-lo) 82%,var(--glass-rim) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.glass::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(120% 70% at 30% 0%,var(--glass-sheen),transparent 60%);opacity:.9}
+.glass.g40{--g-alpha:40%}.glass.g55{--g-alpha:55%}.glass.g72{--g-alpha:72%;--g-blur:30px}
+@media (prefers-reduced-transparency:reduce){.glass{--g-alpha:92%!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* ───────── Página de la maqueta ───────── */
+.maq{max-width:1440px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:48px}
+.maq-bar{position:sticky;top:0;z-index:50;margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:10px max(16px,env(safe-area-inset-left,0px)) 10px;border-radius:0 0 20px 20px;--g-alpha:62%;--g-blur:18px}
+.maq-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+@media (max-width:700px){.maq-bar{position:relative;border-radius:0 0 18px 18px}.mseg-l{display:none}.maq-row{gap:6px}.maq-t{width:100%}}
+.maq-t{display:flex;align-items:center;gap:9px;min-width:0;margin-right:auto}
+.maq-t b{font-size:16px;font-weight:700;letter-spacing:-.022em;white-space:nowrap}
+.maq-t small{display:block;font-size:12px;color:var(--label2)}
+.maq-fict{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px 0 7px;border-radius:999px;font-size:11.5px;font-weight:600;color:var(--orange-text);background:var(--orange-soft)}
+.mseg{display:inline-flex;gap:2px;padding:2px;border-radius:10px;background:var(--fill3);flex:none;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.mseg button{min-height:30px;padding:0 10px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--label2);white-space:nowrap}
+.mseg button[aria-pressed="true"]{background:var(--thumb);color:var(--label);box-shadow:0 1px 3px var(--sh-1),0 0 0 .5px var(--thumb-line)}
+.mseg-l{font-size:11px;font-weight:600;color:var(--label2);text-transform:uppercase;letter-spacing:.04em;margin-right:2px}
+.mgrp{display:inline-flex;align-items:center;gap:6px;max-width:100%}
+.flow-meter{display:none;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:999px;font-size:12.5px;font-weight:700;color:var(--on-tint);background:var(--acc-solid)}
+.flow-meter.on{display:inline-flex}
+.maq-note{display:flex;gap:9px;align-items:flex-start;margin:14px 2px 12px;font-size:14.5px;line-height:20px;max-width:96ch}
+.maq-note .ic{color:var(--acc);margin-top:1px}
+.maq-note b{font-weight:600}
+
+/* Escenario */
+.stage{display:flex;justify-content:center}
+.fit{width:100%;overflow:hidden}
+.fit-sizer{position:relative;margin:0 auto}
+.fit-hint{font-size:12.5px;color:var(--label2);margin:8px 2px 0;text-align:center}
+.win{position:absolute;left:0;top:0;width:1280px;height:820px;transform-origin:0 0;border-radius:18px;overflow:hidden;background:var(--bg);
+  box-shadow:0 0 0 .5px var(--glass-edge),0 22px 60px -20px var(--sh-3),0 6px 16px -6px var(--sh-1)}
+.phone{position:relative;width:390px;max-width:100%;height:844px;border-radius:52px;padding:10px;background:var(--bezel);box-shadow:0 24px 60px -24px var(--sh-3),0 0 0 .5px var(--glass-edge)}
+.screen{position:relative;height:100%;border-radius:43px;overflow:hidden;background:var(--bg);container-type:inline-size}
+@media (max-width:520px){
+  .phone{width:100%;height:min(844px,calc(100svh - 150px));min-height:620px;padding:0;border-radius:24px;background:none;box-shadow:0 0 0 .5px var(--glass-edge),0 12px 30px -16px var(--sh-3)}
+  .screen{border-radius:24px}
+}
+.amb{position:absolute;inset:0;pointer-events:none;z-index:0}
+.amb.c{background:radial-gradient(58% 80% at 0% 0%,var(--amb-c1),transparent 72%),radial-gradient(55% 65% at 100% 0%,var(--amb-c2),transparent 70%),radial-gradient(70% 70% at 20% 100%,var(--amb-c3),transparent 70%)}
+.amb.q{background:radial-gradient(58% 80% at 0% 0%,var(--amb-q1),transparent 72%),radial-gradient(55% 65% at 100% 0%,var(--amb-q2),transparent 70%),radial-gradient(70% 70% at 20% 100%,var(--amb-q3),transparent 70%)}
+.screen .amb{bottom:auto;height:520px;opacity:.85}
+.screen .amb.c{background:radial-gradient(90% 73% at 0% 0%,var(--amb-c1),transparent 72%),radial-gradient(70% 57% at 100% 19%,var(--amb-c2),transparent 70%),radial-gradient(60% 38% at 45% 50%,var(--amb-c3),transparent 70%)}
+.screen .amb.q{background:radial-gradient(90% 73% at 0% 0%,var(--amb-q1),transparent 72%),radial-gradient(70% 57% at 100% 19%,var(--amb-q2),transparent 70%),radial-gradient(60% 38% at 45% 50%,var(--amb-q3),transparent 70%)}
+
+/* ───────── Marco de escritorio ───────── */
+.side{position:absolute;z-index:5;left:10px;top:10px;bottom:10px;width:232px;border-radius:22px;padding:12px 10px 10px;display:flex;flex-direction:column;--g-alpha:40%}
+.svc{display:flex;align-items:center;gap:10px;padding:0 6px 6px}
+.svc-ava{width:26px;height:26px;border-radius:99px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;background:linear-gradient(180deg,color-mix(in srgb,var(--indigo) 80%,white),var(--indigo));flex:none}
+.svc b{display:block;font-size:14px;font-weight:700;letter-spacing:-.02em;line-height:17px}
+.svc small{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--label2g)}
+.svc small .ic{color:var(--yellow-text)}
+.sb-h{font-size:11px;font-weight:700;color:var(--label2g);letter-spacing:.05em;text-transform:uppercase;padding:14px 8px 5px;display:flex;align-items:center;gap:6px}
+.sb-list{display:flex;flex-direction:column;gap:1px}
+.sb-item{display:flex;align-items:center;gap:9px;width:100%;min-height:32px;padding:4px 8px;border-radius:9px;font-size:13.5px;font-weight:500;color:var(--label);transition:background-color .1s}
+.sb-item:hover{background:var(--fill4)}
+.sb-item:active{background:var(--fill3)}
+.sb-item[aria-current="page"]{background:var(--sel-bg);color:var(--sel-text);font-weight:600}
+.sb-item .tile{width:20px;height:20px;border-radius:6px}.sb-item .tile .ic{width:12px;height:12px}
+.sb-item .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-item .cnt{font-size:12px;color:var(--label2g);font-variant-numeric:tabular-nums}
+.sb-item .cnt.att{color:var(--orange-text);font-weight:700}
+.sb-grow{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}
+.sb-foot{display:flex;flex-direction:column;gap:2px;padding-top:8px;box-shadow:inset 0 .5px 0 var(--sep)}
+.sb-gear{color:var(--label)}
+.sb-gear .ic{color:var(--label2g)}
+.me{display:flex;align-items:center;gap:9px;padding:6px 8px 2px;font-size:12.5px;color:var(--label2g)}
+.ava{width:26px;height:26px;border-radius:99px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;background:linear-gradient(180deg,color-mix(in srgb,var(--teal) 80%,white),var(--teal));flex:none}
+.me b{display:block;color:var(--label);font-weight:600;font-size:13px}
+.marca{font-size:11px;line-height:14px;letter-spacing:.01em;color:color-mix(in srgb,var(--label3) 70%,transparent);text-align:center;padding:6px 8px 0;user-select:none;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.main{position:absolute;left:252px;right:0;top:0;bottom:0;z-index:2;display:flex;flex-direction:column}
+.tbar{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:12px 14px 6px 10px}
+.tbar-l{display:flex;gap:8px;justify-self:start}
+.home-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px 0 10px;border-radius:999px;font-size:13.5px;font-weight:600;color:var(--label);--g-alpha:40%;transition:transform .15s}
+.home-btn:active{transform:scale(.95)}
+.home-btn[aria-current="page"]{color:var(--sel-text)}
+.blocks{display:grid;grid-auto-flow:column;gap:2px;padding:3px;border-radius:999px;--g-alpha:40%}
+.blocks button{display:flex;align-items:center;gap:6px;min-height:30px;padding:0 15px;border-radius:999px;font-size:13.5px;font-weight:600;color:var(--label);transition:background-color .24s,transform .15s}
+.blocks button:active{transform:scale(.95)}
+.blocks button .ic{width:15px;height:15px}
+.blocks button[aria-current="true"]{background:var(--thumb);box-shadow:0 2px 8px var(--sh-1),0 0 0 .5px var(--thumb-line),inset 0 1px 0 var(--glass-rim)}
+.blocks button[aria-current="true"] .ic{color:var(--blue)}
+.when{justify-self:end;font-size:12.5px;color:var(--label2g);white-space:nowrap;display:flex;align-items:center;gap:8px}
+.content{position:relative;flex:1;min-height:0;overflow-y:auto;padding:6px 18px 24px 12px;scrollbar-width:thin}
+.enter{animation:enter .22s ease-out}
+@keyframes enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* ───────── Marco de teléfono ───────── */
+.sbar{position:absolute;top:0;left:0;right:0;height:52px;background:linear-gradient(var(--bg) 55%,color-mix(in srgb,var(--bg) 0%,transparent));display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px;font-size:14px;font-weight:600;z-index:12;pointer-events:none}
+.sbar .isl{position:absolute;left:50%;top:11px;width:96px;height:28px;border-radius:99px;background:#000;transform:translateX(-50%)}
+@media (max-width:520px){.sbar{display:none}}
+.pscroll{position:absolute;inset:0;overflow-y:auto;padding:52px 16px 110px;scrollbar-width:none;z-index:2}
+@media (max-width:520px){.pscroll{padding-top:12px}}
+.pscroll::-webkit-scrollbar{display:none}
+.ptop{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;margin-bottom:6px}
+.blk-pill{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 12px 0 13px;border-radius:999px;font-size:15px;font-weight:600;--g-alpha:40%}
+.blk-pill .ic{width:14px;height:14px;color:var(--label2g)}
+.blk-pill .bi{width:17px;height:17px;color:var(--blue)}
+.rnd-btn{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:999px;font-size:15px;font-weight:600;color:var(--acc);--g-alpha:40%}
+.rnd-btn.ic-only{width:38px;padding:0;justify-content:center}
+.ptitle{margin:4px 2px 2px;font-size:32px;line-height:38px;font-weight:700;letter-spacing:-.035em}
+.psub{margin:0 2px 12px;font-size:14px;color:var(--label2)}
+.tabbar{position:absolute;z-index:10;left:14px;right:14px;bottom:16px;height:62px;border-radius:999px;padding:4px;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;--g-alpha:40%}
+.tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:999px;font-size:10.5px;font-weight:600;color:var(--label);min-width:0;transition:background-color .24s}
+.tabbar button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+.tabbar button .ic{width:23px;height:23px;stroke-width:1.9}
+.tabbar button[aria-current="page"]{color:var(--acc);background:color-mix(in srgb,var(--glass-base) 34%,transparent);box-shadow:inset 0 1px 1px var(--glass-rim),0 0 0 .5px var(--glass-edge),0 2px 8px var(--sh-1)}
+.pmarca{text-align:center;font-size:11px;color:color-mix(in srgb,var(--label3) 70%,transparent);padding:16px 0 0;user-select:none}
+.pmenu{position:absolute;z-index:30;left:14px;top:96px;width:250px;border-radius:20px;padding:6px;--g-alpha:88%;--g-blur:24px;animation:fadein .2s ease-out;transform-origin:20px 0}
+@media (max-width:520px){.pmenu{top:58px}}
+@keyframes fadein{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+.pmenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 10px;border-radius:12px;font-size:15.5px}
+.pmenu button:active{background:var(--fill3)}
+.pmenu button[aria-current="true"]{font-weight:600}
+.pmenu button .ck{margin-left:auto;color:var(--acc)}
+.pmenu hr{border:0;height:.5px;background:var(--sep);margin:4px 8px}
+.scrim{position:absolute;inset:0;z-index:25;background:transparent}
+
+/* ───────── Piezas comunes ───────── */
+.vh{display:flex;align-items:flex-end;gap:12px;justify-content:space-between;padding:6px 6px 12px;flex-wrap:wrap}
+.vh h1{margin:0;font-size:30px;line-height:36px;font-weight:700;letter-spacing:-.033em}
+.vh p{margin:2px 0 0;font-size:13.5px;color:var(--label2)}
+.vh .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.card{background:var(--cell);border-radius:18px;box-shadow:0 0 0 .5px var(--line);overflow:hidden;min-width:0}
+.card.r22{border-radius:22px}
+.card-h{display:flex;align-items:center;gap:8px;padding:12px 14px 8px}
+.card-h h3{margin:0;flex:1;min-width:0;font-size:15.5px;font-weight:700;letter-spacing:-.02em}
+.card-h h3 span{font-weight:500;font-size:12.5px;color:var(--label2);margin-left:4px}
+.sec-h{display:flex;align-items:baseline;gap:8px;margin:16px 6px 8px;font-size:17px;font-weight:700;letter-spacing:-.022em}
+.sec-h span{font-size:12.5px;font-weight:500;color:var(--label2)}
+.sec-h .r{margin-left:auto}
+.row{position:relative;display:flex;align-items:center;gap:11px;width:100%;min-height:44px;padding:8px 14px;font-size:15px;text-align:left;transition:background-color .1s}
+button.row:active,.row.tap:active{background:var(--press)}
+.row+.row::before{content:"";position:absolute;top:0;left:var(--sep-l,14px);right:0;height:.5px;background:var(--sep)}
+.row .l{flex:1;min-width:0}
+.row .l b{font-weight:600}
+.row .l small{display:block;font-size:13px;color:var(--label2);line-height:17px}
+.row .chev{color:var(--label4)}
+.row .v{font-size:14px;color:var(--label2);text-align:right;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap;transition:transform .12s,background-color .12s}
+.btn:active{transform:scale(.96)}
+.btn.solid{background:var(--acc-solid);color:#fff}
+.btn.solid:active{background:var(--acc-press)}
+.btn.tint{background:var(--acc-soft);color:var(--acc)}
+.btn.gray{background:var(--fill3);color:var(--label)}
+.btn.plain{color:var(--acc);padding:0 8px}
+.btn.red{background:var(--red-soft);color:var(--red-text)}
+.btn.big{min-height:50px;border-radius:14px;font-size:17px;padding:0 18px}
+.btn.full{width:100%}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:7px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--fill4);color:var(--label2)}
+.chip .ic{width:12px;height:12px;stroke-width:2.4}
+.chip.red{background:var(--red-soft);color:var(--red-text)}
+.chip.orange{background:var(--orange-soft);color:var(--orange-text)}
+.chip.yellow{background:var(--yellow-soft);color:var(--yellow-text)}
+.chip.green{background:var(--green-soft);color:var(--green-text)}
+.chip.blue{background:var(--acc-soft);color:var(--acc)}
+.chip.indigo{background:var(--ev-gua-soft);color:var(--ev-gua)}
+.chip.line{background:none;box-shadow:inset 0 0 0 1px var(--sep)}
+.dot{width:8px;height:8px;border-radius:99px;flex:none;display:inline-block}
+.seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:2px;border-radius:9px;background:var(--fill3)}
+.seg button{min-height:30px;padding:0 12px;border-radius:7px;font-size:13px;font-weight:600;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--thumb);box-shadow:0 1px 3px var(--sh-1),0 0 0 .5px var(--thumb-line)}
+.seg.full{display:grid;width:100%}
+.banner{display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border-radius:14px;font-size:14px;line-height:19px}
+.banner .ic{margin-top:1px}
+.banner b{font-weight:600}
+.banner.orange{background:var(--orange-soft);color:var(--orange-text)}
+.banner.orange .tx{color:var(--label)}
+.banner.yellow{background:var(--yellow-soft)}
+.banner.yellow .ic{color:var(--yellow-text)}
+.banner.red{background:var(--red-soft)}
+.banner.red .ic{color:var(--red-text)}
+.banner.blue{background:var(--acc-soft)}
+.banner.blue .ic{color:var(--acc)}
+.banner.gray{background:var(--fill4)}
+.banner .tx{flex:1;min-width:0}
+.banner .tx small{display:block;color:var(--label2);font-size:13px}
+.av-list{display:flex;flex-direction:column;gap:6px}
+.av{display:flex;align-items:flex-start;gap:9px;font-size:14px;line-height:19px}
+.av .ic{margin-top:1px;flex:none}
+.av.o .ic{color:var(--orange)}
+.av.r .ic{color:var(--red)}
+.av.y .ic{color:var(--yellow-text)}
+.av.g .ic{color:var(--label3)}
+.av small{display:block;color:var(--label2);font-size:12.5px}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14px}
+.kv dt{color:var(--label2)}
+.kv dd{margin:0;font-weight:500;min-width:0}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.field label,.field .lb{font-size:12.5px;font-weight:600;color:var(--label2);text-transform:uppercase;letter-spacing:.03em}
+.inp{width:100%;min-height:42px;padding:9px 12px;border-radius:11px;border:0;background:var(--fill4);box-shadow:inset 0 0 0 .5px var(--sep);font-size:15px}
+.inp:focus{outline:2px solid var(--focus)}
+textarea.inp{min-height:64px;resize:vertical}
+.hstack{display:flex;align-items:center;gap:8px}
+.wrap{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.muted{color:var(--label2)}
+.small{font-size:13px}
+.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}.mb8{margin-bottom:8px}.mb12{margin-bottom:12px}
+.pad{padding:12px 14px}
+.hr{height:.5px;background:var(--sep);margin:10px 0}
+
+/* Etiqueta «por decidir» */
+.pd{display:inline-flex;align-items:center;gap:4px;height:19px;padding:0 7px 0 6px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.01em;color:var(--purple);background:color-mix(in srgb,var(--purple) 11%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--purple) 30%,transparent);vertical-align:middle;white-space:nowrap;flex:none;text-transform:none}
+.pd::before{content:"";width:5px;height:5px;border-radius:9px;background:currentColor}
+.pd:active{transform:scale(.95)}
+.pop{position:fixed;z-index:200;max-width:300px;padding:10px 12px;border-radius:14px;font-size:13.5px;line-height:18px;color:var(--label);background:var(--cell2);box-shadow:0 0 0 .5px var(--glass-edge),0 12px 30px -8px var(--sh-3);animation:fadein .16s ease-out}
+.pop b{display:block;font-size:11px;font-weight:700;color:var(--purple);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
+
+/* Hojas (teléfono: desde abajo; escritorio: tarjeta centrada) */
+.velo{position:absolute;inset:0;z-index:40;background:var(--velo);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);animation:fade .2s ease-out}
+@keyframes fade{from{opacity:0}}
+.sheet{position:absolute;z-index:41;left:0;right:0;bottom:0;max-height:92%;display:flex;flex-direction:column;background:var(--bg);border-radius:28px 28px 0 0;box-shadow:0 -10px 40px -10px var(--sh-3);animation:sheetup .42s cubic-bezier(.22,1,.36,1)}
+@keyframes sheetup{from{transform:translateY(100%)}}
+.win .sheet{left:50%;right:auto;bottom:auto;top:50%;width:560px;max-height:86%;transform:translate(-50%,-50%);border-radius:22px;animation:modal .36s cubic-bezier(.22,1,.36,1)}
+.win .sheet.wide{width:760px}
+@keyframes modal{from{opacity:0;transform:translate(-50%,-50%) scale(.95)}}
+.sh-grab{width:36px;height:5px;border-radius:9px;background:var(--fill);margin:7px auto 0;flex:none}
+.win .sh-grab{display:none}
+.sh-h{display:flex;align-items:center;gap:10px;padding:10px 16px 8px;flex:none}
+.sh-h h2{margin:0;flex:1;min-width:0;font-size:18px;font-weight:700;letter-spacing:-.024em;text-align:center}
+.sh-h .side-b{min-width:72px}
+.sh-h .side-b:last-child{text-align:right;display:flex;justify-content:flex-end}
+.sh-b{flex:1;min-height:0;overflow-y:auto;padding:4px 16px 18px}
+.sh-f{flex:none;padding:10px 16px 18px;box-shadow:inset 0 .5px 0 var(--sep);display:flex;gap:10px;background:var(--bg)}
+.step-k{font-size:12.5px;font-weight:600;color:var(--label2);text-align:center;margin:2px 0 10px}
+.q{font-size:22px;line-height:27px;font-weight:700;letter-spacing:-.028em;margin:6px 2px 14px;text-align:center}
+.q small{display:block;font-size:14px;font-weight:500;color:var(--label2);letter-spacing:-.01em;margin-top:4px}
+.big-opts{display:flex;flex-direction:column;gap:10px}
+.big-opt{display:flex;align-items:center;gap:12px;min-height:58px;padding:10px 16px;border-radius:16px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);font-size:17px;font-weight:600;text-align:left;width:100%}
+.big-opt:active{background:var(--press)}
+.big-opt small{display:block;font-size:13px;font-weight:500;color:var(--label2)}
+.big-opt .l{flex:1;min-width:0}
+.big-opt.pre{box-shadow:inset 0 0 0 2px var(--acc-solid)}
+.big-opt.pre .ck{color:var(--acc)}
+.chips-pick{display:flex;flex-wrap:wrap;gap:8px}
+.chips-pick button{min-height:44px;padding:0 16px;border-radius:12px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);font-size:16px;font-weight:600}
+.chips-pick button[aria-pressed="true"]{background:var(--acc-solid);color:#fff}
+.chips-pick button:active{transform:scale(.97)}
+
+/* Aviso flotante */
+.toast{position:fixed;left:50%;bottom:24px;z-index:300;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:min(520px,calc(100vw - 32px));padding:10px 14px 10px 12px;border-radius:16px;font-size:14px;color:var(--label);background:var(--cell2);box-shadow:0 0 0 .5px var(--glass-edge),0 14px 34px -10px var(--sh-3);animation:toast .32s cubic-bezier(.22,1,.36,1)}
+.toast .ic{color:var(--green)}
+.toast button{font-weight:600;color:var(--acc);margin-left:6px}
+@keyframes toast{from{opacity:0;transform:translate(-50%,10px)}}
+
+/* Notas al pie de la maqueta */
+.notas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-top:28px}
+.nota{background:var(--cell);border-radius:22px;padding:16px 18px 10px;box-shadow:0 0 0 .5px var(--line)}
+.nota h2{margin:0 0 4px;font-size:19px;letter-spacing:-.024em}
+.nota>p{margin:0 0 8px;color:var(--label2);font-size:13.5px}
+.nota table{width:100%;border-collapse:collapse;font-size:13.5px}
+.nota td,.nota th{text-align:left;padding:7px 4px;box-shadow:inset 0 -.5px 0 var(--sep);vertical-align:top}
+.nota th{font-size:11.5px;color:var(--label2);font-weight:600}
+.nota td.n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nota ol{margin:0;padding:0 0 0 20px;font-size:13.5px}
+.nota li{padding:6px 0;box-shadow:inset 0 -.5px 0 var(--sep)}
+.nota li:last-child{box-shadow:none}
+.nota li b{font-weight:600}
+.nota li small{display:block;color:var(--label2)}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.pop b.inf{color:var(--acc)}
+.infob{display:inline-flex;align-items:center;gap:4px;color:var(--acc);font-size:13px;font-weight:600;vertical-align:middle}
+
+/* ── Propio de esta maqueta ── */
+/* Cola */
+.cola{display:flex;flex-direction:column}
+.qrow{position:relative;display:flex;align-items:flex-start;gap:10px;padding:11px 12px 11px 12px;background:var(--cell);text-align:left;width:100%}
+.qrow+.qrow{box-shadow:inset 0 .5px 0 var(--sep)}
+.qrow[draggable="true"]{cursor:grab}
+.qrow.drag{opacity:.45}
+.qrank{width:22px;height:22px;flex:none;border-radius:99px;display:grid;place-items:center;font-size:11.5px;font-weight:700;background:var(--fill3);color:var(--label2);margin-top:1px;font-variant-numeric:tabular-nums}
+.qrow .l{flex:1;min-width:0}
+.qrow .nm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:15px;font-weight:600}
+.qrow .ln{font-size:13px;color:var(--label2);line-height:17px;margin-top:1px}
+.qrow .ln b{color:var(--label);font-weight:600}
+.qrow .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.qrow .side-a{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:none}
+.tag-piso{font-size:10.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:2px 6px;border-radius:5px;background:color-mix(in srgb,var(--teal) 16%,transparent);color:color-mix(in srgb,var(--teal) 55%,var(--label))}
+.tag-ext{font-size:10.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:2px 6px;border-radius:5px;background:color-mix(in srgb,var(--purple) 13%,transparent);color:color-mix(in srgb,var(--purple) 60%,var(--label))}
+.why{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--label2)}
+.why.am{color:var(--yellow-text)}
+.why.ro{color:var(--red-text)}
+.sem{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600}
+.arr{display:flex;flex-direction:column;gap:4px}
+.arr button{width:30px;height:26px;border-radius:8px;background:var(--fill3);display:grid;place-items:center}
+.arr button:active{background:var(--fill)}
+.cola-h{display:flex;align-items:center;gap:8px;padding:10px 12px 8px;background:var(--cell);font-size:12.5px;color:var(--label2);box-shadow:inset 0 -.5px 0 var(--sep)}
+
+/* Rejilla */
+.prog{display:grid;grid-template-columns:268px minmax(0,1fr);gap:12px;align-items:start}
+.prog .card.cola-c{max-height:640px;overflow-y:auto}
+.rj{background:var(--cell);border-radius:18px;box-shadow:0 0 0 .5px var(--line);overflow:hidden}
+.rj-g{display:grid;grid-template-columns:76px repeat(5,minmax(0,1fr))}
+.rj-dh{padding:7px 6px 6px;font-size:11px;font-weight:600;color:var(--label2);text-transform:uppercase;letter-spacing:.03em;box-shadow:inset .5px 0 0 var(--sep),inset 0 -.5px 0 var(--sep)}
+.rj-dh b{display:block;font-size:16px;color:var(--label);letter-spacing:-.02em;text-transform:none}
+.rj-dh .pubst{display:block;margin-top:3px;font-size:10.5px;font-weight:700;text-transform:none;letter-spacing:0}
+.rj-sala{grid-column:1/-1;padding:6px 10px;font-size:12px;font-weight:700;background:var(--sunk);box-shadow:inset 0 -.5px 0 var(--sep);display:flex;align-items:center;gap:6px}
+.rj-tl{padding:7px 6px;font-size:11.5px;font-weight:600;box-shadow:inset 0 -.5px 0 var(--sep);line-height:14px}
+.rj-tl small{display:block;color:var(--label2);font-weight:500;font-size:10.5px}
+.rj-c{min-height:84px;padding:4px;display:flex;flex-direction:column;gap:4px;box-shadow:inset .5px 0 0 var(--sep),inset 0 -.5px 0 var(--sep);min-width:0;transition:background-color .12s}
+.rj-c.no{background:repeating-linear-gradient(135deg,var(--hatch) 0 6px,transparent 6px 12px)}
+.rj-c.no span{font-size:10.5px;color:var(--label2);padding:4px}
+.rj-c.over{background:color-mix(in srgb,var(--acc-solid) 12%,transparent);box-shadow:inset 0 0 0 2px var(--acc-solid)}
+.rj-c.sug{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--green) 70%,transparent)}
+.cap{display:flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:var(--label2);padding:0 2px}
+.cap .dots{display:flex;gap:2px}
+.cap .dots i{width:6px;height:6px;border-radius:9px;box-shadow:inset 0 0 0 1px var(--label3)}
+.cap .dots i.f{background:var(--acc-solid);box-shadow:none}
+.cap .dots i.x{background:var(--orange);box-shadow:none}
+.cap .ic{color:var(--orange);margin-left:auto}
+.cc{display:block;width:100%;text-align:left;border-radius:8px;padding:4px 6px 5px;font-size:11px;line-height:13.5px;background:color-mix(in srgb,var(--blue) 11%,var(--cell));box-shadow:inset 3px 0 0 var(--acc-solid);color:var(--label);cursor:grab}
+.cc.tent{background:color-mix(in srgb,var(--blue) 5%,var(--cell));box-shadow:inset 3px 0 0 var(--acc-solid),inset 0 0 0 1px color-mix(in srgb,var(--acc-solid) 40%,transparent);background-image:repeating-linear-gradient(135deg,transparent 0 7px,color-mix(in srgb,var(--acc-solid) 6%,transparent) 7px 9px)}
+.cc.rojo{background:var(--red-soft);box-shadow:inset 3px 0 0 var(--red)}
+.cc.mio{outline:2px solid var(--acc-solid);outline-offset:-2px}
+.cc .h{display:flex;align-items:center;gap:3px;font-weight:700;font-variant-numeric:tabular-nums}
+.cc .h .ic{margin-left:auto}
+.cc .h .w{color:var(--orange)}
+.cc .h .r{color:var(--red)}
+.cc .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc .p{color:var(--label2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cc .chg{display:inline-flex;align-items:center;gap:3px;margin-top:2px;font-weight:700;color:var(--orange-text);font-size:10.5px}
+.cc.nuevo{animation:pulse1 .9s ease-out 1}
+@keyframes pulse1{0%{transform:scale(.9);opacity:0}60%{transform:scale(1.03);opacity:1}}
+.libre{display:flex;align-items:center;justify-content:center;gap:4px;min-height:26px;border-radius:8px;font-size:11px;font-weight:600;color:var(--label2);box-shadow:inset 0 0 0 1px var(--dash);background:none;width:100%}
+.libre:active{background:var(--fill4)}
+.cav{font-size:10.5px;line-height:13px;color:var(--orange-text);background:var(--orange-soft);border-radius:7px;padding:4px 6px;display:flex;gap:4px}
+.cav .ic{flex:none;margin-top:1px}
+
+/* Publicar */
+.pub{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:18px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);margin:0 0 12px}
+.pub .tx{flex:1;min-width:200px;font-size:14px}
+.pub .tx b{font-size:15.5px;display:block;letter-spacing:-.02em}
+.pub .tx small{color:var(--label2);font-size:13px}
+
+/* Teléfono: días */
+.dchips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0 12px}
+.dchips button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0 7px;border-radius:14px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);font-size:11.5px;font-weight:600;color:var(--label2)}
+.dchips button b{font-size:19px;color:var(--label);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.dchips button i{width:5px;height:5px;border-radius:9px;background:var(--acc-solid);opacity:.7}
+.dchips button i.o{background:var(--orange);opacity:1}
+.dchips button[aria-pressed="true"]{background:var(--acc-solid);color:#fff}
+.dchips button[aria-pressed="true"] b{color:#fff}
+.dchips button[aria-pressed="true"] i{background:#fff}
+.tcard{margin-bottom:12px}
+.tcard .card-h small{font-size:12.5px;color:var(--label2);font-weight:500}
+.pcx{display:flex;align-items:flex-start;gap:10px;padding:10px 14px;width:100%;text-align:left;position:relative}
+.pcx+.pcx::before,.libre-row::before{content:"";position:absolute;top:0;left:66px;right:0;height:.5px;background:var(--sep)}
+.pcx:active{background:var(--press)}
+.pcx .t{width:44px;flex:none;font-weight:700;font-variant-numeric:tabular-nums;font-size:15px}
+.pcx .t small{display:block;font-weight:500;color:var(--label2);font-size:11.5px}
+.pcx .l{flex:1;min-width:0}
+.pcx .l b{font-weight:600}
+.pcx .l small{display:block;font-size:13px;color:var(--label2)}
+.pcx .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.pcx.tent .t{color:var(--label2)}
+.libre-row{position:relative;padding:8px 14px 10px 66px}
+.libre-row .libre{min-height:36px;font-size:13.5px}
+
+/* Hoja programar */
+.hueco{display:flex;align-items:flex-start;gap:12px;width:100%;padding:12px 14px;text-align:left;position:relative}
+.hueco+.hueco::before{content:"";position:absolute;top:0;left:14px;right:0;height:.5px;background:var(--sep)}
+.hueco:active{background:var(--press)}
+.hueco .d{width:46px;flex:none;text-align:center;border-radius:10px;background:var(--fill4);padding:4px 0;font-size:11px;font-weight:600;color:var(--label2);text-transform:uppercase}
+.hueco .d b{display:block;font-size:19px;color:var(--label);text-transform:none;letter-spacing:-.02em}
+.hueco .l{flex:1;min-width:0;font-size:15px}
+.hueco .l b{font-weight:600}
+.hueco .l small{display:block;font-size:13px;color:var(--label2)}
+.hueco .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.best{font-size:10.5px;font-weight:700;color:var(--green-text);background:var(--green-soft);border-radius:5px;padding:1px 6px;margin-left:4px}
+.resumen-p{display:flex;gap:10px;align-items:center;padding:10px 14px}
+.resumen-p .l{flex:1;min-width:0}
+.resumen-p small{display:block;color:var(--label2);font-size:13px}
+.medsel{display:flex;flex-direction:column}
+.medsel button{display:flex;align-items:center;gap:10px;padding:9px 12px;text-align:left;position:relative;font-size:14.5px}
+.medsel button+button::before{content:"";position:absolute;top:0;left:12px;right:0;height:.5px;background:var(--sep)}
+.medsel button[aria-pressed="true"]{background:var(--sel-bg)}
+.medsel button .l{flex:1;min-width:0}
+.medsel button small{display:block;color:var(--label2);font-size:12.5px}
+.medsel button .ck{color:var(--acc)}
+.cfg-t{width:100%;border-collapse:collapse;font-size:13px}
+.cfg-t th,.cfg-t td{padding:7px 6px;text-align:center;box-shadow:inset 0 -.5px 0 var(--sep)}
+.cfg-t th:first-child,.cfg-t td:first-child{text-align:left}
+.cfg-t th{font-size:11px;color:var(--label2);font-weight:600}
+.tg{display:inline-block;min-width:22px;padding:1px 5px;border-radius:5px;font-size:10.5px;font-weight:700;background:var(--green-soft);color:var(--green-text)}
+.tg.off{background:var(--fill4);color:var(--label3)}
+.switch{width:51px;height:31px;border-radius:99px;background:var(--fill);position:relative;flex:none;transition:background-color .2s}
+.switch::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:99px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15);transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.switch[aria-checked="true"]{background:var(--green)}
+.switch[aria-checked="true"]::after{transform:translateX(20px)}
+
+.cola-c .qrow{flex-wrap:wrap;padding:10px}
+.cola-c .qrow .l{flex:1 1 180px}
+.cola-c .qrow .nm{font-size:14px}
+.cola-c .qrow .ln{font-size:12px;line-height:15px}
+.cola-c .chip{white-space:normal;height:auto;min-height:22px;padding:3px 7px;line-height:14px}
+.qprog{min-height:28px;font-size:12.5px;margin-left:32px}
+
+</style>
+<div id="maq" class="maq"></div>
+<script>
+/* Base común de las maquetas de Quirófano y Agenda. Todo ficticio. Sin red, sin almacenamiento
+   obligatorio, sin alert/confirm/prompt. Cada maqueta define APP (controles, vista, acciones). */
+"use strict";
+const SPRITE = {
+  casa:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  cama:'<path d="M3 7v12M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11" r="2"/>',
+  tijeras:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12"/>',
+  reloj:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  arena:'<path d="M6 3h12M6 21h12M7 3v2a5 5 0 0 0 10 0V3M7 21v-2a5 5 0 0 1 10 0v2"/>',
+  lista:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  mas:'<path d="M12 5v14M5 12h14"/>',
+  dots:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.2"/>',
+  cr:'<path d="M9 6l6 6-6 6"/>', cl:'<path d="M15 6l-6 6 6 6"/>', cd:'<path d="M6 9l6 6 6-6"/>', cu:'<path d="M18 15l-6-6-6 6"/>',
+  x:'<path d="M18 6L6 18M6 6l12 12"/>', check:'<path d="M5 12.5l4.5 4.5L19 7"/>',
+  warn:'<path d="M12 3.5l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  persona:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  personas:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0M16 4.5a3.5 3.5 0 0 1 0 7M18 13.5a7 7 0 0 1 4 6.5"/>',
+  sala:'<path d="M4 21h16M6 21V4h12v17M14 12h.01"/>',
+  caja:'<path d="M21 8l-9-5-9 5 9 5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/>',
+  camara:'<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>',
+  impresora:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
+  compartir:'<path d="M12 3v13M7 8l5-5 5 5M5 13v7h14v-7"/>',
+  descargar:'<path d="M12 3v12M7 10l5 5 5-5M5 20h14"/>',
+  grip:'<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>',
+  arriba:'<path d="M12 19V5M5 12l7-7 7 7"/>', abajo:'<path d="M12 5v14M19 12l-7 7-7-7"/>',
+  capas:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  estrella:'<path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/>',
+  sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  rayo:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  pausa:'<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
+  entrar:'<path d="M10 17l5-5-5-5M15 12H3M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/>',
+  salir:'<path d="M14 17l5-5-5-5M19 12H7M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/>',
+  gota:'<path d="M12 3s7 7.5 7 12a7 7 0 0 1-14 0c0-4.5 7-12 7-12z"/>',
+  doc:'<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  engrane:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  buscar:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  campana:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/>',
+  mover:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  deshacer:'<path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/>',
+  actividad:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  portapapeles:'<rect x="6" y="4" width="12" height="18" rx="2"/><path d="M9 2h6v4H9z"/>',
+  lapiz:'<path d="M4 20h4L20 8l-4-4L4 16z"/>',
+  ojo:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  bandeja:'<path d="M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 13h5l1 3h6l1-3h5"/>',
+  corazon:'<path d="M12 20s-8-5-8-11a4 4 0 0 1 8-2 4 4 0 0 1 8 2c0 6-8 11-8 11z"/>',
+  pastilla:'<rect x="3" y="8" width="18" height="8" rx="4"/><path d="M12 8v8"/>',
+  alergia:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/>'
+};
+function sprite(){
+  return '<svg width="0" height="0" style="position:absolute" aria-hidden="true">'+Object.entries(SPRITE).map(([k,v])=>`<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`).join('')+'</svg>';
+}
+const I=(n,c='')=>`<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const T=(n,color,c='')=>`<span class="tile t-${color} ${c}">${I(n)}</span>`;
+
+/* ── Fechas (sin zona fija: todo es fecha de calendario) ── */
+const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const DIAS3=['dom','lun','mar','mié','jue','vie','sáb'];
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const MES3=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const pd2=n=>String(n).padStart(2,'0');
+const dObj=iso=>{const [y,m,d]=iso.split('-').map(Number);return new Date(Date.UTC(y,m-1,d));};
+const iso=dt=>`${dt.getUTCFullYear()}-${pd2(dt.getUTCMonth()+1)}-${pd2(dt.getUTCDate())}`;
+const addD=(s,n)=>{const d=dObj(s);d.setUTCDate(d.getUTCDate()+n);return iso(d);};
+const dow=s=>dObj(s).getUTCDay();
+const dnum=s=>dObj(s).getUTCDate();
+const diff=(a,b)=>Math.round((dObj(b)-dObj(a))/864e5);
+const fCorta=s=>`${DIAS3[dow(s)]} ${dnum(s)} ${MES3[dObj(s).getUTCMonth()]}`;
+const fLarga=s=>`${DIAS[dow(s)]} ${dnum(s)} de ${MESES[dObj(s).getUTCMonth()]}`;
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const enRango=(f,a,b)=>f>=a&&f<=b;
+const lunesDe=s=>addD(s,-((dow(s)+6)%7));
+const HOY='2026-12-01';
+const hm=m=>`${pd2(Math.floor(m/60)%24)}:${pd2(m%60)}`;
+const aMin=t=>{const [h,m]=t.split(':').map(Number);return h*60+m;};
+
+/* ── Datos ficticios del servicio (mismos en las tres maquetas) ── */
+const SERVICIO='Ortopedia y Traumatología (prueba)';
+const JEFE={n:'Dr. Prueba Jefe',mat:'99110000'};
+const MEDICOS={
+  m1:{n:'Dr. Prueba Uno',mat:'99110001',dias:'Lun y mié · matutino'},
+  m2:{n:'Dra. Prueba Dos',mat:'99110002',dias:'Mar y jue · matutino'},
+  m3:{n:'Dr. Prueba Tres',mat:'99110003',dias:'Lun y mar · vespertino'},
+  m4:{n:'Dr. Prueba Cuatro',mat:'99110004',dias:'Mar y vie · matutino'},
+  m5:{n:'Dr. Prueba Cinco',mat:'99110005',dias:'Mié y vie · vespertino'},
+  m6:{n:'Dr. Prueba Seis',mat:'99110006',dias:'Mar · vespertino'},
+  m7:{n:'Dra. Prueba Siete',mat:'99110007',dias:'Mié y jue · matutino'},
+  m8:{n:'Dr. Prueba Ocho',mat:'99110008',dias:'Jue · vespertino'},
+  m9:{n:'Dra. Prueba Nueve',mat:'99110009',dias:'Vie · matutino'},
+  m10:{n:'Dr. Prueba Diez',mat:'99110010',dias:'Jornada acumulada'}
+};
+const DIAS_QX={m1:[1,3],m2:[2,4],m3:[1,2],m4:[2,5],m5:[3,5],m6:[2],m7:[3,4],m8:[4],m9:[5],m10:[6,0]};
+const NOMR=['','Uno','Dos','Tres','Cuatro','Cinco','Seis','Siete','Ocho','Nueve','Diez','Once','Doce','Trece','Catorce','Quince','Dieciséis','Diecisiete','Dieciocho','Diecinueve','Veinte'];
+const GRADOS=[0,4,3,2,1,1, 4,3,2,1,1, 3,2,1,4,1, 4,3,2,1,1];
+const RESIDENTES={};
+for(let i=1;i<=20;i++) RESIDENTES['r'+i]={n:'Residente Prueba '+NOMR[i],g:'R'+GRADOS[i],gu:'ABCD'[Math.floor((i-1)/5)]};
+const AUSENCIAS=[
+  {who:'m2',tipo:'Vacaciones',ini:'2026-12-01',fin:'2026-12-11',sup:'Dra. Prueba Siete'},
+  {who:'m5',tipo:'Curso o congreso',ini:'2026-12-07',fin:'2026-12-09'},
+  {who:'m8',tipo:'Incapacidad',ini:'2026-12-15',fin:'2026-12-18'},
+  {who:'m1',tipo:'Vacaciones',ini:'2026-12-21',fin:'2027-01-01'},
+  {who:'r3',tipo:'Vacaciones',ini:'2026-11-30',fin:'2026-12-04'},
+  {who:'r11',tipo:'Rotación externa',ini:'2026-11-01',fin:'2026-12-31'},
+  {who:'r12',tipo:'Rotación externa',ini:'2026-11-01',fin:'2026-12-31'},
+  {who:'r13',tipo:'Vacaciones',ini:'2026-12-03',fin:'2026-12-14'},
+  {who:'r14',tipo:'Incapacidad',ini:'2026-12-02',fin:'2026-12-04'},
+  {who:'r18',tipo:'Vacaciones',ini:'2026-12-21',fin:'2027-01-01'}
+];
+const FESTIVOS={'2026-11-16':'Día de la Revolución','2026-12-25':'Navidad','2027-01-01':'Año Nuevo'};
+const guardiaDe=f=>'ABCD'[((diff('2026-12-01',f)%4)+4)%4];
+const ausente=(who,f)=>AUSENCIAS.find(a=>a.who===who&&enRango(f,a.ini,a.fin));
+const nombre=who=>(MEDICOS[who]||RESIDENTES[who]||{n:who}).n;
+function guardiaDelDia(f){
+  const L=guardiaDe(f);
+  const miembros=Object.entries(RESIDENTES).filter(([,r])=>r.gu===L).map(([id,r])=>({id,...r,aus:ausente(id,f)}));
+  const pres=miembros.filter(m=>!m.aus);
+  return {L,miembros,presentes:pres.length,corta:pres.length<2};
+}
+/* Salas: patrón semanal con excepciones por fecha. Turnos de fábrica (editables). */
+const TURNOS={
+  mat:{n:'Matutino',ini:'08:00',fin:'14:00'},
+  vesp:{n:'Vespertino',ini:'14:00',fin:'20:00'},
+  noct:{n:'Nocturno',ini:'20:00',fin:'07:00'},
+  ja1:{n:'J. acumulada · matutino',ini:'07:00',fin:'14:00'},
+  ja2:{n:'J. acumulada · vespertino',ini:'14:00',fin:'20:00'},
+  ja3:{n:'J. acumulada · nocturno',ini:'20:00',fin:'23:00'}
+};
+const SALAS=['Sala 3','Sala 5'];
+const PATRON={1:{'Sala 3':['mat','vesp'],'Sala 5':['mat']},2:{'Sala 3':['mat','vesp','noct'],'Sala 5':[]},3:{'Sala 3':['mat','vesp'],'Sala 5':['mat']},4:{'Sala 3':['mat','vesp','noct'],'Sala 5':[]},5:{'Sala 3':['mat','vesp'],'Sala 5':['mat']},6:{'Sala 3':['ja1','ja2','ja3'],'Sala 5':[]},0:{'Sala 3':['ja1','ja2','ja3'],'Sala 5':[]}};
+const EXCEPCIONES={'2026-12-02':{'Sala 5':{mat:'Cerrada: fumigación'}}};
+const turnoFila=(f,k)=>{const fin=dow(f)===0||dow(f)===6;return fin?{mat:'ja1',vesp:'ja2',noct:'ja3'}[k]:k;};
+function turnosDe(f,sala){
+  if(FESTIVOS[f]) return [];
+  return (PATRON[dow(f)][sala]||[]).filter(t=>!(EXCEPCIONES[f]&&EXCEPCIONES[f][sala]&&EXCEPCIONES[f][sala][t]));
+}
+const DUR={menor:60,mayor:150,alta:360};
+const CXN={menor:'Menor',mayor:'Mayor',alta:'Alta complejidad'};
+const MUERTO=45;
+const PACIENTES={
+  p01:{n:'Paciente Prueba 01',nss:'9900000001',ag:'2F1944OR',cama:'301-A',edad:84,dx:'S72.0 - Fractura subcapital de cadera izquierda',ant:true,est:3,cadera:52},
+  p02:{n:'Paciente Prueba 02',nss:'9900000002',ag:'1M1992OR',cama:'URG',edad:34,dx:'S82.6 - Fractura del maléolo externo derecho',est:1},
+  p03:{n:'Paciente Prueba 03',nss:'9900000003',ag:'2F1968ES',cama:'302-B',edad:58,dx:'S52.5 - Fractura de radio distal izquierdo',est:2},
+  p04:{n:'Paciente Prueba 04',nss:'9900000004',ag:'1M1999OR',cama:'303-A',edad:27,dx:'S82.2 - Fractura de diáfisis de tibia derecha',est:1},
+  p05:{n:'Paciente Prueba 05',nss:'9900000005',ag:'1M1981OR',cama:'304-A',edad:45,dx:'S72.3 - Fractura de diáfisis femoral izquierda',est:3},
+  p06:{n:'Paciente Prueba 06',nss:'9900000006',ag:'3F1959PE',cama:'304-B',edad:67,dx:'S42.2 - Fractura de húmero proximal derecho',alergia:'Penicilina',est:4},
+  p07:{n:'Paciente Prueba 07',nss:'9900000007',ag:'1M1974OR',cama:'305-A',edad:52,dx:'T84.6 - Infección de material de osteosíntesis, tibia izquierda',est:9},
+  p08:{n:'Paciente Prueba 08',nss:'9900000008',ag:'1M1952ES',cama:'Sin cama',edad:74,dx:'S32.4 - Fractura de acetábulo derecho',est:5},
+  p09:{n:'Paciente Prueba 09',nss:'9900000009',ag:'1M2003OR',cama:'306-A',edad:66,dx:'M16.1 - Coxartrosis primaria derecha',est:2},
+  p10:{n:'Paciente Prueba 10',nss:'9900000010',ag:'2F1957OR',cama:'306-B',edad:82,dx:'S72.1 - Fractura intertrocantérica de cadera izquierda',ant:true,est:1,cadera:31},
+  p11:{n:'Paciente Prueba 11',nss:'9900000011',ag:'2F1985OR',cama:'307-A',edad:41,dx:'S42.3 - Fractura de diáfisis humeral izquierda',est:2},
+  p12:{n:'Paciente Prueba 12',nss:'9900000012',ag:'1M1963PE',cama:'307-B',edad:63,dx:'Z47.0 - Retiro de material de osteosíntesis, tibia izquierda',est:1},
+  p13:{n:'Paciente Prueba 13',nss:'9900000013',ag:'1M1990OR',cama:'308-A',edad:79,dx:'S72.0 - Fractura de cuello femoral izquierdo',est:2,cadera:20},
+  p14:{n:'Paciente Prueba 14',nss:'9900000014',ag:'2F1971OR',cama:'308-B',edad:55,dx:'Z47.0 - Retiro de material de osteosíntesis, radio derecho',est:1},
+  p15:{n:'Paciente Prueba 15',nss:'9900000015',ag:'1M1988OR',cama:'309-A',edad:38,dx:'S42.0 - Fractura de clavícula izquierda, tercio medio',est:1},
+  p16:{n:'Paciente Prueba 16',nss:'9900000016',ag:'2F1979OR',cama:'309-B',edad:47,dx:'G56.0 - Síndrome del túnel del carpo derecho',est:1},
+  p17:{n:'Paciente Prueba 17',nss:'9900000017',ag:'1M1977OR',cama:'310-A',edad:49,dx:'S83.2 - Lesión de menisco medial de rodilla derecha',est:4},
+  p18:{n:'Paciente Prueba 18',nss:'9900000018',ag:'2F1960OR',cama:'310-B',edad:66,dx:'S42.2 - Fractura de húmero proximal derecho, 3 fragmentos',est:3,hb:9.4},
+  p19:{n:'Paciente Prueba 19',nss:'9900000019',ag:'1M1968OR',cama:'311-A',edad:58,dx:'T81.4 - Infección de herida quirúrgica de tobillo derecho',est:0},
+  p20:{n:'Paciente Prueba 20',nss:'9900000020',ag:'2F1949OR',cama:'311-B',edad:77,dx:'S72.0 - Fractura de cuello femoral derecho',ant:true,est:6},
+  p21:{n:'Paciente Prueba 21',nss:'9900000021',ag:'1M1965OR',cama:'312-A',edad:61,dx:'T84.6 - Infección de material de osteosíntesis, fémur derecho',est:10},
+  p22:{n:'Paciente Prueba 22',nss:'9900000022',ag:'1M1982ES',cama:'312-B',edad:44,dx:'S42.0 - Fractura de clavícula derecha, tercio distal',est:5},
+  p23:{n:'Paciente Prueba 23',nss:'9900000023',ag:'1M1987OR',cama:'URG',edad:39,dx:'M86.1 - Osteomielitis aguda de calcáneo izquierdo',est:0},
+  p24:{n:'Paciente Prueba 24',nss:'9900000024',ag:'2F1976PE',cama:'313-A',edad:50,dx:'S82.0 - Fractura transversa de rótula derecha',est:2},
+  p26:{n:'Paciente Prueba 26',nss:'9900000026',ag:'4M2018OR',cama:'314-A',edad:8,dx:'S52.5 - Fractura de radio distal izquierdo',est:2},
+  p27:{n:'Paciente Prueba 27',nss:'9900000027',ag:'1M1996OR',cama:'315-A',edad:30,dx:'S82.8 - Fractura bimaleolar de tobillo izquierdo',est:1},
+  p31:{n:'Paciente Prueba 31',nss:'9900000031',ag:'1M1984OR',cama:'Externa',edad:42,dx:'G56.0 - Síndrome del túnel del carpo derecho'},
+  p32:{n:'Paciente Prueba 32',nss:'9900000032',ag:'2F1975OR',cama:'Externa',edad:51,dx:'S83.2 - Lesión de menisco medial de rodilla izquierda'},
+  p33:{n:'Paciente Prueba 33',nss:'9900000033',ag:'1M1990ES',cama:'Externa',edad:36,dx:'Z47.0 - Retiro de material de osteosíntesis, peroné derecho'},
+  p34:{n:'Paciente Prueba 34',nss:'9900000034',ag:'2F1993OR',cama:'Externa',edad:33,dx:'M67.4 - Ganglión (quiste sinovial) de muñeca izquierda'},
+  p35:{n:'Paciente Prueba 35',nss:'9900000035',ag:'1M1970OR',cama:'Externa',edad:56,dx:'M65.3 - Dedo en gatillo, pulgar derecho'},
+  p36:{n:'Paciente Prueba 36',nss:'9900000036',ag:'1M1980OR',cama:'Externa',edad:46,dx:'M75.1 - Síndrome del manguito rotador derecho'}
+};
+const MAT_EST={sin:{n:'Sin pedir',c:'gray'},pedido:{n:'Pedido',c:'yellow'},conf:{n:'Confirmado',c:'green'},nohay:{n:'No hay',c:'red'}};
+/* Cirugías programadas de la semana (y una de diciembre en festivo). orden = lugar dentro del turno. */
+const CIRUGIAS=[
+  {id:'c01',p:'p03',f:'2026-11-30',sala:'Sala 3',t:'mat',o:1,proc:'RAFI de radio distal con placa volar',lado:'Izquierdo',cx:'mayor',m:'m1',mat:{t:'Placa volar 2.4 mm, 7 tornillos',e:'conf'},est:'realizada',pub:true},
+  {id:'c02',p:'p27',f:'2026-11-30',sala:'Sala 3',t:'mat',o:2,proc:'RAFI de tobillo con placa semitubular',lado:'Izquierdo',cx:'mayor',m:'m1',mat:{t:'Placa semitubular 6 orificios, tornillos corticales 3.5',e:'conf'},est:'realizada',pub:true},
+  {id:'c03',p:'p17',f:'2026-11-30',sala:'Sala 5',t:'mat',o:1,proc:'Artroscopia de rodilla con meniscectomía parcial',lado:'Derecho',cx:'mayor',m:'m3',mat:{t:'Equipo de artroscopia, shaver',e:'nohay'},est:'suspendida',pub:true},
+  {id:'c04',p:'p05',f:'2026-12-01',sala:'Sala 3',t:'mat',o:1,proc:'Clavo centromedular de fémur',lado:'Izquierdo',cx:'mayor',m:'m4',mat:{t:'Clavo centromedular de fémur 11×380 mm, 4 pernos',e:'conf'},est:'programada',pub:true,eq:'Arco en C · mesa de tracción'},
+  {id:'c05',p:'p24',f:'2026-12-01',sala:'Sala 3',t:'mat',o:2,proc:'RAFI de rótula con banda de tensión',lado:'Derecho',cx:'mayor',m:'m4',mat:{t:'2 clavillos Kirschner 2.0, alambre 1.2 mm',e:'conf'},est:'programada',pub:true,cambio:'Pasó de 3.ª a 2.ª · 07:52'},
+  {id:'c06',p:'p12',f:'2026-12-01',sala:'Sala 3',t:'mat',o:3,proc:'Retiro de material de tibia',lado:'Izquierdo',cx:'menor',m:'m6',mat:{t:'Caja de extracción de tornillos',e:'conf'},est:'programada',pub:true},
+  {id:'c07',p:'p09',f:'2026-12-01',sala:'Sala 5',t:'mat',o:1,proc:'Artroplastia total de cadera no cementada',lado:'Derecho',cx:'alta',m:'m7',mat:{t:'Prótesis total de cadera no cementada, cabeza 32 mm',e:'conf'},est:'programada',pub:true,eq:'Paquete globular reservado'},
+  {id:'c08',p:'p15',f:'2026-12-01',sala:'Sala 3',t:'vesp',o:1,proc:'RAFI de clavícula con placa anatómica',lado:'Izquierdo',cx:'mayor',m:'m6',mat:{t:'Placa anatómica de clavícula 8 orificios',e:'conf'},est:'programada',pub:true},
+  {id:'c09',p:'p16',f:'2026-12-01',sala:'Sala 3',t:'vesp',o:2,proc:'Liberación del túnel del carpo',lado:'Derecho',cx:'menor',m:'m3',mat:{t:'Sin material',e:'conf'},est:'programada',pub:true},
+  {id:'c10',p:'p13',f:'2026-12-02',sala:'Sala 3',t:'mat',o:1,proc:'Osteosíntesis con tornillos canulados',lado:'Izquierdo',cx:'mayor',m:'m1',mat:{t:'3 tornillos canulados 7.0 mm',e:'pedido'},est:'programada',pub:false},
+  {id:'c11',p:'p18',f:'2026-12-02',sala:'Sala 3',t:'mat',o:2,proc:'RAFI de húmero proximal con placa de bloqueo',lado:'Derecho',cx:'mayor',m:'m7',mat:{t:'Placa de bloqueo de húmero proximal 3 orificios',e:'nohay'},est:'programada',pub:false},
+  {id:'c12',p:'p14',f:'2026-12-02',sala:'Sala 3',t:'vesp',o:1,proc:'Retiro de material de radio',lado:'Derecho',cx:'menor',m:'m3',mat:{t:'Caja de extracción de tornillos',e:'conf'},est:'programada',pub:false},
+  {id:'c13',p:'p11',f:'2026-12-03',sala:'Sala 3',t:'mat',o:1,proc:'RAFI de húmero con placa de compresión',lado:'Izquierdo',cx:'mayor',m:'m2',mat:{t:'Placa de compresión dinámica 4.5, 8 orificios',e:'pedido'},est:'programada',pub:false},
+  {id:'c14',p:'p04',f:'2026-12-04',sala:'Sala 3',t:'mat',o:1,proc:'Clavo centromedular de tibia',lado:'Derecho',cx:'mayor',m:'m4',mat:{t:'Clavo de tibia 9×330 mm, 4 pernos',e:'sin'},est:'programada',pub:false,cond:'VPA pendiente'},
+  {id:'c15',p:'p31',f:'2026-12-04',sala:'Sala 5',t:'mat',o:1,proc:'Liberación del túnel del carpo',lado:'Derecho',cx:'menor',m:'m9',mat:{t:'Sin material',e:'conf'},est:'programada',pub:false,origen:'externa'},
+  {id:'c16',p:'p33',f:'2026-12-04',sala:'Sala 5',t:'mat',o:2,proc:'Retiro de material de peroné',lado:'Derecho',cx:'menor',m:'m9',mat:{t:'Caja de extracción de tornillos',e:'conf'},est:'programada',pub:false,origen:'externa'},
+  {id:'c17',p:'p34',f:'2026-12-04',sala:'Sala 5',t:'mat',o:3,proc:'Resección de ganglión de muñeca',lado:'Izquierdo',cx:'menor',m:'m9',mat:{t:'Sin material',e:'conf'},est:'programada',pub:false,origen:'externa'},
+  {id:'c18',p:'p35',f:'2026-12-04',sala:'Sala 5',t:'mat',o:4,proc:'Liberación de dedo en gatillo',lado:'Derecho',cx:'menor',m:'m9',mat:{t:'Sin material',e:'conf'},est:'programada',pub:false,origen:'externa'},
+  {id:'c19',p:'p26',f:'2026-12-05',sala:'Sala 3',t:'mat',o:1,proc:'Reducción cerrada y clavillos percutáneos de radio',lado:'Izquierdo',cx:'menor',m:'m10',mat:{t:'Clavillos Kirschner 1.6 mm',e:'conf'},est:'programada',pub:false},
+  {id:'c20',p:'p32',f:'2026-12-25',sala:'Sala 3',t:'mat',o:1,proc:'Artroscopia de rodilla con meniscectomía parcial',lado:'Izquierdo',cx:'mayor',m:'m3',mat:{t:'Equipo de artroscopia, shaver',e:'pedido'},est:'programada',pub:false,origen:'externa',conc:true}
+];
+/* Hora calculada dentro del turno: inicio del turno, duración de fábrica y 45 min de tiempo muerto. */
+function horasTurno(lista,tk){
+  let t=aMin(TURNOS[tk].ini);
+  return lista.slice().sort((a,b)=>a.o-b.o).map(c=>{const ini=c.horaFija?aMin(c.horaFija):t;const fin=ini+DUR[c.cx];t=fin+MUERTO;return {c,ini,fin};});
+}
+function cargaTurno(lista,tk){
+  const n=lista.length; if(!n) return [];
+  const av=[]; const alta=lista.filter(c=>c.cx==='alta').length; const may=lista.filter(c=>c.cx!=='menor').length;
+  if(alta&&n>1) av.push('Una cirugía de alta complejidad ocupa el turno completo.');
+  else if(n>=4) av.push(`${n} cirugías: probablemente no alcancen a salir todas por los tiempos muertos.`);
+  else if(n===3&&may>0) av.push('3 cirugías con alguna mayor: probablemente no alcancen a salir.');
+  const hs=horasTurno(lista,tk); const finT=aMin(TURNOS[tk].fin)<aMin(TURNOS[tk].ini)?aMin(TURNOS[tk].fin)+1440:aMin(TURNOS[tk].fin);
+  const ult=hs[hs.length-1]; if(ult&&ult.fin>finT&&!av.length) av.push(`La estimación termina a las ${hm(ult.fin)}, después del fin del turno (${TURNOS[tk].fin}).`);
+  return av;
+}
+
+/* ── Estado, controles de la maqueta y despacho de acciones ── */
+const S={dev:(window.innerWidth<760?'tel':'pc'),rol:'jefe',tema:'auto',flujo:null,menu:false};
+let APP=null;
+function set(p){Object.assign(S,p);render();}
+function aplicarTema(){const r=document.documentElement;if(S.tema==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',S.tema==='claro'?'light':'dark');}
+function seg(key,opts,label){
+  return `<span class="mgrp">${label?`<span class="mseg-l">${label}</span>`:''}<span class="mseg" role="group" aria-label="${esc(label||key)}">${opts.map(([v,t])=>`<button aria-pressed="${S[key]===v}" data-act="ctl:${key}:${v}">${t}</button>`).join('')}</span></span>`;
+}
+function barra(){
+  const c=APP.controles||[];
+  return `<header class="maq-bar glass"><div class="maq-row">
+    <div class="maq-t">${T(APP.icono||'cal',APP.color||'blue')}<span><b>${esc(APP.titulo)}</b><small>Maqueta para aprobar · Argus</small></span></div>
+    <span class="flow-meter ${S.flujo?'on':''}" aria-live="polite">${S.flujo?`${I('actividad','s13')} ${esc(S.flujo.n)} toque${S.flujo.n===1?'':'s'} · ${esc(S.flujo.nom)}`:''}</span>
+    ${seg('dev',[['tel','Teléfono'],['pc','Computadora']])}
+    ${c.includes('rol')?seg('rol',[['jefe','Jefe'],['base','Médico de base'],['res','Residente']]):''}
+    ${(APP.extraControles?APP.extraControles():'')}
+    ${seg('tema',[['auto','Auto'],['claro','Claro'],['oscuro','Oscuro']])}
+  </div></header>`;
+}
+function rolNombre(){return S.rol==='jefe'?{n:JEFE.n,r:'Jefe de servicio',i:'DP'}:S.rol==='base'?{n:'Dr. Prueba Uno',r:'Médico de base',i:'PU'}:{n:'Residente Prueba Seis',r:'Residente R4 · Guardia B',i:'RS'};}
+
+/* Marco de escritorio: barra lateral de vidrio, barra superior y contenido. */
+function marcoPC({amb='c',side,arriba,cuerpo,hoja='',fecha}){
+  const p=rolNombre();
+  return `<div class="win" id="win"><div class="amb ${amb}"></div>
+  <nav class="side glass g40" aria-label="Secciones">
+    <div class="svc"><span class="svc-ava">OT</span><span><b>${SERVICIO.replace(' (prueba)','<br>(prueba)')}</b><small>${I('warn','s11')} Datos de prueba${S.rol==='jefe'?' · Jefatura':''}</small></span></div>
+    <div class="sb-grow">${side}</div>
+    <div class="sb-foot">
+      ${S.rol==='jefe'?`<button class="sb-item sb-gear" data-act="cfg">${I('engrane','s15')}<span class="lbl">Configuración</span><span class="cnt">2</span></button>`:''}
+      <div class="me"><span class="ava">${p.i}</span><span><b>${p.n}</b>${p.r}</span></div>
+      <div class="marca" translate="no">Argus V1 · by Dr. Ancona · TyO</div>
+    </div>
+  </nav>
+  <div class="main">
+    <div class="tbar">${arriba}<span class="when num">${fecha}</span></div>
+    <div class="content" id="cont">${cuerpo}</div>
+  </div>${hoja}</div>`;
+}
+function marcoTel({amb='c',arriba,cuerpo,tabs,hoja='',menu=''}){
+  return `<div class="phone"><div class="screen" id="scr"><div class="amb ${amb}"></div>
+    <div class="sbar"><span>9:41</span><span class="isl"></span><span>●●● ▮</span></div>
+    <div class="pscroll" id="cont"><div class="ptop">${arriba}</div>${cuerpo}<div class="pmarca" translate="no">Argus V1 · by Dr. Ancona · TyO</div></div>
+    ${tabs?`<nav class="tabbar glass g40" aria-label="Pestañas">${tabs}</nav>`:''}
+    ${menu}${hoja}
+  </div></div>`;
+}
+const sbItem=(act,ic,col,lbl,cur,cnt='')=>`<button class="sb-item" data-act="${act}" ${cur?'aria-current="page"':''}>${T(ic,col)}<span class="lbl">${lbl}</span>${cnt}</button>`;
+const tab=(act,ic,lbl,cur)=>`<button data-act="${act}" ${cur?'aria-current="page"':''}>${I(ic)}<span>${lbl}</span></button>`;
+function hojaHTML({titulo,izq='',der='',cuerpo,pie='',wide=false,id='hoja'}){
+  return `<div class="velo" data-act="cerrarHoja" data-nof="1"></div><div class="sheet ${wide?'wide':''}" role="dialog" aria-modal="true" aria-label="${esc(titulo)}" id="${id}">
+    <div class="sh-grab"></div><div class="sh-h"><span class="side-b">${izq}</span><h2>${titulo}</h2><span class="side-b">${der}</span></div>
+    <div class="sh-b">${cuerpo}</div>${pie?`<div class="sh-f">${pie}</div>`:''}</div>`;
+}
+
+/* «Por decidir»: etiqueta discreta; al tocarla dice la pregunta en una línea. */
+const info=(t,txt,lbl='')=>`<button class="infob" data-info="${esc(txt)}" data-infot="${esc(t)}" data-nof="1" aria-label="${esc(t)}">${I('info','s15')}${lbl}</button>`;
+function pd(k){const q=APP.PD[k];if(!q) return '';return `<button class="pd" data-pd="${k}" data-nof="1" aria-label="Por decidir: ${esc(q)}">por decidir</button>`;}
+let popEl=null;
+function cerrarPop(){if(popEl){popEl.remove();popEl=null;}}
+function abrirPop(el){
+  cerrarPop();const k=el.dataset.pd;popEl=document.createElement('div');popEl.className='pop';popEl.setAttribute('role','status');
+  popEl.innerHTML=k?`<b>Por decidir</b>${esc(APP.PD[k])}`:`<b class="inf">${esc(el.dataset.infot||'Qué significa')}</b>${esc(el.dataset.info)}`;document.body.appendChild(popEl);
+  const r=el.getBoundingClientRect();const w=popEl.offsetWidth,h=popEl.offsetHeight;
+  let x=Math.min(Math.max(8,r.left+r.width/2-w/2),window.innerWidth-w-8);let y=r.bottom+8;if(y+h>window.innerHeight-8) y=Math.max(8,r.top-h-8);
+  popEl.style.left=x+'px';popEl.style.top=y+'px';
+}
+let toastT=null;
+function toast(msg,deshacer){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');
+  t.innerHTML=`${I('check')}<span>${msg}</span>${deshacer?`<button data-act="${deshacer}" data-nof="1">Deshacer</button>`:''}`;
+  document.body.appendChild(t);clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),4200);
+}
+/* Contador de toques del flujo en curso (se muestra en la barra de la maqueta). */
+function flujo(nom){S.flujo={nom,n:1};}
+function finFlujo(msg){const n=S.flujo?S.flujo.n:0;S.flujo=null;toast(`${msg} · ${n} toque${n===1?'':'s'}`);}
+
+/* Escala de la ventana de escritorio al ancho disponible (la página nunca se desplaza de lado). */
+function ajustar(){
+  const fit=document.getElementById('fit');const win=document.getElementById('win');if(!fit||!win) return;
+  const W=fit.clientWidth;const s=Math.min(1,W/1280);win.style.transform=`scale(${s})`;
+  const z=document.getElementById('sizer');z.style.width=(1280*s)+'px';z.style.height=(820*s)+'px';
+  const h=document.getElementById('fithint');if(h) h.hidden=s>=.75;
+}
+let scrollGuard={};
+function render(){
+  cerrarPop();aplicarTema();
+  const c=document.getElementById('cont');if(c) scrollGuard[S.vistaClave||'x']=c.scrollTop;
+  const raiz=document.getElementById('maq');
+  const app=APP.vista();
+  const escena=S.dev==='pc'?`<div class="fit" id="fit"><div class="fit-sizer" id="sizer">${app}</div></div><p class="fit-hint" id="fithint" hidden>Vista reducida para caber en esta pantalla. En un teléfono, usa «Teléfono».</p>`:`<div class="stage">${app}</div>`;
+  raiz.innerHTML=`${barra()}<p class="maq-note">${I('info')}<span>${APP.nota()}</span></p>${escena}${notas()}`;
+  const n=document.getElementById('cont');if(n&&S.mantener){n.scrollTop=scrollGuard[S.vistaClave||'x']||0;}
+  S.mantener=false;
+  if(S.dev==='pc') ajustar();
+  if(APP.despues) APP.despues();
+}
+function notas(){
+  const tq=APP.toques.map(([f,n,d])=>`<tr><td><b>${f}</b>${d?`<br><span class="muted">${d}</span>`:''}</td><td class="n">${n}</td></tr>`).join('');
+  const pds=Object.entries(APP.PD).map(([,q])=>`<li>${esc(q)}</li>`).join('');
+  return `<section class="notas"><div class="nota"><h2>Toques contados</h2><p>Del primer toque a «listo», en el camino normal. El contador de la barra los cuenta en vivo al recorrer cada flujo.</p><table><tr><th>Flujo</th><th style="text-align:right">Toques</th></tr>${tq}</table></div>
+  <div class="nota"><h2>Por decidir (${Object.keys(APP.PD).length})</h2><p>Lo que aún no está decidido se muestra con mi mejor propuesta y la etiqueta ${'<span class="pd" style="pointer-events:none">por decidir</span>'}. Lo demás ya está decidido.</p><ol>${pds}</ol></div>
+  ${APP.notaExtra?APP.notaExtra():''}</section>`;
+}
+document.addEventListener('click',e=>{
+  const p=e.target.closest('[data-pd],[data-info]');if(p){e.preventDefault();e.stopPropagation();abrirPop(p);return;}
+  cerrarPop();
+  const el=e.target.closest('[data-act]');if(!el) return;
+  const [fn,...args]=el.dataset.act.split(':');
+  if(fn==='ctl'){S[args[0]]=args[1];if(args[0]==='dev'||args[0]==='rol'){S.flujo=null;S.hoja=null;S.menu=false;if(APP.alCambiar)APP.alCambiar(args[0]);}render();return;}
+  if(S.flujo&&!el.dataset.nof) S.flujo.n++;
+  const f=APP.act[fn];if(f){f(...args,el,e);}else if(fn==='cerrarHoja'){S.hoja=null;S.flujo=null;render();}else{toast(fn==='cfg'?'Configuración del servicio: no es parte de esta maqueta':'No es parte de esta maqueta');}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(popEl){cerrarPop();return;}if(S.hoja||S.menu){S.hoja=null;S.menu=false;S.flujo=null;render();}}});
+window.addEventListener('resize',()=>{if(S.dev==='pc') ajustar();cerrarPop();});
+window.addEventListener('scroll',cerrarPop,{passive:true});
+function arrancar(app){APP=app;document.getElementById('maq').insertAdjacentHTML('beforebegin',sprite());if(APP.inicio)APP.inicio();render();}
+
+/* ── Propio de esta maqueta ── */
+/* Quirófano: cola quirúrgica única y programación (rejilla sala × turno). */
+const MANANA='2026-12-02';
+Object.assign(PACIENTES,{
+  p28:{n:'Paciente Prueba 28',nss:'9900000028',ag:'4F2020OR',cama:'316-A',edad:6,dx:'S42.4 - Fractura supracondílea de húmero izquierdo',est:1},
+  p37:{n:'Paciente Prueba 37',nss:'9900000037',ag:'2F1981OR',cama:'Externa',edad:45,dx:'M77.1 - Epicondilitis lateral derecha'},
+  p38:{n:'Paciente Prueba 38',nss:'9900000038',ag:'1M1994OR',cama:'Externa',edad:32,dx:'Z47.0 - Retiro de material de osteosíntesis, clavícula izquierda'}
+});
+const LABS={p06:'2026-12-03',p10:'2026-12-05'};
+const COLA0=[
+  {id:'q1',p:'p01',or:'piso',proc:'Hemiartroplastia bipolar cementada',lado:'Izquierdo',cx:'mayor',m:'m4',mat:{t:'Prótesis bipolar, vástago cementado',e:'pedido'},cond:'VPO condicionada: control de glucosa',sol:'2026-11-29'},
+  {id:'q2',p:'p10',or:'piso',proc:'Clavo cefalomedular corto',lado:'Izquierdo',cx:'mayor',m:'m1',mat:{t:'Clavo cefalomedular 10×170 mm',e:'sin'},sol:'2026-11-30'},
+  {id:'q3',p:'p21',or:'piso',proc:'Retiro de material y lavado quirúrgico de fémur',lado:'Derecho',cx:'mayor',m:'m5',mat:{t:'Sin material (tomar cultivos)',e:'conf'},sol:'2026-11-24'},
+  {id:'q4',p:'p07',or:'piso',proc:'Lavado quirúrgico y retiro de material de tibia',lado:'Izquierdo',cx:'mayor',m:'m8',mat:{t:'Caja de extracción de tornillos',e:'conf'},sol:'2026-11-25'},
+  {id:'q5',p:'p08',or:'piso',proc:'RAFI de acetábulo',lado:'Derecho',cx:'alta',m:'m4',mat:{t:'Placas de reconstrucción pélvica 3.5',e:'pedido'},sol:'2026-11-28'},
+  {id:'q6',p:'p06',or:'piso',proc:'RAFI de húmero proximal con placa de bloqueo',lado:'Derecho',cx:'mayor',m:'m7',mat:{t:'',e:'sin'},cond:'Falta VPA (valoración preanestésica)',sol:'2026-11-28'},
+  {id:'q7',p:'p28',or:'piso',proc:'Reducción cerrada y clavillos percutáneos',lado:'Izquierdo',cx:'menor',m:'m10',mat:{t:'Clavillos Kirschner 1.6 mm',e:'conf'},sol:'2026-12-01'},
+  {id:'q8',p:'p36',or:'ext',proc:'Artroscopia de hombro con reparación del manguito',lado:'Derecho',cx:'mayor',m:'m3',mat:{t:'2 anclas de sutura 5.0',e:'sin'},hab:21,inc:'Riesgo de trabajo',incIni:'2026-08-18',conc:false,val:'Sí, apto',sol:'2026-10-30',sm:'Dr. Prueba Tres'},
+  {id:'q9',p:'p37',or:'ext',proc:'Liberación de epicóndilo',lado:'Derecho',cx:'menor',m:'m9',mat:{t:'Sin material',e:'conf'},hab:16,inc:'Enfermedad general',incIni:'2026-10-12',conc:true,val:'Sí, apto',sol:'2026-11-06',sm:'Dra. Prueba Nueve'},
+  {id:'q10',p:'p38',or:'ext',proc:'Retiro de material de clavícula',lado:'Izquierdo',cx:'menor',m:'m6',mat:{t:'Caja de extracción de tornillos',e:'conf'},hab:6,inc:'Sin incapacidad',conc:false,val:'No tiene',cond:'Sin valoración preoperatoria',sol:'2026-11-23',sm:'Dr. Prueba Seis'}
+];
+Object.assign(S,{vista:'prog',dia:MANANA,ini:0,cx:CIRUGIAS.map(c=>JSON.parse(JSON.stringify(c))),cola:[],manual:false,reac:false,pub:false,pubHora:null,hoja:null,b:null,seq:1,ultimo:null});
+const HORA_AHORA='12:34';
+const esPiso=q=>q.or==='piso';
+function razon(q){
+  const p=PACIENTES[q.p];
+  if(p.cadera) return {k:0,v:-p.cadera,txt:`Cadera · reloj ${p.cadera} h`,c:p.cadera>=48?'ro':p.cadera>=24?'am':''};
+  if(!esPiso(q)) return {k:3,v:-q.hab,txt:`Externa · ${q.hab} días hábiles`,c:''};
+  if(p.est>=7) return {k:1,v:-p.est,txt:`Estancia ${p.est} días`,c:''};
+  if(p.edad<=12) return {k:2,v:-p.est,txt:`Niño · ${p.edad} años`,c:''};
+  if(p.edad>=65) return {k:2,v:-p.est,txt:`Adulto mayor · ${p.edad} años`,c:''};
+  return {k:2.5,v:-p.est,txt:`Estancia ${p.est} días`,c:''};
+}
+const sugerido=l=>l.slice().sort((a,b)=>{const x=razon(a),y=razon(b);return x.k-y.k||x.v-y.v;});
+S.cola=sugerido(COLA0.map(q=>JSON.parse(JSON.stringify(q))));
+const diasVent=()=>dias5(addD(MANANA,S.ini*5));
+function dias5(a){const o=[];for(let i=0;i<5;i++)o.push(addD(a,i));return o;}
+const filaDisp=(f,sala,k)=>turnosDe(f,sala).includes(turnoFila(f,k));
+const enCelda=(f,sala,k,ex)=>S.cx.filter(c=>c.f===f&&c.sala===sala&&c.t===k&&c.est!=='suspendida'&&c.id!==ex).sort((a,b)=>a.o-b.o);
+const FILAS=[['Sala 3','mat'],['Sala 3','vesp'],['Sala 3','noct'],['Sala 5','mat']];
+const semColor=h=>h>=20?'var(--red)':h>=15?'var(--yellow)':'var(--green)';
+function sinMargen(f,exId){
+  let libres=0;FILAS.forEach(([s,k])=>{if(filaDisp(f,s,k)&&k!=='noct'&&enCelda(f,s,k,exId).length<2) libres++;});return libres===0;
+}
+/* Avisos al programar: ninguno impide. */
+function avisosPara(x,f,sala,k,exId){
+  const out=[];const p=PACIENTES[x.p];const m=MEDICOS[x.m];
+  const a=ausente(x.m,f);
+  if(a) out.push(['o','persona',`${m.n} de ${a.tipo.toLowerCase()} ese día: busca suplente`]);
+  else if(!DIAS_QX[x.m].includes(dow(f))) out.push(['y','persona',`No es día quirúrgico de ${m.n} (${MEDICOS[x.m].dias})`]);
+  if(FESTIVOS[f]) out.push(['o','estrella',`${FESTIVOS[f]}: festivo, solo urgencias`]);
+  if(!filaDisp(f,sala,k)) out.push(['o','sala',`${sala} sin ${TURNOS[turnoFila(f,k)].n.toLowerCase()} ese día`]);
+  const lista=[...enCelda(f,sala,k,exId),{...x,o:99}];
+  cargaTurno(lista,turnoFila(f,k)).forEach(t=>out.push(['o','reloj',t]));
+  if(p.hb&&p.hb<10) out.push(['y','gota',`Hb ${p.hb} g/dL (menor de 10)`]);
+  if(LABS[x.p]&&LABS[x.p]<f) out.push(['y','doc',`Laboratorios vencen el ${fCorta(LABS[x.p])}, antes de la cirugía`]);
+  if(x.cond) out.push(['y','warn',`Programado con condición: ${x.cond}`]);
+  if(x.mat&&x.mat.e==='nohay') out.push(['r','caja','Material: no hay']);
+  else if(x.mat&&x.mat.e!=='conf') out.push(['y','caja',`Material sin confirmar (${MAT_EST[x.mat.e].n.toLowerCase()})`]);
+  if(p.cama==='Sin cama'||p.cama==='URG') out.push(['y','cama','Paciente sin cama (en urgencias)']);
+  if(sinMargen(f,exId)||(lista.length>=2&&k!=='noct'&&FILAS.filter(([s,kk])=>filaDisp(f,s,kk)&&kk!=='noct'&&!(s===sala&&kk===k)).every(([s,kk])=>enCelda(f,s,kk,exId).length>=2))) out.push(['g','info','Ese día queda sin margen para urgencias']);
+  return out;
+}
+const avHTML=l=>l.length?`<div class="av-list">${l.map(([c,ic,t])=>`<div class="av ${c}">${I(ic,'s15')}<span>${esc(t)}</span></div>`).join('')}</div>`:`<div class="av g">${I('check','s15')}<span>Sin avisos</span></div>`;
+const avChips=l=>l.map(([c,ic,t])=>`<span class="chip ${c==='o'?'orange':c==='r'?'red':c==='y'?'yellow':''}">${I(ic)}${esc(t.length>54?t.slice(0,52)+'…':t)}</span>`).join('');
+function huecos(x,exId,n=4){
+  const c=[];diasVent().concat(S.ini===0?[]:[]).forEach((f,di)=>FILAS.forEach(([s,k])=>{
+    if(!filaDisp(f,s,k)) return;const l=enCelda(f,s,k,exId);const av=avisosPara(x,f,s,k,exId);
+    const sc=av.filter(a=>a[0]==='o'||a[0]==='r').length*10+av.filter(a=>a[1]==='persona'||a[1]==='reloj').length*3+di*.5+(k==='noct'?6:0)+l.length*.3;
+    const h=horasTurno([...l,{...x,o:99}],turnoFila(f,k)).pop();
+    c.push({f,s,k,o:l.length+1,ini:h.ini,av,sc});}));
+  return c.sort((a,b)=>a.sc-b.sc).slice(0,n);
+}
+
+/* ── Cola ── */
+function qRow(q,i,compacto){
+  const p=PACIENTES[q.p];const r=razon(q);const jefe=S.rol==='jefe';
+  const estado=q.cond?`<span class="chip orange">${I('warn')}${esc(q.cond)}</span>`:'<span class="chip green">'+I('check')+'Listo</span>';
+  const mat=q.mat.e==='nohay'?`<span class="chip red">${I('caja')}No hay material</span>`:'';
+  const ext=!esPiso(q)?`<span class="sem"><span class="dot" style="background:${semColor(q.hab)}"></span>${q.hab} días hábiles</span>`:'';
+  const mio=S.rol==='base'&&q.m==='m1';
+  return `<div class="qrow" ${jefe&&S.dev==='pc'?`draggable="true" data-drag="q:${q.id}"`:''}>
+    <span class="qrank">${i+1}</span>
+    <button class="l" data-act="verq:${q.id}" style="text-align:left">
+      <span class="nm">${p.n}<span class="${esPiso(q)?'tag-piso':'tag-ext'}">${esPiso(q)?'Piso':'Externa'}</span>${p.alergia?`<span style="color:var(--clinica)">${I('alergia','s13')}</span>`:''}${p.ant?`<span style="color:var(--clinica)">${I('gota','s13')}</span>`:''}${mio?'<span class="chip blue">Tuyo</span>':''}</span>
+      <span class="ln"><b>${esc(q.proc)}</b> · ${q.lado.toLowerCase()} · ${CXN[q.cx]}</span>
+      ${compacto?'':`<span class="ln">${esc(p.dx)}</span><span class="ln">${esPiso(q)?`Cama ${p.cama} · ${p.edad} años · tratante ${MEDICOS[q.m].n}`:`${p.edad} años · ${q.inc} · solicitó ${q.sm}`}</span>`}
+      <span class="chips"><span class="why ${r.c}">${I(p.cadera?'reloj':esPiso(q)?'cama':'cal','s13')}${r.txt}</span>${ext}${estado}${mat}</span>
+    </button>
+    ${compacto&&jefe&&!S.reac?'':`<span class="side-a">${jefe?(S.reac?`<span class="arr"><button data-act="subir:${q.id}" aria-label="Subir">${I('cu','s15')}</button><button data-act="bajar:${q.id}" aria-label="Bajar">${I('cd','s15')}</button></span>`:`<button class="btn tint" data-act="programar:${q.id}">Programar</button>`):''}</span>`}
+    ${compacto&&jefe&&!S.reac?`<button class="btn tint qprog" data-act="programar:${q.id}">Programar</button>`:''}
+  </div>`;
+}
+function colaHTML(compacto){
+  const n=S.cola.length,np=S.cola.filter(esPiso).length,nc=S.cola.filter(q=>q.cond).length;
+  return `<div class="card ${compacto?'cola-c':''}"><div class="cola-h">${compacto?`<b style="color:var(--label);font-size:14px">Cola</b><span>${n} · ${nc} con condición</span>`:`<span>${n} en cola · ${np} piso · ${n-np} externa · ${nc} con condición</span>`}<span class="grow"></span>${S.rol==='jefe'?`<button class="btn plain" style="min-height:28px" data-act="reac">${S.reac?'Listo':'Reacomodar'}</button>${S.reac?pd('reacomodar'):''}`:''}</div>
+    ${S.manual?`<div class="cola-h" style="color:var(--label)">${I('lapiz','s13')}Orden ajustado a mano<span class="grow"></span><button class="btn plain" style="min-height:28px" data-act="restablecer">Volver al sugerido</button></div>`:''}
+    <div class="cola">${S.cola.map((q,i)=>qRow(q,i,compacto)).join('')}</div></div>
+    ${compacto?'':`<p class="small muted" style="margin:10px 6px 0">Orden sugerido: cadera con reloj corriendo → mayor estancia → niños y adultos mayores; después externa con su semáforo a 20 días hábiles. El jefe reacomoda. ${pd('pisoPesa')} ${pd('caderaColores')} ${pd('semaforo')}</p>`}`;
+}
+
+/* ── Rejilla (computadora) ── */
+function ccHTML(c,f){
+  const p=PACIENTES[c.p];const tk=turnoFila(f,c.t);const h=horasTurno(enCelda(f,c.sala,c.t),tk).find(x=>x.c.id===c.id);
+  const aus=ausente(c.m,f);const rojo=c.mat.e==='nohay';
+  const ic=aus?`<span class="w">${I('persona','s11')}</span>`:rojo?`<span class="r">${I('caja','s11')}</span>`:c.cond?`<span class="w">${I('warn','s11')}</span>`:'';
+  return `<button class="cc ${c.pub?'':'tent'} ${rojo?'rojo':''} ${S.rol==='base'&&c.m==='m1'?'mio':''} ${S.ultimo===c.id?'nuevo':''}" ${S.rol==='jefe'?`draggable="true" data-drag="c:${c.id}"`:''} data-act="vercx:${c.id}">
+    <span class="h">${c.horaFija?'':'~'}${hm(h.ini)}${ic}</span><span class="n">${p.n.replace('Paciente ','')}</span><span class="p">${esc(c.proc)}</span>${c.cambio?`<span class="chg">${I('lapiz','s11')}Cambió</span>`:''}</button>`;
+}
+function capHTML(l,k,f){
+  const tk=turnoFila(f,k);const av=cargaTurno(l,tk);const n=Math.max(2,l.length);
+  return `<div class="cap"><span class="dots">${Array.from({length:n},(_,i)=>`<i class="${i<l.length?(i>=2&&av.length?'x':'f'):''}"></i>`).join('')}</span>${l.length?`${l.length}`:'Libre'}${av.length?I('warn','s11'):''}</div>`;
+}
+function rejillaPC(){
+  const ds=diasVent();const jefe=S.rol==='jefe';
+  const head=`<div class="rj-g"><div class="rj-dh" style="box-shadow:inset 0 -.5px 0 var(--sep)"></div>${ds.map(f=>`<div class="rj-dh">${DIAS3[dow(f)]}<b>${dnum(f)} ${MES3[dObj(f).getUTCMonth()]}</b>${f===MANANA?`<span class="pubst" style="color:${S.pub?'var(--green-text)':'var(--label2)'}">${S.pub?'Publicada':'Mañana · tentativa'}</span>`:dow(f)===6||dow(f)===0?'<span class="pubst muted">Jornada acumulada</span>':'<span class="pubst muted">Tentativa</span>'}</div>`).join('')}</div>`;
+  const salas=SALAS.map(s=>{
+    const rows=FILAS.filter(([ss])=>ss===s).map(([,k])=>`<div class="rj-g"><div class="rj-tl">${TURNOS[k].n}<small>${TURNOS[k].ini}–${TURNOS[k].fin}</small>${k==='noct'?pd('nocturno'):''}</div>${ds.map(f=>{
+      if(!filaDisp(f,s,k)){const ex=EXCEPCIONES[f]&&EXCEPCIONES[f][s]&&EXCEPCIONES[f][s][k];return `<div class="rj-c no"><span>${FESTIVOS[f]?FESTIVOS[f]+' · solo urgencias':ex?ex+' (excepción)':'Sin sala'}</span></div>`;}
+      const l=enCelda(f,s,k);const tk=turnoFila(f,k);const av=cargaTurno(l,tk);
+      return `<div class="rj-c" data-drop="${f}|${s}|${k}">${dow(f)===6||dow(f)===0?`<div class="cap" style="color:var(--green-text)">${TURNOS[tk].ini}–${TURNOS[tk].fin}</div>`:''}${capHTML(l,k,f)}${l.map(c=>ccHTML(c,f)).join('')}${av.length?`<div class="cav">${I('warn','s11')}<span>${esc(av[0])}</span></div>`:''}${jefe?`<button class="libre" data-act="aqui:${f}|${s}|${k}">${I('mas','s11')}Lugar libre</button>`:''}</div>`;}).join('')}</div>`).join('');
+    return `<div class="rj-sala">${I('sala','s13')}${s}${s==='Sala 3'?' · <span class="muted" style="font-weight:500">patrón: lun a vie mat. y vesp.; nocturno mar y jue; jornada acumulada sáb y dom</span> '+pd('jaTramos'):' · <span class="muted" style="font-weight:500">patrón: lun, mié y vie matutino</span>'}</div>${rows}`;}).join('');
+  return `<div class="rj">${head}${salas}</div>`;
+}
+function pubHTML(){
+  const l=S.cx.filter(c=>c.f===MANANA&&c.est!=='suspendida');
+  if(S.rol!=='jefe') return `<div class="pub"><span class="tile t-${S.pub?'green':'gray'}">${I(S.pub?'check':'reloj')}</span><div class="tx"><b>Mañana, ${fLarga(MANANA)}: ${S.pub?'publicada':'tentativa'}</b><small>${S.pub?`Publicada a las ${S.pubHora} por el jefe.`:'La publica el jefe; hasta entonces puede cambiar.'} ${pd('residentesVen')}</small></div></div>`;
+  return `<div class="pub"><span class="tile t-${S.pub?'green':'blue'} lg">${I(S.pub?'check':'cal')}</span><div class="tx"><b>Mañana, ${fLarga(MANANA)} · ${l.length} cirugías · ${S.pub?'publicada':'tentativa'}</b><small>${S.pub?`Publicada a las ${S.pubHora}. Lo que cambies desde ahora queda marcado «Cambió». ${pd('cambioTardio')}`:'Antes de publicar es tentativa. Al publicar se imprime la hoja del día y el residente prepara a los pacientes.'}</small></div>${S.pub?`<button class="btn gray" data-act="verHoja">${I('doc','s15')}Hoja del día</button>`:`<button class="btn solid" data-act="publicar">Publicar programación de mañana</button>`}</div>`;
+}
+function navDias(){
+  const ds=diasVent();
+  return `<div class="hstack">${S.ini===0?`<span class="navb" style="opacity:.35" aria-hidden="true">${I('cl','s15')}</span>`:`<button class="navb" data-act="vent:-1" aria-label="Días anteriores">${I('cl','s15')}</button>`}<b style="font-size:16px;letter-spacing:-.02em">${dnum(ds[0])} – ${dnum(ds[4])} ${MES3[dObj(ds[4]).getUTCMonth()]}</b><button class="navb" data-act="vent:1" aria-label="Ver más días">${I('cr','s15')}</button>${S.ini>0?`<span class="chip yellow">Más allá de 5 días</span>`:''}${pd('horizonte')}</div>`;
+}
+
+/* ── Teléfono: semana por día ── */
+function semanaTel(){
+  const ds=diasVent();const jefe=S.rol==='jefe';if(!ds.includes(S.dia)) S.dia=ds[0];
+  const chips=`<div class="dchips" role="group" aria-label="Día">${ds.map(f=>{const l=S.cx.filter(c=>c.f===f&&c.est!=='suspendida');const av=FILAS.some(([s,k])=>cargaTurno(enCelda(f,s,k),turnoFila(f,k)).length)||l.some(c=>ausente(c.m,f)||c.mat.e==='nohay');return `<button aria-pressed="${S.dia===f}" data-act="dia:${f}">${DIAS3[dow(f)]}<b>${dnum(f)}</b><span class="hstack" style="gap:2px">${l.slice(0,4).map(()=>`<i class="${av?'o':''}"></i>`).join('')}</span></button>`;}).join('')}</div>`;
+  const f=S.dia;
+  const cards=FILAS.map(([s,k])=>{
+    if(!filaDisp(f,s,k)){const ex=EXCEPCIONES[f]&&EXCEPCIONES[f][s]&&EXCEPCIONES[f][s][k];return ex?`<div class="card tcard"><div class="card-h">${T('sala','gray','sm')}<h3>${s} · ${TURNOS[k].n}<span>${ex} (excepción)</span></h3></div></div>`:'';}
+    const tk=turnoFila(f,k);const l=enCelda(f,s,k);const hs=horasTurno(l,tk);const av=cargaTurno(l,tk);
+    return `<div class="card tcard"><div class="card-h">${T('sala',k==='noct'||tk==='ja3'?'indigo':'green','sm')}<h3>${s} · ${TURNOS[tk].n}<span>${TURNOS[tk].ini}–${TURNOS[tk].fin}</span></h3>${capHTML(l,k,f)}</div>
+      ${hs.map(h=>{const c=h.c,p=PACIENTES[c.p];const aus=ausente(c.m,f);return `<button class="pcx ${c.pub?'':'tent'}" data-act="vercx:${c.id}"><span class="t">${c.horaFija?'':'~'}${hm(h.ini)}<small>${c.o}.ª</small></span><span class="l"><b>${p.n}</b><small>${esc(c.proc)} · ${c.lado.toLowerCase()}</small><small>${MEDICOS[c.m].n} · Mat. ${MEDICOS[c.m].mat}</small><span class="chips">${c.pub?'':'<span class="chip line">Tentativa</span>'}${c.cambio?`<span class="chip orange">${I('lapiz')}Cambió</span>`:''}${c.mat.e!=='conf'?`<span class="chip ${MAT_EST[c.mat.e].c}">${I('caja')}${MAT_EST[c.mat.e].n}</span>`:''}${aus?`<span class="chip orange">${I('persona')}Cirujano ${S.rol==='jefe'?'de '+aus.tipo.toLowerCase():'ausente'}</span>`:''}${c.cond?`<span class="chip yellow">${I('warn')}Con condición</span>`:''}</span></span></button>`;}).join('')}
+      ${av.length?`<div class="pad" style="padding-top:4px"><div class="cav" style="font-size:12.5px;line-height:16px;padding:6px 8px">${I('warn','s13')}<span>${esc(av[0])} Avisa; no impide.</span></div></div>`:''}
+      ${jefe?`<div class="libre-row"><button class="libre" data-act="aqui:${f}|${s}|${k}">${I('mas','s13')}Lugar libre</button></div>`:''}</div>`;}).join('');
+  return `${pubHTML()}${navDias()}<div style="height:10px"></div>${chips}${FESTIVOS[f]?`<div class="banner gray mb12">${I('estrella')}<div class="tx"><b>${FESTIVOS[f]}</b><small>Festivo: no se programa, solo urgencias.</small></div></div>`:''}${cards}`;
+}
+
+/* ── Hojas ── */
+function hProgramar(){
+  const b=S.b;const q=S.cola.find(x=>x.id===b.qid);const p=PACIENTES[b.p];
+  if(b.paso==='huecos'){
+    const hs=huecos(b,null);
+    return hojaHTML({titulo:'Programar',izq:`<button class="btn plain" data-act="cerrarHoja">Cancelar</button>`,cuerpo:`
+      <div class="card mb12"><div class="resumen-p"><div class="l"><b>${p.n}</b><small>${esc(b.proc)} · ${b.lado.toLowerCase()} · ${CXN[b.cx]} (${DUR[b.cx]} min)</small><small>Cirujano propuesto: ${MEDICOS[b.m].n} (tratante)</small></div><span class="${esPiso(q)?'tag-piso':'tag-ext'}">${esPiso(q)?'Piso':'Externa'}</span></div></div>
+      <div class="sec-h" style="margin-top:6px">Huecos propuestos<span>próximos 5 días</span></div>
+      <div class="card">${hs.map((h,i)=>`<button class="hueco" data-act="hueco:${h.f}|${h.s}|${h.k}"><span class="d">${DIAS3[dow(h.f)]}<b>${dnum(h.f)}</b></span><span class="l"><b>${h.s} · ${TURNOS[turnoFila(h.f,h.k)].n}</b>${i===0?'<span class="best">Mejor</span>':''}<small>${h.o}.ª del turno · ${hm(h.ini)} aprox.</small><span class="chips">${h.av.length?avChips(h.av):`<span class="chip green">${I('check')}Sin avisos</span>`}</span></span>${I('cr','chev s15')}</button>`).join('')}</div>
+      ${S.dev==='pc'?`<p class="small muted mt12">${I('grip','s13')} En la computadora también puedes arrastrar al paciente de la cola a cualquier lugar de la rejilla.</p>`:''}`});
+  }
+  const av=avisosPara(b,b.f,b.sala,b.t,null);const tk=turnoFila(b.f,b.t);const l=enCelda(b.f,b.sala,b.t);
+  const hora=horasTurno([...l,{...b,o:99}],tk).pop();
+  const meds=Object.entries(MEDICOS).filter(([id])=>['m1','m2','m3','m4','m5','m6','m7','m8','m9','m10'].includes(id));
+  const sel=(k,v,opts)=>`<div class="seg full" role="group">${opts.map(([vv,t])=>`<button aria-pressed="${v===vv}" data-act="b:${k}:${vv}">${t}</button>`).join('')}</div>`;
+  return hojaHTML({titulo:'Datos de la cirugía',izq:S.b.desdeHueco?`<button class="btn plain" data-act="bpaso:huecos">${I('cl','s15')}Huecos</button>`:`<button class="btn plain" data-act="cerrarHoja">Cancelar</button>`,cuerpo:`
+    <div class="card mb12"><div class="resumen-p">${T('cal','blue')}<div class="l"><b>${cap(fCorta(b.f))} · ${b.sala} · ${TURNOS[tk].n}</b><small>${l.length+1}.ª del turno · hora calculada ${hm(hora.ini)} (corregible después)</small></div></div></div>
+    <div class="card pad mb12">${avHTML(av)}<p class="small muted" style="margin:8px 0 0">Ningún aviso impide: tú decides.</p></div>
+    <div class="field"><label for="bproc">Procedimiento</label><input id="bproc" class="inp" data-b="proc" value="${esc(b.proc)}"></div>
+    <div class="field"><span class="lb">Lado</span>${sel('lado',b.lado,[['Izquierdo','Izquierdo'],['Derecho','Derecho'],['Bilateral','Bilateral'],['No aplica','No aplica']])}</div>
+    <div class="field"><span class="lb">Complejidad · duración estimada</span>${sel('cx',b.cx,[['menor','Menor 60'],['mayor','Mayor 150'],['alta','Alta 360']])}</div>
+    <div class="field"><span class="lb">Cirujano (nombre completo y matrícula)</span><div class="card medsel" style="max-height:170px;overflow-y:auto">${meds.map(([id,m])=>{const a=ausente(id,b.f);const dia=DIAS_QX[id].includes(dow(b.f));return `<button aria-pressed="${b.m===id}" data-act="b:m:${id}"><span class="l">${m.n}${id===b.mt?' <span class="chip">Tratante</span>':''}<small>Mat. ${m.mat} · ${a?`<span style="color:var(--orange-text)">${a.tipo}</span>`:dia?'Es su día quirúrgico':m.dias}</small></span>${b.m===id?`<span class="ck">${I('check','s15')}</span>`:''}</button>`;}).join('')}</div></div>
+    <div class="field"><label for="bmat">Material (texto mientras no hay catálogo)</label><input id="bmat" class="inp" data-b="matt" placeholder="Ej. placa semitubular 6 orificios" value="${esc(b.mat.t)}"><div class="seg full mt8" role="group">${Object.entries(MAT_EST).map(([k,v])=>`<button aria-pressed="${b.mat.e===k}" data-act="b:mate:${k}">${v.n}</button>`).join('')}</div></div>
+    <div class="field"><span class="lb">Equipo especial ${pd('equipo')}</span><div class="chips-pick">${['Arco en C','Mesa de tracción','Torniquete','Paquete globular'].map(e=>`<button style="min-height:36px;font-size:14px" aria-pressed="${b.eq.includes(e)}" data-act="beq:${e}">${e}</button>`).join('')}</div></div>
+    <div class="field"><label for="bnot">Notas para quirófano</label><textarea id="bnot" class="inp" data-b="notas" placeholder="Opcional">${esc(b.notas)}</textarea></div>
+    <div class="field"><span class="lb">Ayudante y residentes ${pd('ayudante')}</span><div class="small muted">Se anotan en el cierre («quiénes entraron»).</div></div>
+    <div class="banner gray">${I('info')}<div class="tx"><small style="color:var(--label)">Colegiación apagada: lo programado nace <b>tentativo</b> y queda firme cuando publiques la programación de ese día. ${pd('avisoCirujano')}</small></div></div>`,
+    pie:`<button class="btn solid big full" data-act="guardarProg">Programar</button>`});
+}
+function hCx(){
+  const c=S.cx.find(x=>x.id===S.hoja.id);const p=PACIENTES[c.p];const tk=turnoFila(c.f,c.t);const l=enCelda(c.f,c.sala,c.t);const h=horasTurno(l,tk).find(x=>x.c.id===c.id);
+  const jefe=S.rol==='jefe';
+  if(S.hoja.mover){
+    const hs=huecos(c,c.id,5).filter(x=>!(x.f===c.f&&x.s===c.sala&&x.k===c.t));
+    return hojaHTML({titulo:'Mover a otro día',izq:`<button class="btn plain" data-act="moverAtras">${I('cl','s15')}Atrás</button>`,cuerpo:`<p class="small muted" style="margin:0 2px 10px">${p.n} · ${esc(c.proc)}. Moverla con anticipación es <b>reprogramación</b>, no suspensión.</p><div class="card">${hs.map(x=>`<button class="hueco" data-act="moverA:${x.f}|${x.s}|${x.k}"><span class="d">${DIAS3[dow(x.f)]}<b>${dnum(x.f)}</b></span><span class="l"><b>${x.s} · ${TURNOS[turnoFila(x.f,x.k)].n}</b><small>${x.o}.ª · ${hm(x.ini)} aprox.</small><span class="chips">${x.av.length?avChips(x.av):`<span class="chip green">${I('check')}Sin avisos</span>`}</span></span>${I('cr','chev s15')}</button>`).join('')}</div>`});
+  }
+  const av=avisosPara(c,c.f,c.sala,c.t,c.id);
+  return hojaHTML({titulo:'Cirugía programada',der:`<button class="btn plain" data-act="cerrarHoja">Listo</button>`,cuerpo:`
+    <div class="card pad mb12"><b style="font-size:18px">${p.n}</b> ${c.pub?'<span class="chip blue">Publicada</span>':'<span class="chip line">Tentativa</span>'} ${c.cambio?`<span class="chip orange">${I('lapiz')}${esc(c.cambio)}</span>`:''}<div class="muted small">NSS ${p.nss} · ${p.cama} · ${p.edad} años</div><div class="small mt8">${esc(p.dx)}</div></div>
+    <div class="card pad mb12"><dl class="kv"><dt>Cirugía</dt><dd>${esc(c.proc)} · ${c.lado.toLowerCase()} · ${CXN[c.cx]}</dd><dt>Cuándo</dt><dd>${cap(fCorta(c.f))} · ${c.sala} · ${TURNOS[tk].n}</dd><dt>Orden</dt><dd>${c.o}.ª de ${l.length} · ${c.horaFija?'hora corregida':'hora calculada'} ${hm(h.ini)}–${hm(h.fin)}</dd><dt>Cirujano</dt><dd>${MEDICOS[c.m].n} · Mat. ${MEDICOS[c.m].mat}</dd>${c.eq?`<dt>Equipo</dt><dd>${esc(c.eq)}</dd>`:''}</dl></div>
+    ${jefe?`<div class="card pad mb12"><div class="hstack wrap"><span class="lb small muted" style="font-weight:600">ORDEN EN EL TURNO ${pd('moverQuien')}</span><span class="grow"></span><button class="btn gray" data-act="orden:${c.id}:-1" ${c.o===1?'disabled':''}>${I('arriba','s15')}Subir</button><button class="btn gray" data-act="orden:${c.id}:1" ${c.o===l.length?'disabled':''}>${I('abajo','s15')}Bajar</button></div>
+      <div class="hstack mt12"><label for="hfija" class="small muted grow">Corregir la hora de inicio</label><input id="hfija" type="time" class="inp" style="width:120px" data-hfija="${c.id}" value="${hm(h.ini)}"></div></div>`:''}
+    <div class="card pad mb12"><div class="lb small muted" style="font-weight:600;margin-bottom:6px">MATERIAL</div><div class="small mb8">${esc(c.mat.t)}</div>${jefe?`<div class="seg full" role="group">${Object.entries(MAT_EST).map(([k,v])=>`<button aria-pressed="${c.mat.e===k}" data-act="matest:${c.id}:${k}">${v.n}</button>`).join('')}</div>`:`<span class="chip ${MAT_EST[c.mat.e].c}">${MAT_EST[c.mat.e].n}</span>`}${c.mat.e==='nohay'?'<p class="small" style="color:var(--red-text);margin:8px 0 0">Sin material la cirugía sale en rojo en la rejilla y en la agenda.</p>':''}</div>
+    <div class="card pad mb12">${avHTML(av)}</div>`,
+    pie:jefe?`<button class="btn tint big full" data-act="mover">${I('mover','s15')}Mover a otro día</button>`:''});
+}
+function hElegir(){
+  const [f,s,k]=S.hoja.slot.split('|');
+  return hojaHTML({titulo:'¿A quién programas aquí?',izq:`<button class="btn plain" data-act="cerrarHoja">Cancelar</button>`,cuerpo:`<p class="small muted" style="margin:0 2px 10px">${cap(fCorta(f))} · ${s} · ${TURNOS[turnoFila(f,k)].n} · ${enCelda(f,s,k).length+1}.ª del turno</p><div class="card">${S.cola.map((q,i)=>{const p=PACIENTES[q.p];const av=avisosPara(q,f,s,k);return `<button class="hueco" data-act="elegirQ:${q.id}"><span class="qrank">${i+1}</span><span class="l"><b>${p.n}</b> <span class="${esPiso(q)?'tag-piso':'tag-ext'}">${esPiso(q)?'Piso':'Externa'}</span><small>${esc(q.proc)} · ${MEDICOS[q.m].n}</small><span class="chips">${av.length?avChips(av.slice(0,2)):`<span class="chip green">${I('check')}Sin avisos</span>`}</span></span>${I('cr','chev s15')}</button>`;}).join('')}</div>`});
+}
+function hQ(){
+  const q=S.cola.find(x=>x.id===S.hoja.id);const p=PACIENTES[q.p];const r=razon(q);
+  const conc=`Concertada quiere decir que la fecha de la cirugía se acuerda con el paciente desde que se solicita. Sirve para medir la oportunidad quirúrgica: el manual cuenta aparte las concertadas y las no concertadas. Los pacientes de piso siempre son no concertados.`;
+  return hojaHTML({titulo:esPiso(q)?'Paciente de piso':'Solicitud de consulta externa',der:`<button class="btn plain" data-act="cerrarHoja">Listo</button>`,cuerpo:`
+    <div class="card pad mb12"><b style="font-size:18px">${p.n}</b> <span class="${esPiso(q)?'tag-piso':'tag-ext'}">${esPiso(q)?'Piso':'Externa'}</span><div class="muted small">NSS ${p.nss} · ${p.ag} · ${p.edad} años${esPiso(q)?` · cama ${p.cama} · estancia ${p.est} días`:''}</div><div class="small mt8">${esc(p.dx)}</div>
+      ${p.alergia?`<div class="small mt8" style="color:var(--clinica);font-weight:600">${I('alergia','s13')} Alergia: ${p.alergia}</div>`:''}${p.ant?`<div class="small mt8" style="color:var(--clinica);font-weight:600">${I('gota','s13')} Anticoagulante</div>`:''}</div>
+    <div class="card pad mb12"><dl class="kv"><dt>Por qué va aquí</dt><dd>${r.txt}</dd><dt>Cirugía</dt><dd>${esc(q.proc)} · ${q.lado.toLowerCase()} · ${CXN[q.cx]}</dd><dt>Material</dt><dd>${esc(q.mat.t||'Sin anotar')} <span class="chip ${MAT_EST[q.mat.e].c}">${MAT_EST[q.mat.e].n}</span></dd><dt>Estado</dt><dd>${q.cond?`<span style="color:var(--orange-text);font-weight:600">${esc(q.cond)}</span>`:'Listo: protocolo completo y apto'}</dd><dt>Solicitada</dt><dd>${cap(fCorta(q.sol))}</dd>
+    ${esPiso(q)?`<dt>Concertada</dt><dd>No concertada (piso no pregunta)</dd>`:`<dt>Solicitó</dt><dd>${q.sm}</dd><dt>Espera</dt><dd><span class="sem"><span class="dot" style="background:${semColor(q.hab)}"></span>${q.hab} días hábiles de 20</span></dd><dt>Incapacidad</dt><dd>${q.inc}${q.incIni?` · desde ${fCorta(q.incIni)}`:''}</dd><dt>Valoración preop.</dt><dd>${q.val}</dd><dt>Concertada</dt><dd>${q.conc?'Sí':'No'} ${info('Concertada o no concertada',conc,' ¿Qué es?')}</dd>`}</dl></div>
+    ${!esPiso(q)?`<div class="banner blue">${I('info')}<div class="tx"><small style="color:var(--label)">${conc}</small></div></div>`:''}`,
+    pie:S.rol==='jefe'?`<button class="btn solid big full" data-act="programar:${q.id}">Programar</button>`:''});
+}
+function hCfg(){
+  const dd=[1,2,3,4,5,6,0];
+  const fila=(s,k)=>`<tr><td>${s} · ${k==='mat'?'Matutino':k==='vesp'?'Vespertino':k==='noct'?'Nocturno':''}</td>${dd.map(d=>{const t=(PATRON[d][s]||[]).includes(d===6||d===0?{mat:'ja1',vesp:'ja2',noct:'ja3'}[k]:k);return `<td><span class="tg ${t?'':'off'}">${t?(d===6||d===0?'JA':'Sí'):'—'}</span></td>`;}).join('')}</tr>`;
+  return hojaHTML({titulo:'Configuración de quirófano',wide:true,der:`<button class="btn plain" data-act="cerrarHoja">Listo</button>`,cuerpo:`
+    <div class="sec-h" style="margin-top:4px">Salas: patrón semanal</div>
+    <div class="card pad mb12" style="overflow-x:auto"><table class="cfg-t"><tr><th></th>${['L','M','M','J','V','S','D'].map(x=>`<th>${x}</th>`).join('')}</tr>${fila('Sala 3','mat')}${fila('Sala 3','vesp')}${fila('Sala 3','noct')}${fila('Sala 5','mat')}</table><p class="small muted" style="margin:8px 0 0">JA = jornada acumulada, en tres tramos ${pd('jaTramos')}</p></div>
+    <div class="sec-h">Excepciones por fecha</div>
+    <div class="card mb12"><div class="row">${T('x','gray','sm')}<div class="l"><b>Mié 2 dic · Sala 5 matutino</b><small>Cerrada: fumigación</small></div></div><button class="row" data-act="nada:Agregar excepción">${T('mas','blue','sm')}<div class="l" style="color:var(--acc)">Agregar excepción</div></button></div>
+    <div class="sec-h">Turnos</div>
+    <div class="card mb12">${[['mat','Matutino','08:00–14:00','lun a vie'],['vesp','Vespertino','14:00–20:00','lun a vie'],['noct','Nocturno','20:00–07:00','mar y jue'],['ja','Jornada acumulada','07:00–23:00 en tres tramos','sáb y dom']].map(([k,n,h,d])=>`<div class="row"><div class="l"><b>${n}</b><small>${h} · ${d}</small></div>${k==='noct'?pd('nocturno'):k==='ja'?pd('jaTramos'):''}<span class="switch" role="switch" aria-checked="true" aria-label="${n}"></span></div>`).join('')}</div>
+    <div class="sec-h">Capacidad y tiempos</div>
+    <div class="card mb12"><div class="row"><div class="l"><b>Cirugías por turno (referencia)</b><small>Alta complejidad ocupa el turno; hasta 3 si son menores; la 4.ª avisa sin bloquear</small></div><span class="v">2</span></div>
+      <div class="row"><div class="l"><b>Duración estimada de fábrica</b><small>Se ajusta por cirugía al programar</small></div><span class="v">60 · 150 · 360 min</span></div>
+      <div class="row"><div class="l"><b>Tiempo muerto entre cirugías</b><small>Aseo de sala; ajustable de 30 a 60</small></div>${pd('muerto')}<span class="v">45 min</span></div>
+      <div class="row"><div class="l"><b>Días hacia adelante en la rejilla</b></div>${pd('horizonte')}<span class="v">5</span></div></div>
+    <div class="sec-h">Programación colegiada</div>
+    <div class="card mb12"><div class="row" style="align-items:flex-start"><div class="l"><b>Este servicio colegia su programación</b><small>Encendida, lo programado nace «propuesto» y se confirma después de la junta. Ortopedia no colegia: apagada de fábrica.</small></div><button class="switch" role="switch" aria-checked="${!!S.coleg}" aria-label="Colegiación" data-act="coleg"></button></div></div>
+    <div class="sec-h">Festivos</div>
+    <div class="card"><div class="row"><div class="l"><b>Contrato IMSS–SNTSS, de fábrica</b><small>En festivo no se programa, solo urgencias; el jefe puede abrir el día. Próximos: Navidad (vie 25 dic), Año Nuevo (vie 1 ene).</small></div></div></div>`});
+}
+function hojaActual(){
+  if(!S.hoja) return '';
+  if(S.hoja.t==='prog') return hProgramar();
+  if(S.hoja.t==='cx') return hCx();
+  if(S.hoja.t==='elegir') return hElegir();
+  if(S.hoja.t==='q') return hQ();
+  if(S.hoja.t==='cfg') return hCfg();
+  if(S.hoja.t==='hoja') return hojaHTML({titulo:'Hoja del día',der:`<button class="btn plain" data-act="cerrarHoja">Listo</button>`,cuerpo:`<div class="banner blue">${I('doc')}<div class="tx"><b>La vista previa de la hoja está en la maqueta «Día de quirófano».</b><small>Una por día, agrupada por sala y turno, para imprimir o mandar en PDF. Es un puente manual: alguien la copia a mano.</small></div></div>`});
+  return '';
+}
+
+/* ── Marcos ── */
+const SIDEQ=()=>`<div class="sb-list" style="margin-top:6px">${sbItem('nada:Agenda','cal','red','Agenda')}</div><div class="sb-h">Quirófano ${pd('nombresQx')}</div><div class="sb-list">${sbItem('nada:Día de quirófano','actividad','green','Día de quirófano')}${sbItem('vista:cola','lista','teal','Cola quirúrgica',S.vista==='cola',`<span class="cnt">${S.cola.length}</span>`)}${sbItem('vista:prog','cal','blue','Programación',S.vista==='prog')}${sbItem('nada:Suspendidas','bandeja','orange','Suspendidas',false,'<span class="cnt att">3</span>')}</div>`;
+function vistaPC(){
+  const arriba=`<span class="tbar-l">${S.rol==='jefe'?`<button class="home-btn glass g40" data-act="nada:Inicio">${I('casa','s15')}Inicio</button>`:''}</span><nav class="blocks glass g40" aria-label="Bloque"><button data-act="nada:Piso">${I('cama')}Piso</button><button aria-current="true" data-act="vista:prog">${I('tijeras')}Quirófano</button></nav>`;
+  const cfg=S.rol==='jefe'?`<button class="btn gray" data-act="cfgq">${I('engrane','s15')}Configuración de quirófano</button>`:'';
+  let cuerpo;
+  if(S.vista==='cola') cuerpo=`<div class="vh"><div><h1>Cola quirúrgica</h1><p>Una sola cola: piso y consulta externa, con etiqueta</p></div><div class="acts">${cfg}</div></div><div class="enter" style="max-width:860px">${colaHTML(false)}</div>`;
+  else cuerpo=`<div class="vh"><div><h1>Programación</h1><p>${S.rol==='jefe'?'Toca «Programar» o arrastra un paciente de la cola a un lugar de la rejilla':'Solo el jefe da fecha; aquí ves lo programado'}</p></div><div class="acts">${navDias()}${cfg}</div></div>${pubHTML()}<div class="prog enter">${colaHTML(true)}${rejillaPC()}</div>
+    <div class="hstack wrap small muted" style="margin:10px 6px 0;gap:6px 14px"><span class="hstack" style="gap:6px"><span class="cc" style="width:24px;height:12px;padding:0"></span>Publicada</span><span class="hstack" style="gap:6px"><span class="cc tent" style="width:24px;height:12px;padding:0"></span>Tentativa</span><span class="hstack" style="gap:6px"><span class="cc rojo" style="width:24px;height:12px;padding:0"></span>Material: no hay</span><span>~ hora calculada (duración + ${MUERTO} min de tiempo muerto ${pd('muerto')})</span></div>`;
+  return marcoPC({amb:'q',side:SIDEQ(),arriba,cuerpo,fecha:'Martes 1 dic · 12:34',hoja:hojaActual()});
+}
+function vistaTel(){
+  const arriba=`<button class="blk-pill glass g40" data-act="nada:Selector de bloque">${I('tijeras','bi')}Quirófano ${I('cd')}</button>${S.rol==='jefe'?`<button class="rnd-btn glass g40 ic-only" data-act="cfgq" aria-label="Configuración de quirófano">${I('engrane','s15')}</button>`:''}`;
+  const tabs=[tab('nada:Día de quirófano','actividad','Hoy'),tab('vista:cola','lista','Cola',S.vista==='cola'),tab('vista:prog','cal','Semana',S.vista==='prog'),tab('nada:Agenda','cal','Agenda'),tab('nada:Más','dots','Más')].join('');
+  const cuerpo=S.vista==='cola'?`<h1 class="ptitle">Cola</h1><p class="psub">Piso y consulta externa · orden sugerido</p><div class="banner orange mb12">${I('bandeja')}<div class="tx"><b>3 suspendidas por reprogramar</b><small>Se reprograman desde su bandeja sin volver a llenar nada.</small></div></div>${colaHTML(false)}`
+    :`<h1 class="ptitle">Semana</h1><p class="psub">Rejilla por sala y turno ${pd('nombresQx')}</p>${semanaTel()}`;
+  return marcoTel({amb:'q',arriba,cuerpo,tabs,hoja:hojaActual()});
+}
+
+function nuevoBorrador(q,slot){
+  return {qid:q.id,p:q.p,proc:q.proc,lado:q.lado,cx:q.cx,m:q.m,mt:q.m,mat:{...q.mat},eq:[],notas:'',cond:q.cond,paso:slot?'datos':'huecos',f:slot?slot[0]:null,sala:slot?slot[1]:null,t:slot?slot[2]:null,desdeHueco:false};
+}
+function marcarCambio(c){if(S.pub&&c.f===MANANA){c.pub=true;c.cambio=`Cambió después de publicar · ${HORA_AHORA}`;}}
+function moverCx(c,f,s,k){
+  const viejo=c.f;c.f=f;c.sala=s;c.t=k;c.o=enCelda(f,s,k,c.id).length+1;delete c.horaFija;
+  if(f===MANANA&&S.pub){c.pub=true;c.cambio=`Cambió después de publicar · ${HORA_AHORA}`;}else if(f!==MANANA){c.pub=false;}
+  if(viejo===MANANA&&S.pub&&f!==MANANA){/* sale de mañana ya publicada */}
+  renumerar();
+}
+function renumerar(){const g={};S.cx.forEach(c=>{const k=c.f+c.sala+c.t;(g[k]=g[k]||[]).push(c);});Object.values(g).forEach(l=>l.sort((a,b)=>a.o-b.o).forEach((c,i)=>c.o=i+1));}
+
+arrancar({
+  titulo:'Cola y programación',icono:'tijeras',color:'green',controles:['rol'],
+  nota:()=>`<b>Decides</b> cómo se ve la cola única, cómo se programa (botón con huecos propuestos y, en computadora, arrastrar a la rejilla), cómo se leen los avisos y si los toques son aceptables. Son las 12:34 del martes 1 de diciembre: la programación de <b>mañana</b> aún es tentativa. Solo el jefe da fecha.`,
+  vista:()=>S.dev==='pc'?vistaPC():vistaTel(),
+  alCambiar:()=>{S.reac=false;},
+  despues:()=>{
+    S.ultimo=null;
+    document.querySelectorAll('[data-b]').forEach(el=>el.addEventListener('input',()=>{const k=el.dataset.b;if(k==='matt')S.b.mat.t=el.value;else S.b[k]=el.value;}));
+    const hf=document.querySelector('[data-hfija]');if(hf) hf.addEventListener('change',()=>{const c=S.cx.find(x=>x.id===hf.dataset.hfija);c.horaFija=hf.value;marcarCambio(c);S.mantener=true;render();toast(`Hora corregida a ${hf.value}`);});
+    document.querySelectorAll('[data-drag]').forEach(el=>{
+      el.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',el.dataset.drag);e.dataTransfer.effectAllowed='move';el.classList.add('drag');document.querySelectorAll('[data-drop]').forEach(d=>d.classList.add('sug'));});
+      el.addEventListener('dragend',()=>{el.classList.remove('drag');document.querySelectorAll('[data-drop]').forEach(d=>d.classList.remove('sug','over'));});
+    });
+    document.querySelectorAll('[data-drop]').forEach(d=>{
+      d.addEventListener('dragover',e=>{e.preventDefault();d.classList.add('over');});
+      d.addEventListener('dragleave',()=>d.classList.remove('over'));
+      d.addEventListener('drop',e=>{e.preventDefault();const v=e.dataTransfer.getData('text/plain');const [f,s,k]=d.dataset.drop.split('|');const [tipo,id]=v.split(':');
+        if(tipo==='q'){const q=S.cola.find(x=>x.id===id);if(!q)return;flujo('Programar arrastrando');S.b=nuevoBorrador(q,[f,s,k]);S.hoja={t:'prog'};render();}
+        else if(tipo==='c'){const c=S.cx.find(x=>x.id===id);if(!c)return;moverCx(c,f,s,k);S.ultimo=c.id;S.mantener=true;render();toast(`${PACIENTES[c.p].n} → ${fCorta(f)} · ${s} · ${TURNOS[turnoFila(f,k)].n}`);}
+      });
+    });
+  },
+  act:{
+    vista:v=>{S.vista=v;S.hoja=null;render();},
+    programar:id=>{const q=S.cola.find(x=>x.id===id);flujo('Programar con hueco propuesto');S.b=nuevoBorrador(q);S.hoja={t:'prog'};S.mantener=true;render();},
+    hueco:v=>{const [f,s,k]=v.split('|');Object.assign(S.b,{f,sala:s,t:k,paso:'datos',desdeHueco:true});render();},
+    bpaso:p=>{S.b.paso=p;render();},
+    b:(k,v)=>{if(k==='mate')S.b.mat.e=v;else S.b[k]=v;S.mantener=true;const sb=document.querySelector('.sh-b');const y=sb?sb.scrollTop:0;render();const n=document.querySelector('.sh-b');if(n)n.scrollTop=y;},
+    beq:e=>{const l=S.b.eq;const i=l.indexOf(e);if(i>=0)l.splice(i,1);else l.push(e);const sb=document.querySelector('.sh-b');const y=sb?sb.scrollTop:0;render();const n=document.querySelector('.sh-b');if(n)n.scrollTop=y;},
+    guardarProg:()=>{const b=S.b;const id='n'+(S.seq++);const o=enCelda(b.f,b.sala,b.t).length+1;
+      const c={id,p:b.p,f:b.f,sala:b.sala,t:b.t,o,proc:b.proc,lado:b.lado,cx:b.cx,m:b.m,mat:{...b.mat},est:'programada',pub:false,cond:b.cond,eq:b.eq.join(' · ')||undefined};
+      marcarCambio(c);S.cx.push(c);S.cola=S.cola.filter(q=>q.id!==b.qid);S.hoja=null;S.ultimo=id;if(S.dev==='tel'){S.vista='prog';S.dia=b.f;}S.mantener=true;finFlujo(`Programado: ${PACIENTES[b.p].n}, ${fCorta(b.f)}${b.cond?' (con condición)':''}`);render();},
+    aqui:v=>{if(S.flujo)S.flujo=null;flujo('Programar desde un lugar libre');S.hoja={t:'elegir',slot:v};S.mantener=true;render();},
+    elegirQ:id=>{const q=S.cola.find(x=>x.id===id);const [f,s,k]=S.hoja.slot.split('|');S.b=nuevoBorrador(q,[f,s,k]);S.hoja={t:'prog'};render();},
+    vercx:id=>{S.hoja={t:'cx',id};S.mantener=true;render();},
+    verq:id=>{S.hoja={t:'q',id};S.mantener=true;render();},
+    mover:()=>{flujo('Mover a otro día');S.flujo.n=2;S.hoja.mover=true;render();},
+    moverAtras:()=>{S.hoja.mover=false;S.flujo=null;render();},
+    moverA:v=>{const [f,s,k]=v.split('|');const c=S.cx.find(x=>x.id===S.hoja.id);moverCx(c,f,s,k);S.hoja=null;S.ultimo=c.id;if(S.dev==='tel')S.dia=f;S.mantener=true;finFlujo(`Movida al ${fCorta(f)} (reprogramación)`);render();},
+    orden:(id,d)=>{const c=S.cx.find(x=>x.id===id);const l=enCelda(c.f,c.sala,c.t);const j=c.o-1+Number(d);if(j<0||j>=l.length)return;const otro=l[j];const t=otro.o;otro.o=c.o;c.o=t;delete c.horaFija;delete otro.horaFija;marcarCambio(c);S.mantener=true;render();toast(`Ahora es la ${c.o}.ª del turno; horas recalculadas`);},
+    matest:(id,e)=>{const c=S.cx.find(x=>x.id===id);c.mat.e=e;marcarCambio(c);S.mantener=true;render();toast(`Material: ${MAT_EST[e].n.toLowerCase()}`);},
+    publicar:()=>{S.pub=true;S.pubHora=HORA_AHORA;S.cx.filter(c=>c.f===MANANA).forEach(c=>c.pub=true);S.mantener=true;render();toast('Programación de mañana publicada','despublicar');},
+    despublicar:()=>{S.pub=false;S.cx.filter(c=>c.f===MANANA).forEach(c=>{c.pub=false;delete c.cambio;});S.mantener=true;render();toast('Publicación deshecha');},
+    verHoja:()=>{S.hoja={t:'hoja'};render();},
+    reac:()=>{S.reac=!S.reac;S.mantener=true;render();},
+    subir:id=>{const i=S.cola.findIndex(q=>q.id===id);if(i>0){[S.cola[i-1],S.cola[i]]=[S.cola[i],S.cola[i-1]];S.manual=true;}S.mantener=true;render();},
+    bajar:id=>{const i=S.cola.findIndex(q=>q.id===id);if(i<S.cola.length-1){[S.cola[i+1],S.cola[i]]=[S.cola[i],S.cola[i+1]];S.manual=true;}S.mantener=true;render();},
+    restablecer:()=>{S.cola=sugerido(S.cola);S.manual=false;S.mantener=true;render();},
+    vent:n=>{S.ini=Math.max(0,S.ini+Number(n));S.dia=diasVent()[0];render();},
+    dia:f=>{S.dia=f;S.mantener=true;render();},
+    cfgq:()=>{S.hoja={t:'cfg'};render();},
+    coleg:()=>{S.coleg=!S.coleg;const sb=document.querySelector('.sh-b');const y=sb?sb.scrollTop:0;render();const n=document.querySelector('.sh-b');if(n)n.scrollTop=y;toast(S.coleg?'Colegiación encendida: lo programado nacería «propuesto»':'Colegiación apagada (de fábrica)');},
+    nada:t=>toast(`«${t}» no es parte de esta maqueta`)
+  },
+  toques:[
+    ['Programar con hueco propuesto',3,'«Programar» → hueco → «Programar» (datos ya precargados)'],
+    ['Programar arrastrando (computadora)',2,'Arrastrar a la rejilla → «Programar»'],
+    ['Programar desde un lugar libre',3,'«Lugar libre» → paciente → «Programar»'],
+    ['Publicar la programación de mañana',1,'Con «Deshacer» en el aviso'],
+    ['Mover una cirugía a otro día',3,'Tarjeta → «Mover a otro día» → hueco'],
+    ['Mover arrastrando (computadora)',1,'Arrastrar la tarjeta a otro lugar'],
+    ['Cambiar el orden dentro del turno',2,'Tarjeta → «Subir» o «Bajar»; la hora se recalcula'],
+    ['Cambiar el estado del material',2,'Tarjeta → sin pedir / pedido / confirmado / no hay'],
+    ['Reacomodar la cola (jefe)',2,'«Reacomodar» → flecha (cada flecha, 1 más)']
+  ],
+  PD:{
+    muerto:'Tiempo muerto entre cirugías: 45 min por confirmar (tú dijiste de 30 a 60). ¿Se queda en 45?',
+    pisoPesa:'¿Piso pesa más que externa en el orden sugerido (externa después de piso)? Fue un agregado mío.',
+    caderaColores:'Reloj de cadera en amarillo a las 24 h y rojo a las 48 h: ¿así? (agregado mío)',
+    semaforo:'Semáforo de externa: verde menos de 15, amarillo 15 a 19 y rojo 20 o más días hábiles: ¿así?',
+    horizonte:'¿5 días es tope para programar o solo lo que se ve de inicio? Aquí se puede ver más allá, con aviso.',
+    nocturno:'Horario del nocturno 20:00 a 07:00: ¿así?',
+    jaTramos:'Tramos de la jornada acumulada: 07–14, 14–20 y 20–23: ¿así?',
+    equipo:'Equipo especial como casillas rápidas (arco en C, mesa de tracción, torniquete, paquete globular) más nota: ¿así? (ronda 7)',
+    ayudante:'¿Ayudante y residentes se anotan al programar o solo en el cierre? (ronda 7)',
+    reacomodar:'En teléfono, ¿reacomodar la cola con flechas (como aquí) o manteniendo presionado y arrastrando?',
+    residentesVen:'¿Los residentes ven la programación tentativa antes de que se publique? (ronda 17)',
+    cambioTardio:'Un cambio ya publicado (la víspera) es reprogramación marcada «Cambió», no suspensión: ¿así? (ronda 10)',
+    avisoCirujano:'Al programar o mover, ¿la app avisa al cirujano dentro de la app? (ronda 17)',
+    moverQuien:'Las fechas solo el jefe; el orden dentro del día, ¿cualquiera del equipo? (ronda 10)',
+    nombresQx:'Nombres del bloque: Día de quirófano, Cola quirúrgica, Programación y Suspendidas (en teléfono: Hoy, Cola, Semana): ¿así?'
+  },
+  notaExtra:()=>`<div class="nota"><h2>Qué probar</h2><ol>
+    <li><b>Programar:</b> en la cola toca «Programar» en Paciente Prueba 10 y elige un hueco. Verás los avisos (no impiden).</li>
+    <li><b>Arrastrar</b> (computadora): lleva un paciente de la cola a un «Lugar libre» de la rejilla, o una tarjeta a otro día.</li>
+    <li><b>La 4.ª cirugía avisa:</b> vie 4 dic, Sala 5 matutino tiene 4 menores (externa) y muestra el aviso sin bloquear.</li>
+    <li><b>Choques:</b> jue 3 dic la Dra. Prueba Dos está de vacaciones con una cirugía; mié 2 dic el material de Paciente Prueba 18 «no hay» (rojo); mié 2 dic Sala 5 cerrada por fumigación (excepción).</li>
+    <li><b>Publicar:</b> publica mañana y luego cambia el orden o el material de una de mañana: queda marcada «Cambió».</li>
+    <li><b>Externa:</b> toca Paciente Prueba 37 para ver «concertada» con su explicación sencilla.</li>
+    <li><b>Colegiación:</b> en Configuración de quirófano (engrane), apagada de fábrica.</li></ol></div>`
+});
+
+</script>
