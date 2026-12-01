@@ -195,7 +195,7 @@ test("WebKit, iPhone 390 px: «Imprimir censo» desde el menú «···» entreg
       extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
     });
     const page = await entrar(ctx, s);
-    const menu = page.getByRole("button", { name: "Más opciones del censo" });
+    const menu = page.getByRole("button", { name: "Opciones del censo" });
     await esperarHidratacion(menu);
     await menu.click();
     const respuesta = page.waitForResponse((r) => r.url().endsWith("/api/censo/impreso"));

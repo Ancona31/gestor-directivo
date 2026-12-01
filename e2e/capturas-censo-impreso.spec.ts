@@ -87,7 +87,7 @@ test("botón, PDF de ejemplo y tiempos", async ({ browser }) => {
   try {
     for (const tema of ["light", "dark"] as const) {
       const { ctx, page } = await entrar(wk, 390, tema);
-      const menu = page.getByRole("button", { name: "Más opciones del censo" });
+      const menu = page.getByRole("button", { name: "Opciones del censo" });
       await esperarHidratacion(menu);
       await menu.click();
       await expect(page.getByRole("menuitem", { name: "Imprimir censo" })).toBeVisible();

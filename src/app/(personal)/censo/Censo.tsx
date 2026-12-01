@@ -620,7 +620,7 @@ function Contenido({
           }
           acciones={
             <Menu
-              etiqueta="Más opciones del censo"
+              etiqueta="Opciones del censo"
               titulo="Censo"
               opciones={[
                 {
