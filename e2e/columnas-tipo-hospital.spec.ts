@@ -191,16 +191,13 @@ function columnasDelPDF(pdf: Buffer, titulos: string[]): number[] {
 }
 
 /**
- * Elige una opción de la pregunta «Tipo de hospital». Un toque guarda (el clic del ratón trae
- * detail > 0); en WebKit el clic que la etiqueta reenvía al radio llega con detail 0 y la tarjeta
- * se queda abierta: entonces se confirma con «Guardar», como haría el teclado.
+ * Elige una opción de la pregunta «Tipo de hospital» tocando su TEXTO: un toque guarda, también en
+ * WebKit (antes ahí el clic que la etiqueta reenvía al radio llegaba con detail 0 y la tarjeta se
+ * quedaba abierta; cierre de Piso 3).
  */
 async function elegirTipo(page: Page, texto: string) {
   const tarjeta = page.getByRole("dialog", { name: "Tipo de hospital" });
   await tarjeta.getByText(texto, { exact: true }).click();
-  await expect(tarjeta)
-    .toBeHidden({ timeout: 2500 })
-    .catch(() => tarjeta.getByRole("button", { name: "Guardar" }).click());
   await expect(tarjeta).toBeHidden();
 }
 
