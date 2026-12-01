@@ -1,4 +1,4 @@
--- Pruebas de 0182: pacientes del servicio esperando cama (Urgencias). La espera se abre y se cierra
+-- Pruebas de 0193: pacientes del servicio esperando cama (Urgencias). La espera se abre y se cierra
 -- sola desde la estancia; su ubicación ("URG" de fábrica, texto libre corto) no es una cama (no
 -- choca con la cama única); la hora de llegada no es futura ni de hace más de 72 h; al tener cama
 -- (del servicio o prestada) se cierra guardando cuánto duró; salir de la unidad la pausa y regresar
@@ -135,7 +135,7 @@ begin
   -- Corta: más de 40 caracteres se recorta (no falla).
   assert length(app.fn_espera_cama(pg_temp.k('u3'), repeat('x', 41)) ->> 'ubicacion') = 40;
   perform app.fn_espera_cama(pg_temp.k('u3'));
-  -- Hora de llegada: anotada = exacta; "no se sabe" = desde el ingreso, marcada aproximada (0184).
+  -- Hora de llegada: anotada = exacta; "no se sabe" = desde el ingreso, marcada aproximada (0195).
   assert (app.fn_espera_cama(pg_temp.k('u2'), 'Pasillo 1') ->> 'aproximada')::boolean = false;
   f := app.fn_espera_cama(pg_temp.k('u3'), null, null, true);
   assert (f ->> 'aproximada')::boolean and (f ->> 'desde')::timestamptz = (pg_temp.e(pg_temp.k('u3'))).ingreso_en, f::text;
@@ -194,7 +194,7 @@ begin
   perform app.fn_regreso_a_unidad(pg_temp.k('u2'));
   a := pg_temp.abierta(pg_temp.k('u2'));
   assert a.id = id2 and a.desde = desde2 and a.ubicacion = 'Pasillo 1', a::text;
-  -- Con cama que se libera al salir (0180): al regresar sin cama libre, espera nueva desde el regreso.
+  -- Con cama que se libera al salir (0191): al regresar sin cama libre, espera nueva desde el regreso.
   perform app.fn_sale_de_unidad(pg_temp.k('p1'), 'HGZ de prueba', 'estudio', null, now() - interval '20 minutes',
                                 null, false);
   assert pg_temp.abierta(pg_temp.k('p1')) is null, 'fuera no espera cama';
@@ -204,7 +204,7 @@ begin
   assert a.ubicacion = 'URG' and a.desde = now() - interval '5 minutes', a::text;
 end $$;
 
--- ── 3b. Llegada a urgencias (0183): cadera que espera 30 h y sube a piso conserva su reloj ──
+-- ── 3b. Llegada a urgencias (0194): cadera que espera 30 h y sube a piso conserva su reloj ──
 do $$
 declare llegada timestamptz;
 begin
@@ -212,7 +212,7 @@ begin
   llegada := (pg_temp.e(pg_temp.k('cx'))).ingreso_en;
   assert (pg_temp.fila(pg_temp.k('cx')) ->> 'llegada_urgencias')::timestamptz = llegada;
   assert not (pg_temp.fila(pg_temp.k('cx')) ->> 'llegada_aproximada')::boolean;
-  -- No se sabe la hora: desde el ingreso, aproximada (0184).
+  -- No se sabe la hora: desde el ingreso, aproximada (0195).
   perform app.fn_espera_cama(pg_temp.k('cx'), null, null, true);
   assert (pg_temp.fila(pg_temp.k('cx')) ->> 'llegada_aproximada')::boolean;
   assert (pg_temp.fila(pg_temp.k('cx')) ->> 'llegada_urgencias')::timestamptz = llegada;

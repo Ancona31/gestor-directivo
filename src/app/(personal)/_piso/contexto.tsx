@@ -87,7 +87,7 @@ interface ValorPiso {
   umbralAntiguedad: number;
   /** Horas fuera de la unidad a partir de las cuales se resalta (banderas.censo, 0166). */
   umbralFuera: number;
-  /** Horas esperando cama a partir de las cuales se resalta (banderas.censo, 0182). */
+  /** Horas esperando cama a partir de las cuales se resalta (banderas.censo, 0193). */
   umbralEspera: number;
 }
 

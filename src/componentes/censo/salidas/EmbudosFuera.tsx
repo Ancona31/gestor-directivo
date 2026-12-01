@@ -4,7 +4,7 @@
  * "Sale de la unidad" y "Regresó" (a otra hora) sobre EmbudoPasos, como los demás embudos de
  * salida: resumen, confirmar y la pantalla "Hecho" con Deshacer en su plazo. Volver a otra cama
  * es el cambio de cama de siempre: se ofrece como segundo paso opcional en "Hecho". Al salir se
- * contesta si su cama se guarda o se libera (0180); si se liberó, "Regresó" pide cama.
+ * contesta si su cama se guarda o se libera (0191); si se liberó, "Regresó" pide cama.
  */
 import Link from "next/link";
 import { useCallback, useMemo, useRef } from "react";

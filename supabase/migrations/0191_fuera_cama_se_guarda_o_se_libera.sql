@@ -17,7 +17,7 @@
 --   quien la liberó o el jefe, y solo si la cama sigue libre. Auditado (auditoria.activar de 0166);
 --   la fila nunca se borra.
 -- · "Fuera sin cama" = salida abierta y la estancia sin cama propia ni ajena. No ocupa cama: no
---   cuenta en la ocupación ni "en espera de cama" mientras está fuera (0181).
+--   cuenta en la ocupación ni "en espera de cama" mientras está fuera (0192).
 -- · Regresó: si su cama se liberó y no tiene otra, pide cama (la de antes si sigue libre, o
 --   cualquiera libre; la valida app.censo_cama) o, sin camas, "en espera de cama": el estado que el
 --   modelo ya usa para un paciente del servicio sin cama (el mismo de "Regresa a Ortopedia" en

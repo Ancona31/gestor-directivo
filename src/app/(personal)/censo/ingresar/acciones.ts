@@ -252,7 +252,7 @@ export async function confirmarIngreso(entrada: {
           });
           break;
         case "espera_cama":
-          // Sin cama: dónde espera en Urgencias (la espera la abrió el ingreso, 0182).
+          // Sin cama: dónde espera en Urgencias (la espera la abrió el ingreso, 0193).
           await fijarEsperaCama(cliente, estanciaId, {
             ubicacion: a.ubicacion ?? undefined,
             desde:

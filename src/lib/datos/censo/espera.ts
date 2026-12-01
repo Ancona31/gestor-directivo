@@ -1,5 +1,5 @@
 /**
- * Espera de cama (0182): envoltorios de app.fn_espera_cama (dónde espera y desde cuándo) y
+ * Espera de cama (0193): envoltorios de app.fn_espera_cama (dónde espera y desde cuándo) y
  * app.fn_configurar_alerta_espera_cama (umbral del jefe). Con el cliente de la sesión de quien
  * captura: la base valida servicio, rol y reglas. Nunca con la clave de servicio.
  */
@@ -9,7 +9,7 @@ import { errorCenso } from "./errores";
 
 /**
  * Dónde espera (vacío = "URG") y, si se da, desde cuándo (no futura, no de hace más de 72 h).
- * `aproximada`: no se sabe cuándo llegó; la base la cuenta desde el ingreso y la marca (0184).
+ * `aproximada`: no se sabe cuándo llegó; la base la cuenta desde el ingreso y la marca (0195).
  */
 export async function fijarEsperaCama(
   cliente: ClienteSupabase,

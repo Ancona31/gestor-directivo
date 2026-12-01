@@ -63,7 +63,7 @@ export interface DatosParaIngreso {
   medicos: MedicoIngreso[];
   camasLibres: string[];
   camasOcupadas: string[];
-  /** Apartadas por una salida de la unidad (0180–0181): se ofrecen con "Liberar y usar". */
+  /** Apartadas por una salida de la unidad (0191–0192): se ofrecen con "Liberar y usar". */
   camasApartadas: CamaApartadaIngreso[];
   /** El servicio tiene catálogo de camas (las libres salen de él). */
   camasCatalogo: boolean;

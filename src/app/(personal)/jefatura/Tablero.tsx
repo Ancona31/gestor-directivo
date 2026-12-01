@@ -99,7 +99,7 @@ function Hechos({ t, compacto = false }: { t: DatosDelTablero; compacto?: boolea
       <span data-aviso="espera-cama">
         <b className="font-bold text-texto tabular-nums">{o.enEspera}</b> en espera
         {compacto ? "" : " de cama"}
-        {/* 0182: cuántos pasan del umbral del jefe y el más antiguo (dónde y cuánto lleva). */}
+        {/* 0193: cuántos pasan del umbral del jefe y el más antiguo (dónde y cuánto lleva). */}
         {t.espera.mucho > 0 ? (
           <span className="font-semibold text-naranja-texto">
             {" "}

@@ -302,7 +302,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
   const [dxError, setDxError] = useState(false);
   const [nssInfo, setNssInfo] = useState<PacientePorNss | null>(null);
   const [camaEscrita, setCamaEscrita] = useState("");
-  // Camas apartadas que se liberaron aquí con "Liberar y usar" (0180): ya están libres.
+  // Camas apartadas que se liberaron aquí con "Liberar y usar" (0191): ya están libres.
   const [liberadas, setLiberadas] = useState<readonly string[]>([]);
   // Sin cama, llegó a Urgencias antes de ahora: la hora escrita (docs/decisiones/2026-12-01-indicadores.md).
   const [llegoAntes, setLlegoAntes] = useState(false);

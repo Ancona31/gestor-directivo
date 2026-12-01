@@ -1,5 +1,5 @@
 /**
- * Pacientes del servicio esperando cama (0182): el paciente a cargo del servicio que no tiene cama
+ * Pacientes del servicio esperando cama (0193): el paciente a cargo del servicio que no tiene cama
  * (ni del servicio ni prestada) espera en Urgencias, en "URG" de fábrica o donde el personal diga
  * por costumbre ("Pasillo 1", "Cama 10 de choque"). No es una cama: no tiene número ni entra a la
  * regla de cama única. La espera abierta viene en la fila del censo (`espera_cama`).
@@ -20,7 +20,7 @@ export interface EsperaCama {
   cierre?: "cama" | "otro_servicio" | "egreso" | "fuera" | null;
   cama?: string | null;
   /**
-   * No se supo la hora de llegada: `desde` es la hora del ingreso (0184). Se muestra "~19 h" y
+   * No se supo la hora de llegada: `desde` es la hora del ingreso (0195). Se muestra "~19 h" y
    * "aprox."; anotar la hora la vuelve exacta.
    */
   aproximada?: boolean | null;

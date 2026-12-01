@@ -181,9 +181,9 @@ export function pacienteImpreso(p: PacienteDelCenso, ahora: Date): PacienteCenso
     grave: p.grave,
     graveMotivo: p.grave_motivo,
     fuera: p.fuera ? textoFuera(p.fuera, ahora, fueraSinCama(p)) : null,
-    // 0180: fuera y sin cama porque se liberó: la que tenía (dato histórico).
+    // 0191: fuera y sin cama porque se liberó: la que tenía (dato histórico).
     camaLiberada: fueraSinCama(p) ? (p.fuera?.cama_liberada ?? null) : null,
-    // 0182: esperando cama: "URG", el lugar escrito y las horas de espera al generar.
+    // 0193: esperando cama: "URG", el lugar escrito y las horas de espera al generar.
     espera: p.espera_cama
       ? {
           lugar: "URG",

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Pacientes esperando cama (0182) en las pantallas del piso:
+ * Pacientes esperando cama (0193) en las pantallas del piso:
  * · TiempoEspera: "19 h", en el tono de atención de los pendientes antiguos pasado el umbral del
  *   jefe (8 h de fábrica).
  * · MarcaEspera: "URG · Pasillo 1 · 19 h" con el reloj de arena (una línea, sobria; el tiempo

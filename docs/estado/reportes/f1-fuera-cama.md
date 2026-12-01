@@ -7,16 +7,16 @@ solo la cierra la guardia que entrega, 0186–0187, y el arranque de la rotació
 Conflictos resueltos en `tablero.test.ts` (las dos pruebas), en la plantilla del impreso (ver
 «Impreso y demo») y, en la tercera, en `Tablero.tsx` (las dos importaciones), `src/tipos/bd.ts`
 (las dos funciones; luego regenerado con la CLI) y `vigencia-listos.spec.ts` (se tomó la de
-foundation: el mismo arreglo de «nunca futura» con otro margen). Ninguna función de 0180–0184 se
+foundation: el mismo arreglo de «nunca futura» con otro margen). Ninguna función de 0191–0195 se
 redefine en 0185–0190 ni al revés.
 Dos partes, en commits separados:
 
-- **Parte 1** — c1c361d: «Sale de la unidad» pregunta si su cama se guarda o se libera (0180–0181).
+- **Parte 1** — c1c361d: «Sale de la unidad» pregunta si su cama se guarda o se libera (0191–0192).
 - **Parte 2** — 045a646, 809fc4d, e1749a6 y 63b1505: pacientes del servicio esperando cama en
-  Urgencias (0182) y, por decisión del 1 dic, el reloj de fractura de cadera desde la llegada a
-  urgencias (0183, commit 63b1505).
+  Urgencias (0193) y, por decisión del 1 dic, el reloj de fractura de cadera desde la llegada a
+  urgencias (0194, commit 63b1505).
 
-Migraciones nuevas: **0180, 0181, 0182, 0183, 0184** (rango 0180–0184; no hizo falta 0195–0199). Ninguna trae
+Migraciones nuevas: **0191, 0192, 0193, 0194, 0195** (rango 0191–0195; no hizo falta 0195–0199). Ninguna trae
 `America/Merida`: la hora de los mensajes sale de `app.zona_horaria_servicio(servicio)`
 (`unidades.zona_horaria`).
 
@@ -24,7 +24,7 @@ Migraciones nuevas: **0180, 0181, 0182, 0183, 0184** (rango 0180–0184; no hizo
 
 ## Parte 1 · ¿Se guarda su cama?
 
-### Modelo (0180–0181)
+### Modelo (0191–0192)
 
 - Se reutiliza el patrón de «Pasa a otro servicio» (0151): **liberar = quitar la cama a la
   estancia** (`estancias.cama = null`) y dejar en el evento lo que tenía, para deshacer e
@@ -84,7 +84,7 @@ Construido **sobre lo que ya existía** (estancia sin cama propia ni ajena = «e
 mismo estado de «Regresa a Ortopedia en espera» y del regreso sin cama de la parte 1; el «N en
 espera de cama» del tablero y de Hoy). No hay estado nuevo: se agrega la medición.
 
-### Modelo (0182)
+### Modelo (0193)
 
 - `public.esperas_de_cama` (unidad_id y servicio_id obligatorios con llaves compuestas; RLS activa
   y forzada, solo `select` para jefe y personal del servicio; sin escritura directa; sin `delete`;
@@ -127,7 +127,7 @@ espera de cama» del tablero y de Hoy). No hay estado nuevo: se agrega la medici
   de cama (urgencias)» ordenado por `esperaDesde`.
 - Configuración › Servicio: lista «Esperando cama» (Más de 4/6/8/12/24 h, «De fábrica» en 8).
 
-### Reloj de fractura de cadera desde la llegada a urgencias (0183)
+### Reloj de fractura de cadera desde la llegada a urgencias (0194)
 
 - `app.llegada_urgencias(estancia)` (base) e `inicioRelojMeta(fila)` (app) son el único punto de
   verdad: la llegada es el inicio de la espera de cama **del ingreso** (la hora capturada; si «llegó
@@ -147,7 +147,7 @@ espera de cama» del tablero y de Hoy). No hay estado nuevo: se agrega la medici
   `camaLiberada` y la marca «… · sin cama». La plantilla conserva el formato de foundation para la
   espera (grupo «En espera de cama», ordenado por más horas) y agrega «Fuera de la unidad, sin
   cama» con la celda «Fuera · liberó 104». Prueba nueva en `impreso.test.ts`.
-- `supabase/demo/sembrar.sql` llamaba a `fn_sale_de_unidad` sin `p_guarda_cama` (con 0180 habría
+- `supabase/demo/sembrar.sql` llamaba a `fn_sale_de_unidad` sin `p_guarda_cama` (con 0191 habría
   fallado en staging): ahora una salida guarda su cama y la de 10 h la libera (7b). Sección 7a
   llena: cuatro pacientes esperando cama en Urgencias (reciente, > 8 h, varios días y uno grave;
   «URG», «Pasillo 1», «Camilla 4», «Cama 10 de choque»). `esperas_de_cama` entra a `demo_fechar`.
@@ -156,8 +156,8 @@ espera de cama» del tablero y de Hoy). No hay estado nuevo: se agrega la medici
 
 ## Cierre (tercera fusión): llegada aproximada, demo y capturas
 
-- **0184 · hora de llegada aproximada** (lo único de las decisiones que faltaba: «si no se sabe, se
-  marca aproximada desde el ingreso»). `esperas_de_cama.llegada_aproximada`; las esperas que 0182
+- **0195 · hora de llegada aproximada** (lo único de las decisiones que faltaba: «si no se sabe, se
+  marca aproximada desde el ingreso»). `esperas_de_cama.llegada_aproximada`; las esperas que 0193
   sembró para quienes ya esperaban (desde = ingreso, sin quién) quedan marcadas. `fn_espera_cama`
   gana `p_aproximada` (firma vieja borrada; con hora y «no se sabe» a la vez la rechaza): cuenta
   desde el ingreso y la marca; anotar la hora después la vuelve exacta; cambiar solo el lugar la
@@ -178,7 +178,7 @@ espera de cama» del tablero y de Hoy). No hay estado nuevo: se agrega la medici
   regreso); sin sugerencias ni asignación automática; la entrega y el tablero muestran a quienes
   esperan y el paso final de la entrega no se tocó (es de foundation, 0187).
 - **Demo de staging**: `corrida=2` en `supabase/demo/EJECUTAR` (`accion=sembrar`), para que staging
-  muestre 0180–0184. El de varios días (Bernardo Caamal Yam, Camilla 4) es la llegada
+  muestre 0191–0195. El de varios días (Bernardo Caamal Yam, Camilla 4) es la llegada
   aproximada; la cadera de 11 h en Pasillo 1 (Leticia Balam Noh) y la grave en «Cama 10 de
   choque» (Ofelia Dzib Chablé, cadera) muestran el reloj. `probar-demo.sh` comprueba la marca.
   Dos fallas de `bd:demo:probar` con causa en foundation, corregidas en `sembrar.sql`:

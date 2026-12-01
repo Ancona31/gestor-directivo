@@ -1,4 +1,4 @@
--- Lectura de "se guarda o se libera su cama" (0180).
+-- Lectura de "se guarda o se libera su cama" (0191).
 --
 -- · app.salida_unidad_json: la salida trae la cama liberada (cuál, cuándo y quién) y la cama que
 --   tomó al regresar. Con eso lo leen el censo, la ficha, Hoy en el piso, la entrega, el tablero y
@@ -56,7 +56,7 @@ declare
                         except$v$;
   nuevo text := $v$                           and e.ingreso_en > now() - interval '120 days'
                         union
-                        -- Liberada por una salida de la unidad (0180): la estancia ya no la tiene.
+                        -- Liberada por una salida de la unidad (0191): la estancia ya no la tiene.
                         select s.cama_liberada from public.salidas_de_unidad s
                          where s.servicio_id = camas_libres.servicio and s.cama_liberada is not null
                            and s.cama_liberada_en > now() - interval '120 days'
@@ -109,7 +109,7 @@ declare
   def text := pg_get_functiondef('app.datos_para_ingreso()'::regprocedure);
   viejo text := $v$    'tratante_modo', app.tratante_modo(v_servicio),$v$;
   nuevo text := $v$    'tratante_modo', app.tratante_modo(v_servicio),
-    -- Apartadas por una salida de la unidad (0180): se ven y se pueden liberar para usarlas.
+    -- Apartadas por una salida de la unidad (0191): se ven y se pueden liberar para usarlas.
     'camas_apartadas', app.camas_apartadas(v_servicio),$v$;
 begin
   if position('camas_apartadas' in def) > 0 then

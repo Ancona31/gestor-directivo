@@ -32,7 +32,7 @@ describe("contadores del encabezado", () => {
     expect(c.ocupacion).toEqual({ ocupadas: 5, camas: 10, porcentaje: 50, sobreocupacion: 0 });
   });
 
-  it("fuera de la unidad sin cama (0180): no ocupa ni espera cama mientras está fuera", () => {
+  it("fuera de la unidad sin cama (0191): no ocupa ni espera cama mientras está fuera", () => {
     const fuera = { salio_en: horasAntes(2) };
     const c2 = contadoresEncabezado(
       [

@@ -604,7 +604,7 @@ begin
     perform app.fn_condicionar_programar(v_id, array['valoracion_otro_servicio'], p_pidio => 'anestesiologia');
     perform pg_temp.demo_fechar(p_e, now() - interval '46 hours', a2);
     t := now() - interval '95 minutes';
-    -- Sale con su cama apartada (0180: con cama propia se contesta si se guarda).
+    -- Sale con su cama apartada (0191: con cama propia se contesta si se guarda).
     perform app.fn_sale_de_unidad(p_e, 'HGR No. 1 (prueba)', 'estudio', p_salio_en => t,
                                   p_clave_idempotencia => pg_temp.demo_clave('fuera:' || p.n),
                                   p_guarda_cama => true);
@@ -782,7 +782,7 @@ begin
                                         pg_temp.demo_clave('actualizacion:' || p.n));
     perform pg_temp.demo_fechar(p_e, now() - interval '13 hours', a2);
     t := now() - interval '10 hours';
-    -- 7b. Lleva 10 h fuera y su cama se liberó al salir (0180): sigue en el censo, sin cama.
+    -- 7b. Lleva 10 h fuera y su cama se liberó al salir (0191): sigue en el censo, sin cama.
     perform app.fn_sale_de_unidad(p_e, 'HGR No. 1 (prueba)', 'interconsulta', p_motivo_texto => null, p_salio_en => t,
                                   p_clave_idempotencia => pg_temp.demo_clave('fuera:' || p.n),
                                   p_guarda_cama => false);
@@ -885,11 +885,11 @@ begin
   end loop;
 end $$;
 
--- ── 7. Rama f1-fuera-cama (0180–0183) ──────────────────────────────────────────
+-- ── 7. Rama f1-fuera-cama (0191–0194) ──────────────────────────────────────────
 --   7a. Pacientes de Ortopedia esperando cama en Urgencias (sin cama: la espera la abre el
 --       ingreso, desde su llegada): uno reciente, uno de más de 8 h, uno de varios días y uno
 --       grave, en «URG» o en el lugar que usa el personal (app.fn_espera_cama). El de varios
---       días no supo su hora de llegada: cuenta desde el ingreso, marcada aproximada (0184).
+--       días no supo su hora de llegada: cuenta desde el ingreso, marcada aproximada (0195).
 --   7b. Fuera de la unidad con la cama liberada: el escenario «interconsulta» de arriba
 --       (fn_sale_de_unidad con p_guarda_cama => false).
 insert into demo_pacientes values

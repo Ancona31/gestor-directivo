@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Camas apartadas por una salida de la unidad (0180), donde alguien choca con ellas: al elegir cama
+ * Camas apartadas por una salida de la unidad (0191), donde alguien choca con ellas: al elegir cama
  * en el ingreso y en el cambio de cama. Cada una se ve "Apartada · Nombre · fuera desde 10:30" y
  * ofrece "Liberar y usar" con una confirmación integrada en el renglón (no un diálogo del
  * navegador): quien está fuera sigue en el censo, sin cama, y queda registrado quién la liberó.

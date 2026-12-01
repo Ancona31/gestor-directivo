@@ -138,7 +138,7 @@ export interface PacienteCenso {
    */
   fuera?: string | null;
   /**
-   * 0180: estando fuera, su cama se liberó (la que tenía, como dato histórico). Sin cama y fuera
+   * 0191: estando fuera, su cama se liberó (la que tenía, como dato histórico). Sin cama y fuera
    * no espera cama: va en su propio grupo y la celda dice "Fuera · liberó 104".
    */
   camaLiberada?: string | null;

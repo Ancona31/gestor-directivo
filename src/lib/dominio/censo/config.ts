@@ -72,7 +72,7 @@ export interface ConfigCenso {
    */
   fuera_alerta_horas: number;
   /**
-   * Horas esperando cama (en Urgencias) a partir de las cuales se resalta (0182; de fábrica 8). Lo
+   * Horas esperando cama (en Urgencias) a partir de las cuales se resalta (0193; de fábrica 8). Lo
    * cambia el jefe en Configuración › Servicio. Regla: `esperaPasaDelUmbral` (espera.ts).
    */
   espera_cama_alerta_horas: number;

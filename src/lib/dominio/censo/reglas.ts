@@ -192,7 +192,7 @@ export function sugerirHbPosquirurgica(
 // ── Reloj de meta (cadera) desde la llegada a urgencias (§16; decisión del 1 dic) ──
 /**
  * Desde cuándo corre el reloj: la llegada a urgencias (la hora capturada para la espera de cama,
- * 0182–0183) o, si no esperó en urgencias, el ingreso. Único punto de verdad: al subir a piso la
+ * 0193–0194) o, si no esperó en urgencias, el ingreso. Único punto de verdad: al subir a piso la
  * espera se cierra pero la llegada se conserva, así que el reloj no se reinicia.
  */
 export function inicioRelojMeta(f: {

@@ -97,9 +97,9 @@ export interface PacienteSalida {
   cama: string | null;
   /** La cama es de otro servicio (0151). */
   camaAjena: boolean;
-  /** Fuera de la unidad sin cama (0180): la cama que se liberó, o "" si no tenía. */
+  /** Fuera de la unidad sin cama (0191): la cama que se liberó, o "" si no tenía. */
   fueraSinCama?: string | null;
-  /** Esperando cama (0182): "URG · Pasillo 1" y desde cuándo. */
+  /** Esperando cama (0193): "URG · Pasillo 1" y desde cuándo. */
   espera?: { lugar: string; desde: string; aproximada?: boolean | null } | null;
   diagnostico: string;
   estado: EstadoEstancia;
@@ -630,7 +630,7 @@ export function EmbudoCama({
 }: {
   p: PacienteSalida;
   libres: string[];
-  /** Camas apartadas por una salida de la unidad: "Liberar y usar" (0180). */
+  /** Camas apartadas por una salida de la unidad: "Liberar y usar" (0191). */
   apartadas?: readonly CamaApartada[];
 }) {
   const borrador = useBorradorSalida(p, "cama", "Cambio de cama");

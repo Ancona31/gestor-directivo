@@ -1,4 +1,4 @@
--- Pruebas de 0180–0181: "Sale de la unidad" pregunta si se guarda su cama o se libera.
+-- Pruebas de 0191–0192: "Sale de la unidad" pregunta si se guarda su cama o se libera.
 -- · Sin respuesta no se registra (con cama propia); "se guarda" es lo de antes (apartada).
 -- · "Se libera": la cama queda libre de verdad (camas libres, ingreso, cambio de cama, ocupación);
 --   el paciente sigue en el censo, fuera y sin cama, con la cama liberada en su salida.

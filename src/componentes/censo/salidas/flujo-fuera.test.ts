@@ -184,7 +184,7 @@ describe("entrega: sección «Fuera de la unidad»", () => {
   });
 });
 
-describe("¿Se guarda su cama? (0180)", () => {
+describe("¿Se guarda su cama? (0191)", () => {
   const base = { ud: "HGZ de prueba 1", fm: "estudio", fh: AHORA };
 
   it("con cama propia se pregunta al final, sin opción preseleccionada", () => {
@@ -216,7 +216,7 @@ describe("¿Se guarda su cama? (0180)", () => {
   });
 });
 
-describe("Regresó sin cama (0180)", () => {
+describe("Regresó sin cama (0191)", () => {
   const salio = merida("2026-11-30T10:30").toISOString();
 
   it("ofrece primero la que tenía si sigue libre (un toque), luego las libres y en espera", () => {

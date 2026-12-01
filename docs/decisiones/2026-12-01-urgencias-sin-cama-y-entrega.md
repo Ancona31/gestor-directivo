@@ -19,3 +19,16 @@
 
 ## Datos de demostración
 - Staging se llena con datos ficticios: camas 301–330, 10 médicos de base, 4 guardias de 5 residentes, ~30 pacientes variados y sobreocupación, para valorar la plataforma «en un servicio caótico». El objetivo del sistema: que no se escape nada.
+
+## Cierre de Piso — decisiones del 1 dic (mañana)
+- Vistas de tarjetas y tablero del censo: **se quitan** (Piso cierra con tabla y lista).
+- Entrega: si nadie de la guardia que entrega puede cerrarla, **la cierra la guardia que recibe** (anotado); **una sola entrega por relevo**; **corte a las 09:00** (configurable); quien cambia de guardia «desde hoy» puede cerrar la de su guardia anterior si le tocó.
+- Guardia reactivada: entra al final de la rotación; el jefe la reacomoda.
+- Columnas: «#» apagada por omisión; el jefe define para el servicio el orden y qué columnas están prendidas, y **el impreso sale igual**; cada usuario puede ocultar columnas solo en su pantalla.
+- Aviso «Datos de prueba» en teléfono: solo el ícono. Celda de estado como atajo a «Cambiar estado»: se queda. Bloqueo por inactividad: 15 min.
+- Ocupación: el paciente **fuera de la unidad con cama liberada NO cuenta** en la carga real mientras esté fuera; una cama escrita fuera del catálogo cuenta como **prestada**.
+- Reloj de cadera: marca en el censo y cifra en el tablero.
+- Tablero: «el que más lleva esperando cama» enlaza a su ficha. «Liberar su cama» también desde Hoy en el piso.
+- Hora real del egreso: marca discreta «registrado después»; hasta **72 h** hacia atrás.
+- Tipo de hospital: al cambiarlo reasigna el umbral de urgencias; variantes de UMAE como están.
+- Lector de cartilla: tope de 60 s con «Reintentar».

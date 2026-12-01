@@ -291,7 +291,7 @@ describe("mapeo del censo al impreso", () => {
     expect(por("e-2")).toMatchObject({ cama: null, camaAjena: false, espera: null });
   });
 
-  it("esperando cama (0182) y fuera sin cama (0180): la celda de la cama lo dice", () => {
+  it("esperando cama (0193) y fuera sin cama (0191): la celda de la cama lo dice", () => {
     const salida = {
       id: "s-9",
       destino: "HGZ 1",
@@ -325,7 +325,7 @@ describe("mapeo del censo al impreso", () => {
     );
     const de = (id: string) => d.pacientes.find((p) => p.id === id)!;
     expect(de("e-1").espera).toEqual({ lugar: "URG", detalle: "Pasillo 1", horas: 19 });
-    // Llegada desconocida (0184): desde el ingreso, marcada aproximada ("~3 h" en la hoja).
+    // Llegada desconocida (0195): desde el ingreso, marcada aproximada ("~3 h" en la hoja).
     expect(de("e-2").espera).toEqual({ lugar: "URG", detalle: null, horas: 3, aproximada: true });
     expect(de("e-3")).toMatchObject({ espera: null, camaLiberada: "104" });
     expect(de("e-3").fuera).toMatch(/ · sin cama$/);

@@ -1,5 +1,5 @@
 /**
- * "Fuera de la unidad" (0166, 0180): envoltorios tipados de app.fn_sale_de_unidad,
+ * "Fuera de la unidad" (0166, 0191): envoltorios tipados de app.fn_sale_de_unidad,
  * fn_regreso_a_unidad, fn_deshacer_salida_unidad, fn_liberar_cama_fuera, fn_deshacer_liberar_cama
  * y fn_configurar_alerta_fuera. Con el cliente de la sesión de quien
  * captura: la base valida servicio, rol, reglas y RLS. Nunca con la clave de servicio.

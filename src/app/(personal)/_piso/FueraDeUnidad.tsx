@@ -6,10 +6,10 @@
  *   neutro y sin rojo; pasado el umbral del jefe (8 h de fábrica) la antigüedad toma el tono de
  *   atención de los pendientes antiguos.
  * · useRegresar: "Regresó" de un toque (hora = ahora), con aviso, Deshacer y "Otra cama" (el cambio
- *   de cama de siempre, como segundo paso opcional). Si su cama se liberó (0180) no es de un toque:
+ *   de cama de siempre, como segundo paso opcional). Si su cama se liberó (0191) no es de un toque:
  *   abre "Regresó" pidiendo cama (la de antes si sigue libre, las libres o en espera).
  * · TarjetaFuera: en la ficha, la marca con "Regresó", "Regresó antes" (otra hora) y, si su cama
- *   sigue apartada, "Liberar su cama" con confirmación en la misma tarjeta (0180).
+ *   sigue apartada, "Liberar su cama" con confirmación en la misma tarjeta (0191).
  */
 import { useRouter } from "next/navigation";
 import { useCallback, useState, useTransition } from "react";

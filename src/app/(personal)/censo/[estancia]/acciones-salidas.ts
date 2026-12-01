@@ -623,7 +623,7 @@ export async function deshacerFueraAccion(
   });
 }
 
-// ── Espera de cama (0182) ──────────────────────────────────────────────────────
+// ── Espera de cama (0193) ──────────────────────────────────────────────────────
 /** Dónde espera cama (vacío = "URG") y, si se da, desde cuándo llegó a Urgencias. */
 export async function esperaCamaAccion(
   estanciaId: string,
