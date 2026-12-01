@@ -19,27 +19,58 @@ export interface CoberturaDeGuardia {
   faltan: (ResidenteDeGuardia & { motivo: string; hasta: string })[];
 }
 
+/** Una entrega registrada, como la devuelve la base (app.entrega_guardia_json). */
+export interface EntregaRegistrada {
+  id: string;
+  entregada_en: string;
+  pacientes: number;
+  guardia_entrega: { id: string; nombre: string } | null;
+  guardia_recibe: { id: string; nombre: string } | null;
+}
+
+/**
+ * La entrega del relevo de ahora (app.estado_entrega, 0187): qué guardia la cierra, si quien
+ * consulta puede cerrarla (misma regla que app.fn_entregar_guardia) y, si ya se cerró, cómo.
+ */
+export interface EstadoEntrega {
+  /** Día del corte de las 07:00 del relevo (AAAA-MM-DD). */
+  corte: string;
+  entrega: { id: string; nombre: string } | null;
+  recibe: { id: string; nombre: string } | null;
+  puedo_cerrar: boolean;
+  cerrada: EntregaRegistrada | null;
+}
+
 export interface GuardiaEn {
   instante: string;
   configurada: boolean;
   actual: CoberturaDeGuardia & { desde: string; hasta: string };
   relevo: { corte: string; entrega: CoberturaDeGuardia; recibe: CoberturaDeGuardia };
+  /** La entrega de este relevo; null si no se pudo leer. */
+  entrega: EstadoEntrega | null;
 }
 
 export async function leerGuardiaEn(
   cliente: ClienteSupabase,
   instante?: Date,
 ): Promise<GuardiaEn | null> {
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("guardia_en", instante ? { instante: instante.toISOString() } : {});
-  if (error || !data) return null;
-  const g = data as unknown as GuardiaEn;
-  return g.configurada ? g : null;
+  const [guardia, estado] = await Promise.all([
+    cliente.schema("app").rpc("guardia_en", instante ? { instante: instante.toISOString() } : {}),
+    cliente.schema("app").rpc("estado_entrega", {}),
+  ]);
+  if (guardia.error || !guardia.data) return null;
+  const g = guardia.data as unknown as Omit<GuardiaEn, "entrega">;
+  if (!g.configurada) return null;
+  return {
+    ...g,
+    entrega: estado.error || !estado.data ? null : (estado.data as unknown as EstadoEntrega),
+  };
 }
 
 /** Un equipo del relevo: la guardia y sus integrantes de ese día (presentes y ausentes). */
 export interface EquipoDelRelevo {
+  /** Id de la guardia: se manda al cerrar para que la base compruebe que el relevo no cambió. */
+  id: string;
   guardia: string;
   presentes: ResidenteDeGuardia[];
   ausentes: (ResidenteDeGuardia & { motivo: string })[];
@@ -49,6 +80,8 @@ export interface EquipoDelRelevo {
 export interface RelevoDeLaEntrega {
   entrega: EquipoDelRelevo;
   recibe: EquipoDelRelevo;
+  /** Instante en que este relevo deja de ser el de ahora (las 19:00 del día del corte). */
+  vigenteHasta: string;
 }
 
 /**
@@ -60,8 +93,11 @@ export interface RelevoDeLaEntrega {
 export function relevoDeLaEntrega(g: GuardiaEn | null): RelevoDeLaEntrega | null {
   const e = g?.relevo.entrega;
   const r = g?.relevo.recibe;
-  if (!e?.guardia || !r?.guardia) return null;
-  const equipo = (c: CoberturaDeGuardia & { guardia: { nombre: string } }): EquipoDelRelevo => ({
+  if (!g || !e?.guardia || !r?.guardia) return null;
+  const equipo = (
+    c: CoberturaDeGuardia & { guardia: { id: string; nombre: string } },
+  ): EquipoDelRelevo => ({
+    id: c.guardia.id,
     guardia: c.guardia.nombre,
     presentes: c.cubren,
     ausentes: c.faltan,
@@ -69,5 +105,7 @@ export function relevoDeLaEntrega(g: GuardiaEn | null): RelevoDeLaEntrega | null
   return {
     entrega: equipo({ ...e, guardia: e.guardia }),
     recibe: equipo({ ...r, guardia: r.guardia }),
+    // El corte de las 07:00 más cercano rige de 19:00 a 19:00: deja de regir 12 h después.
+    vigenteHasta: new Date(Date.parse(g.relevo.corte) + 12 * 3_600_000).toISOString(),
   };
 }

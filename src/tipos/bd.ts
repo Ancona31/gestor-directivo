@@ -244,6 +244,9 @@ export type Database = {
 "entrega_guardia_json":
 { Args: { "e": Omit<Database["public"]['Tables']["entregas_guardia"]['Row'], Database["public"]['Tables']["entregas_guardia"]['ComputedFields']> }; Returns: Json
                            },
+"es_de_la_guardia":
+{ Args: { "dia": string,"guardia": string,"persona": string,"servicio": string }; Returns: boolean
+                           },
 "es_jefe":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -258,6 +261,9 @@ export type Database = {
                            },
 "estado_derivado":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Database["public"]['Enums']["estado_estancia"]
+                           },
+"estado_entrega":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "exigir_captura":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -535,7 +541,7 @@ export type Database = {
 { Args: { "p_canal": Database["public"]['Enums']["canal_mensaje"],"p_clave_idempotencia": string,"p_correo_destino"?: string,"p_destinatario_id": string,"p_destinatario_tipo": Database["public"]['Enums']["destinatario_mensaje"],"p_enviar_desde"?: string,"p_notificacion_id"?: string,"p_plantilla": string,"p_servicio_id": string,"p_variables": Json }; Returns: string
                            },
 "fn_entregar_guardia":
-{ Args: { "p_clave_idempotencia": string,"p_pacientes"?: number,"p_secciones"?: Json }; Returns: Json
+{ Args: { "p_clave_idempotencia": string,"p_entrega"?: string,"p_pacientes"?: number,"p_recibe"?: string,"p_secciones"?: Json }; Returns: Json
                            },
 "fn_envio_tercer_nivel":
 { Args: { "p_destino"?: string,"p_enviar"?: boolean,"p_estancia": string,"p_fecha"?: string,"p_folio"?: string }; Returns: Database["public"]['Tables']["estancias"]['Row']
@@ -626,6 +632,9 @@ export type Database = {
                            },
 "fn_ordenar_rol":
 { Args: { "orden": (string)[] }; Returns: number
+                           },
+"fn_ordenar_rotacion":
+{ Args: { "p_orden": (string)[] }; Returns: undefined
                            },
 "fn_pasa_a_otro_servicio":
 { Args: { "p_cama"?: string,"p_conserva"?: boolean,"p_estancia": string,"p_motivo": string,"p_servicio": string }; Returns: Json
@@ -754,7 +763,7 @@ export type Database = {
 { Args: { "tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: string
                            },
 "guardar_rotacion":
-{ Args: { "p_desde": string,"p_orden": (string)[],"servicio": string }; Returns: string
+{ Args: { "p_ancla": string,"p_desde": string,"p_orden": (string)[],"servicio": string }; Returns: string
                            },
 "guardia_de":
 { Args: { "dia": string,"persona": string }; Returns: string
@@ -1076,6 +1085,9 @@ export type Database = {
 { Args: { "fecha"?: string }; Returns: {
               "ausente": boolean,"ausente_hasta": string,"nombre_completo": string,"orden_rol": number,"personal_id": string,"siguiente": boolean,"ultimo": boolean
             }[]
+                           },
+"rotar_orden":
+{ Args: { "k": number,"orden": (string)[] }; Returns: (string)[]
                            },
 "salida_unidad_json":
 { Args: { "s": Omit<Database["public"]['Tables']["salidas_de_unidad"]['Row'], Database["public"]['Tables']["salidas_de_unidad"]['ComputedFields']> }; Returns: Json
@@ -2126,14 +2138,14 @@ isOneToOne: false
                   ]
                 },"guardia_rotaciones": {
                   Row: {
-                    "actualizado_en": string,"anulado_en": string | null,"creado_en": string,"desde": string,"id": string,"orden": (string)[],"servicio_id": string,"unidad_id": string,"version": number
+                    "actualizado_en": string,"ancla": string | null,"anulado_en": string | null,"creado_en": string,"desde": string,"id": string,"orden": (string)[],"servicio_id": string,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"anulado_en"?: string | null,"creado_en"?: string,"desde": string,"id"?: string,"orden": (string)[],"servicio_id": string,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"ancla"?: string | null,"anulado_en"?: string | null,"creado_en"?: string,"desde": string,"id"?: string,"orden": (string)[],"servicio_id": string,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"anulado_en"?: string | null,"creado_en"?: string,"desde"?: string,"id"?: string,"orden"?: (string)[],"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"ancla"?: string | null,"anulado_en"?: string | null,"creado_en"?: string,"desde"?: string,"id"?: string,"orden"?: (string)[],"servicio_id"?: string,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {

@@ -253,6 +253,11 @@ insert into public.guardias (id, unidad_id, servicio_id, nombre) values
 insert into public.guardia_rotaciones (unidad_id, servicio_id, desde, orden) values
   ('00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1', app.dia_de_guardia(now()) - 10,
    array['00000000-0000-0000-0000-000000009391', '00000000-0000-0000-0000-000000009392']::uuid[]);
+-- Desde 0187 solo la cierra la guardia que entrega: el residente es de ella.
+insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
+select '00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1',
+       '00000000-0000-0000-0000-0000000093c2', r.entrega, app.dia_de_guardia(now()) - 30
+  from app.relevo_de_entrega('00000000-0000-0000-0000-0000000093b1', now()) r;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000093d1');
 do $$

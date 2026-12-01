@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { devices, test, webkit, type Browser, type Page } from "@playwright/test";
 import { entrarJefeSemilla } from "./apoyo/semilla";
-import { crearEnlacePersona, haySupabase, ipDePrueba } from "./apoyo/supabase";
+import { crearEnlacePersona, haySupabase, ipDePrueba, psql } from "./apoyo/supabase";
 
 /**
  * La entrega es de guardia a guardia (f1-entrega-por-guardia, 0185): capturas con la semilla local
@@ -19,7 +19,12 @@ test.setTimeout(600_000);
 
 const RAIZ = resolve("docs/capturas/f1-entrega-por-guardia");
 const SERVICIO = "5e3d0000-0000-4000-8000-000000000101"; // semilla local (supabase/seed)
-const RESIDENTE = "Residente Prueba Uno"; // guardia A
+/** Desde 0187 solo la guardia que entrega la cierra: un residente de ella según el relevo de ahora. */
+const residente = () =>
+  psql(`select p.nombre_completo from app.relevo_de_entrega('${SERVICIO}', now()) r
+          join public.guardia_asignaciones a on a.guardia_id = r.entrega and a.anulado_en is null and a.hasta is null
+          join public.personal p on p.id = a.residente_id and p.activo
+         order by p.nombre_completo limit 1`);
 const WEBKIT_LOCAL = "/opt/pw-browsers/webkit-2359/pw_run.sh";
 
 type Tema = "light" | "dark";
@@ -61,7 +66,7 @@ async function serie(navegador: Browser, ancho: number, tema: Tema) {
   // El residente: último paso y "Hecho".
   const ctxRes = await contexto(navegador, ancho, tema);
   const res = await ctxRes.newPage();
-  await res.goto(`/e/${await crearEnlacePersona(SERVICIO, RESIDENTE)}`);
+  await res.goto(`/e/${await crearEnlacePersona(SERVICIO, residente())}`);
   await res.waitForURL(/\/hoy$/);
   await res.goto("/hoy/entrega");
   const actual = await hastaElFinal(res);

@@ -6,6 +6,7 @@ import {
   cargaPorTratante,
   cuandoCorto,
   fechaHoraCorta,
+  estadoDeLaEntrega,
   lineaDeEntrega,
   entregasDelTablero,
   pendientesDelTablero,
@@ -230,5 +231,57 @@ describe("cuandoCorto", () => {
     expect(cuandoCorto("2026-11-30T13:12:00Z", ahora)).toBe("hoy 07:12");
     expect(cuandoCorto("2026-11-30T01:05:00Z", ahora)).toBe("ayer 19:05");
     expect(cuandoCorto("2026-11-28T13:00:00Z", ahora)).toBe("28 nov 07:00");
+  });
+});
+
+describe("estadoDeLaEntrega (0187)", () => {
+  const base = {
+    corte: "2026-12-01",
+    entrega: { nombre: "A" },
+    recibe: { nombre: "B" },
+    cerrada: null,
+  };
+  it("pendiente: a qué guardia le toca", () => {
+    const e = estadoDeLaEntrega(base, new Date("2026-12-01T12:00:00Z"));
+    expect(e).toEqual({
+      titulo: "Entrega de hoy",
+      texto: "pendiente · la cierra la Guardia A",
+      cerrada: false,
+      laCierra: "A",
+    });
+  });
+  it("cerrada: de guardia a guardia y la hora (de Mérida)", () => {
+    const e = estadoDeLaEntrega(
+      {
+        ...base,
+        cerrada: {
+          entregada_en: "2026-12-01T13:12:00Z",
+          guardia_entrega: { nombre: "A" },
+          guardia_recibe: { nombre: "B" },
+        },
+      },
+      new Date("2026-12-01T14:00:00Z"),
+    );
+    expect(e?.titulo).toBe("Entrega de hoy");
+    expect(e?.texto).toBe("Guardia A → Guardia B · 07:12");
+    expect(e?.cerrada).toBe(true);
+  });
+  it("de 19:00 a medianoche es la de mañana; pasada la medianoche, la de hoy", () => {
+    const manana = { ...base, corte: "2026-12-02" };
+    expect(estadoDeLaEntrega(manana, new Date("2026-12-02T01:00:00Z"))?.titulo).toBe(
+      "Entrega de mañana",
+    );
+    // 00:10 del 2 dic (06:10Z): el corte ya es hoy.
+    expect(estadoDeLaEntrega(manana, new Date("2026-12-02T06:10:00Z"))?.titulo).toBe(
+      "Entrega de hoy",
+    );
+    // Fin de mes: 30 nov 23:50 → la de mañana (1 dic).
+    expect(estadoDeLaEntrega(base, new Date("2026-12-01T05:50:00Z"))?.titulo).toBe(
+      "Entrega de mañana",
+    );
+  });
+  it("sin guardias no dice nada", () => {
+    expect(estadoDeLaEntrega(null, new Date())).toBeNull();
+    expect(estadoDeLaEntrega({ ...base, entrega: null }, new Date())).toBeNull();
   });
 });

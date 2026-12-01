@@ -441,8 +441,12 @@ export async function entregarGuardiaAccion(
   clave: string,
   pacientes: number,
   secciones: Record<string, number>,
+  /** Guardias que mostraba la pantalla (la base comprueba que el relevo siga siendo ese). */
+  relevo: { entrega: string; recibe: string } | null = null,
 ): Promise<RespuestaSalida<EntregaCerrada>> {
   if (!UUID.test(clave)) return { ok: false, codigo: "dato", error: "Vuelve a intentarlo." };
+  if (relevo && !(UUID.test(relevo.entrega) && UUID.test(relevo.recibe)))
+    return { ok: false, codigo: "dato", error: "Vuelve a intentarlo." };
   const conteo = Object.fromEntries(
     Object.entries(secciones)
       .filter(([k, v]) => /^[a-z_]{1,30}$/.test(k) && Number.isInteger(v) && v >= 0)
@@ -454,6 +458,7 @@ export async function entregarGuardiaAccion(
       clave,
       pacientes: Math.max(0, Math.trunc(pacientes) || 0),
       secciones: conteo,
+      relevo: relevo ? { entrega: relevo.entrega, recibe: relevo.recibe } : null,
     }),
   );
 }
