@@ -7,16 +7,20 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { EsperaCama } from "@/lib/dominio/censo";
 import { errorCenso } from "./errores";
 
-/** Dónde espera (vacío = "URG") y, si se da, desde cuándo (no futura, no de hace más de 72 h). */
+/**
+ * Dónde espera (vacío = "URG") y, si se da, desde cuándo (no futura, no de hace más de 72 h).
+ * `aproximada`: no se sabe cuándo llegó; la base la cuenta desde el ingreso y la marca (0184).
+ */
 export async function fijarEsperaCama(
   cliente: ClienteSupabase,
   estanciaId: string,
-  d: { ubicacion?: string; desde?: string },
+  d: { ubicacion?: string; desde?: string; aproximada?: boolean },
 ): Promise<EsperaCama> {
   const { data, error } = await cliente.schema("app").rpc("fn_espera_cama", {
     p_estancia: estanciaId,
     ...(d.ubicacion ? { p_ubicacion: d.ubicacion } : {}),
     ...(d.desde ? { p_desde: d.desde } : {}),
+    ...(d.aproximada && !d.desde ? { p_aproximada: true } : {}),
   });
   if (error) throw errorCenso(error);
   return data as unknown as EsperaCama;

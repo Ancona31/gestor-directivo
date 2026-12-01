@@ -6,6 +6,7 @@ import {
   resumenEspera,
   textoEspera,
   tiempoEspera,
+  tiempoEsperaDe,
   UMBRAL_ESPERA_FABRICA,
 } from "./espera";
 
@@ -18,6 +19,14 @@ const espera = (desde: string, ubicacion = "URG") => ({
 });
 
 describe("esperando cama (0182)", () => {
+  it("llegada desconocida (0184): el tiempo lleva «~» en todas partes", () => {
+    const ahora = merida("2026-12-01T10:00");
+    const e = { ...espera("2026-11-30T15:00", "Pasillo 1"), aproximada: true };
+    expect(tiempoEsperaDe(e, ahora)).toBe("~19 h");
+    expect(textoEspera(e, ahora)).toBe("URG · Pasillo 1 · ~19 h");
+    expect(tiempoEsperaDe({ ...e, aproximada: false }, ahora)).toBe("19 h");
+  });
+
   it("dónde espera: URG de fábrica, o URG y el lugar que usa el personal (sin repetir URG)", () => {
     expect(lugarEspera({ ubicacion: "URG" })).toBe("URG");
     expect(lugarEspera({ ubicacion: "Pasillo 1" })).toBe("URG · Pasillo 1");

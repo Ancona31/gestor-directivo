@@ -160,6 +160,12 @@ begin
                      and tgname <> 'auditar' loop
       execute format('alter table public.%I disable trigger %I', t, v_disp);
     end loop;
+    -- Estados: primero se acorta el que terminó ahora y luego se adelanta el que empezó ahora. En
+    -- un solo update la exclusión (sin traslape, inmediata por renglón) fallaba según el orden
+    -- físico de los renglones: [ayer, ahora) contra [t, …) antes de volverse [ayer, t).
+    if t = 'estancia_estados' then
+      update public.estancia_estados set hasta = p_momento where estancia_id = p_estancia and hasta = now();
+    end if;
     execute format('update public.%I set %s where %s = $1 and now() in (%s)', t, array_to_string(v_sets, ', '),
                    case when t = 'estancias' then 'id' else 'estancia_id' end, array_to_string(v_fechas, ', '))
       using p_estancia, p_momento, v_jefe, p_autor;
@@ -239,7 +245,8 @@ begin
   end if;
   v_vigente := app.orden_vigente((select servicio from demo_ctx));
   if v_vigente is distinct from v_orden
-     or (select r.desde from public.guardia_rotaciones r
+     -- (La fase la da el ancla, 0186: la fila de fn_fijar_rotacion rige desde ayer con su ancla.)
+     or (select coalesce(r.ancla, r.desde) from public.guardia_rotaciones r
           where r.servicio_id = (select servicio from demo_ctx) and r.anulado_en is null
             and r.desde <= app.dia_de_guardia(now()) order by r.desde desc limit 1) > app.dia_de_guardia(now()) - 13 then
     perform app.fn_fijar_rotacion(app.dia_de_guardia(now()) - 13, v_orden);
@@ -881,7 +888,8 @@ end $$;
 -- ── 7. Rama f1-fuera-cama (0180–0183) ──────────────────────────────────────────
 --   7a. Pacientes de Ortopedia esperando cama en Urgencias (sin cama: la espera la abre el
 --       ingreso, desde su llegada): uno reciente, uno de más de 8 h, uno de varios días y uno
---       grave, en «URG» o en el lugar que usa el personal (app.fn_espera_cama).
+--       grave, en «URG» o en el lugar que usa el personal (app.fn_espera_cama). El de varios
+--       días no supo su hora de llegada: cuenta desde el ingreso, marcada aproximada (0184).
 --   7b. Fuera de la unidad con la cama liberada: el escenario «interconsulta» de arriba
 --       (fn_sale_de_unidad con p_guarda_cama => false).
 insert into demo_pacientes values
@@ -903,7 +911,8 @@ begin
     if x.nueva then
       perform app.fn_espera_cama(x.estancia,
                                  case p.n when 72 then 'Pasillo 1' when 73 then 'Camilla 4'
-                                          when 74 then 'Cama 10 de choque' end);
+                                          when 74 then 'Cama 10 de choque' end,
+                                 null, p.n = 73);
       perform pg_temp.demo_fechar(x.estancia, v_ingreso, pg_temp.demo_residente(p.residente));
     end if;
   end loop;

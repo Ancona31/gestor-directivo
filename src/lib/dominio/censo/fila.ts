@@ -153,6 +153,8 @@ export interface FilaCenso {
    * piso. null si no esperó en urgencias. Inicio del reloj de cadera (`inicioRelojMeta`).
    */
   llegada_urgencias?: string | null;
+  /** La llegada no se supo (0184): el reloj cuenta desde el ingreso y se dice aproximado. */
+  llegada_aproximada?: boolean | null;
   /** Historial: salidas que ocurrieron (regresó o egresó estando fuera), la más reciente primero. */
   salidas_unidad?: SalidaDeUnidad[];
   via_ingreso: ViaIngreso;

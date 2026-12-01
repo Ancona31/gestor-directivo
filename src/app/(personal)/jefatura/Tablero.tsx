@@ -1,5 +1,5 @@
 import { clases, EnlaceTransicion, Icono, IconoRecuadro, PildoraDelMarco } from "@/componentes/ui";
-import { ETIQUETA_GRUPO, tiempoEspera } from "@/lib/dominio/censo";
+import { ETIQUETA_GRUPO, tiempoEsperaDe } from "@/lib/dominio/censo";
 import {
   cuandoCorto,
   estadoDeLaEntrega,
@@ -104,7 +104,7 @@ function Hechos({ t, compacto = false }: { t: DatosDelTablero; compacto?: boolea
           <span suppressHydrationWarning>
             {" "}
             · el más antiguo {t.espera.masAntiguo.nombre} ({t.espera.masAntiguo.lugar},{" "}
-            {tiempoEspera(t.espera.masAntiguo.desde)})
+            {tiempoEsperaDe(t.espera.masAntiguo)})
           </span>
         ) : null}
       </span>

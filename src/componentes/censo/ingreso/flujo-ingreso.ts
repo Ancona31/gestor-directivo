@@ -340,6 +340,11 @@ export interface DatosEmbudoIngreso {
   esperaUbicacion?: string | null;
   /** Sin cama: cuándo llegó a Urgencias (ISO, no futura); null = ahora (la hora del ingreso). */
   esperaLlego?: string | null;
+  /**
+   * Sin cama y no se sabe cuándo llegó a Urgencias: se cuenta desde el ingreso, marcada
+   * aproximada (0184). Excluye `esperaLlego`.
+   */
+  esperaAproximada?: boolean | null;
   servicio: string | null;
   /** null sin contestar · "nose" · la cama escrita. */
   camaOtro: string | null;
@@ -896,7 +901,13 @@ export type AccionDespues =
   /** Cambio del tratante hecho por el jefe en urgencias o de otro servicio (la base lo asigna sola). */
   | { tipo: "reasignar"; medicoId: string }
   /** Sin cama en Urgencias (0182): dónde espera (si no es "URG") y cuándo llegó (si no es ahora). */
-  | { tipo: "espera_cama"; ubicacion: string | null; desde: string | null }
+  | {
+      tipo: "espera_cama";
+      ubicacion: string | null;
+      desde: string | null;
+      /** No se supo la hora de llegada: desde el ingreso, aproximada. */
+      aproximada?: true;
+    }
   | { tipo: "labs_tomados" };
 
 export interface PlanIngreso {
@@ -1059,8 +1070,14 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   if (proto && d.labsModo === "tomados") despues.push({ tipo: "labs_tomados" });
   const ubicacion = esperaUbicacionDe(d);
   const llego = d.esperaLlego && !Number.isNaN(Date.parse(d.esperaLlego)) ? d.esperaLlego : null;
-  if (d.via !== "otro_servicio" && d.cama === "espera" && (ubicacion || llego))
-    despues.push({ tipo: "espera_cama", ubicacion, desde: llego });
+  const aproximada = !llego && !!d.esperaAproximada;
+  if (d.via !== "otro_servicio" && d.cama === "espera" && (ubicacion || llego || aproximada))
+    despues.push({
+      tipo: "espera_cama",
+      ubicacion,
+      desde: llego,
+      ...(aproximada ? { aproximada: true as const } : {}),
+    });
   if (proto && necesitaValoraciones(d, cfg)) {
     if (d.vpo)
       despues.push({

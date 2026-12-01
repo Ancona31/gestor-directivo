@@ -259,6 +259,7 @@ export async function confirmarIngreso(entrada: {
               a.desde && !Number.isNaN(Date.parse(a.desde))
                 ? new Date(a.desde).toISOString()
                 : undefined,
+            aproximada: a.aproximada === true,
           });
           break;
         case "reasignar":

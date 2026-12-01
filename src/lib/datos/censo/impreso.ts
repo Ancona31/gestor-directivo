@@ -192,6 +192,7 @@ export function pacienteImpreso(p: PacienteDelCenso, ahora: Date): PacienteCenso
             0,
             Math.floor((new Date(ahora).getTime() - Date.parse(p.espera_cama.desde)) / 3_600_000),
           ),
+          ...(p.espera_cama.aproximada ? { aproximada: true } : {}),
         }
       : null,
     alergias: p.paciente.alergias,

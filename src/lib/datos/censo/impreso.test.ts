@@ -313,7 +313,10 @@ describe("mapeo del censo al impreso", () => {
             cama: null,
             espera_cama: { id: "x", ubicacion: "Pasillo 1", desde: horasAntes(19) },
           }),
-          fila(2, { cama: null, espera_cama: { id: "y", ubicacion: "URG", desde: horasAntes(3) } }),
+          fila(2, {
+            cama: null,
+            espera_cama: { id: "y", ubicacion: "URG", desde: horasAntes(3), aproximada: true },
+          }),
           fila(3, { cama: null, fuera: salida }),
         ]),
         AHORA,
@@ -322,7 +325,8 @@ describe("mapeo del censo al impreso", () => {
     );
     const de = (id: string) => d.pacientes.find((p) => p.id === id)!;
     expect(de("e-1").espera).toEqual({ lugar: "URG", detalle: "Pasillo 1", horas: 19 });
-    expect(de("e-2").espera).toEqual({ lugar: "URG", detalle: null, horas: 3 });
+    // Llegada desconocida (0184): desde el ingreso, marcada aproximada ("~3 h" en la hoja).
+    expect(de("e-2").espera).toEqual({ lugar: "URG", detalle: null, horas: 3, aproximada: true });
     expect(de("e-3")).toMatchObject({ espera: null, camaLiberada: "104" });
     expect(de("e-3").fuera).toMatch(/ · sin cama$/);
   });

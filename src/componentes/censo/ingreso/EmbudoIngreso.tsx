@@ -1401,10 +1401,17 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   descripcion={`Llegó ahora · ${textoSinCamaIngreso(d).replace(/^Sin cama · /, "")}; cuenta su espera`}
                   icono="reloj-arena"
                   color="naranja"
-                  seleccionada={d.cama === "espera" && !d.esperaLlego && !llegoAntes}
+                  seleccionada={
+                    d.cama === "espera" && !d.esperaLlego && !d.esperaAproximada && !llegoAntes
+                  }
                   onClick={() => {
                     setLlegoAntes(false);
-                    elegir((x) => ({ ...x, cama: "espera", esperaLlego: null }));
+                    elegir((x) => ({
+                      ...x,
+                      cama: "espera",
+                      esperaLlego: null,
+                      esperaAproximada: false,
+                    }));
                   }}
                 />
                 <OpcionEmbudo
@@ -1416,6 +1423,24 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   tamano="chica"
                   seleccionada={llegoAntes || !!d.esperaLlego}
                   onClick={() => setLlegoAntes(true)}
+                />
+                <OpcionEmbudo
+                  id="o-cama-espera-nose"
+                  titulo="Sin cama · no se sabe cuándo llegó"
+                  descripcion="Cuenta desde el ingreso, marcada aproximada"
+                  icono="reloj"
+                  color="gris"
+                  tamano="chica"
+                  seleccionada={d.cama === "espera" && !!d.esperaAproximada && !llegoAntes}
+                  onClick={() => {
+                    setLlegoAntes(false);
+                    elegir((x) => ({
+                      ...x,
+                      cama: "espera",
+                      esperaLlego: null,
+                      esperaAproximada: true,
+                    }));
+                  }}
                 />
               </GrupoOpcionesEmbudo>
               {llegoAntes ? (
@@ -1525,6 +1550,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   ...x,
                   cama: "espera",
                   esperaLlego: instanteDeHoraPasada(horaLlego),
+                  esperaAproximada: false,
                 }))
               }
             >
@@ -2642,7 +2668,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               clave="Cama"
               valor={
                 d.cama === "espera"
-                  ? `${textoSinCamaIngreso(d)}${d.esperaLlego ? ` · llegó ${horaCorta(d.esperaLlego)}` : ""}`
+                  ? `${textoSinCamaIngreso(d)}${d.esperaLlego ? ` · llegó ${horaCorta(d.esperaLlego)}` : d.esperaAproximada ? " · llegada aprox. (ingreso)" : ""}`
                   : (d.cama ?? "—")
               }
               etiqueta={pendiente(d.cama === null)}

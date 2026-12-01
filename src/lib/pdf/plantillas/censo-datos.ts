@@ -176,6 +176,8 @@ export interface EsperaDeCama {
   detalle: string | null;
   /** Horas enteras de espera al generar; null si no se sabe desde cuándo. */
   horas: number | null;
+  /** La hora de llegada no se supo: se cuenta desde el ingreso (se imprime "~19 h"). */
+  aproximada?: boolean;
 }
 
 /** Salida del operado (decisión del 28-nov-2026). */

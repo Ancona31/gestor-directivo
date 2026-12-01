@@ -177,7 +177,11 @@ async function Cuerpo({
     camaAjena: camaAjena(f),
     fueraSinCama: fueraSinCama(f) ? (f.fuera?.cama_liberada ?? "") : null,
     espera: f.espera_cama
-      ? { lugar: lugarEspera(f.espera_cama), desde: f.espera_cama.desde }
+      ? {
+          lugar: lugarEspera(f.espera_cama),
+          desde: f.espera_cama.desde,
+          aproximada: f.espera_cama.aproximada ?? false,
+        }
       : null,
     diagnostico: diagnostico(f),
     estado: f.estadoEfectivo,

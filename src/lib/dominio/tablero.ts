@@ -68,7 +68,13 @@ export interface EsperaTablero {
   total: number;
   umbralHoras: number;
   mucho: number;
-  masAntiguo: { estanciaId: string; nombre: string; lugar: string; desde: string } | null;
+  masAntiguo: {
+    estanciaId: string;
+    nombre: string;
+    lugar: string;
+    desde: string;
+    aproximada?: boolean | null;
+  } | null;
 }
 
 /**
@@ -277,6 +283,7 @@ export function armarTablero(
             nombre: re.masAntiguo.paciente.nombre,
             lugar: lugarEspera(re.masAntiguo.espera_cama),
             desde: re.masAntiguo.espera_cama.desde,
+            aproximada: re.masAntiguo.espera_cama.aproximada ?? false,
           }
         : null,
     },

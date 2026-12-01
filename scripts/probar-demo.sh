@@ -81,6 +81,8 @@ begin
     'uno esperando cama varios días';
   assert (select count(*) from public.esperas_de_cama where hasta is null and ubicacion <> 'URG') = 3,
     'lugares de espera escritos';
+  assert (select count(*) from public.esperas_de_cama where hasta is null and llegada_aproximada) = 1,
+    'una llegada a urgencias aproximada';
   assert (select count(*) from public.pendientes where tipo = 'programar_cirugia' and estado = 'abierto'
             and datos ->> 'condicion' = 'condicionado') >= 4, 'programación condicionada';
   assert (select count(*) from public.pendientes where tipo = 'programar_cirugia' and estado = 'abierto'

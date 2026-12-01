@@ -567,7 +567,7 @@ export type Database = {
         isSetofReturn: false
       } },
 "fn_espera_cama":
-{ Args: { "p_desde"?: string,"p_estancia": string,"p_ubicacion"?: string }; Returns: Json
+{ Args: { "p_aproximada"?: boolean,"p_desde"?: string,"p_estancia": string,"p_ubicacion"?: string }; Returns: Json
                            },
 "fn_estado_cuenta":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -872,6 +872,9 @@ export type Database = {
                            },
 "llegada_urgencias":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: string
+                           },
+"llegada_urgencias_aproximada":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
                            },
 "mantener_accesos":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -1906,14 +1909,14 @@ isOneToOne: false
                   ]
                 },"esperas_de_cama": {
                   Row: {
-                    "actualizado_en": string,"actualizado_por": string | null,"cama": string | null,"cerrada_por": string | null,"cierre": string | null,"creado_en": string,"creado_por": string | null,"desde": string,"estancia_id": string,"hasta": string | null,"id": string,"secuencia": number,"servicio_id": string,"ubicacion": string,"unidad_id": string
+                    "actualizado_en": string,"actualizado_por": string | null,"cama": string | null,"cerrada_por": string | null,"cierre": string | null,"creado_en": string,"creado_por": string | null,"desde": string,"estancia_id": string,"hasta": string | null,"id": string,"llegada_aproximada": boolean,"secuencia": number,"servicio_id": string,"ubicacion": string,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"actualizado_por"?: string | null,"cama"?: string | null,"cerrada_por"?: string | null,"cierre"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"desde": string,"estancia_id": string,"hasta"?: string | null,"id"?: string,"secuencia"?: never,"servicio_id": string,"ubicacion"?: string,"unidad_id": string
+                    "actualizado_en"?: string,"actualizado_por"?: string | null,"cama"?: string | null,"cerrada_por"?: string | null,"cierre"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"desde": string,"estancia_id": string,"hasta"?: string | null,"id"?: string,"llegada_aproximada"?: boolean,"secuencia"?: never,"servicio_id": string,"ubicacion"?: string,"unidad_id": string
                   }
                   Update: {
-                    "actualizado_en"?: string,"actualizado_por"?: string | null,"cama"?: string | null,"cerrada_por"?: string | null,"cierre"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"estancia_id"?: string,"hasta"?: string | null,"id"?: string,"secuencia"?: never,"servicio_id"?: string,"ubicacion"?: string,"unidad_id"?: string
+                    "actualizado_en"?: string,"actualizado_por"?: string | null,"cama"?: string | null,"cerrada_por"?: string | null,"cierre"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"estancia_id"?: string,"hasta"?: string | null,"id"?: string,"llegada_aproximada"?: boolean,"secuencia"?: never,"servicio_id"?: string,"ubicacion"?: string,"unidad_id"?: string
                   }
                   Relationships: [
                     {

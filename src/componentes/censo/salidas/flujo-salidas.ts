@@ -12,7 +12,7 @@ import {
   camaAjena,
   fueraSinCama,
   lugarEspera,
-  tiempoEspera,
+  tiempoEsperaDe,
   ETIQUETA_DECISION,
   ETIQUETA_EGRESO,
   formatoDiagnostico,
@@ -1416,7 +1416,7 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
   // Esperando cama (0182): dónde y desde cuándo, primero (es lo que el que recibe debe resolver).
   if (f.espera_cama)
     p.push(
-      `Espera cama en ${lugarEspera(f.espera_cama)} desde ${horaCorta(f.espera_cama.desde).replace(/^(\d)/, "las $1")} (${tiempoEspera(f.espera_cama.desde)}).`,
+      `Espera cama en ${lugarEspera(f.espera_cama)} desde ${horaCorta(f.espera_cama.desde).replace(/^(\d)/, "las $1")}${f.espera_cama.aproximada ? ", hora aproximada del ingreso" : ""} (${tiempoEsperaDe(f.espera_cama)}).`,
     );
   // Fuera de la unidad: se dice primero (con su cama apartada, o sin cama si se liberó).
   if (f.fuera)

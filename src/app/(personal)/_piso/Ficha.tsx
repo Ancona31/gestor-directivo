@@ -867,7 +867,9 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                           ? "Hasta la entrada a quirófano"
                           : inicioRelojMeta(p) !== p.ingreso_en
                             ? `Desde la llegada a urgencias (${horaCorta(inicioRelojMeta(p))})`
-                            : "Desde el ingreso"}{" "}
+                            : p.llegada_aproximada
+                              ? "Desde el ingreso (no se supo la llegada a urgencias)"
+                              : "Desde el ingreso"}{" "}
                         · meta: cirugía antes de {Number(p.meta_tiempo.horas_rojo)} h
                       </p>
                     </div>

@@ -89,8 +89,8 @@ begin
   assert not has_table_privilege('authenticated', 'public.esperas_de_cama', 'INSERT, UPDATE, DELETE, TRUNCATE');
   assert not has_table_privilege('anon', 'public.esperas_de_cama', 'SELECT');
   assert not has_table_privilege('service_role', 'public.esperas_de_cama', 'DELETE, TRUNCATE');
-  assert has_function_privilege('authenticated', 'app.fn_espera_cama(uuid, text, timestamptz)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_espera_cama(uuid, text, timestamptz)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_espera_cama(uuid, text, timestamptz, boolean)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_espera_cama(uuid, text, timestamptz, boolean)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.sincronizar_espera_cama(uuid, timestamptz)', 'EXECUTE');
   assert (app.censo_valores_de_fabrica() ->> 'espera_cama_alerta_horas')::integer = 8;
   assert (app.config_censo('00000000-0000-0000-0000-0000000182b1') ->> 'espera_cama_alerta_horas')::integer = 8;
@@ -134,6 +134,18 @@ begin
          like 'P0001: No está esperando cama%';
   -- Corta: más de 40 caracteres se recorta (no falla).
   assert length(app.fn_espera_cama(pg_temp.k('u3'), repeat('x', 41)) ->> 'ubicacion') = 40;
+  perform app.fn_espera_cama(pg_temp.k('u3'));
+  -- Hora de llegada: anotada = exacta; "no se sabe" = desde el ingreso, marcada aproximada (0184).
+  assert (app.fn_espera_cama(pg_temp.k('u2'), 'Pasillo 1') ->> 'aproximada')::boolean = false;
+  f := app.fn_espera_cama(pg_temp.k('u3'), null, null, true);
+  assert (f ->> 'aproximada')::boolean and (f ->> 'desde')::timestamptz = (pg_temp.e(pg_temp.k('u3'))).ingreso_en, f::text;
+  assert (pg_temp.fila(pg_temp.k('u3')) -> 'espera_cama' ->> 'aproximada')::boolean;
+  -- Cambiar solo dónde espera no la vuelve exacta; anotar la hora, sí.
+  assert (app.fn_espera_cama(pg_temp.k('u3'), 'Pasillo 2') ->> 'aproximada')::boolean;
+  f := app.fn_espera_cama(pg_temp.k('u3'), null, now() - interval '40 minutes');
+  assert not (f ->> 'aproximada')::boolean and (f ->> 'desde')::timestamptz = now() - interval '40 minutes', f::text;
+  assert pg_temp.error_de(format($q$select app.fn_espera_cama('%s', 'URG', now() - interval '1 hour', true)$q$, pg_temp.k('u3')))
+         like '22023:%no ambas%';
   perform app.fn_espera_cama(pg_temp.k('u3'));
 end $$;
 
@@ -199,10 +211,16 @@ begin
   perform pg_temp.guardar('cx', pg_temp.ingresar('Cadera', '1820000006', null, interval '30 hours'));
   llegada := (pg_temp.e(pg_temp.k('cx'))).ingreso_en;
   assert (pg_temp.fila(pg_temp.k('cx')) ->> 'llegada_urgencias')::timestamptz = llegada;
+  assert not (pg_temp.fila(pg_temp.k('cx')) ->> 'llegada_aproximada')::boolean;
+  -- No se sabe la hora: desde el ingreso, aproximada (0184).
+  perform app.fn_espera_cama(pg_temp.k('cx'), null, null, true);
+  assert (pg_temp.fila(pg_temp.k('cx')) ->> 'llegada_aproximada')::boolean;
+  assert (pg_temp.fila(pg_temp.k('cx')) ->> 'llegada_urgencias')::timestamptz = llegada;
   -- Llegó antes de que lo ingresaran: la hora anotada.
   perform app.fn_espera_cama(pg_temp.k('cx'), null, now() - interval '31 hours');
   llegada := now() - interval '31 hours';
   assert (pg_temp.fila(pg_temp.k('cx')) ->> 'llegada_urgencias')::timestamptz = llegada;
+  assert not (pg_temp.fila(pg_temp.k('cx')) ->> 'llegada_aproximada')::boolean;
   -- Sube a piso: la espera se cierra y la llegada se conserva (el reloj no se reinicia).
   perform app.fn_cambiar_cama(pg_temp.k('cx'), 'MI-30');
   assert pg_temp.fila(pg_temp.k('cx')) -> 'espera_cama' = 'null'::jsonb;

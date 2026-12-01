@@ -16,7 +16,7 @@ import {
   horaCorta,
   instanteDeHoraPasada,
   lugarEspera,
-  tiempoEspera,
+  tiempoEsperaDe,
   type EsperaCama,
 } from "@/lib/dominio/censo";
 import {
@@ -39,7 +39,7 @@ export function TiempoEspera({ e, umbral }: { e: EsperaCama; umbral: number }) {
       className={alerta ? "font-bold text-naranja-texto" : undefined}
       suppressHydrationWarning
     >
-      {tiempoEspera(e.desde)}
+      {tiempoEsperaDe(e)}
     </span>
   );
 }
@@ -58,7 +58,7 @@ export function MarcaEspera({
     <span
       data-espera-cama=""
       suppressHydrationWarning
-      aria-label={`Espera cama en ${lugarEspera(e)}, ${tiempoEspera(e.desde)}`}
+      aria-label={`Espera cama en ${lugarEspera(e)}, ${tiempoEsperaDe(e)}`}
       className={clases("inline-flex min-w-0 items-center gap-1 text-texto-secundario", className)}
     >
       <Icono nombre="reloj-arena" tamano={13} grosor={2.2} className="shrink-0" />
@@ -134,8 +134,11 @@ export function TarjetaEspera({
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="text-subencabezado font-semibold text-texto">Esperando cama</p>
           <p className="text-pie text-texto-secundario" suppressHydrationWarning>
-            <span data-lugar-espera="">{lugarEspera(e)}</span> · desde {horaCorta(e.desde)} ·{" "}
-            <TiempoEspera e={e} umbral={piso.umbralEspera} />
+            <span data-lugar-espera="">{lugarEspera(e)}</span> · desde {horaCorta(e.desde)}
+            {e.aproximada ? (
+              <span data-llegada-aproximada=""> (aprox., hora del ingreso)</span>
+            ) : null}{" "}
+            · <TiempoEspera e={e} umbral={piso.umbralEspera} />
           </p>
           {reloj ? (
             <p
@@ -151,6 +154,7 @@ export function TarjetaEspera({
               suppressHydrationWarning
             >
               {reloj.nombre}: {Math.round(reloj.horas)} h de {reloj.meta} h desde que llegó
+              {e.aproximada ? " (aprox.)" : ""}
             </p>
           ) : null}
           {editando ? null : (

@@ -426,6 +426,23 @@ describe("sin cama · espera en Urgencias (0182)", () => {
       ubicacion: null,
       desde: "2026-12-01T08:00:00.000Z",
     });
+    // No se sabe cuándo llegó: desde el ingreso, marcada aproximada (0184).
+    const nose = planDeIngreso(base("urgencias", { cama: "espera", esperaAproximada: true }));
+    expect(nose.despues).toContainEqual({
+      tipo: "espera_cama",
+      ubicacion: null,
+      desde: null,
+      aproximada: true,
+    });
+    // Con hora anotada, la marca no aplica.
+    const ambas = planDeIngreso(
+      base("urgencias", {
+        cama: "espera",
+        esperaAproximada: true,
+        esperaLlego: "2026-12-01T08:00:00.000Z",
+      }),
+    );
+    expect(ambas.despues.find((a) => a.tipo === "espera_cama")).not.toHaveProperty("aproximada");
     // Con cama elegida, el texto escrito no cuenta.
     const conCama = planDeIngreso(base("urgencias", { cama: "101", esperaUbicacion: "Pasillo 1" }));
     expect(conCama.despues.some((a) => a.tipo === "espera_cama")).toBe(false);

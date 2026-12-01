@@ -46,7 +46,7 @@ import {
   esperaPasaDelUmbral,
   fueraSinCama,
   lugarEspera,
-  tiempoEspera,
+  tiempoEsperaDe,
   textoFuera,
   textoHistorialSalida,
   UMBRAL_FUERA_FABRICA,
@@ -337,7 +337,7 @@ export function EntregaGuardia({
       <ListaPortada
         renglones={ps.map(
           (p) =>
-            `${camaAjena(p) ? `${p.cama ?? "Sin cama"} (otro servicio)` : (p.cama ?? (p.espera_cama ? `${lugarEspera(p.espera_cama)} · ${tiempoEspera(p.espera_cama.desde)}` : "En espera"))} · ${p.paciente.nombre}${p.fuera ? (fueraSinCama(p) ? " · fuera de la unidad · cama liberada" : " · fuera de la unidad") : ""}`,
+            `${camaAjena(p) ? `${p.cama ?? "Sin cama"} (otro servicio)` : (p.cama ?? (p.espera_cama ? `${lugarEspera(p.espera_cama)} · ${tiempoEsperaDe(p.espera_cama)}` : "En espera"))} · ${p.paciente.nombre}${p.fuera ? (fueraSinCama(p) ? " · fuera de la unidad · cama liberada" : " · fuera de la unidad") : ""}`,
         )}
         vacio="Nada que entregar en esta sección."
       />
@@ -421,7 +421,7 @@ export function EntregaGuardia({
                           : undefined
                       }
                     >
-                      {tiempoEspera(p.espera_cama.desde)}
+                      {tiempoEsperaDe(p.espera_cama)}
                     </span>
                   </span>
                 </span>

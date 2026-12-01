@@ -252,7 +252,9 @@ function CeldaCama({ p, k }: { p: PacienteCenso; k: Kit }) {
   if (ubicacion(p) === "sinCama") {
     const e = p.espera;
     const lineas = e
-      ? [e.lugar, e.detalle, e.horas !== null ? `${e.horas} h` : null].filter(Boolean).join("\n")
+      ? [e.lugar, e.detalle, e.horas !== null ? `${e.aproximada ? "~" : ""}${e.horas} h` : null]
+          .filter(Boolean)
+          .join("\n")
       : "Sin cama";
     return (
       <View style={{ alignItems: "center" }}>

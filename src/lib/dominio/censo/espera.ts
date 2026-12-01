@@ -19,6 +19,11 @@ export interface EsperaCama {
   hasta?: string | null;
   cierre?: "cama" | "otro_servicio" | "egreso" | "fuera" | null;
   cama?: string | null;
+  /**
+   * No se supo la hora de llegada: `desde` es la hora del ingreso (0184). Se muestra "~19 h" y
+   * "aprox."; anotar la hora la vuelve exacta.
+   */
+  aproximada?: boolean | null;
   /** Umbral del jefe (lo trae la fila del censo para la entrega de guardia). */
   umbral_horas?: number | null;
 }
@@ -52,6 +57,14 @@ export function tiempoEspera(desde: string | Date, ahora: string | Date = new Da
   return `${Math.floor(ms / (24 * HORA))} días`;
 }
 
+/** Cuánto lleva esperando, con "~" si la hora de llegada es aproximada: "~19 h". */
+export function tiempoEsperaDe(
+  e: Pick<EsperaCama, "desde" | "aproximada">,
+  ahora: string | Date = new Date(),
+): string {
+  return `${e.aproximada ? "~" : ""}${tiempoEspera(e.desde, ahora)}`;
+}
+
 /** Dónde espera: "URG" o "URG · Pasillo 1" (sin repetir "URG" si ya lo escribieron). */
 export function lugarEspera(e: Pick<EsperaCama, "ubicacion">): string {
   const u = (e.ubicacion ?? "").trim().replace(/^URG\b[\s·:,-]*/i, "");
@@ -60,10 +73,10 @@ export function lugarEspera(e: Pick<EsperaCama, "ubicacion">): string {
 
 /** La marca: "URG · Pasillo 1 · 19 h". */
 export function textoEspera(
-  e: Pick<EsperaCama, "ubicacion" | "desde">,
+  e: Pick<EsperaCama, "ubicacion" | "desde" | "aproximada">,
   ahora: string | Date = new Date(),
 ): string {
-  return `${lugarEspera(e)} · ${tiempoEspera(e.desde, ahora)}`;
+  return `${lugarEspera(e)} · ${tiempoEsperaDe(e, ahora)}`;
 }
 
 /** ¿Lleva esperando más del umbral? (misma regla que los pendientes antiguos). */
