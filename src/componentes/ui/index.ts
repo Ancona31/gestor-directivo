@@ -184,6 +184,7 @@ export {
   EnlaceTransicion,
   RastreadorRuta,
   navegarConTransicion,
+  useDestinoPendiente,
   useNavegar,
   type TipoTransicion,
   type PropsEnlaceTransicion,

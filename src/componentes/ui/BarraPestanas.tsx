@@ -83,7 +83,7 @@ export function BarraPestanas({ destinos, activo }: PropsBarraPestanas) {
     r.ir(i, { ...RESORTES.pestanas, velocidad });
     if (i === indiceActivo) return;
     const d = destinos[i];
-    navegarConTransicion(() => router.push(d.href), d.transicion ?? "pestana");
+    navegarConTransicion(() => router.push(d.href), d.transicion ?? "pestana", d.href);
   }
 
   // Arrastre lateral de la lente (umbral 6 px).
