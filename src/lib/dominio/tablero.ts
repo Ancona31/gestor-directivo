@@ -244,6 +244,47 @@ export function entregasDelTablero(
     });
 }
 
+/**
+ * Carga real y camas propias (decisión del dueño, 1 dic), los dos números de la ocupación del
+ * tablero y de Configuración › Servicio:
+ *   · carga real: los pacientes a cargo del servicio (en piso, en cama prestada y esperando en
+ *     urgencias) ÷ camas censables; puede pasar de 100 %. Quien está fuera de la unidad sin cama
+ *     (la liberó) no cuenta mientras está fuera (sigue en el censo);
+ *   · camas propias: las camas del servicio ocupadas ÷ camas censables.
+ * Una cama de otro servicio (cama ajena) o escrita fuera del catálogo de camas censables cuenta
+ * como prestada.
+ */
+export function cargaRealDelCenso(
+  pacientes: CensoCrudo["pacientes"],
+  censables: number | null,
+): CargaReal {
+  const fueraDelCatalogo = (p: CensoCrudo["pacientes"][number]) =>
+    p.cama !== null && !camaAjena(p) && p.cama_censable === false;
+  const enPiso = pacientes.filter(
+    (p) => p.cama !== null && !camaAjena(p) && !fueraDelCatalogo(p),
+  ).length;
+  const prestadas = pacientes.filter((p) => camaAjena(p) || fueraDelCatalogo(p)).length;
+  const enUrgencias = pacientes.filter(
+    (p) => p.cama === null && !camaAjena(p) && !fueraSinCama(p),
+  ).length;
+  const sinCamaFuera = pacientes.filter((p) => fueraSinCama(p)).length;
+  const aCargo = pacientes.length - sinCamaFuera;
+  const c = censables && censables > 0 ? censables : null;
+  return {
+    porcentaje: c ? Math.round((100 * aCargo) / c) : null,
+    aCargo,
+    enPiso,
+    prestadas,
+    enUrgencias,
+    fueraSinCama: sinCamaFuera,
+    camasPropias: {
+      ocupadas: enPiso,
+      censables: c,
+      porcentaje: c ? Math.round((100 * enPiso) / c) : null,
+    },
+  };
+}
+
 export function armarTablero(
   hoy: HoyEnElPisoCrudo,
   censo: CensoCrudo,
@@ -265,17 +306,6 @@ export function armarTablero(
   const umbralEspera = umbralEsperaCama(normalizarConfig(censo.config));
   const re = resumenEspera(censo.pacientes, umbralEspera, hoy.generado_en);
   const censables = oc?.camas_censables ? oc.camas_censables : null;
-  // Carga real (decisión del dueño, 1 dic): quien está fuera de la unidad sin cama (la liberó) no
-  // cuenta mientras está fuera (sigue en el censo); una cama escrita fuera del catálogo de camas
-  // censables cuenta como prestada.
-  const fueraDelCatalogo = (p: CensoCrudo["pacientes"][number]) =>
-    p.cama !== null && !camaAjena(p) && p.cama_censable === false;
-  const enPiso = censo.pacientes.filter(
-    (p) => p.cama !== null && !camaAjena(p) && !fueraDelCatalogo(p),
-  ).length;
-  const prestadas = censo.pacientes.filter((p) => camaAjena(p) || fueraDelCatalogo(p)).length;
-  const sinCamaFuera = censo.pacientes.filter((p) => fueraSinCama(p)).length;
-  const aCargo = censo.pacientes.length - sinCamaFuera;
   // Reloj de cadera: con meta de tiempo y sin entrar a quirófano (mismo cálculo que la ficha).
   const ahoraTablero = new Date(hoy.generado_en);
   const relojes = censo.pacientes
@@ -314,19 +344,7 @@ export function armarTablero(
           }
         : null,
     },
-    cargaReal: {
-      porcentaje: censables ? Math.round((100 * aCargo) / censables) : null,
-      aCargo,
-      enPiso,
-      prestadas,
-      enUrgencias: enEspera,
-      fueraSinCama: sinCamaFuera,
-      camasPropias: {
-        ocupadas: enPiso,
-        censables,
-        porcentaje: censables ? Math.round((100 * enPiso) / censables) : null,
-      },
-    },
+    cargaReal: cargaRealDelCenso(censo.pacientes, censables),
     graves: hoy.graves.map((g) => ({ estanciaId: g.estancia_id, nombre: g.nombre, cama: g.cama })),
     pendientes,
     pendientesAbiertos:

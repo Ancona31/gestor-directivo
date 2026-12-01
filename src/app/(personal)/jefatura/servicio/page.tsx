@@ -5,6 +5,8 @@ import { UMBRALES_EDITABLES } from "@/lib/dominio/configuracion";
 import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
 import { leerTipoHospital } from "@/lib/datos/tipo-hospital";
 import { leerTipoDelServicio } from "@/lib/dominio/tipo-hospital";
+import { leerCensoCrudo } from "@/lib/datos/censo";
+import { cargaRealDelCenso } from "@/lib/dominio/tablero";
 import { jefeDeLaPeticion, leerConfiguracion, leerOcupacion, leerVersiones } from "../datos";
 import { CensoServicio } from "./CensoServicio";
 import { leerCensoServicio } from "./censo-datos";
@@ -26,12 +28,14 @@ export default function PaginaServicio() {
 async function Contenido() {
   const nombres = Object.fromEntries(UMBRALES_EDITABLES.map((u) => [u.clave, u.titulo]));
   const { cliente, jefe } = await jefeDeLaPeticion();
-  const [config, ocupacion, versiones, censo, tipo] = await Promise.all([
+  const [config, ocupacion, versiones, censo, tipo, crudo] = await Promise.all([
     leerConfiguracion(),
     leerOcupacion(),
     leerVersiones(nombres),
     leerCensoServicio(),
     leerTipoHospital(cliente, jefe.servicioId).catch(() => leerTipoDelServicio(null)),
+    // Carga real y camas propias: el mismo cálculo que el tablero (si falla, solo la ocupación).
+    leerCensoCrudo(cliente).catch(() => null),
   ]);
   if (!config) {
     return (
@@ -53,6 +57,9 @@ async function Contenido() {
         quirofano: config.quirofano,
       }}
       ocupacion={ocupacion}
+      carga={
+        crudo ? cargaRealDelCenso(crudo.pacientes, crudo.ocupacion?.camas_censables ?? null) : null
+      }
       versiones={versiones}
       censo={<CensoServicio {...censo} esperaDelTipo={tipo.umbralUrgenciasHoras} />}
       tipo={<TipoHospital actual={tipo} esperaHoras={censo.esperaHoras} />}
