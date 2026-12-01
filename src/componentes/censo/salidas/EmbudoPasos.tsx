@@ -337,7 +337,7 @@ export function EmbudoPasos({
     pregunta = "Revisa y confirma";
     seccion = "Último paso";
     ayuda = "Toca un renglón para cambiarlo.";
-    const filas = lista.filter((p) => !p.id.endsWith("_txt"));
+    const filas = lista.filter((p) => !p.id.endsWith("_txt") && !p.sinResumen);
     contenido = (
       <div className="flex flex-col">
         {arribaDelResumen?.(a)}
@@ -374,7 +374,9 @@ export function EmbudoPasos({
     ayuda = actual.ayuda;
     if (actual.entrada) {
       const v = a[actual.id] === DESPUES ? "" : (a[actual.id] ?? "");
-      const lleno = v.trim().length > 0;
+      // Lo escrito que no sirve (p. ej. una hora futura) se dice bajo el campo y no avanza.
+      const motivo = v.trim() ? (actual.entrada.validar?.(v, a) ?? null) : null;
+      const lleno = v.trim().length > 0 && !motivo;
       contenido = (
         <div className="flex flex-col gap-3">
           <CampoEmbudo
@@ -395,7 +397,9 @@ export function EmbudoPasos({
             }
             enfocar
             nombreCampo={actual.id}
-            alEnter={() => (lleno || actual.entrada?.opcional) && continuar(actual)}
+            tono={motivo ? "aviso" : null}
+            pista={motivo ?? undefined}
+            alEnter={() => (lleno || (actual.entrada?.opcional && !motivo)) && continuar(actual)}
           />
           {errorAviso}
         </div>
@@ -409,7 +413,7 @@ export function EmbudoPasos({
           ) : null}
           <BotonPie
             id="f-ok"
-            disabled={!lleno && !actual.entrada.opcional}
+            disabled={!lleno && (!actual.entrada.opcional || !!motivo)}
             cargando={enviando}
             onClick={() => continuar(actual)}
           >

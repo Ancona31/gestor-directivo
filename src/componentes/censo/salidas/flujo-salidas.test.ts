@@ -20,7 +20,9 @@ import {
   pasosEgreso,
   pasosEstado,
   AHORA_EGRESO,
-  horaDeclarada,
+  diasDelEgreso,
+  horaDelDia,
+  motivoHoraEgreso,
   textoHoraEgreso,
   pasosSalida,
   planEgreso,
@@ -210,17 +212,74 @@ describe("egreso", () => {
       expect(textoRespuesta(hora, { hora: hace1h })).toBe("hoy 12:40");
     });
 
-    it("otra hora escrita: la más reciente que no sea futura (más tarde que ahora = ayer)", () => {
-      const a = { ...base, hora: OTRA, hora_txt: "05:30" };
+    it("otra hora, ingresó hoy: no pregunta el día; nunca futura ni antes del ingreso", () => {
+      const a = { ...base, hora: OTRA, hora_txt: "11:30" };
       expect(ids(pasosEgreso(a, c, {}))).toEqual(["tipo", "medio", "hora", "hora_txt"]);
-      expect(planEgreso(a, c).egresoEn).toBe("2026-11-29T11:30:00.000Z");
       const hora = pasosEgreso(a, c, {}).find((p) => p.id === "hora")!;
-      expect(textoRespuesta(hora, a)).toBe("hoy 05:30");
-      expect(textoRespuesta(hora, { ...a, hora_txt: "22:10" })).toBe("ayer 22:10");
-      expect(horaDeclarada("23:50", ahora)?.toISOString()).toBe("2026-11-29T05:50:00.000Z");
+      expect(hora.opciones?.at(-1)?.titulo).toBe("Otra hora");
+      expect(planEgreso(a, c).egresoEn).toBe("2026-11-29T17:30:00.000Z");
+      expect(textoRespuesta(hora, a)).toBe("hoy 11:30");
+      const txt = pasosEgreso(a, c, {}).find((p) => p.id === "hora_txt")!;
+      expect(txt.ayuda).toContain("hasta las 13:40");
+      expect(txt.ayuda).toContain("ingresó a las 10:00");
+      expect(txt.entrada?.validar?.("11:30", a)).toBeNull();
+      expect(txt.entrada?.validar?.("13:41", a)).toMatch(/futura/);
+      expect(txt.entrada?.validar?.("09:59", a)).toMatch(/anterior al ingreso/);
+      expect(txt.entrada?.validar?.("25:00", a)).not.toBeNull();
+    });
+
+    it("otra hora: hoy, ayer o antier con un toque y después la hora (hasta 72 h)", () => {
+      // Ingresó hace 4 días: se ofrecen los tres.
+      const viejo = { ...c, ingresoEn: "2026-11-25T16:00:00Z" };
+      const hora = pasosEgreso(base, viejo, {}).find((p) => p.id === "hora")!;
+      expect(hora.opciones?.at(-1)?.titulo).toBe("Otra hora · hoy, ayer o antier");
+      const a = { ...base, hora: OTRA };
+      expect(ids(pasosEgreso(a, viejo, {}))).toEqual([
+        "tipo",
+        "medio",
+        "hora",
+        "hora_dia",
+        "hora_txt",
+      ]);
+      const dia = pasosEgreso(a, viejo, {}).find((p) => p.id === "hora_dia")!;
+      expect(dia.opciones?.map((o) => [o.titulo, o.valor])).toEqual([
+        ["Hoy", "2026-11-29"],
+        ["Ayer", "2026-11-28"],
+        ["Antier", "2026-11-27"],
+      ]);
+      // El día no tiene renglón propio en el resumen: lo dice el de la hora.
+      expect(dia.sinResumen).toBe(true);
+      const antier = { ...a, hora_dia: "2026-11-27", hora_txt: "23:50" };
+      expect(planEgreso(antier, viejo).egresoEn).toBe("2026-11-28T05:50:00.000Z");
+      expect(textoRespuesta(hora, antier)).toBe("antier 23:50");
+      expect(textoRespuesta(hora, { ...antier, hora_dia: "2026-11-28" })).toBe("ayer 23:50");
+      const txt = pasosEgreso(antier, viejo, {}).find((p) => p.id === "hora_txt")!;
+      expect(txt.depende).toBe("hora_dia");
+      expect(txt.entrada?.validar?.("00:00", antier)).toBeNull();
+      // Hoy después de ahora: futura.
+      expect(txt.entrada?.validar?.("13:41", { ...antier, hora_dia: "2026-11-29" })).toMatch(
+        /futura/,
+      );
+    });
+
+    it("otra hora: los días que terminaron antes del ingreso no se ofrecen", () => {
+      // Ingresó ayer a las 20:00: hoy y ayer; ayer a las 19:00 es antes del ingreso.
+      const ayer = { ...c, ingresoEn: "2026-11-29T02:00:00Z" };
+      expect(diasDelEgreso(ahora, ayer.ingresoEn).map((d) => d.titulo)).toEqual(["Hoy", "Ayer"]);
+      const a = { ...base, hora: OTRA, hora_dia: "2026-11-28" };
+      const txt = pasosEgreso(a, ayer, {}).find((p) => p.id === "hora_txt")!;
+      expect(txt.entrada?.validar?.("19:00", a)).toMatch(/anterior al ingreso/);
+      expect(txt.entrada?.validar?.("21:15", a)).toBeNull();
+      expect(diasDelEgreso(ahora).map((d) => d.titulo)).toEqual(["Hoy", "Ayer", "Antier"]);
+    });
+
+    it("la hora de un día: pared de Mérida; más de 72 h atrás no sirve", () => {
+      expect(horaDelDia("2026-11-28", "23:50")?.toISOString()).toBe("2026-11-29T05:50:00.000Z");
+      expect(horaDelDia("2026-11-28", "25:00")).toBeNull();
       expect(textoHoraEgreso("2026-11-29T05:50:00.000Z", ahora)).toBe("ayer 23:50");
-      expect(horaDeclarada("25:00", ahora)).toBeNull();
-      expect(horaDeclarada("13:41", ahora)?.toISOString()).toBe("2026-11-28T19:41:00.000Z");
+      expect(textoHoraEgreso("2026-11-26T05:50:00.000Z", ahora)).toBe("25/11 23:50");
+      expect(motivoHoraEgreso(new Date("2026-11-26T19:39:00Z"), ahora)).toMatch(/72 horas/);
+      expect(motivoHoraEgreso(new Date("2026-11-26T19:41:00Z"), ahora)).toBeNull();
     });
 
     it("defunción: «¿A qué hora fue la defunción?»", () => {

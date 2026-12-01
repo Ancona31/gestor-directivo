@@ -77,6 +77,11 @@ export interface PasoSalida {
     mayusculas?: boolean;
     /** Se puede seguir vacío (nota opcional). */
     opcional?: boolean;
+    /**
+     * Lo escrito no sirve (p. ej. una hora futura o anterior al ingreso): el motivo, que se lee
+     * bajo el campo, y «Continuar» no avanza. null si está bien.
+     */
+    validar?: (v: string, a: Respuestas) => string | null;
   };
   /** Botón "Después": vale DESPUES y queda como pendiente. */
   despues?: string;
@@ -86,7 +91,9 @@ export interface PasoSalida {
   resumen: string;
   formato?: (v: string, a: Respuestas) => string;
   /** Texto del resumen de lo escrito en «Otra…» (p. ej. "05:30" → "hoy 05:30"). */
-  formatoOtra?: (escrito: string) => string;
+  formatoOtra?: (escrito: string, a: Respuestas) => string;
+  /** No tiene renglón propio en el resumen (lo dice el renglón del paso del que depende). */
+  sinResumen?: boolean;
   /** Paso del que depende (al corregir desde el resumen, se vuelve a pasar por este). */
   depende?: string;
   /** Enlace discreto al pie (p. ej. "No es alta: cambiar tipo de egreso"). */
@@ -107,7 +114,7 @@ export function textoRespuesta(p: PasoSalida, a: Respuestas): string {
   if (v === DESPUES) return p.textoDespues ?? "Después · queda pendiente";
   if (v === OTRA) {
     const escrito = a[`${p.id}_txt`]?.trim();
-    return escrito ? (p.formatoOtra?.(escrito) ?? escrito) : "—";
+    return escrito ? (p.formatoOtra?.(escrito, a) ?? escrito) : "—";
   }
   if (p.formato) return p.formato(v, a);
   if (p.multiple)
@@ -751,37 +758,89 @@ export function egresoPrecargado(estado: EstadoEstancia): Respuestas {
     : { hora: AHORA_EGRESO };
 }
 
-/**
- * "HH:MM" escrita (hora de Mérida) → el instante más reciente con esa hora que no sea futuro: a
- * las 07:30, "23:50" es ayer. null si no es una hora válida.
- */
-export function horaDeclarada(hhmm: string, ahora: Date): Date | null {
-  const m = /^(\d{2}):(\d{2})$/.exec(hhmm.trim());
-  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
-  const hoy = paredMerida(ahora).slice(0, 10);
-  const t = instanteDesdeParedMerida(`${hoy}T${m[1]}:${m[2]}`);
-  return t.getTime() > ahora.getTime() ? new Date(t.getTime() - 86_400_000) : t;
-}
-
-/** "hoy 05:30" / "ayer 23:50" / "28/11 23:50" (hora de Mérida) para el resumen. */
+/** "hoy 05:30" / "ayer 23:50" / "antier 23:50" / "27/11 23:50" (hora de Mérida) para el resumen. */
 export function textoHoraEgreso(iso: string, ahora: Date): string {
   const pared = paredMerida(new Date(iso));
   const dia = pared.slice(0, 10);
   const hhmm = pared.slice(11, 16);
-  if (dia === paredMerida(ahora).slice(0, 10)) return `hoy ${hhmm}`;
-  if (dia === paredMerida(new Date(ahora.getTime() - 86_400_000)).slice(0, 10))
-    return `ayer ${hhmm}`;
+  const [hoy, ayer, antier] = diasHaciaAtras(ahora);
+  if (dia === hoy) return `hoy ${hhmm}`;
+  if (dia === ayer) return `ayer ${hhmm}`;
+  if (dia === antier) return `antier ${hhmm}`;
   return `${dia.slice(8, 10)}/${dia.slice(5, 7)} ${hhmm}`;
+}
+
+/** Hoy, ayer y antier (AAAA-MM-DD, calendario de Mérida). */
+function diasHaciaAtras(ahora: Date): [string, string, string] {
+  const hoy = paredMerida(ahora).slice(0, 10);
+  const menos = (n: number) =>
+    new Date(Date.parse(`${hoy}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+  return [hoy, menos(1), menos(2)];
+}
+
+const NOMBRE_DIA = ["Hoy", "Ayer", "Antier"] as const;
+
+/**
+ * Días que ofrece «Otra hora» (hasta 72 h atrás, decisión del dueño): hoy, ayer y antier, sin los
+ * que terminaron antes del ingreso. Con uno solo (ingresó hoy) no se pregunta el día.
+ */
+export function diasDelEgreso(
+  ahora: Date,
+  ingresoEn?: string,
+): { valor: string; titulo: string; descripcion: string }[] {
+  const ingreso = ingresoEn ? paredMerida(new Date(ingresoEn)).slice(0, 10) : "";
+  return diasHaciaAtras(ahora)
+    .map((dia, i) => ({
+      valor: dia,
+      titulo: NOMBRE_DIA[i],
+      descripcion: new Date(`${dia}T12:00:00Z`).toLocaleDateString("es-MX", {
+        weekday: "long",
+        day: "numeric",
+        month: "short",
+        timeZone: "UTC",
+      }),
+    }))
+    .filter((d) => d.valor >= ingreso);
+}
+
+/** El día elegido en «Otra hora» (hoy si no se preguntó). */
+function diaElegido(a: Respuestas, ahora: Date): string {
+  return a.hora_dia ?? paredMerida(ahora).slice(0, 10);
+}
+
+/** «Otra hora»: el día elegido + "HH:MM" escrita (hora de Mérida) → instante; null si no es válida. */
+export function horaDelDia(dia: string, hhmm: string): Date | null {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm.trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return instanteDesdeParedMerida(`${dia}T${m[1]}:${m[2]}`);
+}
+
+/**
+ * Por qué la hora escrita no sirve (la base dice lo mismo): futura, anterior al ingreso o de hace
+ * más de 72 h. null si sirve.
+ */
+export function motivoHoraEgreso(t: Date | null, ahora: Date, ingresoEn?: string): string | null {
+  if (!t) return "Escribe la hora (HH:MM).";
+  if (t.getTime() > ahora.getTime()) return "Esa hora todavía no pasa: nunca una hora futura.";
+  if (ingresoEn && t.getTime() < Date.parse(ingresoEn))
+    return `Es anterior al ingreso (${textoHoraEgreso(ingresoEn, ahora)}).`;
+  if (ahora.getTime() - t.getTime() > 72 * 3_600_000)
+    return "No puede ser de hace más de 72 horas.";
+  return null;
 }
 
 /** Instante declarado (ISO) o null si es «Ahora» (la base pone la hora del servidor). */
 export function egresoDeclarado(a: Respuestas, ahora: Date): string | null {
   if (!a.hora || a.hora === AHORA_EGRESO) return null;
-  if (a.hora === OTRA) return horaDeclarada(a.hora_txt ?? "", ahora)?.toISOString() ?? null;
+  if (a.hora === OTRA)
+    return horaDelDia(diaElegido(a, ahora), a.hora_txt ?? "")?.toISOString() ?? null;
   return a.hora;
 }
 
-/** Paso de la hora del egreso: «Ahora», hace 30 min, 1 h o 2 h (si no es antes del ingreso) u otra. */
+/**
+ * Paso de la hora del egreso: «Ahora», hace 30 min, 1 h o 2 h (si no es antes del ingreso) u «Otra
+ * hora»: el día (hoy, ayer o antier; un toque) y la hora. Nunca futura ni anterior al ingreso.
+ */
 function pasosHoraEgreso(a: Respuestas, c: ContextoEgreso): PasoSalida[] {
   const ahora = c.ahora ?? new Date();
   const ingreso = c.ingresoEn ? Date.parse(c.ingresoEn) : -Infinity;
@@ -791,6 +850,11 @@ function pasosHoraEgreso(a: Respuestas, c: ContextoEgreso): PasoSalida[] {
     [60, "Hace 1 h"],
     [120, "Hace 2 h"],
   ] as const;
+  const dias = diasDelEgreso(ahora, c.ingresoEn);
+  const otra = (hhmm: string, x: Respuestas) => {
+    const t = horaDelDia(diaElegido(x, ahora), hhmm);
+    return t ? textoHoraEgreso(t.toISOString(), ahora) : hhmm;
+  };
   const pasos: PasoSalida[] = [
     {
       id: "hora",
@@ -816,31 +880,49 @@ function pasosHoraEgreso(a: Respuestas, c: ContextoEgreso): PasoSalida[] {
             icono: "reloj" as const,
             color: "gris" as const,
           })),
-        otraOpcion("Otra hora"),
+        otraOpcion(dias.length > 1 ? "Otra hora · hoy, ayer o antier" : "Otra hora"),
       ],
       formato: (v) =>
         v === AHORA_EGRESO
           ? `Ahora · ${paredMerida(ahora).slice(11, 16)}`
           : textoHoraEgreso(v, ahora),
-      formatoOtra: (v) => {
-        const t = horaDeclarada(v, ahora);
-        return t ? textoHoraEgreso(t.toISOString(), ahora) : v;
-      },
+      formatoOtra: otra,
     },
   ];
-  if (a.hora === OTRA)
+  if (a.hora !== OTRA) return pasos;
+  if (dias.length > 1)
     pasos.push({
-      id: "hora_txt",
-      pregunta: def ? "¿A qué hora fue?" : "¿A qué hora egresó?",
-      ayuda: "Si la hora es más tarde que ahora, se toma la de ayer.",
-      entrada: { tipo: "hora", etiqueta: "Hora" },
-      resumen: def ? "Hora de la defunción" : "Hora del egreso",
+      id: "hora_dia",
+      pregunta: def ? "¿Qué día fue?" : "¿Qué día egresó?",
+      ayuda: "Hasta 72 horas atrás.",
+      resumen: "Día",
       depende: "hora",
-      formato: (v) => {
-        const t = horaDeclarada(v, ahora);
-        return t ? textoHoraEgreso(t.toISOString(), ahora) : v;
-      },
+      sinResumen: true,
+      opciones: dias.map((d) => ({ ...d, icono: "calendario" as const, color: "gris" as const })),
     });
+  const dia = diaElegido(a, ahora);
+  const nombre = dias.find((d) => d.valor === dia);
+  const esHoy = dia === paredMerida(ahora).slice(0, 10);
+  const deIngreso = c.ingresoEn && paredMerida(new Date(c.ingresoEn)).slice(0, 10) === dia;
+  pasos.push({
+    id: "hora_txt",
+    pregunta: def ? "¿A qué hora fue?" : "¿A qué hora egresó?",
+    ayuda: [
+      nombre ? `${nombre.titulo}, ${nombre.descripcion}` : null,
+      esHoy ? `hasta las ${paredMerida(ahora).slice(11, 16)}` : null,
+      deIngreso ? `ingresó a las ${paredMerida(new Date(c.ingresoEn!)).slice(11, 16)}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    entrada: {
+      tipo: "hora",
+      etiqueta: "Hora",
+      validar: (v, x) => motivoHoraEgreso(horaDelDia(diaElegido(x, ahora), v), ahora, c.ingresoEn),
+    },
+    resumen: def ? "Hora de la defunción" : "Hora del egreso",
+    depende: dias.length > 1 ? "hora_dia" : "hora",
+    formato: (v, x) => otra(v, x),
+  });
   return pasos;
 }
 
