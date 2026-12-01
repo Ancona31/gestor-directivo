@@ -305,8 +305,11 @@ test("estando fuera pasa a cama de otro servicio: la salida se cierra sola y des
   await page.waitForLoadState("load");
   const f = ficha(page, nombre);
   await expect(f).toBeVisible({ timeout: 20_000 });
-  await expect(f.getByText(/pasó a otro servicio estando fuera/)).toBeVisible();
-  await expect(f.locator("[data-fuera]")).toHaveCount(0);
+  await expect(f.locator("[data-tarjeta-fuera]")).toHaveCount(0);
+  // En el historial de la ficha (bajo «Más»), con su propio motivo de cierre.
+  await masDeLaFicha(page).click();
+  await expect(page.getByText("Salidas de la unidad · 1")).toBeVisible();
+  await expect(page.getByText(/pasó a otro servicio estando fuera/)).toBeVisible();
 
   // Deshacer el pase la reabre (como deshacer el egreso).
   const cambio = psql(
@@ -318,7 +321,10 @@ test("estando fuera pasa a cama de otro servicio: la salida se cierra sola y des
   await page.reload();
   await expect(ficha(page, nombre)).toBeVisible({ timeout: 20_000 });
   await expect(
-    ficha(page, nombre).locator("[data-fuera]").filter({ hasText: "HGZ de prueba 1" }).first(),
+    ficha(page, nombre)
+      .locator("[data-tarjeta-fuera]")
+      .filter({ hasText: "HGZ de prueba 1" })
+      .first(),
   ).toBeVisible();
 });
 
