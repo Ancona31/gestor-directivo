@@ -270,6 +270,14 @@ export type Database = {
 "entrega_guardia_json":
 { Args: { "e": Omit<Database["public"]['Tables']["entregas_guardia"]['Row'], Database["public"]['Tables']["entregas_guardia"]['ComputedFields']> }; Returns: Json
                            },
+"entregas_no_hechas":
+{ Args: { "p_desde": string,"p_hasta": string,"p_servicio": string }; Returns: {
+              "guardia_id": string,"no_hechas": number,"nombre": string
+            }[]
+                           },
+"entregas_no_hechas_mes":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "es_de_la_guardia":
 { Args: { "dia": string,"guardia": string,"persona": string,"servicio": string }; Returns: boolean
                            },

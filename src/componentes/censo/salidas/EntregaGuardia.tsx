@@ -512,7 +512,7 @@ export function EntregaGuardia({
             },
           )}${yaCerrada.cerro_quien_recibe ? " · la cerró quien recibía" : ""}`
         : estado?.vencida
-          ? `No se entregó: se podía cerrar hasta las ${corte ?? "09:00"}`
+          ? `No se entregó: se podía cerrar hasta las ${corte ?? "09:00"} · le tocaba a la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia}`
           : puedeCerrar
             ? cierraRecibe
               ? `Nadie de la Guardia ${relevo.entrega.guardia} estuvo: la cierra la Guardia ${relevo.recibe.guardia} y queda anotado · ${pacientes}`

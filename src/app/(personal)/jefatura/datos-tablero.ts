@@ -13,7 +13,12 @@ import {
   type PendientesAntiguos,
   type Programacion,
 } from "@/lib/dominio/censo";
-import { armarTablero, type EntregaCruda, type Tablero } from "@/lib/dominio/tablero";
+import {
+  armarTablero,
+  type EntregaCruda,
+  type EntregasNoHechasMes,
+  type Tablero,
+} from "@/lib/dominio/tablero";
 import { jefeDeLaPeticion, leerAvisosAcceso, leerServicio, type AvisosAcceso } from "./datos";
 
 export interface DatosTablero {
@@ -27,6 +32,8 @@ export interface DatosTablero {
   programacion: Programacion | null;
   /** Guardia de hoy (0174); null si no hay rotación. */
   guardia: GuardiaEn | null;
+  /** Entregas «No se entregó» del mes por guardia (0222); null si no se pudo leer (no se muestra). */
+  noHechas: EntregasNoHechasMes | null;
   /**
    * Lecturas que fallaron (lentas o sin red): sus tarjetas dicen «No se pudo leer» con
    * «Reintentar» y el resto del tablero se ve. Antes, la del censo tumbaba la pantalla entera.
@@ -79,6 +86,17 @@ function censoVacio(ahora: string): CensoCrudo {
  * entregas de guardia (0093, select con RLS), los avisos de la jefatura, los pendientes más
  * antiguos (app.pendientes_antiguos, 0142, solo el jefe) y la guardia de hoy (app.guardia_en).
  */
+async function leerEntregasNoHechas(
+  cliente: Awaited<ReturnType<typeof jefeDeLaPeticion>>["cliente"],
+): Promise<EntregasNoHechasMes | null> {
+  try {
+    const { data, error } = await cliente.schema("app").rpc("entregas_no_hechas_mes");
+    return error || !data ? null : (data as unknown as EntregasNoHechasMes);
+  } catch {
+    return null;
+  }
+}
+
 export async function leerTablero(): Promise<DatosTablero> {
   const { cliente } = await jefeDeLaPeticion();
   const [
@@ -92,6 +110,7 @@ export async function leerTablero(): Promise<DatosTablero> {
     antiguos,
     programacion,
     guardia,
+    noHechas,
   ] = await Promise.all([
     leerServicio(),
     // Cada tarjeta falla sola: una lectura lenta (el censo llega a pasar el statement_timeout
@@ -112,6 +131,8 @@ export async function leerTablero(): Promise<DatosTablero> {
     leerPendientesAntiguos(cliente).catch(() => null),
     leerProgramacion(cliente).catch(() => null),
     leerGuardiaEn(cliente).catch(() => null),
+    // La cuenta del mes se calcula al leer (0222); si falla, la línea no se muestra.
+    leerEntregasNoHechas(cliente),
   ]);
   const ahora = hoy?.generado_en ?? censo?.generado_en ?? new Date().toISOString();
   const nombres = new Map((personal.data ?? []).map((p) => [p.id, p.nombre_completo]));
@@ -131,6 +152,7 @@ export async function leerTablero(): Promise<DatosTablero> {
     antiguos: antiguos ? armarAntiguos(antiguos) : null,
     programacion: programacion ? armarProgramacion(programacion) : null,
     guardia,
+    noHechas,
     fallas: { censo: !censo, hoy: !hoy, entregas: Boolean(entregas.error) },
   };
 }

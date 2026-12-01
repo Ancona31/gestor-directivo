@@ -338,8 +338,7 @@ export function armarTablero(
     relojCadera: {
       corriendo: relojes.length,
       pasados: relojes.filter((r) => r.nivel === "rojo").length,
-      horasRojo:
-        censo.pacientes.find((p) => p.meta_tiempo)?.meta_tiempo?.horas_rojo ?? null,
+      horasRojo: censo.pacientes.find((p) => p.meta_tiempo)?.meta_tiempo?.horas_rojo ?? null,
     },
   };
 }
@@ -404,7 +403,10 @@ export interface EstadoEntregaCrudo {
 export interface EstadoDeLaEntrega {
   /** "Entrega de hoy" o, de 19:00 a medianoche, "Entrega de mañana". */
   titulo: string;
-  /** "Guardia A → Guardia B · 07:12", "pendiente · la cierra la Guardia A" o "No se entregó". */
+  /**
+   * "Guardia A → Guardia B · 07:12", "pendiente · la cierra la Guardia A" o "No se entregó · le
+   * tocaba a la Guardia A".
+   */
   texto: string;
   cerrada: boolean;
   /** Pasó la hora de corte sin cerrarla (0219): «No se entregó». */
@@ -445,7 +447,13 @@ export function estadoDeLaEntrega(
     };
   }
   if (e.vencida)
-    return { titulo, texto: "No se entregó", cerrada: false, noSeEntrego: true, laCierra };
+    return {
+      titulo,
+      texto: `No se entregó · le tocaba a la Guardia ${laCierra}`,
+      cerrada: false,
+      noSeEntrego: true,
+      laCierra,
+    };
   return {
     titulo,
     texto: `pendiente · la cierra la Guardia ${laCierra}`,
@@ -453,4 +461,26 @@ export function estadoDeLaEntrega(
     noSeEntrego: false,
     laCierra,
   };
+}
+
+/** La cuenta del mes de entregas «No se entregó» por guardia (app.entregas_no_hechas_mes, 0222). */
+export interface EntregasNoHechasMes {
+  /** AAAA-MM (calendario de la zona de la unidad). */
+  mes: string;
+  desde: string;
+  hasta: string;
+  guardias: { id: string; nombre: string; no_hechas: number }[];
+  total: number;
+}
+
+/**
+ * «Entregas no hechas este mes: Guardia A 2 · Guardia C 1», o null si no hubo ninguna (no se
+ * muestra: sobrio).
+ */
+export function textoEntregasNoHechas(c: EntregasNoHechasMes | null | undefined): string | null {
+  if (!c || c.total <= 0) return null;
+  const partes = c.guardias
+    .filter((g) => g.no_hechas > 0)
+    .map((g) => `Guardia ${g.nombre} ${g.no_hechas}`);
+  return partes.length ? `Entregas no hechas este mes: ${partes.join(" · ")}` : null;
 }
