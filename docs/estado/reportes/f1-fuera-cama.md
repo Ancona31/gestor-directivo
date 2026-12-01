@@ -1,7 +1,9 @@
 # f1-fuera-cama — ¿se guarda su cama? y pacientes esperando cama en Urgencias
 
-Rama local `f1-fuera-cama`, desde `foundation` (cf3b1ac), fusionada con `foundation` (e4cbf86:
-marca Argus, base de indicadores, decisiones del 1 dic y entrega de guardia a guardia con 0185).
+Rama local `f1-fuera-cama`, desde `foundation` (cf3b1ac), fusionada dos veces con `foundation`:
+2d20578 (e4cbf86: marca Argus, indicadores, decisiones del 1 dic, entrega de guardia a guardia con
+0185) y 4c987d2 (52f4a6c: censo impreso real, demo de staging, 0190). Conflictos resueltos en
+`tablero.test.ts` (las dos pruebas) y en la plantilla del impreso (ver «Impreso y demo»).
 Dos partes, en commits separados:
 
 - **Parte 1** — c1c361d: «Sale de la unidad» pregunta si su cama se guarda o se libera (0180–0181).
@@ -133,6 +135,20 @@ espera de cama» del tablero y de Hoy). No hay estado nuevo: se agrega la medici
   ficha. El censo y el tablero no mostraban el reloj de cadera antes de esta rama; no lo agregué ahí
   (ver «Requiere decisión»).
 
+## Impreso y demo de staging (tras la segunda fusión)
+
+- El impreso real (`src/lib/datos/censo/impreso.ts`, de foundation) ya traía `espera:
+  EsperaDeCama` («URG», el lugar y las horas) sin llenar: ahora se llena desde `espera_cama`; además
+  `camaLiberada` y la marca «… · sin cama». La plantilla conserva el formato de foundation para la
+  espera (grupo «En espera de cama», ordenado por más horas) y agrega «Fuera de la unidad, sin
+  cama» con la celda «Fuera · liberó 104». Prueba nueva en `impreso.test.ts`.
+- `supabase/demo/sembrar.sql` llamaba a `fn_sale_de_unidad` sin `p_guarda_cama` (con 0180 habría
+  fallado en staging): ahora una salida guarda su cama y la de 10 h la libera (7b). Sección 7a
+  llena: cuatro pacientes esperando cama en Urgencias (reciente, > 8 h, varios días y uno grave;
+  «URG», «Pasillo 1», «Camilla 4», «Cama 10 de choque»). `esperas_de_cama` entra a `demo_fechar`.
+  `scripts/probar-demo.sh`: rangos de internados +4, graves 4 y comprobaciones nuevas (cama
+  liberada, esperas, lugares). En verde (idempotente, corrida nueva y retiro).
+
 ## Toques medidos (e2e; «Fila» = abrir la ficha = 1)
 
 | Flujo | Toques | Escritos |
@@ -202,7 +218,7 @@ RESULTADOS
 - ¿Se ofrece «Liberar su cama» también desde Hoy en el piso? Hoy solo ficha y selectores.
 - Reloj de cadera en el censo y el tablero: hoy solo vive en la ficha (y ahora en la tarjeta de
   espera). ¿Se agrega una marca en el censo y una cifra en el tablero?
-- El impreso real del censo sigue sin existir (solo la plantilla): cuando se arme desde
-  `censo_fila`, llenar `fuera`, `camaLiberada`, `espera` y `esperaDesde`.
+- Demo de staging: ¿se vuelve a sembrar (subir `corrida` en `supabase/demo/EJECUTAR`) al desplegar
+  0180–0183, para que Ángel vea los pacientes en Urgencias y la cama liberada? No lo toqué.
 - Nota de operación: el scratchpad es compartido; al escribir mi guion `verificar.sh` en él, el
   archivo ya existía (de otro escritor) y lo sobrescribí. Mis registros llevan prefijo `fc-`.
