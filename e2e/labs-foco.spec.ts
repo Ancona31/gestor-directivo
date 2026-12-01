@@ -47,7 +47,7 @@ test("con los temporizadores atrasados, el valor no salta al nombre ni a otro re
   await page.goto("/censo");
   await page
     .locator("tr[data-clave]", { hasText: PACIENTE })
-    .locator('td[data-columna="numero"]')
+    .locator('td[data-columna="edad"]')
     .click();
   const ficha = page.getByRole("complementary", { name: PACIENTE });
   const pestana = ficha.getByRole("radio", { name: /^Estudios y laboratorios/ });

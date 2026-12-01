@@ -62,7 +62,7 @@ for (const [nombreVista, viewport] of [
         if (nombreVista === "escritorio")
           await page
             .locator("tr[data-clave]", { hasText: nombre })
-            .locator('td[data-columna="numero"]')
+            .locator('td[data-columna="edad"]')
             .click();
         else await page.getByRole("button", { name: new RegExp(nombre) }).click();
         await expect(page.getByRole("button", { name: /^Más/ }).first()).toBeVisible();
