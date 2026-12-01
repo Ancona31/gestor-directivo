@@ -72,7 +72,11 @@ export function TipoHospital({ actual }: { actual: TipoDelServicio }) {
         <FilaLista
           titulo="Indicadores"
           valor={actual.juego}
-          detalle={actual.juego === "CUMAE" ? "Alta especialidad" : "Segundo nivel"}
+          detalle={
+            actual.juego === "CUMAE"
+              ? "Unidades Médicas de Alta Especialidad"
+              : "Atención Integral en Segundo Nivel"
+          }
         />
         <FilaLista
           titulo="Espera de cama en urgencias"

@@ -98,9 +98,11 @@ Botón de egreso con tipo: alta, defunción, traslado a otra unidad, alta volunt
 
 ## 11. Columnas
 
-Número, cama, **NSS**, **agregado**, nombre, edad, género, ingreso, días de estancia (obligatoria; resaltada si > 7), diagnóstico, médico tratante, estado, hemoglobina y laboratorios, pendientes, valoraciones. Disponibles: tipo de sangre, estudios de imagen. Alergias y anticoagulante: ícono rojo siempre visible aunque se oculten columnas. Envío a tercer nivel: indicador propio.
+Número, cama, **NSS**, **agregado**, nombre, edad, género, ingreso, días de estancia (obligatoria; resaltada si > 7), diagnóstico, médico tratante, estado, hemoglobina y laboratorios, pendientes, valoraciones. Disponibles: tipo de sangre, estudios de imagen. Alergias y anticoagulante: ícono rojo siempre visible aunque se oculten columnas. Traslado a otra unidad (antes «envío a tercer nivel», 1 dic): indicador propio.
 
 Personalización: mostrar/ocultar columnas con casillas, filtrar (sexo, edad, mayor estancia), ordenar, y vistas guardadas con nombre.
+
+**Orden de las columnas (1 dic):** lo dicta solo el jefe, uno para todo el servicio, el mismo en pantalla y en el impreso. La cama va fija al inicio. De fábrica: cama, NSS, agregado, nombre, edad y género, y lo demás como estaba. El jefe arrastra los encabezados (o usa ← →) o lo ordena desde el panel «Columnas»; se guarda al soltar, con deshacer. Mostrar u ocultar sigue siendo de cada usuario (0206; `docs/estado/reportes/f1-columnas-tipo-hospital.md`).
 
 ## 12. Apartado "Cirugías realizadas"
 
