@@ -388,8 +388,9 @@ for (const motor of ["chromium", "webkit"] as const)
         .toEqual(["cama", "tarea", "nss", "agregado", "nombre"]);
 
       // Con el orden movido, la celda del estado sigue abriendo «Cambiar estado» (un clic).
-      await page.keyboard.press("Escape");
-      await panel.waitFor({ state: "hidden" });
+      // (El foco quedó en el botón deshabilitado: el panel se cierra con su disparador.)
+      await page.getByRole("button", { name: "Columnas", exact: true }).click();
+      await expect(panel).toBeHidden();
       await encabezado(page, "estado").focus();
       await page.keyboard.press("ArrowLeft");
       await expect.poll(() => ordenGuardado(j)).not.toBeNull();
