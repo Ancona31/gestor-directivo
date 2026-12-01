@@ -1,6 +1,10 @@
 import { clases, EnlaceTransicion, Icono, IconoRecuadro, PildoraDelMarco } from "@/componentes/ui";
 import { ETIQUETA_GRUPO, tiempoEspera } from "@/lib/dominio/censo";
-import { cuandoCorto, type Tablero as DatosDelTablero } from "@/lib/dominio/tablero";
+import {
+  cuandoCorto,
+  estadoDeLaEntrega,
+  type Tablero as DatosDelTablero,
+} from "@/lib/dominio/tablero";
 import { fechaLarga, hora, ICONO_GRUPO, plural } from "../_piso/formato";
 import { AvisosAcceso } from "./_componentes/AvisosAcceso";
 import {
@@ -12,6 +16,7 @@ import { ProgramacionTelefono, TarjetaProgramacion } from "./_componentes/Progra
 import type { PendientesAntiguos, Programacion } from "@/lib/dominio/censo";
 import type { AvisosAcceso as DatosAvisos } from "./datos";
 import type { GuardiaEn } from "@/lib/datos/guardias";
+import { LineaEntrega } from "../_piso/LineaEntrega";
 import { LineaGuardia } from "../_piso/LineaGuardia";
 
 const RUTA_HOY = "/hoy";
@@ -229,6 +234,7 @@ function Escritorio({
           servicio
         </p>
         <LineaGuardia guardia={guardia ?? null} className="mt-1.5" />
+        <LineaEntrega guardia={guardia ?? null} ahora={generadoEn} className="mt-1" />
       </header>
 
       {/* Protagonista: ocupación y graves (.hero) */}
@@ -473,6 +479,7 @@ function cuandos(accesos: DatosAvisos, ahora: Date): Record<string, string> {
 function Telefono({ generadoEn, tablero: t, accesos, antiguos, programacion, guardia }: Props) {
   const ahora = new Date(generadoEn);
   const [ultima] = t.entregas;
+  const deHoy = estadoDeLaEntrega(guardia?.entrega, ahora);
   const resumenAvisos = [
     accesos.dispositivosNuevos
       ? plural(accesos.dispositivosNuevos, "dispositivo nuevo", "dispositivos nuevos")
@@ -496,7 +503,8 @@ function Telefono({ generadoEn, tablero: t, accesos, antiguos, programacion, gua
       <h1 className="mx-0.5 mt-1 mb-2.5 text-[1.75rem]/[2.0625rem] font-bold tracking-[-0.03em] text-texto">
         Tablero
       </h1>
-      <LineaGuardia guardia={guardia ?? null} className="mx-0.5 mb-2.5" />
+      <LineaGuardia guardia={guardia ?? null} className="mx-0.5 mb-1" />
+      <LineaEntrega guardia={guardia ?? null} ahora={generadoEn} className="mx-0.5 mb-2.5" />
 
       <section
         aria-label="Ocupación"
@@ -575,9 +583,11 @@ function Telefono({ generadoEn, tablero: t, accesos, antiguos, programacion, gua
             <span className="min-w-0 flex-1">
               <span className="block">Entrega de guardia</span>
               <small className="block truncate text-[0.75rem] text-texto-secundario">
-                {ultima
-                  ? `${cuandoCorto(ultima.en, ahora)} · ${ultima.de} → ${ultima.a}`
-                  : "Aún sin entregas"}
+                {deHoy
+                  ? `${deHoy.cerrada ? "Cerrada" : "Pendiente"} · ${deHoy.cerrada ? deHoy.texto : `la cierra la Guardia ${deHoy.laCierra}`}`
+                  : ultima
+                    ? `${cuandoCorto(ultima.en, ahora)} · ${ultima.de} → ${ultima.a}`
+                    : "Aún sin entregas"}
               </small>
             </span>
             <Icono nombre="chevron-derecha" tamano={15} className="text-texto-cuaternario" />

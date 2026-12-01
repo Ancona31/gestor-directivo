@@ -42,18 +42,13 @@ En tercer nivel se añade sin costo el **uso de quirófano en fin de semana** (C
 
 ## Lo que Argus no puede calcular solo: va como calculadora manual
 
-> Actualización: la lista definitiva, reducida al mínimo de datos a mano, está en `clasificacion.md`. La tasa global de infecciones y parte de consulta externa pasan a «mixto» o «automático» con una captura de un toque.
+> Actualización del 1-dic: la lista definitiva está en `clasificacion.md`. La tasa global de infecciones pasó a automática (registro de infección con tipo). Los indicadores de **consulta externa (CAISN 12–14, CUMAE 03–05) quedan fuera de Argus por decisión del 1 dic**: ni calculadora ni conteo diario.
 
 El jefe pidió (origen administrativo §9) que estos **no se dejen fuera**: llevan una calculadora con la fórmula del manual, donde él escribe los datos cuando los consigue, y entran al reporte de la junta directiva marcados como «capturado a mano». El detalle de qué pide cada una está en `mapa-argus.md`, sección «Calculadoras manuales».
 
 | Indicador | Por qué no sale solo | Qué teclea el jefe |
 |---|---|---|
 | Ocupación del área de urgencias (CAISN 03, CUMAE 01) | Las camillas y los pacientes son de Urgencias | Horas-paciente, número de camillas, días del mes |
-| Consulta externa: oportunidad a 20 días hábiles (CAISN 12, CUMAE 03) | Argus no captura consulta ni agendas | Pacientes con cita oportuna, pacientes referidos |
-| Consulta externa: consultas por consultorio (CAISN 13) | Igual | Consultas, consultorios, días hábiles |
-| Consulta externa: consultas por hora/médico (CAISN 14, CUMAE 05) | Igual | Consultas, horas trabajadas en consulta |
-| Consulta externa: subsecuencia (CUMAE 04) | Igual | Consultas subsecuentes, consultas de primera vez |
-| Tasa global de infecciones (IN_AAS 01) | El caso lo confirma epidemiología | Número de infecciones (los días estancia los pone Argus) |
 | Cifras oficiales del hospital de los indicadores que Argus mide por servicio | Las construye el área de información | El valor oficial, para verlo junto al del servicio |
 
 **Fuera del todo** (no aplican a un servicio de ortopedia ni llevan calculadora, salvo que el jefe lo pida): los de primer nivel, materno-infantil, neonatal, catarata, unidades ambulatorias, educación, investigación y trasplantes. Los de incapacidad temporal (CST 01–03) los construye Prestaciones Económicas con otra población; podrían llevar calculadora si la junta los pide.
@@ -68,8 +63,8 @@ Cotejo de esta propuesta contra lo que el jefe pidió en el chat de planeación.
 |---|---|---|
 | 1. Eficiencia quirúrgica | Uso de quirófano (CAISN 09 / CUMAE 15, 13), cirugías por sala (CUMAE 12), suspensión (CUMAE 14), oportunidad quirúrgica (CAISN 11 / CUMAE 11) | Mapa de suspensiones por día y causa, reprogramaciones, cadera en menos de 48 h |
 | 2. Flujo de pacientes | Ocupación (CAISN 06 / CUMAE 07), días estancia (CAISN 07 / CUMAE 06), intervalo de sustitución (CUMAE 10), espera en urgencias (CAISN 01 / CUMAE 02) | Movimiento diario y mensual, estancia mayor a 7 días, días perdidos por alta demorada |
-| 3. Calidad y seguridad | Mortalidad (CAISN 08 / CUMAE 08), infección de sitio quirúrgico (IN_AAS 02), infecciones totales (IN_AAS 01, calculadora) | Reingreso en menos de 30 días |
-| 4. Productividad por médico | **El manual no trae ninguno por médico** (solo consultas por hora/médico, de consulta externa, vía calculadora) | Todo es propio: cirugías por cirujano, suspensiones por cirujano, tiempo quirúrgico por cirujano, egresos y estancia por tratante, «top médico del mes» |
+| 3. Calidad y seguridad | Mortalidad (CAISN 08 / CUMAE 08), infección de sitio quirúrgico (IN_AAS 02), infecciones totales (IN_AAS 01) | Reingreso en menos de 30 días |
+| 4. Productividad por médico | **El manual no trae ninguno por médico** (solo consultas por hora/médico, de consulta externa, que quedó fuera de Argus) | Todo es propio: cirugías por cirujano, suspensiones por cirujano, tiempo quirúrgico por cirujano, egresos y estancia por tratante, «top médico del mes» |
 
 ### Lo que faltaba en la primera versión de esta propuesta
 
@@ -92,6 +87,8 @@ Cotejo de esta propuesta contra lo que el jefe pidió en el chat de planeación.
 5. **Familias en el modelo de datos.** `indicadores_def.familia` lista las cuatro familias más `manual_imss`. Un indicador del manual también pertenece a una de las cuatro; son dos cosas distintas (familia y origen). Sugerencia para quien construya: separar familia, origen (manual / propio) y forma de cálculo (automático / calculadora).
 
 ### Preguntas nuevas para el jefe
+
+Resueltas el 1-dic: el **reloj de cadera** cuenta desde la llegada a urgencias, y el **censo de infecciones nosocomiales** abarca todas las infecciones de los pacientes del servicio (registro con tipo, anotado por el médico tratante). Siguen abiertas la 1, la 4 y la 5.
 
 1. **«Top médico del mes»:** ¿qué lo define? Opciones: más cirugías realizadas, menos suspensiones atribuibles, más egresos, o un tablero con varias columnas sin ganador único (recomendado: varias columnas; un solo número premia operar mucho y rápido).
 2. **Censo de infecciones nosocomiales:** ¿incluye solo la infección de herida quirúrgica o todas las infecciones de los pacientes del servicio (urinaria, neumonía, catéter)? De eso depende cómo se hace el registro.

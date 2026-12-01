@@ -174,7 +174,7 @@ select app.fn_fijar_rotacion('2026-12-30', array[pg_temp.g('A'), pg_temp.g('B'),
 do $$
 declare s uuid := '00000000-0000-0000-0000-0000000170b1';
 begin
-  -- fn_guardias_iniciar arrancó hoy; la nueva arranca el 30 dic y sustituye las posteriores.
+  -- fn_guardias_iniciar ancló hoy; ahora el ancla es el 30 dic (A ese día) y sustituye a la de hoy.
   assert (select nombre from app.guardia_del_dia(s, '2026-12-30')) = 'A';
   assert (select nombre from app.guardia_del_dia(s, '2026-12-31')) = 'B';
   assert (select nombre from app.guardia_del_dia(s, '2027-01-01')) = 'C', 'cruce de año';
@@ -183,15 +183,26 @@ begin
   assert (select nombre from app.guardia_del_dia(s, '2027-03-01')) =
          (array['A', 'B', 'C', 'D'])[(('2027-03-01'::date - '2026-12-30'::date) % 4) + 1], 'meses después';
 end $$;
--- Un cambio desde el 2 de enero rige desde ahí; el pasado conserva su rotación.
+-- El arranque es un ancla (0186): la fecha fija la fase y la rotación se calcula hacia adelante y
+-- hacia atrás. Anclar en el 2 de enero con [B, A] rige ya (desde el relevo de hoy), también
+-- para los días anteriores al ancla.
 select app.fn_fijar_rotacion('2027-01-02', array[pg_temp.g('B'), pg_temp.g('A')]);
 do $$
-declare s uuid := '00000000-0000-0000-0000-0000000170b1';
+declare
+  s uuid := '00000000-0000-0000-0000-0000000170b1';
+  hoy date := app.dia_de_guardia(now());
 begin
-  assert (select nombre from app.guardia_del_dia(s, '2027-01-01')) = 'C', 'el pasado no cambia';
   assert (select nombre from app.guardia_del_dia(s, '2027-01-02')) = 'B';
   assert (select nombre from app.guardia_del_dia(s, '2027-01-03')) = 'A';
   assert (select nombre from app.guardia_del_dia(s, '2027-01-04')) = 'B';
+  assert (select nombre from app.guardia_del_dia(s, '2027-01-01')) = 'A', 'hacia atrás del ancla';
+  assert (select nombre from app.guardia_del_dia(s, hoy)) =
+         (array['B', 'A'])[((((hoy - '2027-01-02'::date) % 2) + 2) % 2) + 1], 'hoy, por la fase';
+  -- Una sola fila vigente: la de antes quedó anulada (historia), con la fecha del ancla.
+  assert (select count(*) from public.guardia_rotaciones where servicio_id = s and anulado_en is null) = 1;
+  assert (select ancla from public.guardia_rotaciones where servicio_id = s and anulado_en is null) = '2027-01-02';
+  assert (select desde from public.guardia_rotaciones where servicio_id = s and anulado_en is null) = hoy - 1,
+    'rige desde el relevo de hoy (ayer entregó la anterior en el orden)';
 end $$;
 select app.fn_fijar_rotacion('2026-12-30', array[pg_temp.g('A'), pg_temp.g('B'), pg_temp.g('C'), pg_temp.g('D')]);
 select pg_temp.debe_fallar($q$select app.fn_fijar_rotacion('2026-12-30', array[pg_temp.g('A'), pg_temp.g('A')])$q$,
@@ -227,8 +238,9 @@ begin
   assert pg_temp.nombres(app.cobertura_guardia(s, '2026-12-31') -> 'cubren') = 'Res Rotante';
   assert app.cobertura_guardia(s, '2027-01-04') -> 'guardia' ->> 'nombre' = 'B'
      and pg_temp.nombres(app.cobertura_guardia(s, '2027-01-04') -> 'cubren') = '', 'rotante fuera';
-  -- Sin rotación antes del arranque: nadie.
-  assert app.cobertura_guardia(s, '2020-01-01') -> 'guardia' = 'null'::jsonb;
+  -- Antes del ancla también hay guardia: el ciclo se extiende hacia atrás (0186).
+  assert app.cobertura_guardia(s, '2020-01-01') -> 'guardia' ->> 'nombre' =
+         (array['A', 'B', 'C', 'D'])[(((('2020-01-01'::date - '2026-12-30'::date) % 4) + 4) % 4) + 1];
 end $$;
 
 -- Cambio de guardia con historia: Res Uno pasa a C desde el 2 de enero.
@@ -329,12 +341,17 @@ begin
   assert (select nombre from app.guardia_del_dia(s, hoy + 1)) = 'E';
   assert (select nombre from app.guardia_del_dia(s, hoy + 2)) = 'A';
   assert exists (select from public.guardias where id = pg_temp.g('D') and not activa);
-  -- Reactivarla la pone al final del orden (E, A, B, C, D): como hoy es C, mañana le toca a D.
+  -- Reactivarla la pone al final del orden que se ve en pantalla (el que empieza en el ancla:
+  -- A, B, C, E, D; 0186): como hoy es C, mañana E y luego D.
   perform app.fn_guardia_activa(pg_temp.g('D'), true);
   assert (select string_agg(nombre, ',' order by d) from generate_series(1, 5) d,
-            lateral app.guardia_del_dia(s, hoy + d)) = 'D,E,A,B,C', 'D vuelve al final';
+            lateral app.guardia_del_dia(s, hoy + d)) = 'E,D,A,B,C', 'D vuelve al final';
+  assert (select orden from public.guardia_rotaciones
+           where servicio_id = s and anulado_en is null and desde = hoy + 1)
+         = array[pg_temp.g('A'), pg_temp.g('B'), pg_temp.g('C'), pg_temp.g('E'), pg_temp.g('D')],
+    'el orden guardado empieza en el ancla';
   perform app.fn_guardia_renombrar(pg_temp.g('E'), 'E1');
-  assert (select nombre from app.guardia_del_dia(s, hoy + 2)) = 'E1';
+  assert (select nombre from app.guardia_del_dia(s, hoy + 1)) = 'E1';
   -- Calendario del jefe.
   assert jsonb_array_length(app.calendario_guardias(hoy, hoy + 27)) = 28;
 end $$;

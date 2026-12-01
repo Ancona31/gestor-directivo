@@ -24,15 +24,23 @@ import {
 } from "./apoyo/supabase";
 
 // Botón «Imprimir» del censo (docs/estado/reportes/f1-censo-impreso.md): un toque genera el PDF
-// real del servicio en el servidor con la sesión de quien lo pide. Escritorio (Chromium y WebKit):
-// pestaña nueva con el PDF; teléfono (WebKit 390 px): el menú «···» lo entrega (compartir o
+// real del servicio en el servidor con la sesión de quien lo pide. Escritorio (Chromium sin visor de
+// PDF —el «headless shell» del CI—, Chromium con visor y WebKit): pestaña nueva con un documento
+// propio que trae ese mismo PDF (incrustado si hay visor) y «Descargar»; teléfono (WebKit 390 px): el menú «···» lo entrega (compartir o
 // descargar). Se lee el texto con pdftotext (poppler-utils, declarado en ci.yml). Otra unidad no
 // obtiene el PDF ajeno. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 120_000 });
 
 const WEBKIT_LOCAL = "/opt/pw-browsers/webkit-2359/pw_run.sh";
+// Fuera del CI, los binarios preinstalados del contenedor; en el CI, los de `playwright install`:
+// `chromium.launch()` usa el «headless shell» (sin visor de PDF) y `channel: "chromium"`, el
+// Chromium completo en modo sin interfaz (con visor).
+const SHELL_LOCAL = "/opt/pw-browsers/chromium_headless_shell";
 const CHROMIUM_LOCAL = "/opt/pw-browsers/chromium";
+const local = (ruta: string) => (!process.env.CI && existsSync(ruta) ? ruta : undefined);
+
+type Motor = "chromium" | "chromium con visor de PDF" | "webkit";
 
 function textoPDF(pdf: Buffer): string {
   expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
@@ -74,12 +82,38 @@ async function servicioConPacientes(n: number) {
   return { s, nombres };
 }
 
-async function lanzar(motor: "chromium" | "webkit"): Promise<Browser> {
-  return motor === "webkit"
-    ? webkit.launch({ executablePath: existsSync(WEBKIT_LOCAL) ? WEBKIT_LOCAL : undefined })
-    : chromium.launch({
-        executablePath: !process.env.CI && existsSync(CHROMIUM_LOCAL) ? CHROMIUM_LOCAL : undefined,
-      });
+async function lanzar(motor: Motor): Promise<Browser> {
+  if (motor === "webkit")
+    return webkit.launch({ executablePath: existsSync(WEBKIT_LOCAL) ? WEBKIT_LOCAL : undefined });
+  if (motor === "chromium") return chromium.launch({ executablePath: local(SHELL_LOCAL) });
+  const completo = local(CHROMIUM_LOCAL);
+  return chromium.launch(completo ? { executablePath: completo } : { channel: "chromium" });
+}
+
+/** Lo que muestra la pestaña nueva: el título, el PDF que trae (leído desde ella) y si lo incrusta. */
+async function pdfDeLaPestana(nueva: Page) {
+  const bajar = nueva.getByRole("link", { name: "Descargar" });
+  await expect(bajar).toBeVisible({ timeout: 15_000 });
+  const href = (await bajar.getAttribute("href")) ?? "";
+  expect(href).toMatch(/^blob:/);
+  expect(await bajar.getAttribute("download")).toMatch(/^censo-\d{4}-\d{2}-\d{2}\.pdf$/);
+  expect(await nueva.title()).toBe(await bajar.getAttribute("download"));
+  const visor = await nueva.evaluate(() => navigator.pdfViewerEnabled);
+  const marco = nueva.locator('iframe[title="Censo en PDF"]');
+  if (visor) {
+    await expect(marco).toHaveAttribute("src", href);
+    await expect(nueva.getByRole("button", { name: "Imprimir" })).toBeVisible();
+  } else {
+    await expect(marco).toHaveCount(0);
+    await expect(
+      nueva.getByText("Este navegador no muestra PDF dentro de la página."),
+    ).toBeVisible();
+  }
+  const bytes = await nueva.evaluate(async (u) => {
+    const r = await fetch(u);
+    return Array.from(new Uint8Array(await r.arrayBuffer()));
+  }, href);
+  return { pdf: Buffer.from(bytes), visor };
 }
 
 async function entrar(ctx: BrowserContext, s: ServicioCenso): Promise<Page> {
@@ -101,7 +135,7 @@ function impresionesDe(servicioId: string): number {
   );
 }
 
-for (const motor of ["chromium", "webkit"] as const)
+for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const)
   test(`${motor}, escritorio: «Imprimir» abre el PDF real del servicio en una pestaña nueva`, async ({
     baseURL,
   }) => {
@@ -130,18 +164,15 @@ for (const motor of ["chromium", "webkit"] as const)
       expect(r.status()).toBe(200);
       expect(r.headers()["content-type"]).toBe("application/pdf");
       expect(r.headers()["cache-control"]).toContain("no-store");
-      // La pestaña nueva termina en el PDF (blob de esta misma página).
-      if (motor === "chromium") {
-        await expect.poll(() => nueva.url(), { timeout: 15_000 }).toMatch(/^blob:/);
-      } else {
-        // El WebKit de Linux (MiniBrowser) no tiene visor de PDF: ignora la navegación al blob
-        // (con texto sí navega). Basta con que la pestaña siga abierta y sin error en el censo.
-        await expect(page.getByText("No se pudo imprimir el censo")).toHaveCount(0);
-        expect(nueva.isClosed()).toBe(false);
-      }
+      // La pestaña nueva trae ese mismo PDF, haya o no visor de PDF en el navegador.
+      const { pdf, visor } = await pdfDeLaPestana(nueva);
+      if (motor === "chromium") expect(visor).toBe(false);
+      if (motor === "chromium con visor de PDF") expect(visor).toBe(true);
+      expect(pdf.equals(await r.body())).toBe(true);
+      await expect(page.getByText("No se pudo imprimir el censo")).toHaveCount(0);
       await expect(boton).not.toHaveAttribute("aria-busy", "true");
 
-      const texto = textoPDF(await r.body());
+      const texto = textoPDF(pdf);
       // Todo el servicio, ordenado por cama, con su encabezado y la paginación.
       const posiciones = nombres.map((n) => texto.indexOf(n));
       expect(posiciones.every((p) => p >= 0)).toBe(true);
@@ -160,8 +191,9 @@ for (const motor of ["chromium", "webkit"] as const)
       // Atajo de teclado: ⌘P / Ctrl+P imprime el censo, no la página.
       const otra = ctx.waitForEvent("page");
       await page.keyboard.press("ControlOrMeta+p");
-      await otra;
-      await expect.poll(() => impresionesDe(s.servicioId)).toBe(antes + 2);
+      for (const n of nombres)
+        expect(textoPDF((await pdfDeLaPestana(await otra)).pdf)).toContain(n);
+      expect(impresionesDe(s.servicioId)).toBe(antes + 2);
 
       // Si el servidor falla, el error se ve en el censo y la pestaña vacía no se queda.
       await page.route("**/api/censo/impreso", (ruta) =>

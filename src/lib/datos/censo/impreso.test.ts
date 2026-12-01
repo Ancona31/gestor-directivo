@@ -352,6 +352,7 @@ describe("mapeo del censo al impreso", () => {
           faltan: [{ id: "r3", nombre: "Res. Tres", grado: "R1", motivo: "vacaciones", hasta: "" }],
         },
         relevo: {} as never,
+        entrega: null,
       }),
     ).toBe("Guardia A · Res. Uno (R2), Res. Dos · falta: Res. Tres");
   });
@@ -456,6 +457,7 @@ describe("generar el censo impreso (servidor)", () => {
 
     expect(rpcs.map((x) => x.nombre).sort()).toEqual([
       "censo_del_dia",
+      "estado_entrega",
       "guardia_en",
       "registrar_lectura",
     ]);

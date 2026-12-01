@@ -50,14 +50,15 @@ async function captura(page: Page, nombre: string) {
 }
 
 /**
- * 07:00 de Mérida de hace `dias` días, en ISO. Entre las 00:00 y las 07:00 la de "hoy" sería
- * futura (la base la rechaza): entonces vale un minuto antes de ahora, que sigue siendo de hoy.
+ * 07:00 de Mérida de hace `dias` días, en ISO. Nunca en el futuro: de 00:00 a 07:00 de Mérida las
+ * 07:00 de hoy aún no llegan y la base rechaza una toma futura; ahí se usa el instante actual, que
+ * cae en el mismo día de calendario (la vigencia cuenta días, no horas).
  */
 function diaMerida(dias: number) {
   const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Merida" });
   const [a, m, d] = hoy.split("-").map(Number);
-  const t = Date.UTC(a, m - 1, d - dias, 13, 0);
-  return new Date(Math.min(t, Date.now() - 60_000)).toISOString();
+  const sieteAm = Date.UTC(a, m - 1, d - dias, 13, 0);
+  return new Date(Math.min(sieteAm, Date.now() - 1000)).toISOString();
 }
 
 interface Escenario {
@@ -388,7 +389,7 @@ test.describe("ingreso con foto de la hoja", () => {
       .getByLabel("Complemento diagnóstico")
       .fill("Fractura de radio distal izquierdo");
     await opcion(page, "Continuar").click();
-    await opcion(page, /Sin cama · espera en Urgencias/).click();
+    await opcion(page, /En espera de cama/).click();
     await opcion(page, /No, ninguna/).click();
     await opcion(page, /Sin alergias conocidas/).click();
     await opcion(page, /No toma/).click();

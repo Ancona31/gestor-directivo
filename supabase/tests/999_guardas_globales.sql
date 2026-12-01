@@ -422,7 +422,7 @@ begin
     ('app.guardia_en(timestamptz)', '{authenticated}'),
     ('app.calendario_guardias(date, date)', '{authenticated}'),
     ('app.exigir_jefe_guardias()', '{}'),
-    ('app.guardar_rotacion(uuid, date, uuid[])', '{}'),
+    ('app.guardar_rotacion(uuid, date, uuid[], date)', '{}'),
     ('app.continuar_rotacion(uuid, uuid[])', '{}'),
     ('app.orden_vigente(uuid)', '{}'),
     ('app.fn_guardias_iniciar(text[])', '{authenticated}'),
@@ -459,7 +459,12 @@ begin
     ('app.fn_marcar_cirugia_mayor(uuid, boolean)', '{authenticated}'),
     ('app.fn_configurar_unidades_destino(text[])', '{authenticated}'),
     -- La entrega es de guardia a guardia (0185): retira fn_registrar_entrega_guardia.
-    ('app.fn_entregar_guardia(uuid, integer, jsonb)', '{authenticated}'),
+    -- Solo la guardia que entrega la cierra; el arranque es un ancla (0186–0187).
+    ('app.fn_entregar_guardia(uuid, integer, jsonb, uuid, uuid)', '{authenticated}'),
+    ('app.es_de_la_guardia(uuid, uuid, uuid, date)', '{}'),
+    ('app.estado_entrega()', '{authenticated}'),
+    ('app.rotar_orden(uuid[], integer)', '{}'),
+    ('app.fn_ordenar_rotacion(uuid[])', '{authenticated}'),
     ('app.relevo_de_entrega(uuid, timestamptz)', '{}'),
     ('app.entrega_guardia_json(public.entregas_guardia)', '{}'),
     ('app.puede_anular_ingreso(public.estancias)', '{authenticated}'),

@@ -3,9 +3,8 @@
 --    las 07:00 más cercano (de 19:00 a 19:00). Instantes fijos: medianoche, 06:59/07:00/07:05,
 --    18:59/19:00, fin de mes, fin de año y fin de febrero; rotación que arranca hoy.
 --  · Solo la cierra un residente activo del servicio (ni el jefe, ni un médico de base, ni la
---    computadora del piso sin nombre). Cualquier residente: si no era de ninguna de las dos
---    guardias queda anotado (cierre_fuera_del_relevo) y en la auditoría. Sin guardia asignada
---    también cierra.
+--    computadora del piso sin nombre). Desde 0187, solo uno de la guardia que entrega: el de otra
+--    guardia o sin guardia asignada es rechazado (detalle en 186_entrega_guardia_activa).
 --  · Sin rotación no se inventan equipos (P0001, hint sin_guardias).
 --  · Las entregas viejas (a una persona) se siguen leyendo; una fila nueva sin guardias ni persona
 --    no se puede guardar.
@@ -52,11 +51,14 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
   ('00000000-0000-0000-0000-0000000185b1', '00000000-0000-0000-0000-0000000185a1', 'Ortopedia entrega A', 'ortopedia'),
   ('00000000-0000-0000-0000-0000000185b2', '00000000-0000-0000-0000-0000000185a2', 'Ortopedia entrega B', 'ortopedia'),
   -- Un servicio de la unidad A con una rotación fija (instantes de calendario).
-  ('00000000-0000-0000-0000-0000000185b3', '00000000-0000-0000-0000-0000000185a1', 'Traumatología entrega A', 'trauma');
+  ('00000000-0000-0000-0000-0000000185b3', '00000000-0000-0000-0000-0000000185a1', 'Traumatología entrega A', 'trauma'),
+  -- Y uno sin rotación.
+  ('00000000-0000-0000-0000-0000000185b4', '00000000-0000-0000-0000-0000000185a1', 'Columna entrega A', 'columna');
 insert into public.configuracion_servicio (servicio_id, unidad_id) values
   ('00000000-0000-0000-0000-0000000185b1', '00000000-0000-0000-0000-0000000185a1'),
   ('00000000-0000-0000-0000-0000000185b2', '00000000-0000-0000-0000-0000000185a2'),
-  ('00000000-0000-0000-0000-0000000185b3', '00000000-0000-0000-0000-0000000185a1');
+  ('00000000-0000-0000-0000-0000000185b3', '00000000-0000-0000-0000-0000000185a1'),
+  ('00000000-0000-0000-0000-0000000185b4', '00000000-0000-0000-0000-0000000185a1');
 insert into auth.users (id, is_anonymous) values
   ('00000000-0000-0000-0000-0000000185f1', false), ('00000000-0000-0000-0000-0000000185f2', false);
 insert into auth.users (id, is_anonymous)
@@ -107,14 +109,19 @@ insert into public.guardia_rotaciones (unidad_id, servicio_id, desde, orden)
 select '00000000-0000-0000-0000-0000000185a1', '00000000-0000-0000-0000-0000000185b3', date '2026-11-01',
        array(select pg_temp.g('00000000-0000-0000-0000-0000000185b3', n) from unnest(array['A', 'B', 'C', 'D']) n);
 
--- Asignaciones: A1 en A, C1 en C, "Sin" sin guardia; la vecina en Norte.
+-- Asignaciones: A1 en la guardia que entrega ahora (hoy cubre A: D antes de las 19:00, A
+-- después), C1 en C (nunca entrega hoy), "Sin" sin guardia; la vecina en la que entrega allá.
+insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
+select '00000000-0000-0000-0000-0000000185a1', '00000000-0000-0000-0000-0000000185b1', '00000000-0000-0000-0000-0000000185c1',
+       r.entrega, app.dia_de_guardia(now()) - 60
+  from app.relevo_de_entrega('00000000-0000-0000-0000-0000000185b1', now()) r;
 insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde) values
-  ('00000000-0000-0000-0000-0000000185a1', '00000000-0000-0000-0000-0000000185b1', '00000000-0000-0000-0000-0000000185c1',
-   pg_temp.g('00000000-0000-0000-0000-0000000185b1', 'A'), app.dia_de_guardia(now()) - 60),
   ('00000000-0000-0000-0000-0000000185a1', '00000000-0000-0000-0000-0000000185b1', '00000000-0000-0000-0000-0000000185c2',
-   pg_temp.g('00000000-0000-0000-0000-0000000185b1', 'C'), app.dia_de_guardia(now()) - 60),
-  ('00000000-0000-0000-0000-0000000185a2', '00000000-0000-0000-0000-0000000185b2', '00000000-0000-0000-0000-0000000185e1',
-   pg_temp.g('00000000-0000-0000-0000-0000000185b2', 'Norte'), app.dia_de_guardia(now()) - 60);
+   pg_temp.g('00000000-0000-0000-0000-0000000185b1', 'C'), app.dia_de_guardia(now()) - 60);
+insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
+select '00000000-0000-0000-0000-0000000185a2', '00000000-0000-0000-0000-0000000185b2', '00000000-0000-0000-0000-0000000185e1',
+       r.entrega, app.dia_de_guardia(now()) - 60
+  from app.relevo_de_entrega('00000000-0000-0000-0000-0000000185b2', now()) r;
 
 -- Una entrega de antes de 0185 (a una persona), como las que hay en staging.
 insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia, guardia_desde, entrega_por,
@@ -145,9 +152,10 @@ begin
   assert (select bool_and(pg_temp.relevo(s, ('2026-11-02 08:00-06'::timestamptz) + make_interval(days => d))
                           in ('A>B', 'B>C', 'C>D', 'D>A'))
             from generate_series(0, 120) d), 'nunca se mueve';
-  -- Antes del arranque no hay equipos; el día del arranque no hay quien entregue.
-  assert pg_temp.relevo(s, '2026-10-31 08:00-06') = '->-', 'antes de la rotación';
-  assert pg_temp.relevo(s, '2026-11-01 08:00-06') = '->A', 'el primer día no hay guardia que entregue';
+  -- Desde 0186 el arranque es un ancla: el ciclo sigue hacia atrás y el día del arranque entrega
+  -- la anterior en el orden.
+  assert pg_temp.relevo(s, '2026-10-31 08:00-06') = 'C>D', 'antes de la fecha del ancla';
+  assert pg_temp.relevo(s, '2026-11-01 08:00-06') = 'D>A', 'el día del ancla entrega la anterior';
   -- Sin rotación: nadie.
   assert pg_temp.relevo(gen_random_uuid(), now()) = '->-';
 end $$;
@@ -166,7 +174,7 @@ begin
   -- Sin rotación ni persona que reciba no se guarda (no se inventan equipos).
   assert pg_temp.error_de($q$insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia,
     guardia_desde, pacientes, entregada_en) values ('00000000-0000-0000-0000-0000000185a1',
-    '00000000-0000-0000-0000-0000000185b3', gen_random_uuid(), now(), 0, '2026-10-31 08:00-06')$q$)
+    '00000000-0000-0000-0000-0000000185b4', gen_random_uuid(), now(), 0, '2026-10-31 08:00-06')$q$)
     like '23514:%', 'sin guardias ni persona no se guarda';
 end $$;
 
@@ -223,7 +231,7 @@ begin
   assert pg_temp.error_de('select app.fn_entregar_guardia(gen_random_uuid())') like '42501:%';
 end $$;
 
--- Un residente de la guardia del relevo (A entrega o recibe a cualquier hora: D→A o A→B).
+-- Un residente de la guardia que entrega (D→A antes de las 19:00, A→B después).
 select pg_temp.como('00000000-0000-0000-0000-0000000185d1');
 do $$
 declare
@@ -246,22 +254,18 @@ begin
   insert into hechas values ('a1', r);
 end $$;
 
--- Un residente de otra guardia (C no entrega ni recibe a ninguna hora): cierra y queda anotado.
+-- Desde 0187 un residente de otra guardia (C) o sin guardia asignada ya no la cierra.
 select pg_temp.como('00000000-0000-0000-0000-0000000185d2');
 do $$
-declare r jsonb;
 begin
-  r := app.fn_entregar_guardia(gen_random_uuid(), 4);
-  assert (r ->> 'cierre_fuera_del_relevo')::boolean, 'C no era del relevo';
-  insert into hechas values ('c1', r);
+  assert pg_temp.error_de('select app.fn_entregar_guardia(gen_random_uuid(), 4)') like '42501:%[otra_guardia]',
+    'C no es de la guardia que entrega';
 end $$;
--- Sin guardia asignada: también cierra (anotado).
 select pg_temp.como('00000000-0000-0000-0000-0000000185d3');
 do $$
-declare r jsonb;
 begin
-  r := app.fn_entregar_guardia(gen_random_uuid(), 4);
-  assert (r ->> 'cierre_fuera_del_relevo')::boolean, 'sin guardia: fuera del relevo';
+  assert pg_temp.error_de('select app.fn_entregar_guardia(gen_random_uuid(), 4)') like '42501:%[otra_guardia]',
+    'sin guardia asignada';
 end $$;
 
 -- ── 4. Servicio sin rotación ───────────────────────────────────────────────────
@@ -311,11 +315,11 @@ do $$
 begin
   assert (select count(*) from public.entregas_guardia) = 1, 'el jefe vecino tampoco';
 end $$;
--- La unidad A ve las suyas (la vieja a una persona, que se sigue leyendo, y las tres nuevas).
+-- La unidad A ve las suyas (la vieja a una persona, que se sigue leyendo, y la nueva).
 select pg_temp.como('00000000-0000-0000-0000-0000000185f1');
 do $$
 begin
-  assert (select count(*) from public.entregas_guardia) = 4;
+  assert (select count(*) from public.entregas_guardia) = 2;
   assert (select count(*) from public.entregas_guardia where recibe_id is not null and pacientes = 3) = 1,
     'la entrega vieja sigue legible';
   assert not exists (select from public.entregas_guardia where servicio_id <> '00000000-0000-0000-0000-0000000185b1');
@@ -327,13 +331,13 @@ end $$;
 -- ── 6. Auditoría ───────────────────────────────────────────────────────────────
 reset role;
 do $$
-declare c1 uuid := ((select r from hechas where que = 'c1') ->> 'id')::uuid;
+declare a1 uuid := ((select r from hechas where que = 'a1') ->> 'id')::uuid;
 begin
   assert exists (select from auditoria.cambios
-                  where tabla = 'public.entregas_guardia' and registro_id = c1 and operacion = 'I'
-                    and despues ->> 'cierre_fuera_del_relevo' = 'true'
-                    and despues ->> 'entrega_por' = '00000000-0000-0000-0000-0000000185c2'),
-    'la auditoría guarda quién cerró y que no era del relevo';
+                  where tabla = 'public.entregas_guardia' and registro_id = a1 and operacion = 'I'
+                    and despues ->> 'cierre_fuera_del_relevo' = 'false'
+                    and despues ->> 'entrega_por' = '00000000-0000-0000-0000-0000000185c1'),
+    'la auditoría guarda quién tocó el botón';
   -- Se retiró la entrega a una persona.
   assert to_regprocedure('app.fn_registrar_entrega_guardia(uuid, uuid, integer, jsonb)') is null;
   assert not exists (select from pg_constraint where conname = 'entregas_guardia_clave_idempotencia_key');

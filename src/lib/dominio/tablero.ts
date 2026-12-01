@@ -338,3 +338,61 @@ export function cuandoCorto(iso: string, ahora: Date): string {
   if (dia === ayer) return `ayer ${hhmm}`;
   return `${Number(dia.slice(8, 10))} ${MESES[Number(dia.slice(5, 7)) - 1]} ${hhmm}`;
 }
+
+/** Lo que dice la base de la entrega del relevo de ahora (app.estado_entrega, 0187). */
+export interface EstadoEntregaCrudo {
+  /** Día del corte de las 07:00 (AAAA-MM-DD). */
+  corte: string;
+  entrega: { nombre: string } | null;
+  recibe: { nombre: string } | null;
+  cerrada: {
+    entregada_en: string;
+    guardia_entrega: { nombre: string } | null;
+    guardia_recibe: { nombre: string } | null;
+  } | null;
+}
+
+export interface EstadoDeLaEntrega {
+  /** "Entrega de hoy" o, de 19:00 a medianoche, "Entrega de mañana". */
+  titulo: string;
+  /** "Guardia A → Guardia B · 07:12" o "pendiente · la cierra la Guardia A". */
+  texto: string;
+  cerrada: boolean;
+  /** La guardia que la cierra (la que entrega). */
+  laCierra: string;
+}
+
+/**
+ * Si la entrega del relevo de ahora ya se cerró y a qué guardia le toca, en una línea sobria
+ * (jefe en el tablero; todos en Hoy en el piso). null sin guardias: no hay relevo que decir.
+ */
+export function estadoDeLaEntrega(
+  e: EstadoEntregaCrudo | null | undefined,
+  ahora: Date,
+): EstadoDeLaEntrega | null {
+  if (!e?.entrega || !e.recibe) return null;
+  const hoy = fechaMerida(ahora);
+  const titulo =
+    e.corte === hoy
+      ? "Entrega de hoy"
+      : e.corte > hoy
+        ? "Entrega de mañana"
+        : `Entrega del ${Number(e.corte.slice(8, 10))} ${MESES[Number(e.corte.slice(5, 7)) - 1]}`;
+  const c = e.cerrada;
+  if (c) {
+    const de = c.guardia_entrega?.nombre ?? e.entrega.nombre;
+    const a = c.guardia_recibe?.nombre ?? e.recibe.nombre;
+    return {
+      titulo,
+      texto: `Guardia ${de} → Guardia ${a} · ${paredMerida(new Date(c.entregada_en)).slice(11, 16)}`,
+      cerrada: true,
+      laCierra: e.entrega.nombre,
+    };
+  }
+  return {
+    titulo,
+    texto: `pendiente · la cierra la Guardia ${e.entrega.nombre}`,
+    cerrada: false,
+    laCierra: e.entrega.nombre,
+  };
+}
