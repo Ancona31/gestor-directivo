@@ -74,6 +74,9 @@ export interface EntregaCruda {
   pacientes: number;
   secciones: unknown;
   entregada_en: string;
+  /** Nombres de la guardia que entregó y la que recibió, según el rol (0177); nulos sin rotación. */
+  guardia_entrega?: string | null;
+  guardia_recibe?: string | null;
 }
 
 export interface EntregaTablero {
@@ -83,6 +86,8 @@ export interface EntregaTablero {
   /** Secciones con al menos un paciente. */
   secciones: number;
   en: string;
+  /** "Guardia A → Guardia B" (lo que propuso el rol al entregar); null sin rotación. */
+  guardias: string | null;
 }
 
 export interface Tablero {
@@ -161,6 +166,10 @@ export function entregasDelTablero(
       pacientes: e.pacientes,
       secciones: seccionesConPacientes(e.secciones),
       en: e.entregada_en,
+      guardias:
+        e.guardia_entrega && e.guardia_recibe
+          ? `Guardia ${e.guardia_entrega} → Guardia ${e.guardia_recibe}`
+          : null,
     }));
 }
 

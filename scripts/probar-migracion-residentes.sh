@@ -25,7 +25,7 @@ mkdir -p "$TMP/migraciones"
 git -C "$RAIZ" archive "$ANTES" supabase/migrations supabase/seed supabase/local | tar -x -C "$TMP"
 
 sql() { PGOPTIONS="${PGOPTIONS:-} -c search_path=public,extensions" psql -X -q -v ON_ERROR_STOP=1 -d "$BD" "$@"; }
-NUEVAS=("$RAIZ"/supabase/migrations/017[1-5]_*.sql)
+NUEVAS=("$RAIZ"/supabase/migrations/017[1-8]_*.sql)
 
 preparar() {
   psql -X -q -v ON_ERROR_STOP=1 -d postgres -c "drop database if exists $BD with (force)" -c "create database $BD"

@@ -1797,17 +1797,29 @@ isOneToOne: false
                   ]
                 },"entregas_guardia": {
                   Row: {
-                    "clave_idempotencia": string,"entrega_por": string | null,"entrega_sesion": string | null,"entregada_en": string,"guardia_desde": string,"id": string,"pacientes": number,"recibe_id": string,"secciones": NonNullable<Json>,"secuencia": number,"servicio_id": string,"unidad_id": string
+                    "clave_idempotencia": string,"entrega_por": string | null,"entrega_sesion": string | null,"entregada_en": string,"guardia_desde": string,"guardia_entrega_id": string | null,"guardia_recibe_id": string | null,"id": string,"pacientes": number,"recibe_id": string,"secciones": NonNullable<Json>,"secuencia": number,"servicio_id": string,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "clave_idempotencia": string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde": string,"id"?: string,"pacientes": number,"recibe_id": string,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id": string,"unidad_id": string
+                    "clave_idempotencia": string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde": string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes": number,"recibe_id": string,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id": string,"unidad_id": string
                   }
                   Update: {
-                    "clave_idempotencia"?: string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde"?: string,"id"?: string,"pacientes"?: number,"recibe_id"?: string,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id"?: string,"unidad_id"?: string
+                    "clave_idempotencia"?: string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde"?: string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes"?: number,"recibe_id"?: string,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id"?: string,"unidad_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "entregas_guardia_guardia_entrega"
+      columns: ["guardia_entrega_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "guardias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "entregas_guardia_guardia_recibe"
+      columns: ["guardia_recibe_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "guardias"
+      referencedColumns: ["id","servicio_id"]
+    },{
       foreignKeyName: "entregas_guardia_recibe_id_servicio_id_fkey"
       columns: ["recibe_id","servicio_id"]
 isOneToOne: false

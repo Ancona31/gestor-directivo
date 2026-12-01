@@ -320,6 +320,7 @@ function Escritorio({
                     {ultima.a}
                   </p>
                   <p className="text-[0.8125rem] text-texto-secundario">
+                    {ultima.guardias ? `${ultima.guardias} · ` : null}
                     {plural(ultima.pacientes, "paciente", "pacientes")}
                     {ultima.secciones
                       ? ` en ${plural(ultima.secciones, "sección", "secciones")}`

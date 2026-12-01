@@ -172,6 +172,16 @@ test("entrega de guardia: el sistema propone a la guardia que recibe según el r
   // Corregible de un toque: cualquiera de la lista cierra la entrega.
   await actual.getByRole("button", { name: new RegExp(j.medicos[1]) }).click();
   await expect(page.getByText(`la recibe ${j.medicos[1]}`).first()).toBeVisible();
+  // Queda registrado qué guardia entregó y cuál recibió (lo que proponía el rol; 0177).
+  await expect
+    .poll(() =>
+      psql(`select coalesce(ge.nombre, '-') || '>' || coalesce(gr.nombre, '-')
+              from public.entregas_guardia e
+              left join public.guardias ge on ge.id = e.guardia_entrega_id
+              left join public.guardias gr on gr.id = e.guardia_recibe_id
+             where e.servicio_id = '${j.servicioId}'`),
+    )
+    .toBe(`${entrega}>${recibe}`);
 });
 
 test("computadora del piso: al elegir nombre se ve «R2 · Guardia A»", async ({ page }) => {
@@ -196,4 +206,43 @@ test("un residente de vacaciones no figura cubriendo su guardia: se ve que falta
   const linea = page.locator("[data-guardia-hoy='A']").first();
   await expect(linea).toContainText("nadie la cubre");
   await expect(linea).toContainText(`Falta: ${j.residente} (vacaciones)`);
+});
+
+test.describe("baja", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("dar de baja a un médico de base le quita el acceso al instante y no lo borra", async ({
+    page,
+    browser,
+  }) => {
+    const { j } = await conDosGuardias();
+    const contexto = await browser.newContext({
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+    const suyo = await contexto.newPage();
+    await suyo.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[2])}`);
+    await expect(suyo).toHaveURL(/\/hoy$/);
+
+    await entrarJefe(page, j);
+    await page.goto("/jefatura/plantilla");
+    const fila = page.locator("tr[data-clave]", { hasText: j.medicos[2] });
+    await esperarHidratacion(fila);
+    await fila.locator("td").nth(3).click();
+    await page
+      .getByRole("complementary", { name: j.medicos[2] })
+      .getByRole("button", { name: "Dar de baja…" })
+      .click();
+    await page.getByRole("button", { name: "Dar de baja", exact: true }).click();
+    await expect(page.getByText(`${j.medicos[2]} quedó inactivo.`).first()).toBeVisible();
+
+    await suyo.goto("/hoy");
+    await expect(suyo).toHaveURL(/\/sin-acceso$/);
+    const id = await idDe(j.servicioId, j.medicos[2]);
+    expect(
+      psql(`select activo || '|' || (select count(*) from privado.enlaces_acceso
+                                      where personal_id = p.id and revocado_en is null)
+              from public.personal p where p.id = '${id}'`),
+    ).toBe("false|0");
+    await contexto.close();
+  });
 });

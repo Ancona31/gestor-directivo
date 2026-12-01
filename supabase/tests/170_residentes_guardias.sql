@@ -32,6 +32,16 @@ create or replace function pg_temp.nombres(j jsonb) returns text
 language sql as $$ select coalesce(string_agg(x ->> 'nombre', ',' order by o), '')
                      from jsonb_array_elements(j) with ordinality t (x, o) $$;
 
+-- Baja como la hace la app: update de activo con la sesión del jefe (RLS).
+create or replace function pg_temp.filas_baja(nombres text[]) returns bigint
+language plpgsql as $$
+declare n bigint;
+begin
+  update public.personal set activo = false where nombre_completo = any (nombres);
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
 -- ── Datos ──────────────────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre) values
   ('00000000-0000-0000-0000-0000000170a1', 'Hospital guardias A'),
@@ -73,6 +83,7 @@ select app.fn_alta_residente('Res Dos', 'R2', pg_temp.g('A'), '17100002');
 select app.fn_alta_residente('Res Cuatro', 'R4', pg_temp.g('A'));
 select app.fn_alta_residente('Res Rotante', 'R2', pg_temp.g('B'), null, true, app.fecha_merida(now()) + 30);
 select app.fn_alta_residente('Res Inactivo', 'R3', pg_temp.g('A'));
+select app.fn_alta_residente('Res Siete', 'R7', pg_temp.g('C'));  -- R5–R8 (0176)
 do $$
 begin
   assert (select count(*) from public.medicos_base where servicio_id = app.servicio_id()) = 2;
@@ -81,12 +92,13 @@ begin
   assert (select orden_rol from public.medicos_base where personal_id = pg_temp.id('Dra. Base Dos')) is null;
   assert (select rotante and fin_rotacion is not null from public.residentes
            where personal_id = pg_temp.id('Res Rotante')), 'rotante con fecha de fin';
-  assert (select count(*) from public.guardia_asignaciones where anulado_en is null) = 5,
+  assert (select count(*) from public.guardia_asignaciones where anulado_en is null) = 6,
     'todo residente nace con su guardia';
   assert (select grado || '·' || guardia from public.personal_lista where nombre_completo = 'Res Dos') = 'R2·A',
     'la lista de nombres dice grado y guardia';
 end $$;
 select pg_temp.debe_fallar($q$select app.fn_alta_residente('Sin Guardia', 'R1', null)$q$, 'residente sin guardia');
+select pg_temp.debe_fallar($q$select app.fn_alta_residente('Grado Nueve', 'R9', pg_temp.g('A'))$q$, 'más allá de R8');
 select pg_temp.debe_fallar($q$select app.fn_alta_medico_base('Repetida', '17100002')$q$,
   'matrícula de un residente para un médico de base');
 select pg_temp.debe_fallar($q$select app.fn_alta_residente('Fin pasado', 'R1', pg_temp.g('A'), null, true,
@@ -231,7 +243,7 @@ begin
            where residente_id = pg_temp.id('Res Uno') and guardia_id = pg_temp.g('A')) = '2027-01-01';
   assert pg_temp.nombres(app.cobertura_guardia(s, '2026-12-30') -> 'cubren') = 'Res Dos,Res Uno', 'el pasado igual';
   -- 5 ene = C (rotación del 30 dic): ya lo cubre Res Uno.
-  assert pg_temp.nombres(app.cobertura_guardia(s, '2027-01-05') -> 'cubren') = 'Res Uno';
+  assert pg_temp.nombres(app.cobertura_guardia(s, '2027-01-05') -> 'cubren') = 'Res Siete,Res Uno', 'R7 antes que R1';
   assert app.guardia_de(pg_temp.id('Res Uno'), '2027-01-03') = 'C'
      and app.guardia_de(pg_temp.id('Res Uno'), '2027-01-01') = 'A';
 end $$;
@@ -262,6 +274,37 @@ begin
   assert pg_temp.nombres(r -> 'relevo' -> 'entrega' -> 'cubren') = 'Res Dos,Res Uno'
      and pg_temp.nombres(r -> 'relevo' -> 'entrega' -> 'faltan') = 'Res Cuatro';
   assert (r ->> 'configurada')::boolean;
+end $$;
+
+-- ── 5b. La entrega guarda qué guardia entregó y cuál recibió (0177) ────────────
+do $$
+declare
+  e public.entregas_guardia;
+begin
+  -- 31 dic 06:40: entrega la A (30 dic) y recibe la B (31 dic), según la rotación del 30.
+  insert into public.entregas_guardia
+    (unidad_id, servicio_id, clave_idempotencia, guardia_desde, entrega_por, recibe_id, pacientes, entregada_en)
+  values ('00000000-0000-0000-0000-0000000170a1', '00000000-0000-0000-0000-0000000170b1', gen_random_uuid(),
+          '2026-12-30 07:00-06', pg_temp.id('Res Dos'), pg_temp.id('Dr. Base Uno'), 3, '2026-12-31 06:40-06')
+  returning * into e;
+  assert e.guardia_entrega_id = pg_temp.g('A') and e.guardia_recibe_id = pg_temp.g('B'),
+    'la entrega guarda las guardias del relevo';
+  -- 20:00 del 31: el relevo es el del 1 de enero (cruce de año): B entrega, C recibe.
+  insert into public.entregas_guardia
+    (unidad_id, servicio_id, clave_idempotencia, guardia_desde, entrega_por, recibe_id, pacientes, entregada_en,
+     guardia_entrega_id, guardia_recibe_id)
+  values ('00000000-0000-0000-0000-0000000170a1', '00000000-0000-0000-0000-0000000170b1', gen_random_uuid(),
+          '2026-12-31 07:00-06', pg_temp.id('Res Dos'), pg_temp.id('Dr. Base Uno'), 0, '2026-12-31 20:00-06',
+          pg_temp.g('D'), pg_temp.g('D'))
+  returning * into e;
+  assert e.guardia_entrega_id = pg_temp.g('B') and e.guardia_recibe_id = pg_temp.g('C'),
+    'las pone la base, no quien inserta';
+  begin
+    update public.entregas_guardia set guardia_recibe_id = null where id = e.id;
+    raise exception 'la entrega cambió';
+  exception when sqlstate 'P0001' then
+    if sqlerrm = 'la entrega cambió' then raise; end if;
+  end;
 end $$;
 
 -- ── 6. Catálogo: agregar y desactivar sin borrar; la rotación sigue sin saltar ─
@@ -320,7 +363,7 @@ begin
   assert app.guardia_en(now()) -> 'actual' -> 'guardia' ->> 'nombre' is not null,
     'el personal ve la guardia';
   assert (select count(*) from public.guardias) = 5;
-  assert (select count(*) from public.residentes) = 4, 'solo los activos';
+  assert (select count(*) from public.residentes) = 5, 'solo los activos';
 end $$;
 select pg_temp.debe_fallar($q$select app.fn_guardia_crear('F')$q$, 'el personal no configura guardias');
 select pg_temp.debe_fallar($q$select app.calendario_guardias('2026-12-30', '2027-01-05')$q$, 'calendario solo del jefe');
@@ -344,6 +387,68 @@ do $$ begin assert (select activa from public.guardias where id = (select guardi
 set local role authenticated;
 select pg_temp.como(null);
 select pg_temp.debe_fallar($q$select app.guardia_en(now())$q$, 'sin sesión');
+
+-- ── 7b. Baja: quita los accesos al instante (médico de base y residente), sin borrar ─
+reset role;
+select pg_temp.como(null);
+insert into auth.users (id, is_anonymous)
+  select ('00000000-0000-0000-0000-0000000170' || x)::uuid, true from unnest(array['d2', 'd3', 'd4']) x;
+create temp table baja as select
+  app.crear_enlace_persona(pg_temp.id('Dra. Base Dos')) as base,
+  app.crear_enlace_persona(pg_temp.id('Res Cuatro')) as residente,
+  app.crear_enlace_piso('00000000-0000-0000-0000-0000000170b1') as piso;
+select (app.canjear_enlace((select base from baja), '00000000-0000-0000-0000-0000000170d2', null, null)).id;
+select (app.canjear_enlace((select residente from baja), '00000000-0000-0000-0000-0000000170d3', null, null)).id;
+select (app.canjear_enlace((select piso from baja), '00000000-0000-0000-0000-0000000170d4', null, null)).id;
+-- El residente crea su PIN desde su teléfono (como en Mi acceso).
+select pg_temp.como('00000000-0000-0000-0000-0000000170d3');
+select app.fn_definir_pin('2468');
+-- El residente desbloquea la computadora del piso con su PIN.
+select pg_temp.como('00000000-0000-0000-0000-0000000170d4');
+do $$ begin assert app.fn_desbloquear_piso(pg_temp.id('Res Cuatro'), '2468') = 'ok'; end $$;
+select pg_temp.como('00000000-0000-0000-0000-0000000170f1');
+-- El jefe da de baja a los dos (como la app: update de personal.activo con su sesión).
+set local role authenticated;
+do $$
+begin
+  assert pg_temp.filas_baja(array['Dra. Base Dos', 'Res Cuatro']) = 2, 'el jefe da de baja';
+end $$;
+reset role;
+do $$
+declare
+  piso public.sesiones_dispositivo;
+begin
+  assert not exists (select from privado.enlaces_acceso
+                      where personal_id in (pg_temp.id('Dra. Base Dos'), pg_temp.id('Res Cuatro'))
+                        and revocado_en is null), 'enlaces revocados';
+  assert (select count(*) from public.sesiones_dispositivo
+           where id in ('00000000-0000-0000-0000-0000000170d2', '00000000-0000-0000-0000-0000000170d3')
+             and revocada_en is not null) = 2, 'sus dispositivos quedan fuera';
+  select * into piso from public.sesiones_dispositivo where id = '00000000-0000-0000-0000-0000000170d4';
+  assert piso.revocada_en is null and piso.personal_declarado_id is null,
+    'la computadora del piso sigue para los demás, sin su nombre';
+  assert app.estado_de_sesion(piso) = 'bloqueada', 'y bloqueada al instante';
+  assert exists (select from public.personal where id = pg_temp.id('Res Cuatro') and not activo),
+    'no se borra: queda inactivo';
+  assert (select orden_rol from public.medicos_base where personal_id = pg_temp.id('Dra. Base Dos')) is null;
+  begin
+    perform app.crear_enlace_persona(pg_temp.id('Res Cuatro'));
+    raise exception 'dio enlace a un inactivo';
+  exception when sqlstate 'P0002' then null;
+  end;
+end $$;
+-- Su PIN ya no abre la computadora del piso (ni aparece en su lista).
+select pg_temp.como('00000000-0000-0000-0000-0000000170d4');
+do $$
+begin
+  assert not exists (select from app.personal_para_piso() x where x.id = pg_temp.id('Res Cuatro'));
+  begin
+    perform app.fn_desbloquear_piso(pg_temp.id('Res Cuatro'), '2468');
+    raise exception 'el PIN de un inactivo abrió la computadora';
+  exception when sqlstate '42501' then null;
+  end;
+end $$;
+select pg_temp.como(null);
 
 -- ── 8. Auditoría ───────────────────────────────────────────────────────────────
 reset role;
