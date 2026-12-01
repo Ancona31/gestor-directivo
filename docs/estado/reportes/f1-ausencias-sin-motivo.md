@@ -40,7 +40,7 @@ solo lugar:
 ### Para integrar con los otros escritores
 
 - **`f1-cimientos-indicadores` (0245)** reescribe `app.dia_de_guardia`, `app.guardia_desde` y
-  `app.guardia_en`. **No toqué ninguna de las tres.** De 0174 solo reescribí `app.cobertura_personas`,
+  `app.guardia_en`. **No toqué ninguna de las tres, ni `app.cobertura_guardia`: cero líneas cambiadas en ellas.** De 0174 solo reescribí `app.cobertura_personas`,
   y en ella una sola expresión (el 5.º campo del `select`): `au.tipo::text` →
   `case when au.desde is not null and app.motivo_ausencia_visible(p.id) then au.tipo::text end`.
   El resto del cuerpo es idéntico a 0174 (comprobado contra `0174_guardias_funciones.sql:71-86`).
@@ -69,6 +69,7 @@ Grep de `ausentismos`, `personal_ausente`, `cobertura_personas`, `cobertura_guar
 | `app.cobertura_personas` (0174) → `cobertura_guardia` → `guardia_en` | jefe, personal, quirófano | **Sí**: `faltan[].motivo` | Motivo nulo salvo jefe o la propia persona |
 | `app.calendario_guardias` (0174) | solo jefe | Al jefe (correcto) | Igual |
 | `app.guardia_que_cierra`, `entregas_no_hechas`, `estado_entrega`, `entrega_del_relevo` (0219, 0222) | interno | No (solo `ausente`) | Igual |
+| «No se entregó» y estado de la entrega en Hoy y tablero (`app.estado_entrega`, `app.entregas_no_hechas_mes`, `_piso/LineaEntrega.tsx`; 0219, 0222) | todos | No: guardias y conteos, sin personas ni motivos | Igual |
 | `app.personal_ausente` (0016) → rol, ingreso, carga por médico (0030, 0071, 0074, 0075) | interno / jefe | No (booleano) | Igual |
 | `app.rol_del_servicio` (0030) | solo jefe | No (`ausente`, `ausente_hasta`) | Igual |
 | `auditoria.cambios` (lleva `antes`/`despues` de `ausentismos`) | nadie de la app (guarda 9) | No | Igual |
@@ -120,7 +121,27 @@ Se regeneran con `CAPTURAS_AUSENCIAS=1 npx playwright test e2e/capturas-ausencia
 Supabase propio: proyecto `gd-ausencias`, API 58421, base 58422, carpeta
 `<scratchpad>/ausencias-sb`; app en `E2E_PUERTO=3174`. Base local de bd-local: `BD_LOCAL=ausencias`.
 
-RESULTADOS_VERIFICACION
+Corrida final sobre el árbol final (HEAD con `foundation` cd77b13 ya incluida: `git merge foundation`
+→ «Already up to date»; 0221–0222 y las lecturas nuevas de entrega estaban en la base de la rama).
+El contenedor se reinició a media tarea: levanté de nuevo `dockerd`/Postgres y mi stack, y repetí
+**toda** la verificación.
+
+| Comando | Resultado |
+|---|---|
+| `npm run lint` | limpio |
+| `npm run tipos` | limpio |
+| `npx vitest run --maxWorkers=3` | 75 archivos, **812 pruebas, todas pasan** (en una corrida anterior con carga ~25 en 4 núcleos fallaron dos pruebas de tiempo del PDF, `pdf.test.tsx` «< 8000 ms»; solas pasan y en la corrida final pasan) |
+| `npm run build` | correcto |
+| `BASE_REF=origin/develop npm run verificar` | migraciones en orden (0270 libre frente a develop), frontera, secretos y aislamiento limpios (sin `'America/Merida'` nuevo) |
+| `BD_LOCAL=ausencias npm run bd:todo` | **62/62** (incluye 270 y 999) |
+| `scripts/bd-reloj.sh "07:05" "00:10" "2026-11-30 23:50"` | las tres horas en verde (186 ✓, 0 ✗) |
+| `BD_LOCAL=ausencias_demo npm run bd:demo:probar` | verde (siembra, resiembra, retira; guardas globales en verde) |
+| `src/tipos/bd.ts` | regenerado con la CLI (`supabase gen types --workdir <mía>`); tras el reinicio, idéntico |
+| E2E completa (`--workers=3`, Chromium y los WebKit de cada spec) | **239 pasan, 89 omitidas, 3 fallan.** `censo-pantallas:36` (cifras de la semilla) pasó sola. `egresos-de-hoy:122` y `:182` fallan también solas: dependen de la hora UTC (la prueba fija la zona de la unidad en la que «ahora es mediodía» y espera «salió ayer» para un egreso de hace 13 h; corridas a las 23:29 UTC la app pinta «hoy»). Son de `foundation` (f1-cierre-piso-3), no leen ausencias y no las toqué. Las de esta rama pasan: `residentes-guardias:487` y `capturas-ausencias-sin-motivo` (con `CAPTURAS_AUSENCIAS=1`) |
+
+Limpieza: stack `gd-ausencias` detenido por nombre (`supabase stop --workdir <mía> --no-backup`), su
+carpeta del scratchpad borrada, bases `ausencias` y `ausencias_demo` eliminadas, y `.next`,
+`test-results`, `.env.local` y cachés de la rama borrados.
 
 ## Requiere decisión
 
