@@ -1703,10 +1703,12 @@ html[data-menu-abierto] [data-escena] {
     animation-timeline: scroll(root block);
     animation-range: 44px 84px;
   }
+  /* El material llega en los primeros pixeles: lo que pasa por debajo (el título grande) nunca
+     se lee encimado con los botones de la barra (f1-cierre-piso). */
   .borde-barra {
     animation: borde-barra-entra linear both;
     animation-timeline: scroll(root block);
-    animation-range: 0px 48px;
+    animation-range: 0px 12px;
   }
   .titulo-grande-colapsable {
     transform-origin: 0 100%;
