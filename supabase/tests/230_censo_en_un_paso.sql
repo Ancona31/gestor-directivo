@@ -10,7 +10,7 @@
 -- de códigos. Todo en la misma transacción (el mismo now()): byte a byte, sin normalizar nada.
 --
 -- Las copias anteriores llaman a las funciones de una sola consulta que app.censo_filas repite por
--- dentro (llegada a Urgencias, espera, salidas, labs vigentes, valoraciones, metas, estancia
+-- dentro (espera de cama, salidas, labs vigentes, valoraciones, metas, estancia
 -- esperada…) en su versión VIGENTE: si alguien cambia una sin la otra, esta prueba falla.
 --
 -- Datos: dos unidades propias (A con jefe con segundo factor; B sin él) sembradas con las funciones

@@ -30,8 +30,7 @@
 --     pendientes_antiguos, el protocolo y la vigencia con app.censo_reglas (antes, por pendiente).
 --     programacion_servicio toma la zona de la unidad del servicio en vez del literal (todas las
 --     unidades que hay tienen esa zona: mismo resultado).
--- Las consultas de una sola tabla que antes vivían en funciones (llegada a Urgencias, espera de
--- cama, salidas, metas de tiempo, estancia esperada, laboratorios personalizados, adjuntos, labs
+-- Las consultas de una sola tabla que antes vivían en funciones (espera de cama, salidas, metas de tiempo, estancia esperada, laboratorios personalizados, adjuntos, labs
 -- vigentes, valoraciones) se escriben dentro de la misma consulta; cada una lleva un comentario con
 -- la función de la que es copia y la prueba 230 compara contra las definiciones anteriores, que
 -- siguen llamando a esas funciones: si una cambia sin la otra, la prueba falla.
@@ -591,18 +590,11 @@ begin
            'espera_cama', (select app.espera_cama_json(a) || jsonb_build_object('umbral_horas', sv.umbral)
                              from public.esperas_de_cama a
                             where a.estancia_id = e.id and a.servicio_id = e.servicio_id and a.hasta is null),
-           -- copia de app.llegada_urgencias(e)
-           'llegada_urgencias', (select a.desde from public.esperas_de_cama a
-                                  where a.estancia_id = e.id and a.servicio_id = e.servicio_id
-                                    and a.desde <= e.ingreso_en + interval '2 minutes'
-                                  order by a.secuencia
-                                  limit 1),
-           -- copia de app.llegada_urgencias_aproximada(e)
-           'llegada_aproximada', coalesce((select a.llegada_aproximada from public.esperas_de_cama a
-                                            where a.estancia_id = e.id and a.servicio_id = e.servicio_id
-                                              and a.desde <= e.ingreso_en + interval '2 minutes'
-                                            order by a.secuencia
-                                            limit 1), false),
+           -- La llegada a Urgencias se lee con sus funciones (no se copia aquí): f1-cimientos-indicadores
+           -- (0242) cambia su regla (la espera de origen «ingreso»), y así esta lectura la sigue
+           -- en cualquier orden de integración.
+           'llegada_urgencias', app.llegada_urgencias(e),
+           'llegada_aproximada', coalesce(app.llegada_urgencias_aproximada(e), false),
            -- copia de app.fuera_de_unidad_json(e)
            'fuera', (select app.salida_unidad_json(s) from public.salidas_de_unidad s
                       where s.estancia_id = e.id and s.cierre is null),
