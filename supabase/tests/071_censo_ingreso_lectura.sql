@@ -61,6 +61,17 @@ create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-000000
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000060d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000060d2', null, null)).id;
 select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000060d3', null, null)).id;
+-- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
+-- devuelve la fila, como hacía la vieja.
+create or replace function pg_temp.egresar(estancia uuid, tipo public.tipo_egreso) returns public.estancias
+language plpgsql as $egr$
+declare r public.estancias;
+begin
+  perform app.fn_egresar_censo(estancia, tipo,
+    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end);
+  select * into r from public.estancias where id = estancia;
+  return r;
+end $egr$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 
@@ -94,7 +105,7 @@ begin
     p_anticoagulante => true, p_anticoagulante_detalle => 'Enoxaparina');
   insert into k values ('egresado', (v ->> 'estancia_id')::uuid);
   insert into k values ('medico_egresado', (v ->> 'medico_tratante_id')::uuid);
-  perform app.fn_egresar(pg_temp.k('egresado'), 'alta');
+  perform pg_temp.egresar(pg_temp.k('egresado'), 'alta');
 end $$;
 reset role;
 -- La cirugía realizada del egresado (sin internamiento nuevo) y una vieja que ya no se ofrece.

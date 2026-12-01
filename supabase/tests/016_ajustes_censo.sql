@@ -143,6 +143,17 @@ select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000
 select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000000d4', null, null)).id;
 
 -- Las ayudas de pg_temp para los roles suplantados (0015 quita EXECUTE por omisión)
+-- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
+-- devuelve la fila, como hacía la vieja.
+create or replace function pg_temp.egresar(estancia uuid, tipo public.tipo_egreso) returns public.estancias
+language plpgsql as $egr$
+declare r public.estancias;
+begin
+  perform app.fn_egresar_censo(estancia, tipo,
+    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end);
+  select * into r from public.estancias where id = estancia;
+  return r;
+end $egr$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 
@@ -356,7 +367,7 @@ reset role;
 -- ── Reingreso: vuelve con su médico y no avanza el rol ─────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select app.fn_egresar(pg_temp.k('e_luis'), 'alta');
+select pg_temp.egresar(pg_temp.k('e_luis'), 'alta');
 do $$
 declare antes smallint := (select ultimo_orden from public.rol_tratante); r jsonb;
 begin
@@ -487,7 +498,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
 declare e public.estancias;
 begin
-  e := app.fn_egresar(pg_temp.k('e_luis2'), 'defuncion');
+  e := pg_temp.egresar(pg_temp.k('e_luis2'), 'defuncion');
   assert e.egreso_tipo = 'defuncion' and e.egreso_en is not null;
   assert not exists (select from public.estancias where id = e.id and egreso_en is null), 'sale del censo';
   assert app.dias_estancia(e.id) = 0;

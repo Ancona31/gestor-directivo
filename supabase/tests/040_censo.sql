@@ -110,6 +110,17 @@ select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000000d2', null, null)).id;
 select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000000d4', null, null)).id;
 
+-- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
+-- devuelve la fila, como hacía la vieja.
+create or replace function pg_temp.egresar(estancia uuid, tipo public.tipo_egreso) returns public.estancias
+language plpgsql as $egr$
+declare r public.estancias;
+begin
+  perform app.fn_egresar_censo(estancia, tipo,
+    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end);
+  select * into r from public.estancias where id = estancia;
+  return r;
+end $egr$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 grant select on k to anon, service_role;
@@ -504,7 +515,7 @@ do $$
 declare e public.estancias; r jsonb; f jsonb;
 begin
   -- mayor (cama 7) egresa; entra otro paciente a la 7; deshacer devuelve a mayor sin cama
-  e := app.fn_egresar(pg_temp.k('mayor'), 'alta');
+  e := pg_temp.egresar(pg_temp.k('mayor'), 'alta');
   assert (select count(*) from jsonb_array_elements(app.censo_del_dia() -> 'egresos_del_dia') x
            where x ->> 'estancia_id' = e.id::text) = 1;
   r := pg_temp.ingresar('00000000-0000-0000-0000-00000000a006', '1000000006', '1M1985OR', 'urgencias', '7');
@@ -513,7 +524,7 @@ begin
   assert e.egreso_en is null and e.cama is null, 'vuelve en espera de cama';
   assert (pg_temp.est('nuevo7')).cama = '7';
   -- Operar sobre una egresada
-  e := app.fn_egresar(pg_temp.k('nuevo7'), 'defuncion');
+  e := pg_temp.egresar(pg_temp.k('nuevo7'), 'defuncion');
   assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'curacion')$q$, pg_temp.k('nuevo7')))
     like 'P0001:%egresó%';
 end $$;

@@ -75,6 +75,17 @@ create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-000000
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000165d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000165d2', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000165d3', null, null)).id;
+-- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
+-- devuelve la fila, como hacía la vieja.
+create or replace function pg_temp.egresar(estancia uuid, tipo public.tipo_egreso) returns public.estancias
+language plpgsql as $egr$
+declare r public.estancias;
+begin
+  perform app.fn_egresar_censo(estancia, tipo,
+    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end);
+  select * into r from public.estancias where id = estancia;
+  return r;
+end $egr$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
 
@@ -305,7 +316,7 @@ end $$;
 do $$
 declare s public.salidas_de_unidad;
 begin
-  perform app.fn_egresar(pg_temp.k('o2'), 'traslado');
+  perform pg_temp.egresar(pg_temp.k('o2'), 'traslado');
   select * into s from public.salidas_de_unidad where estancia_id = pg_temp.k('o2');
   assert s.cierre = 'egreso' and s.cerrada_en = (pg_temp.e(pg_temp.k('o2'))).egreso_en, s::text;
   -- Egresado: ni sale ni regresa.
@@ -317,7 +328,7 @@ begin
   assert s.cierre is null and s.cerrada_en is null, s::text;
   assert pg_temp.fila(pg_temp.k('o2')) -> 'fuera' ->> 'motivo_texto' = 'Hemodiálisis';
   -- Egreso otra vez: el historial lo muestra cerrado por egreso.
-  perform app.fn_egresar(pg_temp.k('o2'), 'alta');
+  perform pg_temp.egresar(pg_temp.k('o2'), 'alta');
   assert pg_temp.fila(pg_temp.k('o2')) -> 'salidas_unidad' -> 0 ->> 'cierre' = 'egreso';
 end $$;
 

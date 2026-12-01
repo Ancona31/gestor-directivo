@@ -157,13 +157,13 @@ bloqueos() { cat "$@" | grep -c 'deadlock detected' || true; }
 
 echo "d) ingresos cruzados entre dos servicios sobre personas del otro ($CICLOS ciclos c/u)"
 NSS_D1="2222222222"; NSS_D2="3333333333"
-{ como "${D[0]}"; echo "select app.fn_egresar((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S1', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$NSS_D1', p_agregado => '1M1966OR', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta') is null;"; } | q >/dev/null
-{ como "${D[6]}"; echo "select app.fn_egresar((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S2', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$NSS_D2', p_agregado => '1M1966OR', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta') is null;"; } | q >/dev/null
+{ como "${D[0]}"; echo "select app.fn_egresar_censo((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S1', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$NSS_D1', p_agregado => '1M1966OR', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta', 'propios_medios') is null;"; } | q >/dev/null
+{ como "${D[6]}"; echo "select app.fn_egresar_censo((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S2', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$NSS_D2', p_agregado => '1M1966OR', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta', 'propios_medios') is null;"; } | q >/dev/null
 cruzado() { # $1 dispositivo, $2 NSS de la persona del otro servicio, $3 etiqueta
   como "$1"
   for i in $(seq "$CICLOS"); do
     echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Persona', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$2', p_agregado => '1M1966OR', p_edad_al_ingreso => 50, p_alergias => array['$3$i'], p_telefono => '9990000000') ->> 'estancia_id' as e \\gset"
-    echo "select app.fn_egresar(:'e', 'alta') is null;"
+    echo "select app.fn_egresar_censo(:'e', 'alta', 'propios_medios') is null;"
   done
 }
 cruzado "${D[6]}" "$NSS_D1" x | psql -X -q -At > "$TMP/d1.out" 2>&1 &
@@ -184,9 +184,9 @@ rafaga() { # $1 dispositivo, $2 NSS (vacío = persona nueva en cada ciclo)
     echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Persona', 'urgencias', $nss p_agregado => '1M1966OR', p_diagnostico_texto => 'Fractura', p_edad_al_ingreso => 50) ->> 'estancia_id' as e \\gset"
     # 0250: el cambio de estado va por su función (ya no hay update directo).
     echo "select app.fn_cambiar_estado(:'e', 'en_evolucion', 'Vigilancia') is null;"
-    echo "select app.fn_egresar(:'e', 'alta') is null;"
+    echo "select app.fn_egresar_censo(:'e', 'alta', 'propios_medios') is null;"
     echo "select app.fn_deshacer_egreso(:'e') is null;"
-    echo "select app.fn_egresar(:'e', 'defuncion') is null;"
+    echo "select app.fn_egresar_censo(:'e', 'defuncion') is null;"
   done
 }
 rafaga "${D[0]}" "$NSS_E" | psql -X -q -At > "$TMP/e0.out" 2>&1 &

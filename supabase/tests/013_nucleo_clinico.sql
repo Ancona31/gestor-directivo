@@ -153,6 +153,17 @@ select pg_temp.debe_fallar(
 -- ── Ingreso desde el dispositivo personal de A ─────────────────────────────────
 -- Desde 0015 las funciones nuevas nacen sin EXECUTE para PUBLIC (también las de pg_temp):
 -- las ayudas de esta prueba se abren a los roles que la prueba suplanta.
+-- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
+-- devuelve la fila, como hacía la vieja.
+create or replace function pg_temp.egresar(estancia uuid, tipo public.tipo_egreso) returns public.estancias
+language plpgsql as $egr$
+declare r public.estancias;
+begin
+  perform app.fn_egresar_censo(estancia, tipo,
+    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end);
+  select * into r from public.estancias where id = estancia;
+  return r;
+end $egr$;
 grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
@@ -341,13 +352,13 @@ declare
   e uuid := pg_temp.k('e_titular');
 begin
   -- Egreso: sale del censo y cierra el historial
-  perform app.fn_egresar(e, 'alta');
+  perform pg_temp.egresar(e, 'alta');
   assert (select egreso_tipo = 'alta' and egreso_en is not null from public.estancias where id = e);
   assert not exists (select from public.estancia_estados where estancia_id = e and hasta is null), 'sin abierto tras egreso';
   assert (select max(hasta) from public.estancia_estados where estancia_id = e)
        = (select egreso_en from public.estancias where id = e);
-  assert (select (app.fn_egresar(e, 'alta')).egreso_tipo) = 'alta', 'repetir el egreso no hace nada';
-  assert pg_temp.error_de(format('select app.fn_egresar(%L, %L)', e, 'defuncion')) like 'P0001:%',
+  assert (select (pg_temp.egresar(e, 'alta')).egreso_tipo) = 'alta', 'repetir el egreso no hace nada';
+  assert pg_temp.error_de(format('select pg_temp.egresar(%L, %L)', e, 'defuncion')) like 'P0001:%',
     'egresar otra vez con otro tipo';
   assert pg_temp.error_de(format('update public.estancias set cama = %L where id = %L', '1', e)) like '42501:%',
     'una estancia egresada no se edita';
@@ -367,7 +378,7 @@ end $$;
 do $$
 declare e public.estancias;
 begin
-  e := app.fn_egresar(pg_temp.k('e_beneficiaria'), 'defuncion');
+  e := pg_temp.egresar(pg_temp.k('e_beneficiaria'), 'defuncion');
   assert e.egreso_tipo = 'defuncion' and e.egreso_en is not null;
   assert not exists (select from public.estancias where id = e.id and egreso_en is null), 'fuera del censo';
 end $$;
@@ -403,7 +414,7 @@ begin
     p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias', p_nss => '22222222220', p_agregado => '1M1946OR', p_edad_al_ingreso => 80,
     p_ingreso_en => now() - interval '100 days');
   perform pg_temp.guardar('r1', (r ->> 'estancia_id')::uuid);
-  perform app.fn_egresar(pg_temp.k('r1'), 'alta');
+  perform pg_temp.egresar(pg_temp.k('r1'), 'alta');
 end $$;
 reset role;
 -- Egreso hace 90 días (se simula moviendo la hora, como superusuario)
@@ -423,7 +434,7 @@ begin
   assert (r ->> 'reingreso_dias')::int = 20, 'reingreso a 20 días: ' || r::text;
   assert (r ->> 'reingreso_de_id')::uuid = pg_temp.k('r1');
   perform pg_temp.guardar('r2', (r ->> 'estancia_id')::uuid);
-  perform app.fn_egresar(pg_temp.k('r2'), 'alta');
+  perform pg_temp.egresar(pg_temp.k('r2'), 'alta');
 end $$;
 reset role;
 update public.estancias set egreso_en = now() - interval '60 days' where id = pg_temp.k('r2');
@@ -451,7 +462,7 @@ reset role;
 -- ── Deshacer después del corte: solo el jefe y con motivo ──────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select app.fn_egresar(pg_temp.k('r3'), 'traslado');
+select pg_temp.egresar(pg_temp.k('r3'), 'traslado');
 reset role;
 -- Simula que el egreso fue ayer (antes del corte de hoy a las 07:00): registrado ayer, así que
 -- también la hora de captura (0215; el disparador no deja moverla, se apaga solo aquí).
@@ -594,7 +605,7 @@ end $$;
 
 -- Gloria egresa de A (para probar después que el reingreso se cuenta por servicio)
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select app.fn_egresar(pg_temp.k('e_curp'), 'alta');
+select pg_temp.egresar(pg_temp.k('e_curp'), 'alta');
 
 -- ── RLS: cruces ────────────────────────────────────────────────────────────────
 reset role;
@@ -642,7 +653,7 @@ begin
   assert pg_temp.error_de($q$update public.estancias set cama = 'X'$q$) like '42501:%';
   assert pg_temp.error_de($q$update public.pacientes set telefono = '9999999999'
     where unidad_id = '00000000-0000-0000-0000-0000000000a1'$q$) like '42501:%', 'B edita pacientes de A';
-  assert pg_temp.error_de(format('select app.fn_egresar(%L, %L)', pg_temp.k('r3'), 'alta')) like 'P0002:%',
+  assert pg_temp.error_de(format('select pg_temp.egresar(%L, %L)', pg_temp.k('r3'), 'alta')) like 'P0002:%',
     'B no egresa estancias de A';
   assert pg_temp.error_de(format('select app.fn_deshacer_egreso(%L)', pg_temp.k('e_beneficiaria'))) like 'P0002:%';
 end $$;
@@ -695,7 +706,7 @@ begin
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(
     p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Quirófano', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias',
     p_edad_al_ingreso => 30)$q$) like '42501:%';
-  assert pg_temp.error_de(format('select app.fn_egresar(%L, %L)', pg_temp.k('r3'), 'alta')) like '42501:%';
+  assert pg_temp.error_de(format('select pg_temp.egresar(%L, %L)', pg_temp.k('r3'), 'alta')) like '42501:%';
 end $$;
 
 -- Kiosko, pantalla y sin sesión: nada
@@ -731,7 +742,7 @@ set local role anon;
 select pg_temp.debe_fallar($q$select count(*) from public.pacientes$q$, 'anon: pacientes');
 select pg_temp.debe_fallar($q$select count(*) from public.estancias$q$, 'anon: estancias');
 select pg_temp.debe_fallar($q$select count(*) from public.v_incapacidades_dias$q$, 'anon: vista');
-select pg_temp.debe_fallar($q$select app.fn_egresar(gen_random_uuid(), 'alta')$q$, 'anon: egresar');
+select pg_temp.debe_fallar($q$select app.fn_egresar_censo(gen_random_uuid(), 'alta', 'propios_medios')$q$, 'anon: egresar');
 reset role;
 
 rollback;

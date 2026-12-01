@@ -384,7 +384,6 @@ begin
     ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid)', '{authenticated}'),
     ('app.fn_reservar_hoja_laboratorio(uuid, bigint, integer)', '{authenticated}'),
     ('app.baterias_de(uuid)', '{authenticated}'),
-    ('app.fn_egresar(uuid, public.tipo_egreso)', '{authenticated}'),
     ('app.fn_deshacer_egreso(uuid, text)', '{authenticated}'),
     ('app.crear_enlace_persona(uuid)', '{service_role}'),
     ('app.caducidad_enlace(uuid)', '{}'),
@@ -396,7 +395,7 @@ begin
     ('app.parametro_acceso(uuid, text, integer)', '{}'),
     ('app.registrar_evento_acceso(uuid, text, uuid, uuid, text, uuid)', '{}'),
     ('app.estado_de_sesion(public.sesiones_dispositivo)', '{}'),
-    ('app.fn_marcar_actividad()', '{authenticated}'),
+    ('app.fn_marcar_actividad()', '{}'),  -- 0251: solo por app.fn_estado_sesion
     ('app.fn_bloquear_ahora()', '{authenticated}'),
     ('app.crear_enlace_piso(uuid)', '{service_role}'),
     ('app.fn_crear_enlace_piso()', '{authenticated}'),
