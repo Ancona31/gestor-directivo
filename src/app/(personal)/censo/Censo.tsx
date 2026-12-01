@@ -13,6 +13,7 @@ import {
   EstadoVacio,
   FilaLista,
   Icono,
+  IndicadorActividad,
   Indicador,
   Insignia,
   Lista,
@@ -35,6 +36,7 @@ import {
 } from "@/lib/dominio/censo";
 import { crearPendienteAccion } from "../_piso/acciones";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
+import { useImprimirCenso } from "./imprimir";
 import { AvisoSesionVencida } from "../_piso/Estados";
 import { MarcaEspera, TiempoEspera } from "../_piso/EsperaCama";
 import { MarcaFuera } from "../_piso/FueraDeUnidad";
@@ -439,6 +441,7 @@ function Contenido({
 }) {
   const piso = usePiso();
   const mando = useTeclaMando();
+  const { generando, imprimir } = useImprimirCenso();
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [medico, setMedico] = useState<string | null>(null);
@@ -512,18 +515,24 @@ function Contenido({
     setActiva(p.estancia_id);
   }, []);
 
-  // ⌘F / Ctrl+F enfoca la búsqueda de la barra de herramientas (escritorio).
+  // ⌘F / Ctrl+F enfoca la búsqueda de la barra de herramientas (escritorio). ⌘P / Ctrl+P imprime
+  // el censo real (PDF del servicio) en lugar de la página.
   useEffect(() => {
     const alTeclear = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f" && window.innerWidth >= 1024) {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || window.innerWidth < 1024) return;
+      const tecla = e.key.toLowerCase();
+      if (tecla === "f") {
         e.preventDefault();
         buscador.current?.focus();
         buscador.current?.select();
+      } else if (tecla === "p" && !e.shiftKey) {
+        e.preventDefault();
+        void imprimir("escritorio");
       }
     };
     window.addEventListener("keydown", alTeclear);
     return () => window.removeEventListener("keydown", alTeclear);
-  }, []);
+  }, [imprimir]);
 
   const c = censo.contadores;
   const servicio = censo.servicio?.nombre ?? "Servicio";
@@ -649,10 +658,25 @@ function Contenido({
           }
           acciones={
             <Menu
-              etiqueta="Filtrar por médico tratante"
-              titulo="Médico tratante"
-              opciones={opcionesMedico}
-              disparador={<Icono nombre="persona" tamano={19} grosor={2.2} />}
+              etiqueta="Opciones del censo"
+              titulo="Censo"
+              opciones={[
+                {
+                  etiqueta: generando ? "Generando el censo…" : "Imprimir censo",
+                  icono: "imprimir",
+                  deshabilitada: generando,
+                  alElegir: () => void imprimir("telefono"),
+                },
+                "separador",
+                ...opcionesMedico,
+              ]}
+              disparador={
+                generando ? (
+                  <IndicadorActividad className="text-[19px]" />
+                ) : (
+                  <Icono nombre="mas-opciones" tamano={20} />
+                )
+              }
             />
           }
           encabezado={
@@ -781,6 +805,17 @@ function Contenido({
                 activo={densidad === "comoda"}
               >
                 <Icono nombre="densidad" tamano={16} />
+              </BotonHerramienta>
+              <BotonHerramienta
+                etiqueta="Imprimir censo"
+                atajo={`${mando}P`}
+                onClick={() => void imprimir("escritorio")}
+                aria-busy={generando || undefined}
+                aria-disabled={generando || undefined}
+                data-generando={generando ? "si" : undefined}
+              >
+                {generando ? <IndicadorActividad /> : <Icono nombre="imprimir" tamano={16} />}
+                <span aria-hidden="true">{generando ? "Generando…" : "Imprimir"}</span>
               </BotonHerramienta>
               <EnlaceTransicion
                 href="/censo/ingresar"

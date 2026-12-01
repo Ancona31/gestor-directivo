@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# Prueba de la demo de staging (supabase/demo/) en una base LOCAL desechable:
+#   1. base nueva con todas las migraciones y la instalación simulada «estilo staging»;
+#   2. siembra dos veces: la segunda no agrega nada (ni filas ni bitácora) y los conteos cuadran;
+#   3. guardas globales (999) en verde y las lecturas de las pantallas (censo, Hoy en el piso,
+#      programación del tablero, pendientes antiguos, entrega) sin error, con sus tiempos;
+#   4. corrida nueva: retira la anterior y siembra otra igual; luego «retirar» deja fuera todo;
+#   5. lo que el jefe tenía antes (su paciente, su cama, su médico, su residente) sigue intacto.
+# Uso: scripts/probar-demo.sh   (BD_LOCAL, por omisión gestor_demo_prueba; PG* como bd-local.sh)
+set -euo pipefail
+
+RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
+export BD_LOCAL="${BD_LOCAL:-gestor_demo_prueba}"
+export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"
+export PGUSER="${PGUSER:-postgres}" PGPASSWORD="${PGPASSWORD:-postgres}"
+sql() { psql -X -q -At -v ON_ERROR_STOP=1 -d "$BD_LOCAL" "$@"; }
+falla() { echo "✗ $*" >&2; exit 1; }
+
+"$RAIZ/scripts/bd-local.sh" reiniciar >/dev/null
+DEMO_CORRIDA=1 "$RAIZ/scripts/demo.sh" simular
+
+CONTEO="select json_build_object(
+  'estancias', (select count(*) from public.estancias), 'pacientes', (select count(*) from public.pacientes),
+  'pendientes', (select count(*) from public.pendientes), 'cirugias', (select count(*) from public.cirugias),
+  'personal', (select count(*) from public.personal), 'camas', (select count(*) from public.camas),
+  'guardias', (select count(*) from public.guardias), 'rotaciones', (select count(*) from public.guardia_rotaciones),
+  'asignaciones', (select count(*) from public.guardia_asignaciones), 'ausentismos', (select count(*) from public.ausentismos),
+  'laboratorios', (select count(*) from public.laboratorios), 'valoraciones', (select count(*) from public.valoraciones),
+  'salidas_unidad', (select count(*) from public.salidas_de_unidad), 'bitacora', (select count(*) from auditoria.cambios),
+  'segundo_factor', (select count(*) from privado.segundo_factor_sesiones))::text"
+
+DEMO_CORRIDA=1 "$RAIZ/scripts/demo.sh" sembrar
+primera="$(sql -c "$CONTEO")"
+DEMO_CORRIDA=1 "$RAIZ/scripts/demo.sh" sembrar
+segunda="$(sql -c "$CONTEO")"
+[[ "$primera" == "$segunda" ]] || falla "la segunda siembra cambió algo:
+  1.ª $primera
+  2.ª $segunda"
+echo "✓ idempotente: la segunda siembra no agrega nada ($primera)"
+
+# Lo que debe haber tras la siembra (con la instalación simulada: 1 cama de 301–330 ocupada por el jefe).
+sql <<'SQL'
+do $$
+declare
+  v_demo int; v_libres int; v_ajenas int; v_graves int;
+  c jsonb;
+begin
+  select count(*) into v_demo from public.estancias e join public.pacientes p on p.id = e.paciente_id
+   where e.egreso_en is null and p.nss ~ '^99017[0-9]{5}$';
+  -- +4 esperando cama en Urgencias (7a, f1-fuera-cama).
+  assert v_demo between 38 and 44, 'internados de la demo: ' || v_demo;
+  select count(*) into v_libres from public.camas c
+   where c.activa and c.identificador ~ '^3[0-3][0-9]$' and c.identificador::int between 301 and 330
+     and not exists (select from public.estancias e where e.egreso_en is null and not e.cama_ajena and e.cama = c.identificador);
+  assert v_libres = 0, 'quedan camas 301–330 libres: ' || v_libres;
+  assert (select count(*) from public.camas where identificador ~ '^3[0-3][0-9]$' and identificador::int between 301 and 330) = 30, 'camas 301–330';
+  select count(*) into v_ajenas from public.estancias where egreso_en is null and cama_ajena;
+  assert v_ajenas between 6 and 8, 'en cama de otro servicio: ' || v_ajenas;
+  select count(*) into v_graves from public.estancias where egreso_en is null and grave;
+  -- +1 grave esperando cama en Urgencias (7a, f1-fuera-cama).
+  assert v_graves = 4, 'graves: ' || v_graves;
+  assert (select count(*) from public.medicos_base where matricula ~ '^998000') = 10, 'médicos de la demo';
+  assert (select count(*) from public.medicos_base where orden_rol is not null) = 11, 'todos en el rol';
+  assert (select count(*) from public.residentes where matricula ~ '^998100') = 20, 'residentes de la demo';
+  assert (select count(*) from public.residentes where rotante) = 2, 'rotantes';
+  assert (select count(*) from public.guardias) = 4, 'guardias A–D (reutiliza A y B)';
+  assert (select count(*) from public.estancias where egreso_en is null and estado = 'alta_demorada') = 1;
+  assert (select count(*) from public.estancias where egreso_en is null and estado = 'prealta') = 1;
+  assert (select count(*) from public.estancias where egreso_en is null and estado = 'programado') = 2;
+  assert (select count(*) from public.estancias where egreso_en is null and envio_tercer_nivel) = 1;
+  assert (select count(*) from public.estancias where reingreso_de_id is not null) = 1, 'un reingreso';
+  assert (select count(*) from public.salidas_de_unidad where cierre is null) = 2, 'dos fuera de la unidad';
+  assert (select count(*) from public.salidas_de_unidad where cierre is null and salio_en < now() - interval '8 hours') = 1,
+    'uno fuera de muchas horas';
+  -- f1-fuera-cama: el de muchas horas salió con su cama liberada (7b); cuatro esperan cama en
+  -- Urgencias (7a), uno de más de 8 h y otro de varios días, con su lugar.
+  assert (select count(*) from public.salidas_de_unidad where cierre is null and cama_liberada is not null) = 1,
+    'uno fuera con la cama liberada';
+  assert (select count(*) from public.esperas_de_cama where hasta is null) >= 4, 'esperando cama en Urgencias';
+  assert (select count(*) from public.esperas_de_cama where hasta is null and desde < now() - interval '48 hours') >= 1,
+    'uno esperando cama varios días';
+  assert (select count(*) from public.esperas_de_cama where hasta is null and ubicacion <> 'URG') = 3,
+    'lugares de espera escritos';
+  assert (select count(*) from public.pendientes where tipo = 'programar_cirugia' and estado = 'abierto'
+            and datos ->> 'condicion' = 'condicionado') >= 4, 'programación condicionada';
+  assert (select count(*) from public.pendientes where tipo = 'programar_cirugia' and estado = 'abierto'
+            and coalesce(datos ->> 'condicion', 'listo') = 'listo') >= 4, 'listos para programar';
+  assert (select count(*) from public.pendientes where estado = 'abierto' and nacio_en < now() - interval '72 hours') >= 8,
+    'pendientes de más de 72 h';
+  assert (select count(*) from public.pendientes where cierre_decision = 'no_aplica') >= 2, '«No aplica» con motivo';
+  assert (select count(*) from public.pendientes where cierre_decision = 'anulado') >= 1, 'un anulado';
+  assert (select count(*) from public.pendientes where tipo = 'labs_prequirurgicos' and estado = 'abierto'
+            and descripcion ilike '%vencieron%') = 1, 'laboratorios vencidos que renacen';
+  assert (select count(*) from public.cirugias where estado = 'realizada') >= 7, 'cirugías realizadas';
+  assert (select count(*) from public.incapacidades) = 1, 'incapacidad';
+  -- Carga por tratante desigual: el que más tiene, al menos el triple que el que menos (con alguno).
+  select jsonb_object_agg(medico_tratante_id, n) into c from (
+    select medico_tratante_id, count(*) n from public.estancias where egreso_en is null group by 1) x;
+  assert (select max(v::int) from jsonb_each_text(c) t(k, v)) >= 3 * (select min(v::int) from jsonb_each_text(c) t(k, v)),
+    'carga desigual: ' || c::text;
+  -- Nada en el futuro.
+  assert not exists (select from public.pendientes where nacio_en > now() or creado_en > now()), 'pendientes futuros';
+  assert not exists (select from public.estancias where ingreso_en > now() or estado_desde > now()), 'estancias futuras';
+  -- Lo del jefe sigue intacto.
+  assert (select count(*) from public.estancias e join public.pacientes p on p.id = e.paciente_id
+           where p.nss = '9911223344' and e.egreso_en is null and e.cama = '302') = 1, 'paciente del jefe intacto';
+  assert (select activo from public.personal where nombre_completo = 'Dr. Médico de Prueba Staging'), 'médico del jefe';
+  -- Todos los disparadores encendidos y sin verificación de segundo factor inventada.
+  assert not exists (select from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
+                      where n.nspname = 'public' and not t.tgisinternal and t.tgenabled = 'D'), 'disparador apagado';
+  assert not exists (select from privado.segundo_factor_sesiones), 'segundo factor inventado';
+end $$;
+SQL
+echo "✓ conteos y estados de la siembra"
+
+sql -f "$RAIZ/supabase/tests/999_guardas_globales.sql" >/dev/null && echo "✓ guardas globales (999)"
+"$RAIZ/scripts/demo.sh" lecturas
+
+# Corrida nueva: retira la anterior y siembra otra igual.
+DEMO_CORRIDA=2 "$RAIZ/scripts/demo.sh" sembrar
+sql <<'SQL'
+do $$
+begin
+  assert (select count(*) from public.estancias e join public.pacientes p on p.id = e.paciente_id
+           where e.egreso_en is null and p.nss ~ '^99017') = 0, 'la corrida 1 sigue internada';
+  assert (select count(*) from public.estancias e join public.pacientes p on p.id = e.paciente_id
+           where e.egreso_en is null and p.nss ~ '^99027') between 38 and 44, 'la corrida 2 no se sembró';
+  assert (select count(*) from public.estancias where invalidada_tipo = 'error') between 38 and 44, 'retiradas por error';
+  assert (select count(*) from public.medicos_base where matricula ~ '^998000') = 10, 'no duplica médicos';
+  assert (select count(*) from public.residentes where matricula ~ '^998100') = 20, 'no duplica residentes';
+end $$;
+SQL
+echo "✓ corrida nueva: la anterior retirada y la nueva sembrada sin duplicar plantilla"
+
+DEMO_CORRIDA=2 "$RAIZ/scripts/demo.sh" retirar
+sql <<'SQL'
+do $$
+begin
+  assert (select count(*) from public.estancias where egreso_en is null) = 1, 'solo queda el paciente del jefe';
+  assert (select count(*) from public.personal where activo) = 3, 'solo quedan jefe, su médico y su residente';
+  assert (select count(*) from public.camas where activa) = 5, 'solo las camas del jefe (301, 302, 303, 101, 102)';
+  assert (select count(*) from public.guardias where activa) = 2, 'solo las guardias del jefe (A y B)';
+  assert not exists (select from privado.segundo_factor_sesiones), 'segundo factor inventado';
+end $$;
+SQL
+sql -f "$RAIZ/supabase/tests/999_guardas_globales.sql" >/dev/null
+echo "✓ retirar: queda lo del jefe; guardas globales en verde"

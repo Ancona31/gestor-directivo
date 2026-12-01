@@ -23,6 +23,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Las pruebas del censo impreso leen el texto del PDF con pdftotext (poppler-utils).
+      - name: Poppler (pdftotext)
+        run: command -v pdftotext >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q poppler-utils; }
       - run: npm run lint
       - run: npm run tipos
       - run: npm run pruebas
@@ -126,6 +129,11 @@ jobs:
           bash --version | head -1
           pg_isready
       - run: scripts/bd-local.sh todo
+      # Demo de staging (supabase/demo/): en una base aparte, estilo staging; siembra dos veces,
+      # guardas globales, lecturas de las pantallas, corrida nueva y retiro.
+      - run: scripts/probar-demo.sh
+        env:
+          BD_LOCAL: gestor_ci_demo
       # El worker es un paquete aparte y sus pruebas necesitan la misma base (la recrean).
       - uses: actions/setup-node@v4
         with:

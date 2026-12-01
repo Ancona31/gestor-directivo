@@ -28,3 +28,6 @@ export const TEXTO_MARCA = `${MARCA.nombre} ${MARCA.version} · ${MARCA.firma}`;
 export function pieDocumentoMarca(): string {
   return TEXTO_MARCA;
 }
+
+/** Mismo renglón, con el nombre que usan las plantillas de PDF. */
+export const marcaDePie = pieDocumentoMarca;

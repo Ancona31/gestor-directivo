@@ -20,9 +20,14 @@ export type CampoMembreteCenso =
   | "unidad"
   | "servicio"
   | "fecha"
+  | "generado"
+  | "guardia"
   | "responsable"
+  | "pacientes"
   | "camas"
   | "camaAjena"
+  | "enEspera"
+  | "graves"
   | "ingresos"
   | "egresos"
   | "porEgresar"
@@ -57,9 +62,14 @@ export const CAMPOS_MEMBRETE_CENSO: CampoMembreteCenso[] = [
   "unidad",
   "servicio",
   "fecha",
+  "generado",
+  "guardia",
   "responsable",
+  "pacientes",
   "camas",
   "camaAjena",
+  "enEspera",
+  "graves",
   "ingresos",
   "egresos",
   "porEgresar",
@@ -72,9 +82,14 @@ export const ETIQUETAS_MEMBRETE_CENSO: Record<CampoMembreteCenso, string> = {
   unidad: "Unidad médica",
   servicio: "Servicio",
   fecha: "Bitácora",
+  generado: "Generado",
+  guardia: "Guardia de hoy",
   responsable: "Directivo responsable",
-  camas: "Camas ocupadas",
+  pacientes: "Pacientes",
+  camas: "Ocupación",
   camaAjena: "En cama de otro servicio",
+  enEspera: "En espera de cama",
+  graves: "Graves",
   ingresos: "Ingresos",
   egresos: "Egresos",
   porEgresar: "Por egresar",
