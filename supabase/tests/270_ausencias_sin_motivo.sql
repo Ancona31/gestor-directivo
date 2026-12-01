@@ -229,12 +229,16 @@ select pg_temp.debe_fallar($q$select app.cobertura_guardia('00000000-0000-0000-0
 select pg_temp.debe_fallar($q$select app.motivo_ausencia_visible('00000000-0000-0000-0000-0000000270e2')$q$,
                            'motivo_ausencia_visible interna');
 select pg_temp.debe_fallar($q$select app.ausentes(current_date, current_date + 100)$q$, 'periodo de más de 93 días');
--- Tampoco por escritura: no puede «tocar» la fila ajena para leerla en el returning.
+-- Tampoco por escritura: no puede «tocar» la fila ajena para leerla en el returning. Con la única
+-- columna que la app escribe (anulado_en, 0250) el update no alcanza la fila; la nota ni siquiera
+-- se puede escribir directo (0250 la cerró: 42501).
 do $$
 begin
-  update public.ausentismos set nota = nota where personal_id = '00000000-0000-0000-0000-0000000270e2';
+  update public.ausentismos set anulado_en = anulado_en where personal_id = '00000000-0000-0000-0000-0000000270e2';
   assert not found, 'el update no alcanza filas ajenas';
 end $$;
+select pg_temp.debe_fallar($q$update public.ausentismos set nota = nota where personal_id = '00000000-0000-0000-0000-0000000270e2'$q$,
+                           'la nota no se escribe directo (0250)');
 reset role;
 
 -- ── 4. Médico de base ausente en su teléfono: ve el motivo de la suya, no el de los demás ─
