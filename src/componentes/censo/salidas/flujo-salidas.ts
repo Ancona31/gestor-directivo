@@ -1085,7 +1085,7 @@ const OPCIONES_ESTADO: readonly (OpcionPaso & { valor: EstadoAMano })[] = [
   {
     valor: "prealta",
     titulo: "Prealta",
-    descripcion: "Pasa sola a «listo para alta» a las 24 h de su cirugía",
+    descripcion: "A las 24 h pasa sola a «listo para alta»",
     icono: "reloj",
     color: "turquesa",
   },
