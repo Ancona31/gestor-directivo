@@ -576,7 +576,8 @@ export function EntregaGuardia({
             <GrupoResumen titulo={`Egresos de la guardia · ${egresos.egresos.length}`}>
               {egresos.egresos.map((e) => {
                 const ahora = new Date(egresos.generado_en);
-                const marca = marcaEgreso(e, ahora, "en la guardia");
+                // La zona de la unidad con la que la base calculó la guardia (0280).
+                const marca = marcaEgreso(e, ahora, "en la guardia", egresos.zona);
                 return (
                   <FilaResumen
                     key={e.estancia_id}
@@ -585,7 +586,9 @@ export function EntregaGuardia({
                     valor={e.nombre}
                     detalle={[
                       textoTipoEgreso(e),
-                      e.salio_antes ? diaYHora(e.egreso_en, ahora) : horaEgresoReal(e),
+                      e.salio_antes
+                        ? diaYHora(e.egreso_en, ahora, egresos.zona)
+                        : horaEgresoReal(e, egresos.zona),
                       marca,
                     ]
                       .filter(Boolean)

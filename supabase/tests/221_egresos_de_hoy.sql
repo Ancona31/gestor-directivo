@@ -243,4 +243,42 @@ begin
   assert e.egreso_registrado_por = '00000000-0000-0000-0000-0000000221c1', 'no se edita: ' || e::text;
 end $$;
 
+-- ── 5. La zona con la que se calculó el periodo viaja en la respuesta (0280) ────
+-- La interfaz pinta «salió ayer/hoy HH:MM» con ella (antes, con Mérida fija). Cada unidad, la suya:
+-- B pasa a America/Tijuana (como dueño) y A sigue en su zona de mediodía.
+update public.unidades set zona_horaria = 'America/Tijuana' where id = '00000000-0000-0000-0000-0000000221a2';
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000221d1');
+do $$
+declare r jsonb; g jsonb;
+begin
+  r := app.egresos_de_hoy();
+  g := app.egresos_de_la_guardia();
+  assert r ->> 'zona' = pg_temp.zona_mediodia(), 'A: ' || (r ->> 'zona');
+  assert g ->> 'zona' = pg_temp.zona_mediodia(), 'A guardia: ' || (g ->> 'zona');
+  assert (r ->> 'dia')::date = (now() at time zone (r ->> 'zona'))::date;
+  -- El egreso de hace 13 h es de un día anterior EN ESA ZONA (lo que la interfaz dirá «ayer»).
+  assert exists (select from jsonb_array_elements(r -> 'egresos') x
+                  where (x ->> 'salio_antes')::boolean
+                    and ((x ->> 'egreso_en')::timestamptz at time zone (r ->> 'zona'))::date = (r ->> 'dia')::date - 1);
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-0000000221d2');
+do $$
+declare r jsonb; g jsonb;
+begin
+  r := app.egresos_de_hoy();
+  g := app.egresos_de_la_guardia();
+  assert r ->> 'zona' = 'America/Tijuana' and g ->> 'zona' = 'America/Tijuana', r::text || g::text;
+  assert (r ->> 'dia')::date = (now() at time zone 'America/Tijuana')::date;
+  assert ((r ->> 'desde')::timestamptz at time zone 'America/Tijuana')::time = time '00:00';
+  assert ((g ->> 'desde')::timestamptz at time zone 'America/Tijuana')::time = time '07:00';
+  assert not (pg_temp.k('tarde') = any (pg_temp.ids(r))), 'B no ve a A';
+end $$;
+-- Sin sesión: nada (la zona no se filtra a quien no tiene servicio).
+select pg_temp.como(null);
+do $$
+begin
+  assert pg_temp.error_de('select app.egresos_de_la_guardia()') like '42501:%';
+end $$;
+
 rollback;
