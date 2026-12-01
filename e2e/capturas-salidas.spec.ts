@@ -143,9 +143,10 @@ for (const [ancho, alto, tema] of [
       await expect(pregunta(page)).toBeVisible();
       await foto(page, n("50-tercer-nivel-unidad"));
       await page.goto(`/censo/${evolucion.estanciaId}/otro-servicio`);
-      await boton(page, /^Medicina Interna/).click();
+      // Textos de hoy (catálogo del servicio y «Conserva su cama»), como en salidas.spec.
+      await boton(page, /^Medicina interna/).click();
       await boton(page, /^Sepsis/).click();
-      await boton(page, /^Sigue en su cama/).click();
+      await boton(page, /^Conserva su cama/).click();
       await expect(pregunta(page)).toHaveText("Revisa y confirma");
       await foto(page, n("60-otro-servicio-resumen"));
       await page.goto(`/censo/${evolucion.estanciaId}/grave`);
