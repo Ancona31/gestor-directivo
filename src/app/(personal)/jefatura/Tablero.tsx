@@ -16,6 +16,8 @@ import { ProgramacionTelefono, TarjetaProgramacion } from "./_componentes/Progra
 import type { PendientesAntiguos, Programacion } from "@/lib/dominio/censo";
 import type { AvisosAcceso as DatosAvisos } from "./datos";
 import type { GuardiaEn } from "@/lib/datos/guardias";
+import type { FallasTablero } from "./datos-tablero";
+import { FallaLectura } from "./_componentes/FallaLectura";
 import { LineaEntrega } from "../_piso/LineaEntrega";
 import { LineaGuardia } from "../_piso/LineaGuardia";
 
@@ -37,7 +39,11 @@ interface Props {
   programacion: Programacion | null;
   /** Guardia de hoy (rol de guardias, 0174); null si no hay rotación. */
   guardia?: GuardiaEn | null;
+  /** Lecturas que fallaron: su tarjeta dice «No se pudo leer» con «Reintentar». */
+  fallas?: FallasTablero;
 }
+
+const SIN_FALLAS: FallasTablero = { censo: false, hoy: false, entregas: false };
 
 /**
  * Tablero del servicio: inicio del jefe (maqueta navegacion-bloques.html, escena 1). Protagonista,
@@ -182,14 +188,17 @@ function CifraGrande({
   sufijo,
   rojo = false,
   compacta = false,
+  hidden,
 }: {
   n: number;
   sufijo?: string;
   rojo?: boolean;
   compacta?: boolean;
+  hidden?: boolean;
 }) {
   return (
     <p
+      hidden={hidden}
       className={clases(
         "mt-1 font-bold tracking-[-0.04em] tabular-nums",
         compacta ? "text-[2.375rem]/[2.625rem]" : "text-[2.875rem]/[3.125rem]",
@@ -223,6 +232,7 @@ function Escritorio({
   antiguos,
   programacion,
   guardia,
+  fallas = SIN_FALLAS,
 }: Props) {
   const pct = textoOcupacion(t);
   const ahora = new Date(generadoEn);
@@ -238,8 +248,10 @@ function Escritorio({
           Tablero del servicio
         </h1>
         <p className="mt-0.5 text-[0.84375rem] text-texto-secundario">
-          {fechaLarga(generadoEn)} · {plural(t.ocupacion.total, "paciente", "pacientes")} en el
-          servicio
+          {fechaLarga(generadoEn)}
+          {fallas.censo
+            ? ""
+            : ` · ${plural(t.ocupacion.total, "paciente", "pacientes")} en el servicio`}
         </p>
         <LineaGuardia guardia={guardia ?? null} className="mt-1.5" />
         <LineaEntrega guardia={guardia ?? null} ahora={generadoEn} className="mt-1" />
@@ -252,7 +264,9 @@ function Escritorio({
       >
         <div className="min-w-0 px-[18px] pt-4 pb-3.5" data-tarjeta="ocupacion">
           <Rotulo icono="cama">Ocupación</Rotulo>
-          {t.ocupacion.censables !== null ? (
+          {fallas.censo ? (
+            <FallaLectura que="la ocupación" className="mt-2" />
+          ) : t.ocupacion.censables !== null ? (
             <>
               <CifraGrande
                 n={t.ocupacion.ocupadas}
@@ -298,8 +312,10 @@ function Escritorio({
           data-tarjeta="graves"
         >
           <Rotulo icono="atencion">Graves</Rotulo>
-          <CifraGrande n={t.graves.length} rojo={t.graves.length > 0} />
-          {t.graves.length ? (
+          {fallas.hoy ? null : <CifraGrande n={t.graves.length} rojo={t.graves.length > 0} />}
+          {fallas.hoy ? (
+            <FallaLectura que="los graves" className="mt-2" />
+          ) : t.graves.length ? (
             <ul className="mt-1.5 flex list-none flex-col gap-[3px] pl-0 text-[0.875rem]">
               {t.graves.slice(0, 5).map((g) => (
                 <li key={g.estanciaId} className="truncate">
@@ -333,7 +349,10 @@ function Escritorio({
               </Ir>
             }
           >
-            <ul role="list" className="list-none pl-0">
+            {fallas.hoy ? (
+              <FallaLectura que="los pendientes del piso" className="px-3.5 pb-2" />
+            ) : null}
+            <ul role="list" hidden={fallas.hoy} className="list-none pl-0">
               {t.pendientes.map((p) => {
                 const ig = ICONO_GRUPO[p.grupo];
                 const cero = p.conteo === 0;
@@ -364,7 +383,9 @@ function Escritorio({
             }
           >
             <div className="px-3.5 pb-3 text-[0.875rem]">
-              {ultima ? (
+              {fallas.entregas ? (
+                <FallaLectura que="la entrega de guardia" />
+              ) : ultima ? (
                 <>
                   <span className="text-[0.78125rem] font-semibold text-texto-secundario">
                     Última · {cuandoCorto(ultima.en, ahora)}
@@ -414,7 +435,9 @@ function Escritorio({
               </Ir>
             }
           >
-            {t.carga.length ? (
+            {fallas.censo ? (
+              <FallaLectura que="la carga por tratante" className="px-3.5 pb-2" />
+            ) : t.carga.length ? (
               <ul role="list" className="list-none pl-0">
                 {t.carga.map((c) => (
                   <li
@@ -448,7 +471,7 @@ function Escritorio({
                 Sin pacientes con médico tratante asignado.
               </p>
             )}
-            {t.sinTratante ? (
+            {t.sinTratante && !fallas.censo ? (
               <p className="px-3.5 pt-1 pb-1.5 text-[0.75rem] text-texto-secundario">
                 {plural(t.sinTratante, "paciente", "pacientes")} sin tratante.
               </p>
@@ -484,7 +507,15 @@ function cuandos(accesos: DatosAvisos, ahora: Date): Record<string, string> {
   return r;
 }
 
-function Telefono({ generadoEn, tablero: t, accesos, antiguos, programacion, guardia }: Props) {
+function Telefono({
+  generadoEn,
+  tablero: t,
+  accesos,
+  antiguos,
+  programacion,
+  guardia,
+  fallas = SIN_FALLAS,
+}: Props) {
   const ahora = new Date(generadoEn);
   const [ultima] = t.entregas;
   const deHoy = estadoDeLaEntrega(guardia?.entrega, ahora);
@@ -519,7 +550,9 @@ function Telefono({ generadoEn, tablero: t, accesos, antiguos, programacion, gua
         className="esquina-continua mb-2.5 rounded-[18px] bg-superficie px-3.5 py-3 shadow-tarjeta"
       >
         <Rotulo icono="cama">Ocupación</Rotulo>
+        {fallas.censo ? <FallaLectura que="la ocupación" className="mt-2" /> : null}
         <CifraGrande
+          hidden={fallas.censo}
           compacta
           n={t.ocupacion.ocupadas}
           sufijo={
@@ -530,16 +563,26 @@ function Telefono({ generadoEn, tablero: t, accesos, antiguos, programacion, gua
                 : "pacientes"
           }
         />
-        {t.ocupacion.censables !== null ? (
+        {fallas.censo ? null : t.ocupacion.censables !== null ? (
           <Hechos t={t} compacto />
         ) : (
           <p className="text-[0.8125rem] text-texto-secundario">Aún no hay camas censables.</p>
         )}
       </section>
 
+      {fallas.hoy ? (
+        <section
+          aria-label="Graves"
+          className="esquina-continua mb-2.5 rounded-[18px] bg-superficie px-3.5 py-3 shadow-tarjeta"
+        >
+          <Rotulo icono="atencion">Graves</Rotulo>
+          <FallaLectura que="los graves ni los pendientes" className="mt-2" />
+        </section>
+      ) : null}
       <EnlaceTransicion
         href={RUTA_HOY}
         transicion="pestana"
+        hidden={fallas.hoy}
         className="esquina-continua mb-2.5 flex w-full items-center gap-3 rounded-[18px] bg-superficie px-3.5 py-3 shadow-tarjeta active:bg-relleno"
       >
         <IconoRecuadro
@@ -578,7 +621,11 @@ function Telefono({ generadoEn, tablero: t, accesos, antiguos, programacion, gua
             <span className="min-w-0 flex-1">
               <span className="block">Pendientes del piso</span>
               <small className="block truncate text-[0.75rem] text-texto-secundario">
-                {t.pendientesAbiertos ? `${t.pendientesAbiertos} por resolver` : "Nada pendiente"}
+                {fallas.hoy
+                  ? "No se pudo leer"
+                  : t.pendientesAbiertos
+                    ? `${t.pendientesAbiertos} por resolver`
+                    : "Nada pendiente"}
               </small>
             </span>
             <Icono nombre="chevron-derecha" tamano={15} className="text-texto-cuaternario" />
@@ -591,11 +638,13 @@ function Telefono({ generadoEn, tablero: t, accesos, antiguos, programacion, gua
             <span className="min-w-0 flex-1">
               <span className="block">Entrega de guardia</span>
               <small className="block truncate text-[0.75rem] text-texto-secundario">
-                {deHoy
-                  ? `${deHoy.cerrada ? "Cerrada" : "Pendiente"} · ${deHoy.cerrada ? deHoy.texto : `la cierra la Guardia ${deHoy.laCierra}`}`
-                  : ultima
-                    ? `${cuandoCorto(ultima.en, ahora)} · ${ultima.de} → ${ultima.a}`
-                    : "Aún sin entregas"}
+                {fallas.entregas && !deHoy
+                  ? "No se pudo leer"
+                  : deHoy
+                    ? `${deHoy.cerrada ? "Cerrada" : "Pendiente"} · ${deHoy.cerrada ? deHoy.texto : `la cierra la Guardia ${deHoy.laCierra}`}`
+                    : ultima
+                      ? `${cuandoCorto(ultima.en, ahora)} · ${ultima.de} → ${ultima.a}`
+                      : "Aún sin entregas"}
               </small>
             </span>
             <Icono nombre="chevron-derecha" tamano={15} className="text-texto-cuaternario" />

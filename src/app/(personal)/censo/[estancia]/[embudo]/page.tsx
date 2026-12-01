@@ -7,9 +7,9 @@ import { Proximamente } from "../../../_piso/Proximamente";
 export const metadata: Metadata = { title: "Censo" };
 
 /**
- * Embudos del paciente que aún no están en esta rama (salida, egreso, actualización diaria,
- * cambio de cama…): "Próximamente" claro, sin romper. Cuando un embudo existe como ruta fija
- * (p. ej. /censo/[estancia]/protocolo), Next la prefiere a esta.
+ * Un embudo del paciente que no existe (dirección escrita a mano): "Próximamente" claro, sin
+ * romper. Todos los embudos que la app enlaza tienen ruta fija (p. ej. /censo/[estancia]/estado),
+ * que Next prefiere a esta.
  */
 export default function PaginaEmbudo({ params }: PageProps<"/censo/[estancia]/[embudo]">) {
   return (

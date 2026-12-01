@@ -36,6 +36,7 @@ import {
   actualizarHoyAccion,
   altaDemoradaAccion,
   cambiarCamaAccion,
+  cambiarEstadoAccion,
   cancelarTercerNivelAccion,
   deshacerEgresoAccion,
   egresarAccion,
@@ -69,16 +70,19 @@ import {
   pasosAltaDemorada,
   pasosCama,
   pasosEgreso,
+  pasosEstado,
   pasosGrave,
   pasosOtroServicio,
   pasosSalida,
   pasosTercerNivel,
   planEgreso,
+  planEstado,
   planOtroServicio,
   planSalida,
   planTercerNivel,
   textoConfirmarEgreso,
   textoGuardarSalida,
+  textoHoraEgreso,
   valor,
   type ContextoEgreso,
   type ContextoOtroServicio,
@@ -303,11 +307,10 @@ export function EmbudoSalida({
 // ── Egreso ─────────────────────────────────────────────────────────────────────
 export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: ContextoEgreso }) {
   const borrador = useBorradorSalida(p, "egreso", "Egreso");
+  // Reloj del embudo: «Ahora» y «Hace 1 h» se cuentan desde que se abrió.
+  const ctx = useMemo(() => ({ ...contexto, ahora: new Date() }), [contexto]);
   const inicial = useMemo(() => egresoPrecargado(contexto.estado), [contexto.estado]);
-  const pasos = useCallback(
-    (a: Respuestas) => pasosEgreso(a, contexto, inicial),
-    [contexto, inicial],
-  );
+  const pasos = useCallback((a: Respuestas) => pasosEgreso(a, ctx, inicial), [ctx, inicial]);
   return (
     <ConHecho
       estanciaId={p.estanciaId}
@@ -343,7 +346,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
             </>
           )}
           alGuardar={async (a) => {
-            const plan = planEgreso(a, contexto);
+            const plan = planEgreso(a, ctx);
             const r = await egresarAccion(p.estanciaId, plan);
             if (r.ok) {
               const defuncion = plan.tipo === "defuncion";
@@ -373,7 +376,16 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                   titulo: defuncion
                     ? "Defunción registrada"
                     : `Egresado · ${textoConfirmarEgreso(a).replace("Egresar · ", "")}`,
-                  detalle: plan.destino ? `${p.nombre} · a ${plan.destino}` : p.nombre,
+                  detalle: [
+                    p.nombre,
+                    plan.destino ? `a ${plan.destino}` : null,
+                    // La hora real, si se registró después (queda marcado en la base).
+                    r.valor.registradoDespues && r.valor.egresoEn
+                      ? `${defuncion ? "a las" : "egresó"} ${textoHoraEgreso(r.valor.egresoEn, ctx.ahora)} · registrado después`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
                   icono: defuncion ? "documento" : "puerta",
                   color: defuncion ? "gris" : "verde",
                   deshacer: {
@@ -424,6 +436,58 @@ export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
                     : null,
                 textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[p.estado].toLowerCase()}`,
               });
+            return aGuardado(r);
+          }}
+          alSalir={salir}
+        />
+      )}
+    />
+  );
+}
+
+// ── Cambiar estado a mano (un toque; motivo donde la base lo pide) ─────────────
+const COLOR_ESTADO: Partial<Record<EstadoEstancia, PropsHecho["color"]>> = {
+  en_evolucion: "naranja",
+  alta_demorada: "naranja",
+  prealta: "turquesa",
+  listo_para_alta: "verde",
+};
+
+export function EmbudoEstado({ p }: { p: PacienteSalida }) {
+  const borrador = useBorradorSalida(p, "estado", "Cambiar estado");
+  const pasos = useCallback((a: Respuestas) => pasosEstado(a, p.estado), [p.estado]);
+  return (
+    <ConHecho
+      estanciaId={p.estanciaId}
+      render={(listo, salir) => (
+        <EmbudoPasos
+          borrador={borrador}
+          titulo={() => "Cambiar estado"}
+          resuelto={<Resuelto p={p} />}
+          pasos={pasos}
+          unaPregunta
+          alGuardar={async (a) => {
+            const plan = planEstado(a);
+            const r = await cambiarEstadoAccion(p.estanciaId, plan.estado, plan.motivo);
+            if (r.ok) {
+              const quedo = r.valor.estado;
+              listo({
+                titulo: ETIQUETA_ESTADO[quedo],
+                detalle: `${p.nombre}${plan.motivo ? ` · ${plan.motivo.toLowerCase()}` : ""} · antes: ${ETIQUETA_ESTADO[p.estado].toLowerCase()}`,
+                icono: quedo === "alta_demorada" ? "pausa" : "cheque",
+                color: COLOR_ESTADO[quedo] ?? "azul",
+                deshacer:
+                  quedo !== p.estado
+                    ? {
+                        hacer: async () =>
+                          errorDe(
+                            await volverAEstadoAccion(p.estanciaId, p.estado, p.estadoMotivo),
+                          ),
+                      }
+                    : null,
+                textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[p.estado].toLowerCase()}`,
+              });
+            }
             return aGuardado(r);
           }}
           alSalir={salir}

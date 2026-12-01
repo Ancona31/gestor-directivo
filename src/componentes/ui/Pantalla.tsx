@@ -46,6 +46,9 @@ export function Pantalla({
 }: PropsPantalla) {
   const tituloRef = useRef<HTMLHeadingElement>(null);
   const [colapsado, setColapsado] = useState(false);
+  // Algo pasa por debajo de la barra (cualquier desplazamiento): la barra toma su material para
+  // que lo de atrás (el título grande) no se lea encimado con sus botones (f1-cierre-piso).
+  const [cubierto, setCubierto] = useState(false);
   // Marco por bloques: en escritorio la barra superior del jefe ya es la barra fija (una sola
   // capa de vidrio); en el teléfono del jefe la píldora de bloque va a la izquierda.
   const { conBarraSuperior, pildoraTelefono } = useMarco();
@@ -58,7 +61,13 @@ export function Pantalla({
       { rootMargin: "-60px 0px 0px 0px", threshold: 0 },
     );
     observador.observe(h1);
-    return () => observador.disconnect();
+    const alDesplazar = () => setCubierto(window.scrollY > 1);
+    alDesplazar();
+    window.addEventListener("scroll", alDesplazar, { passive: true });
+    return () => {
+      observador.disconnect();
+      window.removeEventListener("scroll", alDesplazar);
+    };
   }, []);
 
   return (
@@ -79,17 +88,19 @@ export function Pantalla({
           aria-hidden="true"
           className={clases(
             "borde-desplazamiento borde-barra pointer-events-none absolute inset-x-0 top-0 -bottom-5 transition-opacity duration-(--duracion-media)",
-            colapsado ? "opacity-100" : "opacity-0",
+            cubierto ? "opacity-100" : "opacity-0",
             conBarraSuperior && "md:hidden",
           )}
         />
         <div
           className={clases(
-            "relative mx-auto grid h-[3.25rem] grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 sm:px-6",
+            // Los lados se reparten por igual (título centrado) pero nunca bajan de lo que
+            // ocupan: si no cabe todo, el título se recorta en vez de encimarse con ellos.
+            "relative mx-auto flex h-[3.25rem] items-center gap-2 px-4 sm:px-6",
             anchos[ancho],
           )}
         >
-          <div className="flex min-w-0 justify-start">
+          <div className="flex flex-1 basis-0 justify-start">
             {volver ? (
               <EnlaceTransicion
                 href={volver.href}
@@ -114,14 +125,14 @@ export function Pantalla({
           <p
             aria-hidden="true"
             className={clases(
-              "titulo-barra truncate text-encabezado text-texto transition-[opacity,transform] duration-(--duracion-media) ease-resorte",
+              "titulo-barra min-w-0 truncate text-center text-encabezado text-texto transition-[opacity,transform] duration-(--duracion-media) ease-resorte",
               colapsado ? "opacity-100" : "translate-y-1 opacity-0",
               conBarraSuperior && "md:invisible",
             )}
           >
             {titulo}
           </p>
-          <div className="flex items-center justify-end gap-2">{acciones}</div>
+          <div className="flex flex-1 basis-0 items-center justify-end gap-2">{acciones}</div>
         </div>
       </header>
       <div className={clases("mx-auto flex w-full flex-1 flex-col px-4 sm:px-6", anchos[ancho])}>

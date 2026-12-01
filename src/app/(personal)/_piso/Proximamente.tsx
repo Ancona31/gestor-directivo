@@ -3,23 +3,13 @@
 import { useRouter } from "next/navigation";
 import { Boton, EstadoVacio, Pantalla } from "@/componentes/ui";
 
-/** Embudos que todavía no existen en esta rama (llegan en otro lote o los hace otro equipo). */
-export const EMBUDOS: Record<string, { titulo: string; lote: string }> = {
-  ingresar: { titulo: "Ingresar paciente", lote: "Lo construye el equipo de embudos de ingreso." },
-  protocolo: {
-    titulo: "Completar protocolo",
-    lote: "Lo construye el equipo de embudos de ingreso.",
-  },
-  "entrega-de-guardia": { titulo: "Entrega de guardia", lote: "Llega con los embudos de salida." },
-  actualizar: { titulo: "Actualización diaria", lote: "Llega con los embudos de salida." },
-  salida: { titulo: "Salida del operado", lote: "Llega con los embudos de salida." },
-  egreso: { titulo: "Egreso", lote: "Llega con los embudos de salida." },
-  programar: { titulo: "Programar cirugía", lote: "Llega con el bloque quirúrgico." },
-  estado: { titulo: "Cambiar estado", lote: "Llega con los embudos de salida." },
-  cama: { titulo: "Cambiar de cama", lote: "Llega con los embudos de salida." },
-  "tercer-nivel": { titulo: "Traslado a otra unidad", lote: "Llega con los embudos de salida." },
-  "otro-servicio": { titulo: "A cargo de otro servicio", lote: "Llega con los embudos de salida." },
-};
+/**
+ * Embudos del paciente que todavía no existen. Hoy todos los que la app enlaza tienen su ruta
+ * fija (ingresar, protocolo, salida, egreso, actualizar, programar, estado, cama, grave, fuera,
+ * otro servicio, regresa…), que Next prefiere a esta; aquí solo llega una dirección escrita a mano.
+ * Al enlazar un embudo nuevo antes de construirlo, se anota aquí con su título.
+ */
+export const EMBUDOS: Record<string, { titulo: string; lote: string }> = {};
 
 /**
  * Destino claro y sin romper para un embudo que aún no está: dice qué es, cuándo llega y regresa
