@@ -86,6 +86,13 @@ select (app.canjear_enlace((select piso from tok), '00000000-0000-0000-0000-0000
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 
+-- Hora de corte de la entrega en 19:00 (= todo el relevo, 0219): estas pruebas no dependen de la
+-- hora del día. El corte de las 09:00 se prueba en 219_entrega_unica_corte.sql.
+update public.configuracion_servicio
+   set banderas = jsonb_set(case when jsonb_typeof(banderas -> 'censo') = 'object' then banderas
+                                 else banderas || '{"censo": {}}'::jsonb end,
+                            '{censo,entrega_hora_corte}', '"19:00"');
+
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000093d2');
 select app.declarar_personal('00000000-0000-0000-0000-0000000093c3');

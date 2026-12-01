@@ -268,6 +268,7 @@ describe("tablero del servicio", () => {
       pacientes: 12,
       secciones: 3,
       en: "2026-11-30T13:12:00Z",
+      cerroQuienRecibe: false,
     });
     expect(JSON.stringify(e[0])).not.toContain("Prueba Cinco");
     expect(e[1]).toMatchObject({
@@ -314,8 +315,36 @@ describe("estadoDeLaEntrega (0187)", () => {
       titulo: "Entrega de hoy",
       texto: "pendiente · la cierra la Guardia A",
       cerrada: false,
+      noSeEntrego: false,
       laCierra: "A",
     });
+  });
+  it("pasada la hora de corte sin cerrarla: «No se entregó» (0219)", () => {
+    const e = estadoDeLaEntrega({ ...base, vencida: true }, new Date("2026-12-01T16:00:00Z"));
+    expect(e?.texto).toBe("No se entregó");
+    expect(e?.noSeEntrego).toBe(true);
+    expect(e?.cerrada).toBe(false);
+  });
+  it("si nadie de la que entrega estuvo, la cierra la que recibe y queda dicho (0219)", () => {
+    const pendiente = estadoDeLaEntrega(
+      { ...base, cierra: "recibe" },
+      new Date("2026-12-01T13:00:00Z"),
+    );
+    expect(pendiente?.texto).toBe("pendiente · la cierra la Guardia B");
+    const cerrada = estadoDeLaEntrega(
+      {
+        ...base,
+        cierra: "recibe",
+        cerrada: {
+          entregada_en: "2026-12-01T13:30:00Z",
+          guardia_entrega: { nombre: "A" },
+          guardia_recibe: { nombre: "B" },
+          cerro_quien_recibe: true,
+        },
+      },
+      new Date("2026-12-01T14:00:00Z"),
+    );
+    expect(cerrada?.texto).toBe("Guardia A → Guardia B · 07:30 · la cerró quien recibía");
   });
   it("cerrada: de guardia a guardia y la hora (de Mérida)", () => {
     const e = estadoDeLaEntrega(

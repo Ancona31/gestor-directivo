@@ -190,7 +190,8 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
   toques += await e.hastaElFinal();
   // Lo decide la rotación: la que entrega y la que recibe, con su gente como dato.
   await expect(e.pregunta).toHaveText(`Guardia ${entrega} entrega a Guardia ${recibe}`);
-  await expect(e.actual.getByText(/^Entrega toda la guardia · /)).toBeVisible();
+  // Con la hora de corte del servicio (0219; en las pruebas, todo el relevo: 19:00).
+  await expect(e.actual.getByText(/^Entrega toda la guardia, hasta las 19:00 · /)).toBeVisible();
   const deA = e.actual.locator("[data-guardia='A'] [data-integrante]");
   const deB = e.actual.locator("[data-guardia='B'] [data-integrante]");
   await expect(deA).toHaveText([/R2\s*Residente E2E/]);
@@ -308,6 +309,86 @@ test("la guardia que recibe, los médicos de base y el jefe la recorren en lectu
   expect(
     psql(`select count(*) from public.entregas_guardia where servicio_id = '${j.servicioId}'`),
   ).toBe("0");
+});
+
+test("una sola entrega por relevo: ya cerrada, el botón desaparece y dice «Ya se entregó a las HH:MM»", async ({
+  page,
+}) => {
+  const { j, residenteB } = await conDosGuardias();
+  const recibe = guardiaQueRecibe();
+  const entrega = recibe === "A" ? "B" : "A";
+  const quienCierra = entrega === "A" ? j.residente : residenteB;
+  // Alguien de la guardia ya la cerró en este relevo (la fila la completa el disparador: guardias
+  // y día del relevo, como al cerrarla con el botón).
+  psql(`insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia, guardia_desde,
+                                             entrega_por, pacientes, entregada_en)
+        select s.unidad_id, s.id, gen_random_uuid(), app.guardia_desde(), p.id, 0, now()
+          from public.servicios s join public.personal p on p.servicio_id = s.id
+         where s.id = '${j.servicioId}' and p.nombre_completo = '${quienCierra}'`);
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, quienCierra)}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await expect(page.locator("[data-entrega-estado='cerrada']").first()).toHaveText(
+    new RegExp(`^Entrega de (hoy|mañana): Guardia ${entrega} → Guardia ${recibe} · \\d{2}:\\d{2}$`),
+  );
+  await page.goto("/hoy/entrega");
+  const e = embudoEntrega(page);
+  await e.hastaElFinal();
+  await expect(
+    e.actual.getByText(
+      new RegExp(`^Ya se entregó a las \\d{2}:\\d{2} · Guardia ${entrega} → Guardia ${recibe} · `),
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Entregar guardia" })).toHaveCount(0);
+  // Sigue habiendo una sola (la base rechaza otra del mismo relevo: 219_entrega_unica_corte.sql).
+  expect(
+    psql(`select count(*) from public.entregas_guardia where servicio_id = '${j.servicioId}'`),
+  ).toBe("1");
+});
+
+test("si toda la guardia que entrega faltó, la cierra la guardia que recibe y queda anotado", async ({
+  page,
+}) => {
+  const { j, residenteB } = await conDosGuardias();
+  const recibe = guardiaQueRecibe();
+  const entrega = recibe === "A" ? "B" : "A";
+  const deLaQueEntrega = entrega === "A" ? j.residente : residenteB;
+  const deLaQueRecibe = recibe === "A" ? j.residente : residenteB;
+  // Su único residente faltó su día de guardia (el anterior al corte de las 07:00).
+  psql(`insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
+        select s.unidad_id, s.id, p.id, 'vacaciones', r.corte - 3, r.corte + 3
+          from public.servicios s join public.personal p on p.servicio_id = s.id,
+               app.relevo_de_entrega(s.id, now()) r
+         where s.id = '${j.servicioId}' and p.nombre_completo = '${deLaQueEntrega}'`);
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, deLaQueRecibe)}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await expect(page.locator("[data-entrega-estado='pendiente']").first()).toHaveText(
+    new RegExp(`^Entrega de (hoy|mañana): pendiente·la cierra la Guardia ${recibe}$`),
+  );
+  await page.goto("/hoy/entrega");
+  const e = embudoEntrega(page);
+  await e.hastaElFinal();
+  await expect(e.pregunta).toHaveText(`Guardia ${entrega} entrega a Guardia ${recibe}`);
+  await expect(
+    e.actual.getByText(
+      `Nadie de la Guardia ${entrega} estuvo: la cierra la Guardia ${recibe} y queda anotado · 0 pacientes`,
+    ),
+  ).toBeVisible();
+  await e.actual.getByRole("button", { name: "Entregar guardia" }).click();
+  await expect(page.locator("[data-prueba=resultado-salida]:visible")).toHaveText(
+    "Entrega cerrada",
+  );
+  await expect
+    .poll(() =>
+      psql(`select e.cerro_quien_recibe || '|' || p.nombre_completo
+              from public.entregas_guardia e join public.personal p on p.id = e.entrega_por
+             where e.servicio_id = '${j.servicioId}'`),
+    )
+    .toBe(`true|${deLaQueRecibe}`);
+  // Hoy lo dice, sobrio.
+  await page.goto("/hoy");
+  await expect(page.locator("[data-entrega-estado='cerrada']").first()).toContainText(
+    "la cerró quien recibía",
+  );
 });
 
 test("arranque en Argus: «arrancan hoy con la Guardia B» en dos toques, y ese mismo día se cierra la entrega", async ({

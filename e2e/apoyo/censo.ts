@@ -1,6 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
-import { crearEnlacePersona, dispositivoDe, clienteDePruebas, sembrarPersonas } from "./supabase";
+import {
+  BANDERAS_E2E,
+  crearEnlacePersona,
+  dispositivoDe,
+  clienteDePruebas,
+  sembrarPersonas,
+} from "./supabase";
 
 /**
  * Datos ficticios para el embudo de ingreso contra el Supabase LOCAL: un servicio con jefe,
@@ -42,9 +48,12 @@ export async function sembrarCensoIngreso(): Promise<ServicioCenso> {
     "servicio",
   );
   sinError(
-    await b
-      .from("configuracion_servicio")
-      .insert({ servicio_id: servicioId, unidad_id: unidadId, camas_censables: 20 }),
+    await b.from("configuracion_servicio").insert({
+      servicio_id: servicioId,
+      unidad_id: unidadId,
+      camas_censables: 20,
+      banderas: BANDERAS_E2E,
+    }),
     "configuración",
   );
   sinError(

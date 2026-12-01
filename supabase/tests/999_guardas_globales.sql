@@ -463,6 +463,12 @@ begin
     ('app.fn_entregar_guardia(uuid, integer, jsonb, uuid, uuid)', '{authenticated}'),
     ('app.es_de_la_guardia(uuid, uuid, uuid, date)', '{}'),
     ('app.estado_entrega()', '{authenticated}'),
+    -- Entrega: una por relevo, hora de corte y quién la cierra si falta la guardia (0219).
+    ('app.hora_corte_entrega(uuid)', '{authenticated,service_role}'),
+    ('app.limite_entrega(uuid, date)', '{}'),
+    ('app.fn_configurar_corte_entrega(time without time zone)', '{authenticated}'),
+    ('app.entrega_del_relevo(uuid, date)', '{}'),
+    ('app.guardia_que_cierra(uuid, uuid, date)', '{}'),
     ('app.rotar_orden(uuid[], integer)', '{}'),
     ('app.fn_ordenar_rotacion(uuid[])', '{authenticated}'),
     ('app.relevo_de_entrega(uuid, timestamptz)', '{}'),
@@ -516,7 +522,7 @@ begin
     ('app.fn_configurar_alerta_espera_cama(integer)', '{authenticated}'),
     ('app.espera_cama_json(public.esperas_de_cama)', '{authenticated}'),
     ('app.espera_cama_abierta_json(public.estancias)', '{authenticated}'),
-    ('app.umbral_espera_cama(uuid)', '{authenticated}'),
+    ('app.umbral_espera_cama(uuid)', '{authenticated,service_role}'),
     ('app.llegada_urgencias(public.estancias)', '{authenticated}'),
     ('app.llegada_urgencias_aproximada(public.estancias)', '{authenticated}'),
     ('app.sincronizar_espera_cama(uuid, timestamptz)', '{}'),
@@ -532,6 +538,9 @@ begin
     ('app.fn_elegir_tipo_hospital(public.tipo_hospital)', '{authenticated}'),
     ('app.columnas_censo_fabrica()', '{authenticated,service_role}'),
     ('app.fn_ordenar_columnas_censo(text[])', '{authenticated}'),
+    -- Columnas del censo prendidas o apagadas para el servicio (0218).
+    ('app.columnas_censo_apagadas_fabrica()', '{authenticated,service_role}'),
+    ('app.fn_apagar_columnas_censo(text[])', '{authenticated}'),
     -- Vigencia de laboratorios, programación en el tablero y hoja con valores (0155–0157).
     ('app.lab_dias_restantes(timestamptz, integer, timestamptz)', '{authenticated,service_role}'),
     ('app.vigencia_aplica(public.estancias)', '{authenticated,service_role}'),

@@ -23,6 +23,7 @@ import {
   unidadesDestinoAccion,
   vigenciaLabsAccion,
 } from "./censo-acciones";
+import { CorteEntrega } from "./CorteEntrega";
 import { UmbralEspera } from "./UmbralEspera";
 import { UmbralFuera } from "./UmbralFuera";
 
@@ -60,6 +61,8 @@ export function CensoServicio({
   alertaHoras = UMBRAL_ANTIGUEDAD_FABRICA,
   fueraHoras,
   esperaHoras,
+  esperaDelTipo = null,
+  corteEntrega,
   vigenciaDias = VIGENCIA_LABS_FABRICA,
 }: {
   camas: Cama[];
@@ -73,6 +76,10 @@ export function CensoServicio({
   fueraHoras?: number;
   /** Horas esperando cama a partir de las cuales se resalta (0193). */
   esperaHoras?: number;
+  /** El que asigna el tipo de hospital (0205, 0217); null sin tipo elegido. */
+  esperaDelTipo?: number | null;
+  /** Hora de corte de la entrega de guardia («HH:MM», 0219). */
+  corteEntrega?: string;
   /** Días de vigencia de los laboratorios prequirúrgicos desde la toma (0155). */
   vigenciaDias?: number;
 }) {
@@ -249,7 +256,9 @@ export function CensoServicio({
 
       <UmbralFuera horas={fueraHoras} />
 
-      <UmbralEspera horas={esperaHoras} />
+      <UmbralEspera horas={esperaHoras} delTipo={esperaDelTipo} />
+
+      <CorteEntrega hora={corteEntrega} />
 
       <Lista
         titulo="Vigencia de laboratorios prequirúrgicos"

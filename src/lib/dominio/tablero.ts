@@ -126,6 +126,8 @@ export interface EntregaCruda {
   /** Nombres de la guardia que entregó y la que recibió, según la rotación (0177, 0185). */
   guardia_entrega?: string | null;
   guardia_recibe?: string | null;
+  /** La cerró alguien de la guardia que recibía (0219). */
+  cerro_quien_recibe?: boolean | null;
 }
 
 export interface EntregaTablero {
@@ -139,6 +141,8 @@ export interface EntregaTablero {
   /** Secciones con al menos un paciente. */
   secciones: number;
   en: string;
+  /** La cerró alguien de la guardia que recibía: nadie de la que entregaba estuvo (0219). */
+  cerroQuienRecibe: boolean;
 }
 
 export interface Tablero {
@@ -228,6 +232,7 @@ export function entregasDelTablero(
         pacientes: e.pacientes,
         secciones: seccionesConPacientes(e.secciones),
         en: e.entregada_en,
+        cerroQuienRecibe: e.cerro_quien_recibe === true,
       };
     });
 }
@@ -346,26 +351,37 @@ export function cuandoCorto(iso: string, ahora: Date): string {
   return `${Number(dia.slice(8, 10))} ${MESES[Number(dia.slice(5, 7)) - 1]} ${hhmm}`;
 }
 
+/** Hora de corte de la entrega de fábrica (0219) y las opciones de un toque en Servicio. */
+export const HORA_CORTE_ENTREGA_FABRICA = "09:00";
+export const HORAS_CORTE_ENTREGA = ["08:00", "09:00", "10:00", "12:00", "19:00"] as const;
+
 /** Lo que dice la base de la entrega del relevo de ahora (app.estado_entrega, 0187). */
 export interface EstadoEntregaCrudo {
   /** Día del corte de las 07:00 (AAAA-MM-DD). */
   corte: string;
   entrega: { nombre: string } | null;
   recibe: { nombre: string } | null;
+  /** Pasó la hora de corte sin cerrarla (0219). */
+  vencida?: boolean;
+  /** Quién la cierra: la guardia que entrega o, si nadie de ella estuvo, la que recibe (0219). */
+  cierra?: "entrega" | "recibe" | null;
   cerrada: {
     entregada_en: string;
     guardia_entrega: { nombre: string } | null;
     guardia_recibe: { nombre: string } | null;
+    cerro_quien_recibe?: boolean;
   } | null;
 }
 
 export interface EstadoDeLaEntrega {
   /** "Entrega de hoy" o, de 19:00 a medianoche, "Entrega de mañana". */
   titulo: string;
-  /** "Guardia A → Guardia B · 07:12" o "pendiente · la cierra la Guardia A". */
+  /** "Guardia A → Guardia B · 07:12", "pendiente · la cierra la Guardia A" o "No se entregó". */
   texto: string;
   cerrada: boolean;
-  /** La guardia que la cierra (la que entrega). */
+  /** Pasó la hora de corte sin cerrarla (0219): «No se entregó». */
+  noSeEntrego: boolean;
+  /** La guardia que la cierra (la que entrega o, si nadie de ella estuvo, la que recibe). */
   laCierra: string;
 }
 
@@ -386,20 +402,27 @@ export function estadoDeLaEntrega(
         ? "Entrega de mañana"
         : `Entrega del ${Number(e.corte.slice(8, 10))} ${MESES[Number(e.corte.slice(5, 7)) - 1]}`;
   const c = e.cerrada;
+  const laCierra = e.cierra === "recibe" ? e.recibe.nombre : e.entrega.nombre;
   if (c) {
     const de = c.guardia_entrega?.nombre ?? e.entrega.nombre;
     const a = c.guardia_recibe?.nombre ?? e.recibe.nombre;
     return {
       titulo,
-      texto: `Guardia ${de} → Guardia ${a} · ${paredMerida(new Date(c.entregada_en)).slice(11, 16)}`,
+      texto: `Guardia ${de} → Guardia ${a} · ${paredMerida(new Date(c.entregada_en)).slice(11, 16)}${
+        c.cerro_quien_recibe ? " · la cerró quien recibía" : ""
+      }`,
       cerrada: true,
-      laCierra: e.entrega.nombre,
+      noSeEntrego: false,
+      laCierra,
     };
   }
+  if (e.vencida)
+    return { titulo, texto: "No se entregó", cerrada: false, noSeEntrego: true, laCierra };
   return {
     titulo,
-    texto: `pendiente · la cierra la Guardia ${e.entrega.nombre}`,
+    texto: `pendiente · la cierra la Guardia ${laCierra}`,
     cerrada: false,
-    laCierra: e.entrega.nombre,
+    noSeEntrego: false,
+    laCierra,
   };
 }

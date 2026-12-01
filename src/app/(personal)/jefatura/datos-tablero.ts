@@ -101,7 +101,7 @@ export async function leerTablero(): Promise<DatosTablero> {
     cliente
       .from("entregas_guardia")
       .select(
-        "recibe_id, pacientes, secciones, entregada_en, guardia_entrega_id, guardia_recibe_id",
+        "recibe_id, pacientes, secciones, entregada_en, guardia_entrega_id, guardia_recibe_id, cerro_quien_recibe",
       )
       .order("entregada_en", { ascending: false })
       .limit(2),

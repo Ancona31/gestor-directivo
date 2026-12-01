@@ -408,7 +408,7 @@ function Escritorio({
                     {ultima.secciones
                       ? ` en ${plural(ultima.secciones, "sección", "secciones")}`
                       : ""}{" "}
-                    · cerrada
+                    · cerrada{ultima.cerroQuienRecibe ? " por quien recibía" : ""}
                   </p>
                   {anterior ? (
                     <p className="mt-1.5 pt-1.5 text-[0.8125rem] text-texto-secundario shadow-[inset_0_0.5px_0_var(--color-separador)]">
@@ -641,7 +641,9 @@ function Telefono({
                 {fallas.entregas && !deHoy
                   ? "No se pudo leer"
                   : deHoy
-                    ? `${deHoy.cerrada ? "Cerrada" : "Pendiente"} · ${deHoy.cerrada ? deHoy.texto : `la cierra la Guardia ${deHoy.laCierra}`}`
+                    ? deHoy.noSeEntrego
+                      ? "No se entregó"
+                      : `${deHoy.cerrada ? "Cerrada" : "Pendiente"} · ${deHoy.cerrada ? deHoy.texto : `la cierra la Guardia ${deHoy.laCierra}`}`
                     : ultima
                       ? `${cuandoCorto(ultima.en, ahora)} · ${ultima.de} → ${ultima.a}`
                       : "Aún sin entregas"}

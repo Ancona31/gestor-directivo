@@ -252,6 +252,13 @@ grant execute on all functions in schema pg_temp to public;
 grant select, insert on hechas to authenticated;
 grant select on relevo_s1 to authenticated;
 
+-- Hora de corte de la entrega en 19:00 (= todo el relevo, 0219): estas pruebas no dependen de la
+-- hora del día. El corte de las 09:00 se prueba en 219_entrega_unica_corte.sql.
+update public.configuracion_servicio
+   set banderas = jsonb_set(case when jsonb_typeof(banderas -> 'censo') = 'object' then banderas
+                                 else banderas || '{"censo": {}}'::jsonb end,
+                            '{censo,entrega_hora_corte}', '"19:00"');
+
 set local role authenticated;
 do $$
 begin
@@ -331,6 +338,19 @@ begin
   assert (select count(*) from public.entregas_guardia) = 0;
 end $$;
 
+-- La ausente también puede cerrarla (si está y cierra, vale); el rotante vigente también. Desde
+-- 0219 hay una sola entrega por relevo: se comprueba con lo que dice la base antes de cerrar.
+select pg_temp.como('00000000-0000-0000-0000-000000018602');
+do $$
+begin
+  assert (app.estado_entrega() ->> 'puedo_cerrar')::boolean, 'ausente';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-000000018603');
+do $$
+begin
+  assert (app.estado_entrega() ->> 'puedo_cerrar')::boolean, 'rotante vigente';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-000000018601');
 -- Un residente de la guardia que entrega cierra; con las guardias que mostraba la pantalla.
 do $$
 declare
@@ -348,24 +368,27 @@ begin
   assert e -> 'cerrada' ->> 'id' = r ->> 'id', 'cerrada';
   insert into hechas values ('c1', r);
 end $$;
--- La ausente también cierra (si está y cierra, vale); el rotante vigente también.
+-- Ya cerrada, nadie más la vuelve a cerrar (una por relevo, 0219): ni la ausente ni el rotante.
 select pg_temp.como('00000000-0000-0000-0000-000000018602');
 do $$
 begin
-  assert (app.fn_entregar_guardia(gen_random_uuid(), 5) ->> 'cierre_fuera_del_relevo')::boolean = false, 'ausente';
+  assert pg_temp.error_de('select app.fn_entregar_guardia(gen_random_uuid(), 5)')
+    like 'P0001: Ya se entregó a las __:__ [ya_entregada]', 'ausente: ya entregada';
+  assert not (app.estado_entrega() ->> 'puedo_cerrar')::boolean;
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-000000018603');
 do $$
 begin
-  assert app.fn_entregar_guardia(gen_random_uuid(), 5) ->> 'id' is not null, 'rotante vigente';
+  assert pg_temp.error_de('select app.fn_entregar_guardia(gen_random_uuid(), 5)') like 'P0001:%[ya_entregada]',
+    'rotante: ya entregada';
 end $$;
--- El jefe ve la entrega cerrada (la última del relevo).
+-- El jefe ve la entrega cerrada (la única del relevo).
 select pg_temp.como('00000000-0000-0000-0000-0000000186f1');
 do $$
 declare e jsonb := app.estado_entrega();
 begin
   assert e -> 'cerrada' ->> 'id' is not null and not (e ->> 'puedo_cerrar')::boolean;
-  assert (select count(*) from public.entregas_guardia) = 3;
+  assert (select count(*) from public.entregas_guardia) = 1, 'una sola entrega por relevo (0219)';
   assert not exists (select from public.entregas_guardia where cierre_fuera_del_relevo);
 end $$;
 
@@ -433,7 +456,7 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000186f1');
 do $$
 begin
-  assert (select count(*) from public.entregas_guardia) = 3;
+  assert (select count(*) from public.entregas_guardia) = 1, 'una sola entrega por relevo (0219)';
   assert (app.estado_entrega() -> 'cerrada' ->> 'pacientes')::integer = 5;
 end $$;
 -- Sin sesión del servicio no hay estado.
