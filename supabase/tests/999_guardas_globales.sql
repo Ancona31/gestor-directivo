@@ -434,7 +434,7 @@ begin
     ('app.pines_bloqueados()', '{authenticated}'),
     ('app.fn_desbloquear_pin(uuid)', '{authenticated}'),
     ('app.fn_restablecer_pin(uuid)', '{authenticated}'),
-    ('app.fn_estado_sesion()', '{authenticated}'),
+    ('app.fn_estado_sesion(boolean)', '{authenticated}'),
     ('app.reto_crear(uuid, text, text)', '{service_role}'),
     ('app.reto_consumir(uuid, uuid, text)', '{service_role}'),
     ('app.passkey_registrar(text, uuid, uuid, bytea, bigint, text[])', '{service_role}'),

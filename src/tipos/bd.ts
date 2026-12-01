@@ -557,7 +557,7 @@ export type Database = {
             }[]
                            },
 "fn_estado_sesion":
-{ Args: Record<PropertyKey, never>; Returns: {
+{ Args: { "p_marcar"?: boolean }; Returns: {
               "ambito": string,"bloqueo_min": number,"compartida": boolean,"estado": string,"nombre_fijo": boolean,"personal_id": string,"personal_nombre": string,"tiene_passkey": boolean,"tiene_pin": boolean
             }[]
                            },

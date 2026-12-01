@@ -16,10 +16,13 @@ type Paso = "huella" | "pin" | "pin_opcional";
  * para la computadora del piso (se puede dejar para luego).
  */
 export function Proteger({
+  destino,
   nombre,
   tienePasskey,
   tienePin,
 }: {
+  /** A dónde sigue al terminar (/hoy para el personal), sin pasar por /inicio. */
+  destino: string;
   nombre: string;
   tienePasskey: boolean;
   tienePin: boolean;
@@ -38,7 +41,7 @@ export function Proteger({
     void passkeyDisponible().then(setDisponible);
   }, []);
 
-  const terminar = () => router.replace("/inicio");
+  const terminar = () => router.replace(destino);
 
   function usarHuella() {
     setError(null);

@@ -137,9 +137,11 @@ for (const [ancho, alto, tema] of [
       await page.goto(`/censo/${evolucion.estanciaId}/cama`);
       await expect(pregunta(page)).toHaveText("¿A qué cama?");
       await foto(page, n("40-cama"));
+      // El envío pregunta primero la unidad que lo recibe (lista del jefe, 0094); su texto lo
+      // cambia el renombre a «Traslados a otra unidad»: aquí solo se exige que esté el paso.
       await page.goto(`/censo/${evolucion.estanciaId}/tercer-nivel`);
-      await expect(pregunta(page)).toHaveText("¿Qué día lo reciben?");
-      await foto(page, n("50-tercer-nivel-dia"));
+      await expect(pregunta(page)).toBeVisible();
+      await foto(page, n("50-tercer-nivel-unidad"));
       await page.goto(`/censo/${evolucion.estanciaId}/otro-servicio`);
       await boton(page, /^Medicina Interna/).click();
       await boton(page, /^Sepsis/).click();
@@ -166,12 +168,16 @@ for (const [ancho, alto, tema] of [
     await foto(page, n("73-entrega-ver-imagen"));
     await visor.getByRole("button", { name: "Cerrar" }).first().click();
     await expect(visor).toHaveCount(0);
+    // El último paso ya no dice «Entrega completa»: es «Guardia X entrega a Guardia Y» con
+    // «Entregar guardia» (0185–0187, la cierra la guardia que entrega).
+    const entregar = actual(page).getByRole("button", { name: "Entregar guardia" });
     for (let i = 0; i < 30; i++) {
-      if ((await pregunta(page).textContent()) === "Entrega completa") break;
+      if (await entregar.isVisible()) break;
       await boton(page, "Siguiente").click();
       await page.waitForTimeout(250);
     }
-    await expect(pregunta(page)).toHaveText("Entrega completa");
+    await expect(pregunta(page)).toHaveText(/entrega a/);
+    await expect(entregar).toBeVisible();
     await foto(page, n("72-entrega-resumen"));
     await ctx.close();
   });

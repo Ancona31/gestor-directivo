@@ -130,8 +130,13 @@ export async function proxy(request: NextRequest) {
       : sinTocarSesion(respuesta);
   }
 
-  // Estado del dispositivo (0080–0081); marca actividad si está vigente.
-  const dispositivo = await estadoDispositivo(cliente).catch(() => null);
+  // Estado del dispositivo (0080–0081); marca actividad si está vigente, salvo en las precargas
+  // que Next hace por su cuenta: no son uso y una en vuelo rejuvenecía una sesión ya vencida (0216).
+  const precarga =
+    request.headers.has("next-router-prefetch") ||
+    request.headers.get("sec-purpose")?.includes("prefetch") === true ||
+    request.headers.get("purpose") === "prefetch";
+  const dispositivo = await estadoDispositivo(cliente, { marcar: !precarga }).catch(() => null);
   if (!dispositivo) {
     // El jefe con su cuenta también usa las pantallas del personal (censo).
     if (!rutaDeAcceso(ruta) && (await jefeVigente(cliente).catch(() => null)))
