@@ -657,4 +657,21 @@ describe("ronda 3: laboratorios personalizados y adjuntos", () => {
       }).codigo,
     ).toBe("regla");
   });
+
+  it("una sola entrega por relevo y la hora de corte son regla con su mensaje (0219)", () => {
+    const ya = errorCenso({
+      code: "P0001",
+      message: "Ya se entregó a las 07:12",
+      hint: "ya_entregada",
+    });
+    expect(ya.codigo).toBe("regla");
+    expect(ya.message).toBe("Ya se entregó a las 07:12");
+    expect(
+      errorCenso({
+        code: "P0001",
+        message: "La entrega de las 07:00 se podía cerrar hasta las 09:00; queda como no entregada",
+        hint: "fuera_de_hora",
+      }).codigo,
+    ).toBe("regla");
+  });
 });

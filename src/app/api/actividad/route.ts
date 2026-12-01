@@ -8,9 +8,9 @@ import { estadoDispositivo } from "@/lib/datos/sesion";
  * última página. Responde el estado para que la pantalla sepa si ya se bloqueó y, en la
  * computadora del piso, quién la desbloqueó. Nunca despierta una sesión bloqueada.
  */
-async function responder() {
+async function responder(marcar: boolean) {
   const cliente = await clienteServidor();
-  const estado = await estadoDispositivo(cliente).catch(() => null);
+  const estado = await estadoDispositivo(cliente, { marcar }).catch(() => null);
   // Avisos "se registró un dispositivo nuevo con tu enlace": solo de OTROS dispositivos suyos
   // que siguen abiertos y que entraron DESPUÉS que este (al nuevo no se le avisa de los viejos).
   let avisos: { id: string; sesionId: string | null; creado: string }[] = [];
@@ -50,10 +50,12 @@ async function responder() {
   );
 }
 
+/** Lectura del estado al cambiar de pantalla: no es uso, no marca actividad (0216). */
 export async function GET() {
-  return responder();
+  return responder(false);
 }
 
+/** Latido tras un toque o una tecla: esto sí es uso. */
 export async function POST() {
-  return responder();
+  return responder(true);
 }

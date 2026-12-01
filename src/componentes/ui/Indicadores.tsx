@@ -42,7 +42,7 @@ export interface PropsIndicador {
 
 /**
  * Indicador de estado con ícono en recuadro de color + texto: "sin actualizar
- * hoy", "envío a tercer nivel", "cama en espera", "listo para alta · 2 días"…
+ * hoy", "traslado a otra unidad", "cama en espera", "listo para alta · 2 días"…
  * Nunca depende solo del color: ícono propio y texto.
  */
 export function Indicador({

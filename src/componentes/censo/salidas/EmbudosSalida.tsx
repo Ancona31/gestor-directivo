@@ -3,7 +3,7 @@
 /**
  * Los embudos de salida reales (maqueta aprobada docs/maquetas/embudos-salida.html, v2) sobre
  * EmbudoPasos: salida del operado, egreso, alta demorada, actualizar hoy, marcar grave, cambio de
- * cama, envío a tercer nivel y a cargo de otro servicio. Cada uno guarda con las acciones de
+ * cama, traslado a otra unidad y a cargo de otro servicio. Cada uno guarda con las acciones de
  * `acciones-salidas.ts` y deja la pantalla "Hecho" con Deshacer cuando la base lo permite.
  */
 import Link from "next/link";
@@ -36,6 +36,7 @@ import {
   actualizarHoyAccion,
   altaDemoradaAccion,
   cambiarCamaAccion,
+  cambiarEstadoAccion,
   cancelarTercerNivelAccion,
   deshacerEgresoAccion,
   egresarAccion,
@@ -69,16 +70,19 @@ import {
   pasosAltaDemorada,
   pasosCama,
   pasosEgreso,
+  pasosEstado,
   pasosGrave,
   pasosOtroServicio,
   pasosSalida,
   pasosTercerNivel,
   planEgreso,
+  planEstado,
   planOtroServicio,
   planSalida,
   planTercerNivel,
   textoConfirmarEgreso,
   textoGuardarSalida,
+  textoHoraEgreso,
   valor,
   type ContextoEgreso,
   type ContextoOtroServicio,
@@ -303,11 +307,10 @@ export function EmbudoSalida({
 // ── Egreso ─────────────────────────────────────────────────────────────────────
 export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: ContextoEgreso }) {
   const borrador = useBorradorSalida(p, "egreso", "Egreso");
+  // Reloj del embudo: «Ahora» y «Hace 1 h» se cuentan desde que se abrió.
+  const ctx = useMemo(() => ({ ...contexto, ahora: new Date() }), [contexto]);
   const inicial = useMemo(() => egresoPrecargado(contexto.estado), [contexto.estado]);
-  const pasos = useCallback(
-    (a: Respuestas) => pasosEgreso(a, contexto, inicial),
-    [contexto, inicial],
-  );
+  const pasos = useCallback((a: Respuestas) => pasosEgreso(a, ctx, inicial), [ctx, inicial]);
   return (
     <ConHecho
       estanciaId={p.estanciaId}
@@ -343,7 +346,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
             </>
           )}
           alGuardar={async (a) => {
-            const plan = planEgreso(a, contexto);
+            const plan = planEgreso(a, ctx);
             const r = await egresarAccion(p.estanciaId, plan);
             if (r.ok) {
               const defuncion = plan.tipo === "defuncion";
@@ -373,7 +376,16 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                   titulo: defuncion
                     ? "Defunción registrada"
                     : `Egresado · ${textoConfirmarEgreso(a).replace("Egresar · ", "")}`,
-                  detalle: plan.destino ? `${p.nombre} · a ${plan.destino}` : p.nombre,
+                  detalle: [
+                    p.nombre,
+                    plan.destino ? `a ${plan.destino}` : null,
+                    // La hora real, si se registró después (queda marcado en la base).
+                    r.valor.registradoDespues && r.valor.egresoEn
+                      ? `${defuncion ? "a las" : "egresó"} ${textoHoraEgreso(r.valor.egresoEn, ctx.ahora)} · registrado después`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
                   icono: defuncion ? "documento" : "puerta",
                   color: defuncion ? "gris" : "verde",
                   deshacer: {
@@ -424,6 +436,58 @@ export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
                     : null,
                 textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[p.estado].toLowerCase()}`,
               });
+            return aGuardado(r);
+          }}
+          alSalir={salir}
+        />
+      )}
+    />
+  );
+}
+
+// ── Cambiar estado a mano (un toque; motivo donde la base lo pide) ─────────────
+const COLOR_ESTADO: Partial<Record<EstadoEstancia, PropsHecho["color"]>> = {
+  en_evolucion: "naranja",
+  alta_demorada: "naranja",
+  prealta: "turquesa",
+  listo_para_alta: "verde",
+};
+
+export function EmbudoEstado({ p }: { p: PacienteSalida }) {
+  const borrador = useBorradorSalida(p, "estado", "Cambiar estado");
+  const pasos = useCallback((a: Respuestas) => pasosEstado(a, p.estado), [p.estado]);
+  return (
+    <ConHecho
+      estanciaId={p.estanciaId}
+      render={(listo, salir) => (
+        <EmbudoPasos
+          borrador={borrador}
+          titulo={() => "Cambiar estado"}
+          resuelto={<Resuelto p={p} />}
+          pasos={pasos}
+          unaPregunta
+          alGuardar={async (a) => {
+            const plan = planEstado(a);
+            const r = await cambiarEstadoAccion(p.estanciaId, plan.estado, plan.motivo);
+            if (r.ok) {
+              const quedo = r.valor.estado;
+              listo({
+                titulo: ETIQUETA_ESTADO[quedo],
+                detalle: `${p.nombre}${plan.motivo ? ` · ${plan.motivo.toLowerCase()}` : ""} · antes: ${ETIQUETA_ESTADO[p.estado].toLowerCase()}`,
+                icono: quedo === "alta_demorada" ? "pausa" : "cheque",
+                color: COLOR_ESTADO[quedo] ?? "azul",
+                deshacer:
+                  quedo !== p.estado
+                    ? {
+                        hacer: async () =>
+                          errorDe(
+                            await volverAEstadoAccion(p.estanciaId, p.estado, p.estadoMotivo),
+                          ),
+                      }
+                    : null,
+                textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[p.estado].toLowerCase()}`,
+              });
+            }
             return aGuardado(r);
           }}
           alSalir={salir}
@@ -624,9 +688,10 @@ export function EmbudoCama({
                   : p.camaAjena
                     ? "Sin cama · pendiente de anotarla"
                     : "En espera de cama",
-                detalle: p.espera && r.valor.cama
-                  ? `${p.nombre} · esperó ${tiempoEsperaDe(p.espera)} en ${p.espera.lugar}`
-                  : `${p.nombre} · antes ${p.cama ?? "en espera"}`,
+                detalle:
+                  p.espera && r.valor.cama
+                    ? `${p.nombre} · esperó ${tiempoEsperaDe(p.espera)} en ${p.espera.lugar}`
+                    : `${p.nombre} · antes ${p.cama ?? "en espera"}`,
                 icono: "cama",
                 color: "azul",
                 deshacer: {
@@ -643,7 +708,7 @@ export function EmbudoCama({
   );
 }
 
-// ── Envío a tercer nivel ───────────────────────────────────────────────────────
+// ── Traslado a otra unidad ───────────────────────────────────────────────────────
 export function EmbudoTercerNivel({
   p,
   unidades,
@@ -652,7 +717,7 @@ export function EmbudoTercerNivel({
   /** Lista de unidades de destino que teclea el jefe (más "Otra"). */
   unidades: readonly string[];
 }) {
-  const borrador = useBorradorSalida(p, "tercer-nivel", "Envío a tercer nivel");
+  const borrador = useBorradorSalida(p, "tercer-nivel", "Traslado a otra unidad");
   const ahora = useMemo(() => new Date(), []);
   const pasos = useCallback(
     (a: Respuestas) => pasosTercerNivel(a, ahora, "", undefined, unidades),
@@ -664,20 +729,20 @@ export function EmbudoTercerNivel({
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
-          titulo={() => "Envío a tercer nivel"}
+          titulo={() => "Traslado a otra unidad"}
           resuelto={<Resuelto p={p} />}
           iconoResuelto="ambulancia"
           pasos={pasos}
-          textoConfirmar={() => "Registrar envío"}
+          textoConfirmar={() => "Registrar traslado"}
           abajoDelResumen={(a) => (
             <>
               <EstadoResumen
                 color="amarillo"
-                titulo="Queda en evolución · envío a tercer nivel"
+                titulo="Queda en evolución · traslado a otra unidad"
                 detalle="Con su indicador en el censo y en la entrega de guardia."
               />
               {!a.tfo || a.tfo === "__despues" ? (
-                <PendientesResumen pendientes={[{ texto: "Capturar folio de tercer nivel" }]} />
+                <PendientesResumen pendientes={[{ texto: "Capturar folio del traslado" }]} />
               ) : null}
             </>
           )}
@@ -689,7 +754,7 @@ export function EmbudoTercerNivel({
             );
             if (r.ok)
               listo({
-                titulo: "Envío a tercer nivel",
+                titulo: "Traslado a otra unidad",
                 detalle: [
                   p.nombre,
                   destinoElegido(a),
@@ -704,7 +769,7 @@ export function EmbudoTercerNivel({
                 icono: "ambulancia",
                 color: "naranja",
                 deshacer: {
-                  etiqueta: "Cancelar el envío",
+                  etiqueta: "Cancelar el traslado",
                   hacer: async () => {
                     const e = errorDe(await cancelarTercerNivelAccion(p.estanciaId));
                     if (e || p.estado === "en_evolucion") return e;
@@ -713,7 +778,7 @@ export function EmbudoTercerNivel({
                     );
                   },
                 },
-                textoDeshecho: "Envío cancelado",
+                textoDeshecho: "Traslado cancelado",
               });
             return aGuardado(r);
           }}

@@ -18,6 +18,13 @@ export const CACHE_OCR = "gestor-ocr-v1";
 export const PESO_DESCARGA = 0.85;
 /** Tope del avance estimado: no se llega a 100 % hasta que de verdad está listo. */
 export const TOPE_ESTIMADO = 95;
+/**
+ * Sin ningún avance real (bytes descargados o el motor listo) durante este tiempo, la preparación
+ * se da por fallida: «No se pudo descargar el lector» con «Reintentar», y siempre se puede escribir
+ * a mano (decisión del dueño, 1 dic). Sin tope, una respuesta atorada dejaba la pantalla de
+ * configuración indefinidamente.
+ */
+export const TOPE_SIN_AVANCE_MS = 60_000;
 
 export interface ArchivoOcr {
   /** Ruta en este sitio (/ocr/…). */
@@ -53,6 +60,7 @@ export class Preparacion<T> {
     private readonly crear: (herramientas: {
       descargar: (archivos: ArchivoOcr[]) => Promise<ArrayBuffer[]>;
     }) => Promise<T>,
+    private readonly topeSinAvanceMs = TOPE_SIN_AVANCE_MS,
   ) {}
 
   get estado(): EstadoPreparacion {
@@ -72,17 +80,39 @@ export class Preparacion<T> {
   obtener(): Promise<T> {
     if (this.promesa) return this.promesa;
     this.fijar({ fase: "preparando", fraccion: 0, descargando: false });
-    this.promesa = this.crear({
+    // Vigía: cada avance real lo reinicia; sin avance en `topeSinAvanceMs`, la preparación falla
+    // (lo que siga llegando de este intento se ignora: «Reintentar» empieza otro).
+    let ultimoAvance = Date.now();
+    let vigente = true;
+    let vigia: ReturnType<typeof setInterval> | undefined;
+    const sinAvance = new Promise<never>((_, rechazar) => {
+      vigia = setInterval(
+        () => {
+          if (Date.now() - ultimoAvance >= this.topeSinAvanceMs)
+            rechazar(new Error("El lector no avanzó: tiempo agotado"));
+        },
+        Math.min(1_000, this.topeSinAvanceMs),
+      );
+    });
+    const intento = this.crear({
       descargar: (archivos) =>
-        descargarConProgreso(archivos, (fraccion, descargando) =>
-          this.fijar({ fase: "preparando", fraccion: fraccion * PESO_DESCARGA, descargando }),
-        ),
-    }).then(
+        descargarConProgreso(archivos, (fraccion, descargando) => {
+          ultimoAvance = Date.now();
+          if (vigente)
+            this.fijar({ fase: "preparando", fraccion: fraccion * PESO_DESCARGA, descargando });
+        }),
+    });
+    intento.catch(() => undefined);
+    const promesa: Promise<T> = Promise.race([intento, sinAvance]).finally(() =>
+      clearInterval(vigia),
+    );
+    this.promesa = promesa.then(
       (motor) => {
         this.fijar({ fase: "lista" });
         return motor;
       },
       (e: unknown) => {
+        vigente = false;
         this.promesa = null;
         this.fijar({
           fase: "error",

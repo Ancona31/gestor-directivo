@@ -65,6 +65,8 @@ const trazos = {
   "chevron-arriba": <path d="m6 15 6-6 6 6" />,
   "chevron-derecha": <path d="m9 6 6 6-6 6" />,
   ordenar: <path d="m8 9 4-4 4 4M8 15l4 4 4-4" />,
+  /** Asa para arrastrar una fila (listas reordenables). */
+  asa: <path d="M5 8.5h14M5 12h14M5 15.5h14" />,
   columnas: (
     <>
       <rect x="3.5" y="4.5" width="17" height="15" rx="2" />

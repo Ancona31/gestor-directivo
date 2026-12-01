@@ -11,7 +11,7 @@
  * que también decide cuándo y cómo se guarda (una sola operación: app.fn_capturar_bateria).
  * Nada de fecha por omisión: sin elegirla, la pantalla no deja guardar.
  */
-import { useId, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Icono, clases } from "@/componentes/ui";
 import {
   ETIQUETA_ATAJO,
@@ -83,6 +83,28 @@ export function CapturaBateria({
 }: PropsCapturaBateria) {
   const base = useId();
   const lista = useRef<HTMLDivElement>(null);
+  /**
+   * Foco que se debe poner en cuanto se pinte lo que se acaba de cambiar (el renglón nuevo de
+   * «Agregar otro», o el primer renglón vacío tras elegir el día). Va en un efecto de diseño, en el
+   * mismo cuadro del toque, y no en un temporizador: con el teléfono ocupado el temporizador
+   * llegaba tarde y le quitaba el foco al campo donde ya se estaba escribiendo (el valor caía en
+   * el nombre: e2e/censo-adjuntos «laboratorios»).
+   */
+  const [enfocar, setEnfocar] = useState<{ otro: string } | "vacio" | null>(null);
+  useLayoutEffect(() => {
+    if (!enfocar) return;
+    const raiz = lista.current;
+    const destino =
+      enfocar === "vacio"
+        ? Array.from(
+            raiz?.querySelectorAll<HTMLInputElement>("input[data-bateria-campo]") ?? [],
+          ).find((i) => !i.value)
+        : raiz?.querySelector<HTMLInputElement>(`[data-otro="${enfocar.otro}"] input`);
+    // Aún no está en pantalla (quien controla el borrador no ha pintado): se espera al siguiente.
+    if (enfocar !== "vacio" && !destino) return;
+    destino?.focus({ preventScroll: true });
+    setEnfocar(null);
+  }, [enfocar, b]);
   const hoy = fechaMerida();
   const minimo = ingresoEn ? restarDias(fechaMerida(new Date(ingresoEn)), 30) : undefined;
   const atajo: AtajoFecha | null = b.fecha
@@ -109,15 +131,8 @@ export function CapturaBateria({
 
   function elegir(a: AtajoFecha) {
     alCambiar((x) => conAtajo(x, a));
-    if (a !== "otra") {
-      // La fecha ya está: al primer renglón vacío.
-      window.setTimeout(() => {
-        const vacio = Array.from(
-          lista.current?.querySelectorAll<HTMLInputElement>("input[data-bateria-campo]") ?? [],
-        ).find((i) => !i.value);
-        vacio?.focus({ preventScroll: true });
-      }, 0);
-    }
+    // La fecha ya está: al primer renglón vacío.
+    if (a !== "otra") setEnfocar("vacio");
   }
 
   const cambiarOtro = (id: string, cambio: Partial<OtroBateria>) =>
@@ -287,13 +302,7 @@ export function CapturaBateria({
                 ...x,
                 otros: [...x.otros, { id, nombre: "", valor: "", unidad: "" }],
               }));
-              window.setTimeout(
-                () =>
-                  lista.current
-                    ?.querySelector<HTMLInputElement>(`[data-otro="${id}"] input`)
-                    ?.focus(),
-                0,
-              );
+              setEnfocar({ otro: id });
             }}
             className="boton-resorte inline-flex min-h-11 items-center gap-2 self-start rounded-full px-2 text-subencabezado font-medium text-acento"
           >

@@ -23,6 +23,7 @@ import {
   unidadesDestinoAccion,
   vigenciaLabsAccion,
 } from "./censo-acciones";
+import { CorteEntrega } from "./CorteEntrega";
 import { UmbralEspera } from "./UmbralEspera";
 import { UmbralFuera } from "./UmbralFuera";
 
@@ -60,12 +61,14 @@ export function CensoServicio({
   alertaHoras = UMBRAL_ANTIGUEDAD_FABRICA,
   fueraHoras,
   esperaHoras,
+  esperaDelTipo = null,
+  corteEntrega,
   vigenciaDias = VIGENCIA_LABS_FABRICA,
 }: {
   camas: Cama[];
   carga: CargaPorMedico | null;
   invalidadas: EstanciaInvalidada[];
-  /** Lista de unidades de destino (envío a tercer nivel y traslado), en su orden. */
+  /** Lista de unidades de destino (traslado a otra unidad y traslado), en su orden. */
   unidades: string[];
   /** Horas sin resolver a partir de las cuales un pendiente es alerta (0142). */
   alertaHoras?: number;
@@ -73,6 +76,10 @@ export function CensoServicio({
   fueraHoras?: number;
   /** Horas esperando cama a partir de las cuales se resalta (0193). */
   esperaHoras?: number;
+  /** El que asigna el tipo de hospital (0205, 0217); null sin tipo elegido. */
+  esperaDelTipo?: number | null;
+  /** Hora de corte de la entrega de guardia («HH:MM», 0219). */
+  corteEntrega?: string;
   /** Días de vigencia de los laboratorios prequirúrgicos desde la toma (0155). */
   vigenciaDias?: number;
 }) {
@@ -249,7 +256,9 @@ export function CensoServicio({
 
       <UmbralFuera horas={fueraHoras} />
 
-      <UmbralEspera horas={esperaHoras} />
+      <UmbralEspera horas={esperaHoras} delTipo={esperaDelTipo} />
+
+      <CorteEntrega hora={corteEntrega} />
 
       <Lista
         titulo="Vigencia de laboratorios prequirúrgicos"
@@ -322,7 +331,7 @@ export function CensoServicio({
 
       <Lista
         titulo={`Unidades de destino · ${unidades.length}`}
-        pie="Se ofrecen al registrar un envío a tercer nivel o un egreso por traslado, siempre con «Otra» para escribirla. Quitar una no cambia los traslados ya registrados."
+        pie="Se ofrecen al registrar un traslado a otra unidad o un egreso por traslado, siempre con «Otra» para escribirla. Quitar una no cambia los traslados ya registrados."
       >
         {unidades.map((u) => (
           <FilaLista

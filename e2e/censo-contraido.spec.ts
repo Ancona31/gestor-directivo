@@ -31,12 +31,9 @@ let erroresDePagina: string[] = [];
 test.beforeEach(async ({ context, page }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
   erroresDePagina = [];
-  page.on("pageerror", (e) => {
-    // Promesa sin atrapar de una View Transition saltada por otra (atajos seguidos): ajena a este
-    // defecto y sin efecto visible; queda anotada en el reporte para quien revisa transiciones.
-    if (e.name === "AbortError" && /Transition was skipped/.test(e.message)) return;
-    erroresDePagina.push(`${e.name}: ${e.message}`);
-  });
+  // Sin filtros: la View Transition saltada ya no deja su AbortError sin atrapar (611bf5e,
+  // navegacion-transicion.tsx atrapa ready, finished y updateCallbackDone).
+  page.on("pageerror", (e) => erroresDePagina.push(`${e.name}: ${e.message}`));
 });
 
 const WEBKIT_LOCAL = "/opt/pw-browsers/webkit-2359/pw_run.sh";
@@ -388,6 +385,20 @@ test.describe("la ficha que falla al cargar", () => {
       });
     };
     await page.route("**/censo**", desconocida);
+    // La app recarga SOLA 1.2 s después del aviso (temporizador). Con la máquina ocupada la
+    // recarga llegaba antes de que la prueba mirara el aviso o de que empezara a esperar el
+    // «load» (que ya había pasado: 15 s en vano). Se retiene la recarga hasta haber mirado el
+    // aviso (la página vieja sigue a la vista mientras la navegación espera) y el «load» se
+    // espera desde antes de soltarla.
+    let soltar: () => void = () => undefined;
+    const retenida = new Promise<void>((r) => (soltar = r));
+    const recarga = async (ruta: import("@playwright/test").Route) => {
+      if (!ruta.request().isNavigationRequest()) return ruta.fallback();
+      await retenida;
+      await ruta.fallback();
+    };
+    const esElCenso = (u: URL) => u.pathname === "/censo";
+    await page.route(esElCenso, recarga);
     await celda(page, OTRO).click();
     await esperarInspectorVisible(tabla(page));
     const aviso = page.locator("[data-version-nueva]");
@@ -395,7 +406,10 @@ test.describe("la ficha que falla al cargar", () => {
     await expect(aviso).toContainText("Hay una versión nueva de la app");
     // Ya desplegada la versión "nueva", la recarga la trae.
     await page.unroute("**/censo**", desconocida);
-    await page.waitForEvent("load", { timeout: 15_000 });
+    const cargo = page.waitForEvent("load", { timeout: 15_000 });
+    soltar();
+    await cargo;
+    await page.unroute(esElCenso, recarga);
     await expect(page).toHaveURL(/\/censo$/);
     await esperarHidratacion(fila(page, OTRO));
     await expect(aviso).toHaveCount(0);

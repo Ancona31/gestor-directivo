@@ -15,7 +15,6 @@ import {
   Icono,
   IndicadorActividad,
   Indicador,
-  Insignia,
   Lista,
   Menu,
   Pantalla,
@@ -32,11 +31,17 @@ import {
   fueraSinCama,
   umbralEsperaCama,
   porTiempoDeEspera,
+  esOrdenable,
+  ordenarSegun,
+  type ColumnaOrdenable,
   type EstadoEstancia,
 } from "@/lib/dominio/censo";
 import { crearPendienteAccion } from "../_piso/acciones";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { useImprimirCenso } from "./imprimir";
+import { PanelColumnas, useColumnasApagadas, useOrdenColumnas } from "./PanelColumnas";
+import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
+import { useDetallesPersonal } from "../_piso/detalles-personal";
 import { AvisoSesionVencida } from "../_piso/Estados";
 import { MarcaEspera, TiempoEspera } from "../_piso/EsperaCama";
 import { MarcaFuera } from "../_piso/FueraDeUnidad";
@@ -85,11 +90,17 @@ function nivelHb(p: PacienteDelCenso): "rojo" | "amarillo" | null {
   return a.length ? "amarillo" : null;
 }
 
+const SIN_OCULTAS: string[] = [];
+
 function etiquetaFila(p: PacienteDelCenso) {
   return `${p.paciente.nombre}, ${textoCama(p.cama, camaAjena(p)).toLowerCase()}`;
 }
 
-/** Columnas de la tabla densa (§11). Solo la cama queda fija; nombre y NSS no se ocultan. */
+/**
+ * Columnas de la tabla densa (§11). Solo la cama queda fija (siempre al inicio); nombre y NSS no
+ * se ocultan. El orden del resto es el del servicio (lo dicta el jefe, 0206): aquí van en el de
+ * fábrica y `ordenarSegun` las acomoda.
+ */
 const columnas: ColumnaDatos<PacienteDelCenso>[] = [
   {
     clave: "cama",
@@ -176,7 +187,7 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
           <Indicador
             icono="enviar"
             tono="indigo"
-            texto="Envío a tercer nivel"
+            texto="Traslado a otra unidad"
             soloIcono
             className="[&>span]:size-[18px]! [&>span]:rounded-[5px]!"
           />
@@ -191,6 +202,7 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
           />
         ) : null}
         <MarcaAdjuntos p={p} />
+        <MarcaCadera p={p} />
         {p.fuera ? (
           <MarcaFueraFila
             f={p.fuera}
@@ -268,6 +280,8 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
     titulo: "Médico tratante",
     ancho: 150,
     valor: (p) => p.medico_tratante?.nombre ?? "",
+    // Tratante temporal (un residente): su grado y guardia junto al nombre, como en la ficha.
+    celda: (p) => <CeldaMedico p={p} />,
     secundaria: true,
   },
   {
@@ -280,8 +294,17 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
     texto: (p) => ETIQUETA_ESTADO[p.estadoEfectivo],
     celda: (p) => {
       const s = semaforoDe(p);
+      // Un clic en el estado abre "Cambiar estado" (el mismo embudo de la ficha); el resto de
+      // la fila abre la ficha.
       return (
-        <span className="inline-flex items-center gap-1.5">
+        <EnlaceTransicion
+          href={`/censo/${p.estancia_id}/estado`}
+          transicion="presentar"
+          aria-label={`Cambiar estado de ${p.paciente.nombre} (ahora ${ETIQUETA_ESTADO[p.estadoEfectivo]})`}
+          title="Cambiar estado"
+          data-cambiar-estado=""
+          className="-mx-1 inline-flex max-w-full items-center gap-1.5 rounded-[0.375rem] px-1 [@media(hover:hover)]:hover:bg-relleno"
+        >
           {s ? (
             <Semaforo
               estado={s}
@@ -290,10 +313,12 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
               className="size-4!"
             />
           ) : null}
-          <span className={p.alertaTiempo ? "font-semibold text-naranja-texto" : ""}>
+          <span
+            className={clases("truncate", p.alertaTiempo && "font-semibold text-naranja-texto")}
+          >
             {ETIQUETA_ESTADO[p.estadoEfectivo]}
           </span>
-        </span>
+        </EnlaceTransicion>
       );
     },
   },
@@ -448,19 +473,41 @@ function Contenido({
   const [estado, setEstado] = useState<EstadoEstancia | "graves" | "espera" | null>(null);
   const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
   const [activa, setActiva] = useState<string | null>(pacienteInicial);
-  const [ocultas, setOcultas] = useState<string[]>(["ingreso", "valoraciones"]);
+  // Lo que cada quien oculta en su pantalla (no cambia el impreso ni a los demás). El jefe ve el
+  // censo tal como lo configuró para el servicio (0218): sus casillas son las del servicio.
+  const [ocultasPropias, setOcultas] = useState<string[]>(["ingreso", "valoraciones"]);
+  const ocultas = esJefe ? SIN_OCULTAS : ocultasPropias;
   const [densidad, setDensidad] = useState<"compacta" | "comoda">("compacta");
   const buscador = useRef<HTMLInputElement>(null);
   const [arribaInspector, setArribaInspector] = useState(68);
   const [agregarA, setAgregarA] = useState<string | null>(null);
   const [, iniciarRapido] = useTransition();
-  const columnasVista = useMemo(
-    () =>
-      esJefe
-        ? [columnas[0], columnaTareaJefe((p) => setAgregarA(p.estancia_id)), ...columnas.slice(1)]
-        : columnas,
-    [esJefe],
-  );
+  // Orden de columnas del servicio: la cama fija al inicio; solo el jefe las mueve.
+  const ordenColumnas = useOrdenColumnas(censo.config.orden_columnas, esJefe);
+  const { orden } = ordenColumnas;
+  // Columnas que lleva el censo del servicio (0218): las apagadas no salen en ninguna pantalla.
+  const columnasServicio = useColumnasApagadas(censo.config.columnas_apagadas, esJefe);
+  const { apagadas } = columnasServicio;
+  const columnasVista = useMemo(() => {
+    const resto = ordenarSegun(columnas.slice(1), orden)
+      .filter((c) => !(apagadas as readonly string[]).includes(c.clave))
+      .map((c) => (esJefe ? { ...c, movible: true } : c));
+    return esJefe
+      ? [columnas[0], columnaTareaJefe((p) => setAgregarA(p.estancia_id)), ...resto]
+      : [columnas[0], ...resto];
+  }, [esJefe, orden, apagadas]);
+  const moverColumna = (clave: string, destino: number) => {
+    if (!esOrdenable(clave)) return;
+    const visibles = columnasVista
+      .filter((c) => c.movible && (c.ocultable === false || !ocultas.includes(c.clave)))
+      .map((c) => c.clave)
+      .filter(esOrdenable);
+    ordenColumnas.moverEnTabla(visibles, clave, destino);
+  };
+  const alternarColumna = (clave: ColumnaOrdenable) =>
+    esJefe
+      ? columnasServicio.alternar(clave)
+      : setOcultas((o) => (o.includes(clave) ? o.filter((x) => x !== clave) : [...o, clave]));
 
   // El conteo de pendientes descuenta los resueltos con un toque que aún no llegan del servidor.
   const pacientes = useMemo(
@@ -651,11 +698,7 @@ function Contenido({
         <Pantalla
           titulo="Censo"
           subtitulo={`${servicio} · bitácora desde las 07:00 · ${plural(pacientes.length, "paciente", "pacientes")}`}
-          izquierda={
-            <Insignia tono="amarillo" icono="atencion">
-              Datos de prueba
-            </Insignia>
-          }
+          izquierda={<AvisoDatosPrueba />}
           acciones={
             <Menu
               etiqueta="Opciones del censo"
@@ -775,29 +818,19 @@ function Contenido({
                 }
                 claseDisparador={claseBotonBarra(medico !== null)}
               />
-              <Menu
-                etiqueta="Columnas visibles"
-                titulo="Columnas"
-                compacto
-                disparador={
-                  <span className="inline-flex items-center gap-1.5">
-                    <Icono nombre="columnas" tamano={16} />
-                    Columnas
-                  </span>
-                }
+              <PanelColumnas
+                orden={orden}
+                ocultas={ocultas}
+                apagadas={apagadas}
+                fijasVisibles={columnas.filter((c) => c.ocultable === false).map((c) => c.clave)}
+                esJefe={esJefe}
+                alAlternar={alternarColumna}
+                alMover={ordenColumnas.moverEnPanel}
+                alRestablecer={() => {
+                  ordenColumnas.restablecer();
+                  columnasServicio.restablecer();
+                }}
                 claseDisparador={claseBotonBarra(false)}
-                opciones={columnas
-                  .filter((col) => !col.fija && col.ocultable !== false)
-                  .map((col) => ({
-                    etiqueta: col.titulo,
-                    marcada: !ocultas.includes(col.clave),
-                    alElegir: () =>
-                      setOcultas((o) =>
-                        o.includes(col.clave)
-                          ? o.filter((x) => x !== col.clave)
-                          : [...o, col.clave],
-                      ),
-                  }))}
               />
               <BotonHerramienta
                 etiqueta={densidad === "compacta" ? "Densidad cómoda" : "Densidad compacta"}
@@ -866,6 +899,7 @@ function Contenido({
             alCopiar={(m) => piso.avisar({ titulo: m, icono: "copiar", tono: "verde" })}
             etiquetaFila={etiquetaFila}
             ordenInicial={{ clave: "estado", direccion: "asc" }}
+            alMoverColumna={esJefe ? moverColumna : undefined}
             altoMaximo="calc(100dvh - 6.75rem)"
             vacio={vacio}
           />
@@ -978,6 +1012,7 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
       titulo={
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate font-semibold">{p.paciente.nombre}</span>
+          <MarcaCadera p={p} />
           <AlertasEnLinea
             soloIcono
             alergias={p.paciente.alergias}
@@ -1034,6 +1069,52 @@ function CeldaEspera({ p }: { p: PacienteDelCenso }) {
       <span className="truncate">{lugar}</span>
       <span className="text-pie font-normal text-texto-secundario">
         <TiempoEspera e={e} umbral={piso.umbralEspera} />
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Reloj de la meta de tiempo (fractura de cadera; decisión del dueño, 1 dic): las horas que lleva
+ * desde la llegada (o el ingreso) mientras no entra a quirófano. Discreta; en atención al acercarse
+ * (amarillo, 24 h de fábrica) y al pasar la meta (rojo, 48 h).
+ */
+function MarcaCadera({ p }: { p: PacienteDelCenso }) {
+  const r = p.relojMeta;
+  if (!r || r.detenido) return null;
+  return (
+    <span
+      data-reloj-cadera={r.nivel}
+      title={`${r.nombre}: ${Math.floor(r.horas)} h desde la llegada`}
+      className={clases(
+        "inline-flex shrink-0 items-center gap-0.5 text-pie tabular-nums",
+        r.nivel === "rojo"
+          ? "font-semibold text-rojo-texto"
+          : r.nivel === "amarillo"
+            ? "font-semibold text-naranja-texto"
+            : "text-texto-secundario",
+      )}
+    >
+      <Icono nombre="reloj" tamano={12} grosor={2.2} />
+      {Math.floor(r.horas)} h
+    </span>
+  );
+}
+
+/** Médico tratante; si es temporal (residente), «R2 · Guardia A · temporal» debajo. */
+function CeldaMedico({ p }: { p: PacienteDelCenso }) {
+  const t = p.medico_tratante;
+  if (!t?.temporal) return <>{t?.nombre ?? ""}</>;
+  return <CeldaTemporal id={t.id} nombre={t.nombre} />;
+}
+
+function CeldaTemporal({ id, nombre }: { id: string; nombre: string | null }) {
+  const detalles = useDetallesPersonal();
+  return (
+    <span className="flex min-w-0 flex-col leading-tight" data-tratante-temporal="">
+      <span className="truncate">{nombre ?? ""}</span>
+      <span className="truncate text-leyenda text-texto-secundario">
+        {[detalles[id], "temporal"].filter(Boolean).join(" · ")}
       </span>
     </span>
   );

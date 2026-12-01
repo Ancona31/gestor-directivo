@@ -370,7 +370,7 @@ async function accionesDeJefe(page: Page, servicioId: string, cama: string, paci
   await page
     .getByRole("region", { name: "Pacientes del censo (datos de prueba)" })
     .locator("tr[data-clave]", { hasText: paciente })
-    .locator('td[data-columna="numero"]')
+    .locator('td[data-columna="edad"]')
     .click();
   const ficha = page.getByRole("complementary", { name: paciente });
   const mas = ficha.getByRole("button", { name: /^Más/ });

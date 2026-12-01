@@ -3,6 +3,10 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/tipos/bd";
 
+// La entrega de guardia se puede cerrar todo el relevo (corte 19:00, 0219): las pruebas no
+// dependen de la hora del día. El corte de las 09:00 se prueba en SQL (219) y en entrega-relevo.
+export const BANDERAS_E2E = { censo: { entrega_hora_corte: "19:00" } };
+
 /**
  * Apoyo de las pruebas E2E contra el Supabase LOCAL (`npm run supabase:local`): siembra
  * datos ficticios y hace de "la base" (crear y revocar enlaces y sesiones) con la clave
@@ -214,7 +218,7 @@ export async function sembrarJefatura(
   sinError(
     await bd
       .from("configuracion_servicio")
-      .insert({ servicio_id: servicioId, unidad_id: unidadId }),
+      .insert({ servicio_id: servicioId, unidad_id: unidadId, banderas: BANDERAS_E2E }),
     "configuración",
   );
   const { data: cuenta, error } = await bd.auth.admin.createUser({

@@ -74,7 +74,7 @@ async function abrirFicha(page: Page, nombre: string) {
   await page
     .getByRole("region", { name: "Pacientes del censo (datos de prueba)" })
     .locator("tr[data-clave]", { hasText: nombre })
-    .locator('td[data-columna="numero"]')
+    .locator('td[data-columna="edad"]')
     .click();
   const ficha = page.getByRole("complementary", { name: nombre });
   await expect(ficha).toBeVisible();

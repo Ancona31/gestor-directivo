@@ -18,7 +18,7 @@ import { usarRecorte } from "./apoyo/recorte";
  * con la fricción medida desde la ficha ("Fila" = abrir al paciente en el censo = 1 toque):
  *   salida por alta 4 · egreso de un listo para alta 4 · sin ambulancia → alta demorada 4 ·
  *   defunción 5 · alta demorada 4 (la ficha no tiene el atajo directo) · actualizar hoy 3 ·
- *   cambio de cama 4 · tercer nivel 8 (1 escrito; la unidad de destino es de un toque) · otro
+ *   cambio de cama 4 · traslado a otra unidad 8 (1 escrito; la unidad de destino es de un toque) · otro
  *   servicio 7 · traslado 7 (desde un listo para alta) · entrega: una pantalla por paciente más una portada por sección y el
  *   toque en quien recibe (cierra y queda registrada).
  */
@@ -296,7 +296,7 @@ test("cambio de cama del catálogo: 4 toques y Deshacer", async ({ page }) => {
   expect((await estancia(estanciaId))?.cama).toBe("209");
 });
 
-test("envío a tercer nivel: 8 toques y 1 escrito; unidad de la lista del jefe; queda en evolución con su folio", async ({
+test("traslado a otra unidad: 8 toques y 1 escrito; unidad de la lista del jefe; queda en evolución con su folio", async ({
   page,
 }) => {
   const s = await preparar();
@@ -309,7 +309,7 @@ test("envío a tercer nivel: 8 toques y 1 escrito; unidad de la lista del jefe; 
   const m = new Medidor(page);
   await m.fila(estanciaId);
   await m.toca(masDeLaFicha(page));
-  await m.toca(page.getByRole("link", { name: /^Envío a tercer nivel/ }).first());
+  await m.toca(page.getByRole("link", { name: /^Traslado a otra unidad/ }).first());
   await expect(pregunta(page)).toHaveText("¿Qué unidad lo recibe?");
   await expect(opcion(page, "Otra unidad")).toBeVisible();
   await m.toca(opcion(page, "UMAE de Prueba Uno"));
@@ -318,8 +318,8 @@ test("envío a tercer nivel: 8 toques y 1 escrito; unidad de la lista del jefe; 
   await m.toca(actual(page).getByRole("button", { name: "08:00" }));
   await m.escribe(embudo(page).getByLabel("Folio", { exact: true }), "3n-2026-0512", "folio");
   await m.toca(opcion(page, "Continuar"));
-  await m.toca(opcion(page, "Registrar envío"));
-  await expect(resultado(page)).toHaveText("Envío a tercer nivel");
+  await m.toca(opcion(page, "Registrar traslado"));
+  await expect(resultado(page)).toHaveText("Traslado a otra unidad");
   expect(m.toques).toBeLessThanOrEqual(8);
   expect(m.escritos.size).toBeLessThanOrEqual(1);
   const e = await estancia(estanciaId);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useConsultaMedia } from "@/componentes/calendario/useConsultaMedia";
 import { copiarTexto, Icono, Inspector, PantallaEmpujada } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import { camaAjena } from "@/lib/dominio/censo";
@@ -9,6 +10,8 @@ import { LimiteFicha } from "./LimiteFicha";
 import { textoCama } from "./piezas";
 
 export const ANCHO_INSPECTOR = 392;
+/** Desde aquí la ficha es inspector (lg de Tailwind, el mismo corte que la hoja y el inspector). */
+const CONSULTA_ESCRITORIO = "(min-width: 1024px)";
 
 /**
  * La ficha del paciente elegido en sus dos presentaciones: empujada de lado en el teléfono (7A)
@@ -26,6 +29,10 @@ export function PanelFicha({
   arriba?: number;
 }) {
   const piso = usePiso();
+  // Una sola ficha montada: antes vivían las dos (la hoja oculta con CSS en escritorio y el
+  // inspector oculto en el teléfono) y cada una leía historial, fotos, labs y adjuntos: el doble
+  // de peticiones. Mientras no se sabe el ancho (hidratación), ninguna.
+  const escritorio = useConsultaMedia(CONSULTA_ESCRITORIO);
   const copiar = p ? (
     <button
       type="button"
@@ -44,7 +51,7 @@ export function PanelFicha({
   return (
     <>
       <PantallaEmpujada
-        abierto={p !== null}
+        abierto={p !== null && escritorio === false}
         alVolver={alCerrar}
         titulo={p?.paciente.nombre ?? ""}
         volverEtiqueta={volverEtiqueta}
@@ -78,7 +85,7 @@ export function PanelFicha({
       </PantallaEmpujada>
 
       <Inspector
-        abierto={p !== null}
+        abierto={p !== null && escritorio === true}
         alCerrar={alCerrar}
         ancho={ANCHO_INSPECTOR}
         arriba={arriba}

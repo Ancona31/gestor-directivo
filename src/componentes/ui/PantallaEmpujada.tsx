@@ -182,7 +182,8 @@ export function PantallaEmpujada({
   function alDesplazar() {
     const y = desplazable.current?.scrollTop ?? 0;
     const t = Math.min(1, Math.max(0, (y - 20) / 30));
-    if (fondoBarra.current) fondoBarra.current.style.opacity = String(Math.min(1, y / 30));
+    // El material llega en los primeros pixeles (como la barra de Pantalla, f1-cierre-piso).
+    if (fondoBarra.current) fondoBarra.current.style.opacity = String(Math.min(1, y / 8));
     if (tituloBarra.current) {
       tituloBarra.current.style.opacity = String(t);
       tituloBarra.current.style.transform = `translate3d(0, ${((1 - t) * 6).toFixed(2)}px, 0)`;
@@ -303,10 +304,13 @@ export function PantallaEmpujada({
         </div>
         {/* Barra de vidrio: aparece al desplazar; botón de regreso siempre visible. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[calc(env(safe-area-inset-top)+3.75rem)]">
+          {/* El material cubre toda la barra y se desvanece DEBAJO de ella: lo que pasa por
+              detrás (las pestañas de la ficha) no se lee encimado con el título ni con «‹ Censo»
+              (f1-cierre-piso; antes se desvanecía desde el 70 % de la barra). */}
           <div
             ref={fondoBarra}
             style={{ opacity: 0 }}
-            className="vidrio vidrio-barra absolute inset-0 rounded-none! shadow-none! [mask-image:linear-gradient(#000_70%,transparent)] before:hidden"
+            className="vidrio vidrio-barra absolute inset-x-0 top-0 -bottom-4 rounded-none! shadow-none! [mask-image:linear-gradient(#000_calc(100%-1rem),transparent)] before:hidden"
           />
           <p
             ref={tituloBarra}

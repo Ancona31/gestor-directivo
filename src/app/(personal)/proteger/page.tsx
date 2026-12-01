@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Esqueleto, MarcaAutoria } from "@/componentes/ui";
-import { RUTA_SIN_ACCESO } from "@/lib/acceso/canje";
+import { destinoTrasCanje, RUTA_SIN_ACCESO } from "@/lib/acceso/canje";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { estadoDispositivo } from "@/lib/datos/sesion";
 import { Proteger } from "./Proteger";
@@ -29,9 +29,14 @@ async function Contenido() {
   const estado = await estadoDispositivo(await clienteServidor()).catch(() => null);
   if (!estado?.nombreFijo || estado.estado === "cerrada") redirect(RUTA_SIN_ACCESO);
   if (estado.estado === "bloqueada") redirect("/desbloquear");
-  if (estado.tienePasskey && estado.tienePin) redirect("/inicio");
+  // Directo a su pantalla (/hoy para el personal): /inicio solo reenviaba allá con una redirección
+  // del cliente que llegaba tarde, y con la máquina ocupada chocaba con lo siguiente
+  // (f1-cierre-piso: el latido de esa navegación tardía rejuvenecía la sesión ya bloqueada).
+  const destino = destinoTrasCanje(estado.ambito, estado.personaId);
+  if (estado.tienePasskey && estado.tienePin) redirect(destino);
   return (
     <Proteger
+      destino={destino}
       nombre={estado.personaNombre ?? ""}
       tienePasskey={estado.tienePasskey}
       tienePin={estado.tienePin}

@@ -6,6 +6,14 @@
  * vigente; aquí está la de fábrica y la normalización (misma regla que SQL: una sobrescritura
  * solo vale si es del mismo tipo que el valor de fábrica).
  */
+import {
+  COLUMNAS_APAGADAS_FABRICA,
+  COLUMNAS_ORDENABLES,
+  normalizarApagadas,
+  normalizarOrden,
+  type ColumnaOrdenable,
+} from "./columnas";
+
 /** Presión del pendiente "a cargo de otro servicio" (pendiente de decidir con Ángel). */
 export type PresionActualizacionDiaria = "aviso" | "insistente";
 
@@ -55,7 +63,7 @@ export interface ConfigCenso {
   /** Megabytes vivos de adjuntos por internamiento (0077). */
   adjuntos_mb_por_estancia: number;
   /**
-   * Unidades de destino de los traslados (envío a tercer nivel y egreso por traslado) que teclea
+   * Unidades de destino de los traslados (traslado a otra unidad y egreso por traslado) que teclea
    * el jefe en Jefatura › Servicio (0093). Vacía de fábrica; siempre se ofrece además "Otra".
    */
   unidades_destino: string[];
@@ -80,6 +88,21 @@ export interface ConfigCenso {
    * (vigencia.ts), espejo de app.lab_dias_restantes.
    */
   vigencia_labs_dias: number;
+  /**
+   * Orden de las columnas del censo (0206; lo dicta solo el jefe): uno para el servicio, el mismo
+   * en pantalla y en el impreso; la cama va fija al inicio y no entra aquí. Reglas: columnas.ts.
+   */
+  orden_columnas: ColumnaOrdenable[];
+  /**
+   * Columnas que el jefe apagó para todo el servicio (0218; de fábrica solo «#»): no salen en la
+   * pantalla de nadie ni en el impreso. Reglas: columnas.ts.
+   */
+  columnas_apagadas: ColumnaOrdenable[];
+  /**
+   * Hasta qué hora («HH:MM») la guardia saliente puede cerrar la entrega de las 07:00 (0219; de
+   * fábrica 09:00; 19:00 = todo el relevo). Lo lee la base con app.hora_corte_entrega.
+   */
+  entrega_hora_corte: string;
 }
 
 /** Modos de asignación del médico tratante (banderas.censo.tratante_modo, 0073). */
@@ -149,6 +172,9 @@ export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
   fuera_alerta_horas: 8,
   espera_cama_alerta_horas: 8,
   vigencia_labs_dias: 30,
+  orden_columnas: [...COLUMNAS_ORDENABLES],
+  columnas_apagadas: [...COLUMNAS_APAGADAS_FABRICA],
+  entrega_hora_corte: "09:00",
 });
 
 function mismoTipo(fabrica: unknown, valor: unknown): boolean {
@@ -166,7 +192,11 @@ export function normalizarConfig(entrada: unknown): ConfigCenso {
         salida[clave] =
           clave === "unidades_destino"
             ? (valor as unknown[]).filter((x): x is string => typeof x === "string")
-            : valor;
+            : clave === "orden_columnas"
+              ? normalizarOrden(valor)
+              : clave === "columnas_apagadas"
+                ? normalizarApagadas(valor)
+                : valor;
     }
   }
   return salida as unknown as ConfigCenso;

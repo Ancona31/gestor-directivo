@@ -648,7 +648,7 @@ begin
                                   p_guarda_cama => true);
     perform pg_temp.demo_fechar(p_e, t, a);
   when 'tercer_nivel' then
-    perform app.fn_cambiar_estado(p_e, 'en_evolucion', 'Espera de envío a tercer nivel (columna)');
+    perform app.fn_cambiar_estado(p_e, 'en_evolucion', 'Espera de traslado a otra unidad (columna)');
     perform pg_temp.demo_fechar(p_e, p_ingreso + interval '20 hours', a);
     perform app.fn_crear_pendiente(p_e, 'otro', 'Llamar a la UMAE para confirmar fecha de traslado');
     perform pg_temp.demo_fechar(p_e, p_ingreso + interval '26 hours', a);
@@ -928,14 +928,25 @@ end $$;
 
 -- ── 7. Rama f1-fuera-cama (0191–0194) ──────────────────────────────────────────
 --   7a. Pacientes de Ortopedia esperando cama en Urgencias (sin cama: la espera la abre el
---       ingreso, desde su llegada): uno reciente, uno de más de 8 h, uno de varios días y uno
+--       ingreso, desde su llegada): uno reciente, uno de más de 12 h (el umbral del HGR, 0217),
+--       uno de varios días y uno
 --       grave, en «URG» o en el lugar que usa el personal (app.fn_espera_cama). El de varios
 --       días no supo su hora de llegada: cuenta desde el ingreso, marcada aproximada (0195).
 --   7b. Fuera de la unidad con la cama liberada: el escenario «interconsulta» de arriba
 --       (fn_sale_de_unidad con p_guarda_cama => false).
+-- Tipo de hospital (0205, 0217): si la unidad aún no lo tiene, HGR (segundo nivel). De él sale el
+-- umbral de espera en Urgencias (12 h). Si el jefe ya lo eligió, no se toca. Lo hace la función del
+-- jefe (auditada; retira un ajuste a mano del umbral, como cuando lo elige el jefe).
+do $$
+begin
+  if (select u.tipo_hospital from public.unidades u where u.id = (select unidad from demo_ctx)) is null then
+    perform app.fn_elegir_tipo_hospital('hgr');
+  end if;
+end $$;
+
 insert into demo_pacientes values
   (71, 'urgencias', 'Gerardo Ek Tun', 'M', 45, 'urgencias', null, null, 1, null, 'S82.2', 'derecho', 'Fractura de diáfisis de tibia derecha cerrada', '{}', null, null, null, 3, 11, 'urg'),
-  (72, 'urgencias', 'Leticia Balam Noh', 'F', 79, 'urgencias', null, null, 11, null, 'S72.0', 'derecho', 'Fractura de cuello femoral derecho, Garden III', '{hipertension}', null, null, null, 1, 12, 'urg'),
+  (72, 'urgencias', 'Leticia Balam Noh', 'F', 79, 'urgencias', null, null, 13, null, 'S72.0', 'derecho', 'Fractura de cuello femoral derecho, Garden III', '{hipertension}', null, null, null, 1, 12, 'urg'),
   (73, 'urgencias', 'Bernardo Caamal Yam', 'M', 58, 'urgencias', null, null, 52, null, 'S32.4', 'izquierdo', 'Fractura de acetábulo izquierdo', '{diabetes}', null, null, null, 2, 13, 'urg'),
   (74, 'urgencias', 'Ofelia Dzib Chablé', 'F', 86, 'urgencias', null, null, 4, null, 'S72.1', 'izquierdo', 'Fractura pertrocantérea de cadera izquierda', '{cardiopatia}', null, null, 'Fibrilación auricular con respuesta rápida', 1, 14, 'urg');
 

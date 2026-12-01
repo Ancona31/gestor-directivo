@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -8,6 +10,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { useArrastreColumnas } from "./arrastre-columnas";
 import { clases } from "./clases";
 import { Icono } from "./Icono";
 import { ordenarFilas, siguienteOrden, type Orden, type ValorOrdenable } from "./tabla-orden";
@@ -37,6 +40,11 @@ export interface ColumnaDatos<T> {
   numerica?: boolean;
   /** Texto atenuado (diagnóstico, médico). */
   secundaria?: boolean;
+  /**
+   * Se puede mover arrastrando su encabezado (o con ← → desde él) cuando la tabla recibe
+   * `alMoverColumna`. Las movibles deben ir juntas, después de las que no se mueven.
+   */
+  movible?: boolean;
 }
 
 export interface PropsTablaDatos<T> {
@@ -67,6 +75,11 @@ export interface PropsTablaDatos<T> {
   /** Alto máximo del área con scroll (el encabezado de vidrio queda fijo). */
   altoMaximo?: string;
   vacio?: ReactNode;
+  /**
+   * Reordenar columnas (solo quien puede: sin esto los encabezados no se arrastran). `destino`
+   * es el índice nuevo entre las columnas `movible` visibles.
+   */
+  alMoverColumna?: (clave: string, destino: number) => void;
 }
 
 const ANCHO_CASILLA = 36;
@@ -125,8 +138,15 @@ export function TablaDatos<T>({
   ordenInicial = null,
   altoMaximo = "calc(100dvh - 9rem)",
   vacio,
+  alMoverColumna,
 }: PropsTablaDatos<T>) {
   const [orden, setOrden] = useState<Orden | null>(ordenInicial);
+  const contenedor = useRef<HTMLDivElement>(null);
+  const tabla = useRef<HTMLTableElement>(null);
+  const [anuncio, setAnuncio] = useState("");
+  const idAyudaMover = useId();
+  /** Encabezado que recupera el foco tras moverlo con el teclado (React lo cambia de lugar). */
+  const enfocar = useRef<string | null>(null);
   const ancla = useRef<string | null>(null);
   /** Dónde se presionó la fila (para distinguir un clic de arrastrar para seleccionar texto). */
   const presion = useRef<{ x: number; y: number } | null>(null);
@@ -150,6 +170,48 @@ export function TablaDatos<T>({
     return { fijas: visibles.slice(0, n), libres: visibles.slice(n), izquierdas: m };
   }, [visibles]);
   const ultimaFija = fijas.at(-1)?.clave;
+  const movibles = useMemo(
+    () => (alMoverColumna ? libres.filter((c) => c.movible).map((c) => c.clave) : []),
+    [alMoverColumna, libres],
+  );
+  const { alPresionar, suprimirClic, asentar } = useArrastreColumnas({
+    tabla,
+    contenedor,
+    movibles,
+    alSoltar: (clave, destino) => {
+      alMoverColumna?.(clave, destino);
+      anunciarPosicion(clave, destino);
+    },
+  });
+  const firmaColumnas = visibles.map((c) => c.clave).join("|");
+  useLayoutEffect(() => {
+    asentar();
+    const clave = enfocar.current;
+    if (!clave) return;
+    enfocar.current = null;
+    tabla.current
+      ?.querySelector<HTMLElement>(`thead th[data-columna="${CSS.escape(clave)}"] button`)
+      ?.focus({ preventScroll: true });
+  }, [firmaColumnas, asentar]);
+
+  function anunciarPosicion(clave: string, destino: number) {
+    const c = columnas.find((x) => x.clave === clave);
+    if (c) setAnuncio(`${c.titulo}: columna ${destino + 1} de ${movibles.length}.`);
+  }
+
+  function moverConTeclado(e: KeyboardEvent<HTMLElement>, clave: string) {
+    if (!alMoverColumna || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const i = movibles.indexOf(clave);
+    if (i < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const j = Math.max(0, Math.min(movibles.length - 1, i + (e.key === "ArrowLeft" ? -1 : 1)));
+    if (j === i) return;
+    enfocar.current = clave;
+    alMoverColumna(clave, j);
+    anunciarPosicion(clave, j);
+  }
 
   const ordenadas = useMemo(() => {
     if (!orden) return filas;
@@ -274,23 +336,33 @@ export function TablaDatos<T>({
   function encabezado(c: ColumnaDatos<T>) {
     const ordenable = !!c.valor;
     const actual = orden?.clave === c.clave ? orden.direccion : null;
+    const mueve = movibles.includes(c.clave);
     return (
       <th
         key={c.clave}
         scope="col"
+        data-columna={c.clave}
+        data-movible={mueve || undefined}
         aria-sort={actual === "asc" ? "ascending" : actual === "desc" ? "descending" : undefined}
         style={estiloFija(c)}
+        onPointerDown={mueve ? (e) => alPresionar(e, c.clave) : undefined}
         className={clases(
           "encabezado-vidrio top-0 border-b border-separador px-2.5 text-leyenda font-semibold whitespace-nowrap text-texto-secundario",
           izquierdas.has(c.clave) ? "z-30" : "z-20",
           c.clave === ultimaFija && "sombra-columna-fija",
+          mueve && "encabezado-movible select-none",
           alineacion(c),
         )}
       >
         {ordenable ? (
           <button
             type="button"
-            onClick={() => setOrden(siguienteOrden(orden, c.clave))}
+            aria-describedby={mueve ? idAyudaMover : undefined}
+            onKeyDown={mueve ? (e) => moverConTeclado(e, c.clave) : undefined}
+            onClick={() => {
+              if (suprimirClic()) return;
+              setOrden(siguienteOrden(orden, c.clave));
+            }}
             className={clases(
               "inline-flex items-center gap-1 rounded-[5px] py-0.5 hover:text-texto",
               c.alinear === "fin" && "flex-row-reverse",
@@ -311,6 +383,16 @@ export function TablaDatos<T>({
               className={actual ? "" : "opacity-40"}
             />
           </button>
+        ) : mueve ? (
+          <span
+            tabIndex={0}
+            role="button"
+            aria-describedby={idAyudaMover}
+            onKeyDown={(e) => moverConTeclado(e, c.clave)}
+            className="rounded-[5px] py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-foco"
+          >
+            {c.titulo}
+          </span>
         ) : (
           c.titulo
         )}
@@ -360,13 +442,26 @@ export function TablaDatos<T>({
 
   return (
     <div
+      ref={contenedor}
       role="region"
       aria-label={titulo}
       onKeyDown={alTeclear}
       className="relative isolate overflow-auto overscroll-contain rounded-[1rem] bg-superficie shadow-tarjeta [scrollbar-width:thin]"
       style={{ maxHeight: altoMaximo }}
     >
+      {movibles.length > 0 ? (
+        <>
+          <span id={idAyudaMover} className="sr-only">
+            Arrastra el encabezado o usa las flechas izquierda y derecha para mover la columna. El
+            orden es del servicio.
+          </span>
+          <span aria-live="polite" className="sr-only">
+            {anuncio}
+          </span>
+        </>
+      ) : null}
       <table
+        ref={tabla}
         aria-multiselectable="true"
         className="w-max min-w-full border-separate border-spacing-0 text-pie text-texto"
       >

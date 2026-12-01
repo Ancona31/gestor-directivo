@@ -82,3 +82,53 @@ describe("descarga con progreso", () => {
     expect(estados).toEqual(["preparando", "error", "preparando", "lista"]);
   });
 });
+
+describe("tope sin avance (decisión del 1 dic: 60 s)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("sin ningún avance en el tope, falla con «No se pudo descargar el lector» y se puede reintentar", async () => {
+    vi.useFakeTimers();
+    let llamadas = 0;
+    const p = new Preparacion<string>(() => {
+      llamadas++;
+      // Atorada: nunca avanza ni termina.
+      return new Promise<string>(() => undefined);
+    }, 60_000);
+    const r = p.obtener();
+    const resultado = r.then(
+      () => "lista",
+      () => "fallo",
+    );
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(p.estado.fase).toBe("preparando");
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(await resultado).toBe("fallo");
+    expect(p.estado).toEqual({
+      fase: "error",
+      mensaje: "No se pudo descargar el lector. Revisa la conexión e intenta otra vez.",
+    });
+    // «Reintentar» empieza otro intento.
+    p.obtener().catch(() => undefined);
+    expect(llamadas).toBe(2);
+    expect(p.estado.fase).toBe("preparando");
+  });
+
+  it("cada avance real reinicia el tope: 50 s tras la descarga no la corta", async () => {
+    vi.useFakeTimers();
+    let soltar: (() => void) | null = null;
+    let terminar: ((m: string) => void) | null = null;
+    const p = new Preparacion<string>(async ({ descargar }) => {
+      await new Promise<void>((r) => (soltar = r));
+      await descargar([]); // avance real (bytes contados)
+      return new Promise<string>((resolver) => (terminar = resolver));
+    }, 60_000);
+    const r = p.obtener();
+    await vi.advanceTimersByTimeAsync(40_000);
+    soltar!();
+    await vi.advanceTimersByTimeAsync(50_000); // 90 s en total, 50 s desde el último avance
+    expect(p.estado.fase).toBe("preparando");
+    terminar!("motor");
+    expect(await r).toBe("motor");
+    expect(p.estado.fase).toBe("lista");
+  });
+});

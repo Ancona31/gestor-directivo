@@ -31,6 +31,8 @@ export interface OpcionesPaciente {
   otroServicio?: { servicio: string; motivo?: string; porDefinir?: boolean };
   /** Con protocolo prequirúrgico (por omisión, sin protocolo). */
   protocolo?: boolean;
+  /** Ingresó hace estas horas (por omisión, ahora). */
+  ingresoHaceHoras?: number;
 }
 
 export async function pacienteEn(s: ServicioCenso, o: OpcionesPaciente) {
@@ -52,6 +54,9 @@ export async function pacienteEn(s: ServicioCenso, o: OpcionesPaciente) {
       p_sin_alergias_conocidas: true,
       p_anticoagulante: false,
       p_requiere_protocolo: o.protocolo ?? false,
+      p_ingreso_en: o.ingresoHaceHoras
+        ? new Date(Date.now() - o.ingresoHaceHoras * 3_600_000).toISOString()
+        : null,
     } as never),
     "ingreso",
   ) as unknown as { estancia_id: string; paciente_id: string };
@@ -180,7 +185,7 @@ export async function estancia(id: string) {
   const { data } = await bd()
     .from("estancias")
     .select(
-      "estado, estado_motivo, egreso_en, egreso_tipo, egreso_medio, egreso_destino, grave, grave_motivo, cama, cama_ajena, requiere_protocolo, envio_tercer_nivel, envio_tercer_nivel_folio, envio_tercer_nivel_destino",
+      "estado, estado_motivo, egreso_en, egreso_capturado_en, egreso_registrado_despues, egreso_tipo, egreso_medio, egreso_destino, grave, grave_motivo, cama, cama_ajena, requiere_protocolo, envio_tercer_nivel, envio_tercer_nivel_folio, envio_tercer_nivel_destino",
     )
     .eq("id", id)
     .single();

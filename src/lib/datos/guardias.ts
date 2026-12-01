@@ -1,3 +1,4 @@
+import { errorCenso } from "./censo/errores";
 import type { ClienteSupabase } from "./cookies";
 
 /**
@@ -26,17 +27,27 @@ export interface EntregaRegistrada {
   pacientes: number;
   guardia_entrega: { id: string; nombre: string } | null;
   guardia_recibe: { id: string; nombre: string } | null;
+  /** La cerró alguien de la guardia que recibía: nadie de la que entregaba estuvo (0219). */
+  cerro_quien_recibe?: boolean;
 }
 
 /**
- * La entrega del relevo de ahora (app.estado_entrega, 0187): qué guardia la cierra, si quien
- * consulta puede cerrarla (misma regla que app.fn_entregar_guardia) y, si ya se cerró, cómo.
+ * La entrega del relevo de ahora (app.estado_entrega, 0187, 0219): qué guardia la cierra, si quien
+ * consulta puede cerrarla (misma regla que app.fn_entregar_guardia) y, si ya se cerró, cómo. Una
+ * sola por relevo; se puede cerrar hasta la hora de corte (09:00 de fábrica) y después queda «No
+ * se entregó».
  */
 export interface EstadoEntrega {
   /** Día del corte de las 07:00 del relevo (AAAA-MM-DD). */
   corte: string;
   entrega: { id: string; nombre: string } | null;
   recibe: { id: string; nombre: string } | null;
+  /** Instante límite para cerrarla (la hora de corte del servicio en el día del corte). */
+  limite?: string | null;
+  /** Pasó la hora de corte sin cerrarla: «No se entregó». */
+  vencida?: boolean;
+  /** Qué guardia la cierra: la que entrega o, si nadie de ella estuvo, la que recibe. */
+  cierra?: "entrega" | "recibe" | null;
   puedo_cerrar: boolean;
   cerrada: EntregaRegistrada | null;
 }
@@ -108,4 +119,19 @@ export function relevoDeLaEntrega(g: GuardiaEn | null): RelevoDeLaEntrega | null
     // El corte de las 07:00 más cercano rige de 19:00 a 19:00: deja de regir 12 h después.
     vigenteHasta: new Date(Date.parse(g.relevo.corte) + 12 * 3_600_000).toISOString(),
   };
+}
+
+/**
+ * Solo el jefe: hasta qué hora la guardia saliente puede cerrar la entrega de las 07:00 (0219;
+ * 07:15 a 19:00, de fábrica 09:00). Devuelve la vigente ("HH:MM").
+ */
+export async function configurarCorteEntrega(
+  cliente: ClienteSupabase,
+  hora: string,
+): Promise<string> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_configurar_corte_entrega", { p_hora: hora });
+  if (error) throw errorCenso(error);
+  return String(data);
 }

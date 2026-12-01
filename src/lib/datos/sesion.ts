@@ -57,14 +57,19 @@ export interface EstadoDispositivo {
 
 /**
  * Estado del dispositivo (marca actividad si está vigente). null si quien llama no tiene sesión
- * de dispositivo (sin sesión o cuenta del jefe).
+ * de dispositivo (sin sesión o cuenta del jefe). `marcar: false` solo lee (0216): lo que el
+ * navegador pide por su cuenta (precargas, la lectura de estado) no es uso y no rejuvenece la
+ * sesión.
  */
 export async function estadoDispositivo(
   cliente: ClienteSupabase,
+  { marcar = true }: { marcar?: boolean } = {},
 ): Promise<EstadoDispositivo | null> {
   const { data: claims } = await cliente.auth.getClaims();
   if (!claims?.claims?.sub || !claims.claims.is_anonymous) return null;
-  const { data, error } = await cliente.schema("app").rpc("fn_estado_sesion");
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_estado_sesion", marcar ? {} : { p_marcar: false });
   if (error) throw new Error(`No se pudo leer el estado del dispositivo: ${error.message}`);
   const fila = data?.[0];
   if (!fila) return null;

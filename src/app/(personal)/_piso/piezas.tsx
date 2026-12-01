@@ -193,9 +193,7 @@ export function AlertasEnLinea({
 
 // ── Siguiente paso ─────────────────────────────────────────────────────────────
 /**
- * Ruta del embudo de cada acción principal. Ingreso y protocolo los construye otro equipo
- * (/censo/ingresar y /censo/[estancia]/protocolo); salida, egreso, actualización diaria y
- * programación llegan en un lote posterior: mientras, su ruta muestra "Próximamente".
+ * Ruta del embudo de cada acción principal (todas existen: /censo/[estancia]/<embudo>).
  * "resolver_pendientes" se resuelve aquí mismo (un toque o la lista de abajo).
  */
 export function rutaSiguientePaso(accion: AccionPrincipal, estanciaId: string): string | null {

@@ -6,7 +6,7 @@ import type { Worker as WorkerTesseract } from "tesseract.js";
 import { lienzoDeGris, type MotorOcr, type PalabraMotor } from "./canal";
 import type { Gris } from "./imagen";
 import { archivo, leerManifiesto, Preparacion, tieneSimd } from "./preparacion";
-import { RECURSOS_OCR, urlOcr } from "./recursos";
+import { RECURSOS_OCR } from "./recursos";
 
 /** Altura objetivo (px) de la zona ampliada para la segunda lectura. */
 const ALTURA_ZONA = 64;
@@ -28,18 +28,26 @@ export const preparacionTesseract = new Preparacion<WorkerTesseract>(async ({ de
   const m = await leerManifiesto();
   // Elegimos nosotros la variante del núcleo (así sabemos qué archivo bajar y medirlo).
   const nucleo = `${RECURSOS_OCR.nucleo}/tesseract-core${tieneSimd() ? "-simd" : ""}-lstm.wasm.js`;
-  await descargar([
+  const [worker, nucleoJs, idioma] = await descargar([
     archivo(m, RECURSOS_OCR.worker),
     archivo(m, nucleo),
     archivo(m, `${RECURSOS_OCR.idioma}/spa.traineddata.gz`),
   ]);
   const { createWorker, OEM } = await import("tesseract.js");
+  // Tesseract arranca con LO QUE YA SE BAJÓ (o se leyó de la caché), no volviendo a pedirlo por
+  // URL: sin service worker al mando (primera visita, antes de que se active; Safari privado),
+  // cada lectura bajaba otra vez los ~6 MB del lector (f1-cierre-piso: el doble de descarga en la
+  // primera lectura y otra completa tras recargar). Van como blob: el núcleo con «#…js» al final
+  // para que Tesseract lo tome como archivo y no como carpeta, y el idioma con «#» para que la
+  // ruta que arma («<carpeta>/spa.traineddata.gz») caiga en el fragmento, que el blob ignora.
+  const enBlob = (datos: ArrayBuffer, tipo: string) =>
+    URL.createObjectURL(new Blob([datos], { type: tipo }));
   return createWorker("spa", OEM.LSTM_ONLY, {
-    workerPath: urlOcr(RECURSOS_OCR.worker),
-    corePath: urlOcr(nucleo),
-    langPath: urlOcr(RECURSOS_OCR.idioma),
+    workerPath: enBlob(worker, "text/javascript"),
+    corePath: `${enBlob(nucleoJs, "text/javascript")}#tesseract-core.wasm.js`,
+    langPath: `${enBlob(idioma, "application/gzip")}#idioma`,
     gzip: true,
-    // Sin IndexedDB: el modelo ya quedó en la caché del service worker.
+    // Sin IndexedDB: el modelo ya quedó en la caché de la página (preparacion.ts).
     cacheMethod: "none",
   });
 });

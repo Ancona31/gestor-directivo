@@ -8,9 +8,17 @@ import { alertaEsperaCamaAccion } from "./acciones-espera";
 /**
  * "Esperando cama": a partir de cuántas horas en Urgencias sin cama se resalta (censo, ficha, Hoy
  * en el piso, entrega y tablero), junto a los demás umbrales de Servicio. Un toque, con aviso y
- * Deshacer.
+ * Deshacer. `horas` es el vigente (app.umbral_espera_cama, 0217): el ajuste a mano del jefe, si no
+ * el del tipo de hospital (12 h segundo nivel, 8 h tercero), si no 8 h.
  */
-export function UmbralEspera({ horas = UMBRAL_ESPERA_FABRICA }: { horas?: number }) {
+export function UmbralEspera({
+  horas = UMBRAL_ESPERA_FABRICA,
+  delTipo = null,
+}: {
+  horas?: number;
+  /** El que asigna el tipo de hospital; null sin tipo elegido. */
+  delTipo?: number | null;
+}) {
   const { guardar, ocupado, avisos } = useCambios();
   return (
     <div className="flex flex-col">
@@ -19,13 +27,21 @@ export function UmbralEspera({ horas = UMBRAL_ESPERA_FABRICA }: { horas?: number
         titulo="Esperando cama"
         pie="Un paciente del servicio sin cama espera en Urgencias. Si pasa de este tiempo, se resalta y cuenta en tu tablero."
       >
-        {[...new Set<number>([...UMBRALES_ESPERA, horas])]
+        {[...new Set<number>([...UMBRALES_ESPERA, horas, ...(delTipo ? [delTipo] : [])])]
           .sort((a, b) => a - b)
           .map((h) => (
             <FilaLista
               key={h}
               titulo={`Más de ${h} h`}
-              detalle={h === UMBRAL_ESPERA_FABRICA ? "De fábrica" : undefined}
+              detalle={
+                delTipo
+                  ? h === delTipo
+                    ? "Del tipo de hospital"
+                    : undefined
+                  : h === UMBRAL_ESPERA_FABRICA
+                    ? "De fábrica"
+                    : undefined
+              }
               seleccionada={horas === h}
               deshabilitada={ocupado}
               chevron={false}
