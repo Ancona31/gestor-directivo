@@ -207,7 +207,8 @@ export function EntregaGuardia({
   esJefe?: boolean;
 }) {
   const router = useRouter();
-  const puedeCerrar = !!relevo && !!estado?.puedo_cerrar;
+  // La base ya dice false si se cerró o pasó la hora de corte (0219): el botón desaparece.
+  const puedeCerrar = !!relevo && !!estado?.puedo_cerrar && !estado?.cerrada && !estado?.vencida;
   const yaCerrada = estado?.cerrada ?? null;
   const orden = useMemo(() => ordenEntrega(entrega), [entrega]);
   const pantallas = useMemo(() => pantallasEntrega(entrega), [entrega]);
@@ -277,9 +278,12 @@ export function EntregaGuardia({
           deshacer={{
             etiqueta: "Volver a la entrega",
             hacer: async () => {
+              // Una sola entrega por relevo (0219): vuelve a recorrerla en lectura, con lo que
+              // ahora dice la base («Ya se entregó a las…», sin botón).
               clave.current = crypto.randomUUID();
               setCerrada(null);
               setAbierto(true);
+              router.refresh();
               return null;
             },
           }}
@@ -483,19 +487,26 @@ export function EntregaGuardia({
     pregunta = relevo
       ? `Guardia ${relevo.entrega.guardia} entrega a Guardia ${relevo.recibe.guardia}`
       : "Faltan las guardias";
+    // Una sola por relevo y hasta la hora de corte (0219): lo dice la base en app.estado_entrega.
+    const corte = estado?.limite ? fechaHoraCorta(estado.limite).slice(-5) : null;
+    const cierraRecibe = estado?.cierra === "recibe";
     ayuda = !relevo
       ? `Todo el servicio · ${pacientes}`
-      : puedeCerrar
-        ? yaCerrada
-          ? `Ya se cerró a las ${fechaHoraCorta(yaCerrada.entregada_en).slice(-5)} · ${pacientes}`
-          : `Entrega toda la guardia · ${pacientes}`
-        : yaCerrada
-          ? `Cerrada · ${lineaDeEntrega({
+      : yaCerrada
+        ? `Ya se entregó a las ${fechaHoraCorta(yaCerrada.entregada_en).slice(-5)} · ${lineaDeEntrega(
+            {
               entrega: yaCerrada.guardia_entrega?.nombre ?? null,
               recibe: yaCerrada.guardia_recibe?.nombre ?? null,
               en: yaCerrada.entregada_en,
-            })}`
-          : `La cierra la Guardia ${relevo.entrega.guardia} · ${pacientes}`;
+            },
+          )}${yaCerrada.cerro_quien_recibe ? " · la cerró quien recibía" : ""}`
+        : estado?.vencida
+          ? `No se entregó: se podía cerrar hasta las ${corte ?? "09:00"}`
+          : puedeCerrar
+            ? cierraRecibe
+              ? `Nadie de la Guardia ${relevo.entrega.guardia} estuvo: la cierra la Guardia ${relevo.recibe.guardia} y queda anotado · ${pacientes}`
+              : `Entrega toda la guardia${corte ? `, hasta las ${corte}` : ""} · ${pacientes}`
+            : `La cierra la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia} · ${pacientes}`;
     contenido = (
       <div className="flex flex-col">
         {relevo ? (

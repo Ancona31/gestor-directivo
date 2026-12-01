@@ -305,7 +305,7 @@ function CeldaDiagnostico({ p }: { p: PacienteCenso; k: Kit }) {
 
 /**
  * Estado, en negrita si es listo para alta o programado con fecha (así se lee también sin
- * rellenos). La cirugía y el envío a tercer nivel van en la celda ancha de pendientes.
+ * rellenos). La cirugía y el traslado a otra unidad van en la celda ancha de pendientes.
  */
 function CeldaEstado({ p, k }: { p: PacienteCenso; k: Kit }) {
   const base = ESTADOS[p.estado];
@@ -317,14 +317,14 @@ function CeldaEstado({ p, k }: { p: PacienteCenso; k: Kit }) {
 function textoTercerNivel(p: PacienteCenso): string {
   if (!p.tercerNivel) return "";
   const { fecha, folio } = p.tercerNivel;
-  return [fecha ? `3.er nivel ${fechaCorta(fecha)}` : "3.er nivel", folio ? `folio ${folio}` : null]
+  return [fecha ? `Traslado ${fechaCorta(fecha)}` : "Traslado", folio ? `folio ${folio}` : null]
     .filter(Boolean)
     .join(" · ");
 }
 
 /**
- * Un solo párrafo: GRAVE (alarma), fuera de la unidad, cirugía de la estancia, envío a tercer
- * nivel, motivo del estado y pendientes separados por "/".
+ * Un solo párrafo: GRAVE (alarma), fuera de la unidad, cirugía de la estancia, traslado a otra
+ * unidad, motivo del estado y pendientes separados por "/".
  */
 function CeldaPendientes({ p, k }: { p: PacienteCenso; k: Kit }) {
   const grave = p.grave && p.graveMotivo ? `GRAVE: ${p.graveMotivo}.` : null;
@@ -408,9 +408,40 @@ function LineaValoracion({ sigla, v, k }: { sigla: string; v: ValoracionCenso | 
 
 type FilaCenso = PacienteCenso & { n: number };
 
+/** Columnas de texto largo: reciben el ancho que dejan las apagadas. */
+const ELASTICAS: readonly ColumnaCenso[] = [
+  "nombre",
+  "diagnostico",
+  "medico",
+  "estado",
+  "laboratorios",
+  "pendientes",
+  "valoraciones",
+];
+
+/**
+ * Anchos (pesos flex) de las columnas que salen. Con menos columnas que las de fábrica (el jefe
+ * apagó algunas, 0218), el ancho que dejan se reparte solo entre las de texto largo, en proporción
+ * a su ancho: las angostas (cama, edad, días…) conservan el suyo en vez de inflarse. Con las de
+ * fábrica o más, sin cambio (la tabla ya llena la hoja).
+ */
+export function repartirAnchos(
+  claves: readonly ColumnaCenso[],
+  anchos: Record<ColumnaCenso, number> = ANCHOS,
+): Record<ColumnaCenso, number> {
+  const suma = (lista: readonly ColumnaCenso[]) => lista.reduce((t, c) => t + anchos[c], 0);
+  const libre = suma(COLUMNAS_CENSO_FABRICA) - suma(claves);
+  const elasticas = ELASTICAS.filter((c) => claves.includes(c));
+  const base = suma(elasticas);
+  if (libre <= 0 || base <= 0) return anchos;
+  const salida = { ...anchos };
+  for (const c of elasticas) salida[c] = anchos[c] + (libre * anchos[c]) / base;
+  return salida;
+}
+
 function definirColumnas(k: Kit): Record<ColumnaCenso, ColumnaPDF<FilaCenso>> {
   const { e, m } = k;
-  const a = m.anchos;
+  const a = repartirAnchos([...k.visibles], m.anchos);
   const centro = (texto: string | number | null) =>
     texto === null || texto === "" ? (
       <Vacio k={k} />
@@ -522,7 +553,7 @@ function definirColumnas(k: Kit): Record<ColumnaCenso, ColumnaPDF<FilaCenso>> {
       valor: (p) => centro(p.estudiosImagen.map((i) => IMAGEN[i]).join(" · ") || null),
     },
     tercerNivel: {
-      titulo: "3.er nivel",
+      titulo: "Traslado",
       ancho: a.tercerNivel,
       alinear: "center",
       valor: (p) => centro(p.tercerNivel ? textoTercerNivel(p) : null),

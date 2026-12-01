@@ -198,3 +198,8 @@ export {
   type PropsRelojFractura,
   type TonoIndicador,
 } from "./Indicadores";
+export {
+  ListaReordenable,
+  type PropsListaReordenable,
+  type ElementoReordenable,
+} from "./ListaReordenable";

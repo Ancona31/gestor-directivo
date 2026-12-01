@@ -275,6 +275,8 @@ export interface EgresoDelDia {
   egreso_en: string;
   egreso_tipo: TipoEgreso;
   egreso_medio?: MedioEgreso | null;
+  /** Se registró más de 1 min después de la hora declarada (0215, 0220): marca discreta. */
+  registrado_despues?: boolean | null;
 }
 
 export interface CirugiaDiaPrevio {

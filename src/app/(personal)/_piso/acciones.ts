@@ -20,6 +20,7 @@ import {
   type CambioRegistro,
 } from "@/lib/datos/censo";
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
+import { detalleResidente } from "@/lib/dominio/guardias";
 import {
   complementoValido,
   type LadoDiagnostico,
@@ -58,6 +59,27 @@ async function conCaptura<T>(
     }
     return { ok: false, error: "No se pudo guardar. Revisa la conexión y vuelve a intentarlo." };
   }
+}
+
+/**
+ * "R2 · Guardia A" de cada residente activo del servicio (vista personal_lista, con la RLS de
+ * quien mira): lo que acompaña su nombre donde la ficha dice quién ingresó, quién lo cerró o el
+ * tratante temporal. Solo lectura; no toca el censo.
+ */
+export async function leerDetallesPersonalAccion(): Promise<Resultado<Record<string, string>>> {
+  return conCaptura(async (c) => {
+    const { data, error } = await c
+      .from("personal_lista")
+      .select("id, tipo, grado, guardia")
+      .eq("tipo", "residente");
+    if (error) throw new Error(error.message);
+    const detalles: Record<string, string> = {};
+    for (const p of data ?? []) {
+      const d = p.id ? detalleResidente(p.grado, p.guardia) : null;
+      if (p.id && d) detalles[p.id] = d;
+    }
+    return detalles;
+  }, false);
 }
 
 /** Resolver con un toque. Devuelve el encadenado ("¿ya se tomaron?") si se abrió. */

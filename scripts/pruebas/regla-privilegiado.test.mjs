@@ -2,11 +2,19 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const raiz = fileURLToPath(new URL("../..", import.meta.url));
 const caso = (nombre) => readFileSync(new URL(`./casos/eslint/${nombre}`, import.meta.url), "utf8");
 const eslint = new ESLint({ cwd: raiz });
+
+// La primera lintText carga la configuración (eslint-config-next, el analizador de TypeScript y
+// sus complementos): con la máquina ocupada pasa de los 5 s de una prueba y la primera fallaba
+// sin ser culpa suya (f1-cierre-piso). Se carga una sola vez aquí, con su propio plazo; cada caso
+// conserva el suyo.
+beforeAll(async () => {
+  await eslint.lintText("export {};\n", { filePath: `${raiz}/src/lib/dominio/calentar.ts` });
+}, 120_000);
 
 /** Lint del texto como si viviera en `ruta`; devuelve solo los avisos de la regla. */
 async function avisos(texto, ruta) {

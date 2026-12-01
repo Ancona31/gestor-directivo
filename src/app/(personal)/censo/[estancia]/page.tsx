@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Esqueleto } from "@/componentes/ui";
 import { capturaDeLaPeticion } from "../../_piso/datos";
-import { Proximamente } from "../../_piso/Proximamente";
 
 export const metadata: Metadata = { title: "Censo" };
 
@@ -11,8 +10,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * /censo/<estancia>: enlace directo a la ficha (abre el censo con ella). Cualquier otra palabra
- * (p. ej. /censo/ingresar mientras el embudo de ingreso no esté en esta rama) muestra
- * "Próximamente" en lugar de un error. Las rutas fijas (ingresar…) tienen prioridad.
+ * no existe (las rutas fijas, como ingresar, tienen prioridad): no se encontró.
  */
 export default function PaginaEstancia({ params }: PageProps<"/censo/[estancia]">) {
   return (
@@ -26,9 +24,13 @@ export default function PaginaEstancia({ params }: PageProps<"/censo/[estancia]"
   );
 }
 
-async function Contenido({ params }: { params: Promise<{ estancia: string }> }) {
+async function Contenido({
+  params,
+}: {
+  params: Promise<{ estancia: string }>;
+}): Promise<React.ReactNode> {
   const { estancia } = await params;
   await capturaDeLaPeticion();
   if (UUID.test(estancia)) redirect(`/censo?paciente=${estancia}`);
-  return <Proximamente clave={estancia} />;
+  notFound();
 }

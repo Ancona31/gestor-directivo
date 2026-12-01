@@ -150,8 +150,11 @@ export function useRegresar() {
   return { regresar, ocupado };
 }
 
-/** "Liberar su cama" (ficha): libera ahora, con aviso y Deshacer (10 min, si sigue libre). */
-function useLiberarCama() {
+/**
+ * "Liberar su cama" (ficha y Hoy en el piso): libera ahora, con aviso y Deshacer (10 min, si
+ * sigue libre).
+ */
+export function useLiberarCama() {
   const piso = usePiso();
   const [ocupado, iniciar] = useTransition();
   const deshacer = useCallback(

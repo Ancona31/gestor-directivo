@@ -29,6 +29,7 @@ import {
   EmbudoAltaDemorada,
   EmbudoCama,
   EmbudoEgreso,
+  EmbudoEstado,
   EmbudoGrave,
   EmbudoOtroServicio,
   EmbudoRegresa,
@@ -47,6 +48,7 @@ export type ClaveSalida =
   | "salida"
   | "egreso"
   | "alta-demorada"
+  | "estado"
   | "actualizar"
   | "grave"
   | "cama"
@@ -230,6 +232,7 @@ async function Cuerpo({
             ambulanciaSugerida: f.ambulanciaSugerida,
             diagnostico: p.diagnostico,
             unidadesDestino: censo.config.unidades_destino,
+            ingresoEn: f.ingreso_en,
             pendientes: f.pendientes.map((x, i) => ({
               id: x.id,
               texto: f.pendientesTexto[i] ?? x.descripcion ?? x.tipo,
@@ -239,6 +242,8 @@ async function Cuerpo({
       );
     case "alta-demorada":
       return <EmbudoAltaDemorada p={p} />;
+    case "estado":
+      return <EmbudoEstado p={p} />;
     case "actualizar":
       return (
         <EmbudoActualizar

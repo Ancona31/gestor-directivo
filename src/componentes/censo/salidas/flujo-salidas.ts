@@ -15,6 +15,7 @@ import {
   tiempoEsperaDe,
   ETIQUETA_DECISION,
   ETIQUETA_EGRESO,
+  ETIQUETA_ESTADO,
   formatoDiagnostico,
   duracionCorta,
   horaCorta,
@@ -37,6 +38,7 @@ import {
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
 import type { FaltanteProgramar, QuienPidio } from "@/lib/dominio/censo";
+import { instanteDesdeParedMerida, paredMerida } from "@/lib/dominio/fechas";
 
 export const OTRA = "__otra";
 export const DESPUES = "__despues";
@@ -83,6 +85,8 @@ export interface PasoSalida {
   /** Etiqueta del renglón en el resumen. */
   resumen: string;
   formato?: (v: string, a: Respuestas) => string;
+  /** Texto del resumen de lo escrito en «Otra…» (p. ej. "05:30" → "hoy 05:30"). */
+  formatoOtra?: (escrito: string) => string;
   /** Paso del que depende (al corregir desde el resumen, se vuelve a pasar por este). */
   depende?: string;
   /** Enlace discreto al pie (p. ej. "No es alta: cambiar tipo de egreso"). */
@@ -101,7 +105,10 @@ export function textoRespuesta(p: PasoSalida, a: Respuestas): string {
   const v = a[p.id];
   if (v === undefined) return "—";
   if (v === DESPUES) return p.textoDespues ?? "Después · queda pendiente";
-  if (v === OTRA) return a[`${p.id}_txt`]?.trim() || "—";
+  if (v === OTRA) {
+    const escrito = a[`${p.id}_txt`]?.trim();
+    return escrito ? (p.formatoOtra?.(escrito) ?? escrito) : "—";
+  }
   if (p.formato) return p.formato(v, a);
   if (p.multiple)
     return (
@@ -164,7 +171,7 @@ function pasoTexto(
   };
 }
 
-// ── Pasos reutilizables (grave, otro servicio, tercer nivel) ──────────────────
+// ── Pasos reutilizables (grave, otro servicio, traslado) ──────────────────
 export function pasosGrave(a: Respuestas, pre = "", depende?: string): PasoSalida[] {
   const id = `${pre}gm`;
   const pasos: PasoSalida[] = [
@@ -333,7 +340,7 @@ export function liberaCama(a: Respuestas, c: ContextoOtroServicio, pre = ""): st
 }
 
 /**
- * "¿A qué unidad?" (traslados: envío a tercer nivel y egreso por traslado): la lista que teclea el
+ * "¿A qué unidad?" (traslados: traslado a otra unidad y egreso por traslado): la lista que teclea el
  * jefe en Jefatura › Servicio más "Otra" escrita. Sin lista, se escribe directo. Nunca bloquea:
  * "Sin anotar" sigue sin unidad (no deja pendiente).
  */
@@ -401,7 +408,7 @@ export function destinoElegido(a: Respuestas, pre = ""): string | undefined {
   return valor(a, `${pre}ud`)?.trim() || undefined;
 }
 
-/** Fechas de un toque para el envío a tercer nivel: hoy y los tres días siguientes (Mérida). */
+/** Fechas de un toque para el traslado a otra unidad: hoy y los tres días siguientes (Mérida). */
 export function fechasProximas(ahora: Date): { valor: string; titulo: string }[] {
   const dia = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Merida" }); // AAAA-MM-DD
   const bonita = (d: Date) =>
@@ -432,7 +439,7 @@ export function pasosTercerNivel(
   const fechas = fechasProximas(ahora);
   const pasos: PasoSalida[] = [
     ...pasosDestino(a, unidades, pre, depende, "¿Qué unidad lo recibe?").map((p, i) =>
-      i === 0 ? { ...p, seccion: "Envío a tercer nivel" } : p,
+      i === 0 ? { ...p, seccion: "Traslado a otra unidad" } : p,
     ),
     {
       id: tf,
@@ -475,12 +482,12 @@ export function pasosTercerNivel(
     });
   pasos.push({
     id: `${pre}tfo`,
-    pregunta: "¿Folio del envío?",
+    pregunta: "¿Folio del traslado?",
     ayuda: "Si aún no lo tienes, toca Después y queda como pendiente.",
     entrada: {
       tipo: "texto",
       etiqueta: "Folio",
-      placeholder: "p. ej. 3N-2026-0512",
+      placeholder: "p. ej. TR-2026-0512",
       mayusculas: true,
     },
     despues: "Después",
@@ -509,7 +516,7 @@ export const MOTIVOS_SALIDA_EVOLUCION = [
   "Complicación posquirúrgica",
   "Se agravó",
   "A cargo de otro servicio",
-  "Espera de envío a tercer nivel",
+  "Espera de traslado a otra unidad",
 ] as const;
 
 export interface ContextoSalida {
@@ -520,7 +527,7 @@ export interface ContextoSalida {
   /** "mañana 14:20" (24 h después de la salida de quirófano); la base fija el reloj. */
   prealtaEstimada: string | null;
   ahora: Date;
-  /** Lista de unidades de destino del jefe (envío a tercer nivel). */
+  /** Lista de unidades de destino del jefe (traslado a otra unidad). */
   unidadesDestino?: readonly string[];
   /** Servicios y cama para "A cargo de otro servicio". */
   otroServicio?: ContextoOtroServicio;
@@ -582,8 +589,8 @@ export function pasosSalida(a: Respuestas, c: ContextoSalida): PasoSalida[] {
           color: "morado",
         },
         {
-          valor: "Espera de envío a tercer nivel",
-          titulo: "Envío a tercer nivel",
+          valor: "Espera de traslado a otra unidad",
+          titulo: "Traslado a otra unidad",
           icono: "ambulancia",
           color: "naranja",
         },
@@ -615,7 +622,7 @@ export function pasosSalida(a: Respuestas, c: ContextoSalida): PasoSalida[] {
     }
     if (a.motivo === "A cargo de otro servicio")
       pasos.push(...pasosOtroServicio(a, "s_", "motivo", c.otroServicio));
-    if (a.motivo === "Espera de envío a tercer nivel")
+    if (a.motivo === "Espera de traslado a otra unidad")
       pasos.push(...pasosTercerNivel(a, c.ahora, "s_", "motivo", c.unidadesDestino));
   }
   if (c.sugerirHb)
@@ -679,7 +686,7 @@ export function planTercerNivel(a: Respuestas, pre = ""): OperacionSalida[] {
     },
   ];
   if (!folio || folio === DESPUES)
-    ops.push({ tipo: "pendiente_libre", texto: "Capturar folio de tercer nivel" });
+    ops.push({ tipo: "pendiente_libre", texto: "Capturar folio del traslado" });
   return ops;
 }
 
@@ -695,7 +702,7 @@ export function planSalida(a: Respuestas, c: ContextoSalida): OperacionSalida[] 
     if (m === "Se agravó" && a.gq === "si")
       ops.push({ tipo: "grave", motivo: valor(a, "s_gm") ?? "" });
     if (m === "A cargo de otro servicio") ops.push(planOtroServicio(a, "s_"));
-    if (m === "Espera de envío a tercer nivel") ops.push(...planTercerNivel(a, "s_"));
+    if (m === "Espera de traslado a otra unidad") ops.push(...planTercerNivel(a, "s_"));
   } else {
     ops.push({ tipo: "salida", salida });
   }
@@ -725,11 +732,116 @@ export interface ContextoEgreso {
   pendientes: readonly PendienteParaEgreso[];
   /** Lista de unidades de destino del jefe (egreso por traslado). */
   unidadesDestino?: readonly string[];
+  /** Ingreso a piso (ISO): la hora del egreso no puede ser anterior. */
+  ingresoEn?: string;
+  /** Reloj del embudo (al abrirlo): las horas relativas y «Ahora» salen de aquí. */
+  ahora?: Date;
 }
 
-/** Tipo de egreso precargado: el paciente ya está para irse (el tipo es Alta y no se pregunta). */
+/** Hora del egreso: «Ahora» por omisión (no se pregunta; se corrige desde el resumen). */
+export const AHORA_EGRESO = "ahora";
+
+/**
+ * Tipo de egreso precargado: el paciente ya está para irse (el tipo es Alta y no se pregunta). La
+ * hora va siempre precargada en «Ahora»: el caso común no suma toques.
+ */
 export function egresoPrecargado(estado: EstadoEstancia): Respuestas {
-  return ["listo_para_alta", "alta_demorada", "prealta"].includes(estado) ? { tipo: "alta" } : {};
+  return ["listo_para_alta", "alta_demorada", "prealta"].includes(estado)
+    ? { tipo: "alta", hora: AHORA_EGRESO }
+    : { hora: AHORA_EGRESO };
+}
+
+/**
+ * "HH:MM" escrita (hora de Mérida) → el instante más reciente con esa hora que no sea futuro: a
+ * las 07:30, "23:50" es ayer. null si no es una hora válida.
+ */
+export function horaDeclarada(hhmm: string, ahora: Date): Date | null {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm.trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  const hoy = paredMerida(ahora).slice(0, 10);
+  const t = instanteDesdeParedMerida(`${hoy}T${m[1]}:${m[2]}`);
+  return t.getTime() > ahora.getTime() ? new Date(t.getTime() - 86_400_000) : t;
+}
+
+/** "hoy 05:30" / "ayer 23:50" / "28/11 23:50" (hora de Mérida) para el resumen. */
+export function textoHoraEgreso(iso: string, ahora: Date): string {
+  const pared = paredMerida(new Date(iso));
+  const dia = pared.slice(0, 10);
+  const hhmm = pared.slice(11, 16);
+  if (dia === paredMerida(ahora).slice(0, 10)) return `hoy ${hhmm}`;
+  if (dia === paredMerida(new Date(ahora.getTime() - 86_400_000)).slice(0, 10))
+    return `ayer ${hhmm}`;
+  return `${dia.slice(8, 10)}/${dia.slice(5, 7)} ${hhmm}`;
+}
+
+/** Instante declarado (ISO) o null si es «Ahora» (la base pone la hora del servidor). */
+export function egresoDeclarado(a: Respuestas, ahora: Date): string | null {
+  if (!a.hora || a.hora === AHORA_EGRESO) return null;
+  if (a.hora === OTRA) return horaDeclarada(a.hora_txt ?? "", ahora)?.toISOString() ?? null;
+  return a.hora;
+}
+
+/** Paso de la hora del egreso: «Ahora», hace 30 min, 1 h o 2 h (si no es antes del ingreso) u otra. */
+function pasosHoraEgreso(a: Respuestas, c: ContextoEgreso): PasoSalida[] {
+  const ahora = c.ahora ?? new Date();
+  const ingreso = c.ingresoEn ? Date.parse(c.ingresoEn) : -Infinity;
+  const def = a.tipo === "defuncion";
+  const relativas = [
+    [30, "Hace 30 min"],
+    [60, "Hace 1 h"],
+    [120, "Hace 2 h"],
+  ] as const;
+  const pasos: PasoSalida[] = [
+    {
+      id: "hora",
+      pregunta: def ? "¿A qué hora fue la defunción?" : "¿A qué hora egresó?",
+      ayuda: "Si se registra después, se guarda la hora real. Nunca una hora futura.",
+      resumen: def ? "Hora de la defunción" : "Hora del egreso",
+      opciones: [
+        {
+          valor: AHORA_EGRESO,
+          titulo: "Ahora",
+          descripcion: paredMerida(ahora).slice(11, 16),
+          icono: "reloj",
+          color: "azul",
+          sugerida: true,
+        },
+        ...relativas
+          .map(([min, titulo]) => ({ t: new Date(ahora.getTime() - min * 60_000), titulo }))
+          .filter((x) => x.t.getTime() >= ingreso)
+          .map(({ t, titulo }) => ({
+            valor: t.toISOString(),
+            titulo,
+            descripcion: textoHoraEgreso(t.toISOString(), ahora),
+            icono: "reloj" as const,
+            color: "gris" as const,
+          })),
+        otraOpcion("Otra hora"),
+      ],
+      formato: (v) =>
+        v === AHORA_EGRESO
+          ? `Ahora · ${paredMerida(ahora).slice(11, 16)}`
+          : textoHoraEgreso(v, ahora),
+      formatoOtra: (v) => {
+        const t = horaDeclarada(v, ahora);
+        return t ? textoHoraEgreso(t.toISOString(), ahora) : v;
+      },
+    },
+  ];
+  if (a.hora === OTRA)
+    pasos.push({
+      id: "hora_txt",
+      pregunta: def ? "¿A qué hora fue?" : "¿A qué hora egresó?",
+      ayuda: "Si la hora es más tarde que ahora, se toma la de ayer.",
+      entrada: { tipo: "hora", etiqueta: "Hora" },
+      resumen: def ? "Hora de la defunción" : "Hora del egreso",
+      depende: "hora",
+      formato: (v) => {
+        const t = horaDeclarada(v, ahora);
+        return t ? textoHoraEgreso(t.toISOString(), ahora) : v;
+      },
+    });
+  return pasos;
 }
 
 const minusculaInicial = (s: string) =>
@@ -836,6 +948,7 @@ export function pasosEgreso(
         formato: (v) => (v === "disponible" ? "Ya está" : v),
       });
   }
+  pasos.push(...pasosHoraEgreso(a, c));
   if (c.pendientes.length) {
     pasos.push({
       id: "pend",
@@ -884,6 +997,8 @@ export interface PlanEgreso {
   decisiones?: { pendienteId: string; decision: DecisionPendiente }[];
   /** Traslado: unidad de destino. */
   destino?: string;
+  /** Hora declarada del egreso (ISO); sin ella, «Ahora» (la hora del servidor). */
+  egresoEn?: string;
 }
 
 export function planEgreso(a: Respuestas, c: ContextoEgreso): PlanEgreso {
@@ -902,6 +1017,7 @@ export function planEgreso(a: Respuestas, c: ContextoEgreso): PlanEgreso {
             .map((p) => ({ pendienteId: p.id, decision: a[`pi_${p.id}`] as DecisionPendiente }))
         : undefined,
     destino: tipo === "traslado" ? destinoElegido(a) : undefined,
+    egresoEn: egresoDeclarado(a, c.ahora ?? new Date()) ?? undefined,
   };
 }
 
@@ -940,6 +1056,117 @@ export function pasosAltaDemorada(a: Respuestas): PasoSalida[] {
   if (a.causa === OTRA)
     pasos.push(pasoTexto("causa", "¿Cuál es la causa?", "Causa", "Causa", "Causa breve"));
   return pasos;
+}
+
+// ── Cambiar estado a mano (maqueta embudos-salida.html, FUN.estado) ───────────
+/**
+ * "Según su protocolo": se manda `recien_ingresado` y la base decide con el semáforo
+ * (`app.estado_derivado`: recién ingresado o listo para programar). "Programado" no se elige: lo
+ * pone el calendario de quirófano.
+ */
+export const SEGUN_PROTOCOLO = "recien_ingresado" as const;
+
+/** Estados que se eligen a mano en el embudo, en el orden del recorrido del paciente. */
+export type EstadoAMano =
+  typeof SEGUN_PROTOCOLO | "en_evolucion" | "prealta" | "listo_para_alta" | "alta_demorada";
+
+const OPCIONES_ESTADO: readonly (OpcionPaso & { valor: EstadoAMano })[] = [
+  {
+    valor: SEGUN_PROTOCOLO,
+    titulo: "Según su protocolo",
+    descripcion: "Recién ingresado o listo para programar: lo calcula el semáforo",
+    icono: "lista",
+    color: "azul",
+  },
+  {
+    valor: "en_evolucion",
+    titulo: "En evolución",
+    descripcion: "Sin fecha para irse · pide actualización diaria",
+    icono: "actividad",
+    color: "naranja",
+  },
+  {
+    valor: "prealta",
+    titulo: "Prealta",
+    descripcion: "A las 24 h pasa sola a «listo para alta»",
+    icono: "reloj",
+    color: "turquesa",
+  },
+  {
+    valor: "listo_para_alta",
+    titulo: "Listo para alta",
+    descripcion: "Ya puede irse",
+    icono: "sello",
+    color: "verde",
+  },
+  {
+    valor: "alta_demorada",
+    titulo: "Alta demorada",
+    descripcion: "Ya puede irse, pero sigue por una causa no médica",
+    icono: "pausa",
+    color: "naranja",
+  },
+];
+
+/** Motivos de un toque para "en evolución" a mano (la base exige motivo). */
+export const MOTIVOS_ESTADO_EVOLUCION = [
+  { valor: "Complicación", titulo: "Complicación", icono: "atencion" },
+  { valor: "Se agravó", titulo: "Se agravó", icono: "actividad" },
+  { valor: "Manejo médico", titulo: "Manejo médico", icono: "estetoscopio" },
+] as const;
+
+/** Lo que calcula el sistema: "Según su protocolo" no cambia nada si ya está ahí. */
+const DERIVADOS: readonly EstadoEstancia[] = ["recien_ingresado", "listo_para_programar"];
+
+/**
+ * Cambiar estado a mano: un toque elige el estado (y guarda); "en evolución" y "alta demorada"
+ * piden además su motivo (un toque u "Otro…"). No ofrece el estado en el que ya está.
+ */
+export function pasosEstado(a: Respuestas, actual: EstadoEstancia): PasoSalida[] {
+  const opciones = OPCIONES_ESTADO.filter((o) =>
+    o.valor === SEGUN_PROTOCOLO ? !DERIVADOS.includes(actual) : o.valor !== actual,
+  );
+  const pasos: PasoSalida[] = [
+    {
+      id: "estado",
+      pregunta: "¿A qué estado?",
+      ayuda: `Ahora: ${ETIQUETA_ESTADO[actual]}. Normalmente cambia solo al terminar un embudo; esto queda en el registro.`,
+      resumen: "Nuevo estado",
+      opciones,
+    },
+  ];
+  if (a.estado === "en_evolucion") {
+    pasos.push({
+      id: "motivo",
+      pregunta: "¿Por qué en evolución?",
+      ayuda: "Obligatorio.",
+      resumen: "Motivo",
+      depende: "estado",
+      opciones: [
+        ...MOTIVOS_ESTADO_EVOLUCION.map((m) => ({ ...m, color: "naranja" as const })),
+        otraOpcion("Otro motivo"),
+      ],
+    });
+    if (a.motivo === OTRA)
+      pasos.push(pasoTexto("motivo", "¿Cuál es el motivo?", "Motivo", "Motivo", "Motivo breve"));
+  }
+  if (a.estado === "alta_demorada")
+    pasos.push(
+      ...pasosAltaDemorada(a).map((p): PasoSalida => ({ ...p, depende: p.depende ?? "estado" })),
+    );
+  return pasos;
+}
+
+/** Estado y motivo que se guardan (motivo solo donde la base lo pide). */
+export function planEstado(a: Respuestas): { estado: EstadoAMano; motivo: string | null } {
+  const estado = a.estado as EstadoAMano;
+  const motivo =
+    estado === "en_evolucion"
+      ? (valor(a, "motivo") ?? null)
+      : estado === "alta_demorada"
+        ? (valor(a, "causa") ?? null)
+        : null;
+  return { estado, motivo };
 }
 
 export function pasosActualizar(

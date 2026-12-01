@@ -49,7 +49,7 @@ import type {
 } from "@/componentes/censo/salidas/flujo-salidas";
 
 /**
- * Acciones de los embudos de salida (salida del operado, egreso, alta demorada, tercer nivel,
+ * Acciones de los embudos de salida (salida del operado, egreso, alta demorada, traslado a otra unidad,
  * otro servicio, actualizar hoy, grave y cama). Corren con la sesión de quien captura; la base
  * (app.exigir_captura, RLS y reglas) es la barrera. Aquí solo se valida la forma y se ordenan las
  * llamadas. Cada una pide datos frescos al terminar (Hoy en el piso y el censo).
@@ -192,11 +192,22 @@ const DECISIONES: readonly DecisionPendiente[] = ["hecho", "no_aplica", "consult
 export async function egresarAccion(
   estanciaId: string,
   plan: PlanEgreso,
-): Promise<RespuestaSalida<{ egresado: boolean; estado: EstadoEstancia }>> {
+): Promise<
+  RespuestaSalida<{
+    egresado: boolean;
+    estado: EstadoEstancia;
+    egresoEn: string | null;
+    registradoDespues: boolean;
+  }>
+> {
   if (!TIPOS.includes(plan.tipo))
     return { ok: false, codigo: "dato", error: "Falta el tipo de egreso." };
   if (plan.tipo !== "defuncion" && (!plan.medio || !MEDIOS.includes(plan.medio)))
     return { ok: false, codigo: "dato", error: "Falta cómo se va." };
+  // Hora real (si se registra después): la regla es de la base (ni futura ni antes del ingreso).
+  const egresoEn = plan.egresoEn === undefined ? undefined : Date.parse(plan.egresoEn);
+  if (egresoEn !== undefined && Number.isNaN(egresoEn))
+    return { ok: false, codigo: "dato", error: "Escribe la hora del egreso." };
   return conCaptura(estanciaId, async (c) => {
     const r = await egresar(c, estanciaId, {
       tipo: plan.tipo,
@@ -207,8 +218,14 @@ export async function egresarAccion(
         (d) => UUID.test(d.pendienteId) && DECISIONES.includes(d.decision),
       ),
       destino: plan.tipo === "traslado" ? texto(plan.destino, 120) : undefined,
+      egresoEn: egresoEn === undefined ? undefined : new Date(egresoEn).toISOString(),
     });
-    return { egresado: r.egresado, estado: r.estado };
+    return {
+      egresado: r.egresado,
+      estado: r.estado,
+      egresoEn: r.egresoEn,
+      registradoDespues: r.registradoDespues,
+    };
   });
 }
 
@@ -229,6 +246,35 @@ export async function altaDemoradaAccion(
   return conCaptura(estanciaId, async (c) => {
     await marcarAltaDemorada(c, estanciaId, t);
     return undefined;
+  });
+}
+
+const ESTADOS_A_MANO: readonly EstadoEstancia[] = [
+  "recien_ingresado",
+  "en_evolucion",
+  "prealta",
+  "listo_para_alta",
+  "alta_demorada",
+];
+
+/**
+ * Cambiar estado a mano (embudo «estado»). La base pone las reglas (`fn_cambiar_estado`: motivo
+ * en evolución y alta demorada; "recién ingresado" lo recalcula el semáforo). Devuelve el estado
+ * con el que quedó, que puede ser "listo para programar" si el protocolo ya está completo.
+ */
+export async function cambiarEstadoAccion(
+  estanciaId: string,
+  estado: EstadoEstancia,
+  motivo: string | null,
+): Promise<RespuestaSalida<{ estado: EstadoEstancia }>> {
+  if (!ESTADOS_A_MANO.includes(estado))
+    return { ok: false, codigo: "dato", error: "Ese estado no se elige a mano." };
+  const m = texto(motivo);
+  if ((estado === "en_evolucion" || estado === "alta_demorada") && !m)
+    return { ok: false, codigo: "dato", error: "Falta el motivo." };
+  return conCaptura(estanciaId, async (c) => {
+    const e = await cambiarEstado(c, estanciaId, estado, { motivo: m });
+    return { estado: e.estado as EstadoEstancia };
   });
 }
 
@@ -294,19 +340,19 @@ export async function cambiarCamaAccion(
   });
 }
 
-/** Envío a tercer nivel; si no estaba en evolución, queda "en evolución" con ese motivo. */
+/** Traslado a otra unidad; si no estaba en evolución, queda "en evolución" con ese motivo. */
 export async function tercerNivelAccion(
   estanciaId: string,
   ops: OperacionSalida[],
   pasarAEvolucion: boolean,
 ): Promise<RespuestaSalida> {
   if (!ops.some((o) => o.tipo === "tercer_nivel"))
-    return { ok: false, codigo: "dato", error: "Falta la fecha del envío." };
+    return { ok: false, codigo: "dato", error: "Falta la fecha del traslado." };
   return conCaptura(estanciaId, async (c) => {
     for (const op of ops) await aplicarOperacion(c, estanciaId, op);
     if (pasarAEvolucion)
       await cambiarEstado(c, estanciaId, "en_evolucion", {
-        motivo: "Espera de envío a tercer nivel",
+        motivo: "Espera de traslado a otra unidad",
       });
     return undefined;
   });

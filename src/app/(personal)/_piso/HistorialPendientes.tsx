@@ -16,7 +16,9 @@
  *  - Antigüedad desde el NACIMIENTO (0141): "Nació" y "tardó" no vuelven a cero al deshacer.
  *  - Anulados (0141–0142): solo el jefe los recibe; se ven apagados, "Anulado · motivo · quién".
  */
+import { unstable_isUnrecognizedActionError } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { avisarVersionNueva, esClienteDesactualizado } from "@/lib/navegacion/version-nueva";
 import { Aviso, Boton, FilaLista, Icono, IconoRecuadro, Lista, Modal } from "@/componentes/ui";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import {
@@ -36,6 +38,7 @@ import {
 import { deshacerPendienteAccion } from "./acciones";
 import { leerHistorialPendientesAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
+import { useDetallesPersonal } from "./detalles-personal";
 import { fechaCorta, ICONO_GRUPO } from "./piezas";
 
 /** Lee el historial; se vuelve a leer cuando cambian los pendientes abiertos o se guarda una foto. */
@@ -46,18 +49,70 @@ export function useHistorialPendientes(estanciaId: string, clave: string) {
   const [vuelta, setVuelta] = useState(0);
   useEffect(() => {
     let vigente = true;
-    void leerHistorialPendientesAccion(estanciaId).then((r) => {
-      if (!vigente) return;
-      if (r.ok) {
-        setHistorial(r.valor);
-        setError(null);
-      } else setError(r.error);
-    });
+    // Sin red la acción RECHAZA (no devuelve {ok:false}): sin este catch la ficha se quedaba sin
+    // historial y sin aviso. El error se ve en su lugar, con «Reintentar».
+    leerHistorialPendientesAccion(estanciaId).then(
+      (r) => {
+        if (!vigente) return;
+        if (r.ok) {
+          setHistorial(r.valor);
+          setError(null);
+        } else setError(r.error);
+      },
+      (e: unknown) => {
+        const m = sinRespuesta(e);
+        if (vigente) setError(m);
+      },
+    );
     return () => {
       vigente = false;
     };
   }, [estanciaId, clave, piso.versionFotos, vuelta]);
   return { historial, error, recargar: () => setVuelta((v) => v + 1) };
+}
+
+/** Lo que se dice cuando una lectura de la ficha no llega (sin red o el servidor no responde). */
+export const SIN_RESPUESTA = "No hubo respuesta del servidor. Revisa la conexión.";
+
+/**
+ * Una lectura de la ficha que rechazó. Si es porque esta pantalla es de un despliegue anterior
+ * (la acción ya no existe), pide el aviso «Hay una versión nueva» y la recarga, como cuando el
+ * rechazo quedaba sin atrapar; si no, es la red. Devuelve el texto para la parte que falló.
+ */
+export function sinRespuesta(error: unknown): string {
+  if (unstable_isUnrecognizedActionError(error) || esClienteDesactualizado(error))
+    avisarVersionNueva();
+  return SIN_RESPUESTA;
+}
+
+/**
+ * Una parte de la ficha que no se pudo leer: lo dice en su lugar y deja reintentar sin tocar el
+ * resto (lo que ya se ve sigue a la vista).
+ */
+export function ErrorDeLectura({
+  que,
+  error,
+  alReintentar,
+}: {
+  que: string;
+  error: string;
+  alReintentar: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      data-error-lectura=""
+      className="esquina-continua flex items-center gap-3 rounded-grupo bg-superficie px-4 py-3"
+    >
+      <Icono nombre="atencion" tamano={17} grosor={2.4} className="shrink-0 text-naranja-texto" />
+      <p className="min-w-0 flex-1 text-pie text-texto-secundario">
+        <span className="font-semibold text-texto">No se pudo leer {que}.</span> {error}
+      </p>
+      <Boton variante="tintado" tamano="compacto" icono="deshacer" onClick={alReintentar}>
+        Reintentar
+      </Boton>
+    </div>
+  );
 }
 
 const vivas = (r: RenglonHistorial) => r.fotos.filter((a) => !a.anulado_en);
@@ -175,6 +230,7 @@ export function DetallePendiente({
   alCambiar: () => void;
 }) {
   const piso = usePiso();
+  const detalles = useDetallesPersonal();
   const [visor, setVisor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
@@ -256,12 +312,17 @@ export function DetallePendiente({
               />
               <FilaLista titulo="Nació" valor={fechaHoraMerida(nacimiento(r))} />
               {r.creado_por?.nombre && e === "anulado" ? (
-                <FilaLista titulo="Lo pidió" valor={r.creado_por.nombre} />
+                <FilaLista
+                  titulo="Lo pidió"
+                  valor={r.creado_por.nombre}
+                  detalle={detalles[r.creado_por.id]}
+                />
               ) : null}
               {r.cerrado_por?.nombre ? (
                 <FilaLista
                   titulo={e === "anulado" ? "Lo anuló" : "Quién"}
                   valor={r.cerrado_por.nombre}
+                  detalle={detalles[r.cerrado_por.id]}
                 />
               ) : null}
               {r.cierre_nota ? (

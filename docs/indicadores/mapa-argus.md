@@ -9,7 +9,7 @@ Revisado contra las migraciones `0001`–`0179` (rama `foundation`, 1-dic-2026).
 | Dato | Dónde está | Observación |
 |---|---|---|
 | Ingreso con fecha y hora | `estancias.ingreso_en` | Se puede mandar una hora pasada al ingresar. |
-| Egreso con fecha y hora | `estancias.egreso_en` | Lo pone el servidor al momento de capturar; no admite hora pasada. Si el egreso se captura tarde, la estancia sale más larga de lo real. |
+| Egreso con fecha y hora | `estancias.egreso_en` (hora real declarada), `estancias.egreso_capturado_en` (cuándo se registró) y `estancias.egreso_registrado_despues` | Desde 0215: «Ahora» por omisión u otra hora anterior (nunca futura ni antes del ingreso). La hora de captura la sella la base y el egreso registrado más de 1 min después queda marcado. Los egresos anteriores a 0215 no tienen hora de captura. |
 | Tipo de egreso | `estancias.egreso_tipo`: alta, defunción, traslado, alta voluntaria, registro inválido | «Registro inválido» (ingresos anulados o por error) debe **excluirse** de todo indicador. No hay «alta por mejoría» como tal. |
 | Vía de ingreso | `estancias.via_ingreso`: urgencias, consulta externa, otro servicio, posquirúrgico | |
 | Cama o falta de cama | `estancias.cama` (vacío = sin cama), `estancias.cama_ajena` (cama prestada por otro servicio) | Solo el valor **actual**; no hay historial de camas. |

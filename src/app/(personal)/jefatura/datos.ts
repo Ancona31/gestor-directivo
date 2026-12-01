@@ -341,7 +341,31 @@ export async function leerVersiones(
     const cambios: string[] = [];
     if (previa) {
       for (const [clave, nombre] of Object.entries(NOMBRES_SECCION)) {
-        if (JSON.stringify(actual[clave]) !== JSON.stringify(previa[clave])) cambios.push(nombre);
+        if (JSON.stringify(actual[clave]) === JSON.stringify(previa[clave])) continue;
+        // El orden (0206) y las columnas prendidas (0218) del censo se nombran aparte de las
+        // demás opciones.
+        const censoDe = (c: Record<string, unknown>) =>
+          (c.banderas as { censo?: Record<string, unknown> } | null)?.censo;
+        const orden = (c: Record<string, unknown>) => JSON.stringify(censoDe(c)?.orden_columnas);
+        const apagadas = (c: Record<string, unknown>) =>
+          JSON.stringify(censoDe(c)?.columnas_apagadas);
+        const sinColumnas = (c: Record<string, unknown>) => {
+          const b = structuredClone((c.banderas ?? {}) as { censo?: Record<string, unknown> });
+          if (b.censo) {
+            delete b.censo.orden_columnas;
+            delete b.censo.columnas_apagadas;
+          }
+          return JSON.stringify(b);
+        };
+        if (clave === "banderas") {
+          const cambioOrden = orden(actual) !== orden(previa);
+          const cambioApagadas = apagadas(actual) !== apagadas(previa);
+          if (cambioOrden) cambios.push("Orden de columnas del censo");
+          if (cambioApagadas) cambios.push("Columnas del censo");
+          if ((cambioOrden || cambioApagadas) && sinColumnas(actual) === sinColumnas(previa))
+            continue;
+        }
+        cambios.push(nombre);
       }
       const ua = (actual.umbrales ?? {}) as Record<string, unknown>;
       const up = (previa.umbrales ?? {}) as Record<string, unknown>;

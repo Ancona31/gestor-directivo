@@ -8,6 +8,8 @@ import { leerGuardiaEn, type GuardiaEn } from "@/lib/datos/guardias";
 import {
   armarAntiguos,
   armarProgramacion,
+  type CensoCrudo,
+  type HoyEnElPisoCrudo,
   type PendientesAntiguos,
   type Programacion,
 } from "@/lib/dominio/censo";
@@ -25,6 +27,50 @@ export interface DatosTablero {
   programacion: Programacion | null;
   /** Guardia de hoy (0174); null si no hay rotación. */
   guardia: GuardiaEn | null;
+  /**
+   * Lecturas que fallaron (lentas o sin red): sus tarjetas dicen «No se pudo leer» con
+   * «Reintentar» y el resto del tablero se ve. Antes, la del censo tumbaba la pantalla entera.
+   */
+  fallas: FallasTablero;
+}
+
+export interface FallasTablero {
+  /** app.censo_del_dia: ocupación (y los que esperan cama, fuera de la unidad) y carga. */
+  censo: boolean;
+  /** app.hoy_en_el_piso: graves y pendientes del piso. */
+  hoy: boolean;
+  /** Entregas de guardia. */
+  entregas: boolean;
+}
+
+/** Lo que se pasa al armado cuando una lectura falló (su tarjeta no se muestra con esto). */
+function hoyVacio(ahora: string): HoyEnElPisoCrudo {
+  return {
+    guardia: { fecha: ahora.slice(0, 10), desde: ahora, hasta: ahora },
+    generado_en: ahora,
+    graves: [],
+    ingresos: { total: 0, con_pendientes: 0, sin_cama: 0, lista: [] },
+    cirugias_hoy: { programadas: 0, realizadas: 0, suspendidas: 0, por_operar: 0, lista: [] },
+    pendientes_por_tipo: [],
+    salidas: { por_egresar: [], altas_detenidas: [], prealtas: [] },
+    preparar_manana: [],
+    ocupacion: null,
+  };
+}
+function censoVacio(ahora: string): CensoCrudo {
+  return {
+    fecha_bitacora: ahora.slice(0, 10),
+    desde: ahora,
+    hasta: ahora,
+    generado_en: ahora,
+    servicio: null,
+    config: {},
+    ocupacion: null,
+    contadores_base: { ingresos: 0, egresos: 0, cirugias_realizadas: 0 },
+    pacientes: [],
+    egresos_del_dia: [],
+    cirugias_dia_previo: [],
+  };
 }
 
 /**
@@ -48,12 +94,14 @@ export async function leerTablero(): Promise<DatosTablero> {
     guardia,
   ] = await Promise.all([
     leerServicio(),
-    leerHoyEnElPiso(cliente),
-    leerCensoCrudo(cliente),
+    // Cada tarjeta falla sola: una lectura lenta (el censo llega a pasar el statement_timeout
+    // con la máquina cargada, f1-siembra-demo) ya no tumba el tablero.
+    leerHoyEnElPiso(cliente).catch(() => null),
+    leerCensoCrudo(cliente).catch(() => null),
     cliente
       .from("entregas_guardia")
       .select(
-        "recibe_id, pacientes, secciones, entregada_en, guardia_entrega_id, guardia_recibe_id",
+        "recibe_id, pacientes, secciones, entregada_en, guardia_entrega_id, guardia_recibe_id, cerro_quien_recibe",
       )
       .order("entregada_en", { ascending: false })
       .limit(2),
@@ -65,24 +113,24 @@ export async function leerTablero(): Promise<DatosTablero> {
     leerProgramacion(cliente).catch(() => null),
     leerGuardiaEn(cliente).catch(() => null),
   ]);
-  if (entregas.error)
-    throw new Error(`No se pudo leer la entrega de guardia: ${entregas.error.message}`);
+  const ahora = hoy?.generado_en ?? censo?.generado_en ?? new Date().toISOString();
   const nombres = new Map((personal.data ?? []).map((p) => [p.id, p.nombre_completo]));
   // De guardia a guardia, según la rotación al entregar (0177, 0185). Quien tocó el botón
   // (entrega_por) es solo auditoría: no se lee aquí. Las entregas viejas traen recibe_id.
   const guardiaPorId = new Map((guardias.data ?? []).map((g) => [g.id, g.nombre]));
-  const crudas: EntregaCruda[] = (entregas.data ?? []).map((e) => ({
+  const crudas: EntregaCruda[] = (entregas.error ? [] : (entregas.data ?? [])).map((e) => ({
     ...e,
     guardia_entrega: e.guardia_entrega_id ? (guardiaPorId.get(e.guardia_entrega_id) ?? null) : null,
     guardia_recibe: e.guardia_recibe_id ? (guardiaPorId.get(e.guardia_recibe_id) ?? null) : null,
   }));
   return {
     servicio,
-    generadoEn: hoy.generado_en,
-    tablero: armarTablero(hoy, censo, crudas, nombres),
+    generadoEn: ahora,
+    tablero: armarTablero(hoy ?? hoyVacio(ahora), censo ?? censoVacio(ahora), crudas, nombres),
     accesos,
     antiguos: antiguos ? armarAntiguos(antiguos) : null,
     programacion: programacion ? armarProgramacion(programacion) : null,
     guardia,
+    fallas: { censo: !censo, hoy: !hoy, entregas: Boolean(entregas.error) },
   };
 }

@@ -1,30 +1,10 @@
-import type { Metadata } from "next";
-import { Suspense } from "react";
-import { Esqueleto } from "@/componentes/ui";
-import { capturaDeLaPeticion } from "../../../_piso/datos";
-import { Proximamente } from "../../../_piso/Proximamente";
-
-export const metadata: Metadata = { title: "Censo" };
+import { notFound } from "next/navigation";
 
 /**
- * Embudos del paciente que aún no están en esta rama (salida, egreso, actualización diaria,
- * cambio de cama…): "Próximamente" claro, sin romper. Cuando un embudo existe como ruta fija
- * (p. ej. /censo/[estancia]/protocolo), Next la prefiere a esta.
+ * Un embudo del paciente que no existe (dirección escrita a mano): no se encontró. Todos los
+ * embudos que la app enlaza tienen ruta fija (p. ej. /censo/[estancia]/estado), que Next prefiere
+ * a esta. Sin «Próximamente»: Piso no anuncia pantallas que no existen (decisión del 1 dic).
  */
-export default function PaginaEmbudo({ params }: PageProps<"/censo/[estancia]/[embudo]">) {
-  return (
-    <main data-ambiente="clinico" className="lienzo-ambiente flex min-h-dvh flex-col">
-      <Suspense
-        fallback={<Esqueleto forma="bloque" className="mx-auto mt-16 h-64 w-full max-w-2xl" />}
-      >
-        <Contenido params={params} />
-      </Suspense>
-    </main>
-  );
-}
-
-async function Contenido({ params }: { params: Promise<{ estancia: string; embudo: string }> }) {
-  const { estancia, embudo } = await params;
-  await capturaDeLaPeticion();
-  return <Proximamente clave={embudo} paciente={estancia} />;
+export default function PaginaEmbudo() {
+  notFound();
 }

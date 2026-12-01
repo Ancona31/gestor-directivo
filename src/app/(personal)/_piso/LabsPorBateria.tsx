@@ -40,6 +40,7 @@ import {
 import { capturarBateriaAccion, leerBateriasAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
 import { abrirCamara } from "./FotoDePendiente";
+import { ErrorDeLectura, sinRespuesta } from "./HistorialPendientes";
 import { EditarLab } from "./LabsPersonalizados";
 
 const TITULO_HOJA = "Hoja de laboratorio";
@@ -80,13 +81,20 @@ export function LabsPorBateria({ p }: { p: PacienteDelCenso }) {
 
   useEffect(() => {
     let vigente = true;
-    void leerBateriasAccion(p.estancia_id).then((r) => {
-      if (!vigente) return;
-      if (r.ok) {
-        setDatos(r.valor);
-        setError(null);
-      } else setError(r.error);
-    });
+    // Sin red la acción rechaza: sin este catch se quedaba «Cargando laboratorios» para siempre.
+    leerBateriasAccion(p.estancia_id).then(
+      (r) => {
+        if (!vigente) return;
+        if (r.ok) {
+          setDatos(r.valor);
+          setError(null);
+        } else setError(r.error);
+      },
+      (e: unknown) => {
+        const m = sinRespuesta(e);
+        if (vigente) setError(m);
+      },
+    );
     return () => {
       vigente = false;
     };
@@ -110,9 +118,7 @@ export function LabsPorBateria({ p }: { p: PacienteDelCenso }) {
       </Boton>
 
       {error ? (
-        <p className="px-4 text-pie text-texto-secundario" role="status">
-          No se pudieron leer los laboratorios. {error}
-        </p>
+        <ErrorDeLectura que="los laboratorios" error={error} alReintentar={recargar} />
       ) : !datos ? (
         <Esqueleto forma="linea" lineas={3} etiqueta="Cargando laboratorios" />
       ) : baterias.length === 0 ? (

@@ -21,6 +21,7 @@ export async function leerCensoServicio(): Promise<{
   alertaHoras: number;
   fueraHoras: number;
   esperaHoras: number;
+  corteEntrega: string;
   vigenciaDias: number;
 }> {
   const { cliente, jefe } = await jefeDeLaPeticion();
@@ -42,6 +43,7 @@ export async function leerCensoServicio(): Promise<{
     alertaHoras: cfg.alerta_pendiente_horas,
     fueraHoras: cfg.fuera_alerta_horas,
     esperaHoras: umbralEsperaCama(cfg),
+    corteEntrega: cfg.entrega_hora_corte,
     vigenciaDias: cfg.vigencia_labs_dias,
   };
 }
