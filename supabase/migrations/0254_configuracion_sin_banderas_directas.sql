@@ -102,7 +102,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
                                when 'sesion_inactiva_dias' then 365
                                when 'bloqueo_personal_min' then 1440
                                when 'bloqueo_piso_min' then 240
-                               when 'dispositivos_por_persona' then 20
+                               when 'dispositivos_por_persona' then 100
                                when 'rafaga_minutos' then 1440
                                when 'rafaga_cambios' then 10000
                                else 99999 end

@@ -104,7 +104,7 @@ end $$;
 update public.configuracion_servicio
    set banderas = '{"censo": {"vigencia_labs_dias": 90, "fuera_alerta_horas": 12, "tratante_modo": "rol_al_ingresar",
                               "unidades_destino": ["HGZ 1"]},
-                    "bloqueo_personal_min": 30}'
+                    "bloqueo_personal_min": 30, "dispositivos_por_persona": 50}'
  where servicio_id = '00000000-0000-0000-0000-0000000254b1';
 do $$
 declare c jsonb := app.config_censo('00000000-0000-0000-0000-0000000254b1');
@@ -112,6 +112,8 @@ begin
   assert (c ->> 'vigencia_labs_dias')::int = 90 and (c ->> 'fuera_alerta_horas')::int = 12, c::text;
   assert c ->> 'tratante_modo' = 'rol_al_ingresar' and c -> 'unidades_destino' = '["HGZ 1"]', c::text;
   assert app.parametro_acceso('00000000-0000-0000-0000-0000000254b1', 'bloqueo_personal_min', 15) = 30;
+  assert app.parametro_acceso('00000000-0000-0000-0000-0000000254b1', 'dispositivos_por_persona', 2) = 50,
+    'las e2e amplían a 50 dispositivos';
   -- B conserva lo suyo.
   assert (app.config_censo('00000000-0000-0000-0000-0000000254b2') ->> 'vigencia_labs_dias')::int = 20;
 end $$;
