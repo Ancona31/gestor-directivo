@@ -89,10 +89,13 @@ export async function generarCensoImpreso(
   const t2 = performance.now();
 
   const datos = datosDelImpreso(censo, { unidad, guardia, ahora, leyenda: LEYENDA_IMPRESO });
-  // Siempre las columnas del servicio en el orden que dicta el jefe (0206), la cama primero.
+  // Exactamente las columnas del servicio: el orden y las prendidas que dicta el jefe (0206,
+  // 0218), la cama primero. Lo que cada quien oculta en su pantalla no cuenta.
   const conOrden: OpcionesCenso = {
     ...opciones,
-    columnas: opciones.columnas ?? columnasDelImpreso(censo.config.orden_columnas),
+    columnas:
+      opciones.columnas ??
+      columnasDelImpreso(censo.config.orden_columnas, censo.config.columnas_apagadas),
   };
   const pdf = await renderizarPDF(createElement(PlantillaCenso, { datos, opciones: conOrden }));
   const t3 = performance.now();

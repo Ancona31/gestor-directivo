@@ -115,6 +115,12 @@ function encabezado(page: Page, clave: string): Locator {
   return page.locator(`thead th[data-columna="${clave}"]`);
 }
 
+function apagadasGuardadas(j: Jefatura): string[] | null {
+  const v = psql(`select banderas #> '{censo,columnas_apagadas}' from public.configuracion_servicio
+                   where servicio_id = '${j.servicioId}'`);
+  return v ? (JSON.parse(v) as string[]) : null;
+}
+
 function ordenGuardado(j: Jefatura): string[] | null {
   const v = psql(`select banderas #> '{censo,orden_columnas}' from public.configuracion_servicio
                    where servicio_id = '${j.servicioId}'`);
@@ -359,18 +365,39 @@ for (const motor of ["chromium", "webkit"] as const)
       await page.keyboard.press("ArrowUp");
       await expect.poll(() => ordenGuardado(j)?.slice(0, 3)).toEqual(["agregado", "nombre", "nss"]);
 
-      // Ocultar una columna solo cambia la pantalla de quien la oculta (no la base).
+      // «#» viene apagada de fábrica (decisión del 1 dic): ni en pantalla ni en el impreso.
+      await expect(encabezado(page, "numero")).toHaveCount(0);
+      await expect(panel.getByLabel("Mostrar Número (#)")).not.toBeChecked();
+      expect(columnasDelPDF(await pdfDelCenso(page), ["#"])).toEqual([-1]);
+
+      // La casilla del jefe apaga la columna para todo el servicio (y el impreso sale igual).
       await panel.getByLabel("Mostrar Estado").uncheck();
       await expect(encabezado(page, "estado")).toHaveCount(0);
+      await expect.poll(() => apagadasGuardadas(j)).toEqual(["numero", "estado"]);
+      expect(columnasDelPDF(await pdfDelCenso(page), ["Estado"])).toEqual([-1]);
       await expect.poll(() => ordenGuardado(j)).toContain("estado");
 
-      // Restablecer: el de fábrica sale de la configuración.
-      await panel.getByRole("button", { name: "Restablecer el orden de fábrica" }).click();
+      // Restablecer: el orden y las columnas de fábrica salen de la configuración.
+      await panel.getByRole("button", { name: "Restablecer de fábrica" }).click();
       await expect.poll(() => ordenGuardado(j)).toBeNull();
-      await expect(panel.getByRole("button", { name: "Orden de fábrica" })).toBeDisabled();
+      await expect.poll(() => apagadasGuardadas(j)).toBeNull();
+      await expect(panel.getByRole("button", { name: "Como de fábrica" })).toBeDisabled();
+      await expect(encabezado(page, "estado")).toHaveCount(1);
       await expect
         .poll(() => columnasEnPantalla(page).then((c) => c.slice(0, 5)))
         .toEqual(["cama", "tarea", "nss", "agregado", "nombre"]);
+
+      // Con el orden movido, la celda del estado sigue abriendo «Cambiar estado» (un clic).
+      await page.keyboard.press("Escape");
+      await panel.waitFor({ state: "hidden" });
+      await encabezado(page, "estado").focus();
+      await page.keyboard.press("ArrowLeft");
+      await expect.poll(() => ordenGuardado(j)).not.toBeNull();
+      await page
+        .getByRole("link", { name: /^Cambiar estado de/ })
+        .first()
+        .click();
+      await expect(page).toHaveURL(/\/censo\/[0-9a-f-]{36}\/estado$/);
     } finally {
       await navegador.close();
     }
@@ -414,11 +441,20 @@ for (const motor of ["chromium", "webkit"] as const)
         await page.getByRole("button", { name: "Columnas", exact: true }).click();
         const panel = page.getByRole("dialog", { name: "Columnas del censo" });
         await expect(
-          panel.getByText("El orden lo define la jefatura.", { exact: false }),
+          panel.getByText("El orden y las columnas los define la jefatura", { exact: false }),
+        ).toBeVisible();
+        await expect(
+          panel.getByText("Lo que ocultes aquí solo cambia tu pantalla", { exact: false }),
         ).toBeVisible();
         await expect(panel.getByRole("button", { name: /^Mover / })).toHaveCount(0);
         await expect(panel.getByRole("button", { name: /Restablecer/ })).toHaveCount(0);
+        // Lo que apagó la jefatura («#», de fábrica) no lo puede prender.
+        await expect(panel.getByLabel("Mostrar Número (#)")).toBeDisabled();
         if (quien === j.residente) await captura(page, `${motor}-05-panel-columnas-residente`);
+        // Ocultar en su pantalla no toca la base ni el impreso (abajo: Pendientes sí sale).
+        await panel.getByLabel("Mostrar Pendientes").uncheck();
+        await expect(encabezado(page, "pendientes")).toHaveCount(0);
+        expect(apagadasGuardadas(j)).toBeNull();
         await page.keyboard.press("Escape");
 
         // Su impreso también va en el orden del jefe.

@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 import { COLUMNAS_CENSO_FABRICA } from "@/lib/pdf/plantillas/censo-datos";
 import {
   COLUMNAS_ORDENABLES,
+  alternarApagada,
   columnasDelImpreso,
   esOrdenDeFabrica,
   moverA,
   moverEntreVisibles,
   moverUnLugar,
+  normalizarApagadas,
   normalizarOrden,
   ordenarSegun,
+  sonApagadasDeFabrica,
 } from "./columnas";
 
 describe("orden de columnas del censo", () => {
@@ -55,7 +58,8 @@ describe("orden de columnas del censo", () => {
     ]);
   });
 
-  it("el impreso lleva la cama primero y todas las columnas en el orden del jefe", () => {
+  it("el impreso lleva la cama primero y las columnas prendidas en el orden del jefe", () => {
+    // «#» va apagada de fábrica (decisión del 1 dic): no sale.
     expect(columnasDelImpreso([]).slice(0, 7)).toEqual([
       "cama",
       "nss",
@@ -63,13 +67,37 @@ describe("orden de columnas del censo", () => {
       "nombre",
       "edad",
       "genero",
-      "numero",
+      "ingreso",
     ]);
+    expect(columnasDelImpreso([])).not.toContain("numero");
+    // Prendida por el jefe, sale en su lugar.
+    expect(columnasDelImpreso([], []).slice(0, 7)).toContain("numero");
     const c = columnasDelImpreso(["diagnostico", "labs", "nombre"]);
     expect(c.slice(0, 4)).toEqual(["cama", "diagnostico", "laboratorios", "nombre"]);
     // Hb y laboratorios comparten la celda impresa: una sola vez.
     expect(c.filter((x) => x === "laboratorios")).toHaveLength(1);
     expect(c).toContain("valoraciones");
+  });
+
+  it("el impreso sale sin las columnas que el jefe apagó (las de cada pantalla no cuentan)", () => {
+    const c = columnasDelImpreso(["diagnostico", "nombre"], ["agregado", "pendientes", "hb"]);
+    expect(c).not.toContain("agregado");
+    expect(c).not.toContain("pendientes");
+    // Hb apagada pero laboratorios prendida: la celda «Laboratorios» sigue.
+    expect(c).toContain("laboratorios");
+    expect(columnasDelImpreso([], ["hb", "labs"])).not.toContain("laboratorios");
+    expect(c.slice(0, 3)).toEqual(["cama", "diagnostico", "nombre"]);
+  });
+
+  it("las apagadas: claves conocidas, nombre y NSS nunca, de fábrica solo «#»", () => {
+    expect(normalizarApagadas(null)).toEqual(["numero"]);
+    expect(normalizarApagadas(["nombre", "nss", "x", "dias", "dias"])).toEqual(["dias"]);
+    expect(normalizarApagadas([])).toEqual([]);
+    expect(alternarApagada(["numero"], "numero")).toEqual([]);
+    expect(alternarApagada([], "pendientes")).toEqual(["pendientes"]);
+    expect(alternarApagada([], "nombre")).toEqual([]);
+    expect(sonApagadasDeFabrica(["numero"])).toBe(true);
+    expect(sonApagadasDeFabrica([])).toBe(false);
   });
 
   it("el impreso de fábrica es el de la plantilla", () => {

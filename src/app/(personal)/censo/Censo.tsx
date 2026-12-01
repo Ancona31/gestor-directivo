@@ -15,7 +15,6 @@ import {
   Icono,
   IndicadorActividad,
   Indicador,
-  Insignia,
   Lista,
   Menu,
   Pantalla,
@@ -40,7 +39,9 @@ import {
 import { crearPendienteAccion } from "../_piso/acciones";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { useImprimirCenso } from "./imprimir";
-import { PanelColumnas, useOrdenColumnas } from "./PanelColumnas";
+import { PanelColumnas, useColumnasApagadas, useOrdenColumnas } from "./PanelColumnas";
+import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
+import { useDetallesPersonal } from "../_piso/detalles-personal";
 import { AvisoSesionVencida } from "../_piso/Estados";
 import { MarcaEspera, TiempoEspera } from "../_piso/EsperaCama";
 import { MarcaFuera } from "../_piso/FueraDeUnidad";
@@ -88,6 +89,8 @@ function nivelHb(p: PacienteDelCenso): "rojo" | "amarillo" | null {
   if (a.some((x) => x.nivel !== "amarillo")) return "rojo";
   return a.length ? "amarillo" : null;
 }
+
+const SIN_OCULTAS: string[] = [];
 
 function etiquetaFila(p: PacienteDelCenso) {
   return `${p.paciente.nombre}, ${textoCama(p.cama, camaAjena(p)).toLowerCase()}`;
@@ -276,6 +279,8 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
     titulo: "Médico tratante",
     ancho: 150,
     valor: (p) => p.medico_tratante?.nombre ?? "",
+    // Tratante temporal (un residente): su grado y guardia junto al nombre, como en la ficha.
+    celda: (p) => <CeldaMedico p={p} />,
     secundaria: true,
   },
   {
@@ -467,7 +472,10 @@ function Contenido({
   const [estado, setEstado] = useState<EstadoEstancia | "graves" | "espera" | null>(null);
   const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
   const [activa, setActiva] = useState<string | null>(pacienteInicial);
-  const [ocultas, setOcultas] = useState<string[]>(["ingreso", "valoraciones"]);
+  // Lo que cada quien oculta en su pantalla (no cambia el impreso ni a los demás). El jefe ve el
+  // censo tal como lo configuró para el servicio (0218): sus casillas son las del servicio.
+  const [ocultasPropias, setOcultas] = useState<string[]>(["ingreso", "valoraciones"]);
+  const ocultas = esJefe ? SIN_OCULTAS : ocultasPropias;
   const [densidad, setDensidad] = useState<"compacta" | "comoda">("compacta");
   const buscador = useRef<HTMLInputElement>(null);
   const [arribaInspector, setArribaInspector] = useState(68);
@@ -476,14 +484,17 @@ function Contenido({
   // Orden de columnas del servicio: la cama fija al inicio; solo el jefe las mueve.
   const ordenColumnas = useOrdenColumnas(censo.config.orden_columnas, esJefe);
   const { orden } = ordenColumnas;
+  // Columnas que lleva el censo del servicio (0218): las apagadas no salen en ninguna pantalla.
+  const columnasServicio = useColumnasApagadas(censo.config.columnas_apagadas, esJefe);
+  const { apagadas } = columnasServicio;
   const columnasVista = useMemo(() => {
-    const resto = ordenarSegun(columnas.slice(1), orden).map((c) =>
-      esJefe ? { ...c, movible: true } : c,
-    );
+    const resto = ordenarSegun(columnas.slice(1), orden)
+      .filter((c) => !(apagadas as readonly string[]).includes(c.clave))
+      .map((c) => (esJefe ? { ...c, movible: true } : c));
     return esJefe
       ? [columnas[0], columnaTareaJefe((p) => setAgregarA(p.estancia_id)), ...resto]
       : [columnas[0], ...resto];
-  }, [esJefe, orden]);
+  }, [esJefe, orden, apagadas]);
   const moverColumna = (clave: string, destino: number) => {
     if (!esOrdenable(clave)) return;
     const visibles = columnasVista
@@ -493,7 +504,9 @@ function Contenido({
     ordenColumnas.moverEnTabla(visibles, clave, destino);
   };
   const alternarColumna = (clave: ColumnaOrdenable) =>
-    setOcultas((o) => (o.includes(clave) ? o.filter((x) => x !== clave) : [...o, clave]));
+    esJefe
+      ? columnasServicio.alternar(clave)
+      : setOcultas((o) => (o.includes(clave) ? o.filter((x) => x !== clave) : [...o, clave]));
 
   // El conteo de pendientes descuenta los resueltos con un toque que aún no llegan del servidor.
   const pacientes = useMemo(
@@ -684,11 +697,7 @@ function Contenido({
         <Pantalla
           titulo="Censo"
           subtitulo={`${servicio} · bitácora desde las 07:00 · ${plural(pacientes.length, "paciente", "pacientes")}`}
-          izquierda={
-            <Insignia tono="amarillo" icono="atencion">
-              Datos de prueba
-            </Insignia>
-          }
+          izquierda={<AvisoDatosPrueba />}
           acciones={
             <Menu
               etiqueta="Opciones del censo"
@@ -811,11 +820,15 @@ function Contenido({
               <PanelColumnas
                 orden={orden}
                 ocultas={ocultas}
+                apagadas={apagadas}
                 fijasVisibles={columnas.filter((c) => c.ocultable === false).map((c) => c.clave)}
                 esJefe={esJefe}
                 alAlternar={alternarColumna}
                 alMover={ordenColumnas.moverEnPanel}
-                alRestablecer={ordenColumnas.restablecer}
+                alRestablecer={() => {
+                  ordenColumnas.restablecer();
+                  columnasServicio.restablecer();
+                }}
                 claseDisparador={claseBotonBarra(false)}
               />
               <BotonHerramienta
@@ -1054,6 +1067,25 @@ function CeldaEspera({ p }: { p: PacienteDelCenso }) {
       <span className="truncate">{lugar}</span>
       <span className="text-pie font-normal text-texto-secundario">
         <TiempoEspera e={e} umbral={piso.umbralEspera} />
+      </span>
+    </span>
+  );
+}
+
+/** Médico tratante; si es temporal (residente), «R2 · Guardia A · temporal» debajo. */
+function CeldaMedico({ p }: { p: PacienteDelCenso }) {
+  const t = p.medico_tratante;
+  if (!t?.temporal) return <>{t?.nombre ?? ""}</>;
+  return <CeldaTemporal id={t.id} nombre={t.nombre} />;
+}
+
+function CeldaTemporal({ id, nombre }: { id: string; nombre: string | null }) {
+  const detalles = useDetallesPersonal();
+  return (
+    <span className="flex min-w-0 flex-col leading-tight" data-tratante-temporal="">
+      <span className="truncate">{nombre ?? ""}</span>
+      <span className="truncate text-leyenda text-texto-secundario">
+        {[detalles[id], "temporal"].filter(Boolean).join(" · ")}
       </span>
     </span>
   );

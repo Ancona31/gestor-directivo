@@ -181,6 +181,9 @@ export type Database = {
               "ausente": boolean,"ausente_hasta": string,"grado": string,"id": string,"motivo": string,"nombre": string
             }[]
                            },
+"columnas_censo_apagadas_fabrica":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
 "columnas_censo_fabrica":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
@@ -247,6 +250,14 @@ export type Database = {
 "entrega_de_guardia":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"entrega_del_relevo":
+{ Args: { "p_corte": string,"p_servicio": string }; Returns: Database["public"]['Tables']["entregas_guardia"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "entregas_guardia"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "entrega_guardia_json":
 { Args: { "e": Omit<Database["public"]['Tables']["entregas_guardia"]['Row'], Database["public"]['Tables']["entregas_guardia"]['ComputedFields']> }; Returns: Json
                            },
@@ -380,6 +391,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_apagar_columnas_censo":
+{ Args: { "p_apagadas": (string)[] }; Returns: Json
+                           },
 "fn_asignar_guardia":
 { Args: { "p_desde"?: string,"p_guardia": string,"p_residente": string }; Returns: string
                            },
@@ -444,6 +458,9 @@ export type Database = {
                            },
 "fn_configurar_alerta_pendientes":
 { Args: { "p_horas": number }; Returns: number
+                           },
+"fn_configurar_corte_entrega":
+{ Args: { "p_hora": string }; Returns: string
                            },
 "fn_configurar_tratante_modo":
 { Args: { "p_modo": string }; Returns: string
@@ -812,6 +829,9 @@ export type Database = {
 "guardia_en":
 { Args: { "instante"?: string }; Returns: Json
                            },
+"guardia_que_cierra":
+{ Args: { "p_corte": string,"p_entrega": string,"p_servicio": string }; Returns: string
+                           },
 "hay_cuenta_ligada":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -822,6 +842,9 @@ export type Database = {
                            },
 "historial_pendientes":
 { Args: { "p_estancia": string }; Returns: Json
+                           },
+"hora_corte_entrega":
+{ Args: { "p_servicio": string }; Returns: string
                            },
 "hoy_en_el_piso":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -878,6 +901,9 @@ export type Database = {
                            },
 "limite_bytes_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: number
+                           },
+"limite_entrega":
+{ Args: { "p_corte": string,"p_servicio": string }; Returns: string
                            },
 "llegada_urgencias":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: string
@@ -1877,14 +1903,14 @@ isOneToOne: false
                   ]
                 },"entregas_guardia": {
                   Row: {
-                    "cierre_fuera_del_relevo": boolean | null,"clave_idempotencia": string,"entrega_por": string | null,"entrega_sesion": string | null,"entregada_en": string,"guardia_desde": string,"guardia_entrega_id": string | null,"guardia_recibe_id": string | null,"id": string,"pacientes": number,"recibe_id": string | null,"secciones": NonNullable<Json>,"secuencia": number,"servicio_id": string,"unidad_id": string
+                    "cerro_quien_recibe": boolean,"cierre_fuera_del_relevo": boolean | null,"clave_idempotencia": string,"entrega_por": string | null,"entrega_sesion": string | null,"entregada_en": string,"guardia_desde": string,"guardia_entrega_id": string | null,"guardia_recibe_id": string | null,"id": string,"pacientes": number,"recibe_id": string | null,"relevo": string | null,"secciones": NonNullable<Json>,"secuencia": number,"servicio_id": string,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cierre_fuera_del_relevo"?: boolean | null,"clave_idempotencia": string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde": string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes": number,"recibe_id"?: string | null,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id": string,"unidad_id": string
+                    "cerro_quien_recibe"?: boolean,"cierre_fuera_del_relevo"?: boolean | null,"clave_idempotencia": string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde": string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes": number,"recibe_id"?: string | null,"relevo"?: string | null,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id": string,"unidad_id": string
                   }
                   Update: {
-                    "cierre_fuera_del_relevo"?: boolean | null,"clave_idempotencia"?: string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde"?: string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes"?: number,"recibe_id"?: string | null,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id"?: string,"unidad_id"?: string
+                    "cerro_quien_recibe"?: boolean,"cierre_fuera_del_relevo"?: boolean | null,"clave_idempotencia"?: string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde"?: string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes"?: number,"recibe_id"?: string | null,"relevo"?: string | null,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id"?: string,"unidad_id"?: string
                   }
                   Relationships: [
                     {

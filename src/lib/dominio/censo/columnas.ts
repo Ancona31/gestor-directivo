@@ -7,6 +7,10 @@
  * Espejo de `app.columnas_censo_fabrica()` (0206_orden_columnas_censo.sql): mismas claves, mismo
  * orden de fábrica. El orden vigente llega en `config.orden_columnas` (app.config_censo) y lo
  * cambia el jefe con `app.fn_ordenar_columnas_censo`.
+ *
+ * Qué columnas lleva el servicio también lo dicta el jefe (0218): `config.columnas_apagadas`, de
+ * fábrica solo «#». Las apagadas no salen en la pantalla de nadie ni en el impreso; las que cada
+ * quien oculta en su pantalla no cambian ni el impreso ni a los demás.
  */
 import type { ColumnaCenso } from "@/lib/pdf/plantillas/censo-datos";
 
@@ -49,6 +53,36 @@ export const NOMBRE_COLUMNA: Record<ColumnaOrdenable, string> = {
 };
 
 const CONOCIDAS = new Set<string>(COLUMNAS_ORDENABLES);
+
+/** Siempre prendidas (ni el jefe las apaga ni nadie las oculta): espejo de 0218. */
+export const SIEMPRE_PRENDIDAS: readonly ColumnaOrdenable[] = ["nombre", "nss"];
+
+/** Apagadas de fábrica (espejo de `app.columnas_censo_apagadas_fabrica()`): el total ya se ve en el conteo. */
+export const COLUMNAS_APAGADAS_FABRICA: readonly ColumnaOrdenable[] = ["numero"];
+
+/**
+ * Las apagadas desde lo que devuelva la base: claves conocidas que se pueden apagar, sin repetir,
+ * en orden de fábrica. Sin dato (no es una lista), las de fábrica. Nunca falla.
+ */
+export function normalizarApagadas(entrada: unknown): ColumnaOrdenable[] {
+  if (!Array.isArray(entrada)) return [...COLUMNAS_APAGADAS_FABRICA];
+  return COLUMNAS_ORDENABLES.filter((c) => entrada.includes(c) && !SIEMPRE_PRENDIDAS.includes(c));
+}
+
+export function sonApagadasDeFabrica(apagadas: readonly string[]): boolean {
+  return mismoOrden(normalizarApagadas(apagadas), COLUMNAS_APAGADAS_FABRICA);
+}
+
+/** Prende o apaga una columna en la lista del servicio (las siempre prendidas no cambian). */
+export function alternarApagada(
+  apagadas: readonly ColumnaOrdenable[],
+  clave: ColumnaOrdenable,
+): ColumnaOrdenable[] {
+  if (SIEMPRE_PRENDIDAS.includes(clave)) return [...apagadas];
+  return normalizarApagadas(
+    apagadas.includes(clave) ? apagadas.filter((c) => c !== clave) : [...apagadas, clave],
+  );
+}
 
 export function esOrdenable(clave: string): clave is ColumnaOrdenable {
   return CONOCIDAS.has(clave);
@@ -158,12 +192,18 @@ const COLUMNAS_IMPRESAS: Record<ColumnaOrdenable, readonly ColumnaCenso[]> = {
 };
 
 /**
- * Columnas del censo impreso en el orden del jefe: siempre todas las del servicio (no las que
- * cada quien oculta en su pantalla), con la cama primero.
+ * Columnas del censo impreso: exactamente las del servicio, en el orden del jefe y sin las que él
+ * apagó (no las que cada quien oculta en su pantalla), con la cama primero. Hb y laboratorios
+ * comparten la celda «Laboratorios»: sale si cualquiera de las dos está prendida.
  */
-export function columnasDelImpreso(orden: readonly string[]): ColumnaCenso[] {
+export function columnasDelImpreso(
+  orden: readonly string[],
+  apagadas: readonly string[] = COLUMNAS_APAGADAS_FABRICA,
+): ColumnaCenso[] {
+  const fuera = new Set<string>(normalizarApagadas(apagadas));
   const salida: ColumnaCenso[] = ["cama"];
   for (const c of normalizarOrden(orden)) {
+    if (fuera.has(c)) continue;
     for (const impresa of COLUMNAS_IMPRESAS[c]) if (!salida.includes(impresa)) salida.push(impresa);
   }
   return salida;

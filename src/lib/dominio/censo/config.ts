@@ -6,7 +6,13 @@
  * vigente; aquí está la de fábrica y la normalización (misma regla que SQL: una sobrescritura
  * solo vale si es del mismo tipo que el valor de fábrica).
  */
-import { COLUMNAS_ORDENABLES, normalizarOrden, type ColumnaOrdenable } from "./columnas";
+import {
+  COLUMNAS_APAGADAS_FABRICA,
+  COLUMNAS_ORDENABLES,
+  normalizarApagadas,
+  normalizarOrden,
+  type ColumnaOrdenable,
+} from "./columnas";
 
 /** Presión del pendiente "a cargo de otro servicio" (pendiente de decidir con Ángel). */
 export type PresionActualizacionDiaria = "aviso" | "insistente";
@@ -87,6 +93,16 @@ export interface ConfigCenso {
    * en pantalla y en el impreso; la cama va fija al inicio y no entra aquí. Reglas: columnas.ts.
    */
   orden_columnas: ColumnaOrdenable[];
+  /**
+   * Columnas que el jefe apagó para todo el servicio (0218; de fábrica solo «#»): no salen en la
+   * pantalla de nadie ni en el impreso. Reglas: columnas.ts.
+   */
+  columnas_apagadas: ColumnaOrdenable[];
+  /**
+   * Hasta qué hora («HH:MM») la guardia saliente puede cerrar la entrega de las 07:00 (0219; de
+   * fábrica 09:00; 19:00 = todo el relevo). Lo lee la base con app.hora_corte_entrega.
+   */
+  entrega_hora_corte: string;
 }
 
 /** Modos de asignación del médico tratante (banderas.censo.tratante_modo, 0073). */
@@ -157,6 +173,8 @@ export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
   espera_cama_alerta_horas: 8,
   vigencia_labs_dias: 30,
   orden_columnas: [...COLUMNAS_ORDENABLES],
+  columnas_apagadas: [...COLUMNAS_APAGADAS_FABRICA],
+  entrega_hora_corte: "09:00",
 });
 
 function mismoTipo(fabrica: unknown, valor: unknown): boolean {
@@ -176,7 +194,9 @@ export function normalizarConfig(entrada: unknown): ConfigCenso {
             ? (valor as unknown[]).filter((x): x is string => typeof x === "string")
             : clave === "orden_columnas"
               ? normalizarOrden(valor)
-              : valor;
+              : clave === "columnas_apagadas"
+                ? normalizarApagadas(valor)
+                : valor;
     }
   }
   return salida as unknown as ConfigCenso;

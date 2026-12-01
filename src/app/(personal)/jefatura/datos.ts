@@ -342,19 +342,28 @@ export async function leerVersiones(
     if (previa) {
       for (const [clave, nombre] of Object.entries(NOMBRES_SECCION)) {
         if (JSON.stringify(actual[clave]) === JSON.stringify(previa[clave])) continue;
-        // El orden de columnas del censo (0206) se nombra aparte de las demás opciones.
-        const orden = (c: Record<string, unknown>) =>
-          JSON.stringify(
-            (c.banderas as { censo?: { orden_columnas?: unknown } } | null)?.censo?.orden_columnas,
-          );
-        const sinOrden = (c: Record<string, unknown>) => {
+        // El orden (0206) y las columnas prendidas (0218) del censo se nombran aparte de las
+        // demás opciones.
+        const censoDe = (c: Record<string, unknown>) =>
+          (c.banderas as { censo?: Record<string, unknown> } | null)?.censo;
+        const orden = (c: Record<string, unknown>) => JSON.stringify(censoDe(c)?.orden_columnas);
+        const apagadas = (c: Record<string, unknown>) =>
+          JSON.stringify(censoDe(c)?.columnas_apagadas);
+        const sinColumnas = (c: Record<string, unknown>) => {
           const b = structuredClone((c.banderas ?? {}) as { censo?: Record<string, unknown> });
-          if (b.censo) delete b.censo.orden_columnas;
+          if (b.censo) {
+            delete b.censo.orden_columnas;
+            delete b.censo.columnas_apagadas;
+          }
           return JSON.stringify(b);
         };
-        if (clave === "banderas" && orden(actual) !== orden(previa)) {
-          cambios.push("Orden de columnas del censo");
-          if (sinOrden(actual) === sinOrden(previa)) continue;
+        if (clave === "banderas") {
+          const cambioOrden = orden(actual) !== orden(previa);
+          const cambioApagadas = apagadas(actual) !== apagadas(previa);
+          if (cambioOrden) cambios.push("Orden de columnas del censo");
+          if (cambioApagadas) cambios.push("Columnas del censo");
+          if ((cambioOrden || cambioApagadas) && sinColumnas(actual) === sinColumnas(previa))
+            continue;
         }
         cambios.push(nombre);
       }
