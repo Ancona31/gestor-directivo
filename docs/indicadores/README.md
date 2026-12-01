@@ -124,7 +124,7 @@ Ninguno nace en un servicio de ortopedia de hospital.
 
 ## Dudas generales del manual
 
-1. **Vigencia:** cubre 2019–2024. Conviene preguntar si ya circula una versión posterior; las metas pueden haber cambiado.
+1. **Vigencia:** cubre 2019–2024; el Dr. Ancona confirmó el 1-dic-2026 que es el vigente.
 2. **Mes estadístico:** varias fichas dicen que los «días calendario» los fija cada año la División de Información en Salud. Es decir, el mes oficial puede no coincidir con el mes de calendario. Argus debe decidir qué corte usa.
 3. **Días hábiles:** el manual excluye sábados, domingos y festivos, pero no lista los festivos (remite al «Registro del Día Típico»).
 4. El texto de CUMAE se rotula «V.» en los encabezados aunque en el índice es el capítulo VI; no afecta.

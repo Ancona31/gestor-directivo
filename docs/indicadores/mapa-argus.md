@@ -102,9 +102,11 @@ Revisado contra las migraciones `0001`–`0179` (rama `foundation`, 1-dic-2026).
 
 ## Notas para quien construya
 
+Las decisiones del jefe sobre estos puntos están en `docs/decisiones/2026-12-01-indicadores.md` (tipo de hospital, umbral y reloj de urgencias, ocupación con dos números, semáforo de dos colores en tercer nivel, corte de mes configurable, día de 0 a 24 h, regla de suspensión, hora real de egreso).
+
 1. **Metas como datos, no como código:** por servicio, con vigencia, y con el tipo de hospital elegido en Configuración. Sembrar las del manual como punto de partida editable.
-2. **Semáforo de tercer nivel:** el manual no da amarillo; hace falta una regla (pregunta al jefe).
-3. **Periodo:** permitir mes de calendario y, si el jefe lo pide, el corte estadístico del Instituto. El «día» (0–24 h o guardia de 7 a 7) sigue pendiente desde la decisión del 29-nov.
+2. **Semáforo de tercer nivel:** el manual no da amarillo; decidido: dos colores.
+3. **Periodo:** corte de mes configurable (por omisión, calendario); día estadístico de 0 a 24 h.
 4. **Acumulados:** siempre suma de numeradores ÷ suma de denominadores, nunca promedio de porcentajes mensuales.
 5. **Números pequeños:** mostrar numerador y denominador junto al porcentaje.
 6. **Historia:** lo que dependa del estado «de ese día» (camas censables, cama de cada paciente, salas asignadas) necesita guardarse cuando ocurre; no se puede reconstruir después.
