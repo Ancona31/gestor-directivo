@@ -82,7 +82,8 @@ export function buscarCache(texto) {
   const hallazgos = [];
   texto.split("\n").forEach((linea, i) => {
     for (const { re, nombre } of CACHE_PROHIBIDA) {
-      for (const _ of linea.matchAll(re)) hallazgos.push({ linea: i + 1, uso: nombre });
+      const veces = [...linea.matchAll(re)].length;
+      for (let k = 0; k < veces; k++) hallazgos.push({ linea: i + 1, uso: nombre });
     }
   });
   return hallazgos;
