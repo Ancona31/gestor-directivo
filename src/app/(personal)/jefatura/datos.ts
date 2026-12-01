@@ -230,8 +230,11 @@ export interface DiaDeGuardia {
 
 export interface Guardias {
   catalogo: GuardiaCatalogo[];
-  /** Rotación que rige desde mañana (o la de hoy): fecha de arranque y orden de ids. */
-  rotacion: { desde: string; orden: string[] } | null;
+  /**
+   * Rotación que rige desde mañana (o la de hoy): el ancla (día que cubre orden[0]; sin ancla,
+   * "desde", 0186) y el orden de ids.
+   */
+  rotacion: { desde: string; ancla: string | null; orden: string[] } | null;
   /** Día de guardia de hoy (AAAA-MM-DD). */
   hoy: string;
   calendario: DiaDeGuardia[];
@@ -245,7 +248,7 @@ export async function leerGuardias(dias = 28): Promise<Guardias> {
     cliente.from("guardias").select("id, nombre, activa").order("creado_en"),
     cliente
       .from("guardia_rotaciones")
-      .select("desde, orden")
+      .select("desde, ancla, orden")
       .is("anulado_en", null)
       .lte("desde", sumarDias(hoy, 1))
       .order("desde", { ascending: false })

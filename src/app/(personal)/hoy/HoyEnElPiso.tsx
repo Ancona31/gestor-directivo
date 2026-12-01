@@ -45,6 +45,7 @@ import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
 import { AvisoSesionVencida } from "../_piso/Estados";
 import type { GuardiaEn } from "@/lib/datos/guardias";
 import { textoDiagnostico } from "../_piso/Ficha";
+import { LineaEntrega } from "../_piso/LineaEntrega";
 import { LineaGuardia } from "../_piso/LineaGuardia";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
 import {
@@ -748,9 +749,16 @@ function Contenido({
                 className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
               >
                 <Icono nombre="documento" tamano={16} grosor={2.2} />
-                <span className="whitespace-nowrap">
-                  Entregar<span className="max-sm:hidden"> guardia</span>
-                </span>
+                {/* Solo la guardia que entrega la cierra (0187); los demás la abren en lectura. */}
+                {guardiaHoy?.entrega?.puedo_cerrar ? (
+                  <span className="whitespace-nowrap">
+                    Entregar<span className="max-sm:hidden"> guardia</span>
+                  </span>
+                ) : (
+                  <span className="whitespace-nowrap">
+                    Entrega<span className="max-sm:hidden"> de guardia</span>
+                  </span>
+                )}
               </EnlaceTransicion>
             </>
           }
@@ -811,6 +819,7 @@ function Contenido({
                 ) : null}
               </p>
               <LineaGuardia guardia={guardiaHoy} className="mt-1" />
+              <LineaEntrega guardia={guardiaHoy} ahora={hoy.generado_en} className="mt-1" />
             </>
           }
         >

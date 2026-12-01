@@ -5,7 +5,10 @@ import {
   diaDeGuardia,
   diasDelRelevo,
   guardiaDelDia,
+  guardiaPorAncla,
+  ordenDesdeAncla,
   ordenQueEmpiezaEn,
+  rotarOrden,
   siguienteNombreGuardia,
   type AsignacionGuardia,
   type ResidenteGuardia,
@@ -34,8 +37,10 @@ describe("rotación en orden fijo", () => {
     const dias = ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"];
     expect(dias.map((d) => guardiaDelDia(rot, d))).toEqual(["A", "B", "C", "D", "A"]);
   });
-  it("antes del arranque no hay guardia", () => {
-    expect(guardiaDelDia(rot, "2026-12-29")).toBeNull();
+  it("antes de la primera fila, el ciclo sigue hacia atrás (0186)", () => {
+    expect(guardiaDelDia(rot, "2026-12-29")).toBe("D");
+    expect(guardiaDelDia(rot, "2026-12-26")).toBe("A");
+    expect(guardiaDelDia([], "2026-12-29")).toBeNull();
   });
   it("un cambio rige desde su fecha y el pasado conserva su rotación", () => {
     const dos = [...rot, { desde: "2027-01-02", orden: ["B", "A"] }];
@@ -45,6 +50,27 @@ describe("rotación en orden fijo", () => {
       "A",
       "B",
     ]);
+  });
+  it("el ancla es la fase: «arrancan el 1 dic con la B» (fila que rige desde el 30 nov)", () => {
+    const ancla = [{ desde: "2026-11-30", ancla: "2026-12-01", orden: ["B", "C", "D", "A"] }];
+    expect(guardiaDelDia(ancla, "2026-12-01")).toBe("B");
+    expect(guardiaDelDia(ancla, "2026-12-02")).toBe("C");
+    expect(guardiaDelDia(ancla, "2026-11-30")).toBe("A");
+    // Fin de mes y fin de año (31 dic: 30 días después del ancla → D; 1 ene → A).
+    expect(guardiaDelDia(ancla, "2026-12-31")).toBe("D");
+    expect(guardiaDelDia(ancla, "2027-01-01")).toBe("A");
+    expect(guardiaDelDia(ancla, "2026-10-01")).toBe(
+      guardiaPorAncla(["B", "C", "D", "A"], "2026-12-01", "2026-10-01"),
+    );
+  });
+  it("girar el orden y reanclar conservan el ciclo", () => {
+    expect(rotarOrden(["A", "B", "C"], 1)).toEqual(["B", "C", "A"]);
+    expect(rotarOrden(["A", "B", "C"], -1)).toEqual(["C", "A", "B"]);
+    expect(rotarOrden([], 2)).toEqual([]);
+    // Hoy (1 dic) cubre la C y el ancla sigue en el 25 nov: el orden guardado empieza ese día.
+    const o = ordenDesdeAncla(["C", "D", "A", "B"], "2026-12-01", "2026-11-25");
+    expect(guardiaPorAncla(o, "2026-11-25", "2026-12-01")).toBe("C");
+    expect(guardiaPorAncla(o, "2026-11-25", "2026-12-02")).toBe("D");
   });
   it("hoy cubre la elegida conservando el ciclo", () => {
     expect(ordenQueEmpiezaEn(["A", "B", "C", "D"], "C")).toEqual(["C", "D", "A", "B"]);
