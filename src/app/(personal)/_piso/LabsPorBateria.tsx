@@ -40,7 +40,7 @@ import {
 import { capturarBateriaAccion, leerBateriasAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
 import { abrirCamara } from "./FotoDePendiente";
-import { ErrorDeLectura, SIN_RESPUESTA } from "./HistorialPendientes";
+import { ErrorDeLectura, sinRespuesta } from "./HistorialPendientes";
 import { EditarLab } from "./LabsPersonalizados";
 
 const TITULO_HOJA = "Hoja de laboratorio";
@@ -90,8 +90,9 @@ export function LabsPorBateria({ p }: { p: PacienteDelCenso }) {
           setError(null);
         } else setError(r.error);
       },
-      () => {
-        if (vigente) setError(SIN_RESPUESTA);
+      (e: unknown) => {
+        const m = sinRespuesta(e);
+        if (vigente) setError(m);
       },
     );
     return () => {

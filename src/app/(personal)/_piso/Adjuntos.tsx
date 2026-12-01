@@ -33,7 +33,7 @@ import {
   type DatosAdjunto,
 } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
-import { SIN_RESPUESTA } from "./HistorialPendientes";
+import { sinRespuesta } from "./HistorialPendientes";
 import { fechaCorta } from "./piezas";
 import { subirConProgreso, SubidaInterrumpida } from "./subida";
 
@@ -58,7 +58,9 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
   // Sin red la acción rechaza: se dice en la lista con «Reintentar» (antes, vacía sin aviso).
   const leer = useCallback(
     () =>
-      leerAdjuntosAccion(p.estancia_id).catch(() => ({ ok: false, error: SIN_RESPUESTA }) as const),
+      leerAdjuntosAccion(p.estancia_id).catch(
+        (e: unknown) => ({ ok: false, error: sinRespuesta(e) }) as const,
+      ),
     [p.estancia_id],
   );
   const cargar = useCallback(async () => {

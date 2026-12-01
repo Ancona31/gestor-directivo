@@ -1,6 +1,8 @@
 "use client";
 
+import { unstable_isUnrecognizedActionError } from "next/navigation";
 import { useEffect, useState } from "react";
+import { avisarVersionNueva, esClienteDesactualizado } from "@/lib/navegacion/version-nueva";
 import { leerDetallesPersonalAccion } from "./acciones";
 
 /**
@@ -18,7 +20,11 @@ function leer(): Promise<Detalles> {
   if (guardado && Date.now() - guardado.en < VIGENCIA_MS) return guardado.promesa;
   const promesa = leerDetallesPersonalAccion().then(
     (r) => (r.ok ? r.valor : {}),
-    () => ({}),
+    (e: unknown) => {
+      // De un despliegue anterior: el aviso de versión nueva (como cualquier otra lectura).
+      if (unstable_isUnrecognizedActionError(e) || esClienteDesactualizado(e)) avisarVersionNueva();
+      return {};
+    },
   );
   const este = { en: Date.now(), promesa };
   guardado = este;

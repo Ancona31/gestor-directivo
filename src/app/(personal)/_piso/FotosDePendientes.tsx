@@ -22,7 +22,7 @@ import {
 } from "@/lib/dominio/censo";
 import { leerFotosDePendientesAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
-import { ErrorDeLectura, SIN_RESPUESTA } from "./HistorialPendientes";
+import { ErrorDeLectura, sinRespuesta } from "./HistorialPendientes";
 import { fechaCorta, ICONO_GRUPO } from "./piezas";
 
 /** Pendientes con foto del internamiento; se vuelve a leer al guardar o anular una foto. */
@@ -42,8 +42,9 @@ export function useFotosDePendientes(estanciaId: string) {
           setError(null);
         } else setError(r.error);
       },
-      () => {
-        if (vigente) setError(SIN_RESPUESTA);
+      (e: unknown) => {
+        const m = sinRespuesta(e);
+        if (vigente) setError(m);
       },
     );
     return () => {

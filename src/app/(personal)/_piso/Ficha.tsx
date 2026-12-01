@@ -62,6 +62,7 @@ import {
   FilaHecha,
   OtrosCompletados,
   SIN_RESPUESTA,
+  sinRespuesta,
   useHistorialPendientes,
 } from "./HistorialPendientes";
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
@@ -1170,9 +1171,9 @@ function Reasignar({
     let vigente = true;
     // Sin red la acción rechaza: se muestra como un error del Resultado (no "cargando" sin fin).
     void leerCargaAccion()
-      .catch((): Awaited<ReturnType<typeof leerCargaAccion>> => ({
+      .catch((e: unknown): Awaited<ReturnType<typeof leerCargaAccion>> => ({
         ok: false,
-        error: SIN_RESPUESTA,
+        error: sinRespuesta(e),
       }))
       .then((r) => {
         if (vigente) setCarga(r);
@@ -1539,7 +1540,10 @@ function Registro({ estanciaId }: { estanciaId: string }) {
     let vigente = true;
     iniciar(async () => {
       // Sin red la acción rechaza; dentro de una transición eso subía al límite de la ficha.
-      const r = await leerRegistroAccion(estanciaId).catch(() => null);
+      const r = await leerRegistroAccion(estanciaId).catch((e: unknown) => {
+        sinRespuesta(e);
+        return null;
+      });
       if (!vigente) return;
       if (r?.ok) setCambios(r.valor);
       else setError(r ? r.error : `No se pudo leer el registro. ${SIN_RESPUESTA}`);
