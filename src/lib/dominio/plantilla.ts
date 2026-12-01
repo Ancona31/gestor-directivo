@@ -6,7 +6,8 @@
 
 export type TipoPersonal = "jefe" | "medico_base" | "residente";
 export type TurnoLaboral = "matutino" | "vespertino" | "nocturno" | "jornada_acumulada";
-export type Grado = "R1" | "R2" | "R3" | "R4";
+/** Grado de residencia: R1 a R8 (ortopedia llega a R4; otras especialidades, a R5–R8). */
+export type Grado = "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8";
 export type ActividadSemanal = "quirofano" | "consulta";
 export type TipoAusencia = "vacaciones" | "incapacidad" | "permiso" | "comision" | "otro";
 
@@ -23,7 +24,7 @@ export const TURNOS_LABORALES: Record<TurnoLaboral, string> = {
   jornada_acumulada: "Jornada acumulada",
 };
 
-export const GRADOS: Grado[] = ["R1", "R2", "R3", "R4"];
+export const GRADOS: Grado[] = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"];
 
 export const TIPOS_AUSENCIA: Record<TipoAusencia, string> = {
   vacaciones: "Vacaciones",

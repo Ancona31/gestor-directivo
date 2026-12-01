@@ -1,0 +1,207 @@
+#!/usr/bin/env node
+// Verificador de aislamiento de la app (docs/propuestas/multiunidad-auditoria-app.md §8, reglas
+// 2 y 6; multiunidad-auditoria-bd.md §8, regla 6). Dos reglas baratas para no encarecer el paso a
+// varias unidades:
+//
+//  1. Sin caché de datos compartida entre sesiones: en src/ no aparece "use cache" (ni sus
+//     variantes "use cache: …"), cacheTag, unstable_cache ni revalidateTag. Solo cache() de React,
+//     que dura una petición. Se buscan también en comentarios e imports: no hay lista blanca.
+//  2. Ni un "America/Merida" nuevo. La zona sale de ZONA_HORARIA y src/lib/dominio/fechas.ts (en la
+//     base, de una función que reciba el servicio):
+//     - src/: lista de archivos permitidos congelada con su número de apariciones; un archivo
+//       nuevo con el literal, o uno de la lista con más apariciones, falla. Si bajan, conviene
+//       bajar aquí el número para que no vuelvan a subir.
+//     - supabase/migrations/: solo las migraciones nuevas (número mayor que ULTIMA_MIGRACION) y
+//       ninguna aparición. Las de la rama f1-residentes-guardias (0171–0175), escritas antes de
+//       esta regla, quedan fuera por nombre.
+//
+// Uso: node scripts/verificar-aislamiento.mjs [--raiz DIR]
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { extname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const LITERAL_ZONA = "America/Merida";
+
+/** Archivos de src/ que hoy contienen el literal y cuántas veces (congelado el 2026-12-01). */
+export const ZONA_PERMITIDA_SRC = {
+  "src/app/(personal)/_piso/formato.ts": 1,
+  "src/app/(personal)/censo/[estancia]/protocolo/page.tsx": 1,
+  "src/componentes/censo/VisorAdjuntos.tsx": 1,
+  "src/componentes/censo/ingreso/EmbudoIngreso.tsx": 3,
+  "src/componentes/censo/ingreso/flujo-ingreso.ts": 1,
+  "src/componentes/censo/salidas/EmbudoProgramar.tsx": 1,
+  "src/componentes/censo/salidas/EntregaGuardia.tsx": 1,
+  "src/componentes/censo/salidas/flujo-salidas.ts": 5,
+  "src/lib/dominio/censo/antiguedad.ts": 1,
+  "src/lib/dominio/censo/historial.ts": 1,
+  "src/lib/dominio/censo/laboratorios.ts": 2,
+  "src/lib/dominio/censo/vigencia.ts": 1,
+  "src/lib/dominio/fechas.ts": 1,
+};
+
+/** Última migración existente al congelar la regla: de ahí en adelante, ni una aparición. */
+export const ULTIMA_MIGRACION = 168;
+
+/** Migraciones de la rama f1-residentes-guardias, anteriores a la regla (entran después). */
+export const MIGRACIONES_ANTERIORES_A_LA_REGLA = new Set([
+  "0171_medicos_base_y_residentes.sql",
+  "0172_guardias_modelo.sql",
+  "0173_residentes_lecturas_y_altas.sql",
+  "0174_guardias_funciones.sql",
+  "0175_retirar_columnas_de_personal.sql",
+]);
+
+const CACHE_PROHIBIDA = [
+  { re: /(["'`])use cache(?::[^"'`]*)?\1/g, nombre: '"use cache"' },
+  { re: /\bcacheTag\b/g, nombre: "cacheTag" },
+  { re: /\bunstable_cache(?:Tag|Life)?\b/g, nombre: "unstable_cache" },
+  { re: /\brevalidateTag\b/g, nombre: "revalidateTag" },
+];
+
+const EXTENSIONES = new Set([
+  ".ts",
+  ".tsx",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".cjs",
+  ".mts",
+  ".cts",
+  ".json",
+  ".css",
+  ".md",
+  ".mdx",
+  ".sql",
+]);
+const SALTAR = new Set(["node_modules", ".next", ".claude", "dist", "build", "coverage"]);
+
+const normalizar = (ruta) => ruta.split(sep).join("/");
+
+/** Usos de caché prohibidos en un texto: [{linea, uso}]. */
+export function buscarCache(texto) {
+  const hallazgos = [];
+  texto.split("\n").forEach((linea, i) => {
+    for (const { re, nombre } of CACHE_PROHIBIDA) {
+      const veces = [...linea.matchAll(re)].length;
+      for (let k = 0; k < veces; k++) hallazgos.push({ linea: i + 1, uso: nombre });
+    }
+  });
+  return hallazgos;
+}
+
+/** Número de apariciones del literal de la zona horaria en un texto. */
+export function contarZona(texto) {
+  return texto.split(LITERAL_ZONA).length - 1;
+}
+
+/** Número de una migración NNNN_nombre.sql, o null. */
+export function numeroDeMigracion(nombre) {
+  const m = /^(\d{4})_.*\.sql$/.exec(nombre);
+  return m ? Number(m[1]) : null;
+}
+
+function* archivos(dir) {
+  for (const entrada of readdirSync(dir, { withFileTypes: true })) {
+    if (SALTAR.has(entrada.name)) continue;
+    const ruta = join(dir, entrada.name);
+    if (entrada.isDirectory()) yield* archivos(ruta);
+    else if (EXTENSIONES.has(extname(entrada.name))) yield ruta;
+  }
+}
+
+/**
+ * Revisa DIR/src y DIR/supabase/migrations. Devuelve {hallazgos: [{archivo, linea?, motivo}],
+ * avisos: [texto]}.
+ */
+export function revisarRaiz(
+  raiz,
+  {
+    permitidos = ZONA_PERMITIDA_SRC,
+    ultimaMigracion = ULTIMA_MIGRACION,
+    anteriores = MIGRACIONES_ANTERIORES_A_LA_REGLA,
+  } = {},
+) {
+  const hallazgos = [];
+  const avisos = [];
+  const vistos = new Map();
+
+  const src = join(raiz, "src");
+  if (existsSync(src)) {
+    for (const ruta of archivos(src)) {
+      if (statSync(ruta).size > 2_000_000) continue;
+      const archivo = normalizar(relative(raiz, ruta));
+      const texto = readFileSync(ruta, "utf8");
+      for (const h of buscarCache(texto)) {
+        hallazgos.push({
+          archivo,
+          linea: h.linea,
+          motivo: `${h.uso}: caché de datos compartida entre sesiones (solo cache() de React)`,
+        });
+      }
+      const n = contarZona(texto);
+      if (n > 0) vistos.set(archivo, n);
+    }
+  }
+  for (const [archivo, n] of vistos) {
+    const tope = permitidos[archivo] ?? 0;
+    if (n > tope) {
+      hallazgos.push({
+        archivo,
+        motivo:
+          `"${LITERAL_ZONA}" aparece ${n} ${n === 1 ? "vez" : "veces"} (permitidas: ${tope}); ` +
+          `usa ZONA_HORARIA o las funciones de src/lib/dominio/fechas.ts`,
+      });
+    } else if (n < tope) {
+      avisos.push(
+        `${archivo}: bajó a ${n} (lista: ${tope}); baja el número en ZONA_PERMITIDA_SRC.`,
+      );
+    }
+  }
+  for (const [archivo, tope] of Object.entries(permitidos)) {
+    if (!vistos.has(archivo) && tope > 0) {
+      avisos.push(`${archivo}: ya no tiene el literal; quítalo de ZONA_PERMITIDA_SRC.`);
+    }
+  }
+
+  const migraciones = join(raiz, "supabase", "migrations");
+  if (existsSync(migraciones)) {
+    for (const nombre of readdirSync(migraciones).sort()) {
+      const numero = numeroDeMigracion(nombre);
+      if (numero === null || numero <= ultimaMigracion || anteriores.has(nombre)) continue;
+      const n = contarZona(readFileSync(join(migraciones, nombre), "utf8"));
+      if (n > 0) {
+        hallazgos.push({
+          archivo: `supabase/migrations/${nombre}`,
+          motivo:
+            `"${LITERAL_ZONA}" aparece ${n} ${n === 1 ? "vez" : "veces"} en una migración nueva; ` +
+            `pide la hora local a una función en vez de escribir la zona ` +
+            `(regla 6 de docs/propuestas/multiunidad-auditoria-bd.md §8)`,
+        });
+      }
+    }
+  }
+  return { hallazgos, avisos };
+}
+
+function principal() {
+  const i = process.argv.indexOf("--raiz");
+  const raiz = resolve(i > 0 ? process.argv[i + 1] : ".");
+  console.log(`Aislamiento: revisando src/ y supabase/migrations/ en ${raiz}`);
+  const { hallazgos, avisos } = revisarRaiz(raiz);
+  for (const a of avisos) console.log(`  · ${a}`);
+  for (const h of hallazgos) {
+    console.error(`  ✗ ${h.archivo}${h.linea ? `:${h.linea}` : ""} — ${h.motivo}`);
+  }
+  if (hallazgos.length) {
+    console.error(
+      `✗ ${hallazgos.length} hallazgo(s). Ver docs/propuestas/multiunidad-auditoria-app.md §8.`,
+    );
+    return 1;
+  }
+  console.log('✓ Sin caché compartida y sin "America/Merida" nuevos.');
+  return 0;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exit(principal());
+}

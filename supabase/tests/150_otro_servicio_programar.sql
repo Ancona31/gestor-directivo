@@ -6,6 +6,8 @@
 -- (como dueño) y la vigencia de laboratorios con una toma de hace días.
 begin;
 set constraints all immediate;
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
@@ -55,13 +57,16 @@ insert into public.camas (unidad_id, servicio_id, identificador, orden)
     from generate_series(1, 6) n;
 insert into auth.users (id, is_anonymous)
   select ('00000000-0000-0000-0000-0000000150d' || n)::uuid, true from generate_series(1, 3) n;
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('00000000-0000-0000-0000-0000000150c1', '00000000-0000-0000-0000-0000000150a1',
-   '00000000-0000-0000-0000-0000000150b1', 'residente', 'Residente Prueba A', 'R2'),
-  ('00000000-0000-0000-0000-0000000150c2', '00000000-0000-0000-0000-0000000150a2',
-   '00000000-0000-0000-0000-0000000150b2', 'residente', 'Residente Prueba B', 'R2'),
-  ('00000000-0000-0000-0000-0000000150c3', '00000000-0000-0000-0000-0000000150a1',
-   '00000000-0000-0000-0000-0000000150b1', 'residente', 'Residente Prueba A2', 'R1');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000150c1', '00000000-0000-0000-0000-0000000150a1', '00000000-0000-0000-0000-0000000150b1', 'residente', 'Residente Prueba A'),
+  ('00000000-0000-0000-0000-0000000150c2', '00000000-0000-0000-0000-0000000150a2', '00000000-0000-0000-0000-0000000150b2', 'residente', 'Residente Prueba B'),
+  ('00000000-0000-0000-0000-0000000150c3', '00000000-0000-0000-0000-0000000150a1', '00000000-0000-0000-0000-0000000150b1', 'residente', 'Residente Prueba A2');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000150c1', '00000000-0000-0000-0000-0000000150a1', '00000000-0000-0000-0000-0000000150b1', null, 'R2');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000150c2', '00000000-0000-0000-0000-0000000150a2', '00000000-0000-0000-0000-0000000150b2', null, 'R2');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000150c3', '00000000-0000-0000-0000-0000000150a1', '00000000-0000-0000-0000-0000000150b1', null, 'R1');
 -- d1: residente A · d2: residente B · d3: otro residente A
 create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000150b1', 'personal') as a,
                                 app.crear_enlace('00000000-0000-0000-0000-0000000150b2', 'personal') as b;

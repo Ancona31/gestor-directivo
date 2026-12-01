@@ -124,13 +124,17 @@ export function ambitoConNombre(ambito: string): boolean {
 
 /**
  * A dónde va el dispositivo después de canjear: URL limpia, sin el token. El enlace personal
- * (uno por persona, 0050) ya trae su nombre y va directo a /inicio; solo el dispositivo
+ * (uno por persona, 0050) ya trae su nombre y va directo a /hoy; solo el dispositivo
  * compartido de quirófano pasa por "elige tu nombre".
  */
 export function destinoTrasCanje(ambito: string, personalDeclarado: string | null): string {
   // Kiosko y pantalla no tienen páginas todavía: marcador propio, nunca /inicio.
   if (!ambitoConNombre(ambito)) return RUTA_DISPOSITIVO;
-  return personalDeclarado ? "/inicio" : "/elige-nombre";
+  if (!personalDeclarado) return "/elige-nombre";
+  // El personal entra directo a "Hoy en el piso": /inicio solo lo reenviaba allá, y esa
+  // redirección llegaba dentro de un Suspense (del lado del cliente, tras "load") y chocaba con la
+  // navegación siguiente (ERR_ABORTED). Quirófano aún no tiene pantallas: su saludo de /inicio.
+  return ambito === "personal" ? "/hoy" : "/inicio";
 }
 
 /**

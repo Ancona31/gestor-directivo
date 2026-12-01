@@ -69,25 +69,37 @@ select pg_temp.debe_fallar(
   'unidad que no corresponde al servicio');
 
 -- Personal
-insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo, matricula) values
-  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-   'medico_base', 'Dr. Prueba Uno', '99000001');
-insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-   'residente', 'Dra. Residente Prueba', 'R2');
+insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'medico_base', 'Dr. Prueba Uno');
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
+  select p.id, p.unidad_id, p.servicio_id, '99000001', null, null from public.personal p
+   where p.servicio_id = '00000000-0000-0000-0000-0000000000b1' and p.nombre_completo = 'Dr. Prueba Uno';
+insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'residente', 'Dra. Residente Prueba');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
+  select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
+   where p.servicio_id = '00000000-0000-0000-0000-0000000000b1' and p.nombre_completo = 'Dra. Residente Prueba';
 
+-- Lo propio de cada tipo vive en su tabla (0171): matrícula única en la unidad, obligatoria
+-- para el médico de base, y el grado solo en residentes.
 select pg_temp.debe_fallar(
-  $q$insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo, matricula) values
+  $q$with p as (insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo) values
      ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-      'medico_base', 'Dr. Duplicado', '99000001')$q$, 'matrícula duplicada en la unidad');
+      'medico_base', 'Dr. Duplicado') returning id, unidad_id, servicio_id)
+     insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
+     select id, unidad_id, servicio_id, '99000001' from p$q$, 'matrícula duplicada en la unidad');
 select pg_temp.debe_fallar(
-  $q$insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo) values
+  $q$with p as (insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo) values
      ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-      'medico_base', 'Dr. Sin Matrícula')$q$, 'médico de base sin matrícula');
+      'medico_base', 'Dr. Sin Matrícula') returning id, unidad_id, servicio_id)
+     insert into public.medicos_base (personal_id, unidad_id, servicio_id)
+     select id, unidad_id, servicio_id from p$q$, 'médico de base sin matrícula');
 select pg_temp.debe_fallar(
-  $q$insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo, matricula, grado) values
+  $q$with p as (insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo) values
      ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-      'medico_base', 'Dr. Con Grado', '99000002', 'R1')$q$, 'grado en quien no es residente');
+      'medico_base', 'Dr. Con Grado') returning id, unidad_id, servicio_id)
+     insert into public.residentes (personal_id, unidad_id, servicio_id, grado)
+     select id, unidad_id, servicio_id, 'R1' from p$q$, 'grado en quien no es residente');
 select pg_temp.debe_fallar(
   $q$insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo) values
      ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b1',

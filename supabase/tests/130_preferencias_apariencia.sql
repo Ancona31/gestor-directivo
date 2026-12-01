@@ -4,6 +4,8 @@
 -- validación de valores; sin escritura directa ni delete; queda auditada.
 begin;
 set constraints all immediate;
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
@@ -31,13 +33,14 @@ insert into public.configuracion_servicio (servicio_id, unidad_id) values
 insert into auth.users (id, is_anonymous) values ('00000000-0000-0000-0000-0000000130f1', false);
 insert into auth.users (id, is_anonymous)
   select ('00000000-0000-0000-0000-00000001300' || n)::uuid, true from generate_series(1, 5) n;
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id, grado, matricula) values
-  ('00000000-0000-0000-0000-0000000130c1', '00000000-0000-0000-0000-0000000130a1', '00000000-0000-0000-0000-0000000130b1',
-   'jefe', 'Jefe Apariencia', '00000000-0000-0000-0000-0000000130f1', null, null),
-  ('00000000-0000-0000-0000-0000000130e1', '00000000-0000-0000-0000-0000000130a1', '00000000-0000-0000-0000-0000000130b1',
-   'residente', 'Residente Prueba Apariencia', null, 'R2', null),
-  ('00000000-0000-0000-0000-0000000130e2', '00000000-0000-0000-0000-0000000130a1', '00000000-0000-0000-0000-0000000130b1',
-   'medico_base', 'Dr. Prueba Apariencia', null, null, '77130002');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
+  ('00000000-0000-0000-0000-0000000130c1', '00000000-0000-0000-0000-0000000130a1', '00000000-0000-0000-0000-0000000130b1', 'jefe', 'Jefe Apariencia', '00000000-0000-0000-0000-0000000130f1'),
+  ('00000000-0000-0000-0000-0000000130e1', '00000000-0000-0000-0000-0000000130a1', '00000000-0000-0000-0000-0000000130b1', 'residente', 'Residente Prueba Apariencia', null),
+  ('00000000-0000-0000-0000-0000000130e2', '00000000-0000-0000-0000-0000000130a1', '00000000-0000-0000-0000-0000000130b1', 'medico_base', 'Dr. Prueba Apariencia', null);
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000130e1', '00000000-0000-0000-0000-0000000130a1', '00000000-0000-0000-0000-0000000130b1', null, 'R2');
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
+  ('00000000-0000-0000-0000-0000000130e2', '00000000-0000-0000-0000-0000000130a1', '00000000-0000-0000-0000-0000000130b1', '77130002', null, null);
 
 create temp table t (nombre text primary key, valor text);
 grant execute on all functions in schema pg_temp to public;

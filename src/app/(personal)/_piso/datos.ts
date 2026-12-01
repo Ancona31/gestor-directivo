@@ -2,6 +2,8 @@ import { cache } from "react";
 import type { HoyEnElPisoCrudo } from "@/lib/dominio/censo";
 import { ErrorCenso, leerCensoDelDia, leerHoyEnElPiso, type CensoDelDia } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
+import { leerGuardiaEn, type GuardiaEn } from "@/lib/datos/guardias";
+import { detalleResidente } from "@/lib/dominio/guardias";
 
 /**
  * Lecturas de las pantallas del piso (Hoy en el piso, Censo) con la sesión de quien mira: la RLS
@@ -32,12 +34,16 @@ export const leerQuien = cache(async (): Promise<Quien> => {
   }
   const { data } = await cliente
     .from("personal_lista")
-    .select("nombre_completo, tipo")
+    .select("nombre_completo, tipo, grado, guardia")
     .eq("id", captura.personalId!)
     .maybeSingle();
   return {
     nombre: data?.nombre_completo ?? "Personal del servicio",
-    rol: data ? (ROL[data.tipo] ?? "") : "",
+    rol: data
+      ? data.tipo === "residente"
+        ? [ROL.residente, detalleResidente(data.grado, data.guardia)].filter(Boolean).join(" · ")
+        : (ROL[data.tipo ?? ""] ?? "")
+      : "",
     esJefe: false,
     miAcceso: captura.tipo === "dispositivo" && captura.sesion.nombre_fijo,
   };
@@ -65,6 +71,12 @@ export async function cargarCenso(): Promise<Lectura<CensoDelDia>> {
 }
 
 /** Hoy en el piso más el censo (la ficha se abre desde cualquier lista). */
+/** Guardia de hoy según el rol de guardias (null si no hay rotación o falla: no se muestra). */
+export async function cargarGuardiaHoy(): Promise<GuardiaEn | null> {
+  const { cliente } = await capturaDeLaPeticion();
+  return leerGuardiaEn(cliente).catch(() => null);
+}
+
 export async function cargarHoy(): Promise<Lectura<{ hoy: HoyEnElPisoCrudo; censo: CensoDelDia }>> {
   const { cliente } = await capturaDeLaPeticion();
   try {

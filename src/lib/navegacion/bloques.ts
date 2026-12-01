@@ -95,7 +95,15 @@ export const DESTINOS_CONFIGURACION: DestinoNavegacion[] = [
     icono: "deslizadores",
     color: "gris",
   },
-  { href: "/jefatura/plantilla", etiqueta: "Plantilla", icono: "personas", color: "indigo" },
+  // Dos plantillas separadas (residentes aparte, 30 nov) y su sistema de guardias.
+  {
+    href: "/jefatura/plantilla",
+    etiqueta: "Médicos de base",
+    icono: "estetoscopio",
+    color: "indigo",
+  },
+  { href: "/jefatura/residentes", etiqueta: "Residentes", icono: "personas", color: "indigo" },
+  { href: "/jefatura/guardias", etiqueta: "Guardias", icono: "reloj-arena", color: "indigo" },
   { href: "/jefatura/rol", etiqueta: "Rol", icono: "calendario", color: "indigo" },
   { href: "/jefatura/turnos", etiqueta: "Turnos", icono: "reloj", color: "indigo" },
   { href: "/jefatura/servicio", etiqueta: "Servicio", icono: "cama", color: "turquesa" },

@@ -19,7 +19,12 @@ export type DefinicionPregunta =
       maximo?: number;
       paso?: number;
     }
-  | { tipo: "hora"; valor: string }
+  | {
+      tipo: "hora";
+      valor: string;
+      /** Ofrece "24:00" (hasta el fin del día): el selector de hora no llega más allá de 23:59. */
+      finDelDia?: boolean;
+    }
   | { tipo: "fecha"; valor: string; minimo?: string }
   | { tipo: "opcion"; valor: string | null; opciones: OpcionGrupo[] }
   | { tipo: "varias"; valor: string[]; opciones: OpcionGrupo[] };
@@ -106,9 +111,13 @@ function Formulario({
       ? definicion.valor === null
         ? ""
         : String(definicion.valor)
-      : definicion.tipo === "texto" || definicion.tipo === "hora" || definicion.tipo === "fecha"
+      : definicion.tipo === "texto" || definicion.tipo === "fecha"
         ? definicion.valor
-        : "",
+        : definicion.tipo === "hora"
+          ? definicion.valor === "24:00"
+            ? ""
+            : definicion.valor
+          : "",
   );
   const [opcion, setOpcion] = useState<string | null>(
     definicion.tipo === "opcion" ? definicion.valor : null,
@@ -181,7 +190,20 @@ function Formulario({
           onChange={(e) => setTexto(e.currentTarget.value)}
           error={mensaje}
         />
-      ) : definicion.tipo === "numero" ? (
+      ) : null}
+      {definicion.tipo === "hora" && definicion.finDelDia ? (
+        <Boton
+          variante={definicion.valor === "24:00" ? "tintado" : "gris"}
+          ancho="completo"
+          icono={definicion.valor === "24:00" ? "cheque" : undefined}
+          onClick={() => alGuardar("24:00")}
+        >
+          Hasta el fin del día (24:00)
+        </Boton>
+      ) : null}
+      {definicion.tipo === "texto" ||
+      definicion.tipo === "fecha" ||
+      definicion.tipo === "hora" ? null : definicion.tipo === "numero" ? (
         <Campo
           variante="numero"
           etiqueta={titulo}

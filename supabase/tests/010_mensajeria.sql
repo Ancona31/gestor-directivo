@@ -20,11 +20,13 @@ insert into public.unidades (id, nombre) values
 insert into public.servicios (id, unidad_id, nombre, clave) values
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000a1', 'Ortopedia', 'ortopedia'),
   ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000a1', 'Cirugía', 'cirugia');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, matricula) values
-  ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1',
-   '00000000-0000-0000-0000-0000000000b1', 'medico_base', 'Dr. Prueba Uno', '99000001'),
-  ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000a1',
-   '00000000-0000-0000-0000-0000000000b1', 'medico_base', 'Dra. Prueba Dos', '99000002');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'medico_base', 'Dr. Prueba Uno'),
+  ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'medico_base', 'Dra. Prueba Dos');
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
+  ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', '99000001', null, null);
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
+  ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', '99000002', null, null);
 
 -- ── Notificaciones: la misma clave_dedupe no duplica ──
 do $$

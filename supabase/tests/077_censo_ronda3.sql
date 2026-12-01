@@ -5,6 +5,8 @@
 -- anulación del jefe, conteo y listas); RLS: propio, otro servicio, quirófano y anónimo.
 begin;
 set constraints all immediate;
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
@@ -68,14 +70,17 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
    '00000000-0000-0000-0000-0000000077b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000077f1'),
   ('00000000-0000-0000-0000-0000000077c2', '00000000-0000-0000-0000-0000000077a2',
    '00000000-0000-0000-0000-0000000077b2', 'jefe', 'Jefe Prueba B', '00000000-0000-0000-0000-0000000077f2');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('00000000-0000-0000-0000-0000000077c3', '00000000-0000-0000-0000-0000000077a1',
-   '00000000-0000-0000-0000-0000000077b1', 'residente', 'Residente Prueba A', 'R2'),
-  ('00000000-0000-0000-0000-0000000077c4', '00000000-0000-0000-0000-0000000077a1',
-   '00000000-0000-0000-0000-0000000077b1', 'residente', 'Residente Prueba A2', 'R3');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, matricula, orden_rol) values
-  ('00000000-0000-0000-0000-000000007711', '00000000-0000-0000-0000-0000000077a1',
-   '00000000-0000-0000-0000-0000000077b1', 'medico_base', 'Dr. Prueba M1', '99770001', 1);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000077c3', '00000000-0000-0000-0000-0000000077a1', '00000000-0000-0000-0000-0000000077b1', 'residente', 'Residente Prueba A'),
+  ('00000000-0000-0000-0000-0000000077c4', '00000000-0000-0000-0000-0000000077a1', '00000000-0000-0000-0000-0000000077b1', 'residente', 'Residente Prueba A2');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000077c3', '00000000-0000-0000-0000-0000000077a1', '00000000-0000-0000-0000-0000000077b1', null, 'R2');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000077c4', '00000000-0000-0000-0000-0000000077a1', '00000000-0000-0000-0000-0000000077b1', null, 'R3');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-000000007711', '00000000-0000-0000-0000-0000000077a1', '00000000-0000-0000-0000-0000000077b1', 'medico_base', 'Dr. Prueba M1');
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
+  ('00000000-0000-0000-0000-000000007711', '00000000-0000-0000-0000-0000000077a1', '00000000-0000-0000-0000-0000000077b1', '99770001', null, 1);
 -- d1: residente A · d2: residente A2 · d3: personal B · d4: quirófano A
 create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000077b1', 'personal') as a,
                                 app.crear_enlace('00000000-0000-0000-0000-0000000077b2', 'personal') as b,

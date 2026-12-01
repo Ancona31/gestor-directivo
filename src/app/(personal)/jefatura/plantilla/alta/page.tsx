@@ -4,7 +4,7 @@ import { Esqueleto } from "@/componentes/ui";
 import { jefeDeLaPeticion } from "../../datos";
 import { AltaPersonal } from "./AltaPersonal";
 
-export const metadata: Metadata = { title: "Alta de personal · Jefatura · Gestor Directivo" };
+export const metadata: Metadata = { title: "Alta de médico de base · Jefatura · Gestor Directivo" };
 
 /** Asistente de pantalla completa: se presenta sin barras de navegación, como en iOS. */
 export default function PaginaAlta() {
@@ -24,5 +24,5 @@ export default function PaginaAlta() {
 
 async function Contenido() {
   await jefeDeLaPeticion();
-  return <AltaPersonal />;
+  return <AltaPersonal clase="base" />;
 }

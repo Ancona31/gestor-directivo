@@ -298,5 +298,5 @@ test("el freno de intentos corta incluso con un token válido", async ({ request
     maxRedirects: 0,
     headers: { "x-forwarded-for": ipDePrueba() },
   });
-  expect(otra.headers()["location"]).toMatch(/\/inicio$/);
+  expect(otra.headers()["location"]).toMatch(/\/hoy$/); // el personal entra directo a Hoy en el piso
 });

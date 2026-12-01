@@ -11,6 +11,8 @@ import { Cifra, Ir, Mosaico, Renglon, TarjetaTablero } from "./_componentes/piez
 import { ProgramacionTelefono, TarjetaProgramacion } from "./_componentes/Programacion";
 import type { PendientesAntiguos, Programacion } from "@/lib/dominio/censo";
 import type { AvisosAcceso as DatosAvisos } from "./datos";
+import type { GuardiaEn } from "@/lib/datos/guardias";
+import { LineaGuardia } from "../_piso/LineaGuardia";
 
 const RUTA_HOY = "/hoy";
 const RUTA_CENSO = "/censo";
@@ -28,6 +30,8 @@ interface Props {
   antiguos: PendientesAntiguos | null;
   /** Listos para programar y programación condicionada (0156); null si no se pudo leer. */
   programacion: Programacion | null;
+  /** Guardia de hoy (rol de guardias, 0174); null si no hay rotación. */
+  guardia?: GuardiaEn | null;
 }
 
 /**
@@ -152,7 +156,15 @@ function Rotulo({ icono, children }: { icono: "cama" | "atencion"; children: str
   );
 }
 
-function Escritorio({ servicio, generadoEn, tablero: t, accesos, antiguos, programacion }: Props) {
+function Escritorio({
+  servicio,
+  generadoEn,
+  tablero: t,
+  accesos,
+  antiguos,
+  programacion,
+  guardia,
+}: Props) {
   const pct = textoOcupacion(t);
   const ahora = new Date(generadoEn);
   const maxCarga = Math.max(1, ...t.carga.map((c) => c.pacientes));
@@ -170,6 +182,7 @@ function Escritorio({ servicio, generadoEn, tablero: t, accesos, antiguos, progr
           {fechaLarga(generadoEn)} · {plural(t.ocupacion.total, "paciente", "pacientes")} en el
           servicio
         </p>
+        <LineaGuardia guardia={guardia ?? null} className="mt-1.5" />
       </header>
 
       {/* Protagonista: ocupación y graves (.hero) */}
@@ -307,6 +320,7 @@ function Escritorio({ servicio, generadoEn, tablero: t, accesos, antiguos, progr
                     {ultima.a}
                   </p>
                   <p className="text-[0.8125rem] text-texto-secundario">
+                    {ultima.guardias ? `${ultima.guardias} · ` : null}
                     {plural(ultima.pacientes, "paciente", "pacientes")}
                     {ultima.secciones
                       ? ` en ${plural(ultima.secciones, "sección", "secciones")}`
@@ -409,7 +423,7 @@ function cuandos(accesos: DatosAvisos, ahora: Date): Record<string, string> {
   return r;
 }
 
-function Telefono({ generadoEn, tablero: t, accesos, antiguos, programacion }: Props) {
+function Telefono({ generadoEn, tablero: t, accesos, antiguos, programacion, guardia }: Props) {
   const ahora = new Date(generadoEn);
   const [ultima] = t.entregas;
   const resumenAvisos = [
@@ -435,6 +449,7 @@ function Telefono({ generadoEn, tablero: t, accesos, antiguos, programacion }: P
       <h1 className="mx-0.5 mt-1 mb-2.5 text-[1.75rem]/[2.0625rem] font-bold tracking-[-0.03em] text-texto">
         Tablero
       </h1>
+      <LineaGuardia guardia={guardia ?? null} className="mx-0.5 mb-2.5" />
 
       <section
         aria-label="Ocupación"

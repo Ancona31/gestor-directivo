@@ -4,6 +4,8 @@
 -- Sin depender de la hora: solo compara con la propia fila.
 begin;
 set constraints all immediate;
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
@@ -45,11 +47,13 @@ insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censabl
   ('00000000-0000-0000-0000-0000000139b2', '00000000-0000-0000-0000-0000000139a2', 10, '{}');
 insert into auth.users (id, is_anonymous)
   select ('00000000-0000-0000-0000-0000000139d' || n)::uuid, true from generate_series(1, 3) n;
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('00000000-0000-0000-0000-0000000139c1', '00000000-0000-0000-0000-0000000139a1',
-   '00000000-0000-0000-0000-0000000139b1', 'residente', 'Residente Prueba A', 'R2'),
-  ('00000000-0000-0000-0000-0000000139c2', '00000000-0000-0000-0000-0000000139a2',
-   '00000000-0000-0000-0000-0000000139b2', 'residente', 'Residente Prueba B', 'R2');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000139c1', '00000000-0000-0000-0000-0000000139a1', '00000000-0000-0000-0000-0000000139b1', 'residente', 'Residente Prueba A'),
+  ('00000000-0000-0000-0000-0000000139c2', '00000000-0000-0000-0000-0000000139a2', '00000000-0000-0000-0000-0000000139b2', 'residente', 'Residente Prueba B');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000139c1', '00000000-0000-0000-0000-0000000139a1', '00000000-0000-0000-0000-0000000139b1', null, 'R2');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000139c2', '00000000-0000-0000-0000-0000000139a2', '00000000-0000-0000-0000-0000000139b2', null, 'R2');
 -- d1: residente A · d2: residente B · d3: quirófano A
 create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000139b1', 'personal') as a,
                                 app.crear_enlace('00000000-0000-0000-0000-0000000139b2', 'personal') as b,

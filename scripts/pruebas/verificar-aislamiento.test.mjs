@@ -1,0 +1,140 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  buscarCache,
+  contarZona,
+  MIGRACIONES_ANTERIORES_A_LA_REGLA,
+  numeroDeMigracion,
+  revisarRaiz,
+  ULTIMA_MIGRACION,
+  ZONA_PERMITIDA_SRC,
+} from "../verificar-aislamiento.mjs";
+
+const GUION = fileURLToPath(new URL("../verificar-aislamiento.mjs", import.meta.url));
+const RAIZ_REPO = fileURLToPath(new URL("../..", import.meta.url));
+const ZONA = "America/" + "Merida";
+
+const raices = [];
+afterEach(() => {
+  while (raices.length) rmSync(raices.pop(), { recursive: true, force: true });
+});
+
+/** Repo de juguete con los archivos dados ({ruta: contenido}). */
+function repo(archivos) {
+  const raiz = mkdtempSync(join(tmpdir(), "aislamiento-"));
+  raices.push(raiz);
+  for (const [ruta, contenido] of Object.entries(archivos)) {
+    mkdirSync(dirname(join(raiz, ruta)), { recursive: true });
+    writeFileSync(join(raiz, ruta), contenido);
+  }
+  return raiz;
+}
+
+const opciones = {
+  permitidos: { "src/lib/fechas.ts": 2 },
+  ultimaMigracion: 10,
+  anteriores: new Set(["0012_de_otra_rama.sql"]),
+};
+
+describe("buscarCache", () => {
+  it.each([
+    ['"use cache";', '"use cache"'],
+    ["'use cache: remote';", '"use cache"'],
+    ["`use cache: private`", '"use cache"'],
+    ["cacheTag(`censo`);", "cacheTag"],
+    ['import { cacheTag as etiqueta } from "next/cache";', "cacheTag"],
+    ["const f = unstable_cache(async () => 1);", "unstable_cache"],
+    ["revalidateTag('censo')", "revalidateTag"],
+    ["// no usar revalidateTag aquí", "revalidateTag"],
+  ])("marca %s", (linea, uso) => {
+    expect(buscarCache(linea)).toEqual([{ linea: 1, uso }]);
+  });
+
+  it("no marca cache() de React ni nombres parecidos", () => {
+    const texto = [
+      'import { cache } from "react";',
+      "export const leer = cache(async () => 1);",
+      'const nota = "use caché local";',
+      "revalidatePath('/censo');",
+      "miCacheTag(1);",
+    ].join("\n");
+    expect(buscarCache(texto)).toEqual([]);
+  });
+});
+
+describe("contarZona y numeroDeMigracion", () => {
+  it("cuenta cada aparición del literal", () => {
+    expect(contarZona(`a ${ZONA} b '${ZONA}'`)).toBe(2);
+    expect(contarZona("America/Mexico_City")).toBe(0);
+  });
+  it("lee el número de la migración", () => {
+    expect(numeroDeMigracion("0169_algo.sql")).toBe(169);
+    expect(numeroDeMigracion(".gitkeep")).toBeNull();
+  });
+});
+
+describe("revisarRaiz", () => {
+  it("verde: archivos permitidos sin pasar su tope, migraciones viejas y de la otra rama", () => {
+    const raiz = repo({
+      "src/lib/fechas.ts": `const Z = "${ZONA}"; // ${ZONA}`,
+      "src/app/page.tsx": 'import { cache } from "react";',
+      "supabase/migrations/0005_vieja.sql": `select '${ZONA}';`,
+      "supabase/migrations/0012_de_otra_rama.sql": `select '${ZONA}';`,
+      "supabase/migrations/0013_nueva.sql": "select app.fecha_merida(now());",
+    });
+    expect(revisarRaiz(raiz, opciones)).toEqual({ hallazgos: [], avisos: [] });
+  });
+
+  it("rojo: caché, archivo nuevo con la zona, tope superado y migración nueva", () => {
+    const raiz = repo({
+      "src/lib/fechas.ts": `${ZONA} ${ZONA} ${ZONA}`,
+      "src/componentes/Nuevo.tsx": `"use cache";\nconst z = "${ZONA}";`,
+      "src/lib/datos.ts": "\n\nexport const x = unstable_cache(f);",
+      "supabase/migrations/0005_vieja.sql": `select '${ZONA}';`,
+      "supabase/migrations/0011_nueva.sql": `select now() at time zone '${ZONA}';`,
+    });
+    const { hallazgos } = revisarRaiz(raiz, opciones);
+    expect(hallazgos.map((h) => `${h.archivo}${h.linea ? `:${h.linea}` : ""}`).sort()).toEqual([
+      "src/componentes/Nuevo.tsx",
+      "src/componentes/Nuevo.tsx:1",
+      "src/lib/datos.ts:3",
+      "src/lib/fechas.ts",
+      "supabase/migrations/0011_nueva.sql",
+    ]);
+    expect(hallazgos.find((h) => h.archivo === "src/lib/fechas.ts").motivo).toMatch(
+      /3 veces \(permitidas: 2\)/,
+    );
+  });
+
+  it("avisa (sin fallar) cuando un archivo permitido bajó o ya no tiene el literal", () => {
+    const raiz = repo({ "src/lib/fechas.ts": ZONA });
+    const r = revisarRaiz(raiz, {
+      ...opciones,
+      permitidos: { "src/lib/fechas.ts": 2, "src/x.ts": 1 },
+    });
+    expect(r.hallazgos).toEqual([]);
+    expect(r.avisos).toHaveLength(2);
+  });
+
+  it("el guion sale con 0 y 1", () => {
+    const limpio = repo({ "src/a.ts": "export const a = 1;" });
+    const sucio = repo({ "src/a.ts": "revalidateTag('x');" });
+    const correr = (raiz) => spawnSync(process.execPath, [GUION, "--raiz", raiz]).status;
+    expect(correr(limpio)).toBe(0);
+    expect(correr(sucio)).toBe(1);
+  });
+
+  it("el repo real pasa", () => {
+    expect(revisarRaiz(RAIZ_REPO).hallazgos).toEqual([]);
+  });
+
+  it("la lista congelada y el corte de migraciones son los del 2026-12-01", () => {
+    expect(Object.values(ZONA_PERMITIDA_SRC).reduce((a, b) => a + b, 0)).toBe(20);
+    expect(ULTIMA_MIGRACION).toBe(168);
+    expect([...MIGRACIONES_ANTERIORES_A_LA_REGLA].every((m) => /^017[1-9]_/.test(m))).toBe(true);
+  });
+});

@@ -12,6 +12,7 @@ import {
 } from "@/lib/dominio/configuracion";
 import {
   diferenciaDias,
+  GRADOS,
   limpiarNombre,
   matriculaValida,
   nombreValido,
@@ -69,59 +70,87 @@ function mensajeDeBase(error: { code?: string; message: string }): string {
 
 // ── Plantilla ────────────────────────────────────────────────────────────────
 
-export interface DatosAlta {
-  tipo: "medico_base" | "residente";
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+
+export interface DatosAltaBase {
   nombre: string;
-  matricula?: string;
-  grado?: Grado;
+  matricula: string;
   turno?: TurnoLaboral;
   entraAlRol?: boolean;
-  /** Residente rotante: último día con acceso (AAAA-MM-DD). */
-  accesoHasta?: string;
 }
 
-/** Alta de una persona. Un médico de base puede entrar al final del rol en el mismo paso. */
-export async function altaPersonal(d: DatosAlta): Promise<Resultado<{ id: string }>> {
+/**
+ * Alta de un médico de base (app.fn_alta_medico_base: persona y sus datos propios en una
+ * transacción). Puede entrar al final del rol en el mismo paso.
+ */
+export async function altaMedicoBase(d: DatosAltaBase): Promise<Resultado<{ id: string }>> {
   const s = await jefe();
   if (!s) return mal(SIN_SESION);
   const nombre = limpiarNombre(d.nombre);
   if (!nombreValido(nombre)) return mal("Escribe el nombre completo.");
-  const matricula = d.matricula ? normalizarMatricula(d.matricula) : null;
-  if (d.tipo === "medico_base" && (!matricula || !matriculaValida(matricula)))
-    return mal("La matrícula lleva de 5 a 12 dígitos.");
-  if (matricula && !matriculaValida(matricula)) return mal("La matrícula lleva de 5 a 12 dígitos.");
-
-  let ordenRol: number | null = null;
-  if (d.tipo === "medico_base" && d.entraAlRol) {
-    const { data } = await s.cliente
-      .from("personal")
-      .select("orden_rol")
-      .not("orden_rol", "is", null);
-    ordenRol = siguienteLugarRol((data ?? []).map((p) => p.orden_rol));
-  }
-  const { data, error } = await s.cliente
-    .from("personal")
-    .insert({
-      unidad_id: s.jefe.unidadId,
-      servicio_id: s.jefe.servicioId,
-      tipo: d.tipo,
-      nombre_completo: nombre,
-      matricula,
-      grado: d.tipo === "residente" ? (d.grado ?? null) : null,
-      turno: d.turno ?? null,
-      orden_rol: ordenRol,
-      acceso_hasta:
-        d.accesoHasta && /^\d{4}-\d{2}-\d{2}$/.test(d.accesoHasta) ? d.accesoHasta : null,
-    })
-    .select("id")
-    .single();
+  const matricula = normalizarMatricula(d.matricula ?? "");
+  if (!matriculaValida(matricula)) return mal("La matrícula lleva de 5 a 12 dígitos.");
+  const { data, error } = await s.cliente.schema("app").rpc("fn_alta_medico_base", {
+    p_nombre: nombre,
+    p_matricula: matricula,
+    p_turno: d.turno ?? undefined,
+    p_entra_al_rol: Boolean(d.entraAlRol),
+  });
   if (error || !data) return mal(error ? mensajeDeBase(error) : "No se pudo guardar.");
-  return bien({ id: data.id });
+  return bien({ id: data });
 }
 
+export interface DatosAltaResidente {
+  nombre: string;
+  grado: Grado;
+  /** Obligatoria: todo residente pertenece a una guardia (de planta y rotantes). */
+  guardiaId: string;
+  matricula?: string;
+  rotante?: boolean;
+  /** Rotante: último día con acceso (AAAA-MM-DD). */
+  finRotacion?: string;
+}
+
+/** Alta de un residente con su guardia (app.fn_alta_residente). */
+export async function altaResidente(d: DatosAltaResidente): Promise<Resultado<{ id: string }>> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  const nombre = limpiarNombre(d.nombre);
+  if (!nombreValido(nombre)) return mal("Escribe el nombre completo.");
+  if (!GRADOS.includes(d.grado)) return mal("Elige el grado.");
+  if (!d.guardiaId) return mal("Elige su guardia.");
+  const matricula = d.matricula ? normalizarMatricula(d.matricula) : "";
+  if (matricula && !matriculaValida(matricula)) return mal("La matrícula lleva de 5 a 12 dígitos.");
+  const fin = d.finRotacion && FECHA.test(d.finRotacion) ? d.finRotacion : undefined;
+  const { data, error } = await s.cliente.schema("app").rpc("fn_alta_residente", {
+    p_nombre: nombre,
+    p_grado: d.grado,
+    p_guardia: d.guardiaId,
+    p_matricula: matricula || undefined,
+    p_rotante: Boolean(d.rotante) || Boolean(fin),
+    p_fin_rotacion: fin,
+  });
+  if (error || !data)
+    return mal(
+      error?.code === "22023"
+        ? error.message.includes("guardia")
+          ? "Elige una guardia activa."
+          : "La fecha de fin ya pasó."
+        : error
+          ? mensajeDeBase(error)
+          : "No se pudo guardar.",
+    );
+  return bien({ id: data });
+}
+
+/** Campos de la ficha: los comunes viven en personal; los propios, en su tabla (0171). */
 export type CampoPersona = "nombre_completo" | "matricula" | "grado" | "turno" | "telegram_usuario";
 
-/** Cambia un dato de la ficha. Devuelve el valor anterior y la versión nueva (deshacer). */
+/**
+ * Cambia un dato de la ficha. `version` es la de la fila donde vive el campo (personal para
+ * nombre y Telegram; medicos_base o residentes para matrícula, turno y grado). Devuelve el valor
+ * anterior y la versión nueva (deshacer).
+ */
 export async function editarPersona(
   id: string,
   version: number,
@@ -139,46 +168,98 @@ export async function editarPersona(
     limpio = normalizarMatricula(limpio);
     if (!matriculaValida(limpio)) return mal("La matrícula lleva de 5 a 12 dígitos.");
   }
+  if (campo === "grado" && limpio !== null && !GRADOS.includes(limpio as Grado))
+    return mal("Elige el grado.");
   if (campo === "telegram_usuario" && limpio !== null && limpio.length > 64)
     return mal("El usuario de Telegram es demasiado largo.");
 
-  const { data: antes } = await s.cliente
+  const { data: persona } = await s.cliente
     .from("personal")
-    .select("nombre_completo, matricula, grado, turno")
+    .select("tipo, nombre_completo")
     .eq("id", id)
     .maybeSingle();
-  if (!antes) return mal("No se encontró a la persona.");
-  const anterior =
-    campo === "telegram_usuario"
-      ? ((await s.cliente.schema("app").rpc("personal_telegram")).data?.find(
-          (t) => t.personal_id === id,
-        )?.telegram_usuario ?? null)
-      : (antes[campo] as string | null);
+  if (!persona) return mal("No se encontró a la persona.");
 
-  const { data, error } = await s.cliente
-    .from("personal")
-    .update(
-      campo === "nombre_completo"
-        ? { nombre_completo: limpio ?? "" }
-        : campo === "turno"
-          ? { turno: limpio as TurnoLaboral | null }
-          : { [campo]: limpio },
-    )
-    .eq("id", id)
-    .eq("version", version)
-    .select("version")
-    .maybeSingle();
-  if (error) return mal(mensajeDeBase(error));
-  if (!data) {
-    refresh();
-    return mal(CHOQUE);
+  if (campo === "nombre_completo" || campo === "telegram_usuario") {
+    const anterior =
+      campo === "telegram_usuario"
+        ? ((await s.cliente.schema("app").rpc("personal_telegram")).data?.find(
+            (t) => t.personal_id === id,
+          )?.telegram_usuario ?? null)
+        : persona.nombre_completo;
+    const { data, error } = await s.cliente
+      .from("personal")
+      .update(
+        campo === "nombre_completo"
+          ? { nombre_completo: limpio ?? "" }
+          : { telegram_usuario: limpio },
+      )
+      .eq("id", id)
+      .eq("version", version)
+      .select("version")
+      .maybeSingle();
+    if (error) return mal(mensajeDeBase(error));
+    if (!data) {
+      refresh();
+      return mal(CHOQUE);
+    }
+    return bien({ anterior, version: data.version });
   }
-  return bien({ anterior, version: data.version });
+
+  if (persona.tipo === "medico_base" && (campo === "matricula" || campo === "turno")) {
+    if (campo === "matricula" && limpio === null) return mal("El médico de base lleva matrícula.");
+    const { data: antes } = await s.cliente
+      .from("medicos_base")
+      .select("matricula, turno")
+      .eq("personal_id", id)
+      .maybeSingle();
+    const { data, error } = await s.cliente
+      .from("medicos_base")
+      .update(
+        campo === "turno" ? { turno: limpio as TurnoLaboral | null } : { matricula: limpio ?? "" },
+      )
+      .eq("personal_id", id)
+      .eq("version", version)
+      .select("version")
+      .maybeSingle();
+    if (error) return mal(mensajeDeBase(error));
+    if (!data) {
+      refresh();
+      return mal(CHOQUE);
+    }
+    return bien({
+      anterior: antes ? (antes[campo] as string | null) : null,
+      version: data.version,
+    });
+  }
+
+  if (persona.tipo === "residente" && (campo === "matricula" || campo === "grado")) {
+    const { data: antes } = await s.cliente
+      .from("residentes")
+      .select("matricula, grado")
+      .eq("personal_id", id)
+      .maybeSingle();
+    const { data, error } = await s.cliente
+      .from("residentes")
+      .update(campo === "grado" ? { grado: limpio } : { matricula: limpio })
+      .eq("personal_id", id)
+      .eq("version", version)
+      .select("version")
+      .maybeSingle();
+    if (error) return mal(mensajeDeBase(error));
+    if (!data) {
+      refresh();
+      return mal(CHOQUE);
+    }
+    return bien({ anterior: antes ? antes[campo] : null, version: data.version });
+  }
+  return mal("Ese dato no aplica a esta persona.");
 }
 
 /**
- * Baja lógica (activo = false; sale de la lista de nombres y del rol) o reactivación. Al
- * reactivar se le devuelve su lugar en el rol si sigue libre; si no, entra al final.
+ * Baja lógica (activo = false; sale de la lista de nombres y, si es médico de base, del rol: lo
+ * hace la base, 0171) o reactivación. Al reactivar a un médico de base se le devuelve su lugar
+ * en el rol si sigue libre; si no, entra al final.
  */
 export async function cambiarActivo(
   id: string,
@@ -190,24 +271,19 @@ export async function cambiarActivo(
   if (!s) return mal(SIN_SESION);
   const { data: actual } = await s.cliente
     .from("personal")
-    .select("tipo, orden_rol")
+    .select("tipo")
     .eq("id", id)
     .maybeSingle();
   if (!actual) return mal("No se encontró a la persona.");
   if (actual.tipo === "jefe") return mal("La cuenta del jefe no se da de baja desde aquí.");
+  const { data: base } =
+    actual.tipo === "medico_base"
+      ? await s.cliente.from("medicos_base").select("orden_rol").eq("personal_id", id).maybeSingle()
+      : { data: null };
 
-  let orden: number | null = null;
-  if (activo && lugarPrevio !== null && actual.tipo === "medico_base") {
-    const { data } = await s.cliente
-      .from("personal")
-      .select("orden_rol")
-      .not("orden_rol", "is", null);
-    const lugares = (data ?? []).map((p) => p.orden_rol);
-    orden = lugares.includes(lugarPrevio) ? siguienteLugarRol(lugares) : lugarPrevio;
-  }
   const { data, error } = await s.cliente
     .from("personal")
-    .update(activo ? { activo, orden_rol: orden } : { activo, orden_rol: null })
+    .update({ activo })
     .eq("id", id)
     .eq("version", version)
     .select("version")
@@ -217,7 +293,16 @@ export async function cambiarActivo(
     refresh();
     return mal(CHOQUE);
   }
-  return bien({ version: data.version, lugarPrevio: actual.orden_rol });
+  if (activo && lugarPrevio !== null && actual.tipo === "medico_base") {
+    const { data: lugares } = await s.cliente
+      .from("medicos_base")
+      .select("orden_rol")
+      .not("orden_rol", "is", null);
+    const ocupados = (lugares ?? []).map((p) => p.orden_rol);
+    const orden = ocupados.includes(lugarPrevio) ? siguienteLugarRol(ocupados) : lugarPrevio;
+    await s.cliente.from("medicos_base").update({ orden_rol: orden }).eq("personal_id", id);
+  }
+  return bien({ version: data.version, lugarPrevio: base?.orden_rol ?? null });
 }
 
 /** Cierra todos los dispositivos donde esa persona eligió su nombre. */
@@ -503,28 +588,118 @@ export async function turnoFueraDeCupo(
 
 // ── Acceso (0080–0082) ───────────────────────────────────────────────────────
 
-/** Fin de rotación: desde el día siguiente su acceso se apaga solo. null = sin fecha. */
-export async function cambiarAccesoHasta(
+/**
+ * Residente rotante y su fecha de fin: desde el día siguiente su acceso se apaga solo. Sin fecha
+ * sigue siendo rotante si `rotante` es true (fin opcional).
+ */
+export async function cambiarRotacion(
   personaId: string,
-  fecha: string | null,
-): Promise<Resultado<{ anterior: string | null }>> {
+  rotante: boolean,
+  fin: string | null,
+): Promise<Resultado<{ rotante: boolean; fin: string | null }>> {
   const s = await jefe();
   if (!s) return mal(SIN_SESION);
-  if (fecha !== null && !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return mal("Elige una fecha.");
+  if (fin !== null && !FECHA.test(fin)) return mal("Elige una fecha.");
   const { data: antes } = await s.cliente
-    .from("personal")
-    .select("acceso_hasta")
-    .eq("id", personaId)
+    .from("residentes")
+    .select("rotante, fin_rotacion")
+    .eq("personal_id", personaId)
     .maybeSingle();
-  if (!antes) return mal("No se encontró a la persona.");
+  if (!antes) return mal("No se encontró al residente.");
   const { error } = await s.cliente
-    .from("personal")
-    .update({ acceso_hasta: fecha })
-    .eq("id", personaId);
+    .from("residentes")
+    .update({ rotante: rotante || fin !== null, fin_rotacion: fin })
+    .eq("personal_id", personaId);
   if (error) return mal(mensajeDeBase(error));
-  return bien({ anterior: antes.acceso_hasta });
+  return bien({ rotante: antes.rotante, fin: antes.fin_rotacion });
 }
 
+// ── Guardias (0172–0174) ─────────────────────────────────────────────────────
+
+function malGuardia(error: { code?: string; message: string }): Resultado<never> {
+  if (error.code === "23505") return mal("Ya hay una guardia con ese nombre.");
+  if (error.code === "23514") return mal("El nombre lleva de 1 a 20 caracteres.");
+  if (error.code === "22023") return mal(error.message);
+  return mal(mensajeDeBase(error));
+}
+
+/** Primera configuración: crea las guardias A, B, C… y arranca la rotación hoy con la primera. */
+export async function iniciarGuardias(cuantas: number): Promise<Resultado<{ ids: string[] }>> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  if (!Number.isInteger(cuantas) || cuantas < 2 || cuantas > 8)
+    return mal("Elige de 2 a 8 guardias.");
+  const nombres = Array.from({ length: cuantas }, (_, i) => String.fromCharCode(65 + i));
+  const { data, error } = await s.cliente.schema("app").rpc("fn_guardias_iniciar", { nombres });
+  if (error || !data) return error ? malGuardia(error) : mal("No se pudo guardar.");
+  return bien({ ids: data });
+}
+
+/** Agrega una guardia: entra al final de la rotación desde mañana. */
+export async function crearGuardia(nombre: string): Promise<Resultado<{ id: string }>> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  const limpio = nombre.trim();
+  if (!limpio || limpio.length > 20) return mal("El nombre lleva de 1 a 20 caracteres.");
+  const { data, error } = await s.cliente
+    .schema("app")
+    .rpc("fn_guardia_crear", { p_nombre: limpio });
+  if (error || !data) return error ? malGuardia(error) : mal("No se pudo guardar.");
+  return bien({ id: data });
+}
+
+export async function renombrarGuardia(id: string, nombre: string): Promise<Resultado> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  const limpio = nombre.trim();
+  if (!limpio || limpio.length > 20) return mal("El nombre lleva de 1 a 20 caracteres.");
+  const { error } = await s.cliente
+    .schema("app")
+    .rpc("fn_guardia_renombrar", { p_guardia: id, p_nombre: limpio });
+  if (error) return malGuardia(error);
+  return bien(undefined);
+}
+
+/** Desactiva (sale de la rotación desde mañana) o reactiva (vuelve al final). Nada se borra. */
+export async function activarGuardia(id: string, activa: boolean): Promise<Resultado> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  const { error } = await s.cliente
+    .schema("app")
+    .rpc("fn_guardia_activa", { p_guardia: id, p_activa: activa });
+  if (error) return malGuardia(error);
+  return bien(undefined);
+}
+
+/** Fecha de arranque y orden: ese día cubre la primera y sigue en ese orden, sin saltar. */
+export async function fijarRotacion(
+  desde: string,
+  orden: string[],
+): Promise<Resultado<{ id: string }>> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  if (!FECHA.test(desde)) return mal("Elige la fecha de arranque.");
+  if (orden.length === 0) return mal("La rotación lleva al menos una guardia.");
+  const { data, error } = await s.cliente
+    .schema("app")
+    .rpc("fn_fijar_rotacion", { p_desde: desde, p_orden: orden });
+  if (error || !data) return error ? malGuardia(error) : mal("No se pudo guardar.");
+  return bien({ id: data });
+}
+
+/** Cambia la guardia de un residente desde hoy (la anterior queda en su historia). */
+export async function asignarGuardia(
+  residenteId: string,
+  guardiaId: string,
+): Promise<Resultado<{ id: string }>> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  const { data, error } = await s.cliente
+    .schema("app")
+    .rpc("fn_asignar_guardia", { p_residente: residenteId, p_guardia: guardiaId });
+  if (error || !data) return error ? malGuardia(error) : mal("No se pudo guardar.");
+  return bien({ id: data });
+}
 /** Quita el bloqueo del PIN de alguien (5 intentos fallidos) al instante. */
 export async function desbloquearPin(personaId: string): Promise<Resultado> {
   const s = await jefe();

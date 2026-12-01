@@ -28,7 +28,8 @@ jobs:
       - run: npm run pruebas
       - run: npm run build
 
-  # Barreras del repo: secretos, frontera PHEDS/IMSS, propiedad de migraciones y formato.
+  # Barreras del repo: secretos, frontera PHEDS/IMSS, aislamiento por unidad, propiedad de
+  # migraciones y formato.
   guardas:
     runs-on: ubuntu-latest
     steps:
@@ -44,6 +45,8 @@ jobs:
         run: npm run verificar:secretos
       - name: Frontera (lista blanca de hosts, sin dominios IMSS/PHEDS)
         run: npm run verificar:frontera
+      - name: Aislamiento por unidad (sin caché compartida ni "America/Merida" nuevos)
+        run: npm run verificar:aislamiento
       - name: Propiedad de migraciones
         run: npm run verificar:migraciones
         env:

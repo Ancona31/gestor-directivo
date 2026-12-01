@@ -2,6 +2,8 @@
 -- paciente_por_nss, lado_de_texto). Solo leen; solo del propio servicio; sin sesión, nada.
 begin;
 set constraints all immediate;
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.como(usuario uuid) returns void
 language sql as $$ select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true) $$;
@@ -36,16 +38,19 @@ insert into auth.users (id, is_anonymous) values
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
   ('00000000-0000-0000-0000-0000000060c1', '00000000-0000-0000-0000-0000000060a1',
    '00000000-0000-0000-0000-0000000060b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000060f1');
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado) values
-  ('00000000-0000-0000-0000-0000000060c3', '00000000-0000-0000-0000-0000000060a1',
-   '00000000-0000-0000-0000-0000000060b1', 'residente', 'Residente Prueba A', 'R2'),
-  ('00000000-0000-0000-0000-0000000060c4', '00000000-0000-0000-0000-0000000060a2',
-   '00000000-0000-0000-0000-0000000060b2', 'residente', 'Residente Prueba B', 'R2');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000060c3', '00000000-0000-0000-0000-0000000060a1', '00000000-0000-0000-0000-0000000060b1', 'residente', 'Residente Prueba A'),
+  ('00000000-0000-0000-0000-0000000060c4', '00000000-0000-0000-0000-0000000060a2', '00000000-0000-0000-0000-0000000060b2', 'residente', 'Residente Prueba B');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000060c3', '00000000-0000-0000-0000-0000000060a1', '00000000-0000-0000-0000-0000000060b1', null, 'R2');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000060c4', '00000000-0000-0000-0000-0000000060a2', '00000000-0000-0000-0000-0000000060b2', null, 'R2');
 -- M1, M2, M3 en el rol; M4 inactivo; M2 de vacaciones hoy (el rol lo salta).
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, matricula, orden_rol, activo)
-  select ('00000000-0000-0000-0000-0000000061' || lpad(n::text, 2, '0'))::uuid,
-         '00000000-0000-0000-0000-0000000060a1', '00000000-0000-0000-0000-0000000060b1',
-         'medico_base', 'Dr. Prueba M' || n, '9900060' || n, case when n < 4 then n end, n < 4
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, activo)
+  select ('00000000-0000-0000-0000-0000000061' || lpad(n::text, 2, '0'))::uuid, '00000000-0000-0000-0000-0000000060a1', '00000000-0000-0000-0000-0000000060b1', 'medico_base', 'Dr. Prueba M' || n, n < 4
+    from generate_series(1, 4) n;
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, orden_rol)
+  select ('00000000-0000-0000-0000-0000000061' || lpad(n::text, 2, '0'))::uuid, '00000000-0000-0000-0000-0000000060a1', '00000000-0000-0000-0000-0000000060b1', '9900060' || n, case when n < 4 then n end
     from generate_series(1, 4) n;
 insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
 values ('00000000-0000-0000-0000-0000000060a1', '00000000-0000-0000-0000-0000000060b1',

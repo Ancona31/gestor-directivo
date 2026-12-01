@@ -6,6 +6,7 @@ import {
   Boton,
   Embudo,
   EnlaceTransicion,
+  EstadoVacio,
   Icono,
   clasesBoton,
   useNavegar,
@@ -21,30 +22,15 @@ import {
   type Grado,
   type TurnoLaboral,
 } from "@/lib/dominio/plantilla";
-import { altaPersonal, cambiarActivo, crearEnlacePersona } from "../../acciones";
+import { altaMedicoBase, altaResidente, cambiarActivo, crearEnlacePersona } from "../../acciones";
 import { EnlaceNuevo } from "../../_componentes/EnlaceNuevo";
+import type { GuardiaCatalogo } from "../../datos";
+import type { ClasePlantilla } from "../Plantilla";
 
-const esBase = (r: Respuestas) => r.tipo === "medico_base";
+/** Turnos del médico de base (la jornada acumulada sigue en el catálogo para los que ya la tienen). */
+const TURNOS_ALTA: TurnoLaboral[] = ["matutino", "vespertino", "nocturno"];
 
-const pasos: PasoEmbudo[] = [
-  {
-    id: "tipo",
-    tipo: "unica",
-    pregunta: "¿A quién das de alta?",
-    ayuda: "Toca una opción y pasa sola a la siguiente pregunta.",
-    opciones: [
-      {
-        valor: "medico_base",
-        etiqueta: "Médico de base",
-        descripcion: "Opera, da consulta y recibe pacientes por rol",
-      },
-      {
-        valor: "residente",
-        etiqueta: "Residente",
-        descripcion: "Aparece en la lista de nombres del censo",
-      },
-    ],
-  },
+const pasosBase: PasoEmbudo[] = [
   {
     id: "nombre",
     tipo: "texto",
@@ -59,49 +45,96 @@ const pasos: PasoEmbudo[] = [
     pregunta: "¿Cuál es su matrícula?",
     ayuda: "Solo números (de 5 a 12).",
     marcador: "99000000",
-    mostrarSi: esBase,
-  },
-  {
-    id: "grado",
-    tipo: "unica",
-    pregunta: "¿Qué grado cursa?",
-    columnas: 2,
-    opciones: GRADOS.map((g) => ({ valor: g, etiqueta: g })),
-    mostrarSi: (r) => r.tipo === "residente",
   },
   {
     id: "turno",
     tipo: "unica",
     pregunta: "¿En qué turno trabaja?",
-    obligatorio: false,
-    opciones: Object.entries(TURNOS_LABORALES).map(([valor, etiqueta]) => ({ valor, etiqueta })),
-  },
-  {
-    id: "acceso_hasta",
-    tipo: "fecha",
-    pregunta: "¿Hasta cuándo rota?",
-    ayuda:
-      "Solo si es residente rotante: su último día. Al terminar ese día su acceso se apaga solo y te avisamos 7 días antes. En blanco si es del servicio.",
-    obligatorio: false,
-    minimo: () => new Date().toISOString().slice(0, 10),
-    mostrarSi: (r) => r.tipo === "residente",
+    opciones: TURNOS_ALTA.map((valor) => ({ valor, etiqueta: TURNOS_LABORALES[valor] })),
   },
   {
     id: "rol",
     tipo: "unica",
-    pregunta: "¿Recibe pacientes por rol?",
+    pregunta: "¿Entra al rol de médico tratante?",
     ayuda:
       "Los ingresos se reparten en orden entre los médicos del rol. Entra al final; el orden se cambia en Rol.",
     opciones: [
       { valor: "si", etiqueta: "Sí, al final del rol" },
       { valor: "no", etiqueta: "No por ahora" },
     ],
-    mostrarSi: esBase,
   },
 ];
 
-/** Alta de personal en un embudo corto: una pregunta por pantalla, resumen y guardar. */
-export function AltaPersonal() {
+const esRotante = (r: Respuestas) => r.rotante === "si";
+
+function pasosResidente(guardias: GuardiaCatalogo[]): PasoEmbudo[] {
+  return [
+    {
+      id: "nombre",
+      tipo: "texto",
+      pregunta: "¿Cómo se llama?",
+      ayuda: "Nombre completo. Solo datos de prueba.",
+      marcador: "Dr. Nombre Apellido",
+      autocompletar: "off",
+    },
+    {
+      id: "grado",
+      tipo: "unica",
+      pregunta: "¿Qué grado cursa?",
+      columnas: 2,
+      opciones: GRADOS.map((g) => ({ valor: g, etiqueta: g })),
+    },
+    {
+      id: "guardia",
+      tipo: "unica",
+      pregunta: "¿En qué guardia está?",
+      ayuda: "Todo residente pertenece a una guardia, también los rotantes.",
+      columnas: guardias.length > 3 ? 2 : 1,
+      opciones: guardias.map((g) => ({ valor: g.id, etiqueta: `Guardia ${g.nombre}` })),
+    },
+    {
+      id: "matricula",
+      tipo: "texto",
+      pregunta: "¿Cuál es su matrícula?",
+      ayuda: "Solo números (de 5 a 12). Si no la sabes, déjala en blanco.",
+      marcador: "99000000",
+      obligatorio: false,
+    },
+    {
+      id: "rotante",
+      tipo: "unica",
+      pregunta: "¿Es rotante?",
+      ayuda: "Rotante: viene de otro hospital o especialidad por un tiempo.",
+      opciones: [
+        { valor: "no", etiqueta: "No, es del servicio" },
+        { valor: "si", etiqueta: "Sí, rota aquí" },
+      ],
+    },
+    {
+      id: "fin_rotacion",
+      tipo: "fecha",
+      pregunta: "¿Hasta cuándo rota?",
+      ayuda:
+        "Su último día. Al terminar ese día su acceso se apaga solo y te avisamos 7 días antes. En blanco si aún no se sabe.",
+      obligatorio: false,
+      minimo: () => new Date().toISOString().slice(0, 10),
+      mostrarSi: esRotante,
+    },
+  ];
+}
+
+/**
+ * Alta en un embudo corto, una pregunta por pantalla: cada plantilla con su propio flujo y sus
+ * campos (residentes aparte, 30 nov). Médico de base: nombre, matrícula, turno y rol. Residente:
+ * nombre, grado, guardia, matrícula y rotación.
+ */
+export function AltaPersonal({
+  clase,
+  guardias = [],
+}: {
+  clase: ClasePlantilla;
+  guardias?: GuardiaCatalogo[];
+}) {
   const navegar = useNavegar();
   const [listo, setListo] = useState<{ id: string; nombre: string } | null>(null);
   const [deshecho, setDeshecho] = useState(false);
@@ -109,6 +142,36 @@ export function AltaPersonal() {
   const [deshaciendo, iniciar] = useTransition();
   const [enlace, setEnlace] = useState<string | null>(null);
   const [creandoEnlace, iniciarEnlace] = useTransition();
+  const lista = clase === "base" ? "/jefatura/plantilla" : "/jefatura/residentes";
+  const activas = guardias.filter((g) => g.activa);
+
+  if (clase === "residentes" && activas.length === 0) {
+    return (
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-4 text-center">
+        <EstadoVacio
+          icono="reloj-arena"
+          titulo="Primero, las guardias"
+          descripcion="Todo residente pertenece a una guardia. Crea las guardias del servicio y vuelve a dar de alta."
+          accion={
+            <EnlaceTransicion
+              href="/jefatura/guardias"
+              transicion="despedir"
+              className={clasesBoton({ tamano: "grande" })}
+            >
+              Configurar guardias
+            </EnlaceTransicion>
+          }
+        />
+        <EnlaceTransicion
+          href={lista}
+          transicion="despedir"
+          className={clasesBoton({ variante: "plano" })}
+        >
+          Volver a Residentes
+        </EnlaceTransicion>
+      </div>
+    );
+  }
 
   if (listo) {
     return (
@@ -154,11 +217,11 @@ export function AltaPersonal() {
             </Boton>
           ) : null}
           <EnlaceTransicion
-            href="/jefatura/plantilla"
+            href={lista}
             transicion="despedir"
             className={clasesBoton({ variante: "gris", tamano: "grande", ancho: "completo" })}
           >
-            Ver plantilla
+            {clase === "base" ? "Ver médicos de base" : "Ver residentes"}
           </EnlaceTransicion>
           <button
             type="button"
@@ -168,7 +231,7 @@ export function AltaPersonal() {
             }}
             className={clasesBoton({ variante: "plano", ancho: "completo" })}
           >
-            Dar de alta a otra persona
+            {clase === "base" ? "Dar de alta a otro médico" : "Dar de alta a otro residente"}
           </button>
           {!deshecho ? (
             <button
@@ -195,29 +258,38 @@ export function AltaPersonal() {
 
   return (
     <Embudo
-      id="jefatura-alta-personal"
-      titulo="Alta de personal"
-      pasos={pasos}
+      id={clase === "base" ? "jefatura-alta-medico" : "jefatura-alta-residente"}
+      titulo={clase === "base" ? "Alta de médico de base" : "Alta de residente"}
+      pasos={clase === "base" ? pasosBase : pasosResidente(activas)}
       pantallaCompleta
       textoTerminar="Dar de alta"
-      alCancelar={() => navegar("/jefatura/plantilla", "despedir")}
+      alCancelar={() => navegar(lista, "despedir")}
       alTerminar={async (r) => {
         const nombre = limpiarNombre(String(r.nombre ?? ""));
         if (!nombreValido(nombre)) throw new Error("Escribe el nombre completo (toca Cambiar).");
-        if (r.tipo === "medico_base" && !matriculaValida(String(r.matricula ?? "")))
+        const matricula = typeof r.matricula === "string" ? r.matricula.trim() : "";
+        if ((clase === "base" || matricula) && !matriculaValida(matricula))
           throw new Error("La matrícula lleva de 5 a 12 dígitos (toca Cambiar).");
-        const resultado = await altaPersonal({
-          tipo: r.tipo === "residente" ? "residente" : "medico_base",
-          nombre,
-          matricula: typeof r.matricula === "string" ? r.matricula : undefined,
-          grado: typeof r.grado === "string" ? (r.grado as Grado) : undefined,
-          turno: typeof r.turno === "string" && r.turno ? (r.turno as TurnoLaboral) : undefined,
-          entraAlRol: r.rol === "si",
-          accesoHasta:
-            r.tipo === "residente" && typeof r.acceso_hasta === "string" && r.acceso_hasta
-              ? r.acceso_hasta
-              : undefined,
-        });
+        const resultado =
+          clase === "base"
+            ? await altaMedicoBase({
+                nombre,
+                matricula,
+                turno:
+                  typeof r.turno === "string" && r.turno ? (r.turno as TurnoLaboral) : undefined,
+                entraAlRol: r.rol === "si",
+              })
+            : await altaResidente({
+                nombre,
+                grado: String(r.grado) as Grado,
+                guardiaId: String(r.guardia ?? ""),
+                matricula: matricula || undefined,
+                rotante: esRotante(r),
+                finRotacion:
+                  esRotante(r) && typeof r.fin_rotacion === "string" && r.fin_rotacion
+                    ? r.fin_rotacion
+                    : undefined,
+              });
         if (!resultado.ok) throw new Error(resultado.error);
         setListo({ id: resultado.valor.id, nombre });
       }}

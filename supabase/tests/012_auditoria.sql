@@ -4,6 +4,8 @@
 -- La concurrencia real y el costo por escritura están en concurrencia_auditoria.sh.
 begin;
 set constraints all immediate;
+-- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
+set constraints public.datos_propios deferred;
 
 create or replace function pg_temp.debe_fallar(consulta text, motivo text) returns void
 language plpgsql as $$
@@ -55,11 +57,13 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
    '00000000-0000-0000-0000-0000000000b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000000f1', 'jefe_a_tg'),
   ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000a2',
    '00000000-0000-0000-0000-0000000000b2', 'jefe', 'Jefe Prueba B', '00000000-0000-0000-0000-0000000000f2', null);
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, grado, telegram_usuario) values
-  ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000a1',
-   '00000000-0000-0000-0000-0000000000b1', 'residente', 'Residente Uno A', 'R2', 'res_uno_tg'),
-  ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000a2',
-   '00000000-0000-0000-0000-0000000000b2', 'residente', 'Residente B', 'R1', null);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, telegram_usuario) values
+  ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'residente', 'Residente Uno A', 'res_uno_tg'),
+  ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', 'residente', 'Residente B', null);
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', null, 'R2');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', null, 'R1');
 
 -- Dispositivos: d1 personal A · d2 personal B · d3 kiosko A
 create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal') as a;
@@ -123,7 +127,7 @@ end $$;
 -- ── Jefe A: un update guarda solo lo que cambió ────────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
-update public.personal set turno = 'matutino' where id = '00000000-0000-0000-0000-0000000000e1';
+update public.personal set nombre_completo = 'Residente Uno A Mat' where id = '00000000-0000-0000-0000-0000000000e1';
 update public.configuracion_servicio set umbrales = jsonb_set(umbrales, '{hb_minima_cirugia}', '9');
 -- Sin cambio real (servicios no lleva versión; actualizado_en no cuenta): no deja fila
 update public.servicios set nombre = nombre;
@@ -132,11 +136,11 @@ do $$
 declare c auditoria.cambios;
 begin
   c := pg_temp.ultimo('public.personal', '00000000-0000-0000-0000-0000000000e1');
-  assert c.operacion = 'U' and c.campos = array['turno', 'version'], c.campos::text;
-  assert (select array_agg(k order by k) from jsonb_object_keys(c.despues) k) = array['id', 'turno', 'version'],
+  assert c.operacion = 'U' and c.campos = array['nombre_completo', 'version'], c.campos::text;
+  assert (select array_agg(k order by k) from jsonb_object_keys(c.despues) k) = array['id', 'nombre_completo', 'version'],
     'solo lo cambiado más la llave: ' || c.despues::text;
-  assert c.antes -> 'turno' = 'null'::jsonb and c.despues ->> 'turno' = 'matutino';
-  assert not (c.despues ? 'nombre_completo'), 'lo que no cambió no se guarda';
+  assert c.antes ->> 'nombre_completo' = 'Residente Uno A' and c.despues ->> 'nombre_completo' = 'Residente Uno A Mat';
+  assert not (c.despues ? 'tipo'), 'lo que no cambió no se guarda';
   assert c.ambito = 'jefe' and c.sesion_id = '00000000-0000-0000-0000-0000000000f1';
   assert c.personal_declarado_id = '00000000-0000-0000-0000-0000000000c1', 'el jefe queda como autor';
   assert (select count(*) from auditoria.cambios
@@ -236,7 +240,7 @@ select app.declarar_personal('00000000-0000-0000-0000-0000000000c1');
 -- El jefe no tiene sesión de dispositivo: solo le quedan las cabeceras genéricas
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 select set_config('request.headers', '{"user-agent": "Navegador del jefe", "x-forwarded-for": "192.0.2.44"}', true);
-update public.personal set turno = 'vespertino' where id = '00000000-0000-0000-0000-0000000000e1';
+update public.personal set nombre_completo = 'Residente Uno A Vesp' where id = '00000000-0000-0000-0000-0000000000e1';
 select set_config('request.headers', '', true);
 reset role;
 do $$
@@ -300,9 +304,9 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 do $$
 begin
   assert (select count(*) from app.historial_de('personal', '00000000-0000-0000-0000-0000000000e1')) = 4,
-    'línea de tiempo de e1: alta, turno, versión y turno de nuevo';
+    'línea de tiempo de e1: alta, nombre, versión y nombre de nuevo';
   assert (select array_agg(distinct personal_nombre) from app.historial_de('public.personal', '00000000-0000-0000-0000-0000000000e1')
-           where operacion = 'U' and 'turno' = any (campos)) = array['Jefe Prueba A'], 'con nombre del autor';
+           where operacion = 'U' and 'nombre_completo' = any (campos)) = array['Jefe Prueba A'], 'con nombre del autor';
   assert (select count(*) from app.historial_de('personal', '00000000-0000-0000-0000-0000000000e4')) = 0,
     'historial de B: vacío';
   assert (select count(*) from app.cambios_del_servicio()) > 0;

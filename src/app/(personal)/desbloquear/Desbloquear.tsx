@@ -26,7 +26,7 @@ export function Desbloquear({
 }: {
   modo: Modo;
   nombre: string | null;
-  personas: { id: string; nombre: string; tipo: string }[];
+  personas: { id: string; nombre: string; tipo: string; detalle?: string | null }[];
   siguiente: string;
 }) {
   const router = useRouter();
@@ -133,7 +133,10 @@ export function Desbloquear({
           opciones={personas.map((p) => ({
             valor: p.id,
             etiqueta: p.nombre,
-            descripcion: TIPOS_PERSONAL[p.tipo as TipoPersonal],
+            // "Residente · R2 · Guardia A": al elegir se sabe a qué guardia pertenece.
+            descripcion: [TIPOS_PERSONAL[p.tipo as TipoPersonal], p.detalle]
+              .filter(Boolean)
+              .join(" · "),
           }))}
           valor={persona}
           alCambiar={setPersona}

@@ -71,6 +71,76 @@ function sinError<T>(r: { data: T | null; error: { message: string } | null }, q
   return r.data as T;
 }
 
+export interface PersonaSembrada {
+  tipo: "jefe" | "medico_base" | "residente";
+  nombre: string;
+  authUserId?: string;
+  /** Médico de base: lugar en el rol (nulo = fuera del rol). */
+  ordenRol?: number | null;
+  turno?: "matutino" | "vespertino" | "nocturno";
+  /** Residente: grado y guardia ("A", "B"…; la crea si no existe). */
+  grado?: string;
+  guardia?: string;
+}
+
+const sqlTexto = (t: string) => `'${t.replace(/'/g, "''")}'`;
+
+/**
+ * Siembra personas en un servicio en UNA transacción (psql): identidad en personal y sus datos
+ * propios en medicos_base o residentes (0171: la base exige las dos filas al confirmar, así que
+ * no se puede por la API en dos llamadas). Las guardias que se nombren se crean con una rotación
+ * desde hoy en el orden en que aparecen. Devuelve los ids por nombre.
+ */
+export function sembrarPersonas(
+  unidadId: string,
+  servicioId: string,
+  personas: PersonaSembrada[],
+): Map<string, string> {
+  const u = uuid(unidadId);
+  const s = uuid(servicioId);
+  const ids = new Map(personas.map((p) => [p.nombre, randomUUID()]));
+  const guardias = [...new Set(personas.map((p) => p.guardia).filter((g): g is string => !!g))];
+  const idGuardia = new Map(guardias.map((g) => [g, randomUUID()]));
+  const sentencias: string[] = ["begin;"];
+  for (const p of personas) {
+    const id = ids.get(p.nombre)!;
+    sentencias.push(
+      `insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
+       values ('${id}', '${u}', '${s}', '${p.tipo}', ${sqlTexto(p.nombre)}, ${p.authUserId ? `'${uuid(p.authUserId)}'` : "null"});`,
+    );
+    if (p.tipo === "medico_base")
+      sentencias.push(
+        `insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
+         values ('${id}', '${u}', '${s}', '${10_000_000 + Math.floor(Math.random() * 89_999_999)}',
+                 ${p.turno ? `'${p.turno}'` : "null"}, ${p.ordenRol ?? "null"});`,
+      );
+    if (p.tipo === "residente")
+      sentencias.push(
+        `insert into public.residentes (personal_id, unidad_id, servicio_id, grado)
+         values ('${id}', '${u}', '${s}', ${sqlTexto(p.grado ?? "R2")});`,
+      );
+  }
+  for (const [nombre, id] of idGuardia)
+    sentencias.push(
+      `insert into public.guardias (id, unidad_id, servicio_id, nombre) values ('${id}', '${u}', '${s}', ${sqlTexto(nombre)});`,
+    );
+  if (guardias.length)
+    sentencias.push(
+      `insert into public.guardia_rotaciones (unidad_id, servicio_id, desde, orden)
+       values ('${u}', '${s}', app.dia_de_guardia(now()) - 12,
+               array[${[...idGuardia.values()].map((g) => `'${g}'`).join(", ")}]::uuid[]);`,
+    );
+  for (const p of personas)
+    if (p.tipo === "residente" && p.guardia)
+      sentencias.push(
+        `insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
+         values ('${u}', '${s}', '${ids.get(p.nombre)}', '${idGuardia.get(p.guardia)}', app.dia_de_guardia(now()) - 30);`,
+      );
+  sentencias.push("commit;");
+  psql(sentencias.join("\n"));
+  return ids;
+}
+
 export interface Servicio {
   servicioId: string;
   residente: string;
@@ -95,31 +165,11 @@ export async function sembrarServicio(): Promise<Servicio> {
   );
   const residente = `Residente E2E ${sufijo}`;
   const medico = `Médico E2E ${sufijo}`;
-  sinError(
-    await bd.from("personal").insert([
-      {
-        unidad_id: unidadId,
-        servicio_id: servicioId,
-        tipo: "jefe",
-        nombre_completo: `Jefe E2E ${sufijo}`,
-      },
-      {
-        unidad_id: unidadId,
-        servicio_id: servicioId,
-        tipo: "residente",
-        nombre_completo: residente,
-        grado: "R2",
-      },
-      {
-        unidad_id: unidadId,
-        servicio_id: servicioId,
-        tipo: "medico_base",
-        nombre_completo: medico,
-        matricula: String(10_000_000 + Math.floor(Math.random() * 89_999_999)),
-      },
-    ]),
-    "personal",
-  );
+  sembrarPersonas(unidadId, servicioId, [
+    { tipo: "jefe", nombre: `Jefe E2E ${sufijo}` },
+    { tipo: "residente", nombre: residente, grado: "R2", guardia: "A" },
+    { tipo: "medico_base", nombre: medico },
+  ]);
   return { servicioId, residente, medico };
 }
 
@@ -136,7 +186,12 @@ export interface Jefatura {
  * Servicio con configuración, un jefe con cuenta (correo y contraseña de prueba), tres médicos
  * de base en el rol y un residente. Todo ficticio.
  */
-export async function sembrarJefatura(): Promise<Jefatura> {
+export async function sembrarJefatura(
+  opciones: {
+    /** Más residentes, cada uno con su grado y su guardia (se crean las que falten). */
+    otrosResidentes?: { nombre: string; grado: string; guardia: string }[];
+  } = {},
+): Promise<Jefatura> {
   const bd = base();
   const unidadId = randomUUID();
   const servicioId = randomUUID();
@@ -171,34 +226,17 @@ export async function sembrarJefatura(): Promise<Jefatura> {
   const jefe = `Jefe E2E ${sufijo}`;
   const medicos = ["Uno", "Dos", "Tres"].map((n) => `Dr. Prueba ${n} ${sufijo}`);
   const residente = `Residente E2E ${sufijo}`;
-  sinError(
-    await bd.from("personal").insert([
-      {
-        unidad_id: unidadId,
-        servicio_id: servicioId,
-        tipo: "jefe",
-        nombre_completo: jefe,
-        auth_user_id: cuenta.user.id,
-      },
-      ...medicos.map((nombre, i) => ({
-        unidad_id: unidadId,
-        servicio_id: servicioId,
-        tipo: "medico_base" as const,
-        nombre_completo: nombre,
-        matricula: String(10_000_000 + Math.floor(Math.random() * 89_999_999)),
-        orden_rol: i + 1,
-        turno: "matutino" as const,
-      })),
-      {
-        unidad_id: unidadId,
-        servicio_id: servicioId,
-        tipo: "residente",
-        nombre_completo: residente,
-        grado: "R2",
-      },
-    ]),
-    "personal",
-  );
+  sembrarPersonas(unidadId, servicioId, [
+    { tipo: "jefe", nombre: jefe, authUserId: cuenta.user.id },
+    ...medicos.map((nombre, i) => ({
+      tipo: "medico_base" as const,
+      nombre,
+      ordenRol: i + 1,
+      turno: "matutino" as const,
+    })),
+    { tipo: "residente", nombre: residente, grado: "R2", guardia: "A" },
+    ...(opciones.otrosResidentes ?? []).map((r) => ({ tipo: "residente" as const, ...r })),
+  ]);
   return { servicioId, correo, contrasena, jefe, medicos, residente };
 }
 

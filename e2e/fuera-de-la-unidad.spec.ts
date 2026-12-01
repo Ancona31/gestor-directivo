@@ -272,6 +272,62 @@ test("en cama de otro servicio no se ofrece «Sale de la unidad»", async ({ pag
   expect(salidas(estanciaId)).toEqual([]);
 });
 
+test("estando fuera pasa a cama de otro servicio: la salida se cierra sola y deshacer el pase la reabre", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  const nombre = `Paciente Prueba Pase ${s.sufijo}`;
+  const { estanciaId } = await pacienteEn(s, { nombre, cama: "310" });
+  const c = await dispositivoDe(s.servicioId, s.medicos[0].nombre);
+  const llamar = async (fn: string, args: Record<string, unknown>) => {
+    const { data, error } = await c.schema("app").rpc(fn as never, args as never);
+    if (error) throw new Error(`${fn}: ${error.message}`);
+    return data;
+  };
+  await llamar("fn_sale_de_unidad", {
+    p_estancia: estanciaId,
+    p_destino: "HGZ de prueba 1",
+    p_motivo: "estudio",
+  });
+  // Entrevista 4 (0179): antes pedía "Regresó" primero; ahora el pase cierra la salida.
+  await llamar("fn_pasa_a_otro_servicio", {
+    p_estancia: estanciaId,
+    p_servicio: "Cardiología",
+    p_motivo: "Infarto",
+    p_conserva: false,
+    p_cama: "UC-1",
+  });
+  await expect.poll(() => salidas(estanciaId)[0]?.cierre).toBe("otro_servicio");
+  expect(salidas(estanciaId)[0].cerrada_en).not.toBeNull();
+
+  await entrarComoResidente(page, s);
+  await page.goto(`/censo?paciente=${estanciaId}`);
+  await page.waitForLoadState("load");
+  const f = ficha(page, nombre);
+  await expect(f).toBeVisible({ timeout: 20_000 });
+  await expect(f.locator("[data-tarjeta-fuera]")).toHaveCount(0);
+  // En el historial de la ficha (bajo «Más»), con su propio motivo de cierre.
+  await masDeLaFicha(page).click();
+  await expect(page.getByText("Salidas de la unidad · 1")).toBeVisible();
+  await expect(page.getByText(/pasó a otro servicio estando fuera/)).toBeVisible();
+
+  // Deshacer el pase la reabre (como deshacer el egreso).
+  const cambio = psql(
+    `select id from public.cambios_de_servicio where estancia_id = '${uuid(estanciaId)}'
+      order by secuencia desc limit 1`,
+  );
+  await llamar("fn_deshacer_cambio_servicio", { p_cambio: cambio });
+  await expect.poll(() => salidas(estanciaId)[0]?.cierre ?? null).toBeNull();
+  await page.reload();
+  await expect(ficha(page, nombre)).toBeVisible({ timeout: 20_000 });
+  await expect(
+    ficha(page, nombre)
+      .locator("[data-tarjeta-fuera]")
+      .filter({ hasText: "HGZ de prueba 1" })
+      .first(),
+  ).toBeVisible();
+});
+
 test("entrega de guardia: sección «Fuera de la unidad» entre detenidos y laboratorios (1 portada + 1 por paciente)", async ({
   page,
 }) => {

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FilaLista, Lista, Pantalla } from "@/componentes/ui";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
+import { detalleResidente } from "@/lib/dominio/guardias";
+import { fechaCorta } from "@/lib/dominio/plantilla";
 import { cuandoCorto } from "@/lib/dominio/tablero";
 import { hora, plural } from "../../_piso/formato";
 import { AvisosAcceso } from "../_componentes/AvisosAcceso";
@@ -31,8 +33,6 @@ export default function PaginaAccesos() {
     </MarcoJefatura>
   );
 }
-
-const TIPO: Record<string, string> = { medico_base: "Médico de base", residente: "Residente" };
 
 function estado(p: PersonaFicha, bloqueado: boolean): { texto: string; atencion: boolean } {
   if (bloqueado) return { texto: "PIN bloqueado", atencion: true };
@@ -83,11 +83,8 @@ async function Contenido() {
           </section>
         ) : null}
 
-        <Lista
-          titulo={`Personal · ${activos.length}`}
-          pie="Toca a alguien para ver su enlace, su PIN y sus dispositivos en la plantilla."
-        >
-          {activos.length === 0 ? (
+        {activos.length === 0 ? (
+          <Lista titulo="Personal">
             <FilaLista
               href="/jefatura/plantilla/alta"
               transicion="presentar"
@@ -95,37 +92,60 @@ async function Contenido() {
               colorIcono="verde"
               titulo="Dar de alta a alguien"
             />
-          ) : (
-            activos.map((p) => {
-              const e = estado(p, bloqueados.has(p.id));
-              const uso = ultimoUso.get(p.id);
-              return (
-                <FilaLista
-                  key={p.id}
-                  href={`/jefatura/plantilla?persona=${p.id}`}
-                  icono={e.atencion ? "candado" : "persona"}
-                  colorIcono={e.atencion ? "naranja" : "gris"}
-                  titulo={p.nombre}
-                  detalle={[
-                    p.grado ? `${TIPO[p.tipo] ?? ""} ${p.grado}`.trim() : TIPO[p.tipo],
-                    uso ? `último acceso ${cuandoCorto(uso, ahora)}` : null,
-                    p.accesoHasta ? `acceso hasta ${p.accesoHasta}` : null,
-                    p.pinBloqueadoHasta
-                      ? `bloqueado hasta ${fechaHoraMerida(new Date(p.pinBloqueadoHasta))}`
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  valor={
-                    <span className={e.atencion ? "font-semibold text-naranja-texto" : undefined}>
-                      {e.texto}
-                    </span>
-                  }
-                />
-              );
-            })
-          )}
-        </Lista>
+          </Lista>
+        ) : null}
+
+        {(
+          [
+            [
+              "Médicos de base",
+              "/jefatura/plantilla",
+              activos.filter((p) => p.tipo === "medico_base"),
+            ],
+            ["Residentes", "/jefatura/residentes", activos.filter((p) => p.tipo === "residente")],
+          ] as const
+        ).map(([titulo, ruta, lista]) =>
+          lista.length ? (
+            <Lista
+              key={titulo}
+              titulo={`${titulo} · ${lista.length}`}
+              pie="Toca a alguien para ver su enlace, su PIN y sus dispositivos en su plantilla."
+            >
+              {lista.map((p) => {
+                const e = estado(p, bloqueados.has(p.id));
+                const uso = ultimoUso.get(p.id);
+                return (
+                  <FilaLista
+                    key={p.id}
+                    href={`${ruta}?persona=${p.id}`}
+                    icono={e.atencion ? "candado" : "persona"}
+                    colorIcono={e.atencion ? "naranja" : "gris"}
+                    titulo={p.nombre}
+                    detalle={[
+                      p.tipo === "residente"
+                        ? detalleResidente(p.grado, p.guardia?.nombre ?? null)
+                        : p.matricula
+                          ? `Matrícula ${p.matricula}`
+                          : null,
+                      uso ? `último acceso ${cuandoCorto(uso, ahora)}` : null,
+                      p.finRotacion ? `acceso hasta ${fechaCorta(p.finRotacion)}` : null,
+                      p.pinBloqueadoHasta
+                        ? `bloqueado hasta ${fechaHoraMerida(new Date(p.pinBloqueadoHasta))}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    valor={
+                      <span className={e.atencion ? "font-semibold text-naranja-texto" : undefined}>
+                        {e.texto}
+                      </span>
+                    }
+                  />
+                );
+              })}
+            </Lista>
+          ) : null,
+        )}
 
         <Lista titulo="Dispositivos">
           <FilaLista
