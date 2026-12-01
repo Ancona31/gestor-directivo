@@ -42,6 +42,8 @@ En tercer nivel se añade sin costo el **uso de quirófano en fin de semana** (C
 
 ## Lo que Argus no puede calcular solo: va como calculadora manual
 
+> Actualización: la lista definitiva, reducida al mínimo de datos a mano, está en `clasificacion.md`. La tasa global de infecciones y parte de consulta externa pasan a «mixto» o «automático» con una captura de un toque.
+
 El jefe pidió (origen administrativo §9) que estos **no se dejen fuera**: llevan una calculadora con la fórmula del manual, donde él escribe los datos cuando los consigue, y entran al reporte de la junta directiva marcados como «capturado a mano». El detalle de qué pide cada una está en `mapa-argus.md`, sección «Calculadoras manuales».
 
 | Indicador | Por qué no sale solo | Qué teclea el jefe |
