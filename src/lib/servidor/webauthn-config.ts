@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { NOMBRE_PRODUCTO } from "@/lib/marca";
 
 /**
  * Parte de confianza (Relying Party) de WebAuthn por entorno. Una passkey queda ligada a su rpID:
@@ -27,5 +28,5 @@ export async function configuracionWebAuthn(): Promise<{
     .map((o) => o.trim())
     .filter(Boolean);
   const origenes = configurados.length ? configurados : [`${protocolo}://${host}`];
-  return { rpID, rpName: "Gestor Directivo", origenes };
+  return { rpID, rpName: NOMBRE_PRODUCTO, origenes };
 }

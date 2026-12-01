@@ -5,7 +5,7 @@ import { PieLateral } from "../PieLateral";
 import { Censo } from "./Censo";
 
 export const metadata: Metadata = {
-  title: "Censo de prueba · Muestra · Gestor Directivo",
+  title: "Censo de prueba · Muestra",
   robots: { index: false },
 };
 

@@ -1,4 +1,5 @@
 import type { DestinoNavegacion } from "@/componentes/ui";
+import { NOMBRE_PRODUCTO } from "@/lib/marca";
 
 /** Navegación de la muestra del sistema de diseño (datos ficticios). */
 export const destinosMuestra: DestinoNavegacion[] = [
@@ -27,4 +28,4 @@ export const destinosMuestra: DestinoNavegacion[] = [
   },
 ];
 
-export const NOMBRE_APP = "Gestor Directivo";
+export const NOMBRE_APP = NOMBRE_PRODUCTO;

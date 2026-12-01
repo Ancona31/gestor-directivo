@@ -8,6 +8,7 @@ import {
   EnlaceTransicion,
   Icono,
   IconoRecuadro,
+  MarcaAutoria,
   useDestinoPendiente,
   useNavegar,
   useTeclaMando,
@@ -24,6 +25,7 @@ import {
   nombreVista,
   vistaDeRuta,
 } from "@/lib/navegacion/bloques";
+import { NOMBRE_PRODUCTO } from "@/lib/marca";
 import { recordarUbicacion, useUbicacion } from "./ubicacion";
 
 export interface PersonaMarco {
@@ -260,11 +262,11 @@ export function BarraLateralBloques({
           className="mosaico inline-flex size-[26px] shrink-0 items-center justify-center rounded-full text-[0.6875rem] font-bold"
           style={{ "--mosaico": "var(--color-sistema-indigo)" } as CSSProperties}
         >
-          {iniciales(servicio ?? "Gestor Directivo")}
+          {iniciales(servicio ?? NOMBRE_PRODUCTO)}
         </span>
         <span className="flex min-w-0 flex-col">
           <b className="texto-sobre-vidrio line-clamp-2 text-[0.875rem]/[1.0625rem] font-bold tracking-[-0.02em] text-texto">
-            {servicio ?? "Gestor Directivo"}
+            {servicio ?? NOMBRE_PRODUCTO}
           </b>
           <small className="texto-sobre-vidrio flex items-center gap-1 truncate text-[0.75rem]/[1rem] text-texto-secundario">
             <Icono nombre="atencion" tamano={11} grosor={2.4} className="text-amarillo-texto" />
@@ -299,6 +301,7 @@ export function BarraLateralBloques({
         ) : null}
         {filaPersona ??
           (persona ? <FilaPersona persona={persona} rutaMiAcceso={rutaMiAcceso} /> : null)}
+        <MarcaAutoria lugar="lateral" />
       </div>
     </nav>
   );

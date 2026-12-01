@@ -7,7 +7,7 @@ import { leerCensoDelDia, type PacienteDelCenso } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import { formatoDiagnostico } from "@/lib/dominio/censo";
 
-export const metadata: Metadata = { title: "Ingresado · Censo · Gestor Directivo" };
+export const metadata: Metadata = { title: "Ingresado · Censo" };
 
 /**
  * Aterrizaje tras ingresar: muestra el resultado con sus opciones y espera el toque (no se va

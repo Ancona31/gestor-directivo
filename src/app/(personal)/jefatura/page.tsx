@@ -7,7 +7,7 @@ import { MarcoJefatura } from "./_componentes/MarcoJefatura";
 import { leerTablero } from "./datos-tablero";
 import { Tablero } from "./Tablero";
 
-export const metadata: Metadata = { title: "Tablero del servicio · Gestor Directivo" };
+export const metadata: Metadata = { title: "Tablero del servicio" };
 
 /**
  * Inicio del jefe: el tablero del servicio (decisión del 30-nov). Es la ruta de aterrizaje tras

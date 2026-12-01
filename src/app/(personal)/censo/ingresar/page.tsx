@@ -7,7 +7,7 @@ import { leerDatosParaIngreso, type DatosParaIngreso } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import type { ViaIngreso } from "@/lib/dominio/censo";
 
-export const metadata: Metadata = { title: "Ingresar paciente · Censo · Gestor Directivo" };
+export const metadata: Metadata = { title: "Ingresar paciente · Censo" };
 
 const VIAS: readonly ViaIngreso[] = [
   "urgencias",

@@ -5,7 +5,7 @@ import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
 import { leerRol } from "../datos";
 import { Rol } from "./Rol";
 
-export const metadata: Metadata = { title: "Rol de médico tratante · Jefatura · Gestor Directivo" };
+export const metadata: Metadata = { title: "Rol de médico tratante · Jefatura" };
 
 export default function PaginaRol() {
   return (

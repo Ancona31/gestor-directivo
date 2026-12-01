@@ -12,7 +12,7 @@ import { leerGuardiaEn } from "@/lib/datos/guardias";
 import { detalleResidente } from "@/lib/dominio/guardias";
 import { capturaDeLaPeticion, leerQuien } from "../../_piso/datos";
 
-export const metadata: Metadata = { title: "Entrega de guardia · Gestor Directivo" };
+export const metadata: Metadata = { title: "Entrega de guardia" };
 
 /** Entrega de guardia: embudo de orden fijo con portada por sección (`app.entrega_de_guardia()`). */
 export default function PaginaEntrega() {

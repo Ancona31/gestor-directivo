@@ -5,7 +5,7 @@ import { Esqueleto } from "@/componentes/ui";
 import { exigirSesion } from "@/lib/datos/exigir-sesion";
 import { MiAcceso } from "./MiAcceso";
 
-export const metadata: Metadata = { title: "Mi acceso · Gestor Directivo" };
+export const metadata: Metadata = { title: "Mi acceso" };
 
 /** Mi PIN, mis dispositivos y "Bloquear ahora", desde el dispositivo propio desbloqueado. */
 export default function PaginaMiAcceso() {

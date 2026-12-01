@@ -4,7 +4,7 @@ import { EstadoVacio, Esqueleto } from "@/componentes/ui";
 import { exigirSesion } from "@/lib/datos/exigir-sesion";
 
 export const metadata: Metadata = {
-  title: "Dispositivo · Gestor Directivo",
+  title: "Dispositivo",
   robots: { index: false, follow: false },
 };
 
