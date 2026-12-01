@@ -30,7 +30,8 @@
     "verificar:migraciones": "node scripts/verificar-migraciones.mjs",
     "verificar:frontera": "node scripts/verificar-frontera.mjs",
     "verificar:secretos": "node scripts/verificar-secretos.mjs",
-    "verificar": "npm run verificar:migraciones && npm run verificar:frontera && npm run verificar:secretos"
+    "verificar:aislamiento": "node scripts/verificar-aislamiento.mjs",
+    "verificar": "npm run verificar:migraciones && npm run verificar:frontera && npm run verificar:secretos && npm run verificar:aislamiento"
   },
   "dependencies": {
     "@fullcalendar/core": "6.1.22",
