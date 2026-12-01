@@ -629,3 +629,31 @@ Comprobado leyendo migraciones y código en `foundation`, salvo donde se indica.
 - No se ejecutó nada: ni pruebas, ni base de datos, ni la aplicación. Todo lo anterior sale de leer documentos, migraciones y código.
 - Las metas y definiciones de indicadores se toman de `docs/indicadores/`, no del manual original.
 - Cómo asigna salas, cuenta días hábiles o colegia el hospital de destino: son hechos que solo conoce el jefe y por eso van como preguntas.
+
+---
+
+## 7. Cotejo contra el chat de planeación (orquestador, 1 dic)
+
+Ángel volvió a pegar la especificación de origen del bloque quirúrgico; es la misma que está en `docs/especificacion/origen/quirurgico.md` (cotejada). Estos puntos de ese documento **no aparecen en este cuaderno** y son obligatorios en `docs/especificacion/quirurgico.md` y en las maquetas:
+
+1. **Matrícula del cirujano** (§7): cada cirugía programada lleva «el médico que lo va a operar, nombre completo y su matrícula»; debe verse en la programación y en las hojas.
+2. **Mapa de calor de suspensiones** por día y por causa (§8, aceptada).
+3. **Resumen semanal de productividad quirúrgica** (§15, aceptada): cirugías hechas, suspendidas y por qué, tiempos de quirófano.
+4. **Preferencias de material por cirujano** guardadas en el teléfono de cada quien (§17), en segundo plano.
+5. **Calendario estilo Google Calendar, reciclando el de Spinus (FullCalendar)** (§2).
+6. **Logos institucionales en la hoja por cirugía**, que se anexa al expediente (§11). Los logos los sube el jefe.
+7. **Lector de código de barras** en la computadora de quirófano para la hoja de consumo del enfermero (§11; Administrativo §5).
+8. **Formulario de consulta externa** (§5): se puede agregar a la pantalla de inicio del teléfono; el médico marca si el paciente es **prioritario o puede esperar**; orden de prioridad en externa: riesgo de trabajo (y prolongados) → enfermedad general → ambulatorios no incapacitados; lleva si ya tiene valoración preoperatoria, tipo de incapacidad y fecha de inicio.
+9. **Catálogo de material** (§12): actualización fácil cuando cambia el contrato (arrastrar los documentos o convertirlos a un formato que la app lea); antes de subirlo se estandariza (nombres duplicados, claves distintas del mismo equipo).
+10. **Proveedor** (§13): idealmente entra y palomea de la lista «esto sí, esto no lo tengo».
+11. **Hoja de programación diaria** (§10): en PDF para mandar por WhatsApp o dar en físico; trae lo necesario para que el residente lo copie a mano en el sistema institucional (puente manual: Argus nunca envía nada).
+12. **Avisos al paciente** (§14): por Telegram o correo, no por WhatsApp; trabajo social igual avisa.
+
+**Lo que hoy cambió respecto del chat de planeación** (decisiones de Ángel del 1 dic, que mandan):
+- §3 decía «lo normal son dos turnos»; ahora son cuatro configurables (matutino, vespertino, nocturno, jornada acumulada).
+- §20.1 y §20.4 quedaron resueltos: botón y arrastrar; colegiación como casilla apagada.
+
+**Lo que el cuaderno propone distinto del chat de planeación y Ángel aún no decide** (se le pregunta, no se asume):
+- §5 pedía enlace público sin inicio de sesión para consulta externa, con el médico eligiendo su nombre de una lista; el cuaderno recomienda hacerlo dentro de Argus con el acceso personal (ronda 11).
+- §11 pedía el QR para abrir el cierre sin entrar a la plataforma; el cuaderno recomienda dejarlo para después (ronda 16).
+- Los 8 «agregados de Claude» de §19 siguen sin confirmar.
