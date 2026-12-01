@@ -340,3 +340,136 @@ capturas y en 5 de 6 intentos. A 390 cargaba.
    limpia es restaurar un respaldo de Supabase previo a la siembra (panel de Supabase).
 5. **Camas del jefe:** la demo solo llena 301–330, no otras camas activas del jefe. ¿Las ocupa también
    para mostrar el servicio lleno?
+
+## Adenda: siembra sin hora (rama `f1-siembra-sin-hora`, desde `foundation` 95d31c8)
+
+El PR 22 (foundation → develop) se detuvo porque `bd:demo:probar` falló en el CI a las 13:02 UTC
+(07:02 de Mérida):
+
+```
+psql:supabase/demo/sembrar.sql:886: ERROR:  La fecha del laboratorio no puede ser futura
+  app.censo_validar_toma ← app.fn_capturar_laboratorios ← pg_temp.demo_protocolo ← pg_temp.demo_escenario
+```
+
+Sin migraciones. Solo `supabase/demo/sembrar.sql`, `scripts/probar-demo.sh`, `scripts/bd-reloj.sh` y
+`.github/workflows/ci.yml`.
+
+### Causa (demostrada con el reloj falso)
+
+Los «recién ingresados en esta guardia» (pacientes 1, 2, 3, 4, 5 y 8) ingresaban en
+`demo_entre(app.guardia_desde(), now() − 15 min, f)`. La guardia empieza a las 07:00: recién pasadas
+las 07:00 ese tramo es mínimo o **negativo** (de 07:00 a 06:47 a las 07:02), y los pasos del escenario
+que se cuentan desde el ingreso (laboratorios a los + 30/45 min, capturados 40 min después, Rx,
+pendientes) caían en el **futuro**.
+
+Con `x` = minutos desde las 07:00, el laboratorio del paciente 3 (`recien_labs_rx`, f = 0.15) se
+tomaba en `0.15·(x − 15) + 45` min: la base lo rechaza (margen de 5 min) mientras `x < 44`, y queda
+sembrado **en el futuro sin error** hasta `x ≈ 52` (paciente 8, `sin_codigo`, f = 0.60). Más tarde
+la siembra «pasaba», pero desordenada (pendientes y Rx antes de la captura de laboratorios, que se
+acotaba con un `least(t, now())` suelto). A otras horas pasaba por casualidad.
+
+| Hora de Mérida | `sembrar.sql` anterior | Qué pasaba |
+|---|---|---|
+| 06:58 | ✓ | tramo amplio (la guardia de ayer) |
+| 07:02 | ✗ | `La fecha del laboratorio no puede ser futura` (el fallo del CI) |
+| 07:20 | ✗ | el mismo |
+| 07:42 | ✗ | el mismo |
+| 07:47 | ✗ (con la prueba nueva) | sin error, pero laboratorios, baterías y `hb_ultima_en` sembrados en el futuro (2 de cada uno) |
+| 08:30, 12:00, 00:10 | ✓ | |
+| 2027-01-01 12:00 | ✗ | `un reingreso`: otra dependencia, del **año** (abajo) |
+
+**Segunda dependencia encontrada (del año, no de la hora):** el internamiento anterior del
+paciente del reingreso (28) calculaba su agregado con el año de **hoy** y el actual con el año de
+**su ingreso** (hace 16 días). Del 1 al 16 de enero eran dos pacientes distintos y no había
+reingreso. Ahora los dos usan el año del ingreso actual.
+
+### Arreglo (en la siembra, de raíz)
+
+- **Un solo acotador:** `pg_temp.demo_acotar(desde, t)` lleva cualquier momento a
+  `[desde, ahora − 1 min]`; `pg_temp.demo_momento(estancia, t[, p_toma])` usa el ingreso de la
+  estancia como piso. Es monótona: no desordena la línea de tiempo de un escenario (a lo más junta
+  dos momentos en un borde). Pasan por ella **todos** los momentos: `demo_fechar` (cada paso de
+  cada escenario), las tomas de laboratorio (habituales, el lactato libre, la Hb posquirúrgica; con
+  `p_toma` solo se acota por arriba, porque los traídos de su unidad son anteriores al ingreso), la
+  salida «fuera de la unidad», la cirugía (solicitud, entrada, salida y cierre) y el envío a tercer
+  nivel. Se quitaron los `least()` sueltos (`least(t, now())`, `least(now() − 1 min, hoy 00:02)`,
+  `least(…, now() − 2 min)`, `least(ingreso + 3 h, now())`) y la ayudante `demo_dia`, que no se usaba.
+- **El cálculo, no el parche:** `pg_temp.demo_ingreso_guardia(f)`: el tramo va de
+  `least(guardia_desde(), now() − 4 h 15 min)` a `now() − 15 min`. Si la guardia empezó hace menos
+  de 4 h, el «recién ingresado» llegó al final de la guardia anterior (anoche), como pidió el
+  encargo. 4 h es lo que necesita el escenario más largo desde el ingreso (laboratorios a los 30–45
+  min, capturados 40 min después, y luego Rx y pendientes antes de «hace 15–25 min») con la fracción
+  más tardía (0.60). Con esto el acotador **no se activa a ninguna hora** (comprobado
+  instrumentándolo a las 07:18): es la red, no el cálculo.
+- **Orden del protocolo:** en `demo_protocolo` los pasos (Rx, ECG, tele, VPO, VPA) se reparten
+  **después** de la captura de laboratorios y hasta `p_hasta`, en orden; antes se repartían desde el
+  ingreso y podían quedar antes de la captura.
+- Auditoría: igual que antes (los ajustes pasan por `demo_fechar`, con el disparador `auditar`
+  encendido); `demo.sh` verifica la cadena tras cada siembra: íntegra a todas las horas. Doble
+  siembra idéntica (mismos conteos: 44 estancias, 269 pendientes, 33 laboratorios…). `retirar.sql`
+  sin cambios.
+
+Consecuencia visible: de 07:00 a ~11:15 la entrega de guardia muestra menos (o ningún) «Ingresos de
+la guardia», porque los recién ingresados llegaron anoche. Es lo verosímil a esa hora.
+
+### Que no vuelva a pasar
+
+- `scripts/probar-demo.sh`: comprobación nueva, después de la primera siembra y de la corrida 2:
+  - **ninguna fecha futura** en TODAS las columnas `timestamptz` y `date` de las tablas de `public` y
+    `auditoria` (se descubren solas por `information_schema`; una tabla nueva queda cubierta), salvo
+    plazos y planes futuros por diseño: `estancias.prealta_hasta`, `archivos.caduca_en`,
+    `mensajes_salientes.proximo_intento_en`, `configuracion_historial.vigente_hasta`,
+    `ausentismos.hasta`, `guardia_asignaciones.hasta`, `suplencias_jefatura.hasta`,
+    `cirugia_preparacion.fecha_cirugia`, `residentes.fin_rotacion`;
+  - **ninguna fecha anterior al ingreso** de su estancia (toda tabla con `estancia_id`, y la propia
+    estancia), salvo las tomas de laboratorio (`tomado_en`, `hb_ultima_en`).
+  Con la siembra anterior, esta prueba ya falla a las 07:47, donde el CI pasaba.
+- `scripts/bd-reloj.sh`: acción nueva `BD_RELOJ_ACCION=demo` (corre `probar-demo.sh` en el Postgres
+  desechable con el reloj desplazado, base `gestor_reloj_demo`). Las demás acciones, igual.
+- CI, job `base-de-datos-horas`: paso nuevo «Demo a las horas traicioneras» (en paralelo): hoy
+  07:02, hoy 07:47, hoy 00:10, último día del mes 23:50 y 1 de enero del año siguiente 07:02.
+  `timeout-minutes` de 10 a 20.
+
+### Horas probadas (siembra nueva, `BD_RELOJ_ACCION=demo`, servidor en UTC)
+
+| Hora de Mérida | Resultado |
+|---|---|
+| 2026-12-01 07:02 | ✓ |
+| 2026-12-01 07:20 | ✓ |
+| 2026-12-01 07:47 | ✓ |
+| 2026-12-01 08:30 | ✓ |
+| 2026-12-01 00:10 | ✓ |
+| 2026-12-01 06:50 | ✓ |
+| 2026-12-01 12:00 | ✓ |
+| 2026-12-01 23:50 | ✓ |
+| 2026-11-30 23:50 (fin de mes) | ✓ |
+| 2026-12-31 23:50 (fin de año) | ✓ |
+| 2027-01-01 07:02 (año nuevo, cambio de guardia) | ✓ |
+| 2027-01-10 00:10 (reingreso en enero) | ✓ |
+| 2027-02-28 07:30 | ✓ |
+| reloj real, 07:12 y 07:29 (`bd:demo:probar`) | ✓ |
+
+Cada una: siembra, segunda siembra sin cambios, ninguna fecha futura ni anterior al ingreso,
+conteos y estados, guardas globales (999), lecturas, corrida 2 y retiro; cadena de auditoría
+íntegra en cada siembra.
+
+### Otras pruebas con «hoy a las HH:MM» (revisadas, sin cambios)
+
+Ninguna puede caer en el futuro:
+
+- `e2e/vigencia-listos.spec.ts` y `supabase/tests/155_vigencia_laboratorios.sql`: 07:00 de hace N
+  días, ya acotadas a `now()` (antes de esta rama).
+- `e2e/censo-adjuntos.spec.ts`: toma «Hoy» a las 00:00 (siempre pasada).
+- `e2e/labs-bateria.spec.ts`: hace 3 días 06:30 y «Antier» 06:40. `e2e/campos-fecha-hora.spec.ts`:
+  ayer 08:00.
+- `e2e/salidas.spec.ts`: envío a tercer nivel «Mañana» 08:00: futuro por diseño (cita).
+- `e2e/residentes-guardias.spec.ts`: compara ahora con las 19:00 del día de guardia (no fecha nada).
+- `e2e/calendario-zona.spec.ts`: reloj fijo de la página (2026-12-01T05:30Z).
+- `supabase/tests/040_censo.sql`: inicio de guardia − 5 h / − 3 h (pasado).
+  `044_censo_decisiones.sql`: dentro de la guardia en curso y antes de ahora.
+  `185`/`186`: instantes fijos o argumentos de una función pura (`relevo`), no filas.
+
+### Verificación
+
+`npm run lint`, `npm run tipos`, `npm run verificar`, `BD_LOCAL=sinhora npm run bd:todo` (53/53),
+`npm run bd:demo:probar` y la matriz de arriba: en verde. No se tocaron pruebas e2e.
