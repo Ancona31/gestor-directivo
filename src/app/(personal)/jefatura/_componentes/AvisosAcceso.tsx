@@ -72,7 +72,7 @@ export function AvisosAcceso({
                     onClick={() => {
                       const href = a.accion?.tipo === "revisar" ? a.accion.href : "/jefatura";
                       void marcarAvisoJefe(a.id);
-                      navegarConTransicion(() => router.push(href), "avanzar");
+                      navegarConTransicion(() => router.push(href), "avanzar", href);
                     }}
                   >
                     Revisar

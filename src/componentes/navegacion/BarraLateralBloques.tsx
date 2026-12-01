@@ -8,6 +8,7 @@ import {
   EnlaceTransicion,
   Icono,
   IconoRecuadro,
+  useDestinoPendiente,
   useNavegar,
   useTeclaMando,
   type DestinoNavegacion,
@@ -138,6 +139,10 @@ export function BarraLateralBloques({
   const etiquetaVista = nombreVista(vista);
   const esJefe = persona?.esJefe ?? false;
   const volver = useUbicacion();
+  // El destino pedido se marca en el acto, antes de que llegue la pantalla (servidor lento o
+  // ruta aún sin precargar): el clic siempre tiene respuesta. La vista (secciones) no cambia.
+  const pendiente = useDestinoPendiente();
+  const marcado = pendiente ?? activo;
 
   // Recuerda la pantalla de trabajo para "Volver a …" desde Configuración.
   useEffect(() => {
@@ -192,7 +197,7 @@ export function BarraLateralBloques({
         <Seccion
           titulo="Configuración"
           destinos={DESTINOS_CONFIGURACION}
-          actual={destinoActivo(DESTINOS_CONFIGURACION, activo)}
+          actual={destinoActivo(DESTINOS_CONFIGURACION, marcado)}
           cuentas={cuentas}
           mando={mando}
         />
@@ -211,7 +216,7 @@ export function BarraLateralBloques({
               color: "azul",
             },
           ]}
-          actual={RUTA_INICIO_JEFE}
+          actual={marcado.split(/[?#]/)[0] === RUTA_INICIO_JEFE ? RUTA_INICIO_JEFE : null}
           mando={mando}
         />
         {/* Con un solo bloque, Inicio lleva directo a sus destinos (un clic a Hoy, Censo e
@@ -220,7 +225,7 @@ export function BarraLateralBloques({
           <Seccion
             titulo={BLOQUES[0].etiqueta}
             destinos={BLOQUES[0].destinos}
-            actual={null}
+            actual={pendiente ? destinoActivo(BLOQUES[0].destinos, pendiente) : null}
             mando={mando}
           />
         ) : (
@@ -235,7 +240,7 @@ export function BarraLateralBloques({
       <Seccion
         titulo={vista.bloque.etiqueta}
         destinos={vista.bloque.destinos}
-        actual={destinoActivo(vista.bloque.destinos, activo)}
+        actual={destinoActivo(vista.bloque.destinos, marcado)}
         mando={mando}
       />
     );
