@@ -22,6 +22,11 @@
 --     confirmar. Nadie más la ve nunca.
 --   * Lo que la app todavía no captura (cirugías programadas y realizadas: el bloque de Quirófano no
 --     existe; ausencias, incapacidades) se escribe directo, igual que la semilla local, auditado.
+--   * Momentos sin depender de la hora (f1-siembra-sin-hora): cada escenario se escribe relativo a su
+--     ingreso («+ 45 min») o a ahora («hace 20 h»), y todo momento pasa por pg_temp.demo_momento, que
+--     lo acota a [ingreso, hace un minuto] sin cambiar el orden. Los «ingresados en esta guardia»
+--     usan pg_temp.demo_ingreso_guardia: si la guardia empezó hace menos de 4 h, el ingreso puede
+--     caer en la guardia anterior (antes, a las 07:02 los pasos de «+ 45 min» quedaban en el futuro).
 --   * Fechas en el pasado (ajuste acotado, documentado): las funciones fechan con now(). Después de
 --     cada paso, pg_temp.demo_fechar lleva al momento elegido SOLO las columnas de fecha de las filas
 --     de ESA estancia que valen now() (lo recién hecho), y atribuye lo hecho a un residente en vez
@@ -104,14 +109,37 @@ create or replace function pg_temp.demo_clave(que text) returns uuid language sq
 $$ select md5('demo:' || (select corrida from demo_ctx) || ':' || que)::uuid $$;
 create or replace function pg_temp.demo_fijo(que text) returns uuid language sql immutable as
 $$ select md5('demo:fijo:' || que)::uuid $$;
--- Día D antes de hoy, a la hora H, en la zona de la unidad; nunca en el futuro.
-create or replace function pg_temp.demo_dia(d int, h time) returns timestamptz language sql stable as $$
-  select least(((app.fecha_merida(now()) - d)::timestamp + h) at time zone (select zona from demo_ctx),
-               now() - interval '10 minutes')
-$$;
 -- Un momento entre dos instantes (fracción 0..1).
 create or replace function pg_temp.demo_entre(a timestamptz, b timestamptz, f numeric) returns timestamptz
 language sql immutable as $$ select a + (b - a) * f $$;
+
+-- EL acotador de momentos: todo lo que la siembra fecha pasa por aquí. Lleva p_t a [p_desde, hace un
+-- minuto]: nunca futuro, nunca antes de p_desde. Es monótona (dos momentos en orden siguen en orden;
+-- a lo más se juntan en un borde), así que no desordena la línea de tiempo de un escenario. Con los
+-- ingresos de abajo el acote no se activa a ninguna hora (es la red, no el cálculo), salvo en los
+-- minutos en que lo pedido aún no llega: «egresó en esta guardia» de 07:00 a 07:06 y «hoy a las
+-- 00:02» de 00:00 a 00:03 quedan en «hace un minuto».
+create or replace function pg_temp.demo_acotar(p_desde timestamptz, p_t timestamptz) returns timestamptz
+language sql stable as $$
+  select case when p_t is not null then greatest(p_desde, least(p_t, now() - interval '1 minute')) end
+$$;
+-- Momento de una estancia: entre su ingreso y hace un minuto. p_toma: fecha de toma de un
+-- laboratorio, que sí puede ser anterior al ingreso (traídos de su unidad): solo se acota por arriba
+-- (app.censo_validar_toma pone el piso: 30 días antes del ingreso).
+create or replace function pg_temp.demo_momento(p_estancia uuid, p_t timestamptz, p_toma boolean default false)
+returns timestamptz language sql stable as $$
+  select pg_temp.demo_acotar(
+           case when p_toma then '-infinity'::timestamptz
+                else (select e.ingreso_en from public.estancias e where e.id = p_estancia) end, p_t)
+$$;
+-- Ingreso «en esta guardia»: la fracción f del tramo que va de la guardia hasta hace 15 minutos. El
+-- escenario necesita unas horas entre el ingreso y ahora (laboratorios a los 30–45 min, capturados
+-- 40 min después, luego Rx y pendientes); si la guardia empezó hace menos de 4 h (p. ej. a las
+-- 07:02), el tramo se abre hacia la guardia anterior: el recién ingresado llegó anoche.
+create or replace function pg_temp.demo_ingreso_guardia(f numeric) returns timestamptz language sql stable as $$
+  select pg_temp.demo_entre(least(app.guardia_desde(), now() - interval '4 hours 15 minutes'),
+                            now() - interval '15 minutes', f)
+$$;
 
 -- Lleva al momento p_momento las fechas que valen now() en las filas de la estancia (lo hecho en este
 -- paso) y, si se indica, cambia al jefe por p_autor como quien lo hizo. Ver el encabezado.
@@ -129,8 +157,9 @@ declare
     'cambios_de_servicio', 'salidas_de_unidad', 'esperas_de_cama', 'cirugia_preparacion', 'estancia_estados',
     'estancias'];
 begin
-  if p_momento > now() then
-    raise exception 'demo_fechar: momento futuro %', p_momento;
+  p_momento := pg_temp.demo_momento(p_estancia, p_momento);
+  if p_momento is null or p_momento > now() then
+    raise exception 'demo_fechar: momento inválido %', p_momento;
   end if;
   foreach t in array tablas loop
     select array_agg(quote_ident(c.column_name) order by c.ordinal_position) into v_fechas
@@ -332,9 +361,9 @@ end $$;
 
 -- ── 6. Pacientes ───────────────────────────────────────────────────────────────
 -- n · grupo · nombre · sexo · edad · vía · servicio de la cama ajena · cama ajena · horas desde el
--- ingreso (o «guardia»: fracción de la guardia actual) · CIE-10 · lado · complemento · crónicas ·
--- alergias (null = sin alergias conocidas) · anticoagulante · grave · médico tratante (1–10) ·
--- residente que lo atiende (1–20) · escenario.
+-- ingreso (o «guardia»: fracción de lo que va de la guardia, ver demo_ingreso_guardia) · CIE-10 ·
+-- lado · complemento · crónicas · alergias (null = sin alergias conocidas) · anticoagulante · grave ·
+-- médico tratante (1–10) · residente que lo atiende (1–20) · escenario.
 -- grupo: piso (cama 301–330 libre, en orden de prioridad; si no queda cama, no se siembra), prestada
 -- (paciente de Ortopedia en cama de otro servicio que se va a operar), otro (a cargo de otro
 -- servicio), egresado.
@@ -346,7 +375,7 @@ create temp table demo_pacientes (
   escenario text
 );
 insert into demo_pacientes values
--- Recién ingresados en esta guardia
+-- Recién ingresados en esta guardia (o al final de la anterior si la actual acaba de empezar)
   ( 1, 'piso', 'Jonathan Alberto Canché Poot', 'M', 34, 'urgencias', null, null, null, 0.70, 'S82.8', 'derecho', 'Fractura bimaleolar de tobillo derecho', '{}', null, null, null, 1, 6, 'recien'),
   ( 2, 'piso', 'Rosa María Pech Uc', 'F', 61, 'urgencias', null, null, null, 0.45, 'S52.5', 'izquierdo', 'Fractura de radio distal izquierdo tipo Colles', '{hipertension}', '{}', null, null, 2, 7, 'recien_sin_contestar'),
   ( 3, 'piso', 'Eusebia Chan Dzul', 'F', 84, 'urgencias', null, null, null, 0.15, 'S72.0', 'izquierdo', 'Fractura subcapital de cadera izquierda, Garden IV', '{hipertension}', null, 'Apixabán', null, 1, 8, 'recien_labs_rx'),
@@ -447,7 +476,8 @@ begin
     p_manejo_inicial => case when p.escenario like 'recien%' or p.escenario in ('politrauma', 'sin_codigo')
                              then 'Inmovilización con férula; analgesia; elevación' end,
     p_envio_tercer_nivel => p.escenario = 'tercer_nivel',
-    p_envio_tercer_nivel_en => case when p.escenario = 'tercer_nivel' then p_ingreso + interval '20 hours' end,
+    p_envio_tercer_nivel_en => case when p.escenario = 'tercer_nivel'
+                                    then pg_temp.demo_acotar(p_ingreso, p_ingreso + interval '20 hours') end,
     p_envio_tercer_nivel_folio => case when p.escenario = 'tercer_nivel' then 'REF-DEMO-' || lpad(p.n::text, 4, '0') end,
     p_sin_contestar => case when p.escenario = 'recien_sin_contestar' then array['alergias'] else '{}'::text[] end);
   estancia := (r ->> 'estancia_id')::uuid;
@@ -461,7 +491,9 @@ begin
 end $f$;
 
 -- Pasos del protocolo prequirúrgico (los que se piden: laboratorios, Rx de la lesión, ECG, tele de
--- tórax, VPO y VPA), repartidos entre dos momentos. p_labs: cuándo se tomaron (null = no hay).
+-- tórax, VPO y VPA). p_labs: cuándo se tomaron (null = no hay); se capturan 40 min después (o 40
+-- min después del ingreso, si se trajeron de su unidad). Los demás pasos se reparten después de esa
+-- captura y hasta p_hasta, en orden.
 create or replace function pg_temp.demo_protocolo(
   p_e uuid, p_desde timestamptz, p_hasta timestamptz, p_autor uuid, p_pasos text[],
   p_labs timestamptz default null, p_hb numeric default 12.8, p_vpa text default 'apto'
@@ -472,26 +504,24 @@ declare
   k int := cardinality(p_pasos) + 1;
   paso text;
   t timestamptz;
+  v_desde timestamptz := p_desde;
   v_id uuid;
 begin
   select * into e from public.estancias where id = p_e;
-  -- Nunca en el futuro ni al revés: justo después de las 07:00 un ingreso «de esta guardia» lleva
-  -- minutos y «ingreso + 45 min» o «hace 20 min» caían después de ahora o antes del ingreso.
-  p_labs := least(p_labs, now());
-  p_hasta := least(greatest(p_hasta, p_desde), now());
   if p_labs is not null then
-    t := greatest(p_labs, p_desde) + interval '40 minutes';
+    t := pg_temp.demo_momento(p_e, greatest(p_labs, p_desde) + interval '40 minutes');
+    v_desde := least(t, p_hasta);
     perform app.fn_capturar_laboratorios(
       p_estancia => p_e, p_hb => p_hb, p_tp_seg => 12.4, p_plaquetas => 236000,
       p_glucosa => case when 'diabetes' = any (e.comorbilidades) then 168 else 96 end,
       p_tsh => case when 'tiroides' = any (e.comorbilidades) then 2.1 end,
-      p_tomado_en => p_labs, p_contexto => 'prequirurgico',
+      p_tomado_en => pg_temp.demo_momento(p_e, p_labs, p_toma => true), p_contexto => 'prequirurgico',
       p_clave_idempotencia => pg_temp.demo_clave('labs:' || p_e));
-    perform pg_temp.demo_fechar(p_e, least(t, now()), p_autor);
+    perform pg_temp.demo_fechar(p_e, t, p_autor);
   end if;
   foreach paso in array p_pasos loop
     i := i + 1;
-    t := pg_temp.demo_entre(p_desde, p_hasta, i::numeric / k);
+    t := pg_temp.demo_momento(p_e, pg_temp.demo_entre(v_desde, p_hasta, i::numeric / k));
     if paso in ('vpo', 'vpa') then
       perform app.fn_capturar_valoracion(p_e, paso::public.tipo_valoracion,
         case when paso = 'vpa' then p_vpa else 'apto' end::public.resultado_valoracion,
@@ -518,30 +548,33 @@ create or replace function pg_temp.demo_cirugia(
 declare
   e public.estancias;
   v_id uuid := pg_temp.demo_clave('cirugia:' || p_e || ':' || p_procedimiento);
-  v_salida timestamptz := p_entrada + make_interval(mins => p_minutos);
+  v_entrada timestamptz := pg_temp.demo_momento(p_e, p_entrada);
+  v_salida timestamptz := pg_temp.demo_momento(p_e, v_entrada + make_interval(mins => p_minutos));
+  v_solicitada timestamptz;
 begin
   select * into e from public.estancias where id = p_e;
+  v_solicitada := pg_temp.demo_momento(p_e, e.ingreso_en + interval '3 hours');
   insert into public.cirugias
     (id, unidad_id, servicio_id, paciente_id, estancia_id, origen, solicitada_en, solicitante_id,
      diagnostico_cie10, diagnostico_texto, procedimiento_planeado_id, requiere_material, valoracion_preop, estado,
      cerrada_en, cerrada_por, fue_la_planeada, procedimiento_realizado_id, sangrado, sangrado_ml, paciente_estable,
      entrada_quirofano, salida_quirofano, modalidad, creado_en)
   select v_id, e.unidad_id, e.servicio_id, e.paciente_id, e.id, p_origen,
-         least(e.ingreso_en + interval '3 hours', now()), e.medico_tratante_id,
+         v_solicitada, e.medico_tratante_id,
          e.diagnostico_cie10, e.diagnostico_texto, pr.id, true,
          case when e.edad_al_ingreso > 45 or cardinality(e.comorbilidades) > 0 then 'si' else 'no_requiere' end::public.valoracion_preop,
          p_estado,
-         case when p_estado = 'realizada' then v_salida + interval '30 minutes' end,
+         case when p_estado = 'realizada' then pg_temp.demo_momento(p_e, v_salida + interval '30 minutes') end,
          case when p_estado = 'realizada' then coalesce(p_cirujano, e.medico_tratante_id) end,
          case when p_estado = 'realizada' then true end,
          case when p_estado = 'realizada' then pr.id end,
          case when p_estado = 'realizada' then p_sangrado end,
          case when p_estado = 'realizada' then p_ml end,
          case when p_estado = 'realizada' then true end,
-         case when p_estado = 'realizada' then p_entrada end,
+         case when p_estado = 'realizada' then v_entrada end,
          case when p_estado = 'realizada' then v_salida end,
          case when p_estado = 'realizada' then 'hospitalizacion' end::public.modalidad_cirugia,
-         least(e.ingreso_en + interval '3 hours', now())
+         v_solicitada
     from public.cat_procedimientos pr
    where pr.servicio_id = e.servicio_id and pr.nombre = p_procedimiento
   on conflict (id) do nothing;
@@ -573,11 +606,12 @@ begin
     perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '30 minutes', a, array['rx_lesion'],
                                    p_ingreso + interval '30 minutes', 9.1);
     -- Laboratorio fuera de los habituales (sale en «Laboratorios de la guardia» de la entrega).
-    perform app.fn_agregar_laboratorio(p_e, 'Lactato sérico', '3.4', 'mmol/L', p_tomado_en => least(p_ingreso + interval '30 minutes', now()),
+    perform app.fn_agregar_laboratorio(p_e, 'Lactato sérico', '3.4', 'mmol/L',
+                                       p_tomado_en => pg_temp.demo_momento(p_e, p_ingreso + interval '30 minutes', p_toma => true),
                                        p_clave_idempotencia => pg_temp.demo_clave('lab_libre:' || p.n));
     perform app.fn_crear_pendiente(p_e, 'donadores');
     perform app.fn_crear_pendiente(p_e, 'otro', 'TAC de cráneo de control a las 24 h');
-    perform pg_temp.demo_fechar(p_e, greatest(now() - interval '25 minutes', p_ingreso), a);
+    perform pg_temp.demo_fechar(p_e, now() - interval '25 minutes', a);
   when 'falta_rx' then
     perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '2 hours', a, array['ecg', 'rx_torax'],
                                    p_ingreso + interval '1 hour', 14.1);
@@ -607,7 +641,7 @@ begin
     v_id := pg_temp.demo_pend(p_e, 'programar_cirugia');
     perform app.fn_condicionar_programar(v_id, array['valoracion_otro_servicio'], p_pidio => 'anestesiologia');
     perform pg_temp.demo_fechar(p_e, now() - interval '46 hours', a2);
-    t := now() - interval '95 minutes';
+    t := pg_temp.demo_momento(p_e, now() - interval '95 minutes');
     -- Sale con su cama apartada (0191: con cama propia se contesta si se guarda).
     perform app.fn_sale_de_unidad(p_e, 'HGR No. 1 (prueba)', 'estudio', p_salio_en => t,
                                   p_clave_idempotencia => pg_temp.demo_clave('fuera:' || p.n),
@@ -671,8 +705,8 @@ begin
     alter table public.laboratorios enable trigger tocar;
     alter table public.baterias_laboratorio enable trigger inmutable;
     perform app.recalcular_estado(p_e);
-    perform pg_temp.demo_fechar(p_e, least(now() - interval '1 minute',
-                                         app.fecha_merida(now())::timestamp at time zone (select zona from demo_ctx) + interval '2 minutes'));
+    perform pg_temp.demo_fechar(p_e, app.fecha_merida(now())::timestamp at time zone (select zona from demo_ctx)
+                                     + interval '2 minutes');
   when 'programado_hoy', 'programado_manana' then
     perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '20 hours', a, todo, p_ingreso + interval '1 hour', 13.6);
     v_cx := pg_temp.demo_cirugia(p_e, 'programada',
@@ -718,7 +752,8 @@ begin
                           else now() - interval '4 hours' end;
     perform pg_temp.demo_fechar(p_e, t, a);
     if p.escenario = 'operado_hoy_grave' then
-      perform app.fn_capturar_laboratorios(p_estancia => p_e, p_hb => 7.4, p_tomado_en => t + interval '2 hours',
+      perform app.fn_capturar_laboratorios(p_estancia => p_e, p_hb => 7.4,
+        p_tomado_en => pg_temp.demo_momento(p_e, t + interval '2 hours', p_toma => true),
         p_contexto => 'posquirurgico', p_cirugia => v_cx, p_clave_idempotencia => pg_temp.demo_clave('hbpost:' || p.n));
       perform pg_temp.demo_fechar(p_e, t + interval '3 hours', a);
       perform app.fn_crear_pendiente(p_e, 'transfundir');
@@ -765,8 +800,7 @@ begin
     elsif p.escenario = 'egreso_hoy' then
       r := app.fn_egresar_censo(p_e, 'alta', 'propios_medios', p_pendientes => 'no_aplican');
       -- Egresó en esta guardia (sale en «Altas» de la entrega).
-      perform pg_temp.demo_fechar(p_e, least(greatest(app.guardia_desde() + interval '5 minutes', now() - interval '3 hours'),
-                                             now() - interval '2 minutes'), a);
+      perform pg_temp.demo_fechar(p_e, greatest(app.guardia_desde() + interval '5 minutes', now() - interval '3 hours'), a);
     end if;
   when 'osteomielitis_reingreso' then
     perform pg_temp.demo_protocolo(p_e, p_ingreso, p_ingreso + interval '2 days', a, todo, p_ingreso + interval '1 hour', 10.9);
@@ -785,7 +819,7 @@ begin
     perform app.fn_actualizacion_diaria(p_e, 'mejoro', 'Afebril; herida con menos secreción',
                                         pg_temp.demo_clave('actualizacion:' || p.n));
     perform pg_temp.demo_fechar(p_e, now() - interval '13 hours', a2);
-    t := now() - interval '10 hours';
+    t := pg_temp.demo_momento(p_e, now() - interval '10 hours');
     -- 7b. Lleva 10 h fuera y su cama se liberó al salir (0191): sigue en el censo, sin cama.
     perform app.fn_sale_de_unidad(p_e, 'HGR No. 1 (prueba)', 'interconsulta', p_motivo_texto => null, p_salio_en => t,
                                   p_clave_idempotencia => pg_temp.demo_clave('fuera:' || p.n),
@@ -828,7 +862,10 @@ begin
 end $f$;
 
 -- Internamiento anterior del paciente del reingreso (clavo de tibia hace 46 días, egreso hace 31).
-create or replace function pg_temp.demo_estancia_previa(p demo_pacientes) returns void language plpgsql as $f$
+-- p_ingreso_actual: el del reingreso; el agregado (año de nacimiento) se calcula igual que en
+-- demo_ingresar, o en los primeros días de enero serían dos pacientes distintos y no un reingreso.
+create or replace function pg_temp.demo_estancia_previa(p demo_pacientes, p_ingreso_actual timestamptz)
+returns void language plpgsql as $f$
 declare
   v_e uuid;
   v_ingreso timestamptz := now() - interval '46 days';
@@ -840,7 +877,8 @@ begin
     p_nombre_completo => p.nombre, p_via_ingreso => 'urgencias',
     p_nss => '99' || lpad(((select corrida from demo_ctx) % 100)::text, 2, '0') || '7' || lpad(p.n::text, 5, '0'),
     p_agregado => (1 + p.n % 4)::text || p.sexo::text
-                  || (extract(year from app.fecha_merida(now()))::int - p.edad)::text || (array['OR', 'ES', 'PE'])[1 + p.n % 3],
+                  || (extract(year from app.fecha_merida(p_ingreso_actual))::int - p.edad)::text
+                  || (array['OR', 'ES', 'PE'])[1 + p.n % 3],
     p_edad_al_ingreso => p.edad, p_sexo => p.sexo, p_ingreso_en => v_ingreso,
     p_diagnostico_cie10 => 'S82.2', p_lado => 'izquierdo',
     p_diagnostico_texto => 'Fractura de diáfisis de tibia izquierda', p_comorbilidades => p.cronicas,
@@ -873,13 +911,12 @@ begin
     -- relleno (31–33) y luego los escenarios repetidos (6, 13, 29).
     for p in select * from demo_pacientes where grupo = g
               order by case when n >= 31 then 3 when n in (6, 13, 29) then 2 else 1 end, n loop
-      v_ingreso := case when p.guardia_f is not null
-                        then pg_temp.demo_entre(app.guardia_desde(), now() - interval '15 minutes', p.guardia_f)
+      v_ingreso := case when p.guardia_f is not null then pg_temp.demo_ingreso_guardia(p.guardia_f)
                         else now() - make_interval(secs => p.horas * 3600) end;
       if p.escenario = 'osteomielitis_reingreso'
          and not exists (select from public.estancias where clave_idempotencia = pg_temp.demo_clave('paciente:' || p.n)) then
         -- Su internamiento anterior (clavo de tibia hace 46 días, egreso hace 31): el actual es reingreso.
-        perform pg_temp.demo_estancia_previa(p);
+        perform pg_temp.demo_estancia_previa(p, v_ingreso);
       end if;
       select * into x from pg_temp.demo_ingresar(p, v_ingreso);
       if x.nueva then

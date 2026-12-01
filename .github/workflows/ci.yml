@@ -156,7 +156,7 @@ jobs:
   # el esquema: ver scripts/bd-reloj.sh.
   base-de-datos-horas:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: PostgreSQL 16 (servidor) y libfaketime
@@ -176,3 +176,15 @@ jobs:
           hoy=$(TZ=America/Merida date +%F)
           fin_de_mes=$(date -d "$(TZ=America/Merida date +%Y-%m-01) +1 month -1 day" +%F)
           BD_RELOJ_PARALELO=1 scripts/bd-reloj.sh "$hoy 07:05" "$hoy 00:10" "$fin_de_mes 23:50"
+      # La prueba de la demo (bd:demo:probar: siembra, resiembra, ninguna fecha futura ni anterior al
+      # ingreso, retiro) a las mismas horas y a las que la rompieron: 07:02 (la guardia acaba de
+      # empezar: el PR 22 se detuvo por eso), 07:47 (aún sembraba laboratorios en el futuro) y el
+      # 1 de enero (el reingreso usaba el año de hoy, no el del ingreso). Ver
+      # docs/estado/reportes/f1-siembra-demo.md.
+      - name: Demo a las horas traicioneras
+        run: |
+          hoy=$(TZ=America/Merida date +%F)
+          fin_de_mes=$(date -d "$(TZ=America/Merida date +%Y-%m-01) +1 month -1 day" +%F)
+          anio_nuevo=$(($(TZ=America/Merida date +%Y) + 1))-01-01
+          BD_RELOJ_ACCION=demo BD_RELOJ_PARALELO=1 scripts/bd-reloj.sh \
+            "$hoy 07:02" "$hoy 07:47" "$hoy 00:10" "$fin_de_mes 23:50" "$anio_nuevo 07:02"

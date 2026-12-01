@@ -2,6 +2,7 @@
 # Prueba de la demo de staging (supabase/demo/) en una base LOCAL desechable:
 #   1. base nueva con todas las migraciones y la instalación simulada «estilo staging»;
 #   2. siembra dos veces: la segunda no agrega nada (ni filas ni bitácora) y los conteos cuadran;
+#      ninguna fecha (de ninguna tabla) queda en el futuro ni antes del ingreso de su estancia;
 #   3. guardas globales (999) en verde y las lecturas de las pantallas (censo, Hoy en el piso,
 #      programación del tablero, pendientes antiguos, entrega) sin error, con sus tiempos;
 #   4. corrida nueva: retira la anterior y siembra otra igual; luego «retirar» deja fuera todo;
@@ -29,7 +30,62 @@ CONTEO="select json_build_object(
   'salidas_unidad', (select count(*) from public.salidas_de_unidad), 'bitacora', (select count(*) from auditoria.cambios),
   'segundo_factor', (select count(*) from privado.segundo_factor_sesiones))::text"
 
+# Ninguna fecha sembrada en el futuro ni antes del ingreso de su estancia, en TODAS las tablas con
+# fechas (public y auditoria), no solo las que hoy siembra la demo: así una tabla o un escenario
+# nuevos quedan cubiertos solos. Se corre bajo el reloj falso (scripts/bd-reloj.sh, acción demo)
+# a las horas traicioneras: la siembra no puede depender de la hora a la que corre.
+comprobar_fechas() {
+  sql <<'SQL'
+do $$
+declare
+  r record;
+  v_n bigint;
+  v_malas text[] := '{}';
+  -- Plazos y planes: futuros por diseño (vencimientos, vacaciones, fin de rotación, cirugía de mañana).
+  v_futuras text[] := array['public.estancias.prealta_hasta', 'public.archivos.caduca_en',
+    'public.mensajes_salientes.proximo_intento_en', 'public.configuracion_historial.vigente_hasta',
+    'public.ausentismos.hasta', 'public.guardia_asignaciones.hasta', 'public.suplencias_jefatura.hasta',
+    'public.cirugia_preparacion.fecha_cirugia', 'public.residentes.fin_rotacion'];
+  -- Fechas que sí pueden ser anteriores al ingreso: la toma de laboratorios traídos de su unidad.
+  v_previas text[] := array['laboratorios.tomado_en', 'baterias_laboratorio.tomado_en',
+    'laboratorios_personalizados.tomado_en', 'estancias.hb_ultima_en'];
+begin
+  -- (Sin «timestamp without time zone»: el esquema no lo usa; si apareciera, esta guarda lo dice.)
+  assert not exists (select from information_schema.columns where table_schema in ('public', 'auditoria')
+                       and data_type = 'timestamp without time zone'), 'columna de fecha sin zona: revisar esta guarda';
+  for r in select c.table_schema s, c.table_name t, c.column_name col, c.data_type tipo
+             from information_schema.columns c
+             join information_schema.tables x using (table_schema, table_name)
+            where c.table_schema in ('public', 'auditoria') and x.table_type = 'BASE TABLE'
+              and c.data_type in ('timestamp with time zone', 'date')
+              and not (c.table_schema || '.' || c.table_name || '.' || c.column_name = any (v_futuras)) loop
+    execute format('select count(*) from %I.%I where %I > %s', r.s, r.t, r.col,
+                   case r.tipo when 'date' then 'app.fecha_merida(now())' else 'now()' end) into v_n;
+    if v_n > 0 then v_malas := v_malas || format('%s.%s.%s (%s)', r.s, r.t, r.col, v_n); end if;
+  end loop;
+  assert cardinality(v_malas) = 0, 'fechas sembradas en el futuro: ' || array_to_string(v_malas, ', ');
+
+  for r in select c.table_name t, c.column_name col
+             from information_schema.columns c
+             join information_schema.tables x using (table_schema, table_name)
+            where c.table_schema = 'public' and x.table_type = 'BASE TABLE'
+              and c.data_type = 'timestamp with time zone'
+              and (c.table_name = 'estancias'
+                   or exists (select from information_schema.columns k where k.table_schema = 'public'
+                                and k.table_name = c.table_name and k.column_name = 'estancia_id'))
+              and not (c.table_name || '.' || c.column_name = any (v_previas)) loop
+    execute format('select count(*) from public.%I x join public.estancias e on e.id = x.%I where x.%I < e.ingreso_en',
+                   r.t, case when r.t = 'estancias' then 'id' else 'estancia_id' end, r.col) into v_n;
+    if v_n > 0 then v_malas := v_malas || format('%s.%s (%s)', r.t, r.col, v_n); end if;
+  end loop;
+  assert cardinality(v_malas) = 0, 'fechas anteriores al ingreso de su estancia: ' || array_to_string(v_malas, ', ');
+end $$;
+SQL
+}
+
 DEMO_CORRIDA=1 "$RAIZ/scripts/demo.sh" sembrar
+comprobar_fechas
+echo "✓ ninguna fecha sembrada en el futuro ni antes del ingreso de su estancia"
 primera="$(sql -c "$CONTEO")"
 DEMO_CORRIDA=1 "$RAIZ/scripts/demo.sh" sembrar
 segunda="$(sql -c "$CONTEO")"
@@ -136,7 +192,8 @@ begin
   assert (select count(*) from public.residentes where matricula ~ '^998100') = 20, 'no duplica residentes';
 end $$;
 SQL
-echo "✓ corrida nueva: la anterior retirada y la nueva sembrada sin duplicar plantilla"
+comprobar_fechas
+echo "✓ corrida nueva: la anterior retirada y la nueva sembrada sin duplicar plantilla, sin fechas futuras"
 
 DEMO_CORRIDA=2 "$RAIZ/scripts/demo.sh" retirar
 sql <<'SQL'
