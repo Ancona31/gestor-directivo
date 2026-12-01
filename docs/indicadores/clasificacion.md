@@ -27,6 +27,7 @@ Dos aclaraciones que valen para todo:
 | **Cirugías por sala** — CUMAE 12 | Bloque de Quirófano | Cirugías cerradas como realizadas | Salas por turno |
 | **Oportunidad quirúrgica a 20 días hábiles** — CAISN 11 / CUMAE 11 | Bloque de Quirófano | Fecha de solicitud, fecha de realización, marca concertada / no concertada (un toque al solicitar, ya decidido) | Festivos |
 | **Suspensión de cirugías electivas** — CUMAE 14 | Bloque de Quirófano | Programaciones y suspensiones con causa al cierre | — |
+| **Infecciones por 1,000 días estancia** — IN_AAS 01 | Con el registro de infección con tipo (decidido 1-dic: todas las infecciones de pacientes del servicio, las anota el médico tratante) | Numerador: infecciones anotadas. Denominador: días estancia del mes. De aquí sale también el censo de infecciones nosocomiales. Es vigilancia interna; la cifra confirmada por epidemiología se puede anotar aparte | — |
 | **Infección de sitio quirúrgico en cirugía limpia** — IN_AAS 02 | Bloque de Quirófano + registro de infección (ya decidido: lo anota el médico tratante) | Numerador: infecciones anotadas. Denominador: cirugías marcadas como limpias o limpias con implante | — |
 
 Capturas de un toque que estos indicadores **dan por hechas** (todas dentro de embudos que ya existen o ya están previstos):
@@ -40,13 +41,12 @@ Capturas de un toque que estos indicadores **dan por hechas** (todas dentro de e
 | Inicio y término de la cirugía | Cierre de cirugía | Decidido 28-nov |
 | Causa de suspensión | Cierre de cirugía | Aceptado en el chat de planeación |
 | **Tipo de herida (limpia / limpia con implante / otra)** | Cierre de cirugía | **Propuesta nueva.** Puede venir precargado: si la cirugía lleva material de osteosíntesis o prótesis, «limpia con implante»; el médico solo corrige si fue contaminada o infectada. |
-| Infección de sitio quirúrgico | Ficha del paciente o de la cirugía | Decidido 1-dic (médico tratante) |
+| Infección, con su tipo (herida quirúrgica, urinaria, neumonía, catéter, otra) | Ficha del paciente o de la cirugía | Decidido 1-dic (médico tratante; todas las infecciones) |
 
 ## Grupo 2 — Mixto
 
 | Indicador | Lo que sale solo | Lo único que mete el jefe | Cada cuánto | Captura mínima que lo volvería automático |
 |---|---|---|---|---|
-| **Infecciones por 1,000 días estancia** — IN_AAS 01 | Días estancia del mes | Número de infecciones asociadas a la atención confirmadas en pacientes del servicio | Mensual | **Sí hay:** que el registro de infección del médico tratante admita el **tipo** (herida quirúrgica, urinaria, neumonía, catéter, otra). Es el mismo toque ya decidido para la herida, con una opción más. Con eso sale solo, y además sale el **censo de infecciones nosocomiales** que pide la autoridad. Queda como vigilancia interna; la cifra confirmada por epidemiología se podría anotar aparte. |
 | **Consultas diarias por consultorio** — CAISN 13 | Días hábiles del periodo (con los festivos de Configuración) | Consultas otorgadas en el mes y número de consultorios (este último, una vez) | Mensual | Ver «conteo diario de consulta» abajo. |
 | **Consultas por hora/médico** — CAISN 14 / CUMAE 05 | Una estimación de las horas de consulta: días de consulta asignados a cada médico menos sus ausencias (la plantilla semanal y los ausentismos ya existen en Argus) | Consultas otorgadas en el mes | Mensual | Ver «conteo diario de consulta» abajo. |
 
@@ -76,7 +76,7 @@ Capturas de un toque que estos indicadores **dan por hechas** (todas dentro de e
 
 ## Cuenta final
 
-Si se aceptan las dos propuestas de un toque (tipo de herida al cierre y tipo de infección en el registro del tratante):
+Con el registro de infección con tipo (ya decidido) y si se acepta el tipo de herida al cierre:
 
 - **Automáticos:** 19 claves del manual (CAISN 01, 02, 06, 07, 08, 09, 11; CUMAE 02, 06, 07, 08, 10, 11, 12, 13, 14, 15; IN_AAS 01, 02) y todos los propios del servicio.
 - **A mano cada mes, como máximo cuatro datos:** consultas otorgadas, consultas de primera vez, pacientes con cita oportuna / referidos, y horas-paciente de urgencias. Los dos primeros desaparecen si se adopta el conteo diario de consulta.
@@ -85,5 +85,4 @@ Si se aceptan las dos propuestas de un toque (tipo de herida al cierre y tipo de
 ## Preguntas para el jefe
 
 1. **Tipo de herida al cierre de la cirugía**, precargado como «limpia con implante» cuando lleva material: ¿de acuerdo?
-2. **Registro de infección con tipo** (no solo herida quirúrgica), para que salgan solos la tasa global y el censo de infecciones nosocomiales: ¿de acuerdo?
-3. **Conteo diario de consulta** por médico (dos números al terminar la consulta): ¿lo quiere, o prefiere teclear usted el total del mes?
+2. **Conteo diario de consulta** por médico (dos números al terminar la consulta): ¿lo quiere, o prefiere teclear usted el total del mes?

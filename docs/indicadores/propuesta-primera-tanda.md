@@ -93,6 +93,8 @@ Cotejo de esta propuesta contra lo que el jefe pidió en el chat de planeación.
 
 ### Preguntas nuevas para el jefe
 
+Resueltas el 1-dic: el **reloj de cadera** cuenta desde la llegada a urgencias, y el **censo de infecciones nosocomiales** abarca todas las infecciones de los pacientes del servicio (registro con tipo, anotado por el médico tratante). Siguen abiertas la 1, la 4 y la 5.
+
 1. **«Top médico del mes»:** ¿qué lo define? Opciones: más cirugías realizadas, menos suspensiones atribuibles, más egresos, o un tablero con varias columnas sin ganador único (recomendado: varias columnas; un solo número premia operar mucho y rápido).
 2. **Censo de infecciones nosocomiales:** ¿incluye solo la infección de herida quirúrgica o todas las infecciones de los pacientes del servicio (urinaria, neumonía, catéter)? De eso depende cómo se hace el registro.
 3. **Reloj de cadera:** ¿debe contar desde la llegada a urgencias, igual que la espera de cama?
