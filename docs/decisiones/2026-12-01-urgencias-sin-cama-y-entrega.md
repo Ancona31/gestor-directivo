@@ -32,3 +32,18 @@
 - Hora real del egreso: marca discreta «registrado después»; hasta **72 h** hacia atrás.
 - Tipo de hospital: al cambiarlo reasigna el umbral de urgencias; variantes de UMAE como están.
 - Lector de cartilla: tope de 60 s con «Reintentar».
+
+## Cierre de Piso — decisiones del 1 dic (segunda ronda)
+- «Egresos de hoy»: filtro en el censo con hora real, tipo y marca «registrado después». Egreso con hora anterior: hasta 72 h también en pantalla.
+- Entrega «No se entregó»: aviso en el tablero y conteo del mes por guardia. Opciones de corte 08:00, 09:00, 10:00, 12:00 o todo el relevo (09:00 de fábrica).
+- «Nadie de la guardia estuvo» se mide por ausencias registradas ese día de guardia.
+- El jefe no tiene casillas de columnas «solo para su pantalla»; el tipo de hospital es del hospital (unidad); los pendientes viejos que dicen «tercer nivel» conservan su texto.
+
+## Abiertas (salieron de la auditoría de indicadores; mientras tanto, comportamiento actual)
+- ¿Preguntar la hora de llegada a urgencias en TODO ingreso por urgencias, también con cama? (hoy solo si queda sin cama; afecta el indicador y el reloj de cadera).
+- ¿Los días a cargo de otro servicio cuentan para ortopedia?
+- ¿El aviso de espera de cama sigue ajustable por el jefe?
+- ¿Ingreso y egreso el mismo día cuenta un día de estancia?
+
+## Maquetas de Quirófano y Agenda (para aprobar)
+- Agenda: https://claude.ai/artifact/1WWntgnPmpHzd5AnjSyBec · Cola y programación: https://claude.ai/artifact/CqkNg8FqM72wYn2rjL8tk1 · Día de quirófano y hoja: https://claude.ai/artifact/FXVQq67aFmo3PeRwAUAEit

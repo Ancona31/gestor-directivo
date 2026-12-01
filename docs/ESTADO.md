@@ -1,6 +1,6 @@
 # Estado de la obra
 
-Actualizado: 1-dic-2026. Este archivo es el punto de reanudación del orquestador: léelo primero.
+Actualizado: 1-dic-2026 (tarde). Este archivo es el punto de reanudación del orquestador: léelo primero.
 
 ## Modo de trabajo acordado con Ángel
 
@@ -26,21 +26,27 @@ Lint, tipos, 229 pruebas, build, E2E, 3 verificadores y 16 baterías de base de 
 - Supabase local con Docker; canje del enlace, elegir nombre, proxy de sesión.
 - Sistema de diseño v1, calendario y rejilla de quirófano, motor de PDF con plantillas de censo y hoja de programación quirúrgica.
 
-## Estado al 1 dic
+## Estado al 1 dic (tarde)
 
-`develop` contiene los PR 1–20; staging (Vercel Preview + Supabase) tiene las migraciones hasta **0179** (versión `82b3ac2`). Ángel es jefe en staging (recuperó su acceso con `/recuperar-jefe`; falta que borre `RECUPERACION_CODIGO` de Vercel). Dirección: `gestor-directivo-git-develop-ancona31s-projects.vercel.app`.
+La app se llama **Argus** (marca «Argus V1 · by Dr. Ancona · TyO», `src/lib/marca.ts`). `develop` contiene los PR 1–23; staging tiene las migraciones hasta **0220** y la siembra de demostración (corrida 3: 39 pacientes ficticios, camas 301–330, 10 médicos, guardias A–D con 20 residentes, pacientes en urgencias sin cama). Dirección: `gestor-directivo-git-develop-ancona31s-projects.vercel.app`.
 
-Desplegado desde el PR 16 (detalle de los PR 9–15 en el historial de git y en `docs/estado/reportes/`):
+Desplegado el 1 dic:
+- PR 19–20: vigencia de laboratorios, tarjeta «Programación», fuera de la unidad, navegación inmediata; residentes aparte, guardias, guardas de aislamiento 17–20.
+- PR 21: entrega de guardia a guardia, marca Argus.
+- PR 22: censo impreso con botón «Imprimir», identidad sin replanear (0190), entrega solo por la guardia que entrega y arranque como ancla (0186–0187), guardar o liberar cama y pacientes esperando cama en urgencias (0191–0195), siembra de demostración (`supabase/demo/`, se dispara cambiando `supabase/demo/EJECUTAR` en un push a develop; independiente de la hora).
+- PR 23: orden y columnas del censo dictados por el jefe (el impreso sale igual), tipo de hospital con umbral derivado, «Traslados a otra unidad», entrega única por relevo con corte 09:00, «Cambiar estado» desde el censo, hora real del egreso, bloqueo por inactividad, reloj de cadera en censo y tablero, se quitaron las vistas «Próximamente».
 
-- PR 16–18: cama de otro servicio y regreso, laboratorios por batería con fecha obligatoria (0154), Programar cirugía automática y condicionada, antigüedad de pendientes con alerta >72 h, censo que se contraía, movimiento limpio (coreografía única, niveles de efectos).
-- PR 19: vigencia de laboratorios de 30 días (0155), tarjeta «Programación» en el tablero (0156), foto de la hoja de laboratorios sin sustituir captura (0157), fuera de la unidad con cama apartada (0165–0168), navegación inmediata (causa de la prueba intermitente en WebKit).
-- PR 20: residentes aparte de médicos de base (`medicos_base`, `residentes` 1:1 con `personal`), guardias con rotación fija y entrega propuesta (0171–0175), entrevista 4 (0176–0179: R1–R8, turnos hasta 24:00, la entrega registra guardias, baja quita accesos, salida que se cierra sola), guardas de aislamiento 17–20 y `npm run verificar:aislamiento`.
+En obra al cierre de esta nota (ramas locales, sin integrar): `f1-cierre-piso-3` (Egresos de hoy, egreso 72 h en pantalla, «No se entregó», toque sobre el texto en WebKit; 0221–0229), `f1-rendimiento-censo` (0230–0239), `f1-cimientos-indicadores` (foto diaria de ocupación, definición única de ocupación, esperas coherentes; 0240–0249), `f1-auditoria-cierre-piso` (auditoría Fable, solo informe), `f2-especificacion-quirurgico` (borrador de especificación, modelo y plan por tandas).
 
-Varias unidades (multitenant): **no se construye hasta terminar la aplicación.** Auditorías en `docs/propuestas/multiunidad-auditoria-bd.md` y `-app.md` (el aislamiento de pacientes ya existe; faltan dueño, consola, alta de unidades, producción). Desde hoy rigen las reglas de `CLAUDE.md` y las guardas automáticas. El diseño irá con ronda de planeación con Ángel; él pidió no lanzar agentes a construir sin decidir antes.
+Otras sesiones de Ángel: «Argus · Indicadores (manual metodológico)» (Fable; especialista y auditora; rama `f2-indicadores-base`, base de conocimiento en `docs/indicadores/`) y «Argus · Embudo de configuración inicial del servicio» (Opus; EN ESPERA hasta que la app esté completa).
 
-Decisiones: `docs/decisiones/` (última: `2026-12-01-entrevista-4.md`). Reportes de cada escritor: `docs/estado/reportes/`. No hay escritores corriendo. Los escritores no pueden hacer `git push`: el orquestador integra sus ramas locales con `git merge --no-ff` y empuja `foundation`.
+Módulo siguiente: **Quirúrgico + Agenda del servicio**. Entrevista rondas 1–6 contestadas (`docs/decisiones/2026-12-01-quirofano-y-agenda-rondas-1-6.md`); cuaderno con 74 preguntas (`docs/propuestas/cuaderno-quirofano-y-agenda.md`); maquetas publicadas para aprobar (enlaces en `docs/decisiones/2026-12-01-urgencias-sin-cama-y-entrega.md`); los detalles finos del chat de planeación están en `docs/especificacion/origen/` y son lectura obligatoria. No se construye hasta que Ángel apruebe maquetas y especificación.
 
-Autorización permanente de Ángel: fusionar `foundation` → `develop` con lote completo y CI en verde, sin preguntar. No aplica a `main`.
+Varias unidades (multitenant): después de terminar la app; auditorías en `docs/propuestas/multiunidad-auditoria-*.md`; rigen las reglas de `CLAUDE.md`.
+
+Decisiones: `docs/decisiones/` (las del 1 dic son muchas: entrevista 4, indicadores, urgencias/entrega/cierre de Piso, quirófano rondas 1–6, vacaciones/configuración). Reportes: `docs/estado/reportes/`. Los escritores no pueden hacer `git push`: el orquestador integra con `git merge --no-ff` y empuja `foundation`.
+
+Autorización permanente de Ángel: fusionar `foundation` → `develop` con lote completo y CI en verde, sin preguntar. No aplica a `main`. Si Ángel no contesta una decisión, seguir con otras cosas y con el mejor criterio, dejándola anotada.
 
 ## Siguiente
 
@@ -54,12 +60,16 @@ Notas de operación:
 
 - El contenedor comparte memoria: el build en el checkout del orquestador suele morir (137) con escritores corriendo; apoyarse en el build del escritor y el CI. vitest con `--maxWorkers=3`.
 - Cada escritor usa su propio Supabase (proyecto, puertos y carpeta propios) y lo detiene por nombre; si Docker muere, reiniciar `dockerd`.
-- Migraciones: numerar siempre después de la última aplicada en staging (0179); si una pieza del lote se despliega antes, volver a revisar los números y reservar rangos distintos a escritores en paralelo. `bd.ts` se regenera, no se fusiona a mano.
+- Migraciones: numerar siempre después de la última aplicada en staging (0220); si una pieza del lote se despliega antes, volver a revisar los números y reservar rangos distintos a escritores en paralelo. `bd.ts` se regenera, no se fusiona a mano.
 - La nube no concede privilegios implícitos: todo acceso necesita `grant` explícito o función security definer; la guarda 16 de `999_guardas_globales.sql` lo exige en local y en CI.
 - No empujar a `foundation` mientras corre el CI de un PR abierto: lo reinicia.
 - Tras cada despliegue: `npm run humo -- https://<alias>` y leer el registro de "Migraciones a staging".
 - El CI no tiene lo que tenga la máquina del escritor: toda herramienta de sistema que usen las pruebas (WebKit, poppler/pdftoppm, PostgreSQL 16 con libfaketime) se declara en `ci.yml`. Pedir al escritor que la declare en su entrega.
 - Pruebas intermitentes vistas (actúan antes de que el cliente hidrate o termine de animar): `recorte-fotos` WebKit-iPhone (espera alargada), `navegacion-bloques:50` (atajo antes del escuchador de teclado) y `jefatura` «cada persona tiene su enlace». Si se repiten, investigar causa raíz.
+- Antes de verificar el orden de migraciones: `git fetch origin develop` (un `origin/develop` viejo dio un falso «en orden»).
+- Borrar el worktree de cada escritor al integrar su pieza (se llenó el disco con 40). Cada escritor usa un subdirectorio propio del scratchpad para su Supabase, nunca uno genérico.
+- Las pruebas y la siembra no pueden depender de la hora del día: hay reloj falso (`scripts/bd-reloj.sh`, acción `demo` incluida) y el CI siembra a las 07:02.
+- Publicar maquetas grandes: que las publique el escritor que las hizo (son demasiado grandes para leerlas enteras aquí).
 - Si el contenedor se reinicia mueren los escritores y Postgres/Docker; un escritor muerto no se reanuda: se lanza otro dentro de su mismo worktree.
 - Los escritores no usan tarjetas de tarea sugerida ni preguntan a Ángel; las decisiones pasan por el orquestador.
 - Empujar a `foundation` con un PR abierto reinicia su CI: juntar los cambios de documentos.
