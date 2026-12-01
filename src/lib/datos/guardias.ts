@@ -37,3 +37,37 @@ export async function leerGuardiaEn(
   const g = data as unknown as GuardiaEn;
   return g.configurada ? g : null;
 }
+
+/** Un equipo del relevo: la guardia y sus integrantes de ese día (presentes y ausentes). */
+export interface EquipoDelRelevo {
+  guardia: string;
+  presentes: ResidenteDeGuardia[];
+  ausentes: (ResidenteDeGuardia & { motivo: string })[];
+}
+
+/** La entrega de guardia a guardia (0185): qué guardia entrega y cuál recibe, con su gente. */
+export interface RelevoDeLaEntrega {
+  entrega: EquipoDelRelevo;
+  recibe: EquipoDelRelevo;
+}
+
+/**
+ * El relevo que muestra la entrega (el de las 07:00 más cercano, de app.guardia_en). null si el
+ * servicio no tiene rotación o le falta la guardia de alguno de los dos días (p. ej. la rotación
+ * arranca hoy): la entrega no inventa equipos y no se puede cerrar. Lo que se registra lo vuelve
+ * a decidir la base al cerrar (app.fn_entregar_guardia), con la misma regla.
+ */
+export function relevoDeLaEntrega(g: GuardiaEn | null): RelevoDeLaEntrega | null {
+  const e = g?.relevo.entrega;
+  const r = g?.relevo.recibe;
+  if (!e?.guardia || !r?.guardia) return null;
+  const equipo = (c: CoberturaDeGuardia & { guardia: { nombre: string } }): EquipoDelRelevo => ({
+    guardia: c.guardia.nombre,
+    presentes: c.cubren,
+    ausentes: c.faltan,
+  });
+  return {
+    entrega: equipo({ ...e, guardia: e.guardia }),
+    recibe: equipo({ ...r, guardia: r.guardia }),
+  };
+}

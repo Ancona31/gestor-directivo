@@ -458,7 +458,10 @@ begin
     -- Entrevista 3 (0094)
     ('app.fn_marcar_cirugia_mayor(uuid, boolean)', '{authenticated}'),
     ('app.fn_configurar_unidades_destino(text[])', '{authenticated}'),
-    ('app.fn_registrar_entrega_guardia(uuid, uuid, integer, jsonb)', '{authenticated}'),
+    -- La entrega es de guardia a guardia (0185): retira fn_registrar_entrega_guardia.
+    ('app.fn_entregar_guardia(uuid, integer, jsonb)', '{authenticated}'),
+    ('app.relevo_de_entrega(uuid, timestamptz)', '{}'),
+    ('app.entrega_guardia_json(public.entregas_guardia)', '{}'),
     ('app.puede_anular_ingreso(public.estancias)', '{authenticated}'),
     ('app.texto_destino(text)', '{}'),
     -- Complemento diagnóstico (0101)
@@ -743,7 +746,6 @@ insert into unicos_exentos values
   -- Claves de idempotencia globales (uuid que genera el cliente; colisión entre unidades
   -- improbable pero la base no la acota). Deuda: unique (servicio_id, clave_idempotencia).
   ('baterias_laboratorio_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
-  ('entregas_guardia_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('estancias_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('laboratorios_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('laboratorios_personalizados_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),

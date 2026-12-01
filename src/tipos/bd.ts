@@ -241,6 +241,9 @@ export type Database = {
 "entrega_de_guardia":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"entrega_guardia_json":
+{ Args: { "e": Omit<Database["public"]['Tables']["entregas_guardia"]['Row'], Database["public"]['Tables']["entregas_guardia"]['ComputedFields']> }; Returns: Json
+                           },
 "es_jefe":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -531,6 +534,9 @@ export type Database = {
 "fn_encolar_mensaje":
 { Args: { "p_canal": Database["public"]['Enums']["canal_mensaje"],"p_clave_idempotencia": string,"p_correo_destino"?: string,"p_destinatario_id": string,"p_destinatario_tipo": Database["public"]['Enums']["destinatario_mensaje"],"p_enviar_desde"?: string,"p_notificacion_id"?: string,"p_plantilla": string,"p_servicio_id": string,"p_variables": Json }; Returns: string
                            },
+"fn_entregar_guardia":
+{ Args: { "p_clave_idempotencia": string,"p_pacientes"?: number,"p_secciones"?: Json }; Returns: Json
+                           },
 "fn_envio_tercer_nivel":
 { Args: { "p_destino"?: string,"p_enviar"?: boolean,"p_estancia": string,"p_fecha"?: string,"p_folio"?: string }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -649,14 +655,6 @@ export type Database = {
 "fn_registrar_compartido":
 { Args: { "p_archivo": string }; Returns: Json
                            },
-"fn_registrar_entrega_guardia":
-{ Args: { "p_clave_idempotencia": string,"p_pacientes"?: number,"p_recibe": string,"p_secciones"?: Json }; Returns: Database["public"]['Tables']["entregas_guardia"]['Row']
-                          SetofOptions: {
-        from: "*"
-        to: "entregas_guardia"
-        isOneToOne: true
-        isSetofReturn: false
-      } },
 "fn_regresa_ortopedia":
 { Args: { "p_cama"?: string,"p_clave_idempotencia"?: string,"p_estancia": string,"p_misma"?: boolean,"p_nota"?: string }; Returns: Json
                            },
@@ -1054,6 +1052,11 @@ export type Database = {
                            },
 "registrar_lectura":
 { Args: { "accion": string,"objeto_id": string,"objeto_tipo": string }; Returns: undefined
+                           },
+"relevo_de_entrega":
+{ Args: { "instante": string,"servicio": string }; Returns: {
+              "corte": string,"entrega": string,"recibe": string
+            }[]
                            },
 "renderizar_mensaje":
 { Args: { "p_plantilla": string,"p_variables": Json }; Returns: {
@@ -1797,14 +1800,14 @@ isOneToOne: false
                   ]
                 },"entregas_guardia": {
                   Row: {
-                    "clave_idempotencia": string,"entrega_por": string | null,"entrega_sesion": string | null,"entregada_en": string,"guardia_desde": string,"guardia_entrega_id": string | null,"guardia_recibe_id": string | null,"id": string,"pacientes": number,"recibe_id": string,"secciones": NonNullable<Json>,"secuencia": number,"servicio_id": string,"unidad_id": string
+                    "cierre_fuera_del_relevo": boolean | null,"clave_idempotencia": string,"entrega_por": string | null,"entrega_sesion": string | null,"entregada_en": string,"guardia_desde": string,"guardia_entrega_id": string | null,"guardia_recibe_id": string | null,"id": string,"pacientes": number,"recibe_id": string | null,"secciones": NonNullable<Json>,"secuencia": number,"servicio_id": string,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "clave_idempotencia": string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde": string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes": number,"recibe_id": string,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id": string,"unidad_id": string
+                    "cierre_fuera_del_relevo"?: boolean | null,"clave_idempotencia": string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde": string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes": number,"recibe_id"?: string | null,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id": string,"unidad_id": string
                   }
                   Update: {
-                    "clave_idempotencia"?: string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde"?: string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes"?: number,"recibe_id"?: string,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id"?: string,"unidad_id"?: string
+                    "cierre_fuera_del_relevo"?: boolean | null,"clave_idempotencia"?: string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde"?: string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes"?: number,"recibe_id"?: string | null,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id"?: string,"unidad_id"?: string
                   }
                   Relationships: [
                     {

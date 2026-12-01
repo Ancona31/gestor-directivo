@@ -20,7 +20,8 @@ import {
   marcarGrave,
   marcarSalidaOperado,
   registrarActualizacionDiaria,
-  registrarEntregaGuardia,
+  entregarGuardia,
+  type EntregaCerrada,
   registrarEnvioTercerNivel,
   sesionDeCaptura,
   deshacerSalidaUnidad,
@@ -432,27 +433,24 @@ export async function deshacerCondicionAccion(
 }
 
 /**
- * Cierra la entrega de guardia: quien entrega (la sesión) elige a quien recibe de la lista del
- * personal; queda registrado con el conteo por sección. Idempotente por clave (doble toque).
+ * Cierra la entrega de guardia (0185): de guardia a guardia, con el conteo por sección. Qué
+ * guardia entrega y cuál recibe lo decide la base (la rotación); solo la cierra un residente.
+ * Idempotente por clave (doble toque).
  */
-export async function registrarEntregaAccion(
-  recibeId: string,
+export async function entregarGuardiaAccion(
   clave: string,
   pacientes: number,
   secciones: Record<string, number>,
-): Promise<RespuestaSalida<{ id: string; entregadaEn: string }>> {
-  if (!UUID.test(recibeId))
-    return { ok: false, codigo: "dato", error: "Elige a quien recibe la guardia." };
+): Promise<RespuestaSalida<EntregaCerrada>> {
   if (!UUID.test(clave)) return { ok: false, codigo: "dato", error: "Vuelve a intentarlo." };
   const conteo = Object.fromEntries(
     Object.entries(secciones)
       .filter(([k, v]) => /^[a-z_]{1,30}$/.test(k) && Number.isInteger(v) && v >= 0)
       .slice(0, 12),
   );
-  // conCaptura valida un UUID cualquiera: aquí, el de quien recibe (ya validado arriba).
-  return conCaptura(recibeId, (c) =>
-    registrarEntregaGuardia(c, {
-      recibeId,
+  // conCaptura valida un UUID cualquiera: aquí, la clave de la entrega (ya validada arriba).
+  return conCaptura(clave, (c) =>
+    entregarGuardia(c, {
       clave,
       pacientes: Math.max(0, Math.trunc(pacientes) || 0),
       secciones: conteo,

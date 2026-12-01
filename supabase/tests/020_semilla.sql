@@ -35,6 +35,12 @@ begin
   assert (select nombre from app.guardia_del_dia(s, app.dia_de_guardia(now()))) = 'A', 'hoy cubre A';
   assert jsonb_array_length(app.cobertura_guardia(s, app.dia_de_guardia(now())) -> 'faltan') = 1,
     'la residente de vacaciones falta en su guardia';
+  -- Entregas de guardia a guardia (0185): ayer C → D, hoy D → A; ninguna a una persona.
+  assert (select string_agg(ge.nombre || '>' || gr.nombre, ',' order by e.entregada_en)
+            from public.entregas_guardia e
+            join public.guardias ge on ge.id = e.guardia_entrega_id
+            join public.guardias gr on gr.id = e.guardia_recibe_id
+           where e.servicio_id = s and e.recibe_id is null) = 'C>D,D>A', 'entregas de guardia a guardia';
   assert (select camas_censables from public.configuracion_servicio where servicio_id = s) = 24;
   assert (select count(*) from public.cat_procedimientos where servicio_id = s) > 20, 'catálogos sembrados';
 

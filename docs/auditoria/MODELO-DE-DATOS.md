@@ -143,6 +143,7 @@ U(`servicio_id`,`fecha_bitacora`). Sin `update`/`delete`.
 **`vistas_censo`** — vistas guardadas del servicio: `nombre`, `columnas jsonb`, `filtros jsonb`, `orden jsonb`, `predeterminada bool`.
 
 **`entregas_guardia`** — `generada_en`, `turno`, `contenido jsonb`, `pdf_archivo_id?`. Inmutable.
+Construida (0093, 0177, 0185): **de guardia a guardia**. `guardia_entrega_id` y `guardia_recibe_id` los pone la base con la rotación en `entregada_en` (relevo de las 07:00 más cercano); `pacientes`, `secciones jsonb`, `guardia_desde`. `entrega_por` = quién tocó «Entregar guardia» (solo auditoría) y `cierre_fuera_del_relevo` si no era de ninguna de las dos guardias. `recibe_id` (persona) es obsoleta: solo en las entregas anteriores a 0185. Clave de idempotencia única por servicio. Solo la cierra un residente activo (`app.fn_entregar_guardia`); sin rotación no se cierra.
 
 ### Reglas en base de datos (A)
 

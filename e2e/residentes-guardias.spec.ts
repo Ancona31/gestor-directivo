@@ -14,8 +14,8 @@ import {
 import { esperarHidratacion } from "./apoyo/reposo";
 
 // Residentes aparte y guardias (0171–0175) contra el Supabase local, con datos ficticios: dos
-// plantillas separadas, alta de residente con su guardia, pantalla de Guardias, la propuesta del
-// rol en la entrega de guardia y "R2 · Guardia A" donde se elige un nombre.
+// plantillas separadas, alta de residente con su guardia, pantalla de Guardias, la entrega de
+// guardia a guardia (0185) y "R2 · Guardia A" donde se elige un nombre.
 test.skip(!haySupabase, motivoSinSupabase);
 
 test.beforeEach(async ({ context }) => {
@@ -143,45 +143,162 @@ test.describe("escritorio", () => {
   });
 });
 
-test("entrega de guardia: el sistema propone a la guardia que recibe según el rol", async ({
+/** El embudo de la entrega: paso actual, su pregunta y "Siguiente" hasta el último paso. */
+function embudoEntrega(page: Page) {
+  const actual = page.getByRole("dialog").locator("[data-paso]:not([data-saliente])");
+  const pregunta = actual.locator("[data-pregunta]");
+  return {
+    actual,
+    pregunta,
+    /** Toca "Siguiente" hasta el último paso; devuelve cuántos toques fueron. */
+    async hastaElFinal() {
+      await esperarHidratacion(actual.getByRole("button", { name: "Siguiente" }));
+      let toques = 0;
+      for (let i = 0; i < 20; i++) {
+        const t = (await pregunta.textContent()) ?? "";
+        if (/ entrega a Guardia |^Faltan las guardias$/.test(t)) break;
+        await actual.getByRole("button", { name: "Siguiente" }).first().click();
+        toques++;
+      }
+      return toques;
+    },
+  };
+}
+
+test("entrega de guardia a guardia: el residente la cierra con un toque, sin elegir a nadie", async ({
   page,
 }) => {
   const { j, residenteB } = await conDosGuardias();
-  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
   await expect(page).toHaveURL(/\/hoy$/);
   // Hoy en el piso dice, sobrio, qué guardia cubre hoy y quiénes.
   await expect(page.locator("[data-guardia-hoy='A']").first()).toContainText(j.residente);
 
-  await page.goto("/hoy/entrega");
-  const actual = page.getByRole("dialog").locator("[data-paso]:not([data-saliente])");
-  const pregunta = actual.locator("[data-pregunta]");
-  await esperarHidratacion(actual.getByRole("button", { name: "Siguiente" }));
-  for (let i = 0; i < 20; i++) {
-    if ((await pregunta.textContent()) === "¿Quién recibe la guardia?") break;
-    await actual.getByRole("button", { name: "Siguiente" }).first().click();
-  }
-  await expect(pregunta).toHaveText("¿Quién recibe la guardia?");
+  // Toques desde Hoy: "Entregar guardia" + "Siguiente" por pantalla + "Entregar guardia".
+  const enlace = page.getByRole("link", { name: /Entregar/ }).first();
+  await esperarHidratacion(enlace);
+  await enlace.click();
+  let toques = 1;
+  const e = embudoEntrega(page);
+  toques += await e.hastaElFinal();
   const recibe = guardiaQueRecibe();
   const entrega = recibe === "A" ? "B" : "A";
-  await expect(actual.getByText(`Guardia ${entrega} entrega a Guardia ${recibe}`)).toBeVisible();
-  const propuesta = actual.locator("[data-propuesta-relevo]");
-  await expect(propuesta).toContainText(`Recibe la Guardia ${recibe} (según el rol)`);
-  const quien = recibe === "A" ? j.residente : residenteB;
-  await expect(propuesta.getByRole("button", { name: new RegExp(quien) })).toBeVisible();
-  await expect(propuesta).toContainText(`Guardia ${recibe}`);
-  // Corregible de un toque: cualquiera de la lista cierra la entrega.
-  await actual.getByRole("button", { name: new RegExp(j.medicos[1]) }).click();
-  await expect(page.getByText(`la recibe ${j.medicos[1]}`).first()).toBeVisible();
-  // Queda registrado qué guardia entregó y cuál recibió (lo que proponía el rol; 0177).
+  // Lo decide la rotación: la que entrega y la que recibe, con su gente como dato.
+  await expect(e.pregunta).toHaveText(`Guardia ${entrega} entrega a Guardia ${recibe}`);
+  await expect(e.actual.getByText(/^Entrega toda la guardia · /)).toBeVisible();
+  const deA = e.actual.locator("[data-guardia='A'] [data-integrante]");
+  const deB = e.actual.locator("[data-guardia='B'] [data-integrante]");
+  await expect(deA).toHaveText([/R2\s*Residente E2E/]);
+  await expect(deB).toHaveText([new RegExp(`R4\\s*${residenteB}`)]);
+  // No hay a quién tocar: ni personas, ni "Otra persona", ni corrección de la guardia.
+  await expect(e.actual.getByRole("button", { name: new RegExp(j.medicos[0]) })).toHaveCount(0);
+  await expect(e.actual.getByRole("button", { name: new RegExp(residenteB) })).toHaveCount(0);
+  await expect(e.actual.getByText("Otra persona")).toHaveCount(0);
+  await e.actual.getByRole("button", { name: "Entregar guardia" }).click();
+  toques++;
+  await expect(page.locator("[data-prueba=resultado-salida]:visible")).toHaveText(
+    "Entrega cerrada",
+  );
+  await expect(
+    page.getByText(
+      new RegExp(
+        `^Guardia ${entrega} → Guardia ${recibe} · \\d{1,2} \\w{3} \\d{2}:\\d{2} · 0 pacientes$`,
+      ),
+    ),
+  ).toBeVisible();
+  // Sin pacientes: 6 portadas. Antes: tocar a quien recibe; ahora: "Entregar guardia" (igual).
+  expect(toques).toBe(1 + 6 + 1);
+
+  // Queda de guardia a guardia; quién tocó el botón es solo auditoría (era de la A: del relevo).
   await expect
     .poll(() =>
-      psql(`select coalesce(ge.nombre, '-') || '>' || coalesce(gr.nombre, '-')
+      psql(`select coalesce(ge.nombre, '-') || '>' || coalesce(gr.nombre, '-') || '|' ||
+                   (e.recibe_id is null) || '|' || p.nombre_completo || '|' || e.cierre_fuera_del_relevo
               from public.entregas_guardia e
               left join public.guardias ge on ge.id = e.guardia_entrega_id
               left join public.guardias gr on gr.id = e.guardia_recibe_id
+              join public.personal p on p.id = e.entrega_por
              where e.servicio_id = '${j.servicioId}'`),
     )
-    .toBe(`${entrega}>${recibe}`);
+    .toBe(`${entrega}>${recibe}|true|${j.residente}|false`);
+
+  // El tablero del jefe dice "Guardia X → Guardia Y", no una persona.
+  const jefe = await page
+    .context()
+    .browser()!
+    .newPage({
+      viewport: { width: 1440, height: 900 },
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+  await entrarJefe(jefe, j);
+  const ultima = jefe.locator("[data-ultima-entrega]:visible");
+  // "Guardia A › Guardia B" (el chevron se lee "entregó a"); nadie con nombre propio.
+  await expect(ultima).toHaveText(`Guardia ${entrega}entregó aGuardia ${recibe}`);
+  await jefe.close();
+});
+
+test("el jefe y los médicos de base recorren la entrega en lectura, sin cerrarla", async ({
+  page,
+}) => {
+  const { j } = await conDosGuardias();
+  const recibe = guardiaQueRecibe();
+  const entrega = recibe === "A" ? "B" : "A";
+
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await page.goto("/hoy/entrega");
+  const e = embudoEntrega(page);
+  await e.hastaElFinal();
+  await expect(e.pregunta).toHaveText(`Guardia ${entrega} entrega a Guardia ${recibe}`);
+  await expect(
+    e.actual.getByText(/^La entrega la cierran los residentes de la guardia · /),
+  ).toBeVisible();
+  await expect(e.actual.locator("[data-equipo]")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Entregar guardia" })).toHaveCount(0);
+
+  await page.context().clearCookies();
+  await entrarJefe(page, j);
+  await page.goto("/hoy/entrega");
+  await e.hastaElFinal();
+  await expect(e.pregunta).toHaveText(`Guardia ${entrega} entrega a Guardia ${recibe}`);
+  await expect(
+    e.actual.getByText(/^La entrega la cierran los residentes de la guardia · /),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Entregar guardia" })).toHaveCount(0);
+  expect(
+    psql(`select count(*) from public.entregas_guardia where servicio_id = '${j.servicioId}'`),
+  ).toBe("0");
+});
+
+test("sin rotación de guardias la entrega se recorre, pero no se cierra ni inventa equipos", async ({
+  page,
+}) => {
+  const { j } = await conDosGuardias();
+  psql(
+    `update public.guardia_rotaciones set anulado_en = now() where servicio_id = '${j.servicioId}'`,
+  );
+
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await page.goto("/hoy/entrega");
+  const e = embudoEntrega(page);
+  await e.hastaElFinal();
+  await expect(e.pregunta).toHaveText("Faltan las guardias");
+  const aviso = e.actual.locator("[data-sin-guardias]");
+  await expect(aviso).toContainText("Faltan las guardias del servicio");
+  await expect(aviso).toContainText("el jefe de servicio configura las guardias");
+  await expect(aviso.getByRole("link")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Entregar guardia" })).toHaveCount(0);
+
+  // El jefe ve el enlace a Configuración › Guardias.
+  await page.context().clearCookies();
+  await entrarJefe(page, j);
+  await page.goto("/hoy/entrega");
+  await e.hastaElFinal();
+  await expect(e.pregunta).toHaveText("Faltan las guardias");
+  await expect(
+    e.actual.locator("[data-sin-guardias]").getByRole("link", { name: "Configurar guardias" }),
+  ).toHaveAttribute("href", "/jefatura/guardias");
 });
 
 test("computadora del piso: al elegir nombre se ve «R2 · Guardia A»", async ({ page }) => {

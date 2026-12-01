@@ -16,6 +16,8 @@ export interface Quien {
   /** "Jefe de servicio", "Residente R2", "Médico de base". */
   rol: string;
   esJefe: boolean;
+  /** Tipo de personal de quien mira (la entrega la cierran los residentes, 0185). */
+  tipo?: "jefe" | "medico_base" | "residente" | null;
   /** Teléfono o computadora propia (enlace personal): tiene "Mi acceso" (PIN y dispositivos). */
   miAcceso: boolean;
 }
@@ -30,7 +32,13 @@ const ROL: Record<string, string> = {
 export const leerQuien = cache(async (): Promise<Quien> => {
   const { cliente, captura } = await capturaDeLaPeticion();
   if (captura.tipo === "jefe") {
-    return { nombre: captura.jefe.nombre, rol: ROL.jefe, esJefe: true, miAcceso: false };
+    return {
+      nombre: captura.jefe.nombre,
+      rol: ROL.jefe,
+      esJefe: true,
+      tipo: "jefe",
+      miAcceso: false,
+    };
   }
   const { data } = await cliente
     .from("personal_lista")
@@ -45,6 +53,10 @@ export const leerQuien = cache(async (): Promise<Quien> => {
         : (ROL[data.tipo ?? ""] ?? "")
       : "",
     esJefe: false,
+    tipo:
+      data?.tipo === "residente" || data?.tipo === "medico_base" || data?.tipo === "jefe"
+        ? data.tipo
+        : null,
     miAcceso: captura.tipo === "dispositivo" && captura.sesion.nombre_fijo,
   };
 });

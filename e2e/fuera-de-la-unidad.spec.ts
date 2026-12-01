@@ -363,7 +363,7 @@ test("entrega de guardia: sección «Fuera de la unidad» entre detenidos y labo
   for (let i = 0; i < 40; i++) {
     const t = (await pregunta(page).textContent()) ?? "";
     titulos.push(t);
-    if (t === "¿Quién recibe la guardia?") break;
+    if (/ entrega a Guardia /.test(t)) break;
     if (t === "Fuera de la unidad · 2") {
       await expect(
         embudo(page).getByText(`301 · Paciente Prueba Afuera ${s.sufijo} · fuera de la unidad`),
