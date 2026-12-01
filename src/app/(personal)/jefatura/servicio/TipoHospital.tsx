@@ -22,7 +22,18 @@ import { tipoHospitalAccion } from "./acciones-tipo";
  * solos el nivel de atención, el juego de indicadores y el umbral de espera de cama en urgencias.
  * Sin elegirlo todo sigue como hoy; un aviso sobrio invita a hacerlo.
  */
-export function TipoHospital({ actual }: { actual: TipoDelServicio }) {
+export function TipoHospital({
+  actual,
+  esperaHoras,
+}: {
+  actual: TipoDelServicio;
+  /** Umbral vigente de espera de cama (app.umbral_espera_cama): distinto si el jefe lo ajustó. */
+  esperaHoras?: number;
+}) {
+  const ajustado =
+    actual.umbralUrgenciasHoras != null &&
+    esperaHoras != null &&
+    esperaHoras !== actual.umbralUrgenciasHoras;
   const [abierta, setAbierta] = useState(false);
   const { guardar, ocupado, avisos, error } = useCambios();
 
@@ -82,9 +93,11 @@ export function TipoHospital({ actual }: { actual: TipoDelServicio }) {
           titulo="Espera de cama en urgencias"
           valor={actual.umbralUrgenciasHoras ? `${actual.umbralUrgenciasHoras} h` : "Sin asignar"}
           detalle={
-            actual.umbralUrgenciasHoras
-              ? "Lo asigna el tipo de hospital, para el aviso y el indicador"
-              : "Se asigna al elegir el tipo de hospital"
+            ajustado
+              ? `Lo asigna el tipo de hospital; ajustado a mano a ${esperaHoras} h en «Esperando cama»`
+              : actual.umbralUrgenciasHoras
+                ? "Lo asigna el tipo de hospital, para el aviso y el indicador"
+                : "Se asigna al elegir el tipo de hospital"
           }
         />
       </Lista>

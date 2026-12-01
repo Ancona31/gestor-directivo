@@ -54,8 +54,8 @@ async function Contenido() {
       }}
       ocupacion={ocupacion}
       versiones={versiones}
-      censo={<CensoServicio {...censo} />}
-      tipo={<TipoHospital actual={tipo} />}
+      censo={<CensoServicio {...censo} esperaDelTipo={tipo.umbralUrgenciasHoras} />}
+      tipo={<TipoHospital actual={tipo} esperaHoras={censo.esperaHoras} />}
     />
   );
 }

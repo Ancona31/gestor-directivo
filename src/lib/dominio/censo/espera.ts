@@ -38,7 +38,8 @@ export const UMBRALES_ESPERA = [4, 6, 8, 12, 24] as const;
 
 /**
  * El umbral de un servicio: el ÚNICO punto de lectura en la app (espejo de app.umbral_espera_cama).
- * Hoy es un dato del servicio; cuando exista el tipo de unidad se deriva aquí.
+ * app.config_censo ya trae el vigente (0217): el ajuste a mano del jefe, si no el del tipo de
+ * hospital (12 h segundo nivel, 8 h tercero; 0205), si no 8 h.
  */
 export function umbralEsperaCama(cfg: Pick<ConfigCenso, "espera_cama_alerta_horas">): number {
   const h = cfg.espera_cama_alerta_horas;
