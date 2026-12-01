@@ -1,13 +1,14 @@
 /**
  * Encabezado del censo (especificación §14): hospitalizados, ingresos, egresos, pendientes de
  * egresar, estancia prolongada (número y %), cirugías realizadas y ocupación sobre camas
- * censables. Los pacientes a cargo que están en cama de OTRO servicio se cuentan aparte y no
- * suman a la ocupación (precisión del 28-nov-2026; misma cuenta que app.ocupacion_servicio). Los
- * que están fuera de la unidad sin cama (0191) tampoco ocupan ni esperan cama mientras están fuera.
+ * censables. La ocupación (camas propias, carga real, en cama ajena, en espera, fuera sin cama) NO
+ * se cuenta aquí: sale de la definición única de la base (app.ocupacion_servicio, 0243) por
+ * `ocupacionDe`, la misma que leen el tablero, Hoy en el piso y la foto diaria.
  */
 import { CONFIG_CENSO_FABRICA, type ConfigCenso } from "./config";
-import { fueraSinCama } from "./fuera";
-import { camaAjena, estadoEfectivo, estanciaProlongada } from "./reglas";
+import type { OcupacionCruda } from "./fila";
+import { ocupacionDe } from "./ocupacion";
+import { estadoEfectivo, estanciaProlongada } from "./reglas";
 import type { EstadoEstancia, ViaIngreso } from "./tipos";
 
 export interface FilaParaContar {
@@ -40,13 +41,15 @@ export interface ContadoresEncabezado {
   listosParaProgramar: number;
   programados: number;
   /**
-   * Ocupadas = a cargo del servicio fuera de cama ajena (el que espera cama ocupa cama).
-   * sobreocupacion: puntos sobre 100 % (0 si no se pasa).
+   * Ocupadas = camas propias ocupadas (el que espera cama no ocupa una; cama fuera del catálogo =
+   * prestada). cargaReal: a cargo ÷ camas, puede pasar de 100 %. sobreocupacion: puntos de la carga
+   * real sobre 100 % (0 si no se pasa). Todo de app.ocupacion_servicio.
    */
   ocupacion: {
     ocupadas: number;
     camas: number | null;
     porcentaje: number | null;
+    cargaReal: number | null;
     sobreocupacion: number | null;
   };
 }
@@ -57,13 +60,10 @@ const porcentaje = (parte: number, total: number) =>
 export function contadoresEncabezado(
   filas: readonly FilaParaContar[],
   base: { ingresos: number; egresos: number; cirugiasRealizadas: number },
-  camasCensables: number | null,
+  ocupacion: OcupacionCruda | null,
   ahora: Date,
   cfg: ConfigCenso = CONFIG_CENSO_FABRICA,
 ): ContadoresEncabezado {
-  let enCamaAjena = 0;
-  let enEspera = 0;
-  let sinCamaFuera = 0;
   let pendientesDeEgresar = 0;
   let prolongada = 0;
   let graves = 0;
@@ -71,9 +71,6 @@ export function contadoresEncabezado(
   let programados = 0;
   for (const f of filas) {
     const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora);
-    if (camaAjena(f)) enCamaAjena++;
-    else if (fueraSinCama(f)) sinCamaFuera++;
-    else if (f.cama === null) enEspera++;
     if (estado === "listo_para_alta" || estado === "alta_demorada") pendientesDeEgresar++;
     if (estanciaProlongada(f.dias_estancia, cfg)) prolongada++;
     if (f.grave) graves++;
@@ -81,13 +78,13 @@ export function contadoresEncabezado(
     if (estado === "programado") programados++;
   }
   const hospitalizados = filas.length;
-  const ocupadas = hospitalizados - enCamaAjena - sinCamaFuera;
-  const camas = camasCensables && camasCensables > 0 ? camasCensables : null;
+  const oc = ocupacionDe(ocupacion, hospitalizados);
+  const camas = oc.censables;
   return {
     hospitalizados,
-    enCamaAjena,
-    enEsperaDeCama: enEspera,
-    fueraSinCama: sinCamaFuera,
+    enCamaAjena: oc.enCamaAjena,
+    enEsperaDeCama: oc.enUrgencias,
+    fueraSinCama: oc.fueraSinCama,
     ingresos: base.ingresos,
     egresos: base.egresos,
     pendientesDeEgresar,
@@ -97,12 +94,11 @@ export function contadoresEncabezado(
     listosParaProgramar: listos,
     programados,
     ocupacion: {
-      ocupadas,
+      ocupadas: oc.camasPropias,
       camas,
-      porcentaje: camas ? porcentaje(ocupadas, camas) : null,
-      sobreocupacion: camas
-        ? Math.max(0, Math.round(((porcentaje(ocupadas, camas) ?? 0) - 100) * 10) / 10)
-        : null,
+      porcentaje: camas ? oc.porcentaje : null,
+      cargaReal: oc.cargaRealPct,
+      sobreocupacion: camas ? oc.sobreocupacion : null,
     },
   };
 }

@@ -957,7 +957,10 @@ function Contenido({
                   >
                     {Math.round(c.ocupacion.porcentaje)} %
                   </b>
-                  {c.ocupacion.sobreocupacion ? "ocupación · sobreocupación" : "ocupación"}
+                  {/* Camas propias ocupadas; con sobreocupación, la carga real (0243). */}
+                  {c.ocupacion.sobreocupacion
+                    ? `ocupación · carga real ${c.ocupacion.cargaReal ?? ""} %`
+                    : "ocupación"}
                 </li>
               ) : null}
             </ul>

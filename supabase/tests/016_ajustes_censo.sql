@@ -541,17 +541,20 @@ reset role;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
-declare o record; ocupan integer; r jsonb;
+declare o record; ocupan integer; acargo integer; r jsonb;
 begin
   -- Un paciente a cargo, en cama de otro servicio
   r := app.fn_ingresar_paciente(p_clave_idempotencia => '00000000-0000-0000-0000-00000000e050',
     p_nombre_completo => 'Cama Ajena', p_via_ingreso => 'otro_servicio', p_via_ingreso_detalle => 'Interna, cama 9',
     p_nss => '5050505050', p_agregado => '1M1960OR', p_diagnostico_texto => 'Fx de tobillo');
-  select count(*) into ocupan from public.estancias
-   where servicio_id = '00000000-0000-0000-0000-0000000000b1' and egreso_en is null and via_ingreso <> 'otro_servicio';
-  assert ocupan > 1;
+  -- (0243) Ocupadas = camas propias: con cama y no ajena; el que espera cama no ocupa una. La
+  -- carga real cuenta a todos los que están a cargo.
+  select count(*) filter (where cama is not null and not cama_ajena), count(*) into ocupan, acargo
+    from public.estancias
+   where servicio_id = '00000000-0000-0000-0000-0000000000b1' and egreso_en is null;
+  assert acargo > 1;
   select * into o from app.ocupacion_servicio('00000000-0000-0000-0000-0000000000b1');
-  assert o.estancias_activas = ocupan and o.en_cama_ajena = 1, 'la cama ajena va aparte: ' || o::text;
+  assert o.estancias_activas = ocupan and o.en_cama_ajena = 1 and o.carga_real = acargo, 'la cama ajena va aparte: ' || o::text;
   assert o.camas_censables is null and o.porcentaje is null, 'sin configurar: sin porcentaje';
   -- Un dispositivo no edita el dato
   assert pg_temp.filas($q$update public.configuracion_servicio set camas_censables = 30$q$) = 0,
@@ -564,19 +567,24 @@ begin
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 do $$
-declare o record; ocupan integer;
+declare o record; ocupan integer; acargo integer;
 begin
-  select count(*) into ocupan from public.estancias
-   where servicio_id = '00000000-0000-0000-0000-0000000000b1' and egreso_en is null and via_ingreso <> 'otro_servicio';
+  -- (0243) Ocupadas = camas propias: con cama y no ajena; el que espera cama no ocupa una. La
+  -- carga real cuenta a todos los que están a cargo.
+  select count(*) filter (where cama is not null and not cama_ajena), count(*) into ocupan, acargo
+    from public.estancias
+   where servicio_id = '00000000-0000-0000-0000-0000000000b1' and egreso_en is null;
   assert pg_temp.filas($q$update public.configuracion_servicio set camas_censables = 20
     where servicio_id = '00000000-0000-0000-0000-0000000000b1'$q$) = 1, 'el jefe configura';
   select * into o from app.ocupacion_servicio('00000000-0000-0000-0000-0000000000b1');
-  assert o.camas_censables = 20 and o.porcentaje = round(100.0 * ocupan / 20, 1), 'ocupación parcial: ' || o::text;
+  assert o.camas_censables = 20 and o.porcentaje = round(100.0 * ocupan / 20, 1)
+         and o.carga_real_pct = round(100.0 * acargo / 20), 'ocupación parcial: ' || o::text;
   assert o.porcentaje < 100;
   update public.configuracion_servicio set camas_censables = 1
    where servicio_id = '00000000-0000-0000-0000-0000000000b1';
   select * into o from app.ocupacion_servicio('00000000-0000-0000-0000-0000000000b1');
-  assert o.porcentaje = 100.0 * ocupan and o.porcentaje > 100, 'por encima del 100 %: ' || o::text;
+  assert o.porcentaje = 100.0 * ocupan and o.carga_real_pct = 100 * acargo and o.sobreocupacion = 100 * acargo - 100
+         and o.sobreocupacion > 0, 'por encima del 100 %: ' || o::text;
   assert pg_temp.error_de($q$update public.configuracion_servicio set camas_censables = 0
     where servicio_id = '00000000-0000-0000-0000-0000000000b1'$q$) like '23514:%', 'camas > 0';
   -- Otro servicio: la RLS no deja contar lo ajeno

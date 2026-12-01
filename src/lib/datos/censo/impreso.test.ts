@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import type { CensoCrudo, FilaCenso } from "@/lib/dominio/censo";
+import type { CensoCrudo, FilaCenso, OcupacionCruda } from "@/lib/dominio/censo";
 import { AHORA, filaPrueba, horasAntes } from "@/lib/dominio/censo/fixtura.test-util";
 import { marcaDePie } from "@/lib/marca";
 import { ErrorImpreso, generarCensoImpreso } from "@/lib/servidor/censo-impreso";
@@ -45,7 +45,7 @@ function primeraHojaEnPixeles(pdf: Buffer) {
 
 const SERVICIO = { id: "00000000-0000-4000-8000-00000000000a", nombre: "Ortopedia Prueba" };
 
-function crudo(pacientes: FilaCenso[]): CensoCrudo {
+function crudo(pacientes: FilaCenso[], ocupacion: Partial<OcupacionCruda> = {}): CensoCrudo {
   return {
     fecha_bitacora: "2026-11-29",
     desde: "2026-11-29T13:00:00Z",
@@ -58,6 +58,7 @@ function crudo(pacientes: FilaCenso[]): CensoCrudo {
       en_cama_ajena: 0,
       camas_censables: 30,
       porcentaje: null,
+      ...ocupacion,
     },
     contadores_base: { ingresos: 3, egresos: 1, cirugias_realizadas: 1 },
     pacientes,
@@ -199,7 +200,11 @@ function censoVariado() {
           historial: [],
         },
       }),
-    ]),
+    ], {
+      // Lo que da la base para estas filas (app.ocupacion_servicio, 0243): una ajena, una esperando.
+      en_cama_ajena: 1,
+      en_espera_cama: 1,
+    }),
     AHORA,
   );
 }
