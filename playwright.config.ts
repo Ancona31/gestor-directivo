@@ -9,9 +9,15 @@ if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 const PUERTO = Number(process.env.E2E_PUERTO ?? 3100);
 const URL_BASE = `http://127.0.0.1:${PUERTO}`;
 
-// En el contenedor de desarrollo el Chromium ya viene instalado en /opt/pw-browsers;
-// en CI lo instala `playwright install`. Se puede forzar otro con PW_CHROMIUM.
-const CHROMIUM_LOCAL = "/opt/pw-browsers/chromium";
+// En el contenedor de desarrollo los navegadores ya vienen instalados en /opt/pw-browsers;
+// en CI los instala `playwright install`. Aquí se usa el mismo tipo de binario que el CI: el
+// Chromium «headless shell» (sin visor de PDF), no el Chromium completo. Se puede forzar otro con
+// PW_CHROMIUM (p. ej. /opt/pw-browsers/chromium). Ojo: los del contenedor son la misma versión pero
+// no la misma compilación que los de `playwright install`, y no siempre se comportan igual (ver
+// «Nota: el impreso en el CI (2)» en docs/estado/reportes/f1-censo-impreso.md). Para correr con los
+// mismos del CI: `PLAYWRIGHT_BROWSERS_PATH=<carpeta> npx playwright install chromium` y después
+// `CI=1 PLAYWRIGHT_BROWSERS_PATH=<carpeta> npx playwright test`.
+const CHROMIUM_LOCAL = "/opt/pw-browsers/chromium_headless_shell";
 const ejecutable =
   process.env.PW_CHROMIUM ??
   (!process.env.CI && existsSync(CHROMIUM_LOCAL) ? CHROMIUM_LOCAL : undefined);

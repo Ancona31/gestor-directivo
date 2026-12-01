@@ -8,6 +8,7 @@ import {
   estanciaProlongada,
   labEnRojo,
   relojMeta,
+  inicioRelojMeta,
   requiereTsh,
   requiereValoraciones,
   sugerirHbPosquirurgica,
@@ -286,5 +287,32 @@ describe("ronda 2", () => {
     expect(anulableAun(new Date(ahora.getTime() + 60_000).toISOString(), ahora)).toBe(true);
     expect(anulableAun(horasAntes(1), ahora)).toBe(false);
     expect(anulableAun(null, ahora)).toBe(false);
+  });
+});
+
+describe("reloj de cadera desde la llegada a urgencias (decisión del 1 dic)", () => {
+  const meta = { nombre: "Fractura de cadera", horas_amarillo: 24, horas_rojo: 48 };
+  it("espera 30 h en urgencias y sube a piso: conserva su reloj (no se reinicia)", () => {
+    // Llegó hace 32 h, ingresó (sin cama) hace 32 h, subió a piso hace 2 h.
+    const fila = { ingreso_en: horasAntes(32), llegada_urgencias: horasAntes(32) };
+    expect(inicioRelojMeta(fila)).toBe(fila.llegada_urgencias);
+    expect(relojMeta(meta, inicioRelojMeta(fila), ahora)).toMatchObject({
+      nivel: "amarillo",
+      horas: 32,
+    });
+  });
+  it("llegó antes del ingreso: cuenta desde la llegada", () => {
+    const fila = { ingreso_en: horasAntes(10), llegada_urgencias: horasAntes(40) };
+    expect(relojMeta(meta, inicioRelojMeta(fila), ahora)?.horas).toBe(40);
+  });
+  it("sin espera en urgencias, desde el ingreso como antes", () => {
+    expect(inicioRelojMeta({ ingreso_en: horasAntes(5), llegada_urgencias: null })).toBe(
+      horasAntes(5),
+    );
+    expect(inicioRelojMeta({ ingreso_en: horasAntes(5) })).toBe(horasAntes(5));
+    // Una espera que empezó después del ingreso (no es la llegada) no cuenta.
+    expect(inicioRelojMeta({ ingreso_en: horasAntes(5), llegada_urgencias: horasAntes(1) })).toBe(
+      horasAntes(5),
+    );
   });
 });

@@ -4,6 +4,7 @@ Lee primero `AGENTS.md` (Next.js 16 cambió convenciones; consulta `node_modules
 
 - **Idioma:** interfaz, nombres de tablas, columnas, funciones de dominio y commits en español.
 - **Referencia:** alcance en `docs/planes/`, decisiones técnicas en `docs/auditoria/` (AUDITORIA, MODELO-DE-DATOS, BACKLOG). La Parte XI del plan maestro manda.
+- **Detalles finos del chat de planeación:** `docs/especificacion/origen/` (quirúrgico y administrativo, con el origen de cada punto: lo que dijo Ángel, lo aceptado, lo descartado y lo que no se habló). Lectura obligatoria antes de diseñar, maquetar o construir cualquier parte de esos bloques: nada de lo que Ángel dijo ahí se omite ni se contradice sin preguntarle, y lo marcado «Descartado» no se construye. La especificación final de cada bloque queda en `docs/especificacion/<bloque>.md`.
 - **Frontera legal:** prohibido cualquier submit automático, scraping o integración con PHEDS u otro sistema del IMSS.
 - **Datos:** solo datos de prueba ficticios. Nunca datos reales de pacientes.
 - **Fricción mínima:** todo flujo de médico o residente se diseña para el menor número de toques.

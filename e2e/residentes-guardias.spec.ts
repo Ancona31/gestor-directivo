@@ -165,14 +165,21 @@ function embudoEntrega(page: Page) {
   };
 }
 
-test("entrega de guardia a guardia: el residente la cierra con un toque, sin elegir a nadie", async ({
+test("entrega de guardia a guardia: un residente de la guardia que entrega la cierra con un toque", async ({
   page,
 }) => {
   const { j, residenteB } = await conDosGuardias();
-  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
+  const recibe = guardiaQueRecibe();
+  const entrega = recibe === "A" ? "B" : "A";
+  // Solo la guardia que entrega la cierra (0187): entra un residente de ella.
+  const quienCierra = entrega === "A" ? j.residente : residenteB;
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, quienCierra)}`);
   await expect(page).toHaveURL(/\/hoy$/);
-  // Hoy en el piso dice, sobrio, qué guardia cubre hoy y quiénes.
+  // Hoy en el piso dice, sobrio, qué guardia cubre hoy y quiénes, y que la entrega está pendiente.
   await expect(page.locator("[data-guardia-hoy='A']").first()).toContainText(j.residente);
+  await expect(page.locator("[data-entrega-estado='pendiente']").first()).toHaveText(
+    new RegExp(`^Entrega de (hoy|mañana): pendiente·la cierra la Guardia ${entrega}$`),
+  );
 
   // Toques desde Hoy: "Entregar guardia" + "Siguiente" por pantalla + "Entregar guardia".
   const enlace = page.getByRole("link", { name: /Entregar/ }).first();
@@ -181,8 +188,6 @@ test("entrega de guardia a guardia: el residente la cierra con un toque, sin ele
   let toques = 1;
   const e = embudoEntrega(page);
   toques += await e.hastaElFinal();
-  const recibe = guardiaQueRecibe();
-  const entrega = recibe === "A" ? "B" : "A";
   // Lo decide la rotación: la que entrega y la que recibe, con su gente como dato.
   await expect(e.pregunta).toHaveText(`Guardia ${entrega} entrega a Guardia ${recibe}`);
   await expect(e.actual.getByText(/^Entrega toda la guardia · /)).toBeVisible();
@@ -209,7 +214,7 @@ test("entrega de guardia a guardia: el residente la cierra con un toque, sin ele
   // Sin pacientes: 6 portadas. Antes: tocar a quien recibe; ahora: "Entregar guardia" (igual).
   expect(toques).toBe(1 + 6 + 1);
 
-  // Queda de guardia a guardia; quién tocó el botón es solo auditoría (era de la A: del relevo).
+  // Queda de guardia a guardia; quién tocó el botón es solo auditoría (de la guardia que entrega).
   await expect
     .poll(() =>
       psql(`select coalesce(ge.nombre, '-') || '>' || coalesce(gr.nombre, '-') || '|' ||
@@ -220,7 +225,7 @@ test("entrega de guardia a guardia: el residente la cierra con un toque, sin ele
               join public.personal p on p.id = e.entrega_por
              where e.servicio_id = '${j.servicioId}'`),
     )
-    .toBe(`${entrega}>${recibe}|true|${j.residente}|false`);
+    .toBe(`${entrega}>${recibe}|true|${quienCierra}|false`);
 
   // El tablero del jefe dice "Guardia X → Guardia Y", no una persona.
   const jefe = await page
@@ -234,40 +239,129 @@ test("entrega de guardia a guardia: el residente la cierra con un toque, sin ele
   const ultima = jefe.locator("[data-ultima-entrega]:visible");
   // "Guardia A › Guardia B" (el chevron se lee "entregó a"); nadie con nombre propio.
   await expect(ultima).toHaveText(`Guardia ${entrega}entregó aGuardia ${recibe}`);
+  // Y la entrega de este relevo ya está cerrada: «Guardia A → Guardia B · 07:12».
+  await expect(jefe.locator("[data-entrega-estado='cerrada']").first()).toHaveText(
+    new RegExp(`^Entrega de (hoy|mañana): Guardia ${entrega} → Guardia ${recibe} · \\d{2}:\\d{2}$`),
+  );
   await jefe.close();
 });
 
-test("el jefe y los médicos de base recorren la entrega en lectura, sin cerrarla", async ({
+test("la guardia que recibe, los médicos de base y el jefe la recorren en lectura: «La cierra la Guardia A»", async ({
   page,
 }) => {
-  const { j } = await conDosGuardias();
+  const { j, residenteB } = await conDosGuardias();
   const recibe = guardiaQueRecibe();
   const entrega = recibe === "A" ? "B" : "A";
+  const deLaQueRecibe = recibe === "A" ? j.residente : residenteB;
+  const e = embudoEntrega(page);
+  const enLectura = async () => {
+    await e.hastaElFinal();
+    await expect(e.pregunta).toHaveText(`Guardia ${entrega} entrega a Guardia ${recibe}`);
+    await expect(
+      e.actual.getByText(new RegExp(`^La cierra la Guardia ${entrega} · `)),
+    ).toBeVisible();
+    await expect(e.actual.locator("[data-equipo]")).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "Entregar guardia" })).toHaveCount(0);
+  };
 
+  // Un residente de la guardia que recibe: desde Hoy abre la entrega (sin «Entregar») y la lee.
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, deLaQueRecibe)}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  const enlace = page.getByRole("link", { name: /Entrega/ }).first();
+  await expect(enlace).not.toHaveText(/Entregar/);
+  await esperarHidratacion(enlace);
+  await enlace.click();
+  await enLectura();
+  // Aunque la llamara a mano, la base la rechaza.
+  const deB = await idDe(j.servicioId, deLaQueRecibe);
+  expect(
+    psql(`select app.es_de_la_guardia(s.id, '${deB}', r.entrega, app.dia_de_guardia(now()))
+            from public.servicios s, app.relevo_de_entrega(s.id, now()) r where s.id = '${j.servicioId}'`),
+  ).toBe("f");
+
+  await page.context().clearCookies();
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await page.goto("/hoy/entrega");
+  await enLectura();
+
+  await page.context().clearCookies();
+  await entrarJefe(page, j);
+  // El tablero dice que está pendiente y a qué guardia le toca; el jefe no tiene atajo para cerrarla.
+  await expect(page.locator("[data-entrega-estado='pendiente']:visible").first()).toHaveText(
+    new RegExp(`^Entrega de (hoy|mañana): pendiente·la cierra la Guardia ${entrega}$`),
+  );
+  // Desde el tablero (tarjeta «Entrega de guardia › Piso») la abre en lectura.
+  const ir = page.getByRole("link", { name: "Ir a la entrega de guardia" });
+  await esperarHidratacion(ir);
+  await ir.click();
+  await expect(page).toHaveURL(/\/hoy\/entrega$/);
+  await enLectura();
+  // Y desde Hoy en el piso: el botón no dice «Entregar» y lleva a la misma lectura.
+  await page.goto("/hoy");
+  await expect(page.locator("[data-entrega-estado='pendiente']").first()).toBeVisible();
+  const desdeHoy = page.getByRole("link", { name: /Entrega/ }).first();
+  await expect(desdeHoy).not.toHaveText(/Entregar/);
+  await esperarHidratacion(desdeHoy);
+  await desdeHoy.click();
+  await enLectura();
+  expect(
+    psql(`select count(*) from public.entregas_guardia where servicio_id = '${j.servicioId}'`),
+  ).toBe("0");
+});
+
+test("arranque en Argus: «arrancan hoy con la Guardia B» en dos toques, y ese mismo día se cierra la entrega", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const { j, residenteB } = await conDosGuardias();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await entrarJefe(page, j);
+  await page.goto("/jefatura/guardias");
+  const fila = page.getByRole("button", { name: /Arranque en Argus/ });
+  await esperarHidratacion(fila);
+  await fila.click();
+  const dialogo = page.getByRole("dialog");
+  // Toque 1: la fecha (por omisión, hoy).
+  await expect(dialogo.locator("input[type=date]")).toHaveValue(diaDeGuardia(new Date()));
+  await dialogo.getByRole("button", { name: "Guardar" }).click();
+  // Toque 2: la guardia.
+  await expect(
+    dialogo.getByRole("heading", { name: /^¿Con qué guardia arrancan el / }),
+  ).toBeVisible();
+  // Un toque en la opción guarda (como en el resto de Configuración).
+  await dialogo.getByText("Guardia B", { exact: true }).click();
+  await expect(
+    page.getByText("Hoy cubre la Guardia B; mañana a las 07:00 entrega a la Guardia A").first(),
+  ).toBeVisible();
+  expect(
+    psql(
+      `select g.nombre from app.guardia_del_dia('${j.servicioId}', app.dia_de_guardia(now())) g`,
+    ),
+  ).toBe("B");
+  // Hacia atrás: ayer cubría la A, así que hoy a las 07:00 la A entregó a la B.
+  expect(
+    psql(
+      `select g.nombre from app.guardia_del_dia('${j.servicioId}', app.dia_de_guardia(now()) - 1) g`,
+    ),
+  ).toBe("A");
+
+  // Ese mismo día la entrega se cierra (antes de las 19:00 la cierra la A; después, la B).
+  const tarde = new Date().getTime() >= Date.parse(`${diaDeGuardia(new Date())}T19:00:00-06:00`);
+  const quien = tarde ? residenteB : j.residente;
+  await page.context().clearCookies();
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, quien)}`);
   await expect(page).toHaveURL(/\/hoy$/);
   await page.goto("/hoy/entrega");
   const e = embudoEntrega(page);
   await e.hastaElFinal();
-  await expect(e.pregunta).toHaveText(`Guardia ${entrega} entrega a Guardia ${recibe}`);
-  await expect(
-    e.actual.getByText(/^La entrega la cierran los residentes de la guardia · /),
-  ).toBeVisible();
-  await expect(e.actual.locator("[data-equipo]")).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "Entregar guardia" })).toHaveCount(0);
-
-  await page.context().clearCookies();
-  await entrarJefe(page, j);
-  await page.goto("/hoy/entrega");
-  await e.hastaElFinal();
-  await expect(e.pregunta).toHaveText(`Guardia ${entrega} entrega a Guardia ${recibe}`);
-  await expect(
-    e.actual.getByText(/^La entrega la cierran los residentes de la guardia · /),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Entregar guardia" })).toHaveCount(0);
-  expect(
-    psql(`select count(*) from public.entregas_guardia where servicio_id = '${j.servicioId}'`),
-  ).toBe("0");
+  await expect(e.pregunta).toHaveText(
+    tarde ? "Guardia B entrega a Guardia A" : "Guardia A entrega a Guardia B",
+  );
+  await e.actual.getByRole("button", { name: "Entregar guardia" }).click();
+  await expect(page.locator("[data-prueba=resultado-salida]:visible")).toHaveText(
+    "Entrega cerrada",
+  );
 });
 
 test("sin rotación de guardias la entrega se recorre, pero no se cierra ni inventa equipos", async ({

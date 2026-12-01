@@ -3,10 +3,12 @@
 #
 #   scripts/bd-reloj.sh "2026-11-30 07:57" ["2026-12-31 23:55" ...]
 #   BD_RELOJ_ACCION=probar scripts/bd-reloj.sh "07:05"      (hora sola = hoy en Mérida)
+#   BD_RELOJ_ACCION=demo scripts/bd-reloj.sh "07:02"        (la prueba de la demo: probar-demo.sh)
 #
 # Cómo: levanta un Postgres 16 DESECHABLE (initdb en un directorio temporal, puerto propio,
 # solo localhost) con libfaketime precargado y un desfase fijo respecto del reloj real; luego
-# corre scripts/bd-local.sh (todo, por omisión) contra él, con el mismo desfase en el cliente.
+# corre scripts/bd-local.sh (todo, por omisión) contra él, con el mismo desfase en el cliente; con
+# BD_RELOJ_ACCION=demo corre en su lugar scripts/probar-demo.sh (siembra, resiembra y retira).
 # El reloj avanza normalmente desde la hora pedida. Al terminar detiene y borra ese servidor.
 #
 # Por qué fuera de la base: un reloj desplazable dentro de Postgres (p. ej. app.ahora() leyendo
@@ -17,7 +19,7 @@
 # Requisitos: PostgreSQL 16 de servidor (initdb/pg_ctl) y libfaketime
 # (Debian/Ubuntu: apt-get install postgresql-16 faketime). No usa Docker.
 # Variables: BD_RELOJ_PUERTO (por omisión 55432; en paralelo, consecutivos), BD_RELOJ_ACCION
-# (todo|probar|reiniciar), BD_RELOJ_PARALELO=1 (todas las horas a la vez),
+# (todo|probar|reiniciar|demo), BD_RELOJ_PARALELO=1 (todas las horas a la vez),
 # BD_RELOJ_ZONA_SERVIDOR (timezone del servidor, UTC por omisión),
 # PG_BIN (directorio de initdb/pg_ctl), FAKETIME_LIB (ruta de libfaketime.so.1).
 set -euo pipefail
@@ -72,8 +74,10 @@ una_hora() {
   reloj="$(psql -X -At -h localhost -p "$puerto" -U postgres -d postgres \
     -c "select to_char(now() at time zone 'America/Merida', 'YYYY-MM-DD HH24:MI:SS (Dy)')")"
   echo "══ Mérida $reloj ══"
+  local guion=("$RAIZ/scripts/bd-local.sh" "$ACCION") bd=gestor_reloj
+  if [[ "$ACCION" == demo ]]; then guion=("$RAIZ/scripts/probar-demo.sh"); bd=gestor_reloj_demo; fi
   "${reloj_falso[@]}" PGHOST=localhost PGPORT="$puerto" PGUSER=postgres PGPASSWORD=postgres \
-    BD_LOCAL=gestor_reloj "$RAIZ/scripts/bd-local.sh" "$ACCION" || estado=$?
+    BD_LOCAL="$bd" "${guion[@]}" || estado=$?
   como "$PG_BIN/pg_ctl" -D "$dir/datos" -m fast stop >/dev/null 2>&1 || true
   return $estado
 }

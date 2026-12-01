@@ -934,18 +934,27 @@ export interface EntregaCerrada {
 }
 
 /**
- * Cierra la entrega de guardia (0185): de guardia a guardia. Qué guardia entrega y cuál recibe
- * lo decide la base con la rotación en ese instante; solo la cierra un residente. Se mandan
- * cuántos pacientes y el conteo por sección. Idempotente por clave (doble toque).
+ * Cierra la entrega de guardia (0185, 0187): de guardia a guardia. Qué guardia entrega y cuál
+ * recibe lo decide la base con la rotación en ese instante; solo la cierra un residente de la
+ * guardia que entrega. Se mandan cuántos pacientes, el conteo por sección y las guardias que
+ * mostraba la pantalla: si el relevo ya es otro, la base no registra nada (hint relevo_cambio).
+ * Idempotente por clave (doble toque).
  */
 export async function entregarGuardia(
   cliente: ClienteSupabase,
-  d: { clave: string; pacientes: number; secciones: Record<string, number> },
+  d: {
+    clave: string;
+    pacientes: number;
+    secciones: Record<string, number>;
+    /** Ids de la guardia que entrega y la que recibe según la pantalla. */
+    relevo?: { entrega: string; recibe: string } | null;
+  },
 ): Promise<EntregaCerrada> {
   const r = (await llamar(cliente, "fn_entregar_guardia", {
     p_clave_idempotencia: d.clave,
     p_pacientes: d.pacientes,
     p_secciones: d.secciones,
+    ...(d.relevo ? { p_entrega: d.relevo.entrega, p_recibe: d.relevo.recibe } : {}),
   })) as {
     id: string;
     entregada_en: string;

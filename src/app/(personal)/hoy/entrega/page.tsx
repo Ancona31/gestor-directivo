@@ -43,9 +43,9 @@ async function Contenido() {
       <EntregaGuardia
         entrega={entrega}
         relevo={relevoDeLaEntrega(guardia)}
-        // Solo los residentes la cierran; el jefe y los médicos de base la recorren en lectura.
-        // La base lo exige (app.fn_entregar_guardia); aquí solo se decide qué se ve.
-        puedeCerrar={quien.tipo === "residente"}
+        // Solo la guardia que entrega la cierra (0187); todos los demás la recorren en lectura.
+        // Lo dice la base (app.estado_entrega) con la misma regla que exige al cerrar.
+        estado={guardia?.entrega ?? null}
         esJefe={quien.esJefe}
       />
     </Reiniciable>

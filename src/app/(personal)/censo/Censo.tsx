@@ -13,6 +13,7 @@ import {
   EstadoVacio,
   FilaLista,
   Icono,
+  IndicadorActividad,
   Indicador,
   Insignia,
   Lista,
@@ -28,11 +29,16 @@ import {
   ETIQUETA_ESTADO,
   ETIQUETA_PENDIENTE,
   camaAjena,
+  fueraSinCama,
+  umbralEsperaCama,
+  porTiempoDeEspera,
   type EstadoEstancia,
 } from "@/lib/dominio/censo";
 import { crearPendienteAccion } from "../_piso/acciones";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
+import { useImprimirCenso } from "./imprimir";
 import { AvisoSesionVencida } from "../_piso/Estados";
+import { MarcaEspera, TiempoEspera } from "../_piso/EsperaCama";
 import { MarcaFuera } from "../_piso/FueraDeUnidad";
 import { AgregarPendiente, ENCABEZADO_COPIA, textoCopia, textoDiagnostico } from "../_piso/Ficha";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
@@ -103,6 +109,18 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
         </span>
       ) : p.cama ? (
         <span className="font-semibold">{p.cama}</span>
+      ) : p.fuera ? (
+        // Fuera de la unidad sin cama (0191): no espera cama mientras está fuera.
+        <span
+          className="inline-flex items-center gap-1 font-semibold text-texto-secundario"
+          title={p.fuera.cama_liberada ? `Se liberó la ${p.fuera.cama_liberada}` : "Sin cama"}
+        >
+          <Icono nombre="salir" tamano={12} grosor={2.2} />
+          Fuera
+        </span>
+      ) : p.espera_cama ? (
+        // Espera cama en Urgencias (0193): se lee dónde ("URG", "Pasillo 1") y cuánto lleva.
+        <CeldaEspera p={p} />
       ) : (
         <span className="inline-flex items-center gap-1 font-semibold text-naranja-texto">
           <Icono nombre="reloj" tamano={12} grosor={2.2} />
@@ -173,7 +191,14 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
           />
         ) : null}
         <MarcaAdjuntos p={p} />
-        {p.fuera ? <MarcaFueraFila f={p.fuera} conHace={false} className="text-pie" /> : null}
+        {p.fuera ? (
+          <MarcaFueraFila
+            f={p.fuera}
+            sinCama={fueraSinCama(p)}
+            conHace={false}
+            className="text-pie"
+          />
+        ) : null}
       </span>
     ),
   },
@@ -398,6 +423,7 @@ export function Censo(props: {
       }}
       umbralAntiguedad={props.censo.config.alerta_pendiente_horas}
       umbralFuera={props.censo.config.fuera_alerta_horas}
+      umbralEspera={umbralEsperaCama(props.censo.config)}
     >
       <Contenido {...props} />
     </ProveedorPiso>
@@ -415,10 +441,11 @@ function Contenido({
 }) {
   const piso = usePiso();
   const mando = useTeclaMando();
+  const { generando, imprimir } = useImprimirCenso();
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [medico, setMedico] = useState<string | null>(null);
-  const [estado, setEstado] = useState<EstadoEstancia | "graves" | null>(null);
+  const [estado, setEstado] = useState<EstadoEstancia | "graves" | "espera" | null>(null);
   const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
   const [activa, setActiva] = useState<string | null>(pacienteInicial);
   const [ocultas, setOcultas] = useState<string[]>(["ingreso", "valoraciones"]);
@@ -461,19 +488,24 @@ function Contenido({
 
   const visibles = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    return pacientes.filter((p) => {
+    const filtrados = pacientes.filter((p) => {
       if (filtro === "pendientes" && p.pendientes.length === 0) return false;
       if (filtro === "estancia" && !p.estanciaProlongada) return false;
       if (filtro === "sin_actualizar" && !p.faltaActualizacionHoy) return false;
       if (medico && (p.medico_tratante?.nombre ?? "Sin asignar") !== medico) return false;
       if (estado === "graves" && !p.grave) return false;
-      if (estado && estado !== "graves" && p.estadoEfectivo !== estado) return false;
+      if (estado === "espera" && !p.espera_cama) return false;
+      if (estado && estado !== "graves" && estado !== "espera" && p.estadoEfectivo !== estado)
+        return false;
       if (!q) return true;
       return `${p.paciente.nombre} ${p.paciente.nss ?? ""} ${p.cama ?? ""} ${textoDiagnostico(p)}`
         .toLowerCase()
         .includes(q);
     });
+    // "En espera de cama": quien lleva más tiempo esperando, primero.
+    return estado === "espera" ? porTiempoDeEspera(filtrados) : filtrados;
   }, [pacientes, busqueda, filtro, medico, estado]);
+  const esperan = useMemo(() => pacientes.filter((p) => p.espera_cama).length, [pacientes]);
 
   const elegido = activa ? (pacientes.find((p) => p.estancia_id === activa) ?? null) : null;
 
@@ -483,18 +515,24 @@ function Contenido({
     setActiva(p.estancia_id);
   }, []);
 
-  // ⌘F / Ctrl+F enfoca la búsqueda de la barra de herramientas (escritorio).
+  // ⌘F / Ctrl+F enfoca la búsqueda de la barra de herramientas (escritorio). ⌘P / Ctrl+P imprime
+  // el censo real (PDF del servicio) en lugar de la página.
   useEffect(() => {
     const alTeclear = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f" && window.innerWidth >= 1024) {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || window.innerWidth < 1024) return;
+      const tecla = e.key.toLowerCase();
+      if (tecla === "f") {
         e.preventDefault();
         buscador.current?.focus();
         buscador.current?.select();
+      } else if (tecla === "p" && !e.shiftKey) {
+        e.preventDefault();
+        void imprimir("escritorio");
       }
     };
     window.addEventListener("keydown", alTeclear);
     return () => window.removeEventListener("keydown", alTeclear);
-  }, []);
+  }, [imprimir]);
 
   const c = censo.contadores;
   const servicio = censo.servicio?.nombre ?? "Servicio";
@@ -575,6 +613,12 @@ function Contenido({
       marcada: estado === "graves",
       alElegir: () => setEstado("graves"),
     },
+    // 0193: los que esperan cama en Urgencias, el más antiguo primero.
+    {
+      etiqueta: `En espera de cama · ${esperan}`,
+      marcada: estado === "espera",
+      alElegir: () => setEstado("espera"),
+    },
     "separador" as const,
     ...ORDEN_ESTADO.map((e) => ({
       etiqueta: `${GRUPO_ESTADO[e]} · ${conteoEstado(e)}`,
@@ -586,9 +630,12 @@ function Contenido({
   // Lista del teléfono: graves arriba, luego por estado.
   const grupos = useMemo(() => {
     const graves = visibles.filter((p) => p.grave);
-    const resto = visibles.filter((p) => !p.grave);
+    // 0193: grupo propio de quien espera cama, el que lleva más tiempo primero.
+    const espera = porTiempoDeEspera(visibles.filter((p) => !p.grave && p.espera_cama));
+    const resto = visibles.filter((p) => !p.grave && !p.espera_cama);
     return [
       { clave: "graves", titulo: "Graves", filas: graves },
+      { clave: "espera", titulo: "En espera de cama", filas: espera },
       ...ORDEN_ESTADO.map((e) => ({
         clave: e,
         titulo: GRUPO_ESTADO[e],
@@ -611,10 +658,25 @@ function Contenido({
           }
           acciones={
             <Menu
-              etiqueta="Filtrar por médico tratante"
-              titulo="Médico tratante"
-              opciones={opcionesMedico}
-              disparador={<Icono nombre="persona" tamano={19} grosor={2.2} />}
+              etiqueta="Opciones del censo"
+              titulo="Censo"
+              opciones={[
+                {
+                  etiqueta: generando ? "Generando el censo…" : "Imprimir censo",
+                  icono: "imprimir",
+                  deshabilitada: generando,
+                  alElegir: () => void imprimir("telefono"),
+                },
+                "separador",
+                ...opcionesMedico,
+              ]}
+              disparador={
+                generando ? (
+                  <IndicadorActividad className="text-[19px]" />
+                ) : (
+                  <Icono nombre="mas-opciones" tamano={20} />
+                )
+              }
             />
           }
           encabezado={
@@ -689,7 +751,13 @@ function Contenido({
                 disparador={
                   <span className="inline-flex items-center gap-1.5">
                     <Icono nombre="filtro" tamano={16} />
-                    {estado ? (estado === "graves" ? "Graves" : GRUPO_ESTADO[estado]) : "Estado"}
+                    {estado
+                      ? estado === "graves"
+                        ? "Graves"
+                        : estado === "espera"
+                          ? "En espera de cama"
+                          : GRUPO_ESTADO[estado]
+                      : "Estado"}
                   </span>
                 }
                 claseDisparador={claseBotonBarra(estado !== null)}
@@ -737,6 +805,17 @@ function Contenido({
                 activo={densidad === "comoda"}
               >
                 <Icono nombre="densidad" tamano={16} />
+              </BotonHerramienta>
+              <BotonHerramienta
+                etiqueta="Imprimir censo"
+                atajo={`${mando}P`}
+                onClick={() => void imprimir("escritorio")}
+                aria-busy={generando || undefined}
+                aria-disabled={generando || undefined}
+                data-generando={generando ? "si" : undefined}
+              >
+                {generando ? <IndicadorActividad /> : <Icono nombre="imprimir" tamano={16} />}
+                <span aria-hidden="true">{generando ? "Generando…" : "Imprimir"}</span>
               </BotonHerramienta>
               <EnlaceTransicion
                 href="/censo/ingresar"
@@ -887,7 +966,15 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
     <FilaLista
       onClick={alAbrir}
       etiqueta={`${p.paciente.nombre}, ${textoCama(p.cama, camaAjena(p))}${p.pendientes.length ? `, ${plural(p.pendientes.length, "pendiente", "pendientes")}` : ""}`}
-      inicio={<CajaCama cama={p.cama} ajena={camaAjena(p)} semaforo={semaforoDe(p)} />}
+      inicio={
+        <CajaCama
+          cama={p.cama}
+          ajena={camaAjena(p)}
+          fuera={!!p.fuera}
+          espera={!!p.espera_cama}
+          semaforo={semaforoDe(p)}
+        />
+      }
       titulo={
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate font-semibold">{p.paciente.nombre}</span>
@@ -900,9 +987,11 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
         </span>
       }
       detalle={
-        // Fuera de la unidad: la marca ocupa la línea de datos (sigue en su cama, apartada).
+        // Fuera de la unidad: la marca ocupa la línea de datos (su cama apartada, o "sin cama").
         p.fuera ? (
-          <MarcaFueraFila f={p.fuera} className="max-w-full" />
+          <MarcaFueraFila f={p.fuera} sinCama={fueraSinCama(p)} className="max-w-full" />
+        ) : p.espera_cama ? (
+          <MarcaEsperaFila e={p.espera_cama} className="max-w-full" />
         ) : (
           <span className="line-clamp-1">
             {p.paciente.edad} a · {p.paciente.sexo ?? "—"} ·{" "}
@@ -929,6 +1018,31 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
       }
     />
   );
+}
+
+/** Celda de cama de quien espera: "Pasillo 1" (o "URG") y su tiempo debajo. */
+function CeldaEspera({ p }: { p: PacienteDelCenso }) {
+  const piso = usePiso();
+  const e = p.espera_cama!;
+  const lugar = e.ubicacion.trim() || "URG";
+  return (
+    <span
+      data-celda-espera=""
+      className="inline-flex max-w-full min-w-0 flex-col leading-tight font-semibold text-naranja-texto"
+      title={`Espera cama en ${lugar}`}
+    >
+      <span className="truncate">{lugar}</span>
+      <span className="text-pie font-normal text-texto-secundario">
+        <TiempoEspera e={e} umbral={piso.umbralEspera} />
+      </span>
+    </span>
+  );
+}
+
+/** La marca "Espera cama · …" con el umbral del jefe. */
+function MarcaEsperaFila(props: Omit<Parameters<typeof MarcaEspera>[0], "umbral">) {
+  const piso = usePiso();
+  return <MarcaEspera {...props} umbral={piso.umbralEspera} />;
 }
 
 /** La marca "Fuera · …" con el umbral del jefe (contexto del piso). */

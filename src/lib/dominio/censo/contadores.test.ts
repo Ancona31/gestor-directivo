@@ -32,6 +32,25 @@ describe("contadores del encabezado", () => {
     expect(c.ocupacion).toEqual({ ocupadas: 5, camas: 10, porcentaje: 50, sobreocupacion: 0 });
   });
 
+  it("fuera de la unidad sin cama (0191): no ocupa ni espera cama mientras está fuera", () => {
+    const fuera = { salio_en: horasAntes(2) };
+    const c2 = contadoresEncabezado(
+      [
+        filaPrueba({ cama: "1" }),
+        filaPrueba({ cama: null, fuera: fuera as never }),
+        filaPrueba({ cama: "2", fuera: fuera as never }),
+        filaPrueba({ cama: null }),
+      ],
+      { ingresos: 0, egresos: 0, cirugiasRealizadas: 0 },
+      4,
+      AHORA,
+    );
+    expect(c2.hospitalizados).toBe(4);
+    expect(c2.fueraSinCama).toBe(1);
+    expect(c2.enEsperaDeCama).toBe(1);
+    expect(c2.ocupacion.ocupadas).toBe(3);
+  });
+
   it("pendientes de egresar: listos, demorados y prealtas cumplidas", () => {
     expect(c.pendientesDeEgresar).toBe(3);
   });

@@ -84,13 +84,13 @@ select app.fecha_merida(now()) is not null;  -- calentar
 do $$
 begin
   assert has_function_privilege('authenticated',
-    'app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.fn_regreso_a_unidad(uuid, timestamptz, uuid)', 'EXECUTE');
+    'app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_regreso_a_unidad(uuid, timestamptz, uuid, text, boolean)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_deshacer_salida_unidad(uuid, text)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_configurar_alerta_fuera(integer)', 'EXECUTE');
   assert not has_function_privilege('anon',
-    'app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_regreso_a_unidad(uuid, timestamptz, uuid)', 'EXECUTE');
+    'app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_regreso_a_unidad(uuid, timestamptz, uuid, text, boolean)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.salida_unidad_egreso()', 'EXECUTE');
   assert has_table_privilege('authenticated', 'public.salidas_de_unidad', 'SELECT');
   assert not has_table_privilege('authenticated', 'public.salidas_de_unidad', 'INSERT, UPDATE, DELETE, TRUNCATE');
@@ -125,8 +125,9 @@ begin
   assert not exists (select from public.salidas_de_unidad where estancia_id = pg_temp.k('o1'));
 
   -- Sale a un estudio, con hora de hace 20 minutos y clave.
+  -- (0191: con cama propia hay que decir si se guarda; aquí, apartada como siempre.)
   r := app.fn_sale_de_unidad(pg_temp.k('o1'), '  HGZ   de prueba 1 ', 'estudio', 'ignorado', now() - interval '20 minutes',
-                             '00000000-0000-0000-0000-00000165c1a1');
+                             '00000000-0000-0000-0000-00000165c1a1', true);
   perform pg_temp.guardar('s1', (r ->> 'id')::uuid);
   assert r ->> 'destino' = 'HGZ de prueba 1' and r ->> 'motivo' = 'estudio' and r -> 'motivo_texto' = 'null'::jsonb, r::text;
   assert not (r ->> 'repetida')::boolean and r ->> 'cama' = '101';
@@ -189,7 +190,7 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_sale_de_unidad('%s', 'HGZ', 'estudio')$q$, pg_temp.k('mi')))
          like 'P0001: Está en cama de otro servicio%';
   -- Otro motivo: "Otro" exige y guarda su texto.
-  perform app.fn_sale_de_unidad(pg_temp.k('o2'), 'UMAE de prueba', 'otro', ' Hemodiálisis ');
+  perform app.fn_sale_de_unidad(pg_temp.k('o2'), 'UMAE de prueba', 'otro', ' Hemodiálisis ', p_guarda_cama => true);
   assert (select motivo_texto from public.salidas_de_unidad where estancia_id = pg_temp.k('o2') and cierre is null) = 'Hemodiálisis';
 end $$;
 
@@ -253,12 +254,12 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_deshacer_salida_unidad('%s', 'regreso')$q$, pg_temp.k('s1'))) like 'P0001:%';
 
   -- Una nueva salida y su regreso; con el regreso dentro no se deshace la salida.
-  perform pg_temp.guardar('s2', (app.fn_sale_de_unidad(pg_temp.k('o1'), 'HGZ de prueba 1', 'interconsulta') ->> 'id')::uuid);
+  perform pg_temp.guardar('s2', (app.fn_sale_de_unidad(pg_temp.k('o1'), 'HGZ de prueba 1', 'interconsulta', p_guarda_cama => true) ->> 'id')::uuid);
   perform app.fn_regreso_a_unidad(pg_temp.k('o1'));
   assert pg_temp.error_de(format($q$select app.fn_deshacer_salida_unidad('%s', 'salida')$q$, pg_temp.k('s2')))
          like 'P0001: Ya regresó%';
   -- Una tercera salida abierta: el regreso de la segunda ya no se deshace.
-  perform pg_temp.guardar('s3', (app.fn_sale_de_unidad(pg_temp.k('o1'), 'UMAE de prueba', 'procedimiento') ->> 'id')::uuid);
+  perform pg_temp.guardar('s3', (app.fn_sale_de_unidad(pg_temp.k('o1'), 'UMAE de prueba', 'procedimiento', p_guarda_cama => true) ->> 'id')::uuid);
   assert pg_temp.error_de(format($q$select app.fn_deshacer_salida_unidad('%s', 'regreso')$q$, pg_temp.k('s2')))
          like 'P0001: Hubo otra salida después%';
 end $$;

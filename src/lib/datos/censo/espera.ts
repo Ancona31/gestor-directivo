@@ -1,0 +1,39 @@
+/**
+ * Espera de cama (0193): envoltorios de app.fn_espera_cama (dónde espera y desde cuándo) y
+ * app.fn_configurar_alerta_espera_cama (umbral del jefe). Con el cliente de la sesión de quien
+ * captura: la base valida servicio, rol y reglas. Nunca con la clave de servicio.
+ */
+import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { EsperaCama } from "@/lib/dominio/censo";
+import { errorCenso } from "./errores";
+
+/**
+ * Dónde espera (vacío = "URG") y, si se da, desde cuándo (no futura, no de hace más de 72 h).
+ * `aproximada`: no se sabe cuándo llegó; la base la cuenta desde el ingreso y la marca (0195).
+ */
+export async function fijarEsperaCama(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: { ubicacion?: string; desde?: string; aproximada?: boolean },
+): Promise<EsperaCama> {
+  const { data, error } = await cliente.schema("app").rpc("fn_espera_cama", {
+    p_estancia: estanciaId,
+    ...(d.ubicacion ? { p_ubicacion: d.ubicacion } : {}),
+    ...(d.desde ? { p_desde: d.desde } : {}),
+    ...(d.aproximada && !d.desde ? { p_aproximada: true } : {}),
+  });
+  if (error) throw errorCenso(error);
+  return data as unknown as EsperaCama;
+}
+
+/** Solo el jefe: horas esperando cama a partir de las cuales se resalta (1 a 72). */
+export async function configurarAlertaEsperaCama(
+  cliente: ClienteSupabase,
+  horas: number,
+): Promise<number> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_configurar_alerta_espera_cama", { p_horas: horas });
+  if (error) throw errorCenso(error);
+  return Number(data);
+}

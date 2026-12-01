@@ -6,9 +6,11 @@ import { camasDelCatalogo, estancia, fijarUnidadesDestino, pacienteEn } from "./
 /**
  * "Fuera de la unidad" (decisión del 30 nov, última sección) contra el Supabase local, con la
  * fricción medida desde la ficha ("Fila" = abrir al paciente en el censo = 1 toque):
- *   sale de la unidad (lista del jefe, Estudio, Ahora, confirmar) 7 · regresó 2 · regresó y
- *   volvió a otra cama 4 · regresó a otra hora (escrita) 4 + 1 escrito.
- * Su cama queda apartada: no se libera, no se ofrece y la ocupación no cambia.
+ *   sale de la unidad (lista del jefe, Estudio, Ahora, Se guarda, confirmar) 8 · regresó 2 ·
+ *   regresó y volvió a otra cama 4 · regresó a otra hora (escrita) 4 + 1 escrito.
+ * Con "Se guarda" su cama queda apartada: no se libera, no se ofrece y la ocupación no cambia.
+ * "Se libera" y lo que sigue (liberar después, «Liberar y usar», regresó pidiendo cama):
+ * fuera-cama.spec.ts.
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.use({ viewport: { width: 390, height: 844 } });
@@ -93,7 +95,7 @@ function salioHace(estanciaId: string, horas: number) {
         commit;`);
 }
 
-test("sale de la unidad en 7 toques: su cama queda apartada; regresó en 2 y volvió a otra cama en 4", async ({
+test("sale de la unidad en 8 toques (se guarda): su cama queda apartada; regresó en 2 y volvió a otra cama en 4", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
@@ -114,10 +116,13 @@ test("sale de la unidad en 7 toques: su cama queda apartada; regresó en 2 y vol
   await m.toca(opcion(page, /^Estudio/));
   await expect(pregunta(page)).toHaveText("¿A qué hora salió?");
   await m.toca(opcion(page, /^Ahora/));
+  // 0191: sin opción preseleccionada (un toque más que antes).
+  await expect(pregunta(page)).toHaveText("¿Se guarda su cama?");
+  await m.toca(opcion(page, /^Se guarda/));
   await expect(embudo(page).getByText("Su cama 101 queda apartada")).toBeVisible();
   await m.toca(opcion(page, "Registrar salida"));
   await expect(resultado(page)).toHaveText("Fuera de la unidad");
-  expect(m.toques, "sale de la unidad").toBeLessThanOrEqual(7);
+  expect(m.toques, "sale de la unidad").toBeLessThanOrEqual(8);
   expect(m.escritos.size).toBe(0);
 
   // En la base: abierta, con destino y motivo; la cama sigue suya y ocupada.
@@ -185,6 +190,7 @@ test("Deshacer la salida; regresó a otra hora; Hoy en el piso con «Regresó» 
   await embudo(page).getByLabel("Motivo", { exact: true }).fill("Hemodiálisis");
   await opcion(page, "Continuar").click();
   await opcion(page, /^Ahora/).click();
+  await opcion(page, /^Se guarda/).click();
   await opcion(page, "Registrar salida").click();
   await expect(resultado(page)).toHaveText("Fuera de la unidad");
   await page.getByRole("button", { name: "Deshacer" }).click();
@@ -199,6 +205,7 @@ test("Deshacer la salida; regresó a otra hora; Hoy en el piso con «Regresó» 
   await opcion(page, "Continuar").click();
   await opcion(page, /^Interconsulta/).click();
   await opcion(page, /^Ahora/).click();
+  await opcion(page, /^Se guarda/).click();
   await opcion(page, "Registrar salida").click();
   await expect(resultado(page)).toHaveText("Fuera de la unidad");
   salioHace(estanciaId, 9);
@@ -288,6 +295,7 @@ test("estando fuera pasa a cama de otro servicio: la salida se cierra sola y des
     p_estancia: estanciaId,
     p_destino: "HGZ de prueba 1",
     p_motivo: "estudio",
+    p_guarda_cama: true,
   });
   // Entrevista 4 (0179): antes pedía "Regresó" primero; ahora el pase cierra la salida.
   await llamar("fn_pasa_a_otro_servicio", {
@@ -345,11 +353,13 @@ test("entrega de guardia: sección «Fuera de la unidad» entre detenidos y labo
     p_estancia: fuera.estanciaId,
     p_destino: "HGZ de prueba 1",
     p_motivo: "estudio",
+    p_guarda_cama: true,
   });
   await llamar("fn_sale_de_unidad", {
     p_estancia: volvio.estanciaId,
     p_destino: "UMAE de prueba",
     p_motivo: "interconsulta",
+    p_guarda_cama: true,
   });
   await llamar("fn_regreso_a_unidad", { p_estancia: volvio.estanciaId });
   await entrarComoResidente(page, s);

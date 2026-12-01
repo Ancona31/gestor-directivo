@@ -23,6 +23,12 @@ import {
   ETIQUETA_ESTADO,
   ETIQUETA_GRUPO,
   camaAjena,
+  fueraSinCama,
+  umbralEsperaCama,
+  esperaPasaDelUmbral,
+  lugarEspera,
+  porTiempoDeEspera,
+  type EsperaCama,
   fueraPasaDelUmbral,
   horaCorta,
   queYDonde,
@@ -40,11 +46,13 @@ import {
 } from "@/lib/dominio/censo";
 import { pendienteConFoto } from "../_piso/FotoDePendiente";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
+import { TiempoEspera } from "../_piso/EsperaCama";
 import { HaceFuera, useRegresar } from "../_piso/FueraDeUnidad";
 import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
 import { AvisoSesionVencida } from "../_piso/Estados";
 import type { GuardiaEn } from "@/lib/datos/guardias";
 import { textoDiagnostico } from "../_piso/Ficha";
+import { LineaEntrega } from "../_piso/LineaEntrega";
 import { LineaGuardia } from "../_piso/LineaGuardia";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
 import {
@@ -81,6 +89,8 @@ interface FilaPaciente {
   delJefe?: boolean;
   /** Fuera de la unidad: su antigüedad (umbral propio) y "Regresó" de un toque. */
   fuera?: SalidaDeUnidad;
+  /** Esperando cama (0193): cuánto lleva (umbral propio). */
+  espera?: EsperaCama;
 }
 
 interface DefLista {
@@ -131,6 +141,7 @@ export function HoyEnElPiso(props: {
       }}
       umbralAntiguedad={props.censo.config.alerta_pendiente_horas}
       umbralFuera={props.censo.config.fuera_alerta_horas}
+      umbralEspera={umbralEsperaCama(props.censo.config)}
     >
       <Contenido {...props} />
     </ProveedorPiso>
@@ -187,7 +198,14 @@ function Contenido({
   }, [hoy.pendientes_por_tipo, piso]);
 
   const ocupacion = hoy.ocupacion;
-  const enEspera = censo.pacientes.filter((p) => p.cama === null && !camaAjena(p));
+  // En espera de cama (0193): sin cama propia ni ajena y en la unidad (fuera sin cama no espera);
+  // quien lleva más tiempo esperando, primero.
+  const enEspera = porTiempoDeEspera(
+    censo.pacientes.filter((p) => p.cama === null && !camaAjena(p) && !fueraSinCama(p)),
+  );
+  const esperaMucho = enEspera.filter((p) =>
+    esperaPasaDelUmbral(p.espera_cama, piso.umbralEspera),
+  ).length;
   const enOtro = censo.pacientes.filter((p) => camaAjena(p));
   // Fuera de la unidad: siguen en su cama (apartada); solo se cuentan aparte.
   const fuera = censo.pacientes.filter((p) => p.fuera);
@@ -372,7 +390,15 @@ function Contenido({
           icono: "cama",
           color: "naranja",
           vacio: "Nadie espera cama.",
-          filas: enEspera.map((p) => filaCenso(p, textoDiagnostico(p))),
+          filas: enEspera.map((p) => ({
+            ...filaCenso(
+              p,
+              p.espera_cama
+                ? `${lugarEspera(p.espera_cama)} · ${textoDiagnostico(p)}`
+                : textoDiagnostico(p),
+            ),
+            espera: p.espera_cama ?? undefined,
+          })),
         };
       case "otr":
         return {
@@ -391,7 +417,12 @@ function Contenido({
           color: "gris",
           vacio: "Nadie está fuera de la unidad.",
           filas: fuera.map((p) => ({
-            ...filaCenso(p, `${queYDonde(p.fuera!)} · desde ${horaCorta(p.fuera!.salio_en)}`),
+            ...filaCenso(
+              p,
+              `${queYDonde(p.fuera!)} · desde ${horaCorta(p.fuera!.salio_en)}${
+                fueraSinCama(p) ? " · sin cama" : ""
+              }`,
+            ),
             fuera: p.fuera!,
           })),
         };
@@ -663,7 +694,12 @@ function Contenido({
               className="esquina-continua flex flex-col gap-1 rounded-grupo bg-superficie px-4 pt-3.5 pb-2"
             >
               <header className="flex items-start gap-3">
-                <CajaCama cama={m.cama} ajena={p ? camaAjena(p) : false} tamano="chico" />
+                <CajaCama
+                  cama={m.cama}
+                  ajena={p ? camaAjena(p) : false}
+                  fuera={!!p?.fuera}
+                  tamano="chico"
+                />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="flex min-w-0 items-center gap-2">
                     <button
@@ -748,9 +784,16 @@ function Contenido({
                 className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
               >
                 <Icono nombre="documento" tamano={16} grosor={2.2} />
-                <span className="whitespace-nowrap">
-                  Entregar<span className="max-sm:hidden"> guardia</span>
-                </span>
+                {/* Solo la guardia que entrega la cierra (0187); los demás la abren en lectura. */}
+                {guardiaHoy?.entrega?.puedo_cerrar ? (
+                  <span className="whitespace-nowrap">
+                    Entregar<span className="max-sm:hidden"> guardia</span>
+                  </span>
+                ) : (
+                  <span className="whitespace-nowrap">
+                    Entrega<span className="max-sm:hidden"> de guardia</span>
+                  </span>
+                )}
               </EnlaceTransicion>
             </>
           }
@@ -787,7 +830,16 @@ function Contenido({
                   </>
                 ) : null}
                 <span aria-hidden="true">·</span>
-                <CifraLinea n={enEspera.length} texto="en espera" alTocar={() => setLista("esp")} />
+                <CifraLinea
+                  n={enEspera.length}
+                  texto={
+                    esperaMucho
+                      ? `esperando cama (${esperaMucho} más de ${piso.umbralEspera} h)`
+                      : "esperando cama"
+                  }
+                  alerta={esperaMucho > 0}
+                  alTocar={() => setLista("esp")}
+                />
                 <span aria-hidden="true">·</span>
                 <CifraLinea
                   n={enOtro.length}
@@ -811,6 +863,7 @@ function Contenido({
                 ) : null}
               </p>
               <LineaGuardia guardia={guardiaHoy} className="mt-1" />
+              <LineaEntrega guardia={guardiaHoy} ahora={hoy.generado_en} className="mt-1" />
             </>
           }
         >
@@ -1011,7 +1064,13 @@ function ListaModal({
             key={f.clave}
             className="relative flex min-h-fila items-center gap-3 px-3 py-2.5 after:absolute after:right-0 after:bottom-0 after:left-[3.9rem] after:h-px after:bg-separador after:content-[''] last:after:hidden"
           >
-            <CajaCama cama={f.cama} ajena={p ? camaAjena(p) : false} tamano="chico" />
+            <CajaCama
+              cama={f.cama}
+              ajena={p ? camaAjena(p) : false}
+              fuera={!!p?.fuera}
+              espera={!!p?.espera_cama}
+              tamano="chico"
+            />
             <button
               type="button"
               disabled={!p}
@@ -1036,6 +1095,11 @@ function ListaModal({
               {f.fuera ? (
                 <span className="text-pie text-texto-secundario">
                   <HaceFuera f={f.fuera} umbral={piso.umbralFuera} />
+                </span>
+              ) : null}
+              {f.espera ? (
+                <span className="text-pie text-texto-secundario">
+                  Esperando <TiempoEspera e={f.espera} umbral={piso.umbralEspera} />
                 </span>
               ) : null}
               {f.nuevo || f.delJefe || f.desde ? (
@@ -1102,7 +1166,12 @@ function ListaModal({
                 disabled={ocupado}
                 aria-label={`Regresó: ${f.nombre}`}
                 onClick={() =>
-                  regresar({ estanciaId: f.estanciaId!, nombre: f.nombre, cama: f.cama })
+                  regresar({
+                    estanciaId: f.estanciaId!,
+                    nombre: f.nombre,
+                    cama: f.cama,
+                    camaLiberada: p && fueraSinCama(p) ? (p.fuera?.cama_liberada ?? null) : null,
+                  })
                 }
                 className="boton-resorte inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento disabled:opacity-50"
               >

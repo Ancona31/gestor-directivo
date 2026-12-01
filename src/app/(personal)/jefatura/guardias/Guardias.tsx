@@ -14,8 +14,11 @@ import {
 } from "@/componentes/ui";
 import {
   detalleResidente,
+  guardiaPorAncla,
+  ordenDesdeAncla,
   ordenQueEmpiezaEn,
   siguienteNombreGuardia,
+  sumarDias,
 } from "@/lib/dominio/guardias";
 import { fechaCorta, moverEnRol, periodo, TIPOS_AUSENCIA } from "@/lib/dominio/plantilla";
 import {
@@ -23,6 +26,7 @@ import {
   crearGuardia,
   fijarRotacion,
   iniciarGuardias,
+  ordenarRotacion,
   renombrarGuardia,
 } from "../acciones";
 import type { DiaDeGuardia, Guardias as DatosGuardias, PersonaFicha } from "../datos";
@@ -41,8 +45,9 @@ interface EdicionAbierta {
 
 /**
  * Guardias de residentes: rotación en orden fijo, una guardia por día (de 07:00 a 07:00) y sin
- * saltar, a partir de una fecha de arranque. Sin ajustes a mano por fecha (decisión del dueño,
- * 30 nov); las ausencias sí cuentan: quien falta se ve.
+ * saltar. El arranque es un ancla (0186): «Las guardias en Argus arrancan el 1 dic con la
+ * Guardia B» fija la fase del ciclo, que se calcula hacia adelante y hacia atrás. Sin ajustes a
+ * mano por fecha (decisión del dueño, 30 nov); las ausencias sí cuentan: quien falta se ve.
  */
 export function Guardias({
   datos,
@@ -60,9 +65,17 @@ export function Guardias({
   const anio = Number(hoy.slice(0, 4));
   const porId = new Map(datos.catalogo.map((g) => [g.id, g]));
   const activas = datos.catalogo.filter((g) => g.activa);
+  // El orden guardado empieza en el ancla (orden[0] cubre ese día).
   const ordenActual = datos.rotacion?.orden ?? [];
+  const ancla = datos.rotacion ? (datos.rotacion.ancla ?? datos.rotacion.desde) : null;
   const hoyCubre = datos.calendario[0];
   const manana = datos.calendario[1];
+  const nombre = (id: string | null | undefined) => (id ? (porId.get(id)?.nombre ?? "?") : "—");
+  /** «Hoy cubre la Guardia B; mañana a las 07:00 entrega a la Guardia C». */
+  const resumenDelCiclo = (orden: readonly string[], dia: string) =>
+    orden.length
+      ? `Hoy cubre la Guardia ${nombre(guardiaPorAncla(orden, dia, datos.hoy))}; mañana a las 07:00 entrega a la Guardia ${nombre(guardiaPorAncla(orden, dia, sumarDias(datos.hoy, 1)))}`
+      : "";
   const miembros = (id: string) => residentes.filter((r) => r.guardia?.id === id).length;
   const sinGuardia = residentes.filter((r) => !r.guardia);
   const ausencias = residentes
@@ -78,7 +91,7 @@ export function Guardias({
           <EstadoVacio
             icono="reloj-arena"
             titulo="Aún no hay guardias"
-            descripcion="¿Cuántas guardias tiene el servicio? Se crean con letras (A, B, C…) y rotan una por día, de 07:00 a 07:00, empezando hoy con la A. Después puedes renombrarlas o cambiar el orden."
+            descripcion="¿Cuántas guardias tiene el servicio? Se crean con letras (A, B, C…) y rotan una por día, de 07:00 a 07:00. Después dices con qué guardia arrancan en Argus, renombras o cambias el orden."
           />
           <div className="flex flex-wrap justify-center gap-2">
             {[3, 4, 5, 6].map((n) => (
@@ -89,7 +102,9 @@ export function Guardias({
                 onClick={() =>
                   guardar(
                     () => iniciarGuardias(n),
-                    () => ({ mensaje: `Listas ${n} guardias; hoy cubre la A.` }),
+                    () => ({
+                      mensaje: `Listas ${n} guardias; hoy cubre la A. Si el hospital ya va a media rotación, indica el arranque.`,
+                    }),
                   )
                 }
               >
@@ -115,38 +130,51 @@ export function Guardias({
       },
       guardar: (valor) => {
         if (typeof valor !== "string") return;
-        const nuevo = ordenQueEmpiezaEn(ordenActual, valor);
+        // Mismo ancla (su fecha no cambia), con la fase que pone a la elegida hoy.
+        const fecha = ancla ?? datos.hoy;
+        const nuevo = ordenDesdeAncla(ordenQueEmpiezaEn(ordenActual, valor), datos.hoy, fecha);
         guardar(
-          () => fijarRotacion(datos.hoy, nuevo),
-          () => ({ mensaje: `Hoy cubre la guardia ${porId.get(valor)?.nombre}; sigue el orden.` }),
+          () => fijarRotacion(fecha, nuevo),
+          () => ({ mensaje: `${resumenDelCiclo(nuevo, fecha)}.` }),
           (ok) => ok && setEdicion(null),
         );
       },
     });
   }
 
+  // «Las guardias en Argus arrancan el [fecha] con la [guardia]»: dos toques (la fecha, por
+  // omisión hoy, y la guardia). La fecha es solo un ancla: el ciclo sigue hacia atrás y adelante.
   function arranque() {
+    const activasEnOrden = ordenActual.filter((id) => porId.get(id)?.activa);
     setEdicion({
-      titulo: "Fecha de arranque",
-      descripcion: "El día en que empezó (o empieza) la rotación. Ese día cubre la que elijas.",
-      definicion: { tipo: "fecha", valor: datos.rotacion?.desde ?? datos.hoy },
+      titulo: "¿Qué día arrancan las guardias en Argus?",
+      descripcion:
+        "Cualquier día sirve (hoy, o uno pasado si el hospital ya va a media rotación): con ese día y su guardia se sabe quién cubre cada día, hacia adelante y hacia atrás.",
+      definicion: { tipo: "fecha", valor: datos.hoy },
       guardar: (fecha) => {
         if (typeof fecha !== "string" || !fecha) return;
+        // Por omisión, la que ya cubre ese día (al instalar, la primera).
+        const actual =
+          ancla && ordenActual.length ? guardiaPorAncla(ordenActual, ancla, fecha) : null;
         setEdicion({
-          titulo: `¿Quién cubre el ${fechaCorta(fecha, anio)}?`,
+          titulo: `¿Con qué guardia arrancan el ${fechaCorta(fecha, anio)}?`,
+          descripcion:
+            "Rige desde el relevo de hoy. Las entregas ya registradas no cambian: guardan sus guardias.",
           definicion: {
             tipo: "opcion",
-            valor: null,
-            opciones: ordenActual
-              .filter((id) => porId.get(id)?.activa)
-              .map((id) => ({ valor: id, etiqueta: `Guardia ${porId.get(id)?.nombre}` })),
+            valor: actual && activasEnOrden.includes(actual) ? actual : (activasEnOrden[0] ?? null),
+            opciones: activasEnOrden.map((id) => ({
+              valor: id,
+              etiqueta: `Guardia ${porId.get(id)?.nombre}`,
+            })),
           },
           guardar: (valor) => {
             if (typeof valor !== "string") return;
+            const nuevo = ordenQueEmpiezaEn(activasEnOrden, valor);
             guardar(
-              () => fijarRotacion(fecha, ordenQueEmpiezaEn(ordenActual, valor)),
+              () => fijarRotacion(fecha, nuevo),
               () => ({
-                mensaje: `La rotación arranca el ${fechaCorta(fecha, anio)} con la guardia ${porId.get(valor)?.nombre}.`,
+                mensaje: `Las guardias en Argus arrancan el ${fechaCorta(fecha, anio)} con la Guardia ${nombre(valor)}. ${resumenDelCiclo(nuevo, fecha)}.`,
               }),
               (ok) => ok && setEdicion(null),
             );
@@ -157,11 +185,9 @@ export function Guardias({
   }
 
   function guardarOrden(nuevo: string[]) {
-    // Hoy no cambia: la de hoy queda primera y desde mañana sigue el orden nuevo.
-    const deHoy = hoyCubre?.guardia?.id;
-    const desdeHoy = deHoy && nuevo.includes(deHoy) ? ordenQueEmpiezaEn(nuevo, deHoy) : nuevo;
+    // Hoy no cambia: la de hoy sigue cubriendo y desde mañana sigue el orden nuevo (0186).
     guardar(
-      () => fijarRotacion(datos.hoy, desdeHoy),
+      () => ordenarRotacion(nuevo),
       () => ({
         mensaje: `Orden guardado: ${nuevo.map((id) => porId.get(id)?.nombre).join(" → ")}.`,
       }),
@@ -295,15 +321,20 @@ export function Guardias({
         {/* Rotación */}
         <Lista
           titulo="Rotación"
-          pie="Hoy no cambia: lo que ajustes rige desde la guardia que está cubriendo hoy en adelante."
+          pie="Lo que ajustes rige desde la guardia que está cubriendo hoy en adelante; las entregas ya registradas no cambian."
         >
           <FilaLista
             icono="calendario"
             colorIcono="indigo"
-            titulo="Fecha de arranque"
+            titulo="Arranque en Argus"
+            detalle={
+              hoyCubre?.guardia && manana?.guardia
+                ? `Hoy cubre la Guardia ${hoyCubre.guardia.nombre}; mañana a las 07:00 entrega a la Guardia ${manana.guardia.nombre}`
+                : "Indica el día y la guardia con que arrancan"
+            }
             valor={
-              datos.rotacion
-                ? `${fechaCorta(datos.rotacion.desde, anio)} · ${porId.get(datos.rotacion.orden[0])?.nombre ?? ""}`
+              ancla && ordenActual.length
+                ? `${fechaCorta(ancla, anio)} · Guardia ${nombre(ordenActual[0])}`
                 : "Sin fecha"
             }
             onClick={arranque}

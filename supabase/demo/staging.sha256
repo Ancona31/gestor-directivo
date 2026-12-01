@@ -1,0 +1,6 @@
+# Huella (sha256) del ref del proyecto de Supabase de STAGING. La demo solo corre si los secretos
+# del workflow apuntan a ese proyecto. Se escribe una sola vez, con el ref que se ve en la URL del
+# panel de Supabase (https://supabase.com/dashboard/project/<ref>):
+#   printf %s "<ref>" | sha256sum
+# y se pega abajo (64 caracteres hexadecimales, en su propio renglón). Vacía = la demo no corre.
+035896853448e5b8238af7d4cc20dbc812913cdeb5f3e5a1ab2b094d2f29a171

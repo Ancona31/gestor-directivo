@@ -70,6 +70,11 @@ export interface ConfigCenso {
    */
   fuera_alerta_horas: number;
   /**
+   * Horas esperando cama (en Urgencias) a partir de las cuales se resalta (0193; de fábrica 8). Lo
+   * cambia el jefe en Configuración › Servicio. Regla: `esperaPasaDelUmbral` (espera.ts).
+   */
+  espera_cama_alerta_horas: number;
+  /**
    * Días de vigencia de los laboratorios prequirúrgicos desde la fecha de toma (0152/0155; de
    * fábrica 30). Lo cambia el jefe en Configuración › Servicio. Regla: `diasRestantesLab`
    * (vigencia.ts), espejo de app.lab_dias_restantes.
@@ -142,6 +147,7 @@ export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
   unidades_destino: [],
   alerta_pendiente_horas: 72,
   fuera_alerta_horas: 8,
+  espera_cama_alerta_horas: 8,
   vigencia_labs_dias: 30,
 });
 

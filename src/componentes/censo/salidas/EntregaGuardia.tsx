@@ -7,8 +7,12 @@
  * "Siguiente"; "‹" regresa. Al final, la entrega es de guardia a guardia (decisión del dueño,
  * 1 dic): "Guardia A entrega a Guardia B" según la rotación (no se elige a nadie ni se corrige),
  * con los integrantes de cada una como dato, y UN botón, "Entregar guardia", que la cierra y la
- * deja registrada. Solo la cierran los residentes; el jefe y los médicos de base la recorren en
- * lectura. Sin guardias configuradas se recorre, pero no se cierra.
+ * deja registrada. Solo la cierran los residentes de la guardia que entrega (0187: lo dice la
+ * base con app.estado_entrega y lo vuelve a exigir al cerrar); a todos los demás (otras guardias,
+ * sin guardia, médicos de base, jefe) se les muestra en lectura con «La cierra la Guardia A». Sin
+ * guardias configuradas se recorre, pero no se cierra. Si el relevo cambia con la pantalla
+ * abierta (las 19:00, o el jefe movió el ancla), la pantalla se actualiza y la base no registra
+ * otro relevo que el que se veía.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -39,6 +43,10 @@ import {
   fueraPasaDelUmbral,
   haceCuantoFuera,
   queYDonde,
+  esperaPasaDelUmbral,
+  fueraSinCama,
+  lugarEspera,
+  tiempoEsperaDe,
   textoFuera,
   textoHistorialSalida,
   UMBRAL_FUERA_FABRICA,
@@ -47,9 +55,9 @@ import {
 } from "@/lib/dominio/censo";
 import { CLASE_TEXTO_CAMA_AJENA } from "@/app/(personal)/_piso/piezas";
 import { entregarGuardiaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
-import type { EquipoDelRelevo, RelevoDeLaEntrega } from "@/lib/datos/guardias";
+import type { EquipoDelRelevo, EstadoEntrega, RelevoDeLaEntrega } from "@/lib/datos/guardias";
 import { TIPOS_AUSENCIA, type TipoAusencia } from "@/lib/dominio/plantilla";
-import { lineaDeEntrega } from "@/lib/dominio/tablero";
+import { fechaHoraCorta, lineaDeEntrega } from "@/lib/dominio/tablero";
 import { TiraEstudios } from "./montaje-estudios";
 import { Hecho } from "./Hecho";
 import { PORTADA_ENTREGA, RESUMEN, parrafosEntrega } from "./flujo-salidas";
@@ -184,18 +192,23 @@ function Integrante({
 export function EntregaGuardia({
   entrega,
   relevo,
-  puedeCerrar,
+  estado,
   esJefe = false,
 }: {
   entrega: EntregaDeGuardiaCrudo;
   /** Guardia que entrega y guardia que recibe según la rotación; null sin guardias configuradas. */
   relevo: RelevoDeLaEntrega | null;
-  /** Solo los residentes cierran la entrega; los demás la recorren en lectura. */
-  puedeCerrar: boolean;
+  /**
+   * La entrega del relevo de ahora según la base (app.estado_entrega): si quien mira puede
+   * cerrarla (solo la guardia que entrega) y si ya se cerró. null: nadie cierra desde aquí.
+   */
+  estado: EstadoEntrega | null;
   /** Sin guardias, el jefe ve el enlace para configurarlas. */
   esJefe?: boolean;
 }) {
   const router = useRouter();
+  const puedeCerrar = !!relevo && !!estado?.puedo_cerrar;
+  const yaCerrada = estado?.cerrada ?? null;
   const orden = useMemo(() => ordenEntrega(entrega), [entrega]);
   const pantallas = useMemo(() => pantallasEntrega(entrega), [entrega]);
   const conteo = useMemo(() => {
@@ -238,6 +251,16 @@ export function EntregaGuardia({
     window.addEventListener("pagehide", alIrse);
     return () => window.removeEventListener("pagehide", alIrse);
   }, [cerrada, flujo.actual, pantallas]);
+  // A las 19:00 el relevo pasa a ser el de la mañana siguiente: la pantalla se pone al día sola
+  // (y si alguien toca antes de que llegue, la base lo rechaza y también se pone al día).
+  const vigenteHasta = relevo?.vigenteHasta;
+  useEffect(() => {
+    if (!vigenteHasta) return;
+    const faltan = Date.parse(vigenteHasta) - Date.now() + 1_000;
+    if (faltan <= 0 || faltan > 2 ** 31 - 1) return;
+    const t = window.setTimeout(() => router.refresh(), faltan);
+    return () => window.clearTimeout(t);
+  }, [vigenteHasta, router]);
   const salir = () => {
     if (window.history.length > 1) router.back();
     else router.replace("/hoy");
@@ -269,10 +292,15 @@ export function EntregaGuardia({
     if (cerrando) return;
     setCerrando(true);
     setErrorCierre(null);
-    const r = await entregarGuardiaAccion(clave.current, total, Object.fromEntries(conteo)).catch(
-      () => null,
-    );
+    const r = await entregarGuardiaAccion(
+      clave.current,
+      total,
+      Object.fromEntries(conteo),
+      relevo ? { entrega: relevo.entrega.id, recibe: relevo.recibe.id } : null,
+    ).catch(() => null);
     setCerrando(false);
+    // Regla (otra guardia, el relevo cambió): la pantalla se pone al día con lo que dice la base.
+    if (r && !r.ok && r.codigo === "regla") router.refresh();
     if (r?.ok)
       setCerrada({
         en: r.valor.entregadaEn,
@@ -309,7 +337,7 @@ export function EntregaGuardia({
       <ListaPortada
         renglones={ps.map(
           (p) =>
-            `${camaAjena(p) ? `${p.cama ?? "Sin cama"} (otro servicio)` : (p.cama ?? "En espera")} · ${p.paciente.nombre}${p.fuera ? " · fuera de la unidad" : ""}`,
+            `${camaAjena(p) ? `${p.cama ?? "Sin cama"} (otro servicio)` : (p.cama ?? (p.espera_cama ? `${lugarEspera(p.espera_cama)} · ${tiempoEsperaDe(p.espera_cama)}` : "En espera"))} · ${p.paciente.nombre}${p.fuera ? (fueraSinCama(p) ? " · fuera de la unidad · cama liberada" : " · fuera de la unidad") : ""}`,
         )}
         vacio="Nada que entregar en esta sección."
       />
@@ -353,6 +381,7 @@ export function EntregaGuardia({
           p.anticoagulante ||
           p.grave ||
           p.fuera ||
+          p.espera_cama ||
           p.salidas_guardia?.length ? (
             <>
               {p.paciente.alergias.length ? (
@@ -370,15 +399,42 @@ export function EntregaGuardia({
                   Grave{p.grave_motivo ? ` · ${p.grave_motivo}` : ""}
                 </span>
               ) : null}
+              {p.espera_cama ? (
+                // Esperando cama (0193): dónde y cuánto lleva; pasado el umbral, tono de atención.
+                <span
+                  data-espera-cama=""
+                  className="inline-flex items-center gap-1 text-pie text-texto-secundario"
+                >
+                  <Icono nombre="reloj-arena" tamano={13} grosor={2.2} />
+                  <span suppressHydrationWarning>
+                    Espera cama · {lugarEspera(p.espera_cama)} ·{" "}
+                    <span
+                      data-tiempo-espera=""
+                      data-alerta={
+                        esperaPasaDelUmbral(p.espera_cama, p.espera_cama.umbral_horas ?? undefined)
+                          ? ""
+                          : undefined
+                      }
+                      className={
+                        esperaPasaDelUmbral(p.espera_cama, p.espera_cama.umbral_horas ?? undefined)
+                          ? "font-bold text-naranja-texto"
+                          : undefined
+                      }
+                    >
+                      {tiempoEsperaDe(p.espera_cama)}
+                    </span>
+                  </span>
+                </span>
+              ) : null}
               {p.fuera ? (
-                // Sobria: sigue en su cama (apartada); grave sigue siendo lo que grita.
+                // Sobria: su cama apartada (o "sin cama" si se liberó); grave sigue siendo lo que grita.
                 <span
                   data-fuera=""
                   className="inline-flex items-center gap-1 text-pie text-texto-secundario"
                 >
                   <Icono nombre="salir" tamano={13} grosor={2.2} />
                   <span suppressHydrationWarning>
-                    {textoFuera(p.fuera)} ·{" "}
+                    {textoFuera(p.fuera, new Date(), fueraSinCama(p))} ·{" "}
                     <span
                       data-antiguedad-fuera=""
                       data-alerta={fueraPasaDelUmbral(p.fuera, umbralFuera) ? "" : undefined}
@@ -430,8 +486,16 @@ export function EntregaGuardia({
     ayuda = !relevo
       ? `Todo el servicio · ${pacientes}`
       : puedeCerrar
-        ? `Entrega toda la guardia · ${pacientes}`
-        : `La entrega la cierran los residentes de la guardia · ${pacientes}`;
+        ? yaCerrada
+          ? `Ya se cerró a las ${fechaHoraCorta(yaCerrada.entregada_en).slice(-5)} · ${pacientes}`
+          : `Entrega toda la guardia · ${pacientes}`
+        : yaCerrada
+          ? `Cerrada · ${lineaDeEntrega({
+              entrega: yaCerrada.guardia_entrega?.nombre ?? null,
+              recibe: yaCerrada.guardia_recibe?.nombre ?? null,
+              en: yaCerrada.entregada_en,
+            })}`
+          : `La cierra la Guardia ${relevo.entrega.guardia} · ${pacientes}`;
     contenido = (
       <div className="flex flex-col">
         {relevo ? (

@@ -8,6 +8,7 @@ import {
   cambiarEstado,
   crearPendiente,
   ErrorCenso,
+  fijarEsperaCama,
   ingresarPaciente,
   marcarACargoDeOtroServicio,
   marcarCirugiaMayor,
@@ -248,6 +249,17 @@ export async function confirmarIngreso(entrada: {
             resultado: a.resultado,
             nota: a.nota ?? undefined,
             clave: a.valoracion === "vpo" ? claves.vpo : claves.vpa,
+          });
+          break;
+        case "espera_cama":
+          // Sin cama: dónde espera en Urgencias (la espera la abrió el ingreso, 0193).
+          await fijarEsperaCama(cliente, estanciaId, {
+            ubicacion: a.ubicacion ?? undefined,
+            desde:
+              a.desde && !Number.isNaN(Date.parse(a.desde))
+                ? new Date(a.desde).toISOString()
+                : undefined,
+            aproximada: a.aproximada === true,
           });
           break;
         case "reasignar":

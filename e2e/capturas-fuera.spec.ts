@@ -57,6 +57,7 @@ for (const [ancho, alto, tema] of [
         p_estancia: id,
         p_destino: destino,
         p_motivo: motivo,
+        p_guarda_cama: true,
       } as never);
       if (error) throw new Error(error.message);
     };
@@ -108,6 +109,8 @@ for (const [ancho, alto, tema] of [
     await expect(pregunta(page)).toHaveText("¿A qué hora salió?");
     await foto(page, n("07-embudo-hora"));
     await boton(page, /^Ahora/).click();
+    await expect(pregunta(page)).toHaveText("¿Se guarda su cama?");
+    await boton(page, /^Se guarda/).click();
     await expect(pregunta(page)).toHaveText("Revisa y confirma");
     await foto(page, n("08-embudo-resumen"));
     await boton(page, "Registrar salida").click();

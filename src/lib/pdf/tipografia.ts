@@ -18,6 +18,22 @@ const DIRECTORIO = path.join(process.cwd(), "src", "lib", "pdf", "fuentes");
 
 let listo = false;
 
+/** Más larga que esto, una "palabra" (folio, clave) puede no caber en una columna angosta. */
+const PALABRA_LARGA = 16;
+
+/**
+ * Sin división silábica (los patrones son del inglés), salvo las palabras muy largas sin
+ * espacios (folios como "ENVIO-PRUEBA-0001"): se ofrecen cortes tras guion, diagonal, punto o
+ * guion bajo y, si aún quedan tramos largos, cada 10 caracteres, para que nunca se salgan de su
+ * celda ni se monten sobre la vecina.
+ */
+export function partirPalabraLarga(palabra: string): string[] {
+  if (palabra.length <= PALABRA_LARGA) return [palabra];
+  return (palabra.match(/[^-/_.]*[-/_.]?/g) ?? [palabra])
+    .filter(Boolean)
+    .flatMap((tramo) => tramo.match(/.{1,10}/g) ?? [tramo]);
+}
+
 /** Registra Inter y desactiva la división silábica (patrones del inglés). Idempotente. */
 export function prepararTipografia(): void {
   if (listo) return;
@@ -29,6 +45,6 @@ export function prepararTipografia(): void {
       { src: path.join(DIRECTORIO, "Inter-SemiBold.otf"), fontWeight: PESO.semi },
     ],
   });
-  Font.registerHyphenationCallback((palabra) => [palabra]);
+  Font.registerHyphenationCallback(partirPalabraLarga);
   listo = true;
 }

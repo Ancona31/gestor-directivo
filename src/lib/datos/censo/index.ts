@@ -8,3 +8,4 @@ export * from "./laboratorios";
 export * from "./baterias";
 export * from "./adjuntos";
 export * from "./fuera";
+export * from "./espera";

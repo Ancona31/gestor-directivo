@@ -4,7 +4,12 @@
  * Con el cliente de la sesión del usuario; la base exige sesión de captura del servicio.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { normalizarConfig, type ConfigCenso, type LadoDiagnostico } from "@/lib/dominio/censo";
+import {
+  normalizarConfig,
+  type ConfigCenso,
+  type LadoDiagnostico,
+  type MotivoSalidaUnidad,
+} from "@/lib/dominio/censo";
 import { errorCenso } from "./errores";
 
 export interface MedicoIngreso {
@@ -58,6 +63,8 @@ export interface DatosParaIngreso {
   medicos: MedicoIngreso[];
   camasLibres: string[];
   camasOcupadas: string[];
+  /** Apartadas por una salida de la unidad (0191–0192): se ofrecen con "Liberar y usar". */
+  camasApartadas: CamaApartadaIngreso[];
   /** El servicio tiene catálogo de camas (las libres salen de él). */
   camasCatalogo: boolean;
   /** quien_ingresa · rol_al_ingresar · rol_al_asignar_cama (banderas.censo.tratante_modo). */
@@ -67,12 +74,23 @@ export interface DatosParaIngreso {
   config: ConfigCenso;
 }
 
+export interface CamaApartadaIngreso {
+  cama: string;
+  estancia_id: string;
+  nombre: string;
+  salio_en: string;
+  destino: string;
+  motivo: MotivoSalidaUnidad;
+  motivo_texto: string | null;
+}
+
 interface Crudo {
   yo: { id: string; nombre: string; tipo: string } | null;
   siguiente_rol: { id: string; nombre: string } | null;
   medicos: { id: string; nombre: string; en_rol: boolean; ausente: boolean }[];
   camas_libres: string[];
   camas_ocupadas: string[];
+  camas_apartadas?: CamaApartadaIngreso[];
   camas_catalogo?: boolean;
   tratante_modo?: string;
   cirugias: {
@@ -123,6 +141,7 @@ export function armarDatosParaIngreso(c: Crudo): DatosParaIngreso {
     })),
     camasLibres: c.camas_libres,
     camasOcupadas: c.camas_ocupadas,
+    camasApartadas: c.camas_apartadas ?? [],
     camasCatalogo: c.camas_catalogo ?? false,
     tratanteModo: c.tratante_modo ?? "quien_ingresa",
     cirugias: c.cirugias.map((x) => ({

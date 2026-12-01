@@ -671,7 +671,10 @@ export async function activarGuardia(id: string, activa: boolean): Promise<Resul
   return bien(undefined);
 }
 
-/** Fecha de arranque y orden: ese día cubre la primera y sigue en ese orden, sin saltar. */
+/**
+ * El ancla: «Las guardias en Argus arrancan el `desde` con orden[0]». La rotación es cíclica
+ * (hacia adelante y hacia atrás) y rige desde el relevo de hoy (0186).
+ */
 export async function fijarRotacion(
   desde: string,
   orden: string[],
@@ -685,6 +688,16 @@ export async function fijarRotacion(
     .rpc("fn_fijar_rotacion", { p_desde: desde, p_orden: orden });
   if (error || !data) return error ? malGuardia(error) : mal("No se pudo guardar.");
   return bien({ id: data });
+}
+
+/** Orden nuevo de la rotación desde mañana; hoy no cambia y el ancla conserva su fecha. */
+export async function ordenarRotacion(orden: string[]): Promise<Resultado> {
+  const s = await jefe();
+  if (!s) return mal(SIN_SESION);
+  if (orden.length === 0) return mal("La rotación lleva al menos una guardia.");
+  const { error } = await s.cliente.schema("app").rpc("fn_ordenar_rotacion", { p_orden: orden });
+  if (error) return malGuardia(error);
+  return bien(undefined);
 }
 
 /** Cambia la guardia de un residente desde hoy (la anterior queda en su historia). */

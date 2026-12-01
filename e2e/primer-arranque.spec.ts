@@ -169,13 +169,27 @@ test.describe("con INSTALACION_CODIGO en una base vacía", () => {
       await page.getByLabel("Correo de tu cuenta").fill(correo);
       await page.getByLabel("Contraseña nueva").fill("Contraseña-nueva-de-prueba");
       await page.getByLabel("Escríbela otra vez").fill("Contraseña-nueva-de-prueba");
-      await page.getByRole("button", { name: "Recuperar acceso" }).click();
+      // Espera la respuesta de ESTE envío: el aviso de error del intento anterior sigue a la
+      // vista, así que esperar el texto no basta y el envío siguiente se cruzaba con éste
+      // (intermitente: llenaba el formulario mientras el anterior aún respondía).
+      await Promise.all([
+        page.waitForResponse(
+          (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/recuperar-jefe",
+        ),
+        page.getByRole("button", { name: "Recuperar acceso" }).click(),
+      ]);
     };
     await page.goto(`${LOCAL}/recuperar-jefe`);
+    // Tras un rechazo, el formulario vuelve a estar listo (fuera de «Recuperando…» y vaciado por
+    // React) antes de llenarlo otra vez.
+    const listo = () =>
+      expect(page.getByRole("button", { name: "Recuperar acceso" })).toBeEnabled();
     await recuperar(`${RECUPERACION}-equivocado`, "duenio@ejemplo.test");
     await expect(page.getByText("No se pudo recuperar el acceso")).toBeVisible();
+    await listo();
     await recuperar(RECUPERACION, "otra-persona@ejemplo.test");
     await expect(page.getByText("No se pudo recuperar el acceso")).toBeVisible();
+    await listo();
     expect(psql("select count(*) from privado.recuperaciones_usadas")).toBe("0"); // no se gastó
 
     await recuperar(RECUPERACION, "duenio@ejemplo.test");

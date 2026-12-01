@@ -640,4 +640,21 @@ describe("ronda 3: laboratorios personalizados y adjuntos", () => {
     expect(e.message).toBe("La entrega la cierran los residentes de la guardia");
     expect(errorCenso({ code: "42501", message: "permission denied" }).codigo).toBe("sin_permiso");
   });
+
+  it("la entrega de otra guardia y el relevo que cambió son regla (0187)", () => {
+    const otra = errorCenso({
+      code: "42501",
+      message: "La entrega la cierra la Guardia A",
+      hint: "otra_guardia",
+    });
+    expect(otra.codigo).toBe("regla");
+    expect(otra.message).toBe("La entrega la cierra la Guardia A");
+    expect(
+      errorCenso({
+        code: "P0001",
+        message: "Cambió el relevo: ahora entrega la Guardia B a la Guardia C",
+        hint: "relevo_cambio",
+      }).codigo,
+    ).toBe("regla");
+  });
 });

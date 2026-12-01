@@ -23,6 +23,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Las pruebas del censo impreso leen el texto del PDF con pdftotext (poppler-utils).
+      - name: Poppler (pdftotext)
+        run: command -v pdftotext >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q poppler-utils; }
       - run: npm run lint
       - run: npm run tipos
       - run: npm run pruebas
@@ -72,7 +75,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Instalar Chromium de Playwright
+      # `chromium` instala el «headless shell» (sin visor de PDF; lo usa `chromium.launch()` y todo
+      # el proyecto de Playwright) y el Chromium completo (`channel: "chromium"`, con visor de PDF;
+      # lo lanza e2e/censo-impreso.spec.ts para probar la pestaña del impreso con y sin visor).
+      - name: Instalar Chromium y WebKit de Playwright
         run: npx playwright install --with-deps chromium webkit
       # Las pruebas de fotos convierten a imagen el PDF descargado de Storage (pdftoppm) para
       # comprobar que la página no lleva márgenes ni relleno.
@@ -126,6 +132,11 @@ jobs:
           bash --version | head -1
           pg_isready
       - run: scripts/bd-local.sh todo
+      # Demo de staging (supabase/demo/): en una base aparte, estilo staging; siembra dos veces,
+      # guardas globales, lecturas de las pantallas, corrida nueva y retiro.
+      - run: scripts/probar-demo.sh
+        env:
+          BD_LOCAL: gestor_ci_demo
       # El worker es un paquete aparte y sus pruebas necesitan la misma base (la recrean).
       - uses: actions/setup-node@v4
         with:
@@ -145,7 +156,7 @@ jobs:
   # el esquema: ver scripts/bd-reloj.sh.
   base-de-datos-horas:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: PostgreSQL 16 (servidor) y libfaketime
@@ -165,3 +176,15 @@ jobs:
           hoy=$(TZ=America/Merida date +%F)
           fin_de_mes=$(date -d "$(TZ=America/Merida date +%Y-%m-01) +1 month -1 day" +%F)
           BD_RELOJ_PARALELO=1 scripts/bd-reloj.sh "$hoy 07:05" "$hoy 00:10" "$fin_de_mes 23:50"
+      # La prueba de la demo (bd:demo:probar: siembra, resiembra, ninguna fecha futura ni anterior al
+      # ingreso, retiro) a las mismas horas y a las que la rompieron: 07:02 (la guardia acaba de
+      # empezar: el PR 22 se detuvo por eso), 07:47 (aún sembraba laboratorios en el futuro) y el
+      # 1 de enero (el reingreso usaba el año de hoy, no el del ingreso). Ver
+      # docs/estado/reportes/f1-siembra-demo.md.
+      - name: Demo a las horas traicioneras
+        run: |
+          hoy=$(TZ=America/Merida date +%F)
+          fin_de_mes=$(date -d "$(TZ=America/Merida date +%Y-%m-01) +1 month -1 day" +%F)
+          anio_nuevo=$(($(TZ=America/Merida date +%Y) + 1))-01-01
+          BD_RELOJ_ACCION=demo BD_RELOJ_PARALELO=1 scripts/bd-reloj.sh \
+            "$hoy 07:02" "$hoy 07:47" "$hoy 00:10" "$fin_de_mes 23:50" "$anio_nuevo 07:02"
