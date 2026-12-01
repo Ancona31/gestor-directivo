@@ -6,7 +6,22 @@ Rama `f1-residentes-guardias` (desde `origin/foundation` d9ffffd; fusionada con 
 2. En la entrega, el sistema propone quién entrega y quién recibe, corregible de un toque.
 3. Todo residente (de planta y rotante) pertenece a una guardia: **obligatoria al dar de alta**; se guarda como asignación con vigencia. Los existentes sin guardia no se inventan: quedan "sin guardia asignada" a la vista del jefe, sin perder acceso.
 
-Migraciones **0171–0175** (0170 quedó libre: el único tipo nuevo era el de los ajustes, que ya no existen).
+Migraciones **0171–0179** (0170 quedó libre: el único tipo nuevo era el de los ajustes, que ya no existen).
+
+## Segunda entrega (decisiones del dueño del 30 nov y de la entrevista 4)
+
+Fusionadas en la rama: `foundation` 885ac20 (fuera de la unidad, 0165–0168), 80735b7 (entrevista 4 y reglas de varias unidades en `CLAUDE.md`) y la rama local `f1-guardas-aislamiento` d61d7ea (guardas 17–20 y `verificar:aislamiento`).
+
+| Migración | Qué |
+|---|---|
+| `0176_grados_y_cierre_24` | Grados **R1 a R8** (check de `residentes.grado`); turnos de atención con cierre **"24:00"** (`app.turnos_atencion_validos`). `app.tomar_turno` no cambia: compara `ahora::time < cierre::time` y `'24:00'::time` es mayor que cualquier hora del día, así que de 23:59:00 a 23:59:59 ya se atiende. Un horario que cruce la medianoche sigue rechazándose (abre < cierra): pasada la medianoche es otro día, con sus propios días de atención. |
+| `0177_entrega_con_guardias_y_baja` | `entregas_guardia.guardia_entrega_id` y `guardia_recibe_id` (llave a `guardias(id, servicio_id)`), los llena la base al insertar con el relevo vigente en `entregada_en` (lo que proponía el rol; el cliente no puede mandar otra cosa: la prueba lo intenta). Sin zona horaria escrita (usa `app.dia_de_guardia`). El tablero dice "Guardia D → Guardia A". **Baja**: la computadora compartida del piso que la persona tenía desbloqueada ya no se revoca entera (antes 0050 dejaba sin ella a todo el piso): se queda sin nombre y bloqueada; enlaces y dispositivos propios se revocan como antes; su PIN deja de servir (solo personas activas). |
+| `0178_cierre_salida_otro_servicio_tipo` | Valor `otro_servicio` en `cierre_salida_unidad`, en su propia migración. |
+| `0179_salida_se_cierra_al_pasar_a_otro_servicio` | Pasar a cama de otro servicio estando fuera **cierra la salida sola** (cierre `otro_servicio`, hora del pase, a nombre de quien lo hizo), en vez del error de 0166. Deshacer el pase (`fn_deshacer_cambio_servicio`) la reabre, como deshacer el egreso. El historial de la ficha la muestra: "pasó a otro servicio estando fuera". |
+
+Médico de base: sin fecha de fin de acceso (sin cambios). **Baja probada** para médico de base y residente: SQL (`170`: enlaces revocados, dispositivos fuera, computadora del piso sin su nombre y bloqueada, PIN rechazado, sin enlace nuevo, fila conservada e inactiva) y e2e (residente: `jefatura.spec` "dar de baja…"; médico de base: `residentes-guardias.spec` "dar de baja a un médico de base…").
+
+Selector de turnos: en "Hora de cierre" hay un botón "Hasta el fin del día (24:00)" (el selector de hora del navegador no llega a 24:00). Prueba e2e en `jefatura.spec`.
 
 ## Modelo antes / después
 
@@ -125,9 +140,9 @@ En ambos: 0171–0175 aplicadas, **y otra vez** (re-ejecución); se comprueba qu
 
 ## Requiere decisión
 
-1. **Residentes que ya existen sin guardia** (staging): quedan "sin guardia asignada" con aviso naranja en Residentes, en el Resumen y en Guardias; no figuran en el rol de guardias hasta que el jefe los asigne. ¿Basta, o se les pide al entrar a la jefatura?
-2. **Fecha de fin para médicos de base**: hoy solo los residentes rotantes tienen fin de acceso. ¿Hace falta para un médico de base que se va (comisión, cambio de adscripción) o basta la baja?
-3. **Ajustes a mano** (festivo, cambio entre residentes, intercambio): no construidos por decisión de Ángel. Si se piden, caben como tabla `guardia_ajustes` consultada por `app.guardia_del_dia` y `app.cobertura_personas` antes de la rotación, sin tocar el resto.
-4. **¿Guardar en la entrega qué guardia entregó y cuál recibió?** Hoy solo queda quién recibió (persona). Con dos columnas nulas en `entregas_guardia` el tablero podría decir "Guardia A entregó a Guardia B".
-5. **Grados**: R1–R4 fijos (ortopedia). Si llega un servicio con R5 o R6 hay que ampliar el check.
-6. **Reactivar una guardia la pone al final del orden** desde mañana; si se esperaba "su lugar de antes", es un cambio pequeño.
+Resueltas por el dueño (30 nov y entrevista 4) y ya construidas: residentes sin guardia conservan su acceso con el aviso; médico de base sin fecha de fin (baja); la entrega guarda las guardias; grados R1–R8; cierre 24:00; la salida de la unidad se cierra al pasar a otro servicio.
+
+1. **Ajustes a mano** (festivo, cambio entre residentes, intercambio): no construidos por decisión de Ángel. Si se piden, caben como tabla consultada por `app.guardia_del_dia` y `app.cobertura_personas` antes de la rotación, sin tocar el resto.
+2. **Reactivar una guardia la pone al final del orden** desde mañana; si se esperaba "su lugar de antes", es un cambio pequeño.
+3. **Horario de turnos que cruce la medianoche** (p. ej. 20:00 a 02:00): sigue sin poderse; con "24:00" se cubre hasta el fin del día y el día siguiente abre según sus propios días. ¿Hace falta de verdad?
+4. **Hora del cierre por pase**: es la hora en que se registra el pase en la app (como el egreso usa la suya). Si el pase se anota tarde, la salida queda más larga de lo real.

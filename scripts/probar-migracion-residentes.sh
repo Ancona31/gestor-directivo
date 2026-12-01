@@ -2,7 +2,7 @@
 # Prueba la migración "residentes aparte" (0171–0175) sobre bases CON DATOS del modelo anterior,
 # como staging: (1) la semilla vieja de prueba y (2) una instalación hecha con /instalar
 # (app.primer_arranque) más altas como las hacía la interfaz anterior (grado, matrícula, turno,
-# rol y fin de rotación en personal). Luego aplica 0171–0175, las vuelve a aplicar (idempotencia)
+# rol y fin de rotación en personal). Luego aplica 0171–0179, las vuelve a aplicar (idempotencia)
 # y comprueba: nada se pierde, mismos ids, y el acceso sigue funcionando (enlace personal, canje,
 # estado de la sesión, PIN, computadora del piso, rotante vencido, rol del tratante).
 #
@@ -168,7 +168,7 @@ foto
 migrar
 comprobar && echo "  ✓ datos y ids intactos tras migrar"
 migrar
-comprobar && echo "  ✓ re-ejecución de 0171–0175: sin cambios ni errores"
+comprobar && echo "  ✓ re-ejecución de 0171–0179: sin cambios ni errores"
 acceso "$SERVICIO" && echo "  ✓ acceso: enlaces, canje, sesión, PIN, computadora del piso, rotante vencido, rol"
 sql -c "select app.dia_de_guardia(now())" >/dev/null && echo "  ✓ residentes existentes quedan sin guardia (pendiente visible), sin perder acceso"
 
@@ -197,7 +197,7 @@ foto
 migrar
 comprobar && echo "  ✓ datos y ids intactos tras migrar"
 migrar
-comprobar && echo "  ✓ re-ejecución de 0171–0175: sin cambios ni errores"
+comprobar && echo "  ✓ re-ejecución de 0171–0179: sin cambios ni errores"
 acceso "$SERVICIO" && echo "  ✓ acceso: enlaces, canje, sesión, PIN, computadora del piso, rol"
 jefe="$(sql -At -c "select (select count(*) from public.medicos_base m join public.personal p on p.id = m.personal_id where p.tipo = 'jefe') || '/' || (select columnas ->> 'matricula' from privado.personal_columnas_retiradas c join public.personal p on p.id = c.personal_id where p.tipo = 'jefe')")"
 [[ "$jefe" == "0/99110099" ]] && echo "  ✓ el jefe no tiene datos de otro tipo; su matrícula quedó archivada"

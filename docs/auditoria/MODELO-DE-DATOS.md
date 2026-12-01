@@ -39,7 +39,7 @@ Validada con un `check` de estructura y con el mismo esquema Zod en la app.
 
 **`medicos_base`** (1:1, `personal_id` PK) — `matricula` (obligatoria) · `turno?` · `orden_rol?` (lugar en el rol de tratante; nulo = fuera del rol; U diferible por servicio). Llave a `personal(id, servicio_id, tipo)` con `tipo = 'medico_base'` fijo.
 
-**`residentes`** (1:1, `personal_id` PK) — `matricula?` · `grado?` (R1–R4) · `rotante bool` · `fin_rotacion?` (último día con acceso). Llave a `personal(id, servicio_id, tipo)` con `tipo = 'residente'` fijo.
+**`residentes`** (1:1, `personal_id` PK) — `matricula?` · `grado?` (R1–R8) · `rotante bool` · `fin_rotacion?` (último día con acceso). Llave a `personal(id, servicio_id, tipo)` con `tipo = 'residente'` fijo.
 Disparador diferido: un médico de base tiene exactamente su fila en `medicos_base` y ninguna en `residentes`, y al revés; el jefe, ninguna. Matrícula única en la unidad entre las dos tablas. Altas por `app.fn_alta_medico_base` / `app.fn_alta_residente`.
 
 **Guardias de residentes** (0172–0174) — `guardias` (catálogo del servicio; se desactivan, no se borran) · `guardia_asignaciones` (residente → guardia con `desde`/`hasta`; una vigente a la vez; obligatoria al dar de alta) · `guardia_rotaciones` (`desde` = fecha de arranque, `orden uuid[]`; una guardia por día de 07:00 a 07:00, en orden fijo y sin saltar). Respuesta única: `app.guardia_en(instante)` (guardia y residentes que cubren, quién falta por ausencia, y el relevo: cuál entrega y cuál recibe). Sin ajustes a mano por fecha (decisión del dueño).
