@@ -46,6 +46,9 @@ export type Database = {
 "avanzar_prealtas":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"avisos_de":
+{ Args: { "cfg": Json,"labs": Json,"p_vpa": Json,"p_vpo": Json }; Returns: Json
+                           },
 "avisos_programacion":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
@@ -133,6 +136,11 @@ export type Database = {
 "censo_fila":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
+"censo_filas":
+{ Args: { "p_estancias"?: (string)[] }; Returns: {
+              "estancia_id": string,"fila": Json
+            }[]
+                           },
 "censo_labs_personalizados":
 { Args: { "estancia": string }; Returns: Json
                            },
@@ -147,6 +155,11 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"censo_reglas":
+{ Args: { "p_estancias": (string)[] }; Returns: {
+              "estancia_id": string,"hay_programar": boolean,"labs": Json,"prot": Json,"sem": Json,"vig": Json,"vpa": Json,"vpo": Json
+            }[]
+                           },
 "censo_tomar_estancia":
 { Args: { "estancia": string,"version_leida"?: number }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -172,6 +185,9 @@ export type Database = {
                            },
 "cirugia_hb_control":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: boolean
+                           },
+"cirugia_hb_control_de":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_lista": Json }; Returns: boolean[]
                            },
 "cobertura_guardia":
 { Args: { "dia": string,"servicio": string }; Returns: Json
@@ -1015,6 +1031,9 @@ export type Database = {
 "pendiente_anulable_hasta":
 { Args: { "x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
                            },
+"pendiente_anulable_hasta_de":
+{ Args: { "p_es_jefe": boolean,"p_personal": string,"x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
+                           },
 "pendiente_historial_json":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: Json
                            },
@@ -1023,6 +1042,9 @@ export type Database = {
                            },
 "pendiente_nuevo":
 { Args: { "x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
+                           },
+"pendiente_nuevo_de":
+{ Args: { "p_personal": string,"x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean[]
                            },
 "pendientes_antiguos":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1071,6 +1093,9 @@ export type Database = {
 "programacion_servicio":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"programar_condicion_con":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']>,"p_protocolo": Json }; Returns: Json
+                           },
 "programar_condicion_viva":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: Json
                            },
@@ -1083,6 +1108,9 @@ export type Database = {
 "programar_json":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
+"programar_json_de":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_ahora": Json }; Returns: Json[]
+                           },
 "programar_tomar":
 { Args: { "p_pendiente": string }; Returns: Database["public"]['Tables']["pendientes"]['Row']
                           SetofOptions: {
@@ -1091,6 +1119,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"protocolo_de":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_labs_abiertos": (string)[],"p_semaforo": Json }; Returns: Json
+                           },
 "protocolo_para_programar":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
@@ -1100,8 +1131,14 @@ export type Database = {
 "puede_anular_ingreso":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
                            },
+"puede_anular_ingreso_de":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_es_jefe": boolean,"p_personal": string,"p_uid": string }; Returns: boolean
+                           },
 "puede_anular_pendiente":
 { Args: { "x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
+                           },
+"puede_anular_pendiente_de":
+{ Args: { "p_es_jefe": boolean,"p_personal": string,"x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
                            },
 "puede_leer_objeto":
 { Args: { "p_bucket": string,"p_ruta": string }; Returns: boolean
@@ -1173,6 +1210,9 @@ export type Database = {
                            },
 "salud":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"semaforo_de":
+{ Args: { "abiertos": (string)[],"cfg": Json,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"labs": Json,"p_vpa": Json,"p_vpo": Json,"vig": Json }; Returns: Json
                            },
 "semaforo_prequirurgico":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
@@ -1279,8 +1319,14 @@ export type Database = {
 "vigencia_aplica":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
                            },
+"vigencia_aplica_de":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_operado": boolean }; Returns: boolean
+                           },
 "vigencia_labs":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
+                           },
+"vigencia_labs_de":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_aplica": boolean,"p_cfg": Json,"p_labs": Json }; Returns: Json
                            },
 "vincular_telegram_personal":
 { Args: { "p_chat_id": number,"p_codigo": string }; Returns: string
