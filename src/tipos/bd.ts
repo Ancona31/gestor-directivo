@@ -1193,6 +1193,9 @@ export type Database = {
 "turnos_atencion_validos":
 { Args: { "t": Json }; Returns: boolean
                            },
+"umbral_espera_cama":
+{ Args: { "p_servicio": string }; Returns: number
+                           },
 "umbrales_de_fabrica":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },

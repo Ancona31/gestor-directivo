@@ -4,7 +4,8 @@
  * Pacientes esperando cama (0182) en las pantallas del piso:
  * · TiempoEspera: "19 h", en el tono de atención de los pendientes antiguos pasado el umbral del
  *   jefe (8 h de fábrica).
- * · MarcaEspera: "Espera cama · URG · Pasillo 1 · 19 h" (una línea, sobria).
+ * · MarcaEspera: "URG · Pasillo 1 · 19 h" con el reloj de arena (una línea, sobria; el tiempo
+ *   no se corta).
  * · TarjetaEspera: en la ficha, dónde espera y desde cuándo, "Cambiar" (un toque + texto, en la
  *   misma tarjeta) y "Asignar cama" (el cambio de cama de siempre, que cierra la espera).
  */
@@ -43,7 +44,7 @@ export function TiempoEspera({ e, umbral }: { e: EsperaCama; umbral: number }) {
   );
 }
 
-/** La marca en una línea: "Espera cama · URG · Pasillo 1 · 19 h". */
+/** La marca en una línea: ⏳ "URG · Pasillo 1 · 19 h" (si no cabe, se corta el lugar, no el tiempo). */
 export function MarcaEspera({
   e,
   umbral,
@@ -56,11 +57,17 @@ export function MarcaEspera({
   return (
     <span
       data-espera-cama=""
+      suppressHydrationWarning
+      aria-label={`Espera cama en ${lugarEspera(e)}, ${tiempoEspera(e.desde)}`}
       className={clases("inline-flex min-w-0 items-center gap-1 text-texto-secundario", className)}
     >
       <Icono nombre="reloj-arena" tamano={13} grosor={2.2} className="shrink-0" />
-      <span className="min-w-0 truncate">
-        Espera cama · {lugarEspera(e)} · <TiempoEspera e={e} umbral={umbral} />
+      <span className="min-w-0 truncate" aria-hidden="true">
+        {lugarEspera(e)}
+      </span>
+      <span className="shrink-0" aria-hidden="true" suppressHydrationWarning>
+        {" · "}
+        <TiempoEspera e={e} umbral={umbral} />
       </span>
     </span>
   );
