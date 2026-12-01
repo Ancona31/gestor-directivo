@@ -6,7 +6,7 @@ import { RUTA_MI_ACCESO } from "@/lib/acceso/rutas-acceso";
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
 import { EditorTema } from "./EditorTema";
 
-export const metadata: Metadata = { title: "Tema · Gestor Directivo" };
+export const metadata: Metadata = { title: "Tema" };
 
 /**
  * Tema de cada persona (0130): jefe, médicos de base y residentes. Pantalla empujada (con

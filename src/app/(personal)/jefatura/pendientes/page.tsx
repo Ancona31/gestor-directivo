@@ -16,7 +16,7 @@ import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
 import { RenglonAntiguo, textoEnAlerta, textoTotal } from "../_componentes/PendientesAntiguos";
 import { jefeDeLaPeticion } from "../datos";
 
-export const metadata: Metadata = { title: "Pendientes más antiguos · Gestor Directivo" };
+export const metadata: Metadata = { title: "Pendientes más antiguos" };
 
 /**
  * Vista completa de los pendientes sin resolver de todo el servicio, del más viejo al más nuevo

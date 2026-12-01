@@ -6,7 +6,7 @@ import { ErrorCarga } from "../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { HoyEnElPiso } from "./HoyEnElPiso";
 
-export const metadata: Metadata = { title: "Hoy en el piso · Gestor Directivo" };
+export const metadata: Metadata = { title: "Hoy en el piso" };
 
 /**
  * Hoy en el piso: la pantalla de entrada del personal (y visible para el jefe). Vista global del

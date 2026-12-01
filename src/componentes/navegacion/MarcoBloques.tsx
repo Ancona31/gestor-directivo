@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { ActivadorToque, BarraPestanas, clases, ProveedorMarco } from "@/componentes/ui";
+import {
+  ActivadorToque,
+  BarraPestanas,
+  clases,
+  MarcaAutoria,
+  ProveedorMarco,
+} from "@/componentes/ui";
 import { BLOQUE_DEL_PERSONAL, vistaDeRuta } from "@/lib/navegacion/bloques";
 import { BarraLateralBloques, type PersonaMarco } from "./BarraLateralBloques";
 import { BarraSuperior } from "./BarraSuperior";
@@ -85,7 +91,9 @@ export function MarcoBloques({
         id="contenido"
         className={clases(
           "flex flex-1 flex-col md:pb-8 md:pl-[15.75rem]",
-          pestanas ? "pb-[calc(env(safe-area-inset-bottom)+6.5rem)]" : "pb-8",
+          // En el teléfono la marca de autoría (h-7, 1.75rem) va al final del contenido y ocupa
+          // parte del relleno inferior: el alto total no cambia (sin desplazamiento nuevo).
+          pestanas ? "pb-[calc(env(safe-area-inset-bottom)+4.75rem)]" : "pb-1",
           denso && "md:pb-2",
           // Lo pegajoso del contenido (barra de herramientas del censo) queda debajo de la barra
           // superior del jefe.
@@ -101,6 +109,9 @@ export function MarcoBloques({
         >
           {children}
         </ProveedorMarco>
+        {/* Teléfono: al final del contenido, después del último elemento (en escritorio va al
+            fondo de la barra lateral). */}
+        <MarcaAutoria lugar="contenido" />
       </div>
 
       {pestanas ? <BarraPestanas destinos={pestanas} activo={activo} /> : null}

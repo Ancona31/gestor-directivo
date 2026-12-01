@@ -7,15 +7,17 @@ import { AplicadorApariencia } from "./AplicadorApariencia";
 import { AplicadorEfectos } from "./AplicadorEfectos";
 import { AvisoVersionNueva } from "./AvisoVersionNueva";
 import { RegistroServicio } from "./RegistroServicio";
+import { NOMBRE_PRODUCTO } from "@/lib/marca";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Gestor Directivo",
+  // Cada pantalla pone solo su nombre («Censo»); la plantilla le agrega el del producto.
+  title: { default: NOMBRE_PRODUCTO, template: `%s · ${NOMBRE_PRODUCTO}` },
   description: "Plataforma de gestión de servicio hospitalario",
-  applicationName: "Gestor Directivo",
+  applicationName: NOMBRE_PRODUCTO,
   appleWebApp: {
     capable: true,
-    title: "Gestor",
+    title: NOMBRE_PRODUCTO,
     // El contenido pasa por debajo de la barra de estado; las áreas seguras lo protegen.
     statusBarStyle: "black-translucent",
   },

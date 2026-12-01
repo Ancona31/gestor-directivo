@@ -4,7 +4,7 @@ import { Esqueleto } from "@/componentes/ui";
 import { leerGuardias } from "../../datos";
 import { AltaPersonal } from "../../plantilla/alta/AltaPersonal";
 
-export const metadata: Metadata = { title: "Alta de residente · Jefatura · Gestor Directivo" };
+export const metadata: Metadata = { title: "Alta de residente · Jefatura" };
 
 /** Asistente de pantalla completa: se presenta sin barras de navegación, como en iOS. */
 export default function PaginaAlta() {

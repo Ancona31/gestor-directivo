@@ -110,25 +110,29 @@ export interface CargaTratante {
 }
 
 export interface EntregaCruda {
-  entrega_por: string | null;
-  recibe_id: string;
+  /** Quién tocó «Entregar guardia»: solo auditoría (0185); no se muestra como quien entrega. */
+  entrega_por?: string | null;
+  /** Obsoleta (0185): persona que recibía en las entregas anteriores. */
+  recibe_id: string | null;
   pacientes: number;
   secciones: unknown;
   entregada_en: string;
-  /** Nombres de la guardia que entregó y la que recibió, según el rol (0177); nulos sin rotación. */
+  /** Nombres de la guardia que entregó y la que recibió, según la rotación (0177, 0185). */
   guardia_entrega?: string | null;
   guardia_recibe?: string | null;
 }
 
 export interface EntregaTablero {
+  /** "Guardia A" (o, en una entrega anterior a 0185 sin guardias, "Entrega anterior"). */
   de: string;
+  /** "Guardia B" (o, en una entrega anterior sin guardias, quien la recibió). */
   a: string;
+  /** De guardia a guardia; false solo en entregas viejas sin rotación (se siguen leyendo). */
+  porGuardia: boolean;
   pacientes: number;
   /** Secciones con al menos un paciente. */
   secciones: number;
   en: string;
-  /** "Guardia A → Guardia B" (lo que propuso el rol al entregar); null sin rotación. */
-  guardias: string | null;
 }
 
 export interface Tablero {
@@ -196,24 +200,30 @@ function seccionesConPacientes(secciones: unknown): number {
   ).length;
 }
 
-/** Últimas entregas de guardia con nombres (la más reciente primero). */
+/**
+ * Últimas entregas de guardia (la más reciente primero), de guardia a guardia: "Guardia A →
+ * Guardia B" (0185). Quién tocó el botón no se muestra: entrega la guardia. Una entrega anterior
+ * a la rotación (sin guardias) se sigue leyendo con quien la recibió.
+ */
 export function entregasDelTablero(
   crudas: EntregaCruda[],
   nombres: Map<string, string>,
 ): EntregaTablero[] {
   return [...crudas]
     .sort((a, b) => b.entregada_en.localeCompare(a.entregada_en))
-    .map((e) => ({
-      de: (e.entrega_por && nombres.get(e.entrega_por)) || "Alguien del servicio",
-      a: nombres.get(e.recibe_id) ?? "Alguien del servicio",
-      pacientes: e.pacientes,
-      secciones: seccionesConPacientes(e.secciones),
-      en: e.entregada_en,
-      guardias:
-        e.guardia_entrega && e.guardia_recibe
-          ? `Guardia ${e.guardia_entrega} → Guardia ${e.guardia_recibe}`
-          : null,
-    }));
+    .map((e) => {
+      const porGuardia = !!(e.guardia_entrega && e.guardia_recibe);
+      return {
+        de: porGuardia ? `Guardia ${e.guardia_entrega}` : "Entrega anterior",
+        a: porGuardia
+          ? `Guardia ${e.guardia_recibe}`
+          : (e.recibe_id && nombres.get(e.recibe_id)) || "Alguien del servicio",
+        porGuardia,
+        pacientes: e.pacientes,
+        secciones: seccionesConPacientes(e.secciones),
+        en: e.entregada_en,
+      };
+    });
 }
 
 export function armarTablero(
@@ -295,6 +305,26 @@ export function armarTablero(
 }
 
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/** "1 dic 07:12" (hora de Mérida). */
+export function fechaHoraCorta(iso: string): string {
+  const pared = paredMerida(new Date(iso)); // AAAA-MM-DDTHH:MM:SS
+  return `${Number(pared.slice(8, 10))} ${MESES[Number(pared.slice(5, 7)) - 1]} ${pared.slice(11, 16)}`;
+}
+
+/** "Guardia A → Guardia B · 1 dic 07:12": una entrega de guardia a guardia, en una línea. */
+export function lineaDeEntrega(e: {
+  entrega: string | null;
+  recibe: string | null;
+  en: string;
+}): string {
+  return [
+    e.entrega && e.recibe ? `Guardia ${e.entrega} → Guardia ${e.recibe}` : null,
+    fechaHoraCorta(e.en),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 /** "hoy 07:12", "ayer 19:05" o "28 nov 07:12" (hora de Mérida). */
 export function cuandoCorto(iso: string, ahora: Date): string {

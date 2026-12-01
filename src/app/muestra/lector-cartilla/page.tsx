@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { MuestraLector } from "./MuestraLector";
 
 export const metadata: Metadata = {
-  title: "Lector de cartilla · Muestra · Gestor Directivo",
+  title: "Lector de cartilla · Muestra",
   robots: { index: false },
 };
 

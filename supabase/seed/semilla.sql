@@ -576,6 +576,24 @@ update public.estancias e
  where e.id = pg_temp.semilla_estancia(s.n) and s.hb is not null
    and e.hb_ultima is distinct from s.hb;
 
+-- ── Entregas de guardia (0185) ─────────────────────────────────────────────────
+-- De guardia a guardia, según la rotación: la de ayer en la mañana (C → D, la cerró una
+-- residente de la C) y la de hoy (D → A, la cerró un residente de la D). Quien tocó el botón es
+-- solo un dato de auditoría. La base pone las guardias (disparador de 0177).
+insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia, guardia_desde, entrega_por,
+                                     pacientes, secciones, entregada_en, cierre_fuera_del_relevo)
+select '5e3d0000-0000-4000-8000-000000000001', '5e3d0000-0000-4000-8000-000000000101',
+       pg_temp.semilla_uuid('entrega', v.n), app.guardia_desde() - make_interval(days => 2 - v.n), v.por::uuid, v.pacientes,
+       v.secciones::jsonb, v.en, false
+  from (values
+    (1, app.guardia_desde() - interval '1 day' + interval '9 minutes', '5e3d0000-0000-4000-8000-000000000225',
+     22, '{"ingresos": 3, "posoperados": 2, "altas": 2, "prealtas": 1, "detenidos": 0, "laboratorios": 4}'),
+    (2, least(now() - interval '1 minute', app.guardia_desde() + interval '12 minutes'),
+     '5e3d0000-0000-4000-8000-000000000226',
+     24, '{"ingresos": 4, "posoperados": 3, "altas": 2, "prealtas": 2, "detenidos": 1, "laboratorios": 5}')
+  ) v (n, en, por, pacientes, secciones)
+on conflict (servicio_id, clave_idempotencia) do nothing;
+
 -- ── Fin ────────────────────────────────────────────────────────────────────────
 select set_config('request.jwt.claim.sub', '', true) as semilla_actor,
        set_config('app.navegador', '', true) as semilla_navegador \gset

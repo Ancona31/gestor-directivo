@@ -23,7 +23,7 @@ import {
   leerRol,
 } from "../datos";
 
-export const metadata: Metadata = { title: "Configuración · Gestor Directivo" };
+export const metadata: Metadata = { title: "Configuración" };
 
 /**
  * Configuración (el engrane al fondo de la barra): lo que se ajusta de vez en cuando. Médicos de

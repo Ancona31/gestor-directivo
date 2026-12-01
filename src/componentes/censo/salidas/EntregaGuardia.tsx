@@ -4,24 +4,27 @@
  * Entrega de guardia (maqueta de salidas v2, decisión del 29-nov): embudo de orden fijo. Cada
  * sección abre con su portada (ícono, "Ingresos de la guardia · 4", para qué sirve y las camas)
  * y luego un paciente por pantalla en una tarjeta que se lee en voz alta. Un solo botón grande,
- * "Siguiente"; "‹" regresa. Al final, "¿Quién recibe la guardia?": quien entrega toca a quien
- * recibe en la lista del personal y ese toque cierra la entrega y la deja registrada (entrevista 3),
- * con el resumen por secciones debajo.
+ * "Siguiente"; "‹" regresa. Al final, la entrega es de guardia a guardia (decisión del dueño,
+ * 1 dic): "Guardia A entrega a Guardia B" según la rotación (no se elige a nadie ni se corrige),
+ * con los integrantes de cada una como dato, y UN botón, "Entregar guardia", que la cierra y la
+ * deja registrada. Solo la cierran los residentes; el jefe y los médicos de base la recorren en
+ * lectura. Sin guardias configuradas se recorre, pero no se cierra.
  */
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertaEnLinea,
   Aviso,
   BotonPie,
+  clasesBoton,
   CuadroIcono,
   EmbudoGuiado,
+  EtiquetaNeutra,
   FilaResumen,
-  GrupoOpcionesEmbudo,
   Icono,
   GrupoResumen,
   ListaPortada,
-  OpcionEmbudo,
   TarjetaLectura,
   avanzarFlujo,
   iniciarFlujo,
@@ -47,38 +50,15 @@ import {
   type SeccionEntrega,
 } from "@/lib/dominio/censo";
 import { CLASE_TEXTO_CAMA_AJENA } from "@/app/(personal)/_piso/piezas";
-import { registrarEntregaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
+import { entregarGuardiaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
+import type { EquipoDelRelevo, RelevoDeLaEntrega } from "@/lib/datos/guardias";
+import { TIPOS_AUSENCIA, type TipoAusencia } from "@/lib/dominio/plantilla";
+import { lineaDeEntrega } from "@/lib/dominio/tablero";
 import { TiraEstudios } from "./montaje-estudios";
 import { Hecho } from "./Hecho";
 import { PORTADA_ENTREGA, RESUMEN, parrafosEntrega } from "./flujo-salidas";
 
 type Paciente = EntregaDeGuardiaCrudo["secciones"][number]["pacientes"][number];
-
-/** Alguien del personal activo del servicio que puede recibir la guardia. */
-export interface PersonaQueRecibe {
-  id: string;
-  nombre: string;
-  tipo: string | null;
-  /** "R2 · Guardia A" (residentes). */
-  detalle?: string | null;
-}
-
-/**
- * Propuesta del rol de guardias (app.guardia_en, 0174): qué guardia entrega y cuál recibe en el
- * relevo de las 07:00 más cercano, y los residentes presentes de la que recibe.
- */
-export interface RelevoPropuesto {
-  entrega: string | null;
-  recibe: string | null;
-  /** Ids de los residentes presentes de la guardia que recibe (quien falta no se propone). */
-  propuestos: string[];
-}
-
-const ETIQUETA_TIPO: Record<string, string> = {
-  residente: "Residente",
-  medico_base: "Médico de base",
-  jefe: "Jefe de servicio",
-};
 
 interface Pantalla {
   id: string;
@@ -125,26 +105,99 @@ export function pantallasEntrega(e: EntregaDeGuardiaCrudo): Pantalla[] {
 
 const RUTA_ENTREGA = "/hoy/entrega";
 
-const horaAhora = () =>
-  new Date().toLocaleTimeString("es-MX", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "America/Merida",
-  });
+const RUTA_GUARDIAS = "/jefatura/guardias";
+
+/** "Guardia A → Guardia B · 1 dic 07:12 · 24 pacientes": lo que dice "Hecho" al cerrar. */
+const lineaEntregaCerrada = (c: {
+  entrega: string | null;
+  recibe: string | null;
+  en: string;
+  pacientes: number;
+}) => `${lineaDeEntrega(c)} · ${c.pacientes} ${c.pacientes === 1 ? "paciente" : "pacientes"}`;
+
+const motivoAusencia = (m: string) => TIPOS_AUSENCIA[m as TipoAusencia] ?? m;
+
+/**
+ * Una guardia del relevo: su nombre y sus integrantes de ese día (grado y nombre; quien falta,
+ * marcado con su motivo). Solo informativo: no se toca a nadie.
+ */
+function EquipoRelevo({ papel, equipo }: { papel: "Entrega" | "Recibe"; equipo: EquipoDelRelevo }) {
+  const nadie = !equipo.presentes.length && !equipo.ausentes.length;
+  return (
+    <div data-equipo={papel === "Entrega" ? "entrega" : "recibe"} data-guardia={equipo.guardia}>
+      <GrupoResumen titulo={`${papel} · Guardia ${equipo.guardia}`}>
+        <ul role="list" aria-label={`Integrantes de la Guardia ${equipo.guardia}`}>
+          {equipo.presentes.map((x) => (
+            <Integrante key={x.id} grado={x.grado} nombre={x.nombre} />
+          ))}
+          {equipo.ausentes.map((x) => (
+            <Integrante
+              key={x.id}
+              grado={x.grado}
+              nombre={x.nombre}
+              ausencia={motivoAusencia(x.motivo)}
+            />
+          ))}
+          {nadie ? (
+            <li className="flex min-h-12 items-center px-3.5 py-2 text-[15px] text-texto-cuaternario">
+              Sin residentes asignados
+            </li>
+          ) : null}
+        </ul>
+      </GrupoResumen>
+    </div>
+  );
+}
+
+function Integrante({
+  grado,
+  nombre,
+  ausencia,
+}: {
+  grado: string | null;
+  nombre: string;
+  ausencia?: string;
+}) {
+  return (
+    <li
+      data-integrante=""
+      data-ausente={ausencia ? "" : undefined}
+      className="relative flex min-h-12 items-center gap-2.5 py-2 pr-3.5 pl-3.5 [&+&]:before:absolute [&+&]:before:top-0 [&+&]:before:right-0 [&+&]:before:left-3.5 [&+&]:before:h-px [&+&]:before:bg-separador [&+&]:before:content-['']"
+    >
+      <span className="w-8 shrink-0">
+        {grado ? <EtiquetaNeutra>{grado}</EtiquetaNeutra> : null}
+      </span>
+      <span
+        className={
+          ausencia
+            ? "min-w-0 flex-1 text-[15px] leading-[19px] font-medium text-texto-cuaternario [overflow-wrap:anywhere]"
+            : "min-w-0 flex-1 text-[15px] leading-[19px] font-semibold text-texto [overflow-wrap:anywhere]"
+        }
+      >
+        {nombre}
+      </span>
+      {ausencia ? (
+        <span className="shrink-0 text-pie font-semibold text-naranja-texto">
+          Falta · {ausencia}
+        </span>
+      ) : null}
+    </li>
+  );
+}
 
 export function EntregaGuardia({
   entrega,
-  quien,
-  personal,
-  relevo = null,
+  relevo,
+  puedeCerrar,
+  esJefe = false,
 }: {
   entrega: EntregaDeGuardiaCrudo;
-  quien: string;
-  /** A quién se puede entregar (sin quien entrega). */
-  personal: PersonaQueRecibe[];
-  /** Propuesta según el rol de guardias; corregible de un toque (cualquiera de la lista). */
-  relevo?: RelevoPropuesto | null;
+  /** Guardia que entrega y guardia que recibe según la rotación; null sin guardias configuradas. */
+  relevo: RelevoDeLaEntrega | null;
+  /** Solo los residentes cierran la entrega; los demás la recorren en lectura. */
+  puedeCerrar: boolean;
+  /** Sin guardias, el jefe ve el enlace para configurarlas. */
+  esJefe?: boolean;
 }) {
   const router = useRouter();
   const orden = useMemo(() => ordenEntrega(entrega), [entrega]);
@@ -165,8 +218,13 @@ export function EntregaGuardia({
   const [flujo, setFlujo] = useState<EstadoFlujo>(() => iniciarFlujo(pantallas[0]?.id ?? RESUMEN));
   const [dir, setDir] = useState<1 | -1 | 0>(0);
   const [abierto, setAbierto] = useState(true);
-  const [cerrada, setCerrada] = useState<{ hora: string; recibe: string | null } | null>(null);
-  const [cerrando, setCerrando] = useState<string | null>(null);
+  const [cerrada, setCerrada] = useState<{
+    en: string;
+    entrega: string | null;
+    recibe: string | null;
+    pacientes: number;
+  } | null>(null);
+  const [cerrando, setCerrando] = useState(false);
   const [errorCierre, setErrorCierre] = useState<string | null>(null);
   // Una clave por cierre: el doble toque no duplica; "Volver a la entrega" abre otro cierre.
   const clave = useRef<string>(crypto.randomUUID());
@@ -194,13 +252,7 @@ export function EntregaGuardia({
       <main data-ambiente="clinico" className="lienzo-ambiente flex min-h-dvh flex-col">
         <Hecho
           titulo="Entrega cerrada"
-          detalle={[
-            `${total} ${total === 1 ? "paciente" : "pacientes"}`,
-            cerrada.recibe ? `la recibe ${cerrada.recibe}` : null,
-            cerrada.hora,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          detalle={lineaEntregaCerrada(cerrada)}
           icono="cheque"
           color="verde"
           deshacer={{
@@ -217,19 +269,22 @@ export function EntregaGuardia({
       </main>
     );
 
-  async function cerrarCon(x: PersonaQueRecibe) {
+  async function entregar() {
     if (cerrando) return;
-    setCerrando(x.id);
+    setCerrando(true);
     setErrorCierre(null);
-    const r = await registrarEntregaAccion(
-      x.id,
-      clave.current,
-      total,
-      Object.fromEntries(conteo),
-    ).catch(() => null);
-    setCerrando(null);
-    if (r?.ok) setCerrada({ hora: horaAhora(), recibe: x.nombre });
-    else setErrorCierre(r?.error ?? "No hubo conexión. Toca de nuevo a quien recibe.");
+    const r = await entregarGuardiaAccion(clave.current, total, Object.fromEntries(conteo)).catch(
+      () => null,
+    );
+    setCerrando(false);
+    if (r?.ok)
+      setCerrada({
+        en: r.valor.entregadaEn,
+        entrega: r.valor.guardiaEntrega,
+        recibe: r.valor.guardiaRecibe,
+        pacientes: r.valor.pacientes,
+      });
+    else setErrorCierre(r?.error ?? "No hubo conexión. Toca «Entregar guardia» de nuevo.");
   }
 
   const indice = pantallas.findIndex((p) => p.id === flujo.actual);
@@ -399,51 +454,45 @@ export function EntregaGuardia({
       fraccion: pantallas.length ? indice / pantallas.length : 0,
     };
   } else {
+    const pacientes = `${total} ${total === 1 ? "paciente" : "pacientes"}`;
     seccion = "Último paso";
-    pregunta = personal.length ? "¿Quién recibe la guardia?" : "Entrega completa";
-    const relevoTexto =
-      relevo?.entrega && relevo.recibe
-        ? `Guardia ${relevo.entrega} entrega a Guardia ${relevo.recibe}`
-        : null;
-    ayuda = personal.length
-      ? `${relevoTexto ? `${relevoTexto} · ` : ""}Toca a quien recibe: con eso se cierra y queda registrado · ${total} ${total === 1 ? "paciente" : "pacientes"}`
-      : `Todo el servicio · ${total} ${total === 1 ? "paciente" : "pacientes"}`;
-    const propuestos = relevo ? personal.filter((x) => relevo.propuestos.includes(x.id)) : [];
-    const otros = personal.filter((x) => !propuestos.includes(x));
-    const opcion = (x: PersonaQueRecibe, propuesto: boolean) => (
-      <OpcionEmbudo
-        key={x.id}
-        id={`o-recibe-${x.id}`}
-        tamano="chica"
-        icono="persona"
-        color={propuesto ? "verde" : "gris"}
-        titulo={x.nombre}
-        descripcion={
-          [x.tipo ? ETIQUETA_TIPO[x.tipo] : null, x.detalle].filter(Boolean).join(" · ") ||
-          undefined
-        }
-        seleccionada={cerrando === x.id}
-        disabled={cerrando !== null}
-        onClick={() => void cerrarCon(x)}
-      />
-    );
+    pregunta = relevo
+      ? `Guardia ${relevo.entrega.guardia} entrega a Guardia ${relevo.recibe.guardia}`
+      : "Faltan las guardias";
+    ayuda = !relevo
+      ? `Todo el servicio · ${pacientes}`
+      : puedeCerrar
+        ? `Entrega toda la guardia · ${pacientes}`
+        : `La entrega la cierran los residentes de la guardia · ${pacientes}`;
     contenido = (
       <div className="flex flex-col">
-        {propuestos.length ? (
-          <div data-propuesta-relevo className="mb-4">
-            <GrupoOpcionesEmbudo titulo={`Recibe la Guardia ${relevo?.recibe} (según el rol)`}>
-              {propuestos.map((x) => opcion(x, true))}
-            </GrupoOpcionesEmbudo>
+        {relevo ? (
+          <div data-relevo className="flex flex-col">
+            <EquipoRelevo papel="Entrega" equipo={relevo.entrega} />
+            <EquipoRelevo papel="Recibe" equipo={relevo.recibe} />
           </div>
-        ) : null}
-        {otros.length ? (
-          <GrupoOpcionesEmbudo
-            titulo={propuestos.length ? "Otra persona" : undefined}
-            etiqueta="Quién recibe la guardia"
-          >
-            {otros.map((x) => opcion(x, false))}
-          </GrupoOpcionesEmbudo>
-        ) : null}
+        ) : (
+          <div data-sin-guardias>
+            <Aviso
+              tono="atencion"
+              titulo="Faltan las guardias del servicio"
+              accion={
+                esJefe ? (
+                  <Link
+                    href={RUTA_GUARDIAS}
+                    className={clasesBoton({ variante: "tintado", tamano: "compacto" })}
+                  >
+                    Configurar guardias
+                  </Link>
+                ) : undefined
+              }
+            >
+              {esJefe
+                ? "Configura las guardias y su rotación para que la entrega diga qué guardia entrega y cuál recibe."
+                : "La entrega se puede recorrer, pero no cerrar: el jefe de servicio configura las guardias en Configuración › Guardias."}
+            </Aviso>
+          </div>
+        )}
         {errorCierre ? (
           <div className="mt-3">
             <Aviso tono="error" titulo="No se cerró" anunciar="urgente">
@@ -467,7 +516,7 @@ export function EntregaGuardia({
           })}
         </GrupoResumen>
         <p className="mx-1.5 mt-4 text-pie text-texto-secundario">
-          Las eventualidades de la guardia se dicen de palabra; no van aquí. Entrega de {quien}.
+          Las eventualidades de la guardia se dicen de palabra; no van aquí.
         </p>
       </div>
     );
@@ -475,16 +524,17 @@ export function EntregaGuardia({
   }
   const pie =
     flujo.actual === RESUMEN ? (
-      // Con personal, el toque en quien recibe cierra; sin lista (no debería pasar) se cierra igual.
-      personal.length ? undefined : (
+      // Un solo botón: la guardia entrega a la guardia. Sin él en lectura y sin guardias.
+      relevo && puedeCerrar ? (
         <BotonPie
-          id="f-confirm"
+          id="f-entregar"
           icono="cheque"
-          onClick={() => setCerrada({ hora: horaAhora(), recibe: null })}
+          cargando={cerrando}
+          onClick={() => void entregar()}
         >
-          Cerrar entrega
+          Entregar guardia
         </BotonPie>
-      )
+      ) : undefined
     ) : (
       <BotonPie id="f-siguiente" onClick={siguiente}>
         Siguiente

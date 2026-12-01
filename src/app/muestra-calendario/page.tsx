@@ -5,7 +5,7 @@ import { Insignia } from "@/componentes/ui";
 import { Demostracion } from "./Demostracion";
 
 export const metadata: Metadata = {
-  title: "Muestra del calendario · Gestor Directivo",
+  title: "Muestra del calendario",
   description: "Página de muestra con datos ficticios del calendario y la rejilla de quirófano.",
   robots: { index: false, follow: false },
 };

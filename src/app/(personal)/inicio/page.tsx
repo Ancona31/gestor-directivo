@@ -6,7 +6,7 @@ import { clasesBoton, Esqueleto } from "@/componentes/ui";
 import { RUTA_SIN_ACCESO } from "@/lib/acceso/canje";
 import { exigirSesion } from "@/lib/datos/exigir-sesion";
 
-export const metadata: Metadata = { title: "Inicio · Gestor Directivo" };
+export const metadata: Metadata = { title: "Inicio" };
 
 /**
  * Destino tras canjear el enlace (personal, 0050, o compartido tras elegir nombre). Para el

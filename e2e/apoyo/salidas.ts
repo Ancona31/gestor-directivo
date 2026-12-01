@@ -261,7 +261,7 @@ export function fijarUnidadesDestino(servicioId: string, unidades: string[]) {
 export async function entregasDe(servicioId: string) {
   const { data } = await bd()
     .from("entregas_guardia")
-    .select("entrega_por, recibe_id, pacientes, secciones")
+    .select("entrega_por, recibe_id, guardia_entrega_id, guardia_recibe_id, pacientes, secciones")
     .eq("servicio_id", servicioId)
     .order("entregada_en", { ascending: false });
   return data ?? [];

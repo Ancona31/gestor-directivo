@@ -6,7 +6,7 @@ import { ErrorCarga } from "../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { Censo } from "./Censo";
 
-export const metadata: Metadata = { title: "Censo · Gestor Directivo" };
+export const metadata: Metadata = { title: "Censo" };
 
 /**
  * Censo del día: lista agrupada por estado en el teléfono y tabla densa en escritorio (solo la
