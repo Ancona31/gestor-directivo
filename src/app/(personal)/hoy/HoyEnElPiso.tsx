@@ -46,7 +46,7 @@ import {
 import { pendienteConFoto } from "../_piso/FotoDePendiente";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { TiempoEspera } from "../_piso/EsperaCama";
-import { HaceFuera, useRegresar } from "../_piso/FueraDeUnidad";
+import { HaceFuera, useLiberarCama, useRegresar } from "../_piso/FueraDeUnidad";
 import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
 import { AvisoSesionVencida } from "../_piso/Estados";
 import type { GuardiaEn } from "@/lib/datos/guardias";
@@ -1044,6 +1044,7 @@ function ListaModal({
 }) {
   const piso = usePiso();
   const { regresar, ocupado } = useRegresar();
+  const liberarCama = useLiberarCama();
   const filas = def.filas.filter((f) => !f.pendiente || !piso.oculto(f.pendiente.id));
   if (filas.length === 0) {
     return <EstadoVacio icono="cheque" titulo="Listo" descripcion={def.vacio} className="py-8" />;
@@ -1157,6 +1158,25 @@ function ListaModal({
                 <Icono nombre="cheque" tamano={20} grosor={2.6} />
               </button>
             ) : f.fuera && f.estanciaId ? (
+              <span className="flex shrink-0 items-center gap-1.5">
+                {/* «Liberar su cama» también desde aquí (decisión del dueño, 1 dic): un toque,
+                    con aviso y Deshacer, mientras su cama siga apartada. */}
+                {f.cama && !f.fuera.cama_liberada_en ? (
+                  <button
+                    type="button"
+                    disabled={liberarCama.ocupado}
+                    aria-label={`Liberar su cama: ${f.nombre}`}
+                    onClick={() =>
+                      liberarCama.liberar(
+                        { estanciaId: f.estanciaId!, nombre: f.nombre, cama: f.cama! },
+                        () => {},
+                      )
+                    }
+                    className="boton-resorte inline-flex h-9 shrink-0 items-center rounded-full px-2.5 text-pie font-semibold text-acento disabled:opacity-50"
+                  >
+                    Liberar cama
+                  </button>
+                ) : null}
               <button
                 type="button"
                 disabled={ocupado}
@@ -1174,6 +1194,7 @@ function ListaModal({
                 <Icono nombre="entrar" tamano={16} grosor={2.2} />
                 Regresó
               </button>
+              </span>
             ) : f.enlace ? (
               <EnlaceTransicion
                 href={f.enlace.href}

@@ -233,6 +233,54 @@ describe("tablero del servicio", () => {
     });
   });
 
+  it("reloj de cadera: cuántos lo tienen corriendo y cuántos pasaron de 48 h", () => {
+    // generado_en de hoyVacio: 2026-11-30 19:40Z.
+    const censo = censoCon([
+      filaPrueba({ estancia_id: "a", ingreso_en: "2026-11-28T13:40:00Z" }), // 54 h: pasada
+      filaPrueba({ estancia_id: "b", ingreso_en: "2026-11-30T09:40:00Z" }), // 10 h
+      filaPrueba({ estancia_id: "c", meta_tiempo: null }), // sin meta
+      filaPrueba({
+        estancia_id: "d",
+        ingreso_en: "2026-11-27T19:40:00Z",
+        cirugia: { estado: "realizada", entrada_quirofano: "2026-11-28T10:00:00Z" } as never,
+      }), // ya entró a quirófano: el reloj se detuvo
+    ]);
+    const t = armarTablero(hoyVacio(), censo, [], new Map());
+    expect(t.relojCadera).toEqual({ corriendo: 2, pasados: 1, horasRojo: 48 });
+  });
+
+  it("carga real: fuera con la cama liberada no cuenta; cama fuera del catálogo, prestada", () => {
+    const censo = censoCon([
+      filaPrueba({ estancia_id: "a", cama: "101", cama_censable: true }),
+      filaPrueba({ estancia_id: "b", cama: "Pasillo 3", cama_censable: false }),
+      filaPrueba({
+        estancia_id: "c",
+        cama: null,
+        fuera: {
+          id: "f",
+          destino: "HGR No. 1 (prueba)",
+          motivo: "estudio",
+          salio_en: "2026-11-30T18:00:00Z",
+          cama_liberada: "102",
+        } as never,
+      }),
+    ]);
+    const t = armarTablero(
+      hoyVacio({ ocupacion: { ...hoyVacio().ocupacion!, camas_censables: 2 } }),
+      censo,
+      [],
+      new Map(),
+    );
+    expect(t.cargaReal).toMatchObject({
+      aCargo: 2,
+      porcentaje: 100,
+      enPiso: 1,
+      prestadas: 1,
+      fueraSinCama: 1,
+    });
+    expect(t.ocupacion.total).toBe(3);
+  });
+
   it("entregas de guardia a guardia, la más reciente primero; quien tocó el botón no aparece", () => {
     const nombres = new Map([
       ["p4", "Dra. Prueba Cuatro"],

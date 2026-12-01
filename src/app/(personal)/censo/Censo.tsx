@@ -202,6 +202,7 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
           />
         ) : null}
         <MarcaAdjuntos p={p} />
+        <MarcaCadera p={p} />
         {p.fuera ? (
           <MarcaFueraFila
             f={p.fuera}
@@ -1011,6 +1012,7 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
       titulo={
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate font-semibold">{p.paciente.nombre}</span>
+          <MarcaCadera p={p} />
           <AlertasEnLinea
             soloIcono
             alergias={p.paciente.alergias}
@@ -1068,6 +1070,33 @@ function CeldaEspera({ p }: { p: PacienteDelCenso }) {
       <span className="text-pie font-normal text-texto-secundario">
         <TiempoEspera e={e} umbral={piso.umbralEspera} />
       </span>
+    </span>
+  );
+}
+
+/**
+ * Reloj de la meta de tiempo (fractura de cadera; decisión del dueño, 1 dic): las horas que lleva
+ * desde la llegada (o el ingreso) mientras no entra a quirófano. Discreta; en atención al acercarse
+ * (amarillo, 24 h de fábrica) y al pasar la meta (rojo, 48 h).
+ */
+function MarcaCadera({ p }: { p: PacienteDelCenso }) {
+  const r = p.relojMeta;
+  if (!r || r.detenido) return null;
+  return (
+    <span
+      data-reloj-cadera={r.nivel}
+      title={`${r.nombre}: ${Math.floor(r.horas)} h desde la llegada`}
+      className={clases(
+        "inline-flex shrink-0 items-center gap-0.5 text-pie tabular-nums",
+        r.nivel === "rojo"
+          ? "font-semibold text-rojo-texto"
+          : r.nivel === "amarillo"
+            ? "font-semibold text-naranja-texto"
+            : "text-texto-secundario",
+      )}
+    >
+      <Icono nombre="reloj" tamano={12} grosor={2.2} />
+      {Math.floor(r.horas)} h
     </span>
   );
 }

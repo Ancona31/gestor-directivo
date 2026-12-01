@@ -1,6 +1,8 @@
 import type { CensoCrudo, GrupoPendiente, HoyEnElPisoCrudo } from "./censo";
 import {
   camaAjena,
+  inicioRelojMeta,
+  relojMeta,
   fueraPasaDelUmbral,
   fueraSinCama,
   lugarEspera,
@@ -85,13 +87,13 @@ export interface CargaReal {
   /** null: el servicio aún no tiene camas censables. */
   porcentaje: number | null;
   aCargo: number;
-  /** En cama propia del servicio (del catálogo o escrita). */
+  /** En cama propia del servicio (del catálogo de camas censables, o escrita sin catálogo). */
   enPiso: number;
-  /** En cama prestada de otro servicio (cama ajena, 0151). */
+  /** En cama prestada: de otro servicio (cama ajena, 0151) o escrita fuera del catálogo. */
   prestadas: number;
   /** Sin cama, esperando en Urgencias. */
   enUrgencias: number;
-  /** Fuera de la unidad y sin cama (0191). */
+  /** Fuera de la unidad y sin cama (0191): NO cuenta en la carga mientras está fuera. */
   fueraSinCama: number;
   /** Camas propias ocupadas: en cama del servicio ÷ camas censables (no pasa de lo que hay). */
   camasPropias: { ocupadas: number; censables: number | null; porcentaje: number | null };
@@ -158,6 +160,11 @@ export interface Tablero {
   /** Pacientes sin médico tratante asignado. */
   sinTratante: number;
   entregas: EntregaTablero[];
+  /**
+   * Reloj de la meta de tiempo (fractura de cadera; decisión del dueño, 1 dic): cuántos lo tienen
+   * corriendo (aún sin entrar a quirófano) y cuántos pasaron del rojo (48 h de fábrica).
+   */
+  relojCadera: { corriendo: number; pasados: number; horasRojo: number | null };
 }
 
 /** Pendientes por tipo: con cifra primero (de más a menos), luego los fijos en cero. */
@@ -258,8 +265,23 @@ export function armarTablero(
   const umbralEspera = umbralEsperaCama(normalizarConfig(censo.config));
   const re = resumenEspera(censo.pacientes, umbralEspera, hoy.generado_en);
   const censables = oc?.camas_censables ? oc.camas_censables : null;
-  const enPiso = censo.pacientes.filter((p) => p.cama !== null && !camaAjena(p)).length;
+  // Carga real (decisión del dueño, 1 dic): quien está fuera de la unidad sin cama (la liberó) no
+  // cuenta mientras está fuera (sigue en el censo); una cama escrita fuera del catálogo de camas
+  // censables cuenta como prestada.
+  const fueraDelCatalogo = (p: CensoCrudo["pacientes"][number]) =>
+    p.cama !== null && !camaAjena(p) && p.cama_censable === false;
+  const enPiso = censo.pacientes.filter(
+    (p) => p.cama !== null && !camaAjena(p) && !fueraDelCatalogo(p),
+  ).length;
+  const prestadas = censo.pacientes.filter((p) => camaAjena(p) || fueraDelCatalogo(p)).length;
   const sinCamaFuera = censo.pacientes.filter((p) => fueraSinCama(p)).length;
+  const aCargo = censo.pacientes.length - sinCamaFuera;
+  // Reloj de cadera: con meta de tiempo y sin entrar a quirófano (mismo cálculo que la ficha).
+  const ahoraTablero = new Date(hoy.generado_en);
+  const relojes = censo.pacientes
+    .filter((p) => p.meta_tiempo && !(p.cirugia?.estado === "realizada"))
+    .map((p) => relojMeta(p.meta_tiempo, inicioRelojMeta(p), ahoraTablero))
+    .filter((r): r is NonNullable<typeof r> => r !== null);
   return {
     ocupacion: {
       ocupadas: oc?.estancias_activas ?? censo.pacientes.length,
@@ -293,10 +315,10 @@ export function armarTablero(
         : null,
     },
     cargaReal: {
-      porcentaje: censables ? Math.round((100 * censo.pacientes.length) / censables) : null,
-      aCargo: censo.pacientes.length,
+      porcentaje: censables ? Math.round((100 * aCargo) / censables) : null,
+      aCargo,
       enPiso,
-      prestadas: enOtroServicio,
+      prestadas,
       enUrgencias: enEspera,
       fueraSinCama: sinCamaFuera,
       camasPropias: {
@@ -313,6 +335,12 @@ export function armarTablero(
     carga,
     sinTratante,
     entregas: entregasDelTablero(entregas, nombres),
+    relojCadera: {
+      corriendo: relojes.length,
+      pasados: relojes.filter((r) => r.nivel === "rojo").length,
+      horasRojo:
+        censo.pacientes.find((p) => p.meta_tiempo)?.meta_tiempo?.horas_rojo ?? null,
+    },
   };
 }
 

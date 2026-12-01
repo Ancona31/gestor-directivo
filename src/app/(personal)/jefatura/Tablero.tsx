@@ -109,14 +109,39 @@ function Hechos({ t, compacto = false }: { t: DatosDelTablero; compacto?: boolea
         {t.espera.masAntiguo && !compacto ? (
           <span suppressHydrationWarning>
             {" "}
-            · el más antiguo {t.espera.masAntiguo.nombre} ({t.espera.masAntiguo.lugar},{" "}
-            {tiempoEsperaDe(t.espera.masAntiguo)})
+            · el más antiguo{" "}
+            {/* Enlaza a su ficha (decisión del dueño, 1 dic). */}
+            <EnlaceTransicion
+              href={`/censo?paciente=${t.espera.masAntiguo.estanciaId}`}
+              transicion="avanzar"
+              data-espera-mas-antiguo=""
+              className="font-medium text-acento [@media(hover:hover)]:hover:underline"
+            >
+              {t.espera.masAntiguo.nombre}
+            </EnlaceTransicion>{" "}
+            ({t.espera.masAntiguo.lugar}, {tiempoEsperaDe(t.espera.masAntiguo)})
           </span>
         ) : null}
       </span>
       <span>
         <b className="font-bold text-texto tabular-nums">{o.enOtroServicio}</b> en otro servicio
       </span>
+      {t.relojCadera.corriendo > 0 ? (
+        // Reloj de cadera (decisión del dueño, 1 dic): cuántos lo tienen corriendo y cuántos
+        // pasaron de la meta (48 h de fábrica).
+        <span data-aviso="reloj-cadera">
+          <b className="font-bold text-texto tabular-nums">{t.relojCadera.corriendo}</b>{" "}
+          {t.relojCadera.corriendo === 1 ? "cadera con reloj" : "caderas con reloj"}
+          {t.relojCadera.pasados > 0 ? (
+            <span className="font-semibold text-naranja-texto">
+              {" "}
+              · {t.relojCadera.pasados}{" "}
+              {t.relojCadera.pasados === 1 ? "pasada" : "pasadas"} de{" "}
+              {t.relojCadera.horasRojo ?? 48} h
+            </span>
+          ) : null}
+        </span>
+      ) : null}
       {t.fuera.total > 0 ? (
         // Solo cuántos (y cuántos sin cama: su cama se liberó) y, si alguno pasa del umbral, cuál.
         <span data-aviso="fuera">
@@ -154,7 +179,9 @@ function Hechos({ t, compacto = false }: { t: DatosDelTablero; compacto?: boolea
               {" "}
               · {t.cargaReal.enPiso} en piso · {t.cargaReal.prestadas} prestadas ·{" "}
               {t.cargaReal.enUrgencias} en urgencias
-              {t.cargaReal.fueraSinCama ? ` · ${t.cargaReal.fueraSinCama} fuera sin cama` : ""}
+              {t.cargaReal.fueraSinCama
+                ? ` · ${t.cargaReal.fueraSinCama} fuera sin cama (no cuenta)`
+                : ""}
             </>
           )}
         </span>
