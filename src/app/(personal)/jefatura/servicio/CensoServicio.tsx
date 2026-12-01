@@ -23,6 +23,7 @@ import {
   unidadesDestinoAccion,
   vigenciaLabsAccion,
 } from "./censo-acciones";
+import { UmbralFuera } from "./UmbralFuera";
 
 const MODOS: { modo: ModoTratante; explicacion: string }[] = [
   {
@@ -56,6 +57,7 @@ export function CensoServicio({
   invalidadas,
   unidades,
   alertaHoras = UMBRAL_ANTIGUEDAD_FABRICA,
+  fueraHoras,
   vigenciaDias = VIGENCIA_LABS_FABRICA,
 }: {
   camas: Cama[];
@@ -65,6 +67,8 @@ export function CensoServicio({
   unidades: string[];
   /** Horas sin resolver a partir de las cuales un pendiente es alerta (0142). */
   alertaHoras?: number;
+  /** Horas fuera de la unidad a partir de las cuales se resalta (0166). */
+  fueraHoras?: number;
   /** Días de vigencia de los laboratorios prequirúrgicos desde la toma (0155). */
   vigenciaDias?: number;
 }) {
@@ -238,6 +242,8 @@ export function CensoServicio({
             />
           ))}
       </Lista>
+
+      <UmbralFuera horas={fueraHoras} />
 
       <Lista
         titulo="Vigencia de laboratorios prequirúrgicos"

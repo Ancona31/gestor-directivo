@@ -17,6 +17,7 @@ import { Notificacion, type NombreIcono } from "@/componentes/ui";
 import {
   EMBUDO_DE_PENDIENTE,
   UMBRAL_ANTIGUEDAD_FABRICA,
+  UMBRAL_FUERA_FABRICA,
   type TareaPreparacion,
   type TipoPendiente,
 } from "@/lib/dominio/censo";
@@ -83,6 +84,8 @@ interface ValorPiso {
   versionFotos: number;
   /** Horas a partir de las cuales un pendiente abierto es alerta (banderas.censo, 0142). */
   umbralAntiguedad: number;
+  /** Horas fuera de la unidad a partir de las cuales se resalta (banderas.censo, 0166). */
+  umbralFuera: number;
 }
 
 const Contexto = createContext<ValorPiso | null>(null);
@@ -108,11 +111,13 @@ export function ProveedorPiso({
   esJefe = false,
   cuotaAdjuntos = CUOTA_FABRICA,
   umbralAntiguedad = UMBRAL_ANTIGUEDAD_FABRICA,
+  umbralFuera = UMBRAL_FUERA_FABRICA,
 }: {
   children: ReactNode;
   esJefe?: boolean;
   cuotaAdjuntos?: { archivos: number; mb: number };
   umbralAntiguedad?: number;
+  umbralFuera?: number;
 }) {
   const router = useRouter();
   const [, iniciar] = useTransition();
@@ -272,6 +277,7 @@ export function ProveedorPiso({
       tomarFoto,
       versionFotos,
       umbralAntiguedad,
+      umbralFuera,
     }),
     [
       ocultos,
@@ -286,6 +292,7 @@ export function ProveedorPiso({
       tomarFoto,
       versionFotos,
       umbralAntiguedad,
+      umbralFuera,
     ],
   );
 

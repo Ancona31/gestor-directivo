@@ -18,6 +18,7 @@ import {
   RelojFractura,
 } from "@/componentes/ui";
 import type { CambioRegistro, PacienteDelCenso } from "@/lib/datos/censo";
+import { TarjetaFuera } from "./FueraDeUnidad";
 import {
   ETIQUETA_ESTADO,
   formatoDiagnostico,
@@ -29,6 +30,8 @@ import {
   camaAjena,
   condicionProgramar,
   esDeProtocolo,
+  queYDonde,
+  textoHistorialSalida,
   esPendienteDeDiagnostico,
   nacimiento,
   textoVigencia,
@@ -483,6 +486,15 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         })}
       </div>
 
+      {p.fuera ? (
+        <TarjetaFuera
+          f={p.fuera}
+          estanciaId={p.estancia_id}
+          nombre={p.paciente.nombre}
+          cama={p.cama}
+        />
+      ) : null}
+
       <ControlSegmentado
         etiqueta="Secciones de la ficha"
         valor={pestana}
@@ -756,6 +768,16 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                         : "Fecha, hora y folio"
                     }
                   />
+                  {!p.fuera && !camaAjena(p) ? (
+                    // Estado temporal: su cama queda apartada (no es "Pasa a otro servicio").
+                    <FilaAccion
+                      href={`/censo/${p.estancia_id}/fuera`}
+                      icono="salir"
+                      color="gris"
+                      titulo="Sale de la unidad"
+                      detalle="Estudio o interconsulta en otra unidad · su cama queda apartada"
+                    />
+                  ) : null}
                   <FilaAccion
                     href={`/censo/${p.estancia_id}/otro-servicio`}
                     icono="edificio"
@@ -828,6 +850,28 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                       </p>
                     </div>
                   </div>
+                ) : null}
+
+                {p.salidas_unidad?.length ? (
+                  <Lista titulo={`Salidas de la unidad · ${p.salidas_unidad.length}`}>
+                    {p.salidas_unidad.map((x) => (
+                      <FilaLista
+                        key={x.id}
+                        icono="salir"
+                        colorIcono="gris"
+                        titulo={queYDonde(x)}
+                        detalle={[
+                          textoHistorialSalida(x),
+                          x.creado_por?.nombre ? `salida: ${x.creado_por.nombre}` : null,
+                          x.cierre === "regreso" && x.cerrada_por?.nombre
+                            ? `regreso: ${x.cerrada_por.nombre}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      />
+                    ))}
+                  </Lista>
                 ) : null}
 
                 <Lista titulo="Datos">

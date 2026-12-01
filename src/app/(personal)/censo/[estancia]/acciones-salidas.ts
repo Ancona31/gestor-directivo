@@ -23,9 +23,14 @@ import {
   registrarEntregaGuardia,
   registrarEnvioTercerNivel,
   sesionDeCaptura,
+  deshacerSalidaUnidad,
+  regresarAUnidad,
+  salirDeUnidad,
+  type ResultadoSalidaUnidad,
 } from "@/lib/datos/censo";
 import { clienteServidor } from "@/lib/datos/servidor";
 import type {
+  MotivoSalidaUnidad,
   DecisionPendiente,
   EstadoEstancia,
   MedioEgreso,
@@ -453,4 +458,71 @@ export async function registrarEntregaAccion(
       secciones: conteo,
     }),
   );
+}
+
+// ── Fuera de la unidad (0166) ──────────────────────────────────────────────────
+const MOTIVOS_SALIDA_UNIDAD: readonly MotivoSalidaUnidad[] = [
+  "estudio",
+  "interconsulta",
+  "procedimiento",
+  "otro",
+];
+const instanteValido = (v: string | null | undefined) =>
+  typeof v === "string" && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : undefined;
+
+/** Sale de la unidad: destino, motivo y hora (null = ahora, la pone la base). */
+export async function saleDeUnidadAccion(
+  estanciaId: string,
+  d: { destino: string; motivo: MotivoSalidaUnidad; motivoTexto?: string; salioEn: string | null },
+  clave: string,
+): Promise<RespuestaSalida<ResultadoSalidaUnidad>> {
+  const destino = texto(d.destino, 120);
+  if (!destino) return { ok: false, codigo: "dato", error: "Indica a qué unidad va." };
+  if (!MOTIVOS_SALIDA_UNIDAD.includes(d.motivo))
+    return { ok: false, codigo: "dato", error: "Elige a qué va." };
+  const motivoTexto = d.motivo === "otro" ? texto(d.motivoTexto, 120) : undefined;
+  if (d.motivo === "otro" && !motivoTexto)
+    return { ok: false, codigo: "dato", error: "Escribe a qué va." };
+  if (d.salioEn !== null && !instanteValido(d.salioEn))
+    return { ok: false, codigo: "dato", error: "Revisa la hora de salida." };
+  return conCaptura(estanciaId, (c) =>
+    salirDeUnidad(c, estanciaId, {
+      destino,
+      motivo: d.motivo,
+      motivoTexto,
+      salioEn: instanteValido(d.salioEn),
+      clave: UUID.test(clave) ? clave : undefined,
+    }),
+  );
+}
+
+/** Regresó (null = ahora). Idempotente por clave (doble toque). */
+export async function regresoAUnidadAccion(
+  estanciaId: string,
+  regresoEn: string | null,
+  clave: string,
+): Promise<RespuestaSalida<ResultadoSalidaUnidad>> {
+  if (regresoEn !== null && !instanteValido(regresoEn))
+    return { ok: false, codigo: "dato", error: "Revisa la hora de regreso." };
+  return conCaptura(estanciaId, (c) =>
+    regresarAUnidad(c, estanciaId, {
+      regresoEn: instanteValido(regresoEn),
+      clave: UUID.test(clave) ? clave : undefined,
+    }),
+  );
+}
+
+/** Deshace la salida o el regreso en su plazo (10 min, quien lo hizo o el jefe). */
+export async function deshacerFueraAccion(
+  estanciaId: string,
+  salidaId: string,
+  que: "salida" | "regreso",
+): Promise<RespuestaSalida> {
+  if (!UUID.test(salidaId)) return { ok: false, codigo: "dato", error: "Salida no válida." };
+  if (que !== "salida" && que !== "regreso")
+    return { ok: false, codigo: "dato", error: "Nada que deshacer." };
+  return conCaptura(estanciaId, async (c) => {
+    await deshacerSalidaUnidad(c, salidaId, que);
+    return undefined;
+  });
 }
