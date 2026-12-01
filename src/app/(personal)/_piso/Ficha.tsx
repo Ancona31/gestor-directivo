@@ -67,6 +67,7 @@ import {
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { OpcionesPendiente } from "./AnularPendiente";
 import { usePiso } from "./contexto";
+import { useDetallesPersonal } from "./detalles-personal";
 import { LabsPorBateria } from "./LabsPorBateria";
 import {
   AlertasEnLinea,
@@ -148,6 +149,7 @@ const LABS: { clave: EstudioLab; nombre: string; unidad: string; fmt: (v: number
 export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspector?: boolean }) {
   const piso = usePiso();
   const router = useRouter();
+  const detalles = useDetallesPersonal();
   const [mas, setMas] = useState(false);
   // Pestañas de la ficha: lo aprobado ("Resumen") y "Estudios y labs" (decisión del dueño).
   const [pestana, setPestana] = useState<"resumen" | "estudios">("resumen");
@@ -935,10 +937,23 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     titulo="Ingreso"
                     valor={`${fechaCorta(p.ingreso_en)} ${hora(p.ingreso_en)} · ${ETIQUETA_VIA[p.via_ingreso]}`}
                   />
+                  {p.ingreso?.por?.nombre ? (
+                    // Quién lo ingresó; si es residente, con su grado y guardia ("R2 · Guardia A").
+                    <FilaLista
+                      titulo="Ingresó"
+                      valor={p.ingreso.por.nombre}
+                      detalle={detalles[p.ingreso.por.id]}
+                    />
+                  ) : null}
                   <FilaLista
                     titulo="Médico tratante"
                     valor={p.medico_tratante?.nombre ?? "Sin asignar"}
-                    detalle={p.suplenciaTexto ?? undefined}
+                    detalle={
+                      p.suplenciaTexto ??
+                      (p.tratanteTemporal && p.medico_tratante
+                        ? [detalles[p.medico_tratante.id], "temporal"].filter(Boolean).join(" · ")
+                        : undefined)
+                    }
                   />
                   <FilaLista
                     titulo="Estado"
