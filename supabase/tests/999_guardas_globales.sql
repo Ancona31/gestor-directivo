@@ -686,4 +686,325 @@ begin
   assert culpables is null, 'A service_role le falta lo que el servidor usa: ' || culpables;
 end $$;
 
+-- 17–19. Aislamiento por unidad (docs/propuestas/multiunidad-auditoria-bd.md §7b y §8, reglas
+--     1–3). Cada guarda es una función temporal que devuelve los culpables (o null): la misma
+--     función corre sobre el esquema real (abajo) y sobre infractores sembrados (20). Las listas
+--     blancas son deuda visible: agregar una entrada exige su motivo; quitar el objeto obliga a
+--     quitar su entrada (falla "ya no existen").
+
+-- 17. Toda tabla de public tiene unidad_id y servicio_id NOT NULL, o está exenta con motivo (y
+--     entonces exige solo las columnas que diga `exige`).
+create temp table exentas_pertenencia (tabla text primary key, exige text[] not null, motivo text not null) on commit drop;
+insert into exentas_pertenencia values
+  ('unidades', '{}', 'raíz: la unidad es ella misma; su política compara su id con app.unidad_id()'),
+  ('servicios', '{unidad_id}', 'raíz del servicio: su servicio_id sería su propio id; lleva unidad_id obligatorio'),
+  ('cat_diagnosticos', '{}', 'catálogo CIE-10 global, sin datos de pacientes; solo cambia por migración'),
+  ('telegram_entrantes', '{}', 'bitácora de lo que llega al bot: un chat desconocido no tiene servicio (null = nadie lo ve)');
+
+create function pg_temp.guarda_pertenencia() returns text language sql stable as $$
+  select string_agg(format('%s (%s)', t.relname, t.faltan), ', ' order by t.relname)
+    from (select c.relname,
+                 array_to_string(array(
+                   select col || case when a.attname is null then ' no existe' else ' admite null' end
+                     from unnest(coalesce(e.exige, '{unidad_id,servicio_id}')) with ordinality u (col, orden)
+                     left join pg_attribute a
+                       on a.attrelid = c.oid and a.attname = col and a.attnum > 0 and not a.attisdropped
+                    where a.attname is null or not a.attnotnull
+                    order by u.orden), '; ') as faltan
+            from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            left join exentas_pertenencia e on e.tabla = c.relname
+           where n.nspname = 'public' and c.relkind in ('r', 'p')) t
+   where t.faltan <> ''
+$$;
+
+do $$
+declare culpables text;
+begin
+  culpables := pg_temp.guarda_pertenencia();
+  assert culpables is null,
+    'Tablas de public sin unidad_id y servicio_id NOT NULL (ni exentas con motivo): ' || culpables;
+  select string_agg(tabla, ', ') into culpables
+    from exentas_pertenencia where to_regclass('public.' || tabla) is null;
+  assert culpables is null, 'Exentas de pertenencia que ya no existen: ' || culpables;
+end $$;
+
+-- 18. Todo índice único (restricción unique, llave primaria o índice único, parcial o de
+--     expresión) de public queda acotado a una unidad. Pasa sin lista blanca si sus columnas
+--     llave (no las INCLUDE):
+--       a) incluyen servicio_id o unidad_id; o
+--       b) incluyen id y la llave primaria de la tabla es (id): un uuid ya es único, el resto es
+--          una llave técnica "id + padre" para llaves foráneas compuestas; o
+--       c) incluyen una columna que es llave foránea hacia una tabla de public con pertenencia
+--          (unidad_id o servicio_id NOT NULL, o unidades): la unicidad queda dentro de un padre que
+--          ya es de un solo servicio (p. ej. uno abierto por estancia, una preparación por cirugía).
+--     Todo lo demás es unicidad global: va a la lista blanca con motivo, por nombre de índice.
+create temp table unicos_exentos (indice text primary key, motivo text not null) on commit drop;
+insert into unicos_exentos values
+  -- Claves de idempotencia globales (uuid que genera el cliente; colisión entre unidades
+  -- improbable pero la base no la acota). Deuda: unique (servicio_id, clave_idempotencia).
+  ('baterias_laboratorio_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
+  ('entregas_guardia_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
+  ('estancias_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
+  ('laboratorios_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
+  ('laboratorios_personalizados_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
+  ('mensajes_salientes_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
+  ('pendiente_actualizaciones_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
+  ('valoraciones_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
+  ('salidas_de_unidad_clave_salida_key', 'clave de idempotencia global de la salida (deuda)'),
+  ('salidas_de_unidad_clave_regreso_key', 'clave de idempotencia global del regreso (deuda)'),
+  -- Identidades externas que hoy son de toda la plataforma.
+  ('personal_auth_user_id_key', 'una cuenta de Auth = una persona en toda la plataforma (deuda: presencia en varias unidades)'),
+  ('telegram_vinculos_pkey', 'un chat de Telegram = un vínculo en toda la plataforma (deuda: llave primaria chat_id)'),
+  -- Unicidad global por diseño.
+  ('archivos_bucket_ruta_key', 'ruta única en el bucket compartido; la arma la base y empieza con el servicio'),
+  ('unidades_clues_key', 'CLUES: clave nacional del establecimiento, única por definición'),
+  ('cat_diagnosticos_pkey', 'catálogo global CIE-10: la clave es el código');
+
+create function pg_temp.guarda_unicos() returns text language sql stable as $$
+  select string_agg(format('%s.%s', c.relname, x.relname), ', ' order by c.relname, x.relname)
+    from pg_index i
+    join pg_class c on c.oid = i.indrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    join pg_class x on x.oid = i.indexrelid
+    cross join lateral (select array(select i.indkey[s] from generate_series(0, i.indnkeyatts - 1) s
+                                      where i.indkey[s] > 0) as llave) l
+   where n.nspname = 'public' and c.relkind in ('r', 'p') and i.indisunique
+     and not exists (select from unicos_exentos e where e.indice = x.relname)
+     -- a) incluye servicio_id o unidad_id
+     and not exists (select from pg_attribute a
+                      where a.attrelid = c.oid and a.attnum = any (l.llave)
+                        and a.attname in ('servicio_id', 'unidad_id'))
+     -- b) incluye id y la llave primaria es (id)
+     and not exists (select from pg_index pk join pg_attribute a
+                       on a.attrelid = c.oid and a.attnum = pk.indkey[0] and a.attname = 'id'
+                      where pk.indrelid = c.oid and pk.indisprimary and pk.indnatts = 1
+                        and a.attnum = any (l.llave))
+     -- c) incluye una llave foránea hacia una tabla de public con pertenencia
+     and not exists (select from pg_constraint f
+                       join pg_class r on r.oid = f.confrelid
+                      where f.conrelid = c.oid and f.contype = 'f'
+                        and r.relnamespace = 'public'::regnamespace
+                        and f.conkey && l.llave
+                        and (r.relname = 'unidades'
+                             or exists (select from pg_attribute ra
+                                         where ra.attrelid = r.oid and ra.attnotnull
+                                           and not ra.attisdropped
+                                           and ra.attname in ('servicio_id', 'unidad_id'))))
+$$;
+
+do $$
+declare culpables text;
+begin
+  culpables := pg_temp.guarda_unicos();
+  assert culpables is null,
+    'Únicos de public sin servicio_id ni unidad_id (ni exentos con motivo): ' || culpables;
+  select string_agg(indice, ', ') into culpables
+    from unicos_exentos e
+   where not exists (select from pg_class x join pg_index i on i.indexrelid = x.oid
+                      where x.relname = e.indice and x.relnamespace = 'public'::regnamespace
+                        and i.indisunique);
+  assert culpables is null, 'Únicos exentos que ya no existen: ' || culpables;
+end $$;
+
+-- 19. Toda política RLS de public filtra por la unidad: cada expresión que tenga (USING y WITH
+--     CHECK) menciona app.servicio_id() o app.unidad_id() (o una función envolvente de la lista,
+--     comprobada abajo) en una rama que no se pueda saltar: dentro de un AND basta un término que
+--     filtre; en un OR deben filtrar todas las ramas. Así `true` u `... OR true` no pasan.
+create temp table politicas_exentas (tabla text, politica text, motivo text not null,
+                                     primary key (tabla, politica)) on commit drop;
+insert into politicas_exentas values
+  ('cat_diagnosticos', 'diagnosticos_leer', 'catálogo CIE-10 común, sin datos de pacientes, solo lectura'),
+  ('sesiones_dispositivo', 'sesiones_leer_propia', 'compara con el id de la propia sesión (app.sesion()), que ya es de un servicio');
+
+-- Funciones envolventes admitidas en lugar de app.servicio_id()/app.unidad_id(). Hoy ninguna
+-- política las necesita. Para agregar una: su cuerpo debe llamar a app.servicio_id() o
+-- app.unidad_id() (se comprueba abajo) y filtrar con ella.
+create temp table politicas_envolventes (funcion text primary key, motivo text not null) on commit drop;
+
+-- Parte una expresión deparseada por un operador lógico de nivel superior (fuera de paréntesis y
+-- de literales entre comillas).
+create function pg_temp.partir_expresion(e text, op text) returns text[] language plpgsql immutable as $$
+declare
+  partes text[] := '{}';
+  nivel int := 0;
+  en_texto boolean := false;
+  desde int := 1;
+  i int := 1;
+  n int := length(e);
+  ch text;
+begin
+  while i <= n loop
+    ch := substr(e, i, 1);
+    if ch = '''' then
+      en_texto := not en_texto;
+    elsif not en_texto and ch = '(' then
+      nivel := nivel + 1;
+    elsif not en_texto and ch = ')' then
+      nivel := nivel - 1;
+    elsif not en_texto and nivel = 0 and substr(e, i, length(op)) = op then
+      partes := partes || btrim(substr(e, desde, i - desde));
+      i := i + length(op);
+      desde := i;
+      continue;
+    end if;
+    i := i + 1;
+  end loop;
+  return partes || btrim(substr(e, desde));
+end $$;
+
+-- ¿El primer paréntesis cierra justo al final? "(a) AND (b)" no está envuelta; "((a) AND (b))" sí.
+create function pg_temp.envuelta(e text) returns boolean language plpgsql immutable as $$
+declare
+  nivel int := 0;
+  en_texto boolean := false;
+  ch text;
+begin
+  if left(e, 1) <> '(' or right(e, 1) <> ')' then return false; end if;
+  for i in 1 .. length(e) loop
+    ch := substr(e, i, 1);
+    if ch = '''' then
+      en_texto := not en_texto;
+    elsif not en_texto and ch = '(' then
+      nivel := nivel + 1;
+    elsif not en_texto and ch = ')' then
+      nivel := nivel - 1;
+      if nivel = 0 then return i = length(e); end if;
+    end if;
+  end loop;
+  return false;
+end $$;
+
+create function pg_temp.expresion_filtra(e text, patron text) returns boolean language plpgsql immutable as $$
+declare
+  partes text[];
+  p text;
+begin
+  e := btrim(regexp_replace(e, '\s+', ' ', 'g'));
+  -- Quita paréntesis que envuelven toda la expresión.
+  while pg_temp.envuelta(e) loop
+    e := btrim(substr(e, 2, length(e) - 2));
+  end loop;
+  partes := pg_temp.partir_expresion(e, ' OR ');
+  if array_length(partes, 1) > 1 then
+    foreach p in array partes loop
+      if not pg_temp.expresion_filtra(p, patron) then return false; end if;
+    end loop;
+    return true;
+  end if;
+  partes := pg_temp.partir_expresion(e, ' AND ');
+  if array_length(partes, 1) > 1 then
+    foreach p in array partes loop
+      if pg_temp.expresion_filtra(p, patron) then return true; end if;
+    end loop;
+    return false;
+  end if;
+  return e ~ patron;
+end $$;
+
+create function pg_temp.guarda_politicas() returns text language plpgsql stable as $$
+declare
+  patron text;
+  culpables text;
+begin
+  select '\mapp\.(servicio_id|unidad_id)\(\)'
+         || coalesce('|' || string_agg(regexp_replace(funcion, '([.()])', '\\\1', 'g') || '\(', '|'), '')
+    into patron from politicas_envolventes;
+  select string_agg(format('%s.%s', c.relname, p.polname), ', ' order by c.relname, p.polname)
+    into culpables
+    from pg_policy p join pg_class c on c.oid = p.polrelid
+    join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public'
+     and not exists (select from politicas_exentas e where e.tabla = c.relname and e.politica = p.polname)
+     and ((p.polqual is null and p.polwithcheck is null)
+          or (p.polqual is not null
+              and not pg_temp.expresion_filtra(pg_get_expr(p.polqual, p.polrelid), patron))
+          or (p.polwithcheck is not null
+              and not pg_temp.expresion_filtra(pg_get_expr(p.polwithcheck, p.polrelid), patron)));
+  return culpables;
+end $$;
+
+do $$
+declare culpables text;
+begin
+  culpables := pg_temp.guarda_politicas();
+  assert culpables is null,
+    'Políticas de public que no filtran por app.servicio_id() ni app.unidad_id() (ni exentas con motivo): '
+    || culpables;
+  select string_agg(tabla || '.' || politica, ', ') into culpables
+    from politicas_exentas e
+   where not exists (select from pg_policy p
+                      where p.polrelid = to_regclass('public.' || e.tabla) and p.polname = e.politica);
+  assert culpables is null, 'Políticas exentas que ya no existen: ' || culpables;
+  select string_agg(funcion, ', ') into culpables
+    from politicas_envolventes v
+   where not exists (select from pg_proc q join pg_namespace qn on qn.oid = q.pronamespace
+                      where qn.nspname || '.' || q.proname = v.funcion
+                        and q.prosrc ~ 'app\.(servicio_id|unidad_id)\(\)');
+  assert culpables is null, 'Envolventes que no existen o no llaman a app.servicio_id()/app.unidad_id(): ' || culpables;
+end $$;
+
+-- 20. Las guardas 17–19 detectan infractores: se siembran tablas, únicos y políticas que las
+--     violan (y otros que las cumplen) y se deshace todo.
+savepoint guardas_infractores;
+
+create table public.zz_infractora (
+  id uuid primary key,
+  servicio_id uuid,                       -- admite null y falta unidad_id
+  folio text unique,                      -- único global
+  clave text
+);
+create unique index zz_infractora_clave on public.zz_infractora (lower(clave));
+create policy zz_abierta on public.zz_infractora for select using (true);
+
+create table public.zz_correcta (
+  id uuid primary key,
+  unidad_id uuid not null,
+  servicio_id uuid not null,
+  estancia_id uuid references public.estancias (id),
+  diagnostico text references public.cat_diagnosticos (cie10),
+  folio text,
+  unique (servicio_id, folio),            -- a) acotado al servicio
+  unique (id, estancia_id),               -- b) llave técnica id + padre
+  unique (estancia_id),                   -- c) uno por estancia (padre con pertenencia)
+  unique (diagnostico)                    -- global: cat_diagnosticos no tiene pertenencia
+);
+create policy zz_buena on public.zz_correcta for select
+  using (servicio_id = (select app.servicio_id()) and (select app.ambito()) = 'jefe');
+create policy zz_o_true on public.zz_correcta for select
+  using (servicio_id = (select app.servicio_id()) or true);
+create policy zz_check_abierto on public.zz_correcta for update
+  using (servicio_id = (select app.servicio_id())) with check (true);
+create policy zz_alta_buena on public.zz_correcta for insert
+  with check (unidad_id = (select app.unidad_id()) and servicio_id = (select app.servicio_id()));
+
+do $$
+declare obtenido text;
+begin
+  obtenido := pg_temp.guarda_pertenencia();
+  assert obtenido = 'zz_infractora (unidad_id no existe; servicio_id admite null)',
+    'La guarda 17 no detectó lo sembrado: ' || coalesce(obtenido, '(nada)');
+
+  obtenido := pg_temp.guarda_unicos();
+  assert obtenido = 'zz_correcta.zz_correcta_diagnostico_key, zz_infractora.zz_infractora_clave, '
+                    'zz_infractora.zz_infractora_folio_key',
+    'La guarda 18 no detectó lo sembrado: ' || coalesce(obtenido, '(nada)');
+
+  obtenido := pg_temp.guarda_politicas();
+  assert obtenido = 'zz_correcta.zz_check_abierto, zz_correcta.zz_o_true, zz_infractora.zz_abierta',
+    'La guarda 19 no detectó lo sembrado: ' || coalesce(obtenido, '(nada)');
+
+  -- Exentar por motivo las silencia (y solo a ellas).
+  insert into exentas_pertenencia values ('zz_infractora', '{servicio_id}', 'prueba');
+  insert into unicos_exentos values ('zz_correcta_diagnostico_key', 'prueba');
+  insert into politicas_exentas values ('zz_infractora', 'zz_abierta', 'prueba');
+  assert pg_temp.guarda_pertenencia() = 'zz_infractora (servicio_id admite null)',
+    'Exentar no debe dispensar las columnas que la exención exige';
+  assert pg_temp.guarda_unicos() = 'zz_infractora.zz_infractora_clave, zz_infractora.zz_infractora_folio_key',
+    'Exentar un único no debe silenciar otros';
+  assert pg_temp.guarda_politicas() = 'zz_correcta.zz_check_abierto, zz_correcta.zz_o_true',
+    'Exentar una política no debe silenciar otras';
+end $$;
+
+rollback to savepoint guardas_infractores;
+
 rollback;
