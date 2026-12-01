@@ -34,6 +34,18 @@ begin
   assert not app.turnos_atencion_validos('{"dias":[1],"abre":"08:00","cierra":"12:00","cupo":2.5}'), 'cupo decimal';
   assert not app.turnos_atencion_validos('{"dias":[1],"abre":"08:00","cierra":"12:00"}'), 'falta cupo';
   assert not app.turnos_atencion_validos('{"dias":[1],"abre":"08:00","cierra":"12:00","cupo":5,"x":1}'), 'clave extra';
+  -- "24:00" como cierre: hasta el fin del día (0176, entrevista 4). Cruzar la medianoche, no.
+  assert app.turnos_atencion_validos('{"dias":[1],"abre":"20:00","cierra":"24:00","cupo":5}'), 'cierre 24:00';
+  assert app.turnos_atencion_validos('{"dias":[1],"abre":"00:00","cierra":"24:00","cupo":5}'), 'todo el día';
+  assert not app.turnos_atencion_validos('{"dias":[1],"abre":"24:00","cierra":"24:00","cupo":5}'), 'abre 24:00';
+  assert not app.turnos_atencion_validos('{"dias":[1],"abre":"08:00","cierra":"24:30","cupo":5}'), '24:30';
+  assert not app.turnos_atencion_validos('{"dias":[1],"abre":"22:00","cierra":"02:00","cupo":5}'), 'cruza medianoche';
+  -- Lo que compara app.tomar_turno (ahora::time < cierre::time): de 23:59:00 a 23:59:59 ya cabe
+  -- con 24:00 y no con 23:59; pasada la medianoche es otro día (00:00:00 ≥ 00:00 abre).
+  assert time '23:59:00' < '24:00'::time and time '23:59:59.999' < '24:00'::time;
+  assert not (time '23:59:30' < '23:59'::time), 'con 23:59 ese minuto quedaba sin cubrir';
+  assert time '00:00:00' >= '00:00'::time and not (time '00:00:30' >= '20:00'::time),
+    'tras la medianoche un horario de 20:00 a 24:00 ya no está abierto';
 end $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────
@@ -82,7 +94,7 @@ begin
 end $$;
 
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
-update public.configuracion_servicio set turnos_atencion = '{"dias":[1,2,3,4,5,6,7],"abre":"00:00","cierra":"23:59","cupo":2}'
+update public.configuracion_servicio set turnos_atencion = '{"dias":[1,2,3,4,5,6,7],"abre":"00:00","cierra":"24:00","cupo":2}'
  where servicio_id = '00000000-0000-0000-0000-0000000000b1';
 do $$
 begin

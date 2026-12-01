@@ -196,6 +196,25 @@ test("turnos: se encienden y el jefe da uno fuera de cupo", async ({ page }) => 
   ).toBeVisible();
 });
 
+test("turnos: el cierre puede ser 24:00 (fin del día) de un toque", async ({ page }) => {
+  const j = await sembrarJefatura();
+  await entrar(page, j);
+  await page.goto("/jefatura/turnos");
+  await page.getByRole("switch", { name: "Dar turnos" }).check();
+  await expect(page.getByText("Turnos encendidos. Revisa días, horario y cupo.")).toBeVisible();
+  await page.getByRole("button", { name: /^Cierra/ }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Hora de cierre" });
+  await tarjeta.getByRole("button", { name: "Hasta el fin del día (24:00)" }).click();
+  await expect(page.getByText("Hora de cierre: 24:00.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Cierra\s*24:00/ })).toBeVisible();
+  const { data } = await bd()
+    .from("configuracion_servicio")
+    .select("turnos_atencion")
+    .eq("servicio_id", j.servicioId)
+    .single();
+  expect((data?.turnos_atencion as { cierra: string }).cierra).toBe("24:00");
+});
+
 test("cada persona tiene su enlace: crear, copiar, regenerar y cerrar sin tocar a otros", async ({
   page,
   browser,

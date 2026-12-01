@@ -99,5 +99,12 @@ describe("fuera de la unidad", () => {
         ahora,
       ),
     ).toBe("10:30 a 11:00 · fuera 30 min · egresó estando fuera");
+    // Entrevista 4: pasar a cama de otro servicio estando fuera cierra la salida (0179).
+    expect(
+      textoHistorialSalida(
+        salida({ cierre: "otro_servicio", cerrada_en: merida("2026-11-30T11:15").toISOString() }),
+        ahora,
+      ),
+    ).toBe("10:30 a 11:15 · fuera 45 min · pasó a otro servicio estando fuera");
   });
 });

@@ -12,6 +12,8 @@ export interface ConfigTurnos {
 }
 
 const HORA = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+/** Cierre: además de las horas del día, "24:00" (hasta el fin del día; entrevista 4). */
+const HORA_CIERRE = /^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$/;
 
 /** Valores para la primera vez que el jefe los enciende (los cambia en la misma pantalla). */
 export const TURNOS_INICIALES: ConfigTurnos = {
@@ -28,7 +30,7 @@ export function errorConfigTurnos(c: ConfigTurnos): string | null {
     c.dias.some((d) => !Number.isInteger(d) || d < 1 || d > 7)
   )
     return "Días no válidos.";
-  if (!HORA.test(c.abre) || !HORA.test(c.cierra)) return "Escribe la hora como 08:00.";
+  if (!HORA.test(c.abre) || !HORA_CIERRE.test(c.cierra)) return "Escribe la hora como 08:00.";
   if (c.abre >= c.cierra) return "La hora de cierre debe ser después de la de apertura.";
   if (!Number.isInteger(c.cupo) || c.cupo < 1 || c.cupo > 500) return "El cupo va de 1 a 500.";
   return null;

@@ -157,10 +157,29 @@ begin
   assert (pg_temp.e(pg_temp.k('o1'))).grave and pg_temp.fila(pg_temp.k('o1')) -> 'fuera' <> 'null'::jsonb;
   perform app.fn_marcar_grave(pg_temp.k('o1'), false);
 
-  -- Estando fuera no pasa a una cama de otro servicio (primero "Regresó"); conservando la suya, sí.
-  assert pg_temp.error_de(format($q$select app.fn_pasa_a_otro_servicio('%s', 'Cardiología', 'Infarto', false, 'UC-1')$q$,
-                                 pg_temp.k('o1'))) like 'P0001: Está fuera de la unidad%';
-  assert (pg_temp.e(pg_temp.k('o1'))).cama = '101' and not (pg_temp.e(pg_temp.k('o1'))).cama_ajena;
+  -- Estando fuera pasa a cama de otro servicio (entrevista 4, 0179): la salida se cierra sola a
+  -- esa hora, con su propio cierre, y entra al historial; deshacer el pase la reabre igual.
+  declare
+    abierta uuid := (select x.id from public.salidas_de_unidad x
+                      where x.estancia_id = pg_temp.k('o1') and x.cierre is null);
+    s public.salidas_de_unidad;
+    cambio uuid;
+  begin
+    perform app.fn_pasa_a_otro_servicio(pg_temp.k('o1'), 'Cardiología', 'Infarto', false, 'UC-1');
+    assert (pg_temp.e(pg_temp.k('o1'))).cama_ajena, 'pasó a cama de otro servicio';
+    select * into s from public.salidas_de_unidad where id = abierta;
+    assert s.cierre = 'otro_servicio' and s.cerrada_en = now() and s.cerrada_por is not null, s::text;
+    assert pg_temp.fila(pg_temp.k('o1')) -> 'fuera' = 'null'::jsonb, 'ya no está fuera';
+    assert pg_temp.fila(pg_temp.k('o1')) -> 'salidas_unidad' -> 0 ->> 'cierre' = 'otro_servicio',
+      'en el historial, distinguible';
+    select c.id into cambio from public.cambios_de_servicio c
+     where c.estancia_id = pg_temp.k('o1') order by c.secuencia desc limit 1;
+    perform app.fn_deshacer_cambio_servicio(cambio);
+    assert (pg_temp.e(pg_temp.k('o1'))).cama = '101' and not (pg_temp.e(pg_temp.k('o1'))).cama_ajena;
+    select * into s from public.salidas_de_unidad where id = abierta;
+    assert s.cierre is null and s.cerrada_en is null and s.cerrada_por is null, 'deshacer el pase la reabre';
+    assert pg_temp.fila(pg_temp.k('o1')) -> 'fuera' ->> 'destino' = 'HGZ de prueba 1';
+  end;
 end $$;
 
 -- ── 2. Cama de otro servicio: no se marca fuera ─────────────────────────────────
