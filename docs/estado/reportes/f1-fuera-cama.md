@@ -1,9 +1,14 @@
 # f1-fuera-cama — ¿se guarda su cama? y pacientes esperando cama en Urgencias
 
-Rama local `f1-fuera-cama`, desde `foundation` (cf3b1ac), fusionada dos veces con `foundation`:
+Rama local `f1-fuera-cama`, desde `foundation` (cf3b1ac), fusionada tres veces con `foundation`:
 2d20578 (e4cbf86: marca Argus, indicadores, decisiones del 1 dic, entrega de guardia a guardia con
-0185) y 4c987d2 (52f4a6c: censo impreso real, demo de staging, 0190). Conflictos resueltos en
-`tablero.test.ts` (las dos pruebas) y en la plantilla del impreso (ver «Impreso y demo»).
+0185), 4c987d2 (52f4a6c: censo impreso real, demo de staging, 0190) y 330d14d (854c2bb: la entrega
+solo la cierra la guardia que entrega, 0186–0187, y el arranque de la rotación como ancla).
+Conflictos resueltos en `tablero.test.ts` (las dos pruebas), en la plantilla del impreso (ver
+«Impreso y demo») y, en la tercera, en `Tablero.tsx` (las dos importaciones), `src/tipos/bd.ts`
+(las dos funciones; luego regenerado con la CLI) y `vigencia-listos.spec.ts` (se tomó la de
+foundation: el mismo arreglo de «nunca futura» con otro margen). Ninguna función de 0180–0184 se
+redefine en 0185–0190 ni al revés.
 Dos partes, en commits separados:
 
 - **Parte 1** — c1c361d: «Sale de la unidad» pregunta si su cama se guarda o se libera (0180–0181).
@@ -11,7 +16,7 @@ Dos partes, en commits separados:
   Urgencias (0182) y, por decisión del 1 dic, el reloj de fractura de cadera desde la llegada a
   urgencias (0183, commit 63b1505).
 
-Migraciones nuevas: **0180, 0181, 0182, 0183** (rango 0180–0184; no hizo falta 0195–0199). Ninguna trae
+Migraciones nuevas: **0180, 0181, 0182, 0183, 0184** (rango 0180–0184; no hizo falta 0195–0199). Ninguna trae
 `America/Merida`: la hora de los mensajes sale de `app.zona_horaria_servicio(servicio)`
 (`unidades.zona_horaria`).
 
@@ -149,6 +154,57 @@ espera de cama» del tablero y de Hoy). No hay estado nuevo: se agrega la medici
   `scripts/probar-demo.sh`: rangos de internados +4, graves 4 y comprobaciones nuevas (cama
   liberada, esperas, lugares). En verde (idempotente, corrida nueva y retiro).
 
+## Cierre (tercera fusión): llegada aproximada, demo y capturas
+
+- **0184 · hora de llegada aproximada** (lo único de las decisiones que faltaba: «si no se sabe, se
+  marca aproximada desde el ingreso»). `esperas_de_cama.llegada_aproximada`; las esperas que 0182
+  sembró para quienes ya esperaban (desde = ingreso, sin quién) quedan marcadas. `fn_espera_cama`
+  gana `p_aproximada` (firma vieja borrada; con hora y «no se sabe» a la vez la rechaza): cuenta
+  desde el ingreso y la marca; anotar la hora después la vuelve exacta; cambiar solo el lugar la
+  conserva. `espera_cama_json.aproximada` y `censo_fila.llegada_aproximada`
+  (`app.llegada_urgencias_aproximada`, misma espera que `app.llegada_urgencias`).
+- Ingreso, paso de la cama: tercera opción **«Sin cama · no se sabe cuándo llegó»** (un toque,
+  «Cuenta desde el ingreso, marcada aproximada»); resumen «Sin cama · URG · llegada aprox.
+  (ingreso)». Las tres opciones: «llegó ahora» (un toque), «llegó antes» (hora, nunca futura) y «no
+  se sabe». Nunca se sugiere ni se asigna cama.
+- En todas partes el tiempo de una llegada aproximada lleva «~» (`tiempoEsperaDe`): censo, Hoy,
+  tablero («el más antiguo … ~2 días»), portada y párrafo de la entrega («…, hora aproximada del
+  ingreso»), «Hecho» de asignar cama e impreso («~52 h»). Ficha: «desde 22:10 (aprox., hora del
+  ingreso)»; el reloj de cadera dice «desde que llegó (aprox.)» y, ya en piso, «Desde el ingreso
+  (no se supo la llegada a urgencias)».
+- Repaso contra las decisiones: umbral leído solo por `app.umbral_espera_cama(servicio)` /
+  `umbralEsperaCama(cfg)`; llegada «Ahora», anterior (no futura, ≤ 72 h) o aproximada; el regreso
+  sin cama libre abre la misma espera («Sin cama · espera en Urgencias», desde la hora del
+  regreso); sin sugerencias ni asignación automática; la entrega y el tablero muestran a quienes
+  esperan y el paso final de la entrega no se tocó (es de foundation, 0187).
+- **Demo de staging**: `corrida=2` en `supabase/demo/EJECUTAR` (`accion=sembrar`), para que staging
+  muestre 0180–0184. El de varios días (Bernardo Caamal Yam, Camilla 4) es la llegada
+  aproximada; la cadera de 11 h en Pasillo 1 (Leticia Balam Noh) y la grave en «Cama 10 de
+  choque» (Ofelia Dzib Chablé, cadera) muestran el reloj. `probar-demo.sh` comprueba la marca.
+  Dos fallas de `bd:demo:probar` con causa en foundation, corregidas en `sembrar.sql`:
+  1. *La segunda siembra no era idempotente* (+1 en la bitácora): con el ancla de 0186,
+     `fn_fijar_rotacion` guarda la fila desde AYER con su ancla, y la demo comparaba `desde` con
+     «hace 13 días»: volvía a fijar la rotación en cada siembra. Ahora compara
+     `coalesce(ancla, desde)`.
+  2. *Intermitente en la corrida 2* («conflicting key value violates exclusion constraint
+     estancia_estados…»): `demo_fechar` adelantaba en un solo `update` el estado que terminó
+     «ahora» y el que empezó «ahora»; la exclusión sin traslape se comprueba renglón por renglón,
+     y según el orden físico el nuevo `[t, …)` chocaba con el viejo `[ayer, ahora)` antes de que
+     éste se acortara. Ahora primero se acorta el que terminó y luego se adelanta el otro.
+- Prueba e2e nueva (`espera-cama.spec.ts`): «no se sabe cuándo llegó» en 1 toque, la base guarda
+  `desde = ingreso` con la marca y la ficha la dice. SQL (`182_espera_de_cama.sql`) y vitest
+  (`espera.test.ts`, `impreso.test.ts`, `flujo-ingreso.test.ts`) con la marca.
+- Tablero en el teléfono: la tarjeta compacta de Ocupación no traía los dos números (solo
+  «34 / 32 camas» y la sobreocupación). Ahora dice «Carga real 131 % · Camas propias 94 %» en una
+  línea (sin el desglose, que sigue en escritorio).
+- `vigencia-listos.spec.ts`: al resolver el conflicto de la tercera fusión tomé el archivo de
+  foundation entero y se perdió el cambio de esta rama («Sin cama · espera en Urgencias» en lugar
+  de «En espera de cama»); la primera corrida del e2e lo encontró (1 falla) y se restauró.
+- Capturas nuevas con la demo sembrada (`e2e/capturas-fuera-cama-demo.spec.ts`,
+  `CAPTURAS_FUERA_CAMA_DEMO=1`): tablero con los dos números, censo con «En espera de cama», ficha
+  en urgencias pasado el umbral (cadera), ficha con llegada aproximada y la hoja impresa con el grupo
+  (`impreso-censo-*.png`).
+
 ## Toques medidos (e2e; «Fila» = abrir la ficha = 1)
 
 | Flujo | Toques | Escritos |
@@ -161,6 +217,7 @@ espera de cama» del tablero y de Hoy). No hay estado nuevo: se agrega la medici
 | «Liberar y usar» desde el paso de cama del cambio de cama | 2 (+1 abrir) | 0 |
 | Ingreso: sin cama (llegó ahora) en el paso de la cama | 1 (= elegir cama) | 0 (ubicación opcional) |
 | Ingreso: sin cama, llegó antes | 2 | 1 (hora) |
+| Ingreso: sin cama, no se sabe cuándo llegó | 1 | 0 |
 | Subir a piso desde la ficha («Asignar cama» › cama) | 3 | 0 |
 | Cambiar dónde espera (ficha) | 3 | 1 |
 
@@ -183,13 +240,54 @@ Los toques del ingreso completo (`ingreso.spec.ts`) no cambian.
   mínimo con «hace un minuto». `acceso-seguridad.spec.ts:78` envejecía la sesión antes de que /hoy
   terminara de cargar; la lectura de la página tocaba la sesión después y la renovaba: ahora espera
   a que la red quede quieta.
-- Capturas: `docs/capturas/f1-fuera-cama/` (10 × 390/1440 × claro/oscuro) y
-  `docs/capturas/f1-espera-cama/` (8; el filtro de escritorio solo a 1440). Sin captura del tablero
-  del jefe (requiere sesión de jefe con cuenta; cubierto por vitest de `tablero.ts`).
+- Intermitentes del cierre (ajenas a la rama):
+  - `primer-arranque.spec.ts` (recuperación de emergencia): falló 1 de 3 corridas. Causa: tras un
+    rechazo, la prueba esperaba el texto de error, que ya estaba a la vista desde el intento
+    anterior; el siguiente envío se llenaba mientras el anterior aún respondía y React vaciaba el
+    formulario al terminar (la página mostraba los campos vacíos y el error). Ahora cada intento
+    espera la respuesta de su propio envío y el botón listo. Sin relajar nada.
+  - `bd:demo:probar` (corrida 2, exclusión de `estancia_estados`): ver «Cierre»; orden físico de
+    los renglones.
+  - `lector-configurando.spec.ts` «con la red lenta…»: 1 falla en 4 corridas completas (se quedó
+    2 min en «Configurando el lector»; normalmente 11–13 s). No se reprodujo en 32 repeticiones
+    aisladas y con carga (4 trabajadores, junto a `navegacion-inmediata`), y la corrida que falló
+    no dejó traza (la borró el primer arranque que corre después). No toqué la prueba. Lo que sí
+    encontré en el código: la descarga del lector (`descargarConProgreso`) y la creación del
+    trabajador de Tesseract no tienen tope de tiempo, así que una respuesta que se atore deja la
+    pantalla de configuración indefinidamente (queda «Escribir a mano»). Ver «Requiere decisión».
+- Capturas (390 y 1440, claro y oscuro):
+  - `docs/capturas/f1-fuera-cama/` 01–10: pregunta de la cama, resúmenes, «Hecho», ficha fuera sin
+    cama, liberar, censo sin cama, selector con «Apartada», «Liberar y usar», regresó pidiendo cama.
+  - `docs/capturas/f1-fuera-cama/` 11–14 (con la demo): tablero con los dos números, censo con «En
+    espera de cama», ficha en urgencias pasado el umbral (cadera, 11 h) y ficha con llegada
+    aproximada; `impreso-censo-1..3.png`: la hoja impresa (grupos «En espera de cama · 3» con
+    «URG · Camilla 4 · ~52 h» y «Fuera de la unidad, sin cama · 1» con «Fuera · liberó 327»).
+  - `docs/capturas/f1-espera-cama/` (8): ingreso sin cama (ya con «no se sabe cuándo llegó»),
+    censo, filtro (solo 1440), ficha y cambiar dónde espera, Hoy y su lista, portada de la entrega.
 
 ## Resultados de la verificación (una sola corrida, árbol final)
 
-RESULTADOS
+Árbol final (commits ed81382 y c63227b), corrida 5 de `verificar.sh`, de una sola vez
+(1 dic, 08:52–09:15 UTC = 02:52–03:15 de Mérida, de madrugada):
+
+| Paso | Resultado |
+| --- | --- |
+| `npm run lint` | 0 errores |
+| `npm run tipos` | sin errores |
+| `npx vitest run --maxWorkers=2` | 68 archivos, 763 pruebas en verde |
+| `npm run build` | compila |
+| `npm run verificar` | migraciones, frontera, secretos y aislamiento en verde |
+| `BD_LOCAL=fueracama npm run bd:todo` | 53 de 53 (SQL y guiones), 0 fallas |
+| `scripts/bd-reloj.sh` 07:05 · 00:10 · 2026-11-30 23:50 | las tres horas en verde |
+| `npm run bd:demo:probar` | doble siembra idéntica, conteos, 999, lecturas, corrida 2 y retiro |
+| `src/tipos/bd.ts` con la CLI (supabase@3.4.0) | idéntico al regenerado |
+| e2e completo (Chromium + WebKit en sus pruebas) | 211 en verde, 79 omitidas (capturas y las que piden otra semilla), 0 fallas |
+| `e2e:primer-arranque` (`SUPABASE_WORKDIR` propio) | 6 en verde, 2 omitidas (las de «sin código») |
+
+Corridas anteriores (mismo guion) y lo que encontraron: 1.ª, `vigencia-listos` (cambio perdido en la
+fusión, corregido); 3.ª, `primer-arranque` (carrera de la prueba, corregida); 4.ª,
+`lector-configurando` (no reproducida; ver «Pruebas»). Capturas aparte (`capturas-espera-cama`,
+`capturas-fuera-cama`, `capturas-fuera-cama-demo`): en verde.
 
 ## Decisiones tomadas (sobrias, por confirmar)
 
@@ -218,7 +316,12 @@ RESULTADOS
 - ¿Se ofrece «Liberar su cama» también desde Hoy en el piso? Hoy solo ficha y selectores.
 - Reloj de cadera en el censo y el tablero: hoy solo vive en la ficha (y ahora en la tarjeta de
   espera). ¿Se agrega una marca en el censo y una cifra en el tablero?
-- Demo de staging: ¿se vuelve a sembrar (subir `corrida` en `supabase/demo/EJECUTAR`) al desplegar
-  0180–0183, para que Ángel vea los pacientes en Urgencias y la cama liberada? No lo toqué.
+- «~19 h» y «aprox.» para la llegada desconocida: ¿basta, o se quiere otra marca? En la ficha,
+  «Cambiar dónde espera» permite anotar la hora (la vuelve exacta) pero no volver a «no se sabe».
+- Demo: subí `corrida=2` (siembra al empujar a develop). Si staging ya tenía la corrida 1, ésta se
+  retira y se siembra la 2 con los pacientes de urgencias.
+- Lector de cartilla: ¿se pone un tope de tiempo a la descarga y al arranque del lector (p. ej.
+  60 s sin avance → «No se pudo descargar el lector» con «Reintentar»)? Hoy no lo tiene; es la
+  explicación más probable de la falla intermitente de `lector-configurando.spec.ts`.
 - Nota de operación: el scratchpad es compartido; al escribir mi guion `verificar.sh` en él, el
   archivo ya existía (de otro escritor) y lo sobrescribí. Mis registros llevan prefijo `fc-`.
