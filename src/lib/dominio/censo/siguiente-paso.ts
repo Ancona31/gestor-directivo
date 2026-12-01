@@ -213,7 +213,7 @@ export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
     }
   }
 
-  // 6. Pendientes (los que se resuelven con un toque; otro servicio y tercer nivel tienen su
+  // 6. Pendientes (los que se resuelven con un toque; otro servicio y traslado tienen su
   // propia operación y no cuentan aquí).
   const porResolver = f.pendientes.filter((p) => !CON_OPERACION_PROPIA.includes(p.tipo));
   if (porResolver.length > 0) {

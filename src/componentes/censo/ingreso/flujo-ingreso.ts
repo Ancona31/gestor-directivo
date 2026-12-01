@@ -135,7 +135,7 @@ export const MOTIVOS_EVOLUCION_POSQX = [
   "Complicación posquirúrgica",
   "Se agravó",
   "A cargo de otro servicio",
-  "Espera de envío a tercer nivel",
+  "Espera de traslado a otra unidad",
   "Otro motivo",
 ] as const;
 

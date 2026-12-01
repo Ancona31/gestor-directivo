@@ -341,7 +341,22 @@ export async function leerVersiones(
     const cambios: string[] = [];
     if (previa) {
       for (const [clave, nombre] of Object.entries(NOMBRES_SECCION)) {
-        if (JSON.stringify(actual[clave]) !== JSON.stringify(previa[clave])) cambios.push(nombre);
+        if (JSON.stringify(actual[clave]) === JSON.stringify(previa[clave])) continue;
+        // El orden de columnas del censo (0206) se nombra aparte de las demás opciones.
+        const orden = (c: Record<string, unknown>) =>
+          JSON.stringify(
+            (c.banderas as { censo?: { orden_columnas?: unknown } } | null)?.censo?.orden_columnas,
+          );
+        const sinOrden = (c: Record<string, unknown>) => {
+          const b = structuredClone((c.banderas ?? {}) as { censo?: Record<string, unknown> });
+          if (b.censo) delete b.censo.orden_columnas;
+          return JSON.stringify(b);
+        };
+        if (clave === "banderas" && orden(actual) !== orden(previa)) {
+          cambios.push("Orden de columnas del censo");
+          if (sinOrden(actual) === sinOrden(previa)) continue;
+        }
+        cambios.push(nombre);
       }
       const ua = (actual.umbrales ?? {}) as Record<string, unknown>;
       const up = (previa.umbrales ?? {}) as Record<string, unknown>;

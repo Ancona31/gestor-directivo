@@ -63,7 +63,7 @@ export function CensoServicio({
   camas: Cama[];
   carga: CargaPorMedico | null;
   invalidadas: EstanciaInvalidada[];
-  /** Lista de unidades de destino (envío a tercer nivel y traslado), en su orden. */
+  /** Lista de unidades de destino (traslado a otra unidad y traslado), en su orden. */
   unidades: string[];
   /** Horas sin resolver a partir de las cuales un pendiente es alerta (0142). */
   alertaHoras?: number;
@@ -316,7 +316,7 @@ export function CensoServicio({
 
       <Lista
         titulo={`Unidades de destino · ${unidades.length}`}
-        pie="Se ofrecen al registrar un envío a tercer nivel o un egreso por traslado, siempre con «Otra» para escribirla. Quitar una no cambia los traslados ya registrados."
+        pie="Se ofrecen al registrar un traslado a otra unidad o un egreso por traslado, siempre con «Otra» para escribirla. Quitar una no cambia los traslados ya registrados."
       >
         {unidades.map((u) => (
           <FilaLista

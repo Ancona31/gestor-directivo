@@ -297,7 +297,7 @@ function CeldaDiagnostico({ p }: { p: PacienteCenso; k: Kit }) {
 
 /**
  * Estado, en negrita si es listo para alta o programado con fecha (así se lee también sin
- * rellenos). La cirugía y el envío a tercer nivel van en la celda ancha de pendientes.
+ * rellenos). La cirugía y el traslado a otra unidad van en la celda ancha de pendientes.
  */
 function CeldaEstado({ p, k }: { p: PacienteCenso; k: Kit }) {
   const base = ESTADOS[p.estado];
@@ -309,7 +309,7 @@ function CeldaEstado({ p, k }: { p: PacienteCenso; k: Kit }) {
 function textoTercerNivel(p: PacienteCenso): string {
   if (!p.tercerNivel) return "";
   const { fecha, folio } = p.tercerNivel;
-  return [fecha ? `3.er nivel ${fechaCorta(fecha)}` : "3.er nivel", folio ? `folio ${folio}` : null]
+  return [fecha ? `Traslado ${fechaCorta(fecha)}` : "Traslado", folio ? `folio ${folio}` : null]
     .filter(Boolean)
     .join(" · ");
 }
@@ -514,7 +514,7 @@ function definirColumnas(k: Kit): Record<ColumnaCenso, ColumnaPDF<FilaCenso>> {
       valor: (p) => centro(p.estudiosImagen.map((i) => IMAGEN[i]).join(" · ") || null),
     },
     tercerNivel: {
-      titulo: "3.er nivel",
+      titulo: "Traslado",
       ancho: a.tercerNivel,
       alinear: "center",
       valor: (p) => centro(p.tercerNivel ? textoTercerNivel(p) : null),

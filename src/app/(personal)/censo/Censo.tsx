@@ -29,11 +29,15 @@ import {
   ETIQUETA_ESTADO,
   ETIQUETA_PENDIENTE,
   camaAjena,
+  esOrdenable,
+  ordenarSegun,
+  type ColumnaOrdenable,
   type EstadoEstancia,
 } from "@/lib/dominio/censo";
 import { crearPendienteAccion } from "../_piso/acciones";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { useImprimirCenso } from "./imprimir";
+import { PanelColumnas, useOrdenColumnas } from "./PanelColumnas";
 import { AvisoSesionVencida } from "../_piso/Estados";
 import { MarcaFuera } from "../_piso/FueraDeUnidad";
 import { AgregarPendiente, ENCABEZADO_COPIA, textoCopia, textoDiagnostico } from "../_piso/Ficha";
@@ -85,7 +89,11 @@ function etiquetaFila(p: PacienteDelCenso) {
   return `${p.paciente.nombre}, ${textoCama(p.cama, camaAjena(p)).toLowerCase()}`;
 }
 
-/** Columnas de la tabla densa (§11). Solo la cama queda fija; nombre y NSS no se ocultan. */
+/**
+ * Columnas de la tabla densa (§11). Solo la cama queda fija (siempre al inicio); nombre y NSS no
+ * se ocultan. El orden del resto es el del servicio (lo dicta el jefe, 0206): aquí van en el de
+ * fábrica y `ordenarSegun` las acomoda.
+ */
 const columnas: ColumnaDatos<PacienteDelCenso>[] = [
   {
     clave: "cama",
@@ -160,7 +168,7 @@ const columnas: ColumnaDatos<PacienteDelCenso>[] = [
           <Indicador
             icono="enviar"
             tono="indigo"
-            texto="Envío a tercer nivel"
+            texto="Traslado a otra unidad"
             soloIcono
             className="[&>span]:size-[18px]! [&>span]:rounded-[5px]!"
           />
@@ -430,13 +438,27 @@ function Contenido({
   const [arribaInspector, setArribaInspector] = useState(68);
   const [agregarA, setAgregarA] = useState<string | null>(null);
   const [, iniciarRapido] = useTransition();
-  const columnasVista = useMemo(
-    () =>
-      esJefe
-        ? [columnas[0], columnaTareaJefe((p) => setAgregarA(p.estancia_id)), ...columnas.slice(1)]
-        : columnas,
-    [esJefe],
-  );
+  // Orden de columnas del servicio: la cama fija al inicio; solo el jefe las mueve.
+  const ordenColumnas = useOrdenColumnas(censo.config.orden_columnas, esJefe);
+  const { orden } = ordenColumnas;
+  const columnasVista = useMemo(() => {
+    const resto = ordenarSegun(columnas.slice(1), orden).map((c) =>
+      esJefe ? { ...c, movible: true } : c,
+    );
+    return esJefe
+      ? [columnas[0], columnaTareaJefe((p) => setAgregarA(p.estancia_id)), ...resto]
+      : [columnas[0], ...resto];
+  }, [esJefe, orden]);
+  const moverColumna = (clave: string, destino: number) => {
+    if (!esOrdenable(clave)) return;
+    const visibles = columnasVista
+      .filter((c) => c.movible && (c.ocultable === false || !ocultas.includes(c.clave)))
+      .map((c) => c.clave)
+      .filter(esOrdenable);
+    ordenColumnas.moverEnTabla(visibles, clave, destino);
+  };
+  const alternarColumna = (clave: ColumnaOrdenable) =>
+    setOcultas((o) => (o.includes(clave) ? o.filter((x) => x !== clave) : [...o, clave]));
 
   // El conteo de pendientes descuenta los resueltos con un toque que aún no llegan del servidor.
   const pacientes = useMemo(
@@ -731,29 +753,15 @@ function Contenido({
                 }
                 claseDisparador={claseBotonBarra(medico !== null)}
               />
-              <Menu
-                etiqueta="Columnas visibles"
-                titulo="Columnas"
-                compacto
-                disparador={
-                  <span className="inline-flex items-center gap-1.5">
-                    <Icono nombre="columnas" tamano={16} />
-                    Columnas
-                  </span>
-                }
+              <PanelColumnas
+                orden={orden}
+                ocultas={ocultas}
+                fijasVisibles={columnas.filter((c) => c.ocultable === false).map((c) => c.clave)}
+                esJefe={esJefe}
+                alAlternar={alternarColumna}
+                alMover={ordenColumnas.moverEnPanel}
+                alRestablecer={ordenColumnas.restablecer}
                 claseDisparador={claseBotonBarra(false)}
-                opciones={columnas
-                  .filter((col) => !col.fija && col.ocultable !== false)
-                  .map((col) => ({
-                    etiqueta: col.titulo,
-                    marcada: !ocultas.includes(col.clave),
-                    alElegir: () =>
-                      setOcultas((o) =>
-                        o.includes(col.clave)
-                          ? o.filter((x) => x !== col.clave)
-                          : [...o, col.clave],
-                      ),
-                  }))}
               />
               <BotonHerramienta
                 etiqueta={densidad === "compacta" ? "Densidad cómoda" : "Densidad compacta"}
@@ -822,6 +830,7 @@ function Contenido({
             alCopiar={(m) => piso.avisar({ titulo: m, icono: "copiar", tono: "verde" })}
             etiquetaFila={etiquetaFila}
             ordenInicial={{ clave: "estado", direccion: "asc" }}
+            alMoverColumna={esJefe ? moverColumna : undefined}
             altoMaximo="calc(100dvh - 6.75rem)"
             vacio={vacio}
           />

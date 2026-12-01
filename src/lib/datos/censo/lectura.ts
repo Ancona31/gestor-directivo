@@ -7,6 +7,7 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import {
+  motivoVigente,
   alertaTiempoEnEstado,
   alertasLaboratorio,
   faltaActualizacionHoy,
@@ -109,6 +110,7 @@ export function armarCenso(c: CensoCrudo, ahora: Date): CensoDelDia {
     const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora, f.semaforo, f.estado_manual);
     return {
       ...f,
+      estado_motivo: motivoVigente(f.estado_motivo),
       numero: i + 1,
       estadoEfectivo: estado,
       siguientePaso: siguientePaso(f, ahora),

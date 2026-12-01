@@ -15,3 +15,4 @@ export * from "./antiguos";
 export * from "./fuera";
 export * from "./vigencia";
 export * from "./programacion";
+export * from "./columnas";

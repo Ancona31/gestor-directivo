@@ -159,7 +159,7 @@ export interface PacienteCenso {
   /** null = aún no se registra nada de esa valoración. */
   vpo: ValoracionCenso | null;
   vpa: ValoracionCenso | null;
-  /** Envío a tercer nivel en curso; null si no aplica. */
+  /** Traslado a otra unidad en curso (envio_tercer_nivel en la base); null si no aplica. */
   tercerNivel: { fecha: string | null; folio: string | null } | null;
 }
 
@@ -296,20 +296,22 @@ export const COLUMNAS_CENSO: readonly ColumnaCenso[] = [
 ];
 
 /**
- * Columnas de fábrica, en el orden de la especificación §11: un dato por
- * columna (como la bitácora de referencia), días de estancia aparte del
- * ingreso. Apagadas por defecto: vía de ingreso, tipo de sangre, estudios de
- * imagen y tercer nivel (el envío a tercer nivel sale dentro de "Estado"; la
- * ubicación —en piso, en cama de otro servicio, en espera de cama— agrupa las filas).
+ * Columnas de fábrica: un dato por columna (como la bitácora de referencia), días de estancia
+ * aparte del ingreso, en el orden de fábrica del servicio (decisión del 1 dic: la cama fija al
+ * inicio; luego NSS, agregado, nombre, edad y género, y lo demás como estaba). Es lo mismo que
+ * `columnasDelImpreso` con el orden de fábrica (src/lib/dominio/censo/columnas.ts); el botón
+ * «Imprimir» usa el orden que dicta el jefe. Apagadas por defecto: vía de ingreso, tipo de
+ * sangre, estudios de imagen y traslado a otra unidad (sale dentro de "Estado"; la ubicación
+ * —en piso, en cama de otro servicio, en espera de cama— agrupa las filas).
  */
 export const COLUMNAS_CENSO_FABRICA: readonly ColumnaCenso[] = [
-  "numero",
   "cama",
   "nss",
   "agregado",
   "nombre",
   "edad",
   "genero",
+  "numero",
   "ingreso",
   "diasEstancia",
   "diagnostico",

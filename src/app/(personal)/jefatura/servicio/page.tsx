@@ -3,10 +3,13 @@ import { Suspense } from "react";
 import { EstadoVacio, Pantalla } from "@/componentes/ui";
 import { UMBRALES_EDITABLES } from "@/lib/dominio/configuracion";
 import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
-import { leerConfiguracion, leerOcupacion, leerVersiones } from "../datos";
+import { leerTipoHospital } from "@/lib/datos/tipo-hospital";
+import { leerTipoDelServicio } from "@/lib/dominio/tipo-hospital";
+import { jefeDeLaPeticion, leerConfiguracion, leerOcupacion, leerVersiones } from "../datos";
 import { CensoServicio } from "./CensoServicio";
 import { leerCensoServicio } from "./censo-datos";
 import { Servicio } from "./Servicio";
+import { TipoHospital } from "./TipoHospital";
 
 export const metadata: Metadata = { title: "Servicio · Jefatura" };
 
@@ -22,11 +25,13 @@ export default function PaginaServicio() {
 
 async function Contenido() {
   const nombres = Object.fromEntries(UMBRALES_EDITABLES.map((u) => [u.clave, u.titulo]));
-  const [config, ocupacion, versiones, censo] = await Promise.all([
+  const { cliente, jefe } = await jefeDeLaPeticion();
+  const [config, ocupacion, versiones, censo, tipo] = await Promise.all([
     leerConfiguracion(),
     leerOcupacion(),
     leerVersiones(nombres),
     leerCensoServicio(),
+    leerTipoHospital(cliente, jefe.servicioId).catch(() => leerTipoDelServicio(null)),
   ]);
   if (!config) {
     return (
@@ -50,6 +55,7 @@ async function Contenido() {
       ocupacion={ocupacion}
       versiones={versiones}
       censo={<CensoServicio {...censo} />}
+      tipo={<TipoHospital actual={tipo} />}
     />
   );
 }

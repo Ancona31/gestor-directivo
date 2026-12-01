@@ -106,7 +106,7 @@ const columnas: ColumnaDatos<PacientePrueba>[] = [
           <Indicador
             icono="enviar"
             tono="indigo"
-            texto={`Envío a tercer nivel · ${p.envioTercerNivel}`}
+            texto={`Traslado a otra unidad · ${p.envioTercerNivel}`}
             soloIcono
           />
         ) : null}
@@ -793,7 +793,7 @@ function Ficha({
           <Indicador
             icono="enviar"
             tono="indigo"
-            texto={`Envío a 3.er nivel · ${p.envioTercerNivel}`}
+            texto={`Traslado a otra unidad · ${p.envioTercerNivel}`}
           />
         ) : null}
         {!p.cama ? (

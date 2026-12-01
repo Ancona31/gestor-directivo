@@ -161,7 +161,7 @@ function pasoTexto(
   };
 }
 
-// ── Pasos reutilizables (grave, otro servicio, tercer nivel) ──────────────────
+// ── Pasos reutilizables (grave, otro servicio, traslado) ──────────────────
 export function pasosGrave(a: Respuestas, pre = "", depende?: string): PasoSalida[] {
   const id = `${pre}gm`;
   const pasos: PasoSalida[] = [
@@ -330,7 +330,7 @@ export function liberaCama(a: Respuestas, c: ContextoOtroServicio, pre = ""): st
 }
 
 /**
- * "¿A qué unidad?" (traslados: envío a tercer nivel y egreso por traslado): la lista que teclea el
+ * "¿A qué unidad?" (traslados: traslado a otra unidad y egreso por traslado): la lista que teclea el
  * jefe en Jefatura › Servicio más "Otra" escrita. Sin lista, se escribe directo. Nunca bloquea:
  * "Sin anotar" sigue sin unidad (no deja pendiente).
  */
@@ -398,7 +398,7 @@ export function destinoElegido(a: Respuestas, pre = ""): string | undefined {
   return valor(a, `${pre}ud`)?.trim() || undefined;
 }
 
-/** Fechas de un toque para el envío a tercer nivel: hoy y los tres días siguientes (Mérida). */
+/** Fechas de un toque para el traslado a otra unidad: hoy y los tres días siguientes (Mérida). */
 export function fechasProximas(ahora: Date): { valor: string; titulo: string }[] {
   const dia = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Merida" }); // AAAA-MM-DD
   const bonita = (d: Date) =>
@@ -429,7 +429,7 @@ export function pasosTercerNivel(
   const fechas = fechasProximas(ahora);
   const pasos: PasoSalida[] = [
     ...pasosDestino(a, unidades, pre, depende, "¿Qué unidad lo recibe?").map((p, i) =>
-      i === 0 ? { ...p, seccion: "Envío a tercer nivel" } : p,
+      i === 0 ? { ...p, seccion: "Traslado a otra unidad" } : p,
     ),
     {
       id: tf,
@@ -506,7 +506,7 @@ export const MOTIVOS_SALIDA_EVOLUCION = [
   "Complicación posquirúrgica",
   "Se agravó",
   "A cargo de otro servicio",
-  "Espera de envío a tercer nivel",
+  "Espera de traslado a otra unidad",
 ] as const;
 
 export interface ContextoSalida {
@@ -517,7 +517,7 @@ export interface ContextoSalida {
   /** "mañana 14:20" (24 h después de la salida de quirófano); la base fija el reloj. */
   prealtaEstimada: string | null;
   ahora: Date;
-  /** Lista de unidades de destino del jefe (envío a tercer nivel). */
+  /** Lista de unidades de destino del jefe (traslado a otra unidad). */
   unidadesDestino?: readonly string[];
   /** Servicios y cama para "A cargo de otro servicio". */
   otroServicio?: ContextoOtroServicio;
@@ -579,8 +579,8 @@ export function pasosSalida(a: Respuestas, c: ContextoSalida): PasoSalida[] {
           color: "morado",
         },
         {
-          valor: "Espera de envío a tercer nivel",
-          titulo: "Envío a tercer nivel",
+          valor: "Espera de traslado a otra unidad",
+          titulo: "Traslado a otra unidad",
           icono: "ambulancia",
           color: "naranja",
         },
@@ -612,7 +612,7 @@ export function pasosSalida(a: Respuestas, c: ContextoSalida): PasoSalida[] {
     }
     if (a.motivo === "A cargo de otro servicio")
       pasos.push(...pasosOtroServicio(a, "s_", "motivo", c.otroServicio));
-    if (a.motivo === "Espera de envío a tercer nivel")
+    if (a.motivo === "Espera de traslado a otra unidad")
       pasos.push(...pasosTercerNivel(a, c.ahora, "s_", "motivo", c.unidadesDestino));
   }
   if (c.sugerirHb)
@@ -676,7 +676,7 @@ export function planTercerNivel(a: Respuestas, pre = ""): OperacionSalida[] {
     },
   ];
   if (!folio || folio === DESPUES)
-    ops.push({ tipo: "pendiente_libre", texto: "Capturar folio de tercer nivel" });
+    ops.push({ tipo: "pendiente_libre", texto: "Capturar folio del traslado" });
   return ops;
 }
 
@@ -692,7 +692,7 @@ export function planSalida(a: Respuestas, c: ContextoSalida): OperacionSalida[] 
     if (m === "Se agravó" && a.gq === "si")
       ops.push({ tipo: "grave", motivo: valor(a, "s_gm") ?? "" });
     if (m === "A cargo de otro servicio") ops.push(planOtroServicio(a, "s_"));
-    if (m === "Espera de envío a tercer nivel") ops.push(...planTercerNivel(a, "s_"));
+    if (m === "Espera de traslado a otra unidad") ops.push(...planTercerNivel(a, "s_"));
   } else {
     ops.push({ tipo: "salida", salida });
   }
