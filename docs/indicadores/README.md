@@ -11,6 +11,7 @@ Resumen propio (no copia) del **Manual Metodológico de Indicadores Médicos 201
 | `README.md` (este) | Cómo está hecho el manual e índice de todos los indicadores. |
 | `fichas/<CLAVE>.md` | Una ficha por indicador prioritario: fórmula, fuente, meta, semáforo, página y dudas. |
 | `mapa-argus.md` | Qué dato de Argus sirve para cada indicador, qué falta, y qué va como calculadora manual porque no nace en el servicio. |
+| `clasificacion.md` | Cada indicador en uno de tres grupos: se calcula solo, mixto (un dato a mano) o manual, y qué captura de un toque lo volvería automático. |
 | `propuesta-primera-tanda.md` | Qué construir primero, cotejo contra lo pedido en el chat de planeación (`docs/especificacion/origen/administrativo.md` §7–§9) y decisiones del jefe. |
 
 Las páginas citadas son las **del manual impreso** (número al pie). En el PDF, página del PDF = página del manual + 30.
@@ -46,7 +47,7 @@ Diferencias de forma entre coordinaciones:
 | Clave | Nombre | Meta | Ficha |
 |---|---|---|---|
 | CAISN 01 | % de pacientes con estancia prolongada (más de 12 h) en Observación Adultos de Urgencias | ≤ 35 % | [ficha](fichas/CAISN-01.md) |
-| CAISN 02 | Igual que el 01, Observación Pediátrica (0–16 años) | ≤ 35 % | no aplica a ortopedia de adultos; pendiente |
+| CAISN 02 | Igual que el 01, Observación Pediátrica (0–16 años) | ≤ 35 % | misma ficha que el 01, separando por edad; sale solo |
 | CAISN 03 | % de ocupación de Observación Adultos de Urgencias | ≤ 85 % | [ficha](fichas/CAISN-03.md) |
 | CAISN 04 | % de ocupación de Observación Pediátrica de Urgencias | ≤ 85 % | pendiente |
 | CAISN 05 | Consultas de urgencia por 1,000 derechohabientes (solo por delegación) | 200–249.9 al año | pendiente |

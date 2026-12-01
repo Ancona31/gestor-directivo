@@ -88,6 +88,8 @@ Revisado contra las migraciones `0001`–`0179` (rama `foundation`, 1-dic-2026).
 
 ## Calculadoras manuales
 
+> La clasificación vigente de cada indicador (automático, mixto o manual) y las capturas de un toque que reducen lo manual están en `clasificacion.md`. La regla del jefe: lo que Argus puede calcular, lo calcula solo; la calculadora es solo para lo que la app no puede saber.
+
 Pedido del jefe (origen administrativo §9): los indicadores que no se pueden sacar con datos de Argus **no se dejan fuera**; llevan una calculadora con la fórmula del manual, donde él escribe los datos cuando los consigue, para armar el reporte de la junta directiva.
 
 Cómo deben comportarse (propuesta del auditor):
