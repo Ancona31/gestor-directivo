@@ -5,7 +5,7 @@ import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
 import { leerConfiguracion, leerTurnosDeHoy } from "../datos";
 import { Turnos } from "./Turnos";
 
-export const metadata: Metadata = { title: "Turnos · Jefatura · Gestor Directivo" };
+export const metadata: Metadata = { title: "Turnos · Jefatura" };
 
 export default function PaginaTurnos() {
   return (

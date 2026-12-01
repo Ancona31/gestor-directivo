@@ -1,0 +1,113 @@
+# Mapa: indicadores del manual contra los datos de Argus
+
+Revisado contra las migraciones `0001`–`0179` (rama `foundation`, 1-dic-2026). Lo que aquí se llama «falta» es dato que hoy no se guarda; no es una orden de construir.
+
+**Regla de fondo.** El manual mide **hospitales**; Argus mide **un servicio**. Todo indicador de Argus es una *versión de servicio*: misma fórmula, con los pacientes, camas y salas del servicio. No sustituye ni reproduce la cifra oficial, y Argus nunca la lee de los sistemas del Instituto.
+
+## Lo que ya existe y sirve a varios indicadores
+
+| Dato | Dónde está | Observación |
+|---|---|---|
+| Ingreso con fecha y hora | `estancias.ingreso_en` | Se puede mandar una hora pasada al ingresar. |
+| Egreso con fecha y hora | `estancias.egreso_en` | Lo pone el servidor al momento de capturar; no admite hora pasada. Si el egreso se captura tarde, la estancia sale más larga de lo real. |
+| Tipo de egreso | `estancias.egreso_tipo`: alta, defunción, traslado, alta voluntaria, registro inválido | «Registro inválido» (ingresos anulados o por error) debe **excluirse** de todo indicador. No hay «alta por mejoría» como tal. |
+| Vía de ingreso | `estancias.via_ingreso`: urgencias, consulta externa, otro servicio, posquirúrgico | |
+| Cama o falta de cama | `estancias.cama` (vacío = sin cama), `estancias.cama_ajena` (cama prestada por otro servicio) | Solo el valor **actual**; no hay historial de camas. |
+| Camas censables del servicio | catálogo `camas` (activas) o, si no hay catálogo, `configuracion_servicio.camas_censables` | Tampoco tiene historia: no se sabe cuántas camas había el mes pasado si cambió. |
+| Ocupación al momento | función `app.ocupacion_servicio`: a cargo, en cama ajena, en espera de cama, camas censables, porcentaje | Es foto del instante; no guarda la serie diaria. |
+| Estados con fechas | `estancia_estados` (prealta, listo para alta, alta demorada…) | Sirve para días perdidos por alta demorada. |
+| Diagnóstico de ingreso, edad, sexo, tratante | `estancias.diagnostico_cie10`, `edad_al_ingreso`, `pacientes.sexo`, `estancias.medico_tratante_id` | No hay diagnóstico de egreso. |
+| Reingreso | `estancias.reingreso_de_id`, `reingreso_dias` | Se llena con cualquier egreso previo del mismo paciente en el servicio, sin ventana de 30 días ni relación de diagnóstico. |
+| Cirugía (forma) | `cirugias`: `solicitada_en`, `origen` (piso, externa, urgencia), `estado`, `veces_suspendida`, `entrada_quirofano`, `salida_quirofano`, `modalidad`, procedimiento | **La tabla existe pero nada la llena todavía**: ninguna función ni pantalla crea cirugías ni registra sus horas. Es del bloque de Quirófano, aún sin construir. |
+| Fecha de cirugía de un internado | `cirugia_preparacion.fecha_cirugia` | Única «fecha programada» que hay hoy. |
+| Tipo de unidad | `unidades.nivel_atencion` (1–3) | Sirve para elegir CAISN o CUMAE. Falta el **tipo de hospital** (HGZ, HGR, HGS, UMAE de Traumatología…), del que dependen las metas. |
+
+**No existe todavía:** historial de camas ni hora de asignación de cama, foto diaria del censo, tabla de programaciones de cirugía, suspensiones con causa, catálogo de quirófanos y sus turnos, registro de complicaciones o infecciones, clasificación de la herida, calendario de días festivos, diagnóstico de egreso, tablas de indicadores y metas.
+
+## Indicador por indicador
+
+### Espera en urgencias — CAISN 01 (más de 12 h) / CUMAE 02 (más de 8 h)
+- **Hoy:** un paciente a cargo sin cama es una estancia con `cama` vacía; el reloj posible es `ingreso_en`. La función de ocupación ya cuenta los que esperan. El contador con aviso (decisión del 1-dic) **aún no está en las migraciones**.
+- **Falta:** (1) guardar **la hora en que se le asigna cama** (o egresa sin haberla tenido): hoy solo queda en la bitácora de auditoría, que no está hecha para calcular; (2) si se quiere acercar al indicador oficial, la **hora de llegada a urgencias**, que es anterior al ingreso al censo de ortopedia; (3) el umbral según el tipo de unidad.
+- **A nivel de servicio:** sí, como «% de pacientes de ortopedia que esperaron cama más de N horas», contando a cada paciente el mes en que **salió** de la espera (así lo hace el manual: por egresados del área).
+- **No se puede:** el indicador oficial completo (todos los pacientes de observación, de todos los servicios).
+
+### Ocupación de observación de urgencias — CAISN 03 / CUMAE 01
+- **No nace en el servicio.** Las camillas son de Urgencias. Argus puede, como dato de apoyo, sumar las horas-paciente de ortopedia en urgencias; no un porcentaje de ocupación.
+
+### Ocupación hospitalaria — CAISN 06 / CUMAE 07
+- **Hoy:** ingresos y egresos con hora, camas censables, cama propia / ajena / sin cama **del momento**.
+- **Cálculo posible:** días-paciente del servicio reconstruidos con `ingreso_en` y `egreso_en` (un día por cada medianoche que el paciente pasó a cargo) ÷ camas censables × días del periodo.
+- **Falta:** historial de cama para separar con exactitud los días en cama propia, en cama prestada y sin cama (hoy solo se sabe dónde está ahora), e historia del número de camas censables. Una **foto diaria** a la hora de corte resolvería las dos cosas y evita recalcular el pasado.
+- **A nivel de servicio:** sí. Conviene mostrar dos cifras: **carga real** (todos los pacientes a cargo ÷ camas del servicio; es la que da 180–200 %) y **ocupación de camas propias** (lo más parecido a la oficial).
+
+### Promedio de días estancia — CAISN 07 / CUMAE 06
+- **Hoy:** todo lo necesario (`ingreso_en`, `egreso_en`, `egreso_tipo`).
+- **Decisiones de cálculo:** usar los días de **los egresados del mes** (definición del glosario; no depende de fotos diarias); estancia = fecha de egreso − fecha de ingreso, con mínimo de 1 día; excluir registros inválidos. El paso temporal a cargo de otro servicio (`cambios_de_servicio`) no es egreso.
+- **A nivel de servicio:** sí, sin captura nueva. Puede desglosarse por diagnóstico, tratante y vía de ingreso.
+- **Meta:** la oficial es de la División de Cirugía; para ortopedia sirven de referencia 7 días (UMAE de Traumatología) y 8.5 (Villa Coapa).
+
+### Mortalidad hospitalaria — CAISN 08 / CUMAE 08
+- **Hoy:** `egreso_tipo = defunción` ÷ egresos válidos. Sin captura nueva.
+- **A nivel de servicio:** sí; mostrar número absoluto junto al porcentaje.
+
+### Intervalo de sustitución — CUMAE 10
+- **Hoy:** se deriva de ocupación y egresos. Sin captura nueva.
+- **Cuidado:** con sobreocupación sale negativo; mostrar «sin cama libre» en vez de un número negativo.
+
+### Ocupación y utilización de salas — CAISN 09 / CUMAE 15 / CUMAE 13
+- **Hoy:** las columnas `entrada_quirofano` y `salida_quirofano` existen, pero no se llenan. La configuración trae horarios de turno de quirófano.
+- **Falta (bloque de Quirófano):** registrar entrada y salida de sala (o inicio y fin) de cada cirugía, en qué sala fue, **cuántas salas-turno tiene asignadas ortopedia cada día**, y el calendario de festivos.
+- **A nivel de servicio:** sí, con denominador = salas-turno asignadas al servicio × 6 horas. Es más justo que el oficial, que divide entre todas las salas del hospital.
+- **No se puede:** la ocupación de todas las salas del hospital.
+
+### Promedio de cirugías por sala — CUMAE 12
+- **Falta:** lo mismo (cirugías realizadas cerradas y salas asignadas). Sale junto con el anterior.
+
+### Oportunidad quirúrgica a 20 días hábiles — CAISN 11 / CUMAE 11
+- **Hoy:** `cirugias.solicitada_en` y `origen` (permite excluir urgencias). Para internados, el pendiente «programar cirugía» guarda cuándo nació.
+- **Falta:** que las solicitudes y las cirugías realizadas de verdad se registren (incluidas las de **consulta externa**, que son las que esperan); la fecha de realización; calendario de festivos; y, para CUMAE 11, marcar si es **concertada o no concertada**.
+- **A nivel de servicio:** sí, y es natural: la solicitud la hace el servicio.
+
+### Suspensión de cirugías electivas — CUMAE 14
+- **Hoy:** solo un contador `veces_suspendida` que nadie incrementa.
+- **Falta:** cada programación con su fecha y su desenlace (realizada, suspendida, movida), la **causa** de suspensión y la regla de cuándo un cambio de fecha cuenta como suspensión. El modelo de datos ya lo tiene diseñado (`cirugia_programaciones`, `suspensiones`), sin construir.
+- **A nivel de servicio:** sí; excluir urgencias y suspensiones por defunción.
+
+### Infecciones — IN_AAS 01 / IN_AAS 02
+- **Hoy:** nada. No hay registro de complicaciones ni de clasificación de la herida.
+- **No nace en el servicio:** el caso oficial lo confirma epidemiología del hospital. 
+- **Lo que sí podría hacer Argus:** un registro propio de «sospecha o diagnóstico de infección de sitio quirúrgico» ligado a la cirugía (fecha de detección, superficial / profunda, con o sin implante) y marcar al cerrar la cirugía si fue limpia con implante. Daría una tasa del servicio para vigilancia interna. Requiere también poder registrar infecciones detectadas **después del egreso** (consulta externa o reingreso).
+- IN_AAS 01 (todas las infecciones por 1,000 días estancia) no se recomienda medir en Argus.
+
+### Indicadores de consulta externa — CAISN 12–14, CUMAE 03–05
+- **No se pueden medir:** Argus no captura consulta de especialidad, agendas ni horas-médico de consulta.
+
+## Resumen
+
+| Indicador | Datos hoy | Captura nueva | ¿Medible por servicio? |
+|---|---|---|---|
+| Días estancia (CAISN 07 / CUMAE 06) | completos | ninguna | Sí |
+| Mortalidad (CAISN 08 / CUMAE 08) | completos | ninguna | Sí |
+| Ocupación (CAISN 06 / CUMAE 07) | suficientes para la carga real | foto diaria o historial de cama para el desglose | Sí |
+| Intervalo de sustitución (CUMAE 10) | derivado | ninguna | Sí, con reserva |
+| Espera en urgencias (CAISN 01 / CUMAE 02) | parciales | hora de asignación de cama; opcional hora de llegada | Sí, versión de servicio |
+| Oportunidad quirúrgica (CAISN 11 / CUMAE 11) | forma lista, sin datos | bloque de Quirófano, festivos, concertada o no | Sí |
+| Suspensión (CUMAE 14) | no | programaciones y causas | Sí |
+| Uso de salas (CAISN 09 / CUMAE 13, 15) y cirugías por sala (CUMAE 12) | no | horas de sala, salas asignadas, festivos | Sí, con salas del servicio |
+| Infección de sitio quirúrgico (IN_AAS 02) | no | registro propio y tipo de herida | Solo como vigilancia interna |
+| Infecciones totales (IN_AAS 01) | no | — | No |
+| Ocupación de urgencias (CAISN 03 / CUMAE 01) | no | — | No |
+| Consulta externa (CAISN 12–14 / CUMAE 03–05) | no | — | No |
+
+## Notas para quien construya
+
+Las decisiones del jefe sobre estos puntos están en `docs/decisiones/2026-12-01-indicadores.md` (tipo de hospital, umbral y reloj de urgencias, ocupación con dos números, semáforo de dos colores en tercer nivel, corte de mes configurable, día de 0 a 24 h, regla de suspensión, hora real de egreso).
+
+1. **Metas como datos, no como código:** por servicio, con vigencia, y con el tipo de hospital elegido en Configuración. Sembrar las del manual como punto de partida editable.
+2. **Semáforo de tercer nivel:** el manual no da amarillo; decidido: dos colores.
+3. **Periodo:** corte de mes configurable (por omisión, calendario); día estadístico de 0 a 24 h.
+4. **Acumulados:** siempre suma de numeradores ÷ suma de denominadores, nunca promedio de porcentajes mensuales.
+5. **Números pequeños:** mostrar numerador y denominador junto al porcentaje.
+6. **Historia:** lo que dependa del estado «de ese día» (camas censables, cama de cada paciente, salas asignadas) necesita guardarse cuando ocurre; no se puede reconstruir después.
+7. **Reglas del repo:** cada cálculo recibe el servicio de la sesión, nunca del cliente; zona horaria del servicio, no fija; tablas nuevas con unidad y servicio.

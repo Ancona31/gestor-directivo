@@ -5,7 +5,7 @@ import { Esqueleto } from "@/componentes/ui";
 import { capturaDeLaPeticion } from "../../_piso/datos";
 import { Proximamente } from "../../_piso/Proximamente";
 
-export const metadata: Metadata = { title: "Censo · Gestor Directivo" };
+export const metadata: Metadata = { title: "Censo" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -7,7 +7,7 @@ import { MarcoCuenta } from "../MarcoCuenta";
 import { FormularioRecuperar } from "./FormularioRecuperar";
 
 export const metadata: Metadata = {
-  title: "Recuperar contraseña · Gestor Directivo",
+  title: "Recuperar contraseña",
   robots: { index: false },
 };
 

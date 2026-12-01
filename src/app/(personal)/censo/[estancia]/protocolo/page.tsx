@@ -10,7 +10,7 @@ import { leerCensoDelDia, type CensoDelDia } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import { formatoDiagnostico, type ResultadoValoracion } from "@/lib/dominio/censo";
 
-export const metadata: Metadata = { title: "Completar protocolo · Censo · Gestor Directivo" };
+export const metadata: Metadata = { title: "Completar protocolo · Censo" };
 
 /** "Completar protocolo" de un paciente del censo: recorre solo lo que le falta. */
 export default function PaginaProtocolo({ params }: PageProps<"/censo/[estancia]/protocolo">) {

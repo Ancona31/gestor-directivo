@@ -8,7 +8,7 @@ import { CensoServicio } from "./CensoServicio";
 import { leerCensoServicio } from "./censo-datos";
 import { Servicio } from "./Servicio";
 
-export const metadata: Metadata = { title: "Servicio · Jefatura · Gestor Directivo" };
+export const metadata: Metadata = { title: "Servicio · Jefatura" };
 
 export default function PaginaServicio() {
   return (

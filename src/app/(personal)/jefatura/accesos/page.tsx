@@ -16,7 +16,7 @@ import {
   type PersonaFicha,
 } from "../datos";
 
-export const metadata: Metadata = { title: "Accesos · Jefatura · Gestor Directivo" };
+export const metadata: Metadata = { title: "Accesos · Jefatura" };
 
 /**
  * Accesos (Configuración): quién puede entrar y en qué estado está su acceso: PIN bloqueado (con

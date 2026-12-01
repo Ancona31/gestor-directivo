@@ -924,21 +924,42 @@ export async function marcarCirugiaMayor(
   await llamar(cliente, "fn_marcar_cirugia_mayor", { p_cirugia: cirugiaId, p_mayor: mayor });
 }
 
+/** Entrega de guardia cerrada: de qué guardia a cuál (lo decide la base con la rotación). */
+export interface EntregaCerrada {
+  id: string;
+  entregadaEn: string;
+  pacientes: number;
+  guardiaEntrega: string | null;
+  guardiaRecibe: string | null;
+}
+
 /**
- * Cierra la entrega de guardia: quién recibe (del personal del servicio), cuántos pacientes y el
- * conteo por sección. Queda registrado quién entrega (la sesión). Idempotente por clave.
+ * Cierra la entrega de guardia (0185): de guardia a guardia. Qué guardia entrega y cuál recibe
+ * lo decide la base con la rotación en ese instante; solo la cierra un residente. Se mandan
+ * cuántos pacientes y el conteo por sección. Idempotente por clave (doble toque).
  */
-export async function registrarEntregaGuardia(
+export async function entregarGuardia(
   cliente: ClienteSupabase,
-  d: { recibeId: string; clave: string; pacientes: number; secciones: Record<string, number> },
-): Promise<{ id: string; entregadaEn: string }> {
-  const r = await llamar(cliente, "fn_registrar_entrega_guardia", {
-    p_recibe: d.recibeId,
+  d: { clave: string; pacientes: number; secciones: Record<string, number> },
+): Promise<EntregaCerrada> {
+  const r = (await llamar(cliente, "fn_entregar_guardia", {
     p_clave_idempotencia: d.clave,
     p_pacientes: d.pacientes,
     p_secciones: d.secciones,
-  });
-  return { id: r.id, entregadaEn: r.entregada_en };
+  })) as {
+    id: string;
+    entregada_en: string;
+    pacientes: number;
+    guardia_entrega: { nombre: string } | null;
+    guardia_recibe: { nombre: string } | null;
+  };
+  return {
+    id: r.id,
+    entregadaEn: r.entregada_en,
+    pacientes: r.pacientes,
+    guardiaEntrega: r.guardia_entrega?.nombre ?? null,
+    guardiaRecibe: r.guardia_recibe?.nombre ?? null,
+  };
 }
 
 export interface CargaPorMedico {

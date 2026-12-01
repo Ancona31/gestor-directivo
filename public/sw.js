@@ -12,7 +12,7 @@
  * borra de esta caché lo que ya no está en el manifiesto. Nunca fotos ni resultados de lectura:
  * esos no pasan por la red. No hay captura sin conexión.
  */
-const CACHE = "gestor-sin-conexion-v1";
+const CACHE = "gestor-sin-conexion-v2"; // v2: la página sin conexión ya dice «Argus».
 const CACHE_OCR = "gestor-ocr-v1";
 const RE_OCR = /^\/ocr\/[\w./-]+\.(js|mjs|wasm|onnx|gz)$/;
 const PAGINA_SIN_CONEXION = "/sin-conexion.html";

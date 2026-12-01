@@ -7,7 +7,7 @@ import { MarcoCuenta } from "../../entrar/MarcoCuenta";
 import { FormularioInstalar } from "./FormularioInstalar";
 
 export const metadata: Metadata = {
-  title: "Instalar cuenta · Gestor Directivo",
+  title: "Instalar cuenta",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

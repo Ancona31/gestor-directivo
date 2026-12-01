@@ -5,6 +5,8 @@ import {
   armarTablero,
   cargaPorTratante,
   cuandoCorto,
+  fechaHoraCorta,
+  lineaDeEntrega,
   entregasDelTablero,
   pendientesDelTablero,
 } from "./tablero";
@@ -163,13 +165,14 @@ describe("tablero del servicio", () => {
     expect(t12.fuera.mucho).toEqual([]);
   });
 
-  it("entregas con nombres, la más reciente primero, y secciones con pacientes", () => {
+  it("entregas de guardia a guardia, la más reciente primero; quien tocó el botón no aparece", () => {
     const nombres = new Map([
       ["p4", "Dra. Prueba Cuatro"],
       ["p5", "Dr. Prueba Cinco"],
     ]);
     const e = entregasDelTablero(
       [
+        // Anterior a la rotación (0093): a una persona, sin guardias. Se sigue leyendo.
         {
           entrega_por: null,
           recibe_id: "p4",
@@ -177,9 +180,10 @@ describe("tablero del servicio", () => {
           secciones: {},
           entregada_en: "2026-11-30T01:05:00Z",
         },
+        // De guardia a guardia (0185): sin persona que recibe; entrega_por es solo auditoría.
         {
-          entrega_por: "p4",
-          recibe_id: "p5",
+          entrega_por: "p5",
+          recibe_id: null,
           pacientes: 12,
           secciones: { ingresos: 4, altas: 3, prealtas: 0, detenidos: 1 },
           entregada_en: "2026-11-30T13:12:00Z",
@@ -190,16 +194,33 @@ describe("tablero del servicio", () => {
       nombres,
     );
     expect(e[0]).toEqual({
-      de: "Dra. Prueba Cuatro",
-      a: "Dr. Prueba Cinco",
+      de: "Guardia D",
+      a: "Guardia A",
+      porGuardia: true,
       pacientes: 12,
       secciones: 3,
       en: "2026-11-30T13:12:00Z",
-      // Lo que propuso el rol al entregar (0177).
-      guardias: "Guardia D → Guardia A",
     });
-    expect(e[1].de).toBe("Alguien del servicio");
-    expect(e[1].guardias).toBeNull(); // entrega sin rotación (o de antes de 0177)
+    expect(JSON.stringify(e[0])).not.toContain("Prueba Cinco");
+    expect(e[1]).toMatchObject({
+      de: "Entrega anterior",
+      a: "Dra. Prueba Cuatro",
+      porGuardia: false,
+    });
+  });
+});
+
+describe("lineaDeEntrega", () => {
+  it("Guardia A → Guardia B · fecha y hora de Mérida", () => {
+    expect(lineaDeEntrega({ entrega: "D", recibe: "A", en: "2026-12-01T13:12:00Z" })).toBe(
+      "Guardia D → Guardia A · 1 dic 07:12",
+    );
+    // Medianoche y fin de mes en Mérida (UTC−6).
+    expect(fechaHoraCorta("2026-12-01T06:10:00Z")).toBe("1 dic 00:10");
+    expect(fechaHoraCorta("2026-12-01T05:50:00Z")).toBe("30 nov 23:50");
+    expect(lineaDeEntrega({ entrega: null, recibe: null, en: "2027-01-01T05:59:00Z" })).toBe(
+      "31 dic 23:59",
+    );
   });
 });
 

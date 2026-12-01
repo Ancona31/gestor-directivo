@@ -28,7 +28,7 @@ import { destinosMuestra, NOMBRE_APP } from "./navegacion";
 import { PieLateral } from "./PieLateral";
 
 export const metadata: Metadata = {
-  title: "Componentes · Muestra · Gestor Directivo",
+  title: "Componentes · Muestra",
   robots: { index: false },
 };
 

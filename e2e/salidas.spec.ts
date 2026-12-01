@@ -373,7 +373,7 @@ test("marcar grave con motivo de un toque y Deshacer", async ({ page }) => {
   expect((await estancia(estanciaId))?.grave).toBe(false);
 });
 
-test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ regresa y quien recibe cierra", async ({
+test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ regresa y la guardia entrega a la guardia", async ({
   page,
 }) => {
   const s = await preparar();
@@ -406,25 +406,34 @@ test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ re
   await expect(pregunta(page)).toHaveText(primero ?? "");
   // Hasta el resumen: 5 portadas + pacientes de cada sección.
   for (let i = 0; i < 40; i++) {
-    if ((await pregunta(page).textContent()) === "¿Quién recibe la guardia?") break;
+    if (/ entrega a Guardia /.test((await pregunta(page).textContent()) ?? "")) break;
     await siguiente();
   }
-  await expect(pregunta(page)).toHaveText("¿Quién recibe la guardia?");
+  // De guardia a guardia (0185): el servicio de prueba tiene una sola guardia (A), así que la
+  // rotación es A → A. Nadie se elige: no hay lista de personas.
+  await expect(pregunta(page)).toHaveText("Guardia A entrega a Guardia A");
   await expect(actual(page).locator("#s-ingresos")).toContainText("3 pacientes");
   await expect(actual(page).locator("#s-altas")).toContainText("1 paciente");
-  // La lista del personal, sin quien entrega; el toque en quien recibe cierra y registra.
-  await expect(opcion(page, s.residente)).toHaveCount(0);
-  const recibe = s.medicos[0];
-  await opcion(page, new RegExp(recibe.nombre)).click();
+  await expect(actual(page).locator("[data-equipo='entrega'] [data-integrante]")).toContainText([
+    s.residente,
+  ]);
+  await expect(opcion(page, s.medicos[0].nombre)).toHaveCount(0);
+  // Un solo botón cierra y registra.
+  await opcion(page, "Entregar guardia").click();
+  toques++;
   await expect(resultado(page)).toHaveText("Entrega cerrada");
-  await expect(page.getByText(`la recibe ${recibe.nombre}`).first()).toBeVisible();
-  // 1 (Entregar) + 6 portadas + 4 pacientes (3 ingresos y 1 que amaneció en alta) + quien recibe
-  // (+1 por el "Siguiente" repetido tras "‹").
-  expect(toques + 1).toBeLessThanOrEqual(1 + 6 + 4 + 1 + 1);
+  await expect(
+    page.getByText(/^Guardia A → Guardia A · \d{1,2} \w{3} \d{2}:\d{2} · 4 pacientes$/),
+  ).toBeVisible();
+  // 1 (Entregar) + 6 portadas + 4 pacientes (3 ingresos y 1 que amaneció en alta) + «Entregar
+  // guardia» (+1 por el "Siguiente" repetido tras "‹"): igual que con la lista de personas.
+  expect(toques).toBe(1 + 6 + 4 + 1 + 1);
   await expect.poll(async () => (await entregasDe(s.servicioId)).length).toBe(1);
   const [registro] = await entregasDe(s.servicioId);
-  expect(registro.recibe_id).toBe(recibe.id);
-  expect(registro.entrega_por).toBeTruthy();
+  expect(registro.recibe_id).toBeNull();
+  expect(registro.entrega_por).toBeTruthy(); // quién tocó el botón: solo auditoría
+  expect(registro.guardia_entrega_id).toBeTruthy();
+  expect(registro.guardia_recibe_id).toBeTruthy();
   expect(registro.pacientes).toBe(4);
   expect((registro.secciones as Record<string, number>).ingresos).toBe(3);
 });

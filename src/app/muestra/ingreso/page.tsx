@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Ingreso } from "./Ingreso";
 
 export const metadata: Metadata = {
-  title: "Ingreso de prueba · Muestra · Gestor Directivo",
+  title: "Ingreso de prueba · Muestra",
   robots: { index: false },
 };
 
