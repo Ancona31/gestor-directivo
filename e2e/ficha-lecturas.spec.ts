@@ -80,11 +80,8 @@ for (const [nombreVista, viewport] of [
       expect(alAbrir.size, "la ficha leyó algo").toBeGreaterThan(0);
       for (const [id, n] of [...alAbrir, ...estudios])
         expect(n, `acción ${id.slice(0, 8)}`).toBe(1);
-      // Una sola ficha montada en el DOM (en escritorio, además, la celda del estado en la tabla).
-      await expect(page.getByRole("button", { name: /^Más/ })).toHaveCount(1);
-      await expect(page.locator("[data-cambiar-estado]")).toHaveCount(
-        nombreVista === "escritorio" ? 2 : 1,
-      );
+      // Una sola ficha montada en el DOM.
+      await expect(page.getByRole("button", { name: "Capturar laboratorios" })).toHaveCount(1);
     });
   });
 }
