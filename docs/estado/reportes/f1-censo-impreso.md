@@ -17,7 +17,7 @@ Rama `f1-censo-impreso` (sobre `foundation` en `3b05039`). Sin migraciones: no h
 
 | Dónde | Qué pasa |
 |---|---|
-| Escritorio | La pestaña se abre en el mismo toque, antes de pedir el PDF, para que el bloqueador de ventanas no la detenga. Al llegar el PDF, esa pestaña lo muestra, listo para ⌘P. Si el navegador no dejó abrirla, un aviso ofrece «Abrir». |
+| Escritorio | La pestaña se abre en el mismo toque, antes de pedir el PDF, para que el bloqueador de ventanas no la detenga. Al llegar el PDF, esa pestaña muestra un documento propio con el PDF incrustado, «Imprimir» (también ⌘P) y «Descargar»; sin visor de PDF, solo «Descargar» y un texto que lo explica (ver «Nota: el impreso en el CI»). Si el navegador no dejó abrirla, un aviso ofrece «Abrir». |
 | Teléfono con hoja de compartir archivos (Safari iOS, también instalada en la pantalla de inicio, y Chrome Android) | Se abre `navigator.share` con el archivo. Esa hoja trae «Imprimir», «Guardar en Archivos», AirDrop y las apps. Si el permiso del toque venció porque la generación tardó, un aviso ofrece «Abrir» para un segundo toque. |
 | Teléfono sin esa hoja | Se descarga el archivo `censo-AAAA-MM-DD.pdf`. |
 
@@ -113,13 +113,13 @@ Con la semilla local más 20 pacientes ficticios (**44**, 3 hojas), 5 pedidos se
   - Leen el PDF con `pdftotext` y `pdftoppm`; agregué Poppler al trabajo `verificar` de `ci.yml`, donde corre `npm run pruebas`.
 - **E2E** (`e2e/censo-impreso.spec.ts`, 5, con Supabase real):
   1. **Chromium, escritorio 1440:**
-     - un clic abre una pestaña que termina en el `blob:` del PDF;
+     - un clic abre una pestaña que trae el mismo PDF que respondió el servidor (ver «Nota: el impreso en el CI»);
      - respuesta 200, `application/pdf` y `no-store`;
      - el texto (`pdftotext`) trae los pacientes en orden de cama, unidad, servicio, `S52.5 - …`, «Hoja 1 de 1» y «Argus V1», y nada del servicio vecino;
      - +1 en `auditoria.lecturas` con la persona declarada;
      - Ctrl/⌘P imprime otra vez (+1);
      - con el servidor en 500, se ve el error y la pestaña vacía se cierra.
-  2. **WebKit, escritorio 1440:** lo mismo. El WebKit de Linux (MiniBrowser) no tiene visor de PDF e ignora la navegación al `blob:` PDF (comprobado aparte: con texto sí navega). Ahí se verifica que la pestaña quede abierta y sin error.
+  2. **Chromium con visor y WebKit, escritorio 1440:** lo mismo (el 1 usa el Chromium sin visor del CI).
   3. **WebKit, iPhone 390:** «···» › «Imprimir censo» entrega el archivo. Este WebKit no tiene hoja de compartir, así que se descarga: el nombre es `censo-AAAA-MM-DD.pdf`, el texto trae los pacientes y aparece el aviso «Censo descargado».
   4. **Aislamiento:**
      - la sesión de otra unidad, aun con `?servicio=<ajeno>`, recibe su propio censo y ningún nombre ajeno;
@@ -157,6 +157,34 @@ Supabase propio `gd-impreso` (carpeta propia en el scratchpad, API 58421, base 5
   - Hoja 1: graves y 19 del piso (las filas con muchos pendientes ocupan 3–5 renglones).
   - Hoja 2: 20.
   - Hoja 3: el resto, cama de otro servicio, en espera y cirugías del día previo.
+
+## Nota: el impreso en el CI (rama `f1-impreso-ci`)
+
+El PR 22 se detuvo porque `chromium, escritorio` fallaba en el CI (dos veces) con la pestaña en `about:blank` en lugar del `blob:` del PDF. En local pasaba.
+
+- **Causa, comprobada aquí.** El CI lanza el Chromium «headless shell» de `playwright install`, que no tiene visor de PDF: navegar la pestaña a un `blob:` PDF lo convierte en descarga y la pestaña se queda en `about:blank`. El contenedor usaba el Chromium completo (`/opt/pw-browsers/chromium`), que sí tiene visor. Con el código anterior:
+  - `CI=1`: falla igual que en GitHub (`Received string: "about:blank"`);
+  - sin `CI`, pero con el headless shell local (`/opt/pw-browsers/chromium_headless_shell`): falla igual;
+  - sin `CI`, con el Chromium completo: pasa.
+- **El defecto también era del producto.** Con el visor de PDF desactivado en Chrome («Descargar los PDF»), el PDF se bajaba en silencio y la pestaña se quedaba en «Generando el censo…».
+- **Arreglo en el producto** (`imprimir.ts`, `mostrarEnPestana`):
+  - la pestaña ya no navega al `blob:`; muestra un documento propio con el nombre del archivo, el PDF incrustado, «Imprimir» (y ⌘P/Ctrl+P, que imprimen el PDF y no la página) y «Descargar»;
+  - si `navigator.pdfViewerEnabled` es falso, no incrusta nada: solo «Descargar» y el texto «Este navegador no muestra PDF dentro de la página»;
+  - la URL del PDF se crea en la propia pestaña, así que sigue sirviendo aunque se cierre el censo;
+  - si el navegador bloqueó la pestaña, «Abrir» del aviso abre el mismo documento con el mismo PDF.
+  - No cambia nada más: un toque, «Generando…», error con «Reintentar», `no-store`, la bitácora antes de entregar y sin parámetros del cliente. Es una sola petición, así que se registra una sola vez por impresión.
+- **Prueba** (`e2e/censo-impreso.spec.ts`):
+  - escritorio en tres navegadores: Chromium sin visor (headless shell, como el CI), Chromium con visor (`channel: "chromium"`) y WebKit;
+  - en cada uno, lee el PDF desde la pestaña nueva y exige que sea idéntico, byte por byte, al que respondió `/api/censo/impreso`, con el texto del servicio y nada del vecino;
+  - comprueba el visor (falso en el headless shell, verdadero en el completo), el iframe o el aviso según el caso, el título, el `download` y que ⌘P entregue otra pestaña con el PDF (+1 en la bitácora, no +2).
+  - Sin `skip`, `fixme` ni reintentos.
+- **Herramientas.** `playwright.config.ts` usa en local el headless shell, igual que el CI; con `PW_CHROMIUM` se fuerza otro. `ci.yml` aclara que `playwright install chromium` trae los dos Chromium: no cambió el comando.
+- **Resultados.**
+  - Con `CI=1`, `censo-impreso.spec.ts` completo: 5/5, y 15/15 con `--repeat-each=3`, sin reintentos.
+  - En local: 5/5 con el headless shell y 5/5 con `PW_CHROMIUM=/opt/pw-browsers/chromium`.
+  - Suites del censo (`censo-pantallas`, `censo-pantallas-2`, `censo-contraido`, `censo-adjuntos`, `muestra-censo` y `fuera-de-la-unidad`): 41 pasan y 1 se omite (por su variable).
+  - lint, tipos, vitest (731/731), build y verificar: limpios.
+- **No probado:** el iframe con el visor de Chrome, Safari o Edge reales de escritorio, ni la impresión física desde «Imprimir».
 
 ## Requiere decisión
 
