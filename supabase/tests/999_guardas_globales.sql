@@ -516,6 +516,7 @@ begin
     ('app.salida_tomar_cama(public.estancias, text, text)', '{}'),
     ('app.camas_apartadas(uuid)', '{}'),
     ('app.zona_horaria_servicio(uuid)', '{}'),
+    ('app.ultimo_hecho_de_estancia(public.estancias)', '{}'),  -- 0253: interna del disparador del egreso
     -- Espera de cama en Urgencias (0193).
     ('app.fn_espera_cama(uuid, text, timestamptz, boolean)', '{authenticated}'),
     ('app.fn_configurar_alerta_espera_cama(integer)', '{authenticated}'),
