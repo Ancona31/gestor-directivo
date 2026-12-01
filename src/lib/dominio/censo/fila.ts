@@ -19,6 +19,7 @@ import type {
 } from "./tipos";
 import type { SalidaDeUnidad } from "./fuera";
 import type { LabPersonalizado, ResumenLabsPersonalizados } from "./laboratorios";
+import type { VigenciaLabs } from "./vigencia";
 import type { MotivoSemaforo } from "./semaforo";
 import type { ColorSemaforo } from "./tipos";
 
@@ -208,6 +209,8 @@ export interface FilaCenso {
   } | null;
   horas_alta_demorada: number | null;
   labs: LabsVigentes;
+  /** Vigencia de los laboratorios requeridos (app.vigencia_labs, 0155), calculada al leer. */
+  vigencia_labs?: VigenciaLabs | null;
   hb_posquirurgica: { valor: number; tomado_en: string; cirugia_id: string | null } | null;
   valoraciones: { vpo: ValoracionVigente | null; vpa: ValoracionVigente | null };
   pendientes: PendienteAbierto[];

@@ -27,6 +27,28 @@ const p = (id: string, horas: number, grupo = "otros"): PendienteAntiguoCrudo =>
 });
 
 describe("pendientes más antiguos del servicio", () => {
+  it("'Programar' condicionado no alerta por sí mismo; listo sí; sus faltantes sí", () => {
+    const prog = (id: string, condicion: "listo" | "condicionado") => ({
+      ...p(id, 200, "programar"),
+      tipo: "programar_cirugia" as const,
+      condicion,
+    });
+    const a = armarAntiguos(
+      {
+        generado_en: ahora,
+        umbral_horas: 72,
+        pendientes: [prog("pc", "condicionado"), prog("pl", "listo"), p("faltante", 90)],
+      },
+      ahora,
+    );
+    expect(Object.fromEntries(a.lista.map((x) => [x.pendiente_id, x.alerta]))).toEqual({
+      pc: false,
+      pl: true,
+      faltante: true,
+    });
+    expect(a.enAlerta).toBe(2);
+  });
+
   it("del más viejo al más nuevo, con la alerta del umbral y su conteo", () => {
     const a = armarAntiguos(
       {

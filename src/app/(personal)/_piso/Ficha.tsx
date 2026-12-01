@@ -28,11 +28,14 @@ import {
   ETIQUETA_VIA,
   GRUPO_PENDIENTE,
   camaAjena,
+  condicionProgramar,
   esDeProtocolo,
   queYDonde,
   textoHistorialSalida,
   esPendienteDeDiagnostico,
   nacimiento,
+  textoVigencia,
+  vigenciaEnAtencion,
   type RenglonHistorial,
   type AlertaLab,
   type EstudioLab,
@@ -218,7 +221,10 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     const t = window.setInterval(() => {
       // El visible: la ficha puede estar montada dos veces (inspector y hoja del teléfono).
       const boton = [
-        ...document.querySelectorAll<HTMLElement>(`[id="pendiente-${id}"] > button`),
+        // Botón, o enlace si el pendiente se resuelve en su embudo ("Programar cirugía").
+        ...document.querySelectorAll<HTMLElement>(
+          `[id="pendiente-${id}"] > button, [id="pendiente-${id}"] > a`,
+        ),
       ].find((x) => x.getClientRects().length > 0);
       if (boton && document.activeElement === boton) estable++;
       else if (boton) {
@@ -279,7 +285,11 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     for (const a of abiertos.values()) filas.push({ tipo: "abierto", p: a });
     return filas;
   })();
-  const hechosProtocolo = protocolo.filter((x) => x.tipo !== "abierto").length;
+  // Un renglón de laboratorios hecho con los laboratorios ya vencidos (0155) no cuenta.
+  const vencidoProtocolo = protocolo.some((x) => x.tipo === "hecho" && x.r.vencido);
+  const hechosProtocolo = protocolo.filter(
+    (x) => x.tipo !== "abierto" && !(x.tipo === "hecho" && x.r.vencido),
+  ).length;
   const renglonDetalle =
     detalle === null
       ? null
@@ -342,7 +352,14 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
           delJefe: Boolean(x.del_jefe),
           // Un reabierto (deshacer, valoración anulada) es el mismo pendiente: no es eslabón.
           encadenado: x.origen === "cadena" && !x.nacio_de,
-          hace: <TextoAntiguedad nacio={nacio} umbral={piso.umbralAntiguedad} />,
+          hace: (
+            <TextoAntiguedad
+              nacio={nacio}
+              umbral={piso.umbralAntiguedad}
+              // "Programar" condicionado no alerta por sí mismo: alertan sus faltantes (dueño, 30 nov).
+              sinAlerta={x.tipo === "programar_cirugia" && programarCondicionado(p)}
+            />
+          ),
           enProceso: textoEnProceso(nacio, x.proceso_desde),
         })}
       />
@@ -551,7 +568,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               <Lista
                 titulo="Protocolo prequirúrgico"
                 accion={
-                  abiertosProtocolo.length > 0 ? (
+                  abiertosProtocolo.length > 0 || vencidoProtocolo ? (
                     <span className="text-pie text-texto-secundario">
                       {hechosProtocolo} de {protocolo.length} hechos
                     </span>
@@ -1295,6 +1312,48 @@ function detallePendiente({
   );
 }
 
+/** ¿"Programar cirugía" está condicionado (guardado o al leer)? */
+function programarCondicionado(p: PacienteDelCenso): boolean {
+  return p.programar ? condicionProgramar(p.programar).condicion === "condicionado" : false;
+}
+
+/**
+ * Vigencia del valor vigente de un laboratorio requerido (0155): "Vence en 12 días", "Vence hoy",
+ * "Vencidos". Texto sobrio; el tono de atención solo vencidos o por vencer (≤ 3 días).
+ */
+function VigenciaDeLab({
+  p,
+  clave,
+  resaltado,
+}: {
+  p: PacienteDelCenso;
+  clave: EstudioLab;
+  /** La celda ya va en rojo o amarillo por su valor: hereda ese color. */
+  resaltado: boolean;
+}) {
+  const v = p.vigencia_labs;
+  const m = v?.aplica ? v.labs[clave] : undefined;
+  if (!m) return null;
+  const atencion = vigenciaEnAtencion(m.restantes);
+  return (
+    <span
+      data-vigencia-lab={clave}
+      data-atencion={atencion ? "" : undefined}
+      suppressHydrationWarning
+      className={clases(
+        "text-leyenda",
+        resaltado
+          ? clases("opacity-80", atencion && "font-semibold")
+          : atencion
+            ? "font-semibold text-naranja-texto"
+            : "text-texto-secundario",
+      )}
+    >
+      {textoVigencia(m.restantes)}
+    </span>
+  );
+}
+
 function nivelLab(alertas: AlertaLab[], estudio: EstudioLab): "rojo" | "amarillo" | null {
   const a = alertas.filter((x) => x.estudio === estudio);
   if (a.some((x) => x.nivel === "rojo" || x.nivel === "urgente")) return "rojo";
@@ -1340,6 +1399,7 @@ function Laboratorios({ p }: { p: PacienteDelCenso }) {
                   >
                     {fechaCorta(m.tomado_en)}
                   </span>
+                  <VigenciaDeLab p={p} clave={l.clave} resaltado={Boolean(nivel)} />
                 </>
               ) : (
                 <>

@@ -8,6 +8,7 @@ import {
   ETIQUETA_TRATANTE_MODO,
   textoUmbral,
   UMBRAL_ANTIGUEDAD_FABRICA,
+  VIGENCIA_LABS_FABRICA,
   type ModoTratante,
 } from "@/lib/dominio/censo";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
@@ -20,6 +21,7 @@ import {
   modoTratanteAccion,
   restituirAccion,
   unidadesDestinoAccion,
+  vigenciaLabsAccion,
 } from "./censo-acciones";
 import { UmbralFuera } from "./UmbralFuera";
 
@@ -41,6 +43,9 @@ const MODOS: { modo: ModoTratante; explicacion: string }[] = [
 /** Opciones del umbral de pendientes antiguos (un toque); el de fábrica es 72 h. */
 const UMBRALES_ANTIGUEDAD = [24, 48, 72, 96, 168];
 
+/** Opciones de vigencia de los laboratorios prequirúrgicos (un toque); la de fábrica es 30 días. */
+const VIGENCIAS_LABS = [15, 21, 30, 45, 60];
+
 /**
  * Lo del censo en Servicio: catálogo de camas del piso, cómo se asigna el médico tratante (con
  * la carga actual de cada médico), unidades de destino de los traslados e ingresos retirados por
@@ -53,6 +58,7 @@ export function CensoServicio({
   unidades,
   alertaHoras = UMBRAL_ANTIGUEDAD_FABRICA,
   fueraHoras,
+  vigenciaDias = VIGENCIA_LABS_FABRICA,
 }: {
   camas: Cama[];
   carga: CargaPorMedico | null;
@@ -63,6 +69,8 @@ export function CensoServicio({
   alertaHoras?: number;
   /** Horas fuera de la unidad a partir de las cuales se resalta (0166). */
   fueraHoras?: number;
+  /** Días de vigencia de los laboratorios prequirúrgicos desde la toma (0155). */
+  vigenciaDias?: number;
 }) {
   const { guardar, ocupado, avisos } = useCambios();
   const [agregar, setAgregar] = useState(false);
@@ -236,6 +244,34 @@ export function CensoServicio({
       </Lista>
 
       <UmbralFuera horas={fueraHoras} />
+
+      <Lista
+        titulo="Vigencia de laboratorios prequirúrgicos"
+        pie="Desde el día de la toma. Al vencer, el protocolo deja de estar completo, «Programar cirugía» queda condicionado y vuelve a nacer el pendiente de laboratorios. Solo cuentan los valores capturados, no la foto de la hoja."
+      >
+        {[...new Set([...VIGENCIAS_LABS, vigenciaDias])]
+          .sort((a, b) => a - b)
+          .map((d) => (
+            <FilaLista
+              key={d}
+              titulo={`${d} días`}
+              detalle={d === VIGENCIA_LABS_FABRICA ? "De fábrica" : undefined}
+              seleccionada={vigenciaDias === d}
+              deshabilitada={ocupado}
+              chevron={false}
+              onClick={() =>
+                vigenciaDias !== d &&
+                guardar(
+                  () => vigenciaLabsAccion(d),
+                  () => ({
+                    mensaje: `Laboratorios vigentes ${d} días.`,
+                    deshacer: () => vigenciaLabsAccion(vigenciaDias),
+                  }),
+                )
+              }
+            />
+          ))}
+      </Lista>
 
       <Lista
         titulo="Carga por médico"

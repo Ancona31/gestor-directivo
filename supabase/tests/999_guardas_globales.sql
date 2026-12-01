@@ -478,6 +478,16 @@ begin
     ('app.salida_unidad_json(public.salidas_de_unidad)', '{authenticated}'),
     ('app.fuera_de_unidad_json(public.estancias)', '{authenticated}'),
     ('app.salidas_de_unidad_json(public.estancias)', '{authenticated}'),
+    -- Vigencia de laboratorios, programación en el tablero y hoja con valores (0155–0157).
+    ('app.lab_dias_restantes(timestamptz, integer, timestamptz)', '{authenticated,service_role}'),
+    ('app.vigencia_aplica(public.estancias)', '{authenticated,service_role}'),
+    ('app.vigencia_labs(public.estancias)', '{authenticated,service_role}'),
+    ('app.texto_labs_vencidos(jsonb)', '{authenticated,service_role}'),
+    ('app.fn_configurar_vigencia_labs(integer)', '{authenticated}'),
+    ('app.vencer_laboratorios(uuid)', '{}'),
+    ('app.programar_condicion_viva(public.pendientes, public.estancias)', '{authenticated}'),
+    ('app.programacion_servicio()', '{authenticated}'),
+    ('app.bateria_tiene_valores(uuid)', '{}'),
     -- Apariencia por persona (0130).
     ('app.fn_mi_apariencia()', '{authenticated}'),
     ('app.fn_guardar_apariencia(text, integer, text)', '{authenticated}'),

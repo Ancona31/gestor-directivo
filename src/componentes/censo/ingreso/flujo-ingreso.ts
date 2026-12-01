@@ -1160,11 +1160,14 @@ export function faltaDelProtocolo(fila: {
   labs: Partial<Record<ClaveLab, { valor: number } | null>>;
   comorbilidades: readonly string[];
   pendientes: readonly { tipo: TipoPendiente }[];
+  /** Requeridos con la toma vencida (app.vigencia_labs, 0155): faltan como si no estuvieran. */
+  vencidos?: readonly string[];
 }): FaltaProtocolo {
   const abiertos = new Set(fila.pendientes.map((p) => p.tipo));
-  const labs: ClaveLab[] = (["hb", "tp", "plaquetas"] as const).filter((k) => !fila.labs[k]);
-  if (fila.comorbilidades.includes("diabetes") && !fila.labs.glucosa) labs.push("glucosa");
-  if (fila.comorbilidades.includes("tiroides") && !fila.labs.tsh) labs.push("tsh");
+  const no = (k: ClaveLab) => !fila.labs[k] || (fila.vencidos ?? []).includes(k);
+  const labs: ClaveLab[] = (["hb", "tp", "plaquetas"] as const).filter(no);
+  if (fila.comorbilidades.includes("diabetes") && no("glucosa")) labs.push("glucosa");
+  if (fila.comorbilidades.includes("tiroides") && no("tsh")) labs.push("tsh");
   return {
     labs,
     ecg: abiertos.has("ecg"),

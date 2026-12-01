@@ -20,6 +20,7 @@ export async function leerCensoServicio(): Promise<{
   unidades: string[];
   alertaHoras: number;
   fueraHoras: number;
+  vigenciaDias: number;
 }> {
   const { cliente, jefe } = await jefeDeLaPeticion();
   const [camas, carga, invalidadas, config] = await Promise.all([
@@ -39,5 +40,6 @@ export async function leerCensoServicio(): Promise<{
     unidades: cfg.unidades_destino,
     alertaHoras: cfg.alerta_pendiente_horas,
     fueraHoras: cfg.fuera_alerta_horas,
+    vigenciaDias: cfg.vigencia_labs_dias,
   };
 }

@@ -49,6 +49,9 @@ export type Database = {
 "avisos_programacion":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
+"bateria_tiene_valores":
+{ Args: { "p_bateria": string }; Returns: boolean
+                           },
 "baterias_de":
 { Args: { "p_estancia": string }; Returns: Json
                            },
@@ -388,6 +391,9 @@ export type Database = {
                            },
 "fn_configurar_unidades_destino":
 { Args: { "p_unidades": (string)[] }; Returns: Json
+                           },
+"fn_configurar_vigencia_labs":
+{ Args: { "p_dias": number }; Returns: number
                            },
 "fn_confirmar_archivo":
 { Args: { "p_archivo": string,"p_sha256": string }; Returns: Database["public"]['Tables']["archivos"]['Row']
@@ -737,6 +743,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"lab_dias_restantes":
+{ Args: { "p_ahora": string,"p_dias": number,"p_tomado_en": string }; Returns: number
+                           },
 "lab_personalizado_json":
 { Args: { "l": Omit<Database["public"]['Tables']["laboratorios_personalizados"]['Row'], Database["public"]['Tables']["laboratorios_personalizados"]['ComputedFields']> }; Returns: Json
                            },
@@ -914,6 +923,12 @@ export type Database = {
 "primer_arranque":
 { Args: { "p_clave": string,"p_jefe": string,"p_servicio": string,"p_unidad": string,"p_usuario": string }; Returns: string
                            },
+"programacion_servicio":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"programar_condicion_viva":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: Json
+                           },
 "programar_evento":
 { Args: { "motivos"?: (string)[],"origen": string,"p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']>,"tipo": string }; Returns: string
                            },
@@ -1042,6 +1057,9 @@ export type Database = {
 "texto_destino":
 { Args: { "t": string }; Returns: string
                            },
+"texto_labs_vencidos":
+{ Args: { "v": Json }; Returns: string
+                           },
 "texto_pendiente_normalizado":
 { Args: { "t": string }; Returns: string
                            },
@@ -1079,8 +1097,17 @@ export type Database = {
 "valor_variable_valido":
 { Args: { "tipo": string,"valor": Json }; Returns: boolean
                            },
+"vencer_laboratorios":
+{ Args: { "p_estancia": string }; Returns: string
+                           },
 "verificar_pin":
 { Args: { "persona": string,"pin": string,"sesion": string }; Returns: string
+                           },
+"vigencia_aplica":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
+                           },
+"vigencia_labs":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
 "vincular_telegram_personal":
 { Args: { "p_chat_id": number,"p_codigo": string }; Returns: string

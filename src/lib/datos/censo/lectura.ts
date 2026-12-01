@@ -17,6 +17,7 @@ import {
   type EntregaDeGuardiaCrudo,
   type HoyEnElPisoCrudo,
   type PendientesAntiguosCrudo,
+  type ProgramacionCruda,
   contadoresEncabezado,
   diasCamaPerdidos,
   estadoEfectivo,
@@ -105,7 +106,7 @@ export function armarCenso(c: CensoCrudo, ahora: Date): CensoDelDia {
   const pacientes = c.pacientes.map((f, i): PacienteDelCenso => {
     const fin = f.cirugia?.salida_quirofano ?? f.cirugia?.entrada_quirofano ?? null;
     const operado = f.cirugia?.estado === "realizada";
-    const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora);
+    const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora, f.semaforo, f.estado_manual);
     return {
       ...f,
       numero: i + 1,
@@ -205,6 +206,13 @@ export async function leerHoyEnElPiso(cliente: ClienteSupabase): Promise<HoyEnEl
  * Pendientes sin resolver de todo el servicio, del más viejo al más nuevo (0142). Solo el jefe:
  * la base lo exige (42501 para los demás).
  */
+/** Programación del servicio para el tablero del jefe (app.programacion_servicio, 0156). */
+export async function leerProgramacion(cliente: ClienteSupabase): Promise<ProgramacionCruda> {
+  const { data, error } = await cliente.schema("app").rpc("programacion_servicio");
+  if (error) throw errorCenso(error);
+  return data as unknown as ProgramacionCruda;
+}
+
 export async function leerPendientesAntiguos(
   cliente: ClienteSupabase,
 ): Promise<PendientesAntiguosCrudo> {

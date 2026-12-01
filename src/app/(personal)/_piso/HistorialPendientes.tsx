@@ -124,13 +124,37 @@ export function FilaHecha({
       etiqueta={`Ver: ${texto}`}
       onClick={alAbrir}
       inicio={
-        <span className="flex items-center gap-3" data-renglon-hecho={r.tipo}>
-          <CasillaHecha noAplica={["no_aplica", "anulado"].includes(estadoRenglon(r))} />
-          <IconoRecuadro icono={g.icono} color={g.color} className="size-7! opacity-45" />
+        <span
+          className="flex items-center gap-3"
+          data-renglon-hecho={r.tipo}
+          data-vencido={r.vencido ? "" : undefined}
+        >
+          {r.vencido ? (
+            // Ya no cuenta como cumplido: casilla vacía, como lo que falta.
+            <span
+              aria-hidden="true"
+              className="size-6 shrink-0 rounded-[7px] border-2 border-borde-control"
+            />
+          ) : (
+            <CasillaHecha noAplica={["no_aplica", "anulado"].includes(estadoRenglon(r))} />
+          )}
+          <IconoRecuadro
+            icono={g.icono}
+            color={g.color}
+            className={r.vencido ? "size-7!" : "size-7! opacity-45"}
+          />
         </span>
       }
-      titulo={<span className="text-texto-secundario">{texto}</span>}
-      detalle={optimista ? "Hecho ahora" : detalleHecho(r, conDuracion)}
+      titulo={<span className={r.vencido ? "text-texto" : "text-texto-secundario"}>{texto}</span>}
+      detalle={
+        optimista ? (
+          "Hecho ahora"
+        ) : r.vencido ? (
+          <span className="text-naranja-texto">Los laboratorios vencieron · tomarlos de nuevo</span>
+        ) : (
+          detalleHecho(r, conDuracion)
+        )
+      }
     />
   );
 }
