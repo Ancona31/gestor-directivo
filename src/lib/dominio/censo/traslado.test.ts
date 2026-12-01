@@ -4,6 +4,7 @@ import {
   ETIQUETA_PENDIENTE,
   MOTIVOS_EN_EVOLUCION,
   motivoVigente,
+  textoPendiente,
 } from "./etiquetas";
 
 describe("traslados a otra unidad (antes «envíos a tercer nivel»)", () => {
@@ -20,5 +21,16 @@ describe("traslados a otra unidad (antes «envíos a tercer nivel»)", () => {
     );
     expect(motivoVigente("Manejo médico")).toBe("Manejo médico");
     expect(motivoVigente(null)).toBeNull();
+  });
+
+  // Confirmado por el dueño (1 dic, cierre de Piso 3): los pendientes escritos antes del cambio de
+  // nombre conservan su texto; son datos escritos, no etiquetas.
+  it("los pendientes escritos antes conservan su texto («tercer nivel»)", () => {
+    expect(textoPendiente({ tipo: "otro", descripcion: "Capturar folio de tercer nivel" })).toBe(
+      "Capturar folio de tercer nivel",
+    );
+    expect(textoPendiente({ tipo: "lab_especial", descripcion: "Solicitud de tercer nivel" })).toBe(
+      `${ETIQUETA_PENDIENTE.lab_especial}: Solicitud de tercer nivel`,
+    );
   });
 });

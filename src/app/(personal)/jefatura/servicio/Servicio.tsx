@@ -13,6 +13,7 @@ import {
   type DefinicionUmbral,
 } from "@/lib/dominio/configuracion";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
+import type { CargaReal } from "@/lib/dominio/tablero";
 import { guardarConfiguracion } from "../acciones";
 import type { VersionConfig } from "../datos";
 import {
@@ -38,6 +39,7 @@ function formato(n: number, def: { paso: number; unidad: string }) {
 export function Servicio({
   config,
   ocupacion,
+  carga,
   versiones,
   censo,
   tipo,
@@ -49,6 +51,8 @@ export function Servicio({
     camas_censables: number | null;
     porcentaje: number | null;
   } | null;
+  /** Carga real y camas propias (el cálculo del tablero); null si no se pudo leer el censo. */
+  carga?: CargaReal | null;
   versiones: VersionConfig[];
   /** Catálogo de camas, médico tratante y restituciones (CensoServicio). */
   censo?: ReactNode;
@@ -79,7 +83,7 @@ export function Servicio({
     abrir({
       titulo: "Camas censables",
       descripcion:
-        "Camas del servicio para calcular la ocupación. Déjalo vacío si aún no lo sabes.",
+        "Camas del servicio para calcular la carga real y las camas propias ocupadas. Déjalo vacío si aún no lo sabes.",
       definicion: { tipo: "numero", valor: config.camas, sufijo: "camas", minimo: 1, maximo: 999 },
       vaciable: true,
       guardar: (v) => {
@@ -169,7 +173,7 @@ export function Servicio({
 
         <Lista
           titulo="Camas"
-          pie="Los pacientes a cargo que están en cama de otro servicio se cuentan aparte y no suman a la ocupación."
+          pie="Carga real: todos los pacientes a cargo del servicio, en sus camas, en camas prestadas de otro servicio (o fuera del catálogo) y esperando cama en urgencias, entre las camas censables; puede pasar de 100 %. Camas propias: las camas del servicio ocupadas. Quien salió de la unidad y liberó su cama no cuenta mientras está fuera."
         >
           <FilaLista
             icono="cama"
@@ -178,32 +182,66 @@ export function Servicio({
             valor={config.camas ? String(config.camas) : "Sin configurar"}
             onClick={editarCamas}
           />
-          <FilaLista
-            icono="grafica"
-            colorIcono="verde"
-            titulo="Ocupación hoy"
-            valor={
-              ocupacion?.camas_censables ? (
-                <span
-                  data-aviso={(ocupacion.porcentaje ?? 0) > 100 ? "sobreocupacion" : undefined}
-                  className={
-                    (ocupacion.porcentaje ?? 0) > 100
-                      ? "font-semibold text-naranja-texto"
-                      : undefined
+          {carga ? (
+            <>
+              <FilaLista
+                icono="grafica"
+                colorIcono={(carga.porcentaje ?? 0) > 100 ? "naranja" : "verde"}
+                titulo="Carga real hoy"
+                valor={
+                  carga.porcentaje !== null ? (
+                    <span
+                      data-carga-real=""
+                      data-aviso={carga.porcentaje > 100 ? "sobreocupacion" : undefined}
+                      className={
+                        carga.porcentaje > 100 ? "font-semibold text-naranja-texto" : undefined
+                      }
+                    >
+                      {`${carga.aCargo} de ${carga.camasPropias.censables} · ${carga.porcentaje} %`}
+                    </span>
+                  ) : (
+                    `${carga.aCargo} pacientes`
+                  )
+                }
+                detalle={[
+                  `${carga.enPiso} en piso`,
+                  `${carga.prestadas} en cama prestada`,
+                  `${carga.enUrgencias} en urgencias`,
+                  carga.fueraSinCama ? `${carga.fueraSinCama} fuera sin cama (no cuenta)` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              />
+              {carga.camasPropias.porcentaje !== null ? (
+                <FilaLista
+                  icono="cama"
+                  colorIcono="gris"
+                  titulo="Camas propias ocupadas"
+                  valor={
+                    <span data-camas-propias="">
+                      {`${carga.camasPropias.ocupadas} de ${carga.camasPropias.censables} · ${carga.camasPropias.porcentaje} %`}
+                    </span>
                   }
-                >
-                  {`${ocupacion.estancias_activas} de ${ocupacion.camas_censables} · ${ocupacion.porcentaje} %`}
-                </span>
-              ) : (
-                `${ocupacion?.estancias_activas ?? 0} pacientes`
-              )
-            }
-            detalle={
-              ocupacion?.en_cama_ajena
-                ? `${ocupacion.en_cama_ajena} en cama de otro servicio`
-                : undefined
-            }
-          />
+                />
+              ) : null}
+            </>
+          ) : (
+            <FilaLista
+              icono="grafica"
+              colorIcono="verde"
+              titulo="Ocupación hoy"
+              valor={
+                ocupacion?.camas_censables
+                  ? `${ocupacion.estancias_activas} de ${ocupacion.camas_censables} · ${ocupacion.porcentaje} %`
+                  : `${ocupacion?.estancias_activas ?? 0} pacientes`
+              }
+              detalle={
+                ocupacion?.en_cama_ajena
+                  ? `${ocupacion.en_cama_ajena} en cama de otro servicio`
+                  : undefined
+              }
+            />
+          )}
         </Lista>
 
         {censo}

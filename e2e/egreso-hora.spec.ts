@@ -77,7 +77,7 @@ test("«Ahora» por omisión sin toques de más; «Hace 1 h» guarda la hora rea
   expect(Date.parse(eb!.egreso_capturado_en!)).toBeGreaterThan(declarada + 3_000_000);
 });
 
-test("otra hora escrita: anterior al ingreso, la base la rechaza con su motivo", async ({
+test("otra hora, ingresó hace un momento: sin paso del día; antes del ingreso no avanza", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
@@ -92,15 +92,61 @@ test("otra hora escrita: anterior al ingreso, la base la rechaza con su motivo",
   await actual(page)
     .getByRole("button", { name: /^Hora del egreso/ })
     .click();
-  // Ingresó hace un momento: las horas relativas que caen antes del ingreso no se ofrecen.
+  // Ingresó hace un momento: las horas relativas que caen antes del ingreso no se ofrecen, y
+  // «Otra hora» no pregunta el día (solo puede ser hoy).
   await expect(actual(page).getByRole("button", { name: /^Hace 1 h/ })).toHaveCount(0);
-  await opcion(page, /^Otra hora/).click();
-  // Una hora antes de ahora (siempre en el pasado; antes del ingreso de hace un momento).
+  await opcion(page, /^Otra hora$/).click();
+  await expect(pregunta(page)).toHaveText("¿A qué hora egresó?");
+  // Una hora antes de ahora (siempre en el pasado; antes del ingreso de hace un momento). Si
+  // ahora es antes de la 01:00, esa hora es de ayer: también la rechaza (futura hoy).
   const t = new Date(Date.now() - 3_600_000 - 6 * 3_600_000); // pared de Mérida (UTC−6)
   const hhmm = t.toISOString().slice(11, 16);
   await actual(page).locator("input").fill(hhmm);
-  await actual(page).getByRole("button", { name: "Continuar" }).click();
-  await opcion(page, "Egresar · Alta").click();
-  await expect(page.getByText(/anterior al ingreso/)).toBeVisible();
+  await expect(actual(page).getByText(/anterior al ingreso|todavía no pasa/)).toBeVisible();
+  await expect(actual(page).getByRole("button", { name: "Continuar" })).toBeDisabled();
   expect((await estancia(p.estanciaId))?.egreso_en).toBeNull();
+});
+
+test("otra hora: antier con un toque y su hora; se guarda la hora real (hasta 72 h)", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  const p = await pacienteEn(s, {
+    nombre: `Paciente Prueba Antier ${s.sufijo}`,
+    cama: "204",
+    estado: "listo_para_alta",
+    ingresoHaceHoras: 80,
+  });
+  await entrarComoResidente(page, s);
+  await page.goto(`/censo/${p.estanciaId}/egreso`);
+  await opcion(page, /^Por sus medios/).click();
+  await actual(page)
+    .getByRole("button", { name: /^Hora del egreso/ })
+    .click();
+  // Toques desde el resumen: «Otra hora» (1), «Antier» (2), la hora y «Continuar» (3).
+  await opcion(page, /^Otra hora · hoy, ayer o antier/).click();
+  await expect(pregunta(page)).toHaveText("¿Qué día egresó?");
+  await expect(actual(page).getByRole("button", { name: /^(Hoy|Ayer|Antier)/ })).toHaveCount(3);
+  await opcion(page, /^Antier/).click();
+  await expect(pregunta(page)).toHaveText("¿A qué hora egresó?");
+  // Antier a mediodía: entre 36 y 60 h atrás a cualquier hora en que se corra.
+  await actual(page).locator("input").fill("12:00");
+  await actual(page).getByRole("button", { name: "Continuar" }).click();
+  await expect(pregunta(page)).toHaveText("Revisa y confirma");
+  await expect(actual(page).getByRole("button", { name: /^Hora del egreso/ })).toContainText(
+    "antier 12:00",
+  );
+  // El día no lleva renglón propio en el resumen.
+  await expect(actual(page).getByRole("button", { name: /^Día/ })).toHaveCount(0);
+  await opcion(page, "Egresar · Alta").click();
+  await expect(resultado(page)).toHaveText("Egresado · Alta");
+  await expect(page.getByText(/antier 12:00 · registrado después/)).toBeVisible();
+  const e = await estancia(p.estanciaId);
+  const declarada = Date.parse(e!.egreso_en!);
+  const horas = (Date.now() - declarada) / 3_600_000;
+  expect(horas).toBeGreaterThan(35.9);
+  expect(horas).toBeLessThan(60.1);
+  // 12:00 en Mérida (UTC−6) = 18:00 UTC.
+  expect(new Date(declarada).toISOString().slice(11, 16)).toBe("18:00");
+  expect(e?.egreso_registrado_despues).toBe(true);
 });

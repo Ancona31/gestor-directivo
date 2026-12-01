@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type MouseEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { clases } from "./clases";
 import { Icono } from "./Icono";
 
@@ -108,9 +108,22 @@ export function GrupoOpciones(props: PropsGrupoOpciones) {
     }
   }
 
+  // Toque reciente sobre una opción (dedo, ratón o lápiz). En WebKit (Safari, iPhone) tocar el
+  // TEXTO de la etiqueta reenvía al input un clic con detail = 0, igual que el teclado: sin esta
+  // marca, la pregunta de un toque no guardaba sola. Con ella, tocar cualquier parte de la opción
+  // cuenta como toque; las flechas y el espacio siguen sin avanzar solos.
+  const toque = useRef<{ valor: string; en: number } | null>(null);
+  function alTocar(evento: PointerEvent<HTMLLabelElement>, valor: string) {
+    if (evento.isPrimary && evento.button === 0) toque.current = { valor, en: evento.timeStamp };
+  }
+
   function alHacerClic(evento: MouseEvent<HTMLInputElement>, valor: string) {
-    // detail === 0 cuando el clic lo generó el teclado (flechas, espacio).
-    if (evento.detail > 0) alElegirConToque?.(valor);
+    const t = toque.current;
+    toque.current = null;
+    // detail === 0 cuando el clic lo generó el teclado (flechas, espacio) o, en WebKit, cuando lo
+    // reenvió la etiqueta: por eso también cuenta un toque reciente sobre esta misma opción.
+    const tocada = t !== null && t.valor === valor && evento.timeStamp - t.en < 1500;
+    if (evento.detail > 0 || tocada) alElegirConToque?.(valor);
   }
 
   const idAyuda = ayuda ? `${nombre}-ayuda` : undefined;
@@ -118,6 +131,8 @@ export function GrupoOpciones(props: PropsGrupoOpciones) {
 
   return (
     <fieldset
+      // Una tecla anula un toque que quedó a medias (el dedo se fue sin soltar sobre la opción).
+      onKeyDown={() => (toque.current = null)}
       className={clases("flex min-w-0 flex-col", className)}
       aria-describedby={clases(idError, idAyuda) || undefined}
       aria-invalid={error ? true : undefined}
@@ -137,6 +152,7 @@ export function GrupoOpciones(props: PropsGrupoOpciones) {
             return (
               <label
                 key={opcion.valor}
+                onPointerDown={(e) => alTocar(e, opcion.valor)}
                 className={clases(
                   "group/opcion relative flex min-h-toque-grande cursor-pointer items-center gap-3 px-4 py-2.5 select-none",
                   "active:bg-resaltado has-focus-visible:z-[1] has-focus-visible:outline-3 has-focus-visible:-outline-offset-3 has-focus-visible:outline-foco",
@@ -198,6 +214,7 @@ export function GrupoOpciones(props: PropsGrupoOpciones) {
             return (
               <label
                 key={opcion.valor}
+                onPointerDown={(e) => alTocar(e, opcion.valor)}
                 className={clases(
                   "relative flex min-h-toque-grande cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-3 select-none",
                   "transition-[background-color,border-color,transform] duration-(--duracion-rapida) ease-salida",

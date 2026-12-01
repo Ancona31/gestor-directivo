@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { Reiniciable } from "@/componentes/censo/salidas/EmbudosSalida";
 import { EntregaGuardia } from "@/componentes/censo/salidas/EntregaGuardia";
-import { leerEntregaDeGuardia } from "@/lib/datos/censo";
+import { leerEgresosDeLaGuardia, leerEntregaDeGuardia } from "@/lib/datos/censo";
 import { leerGuardiaEn, relevoDeLaEntrega } from "@/lib/datos/guardias";
 import { capturaDeLaPeticion, leerQuien } from "../../_piso/datos";
 
@@ -26,11 +26,13 @@ export default function PaginaEntrega() {
 
 async function Contenido() {
   const { cliente } = await capturaDeLaPeticion();
-  const [quien, entrega, guardia] = await Promise.all([
+  const [quien, entrega, guardia, egresos] = await Promise.all([
     leerQuien(),
     leerEntregaDeGuardia(cliente).catch(() => null),
     // De guardia a guardia (0185): la que entrega y la que recibe según la rotación (app.guardia_en).
     leerGuardiaEn(cliente).catch(() => null),
+    // Egresos de la guardia con su hora real y la marca «registrado después» (0221).
+    leerEgresosDeLaGuardia(cliente).catch(() => null),
   ]);
   if (!entrega)
     return (
@@ -47,6 +49,7 @@ async function Contenido() {
         // Lo dice la base (app.estado_entrega) con la misma regla que exige al cerrar.
         estado={guardia?.entrega ?? null}
         esJefe={quien.esJefe}
+        egresos={egresos}
       />
     </Reiniciable>
   );
