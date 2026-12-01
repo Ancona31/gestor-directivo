@@ -189,7 +189,9 @@ begin
   assert err like '23505:%cama 1 ya está ocupada%', err;
 end $$;
 
--- Comorbilidad agregada después: aparecen las valoraciones que faltan
+-- Comorbilidad agregada después: aparecen las valoraciones que faltan. Desde 0250 la sesión no
+-- escribe la tabla: se cambia como dueño (lo que se prueba es el disparador).
+reset role;
 update public.estancias set comorbilidades = array['hipertension'] where id = pg_temp.k('joven');
 do $$
 begin
@@ -197,6 +199,7 @@ begin
     pg_temp.abiertos('joven')::text;
 end $$;
 update public.estancias set comorbilidades = '{}' where id = pg_temp.k('joven');
+set local role authenticated;
 -- (las valoraciones ya pedidas no se borran solas; se cancelan a mano)
 select app.fn_cancelar_pendiente(p.id, 'Sin comorbilidad: error de captura')
   from public.pendientes p where p.estancia_id = pg_temp.k('joven') and p.tipo in ('vpo', 'vpa');

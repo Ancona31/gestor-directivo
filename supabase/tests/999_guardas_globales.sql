@@ -982,6 +982,63 @@ begin
   assert culpables is null, 'Envolventes que no existen o no llaman a app.servicio_id()/app.unidad_id(): ' || culpables;
 end $$;
 
+-- 21. Escrituras directas de authenticated (0250, f1-endurecer-piso): lista blanca exacta por
+--     tabla, privilegio y columna. Lo clínico (estancias, pacientes, cirugías, incapacidades…)
+--     va SIEMPRE por funciones security definer con sus reglas; aquí solo queda lo que la app
+--     escribe directo hoy (src/app/(personal)/jefatura/acciones.ts y
+--     src/lib/servidor/acceso-personal.ts), con su RLS de jefe o de la propia persona. Agregar
+--     una escritura directa obliga a justificarla aquí; quitar una que la app ya no usa, también.
+do $$
+declare culpables text;
+begin
+  create temp table escritura_permitida (tabla text, privilegio text, columna text, por_que text)
+    on commit drop;
+  insert into escritura_permitida
+  select t, p, c, por_que from (values
+    -- Plantilla (jefe): nombre, Telegram y baja/alta de la persona; datos propios de cada tipo.
+    ('personal', 'UPDATE', '{nombre_completo,telegram_usuario,activo}', 'editarPersona / cambiarActivo'),
+    ('medicos_base', 'UPDATE', '{matricula,turno,orden_rol}', 'editarPersona; orden_rol: ordenarRol (app.fn_ordenar_rol, invoker)'),
+    ('residentes', 'UPDATE', '{grado,matricula,rotante,fin_rotacion}', 'editarPersona / cambiarRotacion'),
+    -- Días quirúrgicos y de consulta (jefe): alta y anulación.
+    ('asignaciones_semanales', 'INSERT', '{unidad_id,servicio_id,personal_id,dia_semana,actividad}', 'guardarDias'),
+    ('asignaciones_semanales', 'UPDATE', '{anulado_en}', 'guardarDias'),
+    -- Ausencias y suplencias (jefe; suplencias solo el titular): alta y anulación.
+    ('ausentismos', 'INSERT', '{unidad_id,servicio_id,personal_id,tipo,desde,hasta}', 'registrarAusencia'),
+    ('ausentismos', 'UPDATE', '{anulado_en}', 'anularAusencia'),
+    ('suplencias_jefatura', 'INSERT', '{unidad_id,servicio_id,personal_id,desde,hasta}', 'nombrarSuplente'),
+    ('suplencias_jefatura', 'UPDATE', '{anulado_en}', 'anularSuplencia'),
+    -- Avisos: marcar leído (el jefe los del servicio; el dispositivo los suyos).
+    ('notificaciones', 'UPDATE', '{leida_en}', 'marcarAvisoJefe / marcarAvisoLeido / cerrarMiDispositivo'),
+    -- Dispositivos (jefe): revocar.
+    ('sesiones_dispositivo', 'UPDATE', '{revocada_en}', 'revocarDispositivo / cerrarDispositivosDe'),
+    -- Configuración (jefe): parámetros sin función propia, con versión e historial.
+    ('configuracion_servicio', 'UPDATE', '{camas_censables,umbrales,quirofano,turnos_atencion,banderas}', 'guardarConfiguracion')
+  ) v (t, p, cols, por_que) cross join unnest(cols::text[]) c;
+
+  select string_agg(format('%s.%s %s', c.relname, a.attname, p.privilegio), ', ' order by 1) into culpables
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+    cross join (values ('INSERT'), ('UPDATE')) p (privilegio)
+   where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm')
+     and has_column_privilege('authenticated', c.oid, a.attnum, p.privilegio)
+     and not exists (select from escritura_permitida e
+                      where e.tabla = c.relname and e.columna = a.attname and e.privilegio = p.privilegio);
+  assert culpables is null, 'authenticated escribe directo fuera de la lista blanca: ' || culpables;
+
+  select string_agg(format('%s.%s %s', e.tabla, e.columna, e.privilegio), ', ') into culpables
+    from escritura_permitida e
+   where not has_column_privilege('authenticated', ('public.' || e.tabla)::regclass, e.columna, e.privilegio);
+  assert culpables is null, 'La lista blanca nombra escrituras que ya no existen (quítalas): ' || culpables;
+
+  -- Toda política de escritura cae en una tabla de la lista (sin grant, una política de escritura
+  -- es código muerto que confunde al leer).
+  select string_agg(format('%s.%s', c.relname, p.polname), ', ' order by 1) into culpables
+    from pg_policy p join pg_class c on c.oid = p.polrelid join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and p.polcmd in ('a', 'w', '*')
+     and not exists (select from escritura_permitida e where e.tabla = c.relname);
+  assert culpables is null, 'Políticas de escritura en tablas sin escritura directa: ' || culpables;
+end $$;
+
 -- 20. Las guardas 17–19 detectan infractores: se siembran tablas, únicos y políticas que las
 --     violan (y otros que las cumplen) y se deshace todo.
 savepoint guardas_infractores;

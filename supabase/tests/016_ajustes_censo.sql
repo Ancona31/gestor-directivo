@@ -264,14 +264,24 @@ begin
   assert pg_temp.medico(r) = 'M2';
 end $$;
 
--- Cama y campos nuevos se completan después; médico y reloj no se editan directo
+-- Cama y campos nuevos se completan después, por sus funciones (0250: nada directo); médico y
+-- reloj no se editan directo
 do $$
 begin
-  assert pg_temp.filas(format($q$update public.estancias set cama = '7', envio_tercer_nivel = true,
-    envio_tercer_nivel_en = now(), envio_tercer_nivel_folio = 'R-77' where id = %L$q$, pg_temp.k('e_ana'))) = 1;
+  assert pg_temp.error_de(format($q$update public.estancias set cama = '7' where id = %L$q$, pg_temp.k('e_ana')))
+         like '42501:%', 'la cama no se escribe directo';
+  perform app.fn_cambiar_cama(pg_temp.k('e_ana'), '7');
+  perform app.fn_envio_tercer_nivel(pg_temp.k('e_ana'), true, now(), 'R-77');
+  assert (select cama = '7' and envio_tercer_nivel and envio_tercer_nivel_folio = 'R-77'
+            from public.estancias where id = pg_temp.k('e_ana'));
+end $$;
+reset role;
+do $$
+begin
   assert pg_temp.error_de(format($q$update public.estancias set envio_tercer_nivel = false where id = %L$q$,
     pg_temp.k('e_ana'))) like '23514:%', 'sin envío no hay fecha ni folio';
 end $$;
+set local role authenticated;
 select pg_temp.debe_fallar($q$update public.estancias set medico_tratante_id = '00000000-0000-0000-0000-000000000103'$q$,
   'médico tratante solo por la función del jefe');
 select pg_temp.debe_fallar($q$update public.estancias set prealta_hasta = now()$q$, 'el reloj no se edita');
@@ -395,7 +405,9 @@ insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, o
 values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', pg_temp.k('ana'),
         pg_temp.k('e_ana'), 'piso', 'realizada', now() - interval '32 hours', now() - interval '30 hours');
 
-set local role authenticated;
+-- Desde 0250 la sesión no escribe la tabla: los cambios de estado de esta sección se escriben como
+-- dueño con la sesión del dispositivo en curso (se prueba el reloj y el historial que llevan los
+-- disparadores, y a nombre de quién queda).
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 select pg_temp.debe_fallar(format($q$update public.estancias set estado = 'prealta' where id = %L$q$,
   pg_temp.k('e_ana')), 'prealta es juicio clínico: se marca a mano');
@@ -413,7 +425,6 @@ begin
   update public.estancias set estado = 'prealta', estado_manual = true where id = pg_temp.k('e_luis2');
   assert (select prealta_hasta = now() + interval '24 hours' from public.estancias where id = pg_temp.k('e_luis2'));
 end $$;
-reset role;
 
 -- Para que el historial muestre horas distintas: la prealta de Ana se marcó hace 10 h
 -- (ajuste de prueba sin disparadores ni auditoría)
@@ -455,11 +466,10 @@ begin
 end $$;
 
 -- ── Regresar estados: cualquier captura, con historial y auditoría ─────────────
-set local role authenticated;
+-- (como dueño con la sesión del dispositivo: ver arriba)
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 update public.estancias set estado = 'en_evolucion', estado_motivo = 'Fiebre' where id = pg_temp.k('e_ana');
 update public.estancias set estado = 'listo_para_programar' where id = pg_temp.k('e_ana');
-reset role;
 do $$
 begin
   assert (select array_agg(estado::text order by secuencia) from public.estancia_estados

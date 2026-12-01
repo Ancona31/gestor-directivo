@@ -91,11 +91,11 @@ begin
 end $$;
 
 -- ── Cambio de estado: solo lo que cambió ───────────────────────────────────────
-set local role authenticated;
+-- Desde 0250 la sesión ya no escribe la tabla directo: se escribe como dueño con la sesión del
+-- dispositivo en curso (lo que importa aquí es qué guarda la bitácora y a nombre de quién).
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 update public.estancias set estado = 'listo_para_programar' where id = pg_temp.k('estancia');
 update public.estancias set cama = '12A' where id = pg_temp.k('estancia');  -- sin cambio real
-reset role;
 do $$
 declare c auditoria.cambios;
 begin
@@ -173,7 +173,8 @@ begin
 end $$;
 
 -- ── Cirugía e incapacidad: auditadas; una incapacidad abierta por paciente y tipo ──
-set local role authenticated;
+-- Desde 0250 la app no las escribe directo (Quirófano aún no existe): se escriben como dueño con
+-- la sesión en curso, para probar a nombre de quién quedan en la bitácora.
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
 declare c uuid; i uuid;
@@ -201,7 +202,6 @@ update public.incapacidades set cerrada_en = now(), motivo_cierre = 'Alta labora
 insert into public.incapacidades (unidad_id, servicio_id, paciente_id, tipo, inicio)
 values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
         pg_temp.k('paciente'), 'riesgo_trabajo', app.fecha_merida(now()));
-reset role;
 do $$
 declare c auditoria.cambios;
 begin

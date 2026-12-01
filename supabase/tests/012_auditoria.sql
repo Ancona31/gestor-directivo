@@ -129,9 +129,10 @@ set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 update public.personal set nombre_completo = 'Residente Uno A Mat' where id = '00000000-0000-0000-0000-0000000000e1';
 update public.configuracion_servicio set umbrales = jsonb_set(umbrales, '{hb_minima_cirugia}', '9');
--- Sin cambio real (servicios no lleva versión; actualizado_en no cuenta): no deja fila
-update public.servicios set nombre = nombre;
 reset role;
+-- Sin cambio real (servicios no lleva versión; actualizado_en no cuenta): no deja fila. Desde
+-- 0250 el jefe ya no escribe servicios directo: se hace como dueño, en la misma sesión del jefe.
+update public.servicios set nombre = nombre;
 do $$
 declare c auditoria.cambios;
 begin

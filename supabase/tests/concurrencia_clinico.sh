@@ -182,7 +182,8 @@ rafaga() { # $1 dispositivo, $2 NSS (vacío = persona nueva en cada ciclo)
   como "$1"
   for i in $(seq "$CICLOS"); do
     echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Persona', 'urgencias', $nss p_agregado => '1M1966OR', p_diagnostico_texto => 'Fractura', p_edad_al_ingreso => 50) ->> 'estancia_id' as e \\gset"
-    echo "update public.estancias set estado = 'listo_para_programar' where id = :'e';"
+    # 0250: el cambio de estado va por su función (ya no hay update directo).
+    echo "select app.fn_cambiar_estado(:'e', 'en_evolucion', 'Vigilancia') is null;"
     echo "select app.fn_egresar(:'e', 'alta') is null;"
     echo "select app.fn_deshacer_egreso(:'e') is null;"
     echo "select app.fn_egresar(:'e', 'defuncion') is null;"
@@ -196,7 +197,7 @@ n=$(bloqueos "$TMP"/e*.out)
 [[ "$n" == 0 ]] && bien "sin bloqueos mutuos" || falla "$n bloqueo(s) mutuo(s)"
 # Solo se esperan los rechazos de negocio de la carrera sobre la misma persona.
 raros=$(cat "$TMP"/e*.out | grep ERROR | grep -v -e 'ya tiene otra estancia activa' -e 'no está egresada' \
-  -e 'ya está egresada' | grep -vc deadlock || true)
+  -e 'ya está egresada' -e 'ya egresó del censo' | grep -vc deadlock || true)
 [[ "$raros" == 0 ]] && bien "solo rechazos de negocio esperados" || { falla "$raros error(es) inesperado(s)"; cat "$TMP"/e*.out | grep ERROR | grep -v -e 'otra estancia' -e 'egresada' | sort | uniq -c | head -5; }
 activas=$(q -c "select coalesce(max(n), 0) from (select count(*) n from public.estancias
   where unidad_id = '$UNIDAD' and egreso_en is null group by paciente_id) x")
