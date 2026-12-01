@@ -561,14 +561,6 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
-"fn_egresar":
-{ Args: { "p_estancia": string,"p_tipo": Database["public"]['Enums']["tipo_egreso"] }; Returns: Database["public"]['Tables']["estancias"]['Row']
-                          SetofOptions: {
-        from: "*"
-        to: "estancias"
-        isOneToOne: true
-        isSetofReturn: false
-      } },
 "fn_egresar_censo":
 { Args: { "p_ambulancia"?: string,"p_decisiones"?: Json,"p_destino"?: string,"p_egreso_en"?: string,"p_estancia": string,"p_medio"?: Database["public"]['Enums']["medio_egreso"],"p_pendientes"?: string,"p_tipo": Database["public"]['Enums']["tipo_egreso"] }; Returns: Json
                            },
@@ -1109,6 +1101,12 @@ export type Database = {
 "puede_subir_objeto":
 { Args: { "p_bucket": string,"p_ruta": string }; Returns: boolean
                            },
+"quirofano_valido":
+{ Args: { "q": Json }; Returns: boolean
+                           },
+"rango_bandera_censo":
+{ Args: { "clave": string }; Returns: unknown
+                           },
 "recalcular_estado":
 { Args: { "estancia": string }; Returns: Database["public"]['Enums']["estado_estancia"]
                            },
@@ -1251,6 +1249,11 @@ export type Database = {
                            },
 "turnos_atencion_validos":
 { Args: { "t": Json }; Returns: boolean
+                           },
+"ultimo_hecho_de_estancia":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: {
+              "en": string,"que": string
+            }[]
                            },
 "umbral_espera_cama":
 { Args: { "p_servicio": string }; Returns: number
