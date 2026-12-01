@@ -40,12 +40,62 @@ En tercer nivel se añade sin costo el **uso de quirófano en fin de semana** (C
 - **Reingreso en menos de 30 días** (el glosario del manual lo define, pero no trae ficha ni meta).
 - **Fractura de cadera operada en menos de 48 h** (el reloj ya existe en configuración).
 
-## Lo que se deja fuera, y por qué
+## Lo que Argus no puede calcular solo: va como calculadora manual
 
-- **Ocupación del área de urgencias** (CAISN 03, CUMAE 01): las camillas son de Urgencias, no del servicio.
-- **Consulta externa** (CAISN 12–14, CUMAE 03–05): Argus no captura consulta.
-- **Tasa global de infecciones** (IN_AAS 01) y las de dispositivos (03–05): las dictamina epidemiología.
-- **Incapacidades** (CST 01–03): las construye Prestaciones Económicas con otra población.
+El jefe pidió (origen administrativo §9) que estos **no se dejen fuera**: llevan una calculadora con la fórmula del manual, donde él escribe los datos cuando los consigue, y entran al reporte de la junta directiva marcados como «capturado a mano». El detalle de qué pide cada una está en `mapa-argus.md`, sección «Calculadoras manuales».
+
+| Indicador | Por qué no sale solo | Qué teclea el jefe |
+|---|---|---|
+| Ocupación del área de urgencias (CAISN 03, CUMAE 01) | Las camillas y los pacientes son de Urgencias | Horas-paciente, número de camillas, días del mes |
+| Consulta externa: oportunidad a 20 días hábiles (CAISN 12, CUMAE 03) | Argus no captura consulta ni agendas | Pacientes con cita oportuna, pacientes referidos |
+| Consulta externa: consultas por consultorio (CAISN 13) | Igual | Consultas, consultorios, días hábiles |
+| Consulta externa: consultas por hora/médico (CAISN 14, CUMAE 05) | Igual | Consultas, horas trabajadas en consulta |
+| Consulta externa: subsecuencia (CUMAE 04) | Igual | Consultas subsecuentes, consultas de primera vez |
+| Tasa global de infecciones (IN_AAS 01) | El caso lo confirma epidemiología | Número de infecciones (los días estancia los pone Argus) |
+| Cifras oficiales del hospital de los indicadores que Argus mide por servicio | Las construye el área de información | El valor oficial, para verlo junto al del servicio |
+
+**Fuera del todo** (no aplican a un servicio de ortopedia ni llevan calculadora, salvo que el jefe lo pida): los de primer nivel, materno-infantil, neonatal, catarata, unidades ambulatorias, educación, investigación y trasplantes. Los de incapacidad temporal (CST 01–03) los construye Prestaciones Económicas con otra población; podrían llevar calculadora si la junta los pide.
+
+## Cómo encaja con el tablero pedido (origen administrativo §7–§9)
+
+Cotejo de esta propuesta contra lo que el jefe pidió en el chat de planeación.
+
+### Las cuatro familias aceptadas
+
+| Familia | Indicadores del manual | Propios del servicio |
+|---|---|---|
+| 1. Eficiencia quirúrgica | Uso de quirófano (CAISN 09 / CUMAE 15, 13), cirugías por sala (CUMAE 12), suspensión (CUMAE 14), oportunidad quirúrgica (CAISN 11 / CUMAE 11) | Mapa de suspensiones por día y causa, reprogramaciones, cadera en menos de 48 h |
+| 2. Flujo de pacientes | Ocupación (CAISN 06 / CUMAE 07), días estancia (CAISN 07 / CUMAE 06), intervalo de sustitución (CUMAE 10), espera en urgencias (CAISN 01 / CUMAE 02) | Movimiento diario y mensual, estancia mayor a 7 días, días perdidos por alta demorada |
+| 3. Calidad y seguridad | Mortalidad (CAISN 08 / CUMAE 08), infección de sitio quirúrgico (IN_AAS 02), infecciones totales (IN_AAS 01, calculadora) | Reingreso en menos de 30 días |
+| 4. Productividad por médico | **El manual no trae ninguno por médico** (solo consultas por hora/médico, de consulta externa, vía calculadora) | Todo es propio: cirugías por cirujano, suspensiones por cirujano, tiempo quirúrgico por cirujano, egresos y estancia por tratante, «top médico del mes» |
+
+### Lo que faltaba en la primera versión de esta propuesta
+
+1. **Calculadoras manuales** (ya incorporadas arriba).
+2. **Productividad por médico y «top médico del mes».** No sale del manual; hay que definirlo con el jefe (pregunta 1 abajo). Los datos nacerán en el bloque de Quirófano (cirujano de cada cirugía, horas de sala) y ya existen para hospitalización (médico tratante).
+3. **Censos que pide la autoridad**, exportables en la plantilla oficial de Excel:
+   - *Estancia prolongada (más de 7 días):* sale del censo hoy mismo. Ojo: **el manual no define «estancia prolongada» hospitalaria**; solo usa ese término para urgencias (12 y 8 horas). Los 7 días son una regla del censo que pide la autoridad, no un indicador del manual, y deben seguir siendo configurables.
+   - *Infecciones nosocomiales:* pide un registro que hoy no existe (ver pregunta 2).
+   - *Productividad del servicio* y *procedimientos mensuales:* dependen del bloque de Quirófano; el manual no dice qué columnas llevan.
+   - Para los cuatro falta el insumo: **las plantillas oficiales de Excel** y la periodicidad de cada una.
+4. **Dos vistas** (ejecutiva para el director, operativa para el jefe), **comparador de periodos** y **alertas fuera de rango:** compatibles con todo lo anterior. La vista ejecutiva debería mostrar por omisión los indicadores del manual con su meta; la operativa, además, los propios y el detalle por médico.
+5. **Proyecciones:** quedan apagadas hasta tener de 6 a 12 meses de datos, como estaba advertido.
+
+### Dónde hay roce entre el manual y lo ya hablado
+
+1. **Reloj de cadera.** El 28-nov se decidió que cuenta desde el ingreso a piso. Con la decisión del 1-dic, el reloj de urgencias cuenta desde la llegada a urgencias. Un paciente con fractura de cadera que espera cama dos días en urgencias tendría el reloj de 48 h sin arrancar. Conviene revisar esa regla (pregunta 3).
+2. **Suspensiones por defunción.** CUMAE 14 las excluye. Las cinco familias de causas del bloque quirúrgico no traen esa causa por separado; hace falta poder distinguirla para excluirla.
+3. **Entrada y salida de quirófano.** Lo decidido para el cierre (inicio precargado con la hora programada, editable, y término) alcanza para el cálculo «de dos tiempos» del manual (inicio y fin, con 30 minutos de preparación y 20 de limpieza añadidos). Si el inicio precargado no se corrige, el uso de quirófano y el «quién se tarda más» salen falsos: conviene que la pantalla lo haga notar.
+4. **Estadística por cirujano contra indicador oficial.** El manual mide salas, no personas. El «top médico» es un tablero interno; no debe presentarse en la vista ejecutiva como indicador del manual.
+5. **Familias en el modelo de datos.** `indicadores_def.familia` lista las cuatro familias más `manual_imss`. Un indicador del manual también pertenece a una de las cuatro; son dos cosas distintas (familia y origen). Sugerencia para quien construya: separar familia, origen (manual / propio) y forma de cálculo (automático / calculadora).
+
+### Preguntas nuevas para el jefe
+
+1. **«Top médico del mes»:** ¿qué lo define? Opciones: más cirugías realizadas, menos suspensiones atribuibles, más egresos, o un tablero con varias columnas sin ganador único (recomendado: varias columnas; un solo número premia operar mucho y rápido).
+2. **Censo de infecciones nosocomiales:** ¿incluye solo la infección de herida quirúrgica o todas las infecciones de los pacientes del servicio (urinaria, neumonía, catéter)? De eso depende cómo se hace el registro.
+3. **Reloj de cadera:** ¿debe contar desde la llegada a urgencias, igual que la espera de cama?
+4. **Plantillas oficiales de Excel** de los cuatro censos y cada cuánto se entregan (insumo pendiente).
+5. **Reporte de junta directiva:** ¿tiene un formato fijo que debamos reproducir, o basta la lista de indicadores con valor, meta y semáforo?
 
 ## Decisiones tomadas (1-dic-2026)
 
