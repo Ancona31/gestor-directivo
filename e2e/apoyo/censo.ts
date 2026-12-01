@@ -106,9 +106,11 @@ export async function prepararCirugia(s: ServicioCenso) {
     "ingreso previo",
   ) as unknown as { estancia_id: string; paciente_id: string };
   sinError(
-    await cliente
-      .schema("app")
-      .rpc("fn_egresar", { p_estancia: r.estancia_id, p_tipo: "alta" } as never),
+    await cliente.schema("app").rpc("fn_egresar_censo", {
+      p_estancia: r.estancia_id,
+      p_tipo: "alta",
+      p_medio: "propios_medios",
+    } as never),
     "egreso previo",
   );
   const ahora = Date.now();

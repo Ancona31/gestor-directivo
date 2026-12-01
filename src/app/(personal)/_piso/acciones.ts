@@ -19,7 +19,7 @@ import {
   resolverPendiente,
   type CambioRegistro,
 } from "@/lib/datos/censo";
-import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
+import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import { detalleResidente } from "@/lib/dominio/guardias";
 import {
   complementoValido,
@@ -46,7 +46,7 @@ async function conCaptura<T>(
   ) => Promise<T>,
   refrescar = true,
 ): Promise<Resultado<T>> {
-  const s = await capturaVigente();
+  const s = await capturaConNombre();
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const valor = await hacer(s.cliente);

@@ -52,6 +52,17 @@ select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b
 -- ── Ingreso por la función security definer: la autoría es del residente ───────
 -- Desde 0015 las funciones nuevas nacen sin EXECUTE para PUBLIC (también las de pg_temp):
 -- las ayudas de esta prueba se abren a los roles que la prueba suplanta.
+-- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
+-- devuelve la fila, como hacía la vieja.
+create or replace function pg_temp.egresar(estancia uuid, tipo public.tipo_egreso) returns public.estancias
+language plpgsql as $egr$
+declare r public.estancias;
+begin
+  perform app.fn_egresar_censo(estancia, tipo,
+    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end);
+  select * into r from public.estancias where id = estancia;
+  return r;
+end $egr$;
 grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
@@ -91,11 +102,11 @@ begin
 end $$;
 
 -- ── Cambio de estado: solo lo que cambió ───────────────────────────────────────
-set local role authenticated;
+-- Desde 0250 la sesión ya no escribe la tabla directo: se escribe como dueño con la sesión del
+-- dispositivo en curso (lo que importa aquí es qué guarda la bitácora y a nombre de quién).
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 update public.estancias set estado = 'listo_para_programar' where id = pg_temp.k('estancia');
 update public.estancias set cama = '12A' where id = pg_temp.k('estancia');  -- sin cambio real
-reset role;
 do $$
 declare c auditoria.cambios;
 begin
@@ -111,14 +122,15 @@ end $$;
 -- ── Egreso y deshacer egreso ───────────────────────────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select app.fn_egresar(pg_temp.k('estancia'), 'alta');
+select pg_temp.egresar(pg_temp.k('estancia'), 'alta');
 reset role;
 do $$
 declare c auditoria.cambios;
 begin
   c := pg_temp.ultimo('public.estancias', pg_temp.k('estancia'));
   -- 0215: la hora de captura la sella el disparador en la misma escritura; 0221: también quién.
-  assert c.campos = array['egreso_capturado_en', 'egreso_en', 'egreso_registrado_por', 'egreso_tipo'], 'egreso: ' || c.campos::text;
+  -- 0251: se egresa por fn_egresar_censo, que guarda el medio.
+  assert c.campos = array['egreso_capturado_en', 'egreso_en', 'egreso_medio', 'egreso_registrado_por', 'egreso_tipo'], 'egreso: ' || c.campos::text;
   assert c.despues ->> 'egreso_tipo' = 'alta' and c.antes -> 'egreso_tipo' = 'null'::jsonb;
   assert c.ambito = 'personal' and c.personal_declarado_id = '00000000-0000-0000-0000-0000000000c3';
 end $$;
@@ -131,7 +143,7 @@ do $$
 declare c auditoria.cambios;
 begin
   c := pg_temp.ultimo('public.estancias', pg_temp.k('estancia'));
-  assert c.campos = array['egreso_capturado_en', 'egreso_en', 'egreso_registrado_por', 'egreso_tipo'], 'deshacer: ' || c.campos::text;
+  assert c.campos = array['egreso_capturado_en', 'egreso_en', 'egreso_medio', 'egreso_registrado_por', 'egreso_tipo'], 'deshacer: ' || c.campos::text;
   assert c.antes ->> 'egreso_tipo' = 'alta' and c.despues -> 'egreso_tipo' = 'null'::jsonb;
   assert c.personal_declarado_id = '00000000-0000-0000-0000-0000000000c3' and c.ambito = 'personal';
 end $$;
@@ -148,7 +160,7 @@ begin
     p_diagnostico_texto => 'Fractura', p_edad_al_ingreso => 50,
     p_ingreso_en => now() - interval '3 days');
   insert into k values ('estancia2', (r ->> 'estancia_id')::uuid);
-  perform app.fn_egresar(pg_temp.k('estancia2'), 'traslado');
+  perform pg_temp.egresar(pg_temp.k('estancia2'), 'traslado');
 end $$;
 reset role;
 -- Simula que el egreso fue ayer, antes del corte de hoy (como sistema, sin sesión)
@@ -173,7 +185,8 @@ begin
 end $$;
 
 -- ── Cirugía e incapacidad: auditadas; una incapacidad abierta por paciente y tipo ──
-set local role authenticated;
+-- Desde 0250 la app no las escribe directo (Quirófano aún no existe): se escriben como dueño con
+-- la sesión en curso, para probar a nombre de quién quedan en la bitácora.
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
 declare c uuid; i uuid;
@@ -201,7 +214,6 @@ update public.incapacidades set cerrada_en = now(), motivo_cierre = 'Alta labora
 insert into public.incapacidades (unidad_id, servicio_id, paciente_id, tipo, inicio)
 values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
         pg_temp.k('paciente'), 'riesgo_trabajo', app.fecha_merida(now()));
-reset role;
 do $$
 declare c auditoria.cambios;
 begin

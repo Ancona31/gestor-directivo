@@ -26,11 +26,11 @@ create temp table k (nombre text primary key, id uuid not null);
 create or replace function pg_temp.k(n text) returns uuid language sql as $$ select id from k where nombre = n $$;
 create or replace function pg_temp.guardar(n text, v uuid) returns uuid
 language sql as $$ insert into k values (n, v) on conflict (nombre) do update set id = excluded.id returning id $$;
-create or replace function pg_temp.ingresar(nombre text, nss text, hace interval) returns uuid
+create or replace function pg_temp.ingresar(nombre text, nss text, hace interval, cama text default null) returns uuid
 language sql as $$
   select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M2000OR', p_diagnostico_texto => 'Fractura de olécranon',
-    p_requiere_protocolo => false, p_ingreso_en => now() - hace,
+    p_cama => cama, p_requiere_protocolo => false, p_ingreso_en => now() - hace,
     p_comorbilidades => '{}', p_sin_alergias_conocidas => true, p_anticoagulante => false) ->> 'estancia_id')::uuid
 $$;
 -- Zona fija en la que ahora es mediodía: UTC+(12 − hora UTC), de −11 a +12.
@@ -101,11 +101,12 @@ do $$
 declare r jsonb; x jsonb;
 begin
   perform pg_temp.guardar('ahora', pg_temp.ingresar('Ahora', '2210000001', interval '2 days'));
-  perform pg_temp.guardar('tarde', pg_temp.ingresar('Tarde', '2210000002', interval '2 days'));
+  -- Con su cama desde el ingreso (0250: la cama no se escribe directo; 0253: asignarla ahora
+  -- impediría declarar su egreso hace 3 h).
+  perform pg_temp.guardar('tarde', pg_temp.ingresar('Tarde', '2210000002', interval '2 days', '301'));
   perform pg_temp.guardar('ayer', pg_temp.ingresar('Ayer', '2210000003', interval '2 days'));
   perform pg_temp.guardar('invalido', pg_temp.ingresar('Invalido', '2210000004', interval '1 minute'));
   perform pg_temp.guardar('sigue', pg_temp.ingresar('Sigue', '2210000005', interval '2 days'));
-  update public.estancias set cama = '301' where id = pg_temp.k('tarde');
 
   r := app.egresos_de_hoy();
   assert jsonb_array_length(r -> 'egresos') = 0, 'nadie ha egresado: ' || r::text;
@@ -150,17 +151,23 @@ begin
                                  pg_temp.k('ahora'))) like '42501:%';
 end $$;
 
--- La computadora del piso sin nombre: el egreso sale, sin quién.
+-- Un dispositivo sin nombre declarado ya no egresa (0252: nadie captura a nombre de nadie);
+-- con nombre, el egreso sale a su nombre.
 select pg_temp.como('00000000-0000-0000-0000-0000000221d3');
+do $$
+begin
+  assert pg_temp.error_de(format($q$select app.fn_egresar_censo(%L, 'alta_voluntaria', 'propios_medios')$q$,
+                                 pg_temp.k('sigue'))) like '42501: Elige tu nombre%';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-0000000221d1');
 do $$
 declare r jsonb;
 begin
-  perform pg_temp.guardar('sin_nombre', (select id from public.estancias where id = pg_temp.k('sigue')));
   perform app.fn_egresar_censo(pg_temp.k('sigue'), 'alta_voluntaria', 'propios_medios');
   r := app.egresos_de_hoy();
   assert jsonb_array_length(r -> 'egresos') = 4, r::text;
-  assert (select x -> 'registrado_por' from jsonb_array_elements(r -> 'egresos') x
-           where x ->> 'estancia_id' = pg_temp.k('sigue')::text) = 'null'::jsonb;
+  assert (select x -> 'registrado_por' ->> 'id' from jsonb_array_elements(r -> 'egresos') x
+           where x ->> 'estancia_id' = pg_temp.k('sigue')::text) = '00000000-0000-0000-0000-0000000221c1';
 end $$;
 
 -- Deshacer el egreso borra quién lo registró; volver a egresar lo vuelve a poner.

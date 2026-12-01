@@ -9,7 +9,6 @@ import { claveSecreta, clientePrivilegiado } from "./cliente";
  * La regla de ESLint de `privilegiado/` impide importarlo fuera de las rutas permitidas.
  */
 
-export type Ambito = Database["public"]["Enums"]["ambito_acceso"];
 export type SesionCanjeada = Database["public"]["Tables"]["sesiones_dispositivo"]["Row"];
 
 /**
@@ -34,15 +33,6 @@ export async function registrarIntento(
     .rpc("registrar_intento", { clave, maximo, ventana: `${ventanaSegundos} seconds` });
   if (error) throw new Error(`registrar_intento falló: ${error.message}`);
   return data === true;
-}
-
-/** Genera (o regenera) el enlace de un ámbito; devuelve el token en claro una sola vez. */
-export async function crearEnlace(servicioId: string, ambito: Ambito): Promise<string> {
-  const { data, error } = await clientePrivilegiado()
-    .schema("app")
-    .rpc("crear_enlace", { servicio: servicioId, ambito });
-  if (error || !data) throw new Error(`crear_enlace falló: ${error?.message ?? "sin token"}`);
-  return data;
 }
 
 /**

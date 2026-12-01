@@ -5,7 +5,8 @@
  *   23505 + hint cama_ocupada · 40001 + hint conflicto_version · 22023 + hint cuota_adjuntos
  *   (ronda 3: el internamiento llegó al límite de adjuntos) · 42501 + hint solo_residentes (0185:
  *   la entrega la cierran residentes) u otra_guardia (0187: la cierra la guardia que entrega); es
- *   regla, la sesión sigue sirviendo.
+ *   regla, la sesión sigue sirviendo · 42501 + hint sin_nombre (0252: el dispositivo no eligió su
+ *   nombre; tampoco es sesión vencida: las acciones mandan antes a «Elige tu nombre»).
  */
 export type CodigoErrorCenso =
   | "dato_invalido"
@@ -47,7 +48,9 @@ export function errorCenso(error: ErrorPostgrest): ErrorCenso {
           ? "cuota_adjuntos"
           : // Permiso del papel, no de la sesión (0185: la entrega la cierran residentes): la
             // sesión sigue sirviendo, así que no se manda a abrir el enlace de nuevo.
-            error.hint === "solo_residentes" || error.hint === "otra_guardia"
+            error.hint === "solo_residentes" ||
+              error.hint === "otra_guardia" ||
+              error.hint === "sin_nombre"
             ? "regla"
             : code === "22023" || code === "23514" || code === "22P02"
               ? "dato_invalido"

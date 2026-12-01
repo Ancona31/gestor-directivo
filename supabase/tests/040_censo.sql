@@ -109,7 +109,25 @@ create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-000000
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000000d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000000d2', null, null)).id;
 select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000000d4', null, null)).id;
+-- 0252: capturar exige persona declarada: el dispositivo de B eligió a su residente.
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000000c4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', 'residente', 'Residente Prueba B');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000000c4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', null, 'R2');
+update public.sesiones_dispositivo set personal_declarado_id = '00000000-0000-0000-0000-0000000000c4'
+ where id = '00000000-0000-0000-0000-0000000000d2';
 
+-- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
+-- devuelve la fila, como hacía la vieja.
+create or replace function pg_temp.egresar(estancia uuid, tipo public.tipo_egreso) returns public.estancias
+language plpgsql as $egr$
+declare r public.estancias;
+begin
+  perform app.fn_egresar_censo(estancia, tipo,
+    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end);
+  select * into r from public.estancias where id = estancia;
+  return r;
+end $egr$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 grant select on k to anon, service_role;
@@ -127,8 +145,8 @@ begin
     'sin configuración: fábrica';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
-set local role authenticated;
--- El jefe sobrescribe en banderas.censo; un tipo equivocado se ignora
+-- banderas.censo sobrescribe lo de fábrica; un tipo equivocado se ignora. Desde 0254 nadie de la
+-- app escribe banderas directo (cada opción tiene su función): se escribe como dueño.
 update public.configuracion_servicio
    set banderas = banderas || '{"censo": {"glucosa_no_operable": 180, "hb_baja": "diez"}}'
  where servicio_id = '00000000-0000-0000-0000-0000000000b1';
@@ -189,7 +207,9 @@ begin
   assert err like '23505:%cama 1 ya está ocupada%', err;
 end $$;
 
--- Comorbilidad agregada después: aparecen las valoraciones que faltan
+-- Comorbilidad agregada después: aparecen las valoraciones que faltan. Desde 0250 la sesión no
+-- escribe la tabla: se cambia como dueño (lo que se prueba es el disparador).
+reset role;
 update public.estancias set comorbilidades = array['hipertension'] where id = pg_temp.k('joven');
 do $$
 begin
@@ -197,6 +217,7 @@ begin
     pg_temp.abiertos('joven')::text;
 end $$;
 update public.estancias set comorbilidades = '{}' where id = pg_temp.k('joven');
+set local role authenticated;
 -- (las valoraciones ya pedidas no se borran solas; se cancelan a mano)
 select app.fn_cancelar_pendiente(p.id, 'Sin comorbilidad: error de captura')
   from public.pendientes p where p.estancia_id = pg_temp.k('joven') and p.tipo in ('vpo', 'vpa');
@@ -501,7 +522,7 @@ do $$
 declare e public.estancias; r jsonb; f jsonb;
 begin
   -- mayor (cama 7) egresa; entra otro paciente a la 7; deshacer devuelve a mayor sin cama
-  e := app.fn_egresar(pg_temp.k('mayor'), 'alta');
+  e := pg_temp.egresar(pg_temp.k('mayor'), 'alta');
   assert (select count(*) from jsonb_array_elements(app.censo_del_dia() -> 'egresos_del_dia') x
            where x ->> 'estancia_id' = e.id::text) = 1;
   r := pg_temp.ingresar('00000000-0000-0000-0000-00000000a006', '1000000006', '1M1985OR', 'urgencias', '7');
@@ -510,7 +531,7 @@ begin
   assert e.egreso_en is null and e.cama is null, 'vuelve en espera de cama';
   assert (pg_temp.est('nuevo7')).cama = '7';
   -- Operar sobre una egresada
-  e := app.fn_egresar(pg_temp.k('nuevo7'), 'defuncion');
+  e := pg_temp.egresar(pg_temp.k('nuevo7'), 'defuncion');
   assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'curacion')$q$, pg_temp.k('nuevo7')))
     like 'P0001:%egresó%';
 end $$;
