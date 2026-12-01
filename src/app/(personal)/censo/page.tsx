@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Pantalla } from "@/componentes/ui";
-import { cargarCenso, leerQuien } from "../_piso/datos";
+import { cargarCenso, cargarEgresosDeHoy, leerQuien } from "../_piso/datos";
 import { ErrorCarga } from "../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { Censo } from "./Censo";
@@ -11,7 +11,8 @@ export const metadata: Metadata = { title: "Censo" };
 /**
  * Censo del día: lista agrupada por estado en el teléfono y tabla densa en escritorio (solo la
  * cama queda fija), con búsqueda, filtros y la ficha simplificada del paciente. Piso cierra con
- * tabla y lista: las vistas Tarjetas y Tablero de la maqueta se quitaron (decisión del 1 dic).
+ * tabla y lista: las vistas Tarjetas y Tablero de la maqueta se quitaron (decisión del 1 dic). El
+ * filtro «Egresos» lista los egresos del día natural (solo lectura, 0221).
  */
 export default function PaginaCenso({ searchParams }: PageProps<"/censo">) {
   return (
@@ -28,7 +29,13 @@ export default function PaginaCenso({ searchParams }: PageProps<"/censo">) {
 }
 
 async function ContenidoCenso({ searchParams }: Pick<PageProps<"/censo">, "searchParams">) {
-  const [quien, lectura, params] = await Promise.all([leerQuien(), cargarCenso(), searchParams]);
+  // «Egresos de hoy» (0221): una lectura aparte, en paralelo; si falla, el censo se ve igual.
+  const [quien, lectura, egresos, params] = await Promise.all([
+    leerQuien(),
+    cargarCenso(),
+    cargarEgresosDeHoy(),
+    searchParams,
+  ]);
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
   return (
     <MarcoPiso
@@ -38,7 +45,12 @@ async function ContenidoCenso({ searchParams }: Pick<PageProps<"/censo">, "searc
       denso
     >
       {lectura.ok ? (
-        <Censo censo={lectura.datos} esJefe={quien.esJefe} pacienteInicial={paciente} />
+        <Censo
+          censo={lectura.datos}
+          egresos={egresos}
+          esJefe={quien.esJefe}
+          pacienteInicial={paciente}
+        />
       ) : (
         <Pantalla titulo="Censo">
           <ErrorCarga mensaje={lectura.error} />

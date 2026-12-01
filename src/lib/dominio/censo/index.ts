@@ -17,3 +17,4 @@ export * from "./espera";
 export * from "./vigencia";
 export * from "./programacion";
 export * from "./columnas";
+export * from "./egresos-hoy";

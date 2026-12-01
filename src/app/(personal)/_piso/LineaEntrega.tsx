@@ -5,8 +5,8 @@ import { estadoDeLaEntrega } from "@/lib/dominio/tablero";
 /**
  * Una línea sobria con la entrega del relevo de ahora (app.estado_entrega, 0187, 0219): pendiente y
  * a qué guardia le toca cerrarla, cerrada de guardia a guardia y a qué hora (y si la cerró quien
- * recibía), o «No se entregó» pasada la hora de corte. Sin guardias no se
- * muestra. Solo informa: quién la cierra lo decide la base.
+ * recibía), o «No se entregó · le tocaba a la Guardia A» pasada la hora de corte, en el tono de
+ * atención. Sin guardias no se muestra. Solo informa: quién la cierra lo decide la base.
  */
 export function LineaEntrega({
   guardia,
@@ -23,7 +23,7 @@ export function LineaEntrega({
   const [estado, resto] = e.cerrada
     ? [e.texto, null]
     : e.noSeEntrego
-      ? ["No se entregó", null]
+      ? ["No se entregó", `le tocaba a la Guardia ${e.laCierra}`]
       : ["pendiente", `la cierra la Guardia ${e.laCierra}`];
   return (
     <p
@@ -42,7 +42,10 @@ export function LineaEntrega({
         }
       />
       <span>
-        {e.titulo}: <b className="font-semibold text-texto">{estado}</b>
+        {e.titulo}:{" "}
+        <b className={clases("font-semibold", e.noSeEntrego ? "text-naranja-texto" : "text-texto")}>
+          {estado}
+        </b>
       </span>
       {resto ? (
         <>

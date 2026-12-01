@@ -10,3 +10,4 @@ export * from "./adjuntos";
 export * from "./fuera";
 export * from "./espera";
 export * from "./columnas";
+export * from "./egresos";

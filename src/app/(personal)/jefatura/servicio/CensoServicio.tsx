@@ -180,7 +180,8 @@ export function CensoServicio({
             </ul>
           ) : (
             <p className="px-4 py-3 text-subencabezado text-texto-secundario">
-              Sin catálogo: la ocupación usa el número de camas censables.
+              Sin catálogo: la carga real y las camas propias se calculan con el número de camas
+              censables.
             </p>
           )}
           <div className="border-t border-separador">
@@ -195,8 +196,8 @@ export function CensoServicio({
         </div>
         <p className="px-4 pt-1.5 text-pie text-texto-secundario">
           Teclea el identificador tal como se usa en el piso (p. ej. 253 o 305-B); no se valida su
-          lógica. Toca una cama para renombrarla o desactivarla: deja de contar para la ocupación,
-          nunca se borra.
+          lógica. Toca una cama para renombrarla o desactivarla: deja de ser cama censable (quien
+          esté en ella cuenta como en cama prestada), nunca se borra.
         </p>
       </section>
 
@@ -498,7 +499,7 @@ export function CensoServicio({
           {editando ? (
             <Interruptor
               etiqueta="Activa"
-              descripcion="Cuenta para la ocupación y se ofrece al asignar cama."
+              descripcion="Es cama censable (cuenta en la carga real y en las camas propias) y se ofrece al asignar cama."
               checked={editando.activa}
               disabled={ocupado}
               onChange={(e) => {

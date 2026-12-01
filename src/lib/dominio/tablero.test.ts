@@ -7,6 +7,7 @@ import {
   cuandoCorto,
   fechaHoraCorta,
   estadoDeLaEntrega,
+  textoEntregasNoHechas,
   lineaDeEntrega,
   entregasDelTablero,
   pendientesDelTablero,
@@ -369,9 +370,15 @@ describe("estadoDeLaEntrega (0187)", () => {
   });
   it("pasada la hora de corte sin cerrarla: «No se entregó» (0219)", () => {
     const e = estadoDeLaEntrega({ ...base, vencida: true }, new Date("2026-12-01T16:00:00Z"));
-    expect(e?.texto).toBe("No se entregó");
+    expect(e?.texto).toBe("No se entregó · le tocaba a la Guardia A");
     expect(e?.noSeEntrego).toBe(true);
     expect(e?.cerrada).toBe(false);
+    // Si nadie de la que entregaba estuvo, le tocaba a la que recibía.
+    const recibe = estadoDeLaEntrega(
+      { ...base, vencida: true, cierra: "recibe" },
+      new Date("2026-12-01T16:00:00Z"),
+    );
+    expect(recibe?.texto).toBe("No se entregó · le tocaba a la Guardia B");
   });
   it("si nadie de la que entrega estuvo, la cierra la que recibe y queda dicho (0219)", () => {
     const pendiente = estadoDeLaEntrega(
@@ -427,5 +434,23 @@ describe("estadoDeLaEntrega (0187)", () => {
   it("sin guardias no dice nada", () => {
     expect(estadoDeLaEntrega(null, new Date())).toBeNull();
     expect(estadoDeLaEntrega({ ...base, entrega: null }, new Date())).toBeNull();
+  });
+});
+
+describe("textoEntregasNoHechas (0222)", () => {
+  const mes = { mes: "2026-12", desde: "2026-12-01", hasta: "2026-12-20" };
+  it("por guardia, en el orden de la base; nada si no hubo", () => {
+    expect(
+      textoEntregasNoHechas({
+        ...mes,
+        guardias: [
+          { id: "a", nombre: "A", no_hechas: 2 },
+          { id: "c", nombre: "C", no_hechas: 1 },
+        ],
+        total: 3,
+      }),
+    ).toBe("Entregas no hechas este mes: Guardia A 2 · Guardia C 1");
+    expect(textoEntregasNoHechas({ ...mes, guardias: [], total: 0 })).toBeNull();
+    expect(textoEntregasNoHechas(null)).toBeNull();
   });
 });

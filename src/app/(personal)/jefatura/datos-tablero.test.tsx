@@ -5,17 +5,26 @@ import { renderToStaticMarkup } from "react-dom/server";
  * Tablero del jefe (f1-cierre-piso, punto 3): una lectura lenta o sin red ya no tumba la pantalla.
  * La del censo era la única sin `catch` (f1-siembra-demo): ahora cada tarjeta falla sola, con su
  * «Reintentar», y el resto se ve. Lecturas simuladas; datos ficticios.
+ * Cierre de Piso 3: «No se entregó · le tocaba a la Guardia …» y la cuenta del mes (0222).
  */
 const lecturas = vi.hoisted(() => ({
   hoy: vi.fn(),
   censo: vi.fn(),
   entregas: vi.fn(),
+  noHechas: vi.fn(),
+  guardia: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} }) }));
 vi.mock("./datos", () => ({
   jefeDeLaPeticion: async () => ({
     cliente: {
+      schema: () => ({
+        rpc: async (f: string) =>
+          f === "entregas_no_hechas_mes"
+            ? lecturas.noHechas()
+            : { data: null, error: { message: `sin ${f}` } },
+      }),
       from: (tabla: string) => {
         const respuesta =
           tabla === "entregas_guardia" ? lecturas.entregas() : { data: [], error: null };
@@ -48,7 +57,7 @@ vi.mock("@/lib/datos/censo", () => ({
     throw new Error("sin datos");
   },
 }));
-vi.mock("@/lib/datos/guardias", () => ({ leerGuardiaEn: async () => null }));
+vi.mock("@/lib/datos/guardias", () => ({ leerGuardiaEn: async () => lecturas.guardia() }));
 
 const { leerTablero } = await import("./datos-tablero");
 const { Tablero } = await import("./Tablero");
@@ -96,6 +105,8 @@ beforeEach(() => {
     cirugias_dia_previo: [],
   });
   lecturas.entregas.mockReturnValue({ data: [], error: null });
+  lecturas.noHechas.mockResolvedValue({ data: null, error: { message: "sin datos" } });
+  lecturas.guardia.mockResolvedValue(null);
 });
 
 const pinta = async () => renderToStaticMarkup(<Tablero {...await leerTablero()} />);
@@ -139,5 +150,76 @@ describe("tablero: cada tarjeta falla sola", () => {
     const html = await pinta();
     expect(html).toContain("No se pudo leer la entrega de guardia");
     expect(html).toContain("Paciente Prueba Grave");
+  });
+});
+
+describe("entrega no hecha: el aviso del día y la cuenta del mes (0219, 0222)", () => {
+  const guardia = (vencida: boolean) => ({
+    instante: AHORA,
+    configurada: true,
+    actual: {
+      dia: "2026-11-29",
+      desde: AHORA,
+      hasta: AHORA,
+      guardia: { id: "gb", nombre: "B", origen: "rotacion" },
+      cubren: [],
+      faltan: [],
+    },
+    relevo: {
+      corte: "2026-11-29",
+      entrega: { dia: "2026-11-28", guardia: null, cubren: [], faltan: [] },
+      recibe: { dia: "2026-11-29", guardia: null, cubren: [], faltan: [] },
+    },
+    entrega: {
+      corte: "2026-11-29",
+      entrega: { id: "ga", nombre: "A" },
+      recibe: { id: "gb", nombre: "B" },
+      vencida,
+      cierra: "entrega",
+      puedo_cerrar: false,
+      cerrada: null,
+    },
+  });
+
+  it("pasado el corte: «No se entregó · le tocaba a la Guardia A», en el tono de atención", async () => {
+    lecturas.guardia.mockResolvedValue(guardia(true));
+    const html = await pinta();
+    expect(html).toContain('data-entrega-estado="no-entregada"');
+    expect(html).toMatch(/text-naranja-texto">No se entregó</);
+    expect(html).toContain("le tocaba a la Guardia A");
+    // En el teléfono, la fila de la entrega dice lo mismo.
+    expect(html).toContain("No se entregó · le tocaba a la Guardia A");
+  });
+
+  it("la cuenta del mes por guardia, sobria; nada si no hubo", async () => {
+    lecturas.noHechas.mockResolvedValue({
+      data: {
+        mes: "2026-11",
+        desde: "2026-11-01",
+        hasta: "2026-11-29",
+        guardias: [
+          { id: "ga", nombre: "A", no_hechas: 2 },
+          { id: "gc", nombre: "C", no_hechas: 1 },
+        ],
+        total: 3,
+      },
+      error: null,
+    });
+    const d = await leerTablero();
+    expect(d.noHechas?.total).toBe(3);
+    const html = await pinta();
+    // Escritorio (tarjeta de la entrega) y teléfono (su fila).
+    expect(html.match(/Entregas no hechas este mes: Guardia A 2 · Guardia C 1/g)).toHaveLength(2);
+
+    lecturas.noHechas.mockResolvedValue({
+      data: { mes: "2026-11", desde: "2026-11-01", hasta: "2026-11-29", guardias: [], total: 0 },
+      error: null,
+    });
+    expect(await pinta()).not.toContain("Entregas no hechas");
+    // Si no se puede leer, tampoco (y el tablero se ve).
+    lecturas.noHechas.mockResolvedValue({ data: null, error: { message: "42501" } });
+    const sinLeer = await pinta();
+    expect(sinLeer).not.toContain("Entregas no hechas");
+    expect(sinLeer).toContain("Paciente Prueba Grave");
   });
 });

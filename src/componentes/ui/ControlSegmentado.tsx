@@ -70,7 +70,9 @@ export function ControlSegmentado({
           <label
             key={o.valor}
             className={clases(
-              "relative flex min-w-0 cursor-pointer items-center justify-center rounded-[8px] px-3.5 text-[0.875rem] font-medium tracking-[-0.01em] whitespace-nowrap",
+              "relative flex min-w-0 cursor-pointer items-center justify-center rounded-[8px] text-[0.875rem] font-medium tracking-[-0.01em] whitespace-nowrap",
+              // Con cinco o más segmentos (el filtro del censo a 390 px) el texto cabe entero.
+              n >= 5 ? "px-1" : "px-3.5",
               "transition-[color,font-weight] duration-(--duracion-rapida)",
               // El área táctil llega a 44 px aunque el dibujo mida 30.
               "after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-['']",
