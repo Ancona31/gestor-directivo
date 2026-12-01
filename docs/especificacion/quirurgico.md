@@ -1133,6 +1133,7 @@ Los **Exceles de contratos** (sin ellos no arranca la tanda 6) · la lista de da
 5. **Revisión I2**: pedía decir quién crea la Hb de control dando por hecho que «nace». Las decisiones del 28 y 29-nov dicen «sugerir». Se resolvió la parte técnica y la otra se pregunta (P33).
 6. **Revisión B10**: el rango 0250–0259 no lo pude comprobar en este checkout (solo hasta 0249); se arranca en 0260 como se indicó.
 7. **Revisión I22, «tanda 1 con salida mínima»**: de las dos salidas que ofrecía se tomó «declararla solo para probar». Una salida mínima sin causa habría roto la regla del día.
+8. **Revisión I22, maquetas que «faltan»**: daba por faltantes la 9 (cierre), la 10 (urgencia) y la 12 (suspender y bandeja). Al leer la maqueta «Día de quirófano y hoja» publicada, las tres están dentro. Faltan de verdad la 3 (configuración), la 6 (solicitud en el «Sí») y la 11 (entrega). El plan lo refleja así.
 
 ---
 
