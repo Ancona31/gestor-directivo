@@ -12,6 +12,10 @@ Resumen propio (no copia) del **Manual Metodológico de Indicadores Médicos 201
 | `fichas/<CLAVE>.md` | Una ficha por indicador prioritario: fórmula, fuente, meta, semáforo, página y dudas. |
 | `mapa-argus.md` | Qué dato de Argus sirve para cada indicador, qué falta, y qué va como calculadora manual porque no nace en el servicio. |
 | `clasificacion.md` | Cada indicador en uno de tres grupos: se calcula solo, mixto (un dato a mano) o manual, y qué captura de un toque lo volvería automático. |
+| `auditoria-piso-urgencias.md` | Auditoría de lo construido (urgencias sin cama, ocupación, egreso, tipo de hospital) contra el manual, con archivo y línea. |
+| `especificacion-grupo-a.md` | Especificación para construir los indicadores que salen del censo y de urgencias: consultas, periodos, metas, semáforo, tablero, casos límite y pruebas. |
+| `auditoria-modelo-quirurgico.md` | Auditoría del borrador del bloque quirúrgico contra las fichas de quirófano e infecciones. |
+| `especificacion-grupo-b.md` | Especificación de los indicadores quirúrgicos y de infecciones (pendiente de que exista la base). |
 | `propuesta-primera-tanda.md` | Qué construir primero, cotejo contra lo pedido en el chat de planeación (`docs/especificacion/origen/administrativo.md` §7–§9) y decisiones del jefe. |
 
 Las páginas citadas son las **del manual impreso** (número al pie). En el PDF, página del PDF = página del manual + 30.

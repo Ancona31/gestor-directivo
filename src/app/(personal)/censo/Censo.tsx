@@ -24,6 +24,7 @@ import {
   type ColumnaDatos,
 } from "@/componentes/ui";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
+import type { EgresosDeHoy } from "@/lib/dominio/censo";
 import {
   ETIQUETA_ESTADO,
   ETIQUETA_PENDIENTE,
@@ -40,6 +41,7 @@ import { crearPendienteAccion } from "../_piso/acciones";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { useImprimirCenso } from "./imprimir";
 import { PanelColumnas, useColumnasApagadas, useOrdenColumnas } from "./PanelColumnas";
+import { egresosQueCoinciden, ListaEgresosDeHoy, TablaEgresosDeHoy } from "./EgresosDeHoy";
 import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
 import { useDetallesPersonal } from "../_piso/detalles-personal";
 import { AvisoSesionVencida } from "../_piso/Estados";
@@ -56,7 +58,8 @@ import {
   textoCama,
 } from "../_piso/piezas";
 
-type Filtro = "todos" | "pendientes" | "estancia" | "sin_actualizar";
+/** «Egresos»: los egresos del día natural, solo lectura (0221), en lugar de los internados. */
+type Filtro = "todos" | "pendientes" | "estancia" | "sin_actualizar" | "egresos";
 
 /** Grupos de la lista, en el orden del recorrido del paciente (los graves van aparte, arriba). */
 const ORDEN_ESTADO: EstadoEstancia[] = [
@@ -436,6 +439,8 @@ function columnaTareaJefe(
 
 export function Censo(props: {
   censo: CensoDelDia;
+  /** «Egresos de hoy» (0221); null si no se pudo leer (el filtro lo dice con «Reintentar»). */
+  egresos: EgresosDeHoy | null;
   esJefe: boolean;
   pacienteInicial: string | null;
 }) {
@@ -457,10 +462,12 @@ export function Censo(props: {
 
 function Contenido({
   censo,
+  egresos,
   esJefe,
   pacienteInicial,
 }: {
   censo: CensoDelDia;
+  egresos: EgresosDeHoy | null;
   esJefe: boolean;
   pacienteInicial: string | null;
 }) {
@@ -553,6 +560,12 @@ function Contenido({
     return estado === "espera" ? porTiempoDeEspera(filtrados) : filtrados;
   }, [pacientes, busqueda, filtro, medico, estado]);
   const esperan = useMemo(() => pacientes.filter((p) => p.espera_cama).length, [pacientes]);
+  // «Egresos»: la lista de los egresos de hoy (solo lectura) en lugar de los internados.
+  const verEgresos = filtro === "egresos";
+  const egresosVisibles = useMemo(
+    () => (egresos ? egresosQueCoinciden(egresos.egresos, busqueda).length : 0),
+    [egresos, busqueda],
+  );
 
   const elegido = activa ? (pacientes.find((p) => p.estancia_id === activa) ?? null) : null;
 
@@ -636,6 +649,7 @@ function Contenido({
           etiqueta: "Sin act.",
           etiquetaAccesible: "Sin actualizar hoy",
         },
+        { valor: "egresos", etiqueta: "Egresos", etiquetaAccesible: "Egresos de hoy" },
       ]}
     />
   );
@@ -746,30 +760,32 @@ function Contenido({
           <div className="flex flex-col gap-6 pb-8">
             <AvisoSesionVencida esJefe={esJefe} />
             <Contadores censo={censo} />
-            {grupos.length === 0
-              ? vacio
-              : grupos.map((g) => (
-                  <Lista
-                    key={g.clave}
-                    titulo={
-                      <span
-                        className={
-                          g.clave === "graves" ? "font-semibold text-rojo-texto" : undefined
-                        }
-                      >
-                        {g.titulo} · {g.filas.length}
-                      </span>
-                    }
-                  >
-                    {g.filas.map((p) => (
-                      <FilaPaciente
-                        key={p.estancia_id}
-                        p={p}
-                        alAbrir={() => setActiva(p.estancia_id)}
-                      />
-                    ))}
-                  </Lista>
-                ))}
+            {verEgresos ? (
+              <ListaEgresosDeHoy egresos={egresos} busqueda={busqueda} />
+            ) : grupos.length === 0 ? (
+              vacio
+            ) : (
+              grupos.map((g) => (
+                <Lista
+                  key={g.clave}
+                  titulo={
+                    <span
+                      className={g.clave === "graves" ? "font-semibold text-rojo-texto" : undefined}
+                    >
+                      {g.titulo} · {g.filas.length}
+                    </span>
+                  }
+                >
+                  {g.filas.map((p) => (
+                    <FilaPaciente
+                      key={p.estancia_id}
+                      p={p}
+                      alAbrir={() => setActiva(p.estancia_id)}
+                    />
+                  ))}
+                </Lista>
+              ))
+            )}
           </div>
         </Pantalla>
       </div>
@@ -883,33 +899,43 @@ function Contenido({
           style={{ paddingRight: elegido ? ANCHO_INSPECTOR + 8 : undefined }}
         >
           <AvisoSesionVencida esJefe={esJefe} />
-          <TablaDatos
-            titulo="Pacientes del censo (datos de prueba)"
-            columnas={columnasVista}
-            filas={visibles}
-            claveFila={(p) => p.estancia_id}
-            ocultas={ocultas}
-            densidad={densidad}
-            seleccion={seleccion}
-            alCambiarSeleccion={setSeleccion}
-            activa={activa}
-            alActivar={abrirEnEscritorio}
-            textoFila={textoCopia}
-            encabezadoCopia={ENCABEZADO_COPIA}
-            alCopiar={(m) => piso.avisar({ titulo: m, icono: "copiar", tono: "verde" })}
-            etiquetaFila={etiquetaFila}
-            ordenInicial={{ clave: "estado", direccion: "asc" }}
-            alMoverColumna={esJefe ? moverColumna : undefined}
-            altoMaximo="calc(100dvh - 6.75rem)"
-            vacio={vacio}
-          />
+          {verEgresos ? (
+            <TablaEgresosDeHoy
+              egresos={egresos}
+              busqueda={busqueda}
+              densidad={densidad}
+              alCopiar={(m) => piso.avisar({ titulo: m, icono: "copiar", tono: "verde" })}
+            />
+          ) : (
+            <TablaDatos
+              titulo="Pacientes del censo (datos de prueba)"
+              columnas={columnasVista}
+              filas={visibles}
+              claveFila={(p) => p.estancia_id}
+              ocultas={ocultas}
+              densidad={densidad}
+              seleccion={seleccion}
+              alCambiarSeleccion={setSeleccion}
+              activa={activa}
+              alActivar={abrirEnEscritorio}
+              textoFila={textoCopia}
+              encabezadoCopia={ENCABEZADO_COPIA}
+              alCopiar={(m) => piso.avisar({ titulo: m, icono: "copiar", tono: "verde" })}
+              etiquetaFila={etiquetaFila}
+              ordenInicial={{ clave: "estado", direccion: "asc" }}
+              alMoverColumna={esJefe ? moverColumna : undefined}
+              altoMaximo="calc(100dvh - 6.75rem)"
+              vacio={vacio}
+            />
+          )}
 
           <div className="flex h-5 items-center gap-x-4 overflow-hidden px-2 text-leyenda whitespace-nowrap text-texto-secundario">
             <ul className="flex list-none items-center gap-3 pl-0 xl:gap-4">
               {[
                 ["Hospitalizados", c.hospitalizados],
                 ["Ingresos", c.ingresos],
-                ["Egresos", c.egresos],
+                // Los de «Egresos de hoy» (día natural, 0221): el mismo número que la lista.
+                ["Egresos", egresos ? egresos.egresos.length : "—"],
                 ["Por egresar", c.pendientesDeEgresar],
                 ["Estancia > 7 d", c.estanciaProlongada.numero],
                 ["Cirugías ayer", c.cirugiasRealizadas],
@@ -937,9 +963,11 @@ function Contenido({
             </ul>
             <span aria-hidden="true" className="h-3 w-px bg-separador" />
             <span className="tabular-nums">
-              {seleccion.size > 0
-                ? `${seleccion.size} seleccionado${seleccion.size === 1 ? "" : "s"}`
-                : `${visibles.length} visibles`}
+              {verEgresos
+                ? `${egresosVisibles} visibles`
+                : seleccion.size > 0
+                  ? `${seleccion.size} seleccionado${seleccion.size === 1 ? "" : "s"}`
+                  : `${visibles.length} visibles`}
             </span>
             <span className="flex items-center gap-1">
               <kbd className="tecla">{mando}C</kbd> copia la selección como tabla
