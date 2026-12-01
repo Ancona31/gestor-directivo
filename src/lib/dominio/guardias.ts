@@ -93,8 +93,7 @@ export function cobertura(
   const ids = new Set(
     asignaciones
       .filter(
-        (a) =>
-          a.guardiaId === guardiaId && a.desde <= dia && (a.hasta === null || a.hasta >= dia),
+        (a) => a.guardiaId === guardiaId && a.desde <= dia && (a.hasta === null || a.hasta >= dia),
       )
       .map((a) => a.residenteId),
   );
@@ -104,7 +103,9 @@ export function cobertura(
   const cubren: ResidenteGuardia[] = [];
   const faltan: Cobertura["faltan"] = [];
   for (const r of miembros) {
-    const ausencia = ausencias.find((a) => a.personaId === r.id && a.desde <= dia && dia <= a.hasta);
+    const ausencia = ausencias.find(
+      (a) => a.personaId === r.id && a.desde <= dia && dia <= a.hasta,
+    );
     if (ausencia) faltan.push({ ...r, motivo: ausencia.tipo, hasta: ausencia.hasta });
     else cubren.push(r);
   }

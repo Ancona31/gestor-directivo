@@ -18,6 +18,7 @@ import {
   leerAvisosAcceso,
   leerConfiguracion,
   leerDispositivos,
+  leerGuardias,
   leerPlantilla,
   leerRol,
 } from "../datos";
@@ -25,8 +26,8 @@ import {
 export const metadata: Metadata = { title: "Configuración · Gestor Directivo" };
 
 /**
- * Configuración (el engrane al fondo de la barra): lo que se ajusta de vez en cuando. Plantilla,
- * Rol, Turnos, Servicio, Accesos y Dispositivos son las mismas pantallas de antes; solo cambiaron
+ * Configuración (el engrane al fondo de la barra): lo que se ajusta de vez en cuando. Médicos de
+ * base, Residentes y Guardias (separados desde el 30 nov), Rol, Turnos, Servicio, Accesos y Dispositivos son las mismas pantallas de antes; solo cambiaron
  * de lugar y de marco (maqueta navegacion-bloques.html, escena 4).
  */
 export default function PaginaConfiguracion() {
@@ -116,12 +117,13 @@ function Grupo({ titulo, opciones }: { titulo: string; opciones: Opcion[] }) {
 }
 
 async function Contenido() {
-  const [{ personas }, rol, config, dispositivos, accesos] = await Promise.all([
+  const [{ personas }, rol, config, dispositivos, accesos, guardias] = await Promise.all([
     leerPlantilla(),
     leerRol(),
     leerConfiguracion(),
     leerDispositivos(),
     leerAvisosAcceso(),
+    leerGuardias(1),
   ]);
   const activos = personas.filter((p) => p.activo && p.tipo !== "jefe");
   const medicos = activos.filter((p) => p.tipo === "medico_base").length;
@@ -129,12 +131,29 @@ async function Contenido() {
   const sigue = rol.find((r) => r.siguiente);
   const turnos = leerConfigTurnos(config?.turnos_atencion);
 
+  const sinGuardia = activos.filter((p) => p.tipo === "residente" && !p.guardia).length;
+  const guardiaHoy = guardias.calendario[0]?.guardia?.nombre;
   const personasYTurnos: Opcion[] = [
     {
       href: "/jefatura/plantilla",
-      valor: activos.length
-        ? `${plural(medicos, "médico", "médicos")} · ${plural(residentes, "residente", "residentes")}`
-        : "Nadie dado de alta",
+      valor: medicos ? plural(medicos, "activo", "activos") : "Ninguno dado de alta",
+    },
+    {
+      href: "/jefatura/residentes",
+      valor: sinGuardia
+        ? `${plural(sinGuardia, "residente", "residentes")} sin guardia`
+        : residentes
+          ? plural(residentes, "activo", "activos")
+          : "Ninguno dado de alta",
+      atencion: sinGuardia > 0,
+    },
+    {
+      href: "/jefatura/guardias",
+      valor: guardiaHoy
+        ? `Hoy: Guardia ${guardiaHoy}`
+        : guardias.catalogo.length
+          ? "Sin rotación"
+          : "Sin configurar",
     },
     {
       href: "/jefatura/rol",

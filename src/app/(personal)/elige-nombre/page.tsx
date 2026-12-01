@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { EstadoVacio, Esqueleto } from "@/componentes/ui";
 import { exigirSesion } from "@/lib/datos/exigir-sesion";
+import { detalleResidente } from "@/lib/dominio/guardias";
 import { EligeNombre } from "./EligeNombre";
 
 export const metadata: Metadata = { title: "¿Quién eres? · Gestor Directivo" };
@@ -30,13 +31,22 @@ async function Lista() {
   if (sesion.nombre_fijo) redirect("/inicio");
   const { data, error } = await cliente
     .from("personal_lista")
-    .select("id, nombre_completo, tipo")
+    .select("id, nombre_completo, tipo, grado, guardia")
     .order("nombre_completo");
   if (error) throw new Error(`No se pudo leer la lista de personal: ${error.message}`);
 
   const opciones = (data ?? []).flatMap((p) =>
     p.id && p.nombre_completo
-      ? [{ valor: p.id, etiqueta: p.nombre_completo, descripcion: TIPOS[p.tipo ?? ""] }]
+      ? [
+          {
+            valor: p.id,
+            etiqueta: p.nombre_completo,
+            // "Residente · R2 · Guardia A" (residentes aparte, 30 nov).
+            descripcion: [TIPOS[p.tipo ?? ""], detalleResidente(p.grado, p.guardia)]
+              .filter(Boolean)
+              .join(" · "),
+          },
+        ]
       : [],
   );
   if (opciones.length === 0) {

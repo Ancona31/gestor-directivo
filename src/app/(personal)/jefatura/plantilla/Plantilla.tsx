@@ -4,9 +4,12 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   Alerta,
+  Aviso,
   Avatar,
   BarraBusqueda,
   BarraHerramientas,
+  clases,
+  clasesBoton,
   ControlSegmentado,
   EnlaceTransicion,
   EstadoVacio,
@@ -38,8 +41,9 @@ import {
 import {
   anularAusencia,
   anularSuplencia,
-  cambiarAccesoHasta,
+  asignarGuardia,
   cambiarActivo,
+  cambiarRotacion,
   cerrarDispositivosDe,
   crearEnlacePersona,
   desbloquearPin,
@@ -53,7 +57,7 @@ import {
 } from "../acciones";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
-import type { AusenciaFicha, PersonaFicha } from "../datos";
+import type { AusenciaFicha, GuardiaCatalogo, PersonaFicha } from "../datos";
 import { EnlaceNuevo } from "../_componentes/EnlaceNuevo";
 import { Pregunta, type DefinicionPregunta } from "../_componentes/Pregunta";
 import { useCambios } from "../_componentes/useCambios";
@@ -61,16 +65,28 @@ import { useCambios } from "../_componentes/useCambios";
 type Filtro = "activos" | "inactivos";
 const ANCHO_INSPECTOR = 384;
 
-const ENCABEZADO_COPIA = "Nombre\tTipo\tMatrícula\tGrado\tTurno\tLugar en el rol";
-function textoCopia(p: PersonaFicha): string {
-  return [
-    p.nombre,
-    TIPOS_PERSONAL[p.tipo],
-    p.matricula ?? "",
-    p.grado ?? "",
-    p.turno ? TURNOS_LABORALES[p.turno] : "",
-    p.ordenRol ?? "",
-  ].join("\t");
+/** Qué plantilla es: cada una con sus columnas, su alta y su ficha (residentes aparte, 30 nov). */
+export type ClasePlantilla = "base" | "residentes";
+
+const RUTA: Record<ClasePlantilla, string> = {
+  base: "/jefatura/plantilla",
+  residentes: "/jefatura/residentes",
+};
+const TITULO: Record<ClasePlantilla, string> = {
+  base: "Médicos de base",
+  residentes: "Residentes",
+};
+
+const ENCABEZADO_COPIA: Record<ClasePlantilla, string> = {
+  base: "Nombre\tMatrícula\tTurno\tLugar en el rol",
+  residentes: "Nombre\tGrado\tGuardia\tMatrícula\tFin de rotación",
+};
+function textoCopia(clase: ClasePlantilla, p: PersonaFicha): string {
+  return (
+    clase === "base"
+      ? [p.nombre, p.matricula ?? "", p.turno ? TURNOS_LABORALES[p.turno] : "", p.ordenRol ?? ""]
+      : [p.nombre, p.grado ?? "", p.guardia?.nombre ?? "", p.matricula ?? "", p.finRotacion ?? ""]
+  ).join("\t");
 }
 
 function Estado({ p, anio }: { p: PersonaFicha; anio: number }) {
@@ -78,92 +94,130 @@ function Estado({ p, anio }: { p: PersonaFicha; anio: number }) {
   if (p.ausenteHoy)
     return (
       <Insignia tono="naranja" icono="calendario">
-        Ausente hasta el {fechaCorta(p.ausenteHoy.hasta, anio)}
+        {TIPOS_AUSENCIA[p.ausenteHoy.tipo]} hasta el {fechaCorta(p.ausenteHoy.hasta, anio)}
       </Insignia>
     );
   return <Insignia tono="verde">Activo</Insignia>;
 }
 
-function detalleFila(p: PersonaFicha): string {
+function rotacion(p: PersonaFicha, anio: number): string {
+  if (!p.rotante) return "De planta";
+  return p.finRotacion
+    ? `Rotante hasta el ${fechaCorta(p.finRotacion, anio)}`
+    : "Rotante sin fecha";
+}
+
+function detalleFila(p: PersonaFicha, anio: number): string {
   const partes: string[] = [];
-  if (p.tipo === "residente") partes.push(p.grado ? `Residente ${p.grado}` : "Residente");
-  else partes.push(p.matricula ? `Matrícula ${p.matricula}` : "Médico de base");
-  if (p.turno) partes.push(TURNOS_LABORALES[p.turno]);
-  if (p.tipo === "medico_base")
+  if (p.tipo === "residente") {
+    partes.push(p.grado ?? "Sin grado");
+    partes.push(p.guardia ? `Guardia ${p.guardia.nombre}` : "Sin guardia asignada");
+    if (p.rotante) partes.push(rotacion(p, anio));
+  } else {
+    partes.push(p.matricula ? `Matrícula ${p.matricula}` : "Médico de base");
+    if (p.turno) partes.push(TURNOS_LABORALES[p.turno]);
     partes.push(p.ordenRol ? `${p.ordenRol}.º del rol` : "Fuera del rol");
+  }
   return partes.join(" · ");
 }
 
-const columnas = (anio: number): ColumnaDatos<PersonaFicha>[] => [
-  {
-    clave: "nombre",
-    titulo: "Nombre",
-    ancho: 250,
-    fija: true,
-    copiable: true,
-    valor: (p) => p.nombre,
-  },
-  {
-    clave: "tipo",
-    titulo: "Tipo",
-    ancho: 130,
-    valor: (p) => TIPOS_PERSONAL[p.tipo],
-    secundaria: true,
-  },
-  {
-    clave: "matricula",
-    titulo: "Matrícula",
-    ancho: 120,
-    copiable: true,
-    numerica: true,
-    valor: (p) => p.matricula,
-  },
-  { clave: "grado", titulo: "Grado", ancho: 70, valor: (p) => p.grado, secundaria: true },
-  {
-    clave: "turno",
-    titulo: "Turno",
-    ancho: 140,
-    valor: (p) => (p.turno ? TURNOS_LABORALES[p.turno] : null),
-    secundaria: true,
-  },
-  {
-    clave: "rol",
-    titulo: "Rol",
-    ancho: 60,
-    numerica: true,
-    alinear: "centro",
-    valor: (p) => p.ordenRol,
-  },
-  {
-    clave: "quirofano",
-    titulo: "Quirófano",
-    ancho: 150,
-    valor: (p) => (p.dias.quirofano.length ? listaDias(p.dias.quirofano) : null),
-    secundaria: true,
-  },
-  {
-    clave: "consulta",
-    titulo: "Consulta",
-    ancho: 150,
-    valor: (p) => (p.dias.consulta.length ? listaDias(p.dias.consulta) : null),
-    secundaria: true,
-  },
-  {
-    clave: "estado",
-    titulo: "Estado",
-    ancho: 190,
-    valor: (p) => (!p.activo ? "Inactivo" : p.ausenteHoy ? "Ausente" : "Activo"),
-    celda: (p) => <Estado p={p} anio={anio} />,
-  },
-  {
-    clave: "dispositivos",
-    titulo: "Dispositivos",
-    ancho: 100,
-    numerica: true,
-    alinear: "fin",
-    valor: (p) => p.dispositivos,
-  },
-];
+const columnaNombre: ColumnaDatos<PersonaFicha> = {
+  clave: "nombre",
+  titulo: "Nombre",
+  ancho: 250,
+  fija: true,
+  copiable: true,
+  valor: (p) => p.nombre,
+};
+const columnaEstado = (anio: number): ColumnaDatos<PersonaFicha> => ({
+  clave: "estado",
+  titulo: "Estado",
+  ancho: 210,
+  valor: (p) => (!p.activo ? "Inactivo" : p.ausenteHoy ? "Ausente" : "Activo"),
+  celda: (p) => <Estado p={p} anio={anio} />,
+});
+const columnaDispositivos: ColumnaDatos<PersonaFicha> = {
+  clave: "dispositivos",
+  titulo: "Dispositivos",
+  ancho: 100,
+  numerica: true,
+  alinear: "fin",
+  valor: (p) => p.dispositivos,
+};
+const columnaMatricula: ColumnaDatos<PersonaFicha> = {
+  clave: "matricula",
+  titulo: "Matrícula",
+  ancho: 120,
+  copiable: true,
+  numerica: true,
+  valor: (p) => p.matricula,
+};
+
+const columnas = (clase: ClasePlantilla, anio: number): ColumnaDatos<PersonaFicha>[] =>
+  clase === "base"
+    ? [
+        columnaNombre,
+        columnaMatricula,
+        {
+          clave: "turno",
+          titulo: "Turno",
+          ancho: 140,
+          valor: (p) => (p.turno ? TURNOS_LABORALES[p.turno] : null),
+          secundaria: true,
+        },
+        {
+          clave: "rol",
+          titulo: "Rol de tratante",
+          ancho: 120,
+          numerica: true,
+          alinear: "centro",
+          valor: (p) => p.ordenRol,
+        },
+        {
+          clave: "quirofano",
+          titulo: "Quirófano",
+          ancho: 150,
+          valor: (p) => (p.dias.quirofano.length ? listaDias(p.dias.quirofano) : null),
+          secundaria: true,
+        },
+        {
+          clave: "consulta",
+          titulo: "Consulta",
+          ancho: 150,
+          valor: (p) => (p.dias.consulta.length ? listaDias(p.dias.consulta) : null),
+          secundaria: true,
+        },
+        columnaEstado(anio),
+        columnaDispositivos,
+      ]
+    : [
+        columnaNombre,
+        { clave: "grado", titulo: "Grado", ancho: 70, valor: (p) => p.grado },
+        {
+          clave: "guardia",
+          titulo: "Guardia",
+          ancho: 150,
+          valor: (p) => (p.guardia ? `Guardia ${p.guardia.nombre}` : "Sin guardia"),
+          celda: (p) =>
+            p.guardia ? (
+              `Guardia ${p.guardia.nombre}`
+            ) : (
+              <Insignia tono="naranja" icono="atencion">
+                Sin guardia
+              </Insignia>
+            ),
+        },
+        {
+          clave: "rotacion",
+          titulo: "Rotación",
+          ancho: 200,
+          valor: (p) => rotacion(p, anio),
+          secundaria: true,
+        },
+        columnaMatricula,
+        columnaEstado(anio),
+        columnaDispositivos,
+      ];
 
 interface EdicionAbierta {
   titulo: string;
@@ -174,7 +228,19 @@ interface EdicionAbierta {
 
 const OPCIONES_DIAS = DIAS_SEMANA.map((d) => ({ valor: String(d.dia), etiqueta: d.nombre }));
 
-export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: string }) {
+export function Plantilla({
+  clase,
+  personas,
+  hoy,
+  guardias = [],
+}: {
+  clase: ClasePlantilla;
+  /** Solo las personas de esta plantilla. */
+  personas: PersonaFicha[];
+  hoy: string;
+  /** Catálogo de guardias (residentes): para agrupar y cambiar de guardia. */
+  guardias?: GuardiaCatalogo[];
+}) {
   const parametros = useSearchParams();
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("activos");
@@ -204,8 +270,30 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
     );
   }, [personas, busqueda, filtro]);
   const elegida = personas.find((p) => p.id === activa) ?? null;
-  const base = visibles.filter((p) => p.tipo === "medico_base");
-  const residentes = visibles.filter((p) => p.tipo === "residente");
+  const titulo = TITULO[clase];
+  const rutaAlta = `${RUTA[clase]}/alta`;
+  /**
+   * Grupos de la lista: los médicos de base en uno; los residentes por guardia (en el orden del
+   * catálogo) y, al final, los que aún no tienen guardia (pendiente visible para el jefe).
+   */
+  const grupos: { clave: string; titulo: string; personas: PersonaFicha[]; atencion?: boolean }[] =
+    clase === "base"
+      ? [{ clave: "base", titulo: "Médicos de base", personas: visibles }]
+      : [
+          ...guardias.map((g) => ({
+            clave: g.id,
+            titulo: `Guardia ${g.nombre}${g.activa ? "" : " (desactivada)"}`,
+            personas: visibles.filter((p) => p.guardia?.id === g.id),
+          })),
+          {
+            clave: "sin-guardia",
+            titulo: "Sin guardia asignada",
+            personas: visibles.filter((p) => !p.guardia),
+            atencion: true,
+          },
+        ].filter((g) => g.personas.length > 0);
+  const sinGuardia =
+    clase === "residentes" ? personas.filter((p) => p.activo && !p.guardia).length : 0;
 
   function abrirEnEscritorio(p: PersonaFicha) {
     const barra = document.querySelector("header.vidrio-herramientas");
@@ -253,7 +341,16 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
       vaciable: campo === "telegram_usuario" || (campo === "matricula" && p.tipo !== "medico_base"),
       guardar: (valor) =>
         guardar(
-          () => editarPersona(p.id, p.version, campo, valor === null ? null : String(valor)),
+          () =>
+            editarPersona(
+              p.id,
+              // Nombre y Telegram viven en personal; matrícula, turno y grado en su tabla propia.
+              campo === "nombre_completo" || campo === "telegram_usuario"
+                ? p.version
+                : (p.versionPropia ?? 1),
+              campo,
+              valor === null ? null : String(valor),
+            ),
           (r) => ({
             mensaje: `${titulos[campo]} de ${p.nombre} guardado.`,
             deshacer: () => editarPersona(p.id, r.version, campo, r.anterior),
@@ -337,20 +434,64 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
     );
   }
 
-  function editarAccesoHasta(p: PersonaFicha) {
+  /** Rotación: de planta o rotante; si es rotante, su fecha de fin (opcional). */
+  function editarRotacion(p: PersonaFicha) {
+    const guardarRotacion = (rotante: boolean, fin: string | null) =>
+      guardar(
+        () => cambiarRotacion(p.id, rotante, fin),
+        (r) => ({
+          mensaje: !rotante
+            ? `${p.nombre} es de planta.`
+            : fin
+              ? `${p.nombre} rota hasta el ${fechaCorta(fin, anio)}: ese día termina su acceso.`
+              : `${p.nombre} es rotante, sin fecha de fin.`,
+          deshacer: () => cambiarRotacion(p.id, r.rotante, r.fin),
+        }),
+        (ok) => ok && setEdicion(null),
+      );
     setEdicion({
-      titulo: "Fin de rotación",
-      definicion: { tipo: "fecha", valor: p.accesoHasta ?? "", minimo: hoy },
-      vaciable: true,
+      titulo: "Rotación",
+      definicion: {
+        tipo: "opcion",
+        valor: p.rotante ? "rotante" : "planta",
+        opciones: [
+          { valor: "planta", etiqueta: "De planta" },
+          { valor: "rotante", etiqueta: "Rotante (con fecha de fin)" },
+        ],
+      },
       guardar: (valor) => {
-        const fecha = typeof valor === "string" && valor ? valor : null;
+        if (valor !== "rotante") return guardarRotacion(false, null);
+        setEdicion({
+          titulo: "Fin de rotación",
+          definicion: { tipo: "fecha", valor: p.finRotacion ?? "", minimo: hoy },
+          vaciable: true,
+          guardar: (fecha) =>
+            guardarRotacion(true, typeof fecha === "string" && fecha ? fecha : null),
+        });
+      },
+    });
+  }
+
+  /** Cambia la guardia desde hoy (la anterior queda en la historia). */
+  function editarGuardia(p: PersonaFicha) {
+    setEdicion({
+      titulo: "Guardia",
+      definicion: {
+        tipo: "opcion",
+        valor: p.guardia?.id ?? null,
+        opciones: guardias
+          .filter((g) => g.activa)
+          .map((g) => ({ valor: g.id, etiqueta: `Guardia ${g.nombre}` })),
+      },
+      guardar: (valor) => {
+        if (typeof valor !== "string" || valor === p.guardia?.id) return setEdicion(null);
+        const nueva = guardias.find((g) => g.id === valor);
+        const anterior = p.guardia;
         guardar(
-          () => cambiarAccesoHasta(p.id, fecha),
-          (r) => ({
-            mensaje: fecha
-              ? `${p.nombre} tendrá acceso hasta el ${fechaCorta(fecha, anio)}.`
-              : `${p.nombre} ya no tiene fecha de fin.`,
-            deshacer: () => cambiarAccesoHasta(p.id, r.anterior),
+          () => asignarGuardia(p.id, valor),
+          () => ({
+            mensaje: `${p.nombre} pasa a la guardia ${nueva?.nombre ?? ""} desde hoy.`,
+            deshacer: anterior?.activa ? () => asignarGuardia(p.id, anterior.id) : undefined,
           }),
           (ok) => ok && setEdicion(null),
         );
@@ -448,26 +589,59 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
             valor={p.matricula ?? "Sin matrícula"}
             onClick={() => editarCampo(p, "matricula")}
           />
-          {p.tipo === "residente" ? (
+          {esBase ? (
+            <>
+              <FilaLista
+                titulo="Turno"
+                valor={p.turno ? TURNOS_LABORALES[p.turno as TurnoLaboral] : "Sin turno"}
+                onClick={() => editarCampo(p, "turno")}
+              />
+              <FilaLista
+                titulo="Telegram"
+                valor={p.telegram ?? "Sin registrar"}
+                onClick={() => editarCampo(p, "telegram_usuario")}
+              />
+            </>
+          ) : (
             <FilaLista
               titulo="Grado"
               valor={p.grado ?? "Sin grado"}
               onClick={() => editarCampo(p, "grado")}
             />
-          ) : null}
-          <FilaLista
-            titulo="Turno"
-            valor={p.turno ? TURNOS_LABORALES[p.turno as TurnoLaboral] : "Sin turno"}
-            onClick={() => editarCampo(p, "turno")}
-          />
-          {esBase ? (
-            <FilaLista
-              titulo="Telegram"
-              valor={p.telegram ?? "Sin registrar"}
-              onClick={() => editarCampo(p, "telegram_usuario")}
-            />
-          ) : null}
+          )}
         </Lista>
+
+        {p.tipo === "residente" ? (
+          <Lista
+            titulo="Guardia y rotación"
+            pie={
+              p.activo
+                ? "Todo residente pertenece a una guardia. Al cambiarla rige desde hoy; la anterior queda en su historia."
+                : undefined
+            }
+          >
+            <FilaLista
+              icono={p.guardia ? "reloj-arena" : "atencion"}
+              colorIcono={p.guardia ? "indigo" : "naranja"}
+              titulo="Guardia"
+              valor={
+                p.guardia ? (
+                  `Guardia ${p.guardia.nombre}`
+                ) : (
+                  <span className="font-semibold text-naranja-texto">Sin guardia asignada</span>
+                )
+              }
+              onClick={p.activo ? () => editarGuardia(p) : undefined}
+            />
+            <FilaLista
+              icono="calendario"
+              colorIcono="gris"
+              titulo="Rotación"
+              valor={rotacion(p, anio)}
+              onClick={p.activo ? () => editarRotacion(p) : undefined}
+            />
+          </Lista>
+        ) : null}
 
         {esBase ? (
           <Lista titulo="Días asignados" pie="Los días en que opera y da consulta cada semana.">
@@ -523,7 +697,7 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
             <FilaLista
               accion
               titulo="Registrar ausencia…"
-              href={`/jefatura/plantilla/${p.id}/ausencia`}
+              href={`/jefatura/plantilla/${p.id}/ausencia?volver=${clase}`}
               transicion="presentar"
             />
           ) : (
@@ -600,13 +774,13 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
               onClick={() => setConfirmar("dispositivos")}
             />
           ) : null}
-          {p.activo && p.tipo === "residente" ? (
+          {p.activo && p.finRotacion ? (
             <FilaLista
               icono="calendario"
               colorIcono="gris"
-              titulo="Fin de rotación"
-              valor={p.accesoHasta ? fechaCorta(p.accesoHasta, anio) : "Sin fecha"}
-              onClick={() => editarAccesoHasta(p)}
+              titulo="Acceso hasta"
+              valor={fechaCorta(p.finRotacion, anio)}
+              onClick={() => editarRotacion(p)}
             />
           ) : null}
         </Lista>
@@ -710,36 +884,62 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
   );
   const vacio = (
     <EstadoVacio
-      icono={busqueda ? "lupa" : "persona"}
+      icono={busqueda ? "lupa" : clase === "base" ? "estetoscopio" : "personas"}
       titulo={
         busqueda
           ? "Sin resultados"
           : filtro === "activos"
-            ? "Aún no hay personal"
+            ? clase === "base"
+              ? "Aún no hay médicos de base"
+              : "Aún no hay residentes"
             : "Nadie inactivo"
       }
       descripcion={
         busqueda
           ? "Nadie coincide con la búsqueda."
           : filtro === "activos"
-            ? "Da de alta a los médicos de base y residentes del servicio."
+            ? clase === "base"
+              ? "Da de alta a los médicos de base del servicio: matrícula, turno y si reciben pacientes por rol."
+              : "Da de alta a los residentes con su grado y su guardia."
             : "Quien des de baja aparece aquí y se puede reactivar."
+      }
+      accion={
+        !busqueda && filtro === "activos" ? (
+          <EnlaceTransicion
+            href={rutaAlta}
+            transicion="presentar"
+            className={clasesBoton({ variante: "gris" })}
+          >
+            {clase === "base" ? "Dar de alta a un médico" : "Dar de alta a un residente"}
+          </EnlaceTransicion>
+        ) : undefined
       }
     />
   );
+  const avisoSinGuardia =
+    sinGuardia > 0 && filtro === "activos" ? (
+      <Aviso tono="atencion" titulo="Residentes sin guardia asignada">
+        {sinGuardia === 1
+          ? "Un residente aún no tiene guardia: ábrelo y elige la suya. Mientras tanto no aparece en el rol de guardias."
+          : `${sinGuardia} residentes aún no tienen guardia: abre a cada uno y elige la suya. Mientras tanto no aparecen en el rol de guardias.`}
+      </Aviso>
+    ) : null;
+  const activos = personas.filter((p) => p.activo).length;
 
   return (
     <>
       {/* ───────── Teléfono: lista agrupada; la ficha entra empujando ───────── */}
       <div className="lg:hidden">
         <Pantalla
-          titulo="Plantilla"
-          subtitulo={`${personas.filter((p) => p.activo).length} personas activas`}
+          titulo={titulo}
+          subtitulo={`${activos} ${activos === 1 ? "activo" : "activos"}`}
           acciones={
             <EnlaceTransicion
-              href="/jefatura/plantilla/alta"
+              href={rutaAlta}
               transicion="presentar"
-              aria-label="Dar de alta"
+              aria-label={
+                clase === "base" ? "Dar de alta a un médico" : "Dar de alta a un residente"
+              }
               className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex size-10 items-center justify-center rounded-full text-acento after:absolute after:-inset-0.5 after:content-['']"
             >
               <Icono nombre="mas" tamano={20} grosor={2.4} />
@@ -758,42 +958,31 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
         >
           <div className="flex flex-col gap-6 pb-8">
             {elegida ? null : avisos}
-            {visibles.length === 0 ? (
-              vacio
-            ) : (
-              <>
-                {[
-                  ["Médicos de base", base],
-                  ["Residentes", residentes],
-                ].map(([titulo, lista]) =>
-                  (lista as PersonaFicha[]).length ? (
-                    <Lista
-                      key={titulo as string}
-                      titulo={`${titulo} · ${(lista as PersonaFicha[]).length}`}
-                    >
-                      {(lista as PersonaFicha[]).map((p) => (
-                        <FilaLista
-                          key={p.id}
-                          onClick={() => setActiva(p.id)}
-                          inicio={<Avatar texto={iniciales(p.nombre)} semilla={p.id} />}
-                          titulo={
-                            <span className="flex flex-wrap items-center gap-2">
-                              <span className="font-semibold">{p.nombre}</span>
-                              {p.ausenteHoy ? (
-                                <Insignia tono="naranja" icono="calendario">
-                                  Ausente
-                                </Insignia>
-                              ) : null}
-                            </span>
-                          }
-                          detalle={detalleFila(p)}
-                        />
-                      ))}
-                    </Lista>
-                  ) : null,
-                )}
-              </>
-            )}
+            {avisoSinGuardia}
+            {visibles.length === 0
+              ? vacio
+              : grupos.map((g) => (
+                  <Lista key={g.clave} titulo={`${g.titulo} · ${g.personas.length}`}>
+                    {g.personas.map((p) => (
+                      <FilaLista
+                        key={p.id}
+                        onClick={() => setActiva(p.id)}
+                        inicio={<Avatar texto={iniciales(p.nombre)} semilla={p.id} />}
+                        titulo={
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold">{p.nombre}</span>
+                            {p.ausenteHoy ? (
+                              <Insignia tono="naranja" icono="calendario">
+                                {TIPOS_AUSENCIA[p.ausenteHoy.tipo]}
+                              </Insignia>
+                            ) : null}
+                          </span>
+                        }
+                        detalle={detalleFila(p, anio)}
+                      />
+                    ))}
+                  </Lista>
+                ))}
           </div>
         </Pantalla>
       </div>
@@ -802,7 +991,7 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
         abierto={elegida !== null}
         alVolver={() => setActiva(null)}
         titulo={elegida?.nombre ?? ""}
-        volverEtiqueta="Plantilla"
+        volverEtiqueta={titulo}
       >
         {elegida ? (
           <div className="mx-auto max-w-2xl px-4">
@@ -815,11 +1004,11 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
       {/* ───────── Escritorio: barra de herramientas + tabla densa + inspector ───────── */}
       <div className="hidden min-h-dvh flex-col gap-2 py-2 pr-2 lg:flex">
         <BarraHerramientas
-          titulo="Plantilla"
-          subtitulo={`${personas.filter((p) => p.activo).length} activos · ${personas.filter((p) => !p.activo).length} inactivos`}
+          titulo={titulo}
+          subtitulo={`${activos} activos · ${personas.filter((p) => !p.activo).length} inactivos`}
           acciones={
             <EnlaceTransicion
-              href="/jefatura/plantilla/alta"
+              href={rutaAlta}
               transicion="presentar"
               className="boton-resorte ml-1 inline-flex h-8 items-center gap-1.5 rounded-[0.5rem] bg-acento-solido px-3 text-pie font-semibold text-sobre-acento"
             >
@@ -829,7 +1018,7 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
           }
         >
           <label className="relative flex h-8 w-[clamp(11rem,17vw,20rem)] items-center rounded-[0.5rem] bg-relleno">
-            <span className="sr-only">Buscar en la plantilla</span>
+            <span className="sr-only">Buscar en {titulo.toLowerCase()}</span>
             <Icono nombre="lupa" tamano={14} className="absolute left-2 text-texto-secundario" />
             <input
               type="search"
@@ -848,23 +1037,57 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
           style={{ paddingRight: elegida ? ANCHO_INSPECTOR + 8 : undefined }}
         >
           {elegida ? null : avisos}
-          <TablaDatos
-            titulo="Plantilla del servicio (datos de prueba)"
-            columnas={columnas(anio)}
-            filas={visibles}
-            claveFila={(p) => p.id}
-            seleccion={seleccion}
-            alCambiarSeleccion={setSeleccion}
-            activa={activa}
-            alActivar={abrirEnEscritorio}
-            textoFila={textoCopia}
-            encabezadoCopia={ENCABEZADO_COPIA}
-            alCopiar={setCopiado}
-            etiquetaFila={(p) => `${p.nombre}, ${TIPOS_PERSONAL[p.tipo]}`}
-            ordenInicial={{ clave: "nombre", direccion: "asc" }}
-            altoMaximo="calc(100dvh - 6.75rem)"
-            vacio={vacio}
-          />
+          {avisoSinGuardia}
+          {clase === "base" || visibles.length === 0 ? (
+            <TablaDatos
+              titulo={`${titulo} del servicio (datos de prueba)`}
+              columnas={columnas(clase, anio)}
+              filas={visibles}
+              claveFila={(p) => p.id}
+              seleccion={seleccion}
+              alCambiarSeleccion={setSeleccion}
+              activa={activa}
+              alActivar={abrirEnEscritorio}
+              textoFila={(p) => textoCopia(clase, p)}
+              encabezadoCopia={ENCABEZADO_COPIA[clase]}
+              alCopiar={setCopiado}
+              etiquetaFila={(p) => `${p.nombre}, ${detalleFila(p, anio)}`}
+              ordenInicial={{ clave: "nombre", direccion: "asc" }}
+              altoMaximo="calc(100dvh - 6.75rem)"
+              vacio={vacio}
+            />
+          ) : (
+            // Residentes agrupados por guardia: una tabla por guardia, en el orden del catálogo.
+            grupos.map((g) => (
+              <section key={g.clave} aria-label={g.titulo} className="flex flex-col gap-1.5">
+                <h2
+                  className={clases(
+                    "mx-1.5 mt-2 text-[0.75rem] font-semibold tracking-[0.04em] uppercase",
+                    g.atencion ? "text-naranja-texto" : "text-texto-secundario",
+                  )}
+                >
+                  {g.titulo} · {g.personas.length}
+                </h2>
+                <TablaDatos
+                  titulo={`${g.titulo} (datos de prueba)`}
+                  columnas={columnas(clase, anio)}
+                  filas={g.personas}
+                  claveFila={(p) => p.id}
+                  seleccion={seleccion}
+                  alCambiarSeleccion={setSeleccion}
+                  activa={activa}
+                  alActivar={abrirEnEscritorio}
+                  textoFila={(p) => textoCopia(clase, p)}
+                  encabezadoCopia={ENCABEZADO_COPIA[clase]}
+                  alCopiar={setCopiado}
+                  etiquetaFila={(p) => `${p.nombre}, ${detalleFila(p, anio)}`}
+                  ordenInicial={{ clave: "grado", direccion: "desc" }}
+                  altoMaximo="none"
+                  vacio={vacio}
+                />
+              </section>
+            ))
+          )}
         </div>
       </div>
 
@@ -874,7 +1097,7 @@ export function Plantilla({ personas, hoy }: { personas: PersonaFicha[]; hoy: st
         ancho={ANCHO_INSPECTOR}
         arriba={arribaInspector}
         titulo={elegida?.nombre ?? ""}
-        subtitulo={elegida ? detalleFila(elegida) : ""}
+        subtitulo={elegida ? detalleFila(elegida, anio) : ""}
       >
         {elegida ? ficha(elegida) : null}
       </Inspector>

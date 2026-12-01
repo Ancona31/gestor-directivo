@@ -10,6 +10,8 @@ import {
 import { Cifra, Ir, Mosaico, Renglon, TarjetaTablero } from "./_componentes/piezas-tablero";
 import type { PendientesAntiguos } from "@/lib/dominio/censo";
 import type { AvisosAcceso as DatosAvisos } from "./datos";
+import type { GuardiaEn } from "@/lib/datos/guardias";
+import { LineaGuardia } from "../_piso/LineaGuardia";
 
 const RUTA_HOY = "/hoy";
 const RUTA_CENSO = "/censo";
@@ -25,6 +27,8 @@ interface Props {
   accesos: DatosAvisos;
   /** Pendientes más antiguos del servicio (0142); null si no se pudieron leer. */
   antiguos: PendientesAntiguos | null;
+  /** Guardia de hoy (rol de guardias, 0174); null si no hay rotación. */
+  guardia?: GuardiaEn | null;
 }
 
 /**
@@ -134,7 +138,7 @@ function Rotulo({ icono, children }: { icono: "cama" | "atencion"; children: str
   );
 }
 
-function Escritorio({ servicio, generadoEn, tablero: t, accesos, antiguos }: Props) {
+function Escritorio({ servicio, generadoEn, tablero: t, accesos, antiguos, guardia }: Props) {
   const pct = textoOcupacion(t);
   const ahora = new Date(generadoEn);
   const maxCarga = Math.max(1, ...t.carga.map((c) => c.pacientes));
@@ -152,6 +156,7 @@ function Escritorio({ servicio, generadoEn, tablero: t, accesos, antiguos }: Pro
           {fechaLarga(generadoEn)} · {plural(t.ocupacion.total, "paciente", "pacientes")} en el
           servicio
         </p>
+        <LineaGuardia guardia={guardia ?? null} className="mt-1.5" />
       </header>
 
       {/* Protagonista: ocupación y graves (.hero) */}
@@ -389,7 +394,7 @@ function cuandos(accesos: DatosAvisos, ahora: Date): Record<string, string> {
   return r;
 }
 
-function Telefono({ generadoEn, tablero: t, accesos, antiguos }: Props) {
+function Telefono({ generadoEn, tablero: t, accesos, antiguos, guardia }: Props) {
   const ahora = new Date(generadoEn);
   const [ultima] = t.entregas;
   const resumenAvisos = [
@@ -415,6 +420,7 @@ function Telefono({ generadoEn, tablero: t, accesos, antiguos }: Props) {
       <h1 className="mx-0.5 mt-1 mb-2.5 text-[1.75rem]/[2.0625rem] font-bold tracking-[-0.03em] text-texto">
         Tablero
       </h1>
+      <LineaGuardia guardia={guardia ?? null} className="mx-0.5 mb-2.5" />
 
       <section
         aria-label="Ocupación"

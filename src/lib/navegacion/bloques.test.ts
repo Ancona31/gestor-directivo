@@ -49,6 +49,11 @@ describe("navegación por bloques", () => {
     expect(destinoActivo(DESTINOS_CONFIGURACION, "/jefatura/plantilla/alta")).toBe(
       "/jefatura/plantilla",
     );
+    // Residentes y médicos de base son dos plantillas separadas, cada una con su alta.
+    expect(destinoActivo(DESTINOS_CONFIGURACION, "/jefatura/residentes/alta")).toBe(
+      "/jefatura/residentes",
+    );
+    expect(destinoActivo(DESTINOS_CONFIGURACION, "/jefatura/guardias")).toBe("/jefatura/guardias");
     expect(destinoActivo(piso, "/mas")).toBeNull();
   });
 

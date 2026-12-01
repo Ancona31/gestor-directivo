@@ -1,4 +1,5 @@
 import { leerCensoCrudo, leerHoyEnElPiso, leerPendientesAntiguos } from "@/lib/datos/censo";
+import { leerGuardiaEn, type GuardiaEn } from "@/lib/datos/guardias";
 import { armarAntiguos, type PendientesAntiguos } from "@/lib/dominio/censo";
 import { armarTablero, type EntregaCruda, type Tablero } from "@/lib/dominio/tablero";
 import { jefeDeLaPeticion, leerAvisosAcceso, leerServicio, type AvisosAcceso } from "./datos";
@@ -10,6 +11,8 @@ export interface DatosTablero {
   accesos: AvisosAcceso;
   /** Pendientes más antiguos del servicio (0142); null si no se pudieron leer. */
   antiguos: PendientesAntiguos | null;
+  /** Guardia de hoy (0174); null si no hay rotación. */
+  guardia: GuardiaEn | null;
 }
 
 /**
@@ -20,20 +23,22 @@ export interface DatosTablero {
  */
 export async function leerTablero(): Promise<DatosTablero> {
   const { cliente } = await jefeDeLaPeticion();
-  const [{ servicio }, hoy, censo, entregas, personal, accesos, antiguos] = await Promise.all([
-    leerServicio(),
-    leerHoyEnElPiso(cliente),
-    leerCensoCrudo(cliente),
-    cliente
-      .from("entregas_guardia")
-      .select("entrega_por, recibe_id, pacientes, secciones, entregada_en")
-      .order("entregada_en", { ascending: false })
-      .limit(2),
-    cliente.from("personal").select("id, nombre_completo"),
-    leerAvisosAcceso(),
-    // Una tarjeta más: si falla, el tablero se muestra sin ella.
-    leerPendientesAntiguos(cliente).catch(() => null),
-  ]);
+  const [{ servicio }, hoy, censo, entregas, personal, accesos, antiguos, guardia] =
+    await Promise.all([
+      leerServicio(),
+      leerHoyEnElPiso(cliente),
+      leerCensoCrudo(cliente),
+      cliente
+        .from("entregas_guardia")
+        .select("entrega_por, recibe_id, pacientes, secciones, entregada_en")
+        .order("entregada_en", { ascending: false })
+        .limit(2),
+      cliente.from("personal").select("id, nombre_completo"),
+      leerAvisosAcceso(),
+      // Una tarjeta más: si falla, el tablero se muestra sin ella.
+      leerPendientesAntiguos(cliente).catch(() => null),
+      leerGuardiaEn(cliente).catch(() => null),
+    ]);
   if (entregas.error)
     throw new Error(`No se pudo leer la entrega de guardia: ${entregas.error.message}`);
   const nombres = new Map((personal.data ?? []).map((p) => [p.id, p.nombre_completo]));
@@ -43,5 +48,6 @@ export async function leerTablero(): Promise<DatosTablero> {
     tablero: armarTablero(hoy, censo, (entregas.data ?? []) as EntregaCruda[], nombres),
     accesos,
     antiguos: antiguos ? armarAntiguos(antiguos) : null,
+    guardia,
   };
 }

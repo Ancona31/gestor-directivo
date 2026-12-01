@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
-import { crearEnlacePersona, dispositivoDe, clienteDePruebas } from "./supabase";
+import { crearEnlacePersona, dispositivoDe, clienteDePruebas, sembrarPersonas } from "./supabase";
 
 /**
  * Datos ficticios para el embudo de ingreso contra el Supabase LOCAL: un servicio con jefe,
@@ -53,37 +53,13 @@ export async function sembrarCensoIngreso(): Promise<ServicioCenso> {
   );
   const residente = `Residente E2E ${sufijo}`;
   const nombres = ["Uno", "Dos", "Tres"].map((n) => `Dr. Prueba ${n} ${sufijo}`);
-  const filas = sinError(
-    await b
-      .from("personal")
-      .insert([
-        {
-          unidad_id: unidadId,
-          servicio_id: servicioId,
-          tipo: "jefe",
-          nombre_completo: `Jefe E2E ${sufijo}`,
-        },
-        {
-          unidad_id: unidadId,
-          servicio_id: servicioId,
-          tipo: "residente",
-          nombre_completo: residente,
-          grado: "R2",
-        },
-        ...nombres.map((nombre, i) => ({
-          unidad_id: unidadId,
-          servicio_id: servicioId,
-          tipo: "medico_base" as const,
-          nombre_completo: nombre,
-          matricula: String(10_000_000 + Math.floor(Math.random() * 89_999_999)),
-          orden_rol: i + 1,
-        })),
-      ])
-      .select("id, nombre_completo, tipo"),
-    "personal",
-  );
+  const ids = sembrarPersonas(unidadId, servicioId, [
+    { tipo: "jefe", nombre: `Jefe E2E ${sufijo}` },
+    { tipo: "residente", nombre: residente, grado: "R2", guardia: "A" },
+    ...nombres.map((nombre, i) => ({ tipo: "medico_base" as const, nombre, ordenRol: i + 1 })),
+  ]);
   const medicos = nombres.map((n) => ({
-    id: filas.find((f) => f.nombre_completo === n)!.id,
+    id: ids.get(n)!,
     nombre: n,
   }));
   return { servicioId, unidadId, residente, medicos, sufijo };

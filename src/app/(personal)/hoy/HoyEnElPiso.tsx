@@ -37,7 +37,9 @@ import { pendienteConFoto } from "../_piso/FotoDePendiente";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
 import { AvisoSesionVencida } from "../_piso/Estados";
+import type { GuardiaEn } from "@/lib/datos/guardias";
 import { textoDiagnostico } from "../_piso/Ficha";
+import { LineaGuardia } from "../_piso/LineaGuardia";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
 import {
   AlertasEnLinea,
@@ -107,6 +109,8 @@ export function HoyEnElPiso(props: {
   esJefe: boolean;
   miAcceso?: boolean;
   pacienteInicial: string | null;
+  /** Guardia de hoy (rol de guardias, 0174); null si no hay rotación. */
+  guardia?: GuardiaEn | null;
 }) {
   return (
     <ProveedorPiso
@@ -128,12 +132,14 @@ function Contenido({
   esJefe,
   miAcceso = false,
   pacienteInicial,
+  guardia: guardiaHoy = null,
 }: {
   hoy: HoyEnElPisoCrudo;
   censo: CensoDelDia;
   esJefe: boolean;
   miAcceso?: boolean;
   pacienteInicial: string | null;
+  guardia?: GuardiaEn | null;
 }) {
   const piso = usePiso();
   const [lista, setLista] = useState<string | null>(null);
@@ -724,39 +730,42 @@ function Contenido({
             </>
           }
           encabezado={
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-subencabezado text-texto-secundario">
-              <Icono nombre="cama" tamano={16} grosor={2} />
-              <span>
-                <b className="text-texto tabular-nums">
-                  {ocupacion?.camas_censables
-                    ? `${ocupacion.estancias_activas}/${ocupacion.camas_censables}`
-                    : (ocupacion?.estancias_activas ?? n)}
-                </b>{" "}
-                camas
-                {ocupacion?.porcentaje !== null && ocupacion?.porcentaje !== undefined ? (
-                  <span className="tabular-nums"> · {Math.round(ocupacion.porcentaje)} %</span>
+            <>
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-subencabezado text-texto-secundario">
+                <Icono nombre="cama" tamano={16} grosor={2} />
+                <span>
+                  <b className="text-texto tabular-nums">
+                    {ocupacion?.camas_censables
+                      ? `${ocupacion.estancias_activas}/${ocupacion.camas_censables}`
+                      : (ocupacion?.estancias_activas ?? n)}
+                  </b>{" "}
+                  camas
+                  {ocupacion?.porcentaje !== null && ocupacion?.porcentaje !== undefined ? (
+                    <span className="tabular-nums"> · {Math.round(ocupacion.porcentaje)} %</span>
+                  ) : null}
+                </span>
+                {ocupacion?.sobreocupacion ? (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span
+                      data-aviso="sobreocupacion"
+                      className="rounded-full bg-naranja-suave px-2 py-0.5 font-semibold text-naranja-texto tabular-nums"
+                    >
+                      Sobreocupación +{Math.round(ocupacion.sobreocupacion)} %
+                    </span>
+                  </>
                 ) : null}
-              </span>
-              {ocupacion?.sobreocupacion ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span
-                    data-aviso="sobreocupacion"
-                    className="rounded-full bg-naranja-suave px-2 py-0.5 font-semibold text-naranja-texto tabular-nums"
-                  >
-                    Sobreocupación +{Math.round(ocupacion.sobreocupacion)} %
-                  </span>
-                </>
-              ) : null}
-              <span aria-hidden="true">·</span>
-              <CifraLinea n={enEspera.length} texto="en espera" alTocar={() => setLista("esp")} />
-              <span aria-hidden="true">·</span>
-              <CifraLinea
-                n={enOtro.length}
-                texto="en otro servicio"
-                alTocar={() => setLista("otr")}
-              />
-            </p>
+                <span aria-hidden="true">·</span>
+                <CifraLinea n={enEspera.length} texto="en espera" alTocar={() => setLista("esp")} />
+                <span aria-hidden="true">·</span>
+                <CifraLinea
+                  n={enOtro.length}
+                  texto="en otro servicio"
+                  alTocar={() => setLista("otr")}
+                />
+              </p>
+              <LineaGuardia guardia={guardiaHoy} className="mt-1" />
+            </>
           }
         >
           <div className="flex flex-col gap-4 pb-8">

@@ -34,9 +34,15 @@ Validada con un `check` de estructura y con el mismo esquema Zod en la app.
 
 **`configuracion_historial`** — copia inmutable de cada versión: `servicio_id`, `version`, `contenido jsonb`, `vigente_desde`, `vigente_hasta?`, `cambiada_por`. Los snapshots apuntan a la versión vigente (por qué un paciente estaba en rojo ese día).
 
-**`personal`** — sustituye a `medicos` (H-35).
-`tipo enum('jefe','medico_base','residente')` · `nombre_completo` · `matricula?` · `grado?` (R1–R4) · `turno enum('matutino','vespertino','nocturno','jornada_acumulada')?` · `activo bool` · `auth_user_id uuid? → auth.users` (solo jefe) · `telegram_usuario?`.
-U(`unidad_id`,`matricula`) donde no nulo · I(`servicio_id`,`activo`,`tipo`).
+**`personal`** — sustituye a `medicos` (H-35). Solo la identidad común (residentes aparte, 0171–0175, decisión del 30-nov):
+`tipo enum('jefe','medico_base','residente')` · `nombre_completo` · `activo bool` · `auth_user_id uuid? → auth.users` (jefe o suplente) · `requiere_segundo_factor` · `telegram_usuario?`. Es lo que usan enlaces, dispositivos, PIN, sesiones, auditoría y todas las llaves "quién capturó". U(`id`,`servicio_id`,`tipo`) · I(`servicio_id`,`activo`,`tipo`).
+
+**`medicos_base`** (1:1, `personal_id` PK) — `matricula` (obligatoria) · `turno?` · `orden_rol?` (lugar en el rol de tratante; nulo = fuera del rol; U diferible por servicio). Llave a `personal(id, servicio_id, tipo)` con `tipo = 'medico_base'` fijo.
+
+**`residentes`** (1:1, `personal_id` PK) — `matricula?` · `grado?` (R1–R4) · `rotante bool` · `fin_rotacion?` (último día con acceso). Llave a `personal(id, servicio_id, tipo)` con `tipo = 'residente'` fijo.
+Disparador diferido: un médico de base tiene exactamente su fila en `medicos_base` y ninguna en `residentes`, y al revés; el jefe, ninguna. Matrícula única en la unidad entre las dos tablas. Altas por `app.fn_alta_medico_base` / `app.fn_alta_residente`.
+
+**Guardias de residentes** (0172–0174) — `guardias` (catálogo del servicio; se desactivan, no se borran) · `guardia_asignaciones` (residente → guardia con `desde`/`hasta`; una vigente a la vez; obligatoria al dar de alta) · `guardia_rotaciones` (`desde` = fecha de arranque, `orden uuid[]`; una guardia por día de 07:00 a 07:00, en orden fijo y sin saltar). Respuesta única: `app.guardia_en(instante)` (guardia y residentes que cubren, quién falta por ausencia, y el relevo: cuál entrega y cuál recibe). Sin ajustes a mano por fecha (decisión del dueño).
 
 **Catálogos**
 - **`cat_diagnosticos`** — `cie10 text` PK, `descripcion`, `sinonimos text[]`, `busqueda tsvector` (generada, sin acentos), `region_anatomica?`. Índices GIN sobre `busqueda` y trigramas. Global (sin `servicio_id`).

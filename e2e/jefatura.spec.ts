@@ -30,13 +30,17 @@ async function entrar(page: Page, j: Jefatura) {
 }
 
 async function ordenDelRol(servicioId: string): Promise<string[]> {
-  const { data } = await bd()
-    .from("personal")
-    .select("nombre_completo, orden_rol")
-    .eq("servicio_id", servicioId)
-    .not("orden_rol", "is", null)
-    .order("orden_rol");
-  return (data ?? []).map((p) => p.nombre_completo);
+  const [{ data: rol }, { data: personas }] = await Promise.all([
+    bd()
+      .from("medicos_base")
+      .select("personal_id, orden_rol")
+      .eq("servicio_id", servicioId)
+      .not("orden_rol", "is", null)
+      .order("orden_rol"),
+    bd().from("personal").select("id, nombre_completo").eq("servicio_id", servicioId),
+  ]);
+  const nombres = new Map((personas ?? []).map((p) => [p.id, p.nombre_completo]));
+  return (rol ?? []).map((m) => nombres.get(m.personal_id) ?? "");
 }
 
 /** Fecha de Mérida (UTC−6) dentro de `dias` días, AAAA-MM-DD. */
@@ -94,7 +98,6 @@ test("alta de un médico de base en embudo: entra a la lista y al final del rol"
   const j = await sembrarJefatura();
   await entrar(page, j);
   await page.goto("/jefatura/plantilla/alta");
-  await page.getByText("Médico de base", { exact: true }).click();
   await page.getByRole("textbox").fill("Dr. Alta Prueba Ficticia");
   await page.getByRole("button", { name: "Siguiente" }).click();
   await page.getByRole("textbox").fill("88001122");
@@ -106,7 +109,7 @@ test("alta de un médico de base en embudo: entra a la lista y al final del rol"
   await expect(page.getByRole("heading", { name: "Alta guardada" })).toBeVisible();
 
   expect(await ordenDelRol(j.servicioId)).toEqual([...j.medicos, "Dr. Alta Prueba Ficticia"]);
-  await page.getByRole("link", { name: "Ver plantilla" }).click();
+  await page.getByRole("link", { name: "Ver médicos de base" }).click();
   await expect(
     page.locator("tr[data-clave]", { hasText: "Dr. Alta Prueba Ficticia" }),
   ).toBeVisible();
@@ -207,7 +210,7 @@ test("cada persona tiene su enlace: crear, copiar, regenerar y cerrar sin tocar 
   await expect(celularMedico.getByText(j.medicos[0]).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
   // El jefe crea el enlace del residente desde su ficha.
-  await page.goto("/jefatura/plantilla");
+  await page.goto("/jefatura/residentes");
   await page.locator("tr[data-clave]", { hasText: j.residente }).locator("td").nth(3).click();
   const ficha = page.getByRole("complementary", { name: j.residente });
   await ficha.getByRole("button", { name: "Crear enlace" }).click();
@@ -281,7 +284,7 @@ test("dar de baja a alguien cierra solo sus dispositivos", async ({ page, browse
   await otro.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[1])}`);
   await expect(otro.getByText(j.medicos[1]).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
-  await page.goto("/jefatura/plantilla");
+  await page.goto("/jefatura/residentes");
   await page.locator("tr[data-clave]", { hasText: j.residente }).locator("td").nth(3).click();
   await page
     .getByRole("complementary", { name: j.residente })

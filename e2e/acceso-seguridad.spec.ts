@@ -262,7 +262,7 @@ test("computadora del piso: nombre + PIN, 5 fallos bloquean el nombre, el jefe l
   const jefe = await jefatura.newPage();
   await entrarJefe(jefe, j);
   await expect(jefe.getByText(/PIN bloqueado|intentos fallidos/).first()).toBeVisible();
-  await jefe.goto(`/jefatura/plantilla?persona=${residenteId}`);
+  await jefe.goto(`/jefatura/residentes?persona=${residenteId}`);
   await jefe.getByRole("button", { name: "Desbloquear PIN" }).click();
   await expect(
     jefe.getByText(`${j.residente} ya puede volver a usar su PIN.`).first(),

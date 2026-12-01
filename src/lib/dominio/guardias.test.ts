@@ -75,24 +75,25 @@ describe("cobertura y ausencias", () => {
   it("cubren de mayor a menor grado; el de vacaciones falta; el inactivo no aparece", () => {
     const c = cobertura("A", "2026-12-30", asignaciones, residentes, ausencias);
     expect(nombres(c.cubren)).toEqual(["Res Dos", "Res Uno"]);
-    expect(c.faltan).toEqual([expect.objectContaining({ nombre: "Res Cuatro", motivo: "vacaciones", hasta: "2027-01-05" })]);
+    expect(c.faltan).toEqual([
+      expect.objectContaining({ nombre: "Res Cuatro", motivo: "vacaciones", hasta: "2027-01-05" }),
+    ]);
   });
   it("al volver de vacaciones cubre otra vez", () => {
-    expect(nombres(cobertura("A", "2027-01-07", asignaciones, residentes, ausencias).cubren)).toEqual([
-      "Res Cuatro",
-      "Res Dos",
-    ]);
+    expect(
+      nombres(cobertura("A", "2027-01-07", asignaciones, residentes, ausencias).cubren),
+    ).toEqual(["Res Cuatro", "Res Dos"]);
   });
   it("el rotante deja de cubrir tras su fecha de fin", () => {
-    expect(nombres(cobertura("B", "2026-12-31", asignaciones, residentes, ausencias).cubren)).toEqual([
-      "Res Rotante",
-    ]);
+    expect(
+      nombres(cobertura("B", "2026-12-31", asignaciones, residentes, ausencias).cubren),
+    ).toEqual(["Res Rotante"]);
     expect(cobertura("B", "2027-01-04", asignaciones, residentes, ausencias).cubren).toEqual([]);
   });
   it("el cambio de guardia rige desde su fecha", () => {
-    expect(nombres(cobertura("C", "2027-01-05", asignaciones, residentes, ausencias).cubren)).toEqual([
-      "Res Uno",
-    ]);
+    expect(
+      nombres(cobertura("C", "2027-01-05", asignaciones, residentes, ausencias).cubren),
+    ).toEqual(["Res Uno"]);
   });
 });
 

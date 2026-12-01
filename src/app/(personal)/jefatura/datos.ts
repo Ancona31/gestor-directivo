@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { fechaMerida } from "@/lib/dominio/fechas";
+import { diaDeGuardia, sumarDias } from "@/lib/dominio/guardias";
 import type {
   ActividadSemanal,
   Grado,
@@ -24,17 +25,34 @@ export interface AusenciaFicha {
   version: number;
 }
 
+/** Guardia de un residente (asignación vigente hoy). */
+export interface GuardiaDePersona {
+  id: string;
+  nombre: string;
+  activa: boolean;
+}
+
 export interface PersonaFicha {
   id: string;
   tipo: TipoPersonal;
   nombre: string;
-  matricula: string | null;
-  grado: Grado | null;
-  turno: TurnoLaboral | null;
   activo: boolean;
-  ordenRol: number | null;
   version: number;
   telegram: string | null;
+  /** Datos propios: medicos_base o residentes (0171). Nulos si no aplican a su tipo. */
+  matricula: string | null;
+  /** Versión de su fila propia (choques al editar matrícula, turno o grado). */
+  versionPropia: number | null;
+  // Médico de base
+  turno: TurnoLaboral | null;
+  ordenRol: number | null;
+  // Residente
+  grado: Grado | null;
+  rotante: boolean;
+  /** Fin de rotación: desde el día siguiente su acceso se apaga solo (0080, 0171). */
+  finRotacion: string | null;
+  /** Guardia vigente hoy; null = sin guardia asignada (pendiente para el jefe). */
+  guardia: GuardiaDePersona | null;
   dias: Record<ActividadSemanal, number[]>;
   /** Ausencias vigentes o por venir (no anuladas), de la más próxima a la más lejana. */
   ausencias: AusenciaFicha[];
@@ -43,8 +61,6 @@ export interface PersonaFicha {
   dispositivos: number;
   /** Enlace personal vigente (0050): desde cuándo y cuántos dispositivos entraron con él. */
   enlace: { desde: string; dispositivos: number; agotado: boolean } | null;
-  /** Fin de rotación (0080): desde el día siguiente su acceso se apaga solo. */
-  accesoHasta: string | null;
   /** PIN bloqueado por intentos fallidos en algún equipo (hasta cuándo). */
   pinBloqueadoHasta: string | null;
   /** Ya tiene cuenta con contraseña (jefe o suplente, 0082). */
@@ -57,49 +73,85 @@ function falla(que: string, error: { message: string } | null): never {
   throw new Error(`No se pudo leer ${que}: ${error?.message ?? "sin datos"}`);
 }
 
-/** Plantilla completa del servicio (activos e inactivos) con días, ausencias y dispositivos. */
-export async function leerPlantilla(): Promise<{ personas: PersonaFicha[]; hoy: string }> {
+/**
+ * Plantilla completa del servicio (activos e inactivos) con sus datos propios, guardia, días,
+ * ausencias y dispositivos. Una lectura por petición: la usan las dos plantillas, Guardias,
+ * Accesos y el resumen de Configuración.
+ */
+export const leerPlantilla = cache(async (): Promise<{ personas: PersonaFicha[]; hoy: string }> => {
   const { cliente } = await jefeDeLaPeticion();
   const hoy = fechaMerida(new Date());
-  const [personal, telegram, dias, ausencias, sesiones, enlaces, bloqueos, suplencias] =
-    await Promise.all([
-      cliente
-        .from("personal")
-        .select(
-          "id, tipo, nombre_completo, matricula, grado, turno, activo, orden_rol, version, acceso_hasta, requiere_segundo_factor",
-        )
-        .order("nombre_completo"),
-      cliente.schema("app").rpc("personal_telegram"),
-      cliente
-        .from("asignaciones_semanales")
-        .select("personal_id, dia_semana, actividad")
-        .is("anulado_en", null),
-      cliente
-        .from("ausentismos")
-        .select("id, personal_id, tipo, desde, hasta, nota, version")
-        .is("anulado_en", null)
-        .gte("hasta", hoy)
-        .order("desde"),
-      cliente
-        .from("sesiones_dispositivo")
-        .select("personal_declarado_id")
-        .is("revocada_en", null)
-        .not("personal_declarado_id", "is", null),
-      cliente.schema("app").rpc("enlaces_del_personal"),
-      cliente.schema("app").rpc("pines_bloqueados"),
-      cliente
-        .from("suplencias_jefatura")
-        .select("id, personal_id, desde, hasta, version")
-        .is("anulado_en", null)
-        .gte("hasta", hoy)
-        .order("desde"),
-    ]);
+  const diaGuardia = diaDeGuardia(new Date());
+  const [
+    personal,
+    base,
+    residentes,
+    asignaciones,
+    guardias,
+    telegram,
+    dias,
+    ausencias,
+    sesiones,
+    enlaces,
+    bloqueos,
+    suplencias,
+  ] = await Promise.all([
+    cliente
+      .from("personal")
+      .select("id, tipo, nombre_completo, activo, version, requiere_segundo_factor")
+      .order("nombre_completo"),
+    cliente.from("medicos_base").select("personal_id, matricula, turno, orden_rol, version"),
+    cliente
+      .from("residentes")
+      .select("personal_id, matricula, grado, rotante, fin_rotacion, version"),
+    cliente
+      .from("guardia_asignaciones")
+      .select("residente_id, guardia_id, desde, hasta")
+      .is("anulado_en", null)
+      .lte("desde", diaGuardia)
+      .or(`hasta.is.null,hasta.gte.${diaGuardia}`),
+    cliente.from("guardias").select("id, nombre, activa"),
+    cliente.schema("app").rpc("personal_telegram"),
+    cliente
+      .from("asignaciones_semanales")
+      .select("personal_id, dia_semana, actividad")
+      .is("anulado_en", null),
+    cliente
+      .from("ausentismos")
+      .select("id, personal_id, tipo, desde, hasta, nota, version")
+      .is("anulado_en", null)
+      .gte("hasta", hoy)
+      .order("desde"),
+    cliente
+      .from("sesiones_dispositivo")
+      .select("personal_declarado_id")
+      .is("revocada_en", null)
+      .not("personal_declarado_id", "is", null),
+    cliente.schema("app").rpc("enlaces_del_personal"),
+    cliente.schema("app").rpc("pines_bloqueados"),
+    cliente
+      .from("suplencias_jefatura")
+      .select("id, personal_id, desde, hasta, version")
+      .is("anulado_en", null)
+      .gte("hasta", hoy)
+      .order("desde"),
+  ]);
   if (personal.error || !personal.data) falla("la plantilla", personal.error);
+  if (base.error) falla("los médicos de base", base.error);
+  if (residentes.error) falla("los residentes", residentes.error);
+  if (asignaciones.error) falla("las guardias", asignaciones.error);
+  if (guardias.error) falla("las guardias", guardias.error);
   if (dias.error) falla("los días", dias.error);
   if (ausencias.error) falla("las ausencias", ausencias.error);
   if (sesiones.error) falla("los dispositivos", sesiones.error);
-
   if (enlaces.error) falla("los enlaces", enlaces.error);
+
+  const baseDe = new Map((base.data ?? []).map((m) => [m.personal_id, m]));
+  const residenteDe = new Map((residentes.data ?? []).map((r) => [r.personal_id, r]));
+  const guardiaPorId = new Map((guardias.data ?? []).map((g) => [g.id, g]));
+  const guardiaDe = new Map(
+    (asignaciones.data ?? []).map((a) => [a.residente_id, guardiaPorId.get(a.guardia_id)]),
+  );
   const enlaceDe = new Map((enlaces.data ?? []).map((e) => [e.personal_id, e]));
   const telegramDe = new Map((telegram.data ?? []).map((t) => [t.personal_id, t.telegram_usuario]));
   const personas = personal.data.map((p): PersonaFicha => {
@@ -118,29 +170,32 @@ export async function leerPlantilla(): Promise<{ personas: PersonaFicha[]; hoy: 
         .filter((d) => d.personal_id === p.id && d.actividad === actividad)
         .map((d) => d.dia_semana)
         .sort((a, b) => a - b);
+    const m = baseDe.get(p.id);
+    const r = residenteDe.get(p.id);
+    const g = guardiaDe.get(p.id);
+    const enlace = enlaceDe.get(p.id);
     return {
       id: p.id,
       tipo: p.tipo,
       nombre: p.nombre_completo,
-      matricula: p.matricula,
-      grado: (p.grado as Grado | null) ?? null,
-      turno: p.turno,
       activo: p.activo,
-      ordenRol: p.orden_rol,
       version: p.version,
       telegram: telegramDe.get(p.id) ?? null,
+      matricula: m?.matricula ?? r?.matricula ?? null,
+      versionPropia: m?.version ?? r?.version ?? null,
+      turno: m?.turno ?? null,
+      ordenRol: m?.orden_rol ?? null,
+      grado: (r?.grado as Grado | null | undefined) ?? null,
+      rotante: r?.rotante ?? false,
+      finRotacion: r?.fin_rotacion ?? null,
+      guardia: g ? { id: g.id, nombre: g.nombre, activa: g.activa } : null,
       dias: { quirofano: diasDe("quirofano"), consulta: diasDe("consulta") },
       ausencias: suyas,
       ausenteHoy: suyas.find((a) => a.desde <= hoy && hoy <= a.hasta) ?? null,
       dispositivos: (sesiones.data ?? []).filter((s) => s.personal_declarado_id === p.id).length,
-      enlace: enlaceDe.has(p.id)
-        ? {
-            desde: enlaceDe.get(p.id)!.creado_en,
-            dispositivos: enlaceDe.get(p.id)!.dispositivos,
-            agotado: enlaceDe.get(p.id)!.agotado,
-          }
+      enlace: enlace
+        ? { desde: enlace.creado_en, dispositivos: enlace.dispositivos, agotado: enlace.agotado }
         : null,
-      accesoHasta: p.acceso_hasta,
       pinBloqueadoHasta:
         (bloqueos.data ?? []).find((b) => b.personal_id === p.id)?.bloqueado_hasta ?? null,
       tieneCuenta: p.requiere_segundo_factor,
@@ -150,6 +205,64 @@ export async function leerPlantilla(): Promise<{ personas: PersonaFicha[]; hoy: 
     };
   });
   return { personas, hoy };
+});
+
+// ── Guardias (0172–0174) ──────────────────────────────────────────────────────
+
+export interface GuardiaCatalogo {
+  id: string;
+  nombre: string;
+  activa: boolean;
+}
+
+export interface PersonaEnGuardia {
+  id: string;
+  nombre: string;
+  grado: string | null;
+}
+
+export interface DiaDeGuardia {
+  dia: string;
+  guardia: { id: string; nombre: string } | null;
+  cubren: PersonaEnGuardia[];
+  faltan: (PersonaEnGuardia & { motivo: string; hasta: string })[];
+}
+
+export interface Guardias {
+  catalogo: GuardiaCatalogo[];
+  /** Rotación que rige desde mañana (o la de hoy): fecha de arranque y orden de ids. */
+  rotacion: { desde: string; orden: string[] } | null;
+  /** Día de guardia de hoy (AAAA-MM-DD). */
+  hoy: string;
+  calendario: DiaDeGuardia[];
+}
+
+/** Catálogo, rotación y calendario de `dias` días desde hoy (app.calendario_guardias). */
+export async function leerGuardias(dias = 28): Promise<Guardias> {
+  const { cliente } = await jefeDeLaPeticion();
+  const hoy = diaDeGuardia(new Date());
+  const [catalogo, rotaciones, calendario] = await Promise.all([
+    cliente.from("guardias").select("id, nombre, activa").order("creado_en"),
+    cliente
+      .from("guardia_rotaciones")
+      .select("desde, orden")
+      .is("anulado_en", null)
+      .lte("desde", sumarDias(hoy, 1))
+      .order("desde", { ascending: false })
+      .limit(1),
+    cliente
+      .schema("app")
+      .rpc("calendario_guardias", { desde: hoy, hasta: sumarDias(hoy, dias - 1) }),
+  ]);
+  if (catalogo.error) falla("las guardias", catalogo.error);
+  if (rotaciones.error) falla("la rotación", rotaciones.error);
+  if (calendario.error) falla("el calendario de guardias", calendario.error);
+  return {
+    catalogo: catalogo.data ?? [],
+    rotacion: rotaciones.data?.[0] ?? null,
+    hoy,
+    calendario: (calendario.data ?? []) as unknown as DiaDeGuardia[],
+  };
 }
 
 export interface LugarRol {
@@ -242,6 +355,8 @@ export interface Dispositivo {
   ambito: string;
   personaId: string | null;
   persona: string | null;
+  /** Médico de base o residente: la lista los distingue. */
+  personaTipo: TipoPersonal | null;
   navegador: string | null;
   etiqueta: string | null;
   creado: string;
@@ -261,15 +376,20 @@ export async function leerDispositivos(): Promise<Dispositivo[]> {
       )
       .is("revocada_en", null)
       .order("ultimo_uso_en", { ascending: false }),
-    cliente.from("personal").select("id, nombre_completo"),
+    cliente.from("personal").select("id, nombre_completo, tipo"),
   ]);
   if (sesiones.error || !sesiones.data) falla("los dispositivos", sesiones.error);
-  const nombres = new Map((personal.data ?? []).map((p) => [p.id, p.nombre_completo]));
+  const personas = new Map((personal.data ?? []).map((p) => [p.id, p]));
   return sesiones.data.map((s) => ({
     id: s.id,
     ambito: s.ambito,
     personaId: s.personal_declarado_id,
-    persona: s.personal_declarado_id ? (nombres.get(s.personal_declarado_id) ?? null) : null,
+    persona: s.personal_declarado_id
+      ? (personas.get(s.personal_declarado_id)?.nombre_completo ?? null)
+      : null,
+    personaTipo: s.personal_declarado_id
+      ? (personas.get(s.personal_declarado_id)?.tipo ?? null)
+      : null,
     navegador: s.navegador,
     etiqueta: s.etiqueta,
     creado: s.creado_en,
