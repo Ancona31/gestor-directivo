@@ -370,6 +370,9 @@ for (const motor of ["chromium", "webkit"] as const)
       await expect(panel.getByLabel("Mostrar Número (#)")).not.toBeChecked();
       expect(columnasDelPDF(await pdfDelCenso(page), ["#"])).toEqual([-1]);
 
+      // El jefe no tiene casillas «solo para su pantalla» (confirmado el 1 dic): las suyas son las
+      // del servicio.
+      await expect(panel.getByText(/solo cambia tu pantalla/)).toHaveCount(0);
       // La casilla del jefe apaga la columna para todo el servicio (y el impreso sale igual).
       await panel.getByLabel("Mostrar Estado").uncheck();
       await expect(encabezado(page, "estado")).toHaveCount(0);
