@@ -395,7 +395,13 @@ begin
   assert (select count(*) from public.guardias) = 0, 'B no ve las guardias de A';
   assert (select count(*) from public.residentes) = 0 and (select count(*) from public.medicos_base) = 0;
   assert app.guardia_en('2026-12-31 06:40-06') -> 'actual' -> 'guardia' = 'null'::jsonb;
-  perform app.fn_guardia_activa((select guardia from ids), false);
+  -- 0255: la guardia de A no existe para B (antes respondía bien sin hacer nada).
+  begin
+    perform app.fn_guardia_activa((select guardia from ids), false);
+    raise exception 'B activó o desactivó una guardia de A';
+  exception when sqlstate 'P0002' then
+    null;
+  end;
 end $$;
 select pg_temp.debe_fallar($q$select app.fn_asignar_guardia((select residente from ids), (select guardia from ids))$q$,
   'B asigna guardia en A');

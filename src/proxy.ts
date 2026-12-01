@@ -9,6 +9,7 @@ import {
   rutaDeAcceso,
 } from "@/lib/acceso/canje";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
+import { demostracionesDisponibles, esRutaDeDemostracion } from "@/lib/demostraciones";
 import { RUTA_PRIMER_ARRANQUE, RUTA_RECUPERAR_JEFE } from "@/lib/acceso/reglas-primer-arranque";
 import {
   primerArranqueDisponible,
@@ -47,6 +48,11 @@ export async function proxy(request: NextRequest) {
   // verdad: la página va en streaming y su notFound() ya no podría cambiar el código HTTP).
   if (ruta === RUTA_PRIMER_ARRANQUE && !(await primerArranqueDisponible())) {
     return NextResponse.rewrite(new URL("/_sin-instalacion", request.url));
+  }
+  // Demostraciones con datos ficticios (/muestra…): en producción no existen (404 de verdad).
+  // Las de /api/pdf/demo no pasan por aquí (el matcher deja fuera la API): lo revisa cada ruta.
+  if (esRutaDeDemostracion(ruta) && !demostracionesDisponibles()) {
+    return NextResponse.rewrite(new URL("/_sin-demostracion", request.url));
   }
   // Recuperación de emergencia del jefe (0091): igual, sin RECUPERACION_CODIGO o ya usado, 404.
   if (ruta === RUTA_RECUPERAR_JEFE && !(await recuperacionJefeDisponible())) {

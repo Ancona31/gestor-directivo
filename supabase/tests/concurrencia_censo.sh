@@ -61,6 +61,15 @@ delete from auth.users where id in ('${D[0]}', '${D[1]}', '${D[2]}', '${D[3]}');
 delete from auditoria.cambios where cadena_id = '$SERVICIO';
 delete from auditoria.cadenas where cadena_id = '$SERVICIO';
 SQL
+  # Barrido de toda tabla con unidad_id y cero huérfanas (hallazgo 12: la lista de arriba no
+  # conocía esperas_de_cama). Si queda algo, el guion falla.
+  local barrido; barrido="$(mktemp)"
+  if ! q -v unidades="$UNIDAD" -f "$(dirname "$0")/lib/barrer_unidades.sql" >/dev/null 2>"$barrido"; then
+    echo "  ✗ limpieza: $(grep -m1 -oE 'Quedaron.*|ERROR.*' "$barrido")"
+    rm -rf "$TMP" "$barrido"
+    exit 1
+  fi
+  rm -f "$barrido"
   rm -rf "$TMP"
 }
 trap limpiar EXIT
