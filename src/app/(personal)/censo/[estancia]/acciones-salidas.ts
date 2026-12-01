@@ -189,11 +189,22 @@ const DECISIONES: readonly DecisionPendiente[] = ["hecho", "no_aplica", "consult
 export async function egresarAccion(
   estanciaId: string,
   plan: PlanEgreso,
-): Promise<RespuestaSalida<{ egresado: boolean; estado: EstadoEstancia }>> {
+): Promise<
+  RespuestaSalida<{
+    egresado: boolean;
+    estado: EstadoEstancia;
+    egresoEn: string | null;
+    registradoDespues: boolean;
+  }>
+> {
   if (!TIPOS.includes(plan.tipo))
     return { ok: false, codigo: "dato", error: "Falta el tipo de egreso." };
   if (plan.tipo !== "defuncion" && (!plan.medio || !MEDIOS.includes(plan.medio)))
     return { ok: false, codigo: "dato", error: "Falta cómo se va." };
+  // Hora real (si se registra después): la regla es de la base (ni futura ni antes del ingreso).
+  const egresoEn = plan.egresoEn === undefined ? undefined : Date.parse(plan.egresoEn);
+  if (egresoEn !== undefined && Number.isNaN(egresoEn))
+    return { ok: false, codigo: "dato", error: "Escribe la hora del egreso." };
   return conCaptura(estanciaId, async (c) => {
     const r = await egresar(c, estanciaId, {
       tipo: plan.tipo,
@@ -204,8 +215,14 @@ export async function egresarAccion(
         (d) => UUID.test(d.pendienteId) && DECISIONES.includes(d.decision),
       ),
       destino: plan.tipo === "traslado" ? texto(plan.destino, 120) : undefined,
+      egresoEn: egresoEn === undefined ? undefined : new Date(egresoEn).toISOString(),
     });
-    return { egresado: r.egresado, estado: r.estado };
+    return {
+      egresado: r.egresado,
+      estado: r.estado,
+      egresoEn: r.egresoEn,
+      registradoDespues: r.registradoDespues,
+    };
   });
 }
 

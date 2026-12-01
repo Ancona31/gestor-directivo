@@ -78,6 +78,7 @@ import {
   planTercerNivel,
   textoConfirmarEgreso,
   textoGuardarSalida,
+  textoHoraEgreso,
   valor,
   type ContextoEgreso,
   type ContextoOtroServicio,
@@ -292,11 +293,10 @@ export function EmbudoSalida({
 // ── Egreso ─────────────────────────────────────────────────────────────────────
 export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: ContextoEgreso }) {
   const borrador = useBorradorSalida(p, "egreso", "Egreso");
+  // Reloj del embudo: «Ahora» y «Hace 1 h» se cuentan desde que se abrió.
+  const ctx = useMemo(() => ({ ...contexto, ahora: new Date() }), [contexto]);
   const inicial = useMemo(() => egresoPrecargado(contexto.estado), [contexto.estado]);
-  const pasos = useCallback(
-    (a: Respuestas) => pasosEgreso(a, contexto, inicial),
-    [contexto, inicial],
-  );
+  const pasos = useCallback((a: Respuestas) => pasosEgreso(a, ctx, inicial), [ctx, inicial]);
   return (
     <ConHecho
       estanciaId={p.estanciaId}
@@ -332,7 +332,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
             </>
           )}
           alGuardar={async (a) => {
-            const plan = planEgreso(a, contexto);
+            const plan = planEgreso(a, ctx);
             const r = await egresarAccion(p.estanciaId, plan);
             if (r.ok) {
               const defuncion = plan.tipo === "defuncion";
@@ -362,7 +362,16 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                   titulo: defuncion
                     ? "Defunción registrada"
                     : `Egresado · ${textoConfirmarEgreso(a).replace("Egresar · ", "")}`,
-                  detalle: plan.destino ? `${p.nombre} · a ${plan.destino}` : p.nombre,
+                  detalle: [
+                    p.nombre,
+                    plan.destino ? `a ${plan.destino}` : null,
+                    // La hora real, si se registró después (queda marcado en la base).
+                    r.valor.registradoDespues && r.valor.egresoEn
+                      ? `${defuncion ? "a las" : "egresó"} ${textoHoraEgreso(r.valor.egresoEn, ctx.ahora)} · registrado después`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
                   icono: defuncion ? "documento" : "puerta",
                   color: defuncion ? "gris" : "verde",
                   deshacer: {

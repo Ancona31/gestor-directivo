@@ -19,6 +19,9 @@ import {
   pasosDestino,
   pasosEgreso,
   pasosEstado,
+  AHORA_EGRESO,
+  horaDeclarada,
+  textoHoraEgreso,
   pasosSalida,
   planEgreso,
   planEstado,
@@ -112,15 +115,16 @@ const egreso: ContextoEgreso = {
 describe("egreso", () => {
   it("listo para alta: el tipo viene precargado y solo pregunta cómo se va (4 toques desde la fila)", () => {
     const pre = egresoPrecargado("listo_para_alta");
-    expect(pre).toEqual({ tipo: "alta" });
+    // La hora va precargada en «Ahora»: no se pregunta (se corrige desde el resumen).
+    expect(pre).toEqual({ tipo: "alta", hora: AHORA_EGRESO });
     const pasos = pasosEgreso(pre, egreso, pre);
-    expect(ids(pasos)).toEqual(["tipo", "medio"]);
+    expect(ids(pasos)).toEqual(["tipo", "medio", "hora"]);
     expect(pasos[1].enlacePie).toEqual({
       texto: "No es alta: cambiar tipo de egreso",
       paso: "tipo",
     });
     expect(pasos[1].opciones?.find((o) => o.valor === "propios_medios")?.sugerida).toBe(true);
-    expect(egresoPrecargado("en_evolucion")).toEqual({});
+    expect(egresoPrecargado("en_evolucion")).toEqual({ hora: AHORA_EGRESO });
   });
 
   it("ambulancia sugerida por diagnóstico; sin ambulancia es inmediata (alta demorada, sin resumen)", () => {
@@ -139,7 +143,7 @@ describe("egreso", () => {
   });
 
   it("defunción: no pregunta el medio y el botón es sobrio", () => {
-    expect(ids(pasosEgreso({ tipo: "defuncion" }, egreso, {}))).toEqual(["tipo"]);
+    expect(ids(pasosEgreso({ tipo: "defuncion" }, egreso, {}))).toEqual(["tipo", "hora"]);
     expect(textoConfirmarEgreso({ tipo: "defuncion" })).toBe("Registrar defunción");
     expect(planEgreso({ tipo: "defuncion", medio: "ambulancia" }, egreso).medio).toBeUndefined();
   });
@@ -159,7 +163,7 @@ describe("egreso", () => {
       pi_p1: "hecho",
       pi_p2: "no_aplica",
     };
-    expect(ids(pasosEgreso(a, c, {}))).toEqual(["tipo", "medio", "pend", "pi_p1", "pi_p2"]);
+    expect(ids(pasosEgreso(a, c, {}))).toEqual(["tipo", "medio", "hora", "pend", "pi_p1", "pi_p2"]);
     expect(planEgreso(a, c)).toEqual({
       tipo: "alta",
       medio: "propios_medios",
@@ -171,6 +175,58 @@ describe("egreso", () => {
       ],
     });
     expect(planEgreso({ ...a, pend: "resueltos" }, c).decisiones).toBeUndefined();
+  });
+
+  describe("hora real del egreso", () => {
+    // 13:40 en Mérida; ingresó a las 10:00 de hoy (hace 3 h 40 min).
+    const c: ContextoEgreso = { ...egreso, ahora, ingresoEn: "2026-11-29T16:00:00Z" };
+    const base = { tipo: "alta", medio: "propios_medios" };
+
+    it("«Ahora» por omisión: no manda hora (la pone el servidor)", () => {
+      expect(planEgreso({ ...base, hora: AHORA_EGRESO }, c).egresoEn).toBeUndefined();
+      const hora = pasosEgreso({ ...base, hora: AHORA_EGRESO }, c, {}).find(
+        (p) => p.id === "hora",
+      )!;
+      expect(textoRespuesta(hora, { hora: AHORA_EGRESO })).toBe("Ahora · 13:40");
+    });
+
+    it("hace 30 min, 1 h o 2 h; ninguna antes del ingreso", () => {
+      const hora = pasosEgreso(base, c, {}).find((p) => p.id === "hora")!;
+      expect(hora.opciones?.map((o) => o.titulo)).toEqual([
+        "Ahora",
+        "Hace 30 min",
+        "Hace 1 h",
+        "Hace 2 h",
+        "Otra hora",
+      ]);
+      const tarde = { ...c, ingresoEn: "2026-11-29T19:00:00Z" }; // ingresó hace 40 min
+      expect(
+        pasosEgreso(base, tarde, {})
+          .find((p) => p.id === "hora")!
+          .opciones?.map((o) => o.titulo),
+      ).toEqual(["Ahora", "Hace 30 min", "Otra hora"]);
+      const hace1h = hora.opciones!.find((o) => o.titulo === "Hace 1 h")!.valor;
+      expect(planEgreso({ ...base, hora: hace1h }, c).egresoEn).toBe("2026-11-29T18:40:00.000Z");
+      expect(textoRespuesta(hora, { hora: hace1h })).toBe("hoy 12:40");
+    });
+
+    it("otra hora escrita: la más reciente que no sea futura (más tarde que ahora = ayer)", () => {
+      const a = { ...base, hora: OTRA, hora_txt: "05:30" };
+      expect(ids(pasosEgreso(a, c, {}))).toEqual(["tipo", "medio", "hora", "hora_txt"]);
+      expect(planEgreso(a, c).egresoEn).toBe("2026-11-29T11:30:00.000Z");
+      const hora = pasosEgreso(a, c, {}).find((p) => p.id === "hora")!;
+      expect(textoRespuesta(hora, a)).toBe("hoy 05:30");
+      expect(textoRespuesta(hora, { ...a, hora_txt: "22:10" })).toBe("ayer 22:10");
+      expect(horaDeclarada("23:50", ahora)?.toISOString()).toBe("2026-11-29T05:50:00.000Z");
+      expect(textoHoraEgreso("2026-11-29T05:50:00.000Z", ahora)).toBe("ayer 23:50");
+      expect(horaDeclarada("25:00", ahora)).toBeNull();
+      expect(horaDeclarada("13:41", ahora)?.toISOString()).toBe("2026-11-28T19:41:00.000Z");
+    });
+
+    it("defunción: «¿A qué hora fue la defunción?»", () => {
+      const hora = pasosEgreso({ tipo: "defuncion" }, c, {}).find((p) => p.id === "hora")!;
+      expect(hora.pregunta).toBe("¿A qué hora fue la defunción?");
+    });
   });
 });
 
@@ -238,8 +294,8 @@ describe("tercer nivel y apoyo", () => {
 
   it("traslado: pregunta la unidad antes de cómo se va y la manda en el plan", () => {
     const c = { ...egreso, unidadesDestino: ["UMAE Prueba Uno"] };
-    expect(ids(pasosEgreso({ tipo: "traslado" }, c, {}))).toEqual(["tipo", "ud", "medio"]);
-    expect(ids(pasosEgreso({ tipo: "alta" }, c, {}))).toEqual(["tipo", "medio"]);
+    expect(ids(pasosEgreso({ tipo: "traslado" }, c, {}))).toEqual(["tipo", "ud", "medio", "hora"]);
+    expect(ids(pasosEgreso({ tipo: "alta" }, c, {}))).toEqual(["tipo", "medio", "hora"]);
     expect(
       planEgreso(
         { tipo: "traslado", ud: "UMAE Prueba Uno", medio: "ambulancia", amb: "disponible" },

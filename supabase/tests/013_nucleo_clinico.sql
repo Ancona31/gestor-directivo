@@ -432,8 +432,12 @@ set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 select app.fn_egresar(pg_temp.k('r3'), 'traslado');
 reset role;
--- Simula que el egreso fue ayer (antes del corte de hoy a las 07:00)
-update public.estancias set egreso_en = now() - interval '1 day' where id = pg_temp.k('r3');
+-- Simula que el egreso fue ayer (antes del corte de hoy a las 07:00): registrado ayer, así que
+-- también la hora de captura (0215; el disparador no deja moverla, se apaga solo aquí).
+alter table public.estancias disable trigger estancia_egreso_sello;
+update public.estancias set egreso_en = now() - interval '1 day', egreso_capturado_en = now() - interval '1 day'
+ where id = pg_temp.k('r3');
+alter table public.estancias enable trigger estancia_egreso_sello;
 update public.estancia_estados set hasta = now() - interval '1 day'
  where estancia_id = pg_temp.k('r3') and hasta = now();
 

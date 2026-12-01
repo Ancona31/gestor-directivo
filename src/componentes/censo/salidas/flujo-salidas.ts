@@ -35,6 +35,7 @@ import {
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
 import type { FaltanteProgramar, QuienPidio } from "@/lib/dominio/censo";
+import { instanteDesdeParedMerida, paredMerida } from "@/lib/dominio/fechas";
 
 export const OTRA = "__otra";
 export const DESPUES = "__despues";
@@ -81,6 +82,8 @@ export interface PasoSalida {
   /** Etiqueta del renglón en el resumen. */
   resumen: string;
   formato?: (v: string, a: Respuestas) => string;
+  /** Texto del resumen de lo escrito en «Otra…» (p. ej. "05:30" → "hoy 05:30"). */
+  formatoOtra?: (escrito: string) => string;
   /** Paso del que depende (al corregir desde el resumen, se vuelve a pasar por este). */
   depende?: string;
   /** Enlace discreto al pie (p. ej. "No es alta: cambiar tipo de egreso"). */
@@ -99,7 +102,10 @@ export function textoRespuesta(p: PasoSalida, a: Respuestas): string {
   const v = a[p.id];
   if (v === undefined) return "—";
   if (v === DESPUES) return p.textoDespues ?? "Después · queda pendiente";
-  if (v === OTRA) return a[`${p.id}_txt`]?.trim() || "—";
+  if (v === OTRA) {
+    const escrito = a[`${p.id}_txt`]?.trim();
+    return escrito ? (p.formatoOtra?.(escrito) ?? escrito) : "—";
+  }
   if (p.formato) return p.formato(v, a);
   if (p.multiple)
     return (
@@ -723,11 +729,116 @@ export interface ContextoEgreso {
   pendientes: readonly PendienteParaEgreso[];
   /** Lista de unidades de destino del jefe (egreso por traslado). */
   unidadesDestino?: readonly string[];
+  /** Ingreso a piso (ISO): la hora del egreso no puede ser anterior. */
+  ingresoEn?: string;
+  /** Reloj del embudo (al abrirlo): las horas relativas y «Ahora» salen de aquí. */
+  ahora?: Date;
 }
 
-/** Tipo de egreso precargado: el paciente ya está para irse (el tipo es Alta y no se pregunta). */
+/** Hora del egreso: «Ahora» por omisión (no se pregunta; se corrige desde el resumen). */
+export const AHORA_EGRESO = "ahora";
+
+/**
+ * Tipo de egreso precargado: el paciente ya está para irse (el tipo es Alta y no se pregunta). La
+ * hora va siempre precargada en «Ahora»: el caso común no suma toques.
+ */
 export function egresoPrecargado(estado: EstadoEstancia): Respuestas {
-  return ["listo_para_alta", "alta_demorada", "prealta"].includes(estado) ? { tipo: "alta" } : {};
+  return ["listo_para_alta", "alta_demorada", "prealta"].includes(estado)
+    ? { tipo: "alta", hora: AHORA_EGRESO }
+    : { hora: AHORA_EGRESO };
+}
+
+/**
+ * "HH:MM" escrita (hora de Mérida) → el instante más reciente con esa hora que no sea futuro: a
+ * las 07:30, "23:50" es ayer. null si no es una hora válida.
+ */
+export function horaDeclarada(hhmm: string, ahora: Date): Date | null {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm.trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  const hoy = paredMerida(ahora).slice(0, 10);
+  const t = instanteDesdeParedMerida(`${hoy}T${m[1]}:${m[2]}`);
+  return t.getTime() > ahora.getTime() ? new Date(t.getTime() - 86_400_000) : t;
+}
+
+/** "hoy 05:30" / "ayer 23:50" / "28/11 23:50" (hora de Mérida) para el resumen. */
+export function textoHoraEgreso(iso: string, ahora: Date): string {
+  const pared = paredMerida(new Date(iso));
+  const dia = pared.slice(0, 10);
+  const hhmm = pared.slice(11, 16);
+  if (dia === paredMerida(ahora).slice(0, 10)) return `hoy ${hhmm}`;
+  if (dia === paredMerida(new Date(ahora.getTime() - 86_400_000)).slice(0, 10))
+    return `ayer ${hhmm}`;
+  return `${dia.slice(8, 10)}/${dia.slice(5, 7)} ${hhmm}`;
+}
+
+/** Instante declarado (ISO) o null si es «Ahora» (la base pone la hora del servidor). */
+export function egresoDeclarado(a: Respuestas, ahora: Date): string | null {
+  if (!a.hora || a.hora === AHORA_EGRESO) return null;
+  if (a.hora === OTRA) return horaDeclarada(a.hora_txt ?? "", ahora)?.toISOString() ?? null;
+  return a.hora;
+}
+
+/** Paso de la hora del egreso: «Ahora», hace 30 min, 1 h o 2 h (si no es antes del ingreso) u otra. */
+function pasosHoraEgreso(a: Respuestas, c: ContextoEgreso): PasoSalida[] {
+  const ahora = c.ahora ?? new Date();
+  const ingreso = c.ingresoEn ? Date.parse(c.ingresoEn) : -Infinity;
+  const def = a.tipo === "defuncion";
+  const relativas = [
+    [30, "Hace 30 min"],
+    [60, "Hace 1 h"],
+    [120, "Hace 2 h"],
+  ] as const;
+  const pasos: PasoSalida[] = [
+    {
+      id: "hora",
+      pregunta: def ? "¿A qué hora fue la defunción?" : "¿A qué hora egresó?",
+      ayuda: "Si se registra después, se guarda la hora real. Nunca una hora futura.",
+      resumen: def ? "Hora de la defunción" : "Hora del egreso",
+      opciones: [
+        {
+          valor: AHORA_EGRESO,
+          titulo: "Ahora",
+          descripcion: paredMerida(ahora).slice(11, 16),
+          icono: "reloj",
+          color: "azul",
+          sugerida: true,
+        },
+        ...relativas
+          .map(([min, titulo]) => ({ t: new Date(ahora.getTime() - min * 60_000), titulo }))
+          .filter((x) => x.t.getTime() >= ingreso)
+          .map(({ t, titulo }) => ({
+            valor: t.toISOString(),
+            titulo,
+            descripcion: textoHoraEgreso(t.toISOString(), ahora),
+            icono: "reloj" as const,
+            color: "gris" as const,
+          })),
+        otraOpcion("Otra hora"),
+      ],
+      formato: (v) =>
+        v === AHORA_EGRESO
+          ? `Ahora · ${paredMerida(ahora).slice(11, 16)}`
+          : textoHoraEgreso(v, ahora),
+      formatoOtra: (v) => {
+        const t = horaDeclarada(v, ahora);
+        return t ? textoHoraEgreso(t.toISOString(), ahora) : v;
+      },
+    },
+  ];
+  if (a.hora === OTRA)
+    pasos.push({
+      id: "hora_txt",
+      pregunta: def ? "¿A qué hora fue?" : "¿A qué hora egresó?",
+      ayuda: "Si la hora es más tarde que ahora, se toma la de ayer.",
+      entrada: { tipo: "hora", etiqueta: "Hora" },
+      resumen: def ? "Hora de la defunción" : "Hora del egreso",
+      depende: "hora",
+      formato: (v) => {
+        const t = horaDeclarada(v, ahora);
+        return t ? textoHoraEgreso(t.toISOString(), ahora) : v;
+      },
+    });
+  return pasos;
 }
 
 const minusculaInicial = (s: string) =>
@@ -834,6 +945,7 @@ export function pasosEgreso(
         formato: (v) => (v === "disponible" ? "Ya está" : v),
       });
   }
+  pasos.push(...pasosHoraEgreso(a, c));
   if (c.pendientes.length) {
     pasos.push({
       id: "pend",
@@ -882,6 +994,8 @@ export interface PlanEgreso {
   decisiones?: { pendienteId: string; decision: DecisionPendiente }[];
   /** Traslado: unidad de destino. */
   destino?: string;
+  /** Hora declarada del egreso (ISO); sin ella, «Ahora» (la hora del servidor). */
+  egresoEn?: string;
 }
 
 export function planEgreso(a: Respuestas, c: ContextoEgreso): PlanEgreso {
@@ -900,6 +1014,7 @@ export function planEgreso(a: Respuestas, c: ContextoEgreso): PlanEgreso {
             .map((p) => ({ pendienteId: p.id, decision: a[`pi_${p.id}`] as DecisionPendiente }))
         : undefined,
     destino: tipo === "traslado" ? destinoElegido(a) : undefined,
+    egresoEn: egresoDeclarado(a, c.ahora ?? new Date()) ?? undefined,
   };
 }
 

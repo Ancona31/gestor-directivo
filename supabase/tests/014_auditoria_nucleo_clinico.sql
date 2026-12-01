@@ -117,7 +117,8 @@ do $$
 declare c auditoria.cambios;
 begin
   c := pg_temp.ultimo('public.estancias', pg_temp.k('estancia'));
-  assert c.campos = array['egreso_en', 'egreso_tipo'], 'egreso: ' || c.campos::text;
+  -- 0215: la hora de captura la sella el disparador en la misma escritura.
+  assert c.campos = array['egreso_capturado_en', 'egreso_en', 'egreso_tipo'], 'egreso: ' || c.campos::text;
   assert c.despues ->> 'egreso_tipo' = 'alta' and c.antes -> 'egreso_tipo' = 'null'::jsonb;
   assert c.ambito = 'personal' and c.personal_declarado_id = '00000000-0000-0000-0000-0000000000c3';
 end $$;
@@ -130,7 +131,7 @@ do $$
 declare c auditoria.cambios;
 begin
   c := pg_temp.ultimo('public.estancias', pg_temp.k('estancia'));
-  assert c.campos = array['egreso_en', 'egreso_tipo'], 'deshacer: ' || c.campos::text;
+  assert c.campos = array['egreso_capturado_en', 'egreso_en', 'egreso_tipo'], 'deshacer: ' || c.campos::text;
   assert c.antes ->> 'egreso_tipo' = 'alta' and c.despues -> 'egreso_tipo' = 'null'::jsonb;
   assert c.personal_declarado_id = '00000000-0000-0000-0000-0000000000c3' and c.ambito = 'personal';
 end $$;
@@ -152,7 +153,10 @@ end $$;
 reset role;
 -- Simula que el egreso fue ayer, antes del corte de hoy (como sistema, sin sesión)
 select pg_temp.como(null);
-update public.estancias set egreso_en = now() - interval '1 day' where id = pg_temp.k('estancia2');
+alter table public.estancias disable trigger estancia_egreso_sello;
+update public.estancias set egreso_en = now() - interval '1 day', egreso_capturado_en = now() - interval '1 day'
+ where id = pg_temp.k('estancia2');
+alter table public.estancias enable trigger estancia_egreso_sello;
 update public.estancia_estados set hasta = now() - interval '1 day'
  where estancia_id = pg_temp.k('estancia2') and hasta = now();
 set local role authenticated;

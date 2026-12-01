@@ -202,6 +202,7 @@ async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSal
             ambulanciaSugerida: f.ambulanciaSugerida,
             diagnostico: p.diagnostico,
             unidadesDestino: censo.config.unidades_destino,
+            ingresoEn: f.ingreso_en,
             pendientes: f.pendientes.map((x, i) => ({
               id: x.id,
               texto: f.pendientesTexto[i] ?? x.descripcion ?? x.tipo,

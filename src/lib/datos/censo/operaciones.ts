@@ -677,6 +677,11 @@ export interface DatosEgreso {
   decisiones?: { pendienteId: string; decision: DecisionPendiente }[];
   /** Traslado: unidad de destino (de la lista del jefe o escrita). Opcional. */
   destino?: string;
+  /**
+   * Hora real del egreso (ISO) cuando se registra después; sin ella, la del servidor. La base la
+   * rechaza si es futura o anterior al ingreso y sella aparte la hora de captura (0215).
+   */
+  egresoEn?: string;
 }
 
 /**
@@ -693,6 +698,8 @@ export async function egresar(
   repetido: boolean;
   estado: EstadoEstancia;
   pendientesCerrados: number;
+  egresoEn: string | null;
+  registradoDespues: boolean;
 }> {
   const r = (await llamar(
     cliente,
@@ -708,18 +715,23 @@ export async function egresar(
         decision: x.decision,
       })),
       p_destino: d.destino,
+      p_egreso_en: d.egresoEn,
     }),
   )) as unknown as {
     egresado: boolean;
     repetido: boolean;
     estado: EstadoEstancia;
     pendientes_cerrados: number;
+    egreso_en?: string | null;
+    registrado_despues?: boolean | null;
   };
   return {
     egresado: r.egresado,
     repetido: r.repetido,
     estado: r.estado,
     pendientesCerrados: r.pendientes_cerrados,
+    egresoEn: r.egreso_en ?? null,
+    registradoDespues: r.registrado_despues === true,
   };
 }
 
