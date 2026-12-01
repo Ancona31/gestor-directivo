@@ -556,6 +556,22 @@ begin
     ('app.vencer_laboratorios(uuid)', '{}'),
     ('app.programar_condicion_viva(public.pendientes, public.estancias)', '{authenticated}'),
     ('app.programacion_servicio()', '{authenticated}'),
+    -- El censo en un paso (0230): las reglas con lo ya leído las ejecuta quien ejecutaba la
+    -- función de siempre que las envuelve; censo_filas y censo_reglas, como censo_fila.
+    ('app.censo_filas(uuid[])', '{authenticated}'),
+    ('app.censo_reglas(uuid[])', '{authenticated}'),
+    ('app.vigencia_aplica_de(public.estancias, boolean)', '{authenticated,service_role}'),
+    ('app.vigencia_labs_de(public.estancias, jsonb, jsonb, boolean)', '{authenticated,service_role}'),
+    ('app.semaforo_de(public.estancias, jsonb, jsonb, jsonb, jsonb, jsonb, text[])', '{authenticated,service_role}'),
+    ('app.avisos_de(jsonb, jsonb, jsonb, jsonb)', '{authenticated,service_role}'),
+    ('app.cirugia_hb_control_de(public.cirugias, jsonb)', '{authenticated,service_role}'),
+    ('app.protocolo_de(public.estancias, jsonb, text[])', '{authenticated}'),
+    ('app.programar_json_de(public.estancias, jsonb)', '{authenticated}'),
+    ('app.programar_condicion_con(public.pendientes, public.estancias, jsonb)', '{authenticated}'),
+    ('app.puede_anular_ingreso_de(public.estancias, boolean, uuid, uuid)', '{authenticated}'),
+    ('app.puede_anular_pendiente_de(public.pendientes, boolean, uuid)', '{authenticated}'),
+    ('app.pendiente_anulable_hasta_de(public.pendientes, boolean, uuid)', '{authenticated}'),
+    ('app.pendiente_nuevo_de(public.pendientes, uuid)', '{authenticated}'),
     ('app.bateria_tiene_valores(uuid)', '{}'),
     -- Apariencia por persona (0130).
     ('app.fn_mi_apariencia()', '{authenticated}'),
