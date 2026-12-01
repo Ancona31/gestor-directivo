@@ -8,7 +8,8 @@ import {
   TarjetaPendientesAntiguos,
 } from "./_componentes/PendientesAntiguos";
 import { Cifra, Ir, Mosaico, Renglon, TarjetaTablero } from "./_componentes/piezas-tablero";
-import type { PendientesAntiguos } from "@/lib/dominio/censo";
+import { ProgramacionTelefono, TarjetaProgramacion } from "./_componentes/Programacion";
+import type { PendientesAntiguos, Programacion } from "@/lib/dominio/censo";
 import type { AvisosAcceso as DatosAvisos } from "./datos";
 
 const RUTA_HOY = "/hoy";
@@ -25,11 +26,15 @@ interface Props {
   accesos: DatosAvisos;
   /** Pendientes más antiguos del servicio (0142); null si no se pudieron leer. */
   antiguos: PendientesAntiguos | null;
+  /** Listos para programar y programación condicionada (0156); null si no se pudo leer. */
+  programacion: Programacion | null;
 }
 
 /**
  * Tablero del servicio: inicio del jefe (maqueta navegacion-bloques.html, escena 1). Protagonista,
- * ocupación y graves; luego pendientes del piso, última entrega de guardia, pendientes más antiguos
+ * ocupación y graves; luego pendientes del piso, la programación (listos para programar y
+ * programación condicionada, 0156, arriba de la columna central: el lugar de "Cirugías de hoy"),
+ * última entrega de guardia, pendientes más antiguos
  * (en el lugar de "Cirugías de hoy", oculta), carga por tratante y avisos de acceso. Cada tarjeta lleva a su destino. "Cirugías de hoy" se oculta hasta que exista
  * el bloque de Quirófano. En el teléfono, la versión compacta de la maqueta.
  */
@@ -83,6 +88,19 @@ function Hechos({ t, compacto = false }: { t: DatosDelTablero; compacto?: boolea
       <span>
         <b className="font-bold text-texto tabular-nums">{o.enOtroServicio}</b> en otro servicio
       </span>
+      {t.fuera.total > 0 ? (
+        // Siguen en su cama (apartada): solo se dice cuántos y, si alguno pasa del umbral, cuál.
+        <span data-aviso="fuera">
+          <b className="font-bold text-texto tabular-nums">{t.fuera.total}</b> fuera de la unidad
+          {t.fuera.mucho.length ? (
+            <span className="font-semibold text-naranja-texto">
+              {" "}
+              · {t.fuera.mucho.length} más de {t.fuera.umbralHoras} h (
+              {t.fuera.mucho.map((m) => m.cama ?? m.nombre).join(", ")})
+            </span>
+          ) : null}
+        </span>
+      ) : null}
       {o.censables !== null && compacto ? (
         o.sobreocupacion > 0 ? (
           <span data-aviso="sobreocupacion" className="font-semibold text-naranja-texto">
@@ -134,7 +152,7 @@ function Rotulo({ icono, children }: { icono: "cama" | "atencion"; children: str
   );
 }
 
-function Escritorio({ servicio, generadoEn, tablero: t, accesos, antiguos }: Props) {
+function Escritorio({ servicio, generadoEn, tablero: t, accesos, antiguos, programacion }: Props) {
   const pct = textoOcupacion(t);
   const ahora = new Date(generadoEn);
   const maxCarga = Math.max(1, ...t.carga.map((c) => c.pacientes));
@@ -261,6 +279,8 @@ function Escritorio({ servicio, generadoEn, tablero: t, accesos, antiguos }: Pro
         </div>
 
         <div className="flex min-w-0 flex-col gap-3.5">
+          {/* En el lugar de "Cirugías de hoy" de la maqueta (oculta hasta que exista Quirófano). */}
+          {programacion ? <TarjetaProgramacion programacion={programacion} /> : null}
           <TarjetaTablero
             titulo="Entrega de guardia"
             relleno={false}
@@ -389,7 +409,7 @@ function cuandos(accesos: DatosAvisos, ahora: Date): Record<string, string> {
   return r;
 }
 
-function Telefono({ generadoEn, tablero: t, accesos, antiguos }: Props) {
+function Telefono({ generadoEn, tablero: t, accesos, antiguos, programacion }: Props) {
   const ahora = new Date(generadoEn);
   const [ultima] = t.entregas;
   const resumenAvisos = [
@@ -466,6 +486,8 @@ function Telefono({ generadoEn, tablero: t, accesos, antiguos }: Props) {
           {t.graves.length}
         </span>
       </EnlaceTransicion>
+
+      {programacion ? <ProgramacionTelefono programacion={programacion} /> : null}
 
       <ul
         role="list"

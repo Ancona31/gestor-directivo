@@ -23,6 +23,11 @@ import {
   ETIQUETA_ESTADO,
   ETIQUETA_GRUPO,
   camaAjena,
+  fueraPasaDelUmbral,
+  horaCorta,
+  queYDonde,
+  type SalidaDeUnidad,
+  condicionProgramar,
   ETIQUETA_TAREA_PREPARACION,
   ETIQUETA_VIA,
   esPendienteDeDiagnostico,
@@ -35,6 +40,7 @@ import {
 } from "@/lib/dominio/censo";
 import { pendienteConFoto } from "../_piso/FotoDePendiente";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
+import { HaceFuera, useRegresar } from "../_piso/FueraDeUnidad";
 import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
 import { AvisoSesionVencida } from "../_piso/Estados";
 import { textoDiagnostico } from "../_piso/Ficha";
@@ -64,11 +70,15 @@ interface FilaPaciente {
   pendiente?: { id: string; texto: string; tipo: TipoPendiente };
   /** Desde cuándo está pendiente (nacimiento, nacio_en). */
   desde?: string | null;
+  /** No se resalta aunque pase del umbral ("Programar" condicionado: alertan sus faltantes). */
+  sinAlerta?: boolean;
   /** Enlace de acción a la derecha (Egresar, Actualizar). */
   enlace?: { etiqueta: string; href: string };
   /** Marcas discretas del pendiente. */
   nuevo?: boolean;
   delJefe?: boolean;
+  /** Fuera de la unidad: su antigüedad (umbral propio) y "Regresó" de un toque. */
+  fuera?: SalidaDeUnidad;
 }
 
 interface DefLista {
@@ -116,6 +126,7 @@ export function HoyEnElPiso(props: {
         mb: props.censo.config.adjuntos_mb_por_estancia,
       }}
       umbralAntiguedad={props.censo.config.alerta_pendiente_horas}
+      umbralFuera={props.censo.config.fuera_alerta_horas}
     >
       <Contenido {...props} />
     </ProveedorPiso>
@@ -172,6 +183,9 @@ function Contenido({
   const ocupacion = hoy.ocupacion;
   const enEspera = censo.pacientes.filter((p) => p.cama === null && !camaAjena(p));
   const enOtro = censo.pacientes.filter((p) => camaAjena(p));
+  // Fuera de la unidad: siguen en su cama (apartada); solo se cuentan aparte.
+  const fuera = censo.pacientes.filter((p) => p.fuera);
+  const fueraMucho = fuera.filter((p) => fueraPasaDelUmbral(p.fuera, piso.umbralFuera)).length;
   const sinAyuno = hoy.preparar_manana.filter(
     (m) => !piso.tarea(m.cirugia_id, "ayuno", m.tareas.ayuno),
   ).length;
@@ -364,6 +378,17 @@ function Contenido({
             filaCenso(p, [p.cama ?? "Sin cama", textoDiagnostico(p)].join(" · ")),
           ),
         };
+      case "fue":
+        return {
+          titulo: "Fuera de la unidad",
+          icono: "salir",
+          color: "gris",
+          vacio: "Nadie está fuera de la unidad.",
+          filas: fuera.map((p) => ({
+            ...filaCenso(p, `${queYDonde(p.fuera!)} · desde ${horaCorta(p.fuera!.salio_en)}`),
+            fuera: p.fuera!,
+          })),
+        };
     }
     if (clave.startsWith("p:")) {
       const grupo = clave.slice(2) as Grupo;
@@ -408,6 +433,12 @@ function Contenido({
             delJefe: Boolean(x.del_jefe),
             // Nacimiento (0141): deshacer o volver a pedirlo enseguida no lo reinicia.
             desde: grupo === "sin_actualizar_hoy" ? null : (x.nacio_en ?? x.creado_en ?? null),
+            sinAlerta:
+              x.tipo === "programar_cirugia" &&
+              (() => {
+                const pr = porId.get(x.estancia_id)?.programar;
+                return pr ? condicionProgramar(pr).condicion === "condicionado" : false;
+              })(),
           };
         }),
       };
@@ -756,6 +787,21 @@ function Contenido({
                 texto="en otro servicio"
                 alTocar={() => setLista("otr")}
               />
+              {fuera.length > 0 ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <CifraLinea
+                    n={fuera.length}
+                    texto={
+                      fueraMucho
+                        ? `fuera de la unidad (${fueraMucho} más de ${piso.umbralFuera} h)`
+                        : "fuera de la unidad"
+                    }
+                    alerta={fueraMucho > 0}
+                    alTocar={() => setLista("fue")}
+                  />
+                </>
+              ) : null}
             </p>
           }
         >
@@ -869,10 +915,22 @@ function Rotulo({ icono, children }: { icono: NombreIcono; children: ReactNode }
   );
 }
 
-function CifraLinea({ n, texto, alTocar }: { n: number; texto: string; alTocar: () => void }) {
+function CifraLinea({
+  n,
+  texto,
+  alTocar,
+  alerta = false,
+}: {
+  n: number;
+  texto: string;
+  alTocar: () => void;
+  /** Tono de atención (p. ej. alguien lleva fuera más del umbral). */
+  alerta?: boolean;
+}) {
   const cuerpo = (
     <>
-      <b className="text-acento tabular-nums">{n}</b> {texto}
+      <b className="text-acento tabular-nums">{n}</b>{" "}
+      <span className={alerta ? "font-semibold text-naranja-texto" : undefined}>{texto}</span>
     </>
   );
   return n > 0 ? (
@@ -927,6 +985,7 @@ function ListaModal({
   alAbrir: (id: string | null) => void;
 }) {
   const piso = usePiso();
+  const { regresar, ocupado } = useRegresar();
   const filas = def.filas.filter((f) => !f.pendiente || !piso.oculto(f.pendiente.id));
   if (filas.length === 0) {
     return <EstadoVacio icono="cheque" titulo="Listo" descripcion={def.vacio} className="py-8" />;
@@ -965,6 +1024,11 @@ function ListaModal({
               <span className="line-clamp-2 text-subencabezado text-texto-secundario">
                 {f.detalle}
               </span>
+              {f.fuera ? (
+                <span className="text-pie text-texto-secundario">
+                  <HaceFuera f={f.fuera} umbral={piso.umbralFuera} />
+                </span>
+              ) : null}
               {f.nuevo || f.delJefe || f.desde ? (
                 <span className="flex items-center gap-1.5 text-pie">
                   {f.nuevo ? (
@@ -978,7 +1042,11 @@ function ListaModal({
                   {(f.nuevo || f.delJefe) && f.desde ? <span aria-hidden="true">·</span> : null}
                   {f.desde ? (
                     <span className="text-texto-secundario">
-                      <TextoAntiguedad nacio={f.desde} umbral={piso.umbralAntiguedad} />
+                      <TextoAntiguedad
+                        nacio={f.desde}
+                        umbral={piso.umbralAntiguedad}
+                        sinAlerta={f.sinAlerta}
+                      />
                     </span>
                   ) : null}
                 </span>
@@ -1018,6 +1086,19 @@ function ListaModal({
                 className="boton-resorte relative inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-verde-suave text-verde-texto after:absolute after:-inset-0.5 after:content-['']"
               >
                 <Icono nombre="cheque" tamano={20} grosor={2.6} />
+              </button>
+            ) : f.fuera && f.estanciaId ? (
+              <button
+                type="button"
+                disabled={ocupado}
+                aria-label={`Regresó: ${f.nombre}`}
+                onClick={() =>
+                  regresar({ estanciaId: f.estanciaId!, nombre: f.nombre, cama: f.cama })
+                }
+                className="boton-resorte inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento disabled:opacity-50"
+              >
+                <Icono nombre="entrar" tamano={16} grosor={2.2} />
+                Regresó
               </button>
             ) : f.enlace ? (
               <EnlaceTransicion

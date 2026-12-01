@@ -16,7 +16,7 @@ import {
   type PacienteDelCenso,
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
-import { camaAjena, formatoDiagnostico } from "@/lib/dominio/censo";
+import { camaAjena, formatoDiagnostico, horaCorta, queYDonde } from "@/lib/dominio/censo";
 import {
   EmbudoActualizar,
   EmbudoAltaDemorada,
@@ -32,6 +32,7 @@ import {
   type PacienteSalida,
 } from "./EmbudosSalida";
 import { EmbudoProgramar } from "./EmbudoProgramar";
+import { EmbudoFuera, EmbudoRegreso } from "./EmbudosFuera";
 import { cuando } from "./flujo-salidas";
 
 export type ClaveSalida =
@@ -45,7 +46,9 @@ export type ClaveSalida =
   | "otro-servicio"
   | "regresa"
   | "requiere-cirugia"
-  | "programar";
+  | "programar"
+  | "fuera"
+  | "regreso";
 
 export function PaginaSalida({
   params,
@@ -277,5 +280,33 @@ async function Cuerpo({ estancia, embudo }: { estancia: string; embudo: ClaveSal
           />
         );
       return <EmbudoProgramar p={p} programar={f.programar} />;
+    case "fuera":
+      if (f.fuera)
+        return (
+          <Vacio
+            titulo="Ya está fuera de la unidad"
+            descripcion={`${f.paciente.nombre} salió a las ${horaCorta(f.fuera.salio_en)}: ${queYDonde(f.fuera)}. No se cambió nada.`}
+            estanciaId={f.estancia_id}
+          />
+        );
+      if (camaAjena(f))
+        return (
+          <Vacio
+            titulo="Está en cama de otro servicio"
+            descripcion={`${f.paciente.nombre} está en una cama de otro servicio; «Fuera de la unidad» es para quien conserva su cama aquí.`}
+            estanciaId={f.estancia_id}
+          />
+        );
+      return <EmbudoFuera p={p} unidades={censo.config.unidades_destino} />;
+    case "regreso":
+      if (!f.fuera)
+        return (
+          <Vacio
+            titulo="Está en la unidad"
+            descripcion={`${f.paciente.nombre} no está fuera de la unidad. No se cambió nada.`}
+            estanciaId={f.estancia_id}
+          />
+        );
+      return <EmbudoRegreso p={p} salioEn={f.fuera.salio_en} queDonde={queYDonde(f.fuera)} />;
   }
 }

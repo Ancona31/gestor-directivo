@@ -240,9 +240,19 @@ export function estadoEfectivo(
   estado: EstadoEstancia,
   prealtaHasta: string | null,
   ahora: Date,
+  /**
+   * Semáforo calculado al leer y si el estado se fijó a mano: "listo para programar" deducido con
+   * el semáforo ya no verde (p. ej. vencieron los laboratorios, 0155) se ve "recién ingresado"
+   * aunque la sincronización aún no lo haya guardado (igual que app.estado_derivado).
+   */
+  semaforo?: { color: string } | null,
+  manual?: boolean | null,
 ): EstadoEstancia {
   if (estado === "prealta" && prealtaHasta && ms(prealtaHasta) <= ahora.getTime()) {
     return "listo_para_alta";
+  }
+  if (estado === "listo_para_programar" && !manual && semaforo && semaforo.color !== "verde") {
+    return "recien_ingresado";
   }
   return estado;
 }

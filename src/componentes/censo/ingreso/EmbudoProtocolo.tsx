@@ -315,6 +315,8 @@ export function EmbudoProtocolo({
   const valor = (k: ClaveLab): number | null => {
     const nuevo = renglones.includes(k) ? nuevos[k] : undefined;
     if (typeof nuevo === "number") return k === "plaquetas" ? nuevo * 1000 : nuevo;
+    // Una toma vencida (0155) falta para el protocolo: no cuenta en el semáforo de "cómo queda".
+    if (falta.labs.includes(k)) return null;
     return paciente.labs[k]?.valor ?? null;
   };
   const abiertos = paciente.pendientes.filter(

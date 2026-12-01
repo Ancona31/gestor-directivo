@@ -103,6 +103,10 @@ export const ETIQUETA_RESULTADO_VALORACION: Record<ResultadoValoracion, string> 
 
 /** Texto de un pendiente abierto: el suyo si es libre o lleva motivo, si no el del tipo. */
 export function textoPendiente(p: { tipo: TipoPendiente; descripcion: string | null }): string {
+  // Renació porque vencieron los anteriores (0155): "… · los anteriores vencieron".
+  if (p.descripcion && p.tipo === "labs_prequirurgicos") {
+    return `${ETIQUETA_PENDIENTE[p.tipo]} · ${p.descripcion.charAt(0).toLowerCase()}${p.descripcion.slice(1)}`;
+  }
   if (
     p.descripcion &&
     (p.tipo === "otro" || p.tipo === "a_cargo_otro_servicio" || p.tipo === "lab_especial")

@@ -64,6 +64,17 @@ export interface ConfigCenso {
    * cambia el jefe en Configuración › Servicio. La regla está en `pasaDelUmbral` (antiguedad.ts).
    */
   alerta_pendiente_horas: number;
+  /**
+   * Horas fuera de la unidad a partir de las cuales se resalta (0166; de fábrica 8). Lo cambia el
+   * jefe en Configuración › Servicio. Regla: `fueraPasaDelUmbral` (fuera.ts).
+   */
+  fuera_alerta_horas: number;
+  /**
+   * Días de vigencia de los laboratorios prequirúrgicos desde la fecha de toma (0152/0155; de
+   * fábrica 30). Lo cambia el jefe en Configuración › Servicio. Regla: `diasRestantesLab`
+   * (vigencia.ts), espejo de app.lab_dias_restantes.
+   */
+  vigencia_labs_dias: number;
 }
 
 /** Modos de asignación del médico tratante (banderas.censo.tratante_modo, 0073). */
@@ -130,6 +141,8 @@ export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
   adjuntos_mb_por_estancia: 60,
   unidades_destino: [],
   alerta_pendiente_horas: 72,
+  fuera_alerta_horas: 8,
+  vigencia_labs_dias: 30,
 });
 
 function mismoTipo(fabrica: unknown, valor: unknown): boolean {
