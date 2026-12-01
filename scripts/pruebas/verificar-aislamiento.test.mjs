@@ -110,6 +110,20 @@ describe("revisarRaiz", () => {
     );
   });
 
+  it("rojo: una migración nueva que llama a app.fecha_merida o app.fecha_bitacora (fuera de comentarios)", () => {
+    const raiz = repo({
+      "supabase/migrations/0013_nueva.sql": "select app.fecha_merida(now());",
+      "supabase/migrations/0014_comentario.sql": "-- antes: app.fecha_bitacora(now())\nselect 1;",
+      "supabase/migrations/0015_bitacora.sql": "select app.fecha_bitacora (now()), app.fecha_merida(now());",
+    });
+    const { hallazgos } = revisarRaiz(raiz, { ...opciones, ultimaMigracionFechas: 12 });
+    expect(hallazgos.map((h) => h.archivo)).toEqual([
+      "supabase/migrations/0013_nueva.sql",
+      "supabase/migrations/0015_bitacora.sql",
+    ]);
+    expect(hallazgos[1].motivo).toMatch(/^2 llamadas/);
+  });
+
   it("avisa (sin fallar) cuando un archivo permitido bajó o ya no tiene el literal", () => {
     const raiz = repo({ "src/lib/fechas.ts": ZONA });
     const r = revisarRaiz(raiz, {
