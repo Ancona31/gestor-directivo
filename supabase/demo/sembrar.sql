@@ -475,6 +475,10 @@ declare
   v_id uuid;
 begin
   select * into e from public.estancias where id = p_e;
+  -- Nunca en el futuro ni al revés: justo después de las 07:00 un ingreso «de esta guardia» lleva
+  -- minutos y «ingreso + 45 min» o «hace 20 min» caían después de ahora o antes del ingreso.
+  p_labs := least(p_labs, now());
+  p_hasta := least(greatest(p_hasta, p_desde), now());
   if p_labs is not null then
     t := greatest(p_labs, p_desde) + interval '40 minutes';
     perform app.fn_capturar_laboratorios(
@@ -569,11 +573,11 @@ begin
     perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '30 minutes', a, array['rx_lesion'],
                                    p_ingreso + interval '30 minutes', 9.1);
     -- Laboratorio fuera de los habituales (sale en «Laboratorios de la guardia» de la entrega).
-    perform app.fn_agregar_laboratorio(p_e, 'Lactato sérico', '3.4', 'mmol/L', p_tomado_en => p_ingreso + interval '30 minutes',
+    perform app.fn_agregar_laboratorio(p_e, 'Lactato sérico', '3.4', 'mmol/L', p_tomado_en => least(p_ingreso + interval '30 minutes', now()),
                                        p_clave_idempotencia => pg_temp.demo_clave('lab_libre:' || p.n));
     perform app.fn_crear_pendiente(p_e, 'donadores');
     perform app.fn_crear_pendiente(p_e, 'otro', 'TAC de cráneo de control a las 24 h');
-    perform pg_temp.demo_fechar(p_e, now() - interval '25 minutes', a);
+    perform pg_temp.demo_fechar(p_e, greatest(now() - interval '25 minutes', p_ingreso), a);
   when 'falta_rx' then
     perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '2 hours', a, array['ecg', 'rx_torax'],
                                    p_ingreso + interval '1 hour', 14.1);
@@ -610,7 +614,7 @@ begin
                                   p_guarda_cama => true);
     perform pg_temp.demo_fechar(p_e, t, a);
   when 'tercer_nivel' then
-    perform app.fn_cambiar_estado(p_e, 'en_evolucion', 'Espera de envío a tercer nivel (columna)');
+    perform app.fn_cambiar_estado(p_e, 'en_evolucion', 'Espera de traslado a otra unidad (columna)');
     perform pg_temp.demo_fechar(p_e, p_ingreso + interval '20 hours', a);
     perform app.fn_crear_pendiente(p_e, 'otro', 'Llamar a la UMAE para confirmar fecha de traslado');
     perform pg_temp.demo_fechar(p_e, p_ingreso + interval '26 hours', a);
@@ -887,14 +891,25 @@ end $$;
 
 -- ── 7. Rama f1-fuera-cama (0191–0194) ──────────────────────────────────────────
 --   7a. Pacientes de Ortopedia esperando cama en Urgencias (sin cama: la espera la abre el
---       ingreso, desde su llegada): uno reciente, uno de más de 8 h, uno de varios días y uno
+--       ingreso, desde su llegada): uno reciente, uno de más de 12 h (el umbral del HGR, 0217),
+--       uno de varios días y uno
 --       grave, en «URG» o en el lugar que usa el personal (app.fn_espera_cama). El de varios
 --       días no supo su hora de llegada: cuenta desde el ingreso, marcada aproximada (0195).
 --   7b. Fuera de la unidad con la cama liberada: el escenario «interconsulta» de arriba
 --       (fn_sale_de_unidad con p_guarda_cama => false).
+-- Tipo de hospital (0205, 0217): si la unidad aún no lo tiene, HGR (segundo nivel). De él sale el
+-- umbral de espera en Urgencias (12 h). Si el jefe ya lo eligió, no se toca. Lo hace la función del
+-- jefe (auditada; retira un ajuste a mano del umbral, como cuando lo elige el jefe).
+do $$
+begin
+  if (select u.tipo_hospital from public.unidades u where u.id = (select unidad from demo_ctx)) is null then
+    perform app.fn_elegir_tipo_hospital('hgr');
+  end if;
+end $$;
+
 insert into demo_pacientes values
   (71, 'urgencias', 'Gerardo Ek Tun', 'M', 45, 'urgencias', null, null, 1, null, 'S82.2', 'derecho', 'Fractura de diáfisis de tibia derecha cerrada', '{}', null, null, null, 3, 11, 'urg'),
-  (72, 'urgencias', 'Leticia Balam Noh', 'F', 79, 'urgencias', null, null, 11, null, 'S72.0', 'derecho', 'Fractura de cuello femoral derecho, Garden III', '{hipertension}', null, null, null, 1, 12, 'urg'),
+  (72, 'urgencias', 'Leticia Balam Noh', 'F', 79, 'urgencias', null, null, 13, null, 'S72.0', 'derecho', 'Fractura de cuello femoral derecho, Garden III', '{hipertension}', null, null, null, 1, 12, 'urg'),
   (73, 'urgencias', 'Bernardo Caamal Yam', 'M', 58, 'urgencias', null, null, 52, null, 'S32.4', 'izquierdo', 'Fractura de acetábulo izquierdo', '{diabetes}', null, null, null, 2, 13, 'urg'),
   (74, 'urgencias', 'Ofelia Dzib Chablé', 'F', 86, 'urgencias', null, null, 4, null, 'S72.1', 'izquierdo', 'Fractura pertrocantérea de cadera izquierda', '{cardiopatia}', null, null, 'Fibrilación auricular con respuesta rápida', 1, 14, 'urg');
 

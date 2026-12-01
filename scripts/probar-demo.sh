@@ -73,7 +73,11 @@ begin
   assert (select count(*) from public.salidas_de_unidad where cierre is null and salio_en < now() - interval '8 hours') = 1,
     'uno fuera de muchas horas';
   -- f1-fuera-cama: el de muchas horas salió con su cama liberada (7b); cuatro esperan cama en
-  -- Urgencias (7a), uno de más de 8 h y otro de varios días, con su lugar.
+  -- Urgencias (7a), uno de más de 12 h (umbral del HGR) y otro de varios días, con su lugar.
+  assert (select tipo_hospital from public.unidades) = 'hgr', 'la demo elige HGR si no había tipo';
+  assert app.umbral_espera_cama((select id from public.servicios)) = 12, 'umbral derivado del tipo: 12 h';
+  assert (select count(*) from public.esperas_de_cama where hasta is null and desde < now() - interval '12 hours') >= 2,
+    'pasados del umbral de 12 h';
   assert (select count(*) from public.salidas_de_unidad where cierre is null and cama_liberada is not null) = 1,
     'uno fuera con la cama liberada';
   assert (select count(*) from public.esperas_de_cama where hasta is null) >= 4, 'esperando cama en Urgencias';
