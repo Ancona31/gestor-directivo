@@ -17,6 +17,9 @@ const RAIZ = fileURLToPath(new URL("../..", import.meta.url));
 /** Acciones concedidas a authenticated que src/ todavía no llama, con su razón. */
 const SIN_LLAMADA_EN_SRC = {
   fn_tomar_turno: "kiosko de turnos de atención (0031): el bloque aún no tiene pantalla",
+  fn_reconstruir_fotos_ocupacion:
+    "reconstrucción de la foto diaria por el jefe (0244; solo jefe, servicio de la sesión, días " +
+    "terminados): sin pantalla hasta el bloque de Indicadores; la tarea programada ya cubre 31 días",
 };
 
 function listaBlanca() {

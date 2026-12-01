@@ -7,6 +7,7 @@ import {
   textoMedioEgreso,
   textoTipoEgreso,
 } from "./egresos-hoy";
+import { ZONA_HORARIA } from "../fechas";
 
 const ahora = new Date("2026-12-01T15:09:00Z"); // 09:09 en Mérida
 
@@ -72,7 +73,7 @@ describe("egresos de hoy (0221)", () => {
     // Para cada hora del día (cada 7 min durante 48 h, cruzando medianoche, las 07:00 y fin de
     // año), un egreso fechado AYER por calendario en la zona de la unidad es «ayer» y uno de hoy
     // a las 00:00 locales, «hoy»; en tres zonas distintas.
-    for (const zona of ["America/Merida", "Etc/GMT-12", "Etc/GMT+11"]) {
+    for (const zona of [ZONA_HORARIA, "Etc/GMT-12", "Etc/GMT+11"]) {
       for (
         let t = Date.parse("2026-12-31T00:00:00Z");
         t < Date.parse("2027-01-02T00:00:00Z");
