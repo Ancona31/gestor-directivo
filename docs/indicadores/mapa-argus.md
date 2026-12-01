@@ -79,12 +79,11 @@ Revisado contra las migraciones `0001`–`0179` (rama `foundation`, 1-dic-2026).
 - **Hoy:** nada. No hay registro de complicaciones ni de clasificación de la herida.
 - **No nace en el servicio:** el caso oficial lo confirma epidemiología del hospital. 
 - **Lo que sí podría hacer Argus:** un registro propio de «sospecha o diagnóstico de infección de sitio quirúrgico» ligado a la cirugía (fecha de detección, superficial / profunda, con o sin implante) y marcar al cerrar la cirugía si fue limpia con implante. Daría una tasa del servicio para vigilancia interna. Requiere también poder registrar infecciones detectadas **después del egreso** (consulta externa o reingreso).
-- IN_AAS 01 (todas las infecciones por 1,000 días estancia): el numerador oficial es de epidemiología; va como **calculadora manual**, con el denominador (días estancia del servicio) ya puesto por Argus.
+- IN_AAS 01 (todas las infecciones por 1,000 días estancia): decidido el 1-dic que el médico tratante registra **todas** las infecciones de los pacientes del servicio, con su tipo; con eso se calcula solo (vigilancia interna) y sale el censo de infecciones nosocomiales.
 - El jefe pidió además un **censo de infecciones nosocomiales** exportable (origen administrativo §7). Para que ese censo salga de Argus, el registro propio no debería limitarse a la herida quirúrgica: conviene que admita el **tipo de infección** (sitio quirúrgico, urinaria, neumonía, catéter, otra). Pregunta abierta en la propuesta.
 
 ### Indicadores de consulta externa — CAISN 12–14, CUMAE 03–05
-- **No se pueden calcular solos:** Argus no captura consulta de especialidad, agendas ni horas-médico de consulta.
-- **Van como calculadora manual** (ver la sección «Calculadoras manuales»).
+- **Fuera de Argus por decisión del 1 dic:** ni automáticos, ni calculadora, ni conteo diario. No se redactan sus fichas.
 
 ## Calculadoras manuales
 
@@ -107,17 +106,10 @@ Cómo deben comportarse (propuesta del auditor):
 |---|---|---|---|---|---|
 | **Ocupación de observación de urgencias** — CAISN 03 / CUMAE 01 | Horas-paciente en observación (adultos, en segundo nivel) | Camillas de observación × días del mes × 24 (se piden camillas y días; Argus multiplica) | × 100 | ≤ 85 % | < 80 % |
 | **Estancia prolongada en observación, cifra del hospital** — CAISN 01 / CUMAE 02 | Egresados de observación con más de 12 h (8 h en tercer nivel) | Egresados de observación | × 100 | ≤ 35 % | ≤ 28 % |
-| **Oportunidad de la consulta de especialidad** — CAISN 12 / CUMAE 03 | Pacientes de primera vez con cita programada a 20 días hábiles o menos de la solicitud | Pacientes referidos para consulta de primera vez | × 100 | ≥ 95 % | ≥ 95 % |
-| **Consultas diarias por consultorio** — CAISN 13 | Consultas de especialidad otorgadas | Consultorios de la especialidad y días hábiles del periodo (dos datos) | consultas ÷ consultorios ÷ días hábiles | ≥ 28 | no existe |
-| **Índice de subsecuencia** — CUMAE 04 | Consultas subsecuentes | Consultas de primera vez | división simple | no existe en CAISN para especialidades | 1–3 |
-| **Consultas por hora/médico** — CAISN 14 / CUMAE 05 | Consultas de especialidad otorgadas | Horas trabajadas por los médicos en consulta | división simple | 2.5–4.0 | 2–4 |
-| **Infecciones por 1,000 días estancia** — IN_AAS 01 | Infecciones asociadas a la atención confirmadas (dato de epidemiología) | Días estancia del mes (**lo propone Argus**; editable) | × 1,000 | 7–12 (HGZ/HGR); 4–7 (HGS) | 3.85–8.26 |
-| **Infección de sitio quirúrgico, cifra oficial** — IN_AAS 02 | Infecciones de sitio quirúrgico confirmadas por epidemiología | Cirugías limpias y limpias con implante (**lo propone Argus** cuando exista el tipo de herida) | × 100 | 1.5–3.5 | 1.5–3.5 |
+| **Infección de sitio quirúrgico, cifra oficial** — IN_AAS 02 | Infecciones de sitio quirúrgico confirmadas por epidemiología | Cirugías limpias y limpias con implante (lo pone Argus con el tipo de herida del cierre) | × 100 | 1.5–3.5 | 1.5–3.5 |
 | **Cifra oficial del hospital** de ocupación, días estancia, mortalidad, uso de salas (CAISN 06–09 / CUMAE 06–08, 15) | la que entregue el área de información | — | se anota el valor ya calculado, con su nota de fuente | las de cada ficha | las de cada ficha |
 
 Notas:
-- En consulta externa, las cifras oficiales son **de todo el hospital**; si el jefe captura solo las consultas de ortopedia, la calculadora da la versión del servicio con la misma fórmula. Conviene que la nota diga cuál de las dos es.
-- CAISN 12–14 y CUMAE 03–05 **no tienen ficha completa todavía** en esta base (solo índice y esta tabla). Se redactan antes de construir sus calculadoras; las exclusiones (medicina del trabajo, interconsultas, etc.) importan.
 - Otros indicadores del manual sin relación con el servicio (primer nivel, materno-infantil, educación, investigación) no llevan calculadora salvo que el jefe lo pida.
 
 ## Resumen
@@ -133,9 +125,9 @@ Notas:
 | Suspensión (CUMAE 14) | no | programaciones y causas | Sí |
 | Uso de salas (CAISN 09 / CUMAE 13, 15) y cirugías por sala (CUMAE 12) | no | horas de sala, salas asignadas, festivos | Sí, con salas del servicio |
 | Infección de sitio quirúrgico (IN_AAS 02) | no | registro propio y tipo de herida | Solo como vigilancia interna |
-| Infecciones totales (IN_AAS 01) | solo el denominador | — | **Calculadora manual** |
+| Infecciones totales (IN_AAS 01) | solo el denominador | registro de infección con tipo (decidido) | Sí, como vigilancia interna |
 | Ocupación de urgencias (CAISN 03 / CUMAE 01) | no | — | **Calculadora manual** |
-| Consulta externa (CAISN 12–14 / CUMAE 03–05) | no | — | **Calculadora manual** |
+| Consulta externa (CAISN 12–14 / CUMAE 03–05) | no | — | Fuera de Argus por decisión del 1 dic |
 
 ## Notas para quien construya
 

@@ -57,9 +57,9 @@ Diferencias de forma entre coordinaciones:
 | CAISN 09 | % de ocupación de las salas quirúrgicas | ≥ 75 % | [ficha](fichas/CAISN-09.md) |
 | CAISN 10 | Tasa de cirugía de catarata con lente intraocular | ≥ 3,000 por millón | no aplica |
 | CAISN 11 | Oportunidad quirúrgica en cirugía electiva (20 días hábiles o menos desde la solicitud) | ≥ 80 % | [ficha](fichas/CAISN-11.md) |
-| CAISN 12 | Oportunidad en la programación de la consulta de especialidades (20 días hábiles) | ≥ 95 % | calculadora manual; ficha pendiente |
-| CAISN 13 | Promedio de consultas diarias por consultorio de especialidad | ≥ 28 | calculadora manual; ficha pendiente |
-| CAISN 14 | Promedio de consultas de especialidad por hora/médico | 2.5–4.0 | calculadora manual; ficha pendiente |
+| CAISN 12 | Oportunidad en la programación de la consulta de especialidades (20 días hábiles) | ≥ 95 % | fuera de Argus por decisión del 1 dic |
+| CAISN 13 | Promedio de consultas diarias por consultorio de especialidad | ≥ 28 | fuera de Argus por decisión del 1 dic |
+| CAISN 14 | Promedio de consultas de especialidad por hora/médico | 2.5–4.0 | fuera de Argus por decisión del 1 dic |
 | CAISN 15–19, 26 | Utilización de áreas en Unidades Médicas de Atención Ambulatoria (quirúrgicas, endoscopia, quimioterapia, hemodiálisis, inhaloterapia) | — | no aplica |
 | CAISN 20–22 | Medicina Física y Rehabilitación en los tres niveles (subsecuencia, consultas por hora, sesiones por terapista) | — | pendiente |
 | CAISN 23–25 | Muerte materna, mortalidad perinatal y neonatal | — | no aplica |
@@ -72,9 +72,9 @@ Las metas de la columna son las de los **hospitales de Traumatología y Ortopedi
 |---|---|---|---|
 | CUMAE 01 | % de ocupación del área de observación de Admisión Continua o Urgencias | < 80 % | [ficha](fichas/CUMAE-01.md) |
 | CUMAE 02 | % de pacientes con estancia prolongada (más de 8 h) en el área de observación | ≤ 28 % | [ficha](fichas/CUMAE-02.md) |
-| CUMAE 03 | % de pacientes con consulta de especialidad programada a 20 días hábiles o menos | ≥ 95 % | calculadora manual; ficha pendiente |
-| CUMAE 04 | Índice de subsecuencia en consulta de especialidad | 1–3 | calculadora manual; ficha pendiente |
-| CUMAE 05 | Promedio de consultas de especialidad por hora/médico | 2–4 | calculadora manual; ficha pendiente |
+| CUMAE 03 | % de pacientes con consulta de especialidad programada a 20 días hábiles o menos | ≥ 95 % | fuera de Argus por decisión del 1 dic |
+| CUMAE 04 | Índice de subsecuencia en consulta de especialidad | 1–3 | fuera de Argus por decisión del 1 dic |
+| CUMAE 05 | Promedio de consultas de especialidad por hora/médico | 2–4 | fuera de Argus por decisión del 1 dic |
 | CUMAE 06 | Promedio de días estancia | ≤ 7 | [ficha](fichas/CUMAE-06.md) |
 | CUMAE 07 | % de ocupación hospitalaria | 85–95 % | [ficha](fichas/CUMAE-07.md) |
 | CUMAE 08 | Tasa de mortalidad hospitalaria | ≤ 2 % | [ficha](fichas/CUMAE-08.md) |
