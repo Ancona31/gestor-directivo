@@ -1,0 +1,4 @@
+# Control de la demo de staging (supabase/demo/sembrar.sql).
+# accion: nada | sembrar | retirar. Empujar a develop un cambio de este archivo la ejecuta.
+accion=nada
+corrida=1

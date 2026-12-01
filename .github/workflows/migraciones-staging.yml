@@ -3,11 +3,17 @@ name: Migraciones a staging
 # Aplica supabase/migrations/ al proyecto de Supabase de staging cuando se integran a develop.
 # Las credenciales viven solo en los secretos del repo (AUDITORIA §6 paso 10); nadie las
 # guarda en su máquina. Nunca se imprimen: van por variables de entorno, sin `set -x`.
+#
+# Después de las migraciones, y SOLO si el push a develop cambió supabase/demo/EJECUTAR, corre la
+# demo de datos ficticios (supabase/demo/sembrar.sql o retirar.sql, según `accion=`), con las
+# mismas credenciales. No hay disparo manual de la demo: workflow_dispatch exige que el workflow
+# esté en la rama por omisión (main), y este archivo vive solo en develop.
 on:
   push:
     branches: [develop]
     paths:
       - "supabase/migrations/**"
+      - "supabase/demo/EJECUTAR"
       - ".github/workflows/migraciones-staging.yml"
   workflow_dispatch:
 
@@ -33,6 +39,8 @@ jobs:
       CRUDO_SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # para saber si el push cambió supabase/demo/EJECUTAR
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -85,3 +93,57 @@ jobs:
 
       - name: Aplicar migraciones
         run: npx --yes "$SUPABASE_CLI" db push --remote --yes
+
+      # ── Demo de datos ficticios (supabase/demo/) ───────────────────────────────────────────
+      # Corre solo en un push a develop que cambió supabase/demo/EJECUTAR y con accion=sembrar o
+      # retirar. Es idempotente: volver a correr la misma corrida no duplica nada.
+      - name: ¿Pide la demo este push?
+        id: demo
+        run: |
+          antes="${{ github.event.before }}"
+          correr=no
+          if [[ "${{ github.event_name }}" != "push" || "$GITHUB_REF" != "refs/heads/develop" ]]; then
+            echo "No es un push a develop: la demo no corre."
+          elif [[ "$antes" =~ ^0+$ ]] || ! git cat-file -e "${antes}^{commit}" 2>/dev/null; then
+            echo "Sin commit previo con el que comparar: la demo no corre."
+          elif git diff --quiet "$antes" "$GITHUB_SHA" -- supabase/demo/EJECUTAR; then
+            echo "supabase/demo/EJECUTAR no cambió: la demo no corre."
+          else
+            accion="$(sed -n 's/^accion=//p' supabase/demo/EJECUTAR | tr -d '[:space:]' | head -1)"
+            case "$accion" in
+              sembrar | retirar) correr=si; echo "accion=$accion" >> "$GITHUB_OUTPUT" ;;
+              nada | "") echo "accion=nada: la demo no corre." ;;
+              *) echo "::error::accion desconocida en supabase/demo/EJECUTAR: $accion"; exit 1 ;;
+            esac
+          fi
+          echo "correr=$correr" >> "$GITHUB_OUTPUT"
+
+      # La base debe ser la de staging: la huella (sha256) del ref del proyecto debe coincidir con
+      # supabase/demo/staging.sha256, escrita a mano una vez. Si un día estos secretos apuntaran a
+      # otro proyecto (p. ej. producción), la huella no coincide y la demo no corre. La huella no
+      # revela el ref.
+      - name: Comprobar que es staging
+        if: steps.demo.outputs.correr == 'si'
+        run: |
+          esperada="$(grep -oE '^[0-9a-f]{64}' supabase/demo/staging.sha256 | head -1 || true)"
+          [[ -n "$esperada" ]] || { echo "::error::Falta la huella de staging en supabase/demo/staging.sha256"; exit 1; }
+          real="$(printf %s "$SUPABASE_PROJECT_REF" | sha256sum | cut -d' ' -f1)"
+          [[ "$real" == "$esperada" ]] || { echo "::error::El proyecto de los secretos no es staging: la demo no corre"; exit 1; }
+          url="$(cat supabase/.temp/pooler-url 2>/dev/null || true)"
+          [[ -n "$url" ]] || { echo "::error::No hay URL del pooler (supabase link)"; exit 1; }
+          [[ "$url" == *"postgres.${SUPABASE_PROJECT_REF}@"* ]] || { echo "::error::La URL del pooler no es la del proyecto"; exit 1; }
+          # Modo sesión (5432): la demo es una sola transacción con tablas temporales.
+          url="${url/:6543\//:5432/}"
+          [[ "$url" == *"?"* ]] || url="${url}?sslmode=require"
+          echo "::add-mask::$url"
+          echo "DEMO_URL_BD=$url" >> "$GITHUB_ENV"
+
+      - name: Cliente psql
+        if: steps.demo.outputs.correr == 'si'
+        run: command -v psql >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+
+      - name: Demo (${{ steps.demo.outputs.accion }})
+        if: steps.demo.outputs.correr == 'si'
+        env:
+          DEMO_ENTORNO: staging
+        run: PGPASSWORD="$SUPABASE_DB_PASSWORD" scripts/demo.sh "${{ steps.demo.outputs.accion }}"
