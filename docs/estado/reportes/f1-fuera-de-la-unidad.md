@@ -1,9 +1,11 @@
 # f1-fuera-de-la-unidad — "Fuera de la unidad" como estado temporal
 
-Rama local `f1-fuera-de-la-unidad`, desde `origin/foundation` e3c0fb6; fusionada con
-`origin/foundation` dos veces (d9ffffd y luego la que trae `docs/decisiones/2026-11-30-multiunidad.md`;
-solo documentos, sin conflictos; aún no traía `f1-vigencia-listos`, `f1-navegacion-webkit` ni
-`f1-residentes-guardias`). Manda `docs/decisiones/2026-11-30-prueba-jefe-otro-servicio-labs-programar.md`, punto
+Rama local `f1-fuera-de-la-unidad`, desde `origin/foundation` e3c0fb6; fusionada tres veces con
+`origin/foundation`, la última en 7c68c62 (trae `f1-vigencia-listos` 0155–0157 y la navegación
+inmediata). Conflictos de "ambos lados" en `config.ts`, `index.ts`, `999_guardas_globales.sql`,
+`CensoServicio.tsx`, `censo-datos.ts` y `HoyEnElPiso.tsx`: se conservaron los dos; mis migraciones
+modifican las funciones sobre su definición vigente y aplican sobre 0155–0157 sin cambios.
+Manda `docs/decisiones/2026-11-30-prueba-jefe-otro-servicio-labs-programar.md`, punto
 "Fuera de la unidad como estado temporal". Migraciones **0165–0168** (rango 0165–0169).
 
 ## Qué construí
@@ -151,44 +153,48 @@ solo documentos, sin conflictos; aún no traía `f1-vigencia-listos`, `f1-navega
 
 ## Resultados
 
-Sobre el árbol final (fusión con `origin/foundation` d9ffffd), en este contenedor, con Supabase
+Sobre el árbol final (fusión con `origin/foundation` 7c68c62), en este contenedor, con Supabase
 propio `gd-fuera` (carpeta propia en el scratchpad, API 56621, base 56622,
-`SUPABASE_BD_PUERTO=56622`, `E2E_PUERTO=3366`), detenido por nombre al terminar:
+`SUPABASE_BD_PUERTO=56622`, `E2E_PUERTO=3366`), detenido por nombre al terminar. Una sola corrida
+seguida de todo, sin ajustar pruebas en medio:
 
 - `npm run lint`: sin errores. `npm run tipos`: sin errores. `npm run verificar`: migraciones en
   orden, frontera y secretos limpios.
-- `npx vitest run --maxWorkers=3`: 61 archivos, 654 pruebas; en la corrida completa 653 pasan y 1
-  agotó su tiempo (`scripts/pruebas/regla-privilegiado.test.mjs`, 5 s, con la máquina cargada por
-  otros escritores; ajena a este cambio). Repetida sola: 16/16 pasan.
+- `npx vitest run --maxWorkers=3`: 64 archivos, **678/678** pasan. (En una corrida anterior,
+  antes de la última fusión, `regla-privilegiado.test.mjs` agotó sus 5 s con la máquina cargada;
+  sola pasó 16/16 y en esta corrida pasa.)
 - `npm run build`: compila.
-- `BD_LOCAL=fuera npm run bd:todo`: 0001–0168 aplican; **46/46** pruebas SQL y guiones pasan
-  (nuevas: `165_fuera_de_la_unidad.sql`; actualizadas: `044_censo_decisiones.sql` orden de la
-  entrega, `999_guardas_globales.sql` lista blanca).
-- `scripts/bd-reloj.sh "07:05" "00:10" "2026-11-30 23:50"`: 46/46 en cada hora (138 ✓).
-- `npm run supabase:probar` contra mi Supabase recién reiniciado: 46/46. (Corrido antes sobre la
-  base ensuciada por las e2e y por `e2e:primer-arranque` falla en 002, 020, 050 y 091 por datos
-  acumulados de enlaces/instalación; con la base limpia pasan.)
-- `src/tipos/bd.ts`: regenerado con la CLI 3.4.0 sobre 0001–0168; comparado tras la última fusión:
-  al día (0168 no cambia firmas).
-- e2e completo (`npx playwright test`, Chromium + los de WebKit): **177 pasan, 57 se saltan**
-  (capturas y opcionales por variable; `primer-arranque` corre aparte), **1 falla**:
-  `recorte-fotos.spec.ts:662` iPhone WebKit (tiempo agotado, la intermitente ya anotada en
-  ESTADO). Repetida sola `--repeat-each=2`: 2/2 pasan. No ajusté ninguna prueba después de la
-  corrida completa. Nuevas: `e2e/fuera-de-la-unidad.spec.ts` (4 pruebas, todas pasan en la
-  completa), sin tocar `salidas.spec.ts` (su entrega sigue con 6 secciones y en verde).
+- `BD_LOCAL=fuera npm run bd:todo`: 0001–0168 aplican; **47/47** pruebas SQL y guiones pasan
+  (nueva `165_fuera_de_la_unidad.sql`; actualizadas `044_censo_decisiones.sql` —orden de la
+  entrega— y `999_guardas_globales.sql` —lista blanca—).
+- `scripts/bd-reloj.sh "07:05" "00:10" "2026-11-30 23:50"`: 47/47 en cada hora.
+- `npm run supabase:probar` contra mi Supabase recién reiniciado: 47/47. (Sobre una base ya
+  ensuciada por las e2e o por `e2e:primer-arranque` fallan 002, 020, 050 y 091 por datos
+  acumulados de enlaces e instalación, ajeno a este cambio; con la base limpia pasan.)
+- `src/tipos/bd.ts`: regenerado con la CLI 3.4.0; tras la última fusión, comparado contra la base
+  0001–0168: al día.
+- e2e completo (`npx playwright test`, Chromium y los de WebKit): **185 pasan, 61 se saltan**
+  (capturas y opcionales por variable; `primer-arranque` corre aparte), **0 fallan**. Nuevas:
+  `e2e/fuera-de-la-unidad.spec.ts` (5 pruebas: sale/regresó/otra cama con toques; deshacer, otra
+  hora, Hoy y alerta de 8 h; cama ajena; sección de la entrega). `salidas.spec.ts` sin cambios
+  (su entrega sin nadie fuera sigue en 6 secciones). En una corrida completa anterior falló una
+  vez `recorte-fotos.spec.ts:662` (WebKit iPhone, intermitente ya anotada en ESTADO); repetida sola
+  2/2 y en verde en esta corrida.
 - `npm run e2e:primer-arranque` (con `SUPABASE_WORKDIR` apuntando a mi carpeta, para no reiniciar
-  el Supabase de nadie más): 6 pasan, 2 se saltan.
-- Capturas (`CAPTURAS_FUERA=1 npx playwright test e2e/capturas-fuera.spec.ts`): 18 × 390/1440 ×
-  claro/oscuro = 72 en `docs/capturas/f1-fuera-de-la-unidad/`, revisadas: censo (lista y tabla),
+  el Supabase de nadie): 6 pasan, 2 se saltan.
+- Capturas (`CAPTURAS_FUERA=1 npx playwright test e2e/capturas-fuera.spec.ts`, 4/4): 18 × 390/1440
+  × claro/oscuro = 72 en `docs/capturas/f1-fuera-de-la-unidad/`, revisadas: censo (lista y tabla),
   ficha (normal, más de 8 h en tono de atención, grave + fuera), embudo (destino, motivo, hora,
   resumen, hecho), Hoy en el piso (cifra y lista), regreso (hora, aviso, hecho), historial y la
-  entrega (portada de la sección, paciente fuera con "hace 9 h", uno que salió y regresó). No hay
+  entrega (portada de la sección, paciente fuera con "hace 9 h", uno que salió y regresó). Sin
   captura del tablero del jefe ni de Configuración (requieren sesión de jefe; cubiertos por vitest
   de `tablero.ts` y por la prueba SQL del umbral).
-- No corrí: la medición de movimiento (`MEDIR_MOVIMIENTO`), porque no cambié transiciones.
-- Nota de operación: el scratchpad es compartido entre escritores; otro escritor escribió en un
-  registro con el mismo nombre que uno mío a media corrida. Los resultados de arriba son de
-  registros con prefijo `fuera-`.
+- No corrí la medición de movimiento (`MEDIR_MOVIMIENTO`): no cambié transiciones.
+- Nota de operación: el scratchpad es compartido entre escritores; a media tarea otro escritor
+  escribió en un registro con el mismo nombre que uno mío. Los resultados de arriba salen de
+  registros con prefijo `fuera-`. También intenté dejar una "tarea sugerida" (la sección de la
+  entrega); la herramienta no respondió (tiempo agotado) y no devolvió identificador, así que no
+  hay nada que retirar; el orquestador la convirtió en parte de esta tarea.
 
 ## Decisiones tomadas (por confirmar con Ángel)
 
