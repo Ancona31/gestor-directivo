@@ -4,7 +4,7 @@ import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
 import { leerDispositivos } from "../datos";
 import { Dispositivos } from "./Dispositivos";
 
-export const metadata: Metadata = { title: "Dispositivos · Jefatura · Gestor Directivo" };
+export const metadata: Metadata = { title: "Dispositivos · Jefatura" };
 
 export default function PaginaDispositivos() {
   return (

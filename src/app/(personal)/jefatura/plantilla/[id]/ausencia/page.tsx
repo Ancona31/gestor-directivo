@@ -6,7 +6,7 @@ import { fechaMerida } from "@/lib/dominio/fechas";
 import { jefeDeLaPeticion } from "../../../datos";
 import { RegistrarAusencia } from "./RegistrarAusencia";
 
-export const metadata: Metadata = { title: "Ausencia · Jefatura · Gestor Directivo" };
+export const metadata: Metadata = { title: "Ausencia · Jefatura" };
 
 export default function PaginaAusencia({
   params,

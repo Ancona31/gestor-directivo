@@ -8,7 +8,7 @@ import { MarcoCuenta } from "../entrar/MarcoCuenta";
 import { FormularioRecuperarJefe } from "./FormularioRecuperarJefe";
 
 export const metadata: Metadata = {
-  title: "Recuperar acceso · Gestor Directivo",
+  title: "Recuperar acceso",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

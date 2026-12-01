@@ -6,7 +6,7 @@ import { leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { CerrarSesion } from "./CerrarSesion";
 
-export const metadata: Metadata = { title: "Más · Gestor Directivo" };
+export const metadata: Metadata = { title: "Más" };
 
 /**
  * "Más" del bloque Piso (cuarta pestaña del teléfono): Entrega de guardia, Mi acceso (dispositivo

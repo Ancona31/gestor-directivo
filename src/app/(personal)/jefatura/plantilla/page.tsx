@@ -4,7 +4,7 @@ import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
 import { leerPlantilla } from "../datos";
 import { Plantilla } from "./Plantilla";
 
-export const metadata: Metadata = { title: "Médicos de base · Jefatura · Gestor Directivo" };
+export const metadata: Metadata = { title: "Médicos de base · Jefatura" };
 
 /** Plantilla de médicos de base: matrícula, turno y rol de tratante (residentes aparte, 30 nov). */
 export default function PaginaPlantilla() {

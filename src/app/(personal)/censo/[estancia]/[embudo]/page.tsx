@@ -4,7 +4,7 @@ import { Esqueleto } from "@/componentes/ui";
 import { capturaDeLaPeticion } from "../../../_piso/datos";
 import { Proximamente } from "../../../_piso/Proximamente";
 
-export const metadata: Metadata = { title: "Censo · Gestor Directivo" };
+export const metadata: Metadata = { title: "Censo" };
 
 /**
  * Embudos del paciente que aún no están en esta rama (salida, egreso, actualización diaria,

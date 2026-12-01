@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Demostracion } from "./Demostracion";
 
 export const metadata: Metadata = {
-  title: "Embudo guiado · Muestra · Gestor Directivo",
+  title: "Embudo guiado · Muestra",
   robots: { index: false },
 };
 

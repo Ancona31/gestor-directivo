@@ -10,7 +10,7 @@ import { ConfirmarCuenta } from "../ConfirmarCuenta";
 import { MarcoCuenta } from "../MarcoCuenta";
 
 export const metadata: Metadata = {
-  title: "Segundo factor · Gestor Directivo",
+  title: "Segundo factor",
   robots: { index: false },
 };
 

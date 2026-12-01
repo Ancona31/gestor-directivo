@@ -4,7 +4,7 @@ import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
 import { leerGuardias, leerPlantilla } from "../datos";
 import { Guardias } from "./Guardias";
 
-export const metadata: Metadata = { title: "Guardias · Jefatura · Gestor Directivo" };
+export const metadata: Metadata = { title: "Guardias · Jefatura" };
 
 /**
  * Guardias de residentes (0172–0174): catálogo, rotación en orden fijo desde una fecha de

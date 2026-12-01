@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { NOMBRE_PRODUCTO } from "@/lib/marca";
 
 /**
  * Manifiesto de la PWA. Solo hace instalable la app; no hay datos sin conexión
@@ -8,8 +9,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Gestor Directivo",
-    short_name: "Gestor",
+    name: NOMBRE_PRODUCTO,
+    short_name: NOMBRE_PRODUCTO,
     description: "Gestión del servicio hospitalario: censo, programación y pendientes.",
     lang: "es-MX",
     dir: "ltr",

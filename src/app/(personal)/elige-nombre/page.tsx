@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { EstadoVacio, Esqueleto } from "@/componentes/ui";
+import { EstadoVacio, Esqueleto, MarcaAutoria } from "@/componentes/ui";
 import { exigirSesion } from "@/lib/datos/exigir-sesion";
 import { detalleResidente } from "@/lib/dominio/guardias";
 import { EligeNombre } from "./EligeNombre";
 
-export const metadata: Metadata = { title: "¿Quién eres? · Gestor Directivo" };
+export const metadata: Metadata = { title: "¿Quién eres?" };
 
 const TIPOS: Record<string, string> = {
   jefe: "Jefe de servicio",
@@ -16,12 +16,15 @@ const TIPOS: Record<string, string> = {
 
 export default function PaginaEligeNombre() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 p-gutter py-8">
-      <h1 className="text-titulo text-texto">Elige tu nombre</h1>
-      <Suspense fallback={<Esqueleto forma="bloque" className="h-48 w-full" />}>
-        <Lista />
-      </Suspense>
-    </main>
+    <>
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 p-gutter py-8">
+        <h1 className="text-titulo text-texto">Elige tu nombre</h1>
+        <Suspense fallback={<Esqueleto forma="bloque" className="h-48 w-full" />}>
+          <Lista />
+        </Suspense>
+      </main>
+      <MarcaAutoria lugar="entrada" />
+    </>
   );
 }
 
