@@ -263,7 +263,7 @@ end $$;
 do $$
 begin
   assert pg_temp.filas($q$update public.configuracion_servicio
-    set banderas = banderas || '{"proyecciones": true}'$q$) = 0, 'dispositivo edita configuración';
+    set camas_censables = 9$q$) = 0, 'dispositivo edita configuración';
   assert pg_temp.filas($q$update public.personal set nombre_completo = 'Cambiado'$q$) = 0,
     'dispositivo edita personal';
 end $$;
@@ -360,7 +360,7 @@ begin
   assert (select count(*) from public.servicios) = 0, 'kiosko: servicios';
   assert (select count(*) from public.unidades) = 0, 'kiosko: unidades';
   assert (select count(*) from public.sesiones_dispositivo) = 1, 'kiosko: su propia sesión';
-  assert pg_temp.filas($q$update public.configuracion_servicio set banderas = '{}'$q$) = 0;
+  assert pg_temp.filas($q$update public.configuracion_servicio set camas_censables = 9$q$) = 0;
 end $$;
 select pg_temp.debe_fallar(
   $q$select app.declarar_personal('00000000-0000-0000-0000-0000000000e1')$q$,

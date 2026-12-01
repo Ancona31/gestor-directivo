@@ -145,8 +145,8 @@ begin
     'sin configuración: fábrica';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
-set local role authenticated;
--- El jefe sobrescribe en banderas.censo; un tipo equivocado se ignora
+-- banderas.censo sobrescribe lo de fábrica; un tipo equivocado se ignora. Desde 0254 nadie de la
+-- app escribe banderas directo (cada opción tiene su función): se escribe como dueño.
 update public.configuracion_servicio
    set banderas = banderas || '{"censo": {"glucosa_no_operable": 180, "hb_baja": "diez"}}'
  where servicio_id = '00000000-0000-0000-0000-0000000000b1';

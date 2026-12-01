@@ -252,6 +252,8 @@ begin
     -- Censo (0040–0043)
     ('app.censo_valores_de_fabrica()', '{authenticated,service_role}'),
     ('app.config_censo(uuid)', '{authenticated,service_role}'),
+    ('app.rango_bandera_censo(text)', '{authenticated,service_role}'),  -- 0254: la usa config_censo (invoker)
+    ('app.quirofano_valido(jsonb)', '{authenticated,service_role}'),    -- 0254: restricción de configuracion_servicio
     ('app.censo_labs_vigentes(uuid)', '{authenticated,service_role}'),
     ('app.censo_valoracion_vigente(uuid, public.tipo_valoracion)', '{authenticated,service_role}'),
     ('app.semaforo_prequirurgico(public.estancias)', '{authenticated,service_role}'),
@@ -1012,7 +1014,8 @@ begin
     -- Dispositivos (jefe): revocar.
     ('sesiones_dispositivo', 'UPDATE', '{revocada_en}', 'revocarDispositivo / cerrarDispositivosDe'),
     -- Configuración (jefe): parámetros sin función propia, con versión e historial.
-    ('configuracion_servicio', 'UPDATE', '{camas_censables,umbrales,quirofano,turnos_atencion,banderas}', 'guardarConfiguracion')
+    -- Banderas no (0254): cada opción tiene su función con su rango.
+    ('configuracion_servicio', 'UPDATE', '{camas_censables,umbrales,quirofano,turnos_atencion}', 'guardarConfiguracion')
   ) v (t, p, cols, por_que) cross join unnest(cols::text[]) c;
 
   select string_agg(format('%s.%s %s', c.relname, a.attname, p.privilegio), ', ' order by 1) into culpables
