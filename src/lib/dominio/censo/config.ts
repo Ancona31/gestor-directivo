@@ -69,6 +69,7 @@ export interface ConfigCenso {
    * jefe en Configuración › Servicio. Regla: `fueraPasaDelUmbral` (fuera.ts).
    */
   fuera_alerta_horas: number;
+  /**
    * Días de vigencia de los laboratorios prequirúrgicos desde la fecha de toma (0152/0155; de
    * fábrica 30). Lo cambia el jefe en Configuración › Servicio. Regla: `diasRestantesLab`
    * (vigencia.ts), espejo de app.lab_dias_restantes.
