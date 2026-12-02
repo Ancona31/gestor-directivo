@@ -336,7 +336,7 @@ test("estando fuera pasa a cama de otro servicio: la salida se cierra sola y des
   ).toBeVisible();
 });
 
-test("entrega de guardia: sección «Fuera de la unidad» entre detenidos y laboratorios (1 portada + 1 por paciente)", async ({
+test("entrega de guardia: sección «Fuera de la unidad» entre detenidos y laboratorios (sin portada: 1 tarjeta por paciente)", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
@@ -365,53 +365,51 @@ test("entrega de guardia: sección «Fuera de la unidad» entre detenidos y labo
   await entrarComoResidente(page, s);
   await page.goto("/hoy/entrega");
   await page.waitForLoadState("load");
-  await expect(pregunta(page)).toHaveText("Ingresos de la guardia · 3", { timeout: 20_000 });
-  // Con alguien fuera son 7 secciones; sin nadie, 6 (salidas.spec: la vacía no agrega toques).
-  await expect(actual(page).getByText("Sección 1 de 7")).toBeVisible();
+  // Sin portadas (2 dic): la entrega abre en el primer paciente; la sección va en un separador.
+  await expect(actual(page).locator("[data-separador-seccion='ingresos']")).toContainText(
+    "Ingresos de la guardia · 3",
+    { timeout: 20_000 },
+  );
   let toques = 1; // "Entregar"
-  const titulos: string[] = [];
+  const secciones: string[] = [];
+  let concentrado = 0;
   for (let i = 0; i < 40; i++) {
     const t = (await pregunta(page).textContent()) ?? "";
-    titulos.push(t);
     if (/ entrega a Guardia /.test(t)) break;
-    if (t === "Fuera de la unidad · 2") {
-      await expect(
-        embudo(page).getByText(`301 · Paciente Prueba Afuera ${s.sufijo} · fuera de la unidad`),
-      ).toBeVisible();
-      await expect(
-        embudo(page).getByText(`302 · Paciente Prueba Volvio ${s.sufijo}`),
-      ).toBeVisible();
+    if (/^Pendientes · \d+$/.test(t)) concentrado = 1;
+    const separador = actual(page).locator("[data-separador-seccion]");
+    if (await separador.count()) {
+      const sec = (await separador.getAttribute("data-separador-seccion")) ?? "";
+      secciones.push(sec);
+      if (sec === "fuera") {
+        await expect(separador).toContainText("Fuera de la unidad · 2");
+        // Primero el que está fuera (cama apartada), luego el que salió y regresó.
+        await expect(
+          actual(page)
+            .locator("article [data-fuera]")
+            .filter({ hasText: "Fuera · Estudio en HGZ de prueba 1 · desde" }),
+        ).toBeVisible();
+        await expect(actual(page).getByText(/su cama sigue apartada/)).toBeVisible();
+        await opcion(page, "Siguiente").click();
+        toques++;
+        await expect(actual(page).locator("[data-etiqueta-seccion]")).toHaveText(
+          "Fuera de la unidad · 2 de 2",
+        );
+        await expect(
+          actual(page)
+            .locator("article [data-regreso]")
+            .filter({ hasText: "Regresó · Interconsulta en UMAE de prueba" }),
+        ).toBeVisible();
+      }
     }
-    const antes = titulos.filter((x) => x === "Fuera de la unidad · 2").length;
     await opcion(page, "Siguiente").click();
     toques++;
-    if (t === "Fuera de la unidad · 2" && antes === 1) {
-      // Primero el que está fuera (cama apartada), luego el que salió y regresó.
-      await expect(
-        embudo(page)
-          .locator("article [data-fuera]")
-          .filter({ hasText: "Fuera · Estudio en HGZ de prueba 1 · desde" }),
-      ).toBeVisible();
-      await expect(embudo(page).getByText(/su cama sigue apartada/)).toBeVisible();
-      await opcion(page, "Siguiente").click();
-      toques++;
-      await expect(
-        embudo(page)
-          .locator("article [data-regreso]")
-          .filter({ hasText: "Regresó · Interconsulta en UMAE de prueba" }),
-      ).toBeVisible();
-    }
   }
-  const portadas = titulos.filter((t) => / · \d+$/.test(t)).map((t) => t.replace(/ · \d+$/, ""));
-  expect(portadas).toEqual([
-    "Ingresos de la guardia",
-    "Posoperados",
-    "Altas",
-    "Prealtas",
-    "Egresos detenidos",
-    "Fuera de la unidad",
-    "Laboratorios de la guardia",
-  ]);
-  // 1 (Entregar) + 7 portadas + 3 ingresos + 2 fuera: la sección suma 1 portada + 2 pacientes.
-  expect(toques).toBe(1 + 7 + 3 + 2);
+  // Solo las secciones con alguien; «fuera» entre los ingresos y los laboratorios.
+  expect(secciones).toEqual(["ingresos", "fuera"]);
+  // Fuera también se nombra en la revisión, entre detenidos y laboratorios.
+  await expect(actual(page).locator("#s-fuera")).toContainText("2 pacientes");
+  // 1 (Entregar) + 4 «Siguiente» entre 5 tarjetas + 1 a la revisión (+ concentrado). Antes, con
+  // 7 portadas: 13.
+  expect(toques).toBe(1 + 4 + 1 + concentrado);
 });

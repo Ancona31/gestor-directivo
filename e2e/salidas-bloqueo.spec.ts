@@ -86,7 +86,7 @@ test("entrega a medias: tras el bloqueo vuelve al mismo paciente", async ({ page
   await pacienteEn(s, { nombre: `Paciente Prueba Entrega B ${s.sufijo}`, cama: "242" });
   await entrarComoResidente(page, s);
   await page.goto("/hoy/entrega");
-  await opcion(page, "Siguiente").click();
+  // Sin portada (2 dic): el primer «Siguiente» ya lleva al segundo paciente.
   await opcion(page, "Siguiente").click();
   const tarjeta = actual(page).locator("article");
   await expect(tarjeta).toContainText(`Paciente Prueba Entrega B ${s.sufijo}`);

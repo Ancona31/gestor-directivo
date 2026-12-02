@@ -233,8 +233,10 @@ test.describe("puntos 26 a 30: la entrega", () => {
     await relojEnVentanaEntrega(page, s.servicioId);
     await entrarComoResidente(page, s);
     await page.goto("/hoy/entrega");
-    await expect(pregunta(page)).toHaveText(/^Ingresos de la guardia · 2$/);
-    await siguiente(page);
+    // Sin portada (2 dic): la entrega abre en el primer paciente, con su sección en un separador.
+    await expect(actual(page).locator("[data-separador-seccion='ingresos']")).toContainText(
+      "Ingresos de la guardia · 2",
+    );
 
     // Punto 26: chips de estado (como el censo), días y pendientes.
     const tarjeta = actual(page).locator("[data-tarjeta-entrega]");

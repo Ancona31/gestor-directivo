@@ -269,15 +269,13 @@ for (const [ancho, alto] of VENTANAS)
         );
       };
 
-      // Entrega de guardia: portada → paciente → siguiente → atrás → cerrar.
+      // Entrega de guardia (sin portadas, 2 dic): paciente → paciente → siguiente → atrás → cerrar.
       await page.goto("/hoy/entrega");
-      await expect(pregunta(page)).toHaveText(/^Ingresos de la guardia · \d+$/, {
-        timeout: 30_000,
-      });
+      await expect(actual(page).locator("article")).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(900);
-      await medir("entrega: portada → paciente", () => boton(page, "Siguiente").click());
-      await expect(actual(page).locator("article")).toBeVisible();
       await medir("entrega: paciente → paciente", () => boton(page, "Siguiente").click());
+      await expect(actual(page).locator("article")).toBeVisible();
+      await medir("entrega: paciente → revisión", () => boton(page, "Siguiente").click());
       await medir("entrega: atrás", () => boton(page, "Atrás").click());
       await medir("embudo: cerrar (✕)", () => boton(page, "Cerrar y guardar borrador").click());
 

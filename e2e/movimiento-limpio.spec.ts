@@ -24,7 +24,8 @@ import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
  * Salidas limpias (movimiento, 30-nov): al cambiar de paso en un embudo NUNCA hay dos textos
  * legibles encimados ni el botón del pie duplicado. Se pausa el cambio de paso (Web Animations)
  * en muchos instantes y se mide en cada uno la opacidad efectiva de cada pantalla. Caso del
- * video del dueño: entrega de guardia en escritorio, portada → primer paciente → atrás; y lo
+ * video del dueño: entrega de guardia en escritorio, paciente → paciente → atrás (sin portadas,
+ * 2 dic); y lo
  * mismo en el teléfono con WebKit y con movimiento reducido. Datos ficticios.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -38,7 +39,6 @@ const INSTANTES = [
 ];
 
 const actual = (page: Page) => page.getByRole("dialog").locator("[data-paso]:not([data-saliente])");
-const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
 const boton = (page: Page, n: string) =>
   page.getByRole("dialog").getByRole("button", { name: n, exact: true }).first();
 
@@ -83,13 +83,14 @@ async function entrega(ctx: BrowserContext) {
     await pacienteEn(s, { nombre: `${nombre} ${s.sufijo}`, cama: `31${i}-A` });
   await entrarComoResidente(page, s);
   await page.goto("/hoy/entrega");
-  await expect(pregunta(page)).toHaveText(/^Ingresos de la guardia · \d+$/, { timeout: 30_000 });
+  // Sin portadas (2 dic): la entrega abre en el primer paciente.
+  await expect(actual(page).locator("article")).toBeVisible({ timeout: 30_000 });
   // Hidratado y con la presentación terminada.
   await expect(boton(page, "Siguiente")).toBeEnabled();
   await page.waitForTimeout(800);
-  await revisarCambio(page, () => boton(page, "Siguiente").click(), "portada → paciente");
-  await expect(actual(page).locator("article")).toBeVisible();
   await revisarCambio(page, () => boton(page, "Siguiente").click(), "paciente → paciente");
+  await expect(actual(page).locator("article")).toBeVisible();
+  await revisarCambio(page, () => boton(page, "Siguiente").click(), "paciente → revisión");
   await revisarCambio(page, () => boton(page, "Atrás").click(), "atrás");
   return page;
 }

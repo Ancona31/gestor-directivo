@@ -32,6 +32,17 @@ export function ventanaEntregaBD(servicioId: string): {
   return { inicio, fin, ahora };
 }
 
+/**
+ * ¿La base acepta AHORA el cierre de la entrega? (0330: de las 05:00 del día del relevo a la hora
+ * de corte; en e2e el corte es 19:00). La base va con la hora real: de 19:00 a 05:00 no cierra, y
+ * las pruebas que cierran de verdad se omiten a esas horas (las de lectura y las del reloj del
+ * navegador siguen corriendo). Lo que la base rechaza fuera del horario lo prueba 330 en SQL.
+ */
+export function cierreAbiertoEnBD(servicioId: string): boolean {
+  const v = ventanaEntregaBD(servicioId);
+  return v.ahora >= v.inicio && v.ahora < v.fin - 60_000;
+}
+
 /** Instante de pared «HH:MM» del día del relevo de ahora (zona de la unidad). */
 export function instanteDelRelevo(servicioId: string, hhmm: string): number {
   if (!/^\d{2}:\d{2}$/.test(hhmm)) throw new Error("hora inválida");

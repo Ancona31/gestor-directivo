@@ -270,8 +270,8 @@ test("entrega de guardia: sus egresos con la hora real y la marca «registrado d
   await page.goto("/hoy/entrega");
   const siguiente = page.locator("#f-siguiente");
   const bloque = page.locator("[data-egresos-guardia]");
-  await expect(siguiente).toBeVisible();
-  // Recorre las portadas y pacientes hasta la revisión final.
+  await expect(siguiente.or(bloque).first()).toBeVisible();
+  // Recorre los pacientes (sin portadas, 2 dic) hasta la revisión final.
   for (let i = 0; i < 40 && !(await bloque.isVisible()); i++) {
     if (await siguiente.isVisible()) await siguiente.click();
     await page.waitForTimeout(300);
