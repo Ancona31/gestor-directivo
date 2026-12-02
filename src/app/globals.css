@@ -412,6 +412,13 @@
       opacity: 0;
     }
   }
+  /* Barra «Sigue»: sube desde el pulgar (16 px) y se enfoca; sin rebote. */
+  @keyframes barra-sigue-entra {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.98);
+    }
+  }
   @keyframes hoja-subir {
     from {
       transform: translateY(100%);

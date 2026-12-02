@@ -17,7 +17,8 @@ import { usarRecorte } from "./apoyo/recorte";
 /**
  * Embudos de salida reales (maqueta docs/maquetas/embudos-salida.html v2) contra el Supabase local,
  * con la fricción medida desde la ficha ("Fila" = abrir al paciente en el censo = 1 toque):
- *   salida por alta 4 · egreso de un listo para alta 4 · sin ambulancia → alta demorada 4 ·
+ *   salida por alta 4 · egreso de un listo para alta 3 (Fila, Egresar, cómo se va: guarda y deja
+ *   «Deshacer» en la barra «Sigue», e3-embudos-cortos) · sin ambulancia → alta demorada 4 ·
  *   defunción 5 · alta demorada 4 (la ficha no tiene el atajo directo) · actualizar hoy 3 ·
  *   cambio de cama 4 · traslado a otra unidad 8 (1 escrito; la unidad de destino es de un toque) · otro
  *   servicio 7 · traslado 7 (desde un listo para alta) · entrega: una pantalla por paciente (sin
@@ -80,21 +81,21 @@ test("salida del operado por alta: 4 toques; luego egresar y Deshacer", async ({
   await m.toca(opcion(page, "Guardar · Alta"));
   await expect(resultado(page)).toHaveText("Listo para alta");
   expect(m.toques, "salida por alta").toBeLessThanOrEqual(4);
-  // La pantalla "Hecho" tiene opciones: no regresa sola (antes se iba a los 6 s).
-  const hecho = page.url();
-  await page.waitForTimeout(7_000);
-  await expect(page).toHaveURL(hecho);
-  await expect(resultado(page)).toHaveText("Listo para alta");
+  // Sin pantalla «Listo»: de regreso en la ficha, la barra «Sigue» ofrece lo siguiente.
+  await expect(page).toHaveURL(/\/censo\?paciente=/);
   expect((await estancia(estanciaId))?.estado).toBe("listo_para_alta");
 
-  // Egresar ahora: el tipo viene precargado (Alta) y solo pregunta cómo se va.
-  await page.getByRole("link", { name: "Egresar ahora" }).click();
+  // Sigue: Egresar. El tipo viene precargado (Alta) y solo pregunta cómo se va.
+  await page
+    .locator("[data-barra-sigue-principal]:visible")
+    .filter({ hasText: "Sigue: Egresar" })
+    .click();
   await expect(pregunta(page)).toHaveText("¿Cómo se va?");
   await opcion(page, /^Por sus medios/).click();
   // Operado: su radiografía de control nació sola al registrar la cirugía (0139) y sigue abierta.
   await expect(pregunta(page)).toHaveText("Tiene 1 pendiente abierto");
+  // Listo para alta: la última respuesta egresa, sin «Revisa y confirma» (e3-embudos-cortos).
   await opcion(page, /^Ya se resolvieron/).click();
-  await opcion(page, "Egresar · Alta").click();
   await expect(resultado(page)).toHaveText("Egresado · Alta");
   let e = await estancia(estanciaId);
   expect(e?.egreso_tipo).toBe("alta");
@@ -105,7 +106,7 @@ test("salida del operado por alta: 4 toques; luego egresar y Deshacer", async ({
   expect(e?.egreso_en).toBeNull();
 });
 
-test("egreso de un listo para alta: 4 toques; con pendientes, un toque más", async ({ page }) => {
+test("egreso de un listo para alta: 3 toques; con pendientes, un toque más", async ({ page }) => {
   const s = await preparar();
   const a = await pacienteEn(s, {
     nombre: `Paciente Prueba Listo ${s.sufijo}`,
@@ -123,9 +124,8 @@ test("egreso de un listo para alta: 4 toques; con pendientes, un toque más", as
   await m.fila(a.estanciaId);
   await m.toca(page.getByRole("link", { name: /^Egresar/ }).first());
   await m.toca(opcion(page, /^Por sus medios/));
-  await m.toca(opcion(page, "Egresar · Alta"));
   await expect(resultado(page)).toHaveText("Egresado · Alta");
-  expect(m.toques, "egreso de listo para alta").toBeLessThanOrEqual(4);
+  expect(m.toques, "egreso de listo para alta").toBeLessThanOrEqual(3);
 
   // Con un pendiente abierto: "Ya se resolvieron" en un toque (5 toques, como la maqueta).
   const m2 = new Medidor(page);
@@ -134,9 +134,8 @@ test("egreso de un listo para alta: 4 toques; con pendientes, un toque más", as
   await m2.toca(opcion(page, /^Por sus medios/));
   await expect(pregunta(page)).toHaveText("Tiene 1 pendiente abierto");
   await m2.toca(opcion(page, /^Ya se resolvieron/));
-  await m2.toca(opcion(page, "Egresar · Alta"));
   await expect(resultado(page)).toHaveText("Egresado · Alta");
-  expect(m2.toques).toBeLessThanOrEqual(5);
+  expect(m2.toques).toBeLessThanOrEqual(4);
   expect(await pendientesAbiertos(b.estanciaId)).toEqual([]);
 });
 

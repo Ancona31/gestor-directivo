@@ -426,14 +426,16 @@ export function EmbudoGuiado({
                 {posicion.texto}
               </span>
               {alIrAlResumen ? (
+                // Botón secundario claro (entrevista del 2-dic, punto 6): antes era un enlace
+                // pequeño que casi nadie veía. Misma función; el área de toque llega a 44 px.
                 <button
                   type="button"
                   onClick={alIrAlResumen}
                   data-medir="ir-al-resumen"
-                  className="boton-resorte -my-[7px] -mr-2.5 inline-flex min-h-toque items-center gap-0.5 rounded-full px-2.5 text-pie font-semibold text-acento"
+                  className="boton-resorte relative -my-1.5 inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-acento-suave pr-2.5 pl-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']"
                 >
                   {posicion.textoFaltan ? `${posicion.textoFaltan} · ` : ""}Ir al resumen
-                  <Icono nombre="chevron-derecha" tamano={14} grosor={2.4} />
+                  <Icono nombre="chevron-derecha" tamano={15} grosor={2.5} />
                 </button>
               ) : (
                 <span className="shrink-0 whitespace-nowrap">{posicion.textoFaltan}</span>

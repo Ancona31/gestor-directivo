@@ -604,7 +604,7 @@ export async function registrarActualizacionDiaria(
   cliente: ClienteSupabase,
   estanciaId: string,
   valor: ValorActualizacion,
-  opciones: { nota?: string; clave?: string } = {},
+  opciones: { nota?: string; clave?: string; origen?: OrigenActualizacion } = {},
 ): Promise<{ actualizacion: ActualizacionDiaria; estado: EstadoEstancia; repetida: boolean }> {
   return (await llamar(
     cliente,
@@ -614,12 +614,32 @@ export async function registrarActualizacionDiaria(
       p_valor: valor,
       p_nota: opciones.nota,
       p_clave_idempotencia: opciones.clave,
+      p_origen: opciones.origen,
     }),
   )) as unknown as {
     actualizacion: ActualizacionDiaria;
     estado: EstadoEstancia;
     repetida: boolean;
   };
+}
+
+/**
+ * De dónde vino la actualización diaria (0340): el embudo «Actualizar hoy» o «Sigue igual» de un
+ * toque desde la lista «Sin actualizar hoy». Sirve para medir el uso sin captura extra.
+ */
+export type OrigenActualizacion = "embudo" | "un_toque";
+
+/**
+ * «Deshacer» de una actualización diaria (0340): no se borra, queda anulada con quién y cuándo.
+ * Solo quien la registró (o el jefe), la de hoy y dentro de 10 minutos.
+ */
+export async function anularActualizacion(
+  cliente: ClienteSupabase,
+  actualizacionId: string,
+): Promise<{ actualizacion: ActualizacionDiaria; repetida: boolean }> {
+  return (await llamar(cliente, "fn_anular_actualizacion", {
+    p_actualizacion: actualizacionId,
+  })) as unknown as { actualizacion: ActualizacionDiaria; repetida: boolean };
 }
 
 // ── Salida del operado ─────────────────────────────────────────────────────────

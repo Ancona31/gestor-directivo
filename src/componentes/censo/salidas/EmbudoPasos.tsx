@@ -5,7 +5,10 @@
  * pregunta por pantalla, avance al tocar (170 ms, como iOS), "Otra…" abre un campo, "Después"
  * deja pendiente, una opción `inmediata` guarda en ese toque, y al final el resumen donde cada
  * renglón se corrige. Con `unaPregunta`, contestar la última guarda sin resumen (embudos de un
- * toque: alta demorada, actualizar hoy, grave, cama).
+ * toque: alta demorada, actualizar hoy, grave, cama). Con `sinRevision`, los embudos cortos que
+ * se deshacen (salir de la unidad, egreso de un listo para alta) también guardan al contestar la
+ * última pregunta, sin «Revisa y confirma» (entrevista del 2-dic, punto 7): «Deshacer» va en la
+ * barra «Sigue».
  */
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -60,6 +63,11 @@ export interface PropsEmbudoPasos {
   /** Respuestas precargadas: esos pasos no se preguntan (se corrigen desde el resumen). */
   inicial?: Respuestas;
   unaPregunta?: boolean;
+  /**
+   * Con estas respuestas, contestar la última pregunta guarda sin «Revisa y confirma» (embudo
+   * corto que se deshace). Si devuelve false (p. ej. otro tipo de egreso), queda el resumen.
+   */
+  sinRevision?: (a: Respuestas) => boolean;
   textoConfirmar?: (a: Respuestas) => string;
   /** Defunción: tono sobrio (botón neutro). */
   sobrio?: (a: Respuestas) => boolean;
@@ -96,6 +104,7 @@ export function EmbudoPasos({
   pasos,
   inicial = {},
   unaPregunta = false,
+  sinRevision,
   textoConfirmar,
   sobrio,
   arribaDelResumen,
@@ -248,6 +257,31 @@ export function EmbudoPasos({
       setFlujo(marcarPaso(f, id, "hecho"));
       void guardar(n, null);
       return;
+    }
+    if (sinRevision?.(n)) {
+      // Embudo corto: en cuanto está todo contestado, guarda (sin «Revisa y confirma»); si se
+      // llegó al final saltándose algo (p. ej. «Egresó antes: cambiar la hora»), va a lo que falta.
+      const falta = faltaContestar(pasos(n), n);
+      if (!falta) {
+        setA(n);
+        setFlujo(marcarPaso(f, id, "hecho"));
+        void guardar(n, null);
+        return;
+      }
+      if (fl.actual === RESUMEN) {
+        setA(n);
+        setFlujo(
+          irAPasoFlujo(
+            { pasos: def.pasos, dependencias: dependenciasDe(pasos(n)) },
+            n,
+            marcarPaso(f, id, "hecho"),
+            falta.id,
+          ),
+        );
+        setDir(1);
+        setError(null);
+        return;
+      }
     }
     setA(n);
     setFlujo(fl);
@@ -417,7 +451,15 @@ export function EmbudoPasos({
             cargando={enviando}
             onClick={() => continuar(actual)}
           >
-            {unaPregunta && lista.at(-1)?.id === actual.id ? "Guardar" : "Continuar"}
+            {unaPregunta && lista.at(-1)?.id === actual.id
+              ? "Guardar"
+              : sinRevision?.(a) &&
+                  !faltaContestar(
+                    lista.filter((x) => x.id !== actual.id),
+                    a,
+                  )
+                ? (textoConfirmar?.(a) ?? "Guardar")
+                : "Continuar"}
           </BotonPie>
         </>
       );
@@ -478,15 +520,18 @@ export function EmbudoPasos({
               ))}
             </GrupoOpcionesEmbudo>
           )}
-          {actual.enlacePie ? (
-            <button
-              type="button"
-              onClick={() => irAPaso(actual.enlacePie!.paso)}
-              className="mx-auto mt-1 min-h-11 px-3 text-subencabezado font-semibold text-acento"
-            >
-              {actual.enlacePie.texto}
-            </button>
-          ) : null}
+          {[actual.enlacePie, actual.otroEnlacePie].map((e) =>
+            e ? (
+              <button
+                key={e.paso + e.texto}
+                type="button"
+                onClick={() => irAPaso(e.paso)}
+                className="mx-auto mt-1 min-h-11 px-3 text-subencabezado font-semibold text-acento"
+              >
+                {e.texto}
+              </button>
+            ) : null,
+          )}
           {flujo.historial.length === 0 ? debajoDelPrimero : null}
           {errorAviso}
         </div>
@@ -514,7 +559,10 @@ export function EmbudoPasos({
         textoFaltan: "",
         fraccion: lista.length > 1 && paso !== lista[0]?.id ? 0.5 : 0,
       }
-    : pos;
+    : sinRevision?.(a)
+      ? // Embudo corto: sin «Revisa y confirma»; la última respuesta guarda (con «Deshacer»).
+        { ...pos, texto: "Se guarda al terminar, sin revisión" }
+      : pos;
 
   return (
     <EmbudoGuiado

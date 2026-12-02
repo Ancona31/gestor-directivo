@@ -279,7 +279,10 @@ begin
     ('app.fn_cancelar_pendiente(uuid, text)', '{authenticated}'),
     ('app.fn_envio_tercer_nivel(uuid, boolean, timestamptz, text, text)', '{authenticated}'),
     ('app.fn_a_cargo_otro_servicio(uuid, text, text)', '{authenticated}'),
-    ('app.fn_actualizacion_diaria(uuid, public.valor_actualizacion, text, uuid)', '{authenticated}'),
+    ('app.fn_actualizacion_diaria(uuid, public.valor_actualizacion, text, uuid, text)', '{authenticated}'),
+    -- «Sigue igual» de un toque, «Deshacer» de la actualización y su medición (0340)
+    ('app.fn_anular_actualizacion(uuid)', '{authenticated}'),
+    ('app.uso_actualizaciones(date, date)', '{authenticated}'),
     -- Censo, decisiones del 29-nov (0044–0048)
     ('app.cie10_en_lista(text, jsonb)', '{authenticated,service_role}'),
     ('app.motivos_en_evolucion()', '{authenticated,service_role}'),

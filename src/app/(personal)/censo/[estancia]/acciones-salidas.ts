@@ -20,6 +20,7 @@ import {
   marcarGrave,
   marcarSalidaOperado,
   registrarActualizacionDiaria,
+  anularActualizacion,
   entregarGuardia,
   type EntregaCerrada,
   acusarEntrega,
@@ -309,14 +310,46 @@ export async function actualizarHoyAccion(
   valor: ValorActualizacion,
   nota: string,
   clave: string,
-): Promise<RespuestaSalida<{ estado: EstadoEstancia }>> {
+): Promise<RespuestaSalida<{ estado: EstadoEstancia; actualizacionId: string }>> {
   if (!VALORES.includes(valor)) return { ok: false, codigo: "dato", error: "Elige cómo sigue." };
   return conCaptura(estanciaId, async (c) => {
     const r = await registrarActualizacionDiaria(c, estanciaId, valor, {
       nota: texto(nota, 500),
       clave: UUID.test(clave) ? clave : undefined,
+      origen: "embudo",
     });
-    return { estado: r.estado };
+    return { estado: r.estado, actualizacionId: r.actualizacion.id };
+  });
+}
+
+/**
+ * «Sigue igual» de un toque desde la lista «Sin actualizar hoy» (0340). Queda quién y cuándo, y
+ * el origen «un_toque» para medir el uso. Si ya estaba actualizado hoy, no se duplica
+ * (`repetida`).
+ */
+export async function sigueIgualAccion(
+  estanciaId: string,
+  clave: string,
+): Promise<RespuestaSalida<{ actualizacionId: string; repetida: boolean }>> {
+  return conCaptura(estanciaId, async (c) => {
+    const r = await registrarActualizacionDiaria(c, estanciaId, "sigue_igual", {
+      clave: UUID.test(clave) ? clave : undefined,
+      origen: "un_toque",
+    });
+    return { actualizacionId: r.actualizacion.id, repetida: r.repetida };
+  });
+}
+
+/** «Deshacer» de la actualización diaria: queda anulada (0340), no se borra. */
+export async function anularActualizacionAccion(
+  estanciaId: string,
+  actualizacionId: string,
+): Promise<RespuestaSalida> {
+  if (!UUID.test(actualizacionId))
+    return { ok: false, codigo: "dato", error: "Actualización no válida." };
+  return conCaptura(estanciaId, async (c) => {
+    await anularActualizacion(c, actualizacionId);
+    return undefined;
   });
 }
 

@@ -135,7 +135,7 @@ test.describe("D1: las preguntas del ingreso se contestan", () => {
       .locator("[data-hoja-pregunta='alergias']")
       .getByRole("button", { name: "Sin alergias conocidas" })
       .click();
-    await expect(page.getByText(/^Sin alergias conocidas · /)).toBeVisible();
+    await expect(page.getByText(/^Sin alergias conocidas · Paciente/)).toBeVisible();
     await expect(f.getByRole("button", { name: "Contestar: Preguntar alergias" })).toHaveCount(0);
     await f.getByText("Sin alergias conocidas").first().scrollIntoViewIfNeeded();
     if (CAPTURAS) await page.waitForTimeout(3_500); // que se vaya el aviso de arriba
@@ -327,7 +327,8 @@ test.describe("ingreso (D4, D8, D9, D10)", () => {
     await expect(page.getByText(/^Quedaron \d+ pendientes$/)).toBeVisible();
     await expect(page.locator("h4:visible", { hasText: /^Se crearán/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Ir al censo" })).toBeInViewport();
-    await expect(page.getByRole("link", { name: "Completar protocolo" })).toBeInViewport();
+    // Una sola salida principal (e3): «Completar protocolo · faltan N».
+    await expect(page.getByRole("link", { name: /^Completar protocolo · falta/ })).toBeInViewport();
     await captura(page, "390-D10-aterrizaje");
     expect((await estanciaDe(nss, s.unidadId))?.estancias?.length).toBe(1);
     await ctx.close();

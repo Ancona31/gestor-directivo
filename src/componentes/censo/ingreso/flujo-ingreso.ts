@@ -105,6 +105,13 @@ export const ESTUDIOS_LESION = [
   { valor: "tac", titulo: "Tomografía (TAC)" },
   { valor: "rm", titulo: "Resonancia (RM)" },
 ] as const;
+/**
+ * ¿Ya tiene imagen de la lesión? Radiografía, TAC o RM: cualquiera cierra «Radiografía de la
+ * lesión» (entrevista del 2-dic, punto 21). El pendiente conserva su nombre.
+ */
+export function tieneImagenDeLesion(estudios: readonly string[] | null | undefined): boolean {
+  return ESTUDIOS_LESION.some((e) => estudios?.includes(e.valor));
+}
 export const ESTUDIOS_PROTOCOLO = [
   { valor: "ecg", titulo: "Electrocardiograma" },
   { valor: "tele", titulo: "Tele de tórax" },
@@ -796,9 +803,10 @@ export function pendientesPrevistos(
       );
     if (tiroides(d) && !conValor(labs.tsh)) P(ETIQUETA_PENDIENTE.tomar_tsh, "matraz");
     if (!d.estudios?.includes("ecg")) P(ETIQUETA_PENDIENTE.ecg, "ecg");
-    // La radiografía de la lesión queda pendiente salvo que aquí se marque que ya la tiene (ronda
-    // del 2-dic, punto 21: marcarla en el embudo es marcarla; la base la cierra con p_protocolo).
-    if (!d.estudios?.includes("rx")) P(ETIQUETA_PENDIENTE.rx_lesion, "radiografia");
+    // La radiografía de la lesión queda pendiente salvo que aquí se marque que ya tiene imagen de
+    // la lesión: radiografía, TAC o RM (ronda del 2-dic, punto 21, y entrevista de la tarde,
+    // punto 21: marcarla en el embudo es marcarla; la base la cierra con p_protocolo).
+    if (!tieneImagenDeLesion(d.estudios)) P(ETIQUETA_PENDIENTE.rx_lesion, "radiografia");
     if (!d.estudios?.includes("tele")) P(ETIQUETA_PENDIENTE.rx_torax, "radiografia");
     if (necesitaValoraciones(d, cfg)) {
       if (!d.vpo) P(ETIQUETA_PENDIENTE.vpo, "estetoscopio");
@@ -867,7 +875,7 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
     };
   const abiertos: TipoPendiente[] = [];
   if (!d.estudios?.includes("ecg")) abiertos.push("ecg");
-  if (!d.estudios?.includes("rx")) abiertos.push("rx_lesion");
+  if (!tieneImagenDeLesion(d.estudios)) abiertos.push("rx_lesion");
   if (!d.estudios?.includes("tele")) abiertos.push("rx_torax");
   if (necesitaValoraciones(d, cfg)) {
     if (!d.vpo) abiertos.push("vpo");
@@ -1005,8 +1013,9 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   const protocolo: ("labs" | "ecg" | "rx_lesion" | "rx_torax")[] = [];
   if (proto) {
     if (d.estudios?.includes("ecg")) protocolo.push("ecg");
-    // «Radiografía» de la lesión marcada: ya la tiene (antes nacía abierta y el resumen mentía).
-    if (d.estudios?.includes("rx")) protocolo.push("rx_lesion");
+    // Imagen de la lesión marcada (radiografía, TAC o RM): ya la tiene (antes nacía abierta y el
+    // resumen mentía; la TAC o la RM no la cerraban).
+    if (tieneImagenDeLesion(d.estudios)) protocolo.push("rx_lesion");
     if (d.estudios?.includes("tele")) protocolo.push("rx_torax");
   }
   const otroServicio = d.via === "otro_servicio";

@@ -9,7 +9,7 @@ import {
 } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
 import { enLaEntrega } from "./apoyo/entrega";
-import { pacienteEn } from "./apoyo/salidas";
+import { estancia, pacienteEn } from "./apoyo/salidas";
 
 /**
  * Los embudos con el vigilante del bloqueo (0080): si la sesión se bloquea a mitad de un embudo,
@@ -76,9 +76,13 @@ test("egreso a medias: tras el bloqueo vuelve al mismo paso con lo elegido", asy
   await expect(pregunta(page)).toHaveText("Tiene 1 pendiente abierto");
   await bloquearYDesbloquear(page, s, ruta);
   await expect(pregunta(page)).toHaveText("Tiene 1 pendiente abierto");
+  // Listo para alta: la última respuesta egresa (sin revisión, e3-embudos-cortos) con lo que se
+  // eligió antes del bloqueo.
   await opcion(page, /^Ya se resolvieron/).click();
-  await expect(pregunta(page)).toHaveText("Revisa y confirma");
-  await expect(actual(page).locator("#s-medio")).toContainText("Por sus medios");
+  await expect(page.locator("[data-prueba=resultado-salida]:visible")).toHaveText(
+    "Egresado · Alta",
+  );
+  await expect.poll(async () => (await estancia(estanciaId))?.egreso_medio).toBe("propios_medios");
 });
 
 test("entrega a medias: tras el bloqueo vuelve al mismo paciente", async ({ page }) => {

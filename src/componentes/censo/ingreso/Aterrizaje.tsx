@@ -16,6 +16,13 @@ import { olvidarBorrador, reabrirTrasAnular } from "./borrador-ingreso";
 
 const nuevaClave = () => crypto.randomUUID();
 
+/** «Completar protocolo · faltan 6» (o «falta 1»); sin cuenta, «Completar protocolo». */
+export function textoCompletar(faltan: number): string {
+  return faltan > 0
+    ? `Completar protocolo · ${faltan === 1 ? "falta 1" : `faltan ${faltan}`}`
+    : "Completar protocolo";
+}
+
 export interface ResultadoAterrizaje {
   nombre: string;
   cama: string | null;
@@ -31,12 +38,14 @@ export interface ResultadoAterrizaje {
   anulableHasta: string | null;
   /** Temporal (modo "rol al asignar cama" sin cama). */
   tratanteTemporal: boolean;
+  /** Pendientes del protocolo prequirúrgico que le faltan («Completar protocolo · faltan N»). */
+  faltanProtocolo: number;
 }
 
 /**
- * Pantalla tras confirmar el ingreso. Tiene opciones (completar protocolo, ingresar otro, ir al
- * censo y "Deshacer" mientras se puede anular), así que NO se va sola: espera el toque
- * (decisión de la prueba 1 de Ángel). El protocolo guardado no tiene nada que elegir: va directo
+ * Pantalla tras confirmar el ingreso. UN botón: «Completar protocolo · faltan N» si le falta, o
+ * «Listo»; «Ingresar otro» e «Ir al censo» como texto, y "Deshacer" mientras se puede anular. NO
+ * se va sola: espera el toque (decisión de la prueba 1 de Ángel). El protocolo guardado no tiene nada que elegir: va directo
  * al censo con el paciente resaltado.
  */
 export function Aterrizaje({
@@ -85,6 +94,8 @@ export function Aterrizaje({
   }
   if (protocolo && estanciaId) return null;
   const ya = resultado === "ya_internado";
+  // Le falta protocolo: lo siguiente es completarlo (lo mismo que diría su ficha).
+  const completar = paciente?.estado === "recien_ingresado" || (paciente?.faltanProtocolo ?? 0) > 0;
   const color =
     paciente?.estado === "listo_para_programar" ||
     paciente?.estado === "listo_para_alta" ||
@@ -165,36 +176,50 @@ export function Aterrizaje({
           />
         </div>
       ) : null}
-      {/* Las salidas, fijas abajo: con varios pendientes «Ir al censo» quedaba bajo el pliegue a
-          390 px (D10). */}
-      <div className="sticky bottom-0 z-10 -mx-4 mt-2 flex flex-col gap-2.5 bg-[linear-gradient(to_bottom,transparent,var(--color-fondo)_1rem)] px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
-        {paciente?.estado === "recien_ingresado" && estanciaId ? (
+      {/* Una sola salida (entrevista del 2-dic y mesa, choque C8): «Completar protocolo · faltan
+          N» si le falta algo; si no, «Listo». Lo demás como texto. Fijas abajo: con varios
+          pendientes quedaban bajo el pliegue a 390 px (D10). */}
+      <div className="sticky bottom-0 z-10 -mx-4 mt-2 flex flex-col gap-1 bg-[linear-gradient(to_bottom,transparent,var(--color-fondo)_1rem)] px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
+        {completar && estanciaId ? (
           <Link
             href={`/censo/${estanciaId}/protocolo`}
             onClick={soltarBorrador}
             className={clasesBoton({ tamano: "grande", ancho: "completo" })}
           >
-            Completar protocolo
+            {textoCompletar(paciente?.faltanProtocolo ?? 0)}
           </Link>
-        ) : null}
-        <Link
-          href="/censo/ingresar"
-          onClick={soltarBorrador}
-          className={clasesBoton({
-            variante: paciente?.estado === "recien_ingresado" ? "gris" : "primario",
-            tamano: "grande",
-            ancho: "completo",
-          })}
-        >
-          Ingresar otro paciente
-        </Link>
-        <Link
-          href={estanciaId ? `/censo?paciente=${estanciaId}` : "/censo"}
-          onClick={soltarBorrador}
-          className={clasesBoton({ variante: "plano", ancho: "completo" })}
-        >
-          Ir al censo
-        </Link>
+        ) : (
+          <Link
+            href={estanciaId ? `/censo?paciente=${estanciaId}` : "/censo"}
+            onClick={soltarBorrador}
+            className={clasesBoton({ tamano: "grande", ancho: "completo" })}
+          >
+            Listo
+          </Link>
+        )}
+        <div className="flex flex-wrap items-center justify-center gap-x-1">
+          <Link
+            href="/censo/ingresar"
+            onClick={soltarBorrador}
+            className="inline-flex min-h-11 items-center px-3 text-subencabezado font-semibold text-acento"
+          >
+            Ingresar otro paciente
+          </Link>
+          {completar ? (
+            <>
+              <span aria-hidden="true" className="text-texto-cuaternario">
+                ·
+              </span>
+              <Link
+                href={estanciaId ? `/censo?paciente=${estanciaId}` : "/censo"}
+                onClick={soltarBorrador}
+                className="inline-flex min-h-11 items-center px-3 text-subencabezado font-semibold text-acento"
+              >
+                Ir al censo
+              </Link>
+            </>
+          ) : null}
+        </div>
       </div>
     </div>
   );
