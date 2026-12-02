@@ -54,8 +54,13 @@ const INGRESAR: DestinoNavegacion = {
   transicion: "presentar",
   atajo: 3,
 };
+/**
+ * La entrega de guardia. Su destino (barra lateral y ⌘4) solo se ve de las 05:00 a la hora de corte
+ * del servicio (ronda del 2 dic, punto 3): lo decide la barra con `useEntregaAbierta`.
+ */
+export const RUTA_ENTREGA_GUARDIA = "/hoy/entrega";
 const ENTREGA: DestinoNavegacion = {
-  href: "/hoy/entrega",
+  href: RUTA_ENTREGA_GUARDIA,
   etiqueta: "Entrega de guardia",
   icono: "portapapeles",
   color: "indigo",
@@ -151,4 +156,48 @@ export function iconoVista(v: Vista): NombreIcono {
   if (v.tipo === "inicio") return "casa";
   if (v.tipo === "configuracion") return "engrane";
   return v.bloque.icono;
+}
+
+/** Botón de volver del encabezado: a dónde lleva y con qué nombre (estilo iOS). */
+export interface Padre {
+  href: string;
+  etiqueta: string;
+  /** En escritorio no se pinta: la barra lateral ya muestra ese destino a la vista. */
+  soloTelefono: boolean;
+}
+
+/**
+ * Padre lógico de una pantalla interior (punto 34 del 2-dic): en la app instalada no hay botón
+ * atrás del navegador, así que cada pantalla interior lleva en su encabezado «‹ Pantalla padre».
+ * Sale de la RUTA, no del historial: funciona igual al abrir un enlace directo o tras recargar.
+ * null en las raíces de cada vista (Inicio, Configuración, Hoy, Censo, Más), que ya tienen sus
+ * pestañas o la píldora de bloque.
+ *
+ * Los destinos de Configuración vuelven a Configuración (solo en el teléfono: en escritorio la
+ * barra lateral ya los lista junto con «Volver a Inicio»); lo que cuelga de uno de ellos vuelve a
+ * ese destino en todos los tamaños.
+ */
+export function padreDeRuta(ruta: string): Padre | null {
+  const r = (ruta.split(/[?#]/)[0] || "/").replace(/\/+$/, "") || "/";
+  if (r === RUTA_INICIO_JEFE || r === RUTA_CONFIGURACION) return null;
+  if (dentro(r, RUTA_PENDIENTES_ANTIGUOS)) {
+    return r === RUTA_PENDIENTES_ANTIGUOS
+      ? { href: RUTA_INICIO_JEFE, etiqueta: "Inicio", soloTelefono: true }
+      : { href: RUTA_PENDIENTES_ANTIGUOS, etiqueta: "Pendientes", soloTelefono: false };
+  }
+  // El destino de Configuración más largo que contiene la ruta (sin el Resumen).
+  let destino: DestinoNavegacion | null = null;
+  for (const d of DESTINOS_CONFIGURACION) {
+    if (d.href === RUTA_CONFIGURACION || !dentro(r, d.href)) continue;
+    if (!destino || d.href.length > destino.href.length) destino = d;
+  }
+  if (destino) {
+    return r === destino.href
+      ? { href: RUTA_CONFIGURACION, etiqueta: "Configuración", soloTelefono: true }
+      : { href: destino.href, etiqueta: destino.etiqueta, soloTelefono: false };
+  }
+  if (dentro(r, RUTA_INICIO_JEFE)) {
+    return { href: RUTA_CONFIGURACION, etiqueta: "Configuración", soloTelefono: true };
+  }
+  return null;
 }

@@ -6,7 +6,7 @@ import {
   MarcaAutoria,
   ProveedorMarco,
 } from "@/componentes/ui";
-import { BLOQUE_DEL_PERSONAL, vistaDeRuta } from "@/lib/navegacion/bloques";
+import { BLOQUE_DEL_PERSONAL, padreDeRuta, vistaDeRuta } from "@/lib/navegacion/bloques";
 import { BarraLateralBloques, type PersonaMarco } from "./BarraLateralBloques";
 import { BarraSuperior } from "./BarraSuperior";
 import { PildoraBloque } from "./PildoraBloque";
@@ -105,6 +105,8 @@ export function MarcoBloques({
           valor={{
             conBarraSuperior: esJefe,
             pildoraTelefono: esJefe ? <PildoraBloque activo={activo} /> : null,
+            // Botón de volver de las pantallas interiores, por la ruta (no por el historial).
+            volver: padreDeRuta(activo),
           }}
         >
           {children}

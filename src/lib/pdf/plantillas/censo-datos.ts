@@ -254,6 +254,13 @@ export interface DatosCenso {
   cirugiasDiaPrevio: CirugiaDiaPrevio[];
   /** Leyenda en cada página ("DATOS DE PRUEBA"…). */
   leyenda?: string | null;
+  /**
+   * El impreso no es todo el piso: «Viendo 8 de 30 pacientes · filtros: Médico: Dra. Cámara».
+   * Va en el encabezado, en negrita (nunca debe creerse que el piso está completo).
+   */
+  filtro?: string | null;
+  /** «Mi vista» cuando el impreso es la vista personal de alguien (no la oficial). */
+  vista?: string | null;
   /** Guardia de hoy en una línea ("Guardia A · Res. Uno (R2), Res. Dos (R1)"); null sin rol. */
   guardia?: string | null;
   /** Instante de generación; por omisión, ahora. */

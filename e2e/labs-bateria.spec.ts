@@ -111,7 +111,8 @@ async function hastaElProtocolo(page: Page, nss: string, nombre: string) {
     .getByLabel("Complemento diagnóstico")
     .fill("Fractura de radio distal izquierdo");
   await opcion(page, "Continuar").click();
-  await opcion(page, /Sin cama · espera en Urgencias/).click();
+  await opcion(page, /Sin cama, se queda en urgencias/).click();
+  await opcion(page, /^Acaba de llegar/).click();
   await opcion(page, /No, ninguna/).click();
   await opcion(page, /Sin alergias conocidas/).click();
   await opcion(page, /No toma/).click();
@@ -247,6 +248,8 @@ test("posquirúrgico: la Hb de control es una batería de un renglón con su fec
   await embudo(page).locator('[data-cama="305-A"]').click();
   await opcion(page, /Sí, cirugía mayor/).click();
   await expect(pregunta(page)).toHaveText("Hemoglobina posquirúrgica");
+  // Lo principal es pedirla; «Ya tiene resultados» (discreto) abre la captura de siempre.
+  await actual(page).getByRole("button", { name: "Ya tiene resultados" }).click();
   await atajo(actual(page), "Hoy").click();
   await expect(actual(page).locator("input[data-bateria-campo]").first()).toBeFocused();
   await page.keyboard.type("7.6");

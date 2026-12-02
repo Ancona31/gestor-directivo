@@ -18,6 +18,7 @@ import {
   RENGLONES_FIJOS,
   atajoDeFecha,
   fechaDeAtajo,
+  DIAS_MAXIMOS_TOMA,
   fechaMerida,
   filtrarSugerencias,
   limpiarNumero,
@@ -52,7 +53,7 @@ export interface PropsCapturaBateria {
   sugerencias?: readonly SugerenciaLaboratorio[];
   /** Enter en el último renglón. */
   alTerminar?: () => void;
-  /** Fecha mínima del selector (30 días antes del ingreso). */
+  /** Fecha mínima del selector (DIAS_MAXIMOS_TOMA antes del ingreso: dos años). */
   ingresoEn?: string;
   /** Sin "Agregar otro" (p. ej. si la pantalla no lo admite). */
   sinOtros?: boolean;
@@ -106,7 +107,9 @@ export function CapturaBateria({
     setEnfocar(null);
   }, [enfocar, b]);
   const hoy = fechaMerida();
-  const minimo = ingresoEn ? restarDias(fechaMerida(new Date(ingresoEn)), 30) : undefined;
+  const minimo = ingresoEn
+    ? restarDias(fechaMerida(new Date(ingresoEn)), DIAS_MAXIMOS_TOMA)
+    : undefined;
   const atajo: AtajoFecha | null = b.fecha
     ? b.atajo === "otra"
       ? "otra"

@@ -41,6 +41,7 @@ vi.mock("./datos", () => ({
   leerServicio: async () => ({ servicio: "Ortopedia" }),
   leerAvisosAcceso: async () => ({
     avisos: [],
+    otros: [],
     pinesSinAviso: [],
     total: 0,
     dispositivosNuevos: 0,

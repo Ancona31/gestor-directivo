@@ -1,0 +1,491 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Formatos imprimibles de Argus</title>
+<meta name="description" content="Los siete formatos en papel del servicio, rediseñados para imprimirse en carta y en blanco y negro desde un pendiente. Datos ficticios.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Composición: a la izquierda la hoja carta a escala sobre una mesa; a la derecha, el selector y tres
+   líneas llanas por formato. La interfaz usa los tokens de la app; las hojas son tinta negra sobre papel. */
+:root{
+  --bg:#F2F2F7; --cell:#FFFFFF; --mesa:#E3E4EA; --press:#E5E5EA;
+  --label:#000000; --label2:#58585d; --label3:#616166;
+  --sep:rgba(60,60,67,.17); --fill3:rgba(118,118,128,.12);
+  --acc:#0060c9; --acc-solid:#0071e3; --acc-soft:#dcebff; --on-tint:#FFFFFF;
+  --o-a:rgba(0,113,227,.20); --o-c:rgba(255,159,10,.34); --o-p:rgba(52,199,89,.26);
+  --bezel:#1C1C1E; --sh:rgba(0,0,0,.18); --focus:rgba(0,113,227,.55);
+  --papel:#FFFFFF; --tinta:#000000;
+  --sans:Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Segoe UI",Roboto,Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000; --cell:#1C1C1E; --mesa:#111113; --press:#3A3A3C;
+    --label:#FFFFFF; --label2:#b4b4bb; --label3:#9c9ca3;
+    --sep:rgba(84,84,88,.6); --fill3:rgba(118,118,128,.24);
+    --acc:#5cb0ff; --acc-solid:#0a84ff; --acc-soft:#10324f; --on-tint:#FFFFFF;
+    --bezel:#3A3A3C; --sh:rgba(0,0,0,.6); --focus:rgba(10,132,255,.7);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#000000; --cell:#1C1C1E; --mesa:#111113; --press:#3A3A3C;
+  --label:#FFFFFF; --label2:#b4b4bb; --label3:#9c9ca3;
+  --sep:rgba(84,84,88,.6); --fill3:rgba(118,118,128,.24);
+  --acc:#5cb0ff; --acc-solid:#0a84ff; --acc-soft:#10324f; --on-tint:#FFFFFF;
+  --bezel:#3A3A3C; --sh:rgba(0,0,0,.6); --focus:rgba(10,132,255,.7);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--label);font:15px/1.45 var(--sans);margin:0}
+.pagina{max-width:1240px;margin:0 auto;padding-block:20px 56px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:26px;line-height:1.15;margin:0 0 6px;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:20px;line-height:1.2;margin:44px 0 6px;font-weight:700;text-wrap:balance}
+h3{font-size:15px;margin:0 0 2px;font-weight:600}
+p{margin:0}
+.bajada{color:var(--label2);max-width:68ch}
+.aviso{display:inline-block;margin-top:10px;font-size:12.5px;color:var(--label2);background:var(--fill3);border-radius:8px;padding:4px 10px}
+
+/* Selector */
+.sel{display:flex;gap:8px;overflow-x:auto;padding:14px 0 12px;scrollbar-width:thin}
+.sel button{flex:none;font:inherit;font-size:14px;font-weight:600;min-height:40px;padding:0 14px;border-radius:20px;
+  border:1px solid var(--sep);background:var(--cell);color:var(--label);cursor:pointer;white-space:nowrap}
+.sel button small{font-weight:500;color:var(--label3);margin-left:6px}
+.sel button[aria-pressed="true"]{background:var(--acc-solid);border-color:var(--acc-solid);color:var(--on-tint)}
+.sel button[aria-pressed="true"] small{color:var(--on-tint);opacity:.85}
+button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+.banco{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;align-items:start}
+.mesa{background:var(--mesa);border-radius:16px;padding:18px;min-width:0}
+.marco{width:100%;max-width:816px;margin:0 auto;aspect-ratio:816/1056;position:relative;box-shadow:0 1px 2px var(--sh),0 14px 34px var(--sh);background:var(--papel)}
+.lado{display:flex;flex-direction:column;gap:14px;min-width:0}
+.tarjeta{background:var(--cell);border-radius:14px;padding:14px 16px}
+.tarjeta .que{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--label3);margin-bottom:8px}
+.tres{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.tres li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;font-size:14px}
+.tres b{font-weight:600;color:var(--label2);font-size:13px}
+.seg{display:flex;background:var(--fill3);border-radius:10px;padding:2px;gap:2px}
+.seg button{flex:1;font:inherit;font-size:13.5px;font-weight:600;min-height:36px;border:0;border-radius:8px;background:transparent;color:var(--label);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--cell);box-shadow:0 1px 3px var(--sh)}
+.interr{display:flex;align-items:center;gap:10px;font-size:14px;margin-top:12px;cursor:pointer}
+.interr input{width:20px;height:20px;accent-color:var(--acc-solid)}
+.ley{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:13px;color:var(--label2)}
+.ley span{display:flex;align-items:center;gap:8px}
+.ley i{width:22px;height:12px;border-radius:3px;flex:none}
+.pie-hoja{font-size:12.5px;color:var(--label3);text-align:center;margin-top:10px}
+@media (max-width:900px){
+  .banco{grid-template-columns:minmax(0,1fr)}
+
+  .mesa{padding:10px;border-radius:12px}
+}
+
+/* ============ LA HOJA: carta 8.5 × 11 in a 96 px/in. Solo negro sobre blanco. ============ */
+.hoja{position:absolute;left:0;top:0;width:816px;height:1056px;transform-origin:0 0;transform:scale(var(--s,1));
+  background:#fff;color:#000;padding:40px 48px 30px;display:flex;flex-direction:column;overflow:hidden;
+  font:500 9pt/1.25 Inter,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;text-align:left}
+.hoja[hidden]{display:none}
+.hoja *{box-sizing:border-box}
+.cab{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:12px;align-items:center;padding-bottom:8px;border-bottom:2.5px solid #000}
+.logo{width:62px;height:62px;border:1px dashed #000;display:grid;place-items:center;text-align:center;font-size:5.6pt;line-height:1.25;font-weight:500;letter-spacing:.03em;text-transform:uppercase}
+.inst .o{font-size:6.6pt;letter-spacing:.06em;text-transform:uppercase;font-weight:600}
+.inst .u{font-size:11.5pt;font-weight:700;line-height:1.15;margin-top:1px}
+.inst .s{font-size:9pt;font-weight:500;margin-top:1px}
+.tit{text-align:right;max-width:330px}
+.tit .t{font-size:12.5pt;font-weight:700;line-height:1.12;text-wrap:balance}
+.tit .k{display:inline-block;margin-top:5px;border:1.5px solid #000;padding:1px 7px;font-size:8pt;font-weight:700;letter-spacing:.05em}
+.tit .tn{display:block;font-size:6.6pt;font-weight:600;letter-spacing:.05em;text-transform:uppercase;margin-top:3px}
+.cab.mini{grid-template-columns:40px minmax(0,1fr) auto;gap:9px;padding-bottom:5px;border-bottom-width:2px}
+.cab.mini .logo{width:40px;height:40px;font-size:4.6pt}
+.cab.mini .inst .u{font-size:9pt}.cab.mini .inst .s{font-size:7.5pt}.cab.mini .inst .o{font-size:5.6pt}
+.cab.mini .tit{max-width:400px}
+.cab.mini .tit .t{font-size:10.5pt}.cab.mini .tit .k{margin-top:2px;font-size:7pt}
+.cab.mini .tit .tn{display:inline;margin:0 0 0 7px}
+
+.sec{display:flex;align-items:baseline;gap:8px;margin-top:9px}
+.sec span{background:#000;color:#fff;font-size:6.6pt;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:2.5px 7px 2px}
+.sec em{font-style:normal;font-size:6.6pt;font-weight:500}
+.caja{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1px;background:#000;border:1px solid #000}
+.caja.t{margin-top:8px}
+.caja>*{background:#fff;min-width:0}
+.s1{grid-column:span 1}.s2{grid-column:span 2}.s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}
+.s7{grid-column:span 7}.s8{grid-column:span 8}.s9{grid-column:span 9}.s10{grid-column:span 10}.s12{grid-column:span 12}
+.r2{grid-row:span 2}
+.f{padding:3px 6px 4px;display:flex;flex-direction:column;gap:1px;min-height:31px}
+.l{font-size:5.9pt;font-weight:600;letter-spacing:.06em;text-transform:uppercase;line-height:1.2}
+.l i{font-style:normal;font-weight:500;text-transform:none;letter-spacing:0}
+.v{font-size:9.5pt;font-weight:500;line-height:1.25;min-height:15px;overflow-wrap:anywhere}
+.v.g{font-size:11pt;font-weight:700}
+.v.pl{display:block;flex:1}
+.cama .v{font-size:13pt;font-weight:700;line-height:1.05}
+.den .f{min-height:25px;padding:2px 5px 3px}
+.den .v{font-size:8.4pt;min-height:13px}
+.den .cama .v{font-size:10.5pt}
+.den .l{font-size:5.5pt}
+.den .f.al{min-height:40px}
+.ops{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding-top:2px}
+.ops.col{flex-direction:column;align-items:flex-start;gap:5px}
+.c{display:inline-flex;align-items:center;gap:5px;font-size:8.6pt;font-weight:500;line-height:1.1}
+.c b{font-weight:500}
+.c i{width:14px;height:14px;border:1.4px solid #000;flex:none;background:#fff}
+.c.x i{background:
+  linear-gradient(45deg,transparent 43%,#000 43% 57%,transparent 57%),
+  linear-gradient(-45deg,transparent 43%,#000 43% 57%,transparent 57%) #fff}
+.c.x b{font-weight:700}
+.den .c{font-size:7.8pt}.den .c i{width:12px;height:12px}
+.lin{display:inline-block;border-bottom:1px solid #000;min-width:60px;height:14px;vertical-align:bottom;flex:1}
+.ren{flex:1;min-height:44px;line-height:22px;font-size:9.5pt;font-weight:500;padding:0 2px;
+  background:repeating-linear-gradient(to bottom,transparent 0 21px,#8c8c8c 21px 22px)}
+.leg{background:#000;color:#fff;font-size:6.8pt;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-align:center;padding:3px 6px;margin-top:6px}
+.legal{font-size:10.6pt;font-weight:400;line-height:1.5;text-align:justify;hyphens:auto}
+.fund{font-size:6.3pt;font-weight:500;line-height:1.35;letter-spacing:.02em}
+.firmas{display:grid;gap:14px;margin-top:10px}
+.fi{display:flex;flex-direction:column;min-width:0}
+.fi .esp{height:40px}
+.fi .nom{border-top:1.2px solid #000;padding-top:2px;font-size:8.4pt;font-weight:600;min-height:14px;text-align:center}
+.fi .l{text-align:center;margin-top:1px}
+.fi.ch .esp{height:32px}
+.fi.gr .esp{height:58px}
+.tabla{display:grid;gap:1px;background:#000;border:1px solid #000}
+.tabla>div{background:#fff;padding:0 6px;height:24px;display:flex;align-items:center;font-size:8.6pt;min-width:0}
+.tabla>.h{height:15px;font-size:5.9pt;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.tabla>.n{justify-content:center;font-weight:600;font-size:7.5pt;padding:0}
+.pie{margin-top:auto;padding-top:5px}
+.pie>div{border-top:1px solid #000;padding-top:3px;display:flex;justify-content:space-between;gap:10px;font-size:5.8pt;font-weight:500;letter-spacing:.02em}
+.pie .v{font-size:inherit;min-height:0;font-weight:500}
+.tanto{flex:1;display:flex;flex-direction:column;min-height:0}
+.corte{display:flex;align-items:center;gap:8px;margin:7px -48px;font-size:5.6pt;font-weight:500;letter-spacing:.08em;text-transform:uppercase}
+.corte::before,.corte::after{content:"";flex:1;border-top:1px dashed #000}
+.crece{flex:1;display:flex;flex-direction:column;min-height:0}
+.crece>.caja{flex:1}
+.col{display:flex;flex-direction:column}
+/* En blanco: lo que Argus imprime desaparece; queda la plantilla para llenar a mano. */
+.en-blanco .v:not(.pl), .en-blanco .ren>span{visibility:hidden}
+.en-blanco .c.x i{background:#fff}.en-blanco .c.x b{font-weight:500}
+/* De dónde sale cada dato (solo en la vista previa; nunca se imprime). */
+.ver-origen .v[data-o="a"]:not(:empty), .ver-origen .c[data-o="a"]{background:var(--o-a)}
+.ver-origen .v[data-o="c"]:not(:empty), .ver-origen .c[data-o="c"], .ver-origen .ren[data-o="c"]>span{background:var(--o-c)}
+.ver-origen [data-o="p"]{background:var(--o-p)}
+.ver-origen .c[data-o] i{background-color:#fff}
+
+/* Captura en el teléfono */
+.captura{display:grid;grid-template-columns:320px minmax(0,1fr);gap:28px;align-items:start;margin-top:14px}
+.tel{width:100%;max-width:320px;margin:0 auto;border:9px solid var(--bezel);border-radius:38px;background:var(--bg);overflow:hidden;box-shadow:0 10px 30px var(--sh)}
+.tel .barra{display:flex;justify-content:space-between;align-items:center;padding:12px 16px 8px;font-size:13px}
+.tel .barra b{font-size:15px}
+.tel .barra span{color:var(--acc);font-weight:500}
+.tel .cuerpo{padding:0 12px 14px;display:flex;flex-direction:column;gap:10px}
+.tel .pacx{background:var(--cell);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--label2)}
+.tel .pacx b{display:block;color:var(--label);font-size:15px}
+.tel .grupo{background:var(--cell);border-radius:12px;padding:10px 12px}
+.tel .grupo h4{margin:0 0 8px;font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--label3)}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{font-size:13.5px;font-weight:600;border-radius:18px;padding:8px 12px;border:1px solid var(--sep);color:var(--label);background:var(--cell)}
+.chip.on{background:var(--acc-soft);border-color:var(--acc);color:var(--acc)}
+.chip.mas{border-style:dashed;color:var(--label2);font-weight:500}
+.tel .cta{background:var(--acc-solid);color:var(--on-tint);border-radius:13px;text-align:center;font-weight:600;font-size:16px;padding:13px}
+.tel .sec2{text-align:center;color:var(--acc);font-size:14px;font-weight:500;padding:2px 0 4px}
+.pasos{display:flex;flex-direction:column;gap:14px;margin:0;padding:0;list-style:none;counter-reset:p}
+.pasos li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;counter-increment:p}
+.pasos li::before{content:counter(p);width:30px;height:30px;border-radius:50%;background:var(--acc-soft);color:var(--acc);font-weight:700;display:grid;place-items:center;font-size:14px}
+.pasos p{color:var(--label2);font-size:14px;max-width:62ch}
+@media (max-width:760px){.captura{grid-template-columns:minmax(0,1fr)}}
+
+/* Preguntas */
+.preg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;margin-top:14px}
+.preg article{background:var(--cell);border-radius:14px;padding:14px 16px}
+.preg h3{margin-bottom:8px}
+.preg ol{margin:0;padding-left:20px;font-size:14px;color:var(--label2);display:flex;flex-direction:column;gap:4px}
+.preg li:first-child{color:var(--label)}
+.preg li:first-child::after{content:" · recomendada";color:var(--acc);font-weight:600;font-size:12.5px}
+
+@page{size:letter;margin:0}
+@media print{
+  body{background:#fff}
+  .pagina{padding:0;max-width:none}
+  .pagina>*:not(.banco){display:none}
+  .banco{display:block}.lado,.pie-hoja{display:none}
+  .mesa{padding:0;background:#fff;border-radius:0}
+  .marco{box-shadow:none;max-width:none;width:816px;height:1056px;aspect-ratio:auto;margin:0}
+  .hoja{transform:none;position:static}
+}
+</style>
+
+<div class="pagina">
+  <h1>Formatos imprimibles</h1>
+  <p class="bajada">Los siete formatos en papel del servicio, rediseñados sobre una misma rejilla. Argus precarga lo que ya sabe del paciente, el médico marca lo que pide con pocos toques y la hoja sale en carta, en blanco y negro, lista para firmarse y entregarse en mano.</p>
+  <span class="aviso">Maqueta con datos ficticios. Ninguna hoja se envía a ningún sistema: se imprime y se entrega.</span>
+
+  <div class="sel" id="sel" role="group" aria-label="Formato"></div>
+
+  <div class="banco">
+    <div class="mesa">
+      <div class="marco" id="marco"></div>
+      <p class="pie-hoja" id="pieHoja"></p>
+    </div>
+    <div class="lado">
+      <div class="tarjeta">
+        <div class="seg" role="group" aria-label="Versión de la hoja">
+          <button type="button" id="bLlena" aria-pressed="true">Llena</button>
+          <button type="button" id="bBlanco" aria-pressed="false">En blanco</button>
+        </div>
+        <label class="interr" for="chkOrigen"><input type="checkbox" id="chkOrigen"> Mostrar de dónde sale cada dato</label>
+        <div class="ley" id="ley" hidden>
+          <span><i style="background:var(--o-a)"></i>Se llena solo con lo que Argus ya sabe</span>
+          <span><i style="background:var(--o-c)"></i>Lo marca el médico antes de imprimir</span>
+          <span><i style="background:var(--o-p)"></i>A mano, con pluma: firmas y lo de otras áreas</span>
+        </div>
+      </div>
+      <div class="tarjeta">
+        <div class="que" id="queTitulo"></div>
+        <ul class="tres" id="tres"></ul>
+      </div>
+      <div class="tarjeta">
+        <div class="que">Cuándo se ofrece imprimir</div>
+        <p id="cuando" style="font-size:14px"></p>
+      </div>
+    </div>
+  </div>
+
+  <h2>Elegir qué se pide, en el teléfono</h2>
+  <p class="bajada">Ejemplo con laboratorio. Al marcar «Hecho» en un pendiente de pedir estudios, Argus abre esta hoja con lo habitual ya marcado. En el caso más común son dos toques: «Hecho» e «Imprimir».</p>
+  <div class="captura">
+    <div class="tel" aria-label="Esquema de la pantalla de captura">
+      <div class="barra"><span>Cancelar</span><b>Pedir laboratorios</b><span></span></div>
+      <div class="cuerpo">
+        <div class="pacx"><b>301 · Ku Balam, Rosa Elena</b>54 años · Posoperada de meseta tibial derecha</div>
+        <div class="grupo">
+          <h4>Qué se pide</h4>
+          <div class="chips">
+            <span class="chip on">Biometría hemática</span><span class="chip">Química sanguínea</span>
+            <span class="chip">Electrolitos</span><span class="chip">Tiempos de coagulación</span>
+            <span class="chip">Grupo y Rh</span><span class="chip">TSH</span>
+            <span class="chip mas">Otro…</span>
+          </div>
+        </div>
+        <div class="grupo">
+          <h4>Prioridad</h4>
+          <div class="chips"><span class="chip">Ordinaria</span><span class="chip on">Urgente</span></div>
+        </div>
+        <div class="cta">Imprimir solicitud</div>
+        <div class="sec2">Solo anotar, sin imprimir</div>
+      </div>
+    </div>
+    <ol class="pasos">
+      <li><div><h3>Lo habitual ya viene marcado</h3><p>Cada pendiente trae su punto de partida: la hemoglobina posquirúrgica abre con biometría hemática; los prequirúrgicos, con el paquete que defina la jefatura. El médico solo agrega o quita.</p></div></li>
+      <li><div><h3>Casillas grandes, sin teclado</h3><p>Los estudios frecuentes son botones. «Otro…» abre el teclado solo cuando hace falta, y lo escrito queda como sugerencia la próxima vez.</p></div></li>
+      <li><div><h3>Imprimir o solo anotar</h3><p>«Imprimir solicitud» genera el PDF igual que el censo: en computadora abre la pestaña con «Imprimir»; en teléfono, la hoja de compartir. «Solo anotar» cierra el pendiente sin papel.</p></div></li>
+      <li><div><h3>Queda guardado qué se pidió</h3><p>En el pendiente queda la lista de estudios, quién la pidió, la hora y si se imprimió. De ahí nace el siguiente paso, «¿Ya se tomaron?».</p></div></li>
+    </ol>
+  </div>
+
+  <h2>Preguntas para Ángel</h2>
+  <p class="bajada">Solo lo que cambia el diseño. La primera opción de cada una es la recomendada.</p>
+  <div class="preg" id="preg"></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var U="Hospital General Regional de Prueba", S="Traumatología y Ortopedia", O="Renglones de la institución · los escribe la jefatura";
+var HOY="02/12/2026";
+function v(t,o,c){return '<span class="v '+(c||'')+'" data-o="'+(o||'a')+'">'+t+'</span>';}
+function f(l,val,o,c){return '<div class="f '+(c||'')+'"><span class="l">'+l+'</span>'+(val==null?'<span class="v pl" data-o="p"></span>':v(val,o))+'</div>';}
+function c(t,on,o){return '<span class="c'+(on?' x':'')+'" data-o="'+(o||'c')+'"><i></i><b>'+t+'</b></span>';}
+function fo(l,ops,cls,col){return '<div class="f '+(cls||'')+'"><span class="l">'+l+'</span><div class="ops'+(col?' col':'')+'">'+ops.join('')+'</div></div>';}
+function sec(t,n){return '<div class="sec"><span>'+t+'</span>'+(n?'<em>'+n+'</em>':'')+'</div>';}
+function cab(t,k,mini,tanto){return '<div class="cab'+(mini?' mini':'')+'"><div class="logo">Logo de la unidad</div><div class="inst"><div class="o">'+O+'</div><div class="u">'+U+'</div><div class="s">'+S+'</div></div><div class="tit"><div class="t">'+t+'</div><span class="k">'+k+'</span>'+(tanto?'<span class="tn">'+tanto+'</span>':'')+'</div></div>';}
+function pac(p){return f('Paciente <i>(apellido paterno, materno y nombre)</i>',p.n,'a','s5 gr')+f('NSS',p.nss,'a','s2')+f('Agregado',p.ag,'a','s2')+f('Edad',p.e,'a','s1')+f('Sexo',p.sx,'a','s1')+f('Cama',p.c,'a','s1 cama');}
+function fi(l,nom,o,ch){return '<div class="fi'+(ch===1?' ch':ch===2?' gr':'')+'"><div class="esp" data-o="p"></div><div class="nom">'+(nom?v(nom,o||'a'):'')+'</div><div class="l">'+l+'</div></div>';}
+function firmas(n,arr){return '<div class="firmas" style="grid-template-columns:repeat('+n+',minmax(0,1fr))">'+arr.join('')+'</div>';}
+function pie(der){return '<div class="pie"><div><span>Argus V1 · by Dr. Ancona · TyO</span>'+v('Impreso '+HOY+' 07:42 · Dr. Raúl Canul Tun, R2 · folio 000128','a')+'<span>'+(der||'Hoja en papel · se entrega en mano')+'</span></div></div>';}
+function ren(t,o,alto){return '<div class="ren" data-o="'+(o||'p')+'"'+(alto?' style="min-height:'+alto+'px"':'')+'>'+(t?'<span>'+t+'</span>':'')+'</div>';}
+function corte(){return '<div class="corte">Cortar aquí</div>';}
+
+var P1={n:"CHAN UC, PEDRO ALBERTO",nss:"0099 46 0012 3",ag:"4M1946PE",e:"78 a",sx:"M",c:"312"};
+var P2={n:"PECH CANUL, MARÍA FERNANDA",nss:"0099 88 0457 1",ag:"1F1988OR",e:"36 a",sx:"F",c:"305"};
+var P3={n:"TUN MAY, JOSÉ LUIS",nss:"0099 57 0231 8",ag:"1M1957OR",e:"67 a",sx:"M",c:"308"};
+var P4={n:"KU BALAM, ROSA ELENA",nss:"0099 70 0098 4",ag:"2F1970OR",e:"54 a",sx:"F",c:"301"};
+var RES="Dr. Raúl Canul Tun · R2 · Mat. 99000412", BASE="Dra. Laura Pech Dzul · Médico de base · Mat. 99000087", JEFE="Dr. Ernesto May Cauich · Jefe de servicio · Mat. 99000015", JEFE2="Dr. Ernesto May Cauich · Mat. 99000015", BASE2="Dra. Laura Pech Dzul · Mat. 99000087";
+
+/* ---------- 1 · 4-30-8 ---------- */
+function hRef(){return cab('Referencia – contrarreferencia','4-30-8')+
+'<div class="caja t">'+fo('Prioridad',[c('Ordinario',1),c('Urgente',0)],'s4')+f('Fecha de solicitud',HOY,'a','s3')+f('Fecha de cita de primera vez <i>(día / mes / año · la anota la unidad que recibe)</i>',null,'p','s5')+pac(P1)+'</div>'+
+sec('Envío')+
+'<div class="caja">'+f('Envío a la especialidad de','Cardiología','c','s5')+f('Diagnóstico(s) de envío','Fractura transtrocantérica de fémur derecho (S72.1). Fibrilación auricular de reciente diagnóstico.','a','s7 r2')+
+f('Unidad a la que se envía','Hospital de Especialidades de Prueba','c','s3')+f('Delegación','Yucatán','c','s2')+
+f('Unidad que envía',U,'a','s9')+f('Delegación','Yucatán','a','s3')+'</div>'+
+sec('Resumen clínico','Padecimiento actual, antecedentes y qué se solicita')+
+'<div class="crece" style="border:1px solid #000;padding:2px 7px 6px">'+ren('Masculino de 78 años que ingresa el 30/11/2026 por caída de su altura, con fractura transtrocantérica de fémur derecho. Antecedentes: hipertensión arterial e hipotiroidismo en tratamiento. En el electrocardiograma de ingreso se documenta fibrilación auricular con respuesta ventricular de 112 por minuto, no conocida. Hemoglobina 11.8 g/dL. Programado para osteosíntesis con clavo centromedular. Se solicita valoración y control por Cardiología previo al evento quirúrgico.','c')+'</div>'+
+sec('Motivo del envío','Marque uno')+
+'<div class="caja">'+fo('',[c('1. Falta de respuesta favorable al tratamiento'),c('2. Presencia de complicaciones'),c('3. Requiere estudios auxiliares de diagnóstico'),c('4. Riesgo de secuelas'),c('5. Complementación diagnóstica')],'s6',1)+
+'<div class="f s6"><div class="ops col">'+c('6. Tratamiento especializado',1)+c('7. Protección anticonceptiva')+'<span class="c" style="width:100%;padding-left:19px">Método anticonceptivo <span class="lin" data-o="p"></span></span>'+c('8. Otros')+'<span class="c" style="width:100%;padding-left:19px">Especifique <span class="lin" data-o="p"></span></span></div></div></div>'+
+firmas(3,[fi('Firma de aceptación del paciente'),fi('Médico responsable <i>(nombre, matrícula, cargo y firma)</i>','Dra. Laura Pech Dzul<br>Médico de base · Mat. 99000087'),fi('Médico directivo que autoriza <i>(nombre, matrícula, cargo y firma)</i>','Dr. Ernesto May Cauich<br>Jefe de servicio · Mat. 99000015')])+pie();}
+
+/* ---------- 2 · Hoja quirúrgica ---------- */
+function hQx(){return cab('Solicitud y registro de intervención quirúrgica','Hoja quirúrgica')+
+'<div class="caja t">'+pac(P2)+f('Teléfono','999 555 0142','a','s3')+f('Dirección',null,'p','s9')+'</div>'+
+sec('1 · Solicitud de intervención quirúrgica','La llena el servicio')+
+'<div class="caja">'+f('Fecha',HOY,'a','s2')+f('Fecha solicitada','04/12/2026','a','s2')+f('Hora','08:00','a','s2')+fo('Prioridad',[c('Baja',0,'a'),c('Media',1,'a'),c('Alta',0,'a')],'s3')+fo('Tipo',[c('Electiva',1,'a'),c('Urgencia',0,'a')],'s3')+
+f('Diagnóstico preoperatorio','Fractura bimaleolar de tobillo izquierdo (S82.8)','a','s8')+f('Tiempo estimado de cirugía','1 h 30 min','a','s4')+
+f('Operación planeada','Reducción abierta y fijación interna con placa tercio de caña y tornillos, tobillo izquierdo','a','s8')+fo('Anestesia proyectada',[c('Local'),c('Regional',1),c('General')],'s4')+
+'<div class="f s12"><span class="l">Solicitud de sangre</span><div class="ops" style="gap:4px 22px"><span class="c">Grupo '+v('O','a','g')+'</span><span class="c">Rh '+v('Positivo','a','g')+'</span><span class="c">En quirófano '+v('0','c','g')+' ml</span><span class="c">En reserva '+v('300','c','g')+' ml</span></div></div></div>'+
+firmas(2,[fi('Nombre, matrícula y firma del MNF cirujano',BASE2,'a'),fi('Nombre y firma del jefe de servicio <i>(Mat.)</i>',JEFE2,'a')])+
+sec('2 · Programación del quirófano','La llena la unidad quirúrgica')+
+'<div class="caja">'+f('Día',null,'p','s2')+f('Hora',null,'p','s2')+f('Sala',null,'p','s2')+'<div class="f s6" style="min-height:44px"><span class="l">Nombre, matrícula y firma del jefe o encargado de la unidad quirúrgica</span><span class="v pl" data-o="p"></span></div></div>'+
+sec('3 · Registro de intervención quirúrgica','Se llena en sala, a mano')+
+'<div class="crece"><div class="caja" style="grid-template-rows:auto 1fr 1fr auto auto auto 1fr">'+f('Hora de entrada del paciente a la sala quirúrgica',null,'p','s4')+f('Hora de inicio de anestesia',null,'p','s4')+f('Anestesia administrada',null,'p','s4')+
+f('Diagnóstico postoperatorio',null,'p','s12')+f('Operación realizada',null,'p','s12')+
+f('Ayudantes · 1',null,'p','s4')+f('2',null,'p','s4')+f('3',null,'p','s4')+
+f('Examen histopatológico transoperatorio solicitado',null,'p','s6')+f('Otros estudios transoperatorios',null,'p','s6')+
+f('Conteo del sangrado',null,'p','s4')+fo('Reporte de gasas, compresas, instrumental y canalizaciones',[c('Completa',0,'p'),c('Incompleta',0,'p')],'s8')+
+f('Nombre, matrícula y firma del médico anestesiólogo',null,'p','s4')+f('Nombre, matrícula y firma de la enfermera especialista quirúrgica',null,'p','s4')+f('Nombre, matrícula y firma de la enfermera general (circulante)',null,'p','s4')+'</div></div>'+pie();}
+
+/* ---------- 3 · 4-30-200 ---------- */
+function t200(tn,pieTxt){return '<div class="tanto">'+cab('Solicitud de servicios','4-30-200',1,tn)+
+'<div class="caja t">'+pac(P3)+f('Para ser atendido por','Medicina Interna · valoración preoperatoria','c','s7')+f('Enviado por',S,'a','s3')+f('Fecha',HOY,'a','s2')+
+f('Diagnóstico','Fractura de radio distal derecho (S52.5). Diabetes tipo 2 e hipertensión arterial.','a','s12')+'</div>'+
+'<div class="crece" style="border:1px solid #000;border-top:0;padding:3px 7px 6px"><span class="l">Motivo de la solicitud y datos clínicos</span>'+ren('Programado para reducción abierta y fijación con placa volar el 04/12/2026. Glucosa 148 mg/dL, hemoglobina 13.2 g/dL, electrocardiograma en ritmo sinusal. Se solicita valoración preoperatoria y riesgo quirúrgico.','c')+'</div>'+
+firmas(2,[fi('Solicita <i>(nombre, matrícula y firma)</i>',BASE,'a',1),fi('Recibió <i>(nombre, fecha y hora)</i>','','p',1)])+pie(pieTxt)+'</div>';}
+function h200(){return t200('Original · servicio que atiende','Tanto 1 de 2')+corte()+t200('Copia · acuse para el expediente','Tanto 2 de 2');}
+
+/* ---------- 4 · Consentimiento ---------- */
+var FUND="CON FUNDAMENTO EN REGLAMENTO DE LA LEY GENERAL DE SALUD EN MATERIA DE PRESTACION DE SERVICIOS DE ATENCION MEDICA ARTICULOS 80, 81, 82, 83 Y A LA NORMA OFICIAL MEXICANA NOM-168.SSA11998 DEL EXPEDIENTE CLINICO FRACCIONES 10.1.1.1 A LA 10.1.1.4";
+var DECL="Expreso mi libre voluntad para autorizar el procedimiento o intervención quirúrgica señalada en este documento después de haberme proporcionado la información completa sobre mi enfermedad y estado actual, la cual fue realizada en forma amplia, precisa y suficiente en un lenguaje claro y sencillo, informándome sobre los posibles riesgos, complicaciones y secuelas de igual forma los beneficios. El medico me informo la existencia de procedimientos alternativos, el derecho a cambiar mi decisión en cualquier momento y manifestarla antes del procedimiento o intervención. Con el propósito de que mi atención sea adecuada, me comprometo a proporcionar información completa y veraz, así como seguir las indicaciones médicas. Otorgo mi autorización al personal de salud para la atención de contingencias y urgencias derivadas del acto médico señalado, atendiendo al principio de libertad prescriptiva";
+var RIES="Infección, sangrado, trombosis, lesión neurovascular, lesión nerviosa por isquemia, fistula, dehiscencia de la herida, anafilaxia, rechazo o reaccion al material, lesión renal por sangrado, inestabilidad de material, fractura, rechazo a material de sutura, dolor postquirurgico, limitación a la movilidad metalosis, lesion vascular, sangrado, shock, sepsis, inferto, coma, muerte";
+function hCons(){return cab('Carta de consentimiento bajo información','Consentimiento')+
+'<div class="caja t">'+pac(P2)+f('Lugar y fecha','Ciudad de Prueba, Yucatán · '+HOY,'a','s5')+'<div class="f s7"><span class="fund">'+FUND+'</span></div></div>'+
+'<div style="display:flex;align-items:flex-end;gap:10px;margin-top:16px"><span style="font-size:11pt;font-weight:700">Yo:</span><div style="flex:1;text-align:center"><div style="border-bottom:1.2px solid #000;padding-bottom:2px">'+v('MARÍA FERNANDA PECH CANUL','a','g')+'</div><div class="l" style="margin-top:2px">Nombre del paciente</div></div></div>'+
+'<p class="legal" style="margin-top:12px">'+DECL+'</p>'+
+'<div class="caja" style="margin-top:14px">'+f('Diagnóstico previo al procedimiento o intervención quirúrgica','Fractura bimaleolar de tobillo izquierdo (S82.8)','a','s12')+
+f('Procedimiento o intervención quirúrgica proyectada','Reducción abierta y fijación interna con placa tercio de caña y tornillos, tobillo izquierdo','a','s9')+fo('Tipo',[c('Electiva',1,'a'),c('Urgencia',0,'a')],'s3')+
+'<div class="f s12" style="padding-bottom:7px"><span class="l">Riesgos más frecuentes inherentes a la intervención quirúrgica y a las condiciones actuales del paciente</span><span class="v" data-o="c" style="font-weight:400;line-height:1.4;margin-top:2px">'+RIES+'</span></div>'+
+'<div class="f s12" style="min-height:54px"><span class="l">Beneficios</span>'+v('Limitación del daño','c')+'</div></div>'+
+'<div class="crece"></div>'+
+firmas(2,[fi('Nombre completo y firma del paciente, familiar, tutor o persona legalmente responsable','María Fernanda Pech Canul','a',2),fi('Nombre completo y firma del testigo','','p',2)])+
+'<div style="height:14px"></div>'+
+firmas(2,[fi('Nombre completo y firma del médico tratante',BASE,'a',2),fi('Nombre completo y firma del testigo','','p',2)])+pie();}
+
+/* ---------- 5 · Rayos X y laboratorio ---------- */
+function hEst(){
+var reg=['Cráneo','Senos paranasales','Abdomen simple','Esófago estómago','Colecistografía','Colon por enema','Tórax PA','Urografía excretora','Columna vertebral','Huesos','Otros exámenes','Especial'];
+var labs=[['Biometría hemática',1],['Química sanguínea',0],['Electrolitos séricos',0],['Tiempos de coagulación',0],['Grupo y Rh',0],['Examen general de orina',0],['Pruebas de función hepática',0],['Perfil tiroideo / TSH',0],['Proteína C reactiva',0],['Velocidad de sedimentación',0],['Hemoglobina glucosilada',0],['Pruebas cruzadas',0]];
+return '<div class="tanto den">'+cab('Solicitud de estudios radiográficos','Rayos X',1)+
+'<div class="caja t">'+pac(P4)+f('CURP','KUBR700315MYNXLS04','a','s3')+f('Unidad de adscripción',U,'a','s4')+f('Servicio que solicita',S,'a','s3')+f('Fecha de la solicitud',HOY,'a','s2')+'</div>'+
+'<div class="leg">A llenar por el médico solicitante · No se acepta si no está completa y legible</div>'+
+'<div class="crece"><div class="caja" style="border-top:0">'+
+fo('Región anatómica <i>· señale con una X el estudio solicitado</i>',reg.map(function(r){return '<span style="width:47%">'+c(r,r==='Huesos','c')+'</span>';}),'s5')+
+'<div class="f s7"><span class="l">IDX.</span>'+v('Posoperada de fractura de meseta tibial derecha','a')+'<span class="l" style="margin-top:5px">Anotar datos clínicos, diagnóstico presuncional y la región anatómica interesada</span>'+ren('Rx AP y lateral de rodilla derecha. Control posquirúrgico de osteosíntesis con placa.','c')+'</div></div></div>'+
+firmas(2,['<div></div>',fi('Nombre, matrícula y firma del médico',RES,'a',1)])+pie('Rayos X · mitad 1 de 2')+'</div>'+corte()+
+'<div class="tanto den">'+cab('Solicitud de estudios de laboratorio clínico','Laboratorio',1)+
+'<div class="caja t">'+pac(P4)+f('Fecha de solicitud',HOY,'a','s2')+fo('Paciente externo',[c('Sí',0,'a'),c('No',1,'a')],'s2')+f('Servicio que solicita',S,'a','s3')+f('Fecha de sig. consulta',null,'p','s2')+fo('Prioridad',[c('Ordinaria'),c('Urgente',1)],'s3')+
+f('Diagnóstico','Posoperada de fractura de meseta tibial derecha · control de hemoglobina','a','s12')+'</div>'+
+'<div class="crece"><div class="caja" style="border-top:0"><div class="f s12"><span class="l">Exámenes solicitados</span><div class="ops" style="gap:6px 0;padding-top:4px">'+labs.map(function(x){return '<span style="width:33.3%">'+c(x[0],x[1],'c')+'</span>';}).join('')+'</div><span class="l" style="margin-top:7px">Otros</span>'+ren()+'</div></div></div>'+
+firmas(2,['<div></div>',fi('Nombre, firma y matrícula del médico tratante',BASE,'a',1)])+pie('Laboratorio · mitad 2 de 2')+'</div>';}
+
+/* ---------- 6 · Material ---------- */
+function hMat(){
+var m=[['DEMO-0231','Placa tercio de caña, 7 orificios','1'],['DEMO-0410','Tornillo cortical 3.5 mm × 14 mm','4'],['DEMO-0412','Tornillo cortical 3.5 mm × 16 mm','4'],['DEMO-0455','Tornillo esponjoso 4.0 mm × 40 mm, rosca parcial','2'],['DEMO-0456','Tornillo esponjoso 4.0 mm × 45 mm, rosca parcial','2'],['DEMO-0702','Clavo de Kirschner 1.6 mm','2']];
+var alt=[['DEMO-0240','Placa de reconstrucción 3.5 mm, 7 orificios','1']];
+function filas(arr,n){var s='<div class="h n">N.º</div><div class="h">Clave</div><div class="h">Descripción</div><div class="h" style="justify-content:center">Cantidad</div>';for(var i=0;i<n;i++){var r=arr[i];s+='<div class="n">'+(i+1)+'</div><div>'+(r?v(r[0],'a'):'')+'</div><div>'+(r?v(r[1],'c'):'')+'</div><div style="justify-content:center">'+(r?v(r[2],'c'):'')+'</div>';}return '<div class="tabla" style="grid-template-columns:34px 112px minmax(0,1fr) 74px">'+s+'</div>';}
+return cab('Solicitud de material de osteosíntesis y endoprótesis','Vale de material')+
+'<div class="caja t">'+f('Vale n.º',null,'p','s3')+f('Fecha',HOY,'a','s3')+f('Hora','07:42','a','s2')+f('Fecha de cirugía','04/12/2026','a','s4 gr')+pac(P2)+f('Diagnóstico','Fractura bimaleolar de tobillo izquierdo (S82.8)','a','s12')+'</div>'+
+sec('Material solicitado')+filas(m,18)+
+sec('Material alternativo')+filas(alt,3)+
+'<div class="crece"></div>'+
+firmas(3,[fi('Médico que solicita <i>(apellido paterno, materno y nombre(s) · matrícula · firma)</i>','Pech Dzul, Laura · Mat. 99000087','a',2),fi('Personal de almacén que recibe <i>(apellido paterno, materno y nombre(s) · matrícula · firma)</i>','','p',2),fi('Personal de CEyE o subCEyE que recibe <i>(apellido paterno, materno y nombre(s) · matrícula · firma)</i>','','p',2)])+pie();}
+
+/* ---------- 7 · Transfusión ---------- */
+function tTr(tn,pieTxt){return '<div class="tanto den">'+cab('Solicitud al servicio de transfusión','Hemoderivados',1,tn)+
+'<div class="caja t">'+pac(P1)+
+fo('Por',[c('Sangre'),c('Plasma'),c('Suspensión concentrada de G.R.',1),'<span class="c">Otros <span class="lin" style="min-width:50px" data-o="p"></span></span>'],'s7')+fo('',[c('Ordinaria'),c('Urgente',1)],'s3')+f('Volumen total solicitado (PG)','2','c','s2')+
+f('Diagnóstico','Fractura transtrocantérica de fémur derecho · anemia','a','s4')+f('Operación el día <i>(con hemoderivados para esta fecha)</i>','04/12/2026','a','s3')+f('A las','08:00 horas','a','s2')+fo('',[c('Externo',0,'a'),c('Hospitalizado',1,'a')],'s3')+
+f('Tener disponible para aplicación inmediata o en quirófano (ml)','300','c','s4')+f('Reserva (ml)','300','c','s2')+f('Grupo sanguíneo A. B. O.','O','a','s2')+'<div class="f s2"><span class="l">Rh(D)</span><div class="ops" style="gap:2px 8px">'+v('Positivo','a')+c('Se desconoce',0,'a')+'</div></div>'+f('Hb','8.9','a','s1')+f('Ht',null,'p','s1')+
+fo('Transfusiones previas',[c('Sí'),c('No',1)],'s2')+f('¿Reacciones postransfusionales?','No','c','s3')+f('Fecha de la última',null,'p','s2')+fo('¿Embarazos previos?',[c('Sí',0,'p'),c('No',0,'p')],'s2')+fo('¿Productos con enf. hemolítica?',[c('Sí',0,'p'),c('No',0,'p')],'s3')+
+f('Solicita','Dr. Raúl Canul Tun · R2 · Mat. 99000412','a','s4 al')+f('Firma',null,'p','s2 al')+f('Fecha',HOY,'a','s2 al')+f('Hora','07:42','a','s1 al')+f('Recibió la solicitud <i>(nombre, fecha y hora)</i>',null,'p','s3 al')+'</div>'+
+'<div class="crece"></div>'+pie(pieTxt)+'</div>';}
+function hTr(){return tTr('Banco de sangre','Tanto 1 de 3')+corte()+tTr('Para laboratorio','Tanto 2 de 3')+corte()+tTr('Para enfermería','Tanto 3 de 3');}
+
+var FORMATOS=[
+ {id:'referencia',n:'4-30-8',s:'Referencia',h:hRef,p:'Carta vertical · una hoja',
+  cambio:'El resumen clínico pasa de un bloque apretado a renglones para leer y escribir; los ocho motivos son casillas grandes en vez de texto de 8 puntos.',
+  solo:'Paciente, NSS, cama, diagnóstico con su código, unidad que envía, fecha, y nombre y matrícula de quien firma.',
+  mano:'Firma del paciente, firmas de los dos médicos y la fecha de la cita, que anota la unidad que recibe.',
+  cuando:'Al completar «Traslado a otra unidad» o una interconsulta fuera del hospital. El médico elige especialidad, unidad y motivo; el resumen llega redactado con lo que hay en la ficha y se puede corregir.'},
+ {id:'hoja-quirurgica',n:'Hoja quirúrgica',s:'Solicitud y registro',h:hQx,p:'Carta vertical · una hoja',
+  cambio:'Tres bandas con dueño claro: lo que pide el servicio, lo que anota quirófano y lo que se registra en sala. La mitad de abajo deja espacio real para escribir a mano.',
+  solo:'Toda la solicitud: paciente, diagnóstico, operación planeada, fecha, prioridad, tiempo estimado, grupo y Rh, cirujano y jefe de servicio.',
+  mano:'Programación del quirófano, todo el registro de la cirugía y las firmas de anestesia y enfermería.',
+  cuando:'Al programar la cirugía (cierre de «Programar cirugía»), junto con el consentimiento y el vale de material, como paquete prequirúrgico. Solo se marcan anestesia proyectada y sangre.'},
+ {id:'servicios',n:'4-30-200',s:'Solicitud de servicios',h:h200,p:'Carta vertical · dos tantos por hoja',
+  cambio:'Los dos tantos ya dicen para quién son. El espacio vacío del original ahora es «Motivo de la solicitud», con renglones.',
+  solo:'Paciente, NSS, cama, diagnóstico, servicio que envía, fecha, y nombre y matrícula de quien solicita.',
+  mano:'Firma de quien solicita y el acuse de quien recibe.',
+  cuando:'Al completar una valoración preoperatoria o preanestésica, o cualquier interconsulta dentro del hospital. Se elige el servicio de una lista y el motivo llega redactado.'},
+ {id:'consentimiento',n:'Consentimiento',s:'Bajo información',h:hCons,p:'Carta vertical · una hoja',
+  cambio:'El texto legal se conserva palabra por palabra, ahora en un tamaño que el paciente puede leer; las cuatro firmas tienen espacio suficiente.',
+  solo:'Paciente, edad, cama, lugar y fecha, diagnóstico, procedimiento, si es electiva o urgencia y el médico tratante.',
+  mano:'Las cuatro firmas: paciente o responsable, médico tratante y dos testigos.',
+  cuando:'Al programar la cirugía, en el mismo paquete que la hoja quirúrgica. Riesgos y beneficios llegan con el texto habitual del servicio y se pueden ajustar antes de imprimir.'},
+ {id:'estudios',n:'Rayos X y laboratorio',s:'Solicitud de estudios',h:hEst,p:'Carta vertical · dos mitades',
+  cambio:'Laboratorio gana casillas para lo que más se pide en vez de un cuadro vacío; rayos X conserva sus doce regiones, en dos columnas legibles.',
+  solo:'Paciente, NSS, CURP, cama, diagnóstico, servicio, fecha, médico; y lo que el pendiente ya dice que se pide.',
+  mano:'La firma del médico y la fecha de la siguiente consulta.',
+  cuando:'Al completar un pendiente de pedir laboratorios, TSH, hemoglobina posquirúrgica o radiografías. Se imprime solo la mitad que se pidió, o las dos si se piden juntas.'},
+ {id:'material',n:'Material',s:'Osteosíntesis y endoprótesis',h:hMat,p:'Carta vertical · una hoja',
+  cambio:'Los 18 renglones ahora tienen columnas de clave, descripción y cantidad; las tres firmas bajan al pie, en el orden en que pasa el vale.',
+  solo:'Paciente, diagnóstico, cama, fecha de cirugía, médico que solicita y, cuando exista el catálogo, la clave de cada material.',
+  mano:'Número de vale y las firmas de quien solicita, de almacén y de CEyE.',
+  cuando:'Al programar una cirugía que requiere material. El médico elige el material en el teléfono; mientras no haya catálogo, lo escribe y la clave se anota a mano.'},
+ {id:'transfusion',n:'Hemoderivados',s:'Solicitud de transfusión',h:hTr,p:'Carta vertical · tres tantos por hoja',
+  cambio:'Los tres tantos se capturan una vez y salen idénticos, cada uno con su destinatario y línea de corte. Las preguntas de sí o no son casillas.',
+  solo:'Paciente, edad, sexo, cama, diagnóstico, fecha de la cirugía, grupo y Rh, última hemoglobina y quién solicita.',
+  mano:'Hematocrito, embarazos previos, firma de quien solicita y acuse de quien recibe.',
+  cuando:'Al completar «Donadores» o «Transfundir». El médico marca el producto, cuántos paquetes y los mililitros; lo demás ya viene.'}
+];
+
+var marco=document.getElementById('marco'), sel=document.getElementById('sel');
+var actual=0, blanco=false;
+FORMATOS.forEach(function(F,i){
+  var b=document.createElement('button');b.type='button';b.id='f-'+F.id;
+  b.innerHTML=F.n+'<small>'+F.s+'</small>';
+  b.addEventListener('click',function(){ver(i,true);});sel.appendChild(b);
+  var h=document.createElement('section');h.className='hoja';h.id='hoja-'+F.id;h.hidden=true;h.setAttribute('aria-label',F.n);
+  h.innerHTML=F.h();marco.appendChild(h);
+});
+function ver(i,mover){
+  actual=i;var F=FORMATOS[i];
+  Array.prototype.forEach.call(sel.children,function(b,j){b.setAttribute('aria-pressed',j===i?'true':'false');});
+  Array.prototype.forEach.call(marco.children,function(h,j){h.hidden=j!==i;});
+  document.getElementById('queTitulo').textContent=F.n+' · '+F.s;
+  document.getElementById('tres').innerHTML='<li><b>Qué cambió</b><span>'+F.cambio+'</span></li><li><b>Se llena solo</b><span>'+F.solo+'</span></li><li><b>A mano</b><span>'+F.mano+'</span></li>';
+  document.getElementById('cuando').textContent=F.cuando;
+  document.getElementById('pieHoja').textContent=F.p+' · blanco y negro · '+(blanco?'plantilla en blanco':'llena con datos ficticios');
+  if(mover){try{history.replaceState(null,'','#'+F.id);}catch(e){}}
+}
+function modo(b){blanco=b;marco.classList.toggle('en-blanco',b);
+  document.getElementById('bLlena').setAttribute('aria-pressed',b?'false':'true');
+  document.getElementById('bBlanco').setAttribute('aria-pressed',b?'true':'false');ver(actual);}
+document.getElementById('bLlena').addEventListener('click',function(){modo(false);});
+document.getElementById('bBlanco').addEventListener('click',function(){modo(true);});
+document.getElementById('chkOrigen').addEventListener('change',function(e){marco.classList.toggle('ver-origen',e.target.checked);document.getElementById('ley').hidden=!e.target.checked;});
+function escala(){marco.style.setProperty('--s',(marco.clientWidth/816).toFixed(4));}
+if(window.ResizeObserver){new ResizeObserver(escala).observe(marco);}window.addEventListener('resize',escala);escala();
+function deHash(){var id=(location.hash||'').slice(1);for(var i=0;i<FORMATOS.length;i++){if(FORMATOS[i].id===id){ver(i);return;}}ver(0);}
+window.addEventListener('hashchange',deHash);deHash();
+window.maqueta={ver:function(id,b){for(var i=0;i<FORMATOS.length;i++){if(FORMATOS[i].id===id)ver(i);}modo(!!b);},ids:FORMATOS.map(function(F){return F.id;})};
+
+var PREG=[
+ ['¿Argus imprime también la hoja quirúrgica y el consentimiento?','En la planeación dijiste que esos dos los genera PHEDS.',['Sí, como hoja en papel de respaldo, dentro del paquete prequirúrgico','Solo quedan maquetados; no se construyen','Solo el consentimiento']],
+ ['¿Qué estudios lleva la lista de laboratorio?','',['Una lista corta de fábrica que cada jefatura edita en Configuración','Me pasas la lista exacta de tu laboratorio y esa se carga','Sin lista: texto libre, como hoy']],
+ ['¿Rayos X conserva las doce regiones del original?','Varias son de radiología general (colon por enema, urografía).',['Sí, tal cual; Argus marca «Huesos» y escribe región y lado desde el diagnóstico','Cambiarlas por una lista de ortopedia','Solo texto libre']],
+ ['¿Cuántos tantos y para quién?','El 4-30-200 trae dos y hemoderivados tres; el primero de hemoderivados no dice para quién es.',['Igual que hoy: dos y tres por hoja; el primero es para banco de sangre','Un tanto por hoja, más grande','Que cada jefatura elija cuántas copias']],
+ ['¿Quién aparece como directivo que autoriza y como jefe de servicio?','',['El jefe del servicio, o su suplente ese día, ya impreso; solo firma','Se deja en blanco y se escribe a mano','Otro directivo, que se configura']],
+ ['¿El consentimiento cambia según el procedimiento?','',['Un texto de riesgos y beneficios del servicio, que se puede ajustar antes de imprimir','Un texto distinto por tipo de cirugía, desde el catálogo','Riesgos y beneficios en blanco, a mano']],
+ ['¿Se corrigen las erratas del texto legal?','El original dice «inferto», repite «sangrado» y cita la NOM-168, ya sustituida por la NOM-004.',['Lo dejo idéntico hasta que tú me pases el texto corregido','Corrijo solo la ortografía','Corrijo ortografía y actualizo la norma']],
+ ['¿El vale de material lleva clave y cantidad?','El original solo numera 18 renglones.',['Sí: clave, descripción y cantidad; la clave sale del catálogo cuando exista','Solo descripción, como hoy','Descripción y cantidad, sin clave']],
+ ['Datos que Argus no tiene hoy: dirección del paciente, delegación, ciudad y hematocrito.','',['Delegación y ciudad se escriben una vez en Configuración; dirección y hematocrito, a pluma','Se preguntan al ingresar al paciente','Se quitan de la hoja']],
+ ['¿Rayos X y laboratorio salen siempre juntos?','',['Solo la mitad que se pidió; las dos si se piden a la vez','Siempre la hoja completa con las dos','Cada uno en hoja completa']]
+];
+document.getElementById('preg').innerHTML=PREG.map(function(p,i){return '<article><h3>'+(i+1)+'. '+p[0]+'</h3>'+(p[1]?'<p style="font-size:13.5px;color:var(--label2);margin-bottom:8px">'+p[1]+'</p>':'')+'<ol type="a">'+p[2].map(function(o){return '<li>'+o+'</li>';}).join('')+'</ol></article>';}).join('');
+})();
+</script>

@@ -13,7 +13,8 @@ export interface PropsPantalla {
   subtitulo?: ReactNode;
   /**
    * Botón de volver (chevron + nombre de la pantalla anterior). `soloTelefono`: en escritorio no
-   * se muestra (la barra superior del jefe ya lleva a ese destino, p. ej. "Inicio").
+   * se muestra (la barra superior del jefe ya lleva a ese destino, p. ej. "Inicio"). Sin él, la
+   * Pantalla usa el padre lógico de su ruta que da el marco de navegación (padreDeRuta).
    */
   volver?: { href: string; etiqueta: string; soloTelefono?: boolean };
   /** Contenido a la izquierda de la barra en lugar de "volver" (p. ej. "Cancelar"). */
@@ -37,7 +38,7 @@ const anchos = { lectura: "max-w-3xl", amplio: "max-w-6xl" } as const;
 export function Pantalla({
   titulo,
   subtitulo,
-  volver,
+  volver: volverPropio,
   izquierda,
   acciones,
   encabezado,
@@ -51,7 +52,9 @@ export function Pantalla({
   const [cubierto, setCubierto] = useState(false);
   // Marco por bloques: en escritorio la barra superior del jefe ya es la barra fija (una sola
   // capa de vidrio); en el teléfono del jefe la píldora de bloque va a la izquierda.
-  const { conBarraSuperior, pildoraTelefono } = useMarco();
+  const { conBarraSuperior, pildoraTelefono, volver: volverDelMarco } = useMarco();
+  // Sin «volver» propio (ni «izquierda»), el padre lógico de la ruta que da el marco.
+  const volver = volverPropio ?? (izquierda ? undefined : (volverDelMarco ?? undefined));
 
   useEffect(() => {
     const h1 = tituloRef.current;

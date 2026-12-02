@@ -8,7 +8,9 @@ import {
   type CensoDelDia,
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
-import { leerGuardiaEn, type GuardiaEn } from "@/lib/datos/guardias";
+import { leerMiVista, MI_VISTA_SIN_GUARDAR, type MiVistaCenso } from "@/lib/datos/censo/vista";
+import { leerGuardiaYVentana, type GuardiaEn } from "@/lib/datos/guardias";
+import type { VentanaEntrega } from "@/lib/dominio/entrega";
 import { detalleResidente } from "@/lib/dominio/guardias";
 
 /**
@@ -97,10 +99,25 @@ export async function cargarEgresosDeHoy(): Promise<EgresosDeHoy | null> {
   return leerEgresosDeHoy(cliente).catch(() => null);
 }
 
-/** Guardia de hoy según el rol de guardias (null si no hay rotación o falla: no se muestra). */
-export async function cargarGuardiaHoy(): Promise<GuardiaEn | null> {
+/**
+ * «Mi vista» del censo y la última pestaña de quien mira (0290). Si no se puede leer, el censo
+ * abre en la oficial y «Mi vista» arranca como copia de ella (sin guardarse).
+ */
+export async function cargarMiVistaCenso(): Promise<MiVistaCenso> {
   const { cliente } = await capturaDeLaPeticion();
-  return leerGuardiaEn(cliente).catch(() => null);
+  return leerMiVista(cliente).catch(() => MI_VISTA_SIN_GUARDAR);
+}
+
+/**
+ * Guardia de hoy según el rol de guardias (null si no hay rotación o falla: no se muestra) y la
+ * ventana del acceso a la entrega (de las 05:00 a la hora de corte; null si no se pudo leer).
+ */
+export async function cargarGuardiaHoy(): Promise<{
+  guardia: GuardiaEn | null;
+  ventana: VentanaEntrega | null;
+}> {
+  const { cliente } = await capturaDeLaPeticion();
+  return leerGuardiaYVentana(cliente).catch(() => ({ guardia: null, ventana: null }));
 }
 
 /** Hoy en el piso más el censo (la ficha se abre desde cualquier lista). */

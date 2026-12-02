@@ -93,6 +93,10 @@ test("el jefe asigna un pendiente libre desde la tabla; al equipo le llega nuevo
   const { j, estancias } = await servicio();
   await entrarJefe(page, j);
   await page.goto("/censo");
+  // «Tarea» va apagada de fábrica (ronda del 2 dic, punto 16): el jefe la prende en «Columnas».
+  await page.getByRole("button", { name: "Columnas", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Mostrar Tarea" }).check();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Agregar pendiente a Paciente Prueba R2 Uno" }).click();
   const tarjeta = page.getByRole("dialog", { name: "Agregar pendiente" });
   await tarjeta

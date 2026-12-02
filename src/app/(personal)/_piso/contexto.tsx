@@ -35,6 +35,15 @@ import {
   resolverPendienteAccion,
   type Resultado,
 } from "./acciones";
+import {
+  claveTarea,
+  confirmar,
+  marcar,
+  revertir,
+  soltarConfirmadas,
+  valorTarea,
+  type TareasOptimistas,
+} from "./tareas-optimistas";
 
 interface AvisoPiso {
   titulo: string;
@@ -116,8 +125,14 @@ export function ProveedorPiso({
   umbralAntiguedad = UMBRAL_ANTIGUEDAD_FABRICA,
   umbralFuera = UMBRAL_FUERA_FABRICA,
   umbralEspera = UMBRAL_ESPERA_FABRICA,
+  versionDatos,
 }: {
   children: ReactNode;
+  /**
+   * Cambia con cada lectura nueva del servidor (p. ej. `generado_en`): suelta las casillas de
+   * «Preparar para mañana» ya confirmadas, que a partir de ahí vienen en los datos.
+   */
+  versionDatos?: string;
   esJefe?: boolean;
   cuotaAdjuntos?: { archivos: number; mb: number };
   umbralAntiguedad?: number;
@@ -127,7 +142,8 @@ export function ProveedorPiso({
   const router = useRouter();
   const [, iniciar] = useTransition();
   const [ocultos, setOcultos] = useState<ReadonlySet<string>>(() => new Set());
-  const [tareas, setTareas] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const [tareas, setTareas] = useState<TareasOptimistas>(() => new Map());
+  const toques = useRef(0);
   const [aviso, setAviso] = useState<AvisoPiso | null>(null);
   const [sesionVencida, setSesionVencida] = useState(false);
   const ultimaCarga = useRef(0);
@@ -251,28 +267,34 @@ export function ProveedorPiso({
     [revisar, quitar, mostrar, router],
   );
 
+  // Lo optimista se queda hasta la siguiente lectura del servidor (ver tareas-optimistas.ts:
+  // borrarlo al responder la acción hacía que la casilla se desmarcara y volviera a aparecer).
   const marcarTarea = useCallback(
     (cirugiaId: string, tarea: TareaPreparacion, hecho: boolean) => {
-      const clave = `${cirugiaId}:${tarea}`;
-      setTareas((m) => new Map(m).set(clave, hecho));
+      const clave = claveTarea(cirugiaId, tarea);
+      const toque = ++toques.current;
+      setTareas((m) => marcar(m, clave, hecho, toque));
       iniciar(async () => {
-        const r = await marcarPreparacionAccion(cirugiaId, tarea, hecho);
-        setTareas((m) => {
-          const n = new Map(m);
-          n.delete(clave);
-          return n;
-        });
+        const r = await marcarPreparacionAccion(cirugiaId, tarea, hecho).catch(() => ({
+          ok: false as const,
+          error: "No se pudo guardar. Revisa la conexión y vuelve a intentarlo.",
+        }));
+        setTareas((m) => (r.ok ? confirmar(m, clave, toque) : revertir(m, clave, toque)));
         revisar(r);
       });
     },
     [revisar],
   );
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- llegó una lectura nueva del servidor
+    setTareas(soltarConfirmadas);
+  }, [versionDatos]);
 
   const valor = useMemo<ValorPiso>(
     () => ({
       oculto: (id) => ocultos.has(id),
       resolver,
-      tarea: (cirugiaId, t, servidor) => tareas.get(`${cirugiaId}:${t}`) ?? servidor,
+      tarea: (cirugiaId, t, servidor) => valorTarea(tareas, claveTarea(cirugiaId, t), servidor),
       marcarTarea,
       avisar,
       revisar,

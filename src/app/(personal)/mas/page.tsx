@@ -5,6 +5,7 @@ import { RUTA_MI_ACCESO, RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
 import { leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { CerrarSesion } from "./CerrarSesion";
+import { FilaEntrega } from "./FilaEntrega";
 
 export const metadata: Metadata = { title: "Más" };
 
@@ -33,13 +34,8 @@ async function Contenido() {
       <Pantalla titulo="Más">
         <div className="flex flex-col gap-8 pb-8">
           <Lista>
-            <FilaLista
-              href="/hoy/entrega"
-              transicion="presentar"
-              icono="portapapeles"
-              colorIcono="indigo"
-              titulo="Entrega de guardia"
-            />
+            {/* Solo de las 05:00 a la hora de corte (ronda del 2 dic, punto 3). */}
+            <FilaEntrega />
             {quien.miAcceso ? (
               <FilaLista
                 href={RUTA_MI_ACCESO}

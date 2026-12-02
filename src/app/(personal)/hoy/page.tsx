@@ -28,7 +28,7 @@ export default function PaginaHoy({ searchParams }: PageProps<"/hoy">) {
 }
 
 async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
-  const [quien, lectura, params, guardia] = await Promise.all([
+  const [quien, lectura, params, { guardia, ventana }] = await Promise.all([
     leerQuien(),
     cargarHoy(),
     searchParams,
@@ -49,6 +49,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
           miAcceso={quien.miAcceso}
           pacienteInicial={paciente}
           guardia={guardia}
+          ventanaEntrega={ventana}
         />
       ) : (
         <Pantalla titulo="Hoy en el piso">

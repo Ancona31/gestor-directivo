@@ -159,7 +159,7 @@ test("posquirúrgico de una cirugía registrada: 9 toques; cirugía mayor Sí/No
   await expect(opcion(page, /Sí, cirugía mayor/)).toContainText("Sugerido");
   await m.toca(opcion(page, /Sí, cirugía mayor/));
   await expect(pregunta(page)).toHaveText("Hemoglobina posquirúrgica");
-  await m.toca(opcion(page, "Pedir Hb"));
+  await m.toca(opcion(page, "Pedir Hb posquirúrgica"));
   await expect(pregunta(page)).toHaveText("¿Pidieron algún laboratorio especial?");
   await m.toca(opcion(page, /^Ninguno/));
   await expect(pregunta(page)).toHaveText("¿Cómo sigue?");
@@ -181,8 +181,11 @@ test("posquirúrgico de una cirugía registrada: 9 toques; cirugía mayor Sí/No
   expect(e?.medico_tratante_id).toBe(s.medicos[2].id);
   expect(e?.estado).toBe("prealta");
   expect(e?.requiere_protocolo).toBe(false);
-  const tipos = (await pendientesDe(e!.id)).map((x) => x.tipo);
+  const pend = await pendientesDe(e!.id);
+  const tipos = pend.map((x) => x.tipo);
   expect(tipos).toContain("hb_posquirurgica");
+  // Lo que se pidió queda escrito (biometría hemática, marcada de entrada).
+  expect(pend.find((x) => x.tipo === "hb_posquirurgica")?.descripcion).toBe("biometría hemática");
   expect(tipos).not.toContain("labs_prequirurgicos");
 });
 
@@ -201,7 +204,7 @@ test("posquirúrgico con suplencia: 11 toques; el titular queda de tratante", as
   await m.toca(opcion(page, s.medicos[1].nombre));
   await m.toca(embudo(page).locator('[data-cama="305-A"]'));
   await m.toca(opcion(page, /Sí, cirugía mayor/));
-  await m.toca(opcion(page, "Pedir Hb"));
+  await m.toca(opcion(page, "Pedir Hb posquirúrgica"));
   await m.toca(opcion(page, /^Ninguno/));
   await m.toca(opcion(page, /^Prealta/));
   await expect(embudo(page).getByText(`Operó ${s.medicos[2].nombre} en suplencia`)).toBeVisible();
@@ -285,7 +288,8 @@ test("consulta externa sin protocolo: entra En evolución · manejo médico, sin
     await expect(opcion(page, lado)).toBeVisible();
   await m.toca(opcion(page, /Bilateral/));
   await m.toca(opcion(page, /Toma de estudios/));
-  await m.toca(opcion(page, /Sin cama · espera en Urgencias/));
+  await m.toca(opcion(page, /Sin cama, se queda en urgencias/));
+  await m.toca(opcion(page, /^Acaba de llegar/));
   await m.toca(opcion(page, /No, ninguna/));
   await m.toca(opcion(page, /Sin alergias conocidas/));
   await m.toca(opcion(page, /No toma/));

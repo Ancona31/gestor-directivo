@@ -500,6 +500,48 @@ describe("generar el censo impreso (servidor)", () => {
     expect(todo.match(/Paciente Prueba 01\b/g)).toHaveLength(1);
   }, 60_000);
 
+  it("imprime lo que está en pantalla: con filtros, la leyenda «Viendo N de M» y solo esas filas", async () => {
+    const { cliente } = clienteFalso(censoGrande());
+    // «Mi vista» con un filtro de columna (texto) y sin la columna de valoraciones.
+    const r = await generarCensoImpreso(cliente, undefined, AHORA, {
+      pestana: "mi_vista",
+      rapidos: { busqueda: "", segmento: "todos", estado: null, medico: null },
+      vista: {
+        ocultas: ["valoraciones"],
+        filtros: { nombre: { tipo: "texto", texto: "Prueba 07" } },
+        ordenFilas: { clave: "dias", direccion: "desc" },
+      },
+    });
+    expect(r.pacientes).toBe(1);
+    const todo = textoPDF(r.pdf).join("\n");
+    expect(todo).toContain("Mi vista");
+    expect(todo).toContain("Viendo 1 de 45 pacientes");
+    expect(todo).toContain("Nombre contiene «Prueba 07»");
+    expect(todo).toContain("Paciente Prueba 07");
+    expect(todo).not.toContain("Paciente Prueba 08");
+    expect(todo).not.toContain("Valoraciones");
+
+    // La oficial con una búsqueda: también lo dice; sin filtros no hay leyenda.
+    const oficial = await generarCensoImpreso(
+      clienteFalso(censoGrande()).cliente,
+      undefined,
+      AHORA,
+      {
+        pestana: "oficial",
+        rapidos: { busqueda: "Prueba 1", segmento: "todos", estado: null, medico: null },
+        vista: { filtros: { nombre: { tipo: "texto", texto: "no aplica en la oficial" } } },
+      },
+    );
+    expect(oficial.pacientes).toBe(10);
+    expect(textoPDF(oficial.pdf).join("\n")).toContain("Viendo 10 de 45 pacientes");
+    const completo = await generarCensoImpreso(
+      clienteFalso(censoGrande()).cliente,
+      undefined,
+      AHORA,
+    );
+    expect(textoPDF(completo.pdf).join("\n")).not.toContain("Viendo");
+  }, 60_000);
+
   /**
    * El costo de dibujar 45 pacientes, medido en TIEMPO DE CPU de este proceso, no en reloj de
    * pared: con la máquina cargada (otros procesos, otros trabajadores de vitest) el reloj de pared

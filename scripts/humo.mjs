@@ -23,12 +23,17 @@ async function comprobar(nombre, prueba) {
 const pedir = (ruta) =>
   fetch(`${base}${ruta}`, { redirect: "manual", signal: AbortSignal.timeout(15_000) });
 
+// La portada no tiene contenido: sin sesión manda a entrar (punto 36 del 2-dic).
 await comprobar("portada", async () => {
   const r = await pedir("/");
-  if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
-  const html = await r.text();
+  const destino = r.headers.get("location") ?? "";
+  if (r.status !== 303 || !/\/entrar$/.test(destino))
+    throw new Error(`HTTP ${r.status} ${destino}`);
+  const entrar = await pedir("/entrar");
+  if (entrar.status !== 200) throw new Error(`/entrar: HTTP ${entrar.status}`);
+  const html = await entrar.text();
   if (!/<html/i.test(html)) throw new Error("la respuesta no es una página");
-  return "200";
+  return "303 → /entrar (200)";
 });
 
 await comprobar("/api/salud", async () => {

@@ -1,6 +1,6 @@
 # Estado de la obra
 
-Actualizado: 1-dic-2026 (tarde). Este archivo es el punto de reanudación del orquestador: léelo primero.
+Actualizado: 2-dic-2026. Este archivo es el punto de reanudación del orquestador: léelo primero.
 
 ## Modo de trabajo acordado con Ángel
 
@@ -36,7 +36,9 @@ Desplegado el 1 dic:
 - PR 22: censo impreso con botón «Imprimir», identidad sin replanear (0190), entrega solo por la guardia que entrega y arranque como ancla (0186–0187), guardar o liberar cama y pacientes esperando cama en urgencias (0191–0195), siembra de demostración (`supabase/demo/`, se dispara cambiando `supabase/demo/EJECUTAR` en un push a develop; independiente de la hora).
 - PR 23: orden y columnas del censo dictados por el jefe (el impreso sale igual), tipo de hospital con umbral derivado, «Traslados a otra unidad», entrega única por relevo con corte 09:00, «Cambiar estado» desde el censo, hora real del egreso, bloqueo por inactividad, reloj de cadera en censo y tablero, se quitaron las vistas «Próximamente».
 
-En obra al cierre de esta nota (ramas locales, sin integrar): `f1-cierre-piso-3` (Egresos de hoy, egreso 72 h en pantalla, «No se entregó», toque sobre el texto en WebKit; 0221–0229), `f1-rendimiento-censo` (0230–0239), `f1-cimientos-indicadores` (foto diaria de ocupación, definición única de ocupación, esperas coherentes; 0240–0249), `f1-auditoria-cierre-piso` (auditoría Fable, solo informe), `f2-especificacion-quirurgico` (borrador de especificación, modelo y plan por tandas).
+**Piso y Censo: construcción cerrada el 2 dic (PR 24 y 25, versión `db93d86`, migraciones hasta 0280).** PR 24: «Egresos de hoy», egreso hasta 72 h en pantalla, «No se entregó» con conteo, toque sobre el texto en WebKit. PR 25: lectura del censo en un paso (10 veces más rápida, prueba 230 de equivalencia), foto diaria de ocupación y definición única de ocupación (0240–0245), sin escritura directa sobre lo clínico y captura con persona declarada (0250–0255, guarda 21), ausencias sin motivo para quien no es jefe (0270), egresos con zona de la unidad (0280), pruebas y siembra sin dependencia de la hora. Auditoría de cierre en `docs/auditoria/2026-12-01-cierre-piso.md`; reporte de integración y lista única de 21 decisiones abiertas en `docs/estado/reportes/f1-cierre-final-piso.md`.
+
+Sigue: Ángel prueba todo el flujo de Piso → ronda de correcciones de Piso → revisa y comenta las maquetas de Quirófano → corrección de maquetas → planeación y cierre de decisiones → construcción. **No adelantar nada de Quirófano** (instrucción explícita de Ángel, 1–2 dic). La rama local `f2-festivos-y-dominio-quirofano` (0260–0261: festivos, días hábiles, dominio puro) está hecha y SIN integrar: se decide en la planeación; si entra, renumerar después de 0280.
 
 Otras sesiones de Ángel: «Argus · Indicadores (manual metodológico)» (Fable; especialista y auditora; rama `f2-indicadores-base`, base de conocimiento en `docs/indicadores/`) y «Argus · Embudo de configuración inicial del servicio» (Opus; EN ESPERA hasta que la app esté completa).
 
@@ -60,7 +62,7 @@ Notas de operación:
 
 - El contenedor comparte memoria: el build en el checkout del orquestador suele morir (137) con escritores corriendo; apoyarse en el build del escritor y el CI. vitest con `--maxWorkers=3`.
 - Cada escritor usa su propio Supabase (proyecto, puertos y carpeta propios) y lo detiene por nombre; si Docker muere, reiniciar `dockerd`.
-- Migraciones: numerar siempre después de la última aplicada en staging (0220); si una pieza del lote se despliega antes, volver a revisar los números y reservar rangos distintos a escritores en paralelo. `bd.ts` se regenera, no se fusiona a mano.
+- Migraciones: numerar siempre después de la última aplicada en staging (0280); si una pieza del lote se despliega antes, volver a revisar los números y reservar rangos distintos a escritores en paralelo. `bd.ts` se regenera, no se fusiona a mano.
 - La nube no concede privilegios implícitos: todo acceso necesita `grant` explícito o función security definer; la guarda 16 de `999_guardas_globales.sql` lo exige en local y en CI.
 - No empujar a `foundation` mientras corre el CI de un PR abierto: lo reinicia.
 - Tras cada despliegue: `npm run humo -- https://<alias>` y leer el registro de "Migraciones a staging".
@@ -70,6 +72,8 @@ Notas de operación:
 - Borrar el worktree de cada escritor al integrar su pieza (se llenó el disco con 40). Cada escritor usa un subdirectorio propio del scratchpad para su Supabase, nunca uno genérico.
 - Las pruebas y la siembra no pueden depender de la hora del día: hay reloj falso (`scripts/bd-reloj.sh`, acción `demo` incluida) y el CI siembra a las 07:02.
 - Publicar maquetas grandes: que las publique el escritor que las hizo (son demasiado grandes para leerlas enteras aquí).
+- Cierre de un módulo: un solo integrador junta todas las ramas, resuelve cruces y corre la verificación del conjunto una vez; el orquestador repite lint, tipos, vitest, verificar (con `git fetch origin develop`), `bd:todo` y `bd:demo:probar` antes de subir.
+- Si se agota el límite de uso, los escritores se reanudan con SendMessage al restablecerse (su trabajo queda en su rama).
 - Si el contenedor se reinicia mueren los escritores y Postgres/Docker; un escritor muerto no se reanuda: se lanza otro dentro de su mismo worktree.
 - Los escritores no usan tarjetas de tarea sugerida ni preguntan a Ángel; las decisiones pasan por el orquestador.
 - Empujar a `foundation` con un PR abierto reinicia su CI: juntar los cambios de documentos.

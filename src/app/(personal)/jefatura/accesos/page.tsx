@@ -57,8 +57,8 @@ async function Contenido() {
   const activos = personas.filter((p) => p.activo && p.tipo !== "jefe");
   const bloqueados = new Set(activos.filter((p) => p.pinBloqueadoHasta).map((p) => p.id));
   const cuando: Record<string, string> = {};
-  for (const a of [...accesos.avisos, ...accesos.otros])
-    cuando[a.id] = cuandoCorto(a.creado, ahora);
+  // Solo avisos de acceso: las altas de pacientes (accesos.otros) van en el tablero (/jefatura).
+  for (const a of accesos.avisos) cuando[a.id] = cuandoCorto(a.creado, ahora);
   for (const p of accesos.pinesSinAviso)
     cuando[`pin-${p.personaId}`] = `hasta las ${hora(p.hasta)}`;
 
@@ -71,15 +71,6 @@ async function Contenido() {
             className="esquina-continua overflow-hidden rounded-grupo bg-superficie py-1.5"
           >
             <AvisosAcceso avisos={accesos.avisos} pines={accesos.pinesSinAviso} cuando={cuando} />
-          </section>
-        ) : null}
-
-        {accesos.otros.length ? (
-          <section
-            aria-label="Otros avisos"
-            className="esquina-continua overflow-hidden rounded-grupo bg-superficie py-1.5"
-          >
-            <AvisosAcceso avisos={accesos.otros} pines={[]} cuando={cuando} />
           </section>
         ) : null}
 

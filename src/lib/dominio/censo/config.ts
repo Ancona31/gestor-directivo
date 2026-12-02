@@ -105,6 +105,13 @@ export interface ConfigCenso {
   entrega_hora_corte: string;
 }
 
+/**
+ * Desde qué hora de pared («HH:MM», hora del servicio) se ve el acceso a la entrega de guardia del
+ * relevo de las 07:00 (ronda de correcciones del 2 dic, punto 3): de esta hora a la hora de corte
+ * (`entrega_hora_corte`). Fija: no tiene pantalla. Reglas: lib/dominio/entrega.ts.
+ */
+export const ENTREGA_HORA_INICIO = "05:00";
+
 /** Modos de asignación del médico tratante (banderas.censo.tratante_modo, 0073). */
 export type ModoTratante = "quien_ingresa" | "rol_al_ingresar" | "rol_al_asignar_cama";
 

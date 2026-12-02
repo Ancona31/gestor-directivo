@@ -1,0 +1,526 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Pendientera inteligente</title>
+<meta name="description" content="La opción elegida para que Argus sugiera el orden de los pendientes del piso: teléfono, computadora, trabajo en equipo y prioritarios del jefe. Datos ficticios.">
+<style>
+/* Composición: lo decidido arriba; teléfono y computadora lado a lado; dos residentes coordinados;
+   prioritarios del jefe; qué va primero; etapas; preguntas. Tokens de la app (globals.css, tema «Actual»). */
+:root{
+  --bg:#F2F2F7; --cell:#FFFFFF; --sunk:#F2F2F7; --press:#E5E5EA;
+  --label:#000000; --label2:#58585d; --label3:#616166; --label4:#b8b8bd;
+  --sep:rgba(60,60,67,.17); --fill3:rgba(118,118,128,.12);
+  --acc:#0060c9; --acc-solid:#0071e3; --acc-soft:#dcebff; --on-tint:#FFFFFF;
+  --red-text:#c4140c; --red-soft:#ffe0de; --red-solid:#d70015;
+  --orange-text:#a33f00; --orange-soft:#ffeed6;
+  --green-text:#1b7a34; --green-soft:#dff6e4; --green:#34C759;
+  --indigo-text:#3f3dbd; --indigo-soft:#e6e6fb;
+  --gray-text:#48484d; --gray-soft:#ededee;
+  --bezel:#1C1C1E; --sh:rgba(0,0,0,.14); --focus:rgba(0,113,227,.55);
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Segoe UI",Roboto,Arial,sans-serif;
+  --round:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Helvetica Neue","Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000; --cell:#1C1C1E; --sunk:#2C2C2E; --press:#3A3A3C;
+    --label:#FFFFFF; --label2:#aeaeb2; --label3:#98989f; --label4:#5a5a5f;
+    --sep:rgba(84,84,88,.6); --fill3:rgba(118,118,128,.24);
+    --acc:#3b9bff; --acc-solid:#0071e3; --acc-soft:#13314f; --on-tint:#FFFFFF;
+    --red-text:#ff6961; --red-soft:#44201f; --red-solid:#d70015;
+    --orange-text:#ff9f0a; --orange-soft:#42301a;
+    --green-text:#30d158; --green-soft:#1d3a25; --green:#30D158;
+    --indigo-text:#a5a4ff; --indigo-soft:#26255a;
+    --gray-text:#c7c7cc; --gray-soft:#37373a;
+    --bezel:#48484a; --sh:rgba(0,0,0,.5); --focus:rgba(59,155,255,.7);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#000000; --cell:#1C1C1E; --sunk:#2C2C2E; --press:#3A3A3C;
+  --label:#FFFFFF; --label2:#aeaeb2; --label3:#98989f; --label4:#5a5a5f;
+  --sep:rgba(84,84,88,.6); --fill3:rgba(118,118,128,.24);
+  --acc:#3b9bff; --acc-solid:#0071e3; --acc-soft:#13314f; --on-tint:#FFFFFF;
+  --red-text:#ff6961; --red-soft:#44201f; --red-solid:#d70015;
+  --orange-text:#ff9f0a; --orange-soft:#42301a;
+  --green-text:#30d158; --green-soft:#1d3a25; --green:#30D158;
+  --indigo-text:#a5a4ff; --indigo-soft:#26255a;
+  --gray-text:#c7c7cc; --gray-soft:#37373a;
+  --bezel:#48484a; --sh:rgba(0,0,0,.5); --focus:rgba(59,155,255,.7);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--label);font-family:var(--sans);font-size:16px;line-height:1.45;letter-spacing:-.015em;-webkit-font-smoothing:antialiased}
+.pag{max-width:1160px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:44px}
+h1,h2,h3{margin:0;text-wrap:balance;letter-spacing:-.03em}
+h1{font-size:clamp(1.75rem,4.5vw,2.25rem);line-height:1.12;font-weight:700}
+h2{font-size:1.375rem;line-height:1.25;font-weight:700}
+h3{font-size:1.0625rem;font-weight:600;letter-spacing:-.022em}
+p{margin:0}
+.sobre{font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--label3)}
+.entrada{display:flex;flex-direction:column;gap:12px;max-width:70ch}
+.lead{font-size:1.0625rem;color:var(--label2)}
+.cita{border-left:3px solid var(--acc-solid);padding:2px 0 2px 14px;font-size:1rem}
+.cita small{display:block;color:var(--label3);font-size:.8125rem;margin-top:4px}
+.sec{display:flex;flex-direction:column;gap:16px;min-width:0}
+.sec > p{max-width:70ch;color:var(--label2)}
+.decidido{display:flex;flex-wrap:wrap;gap:8px}
+.pill{font-size:.8125rem;font-weight:600;padding:5px 12px;border-radius:99px;background:var(--cell);color:var(--label2)}
+.pill.s{background:var(--acc-soft);color:var(--acc)}
+.chip{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;vertical-align:1px;white-space:nowrap}
+.c-r{background:var(--red-soft);color:var(--red-text)} .c-o{background:var(--orange-soft);color:var(--orange-text)} .c-a{background:var(--acc-soft);color:var(--acc)} .c-g{background:var(--gray-soft);color:var(--gray-text)} .c-v{background:var(--green-soft);color:var(--green-text)} .c-i{background:var(--indigo-soft);color:var(--indigo-text)}
+
+/* Teléfono + computadora */
+.duo{display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.duo{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.rot{font-size:.8125rem;font-weight:600;color:var(--label2)}
+.rot small{font-weight:400;color:var(--label3)}
+.tel{align-self:center;width:100%;max-width:300px;background:var(--bezel);border-radius:34px;padding:8px;box-shadow:0 10px 30px var(--sh)}
+.pant{background:var(--bg);border-radius:27px;overflow:hidden;display:flex;flex-direction:column;min-height:520px;font-size:13px;line-height:1.3}
+.barra{display:flex;justify-content:space-between;align-items:baseline;padding:14px 14px 6px}
+.barra b{font-size:17px;letter-spacing:-.03em}
+.barra span{color:var(--label3);font-variant-numeric:tabular-nums;font-size:12px}
+.modo{display:grid;grid-template-columns:1fr 1fr;margin:0 10px 8px;background:var(--fill3);border-radius:9px;padding:2px;font-size:12px;font-weight:600}
+.modo button{appearance:none;border:0;background:none;font:inherit;color:var(--label2);padding:5px 0;border-radius:7px;cursor:pointer}
+.modo button[aria-pressed="true"]{background:var(--cell);color:var(--label);box-shadow:0 1px 3px var(--sh)}
+.modo button:focus-visible,.bot:focus-visible,.lig:focus-visible,.voy:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.prio{margin:0 10px 8px;border-radius:14px;background:var(--red-soft);color:var(--red-text);font-size:12px;overflow:hidden}
+.prio .k{display:flex;justify-content:space-between;gap:8px;padding:7px 12px 4px;font-size:10px;font-weight:700;letter-spacing:.05em}
+.prio .it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:6px 12px;border-top:.5px solid color-mix(in srgb,var(--red-text) 22%,transparent)}
+.prio .it b{color:var(--label);font-size:13px;font-weight:600}
+.prio .it small{grid-column:1/-1;font-size:11px}
+.voy{font:inherit;font-size:12px;font-weight:600;padding:5px 12px;border-radius:9px;background:var(--red-solid);color:#fff;border:0;cursor:pointer}
+.voy.ch{background:none;color:var(--red-text);padding:5px 4px;text-decoration:underline}
+.ahora{background:var(--cell);margin:0 10px 8px;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.ahora .et{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--acc)}
+.ahora .t{font-size:20px;font-weight:700;letter-spacing:-.03em;line-height:1.15}
+.ahora .d{color:var(--label2)}
+.porque{background:var(--sunk);border-radius:10px;padding:8px 10px;color:var(--label2);font-size:12px}
+.porque b{color:var(--label)}
+.bot{appearance:none;border:0;font:inherit;font-weight:600;font-size:15px;padding:12px;border-radius:13px;background:var(--acc-solid);color:var(--on-tint);cursor:pointer;width:100%}
+.bot:active{transform:scale(.98)}
+.bot.v{background:var(--green);color:#fff}
+.ligs{display:flex;justify-content:space-around}
+.lig{appearance:none;background:none;border:0;font:inherit;font-size:13px;color:var(--acc);padding:4px 8px;cursor:pointer;border-radius:8px}
+.luego{padding:5px 14px;color:var(--label2);font-size:12px;display:flex;justify-content:space-between;gap:8px}
+.luego span:last-child{color:var(--label3);text-align:right}
+.eq{margin:auto 10px 8px;padding:8px 12px;border-radius:12px;background:var(--cell);font-size:11.5px;color:var(--label2)}
+.eq b{color:var(--label)}
+.pie{padding:8px 14px 12px;color:var(--label3);font-size:11px;border-top:.5px solid var(--sep)}
+
+/* Computadora */
+.mon-wrap{overflow-x:auto;border-radius:16px}
+.mon{min-width:760px;background:var(--bezel);border-radius:16px;padding:8px;box-shadow:0 10px 30px var(--sh)}
+.esc{background:var(--bg);border-radius:9px;font-size:12px;line-height:1.3;overflow:hidden}
+.esc .top{display:flex;align-items:center;gap:14px;padding:10px 14px;background:var(--cell);border-bottom:.5px solid var(--sep)}
+.esc .top b{font-size:15px;letter-spacing:-.02em}
+.esc .top .modo{margin:0;width:190px}
+.esc .top .yo{margin-left:auto;color:var(--label2)}
+.esc .prio{margin:10px 10px 0}
+.esc .prio .it{grid-template-columns:22px minmax(0,1.4fr) minmax(0,1fr) auto;gap:8px}
+.esc .prio .it small{grid-column:auto}
+.esc .prio .n{font-family:var(--round);font-weight:700}
+.cols{display:grid;grid-template-columns:1.25fr 1fr 1.15fr;gap:10px;padding:10px}
+.pan{background:var(--cell);border-radius:12px;overflow:hidden;min-width:0}
+.pan h4{margin:0;padding:9px 12px 6px;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--label3)}
+.pan .tt{padding:0 12px 6px;font-size:14px;font-weight:700;letter-spacing:-.02em;display:flex;justify-content:space-between}
+.ren{display:grid;grid-template-columns:18px 34px minmax(0,1fr);gap:8px;align-items:center;padding:6px 12px;border-top:.5px solid var(--sep)}
+.ren.sel{background:var(--acc-soft)}
+.cas{width:15px;height:15px;border-radius:4px;border:1.5px solid var(--label4);display:grid;place-items:center;font-size:10px;color:transparent}
+.cas.h{background:var(--acc-solid);border-color:var(--acc-solid);color:#fff}
+.cama{font-family:var(--round);font-weight:700;font-size:11px;background:var(--fill3);border-radius:5px;text-align:center;padding:2px 0;font-variant-numeric:tabular-nums}
+.ren .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ren .n small{color:var(--label3)}
+.acc{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:.5px solid var(--sep);flex-wrap:wrap}
+.btn{font-size:11.5px;font-weight:600;padding:6px 10px;border-radius:8px;background:var(--acc-solid);color:var(--on-tint)}
+.btn.g{background:var(--fill3);color:var(--label2)}
+.tecla{font-size:10.5px;color:var(--label3);margin-left:auto}
+.sig{padding:8px 12px;border-top:.5px solid var(--sep);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center}
+.sig small{grid-column:1/-1;color:var(--label3);font-size:11px}
+.sig.at{color:var(--label3)}
+.per{padding:8px 12px;border-top:.5px solid var(--sep)}
+.per .nm{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.per small{display:block;color:var(--label3);font-size:11px}
+.av{display:flex;gap:4px;margin-top:5px}
+.av i{flex:1;height:5px;border-radius:3px;background:var(--fill3)}
+.av i.h{background:var(--green)}
+.rel{padding:6px 12px;border-top:.5px solid var(--sep);font-size:11px;color:var(--label2);display:grid;grid-template-columns:34px minmax(0,1fr);gap:6px}
+.rel span:first-child{color:var(--label3);font-variant-numeric:tabular-nums}
+
+/* Dos carriles */
+.carr-wrap{overflow-x:auto;background:var(--cell);border-radius:16px}
+.carr{min-width:680px;display:grid;grid-template-columns:64px 1fr 44px 1fr;font-size:.8125rem}
+.carr > div{padding:10px 12px;border-top:.5px solid var(--sep)}
+.carr .hd{border-top:0;font-weight:600;font-size:.875rem}
+.carr .hd small{display:block;font-weight:400;color:var(--label3)}
+.carr .hr{color:var(--label3);font-variant-numeric:tabular-nums}
+.carr .fl{color:var(--acc);font-weight:700;text-align:center;font-size:1rem;padding-inline:0}
+.paso{display:inline-block;background:var(--sunk);border-radius:10px;padding:6px 10px}
+.paso.e{background:var(--indigo-soft);color:var(--indigo-text)} .paso.r{background:var(--green-soft);color:var(--green-text)} .paso.p{background:var(--red-soft);color:var(--red-text)}
+.paso small{display:block;opacity:.85}
+
+/* Prioritarios */
+.dos{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:860px){.dos{grid-template-columns:minmax(0,1fr)}}
+.reglas{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:0;margin:0;list-style:none;font-size:.9375rem;color:var(--label2)}
+.reglas.d2{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 28px}
+@media (max-width:700px){.reglas.d2{grid-template-columns:minmax(0,1fr)}}
+.reglas li{padding-left:18px;position:relative}
+.reglas li::before{content:"";position:absolute;left:0;top:.6em;width:7px;height:7px;border-radius:50%;background:var(--label4)}
+.reglas b{color:var(--label)}
+.hoja{background:var(--cell);border-radius:20px;padding:16px;box-shadow:0 6px 24px var(--sh);display:flex;flex-direction:column;gap:8px;font-size:.875rem;max-width:340px}
+.hoja .k{font-size:.6875rem;font-weight:700;letter-spacing:.06em;color:var(--red-text)}
+.hoja .t{font-size:1.0625rem;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+.hoja .d{color:var(--label2)}
+.hoja .bb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.hoja .bb span{text-align:center;font-weight:600;padding:10px;border-radius:12px;background:var(--fill3)}
+.hoja .bb span:last-child{background:var(--red-solid);color:#fff}
+.pila{display:flex;flex-direction:column;gap:14px}
+.cmp{overflow-x:auto;background:var(--cell);border-radius:16px}
+table{border-collapse:collapse;width:100%;min-width:520px;font-size:.875rem}
+th,td{text-align:left;padding:9px 14px;border-top:.5px solid var(--sep);vertical-align:top}
+thead th{border-top:0;font-size:.8125rem;color:var(--label2)}
+tbody th{font-weight:500;color:var(--label2);width:26%}
+.jefe{background:var(--cell);border-radius:16px;overflow:hidden;font-size:.875rem}
+.jefe .cab{padding:12px 14px 8px;font-weight:600}
+.jefe .r{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:9px 14px;border-top:.5px solid var(--sep)}
+.jefe .r .chip{justify-self:start;font-size:11px;padding:2px 8px}
+.jefe small{display:block;color:var(--label3)}
+
+/* Qué va primero */
+.orden{display:flex;flex-direction:column;gap:6px;padding:0;margin:0;list-style:none;font-size:.875rem}
+.orden li{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:12px;align-items:center}
+@media (max-width:560px){.orden li{grid-template-columns:minmax(0,1fr) 84px}}
+.orden .b{height:10px;border-radius:5px;background:var(--fill3);position:relative;overflow:hidden}
+.orden .b i{position:absolute;inset:0 auto 0 0;border-radius:5px;background:var(--acc-solid)}
+.orden .b i.c{background:var(--red-solid)} .orden .b i.q{background:var(--green)} .orden .b i.g{background:var(--label4)}
+.orden small{color:var(--label3)}
+.listos{background:var(--cell);border-radius:16px;padding:14px;font-size:.875rem;display:flex;flex-direction:column;gap:10px}
+.listos .num{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
+.listos .num b{font-family:var(--round);font-size:1.75rem;letter-spacing:-.03em}
+.listos .num span{color:var(--label2)}
+.barra2{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--fill3)}
+.barra2 i{background:var(--green)} .barra2 i + i{background:var(--orange-text);opacity:.75}
+.falt{display:flex;flex-wrap:wrap;gap:6px}
+.falt span{font-size:.75rem;padding:3px 9px;border-radius:99px;background:var(--sunk);color:var(--label2)}
+.falt b{color:var(--label);font-variant-numeric:tabular-nums}
+
+.etapas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;counter-reset:e;padding:0;margin:0;list-style:none}
+@media (max-width:900px){.etapas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.etapas{grid-template-columns:minmax(0,1fr)}}
+.etapas li{counter-increment:e;background:var(--cell);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px;font-size:.875rem;color:var(--label2)}
+.etapas li::before{content:"Etapa " counter(e);font-family:var(--round);font-weight:700;font-size:.75rem;color:var(--acc)}
+.etapas b{color:var(--label);font-size:.9375rem}
+.etapas .tm{font-size:.75rem;font-weight:600;color:var(--label3)}
+.preg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0;margin:0;list-style:none;counter-reset:q}
+@media (max-width:760px){.preg{grid-template-columns:minmax(0,1fr)}}
+.preg > li{counter-increment:q;background:var(--cell);border-radius:16px;padding:14px;font-size:.875rem;display:flex;flex-direction:column;gap:6px}
+.preg > li > b::before{content:counter(q) ". ";color:var(--label3);font-variant-numeric:tabular-nums}
+.preg ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;color:var(--label2)}
+.preg ol li{padding-left:22px;position:relative}
+.preg ol li::before{content:attr(data-o);position:absolute;left:0;font-weight:600;color:var(--label3)}
+.preg ol li:first-child{color:var(--label)}
+.preg ol li:first-child::after{content:"se sigue con esta";margin-left:6px;font-size:.6875rem;font-weight:600;padding:1px 6px;border-radius:99px;background:var(--acc-soft);color:var(--acc);white-space:nowrap}
+.hechas{columns:2;column-gap:28px;padding:0;margin:0;list-style:none;font-size:.875rem;color:var(--label2)}
+@media (max-width:700px){.hechas{columns:1}}
+.hechas li{break-inside:avoid;padding:3px 0}
+.hechas b{color:var(--label)}
+footer{font-size:.8125rem;color:var(--label3);max-width:70ch}
+@media (prefers-reduced-motion:reduce){.bot:active{transform:none}}
+</style>
+
+<div class="pag">
+  <div class="entrada">
+    <span class="sobre">Argus · Decidido el 2 dic 2026 · para revisar antes de construir</span>
+    <h1>Pendientera inteligente: «¿Ahora qué hago?» en el teléfono y en la computadora</h1>
+    <p class="cita">«Tomo la recomendación del tipo B… También quiero que esté en versión de computadora. Uno estando haciendo las tareas que requieren recorrer el hospital y otro estar solicitando los laboratorios en la computadora, y deben de estar coordinados.»<small>Dr. Ángel, jefe del servicio</small></p>
+    <p class="lead">Cada vez que el residente pregunta, la app calcula qué mueve más al servicio, junta lo parecido en tandas y le enseña una sola tarjeta con su porqué. Quien camina recibe primero lo de recorrido; quien está sentado, lo de escritorio; y cada uno ve lo que el otro va tomando y terminando.</p>
+    <div class="decidido"><span class="pill s">Opción B: siguiente mejor tarea</span><span class="pill">Las 12 respuestas recomendadas</span><span class="pill">Teléfono y computadora</span><span class="pill">Prioritarios del jefe con aviso a todos</span></div>
+  </div>
+
+  <section class="sec" aria-labelledby="t-pant">
+    <h2 id="t-pant">La misma pendientera, en dos tamaños</h2>
+    <div class="duo">
+      <div class="col">
+        <span class="rot">Teléfono <small>· quien recorre el piso</small></span>
+        <div class="tel">
+          <div class="pant">
+            <div class="barra"><b>¿Ahora qué hago?</b><span>8:12</span></div>
+            <div class="modo" role="group" aria-label="Modo de trabajo"><button type="button" id="m-rec" aria-pressed="true">Recorrido</button><button type="button" id="m-esc" aria-pressed="false">Escritorio</button></div>
+            <div class="prio">
+              <div class="k"><span>PRIORITARIOS DEL JEFE (2)</span><span>el más antiguo primero</span></div>
+              <div class="it"><b>308 · Interconsulta a Hematología</b><span class="chip c-g" id="p1-e">Lo tiene Dr. Ku</span><small>Asignado a Dr. Ku · hace 54 min</small></div>
+              <div class="it"><b>311 · Recabar consentimiento</b><button class="voy" id="b-voy" type="button">Voy yo</button><small id="p2-s">A quien lo tome · hace 6 min</small></div>
+            </div>
+            <div id="b-1">
+              <div class="ahora">
+                <span class="et">AHORA</span>
+                <span class="t" id="a-t">Tomar muestras</span>
+                <span class="d" id="a-d">4 pacientes · camas 301 a 312</span>
+                <div class="porque" id="a-p"><b>Por qué:</b> es lo único que le falta a la 312 para estar lista para cirugía, Dra. Pech las acaba de pedir y el laboratorio cierra a las 9:00.</div>
+                <button class="bot" id="b-tomar" type="button">Lo tomo</button>
+                <div class="ligs"><button class="lig" type="button" id="b-desp">Después</button><button class="lig" type="button">Ver todo</button></div>
+              </div>
+              <div class="luego"><span id="l-1">Luego: Electrocardiogramas (2)</span><span id="l-1b">deja lista a la 304</span></div>
+              <div class="luego"><span id="l-2">De escritorio: 6</span><span id="l-2b">las lleva Dra. Pech</span></div>
+            </div>
+            <div id="b-2" hidden>
+              <div class="ahora">
+                <span class="et" id="b-cuenta">TOMAR MUESTRAS · 1 DE 4</span>
+                <span class="t" id="b-nom">312 · Dzul Pat, Ana</span>
+                <span class="d" id="b-det">Prequirúrgicos · es lo único que le falta</span>
+                <button class="bot v" id="b-hecho" type="button">Hecho</button>
+                <div class="ligs"><button class="lig" type="button" id="b-nop">No se pudo</button><button class="lig" type="button" id="b-salt">Saltar</button></div>
+              </div>
+              <div class="luego"><span id="b-sig">Sigue: 302 · Pech Uc</span><span></span></div>
+            </div>
+            <div id="b-3" hidden>
+              <div class="ahora">
+                <span class="et">LISTO</span>
+                <span class="t">Tanda terminada</span>
+                <span class="d">Dra. Pech ya lo ve en su pantalla. La siguiente sugerencia se calcula con lo que haya cambiado.</span>
+                <button class="bot" id="b-otra" type="button">¿Ahora qué hago?</button>
+              </div>
+            </div>
+            <div class="eq"><b>Dra. Pech</b> · escritorio · Pedir laboratorios 2 de 6<br><b>Dra. Cámara</b> · recorrido · Curaciones 1 de 2</div>
+            <div class="pie">Sugerencia de organización. La decisión clínica es del médico.</div>
+          </div>
+        </div>
+        <span class="rot" style="text-align:center"><small>Esta pantalla responde: pruebe «Lo tomo», «Hecho» y el cambio de modo.</small></span>
+      </div>
+
+      <div class="col">
+        <span class="rot">Computadora <small>· quien pide laboratorios y hace trámites</small></span>
+        <div class="mon-wrap">
+          <div class="mon" role="img" aria-label="Mesa de trabajo en computadora: franja de prioritarios del jefe arriba y tres columnas: lo mío en curso con la lista de laboratorios por pedir, lo que sigue, y el equipo en vivo con los relevos del día">
+            <div class="esc">
+              <div class="top"><b>¿Ahora qué hago?</b><div class="modo"><button type="button" aria-pressed="false" tabindex="-1">Recorrido</button><button type="button" aria-pressed="true" tabindex="-1">Escritorio</button></div><span>23 abiertos · 9 tomados</span><span class="yo">Dra. Pech Uc · R3 · 8:12</span></div>
+              <div class="prio">
+                <div class="k"><span>PRIORITARIOS DEL JEFE (2) · EL MÁS ANTIGUO PRIMERO</span><span>no se posponen</span></div>
+                <div class="it"><span class="n">1</span><b>308 · Ku Canché · Interconsulta a Hematología</b><small>Asignado a Dr. Ku · hace 54 min · realerta a las 8:18</small><span class="chip c-g">Lo tiene Dr. Ku</span></div>
+                <div class="it"><span class="n">2</span><b>311 · May Tun · Recabar consentimiento</b><small>A quien lo tome · hace 6 min</small><span class="voy">Voy yo</span></div>
+              </div>
+              <div class="cols">
+                <div class="pan">
+                  <h4>LO MÍO, EN CURSO</h4>
+                  <div class="tt"><span>Pedir laboratorios</span><span>2 de 6</span></div>
+                  <div class="ren"><span class="cas h">✓</span><span class="cama">312</span><span class="n">Dzul Pat, A. <small>· lo único que le falta</small></span></div>
+                  <div class="ren"><span class="cas h">✓</span><span class="cama">302</span><span class="n">Pech Uc, M. <span class="chip c-r">GRAVE</span></span></div>
+                  <div class="ren sel"><span class="cas"></span><span class="cama">305</span><span class="n">Canul Dzib, J. <span class="chip c-a">se opera mañana</span></span></div>
+                  <div class="ren"><span class="cas"></span><span class="cama">307</span><span class="n">Tun Ek, A. <small>· TSH</small></span></div>
+                  <div class="ren"><span class="cas"></span><span class="cama">310</span><span class="n">Poot May, R.</span></div>
+                  <div class="ren"><span class="cas"></span><span class="cama">URG</span><span class="n">May Chan, L. <small>· 9 h sin cama</small></span></div>
+                  <div class="acc"><span class="btn">Marcar pedidos (2)</span><span class="btn g">No se pudo</span><span class="tecla">Enter = hecho · ↑↓</span></div>
+                </div>
+                <div class="pan">
+                  <h4>LO QUE SIGUE</h4>
+                  <div class="sig"><b>Valoraciones preoperatorias (3)</b><span class="btn">Lo tomo</span><small>destraba la programación de 3 pacientes</small></div>
+                  <div class="sig"><b>Traslados (2)</b><span class="btn">Lo tomo</span><small>acerca 2 egresos · ventanilla 11:00</small></div>
+                  <div class="sig"><b>Códigos CIE-10 (4)</b><span class="btn g">Lo tomo</span><small>captura</small></div>
+                  <h4>DE RECORRIDO</h4>
+                  <div class="sig at"><span>Tomar muestras (2)</span><span>Dr. Ku</span></div>
+                  <div class="sig at"><span>Electrocardiogramas (2)</span><span>sin tomar</span></div>
+                </div>
+                <div class="pan">
+                  <h4>EL EQUIPO, EN VIVO</h4>
+                  <div class="per"><div class="nm"><span>Dr. Ku · recorrido</span><span class="chip c-v">hace 2 min</span></div><small>Tomar muestras · 1 de 2 · 312 hecha, falta 302</small><div class="av"><i class="h"></i><i></i></div></div>
+                  <div class="per"><div class="nm"><span>Dra. Cámara · recorrido</span><span class="chip c-g">hace 9 min</span></div><small>Curaciones 307 y 310 · 1 de 2</small><div class="av"><i class="h"></i><i></i></div></div>
+                  <h4>RELEVOS DE HOY</h4>
+                  <div class="rel"><span>8:10</span><span>Tú pediste 312 y 302 → Dr. Ku ya tomó la 312</span></div>
+                  <div class="rel"><span>7:50</span><span>Dr. Ku: «No se pudo» ECG de la 304 (paciente en estudio)</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <ul class="reglas d2">
+          <li><b>Lo mío, en curso.</b> La tanda como lista; se palomea con el teclado. «Marcar pedidos» cierra varios de un golpe.</li>
+          <li><b>Lo que sigue.</b> Las mejores tandas para quien está sentado, con su porqué.</li>
+          <li><b>El equipo, en vivo.</b> Qué tiene cada compañero, cuánto lleva y qué acaba de terminar. Se actualiza solo cada 8 segundos.</li>
+          <li><b>Prioritarios del jefe.</b> La misma franja fija, arriba, en ambos tamaños.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="t-eq">
+    <h2 id="t-eq">Dos residentes coordinados, sin hablarse por teléfono</h2>
+    <p>Cada tipo de pendiente está clasificado como de escritorio, de recorrido o de ambos (usted lo ajusta). El teléfono entra en modo recorrido y la computadora en modo escritorio; un toque lo cambia. Cuando uno termina su paso, al otro le nace el siguiente.</p>
+    <div class="carr-wrap">
+      <div class="carr">
+        <div class="hd"></div><div class="hd">Dra. Pech<small>computadora · escritorio</small></div><div class="hd"></div><div class="hd">Dr. Ku<small>teléfono · recorrido</small></div>
+        <div class="hr">8:02</div><div><span class="paso e">Toma «Pedir laboratorios (6)»<small>a Ku ya no se le sugiere</small></span></div><div class="fl"></div><div><span class="paso r">Toma «Electrocardiogramas (2)»</span></div>
+        <div class="hr">8:10</div><div><span class="paso e">Marca pedidos: 312 y 302</span></div><div class="fl">→</div><div><span class="paso r">Le aparece «Tomar muestras (2)»<small>«Dra. Pech las acaba de pedir»</small></span></div>
+        <div class="hr">8:14</div><div><span class="paso">Ve en vivo: «Dr. Ku tomó la 312»</span></div><div class="fl">←</div><div><span class="paso r">Hecho: 312<small>la 312 queda lista para cirugía</small></span></div>
+        <div class="hr">8:18</div><div><span class="paso p">Aviso a todos: el prioritario de la 308 sigue sin resolver · 1 h</span></div><div class="fl">↔</div><div><span class="paso p">El mismo aviso; Ku lo tiene y va</span></div>
+        <div class="hr">8:25</div><div><span class="paso">Ve: «No se pudo: 302 sin acceso venoso»</span></div><div class="fl">←</div><div><span class="paso r">No se pudo: 302<small>queda anotado; no se pierde</small></span></div>
+      </div>
+    </div>
+    <ul class="reglas d2">
+      <li><b>Nadie duplica.</b> Lo que uno toma deja de sugerirse al otro, pero sigue a la vista con su nombre.</li>
+      <li><b>Si trabaja solo, recibe todo.</b> La separación por lugar solo aplica cuando hay alguien en el otro modo.</li>
+      <li><b>Nunca impide.</b> Cualquiera puede hacer lo que tiene otro; la app solo avisa.</li>
+      <li><b>Se suelta sola.</b> Una tanda sin avance por 45 minutos vuelve a ofrecerse.</li>
+    </ul>
+  </section>
+
+  <section class="sec" aria-labelledby="t-prio">
+    <h2 id="t-prio">Prioritarios del jefe</h2>
+    <div class="dos">
+      <div class="pila">
+        <div class="cmp">
+          <table>
+            <thead><tr><th></th><th>«Del jefe»</th><th>«Prioritario del jefe»</th></tr></thead>
+            <tbody>
+              <tr><th>Qué significa</th><td>Lo agregó usted. No es urgente.</td><td>Se hace a la brevedad.</td></tr>
+              <tr><th>Cómo se ve</th><td><span class="chip c-g">Del jefe</span> como hoy</td><td><span class="chip c-r">Prioritario</span> franja roja fija</td></tr>
+              <tr><th>En la ruta</th><td>Su lugar normal, con un empujón pequeño</td><td>Al frente, antes que todo</td></tr>
+              <tr><th>Aviso y realerta</th><td>No</td><td>A todos; cada hora mientras siga abierto</td></tr>
+              <tr><th>Se puede posponer</th><td>Sí</td><td>No</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="reglas">
+          <li><b>Varios a la vez forman una cola</b> en el orden en que usted los marcó: el más antiguo primero.</li>
+          <li><b>Si no los reparte,</b> se van tomando en ese orden por quien toque «Voy yo».</li>
+          <li><b>Si los reparte</b> a residentes distintos, se hacen a la vez: cada quien ve primero el suyo y todos ven la cola completa con quién tiene cuál.</li>
+          <li><b>Aviso a todos los residentes,</b> no solo al asignado. Hoy la app no manda notificaciones al teléfono: es un aviso dentro de Argus que cada quien marca «Enterado», y queda registro de quién lo vio. Telegram después.</li>
+          <li><b>A la hora, otra vez:</b> «sigue sin resolver». Cada prioritario lleva su propia cuenta desde que se marcó.</li>
+          <li><b>Queda fijo</b> en la pendientera y en las pantallas de Piso hasta que se resuelva. En el cambio de guardia pasa a la guardia entrante y encabeza la entrega.</li>
+        </ul>
+      </div>
+      <div class="pila">
+        <div class="hoja" role="img" aria-label="Aviso dentro de la app: el jefe asignó un pendiente prioritario a un residente">
+          <span class="k">AVISO A TODOS LOS RESIDENTES</span>
+          <span class="t">El jefe asignó un pendiente prioritario a Dr. Ku</span>
+          <span class="d">308 · Ku Canché, Pedro<br>Interconsulta a Hematología · «antes del pase»<br>Dr. Ancona · 7:18</span>
+          <div class="bb"><span>Enterado</span><span>Voy yo</span></div>
+        </div>
+        <div class="hoja" role="img" aria-label="Realerta a la hora: este pendiente prioritario sigue sin resolver">
+          <span class="k">UNA HORA DESPUÉS · A TODOS Y AL JEFE</span>
+          <span class="t">Este pendiente prioritario sigue sin resolver</span>
+          <span class="d">308 · Interconsulta a Hematología · lleva 1 h<br>Lo tiene Dr. Ku</span>
+          <div class="bb" style="grid-template-columns:1fr"><span>Enterado</span></div>
+        </div>
+        <div class="jefe" role="img" aria-label="Tarjeta del tablero del jefe con sus pendientes prioritarios y el estado de cada uno">
+          <div class="cab">Mis prioritarios · 3 abiertos</div>
+          <div class="r"><span>308 · Interconsulta a Hematología<small>marcado 7:18 · visto por 6 de 9</small></span><span class="chip c-a">Lo tiene Dr. Ku · 1 h 02 min</span></div>
+          <div class="r"><span>302 · Transfundir<small>marcado 6:40</small></span><span class="chip c-o">No se pudo: sin paquete disponible</span></div>
+          <div class="r"><span>311 · Recabar consentimiento<small>marcado 8:06</small></span><span class="chip c-r">Sin tomar · 6 min</span></div>
+          <div class="r"><span>305 · Suspender anticoagulante<small>marcado ayer 21:10</small></span><span class="chip c-g">Hecho por Dr. Ku en 22 min</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="t-ord">
+    <h2 id="t-ord">Qué va primero: lo que deja pacientes listos y libera camas</h2>
+    <p>Usted lo dijo: lo que mueve al servicio son las cirugías. El orden sale de ahí, y la tarjeta lo explica con esas palabras: «es lo único que le falta a la 312 para estar lista».</p>
+    <div class="dos">
+      <ol class="orden">
+        <li><span><b>Prioritarios del jefe</b><br><small>fuera de la cuenta: siempre al frente</small></span><span class="b"><i class="c" style="width:100%"></i></span></li>
+        <li><span><b>Urgente clínico</b><br><small>grave, transfundir, Hb posquirúrgica, ambulancia</small></span><span class="b"><i class="c" style="width:78%"></i></span></li>
+        <li><span><b>Lo que le falta a un paciente para estar listo para cirugía</b><br><small>más si es lo único que falta, si destraba otro paso o si se opera mañana</small></span><span class="b"><i class="q" style="width:72%"></i></span></li>
+        <li><span><b>Lo que acerca un egreso y libera cama</b></span><span class="b"><i class="q" style="width:52%"></i></span></li>
+        <li><span><b>Lo del paciente en urgencias sin cama</b></span><span class="b"><i class="q" style="width:42%"></i></span></li>
+        <li><span><b>Horarios que cierran</b><br><small>laboratorio, ventanilla, antes de entregar</small></span><span class="b"><i style="width:40%"></i></span></li>
+        <li><span><b>Antigüedad sola</b><br><small>con tope: la larga estancia no domina la fila</small></span><span class="b"><i class="g" style="width:20%"></i></span></li>
+        <li><span><b>«Del jefe» sin prioridad</b></span><span class="b"><i class="g" style="width:9%"></i></span></li>
+      </ol>
+      <div class="listos" role="img" aria-label="Tarjeta nueva del tablero del jefe: quirúrgicos listos y no listos y qué les falta">
+        <span class="sobre">Nuevo en su tablero</span>
+        <h3>Listos para cirugía</h3>
+        <div class="num"><b>14</b><span>listos</span><b>9</b><span>no listos</span></div>
+        <div class="barra2"><i style="flex:14"></i><i style="flex:9"></i></div>
+        <span style="color:var(--label2)">Qué les falta a los 9:</span>
+        <div class="falt"><span>Laboratorios <b>5</b></span><span>Valoración preoperatoria <b>4</b></span><span>Electrocardiograma <b>2</b></span><span>Laboratorios vencidos <b>1</b></span></div>
+        <span style="color:var(--label2)"><b style="color:var(--label)">3</b> están a un solo paso · <b style="color:var(--label)">4</b> en urgencias sin cama (el que más: 9 h) · larga estancia aparte: <b style="color:var(--label)">2</b></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="t-et">
+    <h2 id="t-et">Cómo se construye</h2>
+    <ol class="etapas">
+      <li><b>Prioritarios y momentos del día</b>Marcar prioritario, cola, aviso a todos, realerta, «Voy yo», su tarjeta y «Listos para cirugía». Momentos del día en Configuración. Sirve sin pendientera.<span class="tm">Chica a mediana</span></li>
+      <li><b>«¿Ahora qué hago?»</b>Tarjeta en teléfono, mesa de trabajo en computadora, modos, relevos, «Lo tomo», «Después», «No se pudo», atorados y medición.<span class="tm">Mediana a grande</span></li>
+      <li><b>Rutina y papeles</b>Revisar pacientes y curaciones diarias; entregar solicitudes cuando existan las hojas; horas de cirugía con Quirófano; Telegram.<span class="tm">Esbozada</span></li>
+      <li><b>Solo si hace falta</b>Aviso de «hoy no se alcanza» y reparto sugerido, con duraciones ya medidas.<span class="tm">Esbozada</span></li>
+    </ol>
+    <ul class="reglas d2">
+      <li><b>Sugiere, no manda.</b> Nunca oculta un pendiente ni impide hacer otro.</li>
+      <li><b>Nada va a sistemas del Instituto.</b> «Pedido» es que la persona lo pidió por su vía; Argus solo lo anota.</li>
+      <li><b>La antigüedad no se toca.</b> Posponer, tomar o priorizar no reinicia ningún contador.</li>
+      <li><b>Marcar «hecho» es lo de siempre.</b> Misma operación y misma firma que hoy en la ficha.</li>
+    </ul>
+  </section>
+
+  <section class="sec" aria-labelledby="t-dec">
+    <h2 id="t-dec">Lo que ya decidió</h2>
+    <ul class="hechas">
+      <li><b>Reparto:</b> la app sugiere y cada quien toca «Lo tomo».</li>
+      <li><b>Rutina diaria</b> (revisar pacientes, notas): sí, en la etapa 3.</li>
+      <li><b>Horarios:</b> de fábrica y usted los corrige. <b>Falta que nos dicte los de su hospital.</b></li>
+      <li><b>Tandas:</b> trámites y tomas por tipo; lo de pie de cama por paciente.</li>
+      <li><b>A media tarea:</b> solo el prioritario cambia la pantalla; lo demás avisa y es lo siguiente.</li>
+      <li><b>Urgente:</b> grave, transfundir, Hb posquirúrgica, ambulancia, quien se opera mañana.</li>
+      <li><b>Posponer:</b> libre; «No se pudo» con motivo; a la tercera queda atorado para usted.</li>
+      <li><b>Su tablero:</b> avance, atorados y quién tomó qué, con nombres.</li>
+      <li><b>Quién la usa:</b> todo residente con acceso.</li>
+      <li><b>Prioritario:</b> pendientes nuevos y existentes; solo usted y su suplente.</li>
+      <li><b>Modelo de lenguaje:</b> no por ahora.</li>
+      <li><b>Por omisión:</b> se llama «¿Ahora qué hago?» y una tanda se suelta a los 45 minutos.</li>
+    </ul>
+  </section>
+
+  <section class="sec" aria-labelledby="t-pre">
+    <h2 id="t-pre">Preguntas nuevas</h2>
+    <p>Salieron al diseñar la computadora y los avisos. Mientras contesta, se sigue con la primera opción.</p>
+    <ul class="preg">
+      <li><b>«Entregar la solicitud» y «tomar la muestra», ¿son un paso o dos?</b><ol><li data-o="a">Uno por ahora; será paso propio cuando existan las hojas imprimibles.</li><li data-o="b">Dos desde ya.</li><li data-o="c">Uno siempre.</li></ol></li>
+      <li><b>Residentes que trabajan en equipo: ¿se declaran como pareja?</b><ol><li data-o="a">No: la coordinación sale de quién está sentado, quién camina y lo que cada uno toma.</li><li data-o="b">Sí: «Trabajo con Dr. Ku» y la app reparte entre los dos.</li><li data-o="c">Lo decide la guardia cada día.</li></ol></li>
+      <li><b>La computadora del piso se comparte. ¿Cómo se sabe quién trabaja?</b><ol><li data-o="a">Cada quien entra con su acceso; al bloquearse suelta lo suyo.</li><li data-o="b">Una sesión de la guardia y cada «Hecho» pregunta quién fue.</li><li data-o="c">Solo en computadoras personales.</li></ol></li>
+      <li><b>¿Basta ver lo que hizo el compañero con unos 10 segundos de retraso?</b><ol><li data-o="a">Sí.</li><li data-o="b">No, al instante (tiene costo adicional).</li><li data-o="c">Me basta un botón «Actualizar».</li></ol></li>
+      <li><b>¿Un residente puede pasarle una tarea a otro con nombre?</b><ol><li data-o="a">No por ahora: solo usted dirige.</li><li data-o="b">Sí, cualquiera.</li><li data-o="c">Solo el de mayor grado de la guardia.</li></ol></li>
+      <li><b>La realerta «sigue sin resolver», ¿se repite?</b><ol><li data-o="a">Sí, cada hora mientras siga abierto, de día y de noche.</li><li data-o="b">Una sola vez, a la hora.</li><li data-o="c">Cada hora de día; de noche solo a la guardia.</li></ol></li>
+    </ul>
+  </section>
+
+  <footer>Pacientes, camas y médicos de las pantallas son ficticios. Especificación para construir: <code>docs/especificacion/pendientera-inteligente.md</code>. Decisiones: <code>docs/decisiones/2026-12-02-pendientera-inteligente.md</code>. Las otras dos opciones que se compararon (rutina fija por momentos del día y ruta del día repartida) quedaron como base de la etapa 1 y como posible etapa 4; el análisis está en <code>docs/propuestas/pendientera-inteligente.md</code>.</footer>
+</div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var tanda=[
+    {n:"312 · Dzul Pat, Ana",d:"Prequirúrgicos · es lo único que le falta"},
+    {n:"302 · Pech Uc, María",d:'<span class="chip c-r">GRAVE</span> Prequirúrgicos'},
+    {n:"305 · Canul Dzib, Jorge",d:'<span class="chip c-a">se opera mañana</span> Prequirúrgicos'},
+    {n:"URG · May Chan, Luis",d:"Pasillo 1 · 9 h sin cama"}
+  ];
+  var i=0;
+  function ver(k){["b-1","b-2","b-3"].forEach(function(x){$(x).hidden=(x!==k)})}
+  function pinta(){
+    if(i>=tanda.length){ver("b-3");return}
+    $("b-cuenta").textContent="TOMAR MUESTRAS · "+(i+1)+" DE "+tanda.length;
+    $("b-nom").textContent=tanda[i].n; $("b-det").innerHTML=tanda[i].d;
+    $("b-sig").textContent=i+1<tanda.length?"Sigue: "+tanda[i+1].n.split(",")[0]:"Último de la tanda";
+  }
+  $("b-tomar").addEventListener("click",function(){i=0;pinta();ver("b-2")});
+  ["b-hecho","b-nop","b-salt"].forEach(function(id){$(id).addEventListener("click",function(){i++;pinta()})});
+  $("b-otra").addEventListener("click",function(){ver("b-1")});
+  $("b-desp").addEventListener("click",function(){ver("b-1")});
+  $("b-voy").addEventListener("click",function(){$("p2-s").textContent="Lo tienes tú · todos lo ven";$("b-voy").hidden=true});
+  var modos={
+    rec:{t:"Tomar muestras",d:"4 pacientes · camas 301 a 312",p:"<b>Por qué:</b> es lo único que le falta a la 312 para estar lista para cirugía, Dra. Pech las acaba de pedir y el laboratorio cierra a las 9:00.",l1:"Luego: Electrocardiogramas (2)",l1b:"deja lista a la 304",l2:"De escritorio: 6",l2b:"las lleva Dra. Pech"},
+    esc:{t:"Valoraciones preoperatorias",d:"3 pacientes · solicitar y capturar",p:"<b>Por qué:</b> destraba la programación de 3 pacientes que ya tienen laboratorios.",l1:"Luego: Traslados (2)",l1b:"acerca 2 egresos",l2:"De recorrido: 8",l2b:"las llevan Ku y Cámara"}
+  };
+  function modo(m){
+    var x=modos[m];ver("b-1");
+    $("m-rec").setAttribute("aria-pressed",m==="rec");$("m-esc").setAttribute("aria-pressed",m==="esc");
+    $("a-t").textContent=x.t;$("a-d").textContent=x.d;$("a-p").innerHTML=x.p;
+    $("l-1").textContent=x.l1;$("l-1b").textContent=x.l1b;$("l-2").textContent=x.l2;$("l-2b").textContent=x.l2b;
+  }
+  $("m-rec").addEventListener("click",function(){modo("rec")});
+  $("m-esc").addEventListener("click",function(){modo("esc")});
+})();
+</script>
