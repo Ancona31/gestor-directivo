@@ -62,3 +62,12 @@ Horarios reales del hospital (laboratorio, ventanilla, rayos X, pase de visita) 
 
 ## Censo impreso (2 de diciembre)
 33. Ángel está conforme con el impreso; pide más diseño (color en cabecera, logos a color, jerarquía) **sin cambiar dimensiones ni reducir pacientes por hoja**. La cebra fue solo un ejemplo. Propuesta: `docs/propuestas/censo-impreso-diseno.md`.
+
+## Vista previa y configuración de impresión del censo (2 de diciembre, noche)
+
+Idea de Ángel al ver la maqueta `docs/maquetas/censo-impreso-diseno.html`: llevar esa pantalla a la aplicación. **Sustituye la decisión 18 de la ronda de correcciones** («sin pantalla de configuración de impresión»).
+
+34. **«Imprimir» siempre abre un modal con la vista previa** del PDF real, ya con lo que el usuario tiene en pantalla y su último estilo; sin cambios, un toque más imprime (dos en total).
+35. En el modal se elige: **estilo** (las tres variantes de la maqueta: banda, barra, tinta), **color o escala de grises**, **columnas** («Como en pantalla» de entrada, más los preajustes «Menos», «De fábrica» y «Más»; el preajuste solo cambia ese papel, no la vista), **si aplican o no los filtros**, y **tamaño** con tres preajustes: **Compacto** (el actual), **Normal** y **Grande**; el modal dice cuántas hojas salen.
+36. **El jefe fija en Configuración el estilo, color y tamaño de fábrica del servicio**; cada usuario puede cambiarlos para su papel y la app recuerda su elección. La pestaña Oficial siempre puede imprimirse «como la jefatura» con un toque.
+37. Criterios del orquestador (a confirmar al ver la pantalla): la vista previa es el PDF real del servidor, no una imitación; el modal muestra siempre cuántos pacientes salen («30 de 30» / «8 de 30 · filtrado»); sin deslizadores ni valores libres.
