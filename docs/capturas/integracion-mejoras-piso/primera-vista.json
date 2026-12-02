@@ -1,0 +1,22 @@
+{
+  "1280x800-normal": {
+    "El piso ahora": true,
+    "Requiere atención": true,
+    "Pendientes del piso": false,
+    "Preparar para mañana": true,
+    "Cómo va la guardia": true,
+    "Listos para programar": true,
+    "Programados": true,
+    "Salidas": false
+  },
+  "1280x800-ventana": {
+    "El piso ahora": true,
+    "Requiere atención": true,
+    "Pendientes del piso": false,
+    "Preparar para mañana": true,
+    "Cómo va la guardia": true,
+    "Listos para programar": true,
+    "Programados": true,
+    "Salidas": false
+  }
+}
