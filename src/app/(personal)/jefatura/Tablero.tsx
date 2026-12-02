@@ -539,15 +539,45 @@ function Escritorio({
               </p>
             )}
           </TarjetaTablero>
+
+          <AltasRecientes accesos={accesos} cuando={cuando} />
         </div>
       </div>
     </div>
   );
 }
 
+/**
+ * Avisos de alta de un paciente (0083, pedido de Ángel el 30-nov): son del servicio, no de acceso.
+ * Viven aquí, en el tablero, con su «Listo»; no en Configuración → Accesos (punto 33 del 2-dic)
+ * ni en el número del engrane. Sin altas sin leer, no se pinta nada.
+ */
+function AltasRecientes({
+  accesos,
+  cuando,
+}: {
+  accesos: DatosAvisos;
+  cuando: Record<string, string>;
+}) {
+  if (!accesos.otros.length) return null;
+  return (
+    <TarjetaTablero
+      titulo="Altas recientes"
+      aparte={String(accesos.otros.length)}
+      ir={
+        <Ir href={RUTA_CENSO} etiqueta="Ver el censo">
+          Censo
+        </Ir>
+      }
+    >
+      <AvisosAcceso avisos={accesos.otros} pines={[]} cuando={cuando} />
+    </TarjetaTablero>
+  );
+}
+
 function cuandos(accesos: DatosAvisos, ahora: Date): Record<string, string> {
   const r: Record<string, string> = {};
-  for (const a of accesos.avisos) r[a.id] = cuandoCorto(a.creado, ahora);
+  for (const a of [...accesos.avisos, ...accesos.otros]) r[a.id] = cuandoCorto(a.creado, ahora);
   for (const p of accesos.pinesSinAviso) r[`pin-${p.personaId}`] = `hasta las ${hora(p.hasta)}`;
   return r;
 }
@@ -721,6 +751,7 @@ function Telefono({
           </EnlaceTransicion>
         </li>
       </ul>
+      <AltasRecientes accesos={accesos} cuando={cuandos(accesos, ahora)} />
     </div>
   );
 }

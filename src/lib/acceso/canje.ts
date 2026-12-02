@@ -137,6 +137,31 @@ export function destinoTrasCanje(ambito: string, personalDeclarado: string | nul
   return ambito === "personal" ? "/hoy" : "/inicio";
 }
 
+/** La portada: también es el start_url de la app instalada (manifest.ts). */
+export const RUTA_PORTADA = "/";
+
+/**
+ * A dónde manda la portada (punto 36 del 2-dic). La portada no tiene contenido propio: la app
+ * instalada abre aquí y debe caer directo donde trabaja cada quien.
+ *  - cuenta del jefe vigente: su tablero (/jefatura);
+ *  - cuenta con contraseña a la que le falta su segundo factor: ese paso;
+ *  - dispositivo con sesión usable (vigente o bloqueada): lo mismo que tras canjear su enlace
+ *    (/hoy el personal; el bloqueo lo resuelve después el proxy mandando a desbloquear);
+ *  - sin nada de eso: a entrar (allí mismo se explica que el personal usa su enlace).
+ */
+export function destinoDePortada(sesion: {
+  jefe: boolean;
+  pasoCuenta: string | null;
+  dispositivo: { estado: string; ambito: string; personaId: string | null } | null;
+}): string {
+  if (sesion.jefe) return RUTA_JEFATURA;
+  if (sesion.pasoCuenta)
+    return `${sesion.pasoCuenta}?siguiente=${encodeURIComponent(RUTA_JEFATURA)}`;
+  const d = sesion.dispositivo;
+  if (d && d.estado !== "cerrada") return destinoTrasCanje(d.ambito, d.personaId);
+  return RUTA_ENTRAR_JEFE;
+}
+
 /**
  * Cabeceras de toda respuesta de /e/[token]: que el token no viaje en el Referer, que nada
  * la guarde en caché y que no se indexe.

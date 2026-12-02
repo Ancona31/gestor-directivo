@@ -333,6 +333,15 @@ export function Hoja({
     },
     [],
   );
+  // Ruta oculta por Next (<Activity>) o desmontaje a media salida: la animación ya no cierra el
+  // <dialog>, y uno modal abierto dejaría inerte la página nueva (ver TarjetaModal).
+  useLayoutEffect(
+    () => () => {
+      const d = dialogo.current;
+      if (d?.open) d.close();
+    },
+    [],
+  );
 
   function pedirCierre(velocidad = 0) {
     velocidadSalida.current = velocidad;
