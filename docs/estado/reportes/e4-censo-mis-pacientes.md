@@ -5,6 +5,12 @@ Rama `e4-censo-mis-pacientes` desde `origin/foundation` (`c55e530`). Fuente:
 `docs/propuestas/mesa/02-piso.md` (flujos 2 y 12, propuesta 5 y la 18 de «Las demás»). Solo datos
 ficticios.
 
+| Commit | Qué |
+|---|---|
+| `a15da34` | Base: 0350 (orden de fábrica), 0351 («Mi vista» en la computadora del piso), 0352 (pendientes que pide el médico de base y su asignación); pruebas 350–352, 205, 290, 999; `bd.ts` |
+| `e788f5a` | App: orden, «Mis pacientes», chips del teléfono, buscar, lo colapsado no se imprime, diálogo del médico de base y leyenda en `textoPendiente` |
+| `cc68b56` | e2e, capturas y este reporte |
+
 ## Por punto
 
 ### 1. Orden de fábrica que enseña qué falta (punto 18)
