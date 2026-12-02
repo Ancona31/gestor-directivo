@@ -242,8 +242,9 @@ test("censo, ficha, Hoy y entrega: se lee dónde espera y cuánto; «Asignar cam
   // Hoy en el piso: la cifra con su alerta y la lista, el más antiguo arriba.
   await page.goto("/hoy");
   await page.waitForLoadState("load");
-  const cifra = page.getByRole("button", { name: /esperando cama \(1 más de 8 h\)/ });
-  await expect(cifra).toBeVisible({ timeout: 20_000 });
+  // «Requiere atención» (opción B): el renglón de quien espera más que el umbral.
+  const cifra = page.locator('[data-atencion="espera"]').getByRole("button");
+  await expect(cifra).toContainText("1 esperando cama más de 8 h", { timeout: 20_000 });
   await cifra.click();
   const lista = page.getByRole("dialog", { name: /En espera de cama/ });
   await expect(lista.getByText(/URG · Camilla 4/)).toBeVisible();
@@ -331,6 +332,12 @@ test("ocupación única (0243): el que espera y la cama fuera del catálogo no o
   await entrarComoResidente(page, s);
   await page.goto("/hoy");
   await page.waitForLoadState("load");
-  await expect(page.getByText("1/2", { exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("Sobreocupación +50 %")).toBeVisible();
+  // «El piso ahora» (opción B, maqueta v2): la carga real sobre las camas, con lo que la forma:
+  // 1 en cama propia, 1 en cama ajena (fuera del catálogo) y 1 esperando cama.
+  const piso = page.getByRole("region", { name: "El piso ahora" });
+  await expect(piso.getByText("3/2 camas · 150 %")).toBeVisible({ timeout: 20_000 });
+  await expect(piso.getByText("Sobreocupación +50 %")).toBeVisible();
+  await expect(
+    piso.getByRole("img", { name: "1 en piso, 1 en otro servicio, 1 esperando cama" }),
+  ).toBeVisible();
 });

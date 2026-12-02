@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import {
   AlertaClinica,
   clases,
@@ -937,16 +937,17 @@ function Contenido({
 
   // El piso ahora: ocupación, guardia de hoy y entrega (una franja en escritorio).
   const camas = ocupacion?.camas_censables ?? null;
-  const grande = ocupacion?.carga_real ?? ocupacion?.pacientes ?? n;
   const pct = ocupacion?.carga_real_pct ?? ocupacion?.porcentaje ?? null;
-  const enPiso = Math.max(
-    0,
-    n - enOtro.length - enEspera.length - censo.pacientes.filter((p) => fueraSinCama(p)).length,
-  );
+  // La carga real y lo que la forma, de la ocupación de la base (0243): aquí no se cuenta.
+  const grande = ocupacion?.carga_real ?? ocupacion?.pacientes ?? n;
+  const enPiso = ocupacion?.camas_propias_ocupadas ?? ocupacion?.estancias_activas ?? 0;
+  const esperandoCama = ocupacion?.en_espera_cama ?? enEspera.length;
+  // El resto de la carga está en cama ajena (prestada, de otro servicio o fuera del catálogo).
+  const enAjena = Math.max(0, grande - enPiso - esperandoCama);
   const barra = [
     { n: enPiso, color: "var(--color-sistema-azul)", texto: "en piso" as const },
-    { n: enOtro.length, color: "var(--color-sistema-morado)", texto: "en otro servicio" as const },
-    { n: enEspera.length, color: "var(--color-sistema-naranja)", texto: "esperando cama" as const },
+    { n: enAjena, color: "var(--color-sistema-morado)", texto: "en otro servicio" as const },
+    { n: esperandoCama, color: "var(--color-sistema-naranja)", texto: "esperando cama" as const },
   ];
   const celdaOcupacion = (
     <div className="flex min-w-0 flex-col px-4 py-3.5 lg:row-span-2 lg:px-3 lg:py-2.5 xl:row-span-1">
@@ -988,13 +989,13 @@ function Contenido({
           <b className="font-semibold text-texto tabular-nums">{enPiso}</b> en piso
         </span>
         <LeyendaToque
-          n={enOtro.length}
+          n={enAjena}
           color={barra[1].color}
           texto="en otro servicio"
           alTocar={() => setLista("otr")}
         />
         <LeyendaToque
-          n={enEspera.length}
+          n={esperandoCama}
           color={barra[2].color}
           texto="esperando cama"
           alTocar={() => setLista("esp")}
@@ -1595,29 +1596,33 @@ function TareaCasilla({
   etiqueta: string;
   nota?: string;
 }) {
+  const id = useId();
   return (
     <label
+      htmlFor={id}
       className={clases(
-        "flex min-h-11 cursor-pointer items-center gap-2.5 text-cuerpo lg:min-h-7 lg:gap-1.5 lg:rounded-full lg:bg-relleno lg:py-0.5 lg:pr-2.5 lg:pl-1 lg:text-pie lg:font-medium",
+        "flex min-h-11 cursor-pointer items-center gap-2.5 text-cuerpo select-none lg:min-h-7 lg:gap-1.5 lg:rounded-full lg:bg-relleno lg:py-0.5 lg:pr-2.5 lg:pl-1 lg:text-pie lg:font-medium",
         marcada ? "text-texto-secundario" : "text-texto",
       )}
     >
-      <input
-        type="checkbox"
-        checked={marcada}
-        onChange={(ev) => alCambiar(ev.currentTarget.checked)}
-        className="peer sr-only"
-      />
-      <span
-        aria-hidden="true"
-        className={clases(
-          "inline-flex size-[22px] shrink-0 items-center justify-center rounded-full border-[1.6px] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-acento lg:size-[18px]",
-          marcada
-            ? "border-transparent bg-[var(--color-sistema-verde)] text-white"
-            : "border-texto-terciario",
-        )}
-      >
-        {marcada ? <Icono nombre="cheque" tamano={13} grosor={3} /> : null}
+      <span className="relative flex size-[22px] shrink-0 items-center justify-center lg:size-[18px]">
+        <input
+          id={id}
+          type="checkbox"
+          checked={marcada}
+          onChange={(ev) => alCambiar(ev.currentTarget.checked)}
+          className="peer size-full cursor-[inherit] appearance-none rounded-full border-[1.6px] border-texto-terciario bg-transparent checked:border-transparent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foco"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 scale-80 rounded-full bg-[var(--color-sistema-verde)] opacity-0 transition-[opacity,scale] duration-(--duracion-casilla) ease-(--ease-casilla) peer-checked:scale-100 peer-checked:opacity-100"
+        />
+        <Icono
+          nombre="cheque"
+          tamano={13}
+          grosor={3}
+          className="pointer-events-none absolute text-white opacity-0 peer-checked:opacity-100"
+        />
       </span>
       <span>
         {etiqueta}

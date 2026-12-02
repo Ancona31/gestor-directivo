@@ -87,8 +87,9 @@ for (const momento of ["normal", "ventana"] as const) {
       await foto(page, `${ancho}${oscuro ? "-oscuro" : ""}-${momento}`);
       if (ancho === 390 && !oscuro && momento === "normal") {
         // Buscador: los resultados salen debajo del campo, arriba de la pantalla.
-        await page.getByPlaceholder(/Buscar paciente/).fill("30");
+        await page.getByPlaceholder(/Buscar paciente/).fill("chan");
         await page.locator("[data-resultados-busqueda]").waitFor();
+        await page.waitForTimeout(700);
         await page.screenshot({ path: `${RAIZ}/390-buscador.png` });
       }
       await ctx.close();

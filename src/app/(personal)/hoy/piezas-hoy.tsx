@@ -75,7 +75,7 @@ export function TarjetaAhoraVista({
   const router = useRouter();
   const b = t.boton;
   const claseBoton = clases(
-    "boton-resorte inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-5 text-encabezado font-semibold lg:h-9 lg:px-4 lg:text-subencabezado",
+    "boton-resorte inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-5 lg:self-start lg:min-w-40 xl:self-auto text-encabezado font-semibold lg:h-9 lg:px-4 lg:text-subencabezado",
     soloLectura ? "bg-acento-suave text-acento" : "bg-acento-solido text-sobre-acento",
   );
   const icono: NombreIcono =
@@ -272,13 +272,13 @@ export function BuscadorPaciente({
               elegir(resultados[0].estancia_id);
             }
           }}
-          className="h-full w-full min-w-0 scroll-mt-3 rounded-full bg-transparent pr-3 pl-9 text-cuerpo text-texto outline-none placeholder:text-texto-secundario lg:text-subencabezado"
+          className="h-full w-full min-w-0 scroll-mt-28 rounded-full bg-transparent pr-3 pl-9 text-cuerpo text-texto outline-none placeholder:text-texto-secundario lg:text-subencabezado"
         />
       </label>
       {mostrar ? (
         <div
           data-resultados-busqueda=""
-          className="vidrio absolute inset-x-0 top-full z-30 mt-1.5 max-h-[50dvh] overflow-y-auto rounded-grupo shadow-lg"
+          className="esquina-continua absolute inset-x-0 top-full z-30 mt-1.5 max-h-[45dvh] overflow-y-auto rounded-grupo bg-superficie shadow-[0_12px_32px_-12px_rgb(0_0_0/0.35),0_0_0_0.5px_var(--color-separador)]"
         >
           {resultados.length === 0 ? (
             <p className="px-4 py-3 text-subencabezado text-texto-secundario">

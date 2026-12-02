@@ -181,7 +181,8 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
   // Hoy en el piso dice, sobrio, qué guardia cubre hoy y quiénes, y que la entrega está pendiente.
   await expect(page.locator("[data-guardia-hoy='A']").first()).toContainText(j.residente);
   await expect(page.locator("[data-entrega-estado='pendiente']").first()).toHaveText(
-    new RegExp(`^Entrega de (hoy|mañana): pendiente·la cierra la Guardia ${entrega}$`),
+    // «El piso ahora» (opción B): estado arriba y quién la cierra debajo.
+    new RegExp(`^Entrega de (hoy|mañana): pendienteLa cierra la Guardia ${entrega}\\b`),
   );
 
   // Toques desde Hoy: "Entregar guardia" + "Siguiente" por pantalla + "Entregar guardia".
@@ -333,7 +334,7 @@ test("una sola entrega por relevo: ya cerrada, el botón desaparece y dice «Ya 
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, quienCierra)}`);
   await expect(page).toHaveURL(/\/hoy$/);
   await expect(page.locator("[data-entrega-estado='cerrada']").first()).toHaveText(
-    new RegExp(`^Entrega de (hoy|mañana): Guardia ${entrega} → Guardia ${recibe} · \\d{2}:\\d{2}$`),
+    new RegExp(`^Entrega de (hoy|mañana)Guardia ${entrega} → Guardia ${recibe} · \\d{2}:\\d{2}$`),
   );
   await page.goto("/hoy/entrega");
   const e = embudoEntrega(page);
@@ -367,7 +368,7 @@ test("si toda la guardia que entrega faltó, la cierra la guardia que recibe y q
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, deLaQueRecibe)}`);
   await expect(page).toHaveURL(/\/hoy$/);
   await expect(page.locator("[data-entrega-estado='pendiente']").first()).toHaveText(
-    new RegExp(`^Entrega de (hoy|mañana): pendiente·la cierra la Guardia ${recibe}$`),
+    new RegExp(`^Entrega de (hoy|mañana): pendienteLa cierra la Guardia ${recibe}\\b`),
   );
   await page.goto("/hoy/entrega");
   const e = embudoEntrega(page);
@@ -502,10 +503,13 @@ test("un residente de vacaciones no figura cubriendo su guardia: los demás leen
   // Un médico de base: sabe que falta, no por qué (0270).
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
   await expect(page).toHaveURL(/\/hoy$/);
+  // Hoy en el piso (opción B): la guardia en «El piso ahora» y quien falta en «Requiere atención».
   const linea = page.locator("[data-guardia-hoy='A']").first();
-  await expect(linea).toContainText("nadie la cubre");
-  await expect(linea).toContainText(`Falta: ${j.residente} (ausente)`);
-  await expect(linea).not.toContainText("vacaciones");
+  await expect(linea).toContainText(/nadie la cubre/i);
+  const falta = page.locator("[data-atencion='falta']").first();
+  await expect(falta).toContainText("Falta en la Guardia A");
+  await expect(falta).toContainText(new RegExp(`${j.residente}( \\(R\\d\\))? · ausente`));
+  await expect(falta).not.toContainText("vacaciones");
 
   // El propio residente, en su teléfono: el motivo de la suya.
   const contexto = await browser.newContext({
@@ -514,8 +518,8 @@ test("un residente de vacaciones no figura cubriendo su guardia: los demás leen
   const suyo = await contexto.newPage();
   await suyo.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
   await expect(suyo).toHaveURL(/\/hoy$/);
-  await expect(suyo.locator("[data-guardia-hoy='A']").first()).toContainText(
-    `Falta: ${j.residente} (vacaciones)`,
+  await expect(suyo.locator("[data-atencion='falta']").first()).toContainText(
+    new RegExp(`${j.residente}( \\(R\\d\\))? · vacaciones`),
   );
   await contexto.close();
 
