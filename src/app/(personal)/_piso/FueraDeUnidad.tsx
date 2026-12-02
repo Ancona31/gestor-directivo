@@ -58,11 +58,14 @@ export function MarcaFuera({
   umbral,
   conHace = true,
   sinCama = false,
+  envolver = false,
   className,
 }: {
   f: SalidaDeUnidad;
   umbral: number;
   conHace?: boolean;
+  /** Completa, partiendo renglón si no cabe (en la tabla del censo, bajo el nombre). */
+  envolver?: boolean;
   /** Fuera y sin cama (se liberó): " · sin cama". */
   sinCama?: boolean;
   className?: string;
@@ -70,10 +73,19 @@ export function MarcaFuera({
   return (
     <span
       data-fuera=""
-      className={clases("inline-flex min-w-0 items-center gap-1 text-texto-secundario", className)}
+      className={clases(
+        "inline-flex min-w-0 gap-1 text-texto-secundario",
+        envolver ? "items-start" : "items-center",
+        className,
+      )}
     >
-      <Icono nombre="salir" tamano={13} grosor={2.2} className="shrink-0" />
-      <span className="min-w-0 truncate" suppressHydrationWarning>
+      <Icono
+        nombre="salir"
+        tamano={13}
+        grosor={2.2}
+        className={clases("shrink-0", envolver && "mt-px")}
+      />
+      <span className={envolver ? "min-w-0" : "min-w-0 truncate"} suppressHydrationWarning>
         Fuera · {queYDonde(f)} · desde {horaCorta(f.salio_en)}
         {sinCama ? <span data-fuera-sin-cama=""> · sin cama</span> : null}
         {conHace ? (
@@ -219,65 +231,63 @@ export function TarjetaFuera({
       className="esquina-continua flex flex-col rounded-grupo bg-superficie px-4 py-3"
     >
       <div className="flex items-center gap-3">
-      <span
-        aria-hidden="true"
-        className="inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-relleno text-texto-secundario"
-      >
-        <Icono nombre="salir" tamano={17} grosor={2.2} />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <p className="text-subencabezado font-semibold text-texto">Fuera de la unidad</p>
-        <p className="text-pie text-texto-secundario" suppressHydrationWarning>
-          {queYDonde(f)} · desde {horaCorta(f.salio_en)} ·{" "}
-          <HaceFuera f={f} umbral={piso.umbralFuera} />
-          {/* Con la alerta, la línea se corta: la cama la dice la línea de abajo si no tiene. */}
-          {alerta && cama ? null : (
-            <span data-cama-fuera=""> · {textoCamaFuera(f, cama)}</span>
-          )}
-        </p>
-        <span className="-ml-0.5 flex flex-wrap items-center gap-x-4 self-start">
-          <EnlaceTransicion
-            href={`/censo/${estanciaId}/regreso`}
-            transicion="presentar"
-            className="py-1 text-pie font-semibold text-acento"
-          >
-            Regresó antes · otra hora
-          </EnlaceTransicion>
-          {cama && !f.cama_liberada_en && !confirmando ? (
-            <button
-              type="button"
-              onClick={() => setConfirmando(true)}
+        <span
+          aria-hidden="true"
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-relleno text-texto-secundario"
+        >
+          <Icono nombre="salir" tamano={17} grosor={2.2} />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="text-subencabezado font-semibold text-texto">Fuera de la unidad</p>
+          <p className="text-pie text-texto-secundario" suppressHydrationWarning>
+            {queYDonde(f)} · desde {horaCorta(f.salio_en)} ·{" "}
+            <HaceFuera f={f} umbral={piso.umbralFuera} />
+            {/* Con la alerta, la línea se corta: la cama la dice la línea de abajo si no tiene. */}
+            {alerta && cama ? null : <span data-cama-fuera=""> · {textoCamaFuera(f, cama)}</span>}
+          </p>
+          <span className="-ml-0.5 flex flex-wrap items-center gap-x-4 self-start">
+            <EnlaceTransicion
+              href={`/censo/${estanciaId}/regreso`}
+              transicion="presentar"
               className="py-1 text-pie font-semibold text-acento"
             >
-              Liberar su cama
-            </button>
-          ) : null}
-          {!cama && f.cama_liberada && liberacionDeshacible(f) ? (
-            <button
-              type="button"
-              disabled={lib.ocupado}
-              onClick={() =>
-                lib.deshacer({ estanciaId, nombre, salidaId: f.id, cama: f.cama_liberada! })
-              }
-              className="py-1 text-pie font-semibold text-acento disabled:opacity-50"
-              suppressHydrationWarning
-            >
-              Deshacer liberación
-            </button>
-          ) : null}
-        </span>
-      </div>
-      <Boton
-        variante="tintado"
-        tamano="compacto"
-        icono="entrar"
-        cargando={ocupado}
-        textoCargando="Guardando…"
-        aria-label={`Regresó: ${nombre}`}
-        onClick={() => regresar({ estanciaId, nombre, cama, camaLiberada })}
-      >
-        Regresó
-      </Boton>
+              Regresó antes · otra hora
+            </EnlaceTransicion>
+            {cama && !f.cama_liberada_en && !confirmando ? (
+              <button
+                type="button"
+                onClick={() => setConfirmando(true)}
+                className="py-1 text-pie font-semibold text-acento"
+              >
+                Liberar su cama
+              </button>
+            ) : null}
+            {!cama && f.cama_liberada && liberacionDeshacible(f) ? (
+              <button
+                type="button"
+                disabled={lib.ocupado}
+                onClick={() =>
+                  lib.deshacer({ estanciaId, nombre, salidaId: f.id, cama: f.cama_liberada! })
+                }
+                className="py-1 text-pie font-semibold text-acento disabled:opacity-50"
+                suppressHydrationWarning
+              >
+                Deshacer liberación
+              </button>
+            ) : null}
+          </span>
+        </div>
+        <Boton
+          variante="tintado"
+          tamano="compacto"
+          icono="entrar"
+          cargando={ocupado}
+          textoCargando="Guardando…"
+          aria-label={`Regresó: ${nombre}`}
+          onClick={() => regresar({ estanciaId, nombre, cama, camaLiberada })}
+        >
+          Regresó
+        </Boton>
       </div>
       {confirmando && cama ? (
         <div data-confirmar-liberar="" className="mt-3 flex animate-aparecer flex-col gap-2.5">

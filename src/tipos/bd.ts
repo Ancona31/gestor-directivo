@@ -657,6 +657,12 @@ export type Database = {
               "apariencia": string,"intensidad": number,"tema_claro": string
             }[]
                            },
+"fn_guardar_pestana_censo":
+{ Args: { "p_pestana": string }; Returns: string
+                           },
+"fn_guardar_vista_censo":
+{ Args: { "p_vista": Json }; Returns: Json
+                           },
 "fn_guardia_activa":
 { Args: { "p_activa": boolean,"p_guardia": string }; Returns: undefined
                            },
@@ -717,6 +723,9 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: {
               "apariencia": string,"de_fabrica": boolean,"editable": boolean,"intensidad": number,"tema_claro": string
             }[]
+                           },
+"fn_mi_vista_censo":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "fn_notificar":
 { Args: { "p_clave_dedupe": string,"p_cuerpo"?: string,"p_destinatario_id"?: string,"p_recurso_id"?: string,"p_recurso_tipo"?: string,"p_servicio_id": string,"p_severidad": Database["public"]['Enums']["severidad_notificacion"],"p_tipo": string,"p_titulo": string }; Returns: string
@@ -1103,6 +1112,14 @@ export type Database = {
 "persona_apariencia":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"persona_vista_censo":
+{ Args: { "p_servicio": string }; Returns: Database["public"]['Tables']["personal"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "personal"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "personal_actual":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -1406,6 +1423,9 @@ export type Database = {
                            },
 "vincular_telegram_personal":
 { Args: { "p_chat_id": number,"p_codigo": string }; Returns: string
+                           },
+"vista_censo_valida":
+{ Args: { "p": Json }; Returns: boolean
                            },
 "zona_horaria_de_fabrica":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -3653,6 +3673,44 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "valoraciones_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"vistas_de_censo": {
+                  Row: {
+                    "actualizado_en": string,"creado_en": string,"id": string,"personal_id": string,"pestana": string,"servicio_id": string,"unidad_id": string,"version": number,"vista": Json | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"creado_en"?: string,"id"?: string,"personal_id": string,"pestana"?: string,"servicio_id": string,"unidad_id": string,"version"?: number,"vista"?: Json | null
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"creado_en"?: string,"id"?: string,"personal_id"?: string,"pestana"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"vista"?: Json | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "vistas_de_censo_personal_id_servicio_id_fkey"
+      columns: ["personal_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "vistas_de_censo_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "vistas_de_censo_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "vistas_de_censo_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

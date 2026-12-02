@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Pantalla } from "@/componentes/ui";
-import { cargarCenso, cargarEgresosDeHoy, leerQuien } from "../_piso/datos";
+import { cargarCenso, cargarEgresosDeHoy, cargarMiVistaCenso, leerQuien } from "../_piso/datos";
 import { ErrorCarga } from "../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { Censo } from "./Censo";
@@ -30,10 +30,12 @@ export default function PaginaCenso({ searchParams }: PageProps<"/censo">) {
 
 async function ContenidoCenso({ searchParams }: Pick<PageProps<"/censo">, "searchParams">) {
   // «Egresos de hoy» (0221): una lectura aparte, en paralelo; si falla, el censo se ve igual.
-  const [quien, lectura, egresos, params] = await Promise.all([
+  // «Mi vista» y la última pestaña (0290): otra lectura pequeña, también en paralelo.
+  const [quien, lectura, egresos, miVista, params] = await Promise.all([
     leerQuien(),
     cargarCenso(),
     cargarEgresosDeHoy(),
+    cargarMiVistaCenso(),
     searchParams,
   ]);
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
@@ -48,6 +50,7 @@ async function ContenidoCenso({ searchParams }: Pick<PageProps<"/censo">, "searc
         <Censo
           censo={lectura.datos}
           egresos={egresos}
+          miVista={miVista}
           esJefe={quien.esJefe}
           pacienteInicial={paciente}
         />

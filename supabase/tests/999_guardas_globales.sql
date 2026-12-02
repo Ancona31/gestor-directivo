@@ -599,6 +599,12 @@ begin
     ('app.fn_mi_apariencia()', '{authenticated}'),
     ('app.fn_guardar_apariencia(text, integer, text)', '{authenticated}'),
     ('app.persona_apariencia()', '{}'),
+    -- «Mi vista» del censo (0290): solo presentación, por persona y servicio.
+    ('app.vista_censo_valida(jsonb)', '{authenticated,service_role}'),
+    ('app.fn_mi_vista_censo()', '{authenticated}'),
+    ('app.fn_guardar_vista_censo(jsonb)', '{authenticated}'),
+    ('app.fn_guardar_pestana_censo(text)', '{authenticated}'),
+    ('app.persona_vista_censo(uuid)', '{}'),
     -- Nadie: las llaman funciones security definer o solo el dueño.
     ('app.fecha_bitacora(timestamptz)', '{}'),
     ('app.plantillas_mensaje()', '{}'),

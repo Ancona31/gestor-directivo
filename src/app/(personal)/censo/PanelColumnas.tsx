@@ -201,41 +201,55 @@ export function useColumnasApagadas(delServidor: unknown, esJefe: boolean) {
   };
 }
 
+/** Cómo se usa el panel: la oficial (el jefe la decide; los demás solo la ven) o «Mi vista». */
+export type ModoPanelColumnas = "oficial-jefe" | "oficial-lectura" | "mi_vista";
+
+const NOMBRE_TAREA = "Tarea";
+
 /**
- * Panel «Columnas» de la barra del censo. El jefe decide para todo el servicio el orden (lista con
- * asa: sirve en tableta) y qué columnas lleva (casillas): lo ven todos y el impreso sale así; puede
- * restablecer lo de fábrica. Los demás eligen con las casillas qué ven solo en su pantalla (sin
- * tocar el impreso ni a nadie más); las que apagó el jefe no se pueden prender. La cama va fija al
- * inicio y siempre prendida.
+ * Panel «Columnas» de la barra del censo, según la pestaña:
+ * - Oficial, jefe: decide para todo el servicio el orden (lista con asa: sirve en tableta) y qué
+ *   columnas lleva (casillas): lo ven todos y el impreso de la oficial sale así; puede restablecer
+ *   lo de fábrica. La «Tarea» (solo él la ve) se prende aparte.
+ * - Oficial, los demás: solo lectura; para acomodarlas a su gusto, «Mi vista».
+ * - Mi vista: cada quien ordena y oculta (también lo que la oficial apaga) y puede volver a la
+ *   oficial. La cama va fija al inicio y siempre prendida; nombre y NSS no se ocultan.
  */
 export function PanelColumnas({
+  modo,
   orden,
   ocultas,
-  apagadas,
   fijasVisibles,
-  esJefe,
   alAlternar,
   alMover,
   alRestablecer,
+  restablecida,
   claseDisparador,
+  tarea,
+  alIrAMiVista,
 }: {
-  orden: readonly ColumnaOrdenable[];
-  /** Las que oculta quien mira, solo en su pantalla (no aplica al jefe). */
+  modo: ModoPanelColumnas;
+  /** Orden completo de lo que se lista (sin la cama). */
+  orden: readonly string[];
+  /** Apagadas (oficial) u ocultas (Mi vista). */
   ocultas: readonly string[];
-  /** Las que el jefe apagó para el servicio (0218). */
-  apagadas: readonly string[];
   /** Columnas que no se pueden ocultar (nombre y NSS). */
   fijasVisibles: readonly string[];
-  esJefe: boolean;
-  /** Jefe: prende o apaga para el servicio; los demás: oculta o muestra en su pantalla. */
-  alAlternar: (clave: ColumnaOrdenable) => void;
-  alMover: (clave: ColumnaOrdenable, destino: number) => void;
+  alAlternar: (clave: string) => void;
+  alMover: (clave: string, destino: number) => void;
   alRestablecer: () => void;
+  /** Ya está como de fábrica (oficial) o como la oficial (Mi vista): el botón se apaga. */
+  restablecida: boolean;
   claseDisparador: string;
+  /** Oficial, solo el jefe: la columna «Tarea» (solo él la ve). */
+  tarea?: { visible: boolean; alAlternar: () => void };
+  alIrAMiVista?: () => void;
 }) {
   const [abierto, setAbierto] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
-  const fabrica = esOrdenDeFabrica(orden) && sonApagadasDeFabrica(apagadas);
+  const lectura = modo === "oficial-lectura";
+  const nombre = (c: string) =>
+    c === "tarea" ? NOMBRE_TAREA : (NOMBRE_COLUMNA[c as ColumnaOrdenable] ?? c);
 
   return (
     <>
@@ -261,15 +275,19 @@ export function PanelColumnas({
         alinear="fin"
         velo="auto"
         role="dialog"
-        aria-label="Columnas del censo"
+        aria-label={modo === "mi_vista" ? "Columnas de mi vista" : "Columnas del censo"}
         className="rounded-[0.875rem] p-1.5"
       >
         <div className="px-2 pt-1 pb-1.5">
-          <p className="text-pie font-semibold text-texto">Columnas</p>
+          <p className="text-pie font-semibold text-texto">
+            {modo === "mi_vista" ? "Columnas de mi vista" : "Columnas de la oficial"}
+          </p>
           <p className="mt-0.5 text-leyenda text-texto-secundario">
-            {esJefe
-              ? "Tú decides el orden y qué columnas lleva el censo: lo ven todos y sale así en el impreso."
-              : "El orden y las columnas los define la jefatura; el impreso sale así. Lo que ocultes aquí solo cambia tu pantalla."}
+            {modo === "oficial-jefe"
+              ? "Tú decides el orden y qué columnas lleva la vista oficial: la ven todos y sale así en su impreso."
+              : modo === "mi_vista"
+                ? "Solo para ti: acomoda y oculta a tu gusto. No cambia la oficial ni lo que ven los demás."
+                : "La vista oficial la define la jefatura. Para acomodar las columnas a tu gusto, usa «Mi vista»."}
           </p>
         </div>
         <div className="flex min-h-9 items-center gap-2 rounded-[7px] px-2 text-pie text-texto-secundario">
@@ -277,28 +295,36 @@ export function PanelColumnas({
           <span className="flex-1 font-medium text-texto">Cama</span>
           <span className="text-leyenda">Fija al inicio</span>
         </div>
+        {tarea ? (
+          <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-[7px] px-2 text-pie text-texto [@media(hover:hover)]:hover:bg-relleno-suave">
+            <input
+              type="checkbox"
+              className="casilla-densa"
+              checked={tarea.visible}
+              onChange={tarea.alAlternar}
+              aria-label="Mostrar Tarea"
+            />
+            <span className="min-w-0 flex-1 truncate">{NOMBRE_TAREA}</span>
+            <span className="text-leyenda text-texto-secundario">Solo la ves tú</span>
+          </label>
+        ) : null}
         <div className="max-h-[min(62dvh,34rem)] overflow-y-auto overscroll-contain [scrollbar-width:thin]">
           <ListaReordenable
             etiqueta="Orden de las columnas"
-            alMover={
-              esJefe ? (clave, destino) => alMover(clave as ColumnaOrdenable, destino) : undefined
-            }
+            alMover={lectura ? undefined : (clave, destino) => alMover(clave, destino)}
             elementos={orden.map((clave) => {
               const siempre = fijasVisibles.includes(clave);
-              const apagada = !siempre && apagadas.includes(clave);
-              // Jefe: la casilla es la del servicio. Los demás: la de su pantalla, sin poder
-              // prender lo que apagó la jefatura.
-              const visible = siempre || (!apagada && (esJefe || !ocultas.includes(clave)));
-              const bloqueada = siempre || (!esJefe && apagada);
+              const visible = siempre || !ocultas.includes(clave);
+              const bloqueada = siempre || lectura;
               return {
                 clave,
-                etiqueta: NOMBRE_COLUMNA[clave],
+                etiqueta: nombre(clave),
                 contenido: (
                   <label
                     className={clases(
                       "flex min-h-9 items-center gap-2 rounded-[7px] px-2 text-pie text-texto",
                       !bloqueada && "cursor-pointer [@media(hover:hover)]:hover:bg-relleno-suave",
-                      !esJefe && apagada && "text-texto-secundario",
+                      lectura && !visible && "text-texto-secundario",
                     )}
                   >
                     <input
@@ -307,12 +333,14 @@ export function PanelColumnas({
                       checked={visible}
                       disabled={bloqueada}
                       onChange={() => alAlternar(clave)}
-                      aria-label={`Mostrar ${NOMBRE_COLUMNA[clave]}`}
+                      aria-label={`Mostrar ${nombre(clave)}`}
                     />
-                    <span className="min-w-0 flex-1 truncate">{NOMBRE_COLUMNA[clave]}</span>
+                    <span className="min-w-0 flex-1 truncate">{nombre(clave)}</span>
                     {siempre ? (
                       <span className="text-leyenda text-texto-secundario">Siempre</span>
-                    ) : !esJefe && apagada ? (
+                    ) : clave === "tarea" ? (
+                      <span className="text-leyenda text-texto-secundario">Solo la ves tú</span>
+                    ) : lectura && !visible ? (
                       <span className="text-leyenda text-texto-secundario">Apagada</span>
                     ) : null}
                   </label>
@@ -321,19 +349,39 @@ export function PanelColumnas({
             })}
           />
         </div>
-        {esJefe ? (
-          <div className="mt-1 border-t border-separador px-1 pt-1.5">
+        <div className="mt-1 border-t border-separador px-1 pt-1.5">
+          {lectura ? (
+            alIrAMiVista ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setAbierto(false);
+                  alIrAMiVista();
+                }}
+                className="inline-flex min-h-8 w-full items-center gap-2 rounded-[7px] px-1.5 text-left text-pie font-medium text-acento [@media(hover:hover)]:hover:bg-relleno-suave"
+              >
+                <Icono nombre="persona" tamano={14} grosor={2.2} />
+                Ir a «Mi vista»
+              </button>
+            ) : null
+          ) : (
             <button
               type="button"
-              disabled={fabrica}
+              disabled={restablecida}
               onClick={alRestablecer}
               className="inline-flex min-h-8 w-full items-center gap-2 rounded-[7px] px-1.5 text-left text-pie font-medium text-acento disabled:text-texto-secundario disabled:opacity-60 [@media(hover:hover)]:enabled:hover:bg-relleno-suave"
             >
               <Icono nombre="deshacer" tamano={14} grosor={2.2} />
-              {fabrica ? "Como de fábrica" : "Restablecer de fábrica"}
+              {modo === "mi_vista"
+                ? restablecida
+                  ? "Igual que la oficial"
+                  : "Restablecer a la oficial"
+                : restablecida
+                  ? "Como de fábrica"
+                  : "Restablecer de fábrica"}
             </button>
-          </div>
-        ) : null}
+          )}
+        </div>
       </Popover>
     </>
   );

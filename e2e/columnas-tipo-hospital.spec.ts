@@ -106,6 +106,17 @@ async function abrirCenso(page: Page) {
   await esperarHidratacion(page.getByRole("button", { name: "Columnas", exact: true }));
 }
 
+/**
+ * «Tarea» va apagada de fábrica (ronda del 2 dic, punto 16). Estas pruebas del orden se escribieron
+ * con ella prendida (justo después de la cama): el jefe la prende en «Columnas» y se cierra.
+ */
+async function prenderTarea(page: Page) {
+  await page.getByRole("button", { name: "Columnas", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Mostrar Tarea" }).check();
+  await page.keyboard.press("Escape");
+  await expect(encabezado(page, "tarea")).toHaveCount(1);
+}
+
 /** Claves de las columnas en el encabezado de la tabla, en orden. */
 function columnasEnPantalla(page: Page): Promise<string[]> {
   return page
@@ -291,6 +302,7 @@ for (const motor of ["chromium", "webkit"] as const)
       const page = await ctx.newPage();
       await entrarJefe(page, j);
       await abrirCenso(page);
+      await prenderTarea(page);
 
       // Fábrica: la cama fija al inicio; NSS, agregado, nombre, edad y lo demás como estaba.
       const fabrica = await columnasEnPantalla(page);
@@ -387,6 +399,7 @@ for (const motor of ["chromium", "webkit"] as const)
       const page = await ctx.newPage();
       await entrarJefe(page, j);
       await abrirCenso(page);
+      await prenderTarea(page);
       await page.getByRole("button", { name: "Columnas", exact: true }).click();
       const panel = page.getByRole("dialog", { name: "Columnas del censo" });
       await expect(panel).toBeVisible();
@@ -492,22 +505,30 @@ for (const motor of ["chromium", "webkit"] as const)
         expect(await columnasEnPantalla(page)).toEqual(antes);
         await page.getByRole("button", { name: "Columnas", exact: true }).click();
         const panel = page.getByRole("dialog", { name: "Columnas del censo" });
+        // La oficial es de solo lectura para quien no es el jefe (ronda del 2 dic, punto 19):
+        // ni mover ni ocultar; para acomodarla a su gusto, «Mi vista».
         await expect(
-          panel.getByText("El orden y las columnas los define la jefatura", { exact: false }),
-        ).toBeVisible();
-        await expect(
-          panel.getByText("Lo que ocultes aquí solo cambia tu pantalla", { exact: false }),
+          panel.getByText("La vista oficial la define la jefatura", { exact: false }),
         ).toBeVisible();
         await expect(panel.getByRole("button", { name: /^Mover / })).toHaveCount(0);
         await expect(panel.getByRole("button", { name: /Restablecer/ })).toHaveCount(0);
-        // Lo que apagó la jefatura («#», de fábrica) no lo puede prender.
+        // Lo que apagó la jefatura («#», de fábrica) no lo puede prender, ni ocultar lo demás.
         await expect(panel.getByLabel("Mostrar Número (#)")).toBeDisabled();
+        await expect(panel.getByLabel("Mostrar Pendientes")).toBeDisabled();
         if (quien === j.residente) await captura(page, `${motor}-05-panel-columnas-residente`);
-        // Ocultar en su pantalla no toca la base ni el impreso (abajo: Pendientes sí sale).
-        await panel.getByLabel("Mostrar Pendientes").uncheck();
+        // Ocultar en «Mi vista» no toca la base del servicio ni el impreso de la oficial.
+        await panel.getByRole("button", { name: "Ir a «Mi vista»" }).click();
+        await page.getByRole("button", { name: "Columnas", exact: true }).click();
+        const propio = page.getByRole("dialog", { name: "Columnas de mi vista" });
+        await propio.getByLabel("Mostrar Pendientes").uncheck();
         await expect(encabezado(page, "pendientes")).toHaveCount(0);
         expect(apagadasGuardadas(j)).toBeNull();
         await page.keyboard.press("Escape");
+        await page
+          .locator("label:visible")
+          .filter({ hasText: /^Oficial$/ })
+          .click();
+        await expect(encabezado(page, "pendientes")).toHaveCount(1);
 
         // Su impreso también va en el orden del jefe.
         const pos = columnasDelPDF(await pdfDelCenso(page), ["Pendientes", "Nombre", "NSS"]);
