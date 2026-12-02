@@ -89,7 +89,11 @@ export function RegistrarAusencia({
             transicion="despedir"
             className={clasesBoton({ tamano: "grande", ancho: "completo" })}
           >
-            {desdeGuardias ? "Volver a Guardias" : "Volver a la plantilla"}
+            {desdeGuardias
+              ? "Volver a Guardias"
+              : persona.esBase
+                ? "Volver a Médicos de base"
+                : "Volver a Residentes"}
           </EnlaceTransicion>
           {!deshecho ? (
             <button

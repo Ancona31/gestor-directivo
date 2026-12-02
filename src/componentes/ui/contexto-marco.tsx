@@ -10,9 +10,18 @@ export interface ContextoMarco {
   conBarraSuperior: boolean;
   /** Teléfono del jefe: píldora de bloque que va a la izquierda de la barra de la Pantalla. */
   pildoraTelefono: ReactNode;
+  /**
+   * Padre lógico de la pantalla (sale de su ruta): la Pantalla pinta «‹ Padre» cuando no trae su
+   * propio `volver`. En la app instalada no hay botón atrás del navegador.
+   */
+  volver?: { href: string; etiqueta: string; soloTelefono?: boolean } | null;
 }
 
-const Contexto = createContext<ContextoMarco>({ conBarraSuperior: false, pildoraTelefono: null });
+const Contexto = createContext<ContextoMarco>({
+  conBarraSuperior: false,
+  pildoraTelefono: null,
+  volver: null,
+});
 
 /** Lo pone el marco de navegación por bloques; Pantalla lo lee. Fuera de él, valores neutros. */
 export function ProveedorMarco({ valor, children }: { valor: ContextoMarco; children: ReactNode }) {

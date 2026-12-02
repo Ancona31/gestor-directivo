@@ -72,7 +72,12 @@ export interface PropsTablaDatos<T> {
   /** Etiqueta de fila para lectores de pantalla (p. ej. "Paciente Prueba 07, cama 07"). */
   etiquetaFila?: (fila: T) => string;
   ordenInicial?: Orden | null;
-  /** Alto máximo del área con scroll (el encabezado de vidrio queda fijo). */
+  /**
+   * Alto máximo del área con scroll (el encabezado de vidrio queda fijo). "none": la tabla crece
+   * con sus filas y NO tiene scroll vertical propio (solo el de la página); si no cabe a lo ancho,
+   * se desplaza solo en horizontal sin capturar la rueda vertical (varias tablas seguidas, como los
+   * residentes por guardia).
+   */
   altoMaximo?: string;
   vacio?: ReactNode;
   /**
@@ -141,6 +146,7 @@ export function TablaDatos<T>({
   alMoverColumna,
 }: PropsTablaDatos<T>) {
   const [orden, setOrden] = useState<Orden | null>(ordenInicial);
+  const sinAltoMaximo = altoMaximo === "none";
   const contenedor = useRef<HTMLDivElement>(null);
   const tabla = useRef<HTMLTableElement>(null);
   const [anuncio, setAnuncio] = useState("");
@@ -446,8 +452,16 @@ export function TablaDatos<T>({
       role="region"
       aria-label={titulo}
       onKeyDown={alTeclear}
-      className="relative isolate overflow-auto overscroll-contain rounded-[1rem] bg-superficie shadow-tarjeta [scrollbar-width:thin]"
-      style={{ maxHeight: altoMaximo }}
+      className={clases(
+        "relative isolate rounded-[1rem] bg-superficie shadow-tarjeta [scrollbar-width:thin]",
+        // Sin alto máximo: nada de scroll vertical interno. Un píxel de sobra (bordes de la última
+        // fila) bastaba para que cada tabla atrapara la rueda del ratón y, con overscroll-contain,
+        // la página no se moviera (punto 31 del 2-dic).
+        sinAltoMaximo
+          ? "overflow-x-auto overflow-y-hidden overscroll-x-contain"
+          : "overflow-auto overscroll-contain",
+      )}
+      style={sinAltoMaximo ? undefined : { maxHeight: altoMaximo }}
     >
       {movibles.length > 0 ? (
         <>

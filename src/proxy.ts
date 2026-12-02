@@ -1,9 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  destinoDePortada,
   esRutaJefatura,
   esRutaPersonal,
   RUTA_DESBLOQUEAR,
   RUTA_ENTRAR_JEFE,
+  RUTA_PORTADA,
   RUTA_PROTEGER,
   RUTA_SIN_ACCESO,
   rutaDeAcceso,
@@ -60,7 +62,7 @@ export async function proxy(request: NextRequest) {
   }
   // Sin Supabase configurado (p. ej. la prueba de humo) solo pasa lo público.
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
-    if (esRutaJefatura(ruta)) return redirigir(request, RUTA_ENTRAR_JEFE);
+    if (esRutaJefatura(ruta) || ruta === RUTA_PORTADA) return redirigir(request, RUTA_ENTRAR_JEFE);
     return esRutaPersonal(ruta) ? redirigir(request, RUTA_SIN_ACCESO) : respuesta;
   }
 
@@ -105,6 +107,22 @@ export async function proxy(request: NextRequest) {
   // sesión bloqueada). Cada acción valida la sesión por su cuenta y lo dice (sesión vencida,
   // sin permiso); la barrera real sigue siendo la base.
   const esAccion = request.method === "POST" && request.headers.has("next-action");
+
+  // Portada (y start_url de la app instalada): sin contenido propio; cada quien a su pantalla
+  // (punto 36 del 2-dic). Solo lee: no marca actividad del dispositivo.
+  if (ruta === RUTA_PORTADA && !esAccion) {
+    const jefe = await jefeVigente(cliente).catch(() => null);
+    const cuenta = jefe ? null : await estadoCuenta(cliente).catch(() => null);
+    const pasoCuenta = cuenta ? pasoDeCuenta(cuenta) : null;
+    const dispositivo =
+      jefe || pasoCuenta
+        ? null
+        : await estadoDispositivo(cliente, { marcar: false }).catch(() => null);
+    const destino = destinoDePortada({ jefe: Boolean(jefe), pasoCuenta, dispositivo });
+    const fuera = redirigir(request, destino);
+    const usable = jefe || cuenta || (dispositivo && dispositivo.estado !== "cerrada");
+    return usable ? conSesion(fuera) : sinTocarSesion(fuera);
+  }
 
   if (esRutaJefatura(ruta)) {
     if (esAccion) {

@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-test("la portada carga", async ({ page }) => {
+test("la portada sin sesión lleva a entrar", async ({ page }) => {
   const respuesta = await page.goto("/");
   expect(respuesta?.status()).toBe(200);
+  await expect(page).toHaveURL(/\/entrar$/);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
 });
 

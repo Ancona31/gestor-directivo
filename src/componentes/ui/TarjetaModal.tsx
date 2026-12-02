@@ -140,6 +140,18 @@ export function TarjetaModal({
     abiertoRef.current = abierto;
   }, [abierto]);
   useEffect(() => () => resorte.current?.detener(), []);
+  // Next conserva la ruta anterior oculta (<Activity>) y al ocultarla corre estas limpiezas: el
+  // resorte de salida se detiene y su alReposo (que cerraba el <dialog>) ya no llega. Un <dialog>
+  // modal que se queda abierto deja inerte TODA la página nueva: la app "se traba" (punto 32 del
+  // 2-dic: elegir a quién registrar la ausencia en Guardias cierra la tarjeta y navega a la vez).
+  // Se cierra aquí; si la ruta vuelve a mostrarse abierta, el efecto de arriba lo abre otra vez.
+  useLayoutEffect(
+    () => () => {
+      const d = dialogo.current;
+      if (d?.open) d.close();
+    },
+    [],
+  );
 
   /** Pide cerrar; si quien abrió no cierra (p. ej. pide confirmar), la tarjeta vuelve a su sitio. */
   function pedirCierre() {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { prefiereMenosMovimiento } from "./resorte";
 
 const enfocables =
@@ -38,6 +38,17 @@ export function useDialogo(abierto: boolean) {
       return () => window.clearTimeout(respaldo);
     }
   }, [abierto]);
+
+  // Si la ruta se oculta (<Activity> de Next) o el componente se desmonta a media salida, la
+  // limpieza de arriba cancela el respaldo que cerraba el <dialog>; uno modal abierto dejaría
+  // inerte la página nueva. Se cierra aquí; al volver a mostrarse abierto, el efecto lo reabre.
+  useLayoutEffect(
+    () => () => {
+      const d = ref.current;
+      if (d?.open) d.close();
+    },
+    [],
+  );
 
   function alTeclear(evento: KeyboardEvent<HTMLDialogElement>) {
     if (evento.key !== "Tab" || !ref.current) return;

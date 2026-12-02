@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cabecerasDeDispositivo,
   CABECERAS_SIN_RASTRO,
+  destinoDePortada,
   destinoTrasCanje,
   destinoTrasEntrar,
   esRutaJefatura,
@@ -127,5 +128,38 @@ describe("CABECERAS_SIN_RASTRO", () => {
   it("impide Referer y caché", () => {
     expect(CABECERAS_SIN_RASTRO["Referrer-Policy"]).toBe("no-referrer");
     expect(CABECERAS_SIN_RASTRO["Cache-Control"]).toContain("no-store");
+  });
+});
+
+describe("destinoDePortada (punto 36: la app instalada abre en la portada)", () => {
+  const persona = "00000000-0000-0000-0000-000000000001";
+  it("sin sesión, a entrar", () => {
+    expect(destinoDePortada({ jefe: false, pasoCuenta: null, dispositivo: null })).toBe("/entrar");
+    expect(
+      destinoDePortada({
+        jefe: false,
+        pasoCuenta: null,
+        dispositivo: { estado: "cerrada", ambito: "personal", personaId: persona },
+      }),
+    ).toBe("/entrar");
+  });
+  it("el jefe a su tablero; con el segundo factor pendiente, a ese paso", () => {
+    expect(destinoDePortada({ jefe: true, pasoCuenta: null, dispositivo: null })).toBe("/jefatura");
+    expect(
+      destinoDePortada({ jefe: false, pasoCuenta: "/entrar/verificar", dispositivo: null }),
+    ).toBe("/entrar/verificar?siguiente=%2Fjefatura");
+  });
+  it("un dispositivo con sesión usable, a donde lo deja su enlace", () => {
+    const d = (estado: string, ambito: string, personaId: string | null) =>
+      destinoDePortada({
+        jefe: false,
+        pasoCuenta: null,
+        dispositivo: { estado, ambito, personaId },
+      });
+    expect(d("vigente", "personal", persona)).toBe("/hoy");
+    // Bloqueado: va a Hoy y el proxy lo manda a desbloquear.
+    expect(d("bloqueada", "personal", persona)).toBe("/hoy");
+    expect(d("vigente", "personal", null)).toBe("/elige-nombre");
+    expect(d("vigente", "kiosko", null)).toBe("/dispositivo");
   });
 });
