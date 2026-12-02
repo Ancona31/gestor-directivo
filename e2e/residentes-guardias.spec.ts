@@ -12,6 +12,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 import { esperarHidratacion } from "./apoyo/reposo";
+import { relojEnVentanaEntrega } from "./apoyo/entrega";
 
 // Residentes aparte y guardias (0171–0175) contra el Supabase local, con datos ficticios: dos
 // plantillas separadas, alta de residente con su guardia, pantalla de Guardias, la entrega de
@@ -169,6 +170,8 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
   page,
 }) => {
   const { j, residenteB } = await conDosGuardias();
+  // El acceso a la entrega solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
+  await relojEnVentanaEntrega(page, j.servicioId);
   const recibe = guardiaQueRecibe();
   const entrega = recibe === "A" ? "B" : "A";
   // Solo la guardia que entrega la cierra (0187): entra un residente de ella.
@@ -251,6 +254,8 @@ test("la guardia que recibe, los médicos de base y el jefe la recorren en lectu
   page,
 }) => {
   const { j, residenteB } = await conDosGuardias();
+  // El acceso a la entrega solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
+  await relojEnVentanaEntrega(page, j.servicioId);
   const recibe = guardiaQueRecibe();
   const entrega = recibe === "A" ? "B" : "A";
   const deLaQueRecibe = recibe === "A" ? j.residente : residenteB;

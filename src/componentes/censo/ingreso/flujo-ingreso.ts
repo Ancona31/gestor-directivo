@@ -139,6 +139,18 @@ export const MOTIVOS_EVOLUCION_POSQX = [
   "Otro motivo",
 ] as const;
 
+/**
+ * «Pedir Hb posquirúrgica» (ronda del 2-dic, punto 25): lo que se pide, en lista corta. La
+ * biometría hemática va marcada de entrada; lo demás se agrega con un toque y «Otro» se escribe.
+ */
+export const PEDIDO_HB_POSQX = [
+  "Biometría hemática",
+  "Química sanguínea",
+  "Electrolitos",
+  "Tiempos de coagulación",
+] as const;
+export const PEDIDO_HB_POSQX_FABRICA: readonly string[] = ["Biometría hemática"];
+
 export const LABS_ESPECIALES_OPCIONES = [
   { valor: "Tiempos de coagulación", titulo: "Tiempos de coagulación" },
   { valor: "Enzimas hepáticas", titulo: "Enzimas hepáticas" },
@@ -280,6 +292,9 @@ export function definicionesLabs(
 
 export const formatoLab = fmt;
 
+const yLista = (a: readonly string[]) =>
+  a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} y ${a[a.length - 1]}`;
+
 // ── Datos del embudo ───────────────────────────────────────────────────────────
 export type FuenteMedico =
   | "rol"
@@ -357,6 +372,13 @@ export interface DatosEmbudoIngreso {
   mayor?: "si" | "no" | null;
   /** Posquirúrgico: "pedir" si no hay dato; el valor vive en `bateria` (hbpqDe). */
   hbpq: ValorLab | null;
+  /**
+   * «Pedir Hb posquirúrgica»: lo que se pide de la lista corta (PEDIDO_HB_POSQX). null o ausente =
+   * no se ha tocado: vale la biometría hemática sola (va marcada de entrada).
+   */
+  hbpqPedido?: string[] | null;
+  /** «Otro» de lo que se pide: null sin marcar; texto (puede ir vacío) si se marcó. */
+  hbpqOtro?: string | null;
   labEsp: string[] | null;
   salida: SalidaOperado | null;
   motivoEvol: string | null;
@@ -469,6 +491,8 @@ export function datosEnBlanco(
     proposito: null,
     mayor: null,
     hbpq: null,
+    hbpqPedido: null,
+    hbpqOtro: null,
     labEsp: null,
     salida: null,
     motivoEvol: null,
@@ -580,6 +604,31 @@ export function hbPosqxSugerida(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRIC
   return mayorPorRegla(d) || sangro;
 }
 
+/** Lo que se pide con «Pedir Hb posquirúrgica»: lo marcado de la lista y el «otro» escrito. */
+export function pedidoHbPosqx(d: Pick<DatosEmbudoIngreso, "hbpqPedido" | "hbpqOtro">): string[] {
+  const marcados = d.hbpqPedido ?? PEDIDO_HB_POSQX_FABRICA;
+  const otro = (d.hbpqOtro ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
+  return [...PEDIDO_HB_POSQX.filter((x) => marcados.includes(x)), ...(otro ? [otro] : [])];
+}
+
+/** "biometría hemática, química sanguínea y electrolitos" (descripción del pendiente). */
+export function textoPedidoHbPosqx(
+  d: Pick<DatosEmbudoIngreso, "hbpqPedido" | "hbpqOtro">,
+): string | null {
+  const p = pedidoHbPosqx(d);
+  if (!p.length) return null;
+  const catalogo = new Set<string>(PEDIDO_HB_POSQX);
+  return yLista(p.map((x) => (catalogo.has(x) ? x[0].toLowerCase() + x.slice(1) : x)));
+}
+
+/**
+ * ¿Queda el pendiente de la Hb posquirúrgica? Cuando se sugiere y no se capturó un valor: se haya
+ * pedido o se haya dejado sin contestar (el resumen lo anuncia en los dos casos).
+ */
+export function pideHbPosqx(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA): boolean {
+  return hbPosqxSugerida(d, cfg) && typeof hbpqDe(d) !== "number";
+}
+
 // ── Pasos ──────────────────────────────────────────────────────────────────────
 export const PASOS_IDENTIDAD = ["foto", "revisar", "nombre", "nss", "agregado"] as const;
 /** Pasos donde no se ofrece "Ir al resumen" (son o llevan a los obligatorios). */
@@ -612,7 +661,11 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
     if (d.preq !== "si") s.push("motivoOtro");
   }
   if (d.via === "consulta_externa") s.push("proposito");
-  if (d.via !== "otro_servicio") s.push("cama");
+  if (d.via !== "otro_servicio") {
+    s.push("cama");
+    // Sin cama, se queda en urgencias: «¿Desde qué hora está en urgencias?» (ronda del 2-dic).
+    if (d.cama === "espera") s.push("llegada");
+  }
   if (d.via === "posquirurgico") {
     s.push("mayor");
     if (hbPosqxSugerida(d, cfg)) s.push("hbpq");
@@ -655,6 +708,7 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
   labs: ["bateria"],
   val: ["vpo", "vpa"],
   servicio: ["camaOtro"],
+  cama: ["llegada"],
   qx: [
     "cirujano",
     "titular",
@@ -706,9 +760,6 @@ export interface PendientePrevisto {
 export const minusculaInicial = (t: string) =>
   /^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2}/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
 
-const yLista = (a: readonly string[]) =>
-  a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} y ${a[a.length - 1]}`;
-
 /** Lo que tiene un valor (no "pedir"). */
 const conValor = (v: ValorLab | undefined | null): v is number => typeof v === "number";
 
@@ -724,8 +775,10 @@ export function pendientesPrevistos(
   else if (d.alergias.includes("Otra")) P("Especificar la alergia «otra»", "escudo");
   if (d.anticoag === null) P(ETIQUETA_PENDIENTE.preguntar_anticoagulante, "pastilla");
   if (d.via === "posquirurgico") {
-    if (hbPosqxSugerida(d, cfg) && !conValor(hbpqDe(d)))
-      P(ETIQUETA_PENDIENTE.hb_posquirurgica, "gota");
+    if (pideHbPosqx(d, cfg)) {
+      const pedido = textoPedidoHbPosqx(d);
+      P(`${ETIQUETA_PENDIENTE.hb_posquirurgica}${pedido ? `: ${pedido}` : ""}`, "gota");
+    }
     if (d.labEsp === null) P("¿Pidieron laboratorio especial?", "matraz");
     else for (const l of d.labEsp) P(`Laboratorio especial: ${l.toLowerCase()}`, "matraz");
     if (!d.salida) P("Definir salida: alta, prealta o evolución", "puerta");
@@ -743,8 +796,9 @@ export function pendientesPrevistos(
       );
     if (tiroides(d) && !conValor(labs.tsh)) P(ETIQUETA_PENDIENTE.tomar_tsh, "matraz");
     if (!d.estudios?.includes("ecg")) P(ETIQUETA_PENDIENTE.ecg, "ecg");
-    // Ninguna radiografía se da por hecha: la de la lesión queda pendiente hasta que se marque.
-    P(ETIQUETA_PENDIENTE.rx_lesion, "radiografia");
+    // La radiografía de la lesión queda pendiente salvo que aquí se marque que ya la tiene (ronda
+    // del 2-dic, punto 21: marcarla en el embudo es marcarla; la base la cierra con p_protocolo).
+    if (!d.estudios?.includes("rx")) P(ETIQUETA_PENDIENTE.rx_lesion, "radiografia");
     if (!d.estudios?.includes("tele")) P(ETIQUETA_PENDIENTE.rx_torax, "radiografia");
     if (necesitaValoraciones(d, cfg)) {
       if (!d.vpo) P(ETIQUETA_PENDIENTE.vpo, "estetoscopio");
@@ -813,7 +867,7 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
     };
   const abiertos: TipoPendiente[] = [];
   if (!d.estudios?.includes("ecg")) abiertos.push("ecg");
-  abiertos.push("rx_lesion");
+  if (!d.estudios?.includes("rx")) abiertos.push("rx_lesion");
   if (!d.estudios?.includes("tele")) abiertos.push("rx_torax");
   if (necesitaValoraciones(d, cfg)) {
     if (!d.vpo) abiertos.push("vpo");
@@ -885,7 +939,13 @@ export type AccionDespues =
   | { tipo: "a_cargo"; motivo: string; servicio: string | null }
   | { tipo: "salida"; salida: SalidaOperado; motivo: string | null; cirugiaId: string | null }
   | { tipo: "estado"; estado: "listo_para_alta" | "prealta" | "en_evolucion"; motivo: string }
-  | { tipo: "pendiente"; pendiente: TipoPendiente; descripcion?: string }
+  | {
+      tipo: "pendiente";
+      pendiente: TipoPendiente;
+      descripcion?: string;
+      /** Detalle estructurado (p. ej. lo pedido con la Hb posquirúrgica). */
+      datos?: { pedido: string[] };
+    }
   /** La batería de laboratorios (o la Hb posquirúrgica), en una sola operación (0145). */
   | { tipo: "bateria"; entrada: EntradaBateria }
   /** Sí/No del médico sobre la cirugía registrada (la de urgencia sin registro no tiene dónde). */
@@ -945,6 +1005,8 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   const protocolo: ("labs" | "ecg" | "rx_lesion" | "rx_torax")[] = [];
   if (proto) {
     if (d.estudios?.includes("ecg")) protocolo.push("ecg");
+    // «Radiografía» de la lesión marcada: ya la tiene (antes nacía abierta y el resumen mentía).
+    if (d.estudios?.includes("rx")) protocolo.push("rx_lesion");
     if (d.estudios?.includes("tele")) protocolo.push("rx_torax");
   }
   const otroServicio = d.via === "otro_servicio";
@@ -1003,8 +1065,8 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     cirugiaId: posqx && d.cirugia && d.cirugia !== "urgencia" ? d.cirugia : undefined,
     cirujanoId: posqx && d.cirugia === "urgencia" ? d.cirujano?.id : undefined,
     suplencia: posqx && d.suplido ? true : undefined,
-    pedirHbPosquirurgica:
-      posqx && hbPosqxSugerida(d, cfg) && hbpqDe(d) === "pedir" ? true : undefined,
+    // La Hb posquirúrgica pedida va como pendiente con lo que se pidió (abajo), no como bandera.
+    pedirHbPosquirurgica: undefined,
     labsEspeciales: posqx && d.labEsp?.length ? d.labEsp : undefined,
     grave: d.grave ? true : undefined,
     graveMotivo: d.grave ? d.graveMotivo.trim() || undefined : undefined,
@@ -1022,6 +1084,17 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     // Primero la marca: la salida del operado ya la toma en cuenta para sugerir la Hb.
     if (d.cirugia && d.cirugia !== "urgencia" && d.mayor)
       despues.push({ tipo: "cirugia_mayor", cirugiaId: d.cirugia, mayor: d.mayor === "si" });
+    if (pideHbPosqx(d, cfg)) {
+      // «Pedir Hb posquirúrgica»: queda registrado qué se pidió (descripción y datos) y cuándo (la
+      // hora del pendiente). Sin contestar vale la biometría hemática sola.
+      const pedido = pedidoHbPosqx(d);
+      const texto = textoPedidoHbPosqx(d);
+      despues.push({
+        tipo: "pendiente",
+        pendiente: "hb_posquirurgica",
+        ...(texto ? { descripcion: texto, datos: { pedido } } : {}),
+      });
+    }
     if (d.labEsp === null)
       despues.push({
         tipo: "pendiente",

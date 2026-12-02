@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
-import { ErrorImpreso, generarCensoImpreso } from "@/lib/servidor/censo-impreso";
+import { ErrorImpreso, generarCensoImpreso, OPCIONES_IMPRESO } from "@/lib/servidor/censo-impreso";
 
 /**
  * PDF del censo del servicio de la sesión (botón «Imprimir» del censo). Sin parámetros: el
@@ -8,6 +8,28 @@ import { ErrorImpreso, generarCensoImpreso } from "@/lib/servidor/censo-impreso"
  * Con cacheComponents la ruta corre en Node por omisión y no admite `runtime`.
  */
 export async function GET() {
+  return imprimir(null);
+}
+
+/**
+ * Imprimir = lo que está en pantalla (ronda del 2 dic, punto 18): el cuerpo trae la pestaña
+ * abierta, sus filtros y (en «Mi vista») sus columnas. Solo presentación, normalizada: quita filas
+ * y acomoda columnas de lo que se lee con la sesión; nada del cuerpo elige servicio, unidad ni
+ * pacientes.
+ */
+export async function POST(peticion: Request) {
+  let cuerpo: unknown = null;
+  try {
+    const texto = await peticion.text();
+    if (texto.length > 32_768) return fallo(413, "La vista es demasiado grande para imprimir.");
+    cuerpo = texto ? JSON.parse(texto) : null;
+  } catch {
+    return fallo(400, "No se entendió la vista a imprimir.");
+  }
+  return imprimir(cuerpo);
+}
+
+async function imprimir(presentacion: unknown): Promise<Response> {
   await connection();
   const quien = await capturaVigente();
   if (!quien) return fallo(401, "Tu sesión terminó. Vuelve a entrar con tu enlace.");
@@ -15,7 +37,7 @@ export async function GET() {
     return fallo(403, "Elige tu nombre antes de imprimir el censo.");
   }
   try {
-    const r = await generarCensoImpreso(quien.cliente);
+    const r = await generarCensoImpreso(quien.cliente, OPCIONES_IMPRESO, new Date(), presentacion);
     const t = r.tiempos;
     return new Response(new Uint8Array(r.pdf), {
       headers: {

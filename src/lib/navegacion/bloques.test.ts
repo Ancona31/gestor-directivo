@@ -6,6 +6,7 @@ import {
   DESTINOS_CONFIGURACION,
   destinoActivo,
   nombreVista,
+  padreDeRuta,
   RUTA_MAS,
   vistaDeRuta,
 } from "./bloques";
@@ -60,5 +61,43 @@ describe("navegación por bloques", () => {
   it("atajos 1…4 a los destinos del piso y rutas del personal protegidas", () => {
     expect(DESTINOS_CON_ATAJO.map((d) => d.atajo)).toEqual([1, 2, 3, 4]);
     expect(esRutaPersonal(RUTA_MAS)).toBe(true);
+  });
+});
+
+describe("padre lógico de cada pantalla (botón de volver, punto 34)", () => {
+  it("las raíces de cada vista no tienen padre", () => {
+    for (const r of ["/jefatura", "/jefatura/configuracion", "/hoy", "/censo", "/mas", "/"])
+      expect(padreDeRuta(r)).toBeNull();
+  });
+
+  it("cada destino de Configuración vuelve a Configuración (solo en el teléfono)", () => {
+    for (const d of DESTINOS_CONFIGURACION.filter((x) => x.href !== "/jefatura/configuracion")) {
+      expect(padreDeRuta(d.href)).toEqual({
+        href: "/jefatura/configuracion",
+        etiqueta: "Configuración",
+        soloTelefono: true,
+      });
+    }
+    // Con consulta, barra final o ancla: la misma ruta.
+    expect(padreDeRuta("/jefatura/residentes?persona=x")?.href).toBe("/jefatura/configuracion");
+    expect(padreDeRuta("/jefatura/accesos/")?.href).toBe("/jefatura/configuracion");
+  });
+
+  it("lo que cuelga de un destino vuelve a ese destino, también en escritorio", () => {
+    expect(padreDeRuta("/jefatura/residentes/alta")).toEqual({
+      href: "/jefatura/residentes",
+      etiqueta: "Residentes",
+      soloTelefono: false,
+    });
+    expect(padreDeRuta("/jefatura/plantilla/abc/ausencia")?.etiqueta).toBe("Médicos de base");
+  });
+
+  it("pendientes más antiguos vuelve a Inicio; una ruta desconocida de la jefatura, a Configuración", () => {
+    expect(padreDeRuta("/jefatura/pendientes?grupo=labs")).toEqual({
+      href: "/jefatura",
+      etiqueta: "Inicio",
+      soloTelefono: true,
+    });
+    expect(padreDeRuta("/jefatura/otra-cosa")?.href).toBe("/jefatura/configuracion");
   });
 });

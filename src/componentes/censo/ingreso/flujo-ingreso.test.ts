@@ -9,8 +9,10 @@ import {
   faltaDelProtocolo,
   pasosIngreso,
   pasosProtocolo,
+  pedidoHbPosqx,
   pendientesPrevistos,
   planDeIngreso,
+  textoPedidoHbPosqx,
   textoSinCamaIngreso,
   protocoloEnBlanco,
   renglonesIngreso,
@@ -180,13 +182,21 @@ describe("previsión y plan", () => {
       vpa: "apto",
     });
     expect(estadoPrevisto(t).color).toBe("amarillo");
-    // Con TSH normal solo falta la radiografía de la lesión: ninguna radiografía se da por hecha
-    // al ingresar (aunque se anote que la trae), así que sigue amarillo hasta que se marque.
+    // Con TSH normal y la radiografía de la lesión marcada en el embudo, el protocolo queda
+    // completo (ronda del 2-dic, punto 21: marcarla aquí es marcarla).
     const tshNormal = estadoPrevisto({
       ...t,
       bateria: { ...t.bateria, valores: { ...t.bateria.valores, tsh: "2" } },
     });
-    expect(tshNormal.color).toBe("amarillo");
+    expect(tshNormal.color).toBe("verde");
+    // Sin marcarla, falta.
+    const sinRx = estadoPrevisto({
+      ...t,
+      estudios: ["ecg", "tele"],
+      bateria: { ...t.bateria, valores: { ...t.bateria.valores, tsh: "2" } },
+    });
+    expect(sinRx.color).toBe("amarillo");
+    expect(sinRx.detalle).toMatch(/radiografía de la lesión/);
   });
   it("lo saltado queda sin mandar (la base lo vuelve «preguntar …») y las plaquetas van en unidades", () => {
     const d = base("urgencias", {
@@ -234,8 +244,21 @@ describe("previsión y plan", () => {
       contexto: "posquirurgico",
     });
     const pedir = planDeIngreso({ ...d, hbpq: "pedir", bateria: bateria({}) });
-    expect(pedir.ingreso.pedirHbPosquirurgica).toBe(true);
+    // Ya no es bandera: es el pendiente con lo que se pidió (biometría hemática de entrada).
+    expect(pedir.ingreso.pedirHbPosquirurgica).toBeUndefined();
+    expect(pedir.despues).toContainEqual({
+      tipo: "pendiente",
+      pendiente: "hb_posquirurgica",
+      descripcion: "biometría hemática",
+      datos: { pedido: ["Biometría hemática"] },
+    });
     expect(pedir.despues.some((a) => a.tipo === "bateria")).toBe(false);
+    // Con valor capturado no queda pendiente.
+    expect(
+      planDeIngreso(d).despues.some(
+        (a) => a.tipo === "pendiente" && a.pendiente === "hb_posquirurgica",
+      ),
+    ).toBe(false);
   });
   it("posquirúrgico con suplencia manda al titular y la salida va después", () => {
     const d = base("posquirurgico", {
@@ -451,5 +474,91 @@ describe("sin cama · espera en Urgencias (0193)", () => {
     expect(textoSinCamaIngreso({ esperaUbicacion: "Camilla 4" })).toBe(
       "Sin cama · URG · Camilla 4",
     );
+  });
+});
+
+describe("ronda de correcciones del 2-dic (ingreso)", () => {
+  const conProto = (extra: Partial<DatosEmbudoIngreso> = {}) =>
+    base("urgencias", {
+      preq: "si",
+      cronicas: [],
+      alergias: [],
+      anticoag: "no",
+      labsModo: "pedir",
+      ...extra,
+    });
+  const textos = (d: DatosEmbudoIngreso) => pendientesPrevistos(d).map((p) => p.texto);
+
+  it("21: con la radiografía de la lesión marcada, ni el resumen la anuncia ni nace pendiente", () => {
+    const con = conProto({ estudios: ["rx"] });
+    expect(textos(con)).not.toContain("Radiografía de la lesión");
+    expect(planDeIngreso(con).ingreso.protocolo).toEqual(["rx_lesion"]);
+    // Sin marcarla: el resumen la anuncia y no se manda como hecha.
+    const sin = conProto({ estudios: [] });
+    expect(textos(sin)).toContain("Radiografía de la lesión");
+    expect(planDeIngreso(sin).ingreso.protocolo).toBeUndefined();
+  });
+  it("21: cada estudio marcado coincide entre lo que anuncia el resumen y lo que se manda", () => {
+    const todos = conProto({ estudios: ["rx", "ecg", "tele", "tac", "rm"] });
+    const t = textos(todos);
+    for (const x of ["Radiografía de la lesión", "Electrocardiograma", "Tele de tórax"])
+      expect(t.some((y) => y.startsWith(x))).toBe(false);
+    expect(planDeIngreso(todos).ingreso.protocolo).toEqual(["ecg", "rx_lesion", "rx_torax"]);
+    expect(planDeIngreso(todos).ingreso.estudiosImagen).toEqual(["radiografia", "tac", "rm"]);
+    // TAC o RM de la lesión no sustituyen a la radiografía.
+    expect(textos(conProto({ estudios: ["tac"] }))).toContain("Radiografía de la lesión");
+    // Sin protocolo, marcar la radiografía no manda nada del protocolo.
+    expect(
+      planDeIngreso(base("consulta_externa", { preq: "no", estudios: ["rx"] })).ingreso.protocolo,
+    ).toBeUndefined();
+  });
+  it("23: sin cama se pregunta desde qué hora está en urgencias; con cama, no", () => {
+    expect(pasosIngreso(base("urgencias", { cama: "espera" }))).toContain("llegada");
+    const p = pasosIngreso(base("urgencias", { cama: "espera" }));
+    expect(p.indexOf("llegada")).toBe(p.indexOf("cama") + 1);
+    expect(pasosIngreso(base("urgencias", { cama: "301-A" }))).not.toContain("llegada");
+    expect(pasosIngreso(base("urgencias"))).not.toContain("llegada");
+    expect(pasosIngreso(base("otro_servicio"))).not.toContain("llegada");
+  });
+  it("25: «Pedir Hb posquirúrgica» deja el pendiente con lo que se pidió, y el resumen lo dice", () => {
+    const d = base("posquirurgico", {
+      cirugia: "urgencia",
+      mayor: "si",
+      hbpq: "pedir",
+      hbpqPedido: ["Biometría hemática", "Electrolitos", "Química sanguínea"],
+      hbpqOtro: "  Ferritina ",
+    });
+    expect(pedidoHbPosqx(d)).toEqual([
+      "Biometría hemática",
+      "Química sanguínea",
+      "Electrolitos",
+      "Ferritina",
+    ]);
+    const texto = "biometría hemática, química sanguínea, electrolitos y Ferritina";
+    expect(textoPedidoHbPosqx(d)).toBe(texto);
+    expect(planDeIngreso(d).despues).toContainEqual({
+      tipo: "pendiente",
+      pendiente: "hb_posquirurgica",
+      descripcion: texto,
+      datos: { pedido: ["Biometría hemática", "Química sanguínea", "Electrolitos", "Ferritina"] },
+    });
+    expect(textos(d)).toContain(`Hb posquirúrgica: ${texto}`);
+  });
+  it("25: sin contestar no bloquea: el resumen y el plan coinciden (biometría hemática)", () => {
+    const d = base("posquirurgico", { cirugia: "urgencia", mayor: "si" });
+    expect(pasosIngreso(d)).toContain("hbpq");
+    expect(textos(d)).toContain("Hb posquirúrgica: biometría hemática");
+    expect(planDeIngreso(d).despues).toContainEqual(
+      expect.objectContaining({ pendiente: "hb_posquirurgica", descripcion: "biometría hemática" }),
+    );
+    // Sin nada marcado queda el pendiente simple.
+    const nada = { ...d, hbpq: "pedir" as const, hbpqPedido: [] };
+    expect(planDeIngreso(nada).despues).toContainEqual({
+      tipo: "pendiente",
+      pendiente: "hb_posquirurgica",
+    });
+    // Sin sugerencia (no fue mayor, sin sangrado) no hay nada que pedir.
+    const no = base("posquirurgico", { cirugia: "urgencia", mayor: "no" });
+    expect(textos(no).some((t) => t.startsWith("Hb posquirúrgica"))).toBe(false);
   });
 });

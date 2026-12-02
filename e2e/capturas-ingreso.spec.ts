@@ -84,7 +84,8 @@ for (const [ancho, alto, etiqueta] of [
       await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
       if (completo) await foto(page, n("04-urg-cama"));
       // Glucosa > 200: bloque rojo una vez (camino largo: protocolo y laboratorios)
-      await boton(page, /Sin cama · espera en Urgencias/).click();
+      await boton(page, /Sin cama, se queda en urgencias/).click();
+      await boton(page, /^Acaba de llegar/).click();
       await boton(page, /Diabetes/).click();
       await boton(page, "Listo").click();
       await boton(page, /Sin alergias conocidas/).click();
@@ -123,9 +124,11 @@ for (const [ancho, alto, etiqueta] of [
         await expect(pregunta(page)).toHaveText("¿De qué cirugía viene?");
         await foto(page, n("10-posqx-cirugia"));
         await boton(page, new RegExp(cx.nombre)).click();
-        await boton(page, /Sin cama · espera en Urgencias/).click();
+        await boton(page, /Sin cama, se queda en urgencias/).click();
+        await boton(page, /^Acaba de llegar/).click();
         await boton(page, /Sí, cirugía mayor/).click();
         await expect(pregunta(page)).toHaveText("Hemoglobina posquirúrgica");
+        await actual(page).getByRole("button", { name: "Ya tiene resultados" }).click();
         await actual(page).getByRole("radio", { name: "Hoy", exact: true }).click();
         await page.keyboard.type("7.6");
         await expect(actual(page).locator("[data-riesgo]")).toBeVisible();

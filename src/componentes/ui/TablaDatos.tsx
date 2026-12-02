@@ -41,6 +41,11 @@ export interface ColumnaDatos<T> {
   /** Texto atenuado (diagnóstico, médico). */
   secundaria?: boolean;
   /**
+   * El contenido se parte en varias líneas dentro del ancho de la columna (sin recortar con «…»
+   * ni ensanchar la columna): la fila crece lo que haga falta (diagnóstico, pendientes).
+   */
+  envolver?: boolean;
+  /**
    * Se puede mover arrastrando su encabezado (o con ← → desde él) cuando la tabla recibe
    * `alMoverColumna`. Las movibles deben ir juntas, después de las que no se mueven.
    */
@@ -72,7 +77,12 @@ export interface PropsTablaDatos<T> {
   /** Etiqueta de fila para lectores de pantalla (p. ej. "Paciente Prueba 07, cama 07"). */
   etiquetaFila?: (fila: T) => string;
   ordenInicial?: Orden | null;
-  /** Alto máximo del área con scroll (el encabezado de vidrio queda fijo). */
+  /**
+   * Alto máximo del área con scroll (el encabezado de vidrio queda fijo). "none": la tabla crece
+   * con sus filas y NO tiene scroll vertical propio (solo el de la página); si no cabe a lo ancho,
+   * se desplaza solo en horizontal sin capturar la rueda vertical (varias tablas seguidas, como los
+   * residentes por guardia).
+   */
   altoMaximo?: string;
   vacio?: ReactNode;
   /**
@@ -80,9 +90,27 @@ export interface PropsTablaDatos<T> {
    * es el índice nuevo entre las columnas `movible` visibles.
    */
   alMoverColumna?: (clave: string, destino: number) => void;
+  /**
+   * Orden controlado (quien lo guarda, p. ej. «Mi vista»). Sin `alCambiarOrden`, la tabla lleva
+   * su propio orden desde `ordenInicial`.
+   */
+  orden?: Orden | null;
+  alCambiarOrden?: (orden: Orden | null) => void;
+  /** Columnas colapsadas: franja angosta con su inicial (doble clic o doble toque la alterna). */
+  colapsadas?: readonly string[];
+  /** Doble clic o doble toque en el encabezado: colapsa o expande. Sin esto no se colapsa. */
+  alAlternarColapso?: (clave: string) => void;
+  /** Control extra al final del encabezado de cada columna (p. ej. el menú de filtro). */
+  accionEncabezado?: (columna: ColumnaDatos<T>) => ReactNode;
 }
 
+/** Ancho de una columna colapsada (la inicial y nada más). */
+export const ANCHO_COLAPSADA = 30;
+/** Dos clics (o toques) en el mismo encabezado dentro de esto: doble. */
+const DOBLE_MS = 380;
+
 const ANCHO_CASILLA = 36;
+const SIN_COLAPSADAS: readonly string[] = [];
 const ANCHO_ACCION = 40;
 
 export async function copiarTexto(texto: string) {
@@ -101,6 +129,11 @@ export async function copiarTexto(texto: string) {
     area.remove();
     return ok;
   }
+}
+
+/** Ancho fijo del contenido que se envuelve: así la columna no crece con el texto largo. */
+function anchoEnvuelto<T>(c: ColumnaDatos<T>) {
+  return c.envolver ? { width: c.ancho - 20 } : undefined;
 }
 
 function textoValor(v: ValorOrdenable): string {
@@ -139,8 +172,21 @@ export function TablaDatos<T>({
   altoMaximo = "calc(100dvh - 9rem)",
   vacio,
   alMoverColumna,
+  orden: ordenControlado,
+  alCambiarOrden,
+  colapsadas = SIN_COLAPSADAS,
+  alAlternarColapso,
+  accionEncabezado,
 }: PropsTablaDatos<T>) {
-  const [orden, setOrden] = useState<Orden | null>(ordenInicial);
+  const [ordenPropio, setOrdenPropio] = useState<Orden | null>(ordenInicial);
+  const sinAltoMaximo = altoMaximo === "none";
+  const controlado = alCambiarOrden !== undefined;
+  const orden = controlado ? (ordenControlado ?? null) : ordenPropio;
+  const setOrden = (o: Orden | null) => (controlado ? alCambiarOrden(o) : setOrdenPropio(o));
+  /** Último clic en un encabezado: dos seguidos en el mismo = doble (colapsar o expandir). */
+  const ultimoClic = useRef<{ clave: string; t: number; orden: Orden | null } | null>(null);
+  const colapsada = (c: ColumnaDatos<T>) => !!alAlternarColapso && colapsadas.includes(c.clave);
+  const ancho = (c: ColumnaDatos<T>) => (colapsada(c) ? ANCHO_COLAPSADA : c.ancho);
   const contenedor = useRef<HTMLDivElement>(null);
   const tabla = useRef<HTMLTableElement>(null);
   const [anuncio, setAnuncio] = useState("");
@@ -164,11 +210,11 @@ export function TablaDatos<T>({
     for (const c of visibles) {
       if (!c.fija) break;
       m.set(c.clave, x);
-      x += c.ancho;
+      x += colapsadas.includes(c.clave) && alAlternarColapso ? ANCHO_COLAPSADA : c.ancho;
       n++;
     }
     return { fijas: visibles.slice(0, n), libres: visibles.slice(n), izquierdas: m };
-  }, [visibles]);
+  }, [visibles, colapsadas, alAlternarColapso]);
   const ultimaFija = fijas.at(-1)?.clave;
   const movibles = useMemo(
     () => (alMoverColumna ? libres.filter((c) => c.movible).map((c) => c.clave) : []),
@@ -333,74 +379,138 @@ export function TablaDatos<T>({
   const alineacion = (c: ColumnaDatos<T>) =>
     c.alinear === "fin" ? "text-right" : c.alinear === "centro" ? "text-center" : "text-left";
 
+  /**
+   * Clic en un encabezado. Dos seguidos en el mismo (doble clic con ratón o doble toque) colapsan
+   * o expanden la columna y devuelven el orden que tenía antes del primero (el primero ya había
+   * ordenado). Uno solo ordena, como siempre; en una colapsada, uno solo no hace nada.
+   */
+  function clicEncabezado(c: ColumnaDatos<T>, ordenable: boolean, ahora: number) {
+    const previo = ultimoClic.current;
+    if (alAlternarColapso && previo && previo.clave === c.clave && ahora - previo.t < DOBLE_MS) {
+      ultimoClic.current = null;
+      if (ordenable && !colapsada(c)) setOrden(previo.orden);
+      alAlternarColapso(c.clave);
+      return;
+    }
+    ultimoClic.current = { clave: c.clave, t: ahora, orden };
+    if (suprimirClic() || colapsada(c) || !ordenable) return;
+    setOrden(siguienteOrden(orden, c.clave));
+  }
+
   function encabezado(c: ColumnaDatos<T>) {
     const ordenable = !!c.valor;
     const actual = orden?.clave === c.clave ? orden.direccion : null;
     const mueve = movibles.includes(c.clave);
+    const angosta = colapsada(c);
+    const extra = angosta ? null : accionEncabezado?.(c);
     return (
       <th
         key={c.clave}
         scope="col"
         data-columna={c.clave}
         data-movible={mueve || undefined}
+        data-colapsada={angosta || undefined}
         aria-sort={actual === "asc" ? "ascending" : actual === "desc" ? "descending" : undefined}
         style={estiloFija(c)}
-        onPointerDown={mueve ? (e) => alPresionar(e, c.clave) : undefined}
+        onPointerDown={mueve && !angosta ? (e) => alPresionar(e, c.clave) : undefined}
         className={clases(
-          "encabezado-vidrio top-0 border-b border-separador px-2.5 text-leyenda font-semibold whitespace-nowrap text-texto-secundario",
+          "encabezado-vidrio top-0 border-b border-separador text-leyenda font-semibold whitespace-nowrap text-texto-secundario",
+          angosta ? "px-0 text-center" : "px-2.5",
+          alAlternarColapso && "touch-manipulation",
           izquierdas.has(c.clave) ? "z-30" : "z-20",
           c.clave === ultimaFija && "sombra-columna-fija",
           mueve && "encabezado-movible select-none",
-          alineacion(c),
+          !angosta && alineacion(c),
         )}
       >
-        {ordenable ? (
+        {angosta ? (
           <button
             type="button"
-            aria-describedby={mueve ? idAyudaMover : undefined}
-            onKeyDown={mueve ? (e) => moverConTeclado(e, c.clave) : undefined}
-            onClick={() => {
-              if (suprimirClic()) return;
-              setOrden(siguienteOrden(orden, c.clave));
+            aria-label={`${c.titulo}: columna colapsada. Doble clic o doble toque para expandirla`}
+            title={`${c.titulo} · doble clic para expandir`}
+            onClick={(e) => clicEncabezado(c, ordenable, e.timeStamp)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                alAlternarColapso?.(c.clave);
+              }
             }}
+            className="inline-flex h-7 w-full items-center justify-center rounded-[5px] text-texto hover:bg-relleno"
+          >
+            {c.titulo.trim().charAt(0) || "·"}
+          </button>
+        ) : (
+          <span
             className={clases(
-              "inline-flex items-center gap-1 rounded-[5px] py-0.5 hover:text-texto",
+              "inline-flex items-center gap-0.5",
               c.alinear === "fin" && "flex-row-reverse",
-              actual && "text-texto",
             )}
           >
-            {c.titulo}
-            <Icono
-              nombre={
-                actual === "desc"
-                  ? "chevron-abajo"
-                  : actual === "asc"
-                    ? "chevron-arriba"
-                    : "ordenar"
-              }
-              tamano={11}
-              grosor={2.4}
-              className={actual ? "" : "opacity-40"}
-            />
-          </button>
-        ) : mueve ? (
-          <span
-            tabIndex={0}
-            role="button"
-            aria-describedby={idAyudaMover}
-            onKeyDown={(e) => moverConTeclado(e, c.clave)}
-            className="rounded-[5px] py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-foco"
-          >
-            {c.titulo}
+            {ordenable ? (
+              <button
+                type="button"
+                aria-describedby={mueve ? idAyudaMover : undefined}
+                onKeyDown={mueve ? (e) => moverConTeclado(e, c.clave) : undefined}
+                onClick={(e) => clicEncabezado(c, true, e.timeStamp)}
+                title={alAlternarColapso ? "Doble clic para colapsar" : undefined}
+                className={clases(
+                  "inline-flex items-center gap-1 rounded-[5px] py-0.5 hover:text-texto",
+                  c.alinear === "fin" && "flex-row-reverse",
+                  actual && "text-texto",
+                )}
+              >
+                {c.titulo}
+                <Icono
+                  nombre={
+                    actual === "desc"
+                      ? "chevron-abajo"
+                      : actual === "asc"
+                        ? "chevron-arriba"
+                        : "ordenar"
+                  }
+                  tamano={11}
+                  grosor={2.4}
+                  className={actual ? "" : "opacity-40"}
+                />
+              </button>
+            ) : mueve || alAlternarColapso ? (
+              <span
+                tabIndex={0}
+                role="button"
+                aria-describedby={mueve ? idAyudaMover : undefined}
+                onKeyDown={mueve ? (e) => moverConTeclado(e, c.clave) : undefined}
+                onClick={(e) => clicEncabezado(c, false, e.timeStamp)}
+                className="rounded-[5px] py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-foco"
+              >
+                {c.titulo}
+              </span>
+            ) : (
+              c.titulo
+            )}
+            {extra}
           </span>
-        ) : (
-          c.titulo
         )}
       </th>
     );
   }
 
   function celda(c: ColumnaDatos<T>, f: T) {
+    if (colapsada(c)) {
+      return (
+        <td
+          key={c.clave}
+          data-columna={c.clave}
+          data-colapsada=""
+          style={estiloFija(c)}
+          className={clases(
+            "border-b border-separador bg-relleno-suave/40",
+            altoFila,
+            izquierdas.has(c.clave) && "z-10",
+            c.clave === ultimaFija && "sombra-columna-fija",
+          )}
+        />
+      );
+    }
     const contenido = c.celda ? c.celda(f) : textoValor(c.valor?.(f));
     const copia = c.copiable ? (c.texto?.(f) ?? textoValor(c.valor?.(f))) : "";
     return (
@@ -419,8 +529,17 @@ export function TablaDatos<T>({
         )}
       >
         {c.copiable ? (
-          <span className="flex items-center gap-1.5">
-            <span className="min-w-0 truncate">{contenido}</span>
+          <span
+            className={clases("flex items-center gap-1.5", c.envolver && "py-1")}
+            style={anchoEnvuelto(c)}
+          >
+            <span
+              className={
+                c.envolver ? "min-w-0 flex-1 break-words whitespace-normal" : "min-w-0 truncate"
+              }
+            >
+              {contenido}
+            </span>
             <button
               type="button"
               aria-label={`Copiar ${c.titulo.toLowerCase()}: ${copia}`}
@@ -433,6 +552,10 @@ export function TablaDatos<T>({
               <Icono nombre="copiar" tamano={12} grosor={2.2} />
             </button>
           </span>
+        ) : c.envolver ? (
+          <div className="py-1 break-words whitespace-normal" style={anchoEnvuelto(c)}>
+            {contenido}
+          </div>
         ) : (
           contenido
         )}
@@ -446,8 +569,16 @@ export function TablaDatos<T>({
       role="region"
       aria-label={titulo}
       onKeyDown={alTeclear}
-      className="relative isolate overflow-auto overscroll-contain rounded-[1rem] bg-superficie shadow-tarjeta [scrollbar-width:thin]"
-      style={{ maxHeight: altoMaximo }}
+      className={clases(
+        "relative isolate rounded-[1rem] bg-superficie shadow-tarjeta [scrollbar-width:thin]",
+        // Sin alto máximo: nada de scroll vertical interno. Un píxel de sobra (bordes de la última
+        // fila) bastaba para que cada tabla atrapara la rueda del ratón y, con overscroll-contain,
+        // la página no se moviera (punto 31 del 2-dic).
+        sinAltoMaximo
+          ? "overflow-x-auto overflow-y-hidden overscroll-x-contain"
+          : "overflow-auto overscroll-contain",
+      )}
+      style={sinAltoMaximo ? undefined : { maxHeight: altoMaximo }}
     >
       {movibles.length > 0 ? (
         <>
@@ -468,11 +599,11 @@ export function TablaDatos<T>({
         <caption className="sr-only">{titulo}</caption>
         <colgroup>
           {fijas.map((c) => (
-            <col key={c.clave} style={{ width: c.ancho }} />
+            <col key={c.clave} style={{ width: ancho(c) }} />
           ))}
           <col style={{ width: ANCHO_CASILLA }} />
           {libres.map((c) => (
-            <col key={c.clave} style={{ width: c.ancho }} />
+            <col key={c.clave} style={{ width: ancho(c) }} />
           ))}
           <col style={{ width: ANCHO_ACCION }} />
         </colgroup>

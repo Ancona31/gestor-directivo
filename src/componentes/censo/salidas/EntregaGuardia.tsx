@@ -6,7 +6,8 @@
  * y luego un paciente por pantalla en una tarjeta que se lee en voz alta. Un solo botón grande,
  * "Siguiente"; "‹" regresa. Al final, la entrega es de guardia a guardia (decisión del dueño,
  * 1 dic): "Guardia A entrega a Guardia B" según la rotación (no se elige a nadie ni se corrige),
- * con los integrantes de cada una como dato, y UN botón, "Entregar guardia", que la cierra y la
+ * con los integrantes en una franja de iniciales que se despliega (ronda del 2 dic, punto 30), y
+ * UN botón, "Entregar guardia", que la cierra y la
  * deja registrada. Solo la cierran los residentes de la guardia que entrega (0187: lo dice la
  * base con app.estado_entrega y lo vuelve a exigir al cerrar); a todos los demás (otras guardias,
  * sin guardia, médicos de base, jefe) se les muestra en lectura con «La cierra la Guardia A». Sin
@@ -18,18 +19,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertaEnLinea,
   Aviso,
   BotonPie,
   clasesBoton,
   CuadroIcono,
   EmbudoGuiado,
-  EtiquetaNeutra,
   FilaResumen,
-  Icono,
   GrupoResumen,
   ListaPortada,
-  TarjetaLectura,
   avanzarFlujo,
   iniciarFlujo,
   retrocederFlujo,
@@ -40,15 +37,9 @@ import {
 } from "@/componentes/ui";
 import {
   camaAjena,
-  fueraPasaDelUmbral,
-  haceCuantoFuera,
-  queYDonde,
-  esperaPasaDelUmbral,
   fueraSinCama,
   lugarEspera,
   tiempoEsperaDe,
-  textoFuera,
-  textoHistorialSalida,
   UMBRAL_FUERA_FABRICA,
   diaYHora,
   horaEgresoReal,
@@ -58,13 +49,14 @@ import {
   type EntregaDeGuardiaCrudo,
   type SeccionEntrega,
 } from "@/lib/dominio/censo";
-import { CLASE_TEXTO_CAMA_AJENA } from "@/app/(personal)/_piso/piezas";
 import { entregarGuardiaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
-import type { EquipoDelRelevo, EstadoEntrega, RelevoDeLaEntrega } from "@/lib/datos/guardias";
-import { textoAusencia } from "@/lib/dominio/plantilla";
+import type { EstadoEntrega, RelevoDeLaEntrega } from "@/lib/datos/guardias";
+import { concentradoDePendientes } from "@/lib/dominio/entrega";
 import { fechaHoraCorta, lineaDeEntrega } from "@/lib/dominio/tablero";
-import { TiraEstudios } from "./montaje-estudios";
+import { ConcentradoPendientes } from "./ConcentradoPendientes";
+import { FranjaGuardias } from "./FranjaGuardias";
 import { Hecho } from "./Hecho";
+import { TarjetaEntrega } from "./TarjetaEntrega";
 import { PORTADA_ENTREGA, RESUMEN, parrafosEntrega } from "./flujo-salidas";
 
 type Paciente = EntregaDeGuardiaCrudo["secciones"][number]["pacientes"][number];
@@ -114,6 +106,9 @@ export function pantallasEntrega(e: EntregaDeGuardiaCrudo): Pantalla[] {
 
 const RUTA_ENTREGA = "/hoy/entrega";
 
+/** Pantalla del concentrado de pendientes, antes de la revisión final (punto 28). */
+const CONCENTRADO = "c_pendientes";
+
 const RUTA_GUARDIAS = "/jefatura/guardias";
 
 /** "Guardia A → Guardia B · 1 dic 07:12 · 24 pacientes": lo que dice "Hecho" al cerrar. */
@@ -123,78 +118,6 @@ const lineaEntregaCerrada = (c: {
   en: string;
   pacientes: number;
 }) => `${lineaDeEntrega(c)} · ${c.pacientes} ${c.pacientes === 1 ? "paciente" : "pacientes"}`;
-
-/**
- * «Falta · Vacaciones» para quien puede ver el motivo (jefe, su suplente o la propia persona);
- * «Ausente» para los demás: la base no les manda el motivo (0270).
- */
-const ausenciaEnRelevo = (m: string | null) => (m ? `Falta · ${textoAusencia(m)}` : "Ausente");
-
-/**
- * Una guardia del relevo: su nombre y sus integrantes de ese día (grado y nombre; quien falta,
- * marcado como ausente, con su motivo solo si quien consulta puede verlo). Solo informativo.
- */
-function EquipoRelevo({ papel, equipo }: { papel: "Entrega" | "Recibe"; equipo: EquipoDelRelevo }) {
-  const nadie = !equipo.presentes.length && !equipo.ausentes.length;
-  return (
-    <div data-equipo={papel === "Entrega" ? "entrega" : "recibe"} data-guardia={equipo.guardia}>
-      <GrupoResumen titulo={`${papel} · Guardia ${equipo.guardia}`}>
-        <ul role="list" aria-label={`Integrantes de la Guardia ${equipo.guardia}`}>
-          {equipo.presentes.map((x) => (
-            <Integrante key={x.id} grado={x.grado} nombre={x.nombre} />
-          ))}
-          {equipo.ausentes.map((x) => (
-            <Integrante
-              key={x.id}
-              grado={x.grado}
-              nombre={x.nombre}
-              ausencia={ausenciaEnRelevo(x.motivo)}
-            />
-          ))}
-          {nadie ? (
-            <li className="flex min-h-12 items-center px-3.5 py-2 text-[15px] text-texto-cuaternario">
-              Sin residentes asignados
-            </li>
-          ) : null}
-        </ul>
-      </GrupoResumen>
-    </div>
-  );
-}
-
-function Integrante({
-  grado,
-  nombre,
-  ausencia,
-}: {
-  grado: string | null;
-  nombre: string;
-  ausencia?: string;
-}) {
-  return (
-    <li
-      data-integrante=""
-      data-ausente={ausencia ? "" : undefined}
-      className="relative flex min-h-12 items-center gap-2.5 py-2 pr-3.5 pl-3.5 [&+&]:before:absolute [&+&]:before:top-0 [&+&]:before:right-0 [&+&]:before:left-3.5 [&+&]:before:h-px [&+&]:before:bg-separador [&+&]:before:content-['']"
-    >
-      <span className="w-8 shrink-0">
-        {grado ? <EtiquetaNeutra>{grado}</EtiquetaNeutra> : null}
-      </span>
-      <span
-        className={
-          ausencia
-            ? "min-w-0 flex-1 text-[15px] leading-[19px] font-medium text-texto-cuaternario [overflow-wrap:anywhere]"
-            : "min-w-0 flex-1 text-[15px] leading-[19px] font-semibold text-texto [overflow-wrap:anywhere]"
-        }
-      >
-        {nombre}
-      </span>
-      {ausencia ? (
-        <span className="shrink-0 text-pie font-semibold text-naranja-texto">{ausencia}</span>
-      ) : null}
-    </li>
-  );
-}
 
 export function EntregaGuardia({
   entrega,
@@ -231,12 +154,25 @@ export function EntregaGuardia({
     return m;
   }, [entrega]);
   const total = pantallas.filter((p) => p.paciente).length;
+  const ahora = useMemo(() => new Date(entrega.generado_en), [entrega.generado_en]);
+  // Concentrado de pendientes (puntos 28 y 29): cada paciente una vez, aunque esté en dos secciones.
+  const concentrado = useMemo(
+    () => concentradoDePendientes(entrega.secciones.flatMap((s) => s.pacientes)),
+    [entrega],
+  );
   const umbralFuera = Number(
     entrega.secciones.find((x) => x.clave === "fuera")?.umbral_horas ?? UMBRAL_FUERA_FABRICA,
   );
   const def = useMemo<DefinicionFlujo<null>>(
-    () => ({ pasos: () => [...pantallas.map((p) => p.id), RESUMEN] }),
-    [pantallas],
+    () => ({
+      pasos: () => [
+        ...pantallas.map((p) => p.id),
+        // Sin pendientes no hay concentrado que leer: la revisión final dice «Ninguno».
+        ...(concentrado.total ? [CONCENTRADO] : []),
+        RESUMEN,
+      ],
+    }),
+    [pantallas, concentrado.total],
   );
   const [flujo, setFlujo] = useState<EstadoFlujo>(() => iniciarFlujo(pantallas[0]?.id ?? RESUMEN));
   const [dir, setDir] = useState<1 | -1 | 0>(0);
@@ -372,121 +308,12 @@ export function EntregaGuardia({
     // La tarjeta ya dice el nombre: la pregunta solo nombra la pantalla para el lector de pantalla.
     pregunta = <span className="sr-only">{p.paciente.nombre}</span>;
     contenido = (
-      <TarjetaLectura
-        cama={
-          camaAjena(p) ? (
-            <span
-              className={`flex flex-col items-center leading-none ${CLASE_TEXTO_CAMA_AJENA}`}
-              title="Cama de otro servicio"
-            >
-              <Icono nombre="edificio" tamano={13} grosor={2} />
-              <span className="mt-0.5 max-w-11 truncate text-[11px]">{p.cama ?? "Sin cama"}</span>
-            </span>
-          ) : (
-            (p.cama ?? "—")
-          )
-        }
-        nombre={p.paciente.nombre}
-        detalle={[
-          p.medico_tratante?.nombre,
-          `${p.dias_estancia} ${p.dias_estancia === 1 ? "día" : "días"}`,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-        alertas={
-          p.paciente.alergias.length ||
-          p.anticoagulante ||
-          p.grave ||
-          p.fuera ||
-          p.espera_cama ||
-          p.salidas_guardia?.length ? (
-            <>
-              {p.paciente.alergias.length ? (
-                <AlertaEnLinea tipo="alergia">
-                  Alergia: {p.paciente.alergias.join(", ")}
-                </AlertaEnLinea>
-              ) : null}
-              {p.anticoagulante ? (
-                <AlertaEnLinea tipo="anticoagulante">
-                  {p.anticoagulante_detalle ?? "Anticoagulante"}
-                </AlertaEnLinea>
-              ) : null}
-              {p.grave ? (
-                <span className="text-pie font-semibold text-rojo-texto">
-                  Grave{p.grave_motivo ? ` · ${p.grave_motivo}` : ""}
-                </span>
-              ) : null}
-              {p.espera_cama ? (
-                // Esperando cama (0193): dónde y cuánto lleva; pasado el umbral, tono de atención.
-                <span
-                  data-espera-cama=""
-                  className="inline-flex items-center gap-1 text-pie text-texto-secundario"
-                >
-                  <Icono nombre="reloj-arena" tamano={13} grosor={2.2} />
-                  <span suppressHydrationWarning>
-                    Espera cama · {lugarEspera(p.espera_cama)} ·{" "}
-                    <span
-                      data-tiempo-espera=""
-                      data-alerta={
-                        esperaPasaDelUmbral(p.espera_cama, p.espera_cama.umbral_horas ?? undefined)
-                          ? ""
-                          : undefined
-                      }
-                      className={
-                        esperaPasaDelUmbral(p.espera_cama, p.espera_cama.umbral_horas ?? undefined)
-                          ? "font-bold text-naranja-texto"
-                          : undefined
-                      }
-                    >
-                      {tiempoEsperaDe(p.espera_cama)}
-                    </span>
-                  </span>
-                </span>
-              ) : null}
-              {p.fuera ? (
-                // Sobria: su cama apartada (o "sin cama" si se liberó); grave sigue siendo lo que grita.
-                <span
-                  data-fuera=""
-                  className="inline-flex items-center gap-1 text-pie text-texto-secundario"
-                >
-                  <Icono nombre="salir" tamano={13} grosor={2.2} />
-                  <span suppressHydrationWarning>
-                    {textoFuera(p.fuera, new Date(), fueraSinCama(p))} ·{" "}
-                    <span
-                      data-antiguedad-fuera=""
-                      data-alerta={fueraPasaDelUmbral(p.fuera, umbralFuera) ? "" : undefined}
-                      className={
-                        fueraPasaDelUmbral(p.fuera, umbralFuera)
-                          ? "font-bold text-naranja-texto"
-                          : undefined
-                      }
-                    >
-                      {haceCuantoFuera(p.fuera)}
-                    </span>
-                  </span>
-                </span>
-              ) : null}
-              {(p.salidas_guardia ?? []).map((x) => (
-                <span
-                  key={x.id}
-                  data-regreso=""
-                  className="inline-flex items-center gap-1 text-pie text-texto-secundario"
-                >
-                  <Icono nombre="entrar" tamano={13} grosor={2.2} />
-                  Regresó · {queYDonde(x)} · {textoHistorialSalida(x)}
-                </span>
-              ))}
-            </>
-          ) : undefined
-        }
+      <TarjetaEntrega
+        p={p}
         parrafos={parrafosEntrega(p, actual.seccion)}
-        pie={
-          (p.adjuntos?.estudios ?? 0) + (p.adjuntos?.documentos ?? 0) > 0 ? (
-            // Solo el conteo: la lista y la imagen se piden al tocar; el visor se abre encima
-            // sin cambiar de paso ni el progreso.
-            <TiraEstudios estanciaId={p.estancia_id} conteo={p.adjuntos} />
-          ) : undefined
-        }
+        ahora={ahora}
+        umbralFuera={umbralFuera}
+        esJefe={esJefe}
       />
     );
     posicion = {
@@ -494,6 +321,13 @@ export function EntregaGuardia({
       textoFaltan: "",
       fraccion: pantallas.length ? indice / pantallas.length : 0,
     };
+  } else if (flujo.actual === CONCENTRADO) {
+    seccion = "Antes de cerrar";
+    pregunta = `Pendientes · ${concentrado.total}`;
+    ayuda = "Lo que queda por hacer, por tipo: cama y paciente.";
+    icono = <CuadroIcono icono="lista" color="azul" tamano="enorme" />;
+    contenido = <ConcentradoPendientes concentrado={concentrado} />;
+    posicion = { texto: "Concentrado de pendientes", textoFaltan: "", fraccion: 1 };
   } else {
     const pacientes = `${total} ${total === 1 ? "paciente" : "pacientes"}`;
     seccion = "Último paso";
@@ -523,10 +357,8 @@ export function EntregaGuardia({
     contenido = (
       <div className="flex flex-col">
         {relevo ? (
-          <div data-relevo className="flex flex-col">
-            <EquipoRelevo papel="Entrega" equipo={relevo.entrega} />
-            <EquipoRelevo papel="Recibe" equipo={relevo.recibe} />
-          </div>
+          // Quién entrega y quién recibe: una franja con iniciales que se despliega (punto 30).
+          <FranjaGuardias entrega={relevo.entrega} recibe={relevo.recibe} />
         ) : (
           <div data-sin-guardias>
             <Aviso
@@ -570,6 +402,18 @@ export function EntregaGuardia({
               />
             );
           })}
+          <FilaResumen
+            id="s-pendientes"
+            data-resumen-pendientes=""
+            clave="Pendientes"
+            valor={
+              concentrado.total
+                ? `${concentrado.total} ${concentrado.total === 1 ? "pendiente" : "pendientes"}`
+                : "Ninguno"
+            }
+            tono={concentrado.total ? undefined : "apagado"}
+            disabled
+          />
         </GrupoResumen>
         {egresos && egresos.egresos.length ? (
           <div data-egresos-guardia="">

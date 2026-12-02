@@ -20,6 +20,7 @@ import {
   DESTINOS_CON_ATAJO,
   DESTINOS_CONFIGURACION,
   RUTA_CONFIGURACION,
+  RUTA_ENTREGA_GUARDIA,
   RUTA_INICIO_JEFE,
   destinoActivo,
   nombreVista,
@@ -27,6 +28,7 @@ import {
 } from "@/lib/navegacion/bloques";
 import { NOMBRE_PRODUCTO } from "@/lib/marca";
 import { recordarUbicacion, useUbicacion } from "./ubicacion";
+import { useEntregaAbierta } from "./ventana-entrega";
 
 export interface PersonaMarco {
   nombre: string;
@@ -123,7 +125,7 @@ function Seccion({
  * en medio solo los destinos de la vista activa (el bloque, Inicio o Configuración); al fondo el
  * engrane de Configuración (solo el jefe, en cualquier bloque) y la persona.
  * Atajos: ⌘/Ctrl 1…4 van a Hoy, Censo, Ingresar y Entrega desde cualquier pantalla; ⌘, abre
- * Configuración (jefe).
+ * Configuración (jefe). La Entrega (destino y ⌘4) solo existe de las 05:00 a la hora de corte.
  */
 export function BarraLateralBloques({
   activo,
@@ -145,6 +147,10 @@ export function BarraLateralBloques({
   // ruta aún sin precargar): el clic siempre tiene respuesta. La vista (secciones) no cambia.
   const pendiente = useDestinoPendiente();
   const marcado = pendiente ?? activo;
+  // Fuera de la ventana de la entrega (05:00 a la hora de corte) su destino no se ve (punto 3).
+  const entregaAbierta = useEntregaAbierta();
+  const delPiso = (ds: DestinoNavegacion[]) =>
+    entregaAbierta ? ds : ds.filter((d) => d.href !== RUTA_ENTREGA_GUARDIA);
 
   // Recuerda la pantalla de trabajo para "Volver a …" desde Configuración.
   useEffect(() => {
@@ -160,9 +166,16 @@ export function BarraLateralBloques({
     esJefe,
     navegar,
     configuracion: vista.tipo === "configuracion",
+    entregaAbierta,
   });
   useLayoutEffect(() => {
-    vigente.current = { activo, esJefe, navegar, configuracion: vista.tipo === "configuracion" };
+    vigente.current = {
+      activo,
+      esJefe,
+      navegar,
+      configuracion: vista.tipo === "configuracion",
+      entregaAbierta,
+    };
   });
   useLayoutEffect(() => {
     const alTeclear = (e: KeyboardEvent) => {
@@ -176,7 +189,7 @@ export function BarraLateralBloques({
       }
       const n = Number(e.key);
       const d = DESTINOS_CON_ATAJO.find((x) => x.atajo === n);
-      if (!d) return;
+      if (!d || (d.href === RUTA_ENTREGA_GUARDIA && !v.entregaAbierta)) return;
       e.preventDefault();
       if (d.href !== v.activo) v.navegar(d.href, d.transicion ?? "pestana");
     };
@@ -226,7 +239,7 @@ export function BarraLateralBloques({
         {BLOQUES.length === 1 ? (
           <Seccion
             titulo={BLOQUES[0].etiqueta}
-            destinos={BLOQUES[0].destinos}
+            destinos={delPiso(BLOQUES[0].destinos)}
             actual={pendiente ? destinoActivo(BLOQUES[0].destinos, pendiente) : null}
             mando={mando}
           />
@@ -241,7 +254,7 @@ export function BarraLateralBloques({
     medio = (
       <Seccion
         titulo={vista.bloque.etiqueta}
-        destinos={vista.bloque.destinos}
+        destinos={delPiso(vista.bloque.destinos)}
         actual={destinoActivo(vista.bloque.destinos, marcado)}
         mando={mando}
       />

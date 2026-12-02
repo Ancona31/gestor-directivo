@@ -15,7 +15,9 @@ import {
   LARGO_NOMBRE_LAB,
   LARGO_UNIDAD_LAB,
   LARGO_VALOR_LAB,
+  DIAS_MAXIMOS_TOMA,
   textoCorto,
+  TOMA_DEMASIADO_VIEJA,
   type LabPersonalizado,
 } from "./laboratorios";
 import type { Adjunto } from "./laboratorios";
@@ -240,8 +242,8 @@ export function tomaDeBateria(b: BorradorBateria, ahora = new Date()): Date | nu
 }
 
 /**
- * Lo que la base rechazaría (null si está bien): sin fecha, fecha futura o de más de 30 días
- * antes del ingreso, sin valores, valores fuera de rango, agregados incompletos o repetidos.
+ * Lo que la base rechazaría (null si está bien): sin fecha, fecha futura o de más de dos años
+ * (DIAS_MAXIMOS_TOMA) antes del ingreso, sin valores, valores fuera de rango, agregados incompletos o repetidos.
  * `soloFijos` limita qué renglones fijos cuentan (los que la pantalla mostró).
  */
 export function problemaBateria(
@@ -255,8 +257,8 @@ export function problemaBateria(
   if (b.hora && !/^\d{2}:\d{2}$/.test(b.hora)) return "La hora va como 07:30";
   if (toma.getTime() > ahora.getTime() + 5 * 60_000)
     return "La fecha de la toma no puede ser futura";
-  if (toma.getTime() < ingresoEn.getTime() - 30 * 86_400_000)
-    return "La fecha de toma no corresponde a este internamiento";
+  if (toma.getTime() < ingresoEn.getTime() - DIAS_MAXIMOS_TOMA * 86_400_000)
+    return TOMA_DEMASIADO_VIEJA;
   for (const k of Object.keys(b.valores) as FijoBateria[]) {
     if (soloFijos && !soloFijos.includes(k)) continue;
     const t = (b.valores[k] ?? "").trim();

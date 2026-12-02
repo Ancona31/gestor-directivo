@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
+import { relojEnVentanaEntrega } from "./apoyo/entrega";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
 import {
   actualizaciones,
@@ -384,6 +385,8 @@ test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ re
     cama: "222",
     estado: "listo_para_alta",
   });
+  // El acceso a la entrega solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
+  await relojEnVentanaEntrega(page, s.servicioId);
   await entrar(page, s);
   await page.goto("/hoy");
   await page
@@ -404,9 +407,13 @@ test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ re
   await siguiente();
   await embudo(page).getByRole("button", { name: "Atrás" }).click();
   await expect(pregunta(page)).toHaveText(primero ?? "");
-  // Hasta el resumen: 5 portadas + pacientes de cada sección.
+  // Hasta el resumen: 5 portadas + pacientes de cada sección (+ el concentrado de pendientes, si
+  // hay alguno: ronda del 2 dic, punto 28).
+  let concentrado = 0;
   for (let i = 0; i < 40; i++) {
-    if (/ entrega a Guardia /.test((await pregunta(page).textContent()) ?? "")) break;
+    const t = (await pregunta(page).textContent()) ?? "";
+    if (/ entrega a Guardia /.test(t)) break;
+    if (/^Pendientes · \d+$/.test(t)) concentrado = 1;
     await siguiente();
   }
   // De guardia a guardia (0185): el servicio de prueba tiene una sola guardia (A), así que la
@@ -427,7 +434,7 @@ test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ re
   ).toBeVisible();
   // 1 (Entregar) + 6 portadas + 4 pacientes (3 ingresos y 1 que amaneció en alta) + «Entregar
   // guardia» (+1 por el "Siguiente" repetido tras "‹"): igual que con la lista de personas.
-  expect(toques).toBe(1 + 6 + 4 + 1 + 1);
+  expect(toques).toBe(1 + 6 + 4 + 1 + 1 + concentrado);
   await expect.poll(async () => (await entregasDe(s.servicioId)).length).toBe(1);
   const [registro] = await entregasDe(s.servicioId);
   expect(registro.recibe_id).toBeNull();
@@ -438,7 +445,7 @@ test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ re
   expect((registro.secciones as Record<string, number>).ingresos).toBe(3);
 });
 
-test("entrega: la tarjeta muestra «Ver imagen»; abre el estudio sin salir ni avanzar", async ({
+test("entrega: la tarjeta muestra «Radiografías 1»; abre el estudio sin salir ni avanzar", async ({
   page,
 }) => {
   const s = await preparar();
@@ -463,7 +470,7 @@ test("entrega: la tarjeta muestra «Ver imagen»; abre el estudio sin salir ni a
   await estudioFicticio(s, estanciaId, Buffer.from(base64, "base64"));
   // El enlace del residente se crea después: un enlace nuevo deja sin valor al anterior.
   await entrar(page, s);
-  // Abrir la entrega no pide ninguna imagen: solo al tocar.
+  // Abrir la entrega no pide ninguna imagen (solo la lista de lo adjunto): la imagen, al tocar.
   const pedidas: string[] = [];
   page.on("request", (r) => {
     if (/\/storage\/v1\/object\//.test(r.url())) pedidas.push(r.url());
@@ -475,8 +482,8 @@ test("entrega: la tarjeta muestra «Ver imagen»; abre el estudio sin salir ni a
   const progreso = embudo(page).getByText("Ingresos de la guardia · 1 de 1").first();
   await expect(progreso).toBeVisible();
   expect(pedidas).toEqual([]);
-  // La tira compartida (TiraEstudios con el conteo) lee la lista y abre el visor al tocar.
-  await tarjeta.getByRole("button", { name: /Ver estudios y documentos \(1\)/ }).click();
+  // Lo que tiene en la ficha, por tipo (ronda del 2 dic, punto 27): «Radiografías 1» abre el visor.
+  await tarjeta.getByRole("button", { name: "Ver radiografías (1)" }).click();
   const visor = page.getByRole("dialog", { name: "Radiografía · Muñeca izquierda AP" });
   const img = visor.getByRole("img", { name: "Radiografía · Muñeca izquierda AP" });
   await expect(img).toBeVisible();

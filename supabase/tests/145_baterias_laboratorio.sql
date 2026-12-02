@@ -163,8 +163,8 @@ begin
   -- Rechazos (nada se guarda: la batería es todo o nada).
   assert pg_temp.error_de(format($q$select app.fn_capturar_bateria(%L, now() + interval '1 hour', gen_random_uuid(), '{"hb": 9}')$q$,
                                  pg_temp.k('p1'))) like '22023:%futura%';
-  assert pg_temp.error_de(format($q$select app.fn_capturar_bateria(%L, now() - interval '40 days', gen_random_uuid(), '{"hb": 9}')$q$,
-                                 pg_temp.k('p1'))) like '22023:%internamiento%';
+  assert pg_temp.error_de(format($q$select app.fn_capturar_bateria(%L, now() - interval '800 days', gen_random_uuid(), '{"hb": 9}')$q$,
+                                 pg_temp.k('p1'))) like '22023:%dos años%';
   assert pg_temp.error_de(format($q$select app.fn_capturar_bateria(%L, now(), null, '{"hb": 9}')$q$,
                                  pg_temp.k('p1'))) like '22023:%clave%';
   assert pg_temp.error_de(format($q$select app.fn_capturar_bateria(%L, now(), gen_random_uuid())$q$,

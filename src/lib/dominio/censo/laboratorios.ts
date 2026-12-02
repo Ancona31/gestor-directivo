@@ -41,6 +41,12 @@ export interface SugerenciaLaboratorio {
 }
 
 export const LARGO_NOMBRE_LAB = 60;
+/**
+ * Antigüedad máxima de una toma respecto del ingreso (ronda del 2-dic, punto 20): los de consulta
+ * externa llegan con tres meses o más. Igual que app.censo_validar_toma (0300): 730 días.
+ */
+export const DIAS_MAXIMOS_TOMA = 730;
+export const TOMA_DEMASIADO_VIEJA = "La fecha de toma es de hace más de dos años: revísala";
 export const LARGO_VALOR_LAB = 40;
 export const LARGO_UNIDAD_LAB = 20;
 
@@ -73,7 +79,7 @@ export function esLaboratorioFijo(nombre: string): boolean {
 
 /**
  * Lo que la base rechazaría al agregar o corregir (null si está bien). `ahora` e `ingresoEn`
- * para la fecha de toma: no futura (5 min de margen) ni de más de 30 días antes del ingreso.
+ * para la fecha de toma: no futura (5 min de margen) ni de más de DIAS_MAXIMOS_TOMA antes del ingreso.
  */
 export function problemaLaboratorio(
   entrada: { nombre: string; valor: string; unidad?: string | null; tomadoEn?: Date },
@@ -91,8 +97,8 @@ export function problemaLaboratorio(
   const tomado = entrada.tomadoEn ?? ahora;
   if (tomado.getTime() > ahora.getTime() + 5 * 60_000)
     return "La fecha del laboratorio no puede ser futura";
-  if (tomado.getTime() < ingresoEn.getTime() - 30 * 86_400_000) {
-    return "La fecha de toma no corresponde a este internamiento";
+  if (tomado.getTime() < ingresoEn.getTime() - DIAS_MAXIMOS_TOMA * 86_400_000) {
+    return TOMA_DEMASIADO_VIEJA;
   }
   return null;
 }

@@ -22,6 +22,16 @@ import type { FallasTablero } from "./datos-tablero";
 import { FallaLectura } from "./_componentes/FallaLectura";
 import { LineaEntrega } from "../_piso/LineaEntrega";
 import { LineaGuardia } from "../_piso/LineaGuardia";
+import { SoloEnVentanaEntrega } from "@/componentes/navegacion/SoloEnVentanaEntrega";
+import { ventanaDeEntrega, type VentanaEntrega } from "@/lib/dominio/entrega";
+
+/**
+ * La ventana del acceso a la entrega (05:00 a la hora de corte, ronda del 2 dic, punto 3) con la
+ * guardia ya leída; sin rotación, `undefined`: el acceso la pide. El historial de la tarjeta
+ * (última, anterior, «No se entregó» del mes) se ve siempre; solo el enlace depende de la hora.
+ */
+const ventanaDe = (g: GuardiaEn | null | undefined): VentanaEntrega | null | undefined =>
+  g ? ventanaDeEntrega(g.relevo.corte, g.entrega?.limite) : undefined;
 
 const RUTA_HOY = "/hoy";
 const RUTA_CENSO = "/censo";
@@ -408,9 +418,15 @@ function Escritorio({
             titulo="Entrega de guardia"
             relleno={false}
             ir={
-              <Ir href={RUTA_ENTREGA} transicion="presentar" etiqueta="Ir a la entrega de guardia">
-                Piso
-              </Ir>
+              <SoloEnVentanaEntrega ventana={ventanaDe(guardia)} ahora={generadoEn}>
+                <Ir
+                  href={RUTA_ENTREGA}
+                  transicion="presentar"
+                  etiqueta="Ir a la entrega de guardia"
+                >
+                  Piso
+                </Ir>
+              </SoloEnVentanaEntrega>
             }
           >
             <div className="px-3.5 pb-3 text-[0.875rem]">
@@ -539,15 +555,45 @@ function Escritorio({
               </p>
             )}
           </TarjetaTablero>
+
+          <AltasRecientes accesos={accesos} cuando={cuando} />
         </div>
       </div>
     </div>
   );
 }
 
+/**
+ * Avisos de alta de un paciente (0083, pedido de Ángel el 30-nov): son del servicio, no de acceso.
+ * Viven aquí, en el tablero, con su «Listo»; no en Configuración → Accesos (punto 33 del 2-dic)
+ * ni en el número del engrane. Sin altas sin leer, no se pinta nada.
+ */
+function AltasRecientes({
+  accesos,
+  cuando,
+}: {
+  accesos: DatosAvisos;
+  cuando: Record<string, string>;
+}) {
+  if (!accesos.otros.length) return null;
+  return (
+    <TarjetaTablero
+      titulo="Altas recientes"
+      aparte={String(accesos.otros.length)}
+      ir={
+        <Ir href={RUTA_CENSO} etiqueta="Ver el censo">
+          Censo
+        </Ir>
+      }
+    >
+      <AvisosAcceso avisos={accesos.otros} pines={[]} cuando={cuando} />
+    </TarjetaTablero>
+  );
+}
+
 function cuandos(accesos: DatosAvisos, ahora: Date): Record<string, string> {
   const r: Record<string, string> = {};
-  for (const a of accesos.avisos) r[a.id] = cuandoCorto(a.creado, ahora);
+  for (const a of [...accesos.avisos, ...accesos.otros]) r[a.id] = cuandoCorto(a.creado, ahora);
   for (const p of accesos.pinesSinAviso) r[`pin-${p.personaId}`] = `hasta las ${hora(p.hasta)}`;
   return r;
 }
@@ -680,32 +726,64 @@ function Telefono({
         </li>
         {antiguos ? <RenglonTelefonoAntiguos antiguos={antiguos} clase={fila} /> : null}
         <li className="renglon-tablero relative">
-          <EnlaceTransicion href={RUTA_ENTREGA} transicion="presentar" className={fila}>
-            <Mosaico icono="portapapeles" color="indigo" />
-            <span className="min-w-0 flex-1">
-              <span className="block">Entrega de guardia</span>
-              <small className="block truncate text-[0.75rem] text-texto-secundario">
-                {fallas.entregas && !deHoy
-                  ? "No se pudo leer"
-                  : deHoy
-                    ? deHoy.noSeEntrego
-                      ? deHoy.texto
-                      : `${deHoy.cerrada ? "Cerrada" : "Pendiente"} · ${deHoy.cerrada ? deHoy.texto : `la cierra la Guardia ${deHoy.laCierra}`}`
-                    : ultima
-                      ? `${cuandoCorto(ultima.en, ahora)} · ${ultima.de} → ${ultima.a}`
-                      : "Aún sin entregas"}
-              </small>
-              {cuentaMes ? (
-                <small
-                  data-entregas-no-hechas=""
-                  className="block truncate text-[0.75rem] text-texto-secundario"
-                >
-                  {cuentaMes}
+          <SoloEnVentanaEntrega
+            ventana={ventanaDe(guardia)}
+            ahora={generadoEn}
+            fuera={
+              <div data-entrega-sin-enlace="" className={fila}>
+                <Mosaico icono="portapapeles" color="indigo" />
+                <span className="min-w-0 flex-1">
+                  <span className="block">Entrega de guardia</span>
+                  <small className="block truncate text-[0.75rem] text-texto-secundario">
+                    {fallas.entregas && !deHoy
+                      ? "No se pudo leer"
+                      : deHoy
+                        ? deHoy.noSeEntrego
+                          ? deHoy.texto
+                          : `${deHoy.cerrada ? "Cerrada" : "Pendiente"} · ${deHoy.cerrada ? deHoy.texto : `la cierra la Guardia ${deHoy.laCierra}`}`
+                        : ultima
+                          ? `${cuandoCorto(ultima.en, ahora)} · ${ultima.de} → ${ultima.a}`
+                          : "Aún sin entregas"}
+                  </small>
+                  {cuentaMes ? (
+                    <small
+                      data-entregas-no-hechas=""
+                      className="block truncate text-[0.75rem] text-texto-secundario"
+                    >
+                      {cuentaMes}
+                    </small>
+                  ) : null}
+                </span>
+              </div>
+            }
+          >
+            <EnlaceTransicion href={RUTA_ENTREGA} transicion="presentar" className={fila}>
+              <Mosaico icono="portapapeles" color="indigo" />
+              <span className="min-w-0 flex-1">
+                <span className="block">Entrega de guardia</span>
+                <small className="block truncate text-[0.75rem] text-texto-secundario">
+                  {fallas.entregas && !deHoy
+                    ? "No se pudo leer"
+                    : deHoy
+                      ? deHoy.noSeEntrego
+                        ? deHoy.texto
+                        : `${deHoy.cerrada ? "Cerrada" : "Pendiente"} · ${deHoy.cerrada ? deHoy.texto : `la cierra la Guardia ${deHoy.laCierra}`}`
+                      : ultima
+                        ? `${cuandoCorto(ultima.en, ahora)} · ${ultima.de} → ${ultima.a}`
+                        : "Aún sin entregas"}
                 </small>
-              ) : null}
-            </span>
-            <Icono nombre="chevron-derecha" tamano={15} className="text-texto-cuaternario" />
-          </EnlaceTransicion>
+                {cuentaMes ? (
+                  <small
+                    data-entregas-no-hechas=""
+                    className="block truncate text-[0.75rem] text-texto-secundario"
+                  >
+                    {cuentaMes}
+                  </small>
+                ) : null}
+              </span>
+              <Icono nombre="chevron-derecha" tamano={15} className="text-texto-cuaternario" />
+            </EnlaceTransicion>
+          </SoloEnVentanaEntrega>
         </li>
         <li className="renglon-tablero relative">
           <EnlaceTransicion href={RUTA_ACCESOS} transicion="avanzar" className={fila}>
@@ -721,6 +799,7 @@ function Telefono({
           </EnlaceTransicion>
         </li>
       </ul>
+      <AltasRecientes accesos={accesos} cuando={cuandos(accesos, ahora)} />
     </div>
   );
 }

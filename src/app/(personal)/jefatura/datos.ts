@@ -539,7 +539,7 @@ export interface PinBloqueado {
 
 export interface AvisosAcceso {
   avisos: AvisoAcceso[];
-  /** Avisos que no son de acceso (alta de un paciente): solo en la pantalla de Accesos. */
+  /** Avisos que no son de acceso (alta de un paciente): en el tablero, nunca en Accesos. */
   otros: AvisoAcceso[];
   /** PIN bloqueados ahora sin aviso pendiente (ya leído o anterior). */
   pinesSinAviso: PinBloqueado[];
