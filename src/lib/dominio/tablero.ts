@@ -130,6 +130,8 @@ export interface EntregaCruda {
   guardia_recibe?: string | null;
   /** La cerró alguien de la guardia que recibía (0219). */
   cerro_quien_recibe?: boolean | null;
+  /** «Recibido» de la guardia que entra (0330); null o ausente: «Sin acuse». */
+  recibida?: AcuseDeEntrega | null;
 }
 
 export interface EntregaTablero {
@@ -145,6 +147,9 @@ export interface EntregaTablero {
   en: string;
   /** La cerró alguien de la guardia que recibía: nadie de la que entregaba estuvo (0219). */
   cerroQuienRecibe: boolean;
+  /** «Recibida por … a las …» o «Sin acuse» (0330). */
+  acuse: string;
+  recibida: boolean;
 }
 
 export interface Tablero {
@@ -240,6 +245,8 @@ export function entregasDelTablero(
         secciones: seccionesConPacientes(e.secciones),
         en: e.entregada_en,
         cerroQuienRecibe: e.cerro_quien_recibe === true,
+        acuse: textoAcuse(e.recibida),
+        recibida: !!e.recibida,
       };
     });
 }
@@ -347,6 +354,25 @@ const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "o
 export function fechaHoraCorta(iso: string): string {
   const pared = paredMerida(new Date(iso)); // AAAA-MM-DDTHH:MM:SS
   return `${Number(pared.slice(8, 10))} ${MESES[Number(pared.slice(5, 7)) - 1]} ${pared.slice(11, 16)}`;
+}
+
+/** El acuse «Recibido» de una entrega (0330), como lo lee la pantalla. */
+export interface AcuseDeEntrega {
+  /** Nombre de quien recibió. */
+  por: string;
+  en: string;
+  /** La cerró la propia guardia que recibe: su cierre es el acuse. */
+  automatico?: boolean;
+}
+
+/**
+ * «Recibida por Dra. Ana López a las 07:50» o «Sin acuse» (entrevista del 2 dic, punto 10): lo
+ * que ven el jefe y el historial. Si la cerró la guardia que recibe, «la cerró quien recibía» ya
+ * lo dice: aquí solo quién.
+ */
+export function textoAcuse(a: AcuseDeEntrega | null | undefined): string {
+  if (!a) return "Sin acuse";
+  return `Recibida por ${a.por} a las ${fechaHoraCorta(a.en).slice(-5)}`;
 }
 
 /** "Guardia A → Guardia B · 1 dic 07:12": una entrega de guardia a guardia, en una línea. */

@@ -9,6 +9,7 @@ import {
   hastaElCambio,
   inicialesDe,
   lineaDeGrupo,
+  textoPeriodoDelRelevo,
   ventanaDeEntrega,
   type PacienteConPendientes,
 } from "./entrega";
@@ -60,6 +61,16 @@ describe("ventana del acceso a la entrega (punto 3)", () => {
     expect(otra.inicio).toBe("2026-12-03T10:00:00.000Z");
     expect(entregaAbierta(otra, en("2026-12-03T09:59:00Z"))).toBe(false);
     expect(entregaAbierta(otra, en("2026-12-03T10:00:00Z"))).toBe(true);
+  });
+
+  it("con el inicio de la base (estado_entrega.inicio, 0330) abre cuando la base deja cerrar", () => {
+    // La base dice 05:00 en la zona de la unidad; si su cálculo difiere del de pared, manda ella.
+    const base = ventanaDeEntrega(CORTE_RELEVO, LIMITE_0900, "2026-12-03T11:00:00Z")!;
+    expect(base).toEqual({ inicio: "2026-12-03T11:00:00.000Z", fin: "2026-12-03T15:00:00.000Z" });
+    const otra = ventanaDeEntrega(CORTE_RELEVO, LIMITE_0900, "2026-12-03T11:30:00Z")!;
+    expect(entregaAbierta(otra, en("2026-12-03T11:10:00Z"))).toBe(false);
+    expect(entregaAbierta(otra, en("2026-12-03T11:30:00Z"))).toBe(true);
+    expect(ventanaDeEntrega(CORTE_RELEVO, LIMITE_0900, null)?.inicio).toBe(v.inicio);
   });
 
   it("sin límite leído usa el corte de fábrica; sin relevo no hay ventana", () => {
@@ -207,5 +218,14 @@ describe("fotos, documentos y radiografías de la tarjeta (punto 27)", () => {
       "Estudios de imagen",
     );
     expect(gruposDeAdjuntos([])).toEqual([]);
+  });
+});
+
+describe("textoPeriodoDelRelevo (0331)", () => {
+  it("de las 07:00 del día anterior al corte a las 07:00 del corte, también al cambiar de mes y año", () => {
+    expect(textoPeriodoDelRelevo("2026-12-02")).toBe("Guardia del 1 dic 07:00 al 2 dic 07:00");
+    expect(textoPeriodoDelRelevo("2027-01-01")).toBe("Guardia del 31 dic 07:00 al 1 ene 07:00");
+    expect(textoPeriodoDelRelevo("2026-03-01")).toBe("Guardia del 28 feb 07:00 al 1 mar 07:00");
+    expect(textoPeriodoDelRelevo(null)).toBe("");
   });
 });

@@ -11,6 +11,7 @@ import {
   destinoElegido,
   egresaDeVerdad,
   egresoPrecargado,
+  egresoSinRevision,
   faltaContestar,
   fechasProximas,
   instanteMerida,
@@ -128,6 +129,33 @@ describe("egreso", () => {
     });
     expect(pasos[1].opciones?.find((o) => o.valor === "propios_medios")?.sugerida).toBe(true);
     expect(egresoPrecargado("en_evolucion")).toEqual({ hora: AHORA_EGRESO });
+  });
+
+  it("egreso corto (e3): listo para alta que se va de alta guarda sin «Revisa y confirma»", () => {
+    const pre = egresoPrecargado("listo_para_alta");
+    expect(egresoSinRevision("listo_para_alta", pre, pre)).toBe(true);
+    expect(egresoSinRevision("alta_demorada", egresoPrecargado("alta_demorada"), pre)).toBe(true);
+    // Cambió el tipo (defunción, traslado, voluntaria): con revisión.
+    for (const tipo of ["defuncion", "traslado", "alta_voluntaria"])
+      expect(egresoSinRevision("listo_para_alta", pre, { ...pre, tipo })).toBe(false);
+    // No estaba listo (en evolución, prealta): con revisión aunque elija «Alta».
+    expect(
+      egresoSinRevision("en_evolucion", egresoPrecargado("en_evolucion"), { tipo: "alta" }),
+    ).toBe(false);
+    expect(egresoSinRevision("prealta", egresoPrecargado("prealta"), pre)).toBe(false);
+    // Sin resumen donde corregirla, la hora real se cambia desde «¿Cómo se va?».
+    const medio = pasosEgreso(pre, egreso, pre)[1];
+    expect(medio.otroEnlacePie).toEqual({ texto: "Egresó antes: cambiar la hora", paso: "hora" });
+    expect(
+      pasosEgreso({ ...pre, hora: "2026-12-01T10:00:00Z" }, egreso, pre)[1].otroEnlacePie,
+    ).toBe(undefined);
+    expect(
+      pasosEgreso(
+        { hora: AHORA_EGRESO, tipo: "alta" },
+        { ...egreso, estado: "en_evolucion" },
+        {},
+      )[1].otroEnlacePie,
+    ).toBe(undefined);
   });
 
   it("ambulancia sugerida por diagnóstico; sin ambulancia es inmediata (alta demorada, sin resumen)", () => {

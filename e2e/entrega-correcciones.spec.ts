@@ -1,6 +1,6 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
-import { instanteDelRelevo, relojALas, relojEnVentanaEntrega } from "./apoyo/entrega";
+import { enLaEntrega, instanteDelRelevo, relojALas, relojEnVentanaEntrega } from "./apoyo/entrega";
 import { pacienteEn } from "./apoyo/salidas";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
@@ -224,17 +224,21 @@ test.describe("puntos 26 a 30: la entrega", () => {
       nombre: `Paciente Prueba Chips ${s.sufijo}`,
       cama: "305",
       pendientes: ["rx_control", "curacion"],
+      ingresoEn: enLaEntrega(s.servicioId, 20),
     });
     await pacienteEn(s, {
       nombre: `Paciente Prueba Curación ${s.sufijo}`,
       cama: "312",
       pendientes: ["curacion"],
+      ingresoEn: enLaEntrega(s.servicioId, 10),
     });
     await relojEnVentanaEntrega(page, s.servicioId);
     await entrarComoResidente(page, s);
     await page.goto("/hoy/entrega");
-    await expect(pregunta(page)).toHaveText(/^Ingresos de la guardia · 2$/);
-    await siguiente(page);
+    // Sin portada (2 dic): la entrega abre en el primer paciente, con su sección en un separador.
+    await expect(actual(page).locator("[data-separador-seccion='ingresos']")).toContainText(
+      "Ingresos de la guardia · 2",
+    );
 
     // Punto 26: chips de estado (como el censo), días y pendientes.
     const tarjeta = actual(page).locator("[data-tarjeta-entrega]");

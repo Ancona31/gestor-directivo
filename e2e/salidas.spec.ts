@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
-import { relojEnVentanaEntrega } from "./apoyo/entrega";
+import { cierreAbiertoEnBD, enLaEntrega, relojEnVentanaEntrega } from "./apoyo/entrega";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
 import {
   actualizaciones,
@@ -17,11 +17,12 @@ import { usarRecorte } from "./apoyo/recorte";
 /**
  * Embudos de salida reales (maqueta docs/maquetas/embudos-salida.html v2) contra el Supabase local,
  * con la fricción medida desde la ficha ("Fila" = abrir al paciente en el censo = 1 toque):
- *   salida por alta 4 · egreso de un listo para alta 4 · sin ambulancia → alta demorada 4 ·
+ *   salida por alta 4 · egreso de un listo para alta 3 (Fila, Egresar, cómo se va: guarda y deja
+ *   «Deshacer» en la barra «Sigue», e3-embudos-cortos) · sin ambulancia → alta demorada 4 ·
  *   defunción 5 · alta demorada 4 (la ficha no tiene el atajo directo) · actualizar hoy 3 ·
  *   cambio de cama 4 · traslado a otra unidad 8 (1 escrito; la unidad de destino es de un toque) · otro
- *   servicio 7 · traslado 7 (desde un listo para alta) · entrega: una pantalla por paciente más una portada por sección y el
- *   toque en quien recibe (cierra y queda registrada).
+ *   servicio 7 · traslado 7 (desde un listo para alta) · entrega: una pantalla por paciente (sin
+ *   portadas, 2 dic) y «Entregar guardia» (cierra y queda registrada).
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.use({ viewport: { width: 390, height: 844 } });
@@ -80,21 +81,21 @@ test("salida del operado por alta: 4 toques; luego egresar y Deshacer", async ({
   await m.toca(opcion(page, "Guardar · Alta"));
   await expect(resultado(page)).toHaveText("Listo para alta");
   expect(m.toques, "salida por alta").toBeLessThanOrEqual(4);
-  // La pantalla "Hecho" tiene opciones: no regresa sola (antes se iba a los 6 s).
-  const hecho = page.url();
-  await page.waitForTimeout(7_000);
-  await expect(page).toHaveURL(hecho);
-  await expect(resultado(page)).toHaveText("Listo para alta");
+  // Sin pantalla «Listo»: de regreso en la ficha, la barra «Sigue» ofrece lo siguiente.
+  await expect(page).toHaveURL(/\/censo\?paciente=/);
   expect((await estancia(estanciaId))?.estado).toBe("listo_para_alta");
 
-  // Egresar ahora: el tipo viene precargado (Alta) y solo pregunta cómo se va.
-  await page.getByRole("link", { name: "Egresar ahora" }).click();
+  // Sigue: Egresar. El tipo viene precargado (Alta) y solo pregunta cómo se va.
+  await page
+    .locator("[data-barra-sigue-principal]:visible")
+    .filter({ hasText: "Sigue: Egresar" })
+    .click();
   await expect(pregunta(page)).toHaveText("¿Cómo se va?");
   await opcion(page, /^Por sus medios/).click();
   // Operado: su radiografía de control nació sola al registrar la cirugía (0139) y sigue abierta.
   await expect(pregunta(page)).toHaveText("Tiene 1 pendiente abierto");
+  // Listo para alta: la última respuesta egresa, sin «Revisa y confirma» (e3-embudos-cortos).
   await opcion(page, /^Ya se resolvieron/).click();
-  await opcion(page, "Egresar · Alta").click();
   await expect(resultado(page)).toHaveText("Egresado · Alta");
   let e = await estancia(estanciaId);
   expect(e?.egreso_tipo).toBe("alta");
@@ -105,7 +106,7 @@ test("salida del operado por alta: 4 toques; luego egresar y Deshacer", async ({
   expect(e?.egreso_en).toBeNull();
 });
 
-test("egreso de un listo para alta: 4 toques; con pendientes, un toque más", async ({ page }) => {
+test("egreso de un listo para alta: 3 toques; con pendientes, un toque más", async ({ page }) => {
   const s = await preparar();
   const a = await pacienteEn(s, {
     nombre: `Paciente Prueba Listo ${s.sufijo}`,
@@ -123,9 +124,8 @@ test("egreso de un listo para alta: 4 toques; con pendientes, un toque más", as
   await m.fila(a.estanciaId);
   await m.toca(page.getByRole("link", { name: /^Egresar/ }).first());
   await m.toca(opcion(page, /^Por sus medios/));
-  await m.toca(opcion(page, "Egresar · Alta"));
   await expect(resultado(page)).toHaveText("Egresado · Alta");
-  expect(m.toques, "egreso de listo para alta").toBeLessThanOrEqual(4);
+  expect(m.toques, "egreso de listo para alta").toBeLessThanOrEqual(3);
 
   // Con un pendiente abierto: "Ya se resolvieron" en un toque (5 toques, como la maqueta).
   const m2 = new Medidor(page);
@@ -134,9 +134,8 @@ test("egreso de un listo para alta: 4 toques; con pendientes, un toque más", as
   await m2.toca(opcion(page, /^Por sus medios/));
   await expect(pregunta(page)).toHaveText("Tiene 1 pendiente abierto");
   await m2.toca(opcion(page, /^Ya se resolvieron/));
-  await m2.toca(opcion(page, "Egresar · Alta"));
   await expect(resultado(page)).toHaveText("Egresado · Alta");
-  expect(m2.toques).toBeLessThanOrEqual(5);
+  expect(m2.toques).toBeLessThanOrEqual(4);
   expect(await pendientesAbiertos(b.estanciaId)).toEqual([]);
 });
 
@@ -374,17 +373,29 @@ test("marcar grave con motivo de un toque y Deshacer", async ({ page }) => {
   expect((await estancia(estanciaId))?.grave).toBe(false);
 });
 
-test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ regresa y la guardia entrega a la guardia", async ({
+test("entrega de guardia: una tarjeta por paciente (sin portadas), ‹ regresa y la guardia entrega a la guardia", async ({
   page,
 }) => {
   const s = await preparar();
-  await pacienteEn(s, { nombre: `Paciente Prueba Entrega Uno ${s.sufijo}`, cama: "220" });
-  await pacienteEn(s, { nombre: `Paciente Prueba Entrega Dos ${s.sufijo}`, cama: "221" });
+  // Ingresaron en la guardia que se entrega (0331), a cualquier hora en que corra la prueba.
+  await pacienteEn(s, {
+    nombre: `Paciente Prueba Entrega Uno ${s.sufijo}`,
+    cama: "220",
+    ingresoEn: enLaEntrega(s.servicioId, 30),
+  });
+  await pacienteEn(s, {
+    nombre: `Paciente Prueba Entrega Dos ${s.sufijo}`,
+    cama: "221",
+    ingresoEn: enLaEntrega(s.servicioId, 20),
+  });
   await pacienteEn(s, {
     nombre: `Paciente Prueba Entrega Alta ${s.sufijo}`,
     cama: "222",
     estado: "listo_para_alta",
+    ingresoEn: enLaEntrega(s.servicioId, 10),
   });
+  // La base solo acepta el cierre de las 05:00 al corte (0330): de noche no se puede cerrar.
+  test.skip(!cierreAbiertoEnBD(s.servicioId), "La base está fuera del horario de la entrega");
   // El acceso a la entrega solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
   await relojEnVentanaEntrega(page, s.servicioId);
   await entrar(page, s);
@@ -394,26 +405,39 @@ test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ re
     .first()
     .click();
   await expect(page).toHaveURL(/\/hoy\/entrega$/);
-  await expect(pregunta(page)).toHaveText("Ingresos de la guardia · 3");
-  await expect(actual(page).getByText("Sección 1 de 6")).toBeVisible();
+  // Sin portada: la primera pantalla ya es el primer paciente, con su sección en un separador
+  // ligero y en una etiqueta de la tarjeta; un solo avance para toda la entrega.
+  await expect(actual(page).locator("article")).toContainText("Ingresó por urgencias");
+  await expect(actual(page).locator("[data-separador-seccion='ingresos']")).toContainText(
+    "Ingresos de la guardia · 3",
+  );
+  await expect(actual(page).locator("[data-etiqueta-seccion]")).toHaveText(
+    "Ingresos de la guardia · 1 de 3",
+  );
+  await expect(embudo(page).getByText("1 de 4", { exact: true }).first()).toBeVisible();
+  await expect(actual(page).getByText(/^Sección \d+ de \d+$/)).toHaveCount(0);
   let toques = 1;
   const siguiente = async () => {
     await opcion(page, "Siguiente").click();
     toques++;
   };
-  await siguiente();
-  await expect(actual(page).locator("article")).toContainText("Ingresó por urgencias");
   const primero = await pregunta(page).textContent();
   await siguiente();
+  // El segundo de la misma sección: sin separador, con su etiqueta.
+  await expect(actual(page).locator("[data-separador-seccion]")).toHaveCount(0);
+  await expect(actual(page).locator("[data-etiqueta-seccion]")).toHaveText(
+    "Ingresos de la guardia · 2 de 3",
+  );
   await embudo(page).getByRole("button", { name: "Atrás" }).click();
   await expect(pregunta(page)).toHaveText(primero ?? "");
-  // Hasta el resumen: 5 portadas + pacientes de cada sección (+ el concentrado de pendientes, si
-  // hay alguno: ronda del 2 dic, punto 28).
+  // Hasta el resumen: un «Siguiente» por paciente (+ el concentrado de pendientes, si hay alguno:
+  // ronda del 2 dic, punto 28). Ninguna pantalla sin paciente.
   let concentrado = 0;
   for (let i = 0; i < 40; i++) {
     const t = (await pregunta(page).textContent()) ?? "";
     if (/ entrega a Guardia /.test(t)) break;
     if (/^Pendientes · \d+$/.test(t)) concentrado = 1;
+    else await expect(actual(page).locator("article")).toHaveCount(1);
     await siguiente();
   }
   // De guardia a guardia (0185): el servicio de prueba tiene una sola guardia (A), así que la
@@ -421,6 +445,8 @@ test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ re
   await expect(pregunta(page)).toHaveText("Guardia A entrega a Guardia A");
   await expect(actual(page).locator("#s-ingresos")).toContainText("3 pacientes");
   await expect(actual(page).locator("#s-altas")).toContainText("1 paciente");
+  // Las secciones vacías solo se nombran aquí.
+  await expect(actual(page).locator("#s-posoperados")).toContainText("Sin pacientes");
   await expect(actual(page).locator("[data-equipo='entrega'] [data-integrante]")).toContainText([
     s.residente,
   ]);
@@ -432,9 +458,9 @@ test("entrega de guardia: portada por sección, un paciente por pantalla, ‹ re
   await expect(
     page.getByText(/^Guardia A → Guardia A · \d{1,2} \w{3} \d{2}:\d{2} · 4 pacientes$/),
   ).toBeVisible();
-  // 1 (Entregar) + 6 portadas + 4 pacientes (3 ingresos y 1 que amaneció en alta) + «Entregar
-  // guardia» (+1 por el "Siguiente" repetido tras "‹"): igual que con la lista de personas.
-  expect(toques).toBe(1 + 6 + 4 + 1 + 1 + concentrado);
+  // 1 (abrir) + 3 «Siguiente» entre los 4 pacientes + 1 a la revisión (+ el concentrado) +
+  // «Entregar guardia» (+1 por el «Siguiente» repetido tras «‹»). Antes, con 6 portadas: 13.
+  expect(toques).toBe(1 + 3 + 1 + concentrado + 1 + 1);
   await expect.poll(async () => (await entregasDe(s.servicioId)).length).toBe(1);
   const [registro] = await entregasDe(s.servicioId);
   expect(registro.recibe_id).toBeNull();
@@ -450,7 +476,11 @@ test("entrega: la tarjeta muestra «Radiografías 1»; abre el estudio sin salir
 }) => {
   const s = await preparar();
   const nombre = `Paciente Prueba Imagen ${s.sufijo}`;
-  const { estanciaId } = await pacienteEn(s, { nombre, cama: "230" });
+  const { estanciaId } = await pacienteEn(s, {
+    nombre,
+    cama: "230",
+    ingresoEn: enLaEntrega(s.servicioId),
+  });
   // Un JPEG generado en el navegador (cuadro gris con una línea): nada de una persona.
   const base64 = await page.evaluate(() => {
     const c = document.createElement("canvas");
@@ -476,7 +506,7 @@ test("entrega: la tarjeta muestra «Radiografías 1»; abre el estudio sin salir
     if (/\/storage\/v1\/object\//.test(r.url())) pedidas.push(r.url());
   });
   await page.goto("/hoy/entrega");
-  await opcion(page, "Siguiente").click();
+  // Sin portada: la entrega abre en el primer paciente.
   const tarjeta = actual(page).locator("article");
   await expect(tarjeta).toContainText(nombre);
   const progreso = embudo(page).getByText("Ingresos de la guardia · 1 de 1").first();

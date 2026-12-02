@@ -24,9 +24,10 @@ import type {
   DecisionPendiente,
   MotivoAnulacion,
   TareaPreparacion,
+  VigilarEntrega,
 } from "@/lib/dominio/censo";
 import type { MotivoSemaforo } from "@/lib/dominio/censo";
-import { errorCenso } from "./errores";
+import { ErrorCenso, errorCenso } from "./errores";
 
 type FuncionesApp = Database["app"]["Functions"];
 type Fila<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
@@ -603,7 +604,7 @@ export async function registrarActualizacionDiaria(
   cliente: ClienteSupabase,
   estanciaId: string,
   valor: ValorActualizacion,
-  opciones: { nota?: string; clave?: string } = {},
+  opciones: { nota?: string; clave?: string; origen?: OrigenActualizacion } = {},
 ): Promise<{ actualizacion: ActualizacionDiaria; estado: EstadoEstancia; repetida: boolean }> {
   return (await llamar(
     cliente,
@@ -613,12 +614,32 @@ export async function registrarActualizacionDiaria(
       p_valor: valor,
       p_nota: opciones.nota,
       p_clave_idempotencia: opciones.clave,
+      p_origen: opciones.origen,
     }),
   )) as unknown as {
     actualizacion: ActualizacionDiaria;
     estado: EstadoEstancia;
     repetida: boolean;
   };
+}
+
+/**
+ * De dónde vino la actualización diaria (0340): el embudo «Actualizar hoy» o «Sigue igual» de un
+ * toque desde la lista «Sin actualizar hoy». Sirve para medir el uso sin captura extra.
+ */
+export type OrigenActualizacion = "embudo" | "un_toque";
+
+/**
+ * «Deshacer» de una actualización diaria (0340): no se borra, queda anulada con quién y cuándo.
+ * Solo quien la registró (o el jefe), la de hoy y dentro de 10 minutos.
+ */
+export async function anularActualizacion(
+  cliente: ClienteSupabase,
+  actualizacionId: string,
+): Promise<{ actualizacion: ActualizacionDiaria; repetida: boolean }> {
+  return (await llamar(cliente, "fn_anular_actualizacion", {
+    p_actualizacion: actualizacionId,
+  })) as unknown as { actualizacion: ActualizacionDiaria; repetida: boolean };
 }
 
 // ── Salida del operado ─────────────────────────────────────────────────────────
@@ -816,6 +837,35 @@ export async function crearPendienteLibre(
   return crearPendiente(cliente, estanciaId, "otro", { descripcion: texto });
 }
 
+/**
+ * El médico de base pide un pendiente a su nombre (0352): queda con la leyenda «Solicitado por» y,
+ * si se elige, asignado a un residente activo del servicio. No es prioritario: entra como uno más.
+ * Quién lo pide sale de la sesión; `clave` hace idempotente el toque (reintento = lo mismo).
+ */
+export async function pedirPendiente(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  pedido: { tipo: TipoPendiente; descripcion?: string },
+  opciones: { para?: string | null; clave?: string } = {},
+): Promise<{ pendienteId: string; asignadaA: string | null; solicitado: boolean }> {
+  const r = (await llamar(
+    cliente,
+    "fn_pedir_pendiente",
+    sinVacios({
+      p_estancia: estanciaId,
+      p_tipo: pedido.tipo,
+      p_descripcion: pedido.descripcion,
+      p_para: opciones.para ?? undefined,
+      p_clave: opciones.clave,
+    }),
+  )) as { pendiente_id?: string; asignada_a?: string | null; solicitado?: boolean } | null;
+  return {
+    pendienteId: String(r?.pendiente_id ?? ""),
+    asignadaA: r?.asignada_a ?? null,
+    solicitado: r?.solicitado === true,
+  };
+}
+
 /** Al abrir la ficha: los pendientes nuevos que creó otra persona quedan vistos. Devuelve cuántos. */
 export async function marcarPendientesVistos(
   cliente: ClienteSupabase,
@@ -999,6 +1049,46 @@ export async function entregarGuardia(
     guardiaEntrega: r.guardia_entrega?.nombre ?? null,
     guardiaRecibe: r.guardia_recibe?.nombre ?? null,
   };
+}
+
+/** El acuse «Recibido» como lo dice la base (0330). */
+export interface AcuseRegistrado {
+  por: string;
+  en: string;
+  automatico: boolean;
+}
+
+/**
+ * «Recibido» de la guardia que entra (0330): un residente de la guardia que recibe confirma la
+ * entrega ya cerrada del relevo de ahora. No cierra nada. Idempotente (el segundo toque, o el de
+ * otro de la misma guardia, devuelve el primer acuse).
+ */
+export async function acusarEntrega(
+  cliente: ClienteSupabase,
+  entregaId: string,
+): Promise<AcuseRegistrado> {
+  const r = (await llamar(cliente, "fn_acusar_entrega", { p_entrega: entregaId })) as {
+    recibida: { por: { nombre: string }; en: string; automatico: boolean } | null;
+  };
+  if (!r.recibida) throw new ErrorCenso("regla", "No quedó el acuse. Vuelve a intentarlo.");
+  return { por: r.recibida.por.nombre, en: r.recibida.en, automatico: r.recibida.automatico };
+}
+
+/**
+ * «Qué vigilar» de un paciente en la entrega (0330): sugerencias de un toque y texto libre. Lo
+ * anota la guardia que cierra, dentro del horario y antes de cerrarla; vacío deja de decir algo.
+ */
+export async function guardarVigilar(
+  cliente: ClienteSupabase,
+  d: { estanciaId: string; etiquetas: string[]; texto: string | null },
+): Promise<VigilarEntrega> {
+  const r = (await llamar(cliente, "fn_guardar_vigilar", {
+    p_estancia: d.estanciaId,
+    p_etiquetas: d.etiquetas,
+    // Sin texto: null (la base lo guarda vacío).
+    p_texto: d.texto ?? "",
+  })) as { etiquetas: string[]; texto: string | null; por: string | null; en: string | null };
+  return { etiquetas: r.etiquetas ?? [], texto: r.texto, por: r.por, en: r.en };
 }
 
 export interface CargaPorMedico {

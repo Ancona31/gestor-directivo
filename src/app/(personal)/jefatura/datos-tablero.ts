@@ -97,6 +97,20 @@ async function leerEntregasNoHechas(
   }
 }
 
+/** Acuses de unas entregas (0330, select con RLS del servicio); si falla, sin acuses. */
+async function leerAcuses(
+  cliente: Awaited<ReturnType<typeof jefeDeLaPeticion>>["cliente"],
+  ids: string[],
+): Promise<Map<string, { recibio_por: string; recibido_en: string; automatico: boolean }>> {
+  if (!ids.length) return new Map();
+  const { data, error } = await cliente
+    .from("acuses_entrega")
+    .select("entrega_id, recibio_por, recibido_en, automatico")
+    .in("entrega_id", ids);
+  if (error || !data) return new Map();
+  return new Map(data.map((a) => [a.entrega_id, a]));
+}
+
 export async function leerTablero(): Promise<DatosTablero> {
   const { cliente } = await jefeDeLaPeticion();
   const [
@@ -120,7 +134,7 @@ export async function leerTablero(): Promise<DatosTablero> {
     cliente
       .from("entregas_guardia")
       .select(
-        "recibe_id, pacientes, secciones, entregada_en, guardia_entrega_id, guardia_recibe_id, cerro_quien_recibe",
+        "id, recibe_id, pacientes, secciones, entregada_en, guardia_entrega_id, guardia_recibe_id, cerro_quien_recibe",
       )
       .order("entregada_en", { ascending: false })
       .limit(2),
@@ -139,11 +153,28 @@ export async function leerTablero(): Promise<DatosTablero> {
   // De guardia a guardia, según la rotación al entregar (0177, 0185). Quien tocó el botón
   // (entrega_por) es solo auditoría: no se lee aquí. Las entregas viejas traen recibe_id.
   const guardiaPorId = new Map((guardias.data ?? []).map((g) => [g.id, g.nombre]));
-  const crudas: EntregaCruda[] = (entregas.error ? [] : (entregas.data ?? [])).map((e) => ({
-    ...e,
-    guardia_entrega: e.guardia_entrega_id ? (guardiaPorId.get(e.guardia_entrega_id) ?? null) : null,
-    guardia_recibe: e.guardia_recibe_id ? (guardiaPorId.get(e.guardia_recibe_id) ?? null) : null,
-  }));
+  // «Recibido» de la guardia que entra (0330): quién y cuándo; sin acuse, «Sin acuse».
+  const acuses = await leerAcuses(
+    cliente,
+    (entregas.error ? [] : (entregas.data ?? [])).map((e) => e.id),
+  );
+  const crudas: EntregaCruda[] = (entregas.error ? [] : (entregas.data ?? [])).map((e) => {
+    const a = acuses.get(e.id);
+    return {
+      ...e,
+      guardia_entrega: e.guardia_entrega_id
+        ? (guardiaPorId.get(e.guardia_entrega_id) ?? null)
+        : null,
+      guardia_recibe: e.guardia_recibe_id ? (guardiaPorId.get(e.guardia_recibe_id) ?? null) : null,
+      recibida: a
+        ? {
+            por: nombres.get(a.recibio_por) ?? "alguien de la guardia",
+            en: a.recibido_en,
+            automatico: a.automatico,
+          }
+        : null,
+    };
+  });
   return {
     servicio,
     generadoEn: ahora,

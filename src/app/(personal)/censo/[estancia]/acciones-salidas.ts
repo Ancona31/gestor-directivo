@@ -20,8 +20,12 @@ import {
   marcarGrave,
   marcarSalidaOperado,
   registrarActualizacionDiaria,
+  anularActualizacion,
   entregarGuardia,
   type EntregaCerrada,
+  acusarEntrega,
+  type AcuseRegistrado,
+  guardarVigilar,
   registrarEnvioTercerNivel,
   sesionDeCaptura,
   deshacerLiberarCama,
@@ -42,6 +46,7 @@ import type {
   SalidaOperado,
   TipoEgreso,
   ValorActualizacion,
+  VigilarEntrega,
 } from "@/lib/dominio/censo";
 import type {
   OperacionSalida,
@@ -305,14 +310,46 @@ export async function actualizarHoyAccion(
   valor: ValorActualizacion,
   nota: string,
   clave: string,
-): Promise<RespuestaSalida<{ estado: EstadoEstancia }>> {
+): Promise<RespuestaSalida<{ estado: EstadoEstancia; actualizacionId: string }>> {
   if (!VALORES.includes(valor)) return { ok: false, codigo: "dato", error: "Elige cómo sigue." };
   return conCaptura(estanciaId, async (c) => {
     const r = await registrarActualizacionDiaria(c, estanciaId, valor, {
       nota: texto(nota, 500),
       clave: UUID.test(clave) ? clave : undefined,
+      origen: "embudo",
     });
-    return { estado: r.estado };
+    return { estado: r.estado, actualizacionId: r.actualizacion.id };
+  });
+}
+
+/**
+ * «Sigue igual» de un toque desde la lista «Sin actualizar hoy» (0340). Queda quién y cuándo, y
+ * el origen «un_toque» para medir el uso. Si ya estaba actualizado hoy, no se duplica
+ * (`repetida`).
+ */
+export async function sigueIgualAccion(
+  estanciaId: string,
+  clave: string,
+): Promise<RespuestaSalida<{ actualizacionId: string; repetida: boolean }>> {
+  return conCaptura(estanciaId, async (c) => {
+    const r = await registrarActualizacionDiaria(c, estanciaId, "sigue_igual", {
+      clave: UUID.test(clave) ? clave : undefined,
+      origen: "un_toque",
+    });
+    return { actualizacionId: r.actualizacion.id, repetida: r.repetida };
+  });
+}
+
+/** «Deshacer» de la actualización diaria: queda anulada (0340), no se borra. */
+export async function anularActualizacionAccion(
+  estanciaId: string,
+  actualizacionId: string,
+): Promise<RespuestaSalida> {
+  if (!UUID.test(actualizacionId))
+    return { ok: false, codigo: "dato", error: "Actualización no válida." };
+  return conCaptura(estanciaId, async (c) => {
+    await anularActualizacion(c, actualizacionId);
+    return undefined;
   });
 }
 
@@ -511,6 +548,36 @@ export async function entregarGuardiaAccion(
       secciones: conteo,
       relevo: relevo ? { entrega: relevo.entrega, recibe: relevo.recibe } : null,
     }),
+  );
+}
+
+/** «Recibido» de la guardia que entra (0330): un toque; la base dice quién puede y hasta cuándo. */
+export async function acusarEntregaAccion(
+  entregaId: string,
+): Promise<RespuestaSalida<AcuseRegistrado>> {
+  if (!UUID.test(entregaId)) return { ok: false, codigo: "dato", error: "Vuelve a intentarlo." };
+  return conCaptura(entregaId, (c) => acusarEntrega(c, entregaId));
+}
+
+/** Sugerencias de «Qué vigilar» que se aceptan (las de la tarjeta; la base acota el resto). */
+const MAX_ETIQUETAS_VIGILAR = 8;
+
+/** «Qué vigilar» de un paciente en la entrega (0330). Opcional; se guarda al tocar. */
+export async function guardarVigilarAccion(
+  estanciaId: string,
+  etiquetas: readonly string[],
+  textoLibre: string | null,
+): Promise<RespuestaSalida<VigilarEntrega>> {
+  const limpias = [
+    ...new Set(
+      (Array.isArray(etiquetas) ? etiquetas : [])
+        .filter((x): x is string => typeof x === "string")
+        .map((x) => x.trim().slice(0, 40))
+        .filter(Boolean),
+    ),
+  ].slice(0, MAX_ETIQUETAS_VIGILAR);
+  return conCaptura(estanciaId, (c) =>
+    guardarVigilar(c, { estanciaId, etiquetas: limpias, texto: texto(textoLibre, 280) ?? null }),
   );
 }
 

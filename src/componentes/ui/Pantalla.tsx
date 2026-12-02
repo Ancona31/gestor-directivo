@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { clases } from "./clases";
 import { useMarco } from "./contexto-marco";
 import { Icono } from "./Icono";
@@ -25,7 +25,34 @@ export interface PropsPantalla {
   encabezado?: ReactNode;
   /** lectura: columna de ~720 px · amplio: hasta ~1200 px (tablas). */
   ancho?: "lectura" | "amplio";
+  /**
+   * Encabezado compacto en escritorio (≥ 1024 px): título, subtítulo y `aLaDerecha` en una sola
+   * línea, con las acciones al final de esa misma línea y sin la barra de arriba. En el teléfono
+   * no cambia nada (título grande y barra con sus acciones). Por omisión, apagado.
+   */
+  compactoEscritorio?: boolean;
+  /**
+   * Con `compactoEscritorio`: lo que va a la derecha del título en escritorio (p. ej. un
+   * buscador). En el teléfono va debajo del subtítulo, como `encabezado`.
+   */
+  aLaDerecha?: ReactNode;
   children: ReactNode;
+}
+
+const CONSULTA_ESCRITORIO = "(min-width: 1024px)";
+
+/** ¿Pantalla de escritorio? null en el servidor y al hidratar (no se adivina). */
+function useEscritorio(activo: boolean): boolean | null {
+  return useSyncExternalStore(
+    (avisar) => {
+      if (!activo) return () => {};
+      const mq = window.matchMedia(CONSULTA_ESCRITORIO);
+      mq.addEventListener("change", avisar);
+      return () => mq.removeEventListener("change", avisar);
+    },
+    () => (activo ? window.matchMedia(CONSULTA_ESCRITORIO).matches : false),
+    () => null,
+  );
 }
 
 const anchos = { lectura: "max-w-3xl", amplio: "max-w-6xl" } as const;
@@ -43,8 +70,14 @@ export function Pantalla({
   acciones,
   encabezado,
   ancho = "lectura",
+  compactoEscritorio = false,
+  aLaDerecha,
   children,
 }: PropsPantalla) {
+  // Las acciones se pintan una sola vez: en la barra (teléfono, o sin modo compacto) o al final
+  // de la línea del título (escritorio compacto).
+  const escritorio = useEscritorio(compactoEscritorio);
+  const accionesEnLinea = compactoEscritorio && escritorio === true;
   const tituloRef = useRef<HTMLHeadingElement>(null);
   const [colapsado, setColapsado] = useState(false);
   // Algo pasa por debajo de la barra (cualquier desplazamiento): la barra toma su material para
@@ -85,6 +118,7 @@ export function Pantalla({
             !izquierda &&
             !acciones &&
             "md:hidden",
+          compactoEscritorio && "lg:hidden",
         )}
       >
         <div
@@ -135,18 +169,44 @@ export function Pantalla({
           >
             {titulo}
           </p>
-          <div className="flex flex-1 basis-0 items-center justify-end gap-2">{acciones}</div>
+          <div className="flex flex-1 basis-0 items-center justify-end gap-2">
+            {accionesEnLinea ? null : acciones}
+          </div>
         </div>
       </header>
       <div className={clases("mx-auto flex w-full flex-1 flex-col px-4 sm:px-6", anchos[ancho])}>
-        <div className="pb-4">
-          <h1 ref={tituloRef} className="titulo-grande-colapsable text-titulo-grande text-texto">
-            {titulo}
-          </h1>
-          {subtitulo ? (
-            <p className="mt-0.5 text-subencabezado text-texto-secundario">{subtitulo}</p>
-          ) : null}
-        </div>
+        {compactoEscritorio ? (
+          <div className="pb-4 lg:flex lg:items-center lg:gap-4 lg:pt-5 lg:pb-3">
+            <div className="min-w-0 lg:flex lg:flex-1 lg:flex-wrap lg:items-baseline lg:gap-x-3">
+              <h1
+                ref={tituloRef}
+                className="titulo-grande-colapsable text-titulo-grande text-texto lg:text-titulo-1"
+              >
+                {titulo}
+              </h1>
+              {subtitulo ? (
+                <p className="mt-0.5 text-subencabezado text-texto-secundario lg:mt-0">
+                  {subtitulo}
+                </p>
+              ) : null}
+            </div>
+            {aLaDerecha ? (
+              <div className="max-lg:mt-4 lg:w-80 lg:shrink-0">{aLaDerecha}</div>
+            ) : null}
+            {accionesEnLinea && acciones ? (
+              <div className="flex shrink-0 items-center gap-2 max-lg:hidden">{acciones}</div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="pb-4">
+            <h1 ref={tituloRef} className="titulo-grande-colapsable text-titulo-grande text-texto">
+              {titulo}
+            </h1>
+            {subtitulo ? (
+              <p className="mt-0.5 text-subencabezado text-texto-secundario">{subtitulo}</p>
+            ) : null}
+          </div>
+        )}
         {encabezado ? <div className="pb-4">{encabezado}</div> : null}
         {children}
       </div>

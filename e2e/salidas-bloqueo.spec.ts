@@ -8,7 +8,8 @@ import {
   sesionesDe,
 } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
-import { pacienteEn } from "./apoyo/salidas";
+import { enLaEntrega } from "./apoyo/entrega";
+import { estancia, pacienteEn } from "./apoyo/salidas";
 
 /**
  * Los embudos con el vigilante del bloqueo (0080): si la sesión se bloquea a mitad de un embudo,
@@ -75,18 +76,31 @@ test("egreso a medias: tras el bloqueo vuelve al mismo paso con lo elegido", asy
   await expect(pregunta(page)).toHaveText("Tiene 1 pendiente abierto");
   await bloquearYDesbloquear(page, s, ruta);
   await expect(pregunta(page)).toHaveText("Tiene 1 pendiente abierto");
+  // Listo para alta: la última respuesta egresa (sin revisión, e3-embudos-cortos) con lo que se
+  // eligió antes del bloqueo.
   await opcion(page, /^Ya se resolvieron/).click();
-  await expect(pregunta(page)).toHaveText("Revisa y confirma");
-  await expect(actual(page).locator("#s-medio")).toContainText("Por sus medios");
+  await expect(page.locator("[data-prueba=resultado-salida]:visible")).toHaveText(
+    "Egresado · Alta",
+  );
+  await expect.poll(async () => (await estancia(estanciaId))?.egreso_medio).toBe("propios_medios");
 });
 
 test("entrega a medias: tras el bloqueo vuelve al mismo paciente", async ({ page }) => {
   const s = await sembrarCensoIngreso();
-  await pacienteEn(s, { nombre: `Paciente Prueba Entrega A ${s.sufijo}`, cama: "241" });
-  await pacienteEn(s, { nombre: `Paciente Prueba Entrega B ${s.sufijo}`, cama: "242" });
+  // En la guardia que se entrega (0331), en este orden, a cualquier hora en que corra la prueba.
+  await pacienteEn(s, {
+    nombre: `Paciente Prueba Entrega A ${s.sufijo}`,
+    cama: "241",
+    ingresoEn: enLaEntrega(s.servicioId, 20),
+  });
+  await pacienteEn(s, {
+    nombre: `Paciente Prueba Entrega B ${s.sufijo}`,
+    cama: "242",
+    ingresoEn: enLaEntrega(s.servicioId, 10),
+  });
   await entrarComoResidente(page, s);
   await page.goto("/hoy/entrega");
-  await opcion(page, "Siguiente").click();
+  // Sin portada (2 dic): el primer «Siguiente» ya lleva al segundo paciente.
   await opcion(page, "Siguiente").click();
   const tarjeta = actual(page).locator("article");
   await expect(tarjeta).toContainText(`Paciente Prueba Entrega B ${s.sufijo}`);

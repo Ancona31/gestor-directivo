@@ -202,10 +202,14 @@ export async function cirugiaMayorMarcada(cirugiaId: string): Promise<boolean | 
 
 /**
  * Tras "Ingresar al censo": la pantalla final se queda hasta el toque (prueba 1 de Ángel: no se
- * va sola) y "Ir al censo" lleva al censo con el paciente abierto.
+ * va sola) y "Ir al censo" (o «Listo», el botón único cuando no le falta protocolo) lleva al
+ * censo con el paciente abierto.
  */
 export async function irAlCensoTrasIngresar(page: Page) {
   await expect(page.locator("[data-prueba=resultado-ingreso]")).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("link", { name: "Ir al censo" }).click();
+  await page
+    .getByRole("link", { name: /^(Ir al censo|Listo)$/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
 }

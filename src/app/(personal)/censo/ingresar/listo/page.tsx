@@ -5,7 +5,7 @@ import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estad
 import { espacioIngreso } from "@/componentes/censo/ingreso/borrador-ingreso";
 import { leerCensoDelDia, type PacienteDelCenso } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
-import { formatoDiagnostico } from "@/lib/dominio/censo";
+import { PENDIENTES_PROTOCOLO, formatoDiagnostico } from "@/lib/dominio/censo";
 
 export const metadata: Metadata = { title: "Ingresado · Censo" };
 
@@ -66,6 +66,9 @@ async function Contenido({
               diagnostico: formatoDiagnostico(paciente.diagnostico, ""),
               anulableHasta: paciente.anulableHasta,
               tratanteTemporal: paciente.tratanteTemporal,
+              faltanProtocolo: paciente.pendientes.filter((x) =>
+                PENDIENTES_PROTOCOLO.includes(x.tipo),
+              ).length,
             }
           : null
       }

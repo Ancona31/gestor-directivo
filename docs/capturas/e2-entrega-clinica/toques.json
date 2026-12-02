@@ -1,0 +1,13 @@
+{
+  "despues": {
+    "toques": 19,
+    "tarjetas": 16,
+    "graves": 4
+  },
+  "antes": {
+    "toques": 25,
+    "portadas": 7,
+    "pacientes": 15,
+    "gravesQueNoSalian": 2
+  }
+}

@@ -15,15 +15,21 @@ import {
 } from "./columnas";
 
 describe("orden de columnas del censo", () => {
-  it("fábrica: NSS, agregado, nombre, edad y lo demás como estaba; sin la cama", () => {
-    expect(COLUMNAS_ORDENABLES.slice(0, 4)).toEqual(["nss", "agregado", "nombre", "edad"]);
+  it("fábrica (0350): nombre, diagnóstico, estado, pendientes, médico y lo demás; sin la cama", () => {
+    expect(COLUMNAS_ORDENABLES.slice(0, 5)).toEqual([
+      "nombre",
+      "diagnostico",
+      "estado",
+      "pendientes",
+      "medico",
+    ]);
     expect(COLUMNAS_ORDENABLES).not.toContain("cama");
     expect(esOrdenDeFabrica(normalizarOrden(null))).toBe(true);
   });
 
   it("normaliza lo que venga: quita desconocidas y repetidas y completa en orden de fábrica", () => {
     const o = normalizarOrden(["nombre", "cama", "nombre", 3, "inventada", "nss"]);
-    expect(o.slice(0, 3)).toEqual(["nombre", "nss", "agregado"]);
+    expect(o.slice(0, 3)).toEqual(["nombre", "nss", "diagnostico"]);
     expect(o).toHaveLength(COLUMNAS_ORDENABLES.length);
     expect(new Set(o).size).toBe(o.length);
     expect(normalizarOrden("x")).toEqual([...COLUMNAS_ORDENABLES]);
@@ -62,16 +68,16 @@ describe("orden de columnas del censo", () => {
     // «#» va apagada de fábrica (decisión del 1 dic): no sale.
     expect(columnasDelImpreso([]).slice(0, 7)).toEqual([
       "cama",
-      "nss",
-      "agregado",
       "nombre",
-      "edad",
-      "genero",
-      "ingreso",
+      "diagnostico",
+      "estado",
+      "pendientes",
+      "medico",
+      "nss",
     ]);
     expect(columnasDelImpreso([])).not.toContain("numero");
     // Prendida por el jefe, sale en su lugar.
-    expect(columnasDelImpreso([], []).slice(0, 7)).toContain("numero");
+    expect(columnasDelImpreso([], []).slice(0, 11)).toContain("numero");
     const c = columnasDelImpreso(["diagnostico", "labs", "nombre"]);
     expect(c.slice(0, 4)).toEqual(["cama", "diagnostico", "laboratorios", "nombre"]);
     // Hb y laboratorios comparten la celda impresa: una sola vez.
@@ -87,6 +93,25 @@ describe("orden de columnas del censo", () => {
     expect(c).toContain("laboratorios");
     expect(columnasDelImpreso([], ["hb", "labs"])).not.toContain("laboratorios");
     expect(c.slice(0, 3)).toEqual(["cama", "diagnostico", "nombre"]);
+  });
+
+  it("el impreso no lleva las colapsadas (punto 19 del 2 dic); la cama y el nombre siempre", () => {
+    const c = columnasDelImpreso([], undefined, [
+      "diagnostico",
+      "pendientes",
+      "nss",
+      "nombre",
+      "cama",
+    ]);
+    expect(c).not.toContain("diagnostico");
+    expect(c).not.toContain("pendientes");
+    expect(c).not.toContain("nss");
+    expect(c.slice(0, 3)).toEqual(["cama", "nombre", "estado"]);
+    // Hb colapsada y laboratorios abierta: la celda sigue; las dos colapsadas, no.
+    expect(columnasDelImpreso([], undefined, ["hb"])).toContain("laboratorios");
+    expect(columnasDelImpreso([], undefined, ["hb", "labs"])).not.toContain("laboratorios");
+    // Sin colapsadas, igual que antes.
+    expect(columnasDelImpreso([], undefined, [])).toEqual(columnasDelImpreso([]));
   });
 
   it("las apagadas: claves conocidas, nombre y NSS nunca, de fábrica solo «#»", () => {

@@ -34,6 +34,22 @@ export interface EntregaRegistrada {
   guardia_recibe: { id: string; nombre: string } | null;
   /** La cerró alguien de la guardia que recibía: nadie de la que entregaba estuvo (0219). */
   cerro_quien_recibe?: boolean;
+  /**
+   * «Recibido» de la guardia que entra (0330): quién y cuándo; null «Sin acuse». `automatico`: la
+   * cerró la propia guardia que recibe y su cierre es el acuse.
+   */
+  recibida?: AcuseEntrega | null;
+  /** Cuántos pacientes llevan «qué vigilar» en esta entrega (0330). */
+  vigilar?: number;
+  /** Día del corte del relevo que entregó (AAAA-MM-DD): su periodo, para el historial (0331). */
+  relevo?: string | null;
+}
+
+/** El acuse «Recibido» de una entrega (0330). */
+export interface AcuseEntrega {
+  por: { id: string; nombre: string };
+  en: string;
+  automatico: boolean;
 }
 
 /**
@@ -47,13 +63,19 @@ export interface EstadoEntrega {
   corte: string;
   entrega: { id: string; nombre: string } | null;
   recibe: { id: string; nombre: string } | null;
+  /** Desde cuándo se puede cerrar: las 05:00 del día del corte en la hora del servicio (0330). */
+  inicio?: string | null;
   /** Instante límite para cerrarla (la hora de corte del servicio en el día del corte). */
   limite?: string | null;
+  /** Todavía no son las 05:00: no se cierra (0330, también en la base). */
+  antes_de_hora?: boolean;
   /** Pasó la hora de corte sin cerrarla: «No se entregó». */
   vencida?: boolean;
   /** Qué guardia la cierra: la que entrega o, si nadie de ella estuvo, la que recibe. */
   cierra?: "entrega" | "recibe" | null;
   puedo_cerrar: boolean;
+  /** Quien mira es de la guardia que recibe y la entrega cerrada aún no tiene acuse (0330). */
+  puedo_recibir?: boolean;
   cerrada: EntregaRegistrada | null;
 }
 
@@ -90,7 +112,7 @@ export async function leerGuardiaYVentana(
   if (guardia.error || !guardia.data) return { guardia: null, ventana: null };
   const g = guardia.data as unknown as Omit<GuardiaEn, "entrega">;
   const e = estado.error || !estado.data ? null : (estado.data as unknown as EstadoEntrega);
-  const ventana = e ? ventanaDeEntrega(g.relevo?.corte, e.limite) : null;
+  const ventana = e ? ventanaDeEntrega(g.relevo?.corte, e.limite, e.inicio) : null;
   if (!g.configurada) return { guardia: null, ventana };
   return { guardia: { ...g, entrega: e }, ventana };
 }
@@ -152,4 +174,62 @@ export async function configurarCorteEntrega(
     .rpc("fn_configurar_corte_entrega", { p_hora: hora });
   if (error) throw errorCenso(error);
   return String(data);
+}
+
+/**
+ * La última entrega cerrada del servicio, con su acuse (0330): el historial que se lee en la
+ * entrega fuera del horario («Guardia A → Guardia B · 07:40 · Recibida por … a las …»). Con la
+ * sesión de quien mira (RLS del servicio); null si no hay o no se pudo leer.
+ */
+export async function leerUltimaEntrega(
+  cliente: ClienteSupabase,
+): Promise<EntregaRegistrada | null> {
+  const { data, error } = await cliente
+    .from("entregas_guardia")
+    .select(
+      "id, entregada_en, pacientes, relevo, guardia_entrega_id, guardia_recibe_id, cerro_quien_recibe",
+    )
+    .order("entregada_en", { ascending: false })
+    .limit(1);
+  const e = error ? null : data?.[0];
+  if (!e) return null;
+  const ids = [e.guardia_entrega_id, e.guardia_recibe_id].filter((x): x is string => !!x);
+  const [guardias, acuse] = await Promise.all([
+    ids.length
+      ? cliente.from("guardias").select("id, nombre").in("id", ids)
+      : Promise.resolve({ data: [] as { id: string; nombre: string }[], error: null }),
+    cliente
+      .from("acuses_entrega")
+      .select("recibio_por, recibido_en, automatico")
+      .eq("entrega_id", e.id)
+      .maybeSingle(),
+  ]);
+  const nombre = new Map((guardias.data ?? []).map((g) => [g.id, g.nombre]));
+  const guardia = (id: string | null) => {
+    const n = id ? nombre.get(id) : undefined;
+    return id && n ? { id, nombre: n } : null;
+  };
+  let recibida: AcuseEntrega | null = null;
+  if (acuse.data) {
+    const { data: p } = await cliente
+      .from("personal")
+      .select("id, nombre_completo")
+      .eq("id", acuse.data.recibio_por)
+      .maybeSingle();
+    recibida = {
+      por: { id: acuse.data.recibio_por, nombre: p?.nombre_completo ?? "alguien de la guardia" },
+      en: acuse.data.recibido_en,
+      automatico: acuse.data.automatico,
+    };
+  }
+  return {
+    id: e.id,
+    entregada_en: e.entregada_en,
+    pacientes: e.pacientes,
+    guardia_entrega: guardia(e.guardia_entrega_id),
+    guardia_recibe: guardia(e.guardia_recibe_id),
+    cerro_quien_recibe: e.cerro_quien_recibe,
+    relevo: e.relevo,
+    recibida,
+  };
 }

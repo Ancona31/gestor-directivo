@@ -197,7 +197,7 @@ test("la pantalla final del ingreso espera el toque y cada botón lleva a donde 
   await expect(page.getByText("En unos segundos")).toHaveCount(0);
   const estancia = new URL(listo).searchParams.get("e");
 
-  await page.getByRole("link", { name: "Completar protocolo" }).click();
+  await page.getByRole("link", { name: /^Completar protocolo/ }).click();
   await expect(page).toHaveURL(new RegExp(`/censo/${estancia}/protocolo$`));
   await page.goto(listo);
   await page.getByRole("link", { name: "Ingresar otro paciente" }).click();

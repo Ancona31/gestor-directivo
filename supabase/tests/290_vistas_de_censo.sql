@@ -1,6 +1,6 @@
 -- Pruebas de 0290: «Mi vista» del censo, por persona y servicio, solo presentación.
 -- Adversaria: cada papel intenta leer, escribir o borrar la vista ajena por la tabla y por las
--- funciones; la computadora del piso no guarda; la vista no toca la configuración del servicio.
+-- funciones; la computadora del piso guarda la de quien la desbloqueó (0351); la vista no toca la configuración del servicio.
 -- Dos unidades: la vecina no ve ni toca nada. Sin depender de la hora.
 begin;
 set constraints all immediate;
@@ -147,7 +147,7 @@ begin
     'la de Res Uno sigue igual';
 end $$;
 
--- ── 3. Computadora del piso: no hay de quién, no se guarda ni lee nada ────────
+-- ── 3. Computadora del piso desbloqueada por Res Dos: la de Res Dos (0351; antes no guardaba) ──
 select pg_temp.como('00000000-0000-0000-0000-0000000290d3');
 set local role authenticated;
 do $$
@@ -155,17 +155,16 @@ declare r jsonb;
 begin
   assert app.servicio_id() = '00000000-0000-0000-0000-0000000290b1', 'la computadora está desbloqueada';
   r := app.fn_mi_vista_censo();
-  assert r = '{"vista": null, "pestana": "oficial", "editable": false}', 'piso: ' || r::text;
-  assert not exists (select from public.vistas_de_censo), 'ni la de quien la desbloqueó';
-  assert app.fn_guardar_pestana_censo('mi_vista') = 'mi_vista', 'la pestaña no falla, pero no se guarda';
+  assert r = '{"vista": {"ocultas": ["labs"]}, "pestana": "oficial", "editable": true}', 'piso: ' || r::text;
+  assert (select count(*) from public.vistas_de_censo) = 1, 'solo la de quien la desbloqueó';
+  assert app.fn_guardar_pestana_censo('mi_vista') = 'mi_vista';
 end $$;
-select pg_temp.debe_fallar($q$select app.fn_guardar_vista_censo('{"ocultas": []}')$q$, 'el piso no guarda');
 reset role;
 do $$
 begin
   assert (select pestana from public.vistas_de_censo
-           where personal_id = '00000000-0000-0000-0000-0000000290e2') = 'oficial',
-    'la pestaña de Res Dos no cambió desde la computadora del piso';
+           where personal_id = '00000000-0000-0000-0000-0000000290e2') = 'mi_vista',
+    'la pestaña de Res Dos se guardó desde la computadora del piso';
 end $$;
 
 -- ── 4. Jefe de A: la suya, sin ver las de su personal ─────────────────────────

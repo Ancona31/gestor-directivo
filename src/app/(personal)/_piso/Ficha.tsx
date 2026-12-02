@@ -38,6 +38,7 @@ import {
   inicioRelojMeta,
   esPendienteDeDiagnostico,
   nacimiento,
+  siguientePaso,
   textoVigencia,
   vigenciaEnAtencion,
   type RenglonHistorial,
@@ -72,7 +73,9 @@ import {
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { OpcionesPendiente } from "./AnularPendiente";
 import { usePiso } from "./contexto";
+import { leyendaDeQuienPide, ParaResidente, usePedidoMedicoBase } from "./PedirPendiente";
 import { useDetallesPersonal } from "./detalles-personal";
+import { registrarPaso } from "./barra-sigue";
 import { LabsPorBateria } from "./LabsPorBateria";
 import {
   AlertasEnLinea,
@@ -81,6 +84,7 @@ import {
   fechaCorta,
   hora,
   ICONO_GRUPO,
+  rutaSiguientePaso,
   textoCama,
   textoEnProceso,
   TextoAntiguedad,
@@ -350,6 +354,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                       estanciaId: p.estancia_id,
                       tipo: x.tipo,
                       paciente: p.paciente.nombre,
+                      enFicha: true,
                     })
         }
         inicio={
@@ -381,6 +386,24 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     );
   }
 
+  // El siguiente paso con lo palomeado aquí (antes de que conteste el servidor): el botón azul y
+  // la barra «Sigue» ya no ofrecen lo que se acaba de hacer. Sin nada palomeado, el del servidor.
+  const [abiertaEn] = useState(() => new Date());
+  const paso =
+    pendientes.length === p.pendientes.length
+      ? p.siguientePaso
+      : siguientePaso({ ...p, pendientes }, abiertaEn);
+  // La barra «Sigue» ofrece lo siguiente de la ficha que está a la vista.
+  const resolverRef = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    registrarPaso(p.estancia_id, {
+      paso,
+      ruta: rutaSiguientePaso(paso.accion, p.estancia_id),
+      alTocar: paso.accion === "resolver_pendientes" ? () => resolverRef.current() : undefined,
+    });
+    return () => registrarPaso(p.estancia_id, null);
+  }, [p.estancia_id, paso]);
+
   /** Paso "resolver pendientes": uno solo se resuelve en un toque; varios, se va a la lista. */
   function resolverDesdePaso() {
     if (pendientes.length === 1) {
@@ -398,7 +421,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       piso.resolver(
         x.id,
         p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo],
-        { estanciaId: p.estancia_id, tipo: x.tipo, paciente: p.paciente.nombre },
+        { estanciaId: p.estancia_id, tipo: x.tipo, paciente: p.paciente.nombre, enFicha: true },
       );
       return;
     }
@@ -406,6 +429,10 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     lista?.scrollIntoView({ behavior: "smooth", block: "center" });
     lista?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
   }
+
+  useEffect(() => {
+    resolverRef.current = resolverDesdePaso;
+  });
 
   function quitarGrave() {
     const motivo = p.grave_motivo ?? "Grave";
@@ -605,14 +632,12 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       ) : (
         <>
           <BotonSiguientePaso
-            paso={p.siguientePaso}
+            paso={paso}
             estanciaId={p.estancia_id}
-            alTocar={
-              p.siguientePaso.accion === "resolver_pendientes" ? resolverDesdePaso : undefined
-            }
+            alTocar={paso.accion === "resolver_pendientes" ? resolverDesdePaso : undefined}
             ocupado={ocupado}
           />
-          {p.siguientePaso.accion === "egresar" && p.estadoEfectivo !== "alta_demorada" ? (
+          {paso.accion === "egresar" && p.estadoEfectivo !== "alta_demorada" ? (
             <EnlaceTransicion
               href={`/censo/${p.estancia_id}/alta-demorada`}
               transicion="presentar"
@@ -621,16 +646,11 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               ¿No puede irse aún?
             </EnlaceTransicion>
           ) : null}
-          {/* Ronda del 2-dic (punto 15): a la vista y a un toque, no al final de la lista. */}
-          <button
-            type="button"
-            data-agregar-pendiente=""
-            onClick={() => setModalAgregar(true)}
-            className="boton-resorte esquina-continua -mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-[1.125rem] bg-relleno px-4 text-cuerpo font-semibold text-acento active:bg-relleno-fuerte"
-          >
-            <Icono nombre="mas" tamano={18} grosor={2.4} />
-            Agregar pendiente
-          </button>
+          <AccionesFicha
+            p={p}
+            egresarEsPrincipal={paso.accion === "egresar"}
+            alAgregar={() => setModalAgregar(true)}
+          />
           {p.anulableHasta ? (
             <AnularIngreso
               estanciaId={p.estancia_id}
@@ -853,16 +873,6 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                         : "Fecha, hora y folio"
                     }
                   />
-                  {!p.fuera && !camaAjena(p) ? (
-                    // Estado temporal: su cama queda apartada (no es "Pasa a otro servicio").
-                    <FilaAccion
-                      href={`/censo/${p.estancia_id}/fuera`}
-                      icono="salir"
-                      color="gris"
-                      titulo="Sale de la unidad"
-                      detalle="Estudio o interconsulta en otra unidad · su cama queda apartada"
-                    />
-                  ) : null}
                   <FilaAccion
                     href={`/censo/${p.estancia_id}/otro-servicio`}
                     icono="edificio"
@@ -887,13 +897,6 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                       }
                     />
                   ) : null}
-                  <FilaAccion
-                    href={`/censo/${p.estancia_id}/egreso`}
-                    icono="salir"
-                    color="verde"
-                    titulo="Egresar"
-                    detalle="Alta, defunción, traslado o alta voluntaria"
-                  />
                 </Lista>
 
                 {piso.esJefe ? (
@@ -1075,6 +1078,67 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   );
 }
 
+/**
+ * Acciones de la ficha a la mano (mesa de Piso, propuesta 7; entrevista del 2-dic): bajo el botón
+ * azul de «qué sigue», que sigue siendo el único principal, una fila compacta de secundarias:
+ * Agregar pendiente, Sale de la unidad y Egresar (antes al fondo, dentro de «Más»). Egresar no se
+ * repite cuando ya es el botón azul; Sale de la unidad, solo con su cama propia y en la unidad.
+ */
+function AccionesFicha({
+  p,
+  egresarEsPrincipal,
+  alAgregar,
+}: {
+  p: PacienteDelCenso;
+  egresarEsPrincipal: boolean;
+  alAgregar: () => void;
+}) {
+  const salir = !p.fuera && !camaAjena(p);
+  const n = 1 + (salir ? 1 : 0) + (egresarEsPrincipal ? 0 : 1);
+  const estilo =
+    "boton-resorte esquina-continua flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-[1.125rem] bg-relleno px-1.5 py-1.5 text-center text-pie leading-tight font-semibold text-acento active:bg-relleno-fuerte";
+  return (
+    <div
+      role="group"
+      aria-label="Acciones del paciente"
+      data-acciones-ficha=""
+      className={clases(
+        "-mt-1 grid gap-2",
+        n === 3 ? "grid-cols-3" : n === 2 ? "grid-cols-2" : "grid-cols-1",
+      )}
+    >
+      {/* Ronda del 2-dic (punto 15): a la vista y a un toque, no al final de la lista. */}
+      <button type="button" data-agregar-pendiente="" onClick={alAgregar} className={estilo}>
+        <Icono nombre="mas" tamano={18} grosor={2.4} />
+        Agregar pendiente
+      </button>
+      {salir ? (
+        // Estado temporal: su cama queda apartada (no es "Pasa a otro servicio").
+        <EnlaceTransicion
+          href={`/censo/${p.estancia_id}/fuera`}
+          transicion="presentar"
+          data-accion-ficha="fuera"
+          className={estilo}
+        >
+          <Icono nombre="salir" tamano={18} grosor={2.2} />
+          Sale de la unidad
+        </EnlaceTransicion>
+      ) : null}
+      {egresarEsPrincipal ? null : (
+        <EnlaceTransicion
+          href={`/censo/${p.estancia_id}/egreso`}
+          transicion="presentar"
+          data-accion-ficha="egresar"
+          className={estilo}
+        >
+          <Icono nombre="puerta" tamano={18} grosor={2.2} />
+          Egresar
+        </EnlaceTransicion>
+      )}
+    </div>
+  );
+}
+
 function FilaAccion({
   href,
   icono,
@@ -1116,7 +1180,25 @@ export function AgregarPendiente({
   const [texto, setTexto] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
+  // Médico de base (0352): lo que agrega queda a su nombre y lo puede asignar a un residente.
+  const pedido = usePedidoMedicoBase(abierto);
+  const ocupado = guardando || pedido.pidiendo;
+  function pedirComoMedicoBase(que: { tipo: TipoPendiente } | { texto: string }) {
+    pedido.pedir(p.estancia_id, que, (r) => {
+      if (!r.ok) {
+        setError(r.error);
+        return;
+      }
+      setTexto("");
+      setError(null);
+      alCerrar();
+    });
+  }
   function guardar() {
+    if (pedido.medicoBase) {
+      pedirComoMedicoBase({ texto });
+      return;
+    }
     iniciar(async () => {
       const r = await crearPendienteLibreAccion(p.estancia_id, texto);
       if (!r.ok) {
@@ -1144,13 +1226,15 @@ export function AgregarPendiente({
       descripcion={
         piso.esJefe
           ? `${p.paciente.nombre} · al equipo le aparece como nuevo, marcado como del jefe`
-          : p.paciente.nombre
+          : pedido.medicoBase
+            ? `${p.paciente.nombre} · ${leyendaDeQuienPide(pedido.nombre)}`
+            : p.paciente.nombre
       }
       tamano="chico"
       cerrarConVelo={!texto}
       acciones={
         <>
-          <Boton onClick={guardar} cargando={guardando} disabled={!texto.trim()}>
+          <Boton onClick={guardar} cargando={ocupado} disabled={!texto.trim()}>
             Agregar
           </Boton>
           <Boton variante="gris" onClick={alCerrar}>
@@ -1176,6 +1260,14 @@ export function AgregarPendiente({
           autoFocus
           enterKeyHint="done"
         />
+        {pedido.medicoBase ? (
+          <ParaResidente
+            residentes={pedido.residentes}
+            para={pedido.para}
+            alElegir={pedido.setPara}
+            deshabilitado={ocupado}
+          />
+        ) : null}
         {rapidos.length > 0 ? (
           <div className="flex flex-col gap-2" role="group" aria-label="Pendientes rápidos">
             <p className="px-1 text-pie text-texto-secundario">O uno rápido, con un toque</p>
@@ -1186,8 +1278,10 @@ export function AgregarPendiente({
                   <button
                     key={t}
                     type="button"
-                    disabled={guardando}
-                    onClick={() => agregarRapido(t)}
+                    disabled={ocupado}
+                    onClick={() =>
+                      pedido.medicoBase ? pedirComoMedicoBase({ tipo: t }) : agregarRapido(t)
+                    }
                     className="boton-resorte inline-flex h-9 items-center gap-2 rounded-full bg-superficie pr-3.5 pl-1.5 text-subencabezado text-texto disabled:opacity-50"
                   >
                     <IconoRecuadro

@@ -47,6 +47,7 @@ import {
   valorTarea,
   type TareasOptimistas,
 } from "./tareas-optimistas";
+import { mostrarSigue } from "./barra-sigue";
 
 interface AvisoPiso {
   titulo: string;
@@ -67,6 +68,11 @@ export interface ContextoPendiente {
   estanciaId: string;
   tipo: TipoPendiente;
   paciente?: string;
+  /**
+   * Se palomeó en la ficha: el aviso es la barra «Sigue» (abajo, con «Deshacer» y lo siguiente
+   * de ese paciente) en vez del aviso de arriba.
+   */
+  enFicha?: boolean;
 }
 
 interface ValorPiso {
@@ -272,6 +278,47 @@ export function ProveedorPiso({
           return;
         }
         const tipoFoto = de && pendienteConFoto(de.tipo) ? de.tipo : null;
+        const tomarFotoDe =
+          de && tipoFoto
+            ? () =>
+                foto.current?.tomar({
+                  pendienteId,
+                  estanciaId: de.estanciaId,
+                  tipo: tipoFoto,
+                  paciente: de.paciente,
+                })
+            : null;
+        if (de?.enFicha) {
+          // Barra «Sigue» (mesa de Piso, paquete 1): lo hecho, «Deshacer» y lo siguiente.
+          mostrar(null);
+          mostrarSigue({
+            titulo: "Resuelto",
+            detalle: r.valor.siguiente ? `${texto} · sigue "¿ya se tomaron?"` : texto,
+            estanciaId: de.estanciaId,
+            conIcono:
+              tipoFoto && tomarFotoDe
+                ? {
+                    etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
+                    texto: "Foto",
+                    icono: "camara",
+                    alElegir: tomarFotoDe,
+                  }
+                : null,
+            deshacer: {
+              hacer: async () => {
+                const d = await deshacerPendienteAccion(pendienteId);
+                if (!d.ok) {
+                  if (d.sesionVencida) setSesionVencida(true);
+                  return d.error;
+                }
+                quitar(pendienteId);
+                return null;
+              },
+            },
+            textoDeshecho: `Se deshizo · ${texto}`,
+          });
+          return;
+        }
         mostrar({
           titulo: "Resuelto",
           mensaje: r.valor.siguiente ? `${texto} · sigue "¿ya se tomaron?"` : texto,

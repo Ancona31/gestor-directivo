@@ -35,19 +35,23 @@ export interface VentanaEntrega {
  *
  * Se arma con lo que ya calcula la base en la zona de la unidad, sin zona en la app:
  *  - `corteRelevo`: el instante de las 07:00 del relevo (app.guardia_en → relevo.corte);
- *  - `limite`: el instante de la hora de corte de ese día (app.estado_entrega → limite).
- * El inicio son las 07:00 menos la distancia de pared entre las 05:00 y las 07:00.
+ *  - `limite`: el instante de la hora de corte de ese día (app.estado_entrega → limite);
+ *  - `inicioBase`: el instante de las 05:00 que la base ya exige al cerrar (app.estado_entrega →
+ *    inicio, 0330). Si llega, manda: la pantalla abre justo cuando la base deja cerrar.
+ * Sin `inicioBase`, el inicio son las 07:00 menos la distancia de pared entre las 05:00 y las 07:00.
  */
 export function ventanaDeEntrega(
   corteRelevo: string | null | undefined,
   limite: string | null | undefined,
+  inicioBase?: string | null,
 ): VentanaEntrega | null {
   const corte = corteRelevo ? Date.parse(corteRelevo) : NaN;
   if (!Number.isFinite(corte)) return null;
   const antes = (minutosDe(HORA_DEL_RELEVO) - minutosDe(ENTREGA_HORA_INICIO)) * MINUTO;
   const fin = limite ? Date.parse(limite) : NaN;
+  const inicio = inicioBase ? Date.parse(inicioBase) : NaN;
   return {
-    inicio: new Date(corte - antes).toISOString(),
+    inicio: new Date(Number.isFinite(inicio) ? inicio : corte - antes).toISOString(),
     fin: new Date(Number.isFinite(fin) ? fin : corte + CORTE_DE_FABRICA_MIN * MINUTO).toISOString(),
   };
 }
@@ -70,6 +74,45 @@ export function hastaElCambio(v: VentanaEntrega | null | undefined, ahora: numbe
   if (ahora < inicio) return inicio - ahora;
   if (ahora < fin) return fin - ahora;
   return null;
+}
+
+// ── Periodo de la guardia que se entrega (0331) ─────────────────────────────────
+
+const MESES_CORTOS = [
+  "ene",
+  "feb",
+  "mar",
+  "abr",
+  "may",
+  "jun",
+  "jul",
+  "ago",
+  "sep",
+  "oct",
+  "nov",
+  "dic",
+];
+
+/** «1 dic» de una fecha AAAA-MM-DD (sin zona: es una fecha de pared). */
+function diaCorto(fecha: string): string {
+  const [, m, d] = fecha.split("-").map(Number);
+  return `${d} ${MESES_CORTOS[m - 1]}`;
+}
+
+/**
+ * «Guardia del 1 dic 07:00 al 2 dic 07:00»: el periodo que cubre la entrega del relevo `corte`
+ * (AAAA-MM-DD), de las 07:00 del día anterior a las 07:00 del corte, en la hora del servicio. Lo
+ * de la guardia entrante (después de las 07:00 del corte) es de la siguiente entrega.
+ */
+export function textoPeriodoDelRelevo(corte: string | null | undefined): string {
+  if (!corte || !/^\d{4}-\d{2}-\d{2}$/.test(corte)) return "";
+  const t = Date.UTC(
+    Number(corte.slice(0, 4)),
+    Number(corte.slice(5, 7)) - 1,
+    Number(corte.slice(8, 10)),
+  );
+  const antes = new Date(t - 86_400_000).toISOString().slice(0, 10);
+  return `Guardia del ${diaCorto(antes)} 07:00 al ${diaCorto(corte)} 07:00`;
 }
 
 // ── Hora de corte a la vista durante la entrega (defecto D7) ────────────────────

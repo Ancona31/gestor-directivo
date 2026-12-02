@@ -31,7 +31,7 @@ import { ventanaDeEntrega, type VentanaEntrega } from "@/lib/dominio/entrega";
  * (última, anterior, «No se entregó» del mes) se ve siempre; solo el enlace depende de la hora.
  */
 const ventanaDe = (g: GuardiaEn | null | undefined): VentanaEntrega | null | undefined =>
-  g ? ventanaDeEntrega(g.relevo.corte, g.entrega?.limite) : undefined;
+  g ? ventanaDeEntrega(g.relevo.corte, g.entrega?.limite, g.entrega?.inicio) : undefined;
 
 const RUTA_HOY = "/hoy";
 const RUTA_CENSO = "/censo";
@@ -457,9 +457,25 @@ function Escritorio({
                       : ""}{" "}
                     · cerrada{ultima.cerroQuienRecibe ? " por quien recibía" : ""}
                   </p>
+                  {/* «Recibido» de la guardia que entra (0330): quién y a qué hora, o «Sin acuse». */}
+                  <p
+                    data-acuse-entrega={ultima.recibida ? "recibida" : "sin-acuse"}
+                    className={`mt-0.5 flex items-center gap-1.5 text-[0.8125rem] ${
+                      ultima.recibida ? "text-verde-texto" : "text-texto-secundario"
+                    }`}
+                  >
+                    <Icono
+                      nombre={ultima.recibida ? "cheque" : "reloj"}
+                      tamano={13}
+                      grosor={2.4}
+                      className="shrink-0"
+                    />
+                    {ultima.acuse}
+                  </p>
                   {anterior ? (
                     <p className="mt-1.5 pt-1.5 text-[0.8125rem] text-texto-secundario shadow-[inset_0_0.5px_0_var(--color-separador)]">
-                      Anterior: {cuandoCorto(anterior.en, ahora)} · {anterior.de} → {anterior.a}
+                      Anterior: {cuandoCorto(anterior.en, ahora)} · {anterior.de} → {anterior.a} ·{" "}
+                      {anterior.recibida ? "recibida" : "sin acuse"}
                     </p>
                   ) : null}
                 </>
@@ -612,6 +628,16 @@ function Telefono({
   const [ultima] = t.entregas;
   const cuentaMes = textoEntregasNoHechas(noHechas);
   const deHoy = estadoDeLaEntrega(guardia?.entrega, ahora);
+  // «Recibido» (0330) de la entrega que se muestra: la de hoy si ya se cerró o, sin relevo, la última.
+  const acuseTelefono =
+    ultima && !fallas.entregas && (deHoy ? deHoy.cerrada : true) ? (
+      <small
+        data-acuse-entrega={ultima.recibida ? "recibida" : "sin-acuse"}
+        className="block truncate text-[0.75rem] text-texto-secundario"
+      >
+        {ultima.acuse}
+      </small>
+    ) : null;
   const resumenAvisos = [
     accesos.dispositivosNuevos
       ? plural(accesos.dispositivosNuevos, "dispositivo nuevo", "dispositivos nuevos")
@@ -745,6 +771,7 @@ function Telefono({
                           ? `${cuandoCorto(ultima.en, ahora)} · ${ultima.de} → ${ultima.a}`
                           : "Aún sin entregas"}
                   </small>
+                  {acuseTelefono}
                   {cuentaMes ? (
                     <small
                       data-entregas-no-hechas=""
@@ -772,6 +799,7 @@ function Telefono({
                         ? `${cuandoCorto(ultima.en, ahora)} · ${ultima.de} → ${ultima.a}`
                         : "Aún sin entregas"}
                 </small>
+                {acuseTelefono}
                 {cuentaMes ? (
                   <small
                     data-entregas-no-hechas=""

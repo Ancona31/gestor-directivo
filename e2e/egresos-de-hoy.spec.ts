@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { devices, expect, test, webkit, type Page } from "@playwright/test";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
+import { enLaEntrega } from "./apoyo/entrega";
 import { pacienteEn } from "./apoyo/salidas";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
@@ -50,6 +51,10 @@ const segmento = (page: Page, texto: string) =>
     .filter({ visible: true })
     .locator("label")
     .filter({ hasText: new RegExp(`^${texto}$`) });
+
+/** En el teléfono los filtros rápidos son chips a la vista (entrevista del 2 dic, punto 18). */
+const chip = (page: Page, clave: string) =>
+  page.locator(`[data-chips-rapidos]:visible [data-chip="${clave}"]`);
 
 /** Hora de pared «AAAA-MM-DDTHH:MM» de un instante en una zona. */
 function pared(ms: number, zona: string): string {
@@ -218,7 +223,7 @@ test("teléfono 390: la lista equivalente, con la marca y quién lo registró", 
   const e = await escenario();
   await entrarComoResidente(page, e.s);
   await page.goto("/censo");
-  await segmento(page, "Egresos").click();
+  await chip(page, "egresos").click();
   const lista = page.locator("[data-egreso-de-hoy]");
   await expect(lista).toHaveCount(3);
   await expect(page.getByText("Egresos de hoy · 2")).toBeVisible();
@@ -235,7 +240,7 @@ test("teléfono 390: la lista equivalente, con la marca y quién lo registró", 
   await foto(page, "390-egresos-de-hoy");
 });
 
-test("WebKit iPhone: el segmento «Egresos» de un toque y la lista", async ({ baseURL }) => {
+test("WebKit iPhone: el chip «Egresos» de un toque y la lista", async ({ baseURL }) => {
   test.skip(process.env.E2E_WEBKIT === "0", "E2E_WEBKIT=0");
   const e = await escenario();
   const navegador = await webkit.launch({
@@ -252,7 +257,7 @@ test("WebKit iPhone: el segmento «Egresos» de un toque y la lista", async ({ b
     const page = await ctx.newPage();
     await entrarComoResidente(page, e.s);
     await page.goto("/censo");
-    await segmento(page, "Egresos").tap();
+    await chip(page, "egresos").tap();
     await expect(page.locator("[data-egreso-de-hoy]")).toHaveCount(3);
     await expect(page.getByText("Egresos de hoy · 2")).toBeVisible();
     await foto(page, "390-egresos-de-hoy-webkit-oscuro");
@@ -266,22 +271,41 @@ test("entrega de guardia: sus egresos con la hora real y la marca «registrado d
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const e = await escenario();
+  // La entrega lee los egresos de la guardia que se entrega (0331: de las 07:00 del día anterior
+  // al corte a las 07:00 del corte), no de la que está en curso: dos egresos dentro de ese periodo,
+  // a cualquier hora en que corra la prueba. Uno de hace 3 h más (siempre con su marca).
+  const d = await dispositivoDe(e.s.servicioId, e.s.residente);
+  const enGuardia = { nombre: `Paciente Prueba En Guardia ${e.s.sufijo}` };
+  const tardeGuardia = { nombre: `Paciente Prueba Tarde Guardia ${e.s.sufijo}` };
+  for (const [p, min] of [
+    [enGuardia, 5],
+    [tardeGuardia, 185],
+  ] as const) {
+    const { estanciaId } = await pacienteEn(e.s, { nombre: p.nombre, ingresoHaceHoras: 40 });
+    const { error } = await d.schema("app").rpc("fn_egresar_censo", {
+      p_estancia: estanciaId,
+      p_tipo: "alta",
+      p_medio: "propios_medios",
+      p_egreso_en: enLaEntrega(e.s.servicioId, min),
+    } as never);
+    if (error) throw new Error(`egreso: ${error.message}`);
+  }
   await entrarComoResidente(page, e.s);
   await page.goto("/hoy/entrega");
   const siguiente = page.locator("#f-siguiente");
   const bloque = page.locator("[data-egresos-guardia]");
-  await expect(siguiente).toBeVisible();
-  // Recorre las portadas y pacientes hasta la revisión final.
+  await expect(siguiente.or(bloque).first()).toBeVisible();
+  // Recorre los pacientes (sin portadas, 2 dic) hasta la revisión final.
   for (let i = 0; i < 40 && !(await bloque.isVisible()); i++) {
     if (await siguiente.isVisible()) await siguiente.click();
     await page.waitForTimeout(300);
   }
   await expect(bloque).toBeVisible();
-  await expect(bloque).toContainText(e.ahora.nombre);
-  // El de hace 3 h siempre lleva marca: «registrado después» o, si salió antes de las 07:00,
-  // «registrado en la guardia · salió …».
+  await expect(bloque).toContainText(enGuardia.nombre);
+  // El de 3 h antes siempre lleva marca: «registrado después» o, si salió antes del inicio de la
+  // guardia, «registrado en la guardia · salió …».
   await expect(
-    bloque.locator("[data-registrado-despues]").filter({ hasText: e.tarde.nombre }),
+    bloque.locator("[data-registrado-despues]").filter({ hasText: tardeGuardia.nombre }),
   ).toContainText(/registrado (después|en la guardia)/);
   await foto(page, "390-entrega-egresos-guardia");
 });

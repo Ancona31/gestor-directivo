@@ -70,8 +70,9 @@ begin
      and app.nivel_de_tipo_hospital('umae_pediatria') = 3 and app.nivel_de_tipo_hospital('umae_cardiologia') = 3
      and app.nivel_de_tipo_hospital('umae_otra') = 3;
 
-  -- Orden de fábrica: la cama no está (va fija al inicio), NSS, agregado, nombre, edad primero.
-  assert (app.columnas_censo_fabrica())[1:4] = array['nss', 'agregado', 'nombre', 'edad'];
+  -- Orden de fábrica (0350): la cama no está (va fija al inicio); primero lo que dice qué falta.
+  assert (app.columnas_censo_fabrica())[1:5] = array['nombre', 'diagnostico', 'estado', 'pendientes', 'medico'];
+  assert cardinality(app.columnas_censo_fabrica()) = 14;
   assert not 'cama' = any(app.columnas_censo_fabrica());
   assert app.censo_valores_de_fabrica() -> 'orden_columnas' = to_jsonb(app.columnas_censo_fabrica());
   assert app.config_censo('00000000-0000-0000-0000-0000000205b1') -> 'orden_columnas'
@@ -184,7 +185,7 @@ begin
   select version into v from public.configuracion_servicio where servicio_id = '00000000-0000-0000-0000-0000000205b1';
   -- Un orden parcial se completa con las que faltan, en orden de fábrica.
   r := app.fn_ordenar_columnas_censo(array['nombre', 'nss']);
-  assert r -> 0 = '"nombre"' and r -> 1 = '"nss"' and r -> 2 = '"agregado"' and r -> 3 = '"edad"', r::text;
+  assert r -> 0 = '"nombre"' and r -> 1 = '"nss"' and r -> 2 = '"diagnostico"' and r -> 3 = '"estado"', r::text;
   assert jsonb_array_length(r) = jsonb_array_length(fabrica);
   assert app.config_censo('00000000-0000-0000-0000-0000000205b1') -> 'orden_columnas' = r;
   -- Versionado como el resto de la configuración.

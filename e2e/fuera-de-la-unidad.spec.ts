@@ -1,12 +1,15 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
+import { enLaEntrega } from "./apoyo/entrega";
 import { camasDelCatalogo, estancia, fijarUnidadesDestino, pacienteEn } from "./apoyo/salidas";
 
 /**
  * "Fuera de la unidad" (decisión del 30 nov, última sección) contra el Supabase local, con la
  * fricción medida desde la ficha ("Fila" = abrir al paciente en el censo = 1 toque):
- *   sale de la unidad (lista del jefe, Estudio, Ahora, Se guarda, confirmar) 8 · regresó 2 ·
+ *   sale de la unidad (Fila, Sale de la unidad a la vista bajo el botón azul, lista del jefe,
+ *   Estudio, Ahora, Se guarda: la última respuesta guarda, sin revisión ni «Listo»,
+ *   e3-embudos-cortos) 6 · regresó 2 ·
  *   regresó y volvió a otra cama 4 · regresó a otra hora (escrita) 4 + 1 escrito.
  * Con "Se guarda" su cama queda apartada: no se libera, no se ofrece y la ocupación no cambia.
  * "Se libera" y lo que sigue (liberar después, «Liberar y usar», regresó pidiendo cama):
@@ -95,7 +98,7 @@ function salioHace(estanciaId: string, horas: number) {
         commit;`);
 }
 
-test("sale de la unidad en 8 toques (se guarda): su cama queda apartada; regresó en 2 y volvió a otra cama en 4", async ({
+test("sale de la unidad en 6 toques (se guarda): su cama queda apartada; regresó en 2 y volvió a otra cama en 4", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
@@ -108,7 +111,6 @@ test("sale de la unidad en 8 toques (se guarda): su cama queda apartada; regres�
 
   const m = new Medidor(page);
   await m.fila(estanciaId, nombre);
-  await m.toca(masDeLaFicha(page));
   await m.toca(page.getByRole("link", { name: /^Sale de la unidad/ }).first());
   await expect(pregunta(page)).toHaveText("¿A qué unidad va?");
   await m.toca(opcion(page, /^HGZ de prueba 1/));
@@ -119,10 +121,11 @@ test("sale de la unidad en 8 toques (se guarda): su cama queda apartada; regres�
   // 0191: sin opción preseleccionada (un toque más que antes).
   await expect(pregunta(page)).toHaveText("¿Se guarda su cama?");
   await m.toca(opcion(page, /^Se guarda/));
-  await expect(embudo(page).getByText("Su cama 101 queda apartada")).toBeVisible();
-  await m.toca(opcion(page, "Registrar salida"));
   await expect(resultado(page)).toHaveText("Fuera de la unidad");
-  expect(m.toques, "sale de la unidad").toBeLessThanOrEqual(8);
+  await expect(page.locator("[data-barra-sigue]:visible")).toContainText(
+    "su cama 101 queda apartada",
+  );
+  expect(m.toques, "sale de la unidad").toBeLessThanOrEqual(6);
   expect(m.escritos.size).toBe(0);
 
   // En la base: abierta, con destino y motivo; la cama sigue suya y ocupada.
@@ -179,7 +182,8 @@ test("Deshacer la salida; regresó a otra hora; Hoy en el piso con «Regresó» 
   const { estanciaId } = await pacienteEn(s, { nombre, cama: "201" });
   await entrarComoResidente(page, s);
 
-  // Sin lista del jefe: se escribe la unidad. Otro motivo escrito. Deshacer en "Hecho".
+  // Sin lista del jefe: se escribe la unidad. Otro motivo escrito. La última respuesta guarda y
+  // «Deshacer» va en la barra «Sigue».
   await page.goto(`/censo/${estanciaId}/fuera`);
   await page.waitForLoadState("load");
   await expect(pregunta(page)).toHaveText("¿A qué unidad va?", { timeout: 20_000 });
@@ -191,9 +195,11 @@ test("Deshacer la salida; regresó a otra hora; Hoy en el piso con «Regresó» 
   await opcion(page, "Continuar").click();
   await opcion(page, /^Ahora/).click();
   await opcion(page, /^Se guarda/).click();
-  await opcion(page, "Registrar salida").click();
   await expect(resultado(page)).toHaveText("Fuera de la unidad");
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page
+    .locator("[data-barra-sigue]:visible")
+    .getByRole("button", { name: "Deshacer" })
+    .click();
   await expect(resultado(page)).toHaveText("Sigue en la unidad");
   expect(salidas(estanciaId)).toMatchObject([{ cierre: "deshecho" }]);
 
@@ -206,7 +212,6 @@ test("Deshacer la salida; regresó a otra hora; Hoy en el piso con «Regresó» 
   await opcion(page, /^Interconsulta/).click();
   await opcion(page, /^Ahora/).click();
   await opcion(page, /^Se guarda/).click();
-  await opcion(page, "Registrar salida").click();
   await expect(resultado(page)).toHaveText("Fuera de la unidad");
   salioHace(estanciaId, 9);
 
@@ -220,8 +225,14 @@ test("Deshacer la salida; regresó a otra hora; Hoy en el piso con «Regresó» 
   // Hoy en el piso: la cifra con su alerta, la lista y "Regresó" de un toque.
   await page.goto("/hoy");
   await page.waitForLoadState("load");
-  const cifra = page.getByRole("button", { name: /fuera de la unidad \(1 más de 8 h\)/ });
-  await expect(cifra).toBeVisible({ timeout: 20_000 });
+  // «Requiere atención» (opción B) dice quién pasó del umbral; la lista se abre desde «El piso ahora».
+  await expect(page.locator('[data-atencion="fuera"]')).toContainText(
+    "1 fuera de la unidad más de 8 h",
+    { timeout: 20_000 },
+  );
+  const cifra = page
+    .getByRole("region", { name: "El piso ahora" })
+    .getByRole("button", { name: /1 fuera de la unidad/ });
   await cifra.click();
   const lista = page.getByRole("dialog", { name: /Fuera de la unidad/ });
   await expect(lista.getByText("Interconsulta en HGZ de prueba 2 · desde")).toBeVisible();
@@ -336,13 +347,27 @@ test("estando fuera pasa a cama de otro servicio: la salida se cierra sola y des
   ).toBeVisible();
 });
 
-test("entrega de guardia: sección «Fuera de la unidad» entre detenidos y laboratorios (1 portada + 1 por paciente)", async ({
+test("entrega de guardia: sección «Fuera de la unidad» entre detenidos y laboratorios (sin portada: 1 tarjeta por paciente)", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
-  const fuera = await pacienteEn(s, { nombre: `Paciente Prueba Afuera ${s.sufijo}`, cama: "301" });
-  const volvio = await pacienteEn(s, { nombre: `Paciente Prueba Volvio ${s.sufijo}`, cama: "302" });
-  await pacienteEn(s, { nombre: `Paciente Prueba Quieto ${s.sufijo}`, cama: "303" });
+  // Todo en la guardia que se entrega (0331), a cualquier hora en que corra la prueba.
+  const en = (min: number) => enLaEntrega(s.servicioId, min);
+  const fuera = await pacienteEn(s, {
+    nombre: `Paciente Prueba Afuera ${s.sufijo}`,
+    cama: "301",
+    ingresoEn: en(120),
+  });
+  const volvio = await pacienteEn(s, {
+    nombre: `Paciente Prueba Volvio ${s.sufijo}`,
+    cama: "302",
+    ingresoEn: en(110),
+  });
+  await pacienteEn(s, {
+    nombre: `Paciente Prueba Quieto ${s.sufijo}`,
+    cama: "303",
+    ingresoEn: en(100),
+  });
   // Con el teléfono de un médico de base (el enlace del residente lo usa la página).
   const c = await dispositivoDe(s.servicioId, s.medicos[0].nombre);
   const llamar = async (nombre: string, args: Record<string, unknown>) => {
@@ -354,64 +379,64 @@ test("entrega de guardia: sección «Fuera de la unidad» entre detenidos y labo
     p_destino: "HGZ de prueba 1",
     p_motivo: "estudio",
     p_guarda_cama: true,
+    p_salio_en: en(60),
   });
   await llamar("fn_sale_de_unidad", {
     p_estancia: volvio.estanciaId,
     p_destino: "UMAE de prueba",
     p_motivo: "interconsulta",
     p_guarda_cama: true,
+    p_salio_en: en(50),
   });
-  await llamar("fn_regreso_a_unidad", { p_estancia: volvio.estanciaId });
+  await llamar("fn_regreso_a_unidad", { p_estancia: volvio.estanciaId, p_regreso_en: en(30) });
   await entrarComoResidente(page, s);
   await page.goto("/hoy/entrega");
   await page.waitForLoadState("load");
-  await expect(pregunta(page)).toHaveText("Ingresos de la guardia · 3", { timeout: 20_000 });
-  // Con alguien fuera son 7 secciones; sin nadie, 6 (salidas.spec: la vacía no agrega toques).
-  await expect(actual(page).getByText("Sección 1 de 7")).toBeVisible();
+  // Sin portadas (2 dic): la entrega abre en el primer paciente; la sección va en un separador.
+  await expect(actual(page).locator("[data-separador-seccion='ingresos']")).toContainText(
+    "Ingresos de la guardia · 3",
+    { timeout: 20_000 },
+  );
   let toques = 1; // "Entregar"
-  const titulos: string[] = [];
+  const secciones: string[] = [];
+  let concentrado = 0;
   for (let i = 0; i < 40; i++) {
     const t = (await pregunta(page).textContent()) ?? "";
-    titulos.push(t);
     if (/ entrega a Guardia /.test(t)) break;
-    if (t === "Fuera de la unidad · 2") {
-      await expect(
-        embudo(page).getByText(`301 · Paciente Prueba Afuera ${s.sufijo} · fuera de la unidad`),
-      ).toBeVisible();
-      await expect(
-        embudo(page).getByText(`302 · Paciente Prueba Volvio ${s.sufijo}`),
-      ).toBeVisible();
+    if (/^Pendientes · \d+$/.test(t)) concentrado = 1;
+    const separador = actual(page).locator("[data-separador-seccion]");
+    if (await separador.count()) {
+      const sec = (await separador.getAttribute("data-separador-seccion")) ?? "";
+      secciones.push(sec);
+      if (sec === "fuera") {
+        await expect(separador).toContainText("Fuera de la unidad · 2");
+        // Primero el que está fuera (cama apartada), luego el que salió y regresó.
+        await expect(
+          actual(page)
+            .locator("article [data-fuera]")
+            .filter({ hasText: "Fuera · Estudio en HGZ de prueba 1 · desde" }),
+        ).toBeVisible();
+        await expect(actual(page).getByText(/su cama sigue apartada/)).toBeVisible();
+        await opcion(page, "Siguiente").click();
+        toques++;
+        await expect(actual(page).locator("[data-etiqueta-seccion]")).toHaveText(
+          "Fuera de la unidad · 2 de 2",
+        );
+        await expect(
+          actual(page)
+            .locator("article [data-regreso]")
+            .filter({ hasText: "Regresó · Interconsulta en UMAE de prueba" }),
+        ).toBeVisible();
+      }
     }
-    const antes = titulos.filter((x) => x === "Fuera de la unidad · 2").length;
     await opcion(page, "Siguiente").click();
     toques++;
-    if (t === "Fuera de la unidad · 2" && antes === 1) {
-      // Primero el que está fuera (cama apartada), luego el que salió y regresó.
-      await expect(
-        embudo(page)
-          .locator("article [data-fuera]")
-          .filter({ hasText: "Fuera · Estudio en HGZ de prueba 1 · desde" }),
-      ).toBeVisible();
-      await expect(embudo(page).getByText(/su cama sigue apartada/)).toBeVisible();
-      await opcion(page, "Siguiente").click();
-      toques++;
-      await expect(
-        embudo(page)
-          .locator("article [data-regreso]")
-          .filter({ hasText: "Regresó · Interconsulta en UMAE de prueba" }),
-      ).toBeVisible();
-    }
   }
-  const portadas = titulos.filter((t) => / · \d+$/.test(t)).map((t) => t.replace(/ · \d+$/, ""));
-  expect(portadas).toEqual([
-    "Ingresos de la guardia",
-    "Posoperados",
-    "Altas",
-    "Prealtas",
-    "Egresos detenidos",
-    "Fuera de la unidad",
-    "Laboratorios de la guardia",
-  ]);
-  // 1 (Entregar) + 7 portadas + 3 ingresos + 2 fuera: la sección suma 1 portada + 2 pacientes.
-  expect(toques).toBe(1 + 7 + 3 + 2);
+  // Solo las secciones con alguien; «fuera» entre los ingresos y los laboratorios.
+  expect(secciones).toEqual(["ingresos", "fuera"]);
+  // Fuera también se nombra en la revisión, entre detenidos y laboratorios.
+  await expect(actual(page).locator("#s-fuera")).toContainText("2 pacientes");
+  // 1 (Entregar) + 4 «Siguiente» entre 5 tarjetas + 1 a la revisión (+ concentrado). Antes, con
+  // 7 portadas: 13.
+  expect(toques).toBe(1 + 4 + 1 + concentrado);
 });

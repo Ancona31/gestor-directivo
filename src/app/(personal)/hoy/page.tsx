@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Pantalla } from "@/componentes/ui";
-import { cargarGuardiaHoy, cargarHoy, leerQuien } from "../_piso/datos";
+import { listosParaProgramar, programadosPorDia } from "@/lib/dominio/hoy/programacion";
+import { capturaDeLaPeticion, cargarGuardiaHoy, cargarHoy, leerQuien } from "../_piso/datos";
 import { ErrorCarga } from "../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { HoyEnElPiso } from "./HoyEnElPiso";
@@ -9,9 +10,10 @@ import { HoyEnElPiso } from "./HoyEnElPiso";
 export const metadata: Metadata = { title: "Hoy en el piso" };
 
 /**
- * Hoy en el piso: la pantalla de entrada del personal (y visible para el jefe). Vista global del
- * piso y de la guardia de 07:00 a 07:00: prioritarios, cómo va la guardia, pendientes del piso
- * por tipo, preparar para mañana, salidas y ocupación (`app.hoy_en_el_piso()`).
+ * Hoy en el piso, opción B «Lo urgente primero» (decisiones del 2 dic): la pantalla de entrada del
+ * personal (y visible para el jefe). Tarjeta «Ahora», requiere atención, listos para programar, el
+ * piso ahora, pendientes por tipo, cómo va la guardia, salidas, preparar para mañana y programados
+ * (`app.hoy_en_el_piso()` y el censo del día).
  */
 export default function PaginaHoy({ searchParams }: PageProps<"/hoy">) {
   return (
@@ -28,12 +30,20 @@ export default function PaginaHoy({ searchParams }: PageProps<"/hoy">) {
 }
 
 async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
-  const [quien, lectura, params, { guardia, ventana }] = await Promise.all([
+  const [quien, lectura, params, { guardia, ventana }, { captura }] = await Promise.all([
     leerQuien(),
     cargarHoy(),
     searchParams,
     cargarGuardiaHoy(),
+    capturaDeLaPeticion(),
   ]);
+  // Listos para programar (con los días que llevan listos) y programados por día: se arman aquí,
+  // en la lectura del servidor, con los renglones del censo que ya recibe todo el personal.
+  const ahora = lectura.ok ? lectura.datos.hoy.generado_en : "";
+  const listos = lectura.ok ? listosParaProgramar(lectura.datos.censo.pacientes, ahora) : [];
+  const programados = lectura.ok
+    ? programadosPorDia(lectura.datos.censo.pacientes, ahora)
+    : { total: 0, dias: [] };
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
   return (
     <MarcoPiso
@@ -50,6 +60,10 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
           pacienteInicial={paciente}
           guardia={guardia}
           ventanaEntrega={ventana}
+          rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
+          miId={captura.tipo === "jefe" ? null : (captura.personalId ?? null)}
+          listos={listos}
+          programados={programados}
         />
       ) : (
         <Pantalla titulo="Hoy en el piso">

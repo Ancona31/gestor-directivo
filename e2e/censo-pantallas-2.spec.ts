@@ -185,7 +185,8 @@ test("marcar grave con un motivo sugerido y quitarlo (cualquier médico)", async
   await ficha.getByRole("link", { name: /^Marcar grave/ }).click();
   const tarjeta = page.getByRole("dialog", { name: /^Marcar grave/ });
   await tarjeta.getByRole("button", { name: /^Derrame pleural/ }).click();
-  await page.getByRole("button", { name: "Listo" }).click();
+  // Guarda en ese toque y regresa a la ficha con la barra «Sigue» (sin «Listo», e3-embudos-cortos).
+  await expect(page.locator("[data-prueba=resultado-salida]:visible")).toHaveText("Marcado grave");
   const estancia = async () =>
     (await bd().from("estancias").select("grave, grave_motivo").eq("id", estancias[0]).single())
       .data;

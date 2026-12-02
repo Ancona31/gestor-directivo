@@ -1,0 +1,298 @@
+/**
+ * Tarjeta «Ahora» de Hoy en el piso, primera etapa (entrevista del 2 dic, punto 4; propuesta de la
+ * mesa 03-pendientera §2.3). UNA tarjeta con UN botón, decidida por una escalera fija: se muestra
+ * el primer escalón que aplique.
+ *
+ *   1. Prioritario del jefe — RESERVADO. Aún no existe (etapa 1 de la pendientera); el punto de
+ *      extensión es `EntradaAhora.prioritario`, que hoy siempre llega null.
+ *   2. Lo que dejé a medias: un borrador de embudo de ESTE aparato y de esta persona.
+ *   3. Entrega de guardia: ya cerrada y mi guardia aún no da el «Recibido» (lo dice la base:
+ *      `estado_entrega.puedo_recibir`, 0330), o dentro de la ventana, sin cerrar, y me toca
+ *      entregarla o recibirla.
+ *   4. Sugerencia: el siguiente paso más valioso según el principio del servicio quirúrgico
+ *      (docs/especificacion/origen/principio-del-servicio-quirurgico.md), con lo que ya calcula
+ *      `siguientePaso` para cada paciente.
+ *   5. Al corriente.
+ *
+ * El médico de base no recibe sugerencias del piso: su tarjeta es «Tus pacientes» (entrevista,
+ * punto 17), después de los escalones 1 y 2.
+ *
+ * Función pura, hermana de `siguientePaso` (que decide el botón de UN paciente); esta decide el
+ * botón de UNA persona. Sin reloj propio: todo lo que depende de la hora llega en la entrada.
+ */
+import type { SiguientePaso } from "../censo/siguiente-paso";
+
+/** Reservado para la etapa 1 de la pendientera (prioritarios del jefe). */
+export interface PrioritarioDelJefe {
+  pendienteId: string;
+  estanciaId: string;
+  texto: string;
+  cama: string | null;
+}
+
+/** Un borrador de embudo a medias en este aparato. */
+export interface BorradorAMedias {
+  /** «Ingreso», «Egreso», «Sale de la unidad»… */
+  titulo: string;
+  /** Paciente o resumen («Paciente Prueba 20 · faltan 6»). */
+  detalle: string;
+  /** Adónde lleva «Continuar». */
+  href: string;
+  /** Si hay que anotar la reanudación antes de navegar (embudos de salida). */
+  reanudar?: { ruta: string; id: string } | null;
+  /** ms desde epoch: el más reciente gana. */
+  actualizado: number;
+}
+
+export interface EntregaParaAhora {
+  /** Dentro de la ventana de 05:00 a la hora de corte. */
+  enVentana: boolean;
+  cerrada: boolean;
+  /** Qué me toca: entregarla (la cierro yo), recibirla, o nada. */
+  meToca: "entregar" | "recibir" | null;
+  /** «A», «B»… */
+  entrega: string;
+  recibe: string;
+  /** «09:00». */
+  limite: string | null;
+  /**
+   * Ya cerrada y quien mira puede dar el «Recibido» de su guardia (app.estado_entrega →
+   * puedo_recibir, 0330): la entrega y su hora («07:42»). null: nada que acusar.
+   */
+  porRecibir?: { entregaId: string; hora: string } | null;
+}
+
+/** Lo mínimo de un paciente para sugerir y para «Tus pacientes». */
+export interface PacienteParaAhora {
+  estanciaId: string;
+  cama: string | null;
+  nombre: string;
+  /** Sin cama, esperando en urgencias (su protocolo no avanza ahí: va antes en el empate). */
+  enEspera: boolean;
+  diasEstancia: number;
+  grave: boolean;
+  /** Ya confirmado «completo y apto»: espera fecha del jefe, nada que hacer en el piso. */
+  esperaFecha: boolean;
+  tratanteId: string | null;
+  siguientePaso: SiguientePaso;
+  /** Pendientes del protocolo abiertos (para «solo le falta X»). */
+  faltaProtocolo: string[];
+}
+
+export type Rol = "jefe" | "medico_base" | "residente" | null;
+
+export interface EntradaAhora {
+  rol: Rol;
+  /** Id del personal de quien mira (null: jefe con cuenta o sesión sin nombre). */
+  miId: string | null;
+  prioritario?: PrioritarioDelJefe | null;
+  borrador: BorradorAMedias | null;
+  entrega: EntregaParaAhora | null;
+  pacientes: readonly PacienteParaAhora[];
+}
+
+export type DestinoAhora =
+  | { tipo: "ruta"; href: string; reanudar?: { ruta: string; id: string } | null }
+  | { tipo: "ficha"; estanciaId: string }
+  | { tipo: "mis_pacientes" }
+  /** «Recibido» de la guardia que entra: un toque, sin salir de Hoy (0330). */
+  | { tipo: "recibir"; entregaId: string };
+
+export type EscalonAhora =
+  "prioritario" | "a_medias" | "entrega" | "sugerencia" | "mis_pacientes" | "al_corriente";
+
+export interface TarjetaAhora {
+  escalon: EscalonAhora;
+  /** Rótulo pequeño de arriba («Ahora», «Lo dejaste a medias»…). */
+  rotulo: string;
+  titulo: string;
+  detalle: string | null;
+  /** El único botón relleno de la pantalla; null en «Al corriente». */
+  boton: { texto: string; destino: DestinoAhora } | null;
+}
+
+/** Peso de cada acción según el principio del servicio quirúrgico (menor = antes). */
+function peso(p: PacienteParaAhora): number | null {
+  const s = p.siguientePaso;
+  if (!s.accionable || p.esperaFecha) return null;
+  switch (s.accion) {
+    case "completar_protocolo":
+      // Lo que deja a un paciente listo para cirugía es lo que más mueve el piso.
+      return p.faltaProtocolo.length === 1 ? 0 : 4;
+    case "egresar":
+      return 1; // libera cama
+    case "programar":
+      return s.texto === "Programar cirugía" ? 2 : 5; // confirmar «completo y apto» lo deja listo
+    case "marcar_salida":
+      return 3;
+    case "resolver_impedimento":
+      return 5;
+    case "actualizar_hoy":
+      return 6;
+    case "resolver_pendientes":
+      return 7;
+    default:
+      return null;
+  }
+}
+
+const lugar = (p: Pick<PacienteParaAhora, "cama" | "enEspera">) =>
+  p.cama ? `la ${p.cama}` : p.enEspera ? "urgencias" : "sin cama";
+
+/** El paciente cuyo siguiente paso vale más; null si nadie tiene nada que hacer. */
+export function sugerencia(pacientes: readonly PacienteParaAhora[]): PacienteParaAhora | null {
+  let mejor: { p: PacienteParaAhora; w: number } | null = null;
+  for (const p of pacientes) {
+    const w = peso(p);
+    if (w === null) continue;
+    if (
+      !mejor ||
+      w < mejor.w ||
+      (w === mejor.w &&
+        (Number(p.enEspera) - Number(mejor.p.enEspera) > 0 ||
+          (p.enEspera === mejor.p.enEspera &&
+            (p.diasEstancia > mejor.p.diasEstancia ||
+              (p.diasEstancia === mejor.p.diasEstancia &&
+                (p.cama ?? "~").localeCompare(mejor.p.cama ?? "~", "es", { numeric: true }) < 0)))))
+    )
+      mejor = { p, w };
+  }
+  return mejor?.p ?? null;
+}
+
+function textoSugerencia(p: PacienteParaAhora): { titulo: string; detalle: string | null } {
+  const s = p.siguientePaso;
+  const quien = p.cama ? `${p.cama} · ${p.nombre}` : p.nombre;
+  if (s.accion === "completar_protocolo" && p.faltaProtocolo.length === 1) {
+    return {
+      titulo: p.cama
+        ? `A la ${p.cama} solo le falta ${p.faltaProtocolo[0]} para estar lista`
+        : `A ${p.nombre} solo le falta ${p.faltaProtocolo[0]} para estar listo`,
+      detalle: p.cama
+        ? `${p.nombre} · después queda para programar`
+        : "después queda para programar",
+    };
+  }
+  if (s.accion === "egresar")
+    return {
+      titulo: `${quien} puede egresar`,
+      detalle: `Libera ${lugar(p)} · ${s.detalle ?? "listo para alta"}`,
+    };
+  if (s.accion === "programar" && s.texto === "Programar cirugía")
+    return {
+      titulo: `Confirma si ${p.cama ? `la ${p.cama}` : p.nombre} está completo y apto`,
+      detalle: `${p.nombre} · así queda listo para programar`,
+    };
+  return { titulo: `${s.texto} · ${quien}`, detalle: s.detalle };
+}
+
+/** «Tus pacientes»: los del médico de base y cuántos necesitan algo. */
+export function misPacientes(pacientes: readonly PacienteParaAhora[], miId: string | null) {
+  const mios = miId ? pacientes.filter((p) => p.tratanteId === miId) : [];
+  const necesitan = mios.filter((p) => p.siguientePaso.accionable && !p.esperaFecha);
+  return { mios, necesitan };
+}
+
+const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+
+export function tarjetaAhora(e: EntradaAhora): TarjetaAhora {
+  // 1. Prioritario del jefe (reservado: hoy nunca llega).
+  if (e.prioritario) {
+    return {
+      escalon: "prioritario",
+      rotulo: "Prioritario del jefe",
+      titulo: e.prioritario.texto,
+      detalle: e.prioritario.cama,
+      boton: { texto: "Empezar", destino: { tipo: "ficha", estanciaId: e.prioritario.estanciaId } },
+    };
+  }
+  // 2. Lo que dejé a medias.
+  if (e.borrador) {
+    return {
+      escalon: "a_medias",
+      rotulo: "Lo dejaste a medias",
+      titulo: e.borrador.titulo,
+      detalle: e.borrador.detalle || null,
+      boton: {
+        texto: "Continuar",
+        destino: { tipo: "ruta", href: e.borrador.href, reanudar: e.borrador.reanudar ?? null },
+      },
+    };
+  }
+  // Médico de base: sus pacientes.
+  if (e.rol === "medico_base") {
+    const { mios, necesitan } = misPacientes(e.pacientes, e.miId);
+    if (mios.length === 0) {
+      return {
+        escalon: "al_corriente",
+        rotulo: "Tus pacientes",
+        titulo: "Hoy no tienes pacientes a tu cargo",
+        detalle: null,
+        boton: null,
+      };
+    }
+    return {
+      escalon: "mis_pacientes",
+      rotulo: "Tus pacientes",
+      titulo:
+        necesitan.length === 0
+          ? `${plural(mios.length, "paciente", "pacientes")} · al corriente`
+          : `${plural(mios.length, "paciente", "pacientes")} · ${plural(necesitan.length, "necesita algo", "necesitan algo")}`,
+      detalle:
+        necesitan
+          .slice(0, 3)
+          .map((p) => `${p.cama ?? "Espera"}: ${p.siguientePaso.texto.toLowerCase()}`)
+          .join(" · ") || null,
+      boton: { texto: "Ver mis pacientes", destino: { tipo: "mis_pacientes" } },
+    };
+  }
+  // 3. Entrega de guardia.
+  const g = e.entrega;
+  if (g?.porRecibir) {
+    return {
+      escalon: "entrega",
+      rotulo: "Entrega de guardia",
+      titulo: `La Guardia ${g.entrega} entregó el piso a las ${g.porRecibir.hora}`,
+      detalle: `Guardia ${g.entrega} → Guardia ${g.recibe} · confirma que tu guardia lo recibió`,
+      boton: { texto: "Recibido", destino: { tipo: "recibir", entregaId: g.porRecibir.entregaId } },
+    };
+  }
+  if (g && g.enVentana && !g.cerrada && g.meToca) {
+    const hasta = g.limite ? ` · hasta las ${g.limite}` : "";
+    return g.meToca === "entregar"
+      ? {
+          escalon: "entrega",
+          rotulo: "Entrega de guardia",
+          titulo: "Toca entregar la guardia",
+          detalle: `Guardia ${g.entrega} → Guardia ${g.recibe} · la cierra tu guardia${hasta}`,
+          boton: { texto: "Entregar guardia", destino: { tipo: "ruta", href: "/hoy/entrega" } },
+        }
+      : {
+          escalon: "entrega",
+          rotulo: "Entrega de guardia",
+          titulo: "Tu guardia recibe el piso",
+          detalle: `Guardia ${g.entrega} → Guardia ${g.recibe} · la cierra la Guardia ${g.entrega}${hasta}`,
+          boton: { texto: "Ver la entrega", destino: { tipo: "ruta", href: "/hoy/entrega" } },
+        };
+  }
+  // 4. Sugerencia.
+  const s = sugerencia(e.pacientes);
+  if (s) {
+    const t = textoSugerencia(s);
+    return {
+      escalon: "sugerencia",
+      rotulo: "Ahora",
+      titulo: t.titulo,
+      detalle: t.detalle,
+      boton: { texto: "Empezar", destino: { tipo: "ficha", estanciaId: s.estanciaId } },
+    };
+  }
+  // 5. Al corriente.
+  return {
+    escalon: "al_corriente",
+    rotulo: "Ahora",
+    titulo: "Piso al corriente",
+    detalle: "Nadie tiene algo por hacer en este momento.",
+    boton: null,
+  };
+}

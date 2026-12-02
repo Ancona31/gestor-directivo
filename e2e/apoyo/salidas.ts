@@ -33,6 +33,8 @@ export interface OpcionesPaciente {
   protocolo?: boolean;
   /** Ingresó hace estas horas (por omisión, ahora). */
   ingresoHaceHoras?: number;
+  /** Ingresó en este instante (ISO); p. ej. `enLaEntrega(…)` para que salga en la entrega. */
+  ingresoEn?: string;
 }
 
 export async function pacienteEn(s: ServicioCenso, o: OpcionesPaciente) {
@@ -54,9 +56,11 @@ export async function pacienteEn(s: ServicioCenso, o: OpcionesPaciente) {
       p_sin_alergias_conocidas: true,
       p_anticoagulante: false,
       p_requiere_protocolo: o.protocolo ?? false,
-      p_ingreso_en: o.ingresoHaceHoras
-        ? new Date(Date.now() - o.ingresoHaceHoras * 3_600_000).toISOString()
-        : null,
+      p_ingreso_en:
+        o.ingresoEn ??
+        (o.ingresoHaceHoras
+          ? new Date(Date.now() - o.ingresoHaceHoras * 3_600_000).toISOString()
+          : null),
     } as never),
     "ingreso",
   ) as unknown as { estancia_id: string; paciente_id: string };
