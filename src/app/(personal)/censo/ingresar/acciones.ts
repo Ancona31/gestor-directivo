@@ -233,7 +233,13 @@ export async function confirmarIngreso(entrada: {
           await cambiarEstado(cliente, estanciaId, a.estado, { motivo: a.motivo });
           break;
         case "pendiente":
-          await crearPendiente(cliente, estanciaId, a.pendiente, { descripcion: a.descripcion });
+          await crearPendiente(cliente, estanciaId, a.pendiente, {
+            descripcion: a.descripcion,
+            // Solo el detalle conocido (lo pedido con la Hb posquirúrgica), saneado.
+            datos: Array.isArray(a.datos?.pedido)
+              ? { pedido: a.datos.pedido.map((x) => String(x).slice(0, 60)).slice(0, 8) }
+              : undefined,
+          });
           break;
         case "pendientes_diagnostico":
           await pendientesDeDiagnostico(cliente, estanciaId);

@@ -594,6 +594,16 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               ¿No puede irse aún?
             </EnlaceTransicion>
           ) : null}
+          {/* Ronda del 2-dic (punto 15): a la vista y a un toque, no al final de la lista. */}
+          <button
+            type="button"
+            data-agregar-pendiente=""
+            onClick={() => setModalAgregar(true)}
+            className="boton-resorte esquina-continua -mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-[1.125rem] bg-relleno px-4 text-cuerpo font-semibold text-acento active:bg-relleno-fuerte"
+          >
+            <Icono nombre="mas" tamano={18} grosor={2.4} />
+            Agregar pendiente
+          </button>
           {p.anulableHasta ? (
             <AnularIngreso
               estanciaId={p.estancia_id}
@@ -669,13 +679,6 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               ) : (
                 abiertosOtros.map((x) => filaAbierta(x))
               )}
-              <FilaLista
-                icono="mas"
-                colorIcono="gris"
-                titulo={<span className="text-acento">Agregar pendiente</span>}
-                chevron={false}
-                onClick={() => setModalAgregar(true)}
-              />
               {otrosCompletados.length > 0 ? (
                 <FilaLista
                   icono="reloj"

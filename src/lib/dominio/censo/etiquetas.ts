@@ -109,7 +109,11 @@ export function textoPendiente(p: { tipo: TipoPendiente; descripcion: string | n
   }
   if (
     p.descripcion &&
-    (p.tipo === "otro" || p.tipo === "a_cargo_otro_servicio" || p.tipo === "lab_especial")
+    (p.tipo === "otro" ||
+      p.tipo === "a_cargo_otro_servicio" ||
+      p.tipo === "lab_especial" ||
+      // Lo que se pidió con la Hb posquirúrgica (ingreso, ronda del 2-dic).
+      p.tipo === "hb_posquirurgica")
   ) {
     if (p.tipo === "otro") return p.descripcion;
     return `${ETIQUETA_PENDIENTE[p.tipo]}: ${p.descripcion}`;

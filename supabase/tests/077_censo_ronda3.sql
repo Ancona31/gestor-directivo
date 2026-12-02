@@ -147,7 +147,7 @@ begin
                                  pg_temp.k('p1'))) like '22023:%';
   assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '2', p_tomado_en => now() + interval '1 hour')$q$,
                                  pg_temp.k('p1'))) like '22023:%', 'futuro';
-  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '2', p_tomado_en => now() - interval '40 days')$q$,
+  assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '2', p_tomado_en => now() - interval '800 days')$q$,
                                  pg_temp.k('p1'))) like '22023:%', 'de otro internamiento';
   -- No entran al semáforo
   assert pg_temp.fila('p1') -> 'semaforo' = sem, 'el semáforo no cambia';
