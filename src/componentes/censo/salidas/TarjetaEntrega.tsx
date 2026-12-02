@@ -133,7 +133,8 @@ export function TarjetaEntrega({
           data-cama=""
           className={clases(
             "grid size-12 shrink-0 place-items-center rounded-[14px] text-[15px] font-bold tabular-nums",
-            TINTADA,
+            // La cama de otro servicio ya tiene su color (morado): sobre fondo neutro.
+            camaAjena(p) ? "bg-relleno" : TINTADA,
           )}
         >
           {camaAjena(p) ? (

@@ -37,20 +37,25 @@ export function FranjaGuardias({
         onClick={() => setAbierta((a) => !a)}
         className="boton-resorte flex min-h-14 w-full items-center gap-2 px-3.5 py-2.5 text-left active:bg-relleno"
       >
-        <Equipo equipo={entrega} papel="entrega" />
-        <Icono
-          nombre="flecha-derecha"
-          tamano={18}
-          grosor={2.4}
-          className="shrink-0 text-texto-secundario"
-        />
-        <Equipo equipo={recibe} papel="recibe" />
+        {/* En el teléfono, con 5 por guardia, la que recibe pasa al segundo renglón. */}
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5">
+          <span className="flex items-center gap-2">
+            <Equipo equipo={entrega} papel="entrega" />
+            <Icono
+              nombre="flecha-derecha"
+              tamano={18}
+              grosor={2.4}
+              className="shrink-0 text-texto-secundario"
+            />
+          </span>
+          <Equipo equipo={recibe} papel="recibe" />
+        </span>
         <Icono
           nombre="chevron-abajo"
           tamano={16}
           grosor={2.4}
           className={clases(
-            "ml-auto shrink-0 text-texto-cuaternario transition-transform duration-(--duracion-instante) motion-reduce:transition-none",
+            "shrink-0 text-texto-cuaternario transition-transform duration-(--duracion-instante) motion-reduce:transition-none",
             abierta && "rotate-180",
           )}
         />
@@ -86,14 +91,14 @@ const COLOR = { entrega: "bg-sistema-indigo", recibe: "bg-sistema-azul" } as con
 function Equipo({ equipo, papel }: { equipo: EquipoDelRelevo; papel: "entrega" | "recibe" }) {
   const nadie = !equipo.presentes.length && !equipo.ausentes.length;
   return (
-    <span data-franja-equipo={papel} className="flex min-w-0 shrink items-center gap-2">
+    <span data-franja-equipo={papel} className="flex shrink-0 items-center gap-2">
       <b className="shrink-0 text-subencabezado font-semibold whitespace-nowrap text-texto">
         Guardia {equipo.guardia}
       </b>
       {nadie ? (
         <span className="truncate text-pie text-texto-cuaternario">sin residentes</span>
       ) : (
-        <span aria-hidden="true" className="flex min-w-0 -space-x-1.5 overflow-hidden">
+        <span aria-hidden="true" className="flex -space-x-1">
           {equipo.presentes.map((x) => (
             <Circulo key={x.id} nombre={x.nombre} clase={clases(COLOR[papel], "text-white")} />
           ))}
