@@ -76,6 +76,20 @@ export const EMBUDO_DE_PENDIENTE: Partial<
   anotar_cama: { embudo: "cama", etiqueta: "Anotar" },
 };
 
+/** Preguntas del ingreso que se pueden dejar para después y contestar luego (0310). */
+export const PREGUNTAS_ANTECEDENTE = ["alergias", "cronicas", "anticoagulante"] as const;
+export type PreguntaAntecedente = (typeof PREGUNTAS_ANTECEDENTE)[number];
+
+/**
+ * Pendientes que son una pregunta: no se palomean, se contestan (defecto D1 de la mesa de Piso).
+ * Tocarlos abre la misma hoja de opciones del ingreso y el pendiente se cierra con la respuesta.
+ */
+export const PREGUNTA_DE_PENDIENTE: Partial<Record<TipoPendiente, PreguntaAntecedente>> = {
+  preguntar_alergias: "alergias",
+  preguntar_cronicas: "cronicas",
+  preguntar_anticoagulante: "anticoagulante",
+};
+
 type Entrada = Pick<
   FilaCenso,
   | "estado"

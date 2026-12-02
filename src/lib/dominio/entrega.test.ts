@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { ENTREGA_HORA_INICIO } from "./censo";
 import {
   concentradoDePendientes,
+  corteDeLaEntrega,
+  tiempoRestante,
   entregaAbierta,
   gruposDeAdjuntos,
   hastaElCambio,
@@ -79,6 +81,42 @@ const p = (
   nombre: string,
   pendientes: PacienteConPendientes["pendientes"],
 ): PacienteConPendientes => ({ estancia_id, cama, paciente: { nombre }, pendientes });
+
+describe("hora de corte a la vista durante la entrega (D7)", () => {
+  const t = (iso: string) => Date.parse(iso);
+
+  it("al entrar y en cada pantalla: la hora de corte y cuánto queda", () => {
+    expect(corteDeLaEntrega(LIMITE_0900, "09:00", t("2026-12-03T14:20:00Z"))).toEqual({
+      vencida: false,
+      texto: "Corte 09:00 · quedan 40 min",
+    });
+    expect(corteDeLaEntrega(LIMITE_0900, "09:00", t("2026-12-03T12:30:00Z"))?.texto).toBe(
+      "Corte 09:00 · quedan 2 h 30 min",
+    );
+    expect(corteDeLaEntrega(LIMITE_0900, "09:00", t("2026-12-03T14:59:30Z"))?.texto).toBe(
+      "Corte 09:00 · quedan 1 min",
+    );
+  });
+
+  it("pasó el corte (en el aparato o según la base): vencida antes de recorrer", () => {
+    expect(corteDeLaEntrega(LIMITE_0900, "09:00", t("2026-12-03T15:00:00Z"))).toEqual({
+      vencida: true,
+      texto: "Corte 09:00 · ya pasó",
+    });
+    // El aparato dice 06:30, pero la base ya la da por vencida (el caso de la mesa).
+    expect(corteDeLaEntrega(LIMITE_0900, "09:00", t("2026-12-03T12:30:00Z"), true)?.vencida).toBe(
+      true,
+    );
+    expect(corteDeLaEntrega(null, "09:00", 0)).toBeNull();
+  });
+
+  it("tiempo restante legible", () => {
+    expect(tiempoRestante(60 * 60_000)).toBe("1 h");
+    expect(tiempoRestante(65 * 60_000)).toBe("1 h 5 min");
+    expect(tiempoRestante(10_000)).toBe("1 min");
+    expect(tiempoRestante((8 * 60 + 7) * 60_000)).toBe("8 h");
+  });
+});
 
 describe("concentrado de pendientes (puntos 28 y 29)", () => {
   const pacientes = [

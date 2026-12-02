@@ -42,7 +42,11 @@ describe("franja de guardias (punto 30)", () => {
     expect(html.match(/data-ausente=""[^>]*>[A-Z?]{1,2}</g)).toHaveLength(2);
     expect(html).toContain(">AL<");
     expect(html).toContain(">ES<");
-    expect(html).toMatch(/data-ausente=""[^>]*bg-relleno text-texto-cuaternario/);
+    // Gris opaco (el relleno sobre la superficie) para que no se vea el círculo de atrás.
+    expect(html).toMatch(/data-ausente=""[^>]*var\(--color-relleno\)[^"]*text-texto-cuaternario/);
+    // Separados: sin encimarse (antes -space-x-1) y con anillo del color del fondo.
+    expect(html).not.toContain("-space-x-1");
+    expect(html).toMatch(/data-circulo=""[^>]*ring-2 ring-superficie/);
   });
 
   it("ya no hay tablas: los nombres completos van en el desplegable, con su ausencia", () => {

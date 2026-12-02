@@ -1009,17 +1009,25 @@ export function FilaResumen({
 
 export function PendientesResumen({
   pendientes,
+  yaCreados = false,
 }: {
   pendientes: readonly { texto: string; icono?: NombreIcono }[];
+  /** Después de guardar (aterrizaje del ingreso): «Quedaron 6 pendientes», no «Se crearán» (D10). */
+  yaCreados?: boolean;
 }) {
+  const n = pendientes.length;
   return (
     <section>
       <h4 className="mx-1.5 mt-[18px] mb-2 text-pie font-semibold text-texto-secundario">
-        {pendientes.length === 0
+        {n === 0
           ? "Pendientes"
-          : pendientes.length === 1
-            ? "Se creará 1 pendiente"
-            : `Se crearán ${pendientes.length} pendientes`}
+          : yaCreados
+            ? n === 1
+              ? "Quedó 1 pendiente"
+              : `Quedaron ${n} pendientes`
+            : n === 1
+              ? "Se creará 1 pendiente"
+              : `Se crearán ${n} pendientes`}
       </h4>
       <ul className={clases(celda, "overflow-hidden rounded-[20px]")}>
         {(pendientes.length

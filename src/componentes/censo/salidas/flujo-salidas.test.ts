@@ -6,6 +6,7 @@ import {
   cuando,
   PORTADA_ENTREGA,
   parrafosEntrega,
+  minusculaInicial,
   dependenciasDe,
   destinoElegido,
   egresaDeVerdad,
@@ -381,6 +382,72 @@ describe("traslado a otra unidad y apoyo", () => {
     expect(cuando("2026-11-29T22:00:00Z", ahora)).toBe("hoy a las 16:00");
     expect(cuando("2026-11-30T20:20:00Z", ahora)).toBe("mañana a las 14:20");
     expect(cuando("2026-12-02T14:00:00Z", ahora)).toMatch(/^el 2 dic\.? a las 08:00$/);
+  });
+});
+
+describe("clave CIE-10 dentro de una frase (D2)", () => {
+  it("respeta las mayúsculas de la clave; lo demás va en minúscula", () => {
+    expect(minusculaInicial("S52.5 - Fractura de radio")).toBe("S52.5 - Fractura de radio");
+    expect(minusculaInicial("Fractura de radio")).toBe("fractura de radio");
+    expect(minusculaInicial("VPO pendiente")).toBe("VPO pendiente");
+  });
+
+  it("entrega («Ingresó por urgencias… con S52.5») y egreso («Sugerido por su diagnóstico»)", () => {
+    const fila = {
+      paciente: { sexo: "M", edad: 40 },
+      via_ingreso: "urgencias",
+      ingreso_en: "2026-12-02T13:09:00Z",
+      diagnostico: {
+        cie10: "S52.5",
+        descripcion: null,
+        texto: "Fractura de radio distal",
+        lado: null,
+      },
+      pendientes: [],
+      labs: {},
+      estudios_imagen: [],
+      valoraciones: {},
+    } as unknown as Parameters<typeof parrafosEntrega>[0];
+    expect(parrafosEntrega(fila, "ingresos")[1]).toMatch(
+      / con S52\.5 - Fractura de radio distal\.$/,
+    );
+    const pasos = pasosEgreso(
+      { tipo: "alta" },
+      { ...egreso, ambulanciaSugerida: true, diagnostico: "S32.0 - Fractura lumbar" },
+      {},
+    );
+    expect(pasos[1].ayuda).toBe("Sugerido por su diagnóstico: S32.0 - Fractura lumbar.");
+  });
+});
+
+describe("«Tiene: Rx» y «Le falta: radiografía de la lesión» (D13)", () => {
+  const fila = (pendientes: { tipo: string }[]) =>
+    ({
+      paciente: { sexo: "F", edad: 61 },
+      via_ingreso: "urgencias",
+      ingreso_en: "2026-12-02T13:09:00Z",
+      diagnostico: {
+        cie10: "S52.5",
+        descripcion: null,
+        texto: "Fractura de radio distal",
+        lado: null,
+      },
+      pendientes,
+      labs: {},
+      estudios_imagen: ["radiografia", "tac"],
+      valoraciones: {},
+    }) as unknown as Parameters<typeof parrafosEntrega>[0];
+
+  it("con su renglón abierto, la Rx del ingreso no se dice dos veces", () => {
+    const p = parrafosEntrega(fila([{ tipo: "rx_lesion" }, { tipo: "ecg" }]), "ingresos");
+    expect(p).toContain("Tiene: TAC.");
+    expect(p).toContain("Le falta: marcar la radiografía de la lesión (la trae del ingreso), ECG.");
+  });
+
+  it("ya marcada: «Tiene: Rx» y no falta", () => {
+    const p = parrafosEntrega(fila([{ tipo: "ecg" }]), "ingresos");
+    expect(p).toContain("Tiene: Rx, TAC.");
+    expect(p).toContain("Le falta: ECG.");
   });
 });
 

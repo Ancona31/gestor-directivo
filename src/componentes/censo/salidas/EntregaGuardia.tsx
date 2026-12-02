@@ -51,7 +51,7 @@ import {
 } from "@/lib/dominio/censo";
 import { entregarGuardiaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import type { EstadoEntrega, RelevoDeLaEntrega } from "@/lib/datos/guardias";
-import { concentradoDePendientes } from "@/lib/dominio/entrega";
+import { concentradoDePendientes, corteDeLaEntrega } from "@/lib/dominio/entrega";
 import { fechaHoraCorta, lineaDeEntrega } from "@/lib/dominio/tablero";
 import { ConcentradoPendientes } from "./ConcentradoPendientes";
 import { FranjaGuardias } from "./FranjaGuardias";
@@ -211,6 +211,50 @@ export function EntregaGuardia({
     const t = window.setTimeout(() => router.refresh(), faltan);
     return () => window.clearTimeout(t);
   }, [vigenteHasta, router]);
+  // D7: la hora de corte y lo que falta, a la vista desde la primera pantalla. El reloj es el del
+  // aparato (como el acceso, punto 3); lo que diga la base (vencida) manda. Al pasar el corte con
+  // la pantalla abierta, se avisa en ese momento y se piden datos frescos (el botón se va).
+  const limite = estado?.limite ?? null;
+  const horaCorte = limite ? fechaHoraCorta(limite).slice(-5) : "";
+  const [reloj, setReloj] = useState<number | null>(null);
+  const [vencioAqui, setVencioAqui] = useState(false);
+  const vigilarCorte = !!relevo && !!estado && !yaCerrada && !estado.vencida && !!limite;
+  useEffect(() => {
+    if (!vigilarCorte || !limite) return;
+    const fin = Date.parse(limite);
+    const marcar = () => {
+      const t = Date.now();
+      setReloj(t);
+      if (t >= fin) {
+        setVencioAqui(true);
+        router.refresh();
+        return true;
+      }
+      return false;
+    };
+    if (marcar()) return;
+    const id = window.setInterval(() => {
+      if (marcar()) window.clearInterval(id);
+    }, 20_000);
+    return () => window.clearInterval(id);
+  }, [vigilarCorte, limite, router]);
+  const corte =
+    relevo && estado && !yaCerrada && limite
+      ? corteDeLaEntrega(
+          limite,
+          horaCorte,
+          reloj ?? Date.parse(entrega.generado_en),
+          estado.vencida,
+        )
+      : null;
+  const avisoCorte = corte?.vencida ? (
+    <div className="mb-3" data-aviso-corte="">
+      <Aviso tono="atencion" titulo={`Ya pasó la hora de corte (${horaCorte})`} anunciar="urgente">
+        Esta entrega ya no se puede cerrar: puedes recorrerla para leerla.
+      </Aviso>
+    </div>
+  ) : null;
+
   const salir = () => {
     if (window.history.length > 1) router.back();
     else router.replace("/hoy");
@@ -335,7 +379,6 @@ export function EntregaGuardia({
       ? `Guardia ${relevo.entrega.guardia} entrega a Guardia ${relevo.recibe.guardia}`
       : "Faltan las guardias";
     // Una sola por relevo y hasta la hora de corte (0219): lo dice la base en app.estado_entrega.
-    const corte = estado?.limite ? fechaHoraCorta(estado.limite).slice(-5) : null;
     const cierraRecibe = estado?.cierra === "recibe";
     ayuda = !relevo
       ? `Todo el servicio · ${pacientes}`
@@ -347,12 +390,12 @@ export function EntregaGuardia({
               en: yaCerrada.entregada_en,
             },
           )}${yaCerrada.cerro_quien_recibe ? " · la cerró quien recibía" : ""}`
-        : estado?.vencida
-          ? `No se entregó: se podía cerrar hasta las ${corte ?? "09:00"} · le tocaba a la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia}`
+        : estado?.vencida || vencioAqui
+          ? `No se entregó: se podía cerrar hasta las ${horaCorte || "09:00"} · le tocaba a la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia}`
           : puedeCerrar
             ? cierraRecibe
               ? `Nadie de la Guardia ${relevo.entrega.guardia} estuvo: la cierra la Guardia ${relevo.recibe.guardia} y queda anotado · ${pacientes}`
-              : `Entrega toda la guardia${corte ? `, hasta las ${corte}` : ""} · ${pacientes}`
+              : `Entrega toda la guardia${horaCorte ? `, hasta las ${horaCorte}` : ""} · ${pacientes}`
             : `La cierra la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia} · ${pacientes}`;
     contenido = (
       <div className="flex flex-col">
@@ -452,10 +495,21 @@ export function EntregaGuardia({
     );
     posicion = { texto: "Revisión final", textoFaltan: "", fraccion: 1 };
   }
+  // D7: «Corte 09:00 · quedan 40 min» arriba a la derecha, discreto, en cada pantalla de quien la
+  // cierra; y si el corte ya pasó, el aviso antes del primer paciente (y donde pase).
+  if (flujo.actual !== RESUMEN && corte && (puedeCerrar || corte.vencida))
+    posicion = { ...posicion, textoFaltan: corte.texto };
+  if (flujo.actual !== RESUMEN && avisoCorte && (indice === 0 || vencioAqui))
+    contenido = (
+      <>
+        {avisoCorte}
+        {contenido}
+      </>
+    );
   const pie =
     flujo.actual === RESUMEN ? (
       // Un solo botón: la guardia entrega a la guardia. Sin él en lectura y sin guardias.
-      relevo && puedeCerrar ? (
+      relevo && puedeCerrar && !corte?.vencida ? (
         <BotonPie
           id="f-entregar"
           icono="cheque"

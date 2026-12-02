@@ -19,6 +19,7 @@ import {
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import {
   EMBUDO_DE_PENDIENTE,
+  PREGUNTA_DE_PENDIENTE,
   ETIQUETA_ESTADO,
   ETIQUETA_GRUPO,
   camaAjena,
@@ -57,6 +58,7 @@ import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
 import { LineaEntrega } from "../_piso/LineaEntrega";
 import { LineaGuardia } from "../_piso/LineaGuardia";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
+import { cuentaLista, tituloListaPendientes } from "../_piso/formato";
 import {
   AlertasEnLinea,
   CajaCama,
@@ -446,7 +448,7 @@ function Contenido({
             ? "Sin actualizar hoy"
             : grupo === "programar"
               ? "Por programar"
-              : `${ETIQUETA_GRUPO[grupo]} pendientes`,
+              : tituloListaPendientes(ETIQUETA_GRUPO[grupo]),
         icono: ig.icono,
         color: ig.color,
         vacio: "Nada pendiente de este tipo.",
@@ -914,7 +916,7 @@ function Contenido({
         }
         descripcion={
           def
-            ? `${plural(def.filas.length, "paciente", "pacientes")} · toca un nombre para abrir su ficha`
+            ? `${cuentaLista(def.filas, Boolean(lista?.startsWith("p:")))} · toca un nombre para abrir su ficha`
             : undefined
         }
       >
@@ -1155,7 +1157,8 @@ function ListaModal({
             {f.pendiente ? (
               <button
                 type="button"
-                aria-label={`Resolver: ${f.pendiente.texto} de ${f.nombre}`}
+                // Las preguntas del ingreso se contestan en su hoja (D1), no se palomean.
+                aria-label={`${PREGUNTA_DE_PENDIENTE[f.pendiente.tipo] ? "Contestar" : "Resolver"}: ${f.pendiente.texto} de ${f.nombre}`}
                 onClick={() =>
                   piso.resolver(
                     f.pendiente!.id,

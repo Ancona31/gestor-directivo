@@ -8,8 +8,9 @@
  *  - Escritorio (≥ 1024 px): tarjeta centrada de 520 px que se materializa (0.8 · 0.40 s) sobre
  *    el velo del 22 % que desenfoca 7 px lo de atrás (decisión 2C/3B).
  *  - Cromo fijo: "‹ Atrás" (en el primer paso cierra y guarda), ✕ (cierra y guarda),
- *    "Pregunta N de M" + "Faltan K" (o "Faltan K · Ir al resumen ›"), barra de progreso con
- *    resorte y una línea de lo ya resuelto (13 px, discreta).
+ *    la posición que dé quien lo usa ("Revisión final"; sin "Pregunta N de M": D4) e "Ir al
+ *    resumen ›", barra de progreso con resorte que al avanzar no retrocede y una línea de lo ya
+ *    resuelto (13 px, discreta).
  *  - Cambio de paso con la coreografía única de coreografia.ts (1 · 0.38 s): el paso anterior
  *    se apaga y se corre poco y termina ANTES de que el nuevo sea legible; el nuevo entra con el
  *    resorte. Nunca hay dos textos encimados (antes la saliente seguía opaca encima de la
@@ -58,9 +59,9 @@ const ContextoEmbudo = createContext<{ dentro: boolean }>({ dentro: false });
 export const useDentroDeEmbudo = () => useContext(ContextoEmbudo).dentro;
 
 export interface PosicionEmbudo {
-  /** "Pregunta 3 de 9" · "Revisión final" · "Corrigiendo un dato". */
+  /** "Revisión final" · "Corrigiendo un dato" · "" (D4: sin "Pregunta N de M"). */
   texto: string;
-  /** "Faltan 6" · "Última pregunta" · "". */
+  /** Texto junto a "Ir al resumen" (los embudos del censo lo dejan vacío: D4). */
   textoFaltan: string;
   /** 0 a 1; null conserva la anterior. */
   fraccion: number | null;
@@ -86,7 +87,7 @@ export interface PropsEmbudoGuiado {
   /** Botones al pie (Después, Continuar, Listo…). Vacío en pantallas de un toque. */
   pie?: ReactNode;
   posicion: PosicionEmbudo;
-  /** Si está, aparece "Ir al resumen ›" junto a "Faltan K". */
+  /** Si está, aparece "Ir al resumen ›". */
   alIrAlResumen?: () => void;
   /** Línea de lo ya resuelto (vía · hora · médico tratante). */
   resuelto?: ReactNode;
@@ -341,8 +342,14 @@ export function EmbudoGuiado({
   }, [paso]);
 
   // ── Barra de progreso con resorte ──
+  // Al avanzar nunca retrocede (D4): una respuesta que agrega preguntas baja la fracción, y la
+  // barra se queda donde iba hasta que el avance la alcanza. Con «Atrás» sí regresa.
+  const fraccionMostrada = useRef(0);
   useLayoutEffect(() => {
     if (posicion.fraccion === null) return;
+    const fraccion =
+      direccion === 1 ? Math.max(fraccionMostrada.current, posicion.fraccion) : posicion.fraccion;
+    fraccionMostrada.current = fraccion;
     resorteBarra.current ??= new ResorteCompositor(0, { amortiguacion: 1, respuesta: 0.4 }, () =>
       barra.current
         ? [
@@ -353,7 +360,8 @@ export function EmbudoGuiado({
           ]
         : [],
     );
-    resorteBarra.current.ir(posicion.fraccion);
+    resorteBarra.current.ir(fraccion);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- la dirección acompaña al paso
   }, [posicion.fraccion, montado]);
 
   if (!montado) return null;
@@ -414,7 +422,9 @@ export function EmbudoGuiado({
           {/* Progreso y lo ya resuelto */}
           <div className="shrink-0 px-5">
             <div className="flex min-h-[30px] items-center justify-between gap-2.5 text-pie font-semibold text-texto-secundario tabular-nums">
-              <span aria-live="polite">{posicion.texto}</span>
+              <span aria-live="polite" className="min-w-0">
+                {posicion.texto}
+              </span>
               {alIrAlResumen ? (
                 <button
                   type="button"
@@ -426,12 +436,13 @@ export function EmbudoGuiado({
                   <Icono nombre="chevron-derecha" tamano={14} grosor={2.4} />
                 </button>
               ) : (
-                <span>{posicion.textoFaltan}</span>
+                <span className="shrink-0 whitespace-nowrap">{posicion.textoFaltan}</span>
               )}
             </div>
             <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-relleno">
               <span
                 ref={barra}
+                data-barra-avance=""
                 className="block h-full w-full origin-left rounded-full bg-acento-solido"
                 style={{ transform: "scaleX(0)" }}
               />

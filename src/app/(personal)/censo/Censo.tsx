@@ -705,11 +705,19 @@ function Contenido({
       ]}
     />
   );
+  // D11: en «Mi vista» se guardan los filtros de las columnas, no los de la barra (búsqueda,
+  // Pend., +7 días, Estado, Médico; decisión 1 de c1-censo-correcciones). Se dice en el aviso
+  // para que no sorprenda al volver a entrar.
+  const rapidosEnPalabras = describirRapidos(rapidos, ctx);
+  const detalleAviso =
+    enMiVista && rapidosEnPalabras.length
+      ? [...filtrosEnPalabras, "los de la barra no se guardan"]
+      : filtrosEnPalabras;
   const aviso = filtrando ? (
     <AvisoFiltrado
       n={visibles.length}
       total={pacientes.length}
-      detalle={filtrosEnPalabras}
+      detalle={detalleAviso}
       alQuitar={limpiar}
     />
   ) : null;
@@ -976,9 +984,16 @@ function Contenido({
                 compacto
                 opciones={opcionesMedico}
                 disparador={
-                  <span className="inline-flex max-w-[11rem] items-center gap-1.5">
+                  // Por apellido («Dr. Baeza», decisión 10): el nombre completo empujaba la barra
+                  // y recortaba las pestañas rápidas a 1280 px (D6).
+                  <span
+                    className="inline-flex max-w-[11rem] items-center gap-1.5"
+                    title={medico ?? undefined}
+                  >
                     <Icono nombre="persona" tamano={16} />
-                    <span className="truncate">{medico ?? "Médico"}</span>
+                    <span className="truncate">
+                      {medico ? (medicoCorto(ctx.medicos, medico) ?? medico) : "Médico"}
+                    </span>
                   </span>
                 }
                 claseDisparador={claseBotonBarra(medico !== null)}

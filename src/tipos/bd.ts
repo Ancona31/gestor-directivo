@@ -537,6 +537,9 @@ export type Database = {
 "fn_confirmar_programar":
 { Args: { "p_pendiente": string }; Returns: Json
                            },
+"fn_contestar_antecedente":
+{ Args: { "p_estancia": string,"p_pregunta": string,"p_respuesta": (string)[] }; Returns: Json
+                           },
 "fn_corregir_diagnostico":
 { Args: { "p_complemento": string,"p_diagnostico_cie10": string,"p_estancia": string,"p_lado"?: Database["public"]['Enums']["lado_diagnostico"],"p_version"?: number }; Returns: Json
                            },

@@ -31,11 +31,13 @@ describe("embudo-flujo", () => {
     expect(retroceder(def, { conLado: false }, iniciarFlujo("a"))).toBeNull();
   });
 
-  it("Pregunta N de M · Faltan K, sin contar lo previo ni el resumen", () => {
+  it("sin «Pregunta N de M» ni «Faltan K» (D4); la cuenta sin lo previo ni el resumen", () => {
     const e = { ...iniciarFlujo("b"), marcas: { dx: "previo" as const } };
     const p = posicionEnFlujo(def, { conLado: false }, e);
-    expect(p.texto).toBe("Pregunta 2 de 3");
-    expect(p.textoFaltan).toBe("Faltan 1");
+    expect(p.texto).toBe("");
+    expect(p.textoFaltan).toBe("");
+    expect(p.faltan).toBe(1);
+    expect(p.fraccion).toBeCloseTo(1 / 3);
     expect(pasosRestantes(def, { conLado: false }, e)).toBe(2);
     expect(posicionEnFlujo(def, { conLado: false }, iniciarFlujo("resumen")).texto).toBe(
       "Revisión final",

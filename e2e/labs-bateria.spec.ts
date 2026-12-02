@@ -139,7 +139,10 @@ test("ingreso: la batería en una pantalla con la fecha elegida, sin subir los t
   await atajo(actual(page), "Ayer").click();
   toques++;
   await expect(pregunta(page)).toHaveText("Resultados de laboratorio");
-  await expect(atajo(actual(page), "Ayer")).toHaveAttribute("aria-checked", "true");
+  // D9 (mesa de Piso): la fecha ya se eligió; aquí no se pregunta otra vez, solo se lee.
+  await expect(atajo(actual(page), "Ayer")).toHaveCount(0);
+  await expect(actual(page).getByText(/^Tomados el /)).toBeVisible();
+  await expect(actual(page).locator("[data-cambiar-fecha]")).toBeVisible();
   // El foco ya está en el primer renglón (teclado numérico del teléfono).
   const hb = actual(page).locator('input[data-bateria-campo="hb"]');
   await expect(hb).toBeFocused();

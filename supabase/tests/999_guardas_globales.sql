@@ -292,6 +292,8 @@ begin
     ('app.entrega_de_guardia()', '{authenticated}'),
     ('app.fn_requiere_protocolo(uuid, boolean)', '{authenticated}'),
     ('app.fn_decidir_pendiente(uuid, public.decision_pendiente, text)', '{authenticated}'),
+    -- Preguntas del ingreso contestadas al cerrarlas (0310, defecto D1 de la mesa de Piso)
+    ('app.fn_contestar_antecedente(uuid, text, text[])', '{authenticated}'),
     ('app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz)', '{authenticated}'),
     ('app.fn_preparar_cirugia(uuid, date)', '{authenticated}'),
     ('app.fn_marcar_preparacion(uuid, public.tarea_preparacion, boolean)', '{authenticated}'),
