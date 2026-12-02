@@ -26,6 +26,16 @@ Lint, tipos, 229 pruebas, build, E2E, 3 verificadores y 16 baterías de base de 
 - Supabase local con Docker; canje del enlace, elegir nombre, proxy de sesión.
 - Sistema de diseño v1, calendario y rejilla de quirófano, motor de PDF con plantillas de censo y hoja de programación quirúrgica.
 
+## Estado al 2 dic (madrugada): ronda de correcciones de Piso en staging
+
+- PR 26 fusionado a `develop` (`6cb38f2`); staging en esa versión; migraciones aplicadas hasta **0300** (nuevas: 0290 `vistas_de_censo`, 0300 fecha de laboratorios). Humo OK.
+- Decisiones: `docs/decisiones/2026-12-02-ronda-de-correcciones-piso.md`. Qué cambió y qué probar: `docs/estado/reportes/integracion-correcciones-piso.md` (incluye decisiones abiertas de los cuatro escritores).
+- Hechos de los 36 puntos: 3, 4, 8–34, 36 (18 sin pantalla de configuración: se imprime la pestaña abierta). **Pendientes:** 1–2 (Hoy en el piso: Ángel elige maqueta A/B/C, https://claude.ai/artifact/CcsDQhQqy7A7J1p66rUtFy), 5–7 (solicitudes imprimibles: maquetas de los 7 formatos en https://claude.ai/artifact/2tSw5fbqyVfVr6HFxrTaG4, `docs/propuestas/formatos-imprimibles.md`; hoja quirúrgica y consentimiento chocan con lo dicho en planeación: confirmar antes de construir), 35 (embudo inicial, al final).
+- Pendientera inteligente: opción B elegida, todo en papel (`docs/decisiones/2026-12-02-pendientera-inteligente.md`, `docs/especificacion/pendientera-inteligente.md`, https://claude.ai/artifact/Bo7XiefbGGuoyyTK6Z13bX). No construir hasta que Ángel pruebe las correcciones; al construir, renumerar migraciones después de 0300. Contexto: `docs/especificacion/origen/principio-del-servicio-quirurgico.md`, `docs/referencias/servicios-quirurgicos-mexico.md`.
+- Por preguntar en entrevista: vigencia de laboratorios viejos; TAC/RM cierra Rx de la lesión; quién ve la entrega dentro de la ventana y bloqueo por URL fuera de ella; decisiones de Mi vista (columnas apagadas por el jefe, colapsadas en impreso, computadora compartida); 6 preguntas de la pendientera; 10 de los formatos; horarios reales del hospital; anillo en la franja de guardias.
+- El Excel de formatos subido por Ángel trae datos que parecen reales: nunca al repo.
+- Quirófano: sigue en espera (rama local `f2-festivos-y-dominio-quirofano` sin integrar).
+
 ## Estado al 1 dic (tarde)
 
 La app se llama **Argus** (marca «Argus V1 · by Dr. Ancona · TyO», `src/lib/marca.ts`). `develop` contiene los PR 1–23; staging tiene las migraciones hasta **0220** y la siembra de demostración (corrida 3: 39 pacientes ficticios, camas 301–330, 10 médicos, guardias A–D con 20 residentes, pacientes en urgencias sin cama). Dirección: `gestor-directivo-git-develop-ancona31s-projects.vercel.app`.
