@@ -62,7 +62,15 @@ export function FranjaGuardias({
           abierta ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
         )}
       >
-        <div className="min-h-0 overflow-hidden" inert={!abierta}>
+        {/* Plegada: fuera del orden de tabulación y del lector (inert) y sin pintarse al terminar
+            de plegarse (visibility se anima de forma discreta: cambia al final). */}
+        <div
+          className={clases(
+            "min-h-0 overflow-hidden transition-[visibility] duration-(--duracion-media) motion-reduce:transition-none",
+            abierta ? "visible" : "invisible",
+          )}
+          inert={!abierta}
+        >
           <div className="grid gap-3 border-t border-separador px-3.5 pt-2.5 pb-3 sm:grid-cols-2">
             <Nombres equipo={entrega} papel="Entrega" />
             <Nombres equipo={recibe} papel="Recibe" />
