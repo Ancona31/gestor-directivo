@@ -2,13 +2,14 @@
 
 /**
  * "Sale de la unidad" y "Regresó" (a otra hora) sobre EmbudoPasos, como los demás embudos de
- * salida: resumen, confirmar y la pantalla "Hecho" con Deshacer en su plazo. Volver a otra cama
- * es el cambio de cama de siempre: se ofrece como segundo paso opcional en "Hecho". Al salir se
- * contesta si su cama se guarda o se libera (0191); si se liberó, "Regresó" pide cama.
+ * salida. «Sale de la unidad» es embudo corto (entrevista del 2-dic, punto 7): la última
+ * respuesta guarda, sin «Revisa y confirma» ni «Listo», y la barra «Sigue» ofrece «Deshacer» en su
+ * plazo (10 min, 0191). Volver a otra cama es el cambio de cama de siempre: se ofrece en la barra
+ * tras «Regresó». Al salir se contesta si su cama se guarda o se libera (0191); si se liberó,
+ * "Regresó" pide cama.
  */
-import Link from "next/link";
 import { useCallback, useMemo, useRef } from "react";
-import { EstadoResumen, clasesBoton } from "@/componentes/ui";
+import { EstadoResumen } from "@/componentes/ui";
 import { duracionCorta, horaCorta, queYDonde } from "@/lib/dominio/censo";
 import {
   deshacerFueraAccion,
@@ -39,18 +40,6 @@ import { OTRA, type Respuestas } from "./flujo-salidas";
 
 const nuevaClave = () => crypto.randomUUID();
 
-function OtraCama({ estanciaId }: { estanciaId: string }) {
-  return (
-    <Link
-      href={`/censo/${estanciaId}/cama`}
-      replace
-      className={clasesBoton({ variante: "tintado", tamano: "grande", ancho: "completo" })}
-    >
-      Volvió a otra cama
-    </Link>
-  );
-}
-
 // ── Sale de la unidad ──────────────────────────────────────────────────────────
 export function EmbudoFuera({
   p,
@@ -79,6 +68,7 @@ export function EmbudoFuera({
           resuelto={<Resuelto p={p} />}
           iconoResuelto="salir"
           pasos={pasos}
+          sinRevision={() => true}
           textoConfirmar={textoConfirmarFuera}
           abajoDelResumen={(a) => {
             const guarda = planFuera(a, ahora).guardaCama;
@@ -206,7 +196,9 @@ export function EmbudoRegreso({
                 icono: "entrar",
                 color: "azul",
                 // Volvió sin cama o eligió la suya: "Otra cama" solo si regresó con cama.
-                acciones: camaNueva ? <OtraCama estanciaId={p.estanciaId} /> : undefined,
+                otra: camaNueva
+                  ? { etiqueta: "Volvió a otra cama", href: `/censo/${p.estanciaId}/cama` }
+                  : null,
                 deshacer: {
                   hacer: async () =>
                     errorDe(await deshacerFueraAccion(p.estanciaId, r.valor.id, "regreso")),

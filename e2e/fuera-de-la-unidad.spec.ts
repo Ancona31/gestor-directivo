@@ -6,7 +6,9 @@ import { camasDelCatalogo, estancia, fijarUnidadesDestino, pacienteEn } from "./
 /**
  * "Fuera de la unidad" (decisión del 30 nov, última sección) contra el Supabase local, con la
  * fricción medida desde la ficha ("Fila" = abrir al paciente en el censo = 1 toque):
- *   sale de la unidad (lista del jefe, Estudio, Ahora, Se guarda, confirmar) 8 · regresó 2 ·
+ *   sale de la unidad (Fila, Sale de la unidad a la vista bajo el botón azul, lista del jefe,
+ *   Estudio, Ahora, Se guarda: la última respuesta guarda, sin revisión ni «Listo»,
+ *   e3-embudos-cortos) 6 · regresó 2 ·
  *   regresó y volvió a otra cama 4 · regresó a otra hora (escrita) 4 + 1 escrito.
  * Con "Se guarda" su cama queda apartada: no se libera, no se ofrece y la ocupación no cambia.
  * "Se libera" y lo que sigue (liberar después, «Liberar y usar», regresó pidiendo cama):
@@ -95,7 +97,7 @@ function salioHace(estanciaId: string, horas: number) {
         commit;`);
 }
 
-test("sale de la unidad en 8 toques (se guarda): su cama queda apartada; regresó en 2 y volvió a otra cama en 4", async ({
+test("sale de la unidad en 6 toques (se guarda): su cama queda apartada; regresó en 2 y volvió a otra cama en 4", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
@@ -108,7 +110,6 @@ test("sale de la unidad en 8 toques (se guarda): su cama queda apartada; regres�
 
   const m = new Medidor(page);
   await m.fila(estanciaId, nombre);
-  await m.toca(masDeLaFicha(page));
   await m.toca(page.getByRole("link", { name: /^Sale de la unidad/ }).first());
   await expect(pregunta(page)).toHaveText("¿A qué unidad va?");
   await m.toca(opcion(page, /^HGZ de prueba 1/));
@@ -119,10 +120,11 @@ test("sale de la unidad en 8 toques (se guarda): su cama queda apartada; regres�
   // 0191: sin opción preseleccionada (un toque más que antes).
   await expect(pregunta(page)).toHaveText("¿Se guarda su cama?");
   await m.toca(opcion(page, /^Se guarda/));
-  await expect(embudo(page).getByText("Su cama 101 queda apartada")).toBeVisible();
-  await m.toca(opcion(page, "Registrar salida"));
   await expect(resultado(page)).toHaveText("Fuera de la unidad");
-  expect(m.toques, "sale de la unidad").toBeLessThanOrEqual(8);
+  await expect(page.locator("[data-barra-sigue]:visible")).toContainText(
+    "su cama 101 queda apartada",
+  );
+  expect(m.toques, "sale de la unidad").toBeLessThanOrEqual(6);
   expect(m.escritos.size).toBe(0);
 
   // En la base: abierta, con destino y motivo; la cama sigue suya y ocupada.
@@ -179,7 +181,8 @@ test("Deshacer la salida; regresó a otra hora; Hoy en el piso con «Regresó» 
   const { estanciaId } = await pacienteEn(s, { nombre, cama: "201" });
   await entrarComoResidente(page, s);
 
-  // Sin lista del jefe: se escribe la unidad. Otro motivo escrito. Deshacer en "Hecho".
+  // Sin lista del jefe: se escribe la unidad. Otro motivo escrito. La última respuesta guarda y
+  // «Deshacer» va en la barra «Sigue».
   await page.goto(`/censo/${estanciaId}/fuera`);
   await page.waitForLoadState("load");
   await expect(pregunta(page)).toHaveText("¿A qué unidad va?", { timeout: 20_000 });
@@ -191,9 +194,11 @@ test("Deshacer la salida; regresó a otra hora; Hoy en el piso con «Regresó» 
   await opcion(page, "Continuar").click();
   await opcion(page, /^Ahora/).click();
   await opcion(page, /^Se guarda/).click();
-  await opcion(page, "Registrar salida").click();
   await expect(resultado(page)).toHaveText("Fuera de la unidad");
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page
+    .locator("[data-barra-sigue]:visible")
+    .getByRole("button", { name: "Deshacer" })
+    .click();
   await expect(resultado(page)).toHaveText("Sigue en la unidad");
   expect(salidas(estanciaId)).toMatchObject([{ cierre: "deshecho" }]);
 
@@ -206,7 +211,6 @@ test("Deshacer la salida; regresó a otra hora; Hoy en el piso con «Regresó» 
   await opcion(page, /^Interconsulta/).click();
   await opcion(page, /^Ahora/).click();
   await opcion(page, /^Se guarda/).click();
-  await opcion(page, "Registrar salida").click();
   await expect(resultado(page)).toHaveText("Fuera de la unidad");
   salioHace(estanciaId, 9);
 

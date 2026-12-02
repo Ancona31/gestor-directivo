@@ -98,6 +98,8 @@ export interface PasoSalida {
   depende?: string;
   /** Enlace discreto al pie (p. ej. "No es alta: cambiar tipo de egreso"). */
   enlacePie?: { texto: string; paso: string };
+  /** Segundo enlace discreto al pie (p. ej. «Egresó antes: cambiar la hora» sin resumen). */
+  otroEnlacePie?: { texto: string; paso: string };
 }
 
 /** Respuesta efectiva: la escrita si se eligió "Otra…". */
@@ -758,6 +760,24 @@ export function egresoPrecargado(estado: EstadoEstancia): Respuestas {
     : { hora: AHORA_EGRESO };
 }
 
+/**
+ * Egreso corto (entrevista del 2-dic, punto 7): un listo para alta (o alta demorada) que se va de
+ * alta, con el tipo que ya venía puesto, guarda al contestar la última pregunta, sin «Revisa y
+ * confirma»; «Deshacer» va en la barra «Sigue» (la base deshace el egreso hasta el corte). Si se
+ * cambia el tipo (defunción, traslado, voluntaria) o el paciente no estaba listo, queda la revisión.
+ */
+export function egresoSinRevision(
+  estado: EstadoEstancia,
+  precargado: Respuestas,
+  a: Respuestas,
+): boolean {
+  return (
+    (estado === "listo_para_alta" || estado === "alta_demorada") &&
+    precargado.tipo === "alta" &&
+    a.tipo === "alta"
+  );
+}
+
 /** "hoy 05:30" / "ayer 23:50" / "antier 23:50" / "27/11 23:50" (hora de Mérida) para el resumen. */
 export function textoHoraEgreso(iso: string, ahora: Date): string {
   const pared = paredMerida(new Date(iso));
@@ -995,6 +1015,11 @@ export function pasosEgreso(
       enlacePie:
         precargado.tipo !== undefined && a.tipo === precargado.tipo
           ? { texto: "No es alta: cambiar tipo de egreso", paso: "tipo" }
+          : undefined,
+      // Egreso corto (sin resumen donde corregir la hora): la hora real, a la mano.
+      otroEnlacePie:
+        egresoSinRevision(c.estado, precargado, a) && a.hora === AHORA_EGRESO
+          ? { texto: "Egresó antes: cambiar la hora", paso: "hora" }
           : undefined,
     });
     if (a.medio === "ambulancia")

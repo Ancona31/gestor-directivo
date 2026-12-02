@@ -112,8 +112,7 @@ test.describe("escritorio", () => {
     const e = await estancia(estanciaId);
     expect(e?.estado).toBe("alta_demorada");
     expect(e?.estado_motivo).toBe("Papeleo");
-    // «Listo» regresa al censo, con el paciente en su nuevo grupo.
-    await page.getByRole("button", { name: "Listo" }).click();
+    // Regresa solo al censo (sin «Listo», e3-embudos-cortos), con el paciente en su nuevo grupo.
     await expect(page).toHaveURL(/\/censo(\?|$)/);
     await expect(fila.getByRole("link", { name: /^Cambiar estado de/ })).toContainText(
       "Alta demorada",

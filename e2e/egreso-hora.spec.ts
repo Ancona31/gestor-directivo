@@ -39,34 +39,26 @@ test("«Ahora» por omisión sin toques de más; «Hace 1 h» guarda la hora rea
   });
   await entrarComoResidente(page, s);
 
-  // Caso común: 3 toques después de abrir el embudo, como antes; la hora es la del servidor.
+  // Caso común: un toque después de abrir el embudo (listo para alta: sin «Revisa y confirma»,
+  // e3-embudos-cortos); la hora es la del servidor.
   await page.goto(`/censo/${a.estanciaId}/egreso`);
   await expect(pregunta(page)).toHaveText("¿Cómo se va?");
   await opcion(page, /^Por sus medios/).click();
-  await expect(pregunta(page)).toHaveText("Revisa y confirma");
-  await expect(actual(page).getByRole("button", { name: /^Hora del egreso/ })).toContainText(
-    "Ahora",
-  );
-  await opcion(page, "Egresar · Alta").click();
   await expect(resultado(page)).toHaveText("Egresado · Alta");
   const ea = await estancia(a.estanciaId);
   expect(ea?.egreso_registrado_despues).toBe(false);
   expect(Date.parse(ea!.egreso_capturado_en!)).toBe(Date.parse(ea!.egreso_en!));
 
-  // Registrado tarde: desde el resumen, «Hace 1 h».
+  // Registrado tarde: sin resumen, el enlace «Egresó antes: cambiar la hora» y «Hace 1 h».
   await page.goto(`/censo/${b.estanciaId}/egreso`);
-  await opcion(page, /^Por sus medios/).click();
-  await actual(page)
-    .getByRole("button", { name: /^Hora del egreso/ })
-    .click();
+  await expect(pregunta(page)).toHaveText("¿Cómo se va?");
+  await actual(page).getByRole("button", { name: "Egresó antes: cambiar la hora" }).click();
   await expect(pregunta(page)).toHaveText("¿A qué hora egresó?");
   const antes = Date.now();
   await opcion(page, /^Hace 1 h/).click();
-  await expect(pregunta(page)).toHaveText("Revisa y confirma");
-  await expect(actual(page).getByRole("button", { name: /^Hora del egreso/ })).toContainText(
-    /hoy|ayer/,
-  );
-  await opcion(page, "Egresar · Alta").click();
+  await expect(pregunta(page)).toHaveText("¿Cómo se va?");
+  await expect(actual(page).getByRole("button", { name: /cambiar la hora/ })).toHaveCount(0);
+  await opcion(page, /^Por sus medios/).click();
   await expect(resultado(page)).toHaveText("Egresado · Alta");
   await expect(page.getByText(/registrado después/)).toBeVisible();
   const eb = await estancia(b.estanciaId);
@@ -88,10 +80,7 @@ test("otra hora, ingresó hace un momento: sin paso del día; antes del ingreso 
   });
   await entrarComoResidente(page, s);
   await page.goto(`/censo/${p.estanciaId}/egreso`);
-  await opcion(page, /^Por sus medios/).click();
-  await actual(page)
-    .getByRole("button", { name: /^Hora del egreso/ })
-    .click();
+  await actual(page).getByRole("button", { name: "Egresó antes: cambiar la hora" }).click();
   // Ingresó hace un momento: las horas relativas que caen antes del ingreso no se ofrecen, y
   // «Otra hora» no pregunta el día (solo puede ser hoy).
   await expect(actual(page).getByRole("button", { name: /^Hace 1 h/ })).toHaveCount(0);
@@ -119,11 +108,8 @@ test("otra hora: antier con un toque y su hora; se guarda la hora real (hasta 72
   });
   await entrarComoResidente(page, s);
   await page.goto(`/censo/${p.estanciaId}/egreso`);
-  await opcion(page, /^Por sus medios/).click();
-  await actual(page)
-    .getByRole("button", { name: /^Hora del egreso/ })
-    .click();
-  // Toques desde el resumen: «Otra hora» (1), «Antier» (2), la hora y «Continuar» (3).
+  await actual(page).getByRole("button", { name: "Egresó antes: cambiar la hora" }).click();
+  // Toques: «Otra hora» (1), «Antier» (2), la hora y «Continuar» (3).
   await opcion(page, /^Otra hora · hoy, ayer o antier/).click();
   await expect(pregunta(page)).toHaveText("¿Qué día egresó?");
   await expect(actual(page).getByRole("button", { name: /^(Hoy|Ayer|Antier)/ })).toHaveCount(3);
@@ -132,13 +118,9 @@ test("otra hora: antier con un toque y su hora; se guarda la hora real (hasta 72
   // Antier a mediodía: entre 36 y 60 h atrás a cualquier hora en que se corra.
   await actual(page).locator("input").fill("12:00");
   await actual(page).getByRole("button", { name: "Continuar" }).click();
-  await expect(pregunta(page)).toHaveText("Revisa y confirma");
-  await expect(actual(page).getByRole("button", { name: /^Hora del egreso/ })).toContainText(
-    "antier 12:00",
-  );
-  // El día no lleva renglón propio en el resumen.
-  await expect(actual(page).getByRole("button", { name: /^Día/ })).toHaveCount(0);
-  await opcion(page, "Egresar · Alta").click();
+  // Listo para alta, sin resumen: vuelve a «¿Cómo se va?» y la respuesta egresa.
+  await expect(pregunta(page)).toHaveText("¿Cómo se va?");
+  await opcion(page, /^Por sus medios/).click();
   await expect(resultado(page)).toHaveText("Egresado · Alta");
   await expect(page.getByText(/antier 12:00 · registrado después/)).toBeVisible();
   const e = await estancia(p.estanciaId);

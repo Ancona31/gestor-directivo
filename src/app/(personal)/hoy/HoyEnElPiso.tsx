@@ -55,6 +55,7 @@ import type { VentanaEntrega } from "@/lib/dominio/entrega";
 import { useEntregaAbierta } from "@/componentes/navegacion/ventana-entrega";
 import { textoDiagnostico } from "../_piso/Ficha";
 import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
+import { BotonSigueIgual } from "../_piso/SigueIgual";
 import { LineaEntrega } from "../_piso/LineaEntrega";
 import { LineaGuardia } from "../_piso/LineaGuardia";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
@@ -88,6 +89,8 @@ interface FilaPaciente {
   sinAlerta?: boolean;
   /** Enlace de acción a la derecha (Egresar, Actualizar). */
   enlace?: { etiqueta: string; href: string };
+  /** «Sin actualizar hoy»: «Sigue igual» de un toque (e3-embudos-cortos). */
+  sigueIgual?: boolean;
   /** Marcas discretas del pendiente. */
   nuevo?: boolean;
   delJefe?: boolean;
@@ -468,9 +471,10 @@ function Contenido({
               EMBUDO_DE_PENDIENTE[x.tipo]
                 ? undefined
                 : { id: x.pendiente_id, texto, tipo: x.tipo },
+            sigueIgual: grupo === "sin_actualizar_hoy",
             enlace:
               grupo === "sin_actualizar_hoy"
-                ? { etiqueta: "Actualizar", href: `/censo/${x.estancia_id}/actualizar` }
+                ? undefined
                 : EMBUDO_DE_PENDIENTE[x.tipo]
                   ? {
                       etiqueta: EMBUDO_DE_PENDIENTE[x.tipo]!.etiqueta,
@@ -1210,6 +1214,8 @@ function ListaModal({
                   Regresó
                 </button>
               </span>
+            ) : f.sigueIgual && f.estanciaId ? (
+              <BotonSigueIgual estanciaId={f.estanciaId} nombre={f.nombre} />
             ) : f.enlace ? (
               <EnlaceTransicion
                 href={f.enlace.href}
