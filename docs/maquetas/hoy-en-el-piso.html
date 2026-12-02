@@ -1,9 +1,10 @@
 <title>Hoy en el piso · maquetas</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-/* Maqueta: tres maneras de ordenar «Hoy en el piso». Misma familia que censo.html
-   (tokens de iOS, tarjetas blancas, mosaicos de color, chips tintados). Datos ficticios.
-   Disposición: selector A/B/C y de hora arriba; por opción, teléfono + notas y debajo el escritorio. */
+/* Maqueta v2 de «Hoy en el piso»: opción B («Lo urgente primero») ya elegida.
+   Teléfono: B con «Listos para programar» y sin tipos en cero. Escritorio: dos acomodos de bloques.
+   Misma familia que censo.html (tokens de iOS, tarjetas blancas, mosaicos de color, chips tintados). Datos ficticios.
+   Disposición de la página: controles arriba; escritorio con sus notas; teléfono con las suyas; recomendación y datos que faltan. */
 :root{
   --bg:#F2F2F7; --cell:#FFFFFF; --desk:#E3E6EC;
   --label:#000000; --label2:rgba(60,60,67,.66); --label3:rgba(60,60,67,.36);
@@ -52,44 +53,51 @@ body{margin:0;background:var(--desk);color:var(--label);
   font-size:15px;line-height:1.35;letter-spacing:-.012em;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:10px}
-h1,h2,h3,h4,p{margin:0}
+h1,h2,h3,h4,p,ul{margin:0}
 .num{font-variant-numeric:tabular-nums}
 
 /* ---------- Página ---------- */
-.page{max-width:1240px;margin:0 auto;padding-block:28px 56px;
+.page{max-width:1500px;margin:0 auto;padding-block:28px 56px;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
-  display:flex;flex-direction:column;gap:22px}
+  display:flex;flex-direction:column;gap:24px}
 .intro h1{font-size:30px;font-weight:700;letter-spacing:-.03em;text-wrap:balance}
-.intro p{color:var(--label2);max-width:68ch;margin-top:6px}
+.intro p{color:var(--label2);max-width:72ch;margin-top:6px}
 .bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:flex;flex-wrap:wrap;gap:10px;align-items:center;
   padding:8px;border-radius:18px;background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);
   box-shadow:0 0 0 .5px var(--glass-line),0 8px 24px -12px var(--shadow)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--desk)}
-.seg{display:flex;background:var(--fill3);border-radius:12px;padding:3px;gap:2px;flex:1 1 300px;min-width:0}
+.seg{display:flex;background:var(--fill3);border-radius:12px;padding:3px;gap:2px;flex:1 1 280px;min-width:0}
 .seg button{flex:1;min-width:0;min-height:40px;padding:4px 10px;border-radius:9px;font-weight:600;font-size:14px;color:var(--label2);text-align:center;line-height:1.15}
 .seg button small{display:block;font-weight:500;font-size:11.5px;opacity:.85}
 .seg button[aria-pressed="true"]{background:var(--cell);color:var(--label);box-shadow:0 1px 3px var(--shadow),0 0 0 .5px var(--glass-line)}
 .seg.opt button b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;background:var(--fill);font-size:12px;margin-right:6px}
 .seg.opt button[aria-pressed="true"] b{background:var(--blue);color:var(--on-tint)}
+.lbl{font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--label2)}
+.blk{display:flex;flex-direction:column;gap:14px;min-width:0}
+.blk>h2,.notes h2{font-size:24px;font-weight:700;letter-spacing:-.025em;text-wrap:balance}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.note{background:var(--cell);border-radius:16px;padding:14px 16px;box-shadow:var(--card-sh)}
+.note p{font-size:15px;line-height:1.45;margin-top:4px}
+.note ol{margin:4px 0 0;padding-left:20px;font-size:15px;line-height:1.45}
+.cap{color:var(--label2);font-size:13.5px;max-width:90ch}
 .duo{display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);gap:28px;align-items:start}
 .notes{display:flex;flex-direction:column;gap:14px;padding-top:6px}
-.notes h2{font-size:24px;font-weight:700;letter-spacing:-.025em;text-wrap:balance}
-.notes p{max-width:62ch;font-size:16px;line-height:1.45}
-.notes p b{font-weight:650}
-.notes .cap{color:var(--label2);font-size:13.5px}
-.lbl{font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--label2)}
+.notes p,.notes li{max-width:62ch;font-size:16px;line-height:1.45}
+.notes ul{padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.notes b,.note b,.reco b{font-weight:650}
+.spec{max-width:390px}
 .reco{background:var(--cell);border-radius:18px;padding:18px 20px;box-shadow:var(--card-sh)}
-.reco p{font-size:16px;line-height:1.45;max-width:70ch;margin-top:6px}
-@media (max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}.notes{order:-1}}
+.reco p,.reco li{font-size:16px;line-height:1.45;max-width:78ch}
+.reco p{margin-top:6px}
+.reco ul{padding-left:20px;margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.fitline{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:13.5px;color:var(--label2)}
+@media (max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}.three{grid-template-columns:minmax(0,1fr)}.b-phone{order:-1}}
 
 /* ---------- Marcos ---------- */
 .phone{position:relative;border-radius:44px;padding:9px;background:var(--bezel);box-shadow:0 24px 50px -24px var(--shadow)}
 .phone .scr{border-radius:36px}
 .deskwrap{position:relative;overflow:hidden}
-.deskin{width:1200px;transform-origin:0 0;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--glass-line),0 24px 50px -28px var(--shadow);background:var(--bg)}
-.chrome{height:34px;display:flex;align-items:center;gap:7px;padding:0 14px;background:var(--cell);border-bottom:.5px solid var(--sep);font-size:12px;color:var(--label2)}
-.chrome i{width:11px;height:11px;border-radius:9px;background:var(--fill)}
-.chrome span{margin-left:10px}
+.deskin{transform-origin:0 0;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--glass-line),0 24px 50px -28px var(--shadow);background:var(--bg)}
 @media (max-width:440px){.phone{padding:0;border-radius:24px;background:none}.phone .scr{border-radius:24px}}
 
 /* ---------- Pantalla de la app ---------- */
@@ -105,15 +113,14 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:0 0 0 .5px var(--glass-line),0 10px 30px -10px var(--shadow)}
 .tabbar div{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:600;color:var(--label2)}
 .tabbar .on{color:var(--blue)}
-.app{display:grid;grid-template-columns:216px minmax(0,1fr)}
-.side{padding:18px 12px;display:flex;flex-direction:column;gap:4px;border-right:.5px solid var(--sep);background:color-mix(in srgb,var(--cell) 55%,transparent)}
+.app{display:grid;grid-template-columns:262px minmax(0,1fr)}
+.side{margin:10px 0 10px 10px;padding:14px 10px;display:flex;flex-direction:column;gap:4px;border-radius:24px;background:var(--glass);box-shadow:0 0 0 .5px var(--glass-line);align-self:start;height:780px}
 .side .brand{font-weight:700;font-size:17px;padding:4px 10px 12px}
 .side .grp{font-size:11.5px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--label2);padding:8px 10px 4px}
 .side .it{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:10px;font-weight:550;color:var(--label)}
 .side .it.on{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue-text)}
 .side .me{margin-top:auto;padding:10px;font-size:13px;color:var(--label2)}
 .side .me b{display:block;color:var(--label);font-size:14px}
-.desk .body{padding:26px 30px 40px;gap:26px}
 
 .ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 .ic.sm{width:15px;height:15px}
@@ -138,6 +145,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .sec{display:flex;flex-direction:column;gap:10px;min-width:0}
 .sec>h4{font-size:20px;font-weight:700;letter-spacing:-.025em;padding:0 4px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .sec>h4 small{font-size:13px;font-weight:400;color:var(--label2)}
+.ord{display:none}
 .hint{font-size:14px;color:var(--label2);padding:0 4px;margin-top:-4px}
 .hint b{color:var(--label)}
 .card{background:var(--cell);border-radius:18px;box-shadow:var(--card-sh);min-width:0}
@@ -149,7 +157,6 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .row .d{font-size:13.5px;color:var(--label2)}
 .row .v{font-size:20px;font-weight:700}
 .row .chev{color:var(--label3)}
-.row.zero{opacity:.45}
 .new{color:var(--blue-text);font-weight:650}
 .warn{color:var(--orange-text);font-weight:650}
 .bad{color:var(--red-text);font-weight:650}
@@ -162,7 +169,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .hr{height:.5px;background:var(--sep);margin:0 16px}
 
 /* ocupación */
-.big{font-size:38px;font-weight:700;letter-spacing:-.04em;line-height:1}
+.big{font-size:30px;font-weight:700;letter-spacing:-.04em;line-height:1}
 .big small{font-size:17px;font-weight:600;color:var(--label2);letter-spacing:-.02em}
 .obar{display:flex;height:12px;border-radius:99px;overflow:hidden;gap:2px;margin-top:12px}
 .obar i{display:block;border-radius:3px}
@@ -170,131 +177,234 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .oleg span{display:inline-flex;align-items:center;gap:6px}
 .oleg i{width:9px;height:9px;border-radius:3px;display:block}
 .oleg b{color:var(--label);font-weight:650}
-/* guardia */
-.gbadge{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:var(--indigo);color:var(--on-tint);font-size:22px;font-weight:700;flex:none}
-.avs{display:flex;gap:5px;flex-wrap:wrap}
-.av{display:grid;place-items:center;width:30px;height:30px;border-radius:99px;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--indigo) 16%,transparent);color:var(--indigo)}
-.av.out{background:var(--fill3);color:var(--label3);text-decoration:line-through}
+.gbadge{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--indigo);color:var(--on-tint);font-size:16px;font-weight:700;flex:none}
 .names{font-size:13.5px;color:var(--label2);margin-top:8px}
-/* cama */
 .bed{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--fill4);font-weight:700;font-size:14px}
 .bed.wait{background:color-mix(in srgb,var(--orange) 15%,transparent);color:var(--orange-text);font-size:12px}
-/* mañana */
+
+/* preparar para mañana */
 .pm{padding:13px 14px 8px;display:flex;flex-direction:column;gap:8px}
 .pm header{display:flex;gap:11px;align-items:flex-start}
 .pm .nm{font-weight:650;font-size:16px}
 .pm .pr{font-size:13px;color:var(--label2)}
-.cnt{margin-left:auto;font-size:12.5px;font-weight:650;color:var(--label2);background:var(--fill3);border-radius:99px;padding:2px 8px}
+.cnt{margin-left:auto;font-size:12.5px;font-weight:650;color:var(--label2);background:var(--fill3);border-radius:99px;padding:2px 8px;flex:none}
 .strip{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:10px;font-size:13.5px;background:color-mix(in srgb,var(--red) 11%,transparent);color:var(--red-text);font-weight:600}
 .ck{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px}
 .ck i{width:22px;height:22px;border-radius:99px;border:1.6px solid var(--label3);display:grid;place-items:center;flex:none}
 .ck.on i{background:var(--green);border-color:var(--green);color:var(--on-tint)}
 .ck.on{color:var(--label2)}
 .ck small{display:block;font-size:12.5px;color:var(--orange-text)}
+.ck em{font-style:normal}
 
-/* ---------- Opción A: franja de estado ---------- */
-.A .band{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.A .band .occ,.A .band .gd{grid-column:1/-1}
-.A .mini{padding:12px 12px 11px;display:flex;flex-direction:column;gap:2px}
-.A .mini .n{font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
-.A .mini .l{font-size:13px;font-weight:600}
-.A .mini .x{font-size:12px;color:var(--label2)}
-.A .cols{display:flex;flex-direction:column;gap:22px}
-.desk .A .band{grid-template-columns:1.25fr .5fr .5fr .5fr 1.25fr}
-.desk .A .band .occ,.desk .A .band .gd{grid-column:auto}
-.desk .A .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto auto auto 1fr;grid-template-areas:"p pe m" "g pe m" "s pe m" ". pe m";gap:24px 22px}
-.A .a-p{grid-area:p}.A .a-g{grid-area:g}.A .a-pe{grid-area:pe}.A .a-m{grid-area:m}.A .a-s{grid-area:s}
-.entr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.entr .tx{flex:1;min-width:150px;font-size:14px;color:var(--label2)}
-.entr .tx b{color:var(--label);display:block;font-size:15px}
-.win{box-shadow:0 0 0 1.5px var(--blue),0 10px 24px -14px var(--blue)}
-
-/* ---------- Opción B: atención primero ---------- */
+/* requiere atención */
 .att .row{align-items:flex-start;padding:13px 14px}
 .att .row+.row::before{left:14px}
-.att .row .t{font-size:16px}
 .att .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.att .side-act{align-self:center}
-.B .calm{display:flex;flex-direction:column}
-.B .ln{display:flex;align-items:center;gap:10px;padding:11px 14px;font-size:14.5px;color:var(--label2);flex-wrap:wrap}
-.B .ln b{color:var(--label)}
-.B .ln+.ln{border-top:.5px solid var(--sep)}
+.att .side-act{align-self:center;flex:none}
+.calm{display:flex;flex-direction:column}
+.ln{display:flex;align-items:center;gap:10px;padding:11px 14px;font-size:14.5px;color:var(--label2);flex-wrap:wrap}
+.ln b{color:var(--label)}
+.ln+.ln{border-top:.5px solid var(--sep)}
+.ln>span.g{flex:1;min-width:150px}
 .pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .pcell{display:flex;align-items:center;gap:8px;padding:10px 11px;min-height:52px}
 .pcell .l{flex:1;min-width:0;overflow-wrap:anywhere;hyphens:auto;font-size:13.5px;font-weight:600;line-height:1.15}
-.pcell .l small{display:block;font-size:11.5px;font-weight:600}
+.pcell .l small{display:block;font-size:11.5px;font-weight:600;color:var(--label2)}
 .pcell .n{font-size:19px;font-weight:700}
-.pcell.zero{opacity:.45}
-.B .lay{display:flex;flex-direction:column;gap:22px}
-.desk .B .lay{display:grid;grid-template-columns:1.45fr 1fr;gap:24px 22px;align-items:start}
-.desk .B .low{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
-.B .low{display:flex;flex-direction:column;gap:22px}
-.B .stack{display:flex;flex-direction:column;gap:22px}
+.stack{display:flex;flex-direction:column;gap:22px;min-width:0}
 
-/* ---------- Opción C: entra · está · sale ---------- */
-.gstrip{display:flex;align-items:center;gap:12px;padding:12px 14px;flex-wrap:wrap}
-.gstrip .gbadge{width:38px;height:38px;font-size:19px;border-radius:11px}
-.gstrip .tx{flex:1;min-width:160px;font-size:13.5px;color:var(--label2)}
-.gstrip .tx b{color:var(--label);font-size:15px}
-.flow{display:grid;grid-template-columns:1fr auto 1.2fr auto 1fr;align-items:stretch;gap:4px}
-.flow .st{padding:10px 8px;text-align:center;display:flex;flex-direction:column;gap:1px;border-radius:14px;background:color-mix(in srgb,var(--c) 13%,var(--cell));box-shadow:var(--card-sh)}
-.flow .st .k{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ct)}
-.flow .st .n{font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
-.flow .st .x{font-size:12px;color:var(--label2);line-height:1.2}
-.flow .ar{display:grid;place-items:center;color:var(--label3)}
-.C .lanes{display:flex;flex-direction:column;gap:22px}
-.lane{display:flex;flex-direction:column;gap:10px;min-width:0}
-.lane>h4{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700;letter-spacing:-.025em;padding:0 4px}
-.lane>h4 i{width:10px;height:10px;border-radius:3px;background:var(--c);display:block}
-.lane>h4 small{font-size:13px;font-weight:400;color:var(--label2)}
-.sub{font-size:13px;font-weight:650;color:var(--label2);padding:6px 4px 0}
-.pchips{display:flex;flex-wrap:wrap;gap:7px;padding:12px}
-.pchip{display:inline-flex;align-items:center;gap:7px;padding:6px 10px 6px 6px;border-radius:99px;background:var(--fill4);font-size:13.5px;font-weight:600}
-.pchip b{font-weight:700}
-.pchip .dot{width:6px;height:6px;border-radius:9px;background:var(--blue)}
-.pchip.zero{opacity:.45}
-.desk .C .lanes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);gap:22px;align-items:start}
-.desk .C .flow{display:none}
-.desk .C .top{display:grid;grid-template-columns:1fr;gap:22px}
-.desk .lane>h4{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--c) 13%,var(--cell));box-shadow:var(--card-sh)}
-.desk .lane>h4 b{margin-left:auto;font-size:22px}
-.scr:not(.desk) .lane>h4 b{display:none}
-.two{display:flex;flex-direction:column;gap:10px}
+/* franja reservada: prioritarios del jefe (próximamente) */
+.soon{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:14px;border:1.5px dashed var(--label3);font-size:13px;color:var(--label2)}
+.soon b{color:var(--label);font-weight:650}
+.soon .ic{color:var(--label2)}
+
+/* listos para programar */
+.lp .row{padding:10px 14px}
+.lp .row+.row::before{left:70px}
+.days{display:flex;flex-direction:column;align-items:flex-end;line-height:1;flex:none;min-width:44px}
+.days b{font-size:22px;font-weight:700;letter-spacing:-.03em}
+.days span{font-size:11.5px;font-weight:600;color:var(--label2);margin-top:2px}
+.days em{font-style:normal}
+.ok{color:var(--green-text);font-weight:600}
+
+/* programados: el día a la izquierda, sus pacientes a la derecha */
+.pg{padding:2px 0}
+.pg .day{display:grid;grid-template-columns:74px minmax(0,1fr);gap:0 8px;padding:9px 14px;align-items:start}
+.pg .day+.day{border-top:.5px solid var(--sep)}
+.pg .dl{font-size:13.5px;font-weight:700}
+.pg .dl span{display:block;font-size:12px;font-weight:500;color:var(--label2)}
+.pg .its{display:flex;flex-direction:column;gap:5px;min-width:0}
+.pg .it{font-size:14.5px}
+.pg .it b{font-weight:700;margin-right:5px}
+.pg .it span{color:var(--label2);font-size:13.5px}
+.pg .ref{font-size:13.5px;color:var(--label2)}
+
+/* ---------- Escritorio: densidad ---------- */
+.desk{font-size:14px}
+.desk .body{padding:14px 24px 40px;gap:10px}
+.desk .head{align-items:center}
+.desk .head h3{font-size:26px}
+.desk .head .sv{display:inline;font-size:13.5px;margin:0}
+.desk .head .sub{display:inline;font-size:13.5px}
+.desk .head .tt{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.desk .fict,.desk .rbtn{height:32px}.desk .rbtn{width:32px}
+.desk .sec{gap:6px}
+.desk .sec>h4{font-size:16px;align-items:center;min-height:22px}
+.desk .sec>h4 small{font-size:12.5px}
+.desk .ord{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:99px;background:var(--pink);color:var(--on-tint);font-size:11px;font-weight:700;letter-spacing:0;flex:none}
+.desk .card{border-radius:14px}
+.desk .soon{padding:4px 12px;border-radius:12px;font-size:12.5px}
+.desk .row{padding:8px 12px;gap:10px;min-height:0}
+.desk .row .t{font-size:14.5px}
+.desk .row .d{font-size:12.5px}
+.desk .row .v{font-size:17px}
+.desk .att .row{padding:5px 12px}
+.desk .att .row+.row::before{left:12px}
+.desk .att .tile{width:24px;height:24px;border-radius:7px;margin-top:1px}.desk .att .tile .ic{width:14px;height:14px}
+.desk .att .acts{margin-top:5px}
+.desk .btn{min-height:28px;padding:0 11px;font-size:13px}
+.desk .btn.solid{min-height:28px;padding:0 13px;font-size:13.5px}
+.desk .chip{font-size:12px;padding:2px 8px}
+.desk .big{font-size:26px}.desk .big small{font-size:14px}
+.desk .obar{height:9px;margin-top:8px}
+.desk .oleg{font-size:12.5px;margin-top:6px;gap:2px 10px}.desk .oleg span{gap:4px}
+.desk .names{font-size:12.5px;margin-top:0}
+.desk .gbadge{width:28px;height:28px;font-size:14px;border-radius:8px}
+.desk .bed{width:36px;height:36px;border-radius:10px;font-size:13px}.desk .bed.wait{font-size:11px}
+.desk .lp .row{padding:5px 12px}.desk .lp .row+.row::before{left:58px}.desk .lp .chev,.desk .days em{display:none}.desk .days{min-width:34px}
+.desk .days b{font-size:19px}.desk .days span{font-size:11px}
+.desk .pm{padding:9px 12px;gap:6px}
+.desk .pm header{gap:9px;align-items:center}
+.desk .pm .nm{font-size:14.5px}.desk .pm .pr{font-size:12.5px}
+.desk .strip{padding:4px 9px;font-size:12.5px;border-radius:8px}
+.desk .cks{display:flex;flex-wrap:wrap;gap:5px}
+.desk .ck{min-height:26px;gap:5px;padding:0 9px 0 4px;border-radius:99px;background:var(--fill4);font-size:12.5px;font-weight:550}
+.desk .ck i{width:18px;height:18px;border-width:1.4px}
+.desk .ck i .ic{width:11px;height:11px}
+.desk .ck small{display:inline;font-size:12px;margin-left:3px}
+.desk .ck em{display:none}
+.desk .ck>span{display:inline-block}.desk .ck>span::first-letter{text-transform:uppercase}
+.desk .pg .day{grid-template-columns:58px minmax(0,1fr);padding:4px 12px}
+.desk .pg .dl{font-size:12.5px}.desk .pg .dl span{font-size:11.5px}
+.desk .pg .its{gap:2px}
+.desk .pg .it{font-size:13px}.desk .pg .it span,.desk .pg .ref{font-size:12.5px}
+.desk .pg .fn{display:none}
+.desk .pad{padding:10px 12px}
+.desk .ln{padding:8px 12px;font-size:13px}
+.desk .stats{gap:2px 14px;margin-top:4px}.desk .stat{font-size:13.5px}.desk .stat b{font-size:16px}
+.desk .pcell{padding:7px 9px;min-height:42px}
+.desk .pcell .l{font-size:13px}.desk .pcell .n{font-size:16px}
+.desk .hr{margin:0 12px}
+
+/* Rejilla del escritorio. --cols es la misma plantilla para la franja y las columnas: por eso todo cae en las mismas líneas. */
+.L{display:flex;flex-direction:column;gap:10px;--g:16px}
+.cols{display:grid;grid-template-columns:var(--cols);gap:var(--g);align-items:start}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.L1{--cols:minmax(0,1.42fr) minmax(0,1fr) minmax(0,1fr)}
+.L1.narrow{--cols:minmax(0,1.12fr) minmax(0,1fr)}
+.L2{--cols:minmax(0,1fr) minmax(0,1fr)}
+/* El piso ahora como franja de tres celdas (acomodo 1) */
+.band{display:grid;grid-template-columns:var(--cols);column-gap:var(--g)}
+.band>div{padding:10px 12px;min-width:0;position:relative}
+.band>div+div::before{content:"";position:absolute;left:calc(var(--g) / -2);top:10px;bottom:10px;width:.5px;background:var(--sep)}
+.L1.narrow .band{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
+.L1.narrow .band>.b-oc{grid-row:1 / span 2}
+.L1.narrow .band>.b-en::before{left:0;right:0;top:0;bottom:auto;width:auto;height:.5px}
+.L1.narrow .band>.b-en{padding-top:8px}
+.bl{display:flex;align-items:center;gap:8px}
+.bl .g{flex:1;min-width:0;font-size:13px;color:var(--label2)}
+.bl .g b{color:var(--label);font-size:13.5px}
+/* El piso ahora como tarjeta de media pantalla (acomodo 2) */
+.half>div{padding:9px 12px;min-width:0}
+.half .hh{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);border-top:.5px solid var(--sep);padding:0}
+.half .hh>div{padding:8px 12px;min-width:0}
+.half .hh>div+div{border-left:.5px solid var(--sep)}
+/* acomodo 2: programados con los días en dos columnas; mañana en renglones (paciente a la izquierda, casillas a la derecha) */
+.L2:not(.narrow) .pg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto;grid-auto-flow:column;padding:0}
+.L2:not(.narrow) .pg .day+.day{border-top:0}
+.L2:not(.narrow) .pg .day:nth-child(even){border-top:.5px solid var(--sep)}
+.L2:not(.narrow) .pg .day:nth-child(n+3){border-left:.5px solid var(--sep)}
+.L2:not(.narrow) .att .row.wide{align-items:center}
+.L2:not(.narrow) .att .side-act{display:flex;gap:2px}
+.L2:not(.narrow) .lp .tx{flex-direction:row;flex-wrap:wrap;column-gap:8px;align-items:baseline}
+.L2:not(.narrow) .lp .tx .t{flex-basis:100%}
+.pmrow{display:flex;flex-direction:column;gap:7px}
+.L2:not(.narrow) .pm{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:6px 12px;align-items:center}
+.L2:not(.narrow) .pm .cks{justify-content:flex-end}
+.L2:not(.narrow) .pm .cnt{display:none}
+.L2 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--g);align-items:start}
+.L2.narrow .two{grid-template-columns:minmax(0,1fr)}
+.pmrow.ph{display:flex;flex-direction:column;gap:10px}
 </style>
 
-<main class="page">
+<main class="page" lang="es">
   <header class="intro">
-    <p class="lbl">Maquetas · Piso · datos ficticios</p>
-    <h1>Hoy en el piso: tres maneras de ordenarlo</h1>
-    <p>Las tres opciones enseñan exactamente lo mismo que la pantalla de hoy y permiten hacer lo mismo. Cambia qué va primero, qué se agrupa con qué y dónde aparece el botón de entrega. Cambia la hora para ver el día normal y la ventana de entrega (de 5:00 a la hora de corte, 9:00).</p>
+    <p class="lbl">Maqueta v2 · Piso · datos ficticios</p>
+    <h1>Hoy en el piso: lo urgente primero</h1>
+    <p>Ya elegiste la opción B. Aquí está con tus tres cambios: los tipos de pendiente en cero ya no aparecen, hay una sección nueva «Listos para programar» y se ven los pacientes ya programados. En computadora hay dos maneras de acomodar los bloques; elige una.</p>
   </header>
 
   <div class="bar">
-    <div class="seg opt" role="group" aria-label="Opción">
-      <button type="button" id="op-A" aria-pressed="true"><b>A</b>Franja de estado</button>
-      <button type="button" id="op-B" aria-pressed="false"><b>B</b>Lo urgente primero</button>
-      <button type="button" id="op-C" aria-pressed="false"><b>C</b>Entra · está · sale</button>
+    <div class="seg opt" role="group" aria-label="Acomodo en computadora">
+      <button type="button" id="ac-1" aria-pressed="true"><b>1</b>Franja y tres columnas</button>
+      <button type="button" id="ac-2" aria-pressed="false"><b>2</b>Dos mitades</button>
     </div>
     <div class="seg" role="group" aria-label="Hora del día">
       <button type="button" id="st-normal" aria-pressed="true">Día normal<small>14:30 · sin botón de entrega</small></button>
       <button type="button" id="st-ventana" aria-pressed="false">Ventana de entrega<small>06:40 · aparece el botón</small></button>
     </div>
+    <div class="seg" role="group" aria-label="Tamaño de la pantalla">
+      <button type="button" id="w-1280" aria-pressed="true">1280<small>× 800</small></button>
+      <button type="button" id="w-1440" aria-pressed="false">1440<small>× 900</small></button>
+      <button type="button" id="w-1024" aria-pressed="false">1024<small>× 768 · piso</small></button>
+    </div>
   </div>
 
-  <section class="duo">
-    <div class="phone"><div class="scr" id="phone"></div></div>
-    <div class="notes" id="notes"></div>
+  <section class="blk b-desk">
+    <p class="lbl" id="dk-lbl">En computadora</p>
+    <h2 id="dk-title"></h2>
+    <div class="three" id="dk-notes"></div>
+    <div class="deskwrap" id="deskwrap"><div class="deskin" id="deskin"></div></div>
+    <div class="fitline" id="fit"></div>
+    <p class="cap">La línea rosa marca lo que se ve al abrir, sin desplazarse, en el tamaño elegido (pantalla completa; con las barras del navegador se pierden unos 100 px). Los números rosas son el orden de lectura y solo existen en la maqueta. En una pantalla más angosta que la elegida, la maqueta se ve reducida. Los botones no hacen nada.</p>
   </section>
 
-  <section>
-    <p class="lbl" style="margin-bottom:10px">En computadora (1200 px) · en un teléfono se ve reducida</p>
-    <div class="deskwrap" id="deskwrap"><div class="deskin" id="deskin"></div></div>
+  <section class="duo b-phone">
+    <div class="phone"><div class="scr" id="phone"></div></div>
+    <div class="notes">
+      <p class="lbl">En teléfono · 390 px</p>
+      <h2>La opción B, con tres cambios</h2>
+      <ul>
+        <li><b>Listos para programar</b> va justo debajo de «Requiere atención», porque dijiste que es casi igual de importante. Sin rojo: tarjeta blanca y el número de días en negro. Ordenada del que más lleva esperando al más reciente.</li>
+        <li><b>Pendientes del piso por tipo</b> ya solo enseña los tipos que tienen algo. Con datos de hoy desaparece «Traslados a otra unidad», que estaba en cero.</li>
+        <li><b>Programados</b> va al final, junto a «Preparar para mañana»: quién tiene fecha, por día. Los de mañana no se repiten; están en su tarjeta con sus casillas.</li>
+      </ul>
+      <p class="cap">Lo demás queda como lo viste: la lista «Requiere atención» con sus botones, el piso ahora, cómo va la guardia, salidas y preparar para mañana, en el mismo orden. En la ventana de entrega, «Toca entregar la guardia» es el primer renglón. Arriba hay un hueco punteado para la futura franja de prioritarios del jefe.</p>
+      <div class="spec">
+        <p class="lbl" style="margin-bottom:8px">Cuando nadie espera fecha</p>
+        <div class="scr" style="border-radius:18px;background:none;overflow:visible" id="vacio"></div>
+        <p class="cap" style="margin-top:8px">La sección no desaparece: se queda en un renglón, para que se sepa que se revisó.</p>
+      </div>
+    </div>
   </section>
 
   <section class="reco">
     <p class="lbl">Recomendación</p>
-    <p><b>La B.</b> Es la única que contesta de entrada «¿qué se me puede escapar ahora?» y deja cada cosa a un toque; el resto del piso sigue ahí debajo, ordenado.</p>
-    <p>Si prefieres que nada cambie de lugar de un día a otro, la A es el paso más corto: mismo contenido que hoy, por fin con orden.</p>
+    <p><b>El acomodo 1.</b> Conserva lo mejor de la opción B: «Requiere atención» sigue siendo una sola lista de arriba abajo, con lo más urgente primero. El estado del piso queda siempre en la misma franja, y las tres columnas responden tres preguntas en orden: qué hago ahora, qué preparo para mañana, a quién le falta fecha. </p>
+    <p>El acomodo 2 conviene si prefieres ver junto todo el camino a quirófano, de «sin fecha» a «mañana», como una sola historia. A cambio, queda más justo: con un paciente más para mañana, esa parte baja de la línea.</p>
+    <p>En la computadora del piso (1024 × 768) ninguno de los dos alcanza a enseñar las cinco cosas sin desplazarse: no caben. El 1 deja abajo «Programados» y casi todo «Listos»; el 2 deja abajo «Preparar para mañana». Si esa pantalla es la que más se usa, dime cuál de las dos cosas prefieres arriba.</p>
+  </section>
+
+  <section class="reco">
+    <p class="lbl">Datos: qué existe hoy y qué falta</p>
+    <ul>
+      <li><b>Quién está listo:</b> ya existe. Es el pendiente «Programar cirugía» en condición «listo» (no condicionado) de un paciente sin cirugía con fecha. Toda la guardia lo recibe con el censo. Tocar el renglón abre la ficha en ese pendiente, igual que hoy.</li>
+      <li><b>Días que lleva listo:</b> falta para el personal. «Listo desde» hoy solo se calcula en la tarjeta «Programación» del tablero del jefe. Hay que entregarlo también en la lectura de Hoy para todos.</li>
+      <li><b>Procedimiento de un paciente listo:</b> no existe. El procedimiento se captura al programar; antes solo hay diagnóstico. Por eso el renglón enseña el diagnóstico corto.</li>
+      <li><b>«Completo y apto» o «falta confirmar»:</b> ya existe (la respuesta a «¿El protocolo está completo y es apto?»).</li>
+      <li><b>Programados:</b> existe la fecha y el procedimiento de cada cirugía programada (vienen en el censo), las de hoy con su estado y las de mañana con sus tareas. No hay hora, sala ni cirujano: eso llega con Quirófano, que está en espera. Convendría que la lectura de Hoy entregue la lista ya armada por día.</li>
+      <li><b>«Por programar» en pendientes por tipo</b> sigue ahí y cuenta 6: los 4 listos y 2 condicionados (les falta algo). No se quitó nada.</li>
+    </ul>
   </section>
 </main>
 
@@ -319,151 +429,150 @@ const I={
  band:'<rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M10.5 10.5v.1M13.5 13.5v.1"/>',
  sync:'<path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/>',
  chev:'<path d="m9 5 7 7-7 7"/>',
- arrow:'<path d="M4 12h15m-5-5 5 5-5 5"/>',
  key:'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3m-6 0 2 2"/>',
  drop:'<path d="M12 3.5s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/>',
- amb:'<path d="M3 17V7h11v10M14 10h4l3 3.5V17h-7"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/>',
  home:'<path d="m3.5 11 8.5-7 8.5 7M6 9.5V20h12V9.5"/>',
  list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.1M4 12h.1M4 18h.1"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',
  more:'<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>',
+ flag:'<path d="M5 21V4m0 1h11l-2 4 2 4H5"/>',
 };
 const ic=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const tile=(n,col,s='')=>`<span class="tile ${s} c-${col}">${ic(n)}</span>`;
 const chip=(txt,col,icn)=>`<span class="chip c-${col}">${icn?ic(icn):''}${txt}</span>`;
 
 /* ---------- Datos ficticios ---------- */
-const PEND=[['Laboratorios','flask','pink',9,3,1],['Rayos X','xray','indigo',6,1,0],['Sin actualizar hoy','sync','orange',5,0,0],['Curaciones','band','teal',4,0,0],['VPO','doc','blue',3,0,1],['Electrocardiograma','pulse','red',2,1,0],['Por programar','cal','purple',2,0,0],['Hb posquirúrgica','drop','red',2,0,0],['VPA','doc','brown',1,0,0],['A cargo de otro servicio','build','gray',1,0,0],['Traslados a otra unidad','amb','gray',0,0,0]];
+/* nombre, icono, color, abiertos, nuevos, del jefe. El último está en cero a propósito: ya no se pinta. */
+const PEND=[['Laboratorios','flask','pink',9,3,1],['Rayos X','xray','indigo',6,1,0],['Por programar','cal','purple',6,0,0],['Sin actualizar hoy','sync','orange',5,0,0],['Curaciones','band','teal',4,0,0],['VPO','doc','blue',3,0,1],['Electrocardiograma','pulse','red',2,1,0],['Hb posquirúrgica','drop','red',2,0,0],['VPA','doc','brown',1,0,0],['A cargo de otro servicio','build','gray',1,0,0],['Traslados a otra unidad','build','gray',0,0,0]];
 const G={
  normal:{hora:'14:30',g:'B',cub:[['MT','Dra. Marisol Tun','R4'],['IP','Dr. Iván Poot','R3'],['SU','Dr. Samuel Uc','R2'],['PC','Dra. Paola Chi','R1']],falta:['EK','Dr. Elías Koh','R2']},
  ventana:{hora:'06:40',g:'A',cub:[['RC','Dr. Rubén Cauich','R4'],['NB','Dra. Noemí Balam','R3'],['LC','Dra. Lidia Canché','R1'],['AT','Dr. Abel Tzuc','R1']],falta:['HM','Dr. Hugo Mis','R2']}
 };
-let op='A',st='normal';
+/* cama, paciente, diagnóstico corto, días listo sin fecha, ya confirmado «completo y apto» */
+const LISTOS=[['306','Marcelino Chi Tuz','S82.2 - Tibia izquierda',6,1],['319','Rosalía May Cen','S52.5 - Radio distal derecho',4,1],['325','Ezequiel Kú Dzib','S72.0 - Cadera izquierda',2,0],['URG','Delfina Noh Pool','S82.6 - Tobillo derecho',0,0]];
+const PROG=[
+ ['Hoy','por operar',[['303','Lucio ','Aké Cimé','RAFI de fémur'],['315','Otilia ','Moo Ché','Artroscopia de rodilla']]],
+ ['Mañana','jue 3',null],
+ ['Viernes','4 dic',[['310','Fidelia ','Tec Chan','Prótesis total de rodilla'],['327','Anselmo ','Ucán Be','RAFI de húmero']]],
+ ['Lunes','7 dic',[['321','Crescencio ','Pech Mo','Retiro de material']]],
+];
+let ac='1',st='normal',W=1280;
+const FOLD={1280:800,1440:900,1024:768};
 
-/* ---------- Piezas compartidas ---------- */
-const head=(extra='')=>`<div class="head"><div class="tt"><h3>Hoy en el piso</h3><p class="sv">Traumatología y Ortopedia</p><p class="sub">miércoles 2 de diciembre · 54 pacientes en el servicio</p></div><span class="fict" title="Datos de prueba">${ic('alert','sm')}<span>Datos de prueba</span></span><button type="button" class="rbtn" aria-label="Mi acceso">${ic('key')}</button>${extra}</div>`;
+/* ---------- Piezas ---------- */
+const sec=(n,t,small,inner,key)=>`<div class="sec"${key?` data-k="${key}"`:''}><h4>${n?`<span class="ord" aria-hidden="true">${n}</span>`:''}${t}${small?` <small>${small}</small>`:''}</h4>${inner}</div>`;
+const head=()=>`<div class="head"><div class="tt"><h3>Hoy en el piso</h3><p class="sv">Traumatología y Ortopedia</p><p class="sub">miércoles 2 de diciembre · 54 pacientes en el servicio</p></div><span class="fict" title="Datos de prueba">${ic('alert','sm')}<span>Datos de prueba</span></span><button type="button" class="rbtn" aria-label="Mi acceso">${ic('key')}</button></div>`;
+const soon=()=>`<div class="soon">${ic('flag','sm')}<b>Prioritarios del jefe (N)</b>${chip('Próximamente','gray')}<span>Lugar reservado para la franja de la pendientera.</span></div>`;
 const obar=()=>`<div class="obar" role="img" aria-label="30 en piso, 17 en cama de otro servicio, 7 esperando cama"><i style="flex:30;background:var(--blue)"></i><i style="flex:17;background:var(--purple)"></i><i style="flex:7;background:var(--orange)"></i></div>`;
-const oleg=()=>`<div class="oleg"><span><i style="background:var(--blue)"></i><b>30</b> en piso</span><span><i style="background:var(--purple)"></i><b>17</b> en otro servicio</span><span><i style="background:var(--orange)"></i><b>7</b> esperando cama</span></div>`;
-const avs=()=>{const g=G[st];return `<div class="avs">${g.cub.map(c=>`<span class="av" title="${c[1]}">${c[0]}</span>`).join('')}<span class="av out" title="${g.falta[1]} · ausente">${g.falta[0]}</span></div>`};
+const oleg=()=>`<div class="oleg"><span><i style="background:var(--blue)"></i><b>30</b> en piso</span><span><i style="background:var(--purple)"></i><b>17</b> en otro servicio</span><span><i style="background:var(--orange)"></i><b>7</b> esperando cama</span><span><b>3</b> fuera de la unidad</span></div>`;
+const occ=()=>`<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big num">54<small>/30 camas · 180 %</small></span>${chip('Sobreocupación +80 %','orange')}</div>${obar()}${oleg()}`;
 const names=()=>G[st].cub.map(c=>`${c[1]} (${c[2]})`).join(', ');
-const falta=()=>{const f=G[st].falta;return `Falta: ${f[1]} (${f[2]}) · ausente`};
 const entregaTxt=()=>st==='ventana'?['Entrega de hoy: pendiente','La cierra la Guardia A · hasta las 09:00']:['Entrega de hoy: Guardia A → Guardia B','Cerrada a las 07:38'];
 const entregaChip=()=>st==='ventana'?chip('En ventana de entrega','blue','clock'):chip('Entregada','green','check');
-const row=(o)=>`<div class="row ${o.zero?'zero':''}">${tile(o.i,o.c)}<div class="tx"><span class="t">${o.t}</span>${o.d?`<span class="d">${o.d}</span>`:''}</div>${o.v!==undefined?`<span class="v num">${o.v}</span>`:''}${o.act||''}${o.zero||o.nochev?'':ic('chev','sm chev')}</div>`;
+const row=(o)=>`<div class="row">${tile(o.i,o.c)}<div class="tx"><span class="t">${o.t}</span>${o.d?`<span class="d">${o.d}</span>`:''}</div>${o.v!==undefined?`<span class="v num">${o.v}</span>`:''}${ic('chev','sm chev')}</div>`;
 const marks=(n,j)=>[n?`<span class="new">${n} ${n===1?'nuevo':'nuevos'}</span>`:'',j?`${j} del jefe`:''].filter(Boolean).join(' · ');
-const secPrior=()=>`<div class="sec"><h4>Prioritarios</h4><div class="card">${row({i:'alert',c:'red',t:'Pacientes graves',d:'304 · Cab Noh · 317 · Ek Balam',v:'<span class="bad">2</span>'})}</div></div>`;
-const cardGuardia=()=>`<div class="card"><div class="pad"><div class="rot">${ic('enter','sm')}Ingresos</div><div class="stats"><span class="stat"><b class="num">6</b>ingresos</span><span class="stat"><b class="num">4</b>con pendientes</span><span class="stat"><b class="num">2</b>sin cama</span></div></div><div class="hr"></div><div class="pad"><div class="rot">${ic('cut','sm')}Cirugías de hoy</div><div class="stats"><span class="stat"><b class="num">5</b>programadas</span><span class="stat"><b class="num">2</b>realizadas</span><span class="stat"><b class="num">1</b>suspendida</span><span class="stat"><b class="num">2</b>por operar</span></div></div></div>`;
-const secGuardia=()=>`<div class="sec"><h4>Cómo va la guardia <small>desde las 07:00</small></h4>${cardGuardia()}</div>`;
-const rowsSalidas=()=>row({i:'exit',c:'green',t:'Por egresar hoy',v:4})+row({i:'pause',c:'gray',t:'Altas detenidas',d:'5,5 días-cama perdidos',v:2})+row({i:'clock',c:'teal',t:'Prealtas',v:3});
-const secSalidas=()=>`<div class="sec"><h4>Salidas</h4><div class="card">${rowsSalidas()}</div></div>`;
-const secPendList=()=>`<div class="sec"><h4>Pendientes del piso <small>por tipo</small></h4><p class="hint"><span class="new">5 nuevos</span> · 2 del jefe</p><div class="card">${PEND.map(p=>row({i:p[1],c:p[2],t:p[0],d:marks(p[4],p[5]),v:p[3],zero:!p[3]})).join('')}</div></div>`;
-const ck=(on,t,x)=>`<div class="ck ${on?'on':''}"><i>${on?ic('check','sm'):''}</i><span>${t}${x?`<small>${x}</small>`:''}</span></div>`;
-const pmCards=()=>`
- <div class="card pm"><header><span class="bed num">312</span><div><div class="nm">Carmela Yam Cocom</div><div class="pr">Artroplastia total de cadera · 3 dic</div></div><span class="cnt num">1/4</span></header><div class="strip">${ic('drop','sm')}Toma rivaroxabán · suspender antes de la cirugía</div><div>${ck(0,'Indicar ayuno')}${ck(1,'Indicaciones prequirúrgicas')}${ck(0,'Suspender rivaroxabán')}${ck(0,'Antibiótico profiláctico')}</div></div>
- <div class="card pm"><header><span class="bed num">308</span><div><div class="nm">Teodoro Pat Uicab ${chip('Alergia','red')}</div><div class="pr">RAFI de tobillo derecho · 3 dic</div></div><span class="cnt num">2/3</span></header><div>${ck(1,'Indicar ayuno')}${ck(1,'Indicaciones prequirúrgicas')}${ck(0,'Antibiótico profiláctico','Alergia: penicilina')}</div></div>
- <div class="card pm"><header><span class="bed wait">URG</span><div><div class="nm">Ramiro Canul Pech</div><div class="pr">Hemiartroplastia de cadera · 3 dic</div></div><span class="cnt num">3/3</span></header><div>${ck(1,'Indicar ayuno')}${ck(1,'Indicaciones prequirúrgicas')}${ck(1,'Antibiótico profiláctico')}</div></div>`;
-const secManana=()=>`<div class="sec"><h4>Preparar para mañana</h4><p class="hint"><b>3</b> se operan mañana · <b>1</b> sin ayuno indicado</p>${pmCards()}</div>`;
-const btnEntrega=(solid)=>`<button type="button" class="btn ${solid?'solid':''}">${ic('clip','sm')}Entregar guardia</button>`;
+const btnEntrega=()=>`<button type="button" class="btn solid">${ic('clip','sm')}Entregar guardia</button>`;
 
-/* ---------- A · Franja de estado ---------- */
-function optA(){
- const e=entregaTxt(),v=st==='ventana';
- return `<div class="A" style="display:contents">${head()}
- <div class="band">
-  <div class="card pad occ"><div class="rot">${ic('bed','sm')}Ocupación</div><div style="display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-top:6px"><span class="big num">54<small>/30 camas</small></span><span class="stat" style="margin-bottom:3px"><b class="num" style="color:var(--label)">180 %</b></span>${chip('Sobreocupación +80 %','orange')}</div>${obar()}</div>
-  <div class="card mini"><span class="n num warn">7</span><span class="l">Esperando cama</span><span class="x warn">2 más de 8 h</span></div>
-  <div class="card mini"><span class="n num" style="color:var(--purple-text)">17</span><span class="l">En otro servicio</span><span class="x">camas prestadas</span></div>
-  <div class="card mini"><span class="n num">3</span><span class="l">Fuera de la unidad</span><span class="x warn">1 más de 8 h</span></div>
-  <div class="card gd ${v?'win':''}"><div class="pad" style="display:flex;gap:12px;align-items:center"><span class="gbadge">${G[st].g}</span><div style="min-width:0;flex:1"><div class="rot">${ic('hour','sm')}Guardia de hoy</div><div style="margin-top:5px">${avs()}</div></div></div><div class="pad" style="padding-top:0"><p class="names" style="margin-top:0">${names()}</p><p style="margin-top:6px">${chip(falta(),'orange','alert')}</p></div><div class="hr"></div><div class="pad entr"><div class="tx"><b>${e[0]}</b>${e[1]}</div>${v?btnEntrega(true):entregaChip()}</div></div>
- </div>
- <div class="cols"><div class="a-p">${secPrior()}</div><div class="a-g">${secGuardia()}</div><div class="a-pe">${secPendList()}</div><div class="a-m">${secManana()}</div><div class="a-s">${secSalidas()}</div></div></div>`;
-}
-
-/* ---------- B · Lo urgente primero ---------- */
-function optB(){
- const v=st==='ventana',e=entregaTxt(),g=G[st];
- const a=(col,icn,t,d,acts,side)=>`<div class="row">${tile(icn,col)}<div class="tx"><span class="t">${t}</span><span class="d">${d}</span>${acts?`<div class="acts">${acts}</div>`:''}</div>${side?`<span class="side-act">${side}</span>`:ic('chev','sm chev')}</div>`;
+function atencion(n,wide){
+ const v=st==='ventana',g=G[st];
+ const a=(col,icn,t,d,acts,side)=>`<div class="row ${wide&&acts?'wide':''}">${tile(icn,col)}<div class="tx"><span class="t">${t}</span><span class="d">${d}</span>${acts&&!wide?`<div class="acts">${acts}</div>`:''}</div>${wide&&acts?`<span class="side-act">${acts}</span>`:side?'':ic('chev','sm chev')}</div>`;
  const rows=[
-  v?a('blue','clip','Toca entregar la guardia','Guardia A → Guardia B · la cierra tu guardia · hasta las 09:00',btnEntrega(true),' '):'',
+  v?a('blue','clip','Toca entregar la guardia','Guardia A → Guardia B · la cierra tu guardia · hasta las 09:00',btnEntrega(),1):'',
   a('red','alert','<span class="bad">2 pacientes graves</span>','304 · Aurelio Cab Noh · sangrado posquirúrgico<br>317 · Josefina Ek Balam · delirium'),
   a('orange','bed','<span class="warn">2 esperando cama más de 8 h</span>','URG Pasillo 1 · Ramiro Canul Pech · 11 h 20 min<br>URG Cama 10 de choque · Elvia Dzul May · 9 h 05 min'),
-  a('gray','exit','<span class="warn">1 fuera de la unidad más de 8 h</span>','322 · Benita Chan Poot · tomografía en HGR 1 · desde las 04:10','<button type="button" class="btn">'+ic('enter','sm')+'Regresó</button><button type="button" class="btn plain">Liberar cama</button>',' '),
-  a('indigo','hour',`Falta en la Guardia ${g.g}`,`${g.falta[1]} (${g.falta[2]}) · ausente`,'',' '),
+  a('gray','exit','<span class="warn">1 fuera de la unidad más de 8 h</span>','322 · Benita Chan Poot · tomografía en HGR 1 · desde las 04:10','<button type="button" class="btn">'+ic('enter','sm')+'Regresó</button><button type="button" class="btn plain">Liberar cama</button>',1),
+  a('indigo','hour',`Falta en la Guardia ${g.g}`,`${g.falta[1]} (${g.falta[2]}) · ausente`,'',1),
   a('purple','cal','1 sin ayuno indicado para mañana','312 · Carmela Yam Cocom · artroplastia total de cadera · toma rivaroxabán'),
   a('blue','flask','5 pendientes nuevos · 2 del jefe','Laboratorios 3 · Rayos X 1 · Electrocardiograma 1'),
   a('orange','sync','5 sin actualizar hoy','Falta la actualización de hoy'),
  ].filter(Boolean);
- return `<div class="B" style="display:contents">${head()}
- <div class="lay">
-  <div class="sec"><h4>Requiere atención <small>${rows.length} cosas · lo más urgente arriba</small></h4><div class="card att">${rows.join('')}</div></div>
-  <div class="sec"><h4>El piso ahora</h4><div class="card calm">
-    <div class="pad"><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big num" style="font-size:30px">54<small>/30 camas · 180 %</small></span>${chip('Sobreocupación +80 %','orange')}</div>${obar()}${oleg()}<p class="names">3 fuera de la unidad</p></div>
-    <div class="ln"><span class="gbadge" style="width:32px;height:32px;font-size:16px;border-radius:9px">${g.g}</span><span style="flex:1;min-width:150px"><b>Guardia de hoy</b><br>${names()}</span></div>
-    <div class="ln">${tile(v?'clip':'check',v?'blue':'green','s')}<span style="flex:1;min-width:150px"><b>${e[0]}</b><br>${e[1]}</span>${entregaChip()}</div>
-  </div></div>
-  <div class="low">
-   <div class="sec"><h4>Pendientes del piso <small>por tipo</small></h4><div class="pgrid">${PEND.map(p=>`<div class="card pcell ${p[3]?'':'zero'}">${tile(p[1],p[2],'s')}<span class="l">${p[0]}${marks(p[4],p[5])?`<small style="color:var(--label2)">${marks(p[4],p[5])}</small>`:''}</span><span class="n num">${p[3]}</span></div>`).join('')}</div></div>
-   <div class="stack">${secGuardia()}${secSalidas()}</div>
-   ${secManana()}
-  </div>
- </div></div>`;
+ return sec(n,'Requiere atención',`${rows.length} cosas · lo más urgente arriba`,`<div class="card att">${rows.join('')}</div>`,'Requiere atención');
 }
+function pisoPhone(){const e=entregaTxt(),v=st==='ventana',g=G[st];
+ return sec(0,'El piso ahora','',`<div class="card calm"><div class="pad">${occ()}</div>
+  <div class="ln"><span class="gbadge">${g.g}</span><span class="g"><b>Guardia de hoy</b><br>${names()}</span></div>
+  <div class="ln">${tile(v?'clip':'check',v?'blue':'green','s')}<span class="g"><b>${e[0]}</b><br>${e[1]}</span>${entregaChip()}</div></div>`);}
+const corto=n=>{const w=n.split(' ');return w[0]+' '+w[w.length-1]};
+const cGuardia=()=>{const g=G[st];return `<div class="bl"><span class="gbadge">${g.g}</span><span class="g"><b>Guardia de hoy</b><br>${g.cub.map(c=>`${corto(c[1])} (${c[2]})`).join(', ')}</span></div>`};
+const cEntrega=()=>{const v=st==='ventana';return `<div class="bl">${tile(v?'clip':'check',v?'blue':'green','s')}<span class="g"><b>${v?'Entrega pendiente':'Entrega de hoy'}</b><br>${v?'Guardia A · hasta las 09:00':'Guardia A → Guardia B · cerrada a las 07:38'}</span></div>`};
+const cEntregaLn=cEntrega;
+const pisoBand=(n)=>sec(n,'El piso ahora','',`<div class="card band"><div class="b-oc">${occ()}</div><div class="b-gu">${cGuardia()}</div><div class="b-en">${cEntrega()}</div></div>`,'El piso ahora');
+const pisoHalf=(n)=>sec(n,'El piso ahora','',`<div class="card half"><div>${occ()}</div><div class="hh"><div>${cGuardia()}</div><div>${cEntregaLn()}</div></div></div>`,'El piso ahora');
 
-/* ---------- C · Entra · está · sale ---------- */
-function optC(){
- const v=st==='ventana',e=entregaTxt(),g=G[st];
- const pr=(bed,cls,n,d,x,act)=>`<div class="row"><span class="bed num ${cls}">${bed}</span><div class="tx"><span class="t">${n}</span><span class="d">${d}</span>${x?`<span class="d">${x}</span>`:''}</div>${act||ic('chev','sm chev')}</div>`;
- return `<div class="C" style="display:contents">${head()}
- <div class="top" style="display:flex;flex-direction:column;gap:12px">
-  <div class="card gstrip ${v?'win':''}"><span class="gbadge">${g.g}</span><div class="tx"><b>Guardia de hoy</b> · ${names()}<br><span class="warn">${falta()}</span></div>${avs()}<div style="flex-basis:100%;height:.5px;background:var(--sep)"></div><div class="tx"><b>${e[0]}</b><br>${e[1]}</div>${v?btnEntrega(true):entregaChip()}</div>
-  <div class="flow">
-   <div class="st c-orange"><span class="k">Entran</span><span class="n num">7</span><span class="x">esperan cama<br>6 ingresos hoy</span></div><div class="ar">${ic('arrow','sm')}</div>
-   <div class="st c-blue"><span class="k">Están</span><span class="n num">54<small style="font-size:14px;color:var(--label2)">/30</small></span><span class="x">180 %<br>2 graves</span></div><div class="ar">${ic('arrow','sm')}</div>
-   <div class="st c-green"><span class="k">Salen</span><span class="n num">4</span><span class="x">por egresar<br>2 detenidas</span></div>
-  </div>
- </div>
- <div class="lanes">
-  <div class="lane c-orange"><h4><i></i>Entran <small>lo que presiona</small><b class="num">7</b></h4>
-   <div class="card">${row({i:'bed',c:'orange',t:'Esperando cama',d:'<span class="warn">2 más de 8 h</span> · en urgencias',v:7})}${pr('URG','wait','Ramiro Canul Pech','Pasillo 1 · fractura de cadera','<span class="warn">Esperando 11 h 20 min</span>')}${pr('URG','wait','Elvia Dzul May','Cama 10 de choque · fractura de fémur','<span class="warn">Esperando 9 h 05 min</span>')}</div>
-   <div class="card pad"><div class="rot">${ic('enter','sm')}Ingresos de la guardia · desde las 07:00</div><div class="stats"><span class="stat"><b class="num">6</b>ingresos</span><span class="stat"><b class="num">4</b>con pendientes</span><span class="stat"><b class="num">2</b>sin cama</span></div></div>
-  </div>
-  <div class="lane c-blue"><h4><i></i>Están <small>el piso y su trabajo</small><b class="num">54/30</b></h4>
-   <div class="card pad"><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big num" style="font-size:30px">54<small>/30 camas · 180 %</small></span>${chip('Sobreocupación +80 %','orange')}</div>${obar()}${oleg()}</div>
-   <div class="two"><div class="card">${row({i:'alert',c:'red',t:'Pacientes graves',d:'304 · Cab Noh · 317 · Ek Balam',v:'<span class="bad">2</span>'})}</div>
-   <div class="card pad"><div class="rot">${ic('cut','sm')}Cirugías de hoy</div><div class="stats"><span class="stat"><b class="num">5</b>programadas</span><span class="stat"><b class="num">2</b>realizadas</span><span class="stat"><b class="num">1</b>suspendida</span><span class="stat"><b class="num">2</b>por operar</span></div></div></div>
-   <p class="sub">Pendientes del piso · <span class="new">5 nuevos</span> · 2 del jefe</p>
-   <div class="card pchips">${PEND.map(p=>`<span class="pchip ${p[3]?'':'zero'}">${tile(p[1],p[2],'s')}${p[0]} <b class="num">${p[3]}</b>${p[4]?'<i class="dot" title="hay nuevos"></i>':''}</span>`).join('')}</div>
-   <p class="sub">Preparar para mañana · 3 se operan · 1 sin ayuno indicado</p>
-   <div class="two">${pmCards()}</div>
-  </div>
-  <div class="lane c-green"><h4><i></i>Salen <small>lo que libera camas</small><b class="num">4</b></h4>
-   <div class="card">${rowsSalidas()}</div>
-   <div class="card">${row({i:'exit',c:'gray',t:'Fuera de la unidad',d:'<span class="warn">1 más de 8 h</span>',v:3})}${pr('322','','Benita Chan Poot','Tomografía en HGR 1 · desde las 04:10','<span class="warn">Hace 10 h 20 min</span>',' ')}<div style="display:flex;gap:6px;padding:0 14px 12px 70px;flex-wrap:wrap"><button type="button" class="btn">${ic('enter','sm')}Regresó</button><button type="button" class="btn plain">Liberar cama</button></div></div>
-  </div>
- </div></div>`;
+function listos(n,vacio){
+ const L=vacio?[]:LISTOS;
+ const dias=d=>d===0?`<span class="days"><b>Hoy</b><span><em>quedó listo</em></span></span>`:`<span class="days"><b class="num">${d}</b><span>${d===1?'día':'días'}<em> listo</em></span></span>`;
+ const inner=L.length?`<div class="card lp">${L.map(p=>`<div class="row"><span class="bed num ${p[0]==='URG'?'wait':''}">${p[0]}</span><div class="tx"><span class="t">${p[1]}</span><span class="d">${p[2]}</span><span class="d">${p[4]?'<span class="ok">Completo y apto</span>':'Falta confirmar que es apto'}</span></div>${dias(p[3])}${ic('chev','sm chev')}</div>`).join('')}</div>`
+  :`<div class="card"><div class="row" style="opacity:.75">${tile('check','gray')}<div class="tx"><span class="t" style="font-weight:550">Nadie espera fecha</span><span class="d">Cuando un paciente quede listo y sin fecha, aparecerá aquí.</span></div></div></div>`;
+ return sec(n,'Listos para programar',L.length?`${L.length} sin fecha`:'sin fecha quirúrgica',inner,'Listos para programar');
 }
+function programados(n){
+ const days=PROG.map(d=>`<div class="day"><div class="dl">${d[0]}<span>${d[1]}</span></div><div class="its">${d[2]?d[2].map(p=>`<div class="it"><b class="num">${p[0]}</b><i class="fn" style="font-style:normal">${p[1]}</i>${p[2]} <span>· ${p[3]}</span></div>`).join(''):`<div class="ref">3 · en «Preparar para mañana»</div>`}</div></div>`).join('');
+ return sec(n,'Programados','8 con fecha',`<div class="card pg">${days}</div>`,'Programados');
+}
+const ck=(on,t,x)=>`<div class="ck ${on?'on':''}"><i>${on?ic('check','sm'):''}</i><span>${t}${x?`<small>${x}</small>`:''}</span></div>`;
+function manana(n,ph,rows){
+ const cards=`
+ <div class="card pm"><header><span class="bed num">312</span><div><div class="nm">Carmela Yam Cocom${rows?' '+chip('Toma rivaroxabán · suspender','red','drop'):''}</div><div class="pr">Artroplastia total de cadera · 3 dic</div></div><span class="cnt num">1/4</span></header>${rows?'':`<div class="strip">${ic('drop','sm')}<span>Toma rivaroxabán · suspender antes de la cirugía</span></div>`}<div class="cks">${ck(0,'<em>Indicar </em>ayuno')}${ck(1,'Indicaciones<em> prequirúrgicas</em>')}${ck(0,'Suspender anticoagulante')}${ck(0,'Antibiótico<em> profiláctico</em>')}</div></div>
+ <div class="card pm"><header><span class="bed num">308</span><div><div class="nm">Teodoro Pat Uicab ${chip('Alergia','red')}</div><div class="pr">RAFI de tobillo derecho · 3 dic</div></div><span class="cnt num">2/3</span></header><div class="cks">${ck(1,'<em>Indicar </em>ayuno')}${ck(1,'Indicaciones<em> prequirúrgicas</em>')}${ck(0,'Antibiótico<em> profiláctico</em>','Alergia: penicilina')}</div></div>
+ <div class="card pm"><header><span class="bed wait">URG</span><div><div class="nm">Ramiro Canul Pech</div><div class="pr">Hemiartroplastia de cadera · 3 dic</div></div><span class="cnt num">3/3</span></header><div class="cks">${ck(1,'<em>Indicar </em>ayuno')}${ck(1,'Indicaciones<em> prequirúrgicas</em>')}${ck(1,'Antibiótico<em> profiláctico</em>')}</div></div>`;
+ return sec(n,'Preparar para mañana',ph?'3 se operan · 1 sin ayuno indicado':'3 se operan',`<div class="pmrow ${ph?'ph':''}">${cards}</div>`,'Preparar para mañana');
+}
+const pendientes=()=>sec(0,'Pendientes del piso','por tipo',`<div class="pgrid">${PEND.filter(p=>p[3]>0).map(p=>`<div class="card pcell">${tile(p[1],p[2],'s')}<span class="l">${p[0]}${marks(p[4],p[5])?`<small>${marks(p[4],p[5])}</small>`:''}</span><span class="n num">${p[3]}</span></div>`).join('')}</div>`);
+const guardia=()=>sec(0,'Cómo va la guardia','desde las 07:00',`<div class="card"><div class="pad"><div class="rot">${ic('enter','sm')}Ingresos</div><div class="stats"><span class="stat"><b class="num">6</b>ingresos</span><span class="stat"><b class="num">4</b>con pendientes</span><span class="stat"><b class="num">2</b>sin cama</span></div></div><div class="hr"></div><div class="pad"><div class="rot">${ic('cut','sm')}Cirugías de hoy</div><div class="stats"><span class="stat"><b class="num">5</b>programadas</span><span class="stat"><b class="num">2</b>realizadas</span><span class="stat"><b class="num">1</b>suspendida</span><span class="stat"><b class="num">2</b>por operar</span></div></div></div>`);
+const salidas=()=>sec(0,'Salidas','',`<div class="card">${row({i:'exit',c:'green',t:'Por egresar hoy',v:4})}${row({i:'pause',c:'gray',t:'Altas detenidas',d:'5,5 días-cama perdidos',v:2})}${row({i:'clock',c:'teal',t:'Prealtas',v:3})}</div>`);
 
+/* ---------- Teléfono: opción B ---------- */
+function phoneB(){
+ return `${head()}${soon()}${atencion(0)}${listos(0)}${pisoPhone()}${pendientes()}<div class="stack">${guardia()}${salidas()}</div>${manana(0,1)}${programados(0)}`;
+}
+/* ---------- Escritorio ---------- */
+function desk1(nar){ /* franja + columnas: ahora · mañana · programación */
+ if(nar) return `${head()}${soon()}<div class="L L1 narrow">${pisoBand(1)}<div class="cols"><div class="col">${atencion(2)}${pendientes()}</div><div class="col">${manana(3)}${listos(4)}${programados(5)}${guardia()}${salidas()}</div></div></div>`;
+ return `${head()}${soon()}<div class="L L1">${pisoBand(1)}<div class="cols"><div class="col">${atencion(2)}${pendientes()}</div><div class="col">${manana(3)}${guardia()}</div><div class="col">${listos(4)}${programados(5)}${salidas()}</div></div></div>`;
+}
+function desk2(nar){ /* dos mitades: el piso · el camino a quirófano */
+ return `${head()}${soon()}<div class="L L2 ${nar?'narrow':''}"><div class="cols"><div class="col">${pisoHalf(1)}${atencion(2,!nar)}${pendientes()}</div><div class="col">${listos(3)}${programados(4)}${manana(5,0,!nar)}<div class="two">${guardia()}${salidas()}</div></div></div></div>`;
+}
 const NOTES={
- A:['A · Franja de estado','<b>La idea:</b> el texto corrido de arriba se convierte en una franja de cuadros fijos: ocupación con su barra, tres cifras (esperando cama, en otro servicio, fuera de la unidad) y la guardia con quién falta y la entrega. Lo de abajo queda como hoy. <b>Qué gana:</b> cada dato vive siempre en el mismo lugar, se lee de un vistazo y es el cambio más pequeño respecto a lo que ya conocen. <b>Qué sacrifica:</b> ordena, pero no prioriza; un paciente con 11 horas esperando cama pesa lo mismo que una cifra en cero, y en el teléfono los pendientes quedan más abajo.','En la ventana de entrega, el botón «Entregar guardia» aparece dentro del cuadro de la guardia, que se resalta.'],
- B:['B · Lo urgente primero','<b>La idea:</b> arriba va una sola lista, «Requiere atención», con lo que hoy está fuera de lo normal: graves, quien lleva más de 8 horas esperando cama o fuera de la unidad, quién falta, ayunos sin indicar, pendientes nuevos. Lo que tiene acción la trae ahí mismo. Debajo, el piso en calma y el trabajo del día. <b>Qué gana:</b> es la que mejor cumple «que no se te escape nada»: abres y ves qué hacer, a un toque. <b>Qué sacrifica:</b> la lista cambia de largo según el día, así que las cosas no están siempre a la misma altura; la ocupación baja al segundo bloque.','En la ventana de entrega, «Toca entregar la guardia» es el primer renglón de la lista, con su botón. Fuera de la ventana desaparece.'],
- C:['C · Entra · está · sale','<b>La idea:</b> el piso contado como un flujo de camas, en tres carriles: quién quiere entrar (esperando cama, ingresos), quién está (ocupación, graves, cirugías, pendientes, mañana) y quién sale (egresos, altas detenidas, prealtas, fuera de la unidad). La guardia va en una franja arriba. <b>Qué gana:</b> explica la sobreocupación de un vistazo: qué presiona y qué está deteniendo la salida. En computadora se lee muy bien. <b>Qué sacrifica:</b> en el teléfono es la más larga y los pendientes, que son el trabajo diario del residente, quedan a media pantalla; se acerca más a un tablero de camas que a una lista de trabajo.','En la ventana de entrega, el botón aparece en la franja de la guardia, arriba de todo.'],
+ '1':['Franja y tres columnas',
+  ['La idea','Arriba, una franja fija con el estado del piso: ocupación, guardia y entrega. Debajo, tres columnas que siguen el tiempo: <b>ahora</b> (requiere atención), <b>mañana</b> (preparar) y <b>programación</b> (listos sin fecha y programados). La franja y las columnas usan las mismas líneas.'],
+  ['Qué gana','Se lee como una hoja: franja, luego de izquierda a derecha. «Requiere atención» sigue siendo una sola lista con lo más urgente arriba. Cada bloque vive siempre en el mismo lugar. Lo que se desplaza queda debajo de su columna, sin huecos.'],
+  ['Qué sacrifica','«Listos para programar» queda en la tercera columna: se ve al abrir, pero es lo último que se lee. Las columnas son angostas y algunos renglones ocupan dos líneas.'],
+  'A 1024 px quedan dos columnas: «Requiere atención» a la izquierda y, a la derecha, mañana, listos y programados en ese orden. Al abrir se ven completos el piso, la atención y mañana; de «Listos para programar» se asoma el primer paciente y «Programados» queda abajo.'],
+ '2':['Dos mitades',
+  ['La idea','La pantalla se parte en dos. A la izquierda, <b>el piso</b>: su estado y lo que requiere atención. A la derecha, <b>el camino a quirófano</b> en orden: listos sin fecha, programados por día y, al final, los de mañana con sus casillas.'],
+  ['Qué gana','«Listos para programar» sube a la esquina de arriba, junto al estado del piso: imposible no verlo. Todo lo de cirugía se lee junto, como una sola historia. Los renglones son anchos y casi todos caben en una línea.'],
+  ['Qué sacrifica','La mitad derecha lleva tres bloques apilados y queda justa: con un cuarto paciente para mañana o más de cinco listos, lo último baja de la línea. «Preparar para mañana», que es lo que más se toca en la tarde, queda abajo.'],
+  'A 1024 px las dos mitades se conservan. Al abrir se ven completos el piso, los listos y los programados; «Preparar para mañana» queda abajo y los últimos renglones de «Requiere atención» también.'],
 };
-const OPT={A:optA,B:optB,C:optC};
 function tabbar(){return `<div class="tabbar"><div class="on">${ic('home')}Hoy</div><div>${ic('list')}Censo</div><div>${ic('plus')}Ingresar</div><div>${ic('more')}Más</div></div>`}
-function sidebar(){return `<aside class="side"><div class="brand">Argus</div><div class="grp">Piso</div><div class="it on">${ic('home')}Hoy</div><div class="it">${ic('list')}Censo</div><div class="it">${ic('plus')}Ingresar</div><div class="it">${ic('more')}Más</div><div class="me"><b>${G[st].cub[0][1]}</b>Residente · Guardia ${G[st].g}</div></aside>`}
-function fit(){const w=document.getElementById('deskwrap'),d=document.getElementById('deskin');const s=Math.min(1,w.clientWidth/1200);d.style.transform=`scale(${s})`;w.style.height=(d.offsetHeight*s)+'px'}
-function render(){
- const html=OPT[op](),h=G[st].hora;
- document.getElementById('phone').innerHTML=`<div class="status"><span class="num">${h}</span><span>teléfono · 390 px</span></div><div class="body">${html}</div><div class="fold"><span>hasta aquí se ve al abrir</span></div>${tabbar()}`;
- document.getElementById('deskin').innerHTML=`<div class="chrome"><i></i><i></i><i></i><span>Argus · Hoy en el piso · ${h}</span></div><div class="scr desk"><div class="app">${sidebar()}<div class="body">${html}</div></div></div>`;
- const n=NOTES[op];
- document.getElementById('notes').innerHTML=`<p class="lbl">Opción ${op}</p><h2>${n[0].slice(4)}</h2><p>${n[1]}</p><p class="cap"><b>Entrega de guardia:</b> ${n[2]} El botón solo lo ve la guardia que entrega; los demás solo leen el estado.</p><p class="cap">La línea rosa marca lo que cabe en la pantalla del teléfono sin deslizar. Los botones de la maqueta no hacen nada.</p>`;
- for(const k of 'ABC')document.getElementById('op-'+k).setAttribute('aria-pressed',k===op);
- for(const k of ['normal','ventana'])document.getElementById('st-'+k).setAttribute('aria-pressed',k===st);
- fit();
+function sidebar(){return `<aside class="side" style="height:${FOLD[W]-20}px"><div class="brand">Argus</div><div class="grp">Piso</div><div class="it on">${ic('home')}Hoy</div><div class="it">${ic('list')}Censo</div><div class="it">${ic('plus')}Ingresar</div><div class="it">${ic('more')}Más</div><div class="me"><b>${G[st].cub[0][1]}</b>Residente · Guardia ${G[st].g}</div></aside>`}
+let scale=1;
+function fit(){const w=document.getElementById('deskwrap'),d=document.getElementById('deskin');d.style.width=W+'px';scale=Math.min(1,w.clientWidth/W);d.style.transform=`scale(${scale})`;w.style.height=(d.offsetHeight*scale)+'px'}
+function check(){
+ const d=document.getElementById('deskin'),top=d.getBoundingClientRect().top,f=FOLD[W];
+ const out=[...d.querySelectorAll('[data-k]')].map(s=>{const b=(s.getBoundingClientRect().bottom-top)/scale;const t=(s.getBoundingClientRect().top-top)/scale;
+  const c=b<=f?['green','check','completo']:t<f-60?['orange','alert','se asoma, termina abajo']:['gray','alert','queda abajo'];return chip(`${s.dataset.k}: ${c[2]}`,c[0],c[1])});
+ document.getElementById('fit').innerHTML=`<span>Arriba de la línea a ${W} × ${f}:</span>${out.join('')}`;
 }
-for(const k of 'ABC')document.getElementById('op-'+k).addEventListener('click',()=>{op=k;render()});
+function render(){
+ const h=G[st].hora,nar=W===1024;
+ document.getElementById('phone').innerHTML=`<div class="status"><span class="num">${h}</span><span>teléfono · 390 px</span></div><div class="body">${phoneB()}</div><div class="fold"><span>hasta aquí se ve al abrir</span></div>${tabbar()}`;
+ document.getElementById('deskin').innerHTML=`<div class="scr desk"><div class="app">${sidebar()}<div class="body">${ac==='1'?desk1(nar):desk2(nar)}</div></div><div class="fold" style="top:${FOLD[W]}px"><span>hasta aquí se ve sin desplazarse · ${W} × ${FOLD[W]}</span></div></div>`;
+ document.getElementById('vacio').innerHTML=listos(0,1);
+ const n=NOTES[ac];
+ document.getElementById('dk-lbl').textContent=`En computadora · acomodo ${ac} · ${W} px`;
+ document.getElementById('dk-title').textContent=n[0];
+ document.getElementById('dk-notes').innerHTML=[1,2,3].map(i=>`<div class="note"><p class="lbl">${n[i][0]}</p><p>${n[i][1]}</p></div>`).join('')+`<p class="cap" style="grid-column:1/-1"><b>En la computadora del piso:</b> ${n[4]}</p>`;
+ for(const k of '12')document.getElementById('ac-'+k).setAttribute('aria-pressed',k===ac);
+ for(const k of ['normal','ventana'])document.getElementById('st-'+k).setAttribute('aria-pressed',k===st);
+ for(const k of [1280,1440,1024])document.getElementById('w-'+k).setAttribute('aria-pressed',k===W);
+ fit();check();
+}
+for(const k of '12')document.getElementById('ac-'+k).addEventListener('click',()=>{ac=k;render()});
 for(const k of ['normal','ventana'])document.getElementById('st-'+k).addEventListener('click',()=>{st=k;render()});
-addEventListener('resize',fit);
+for(const k of [1280,1440,1024])document.getElementById('w-'+k).addEventListener('click',()=>{W=k;render()});
+addEventListener('resize',()=>{fit();check()});
 render();
 </script>
