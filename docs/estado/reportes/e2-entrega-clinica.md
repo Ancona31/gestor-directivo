@@ -183,22 +183,7 @@ texto el «Grave: …» repetido, se evitó el diagnóstico doble y «Qué vigil
    forma nueva la prueba 330.
 10. Las capturas de las rondas anteriores (`capturas-*.spec.ts`, apagadas por variable) que
     recorrían portadas no se reescribieron; la nueva `capturas-entrega-clinica.spec.ts`
-    (`- `390-0-fuera-de-horario`, `1280-0-fuera-de-horario`: reloj a las 04:30, aviso «Fuera del horario
-  de la entrega» con el historial, sin «Qué vigilar» ni «Entregar».
-- `390-1-tarjeta-grave`: primera pantalla, separador «Graves · 4», etiqueta «Graves · 1 de 4», chip
-  Grave, motivo en rojo, «Qué vigilar · opcional».
-- `390-2-que-vigilar`: Sangrado y Signos vitales marcados + texto, «Guardado».
-- `390-3-revision-final`: secciones con «Sin pacientes» solo aquí, «Entregar guardia».
-- `390-4-recibido-pendiente`, `390-5-recibida`: la guardia que entra, «Recibido» y luego «Recibida
-  por … a las …».
-- `1280-1-tarjeta-grave-que-vigilar`: lectura de quien recibe: «Vigilar: Sangrado · Signos vitales ·
-  Hb de control a las 12 · quien lo anotó».
-- `1280-2-revision-recibida`: revisión final con el acuse.
-
-El corte del servicio de la demo se puso en 19:00 solo en esa base local para poder capturar a
-mediodía (de ahí «Corte 19:00» en las imágenes). Vistas una por una; tras verlas se quitó del
-texto el «Grave: …» repetido, se evitó el diagnóstico doble y «Qué vigilar» subió arriba del texto
-(en la primera captura quedaba bajo el pliegue a 1280)._ENTREGA_E2=1`) cubre la entrega de ahora.
+    (`CAPTURAS_ENTREGA_E2=1`) cubre la entrega de ahora.
 
 ## Pendiente o anotado
 
@@ -206,10 +191,74 @@ texto el «Grave: …» repetido, se evitó el diagnóstico doble y «Qué vigil
   cuando `estado_entrega.puedo_recibir` (un renglón en «Requiere atención» con el botón) y que el
   renglón «Toca entregar la guardia» use `estado_entrega.inicio`. No se tocó `HoyEnElPiso.tsx` ni
   su lectura; la línea «Entrega de hoy: …» (`LineaEntrega`) no cambió.
-- **Hallazgo (no se arregló, para decidir):** `app.entrega_de_guardia` arma «Ingresos de la
-  guardia», «Posoperados» y lo demás «de la guardia» desde `app.guardia_desde()`, que a partir de
-  las **07:00** ya es la guardia nueva. Dentro de la ventana de cierre, de 07:00 a 09:00 (la mayor
-  parte), la entrega de la guardia saliente muestra los ingresos de la entrante (desde las 07:00),
-  no los suyos. Arreglarlo (ventana del relevo: de las 07:00 del día anterior al corte a las 07:00
-  del corte) cambia lo que ven una docena de e2e que crean ingresos «ahora»; se deja para una
-  tarea propia.
+- **Hallazgo de la primera tanda (arreglado en la segunda, 0331):** ver «Segunda tanda» abajo.
+
+## Segunda tanda: el periodo de la entrega es el del relevo (0331)
+
+**Defecto.** `app.entrega_de_guardia` (y `app.egresos_de_la_guardia`) tomaban «la guardia» de
+`app.guardia_desde()`, que desde las 07:00 ya es la guardia **entrante**. De 07:00 al corte (la
+mayor parte de la ventana de cierre) la guardia saliente veía los ingresos, operados, laboratorios,
+regresos y egresos de la entrante, no los suyos.
+
+**Arreglo (migración 0331, parche sobre las definiciones vigentes como 0220):**
+
+- `app.periodo_de_la_entrega()` (security definer, servicio de la sesión): `{corte, desde, hasta}`
+  del relevo de ahora (`app.relevo_de_entrega`: rotación y zona de la unidad) = de las **07:00 del
+  día anterior al corte a las 07:00 del corte**. Sin `'America/Merida'`.
+- `app.entrega_de_guardia`: ingresos, posoperados, regresos (fuera) y laboratorios «de la guardia»
+  salen de ese periodo; `guardia` trae `corte`. Las secciones de estado (altas, prealtas,
+  detenidos, fuera ahora, graves) siguen siendo el estado de ahora. El concentrado de pendientes
+  sale de los pacientes de la entrega (sin cambio de regla).
+- `app.egresos_de_la_guardia`: el mismo periodo.
+- `app.fn_entregar_guardia`: `entregas_guardia.guardia_desde` = inicio de la guardia que entrega.
+- `app.entrega_guardia_json`: agrega `periodo {desde, hasta}` de su relevo; el historial de una
+  entrega cerrada dice su propio periodo. En pantalla: la revisión final dice «Guardia del 1 dic
+  07:00 al 2 dic 07:00» y el historial fuera de horario «Última: guardia del … al …, Guardia A →
+  Guardia B · … · Recibida por …» (`textoPeriodoDelRelevo`, con pruebas de cambio de mes y año).
+- De 19:00 a 07:00 el resultado es **idéntico** al de antes (el relevo de ahora es el de la guardia
+  en curso); cambia solo de 07:00 a 19:00. Lo ocurrido después de las 07:00 del corte (guardia
+  entrante) no entra: es de la siguiente entrega.
+
+**Pruebas.**
+
+- `supabase/tests/331_entrega_periodo_del_relevo.sql`: dos unidades; periodo esperado calculado
+  aparte con la zona de cada unidad; «antes de las 07:00 idéntico a `guardia_desde()`», «de 07:00 a
+  19:00, la guardia que entregó»; el ingreso de la guardia que entrega sí, el de antes no, el de la
+  entrante (si ya existe a esa hora) no, la vecina no; egresos con el mismo periodo; al cerrar,
+  `guardia_desde` y `cerrada.periodo` son los del relevo. Corrida con el reloj fijado por
+  libfaketime (`scripts/bd-reloj.sh`) a **06:30, 07:30, 08:45** y 21:30.
+- Pruebas SQL que miraban la entrega con cosas creadas «ahora» (044, 076, 077, 093, 165, 221, 330):
+  dicen lo correcto según la hora (de la guardia que se entrega antes de las 07:00 del corte; de la
+  siguiente entrega después), o fechan lo creado dentro del periodo (330).
+- E2E: lo que se crea para verlo en la entrega se fecha dentro de la guardia que se entrega con
+  `enLaEntrega(servicio, minutos)` (`e2e/apoyo/entrega.ts`: 5 min antes de ahora o, de 07:00 a
+  19:00, antes de las 05:00 del corte): salidas, entrega-correcciones, defectos-piso, fuera-de-la-
+  unidad (ingresos, salida y regreso), espera-cama, entrega-clínica, salidas-bloqueo, egresos-de-
+  hoy (dos egresos dentro del periodo), movimiento-limpio, medición, recorte-fotos. Ninguna prueba
+  nueva se desactivó ni se omite para pasar.
+
+**Demo.** Siembra bien bajo libfaketime a 07:02, 07:47 y 00:10 y la entrega muestra pacientes a esas
+horas: 07:02 → graves 4, ingresos 11, posoperados 1, altas 1, prealtas 1, detenidos 2, fuera 2;
+07:47 → igual; 00:10 → graves 4, ingresos 8, altas 1, prealtas 1, detenidos 2, fuera 2.
+
+**Hoy en el piso.** Sin efecto: `app.hoy_en_el_piso` (sus ingresos de la guardia en curso) no se
+tocó, ni `estado_entrega` cambió de reglas; la línea «Entrega de hoy» se ve igual. Solo la entrega
+(y su resumen de egresos) cambió de periodo.
+
+**Verificación de la segunda tanda (resultados reales, 2 dic ~14:00–14:45 de Mérida, es decir en el
+tramo de 07:00 a 19:00 que cambia):** Supabase propio `gd-e2entrega` movido a API 58541 / base 58542
+(otro proceso ocupó 58522), Postgres 16 desechable 58432.
+
+| Comando | Resultado |
+|---|---|
+| `npm run lint` | sin errores ni avisos |
+| `npm run tipos` (y `src/tipos/bd.ts` regenerado: `periodo_de_la_entrega`) | sin errores |
+| `npm run pruebas` | 906 pruebas; todas pasan (`pdf.test.tsx` agotó su tiempo con la máquina a carga ~30 por otros escritores; sola, 18/18) |
+| `BASE_REF=origin/develop npm run verificar` | migraciones, frontera, secretos y aislamiento ✓ |
+| `npm run formato:verificar` | en verde |
+| `npm run build` | compila |
+| `BD_LOCAL=e2_entrega npm run bd:todo` | 77 de 77 ✓ (incluida 331) |
+| `bd-reloj.sh` suite completa a 06:30, 07:30, 08:45 y 21:30 | ✓ las cuatro (en paralelo, dos guiones de concurrencia ajenos —mensajes y auditoría— fallaron por tiempo a 06:30 y 08:45; repetidas en serie, ✓) |
+| `BD_LOCAL=e2_demo npm run bd:demo:probar` | ✓ |
+| `bd-reloj.sh` demo a 07:02, 07:47 y 00:10 | ✓ las tres, con pacientes en la entrega (arriba) |
+| e2e completa, Chromium, `--trace off --workers=2` | **275 pasan, 0 fallan, 106 omitidas** (las mismas por diseño: capturas, mediciones, primer arranque); a las 14:45, con las que cierran corriendo |
