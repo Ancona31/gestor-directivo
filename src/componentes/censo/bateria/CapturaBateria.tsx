@@ -61,6 +61,11 @@ export interface PropsCapturaBateria {
   error?: string | null;
   /** Lo que va debajo de la lista (foto de la hoja, nota). */
   pie?: ReactNode;
+  /**
+   * La fecha ya se eligió en la pantalla anterior («Sí, ¿de cuándo son?»): no se vuelve a
+   * preguntar (D9); queda «Tomados el …» con «Cambiar».
+   */
+  fechaYaElegida?: boolean;
 }
 
 const nuevoId = () =>
@@ -81,6 +86,7 @@ export function CapturaBateria({
   sinOtros = false,
   error,
   pie,
+  fechaYaElegida = false,
 }: PropsCapturaBateria) {
   const base = useId();
   const lista = useRef<HTMLDivElement>(null);
@@ -106,6 +112,9 @@ export function CapturaBateria({
     destino?.focus({ preventScroll: true });
     setEnfocar(null);
   }, [enfocar, b]);
+  // D9: con la fecha elegida antes, los atajos solo vuelven a la vista con «Cambiar».
+  const [cambiarFecha, setCambiarFecha] = useState(false);
+  const fechaOculta = fechaYaElegida && (!!b.fecha || b.atajo === "otra") && !cambiarFecha;
   const hoy = fechaMerida();
   const minimo = ingresoEn
     ? restarDias(fechaMerida(new Date(ingresoEn)), DIAS_MAXIMOS_TOMA)
@@ -147,10 +156,18 @@ export function CapturaBateria({
   return (
     <div className="flex flex-col gap-4" data-bateria>
       <section aria-labelledby={`${base}-fecha`} className="flex flex-col gap-2">
-        <h3 id={`${base}-fecha`} className="px-1 text-pie font-semibold text-texto-secundario">
+        <h3
+          id={`${base}-fecha`}
+          className={clases(
+            "px-1 text-pie font-semibold text-texto-secundario",
+            fechaOculta && atajo !== "otra" && "sr-only",
+          )}
+        >
           Fecha de la toma
         </h3>
-        <AtajosFecha etiquetadoPor={`${base}-fecha`} marcado={atajo} alElegir={elegir} />
+        {fechaOculta ? null : (
+          <AtajosFecha etiquetadoPor={`${base}-fecha`} marcado={atajo} alElegir={elegir} />
+        )}
         {atajo === "otra" ? (
           <label className="flex min-h-11 items-center gap-3 rounded-[12px] bg-superficie px-3 esquina-continua">
             <span className="text-subencabezado text-texto-secundario">Día</span>
@@ -177,6 +194,16 @@ export function CapturaBateria({
               ? `Tomados el ${textoFecha(b.fecha)}${b.hora ? ` a las ${b.hora}` : ""}`
               : "Elige el día en que se tomaron"}
           </span>
+          {fechaOculta ? (
+            <button
+              type="button"
+              data-cambiar-fecha=""
+              onClick={() => setCambiarFecha(true)}
+              className="boton-resorte min-h-8 py-1 text-pie text-acento"
+            >
+              Cambiar fecha
+            </button>
+          ) : null}
           {b.hora === null ? (
             <button
               type="button"

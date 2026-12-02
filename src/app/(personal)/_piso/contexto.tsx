@@ -16,6 +16,7 @@ import {
 import { Notificacion, type NombreIcono } from "@/componentes/ui";
 import {
   EMBUDO_DE_PENDIENTE,
+  PREGUNTA_DE_PENDIENTE,
   UMBRAL_ANTIGUEDAD_FABRICA,
   UMBRAL_FUERA_FABRICA,
   UMBRAL_ESPERA_FABRICA,
@@ -29,7 +30,9 @@ import {
   type ControlFotoPendiente,
   type ObjetivoFoto,
 } from "./FotoDePendiente";
+import { HojaPregunta, type PreguntaAbierta } from "./HojaPregunta";
 import {
+  contestarPreguntaAccion,
   deshacerPendienteAccion,
   marcarPreparacionAccion,
   resolverPendienteAccion,
@@ -74,6 +77,12 @@ interface ValorPiso {
    * además "Foto" (opcional; no bloquea nada).
    */
   resolver: (pendienteId: string, texto: string, de?: ContextoPendiente) => void;
+  /**
+   * Contestar una pregunta del ingreso (alergias, crónicas, anticoagulante): abre la hoja de
+   * opciones del ingreso; la respuesta se guarda y cierra su pendiente. `resolver` la abre sola
+   * para los pendientes «Preguntar …»; esto sirve para la que ya no tiene pendiente abierto.
+   */
+  contestar: (p: PreguntaAbierta) => void;
   /** Tareas de "Preparar para mañana" marcadas aquí antes de que el servidor responda. */
   tarea: (cirugiaId: string, tarea: TareaPreparacion, servidor: boolean) => boolean;
   marcarTarea: (cirugiaId: string, tarea: TareaPreparacion, hecho: boolean) => void;
@@ -209,12 +218,50 @@ export function ProveedorPiso({
     [],
   );
 
+  // Pregunta del ingreso que se está contestando (D1: sin respuesta no se cierra).
+  const [pregunta, setPregunta] = useState<PreguntaAbierta | null>(null);
+  const [contestando, iniciarContestar] = useTransition();
+  const contestar = useCallback((p: PreguntaAbierta) => setPregunta(p), []);
+  const alContestar = useCallback(
+    (respuesta: string[]) => {
+      const p = pregunta;
+      if (!p) return;
+      iniciarContestar(async () => {
+        const r = await contestarPreguntaAccion(p.estanciaId, p.pregunta, respuesta);
+        if (!revisar(r)) return;
+        if (p.pendienteId) {
+          const id = p.pendienteId;
+          setOcultos((s) => new Set(s).add(id));
+        }
+        setPregunta(null);
+        mostrar({
+          titulo: "Anotado",
+          mensaje: p.paciente ? `${r.valor.nota} · ${p.paciente}` : r.valor.nota,
+          icono: "cheque",
+          tono: "verde",
+        });
+      });
+    },
+    [pregunta, revisar, mostrar],
+  );
+
   const resolver = useCallback(
     (pendienteId: string, texto: string, de?: ContextoPendiente) => {
       // Los que no se palomean (Programar, "¿Va a requerir cirugía?", anotar cama): a su embudo.
       const embudo = de ? EMBUDO_DE_PENDIENTE[de.tipo] : undefined;
       if (de && embudo) {
         router.push(`/censo/${de.estanciaId}/${embudo.embudo}`);
+        return;
+      }
+      // Las preguntas del ingreso se contestan: la hoja de opciones, no una palomita (D1).
+      const queSePregunta = de ? PREGUNTA_DE_PENDIENTE[de.tipo] : undefined;
+      if (de && queSePregunta) {
+        setPregunta({
+          estanciaId: de.estanciaId,
+          pregunta: queSePregunta,
+          pendienteId,
+          paciente: de.paciente,
+        });
         return;
       }
       setOcultos((s) => new Set(s).add(pendienteId));
@@ -294,6 +341,7 @@ export function ProveedorPiso({
     () => ({
       oculto: (id) => ocultos.has(id),
       resolver,
+      contestar,
       tarea: (cirugiaId, t, servidor) => valorTarea(tareas, claveTarea(cirugiaId, t), servidor),
       marcarTarea,
       avisar,
@@ -310,6 +358,7 @@ export function ProveedorPiso({
     [
       ocultos,
       resolver,
+      contestar,
       tareas,
       marcarTarea,
       avisar,
@@ -350,6 +399,12 @@ export function ProveedorPiso({
             ? createPortal(n, document.body)
             : n;
       })()}
+      <HojaPregunta
+        abierta={pregunta}
+        alCerrar={() => setPregunta(null)}
+        alContestar={alContestar}
+        guardando={contestando}
+      />
       <FotoDePendiente
         ref={foto}
         alGuardando={() =>

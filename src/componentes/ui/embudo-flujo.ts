@@ -164,10 +164,13 @@ export function posicionEnFlujo<D>(def: DefinicionFlujo<D>, datos: D, e: EstadoF
     };
   }
   const faltan = total - i - 1;
+  // Sin «Pregunta N de M» ni «Faltan K» a la vista (defecto D4 de la mesa de Piso): el total
+  // depende de las respuestas y crecía al avanzar («1 de 13» → «9 de 16»). Queda la barra, que
+  // EmbudoGuiado no deja retroceder al avanzar. `faltan` sigue para quien lo necesite.
   return {
-    texto: `Pregunta ${i + 1} de ${total}`,
+    texto: "",
     faltan,
-    textoFaltan: faltan > 0 ? `Faltan ${faltan}` : "Última pregunta",
+    textoFaltan: "",
     fraccion: total > 0 ? i / total : 0,
     enResumen: false,
     corrigiendo: e.regreso !== null,

@@ -926,8 +926,12 @@ function pasosHoraEgreso(a: Respuestas, c: ContextoEgreso): PasoSalida[] {
   return pasos;
 }
 
-const minusculaInicial = (s: string) =>
-  /^[A-ZÁÉÍÓÚÑ]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1);
+/**
+ * "Fractura de cadera" → "fractura de cadera" dentro de una frase. Siglas ("VPO") y claves CIE-10
+ * ("S52.5 - Fractura…": letra y dígito) se dejan como van (defecto D2 de la mesa de Piso).
+ */
+export const minusculaInicial = (s: string) =>
+  /^[A-ZÁÉÍÓÚÑ]{2}|^[A-Z]\d/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1);
 
 export function pasosEgreso(
   a: Respuestas,
@@ -1699,6 +1703,13 @@ const FALTA_CORTO: Partial<Record<TipoPendiente, string>> = {
   vpa: "VPA",
 };
 
+/** Trae radiografía anotada al ingreso, pero su renglón del protocolo sigue sin marcar. */
+function rxDelIngresoSinMarcar(f: FilaCenso): boolean {
+  return (
+    f.estudios_imagen.includes("radiografia") && f.pendientes.some((x) => x.tipo === "rx_lesion")
+  );
+}
+
 function tieneTexto(f: FilaCenso): string {
   const l = f.labs;
   const t: string[] = [];
@@ -1708,8 +1719,16 @@ function tieneTexto(f: FilaCenso): string {
   if (l.glucosa) t.push(`glucosa ${Math.round(l.glucosa.valor)}`);
   if (l.tsh) t.push(`TSH ${l.tsh.valor.toFixed(2)}`);
   const e: string[] = [];
+  // D13: «Rx» anotada al ingreso con «radiografía de la lesión» todavía abierta se decía dos veces
+  // («Tiene: Rx» y «Le falta: radiografía de la lesión»). Mientras su pendiente siga abierto, la
+  // radiografía va solo en «Le falta», con la aclaración (rxPorMarcar).
+  const rxPorMarcar = rxDelIngresoSinMarcar(f);
   if (f.estudios_imagen.length)
-    e.push(...f.estudios_imagen.map((x) => (x === "radiografia" ? "Rx" : x.toUpperCase())));
+    e.push(
+      ...f.estudios_imagen
+        .filter((x) => !(rxPorMarcar && x === "radiografia"))
+        .map((x) => (x === "radiografia" ? "Rx" : x.toUpperCase())),
+    );
   const res = { apto: "apta", condicionada: "apta con recomendación", no_apto: "no apta" } as const;
   if (f.valoraciones.vpo) e.push(`VPO ${res[f.valoraciones.vpo.resultado]}`);
   if (f.valoraciones.vpa) e.push(`VPA ${res[f.valoraciones.vpa.resultado]}`);
@@ -1757,7 +1776,11 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
     if (ti) p.push(`Tiene: ${ti}.`);
     const falta = pend
       .filter((x) => PROTOCOLO.includes(x.tipo))
-      .map((x) => FALTA_CORTO[x.tipo] ?? textoPendiente(x));
+      .map((x) =>
+        x.tipo === "rx_lesion" && rxDelIngresoSinMarcar(f)
+          ? "marcar la radiografía de la lesión (la trae del ingreso)"
+          : (FALTA_CORTO[x.tipo] ?? textoPendiente(x)),
+      );
     if (falta.length) p.push(`Le falta: ${falta.join(", ")}.`);
     else if (f.requiere_protocolo === false) p.push("No requiere protocolo prequirúrgico.");
     if (otros.length) p.push(`Pendiente: ${otros.join(", ")}.`);

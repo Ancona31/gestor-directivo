@@ -455,6 +455,8 @@ export function EmbudoProtocolo({
               ingresoEn={paciente.ingresoEn}
               alTerminar={terminarBateria}
               error={errorBateria}
+              // La fecha ya se eligió en «Sí, ¿de cuándo son?» (D9): no se pregunta otra vez.
+              fechaYaElegida
               pie={riesgo ? <BloqueRiesgo {...riesgo} /> : null}
             />
           ),

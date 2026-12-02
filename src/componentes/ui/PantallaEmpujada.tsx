@@ -312,28 +312,28 @@ export function PantallaEmpujada({
             style={{ opacity: 0 }}
             className="vidrio vidrio-barra absolute inset-x-0 top-0 -bottom-4 rounded-none! shadow-none! [mask-image:linear-gradient(#000_calc(100%-1rem),transparent)] before:hidden"
           />
-          <p
-            ref={tituloBarra}
-            id={idTitulo}
-            style={{ opacity: 0 }}
-            className="texto-sobre-vidrio absolute inset-x-24 top-[calc(env(safe-area-inset-top)+1.1rem)] truncate text-center text-encabezado text-texto"
-          >
-            {titulo}
-          </p>
-          <button
-            ref={volver}
-            type="button"
-            onClick={alVolver}
-            className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio pointer-events-auto absolute top-[calc(env(safe-area-inset-top)+0.625rem)] left-2.5 inline-flex h-10 items-center gap-0.5 rounded-full pr-3.5 pl-2 text-cuerpo text-acento"
-          >
-            <Icono nombre="chevron-derecha" tamano={20} grosor={2.4} className="rotate-180" />
-            {volverEtiqueta}
-          </button>
-          {acciones ? (
-            <div className="pointer-events-auto absolute top-[calc(env(safe-area-inset-top)+0.625rem)] right-3 flex gap-2">
-              {acciones}
-            </div>
-          ) : null}
+          {/* Regreso · título · acciones en tres columnas: el título se acorta entre los dos
+              botones y nunca queda debajo de «‹ Censo» (D5); sigue centrado si caben. */}
+          <div className="absolute inset-x-0 top-[calc(env(safe-area-inset-top)+0.625rem)] grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-2 pr-3 pl-2.5">
+            <button
+              ref={volver}
+              type="button"
+              onClick={alVolver}
+              className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio pointer-events-auto inline-flex h-10 items-center gap-0.5 justify-self-start rounded-full pr-3.5 pl-2 text-cuerpo text-acento"
+            >
+              <Icono nombre="chevron-derecha" tamano={20} grosor={2.4} className="rotate-180" />
+              {volverEtiqueta}
+            </button>
+            <p
+              ref={tituloBarra}
+              id={idTitulo}
+              style={{ opacity: 0 }}
+              className="texto-sobre-vidrio min-w-0 truncate text-center text-encabezado text-texto"
+            >
+              {titulo}
+            </p>
+            <div className="pointer-events-auto flex gap-2 justify-self-end">{acciones}</div>
+          </div>
         </div>
       </div>
     </>,

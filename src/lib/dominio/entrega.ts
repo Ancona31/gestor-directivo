@@ -72,6 +72,48 @@ export function hastaElCambio(v: VentanaEntrega | null | undefined, ahora: numbe
   return null;
 }
 
+// ── Hora de corte a la vista durante la entrega (defecto D7) ────────────────────
+
+export interface CorteDeLaEntrega {
+  /** Ya pasó la hora de corte: la entrega no se puede cerrar. */
+  vencida: boolean;
+  /** «Corte 09:00 · quedan 40 min» o «Corte 09:00 · ya pasó». */
+  texto: string;
+}
+
+/** «40 min», «1 h 5 min»; de tres horas en adelante, solo las horas («8 h»). Menos de un minuto, 1. */
+export function tiempoRestante(ms: number): string {
+  const min = Math.max(1, Math.ceil(ms / MINUTO));
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (h >= 3) return `${h} h`;
+  return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
+}
+
+/**
+ * La hora de corte y lo que falta, para verlo al entrar y en cada pantalla de la entrega (D7: si el
+ * corte pasaba a media entrega, se sabía hasta la revisión final). `limite` es el instante que da
+ * la base (app.estado_entrega); `hora`, ese instante como «09:00» en la hora del servicio. Las
+ * reglas de quién cierra y hasta cuándo no cambian: esto solo las dice antes.
+ */
+export function corteDeLaEntrega(
+  limite: string | null | undefined,
+  hora: string,
+  ahora: number,
+  vencidaSegunLaBase = false,
+): CorteDeLaEntrega | null {
+  const fin = limite ? Date.parse(limite) : NaN;
+  if (!Number.isFinite(fin))
+    return vencidaSegunLaBase ? { vencida: true, texto: "Corte · ya pasó" } : null;
+  const vencida = vencidaSegunLaBase || ahora >= fin;
+  return {
+    vencida,
+    texto: vencida
+      ? `Corte ${hora} · ya pasó`
+      : `Corte ${hora} · quedan ${tiempoRestante(fin - ahora)}`,
+  };
+}
+
 // ── Concentrado de pendientes (puntos 28 y 29) ──────────────────────────────────
 
 /** Lo mínimo de un paciente de la entrega para el concentrado. */

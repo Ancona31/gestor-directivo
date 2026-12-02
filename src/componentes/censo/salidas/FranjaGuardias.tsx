@@ -98,7 +98,9 @@ function Equipo({ equipo, papel }: { equipo: EquipoDelRelevo; papel: "entrega" |
       {nadie ? (
         <span className="truncate text-pie text-texto-cuaternario">sin residentes</span>
       ) : (
-        <span aria-hidden="true" className="flex -space-x-1">
+        // Juntos pero sin encimarse, cada uno con un anillo del color del fondo que los separa: las
+        // iniciales ya no quedan tapadas por el siguiente (arreglo visual de la integración del 2 dic).
+        <span aria-hidden="true" className="flex">
           {equipo.presentes.map((x) => (
             <Circulo key={x.id} nombre={x.nombre} clase={clases(COLOR[papel], "text-white")} />
           ))}
@@ -107,7 +109,8 @@ function Equipo({ equipo, papel }: { equipo: EquipoDelRelevo; papel: "entrega" |
               key={x.id}
               nombre={x.nombre}
               ausente
-              clase="bg-relleno text-texto-cuaternario"
+              // Gris opaco: el relleno es translúcido y dejaba ver el círculo de atrás.
+              clase="bg-superficie bg-[linear-gradient(var(--color-relleno),var(--color-relleno))] text-texto-cuaternario"
             />
           ))}
         </span>

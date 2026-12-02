@@ -139,7 +139,10 @@ export function Aterrizaje({
               .filter(Boolean)
               .join(" · ")}
           />
-          <PendientesResumen pendientes={paciente.pendientes.map((texto) => ({ texto }))} />
+          <PendientesResumen
+            pendientes={paciente.pendientes.map((texto) => ({ texto }))}
+            yaCreados
+          />
         </div>
       ) : null}
       {conDeshacer && paciente && estanciaId ? (
@@ -162,7 +165,9 @@ export function Aterrizaje({
           />
         </div>
       ) : null}
-      <div className="mt-2 flex flex-col gap-2.5">
+      {/* Las salidas, fijas abajo: con varios pendientes «Ir al censo» quedaba bajo el pliegue a
+          390 px (D10). */}
+      <div className="sticky bottom-0 z-10 -mx-4 mt-2 flex flex-col gap-2.5 bg-[linear-gradient(to_bottom,transparent,var(--color-fondo)_1rem)] px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
         {paciente?.estado === "recien_ingresado" && estanciaId ? (
           <Link
             href={`/censo/${estanciaId}/protocolo`}
