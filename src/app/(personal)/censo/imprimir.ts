@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { PresentacionImpreso } from "@/lib/dominio/censo/vista";
 import { usePiso } from "../_piso/contexto";
+
+export type { PresentacionImpreso };
 
 /** El PDF del censo del servicio de la sesión (src/app/api/censo/impreso/route.ts). */
 export const RUTA_CENSO_IMPRESO = "/api/censo/impreso";
@@ -174,7 +177,9 @@ export function useImprimirCenso() {
   }, []);
 
   const imprimir = useCallback(
-    (eleccion: "escritorio" | "telefono") => {
+    (eleccion: "escritorio" | "telefono", presentacion?: PresentacionImpreso) => {
+      // La pestaña abierta llega al impreso en el cambio siguiente (punto 18).
+      void presentacion;
       const ejecutar = async (pantalla: "escritorio" | "telefono"): Promise<void> => {
         if (enCurso.current) return;
         enCurso.current = true;

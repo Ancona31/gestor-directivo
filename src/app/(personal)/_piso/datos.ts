@@ -8,6 +8,7 @@ import {
   type CensoDelDia,
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
+import { leerMiVista, MI_VISTA_SIN_GUARDAR, type MiVistaCenso } from "@/lib/datos/censo/vista";
 import { leerGuardiaEn, type GuardiaEn } from "@/lib/datos/guardias";
 import { detalleResidente } from "@/lib/dominio/guardias";
 
@@ -95,6 +96,15 @@ export async function cargarCenso(): Promise<Lectura<CensoDelDia>> {
 export async function cargarEgresosDeHoy(): Promise<EgresosDeHoy | null> {
   const { cliente } = await capturaDeLaPeticion();
   return leerEgresosDeHoy(cliente).catch(() => null);
+}
+
+/**
+ * «Mi vista» del censo y la última pestaña de quien mira (0290). Si no se puede leer, el censo
+ * abre en la oficial y «Mi vista» arranca como copia de ella (sin guardarse).
+ */
+export async function cargarMiVistaCenso(): Promise<MiVistaCenso> {
+  const { cliente } = await capturaDeLaPeticion();
+  return leerMiVista(cliente).catch(() => MI_VISTA_SIN_GUARDAR);
 }
 
 /** Guardia de hoy según el rol de guardias (null si no hay rotación o falla: no se muestra). */

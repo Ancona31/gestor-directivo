@@ -33,15 +33,46 @@ import {
   umbralEsperaCama,
   porTiempoDeEspera,
   esOrdenable,
+  esOrdenDeFabrica,
+  moverA,
+  moverEntreVisibles,
   ordenarSegun,
-  type ColumnaOrdenable,
+  SIEMPRE_PRENDIDAS,
+  sonApagadasDeFabrica,
   type EstadoEstancia,
 } from "@/lib/dominio/censo";
+import {
+  COLUMNA_TAREA,
+  contextoVista,
+  describirFiltros,
+  describirRapidos,
+  esClaveVista,
+  esFiltrable,
+  filtrarPorColumnas,
+  filtrarRapidos,
+  filtroVacio,
+  hayFiltros,
+  nombreFiltro,
+  valoresDeColumna,
+  valorOrden,
+  type ClaveFiltrable,
+  type ClaveVista,
+  type ContextoVista,
+  type FiltroColumna,
+  type FiltrosColumnas,
+  type FiltrosRapidos,
+  type OrdenFilas,
+  type PestanaCenso,
+} from "@/lib/dominio/censo/vista";
+import type { MiVistaCenso } from "@/lib/datos/censo/vista";
+import { ordenarFilas } from "@/componentes/ui/tabla-orden";
 import { crearPendienteAccion } from "../_piso/acciones";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
-import { medicoCorto, nombresCortosMedicos } from "@/lib/dominio/censo/medicos";
+import { medicoCorto } from "@/lib/dominio/censo/medicos";
+import { AvisoFiltrado, BotonFiltroColumna, FiltrosTelefono } from "./FiltroColumna";
+import { useVistaCenso } from "./vista-cliente";
 import { ChipEstado } from "./ChipEstado";
-import { useImprimirCenso } from "./imprimir";
+import { useImprimirCenso, type PresentacionImpreso } from "./imprimir";
 import { PanelColumnas, useColumnasApagadas, useOrdenColumnas } from "./PanelColumnas";
 import { egresosQueCoinciden, ListaEgresosDeHoy, TablaEgresosDeHoy } from "./EgresosDeHoy";
 import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
@@ -95,7 +126,8 @@ function nivelHb(p: PacienteDelCenso): "rojo" | "amarillo" | null {
   return a.length ? "amarillo" : null;
 }
 
-const SIN_OCULTAS: string[] = [];
+const SIN_OCULTAS: ClaveVista[] = [];
+const SIN_FILTROS: FiltrosColumnas = {};
 
 function etiquetaFila(p: PacienteDelCenso) {
   return `${p.paciente.nombre}, ${textoCama(p.cama, camaAjena(p)).toLowerCase()}`;
@@ -106,8 +138,9 @@ function etiquetaFila(p: PacienteDelCenso) {
  * se ocultan. El orden del resto es el del servicio (lo dicta el jefe, 0206): aquí van en el de
  * fábrica y `ordenarSegun` las acomoda.
  */
-function crearColumnas(medicos: ReadonlyMap<string, string>): ColumnaDatos<PacienteDelCenso>[] {
-  return [
+function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
+  const medicos = ctx.medicos;
+  const lista: ColumnaDatos<PacienteDelCenso>[] = [
     {
       clave: "cama",
       titulo: "Cama",
@@ -218,6 +251,7 @@ function crearColumnas(medicos: ReadonlyMap<string, string>): ColumnaDatos<Pacie
               f={p.fuera}
               sinCama={fueraSinCama(p)}
               conHace={false}
+              envolver
               className="max-w-full self-start text-pie"
             />
           ) : null}
@@ -401,6 +435,8 @@ function crearColumnas(medicos: ReadonlyMap<string, string>): ColumnaDatos<Pacie
         `${p.valoraciones.vpo ? ETIQUETA_CORTA[p.valoraciones.vpo.resultado] : "—"} · ${p.valoraciones.vpa ? ETIQUETA_CORTA[p.valoraciones.vpa.resultado] : "—"}`,
     },
   ];
+  // Cada columna ordena con el mismo valor que el impreso (valorOrden, src/lib/dominio/censo/vista).
+  return lista.map((c) => (c.valor ? { ...c, valor: (p) => valorOrden(c.clave, p, ctx) } : c));
 }
 
 const ETIQUETA_CORTA = { apto: "Apto", no_apto: "No apto", condicionada: "Apto c/rec." } as const;
@@ -429,6 +465,8 @@ function columnaTareaJefe(
 
 export function Censo(props: {
   censo: CensoDelDia;
+  /** «Mi vista» y la última pestaña de quien mira (0290). */
+  miVista: MiVistaCenso;
   /** «Egresos de hoy» (0221); null si no se pudo leer (el filtro lo dice con «Reintentar»). */
   egresos: EgresosDeHoy | null;
   esJefe: boolean;
@@ -453,11 +491,13 @@ export function Censo(props: {
 function Contenido({
   censo,
   egresos,
+  miVista,
   esJefe,
   pacienteInicial,
 }: {
   censo: CensoDelDia;
   egresos: EgresosDeHoy | null;
+  miVista: MiVistaCenso;
   esJefe: boolean;
   pacienteInicial: string | null;
 }) {
@@ -470,49 +510,92 @@ function Contenido({
   const [estado, setEstado] = useState<EstadoEstancia | "graves" | "espera" | null>(null);
   const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
   const [activa, setActiva] = useState<string | null>(pacienteInicial);
-  // Lo que cada quien oculta en su pantalla (no cambia el impreso ni a los demás). El jefe ve el
-  // censo tal como lo configuró para el servicio (0218): sus casillas son las del servicio.
-  const [ocultasPropias, setOcultas] = useState<string[]>(["ingreso", "valoraciones"]);
-  const ocultas = esJefe ? SIN_OCULTAS : ocultasPropias;
   const [densidad, setDensidad] = useState<"compacta" | "comoda">("compacta");
   const buscador = useRef<HTMLInputElement>(null);
   const [arribaInspector, setArribaInspector] = useState(68);
   const [agregarA, setAgregarA] = useState<string | null>(null);
-  const [tareaVisible, setTareaVisible] = useState(false);
   const [, iniciarRapido] = useTransition();
   // Orden de columnas del servicio: la cama fija al inicio; solo el jefe las mueve.
   const ordenColumnas = useOrdenColumnas(censo.config.orden_columnas, esJefe);
   const { orden } = ordenColumnas;
-  // Columnas que lleva el censo del servicio (0218): las apagadas no salen en ninguna pantalla.
+  // Columnas que lleva la vista oficial (0218).
   const columnasServicio = useColumnasApagadas(censo.config.columnas_apagadas, esJefe);
   const { apagadas } = columnasServicio;
+  // Pestañas «Oficial» y «Mi vista» (0290). Solo presentación: los pacientes son los mismos.
+  const vc = useVistaCenso(miVista, orden, apagadas);
+  const enMiVista = vc.pestana === "mi_vista";
+  const vista = vc.vista;
+  // En la oficial, colapsar es solo de esta pantalla (no se guarda ni lo ve nadie más).
+  const [colapsadasOficial, setColapsadasOficial] = useState<string[]>([]);
   // Nombre corto de cada médico del censo («Dra. Cámara»), el mismo que en el impreso.
-  const medicosCortos = useMemo(
-    () => nombresCortosMedicos(censo.pacientes.map((p) => p.medico_tratante?.nombre)),
-    [censo.pacientes],
-  );
-  const columnas = useMemo(() => crearColumnas(medicosCortos), [medicosCortos]);
+  const ctx = useMemo(() => contextoVista(censo.pacientes), [censo.pacientes]);
+  const columnas = useMemo(() => crearColumnas(ctx), [ctx]);
+  const columnaTarea = useMemo(() => columnaTareaJefe((p) => setAgregarA(p.estancia_id)), []);
   const columnasVista = useMemo(() => {
+    if (enMiVista) {
+      // Mi vista: su orden, todas movibles; «Tarea» solo existe para el jefe.
+      const todas = [...columnas.slice(1), ...(esJefe ? [columnaTarea] : [])].map((c) => ({
+        ...c,
+        movible: true,
+      }));
+      return [columnas[0], ...ordenarSegun(todas, vista.orden)];
+    }
     const resto = ordenarSegun(columnas.slice(1), orden)
       .filter((c) => !(apagadas as readonly string[]).includes(c.clave))
       .map((c) => (esJefe ? { ...c, movible: true } : c));
     // «Tarea» apagada de fábrica (punto 16): el jefe la prende desde «Columnas».
-    return esJefe && tareaVisible
-      ? [columnas[0], columnaTareaJefe((p) => setAgregarA(p.estancia_id)), ...resto]
+    return esJefe && vista.tareaOficial
+      ? [columnas[0], columnaTarea, ...resto]
       : [columnas[0], ...resto];
-  }, [columnas, esJefe, orden, apagadas, tareaVisible]);
-  const moverColumna = (clave: string, destino: number) => {
-    if (!esOrdenable(clave)) return;
-    const visibles = columnasVista
-      .filter((c) => c.movible && (c.ocultable === false || !ocultas.includes(c.clave)))
-      .map((c) => c.clave)
-      .filter(esOrdenable);
-    ordenColumnas.moverEnTabla(visibles, clave, destino);
+  }, [columnas, columnaTarea, enMiVista, esJefe, orden, apagadas, vista.orden, vista.tareaOficial]);
+  const ocultas = enMiVista ? vista.ocultas : SIN_OCULTAS;
+  const colapsadas = enMiVista ? vista.colapsadas : colapsadasOficial;
+  const alternarColapso = (clave: string) => {
+    const alternar = <K extends string>(l: readonly K[]) =>
+      l.includes(clave as K) ? l.filter((x) => x !== clave) : [...l, clave as K];
+    if (enMiVista)
+      vc.cambiar((v) => ({
+        ...v,
+        colapsadas: alternar(v.colapsadas as string[]) as typeof v.colapsadas,
+      }));
+    else setColapsadasOficial((l) => alternar(l));
   };
-  const alternarColumna = (clave: ColumnaOrdenable) =>
-    esJefe
-      ? columnasServicio.alternar(clave)
-      : setOcultas((o) => (o.includes(clave) ? o.filter((x) => x !== clave) : [...o, clave]));
+  const moverColumna = (clave: string, destino: number) => {
+    const movibles = columnasVista
+      .filter(
+        (c) => c.movible && (c.ocultable === false || !ocultas.includes(c.clave as ClaveVista)),
+      )
+      .map((c) => c.clave);
+    if (enMiVista) {
+      if (!esClaveVista(clave)) return;
+      vc.cambiar((v) => ({
+        ...v,
+        orden: moverEntreVisibles(v.orden, movibles.filter(esClaveVista), clave, destino),
+      }));
+      return;
+    }
+    if (!esOrdenable(clave)) return;
+    ordenColumnas.moverEnTabla(movibles.filter(esOrdenable), clave, destino);
+  };
+  const alternarColumna = (clave: string) => {
+    if (enMiVista) {
+      if (!esClaveVista(clave)) return;
+      vc.cambiar((v) => ({
+        ...v,
+        ocultas: v.ocultas.includes(clave)
+          ? v.ocultas.filter((x) => x !== clave)
+          : [...v.ocultas, clave],
+      }));
+    } else if (esJefe && esOrdenable(clave)) columnasServicio.alternar(clave);
+  };
+  const cambiarFiltro = (clave: ClaveFiltrable, f: FiltroColumna | null) =>
+    vc.cambiar((v) => {
+      const filtros = { ...v.filtros };
+      if (f && !filtroVacio(f)) filtros[clave] = f;
+      else delete filtros[clave];
+      return { ...v, filtros };
+    });
+  const ordenarFilasVista = (o: OrdenFilas | null) => vc.cambiar((v) => ({ ...v, ordenFilas: o }));
 
   // El conteo de pendientes descuenta los resueltos con un toque que aún no llegan del servidor.
   const pacientes = useMemo(
@@ -538,25 +621,30 @@ function Contenido({
     return [...m].sort((a, b) => a[0].localeCompare(b[0], "es"));
   }, [pacientes]);
 
+  const rapidos: FiltrosRapidos = useMemo(
+    () => ({ busqueda, segmento: filtro, estado, medico }),
+    [busqueda, filtro, estado, medico],
+  );
+  const filtrosColumnas = enMiVista ? vista.filtros : SIN_FILTROS;
   const visibles = useMemo(() => {
-    const q = busqueda.trim().toLowerCase();
-    const filtrados = pacientes.filter((p) => {
-      if (filtro === "pendientes" && p.pendientes.length === 0) return false;
-      if (filtro === "estancia" && !p.estanciaProlongada) return false;
-      if (filtro === "sin_actualizar" && !p.faltaActualizacionHoy) return false;
-      if (medico && (p.medico_tratante?.nombre ?? "Sin asignar") !== medico) return false;
-      if (estado === "graves" && !p.grave) return false;
-      if (estado === "espera" && !p.espera_cama) return false;
-      if (estado && estado !== "graves" && estado !== "espera" && p.estadoEfectivo !== estado)
-        return false;
-      if (!q) return true;
-      return `${p.paciente.nombre} ${p.paciente.nss ?? ""} ${p.cama ?? ""} ${textoDiagnostico(p)}`
-        .toLowerCase()
-        .includes(q);
-    });
+    const filtrados = filtrarPorColumnas(filtrarRapidos(pacientes, rapidos), filtrosColumnas, ctx);
     // "En espera de cama": quien lleva más tiempo esperando, primero.
-    return estado === "espera" ? porTiempoDeEspera(filtrados) : filtrados;
-  }, [pacientes, busqueda, filtro, medico, estado]);
+    return rapidos.estado === "espera" ? porTiempoDeEspera(filtrados) : filtrados;
+  }, [pacientes, rapidos, filtrosColumnas, ctx]);
+  // Lo que filtra la pantalla, en palabras (para el aviso y el impreso).
+  const filtrosEnPalabras = useMemo(
+    () => [...describirRapidos(rapidos, ctx), ...describirFiltros(filtrosColumnas)],
+    [rapidos, filtrosColumnas, ctx],
+  );
+  // Lo que se imprime: la pestaña abierta, con sus columnas, orden y filtros (punto 18).
+  const presentacion: PresentacionImpreso = useMemo(
+    () => ({ pestana: vc.pestana, rapidos, vista: enMiVista ? vista : null }),
+    [vc.pestana, rapidos, enMiVista, vista],
+  );
+  const presentacionActual = useRef(presentacion);
+  useEffect(() => {
+    presentacionActual.current = presentacion;
+  }, [presentacion]);
   const esperan = useMemo(() => pacientes.filter((p) => p.espera_cama).length, [pacientes]);
   // «Egresos»: la lista de los egresos de hoy (solo lectura) en lugar de los internados.
   const verEgresos = filtro === "egresos";
@@ -585,7 +673,7 @@ function Contenido({
         buscador.current?.select();
       } else if (tecla === "p" && !e.shiftKey) {
         e.preventDefault();
-        void imprimir("escritorio");
+        void imprimir("escritorio", presentacionActual.current);
       }
     };
     window.addEventListener("keydown", alTeclear);
@@ -601,7 +689,29 @@ function Contenido({
     setMedico(null);
     setEstado(null);
     setBusqueda("");
+    // En «Mi vista» también se quitan los filtros guardados de las columnas.
+    if (enMiVista && hayFiltros(vista.filtros)) vc.cambiar((v) => ({ ...v, filtros: {} }));
   };
+  const filtrando = !verEgresos && visibles.length < pacientes.length;
+  const pestanas = (
+    <ControlSegmentado
+      etiqueta="Vista del censo"
+      valor={vc.pestana}
+      alCambiar={(v) => vc.elegirPestana(v as PestanaCenso)}
+      opciones={[
+        { valor: "oficial", etiqueta: "Oficial" },
+        { valor: "mi_vista", etiqueta: "Mi vista" },
+      ]}
+    />
+  );
+  const aviso = filtrando ? (
+    <AvisoFiltrado
+      n={visibles.length}
+      total={pacientes.length}
+      detalle={filtrosEnPalabras}
+      alQuitar={limpiar}
+    />
+  ) : null;
 
   const vacio =
     pacientes.length === 0 ? (
@@ -686,8 +796,20 @@ function Contenido({
     })),
   ];
 
-  // Lista del teléfono: graves arriba, luego por estado.
+  // Lista del teléfono: graves arriba, luego por estado. En «Mi vista» ordenada por otra columna,
+  // una sola lista en ese orden.
+  const ordenTelefono = enMiVista ? vista.ordenFilas : null;
   const grupos = useMemo(() => {
+    if (ordenTelefono && ordenTelefono.clave !== "estado") {
+      const { clave, direccion } = ordenTelefono;
+      return [
+        {
+          clave: "orden",
+          titulo: `Por ${nombreFiltro(clave).toLowerCase()}${direccion === "desc" ? " (al revés)" : ""}`,
+          filas: ordenarFilas(visibles, (p) => valorOrden(clave, p, ctx), direccion),
+        },
+      ];
+    }
     const graves = visibles.filter((p) => p.grave);
     // 0193: grupo propio de quien espera cama, el que lleva más tiempo primero.
     const espera = porTiempoDeEspera(visibles.filter((p) => !p.grave && p.espera_cama));
@@ -701,7 +823,20 @@ function Contenido({
         filas: resto.filter((p) => p.estadoEfectivo === e),
       })),
     ].filter((g) => g.filas.length > 0);
-  }, [visibles]);
+  }, [visibles, ordenTelefono, ctx]);
+
+  // Menú de filtro de cada columna (solo «Mi vista»): tabla y teléfono usan el mismo.
+  const menuFiltro = (clave: ClaveFiltrable) => ({
+    clave,
+    filtro: vista.filtros[clave],
+    alCambiarFiltro: (f: FiltroColumna | null) => cambiarFiltro(clave, f),
+    orden: vista.ordenFilas,
+    alOrdenar: (d: "asc" | "desc" | null) => ordenarFilasVista(d ? { clave, direccion: d } : null),
+    valores: () => valoresDeColumna(clave, pacientes, ctx),
+  });
+  const columnasFiltrables = columnasVista
+    .filter((col) => esFiltrable(col.clave) && !ocultas.includes(col.clave as ClaveVista))
+    .map((col) => ({ clave: col.clave as ClaveFiltrable, titulo: col.titulo }));
 
   return (
     <>
@@ -720,7 +855,7 @@ function Contenido({
                   etiqueta: generando ? "Generando el censo…" : "Imprimir censo",
                   icono: "imprimir",
                   deshabilitada: generando,
-                  alElegir: () => void imprimir("telefono"),
+                  alElegir: () => void imprimir("telefono", presentacion),
                 },
                 "separador",
                 ...opcionesMedico,
@@ -736,6 +871,16 @@ function Contenido({
           }
           encabezado={
             <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-2 [&>div[role=radiogroup]]:flex-1">
+                {pestanas}
+                {enMiVista ? (
+                  <FiltrosTelefono
+                    columnas={columnasFiltrables}
+                    filtros={vista.filtros}
+                    menu={menuFiltro}
+                  />
+                ) : null}
+              </div>
               <BarraBusqueda
                 valor={busqueda}
                 alCambiar={setBusqueda}
@@ -756,6 +901,11 @@ function Contenido({
           }
         >
           <div className="flex flex-col gap-6 pb-8">
+            {aviso ? (
+              <div className="sticky top-[calc(env(safe-area-inset-top)+3.5rem)] z-10 -mb-3">
+                {aviso}
+              </div>
+            ) : null}
             <AvisoSesionVencida esJefe={esJefe} />
             <Contadores censo={censo} />
             {verEgresos ? (
@@ -832,25 +982,49 @@ function Contenido({
                 }
                 claseDisparador={claseBotonBarra(medico !== null)}
               />
-              <PanelColumnas
-                orden={orden}
-                ocultas={ocultas}
-                apagadas={apagadas}
-                fijasVisibles={columnas.filter((c) => c.ocultable === false).map((c) => c.clave)}
-                esJefe={esJefe}
-                alAlternar={alternarColumna}
-                alMover={ordenColumnas.moverEnPanel}
-                alRestablecer={() => {
-                  ordenColumnas.restablecer();
-                  columnasServicio.restablecer();
-                }}
-                claseDisparador={claseBotonBarra(false)}
-                tarea={
-                  esJefe
-                    ? { visible: tareaVisible, alAlternar: () => setTareaVisible((v) => !v) }
-                    : undefined
-                }
-              />
+              {enMiVista ? (
+                <PanelColumnas
+                  modo="mi_vista"
+                  orden={vista.orden.filter((k) => esJefe || k !== COLUMNA_TAREA)}
+                  ocultas={vista.ocultas}
+                  fijasVisibles={SIEMPRE_PRENDIDAS}
+                  alAlternar={alternarColumna}
+                  alMover={(clave, destino) => {
+                    if (esClaveVista(clave))
+                      vc.cambiar((v) => ({ ...v, orden: moverA(v.orden, clave, destino) }));
+                  }}
+                  alRestablecer={vc.restablecer}
+                  restablecida={!vc.personalizada}
+                  claseDisparador={claseBotonBarra(false)}
+                />
+              ) : (
+                <PanelColumnas
+                  modo={esJefe ? "oficial-jefe" : "oficial-lectura"}
+                  orden={orden}
+                  ocultas={apagadas}
+                  fijasVisibles={SIEMPRE_PRENDIDAS}
+                  alAlternar={alternarColumna}
+                  alMover={(clave, destino) => {
+                    if (esOrdenable(clave)) ordenColumnas.moverEnPanel(clave, destino);
+                  }}
+                  alRestablecer={() => {
+                    ordenColumnas.restablecer();
+                    columnasServicio.restablecer();
+                  }}
+                  restablecida={esOrdenDeFabrica(orden) && sonApagadasDeFabrica(apagadas)}
+                  claseDisparador={claseBotonBarra(false)}
+                  tarea={
+                    esJefe
+                      ? {
+                          visible: vista.tareaOficial,
+                          alAlternar: () =>
+                            vc.cambiar((v) => ({ ...v, tareaOficial: !v.tareaOficial })),
+                        }
+                      : undefined
+                  }
+                  alIrAMiVista={() => vc.elegirPestana("mi_vista")}
+                />
+              )}
               <BotonHerramienta
                 etiqueta={densidad === "compacta" ? "Densidad cómoda" : "Densidad compacta"}
                 onClick={() => setDensidad((d) => (d === "compacta" ? "comoda" : "compacta"))}
@@ -861,7 +1035,7 @@ function Contenido({
               <BotonHerramienta
                 etiqueta="Imprimir censo"
                 atajo={`${mando}P`}
-                onClick={() => void imprimir("escritorio")}
+                onClick={() => void imprimir("escritorio", presentacion)}
                 aria-busy={generando || undefined}
                 aria-disabled={generando || undefined}
                 data-generando={generando ? "si" : undefined}
@@ -902,6 +1076,15 @@ function Contenido({
           style={{ paddingRight: elegido ? ANCHO_INSPECTOR + 8 : undefined }}
         >
           <AvisoSesionVencida esJefe={esJefe} />
+          <div className="flex min-h-9 items-center gap-3">
+            {pestanas}
+            {aviso ? <div className="min-w-0 flex-1">{aviso}</div> : <span className="flex-1" />}
+            {enMiVista && !aviso ? (
+              <span className="shrink-0 pr-2 text-leyenda text-texto-secundario">
+                {vc.editable ? "Solo para ti · se guarda sola" : "En esta computadora no se guarda"}
+              </span>
+            ) : null}
+          </div>
           {verEgresos ? (
             <TablaEgresosDeHoy
               egresos={egresos}
@@ -911,6 +1094,7 @@ function Contenido({
             />
           ) : (
             <TablaDatos
+              key={vc.pestana}
               titulo="Pacientes del censo (datos de prueba)"
               columnas={columnasVista}
               filas={visibles}
@@ -926,8 +1110,33 @@ function Contenido({
               alCopiar={(m) => piso.avisar({ titulo: m, icono: "copiar", tono: "verde" })}
               etiquetaFila={etiquetaFila}
               ordenInicial={{ clave: "estado", direccion: "asc" }}
-              alMoverColumna={esJefe ? moverColumna : undefined}
-              altoMaximo="calc(100dvh - 6.75rem)"
+              orden={enMiVista ? vista.ordenFilas : undefined}
+              alCambiarOrden={
+                enMiVista
+                  ? (o) =>
+                      ordenarFilasVista(
+                        o && esFiltrable(o.clave)
+                          ? { clave: o.clave, direccion: o.direccion }
+                          : null,
+                      )
+                  : undefined
+              }
+              colapsadas={colapsadas}
+              alAlternarColapso={alternarColapso}
+              accionEncabezado={
+                enMiVista
+                  ? (col) =>
+                      esFiltrable(col.clave) ? (
+                        <BotonFiltroColumna
+                          titulo={col.titulo}
+                          {...menuFiltro(col.clave)}
+                          alColapsar={() => alternarColapso(col.clave)}
+                        />
+                      ) : null
+                  : undefined
+              }
+              alMoverColumna={esJefe || enMiVista ? moverColumna : undefined}
+              altoMaximo="calc(100dvh - 9.5rem)"
               vacio={vacio}
             />
           )}
@@ -1159,9 +1368,12 @@ function CeldaMedico({
 function CeldaPendientes({ p }: { p: PacienteDelCenso }) {
   if (p.pendientes.length === 0) return <span className="text-texto-secundario">—</span>;
   return (
+    // Fluyen como texto (en línea, no en bloques): cada renglón se llena antes de pasar al
+    // siguiente, así diez pendientes caben en pocas líneas; un pendiente largo puede partirse y
+    // su fondo sigue en el renglón nuevo.
     <ul
       aria-label={plural(p.pendientes.length, "pendiente", "pendientes")}
-      className="flex list-none flex-wrap gap-1 pl-0 leading-[18px]"
+      className="list-none pl-0 leading-[22px]"
       data-pendientes=""
     >
       {p.pendientesTexto.map((t, i) => {
@@ -1170,7 +1382,9 @@ function CeldaPendientes({ p }: { p: PacienteDelCenso }) {
           <li
             key={p.pendientes[i]?.id ?? i}
             className={clases(
-              "max-w-full rounded-[5px] px-1.5 py-px",
+              "mr-1 inline rounded-[5px] px-1.5 py-[2px] [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
+              // Los cortos no se parten («Tele de tórax» entero); los largos sí, para no dejar huecos.
+              t.length <= 34 && "whitespace-nowrap",
               nuevo ? "bg-acento-suave font-medium text-acento" : "bg-relleno-suave text-texto",
             )}
           >
