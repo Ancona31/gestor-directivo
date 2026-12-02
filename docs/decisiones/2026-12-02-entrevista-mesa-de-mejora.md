@@ -1,0 +1,49 @@
+# Entrevista del 2 de diciembre (tarde): mesa de mejora, Hoy en el piso, correcciones y formatos
+
+Respuestas de Ángel en entrevista. «Recomendada» = aceptó la recomendación. Fuentes: `docs/propuestas/mesa/00-sintesis.md`, `docs/maquetas/hoy-en-el-piso.html` (v2), `docs/propuestas/formatos-imprimibles.md`, reportes de la ronda de correcciones.
+
+## Hoy en el piso (opción B)
+1. Escritorio: **acomodo 1, franja y tres columnas**.
+2. Pantalla chica (1024): arriba queda **Listos para programar**; Preparar para mañana baja.
+3. Teléfono: Listos para programar debajo de Requiere atención; Programados al final junto a Preparar para mañana.
+4. **Tarjeta «Ahora» arriba de Hoy, desde la primera etapa** (un solo botón; escalera: prioritario del jefe → lo que dejé a medias → entrega → sugerencia → al corriente). Requiere atención baja un lugar.
+5. Añadidos: renglón **caderas esperando cirugía con horas y nombres** dentro de Requiere atención; **«No se entregó» solo al jefe y a esa guardia**; **buscador de paciente**.
+
+## Embudos
+6. Ingreso: **se conservan las 19 preguntas** en un solo tiempo (NO «Ingresar ya»); solo se hace **más visible «Ir al resumen»**.
+7. Embudos cortos (salida de la unidad, egreso de listo para alta, actualizar hoy): **sin «Revisa y confirma» ni «Listo»; el último toque guarda y deja «Deshacer»**.
+8. **«Sigue igual» de un toque** en la lista de sin actualizar, con «Deshacer» y medición de uso.
+9. Contador de los embudos: **solo la barra de avance** (sin «Pregunta N de M»).
+
+## Entrega de guardia
+10. **Graves primero, «qué vigilar» opcional y «Recibido»** de la guardia que entra. La cierra la guardia que entrega. Portadas vacías fuera.
+11. Dentro del horario la ven todos en lectura; solo cierra la guardia que entrega.
+12. **Bloquear también en la base** el cierre fuera del horario (antes de las 05:00).
+
+## Prioritarios del jefe y pendientera
+13. Realerta: **primer aviso a todos; la realerta que interrumpe, cada hora, solo a quien puede actuar** (asignado o guardia activa); los demás lo ven fijo en la franja.
+14. Varios prioritarios: **uno a la vista y «y N más»** que despliega la cola.
+15. Posponer: **tres botones (Empezar, Hecho, No ahora)**; «No ahora» ofrece «Más tarde» o «No se pudo» con motivo. Sustituye el «Después» de un toque.
+16. Revisión diaria del adulto mayor con fractura: **sí, más adelante**, como primera rutina diaria (etapa 3), medida.
+
+## Médico de base (palabras de Ángel)
+17. Al abrir ve **sus pacientes**. Puede **agregar pendientes a los suyos y asignarlos a residentes** para que los realicen. Esos pendientes **no son prioritarios**: entran como uno más, solo con la leyenda de que los solicitó ese médico de base. «Los médicos de base rara vez completarán pendientes.»
+
+## Censo
+18. Orden de fábrica que enseña qué falta (Cama · Nombre · Diagnóstico · Estado · Pendientes); **«Mis pacientes» de un toque**; filtros rápidos visibles en teléfono.
+19. Mi vista: puede mostrar columnas que el jefe apagó; en la Oficial solo el jefe oculta columnas. **Cambian dos cosas:** la columna **colapsada NO sale en el impreso**; y en la computadora compartida **Mi vista se guarda por persona**, igual que en el teléfono.
+
+## Correcciones de ingreso
+20. Laboratorios viejos: se capturan, pero vencidos no cuentan (vigencia de 30 días configurable). Queda como está.
+21. **TAC o RM de la lesión también cierran «Radiografía de la lesión».**
+
+## Formatos imprimibles
+22. Se construyen los siete (ya decidido en la mañana). Rayos X y laboratorio: solo la mitad pedida; las dos si se piden a la vez.
+23. Laboratorio: **lista corta de fábrica, editable por la jefatura**.
+24. **Jefe o suplente ya impreso** (solo firma); **tantos como hoy** (dos en 4-30-200 con acuse «Recibió», tres en hemoderivados).
+25. Consentimiento: **se corrigen ortografía y la cita a la NOM-004**; un texto de riesgos y beneficios del servicio, ajustable antes de imprimir.
+26. Rayos X: se conservan **las doce regiones** del original.
+27. Delegación y ciudad de la unidad, una vez en Configuración; dirección y hematocrito, renglón a pluma; vale de material con **clave, descripción y cantidad**.
+
+## Sigue pendiente de Ángel
+Horarios reales del hospital (laboratorio, ventanilla, rayos X, pase de visita) para los «momentos del día» de la pendientera.
