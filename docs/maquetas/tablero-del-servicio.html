@@ -1,0 +1,557 @@
+<title>Tablero del servicio · maquetas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Maqueta del «Tablero del servicio» (inicio del jefe). Dos acomodos para reordenar lo que ya existe; no se agrega ni se quita ninguna función.
+   Misma familia que hoy-en-el-piso.html (tokens de iOS, tarjetas blancas, mosaicos de color, chips tintados). Datos ficticios.
+   Disposición de la página: controles arriba; escritorio con sus notas; teléfono con las suyas; recomendación; qué se repite con Hoy; datos que existen y que faltan. */
+:root{
+  --bg:#F2F2F7; --cell:#FFFFFF; --desk:#E3E6EC;
+  --label:#000000; --label2:rgba(60,60,67,.66); --label3:rgba(60,60,67,.36);
+  --sep:rgba(60,60,67,.17); --fill:rgba(120,120,128,.20); --fill3:rgba(118,118,128,.12); --fill4:rgba(116,116,128,.08);
+  --blue:#007AFF; --red:#FF3B30; --orange:#FF9500; --green:#34C759; --teal:#30B0C7; --indigo:#5856D6; --purple:#AF52DE; --pink:#FF2D55; --brown:#A2845E; --gray:#8E8E93;
+  --red-text:#D70015; --orange-text:#C93400; --green-text:#248A3D; --blue-text:#0062CC; --purple-text:#8A2BC2;
+  --on-tint:#FFFFFF;
+  --glass:rgba(255,255,255,.72); --glass-line:rgba(0,0,0,.07);
+  --amb1:rgba(16,70,150,.20); --amb2:rgba(40,120,200,.13);
+  --shadow:rgba(0,0,0,.14); --card-sh:0 0 0 .5px rgba(0,0,0,.07);
+  --bezel:#1C1C1E; --focus:rgba(0,122,255,.55);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000; --cell:#1C1C1E; --desk:#0E0F12;
+    --label:#FFFFFF; --label2:rgba(235,235,245,.66); --label3:rgba(235,235,245,.36);
+    --sep:rgba(84,84,88,.6); --fill:rgba(120,120,128,.36); --fill3:rgba(118,118,128,.24); --fill4:rgba(118,118,128,.18);
+    --blue:#0A84FF; --red:#FF453A; --orange:#FF9F0A; --green:#30D158; --teal:#40C8E0; --indigo:#5E5CE6; --purple:#BF5AF2; --pink:#FF375F; --brown:#AC8E68; --gray:#98989D;
+    --red-text:#FF6961; --orange-text:#FFB340; --green-text:#30DB5B; --blue-text:#409CFF; --purple-text:#DA8FFF;
+    --on-tint:#FFFFFF;
+    --glass:rgba(40,40,44,.72); --glass-line:rgba(255,255,255,.09);
+    --amb1:rgba(20,80,170,.38); --amb2:rgba(30,100,190,.20);
+    --shadow:rgba(0,0,0,.55); --card-sh:0 0 0 .5px rgba(255,255,255,.09);
+    --bezel:#3A3A3C; --focus:rgba(10,132,255,.7);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#000000; --cell:#1C1C1E; --desk:#0E0F12;
+  --label:#FFFFFF; --label2:rgba(235,235,245,.66); --label3:rgba(235,235,245,.36);
+  --sep:rgba(84,84,88,.6); --fill:rgba(120,120,128,.36); --fill3:rgba(118,118,128,.24); --fill4:rgba(118,118,128,.18);
+  --blue:#0A84FF; --red:#FF453A; --orange:#FF9F0A; --green:#30D158; --teal:#40C8E0; --indigo:#5E5CE6; --purple:#BF5AF2; --pink:#FF375F; --brown:#AC8E68; --gray:#98989D;
+  --red-text:#FF6961; --orange-text:#FFB340; --green-text:#30DB5B; --blue-text:#409CFF; --purple-text:#DA8FFF;
+  --on-tint:#FFFFFF;
+  --glass:rgba(40,40,44,.72); --glass-line:rgba(255,255,255,.09);
+  --amb1:rgba(20,80,170,.38); --amb2:rgba(30,100,190,.20);
+  --shadow:rgba(0,0,0,.55); --card-sh:0 0 0 .5px rgba(255,255,255,.09);
+  --bezel:#3A3A3C; --focus:rgba(10,132,255,.7);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--desk);color:var(--label);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,sans-serif;
+  font-size:15px;line-height:1.35;letter-spacing:-.012em;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:10px}
+h1,h2,h3,h4,p,ul,dl,dd{margin:0}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- Página ---------- */
+.page{max-width:1500px;margin:0 auto;padding-block:28px 56px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:24px}
+.intro h1{font-size:30px;font-weight:700;letter-spacing:-.03em;text-wrap:balance}
+.intro p{color:var(--label2);max-width:72ch;margin-top:6px}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+  padding:8px;border-radius:18px;background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);
+  box-shadow:0 0 0 .5px var(--glass-line),0 8px 24px -12px var(--shadow)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--desk)}
+.seg{display:flex;background:var(--fill3);border-radius:12px;padding:3px;gap:2px;flex:1 1 260px;min-width:0}
+.seg.sm{flex:0 1 300px}
+.seg button{flex:1;min-width:0;min-height:40px;padding:4px 10px;border-radius:9px;font-weight:600;font-size:14px;color:var(--label2);text-align:center;line-height:1.15}
+.seg button[aria-pressed="true"]{background:var(--cell);color:var(--label);box-shadow:0 1px 3px var(--shadow),0 0 0 .5px var(--glass-line)}
+.seg.opt button b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;background:var(--fill);font-size:12px;margin-right:6px}
+.seg.opt button[aria-pressed="true"] b{background:var(--blue);color:var(--on-tint)}
+.lbl{font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--label2)}
+.blk{display:flex;flex-direction:column;gap:14px;min-width:0}
+.blk>h2,.notes h2{font-size:24px;font-weight:700;letter-spacing:-.025em;text-wrap:balance}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.note{background:var(--cell);border-radius:16px;padding:14px 16px;box-shadow:var(--card-sh)}
+.note p{font-size:15px;line-height:1.45;margin-top:4px}
+.cap{color:var(--label2);font-size:13.5px;max-width:90ch}
+.duo{display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);gap:28px;align-items:start}
+.notes{display:flex;flex-direction:column;gap:14px;padding-top:6px}
+.notes p,.notes li{max-width:62ch;font-size:16px;line-height:1.45}
+.notes ul{padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.notes b,.note b,.reco b{font-weight:650}
+.reco{background:var(--cell);border-radius:18px;padding:18px 20px;box-shadow:var(--card-sh)}
+.reco p,.reco li{font-size:16px;line-height:1.45;max-width:78ch}
+.reco p{margin-top:6px}
+.reco ul{padding-left:20px;margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.fitline{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:13.5px;color:var(--label2)}
+.tw{overflow-x:auto;margin-top:10px}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-top:.5px solid var(--sep)}
+th{font-size:12px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--label2);border-top:0}
+td:first-child{font-weight:650;white-space:nowrap}
+@media (max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}.three,.pair{grid-template-columns:minmax(0,1fr)}.intro{order:-3}.bar{order:-2}.b-phone{order:-1}}
+
+/* ---------- Marcos ---------- */
+.phone{position:relative;border-radius:44px;padding:9px;background:var(--bezel);box-shadow:0 24px 50px -24px var(--shadow)}
+.phone .scr{border-radius:36px}
+.deskwrap{position:relative;overflow:hidden}
+.deskin{transform-origin:0 0;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--glass-line),0 24px 50px -28px var(--shadow);background:var(--bg)}
+@media (max-width:440px){.phone{padding:0;border-radius:24px;background:none}.phone .scr{border-radius:24px}}
+
+/* ---------- Pantalla de la app ---------- */
+.scr{position:relative;overflow:hidden;background:
+  radial-gradient(90% 300px at 0% 0%,var(--amb1),transparent 70%),radial-gradient(70% 260px at 100% 40px,var(--amb2),transparent 70%),var(--bg);
+  font-size:15px;line-height:1.3;letter-spacing:-.018em}
+.status{display:flex;justify-content:space-between;align-items:center;padding:14px 26px 4px;font-weight:650;font-size:15px}
+.status span:last-child{font-size:11px;font-weight:600;color:var(--label2)}
+.body{padding:8px 16px 40px;display:flex;flex-direction:column;gap:22px}
+.fold{position:absolute;left:0;right:0;top:800px;border-top:1.5px dashed var(--pink);pointer-events:none;z-index:5}
+.fold span{position:absolute;right:10px;top:-9px;font-size:10.5px;font-weight:650;color:var(--on-tint);background:var(--pink);border-radius:9px;padding:1px 7px}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr)}
+.side{margin:10px 0 10px 10px;padding:14px 10px;display:flex;flex-direction:column;gap:4px;border-radius:24px;background:var(--glass);box-shadow:0 0 0 .5px var(--glass-line);align-self:start;height:780px}
+.side .brand{font-weight:700;font-size:17px;padding:4px 10px 12px}
+.side .grp{font-size:11.5px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--label2);padding:8px 10px 4px}
+.side .it{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:10px;font-weight:550;color:var(--label)}
+.side .it.on{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue-text)}
+.side .me{margin-top:auto;padding:10px;font-size:13px;color:var(--label2)}
+.side .me b{display:block;color:var(--label);font-size:14px}
+
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.ic.sm{width:15px;height:15px}
+.tile{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;color:var(--on-tint);flex:none;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 82%,white),var(--c));box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
+.tile .ic{width:17px;height:17px;stroke-width:2.2}
+.tile.s{width:22px;height:22px;border-radius:6px}.tile.s .ic{width:13px;height:13px}
+.c-red{--c:var(--red);--ct:var(--red-text)}.c-orange{--c:var(--orange);--ct:var(--orange-text)}.c-green{--c:var(--green);--ct:var(--green-text)}
+.c-blue{--c:var(--blue);--ct:var(--blue-text)}.c-indigo{--c:var(--indigo);--ct:var(--indigo)}.c-purple{--c:var(--purple);--ct:var(--purple-text)}
+.c-teal{--c:var(--teal);--ct:var(--teal)}.c-gray{--c:var(--gray);--ct:var(--label2)}.c-pink{--c:var(--pink);--ct:var(--pink)}.c-brown{--c:var(--brown);--ct:var(--brown)}
+
+.head{display:flex;align-items:flex-start;gap:10px}
+.head .tt{flex:1;min-width:0}
+.head h3{font-size:30px;font-weight:700;letter-spacing:-.035em;line-height:1.1}
+.head .sv{font-size:13px;font-weight:650;color:var(--label2);margin-top:5px}
+.head .sub{font-size:14px;color:var(--label2)}
+.fict{display:inline-flex;align-items:center;gap:5px;height:36px;padding:0 10px;border-radius:99px;font-size:12.5px;font-weight:600;color:var(--orange-text);background:color-mix(in srgb,var(--orange) 14%,transparent);flex:none}
+.scr:not(.desk) .fict span{display:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border-radius:99px;font-weight:650;font-size:14.5px;color:var(--blue-text);background:color-mix(in srgb,var(--blue) 14%,transparent);white-space:nowrap;flex:none}
+.sec{display:flex;flex-direction:column;gap:10px;min-width:0}
+.sec>h4{font-size:20px;font-weight:700;letter-spacing:-.025em;padding:0 4px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.sec>h4 small{font-size:13px;font-weight:400;color:var(--label2)}
+.ord{display:none}
+.card{background:var(--cell);border-radius:18px;box-shadow:var(--card-sh);min-width:0;overflow:hidden}
+.pad{padding:14px 16px}
+.row{display:flex;align-items:center;gap:12px;padding:11px 14px;min-height:52px;position:relative}
+.row+.row::before{content:"";position:absolute;left:14px;right:0;top:0;height:.5px;background:var(--sep)}
+.row .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.row .t{font-size:16px;font-weight:600}
+.row .d{font-size:13.5px;color:var(--label2)}
+.row .chev{color:var(--label3)}
+.warn{color:var(--orange-text);font-weight:650}
+.bad{color:var(--red-text);font-weight:650}
+.ok{color:var(--green-text);font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;font-size:12.5px;font-weight:650;white-space:nowrap;color:var(--ct);background:color-mix(in srgb,var(--c) 15%,transparent)}
+.chip .ic{width:12px;height:12px;stroke-width:2.6}
+.chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+
+/* encabezado y pie dentro de una tarjeta */
+.ch{display:flex;align-items:center;gap:8px;padding:11px 14px 5px;font-size:13.5px;font-weight:650;color:var(--label2)}
+.ch{flex-wrap:wrap}
+.ch b{color:var(--label);font-size:15px;font-weight:700;white-space:nowrap}
+.ch .sp{margin-left:auto;display:flex;gap:6px;align-items:center}
+.card .ch~.ch{border-top:.5px solid var(--sep);margin-top:2px}
+.more{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px;font-size:14px;font-weight:600;color:var(--blue-text);border-top:.5px solid var(--sep)}
+.more span{color:var(--label2);font-weight:400}
+
+/* ocupación */
+.big{font-size:30px;font-weight:700;letter-spacing:-.04em;line-height:1}
+.big small{font-size:17px;font-weight:600;color:var(--label2);letter-spacing:-.02em}
+.oc1{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.obar{display:flex;height:12px;border-radius:99px;overflow:hidden;gap:2px;margin-top:12px}
+.obar i{display:block;border-radius:3px}
+.oleg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;font-size:13.5px;color:var(--label2)}
+.oleg span{display:inline-flex;align-items:center;gap:6px}
+.oleg i{width:9px;height:9px;border-radius:3px;display:block}
+.oleg b{color:var(--label);font-weight:650}
+.gbadge{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--indigo);color:var(--on-tint);font-size:16px;font-weight:700;flex:none}
+.bed{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--fill4);font-weight:700;font-size:14px}
+.bed.wait{background:color-mix(in srgb,var(--orange) 15%,transparent);color:var(--orange-text);font-size:12px}
+.bl{display:flex;align-items:flex-start;gap:9px}
+.bl .g{flex:1;min-width:0;font-size:13.5px;color:var(--label2);display:flex;flex-direction:column;gap:3px}
+.bl .g b{color:var(--label);font-size:14.5px}
+.ln{padding:11px 14px}
+.ln+.ln{border-top:.5px solid var(--sep)}
+
+/* pacientes: cama a la izquierda, días a la derecha */
+.pt .row{align-items:flex-start;padding:10px 14px}
+.pt .row+.row::before{left:70px}
+.pt .tx{gap:2px}
+.days{display:flex;flex-direction:column;align-items:flex-end;line-height:1;flex:none;min-width:46px;padding-top:2px}
+.days b{font-size:22px;font-weight:700;letter-spacing:-.03em}
+.days span{font-size:11.5px;font-weight:600;color:var(--label2);margin-top:2px;text-align:right}
+.days.al b,.days.al span{color:var(--orange-text)}
+.fal{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:3px 0 2px}
+.fal i{font-style:normal;font-size:12.5px;font-weight:650;color:var(--label2);margin-right:2px}
+
+/* requiere tu decisión (acomodo 2) */
+.att .row{align-items:flex-start;padding:12px 14px}
+.att .side-act{align-self:center;flex:none;display:flex;align-items:center;gap:6px}
+
+/* números */
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.kv div{padding:9px 14px;min-width:0;border-top:.5px solid var(--sep)}
+.kv div:nth-child(-n+2){border-top:0}
+.kv div:nth-child(even){border-left:.5px solid var(--sep)}
+.kv dt{font-size:12.5px;color:var(--label2)}
+.kv dd{font-size:19px;font-weight:700;letter-spacing:-.02em}
+.kv dd small{font-size:12.5px;font-weight:500;color:var(--label2);letter-spacing:0}
+.tr{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 24px;gap:10px;align-items:center;padding:7px 14px}
+.tr+.tr{border-top:.5px solid var(--sep)}
+.tr .nm{font-size:14.5px;font-weight:600;min-width:0}
+.tr .nm small{display:block;font-size:12px;font-weight:500;color:var(--label2)}
+.tr .nm small.bad{font-weight:650}
+.tr .br{height:8px;border-radius:99px;background:var(--fill3);overflow:hidden}
+.tr .br i{display:block;height:100%;border-radius:99px;background:var(--blue)}
+.tr .n{text-align:right;font-weight:700;font-size:15px}
+.foot{padding:8px 14px 10px;font-size:13px;color:var(--label2);border-top:.5px solid var(--sep)}
+.pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pcell{display:flex;align-items:center;gap:8px;padding:10px 11px;min-height:52px}
+.pcell .l{flex:1;min-width:0;overflow-wrap:anywhere;hyphens:auto;font-size:13.5px;font-weight:600;line-height:1.15}
+.pcell .n{font-size:19px;font-weight:700}
+
+/* lugares reservados (solo en la maqueta) */
+.soon{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:14px;border:1.5px dashed var(--label3);font-size:13px;color:var(--label2)}
+.soon b{color:var(--label);font-weight:650}
+
+/* ---------- Escritorio: densidad ---------- */
+.desk{font-size:14px}
+.desk .body{padding:14px 22px 36px;gap:10px}
+.desk .head{align-items:center}
+.desk .head h3{font-size:26px}
+.desk .head .sv{display:inline;font-size:13.5px;margin:0}
+.desk .head .sub{display:inline;font-size:13.5px}
+.desk .head .tt{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.desk .fict{height:32px}
+.desk .sec{gap:6px}
+.desk .sec>h4{font-size:16px;align-items:center;min-height:22px}
+.desk .sec>h4 small{font-size:12.5px}
+.desk .ord{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:99px;background:var(--pink);color:var(--on-tint);font-size:11px;font-weight:700;letter-spacing:0;flex:none}
+.desk .card{border-radius:14px}
+.desk .soon{padding:4px 12px;border-radius:12px;font-size:12.5px}
+.desk .row{padding:7px 12px;gap:10px;min-height:0}
+.desk .row .t{font-size:14px}
+.desk .row .d{font-size:12.5px}
+.desk .row+.row::before{left:12px}
+.desk .pt .row{padding:6px 12px}
+.desk .pt .row+.row::before{left:58px}
+.desk .tile{width:24px;height:24px;border-radius:7px;margin-top:1px}.desk .tile .ic{width:14px;height:14px}
+.desk .tile.s{width:20px;height:20px}
+.desk .btn{min-height:26px;padding:0 11px;font-size:12.5px}
+.desk .chip{font-size:11.5px;padding:2px 8px}
+.desk .big{font-size:26px}.desk .big small{font-size:14px}
+.desk .obar{height:9px;margin-top:8px}
+.desk .oleg{font-size:12.5px;margin-top:6px;gap:2px 10px}.desk .oleg span{gap:4px}
+.desk .gbadge{width:28px;height:28px;font-size:14px;border-radius:8px}
+.desk .bed{width:36px;height:36px;border-radius:10px;font-size:13px}.desk .bed.wait{font-size:11px}
+.desk .days{min-width:38px}
+.desk .days b{font-size:18px}.desk .days span{font-size:10.5px}
+.desk .ch{padding:8px 12px 3px;font-size:12.5px}.desk .ch b{font-size:13.5px}
+.desk .more{padding:6px 12px;font-size:12.5px}
+.desk .bl .g{font-size:12.5px}.desk .bl .g b{font-size:13.5px}
+.desk .ln{padding:8px 12px}
+.desk .pad{padding:10px 12px}
+.desk .fal i{font-size:11.5px}
+.desk .att .row{padding:6px 12px}
+.desk .kv div{padding:6px 12px}.desk .kv dt{font-size:12px}.desk .kv dd{font-size:16px}.desk .kv dd small{font-size:11.5px}
+.desk .tr{padding:5px 12px}.desk .tr .nm{font-size:13px}.desk .tr .nm small{font-size:11.5px}.desk .tr .n{font-size:14px}
+.desk .foot{padding:6px 12px 8px;font-size:12px}
+.desk .pcell{padding:6px 9px;min-height:38px}
+.desk .pcell .l{font-size:12.5px}.desk .pcell .n{font-size:15px}
+
+/* Rejilla del escritorio. --cols es la misma plantilla para la franja, las columnas y los números: todo cae en las mismas líneas. */
+.L{display:flex;flex-direction:column;gap:12px;--g:16px}
+.cols{display:grid;grid-template-columns:var(--cols);gap:var(--g);align-items:start}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.L1{--cols:minmax(0,1.1fr) minmax(0,1.05fr) minmax(0,1fr)}
+.L2{--cols:minmax(0,1.3fr) minmax(0,1fr)}
+.band{display:grid;grid-template-columns:var(--cols);column-gap:var(--g)}
+.band>div{padding:10px 12px;min-width:0;position:relative}
+.band>div+div::before{content:"";position:absolute;left:calc(var(--g) / -2);top:10px;bottom:10px;width:.5px;background:var(--sep)}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.split>div{min-width:0}
+.split>div+div{border-left:.5px solid var(--sep)}
+.split .ch{border-top:0!important;margin-top:0!important}
+.stack{display:flex;flex-direction:column;gap:22px;min-width:0}
+.desk .stack{gap:10px}
+</style>
+
+<main class="page" lang="es">
+  <header class="intro">
+    <p class="lbl">Maqueta · Tablero del servicio · datos ficticios</p>
+    <h1>Tablero del servicio: primero lo que te toca decidir</h1>
+    <p>El tablero de hoy dice lo correcto, pero casi todo va en renglones de texto corrido. Aquí está lo mismo, sin agregar ni quitar nada, con el orden y los colores de «Hoy en el piso»: primero lo que pide tu decisión, luego cómo está el servicio y al final los números. Hay dos maneras de acomodarlo; elige una.</p>
+  </header>
+
+  <div class="bar">
+    <div class="seg opt" role="group" aria-label="Acomodo">
+      <button type="button" id="ac-1" aria-pressed="true"><b>1</b>Franja y tres columnas</button>
+      <button type="button" id="ac-2" aria-pressed="false"><b>2</b>Bandeja y servicio</button>
+    </div>
+    <div class="seg sm" role="group" aria-label="Modo de color">
+      <button type="button" id="th-auto" aria-pressed="true">Automático</button>
+      <button type="button" id="th-light" aria-pressed="false">Claro</button>
+      <button type="button" id="th-dark" aria-pressed="false">Oscuro</button>
+    </div>
+  </div>
+
+  <section class="blk b-desk">
+    <p class="lbl" id="dk-lbl">En computadora</p>
+    <h2 id="dk-title"></h2>
+    <div class="three" id="dk-notes"></div>
+    <div class="deskwrap" id="deskwrap"><div class="deskin" id="deskin"></div></div>
+    <div class="fitline" id="fit"></div>
+    <p class="cap">La línea rosa marca lo que se ve al abrir, sin desplazarse, en una pantalla de 1280 × 800 (con las barras del navegador se pierden unos 100 px). Los números rosas son el orden de lectura y solo existen en la maqueta, igual que los recuadros punteados. En una pantalla más angosta la maqueta se ve reducida. Los botones no hacen nada.</p>
+  </section>
+
+  <section class="duo b-phone">
+    <div class="phone"><div class="scr" id="phone"></div></div>
+    <div class="notes">
+      <p class="lbl" id="ph-lbl">En teléfono · 390 px</p>
+      <h2 id="ph-title"></h2>
+      <ul id="ph-notes"></ul>
+      <p class="cap">La navegación del teléfono no cambia y no se dibuja. La línea rosa marca lo que se ve al abrir.</p>
+    </div>
+  </section>
+
+  <section class="reco">
+    <p class="lbl">Recomendación</p>
+    <p><b>El acomodo 1.</b> Es el mismo esqueleto que ya aprobaste en «Hoy en el piso»: una franja con el estado y tres columnas debajo. Quien conoce una pantalla ya sabe leer la otra, y eso era justo la queja: que el tablero no era congruente con lo ya construido. Cada columna contesta una pregunta tuya: a quién programo, qué está atorado, qué no se hizo.</p>
+    <p>El acomodo 2 conviene si prefieres una sola lista que te diga «esto, en este orden» sin tener que recorrer columnas. A cambio, la lista crece con el día y empuja la programación hacia abajo, y el tablero deja de parecerse a «Hoy en el piso».</p>
+    <p>En los dos, lo que hoy es un renglón de texto pasa a ser un renglón con su cama, su chip y su cifra a la derecha, y el naranja queda solo para lo que ya pasó de su límite.</p>
+  </section>
+
+  <section class="reco">
+    <p class="lbl">Lo que se repite con «Hoy en el piso» y qué versión se queda aquí</p>
+    <div class="tw"><table>
+      <thead><tr><th>Dato</th><th>En Hoy en el piso</th><th>En el tablero se queda</th></tr></thead>
+      <tbody>
+        <tr><td>Graves</td><td>Renglón con nombre y motivo</td><td>Un chip rojo con el número y las camas, que lleva a Hoy. Deja de ser media tarjeta protagonista.</td></tr>
+        <tr><td>Pendientes por tipo</td><td>Rejilla con nuevos y del jefe</td><td>La misma rejilla, más chica y abajo, en los números. Sin los tipos en cero (hoy el tablero todavía los pinta atenuados).</td></tr>
+        <tr><td>Listos para programar</td><td>Lista para todo el personal</td><td>Se queda completa y arriba: programar es decisión tuya. Aquí además están los condicionados con lo que les falta, que en Hoy no salen.</td></tr>
+        <tr><td>Ocupación</td><td>Barra con piso, otro servicio y espera</td><td>La misma barra en la franja. El desglose fino (carga real, camas propias, prestadas) baja a los números.</td></tr>
+        <tr><td>Guardia y entrega de hoy</td><td>Dos celdas de la franja</td><td>Las mismas dos celdas. Solo aquí se ve el motivo de la ausencia, la entrega anterior y las no entregadas del mes.</td></tr>
+        <tr><td>Esperan cama y fuera de la unidad</td><td>Renglones con nombre y botones «Regresó» y «Liberar cama»</td><td>Solo el aviso con el número y quién pasó del límite; la acción se hace en Hoy.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <div class="pair">
+    <section class="reco">
+      <p class="lbl">Datos que ya existen (todo lo que hoy muestra el tablero)</p>
+      <ul>
+        <li><b>Encabezado:</b> servicio, fecha y pacientes en el servicio; guardia de hoy, quién la cubre y quién falta con su motivo; estado de la entrega de hoy (pendiente, cerrada o «No se entregó»).</li>
+        <li><b>Ocupación:</b> camas propias ocupadas de las censables, sobreocupación, carga real con su desglose (en piso, prestadas, en urgencias, fuera sin cama), camas propias en porcentaje y en otro servicio.</li>
+        <li><b>Esperas:</b> cuántos esperan cama, cuántos pasan de tu límite y el más antiguo con enlace a su ficha; caderas con reloj y cuántas pasaron de 48 h; fuera de la unidad, sin cama y quién pasó del límite.</li>
+        <li><b>Graves:</b> número y hasta cinco con cama y nombre.</li>
+        <li><b>Programación:</b> listos para programar (desde cuándo, «completo y apto») y condicionados (qué falta, quién lo pidió, desde cuándo, aviso si pasa del límite).</li>
+        <li><b>Entrega de guardia:</b> última y anterior, de qué guardia a cuál, pacientes y secciones, si la cerró quien recibía, y las no entregadas del mes por guardia.</li>
+        <li><b>Pendientes más antiguos:</b> cuántos pasan de 72 h y los cinco más viejos, con «Ver todos».</li>
+        <li><b>Pendientes del piso por tipo</b> y <b>carga por médico tratante</b> (pacientes, graves, sin tratante).</li>
+        <li><b>Avisos de acceso</b> con «Desbloquear», «Revisar» o «Listo», y <b>altas recientes</b> con «Listo».</li>
+        <li><b>Avisos de falla:</b> si una lectura no llega, su tarjeta dice «No se pudo leer» con «Reintentar». Se conserva en cada tarjeta.</li>
+      </ul>
+    </section>
+    <section class="reco">
+      <p class="lbl">Lo que falta o cambia de forma</p>
+      <ul>
+        <li><b>Cadera pasada de 48 h, con nombre:</b> el tablero solo recibe el número. El nombre y las horas ya se decidieron para Hoy; cuando esa lectura exista, el renglón los enseña.</li>
+        <li><b>Días en número grande</b> («6 días»): hoy se escribe «hace 6 días». Es el mismo dato, cambia cómo se pinta.</li>
+        <li><b>Lo que falta, en chips:</b> hoy llega como una sola frase («laboratorios, electrocardiograma»). Para un chip por faltante conviene que la lectura lo entregue en lista.</li>
+        <li><b>Entregas no hechas:</b> hay número por guardia, no las fechas. Si quieres saber qué días, falta esa lectura.</li>
+        <li><b>«Recibido» de la guardia que entra:</b> ya se decidió, no está construido. Tendrá su chip en la tarjeta de entrega.</li>
+        <li><b>Ausencias de otros días:</b> el tablero solo sabe quién falta hoy. Vacaciones y permisos próximos viven en Configuración.</li>
+        <li><b>Mis prioritarios</b> (pendientera) e <b>Indicadores:</b> no existen todavía. Tienen su lugar punteado y nada más. «Listos para cirugía» (listos, no listos y qué les falta) llegará a la columna de programación.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<script>
+const I={
+ bed:'<path d="M3 18v-8m0 4h18v4M3 14V7m18 11v-6a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.6"/>',
+ alert:'<path d="M12 4 2.8 19.5h18.4L12 4Z"/><path d="M12 10v4.5M12 17.2v.1"/>',
+ clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+ hour:'<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>',
+ clip:'<rect x="5" y="4.5" width="14" height="16.5" rx="2.5"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h6"/>',
+ check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+ exit:'<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M9 12h11m-4-4 4 4-4 4"/>',
+ build:'<path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M3 21h18M9 8h1m4 0h1M9 12h1m4 0h1M10 21v-4h4v4"/>',
+ cal:'<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+ flask:'<path d="M9.5 3h5M10 3v6l-5 9.5A1.7 1.7 0 0 0 6.5 21h11a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9"/>',
+ xray:'<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M12 7v10M8.5 9.5h7M8 12.5h8M9 15.5h6"/>',
+ pulse:'<path d="M2.5 12h4l2.5-6 4 12 2.5-6h6"/>',
+ doc:'<path d="M7 3h7l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v4h4M9 13h6M9 17h4"/>',
+ band:'<rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M10.5 10.5v.1M13.5 13.5v.1"/>',
+ sync:'<path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/>',
+ chev:'<path d="m9 5 7 7-7 7"/>',
+ lock:'<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+ phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+ drop:'<path d="M12 3.5s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/>',
+ home:'<path d="m3.5 11 8.5-7 8.5 7M6 9.5V20h12V9.5"/>',
+ list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.1M4 12h.1M4 18h.1"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+ flag:'<path d="M5 21V4m0 1h11l-2 4 2 4H5"/>',
+ chart:'<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+ grid:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+};
+const ic=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const tile=(n,col,s='')=>`<span class="tile ${s} c-${col}">${ic(n)}</span>`;
+const chip=(txt,col,icn)=>`<span class="chip c-${col}">${icn?ic(icn):''}${txt}</span>`;
+const btn=(t)=>`<button type="button" class="btn">${t}</button>`;
+
+/* ---------- Datos ficticios ---------- */
+/* cama, paciente, diagnóstico corto, días listo sin fecha, confirmado «completo y apto» */
+const LISTOS=[['306','Marcelino Chi Tuz','S82.2 - Tibia izquierda',6,1],['319','Rosalía May Cen','S52.5 - Radio distal derecho',4,1],['325','Ezequiel Kú Dzib','S72.0 - Cadera izquierda',2,0],['URG','Delfina Noh Pool','S82.6 - Tobillo derecho',0,0]];
+/* cama, paciente, diagnóstico, faltantes, quién lo pidió, días condicionado, pasa del límite, días por programar */
+const COND=[['314','Hilario Cocom Uh','S72.1 - Cadera derecha',['Valoración preoperatoria'],'Dr. Iván Poot',4,1,6],['328','Eulalia Puc Canché','S42.2 - Húmero izquierdo',['Laboratorios','Electrocardiograma'],'Dra. Marisol Tun',1,0,2]];
+/* cama, pendiente, paciente, quién lo pidió, del jefe, días, pasa de 72 h */
+const VIEJOS=[['309','Valoración preoperatoria','Genaro Uitz Chablé','Lo pidió Dr. Iván Poot',0,5,1],['320','Rayos X de control','Amparo Tuz Ek','Lo pidió Dra. Marisol Tun',1,4,1],['302','Electrocardiograma','Isidro Canché Mex','Automático',0,3,1],['326','Curación','Leocadia Poot Cahuich','Lo pidió Dr. Samuel Uc',0,2,0],['313','Laboratorios','Baltazar Nah Tun','Automático',0,1,0]];
+const TRAT=[['Dra. Cámara',12,1],['Dr. Sosa',10,0],['Dr. Góngora',9,1],['Dra. Peniche',8,0],['Dr. Loría',7,0],['Dr. Burgos',5,0]];
+const PEND=[['Laboratorios','flask','pink',9],['Rayos X','xray','indigo',6],['Por programar','cal','purple',6],['Sin actualizar hoy','sync','orange',5],['Curaciones','band','teal',4],['VPO','doc','blue',3],['Electrocardiograma','pulse','red',2],['Hb posquirúrgica','drop','red',2],['VPA','doc','brown',1],['A cargo de otro servicio','build','gray',1]];
+let ac='1',th='auto';
+const FOLD=800,W=1280;
+
+/* ---------- Piezas ---------- */
+const sec=(n,t,small,inner,key)=>`<div class="sec"${key?` data-k="${key}"`:''}><h4>${n?`<span class="ord" aria-hidden="true">${n}</span>`:''}${t}${small?` <small>${small}</small>`:''}</h4>${inner}</div>`;
+const head=()=>`<div class="head"><div class="tt"><h3>Tablero del servicio</h3><p class="sv">Traumatología y Ortopedia</p><p class="sub">miércoles 16 de diciembre · 54 pacientes en el servicio</p></div><span class="fict" title="Datos de prueba">${ic('alert','sm')}<span>Datos de prueba</span></span></div>`;
+const soonP=()=>`<div class="soon">${ic('flag','sm')}<b>Mis prioritarios</b>${chip('Futuro','gray')}<span>Lugar reservado: lo que pediste «de ya» y quién lo tomó.</span></div>`;
+const soonI=()=>`<div class="soon">${ic('chart','sm')}<b>Indicadores</b>${chip('Futuro','gray')}<span>Lugar reservado: los indicadores del servicio.</span></div>`;
+
+/* El servicio ahora */
+const occ=()=>`<div class="oc1"><span class="big num">29<small>/30 camas censables</small></span></div>
+ <div class="obar" role="img" aria-label="29 en piso, 17 en cama de otro servicio, 7 esperando cama en urgencias"><i style="flex:29;background:var(--blue)"></i><i style="flex:17;background:var(--purple)"></i><i style="flex:7;background:var(--orange)"></i></div>
+ <div class="oleg"><span><i style="background:var(--blue)"></i><b>29</b> en piso</span><span><i style="background:var(--purple)"></i><b>17</b> en otro servicio</span><span><i style="background:var(--orange)"></i><b>7</b> esperan cama</span></div>
+ <div class="chips" style="margin-top:8px">${chip('Sobreocupación +77 %','orange')}${chip('2 graves · 304 · 317','red','alert')}</div>`;
+const cGuardia=()=>`<div class="bl"><span class="gbadge">B</span><span class="g"><b>Guardia de hoy</b><span>Dra. Tun (R4), Dr. Poot (R3), Dr. Uc (R2), Dra. Chi (R1)</span><span class="chips">${chip('Falta: Dr. Elías Koh (R2) · incapacidad','orange')}</span></span></div>`;
+const cEntrega=()=>`<div class="bl">${tile('check','green','s')}<span class="g"><b>Entrega de hoy</b><span>Guardia A → Guardia B · cerrada a las 07:38</span><span class="chips">${chip('Entregada','green','check')}${chip('3 no entregadas este mes','orange')}</span></span></div>`;
+const servicioBand=(n)=>sec(n,'El servicio ahora','',`<div class="card band"><div>${occ()}</div><div>${cGuardia()}</div><div>${cEntrega()}</div></div>`,'El servicio ahora');
+const servicioCard=(n)=>sec(n,'El servicio ahora','',`<div class="card"><div class="pad">${occ()}</div><div class="ln">${cGuardia()}</div></div>`,'El servicio ahora');
+
+/* Programación */
+const bed=c=>`<span class="bed num ${c==='URG'?'wait':''}">${c}</span>`;
+const dias=(d,pal,al)=>d===0?`<span class="days"><b>Hoy</b><span>${pal}</span></span>`:`<span class="days ${al?'al':''}"><b class="num">${d}</b><span>${d===1?'día':'días'} ${pal}</span></span>`;
+const rListo=p=>`<div class="row">${bed(p[0])}<div class="tx"><span class="t">${p[1]}</span><span class="d">${p[2]}</span><span class="d">${p[4]?'<span class="ok">Completo y apto</span>':'Falta confirmar que es apto'}</span></div>${dias(p[3],'listo')}</div>`;
+const rCond=p=>`<div class="row">${bed(p[0])}<div class="tx"><span class="t">${p[1]}</span><span class="d">${p[2]}</span><span class="fal"><i>Falta</i>${p[3].map(f=>chip(f,p[6]?'orange':'gray')).join('')}</span><span class="d">Pidió ${p[4]} · por programar hace ${p[7]} días</span></div>${dias(p[5],'así',p[6])}</div>`;
+const chListos=()=>`<div class="ch">${tile('cal','purple','s')}<b>Listos para programar</b><span class="sp">${chip('4 sin fecha','purple')}</span></div>`;
+const chCond=()=>`<div class="ch">${tile('hour','gray','s')}<b>Les falta algo</b><span class="sp">${chip('2 condicionados','gray')}</span></div>`;
+const programar=(n)=>sec(n,'Para programar','lo decides tú',`<div class="card pt">${chListos()}${LISTOS.map(rListo).join('')}${chCond()}${COND.map(rCond).join('')}</div>`,'Para programar');
+const programarAncho=(n)=>sec(n,'Para programar','lo decides tú',`<div class="card pt split"><div>${chListos()}${LISTOS.map(rListo).join('')}</div><div>${chCond()}${COND.map(rCond).join('')}</div></div>`,'Para programar');
+
+/* Atorado */
+const rViejo=p=>`<div class="row">${bed(p[0])}<div class="tx"><span class="t">${p[1]}${p[4]?' '+chip('Del jefe','blue'):''}</span><span class="d">${p[2]}</span><span class="d">${p[3]}</span></div>${dias(p[5],'abierto',p[6])}</div>`;
+const viejos=(cu)=>`<div class="card pt"><div class="ch">${tile('clock','orange','s')}<b>Pendientes más antiguos</b><span class="sp">${chip('3 con más de 72 h','orange')}</span></div>${VIEJOS.slice(0,cu).map(rViejo).join('')}<div class="more">Ver todos<span>${ic('chev','sm')}</span></div></div>`;
+const aRow=(col,icn,t,d,act)=>`<div class="row">${tile(icn,col)}<div class="tx"><span class="t">${t}</span>${d?`<span class="d">${d}</span>`:''}</div>${act?`<span class="side-act">${act}</span>`:ic('chev','sm chev')}</div>`;
+const esperas=()=>`<div class="card att"><div class="ch"><b>Esperas</b></div>
+ ${aRow('orange','bed','<span class="warn">2 esperan cama más de 8 h</span>','7 en espera · el más antiguo: Ramiro Canul Pech · URG Pasillo 1 · 11 h 20 min')}
+ ${aRow('orange','hour','<span class="warn">1 cadera pasada de 48 h</span>','3 caderas con reloj')}
+ ${aRow('gray','exit','<span class="warn">1 fuera de la unidad más de 8 h</span>','3 fuera · 1 sin cama · pasó del límite: 322')}</div>`;
+const atorado=(n,cu)=>sec(n,'Atorado','pasó de su límite',esperas()+viejos(cu),'Atorado');
+
+/* No se hizo y avisos */
+const entrega=()=>`<div class="card"><div class="ch">${tile('clip','indigo','s')}<b>Entrega de guardia</b></div>
+ <div class="ln"><div class="bl"><span class="g"><b>Última · hoy 07:38</b><span>Guardia A → Guardia B · 52 pacientes en 5 secciones</span><span class="chips">${chip('Cerrada','green','check')}</span></span></div></div>
+ <div class="ln"><div class="bl"><span class="g"><b>Anterior · ayer 08:51</b><span>Guardia D → Guardia A</span></span></div></div>
+ <div class="ln"><div class="bl"><span class="g"><b>No se entregó este mes</b><span class="chips">${chip('Guardia C · 2','orange')}${chip('Guardia D · 1','orange')}</span></span></div></div></div>`;
+const avisos=()=>`<div class="card att"><div class="ch">${tile('lock','gray','s')}<b>Avisos de acceso</b><span class="sp">${chip('2','gray')}</span></div>
+ ${aRow('orange','lock','PIN bloqueado','Dra. Paola Chi · hasta las 15:10',btn('Desbloquear'))}
+ ${aRow('gray','phone','Dispositivo nuevo','Dr. Samuel Uc · hoy 06:52',btn('Revisar'))}
+ <div class="ch">${tile('exit','green','s')}<b>Altas recientes</b><span class="sp">${chip('2','gray')}</span></div>
+ ${aRow('blue','bed','311 · Lorenzo Chuc Mis','Egresó por alta · hoy 11:20',btn('Listo'))}
+ ${aRow('blue','bed','318 · Irma Canto Bé','Egresó por alta · ayer 18:05',btn('Listo'))}</div>`;
+const noSeHizo=(n)=>sec(n,'No se hizo','y avisos por atender',entrega()+avisos(),'No se hizo y avisos');
+
+/* Números */
+const kv=()=>`<div class="card"><div class="ch">${tile('bed','blue','s')}<b>Ocupación y carga</b></div><dl class="kv">
+ <div><dt>Carga real</dt><dd class="num warn">177 %</dd></div><div><dt>Camas propias ocupadas</dt><dd class="num">97 % <small>29 de 30</small></dd></div>
+ <div><dt>En piso</dt><dd class="num">29</dd></div><div><dt>En cama prestada</dt><dd class="num">17</dd></div>
+ <div><dt>En urgencias, sin cama</dt><dd class="num">7</dd></div><div><dt>Fuera, sin cama</dt><dd class="num">1 <small>no cuenta</small></dd></div></dl></div>`;
+const tratantes=()=>`<div class="card"><div class="ch">${tile('list','teal','s')}<b>Carga por médico tratante</b><span class="sp" style="color:var(--blue-text)">Censo</span></div>${TRAT.map(t=>`<div class="tr"><span class="nm">${t[0]}<small class="${t[2]?'bad':''}">${t[2]?t[2]+' grave':'sin graves'}</small></span><span class="br" role="img" aria-label="${t[1]} pacientes"><i style="width:${t[1]/12*100}%"></i></span><span class="n num">${t[1]}</span></div>`).join('')}<div class="foot">3 pacientes sin tratante.</div></div>`;
+const tipos=()=>`<div class="sec" style="gap:6px"><div class="ch" style="padding:0 4px">${tile('grid','indigo','s')}<b>Pendientes del piso por tipo</b><span class="sp num">34 abiertos</span></div><div class="pgrid">${PEND.map(p=>`<div class="card pcell">${tile(p[1],p[2],'s')}<span class="l">${p[0]}</span><span class="n num">${p[3]}</span></div>`).join('')}</div></div>`;
+
+/* Bandeja del acomodo 2: un renglón por cosa, lo más urgente arriba */
+function bandeja(n){
+ const rows=[
+  aRow('purple','cal','4 listos para programar, sin fecha','El que más lleva: 306 · Marcelino Chi Tuz · 6 días listo'),
+  aRow('orange','clock','<span class="warn">3 pendientes con más de 72 h</span>','El más viejo: 309 · Valoración preoperatoria · 5 días'),
+  aRow('orange','bed','<span class="warn">2 esperan cama más de 8 h</span>','El más antiguo: Ramiro Canul Pech · URG Pasillo 1 · 11 h 20 min'),
+  aRow('orange','hour','<span class="warn">1 cadera pasada de 48 h</span>','3 caderas con reloj'),
+  aRow('gray','exit','<span class="warn">1 fuera de la unidad más de 8 h</span>','3 fuera · 1 sin cama · pasó del límite: 322'),
+  aRow('indigo','clip','3 entregas no hechas este mes',`<span class="chips" style="margin-top:2px">${chip('Guardia C · 2','orange')}${chip('Guardia D · 1','orange')}</span>`),
+  aRow('indigo','hour','Falta en la Guardia B','Dr. Elías Koh (R2) · incapacidad'),
+  aRow('orange','lock','PIN bloqueado','Dra. Paola Chi · hasta las 15:10',btn('Desbloquear')),
+  aRow('gray','phone','Dispositivo nuevo','Dr. Samuel Uc · hoy 06:52',btn('Revisar')),
+ ];
+ return sec(n,'Requiere tu decisión',`${rows.length} cosas · lo más urgente arriba`,`<div class="card att">${rows.join('')}</div>`,'Requiere tu decisión');
+}
+const entregaYAltas=(n)=>sec(n,'Entregas y altas','',entrega()+`<div class="card att"><div class="ch">${tile('exit','green','s')}<b>Altas recientes</b><span class="sp">${chip('2','gray')}</span></div>${aRow('blue','bed','311 · Lorenzo Chuc Mis','Egresó por alta · hoy 11:20',btn('Listo'))}${aRow('blue','bed','318 · Irma Canto Bé','Egresó por alta · ayer 18:05',btn('Listo'))}</div>`,'Entregas y altas');
+const soloViejos=(n,cu)=>sec(n,'Atorado','',viejos(cu),'Pendientes más antiguos');
+
+/* ---------- Escritorio ---------- */
+function desk1(){ /* franja + columnas: programar · atorado · no se hizo; abajo, los números en las mismas líneas */
+ return `${head()}${soonP()}<div class="L L1">${servicioBand(1)}<div class="cols"><div class="col">${programar(2)}</div><div class="col">${atorado(3,5)}</div><div class="col">${noSeHizo(4)}</div></div>
+ <div class="sec" data-k="Números del servicio"><h4><span class="ord" aria-hidden="true">5</span>Números del servicio</h4><div class="cols"><div class="col">${kv()}</div><div class="col">${tratantes()}</div><div class="col">${tipos()}</div></div></div>${soonI()}</div>`;
+}
+function desk2(){ /* bandeja a la izquierda; el servicio y sus números a la derecha */
+ return `${head()}${soonP()}<div class="L L2"><div class="cols"><div class="col">${bandeja(1)}${programarAncho(2)}${soloViejos(4,5)}</div><div class="col">${servicioCard(3)}${entregaYAltas(5)}<div class="sec" data-k="Números del servicio"><h4><span class="ord" aria-hidden="true">6</span>Números del servicio</h4><div class="stack">${kv()}${tratantes()}${tipos()}</div></div>${soonI()}</div></div></div>`;
+}
+/* ---------- Teléfono ---------- */
+const numeros=()=>sec(0,'Números del servicio','',`<div class="stack" style="gap:12px">${kv()}${tratantes()}${tipos()}</div>`);
+function phone1(){return `${head()}${soonP()}${programar(0)}${atorado(0,3)}${noSeHizo(0)}${servicioCard(0)}${numeros()}${soonI()}`}
+function phone2(){return `${head()}${soonP()}${bandeja(0)}${programar(0)}${soloViejos(0,3)}${servicioCard(0)}${entregaYAltas(0)}${numeros()}${soonI()}`}
+
+const NOTES={
+ '1':['Franja y tres columnas',
+  ['La idea','El mismo esqueleto de «Hoy en el piso». Arriba, una franja con el estado: ocupación, guardia y entrega de hoy. Debajo, tres columnas, una por pregunta tuya: <b>a quién programo</b>, <b>qué está atorado</b> y <b>qué no se hizo</b>. Al final, los números, en las mismas tres líneas.'],
+  ['Qué gana','Es congruente con lo ya construido: quien lee una pantalla lee la otra. Cada cosa vive siempre en el mismo lugar. «Para programar» queda en la primera columna, con los listos arriba y, pegados, los que casi están y lo que les falta.'],
+  ['Qué sacrifica','No hay una sola lista que diga «empieza por aquí»: hay que recorrer tres columnas. Las columnas son angostas y algunos renglones ocupan tres líneas. Los números quedan bajo la línea: se ven al desplazarse.'],
+  'Las secciones van en el orden de las columnas: para programar, atorado, no se hizo y avisos; luego el servicio ahora y los números. Lo primero que ves al abrir son los pacientes listos sin fecha.',
+  ['<b>Para programar</b> abre la pantalla: listos con sus días y, debajo, los condicionados con lo que les falta en chips.','<b>Atorado</b> junta las esperas que pasaron de su límite y los pendientes de más de 72 h.','<b>El servicio ahora</b> baja: en el teléfono el estado se consulta, no se decide.']],
+ '2':['Bandeja y servicio',
+  ['La idea','La pantalla se parte en dos. A la izquierda, <b>una sola lista</b> «Requiere tu decisión», con un renglón por cosa y lo más urgente arriba, y debajo el detalle para programar. A la derecha, <b>el servicio</b>: su estado, las entregas y los números.'],
+  ['Qué gana','Lees de arriba abajo y ya: la lista te dice qué hay y en qué orden. Cabe más detalle por renglón, porque la columna es ancha. Los avisos con botón (desbloquear, revisar) se resuelven desde la misma lista.'],
+  ['Qué sacrifica','Deja de parecerse a «Hoy en el piso». La lista resume y el detalle queda abajo: los listos se anuncian en el primer renglón, pero sus nombres bajan conforme la lista crece. Con un día pesado, la programación sale de la primera pantalla.'],
+  'Arriba va la misma lista «Requiere tu decisión», corta, con un renglón por cosa. Debajo, el detalle: para programar, pendientes antiguos, el servicio, entregas y números.',
+  ['<b>Requiere tu decisión</b> ocupa la primera pantalla: nueve renglones, cada uno con su mosaico y su acción; los últimos tres quedan a un desliz.','<b>Para programar</b> queda una pantalla más abajo; el primer renglón de la lista ya dice cuántos son y quién lleva más.','Las <b>entregas no hechas</b> y la <b>ausencia</b> son renglones de la lista, no chips de una franja.']],
+};
+function sidebar(){return `<aside class="side"><div class="brand">Argus</div><div class="grp">Jefatura</div><div class="it on">${ic('grid')}Tablero</div><div class="it">${ic('clock')}Pendientes antiguos</div><div class="grp">Piso</div><div class="it">${ic('home')}Hoy</div><div class="it">${ic('list')}Censo</div><div class="it">${ic('plus')}Ingresar</div><div class="grp">Ajustes</div><div class="it">${ic('gear')}Configuración</div><div class="me"><b>Jefatura del servicio</b>Traumatología y Ortopedia</div></aside>`}
+let scale=1;
+function fit(){const w=document.getElementById('deskwrap'),d=document.getElementById('deskin');d.style.width=W+'px';scale=Math.min(1,w.clientWidth/W);d.style.transform=`scale(${scale})`;w.style.height=(d.offsetHeight*scale)+'px'}
+function check(){
+ const d=document.getElementById('deskin'),top=d.getBoundingClientRect().top;
+ const out=[...d.querySelectorAll('[data-k]')].map(s=>{const r=s.getBoundingClientRect(),b=(r.bottom-top)/scale,t=(r.top-top)/scale;
+  const c=b<=FOLD?['green','check','completo']:t<FOLD-60?['orange','alert','se asoma, termina abajo']:['gray','alert','queda abajo'];return chip(`${s.dataset.k}: ${c[2]}`,c[0],c[1])});
+ document.getElementById('fit').innerHTML=`<span>Arriba de la línea a ${W} × ${FOLD}:</span>${out.join('')}`;
+}
+function render(){
+ document.getElementById('phone').innerHTML=`<div class="status"><span class="num">14:30</span><span>teléfono · 390 px</span></div><div class="body">${ac==='1'?phone1():phone2()}</div><div class="fold"><span>hasta aquí se ve al abrir</span></div>`;
+ document.getElementById('deskin').innerHTML=`<div class="scr desk"><div class="app">${sidebar()}<div class="body">${ac==='1'?desk1():desk2()}</div></div><div class="fold" style="top:${FOLD}px"><span>hasta aquí se ve sin desplazarse · ${W} × ${FOLD}</span></div></div>`;
+ const n=NOTES[ac];
+ document.getElementById('dk-lbl').textContent=`En computadora · acomodo ${ac} · ${W} px`;
+ document.getElementById('dk-title').textContent=n[0];
+ document.getElementById('dk-notes').innerHTML=[1,2,3].map(i=>`<div class="note"><p class="lbl">${n[i][0]}</p><p>${n[i][1]}</p></div>`).join('');
+ document.getElementById('ph-lbl').textContent=`En teléfono · acomodo ${ac} · 390 px`;
+ document.getElementById('ph-title').textContent=n[0]+', en una columna';
+ document.getElementById('ph-notes').innerHTML=`<li>${n[4]}</li>`+n[5].map(x=>`<li>${x}</li>`).join('');
+ for(const k of '12')document.getElementById('ac-'+k).setAttribute('aria-pressed',k===ac);
+ for(const k of ['auto','light','dark'])document.getElementById('th-'+k).setAttribute('aria-pressed',k===th);
+ fit();check();
+}
+for(const k of '12')document.getElementById('ac-'+k).addEventListener('click',()=>{ac=k;render()});
+for(const k of ['auto','light','dark'])document.getElementById('th-'+k).addEventListener('click',()=>{th=k;if(k==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',k);render()});
+addEventListener('resize',()=>{fit();check()});
+render();
+</script>
