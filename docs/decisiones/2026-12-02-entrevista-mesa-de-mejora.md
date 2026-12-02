@@ -47,3 +47,18 @@ Respuestas de Ángel en entrevista. «Recomendada» = aceptó la recomendación.
 
 ## Sigue pendiente de Ángel
 Horarios reales del hospital (laboratorio, ventanilla, rayos X, pase de visita) para los «momentos del día» de la pendientera.
+
+## Tablero del servicio (2 de diciembre, noche)
+
+Ángel rechazó la maqueta v1 (era una copia de Hoy en el piso) y fijó el criterio: **el tablero de jefatura es la visión global del servicio**, no un tablero de piso. De piso solo lleva números generales (ocupación y carga, camas propias, carga por médico tratante). Pendientes, listos para programar y demás van en piso. Faltan tres módulos (Quirófano, Administrativo, Indicadores) y el tablero debe darles lugar. Maqueta v2: `docs/maquetas/tablero-del-servicio.html`.
+
+28. **Acomodo 1, cuatro bloques** (Piso, Quirófano, Administrativo, Indicadores), cada uno con pocas cifras y una puerta a su módulo; franja «Solo tú lo resuelves» arriba.
+29. Los bloques que aún no existen quedan **a la vista, punteados, «En construcción», sin cifras** (tablero y menú). Sustituye la decisión del 30-nov de ocultarlos.
+30. **«Hoy en el piso» pasa a llamarse «Resumen de piso»** (menú y título, para todo el personal).
+31. Al salir del tablero, **«Les falta algo» (programación condicionada) y «Pendientes más antiguos» se mudan a Resumen de piso**, visibles para todos: la primera bajo «Listos para programar», la segunda junto a los pendientes por tipo.
+
+## Censo: burbuja de las alertas (2 de diciembre)
+32. Los íconos de alerta del censo muestran una **burbuja con el diseño de Argus** (no la del navegador) a **medio segundo** de dejar el cursor. **Clic o toque en el ícono abre esa burbuja** (fija hasta tocar fuera), no el cambio de estado; el cambio de estado se abre desde el chip. Texto limpio: título «Le falta» y lista. Lo de aplicar la misma burbuja a los demás íconos es criterio del orquestador.
+
+## Censo impreso (2 de diciembre)
+33. Ángel está conforme con el impreso; pide más diseño (color en cabecera, logos a color, jerarquía) **sin cambiar dimensiones ni reducir pacientes por hoja**. La cebra fue solo un ejemplo. Propuesta: `docs/propuestas/censo-impreso-diseno.md`.
