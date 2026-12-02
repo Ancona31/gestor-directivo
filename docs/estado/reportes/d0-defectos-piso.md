@@ -71,7 +71,7 @@ en `E2E_PUERTO=3691`, Postgres 16 desechable (puerto 59632) para `bd:todo`.
 | `npm run build` | compila |
 | `BD_LOCAL=d0_defectos npm run bd:todo` (Postgres 16 propio) | **75 ✓, 0 ✗** (incluye 310 y 999) |
 | `bd-local.sh probar` sobre la base del stack (con pg_cron, como el CI) | **75 ✓, 0 ✗** |
-| E2E completa, Chromium, `--trace off` | VER_E2E |
+| E2E completa, Chromium, `--trace off` (`--workers 3`) | **273 pasan, 0 fallan**, 105 omitidas por diseño (capturas y otras que piden su variable de entorno); 12.3 min. Incluye `defectos-piso.spec.ts` (8) y `labs-bateria.spec.ts` ajustada a D9 |
 
 ## Capturas (390 px salvo la de 1280)
 
