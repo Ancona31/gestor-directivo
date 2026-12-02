@@ -88,6 +88,12 @@ create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-000000
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000077d1', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000077d2', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000077d3', null, null)).id;
+-- 0252: capturar exige persona declarada: el dispositivo de B eligió a su residente.
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000077cb', '00000000-0000-0000-0000-0000000077a2', '00000000-0000-0000-0000-0000000077b2', 'residente', 'Residente Prueba B');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000077cb', '00000000-0000-0000-0000-0000000077a2', '00000000-0000-0000-0000-0000000077b2', null, 'R2');
+update public.sesiones_dispositivo set personal_declarado_id = '00000000-0000-0000-0000-0000000077cb' where id = '00000000-0000-0000-0000-0000000077d3';
 select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000077d4', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;

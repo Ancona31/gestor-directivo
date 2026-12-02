@@ -166,7 +166,7 @@ export function armarCenso(c: CensoCrudo, ahora: Date): CensoDelDia {
         egresos: c.contadores_base.egresos,
         cirugiasRealizadas: c.contadores_base.cirugias_realizadas,
       },
-      c.ocupacion?.camas_censables ?? null,
+      c.ocupacion ?? null,
       ahora,
       config,
     ),

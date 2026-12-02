@@ -7,7 +7,7 @@
  * «Egresos» del pie del censo es el largo de esta lista (el impreso sigue con la bitácora de las
  * 07:00). La entrega de guardia lee lo mismo para su guardia (app.egresos_de_la_guardia).
  */
-import { paredMerida } from "../fechas";
+import { paredEnZona } from "../fechas";
 import type { PartesDiagnostico } from "./diagnostico";
 import { ETIQUETA_EGRESO, ETIQUETA_MEDIO_EGRESO } from "./etiquetas";
 import type { MedioEgreso, TipoEgreso } from "./tipos";
@@ -39,6 +39,11 @@ export interface EgresoDeHoy {
 export interface EgresosDeHoy {
   /** Día natural (AAAA-MM-DD) en la zona de la unidad. */
   dia: string;
+  /**
+   * Zona IANA de la unidad con la que la base calculó el periodo (0280). La hora y el «hoy/ayer»
+   * se pintan con ella; sin ella (respuesta anterior a 0280), la de fábrica.
+   */
+  zona?: string | null;
   desde: string;
   hasta: string;
   generado_en: string;
@@ -58,9 +63,9 @@ export function textoMedioEgreso(e: Pick<EgresoDeHoy, "egreso_medio">): string |
   return e.egreso_medio ? ETIQUETA_MEDIO_EGRESO[e.egreso_medio] : null;
 }
 
-/** «HH:MM» de la hora real del egreso. */
-export function horaEgresoReal(e: Pick<EgresoDeHoy, "egreso_en">): string {
-  return paredMerida(new Date(e.egreso_en)).slice(11, 16);
+/** «HH:MM» de la hora real del egreso, en la zona de la unidad. */
+export function horaEgresoReal(e: Pick<EgresoDeHoy, "egreso_en">, zona?: string | null): string {
+  return paredEnZona(new Date(e.egreso_en), zona).slice(11, 16);
 }
 
 /**
@@ -71,16 +76,20 @@ export function marcaEgreso(
   e: Pick<EgresoDeHoy, "registrado_despues" | "salio_antes" | "egreso_en">,
   ahora: Date,
   periodo: "hoy" | "en la guardia" = "hoy",
+  zona?: string | null,
 ): string | null {
-  if (e.salio_antes) return `registrado ${periodo} · salió ${diaYHora(e.egreso_en, ahora)}`;
+  if (e.salio_antes) return `registrado ${periodo} · salió ${diaYHora(e.egreso_en, ahora, zona)}`;
   return e.registrado_despues ? "registrado después" : null;
 }
 
-/** «ayer 23:10», «antier 06:09» o «28/11 23:10» (hora de Mérida). */
-export function diaYHora(iso: string, ahora: Date): string {
-  const pared = paredMerida(new Date(iso));
+/**
+ * «ayer 23:10», «antier 06:09» o «28/11 23:10», en la zona de la unidad (la que manda la base con
+ * la lista, la misma con la que calculó «hoy»): el día y la hora no se contradicen con la lista.
+ */
+export function diaYHora(iso: string, ahora: Date, zona?: string | null): string {
+  const pared = paredEnZona(new Date(iso), zona);
   const dia = pared.slice(0, 10);
-  const hoy = paredMerida(ahora).slice(0, 10);
+  const hoy = paredEnZona(ahora, zona).slice(0, 10);
   const menos = (n: number) =>
     new Date(Date.parse(`${hoy}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
   const nombre =

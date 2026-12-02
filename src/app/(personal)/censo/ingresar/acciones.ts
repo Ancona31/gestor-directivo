@@ -21,6 +21,7 @@ import {
   type DiagnosticoIngreso,
   type PacientePorNss,
 } from "@/lib/datos/censo";
+import { exigirNombre } from "@/lib/datos/censo/exigir-captura";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { entradaDeBateria, problemaBateria } from "@/lib/dominio/censo";
 import {
@@ -66,6 +67,7 @@ const SIN_SESION =
 async function captura() {
   const cliente = await clienteServidor();
   const c = await sesionDeCaptura(cliente).catch(() => null);
+  if (c) exigirNombre(c);
   return c ? { cliente, captura: c } : null;
 }
 

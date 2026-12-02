@@ -225,7 +225,8 @@ export interface DiaDeGuardia {
   dia: string;
   guardia: { id: string; nombre: string } | null;
   cubren: PersonaEnGuardia[];
-  faltan: (PersonaEnGuardia & { motivo: string; hasta: string })[];
+  /** El jefe siempre recibe el motivo; el tipo admite null como la cobertura (0270). */
+  faltan: (PersonaEnGuardia & { motivo: string | null; hasta: string })[];
 }
 
 export interface Guardias {

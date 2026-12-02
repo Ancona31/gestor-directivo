@@ -141,11 +141,11 @@ begin
     'la meta de B no se ve';
   assert (select count(*) from app.buscar_diagnosticos('fx cadera', 3)) > 0, 'búsqueda global';
 
-  -- No escribe
-  assert pg_temp.filas($q$update public.cat_procedimientos set activo = false$q$) = 0;
-  assert pg_temp.filas($q$update public.metas_tiempo set horas_rojo = 99$q$) = 0;
-  assert pg_temp.filas($q$update public.estancia_esperada set dias = 1$q$) = 0;
-  assert pg_temp.filas($q$update public.cat_servicios_interconsulta set activo = false$q$) = 0;
+  -- No escribe (0250: los catálogos del servicio ya no se escriben directo, ni el jefe)
+  assert pg_temp.error_de($q$update public.cat_procedimientos set activo = false$q$) like '42501:%';
+  assert pg_temp.error_de($q$update public.metas_tiempo set horas_rojo = 99$q$) like '42501:%';
+  assert pg_temp.error_de($q$update public.estancia_esperada set dias = 1$q$) like '42501:%';
+  assert pg_temp.error_de($q$update public.cat_servicios_interconsulta set activo = false$q$) like '42501:%';
 end $$;
 select pg_temp.debe_fallar(
   $q$insert into public.cat_procedimientos (unidad_id, servicio_id, nombre, region_anatomica, complejidad)
@@ -187,7 +187,7 @@ do $$
 begin
   assert (select count(*) from public.cat_procedimientos) = (select proc_a from conteos);
   assert (select count(*) from public.cat_diagnosticos) > 0;
-  assert pg_temp.filas($q$update public.cat_procedimientos set activo = false$q$) = 0;
+  assert pg_temp.error_de($q$update public.cat_procedimientos set activo = false$q$) like '42501:%';
 end $$;
 
 select pg_temp.como('00000000-0000-0000-0000-0000000000d3');
@@ -219,36 +219,23 @@ begin
   assert (select count(*) from public.cat_diagnosticos) > 0;
   assert (select count(*) from public.cat_procedimientos) = (select proc_a from conteos);
 
-  -- Alta y edición en su servicio
-  insert into public.cat_procedimientos (unidad_id, servicio_id, nombre, region_anatomica, complejidad)
-  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-          'Procedimiento nuevo del jefe', 'otro', 'menor');
-  insert into public.estancia_esperada (unidad_id, servicio_id, cie10_prefijo, dias)
-  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'S82', 5);
-  insert into public.metas_tiempo (unidad_id, servicio_id, nombre, cie10_prefijos, horas_amarillo, horas_rojo)
-  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-          'Fractura expuesta', array['S82'], 6, 12);
-  insert into public.cat_servicios_interconsulta (unidad_id, servicio_id, nombre)
-  values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'Psiquiatría');
-
-  assert pg_temp.filas($q$update public.cat_procedimientos set activo = false
-    where nombre = 'Procedimiento nuevo del jefe'$q$) = 1, 'retira con activo';
-  assert pg_temp.filas($q$update public.metas_tiempo set horas_rojo = 36
-    where nombre = 'Fractura de cadera'$q$) = 1, 'edita la meta';
-  assert pg_temp.filas($q$update public.estancia_esperada set dias = 11 where cie10_prefijo = 'S72'$q$) = 1;
-  assert pg_temp.filas($q$update public.cat_servicios_interconsulta set activo = false
-    where nombre = 'Psiquiatría'$q$) = 1;
-  assert (select version from public.metas_tiempo where nombre = 'Fractura de cadera') = 2;
-
-  -- Nada de B
-  assert pg_temp.filas($q$update public.cat_procedimientos set activo = false
-    where servicio_id = '00000000-0000-0000-0000-0000000000b2'$q$) = 0, 'jefe A edita procedimientos B';
-  assert pg_temp.filas($q$update public.metas_tiempo set horas_rojo = 99
-    where servicio_id = '00000000-0000-0000-0000-0000000000b2'$q$) = 0, 'jefe A edita metas B';
-  assert pg_temp.filas($q$update public.estancia_esperada set dias = 1
-    where servicio_id = '00000000-0000-0000-0000-0000000000b2'$q$) = 0, 'jefe A edita estancia B';
-  assert pg_temp.filas($q$update public.cat_servicios_interconsulta set activo = false
-    where servicio_id = '00000000-0000-0000-0000-0000000000b2'$q$) = 0;
+  -- 0250: los catálogos del servicio no tienen pantalla; ni el jefe los escribe directo (ni
+  -- los suyos ni los de B). Cuando haya pantalla, irán por función.
+  assert pg_temp.error_de($q$insert into public.cat_procedimientos (unidad_id, servicio_id, nombre, region_anatomica, complejidad)
+    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
+            'Procedimiento nuevo del jefe', 'otro', 'menor')$q$) like '42501:%';
+  assert pg_temp.error_de($q$insert into public.estancia_esperada (unidad_id, servicio_id, cie10_prefijo, dias)
+    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'S82', 5)$q$) like '42501:%';
+  assert pg_temp.error_de($q$insert into public.metas_tiempo (unidad_id, servicio_id, nombre, cie10_prefijos, horas_amarillo, horas_rojo)
+    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
+            'Fractura expuesta', array['S82'], 6, 12)$q$) like '42501:%';
+  assert pg_temp.error_de($q$insert into public.cat_servicios_interconsulta (unidad_id, servicio_id, nombre)
+    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'Psiquiatría')$q$) like '42501:%';
+  assert pg_temp.error_de($q$update public.cat_procedimientos set activo = false$q$) like '42501:%';
+  assert pg_temp.error_de($q$update public.metas_tiempo set horas_rojo = 36 where nombre = 'Fractura de cadera'$q$) like '42501:%';
+  assert pg_temp.error_de($q$update public.estancia_esperada set dias = 11 where cie10_prefijo = 'S72'$q$) like '42501:%';
+  assert pg_temp.error_de($q$update public.cat_servicios_interconsulta set activo = false$q$) like '42501:%';
+  assert (select version from public.metas_tiempo where nombre = 'Fractura de cadera') = 1, 'sin cambios';
   assert not exists (select from public.metas_tiempo
                       where servicio_id = '00000000-0000-0000-0000-0000000000b2'), 'jefe A no lee B';
 

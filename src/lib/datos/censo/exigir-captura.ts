@@ -38,3 +38,19 @@ export async function capturaVigente() {
   const captura = await sesionDeCaptura(cliente).catch(() => null);
   return captura ? { cliente, captura } : null;
 }
+
+/**
+ * Para las acciones que capturan: un dispositivo sin nombre elegido va a «Elige tu nombre» en vez
+ * de recibir un error. La base tampoco lo deja (0252: app.exigir_captura pide persona declarada,
+ * pista «sin_nombre»); esto solo evita el viaje y el mensaje raro.
+ */
+export function exigirNombre(captura: SesionDeCaptura): void {
+  if (captura.tipo === "dispositivo" && !captura.personalId) redirect("/elige-nombre");
+}
+
+/** `capturaVigente` para acciones que escriben: además exige el nombre (ver `exigirNombre`). */
+export async function capturaConNombre() {
+  const s = await capturaVigente();
+  if (s) exigirNombre(s.captura);
+  return s;
+}

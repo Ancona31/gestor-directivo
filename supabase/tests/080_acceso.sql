@@ -81,6 +81,17 @@ language sql as $$
 $$;
 
 create temp table t (nombre text primary key, valor text);
+-- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
+-- devuelve la fila, como hacía la vieja.
+create or replace function pg_temp.egresar(estancia uuid, tipo public.tipo_egreso) returns public.estancias
+language plpgsql as $egr$
+declare r public.estancias;
+begin
+  perform app.fn_egresar_censo(estancia, tipo,
+    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end);
+  select * into r from public.estancias where id = estancia;
+  return r;
+end $egr$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on t to authenticated, service_role;
 
@@ -139,7 +150,9 @@ do $$
 begin
   assert (app.sesion()).id is null, 'a los 15 min sin uso deja de valer';
   assert (select estado from app.fn_estado_sesion()) = 'bloqueada';
-  assert app.fn_marcar_actividad() = 'bloqueada', 'marcar actividad no la despierta';
+  assert (select estado from app.fn_estado_sesion(true)) = 'bloqueada', 'marcar actividad no la despierta';
+  -- 0251: marcar actividad ya no se pide directo (solo por fn_estado_sesion).
+  assert pg_temp.error_de($q$select app.fn_marcar_actividad()$q$) = '42501', 'directo, no';
   assert (select count(*) from public.personal_lista) = 0, 'bloqueada no lee';
   assert pg_temp.error_de($q$select pg_temp.ingresar('Bloqueado', '5555555502')$q$) = '42501', 'bloqueada no escribe';
   assert pg_temp.error_de($q$select app.fn_definir_pin('1234')$q$) = '42501', 'ni crea su PIN';
@@ -426,14 +439,14 @@ begin
   for i in 1 .. 3 loop
     e := pg_temp.ingresar('Médico ' || i, '66666666' || lpad(i::text, 2, '0'));
   end loop;
-  perform app.fn_egresar(e, 'alta');
+  perform pg_temp.egresar(e, 'alta');
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-000000008009');
 do $$
 declare e uuid;
 begin
   e := pg_temp.ingresar('Residente', '6666666699');
-  perform app.fn_egresar(e, 'alta');
+  perform pg_temp.egresar(e, 'alta');
 end $$;
 reset role;
 do $$

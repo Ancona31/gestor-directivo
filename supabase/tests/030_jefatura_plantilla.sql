@@ -108,13 +108,16 @@ select pg_temp.debe_fallar(
   $q$delete from public.personal where id = (select id from public.personal where nombre_completo = 'Residente Prueba')$q$, 'delete de personal');
 
 -- ── Días quirúrgicos y de consulta ─────────────────────────────────────────────
-insert into public.asignaciones_semanales (unidad_id, servicio_id, personal_id, dia_semana, actividad, turno)
+-- Lo que la app escribe (jefatura/acciones.ts): día y actividad; el turno no (0250).
+insert into public.asignaciones_semanales (unidad_id, servicio_id, personal_id, dia_semana, actividad)
 values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-        '00000000-0000-0000-0000-000000000101', 2, 'quirofano', 'matutino'),
+        '00000000-0000-0000-0000-000000000101', 2, 'quirofano'),
        ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-        '00000000-0000-0000-0000-000000000101', 4, 'quirofano', 'matutino'),
+        '00000000-0000-0000-0000-000000000101', 4, 'quirofano'),
        ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-        '00000000-0000-0000-0000-000000000101', 1, 'consulta', null);
+        '00000000-0000-0000-0000-000000000101', 1, 'consulta');
+select pg_temp.debe_fallar($q$update public.asignaciones_semanales set turno = 'matutino'$q$,
+  'el turno no se escribe directo (0250)');
 select pg_temp.debe_fallar(
   $q$insert into public.asignaciones_semanales (unidad_id, servicio_id, personal_id, dia_semana, actividad)
      values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',

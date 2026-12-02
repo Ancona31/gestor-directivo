@@ -58,6 +58,37 @@ export function paredMerida(instante: Date): string {
   return new Date(instante.getTime() - DESFASE_MS).toISOString().slice(0, 19);
 }
 
+const FORMATOS_PARED = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * Hora de pared de un instante en una zona IANA dada (la de la unidad, que manda la base):
+ * "AAAA-MM-DDTHH:MM:SS". Sin zona (o con una que el navegador no conoce), la de fábrica
+ * (`ZONA_HORARIA`). Respeta el horario de verano de la zona, si lo tiene.
+ */
+export function paredEnZona(instante: Date, zona?: string | null): string {
+  const clave = zona || ZONA_HORARIA;
+  let formato = FORMATOS_PARED.get(clave);
+  if (!formato) {
+    try {
+      formato = new Intl.DateTimeFormat("en-CA", {
+        timeZone: clave,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+      });
+    } catch {
+      return paredMerida(instante);
+    }
+    FORMATOS_PARED.set(clave, formato);
+  }
+  const p = Object.fromEntries(formato.formatToParts(instante).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
+}
+
 /**
  * Inverso de `paredMerida`: una hora de pared de Mérida ("AAAA-MM-DDTHH:MM",
  * con segundos, o "AAAA-MM-DD" para la medianoche) al instante que le

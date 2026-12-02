@@ -81,7 +81,7 @@ export function aparienciaDeEvento(evento: EventoCalendario): Apariencia {
     case "cirugia":
       return { clases: base, icono, ...ESTADO_CIRUGIA[evento.estado] };
     case "ausencia": {
-      const motivo = MOTIVO[evento.motivo];
+      const motivo = evento.motivo ? MOTIVO[evento.motivo] : "Ausente";
       return evento.estado === "con_suplente"
         ? {
             clases: base,

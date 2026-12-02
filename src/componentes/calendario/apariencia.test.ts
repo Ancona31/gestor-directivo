@@ -65,6 +65,12 @@ describe("aparienciaDeEvento", () => {
     ).toBe("Vacaciones, cubre Dra. Prueba Tres");
   });
 
+  it("ausencia ajena sin motivo (quien mira no es el jefe ni la persona): solo «Ausente»", () => {
+    expect(aparienciaDeEvento({ ...ausencia, motivo: null }).etiquetaEstado).toBe(
+      "Ausente, sin suplente",
+    );
+  });
+
   it("tono de insignia por estado", () => {
     expect(aparienciaDeEvento({ ...cirugia, estado: "falta_material" }).tono).toBe("rojo");
     expect(aparienciaDeEvento({ ...cirugia, estado: "lista" }).tono).toBe("verde");

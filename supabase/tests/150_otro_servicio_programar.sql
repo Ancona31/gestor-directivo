@@ -101,9 +101,10 @@ begin
   -- Ortopedia: la cama MI-214 sigue libre para un paciente propio (no es del catálogo de Ortopedia).
   perform pg_temp.guardar('o1', pg_temp.ingresar('Orto1', '1500000003', 'urgencias', '101'));
   perform pg_temp.guardar('o2', pg_temp.ingresar('Orto2', '1500000004', 'urgencias', 'MI-214'));
-  -- Ocupación: las de otro servicio no cuentan.
+  -- Ocupación: las de otro servicio no cuentan; MI-214 escrita para un paciente propio está fuera
+  -- del catálogo: cuenta como prestada, no como cama propia (0243).
   select * into o from app.ocupacion_servicio('00000000-0000-0000-0000-0000000150b1');
-  assert o.estancias_activas = 2 and o.en_cama_ajena = 2, o::text;
+  assert o.estancias_activas = 1 and o.en_cama_ajena = 2 and o.fuera_de_catalogo = 1 and o.carga_real = 4, o::text;
   -- La fila del censo trae la cama real y la marca de ajena.
   select app.censo_fila(e) into f from public.estancias e where e.id = pg_temp.k('mi');
   assert f ->> 'cama' = 'mi-214' and (f ->> 'cama_ajena')::boolean, f::text;
@@ -124,7 +125,8 @@ begin
   assert (pg_temp.e(pg_temp.k('o1'))).estado = 'en_evolucion';
   assert pg_temp.abiertos(pg_temp.k('o1'), 'a_cargo_otro_servicio') = 1;
   select * into o from app.ocupacion_servicio('00000000-0000-0000-0000-0000000150b1');
-  assert o.estancias_activas = 1 and o.en_cama_ajena = 3, o::text;
+  -- (0243) o2, en MI-214 fuera del catálogo, es prestada; o1 queda «a cargo de otro» aparte.
+  assert o.estancias_activas = 0 and o.en_cama_ajena = 3 and o.a_cargo_de_otro = 1 and o.fuera_de_catalogo = 1, o::text;
   assert app.camas_libres('00000000-0000-0000-0000-0000000150b1') ? '101', 'la 101 quedó libre';
   -- La fila del censo: a cargo de otro servicio (actualización diaria).
   assert (select app.censo_fila(e) -> 'a_cargo_otro_servicio' ->> 'servicio' from public.estancias e
@@ -171,7 +173,7 @@ begin
   r := app.fn_regresa_ortopedia(pg_temp.k('mi'), '105');
   assert r ->> 'cama' = '105' and not (r ->> 'cama_ajena')::boolean, r::text;
   select * into o from app.ocupacion_servicio('00000000-0000-0000-0000-0000000150b1');
-  assert o.estancias_activas = 4 and o.en_cama_ajena = 1, o::text;
+  assert o.estancias_activas = 3 and o.en_cama_ajena = 1 and o.fuera_de_catalogo = 1, o::text;  -- (MI-214: prestada, 0243)
 end $$;
 
 -- Deshacer: solo quien lo hizo (o el jefe) y solo en su plazo.

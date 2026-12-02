@@ -4,6 +4,7 @@
 -- (del servicio o prestada) se cierra guardando cuánto duró; salir de la unidad la pausa y regresar
 -- sin cama la reabre con su hora; deshacer (10 min) la reabre; egreso y pase a otro servicio la
 -- cierran; umbral del jefe; fila del censo; sin escritura directa; la unidad vecina no ve ni toca.
+-- (0242: regresar de fuera abre un tramo nuevo que continúa al anterior; ver 242_esperas_por_tramo.)
 begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
@@ -76,6 +77,17 @@ create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-000000
                                 app.crear_enlace('00000000-0000-0000-0000-0000000182b2', 'personal') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000182d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000182d2', null, null)).id;
+-- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
+-- devuelve la fila, como hacía la vieja.
+create or replace function pg_temp.egresar(estancia uuid, tipo public.tipo_egreso) returns public.estancias
+language plpgsql as $egr$
+declare r public.estancias;
+begin
+  perform app.fn_egresar_censo(estancia, tipo,
+    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end);
+  select * into r from public.estancias where id = estancia;
+  return r;
+end $egr$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
 
@@ -91,7 +103,7 @@ begin
   assert not has_table_privilege('service_role', 'public.esperas_de_cama', 'DELETE, TRUNCATE');
   assert has_function_privilege('authenticated', 'app.fn_espera_cama(uuid, text, timestamptz, boolean)', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.fn_espera_cama(uuid, text, timestamptz, boolean)', 'EXECUTE');
-  assert not has_function_privilege('authenticated', 'app.sincronizar_espera_cama(uuid, timestamptz)', 'EXECUTE');
+  assert not has_function_privilege('authenticated', 'app.sincronizar_espera_cama(uuid, timestamptz, timestamptz, text)', 'EXECUTE');
   assert (app.censo_valores_de_fabrica() ->> 'espera_cama_alerta_horas')::integer = 8;
   assert (app.config_censo('00000000-0000-0000-0000-0000000182b1') ->> 'espera_cama_alerta_horas')::integer = 8;
   assert app.umbral_espera_cama('00000000-0000-0000-0000-0000000182b1') = 8;
@@ -172,7 +184,8 @@ end $$;
 -- Pasados 10 minutos, volver a quedar sin cama es una espera nueva.
 reset role;
 alter table public.esperas_de_cama disable trigger fijo;
-update public.esperas_de_cama set hasta = hasta - interval '11 minutes', desde = desde - interval '11 minutes'
+update public.esperas_de_cama set hasta = hasta - interval '11 minutes', desde = desde - interval '11 minutes',
+       cierre_registrado_en = cierre_registrado_en - interval '11 minutes'  -- (0242: el plazo se mide con él)
  where estancia_id = pg_temp.k('u1');
 alter table public.esperas_de_cama enable trigger fijo;
 set local role authenticated;
@@ -192,8 +205,11 @@ begin
   a := pg_temp.ultima(pg_temp.k('u2'));
   assert a.cierre = 'fuera' and pg_temp.abierta(pg_temp.k('u2')) is null, a::text;
   perform app.fn_regreso_a_unidad(pg_temp.k('u2'));
+  -- (0242) Regresar sin cama abre un tramo nuevo que continúa al anterior (el tiempo fuera no
+  -- cuenta como espera); lo que se ve sigue contando desde su hora y en su lugar.
   a := pg_temp.abierta(pg_temp.k('u2'));
-  assert a.id = id2 and a.desde = desde2 and a.ubicacion = 'Pasillo 1', a::text;
+  assert a.id <> id2 and a.continua_de = id2 and a.origen = 'regreso_fuera' and a.ubicacion = 'Pasillo 1', a::text;
+  assert (pg_temp.fila(pg_temp.k('u2')) -> 'espera_cama' ->> 'desde')::timestamptz = desde2;
   -- Con cama que se libera al salir (0191): al regresar sin cama libre, espera nueva desde el regreso.
   perform app.fn_sale_de_unidad(pg_temp.k('p1'), 'HGZ de prueba', 'estudio', null, now() - interval '20 minutes',
                                 null, false);
@@ -236,7 +252,7 @@ end $$;
 do $$
 declare a public.esperas_de_cama;
 begin
-  perform app.fn_egresar(pg_temp.k('u3'), 'alta');
+  perform pg_temp.egresar(pg_temp.k('u3'), 'alta');
   a := pg_temp.ultima(pg_temp.k('u3'));
   assert a.cierre = 'egreso' and a.cama is null, a::text;
   perform app.fn_deshacer_egreso(pg_temp.k('u3'));

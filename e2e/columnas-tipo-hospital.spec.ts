@@ -40,7 +40,9 @@ type Motor = "chromium" | "webkit";
 
 async function lanzar(motor: Motor): Promise<Browser> {
   if (motor === "webkit")
-    return webkit.launch({ executablePath: existsSync(WEBKIT_LOCAL) ? WEBKIT_LOCAL : undefined });
+    return webkit.launch({
+      executablePath: !process.env.CI && existsSync(WEBKIT_LOCAL) ? WEBKIT_LOCAL : undefined,
+    });
   return chromium.launch({
     executablePath: !process.env.CI && existsSync(SHELL_LOCAL) ? SHELL_LOCAL : undefined,
   });
@@ -127,18 +129,62 @@ function ordenGuardado(j: Jefatura): string[] | null {
   return v ? (JSON.parse(v) as string[]) : null;
 }
 
-/** Arrastre real con el ratón: toma el centro de `desde` y suelta en el borde izquierdo de `hasta`. */
+/**
+ * Punto de un encabezado donde el ratón lo toca DE VERDAD: el centro (`"centro"`) o 3 px después
+ * de su borde izquierdo (`"inicio"`), con su caja quieta durante dos cuadros y con ese punto
+ * dentro de lo que se ve de él (`elementFromPoint` cae en el encabezado). La tabla se desplaza a
+ * lo ancho y un encabezado puede quedar cortado por el borde del área con scroll: la caja de
+ * `boundingBox()` sigue midiendo la parte oculta, y su centro puede caer fuera, en el margen de la
+ * página. Así fallaba el arrastre en WebKit del CI (PR 24): con sus fuentes el centro de
+ * «Diagnóstico» caía entre 3 px antes y 3 px después del borde derecho visible (según lo ancho del
+ * nombre ficticio), el ratón bajaba fuera de la tabla y no había arrastre.
+ */
+async function puntoTocable(
+  el: Locator,
+  donde: "centro" | "inicio",
+): Promise<{ x: number; y: number }> {
+  let punto: { x: number; y: number } | null = null;
+  await expect
+    .poll(
+      async () => {
+        punto = await el.evaluate(
+          (th, d) =>
+            new Promise<{ x: number; y: number } | null>((listo) => {
+              const r0 = th.getBoundingClientRect();
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => {
+                  const r = th.getBoundingClientRect();
+                  if (r.x !== r0.x || r.y !== r0.y || r.width !== r0.width) return listo(null);
+                  const x = d === "centro" ? r.x + r.width / 2 : r.x + 3;
+                  const y = r.y + r.height / 2;
+                  const tocado = document.elementFromPoint(x, y);
+                  listo(tocado && th.contains(tocado) ? { x, y } : null);
+                }),
+              );
+            }),
+          donde,
+        );
+        return punto;
+      },
+      { message: "el encabezado no está quieto y a la vista donde el ratón lo tocaría" },
+    )
+    .not.toBeNull();
+  return punto!;
+}
+
+/**
+ * Arrastre real con el ratón, como el jefe: primero ve entero el encabezado que toma (la tabla se
+ * desplaza a lo ancho), lo toma por el centro y lo suelta 3 px después del borde izquierdo de
+ * `hasta`. Los dos puntos se comprueban tocables (ver `puntoTocable`).
+ */
 async function arrastrar(page: Page, desde: Locator, hasta: Locator, foto?: string) {
-  const a = (await desde.boundingBox())!;
-  const b = (await hasta.boundingBox())!;
-  const y = a.y + a.height / 2;
-  await page.mouse.move(a.x + a.width / 2, y);
+  await desde.scrollIntoViewIfNeeded();
+  const a = await puntoTocable(desde, "centro");
+  const b = await puntoTocable(hasta, "inicio");
+  await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   const pasos = 14;
-  for (let i = 1; i <= pasos; i++) {
-    const x = a.x + a.width / 2 + ((b.x + 3 - (a.x + a.width / 2)) * i) / pasos;
-    await page.mouse.move(x, y);
-  }
+  for (let i = 1; i <= pasos; i++) await page.mouse.move(a.x + ((b.x - a.x) * i) / pasos, a.y);
   if (foto) await captura(page, foto);
   await page.mouse.up();
 }
@@ -310,10 +356,14 @@ for (const motor of ["chromium", "webkit"] as const)
         .toEqual(["diagnostico", "nss", "agregado"]);
 
       // Escape a media arrastrada: no cambia nada.
-      const a = (await encabezado(page, "medico").boundingBox())!;
-      await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+      // (Antes se tomaba el centro de «Médico» sin mirar si se veía: quedaba fuera de la tabla
+      // y la comprobación pasaba sin arrastre. Ahora se toma donde se ve y se exige que arranque.)
+      await encabezado(page, "medico").scrollIntoViewIfNeeded();
+      const a = await puntoTocable(encabezado(page, "medico"), "centro");
+      await page.mouse.move(a.x, a.y);
       await page.mouse.down();
-      await page.mouse.move(a.x - 200, a.y + a.height / 2, { steps: 6 });
+      await page.mouse.move(a.x - 200, a.y, { steps: 6 });
+      await expect(page.locator("thead th[data-arrastrada]")).toHaveCount(1);
       await page.keyboard.press("Escape");
       await page.mouse.up();
       await expect

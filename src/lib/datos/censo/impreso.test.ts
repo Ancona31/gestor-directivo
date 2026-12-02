@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import type { CensoCrudo, FilaCenso } from "@/lib/dominio/censo";
+import type { CensoCrudo, FilaCenso, OcupacionCruda } from "@/lib/dominio/censo";
 import { AHORA, filaPrueba, horasAntes } from "@/lib/dominio/censo/fixtura.test-util";
 import { marcaDePie } from "@/lib/marca";
 import { ErrorImpreso, generarCensoImpreso } from "@/lib/servidor/censo-impreso";
@@ -45,7 +45,7 @@ function primeraHojaEnPixeles(pdf: Buffer) {
 
 const SERVICIO = { id: "00000000-0000-4000-8000-00000000000a", nombre: "Ortopedia Prueba" };
 
-function crudo(pacientes: FilaCenso[]): CensoCrudo {
+function crudo(pacientes: FilaCenso[], ocupacion: Partial<OcupacionCruda> = {}): CensoCrudo {
   return {
     fecha_bitacora: "2026-11-29",
     desde: "2026-11-29T13:00:00Z",
@@ -58,6 +58,7 @@ function crudo(pacientes: FilaCenso[]): CensoCrudo {
       en_cama_ajena: 0,
       camas_censables: 30,
       porcentaje: null,
+      ...ocupacion,
     },
     contadores_base: { ingresos: 3, egresos: 1, cirugias_realizadas: 1 },
     pacientes,
@@ -103,103 +104,110 @@ const fila = (n: number, cambios: Partial<FilaCenso> = {}): FilaCenso => {
 /** Un censo variado: camas fuera de orden, sin cama, cama de otro servicio, grave, fuera… */
 function censoVariado() {
   return armarCenso(
-    crudo([
-      fila(1, {
-        cama: "10",
-        envio_tercer_nivel: { fecha: "2026-11-29T18:00:00+00:00", folio: "F-1" },
-      }),
-      fila(2, { cama: null, ingreso_en: horasAntes(5) }),
-      fila(3, {
-        cama: "2",
-        diagnostico: {
-          cie10: "s52.5",
-          descripcion: "Fractura de radio",
-          texto: "Fractura de radio distal",
-          lado: "izquierdo",
-        },
-        comorbilidades: ["hipertension", "otra"],
-        comorbilidad_otra: "EPOC",
-        fuera: {
-          id: "s-1",
-          destino: "HGZ 1",
-          motivo: "estudio",
-          motivo_texto: null,
-          salio_en: horasAntes(2),
-          creado_en: horasAntes(2),
-          cierre: null,
-          cerrada_en: null,
-          cierre_registrado_en: null,
-          creado_por: null,
-          cerrada_por: null,
-        },
-        cirugia: {
-          id: "cx-1",
-          estado: "realizada",
-          entrada_quirofano: horasAntes(26),
-          salida_quirofano: horasAntes(25),
-          sangrado_ml: 50,
-          procedimiento: "Osteosíntesis de radio distal",
-          salida: null,
-        },
-      }),
-      fila(4, {
-        cama: "305-B",
-        cama_ajena: true,
-        via_ingreso: "otro_servicio",
-        a_cargo_otro_servicio: {
-          pendiente_id: "pa-4",
-          motivo: "Manejo conjunto",
-          servicio: "Medicina interna",
-          desde: horasAntes(40),
-          ultima_actualizacion: null,
-          actualizado_hoy: false,
-        },
-      }),
-      fila(5, { cama: "1", grave: true, grave_motivo: "Choque hipovolémico" }),
-      fila(6, {
-        cama: "3",
-        pendientes: [
-          {
-            id: "pd-6",
-            tipo: "programar_cirugia",
-            descripcion: null,
-            origen: "regla",
-            datos: {},
-            creado_en: horasAntes(10),
-            anterior_id: null,
+    crudo(
+      [
+        fila(1, {
+          cama: "10",
+          envio_tercer_nivel: { fecha: "2026-11-29T18:00:00+00:00", folio: "F-1" },
+        }),
+        fila(2, { cama: null, ingreso_en: horasAntes(5) }),
+        fila(3, {
+          cama: "2",
+          diagnostico: {
+            cie10: "s52.5",
+            descripcion: "Fractura de radio",
+            texto: "Fractura de radio distal",
+            lado: "izquierdo",
           },
-          {
-            id: "pd-7",
-            tipo: "curacion",
-            descripcion: null,
-            origen: "manual",
-            datos: {},
-            creado_en: horasAntes(3),
-            anterior_id: null,
+          comorbilidades: ["hipertension", "otra"],
+          comorbilidad_otra: "EPOC",
+          fuera: {
+            id: "s-1",
+            destino: "HGZ 1",
+            motivo: "estudio",
+            motivo_texto: null,
+            salio_en: horasAntes(2),
+            creado_en: horasAntes(2),
+            cierre: null,
+            cerrada_en: null,
+            cierre_registrado_en: null,
+            creado_por: null,
+            cerrada_por: null,
           },
-        ],
-        programar: {
-          pendiente_id: "pd-6",
-          desde: horasAntes(10),
-          condicion: "condicionado",
-          motivos: [],
-          ahora: { cumple: false, motivos: [] },
-          confirmado_en: null,
-          confirmado_por: null,
-          faltantes: [
+          cirugia: {
+            id: "cx-1",
+            estado: "realizada",
+            entrada_quirofano: horasAntes(26),
+            salida_quirofano: horasAntes(25),
+            sangrado_ml: 50,
+            procedimiento: "Osteosíntesis de radio distal",
+            salida: null,
+          },
+        }),
+        fila(4, {
+          cama: "305-B",
+          cama_ajena: true,
+          via_ingreso: "otro_servicio",
+          a_cargo_otro_servicio: {
+            pendiente_id: "pa-4",
+            motivo: "Manejo conjunto",
+            servicio: "Medicina interna",
+            desde: horasAntes(40),
+            ultima_actualizacion: null,
+            actualizado_hoy: false,
+          },
+        }),
+        fila(5, { cama: "1", grave: true, grave_motivo: "Choque hipovolémico" }),
+        fila(6, {
+          cama: "3",
+          pendientes: [
             {
-              id: "f-1",
-              tipo: "otro",
+              id: "pd-6",
+              tipo: "programar_cirugia",
               descripcion: null,
-              faltante: "mas_laboratorios",
-              creado_en: horasAntes(9),
+              origen: "regla",
+              datos: {},
+              creado_en: horasAntes(10),
+              anterior_id: null,
+            },
+            {
+              id: "pd-7",
+              tipo: "curacion",
+              descripcion: null,
+              origen: "manual",
+              datos: {},
+              creado_en: horasAntes(3),
+              anterior_id: null,
             },
           ],
-          veces_condicionado: 1,
-          historial: [],
-        },
-      }),
-    ]),
+          programar: {
+            pendiente_id: "pd-6",
+            desde: horasAntes(10),
+            condicion: "condicionado",
+            motivos: [],
+            ahora: { cumple: false, motivos: [] },
+            confirmado_en: null,
+            confirmado_por: null,
+            faltantes: [
+              {
+                id: "f-1",
+                tipo: "otro",
+                descripcion: null,
+                faltante: "mas_laboratorios",
+                creado_en: horasAntes(9),
+              },
+            ],
+            veces_condicionado: 1,
+            historial: [],
+          },
+        }),
+      ],
+      {
+        // Lo que da la base para estas filas (app.ocupacion_servicio, 0243): una ajena, una esperando.
+        en_cama_ajena: 1,
+        en_espera_cama: 1,
+      },
+    ),
     AHORA,
   );
 }
@@ -455,9 +463,7 @@ function censoGrande(): CensoCrudo {
 describe("generar el censo impreso (servidor)", () => {
   it("lee con la sesión, registra la exportación del servicio y dibuja; 45 pacientes en varias hojas", async () => {
     const { cliente, rpcs } = clienteFalso(censoGrande());
-    const inicio = performance.now();
     const r = await generarCensoImpreso(cliente, undefined, AHORA);
-    const ms = performance.now() - inicio;
 
     expect(rpcs.map((x) => x.nombre).sort()).toEqual([
       "censo_del_dia",
@@ -474,8 +480,6 @@ describe("generar el censo impreso (servidor)", () => {
     });
     expect(r.archivo).toBe("censo-2026-11-29.pdf");
     expect(r.pacientes).toBe(45);
-    // Objetivo < 2 s en local (lo medido va al reporte); margen para el CI.
-    expect(ms).toBeLessThan(8_000);
 
     const hojas = textoPDF(r.pdf);
     expect(hojas.length).toBeGreaterThanOrEqual(2);
@@ -494,7 +498,32 @@ describe("generar el censo impreso (servidor)", () => {
     expect(todo).toContain("DATOS DE PRUEBA");
     // Cada paciente aparece una sola vez: ninguna fila se parte ni se repite entre hojas.
     expect(todo.match(/Paciente Prueba 01\b/g)).toHaveLength(1);
-  }, 30_000);
+  }, 60_000);
+
+  /**
+   * El costo de dibujar 45 pacientes, medido en TIEMPO DE CPU de este proceso, no en reloj de
+   * pared: con la máquina cargada (otros procesos, otros trabajadores de vitest) el reloj de pared
+   * crece con la espera en la cola del sistema y la prueba fallaba sin que el impreso fuera más
+   * lento (10.3 s de pared con carga 15–35 en 4 núcleos; 12/12 en verde sola). El tiempo de CPU
+   * solo cuenta lo que el impreso trabaja: si alguien lo vuelve 4× más caro (objetivo < 2 s en
+   * local), falla igual con o sin carga. La primera corrida calienta fuentes y módulos y no cuenta.
+   */
+  it("dibujar 45 pacientes cuesta menos de 8 s de CPU (sin depender de la carga de la máquina)", async () => {
+    const { cliente } = clienteFalso(censoGrande());
+    await generarCensoImpreso(cliente, undefined, AHORA);
+    const pared = performance.now();
+    const cpu = process.cpuUsage();
+    const r = await generarCensoImpreso(clienteFalso(censoGrande()).cliente, undefined, AHORA);
+    const usado = process.cpuUsage(cpu);
+    const msCpu = (usado.user + usado.system) / 1000;
+    const msPared = performance.now() - pared;
+    expect(r.pacientes).toBe(45);
+    // Lo medido, para el reporte (no es aserción): la pared incluye la espera por la carga.
+    console.info(
+      `impreso 45 pacientes: ${Math.round(msCpu)} ms de CPU, ${Math.round(msPared)} ms de pared`,
+    );
+    expect(msCpu).toBeLessThan(8_000);
+  }, 120_000);
 
   it("sin fondos: todo en grises (ninguna tinta de color) y sin bandas oscuras", async () => {
     const { cliente } = clienteFalso(

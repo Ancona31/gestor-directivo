@@ -36,6 +36,7 @@ UNIDAD="$(uuid)"; SERVICIO="$(uuid)"; SERVICIO2="$(uuid)"
 D=(); for _ in 1 2 3 4 5 6 7; do D+=("$(uuid)"); done
 D1="${D[0]}"; D2="${D[1]}"; JEFE="$(uuid)"; PJEFE="$(uuid)"
 M=(); for _ in 1 2 3; do M+=("$(uuid)"); done
+RES1="$(uuid)"; RES2="$(uuid)"
 CICLOS="${CLINICO_CICLOS:-120}"
 CORRIDA="${SERVICIO:0:8}"
 
@@ -61,6 +62,15 @@ delete from auth.users where id in ('${D[0]}', '${D[1]}', '${D[2]}', '${D[3]}', 
 delete from auditoria.cambios where cadena_id in ('$SERVICIO', '$SERVICIO2');
 delete from auditoria.cadenas where cadena_id in ('$SERVICIO', '$SERVICIO2');
 SQL
+  # Barrido de toda tabla con unidad_id y cero huérfanas (hallazgo 12: la lista de arriba no
+  # conocía esperas_de_cama). Si queda algo, el guion falla.
+  local barrido; barrido="$(mktemp)"
+  if ! q -v unidades="$UNIDAD" -f "$(dirname "$0")/lib/barrer_unidades.sql" >/dev/null 2>"$barrido"; then
+    echo "  ✗ limpieza: $(grep -m1 -oE 'Quedaron.*|ERROR.*' "$barrido")"
+    rm -rf "$TMP" "$barrido"
+    exit 1
+  fi
+  rm -f "$barrido"
   rm -rf "$TMP"
 }
 trap limpiar EXIT
@@ -83,6 +93,18 @@ for i in 0 1 2 3 4 5; do
 done
 TOKEN2="$(q -c "select app.crear_enlace('$SERVICIO2', 'personal')")"
 q -c "select (app.canjear_enlace('$TOKEN2', '${D[6]}', 'concurrencia', null)).id" >/dev/null
+# 0252: capturar exige persona declarada: una residente por servicio.
+q <<SQL >/dev/null
+begin;  -- persona y datos propios juntos (0171)
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('$RES1', '$UNIDAD', '$SERVICIO', 'residente', 'Residente Concurrencia'),
+  ('$RES2', '$UNIDAD', '$SERVICIO2', 'residente', 'Residente Concurrencia Dos');
+insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values
+  ('$RES1', '$UNIDAD', '$SERVICIO', 'R2'), ('$RES2', '$UNIDAD', '$SERVICIO2', 'R2');
+update public.sesiones_dispositivo set personal_declarado_id = case servicio_id when '$SERVICIO' then '$RES1'::uuid else '$RES2'::uuid end
+ where unidad_id = '$UNIDAD';
+commit;
+SQL
 
 BARRERA=$((RANDOM + 200000))
 abrir_barrera_en() { q -c "select pg_advisory_lock($BARRERA)" -c "select pg_sleep($1)" >/dev/null & }
@@ -157,13 +179,13 @@ bloqueos() { cat "$@" | grep -c 'deadlock detected' || true; }
 
 echo "d) ingresos cruzados entre dos servicios sobre personas del otro ($CICLOS ciclos c/u)"
 NSS_D1="2222222222"; NSS_D2="3333333333"
-{ como "${D[0]}"; echo "select app.fn_egresar((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S1', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$NSS_D1', p_agregado => '1M1966OR', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta') is null;"; } | q >/dev/null
-{ como "${D[6]}"; echo "select app.fn_egresar((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S2', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$NSS_D2', p_agregado => '1M1966OR', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta') is null;"; } | q >/dev/null
+{ como "${D[0]}"; echo "select app.fn_egresar_censo((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S1', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$NSS_D1', p_agregado => '1M1966OR', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta', 'propios_medios') is null;"; } | q >/dev/null
+{ como "${D[6]}"; echo "select app.fn_egresar_censo((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S2', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$NSS_D2', p_agregado => '1M1966OR', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta', 'propios_medios') is null;"; } | q >/dev/null
 cruzado() { # $1 dispositivo, $2 NSS de la persona del otro servicio, $3 etiqueta
   como "$1"
   for i in $(seq "$CICLOS"); do
     echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Persona', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$2', p_agregado => '1M1966OR', p_edad_al_ingreso => 50, p_alergias => array['$3$i'], p_telefono => '9990000000') ->> 'estancia_id' as e \\gset"
-    echo "select app.fn_egresar(:'e', 'alta') is null;"
+    echo "select app.fn_egresar_censo(:'e', 'alta', 'propios_medios') is null;"
   done
 }
 cruzado "${D[6]}" "$NSS_D1" x | psql -X -q -At > "$TMP/d1.out" 2>&1 &
@@ -182,10 +204,11 @@ rafaga() { # $1 dispositivo, $2 NSS (vacío = persona nueva en cada ciclo)
   como "$1"
   for i in $(seq "$CICLOS"); do
     echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Persona', 'urgencias', $nss p_agregado => '1M1966OR', p_diagnostico_texto => 'Fractura', p_edad_al_ingreso => 50) ->> 'estancia_id' as e \\gset"
-    echo "update public.estancias set estado = 'listo_para_programar' where id = :'e';"
-    echo "select app.fn_egresar(:'e', 'alta') is null;"
+    # 0250: el cambio de estado va por su función (ya no hay update directo).
+    echo "select app.fn_cambiar_estado(:'e', 'en_evolucion', 'Vigilancia') is null;"
+    echo "select app.fn_egresar_censo(:'e', 'alta', 'propios_medios') is null;"
     echo "select app.fn_deshacer_egreso(:'e') is null;"
-    echo "select app.fn_egresar(:'e', 'defuncion') is null;"
+    echo "select app.fn_egresar_censo(:'e', 'defuncion') is null;"
   done
 }
 rafaga "${D[0]}" "$NSS_E" | psql -X -q -At > "$TMP/e0.out" 2>&1 &
@@ -196,7 +219,7 @@ n=$(bloqueos "$TMP"/e*.out)
 [[ "$n" == 0 ]] && bien "sin bloqueos mutuos" || falla "$n bloqueo(s) mutuo(s)"
 # Solo se esperan los rechazos de negocio de la carrera sobre la misma persona.
 raros=$(cat "$TMP"/e*.out | grep ERROR | grep -v -e 'ya tiene otra estancia activa' -e 'no está egresada' \
-  -e 'ya está egresada' | grep -vc deadlock || true)
+  -e 'ya está egresada' -e 'ya egresó del censo' | grep -vc deadlock || true)
 [[ "$raros" == 0 ]] && bien "solo rechazos de negocio esperados" || { falla "$raros error(es) inesperado(s)"; cat "$TMP"/e*.out | grep ERROR | grep -v -e 'otra estancia' -e 'egresada' | sort | uniq -c | head -5; }
 activas=$(q -c "select coalesce(max(n), 0) from (select count(*) n from public.estancias
   where unidad_id = '$UNIDAD' and egreso_en is null group by paciente_id) x")

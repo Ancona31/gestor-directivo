@@ -146,8 +146,10 @@ begin
   assert t.numero = 3 and t.fuera_de_cupo and t.canal = 'jefe', 'válvula: número 3, marcado';
   assert (select count(*) from public.turnos) = 3, 'el jefe ve los turnos';
   assert (select string_agg(numero::text, ',' order by numero) from public.turnos) = '1,2,3';
-  -- Cerrar un turno libera al paciente para pedir otro
-  update public.turnos set cerrado_en = now() where numero = 1;
+  -- 0250: los turnos no se cierran ni se llaman por la tabla (la app aún no tiene esa pantalla;
+  -- cuando la tenga, irá por función).
+  assert pg_temp.error_de($q$update public.turnos set cerrado_en = now() where numero = 1$q$) = '42501',
+    'cerrar directo';
   assert pg_temp.error_de($q$delete from public.turnos$q$) = '42501', 'sin delete';
 end $$;
 

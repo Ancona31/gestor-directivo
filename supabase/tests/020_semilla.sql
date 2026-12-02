@@ -87,7 +87,10 @@ begin
             and medico_tratante_id = '5e3d0000-0000-4000-8000-000000000212') = 1, 'consulta externa con su médico';
   assert (select count(*) from public.estancias where servicio_id = s and egreso_en is null
             and app.dias_estancia(estancias) > 7) >= 3, 'estancias prolongadas';
-  assert (select o.estancias_activas = 23 and o.en_cama_ajena = 1 and o.camas_censables = 24
+  -- (0243) Camas propias 20 de 24; los 2 que esperan cama y la cama fuera del catálogo ya no
+  -- cuentan como cama propia (antes: 23); la carga real cuenta a los 24.
+  assert (select o.estancias_activas = 20 and o.en_cama_ajena = 1 and o.camas_censables = 24
+                 and o.en_espera_cama = 2 and o.fuera_de_catalogo = 1 and o.carga_real = 24
             from app.ocupacion_servicio(s) o), 'ocupación';
 
   -- Reingreso detectado por la base, con su médico anterior

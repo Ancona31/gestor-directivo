@@ -131,6 +131,20 @@ select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b
   '00000000-0000-0000-0000-0000000000d5', null, null)).id;
 select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b3', 'personal'),
   '00000000-0000-0000-0000-0000000000d6', null, null)).id;
+-- 0252: capturar exige persona declarada. Cada dispositivo personal eligió su nombre (lo que
+-- hace /elige-nombre con app.declarar_personal); B y b3 tienen su residente.
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000000c4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', 'residente', 'Residente Prueba B'),
+  ('00000000-0000-0000-0000-0000000000c5', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b3', 'residente', 'Residente Prueba Cirugía');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000000c4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', null, 'R2'),
+  ('00000000-0000-0000-0000-0000000000c5', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b3', null, 'R2');
+update public.sesiones_dispositivo s
+   set personal_declarado_id = v.persona
+  from (values ('00000000-0000-0000-0000-0000000000d1'::uuid, '00000000-0000-0000-0000-0000000000c3'::uuid),
+               ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000c4'),
+               ('00000000-0000-0000-0000-0000000000d6', '00000000-0000-0000-0000-0000000000c5')) v (sesion, persona)
+ where s.id = v.sesion;
 
 -- ── Restricciones de tabla (como superusuario) ─────────────────────────────────
 select pg_temp.debe_fallar(
@@ -153,6 +167,17 @@ select pg_temp.debe_fallar(
 -- ── Ingreso desde el dispositivo personal de A ─────────────────────────────────
 -- Desde 0015 las funciones nuevas nacen sin EXECUTE para PUBLIC (también las de pg_temp):
 -- las ayudas de esta prueba se abren a los roles que la prueba suplanta.
+-- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
+-- devuelve la fila, como hacía la vieja.
+create or replace function pg_temp.egresar(estancia uuid, tipo public.tipo_egreso) returns public.estancias
+language plpgsql as $egr$
+declare r public.estancias;
+begin
+  perform app.fn_egresar_censo(estancia, tipo,
+    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end);
+  select * into r from public.estancias where id = estancia;
+  return r;
+end $egr$;
 grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
@@ -281,24 +306,39 @@ select pg_temp.debe_fallar($q$update public.pacientes set servicio_id = '0000000
   'cambiar servicio del paciente');
 select pg_temp.debe_fallar($q$update public.pacientes set fusionado_en_id = id$q$, 'fusión directa');
 
--- Lo permitido: datos clínicos de la estancia activa y del paciente
+-- 0250: ni lo que antes se permitía (datos clínicos de la estancia activa y del paciente) se
+-- escribe directo; va por sus funciones, que suben la versión igual.
 do $$
 begin
-  assert pg_temp.filas($q$update public.estancias set cama = '14B' where id = pg_temp.k('e_titular')$q$) = 1;
-  assert pg_temp.filas($q$update public.pacientes set tipo_sangre = 'O+' where id = pg_temp.k('titular')$q$) = 1;
+  assert pg_temp.error_de($q$update public.estancias set cama = '14B' where id = pg_temp.k('e_titular')$q$) like '42501:%';
+  assert pg_temp.error_de($q$update public.pacientes set tipo_sangre = 'O+' where id = pg_temp.k('titular')$q$) like '42501:%';
+  perform app.fn_cambiar_cama(pg_temp.k('e_titular'), '14B');
+  assert (select cama from public.estancias where id = pg_temp.k('e_titular')) = '14B';
   assert (select version from public.estancias where id = pg_temp.k('e_titular')) = 2, 'versión sube';
+  assert pg_temp.error_de(format($q$select app.fn_cambiar_estado(%L, 'alta_demorada')$q$, pg_temp.k('e_titular')))
+         like '22023:%', 'alta demorada sin causa';
+end $$;
+-- Las restricciones de la tabla siguen (como dueño: la app ya no llega a la tabla).
+reset role;
+do $$
+begin
   assert pg_temp.error_de($q$update public.estancias set estado = 'alta_demorada', estado_manual = true
     where id = pg_temp.k('e_titular')$q$) like '23514:%', 'alta demorada sin causa';
   assert pg_temp.error_de($q$update public.estancias set estado = 'listo_para_alta'
     where id = pg_temp.k('e_titular')$q$) like '23514:%', 'listo para alta no se deduce';
 end $$;
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 
 -- ── Historial de estados sin huecos ni traslapes, egreso y deshacer antes del corte ──
+reset role;
 do $$
 declare
   e uuid := pg_temp.k('e_titular');
   huecos integer;
 begin
+  -- Los cambios de estado se escriben como dueño (0250: la app ya no escribe la tabla; lo que se
+  -- prueba aquí es el historial que lleva el disparador, sea quien sea quien cambie).
   update public.estancias set estado = 'listo_para_programar' where id = e;
   update public.estancias set estado = 'programado' where id = e;
   update public.estancias set estado = 'en_evolucion', estado_motivo = 'Vigilar Hb' where id = e;
@@ -318,17 +358,23 @@ begin
   assert huecos = 0, 'cada intervalo termina donde empieza el siguiente';
   assert (select min(desde) from public.estancia_estados where estancia_id = e)
        = (select ingreso_en from public.estancias where id = e), 'el primero empieza al ingreso';
-
+end $$;
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
+do $$
+declare
+  e uuid := pg_temp.k('e_titular');
+begin
   -- Egreso: sale del censo y cierra el historial
-  perform app.fn_egresar(e, 'alta');
+  perform pg_temp.egresar(e, 'alta');
   assert (select egreso_tipo = 'alta' and egreso_en is not null from public.estancias where id = e);
   assert not exists (select from public.estancia_estados where estancia_id = e and hasta is null), 'sin abierto tras egreso';
   assert (select max(hasta) from public.estancia_estados where estancia_id = e)
        = (select egreso_en from public.estancias where id = e);
-  assert (select (app.fn_egresar(e, 'alta')).egreso_tipo) = 'alta', 'repetir el egreso no hace nada';
-  assert pg_temp.error_de(format('select app.fn_egresar(%L, %L)', e, 'defuncion')) like 'P0001:%',
+  assert (select (pg_temp.egresar(e, 'alta')).egreso_tipo) = 'alta', 'repetir el egreso no hace nada';
+  assert pg_temp.error_de(format('select pg_temp.egresar(%L, %L)', e, 'defuncion')) like 'P0001:%',
     'egresar otra vez con otro tipo';
-  assert pg_temp.filas(format('update public.estancias set cama = %L where id = %L', '1', e)) = 0,
+  assert pg_temp.error_de(format('update public.estancias set cama = %L where id = %L', '1', e)) like '42501:%',
     'una estancia egresada no se edita';
 
   -- Deshacer antes del corte de las 07:00 (mismo día de bitácora): cualquier captura
@@ -346,7 +392,7 @@ end $$;
 do $$
 declare e public.estancias;
 begin
-  e := app.fn_egresar(pg_temp.k('e_beneficiaria'), 'defuncion');
+  e := pg_temp.egresar(pg_temp.k('e_beneficiaria'), 'defuncion');
   assert e.egreso_tipo = 'defuncion' and e.egreso_en is not null;
   assert not exists (select from public.estancias where id = e.id and egreso_en is null), 'fuera del censo';
 end $$;
@@ -382,7 +428,7 @@ begin
     p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias', p_nss => '22222222220', p_agregado => '1M1946OR', p_edad_al_ingreso => 80,
     p_ingreso_en => now() - interval '100 days');
   perform pg_temp.guardar('r1', (r ->> 'estancia_id')::uuid);
-  perform app.fn_egresar(pg_temp.k('r1'), 'alta');
+  perform pg_temp.egresar(pg_temp.k('r1'), 'alta');
 end $$;
 reset role;
 -- Egreso hace 90 días (se simula moviendo la hora, como superusuario)
@@ -402,7 +448,7 @@ begin
   assert (r ->> 'reingreso_dias')::int = 20, 'reingreso a 20 días: ' || r::text;
   assert (r ->> 'reingreso_de_id')::uuid = pg_temp.k('r1');
   perform pg_temp.guardar('r2', (r ->> 'estancia_id')::uuid);
-  perform app.fn_egresar(pg_temp.k('r2'), 'alta');
+  perform pg_temp.egresar(pg_temp.k('r2'), 'alta');
 end $$;
 reset role;
 update public.estancias set egreso_en = now() - interval '60 days' where id = pg_temp.k('r2');
@@ -430,7 +476,7 @@ reset role;
 -- ── Deshacer después del corte: solo el jefe y con motivo ──────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select app.fn_egresar(pg_temp.k('r3'), 'traslado');
+select pg_temp.egresar(pg_temp.k('r3'), 'traslado');
 reset role;
 -- Simula que el egreso fue ayer (antes del corte de hoy a las 07:00): registrado ayer, así que
 -- también la hora de captura (0215; el disparador no deja moverla, se apaga solo aquí).
@@ -463,8 +509,10 @@ end $$;
 reset role;
 
 -- ── Cirugías ───────────────────────────────────────────────────────────────────
-set local role authenticated;
-select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
+-- 0250: Quirófano aún no existe y la app no escribe cirugías ni incapacidades: se siembran como
+-- dueño (como la demo) y authenticated ya no las escribe directo. Las reglas de la tabla se
+-- prueban igual.
+reset role;
 do $$
 declare c uuid; p uuid;
 begin
@@ -488,7 +536,7 @@ begin
   returning id into c;
   perform pg_temp.guardar('cirugia_externa', c);
 
-  -- Cierre por columnas permitidas
+  -- Cierre por columnas
   assert pg_temp.filas(format($q$update public.cirugias set sangrado = 'moderado', sangrado_ml = 400,
     paciente_estable = true where id = %L$q$, pg_temp.k('cirugia'))) = 1;
 end $$;
@@ -500,18 +548,29 @@ select pg_temp.debe_fallar(
   $q$insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen) values
      ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
       pg_temp.k('provisional'), pg_temp.k('e_titular'), 'piso')$q$, 'estancia de otra persona');
+select pg_temp.debe_fallar(
+  format($q$update public.cirugias set cerrada_en = now() where id = %L$q$, pg_temp.k('cirugia')),
+  'cerrada sin estar realizada');
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
+do $$
+begin
+  assert pg_temp.error_de($q$insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen)
+    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
+            pg_temp.k('titular'), pg_temp.k('e_titular'), 'piso')$q$) like '42501:%', 'alta directa de cirugía';
+  assert pg_temp.error_de($q$insert into public.pacientes (unidad_id, servicio_id, nss, agregado, nombre_completo)
+    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
+            '3333333334', '1M1980OR', 'Externo Directo')$q$) like '42501:%', 'alta directa de paciente';
+  assert pg_temp.error_de(format($q$update public.cirugias set sangrado_ml = 100 where id = %L$q$,
+    pg_temp.k('cirugia'))) like '42501:%', 'cierre directo de cirugía';
+end $$;
 select pg_temp.debe_fallar($q$update public.cirugias set estado = 'realizada'$q$, 'estado por función de B');
 select pg_temp.debe_fallar($q$update public.cirugias set paciente_id = pg_temp.k('externo')$q$, 'cambiar paciente');
 select pg_temp.debe_fallar($q$update public.cirugias set programacion_actual_id = gen_random_uuid()$q$,
   'programación por función de B');
-reset role;
-select pg_temp.debe_fallar(
-  format($q$update public.cirugias set cerrada_en = now() where id = %L$q$, pg_temp.k('cirugia')),
-  'cerrada sin estar realizada');
 
 -- ── Incapacidades y días ───────────────────────────────────────────────────────
-set local role authenticated;
-select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
+reset role;
 do $$
 declare hoy date := app.fecha_merida(now());
 begin
@@ -525,26 +584,34 @@ begin
           pg_temp.k('provisional'), null, 'riesgo_trabajo', hoy - 99, null),
          ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
           pg_temp.k('externo'), null, 'enfermedad_general', hoy, null);
-  assert (select array_agg(dias || ':' || nivel order by dias) from public.v_incapacidades_dias)
-       = array['1:normal', '80:aviso_1', '90:aviso_2', '100:prolongada'],
-    (select array_agg(dias || ':' || nivel order by dias) from public.v_incapacidades_dias)::text;
-  assert (select en_espera_cirugia from public.v_incapacidades_dias where dias = 90), 'espera cirugía';
-  assert (select not en_espera_cirugia from public.v_incapacidades_dias where dias = 100);
-  -- Cerrarla es del jefe
-  assert pg_temp.filas($q$update public.incapacidades set cerrada_en = now(), motivo_cierre = 'x'$q$) = 0,
-    'el residente no cierra';
 end $$;
 select pg_temp.debe_fallar(
   $q$insert into public.incapacidades (unidad_id, servicio_id, paciente_id, cirugia_id, tipo, inicio) values
      ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
       pg_temp.k('titular'), pg_temp.k('cirugia_externa'), 'riesgo_trabajo', app.fecha_merida(now()))$q$,
   'cirugía de otra persona');
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
+do $$
+begin
+  assert (select array_agg(dias || ':' || nivel order by dias) from public.v_incapacidades_dias)
+       = array['1:normal', '80:aviso_1', '90:aviso_2', '100:prolongada'],
+    (select array_agg(dias || ':' || nivel order by dias) from public.v_incapacidades_dias)::text;
+  assert (select en_espera_cirugia from public.v_incapacidades_dias where dias = 90), 'espera cirugía';
+  assert (select not en_espera_cirugia from public.v_incapacidades_dias where dias = 100);
+  assert pg_temp.error_de($q$insert into public.incapacidades (unidad_id, servicio_id, paciente_id, tipo, inicio)
+    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
+            pg_temp.k('titular'), 'riesgo_trabajo', app.fecha_merida(now()))$q$) like '42501:%',
+    'el residente no captura incapacidades directo';
+  assert pg_temp.error_de($q$update public.incapacidades set cerrada_en = now(), motivo_cierre = 'x'$q$) like '42501:%',
+    'el residente no cierra';
+end $$;
 
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 do $$
 begin
-  assert pg_temp.filas($q$update public.incapacidades set cerrada_en = now(), motivo_cierre = 'Alta laboral'
-    where tipo = 'riesgo_trabajo' and cirugia_id is not null$q$) = 1, 'el jefe cierra';
+  assert pg_temp.error_de($q$update public.incapacidades set cerrada_en = now(), motivo_cierre = 'Alta laboral'
+    where tipo = 'riesgo_trabajo' and cirugia_id is not null$q$) like '42501:%', 'ni el jefe directo';
   update public.configuracion_servicio set umbrales = jsonb_set(umbrales, '{incapacidad_prolongada_dias}', '85')
    where servicio_id = '00000000-0000-0000-0000-0000000000b1';
   assert (select nivel from public.v_incapacidades_dias where dias = 90) = 'prolongada', 'umbral del servicio';
@@ -552,7 +619,7 @@ end $$;
 
 -- Gloria egresa de A (para probar después que el reingreso se cuenta por servicio)
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select app.fn_egresar(pg_temp.k('e_curp'), 'alta');
+select pg_temp.egresar(pg_temp.k('e_curp'), 'alta');
 
 -- ── RLS: cruces ────────────────────────────────────────────────────────────────
 reset role;
@@ -597,10 +664,10 @@ begin
   assert (select count(*) from public.cirugias) = 0, 'B: cirugías';
   assert (select count(*) from public.incapacidades) = 0, 'B: incapacidades';
   assert (select count(*) from public.v_incapacidades_dias) = 0, 'B: vista';
-  assert pg_temp.filas($q$update public.estancias set cama = 'X'$q$) = 0;
-  assert pg_temp.filas($q$update public.pacientes set telefono = '9999999999'
-    where unidad_id = '00000000-0000-0000-0000-0000000000a1'$q$) = 0, 'B edita pacientes de A';
-  assert pg_temp.error_de(format('select app.fn_egresar(%L, %L)', pg_temp.k('r3'), 'alta')) like 'P0002:%',
+  assert pg_temp.error_de($q$update public.estancias set cama = 'X'$q$) like '42501:%';
+  assert pg_temp.error_de($q$update public.pacientes set telefono = '9999999999'
+    where unidad_id = '00000000-0000-0000-0000-0000000000a1'$q$) like '42501:%', 'B edita pacientes de A';
+  assert pg_temp.error_de(format('select pg_temp.egresar(%L, %L)', pg_temp.k('r3'), 'alta')) like 'P0002:%',
     'B no egresa estancias de A';
   assert pg_temp.error_de(format('select app.fn_deshacer_egreso(%L)', pg_temp.k('e_beneficiaria'))) like 'P0002:%';
 end $$;
@@ -616,7 +683,7 @@ begin
   assert (select count(*) from public.estancias) = 0, 'jefe ajeno: estancias';
   assert (select count(*) from public.cirugias) = 0, 'jefe ajeno: cirugías';
   assert (select count(*) from public.incapacidades) = 0, 'jefe ajeno: incapacidades';
-  assert pg_temp.filas($q$update public.incapacidades set motivo_cierre = 'x'$q$) = 0;
+  assert pg_temp.error_de($q$update public.incapacidades set motivo_cierre = 'x'$q$) like '42501:%';
 end $$;
 
 -- Otro servicio de la misma unidad: no ve a las personas de A hasta tenerlas internadas
@@ -648,12 +715,12 @@ begin
   assert (select count(*) from public.estancias) = (select estancias_a from total), 'quirófano lee estancias';
   assert (select count(*) from public.cirugias) = 2, 'quirófano lee cirugías';
   assert (select count(*) from public.incapacidades) = 0, 'quirófano no ve incapacidades';
-  assert pg_temp.filas($q$update public.estancias set cama = 'Q'$q$) = 0;
-  assert pg_temp.filas($q$update public.cirugias set consumo_por_enfermeria = true$q$) = 0;
+  assert pg_temp.error_de($q$update public.estancias set cama = 'Q'$q$) like '42501:%';
+  assert pg_temp.error_de($q$update public.cirugias set consumo_por_enfermeria = true$q$) like '42501:%';
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(
     p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Quirófano', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias',
     p_edad_al_ingreso => 30)$q$) like '42501:%';
-  assert pg_temp.error_de(format('select app.fn_egresar(%L, %L)', pg_temp.k('r3'), 'alta')) like '42501:%';
+  assert pg_temp.error_de(format('select pg_temp.egresar(%L, %L)', pg_temp.k('r3'), 'alta')) like '42501:%';
 end $$;
 
 -- Kiosko, pantalla y sin sesión: nada
@@ -669,7 +736,7 @@ begin
     assert (select count(*) from public.cirugias) = 0;
     assert (select count(*) from public.incapacidades) = 0;
     assert (select count(*) from public.v_incapacidades_dias) = 0;
-    assert pg_temp.filas($q$update public.estancias set cama = 'K'$q$) = 0;
+    assert pg_temp.error_de($q$update public.estancias set cama = 'K'$q$) like '42501:%';
     assert pg_temp.error_de($q$select app.fn_ingresar_paciente(
       p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Intruso', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias',
       p_edad_al_ingreso => 30)$q$) like '42501:%', 'ingreso: ' || coalesce(quien::text, 'sin sesión');
@@ -689,7 +756,7 @@ set local role anon;
 select pg_temp.debe_fallar($q$select count(*) from public.pacientes$q$, 'anon: pacientes');
 select pg_temp.debe_fallar($q$select count(*) from public.estancias$q$, 'anon: estancias');
 select pg_temp.debe_fallar($q$select count(*) from public.v_incapacidades_dias$q$, 'anon: vista');
-select pg_temp.debe_fallar($q$select app.fn_egresar(gen_random_uuid(), 'alta')$q$, 'anon: egresar');
+select pg_temp.debe_fallar($q$select app.fn_egresar_censo(gen_random_uuid(), 'alta', 'propios_medios')$q$, 'anon: egresar');
 reset role;
 
 rollback;

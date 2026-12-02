@@ -61,7 +61,7 @@ import {
 import { CLASE_TEXTO_CAMA_AJENA } from "@/app/(personal)/_piso/piezas";
 import { entregarGuardiaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import type { EquipoDelRelevo, EstadoEntrega, RelevoDeLaEntrega } from "@/lib/datos/guardias";
-import { TIPOS_AUSENCIA, type TipoAusencia } from "@/lib/dominio/plantilla";
+import { textoAusencia } from "@/lib/dominio/plantilla";
 import { fechaHoraCorta, lineaDeEntrega } from "@/lib/dominio/tablero";
 import { TiraEstudios } from "./montaje-estudios";
 import { Hecho } from "./Hecho";
@@ -124,11 +124,15 @@ const lineaEntregaCerrada = (c: {
   pacientes: number;
 }) => `${lineaDeEntrega(c)} · ${c.pacientes} ${c.pacientes === 1 ? "paciente" : "pacientes"}`;
 
-const motivoAusencia = (m: string) => TIPOS_AUSENCIA[m as TipoAusencia] ?? m;
+/**
+ * «Falta · Vacaciones» para quien puede ver el motivo (jefe, su suplente o la propia persona);
+ * «Ausente» para los demás: la base no les manda el motivo (0270).
+ */
+const ausenciaEnRelevo = (m: string | null) => (m ? `Falta · ${textoAusencia(m)}` : "Ausente");
 
 /**
  * Una guardia del relevo: su nombre y sus integrantes de ese día (grado y nombre; quien falta,
- * marcado con su motivo). Solo informativo: no se toca a nadie.
+ * marcado como ausente, con su motivo solo si quien consulta puede verlo). Solo informativo.
  */
 function EquipoRelevo({ papel, equipo }: { papel: "Entrega" | "Recibe"; equipo: EquipoDelRelevo }) {
   const nadie = !equipo.presentes.length && !equipo.ausentes.length;
@@ -144,7 +148,7 @@ function EquipoRelevo({ papel, equipo }: { papel: "Entrega" | "Recibe"; equipo: 
               key={x.id}
               grado={x.grado}
               nombre={x.nombre}
-              ausencia={motivoAusencia(x.motivo)}
+              ausencia={ausenciaEnRelevo(x.motivo)}
             />
           ))}
           {nadie ? (
@@ -186,9 +190,7 @@ function Integrante({
         {nombre}
       </span>
       {ausencia ? (
-        <span className="shrink-0 text-pie font-semibold text-naranja-texto">
-          Falta · {ausencia}
-        </span>
+        <span className="shrink-0 text-pie font-semibold text-naranja-texto">{ausencia}</span>
       ) : null}
     </li>
   );
@@ -574,7 +576,8 @@ export function EntregaGuardia({
             <GrupoResumen titulo={`Egresos de la guardia · ${egresos.egresos.length}`}>
               {egresos.egresos.map((e) => {
                 const ahora = new Date(egresos.generado_en);
-                const marca = marcaEgreso(e, ahora, "en la guardia");
+                // La zona de la unidad con la que la base calculó la guardia (0280).
+                const marca = marcaEgreso(e, ahora, "en la guardia", egresos.zona);
                 return (
                   <FilaResumen
                     key={e.estancia_id}
@@ -583,7 +586,9 @@ export function EntregaGuardia({
                     valor={e.nombre}
                     detalle={[
                       textoTipoEgreso(e),
-                      e.salio_antes ? diaYHora(e.egreso_en, ahora) : horaEgresoReal(e),
+                      e.salio_antes
+                        ? diaYHora(e.egreso_en, ahora, egresos.zona)
+                        : horaEgresoReal(e, egresos.zona),
                       marca,
                     ]
                       .filter(Boolean)

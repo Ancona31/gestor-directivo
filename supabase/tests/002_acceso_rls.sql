@@ -263,16 +263,14 @@ end $$;
 do $$
 begin
   assert pg_temp.filas($q$update public.configuracion_servicio
-    set banderas = banderas || '{"proyecciones": true}'$q$) = 0, 'dispositivo edita configuración';
+    set camas_censables = 9$q$) = 0, 'dispositivo edita configuración';
   assert pg_temp.filas($q$update public.personal set nombre_completo = 'Cambiado'$q$) = 0,
     'dispositivo edita personal';
-  assert pg_temp.filas($q$update public.servicios set nombre = 'Cambiado'$q$) = 0,
-    'dispositivo edita servicio';
-  assert pg_temp.filas($q$update public.unidades set nombre = 'Cambiado'$q$) = 0,
-    'dispositivo edita unidad';
-  assert pg_temp.filas($q$update public.sesiones_dispositivo set etiqueta = 'mía'$q$) = 0,
-    'dispositivo edita su sesión';
 end $$;
+-- 0250: servicio, unidad y etiqueta de la sesión ya no se escriben directo (ni el jefe).
+select pg_temp.debe_fallar($q$update public.servicios set nombre = 'Cambiado'$q$, 'dispositivo edita servicio');
+select pg_temp.debe_fallar($q$update public.unidades set nombre = 'Cambiado'$q$, 'dispositivo edita unidad');
+select pg_temp.debe_fallar($q$update public.sesiones_dispositivo set etiqueta = 'mía'$q$, 'dispositivo edita su sesión');
 select pg_temp.debe_fallar(
   $q$insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo) values
      ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
@@ -362,7 +360,7 @@ begin
   assert (select count(*) from public.servicios) = 0, 'kiosko: servicios';
   assert (select count(*) from public.unidades) = 0, 'kiosko: unidades';
   assert (select count(*) from public.sesiones_dispositivo) = 1, 'kiosko: su propia sesión';
-  assert pg_temp.filas($q$update public.configuracion_servicio set banderas = '{}'$q$) = 0;
+  assert pg_temp.filas($q$update public.configuracion_servicio set camas_censables = 9$q$) = 0;
 end $$;
 select pg_temp.debe_fallar(
   $q$select app.declarar_personal('00000000-0000-0000-0000-0000000000e1')$q$,
@@ -411,12 +409,12 @@ begin
   assert not exists (select from public.sesiones_dispositivo
                       where id = '00000000-0000-0000-0000-0000000000d2'), 'sin sesiones de B';
 
-  -- No modifica nada de B
-  assert pg_temp.filas($q$update public.servicios set nombre = 'Tomado'
-    where id = '00000000-0000-0000-0000-0000000000b2'$q$) = 0, 'jefe A edita servicio B';
-  assert pg_temp.filas($q$update public.unidades set nombre = 'Tomada'
-    where id = '00000000-0000-0000-0000-0000000000a2'$q$) = 0, 'jefe A edita unidad B';
-  assert pg_temp.filas($q$update public.configuracion_servicio set banderas = '{}'
+  -- No modifica nada de B (servicio y unidad ya no se escriben directo ni los propios: 0250)
+  assert pg_temp.error_de($q$update public.servicios set nombre = 'Tomado'
+    where id = '00000000-0000-0000-0000-0000000000b2'$q$) like '42501:%', 'jefe A edita servicio B';
+  assert pg_temp.error_de($q$update public.unidades set nombre = 'Tomada'
+    where id = '00000000-0000-0000-0000-0000000000a2'$q$) like '42501:%', 'jefe A edita unidad B';
+  assert pg_temp.filas($q$update public.configuracion_servicio set camas_censables = 1
     where servicio_id = '00000000-0000-0000-0000-0000000000b2'$q$) = 0, 'jefe A edita config B';
   assert pg_temp.filas($q$update public.personal set activo = false
     where id = '00000000-0000-0000-0000-0000000000e4'$q$) = 0, 'jefe A edita personal B';

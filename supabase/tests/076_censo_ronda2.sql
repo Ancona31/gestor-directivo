@@ -84,6 +84,12 @@ create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-000000
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000076d1', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000076d2', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000076d3', null, null)).id;
+-- 0252: capturar exige persona declarada: el dispositivo de B eligió a su residente.
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000076cb', '00000000-0000-0000-0000-0000000076a2', '00000000-0000-0000-0000-0000000076b2', 'residente', 'Residente Prueba B');
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
+  ('00000000-0000-0000-0000-0000000076cb', '00000000-0000-0000-0000-0000000076a2', '00000000-0000-0000-0000-0000000076b2', null, 'R2');
+update public.sesiones_dispositivo set personal_declarado_id = '00000000-0000-0000-0000-0000000076cb' where id = '00000000-0000-0000-0000-0000000076d3';
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 grant select on k to anon;
@@ -237,14 +243,15 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_restituir_estancia(%L)$q$, pg_temp.k('concama'))) like '42501:%';
 end $$;
 
--- ── 4. Ocupación: espera ocupa cama; sobreocupación ────────────────────────────
+-- ── 4. Ocupación: el que espera no ocupa cama propia, sí la carga real (0243) ───
 do $$
 declare o record;
 begin
-  -- 4 activos en camas del servicio (res A1, m1 sin cama, temp B7, concama2 B8), 2 censables
+  -- 4 activos (res A1, m1 sin cama, temp B7, concama2 B8), 2 censables: 3 camas propias (150 %),
+  -- carga real 4 (200 %), sobreocupación real +100.
   select * into o from app.ocupacion_servicio('00000000-0000-0000-0000-0000000076b1');
-  assert o.estancias_activas = 4 and o.en_espera_cama = 1 and o.camas_censables = 2 and o.camas_fuente = 'parametro';
-  assert o.porcentaje = 200 and o.sobreocupacion = 100, o::text;
+  assert o.estancias_activas = 3 and o.en_espera_cama = 1 and o.camas_censables = 2 and o.camas_fuente = 'parametro';
+  assert o.porcentaje = 150 and o.carga_real = 4 and o.carga_real_pct = 200 and o.sobreocupacion = 100, o::text;
 end $$;
 
 -- ── 5. Catálogo de camas ───────────────────────────────────────────────────────
@@ -260,7 +267,9 @@ begin
   assert (select count(*) from public.camas where servicio_id = '00000000-0000-0000-0000-0000000076b1') = 5,
     'a1 = A1 (sin repetir)';
   select * into o from app.ocupacion_servicio('00000000-0000-0000-0000-0000000076b1');
-  assert o.camas_censables = 5 and o.camas_fuente = 'catalogo' and o.porcentaje = 80 and o.sobreocupacion = 0, o::text;
+  -- (0243) 3 camas propias de 5 (60 %); carga real 4 de 5 (80 %, el que espera cuenta).
+  assert o.camas_censables = 5 and o.camas_fuente = 'catalogo' and o.porcentaje = 60 and o.carga_real_pct = 80
+         and o.sobreocupacion = 0, o::text;
   assert app.camas_libres('00000000-0000-0000-0000-0000000076b1') = '["C1", "C2"]'::jsonb;
   d := app.datos_para_ingreso();
   assert d -> 'camas_libres' = '["C1", "C2"]'::jsonb and (d ->> 'camas_catalogo')::boolean

@@ -25,6 +25,15 @@ limpiar() {
   sql -c "delete from public.mensajes_salientes where servicio_id = '$SERVICIO';
           delete from public.servicios where id = '$SERVICIO';
           delete from public.unidades where id = '$UNIDAD';" >/dev/null 2>&1 || true
+  # Barrido de toda tabla con unidad_id y cero huérfanas (hallazgo 12: la lista de arriba no
+  # conocía esperas_de_cama). Si queda algo, el guion falla.
+  local barrido; barrido="$(mktemp)"
+  if ! sql -v unidades="$UNIDAD" -f "$(dirname "$0")/lib/barrer_unidades.sql" >/dev/null 2>"$barrido"; then
+    echo "  ✗ limpieza: $(grep -m1 -oE 'Quedaron.*|ERROR.*' "$barrido")"
+    rm -rf "$TMP" "$barrido"
+    exit 1
+  fi
+  rm -f "$barrido"
   rm -rf "$TMP"
 }
 trap limpiar EXIT
