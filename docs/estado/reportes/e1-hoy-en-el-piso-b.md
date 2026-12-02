@@ -132,14 +132,15 @@ puede escribir en el scratchpad) para `bd:todo`.
 |---|---|
 | `npm run lint` | sin errores |
 | `npm run tipos` | sin errores |
-| `npm run pruebas` | 87 archivos, 922 pruebas, todas pasan |
+| `npm run pruebas` | 87 archivos, 922 pruebas, todas pasan (con la máquina cargada por otros escritores, dos del PDF y una de egresos agotaron su tiempo; repetidas sin carga, todas pasan) |
 | `BASE_REF=origin/develop npm run verificar` | migraciones en orden (solo el aviso de huecos), frontera, secretos y aislamiento ✓ |
 | `npm run formato:verificar` | ✓ |
 | `npm run build` | compila |
 | `BD_LOCAL=e1_hoy npm run bd:todo` | 75 ✓, 0 ✗ (sin SQL nuevo) |
 | `bd:demo:probar` | no corrido: no toqué la demo ni nada que siembre o lea |
-| e2e completa, Chromium, `--workers=3 --trace off`, árbol final con la demo sembrada | **273 pasan, 1 falla, 107 omitidas** (21.7 min). La falla: `defectos-piso.spec.ts:333` (D5, opacidad del título compacto de la ficha del censo bajo carga); sola pasa 3 de 3 (`--repeat-each 3`). Omitidas: capturas y mediciones que piden su variable de entorno, como en las integraciones anteriores |
-| e2e de esta rama sola | `hoy-en-el-piso.spec.ts` ✓; las siete especificaciones ajustadas ✓ |
+| e2e completa, Chromium, `--workers=3 --trace off`, árbol final (segunda vuelta) con la demo sembrada | **272 pasan, 2 fallan, 107 omitidas** (26.5 min, con otros escritores corriendo en la misma máquina: carga ~30). Las dos (`campos-fecha-hora.spec.ts:129`, WebKit, y `ficha-lecturas.spec.ts:53`, teléfono) fueron tiempos agotados y pasan al repetirlas solas (7 de 7). Omitidas: capturas y mediciones que piden su variable de entorno |
+| e2e de Hoy (segunda vuelta): `hoy-en-el-piso`, `censo-pantallas`, `espera-cama`, `fuera-de-la-unidad`, `residentes-guardias`, `entrega-correcciones`, `censo-contraido` | **54 pasan, 0 fallan** |
+| Primera corrida completa (primera vuelta) | 273 pasan, 1 falla intermitente ajena (`defectos-piso.spec.ts:333`, sola 3 de 3) |
 
 Una corrida completa anterior (antes de ajustar las pruebas a la opción B) dio 11 fallas: 9 eran textos y
 selectores de Hoy que cambiaron con la opción B (ajustados arriba), 1 la casilla de «Preparar para mañana»
