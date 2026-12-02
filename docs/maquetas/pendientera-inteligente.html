@@ -1,0 +1,366 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Pendientera inteligente</title>
+<meta name="description" content="Tres maneras de que Argus sugiera el orden de los pendientes del piso, con la pantalla del celular de cada una y la recomendación. Datos ficticios.">
+<style>
+/* Composición: resumen arriba, tres teléfonos lado a lado (se apilan en celular), tabla comparativa,
+   recomendación por etapas y preguntas. Tokens de la app (src/app/globals.css, tema «Actual»). */
+:root{
+  --bg:#F2F2F7; --cell:#FFFFFF; --sunk:#F2F2F7; --press:#E5E5EA;
+  --label:#000000; --label2:#58585d; --label3:#616166; --label4:#b8b8bd;
+  --sep:rgba(60,60,67,.17); --fill3:rgba(118,118,128,.12);
+  --acc:#0060c9; --acc-solid:#0071e3; --acc-soft:#dcebff; --on-tint:#FFFFFF;
+  --red-text:#c4140c; --red-soft:#ffe0de;
+  --orange-text:#a33f00; --orange-soft:#ffeed6;
+  --green-text:#1b7a34; --green-soft:#dff6e4; --green:#34C759;
+  --gray-text:#48484d; --gray-soft:#ededee;
+  --bezel:#1C1C1E; --sh:rgba(0,0,0,.14); --focus:rgba(0,113,227,.55);
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Segoe UI",Roboto,Arial,sans-serif;
+  --round:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Helvetica Neue","Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000; --cell:#1C1C1E; --sunk:#2C2C2E; --press:#3A3A3C;
+    --label:#FFFFFF; --label2:#aeaeb2; --label3:#98989f; --label4:#5a5a5f;
+    --sep:rgba(84,84,88,.6); --fill3:rgba(118,118,128,.24);
+    --acc:#3b9bff; --acc-solid:#0071e3; --acc-soft:#13314f; --on-tint:#FFFFFF;
+    --red-text:#ff6961; --red-soft:#44201f;
+    --orange-text:#ff9f0a; --orange-soft:#42301a;
+    --green-text:#30d158; --green-soft:#1d3a25; --green:#30D158;
+    --gray-text:#c7c7cc; --gray-soft:#37373a;
+    --bezel:#48484a; --sh:rgba(0,0,0,.5); --focus:rgba(59,155,255,.7);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#000000; --cell:#1C1C1E; --sunk:#2C2C2E; --press:#3A3A3C;
+  --label:#FFFFFF; --label2:#aeaeb2; --label3:#98989f; --label4:#5a5a5f;
+  --sep:rgba(84,84,88,.6); --fill3:rgba(118,118,128,.24);
+  --acc:#3b9bff; --acc-solid:#0071e3; --acc-soft:#13314f; --on-tint:#FFFFFF;
+  --red-text:#ff6961; --red-soft:#44201f;
+  --orange-text:#ff9f0a; --orange-soft:#42301a;
+  --green-text:#30d158; --green-soft:#1d3a25; --green:#30D158;
+  --gray-text:#c7c7cc; --gray-soft:#37373a;
+  --bezel:#48484a; --sh:rgba(0,0,0,.5); --focus:rgba(59,155,255,.7);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--label);font-family:var(--sans);font-size:16px;line-height:1.45;letter-spacing:-.015em;-webkit-font-smoothing:antialiased}
+.pag{max-width:1120px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:40px}
+h1,h2,h3{margin:0;text-wrap:balance;letter-spacing:-.03em}
+h1{font-size:clamp(1.75rem,4.5vw,2.25rem);line-height:1.12;font-weight:700}
+h2{font-size:1.375rem;line-height:1.25;font-weight:700}
+h3{font-size:1.0625rem;font-weight:600;letter-spacing:-.022em}
+p{margin:0}
+.sobre{font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--label3)}
+.entrada{display:flex;flex-direction:column;gap:12px;max-width:68ch}
+.entrada .lead{font-size:1.0625rem;color:var(--label2)}
+.cita{border-left:3px solid var(--acc-solid);padding:2px 0 2px 14px;color:var(--label);font-size:1.0625rem}
+.cita small{display:block;color:var(--label3);font-size:.8125rem;margin-top:4px}
+.sec{display:flex;flex-direction:column;gap:16px}
+.sec > p{max-width:68ch;color:var(--label2)}
+
+/* Opciones */
+.ops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+@media (max-width:900px){.ops{grid-template-columns:minmax(0,1fr)}}
+.op{display:flex;flex-direction:column;gap:14px;min-width:0}
+.op header{display:flex;flex-direction:column;gap:4px}
+.letra{font-family:var(--round);font-weight:700;font-size:.8125rem;color:var(--label3)}
+.tam{display:inline-block;font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--gray-soft);color:var(--gray-text)}
+.rec{background:var(--acc-soft);color:var(--acc)}
+.op .que{color:var(--label2);font-size:.9375rem}
+.pm{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;font-size:.875rem;color:var(--label2);margin:0;padding:0;list-style:none}
+.pm b{font-weight:600}
+.pm .mas{color:var(--green-text)} .pm .men{color:var(--orange-text)}
+
+/* Teléfono */
+.tel{align-self:center;width:100%;max-width:300px;background:var(--bezel);border-radius:34px;padding:8px;box-shadow:0 10px 30px var(--sh)}
+.pant{background:var(--bg);border-radius:27px;overflow:hidden;display:flex;flex-direction:column;min-height:470px;font-size:13px;line-height:1.3}
+.barra{display:flex;justify-content:space-between;align-items:baseline;padding:14px 14px 4px}
+.barra b{font-size:17px;letter-spacing:-.03em}
+.barra span{color:var(--label3);font-variant-numeric:tabular-nums;font-size:12px}
+.sub{padding:0 14px 8px;color:var(--label3);font-size:12px}
+.caja{background:var(--cell);margin:0 10px 8px;border-radius:14px;overflow:hidden}
+.caja .cab{display:flex;justify-content:space-between;padding:8px 12px 4px;font-weight:600;font-size:12px;color:var(--label2)}
+.fila{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 12px;border-top:.5px solid var(--sep)}
+.cama{font-family:var(--round);font-weight:700;font-size:12px;background:var(--fill3);border-radius:6px;text-align:center;padding:3px 0;font-variant-numeric:tabular-nums}
+.fila .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fila .n small{display:block;color:var(--label3);font-size:11px}
+.ok{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--label4);display:grid;place-items:center;color:transparent;font-size:14px}
+.ok.h{background:var(--green);border-color:var(--green);color:#fff}
+.chip{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;vertical-align:1px}
+.c-r{background:var(--red-soft);color:var(--red-text)} .c-o{background:var(--orange-soft);color:var(--orange-text)} .c-a{background:var(--acc-soft);color:var(--acc)} .c-g{background:var(--gray-soft);color:var(--gray-text)}
+.momento{margin:0 10px 8px;padding:10px 12px;border-radius:14px;background:var(--acc-soft);color:var(--acc)}
+.momento b{display:block;font-size:15px;letter-spacing:-.02em}
+.pie{margin-top:auto;padding:8px 14px 12px;color:var(--label3);font-size:11px;border-top:.5px solid var(--sep)}
+.pie div{display:flex;justify-content:space-between;padding:2px 0}
+.ahora{background:var(--cell);margin:0 10px 8px;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.ahora .et{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--acc)}
+.ahora .t{font-size:20px;font-weight:700;letter-spacing:-.03em;line-height:1.15}
+.ahora .d{color:var(--label2)}
+.porque{background:var(--sunk);border-radius:10px;padding:8px 10px;color:var(--label2);font-size:12px}
+.porque b{color:var(--label)}
+.bot{appearance:none;border:0;font:inherit;font-weight:600;font-size:15px;padding:12px;border-radius:13px;background:var(--acc-solid);color:var(--on-tint);cursor:pointer;width:100%}
+.bot:active{transform:scale(.98)} .bot:focus-visible,.lig:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.bot.v{background:var(--green);color:#fff}
+.ligs{display:flex;justify-content:space-around}
+.lig{appearance:none;background:none;border:0;font:inherit;font-size:13px;color:var(--acc);padding:4px 8px;cursor:pointer;border-radius:8px}
+.luego{padding:6px 14px;color:var(--label2);font-size:12px;display:flex;justify-content:space-between;gap:8px}
+.luego span:last-child{color:var(--label3);white-space:nowrap}
+.aviso{margin:0 10px 8px;padding:8px 12px;border-radius:12px;background:var(--orange-soft);color:var(--orange-text);font-size:12px}
+.lt{display:grid;grid-template-columns:40px 14px minmax(0,1fr);gap:8px;padding:6px 12px;align-items:start}
+.lt .h{font-variant-numeric:tabular-nums;color:var(--label3);font-size:12px;text-align:right}
+.lt .p{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--label4);margin-top:2px}
+.lt .p.h1{background:var(--green);border-color:var(--green)} .lt .p.a1{background:var(--acc-solid);border-color:var(--acc-solid)}
+.lt small{display:block;color:var(--label3);font-size:11px}
+.lt.act{background:var(--cell);margin:2px 10px;border-radius:12px;padding:8px 10px}
+.mini{display:flex;gap:6px;margin-top:6px}
+.mini span{font-size:11px;font-weight:600;padding:4px 10px;border-radius:9px;background:var(--acc-solid);color:var(--on-tint)}
+.mini span + span{background:var(--fill3);color:var(--label2)}
+.nota-tel{font-size:.75rem;color:var(--label3);text-align:center}
+
+/* Tabla */
+.tabla{overflow-x:auto;background:var(--cell);border-radius:16px}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:.875rem}
+th,td{text-align:left;padding:10px 14px;border-top:.5px solid var(--sep);vertical-align:top}
+thead th{border-top:0;font-size:.8125rem;color:var(--label2)}
+tbody th{font-weight:500;color:var(--label2);width:24%}
+td.r,th.r{background:color-mix(in srgb,var(--acc-solid) 7%,transparent)}
+
+/* Etapas */
+.etapas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;counter-reset:e;padding:0;margin:0;list-style:none}
+@media (max-width:900px){.etapas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.etapas{grid-template-columns:minmax(0,1fr)}}
+.etapas li{counter-increment:e;background:var(--cell);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px;font-size:.875rem;color:var(--label2)}
+.etapas li::before{content:"Etapa " counter(e);font-family:var(--round);font-weight:700;font-size:.75rem;color:var(--acc)}
+.etapas b{color:var(--label);font-size:.9375rem}
+.reglas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 28px;padding:0;margin:0;list-style:none;font-size:.9375rem;color:var(--label2)}
+@media (max-width:700px){.reglas{grid-template-columns:minmax(0,1fr)}}
+.reglas li{padding-left:18px;position:relative}
+.reglas li::before{content:"";position:absolute;left:0;top:.6em;width:7px;height:7px;border-radius:50%;background:var(--label4)}
+.reglas b{color:var(--label)}
+.preg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0;margin:0;list-style:none;counter-reset:q}
+@media (max-width:760px){.preg{grid-template-columns:minmax(0,1fr)}}
+.preg li{counter-increment:q;background:var(--cell);border-radius:16px;padding:14px;font-size:.875rem;display:flex;flex-direction:column;gap:6px}
+.preg li > b::before{content:counter(q) ". ";color:var(--label3);font-variant-numeric:tabular-nums}
+.preg ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;color:var(--label2)}
+.preg ol li{all:unset;display:block;padding-left:22px;position:relative}
+.preg ol li::before{content:attr(data-o);position:absolute;left:0;font-weight:600;color:var(--label3)}
+.preg ol li:first-child{color:var(--label)}
+.preg ol li:first-child::after{content:"recomendada";margin-left:6px;font-size:.6875rem;font-weight:600;padding:1px 6px;border-radius:99px;background:var(--acc-soft);color:var(--acc);white-space:nowrap}
+footer{font-size:.8125rem;color:var(--label3);max-width:68ch}
+@media (prefers-reduced-motion:reduce){.bot:active{transform:none}}
+</style>
+
+<div class="pag">
+  <div class="entrada">
+    <span class="sobre">Argus · Propuesta para decidir · 2 dic 2026</span>
+    <h1>Pendientera inteligente: tres maneras de decirle al residente «ahora haz esto»</h1>
+    <p class="cita">«Imagínate que tú tuvieras que plantear la ruta más eficiente para completar todos los pendientes del piso en un día. Eso es lo que quiero que haga.»<small>Dr. Ángel, jefe del servicio</small></p>
+    <p class="lead">Argus ya sabe casi todo lo necesario: qué pendiente tiene cada paciente, en qué cama está, desde cuándo espera, quién está grave, quién se opera mañana y qué guardia está hoy. Le falta saber quién está haciendo qué en este momento, a qué hora cierra cada ventanilla y cuánto tarda cada cosa. Según cuánto de eso se le enseñe, hay tres caminos.</p>
+  </div>
+
+  <section class="sec" aria-labelledby="t-op">
+    <h2 id="t-op">Las tres opciones, en el celular del residente</h2>
+    <div class="ops">
+
+      <article class="op">
+        <header>
+          <span class="letra">OPCIÓN A · <span class="tam">Chica</span></span>
+          <h3>Rutina del piso</h3>
+          <p class="que">Usted define los momentos del día y qué tipo de pendiente va en cada uno. La app enseña el momento actual y su lista, en orden de camas.</p>
+        </header>
+        <div class="tel" role="img" aria-label="Pantalla de la opción A: lista del momento actual, Tomas y solicitudes, con pacientes por cama y una paloma para marcar cada uno">
+          <div class="pant">
+            <div class="barra"><b>Pendientera</b><span>8:12</span></div>
+            <div class="momento"><span style="font-size:11px;font-weight:700;letter-spacing:.06em">AHORA</span><b>Tomas y solicitudes</b>Cierra a las 9:00 · faltan 6 de 9</div>
+            <div class="caja">
+              <div class="cab"><span>Tomar laboratorios</span><span>4</span></div>
+              <div class="fila"><span class="cama">301</span><span class="n">García Poot, R.<small>hace 3 h</small></span><span class="ok h">✓</span></div>
+              <div class="fila"><span class="cama">302</span><span class="n">Pech Uc, M. <span class="chip c-r">GRAVE</span><small>hace 1 h</small></span><span class="ok">✓</span></div>
+              <div class="fila"><span class="cama">305</span><span class="n">Canul Dzib, J. <span class="chip c-a">se opera mañana</span><small>hace 6 h</small></span><span class="ok">✓</span></div>
+              <div class="fila"><span class="cama">URG</span><span class="n">May Chan, L.<small>Pasillo 1 · hace 5 h</small></span><span class="ok">✓</span></div>
+            </div>
+            <div class="caja">
+              <div class="cab"><span>Electrocardiograma</span><span>2</span></div>
+              <div class="fila"><span class="cama">304</span><span class="n">Tun Ek, A.<small>hace 9 h</small></span><span class="ok">✓</span></div>
+            </div>
+            <div class="pie"><div><span>Atrasado de antes</span><span>2 ›</span></div><div><span>Después: Trámites de ventanilla (9–11)</span><span>5</span></div></div>
+          </div>
+        </div>
+        <ul class="pm">
+          <li class="mas"><b>+</b></li><li>Se hace rápido y es fácil de entender: es su orden, en el celular de todos.</li>
+          <li class="mas"><b>+</b></li><li>Enseña el orden de pensamiento.</li>
+          <li class="men"><b>−</b></li><li>Si cinco la abren, los cinco ven lo mismo y pueden ir a lo mismo.</li>
+          <li class="men"><b>−</b></li><li>Rígida: lo que llega fuera de su momento cae en «atrasado».</li>
+        </ul>
+      </article>
+
+      <article class="op">
+        <header>
+          <span class="letra">OPCIÓN B · <span class="tam">Mediana</span> <span class="tam rec">Recomendada</span></span>
+          <h3>Siguiente mejor tarea</h3>
+          <p class="que">Cada vez que el residente pregunta, la app calcula qué urge más y junta lo parecido en tandas. Enseña una sola tarjeta. Con «Lo tomo», a los demás se les sugiere otra cosa.</p>
+        </header>
+        <div class="tel">
+          <div class="pant" id="b-pant">
+            <div class="barra"><b>¿Ahora qué hago?</b><span>8:12</span></div>
+            <div class="sub">Piso: 23 pendientes · 9 ya tomados por otros</div>
+            <div id="b-1">
+              <div class="ahora">
+                <span class="et">AHORA</span>
+                <span class="t">Tomar laboratorios</span>
+                <span class="d">4 pacientes · camas 301 a 305 y urgencias</span>
+                <div class="porque"><b>Por qué:</b> el laboratorio cierra a las 9:00, hay una paciente grave y uno se opera mañana.</div>
+                <button class="bot" id="b-tomar" type="button">Lo tomo</button>
+                <div class="ligs"><button class="lig" type="button" id="b-desp">Después</button><button class="lig" type="button">Ver todo</button></div>
+              </div>
+              <div class="luego"><span>Luego: Entregar envíos (2)</span><span>ventanilla 11:00</span></div>
+              <div class="luego"><span>Luego: Curaciones 307 y 310</span><span>la tiene Dra. Cámara</span></div>
+            </div>
+            <div id="b-2" hidden>
+              <div class="ahora">
+                <span class="et" id="b-cuenta">TOMAR LABORATORIOS · 1 DE 4</span>
+                <span class="t" id="b-nom">302 · Pech Uc, María</span>
+                <span class="d" id="b-det"><span class="chip c-r">GRAVE</span> Prequirúrgicos · pedidos hace 1 h</span>
+                <button class="bot v" id="b-hecho" type="button">Hecho</button>
+                <div class="ligs"><button class="lig" type="button" id="b-nop">No se pudo</button><button class="lig" type="button" id="b-salt">Saltar</button></div>
+              </div>
+              <div class="luego"><span id="b-sig">Sigue: 305 · Canul Dzib</span><span></span></div>
+            </div>
+            <div id="b-3" hidden>
+              <div class="ahora">
+                <span class="et">LISTO</span>
+                <span class="t">Tanda terminada</span>
+                <span class="d">La siguiente sugerencia se calcula con lo que haya cambiado en el piso.</span>
+                <button class="bot" id="b-otra" type="button">¿Ahora qué hago?</button>
+              </div>
+            </div>
+            <div class="pie">Sugerencia de organización. La decisión clínica es del médico.</div>
+          </div>
+        </div>
+        <p class="nota-tel">Esta pantalla responde: toque «Lo tomo» y «Hecho».</p>
+        <ul class="pm">
+          <li class="mas"><b>+</b></li><li>Es lo que usted describió: pregunta, hace, pregunta otra vez.</li>
+          <li class="mas"><b>+</b></li><li>Nadie duplica y aguanta las interrupciones: no hay plan que se rompa.</li>
+          <li class="mas"><b>+</b></li><li>«No se pudo» le dice a usted por qué se atoran las cosas.</li>
+          <li class="men"><b>−</b></li><li>Hay que cuidar que el orden se entienda; por eso siempre dice el porqué.</li>
+        </ul>
+      </article>
+
+      <article class="op">
+        <header>
+          <span class="letra">OPCIÓN C · <span class="tam">Grande</span></span>
+          <h3>Ruta del día repartida</h3>
+          <p class="que">Un planificador arma el día completo con horarios, duraciones y dependencias, y lo reparte entre los residentes presentes. Cada quien ve su línea de tiempo.</p>
+        </header>
+        <div class="tel" role="img" aria-label="Pantalla de la opción C: línea de tiempo del día de un residente con horas estimadas, la tarea en curso y un aviso de ruta recalculada">
+          <div class="pant">
+            <div class="barra"><b>Mi ruta de hoy</b><span>7:22</span></div>
+            <div class="sub">R2 · Guardia B · 11 tareas · termina ~12:40</div>
+            <div class="aviso">Ruta recalculada 7:18: ingreso nuevo en urgencias.</div>
+            <div class="lt"><span class="h">7:00</span><span class="p h1"></span><span>Preparar 305 para cirugía</span></div>
+            <div class="lt act"><span class="h">7:20</span><span class="p a1"></span><span><b>Tomar laboratorios 301–305</b><small>4 pacientes · ~25 min</small><span class="mini"><span>Hecho</span><span>No pude</span></span></span></div>
+            <div class="lt"><span class="h">7:45</span><span class="p"></span><span>Entregar solicitudes<small>ventanilla cierra 9:00</small></span></div>
+            <div class="lt"><span class="h">8:00</span><span class="p"></span><span>Pase de visita</span></div>
+            <div class="lt"><span class="h">9:30</span><span class="p"></span><span>Envíos a otra unidad (2)</span></div>
+            <div class="lt"><span class="h">10:00</span><span class="p"></span><span>Curaciones 307 y 310</span></div>
+            <div class="pie"><div><span>Equipo: Cámara 3 de 9 · Ku 5 de 10</span><span>›</span></div></div>
+          </div>
+        </div>
+        <ul class="pm">
+          <li class="mas"><b>+</b></li><li>Es «la ruta del día» al pie de la letra, con reparto parejo.</li>
+          <li class="mas"><b>+</b></li><li>Avisa antes: «hoy no se alcanza a todo antes de las 9».</li>
+          <li class="men"><b>−</b></li><li>Necesita datos que hoy nadie ha medido: cuánto tarda cada tarea y quién está de verdad en piso.</li>
+          <li class="men"><b>−</b></li><li>El piso la rompe varias veces al día y hay que recalcular.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="t-cmp">
+    <h2 id="t-cmp">Lado a lado</h2>
+    <div class="tabla">
+      <table>
+        <thead><tr><th></th><th>A. Rutina del piso</th><th class="r">B. Siguiente mejor tarea</th><th>C. Ruta del día repartida</th></tr></thead>
+        <tbody>
+          <tr><th>Qué ve el residente</th><td>La lista del momento del día</td><td class="r">Una tarjeta: «Ahora: esto»</td><td>Su día completo con horas</td></tr>
+          <tr><th>Quién decide el orden</th><td>Usted, una vez</td><td class="r">La app cada vez, con sus reglas</td><td>La app, para todo el día</td></tr>
+          <tr><th>Llega algo urgente</th><td>Sube en la lista</td><td class="r">Es la siguiente tarjeta</td><td>Se recalcula la ruta de todos</td></tr>
+          <tr><th>Evita que dos hagan lo mismo</th><td>No</td><td class="r">Sí, con «Lo tomo»</td><td>Sí, porque reparte</td></tr>
+          <tr><th>Lo que usted configura</th><td>Momentos del día (15 min)</td><td class="r">Nada para empezar; ajustes si quiere</td><td>Duraciones, horarios, dependencias, reglas por grado</td></tr>
+          <tr><th>Datos nuevos que hay que guardar</th><td>Los momentos</td><td class="r">Quién tomó qué, lo pospuesto y por qué</td><td>Todo lo de B, más duraciones y presencia</td></tr>
+          <tr><th>Depende de Quirófano</th><td>No</td><td class="r">No; mejora cuando exista</td><td>Bastante</td></tr>
+          <tr><th>Tamaño de la obra</th><td>Chica</td><td class="r">Mediana</td><td>Grande</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Un modelo de lenguaje no es una cuarta opción: solo serviría para entender los pendientes escritos a mano («Otro»). Costaría centavos de dólar al mes, pero saca texto de la plataforma. Para empezar basta un segundo toque «¿qué es?» al crearlos.</p>
+  </section>
+
+  <section class="sec" aria-labelledby="t-rec">
+    <h2 id="t-rec">Recomendación: la opción B, llegando por etapas</h2>
+    <p>La B da la experiencia que usted narró y funciona con lo que Argus ya sabe. De paso mide cuánto tarda cada tanda, que es justo el dato que le falta a la C para ser confiable.</p>
+    <ol class="etapas">
+      <li><b>Momentos del día</b>Lo útil de la opción A: sus momentos y el orden de camas. Se empieza a medir cuánto tarda en cerrarse cada tipo de pendiente.</li>
+      <li><b>«¿Ahora qué hago?»</b>La tarjeta con su porqué, «Lo tomo», «Después», «No se pudo», y en su tablero el avance del día y lo atorado.</li>
+      <li><b>Rutina y papeles</b>Revisar pacientes y curaciones diarias si las quiere en la ruta; entregar solicitudes cuando existan las hojas; horas de cirugía cuando exista Quirófano.</li>
+      <li><b>Solo si hace falta</b>Piezas de la opción C con duraciones ya medidas: aviso de «hoy no se alcanza» y reparto sugerido.</li>
+    </ol>
+  </section>
+
+  <section class="sec" aria-labelledby="t-reg">
+    <h2 id="t-reg">Lo que no cambia en ninguna opción</h2>
+    <ul class="reglas">
+      <li><b>Sugiere, no manda.</b> Nunca oculta un pendiente ni impide hacer otro. «Ver todo» siempre está a un toque.</li>
+      <li><b>La decisión clínica es del médico.</b> «Urgente» es una regla de organización del servicio.</li>
+      <li><b>Nada va a sistemas del Instituto.</b> Solicitudes y envíos son trabajo en papel; la app solo anota «hecho».</li>
+      <li><b>La antigüedad no se toca.</b> Posponer o saltar no reinicia el contador de ningún pendiente.</li>
+      <li><b>Marcar «hecho» es lo de siempre.</b> Misma operación y misma firma que hoy en la ficha.</li>
+      <li><b>Se mide.</b> Horas hasta el cierre por tipo, pendientes de más de 72 h y lo que queda abierto al entregar la guardia, antes y después.</li>
+    </ul>
+  </section>
+
+  <section class="sec" aria-labelledby="t-pre">
+    <h2 id="t-pre">Lo que necesito que decida</h2>
+    <ul class="preg">
+      <li><b>Con varios residentes en piso, ¿quién decide quién hace qué?</b><ol><li data-o="a">La app sugiere y cada quien toca «Lo tomo».</li><li data-o="b">La app reparte sola entre los presentes.</li><li data-o="c">Todos ven la misma lista y se ponen de acuerdo.</li></ol></li>
+      <li><b>¿La ruta incluye la rutina diaria que hoy no es pendiente (revisar a cada paciente, nota, curaciones diarias)?</b><ol><li data-o="a">Sí, en una segunda etapa.</li><li data-o="b">Sí, desde el primer día.</li><li data-o="c">No: solo pendientes.</li></ol></li>
+      <li><b>Horarios que se cierran (laboratorio, ventanilla, rayos X, pase, altas): ¿cómo entran?</b><ol><li data-o="a">Vienen de fábrica y usted los corrige.</li><li data-o="b">Usted los captura desde cero.</li><li data-o="c">Sin horarios al inicio.</li></ol></li>
+      <li><b>¿Cómo conviene juntar las tareas?</b><ol><li data-o="a">Mixto: trámites y tomas por tipo; lo de pie de cama, por paciente.</li><li data-o="b">Siempre por tipo de tarea.</li><li data-o="c">Siempre por cama, en orden.</li></ol></li>
+      <li><b>Entra algo urgente mientras el residente hace otra cosa:</b><ol><li data-o="a">Aviso arriba; es lo siguiente al terminar con el paciente actual.</li><li data-o="b">Lo interrumpe con pantalla completa.</li><li data-o="c">Se reacomoda sin aviso.</li></ol></li>
+      <li><b>¿Qué cuenta como urgente?</b><ol><li data-o="a">Grave, transfundir, Hb posquirúrgica, ambulancia, lo de quien se opera mañana y lo que usted asigne; ajustable.</li><li data-o="b">Solo lo que usted marque, tipo por tipo.</li><li data-o="c">Además, cualquier médico puede marcar urgente al crear.</li></ol></li>
+      <li><b>Posponer:</b><ol><li data-o="a">«Después» libre; «No se pudo» con motivo de un toque; a la tercera queda atorado para usted.</li><li data-o="b">Todo posponer pide motivo.</li><li data-o="c">Libre, sin motivos ni conteo.</li></ol></li>
+      <li><b>¿Qué ve usted en su tablero?</b><ol><li data-o="a">Avance, atorados con motivo y quién tomó qué, con nombres.</li><li data-o="b">Lo mismo por guardia, sin nombres.</li><li data-o="c">Nada nuevo.</li></ol></li>
+      <li><b>Alguien tocó «Lo tomo» y no avanza:</b><ol><li data-o="a">Se suelta sola a los 45 minutos o al bloquearse su sesión.</li><li data-o="b">Se queda tomada hasta que la suelte.</li><li data-o="c">Se suelta a los 20 minutos.</li></ol></li>
+      <li><b>¿Quién puede usarla?</b><ol><li data-o="a">Todo residente con acceso; quien la abre cuenta como presente.</li><li data-o="b">Solo la guardia de hoy.</li><li data-o="c">También médicos de base.</li></ol></li>
+      <li><b>Nombre en la app:</b><ol><li data-o="a">«¿Ahora qué hago?»</li><li data-o="b">«Pendientera»</li><li data-o="c">«Ruta del piso»</li></ol></li>
+      <li><b>Modelo de lenguaje para los pendientes escritos a mano:</b><ol><li data-o="a">No por ahora: un segundo toque «¿qué es?».</li><li data-o="b">Sí, solo para clasificar ese texto, apagado de fábrica.</li><li data-o="c">Sí, también para decidir el orden.</li></ol></li>
+    </ul>
+  </section>
+
+  <footer>Pacientes, camas y médicos de las pantallas son ficticios. El análisis completo, con las fuentes y el detalle de qué datos existen y cuáles faltan, está en <code>docs/propuestas/pendientera-inteligente.md</code>.</footer>
+</div>
+
+<script>
+(function(){
+  var tanda=[
+    {n:"302 · Pech Uc, María",d:'<span class="chip c-r">GRAVE</span> Prequirúrgicos · pedidos hace 1 h'},
+    {n:"305 · Canul Dzib, Jorge",d:'<span class="chip c-a">se opera mañana</span> Prequirúrgicos'},
+    {n:"301 · García Poot, Rosa",d:"Actualizar laboratorios · hace 3 h"},
+    {n:"URG · May Chan, Luis",d:"Pasillo 1 · prequirúrgicos · hace 5 h"}
+  ];
+  var i=0, $=function(id){return document.getElementById(id)};
+  function ver(k){["b-1","b-2","b-3"].forEach(function(x){$(x).hidden=(x!==k)})}
+  function pinta(){
+    if(i>=tanda.length){ver("b-3");return}
+    $("b-cuenta").textContent="TOMAR LABORATORIOS · "+(i+1)+" DE "+tanda.length;
+    $("b-nom").textContent=tanda[i].n; $("b-det").innerHTML=tanda[i].d;
+    $("b-sig").textContent=i+1<tanda.length?"Sigue: "+tanda[i+1].n.split(",")[0]:"Último de la tanda";
+  }
+  $("b-tomar").addEventListener("click",function(){i=0;pinta();ver("b-2")});
+  ["b-hecho","b-nop","b-salt"].forEach(function(id){$(id).addEventListener("click",function(){i++;pinta()})});
+  $("b-otra").addEventListener("click",function(){ver("b-1")});
+  $("b-desp").addEventListener("click",function(){ver("b-1")});
+})();
+</script>
