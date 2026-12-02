@@ -72,6 +72,45 @@ export function hastaElCambio(v: VentanaEntrega | null | undefined, ahora: numbe
   return null;
 }
 
+// ── Periodo de la guardia que se entrega (0331) ─────────────────────────────────
+
+const MESES_CORTOS = [
+  "ene",
+  "feb",
+  "mar",
+  "abr",
+  "may",
+  "jun",
+  "jul",
+  "ago",
+  "sep",
+  "oct",
+  "nov",
+  "dic",
+];
+
+/** «1 dic» de una fecha AAAA-MM-DD (sin zona: es una fecha de pared). */
+function diaCorto(fecha: string): string {
+  const [, m, d] = fecha.split("-").map(Number);
+  return `${d} ${MESES_CORTOS[m - 1]}`;
+}
+
+/**
+ * «Guardia del 1 dic 07:00 al 2 dic 07:00»: el periodo que cubre la entrega del relevo `corte`
+ * (AAAA-MM-DD), de las 07:00 del día anterior a las 07:00 del corte, en la hora del servicio. Lo
+ * de la guardia entrante (después de las 07:00 del corte) es de la siguiente entrega.
+ */
+export function textoPeriodoDelRelevo(corte: string | null | undefined): string {
+  if (!corte || !/^\d{4}-\d{2}-\d{2}$/.test(corte)) return "";
+  const t = Date.UTC(
+    Number(corte.slice(0, 4)),
+    Number(corte.slice(5, 7)) - 1,
+    Number(corte.slice(8, 10)),
+  );
+  const antes = new Date(t - 86_400_000).toISOString().slice(0, 10);
+  return `Guardia del ${diaCorto(antes)} 07:00 al ${diaCorto(corte)} 07:00`;
+}
+
 // ── Hora de corte a la vista durante la entrega (defecto D7) ────────────────────
 
 export interface CorteDeLaEntrega {

@@ -22,6 +22,9 @@ import {
   registrarActualizacionDiaria,
   entregarGuardia,
   type EntregaCerrada,
+  acusarEntrega,
+  type AcuseRegistrado,
+  guardarVigilar,
   registrarEnvioTercerNivel,
   sesionDeCaptura,
   deshacerLiberarCama,
@@ -42,6 +45,7 @@ import type {
   SalidaOperado,
   TipoEgreso,
   ValorActualizacion,
+  VigilarEntrega,
 } from "@/lib/dominio/censo";
 import type {
   OperacionSalida,
@@ -511,6 +515,36 @@ export async function entregarGuardiaAccion(
       secciones: conteo,
       relevo: relevo ? { entrega: relevo.entrega, recibe: relevo.recibe } : null,
     }),
+  );
+}
+
+/** «Recibido» de la guardia que entra (0330): un toque; la base dice quién puede y hasta cuándo. */
+export async function acusarEntregaAccion(
+  entregaId: string,
+): Promise<RespuestaSalida<AcuseRegistrado>> {
+  if (!UUID.test(entregaId)) return { ok: false, codigo: "dato", error: "Vuelve a intentarlo." };
+  return conCaptura(entregaId, (c) => acusarEntrega(c, entregaId));
+}
+
+/** Sugerencias de «Qué vigilar» que se aceptan (las de la tarjeta; la base acota el resto). */
+const MAX_ETIQUETAS_VIGILAR = 8;
+
+/** «Qué vigilar» de un paciente en la entrega (0330). Opcional; se guarda al tocar. */
+export async function guardarVigilarAccion(
+  estanciaId: string,
+  etiquetas: readonly string[],
+  textoLibre: string | null,
+): Promise<RespuestaSalida<VigilarEntrega>> {
+  const limpias = [
+    ...new Set(
+      (Array.isArray(etiquetas) ? etiquetas : [])
+        .filter((x): x is string => typeof x === "string")
+        .map((x) => x.trim().slice(0, 40))
+        .filter(Boolean),
+    ),
+  ].slice(0, MAX_ETIQUETAS_VIGILAR);
+  return conCaptura(estanciaId, (c) =>
+    guardarVigilar(c, { estanciaId, etiquetas: limpias, texto: texto(textoLibre, 280) ?? null }),
   );
 }
 

@@ -3,6 +3,13 @@
 -- funcionando e idempotente. Dos unidades: la guardia de B no cambia. Restos de la entrega
 -- documentados.
 begin;
+-- El cierre se acepta desde las 05:00 del día del relevo (0330). Para cerrar a cualquier hora en
+-- esta prueba, la ventana abre «desde siempre» solo dentro de esta transacción (se deshace con el
+-- rollback); el horario se prueba en 330_entrega_clinica.sql.
+create or replace function app.inicio_entrega(p_servicio uuid, p_corte date) returns timestamptz
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select '-infinity'::timestamptz
+$$;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

@@ -9,7 +9,12 @@ import {
   sembrarCensoIngreso,
   type ServicioCenso,
 } from "./apoyo/censo";
-import { relojEnVentanaEntrega, ventanaEntregaBD } from "./apoyo/entrega";
+import {
+  cierreAbiertoEnBD,
+  enLaEntrega,
+  relojEnVentanaEntrega,
+  ventanaEntregaBD,
+} from "./apoyo/entrega";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
@@ -404,20 +409,23 @@ test.describe("entrega (D7, D13, franja)", () => {
     browser,
   }) => {
     const s = await sembrarCensoIngreso();
-    await ingresoConPreguntas(s, `Paciente Prueba Corte ${s.sufijo}`);
+    // En la guardia que se entrega (0331), a cualquier hora en que corra la prueba.
+    await ingresoConPreguntas(s, `Paciente Prueba Corte ${s.sufijo}`, {
+      p_ingreso_en: enLaEntrega(s.servicioId),
+    });
+    // La base dice si ya abrió (0330, 05:00): de noche manda ella y no hay corte que contar.
+    test.skip(!cierreAbiertoEnBD(s.servicioId), "La base está fuera del horario de la entrega");
     const v = ventanaEntregaBD(s.servicioId);
     const { ctx, page } = await telefono(browser);
     await page.clock.setFixedTime(new Date(v.fin - 40 * 60_000));
     await entrarComoResidente(page, s);
     await page.goto("/hoy/entrega");
-    await expect(pregunta(page)).toHaveText(/^Ingresos de la guardia · \d+$/);
+    // Sin portada (2 dic): la hora de corte, a la vista desde la tarjeta del primer paciente.
+    await expect(actual(page).locator("[data-tarjeta-entrega]")).toBeVisible();
     const corte = embudo(page).getByText(/^Corte \d{2}:\d{2} · quedan 40 min$/);
     await expect(corte).toBeVisible();
     await expect(page.locator("[data-aviso-corte]")).toHaveCount(0);
     await captura(page, "390-D7-entrega-con-corte");
-    // En la tarjeta del paciente sigue a la vista.
-    await actual(page).getByRole("button", { name: "Siguiente" }).first().click();
-    await expect(embudo(page).getByText(/^Corte \d{2}:\d{2} · quedan \d+ min$/)).toBeVisible();
     // Pasa la hora de corte con la pantalla abierta: se avisa ahí mismo.
     await page.clock.setFixedTime(new Date(v.fin + 1_000));
     await expect(page.locator("[data-aviso-corte]")).toBeVisible({ timeout: 30_000 });
@@ -445,6 +453,7 @@ test.describe("entrega (D7, D13, franja)", () => {
     await ingresoConPreguntas(s, nombre, {
       p_estudios_imagen: ["radiografia"],
       p_requiere_protocolo: true,
+      p_ingreso_en: enLaEntrega(s.servicioId),
     });
     // Más residentes en la guardia que entrega, para ver los círculos juntos.
     const g = uuid(
@@ -468,8 +477,7 @@ test.describe("entrega (D7, D13, franja)", () => {
     await relojEnVentanaEntrega(page, s.servicioId);
     await entrarComoResidente(page, s);
     await page.goto("/hoy/entrega");
-    await expect(pregunta(page)).toHaveText(/^Ingresos de la guardia · \d+$/);
-    await actual(page).getByRole("button", { name: "Siguiente" }).first().click();
+    // Sin portada (2 dic): la entrega abre en la tarjeta del primer paciente.
     const tarjeta = actual(page).locator("[data-tarjeta-entrega]");
     await expect(tarjeta).toContainText(nombre);
     await expect(tarjeta).not.toContainText("Tiene: Rx");

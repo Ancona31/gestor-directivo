@@ -24,9 +24,10 @@ import type {
   DecisionPendiente,
   MotivoAnulacion,
   TareaPreparacion,
+  VigilarEntrega,
 } from "@/lib/dominio/censo";
 import type { MotivoSemaforo } from "@/lib/dominio/censo";
-import { errorCenso } from "./errores";
+import { ErrorCenso, errorCenso } from "./errores";
 
 type FuncionesApp = Database["app"]["Functions"];
 type Fila<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
@@ -999,6 +1000,46 @@ export async function entregarGuardia(
     guardiaEntrega: r.guardia_entrega?.nombre ?? null,
     guardiaRecibe: r.guardia_recibe?.nombre ?? null,
   };
+}
+
+/** El acuse «Recibido» como lo dice la base (0330). */
+export interface AcuseRegistrado {
+  por: string;
+  en: string;
+  automatico: boolean;
+}
+
+/**
+ * «Recibido» de la guardia que entra (0330): un residente de la guardia que recibe confirma la
+ * entrega ya cerrada del relevo de ahora. No cierra nada. Idempotente (el segundo toque, o el de
+ * otro de la misma guardia, devuelve el primer acuse).
+ */
+export async function acusarEntrega(
+  cliente: ClienteSupabase,
+  entregaId: string,
+): Promise<AcuseRegistrado> {
+  const r = (await llamar(cliente, "fn_acusar_entrega", { p_entrega: entregaId })) as {
+    recibida: { por: { nombre: string }; en: string; automatico: boolean } | null;
+  };
+  if (!r.recibida) throw new ErrorCenso("regla", "No quedó el acuse. Vuelve a intentarlo.");
+  return { por: r.recibida.por.nombre, en: r.recibida.en, automatico: r.recibida.automatico };
+}
+
+/**
+ * «Qué vigilar» de un paciente en la entrega (0330): sugerencias de un toque y texto libre. Lo
+ * anota la guardia que cierra, dentro del horario y antes de cerrarla; vacío deja de decir algo.
+ */
+export async function guardarVigilar(
+  cliente: ClienteSupabase,
+  d: { estanciaId: string; etiquetas: string[]; texto: string | null },
+): Promise<VigilarEntrega> {
+  const r = (await llamar(cliente, "fn_guardar_vigilar", {
+    p_estancia: d.estanciaId,
+    p_etiquetas: d.etiquetas,
+    // Sin texto: null (la base lo guarda vacío).
+    p_texto: d.texto ?? "",
+  })) as { etiquetas: string[]; texto: string | null; por: string | null; en: string | null };
+  return { etiquetas: r.etiquetas ?? [], texto: r.texto, por: r.por, en: r.en };
 }
 
 export interface CargaPorMedico {

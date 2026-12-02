@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import { entrarComoResidente, estanciaDe, nssFicticio, sembrarCensoIngreso } from "./apoyo/censo";
 import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
+import { enLaEntrega } from "./apoyo/entrega";
 
 /**
  * Pacientes esperando cama en Urgencias (0193), contra el Supabase local:
@@ -208,7 +209,8 @@ test("censo, ficha, Hoy y entrega: se lee dónde espera y cuánto; «Asignar cam
   await camasDelCatalogo(s, ["101", "102"]);
   const viejo = `Paciente Prueba Espera Larga ${s.sufijo}`;
   const nuevo = `Paciente Prueba Espera Corta ${s.sufijo}`;
-  const a = await pacienteEn(s, { nombre: viejo });
+  // En la guardia que se entrega (0331), para leerlo en la entrega a cualquier hora.
+  const a = await pacienteEn(s, { nombre: viejo, ingresoEn: enLaEntrega(s.servicioId) });
   const b = await pacienteEn(s, { nombre: nuevo });
   await pacienteEn(s, { nombre: `Paciente Prueba Con Cama ${s.sufijo}`, cama: "102" });
   esperaDesdeHace(a.estanciaId, 19);
@@ -250,11 +252,19 @@ test("censo, ficha, Hoy y entrega: se lee dónde espera y cuánto; «Asignar cam
   await expect(lista.locator("[data-tiempo-espera][data-alerta]")).toHaveCount(1);
   await page.keyboard.press("Escape");
 
-  // Entrega de guardia: en la portada de su sección se lee dónde y cuánto.
+  // Entrega de guardia (sin portadas, 2 dic): en su tarjeta se lee dónde y cuánto.
   await page.goto("/hoy/entrega");
   await page.waitForLoadState("load");
-  await expect(pregunta(page)).toHaveText(/^Ingresos de la guardia/, { timeout: 20_000 });
-  await expect(embudo(page).getByText(`URG · Camilla 4 · 19 h · ${viejo}`)).toBeVisible();
+  const tarjetaEntrega = embudo(page).locator("[data-paso]:not([data-saliente]) article");
+  await expect(tarjetaEntrega).toBeVisible({ timeout: 20_000 });
+  for (let i = 0; i < 10; i++) {
+    if (((await tarjetaEntrega.textContent()) ?? "").includes(viejo)) break;
+    await embudo(page).getByRole("button", { name: "Siguiente" }).first().click();
+  }
+  await expect(tarjetaEntrega).toContainText(viejo);
+  await expect(tarjetaEntrega.locator("[data-espera-cama]")).toContainText(
+    /Espera cama · URG · Camilla 4 · 19 h/,
+  );
 
   // Sube a piso: el cambio de cama de siempre cierra la espera y guarda cuánto duró.
   await page.goto(`/censo?paciente=${a.estanciaId}`);
