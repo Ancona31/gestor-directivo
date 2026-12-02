@@ -1,0 +1,407 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import {
+  anotarReanudar,
+  clases,
+  EnlaceTransicion,
+  Icono,
+  IconoRecuadro,
+  leerBorradores,
+  type ColorSistema,
+  type NombreIcono,
+} from "@/componentes/ui";
+import { borradoresVisibles, espacioIngreso } from "@/componentes/censo/ingreso/borrador-ingreso";
+import type { PacienteDelCenso } from "@/lib/datos/censo";
+import type { BorradorAMedias, TarjetaAhora } from "@/lib/dominio/hoy/ahora";
+import { buscarPacientes } from "@/lib/dominio/hoy/piso";
+import { camaAjena, formatoDiagnostico } from "@/lib/dominio/censo";
+import { CajaCama } from "../_piso/piezas";
+
+// ── Sección ────────────────────────────────────────────────────────────────────
+export function Seccion({
+  titulo,
+  aparte,
+  clave,
+  id,
+  children,
+  className,
+}: {
+  titulo: string;
+  aparte?: ReactNode;
+  clave: string;
+  id?: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section
+      id={id}
+      data-seccion={clave}
+      aria-label={titulo}
+      className={clases("flex min-w-0 scroll-mt-4 flex-col gap-2.5 lg:gap-2", className)}
+    >
+      <h2 className="flex flex-wrap items-baseline gap-x-2 px-1 text-titulo-3 font-bold text-texto lg:text-encabezado">
+        {titulo}
+        {aparte ? (
+          <span className="text-pie font-normal text-texto-secundario">{aparte}</span>
+        ) : null}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+export const TARJETA = "esquina-continua min-w-0 rounded-grupo bg-superficie";
+
+// ── Tarjeta «Ahora» ────────────────────────────────────────────────────────────
+/**
+ * La única tarjeta que manda en Hoy: un botón relleno con lo que sigue (escalera de
+ * `tarjetaAhora`). Lo demás de la pantalla informa.
+ */
+export function TarjetaAhoraVista({
+  t,
+  alAbrirFicha,
+  alVerMisPacientes,
+  soloLectura,
+}: {
+  t: TarjetaAhora;
+  alAbrirFicha: (estanciaId: string) => void;
+  alVerMisPacientes: () => void;
+  /** El jefe la ve en lectura: el botón no se rellena (su acción principal está en el tablero). */
+  soloLectura?: boolean;
+}) {
+  const router = useRouter();
+  const b = t.boton;
+  const claseBoton = clases(
+    "boton-resorte inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-5 text-encabezado font-semibold lg:h-9 lg:px-4 lg:text-subencabezado",
+    soloLectura ? "bg-acento-suave text-acento" : "bg-acento-solido text-sobre-acento",
+  );
+  const icono: NombreIcono =
+    t.escalon === "entrega"
+      ? "portapapeles"
+      : t.escalon === "a_medias"
+        ? "lapiz"
+        : t.escalon === "mis_pacientes"
+          ? "personas"
+          : t.escalon === "al_corriente"
+            ? "cheque"
+            : "bandera";
+  return (
+    <section
+      data-ahora={t.escalon}
+      aria-label={t.rotulo}
+      className={clases(
+        TARJETA,
+        "flex flex-col gap-3 px-4 py-3.5 lg:py-3 xl:flex-row xl:items-center xl:gap-4 xl:py-2.5",
+      )}
+    >
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <IconoRecuadro
+          icono={icono}
+          color={t.escalon === "al_corriente" ? "verde" : "azul"}
+          className="mt-0.5"
+        />
+        <div className="flex min-w-0 flex-col">
+          <span className="text-pie font-semibold text-texto-secundario">{t.rotulo}</span>
+          <span className="text-encabezado font-semibold text-texto text-pretty">{t.titulo}</span>
+          {t.detalle ? (
+            <span className="text-subencabezado text-texto-secundario">{t.detalle}</span>
+          ) : null}
+        </div>
+      </div>
+      {b ? (
+        b.destino.tipo === "ruta" ? (
+          <EnlaceTransicion
+            href={b.destino.href}
+            transicion="presentar"
+            onClick={() => {
+              const r = b.destino.tipo === "ruta" ? b.destino.reanudar : null;
+              if (r) anotarReanudar(r.ruta, r.id);
+            }}
+            className={claseBoton}
+          >
+            {b.texto}
+          </EnlaceTransicion>
+        ) : (
+          <button
+            type="button"
+            className={claseBoton}
+            onClick={() => {
+              const d = b.destino;
+              if (d.tipo === "ficha") alAbrirFicha(d.estanciaId);
+              else if (d.tipo === "mis_pacientes") alVerMisPacientes();
+              else router.push(d.href);
+            }}
+          >
+            {b.texto}
+          </button>
+        )
+      ) : null}
+    </section>
+  );
+}
+
+/** Lugar reservado para la franja de prioritarios del jefe (etapa 1 de la pendientera). */
+export function FranjaReservada() {
+  return (
+    <div
+      data-franja-prioritarios="reservada"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[14px] border-[1.5px] border-dashed border-texto-terciario px-3 py-2 text-pie text-texto-secundario lg:py-1"
+    >
+      <Icono nombre="bandera" tamano={15} grosor={2} />
+      <b className="font-semibold text-texto">Prioritarios del jefe</b>
+      <span className="rounded-full bg-relleno px-2 py-0.5 font-semibold">Próximamente</span>
+      <span>Lugar reservado para la franja de la pendientera.</span>
+    </div>
+  );
+}
+
+// ── Lo dejado a medias en este aparato ─────────────────────────────────────────
+/** Versión de los borradores de los embudos de salida (EmbudoPasos, VERSION_BORRADOR_SALIDA). */
+const VERSION_SALIDAS = 1;
+
+/**
+ * El borrador más reciente de quien mira en ESTE aparato (sessionStorage): el ingreso o un embudo
+ * de salida. Solo se lee en el navegador (después de hidratar).
+ */
+export function useBorradorAMedias(personalId: string | null): BorradorAMedias | null {
+  const [b, setB] = useState<BorradorAMedias | null>(null);
+  useEffect(() => {
+    const candidatos: BorradorAMedias[] = [];
+    for (const x of borradoresVisibles(espacioIngreso(personalId))) {
+      candidatos.push({
+        titulo: "Ingreso a medias",
+        detalle: x.detalle,
+        href: `/censo/ingresar?retomar=${encodeURIComponent(x.id)}`,
+        actualizado: x.actualizado,
+      });
+    }
+    for (const x of leerBorradores(`salidas:${personalId ?? "jefe"}`, VERSION_SALIDAS)) {
+      const i = x.id.indexOf(":");
+      const clave = x.id.slice(0, i);
+      const estancia = x.id.slice(i + 1);
+      if (!/^[a-z-]+$/.test(clave) || !/^[0-9a-f-]{36}$/i.test(estancia)) continue;
+      const ruta = `/censo/${estancia}/${clave}`;
+      candidatos.push({
+        titulo: `${x.titulo.replace(/^Borrador · /, "")} a medias`,
+        detalle: x.detalle,
+        href: ruta,
+        reanudar: { ruta, id: x.id },
+        actualizado: x.actualizado,
+      });
+    }
+    candidatos.sort((a, c) => c.actualizado - a.actualizado);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
+    setB(candidatos[0] ?? null);
+  }, [personalId]);
+  return b;
+}
+
+// ── Buscador de paciente ───────────────────────────────────────────────────────
+/**
+ * Nombre, NSS o cama; los resultados salen justo debajo del campo (arriba de la pantalla, sobre el
+ * teclado) y un toque abre la ficha.
+ */
+export function BuscadorPaciente({
+  pacientes,
+  alElegir,
+  className,
+}: {
+  pacientes: readonly PacienteDelCenso[];
+  alElegir: (estanciaId: string) => void;
+  className?: string;
+}) {
+  const [q, setQ] = useState("");
+  const [abierto, setAbierto] = useState(false);
+  const caja = useRef<HTMLDivElement>(null);
+  const resultados = buscarPacientes(pacientes, q);
+  const mostrar = abierto && q.trim() !== "";
+  useEffect(() => {
+    if (!abierto) return;
+    const fuera = (e: PointerEvent) => {
+      if (!caja.current?.contains(e.target as Node)) setAbierto(false);
+    };
+    document.addEventListener("pointerdown", fuera);
+    return () => document.removeEventListener("pointerdown", fuera);
+  }, [abierto]);
+  const elegir = (id: string) => {
+    setQ("");
+    setAbierto(false);
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    alElegir(id);
+  };
+  return (
+    <div
+      ref={caja}
+      role="search"
+      data-buscador-paciente=""
+      className={clases("relative", className)}
+    >
+      <label className="relative flex h-10 items-center rounded-full bg-relleno lg:h-9">
+        <span className="sr-only">Buscar paciente por nombre, NSS o cama</span>
+        <Icono
+          nombre="lupa"
+          tamano={17}
+          grosor={2.3}
+          className="pointer-events-none absolute left-3 text-texto-secundario"
+        />
+        <input
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          value={q}
+          placeholder="Buscar paciente: nombre, NSS o cama"
+          onChange={(e) => {
+            setQ(e.currentTarget.value);
+            setAbierto(true);
+          }}
+          onFocus={(e) => {
+            setAbierto(true);
+            // En el teléfono el campo sube arriba: los resultados quedan sobre el teclado.
+            if (window.matchMedia("(max-width: 1023px)").matches)
+              e.currentTarget.scrollIntoView({ block: "start", behavior: "smooth" });
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setQ("");
+              e.currentTarget.blur();
+              setAbierto(false);
+            } else if (e.key === "Enter" && resultados[0]) {
+              elegir(resultados[0].estancia_id);
+            }
+          }}
+          className="h-full w-full min-w-0 scroll-mt-3 rounded-full bg-transparent pr-3 pl-9 text-cuerpo text-texto outline-none placeholder:text-texto-secundario lg:text-subencabezado"
+        />
+      </label>
+      {mostrar ? (
+        <div
+          data-resultados-busqueda=""
+          className="vidrio absolute inset-x-0 top-full z-30 mt-1.5 max-h-[50dvh] overflow-y-auto rounded-grupo shadow-lg"
+        >
+          {resultados.length === 0 ? (
+            <p className="px-4 py-3 text-subencabezado text-texto-secundario">
+              Nadie coincide con «{q.trim()}».
+            </p>
+          ) : (
+            <ul role="list" className="flex list-none flex-col pl-0">
+              {resultados.map((p) => (
+                <li key={p.estancia_id}>
+                  <button
+                    type="button"
+                    onClick={() => elegir(p.estancia_id)}
+                    className="flex w-full items-center gap-3 px-3 py-2 text-left [@media(hover:hover)]:hover:bg-relleno"
+                  >
+                    <CajaCama
+                      cama={p.cama}
+                      ajena={camaAjena(p)}
+                      fuera={!!p.fuera}
+                      espera={!!p.espera_cama}
+                      tamano="chico"
+                    />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-encabezado font-semibold text-texto">
+                        {p.paciente.nombre}
+                      </span>
+                      <span className="truncate text-pie text-texto-secundario">
+                        {[
+                          p.paciente.nss ? `NSS ${p.paciente.nss}` : null,
+                          formatoDiagnostico(p.diagnostico),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// ── Renglón de «Requiere atención» ─────────────────────────────────────────────
+export function RenglonAtencion({
+  icono,
+  color,
+  titulo,
+  tono,
+  detalle,
+  acciones,
+  alTocar,
+  clave,
+  etiqueta,
+}: {
+  /** Nombre accesible del renglón tocable («Pacientes graves: 2»). */
+  etiqueta?: string;
+  icono: NombreIcono;
+  color: ColorSistema;
+  titulo: ReactNode;
+  /** Solo lo que pide una acción lleva color en el título (presupuesto de color). */
+  tono?: "rojo" | "naranja" | null;
+  detalle?: ReactNode;
+  acciones?: ReactNode;
+  alTocar?: () => void;
+  clave: string;
+}) {
+  const cuerpo = (
+    <>
+      <IconoRecuadro
+        icono={icono}
+        color={color}
+        className="mt-0.5 lg:size-6! lg:rounded-[7px]! lg:[&_svg]:size-3.5"
+      />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span
+          className={clases(
+            "text-encabezado font-semibold lg:text-subencabezado",
+            tono === "rojo"
+              ? "text-rojo-texto"
+              : tono === "naranja"
+                ? "text-naranja-texto"
+                : "text-texto",
+          )}
+        >
+          {titulo}
+        </span>
+        {detalle ? (
+          <span className="text-subencabezado text-texto-secundario lg:text-pie">{detalle}</span>
+        ) : null}
+      </span>
+      {alTocar && !acciones ? (
+        <Icono
+          nombre="chevron-derecha"
+          tamano={14}
+          grosor={2.4}
+          className="mt-1 shrink-0 text-texto-terciario"
+        />
+      ) : null}
+    </>
+  );
+  return (
+    <li
+      data-atencion={clave}
+      className="relative flex flex-col px-3.5 py-3 after:absolute after:right-0 after:bottom-0 after:left-3.5 after:h-px after:bg-separador after:content-[''] last:after:hidden lg:px-3 lg:py-1.5"
+    >
+      {alTocar ? (
+        <button
+          type="button"
+          onClick={alTocar}
+          aria-label={etiqueta}
+          className="flex w-full items-start gap-3 text-left"
+        >
+          {cuerpo}
+        </button>
+      ) : (
+        <div className="flex items-start gap-3">{cuerpo}</div>
+      )}
+      {acciones ? (
+        <div className="mt-2 flex flex-wrap gap-1.5 pl-[42px] lg:mt-1 lg:pl-9">{acciones}</div>
+      ) : null}
+    </li>
+  );
+}

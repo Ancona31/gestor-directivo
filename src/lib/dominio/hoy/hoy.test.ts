@@ -1,0 +1,431 @@
+import { describe, expect, it } from "vitest";
+import { filaPrueba, horasAntes, AHORA } from "../censo/fixtura.test-util";
+import type { EventoProgramar, ProgramarCirugia } from "../censo/fila";
+import type { SiguientePaso } from "../censo/siguiente-paso";
+import {
+  misPacientes,
+  sugerencia,
+  tarjetaAhora,
+  type EntradaAhora,
+  type PacienteParaAhora,
+} from "./ahora";
+import {
+  buscarPacientes,
+  caderasEsperando,
+  gruposConPendientes,
+  miPapelEnLaEntrega,
+  veNoSeEntrego,
+  type GuardiaParaHoy,
+} from "./piso";
+import { listoDesde, listosParaProgramar, programadosPorDia } from "./programacion";
+
+// Reloj fijo: 2026-11-29 18:00 UTC = 12:00 de pared en la zona de fábrica (UTC−6).
+const ISO = AHORA.toISOString();
+
+function evento(
+  tipo: EventoProgramar["tipo"],
+  creado_en: string,
+  deshecho = false,
+): EventoProgramar {
+  return {
+    id: `${tipo}-${creado_en}`,
+    tipo,
+    origen: "automatico",
+    faltantes: [],
+    otro_texto: null,
+    pidio: null,
+    pidio_otro: null,
+    motivos: [],
+    creado_en,
+    por: null,
+    deshecho,
+    puede_deshacer: false,
+  };
+}
+
+function programar(c: Partial<ProgramarCirugia> = {}): ProgramarCirugia {
+  return {
+    pendiente_id: "pp-1",
+    desde: horasAntes(200),
+    condicion: "listo",
+    motivos: [],
+    ahora: { cumple: true, motivos: [] },
+    confirmado_en: null,
+    confirmado_por: null,
+    faltantes: [],
+    veces_condicionado: 0,
+    historial: [],
+    ...c,
+  };
+}
+
+describe("listo desde (misma regla que app.programacion_servicio)", () => {
+  it("el último nace/listo no deshecho del linaje", () => {
+    const p = programar({
+      historial: [
+        evento("nace", horasAntes(200)),
+        evento("condicionado", horasAntes(150)),
+        evento("listo", horasAntes(100)),
+        evento("listo", horasAntes(10), true),
+      ],
+    });
+    expect(listoDesde(p, ISO)).toBe(horasAntes(100));
+  });
+  it("sin eventos: su nacimiento", () => {
+    expect(listoDesde(programar(), ISO)).toBe(horasAntes(200));
+  });
+  it("guardado condicionado pero ya cumple al leer: desde ahora", () => {
+    const p = programar({ condicion: "condicionado", ahora: { cumple: true, motivos: [] } });
+    // La condición viva toma la guardada: condicionado → no está listo.
+    expect(listoDesde(p, ISO)).toBeNull();
+  });
+  it("guardado listo pero ya no cumple (vencieron labs): no está listo", () => {
+    const p = programar({ ahora: { cumple: false, motivos: ["Labs vencidos"] } });
+    expect(listoDesde(p, ISO)).toBeNull();
+  });
+});
+
+describe("listos para programar", () => {
+  const filas = [
+    filaPrueba({
+      estancia_id: "a",
+      cama: "306",
+      programar: programar({ desde: horasAntes(6 * 24 + 1), confirmado_en: horasAntes(5) }),
+    }),
+    filaPrueba({
+      estancia_id: "b",
+      cama: null,
+      espera_cama: { lugar: "urgencias", detalle: null, desde: horasAntes(3) } as never,
+      programar: programar({ desde: horasAntes(2) }),
+    }),
+    // Con fecha: no está en listos.
+    filaPrueba({
+      estancia_id: "c",
+      programar: programar(),
+      cirugia: {
+        id: "cx",
+        estado: "programada",
+        entrada_quirofano: null,
+        salida_quirofano: null,
+        sangrado_ml: null,
+        procedimiento: "RAFI",
+        fecha_programada: "2026-12-01",
+        salida: null,
+      },
+    }),
+    // Condicionado: no.
+    filaPrueba({ estancia_id: "d", programar: programar({ condicion: "condicionado" }) }),
+    // Sin «Programar»: no.
+    filaPrueba({ estancia_id: "e" }),
+  ];
+  it("solo los listos sin fecha, con días de calendario, el más antiguo primero", () => {
+    const l = listosParaProgramar(filas, ISO);
+    expect(l.map((x) => x.estanciaId)).toEqual(["a", "b"]);
+    expect(l[0]).toMatchObject({ dias: 6, confirmado: true, cama: "306" });
+    expect(l[1]).toMatchObject({ dias: 0, confirmado: false, enEspera: true });
+    expect(l[0].diagnostico).toMatch(/^S72\.0 - /);
+  });
+});
+
+describe("programados por día", () => {
+  const cx = (fecha: string, estado: "programada" | "realizada" = "programada") => ({
+    id: `cx-${fecha}`,
+    estado,
+    entrada_quirofano: null,
+    salida_quirofano: null,
+    sangrado_ml: null,
+    procedimiento: "RAFI de fémur",
+    fecha_programada: fecha,
+    salida: null,
+  });
+  it("hoy, mañana (remite), días posteriores; sin las realizadas", () => {
+    const filas = [
+      filaPrueba({ estancia_id: "1", cama: "310", cirugia: cx("2026-12-02") }),
+      filaPrueba({ estancia_id: "2", cama: "303", cirugia: cx("2026-11-29") }),
+      filaPrueba({ estancia_id: "3", cama: "312", cirugia: cx("2026-11-30") }),
+      filaPrueba({ estancia_id: "4", cama: "315", cirugia: cx("2026-11-29", "realizada") }),
+      filaPrueba({ estancia_id: "5", cama: "301", cirugia: cx("2026-12-02") }),
+    ];
+    const r = programadosPorDia(filas, ISO);
+    expect(r.total).toBe(4);
+    expect(r.dias.map((d) => [d.etiqueta, d.sub, d.remiteAManana])).toEqual([
+      ["Hoy", "por operar", false],
+      ["Mañana", "lun 30", true],
+      ["Miércoles", "2 dic", false],
+    ]);
+    expect(r.dias[2].pacientes.map((p) => p.cama)).toEqual(["301", "310"]);
+  });
+});
+
+describe("pendientes por tipo", () => {
+  it("los tipos en cero no se muestran", () => {
+    const g = gruposConPendientes([
+      { grupo: "laboratorios", conteo: 2 },
+      { grupo: "tercer_nivel", conteo: 0 },
+      { grupo: "rayos_x", conteo: 5 },
+    ]);
+    expect(g.map((x) => x.grupo)).toEqual(["rayos_x", "laboratorios"]);
+  });
+});
+
+describe("caderas esperando cirugía", () => {
+  it("solo relojes corriendo, del que más lleva al que menos", () => {
+    const base = { paciente: { nombre: "X" }, cama: "1" };
+    const c = caderasEsperando([
+      { ...base, estancia_id: "a", relojMeta: { horas: 30.6, nivel: "amarillo", detenido: false } },
+      { ...base, estancia_id: "b", relojMeta: { horas: 50, nivel: "rojo", detenido: false } },
+      { ...base, estancia_id: "c", relojMeta: { horas: 70, nivel: "rojo", detenido: true } },
+      { ...base, estancia_id: "d", relojMeta: null },
+    ]);
+    expect(c.map((x) => [x.estanciaId, x.horas])).toEqual([
+      ["b", 50],
+      ["a", 30],
+    ]);
+  });
+});
+
+// ── «No se entregó» y papel en la entrega ──────────────────────────────────────
+function guardia(c: Partial<NonNullable<GuardiaParaHoy["entrega"]>> = {}): GuardiaParaHoy {
+  return {
+    relevo: {
+      entrega: {
+        guardia: { id: "gA", nombre: "A" },
+        cubren: [{ id: "ana" }],
+        faltan: [{ id: "aus" }],
+      },
+      recibe: { guardia: { id: "gB", nombre: "B" }, cubren: [{ id: "beto" }], faltan: [] },
+    },
+    entrega: {
+      entrega: { id: "gA", nombre: "A" },
+      recibe: { id: "gB", nombre: "B" },
+      cierra: "entrega",
+      puedo_cerrar: false,
+      vencida: true,
+      cerrada: null,
+      ...c,
+    },
+  };
+}
+
+describe("visibilidad de «No se entregó»", () => {
+  it("el jefe siempre", () => {
+    expect(veNoSeEntrego(guardia(), { esJefe: true, miId: null })).toBe(true);
+  });
+  it("la guardia a la que le tocaba (presentes y ausentes)", () => {
+    expect(veNoSeEntrego(guardia(), { esJefe: false, miId: "ana" })).toBe(true);
+    expect(veNoSeEntrego(guardia(), { esJefe: false, miId: "aus" })).toBe(true);
+  });
+  it("nadie más: ni la que recibía ni otra persona", () => {
+    expect(veNoSeEntrego(guardia(), { esJefe: false, miId: "beto" })).toBe(false);
+    expect(veNoSeEntrego(guardia(), { esJefe: false, miId: "otro" })).toBe(false);
+    expect(veNoSeEntrego(guardia(), { esJefe: false, miId: null })).toBe(false);
+  });
+  it("si le tocaba cerrarla a la que recibía, es ella quien lo ve", () => {
+    const g = guardia({ cierra: "recibe" });
+    expect(veNoSeEntrego(g, { esJefe: false, miId: "beto" })).toBe(true);
+    expect(veNoSeEntrego(g, { esJefe: false, miId: "ana" })).toBe(false);
+  });
+});
+
+describe("papel en la entrega", () => {
+  it("entregar si puedo cerrarla; recibir si soy de la que recibe; nada si ya se cerró", () => {
+    expect(miPapelEnLaEntrega(guardia({ puedo_cerrar: true }), "ana")).toBe("entregar");
+    expect(miPapelEnLaEntrega(guardia(), "beto")).toBe("recibir");
+    expect(miPapelEnLaEntrega(guardia(), "otro")).toBeNull();
+    expect(miPapelEnLaEntrega(guardia({ cerrada: {} }), "beto")).toBeNull();
+  });
+});
+
+// ── Tarjeta «Ahora» ────────────────────────────────────────────────────────────
+const paso = (c: Partial<SiguientePaso>): SiguientePaso => ({
+  accion: "al_corriente",
+  texto: "Al corriente",
+  detalle: null,
+  accionable: false,
+  ...c,
+});
+function pac(c: Partial<PacienteParaAhora>): PacienteParaAhora {
+  return {
+    estanciaId: "x",
+    cama: "300",
+    nombre: "Paciente Prueba",
+    enEspera: false,
+    diasEstancia: 1,
+    grave: false,
+    esperaFecha: false,
+    tratanteId: null,
+    siguientePaso: paso({}),
+    faltaProtocolo: [],
+    ...c,
+  };
+}
+const protocolo1 = pac({
+  estanciaId: "p312",
+  cama: "312",
+  siguientePaso: paso({
+    accion: "completar_protocolo",
+    texto: "Completar protocolo · falta 1",
+    accionable: true,
+  }),
+  faltaProtocolo: ["electrocardiograma"],
+});
+const egreso = pac({
+  estanciaId: "e308",
+  cama: "308",
+  siguientePaso: paso({ accion: "egresar", texto: "Egresar", accionable: true }),
+});
+const pendiente = pac({
+  estanciaId: "r301",
+  cama: "301",
+  siguientePaso: paso({
+    accion: "resolver_pendientes",
+    texto: "Resolver: curación",
+    accionable: true,
+  }),
+});
+const entrada = (c: Partial<EntradaAhora> = {}): EntradaAhora => ({
+  rol: "residente",
+  miId: "ana",
+  prioritario: null,
+  borrador: null,
+  entrega: null,
+  pacientes: [pendiente, egreso, protocolo1],
+  ...c,
+});
+const enVentana = {
+  enVentana: true,
+  cerrada: false,
+  meToca: "entregar" as const,
+  entrega: "A",
+  recibe: "B",
+  limite: "09:00",
+};
+const borrador = {
+  titulo: "Borrador · Egreso",
+  detalle: "Paciente Prueba",
+  href: "/censo/e1/egreso",
+  reanudar: { ruta: "/censo/e1/egreso", id: "egreso:e1" },
+  actualizado: 1,
+};
+
+describe("escalera de la tarjeta «Ahora»", () => {
+  it("1 · el prioritario del jefe (reservado) gana a todo", () => {
+    const t = tarjetaAhora(
+      entrada({
+        prioritario: { pendienteId: "p", estanciaId: "e", texto: "Interconsulta", cama: "308" },
+        borrador,
+        entrega: enVentana,
+      }),
+    );
+    expect(t.escalon).toBe("prioritario");
+  });
+  it("2 · lo que dejé a medias, antes que la entrega", () => {
+    const t = tarjetaAhora(entrada({ borrador, entrega: enVentana }));
+    expect(t).toMatchObject({ escalon: "a_medias", boton: { texto: "Continuar" } });
+    expect(t.boton!.destino).toEqual({
+      tipo: "ruta",
+      href: borrador.href,
+      reanudar: borrador.reanudar,
+    });
+  });
+  it("3 · la entrega si estoy en la ventana y me toca", () => {
+    const t = tarjetaAhora(entrada({ entrega: enVentana }));
+    expect(t).toMatchObject({ escalon: "entrega", titulo: "Toca entregar la guardia" });
+    expect(t.boton).toMatchObject({ texto: "Entregar guardia", destino: { href: "/hoy/entrega" } });
+    expect(t.detalle).toContain("hasta las 09:00");
+    const r = tarjetaAhora(entrada({ entrega: { ...enVentana, meToca: "recibir" } }));
+    expect(r.boton?.texto).toBe("Ver la entrega");
+  });
+  it("3 · no, fuera de la ventana, ya cerrada o si no me toca", () => {
+    for (const g of [
+      { ...enVentana, enVentana: false },
+      { ...enVentana, cerrada: true },
+      { ...enVentana, meToca: null },
+    ])
+      expect(tarjetaAhora(entrada({ entrega: g })).escalon).toBe("sugerencia");
+  });
+  it("4 · la sugerencia: lo que deja listo a un paciente va primero", () => {
+    const t = tarjetaAhora(entrada());
+    expect(t.escalon).toBe("sugerencia");
+    expect(t.titulo).toBe("A la 312 solo le falta electrocardiograma para estar lista");
+    expect(t.boton).toEqual({ texto: "Empezar", destino: { tipo: "ficha", estanciaId: "p312" } });
+  });
+  it("4 · después, lo que libera cama", () => {
+    expect(sugerencia([pendiente, egreso])?.estanciaId).toBe("e308");
+  });
+  it("4 · en el empate, quien espera en urgencias primero", () => {
+    const urg = pac({ ...pendiente, estanciaId: "urg", cama: null, enEspera: true });
+    expect(sugerencia([pendiente, urg])?.estanciaId).toBe("urg");
+  });
+  it("4 · quien ya espera fecha del jefe no se sugiere", () => {
+    const listo = pac({
+      siguientePaso: paso({ accion: "programar", texto: "Listo para programar", accionable: true }),
+      esperaFecha: true,
+    });
+    expect(sugerencia([listo])).toBeNull();
+  });
+  it("5 · al corriente, sin botón", () => {
+    const t = tarjetaAhora(entrada({ pacientes: [pac({})] }));
+    expect(t).toMatchObject({ escalon: "al_corriente", boton: null });
+  });
+  it("médico de base: «Tus pacientes» con cuántos necesitan algo", () => {
+    const mios = [
+      { ...egreso, tratanteId: "dr" },
+      { ...pac({ estanciaId: "ok" }), tratanteId: "dr" },
+      { ...pendiente, tratanteId: "otro" },
+    ];
+    const t = tarjetaAhora(
+      entrada({ rol: "medico_base", miId: "dr", pacientes: mios, entrega: enVentana }),
+    );
+    expect(t).toMatchObject({
+      escalon: "mis_pacientes",
+      rotulo: "Tus pacientes",
+      titulo: "2 pacientes · 1 necesita algo",
+      boton: { texto: "Ver mis pacientes", destino: { tipo: "mis_pacientes" } },
+    });
+    expect(misPacientes(mios, "dr").mios).toHaveLength(2);
+  });
+});
+
+describe("buscador de paciente", () => {
+  const ps = [
+    filaPrueba({
+      estancia_id: "1",
+      cama: "312",
+      paciente: {
+        ...filaPrueba().paciente,
+        nombre: "Carmela Yam Cocom",
+        nss: "9912345678",
+        nss_completo: "99123456781",
+      },
+    }),
+    filaPrueba({
+      estancia_id: "2",
+      cama: "3",
+      paciente: {
+        ...filaPrueba().paciente,
+        nombre: "José Ángel Pérez",
+        nss: "9900000002",
+        nss_completo: null,
+      },
+    }),
+    filaPrueba({
+      estancia_id: "3",
+      cama: null,
+      paciente: { ...filaPrueba().paciente, nombre: "Ramón Canul", nss: null, nss_completo: null },
+    }),
+  ];
+  it("por cama: la exacta primero", () => {
+    expect(buscarPacientes(ps, "3").map((p) => p.estancia_id)).toEqual(["2", "1"]);
+  });
+  it("por nombre, sin acentos y en cualquier orden", () => {
+    expect(buscarPacientes(ps, "angel perez").map((p) => p.estancia_id)).toEqual(["2"]);
+    expect(buscarPacientes(ps, "RAMON").map((p) => p.estancia_id)).toEqual(["3"]);
+  });
+  it("por NSS con 4 dígitos o más", () => {
+    expect(buscarPacientes(ps, "1234").map((p) => p.estancia_id)).toEqual(["1"]);
+  });
+  it("vacío: nada", () => {
+    expect(buscarPacientes(ps, "  ")).toEqual([]);
+  });
+});
