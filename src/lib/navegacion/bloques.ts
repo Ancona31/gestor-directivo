@@ -54,8 +54,13 @@ const INGRESAR: DestinoNavegacion = {
   transicion: "presentar",
   atajo: 3,
 };
+/**
+ * La entrega de guardia. Su destino (barra lateral y ⌘4) solo se ve de las 05:00 a la hora de corte
+ * del servicio (ronda del 2 dic, punto 3): lo decide la barra con `useEntregaAbierta`.
+ */
+export const RUTA_ENTREGA_GUARDIA = "/hoy/entrega";
 const ENTREGA: DestinoNavegacion = {
-  href: "/hoy/entrega",
+  href: RUTA_ENTREGA_GUARDIA,
   etiqueta: "Entrega de guardia",
   icono: "portapapeles",
   color: "indigo",
