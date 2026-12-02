@@ -1,6 +1,6 @@
 # Pendientera inteligente — análisis y propuesta
 
-2 dic 2026. **Es análisis, no construcción.** Nada de esto se programa hasta que Ángel elija. El nombre «Pendientera inteligente» es provisional (pregunta 11). Página resumen con las pantallas dibujadas: `docs/maquetas/pendientera-inteligente.html`.
+2 dic 2026. **Es análisis, no construcción.** Nada de esto se programa hasta que Ángel elija. El nombre «Pendientera inteligente» es provisional. Página resumen con las pantallas dibujadas: `docs/maquetas/pendientera-inteligente.html`.
 
 ## En corto
 
@@ -11,6 +11,7 @@
   - **B. Siguiente mejor tarea.** La app calcula para cada pendiente qué tan urgente es y los junta en tandas (misma tarea, camas seguidas). El residente ve una sola tarjeta grande: «Ahora: esto». Con «Lo tomo» nadie duplica. Mediano.
   - **C. Ruta del día repartida.** Un planificador arma el día completo con horarios, dependencias y duraciones, y lo reparte entre los residentes presentes. Grande.
   - **Complemento opcional:** un modelo de lenguaje solo para entender los pendientes escritos a mano («Otro»). Nunca como motor.
+- **Añadido de Ángel (2-dic): el «pendiente prioritario» del jefe.** El jefe marca un pendiente (nuevo o ya existente) como prioritario: «se hace de ya». Aparece destacado en todas las listas y en la pendientera va siempre al frente, en las tres opciones. Es una pieza chica que puede construirse antes que todo lo demás (sección 3 bis).
 - **Recomendación: B como destino, llegando por etapas.** Primero la parte de A que sirve de base (momentos del día y orden de camas), luego la tarjeta «Ahora» con puntaje, «Lo tomo» y «Después»; de C solo se toma, más adelante, lo que los datos de uso demuestren que hace falta. Razón: el piso se interrumpe todo el tiempo; un plan fijo de todo el día se rompe a la primera urgencia, y una regla que recalcula «lo mejor ahora» aguanta. Además C necesita datos que hoy nadie ha medido (cuánto tarda cada cosa).
 - Lo que se respeta en cualquier opción: la app **sugiere, no manda**; nunca oculta un pendiente ni impide hacer otro; nada se conecta ni se envía a sistemas del Instituto; solo datos ficticios en pruebas; todo por servicio (listo para varias unidades).
 
@@ -26,6 +27,7 @@ Busqué «pendientera», «ruta», «tarea» y «pendiente» en el plan maestro,
 | Pendientes automáticos por regla, manuales y **encadenados** («pedir laboratorios» abre «¿ya se tomaron?») | Plan §4.4; especificación del censo §7 | Ya existe una primera dependencia real entre tareas. |
 | «Todo lo que la app pida a un médico debe ser un funnel extremadamente pulido… que un niño de 7 años complete» | Plan §2 (fricción mínima) | Una tarjeta, un botón grande. Nada de configurar la ruta desde el celular. |
 | El jefe puede asignar pendientes como tareas para el equipo; aparecen marcados como del jefe | Decisiones 29-nov (ronda nocturna) | Lo «del jefe» sube en el orden. |
+| **«Agregar pendiente prioritario»**: el jefe marca un pendiente y a los residentes les aparece destacado («El jefe marcó esto como prioritario») en sus listas normales y en la pendientera; prioritario = a la brevedad, de ya | Ángel, 2-dic (añadido a este encargo) | Sección 3 bis. Vale para las tres opciones. |
 | La antigüedad no se puede falsear: deshacer conserva la fecha; no hay vía para reiniciar el contador; alerta a las 72 h | Decisiones 30-nov (historial de pendientes) | **Posponer en la pendientera jamás toca la fecha de nacimiento del pendiente.** |
 | Orden del pase de visita: programación del día, pendientes del piso, graves, urgencias, altas (antes de las 10:00 y de las 18:00), eventualidades | Especificación del censo §13 | El día ya tiene hitos con hora: pase, altas. Sirven de «momentos». |
 | La entrega es de guardia a guardia, nunca de persona a persona; la cierran los residentes | Decisiones 1-dic (urgencias y entrega) | El reparto es dentro del equipo de guardia; lo no hecho lo hereda la guardia siguiente, no una persona. |
@@ -169,7 +171,8 @@ Abre, ve la lista del momento, va palomeando. Lo que quedó sin hacer de un mome
 | Se opera mañana y le falta preparación o protocolo | Ya existe |
 | Su horario cierra pronto | Horarios por tipo (nuevo, opcional; los momentos de A sirven) |
 | Destraba otra cosa (inicio de cadena; faltante de «Programar») | Ya existe en parte |
-| Lo pidió el jefe | Ya existe |
+| Lo pidió el jefe (tarea normal «del jefe») | Ya existe |
+| **Prioritario del jefe: no suma puntos, va antes que todo** (3 bis) | Nuevo |
 | Antigüedad, y más al acercarse a las 72 h | Ya existe |
 | Lleva horas en urgencias sin cama | Ya existe |
 | **Resta:** paciente fuera de la unidad (no se puede hacer ahora); alguien ya lo tomó; yo lo pospuse | Fuera: ya existe. Tomas y pospuestos: nuevo |
@@ -211,7 +214,7 @@ Y un bono por juntar: si ya voy a la 301 por laboratorios, los laboratorios de l
 Tres toques típicos por tanda: «Lo tomo», y un «Hecho» por paciente. «Después» manda la tanda al final sin tocar su antigüedad. «No se pudo» pide un motivo de un toque (paciente en estudio, sin material, sin vena, espera resultado) y es oro para el jefe: dice **por qué** se atoran las cosas. «Ver todo» abre la lista completa de siempre: nada está oculto.
 
 **Datos que necesita (nuevos).**
-- *Tomas*: quién tomó qué pendiente y cuándo; se sueltan solas si pasa un tiempo sin avance (pregunta 9) o al bloquearse la sesión.
+- *Tomas*: quién tomó qué pendiente y cuándo; se sueltan solas si pasa un tiempo sin avance (propongo 45 minutos) o al bloquearse la sesión.
 - *Pospuestos y «no se pudo»*: por persona, con hora y motivo. Tabla aparte; la fecha de nacimiento del pendiente no se toca.
 - *Pesos y tipos urgentes* del servicio (con valores de fábrica).
 - *Horarios por tipo* (opcional; sin ellos funciona, solo no sabe de ventanillas).
@@ -294,6 +297,47 @@ Ve su día entero con horas estimadas. Si entra un urgente o alguien se retrasa,
 
 **Alternativa sin modelo (la recomendada de inicio).** Al crear un «Otro», un segundo toque opcional: «¿Qué es? Trámite · A pie de cama · Estudio · Llamada». Y sustituir los «Otro» más repetidos por tipos nuevos de un toque (la app ya sabe cuáles textos se repiten).
 
+### 3 bis. El «pendiente prioritario» del jefe (vale para las tres opciones)
+
+**Qué existe hoy.** Cuando el jefe agrega un pendiente desde la ficha, queda marcado como «del jefe» (`pendientes.del_jefe`, migración 0073). Esa marca es discreta: un texto gris «Del jefe» bajo el pendiente en la ficha y en las listas, y un conteo «1 del jefe» en «Hoy en el piso». También existe «nuevo» por persona (`pendientes_vistos`): se sabe quién ya lo vio. **No existe** ningún nivel de prioridad, ningún aviso, ni seguimiento de quién fue a hacerlo. Lo que sí se guarda ya es quién lo cerró y a qué hora.
+
+**Qué se propone.** «Prioritario» es distinto de «del jefe»: el jefe puede dejar una tarea normal para el equipo (como hoy) o una prioritaria.
+
+- **Cómo lo marca el jefe.** En la ficha, junto a «Agregar pendiente», un segundo botón **«Agregar pendiente prioritario»** (los mismos pasos, sin toques de más). Y en cualquier pendiente abierto, del tipo que sea y lo haya creado quien lo haya creado, la acción **«Marcar como prioritario»** (y «Quitar prioridad»). Conviene que se pueda sobre uno ya existente: el caso típico es «esa interconsulta lleva tres días; de ya». Nota opcional de una línea («antes del pase»).
+- **Cómo se ve.** Franja de color con la leyenda **«El jefe marcó esto como prioritario»** y cuánto hace que lo marcó. Aparece: arriba de «Hoy en el piso» en una sección fija «Prioritario del jefe» (por encima del resumen), en la ficha del paciente como primer renglón de sus pendientes, en el censo como marca sobre la celda de pendientes, y al principio de la entrega de guardia. No se pliega ni se oculta con filtros.
+- **Dos relojes.** La antigüedad del pendiente (su nacimiento) **no se toca**. La prioridad lleva su propio reloj: «prioritario desde hace 12 min». Por eso se guarda aparte (una tabla chica de priorizaciones: qué pendiente, quién la marcó, cuándo, cuándo se retiró), sin tocar la fila del pendiente, que hoy está protegida contra ediciones.
+- **Aviso.** Hoy Argus no manda notificaciones al teléfono; Telegram está planeado para el final. Mientras tanto: la franja aparece **en cualquier pantalla de Piso que el residente tenga abierta**, en cuanto se marca, y se queda hasta que alguien lo tome. Cuando exista Telegram: mensaje a la guardia de hoy sin datos clínicos («Hay un pendiente prioritario del jefe en piso; ábrelo en Argus»), que respeta la regla de que el bot nunca manda detalles clínicos.
+- **A quién le toca con varios residentes.** Por omisión, a todos los que estén en piso: lo ven todos, y el primero que toca **«Voy yo»** se lo queda; a los demás les cambia a «Lo tiene Dra. Cámara» y deja de interrumpirlos. El jefe puede, si quiere, **dirigirlo a una persona** de la guardia al marcarlo (opcional, un toque más). Si nadie lo toma en un plazo (propongo 15 min, ajustable), el jefe ve en su tablero «sin tomar».
+- **No se pospone.** Un prioritario no tiene «Después». Solo «Hecho» o «No se pudo» con motivo de un toque, que le llega al jefe en el momento. Sigue sin bloquear nada: el residente puede terminar lo que tiene en las manos; la app no le impide otra cosa.
+- **Qué ve el jefe.** Una tarjeta «Mis prioritarios» en su tablero, con cada uno en su estado: *sin ver* · *visto por 3* · *lo tomó Dra. Cámara hace 5 min* · *hecho por Dra. Cámara en 22 min* · *no se pudo: paciente en estudio*. Y un acumulado sencillo: cuántos marcó en el mes y cuánto tardaron en tomarse y en cerrarse.
+- **Riesgo: que todo sea prioritario.** Si se marcan veinte, la marca deja de significar algo. La pantalla del jefe muestra cuántos tiene activos («3 prioritarios abiertos») antes de marcar otro. Solo el jefe (y su suplente) puede marcar; pregunta 11.
+- **Frontera.** Es prioridad de organización del servicio: no sustituye la valoración clínica de quien está frente al paciente.
+
+**Cómo entra en cada opción.**
+
+| | A. Rutina del piso | B. Siguiente mejor tarea | C. Ruta del día repartida |
+|---|---|---|---|
+| Dónde aparece | Franja fija arriba de la lista, sea cual sea el momento del día | Sustituye en el acto la tarjeta «Ahora» | Se inserta al frente de una ruta |
+| ¿Interrumpe? | No hay ruta que interrumpir; la franja queda encima hasta que alguien lo toma | Sí: es el único caso en que la app cambia la tarjeta sin que el residente pregunte. La tanda que llevaba queda en pausa y se retoma con un toque | Sí: aviso «El jefe marcó un prioritario» y la ruta se recalcula |
+| A quién | A todos; «Voy yo» (la opción A necesita esta toma mínima solo para prioritarios) | A todos los que tienen la app abierta hasta que uno toca «Voy yo»; o a quien el jefe elija | El planificador lo da al residente con menos carga o más cerca, o a quien el jefe elija; a los demás no les mueve nada |
+| Qué ve el jefe | Visto por, quién lo tomó, cuánto tardó | Lo mismo, más qué dejó en pausa | Lo mismo, más cuánto se recorrió la ruta de esa persona |
+
+**Tamaño: chico, y no depende de la pendientera.** La marca destacada en las listas, «Voy yo», el reloj propio y la tarjeta del jefe se pueden construir primero, sobre «Hoy en el piso» y la ficha tal como están hoy. Por eso lo pongo en la etapa 1 de la recomendación.
+
+```
+┌──────────────────────────────┐
+│ ▌EL JEFE MARCÓ ESTO COMO     │
+│ ▌PRIORITARIO · hace 4 min    │
+│ ▌308 · Ku Canché, Pedro      │
+│ ▌Interconsulta a Hematología │
+│ ▌«antes del pase»            │
+│ ▌[        VOY YO         ]   │
+├──────────────────────────────┤
+│ En pausa: Tomar laboratorios │
+│ 2 de 4 · retomar ▸           │
+└──────────────────────────────┘
+```
+
 ### Comparación
 
 | | A. Rutina del piso | B. Siguiente mejor tarea | C. Ruta del día repartida |
@@ -301,6 +345,7 @@ Ve su día entero con horas estimadas. Si entra un urgente o alguien se retrasa,
 | Qué ve el residente | La lista del momento del día | Una tarjeta: «Ahora: esto» | Su línea de tiempo del día |
 | Quién decide el orden | El jefe, una vez | La app, cada vez, con reglas del jefe | La app, para todo el día |
 | Urgente a media mañana | Sube en la lista | Pasa a ser la siguiente tarjeta | Recalcula la ruta de todos |
+| Prioritario del jefe | Franja fija arriba; «Voy yo» | Cambia la tarjeta en el acto; «Voy yo» | Se inserta al frente de una ruta |
 | Evita duplicar | No | Sí, con «Lo tomo» | Sí, porque reparte |
 | Datos nuevos | Momentos del día | Tomas, pospuestos, pesos | Duraciones, horarios, dependencias, presencia |
 | Trabajo del jefe para echarlo a andar | 15 min | Nada (ajustes opcionales) | Varias horas y afinarlo |
@@ -314,17 +359,18 @@ Ve su día entero con horas estimadas. Si entra un urgente o alguien se retrasa,
 
 **Varios residentes a la vez.** Tres maneras: (1) todos ven lo mismo y se coordinan de palabra, como hoy (A); (2) el sistema sugiere y cada quien **toma** (B): la tanda tomada deja de sugerirse a los demás y a cada uno se le sugiere algo distinto según lo que ya está tomado y por dónde anda; (3) el sistema **reparte** (C). Recomiendo (2): evita duplicar con un toque, no necesita saber quién está presente (quien abre la app, está) y respeta que el equipo se organiza solo. Una toma sin avance se libera sola y cualquiera puede hacer un pendiente tomado por otro (aparece avisado, no bloqueado): la app **nunca impide**.
 
-**Entra un urgente a media ruta.** Regla propuesta: no interrumpir la tarea en curso; aparece una franja arriba («Nuevo urgente: transfundir · 302») y, al terminar el paciente actual, la siguiente tarjeta es esa. Interrupción de pantalla completa solo para lo que el jefe marque como «no espera» (pregunta 5). En C además se recalculan las rutas de los demás.
+**Entra un urgente a media ruta.** Dos niveles. El **prioritario del jefe** (3 bis) sí cambia la pantalla en el acto, porque para eso existe. Para lo demás, regla propuesta: no interrumpir la tarea en curso; aparece una franja arriba («Nuevo urgente: transfundir · 302») y, al terminar el paciente actual, la siguiente tarjeta es esa. Interrupción de pantalla completa solo para el prioritario del jefe (pregunta 5). En C además se recalculan las rutas de los demás.
 
 **Saltar y posponer.** Siempre con un toque, sin justificar: «Después» (al final de mi fila), «Saltar» (solo este paciente). «No se pudo» sí pide motivo de un toque porque el pendiente sigue vivo y alguien debe saber por qué. Ninguno toca la antigüedad ni cierra nada. Lo pospuesto tres veces o por tres personas se marca como **atorado** para el jefe.
 
 **Nunca ocultar.** «Ver todo» está en cada pantalla y lleva a la lista completa. La ficha del paciente, el censo y «Hoy en el piso» siguen igual. Leyenda fija y discreta: «Sugerencia de organización. La decisión clínica es del médico.»
 
-**Qué ve el jefe.** Una tarjeta en su tablero: avance del día (cerrados contra abiertos, por grupo), **atorados** con su motivo, lo que nadie ha tomado y ya está cerca de su hora límite, y los más antiguos (ya existe). Con B, además, quién tiene qué; con C, la carga por residente. Decidir si lleva nombres (pregunta 8).
+**Qué ve el jefe.** Sus prioritarios con estado y tiempos (3 bis), y una tarjeta en su tablero: avance del día (cerrados contra abiertos, por grupo), **atorados** con su motivo, lo que nadie ha tomado y ya está cerca de su hora límite, y los más antiguos (ya existe). Con B, además, quién tiene qué; con C, la carga por residente. Decidir si lleva nombres (pregunta 8).
 
-**Entrega de guardia.** Al abrir la entrega, la pendientera aporta un renglón: «Hoy: 31 cerrados, 6 quedan; 2 atorados (motivo)». Las tomas se sueltan al cerrar la entrega; lo que queda pasa a la guardia que recibe con su antigüedad intacta y la marca «viene de la guardia anterior». No cambia quién entrega ni quién cierra.
+**Entrega de guardia.** Los prioritarios sin cerrar van al principio de la entrega, con quién lo tenía y por qué no se pudo. Al abrir la entrega, la pendientera aporta un renglón: «Hoy: 31 cerrados, 6 quedan; 2 atorados (motivo)». Las tomas se sueltan al cerrar la entrega; lo que queda pasa a la guardia que recibe con su antigüedad intacta y la marca «viene de la guardia anterior». No cambia quién entrega ni quién cierra.
 
 **Medición (¿sirve?).** Hay línea base desde hoy porque nacimiento y cierre ya se guardan. Antes y después de encender la pendientera, por servicio:
+0. Prioritarios del jefe: minutos de marcado a tomado y de marcado a hecho.
 1. Horas de nacimiento a cierre, por tipo de pendiente (mediana).
 2. Pendientes que pasan de 72 h.
 3. Pendientes abiertos a la hora de corte de la entrega, y cuántos se heredan dos guardias seguidas.
@@ -350,7 +396,7 @@ Honestidad: la literatura respalda que se escapa menos; el ahorro de tiempo hay 
 
 **Enfoque B, por etapas.**
 
-- **Etapa 1 (chica): la base de A.** Momentos del día y orden de camas en Configuración, y la pantalla «Pendientera» con la lista del momento. Ya ordena el pensamiento y se prueba en una semana. Se enciende la medición de línea base.
+- **Etapa 1 (chica): el prioritario del jefe y la base de A.** «Agregar pendiente prioritario» y «Marcar como prioritario», la franja destacada en ficha, «Hoy en el piso», censo y entrega, «Voy yo» y la tarjeta «Mis prioritarios» del jefe; sirve desde el primer día, aun sin pendientera. Además, momentos del día y orden de camas en Configuración, y la pantalla «Pendientera» con la lista del momento. Ya ordena el pensamiento y se prueba en una semana. Se enciende la medición de línea base.
 - **Etapa 2 (mediana): el corazón de B.** Tarjeta «Ahora» con su porqué, tandas, «Lo tomo», «Después», «No se pudo», atorados en el tablero del jefe y renglón en la entrega. Los momentos de la etapa 1 pasan a ser las horas límite del puntaje.
 - **Etapa 3 (según datos):** rutinas diarias (revisar pacientes) si Ángel las quiere en la ruta; y, cuando existan, el paso «entregar solicitudes» ligado a las hojas impresas y las horas de cirugía de Quirófano.
 - **Etapa 4 (solo si hace falta): piezas de C.** Con duraciones reales medidas en la etapa 2, un aviso de capacidad («hoy no se alcanza antes de las 9 con tres residentes») y, si el equipo lo pide, reparto sugerido. No recomiendo la línea de tiempo con horas por persona hasta tener esos datos.
@@ -372,28 +418,30 @@ La opción recomendada va primero.
    a) Vienen de fábrica con horas típicas y usted las corrige en Configuración. b) Usted las captura desde cero. c) Sin horarios al inicio; solo urgencia y antigüedad. *(En cualquier caso necesito que me dicte las de su hospital.)*
 4. **¿Cómo conviene juntar las tareas?**
    a) Mixto: trámites y tomas por tipo de tarea (todos los laboratorios de un tirón); lo de pie de cama, por paciente. b) Siempre por tipo de tarea. c) Siempre por cama, recorriendo el piso en orden.
-5. **Entra algo urgente mientras el residente está en otra tarea:**
-   a) Franja de aviso arriba y pasa a ser lo siguiente al terminar con el paciente actual. b) Lo interrumpe con pantalla completa. c) Solo se reacomoda la fila, sin aviso.
+5. **Entra algo mientras el residente está en otra tarea:**
+   a) El prioritario del jefe cambia la pantalla en el acto; lo demás urgente solo avisa arriba y pasa a ser lo siguiente al terminar con el paciente actual. b) Todo lo urgente interrumpe igual que un prioritario. c) Nada interrumpe: también el prioritario espera a que el residente termine.
 6. **¿Qué cuenta como urgente y sube al primer lugar?**
    a) Lo propuesto: paciente grave, transfundir, Hb posquirúrgica, ambulancia, lo que falta a quien se opera mañana y lo que usted asigne; usted puede agregar o quitar tipos. b) Solo lo que usted marque, tipo por tipo. c) Además, que cualquier médico pueda marcar un pendiente como urgente al crearlo.
 7. **Posponer:**
    a) «Después» libre con un toque; «No se pudo» con motivo de un toque; a la tercera vez queda como atorado para usted. b) Todo posponer pide motivo. c) Posponer libre, sin motivos ni conteo.
 8. **¿Qué ve usted en su tablero?**
    a) Avance del día, atorados con motivo y quién tomó qué, con nombres. b) Lo mismo, por guardia, sin nombres. c) Nada nuevo: solo los pendientes más antiguos que ya tiene.
-9. **Alguien tocó «Lo tomo» y no avanza (lo llamaron a urgencias):**
-   a) Se suelta sola a los 45 minutos sin avance y al bloquearse su sesión. b) Se queda tomada hasta que la suelte o termine la guardia. c) Se suelta a los 20 minutos.
+9. **Prioritario del jefe con varios residentes en piso: ¿a quién le toca?**
+   a) A todos; el primero que toca «Voy yo» se lo queda, y usted puede dirigirlo a una persona si quiere. Si nadie lo toma en 15 minutos, se le avisa a usted. b) Siempre elige usted a quién. c) Al residente de mayor grado presente.
 10. **¿Quién puede usarla?**
     a) Todo residente con acceso, sea o no de la guardia de hoy; quien la abre cuenta como presente. b) Solo la guardia de hoy. c) También médicos de base.
-11. **Nombre en la app:**
-    a) «¿Ahora qué hago?» b) «Pendientera» c) «Ruta del piso».
+11. **¿Qué se puede marcar como prioritario y quién puede?**
+    a) Pendientes nuevos y también los ya existentes; solo usted y su suplente; la pantalla le recuerda cuántos tiene activos. b) Solo pendientes nuevos que usted crea. c) También los médicos de base pueden marcar prioritario.
 12. **Modelo de lenguaje para entender los pendientes escritos a mano:**
     a) No por ahora: un segundo toque «¿qué es?» al crear un «Otro». b) Sí, solo para clasificar ese texto, apagado de fábrica y con aviso de no escribir nombres. c) Sí, también para decidir el orden.
+
+Criterios que tomo por omisión si no dice otra cosa: una tanda tomada sin avance se suelta sola a los 45 minutos o al bloquearse la sesión; el nombre en la app sería «¿Ahora qué hago?» (se confirma al ver la maqueta); el aviso por Telegram del prioritario espera a que Telegram exista.
 
 ---
 
 ## Fuentes
 
-- Plan maestro §2, §4.4, §4.10; especificación del censo §7 y §13; decisiones del 29-nov (ronda nocturna), 30-nov (historial de pendientes; residentes y guardias), 1-dic (urgencias sin cama y entrega; entrevista 4) y 2-dic (ronda de correcciones de Piso). Migraciones 0013, 0040, 0045, 0073, 0141, 0142, 0153, 0166, 0172, 0174, 0193, 0270. Código: `src/lib/dominio/censo/siguiente-paso.ts`, `etiquetas.ts`, `src/app/(personal)/hoy/HoyEnElPiso.tsx`.
+- Plan maestro §2, §4.4, §4.10; especificación del censo §7 y §13; decisiones del 29-nov (ronda nocturna), 30-nov (historial de pendientes; residentes y guardias), 1-dic (urgencias sin cama y entrega; entrevista 4) y 2-dic (ronda de correcciones de Piso). Añadido de Ángel del 2-dic sobre el pendiente prioritario. Migraciones 0013, 0040, 0045, 0073 (marca «del jefe»), 0090 (visto por persona), 0141, 0142, 0153, 0166, 0172, 0174, 0193, 0270. Código: `src/lib/dominio/censo/siguiente-paso.ts`, `etiquetas.ts`, `src/app/(personal)/hoy/HoyEnElPiso.tsx`.
 - [Sistema inalámbrico «Hospital at Night», Nottingham](https://nottingham-repository.worktribe.com/file/786786/1/94.full.pdf)
 - [Middleton y cols., 2019. Factors influencing task prioritisation by clinicians in hospital during out-of-hours periods](https://www.pubmed.gov/31572921/)
 - [A computer-based task management system for junior medical officers during after-hours shifts, MJA 2014](https://www.mja.com.au/journal/2014/200/2/computer-based-task-management-system-junior-medical-officers-during-after-hours)

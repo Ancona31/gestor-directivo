@@ -117,6 +117,18 @@ p{margin:0}
 .mini{display:flex;gap:6px;margin-top:6px}
 .mini span{font-size:11px;font-weight:600;padding:4px 10px;border-radius:9px;background:var(--acc-solid);color:var(--on-tint)}
 .mini span + span{background:var(--fill3);color:var(--label2)}
+.prio{margin:0 10px 8px;padding:9px 12px;border-radius:14px;background:var(--red-soft);color:var(--red-text);font-size:12px;display:flex;flex-direction:column;gap:3px}
+.prio .k{font-size:10px;font-weight:700;letter-spacing:.05em}
+.prio b{color:var(--label);font-size:13px}
+.prio .voy{align-self:flex-start;margin-top:4px;font-size:12px;font-weight:600;padding:5px 12px;border-radius:9px;background:var(--red-text);color:var(--cell);border:0;font-family:inherit;cursor:pointer}
+.prio .voy:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.dos{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:800px){.dos{grid-template-columns:minmax(0,1fr)}}
+.jefe{background:var(--cell);border-radius:16px;overflow:hidden;font-size:.875rem}
+.jefe .cab{padding:12px 14px 8px;font-weight:600}
+.jefe .r{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:9px 14px;border-top:.5px solid var(--sep)}
+.jefe .r .chip{justify-self:start;font-size:11px;padding:2px 8px}
+.jefe small{display:block;color:var(--label3)}
 .nota-tel{font-size:.75rem;color:var(--label3);text-align:center}
 
 /* Tabla */
@@ -170,9 +182,10 @@ footer{font-size:.8125rem;color:var(--label3);max-width:68ch}
           <h3>Rutina del piso</h3>
           <p class="que">Usted define los momentos del día y qué tipo de pendiente va en cada uno. La app enseña el momento actual y su lista, en orden de camas.</p>
         </header>
-        <div class="tel" role="img" aria-label="Pantalla de la opción A: lista del momento actual, Tomas y solicitudes, con pacientes por cama y una paloma para marcar cada uno">
+        <div class="tel" role="img" aria-label="Pantalla de la opción A: franja roja de un pendiente prioritario del jefe y lista del momento actual, Tomas y solicitudes, con pacientes por cama y una paloma para marcar cada uno">
           <div class="pant">
             <div class="barra"><b>Pendientera</b><span>8:12</span></div>
+            <div class="prio"><span class="k">EL JEFE MARCÓ ESTO COMO PRIORITARIO · HACE 4 MIN</span><b>308 · Interconsulta a Hematología</b><span class="voy">Voy yo</span></div>
             <div class="momento"><span style="font-size:11px;font-weight:700;letter-spacing:.06em">AHORA</span><b>Tomas y solicitudes</b>Cierra a las 9:00 · faltan 6 de 9</div>
             <div class="caja">
               <div class="cab"><span>Tomar laboratorios</span><span>4</span></div>
@@ -206,6 +219,7 @@ footer{font-size:.8125rem;color:var(--label3);max-width:68ch}
           <div class="pant" id="b-pant">
             <div class="barra"><b>¿Ahora qué hago?</b><span>8:12</span></div>
             <div class="sub">Piso: 23 pendientes · 9 ya tomados por otros</div>
+            <div class="prio" id="b-prio"><span class="k">EL JEFE MARCÓ ESTO COMO PRIORITARIO · HACE 4 MIN</span><b>308 · Interconsulta a Hematología</b><span id="b-prio-t">«Antes del pase»</span><button class="voy" id="b-voy" type="button">Voy yo</button></div>
             <div id="b-1">
               <div class="ahora">
                 <span class="et">AHORA</span>
@@ -254,12 +268,12 @@ footer{font-size:.8125rem;color:var(--label3);max-width:68ch}
           <h3>Ruta del día repartida</h3>
           <p class="que">Un planificador arma el día completo con horarios, duraciones y dependencias, y lo reparte entre los residentes presentes. Cada quien ve su línea de tiempo.</p>
         </header>
-        <div class="tel" role="img" aria-label="Pantalla de la opción C: línea de tiempo del día de un residente con horas estimadas, la tarea en curso y un aviso de ruta recalculada">
+        <div class="tel" role="img" aria-label="Pantalla de la opción C: línea de tiempo del día de un residente con horas estimadas, un pendiente prioritario del jefe insertado al frente y la tarea en curso">
           <div class="pant">
             <div class="barra"><b>Mi ruta de hoy</b><span>7:22</span></div>
             <div class="sub">R2 · Guardia B · 11 tareas · termina ~12:40</div>
-            <div class="aviso">Ruta recalculada 7:18: ingreso nuevo en urgencias.</div>
             <div class="lt"><span class="h">7:00</span><span class="p h1"></span><span>Preparar 305 para cirugía</span></div>
+            <div class="prio"><span class="k">EL JEFE MARCÓ ESTO COMO PRIORITARIO · 7:18</span><b>308 · Interconsulta a Hematología</b><span>Te tocó a ti. Tu ruta se recorrió 15 min.</span></div>
             <div class="lt act"><span class="h">7:20</span><span class="p a1"></span><span><b>Tomar laboratorios 301–305</b><small>4 pacientes · ~25 min</small><span class="mini"><span>Hecho</span><span>No pude</span></span></span></div>
             <div class="lt"><span class="h">7:45</span><span class="p"></span><span>Entregar solicitudes<small>ventanilla cierra 9:00</small></span></div>
             <div class="lt"><span class="h">8:00</span><span class="p"></span><span>Pase de visita</span></div>
@@ -278,6 +292,29 @@ footer{font-size:.8125rem;color:var(--label3);max-width:68ch}
     </div>
   </section>
 
+  <section class="sec" aria-labelledby="t-prio">
+    <h2 id="t-prio">El pendiente prioritario del jefe</h2>
+    <div class="dos">
+      <div class="sec">
+        <p>Hoy un pendiente suyo lleva una marca gris «Del jefe» y nada más. La propuesta: un botón <b>«Agregar pendiente prioritario»</b> en la ficha y la acción <b>«Marcar como prioritario»</b> sobre cualquier pendiente que ya exista. Vale igual en las tres opciones y puede construirse antes que la pendientera.</p>
+        <ul class="reglas" style="grid-template-columns:minmax(0,1fr)">
+          <li><b>Se ve en todos lados.</b> Franja roja «El jefe marcó esto como prioritario» en la ficha, en Hoy en el piso, en el censo, en la entrega y al frente de la pendientera.</li>
+          <li><b>Le toca al primero que diga «Voy yo».</b> A los demás les cambia a «Lo tiene Dra. Cámara». Usted puede dirigirlo a una persona. Si nadie lo toma en 15 minutos, se le avisa.</li>
+          <li><b>No se pospone.</b> Solo «Hecho» o «No se pudo» con motivo, que le llega a usted en el momento.</li>
+          <li><b>Su reloj es aparte.</b> «Prioritario desde hace 12 min» no altera la antigüedad del pendiente.</li>
+          <li><b>Aviso al teléfono.</b> Hoy la app no manda notificaciones; la franja aparece en cualquier pantalla de Piso abierta. Con Telegram, un mensaje sin datos clínicos.</li>
+        </ul>
+      </div>
+      <div class="jefe" role="img" aria-label="Tarjeta del tablero del jefe con sus pendientes prioritarios y el estado de cada uno">
+        <div class="cab">Mis prioritarios · 3 abiertos</div>
+        <div class="r"><span>308 · Interconsulta a Hematología<small>marcado 7:18</small></span><span class="chip c-a">Lo tomó Dra. Cámara · hace 5 min</span></div>
+        <div class="r"><span>302 · Transfundir<small>marcado 6:40</small></span><span class="chip c-o">No se pudo: sin paquete disponible</span></div>
+        <div class="r"><span>311 · Recabar consentimiento<small>marcado 7:30</small></span><span class="chip c-r">Sin tomar · 16 min</span></div>
+        <div class="r"><span>305 · Suspender anticoagulante<small>marcado ayer 21:10</small></span><span class="chip c-g">Hecho por Dr. Ku en 22 min</span></div>
+      </div>
+    </div>
+  </section>
+
   <section class="sec" aria-labelledby="t-cmp">
     <h2 id="t-cmp">Lado a lado</h2>
     <div class="tabla">
@@ -287,6 +324,7 @@ footer{font-size:.8125rem;color:var(--label3);max-width:68ch}
           <tr><th>Qué ve el residente</th><td>La lista del momento del día</td><td class="r">Una tarjeta: «Ahora: esto»</td><td>Su día completo con horas</td></tr>
           <tr><th>Quién decide el orden</th><td>Usted, una vez</td><td class="r">La app cada vez, con sus reglas</td><td>La app, para todo el día</td></tr>
           <tr><th>Llega algo urgente</th><td>Sube en la lista</td><td class="r">Es la siguiente tarjeta</td><td>Se recalcula la ruta de todos</td></tr>
+          <tr><th>Prioritario del jefe</th><td>Franja fija arriba; «Voy yo»</td><td class="r">Cambia la tarjeta en el acto; «Voy yo»</td><td>Se inserta al frente de la ruta de alguien</td></tr>
           <tr><th>Evita que dos hagan lo mismo</th><td>No</td><td class="r">Sí, con «Lo tomo»</td><td>Sí, porque reparte</td></tr>
           <tr><th>Lo que usted configura</th><td>Momentos del día (15 min)</td><td class="r">Nada para empezar; ajustes si quiere</td><td>Duraciones, horarios, dependencias, reglas por grado</td></tr>
           <tr><th>Datos nuevos que hay que guardar</th><td>Los momentos</td><td class="r">Quién tomó qué, lo pospuesto y por qué</td><td>Todo lo de B, más duraciones y presencia</td></tr>
@@ -302,7 +340,7 @@ footer{font-size:.8125rem;color:var(--label3);max-width:68ch}
     <h2 id="t-rec">Recomendación: la opción B, llegando por etapas</h2>
     <p>La B da la experiencia que usted narró y funciona con lo que Argus ya sabe. De paso mide cuánto tarda cada tanda, que es justo el dato que le falta a la C para ser confiable.</p>
     <ol class="etapas">
-      <li><b>Momentos del día</b>Lo útil de la opción A: sus momentos y el orden de camas. Se empieza a medir cuánto tarda en cerrarse cada tipo de pendiente.</li>
+      <li><b>Prioritario y momentos del día</b>El pendiente prioritario del jefe, que sirve desde el primer día. Y lo útil de la opción A: sus momentos y el orden de camas. Se empieza a medir cuánto tarda en cerrarse cada tipo de pendiente.</li>
       <li><b>«¿Ahora qué hago?»</b>La tarjeta con su porqué, «Lo tomo», «Después», «No se pudo», y en su tablero el avance del día y lo atorado.</li>
       <li><b>Rutina y papeles</b>Revisar pacientes y curaciones diarias si las quiere en la ruta; entregar solicitudes cuando existan las hojas; horas de cirugía cuando exista Quirófano.</li>
       <li><b>Solo si hace falta</b>Piezas de la opción C con duraciones ya medidas: aviso de «hoy no se alcanza» y reparto sugerido.</li>
@@ -328,13 +366,13 @@ footer{font-size:.8125rem;color:var(--label3);max-width:68ch}
       <li><b>¿La ruta incluye la rutina diaria que hoy no es pendiente (revisar a cada paciente, nota, curaciones diarias)?</b><ol><li data-o="a">Sí, en una segunda etapa.</li><li data-o="b">Sí, desde el primer día.</li><li data-o="c">No: solo pendientes.</li></ol></li>
       <li><b>Horarios que se cierran (laboratorio, ventanilla, rayos X, pase, altas): ¿cómo entran?</b><ol><li data-o="a">Vienen de fábrica y usted los corrige.</li><li data-o="b">Usted los captura desde cero.</li><li data-o="c">Sin horarios al inicio.</li></ol></li>
       <li><b>¿Cómo conviene juntar las tareas?</b><ol><li data-o="a">Mixto: trámites y tomas por tipo; lo de pie de cama, por paciente.</li><li data-o="b">Siempre por tipo de tarea.</li><li data-o="c">Siempre por cama, en orden.</li></ol></li>
-      <li><b>Entra algo urgente mientras el residente hace otra cosa:</b><ol><li data-o="a">Aviso arriba; es lo siguiente al terminar con el paciente actual.</li><li data-o="b">Lo interrumpe con pantalla completa.</li><li data-o="c">Se reacomoda sin aviso.</li></ol></li>
+      <li><b>Entra algo mientras el residente hace otra cosa:</b><ol><li data-o="a">El prioritario del jefe cambia la pantalla en el acto; lo demás urgente avisa arriba y es lo siguiente.</li><li data-o="b">Todo lo urgente interrumpe igual que un prioritario.</li><li data-o="c">Nada interrumpe; también el prioritario espera.</li></ol></li>
       <li><b>¿Qué cuenta como urgente?</b><ol><li data-o="a">Grave, transfundir, Hb posquirúrgica, ambulancia, lo de quien se opera mañana y lo que usted asigne; ajustable.</li><li data-o="b">Solo lo que usted marque, tipo por tipo.</li><li data-o="c">Además, cualquier médico puede marcar urgente al crear.</li></ol></li>
       <li><b>Posponer:</b><ol><li data-o="a">«Después» libre; «No se pudo» con motivo de un toque; a la tercera queda atorado para usted.</li><li data-o="b">Todo posponer pide motivo.</li><li data-o="c">Libre, sin motivos ni conteo.</li></ol></li>
       <li><b>¿Qué ve usted en su tablero?</b><ol><li data-o="a">Avance, atorados con motivo y quién tomó qué, con nombres.</li><li data-o="b">Lo mismo por guardia, sin nombres.</li><li data-o="c">Nada nuevo.</li></ol></li>
-      <li><b>Alguien tocó «Lo tomo» y no avanza:</b><ol><li data-o="a">Se suelta sola a los 45 minutos o al bloquearse su sesión.</li><li data-o="b">Se queda tomada hasta que la suelte.</li><li data-o="c">Se suelta a los 20 minutos.</li></ol></li>
+      <li><b>Prioritario del jefe con varios residentes: ¿a quién le toca?</b><ol><li data-o="a">Al primero que toque «Voy yo»; usted puede dirigirlo a alguien; aviso si nadie lo toma en 15 min.</li><li data-o="b">Siempre elige usted a quién.</li><li data-o="c">Al residente de mayor grado presente.</li></ol></li>
       <li><b>¿Quién puede usarla?</b><ol><li data-o="a">Todo residente con acceso; quien la abre cuenta como presente.</li><li data-o="b">Solo la guardia de hoy.</li><li data-o="c">También médicos de base.</li></ol></li>
-      <li><b>Nombre en la app:</b><ol><li data-o="a">«¿Ahora qué hago?»</li><li data-o="b">«Pendientera»</li><li data-o="c">«Ruta del piso»</li></ol></li>
+      <li><b>¿Qué se puede marcar como prioritario y quién puede?</b><ol><li data-o="a">Pendientes nuevos y los ya existentes; solo usted y su suplente.</li><li data-o="b">Solo pendientes nuevos que usted crea.</li><li data-o="c">También los médicos de base.</li></ol></li>
       <li><b>Modelo de lenguaje para los pendientes escritos a mano:</b><ol><li data-o="a">No por ahora: un segundo toque «¿qué es?».</li><li data-o="b">Sí, solo para clasificar ese texto, apagado de fábrica.</li><li data-o="c">Sí, también para decidir el orden.</li></ol></li>
     </ul>
   </section>
@@ -362,5 +400,6 @@ footer{font-size:.8125rem;color:var(--label3);max-width:68ch}
   ["b-hecho","b-nop","b-salt"].forEach(function(id){$(id).addEventListener("click",function(){i++;pinta()})});
   $("b-otra").addEventListener("click",function(){ver("b-1")});
   $("b-desp").addEventListener("click",function(){ver("b-1")});
+  $("b-voy").addEventListener("click",function(){$("b-prio-t").textContent="Lo tienes tú. Lo demás queda en pausa.";$("b-voy").hidden=true});
 })();
 </script>
