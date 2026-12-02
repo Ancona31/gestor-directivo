@@ -50,3 +50,21 @@
 34. Botón de regresar en la app instalada.
 35. Embudo de configuración inicial: al final de todo; largo (25–30 min), guiado y con música relajante libre de derechos.
 36. La portada sin sesión manda a entrar; con sesión, al tablero.
+
+## Respuestas de Ángel del 2 de diciembre (mañana)
+
+### Hoy en el piso
+- **Elige la opción B, «Lo urgente primero».** La vista de teléfono queda como en la maqueta.
+- **Pendientes del piso por tipo: los tipos con 0 pendientes no se muestran** (en ninguna vista).
+- **Sección nueva «Listos para programar»:** pacientes ya listos que no tienen fecha quirúrgica. Siempre visible para jefe, médicos y residentes. «Es casi igual de importante que los pendientes prioritarios», pero sin rojo. Hermana de «Preparar para mañana» (esos ya tienen fecha).
+- También deben verse los pacientes ya programados.
+- **Escritorio: el acomodo de bloques no gusta** (se ve desordenado: «Requiere atención» a la izquierda, «El piso ahora» a la derecha, hueco, y abajo lo demás). Colores y chips, bien. De primera instancia deben verse: El piso ahora, Requiere atención, Preparar para mañana, programados y Listos para programar. Se rehace la maqueta antes de construir.
+
+### Formatos imprimibles
+- **Se construyen los siete**, incluidos hoja quirúrgica y consentimiento, como respaldo en papel para cuando el sistema institucional no esté disponible (se cae, y no existe en todas las unidades). Esto **sustituye** lo dicho en planeación (`origen/quirurgico.md` §10 y §18, consentimiento «Descartado»). Siguen siendo hojas en papel: ninguna integración ni envío.
+- **Rayos X y laboratorio:** se conserva la hoja compartida (idea de Ángel para ahorrar papel) cuando se piden los dos; si solo se pide uno, se imprime solo esa parte.
+- Vale de material de osteosíntesis/endoprótesis y solicitud al servicio de transfusión: bien como están.
+- Falta diseñar a detalle cómo se llena cada formato.
+
+### Pendientera inteligente
+- Acepta las recomendaciones de las seis preguntas nuevas. La 4 (ver al compañero con ~10 s de retraso) se acepta por ahora; «al instante» se valora para una actualización posterior.
