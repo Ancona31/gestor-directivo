@@ -1,0 +1,62 @@
+{
+  "1024-normal": {
+    "El piso ahora": true,
+    "Requiere atención": true,
+    "Pendientes del piso": false,
+    "Preparar para mañana": false,
+    "Cómo va la guardia": false,
+    "Listos para programar": true,
+    "Programados": false,
+    "Salidas": false
+  },
+  "1280-normal": {
+    "El piso ahora": true,
+    "Requiere atención": true,
+    "Pendientes del piso": false,
+    "Preparar para mañana": true,
+    "Cómo va la guardia": true,
+    "Listos para programar": true,
+    "Programados": true,
+    "Salidas": false
+  },
+  "1440-normal": {
+    "El piso ahora": true,
+    "Requiere atención": true,
+    "Pendientes del piso": false,
+    "Preparar para mañana": true,
+    "Cómo va la guardia": true,
+    "Listos para programar": true,
+    "Programados": true,
+    "Salidas": true
+  },
+  "1024-ventana": {
+    "El piso ahora": true,
+    "Requiere atención": true,
+    "Pendientes del piso": false,
+    "Preparar para mañana": false,
+    "Cómo va la guardia": false,
+    "Listos para programar": true,
+    "Programados": false,
+    "Salidas": false
+  },
+  "1280-ventana": {
+    "El piso ahora": true,
+    "Requiere atención": true,
+    "Pendientes del piso": false,
+    "Preparar para mañana": true,
+    "Cómo va la guardia": true,
+    "Listos para programar": true,
+    "Programados": true,
+    "Salidas": false
+  },
+  "1440-ventana": {
+    "El piso ahora": true,
+    "Requiere atención": true,
+    "Pendientes del piso": false,
+    "Preparar para mañana": true,
+    "Cómo va la guardia": true,
+    "Listos para programar": true,
+    "Programados": true,
+    "Salidas": true
+  }
+}

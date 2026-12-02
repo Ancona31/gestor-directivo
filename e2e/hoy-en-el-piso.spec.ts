@@ -26,7 +26,8 @@ test("tarjeta «Ahora», tipos en cero ocultos, listos vacío y buscador", async
   await expect(ahora).toContainText(nombre);
   await expect(ahora.getByRole("button")).toHaveCount(1);
   await expect(page.locator("#contenido .bg-acento-solido:visible")).toHaveCount(1);
-  await expect(page.locator("[data-franja-prioritarios='reservada']")).toBeVisible();
+  // El marcador «Prioritarios del jefe · Próximamente» de la maqueta no lo ve el personal.
+  await expect(page.getByText("Próximamente")).toHaveCount(0);
 
   // Pendientes por tipo: ningún tipo en cero.
   const tipos = page.getByRole("region", { name: "Pendientes del piso" }).getByRole("button");

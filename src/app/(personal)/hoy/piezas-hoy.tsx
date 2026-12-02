@@ -143,21 +143,6 @@ export function TarjetaAhoraVista({
   );
 }
 
-/** Lugar reservado para la franja de prioritarios del jefe (etapa 1 de la pendientera). */
-export function FranjaReservada() {
-  return (
-    <div
-      data-franja-prioritarios="reservada"
-      className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[14px] border-[1.5px] border-dashed border-texto-terciario px-3 py-2 text-pie text-texto-secundario lg:py-1"
-    >
-      <Icono nombre="bandera" tamano={15} grosor={2} />
-      <b className="font-semibold text-texto">Prioritarios del jefe</b>
-      <span className="rounded-full bg-relleno px-2 py-0.5 font-semibold">Próximamente</span>
-      <span>Lugar reservado para la franja de la pendientera.</span>
-    </div>
-  );
-}
-
 // ── Lo dejado a medias en este aparato ─────────────────────────────────────────
 /** Versión de los borradores de los embudos de salida (EmbudoPasos, VERSION_BORRADOR_SALIDA). */
 const VERSION_SALIDAS = 1;

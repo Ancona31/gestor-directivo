@@ -86,7 +86,6 @@ import {
 } from "../_piso/piezas";
 import {
   BuscadorPaciente,
-  FranjaReservada,
   RenglonAtencion,
   Seccion,
   TARJETA,
@@ -130,6 +129,9 @@ interface DefLista {
 
 /** Pendientes que tienen su propia operación: no se resuelven con ✓ desde la lista. */
 const SIN_TOQUE: Grupo[] = ["otro_servicio", "tercer_nivel", "sin_actualizar_hoy", "programar"];
+
+/** Cuántos «Listos para programar» se ven antes de «y N más». */
+const LISTOS_A_LA_VISTA = 4;
 
 const TAREAS: TareaPreparacion[] = [
   "ayuno",
@@ -197,6 +199,8 @@ function Contenido({
   // El acceso a la entrega solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
   const entregaVisible = useEntregaAbierta(ventanaEntrega, hoy.generado_en);
   const [lista, setLista] = useState<string | null>(null);
+  // «Listos para programar»: los 4 que más llevan esperando y «y N más» que despliega el resto.
+  const [todosLosListos, setTodosLosListos] = useState(false);
   const [activa, setActiva] = useState<string | null>(pacienteInicial);
   const porId = useMemo(
     () => new Map(censo.pacientes.map((p) => [p.estancia_id, p])),
@@ -865,7 +869,7 @@ function Contenido({
     >
       {listos.length ? (
         <ul role="list" className={clases(TARJETA, "flex list-none flex-col overflow-hidden pl-0")}>
-          {listos.map((l) => (
+          {(todosLosListos ? listos : listos.slice(0, LISTOS_A_LA_VISTA)).map((l) => (
             <li
               key={l.pendienteId}
               data-listo={l.estanciaId}
@@ -880,7 +884,11 @@ function Contenido({
                   <span className="text-encabezado font-semibold text-texto lg:text-subencabezado">
                     {l.nombre}
                   </span>
-                  <span className="text-subencabezado text-texto-secundario lg:text-pie">
+                  {/* En escritorio, en un renglón (completo al pasar el puntero y en la ficha). */}
+                  <span
+                    title={l.diagnostico}
+                    className="text-subencabezado text-texto-secundario lg:truncate lg:text-pie"
+                  >
                     {l.diagnostico}
                   </span>
                   <span className="text-subencabezado lg:text-pie">
@@ -920,6 +928,24 @@ function Contenido({
               </EnlaceTransicion>
             </li>
           ))}
+          {listos.length > LISTOS_A_LA_VISTA ? (
+            <li>
+              <button
+                type="button"
+                data-mas-listos=""
+                aria-expanded={todosLosListos}
+                onClick={() => setTodosLosListos((v) => !v)}
+                className="flex w-full items-center gap-1.5 border-t border-separador px-3.5 py-2.5 text-left text-subencabezado font-semibold text-acento lg:px-3 lg:py-1.5 lg:text-pie"
+              >
+                {todosLosListos ? "Ver menos" : `y ${listos.length - LISTOS_A_LA_VISTA} más`}
+                <Icono
+                  nombre={todosLosListos ? "chevron-arriba" : "chevron-abajo"}
+                  tamano={14}
+                  grosor={2.4}
+                />
+              </button>
+            </li>
+          ) : null}
         </ul>
       ) : (
         <div className={clases(TARJETA, "flex items-center gap-3 px-3.5 py-2.5 opacity-80")}>
@@ -1412,6 +1438,8 @@ function Contenido({
         <Pantalla
           titulo="Hoy en el piso"
           ancho="amplio"
+          compactoEscritorio
+          aLaDerecha={<BuscadorPaciente pacientes={censo.pacientes} alElegir={abrirFicha} />}
           izquierda={<AvisoDatosPrueba className="lg:hidden" />}
           acciones={
             <>
@@ -1440,29 +1468,24 @@ function Contenido({
           }
           subtitulo={
             <>
-              <span className="block text-pie font-semibold">{servicio}</span>
+              <span className="block text-pie font-semibold lg:inline lg:text-subencabezado">
+                {servicio}
+              </span>
+              <span className="max-lg:hidden"> · </span>
               {fechaLarga(hoy.generado_en)} · {plural(n, "paciente", "pacientes")} en el servicio
             </>
           }
         >
           <div className="flex flex-col gap-6 pb-8 lg:gap-3">
             <AvisoSesionVencida esJefe={esJefe} />
-            <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-center lg:gap-x-4 lg:gap-y-2.5">
-              <BuscadorPaciente
-                pacientes={censo.pacientes}
-                alElegir={abrirFicha}
-                className="lg:order-2 lg:self-start"
-              />
-              <TarjetaAhoraVista
-                t={ahora}
-                soloLectura={rol === "jefe"}
-                alAbrirFicha={abrirFicha}
-                alVerMisPacientes={() => setLista("mios")}
-              />
-              <div className="lg:order-3 lg:col-span-2">
-                <FranjaReservada />
-              </div>
-            </div>
+            <TarjetaAhoraVista
+              t={ahora}
+              soloLectura={rol === "jefe"}
+              alAbrirFicha={abrirFicha}
+              alVerMisPacientes={() => setLista("mios")}
+            />
+            {/* Aquí irá la franja fija de prioritarios del jefe (etapa 1 de la pendientera): los
+                que lleva otra persona, en una línea. El escalón 1 de `tarjetaAhora` ya la espera. */}
             <div
               className={clases(
                 "flex flex-col gap-6 lg:grid lg:items-start lg:gap-x-4 lg:gap-y-3",

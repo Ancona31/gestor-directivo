@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { devices, test, type Browser, type Page } from "@playwright/test";
 import { relojALas } from "./apoyo/entrega";
@@ -65,6 +65,12 @@ async function residenteDeGuardia(page: Page, servicio: string): Promise<string>
 }
 
 const ANCHOS = [390, 1024, 1280, 1440] as const;
+const medicion: Record<string, Record<string, boolean>> = {};
+
+test.afterAll(() => {
+  mkdirSync(RAIZ, { recursive: true });
+  writeFileSync(`${RAIZ}/primera-vista.json`, `${JSON.stringify(medicion, null, 2)}\n`);
+});
 
 for (const momento of ["normal", "ventana"] as const) {
   test(`Hoy en el piso · ${momento}`, async ({ browser }) => {
@@ -85,6 +91,32 @@ for (const momento of ["normal", "ventana"] as const) {
       await page.goto("/hoy");
       await page.locator("[data-ahora]").waitFor();
       await foto(page, `${ancho}${oscuro ? "-oscuro" : ""}-${momento}`);
+      if (!oscuro && ancho >= 1024) {
+        // Primera vista: qué bloques tienen su encabezado completo dentro de la ventana, sin desplazar.
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const alto = page.viewportSize()!.height;
+        const bloques = await page.locator("section[data-seccion] > h2").evaluateAll(
+          (hs, a) =>
+            hs.map((h) => ({
+              bloque: h.parentElement!.getAttribute("aria-label"),
+              dentro: h.getBoundingClientRect().bottom <= (a as number),
+            })),
+          alto,
+        );
+        medicion[`${ancho}-${momento}`] = Object.fromEntries(
+          bloques.map((b) => [b.bloque, b.dentro]),
+        );
+      }
+      if (ancho === 1280 && momento === "normal") {
+        // «y N más» de Requiere atención abre la lista completa.
+        const caderas = page.locator('[data-atencion="caderas"]').getByRole("button");
+        if (await caderas.count()) {
+          await caderas.click();
+          await page.getByRole("dialog", { name: /Caderas esperando cirugía/ }).waitFor();
+          await page.screenshot({ path: `${RAIZ}/1280-caderas-lista.png` });
+          await page.keyboard.press("Escape");
+        }
+      }
       if (ancho === 390 && !oscuro && momento === "normal") {
         // Buscador: los resultados salen debajo del campo, arriba de la pantalla.
         await page.getByPlaceholder(/Buscar paciente/).fill("chan");

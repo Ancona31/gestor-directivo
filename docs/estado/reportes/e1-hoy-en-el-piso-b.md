@@ -16,7 +16,7 @@ Sin migraciones, sin SQL nuevo, sin tocar entrega, embudos, censo ni Configuraci
 | «Listos para programar» con cama, paciente, diagnóstico corto, «Completo y apto» / «Falta confirmar que es apto» y días que lleva listo; sin rojo; vacío «Nadie espera fecha» en un renglón; un toque abre la ficha en ese pendiente | Hecho | `listosParaProgramar` (`src/lib/dominio/hoy/programacion.ts`), armado en el servidor (`hoy/page.tsx`) |
 | «Programados» por día: hoy (por operar), mañana (remite a «Preparar para mañana»), días posteriores; sin hora/sala/cirujano | Hecho | `programadosPorDia`, armado en el servidor |
 | Tarjeta «Ahora»: una tarjeta, un botón, escalera fija en dominio puro con pruebas | Hecho | `src/lib/dominio/hoy/ahora.ts`, vista `TarjetaAhoraVista` (`hoy/piezas-hoy.tsx`) |
-| ↳ 1 prioritario del jefe | Reservado: `EntradaAhora.prioritario` (hoy siempre `null`) y la franja punteada «Prioritarios del jefe · Próximamente» como en la maqueta | |
+| ↳ 1 prioritario del jefe | Reservado solo en el código: `EntradaAhora.prioritario` (hoy siempre `null`) y un comentario en el lugar de la franja (debajo de la tarjeta). El marcador «Próximamente» de la maqueta no se pinta (ajuste 1) | |
 | ↳ 2 lo dejado a medias | Borrador del ingreso o de un embudo de salida de ESTE aparato y esta persona (sessionStorage); «Continuar» reanuda (`?retomar=` en el ingreso, `anotarReanudar` en las salidas) | `useBorradorAMedias` |
 | ↳ 3 entrega | En la ventana (05:00–corte), sin cerrar y si me toca: «Entregar guardia» (puedo cerrarla) o «Ver la entrega» (mi guardia recibe) | `miPapelEnLaEntrega` |
 | ↳ 4 sugerencia | Principio quirúrgico sobre `siguientePaso`: lo que deja listo a un paciente («A la 312 solo le falta X para estar lista») > egresar (libera cama) > confirmar «completo y apto» > marcar salida > completar protocolo > resolver impedimento > actualizar hoy > pendientes. Empate: quien espera en urgencias, luego más días de estancia. «Empezar» abre la ficha. Quien ya espera fecha del jefe no se sugiere. | `sugerencia` |
@@ -60,15 +60,42 @@ Sin migraciones, sin SQL nuevo, sin tocar entrega, embudos, censo ni Configuraci
    en otro servicio = el resto de la carga real (prestadas, de otro servicio o fuera del catálogo). Antes el
    encabezado decía camas propias/camas; la maqueta y la sobreocupación hablan de carga real.
 
+## Ajustes del coordinador (segunda vuelta)
+
+1. **Fuera la franja punteada «Prioritarios del jefe · Próximamente».** El personal no la ve. Quedan el
+   escalón 1 de `tarjetaAhora` y un comentario en `HoyEnElPiso.tsx` donde irá la franja.
+2. **Encabezado compacto en escritorio (≥ 1024 px).** `Pantalla` tiene dos props nuevas y opcionales:
+   `compactoEscritorio` (título, subtítulo, `aLaDerecha` y acciones en una línea, sin la barra de arriba) y
+   `aLaDerecha` (aquí, el buscador; en el teléfono va debajo del subtítulo). Por omisión todo sigue igual en
+   las demás pantallas. Las acciones se pintan una sola vez: en la barra (teléfono) o al final de la línea
+   (escritorio, tras hidratar con `matchMedia`), para no duplicar el acceso a la entrega. En el teléfono el
+   título grande se queda.
+3. **«Listos para programar»: los 4 que más días llevan** y una línea «y N más» que despliega el resto
+   («Ver menos» lo vuelve a plegar), en teléfono y en escritorio.
+4. **«y N más» de Requiere atención abre la lista completa** al tocar el renglón: graves («Pacientes
+   graves»), caderas («Caderas esperando cirugía», captura `1280-caderas-lista.png` con las 8), espera de
+   cama («En espera de cama»), fuera de la unidad con más de uno («Fuera de la unidad»); «sin ayuno» lleva a
+   «Preparar para mañana», que los tiene todos.
+
+### Primera vista medida con Playwright (demo sembrada, encabezado del bloque completo dentro de la ventana, sin desplazar)
+
+`docs/capturas/e1-hoy-en-el-piso/primera-vista.json` (lo escribe la spec de capturas):
+
+| Ventana | Dentro | Fuera |
+|---|---|---|
+| 1280 × 800, día normal y ventana de entrega | El piso ahora, Requiere atención, Preparar para mañana, Listos para programar, **Programados**, Cómo va la guardia | Pendientes del piso, Salidas |
+| 1440 × 900, día normal y ventana | los cinco más Cómo va la guardia y Salidas | Pendientes del piso |
+| 1024 × 768, día normal y ventana | El piso ahora, Requiere atención, Listos para programar | Preparar para mañana, Programados, Pendientes, Guardia, Salidas |
+
+Meta cumplida: los cinco a 1280 × 800 y El piso ahora, Requiere atención y Listos a 1024.
+
 ## Diferencias con la maqueta (comparadas con las capturas)
 
-- **Encabezado**: la app usa el `Pantalla` compartido (título grande y servicio/fecha en dos líneas); la
-  maqueta de escritorio lo pone en un renglón. Por eso, y por la tarjeta «Ahora» y el buscador (decididos
-  después de la maqueta), a 1024 y 1280 px la primera vista llega a «El piso ahora», el principio de
-  «Requiere atención» y «Listos»; «Preparar para mañana» y «Programados» quedan abajo. No toqué `Pantalla`
-  (se usa en toda la app).
-- **Arriba**, en escritorio: tarjeta «Ahora» y buscador en un renglón; la franja reservada debajo (en la
-  maqueta la franja va primero; la tarjeta manda y va arriba de todo).
+- **Encabezado en escritorio**: una sola línea (título, servicio, fecha/hora y pacientes, buscador y
+  acciones a la derecha), con la opción nueva `compactoEscritorio` de `Pantalla` (ajuste 2). En la ventana
+  de entrega, con la píldora «Entrega de guardia» en esa línea, la fecha se parte en dos renglones a 1280.
+- **Listos para programar en escritorio**: el diagnóstico va en un renglón (completo en `title` y en la
+  ficha) para que «Programados» asome a 1280 × 800.
 - **Programados** en escritorio muestra el nombre completo (la maqueta, solo apellidos).
 - **Preparar para mañana**: el aviso de anticoagulante es la `AlertaClinica` de siempre (más alta que la
   franja compacta de la maqueta). Las casillas son píldoras en escritorio y renglones en el teléfono, como
@@ -88,7 +115,7 @@ Sin migraciones, sin SQL nuevo, sin tocar entrega, embudos, censo ni Configuraci
   orden, médico de base, empates), listos con días y regla de «listo desde», programados por día, tipos en
   cero ocultos, caderas, visibilidad de «No se entregó», papel en la entrega y buscador.
 - `e2e/hoy-en-el-piso.spec.ts`: servicio propio, reloj del aparato fijo fuera de la ventana; tarjeta con un
-  solo botón relleno en la pantalla, franja reservada, ningún tipo en cero, listos vacío en un renglón,
+  solo botón relleno en la pantalla, sin el marcador «Próximamente», ningún tipo en cero, listos vacío en un renglón,
   buscador → ficha, «Empezar» → ficha.
 - `e2e/capturas-hoy-en-el-piso.spec.ts` (solo con `CAPTURAS_E1_HOY=1` y la demo).
 - Ajustadas a la opción B: `censo-pantallas` (cifras de Hoy), `espera-cama` (renglón de espera y
@@ -136,5 +163,5 @@ engordar el repo.
 - En el scratchpad compartido, al crear mi carpeta de Supabase sobrescribí por error `config.toml`,
   `demo/`, `local/` y `tests/` de `sb/supabase/`, que eran de un escritor anterior (su worktree ya no
   existe). Mi entorno quedó en `e1hoy/`.
-- Lo que falta para la etapa siguiente: el prioritario del jefe (escalón 1 y la franja), «Recibido» de la
+- Lo que falta para la etapa siguiente: el prioritario del jefe (escalón 1 y la franja fija), «Recibido» de la
   guardia que entra (lo hace el escritor de la entrega) y el filtro «Mis pacientes» del censo.
