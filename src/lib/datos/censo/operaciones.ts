@@ -816,6 +816,35 @@ export async function crearPendienteLibre(
   return crearPendiente(cliente, estanciaId, "otro", { descripcion: texto });
 }
 
+/**
+ * El médico de base pide un pendiente a su nombre (0352): queda con la leyenda «Solicitado por» y,
+ * si se elige, asignado a un residente activo del servicio. No es prioritario: entra como uno más.
+ * Quién lo pide sale de la sesión; `clave` hace idempotente el toque (reintento = lo mismo).
+ */
+export async function pedirPendiente(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  pedido: { tipo: TipoPendiente; descripcion?: string },
+  opciones: { para?: string | null; clave?: string } = {},
+): Promise<{ pendienteId: string; asignadaA: string | null; solicitado: boolean }> {
+  const r = (await llamar(
+    cliente,
+    "fn_pedir_pendiente",
+    sinVacios({
+      p_estancia: estanciaId,
+      p_tipo: pedido.tipo,
+      p_descripcion: pedido.descripcion,
+      p_para: opciones.para ?? undefined,
+      p_clave: opciones.clave,
+    }),
+  )) as { pendiente_id?: string; asignada_a?: string | null; solicitado?: boolean } | null;
+  return {
+    pendienteId: String(r?.pendiente_id ?? ""),
+    asignadaA: r?.asignada_a ?? null,
+    solicitado: r?.solicitado === true,
+  };
+}
+
 /** Al abrir la ficha: los pendientes nuevos que creó otra persona quedan vistos. Devuelve cuántos. */
 export async function marcarPendientesVistos(
   cliente: ClienteSupabase,

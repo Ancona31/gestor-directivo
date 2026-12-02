@@ -37,7 +37,14 @@ async function imprimir(presentacion: unknown): Promise<Response> {
     return fallo(403, "Elige tu nombre antes de imprimir el censo.");
   }
   try {
-    const r = await generarCensoImpreso(quien.cliente, OPCIONES_IMPRESO, new Date(), presentacion);
+    // «Mis pacientes»: quien imprime sale de la sesión, nunca del cuerpo del pedido.
+    const r = await generarCensoImpreso(
+      quien.cliente,
+      OPCIONES_IMPRESO,
+      new Date(),
+      presentacion,
+      quien.captura.personalId,
+    );
     const t = r.tiempos;
     return new Response(new Uint8Array(r.pdf), {
       headers: {

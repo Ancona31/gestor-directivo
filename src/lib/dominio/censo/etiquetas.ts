@@ -12,6 +12,7 @@ import type {
   TipoPendiente,
   ViaIngreso,
 } from "./tipos";
+import { leyendaPendiente, type AsignacionPendiente } from "./solicitud";
 
 export const ETIQUETA_ESTADO: Record<EstadoEstancia, string> = {
   recien_ingresado: "Recién ingresado",
@@ -101,8 +102,25 @@ export const ETIQUETA_RESULTADO_VALORACION: Record<ResultadoValoracion, string> 
   condicionada: "Apto con recomendación",
 };
 
+/**
+ * Texto de un pendiente abierto, como se lee en ficha, censo, listas y entrega: el suyo y, si lo
+ * pidió un médico de base (0352), su leyenda («Tele de tórax · Solicitado por Dra. Cámara»; para el
+ * residente asignado, «… · Para ti · lo pidió Dra. Cámara»). Recibe solo lo que tenga a mano:
+ * sin `datos` ni `asignacion`, es el texto de siempre.
+ */
+export function textoPendiente(p: {
+  tipo: TipoPendiente;
+  descripcion: string | null;
+  datos?: unknown;
+  asignacion?: AsignacionPendiente | null;
+}): string {
+  const base = textoBasePendiente(p);
+  const leyenda = leyendaPendiente(p);
+  return leyenda ? `${base} · ${leyenda}` : base;
+}
+
 /** Texto de un pendiente abierto: el suyo si es libre o lleva motivo, si no el del tipo. */
-export function textoPendiente(p: { tipo: TipoPendiente; descripcion: string | null }): string {
+export function textoBasePendiente(p: { tipo: TipoPendiente; descripcion: string | null }): string {
   // Renació porque vencieron los anteriores (0155): "… · los anteriores vencieron".
   if (p.descripcion && p.tipo === "labs_prequirurgicos") {
     return `${ETIQUETA_PENDIENTE[p.tipo]} · ${p.descripcion.charAt(0).toLowerCase()}${p.descripcion.slice(1)}`;

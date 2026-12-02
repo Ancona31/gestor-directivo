@@ -23,6 +23,7 @@ import type { LabPersonalizado, ResumenLabsPersonalizados } from "./laboratorios
 import type { VigenciaLabs } from "./vigencia";
 import type { MotivoSemaforo } from "./semaforo";
 import type { ColorSemaforo } from "./tipos";
+import type { AsignacionPendiente } from "./solicitud";
 
 export interface PendienteAbierto {
   id: string;
@@ -55,6 +56,11 @@ export interface PendienteAbierto {
   del_jefe?: boolean;
   /** Manual y nadie distinto de quien lo creó ha abierto la ficha. */
   nuevo?: boolean;
+  /**
+   * A quién lo asignó el médico de base que lo pidió (0352). No viene en la fila del censo: la
+   * lectura la junta desde `app.asignaciones_de_pendientes()`.
+   */
+  asignacion?: AsignacionPendiente | null;
 }
 
 /** Lo que hizo falta para programar (multiselección de un toque, 0152). */
