@@ -20,7 +20,13 @@ import {
   siguienteNombreGuardia,
   sumarDias,
 } from "@/lib/dominio/guardias";
-import { fechaCorta, moverEnRol, periodo, TIPOS_AUSENCIA } from "@/lib/dominio/plantilla";
+import {
+  fechaCorta,
+  moverEnRol,
+  periodo,
+  textoAusencia,
+  TIPOS_AUSENCIA,
+} from "@/lib/dominio/plantilla";
 import {
   activarGuardia,
   crearGuardia,
@@ -286,10 +292,7 @@ export function Guardias({
               colorIcono="naranja"
               titulo={`Falta${hoyCubre.faltan.length === 1 ? "" : "n"}: ${hoyCubre.faltan.map((f) => f.nombre).join(", ")}`}
               detalle={hoyCubre.faltan
-                .map(
-                  (f) =>
-                    `${TIPOS_AUSENCIA[f.motivo as keyof typeof TIPOS_AUSENCIA] ?? f.motivo} hasta el ${fechaCorta(f.hasta, anio)}`,
-                )
+                .map((f) => `${textoAusencia(f.motivo)} hasta el ${fechaCorta(f.hasta, anio)}`)
                 .join(" · ")}
             />
           ) : null}

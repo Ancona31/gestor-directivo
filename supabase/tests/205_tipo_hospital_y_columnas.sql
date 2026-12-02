@@ -110,10 +110,10 @@ begin
   assert pg_temp.error_de($q$select app.fn_ordenar_columnas_censo(array['nombre', 'nss'])$q$) like '42501:%jefe%';
   -- Tampoco directo en la tabla (la RLS del jefe; el grant de columnas no da el tipo).
   assert pg_temp.error_de($q$update public.unidades set tipo_hospital = 'hgr'$q$) like '42501:%';
-  update public.configuracion_servicio
+  -- 0254: las banderas no se escriben directo (ni el jefe).
+  assert pg_temp.error_de($q$update public.configuracion_servicio
      set banderas = jsonb_set(banderas, '{censo,orden_columnas}', '["nombre"]')
-   where servicio_id = '00000000-0000-0000-0000-0000000205b1';
-  assert not found, 'el residente no escribe la configuración';
+   where servicio_id = '00000000-0000-0000-0000-0000000205b1'$q$) like '42501:%', 'el residente no escribe la configuración';
   -- Lee lo derivado y el orden de su servicio.
   assert app.tipo_hospital_servicio('00000000-0000-0000-0000-0000000205b1') ->> 'juego' = 'CAISN';
   assert app.config_censo('00000000-0000-0000-0000-0000000205b1') -> 'orden_columnas'
@@ -229,8 +229,9 @@ begin
   -- No ve lo de A.
   assert app.tipo_hospital_servicio('00000000-0000-0000-0000-0000000205b1') is null;
   assert not exists (select from public.unidades where id = '00000000-0000-0000-0000-0000000205a1');
-  update public.configuracion_servicio set banderas = '{}' where servicio_id = '00000000-0000-0000-0000-0000000205b1';
-  assert not found, 'el jefe B no escribe la configuración de A';
+  -- Ni la de A ni la suya directo (0254: banderas solo por sus funciones).
+  assert pg_temp.error_de($q$update public.configuracion_servicio set banderas = '{}'
+    where servicio_id = '00000000-0000-0000-0000-0000000205b1'$q$) like '42501:%', 'el jefe B no escribe la configuración de A';
 end $$;
 reset role;
 do $$

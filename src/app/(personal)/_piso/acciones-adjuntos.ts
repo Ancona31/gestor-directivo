@@ -14,7 +14,7 @@ import {
   leerLaboratoriosPersonalizados,
   leerSugerenciasLaboratorio,
 } from "@/lib/datos/censo";
-import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
+import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import type {
   Adjunto,
   BateriaLeida,
@@ -64,7 +64,9 @@ async function conSesion<T>(
   refrescar = false,
   paso: PasoAdjunto = "lectura",
 ): Promise<Resultado<T> & { cuota?: boolean }> {
-  const s = await capturaVigente();
+  // Leer no pide nombre; lo que escribe (refresca o sube) sí (0252).
+  const escribe = refrescar || paso !== "lectura";
+  const s = escribe ? await capturaConNombre() : await capturaVigente();
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const valor = await hacer(s.cliente);
@@ -115,7 +117,7 @@ export async function capturarBateriaAccion(
   clave: string,
 ): Promise<Resultado<{ bateriaId: string; repetido: boolean }>> {
   const ref = `(ref.: laboratorios · ${String(clave).slice(0, 8)})`;
-  const s = await capturaVigente();
+  const s = await capturaConNombre();
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const x = await capturarBateria(s.cliente, estanciaId, entrada, clave);

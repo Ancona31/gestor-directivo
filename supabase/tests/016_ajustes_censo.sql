@@ -143,6 +143,17 @@ select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000
 select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000000d4', null, null)).id;
 
 -- Las ayudas de pg_temp para los roles suplantados (0015 quita EXECUTE por omisión)
+-- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
+-- devuelve la fila, como hacía la vieja.
+create or replace function pg_temp.egresar(estancia uuid, tipo public.tipo_egreso) returns public.estancias
+language plpgsql as $egr$
+declare r public.estancias;
+begin
+  perform app.fn_egresar_censo(estancia, tipo,
+    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end);
+  select * into r from public.estancias where id = estancia;
+  return r;
+end $egr$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 
@@ -264,14 +275,24 @@ begin
   assert pg_temp.medico(r) = 'M2';
 end $$;
 
--- Cama y campos nuevos se completan después; médico y reloj no se editan directo
+-- Cama y campos nuevos se completan después, por sus funciones (0250: nada directo); médico y
+-- reloj no se editan directo
 do $$
 begin
-  assert pg_temp.filas(format($q$update public.estancias set cama = '7', envio_tercer_nivel = true,
-    envio_tercer_nivel_en = now(), envio_tercer_nivel_folio = 'R-77' where id = %L$q$, pg_temp.k('e_ana'))) = 1;
+  assert pg_temp.error_de(format($q$update public.estancias set cama = '7' where id = %L$q$, pg_temp.k('e_ana')))
+         like '42501:%', 'la cama no se escribe directo';
+  perform app.fn_cambiar_cama(pg_temp.k('e_ana'), '7');
+  perform app.fn_envio_tercer_nivel(pg_temp.k('e_ana'), true, now(), 'R-77');
+  assert (select cama = '7' and envio_tercer_nivel and envio_tercer_nivel_folio = 'R-77'
+            from public.estancias where id = pg_temp.k('e_ana'));
+end $$;
+reset role;
+do $$
+begin
   assert pg_temp.error_de(format($q$update public.estancias set envio_tercer_nivel = false where id = %L$q$,
     pg_temp.k('e_ana'))) like '23514:%', 'sin envío no hay fecha ni folio';
 end $$;
+set local role authenticated;
 select pg_temp.debe_fallar($q$update public.estancias set medico_tratante_id = '00000000-0000-0000-0000-000000000103'$q$,
   'médico tratante solo por la función del jefe');
 select pg_temp.debe_fallar($q$update public.estancias set prealta_hasta = now()$q$, 'el reloj no se edita');
@@ -321,7 +342,12 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
 begin
-  assert (select count(*) from public.ausentismos) = 1, 'el personal ve las ausencias';
+  -- 0270: la fila (con su motivo) es del jefe y de la propia persona; los demás saben que está
+  -- ausente y hasta cuándo, sin el motivo.
+  assert (select count(*) from public.ausentismos) = 0, 'el personal no lee la ausencia ajena';
+  assert (select count(*) from app.ausentes(app.fecha_merida(now()), app.fecha_merida(now())) x
+           where x.personal_id = '00000000-0000-0000-0000-000000000101' and x.motivo is null) = 1,
+    'el personal ve que está ausente, sin el motivo';
   assert pg_temp.medico(pg_temp.ingresar('00000000-0000-0000-0000-00000000e011', '1212121212', '1M1980OR')) = 'M2',
     'M1 ausente: tras M3 sigue M2';
   assert pg_temp.medico(pg_temp.ingresar('00000000-0000-0000-0000-00000000e012', '1313131313', '1M1980OR')) = 'M3';
@@ -333,6 +359,7 @@ select pg_temp.debe_fallar(
   'el personal no registra ausencias');
 -- Otro servicio: su rol es aparte y no ve ausencias de A
 select pg_temp.como('00000000-0000-0000-0000-0000000000d2');
+select app.declarar_personal('00000000-0000-0000-0000-000000000201');  -- 0252: captura con nombre
 do $$
 begin
   assert (select count(*) from public.ausentismos) = 0;
@@ -346,7 +373,7 @@ reset role;
 -- ── Reingreso: vuelve con su médico y no avanza el rol ─────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select app.fn_egresar(pg_temp.k('e_luis'), 'alta');
+select pg_temp.egresar(pg_temp.k('e_luis'), 'alta');
 do $$
 declare antes smallint := (select ultimo_orden from public.rol_tratante); r jsonb;
 begin
@@ -395,7 +422,9 @@ insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, o
 values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', pg_temp.k('ana'),
         pg_temp.k('e_ana'), 'piso', 'realizada', now() - interval '32 hours', now() - interval '30 hours');
 
-set local role authenticated;
+-- Desde 0250 la sesión no escribe la tabla: los cambios de estado de esta sección se escriben como
+-- dueño con la sesión del dispositivo en curso (se prueba el reloj y el historial que llevan los
+-- disparadores, y a nombre de quién queda).
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 select pg_temp.debe_fallar(format($q$update public.estancias set estado = 'prealta' where id = %L$q$,
   pg_temp.k('e_ana')), 'prealta es juicio clínico: se marca a mano');
@@ -413,7 +442,6 @@ begin
   update public.estancias set estado = 'prealta', estado_manual = true where id = pg_temp.k('e_luis2');
   assert (select prealta_hasta = now() + interval '24 hours' from public.estancias where id = pg_temp.k('e_luis2'));
 end $$;
-reset role;
 
 -- Para que el historial muestre horas distintas: la prealta de Ana se marcó hace 10 h
 -- (ajuste de prueba sin disparadores ni auditoría)
@@ -455,11 +483,10 @@ begin
 end $$;
 
 -- ── Regresar estados: cualquier captura, con historial y auditoría ─────────────
-set local role authenticated;
+-- (como dueño con la sesión del dispositivo: ver arriba)
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 update public.estancias set estado = 'en_evolucion', estado_motivo = 'Fiebre' where id = pg_temp.k('e_ana');
 update public.estancias set estado = 'listo_para_programar' where id = pg_temp.k('e_ana');
-reset role;
 do $$
 begin
   assert (select array_agg(estado::text order by secuencia) from public.estancia_estados
@@ -477,7 +504,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
 declare e public.estancias;
 begin
-  e := app.fn_egresar(pg_temp.k('e_luis2'), 'defuncion');
+  e := pg_temp.egresar(pg_temp.k('e_luis2'), 'defuncion');
   assert e.egreso_tipo = 'defuncion' and e.egreso_en is not null;
   assert not exists (select from public.estancias where id = e.id and egreso_en is null), 'sale del censo';
   assert app.dias_estancia(e.id) = 0;
@@ -512,7 +539,10 @@ set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d4');
 do $$
 begin
-  assert (select count(*) from public.ausentismos) = 1, 'quirófano ve las ausencias';
+  -- 0270: el quirófano (sin nombre) sabe quién está ausente, sin el motivo; la fila no la lee.
+  assert (select count(*) from public.ausentismos) = 0, 'quirófano no lee la fila';
+  assert (select count(*) from app.ausentes(app.fecha_merida(now()), app.fecha_merida(now())) x
+           where x.motivo is null) = 1, 'quirófano ve que está ausente, sin el motivo';
   assert (select count(*) from public.rol_tratante) = 0, 'quirófano no ve el puntero';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f2');
@@ -541,17 +571,20 @@ reset role;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
-declare o record; ocupan integer; r jsonb;
+declare o record; ocupan integer; acargo integer; r jsonb;
 begin
   -- Un paciente a cargo, en cama de otro servicio
   r := app.fn_ingresar_paciente(p_clave_idempotencia => '00000000-0000-0000-0000-00000000e050',
     p_nombre_completo => 'Cama Ajena', p_via_ingreso => 'otro_servicio', p_via_ingreso_detalle => 'Interna, cama 9',
     p_nss => '5050505050', p_agregado => '1M1960OR', p_diagnostico_texto => 'Fx de tobillo');
-  select count(*) into ocupan from public.estancias
-   where servicio_id = '00000000-0000-0000-0000-0000000000b1' and egreso_en is null and via_ingreso <> 'otro_servicio';
-  assert ocupan > 1;
+  -- (0243) Ocupadas = camas propias: con cama y no ajena; el que espera cama no ocupa una. La
+  -- carga real cuenta a todos los que están a cargo.
+  select count(*) filter (where cama is not null and not cama_ajena), count(*) into ocupan, acargo
+    from public.estancias
+   where servicio_id = '00000000-0000-0000-0000-0000000000b1' and egreso_en is null;
+  assert acargo > 1;
   select * into o from app.ocupacion_servicio('00000000-0000-0000-0000-0000000000b1');
-  assert o.estancias_activas = ocupan and o.en_cama_ajena = 1, 'la cama ajena va aparte: ' || o::text;
+  assert o.estancias_activas = ocupan and o.en_cama_ajena = 1 and o.carga_real = acargo, 'la cama ajena va aparte: ' || o::text;
   assert o.camas_censables is null and o.porcentaje is null, 'sin configurar: sin porcentaje';
   -- Un dispositivo no edita el dato
   assert pg_temp.filas($q$update public.configuracion_servicio set camas_censables = 30$q$) = 0,
@@ -564,19 +597,24 @@ begin
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 do $$
-declare o record; ocupan integer;
+declare o record; ocupan integer; acargo integer;
 begin
-  select count(*) into ocupan from public.estancias
-   where servicio_id = '00000000-0000-0000-0000-0000000000b1' and egreso_en is null and via_ingreso <> 'otro_servicio';
+  -- (0243) Ocupadas = camas propias: con cama y no ajena; el que espera cama no ocupa una. La
+  -- carga real cuenta a todos los que están a cargo.
+  select count(*) filter (where cama is not null and not cama_ajena), count(*) into ocupan, acargo
+    from public.estancias
+   where servicio_id = '00000000-0000-0000-0000-0000000000b1' and egreso_en is null;
   assert pg_temp.filas($q$update public.configuracion_servicio set camas_censables = 20
     where servicio_id = '00000000-0000-0000-0000-0000000000b1'$q$) = 1, 'el jefe configura';
   select * into o from app.ocupacion_servicio('00000000-0000-0000-0000-0000000000b1');
-  assert o.camas_censables = 20 and o.porcentaje = round(100.0 * ocupan / 20, 1), 'ocupación parcial: ' || o::text;
+  assert o.camas_censables = 20 and o.porcentaje = round(100.0 * ocupan / 20, 1)
+         and o.carga_real_pct = round(100.0 * acargo / 20), 'ocupación parcial: ' || o::text;
   assert o.porcentaje < 100;
   update public.configuracion_servicio set camas_censables = 1
    where servicio_id = '00000000-0000-0000-0000-0000000000b1';
   select * into o from app.ocupacion_servicio('00000000-0000-0000-0000-0000000000b1');
-  assert o.porcentaje = 100.0 * ocupan and o.porcentaje > 100, 'por encima del 100 %: ' || o::text;
+  assert o.porcentaje = 100.0 * ocupan and o.carga_real_pct = 100 * acargo and o.sobreocupacion = 100 * acargo - 100
+         and o.sobreocupacion > 0, 'por encima del 100 %: ' || o::text;
   assert pg_temp.error_de($q$update public.configuracion_servicio set camas_censables = 0
     where servicio_id = '00000000-0000-0000-0000-0000000000b1'$q$) like '23514:%', 'camas > 0';
   -- Otro servicio: la RLS no deja contar lo ajeno

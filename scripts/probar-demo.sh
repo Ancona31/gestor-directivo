@@ -4,7 +4,8 @@
 #   2. siembra dos veces: la segunda no agrega nada (ni filas ni bitácora) y los conteos cuadran;
 #      ninguna fecha (de ninguna tabla) queda en el futuro ni antes del ingreso de su estancia;
 #   3. guardas globales (999) en verde y las lecturas de las pantallas (censo, Hoy en el piso,
-#      programación del tablero, pendientes antiguos, entrega) sin error, con sus tiempos;
+#      programación del tablero, pendientes antiguos, entrega) sin error, con sus tiempos, y la
+#      prueba 230 (la lectura del censo en un paso devuelve lo mismo que antes) sobre la demo;
 #   4. corrida nueva: retira la anterior y siembra otra igual; luego «retirar» deja fuera todo;
 #   5. lo que el jefe tenía antes (su paciente, su cama, su médico, su residente) sigue intacto.
 # Uso: scripts/probar-demo.sh   (BD_LOCAL, por omisión gestor_demo_prueba; PG* como bd-local.sh)
@@ -176,6 +177,11 @@ SQL
 echo "✓ conteos y estados de la siembra"
 
 sql -f "$RAIZ/supabase/tests/999_guardas_globales.sql" >/dev/null && echo "✓ guardas globales (999)"
+# La lectura del censo en un paso (0230) devuelve lo mismo que las definiciones anteriores también
+# con el servicio lleno de la demo (además de las dos unidades propias de la prueba).
+sql -f "$RAIZ/supabase/tests/230_censo_en_un_paso.sql" >/dev/null 2>&1 ||
+  falla "230: la lectura del censo cambió con los datos de la demo (corre la prueba a mano para ver qué)"
+echo "✓ censo en un paso: mismo resultado que antes con la demo (230)"
 "$RAIZ/scripts/demo.sh" lecturas
 
 # Corrida nueva: retira la anterior y siembra otra igual.

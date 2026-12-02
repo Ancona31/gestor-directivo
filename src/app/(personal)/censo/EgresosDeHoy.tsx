@@ -21,7 +21,7 @@ import {
   type EgresoDeHoy,
   type EgresosDeHoy,
 } from "@/lib/dominio/censo";
-import { paredMerida } from "@/lib/dominio/fechas";
+import { paredEnZona } from "@/lib/dominio/fechas";
 import { ErrorDeLectura } from "../_piso/HistorialPendientes";
 import { CajaCama, CLASE_TEXTO_CAMA_AJENA, plural } from "../_piso/piezas";
 
@@ -51,16 +51,38 @@ function quien(e: EgresoDeHoy): string {
   return e.registrado_por?.nombre ?? "Sin nombre";
 }
 
+/**
+ * El momento de la lectura y la zona de la unidad con la que la base calculó «hoy» (0280): la
+ * hora y el «hoy/ayer» se pintan con esa misma zona, nunca con una fija.
+ */
+interface Reloj {
+  ahora: Date;
+  zona?: string | null;
+}
+const relojDe = (egresos: EgresosDeHoy): Reloj => ({
+  ahora: new Date(egresos.generado_en),
+  zona: egresos.zona,
+});
+
 /** Hora real: «13:40»; si salió un día anterior, «ayer 23:10». */
-const horaDe = (e: EgresoDeHoy, ahora: Date) =>
-  e.salio_antes ? diaYHora(e.egreso_en, ahora) : horaEgresoReal(e);
+const horaDe = (e: EgresoDeHoy, r: Reloj) =>
+  e.salio_antes ? diaYHora(e.egreso_en, r.ahora, r.zona) : horaEgresoReal(e, r.zona);
+const marcaDe = (e: EgresoDeHoy, r: Reloj) => marcaEgreso(e, r.ahora, "hoy", r.zona);
 
 /**
  * La marca discreta: «registrado después» o, si salió un día anterior y se registró hoy,
  * «registrado hoy · salió ayer 23:10». La hora de captura, al pasar el puntero.
  */
-function MarcaEgreso({ e, ahora, className }: { e: EgresoDeHoy; ahora: Date; className?: string }) {
-  const texto = marcaEgreso(e, ahora);
+function MarcaEgreso({
+  e,
+  reloj,
+  className,
+}: {
+  e: EgresoDeHoy;
+  reloj: Reloj;
+  className?: string;
+}) {
+  const texto = marcaDe(e, reloj);
   if (!texto) return null;
   return (
     <span
@@ -68,7 +90,7 @@ function MarcaEgreso({ e, ahora, className }: { e: EgresoDeHoy; ahora: Date; cla
       data-salio-antes={e.salio_antes ? "" : undefined}
       title={
         e.egreso_capturado_en
-          ? `Se registró a las ${paredMerida(new Date(e.egreso_capturado_en)).slice(11, 16)}`
+          ? `Se registró a las ${paredEnZona(new Date(e.egreso_capturado_en), reloj.zona).slice(11, 16)}`
           : undefined
       }
       className={clases(
@@ -120,15 +142,15 @@ export function ListaEgresosDeHoy({
   if (!egresos) return <FallaEgresos alReintentar={() => router.refresh()} />;
   const filas = egresosQueCoinciden(egresos.egresos, busqueda);
   if (filas.length === 0) return <Vacio hayBusqueda={busqueda.trim() !== ""} />;
-  const ahora = new Date(egresos.generado_en);
+  const reloj = relojDe(egresos);
   const deHoy = filas.filter((e) => !e.salio_antes);
   const antes = filas.filter((e) => e.salio_antes);
   const fila = (e: EgresoDeHoy) => (
     <FilaLista
       key={e.estancia_id}
       id={`egreso-${e.estancia_id}`}
-      etiqueta={`${e.nombre}, ${textoTipoEgreso(e)} ${horaDe(e, ahora)}${
-        marcaEgreso(e, ahora) ? `, ${marcaEgreso(e, ahora)}` : ""
+      etiqueta={`${e.nombre}, ${textoTipoEgreso(e)} ${horaDe(e, reloj)}${
+        marcaDe(e, reloj) ? `, ${marcaDe(e, reloj)}` : ""
       }`}
       inicio={
         e.cama ? (
@@ -148,8 +170,8 @@ export function ListaEgresosDeHoy({
           <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
             <span className="text-texto">{textoTipoEgreso(e)}</span>
             <span aria-hidden="true">·</span>
-            <span className="text-texto tabular-nums">{horaDe(e, ahora)}</span>
-            <MarcaEgreso e={e} ahora={ahora} />
+            <span className="text-texto tabular-nums">{horaDe(e, reloj)}</span>
+            <MarcaEgreso e={e} reloj={reloj} />
           </span>
           <span className="line-clamp-1">
             {nss(e)} · {dx(e)}
@@ -175,7 +197,7 @@ export function ListaEgresosDeHoy({
   );
 }
 
-const columnasDe = (ahora: Date): ColumnaDatos<EgresoDeHoy>[] => [
+const columnasDe = (reloj: Reloj): ColumnaDatos<EgresoDeHoy>[] => [
   {
     clave: "cama",
     titulo: "Cama",
@@ -244,12 +266,11 @@ const columnasDe = (ahora: Date): ColumnaDatos<EgresoDeHoy>[] => [
     ancho: 150,
     numerica: true,
     valor: (e) => e.egreso_en,
-    texto: (e) =>
-      `${horaDe(e, ahora)}${marcaEgreso(e, ahora) ? ` (${marcaEgreso(e, ahora)})` : ""}`,
+    texto: (e) => `${horaDe(e, reloj)}${marcaDe(e, reloj) ? ` (${marcaDe(e, reloj)})` : ""}`,
     celda: (e) => (
       <span className="flex min-w-0 flex-col leading-tight">
-        <span className="font-semibold tabular-nums">{horaDe(e, ahora)}</span>
-        <MarcaEgreso e={e} ahora={ahora} className="text-leyenda" />
+        <span className="font-semibold tabular-nums">{horaDe(e, reloj)}</span>
+        <MarcaEgreso e={e} reloj={reloj} className="text-leyenda" />
       </span>
     ),
   },
@@ -263,14 +284,14 @@ const columnasDe = (ahora: Date): ColumnaDatos<EgresoDeHoy>[] => [
 ];
 
 const ENCABEZADO = "Cama\tNombre\tNSS\tDiagnóstico\tEgreso\tHora";
-const textoFila = (e: EgresoDeHoy) =>
+const textoFilaDe = (zona: string | null | undefined) => (e: EgresoDeHoy) =>
   [
     e.cama ?? "",
     e.nombre,
     nss(e),
     dx(e),
     textoTipoEgreso(e),
-    paredMerida(new Date(e.egreso_en)).slice(0, 16).replace("T", " "),
+    paredEnZona(new Date(e.egreso_en), zona).slice(0, 16).replace("T", " "),
   ].join("\t");
 
 /** Escritorio: tabla densa de solo lectura (la cama fija al inicio, como el censo). */
@@ -292,10 +313,12 @@ export function TablaEgresosDeHoy({
     [egresos, busqueda],
   );
   const generado = egresos?.generado_en;
+  const zona = egresos?.zona;
   const columnas = useMemo(
-    () => columnasDe(generado ? new Date(generado) : new Date(0)),
-    [generado],
+    () => columnasDe({ ahora: generado ? new Date(generado) : new Date(0), zona }),
+    [generado, zona],
   );
+  const textoFila = useMemo(() => textoFilaDe(zona), [zona]);
   if (!egresos) return <FallaEgresos alReintentar={() => router.refresh()} />;
   return (
     <TablaDatos
@@ -309,9 +332,7 @@ export function TablaEgresosDeHoy({
       textoFila={textoFila}
       encabezadoCopia={ENCABEZADO}
       alCopiar={alCopiar}
-      etiquetaFila={(e) =>
-        `${e.nombre}, ${textoTipoEgreso(e)} ${horaDe(e, new Date(egresos.generado_en))}`
-      }
+      etiquetaFila={(e) => `${e.nombre}, ${textoTipoEgreso(e)} ${horaDe(e, relojDe(egresos))}`}
       ordenInicial={{ clave: "hora", direccion: "asc" }}
       altoMaximo="calc(100dvh - 6.75rem)"
       vacio={<Vacio hayBusqueda={busqueda.trim() !== ""} />}

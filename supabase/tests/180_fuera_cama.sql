@@ -97,6 +97,17 @@ create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-000000
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000180d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000180d2', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000180d3', null, null)).id;
+-- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
+-- devuelve la fila, como hacía la vieja.
+create or replace function pg_temp.egresar(estancia uuid, tipo public.tipo_egreso) returns public.estancias
+language plpgsql as $egr$
+declare r public.estancias;
+begin
+  perform app.fn_egresar_censo(estancia, tipo,
+    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end);
+  select * into r from public.estancias where id = estancia;
+  return r;
+end $egr$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
 
@@ -219,9 +230,10 @@ begin
   r := app.fn_regreso_a_unidad(pg_temp.k('a1'), null, null, null, true);
   assert r ->> 'cierre' = 'regreso' and r -> 'cama' = 'null'::jsonb and r -> 'cama_al_regresar' = 'null'::jsonb, r::text;
   assert not app.fuera_sin_cama(pg_temp.e(pg_temp.k('a1')));
-  -- Ahora sí cuenta: ocupa (sobreocupación) y está en espera.
+  -- Ahora sí cuenta: en la carga real (sobreocupación) y en espera; no ocupa cama propia (0243).
   assert pg_temp.espera('00000000-0000-0000-0000-0000000180b1') = 1;
-  assert pg_temp.ocupan('00000000-0000-0000-0000-0000000180b1') = 5;
+  assert pg_temp.ocupan('00000000-0000-0000-0000-0000000180b1') = 4;
+  assert (select carga_real from app.ocupacion_servicio('00000000-0000-0000-0000-0000000180b1')) = 5;
   -- El historial dice qué cama se liberó.
   assert pg_temp.fila(pg_temp.k('a1')) -> 'salidas_unidad' -> 0 ->> 'cama_liberada' = '101';
 end $$;
@@ -297,7 +309,7 @@ do $$
 declare s public.salidas_de_unidad;
 begin
   -- a2 sigue fuera y sin cama (su 102 la tiene Seis): egresa estando fuera.
-  perform app.fn_egresar(pg_temp.k('a2'), 'traslado');
+  perform pg_temp.egresar(pg_temp.k('a2'), 'traslado');
   s := pg_temp.s(pg_temp.k('s2'));
   assert s.cierre = 'egreso' and s.cama_liberada = '102', s::text;
   -- Deshacer el egreso: otra vez fuera y sin cama (no hay cama que devolver).

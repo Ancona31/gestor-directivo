@@ -1,0 +1,97 @@
+// Funciones de app concedidas y llamadas (f1-endurecer-piso, hallazgo 2): ata la lista blanca de
+// ejecución de supabase/tests/999_guardas_globales.sql (guarda 12, la que manda en la base) con
+// lo que la app llama de verdad.
+//  1. Toda llamada de src/ a una función de app la puede ejecutar quien llama: authenticated
+//     (cliente de la sesión) o service_role (src/lib/servidor/privilegiado/). Revocar un grant
+//     que la app usa rompe aquí, no en producción.
+//  2. Toda acción `app.fn_*` concedida a authenticated tiene quien la llame en src/, o una razón
+//     escrita abajo. Una función reemplazada que sigue concedida (como app.fn_egresar, que
+//     egresaba sin las reglas del embudo) es superficie de ataque sin dueño.
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const RAIZ = fileURLToPath(new URL("../..", import.meta.url));
+
+/** Acciones concedidas a authenticated que src/ todavía no llama, con su razón. */
+const SIN_LLAMADA_EN_SRC = {
+  fn_tomar_turno: "kiosko de turnos de atención (0031): el bloque aún no tiene pantalla",
+  fn_reconstruir_fotos_ocupacion:
+    "reconstrucción de la foto diaria por el jefe (0244; solo jefe, servicio de la sesión, días " +
+    "terminados): sin pantalla hasta el bloque de Indicadores; la tarea programada ya cubre 31 días",
+};
+
+function listaBlanca() {
+  const sql = readFileSync(join(RAIZ, "supabase/tests/999_guardas_globales.sql"), "utf8");
+  const inicio = sql.indexOf("-- 12. Lista blanca");
+  const fin = sql.indexOf("-- 13. Coherencia");
+  const bloque = sql.slice(inicio, fin);
+  const roles = new Map();
+  for (const m of bloque.matchAll(/\('app\.([a-z0-9_]+)\(.*?\)', '\{([a-z_,]*)\}'\)/g)) {
+    const previos = roles.get(m[1]) ?? new Set();
+    for (const r of m[2].split(",").filter(Boolean)) previos.add(r);
+    roles.set(m[1], previos);
+  }
+  return roles;
+}
+
+function archivos(dir) {
+  return readdirSync(dir).flatMap((n) => {
+    const ruta = join(dir, n);
+    if (statSync(ruta).isDirectory()) return archivos(ruta);
+    return /\.(ts|tsx)$/.test(n) && !/\.test\.tsx?$/.test(n) ? [ruta] : [];
+  });
+}
+
+function llamadasDeSrc() {
+  const llamadas = [];
+  for (const ruta of archivos(join(RAIZ, "src"))) {
+    const rel = relative(RAIZ, ruta);
+    if (rel === "src/tipos/bd.ts") continue;
+    const texto = readFileSync(ruta, "utf8");
+    const rol = rel.startsWith("src/lib/servidor/privilegiado/") ? "service_role" : "authenticated";
+    for (const m of texto.matchAll(
+      /(?:\.rpc|\brpc|\bllamar)\(\s*(?:[a-zA-Z_]+\s*,\s*)?["']([a-z0-9_]+)["']/g,
+    ))
+      llamadas.push({ funcion: m[1], rol, archivo: rel });
+  }
+  return llamadas;
+}
+
+describe("funciones de app concedidas", () => {
+  const roles = listaBlanca();
+  const llamadas = llamadasDeSrc();
+
+  it("lee la lista blanca y las llamadas", () => {
+    expect(roles.size).toBeGreaterThan(200);
+    expect(llamadas.length).toBeGreaterThan(100);
+  });
+
+  it("quien llama desde src/ puede ejecutar la función", () => {
+    const sinPermiso = llamadas
+      .filter((l) => !roles.get(l.funcion)?.has(l.rol))
+      .map((l) => `${l.archivo}: app.${l.funcion} sin EXECUTE para ${l.rol}`);
+    expect(sinPermiso).toEqual([]);
+  });
+
+  it("toda acción concedida a authenticated tiene quien la llame (o una razón)", () => {
+    const nombradas = new Set(
+      archivos(join(RAIZ, "src"))
+        .filter((r) => !r.endsWith("tipos/bd.ts"))
+        .flatMap((r) =>
+          [...readFileSync(r, "utf8").matchAll(/["'`](fn_[a-z0-9_]+)["'`]/g)].map((m) => m[1]),
+        ),
+    );
+    const huerfanas = [...roles]
+      .filter(([f, r]) => f.startsWith("fn_") && r.has("authenticated"))
+      .map(([f]) => f)
+      .filter((f) => !nombradas.has(f) && !(f in SIN_LLAMADA_EN_SRC));
+    expect(huerfanas).toEqual([]);
+  });
+
+  it("las excepciones siguen concedidas y sin llamada (si no, se quitan de aquí)", () => {
+    for (const f of Object.keys(SIN_LLAMADA_EN_SRC))
+      expect(roles.get(f)?.has("authenticated")).toBe(true);
+  });
+});

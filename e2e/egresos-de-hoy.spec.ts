@@ -16,7 +16,9 @@ import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from 
  * La entrega de guardia muestra sus egresos con la misma marca.
  *
  * Sin depender de la hora del día: la unidad de la prueba usa una zona fija en la que ahora es
- * mediodía, así el egreso de hace 3 h es de hoy y el de hace 13 h de ayer a cualquier hora.
+ * mediodía (12:00–12:59), así el egreso de hace 3 h es de hoy y de la guardia a cualquier hora.
+ * Los de ayer se fechan POR CALENDARIO en esa zona (ayer 22:30 y 21:00 locales), no «hace N
+ * horas», y la hora esperada se pinta en la zona de la unidad, como la app (0280).
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(120_000);
@@ -49,11 +51,36 @@ const segmento = (page: Page, texto: string) =>
     .locator("label")
     .filter({ hasText: new RegExp(`^${texto}$`) });
 
-/** «HH:MM» de pared de Mérida (UTC−6), como la pinta la app. */
-const paredMerida = (ms: number) => new Date(ms - 6 * 3_600_000).toISOString().slice(11, 16);
+/** Hora de pared «AAAA-MM-DDTHH:MM» de un instante en una zona. */
+function pared(ms: number, zona: string): string {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: zona,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(ms))
+      .map((x) => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+/** «HH:MM» en la zona de la unidad, como la pinta la app (0280). */
+const horaEn = (ms: number, zona: string) => pared(ms, zona).slice(11, 16);
+
+/** Instante de las 00:00 de hoy en la zona (Etc/GMT±N: desfase fijo, sin horario de verano). */
+function inicioDeHoy(zona: string, ahora: number): number {
+  const desfase = Date.parse(`${pared(ahora, zona)}:00Z`) - Math.floor(ahora / 60_000) * 60_000;
+  return Date.parse(`${pared(ahora, zona).slice(0, 10)}T00:00:00Z`) - desfase;
+}
 
 interface Escenario {
   s: ServicioCenso;
+  zona: string;
   tarde: { nombre: string; nss: string; egreso: number };
   ahora: { nombre: string };
   ayer: { nombre: string; egreso: number };
@@ -61,7 +88,12 @@ interface Escenario {
 
 async function escenario(): Promise<Escenario> {
   const s = await sembrarCensoIngreso();
-  psql(`update public.unidades set zona_horaria = '${zonaMediodia()}' where id = '${s.unidadId}'`);
+  const zona = zonaMediodia();
+  psql(`update public.unidades set zona_horaria = '${zona}' where id = '${s.unidadId}'`);
+  // Ayer por fecha en la zona de la unidad: 22:30 y 21:00 de ayer (13.5–15 h atrás, después de
+  // los ingresos de hace 30 y 40 h), sea la hora que sea.
+  const hoy0 = inicioDeHoy(zona, Date.now());
+  const egresoAyer = hoy0 - 90 * 60_000;
   const n = (x: string) => `Paciente Prueba ${x} ${s.sufijo}`;
   const sigue = await pacienteEn(s, { nombre: n("Sigue"), cama: "301" });
   const tarde = await pacienteEn(s, {
@@ -88,12 +120,12 @@ async function escenario(): Promise<Escenario> {
     p_egreso_en: new Date(egresoTarde).toISOString(),
   });
   await egresar(ahora.estanciaId, { p_tipo: "alta", p_medio: "propios_medios" });
-  // Hace 13 h (ayer en la zona de la unidad) registrado hoy: sale aparte, «registrado hoy · salió
-  // ayer …».
+  // Ayer 22:30 en la zona de la unidad, registrado hoy: sale aparte, «registrado hoy · salió
+  // ayer 22:30».
   await egresar(ayer.estanciaId, {
     p_tipo: "alta",
     p_medio: "propios_medios",
-    p_egreso_en: new Date(Date.now() - 13 * 3_600_000).toISOString(),
+    p_egreso_en: new Date(egresoAyer).toISOString(),
   });
   const { error } = await d.schema("app").rpc("fn_anular_ingreso", {
     p_estancia: invalido.estanciaId,
@@ -105,7 +137,8 @@ async function escenario(): Promise<Escenario> {
   psql(`begin;
         alter table public.estancias disable trigger estancia_egreso_sello;
         update public.estancias
-           set egreso_en = now() - interval '14 hours', egreso_capturado_en = now() - interval '13 hours',
+           set egreso_en = '${new Date(hoy0 - 3 * 3_600_000).toISOString()}',
+               egreso_capturado_en = '${new Date(hoy0 - 2 * 3_600_000).toISOString()}',
                egreso_tipo = 'alta', egreso_medio = 'propios_medios'
          where id = '${viejo.estanciaId}';
         alter table public.estancias enable trigger estancia_egreso_sello;
@@ -113,9 +146,10 @@ async function escenario(): Promise<Escenario> {
   void sigue;
   return {
     s,
+    zona,
     tarde: { nombre: n("Tarde"), nss: tarde.nss, egreso: egresoTarde },
     ahora: { nombre: n("Ahora") },
-    ayer: { nombre: n("Ayer"), egreso: Date.now() - 13 * 3_600_000 },
+    ayer: { nombre: n("Ayer"), egreso: egresoAyer },
   };
 }
 
@@ -140,14 +174,14 @@ test("escritorio: «Egresos» lista los de hoy con su hora real; el pie cuenta l
   const deAyer = filas.nth(0);
   await expect(deAyer).toContainText(e.ayer.nombre);
   await expect(deAyer.locator("[data-salio-antes]")).toHaveText(
-    `registrado hoy · salió ayer ${paredMerida(e.ayer.egreso)}`,
+    `registrado hoy · salió ayer ${horaEn(e.ayer.egreso, e.zona)}`,
   );
   const primera = filas.nth(1);
   await expect(primera).toContainText("302");
   await expect(primera).toContainText(e.tarde.nombre);
   await expect(primera).toContainText(e.tarde.nss);
   await expect(primera).toContainText("Defunción");
-  await expect(primera).toContainText(paredMerida(e.tarde.egreso));
+  await expect(primera).toContainText(horaEn(e.tarde.egreso, e.zona));
   await expect(primera.locator("[data-registrado-despues]")).toHaveText("registrado después");
   await expect(primera).toContainText(e.s.residente);
   const segunda = filas.nth(2);
@@ -190,12 +224,12 @@ test("teléfono 390: la lista equivalente, con la marca y quién lo registró", 
   await expect(page.getByText("Egresos de hoy · 2")).toBeVisible();
   await expect(page.getByText("Registrados hoy, salieron antes · 1")).toBeVisible();
   await expect(lista.nth(0)).toContainText("Defunción");
-  await expect(lista.nth(0)).toContainText(paredMerida(e.tarde.egreso));
+  await expect(lista.nth(0)).toContainText(horaEn(e.tarde.egreso, e.zona));
   await expect(lista.nth(0)).toContainText("registrado después");
   await expect(lista.nth(0)).toContainText(`Registró: ${e.s.residente}`);
   await expect(lista.nth(1)).toContainText("Alta");
   await expect(lista.nth(2)).toContainText(
-    `registrado hoy · salió ayer ${paredMerida(e.ayer.egreso)}`,
+    `registrado hoy · salió ayer ${horaEn(e.ayer.egreso, e.zona)}`,
   );
   await expect(page.getByText(/Paciente Prueba Viejo/)).toHaveCount(0);
   await foto(page, "390-egresos-de-hoy");

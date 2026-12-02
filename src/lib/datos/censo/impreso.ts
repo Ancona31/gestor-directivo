@@ -267,6 +267,7 @@ export function datosDelImpreso(censo: CensoDelDia, ctx: ContextoImpreso): Datos
       estanciaProlongada: c.estanciaProlongada.numero,
       cirugiasRealizadas: c.cirugiasRealizadas,
       camas: c.ocupacion.camas,
+      camasPropiasOcupadas: c.ocupacion.ocupadas,
     },
     pacientes: ordenarPorCama(censo.pacientes).map((p) => pacienteImpreso(p, ctx.ahora)),
     cirugiasDiaPrevio: censo.cirugiasDiaPrevio.map(cirugiaPrevia),

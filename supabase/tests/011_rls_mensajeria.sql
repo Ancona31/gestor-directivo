@@ -141,8 +141,9 @@ begin
   assert pg_temp.filas($q$update public.notificaciones set leida_en = now() + interval '1 day'
     where clave_dedupe = 'n1'$q$) = 1;
   assert (select leida_en from public.notificaciones where clave_dedupe = 'n1') = now();
-  assert pg_temp.filas($q$update public.notificaciones set resuelta_en = now()
-    where clave_dedupe = 'n1'$q$) = 1, 'el jefe resuelve';
+  -- 0250: la app solo marca leído; resolver es del sistema (ni el jefe por la tabla).
+  assert pg_temp.error_de($q$update public.notificaciones set resuelta_en = now()
+    where clave_dedupe = 'n1'$q$) like '42501:%', 'el jefe resuelve directo';
   assert pg_temp.filas($q$update public.notificaciones set leida_en = now()
     where clave_dedupe = 'n4'$q$) = 0, 'jefe A marca B';
 
@@ -254,7 +255,7 @@ end $$;
 do $$
 begin
   assert pg_temp.error_de($q$update public.notificaciones set resuelta_en = now()
-    where clave_dedupe = 'n2'$q$) like '42501:%Solo el jefe%', 'el dispositivo no resuelve';
+    where clave_dedupe = 'n2'$q$) like '42501:%', 'el dispositivo no resuelve';  -- 0250: sin grant
 end $$;
 select pg_temp.debe_fallar(
   $q$select app.generar_codigo_telegram_jefe('00000000-0000-0000-0000-0000000000e1')$q$,

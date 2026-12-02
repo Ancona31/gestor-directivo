@@ -55,7 +55,8 @@ export interface AusenciaRejilla {
   desde: string;
   /** AAAA-MM-DD, inclusivo. */
   hasta: string;
-  motivo: string;
+  /** Null si quien mira no es el jefe ni la propia persona: solo «ausente» (0270). */
+  motivo: string | null;
 }
 
 /** Quién tiene asignado un quirófano y turno un día de la semana (§6.2). */
@@ -114,7 +115,7 @@ export interface CirugiaProgramada extends CirugiaRejilla {
 export interface Ausente {
   personaId: string;
   persona: string;
-  motivo: string;
+  motivo: string | null;
   /** Viene de la asignación semanal (y no de una cirugía ya puesta). */
   esAsignado: boolean;
 }

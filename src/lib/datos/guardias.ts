@@ -17,7 +17,11 @@ export interface CoberturaDeGuardia {
   dia: string;
   guardia: { id: string; nombre: string; origen: string } | null;
   cubren: ResidenteDeGuardia[];
-  faltan: (ResidenteDeGuardia & { motivo: string; hasta: string })[];
+  /**
+   * Quien no cubre por una ausencia, con hasta cuándo. El motivo solo llega si quien consulta es
+   * el jefe (o su suplente) o la propia persona (0270); para los demás es null: «Ausente».
+   */
+  faltan: (ResidenteDeGuardia & { motivo: string | null; hasta: string })[];
 }
 
 /** Una entrega registrada, como la devuelve la base (app.entrega_guardia_json). */
@@ -84,7 +88,8 @@ export interface EquipoDelRelevo {
   id: string;
   guardia: string;
   presentes: ResidenteDeGuardia[];
-  ausentes: (ResidenteDeGuardia & { motivo: string })[];
+  /** Motivo null si quien consulta no es jefe ni la propia persona (0270). */
+  ausentes: (ResidenteDeGuardia & { motivo: string | null })[];
 }
 
 /** La entrega de guardia a guardia (0185): qué guardia entrega y cuál recibe, con su gente. */

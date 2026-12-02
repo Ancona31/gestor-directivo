@@ -211,7 +211,7 @@ function Celda({
         <p key={a.personaId} className="cal-celda-ausente">
           <IconoUI nombre="persona" tamano={16} />
           <span>
-            <strong>{a.persona}</strong> ausente · {a.motivo}
+            <strong>{a.persona}</strong> ausente{a.motivo ? ` · ${a.motivo}` : ""}
           </span>
         </p>
       ))}
