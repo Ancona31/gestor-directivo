@@ -1,0 +1,609 @@
+<title>Censo impreso · diseño</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Maqueta: la hoja del censo se dibuja en puntos tipográficos (792 × 612 pt, carta horizontal) y se
+   escala con transform; la página alrededor es una mesa de trabajo sobria que no compite con la hoja. */
+:root{
+  --mesa:#E9EBEE; --fondo:#F6F7F8; --tarjeta:#FFFFFF; --tinta:#14171A; --tinta2:#4B5158; --tinta3:#6A7078;
+  --linea:#D5D8DD; --acento:#1F4E3D; --acento-suave:#E2ECE8; --sobre-acento:#FFFFFF;
+  --ok:#1E6B2D; --aviso:#8A5200; --alarma:#B3261E; --foco:rgba(31,78,61,.45);
+  --f:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --mesa:#0F1113; --fondo:#16191C; --tarjeta:#1E2226; --tinta:#ECEEF0; --tinta2:#B4BAC1; --tinta3:#8F969E;
+  --linea:#33393F; --acento:#7CC4A8; --acento-suave:#22332D; --sobre-acento:#0E1512;
+  --ok:#7FD08C; --aviso:#E5B062; --alarma:#F0857C; --foco:rgba(124,196,168,.5); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --mesa:#0F1113; --fondo:#16191C; --tarjeta:#1E2226; --tinta:#ECEEF0; --tinta2:#B4BAC1; --tinta3:#8F969E;
+  --linea:#33393F; --acento:#7CC4A8; --acento-suave:#22332D; --sobre-acento:#0E1512;
+  --ok:#7FD08C; --aviso:#E5B062; --alarma:#F0857C; --foco:rgba(124,196,168,.5); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--fondo);color:var(--tinta);font-family:var(--f);font-size:15px;line-height:1.5}
+.pag{max-width:1240px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:36px}
+h1{font-size:clamp(1.5rem,1.1rem + 1.6vw,2.1rem);line-height:1.15;margin:0;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:1.25rem;line-height:1.25;margin:0;font-weight:650;letter-spacing:-.01em;text-wrap:balance}
+h3{font-size:.95rem;margin:0;font-weight:650}
+p{margin:0;max-width:68ch}
+.ceja{font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--tinta3)}
+.sec{display:flex;flex-direction:column;gap:14px}
+.entrada{display:flex;flex-direction:column;gap:12px}
+.entrada p{color:var(--tinta2)}
+.cita{border-left:3px solid var(--acento);padding:2px 0 2px 14px;color:var(--tinta);max-width:70ch}
+.nums{font-variant-numeric:tabular-nums}
+
+/* Controles */
+.barra{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end;background:var(--tarjeta);border:1px solid var(--linea);border-radius:12px;padding:12px 14px}
+.ctl{display:flex;flex-direction:column;gap:5px;min-width:0}
+.ctl>span{font-size:.72rem;font-weight:600;color:var(--tinta3);letter-spacing:.04em;text-transform:uppercase}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--mesa);border-radius:9px;padding:3px;gap:2px}
+.seg button{font:inherit;font-size:.84rem;font-weight:550;color:var(--tinta2);background:none;border:0;border-radius:7px;padding:6px 11px;min-height:34px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--tarjeta);color:var(--tinta);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.seg button:focus-visible,.muestra:focus-visible{outline:3px solid var(--foco);outline-offset:1px}
+.muestras{display:inline-flex;gap:6px;align-items:center;min-height:40px}
+.muestra{width:28px;height:28px;border-radius:50%;border:2px solid var(--tarjeta);box-shadow:0 0 0 1px var(--linea);cursor:pointer;padding:0}
+.muestra[aria-pressed="true"]{box-shadow:0 0 0 2px var(--tinta)}
+
+/* Visor y ficha de la variante */
+.taller{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+@media (max-width:980px){.taller{grid-template-columns:minmax(0,1fr)}}
+.visor{background:var(--mesa);border-radius:12px;padding:14px;overflow:auto;min-width:0;display:flex;flex-direction:column;gap:14px;max-height:none}
+.marco{flex:none;position:relative;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25),0 8px 24px rgba(0,0,0,.12)}
+.visor.gris .hoja{filter:grayscale(1)}
+.rot{font-size:.74rem;color:var(--tinta3);font-weight:600}
+.ficha{background:var(--tarjeta);border:1px solid var(--linea);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.ficha ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;color:var(--tinta2);font-size:.88rem}
+.ficha p{font-size:.9rem;color:var(--tinta2)}
+.medida{border-top:1px solid var(--linea);padding-top:12px;display:flex;flex-direction:column;gap:6px;font-size:.86rem}
+.medida b{font-weight:650}
+.medida .fila{display:flex;justify-content:space-between;gap:10px}
+.medida .fila span:last-child{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.igual{color:var(--ok)} .cambia{color:var(--alarma)} .mejor{color:var(--ok)}
+
+/* Tablas de la página */
+.tw{overflow-x:auto;border:1px solid var(--linea);border-radius:12px;background:var(--tarjeta)}
+table.t{border-collapse:collapse;width:100%;font-size:.87rem;min-width:560px}
+table.t th,table.t td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--linea);vertical-align:top}
+table.t th{font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;color:var(--tinta3);font-weight:600;white-space:nowrap}
+table.t tr:last-child td{border-bottom:0}
+table.t td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.si{color:var(--ok);font-weight:650} .no{color:var(--alarma);font-weight:650} .parcial{color:var(--aviso);font-weight:650}
+.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.caja{background:var(--tarjeta);border:1px solid var(--linea);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.caja p,.caja li{font-size:.9rem;color:var(--tinta2)}
+.caja ul,.caja ol{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.reco{background:var(--acento-suave);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.reco p{color:var(--tinta)}
+/* Propuesta de pantalla de Configuración */
+.form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.form{grid-template-columns:minmax(0,1fr)}}
+.campo{display:flex;flex-direction:column;gap:4px}
+.campo label{font-size:.76rem;font-weight:600;color:var(--tinta3)}
+.campo input{font:inherit;font-size:.9rem;color:var(--tinta);background:var(--fondo);border:1px solid var(--linea);border-radius:8px;padding:8px 10px;min-width:0;width:100%}
+.zona{border:1.5px dashed var(--linea);border-radius:10px;padding:12px;display:flex;gap:12px;align-items:center;font-size:.85rem;color:var(--tinta2)}
+.zona .mk{flex:none;width:52px;height:52px;border-radius:8px;display:grid;place-items:center;font-size:.6rem;font-weight:700;letter-spacing:.06em}
+.mk.color{background:conic-gradient(from 210deg,#1F4E3D,#3E8E74,#C7A23A,#1F4E3D);color:#fff}
+.mk.tinta{background:#fff;border:1.5px solid #000;color:#000}
+.pregunta{display:flex;flex-direction:column;gap:6px}
+.pregunta ol{margin:0;padding-left:20px;color:var(--tinta2);font-size:.9rem;display:flex;flex-direction:column;gap:3px}
+.pregunta ol li:first-child{color:var(--tinta);font-weight:550}
+.nota{font-size:.82rem;color:var(--tinta3)}
+
+/* ══════════ LA HOJA (todo en pt; 792 × 612) ══════════ */
+.hoja{--inst:#1F4E3D;--inst-clara:#E4EAE8;--inst-media:#A9BBB5;--inst-raya:#6F8C84;
+  --rojo:#C00000;--verde:#1E6B2D;--verde-barra:#2E8B3D;--verde-fondo:#DDF0D6;--azul:#1A56A6;--azul-barra:#1F6FD0;--azul-fondo:#DCE8F8;--ambar:#8A5200;--ambar-barra:#C77700;--ambar-fondo:#FBEBCB;
+  --tx:#111;--sec:#111;--rej:#7C7C82;--rejv:#7C7C82;
+  position:absolute;left:0;top:0;transform-origin:0 0;width:792pt;height:612pt;padding:20pt 20pt 27pt;background:#fff;color:var(--tx);
+  font-family:"Inter",system-ui,sans-serif;font-size:5.3pt;line-height:1.12;font-weight:400;overflow:hidden;text-align:left;font-kerning:normal;-webkit-font-smoothing:antialiased}
+.hoja *{box-sizing:border-box}
+.hoja .tn{font-feature-settings:"tnum"}
+.hoja .ctr{text-align:center}
+.hoja b{font-weight:600}
+/* Tabla: filas flex como en @react-pdf. Los filetes se pintan con pseudoelementos (alto fraccionario
+   exacto: 0.35 pt) y su espacio se reserva en el relleno, para no depender del redondeo de bordes. */
+.th,.tr,.gr{display:flex;position:relative}
+.tr{padding-bottom:.35pt;break-inside:avoid}
+.tr::after,.gr::after{content:"";position:absolute;left:0;right:0;bottom:0;height:.35pt;background:var(--rej)}
+.td,.thc{flex-basis:0;min-width:0;position:relative;padding:.95pt 1.95pt .95pt 1.6pt;display:flex;flex-direction:column;justify-content:center;overflow-wrap:normal}
+.td::after,.thc::after{content:"";position:absolute;right:0;top:0;bottom:0;width:.35pt;background:var(--rejv)}
+.td:first-child,.thc:first-child{padding-left:1.95pt}
+.td:first-child::before,.thc:first-child::before,.gr::before{content:"";position:absolute;left:0;top:0;bottom:0;width:.35pt;background:var(--rejv)}
+.thc{padding-top:1.35pt;padding-bottom:1.35pt;font-size:5.4pt;line-height:1.2;font-weight:600}
+.th{padding-top:.8pt;padding-bottom:1pt}
+.gr{padding:.95pt 1.6pt 1.3pt;font-size:5.4pt;line-height:1.2;font-weight:600}
+.gr::before{z-index:1}
+.gr .fin{position:absolute;right:0;top:0;bottom:0;width:.35pt;background:var(--rejv)}
+.pz{display:flex;flex-wrap:wrap}
+.pz span{white-space:nowrap;margin-right:2.2pt}
+.vacio{color:var(--rej);text-align:center}
+.al{font-weight:600;color:var(--alarma-t,#000)}
+.mk{font-weight:600}
+.ico{display:block;margin:0 auto}
+.gl{position:absolute;left:1.5pt;top:50%;width:4.4pt;height:4.4pt;margin-top:-2.2pt;display:none}
+.barra-e{position:absolute;left:0;top:0;bottom:.35pt;width:2.6pt;display:none;z-index:2}
+.pie{position:absolute;left:20pt;right:20pt;top:591.5pt;border-top:.5pt solid #000;padding-top:1.5pt;font-size:5pt;line-height:1.2;display:flex;justify-content:space-between;align-items:center;gap:6pt;white-space:nowrap}
+.pie .ley{display:flex;align-items:center;gap:6pt}
+.pie .ley i{font-style:normal;display:inline-flex;align-items:center;gap:1.6pt}
+.pie .sw{display:inline-block;width:7pt;height:4.5pt;outline:.35pt solid var(--rej);outline-offset:-.35pt}
+.pie svg{width:4.4pt;height:4.4pt}
+.cx{margin-top:5pt}
+.sello{font-size:4.8pt;font-weight:600;padding:.4pt 2.5pt;margin-left:4pt;white-space:nowrap}
+
+/* — Cabecera actual (réplica) — */
+.mb{margin-bottom:3pt}
+.mb .tit{display:flex;justify-content:center;align-items:center;margin-bottom:2pt;font-size:7.4pt;line-height:1.15;font-weight:600}
+.mb .campos{display:flex;position:relative;padding:.35pt 0;outline:.35pt solid var(--rej);outline-offset:-.35pt}
+.cmp{flex-basis:0;min-width:0;position:relative}
+.cmp::after{content:"";position:absolute;right:0;top:0;bottom:0;width:.35pt;background:var(--rej)}
+.cmp .et{font-size:4.9pt;line-height:1.2;font-weight:600;text-align:center;padding:1pt 1.5pt}
+.cmp .va{text-align:center;padding:1pt 1.5pt}
+.mb .filtro{margin-top:2pt;padding:1pt 2pt;font-size:5.9pt;font-weight:600;outline:.6pt solid #000;outline-offset:-.6pt}
+
+/* — Cabecera nueva: mismo alto que la actual (33 pt + 3 pt) con logo, identidad y contadores — */
+.mb2{display:flex;gap:5pt;height:33pt;margin-bottom:3pt;align-items:stretch}
+.logo{flex:none;width:33pt;height:33pt;position:relative;display:grid;place-items:center}
+.logo svg{width:100%;height:100%}
+.logo.b{width:52pt}
+.idn{flex:none;width:208pt;display:flex;flex-direction:column;justify-content:center;gap:.6pt;min-width:0}
+.idn .i1{font-size:4.7pt;line-height:1.15;font-weight:600;letter-spacing:.25pt;text-transform:uppercase;color:var(--sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idn .i2{font-size:8.2pt;line-height:1.1;font-weight:600;color:var(--inst);display:flex;align-items:center;white-space:nowrap}
+.idn .i2 span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.idn .i2 .sello{flex:none}
+.idn .i3{font-size:5.6pt;line-height:1.15;display:flex;align-items:center;white-space:nowrap}
+.idn .i3 b{font-weight:600}
+.der{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1.4pt}
+.der .campos{display:flex;position:relative;padding:.35pt 0;outline:.35pt solid var(--rej);outline-offset:-.35pt}
+.der .cmp{display:flex;flex-direction:column}
+.der .cmp .et{flex:1 0 auto;display:flex;align-items:center;justify-content:center}
+.der .filtro{font-size:5.6pt;line-height:1.12;font-weight:600;padding:.7pt 2pt .7pt 4.6pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.der .filtro::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2.6pt;background:var(--inst)}
+
+/* ═══ Actual: tinta «ahorro» (lo que hoy sale del botón Imprimir) ═══ */
+.v-actual{--tx:#000;--rej:#5A5A5A;--rejv:#5A5A5A}
+.v-actual .th{background:linear-gradient(#000,#000) top/100% .8pt no-repeat}
+.v-actual .th::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1pt;background:#000}
+.v-actual .cmp .et{padding-bottom:1.35pt;background:linear-gradient(var(--rej),var(--rej)) bottom/100% .35pt no-repeat}
+.v-actual .sello{outline:.6pt solid #000;outline-offset:-.6pt}
+
+/* ═══ Rasgos comunes de las tres variantes ═══ */
+.v-a,.v-b,.v-c{--alarma-t:var(--rojo)}
+:is(.v-a,.v-b,.v-c) .c-cama>.num,:is(.v-a,.v-b,.v-c) .nom{font-weight:600}
+:is(.v-a,.v-b,.v-c) .gl{display:block}
+:is(.v-a,.v-b,.v-c) .grave .c-cama{background:var(--rojo);color:#fff}
+:is(.v-a,.v-b,.v-c) .grave .c-cama .gl{display:none}
+:is(.v-a,.v-b,.v-c) .sello{background:var(--rojo);color:#fff}
+:is(.v-a,.v-b,.v-c) .pie{border-top-color:var(--inst)}
+:is(.v-a,.v-b) .ico,:is(.v-a,.v-b) .enotro{color:var(--ambar)}
+.gl.alta{color:var(--verde)} .gl.prog{color:var(--azul)} .gl.ubi{color:var(--ambar)}
+
+/* ═══ A · Banda institucional: cabecera en bloque de color y rellenos tenues por estado ═══ */
+.v-a{--sec:#4A4F57;--rej:#8A8E94;--rejv:#8A8E94}
+.v-a .th{background:var(--inst);color:#fff}
+.v-a .th .thc::after{background:var(--inst-raya)}
+.v-a .th .thc:first-child::before{background:var(--inst)}
+.v-a .cmp .et{background:var(--inst);color:#fff}
+.v-a .gr{background:var(--inst-clara);color:var(--inst)}
+.v-a .gr.g-graves{background:#FBE4E1;color:var(--rojo)}
+.v-a .s{color:var(--sec)}
+.v-a .tr.e-alta{background:var(--verde-fondo)}
+.v-a .tr.e-prog .c-estado{background:var(--azul-fondo)}
+.v-a .tr:is(.u-otro,.u-espera,.u-fuera) .c-cama{background:var(--ambar-fondo)}
+.v-a .tr.q5::after{height:.9pt;background:var(--inst)}
+
+/* ═══ B · Barra al margen: hoja blanca, cabecera en tinte, estado en una barra de 2.6 pt ═══ */
+.v-b{--sec:#4A4F57;--rej:#8A8E94;--rejv:#C5C8CD}
+.v-b .th{background:var(--inst-clara);color:var(--inst)}
+.v-b .th::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1pt;background:var(--inst)}
+.v-b .cmp .et{background:var(--inst-clara);color:var(--inst)}
+.v-b .gr{color:var(--inst);background:#F3F5F4}
+.v-b .gr.g-graves{color:var(--rojo)}
+.v-b .s{color:var(--sec)}
+.v-b .barra-e{display:block}
+.v-b .grave .barra-e{background:var(--rojo)}
+.v-b .e-alta .barra-e{background:var(--verde-barra)}
+.v-b .e-prog .barra-e{background:repeating-linear-gradient(to bottom,var(--azul-barra) 0 2.2pt,transparent 2.2pt 3.3pt)}
+.v-b :is(.u-otro,.u-espera,.u-fuera):not(.grave):not(.e-alta):not(.e-prog) .barra-e{background:none;outline:.7pt solid var(--ambar-barra);outline-offset:-.7pt}
+.v-b .e-alta .c-estado{color:var(--verde)} .v-b .e-prog .c-estado{color:var(--azul)}
+.v-b .gl{left:3.4pt}
+
+/* ═══ C · Tinta y forma: pensada para la fotocopia; color solo en la cabecera y en la alarma ═══ */
+.v-c{--tx:#000;--sec:#000;--rej:#5A5A5A;--rejv:#5A5A5A}
+.v-c .th{color:var(--inst);background:linear-gradient(var(--inst),var(--inst)) top/100% .8pt no-repeat}
+.v-c .th::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1pt;background:var(--inst)}
+.v-c .cmp .et{color:var(--inst);padding-bottom:1.35pt;background:linear-gradient(var(--inst),var(--inst)) bottom/100% .35pt no-repeat}
+.v-c .gr{color:var(--inst)}
+.v-c .gr.g-graves{color:var(--rojo)}
+.v-c .tr.q5::after{height:1pt;background:#000}
+.v-c .gl.alta,.v-c .gl.prog,.v-c .gl.ubi{color:#000}
+
+/* Modo PDF (solo para generar los PDF de comprobación con Playwright) */
+@page{size:11in 8.5in;margin:0}
+body.pdf{background:#fff}
+body.pdf .pag>*:not(#sec-taller),body.pdf .barra,body.pdf .ficha,body.pdf #sec-taller>:not(.taller),body.pdf .rot{display:none!important}
+body.pdf .pag{padding:0;max-width:none;gap:0;margin:0}
+body.pdf .taller{display:block}
+body.pdf .visor{padding:0;gap:0;background:#fff;border-radius:0;overflow:visible;display:block}
+body.pdf .marco{box-shadow:none;break-after:page;width:792pt!important;height:612pt!important}
+@media (prefers-reduced-motion:no-preference){.seg button{transition:background .15s}}
+</style>
+
+<div class="pag">
+  <header class="entrada">
+    <span class="ceja">Argus · Piso · censo impreso</span>
+    <h1>Tres maneras de darle color y jerarquía al censo impreso sin perder un solo paciente por hoja</h1>
+    <p class="cita">«Un poquito más de diseño»: color en la cabecera, logos a color cuando se suban y una jerarquía de texto que ayude a identificar a los pacientes a la vista, sobre todo cuando el PDF se comparte y se ve en pantalla. Condición: conservar las dimensiones actuales.</p>
+    <p>Las tres variantes usan la misma hoja, los mismos márgenes, la misma letra de 5.3 pt y los mismos anchos de columna que el impreso de hoy. Solo cambian color, peso, filetes y marcas que no ocupan espacio. Abajo se mide en vivo cuántos pacientes caben por hoja antes y después. Todos los datos son ficticios.</p>
+  </header>
+
+  <section class="sec" id="sec-taller">
+    <div class="barra" role="group" aria-label="Controles de la maqueta">
+      <div class="ctl"><span>Diseño</span>
+        <div class="seg" id="ctl-v">
+          <button type="button" data-v="actual" id="bv-actual">Actual</button>
+          <button type="button" data-v="a" id="bv-a">A · Banda</button>
+          <button type="button" data-v="b" id="bv-b">B · Barra</button>
+          <button type="button" data-v="c" id="bv-c">C · Tinta</button>
+        </div></div>
+      <div class="ctl"><span>Se ve en</span>
+        <div class="seg" id="ctl-t">
+          <button type="button" data-t="color" id="bt-color">Color</button>
+          <button type="button" data-t="gris" id="bt-gris">Escala de grises</button>
+        </div></div>
+      <div class="ctl"><span>Columnas</span>
+        <div class="seg" id="ctl-c">
+          <button type="button" data-c="menos" id="bc-menos">Menos (8)</button>
+          <button type="button" data-c="fab" id="bc-fab">De fábrica (14)</button>
+          <button type="button" data-c="mas" id="bc-mas">Más (17)</button>
+        </div></div>
+      <div class="ctl"><span>Filtros</span>
+        <div class="seg" id="ctl-f">
+          <button type="button" data-f="n" id="bf-n">Sin filtros</button>
+          <button type="button" data-f="s" id="bf-s">Mi vista, filtrada</button>
+        </div></div>
+      <div class="ctl"><span>Color de cabecera</span>
+        <div class="muestras" id="ctl-i">
+          <button type="button" class="muestra" data-i="#1F4E3D" id="bi-1" style="background:#1F4E3D" aria-label="Verde"></button>
+          <button type="button" class="muestra" data-i="#14475A" id="bi-2" style="background:#14475A" aria-label="Azul petróleo"></button>
+          <button type="button" class="muestra" data-i="#2E3B4E" id="bi-3" style="background:#2E3B4E" aria-label="Grafito"></button>
+        </div></div>
+      <div class="ctl"><span>Tamaño</span>
+        <div class="seg" id="ctl-z">
+          <button type="button" data-z="ajustar" id="bz-a">Ajustar</button>
+          <button type="button" data-z="1" id="bz-1">100 %</button>
+          <button type="button" data-z="1.6" id="bz-2">160 %</button>
+        </div></div>
+    </div>
+
+    <div class="taller">
+      <div class="visor" id="visor" tabindex="0" aria-label="Hojas del censo a escala"></div>
+      <aside class="ficha" id="ficha" aria-live="polite"></aside>
+    </div>
+    <p class="nota">Carta horizontal, 792 × 612 pt. En «Ajustar» la hoja se reduce al ancho disponible; en 100 % mide lo mismo que el papel. Los logos son marcadores: la plataforma no trae logos de ninguna institución.</p>
+  </section>
+
+  <section class="sec">
+    <span class="ceja">Medición</span>
+    <h2>El impreso de hoy, medido sobre el PDF real</h2>
+    <p>Se generó el PDF con la plantilla y el motor de producción (<code>PlantillaCenso</code>, <code>@react-pdf</code>) y 72 pacientes de demostración, con las opciones del botón «Imprimir». No se levantó la aplicación completa: la máquina ya tenía cuatro entornos de otros escritores corriendo, así que la medición sale de la plantilla real, no de un clic en la pantalla.</p>
+    <div class="tw"><table class="t">
+      <thead><tr><th>Qué</th><th>Hoy</th><th>En las tres variantes</th></tr></thead>
+      <tbody>
+        <tr><td>Hoja y orientación</td><td class="n">Carta horizontal, 792 × 612 pt</td><td class="si">Igual</td></tr>
+        <tr><td>Márgenes</td><td class="n">20 pt arriba y a los lados (7 mm); 27 pt abajo, con el pie dentro</td><td class="si">Igual</td></tr>
+        <tr><td>Área útil</td><td class="n">752 × 565 pt</td><td class="si">Igual</td></tr>
+        <tr><td>Letra del cuerpo</td><td class="n">Inter 5.3 pt, interlínea 1.12 (5.94 pt por renglón), una sola para todas las columnas</td><td class="si">Igual; cambia el peso, no el tamaño</td></tr>
+        <tr><td>Encabezado de columnas</td><td class="n">5.4 pt seminegrita; 11 pt de alto con sus dos reglas (0.8 y 1 pt)</td><td class="si">Igual</td></tr>
+        <tr><td>Relleno de celda y filete</td><td class="n">0.95 pt vertical, 1.6 pt horizontal; filete de 0.35 pt</td><td class="si">Igual</td></tr>
+        <tr><td>Alto de fila</td><td class="n">Crece con el texto: 14.1 pt (2 renglones), 20.1 pt (3), 26.0 pt (4)</td><td class="si">Igual</td></tr>
+        <tr><td>Cabecera de la primera hoja</td><td class="n">36 pt (título, datos rotulados y separación)</td><td class="si">36 pt, ahora con logo dentro</td></tr>
+        <tr><td>Pacientes por hoja</td><td class="n">25 en la primera, 29 en las siguientes</td><td class="si">25 y 29</td></tr>
+        <tr><td>Con la leyenda de filtros</td><td class="n">La cabecera crece 10 pt: en el PDF de prueba, 24 en la primera hoja en vez de 25</td><td class="mejor">No crece: la leyenda va dentro de la cabecera, en un renglón</td></tr>
+        <tr><td>Con dos logos de 22 pt (como permite hoy la plantilla)</td><td class="n">La cabecera crece a unos 50 pt</td><td class="si">36 pt: el logo ocupa el alto que ya existe</td></tr>
+      </tbody></table></div>
+    <p class="nota">Comprobación en el motor real: con el nombre y la cama en seminegrita y nombres largos de cuatro palabras, el PDF de producción quedó con las mismas camas en cada hoja y la última fila en la misma posición (23, 26 y 17 camas; última fila a 565.7 pt en ambos casos).</p>
+  </section>
+
+  <section class="sec">
+    <span class="ceja">Recomendación</span>
+    <h2>B · Barra al margen, con la cabecera de A si se quiere más presencia</h2>
+    <div class="reco">
+      <p>La barra de color pegada a la cama es lo que más ayuda a encontrar a un paciente al vuelo: el ojo baja por una sola columna y se detiene en el rojo, el verde o el azul. Gasta muy poca tinta, no ensucia la fila y en fotocopia sigue funcionando porque cada barra tiene forma distinta (llena, punteada o hueca) y la cama lleva su marca.</p>
+      <p>A es la más vistosa en pantalla y la más parecida a la bitácora de 2023, pero los rellenos consumen tóner y en gris dos tintes se parecen. C es la más segura para la impresora del piso y la menos distinta de lo de hoy.</p>
+    </div>
+    <div class="dos">
+      <div class="caja"><h3>La cebra, evaluada</h3><p>No se propone. En esta tabla las filas miden entre 14 y 26 pt y ya llevan filete completo, así que el ojo no pierde el renglón; la cebra sumaría un gris que compite con los rellenos que sí significan algo y que en fotocopia se confunde con «listo para alta».</p><p>En su lugar, A y C marcan un filete más grueso cada cinco filas, como una libreta de enfermería: sirve para contar y para ubicar la cama 315 sin leer todas.</p></div>
+      <div class="caja"><h3>Cuatro significados de color, no más</h3><ul><li><b>Rojo</b>: grave y alarmas (laboratorio fuera de corte, estancia mayor a 7 días, alergia, anticoagulante).</li><li><b>Verde</b>: listo para alta.</li><li><b>Azul</b>: programado, con fecha.</li><li><b>Ámbar</b>: no está en su cama (fuera de la unidad, en urgencias sin cama o en cama prestada).</li></ul><p>Verde y azul coinciden con los chips del censo en pantalla. Hoy el impreso a color pinta «programado» en verde claro; se propone pasarlo a azul para que papel y pantalla digan lo mismo.</p></div>
+      <div class="caja"><h3>Nada depende solo del color</h3><ul><li>Grave: la celda de la cama va invertida (blanco sobre oscuro) y el texto dice GRAVE.</li><li>Listo para alta: marca ✓ junto a la cama y estado en negrita.</li><li>Programado: marca ◆ y la fecha en negrita.</li><li>Fuera de la unidad: flecha junto a la cama. Urgencias sin cama: reloj de arena. Cama prestada: el servicio que la presta, bajo el nombre, y su propio grupo.</li></ul></div>
+      <div class="caja"><h3>Gris solo donde no estorba</h3><p>En A y B los datos secundarios (NSS, agregado, ingreso, médico) van en gris oscuro para que la cama, el nombre y el diagnóstico salten. Un gris a 5.3 pt se imprime tramado en una láser, por eso C no usa gris, y al imprimir en «ahorro de tinta» A y B deben volver ese gris a negro.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <span class="ceja">Configuración</span>
+    <h2>Logo y nombre de la unidad: qué existe hoy y qué falta</h2>
+    <div class="tw"><table class="t">
+      <thead><tr><th>Pieza</th><th>Estado</th><th>Detalle</th></tr></thead>
+      <tbody>
+        <tr><td>Nombre de la unidad</td><td class="parcial">Existe, sin pantalla</td><td>Columna <code>unidades.nombre</code>. Se escribe una vez, al instalar. El jefe tiene permiso para cambiarla, pero ninguna pantalla lo ofrece. El censo ya la imprime.</td></tr>
+        <tr><td>Nombre del servicio</td><td class="parcial">Existe, sin pantalla</td><td>Columna <code>servicios.nombre</code>. Igual: se imprime, no se edita.</td></tr>
+        <tr><td>Lugar para el membrete</td><td class="parcial">Existe, vacío</td><td>Columna <code>configuracion_servicio.membrete</code> (con historial de versiones y permiso del jefe). Nadie la lee ni la escribe.</td></tr>
+        <tr><td>Plantilla del censo</td><td class="si">Lista</td><td>Ya acepta dos imágenes, tres renglones de institución, color de banda, órgano, unidad, servicio y responsable. La app solo le pasa unidad y servicio.</td></tr>
+        <tr><td>Institución, delegación, ciudad</td><td class="no">Falta</td><td>No hay dónde guardarlas. Los formatos imprimibles también las necesitan.</td></tr>
+        <tr><td>Dónde guardar el logo</td><td class="no">Falta</td><td>Los cuatro almacenes privados son para evidencia, bitácoras, temporales y respaldos. No hay uno para logos ni tipo de archivo «logo».</td></tr>
+        <tr><td>Versión del logo para impresión</td><td class="no">Falta</td><td>No existe la idea de dos versiones (color y tinta negra).</td></tr>
+        <tr><td>Pantalla en Configuración</td><td class="no">Falta</td><td>Configuración tiene médicos, residentes, guardias, rol, turnos, servicio, accesos y dispositivos. Solo hay un ensayo de «color del membrete» en la galería de muestra, sin conectar.</td></tr>
+      </tbody></table></div>
+
+    <h3>Propuesta: una sola pieza, «Identidad de la unidad»</h3>
+    <p>Una fila nueva en Configuración. Lo que se escribe ahí sale en el censo y en los siete formatos imprimibles; nadie vuelve a teclear el nombre del hospital en cada hoja.</p>
+    <div class="caja">
+      <div class="form">
+        <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+          <div class="campo"><label for="f-inst">Institución (hasta tres renglones)</label><input id="f-inst" value="Institución de Salud de Demostración" readonly></div>
+          <div class="campo"><label for="f-del">Delegación u órgano</label><input id="f-del" value="Delegación de Prueba" readonly></div>
+          <div class="campo"><label for="f-ciu">Ciudad</label><input id="f-ciu" value="Ciudad Ficticia" readonly></div>
+          <div class="campo"><label for="f-uni">Unidad médica</label><input id="f-uni" value="Hospital General de Demostración" readonly></div>
+          <div class="campo"><label for="f-ser">Servicio</label><input id="f-ser" value="Traumatología y Ortopedia" readonly></div>
+          <div class="campo"><label for="f-res">Responsable que firma</label><input id="f-res" value="Dr. Prueba Jefe · Jefe de servicio" readonly></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+          <div class="zona"><span class="mk color">LOGO</span><span><b>Logo a color.</b> PNG o JPG, fondo blanco o transparente. Sale en el PDF que se comparte y en impresoras a color.</span></div>
+          <div class="zona"><span class="mk tinta">LOGO</span><span><b>Logo para impresión.</b> En tinta negra. Argus lo prepara a partir del de color y aquí se puede sustituir por el oficial de una tinta.</span></div>
+          <div class="zona"><span class="mk tinta" style="border-style:dashed">2.º</span><span><b>Segundo logo, opcional.</b> Para las hojas que llevan uno a cada lado.</span></div>
+          <div class="campo"><label>Color de la cabecera</label><span class="nota">Uno de varios tonos oscuros probados para que el texto blanco se lea; no un color libre.</span></div>
+          <p class="nota">Vista previa en vivo de la cabecera del censo y de un formato, antes de guardar. Solo el jefe edita; cada cambio queda en el historial.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <span class="ceja">Para decidir</span>
+    <h2>Preguntas para Ángel</h2>
+    <div class="dos">
+      <div class="caja pregunta"><h3>1. ¿Cuál de los tres diseños?</h3><ol type="a"><li>B · Barra al margen (recomendada).</li><li>A · Banda institucional, con rellenos.</li><li>C · Tinta y forma, casi como hoy.</li><li>B con la cabecera en bloque de color de A.</li></ol></div>
+      <div class="caja pregunta"><h3>2. El botón «Imprimir» hoy saca todo en negro para ahorrar tinta. Con el diseño nuevo:</h3><ol type="a"><li>Un solo PDF a color, pensado para que también se lea en la impresora de blanco y negro (recomendada).</li><li>Dos botones: «Imprimir» en negro y «Compartir PDF» a color.</li><li>Que cada quien elija color o negro antes de imprimir.</li></ol></div>
+      <div class="caja pregunta"><h3>3. ¿Cómo separamos las filas para no perder el renglón?</h3><ol type="a"><li>Un filete más marcado cada cinco pacientes (recomendada).</li><li>Un filete al cambiar de cubículo, si el número de cama lo dice (por ejemplo 301–306, 307–312).</li><li>Nada: basta la rejilla actual.</li><li>Cebra.</li></ol></div>
+      <div class="caja pregunta"><h3>4. Logo y nombre del hospital:</h3><ol type="a"><li>Una pantalla «Identidad de la unidad» en Configuración que sirva al censo y a los formatos; subes el logo a color y Argus prepara el de tinta negra (recomendada).</li><li>Igual, pero tú subes las dos versiones del logo.</li><li>Por ahora solo el nombre y el color; el logo después.</li></ol></div>
+      <div class="caja pregunta"><h3>5. «Programado, con fecha» hoy se pinta verde claro en el impreso y azul en la pantalla:</h3><ol type="a"><li>Azul en los dos, y el verde queda solo para «listo para alta» (recomendada).</li><li>Dejarlo verde claro en el papel, como la bitácora de 2023.</li></ol></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ── Datos ficticios (camas 301–330). Nunca datos reales. ── */
+const MED=["Prueba Uno","Prueba Dos","Prueba Tres"];
+const EST={ri:"Recién ingresado",lp:"Listo para programar",pr:"Programado",ev:"En evolución",pa:"Prealta",la:"Listo para alta",ad:"Listo para alta, demorado"};
+const NOM=["Jacinto Prueba Canul","María Elena Prueba Uc","Rosa Prueba Chan","Luis Fernando Prueba Poot","Ana Prueba Dzul","Pedro Prueba Ek","Guadalupe Prueba May","Tomás Prueba Cauich","Irene Prueba Pech","Manuel Prueba Tun","Dolores Prueba Balam","Felipe Prueba Chi","Carmen Prueba Moo","Raúl Prueba Cocom","Estela Prueba Ku","Jorge Prueba Noh","Silvia Prueba Tzab","Andrés Prueba Kantún","Marta Prueba Yam","Óscar Prueba Che","Lucía Prueba Itzá","Víctor Prueba Uicab","Elena Prueba Xool","Hugo Prueba Cab","Paula Prueba Mis","Rubén Prueba Aké","Nora Prueba Bacab","Iván Prueba Couoh","Alma Prueba Huchim","Saúl Prueba Nah","Rita Prueba Puc","Emilio Prueba Tec","Clara Prueba Uh","Darío Prueba Yeh","Olga Prueba Zib","Ramiro Prueba Cimé","Julia Prueba Dzib","Mateo Prueba Euán","Inés Prueba Koh","Abel Prueba Mex"];
+const L=(f,...v)=>[f,v];
+const C=[ // casos clínicos de demostración (los mismos de src/lib/pdf/plantillas/demo.ts, abreviados)
+ {cie:"S72.1",dx:"Fractura transtrocantérica de fémur derecho, Tronzo III, por caída de su propia altura",com:"HAS, DM2, ERC KDIGO 3b",e:"ev",mot:"Manejo conjunto con medicina interna: desaturación, probable TEP",pend:"Angiotomografía de tórax / Interconsulta a medicina interna: actualizar plan / Donadores de sangre (2)",labs:[L("02/12","Hb 8.4▼","TP 16.2▲","Plaq 138,000▼","Glu 246▲")],vpo:["NO APTO","Goldman III · 01/12"],vpa:["pendiente",""],ac:"Enoxaparina 60 mg c/24 h",grave:"Desaturación al 86 %, en vigilancia estrecha",d:11,ed:84,sx:"F"},
+ {cie:"S82.2",dx:"Fractura expuesta de tibia y peroné izquierdos, Gustilo IIIA, politrauma por accidente en motocicleta",e:"ev",mot:"Aseo quirúrgico seriado",pend:"Aseo quirúrgico y desbridamiento / Cultivo de herida / Curación diaria / Transfundir 1 PG",labs:[L("02/12","Hb 7.6▼","TP 13.4","Plaq 212,000","Glu 128")],vpo:["condicionada","Goldman II · 30/11"],vpa:["apto","ASA III · 30/11"],al:"Penicilina",grave:"Choque hipovolémico resuelto; vigilar Hb cada 12 h",d:4,ed:29,sx:"M"},
+ {cie:"S52.5",dx:"Fractura de radio distal derecho, AO 23-C2",e:"pr",qx:"03/12",pend:"Confirmar material con proveedor",labs:[L("01/12","Hb 13.1","TP 12.2","Plaq 254,000")],vpo:["no requiere",""],vpa:["apto","ASA I · 01/12"],d:2,ed:38,sx:"F"},
+ {cie:"M17.0",dx:"Gonartrosis primaria bilateral grado IV de Kellgren-Lawrence, predominio derecho",com:"HAS, Obesidad grado II",e:"lp",pend:"Asignar fecha de cirugía",labs:[L("30/11","Hb 12.7","TP 11.8","Plaq 301,000","Glu 143")],vpo:["apto","Goldman I · 01/12"],vpa:["apto","ASA II · 01/12"],d:3,ed:67,sx:"F"},
+ {cie:"S72.0",dx:"Fractura de cuello femoral izquierdo, Garden IV",com:"Hipotiroidismo, Fibrilación auricular",e:"ri",pend:"Tomar TSH / Tele de tórax / Electrocardiograma / Valoración por medicina interna / Suspender anticoagulante y control de TP",labs:[L("02/12","Hb 11.2","TP 18.9▲","Plaq 176,000","Glu 112","TSH 7.8")],vpo:["pendiente",""],vpa:["pendiente",""],ac:"Acenocumarol (suspendido 27/11)",d:0,ed:79,sx:"F"},
+ {cie:"T84.6",dx:"Infección de herida quirúrgica posterior a osteosíntesis de tobillo derecho",com:"DM2 descontrolada",e:"ev",mot:"Antibiótico IV día 9 de 14",pend:"Curación / Control de glucosa con medicina interna / Retiro de material: programar",labs:[L("02/12","Glu 287▲"),L("01/12","Hb 10.4","TP 12.9","Plaq 389,000")],vpo:["condicionada","Goldman II · 28/11"],vpa:["pendiente",""],al:"Sulfas, Látex",d:15,ed:58,sx:"M"},
+ {cie:"S43.0",dx:"Luxación anterior de hombro izquierdo irreductible con fractura de troquíter",e:"pa",mot:"Posoperado 27/11; alta al cumplir 24 h",pend:"Radiografía de control posquirúrgica",labs:[L("30/11","Hb 13.8","TP 12.0","Plaq 228,000")],vpo:["no requiere",""],vpa:["apto","ASA I · 29/11"],d:3,ed:31,sx:"M"},
+ {cie:"S42.3",dx:"Fractura diafisaria de húmero derecho, AO 12-A2, con neuropraxia radial",e:"lp",pend:"Asignar fecha de cirugía / Valorar EMG en consulta externa",labs:[L("01/12","Hb 12.2","TP 11.6","Plaq 196,000")],vpo:["no requiere",""],vpa:["apto","ASA I · 01/12"],d:4,ed:26,sx:"M"},
+ {cie:"M84.1",dx:"Pseudoartrosis atrófica de fémur izquierdo, falla de clavo centromedular",com:"Tabaquismo intenso",e:"ev",mot:"Traslado 29/11 · folio TR-2026-0418. En espera de traslado a otra unidad",pend:"Traslado a otra unidad: confirmar fecha de recepción / Donadores de sangre",labs:[L("26/11","Hb 11.9","TP 12.4","Plaq 244,000")],vpo:["apto","Goldman I · 25/11"],vpa:["apto","ASA II · 25/11"],d:19,ed:45,sx:"M"},
+ {cie:"S82.1",dx:"Fractura de meseta tibial derecha, Schatzker V",com:"HAS",e:"pr",qx:"04/12",pend:"Material en camino: placa en L 4.5 / Tomografía de rodilla",labs:[L("01/12","Hb 9.6▼","TP 12.7","Plaq 168,000","Glu 132")],vpo:["apto","Goldman I · 01/12"],vpa:["apto","ASA II · 01/12"],al:"Metamizol",d:5,ed:52,sx:"F"},
+ {cie:"S72.0",dx:"Fractura de cadera derecha, transcervical, en paciente con demencia avanzada",com:"Demencia mixta, EPOC",e:"ad",mot:"Familiar no acude; trabajo social localizando",pend:"Trabajo social: contacto con familiar / Curación",labs:[L("29/11","Hb 10.1","TP 12.1","Plaq 201,000","Glu 98")],vpo:["apto","Goldman II · 20/11"],vpa:["apto","ASA III · 20/11"],d:21,ed:91,sx:"F"},
+ {cie:"S83.5",dx:"Lesión del ligamento cruzado anterior de rodilla izquierda con lesión meniscal medial en asa de balde",e:"la",pend:"",labs:[L("29/11","Hb 14.1","TP 11.4","Plaq 265,000")],vpo:["no requiere",""],vpa:["apto","ASA I · 28/11"],d:3,ed:24,sx:"M"},
+ {cie:"S32.8",dx:"Fractura de pelvis tipo B2 de Tile, con hematoma retroperitoneal",e:"ev",mot:"Manejo conservador; reposo y analgesia",pend:"Control de Hb mañana / Tomografía de control",labs:[L("02/12","Hb 9.1▼","TP 14.6","Plaq 143,000▼","Glu 121")],vpo:["pendiente",""],vpa:["pendiente",""],d:9,ed:63,sx:"M"},
+ {cie:"S52.0",dx:"Fractura de olécranon izquierdo, Mayo IIA",e:"pr",qx:"03/12",pend:"",labs:[L("01/12","Hb 13.5","TP 11.9","Plaq 233,000")],vpo:["no requiere",""],vpa:["apto","ASA I · 01/12"],d:1,ed:42,sx:"F"},
+ {cie:"M46.4",dx:"Espondilodiscitis L4-L5 en estudio",com:"DM2, Hipotiroidismo",e:"ri",pend:"Resonancia magnética de columna lumbar / Hemocultivos / Tomar TSH / Valoración por infectología",labs:[L("02/12","Hb 11.0","Plaq 412,000","Glu 233▲")],vpo:["pendiente",""],vpa:["pendiente",""],al:"Ciprofloxacino",d:1,ed:56,sx:"M",sinNss:1},
+ {cie:"S82.8",dx:"Fractura de tobillo derecho bimaleolar, Weber B",e:"lp",pend:"Asignar fecha de cirugía / Vigilar flictenas",labs:[L("30/11","Hb 12.9","TP 12.3","Plaq 187,000","Glu 104")],vpo:["no requiere",""],vpa:["condicionada","ASA II · 01/12"],d:6,ed:44,sx:"F"},
+ {cie:"T84.0",dx:"Artroplastía total de cadera izquierda con luxación protésica recidivante",com:"Obesidad",e:"ev",mot:"Valorando revisión de componente acetabular",pend:"Tomografía de pelvis / Sesión de servicio: definir plan",labs:[L("28/11","Hb 12.4","TP 12.6","Plaq 219,000","Glu 118")],vpo:["apto","Goldman II · 27/11"],vpa:["pendiente",""],d:8,ed:71,sx:"F"},
+ {cie:"S42.0",dx:"Fractura de clavícula derecha tercio medio desplazada",e:"pa",mot:"Posoperado 27/11",pend:"Radiografía de control posquirúrgica",labs:[L("30/11","Hb 14.6","TP 11.2","Plaq 276,000")],vpo:["no requiere",""],vpa:["apto","ASA I · 30/11"],d:2,ed:19,sx:"M"},
+ {cie:"M84.4",dx:"Fractura subtrocantérica de fémur derecho patológica, probable metástasis de primario desconocido",com:"Pérdida de peso",e:"ev",mot:"Estudio oncológico en curso",pend:"Traslado a otra unidad (oncología ortopédica) / Gammagrama óseo / Transfundir 2 PG",labs:[L("02/12","Hb 8.9▼","TP 13.2","Plaq 121,000▼","Glu 95")],vpo:["condicionada","Goldman II · 29/11"],vpa:["pendiente",""],ac:"Profilaxis con enoxaparina 40 mg",d:13,ed:68,sx:"M"},
+ {cie:"S62.0",dx:"Fractura de escafoides izquierdo con desplazamiento",e:"lp",pend:"Asignar fecha de cirugía",labs:[L("01/12","Hb 15.2","TP 11.7","Plaq 258,000")],vpo:["no requiere",""],vpa:["apto","ASA I · 01/12"],d:2,ed:33,sx:"M"},
+ {cie:"T79.6",dx:"Síndrome compartimental de pierna derecha posterior a fractura de tibia, fasciotomías",e:"ev",mot:"Cierre diferido de fasciotomías",pend:"Curación con sistema de presión negativa / Programar cierre de heridas",labs:[L("01/12","Hb 10.2","TP 13.0","Plaq 181,000","Glu 139")],vpo:["apto","Goldman I · 27/11"],vpa:["apto","ASA II · 27/11"],al:"Ketorolaco",d:7,ed:36,sx:"M"},
+ {cie:"M80.0",dx:"Fractura de vértebra L1 por compresión, osteoporótica",com:"Osteoporosis",e:"la",pend:"Faja toracolumbar",labs:[L("30/11","Hb 12.0","TP 11.5","Plaq 209,000","Glu 101")],vpo:["no requiere",""],vpa:["no requiere",""],d:5,ed:74,sx:"F"},
+ {cie:"S82.0",dx:"Fractura de rótula derecha conminuta",e:"pr",qx:"05/12",pend:"Donadores de sangre",labs:[L("01/12","Hb 11.7","TP 12.5","Plaq 149,000▼","Glu 176")],vpo:["apto","Goldman I · 01/12"],vpa:["apto","ASA II · 01/12"],d:3,ed:61,sx:"M"},
+ {cie:"S68.2",dx:"Amputación traumática de 2.º y 3.er dedos de mano izquierda",e:"ev",mot:"Vigilancia de colgajos",pend:"Curación / Interconsulta a cirugía plástica",labs:[L("30/11","Hb 13.0","TP 11.9","Plaq 240,000")],vpo:["no requiere",""],vpa:["apto","ASA I · 29/11"],d:3,ed:27,sx:"M"}
+];
+/* 40 pacientes: 2 graves, 28 en piso (2 de ellos fuera de la unidad con su cama apartada), 4 en cama
+   prestada, 4 en urgencias sin cama y 2 fuera de la unidad sin cama. */
+const PAC=[];
+(function(){
+  const plan=[];
+  for(let i=0;i<30;i++) plan.push({cama:String(301+i),u:"piso",c:i%C.length});
+  plan[6].fuera="Fuera · Estudio en HGZ de Prueba · desde 10:30";
+  plan[20].fuera="Fuera · Hemodiálisis en unidad de apoyo · desde 08:15";
+  [[ "MI-412","Medicina interna",12],["CG-208","Cirugía general",21],["MI-415","Medicina interna",5],["GER-03","Geriatría",16]].forEach(x=>plan.push({cama:x[0],u:"otro",otro:x[1],c:x[2]}));
+  [["URG","Obs. 2","~19 h",4],["URG","Choque","~14 h",12],["URG","","~6 h",7],["URG","Pasillo","~3 h",19]].forEach(x=>plan.push({cama:null,u:"espera",esp:x,c:x[3]}));
+  [["317",8],[null,18]].forEach(x=>plan.push({cama:null,u:"fuera",libero:x[0],c:x[1],fuera:"Fuera · Cirugía en hospital de tercer nivel de prueba · desde 01/12"}));
+  plan.forEach((p,i)=>{
+    const c=C[p.c]; const n=i+1; const grave=!!c.grave&&i<2;
+    const dd=String(2-c.d<1?30+(2-c.d):2-c.d).padStart(2,"0"), mm=2-c.d<1?"11":"12";
+    PAC.push(Object.assign({},c,p,{n,nom:NOM[i%NOM.length],grave:grave?c.grave:null,
+      nss:c.sinNss?null:"9900"+String(1000000+((n*104729)%9000000)),agr:c.sinNss?null:((n%3)+1)+c.sx+(2026-c.ed)+"OR",
+      med:MED[i%3],ing:dd+"/"+mm,sangre:["O+","A+","O+","B+","O-","A-","AB+","O+"][i%8],img:n%5===0?"Rx · TAC":n%9===0?"Rx · RM":"Rx",
+      via:p.u==="otro"?"Otro servicio":c.e==="pa"?"Posquirúrgico":n%8===4?"Consulta externa":"Urgencias"}));
+  });
+})();
+const CX=[
+ {cama:"307",nom:NOM[6],plan:"Reducción abierta y fijación interna de troquíter con tornillos canulados",real:null,cir:"Prueba Uno",sang:"80 ml",comp:"Ninguna",mat:"Tornillo canulado 4.0 mm (2) / Arandela (2)",sal:"Prealta"},
+ {cama:"318",nom:NOM[17],plan:"Reducción abierta y fijación interna de clavícula con placa de reconstrucción",real:"Reducción abierta y fijación interna con placa anatómica precontorneada de clavícula 3.5",cir:"Prueba Dos",sang:"150 ml",comp:"Ninguna",mat:"Placa anatómica de clavícula 3.5, 8 orificios / Tornillos corticales 3.5 (7)",sal:"Prealta"},
+ {cama:"302",nom:NOM[1],plan:"Aseo quirúrgico y desbridamiento de fractura expuesta de tibia",real:null,cir:"Prueba Tres",sang:"420 ml ▲\nsugerir Hb",sangA:1,comp:"⚠ Sangrado mayor al esperado",compA:1,mat:"Fijador externo tubular (recolocación de barra)",sal:"En evolución\nAseos seriados; vigilar Hb"},
+ {cama:"—",nom:"Sara Prueba Ceh",plan:"Retiro de material de osteosíntesis de peroné izquierdo",real:null,cir:"Prueba Uno",sang:"20 ml",comp:"Ninguna",mat:"Sin material",matC:1,sal:"Alta\nAmbulatoria; egresó el mismo día"}
+];
+
+/* ── Columnas: mismos pesos que ANCHOS y el mismo reparto que repartirAnchos() de censo.tsx ── */
+const W={cama:1.5,nss:2.45,agr:2.05,nom:4,edad:.85,gen:.95,edgen:1.1,ing:1.15,dias:.8,via:1.9,dx:6.65,med:2.1,est:2.5,labs:5.6,pend:6.8,val:4.8,sangre:1,img:1.4};
+const TIT={cama:"Cama",nss:"NSS",agr:"Agregado",nom:"Nombre",edad:"Edad",gen:"Género",edgen:"Edad",ing:"Ingreso",dias:"Días",via:"Vía de ingreso",dx:"Diagnóstico",med:"Médico",est:"Estado",labs:"Laboratorios",pend:"Pendientes",val:"Valoraciones",sangre:"Sangre",img:"Imagen"};
+const CTR=new Set(["cama","nss","agr","edad","gen","edgen","ing","dias","via","med","est","sangre","img"]);
+const FAB=["cama","nss","agr","nom","edad","gen","ing","dias","dx","med","est","labs","pend","val"];
+const COLS={fab:FAB,menos:["cama","nom","edgen","dias","dx","est","labs","pend"],mas:["cama","nss","agr","nom","edad","gen","sangre","ing","dias","via","dx","img","med","est","labs","pend","val"]};
+const ELAST=["nom","dx","med","est","labs","pend","val"];
+function anchos(cl){const s=l=>l.reduce((t,c)=>t+W[c],0);const libre=s(FAB)-s(cl);const el=ELAST.filter(c=>cl.includes(c));const b=s(el);const o=Object.assign({},W);if(libre>0&&b>0)el.forEach(c=>o[c]=W[c]+libre*W[c]/b);return o;}
+
+const h=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;};
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const GL={
+ alta:'<svg class="gl alta" viewBox="0 0 10 10"><path d="M1.2 5.4 4 8.2 8.9 2" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
+ prog:'<svg class="gl prog" viewBox="0 0 10 10"><path d="M5 .6 9.4 5 5 9.4.6 5z" fill="currentColor"/></svg>',
+ fuera:'<svg class="gl ubi" viewBox="0 0 10 10"><path d="M2 8 8 2M3.6 1.6H8.4V6.4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
+ otro:'<svg class="gl ubi" viewBox="0 0 10 10"><path d="M1 3.2h7.6M6.4 1l2.4 2.2L6.4 5.4M9 6.8H1.4M3.6 4.6 1.2 6.8l2.4 2.2" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
+ reloj:'<svg viewBox="0 0 10 10"><path d="M1.5 0.5h7v1.6L5.9 5l2.6 2.9v1.6h-7V7.9L4.1 5 1.5 2.1z" fill="currentColor"/></svg>'
+};
+const LOGO=(t)=>'<svg viewBox="0 0 '+(t?52:33)+' 33" role="img" aria-label="Marcador de logo"><rect x=".5" y=".5" width="'+(t?51:32)+'" height="32" rx="3" fill="none" stroke="var(--inst)" stroke-width=".6" stroke-dasharray="2 1.4"/>'+(t?'':'<circle cx="16.5" cy="13.5" r="8" fill="var(--inst)"/><circle cx="16.5" cy="13.5" r="4.4" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M12.5 13.5h8M16.5 9.5v8" stroke="#E0B23C" stroke-width="1.5"/>')+'<text x="'+(t?26:16.5)+'" y="'+(t?18:29.5)+'" font-size="4.2" font-weight="600" text-anchor="middle" fill="var(--inst)" font-family="Inter,sans-serif">'+(t?"2.º LOGO (OPCIONAL)":"LOGO")+'</text></svg>';
+
+function celda(p,c,V){
+  const al=t=>'<span class="al">'+t+'</span>';
+  switch(c){
+   case "cama":{
+     if(p.u==="otro") return '<span class="num ctr">'+p.cama+'</span>';
+     if(p.u==="fuera") return '<span class="ctr">'+(p.libero?"Fuera · liberó "+p.libero:"Fuera · sin cama")+'</span>';
+     if(p.u==="espera"){const e=p.esp;return '<span class="ico" style="width:5.9pt;height:5.9pt">'+GL.reloj+'</span><span class="ctr">'+[e[0],e[1],e[2]].filter(Boolean).join("<br>")+'</span>';}
+     return '<span class="num ctr tn">'+p.cama+'</span>'+(p.fuera?GL.fuera:p.e==="la"||p.e==="ad"?GL.alta:p.e==="pr"?GL.prog:"");}
+   case "nss": return '<span class="ctr tn s">'+(p.nss||"Provisional")+'</span>';
+   case "agr": return p.agr?'<span class="ctr s">'+p.agr+'</span>':'<span class="vacio">—</span>';
+   case "nom":{const v=new Set(celda.cols);const f=[!v.has("nss")?(p.nss||"NSS provisional"):null,!v.has("agr")?p.agr:null,!v.has("edad")&&!v.has("edgen")?p.ed:null,!v.has("gen")&&!v.has("edgen")?p.sx:null].filter(Boolean);
+     return '<span class="nom">'+p.nom+'</span>'+(f.length?'<span class="tn s">'+f.join(" · ")+'</span>':"")+(p.otro?'<span class="enotro">En '+p.otro+'</span>':"")+(p.al?al("⚠ Alergia: "+p.al):"")+(p.ac?al("⚠ Anticoagulado: "+p.ac):"");}
+   case "edad": return '<span class="ctr tn">'+p.ed+'</span>';
+   case "gen": return '<span class="ctr">'+p.sx+'</span>';
+   case "edgen": return '<span class="ctr tn">'+p.ed+" "+p.sx+'</span>';
+   case "ing": return '<span class="ctr tn s">'+p.ing+'</span>';
+   case "dias": return '<span class="ctr tn'+(p.d>7?" al":"")+'">'+p.d+'</span>';
+   case "via": return '<span class="ctr s">'+p.via+'</span>';
+   case "dx": return '<span><span class="s">'+p.cie+' - </span>'+esc(p.dx)+(p.com?' <span class="s">· '+p.com+'</span>':"")+'</span>';
+   case "med": return '<span class="ctr s">'+p.med+'</span>';
+   case "est":{const t=EST[p.e]+(p.e==="pr"?" "+p.qx:"");return '<span class="ctr'+(p.e==="la"||p.e==="ad"||p.e==="pr"?" mk":"")+'">'+t+'</span>';}
+   case "labs": return p.labs.map(g=>'<span class="pz tn"><span>'+g[0]+':</span>'+g[1].map(x=>'<span'+(/[▲▼]$/.test(x)?' class="al"':"")+'>'+x+'</span>').join("")+'</span>').join("");
+   case "pend":{const g=p.grave?al("GRAVE: "+p.grave+".")+" ":"";const r=[p.fuera?p.fuera+".":null,p.mot?p.mot+".":null,p.pend||null].filter(Boolean).join(" ");
+     return (g||r)?'<span>'+g+esc(r)+'</span>':'<span class="vacio">—</span>';}
+   case "val":{const li=(s,v)=>'<span class="tn"><span class="s">'+s+'</span> '+(v[0]==="NO APTO"?al(v[0]):v[0])+(v[1]?' <span class="s">· '+v[1]+'</span>':"")+'</span>';return li("VPO",p.vpo)+li("VPA",p.vpa);}
+   case "sangre": return '<span class="ctr">'+p.sangre+'</span>';
+   case "img": return '<span class="ctr s">'+p.img+'</span>';
+  }
+}
+function fila(p,cols,a,V,idx){
+  const cl=["tr"]; if(p.grave)cl.push("grave"); if(p.e==="la"||p.e==="ad")cl.push("e-alta"); if(p.e==="pr")cl.push("e-prog");
+  if(p.u==="otro")cl.push("u-otro"); if(p.u==="espera")cl.push("u-espera"); if(p.u==="fuera"||p.fuera)cl.push("u-fuera"); if(idx%5===4)cl.push("q5");
+  const r=h("div",cl.join(" ")); r.dataset.pac="1";
+  celda.cols=cols;
+  cols.forEach(c=>{const d=h("div","td c-"+(c==="est"?"estado":c),celda(p,c,V));d.style.flexGrow=a[c];r.appendChild(d);});
+  r.appendChild(h("i","barra-e"));
+  return r;
+}
+function encabezado(titulos){const t=h("div","th");titulos.forEach(x=>{const d=h("div","thc"+(x[2]?" ctr":""),x[0]);d.style.flexGrow=x[1];t.appendChild(d);});return t;}
+function grupo(t,cls){const g=h("div","gr"+(cls?" "+cls:""),t+'<i class="fin"></i>');return g;}
+
+const CAMPOS=[["Generado","02/12/2026 07:05",2.4],["Guardia de hoy","Guardia B",4.4],["Pacientes","40",1.2],["Ocupación","30 de 30 (100 %)",2.2],["En cama de otro servicio","4",2.2],["En espera de cama","4",2],["Graves","2",1],["Ingresos","3",1.2],["Egresos","3",1.2],["Por egresar","5",1.4],["Estancia > 7 días","9 (23 %)",1.9],["Cirugías","4",1.2]];
+const FILTRO="Mi vista (vista personal, no la oficial) · Viendo 40 de 46 pacientes · filtros: médico Prueba Uno, Prueba Dos y Prueba Tres; sin los de consulta externa";
+function campos(lista){const c=h("div","campos");lista.forEach(x=>{const d=h("div","cmp",'<div class="et">'+x[0]+'</div><div class="va tn">'+x[1]+'</div>');d.style.flexGrow=x[2];c.appendChild(d);});return c;}
+function cabecera(V,conFiltro){
+  if(V==="actual"){
+    const m=h("div","mb");
+    m.appendChild(h("div","tit",'Censo del servicio<span class="sello">DATOS DE PRUEBA</span>'));
+    m.appendChild(campos([["Unidad médica","Hospital General de Demostración",3.2],["Servicio","Traumatología y Ortopedia",2.6],["Bitácora","2 al 3 de diciembre de 2026",3.6]].concat(CAMPOS)));
+    if(conFiltro)m.appendChild(h("div","filtro",FILTRO));
+    return m;
+  }
+  const m=h("div","mb2");
+  m.appendChild(h("div","logo",LOGO(false)));
+  m.appendChild(h("div","idn",'<div class="i1">Institución de Salud de Demostración · Delegación de Prueba</div><div class="i2"><span>Hospital General de Demostración</span><span class="sello">DATOS DE PRUEBA</span></div><div class="i3"><b>Traumatología y Ortopedia</b>&nbsp;· Censo del 2 al 3 de diciembre de 2026</div>'));
+  const d=h("div","der"); d.appendChild(campos(CAMPOS.slice(1))); if(conFiltro)d.appendChild(h("div","filtro",FILTRO)); m.appendChild(d);
+  m.appendChild(h("div","logo b",LOGO(true)));
+  return m;
+}
+function pie(V,n,de){
+  const ley=V==="actual"
+   ?'<span class="ley"><b>DATOS DE PRUEBA</b><i><b>Estado en negrita</b> listo para alta o con fecha</i><i><b>Negrita ▲▼ ⚠</b> alarma (laboratorio, estancia &gt; 7 d, alergia, anticoagulante, grave)</i></span>'
+   :'<span class="ley"><i><span class="sw" style="background:var(--rojo)"></span>Grave</i><i>'+GL.alta.replace('class="gl alta"','style="color:var(--verde)"')+'Listo para alta</i><i>'+GL.prog.replace('class="gl prog"','style="color:var(--azul)"')+'Programado, con fecha</i><i>'+GL.fuera.replace('class="gl ubi"','style="color:var(--ambar)"')+'<svg viewBox="0 0 10 10" style="color:var(--ambar)">'+GL.reloj.replace(/<\/?svg[^>]*>/g,"")+'</svg>No está en su cama: fuera, urgencias o cama prestada</i><i><b style="color:var(--rojo)">Negrita ▲▼ ⚠</b> alarma</i></span>';
+  return h("div","pie",'<span>Bitácora del 2 al 3 de diciembre de 2026 · Generado el 02/12/2026 07:05 (hora de Mérida)</span>'+ley+'<span>Argus V1 · by Dr. Ancona · TyO · Hoja '+n+' de '+de+'</span>');
+}
+function cirugias(a){
+  const w=h("div","cx");
+  const cols=[["Cama",W.cama+.55,1],["Nombre",W.nss+W.agr+W.nom,0],["Cirugía planeada",6.2,0],["Cirugía realizada",6.2,0],["Cirujano",W.med,1],["Sangrado",2.2,1],["Complicaciones",4.2,0],["Material",6.4,0],["Salida",4,1]];
+  w.appendChild(encabezado(cols));
+  w.appendChild(grupo("Cirugías realizadas el día previo · 1 de diciembre de 2026 · "+CX.length));
+  CX.forEach(c=>{const r=h("div","tr");
+    const v=['<span class="num ctr tn">'+c.cama+'</span>','<span class="nom">'+c.nom+'</span>','<span>'+c.plan+'</span>',c.real?'<span class="mk">'+c.real+'</span>':'<span class="ctr s">La planeada</span>','<span class="ctr s">'+c.cir+'</span>','<span class="ctr tn'+(c.sangA?" al":"")+'">'+c.sang.replace("\n","<br>")+'</span>',c.compA?'<span class="al">'+c.comp+'</span>':'<span class="ctr s">'+c.comp+'</span>','<span class="'+(c.matC?"ctr s":"")+'">'+c.mat+'</span>','<span class="ctr">'+c.sal.replace("\n","<br>")+'</span>'];
+    cols.forEach((x,i)=>{const d=h("div","td"+(i===0?" c-cama":""),v[i]);d.style.flexGrow=x[1];r.appendChild(d);});w.appendChild(r);});
+  return w;
+}
+
+/* ── Arma el documento, mide cada bloque a escala 1 y lo reparte en hojas como @react-pdf:
+      ninguna fila se parte y el título de grupo viaja con su primera fila. ── */
+const PX=96/72, ALTO=565*PX;
+function armar(V,colsId,conFiltro,inst){
+  const cols=COLS[colsId], a=anchos(cols);
+  const tmp=h("div","hoja v-"+V); tmp.style.cssText="position:absolute;left:-9999px;top:0;height:auto;overflow:visible;visibility:hidden";
+  if(inst)aplicarInst(tmp,inst);
+  const cuerpo=h("div"); tmp.appendChild(cuerpo); document.body.appendChild(tmp);
+  const cab=cabecera(V,conFiltro); cuerpo.appendChild(cab);
+  const th=encabezado(cols.map(c=>[TIT[c],a[c],CTR.has(c)])); cuerpo.appendChild(th);
+  const G=[["Graves",p=>p.grave,"g-graves"],["En piso",p=>!p.grave&&p.u==="piso"],["A cargo, en cama de otro servicio",p=>!p.grave&&p.u==="otro"],["En espera de cama",p=>!p.grave&&p.u==="espera"],["Fuera de la unidad, sin cama",p=>!p.grave&&p.u==="fuera"]];
+  const unidades=[]; // cada unidad: nodos que no se separan
+  G.forEach(g=>{const l=PAC.filter(g[1]); if(!l.length)return; const t=grupo(g[0]+" · "+l.length,g[2]); cuerpo.appendChild(t);
+    l.forEach((p,i)=>{const r=fila(p,cols,a,V,i);cuerpo.appendChild(r);unidades.push(i===0?[t,r]:[r]);});});
+  const cx=cirugias(a); cuerpo.appendChild(cx); unidades.push([cx]);
+  const alto=e=>e.getBoundingClientRect().height;
+  const hCab=alto(cab)+3*PX, hTh=alto(th);
+  const hojas=[]; let act=null, usado=0;
+  const nueva=()=>{act={nodos:[],pac:0,filas:[]};hojas.push(act);usado=0;if(hojas.length===1){act.nodos.push(cab);usado+=hCab;}act.nodos.push(hojas.length===1?th:th.cloneNode(true));usado+=hTh;};
+  nueva();
+  const altos=[];
+  unidades.forEach(u=>{let hu=u.reduce((s,e)=>s+alto(e)+(e.classList.contains("cx")?5*PX:0),0);
+    u.forEach(e=>{if(e.dataset.pac)altos.push(alto(e)/PX);});
+    if(usado+hu>ALTO+.01)nueva(); u.forEach(e=>{act.nodos.push(e);if(e.dataset.pac)act.pac++;}); usado+=hu; act.usado=usado;});
+  const res={hojas:hojas.map(x=>x.pac),cab:hCab/PX,th:hTh/PX,min:Math.min.apply(null,altos),max:Math.max.apply(null,altos),suma:altos.reduce((s,x)=>s+x,0),libre:hojas.map(x=>(ALTO-x.usado)/PX)};
+  const els=hojas.map((x,i)=>{const s=h("div","hoja v-"+V);if(inst)aplicarInst(s,inst);x.nodos.forEach(n=>s.appendChild(n));s.appendChild(pie(V,i+1,hojas.length));return s;});
+  tmp.remove();
+  return {els,res};
+}
+function mezcla(hex,k){const n=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));return "#"+n.map(c=>Math.round(c+(255-c)*k).toString(16).padStart(2,"0")).join("");}
+function aplicarInst(el,c){el.style.setProperty("--inst",c);el.style.setProperty("--inst-clara",mezcla(c,.88));el.style.setProperty("--inst-raya",mezcla(c,.35));}
+
+/* ── Textos de cada variante ── */
+const TXT={
+ actual:{t:"Actual: lo que hoy sale del botón «Imprimir»",p:"Tinta negra sin rellenos («ahorro»). El significado va en negritas, flechas y la leyenda del pie. La plantilla también sabe pintar a color, pero el botón no lo usa.",l:["Encabezado entre dos reglas negras.","Una sola letra, un solo peso: cama, nombre y NSS pesan igual.","Grave, alta y programado se distinguen leyendo el estado."]},
+ a:{t:"A · Banda institucional",p:"La más cercana a la bitácora de 2023: cabecera en bloque de color y rellenos tenues que pintan el estado.",l:["<b>Cabecera</b> y rótulos en el color de la unidad, texto blanco.","<b>Fila verde tenue</b>: listo para alta. <b>Celda de estado azul tenue</b>: programado con fecha.","<b>Cama en rojo lleno</b>: grave. <b>Cama en ámbar tenue</b>: fuera, urgencias o cama prestada.","<b>Cama y nombre en seminegrita</b>; NSS, agregado, ingreso y médico en gris.","<b>Filete grueso cada 5 filas</b> en el color de la unidad, en lugar de cebra."],q:"Ayuda porque el estado se ve desde lejos, como en el Excel que ya conocen. Cuesta más tóner y en gris el verde y el azul se parecen: ahí deciden la marca y la negrita."},
+ b:{t:"B · Barra al margen",p:"Hoja blanca y limpia. El color vive en una barra de 2.6 pt pegada a la cama y en el texto del estado.",l:["<b>Cabecera</b> en tinte claro del color de la unidad, con regla gruesa debajo.","<b>Barra llena roja</b>: grave. <b>Llena verde</b>: listo para alta. <b>Punteada azul</b>: programado. <b>Hueca ámbar</b>: no está en su cama.","<b>Marca junto a la cama</b> (✓, ◆, flecha, reloj) para la fotocopia.","<b>Cama y nombre en seminegrita</b>; secundarios en gris.","<b>Filetes verticales más claros</b> que los horizontales: la fila se lee como una banda."],q:"Ayuda porque el ojo baja por una sola columna, la de camas, y la barra lo detiene. Gasta poca tinta y no compite con el texto. Es la recomendada."},
+ c:{t:"C · Tinta y forma",p:"Pensada primero para la impresora de blanco y negro: todo el texto en negro; el color queda en la cabecera y en las alarmas.",l:["<b>Cabecera</b> con texto y dos reglas en el color de la unidad, sin relleno.","<b>Sin rellenos ni grises</b>: la jerarquía es de peso (cama y nombre en seminegrita).","<b>Marcas de forma</b> junto a la cama: ✓ alta, ◆ programado, flecha fuera de la unidad, reloj de arena en urgencias.","<b>Cama invertida</b> (blanco sobre rojo) solo para graves.","<b>Filete negro grueso cada 5 filas</b>."],q:"Ayuda porque se lee igual en color, en gris y en la tercera fotocopia. Es el cambio más pequeño respecto a hoy y el que menos luce en pantalla."}
+};
+
+/* ── Estado de la maqueta ── */
+const E={v:"b",t:"color",c:"fab",f:"n",i:"#1F4E3D",z:"ajustar"};
+const visor=document.getElementById("visor"), ficha=document.getElementById("ficha");
+const memo={};
+function medir(V){const k=[V,E.c,E.f].join("|");return memo[k]||(memo[k]=armar(V,E.c,E.f==="s",null).res);}
+function pintar(){
+  [["v","ctl-v"],["t","ctl-t"],["c","ctl-c"],["f","ctl-f"],["i","ctl-i"],["z","ctl-z"]].forEach(([k,id])=>document.querySelectorAll("#"+id+" button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset[k]===E[k]))));
+  const {els,res}=armar(E.v,E.c,E.f==="s",E.v==="actual"?null:E.i);
+  const base=medir("actual");
+  visor.classList.toggle("gris",E.t==="gris");
+  visor.textContent="";
+  const pdf=document.body.classList.contains("pdf");
+  const disp=visor.clientWidth-28;
+  const s=pdf?1:E.z==="ajustar"?Math.max(.28,Math.min(1.6,disp/(792*PX))):Number(E.z);
+  els.forEach((el,i)=>{const m=h("div","marco");m.style.width=(792*PX*s)+"px";m.style.height=(612*PX*s)+"px";el.style.transform="scale("+s+")";m.appendChild(el);
+    visor.appendChild(h("div","rot","Hoja "+(i+1)+" de "+els.length+" · "+res.hojas[i]+" pacientes"));visor.appendChild(m);});
+  const T=TXT[E.v];
+  const cmp=(a,b,u)=>{const ig=Math.abs(a-b)<.05;return '<span class="'+(ig?"igual":b<a&&u==="pt"?"mejor":b>a&&u!=="pt"?"mejor":"cambia")+'">'+(u==="pt"?a.toFixed(1)+" → "+b.toFixed(1)+" pt":a+" → "+b)+'</span>';};
+  let html='<h3>'+T.t+'</h3><p>'+T.p+'</p><ul>'+T.l.map(x=>"<li>"+x+"</li>").join("")+'</ul>'+(T.q?'<p>'+T.q+'</p>':"");
+  html+='<div class="medida"><b>Filas por hoja: antes → después</b>';
+  const n=Math.max(base.hojas.length,res.hojas.length);
+  for(let i=0;i<n;i++)html+='<div class="fila"><span>Hoja '+(i+1)+'</span>'+cmp(base.hojas[i]||0,res.hojas[i]||0,"n")+'</div>';
+  html+='<div class="fila"><span>Cabecera de la 1.ª hoja</span>'+cmp(base.cab,res.cab,"pt")+'</div>';
+  html+='<div class="fila"><span>Fila más baja</span>'+cmp(base.min,res.min,"pt")+'</div>';
+  html+='<div class="fila"><span>Fila más alta</span>'+cmp(base.max,res.max,"pt")+'</div>';
+  html+='<div class="fila"><span>Suma de las 40 filas</span>'+cmp(base.suma,res.suma,"pt")+'</div>';
+  html+='<span class="nota">Medido en esta página, con las columnas y los filtros elegidos arriba. «Antes» es la réplica del impreso actual.</span></div>';
+  ficha.innerHTML=html;
+  window.__medida={v:E.v,c:E.c,f:E.f,base,res};
+}
+document.querySelectorAll(".barra button").forEach(b=>b.addEventListener("click",()=>{for(const k of ["v","t","c","f","i","z"])if(b.dataset[k]!=null)E[k]=b.dataset[k];try{localStorage.setItem("censo-diseno",JSON.stringify(E));}catch(_){}pintar();}));
+try{const g=JSON.parse(localStorage.getItem("censo-diseno")||"null");if(g)for(const k in E)if(typeof g[k]==="string")E[k]=g[k];}catch(_){}
+/* #pdf-<variante>-<columnas>-<filtro>: solo hojas, a tamaño real, para generar el PDF de comprobación */
+const m=/^#pdf-(actual|a|b|c)-(fab|menos|mas)-(n|s)$/.exec(location.hash||"");
+if(m){document.body.classList.add("pdf");E.v=m[1];E.c=m[2];E.f=m[3];E.t="color";E.z="1";E.i="#1F4E3D";}
+let t=null; window.addEventListener("resize",()=>{clearTimeout(t);t=setTimeout(pintar,120);});
+pintar();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{for(const k in memo)delete memo[k];pintar();window.__listo=true;});else window.__listo=true;
+})();
+</script>
