@@ -50,6 +50,8 @@ import { HaceFuera, useLiberarCama, useRegresar } from "../_piso/FueraDeUnidad";
 import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
 import { AvisoSesionVencida } from "../_piso/Estados";
 import type { GuardiaEn } from "@/lib/datos/guardias";
+import type { VentanaEntrega } from "@/lib/dominio/entrega";
+import { useEntregaAbierta } from "@/componentes/navegacion/ventana-entrega";
 import { textoDiagnostico } from "../_piso/Ficha";
 import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
 import { LineaEntrega } from "../_piso/LineaEntrega";
@@ -131,10 +133,13 @@ export function HoyEnElPiso(props: {
   pacienteInicial: string | null;
   /** Guardia de hoy (rol de guardias, 0174); null si no hay rotación. */
   guardia?: GuardiaEn | null;
+  /** De cuándo a cuándo se ve el acceso a la entrega (05:00 a la hora de corte); null: nunca. */
+  ventanaEntrega?: VentanaEntrega | null;
 }) {
   return (
     <ProveedorPiso
       esJefe={props.esJefe}
+      versionDatos={props.hoy.generado_en}
       cuotaAdjuntos={{
         archivos: props.censo.config.adjuntos_max_por_estancia,
         mb: props.censo.config.adjuntos_mb_por_estancia,
@@ -155,6 +160,7 @@ function Contenido({
   miAcceso = false,
   pacienteInicial,
   guardia: guardiaHoy = null,
+  ventanaEntrega = null,
 }: {
   hoy: HoyEnElPisoCrudo;
   censo: CensoDelDia;
@@ -162,8 +168,11 @@ function Contenido({
   miAcceso?: boolean;
   pacienteInicial: string | null;
   guardia?: GuardiaEn | null;
+  ventanaEntrega?: VentanaEntrega | null;
 }) {
   const piso = usePiso();
+  // El acceso a la entrega solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
+  const entregaVisible = useEntregaAbierta(ventanaEntrega, hoy.generado_en);
   const [lista, setLista] = useState<string | null>(null);
   const [activa, setActiva] = useState<string | null>(pacienteInicial);
   const porId = useMemo(
@@ -774,23 +783,26 @@ function Contenido({
           acciones={
             <>
               {miAcceso ? <EnlaceMiAcceso /> : null}
-              <EnlaceTransicion
-                href="/hoy/entrega"
-                transicion="presentar"
-                className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
-              >
-                <Icono nombre="documento" tamano={16} grosor={2.2} />
-                {/* Solo la guardia que entrega la cierra (0187); los demás la abren en lectura. */}
-                {guardiaHoy?.entrega?.puedo_cerrar ? (
-                  <span className="whitespace-nowrap">
-                    Entregar<span className="max-sm:hidden"> guardia</span>
-                  </span>
-                ) : (
-                  <span className="whitespace-nowrap">
-                    Entrega<span className="max-sm:hidden"> de guardia</span>
-                  </span>
-                )}
-              </EnlaceTransicion>
+              {entregaVisible ? (
+                <EnlaceTransicion
+                  data-acceso-entrega=""
+                  href="/hoy/entrega"
+                  transicion="presentar"
+                  className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
+                >
+                  <Icono nombre="documento" tamano={16} grosor={2.2} />
+                  {/* Solo la guardia que entrega la cierra (0187); los demás la abren en lectura. */}
+                  {guardiaHoy?.entrega?.puedo_cerrar ? (
+                    <span className="whitespace-nowrap">
+                      Entregar<span className="max-sm:hidden"> guardia</span>
+                    </span>
+                  ) : (
+                    <span className="whitespace-nowrap">
+                      Entrega<span className="max-sm:hidden"> de guardia</span>
+                    </span>
+                  )}
+                </EnlaceTransicion>
+              ) : null}
             </>
           }
           subtitulo={
@@ -1177,23 +1189,23 @@ function ListaModal({
                     Liberar cama
                   </button>
                 ) : null}
-              <button
-                type="button"
-                disabled={ocupado}
-                aria-label={`Regresó: ${f.nombre}`}
-                onClick={() =>
-                  regresar({
-                    estanciaId: f.estanciaId!,
-                    nombre: f.nombre,
-                    cama: f.cama,
-                    camaLiberada: p && fueraSinCama(p) ? (p.fuera?.cama_liberada ?? null) : null,
-                  })
-                }
-                className="boton-resorte inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento disabled:opacity-50"
-              >
-                <Icono nombre="entrar" tamano={16} grosor={2.2} />
-                Regresó
-              </button>
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  aria-label={`Regresó: ${f.nombre}`}
+                  onClick={() =>
+                    regresar({
+                      estanciaId: f.estanciaId!,
+                      nombre: f.nombre,
+                      cama: f.cama,
+                      camaLiberada: p && fueraSinCama(p) ? (p.fuera?.cama_liberada ?? null) : null,
+                    })
+                  }
+                  className="boton-resorte inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento disabled:opacity-50"
+                >
+                  <Icono nombre="entrar" tamano={16} grosor={2.2} />
+                  Regresó
+                </button>
               </span>
             ) : f.enlace ? (
               <EnlaceTransicion

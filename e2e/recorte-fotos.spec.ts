@@ -409,13 +409,16 @@ test("VPA desde la ficha: ✓ → Foto → recorte → PDF ligado al pendiente, 
   await expect(visor.getByRole("button", { name: /Descargar/ })).toBeVisible();
   await visor.getByRole("button", { name: "Cerrar" }).first().click();
 
-  // Entrega de guardia: el ingreso lleva su documento, como los demás adjuntos.
+  // Entrega de guardia: el ingreso lleva su documento, como los demás adjuntos. La foto de la
+  // VPA (lugar fijo del pendiente) sale como «Fotos 1» (ronda del 2 dic, punto 27).
   await page.goto("/hoy/entrega");
+  const paso = page.locator("[data-paso]:not([data-saliente])");
+  const fotos = paso.getByRole("button", { name: "Ver fotos (1)" });
   for (let i = 0; i < 12; i++) {
-    if (await page.getByRole("button", { name: /Ver estudios y documentos \(1\)/ }).count()) break;
+    if (await paso.locator("[data-adjuntos-entrega]").count()) break;
     await page.getByRole("button", { name: "Siguiente" }).first().click();
   }
-  await page.getByRole("button", { name: /Ver estudios y documentos \(1\)/ }).click();
+  await fotos.click();
   await expect(page.getByRole("dialog", { name: "Valoración preanestésica (VPA)" })).toBeVisible();
   await ctx.close();
 });

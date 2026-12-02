@@ -1,5 +1,6 @@
 import { errorCenso } from "./censo/errores";
 import type { ClienteSupabase } from "./cookies";
+import { ventanaDeEntrega, type VentanaEntrega } from "@/lib/dominio/entrega";
 
 /**
  * Lectura de la guardia del momento (app.guardia_en, 0174) con la sesión de quien consulta:
@@ -69,17 +70,29 @@ export async function leerGuardiaEn(
   cliente: ClienteSupabase,
   instante?: Date,
 ): Promise<GuardiaEn | null> {
+  return (await leerGuardiaYVentana(cliente, instante)).guardia;
+}
+
+/**
+ * La guardia del momento y la ventana del acceso a la entrega (de las 05:00 a la hora de corte,
+ * punto 3 de la ronda del 2 dic) con las mismas dos lecturas. La ventana existe aunque el servicio
+ * aún no tenga rotación: la entrega se puede recorrer igual. Si falla la lectura, null: el acceso
+ * no se muestra.
+ */
+export async function leerGuardiaYVentana(
+  cliente: ClienteSupabase,
+  instante?: Date,
+): Promise<{ guardia: GuardiaEn | null; ventana: VentanaEntrega | null }> {
   const [guardia, estado] = await Promise.all([
     cliente.schema("app").rpc("guardia_en", instante ? { instante: instante.toISOString() } : {}),
     cliente.schema("app").rpc("estado_entrega", {}),
   ]);
-  if (guardia.error || !guardia.data) return null;
+  if (guardia.error || !guardia.data) return { guardia: null, ventana: null };
   const g = guardia.data as unknown as Omit<GuardiaEn, "entrega">;
-  if (!g.configurada) return null;
-  return {
-    ...g,
-    entrega: estado.error || !estado.data ? null : (estado.data as unknown as EstadoEntrega),
-  };
+  const e = estado.error || !estado.data ? null : (estado.data as unknown as EstadoEntrega);
+  const ventana = e ? ventanaDeEntrega(g.relevo?.corte, e.limite) : null;
+  if (!g.configurada) return { guardia: null, ventana };
+  return { guardia: { ...g, entrega: e }, ventana };
 }
 
 /** Un equipo del relevo: la guardia y sus integrantes de ese día (presentes y ausentes). */

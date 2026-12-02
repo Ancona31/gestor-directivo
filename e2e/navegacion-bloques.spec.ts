@@ -7,6 +7,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { relojEnVentanaEntrega } from "./apoyo/entrega";
 
 // Navegación por bloques (maqueta navegacion-bloques.html) contra el Supabase local, con datos
 // ficticios: aterrizaje del jefe en el tablero, bloques y destinos, engrane de Configuración,
@@ -51,6 +52,8 @@ test.describe("escritorio", () => {
     page,
   }) => {
     const j = await sembrarJefatura();
+    // La Entrega de guardia solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
+    await relojEnVentanaEntrega(page, j.servicioId);
     await entrarJefe(page, j);
     const lateral = page.getByRole("navigation", { name: "Secciones" });
     const bloques = page.getByRole("navigation", { name: "Bloque" });
@@ -133,6 +136,8 @@ test.describe("escritorio", () => {
 
   test("médico: solo Piso, sin selector, sin Inicio ni Configuración", async ({ page }) => {
     const j = await sembrarJefatura();
+    // La Entrega de guardia solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
+    await relojEnVentanaEntrega(page, j.servicioId);
     await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
     await expect(page).toHaveURL(/\/hoy$/);
     const lateral = page.getByRole("navigation", { name: "Secciones" });
@@ -185,6 +190,8 @@ test.describe("teléfono", () => {
 
   test("médico: Hoy · Censo · Ingresar · Más, sin píldora de bloque", async ({ page }) => {
     const j = await sembrarJefatura();
+    // La Entrega de guardia solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
+    await relojEnVentanaEntrega(page, j.servicioId);
     await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
     await expect(page).toHaveURL(/\/hoy$/);
     await expect(page.locator("[data-pildora-bloque]")).toHaveCount(0);
