@@ -3,7 +3,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { AlertaEnLinea, clases, Icono, type NombreIcono } from "@/componentes/ui";
 import {
-  ETIQUETA_ESTADO,
   camaAjena,
   esperaPasaDelUmbral,
   estadoEfectivo,
@@ -17,26 +16,12 @@ import {
   textoHistorialSalida,
   tiempoEsperaDe,
   type EntregaDeGuardiaCrudo,
-  type EstadoEstancia,
 } from "@/lib/dominio/censo";
 import { CLASE_TEXTO_CAMA_AJENA } from "@/app/(personal)/_piso/piezas";
+import { ChipEstado, ESTILO_ESTADO } from "../ChipEstado";
 import { AdjuntosEntrega } from "./AdjuntosEntrega";
 
 type Paciente = EntregaDeGuardiaCrudo["secciones"][number]["pacientes"][number];
-
-/**
- * Color e ícono de cada estado, como los chips de estado de la maqueta del censo
- * (docs/maquetas/censo.html, STATES): cian, índigo, azul, naranja, turquesa, verde y café.
- */
-const ESTADO: Record<EstadoEstancia, { color: string; icono: NombreIcono }> = {
-  recien_ingresado: { color: "#32ade6", icono: "entrar" },
-  listo_para_programar: { color: "var(--color-sistema-indigo)", icono: "calendario" },
-  programado: { color: "var(--color-sistema-azul)", icono: "bisturi" },
-  en_evolucion: { color: "var(--color-sistema-naranja)", icono: "actividad" },
-  prealta: { color: "var(--color-sistema-turquesa)", icono: "reloj" },
-  listo_para_alta: { color: "var(--color-sistema-verde)", icono: "sello" },
-  alta_demorada: { color: "#a2845e", icono: "pausa" },
-};
 
 /** Cápsula tintada del color `--c` (texto con contraste: el tono mezclado con el del texto). */
 const TINTADA =
@@ -68,27 +53,6 @@ function Chip({
   );
 }
 
-/** El chip de estado: el mosaico de color con su ícono y el nombre, como en el censo. */
-function ChipEstado({ estado }: { estado: EstadoEstancia }) {
-  const e = ESTADO[estado];
-  return (
-    <span
-      data-chip="estado"
-      data-estado={estado}
-      style={{ "--c": e.color, "--mosaico": e.color } as CSSProperties}
-      className={clases(CHIP, TINTADA, "pl-1")}
-    >
-      <span
-        aria-hidden="true"
-        className="mosaico inline-flex size-5 items-center justify-center rounded-[6px]"
-      >
-        <Icono nombre={e.icono} tamano={12} grosor={2.4} />
-      </span>
-      {ETIQUETA_ESTADO[estado]}
-    </span>
-  );
-}
-
 /**
  * Tarjeta de un paciente en la entrega (ronda del 2 dic, punto 26): primero lo que decide el
  * relevo, en chips de color (estado como en el censo, grave, días de estancia y pendientes); luego
@@ -110,7 +74,7 @@ export function TarjetaEntrega({
   esJefe?: boolean;
 }) {
   const estado = estadoEfectivo(p.estado, p.prealta_hasta, ahora);
-  const color = p.grave ? "var(--color-sistema-rojo)" : ESTADO[estado].color;
+  const color = p.grave ? "var(--color-sistema-rojo)" : ESTILO_ESTADO[estado].color;
   const pendientes = p.pendientes.length;
   const dias = p.dias_estancia;
   const largo = estanciaProlongada(dias);
@@ -165,7 +129,7 @@ export function TarjetaEntrega({
             Grave
           </Chip>
         ) : null}
-        <ChipEstado estado={estado} />
+        <ChipEstado data-chip="estado" estado={estado} tamano="tarjeta" />
         <Chip
           data-chip="dias"
           color={largo ? "var(--color-sistema-naranja)" : "var(--color-sistema-gris)"}

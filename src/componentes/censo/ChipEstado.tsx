@@ -3,12 +3,11 @@ import { clases, Icono, type NombreIcono } from "@/componentes/ui";
 import { ETIQUETA_ESTADO, type EstadoEstancia } from "@/lib/dominio/censo";
 
 /**
- * Estado del paciente como chip de color (ronda del 2 dic, punto 11), con los colores y los íconos
- * de la maqueta aprobada (docs/maquetas/censo.html, `.stt`): fondo tenue del color del estado,
- * texto del mismo tono y un mosaico sólido con su ícono. El color nunca va solo: el texto dice el
- * estado y el ícono lo refuerza.
+ * Color e ícono de cada estado del paciente (ronda del 2 dic, punto 11), con los de la maqueta
+ * aprobada (docs/maquetas/censo.html, `.stt`). Única fuente: la usan el censo y la tarjeta de la
+ * entrega de guardia (punto 26), que antes tenía su propia copia.
  */
-const ESTILO: Record<EstadoEstancia, { color: string; icono: NombreIcono }> = {
+export const ESTILO_ESTADO: Record<EstadoEstancia, { color: string; icono: NombreIcono }> = {
   recien_ingresado: { color: "var(--color-sistema-cian)", icono: "persona-mas" },
   listo_para_programar: { color: "var(--color-sistema-indigo)", icono: "calendario" },
   programado: { color: "var(--color-sistema-azul)", icono: "tijeras" },
@@ -18,23 +17,36 @@ const ESTILO: Record<EstadoEstancia, { color: string; icono: NombreIcono }> = {
   alta_demorada: { color: "var(--color-sistema-cafe)", icono: "pausa" },
 };
 
+/**
+ * Estado del paciente como chip de color: fondo tenue del color del estado, texto del mismo tono y
+ * un mosaico sólido con su ícono. El color nunca va solo: el texto dice el estado y el ícono lo
+ * refuerza. `tamano="tarjeta"` lo iguala en alto a los demás chips de la tarjeta de la entrega.
+ */
 export function ChipEstado({
   estado,
   atencion = false,
+  tamano = "compacto",
   className,
+  ...resto
 }: {
   estado: EstadoEstancia;
   /** Lleva demasiado tiempo en el estado: el texto va en naranja y negrita. */
   atencion?: boolean;
+  tamano?: "compacto" | "tarjeta";
   className?: string;
-}) {
-  const e = ESTILO[estado];
+} & Record<`data-${string}`, string>) {
+  const e = ESTILO_ESTADO[estado];
+  const tarjeta = tamano === "tarjeta";
   return (
     <span
+      {...resto}
       data-chip-estado={estado}
       style={{ "--chip": e.color } as CSSProperties}
       className={clases(
-        "inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-[7px] py-[2px] pr-[7px] pl-[3px] text-pie leading-[18px] font-semibold",
+        "inline-flex max-w-full min-w-0 items-center gap-1.5 text-pie font-semibold",
+        tarjeta
+          ? "h-7 rounded-[8px] pr-2 pl-1 whitespace-nowrap"
+          : "rounded-[7px] py-[2px] pr-[7px] pl-[3px] leading-[18px]",
         "bg-[color-mix(in_srgb,var(--chip)_14%,var(--color-superficie))]",
         atencion
           ? "text-naranja-texto"
@@ -44,9 +56,12 @@ export function ChipEstado({
     >
       <span
         aria-hidden="true"
-        className="inline-flex size-[18px] shrink-0 items-center justify-center rounded-[5px] bg-(--chip) text-white"
+        className={clases(
+          "inline-flex shrink-0 items-center justify-center bg-(--chip) text-white",
+          tarjeta ? "size-5 rounded-[6px]" : "size-[18px] rounded-[5px]",
+        )}
       >
-        <Icono nombre={e.icono} tamano={11} grosor={2.6} />
+        <Icono nombre={e.icono} tamano={tarjeta ? 12 : 11} grosor={tarjeta ? 2.4 : 2.6} />
       </span>
       <span className="truncate">{ETIQUETA_ESTADO[estado]}</span>
     </span>

@@ -71,7 +71,7 @@ import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { medicoCorto } from "@/lib/dominio/censo/medicos";
 import { AvisoFiltrado, BotonFiltroColumna, FiltrosTelefono } from "./FiltroColumna";
 import { useVistaCenso } from "./vista-cliente";
-import { ChipEstado } from "./ChipEstado";
+import { ChipEstado } from "@/componentes/censo/ChipEstado";
 import { useImprimirCenso, type PresentacionImpreso } from "./imprimir";
 import { PanelColumnas, useColumnasApagadas, useOrdenColumnas } from "./PanelColumnas";
 import { egresosQueCoinciden, ListaEgresosDeHoy, TablaEgresosDeHoy } from "./EgresosDeHoy";
