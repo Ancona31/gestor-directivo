@@ -102,6 +102,8 @@ import {
   LABS_ESPECIALES_OPCIONES,
   MOTIVOS_EVOLUCION_POSQX,
   MOTIVOS_OTRO_SERVICIO,
+  PEDIDO_HB_POSQX,
+  PEDIDO_HB_POSQX_FABRICA,
   SERVICIOS_ORIGEN,
   SIN_IR_AL_RESUMEN,
   VIAS,
@@ -126,6 +128,7 @@ import {
   nombreOk,
   nssOk,
   obligatoriosOk,
+  pedidoHbPosqx,
   pendientesPrevistos,
   preqSugerido,
   textoFuente,
@@ -307,6 +310,8 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
   // Sin cama, llegó a Urgencias antes de ahora: la hora escrita (docs/decisiones/2026-12-01-indicadores.md).
   const [llegoAntes, setLlegoAntes] = useState(false);
   const [horaLlego, setHoraLlego] = useState("");
+  // Hb posquirúrgica: «Ya tiene resultados» abre la captura (lo principal es pedirla).
+  const [verHb, setVerHb] = useState(false);
   const temporizador = useRef<number | null>(null);
 
   const estadoInicial = (via: ViaIngreso): Estado => {
@@ -591,6 +596,9 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     setErrorEnvio(null);
     setDxQ("");
     setCamaEscrita("");
+    setVerHb(false);
+    setLlegoAntes(false);
+    setHoraLlego("");
     enviar({ tipo: "reiniciar", estado: estadoInicial(via) });
     setAbierto(true);
   }
@@ -1391,118 +1399,12 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
             ? "Camas libres del piso ahora mismo."
             : camasLibres.length
               ? "Camas que el piso usó hace poco y hoy están libres."
-              : "Escribe la cama o déjalo en espera.",
+              : "Escríbela. Si no hay cama, al final: se queda en urgencias.",
+          // Ronda del 2-dic (puntos 22 y 23): primero escribirla y las camas disponibles; lo de sin
+          // cama va al final y es un solo botón (la hora de llegada se pregunta en el paso siguiente).
           contenido: (
             <>
-              <GrupoOpcionesEmbudo etiqueta="Sin cama">
-                <OpcionEmbudo
-                  id="o-cama-espera"
-                  titulo="Sin cama · espera en Urgencias"
-                  descripcion={`Llegó ahora · ${textoSinCamaIngreso(d).replace(/^Sin cama · /, "")}; cuenta su espera`}
-                  icono="reloj-arena"
-                  color="naranja"
-                  seleccionada={
-                    d.cama === "espera" && !d.esperaLlego && !d.esperaAproximada && !llegoAntes
-                  }
-                  onClick={() => {
-                    setLlegoAntes(false);
-                    elegir((x) => ({
-                      ...x,
-                      cama: "espera",
-                      esperaLlego: null,
-                      esperaAproximada: false,
-                    }));
-                  }}
-                />
-                <OpcionEmbudo
-                  id="o-cama-espera-antes"
-                  titulo="Sin cama · llegó antes"
-                  descripcion="Escribe la hora en que llegó a Urgencias"
-                  icono="reloj"
-                  color="naranja"
-                  tamano="chica"
-                  seleccionada={llegoAntes || !!d.esperaLlego}
-                  onClick={() => setLlegoAntes(true)}
-                />
-                <OpcionEmbudo
-                  id="o-cama-espera-nose"
-                  titulo="Sin cama · no se sabe cuándo llegó"
-                  descripcion="Cuenta desde el ingreso, marcada aproximada"
-                  icono="reloj"
-                  color="gris"
-                  tamano="chica"
-                  seleccionada={d.cama === "espera" && !!d.esperaAproximada && !llegoAntes}
-                  onClick={() => {
-                    setLlegoAntes(false);
-                    elegir((x) => ({
-                      ...x,
-                      cama: "espera",
-                      esperaLlego: null,
-                      esperaAproximada: true,
-                    }));
-                  }}
-                />
-              </GrupoOpcionesEmbudo>
-              {llegoAntes ? (
-                <CampoEmbudo
-                  etiqueta="Llegó a Urgencias"
-                  nombreCampo="esperaLlego"
-                  type="time"
-                  valor={horaLlego}
-                  enfocar
-                  alCambiar={setHoraLlego}
-                  tono={horaLlego && !instanteDeHoraPasada(horaLlego) ? "error" : null}
-                  pista={
-                    <>
-                      <Icono nombre="info" tamano={15} />
-                      Nunca futura: si es de antes de la medianoche, se toma la de ayer.
-                    </>
-                  }
-                />
-              ) : null}
-              <EncabezadoGrupo>Dónde espera, si no es «URG» (opcional)</EncabezadoGrupo>
-              <CampoEmbudo
-                etiqueta="¿Dónde espera? (opcional)"
-                nombreCampo="esperaUbicacion"
-                valor={d.esperaUbicacion ?? ""}
-                maxLength={40}
-                placeholder="URG · p. ej. Pasillo 1"
-                alCambiar={(v) => cambiar((x) => ({ ...x, esperaUbicacion: v || null }))}
-              />
-              {camasLibres.length ? (
-                <GrupoOpcionesEmbudo titulo={`Libres ahora · ${camasLibres.length}`} columnas={4}>
-                  {camasLibres.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      data-resorte
-                      data-cama={c}
-                      aria-pressed={d.cama === c}
-                      onClick={() => elegir((x) => ({ ...x, cama: c }))}
-                      className={`esquina-continua flex min-h-16 flex-col items-center justify-center gap-px rounded-[16px] bg-superficie text-[18px] font-bold tracking-[-0.02em] tabular-nums shadow-[0_0_0_0.5px_var(--vidrio-canto)] ${d.cama === c ? "bg-[color-mix(in_srgb,var(--color-acento-solido)_8%,var(--color-superficie))] shadow-[inset_0_0_0_2.5px_var(--color-acento-solido)]" : ""}`}
-                    >
-                      {c}
-                      <small className="text-[11px] font-semibold tracking-normal text-texto-secundario">
-                        Libre
-                      </small>
-                    </button>
-                  ))}
-                </GrupoOpcionesEmbudo>
-              ) : null}
-              <CamasApartadas
-                apartadas={apartadas}
-                alUsar={async (c) => {
-                  // Se libera ya (queda registrado quién); el ingreso la ocupa al confirmar.
-                  const r = await liberarCamaFueraAccion(c.estanciaId, crypto.randomUUID());
-                  if (!r.ok) return r.error;
-                  setLiberadas((x) => [...x, c.cama]);
-                  elegir((x) => ({ ...x, cama: c.cama }));
-                  return null;
-                }}
-              />
-              <EncabezadoGrupo>
-                {camasLibres.length ? "O escribe otra" : "Escríbela"}
-              </EncabezadoGrupo>
+              <EncabezadoGrupo>Escríbela</EncabezadoGrupo>
               <CampoEmbudo
                 etiqueta="Otra cama"
                 nombreCampo="cama"
@@ -1539,28 +1441,165 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   ) : null
                 }
               />
+              {camasLibres.length ? (
+                <GrupoOpcionesEmbudo
+                  titulo={`O elige una libre · ${camasLibres.length}`}
+                  columnas={4}
+                >
+                  {camasLibres.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      data-resorte
+                      data-cama={c}
+                      aria-pressed={d.cama === c}
+                      onClick={() => elegir((x) => ({ ...x, cama: c }))}
+                      className={`esquina-continua flex min-h-16 flex-col items-center justify-center gap-px rounded-[16px] bg-superficie text-[18px] font-bold tracking-[-0.02em] tabular-nums shadow-[0_0_0_0.5px_var(--vidrio-canto)] ${d.cama === c ? "bg-[color-mix(in_srgb,var(--color-acento-solido)_8%,var(--color-superficie))] shadow-[inset_0_0_0_2.5px_var(--color-acento-solido)]" : ""}`}
+                    >
+                      {c}
+                      <small className="text-[11px] font-semibold tracking-normal text-texto-secundario">
+                        Libre
+                      </small>
+                    </button>
+                  ))}
+                </GrupoOpcionesEmbudo>
+              ) : null}
+              <CamasApartadas
+                apartadas={apartadas}
+                alUsar={async (c) => {
+                  // Se libera ya (queda registrado quién); el ingreso la ocupa al confirmar.
+                  const r = await liberarCamaFueraAccion(c.estanciaId, crypto.randomUUID());
+                  if (!r.ok) return r.error;
+                  setLiberadas((x) => [...x, c.cama]);
+                  elegir((x) => ({ ...x, cama: c.cama }));
+                  return null;
+                }}
+              />
+              <GrupoOpcionesEmbudo titulo="¿No hay cama?" etiqueta="Sin cama">
+                <OpcionEmbudo
+                  id="o-cama-espera"
+                  titulo="Sin cama, se queda en urgencias"
+                  descripcion="Cuenta sus horas en urgencias hasta que tenga cama"
+                  icono="reloj-arena"
+                  color="naranja"
+                  seleccionada={d.cama === "espera"}
+                  onClick={() => elegir((x) => ({ ...x, cama: "espera" }))}
+                />
+              </GrupoOpcionesEmbudo>
+            </>
+          ),
+          pie: camaEscrita.trim() ? (
+            <BotonPie
+              id="f-ok"
+              disabled={ocupada}
+              onClick={() => listo((x) => ({ ...x, cama: camaEscrita.trim() }))}
+            >
+              Continuar
+            </BotonPie>
+          ) : undefined,
+        };
+      }
+      case "llegada": {
+        const horaValida = instanteDeHoraPasada(horaLlego);
+        const conHora = llegoAntes || !!d.esperaLlego;
+        return {
+          seccion: "Cama",
+          pregunta: "¿Desde qué hora está en urgencias?",
+          ayuda: "De ahí arranca el contador de horas en urgencias.",
+          contenido: (
+            <>
+              <GrupoOpcionesEmbudo etiqueta="Llegada a urgencias">
+                <OpcionEmbudo
+                  id="o-llegada-ahora"
+                  titulo="Acaba de llegar"
+                  descripcion="Cuenta desde ahora"
+                  icono="reloj-arena"
+                  color="naranja"
+                  seleccionada={
+                    e.flujo.marcas.llegada !== undefined &&
+                    !d.esperaLlego &&
+                    !d.esperaAproximada &&
+                    !llegoAntes
+                  }
+                  onClick={() => {
+                    setLlegoAntes(false);
+                    elegir((x) => ({ ...x, esperaLlego: null, esperaAproximada: false }));
+                  }}
+                />
+                <OpcionEmbudo
+                  id="o-llegada-hora"
+                  titulo="Poner la hora"
+                  descripcion={
+                    d.esperaLlego && !llegoAntes
+                      ? `Llegó a las ${horaCorta(d.esperaLlego)}`
+                      : "Llegó antes: escribe a qué hora"
+                  }
+                  icono="reloj"
+                  color="naranja"
+                  seleccionada={conHora || (!!d.esperaAproximada && llegoAntes)}
+                  onClick={() => {
+                    if (d.esperaLlego && !horaLlego) setHoraLlego(horaCorta(d.esperaLlego));
+                    setLlegoAntes(true);
+                  }}
+                />
+              </GrupoOpcionesEmbudo>
+              {llegoAntes ? (
+                <>
+                  <CampoEmbudo
+                    etiqueta="Llegó a urgencias"
+                    nombreCampo="esperaLlego"
+                    type="time"
+                    valor={horaLlego}
+                    enfocar
+                    alCambiar={setHoraLlego}
+                    tono={horaLlego && !horaValida ? "error" : null}
+                    pista={
+                      <>
+                        <Icono nombre="info" tamano={15} />
+                        Nunca futura: si es de antes de la medianoche, se toma la de ayer.
+                      </>
+                    }
+                  />
+                  <button
+                    type="button"
+                    id="o-llegada-aprox"
+                    aria-pressed={!!d.esperaAproximada}
+                    onClick={() => {
+                      setLlegoAntes(false);
+                      listo((x) => ({ ...x, esperaLlego: null, esperaAproximada: true }));
+                    }}
+                    className="boton-resorte mx-1.5 min-h-11 self-start py-2 text-left text-pie font-semibold text-acento"
+                  >
+                    No se sabe la hora: contar desde el ingreso, aproximada
+                  </button>
+                </>
+              ) : d.esperaAproximada ? (
+                <p className="mx-1.5 text-pie text-texto-secundario">
+                  Hora aproximada: cuenta desde el ingreso.
+                </p>
+              ) : null}
+              <EncabezadoGrupo>Dónde espera, si no es «URG» (opcional)</EncabezadoGrupo>
+              <CampoEmbudo
+                etiqueta="¿Dónde espera? (opcional)"
+                nombreCampo="esperaUbicacion"
+                valor={d.esperaUbicacion ?? ""}
+                maxLength={40}
+                placeholder="URG · p. ej. Pasillo 1"
+                alCambiar={(v) => cambiar((x) => ({ ...x, esperaUbicacion: v || null }))}
+              />
             </>
           ),
           pie: llegoAntes ? (
             <BotonPie
               id="f-ok"
-              disabled={!instanteDeHoraPasada(horaLlego)}
+              disabled={!horaValida}
               onClick={() =>
                 listo((x) => ({
                   ...x,
-                  cama: "espera",
                   esperaLlego: instanteDeHoraPasada(horaLlego),
                   esperaAproximada: false,
                 }))
               }
-            >
-              Continuar
-            </BotonPie>
-          ) : camaEscrita.trim() ? (
-            <BotonPie
-              id="f-ok"
-              disabled={ocupada}
-              onClick={() => listo((x) => ({ ...x, cama: camaEscrita.trim() }))}
             >
               Continuar
             </BotonPie>
@@ -1582,6 +1621,11 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   letra={v === "si" ? "Sí" : "No"}
                   color={v === "si" ? "morado" : "gris"}
                   titulo={v === "si" ? "Sí, cirugía mayor" : "No"}
+                  descripcion={
+                    v === "si"
+                      ? "Cirugía grande que probablemente requiera internamiento para seguimiento"
+                      : "Cirugía pequeña que egresa pronto"
+                  }
                   etiqueta={sugerida === v ? "Sugerido" : undefined}
                   seleccionada={d.mayor === v}
                   onClick={() => elegir((x) => ({ ...x, mayor: v }))}
@@ -1815,8 +1859,10 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
             </>
           ),
         };
-      case "bateria":
-      case "hbpq": {
+      case "hbpq":
+        if (!(verHb || bateriaTieneValores(d.bateria))) return pantallaPedirHb();
+      // falls through: «Ya tiene resultados» captura la Hb como siempre.
+      case "bateria": {
         const posqx = paso === "hbpq";
         const renglones: FijoBateria[] = posqx ? ["hb"] : labsDelIngreso(d);
         const riesgo = riesgoBateria(labsDef, d.bateria, renglones, posqx);
@@ -1858,14 +1904,16 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                 id="f-nolab"
                 onClick={() => {
                   setErrorBateria(null);
-                  listo((x) =>
-                    posqx
-                      ? { ...x, hbpq: "pedir", bateria: { ...x.bateria, valores: {} } }
-                      : { ...x, labsModo: "pedir" },
-                  );
+                  if (posqx) {
+                    // De vuelta a «Pedir Hb posquirúrgica» (la lista), sin lo tecleado.
+                    setVerHb(false);
+                    cambiar((x) => ({ ...x, hbpq: null, bateria: { ...x.bateria, valores: {} } }));
+                    return;
+                  }
+                  listo((x) => ({ ...x, labsModo: "pedir" }));
                 }}
               >
-                {posqx ? labsDef.hbpq.sinDato : "Sin resultados · pedirlos"}
+                {posqx ? "Mejor pedirla" : "Sin resultados · pedirlos"}
               </BotonPie>
               <BotonPie id="f-ok" onClick={continuar}>
                 Siguiente
@@ -1894,7 +1942,11 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                 <OpcionEmbudo
                   id="o-estudios-ninguno"
                   titulo="Ninguno todavía"
-                  descripcion={proto ? "ECG y tele de tórax quedan pendientes" : undefined}
+                  descripcion={
+                    proto
+                      ? "Radiografía de la lesión, ECG y tele de tórax quedan pendientes"
+                      : undefined
+                  }
                   icono="reloj"
                   color="gris"
                   seleccionada={d.estudios !== null && d.estudios.length === 0}
@@ -2367,6 +2419,94 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     return pre;
   }
 
+  /**
+   * Hb posquirúrgica al revés (ronda del 2-dic, punto 25): lo principal es pedirla, con lista corta
+   * (biometría hemática marcada de entrada); «Ya tiene resultados» es lo discreto y abre la captura
+   * de siempre. Nunca bloquea: «Pedir Hb posquirúrgica» siempre avanza.
+   */
+  function pantallaPedirHb() {
+    const marcados = d.hbpqPedido ?? PEDIDO_HB_POSQX_FABRICA;
+    const alternar = (v: string) =>
+      cambiar((x) => {
+        const a = x.hbpqPedido ?? [...PEDIDO_HB_POSQX_FABRICA];
+        return { ...x, hbpqPedido: a.includes(v) ? a.filter((y) => y !== v) : [...a, v] };
+      });
+    const motivo =
+      [
+        d.mayor === "si" || (!d.mayor && mayorPorRegla(d)) ? "Se sugiere por cirugía mayor" : null,
+        d.cirugiaInfo?.sangradoMl != null && d.cirugiaInfo.sangradoMl > cfg.sangrado_sugiere_hb_ml
+          ? `sangró ${formatoLab(d.cirugiaInfo.sangradoMl, 0)} ml`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" y ") || "Se sugiere tras la cirugía";
+    return {
+      seccion: "Laboratorios de control",
+      pregunta: "Hemoglobina posquirúrgica",
+      ayuda: `${motivo}. Marca lo que se pide; queda como pendiente.`,
+      contenido: (
+        <>
+          {/* Lo discreto, siempre a la vista (también con «Otro» abierto y el teclado arriba). */}
+          <div className="mx-1.5 mt-1 flex items-center justify-between gap-3">
+            <p className="text-pie font-semibold text-texto-secundario">Qué se pide</p>
+            <button
+              type="button"
+              id="o-hbpq-resultados"
+              onClick={() => setVerHb(true)}
+              className="boton-resorte -my-2 min-h-11 py-2 text-right text-pie font-semibold text-acento"
+            >
+              Ya tiene resultados
+            </button>
+          </div>
+          <GrupoOpcionesEmbudo etiqueta="Qué se pide">
+            {PEDIDO_HB_POSQX.map((o, i) => (
+              <CasillaEmbudo
+                key={o}
+                id={`o-hbpq-pedido-${i}`}
+                titulo={o}
+                marcada={marcados.includes(o)}
+                onClick={() => alternar(o)}
+              />
+            ))}
+            <CasillaEmbudo
+              id="o-hbpq-otro"
+              titulo="Otro"
+              marcada={d.hbpqOtro != null}
+              onClick={() => cambiar((x) => ({ ...x, hbpqOtro: x.hbpqOtro != null ? null : "" }))}
+            />
+          </GrupoOpcionesEmbudo>
+          {d.hbpqOtro != null ? (
+            <CampoEmbudo
+              etiqueta="¿Qué otro?"
+              nombreCampo="hbpqOtro"
+              valor={d.hbpqOtro}
+              enfocar
+              maxLength={60}
+              placeholder="p. ej. Ferritina"
+              alCambiar={(v) => cambiar((x) => ({ ...x, hbpqOtro: v }))}
+            />
+          ) : null}
+        </>
+      ),
+      pie: (
+        <BotonPie
+          id="f-ok"
+          onClick={() => {
+            setErrorBateria(null);
+            listo((x) => ({
+              ...x,
+              hbpq: "pedir",
+              hbpqPedido: x.hbpqPedido ?? [...PEDIDO_HB_POSQX_FABRICA],
+              bateria: { ...x.bateria, valores: {} },
+            }));
+          }}
+        >
+          Pedir Hb posquirúrgica
+        </BotonPie>
+      ),
+    };
+  }
+
   // ── Resumen ──
   function renderResumen() {
     const pend = pendientesPrevistos(d, cfg);
@@ -2547,11 +2687,11 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                     typeof hbpq === "number"
                       ? `${formatoLab(hbpq, 1)} g/dL · ${d.bateria.fecha ? textoDia(d.bateria.fecha) : "sin fecha"}`
                       : hbpq === "pedir"
-                        ? "Se pedirá"
-                        : "—"
+                        ? `Se pedirá: ${pedidoHbPosqx(d).join(", ") || "Hb"}`
+                        : "Se pedirá: biometría hemática"
                   }
                   tono={typeof hbpq === "number" && hbpq < cfg.hb_baja ? "rojo" : undefined}
-                  etiqueta={pendiente(hbpq === null)}
+                  etiqueta={pendiente(typeof hbpq !== "number")}
                   onClick={editar("hbpq")}
                 />
               ) : null}

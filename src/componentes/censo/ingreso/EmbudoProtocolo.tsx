@@ -71,7 +71,7 @@ const nuevaClave = () => crypto.randomUUID();
 
 export interface PacienteProtocolo {
   estanciaId: string;
-  /** ISO: la toma no puede ser de más de 30 días antes. */
+  /** ISO: la toma no puede ser de más de dos años antes (DIAS_MAXIMOS_TOMA). */
   ingresoEn: string;
   nombre: string;
   edad: number;

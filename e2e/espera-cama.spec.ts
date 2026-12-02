@@ -5,8 +5,10 @@ import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
 
 /**
  * Pacientes esperando cama en Urgencias (0193), contra el Supabase local:
- *   ingreso: «Sin cama · espera en Urgencias» cuesta 1 toque en el paso de la cama, igual que
- *   elegir una cama libre (la ubicación escrita es opcional y no agrega toques) · el censo la lee
+ *   ingreso (ronda del 2-dic): en el paso de la cama, primero escribirla y las libres; al final un
+ *   solo botón «Sin cama, se queda en urgencias», que pregunta «¿Desde qué hora está en
+ *   urgencias?»: «Acaba de llegar» (un toque) o poner la hora (la ubicación escrita es opcional y
+ *   no agrega toques) · el censo la lee
  *   en la columna de cama y la marca, con el filtro «Espera» (más antiguo primero) · la ficha
  *   cambia dónde espera (un toque + texto) y «Asignar cama» la cierra guardando cuánto duró ·
  *   Hoy en el piso cuenta los que pasan del umbral · la entrega lo dice en su portada.
@@ -53,7 +55,7 @@ function esperaDesdeHace(estanciaId: string, horas: number) {
          where estancia_id = '${uuid(estanciaId)}' and hasta is null`);
 }
 
-test("ingreso sin cama en 1 toque (igual que elegir cama), con dónde espera opcional", async ({
+test("ingreso sin cama: un botón y «Acaba de llegar» (2 toques), con dónde espera opcional", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
@@ -74,14 +76,28 @@ test("ingreso sin cama en 1 toque (igual que elegir cama), con dónde espera opc
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
-  // Las camas libres (un toque) y, al mismo nivel, sin cama (un toque).
+  // Primero escribirla y las camas libres; lo de sin cama va al final, en un solo botón.
   await expect(actual(page).locator("[data-cama='101']")).toBeVisible();
-  await embudo(page).getByLabel("¿Dónde espera? (opcional)").fill("Pasillo 1");
+  const orden = await actual(page).evaluate((raiz) => {
+    const y = (sel: string) => raiz.querySelector(sel)?.getBoundingClientRect().top ?? -1;
+    return {
+      escrita: y("input[data-campo='cama']"),
+      libre: y("[data-cama='101']"),
+      sinCama: y("#o-cama-espera"),
+    };
+  });
+  expect(orden.escrita).toBeLessThan(orden.libre);
+  expect(orden.libre).toBeLessThan(orden.sinCama);
+  await expect(actual(page).getByRole("button", { name: /llegó antes|aproximad/i })).toHaveCount(0);
   let toques = 0;
-  await opcion(page, /^Sin cama · espera en Urgencias/).click();
+  await opcion(page, /^Sin cama, se queda en urgencias/).click();
   toques++;
-  await expect(pregunta(page)).not.toHaveText("¿En qué cama queda?");
-  expect(toques, "sin cama en el paso de la cama").toBe(1);
+  await expect(pregunta(page)).toHaveText("¿Desde qué hora está en urgencias?");
+  await embudo(page).getByLabel("¿Dónde espera? (opcional)").fill("Pasillo 1");
+  await opcion(page, /^Acaba de llegar/).click();
+  toques++;
+  await expect(pregunta(page)).not.toHaveText("¿Desde qué hora está en urgencias?");
+  expect(toques, "sin cama y acaba de llegar").toBe(2);
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
@@ -113,12 +129,14 @@ test("ingreso sin cama, llegó antes: la hora anotada (nunca futura) es el inici
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
-  await opcion(page, /^Sin cama · llegó antes/).click();
+  await opcion(page, /^Sin cama, se queda en urgencias/).click();
+  await expect(pregunta(page)).toHaveText("¿Desde qué hora está en urgencias?");
+  await opcion(page, /^Poner la hora/).click();
   // Hace 3 h, en hora de Mérida (UTC−6, sin horario de verano).
   const hace3 = new Date(Date.now() - 3 * 3_600_000 - 6 * 3_600_000).toISOString().slice(11, 16);
-  await embudo(page).getByLabel("Llegó a Urgencias", { exact: true }).fill(hace3);
+  await embudo(page).getByLabel("Llegó a urgencias", { exact: true }).fill(hace3);
   await opcion(page, "Continuar").click();
-  await expect(pregunta(page)).not.toHaveText("¿En qué cama queda?");
+  await expect(pregunta(page)).not.toHaveText("¿Desde qué hora está en urgencias?");
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
@@ -154,11 +172,11 @@ test("ingreso sin cama, no se sabe cuándo llegó: cuenta desde el ingreso, marc
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
-  let toques = 0;
-  await opcion(page, /^Sin cama · no se sabe cuándo llegó/).click();
-  toques++;
-  await expect(pregunta(page)).not.toHaveText("¿En qué cama queda?");
-  expect(toques, "sin cama, llegada desconocida").toBe(1);
+  // La aproximada vive dentro de «Poner la hora» (lo discreto): no se sabe la hora.
+  await opcion(page, /^Sin cama, se queda en urgencias/).click();
+  await opcion(page, /^Poner la hora/).click();
+  await opcion(page, /^No se sabe la hora/).click();
+  await expect(pregunta(page)).not.toHaveText("¿Desde qué hora está en urgencias?");
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();

@@ -74,7 +74,7 @@ describe("lo que la base rechazaría", () => {
       "Elige la fecha de la toma",
     );
   });
-  it("futura, o de más de 30 días antes del ingreso", () => {
+  it("futura, o de más de dos años antes del ingreso (consulta externa: meses atrás sí)", () => {
     expect(
       problemaBateria(
         b({ fecha: "2026-11-30", hora: "09:00", valores: { hb: "12" } }),
@@ -82,9 +82,16 @@ describe("lo que la base rechazaría", () => {
         ahora,
       ),
     ).toMatch(/futura/);
+    // Tres meses antes del ingreso: se acepta (ronda del 2-dic, punto 20).
     expect(
-      problemaBateria(b({ fecha: "2026-10-20", valores: { hb: "12" } }), ingreso, ahora),
-    ).toMatch(/internamiento/);
+      problemaBateria(b({ fecha: "2026-08-20", valores: { hb: "12" } }), ingreso, ahora),
+    ).toBeNull();
+    expect(
+      problemaBateria(b({ fecha: "2025-01-10", valores: { hb: "12" } }), ingreso, ahora),
+    ).toBeNull();
+    expect(
+      problemaBateria(b({ fecha: "2024-11-20", valores: { hb: "12" } }), ingreso, ahora),
+    ).toMatch(/dos años/);
   });
   it("vacía, fuera de rango, agregados incompletos, fijos repetidos o nombres dobles", () => {
     const f = { fecha: "2026-11-29" };
