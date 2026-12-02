@@ -312,7 +312,11 @@ describe("censo del día armado", () => {
   it("lee app.censo_del_dia con la sesión y deriva lo de cada paciente", async () => {
     const { cliente, llamadas } = clienteFalso(() => ({ data: crudo() }));
     const c = await leerCensoDelDia(cliente, AHORA);
-    expect(llamadas).toEqual([{ esquema: "app", nombre: "censo_del_dia", args: {} }]);
+    // El censo y, en paralelo, las asignaciones de los pendientes del médico de base (0352).
+    expect(llamadas).toEqual([
+      { esquema: "app", nombre: "censo_del_dia", args: {} },
+      { esquema: "app", nombre: "asignaciones_de_pendientes", args: {} },
+    ]);
     expect(c.config.glucosa_no_operable).toBe(180);
     expect(c.contadores).toMatchObject({
       hospitalizados: 1,

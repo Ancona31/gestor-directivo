@@ -29,7 +29,9 @@ import {
   siguientePaso,
   sugerirHbPosquirurgica,
   textoPendiente,
+  asignacionesPorPendiente,
   ETIQUETA_ESTADO,
+  type AsignacionPendiente,
   type AlertaLab,
   type AlertaTiempo,
   type CensoCrudo,
@@ -96,16 +98,56 @@ export async function leerCensoCrudo(cliente: ClienteSupabase): Promise<CensoCru
   return data as unknown as CensoCrudo;
 }
 
+/**
+ * A quién asignó el médico de base cada pendiente que pidió (0352): lectura pequeña aparte, en
+ * paralelo con el censo (no toca app.censo_filas). Si falla, el censo se ve igual, sin asignaciones.
+ */
+export async function leerAsignaciones(
+  cliente: ClienteSupabase,
+): Promise<Map<string, AsignacionPendiente>> {
+  try {
+    const { data, error } = await cliente.schema("app").rpc("asignaciones_de_pendientes");
+    return error ? new Map() : asignacionesPorPendiente(data);
+  } catch {
+    return new Map();
+  }
+}
+
 export async function leerCensoDelDia(
   cliente: ClienteSupabase,
   ahora = new Date(),
+  opciones: {
+    /**
+     * Para el papel: sin «Para ti» (el impreso dice a quién se asignó, como lo leen los demás).
+     */
+    sinParaMi?: boolean;
+  } = {},
 ): Promise<CensoDelDia> {
-  return armarCenso(await leerCensoCrudo(cliente), ahora);
+  const [crudo, asignaciones] = await Promise.all([
+    leerCensoCrudo(cliente),
+    leerAsignaciones(cliente),
+  ]);
+  if (opciones.sinParaMi) for (const a of asignaciones.values()) a.paraMi = false;
+  return armarCenso(crudo, ahora, asignaciones);
 }
 
-export function armarCenso(c: CensoCrudo, ahora: Date): CensoDelDia {
+export function armarCenso(
+  c: CensoCrudo,
+  ahora: Date,
+  asignaciones: ReadonlyMap<string, AsignacionPendiente> = new Map(),
+): CensoDelDia {
   const config = normalizarConfig(c.config);
-  const pacientes = c.pacientes.map((f, i): PacienteDelCenso => {
+  const pacientes = c.pacientes.map((crudo, i): PacienteDelCenso => {
+    // La asignación de cada pendiente que pidió un médico de base (0352), junto al pendiente.
+    const f = asignaciones.size
+      ? {
+          ...crudo,
+          pendientes: crudo.pendientes.map((x) => {
+            const asignacion = asignaciones.get(x.id);
+            return asignacion ? { ...x, asignacion } : x;
+          }),
+        }
+      : crudo;
     const fin = f.cirugia?.salida_quirofano ?? f.cirugia?.entrada_quirofano ?? null;
     const operado = f.cirugia?.estado === "realizada";
     const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora, f.semaforo, f.estado_manual);
@@ -138,7 +180,7 @@ export function armarCenso(c: CensoCrudo, ahora: Date): CensoDelDia {
         : false,
       diasCamaPerdidos: diasCamaPerdidos(f.horas_alta_demorada),
       alertaRoja: f.paciente.alergias.length > 0 || f.anticoagulante,
-      pendientesTexto: f.pendientes.map(textoPendiente),
+      pendientesTexto: f.pendientes.map((x) => textoPendiente(x)),
       faltaActualizacionHoy: faltaActualizacionHoy(f, c.desde),
       avisosProgramacion:
         f.avisos_programacion ??

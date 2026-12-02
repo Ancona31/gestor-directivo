@@ -77,11 +77,16 @@ export async function generarCensoImpreso(
   ahora = new Date(),
   /** Lo que pidió la pantalla, sin validar (se normaliza aquí); null = la oficial sin filtros. */
   pedida: unknown = null,
+  /**
+   * Quien imprime (id de personal DE LA SESIÓN, nunca del pedido): «Mis pacientes» son los suyos
+   * como tratante. null: ese filtro no quita a nadie.
+   */
+  yo: string | null = null,
 ): Promise<CensoImpreso> {
   const t0 = performance.now();
   let tCenso = 0;
   const [censo, unidad, guardia] = await Promise.all([
-    leerCensoDelDia(cliente, ahora)
+    leerCensoDelDia(cliente, ahora, { sinParaMi: true })
       .finally(() => (tCenso = performance.now() - t0))
       .catch((e: unknown) => {
         if (e instanceof ErrorCenso && e.codigo === "sin_permiso") {
@@ -109,7 +114,7 @@ export async function generarCensoImpreso(
     pedida,
     vistaDesdeOficial(censo.config.orden_columnas, censo.config.columnas_apagadas),
   );
-  const ctx = contextoVista(censo.pacientes);
+  const ctx = contextoVista(censo.pacientes, yo);
   const vista = presentacion.pestana === "mi_vista" ? presentacion.vista : null;
   const filtrados = aplicarPresentacion(
     censo.pacientes,
@@ -144,14 +149,23 @@ export async function generarCensoImpreso(
     },
   );
   // Oficial: exactamente las columnas del servicio, el orden y las prendidas que dicta el jefe
-  // (0206, 0218), la cama primero. «Mi vista»: las suyas, en su orden, sin las que oculta.
+  // (0206, 0218), la cama primero. «Mi vista»: las suyas, en su orden, sin las que oculta. En las
+  // dos, las colapsadas en pantalla tampoco salen: se imprime lo que está abierto (punto 19).
   const conOrden: OpcionesCenso = {
     ...opciones,
     columnas:
       opciones.columnas ??
       (vista
-        ? columnasDelImpreso(vista.orden.filter(esOrdenable), vista.ocultas.filter(esOrdenable))
-        : columnasDelImpreso(censo.config.orden_columnas, censo.config.columnas_apagadas)),
+        ? columnasDelImpreso(
+            vista.orden.filter(esOrdenable),
+            vista.ocultas.filter(esOrdenable),
+            vista.colapsadas,
+          )
+        : columnasDelImpreso(
+            censo.config.orden_columnas,
+            censo.config.columnas_apagadas,
+            presentacion.colapsadas ?? [],
+          )),
   };
   const pdf = await renderizarPDF(createElement(PlantillaCenso, { datos, opciones: conOrden }));
   const t3 = performance.now();

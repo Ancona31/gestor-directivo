@@ -466,6 +466,7 @@ describe("generar el censo impreso (servidor)", () => {
     const r = await generarCensoImpreso(cliente, undefined, AHORA);
 
     expect(rpcs.map((x) => x.nombre).sort()).toEqual([
+      "asignaciones_de_pendientes",
       "censo_del_dia",
       "estado_entrega",
       "guardia_en",
@@ -540,6 +541,38 @@ describe("generar el censo impreso (servidor)", () => {
       AHORA,
     );
     expect(textoPDF(completo.pdf).join("\n")).not.toContain("Viendo");
+  }, 60_000);
+
+  it("«Mis pacientes» con quien imprime (de la sesión) y sin las columnas colapsadas (2 dic)", async () => {
+    const crudoMio = censoGrande();
+    for (const f of crudoMio.pacientes.slice(0, 3))
+      f.medico_tratante = { id: "yo", nombre: "Dra. Ana Cámara Ruiz" };
+    const pedida = {
+      pestana: "oficial",
+      rapidos: { busqueda: "", segmento: "todos", estado: null, medico: null, mios: true },
+      colapsadas: ["diagnostico"],
+    };
+    const r = await generarCensoImpreso(
+      clienteFalso(crudoMio).cliente,
+      undefined,
+      AHORA,
+      pedida,
+      "yo",
+    );
+    expect(r.pacientes).toBe(3);
+    const todo = textoPDF(r.pdf).join("\n");
+    expect(todo).toContain("Viendo 3 de 45 pacientes");
+    expect(todo).toContain("mis pacientes");
+    // El diagnóstico estaba colapsado en pantalla: no sale en el papel.
+    expect(todo).not.toContain("Garden IV");
+    // Sin quien imprime (no viaja en el pedido), «Mis pacientes» no quita a nadie.
+    const sinYo = await generarCensoImpreso(
+      clienteFalso(crudoMio).cliente,
+      undefined,
+      AHORA,
+      pedida,
+    );
+    expect(sinYo.pacientes).toBe(45);
   }, 60_000);
 
   /**

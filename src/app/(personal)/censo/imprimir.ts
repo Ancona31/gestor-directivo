@@ -180,9 +180,12 @@ export function useImprimirCenso() {
     (eleccion: "escritorio" | "telefono", presentacion?: PresentacionImpreso) => {
       // Imprimir = lo que está en pantalla (ronda del 2 dic, punto 18): la oficial sin filtros va
       // como siempre (GET); con filtros o en «Mi vista», la presentación viaja en el cuerpo.
+      // También con columnas colapsadas en la oficial: no salen en el papel (punto 19, 2 dic).
       const conPresentacion =
         !!presentacion &&
-        (presentacion.pestana === "mi_vista" || hayFiltrosRapidos(presentacion.rapidos));
+        (presentacion.pestana === "mi_vista" ||
+          hayFiltrosRapidos(presentacion.rapidos) ||
+          (presentacion.colapsadas?.length ?? 0) > 0);
       const ejecutar = async (pantalla: "escritorio" | "telefono"): Promise<void> => {
         if (enCurso.current) return;
         enCurso.current = true;

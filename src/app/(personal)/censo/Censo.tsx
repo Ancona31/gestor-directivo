@@ -47,6 +47,7 @@ import {
   describirFiltros,
   describirRapidos,
   esClaveVista,
+  esMiPaciente,
   esFiltrable,
   filtrarPorColumnas,
   filtrarRapidos,
@@ -314,8 +315,9 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
     {
       clave: "diagnostico",
       titulo: "Diagnóstico",
-      // "CÓDIGO - Complemento" (formatoDiagnostico): un poco más ancho por el código delante.
-      ancho: 260,
+      // "CÓDIGO - Complemento" (formatoDiagnostico): un poco más ancho por el código delante. 230
+      // (antes 260) para que a 1280 px Pendientes se lea sin desplazar (orden de fábrica, 0350).
+      ancho: 230,
       valor: (p) => textoDiagnostico(p),
       // Siempre completo: se parte en líneas dentro de la columna (punto 9).
       envolver: true,
@@ -471,6 +473,10 @@ export function Censo(props: {
   /** «Egresos de hoy» (0221); null si no se pudo leer (el filtro lo dice con «Reintentar»). */
   egresos: EgresosDeHoy | null;
   esJefe: boolean;
+  /** Tipo de personal de quien mira: «Mis pacientes» es del médico de base (punto 18). */
+  tipo?: "jefe" | "medico_base" | "residente" | null;
+  /** Id de personal de quien mira (de la sesión): sus pacientes como tratante. */
+  yo?: string | null;
   pacienteInicial: string | null;
 }) {
   return (
@@ -494,12 +500,16 @@ function Contenido({
   egresos,
   miVista,
   esJefe,
+  tipo = null,
+  yo = null,
   pacienteInicial,
 }: {
   censo: CensoDelDia;
   egresos: EgresosDeHoy | null;
   miVista: MiVistaCenso;
   esJefe: boolean;
+  tipo?: "jefe" | "medico_base" | "residente" | null;
+  yo?: string | null;
   pacienteInicial: string | null;
 }) {
   const piso = usePiso();
@@ -509,6 +519,30 @@ function Contenido({
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [medico, setMedico] = useState<string | null>(null);
   const [estado, setEstado] = useState<EstadoEstancia | "graves" | "espera" | null>(null);
+  // «Mis pacientes» (entrevista del 2 dic, puntos 17 y 18): los de quien mira como tratante, a un
+  // toque. Del médico de base (y del jefe si es tratante de alguno). El residente no tiene
+  // pacientes asignados en el modelo: no ve el botón. El médico de base abre con sus pacientes
+  // («al abrir ve sus pacientes»); un toque en «Quitar filtros» o en el chip muestra a todos.
+  const misPropios = useMemo(
+    () => (yo ? censo.pacientes.filter((p) => esMiPaciente(p, yo)).length : 0),
+    [censo.pacientes, yo],
+  );
+  const puedeMios = !!yo && (tipo === "medico_base" || (tipo === "jefe" && misPropios > 0));
+  const [mios, setMios] = useState(() => tipo === "medico_base" && misPropios > 0);
+  // Teléfono: mientras se busca, se esconden cifras y chips y la búsqueda sube bajo la barra, para
+  // que los resultados no queden bajo el teclado (mesa de Piso, flujo 2).
+  const [buscando, setBuscando] = useState(false);
+  const cajaBusqueda = useRef<HTMLDivElement>(null);
+  const subirBusqueda = useCallback(() => {
+    requestAnimationFrame(() => {
+      const caja = cajaBusqueda.current;
+      if (!caja) return;
+      const arriba = caja.getBoundingClientRect().top + window.scrollY - 64;
+      if (arriba <= window.scrollY + 4) return;
+      const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: arriba, behavior: quieto ? "auto" : "smooth" });
+    });
+  }, []);
   const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
   const [activa, setActiva] = useState<string | null>(pacienteInicial);
   const [densidad, setDensidad] = useState<"compacta" | "comoda">("compacta");
@@ -529,7 +563,7 @@ function Contenido({
   // En la oficial, colapsar es solo de esta pantalla (no se guarda ni lo ve nadie más).
   const [colapsadasOficial, setColapsadasOficial] = useState<string[]>([]);
   // Nombre corto de cada médico del censo («Dra. Cámara»), el mismo que en el impreso.
-  const ctx = useMemo(() => contextoVista(censo.pacientes), [censo.pacientes]);
+  const ctx = useMemo(() => contextoVista(censo.pacientes, yo), [censo.pacientes, yo]);
   const columnas = useMemo(() => crearColumnas(ctx), [ctx]);
   const columnaTarea = useMemo(() => columnaTareaJefe((p) => setAgregarA(p.estancia_id)), []);
   const columnasVista = useMemo(() => {
@@ -623,24 +657,35 @@ function Contenido({
   }, [pacientes]);
 
   const rapidos: FiltrosRapidos = useMemo(
-    () => ({ busqueda, segmento: filtro, estado, medico }),
-    [busqueda, filtro, estado, medico],
+    () => ({ busqueda, segmento: filtro, estado, medico, mios: puedeMios && mios }),
+    [busqueda, filtro, estado, medico, puedeMios, mios],
   );
   const filtrosColumnas = enMiVista ? vista.filtros : SIN_FILTROS;
   const visibles = useMemo(() => {
-    const filtrados = filtrarPorColumnas(filtrarRapidos(pacientes, rapidos), filtrosColumnas, ctx);
+    const filtrados = filtrarPorColumnas(
+      filtrarRapidos(pacientes, rapidos, yo),
+      filtrosColumnas,
+      ctx,
+    );
     // "En espera de cama": quien lleva más tiempo esperando, primero.
     return rapidos.estado === "espera" ? porTiempoDeEspera(filtrados) : filtrados;
-  }, [pacientes, rapidos, filtrosColumnas, ctx]);
+  }, [pacientes, rapidos, filtrosColumnas, ctx, yo]);
   // Lo que filtra la pantalla, en palabras (para el aviso y el impreso).
   const filtrosEnPalabras = useMemo(
     () => [...describirRapidos(rapidos, ctx), ...describirFiltros(filtrosColumnas)],
     [rapidos, filtrosColumnas, ctx],
   );
   // Lo que se imprime: la pestaña abierta, con sus columnas, orden y filtros (punto 18).
+  // Las colapsadas no salen en el papel (punto 19): en «Mi vista» van en la vista; en la oficial,
+  // las de esta pantalla.
   const presentacion: PresentacionImpreso = useMemo(
-    () => ({ pestana: vc.pestana, rapidos, vista: enMiVista ? vista : null }),
-    [vc.pestana, rapidos, enMiVista, vista],
+    () => ({
+      pestana: vc.pestana,
+      rapidos,
+      vista: enMiVista ? vista : null,
+      colapsadas: enMiVista ? [] : (colapsadasOficial as PresentacionImpreso["colapsadas"]),
+    }),
+    [vc.pestana, rapidos, enMiVista, vista, colapsadasOficial],
   );
   const presentacionActual = useRef(presentacion);
   useEffect(() => {
@@ -686,6 +731,7 @@ function Contenido({
   const conteoEstado = (e: EstadoEstancia) =>
     pacientes.filter((p) => p.estadoEfectivo === e).length;
   const limpiar = () => {
+    setMios(false);
     setFiltro("todos");
     setMedico(null);
     setEstado(null);
@@ -890,22 +936,58 @@ function Contenido({
                   />
                 ) : null}
               </div>
-              <BarraBusqueda
-                valor={busqueda}
-                alCambiar={setBusqueda}
-                marcador="Buscar nombre, NSS o cama"
+              {/* Al buscar se esconden las cifras: los resultados quedan arriba del teclado. */}
+              <div
+                ref={cajaBusqueda}
+                className="scroll-mt-16"
+                onFocus={() => {
+                  setBuscando(true);
+                  subirBusqueda();
+                }}
+                onBlur={() => setBuscando(false)}
+              >
+                <BarraBusqueda
+                  valor={busqueda}
+                  alCambiar={setBusqueda}
+                  marcador="Buscar nombre, NSS o cama"
+                />
+              </div>
+              {/* Filtros rápidos a la vista, de un toque (punto 18): sin abrir menú. */}
+              <ChipsRapidos
+                oculto={buscando}
+                opciones={[
+                  ...(puedeMios
+                    ? [
+                        {
+                          clave: "mios",
+                          etiqueta: "Mis pacientes",
+                          icono: "persona" as const,
+                          activo: mios,
+                          alTocar: () => setMios((m) => !m),
+                        },
+                      ]
+                    : []),
+                  ...SEGMENTOS_TELEFONO.map((s) => ({
+                    clave: s.valor,
+                    etiqueta: s.etiqueta,
+                    accesible: s.accesible,
+                    activo: filtro === s.valor,
+                    alTocar: () => setFiltro((f) => (f === s.valor ? "todos" : s.valor)),
+                  })),
+                  ...(medico
+                    ? [
+                        {
+                          clave: "medico",
+                          etiqueta: medicoCorto(ctx.medicos, medico) ?? medico,
+                          accesible: `Quitar el filtro de ${medico}`,
+                          activo: true,
+                          quitar: true,
+                          alTocar: () => setMedico(null),
+                        },
+                      ]
+                    : []),
+                ]}
               />
-              <div className="[&>div]:w-full">{filtros}</div>
-              {medico ? (
-                <button
-                  type="button"
-                  onClick={() => setMedico(null)}
-                  className="inline-flex items-center gap-1.5 self-start rounded-full bg-acento-suave px-3 py-1 text-pie font-semibold text-acento"
-                >
-                  {medico}
-                  <Icono nombre="cruz" tamano={12} grosor={2.6} />
-                </button>
-              ) : null}
             </div>
           }
         >
@@ -916,7 +998,7 @@ function Contenido({
               </div>
             ) : null}
             <AvisoSesionVencida esJefe={esJefe} />
-            <Contadores censo={censo} />
+            {buscando || busqueda.trim() ? null : <Contadores censo={censo} />}
             {verEgresos ? (
               <ListaEgresosDeHoy egresos={egresos} busqueda={busqueda} />
             ) : grupos.length === 0 ? (
@@ -1094,10 +1176,30 @@ function Contenido({
           <AvisoSesionVencida esJefe={esJefe} />
           <div className="flex min-h-9 items-center gap-3">
             {pestanas}
+            {/* «Mis pacientes» junto a las pestañas: un toque, sin apretar la barra (D6). */}
+            {puedeMios ? (
+              <button
+                type="button"
+                aria-pressed={mios}
+                data-mis-pacientes=""
+                onClick={() => setMios((m) => !m)}
+                title={`Solo tus pacientes como tratante · ${misPropios}`}
+                className={clases(
+                  "boton-resorte relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-pie whitespace-nowrap after:absolute after:-inset-1 after:content-['']",
+                  mios
+                    ? "bg-acento-solido font-semibold text-sobre-acento"
+                    : "bg-relleno font-medium text-texto [@media(hover:hover)]:hover:bg-relleno-suave",
+                )}
+              >
+                <Icono nombre="persona" tamano={15} grosor={2.2} />
+                Mis pacientes
+                <span className="tabular-nums opacity-80">{misPropios}</span>
+              </button>
+            ) : null}
             {aviso ? <div className="min-w-0 flex-1">{aviso}</div> : <span className="flex-1" />}
             {enMiVista && !aviso ? (
               <span className="shrink-0 pr-2 text-leyenda text-texto-secundario">
-                {vc.editable ? "Solo para ti · se guarda sola" : "En esta computadora no se guarda"}
+                {vc.editable ? "Solo para ti · se guarda sola" : "Elige tu nombre para guardarla"}
               </span>
             ) : null}
           </div>
@@ -1243,6 +1345,64 @@ function Contenido({
         arriba={arribaInspector}
       />
     </>
+  );
+}
+
+/** Segmentos de la barra que en el teléfono van como chips (sin «Todos»: se quita con otro toque). */
+const SEGMENTOS_TELEFONO: { valor: Filtro; etiqueta: string; accesible?: string }[] = [
+  { valor: "pendientes", etiqueta: "Con pendientes" },
+  { valor: "estancia", etiqueta: "+7 días", accesible: "Estancia mayor de 7 días" },
+  { valor: "sin_actualizar", etiqueta: "Sin actualizar", accesible: "Sin actualizar hoy" },
+  { valor: "egresos", etiqueta: "Egresos", accesible: "Egresos de hoy" },
+];
+
+/**
+ * Chips de filtro rápido del teléfono, en una fila que se desliza de lado (punto 18 del 2 dic):
+ * un toque prende, otro apaga. Llegan hasta las orillas de la pantalla, como en iOS.
+ */
+function ChipsRapidos({
+  opciones,
+  oculto,
+}: {
+  /** Mientras se escribe en la búsqueda (el teclado está arriba): fuera, para dejar sitio. */
+  oculto?: boolean;
+  opciones: {
+    clave: string;
+    etiqueta: string;
+    accesible?: string;
+    icono?: "persona";
+    activo: boolean;
+    quitar?: boolean;
+    alTocar: () => void;
+  }[];
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Filtros rápidos"
+      data-chips-rapidos=""
+      hidden={oculto}
+      className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      {opciones.map((o) => (
+        <button
+          key={o.clave}
+          type="button"
+          aria-pressed={o.quitar ? undefined : o.activo}
+          aria-label={o.accesible}
+          data-chip={o.clave}
+          onClick={o.alTocar}
+          className={clases(
+            "boton-resorte inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-subencabezado whitespace-nowrap",
+            o.activo ? "bg-acento-solido font-semibold text-sobre-acento" : "bg-relleno text-texto",
+          )}
+        >
+          {o.icono ? <Icono nombre={o.icono} tamano={15} grosor={2.2} /> : null}
+          {o.etiqueta}
+          {o.quitar ? <Icono nombre="cruz" tamano={12} grosor={2.6} /> : null}
+        </button>
+      ))}
+    </div>
   );
 }
 

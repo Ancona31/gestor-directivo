@@ -205,3 +205,44 @@ describe("presentación (lo que se imprime)", () => {
     expect(hayFiltrosRapidos(p.rapidos)).toBe(false);
   });
 });
+
+describe("«Mis pacientes» (punto 18 del 2 dic)", () => {
+  const conYo = contextoVista(pacientes, "m1");
+
+  it("deja solo los de quien mira como tratante, y lo dice en palabras", () => {
+    const rapidos = { ...SIN_FILTROS_RAPIDOS, mios: true };
+    expect(hayFiltrosRapidos(rapidos)).toBe(true);
+    const filas = aplicarPresentacion(pacientes, { rapidos, filtros: {}, ordenFilas: null }, conYo);
+    expect(filas.map((x) => x.estancia_id)).toEqual(["e-1"]);
+    expect(describirRapidos(rapidos, conYo)).toEqual(["mis pacientes"]);
+    // Se combina con los demás rápidos.
+    const conBusqueda = aplicarPresentacion(
+      pacientes,
+      { rapidos: { ...rapidos, busqueda: "tobillo" }, filtros: {}, ordenFilas: null },
+      conYo,
+    );
+    expect(conBusqueda).toEqual([]);
+  });
+
+  it("sin saber quién mira no quita a nadie (nunca deja el censo vacío por eso)", () => {
+    const rapidos = { ...SIN_FILTROS_RAPIDOS, mios: true };
+    expect(
+      aplicarPresentacion(pacientes, { rapidos, filtros: {}, ordenFilas: null }, ctx),
+    ).toHaveLength(3);
+    expect(describirRapidos(rapidos, ctx)).toEqual([]);
+  });
+
+  it("viaja al impreso como booleano; quién es «yo» no viaja (lo pone el servidor)", () => {
+    const base = vistaDesdeOficial(null, null);
+    const p = normalizarPresentacion(
+      { pestana: "oficial", rapidos: { mios: true, yo: "m2" }, colapsadas: ["dias", "x"] },
+      base,
+    );
+    expect(p.rapidos.mios).toBe(true);
+    expect(p.rapidos).not.toHaveProperty("yo");
+    // Las colapsadas de la oficial (solo claves conocidas) viajan para no imprimirse.
+    expect(p.colapsadas).toEqual(["dias"]);
+    const texto = normalizarPresentacion({ pestana: "oficial", rapidos: { mios: "si" } }, base);
+    expect(texto.rapidos.mios).toBe(false);
+  });
+});

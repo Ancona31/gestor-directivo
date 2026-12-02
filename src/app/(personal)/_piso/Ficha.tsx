@@ -73,6 +73,7 @@ import {
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { OpcionesPendiente } from "./AnularPendiente";
 import { usePiso } from "./contexto";
+import { leyendaDeQuienPide, ParaResidente, usePedidoMedicoBase } from "./PedirPendiente";
 import { useDetallesPersonal } from "./detalles-personal";
 import { registrarPaso } from "./barra-sigue";
 import { LabsPorBateria } from "./LabsPorBateria";
@@ -1179,7 +1180,25 @@ export function AgregarPendiente({
   const [texto, setTexto] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
+  // Médico de base (0352): lo que agrega queda a su nombre y lo puede asignar a un residente.
+  const pedido = usePedidoMedicoBase(abierto);
+  const ocupado = guardando || pedido.pidiendo;
+  function pedirComoMedicoBase(que: { tipo: TipoPendiente } | { texto: string }) {
+    pedido.pedir(p.estancia_id, que, (r) => {
+      if (!r.ok) {
+        setError(r.error);
+        return;
+      }
+      setTexto("");
+      setError(null);
+      alCerrar();
+    });
+  }
   function guardar() {
+    if (pedido.medicoBase) {
+      pedirComoMedicoBase({ texto });
+      return;
+    }
     iniciar(async () => {
       const r = await crearPendienteLibreAccion(p.estancia_id, texto);
       if (!r.ok) {
@@ -1207,13 +1226,15 @@ export function AgregarPendiente({
       descripcion={
         piso.esJefe
           ? `${p.paciente.nombre} · al equipo le aparece como nuevo, marcado como del jefe`
-          : p.paciente.nombre
+          : pedido.medicoBase
+            ? `${p.paciente.nombre} · ${leyendaDeQuienPide(pedido.nombre)}`
+            : p.paciente.nombre
       }
       tamano="chico"
       cerrarConVelo={!texto}
       acciones={
         <>
-          <Boton onClick={guardar} cargando={guardando} disabled={!texto.trim()}>
+          <Boton onClick={guardar} cargando={ocupado} disabled={!texto.trim()}>
             Agregar
           </Boton>
           <Boton variante="gris" onClick={alCerrar}>
@@ -1239,6 +1260,14 @@ export function AgregarPendiente({
           autoFocus
           enterKeyHint="done"
         />
+        {pedido.medicoBase ? (
+          <ParaResidente
+            residentes={pedido.residentes}
+            para={pedido.para}
+            alElegir={pedido.setPara}
+            deshabilitado={ocupado}
+          />
+        ) : null}
         {rapidos.length > 0 ? (
           <div className="flex flex-col gap-2" role="group" aria-label="Pendientes rápidos">
             <p className="px-1 text-pie text-texto-secundario">O uno rápido, con un toque</p>
@@ -1249,8 +1278,10 @@ export function AgregarPendiente({
                   <button
                     key={t}
                     type="button"
-                    disabled={guardando}
-                    onClick={() => agregarRapido(t)}
+                    disabled={ocupado}
+                    onClick={() =>
+                      pedido.medicoBase ? pedirComoMedicoBase({ tipo: t }) : agregarRapido(t)
+                    }
                     className="boton-resorte inline-flex h-9 items-center gap-2 rounded-full bg-superficie pr-3.5 pl-1.5 text-subencabezado text-texto disabled:opacity-50"
                   >
                     <IconoRecuadro

@@ -304,68 +304,72 @@ for (const motor of ["chromium", "webkit"] as const)
       await abrirCenso(page);
       await prenderTarea(page);
 
-      // Fábrica: la cama fija al inicio; NSS, agregado, nombre, edad y lo demás como estaba.
+      // Fábrica (0350): la cama fija al inicio; luego lo que dice qué falta (nombre, diagnóstico,
+      // estado, pendientes, médico) y lo demás.
       const fabrica = await columnasEnPantalla(page);
-      expect(fabrica.slice(0, 6)).toEqual(["cama", "tarea", "nss", "agregado", "nombre", "edad"]);
+      expect(fabrica.slice(0, 6)).toEqual([
+        "cama",
+        "tarea",
+        "nombre",
+        "diagnostico",
+        "estado",
+        "pendientes",
+      ]);
       await expect(encabezado(page, "cama")).not.toHaveAttribute("data-movible", /.*/);
-      await expect(encabezado(page, "nss")).toHaveAttribute("data-movible", "true");
+      await expect(encabezado(page, "nombre")).toHaveAttribute("data-movible", "true");
       await captura(page, `${motor}-01-censo-jefe-fabrica-1440`);
 
-      // Arrastrar «Diagnóstico» antes de «NSS» (un clic corto sigue ordenando por la columna).
-      await esperarHidratacion(encabezado(page, "diagnostico").getByRole("button"));
+      // Arrastrar «Estado» antes de «Nombre» (un clic corto sigue ordenando por la columna).
+      await esperarHidratacion(encabezado(page, "estado").getByRole("button"));
       await arrastrar(
         page,
-        encabezado(page, "diagnostico"),
-        encabezado(page, "nss"),
-        motor === "chromium" ? `${motor}-02-arrastrando-diagnostico` : undefined,
+        encabezado(page, "estado"),
+        encabezado(page, "nombre"),
+        motor === "chromium" ? `${motor}-02-arrastrando-estado` : undefined,
       );
       await expect
         .poll(() => columnasEnPantalla(page))
-        .toEqual([
-          "cama",
-          "tarea",
-          "diagnostico",
-          ...fabrica.slice(2).filter((c) => c !== "diagnostico"),
-        ]);
-      // El soltar no ordenó las filas por diagnóstico.
-      await expect(encabezado(page, "diagnostico")).not.toHaveAttribute("aria-sort", /.+/);
+        .toEqual(["cama", "tarea", "estado", ...fabrica.slice(2).filter((c) => c !== "estado")]);
+      // El soltar no cambió el orden de las filas (siguen por estado, como abre la oficial).
+      await expect(encabezado(page, "estado")).toHaveAttribute("aria-sort", "ascending");
       // Se guarda solo, sin botón, con aviso y Deshacer.
       await expect(page.getByText("Orden de columnas guardado")).toBeVisible({ timeout: 10_000 });
-      await expect.poll(() => ordenGuardado(j)?.[0]).toBe("diagnostico");
+      await expect.poll(() => ordenGuardado(j)?.[0]).toBe("estado");
       await captura(page, `${motor}-03-guardado-con-deshacer`);
 
-      // Teclado: desde el encabezado «Nombre», flecha a la izquierda dos veces (un solo guardado).
-      const nombre = encabezado(page, "nombre").getByRole("button");
-      await nombre.focus();
+      // Teclado: desde el encabezado «Pendientes», flecha a la izquierda dos veces (un guardado).
+      const pendientes = encabezado(page, "pendientes").getByRole("button");
+      await pendientes.focus();
       await page.keyboard.press("ArrowLeft");
       await page.keyboard.press("ArrowLeft");
-      await expect(nombre).toBeFocused();
+      await expect(pendientes).toBeFocused();
       await expect
         .poll(() => columnasEnPantalla(page).then((c) => c.slice(2, 6)))
-        .toEqual(["diagnostico", "nombre", "nss", "agregado"]);
+        .toEqual(["estado", "pendientes", "nombre", "diagnostico"]);
       await expect
         .poll(() => ordenGuardado(j)?.slice(0, 4))
-        .toEqual(["diagnostico", "nombre", "nss", "agregado"]);
+        .toEqual(["estado", "pendientes", "nombre", "diagnostico"]);
 
       // El impreso del jefe sale en ese orden (la cama primero) y con todas las columnas.
       const pdf = await pdfDelCenso(page);
-      const pos = columnasDelPDF(pdf, ["Diagnóstico", "Nombre", "NSS", "Agregado", "Edad"]);
+      const pos = columnasDelPDF(pdf, ["Estado", "Pendientes", "Nombre", "Diagnóstico", "NSS"]);
       expect(
         pos.every((p) => p > 0),
         String(pos),
       ).toBe(true);
       expect([...pos].sort((a, b) => a - b)).toEqual(pos);
       const texto = textoPDF(pdf);
-      for (const n of nombres) expect(texto).toContain(n);
+      // El nombre parte renglón junto a Pendientes: basta su final («Columnas 1 abc123»).
+      for (const n of nombres) expect(texto).toContain(n.split(" ").slice(-3).join(" "));
 
       // Deshacer (el aviso del último guardado) vuelve al orden anterior y lo guarda.
       await page.getByRole("button", { name: "Deshacer" }).click();
       await expect
         .poll(() => columnasEnPantalla(page).then((c) => c.slice(2, 5)))
-        .toEqual(["diagnostico", "nss", "agregado"]);
+        .toEqual(["estado", "nombre", "diagnostico"]);
       await expect
         .poll(() => ordenGuardado(j)?.slice(0, 3))
-        .toEqual(["diagnostico", "nss", "agregado"]);
+        .toEqual(["estado", "nombre", "diagnostico"]);
 
       // Escape a media arrastrada: no cambia nada.
       // (Antes se tomaba el centro de «Médico» sin mirar si se veía: quedaba fuera de la tabla
@@ -380,7 +384,7 @@ for (const motor of ["chromium", "webkit"] as const)
       await page.mouse.up();
       await expect
         .poll(() => columnasEnPantalla(page).then((c) => c.slice(2, 5)))
-        .toEqual(["diagnostico", "nss", "agregado"]);
+        .toEqual(["estado", "nombre", "diagnostico"]);
       await expect(page.locator("[data-arrastrada], thead th[style*='translate']")).toHaveCount(0);
     } finally {
       await navegador.close();
@@ -404,26 +408,28 @@ for (const motor of ["chromium", "webkit"] as const)
       const panel = page.getByRole("dialog", { name: "Columnas del censo" });
       await expect(panel).toBeVisible();
       await expect(panel.getByText("Fija al inicio")).toBeVisible();
-      await esperarHidratacion(panel.getByRole("button", { name: "Mover Agregado" }));
+      await esperarHidratacion(panel.getByRole("button", { name: "Mover Pendientes" }));
       await captura(page, `${motor}-04-panel-columnas-jefe${motor === "webkit" ? "-oscuro" : ""}`);
 
-      // Arrastrar el asa de «Agregado» hasta arriba (antes de NSS).
-      const asa = panel.getByRole("button", { name: "Mover Agregado" });
+      // Arrastrar el asa de «Pendientes» hasta arriba (antes de Nombre).
+      const asa = panel.getByRole("button", { name: "Mover Pendientes" });
       const caja = (await asa.boundingBox())!;
-      const destino = (await panel.getByRole("button", { name: "Mover NSS" }).boundingBox())!;
+      const destino = (await panel.getByRole("button", { name: "Mover Nombre" }).boundingBox())!;
       await page.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2);
       await page.mouse.down();
       await page.mouse.move(caja.x + caja.width / 2, destino.y + 2, { steps: 10 });
       await page.mouse.up();
-      await expect.poll(() => ordenGuardado(j)?.slice(0, 2)).toEqual(["agregado", "nss"]);
+      await expect.poll(() => ordenGuardado(j)?.slice(0, 2)).toEqual(["pendientes", "nombre"]);
       await expect
         .poll(() => columnasEnPantalla(page).then((c) => c.slice(2, 4)))
-        .toEqual(["agregado", "nss"]);
+        .toEqual(["pendientes", "nombre"]);
 
-      // Teclado en el asa: «Nombre» una posición arriba.
-      await panel.getByRole("button", { name: "Mover Nombre" }).focus();
+      // Teclado en el asa: «Estado» una posición arriba.
+      await panel.getByRole("button", { name: "Mover Estado" }).focus();
       await page.keyboard.press("ArrowUp");
-      await expect.poll(() => ordenGuardado(j)?.slice(0, 3)).toEqual(["agregado", "nombre", "nss"]);
+      await expect
+        .poll(() => ordenGuardado(j)?.slice(0, 3))
+        .toEqual(["pendientes", "nombre", "estado"]);
 
       // «#» viene apagada de fábrica (decisión del 1 dic): ni en pantalla ni en el impreso.
       await expect(encabezado(page, "numero")).toHaveCount(0);
@@ -436,7 +442,7 @@ for (const motor of ["chromium", "webkit"] as const)
       // La casilla del jefe apaga la columna para todo el servicio (y el impreso sale igual).
       await panel.getByLabel("Mostrar Estado").uncheck();
       await expect(encabezado(page, "estado")).toHaveCount(0);
-      await expect.poll(() => apagadasGuardadas(j)).toEqual(["numero", "estado"]);
+      await expect.poll(() => apagadasGuardadas(j)).toEqual(["estado", "numero"]);
       expect(columnasDelPDF(await pdfDelCenso(page), ["Estado"])).toEqual([-1]);
       await expect.poll(() => ordenGuardado(j)).toContain("estado");
 
@@ -448,7 +454,7 @@ for (const motor of ["chromium", "webkit"] as const)
       await expect(encabezado(page, "estado")).toHaveCount(1);
       await expect
         .poll(() => columnasEnPantalla(page).then((c) => c.slice(0, 5)))
-        .toEqual(["cama", "tarea", "nss", "agregado", "nombre"]);
+        .toEqual(["cama", "tarea", "nombre", "diagnostico", "estado"]);
 
       // Con el orden movido, la celda del estado sigue abriendo «Cambiar estado» (un clic).
       // Escape cierra el panel desde dentro (el foco quedó en el botón ya deshabilitado).
@@ -501,7 +507,7 @@ for (const motor of ["chromium", "webkit"] as const)
         expect(cols.slice(0, 3)).toEqual(["cama", "pendientes", "nombre"]);
         await expect(page.locator("thead th[data-movible]")).toHaveCount(0);
         const antes = await columnasEnPantalla(page);
-        await arrastrar(page, encabezado(page, "nss"), encabezado(page, "pendientes"));
+        await arrastrar(page, encabezado(page, "diagnostico"), encabezado(page, "pendientes"));
         expect(await columnasEnPantalla(page)).toEqual(antes);
         await page.getByRole("button", { name: "Columnas", exact: true }).click();
         const panel = page.getByRole("dialog", { name: "Columnas del censo" });

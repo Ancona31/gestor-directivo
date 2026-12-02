@@ -618,6 +618,10 @@ begin
     ('app.fn_guardar_vista_censo(jsonb)', '{authenticated}'),
     ('app.fn_guardar_pestana_censo(text)', '{authenticated}'),
     ('app.persona_vista_censo(uuid)', '{}'),
+    -- Pendientes que pide el médico de base y su asignación a un residente (0352).
+    ('app.crear_pendiente_manual(uuid, public.tipo_pendiente, text, jsonb)', '{}'),
+    ('app.fn_pedir_pendiente(uuid, public.tipo_pendiente, text, uuid, uuid)', '{authenticated}'),
+    ('app.asignaciones_de_pendientes()', '{authenticated}'),
     -- Nadie: las llaman funciones security definer o solo el dueño.
     ('app.fecha_bitacora(timestamptz)', '{}'),
     ('app.plantillas_mensaje()', '{}'),
