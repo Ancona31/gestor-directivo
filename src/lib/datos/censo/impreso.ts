@@ -17,6 +17,7 @@ import { textoFaltante } from "@/lib/dominio/censo/programacion";
 import { lugarEspera } from "@/lib/dominio/censo/espera";
 import { fueraSinCama, textoFuera } from "@/lib/dominio/censo/fuera";
 import { camaAjena } from "@/lib/dominio/censo/reglas";
+import { medicoCorto, nombresCortosMedicos } from "@/lib/dominio/censo/medicos";
 import { fechaMerida } from "@/lib/dominio/fechas";
 import { MEMBRETE_CENSO_FABRICA } from "@/lib/pdf/membrete-censo";
 import type {
@@ -140,7 +141,11 @@ function pendientes(p: PacienteDelCenso): string[] {
     .map((y) => y.texto);
 }
 
-export function pacienteImpreso(p: PacienteDelCenso, ahora: Date): PacienteCenso {
+export function pacienteImpreso(
+  p: PacienteDelCenso,
+  ahora: Date,
+  medicos: ReadonlyMap<string, string> = new Map(),
+): PacienteCenso {
   const ajena = camaAjena(p);
   return {
     id: p.estancia_id,
@@ -173,7 +178,8 @@ export function pacienteImpreso(p: PacienteDelCenso, ahora: Date): PacienteCenso
         ...(p.comorbilidad_otra?.trim() ? [p.comorbilidad_otra.trim()] : []),
       ],
     },
-    medicoTratante: p.medico_tratante?.nombre ?? null,
+    // Por apellido, como en la pantalla («Dra. Cámara»; con el segundo si se repite el paterno).
+    medicoTratante: medicoCorto(medicos, p.medico_tratante?.nombre),
     estado: p.estadoEfectivo,
     estadoMotivo: p.estado_motivo,
     fechaCirugia: p.estadoEfectivo === "programado" ? diaDe(p.cirugia?.fecha_programada) : null,
@@ -249,6 +255,7 @@ export function textoGuardia(g: GuardiaEn | null): string | null {
 
 export function datosDelImpreso(censo: CensoDelDia, ctx: ContextoImpreso): DatosCenso {
   const c = censo.contadores;
+  const medicos = nombresCortosMedicos(censo.pacientes.map((p) => p.medico_tratante?.nombre));
   return {
     membrete: {
       ...MEMBRETE_CENSO_FABRICA,
@@ -269,7 +276,7 @@ export function datosDelImpreso(censo: CensoDelDia, ctx: ContextoImpreso): Datos
       camas: c.ocupacion.camas,
       camasPropiasOcupadas: c.ocupacion.ocupadas,
     },
-    pacientes: ordenarPorCama(censo.pacientes).map((p) => pacienteImpreso(p, ctx.ahora)),
+    pacientes: ordenarPorCama(censo.pacientes).map((p) => pacienteImpreso(p, ctx.ahora, medicos)),
     cirugiasDiaPrevio: censo.cirugiasDiaPrevio.map(cirugiaPrevia),
     leyenda: ctx.leyenda ?? null,
     guardia: textoGuardia(ctx.guardia),

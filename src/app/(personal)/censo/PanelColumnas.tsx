@@ -218,6 +218,7 @@ export function PanelColumnas({
   alMover,
   alRestablecer,
   claseDisparador,
+  tarea,
 }: {
   orden: readonly ColumnaOrdenable[];
   /** Las que oculta quien mira, solo en su pantalla (no aplica al jefe). */
@@ -232,6 +233,8 @@ export function PanelColumnas({
   alMover: (clave: ColumnaOrdenable, destino: number) => void;
   alRestablecer: () => void;
   claseDisparador: string;
+  /** Solo el jefe: la columna «Tarea» (asignar un pendiente sin abrir la ficha), solo para él. */
+  tarea?: { visible: boolean; alAlternar: () => void };
 }) {
   const [abierto, setAbierto] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
@@ -277,6 +280,19 @@ export function PanelColumnas({
           <span className="flex-1 font-medium text-texto">Cama</span>
           <span className="text-leyenda">Fija al inicio</span>
         </div>
+        {tarea ? (
+          <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-[7px] px-2 text-pie text-texto [@media(hover:hover)]:hover:bg-relleno-suave">
+            <input
+              type="checkbox"
+              className="casilla-densa"
+              checked={tarea.visible}
+              onChange={tarea.alAlternar}
+              aria-label="Mostrar Tarea"
+            />
+            <span className="min-w-0 flex-1 truncate">Tarea</span>
+            <span className="text-leyenda text-texto-secundario">Solo la ves tú</span>
+          </label>
+        ) : null}
         <div className="max-h-[min(62dvh,34rem)] overflow-y-auto overscroll-contain [scrollbar-width:thin]">
           <ListaReordenable
             etiqueta="Orden de las columnas"

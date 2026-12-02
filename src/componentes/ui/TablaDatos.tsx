@@ -41,6 +41,11 @@ export interface ColumnaDatos<T> {
   /** Texto atenuado (diagnóstico, médico). */
   secundaria?: boolean;
   /**
+   * El contenido se parte en varias líneas dentro del ancho de la columna (sin recortar con «…»
+   * ni ensanchar la columna): la fila crece lo que haga falta (diagnóstico, pendientes).
+   */
+  envolver?: boolean;
+  /**
    * Se puede mover arrastrando su encabezado (o con ← → desde él) cuando la tabla recibe
    * `alMoverColumna`. Las movibles deben ir juntas, después de las que no se mueven.
    */
@@ -101,6 +106,11 @@ export async function copiarTexto(texto: string) {
     area.remove();
     return ok;
   }
+}
+
+/** Ancho fijo del contenido que se envuelve: así la columna no crece con el texto largo. */
+function anchoEnvuelto<T>(c: ColumnaDatos<T>) {
+  return c.envolver ? { width: c.ancho - 20 } : undefined;
 }
 
 function textoValor(v: ValorOrdenable): string {
@@ -419,8 +429,11 @@ export function TablaDatos<T>({
         )}
       >
         {c.copiable ? (
-          <span className="flex items-center gap-1.5">
-            <span className="min-w-0 truncate">{contenido}</span>
+          <span
+            className={clases("flex items-center gap-1.5", c.envolver && "py-1")}
+            style={anchoEnvuelto(c)}
+          >
+            <span className={c.envolver ? "min-w-0 flex-1" : "min-w-0 truncate"}>{contenido}</span>
             <button
               type="button"
               aria-label={`Copiar ${c.titulo.toLowerCase()}: ${copia}`}
@@ -433,6 +446,10 @@ export function TablaDatos<T>({
               <Icono nombre="copiar" tamano={12} grosor={2.2} />
             </button>
           </span>
+        ) : c.envolver ? (
+          <div className="py-1 break-words whitespace-normal" style={anchoEnvuelto(c)}>
+            {contenido}
+          </div>
         ) : (
           contenido
         )}

@@ -39,6 +39,8 @@ import {
 } from "@/lib/dominio/censo";
 import { crearPendienteAccion } from "../_piso/acciones";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
+import { medicoCorto, nombresCortosMedicos } from "@/lib/dominio/censo/medicos";
+import { ChipEstado } from "./ChipEstado";
 import { useImprimirCenso } from "./imprimir";
 import { PanelColumnas, useColumnasApagadas, useOrdenColumnas } from "./PanelColumnas";
 import { egresosQueCoinciden, ListaEgresosDeHoy, TablaEgresosDeHoy } from "./EgresosDeHoy";
@@ -104,313 +106,302 @@ function etiquetaFila(p: PacienteDelCenso) {
  * se ocultan. El orden del resto es el del servicio (lo dicta el jefe, 0206): aquí van en el de
  * fábrica y `ordenarSegun` las acomoda.
  */
-const columnas: ColumnaDatos<PacienteDelCenso>[] = [
-  {
-    clave: "cama",
-    titulo: "Cama",
-    ancho: 80,
-    fija: true,
-    valor: (p) => p.cama ?? "~",
-    numerica: true,
-    celda: (p) =>
-      camaAjena(p) ? (
-        <span
-          className={`inline-flex items-center gap-1 font-semibold ${CLASE_TEXTO_CAMA_AJENA}`}
-          title="Cama de otro servicio"
-        >
-          <Icono nombre="edificio" tamano={12} grosor={2.2} />
-          {p.cama ?? "Sin cama"}
-        </span>
-      ) : p.cama ? (
-        <span className="font-semibold">{p.cama}</span>
-      ) : p.fuera ? (
-        // Fuera de la unidad sin cama (0191): no espera cama mientras está fuera.
-        <span
-          className="inline-flex items-center gap-1 font-semibold text-texto-secundario"
-          title={p.fuera.cama_liberada ? `Se liberó la ${p.fuera.cama_liberada}` : "Sin cama"}
-        >
-          <Icono nombre="salir" tamano={12} grosor={2.2} />
-          Fuera
-        </span>
-      ) : p.espera_cama ? (
-        // Espera cama en Urgencias (0193): se lee dónde ("URG", "Pasillo 1") y cuánto lleva.
-        <CeldaEspera p={p} />
-      ) : (
-        <span className="inline-flex items-center gap-1 font-semibold text-naranja-texto">
-          <Icono nombre="reloj" tamano={12} grosor={2.2} />
-          Espera
-        </span>
-      ),
-  },
-  {
-    clave: "numero",
-    titulo: "#",
-    ancho: 40,
-    valor: (p) => p.numero,
-    numerica: true,
-    secundaria: true,
-  },
-  {
-    clave: "nombre",
-    titulo: "Nombre",
-    ancho: 248,
-    ocultable: false,
-    copiable: true,
-    valor: (p) => p.paciente.nombre,
-    texto: (p) => p.paciente.nombre,
-    celda: (p) => (
-      <span className="flex items-center gap-1.5">
-        <span className="truncate font-semibold">{p.paciente.nombre}</span>
-        {p.grave ? (
-          <Indicador
-            icono="atencion"
-            tono="rojo"
-            texto={`Grave: ${p.grave_motivo ?? ""}`}
-            soloIcono
-            className="[&>span]:size-[18px]! [&>span]:rounded-[5px]!"
-          />
-        ) : null}
-        {p.paciente.alergias.length > 0 ? (
-          <AlertaClinica
-            forma="icono"
-            tamano="chico"
-            tipo="alergia"
-            detalle={p.paciente.alergias.join(", ")}
-          />
-        ) : null}
-        {p.anticoagulante ? (
-          <AlertaClinica
-            forma="icono"
-            tamano="chico"
-            tipo="anticoagulante"
-            detalle={p.anticoagulante_detalle ?? undefined}
-          />
-        ) : null}
-        {p.envio_tercer_nivel ? (
-          <Indicador
-            icono="enviar"
-            tono="indigo"
-            texto="Traslado a otra unidad"
-            soloIcono
-            className="[&>span]:size-[18px]! [&>span]:rounded-[5px]!"
-          />
-        ) : null}
-        {p.faltaActualizacionHoy ? (
-          <Indicador
-            icono="reloj"
-            tono="amarillo"
-            texto="Sin actualizar hoy"
-            soloIcono
-            className="[&>span]:size-[18px]! [&>span]:rounded-[5px]!"
-          />
-        ) : null}
-        <MarcaAdjuntos p={p} />
-        <MarcaCadera p={p} />
-        {p.fuera ? (
-          <MarcaFueraFila
-            f={p.fuera}
-            sinCama={fueraSinCama(p)}
-            conHace={false}
-            className="text-pie"
-          />
-        ) : null}
-      </span>
-    ),
-  },
-  {
-    clave: "nss",
-    titulo: "NSS",
-    ancho: 132,
-    ocultable: false,
-    copiable: true,
-    valor: (p) => p.paciente.nss ?? "",
-    texto: (p) => p.paciente.nss_completo ?? p.paciente.nss ?? "",
-    numerica: true,
-  },
-  {
-    clave: "agregado",
-    titulo: "Agregado",
-    ancho: 92,
-    valor: (p) => p.paciente.agregado ?? "",
-    numerica: true,
-  },
-  {
-    clave: "edad",
-    titulo: "Edad · gén.",
-    ancho: 80,
-    valor: (p) => p.paciente.edad,
-    numerica: true,
-    celda: (p) => `${p.paciente.edad} · ${p.paciente.sexo ?? "—"}`,
-  },
-  {
-    clave: "ingreso",
-    titulo: "Ingreso",
-    ancho: 70,
-    valor: (p) => p.ingreso_en,
-    numerica: true,
-    secundaria: true,
-    celda: (p) => fechaCorta(p.ingreso_en),
-  },
-  {
-    clave: "dias",
-    titulo: "Días",
-    ancho: 54,
-    valor: (p) => p.dias_estancia,
-    alinear: "fin",
-    numerica: true,
-    celda: (p) => (
-      <span
-        className={
-          p.estanciaProlongada
-            ? "rounded-[5px] bg-naranja-suave px-1.5 py-0.5 font-semibold text-naranja-texto"
-            : ""
-        }
-      >
-        {p.dias_estancia}
-      </span>
-    ),
-  },
-  {
-    clave: "diagnostico",
-    titulo: "Diagnóstico",
-    // "CÓDIGO - Complemento" (formatoDiagnostico): un poco más ancho por el código delante.
-    ancho: 280,
-    valor: (p) => textoDiagnostico(p),
-    celda: (p) => <span className="block max-w-[17rem] truncate">{textoDiagnostico(p)}</span>,
-  },
-  {
-    clave: "medico",
-    titulo: "Médico tratante",
-    ancho: 150,
-    valor: (p) => p.medico_tratante?.nombre ?? "",
-    // Tratante temporal (un residente): su grado y guardia junto al nombre, como en la ficha.
-    celda: (p) => <CeldaMedico p={p} />,
-    secundaria: true,
-  },
-  {
-    clave: "estado",
-    titulo: "Estado",
-    ancho: 170,
-    // Ordena por el recorrido del paciente (grupos por estado), no alfabético.
-    valor: (p) =>
-      `${p.grave ? "a" : "b"}${String.fromCharCode(97 + ORDEN_ESTADO.indexOf(p.estadoEfectivo))}-${p.cama ?? "zzz"}`,
-    texto: (p) => ETIQUETA_ESTADO[p.estadoEfectivo],
-    celda: (p) => {
-      const s = semaforoDe(p);
-      // Un clic en el estado abre "Cambiar estado" (el mismo embudo de la ficha); el resto de
-      // la fila abre la ficha.
-      return (
-        <EnlaceTransicion
-          href={`/censo/${p.estancia_id}/estado`}
-          transicion="presentar"
-          aria-label={`Cambiar estado de ${p.paciente.nombre} (ahora ${ETIQUETA_ESTADO[p.estadoEfectivo]})`}
-          title="Cambiar estado"
-          data-cambiar-estado=""
-          className="-mx-1 inline-flex max-w-full items-center gap-1.5 rounded-[0.375rem] px-1 [@media(hover:hover)]:hover:bg-relleno"
-        >
-          {s ? (
-            <Semaforo
-              estado={s}
-              forma="punto"
-              faltantes={p.semaforo.motivos.map((m) => m.texto)}
-              className="size-4!"
+function crearColumnas(medicos: ReadonlyMap<string, string>): ColumnaDatos<PacienteDelCenso>[] {
+  return [
+    {
+      clave: "cama",
+      titulo: "Cama",
+      ancho: 80,
+      fija: true,
+      valor: (p) => p.cama ?? "~",
+      numerica: true,
+      celda: (p) =>
+        camaAjena(p) ? (
+          <span
+            className={`inline-flex items-center gap-1 font-semibold ${CLASE_TEXTO_CAMA_AJENA}`}
+            title="Cama de otro servicio"
+          >
+            <Icono nombre="edificio" tamano={12} grosor={2.2} />
+            {p.cama ?? "Sin cama"}
+          </span>
+        ) : p.cama ? (
+          <span className="font-semibold">{p.cama}</span>
+        ) : p.fuera ? (
+          // Fuera de la unidad sin cama (0191): no espera cama mientras está fuera.
+          <span
+            className="inline-flex items-center gap-1 font-semibold text-texto-secundario"
+            title={p.fuera.cama_liberada ? `Se liberó la ${p.fuera.cama_liberada}` : "Sin cama"}
+          >
+            <Icono nombre="salir" tamano={12} grosor={2.2} />
+            Fuera
+          </span>
+        ) : p.espera_cama ? (
+          // Espera cama en Urgencias (0193): se lee dónde ("URG", "Pasillo 1") y cuánto lleva.
+          <CeldaEspera p={p} />
+        ) : (
+          <span className="inline-flex items-center gap-1 font-semibold text-naranja-texto">
+            <Icono nombre="reloj" tamano={12} grosor={2.2} />
+            Espera
+          </span>
+        ),
+    },
+    {
+      clave: "numero",
+      titulo: "#",
+      ancho: 40,
+      valor: (p) => p.numero,
+      numerica: true,
+      secundaria: true,
+    },
+    {
+      clave: "nombre",
+      titulo: "Nombre",
+      ancho: 196,
+      ocultable: false,
+      copiable: true,
+      envolver: true,
+      valor: (p) => p.paciente.nombre,
+      texto: (p) => p.paciente.nombre,
+      celda: (p) => (
+        <span className="flex flex-col gap-0.5 leading-tight">
+          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <span className="font-semibold">{p.paciente.nombre}</span>
+            {p.grave ? (
+              <Indicador
+                icono="atencion"
+                tono="rojo"
+                texto={`Grave: ${p.grave_motivo ?? ""}`}
+                soloIcono
+                className="[&>span]:size-[18px]! [&>span]:rounded-[5px]!"
+              />
+            ) : null}
+            {p.paciente.alergias.length > 0 ? (
+              <AlertaClinica
+                forma="icono"
+                tamano="chico"
+                tipo="alergia"
+                detalle={p.paciente.alergias.join(", ")}
+              />
+            ) : null}
+            {p.anticoagulante ? (
+              <AlertaClinica
+                forma="icono"
+                tamano="chico"
+                tipo="anticoagulante"
+                detalle={p.anticoagulante_detalle ?? undefined}
+              />
+            ) : null}
+            {p.envio_tercer_nivel ? (
+              <Indicador
+                icono="enviar"
+                tono="indigo"
+                texto="Traslado a otra unidad"
+                soloIcono
+                className="[&>span]:size-[18px]! [&>span]:rounded-[5px]!"
+              />
+            ) : null}
+            {p.faltaActualizacionHoy ? (
+              <Indicador
+                icono="reloj"
+                tono="amarillo"
+                texto="Sin actualizar hoy"
+                soloIcono
+                className="[&>span]:size-[18px]! [&>span]:rounded-[5px]!"
+              />
+            ) : null}
+            <MarcaAdjuntos p={p} />
+            <MarcaCadera p={p} />
+          </span>
+          {/* «Fuera · estudio en…» va en su propia línea, bajo el nombre (punto 8). */}
+          {p.fuera ? (
+            <MarcaFueraFila
+              f={p.fuera}
+              sinCama={fueraSinCama(p)}
+              conHace={false}
+              className="max-w-full self-start text-pie"
             />
           ) : null}
-          <span
-            className={clases("truncate", p.alertaTiempo && "font-semibold text-naranja-texto")}
-          >
-            {ETIQUETA_ESTADO[p.estadoEfectivo]}
-          </span>
-        </EnlaceTransicion>
-      );
+        </span>
+      ),
     },
-  },
-  {
-    clave: "hb",
-    titulo: "Hb",
-    ancho: 58,
-    valor: (p) => p.labs.hb?.valor ?? null,
-    alinear: "fin",
-    numerica: true,
-    celda: (p) => {
-      if (!p.labs.hb) return <span className="text-texto-secundario">—</span>;
-      const n = nivelHb(p);
-      return (
+    {
+      clave: "nss",
+      titulo: "NSS",
+      ancho: 132,
+      ocultable: false,
+      copiable: true,
+      valor: (p) => p.paciente.nss ?? "",
+      texto: (p) => p.paciente.nss_completo ?? p.paciente.nss ?? "",
+      numerica: true,
+    },
+    {
+      clave: "agregado",
+      titulo: "Agregado",
+      ancho: 92,
+      valor: (p) => p.paciente.agregado ?? "",
+      numerica: true,
+    },
+    {
+      clave: "edad",
+      titulo: "Edad · gén.",
+      ancho: 80,
+      valor: (p) => p.paciente.edad,
+      numerica: true,
+      celda: (p) => `${p.paciente.edad} · ${p.paciente.sexo ?? "—"}`,
+    },
+    {
+      clave: "ingreso",
+      titulo: "Ingreso",
+      ancho: 70,
+      valor: (p) => p.ingreso_en,
+      numerica: true,
+      secundaria: true,
+      celda: (p) => fechaCorta(p.ingreso_en),
+    },
+    {
+      clave: "dias",
+      titulo: "Días",
+      ancho: 54,
+      valor: (p) => p.dias_estancia,
+      alinear: "fin",
+      numerica: true,
+      celda: (p) => (
         <span
           className={
-            n === "rojo"
-              ? "font-semibold text-rojo-texto"
-              : n
-                ? "font-semibold text-amarillo-texto"
-                : ""
+            p.estanciaProlongada
+              ? "rounded-[5px] bg-naranja-suave px-1.5 py-0.5 font-semibold text-naranja-texto"
+              : ""
           }
         >
-          {p.labs.hb.valor.toFixed(1)}
+          {p.dias_estancia}
         </span>
-      );
+      ),
     },
-  },
-  {
-    clave: "labs",
-    titulo: "Laboratorios",
-    ancho: 170,
-    valor: (p) => p.alertasLab.map((a) => a.texto).join(" · "),
-    celda: (p) => {
-      const otros = p.alertasLab.filter((a) => a.estudio !== "hb");
-      if (otros.length === 0)
+    {
+      clave: "diagnostico",
+      titulo: "Diagnóstico",
+      // "CÓDIGO - Complemento" (formatoDiagnostico): un poco más ancho por el código delante.
+      ancho: 260,
+      valor: (p) => textoDiagnostico(p),
+      // Siempre completo: se parte en líneas dentro de la columna (punto 9).
+      envolver: true,
+      celda: (p) => <span className="leading-snug">{textoDiagnostico(p)}</span>,
+    },
+    {
+      clave: "medico",
+      titulo: "Médico tratante",
+      ancho: 132,
+      // Por apellido («Dra. Cámara»; con el segundo si se repite el paterno, punto 10).
+      valor: (p) => medicoCorto(medicos, p.medico_tratante?.nombre) ?? "",
+      // Tratante temporal (un residente): su grado y guardia debajo, como en la ficha.
+      celda: (p) => <CeldaMedico p={p} medicos={medicos} />,
+      secundaria: true,
+    },
+    {
+      clave: "estado",
+      titulo: "Estado",
+      ancho: 186,
+      // Ordena por el recorrido del paciente (grupos por estado), no alfabético.
+      valor: (p) =>
+        `${p.grave ? "a" : "b"}${String.fromCharCode(97 + ORDEN_ESTADO.indexOf(p.estadoEfectivo))}-${p.cama ?? "zzz"}`,
+      texto: (p) => ETIQUETA_ESTADO[p.estadoEfectivo],
+      celda: (p) => {
+        const s = semaforoDe(p);
+        // Un clic en el estado abre "Cambiar estado" (el mismo embudo de la ficha); el resto de
+        // la fila abre la ficha.
         return (
-          <span className="text-texto-secundario">
-            {Object.values(p.labs).some(Boolean) ? "En rango" : "Sin laboratorios"}
+          <EnlaceTransicion
+            href={`/censo/${p.estancia_id}/estado`}
+            transicion="presentar"
+            aria-label={`Cambiar estado de ${p.paciente.nombre} (ahora ${ETIQUETA_ESTADO[p.estadoEfectivo]})`}
+            title="Cambiar estado"
+            data-cambiar-estado=""
+            className="-mx-1 inline-flex max-w-full items-center gap-1.5 rounded-[0.375rem] px-1 [@media(hover:hover)]:hover:bg-relleno"
+          >
+            {s ? (
+              <Semaforo
+                estado={s}
+                forma="punto"
+                faltantes={p.semaforo.motivos.map((m) => m.texto)}
+                className="size-4!"
+              />
+            ) : null}
+            <ChipEstado estado={p.estadoEfectivo} atencion={!!p.alertaTiempo} />
+          </EnlaceTransicion>
+        );
+      },
+    },
+    {
+      clave: "hb",
+      titulo: "Hb",
+      ancho: 58,
+      valor: (p) => p.labs.hb?.valor ?? null,
+      alinear: "fin",
+      numerica: true,
+      celda: (p) => {
+        if (!p.labs.hb) return <span className="text-texto-secundario">—</span>;
+        const n = nivelHb(p);
+        return (
+          <span
+            className={
+              n === "rojo"
+                ? "font-semibold text-rojo-texto"
+                : n
+                  ? "font-semibold text-amarillo-texto"
+                  : ""
+            }
+          >
+            {p.labs.hb.valor.toFixed(1)}
           </span>
         );
-      const rojo = otros.some((a) => a.nivel !== "amarillo");
-      return (
-        <span
-          className={clases(
-            "block max-w-[10rem] truncate font-semibold",
-            rojo ? "text-rojo-texto" : "text-amarillo-texto",
-          )}
-        >
-          {otros.map((a) => a.texto).join(" · ")}
-        </span>
-      );
+      },
     },
-  },
-  {
-    clave: "pendientes",
-    titulo: "Pendientes",
-    ancho: 210,
-    valor: (p) => p.pendientes.length,
-    texto: (p) => p.pendientesTexto.join(", "),
-    celda: (p) =>
-      p.pendientes.length > 0 ? (
-        <span className="flex items-center gap-1.5">
-          <Burbuja
-            cantidad={p.pendientes.length}
-            tono="neutro"
-            etiqueta={plural(p.pendientes.length, "pendiente", "pendientes")}
-            className="ring-0!"
-          />
-          <span className="block max-w-[10rem] truncate text-texto-secundario">
-            {p.pendientesTexto.slice(0, 2).join(", ")}
+    {
+      clave: "labs",
+      titulo: "Laboratorios",
+      ancho: 170,
+      valor: (p) => p.alertasLab.map((a) => a.texto).join(" · "),
+      celda: (p) => {
+        const otros = p.alertasLab.filter((a) => a.estudio !== "hb");
+        if (otros.length === 0)
+          return (
+            <span className="text-texto-secundario">
+              {Object.values(p.labs).some(Boolean) ? "En rango" : "Sin laboratorios"}
+            </span>
+          );
+        const rojo = otros.some((a) => a.nivel !== "amarillo");
+        return (
+          <span
+            className={clases(
+              "block max-w-[10rem] truncate font-semibold",
+              rojo ? "text-rojo-texto" : "text-amarillo-texto",
+            )}
+          >
+            {otros.map((a) => a.texto).join(" · ")}
           </span>
-          {p.pendientes.some((x) => x.nuevo) ? (
-            <span className="font-semibold text-acento">nuevo</span>
-          ) : null}
-        </span>
-      ) : (
-        <span className="text-texto-secundario">—</span>
-      ),
-  },
-  {
-    clave: "valoraciones",
-    titulo: "VPO · VPA",
-    ancho: 130,
-    secundaria: true,
-    valor: (p) =>
-      `${p.valoraciones.vpo ? ETIQUETA_CORTA[p.valoraciones.vpo.resultado] : "—"} · ${p.valoraciones.vpa ? ETIQUETA_CORTA[p.valoraciones.vpa.resultado] : "—"}`,
-  },
-];
+        );
+      },
+    },
+    {
+      clave: "pendientes",
+      titulo: "Pendientes",
+      // Más ancha de fábrica: todos los pendientes completos, juntos (punto 12).
+      ancho: 380,
+      envolver: true,
+      valor: (p) => p.pendientes.length,
+      texto: (p) => p.pendientesTexto.join(", "),
+      celda: (p) => <CeldaPendientes p={p} />,
+    },
+    {
+      clave: "valoraciones",
+      titulo: "VPO · VPA",
+      ancho: 130,
+      secundaria: true,
+      valor: (p) =>
+        `${p.valoraciones.vpo ? ETIQUETA_CORTA[p.valoraciones.vpo.resultado] : "—"} · ${p.valoraciones.vpa ? ETIQUETA_CORTA[p.valoraciones.vpa.resultado] : "—"}`,
+    },
+  ];
+}
 
 const ETIQUETA_CORTA = { apto: "Apto", no_apto: "No apto", condicionada: "Apto c/rec." } as const;
 
@@ -422,7 +413,6 @@ function columnaTareaJefe(
     clave: "tarea",
     titulo: "Tarea",
     ancho: 104,
-    ocultable: false,
     celda: (p) => (
       <button
         type="button"
@@ -488,6 +478,7 @@ function Contenido({
   const buscador = useRef<HTMLInputElement>(null);
   const [arribaInspector, setArribaInspector] = useState(68);
   const [agregarA, setAgregarA] = useState<string | null>(null);
+  const [tareaVisible, setTareaVisible] = useState(false);
   const [, iniciarRapido] = useTransition();
   // Orden de columnas del servicio: la cama fija al inicio; solo el jefe las mueve.
   const ordenColumnas = useOrdenColumnas(censo.config.orden_columnas, esJefe);
@@ -495,14 +486,21 @@ function Contenido({
   // Columnas que lleva el censo del servicio (0218): las apagadas no salen en ninguna pantalla.
   const columnasServicio = useColumnasApagadas(censo.config.columnas_apagadas, esJefe);
   const { apagadas } = columnasServicio;
+  // Nombre corto de cada médico del censo («Dra. Cámara»), el mismo que en el impreso.
+  const medicosCortos = useMemo(
+    () => nombresCortosMedicos(censo.pacientes.map((p) => p.medico_tratante?.nombre)),
+    [censo.pacientes],
+  );
+  const columnas = useMemo(() => crearColumnas(medicosCortos), [medicosCortos]);
   const columnasVista = useMemo(() => {
     const resto = ordenarSegun(columnas.slice(1), orden)
       .filter((c) => !(apagadas as readonly string[]).includes(c.clave))
       .map((c) => (esJefe ? { ...c, movible: true } : c));
-    return esJefe
+    // «Tarea» apagada de fábrica (punto 16): el jefe la prende desde «Columnas».
+    return esJefe && tareaVisible
       ? [columnas[0], columnaTareaJefe((p) => setAgregarA(p.estancia_id)), ...resto]
       : [columnas[0], ...resto];
-  }, [esJefe, orden, apagadas]);
+  }, [columnas, esJefe, orden, apagadas, tareaVisible]);
   const moverColumna = (clave: string, destino: number) => {
     if (!esOrdenable(clave)) return;
     const visibles = columnasVista
@@ -847,6 +845,11 @@ function Contenido({
                   columnasServicio.restablecer();
                 }}
                 claseDisparador={claseBotonBarra(false)}
+                tarea={
+                  esJefe
+                    ? { visible: tareaVisible, alAlternar: () => setTareaVisible((v) => !v) }
+                    : undefined
+                }
               />
               <BotonHerramienta
                 etiqueta={densidad === "compacta" ? "Densidad cómoda" : "Densidad compacta"}
@@ -1059,7 +1062,7 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
         ) : p.espera_cama ? (
           <MarcaEsperaFila e={p.espera_cama} className="max-w-full" />
         ) : (
-          <span className="line-clamp-1">
+          <span>
             {p.paciente.edad} a · {p.paciente.sexo ?? "—"} ·{" "}
             <span className={p.estanciaProlongada ? "font-semibold text-naranja-texto" : undefined}>
               {p.dias_estancia} d
@@ -1132,18 +1135,69 @@ function MarcaCadera({ p }: { p: PacienteDelCenso }) {
   );
 }
 
-/** Médico tratante; si es temporal (residente), «R2 · Guardia A · temporal» debajo. */
-function CeldaMedico({ p }: { p: PacienteDelCenso }) {
+/**
+ * Médico tratante por apellido («Dra. Cámara»; el nombre completo en el título); si es temporal
+ * (residente), «R2 · Guardia A · temporal» debajo.
+ */
+function CeldaMedico({
+  p,
+  medicos,
+}: {
+  p: PacienteDelCenso;
+  medicos: ReadonlyMap<string, string>;
+}) {
   const t = p.medico_tratante;
-  if (!t?.temporal) return <>{t?.nombre ?? ""}</>;
-  return <CeldaTemporal id={t.id} nombre={t.nombre} />;
+  const corto = medicoCorto(medicos, t?.nombre);
+  if (!t?.temporal) return <span title={t?.nombre ?? undefined}>{corto ?? ""}</span>;
+  return <CeldaTemporal id={t.id} nombre={corto} completo={t.nombre} />;
 }
 
-function CeldaTemporal({ id, nombre }: { id: string; nombre: string | null }) {
+/**
+ * Todos los pendientes, completos y en el mismo bloque (punto 12): cada uno en su chip discreto,
+ * uno tras otro, partiendo renglón solo cuando ya no caben. El nuevo lleva el acento.
+ */
+function CeldaPendientes({ p }: { p: PacienteDelCenso }) {
+  if (p.pendientes.length === 0) return <span className="text-texto-secundario">—</span>;
+  return (
+    <ul
+      aria-label={plural(p.pendientes.length, "pendiente", "pendientes")}
+      className="flex list-none flex-wrap gap-1 pl-0 leading-[18px]"
+      data-pendientes=""
+    >
+      {p.pendientesTexto.map((t, i) => {
+        const nuevo = p.pendientes[i]?.nuevo;
+        return (
+          <li
+            key={p.pendientes[i]?.id ?? i}
+            className={clases(
+              "max-w-full rounded-[5px] px-1.5 py-px",
+              nuevo ? "bg-acento-suave font-medium text-acento" : "bg-relleno-suave text-texto",
+            )}
+          >
+            {t}
+            {nuevo ? <span className="sr-only"> (nuevo)</span> : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function CeldaTemporal({
+  id,
+  nombre,
+  completo,
+}: {
+  id: string;
+  nombre: string | null;
+  completo: string | null;
+}) {
   const detalles = useDetallesPersonal();
   return (
     <span className="flex min-w-0 flex-col leading-tight" data-tratante-temporal="">
-      <span className="truncate">{nombre ?? ""}</span>
+      <span className="truncate" title={completo ?? undefined}>
+        {nombre ?? ""}
+      </span>
       <span className="truncate text-leyenda text-texto-secundario">
         {[detalles[id], "temporal"].filter(Boolean).join(" · ")}
       </span>
