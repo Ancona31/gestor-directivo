@@ -235,13 +235,18 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
   return createPortal(barra, destino?.isConnected ? destino : document.body);
 }
 
+/**
+ * El botón de lo siguiente, tintado (no relleno): la pantalla de abajo ya tiene su única acción
+ * rellena (la tarjeta «Ahora» de Hoy, el botón azul de la ficha, que suele ser esta misma acción).
+ * Un solo botón relleno por pantalla (integración e1 + e3); la barra destaca por su material.
+ */
 function Principal({ texto, ir }: { texto: string; ir: () => void }) {
   return (
     <button
       type="button"
       onClick={ir}
       data-barra-sigue-principal=""
-      className="boton-resorte ml-auto inline-flex h-11 min-w-0 items-center gap-1 rounded-full bg-acento-solido px-4 text-subencabezado font-semibold text-sobre-acento"
+      className="boton-resorte ml-auto inline-flex h-11 min-w-0 items-center gap-1 rounded-full bg-acento-suave px-4 text-subencabezado font-semibold text-acento"
     >
       <span className="truncate">{texto}</span>
       <Icono nombre="chevron-derecha" tamano={15} grosor={2.6} className="shrink-0 opacity-80" />

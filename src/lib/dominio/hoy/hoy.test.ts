@@ -336,6 +336,24 @@ describe("escalera de la tarjeta «Ahora»", () => {
     const r = tarjetaAhora(entrada({ entrega: { ...enVentana, meToca: "recibir" } }));
     expect(r.boton?.texto).toBe("Ver la entrega");
   });
+  it("3 · «Recibido» de la guardia que entra cuando la base lo permite (0330), aun fuera de la ventana", () => {
+    const porRecibir = { entregaId: "ent1", hora: "07:42" };
+    const t = tarjetaAhora(
+      entrada({
+        entrega: { ...enVentana, enVentana: false, cerrada: true, meToca: null, porRecibir },
+      }),
+    );
+    expect(t).toMatchObject({
+      escalon: "entrega",
+      titulo: "La Guardia A entregó el piso a las 07:42",
+      boton: { texto: "Recibido", destino: { tipo: "recibir", entregaId: "ent1" } },
+    });
+    // Lo dejado a medias sigue antes.
+    expect(
+      tarjetaAhora(entrada({ borrador, entrega: { ...enVentana, cerrada: true, porRecibir } }))
+        .escalon,
+    ).toBe("a_medias");
+  });
   it("3 · no, fuera de la ventana, ya cerrada o si no me toca", () => {
     for (const g of [
       { ...enVentana, enVentana: false },

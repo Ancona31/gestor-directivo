@@ -35,19 +35,23 @@ export interface VentanaEntrega {
  *
  * Se arma con lo que ya calcula la base en la zona de la unidad, sin zona en la app:
  *  - `corteRelevo`: el instante de las 07:00 del relevo (app.guardia_en → relevo.corte);
- *  - `limite`: el instante de la hora de corte de ese día (app.estado_entrega → limite).
- * El inicio son las 07:00 menos la distancia de pared entre las 05:00 y las 07:00.
+ *  - `limite`: el instante de la hora de corte de ese día (app.estado_entrega → limite);
+ *  - `inicioBase`: el instante de las 05:00 que la base ya exige al cerrar (app.estado_entrega →
+ *    inicio, 0330). Si llega, manda: la pantalla abre justo cuando la base deja cerrar.
+ * Sin `inicioBase`, el inicio son las 07:00 menos la distancia de pared entre las 05:00 y las 07:00.
  */
 export function ventanaDeEntrega(
   corteRelevo: string | null | undefined,
   limite: string | null | undefined,
+  inicioBase?: string | null,
 ): VentanaEntrega | null {
   const corte = corteRelevo ? Date.parse(corteRelevo) : NaN;
   if (!Number.isFinite(corte)) return null;
   const antes = (minutosDe(HORA_DEL_RELEVO) - minutosDe(ENTREGA_HORA_INICIO)) * MINUTO;
   const fin = limite ? Date.parse(limite) : NaN;
+  const inicio = inicioBase ? Date.parse(inicioBase) : NaN;
   return {
-    inicio: new Date(corte - antes).toISOString(),
+    inicio: new Date(Number.isFinite(inicio) ? inicio : corte - antes).toISOString(),
     fin: new Date(Number.isFinite(fin) ? fin : corte + CORTE_DE_FABRICA_MIN * MINUTO).toISOString(),
   };
 }

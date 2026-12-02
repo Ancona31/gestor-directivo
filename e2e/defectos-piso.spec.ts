@@ -345,7 +345,12 @@ test.describe("ficha y censo (D5, D6, D11)", () => {
     const { ctx, page } = await telefono(browser);
     await entrarComoResidente(page, s);
     const f = await ficha(page, e, nombre);
-    await f.getByRole("button", { name: "Agregar pendiente" }).scrollIntoViewIfNeeded();
+    // La ficha entra empujada desde la derecha (resorte de 0.4 s, más bajo carga). Mientras llega,
+    // la rueda en (0, 0) no cae en la ficha sino en la lista de atrás, la ficha no se desplaza y el
+    // título compacto nunca aparece: se espera a que la ficha esté en su lugar y se desplaza con el
+    // puntero encima de ella. («Agregar pendiente» ya está arriba, e3: no sirve para desplazar.)
+    await expect.poll(async () => Math.round((await f.boundingBox())?.x ?? -1)).toBe(0);
+    await page.mouse.move(195, 500);
     await page.mouse.wheel(0, 900);
     const volver = page.getByRole("button", { name: "Censo", exact: true });
     const titulo = page.locator(`p[id]`, { hasText: nombre }).last();

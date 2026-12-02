@@ -6,7 +6,9 @@
  *   1. Prioritario del jefe — RESERVADO. Aún no existe (etapa 1 de la pendientera); el punto de
  *      extensión es `EntradaAhora.prioritario`, que hoy siempre llega null.
  *   2. Lo que dejé a medias: un borrador de embudo de ESTE aparato y de esta persona.
- *   3. Entrega de guardia: dentro de la ventana, sin cerrar, y me toca entregarla o recibirla.
+ *   3. Entrega de guardia: ya cerrada y mi guardia aún no da el «Recibido» (lo dice la base:
+ *      `estado_entrega.puedo_recibir`, 0330), o dentro de la ventana, sin cerrar, y me toca
+ *      entregarla o recibirla.
  *   4. Sugerencia: el siguiente paso más valioso según el principio del servicio quirúrgico
  *      (docs/especificacion/origen/principio-del-servicio-quirurgico.md), con lo que ya calcula
  *      `siguientePaso` para cada paciente.
@@ -53,6 +55,11 @@ export interface EntregaParaAhora {
   recibe: string;
   /** «09:00». */
   limite: string | null;
+  /**
+   * Ya cerrada y quien mira puede dar el «Recibido» de su guardia (app.estado_entrega →
+   * puedo_recibir, 0330): la entrega y su hora («07:42»). null: nada que acusar.
+   */
+  porRecibir?: { entregaId: string; hora: string } | null;
 }
 
 /** Lo mínimo de un paciente para sugerir y para «Tus pacientes». */
@@ -87,7 +94,9 @@ export interface EntradaAhora {
 export type DestinoAhora =
   | { tipo: "ruta"; href: string; reanudar?: { ruta: string; id: string } | null }
   | { tipo: "ficha"; estanciaId: string }
-  | { tipo: "mis_pacientes" };
+  | { tipo: "mis_pacientes" }
+  /** «Recibido» de la guardia que entra: un toque, sin salir de Hoy (0330). */
+  | { tipo: "recibir"; entregaId: string };
 
 export type EscalonAhora =
   "prioritario" | "a_medias" | "entrega" | "sugerencia" | "mis_pacientes" | "al_corriente";
@@ -239,6 +248,15 @@ export function tarjetaAhora(e: EntradaAhora): TarjetaAhora {
   }
   // 3. Entrega de guardia.
   const g = e.entrega;
+  if (g?.porRecibir) {
+    return {
+      escalon: "entrega",
+      rotulo: "Entrega de guardia",
+      titulo: `La Guardia ${g.entrega} entregó el piso a las ${g.porRecibir.hora}`,
+      detalle: `Guardia ${g.entrega} → Guardia ${g.recibe} · confirma que tu guardia lo recibió`,
+      boton: { texto: "Recibido", destino: { tipo: "recibir", entregaId: g.porRecibir.entregaId } },
+    };
+  }
   if (g && g.enVentana && !g.cerrada && g.meToca) {
     const hasta = g.limite ? ` · hasta las ${g.limite}` : "";
     return g.meToca === "entregar"

@@ -63,6 +63,16 @@ describe("ventana del acceso a la entrega (punto 3)", () => {
     expect(entregaAbierta(otra, en("2026-12-03T10:00:00Z"))).toBe(true);
   });
 
+  it("con el inicio de la base (estado_entrega.inicio, 0330) abre cuando la base deja cerrar", () => {
+    // La base dice 05:00 en la zona de la unidad; si su cálculo difiere del de pared, manda ella.
+    const base = ventanaDeEntrega(CORTE_RELEVO, LIMITE_0900, "2026-12-03T11:00:00Z")!;
+    expect(base).toEqual({ inicio: "2026-12-03T11:00:00.000Z", fin: "2026-12-03T15:00:00.000Z" });
+    const otra = ventanaDeEntrega(CORTE_RELEVO, LIMITE_0900, "2026-12-03T11:30:00Z")!;
+    expect(entregaAbierta(otra, en("2026-12-03T11:10:00Z"))).toBe(false);
+    expect(entregaAbierta(otra, en("2026-12-03T11:30:00Z"))).toBe(true);
+    expect(ventanaDeEntrega(CORTE_RELEVO, LIMITE_0900, null)?.inicio).toBe(v.inicio);
+  });
+
   it("sin límite leído usa el corte de fábrica; sin relevo no hay ventana", () => {
     expect(ventanaDeEntrega(CORTE_RELEVO, null)?.fin).toBe("2026-12-03T15:00:00.000Z");
     expect(ventanaDeEntrega(null, LIMITE_0900)).toBeNull();

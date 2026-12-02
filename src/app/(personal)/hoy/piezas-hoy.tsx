@@ -18,6 +18,7 @@ import type { BorradorAMedias, TarjetaAhora } from "@/lib/dominio/hoy/ahora";
 import { buscarPacientes } from "@/lib/dominio/hoy/piso";
 import { camaAjena, formatoDiagnostico } from "@/lib/dominio/censo";
 import { CajaCama } from "../_piso/piezas";
+import { acusarEntregaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 
 // ── Sección ────────────────────────────────────────────────────────────────────
 export function Seccion({
@@ -63,17 +64,31 @@ export const TARJETA = "esquina-continua min-w-0 rounded-grupo bg-superficie";
 export function TarjetaAhoraVista({
   t,
   alAbrirFicha,
-  alVerMisPacientes,
   soloLectura,
 }: {
   t: TarjetaAhora;
   alAbrirFicha: (estanciaId: string) => void;
-  alVerMisPacientes: () => void;
   /** El jefe la ve en lectura: el botón no se rellena (su acción principal está en el tablero). */
   soloLectura?: boolean;
 }) {
   const router = useRouter();
   const b = t.boton;
+  // «Recibido» (0330): un toque, sin salir de Hoy; la base dice quién puede y hasta cuándo.
+  const [recibiendo, setRecibiendo] = useState(false);
+  const [errorRecibir, setErrorRecibir] = useState<string | null>(null);
+  async function recibir(entregaId: string) {
+    if (recibiendo) return;
+    setRecibiendo(true);
+    setErrorRecibir(null);
+    const r = await acusarEntregaAccion(entregaId).catch(() => null);
+    if (r?.ok) {
+      router.refresh();
+      return;
+    }
+    setRecibiendo(false);
+    setErrorRecibir(r?.error ?? "No hubo conexión. Toca «Recibido» de nuevo.");
+    if (r?.codigo === "regla") router.refresh();
+  }
   const claseBoton = clases(
     "boton-resorte inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-5 lg:self-start lg:min-w-40 xl:self-auto text-encabezado font-semibold lg:h-9 lg:px-4 lg:text-subencabezado",
     soloLectura ? "bg-acento-suave text-acento" : "bg-acento-solido text-sobre-acento",
@@ -109,10 +124,31 @@ export function TarjetaAhoraVista({
           {t.detalle ? (
             <span className="text-subencabezado text-texto-secundario">{t.detalle}</span>
           ) : null}
+          {errorRecibir ? (
+            <span role="alert" className="text-subencabezado text-rojo-texto">
+              {errorRecibir}
+            </span>
+          ) : null}
         </div>
       </div>
       {b ? (
-        b.destino.tipo === "ruta" ? (
+        b.destino.tipo === "mis_pacientes" ? (
+          // El censo con «Mis pacientes» puesto (e4): solo un indicador en la URL, ningún id.
+          <EnlaceTransicion href="/censo?mios=1" transicion="pestana" className={claseBoton}>
+            {b.texto}
+          </EnlaceTransicion>
+        ) : b.destino.tipo === "recibir" ? (
+          <button
+            type="button"
+            data-recibido=""
+            className={claseBoton}
+            disabled={recibiendo}
+            aria-busy={recibiendo || undefined}
+            onClick={() => b.destino.tipo === "recibir" && recibir(b.destino.entregaId)}
+          >
+            {recibiendo ? "Guardando…" : b.texto}
+          </button>
+        ) : b.destino.tipo === "ruta" ? (
           <EnlaceTransicion
             href={b.destino.href}
             transicion="presentar"
@@ -131,8 +167,6 @@ export function TarjetaAhoraVista({
             onClick={() => {
               const d = b.destino;
               if (d.tipo === "ficha") alAbrirFicha(d.estanciaId);
-              else if (d.tipo === "mis_pacientes") alVerMisPacientes();
-              else router.push(d.href);
             }}
           >
             {b.texto}

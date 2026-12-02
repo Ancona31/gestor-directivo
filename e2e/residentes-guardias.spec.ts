@@ -388,6 +388,58 @@ test("una sola entrega por relevo: ya cerrada, el botón desaparece y dice «Ya 
   ).toBe("1");
 });
 
+test("«Recibido» desde la tarjeta «Ahora» de Hoy: un toque, sin abrir la entrega (e1 + e2)", async ({
+  page,
+}) => {
+  const { j, residenteB } = await conDosGuardias();
+  const recibe = guardiaQueRecibe();
+  const entrega = recibe === "A" ? "B" : "A";
+  const quienCierra = entrega === "A" ? j.residente : residenteB;
+  const deLaQueRecibe = recibe === "A" ? j.residente : residenteB;
+  // Ya cerrada por la guardia que entrega (como en la prueba anterior, sin depender de la hora).
+  psql(`insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia, guardia_desde,
+                                             entrega_por, pacientes, entregada_en)
+        select s.unidad_id, s.id, gen_random_uuid(), app.guardia_desde(), p.id, 0, now()
+          from public.servicios s join public.personal p on p.servicio_id = s.id
+         where s.id = '${j.servicioId}' and p.nombre_completo = '${quienCierra}'`);
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, deLaQueRecibe)}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  // La tarjeta «Ahora» (escalón de la entrega) ofrece «Recibido» como su único botón relleno.
+  const ahora = page.locator("[data-ahora]");
+  await expect(ahora).toHaveAttribute("data-ahora", "entrega");
+  await expect(ahora).toContainText(
+    new RegExp(`La Guardia ${entrega} entregó el piso a las \\d{2}:\\d{2}`),
+  );
+  await expect(page.locator("#contenido .bg-acento-solido:visible")).toHaveCount(1);
+  const recibido = ahora.locator("[data-recibido]");
+  await esperarHidratacion(recibido);
+  await recibido.click();
+  await expect
+    .poll(() =>
+      psql(`select p.nombre_completo from public.acuses_entrega a
+              join public.personal p on p.id = a.recibio_por
+             where a.servicio_id = '${j.servicioId}'`),
+    )
+    .toBe(deLaQueRecibe);
+  // Dado el acuse, la tarjeta pasa al siguiente escalón y la entrega lo dice.
+  await expect(page.locator("[data-recibido]")).toHaveCount(0);
+  await expect(ahora).not.toHaveAttribute("data-ahora", "entrega");
+  await page.goto("/hoy/entrega");
+  await expect(page.locator("[data-acuse-entrega='recibida']:visible").first()).toContainText(
+    new RegExp(`Recibida por ${deLaQueRecibe} a las \\d{2}:\\d{2}`),
+  );
+  // La guardia que entrega no ve «Recibido» (es de la que entra).
+  const otra = await page
+    .context()
+    .browser()!
+    .newPage({ extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() } });
+  await otra.goto(`/e/${await crearEnlacePersona(j.servicioId, quienCierra)}`);
+  await expect(otra).toHaveURL(/\/hoy$/);
+  await expect(otra.locator("[data-ahora]")).toBeVisible();
+  await expect(otra.locator("[data-recibido]")).toHaveCount(0);
+  await otra.close();
+});
+
 test("si toda la guardia que entrega faltó, la cierra la guardia que recibe y queda anotado", async ({
   page,
 }) => {

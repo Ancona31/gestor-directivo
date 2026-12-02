@@ -292,6 +292,10 @@ test("«Sigue igual» de un toque en «Sin actualizar hoy», con quién, Deshace
   await boton.click(); // 1 toque
   await expect(resultado(page)).toHaveText("Sigue igual");
   await expect(barra(page).getByRole("button", { name: "Deshacer" })).toBeVisible();
+  // La barra no compite con la tarjeta «Ahora» de Hoy (integración e1 + e3): un solo relleno.
+  expect(
+    await page.locator(":is(button, a).bg-acento-solido:not(.sr-only):visible").count(),
+  ).toBeLessThanOrEqual(1);
   await captura(page, "09-sigue-igual-barra-390");
   let [a] = await actualizacionesDe(estanciaId);
   expect(a).toMatchObject({ valor: "sigue_igual", origen: "un_toque", anulada_en: null });

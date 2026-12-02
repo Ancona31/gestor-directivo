@@ -112,7 +112,7 @@ export async function leerGuardiaYVentana(
   if (guardia.error || !guardia.data) return { guardia: null, ventana: null };
   const g = guardia.data as unknown as Omit<GuardiaEn, "entrega">;
   const e = estado.error || !estado.data ? null : (estado.data as unknown as EstadoEntrega);
-  const ventana = e ? ventanaDeEntrega(g.relevo?.corte, e.limite) : null;
+  const ventana = e ? ventanaDeEntrega(g.relevo?.corte, e.limite, e.inicio) : null;
   if (!g.configurada) return { guardia: null, ventana };
   return { guardia: { ...g, entrega: e }, ventana };
 }

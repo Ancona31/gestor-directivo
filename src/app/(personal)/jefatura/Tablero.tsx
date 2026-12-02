@@ -31,7 +31,7 @@ import { ventanaDeEntrega, type VentanaEntrega } from "@/lib/dominio/entrega";
  * (última, anterior, «No se entregó» del mes) se ve siempre; solo el enlace depende de la hora.
  */
 const ventanaDe = (g: GuardiaEn | null | undefined): VentanaEntrega | null | undefined =>
-  g ? ventanaDeEntrega(g.relevo.corte, g.entrega?.limite) : undefined;
+  g ? ventanaDeEntrega(g.relevo.corte, g.entrega?.limite, g.entrega?.inicio) : undefined;
 
 const RUTA_HOY = "/hoy";
 const RUTA_CENSO = "/censo";

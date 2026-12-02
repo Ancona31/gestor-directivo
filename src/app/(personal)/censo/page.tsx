@@ -46,6 +46,8 @@ async function ContenidoCenso({ searchParams }: Pick<PageProps<"/censo">, "searc
     searchParams,
   ]);
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
+  // «Ver mis pacientes» de Hoy: solo un indicador; quién es «mío» lo decide la sesión.
+  const mios = params.mios === "1";
   return (
     <MarcoPiso
       activo="/censo"
@@ -62,6 +64,7 @@ async function ContenidoCenso({ searchParams }: Pick<PageProps<"/censo">, "searc
           tipo={quien.tipo ?? null}
           yo={captura.personalId}
           pacienteInicial={paciente}
+          misPacientesInicial={mios}
         />
       ) : (
         <Pantalla titulo="Censo">

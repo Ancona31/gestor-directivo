@@ -108,8 +108,12 @@ test.describe("teléfono", () => {
       const volver = page.getByRole("link", { name: "Configuración", exact: true });
       await expect(volver).toBeVisible();
       // Área táctil de al menos 44 px (el botón mide 36 y su ::after lo agranda 4 px por lado).
-      const caja = await volver.boundingBox();
-      expect(caja!.height + 8).toBeGreaterThanOrEqual(44);
+      // Se mide con espera: la pantalla de carga (Suspense) ya trae el mismo «‹ Configuración» y
+      // React 19 revela el contenido un momento después de `load` (agrupa las revelaciones); si se
+      // mide el enlace de la carga justo cuando se reemplaza, `boundingBox()` da null.
+      await expect
+        .poll(async () => ((await volver.boundingBox())?.height ?? 0) + 8)
+        .toBeGreaterThanOrEqual(44);
       await volver.click();
       await expect(page).toHaveURL(/\/jefatura\/configuracion$/);
       await expect(page.getByRole("heading", { level: 1, name: "Configuración" })).toBeVisible();

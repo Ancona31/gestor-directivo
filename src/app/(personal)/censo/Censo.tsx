@@ -478,6 +478,11 @@ export function Censo(props: {
   /** Id de personal de quien mira (de la sesión): sus pacientes como tratante. */
   yo?: string | null;
   pacienteInicial: string | null;
+  /**
+   * Abrir con «Mis pacientes» puesto (`/censo?mios=1`, desde «Ver mis pacientes» de Hoy). Solo un
+   * indicador: quién es «mío» lo dice la sesión, nunca la URL.
+   */
+  misPacientesInicial?: boolean;
 }) {
   return (
     <ProveedorPiso
@@ -503,6 +508,7 @@ function Contenido({
   tipo = null,
   yo = null,
   pacienteInicial,
+  misPacientesInicial = false,
 }: {
   censo: CensoDelDia;
   egresos: EgresosDeHoy | null;
@@ -511,6 +517,11 @@ function Contenido({
   tipo?: "jefe" | "medico_base" | "residente" | null;
   yo?: string | null;
   pacienteInicial: string | null;
+  /**
+   * Abrir con «Mis pacientes» puesto (`/censo?mios=1`, desde «Ver mis pacientes» de Hoy). Solo un
+   * indicador: quién es «mío» lo dice la sesión, nunca la URL.
+   */
+  misPacientesInicial?: boolean;
 }) {
   const piso = usePiso();
   const mando = useTeclaMando();
@@ -528,7 +539,9 @@ function Contenido({
     [censo.pacientes, yo],
   );
   const puedeMios = !!yo && (tipo === "medico_base" || (tipo === "jefe" && misPropios > 0));
-  const [mios, setMios] = useState(() => tipo === "medico_base" && misPropios > 0);
+  const [mios, setMios] = useState(
+    () => misPropios > 0 && (tipo === "medico_base" || (misPacientesInicial && puedeMios)),
+  );
   // Teléfono: mientras se busca, se esconden cifras y chips y la búsqueda sube bajo la barra, para
   // que los resultados no queden bajo el teclado (mesa de Piso, flujo 2).
   const [buscando, setBuscando] = useState(false);

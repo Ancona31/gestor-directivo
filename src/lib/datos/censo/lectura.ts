@@ -275,13 +275,27 @@ export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
     secciones: (EntregaDeGuardiaCrudo["secciones"][number] & { suplencias: (string | null)[] })[];
   }
 > {
-  const { data, error } = await cliente.schema("app").rpc("entrega_de_guardia");
+  // A quién asignó el médico de base cada pendiente (0352), como en el censo: la tarjeta dice
+  // «Para ti · lo pidió…» o «Solicitado por… · para R2 Tun» con el mismo `textoPendiente`.
+  const [{ data, error }, asignaciones] = await Promise.all([
+    cliente.schema("app").rpc("entrega_de_guardia"),
+    leerAsignaciones(cliente),
+  ]);
   if (error) throw errorCenso(error);
   const e = data as unknown as EntregaDeGuardiaCrudo;
   return {
     ...e,
     secciones: e.secciones.map((s) => ({
       ...s,
+      pacientes: asignaciones.size
+        ? s.pacientes.map((p) => ({
+            ...p,
+            pendientes: p.pendientes.map((x) => {
+              const asignacion = asignaciones.get(x.id);
+              return asignacion ? { ...x, asignacion } : x;
+            }),
+          }))
+        : s.pacientes,
       suplencias: s.pacientes.map((p) => textoSuplencia(p.suplencia ?? null)),
     })),
   };

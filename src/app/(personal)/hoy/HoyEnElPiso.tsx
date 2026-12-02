@@ -45,12 +45,7 @@ import {
   type TipoPendiente,
   type TipoPendienteConFoto,
 } from "@/lib/dominio/censo";
-import {
-  tarjetaAhora,
-  misPacientes,
-  type PacienteParaAhora,
-  type Rol,
-} from "@/lib/dominio/hoy/ahora";
+import { tarjetaAhora, type PacienteParaAhora, type Rol } from "@/lib/dominio/hoy/ahora";
 import {
   caderasEsperando,
   gruposConPendientes,
@@ -210,6 +205,23 @@ function Contenido({
     [censo.pacientes],
   );
   const elegido = activa ? (porId.get(activa) ?? null) : null;
+  // La leyenda de los pendientes que pide el médico de base (0352: «Solicitado por…», «Para ti · lo
+  // pidió…») viaja con el censo (datos y asignación); la lectura de Hoy solo trae id y tipo. Se
+  // juntan aquí para que las listas digan lo mismo que la ficha (`textoPendiente`).
+  const leyendas = useMemo(
+    () =>
+      new Map(
+        censo.pacientes.flatMap((p) =>
+          p.pendientes.map((x) => [x.id, { datos: x.datos, asignacion: x.asignacion }] as const),
+        ),
+      ),
+    [censo.pacientes],
+  );
+  const textoConLeyenda = (x: {
+    pendiente_id: string;
+    tipo: TipoPendiente;
+    descripcion: string | null;
+  }) => textoPendiente({ ...x, ...leyendas.get(x.pendiente_id) });
   const borrador = useBorradorAMedias(miId);
 
   // Pendientes por tipo: los tipos en cero no se muestran (respuesta del 2 dic, mañana).
@@ -285,11 +297,15 @@ function Contenido({
             entrega: e.entrega.nombre,
             recibe: e.recibe.nombre,
             limite: e.limite ? hora(e.limite) : null,
+            // «Recibido» de la guardia que entra (0330): ya cerrada y la base dice que puedo.
+            porRecibir:
+              e.cerrada && e.puedo_recibir && !e.cerrada.recibida
+                ? { entregaId: e.cerrada.id, hora: hora(e.cerrada.entregada_en) }
+                : null,
           }
         : null,
     pacientes: paraAhora,
   });
-  const mios = misPacientes(paraAhora, miId).mios;
 
   function filaCenso(p: PacienteDelCenso, detalle: string): FilaPaciente {
     return {
@@ -518,21 +534,6 @@ function Contenido({
         })),
       };
     }
-    if (clave === "mios") {
-      return {
-        titulo: "Tus pacientes",
-        icono: "personas",
-        color: "azul",
-        vacio: "Hoy no tienes pacientes a tu cargo.",
-        filas: mios.map((m) => {
-          const p = porId.get(m.estanciaId)!;
-          return filaCenso(
-            p,
-            [m.siguientePaso.texto, m.siguientePaso.detalle].filter(Boolean).join(" · "),
-          );
-        }),
-      };
-    }
     if (clave === "nuevos") {
       return {
         titulo: "Pendientes nuevos",
@@ -547,7 +548,7 @@ function Contenido({
               estanciaId: x.estancia_id,
               nombre: x.nombre,
               cama: x.cama,
-              detalle: textoPendiente(x),
+              detalle: textoConLeyenda(x),
               nuevo: Boolean(x.nuevo),
               delJefe: Boolean(x.del_jefe),
               desde: x.nacio_en ?? x.creado_en ?? null,
@@ -570,7 +571,7 @@ function Contenido({
         color: ig.color,
         vacio: "Nada pendiente de este tipo.",
         filas: (g?.pacientes ?? []).map((x) => {
-          const texto = textoPendiente(x);
+          const texto = textoConLeyenda(x);
           return {
             clave: x.pendiente_id,
             estanciaId: x.estancia_id,
@@ -1482,12 +1483,7 @@ function Contenido({
         >
           <div className="flex flex-col gap-6 pb-8 lg:gap-3">
             <AvisoSesionVencida esJefe={esJefe} />
-            <TarjetaAhoraVista
-              t={ahora}
-              soloLectura={rol === "jefe"}
-              alAbrirFicha={abrirFicha}
-              alVerMisPacientes={() => setLista("mios")}
-            />
+            <TarjetaAhoraVista t={ahora} soloLectura={rol === "jefe"} alAbrirFicha={abrirFicha} />
             {/* Aquí irá la franja fija de prioritarios del jefe (etapa 1 de la pendientera): los
                 que lleva otra persona, en una línea. El escalón 1 de `tarjetaAhora` ya la espera. */}
             <div
