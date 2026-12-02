@@ -334,7 +334,8 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
     {
       clave: "estado",
       titulo: "Estado",
-      ancho: 186,
+      // Cabe completo el chip más largo («Listo para programar») con el semáforo delante.
+      ancho: 220,
       // Ordena por el recorrido del paciente (grupos por estado), no alfabético.
       valor: (p) =>
         `${p.grave ? "a" : "b"}${String.fromCharCode(97 + ORDEN_ESTADO.indexOf(p.estadoEfectivo))}-${p.cama ?? "zzz"}`,
