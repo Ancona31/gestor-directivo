@@ -923,6 +923,9 @@ export type Database = {
 "inicio_entrega":
 { Args: { "p_corte": string,"p_servicio": string }; Returns: string
                            },
+"inicio_guardia_del_relevo":
+{ Args: { "p_corte": string,"p_servicio": string }; Returns: string
+                           },
 "insertar_archivo":
 { Args: { "p_bytes": number,"p_creado_por": string,"p_mime": string,"p_recurso_id": string,"p_recurso_tipo": string,"p_servicio": string,"p_tipo": Database["public"]['Enums']["tipo_archivo"] }; Returns: Database["public"]['Tables']["archivos"]['Row']
                           SetofOptions: {
@@ -1120,6 +1123,11 @@ export type Database = {
                            },
 "pendientes_con_foto":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: (Database["public"]['Enums']["tipo_pendiente"])[]
+                           },
+"periodo_de_la_entrega":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "corte": string,"desde": string,"hasta": string
+            }[]
                            },
 "persona_apariencia":
 { Args: Record<PropertyKey, never>; Returns: string

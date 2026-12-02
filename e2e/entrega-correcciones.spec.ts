@@ -1,6 +1,6 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
-import { instanteDelRelevo, relojALas, relojEnVentanaEntrega } from "./apoyo/entrega";
+import { enLaEntrega, instanteDelRelevo, relojALas, relojEnVentanaEntrega } from "./apoyo/entrega";
 import { pacienteEn } from "./apoyo/salidas";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
@@ -224,11 +224,13 @@ test.describe("puntos 26 a 30: la entrega", () => {
       nombre: `Paciente Prueba Chips ${s.sufijo}`,
       cama: "305",
       pendientes: ["rx_control", "curacion"],
+      ingresoEn: enLaEntrega(s.servicioId, 20),
     });
     await pacienteEn(s, {
       nombre: `Paciente Prueba Curación ${s.sufijo}`,
       cama: "312",
       pendientes: ["curacion"],
+      ingresoEn: enLaEntrega(s.servicioId, 10),
     });
     await relojEnVentanaEntrega(page, s.servicioId);
     await entrarComoResidente(page, s);

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
+import { enLaEntrega } from "./apoyo/entrega";
 import { camasDelCatalogo, estancia, fijarUnidadesDestino, pacienteEn } from "./apoyo/salidas";
 
 /**
@@ -340,9 +341,23 @@ test("entrega de guardia: sección «Fuera de la unidad» entre detenidos y labo
   page,
 }) => {
   const s = await sembrarCensoIngreso();
-  const fuera = await pacienteEn(s, { nombre: `Paciente Prueba Afuera ${s.sufijo}`, cama: "301" });
-  const volvio = await pacienteEn(s, { nombre: `Paciente Prueba Volvio ${s.sufijo}`, cama: "302" });
-  await pacienteEn(s, { nombre: `Paciente Prueba Quieto ${s.sufijo}`, cama: "303" });
+  // Todo en la guardia que se entrega (0331), a cualquier hora en que corra la prueba.
+  const en = (min: number) => enLaEntrega(s.servicioId, min);
+  const fuera = await pacienteEn(s, {
+    nombre: `Paciente Prueba Afuera ${s.sufijo}`,
+    cama: "301",
+    ingresoEn: en(120),
+  });
+  const volvio = await pacienteEn(s, {
+    nombre: `Paciente Prueba Volvio ${s.sufijo}`,
+    cama: "302",
+    ingresoEn: en(110),
+  });
+  await pacienteEn(s, {
+    nombre: `Paciente Prueba Quieto ${s.sufijo}`,
+    cama: "303",
+    ingresoEn: en(100),
+  });
   // Con el teléfono de un médico de base (el enlace del residente lo usa la página).
   const c = await dispositivoDe(s.servicioId, s.medicos[0].nombre);
   const llamar = async (nombre: string, args: Record<string, unknown>) => {
@@ -354,14 +369,16 @@ test("entrega de guardia: sección «Fuera de la unidad» entre detenidos y labo
     p_destino: "HGZ de prueba 1",
     p_motivo: "estudio",
     p_guarda_cama: true,
+    p_salio_en: en(60),
   });
   await llamar("fn_sale_de_unidad", {
     p_estancia: volvio.estanciaId,
     p_destino: "UMAE de prueba",
     p_motivo: "interconsulta",
     p_guarda_cama: true,
+    p_salio_en: en(50),
   });
-  await llamar("fn_regreso_a_unidad", { p_estancia: volvio.estanciaId });
+  await llamar("fn_regreso_a_unidad", { p_estancia: volvio.estanciaId, p_regreso_en: en(30) });
   await entrarComoResidente(page, s);
   await page.goto("/hoy/entrega");
   await page.waitForLoadState("load");

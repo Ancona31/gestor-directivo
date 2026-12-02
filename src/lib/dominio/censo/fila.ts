@@ -476,7 +476,11 @@ export interface VigilarEntrega {
 }
 
 export interface EntregaDeGuardiaCrudo {
-  guardia: { fecha: string; desde: string; hasta: string };
+  /**
+   * El periodo de la guardia que se entrega (0331): de las 07:00 del día anterior al corte a las
+   * 07:00 del corte (`corte`, AAAA-MM-DD), no la guardia en curso.
+   */
+  guardia: { fecha: string; desde: string; hasta: string; corte?: string | null };
   generado_en: string;
   secciones: {
     clave: SeccionEntrega;

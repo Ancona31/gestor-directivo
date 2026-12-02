@@ -17,6 +17,7 @@ import {
   prepararCongelado,
   soltar,
 } from "./apoyo/congelar";
+import { enLaEntrega } from "./apoyo/entrega";
 import { pacienteEn } from "./apoyo/salidas";
 import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
 
@@ -80,7 +81,12 @@ async function entrega(ctx: BrowserContext) {
   const page = await ctx.newPage();
   const s = await sembrarCensoIngreso();
   for (const [i, nombre] of ["Paciente Prueba Limpio Uno", "Paciente Prueba Limpio Dos"].entries())
-    await pacienteEn(s, { nombre: `${nombre} ${s.sufijo}`, cama: `31${i}-A` });
+    // En la guardia que se entrega (0331), a cualquier hora en que corra la prueba.
+    await pacienteEn(s, {
+      nombre: `${nombre} ${s.sufijo}`,
+      cama: `31${i}-A`,
+      ingresoEn: enLaEntrega(s.servicioId, 20 - i),
+    });
   await entrarComoResidente(page, s);
   await page.goto("/hoy/entrega");
   // Sin portadas (2 dic): la entrega abre en el primer paciente.

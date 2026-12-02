@@ -361,8 +361,14 @@ begin
   assert jsonb_array_length(sec -> 'pacientes') = 1, sec::text;  -- o2 egresó; mi nunca salió
   p := sec -> 'pacientes' -> 0;
   assert p ->> 'estancia_id' = pg_temp.k('o1')::text and p -> 'fuera' ->> 'id' = pg_temp.k('s3')::text, p::text;
-  assert jsonb_array_length(p -> 'salidas_guardia') = 1 and p -> 'salidas_guardia' -> 0 ->> 'id' = pg_temp.k('s2')::text,
-         p -> 'salidas_guardia';
+  -- 0331: el regreso cuenta en la guardia que se entrega (de las 07:00 del día anterior al corte a
+  -- las 07:00 del corte); de 07:00 a 19:00, el de ahora ya es de la siguiente entrega.
+  if now() < (select hasta from app.periodo_de_la_entrega()) then
+    assert jsonb_array_length(p -> 'salidas_guardia') = 1 and p -> 'salidas_guardia' -> 0 ->> 'id' = pg_temp.k('s2')::text,
+           p -> 'salidas_guardia';
+  else
+    assert jsonb_array_length(p -> 'salidas_guardia') = 0, p -> 'salidas_guardia';
+  end if;
 end $$;
 do $$
 begin

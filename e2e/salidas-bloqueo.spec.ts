@@ -8,6 +8,7 @@ import {
   sesionesDe,
 } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
+import { enLaEntrega } from "./apoyo/entrega";
 import { pacienteEn } from "./apoyo/salidas";
 
 /**
@@ -82,8 +83,17 @@ test("egreso a medias: tras el bloqueo vuelve al mismo paso con lo elegido", asy
 
 test("entrega a medias: tras el bloqueo vuelve al mismo paciente", async ({ page }) => {
   const s = await sembrarCensoIngreso();
-  await pacienteEn(s, { nombre: `Paciente Prueba Entrega A ${s.sufijo}`, cama: "241" });
-  await pacienteEn(s, { nombre: `Paciente Prueba Entrega B ${s.sufijo}`, cama: "242" });
+  // En la guardia que se entrega (0331), en este orden, a cualquier hora en que corra la prueba.
+  await pacienteEn(s, {
+    nombre: `Paciente Prueba Entrega A ${s.sufijo}`,
+    cama: "241",
+    ingresoEn: enLaEntrega(s.servicioId, 20),
+  });
+  await pacienteEn(s, {
+    nombre: `Paciente Prueba Entrega B ${s.sufijo}`,
+    cama: "242",
+    ingresoEn: enLaEntrega(s.servicioId, 10),
+  });
   await entrarComoResidente(page, s);
   await page.goto("/hoy/entrega");
   // Sin portada (2 dic): el primer «Siguiente» ya lleva al segundo paciente.

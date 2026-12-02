@@ -280,7 +280,9 @@ begin
   r := app.fn_entregar_guardia(clave, 7, '{"ingresos": 2, "altas": 5}');
   select * into e from public.entregas_guardia where id = (r ->> 'id')::uuid;
   assert e.entrega_por = '00000000-0000-0000-0000-0000000093c2' and e.recibe_id is null
-     and e.pacientes = 7 and e.secciones ->> 'altas' = '5' and e.guardia_desde = app.guardia_desde()
+     and e.pacientes = 7 and e.secciones ->> 'altas' = '5'
+     -- 0331: el inicio de la guardia que entrega (07:00 del día anterior al corte).
+     and e.guardia_desde = (select desde from app.periodo_de_la_entrega())
      and e.entrega_sesion = '00000000-0000-0000-0000-0000000093d1'
      and e.guardia_entrega_id is not null and e.guardia_recibe_id is not null;
   assert (app.fn_entregar_guardia(clave) ->> 'id')::uuid = e.id, 'misma clave: la misma entrega';

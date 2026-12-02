@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
-import { cierreAbiertoEnBD, relojALas, relojEnVentanaEntrega } from "./apoyo/entrega";
+import { cierreAbiertoEnBD, enLaEntrega, relojALas, relojEnVentanaEntrega } from "./apoyo/entrega";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { pacienteEn } from "./apoyo/salidas";
 import {
@@ -43,7 +43,8 @@ async function conUnGrave() {
   const grave = `Paciente Prueba Grave ${s.sufijo}`;
   const ingreso = `Paciente Prueba Ingreso ${s.sufijo}`;
   const g = await pacienteEn(s, { nombre: grave, cama: "301", ingresoHaceHoras: 72 });
-  await pacienteEn(s, { nombre: ingreso, cama: "302" });
+  // Ingresó en la guardia que se entrega (0331), a cualquier hora en que corra la prueba.
+  await pacienteEn(s, { nombre: ingreso, cama: "302", ingresoEn: enLaEntrega(s.servicioId) });
   const c = await dispositivoDe(s.servicioId, s.residente);
   const { error } = await c.schema("app").rpc("fn_marcar_grave", {
     p_estancia: g.estanciaId,

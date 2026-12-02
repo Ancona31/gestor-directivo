@@ -481,6 +481,9 @@ begin
     ('app.fn_acusar_entrega(uuid)', '{authenticated}'),
     ('app.fn_guardar_vigilar(uuid, text[], text)', '{authenticated}'),
     ('app.vigilar_del_relevo()', '{authenticated}'),
+    -- El periodo de la entrega es el del relevo (0331).
+    ('app.periodo_de_la_entrega()', '{authenticated}'),
+    ('app.inicio_guardia_del_relevo(uuid, date)', '{}'),
     -- Egresos del día natural en el censo (0221) y entregas no hechas del mes (0222).
     ('app.egresos_de_hoy()', '{authenticated}'),
     ('app.egresos_de_la_guardia()', '{authenticated}'),

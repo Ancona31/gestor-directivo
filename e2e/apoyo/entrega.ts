@@ -43,6 +43,23 @@ export function cierreAbiertoEnBD(servicioId: string): boolean {
   return v.ahora >= v.inicio && v.ahora < v.fin - 60_000;
 }
 
+/**
+ * Un instante (ISO) de la guardia que se entrega ahora (0331: de las 07:00 del día anterior al
+ * corte a las 07:00 del corte, zona de la unidad): `minutosAntes` antes de ahora o, de 07:00 a
+ * 19:00 (cuando lo de ahora ya es de la guardia entrante), antes de las 05:00 del corte. Para que
+ * lo que una prueba crea «ahora» caiga en la entrega a cualquier hora.
+ */
+export function enLaEntrega(servicioId: string, minutosAntes = 5): string {
+  const s = uuid(servicioId);
+  if (!Number.isInteger(minutosAntes) || minutosAntes < 0) throw new Error("minutos inválidos");
+  return psql(`
+    with z as (select coalesce(app.zona_horaria_servicio('${s}'), 'UTC') as z),
+         c as (select ((now() at time zone z.z) + interval '5 hours')::date as d, z.z from z)
+    select to_json(least(now(), (c.d + time '05:00') at time zone c.z)
+                   - interval '${minutosAntes} minutes')#>>'{}'
+      from c`);
+}
+
 /** Instante de pared «HH:MM» del día del relevo de ahora (zona de la unidad). */
 export function instanteDelRelevo(servicioId: string, hhmm: string): number {
   if (!/^\d{2}:\d{2}$/.test(hhmm)) throw new Error("hora inválida");

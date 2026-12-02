@@ -444,9 +444,12 @@ begin
   assert (select array_agg(x ->> 'clave' order by o) from jsonb_array_elements(g -> 'secciones') with ordinality s (x, o))
        = array['graves', 'ingresos', 'posoperados', 'altas', 'prealtas', 'detenidos', 'fuera', 'laboratorios'], 'orden fijo';
   -- 0330: «graves» va primero; el ingreso, en la suya (o en graves si está grave).
-  assert (select bool_or(p ->> 'manejo_inicial' = 'Férula posterior')
+  -- 0331: el ingreso de ahora es de la guardia que se entrega solo antes de las 07:00 del corte;
+  -- de 07:00 a 19:00 es de la guardia entrante (la siguiente entrega).
+  assert coalesce((select bool_or(p ->> 'manejo_inicial' = 'Férula posterior')
             from jsonb_array_elements(g -> 'secciones') s, jsonb_array_elements(s -> 'pacientes') p
-           where s ->> 'clave' in ('graves', 'ingresos')), 'presentación del ingreso';
+           where s ->> 'clave' in ('graves', 'ingresos')), false)
+         = (now() < (select hasta from app.periodo_de_la_entrega())), 'presentación del ingreso';
 end $$;
 -- Otro servicio, jefe ajeno y anónimo: nada
 select pg_temp.como('00000000-0000-0000-0000-0000000000d2');

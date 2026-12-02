@@ -102,6 +102,13 @@ select p.unidad_id, p.servicio_id, p.id,
        app.dia_de_guardia(now()) - 30
   from public.personal p join relevos r on r.servicio = p.servicio_id
  where p.id::text like '00000000-0000-0000-0000-0000000330e%';
+-- Un instante de la guardia que se entrega (0331: de las 07:00 del día anterior al corte a las
+-- 07:00 del corte): 5 min antes de ahora o, de 07:00 a 19:00, las 05:00 del corte.
+create temp table en_guardia as
+  select least(now() - interval '5 minutes',
+               (r.corte + time '05:00') at time zone u.zona_horaria) as t
+    from relevos r join public.unidades u on u.id = '00000000-0000-0000-0000-0000000330a1'
+   where r.servicio = '00000000-0000-0000-0000-0000000330b1';
 -- En B toda la guardia que entrega (solo e4) faltó su día de guardia: la cierra la que recibe.
 insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
 select '00000000-0000-0000-0000-0000000330a2', r.servicio, '00000000-0000-0000-0000-0000000330e4',
@@ -117,7 +124,7 @@ select (app.canjear_enlace((select b from tok), ('00000000-0000-0000-0000-000000
   from generate_series(904, 905) n;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
-grant select on relevos to authenticated;
+grant select on relevos, en_guardia to authenticated;
 
 -- ── 0. Privilegios y tablas ────────────────────────────────────────────────────
 do $$
@@ -175,9 +182,9 @@ select pg_temp.como('00000000-0000-0000-0000-000000033901');
 -- g1: grave que ingresó en la guardia (sería «Ingresos»); g2: grave de días (no cae en ninguna
 -- sección); n1: ingreso de la guardia no grave.
 insert into k values
-  ('g1', pg_temp.ingresar('Grave Ingreso', '3300000011', '302', now())),
+  ('g1', pg_temp.ingresar('Grave Ingreso', '3300000011', '302', (select t from en_guardia))),
   ('g2', pg_temp.ingresar('Grave Viejo', '3300000012', '301', now() - interval '5 days')),
-  ('n1', pg_temp.ingresar('No Grave', '3300000013', '303', now()));
+  ('n1', pg_temp.ingresar('No Grave', '3300000013', '303', (select t from en_guardia)));
 select app.fn_marcar_grave(pg_temp.k('g1'), true, 'Sangrado activo');
 select app.fn_marcar_grave(pg_temp.k('g2'), true, 'Delirium');
 select pg_temp.como('00000000-0000-0000-0000-000000033905');

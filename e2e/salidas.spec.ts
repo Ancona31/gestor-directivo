@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
-import { cierreAbiertoEnBD, relojEnVentanaEntrega } from "./apoyo/entrega";
+import { cierreAbiertoEnBD, enLaEntrega, relojEnVentanaEntrega } from "./apoyo/entrega";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
 import {
   actualizaciones,
@@ -378,12 +378,22 @@ test("entrega de guardia: una tarjeta por paciente (sin portadas), ‹ regresa y
   page,
 }) => {
   const s = await preparar();
-  await pacienteEn(s, { nombre: `Paciente Prueba Entrega Uno ${s.sufijo}`, cama: "220" });
-  await pacienteEn(s, { nombre: `Paciente Prueba Entrega Dos ${s.sufijo}`, cama: "221" });
+  // Ingresaron en la guardia que se entrega (0331), a cualquier hora en que corra la prueba.
+  await pacienteEn(s, {
+    nombre: `Paciente Prueba Entrega Uno ${s.sufijo}`,
+    cama: "220",
+    ingresoEn: enLaEntrega(s.servicioId, 30),
+  });
+  await pacienteEn(s, {
+    nombre: `Paciente Prueba Entrega Dos ${s.sufijo}`,
+    cama: "221",
+    ingresoEn: enLaEntrega(s.servicioId, 20),
+  });
   await pacienteEn(s, {
     nombre: `Paciente Prueba Entrega Alta ${s.sufijo}`,
     cama: "222",
     estado: "listo_para_alta",
+    ingresoEn: enLaEntrega(s.servicioId, 10),
   });
   // La base solo acepta el cierre de las 05:00 al corte (0330): de noche no se puede cerrar.
   test.skip(!cierreAbiertoEnBD(s.servicioId), "La base está fuera del horario de la entrega");
@@ -467,7 +477,11 @@ test("entrega: la tarjeta muestra «Radiografías 1»; abre el estudio sin salir
 }) => {
   const s = await preparar();
   const nombre = `Paciente Prueba Imagen ${s.sufijo}`;
-  const { estanciaId } = await pacienteEn(s, { nombre, cama: "230" });
+  const { estanciaId } = await pacienteEn(s, {
+    nombre,
+    cama: "230",
+    ingresoEn: enLaEntrega(s.servicioId),
+  });
   // Un JPEG generado en el navegador (cuadro gris con una línea): nada de una persona.
   const base64 = await page.evaluate(() => {
     const c = document.createElement("canvas");

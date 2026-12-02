@@ -9,7 +9,12 @@ import {
   sembrarCensoIngreso,
   type ServicioCenso,
 } from "./apoyo/censo";
-import { cierreAbiertoEnBD, relojEnVentanaEntrega, ventanaEntregaBD } from "./apoyo/entrega";
+import {
+  cierreAbiertoEnBD,
+  enLaEntrega,
+  relojEnVentanaEntrega,
+  ventanaEntregaBD,
+} from "./apoyo/entrega";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
@@ -404,7 +409,10 @@ test.describe("entrega (D7, D13, franja)", () => {
     browser,
   }) => {
     const s = await sembrarCensoIngreso();
-    await ingresoConPreguntas(s, `Paciente Prueba Corte ${s.sufijo}`);
+    // En la guardia que se entrega (0331), a cualquier hora en que corra la prueba.
+    await ingresoConPreguntas(s, `Paciente Prueba Corte ${s.sufijo}`, {
+      p_ingreso_en: enLaEntrega(s.servicioId),
+    });
     // La base dice si ya abrió (0330, 05:00): de noche manda ella y no hay corte que contar.
     test.skip(!cierreAbiertoEnBD(s.servicioId), "La base está fuera del horario de la entrega");
     const v = ventanaEntregaBD(s.servicioId);
@@ -445,6 +453,7 @@ test.describe("entrega (D7, D13, franja)", () => {
     await ingresoConPreguntas(s, nombre, {
       p_estudios_imagen: ["radiografia"],
       p_requiere_protocolo: true,
+      p_ingreso_en: enLaEntrega(s.servicioId),
     });
     // Más residentes en la guardia que entrega, para ver los círculos juntos.
     const g = uuid(

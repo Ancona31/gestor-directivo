@@ -41,6 +41,8 @@ export interface EntregaRegistrada {
   recibida?: AcuseEntrega | null;
   /** Cuántos pacientes llevan «qué vigilar» en esta entrega (0330). */
   vigilar?: number;
+  /** Día del corte del relevo que entregó (AAAA-MM-DD): su periodo, para el historial (0331). */
+  relevo?: string | null;
 }
 
 /** El acuse «Recibido» de una entrega (0330). */
@@ -185,7 +187,7 @@ export async function leerUltimaEntrega(
   const { data, error } = await cliente
     .from("entregas_guardia")
     .select(
-      "id, entregada_en, pacientes, guardia_entrega_id, guardia_recibe_id, cerro_quien_recibe",
+      "id, entregada_en, pacientes, relevo, guardia_entrega_id, guardia_recibe_id, cerro_quien_recibe",
     )
     .order("entregada_en", { ascending: false })
     .limit(1);
@@ -227,6 +229,7 @@ export async function leerUltimaEntrega(
     guardia_entrega: guardia(e.guardia_entrega_id),
     guardia_recibe: guardia(e.guardia_recibe_id),
     cerro_quien_recibe: e.cerro_quien_recibe,
+    relevo: e.relevo,
     recibida,
   };
 }

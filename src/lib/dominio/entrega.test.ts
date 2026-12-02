@@ -9,6 +9,7 @@ import {
   hastaElCambio,
   inicialesDe,
   lineaDeGrupo,
+  textoPeriodoDelRelevo,
   ventanaDeEntrega,
   type PacienteConPendientes,
 } from "./entrega";
@@ -207,5 +208,14 @@ describe("fotos, documentos y radiografías de la tarjeta (punto 27)", () => {
       "Estudios de imagen",
     );
     expect(gruposDeAdjuntos([])).toEqual([]);
+  });
+});
+
+describe("textoPeriodoDelRelevo (0331)", () => {
+  it("de las 07:00 del día anterior al corte a las 07:00 del corte, también al cambiar de mes y año", () => {
+    expect(textoPeriodoDelRelevo("2026-12-02")).toBe("Guardia del 1 dic 07:00 al 2 dic 07:00");
+    expect(textoPeriodoDelRelevo("2027-01-01")).toBe("Guardia del 31 dic 07:00 al 1 ene 07:00");
+    expect(textoPeriodoDelRelevo("2026-03-01")).toBe("Guardia del 28 feb 07:00 al 1 mar 07:00");
+    expect(textoPeriodoDelRelevo(null)).toBe("");
   });
 });

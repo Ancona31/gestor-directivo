@@ -54,7 +54,11 @@ import {
   guardarVigilarAccion,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import type { EntregaRegistrada, EstadoEntrega, RelevoDeLaEntrega } from "@/lib/datos/guardias";
-import { concentradoDePendientes, corteDeLaEntrega } from "@/lib/dominio/entrega";
+import {
+  concentradoDePendientes,
+  corteDeLaEntrega,
+  textoPeriodoDelRelevo,
+} from "@/lib/dominio/entrega";
 import { fechaHoraCorta, lineaDeEntrega, textoAcuse } from "@/lib/dominio/tablero";
 import { useEntregaAbierta } from "@/componentes/navegacion/ventana-entrega";
 import { ConcentradoPendientes } from "./ConcentradoPendientes";
@@ -243,7 +247,11 @@ export function EntregaGuardia({
   const antesDeHora =
     !!relevo && !!estado && !yaCerrada && !corte?.vencida && (!!estado.antes_de_hora || !enHorario);
   const historial = ultima
-    ? `Última: ${lineaDeEntrega({
+    ? `Última: ${
+        ultima.relevo
+          ? `${textoPeriodoDelRelevo(ultima.relevo).replace(/^Guardia/, "guardia")}, `
+          : ""
+      }${lineaDeEntrega({
         entrega: ultima.guardia_entrega?.nombre ?? null,
         recibe: ultima.guardia_recibe?.nombre ?? null,
         en: ultima.entregada_en,
@@ -508,6 +516,12 @@ export function EntregaGuardia({
             </Aviso>
           </div>
         )}
+        {entrega.guardia.corte ? (
+          // El periodo que cubre esta entrega (0331): la guardia que entrega, no la que entra.
+          <p data-periodo-entrega="" className="mx-1.5 mt-3 text-pie text-texto-secundario">
+            {textoPeriodoDelRelevo(entrega.guardia.corte)}
+          </p>
+        ) : null}
         {antesDeHora ? (
           <p data-historial-entrega="" className="mx-1.5 mt-3 text-pie text-texto-secundario">
             {historial}

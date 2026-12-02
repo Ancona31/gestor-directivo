@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { enLaEntrega } from "./apoyo/entrega";
 import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -57,7 +58,9 @@ async function servicio(nombre: string) {
     p_agregado: "1M1950OR",
     p_diagnostico_texto: "Fractura de prueba",
     p_cama: "RC-1",
-  });
+    // En la guardia que se entrega (0331): la prueba de la VPA lo busca en la entrega.
+    p_ingreso_en: enLaEntrega(j.servicioId),
+  } as never);
   if (error) throw new Error(`ingreso: ${error.message}`);
   return { j, dispositivo, estanciaId: (data as { estancia_id: string }).estancia_id };
 }

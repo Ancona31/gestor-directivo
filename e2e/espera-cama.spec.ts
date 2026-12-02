@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import { entrarComoResidente, estanciaDe, nssFicticio, sembrarCensoIngreso } from "./apoyo/censo";
 import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
+import { enLaEntrega } from "./apoyo/entrega";
 
 /**
  * Pacientes esperando cama en Urgencias (0193), contra el Supabase local:
@@ -208,7 +209,8 @@ test("censo, ficha, Hoy y entrega: se lee dónde espera y cuánto; «Asignar cam
   await camasDelCatalogo(s, ["101", "102"]);
   const viejo = `Paciente Prueba Espera Larga ${s.sufijo}`;
   const nuevo = `Paciente Prueba Espera Corta ${s.sufijo}`;
-  const a = await pacienteEn(s, { nombre: viejo });
+  // En la guardia que se entrega (0331), para leerlo en la entrega a cualquier hora.
+  const a = await pacienteEn(s, { nombre: viejo, ingresoEn: enLaEntrega(s.servicioId) });
   const b = await pacienteEn(s, { nombre: nuevo });
   await pacienteEn(s, { nombre: `Paciente Prueba Con Cama ${s.sufijo}`, cama: "102" });
   esperaDesdeHace(a.estanciaId, 19);

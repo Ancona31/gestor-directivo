@@ -311,10 +311,12 @@ begin
   assert exists (select from jsonb_array_elements(f #> '{semaforo,motivos}') m
                   where m ->> 'texto' = 'VPA: no apto · TSH elevada; control tiroideo'), f -> 'semaforo';
   assert f -> 'avisos_programacion' @> '["VPA no apto: TSH elevada; control tiroideo"]'::jsonb;
-  assert (select bool_or(x #>> '{valoraciones,vpa,nota}' = 'TSH elevada; control tiroideo')
+  -- 0331: ingresó ahora; es de la guardia que se entrega solo antes de las 07:00 del corte.
+  assert coalesce((select bool_or(x #>> '{valoraciones,vpa,nota}' = 'TSH elevada; control tiroideo')
             from jsonb_array_elements(app.entrega_de_guardia() -> 'secciones') s,
                  jsonb_array_elements(s -> 'pacientes') x
-           where s ->> 'clave' in ('graves', 'ingresos')), 'en la entrega';
+           where s ->> 'clave' in ('graves', 'ingresos')), false)
+         = (now() < (select hasta from app.periodo_de_la_entrega())), 'en la entrega';
 end $$;
 
 -- ── 2. Pendientes libres, del jefe y novedad ───────────────────────────────────

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { devices, expect, test, webkit, type Page } from "@playwright/test";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
+import { enLaEntrega } from "./apoyo/entrega";
 import { pacienteEn } from "./apoyo/salidas";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
@@ -266,6 +267,25 @@ test("entrega de guardia: sus egresos con la hora real y la marca «registrado d
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const e = await escenario();
+  // La entrega lee los egresos de la guardia que se entrega (0331: de las 07:00 del día anterior
+  // al corte a las 07:00 del corte), no de la que está en curso: dos egresos dentro de ese periodo,
+  // a cualquier hora en que corra la prueba. Uno de hace 3 h más (siempre con su marca).
+  const d = await dispositivoDe(e.s.servicioId, e.s.residente);
+  const enGuardia = { nombre: `Paciente Prueba En Guardia ${e.s.sufijo}` };
+  const tardeGuardia = { nombre: `Paciente Prueba Tarde Guardia ${e.s.sufijo}` };
+  for (const [p, min] of [
+    [enGuardia, 5],
+    [tardeGuardia, 185],
+  ] as const) {
+    const { estanciaId } = await pacienteEn(e.s, { nombre: p.nombre, ingresoHaceHoras: 40 });
+    const { error } = await d.schema("app").rpc("fn_egresar_censo", {
+      p_estancia: estanciaId,
+      p_tipo: "alta",
+      p_medio: "propios_medios",
+      p_egreso_en: enLaEntrega(e.s.servicioId, min),
+    } as never);
+    if (error) throw new Error(`egreso: ${error.message}`);
+  }
   await entrarComoResidente(page, e.s);
   await page.goto("/hoy/entrega");
   const siguiente = page.locator("#f-siguiente");
@@ -277,11 +297,11 @@ test("entrega de guardia: sus egresos con la hora real y la marca «registrado d
     await page.waitForTimeout(300);
   }
   await expect(bloque).toBeVisible();
-  await expect(bloque).toContainText(e.ahora.nombre);
-  // El de hace 3 h siempre lleva marca: «registrado después» o, si salió antes de las 07:00,
-  // «registrado en la guardia · salió …».
+  await expect(bloque).toContainText(enGuardia.nombre);
+  // El de 3 h antes siempre lleva marca: «registrado después» o, si salió antes del inicio de la
+  // guardia, «registrado en la guardia · salió …».
   await expect(
-    bloque.locator("[data-registrado-despues]").filter({ hasText: e.tarde.nombre }),
+    bloque.locator("[data-registrado-despues]").filter({ hasText: tardeGuardia.nombre }),
   ).toContainText(/registrado (después|en la guardia)/);
   await foto(page, "390-entrega-egresos-guardia");
 });
