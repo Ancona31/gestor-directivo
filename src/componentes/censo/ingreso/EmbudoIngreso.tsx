@@ -78,6 +78,7 @@ import {
   type ViaIngreso,
 } from "@/lib/dominio/censo";
 import { pantallaComentario } from "./ComentarioValoracion";
+import { OpcionesAntecedente, TEXTO_PREGUNTA } from "./OpcionesAntecedente";
 import {
   VERSION_BORRADOR,
   borradoresVisibles,
@@ -94,8 +95,6 @@ import {
   type ClavesIngreso,
 } from "@/app/(personal)/censo/ingresar/acciones";
 import {
-  ALERGIAS,
-  ANTICOAGULANTES,
   CRONICAS,
   ESTUDIOS_LESION,
   ESTUDIOS_PROTOCOLO,
@@ -1045,7 +1044,8 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
         return {
           seccion: "Identificación · 2 de 3",
           pregunta: "Número de seguridad social",
-          ayuda: "10 dígitos. Si trae el verificador, 11.",
+          // Sin ayuda arriba: la pista del campo ya dice «10 dígitos; 11 si incluye el
+          // verificador» (D8: salía dos veces).
           contenido: (
             <CampoEmbudo
               etiqueta="NSS"
@@ -1664,13 +1664,10 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
       case "cronicas":
         return {
           seccion: "Antecedentes",
-          pregunta: "¿Tiene enfermedades crónicas?",
+          pregunta: TEXTO_PREGUNTA.cronicas,
           contenido: (
-            <CasillasConNinguna
-              idPrefijo="o-cronicas"
-              ninguna={{ titulo: "No, ninguna" }}
-              encabezado="Sí: marca las que tenga"
-              opciones={CRONICAS}
+            <OpcionesAntecedente
+              pregunta="cronicas"
               valor={d.cronicas}
               alElegirNinguna={() =>
                 elegir((x) => ({ ...x, cronicas: [] }), ["tsh", "val", "vpo", "vpa"])
@@ -1690,13 +1687,10 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
       case "alergias":
         return {
           seccion: "Antecedentes",
-          pregunta: "¿Tiene alergias?",
+          pregunta: TEXTO_PREGUNTA.alergias,
           contenido: (
-            <CasillasConNinguna
-              idPrefijo="o-alergias"
-              ninguna={{ titulo: "Sin alergias conocidas" }}
-              encabezado="Sí: marca a qué"
-              opciones={ALERGIAS}
+            <OpcionesAntecedente
+              pregunta="alergias"
               valor={d.alergias}
               alElegirNinguna={() => elegir((x) => ({ ...x, alergias: [] }))}
               alCambiar={(v) => cambiar((x) => ({ ...x, alergias: v }))}
@@ -1714,31 +1708,13 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
       case "anticoag":
         return {
           seccion: "Antecedentes",
-          pregunta: "¿Toma anticoagulante?",
+          pregunta: TEXTO_PREGUNTA.anticoagulante,
           contenido: (
-            <>
-              <GrupoOpcionesEmbudo etiqueta="No toma">
-                <OpcionEmbudo
-                  id="o-anticoag-no"
-                  titulo="No toma"
-                  icono="cheque"
-                  color="verde"
-                  seleccionada={d.anticoag === "no"}
-                  onClick={() => elegir((x) => ({ ...x, anticoag: "no" }))}
-                />
-              </GrupoOpcionesEmbudo>
-              <GrupoOpcionesEmbudo titulo="Sí: ¿cuál?" columnas={2}>
-                {ANTICOAGULANTES.map((a) => (
-                  <OpcionEmbudo
-                    key={a}
-                    tamano="chica"
-                    titulo={a}
-                    seleccionada={d.anticoag === a}
-                    onClick={() => elegir((x) => ({ ...x, anticoag: a }))}
-                  />
-                ))}
-              </GrupoOpcionesEmbudo>
-            </>
+            <OpcionesAntecedente
+              pregunta="anticoagulante"
+              valor={d.anticoag}
+              alElegir={(a) => elegir((x) => ({ ...x, anticoag: a }))}
+            />
           ),
           pie: <Despues onClick={() => despues((x) => ({ ...x, anticoag: null }))} />,
         };
@@ -1884,6 +1860,8 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               ingresoEn={d.ingresoEn}
               alTerminar={continuar}
               error={errorBateria}
+              // La fecha ya se eligió en «¿Ya tiene laboratorios?» (D9).
+              fechaYaElegida={!posqx}
               pie={
                 <>
                   {riesgo ? <BloqueRiesgo {...riesgo} /> : null}

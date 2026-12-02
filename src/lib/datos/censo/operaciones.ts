@@ -484,6 +484,24 @@ export async function crearPendiente(
   );
 }
 
+/**
+ * Contestar una pregunta del ingreso (alergias, crónicas o anticoagulante) y cerrar su pendiente
+ * con la respuesta (0310). `respuesta` vacía = «Sin alergias conocidas», «No, ninguna» o «No toma».
+ */
+export async function contestarAntecedente(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  pregunta: "alergias" | "cronicas" | "anticoagulante",
+  respuesta: string[],
+): Promise<{ pendienteId: string | null; nota: string }> {
+  const r = (await llamar(cliente, "fn_contestar_antecedente", {
+    p_estancia: estanciaId,
+    p_pregunta: pregunta,
+    p_respuesta: respuesta,
+  })) as { pendiente_id: string | null; nota: string };
+  return { pendienteId: r.pendiente_id, nota: r.nota };
+}
+
 /** Resolver con un toque; devuelve el encadenado ("¿ya se tomaron?") si se abrió o sigue abierto. */
 export async function resolverPendiente(
   cliente: ClienteSupabase,

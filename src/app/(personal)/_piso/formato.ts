@@ -57,3 +57,25 @@ export const ICONO_GRUPO: Record<
   otros: { icono: "documento", color: "gris" },
   sin_actualizar_hoy: { icono: "reloj", color: "amarillo" },
 };
+
+/**
+ * Cuántos hay en una lista de Hoy en el piso. En las de un tipo de pendiente, un paciente con
+ * varios estudios ocupa varios renglones: «28 pendientes de 20 pacientes», no «28 pacientes»
+ * (defecto D12). Si cada renglón es un paciente, o la lista no es de pendientes, «N pacientes».
+ */
+export function cuentaLista(
+  filas: readonly { clave: string; estanciaId?: string | null }[],
+  dePendientes: boolean,
+): string {
+  if (!dePendientes) return plural(filas.length, "paciente", "pacientes");
+  const pacientes = new Set(filas.map((f) => f.estanciaId ?? f.clave)).size;
+  const p = plural(pacientes, "paciente", "pacientes");
+  return pacientes === filas.length
+    ? p
+    : `${plural(filas.length, "pendiente", "pendientes")} de ${p}`;
+}
+
+/** «Rayos X pendientes»; «Preguntas pendientes del ingreso» ya lo dice: sin repetirlo (D3). */
+export function tituloListaPendientes(etiqueta: string): string {
+  return /\bpendientes\b/i.test(etiqueta) ? etiqueta : `${etiqueta} pendientes`;
+}

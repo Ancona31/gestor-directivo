@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import {
   anularPendiente,
+  contestarAntecedente,
   corregirDiagnostico,
   crearPendiente,
   crearPendienteLibre,
@@ -22,7 +23,9 @@ import {
 import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import { detalleResidente } from "@/lib/dominio/guardias";
 import {
+  PREGUNTAS_ANTECEDENTE,
   complementoValido,
+  type PreguntaAntecedente,
   type LadoDiagnostico,
   type MotivoAnulacion,
   type TareaPreparacion,
@@ -90,6 +93,26 @@ export async function resolverPendienteAccion(
     const r = await resolverPendiente(c, pendienteId);
     return { siguiente: r.siguiente ? r.siguiente.id : null };
   });
+}
+
+/**
+ * Contestar una pregunta del ingreso desde la ficha o las listas (defecto D1): guarda la respuesta
+ * donde la guarda el ingreso y cierra su pendiente. Sin respuesta no hay cierre (0310).
+ */
+export async function contestarPreguntaAccion(
+  estanciaId: string,
+  pregunta: PreguntaAntecedente,
+  respuesta: string[],
+): Promise<Resultado<{ nota: string }>> {
+  if (
+    !PREGUNTAS_ANTECEDENTE.includes(pregunta) ||
+    !Array.isArray(respuesta) ||
+    respuesta.some((x) => typeof x !== "string")
+  )
+    return { ok: false, error: "Elige una respuesta." };
+  return conCaptura(async (c) => ({
+    nota: (await contestarAntecedente(c, estanciaId, pregunta, respuesta)).nota,
+  }));
 }
 
 export async function deshacerPendienteAccion(pendienteId: string): Promise<Resultado> {

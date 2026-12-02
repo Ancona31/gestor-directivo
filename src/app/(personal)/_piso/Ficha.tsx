@@ -26,6 +26,7 @@ import {
   ETIQUETA_PENDIENTE,
   ETIQUETA_RESULTADO_VALORACION,
   EMBUDO_DE_PENDIENTE,
+  PREGUNTA_DE_PENDIENTE,
   ETIQUETA_VIA,
   GRUPO_PENDIENTE,
   camaAjena,
@@ -314,19 +315,23 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     const nacio = nacimiento(x);
     // Programar, "¿Va a requerir cirugía?" y "Anotar la cama" se resuelven en su embudo.
     const embudo = EMBUDO_DE_PENDIENTE[x.tipo];
+    // Las preguntas del ingreso se contestan en su hoja de opciones (D1).
+    const pregunta = PREGUNTA_DE_PENDIENTE[x.tipo];
     return (
       <FilaLista
         key={x.id}
         id={`pendiente-${x.id}`}
-        chevron={Boolean(embudo)}
+        chevron={Boolean(embudo || pregunta)}
         href={embudo ? `/censo/${p.estancia_id}/${embudo.embudo}` : undefined}
         transicion="presentar"
         etiqueta={
           embudo
             ? `${embudo.etiqueta}: ${texto}`
-            : esPendienteDeDiagnostico(x.tipo)
-              ? `Corregir: ${texto}`
-              : `Resolver: ${texto}`
+            : pregunta
+              ? `Contestar: ${texto}`
+              : esPendienteDeDiagnostico(x.tipo)
+                ? `Corregir: ${texto}`
+                : `Resolver: ${texto}`
         }
         extremo={
           // Anular es para lo agregado a mano por error; lo que nace solo se cierra con su
@@ -452,8 +457,30 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       />
     ) : (
       <span className="text-pie text-texto-secundario">
-        {p.paciente.sin_alergias_conocidas ? "Sin alergias conocidas" : "Alergias sin preguntar"} ·
-        sin anticoagulante
+        {p.paciente.sin_alergias_conocidas ? (
+          "Sin alergias conocidas"
+        ) : (
+          // Sin contestar (o cerrada sin respuesta antes de D1): se contesta aquí mismo.
+          <button
+            type="button"
+            data-contestar-alergias=""
+            onClick={() =>
+              piso.contestar({
+                estanciaId: p.estancia_id,
+                pregunta: "alergias",
+                pendienteId: pendientes.find((x) => x.tipo === "preguntar_alergias")?.id ?? null,
+                paciente: p.paciente.nombre,
+              })
+            }
+            className="relative font-semibold text-acento after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-['']"
+          >
+            Alergias sin preguntar
+          </button>
+        )}{" "}
+        ·{" "}
+        {pendientes.some((x) => x.tipo === "preguntar_anticoagulante")
+          ? "anticoagulante sin preguntar"
+          : "sin anticoagulante"}
       </span>
     );
 
