@@ -51,6 +51,10 @@ const segmento = (page: Page, texto: string) =>
     .locator("label")
     .filter({ hasText: new RegExp(`^${texto}$`) });
 
+/** En el teléfono los filtros rápidos son chips a la vista (entrevista del 2 dic, punto 18). */
+const chip = (page: Page, clave: string) =>
+  page.locator(`[data-chips-rapidos]:visible [data-chip="${clave}"]`);
+
 /** Hora de pared «AAAA-MM-DDTHH:MM» de un instante en una zona. */
 function pared(ms: number, zona: string): string {
   const p = Object.fromEntries(
@@ -218,7 +222,7 @@ test("teléfono 390: la lista equivalente, con la marca y quién lo registró", 
   const e = await escenario();
   await entrarComoResidente(page, e.s);
   await page.goto("/censo");
-  await segmento(page, "Egresos").click();
+  await chip(page, "egresos").click();
   const lista = page.locator("[data-egreso-de-hoy]");
   await expect(lista).toHaveCount(3);
   await expect(page.getByText("Egresos de hoy · 2")).toBeVisible();
@@ -235,7 +239,7 @@ test("teléfono 390: la lista equivalente, con la marca y quién lo registró", 
   await foto(page, "390-egresos-de-hoy");
 });
 
-test("WebKit iPhone: el segmento «Egresos» de un toque y la lista", async ({ baseURL }) => {
+test("WebKit iPhone: el chip «Egresos» de un toque y la lista", async ({ baseURL }) => {
   test.skip(process.env.E2E_WEBKIT === "0", "E2E_WEBKIT=0");
   const e = await escenario();
   const navegador = await webkit.launch({
@@ -252,7 +256,7 @@ test("WebKit iPhone: el segmento «Egresos» de un toque y la lista", async ({ b
     const page = await ctx.newPage();
     await entrarComoResidente(page, e.s);
     await page.goto("/censo");
-    await segmento(page, "Egresos").tap();
+    await chip(page, "egresos").tap();
     await expect(page.locator("[data-egreso-de-hoy]")).toHaveCount(3);
     await expect(page.getByText("Egresos de hoy · 2")).toBeVisible();
     await foto(page, "390-egresos-de-hoy-webkit-oscuro");
