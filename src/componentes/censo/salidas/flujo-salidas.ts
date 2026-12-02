@@ -1861,18 +1861,16 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
 }
 
 /**
- * Un grave (0330): sale una sola vez, en «Graves». Primero por qué está grave; luego lo de cada
- * sección donde también estaría (ingreso, cirugía de la guardia, alta…), sin repetir renglones; si
- * no cae en ninguna, su diagnóstico y sus pendientes.
+ * Un grave (0330): sale una sola vez, en «Graves». Lo de cada sección donde también estaría
+ * (ingreso, cirugía de la guardia, alta…), sin repetir renglones; si no cae en ninguna, su
+ * diagnóstico y sus pendientes. Por qué está grave lo dice la línea roja de la tarjeta.
  */
 function parrafosGrave(f: FilaEntrega): string[] {
+  // El motivo de gravedad ya va en rojo arriba del texto (y el chip «Grave»): no se repite.
   const p: string[] = [`${sexoTexto(f.paciente.sexo)} de ${f.paciente.edad} años.`];
   const tambien = (f.tambien ?? []).filter((s) => s !== "graves");
   if (!tambien.length) {
     p.push(`${diagnosticoDe(f)}.`);
-    p.push(
-      f.grave_motivo ? `Grave: ${minusculaInicial(f.grave_motivo.replace(/\.$/, ""))}.` : "Grave.",
-    );
     if (f.espera_cama)
       p.push(`Espera cama en ${lugarEspera(f.espera_cama)} (${tiempoEsperaDe(f.espera_cama)}).`);
     if (f.fuera)
@@ -1885,14 +1883,16 @@ function parrafosGrave(f: FilaEntrega): string[] {
       );
     return p;
   }
-  if (f.grave_motivo) p.push(`Grave: ${minusculaInicial(f.grave_motivo.replace(/\.$/, ""))}.`);
+  const dx = diagnosticoDe(f).toLowerCase();
   const vistos = new Set(p);
   for (const s of tambien)
-    for (const t of parrafosEntrega(f, s).slice(1))
-      if (!vistos.has(t)) {
-        vistos.add(t);
-        p.push(t);
-      }
+    for (const t of parrafosEntrega(f, s).slice(1)) {
+      // El diagnóstico solo, si otro renglón ya lo dijo (p. ej. «Ingresó … con S72.3 - …»).
+      const soloDx = t.toLowerCase() === `${dx}.`;
+      if (vistos.has(t) || (soloDx && p.some((x) => x.toLowerCase().includes(dx)))) continue;
+      vistos.add(t);
+      p.push(t);
+    }
   return p;
 }
 

@@ -74,7 +74,7 @@ export function TarjetaEntrega({
    * tiene portadas (entrevista del 2 dic, punto 10).
    */
   etiqueta?: { texto: string; color: string } | null;
-  /** Lo que va al final de la tarjeta, antes de lo adjunto: «Qué vigilar» (0330). */
+  /** Lo que va antes del texto que se lee: «Qué vigilar» (0330). */
   children?: ReactNode;
   parrafos: readonly string[];
   /** Instante de la lectura (no el reloj del navegador: servidor y cliente coinciden). */
@@ -242,6 +242,9 @@ export function TarjetaEntrega({
         </div>
       ) : null}
 
+      {/* «Qué vigilar» arriba del texto: es lo primero que necesita quien recibe (0330). */}
+      {children}
+
       <div className="flex flex-col gap-1.5">
         {parrafos.map((t, i) => (
           <p
@@ -255,8 +258,6 @@ export function TarjetaEntrega({
           </p>
         ))}
       </div>
-
-      {children}
 
       <AdjuntosEntrega
         key={p.estancia_id}

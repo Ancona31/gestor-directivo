@@ -73,7 +73,7 @@ test("graves primero, sin portadas; «Qué vigilar» de un toque queda guardado 
   );
   await expect(tarjeta.locator("[data-etiqueta-seccion]")).toHaveText("Graves · 1 de 1");
   await expect(tarjeta.locator("[data-chip='grave']")).toBeVisible();
-  await expect(tarjeta).toContainText("Grave: sangrado activo.");
+  await expect(tarjeta).toContainText("Sangrado activo");
   await expect(embudo(page).getByText("1 de 2", { exact: true }).first()).toBeVisible();
 
   // Qué vigilar: opcional, un toque abre; una sugerencia se guarda al tocarla.

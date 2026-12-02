@@ -89,26 +89,26 @@ describe("qué vigilar (0330)", () => {
 });
 
 describe("tarjeta de un grave (0330)", () => {
-  it("por qué está grave y lo de la sección donde también estaría, sin repetir", () => {
+  it("lo de la sección donde también estaría, sin repetir (el motivo va en la línea roja)", () => {
     const f = paciente("g1", {
       grave: true,
       grave_motivo: "Sangrado activo.",
       tambien: ["ingresos"],
     } as Partial<Paciente>);
     const p = parrafosEntrega(f, "graves");
-    expect(p[1]).toBe("Grave: sangrado activo.");
+    expect(p.some((t) => t.startsWith("Grave:"))).toBe(false);
     expect(p.some((t) => t.startsWith("Ingresó por"))).toBe(true);
     expect(new Set(p).size).toBe(p.length);
     expect(p.filter((t) => /años\.$/.test(t))).toHaveLength(1);
   });
-  it("un grave que no cae en otra sección: diagnóstico y motivo", () => {
+  it("un grave que no cae en otra sección: su diagnóstico", () => {
     const f = paciente("g2", {
       grave: true,
       grave_motivo: "Delirium",
       tambien: [],
     } as Partial<Paciente>);
     const p = parrafosEntrega(f, "graves");
-    expect(p).toContain("Grave: delirium.");
-    expect(p.length).toBeGreaterThanOrEqual(3);
+    expect(p.length).toBeGreaterThanOrEqual(2);
+    expect(p.some((t) => t.startsWith("Grave:"))).toBe(false);
   });
 });
