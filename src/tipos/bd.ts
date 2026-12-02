@@ -383,6 +383,9 @@ export type Database = {
 "fn_actualizacion_diaria":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_nota"?: string,"p_valor": Database["public"]['Enums']["valor_actualizacion"] }; Returns: Json
                            },
+"fn_acusar_entrega":
+{ Args: { "p_entrega": string }; Returns: Json
+                           },
 "fn_agregar_laboratorio":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_nombre": string,"p_tomado_en"?: string,"p_unidad"?: string,"p_valor": string }; Returns: Database["public"]['Tables']["laboratorios_personalizados"]['Row']
                           SetofOptions: {
@@ -663,6 +666,9 @@ export type Database = {
 "fn_guardar_pestana_censo":
 { Args: { "p_pestana": string }; Returns: string
                            },
+"fn_guardar_vigilar":
+{ Args: { "p_estancia": string,"p_etiquetas": (string)[],"p_texto": string }; Returns: Json
+                           },
 "fn_guardar_vista_censo":
 { Args: { "p_vista": Json }; Returns: Json
                            },
@@ -913,6 +919,9 @@ export type Database = {
                            },
 "hoy_en_el_piso":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"inicio_entrega":
+{ Args: { "p_corte": string,"p_servicio": string }; Returns: string
                            },
 "insertar_archivo":
 { Args: { "p_bytes": number,"p_creado_por": string,"p_mime": string,"p_recurso_id": string,"p_recurso_tipo": string,"p_servicio": string,"p_tipo": Database["public"]['Enums']["tipo_archivo"] }; Returns: Database["public"]['Tables']["archivos"]['Row']
@@ -1424,6 +1433,9 @@ export type Database = {
 "vigencia_labs_de":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_aplica": boolean,"p_cfg": Json,"p_labs": Json }; Returns: Json
                            },
+"vigilar_del_relevo":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "vincular_telegram_personal":
 { Args: { "p_chat_id": number,"p_codigo": string }; Returns: string
                            },
@@ -1448,7 +1460,51 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "adjuntos": {
+            "acuses_entrega": {
+                  Row: {
+                    "automatico": boolean,"entrega_id": string,"id": string,"recibido_en": string,"recibio_por": string,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "automatico"?: boolean,"entrega_id": string,"id"?: string,"recibido_en"?: string,"recibio_por": string,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "automatico"?: boolean,"entrega_id"?: string,"id"?: string,"recibido_en"?: string,"recibio_por"?: string,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "acuses_entrega_entrega_id_servicio_id_fkey"
+      columns: ["entrega_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "entregas_guardia"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "acuses_entrega_recibio_por_servicio_id_fkey"
+      columns: ["recibio_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "acuses_entrega_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "acuses_entrega_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "acuses_entrega_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"adjuntos": {
                   Row: {
                     "actualizado_en": string,"archivo_id": string,"bateria_id": string | null,"creado_en": string,"creado_por": string | null,"descripcion": string | null,"estancia_id": string,"fecha": string | null,"id": string,"modalidad": Database["public"]['Enums']["modalidad_estudio"] | null,"paciente_id": string,"paginas": number | null,"pendiente_id": string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_archivo"],"titulo": string | null,"unidad_id": string,"version": number
                   }
@@ -2046,6 +2102,50 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "configuracion_servicio_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"entrega_vigilar": {
+                  Row: {
+                    "actualizado_en": string,"creado_en": string,"escrito_por": string,"estancia_id": string,"etiquetas": (string)[],"id": string,"relevo": string,"servicio_id": string,"texto": string | null,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"creado_en"?: string,"escrito_por": string,"estancia_id": string,"etiquetas"?: (string)[],"id"?: string,"relevo": string,"servicio_id": string,"texto"?: string | null,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"creado_en"?: string,"escrito_por"?: string,"estancia_id"?: string,"etiquetas"?: (string)[],"id"?: string,"relevo"?: string,"servicio_id"?: string,"texto"?: string | null,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "entrega_vigilar_escrito_por_servicio_id_fkey"
+      columns: ["escrito_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "entrega_vigilar_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "entrega_vigilar_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "entrega_vigilar_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "entrega_vigilar_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

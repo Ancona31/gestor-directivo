@@ -7,6 +7,13 @@
 --  · entrega de guardia registrada (de guardia a guardia desde 0185), solo por función, sin delete;
 --  · el censo no muestra incapacidades.
 begin;
+-- El cierre se acepta desde las 05:00 del día del relevo (0330). Para cerrar a cualquier hora en
+-- esta prueba, la ventana abre «desde siempre» solo dentro de esta transacción (se deshace con el
+-- rollback); el horario se prueba en 330_entrega_clinica.sql.
+create or replace function app.inicio_entrega(p_servicio uuid, p_corte date) returns timestamptz
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select '-infinity'::timestamptz
+$$;
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;

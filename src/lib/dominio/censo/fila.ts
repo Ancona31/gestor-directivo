@@ -451,6 +451,11 @@ export interface HoyEnElPisoCrudo {
 
 // ── Entrega de guardia (app.entrega_de_guardia) ────────────────────────────────
 export type SeccionEntrega =
+  /**
+   * Entrevista del 2 dic (punto 10, 0330): todos los graves del servicio, al principio, aunque no
+   * caigan en otra sección. Un grave no se repite en las demás («tambien» dice dónde estaría).
+   */
+  | "graves"
   | "ingresos"
   | "posoperados"
   | "altas"
@@ -460,6 +465,15 @@ export type SeccionEntrega =
   | "fuera"
   /** Ronda 3: laboratorios personalizados de la guardia (cada paciente con laboratorios_guardia). */
   | "laboratorios";
+
+/** «Qué vigilar» de un paciente en la entrega (0330): sugerencias de un toque y texto libre. */
+export interface VigilarEntrega {
+  etiquetas: string[];
+  texto: string | null;
+  /** Quién lo anotó (nombre) y cuándo. */
+  por?: string | null;
+  en?: string | null;
+}
 
 export interface EntregaDeGuardiaCrudo {
   guardia: { fecha: string; desde: string; hasta: string };
@@ -481,6 +495,10 @@ export interface EntregaDeGuardiaCrudo {
       laboratorios_guardia?: LabPersonalizado[];
       /** Sección "fuera": salidas que regresaron durante la guardia. */
       salidas_guardia?: SalidaDeUnidad[];
+      /** Sección "graves": las otras secciones donde estaría (0330). */
+      tambien?: SeccionEntrega[];
+      /** «Qué vigilar» que anotó la guardia que entrega en este relevo (0330); null si nada. */
+      vigilar?: VigilarEntrega | null;
     })[];
   }[];
 }

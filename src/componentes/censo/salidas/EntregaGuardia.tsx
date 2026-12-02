@@ -1,32 +1,34 @@
 "use client";
 
 /**
- * Entrega de guardia (maqueta de salidas v2, decisión del 29-nov): embudo de orden fijo. Cada
- * sección abre con su portada (ícono, "Ingresos de la guardia · 4", para qué sirve y las camas)
- * y luego un paciente por pantalla en una tarjeta que se lee en voz alta. Un solo botón grande,
- * "Siguiente"; "‹" regresa. Al final, la entrega es de guardia a guardia (decisión del dueño,
- * 1 dic): "Guardia A entrega a Guardia B" según la rotación (no se elige a nadie ni se corrige),
- * con los integrantes en una franja de iniciales que se despliega (ronda del 2 dic, punto 30), y
- * UN botón, "Entregar guardia", que la cierra y la
- * deja registrada. Solo la cierran los residentes de la guardia que entrega (0187: lo dice la
- * base con app.estado_entrega y lo vuelve a exigir al cerrar); a todos los demás (otras guardias,
- * sin guardia, médicos de base, jefe) se les muestra en lectura con «La cierra la Guardia A». Sin
- * guardias configuradas se recorre, pero no se cierra. Si el relevo cambia con la pantalla
- * abierta (las 19:00, o el jefe movió el ancla), la pantalla se actualiza y la base no registra
- * otro relevo que el que se veía.
+ * Entrega de guardia (maqueta de salidas v2; entrevista del 2 dic, puntos 10–12): una tarjeta por
+ * paciente y nada más. Sin portadas de sección ni secciones vacías: la sección va como etiqueta
+ * discreta en la tarjeta («Ingresos · 2 de 6») y como separador ligero al cambiar; las vacías solo
+ * se nombran en la revisión final. Un solo avance («5 de 13») y un solo botón, «Siguiente».
+ *
+ * Graves primero (0330): todos los graves del servicio, aunque no caigan en otra sección, y sin
+ * repetirse. En cada tarjeta, «Qué vigilar» opcional (sugerencias de un toque y texto libre) para
+ * quien cierra; quien recibe lo lee en la misma tarjeta.
+ *
+ * Al final, la entrega es de guardia a guardia (1 dic): «Guardia A entrega a Guardia B», la franja
+ * de integrantes (punto 30) y UN botón, «Entregar guardia», que la cierra. La cierra la guardia que
+ * entrega (o la que recibe si nadie de la que entrega estuvo, 0219): lo dice la base con
+ * app.estado_entrega y lo vuelve a exigir al cerrar, también el horario (de las 05:00 al corte).
+ * Fuera del horario se recorre en lectura, con la última entrega y su acuse. Ya cerrada, alguien
+ * de la guardia que recibe toca «Recibido» (un acuse aparte: no cierra ni bloquea nada).
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   Aviso,
+  Boton,
   BotonPie,
   clasesBoton,
   CuadroIcono,
   EmbudoGuiado,
   FilaResumen,
   GrupoResumen,
-  ListaPortada,
   avanzarFlujo,
   iniciarFlujo,
   retrocederFlujo,
@@ -36,10 +38,6 @@ import {
   type EstadoFlujo,
 } from "@/componentes/ui";
 import {
-  camaAjena,
-  fueraSinCama,
-  lugarEspera,
-  tiempoEsperaDe,
   UMBRAL_FUERA_FABRICA,
   diaYHora,
   horaEgresoReal,
@@ -48,61 +46,24 @@ import {
   type EgresosDeHoy,
   type EntregaDeGuardiaCrudo,
   type SeccionEntrega,
+  type VigilarEntrega,
 } from "@/lib/dominio/censo";
-import { entregarGuardiaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
-import type { EstadoEntrega, RelevoDeLaEntrega } from "@/lib/datos/guardias";
+import {
+  acusarEntregaAccion,
+  entregarGuardiaAccion,
+  guardarVigilarAccion,
+} from "@/app/(personal)/censo/[estancia]/acciones-salidas";
+import type { EntregaRegistrada, EstadoEntrega, RelevoDeLaEntrega } from "@/lib/datos/guardias";
 import { concentradoDePendientes, corteDeLaEntrega } from "@/lib/dominio/entrega";
-import { fechaHoraCorta, lineaDeEntrega } from "@/lib/dominio/tablero";
+import { fechaHoraCorta, lineaDeEntrega, textoAcuse } from "@/lib/dominio/tablero";
+import { useEntregaAbierta } from "@/componentes/navegacion/ventana-entrega";
 import { ConcentradoPendientes } from "./ConcentradoPendientes";
 import { FranjaGuardias } from "./FranjaGuardias";
 import { Hecho } from "./Hecho";
 import { TarjetaEntrega } from "./TarjetaEntrega";
+import { VigilarTarjeta } from "./VigilarTarjeta";
 import { PORTADA_ENTREGA, RESUMEN, parrafosEntrega } from "./flujo-salidas";
-
-type Paciente = EntregaDeGuardiaCrudo["secciones"][number]["pacientes"][number];
-
-interface Pantalla {
-  id: string;
-  seccion: SeccionEntrega;
-  /** Índice de la sección (0…) y, en pantallas de paciente, su número dentro de ella. */
-  s: number;
-  i: number | null;
-  paciente: Paciente | null;
-}
-
-const ORDEN: SeccionEntrega[] = [
-  "ingresos",
-  "posoperados",
-  "altas",
-  "prealtas",
-  "detenidos",
-  "fuera",
-  "laboratorios",
-];
-
-/** El orden fijo lo da la base (app.entrega_de_guardia); sin secciones, el de la maqueta. */
-export const ordenEntrega = (e: EntregaDeGuardiaCrudo): SeccionEntrega[] =>
-  (e.secciones.length
-    ? e.secciones.map((s) => s.clave).filter((c) => c in PORTADA_ENTREGA)
-    : ORDEN
-  ).filter(
-    // "Fuera de la unidad" vacía no agrega portada ni toque: solo se entrega si hubo algo.
-    (c) => c !== "fuera" || e.secciones.some((s) => s.clave === "fuera" && s.pacientes.length > 0),
-  );
-
-/** Las pantallas en su orden fijo: portada de cada sección (aunque esté vacía) y sus pacientes. */
-export function pantallasEntrega(e: EntregaDeGuardiaCrudo): Pantalla[] {
-  const porClave = new Map(e.secciones.map((s) => [s.clave, s.pacientes]));
-  const lista: Pantalla[] = [];
-  ordenEntrega(e).forEach((clave, s) => {
-    const ps = porClave.get(clave) ?? [];
-    lista.push({ id: `c_${clave}`, seccion: clave, s, i: null, paciente: null });
-    ps.forEach((p, i) =>
-      lista.push({ id: `e_${clave}_${p.estancia_id}`, seccion: clave, s, i, paciente: p }),
-    );
-  });
-  return lista;
-}
+import { pantallasEntrega, seccionesEntrega } from "./pantallas-entrega";
 
 const RUTA_ENTREGA = "/hoy/entrega";
 
@@ -110,6 +71,9 @@ const RUTA_ENTREGA = "/hoy/entrega";
 const CONCENTRADO = "c_pendientes";
 
 const RUTA_GUARDIAS = "/jefatura/guardias";
+
+/** El color de la sección (etiqueta y separador), del mismo sistema que sus íconos. */
+const colorSeccion = (s: SeccionEntrega) => `var(--color-sistema-${PORTADA_ENTREGA[s].color})`;
 
 /** "Guardia A → Guardia B · 1 dic 07:12 · 24 pacientes": lo que dice "Hecho" al cerrar. */
 const lineaEntregaCerrada = (c: {
@@ -119,12 +83,17 @@ const lineaEntregaCerrada = (c: {
   pacientes: number;
 }) => `${lineaDeEntrega(c)} · ${c.pacientes} ${c.pacientes === 1 ? "paciente" : "pacientes"}`;
 
+/** «Recibida por … a las …» / «Sin acuse» de una entrega registrada. */
+const acuseDe = (e: EntregaRegistrada | null | undefined) =>
+  textoAcuse(e?.recibida ? { por: e.recibida.por.nombre, en: e.recibida.en } : null);
+
 export function EntregaGuardia({
   entrega,
   relevo,
   estado,
   esJefe = false,
   egresos = null,
+  ultima = null,
 }: {
   entrega: EntregaDeGuardiaCrudo;
   /**
@@ -136,24 +105,40 @@ export function EntregaGuardia({
   relevo: RelevoDeLaEntrega | null;
   /**
    * La entrega del relevo de ahora según la base (app.estado_entrega): si quien mira puede
-   * cerrarla (solo la guardia que entrega) y si ya se cerró. null: nadie cierra desde aquí.
+   * cerrarla, si puede dar el «Recibido», el horario y si ya se cerró. null: nadie cierra aquí.
    */
   estado: EstadoEntrega | null;
   /** Sin guardias, el jefe ve el enlace para configurarlas. */
   esJefe?: boolean;
+  /** La última entrega cerrada del servicio con su acuse: el historial fuera del horario. */
+  ultima?: EntregaRegistrada | null;
 }) {
   const router = useRouter();
-  // La base ya dice false si se cerró o pasó la hora de corte (0219): el botón desaparece.
-  const puedeCerrar = !!relevo && !!estado?.puedo_cerrar && !estado?.cerrada && !estado?.vencida;
   const yaCerrada = estado?.cerrada ?? null;
-  const orden = useMemo(() => ordenEntrega(entrega), [entrega]);
+  // El horario (0330): de las 05:00 a la hora de corte. La base lo exige al cerrar; aquí, con el
+  // reloj del aparato (como el acceso, punto 3), también se quita el botón al salir de él.
+  const inicioVentana = estado?.inicio ?? null;
+  const finVentana = estado?.limite ?? null;
+  const ventana = useMemo(
+    () => (inicioVentana && finVentana ? { inicio: inicioVentana, fin: finVentana } : null),
+    [inicioVentana, finVentana],
+  );
+  const enHorario = useEntregaAbierta(ventana, entrega.generado_en);
+  const puedeCerrar =
+    !!relevo &&
+    !!estado?.puedo_cerrar &&
+    !yaCerrada &&
+    !estado?.vencida &&
+    !estado?.antes_de_hora &&
+    (enHorario || !ventana);
   const pantallas = useMemo(() => pantallasEntrega(entrega), [entrega]);
+  const orden = useMemo(() => seccionesEntrega(entrega), [entrega]);
   const conteo = useMemo(() => {
     const m = new Map<SeccionEntrega, number>();
     for (const s of entrega.secciones) m.set(s.clave, s.pacientes.length);
     return m;
   }, [entrega]);
-  const total = pantallas.filter((p) => p.paciente).length;
+  const total = pantallas.length;
   const ahora = useMemo(() => new Date(entrega.generado_en), [entrega.generado_en]);
   // Concentrado de pendientes (puntos 28 y 29): cada paciente una vez, aunque esté en dos secciones.
   const concentrado = useMemo(
@@ -174,7 +159,8 @@ export function EntregaGuardia({
     }),
     [pantallas, concentrado.total],
   );
-  const [flujo, setFlujo] = useState<EstadoFlujo>(() => iniciarFlujo(pantallas[0]?.id ?? RESUMEN));
+  const primero = pantallas[0]?.id ?? (concentrado.total ? CONCENTRADO : RESUMEN);
+  const [flujo, setFlujo] = useState<EstadoFlujo>(() => iniciarFlujo(primero));
   const [dir, setDir] = useState<1 | -1 | 0>(0);
   const [abierto, setAbierto] = useState(true);
   const [cerrada, setCerrada] = useState<{
@@ -185,6 +171,12 @@ export function EntregaGuardia({
   } | null>(null);
   const [cerrando, setCerrando] = useState(false);
   const [errorCierre, setErrorCierre] = useState<string | null>(null);
+  // «Qué vigilar» guardado en esta pantalla (al regresar a la tarjeta se ve lo último).
+  const [vigilar, setVigilar] = useState<Record<string, VigilarEntrega>>({});
+  // «Recibido» (0330).
+  const [acuse, setAcuse] = useState<{ por: string; en: string } | null>(null);
+  const [acusando, setAcusando] = useState(false);
+  const [errorAcuse, setErrorAcuse] = useState<string | null>(null);
   // Una clave por cierre: el doble toque no duplica; "Volver a la entrega" abre otro cierre.
   const clave = useRef<string>(crypto.randomUUID());
 
@@ -196,11 +188,11 @@ export function EntregaGuardia({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (cerrada || flujo.actual === pantallas[0]?.id) return;
+    if (cerrada || flujo.actual === primero) return;
     const alIrse = () => anotarReanudar(RUTA_ENTREGA, flujo.actual);
     window.addEventListener("pagehide", alIrse);
     return () => window.removeEventListener("pagehide", alIrse);
-  }, [cerrada, flujo.actual, pantallas]);
+  }, [cerrada, flujo.actual, primero]);
   // A las 19:00 el relevo pasa a ser el de la mañana siguiente: la pantalla se pone al día sola
   // (y si alguien toca antes de que llegue, la base lo rechaza y también se pone al día).
   const vigenteHasta = relevo?.vigenteHasta;
@@ -247,11 +239,92 @@ export function EntregaGuardia({
           estado.vencida,
         )
       : null;
-  const avisoCorte = corte?.vencida ? (
+  // Fuera del horario y sin cerrar: lectura, con la última entrega y su acuse (historial).
+  const antesDeHora =
+    !!relevo && !!estado && !yaCerrada && !corte?.vencida && (!!estado.antes_de_hora || !enHorario);
+  const historial = ultima
+    ? `Última: ${lineaDeEntrega({
+        entrega: ultima.guardia_entrega?.nombre ?? null,
+        recibe: ultima.guardia_recibe?.nombre ?? null,
+        en: ultima.entregada_en,
+      })} · ${acuseDe(ultima)}`
+    : "Aún no se ha entregado ninguna guardia.";
+  const avisoHorario = corte?.vencida ? (
     <div className="mb-3" data-aviso-corte="">
       <Aviso tono="atencion" titulo={`Ya pasó la hora de corte (${horaCorte})`} anunciar="urgente">
         Esta entrega ya no se puede cerrar: puedes recorrerla para leerla.
       </Aviso>
+    </div>
+  ) : antesDeHora ? (
+    <div className="mb-3" data-aviso-fuera-de-horario="">
+      <Aviso tono="info" titulo="Fuera del horario de la entrega">
+        Se entrega de las 05:00 a las {horaCorte || "09:00"}; mientras, aquí solo se lee.{" "}
+        <span data-historial-entrega="">{historial}</span>
+      </Aviso>
+    </div>
+  ) : null;
+
+  // «Recibido»: ya cerrada, alguien de la guardia que recibe confirma con un toque.
+  const recibida =
+    acuse ??
+    (yaCerrada?.recibida
+      ? { por: yaCerrada.recibida.por.nombre, en: yaCerrada.recibida.en }
+      : null);
+  const puedeRecibir = !!yaCerrada && !!estado?.puedo_recibir && !recibida;
+  async function recibir() {
+    if (!yaCerrada || acusando) return;
+    setAcusando(true);
+    setErrorAcuse(null);
+    const r = await acusarEntregaAccion(yaCerrada.id).catch(() => null);
+    setAcusando(false);
+    if (r?.ok) setAcuse({ por: r.valor.por, en: r.valor.en });
+    else {
+      setErrorAcuse(r?.error ?? "No hubo conexión. Toca «Recibido» de nuevo.");
+      if (r && r.codigo === "regla") router.refresh();
+    }
+  }
+  const tarjetaAcuse = yaCerrada ? (
+    <div className="mb-3" data-acuse="">
+      {puedeRecibir ? (
+        <Aviso
+          tono="info"
+          titulo={`La Guardia ${yaCerrada.guardia_entrega?.nombre ?? ""} la entregó a las ${fechaHoraCorta(yaCerrada.entregada_en).slice(-5)}`}
+          accion={
+            <Boton
+              data-recibido=""
+              tamano="compacto"
+              icono="cheque"
+              cargando={acusando}
+              onClick={() => void recibir()}
+            >
+              Recibido
+            </Boton>
+          }
+        >
+          Confirma que tu guardia la recibió.
+        </Aviso>
+      ) : (
+        <p
+          data-acuse-entrega={recibida ? "recibida" : "sin-acuse"}
+          className="flex items-center gap-1.5 px-1 text-pie text-texto-secundario"
+        >
+          <span
+            className={recibida ? "text-verde-texto" : "text-texto-terciario"}
+            aria-hidden="true"
+          >
+            {recibida ? "✓" : "○"}
+          </span>
+          Entregada a las {fechaHoraCorta(yaCerrada.entregada_en).slice(-5)} ·{" "}
+          {textoAcuse(recibida)}
+        </p>
+      )}
+      {errorAcuse ? (
+        <div className="mt-2">
+          <Aviso tono="error" titulo="No quedó el acuse" anunciar="urgente">
+            {errorAcuse}
+          </Aviso>
+        </div>
+      ) : null}
     </div>
   ) : null;
 
@@ -296,7 +369,7 @@ export function EntregaGuardia({
       relevo ? { entrega: relevo.entrega.id, recibe: relevo.recibe.id } : null,
     ).catch(() => null);
     setCerrando(false);
-    // Regla (otra guardia, el relevo cambió): la pantalla se pone al día con lo que dice la base.
+    // Regla (otra guardia, el relevo cambió, fuera del horario): la pantalla se pone al día.
     if (r && !r.ok && r.codigo === "regla") router.refresh();
     if (r?.ok)
       setCerrada({
@@ -308,14 +381,11 @@ export function EntregaGuardia({
     else setErrorCierre(r?.error ?? "No hubo conexión. Toca «Entregar guardia» de nuevo.");
   }
 
-  const indice = pantallas.findIndex((p) => p.id === flujo.actual);
-  const actual = indice >= 0 ? pantallas[indice] : null;
+  const actual = pantallas.find((p) => p.id === flujo.actual) ?? null;
   const siguiente = () => {
     setFlujo((f) => avanzarFlujo(def, null, f));
     setDir(1);
   };
-  const portada = actual && !actual.paciente ? PORTADA_ENTREGA[actual.seccion] : null;
-  const n = actual ? (conteo.get(actual.seccion) ?? 0) : 0;
 
   let seccion = "";
   let pregunta: React.ReactNode = "";
@@ -324,46 +394,57 @@ export function EntregaGuardia({
   let contenido: React.ReactNode = null;
   let posicion = { texto: "", textoFaltan: "", fraccion: 1 as number | null };
 
-  if (actual && portada) {
-    const ps = entrega.secciones.find((s) => s.clave === actual.seccion)?.pacientes ?? [];
-    seccion = `Sección ${actual.s + 1} de ${orden.length}`;
-    pregunta = `${portada.titulo} · ${n}`;
-    ayuda = portada.para;
-    icono = <CuadroIcono icono={portada.icono} color={portada.color} tamano="enorme" />;
-    contenido = (
-      <ListaPortada
-        renglones={ps.map(
-          (p) =>
-            `${camaAjena(p) ? `${p.cama ?? "Sin cama"} (otro servicio)` : (p.cama ?? (p.espera_cama ? `${lugarEspera(p.espera_cama)} · ${tiempoEsperaDe(p.espera_cama)}` : "En espera"))} · ${p.paciente.nombre}${p.fuera ? (fueraSinCama(p) ? " · fuera de la unidad · cama liberada" : " · fuera de la unidad") : ""}`,
-        )}
-        vacio="Nada que entregar en esta sección."
-      />
-    );
-    posicion = {
-      texto: seccion,
-      textoFaltan: "",
-      fraccion: pantallas.length ? indice / pantallas.length : 0,
-    };
-  } else if (actual?.paciente) {
+  if (actual) {
     const p = actual.paciente;
     const t = PORTADA_ENTREGA[actual.seccion];
-    const donde = `${t.titulo} · ${actual.i! + 1} de ${n}`;
-    seccion = "";
+    const color = colorSeccion(actual.seccion);
     // La tarjeta ya dice el nombre: la pregunta solo nombra la pantalla para el lector de pantalla.
     pregunta = <span className="sr-only">{p.paciente.nombre}</span>;
+    const v = vigilar[p.estancia_id] ?? p.vigilar ?? null;
     contenido = (
-      <TarjetaEntrega
-        p={p}
-        parrafos={parrafosEntrega(p, actual.seccion)}
-        ahora={ahora}
-        umbralFuera={umbralFuera}
-        esJefe={esJefe}
-      />
+      <>
+        {actual.i === 0 ? (
+          // Separador ligero al cambiar de sección (sin pantalla propia).
+          <div
+            data-separador-seccion={actual.seccion}
+            style={{ "--c": color } as CSSProperties}
+            className="mb-2.5 flex items-center gap-2 px-1"
+          >
+            <span className="size-2 shrink-0 rounded-full bg-(--c)" aria-hidden="true" />
+            <span className="text-pie font-semibold text-texto-secundario">
+              {t.titulo} · {actual.n}
+            </span>
+            <span className="h-px flex-1 bg-separador" aria-hidden="true" />
+          </div>
+        ) : null}
+        <TarjetaEntrega
+          p={p}
+          parrafos={parrafosEntrega(p, actual.seccion)}
+          ahora={ahora}
+          umbralFuera={umbralFuera}
+          esJefe={esJefe}
+          etiqueta={{ texto: `${t.titulo} · ${actual.i + 1} de ${actual.n}`, color }}
+        >
+          <VigilarTarjeta
+            key={p.estancia_id}
+            valor={v}
+            editable={puedeCerrar}
+            alGuardar={async (x) => {
+              const r = await guardarVigilarAccion(p.estancia_id, x.etiquetas, x.texto);
+              if (r.ok) {
+                setVigilar((m) => ({ ...m, [p.estancia_id]: r.valor }));
+                return { ok: true, valor: r.valor };
+              }
+              return { ok: false, error: r.error };
+            }}
+          />
+        </TarjetaEntrega>
+      </>
     );
     posicion = {
-      texto: donde,
+      texto: `${actual.k + 1} de ${total}`,
       textoFaltan: "",
-      fraccion: pantallas.length ? indice / pantallas.length : 0,
+      fraccion: total ? actual.k / total : 0,
     };
   } else if (flujo.actual === CONCENTRADO) {
     seccion = "Antes de cerrar";
@@ -378,7 +459,7 @@ export function EntregaGuardia({
     pregunta = relevo
       ? `Guardia ${relevo.entrega.guardia} entrega a Guardia ${relevo.recibe.guardia}`
       : "Faltan las guardias";
-    // Una sola por relevo y hasta la hora de corte (0219): lo dice la base en app.estado_entrega.
+    // Una sola por relevo, de las 05:00 a la hora de corte (0219, 0330): lo dice la base.
     const cierraRecibe = estado?.cierra === "recibe";
     ayuda = !relevo
       ? `Todo el servicio · ${pacientes}`
@@ -392,13 +473,16 @@ export function EntregaGuardia({
           )}${yaCerrada.cerro_quien_recibe ? " · la cerró quien recibía" : ""}`
         : estado?.vencida || vencioAqui
           ? `No se entregó: se podía cerrar hasta las ${horaCorte || "09:00"} · le tocaba a la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia}`
-          : puedeCerrar
-            ? cierraRecibe
-              ? `Nadie de la Guardia ${relevo.entrega.guardia} estuvo: la cierra la Guardia ${relevo.recibe.guardia} y queda anotado · ${pacientes}`
-              : `Entrega toda la guardia${horaCorte ? `, hasta las ${horaCorte}` : ""} · ${pacientes}`
-            : `La cierra la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia} · ${pacientes}`;
+          : antesDeHora
+            ? `Se entrega de las 05:00 a las ${horaCorte || "09:00"} · la cierra la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia} · ${pacientes}`
+            : puedeCerrar
+              ? cierraRecibe
+                ? `Nadie de la Guardia ${relevo.entrega.guardia} estuvo: la cierra la Guardia ${relevo.recibe.guardia} y queda anotado · ${pacientes}`
+                : `Entrega toda la guardia${horaCorte ? `, hasta las ${horaCorte}` : ""} · ${pacientes}`
+              : `La cierra la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia} · ${pacientes}`;
     contenido = (
       <div className="flex flex-col">
+        {tarjetaAcuse}
         {relevo ? (
           // Quién entrega y quién recibe: una franja con iniciales que se despliega (punto 30).
           <FranjaGuardias entrega={relevo.entrega} recibe={relevo.recibe} />
@@ -424,6 +508,11 @@ export function EntregaGuardia({
             </Aviso>
           </div>
         )}
+        {antesDeHora ? (
+          <p data-historial-entrega="" className="mx-1.5 mt-3 text-pie text-texto-secundario">
+            {historial}
+          </p>
+        ) : null}
         {errorCierre ? (
           <div className="mt-3">
             <Aviso tono="error" titulo="No se cerró" anunciar="urgente">
@@ -432,15 +521,15 @@ export function EntregaGuardia({
           </div>
         ) : null}
         <GrupoResumen titulo="Lo que se entregó">
-          {orden.map((clave, i) => {
-            const c = conteo.get(clave) ?? 0;
+          {orden.map((c, i) => {
+            const n = conteo.get(c) ?? 0;
             return (
               <FilaResumen
-                key={clave}
-                id={`s-${clave}`}
-                clave={`${i + 1}. ${PORTADA_ENTREGA[clave].titulo}`}
-                valor={c ? `${c} ${c === 1 ? "paciente" : "pacientes"}` : "Sin pacientes"}
-                tono={c ? undefined : "apagado"}
+                key={c}
+                id={`s-${c}`}
+                clave={`${i + 1}. ${PORTADA_ENTREGA[c].titulo}`}
+                valor={n ? `${n} ${n === 1 ? "paciente" : "pacientes"}` : "Sin pacientes"}
+                tono={n ? undefined : "apagado"}
                 disabled
               />
             );
@@ -496,19 +585,21 @@ export function EntregaGuardia({
     posicion = { texto: "Revisión final", textoFaltan: "", fraccion: 1 };
   }
   // D7: «Corte 09:00 · quedan 40 min» arriba a la derecha, discreto, en cada pantalla de quien la
-  // cierra; y si el corte ya pasó, el aviso antes del primer paciente (y donde pase).
+  // cierra; y si el corte ya pasó o aún no es hora, el aviso en la primera pantalla.
   if (flujo.actual !== RESUMEN && corte && (puedeCerrar || corte.vencida))
     posicion = { ...posicion, textoFaltan: corte.texto };
-  if (flujo.actual !== RESUMEN && avisoCorte && (indice === 0 || vencioAqui))
+  const enLaPrimera = flujo.actual === primero && flujo.actual !== RESUMEN;
+  if (enLaPrimera || (flujo.actual !== RESUMEN && vencioAqui))
     contenido = (
       <>
-        {avisoCorte}
+        {enLaPrimera && yaCerrada ? tarjetaAcuse : null}
+        {avisoHorario}
         {contenido}
       </>
     );
   const pie =
     flujo.actual === RESUMEN ? (
-      // Un solo botón: la guardia entrega a la guardia. Sin él en lectura y sin guardias.
+      // Un solo botón: la guardia entrega a la guardia (o «Recibido» de la que entra).
       relevo && puedeCerrar && !corte?.vencida ? (
         <BotonPie
           id="f-entregar"
@@ -517,6 +608,10 @@ export function EntregaGuardia({
           onClick={() => void entregar()}
         >
           Entregar guardia
+        </BotonPie>
+      ) : puedeRecibir ? (
+        <BotonPie id="f-recibido" icono="cheque" cargando={acusando} onClick={() => void recibir()}>
+          Recibido
         </BotonPie>
       ) : undefined
     ) : (

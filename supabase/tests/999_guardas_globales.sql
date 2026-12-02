@@ -476,6 +476,11 @@ begin
     ('app.fn_configurar_corte_entrega(time without time zone)', '{authenticated}'),
     ('app.entrega_del_relevo(uuid, date)', '{}'),
     ('app.guardia_que_cierra(uuid, uuid, date)', '{}'),
+    -- Entrega clínica (0330): horario en la base, «Recibido» y «qué vigilar».
+    ('app.inicio_entrega(uuid, date)', '{}'),
+    ('app.fn_acusar_entrega(uuid)', '{authenticated}'),
+    ('app.fn_guardar_vigilar(uuid, text[], text)', '{authenticated}'),
+    ('app.vigilar_del_relevo()', '{authenticated}'),
     -- Egresos del día natural en el censo (0221) y entregas no hechas del mes (0222).
     ('app.egresos_de_hoy()', '{authenticated}'),
     ('app.egresos_de_la_guardia()', '{authenticated}'),

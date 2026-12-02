@@ -9,6 +9,7 @@ import {
   estadoDeLaEntrega,
   textoEntregasNoHechas,
   lineaDeEntrega,
+  textoAcuse,
   entregasDelTablero,
   pendientesDelTablero,
 } from "./tablero";
@@ -364,6 +365,8 @@ describe("tablero del servicio", () => {
       secciones: 3,
       en: "2026-11-30T13:12:00Z",
       cerroQuienRecibe: false,
+      acuse: "Sin acuse",
+      recibida: false,
     });
     expect(JSON.stringify(e[0])).not.toContain("Prueba Cinco");
     expect(e[1]).toMatchObject({
@@ -371,6 +374,33 @@ describe("tablero del servicio", () => {
       a: "Dra. Prueba Cuatro",
       porGuardia: false,
     });
+  });
+});
+
+describe("textoAcuse (0330)", () => {
+  it("«Recibida por … a las …» en la hora de Mérida, o «Sin acuse»", () => {
+    expect(textoAcuse({ por: "Dra. Prueba Uno", en: "2026-12-02T13:50:00Z" })).toBe(
+      "Recibida por Dra. Prueba Uno a las 07:50",
+    );
+    expect(textoAcuse(null)).toBe("Sin acuse");
+    expect(textoAcuse(undefined)).toBe("Sin acuse");
+  });
+  it("el tablero dice el acuse de cada entrega", () => {
+    const [e] = entregasDelTablero(
+      [
+        {
+          recibe_id: null,
+          pacientes: 3,
+          secciones: {},
+          entregada_en: "2026-12-02T13:40:00Z",
+          guardia_entrega: "A",
+          guardia_recibe: "B",
+          recibida: { por: "Dr. Prueba Dos", en: "2026-12-02T13:52:00Z" },
+        },
+      ],
+      new Map(),
+    );
+    expect(e).toMatchObject({ recibida: true, acuse: "Recibida por Dr. Prueba Dos a las 07:52" });
   });
 });
 

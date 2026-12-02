@@ -355,7 +355,7 @@ do $$
 declare g jsonb := app.entrega_de_guardia(); sec jsonb; p jsonb;
 begin
   assert (select array_agg(x ->> 'clave' order by o) from jsonb_array_elements(g -> 'secciones') with ordinality s (x, o))
-       = array['ingresos', 'posoperados', 'altas', 'prealtas', 'detenidos', 'fuera', 'laboratorios'], g::text;
+       = array['graves', 'ingresos', 'posoperados', 'altas', 'prealtas', 'detenidos', 'fuera', 'laboratorios'], g::text;
   select x into sec from jsonb_array_elements(g -> 'secciones') x where x ->> 'clave' = 'fuera';
   assert (sec ->> 'umbral_horas')::integer = 12, sec::text;
   assert jsonb_array_length(sec -> 'pacientes') = 1, sec::text;  -- o2 egresó; mi nunca salió
