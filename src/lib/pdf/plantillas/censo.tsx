@@ -822,6 +822,25 @@ function BloqueMembrete({ datos, k }: { datos: DatosCenso; k: Kit }) {
           </View>
         ))}
       </View>
+      {/* Vista personal o filtrado: dicho arriba, en negrita (punto 18 de la ronda del 2 dic). */}
+      {datos.vista || datos.filtro ? (
+        <Text
+          style={[
+            k.e.texto,
+            {
+              fontSize: k.m.letra + 0.6,
+              fontWeight: PESO.semi,
+              marginTop: 2,
+              paddingVertical: 1,
+              paddingHorizontal: 2,
+              borderWidth: 0.6,
+              borderColor: k.c.texto,
+            },
+          ]}
+        >
+          {[datos.vista, datos.filtro].filter(Boolean).join(" · ")}
+        </Text>
+      ) : null}
     </View>
   );
 }

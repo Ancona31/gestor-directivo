@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PresentacionImpreso } from "@/lib/dominio/censo/vista";
+import { hayFiltrosRapidos, type PresentacionImpreso } from "@/lib/dominio/censo/vista";
 import { usePiso } from "../_piso/contexto";
 
 export type { PresentacionImpreso };
@@ -178,8 +178,11 @@ export function useImprimirCenso() {
 
   const imprimir = useCallback(
     (eleccion: "escritorio" | "telefono", presentacion?: PresentacionImpreso) => {
-      // La pestaña abierta llega al impreso en el cambio siguiente (punto 18).
-      void presentacion;
+      // Imprimir = lo que está en pantalla (ronda del 2 dic, punto 18): la oficial sin filtros va
+      // como siempre (GET); con filtros o en «Mi vista», la presentación viaja en el cuerpo.
+      const conPresentacion =
+        !!presentacion &&
+        (presentacion.pestana === "mi_vista" || hayFiltrosRapidos(presentacion.rapidos));
       const ejecutar = async (pantalla: "escritorio" | "telefono"): Promise<void> => {
         if (enCurso.current) return;
         enCurso.current = true;
@@ -190,10 +193,18 @@ export function useImprimirCenso() {
           piso.avisar({ titulo: "Generando el censo…", icono: "reloj-arena", tono: "acento" });
         }
         try {
-          const r = await fetch(RUTA_CENSO_IMPRESO, {
-            cache: "no-store",
-            credentials: "same-origin",
-          });
+          const r = await fetch(
+            RUTA_CENSO_IMPRESO,
+            conPresentacion
+              ? {
+                  method: "POST",
+                  cache: "no-store",
+                  credentials: "same-origin",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(presentacion),
+                }
+              : { cache: "no-store", credentials: "same-origin" },
+          );
           if (!r.ok) {
             const texto = r.headers.get("Content-Type")?.startsWith("text/plain")
               ? (await r.text()).slice(0, 200)

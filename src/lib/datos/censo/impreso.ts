@@ -40,6 +40,17 @@ export interface ContextoImpreso {
   ahora: Date;
   /** Leyenda en cada hoja ("DATOS DE PRUEBA"). */
   leyenda?: string | null;
+  /**
+   * false: los pacientes ya vienen en el orden de la pantalla («Mi vista» ordenada por una
+   * columna); por omisión, por cama como el censo en papel.
+   */
+  ordenarPorCama?: boolean;
+  /** «Viendo 8 de 30 pacientes · filtros: …» si el impreso no es todo el piso (punto 18). */
+  filtro?: string | null;
+  /** «Mi vista» cuando no es la oficial; null en la oficial. */
+  vista?: string | null;
+  /** Nombres cortos de los médicos, calculados con TODO el censo (no solo lo filtrado). */
+  medicos?: ReadonlyMap<string, string>;
 }
 
 const COMORBILIDAD: Record<string, string> = {
@@ -255,7 +266,9 @@ export function textoGuardia(g: GuardiaEn | null): string | null {
 
 export function datosDelImpreso(censo: CensoDelDia, ctx: ContextoImpreso): DatosCenso {
   const c = censo.contadores;
-  const medicos = nombresCortosMedicos(censo.pacientes.map((p) => p.medico_tratante?.nombre));
+  const medicos =
+    ctx.medicos ?? nombresCortosMedicos(censo.pacientes.map((p) => p.medico_tratante?.nombre));
+  const lista = ctx.ordenarPorCama === false ? censo.pacientes : ordenarPorCama(censo.pacientes);
   return {
     membrete: {
       ...MEMBRETE_CENSO_FABRICA,
@@ -276,9 +289,11 @@ export function datosDelImpreso(censo: CensoDelDia, ctx: ContextoImpreso): Datos
       camas: c.ocupacion.camas,
       camasPropiasOcupadas: c.ocupacion.ocupadas,
     },
-    pacientes: ordenarPorCama(censo.pacientes).map((p) => pacienteImpreso(p, ctx.ahora, medicos)),
+    pacientes: lista.map((p) => pacienteImpreso(p, ctx.ahora, medicos)),
     cirugiasDiaPrevio: censo.cirugiasDiaPrevio.map(cirugiaPrevia),
     leyenda: ctx.leyenda ?? null,
+    filtro: ctx.filtro ?? null,
+    vista: ctx.vista ?? null,
     guardia: textoGuardia(ctx.guardia),
     generadoEn: ctx.ahora,
   };
