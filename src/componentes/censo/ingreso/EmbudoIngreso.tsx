@@ -108,9 +108,12 @@ import {
   SERVICIOS_ORIGEN,
   SIN_IR_AL_RESUMEN,
   VIAS,
+  agregadoDe,
+  agregadoNuevoOk,
   agregadoOk,
   complementoOk,
   conciliarConocido,
+  familiarParecido,
   conocerPaciente,
   esReingreso,
   nombreDe,
@@ -334,6 +337,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
   const [nssInfo, setNssInfo] = useState<
     (PacientePorNss & { nss: string; agregado: string }) | null
   >(null);
+  /** Todos los del servicio con este NSS (la familia), para el aviso del agregado. */
+  const [familia, setFamilia] = useState<{ nss: string; pacientes: PacienteConocido[] } | null>(
+    null,
+  );
   const [camaEscrita, setCamaEscrita] = useState("");
   // Camas apartadas que se liberaron aquí con "Liberar y usar" (0191): ya están libres.
   const [liberadas, setLiberadas] = useState<readonly string[]>([]);
@@ -486,8 +493,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     const sinRespuesta = { activo: null, pacientes: [] };
     void buscarPorNss(nssClave, agrConsulta || undefined)
       .then((r) => {
-        if (vigente)
-          setNssInfo({ ...(r.ok ? r.valor : sinRespuesta), nss: nssClave, agregado: agrConsulta });
+        if (!vigente) return;
+        setNssInfo({ ...(r.ok ? r.valor : sinRespuesta), nss: nssClave, agregado: agrConsulta });
+        if (r.ok && !agrConsulta)
+          setFamilia({ nss: nssClave, pacientes: conocidosDe({ ...r.valor, nss: nssClave }) });
       })
       // Sin red: se sigue como paciente nuevo (la base no duplica ni pisa el nombre guardado).
       .catch(
@@ -513,6 +522,30 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
   });
   /** Hasta saber si ya existe, no se avanza (decide si se pregunta el nombre). */
   const esperandoNss = !nssRespondido || porConciliar !== null;
+
+  // La familia de este NSS (sin agregado), si aún no se tiene: al volver de un borrador o al
+  // corregir el agregado desde el resumen. Sin red no hay aviso (la base no duplica a nadie).
+  const faltaFamilia =
+    abierto && !!nssClave && familia?.nss !== nssClave && (paso === "agregado" || !!d.conocido);
+  useEffect(() => {
+    if (!faltaFamilia) return;
+    let vigente = true;
+    void buscarPorNss(nssClave)
+      .then((r) => {
+        if (vigente && r.ok)
+          setFamilia({ nss: nssClave, pacientes: conocidosDe({ ...r.valor, nss: nssClave }) });
+      })
+      .catch(() => undefined);
+    return () => {
+      vigente = false;
+    };
+  }, [faltaFamilia, nssClave]);
+  const familiares = familia?.nss === nssClave ? familia.pacientes : [];
+  /** Escribió un agregado casi igual al de alguien ya guardado: ¿es la misma persona? */
+  const parecido =
+    paso === "agregado" && !d.conocido && agregadoOk(d.agregado) && !esperandoNss
+      ? familiarParecido(d.agregado, familiares)
+      : null;
 
   // ── Diagnóstico: búsqueda en CIE-10 ──
   useEffect(() => {
@@ -1191,42 +1224,176 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           ),
         };
       }
-      case "agregado":
+      case "actualizarAgregado": {
+        // Cambio de régimen (muy raro; 0445): solo se llega desde el resumen, con un paciente que
+        // ya existe. Como «Corregir el nombre»: nada cambia hasta tocar «Guardar el agregado
+        // nuevo»; salir con Atrás o «Dejar el agregado guardado» no cambia nada.
+        const guardado = d.conocido?.agregado ?? "";
+        const nuevo = (d.agregadoNuevo ?? "").toUpperCase();
+        const puede = agregadoNuevoOk(d, familiares);
+        const deOtro = familiares.find((f) => f.agregado === nuevo && f.agregado !== guardado);
+        const partes = partesAgregado(nuevo);
+        const v = validarAgregado(nuevo);
+        return {
+          seccion: "Identificación",
+          pregunta: "Actualizar el agregado",
+          ayuda: `Guardado: ${guardado}. Cámbialo solo si su agregado cambió, por ejemplo de régimen. Queda a tu nombre.`,
+          contenido: (
+            <>
+              <CampoEmbudo
+                etiqueta="Agregado nuevo"
+                nombreCampo="agregadoNuevo"
+                enfocar
+                valor={d.agregadoNuevo ?? ""}
+                monoespaciado
+                mayusculas
+                maxLength={8}
+                placeholder={guardado}
+                autoCapitalize="characters"
+                enterKeyHint="done"
+                limpiar={(x) =>
+                  x
+                    .toUpperCase()
+                    .replace(/[^0-9A-Z]/g, "")
+                    .slice(0, 8)
+                }
+                alEnter={() => puede && listo((x) => ({ ...x, actualizarAgregado: true }))}
+                alCambiar={(x) =>
+                  cambiar((y) => ({ ...y, agregadoNuevo: x, actualizarAgregado: false }))
+                }
+                tono={deOtro || (nuevo.length === 8 && !v.valido) ? "error" : null}
+                pista={
+                  deOtro
+                    ? `${nuevo} es de ${deOtro.nombre}: es otra persona. Elígela desde el NSS.`
+                    : nuevo.length === 8 && !v.valido
+                      ? v.mensaje
+                      : null
+                }
+                debajo={<SegmentosCampo segmentos={partes} />}
+              />
+              <OpcionEmbudo
+                id="o-agr-dejar"
+                titulo="Dejar el agregado guardado"
+                descripcion={guardado}
+                icono="deshacer"
+                color="gris"
+                tamano="chica"
+                onClick={() =>
+                  elegir((x) => ({ ...x, agregadoNuevo: guardado, actualizarAgregado: false }))
+                }
+              />
+            </>
+          ),
+          pie: (
+            <BotonPie
+              id="f-ok"
+              disabled={!puede}
+              onClick={() => listo((x) => ({ ...x, actualizarAgregado: true }))}
+            >
+              Guardar el agregado nuevo
+            </BotonPie>
+          ),
+        };
+      }
+      case "agregado": {
+        // El NSS es por familia (decisión del 3-dic): si ya hay pacientes con este número, se ven
+        // aquí para confirmar que es otra persona. Un agregado casi igual al de alguien guardado
+        // pregunta «¿Es la misma persona?» en lugar de «Continuar» (sin toques de más para un
+        // familiar nuevo de verdad: «No, es otra persona» ocupa el lugar de «Continuar»).
+        const otros = d.conocido ? [] : familiares;
         return {
           seccion: "Identificación",
           pregunta: "Agregado",
-          ayuda: "Como viene en la cartilla, por ejemplo 1M1990OR.",
+          ayuda: otros.length
+            ? "Este número ya tiene pacientes. Escribe el agregado de la cartilla de esta persona."
+            : "Como viene en la cartilla, por ejemplo 1M1990OR.",
           contenido: (
-            <CampoEmbudo
-              etiqueta="Agregado"
-              nombreCampo="agregado"
-              enfocar
-              valor={d.agregado}
-              monoespaciado
-              mayusculas
-              maxLength={8}
-              placeholder="1M1990OR"
-              autoCapitalize="characters"
-              enterKeyHint="next"
-              limpiar={(v) =>
-                v
-                  .toUpperCase()
-                  .replace(/[^0-9A-Z]/g, "")
-                  .slice(0, 8)
-              }
-              alEnter={() => agregadoOk(d.agregado) && !esperandoNss && listo()}
-              alCambiar={(v) => cambiar((x) => ({ ...x, agregado: v }))}
-              tono={pistaAgregado.tono}
-              pista={pistaAgregado.texto}
-              debajo={
-                <>
-                  <SegmentosCampo segmentos={agrPartes} />
-                  {notaConocido ?? avisosNss}
-                </>
-              }
-            />
+            <>
+              <CampoEmbudo
+                etiqueta="Agregado"
+                nombreCampo="agregado"
+                enfocar
+                valor={d.agregado}
+                monoespaciado
+                mayusculas
+                maxLength={8}
+                placeholder="1M1990OR"
+                autoCapitalize="characters"
+                enterKeyHint="next"
+                limpiar={(v) =>
+                  v
+                    .toUpperCase()
+                    .replace(/[^0-9A-Z]/g, "")
+                    .slice(0, 8)
+                }
+                alEnter={() => agregadoOk(d.agregado) && !esperandoNss && !parecido && listo()}
+                alCambiar={(v) => cambiar((x) => ({ ...x, agregado: v }))}
+                tono={pistaAgregado.tono}
+                pista={pistaAgregado.texto}
+                debajo={
+                  <>
+                    <SegmentosCampo segmentos={agrPartes} />
+                    {notaConocido ?? avisosNss}
+                  </>
+                }
+              />
+              {parecido ? (
+                <GrupoOpcionesEmbudo titulo="¿Es la misma persona?">
+                  <OpcionEmbudo
+                    id="o-agr-misma"
+                    data-misma={parecido.agregado}
+                    titulo={`Sí, es ${parecido.nombre}`}
+                    descripcion={`Guardado con ${parecido.agregado} · se usan sus datos`}
+                    icono="persona"
+                    color="azul"
+                    onClick={() =>
+                      elegir(
+                        (x) => conocerPaciente(x, parecido, x.agregado.toUpperCase()),
+                        undefined,
+                        { limpiar: [], marcar: ["nombre"] },
+                      )
+                    }
+                  />
+                  <OpcionEmbudo
+                    id="o-agr-otra"
+                    titulo="No, es otra persona"
+                    descripcion={`Paciente nuevo con ${d.agregado.toUpperCase()}`}
+                    icono="persona-mas"
+                    color="gris"
+                    onClick={() => elegir((x) => x)}
+                  />
+                </GrupoOpcionesEmbudo>
+              ) : null}
+              {otros.length ? (
+                <TarjetaNota
+                  icono="personas"
+                  color="gris"
+                  titulo={
+                    otros.length === 1
+                      ? "Ya hay 1 paciente con este número"
+                      : `Ya hay ${otros.length} pacientes con este número`
+                  }
+                >
+                  {/* El agregado primero: es lo que se compara con la cartilla. */}
+                  <ul className="mt-1.5 flex flex-col gap-1" data-familia="">
+                    {otros.map((f) => (
+                      <li
+                        key={f.agregado}
+                        data-familiar={f.agregado}
+                        className="flex items-baseline gap-2.5 text-texto"
+                      >
+                        <span className="shrink-0 font-mono text-texto-secundario">
+                          {f.agregado}
+                        </span>
+                        <span className="min-w-0">{f.nombre}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </TarjetaNota>
+              ) : null}
+            </>
           ),
-          pie: (
+          pie: parecido ? undefined : (
             <BotonPie
               id="f-ok"
               disabled={!agregadoOk(d.agregado) || esperandoNss}
@@ -1237,6 +1404,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
             </BotonPie>
           ),
         };
+      }
       case "dx": {
         const q = dxQ.trim();
         const lista = q.length >= 2 ? (dxRes ?? []) : datos.frecuentes;
@@ -2771,7 +2939,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               <span className="text-rojo-texto">Sin nombre</span>
             )
           }
-          linea={`${d.nss ? `NSS ${d.nss}` : "Sin NSS"} · ${d.agregado || "sin agregado"}${a.valido ? ` · ${a.sexo === "F" ? "Mujer" : "Hombre"}, ${edad} años` : ""}`}
+          linea={`${d.nss ? `NSS ${d.nss}` : "Sin NSS"} · ${agregadoDe(d) || "sin agregado"}${a.valido ? ` · ${a.sexo === "F" ? "Mujer" : "Hombre"}, ${edad} años` : ""}`}
           alertas={conAlertas ? alertas : undefined}
         />
         <EstadoResumen color={est.color} titulo={est.titulo} detalle={est.detalle} />
@@ -2905,10 +3073,18 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           <FilaResumen
             id="s-agregado"
             clave="Agregado"
-            valor={d.agregado || "—"}
-            detalle={a.valido ? `${a.sexo === "F" ? "Mujer" : "Hombre"} · ${edad} años` : undefined}
+            valor={agregadoDe(d) || "—"}
+            detalle={
+              d.conocido && agregadoDe(d) !== d.agregado
+                ? `Actualizado · guardado: ${d.agregado}`
+                : a.valido
+                  ? `${a.sexo === "F" ? "Mujer" : "Hombre"} · ${edad} años`
+                  : undefined
+            }
             etiqueta={etiquetaObligatorio(a.valido)}
-            onClick={editar(idPaso("agregado"))}
+            // El agregado guardado de un paciente que ya existe solo se cambia a propósito, en su
+            // paso (cambio de régimen); otro agregado es otra persona: se elige desde el NSS.
+            onClick={editar(d.conocido ? "actualizarAgregado" : idPaso("agregado"))}
           />
         </GrupoResumen>
         <GrupoResumen titulo="Clínico">

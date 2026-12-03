@@ -70,6 +70,12 @@ export interface DatosIngreso {
    * («Corregir el nombre»); sin esto, manda el guardado y `nombre` se ignora.
    */
   corregirNombre?: boolean;
+  /**
+   * Paciente que ya existe y cuyo agregado cambió (p. ej. de régimen): su agregado guardado
+   * (`agregado`) pasa a ser este, a propósito («Actualizar el agregado» del resumen), antes de
+   * ingresarlo. Sin esto nunca se toca el agregado guardado.
+   */
+  agregadoNuevo?: string;
   via: ViaIngreso;
   /** 10 dígitos, u 11 con el verificador. */
   nss: string;
@@ -156,6 +162,16 @@ export async function ingresarPaciente(
   cliente: ClienteSupabase,
   d: DatosIngreso,
 ): Promise<ResultadoIngreso> {
+  // Cambio deliberado del agregado del paciente guardado: con la misma clave del ingreso (cada
+  // tabla la guarda por servicio), así un reintento no lo repite. Después se ingresa con el nuevo.
+  if (d.agregadoNuevo) {
+    await llamar(cliente, "fn_actualizar_agregado", {
+      p_clave_idempotencia: d.clave,
+      p_nss: d.nss,
+      p_agregado: d.agregado,
+      p_agregado_nuevo: d.agregadoNuevo,
+    });
+  }
   const r = (await llamar(
     cliente,
     "fn_ingresar_paciente",
@@ -164,7 +180,7 @@ export async function ingresarPaciente(
       p_nombre_completo: d.nombre,
       p_via_ingreso: d.via,
       p_nss: d.nss,
-      p_agregado: d.agregado,
+      p_agregado: d.agregadoNuevo ?? d.agregado,
       p_diagnostico_cie10: d.diagnosticoCie10,
       p_diagnostico_texto: d.diagnosticoTexto,
       p_cama: d.cama,

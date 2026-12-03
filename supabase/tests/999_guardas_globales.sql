@@ -308,6 +308,7 @@ begin
     ('app.datos_para_ingreso()', '{authenticated}'),
     ('app.buscar_diagnosticos_ingreso(text, integer)', '{authenticated}'),
     ('app.paciente_por_nss(text, text)', '{authenticated}'),
+    ('app.fn_actualizar_agregado(uuid, text, text, text)', '{authenticated}'),
     -- Pantallas del censo (0070)
     ('app.fn_deshacer_pendiente(uuid)', '{authenticated}'),
     -- Jefatura (0030–0031)
