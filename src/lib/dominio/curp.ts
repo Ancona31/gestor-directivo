@@ -13,12 +13,7 @@
 export type Sexo = "M" | "F";
 
 export type MotivoCurpInvalida =
-  | "vacia"
-  | "longitud"
-  | "formato"
-  | "entidad"
-  | "fecha"
-  | "verificador";
+  "vacia" | "longitud" | "formato" | "entidad" | "fecha" | "verificador";
 
 export type ResultadoCurp =
   | {
@@ -97,7 +92,11 @@ export function validarCurp(entrada: string, opciones: OpcionesCurp = {}): Resul
   const mes = Number(mm);
   const dia = Number(dd);
   const fecha = new Date(Date.UTC(anio, mes - 1, dia));
-  if (fecha.getUTCFullYear() !== anio || fecha.getUTCMonth() !== mes - 1 || fecha.getUTCDate() !== dia) {
+  if (
+    fecha.getUTCFullYear() !== anio ||
+    fecha.getUTCMonth() !== mes - 1 ||
+    fecha.getUTCDate() !== dia
+  ) {
     return invalida("fecha");
   }
 

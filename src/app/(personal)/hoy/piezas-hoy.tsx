@@ -382,6 +382,7 @@ export function RenglonAtencion({
   alTocar,
   clave,
   etiqueta,
+  urgente,
 }: {
   /** Nombre accesible del renglón tocable («Pacientes graves: 2»). */
   etiqueta?: string;
@@ -394,6 +395,8 @@ export function RenglonAtencion({
   acciones?: ReactNode;
   alTocar?: () => void;
   clave: string;
+  /** Cuenta como urgente en la línea de la sección (S1): su título plegado va en rojo. */
+  urgente?: boolean;
 }) {
   const cuerpo = (
     <>
@@ -432,6 +435,7 @@ export function RenglonAtencion({
   return (
     <li
       data-atencion={clave}
+      data-urgente={urgente ? "" : undefined}
       className="relative flex flex-col px-3.5 py-3 after:absolute after:right-0 after:bottom-0 after:left-3.5 after:h-px after:bg-separador after:content-[''] last:after:hidden lg:px-3 lg:py-1.5"
     >
       {alTocar ? (

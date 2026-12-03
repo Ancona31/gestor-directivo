@@ -16,7 +16,10 @@ export interface CodigoQRProps {
  * Traza los módulos oscuros como un único path, uniendo los tramos
  * horizontales contiguos. Exportado para pruebas.
  */
-export function trazoQR(valor: string, nivel: CodigoQRProps["nivel"] = "M"): { lado: number; d: string } {
+export function trazoQR(
+  valor: string,
+  nivel: CodigoQRProps["nivel"] = "M",
+): { lado: number; d: string } {
   const { modules } = QRCode.create(valor, { errorCorrectionLevel: nivel });
   const lado = modules.size;
   let d = "";
@@ -36,7 +39,13 @@ export function trazoQR(valor: string, nivel: CodigoQRProps["nivel"] = "M"): { l
 }
 
 /** Código QR vectorial para documentos PDF. */
-export function CodigoQR({ valor, tamano = 72, nivel = "M", margen = 4, color = "#000000" }: CodigoQRProps) {
+export function CodigoQR({
+  valor,
+  tamano = 72,
+  nivel = "M",
+  margen = 4,
+  color = "#000000",
+}: CodigoQRProps) {
   const { lado, d } = trazoQR(valor, nivel);
   const total = lado + margen * 2;
   return (

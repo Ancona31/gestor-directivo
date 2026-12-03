@@ -595,11 +595,13 @@ begin
   if 'rx_torax' = any (abiertos) then
     motivos := motivos || jsonb_build_object('clave', 'falta_rx_torax', 'nivel', 'amarillo', 'texto', 'Falta tele de tórax');
   end if;
-  if 'vpo' = any (abiertos) then
+  -- 0464: si la vigente es «No apto», el pendiente abierto es su revaloración (ya está en rojo).
+  if 'vpo' = any (abiertos) and coalesce(app.censo_valoracion_vigente(e.id, 'vpo') ->> 'resultado', '') <> 'no_apto' then
     motivos := motivos || jsonb_build_object('clave', 'falta_vpo', 'nivel', 'amarillo',
       'texto', 'Falta valoración preoperatoria (VPO)');
   end if;
-  if 'vpa' = any (abiertos) then
+  -- 0464: si la vigente es «No apto», el pendiente abierto es su revaloración (ya está en rojo).
+  if 'vpa' = any (abiertos) and coalesce(app.censo_valoracion_vigente(e.id, 'vpa') ->> 'resultado', '') <> 'no_apto' then
     motivos := motivos || jsonb_build_object('clave', 'falta_vpa', 'nivel', 'amarillo',
       'texto', 'Falta valoración preanestésica (VPA)');
   end if;
@@ -766,8 +768,7 @@ AS $function$
                'por', (select m.nombre_completo from public.personal m where m.id = d.creado_por),
                'pendiente_id', d.pendiente_id,
                'bloquea', d.motivo in ('piel_infeccion', 'otro'),
-               'puede_deshacer', d.creado_en > now() - interval '10 minutes' and app.es_mio_o_jefe(d.creado_por),
-               'puede_quitar', d.motivo = 'tiempo_quirurgico')
+               'puede_deshacer', d.creado_en > now() - interval '10 minutes' and app.es_mio_o_jefe(d.creado_por))
              order by d.creado_en, d.id)
         from public.programar_detenciones d
        where d.estancia_id = e.id and d.programar_id = p.raiz and d.terminada_en is null), '[]'::jsonb))

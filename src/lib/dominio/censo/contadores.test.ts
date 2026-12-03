@@ -359,7 +359,7 @@ describe("cama de otro servicio y Programar (0151–0152)", () => {
       texto: "Listo para programar",
       detalle: "Protocolo completo · espera la fecha",
     });
-    // Material o tiempo quirúrgico no lo sacan de listo.
+    // Material no lo saca de listo.
     expect(
       paso({
         detenciones: [
@@ -372,7 +372,6 @@ describe("cama de otro servicio y Programar (0151–0152)", () => {
             pendiente_id: "pm",
             bloquea: false,
             puede_deshacer: false,
-            puede_quitar: false,
           },
         ],
       }),
@@ -391,7 +390,6 @@ describe("cama de otro servicio y Programar (0151–0152)", () => {
             pendiente_id: "pp",
             bloquea: true,
             puede_deshacer: false,
-            puede_quitar: false,
           },
         ],
       }),

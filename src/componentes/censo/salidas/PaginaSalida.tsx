@@ -41,6 +41,7 @@ import {
   type PacienteSalida,
 } from "./EmbudosSalida";
 import { EmbudoProgramar } from "./EmbudoProgramar";
+import { EmbudoValoracion } from "./EmbudoValoracion";
 import { EmbudoFuera, EmbudoRegreso } from "./EmbudosFuera";
 import { camaApartadaDe } from "./camas-apartadas";
 import { cuando } from "./flujo-salidas";
@@ -59,7 +60,8 @@ export type ClaveSalida =
   | "requiere-cirugia"
   | "programar"
   | "fuera"
-  | "regreso";
+  | "regreso"
+  | "valoracion";
 
 export function PaginaSalida({
   params,
@@ -140,12 +142,27 @@ async function Contenido({
   const horaAhora = b?.hora === "ahora";
   // «Alta voluntaria» del menú «Más» (o «se va sin operarse»): el egreso con ese tipo ya elegido.
   const tipoInicial = b?.tipo === "alta_voluntaria" || b?.tipo === "traslado" ? b.tipo : null;
+  // Embudo de la valoración (0463): el pendiente del hilo, el modo y el motivo ya escrito.
+  const valoracion =
+    embudo === "valoracion"
+      ? {
+          pendiente: typeof b?.pendiente === "string" ? b.pendiente : "",
+          agregar: b?.modo === "agregar",
+          motivo: typeof b?.motivo === "string" ? b.motivo.slice(0, 500) : null,
+        }
+      : null;
   if (!/^[0-9a-f-]{36}$/i.test(estancia)) notFound();
   // La raíz es siempre el mismo marco: si el servidor vuelve a pintar sin el paciente (egresado),
   // la pantalla "Hecho" con su Deshacer sigue a la vista.
   return (
     <MarcoSalida estanciaId={estancia}>
-      <Cuerpo estancia={estancia} embudo={embudo} horaAhora={horaAhora} tipoInicial={tipoInicial} />
+      <Cuerpo
+        estancia={estancia}
+        embudo={embudo}
+        horaAhora={horaAhora}
+        tipoInicial={tipoInicial}
+        valoracion={valoracion}
+      />
     </MarcoSalida>
   );
 }
@@ -155,11 +172,13 @@ async function Cuerpo({
   embudo,
   horaAhora,
   tipoInicial,
+  valoracion,
 }: {
   estancia: string;
   embudo: ClaveSalida;
   horaAhora: boolean;
   tipoInicial: "alta_voluntaria" | "traslado" | null;
+  valoracion: { pendiente: string; agregar: boolean; motivo: string | null } | null;
 }) {
   const { cliente, captura } = await exigirCaptura();
   let censo: CensoDelDia;
@@ -199,6 +218,29 @@ async function Cuerpo({
   };
 
   switch (embudo) {
+    case "valoracion": {
+      const x = f.pendientes.find((y) => y.id === valoracion?.pendiente);
+      const h = x?.hilo;
+      if (!x || !h || !valoracion)
+        return (
+          <Vacio
+            titulo="Ya no está abierta"
+            descripcion="Esa valoración ya se contestó o se cerró. No se cambió nada."
+            estanciaId={f.estancia_id}
+          />
+        );
+      const madre = h.madre ? h : f.pendientes.find((y) => y.id === h.madreId)?.hilo;
+      const dueno = madre?.dueno ?? madre?.quien ?? h.quien;
+      const modo = valoracion.agregar ? "agregar" : h.madre ? "no_apto" : "contesto";
+      return (
+        <EmbudoValoracion
+          p={p}
+          pendienteId={x.id}
+          contexto={{ modo, tipo: h.madreTipo, dueno, quien: h.quien }}
+          motivoPrevio={modo === "no_apto" ? valoracion.motivo : null}
+        />
+      );
+    }
     case "salida": {
       const c = f.cirugia;
       if (!c || !c.salida_quirofano)

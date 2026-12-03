@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { abrirSeccion } from "./apoyo/secciones";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import {
   entrarComoResidente,
@@ -182,6 +183,7 @@ test("censo por cama: los que esperan van hasta abajo; Resumen de piso con «Asi
     await page.setViewportSize({ width: ancho, height: ancho === 390 ? 844 : 860 });
     await page.goto("/hoy");
     await page.waitForLoadState("load");
+    await abrirSeccion(page, "atencion");
     const renglon = page.locator('[data-atencion="espera"]');
     await expect(renglon).toContainText("2 esperando cama más de 8 h", { timeout: 20_000 });
     await expect(renglon).toContainText("1 en urgencias · 1 en recuperación");

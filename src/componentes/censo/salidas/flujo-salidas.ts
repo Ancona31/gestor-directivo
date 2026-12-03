@@ -1537,14 +1537,13 @@ export function pasosRequiereCirugia(): PasoSalida[] {
 const ICONO_DETENCION: Record<MotivoDetencion, { icono: NombreIcono; color: OpcionPaso["color"] }> =
   {
     material: { icono: "bisturi", color: "azul" },
-    tiempo_quirurgico: { icono: "reloj", color: "azul" },
     piel_infeccion: { icono: "vendaje", color: "naranja" },
     otro: { icono: "lapiz", color: "gris" },
   };
 
 /**
  * Opcional, para quien programa (el protocolo ya está completo; nadie lo confirma): qué lo detiene.
- * Material y tiempo quirúrgico guardan en ese toque y lo dejan en Listos con su leyenda; piel o
+ * Material guarda en ese toque y lo deja en Listos con su leyenda; piel o
  * infección pide qué se va a hacer y «Otro», qué lo detiene: esos lo sacan de Listos.
  */
 export function pasosDetener(a: Respuestas): PasoSalida[] {
@@ -1650,9 +1649,9 @@ export const PORTADA_ENTREGA: Record<
     color: "indigo",
   },
   programados: {
-    titulo: "Se operan hoy · con recomendaciones",
-    para: "Tienen fecha para hoy y su valoración dejó recomendaciones: van escritas en la tarjeta.",
-    vacio: "Nadie con recomendaciones se opera hoy.",
+    titulo: "Se operan hoy",
+    para: "Todos los que tienen fecha para hoy. Si su valoración dejó recomendaciones, van escritas en la tarjeta.",
+    vacio: "Nadie se opera hoy.",
     icono: "calendario",
     color: "verde",
   },

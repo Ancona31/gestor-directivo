@@ -348,6 +348,7 @@ describe("censo del día armado", () => {
       { esquema: "app", nombre: "asignaciones_de_pendientes", args: {} },
       { esquema: "app", nombre: "prioritarios", args: {} },
       { esquema: "app", nombre: "solicitudes_de_pendientes", args: {} },
+      { esquema: "app", nombre: "hilos_de_valoracion", args: {} },
     ]);
     expect(c.config.glucosa_no_operable).toBe(180);
     expect(c.contadores).toMatchObject({

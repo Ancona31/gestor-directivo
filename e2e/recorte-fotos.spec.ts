@@ -12,6 +12,7 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
+import { abrirSeccion } from "./apoyo/secciones";
 import {
   clienteDePruebas,
   crearEnlacePersona,
@@ -376,8 +377,10 @@ test("VPA desde la ficha: ✓ → Foto → recorte → PDF ligado al pendiente, 
   if (s1.error) throw new Error(s1.error.message);
   const page = await entrar(ctx, j);
   let f = await ficha(page, estanciaId, nombre);
-  await f.getByRole("button", { name: "Cerrar: Revisar si ya está la valoración (VPA)" }).click();
-  const hojaVpa = page.getByRole("dialog", { name: "Revisar si ya está la valoración (VPA)" });
+  await f
+    .getByRole("button", { name: "Cerrar: Revisar si ya valoró Anestesiología (VPA)" })
+    .click();
+  const hojaVpa = page.getByRole("dialog", { name: "Revisar si ya valoró Anestesiología (VPA)" });
   await hojaVpa.getByRole("button", { name: "Apto", exact: true }).click();
   const aviso = page.getByRole("status").filter({ hasText: "VPA: apto" });
   await expect(aviso).toBeVisible();
@@ -443,6 +446,7 @@ test("ECG desde Hoy en el piso (lista en diálogo): si la subida falla lo dice c
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
   });
   const page = await entrar(ctx, j);
+  await abrirSeccion(page, "pendientes");
   await page.getByRole("button", { name: /^Electrocardiograma: 1/ }).click();
   const lista = page.getByRole("dialog", { name: /Electrocardiograma pendientes/ });
   await lista.getByRole("button", { name: new RegExp(`^Cerrar: .* de ${nombre}$`) }).click();
@@ -494,8 +498,10 @@ test("sin foto: resolver VPO sigue siendo un toque y no crea nada", async ({ bro
   const page = await entrar(ctx, j);
   const f = await ficha(page, estanciaId, nombre);
   // En «recabar» (0401): la valoración lo cierra.
-  await f.getByRole("button", { name: "Cerrar: Revisar si ya está la valoración (VPO)" }).click();
-  const hojaVpo = page.getByRole("dialog", { name: "Revisar si ya está la valoración (VPO)" });
+  await f
+    .getByRole("button", { name: "Cerrar: Revisar si ya valoró Medicina interna (VPO)" })
+    .click();
+  const hojaVpo = page.getByRole("dialog", { name: "Revisar si ya valoró Medicina interna (VPO)" });
   await hojaVpo.getByRole("button", { name: "Apto", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "VPO: apto" })).toBeVisible();
   // Se ofrece la foto, pero no hace falta: el aviso se va solo y no queda nada.
@@ -585,6 +591,7 @@ test("Rx de control desde Hoy en el piso: la cámara del renglón guarda la foto
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
   });
   const page = await entrar(ctx, j);
+  await abrirSeccion(page, "pendientes");
   await page.getByRole("button", { name: /^Rayos X: \d/ }).click();
   const lista = page.getByRole("dialog", { name: /Rayos X pendientes/ });
   await captura(page, "12-hoy-rayos-x-camara");
@@ -777,10 +784,10 @@ test("iPhone (WebKit, 390 px): estudio, documento y VPA con foto → recorte →
       // VPA: ✓ → Foto → recorte → guardada y ligada.
       f = await ficha(page, estanciaId, nombre);
       await f
-        .getByRole("button", { name: "Cerrar: Revisar si ya está la valoración (VPA)" })
+        .getByRole("button", { name: "Cerrar: Revisar si ya valoró Anestesiología (VPA)" })
         .click();
       const hojaVpa = page.getByRole("dialog", {
-        name: "Revisar si ya está la valoración (VPA)",
+        name: "Revisar si ya valoró Anestesiología (VPA)",
       });
       await hojaVpa.getByRole("button", { name: "Apto", exact: true }).click();
       const aviso = page.getByRole("status").filter({ hasText: "VPA: apto" });

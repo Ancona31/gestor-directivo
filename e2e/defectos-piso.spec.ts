@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
+import { abrirSeccion } from "./apoyo/secciones";
 import {
   entrarComoResidente,
   estanciaDe,
@@ -225,6 +226,7 @@ test.describe("D1: las preguntas del ingreso se contestan", () => {
     const { ctx, page } = await telefono(browser);
     await entrarComoResidente(page, s);
     await page.goto("/hoy");
+    await abrirSeccion(page, "pendientes");
     await page.getByRole("button", { name: /^Preguntas pendientes del ingreso: \d+/ }).click();
     const lista = page.getByRole("dialog");
     // D3: sin «pendientes» dos veces. D12: tres preguntas de un solo paciente.

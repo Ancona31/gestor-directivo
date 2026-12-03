@@ -21,8 +21,9 @@ import {
   textoPendiente,
 } from "./etiquetas";
 
+// La última definición de app.tipos_de_solicitud() (0461 sumó el estudio de gabinete del hilo).
 const SQL = readFileSync(
-  path.join(process.cwd(), "supabase/migrations/0401_pendientes_con_ciclo.sql"),
+  path.join(process.cwd(), "supabase/migrations/0461_valoracion_viva_modelo.sql"),
   "utf8",
 );
 

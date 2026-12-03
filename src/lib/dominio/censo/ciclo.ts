@@ -63,6 +63,9 @@ export const CICLO_DE_SOLICITUD: Partial<Record<TipoPendiente, CicloDeSolicitud>
   },
   rx_torax: { formato: "estudios", recabar: "Recabar tele de tórax", cierre: "ya_esta" },
   rx_control: { formato: "estudios", recabar: "Recabar estudio de imagen", cierre: "ya_esta" },
+  // Lo pide un valorador (0460): ecocardiograma con 4-30-200 a electrodiagnóstico; los demás, la
+  // hoja que se eligió al capturarlo (4-30-200 o 4-30-8), guardada en `datos.formato`.
+  estudio_gabinete: { formato: "servicios", recabar: "Recabar estudio", cierre: "ya_esta" },
   ecg: { formato: "servicios", recabar: "Recabar electrocardiograma", cierre: "ya_esta" },
   vpo: {
     formato: "servicios",

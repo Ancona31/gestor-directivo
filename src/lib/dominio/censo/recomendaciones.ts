@@ -26,21 +26,31 @@ export function diaCorto(fecha: string): string {
 }
 
 export interface Recomendacion {
-  tipo: "vpo" | "vpa";
-  /** «VPO» · «VPA · Anestesiología» (quién da la VPO se anota en la entrega 4). */
+  /** VPO, VPA o la de otro servicio del hilo («por mi parte se puede operar», 0463). */
+  tipo: "vpo" | "vpa" | "servicio";
+  /** «VPO · Cardiología» · «VPA · Anestesiología» · «Neumología». */
   titulo: string;
   /** «3 dic». */
   dia: string;
   /** Lo escrito; null en las de antes de 0450 que no lo tenían («sin texto capturado»). */
   texto: string | null;
+  /** La valoración (VPO/VPA) o la respuesta del servicio. */
   valoracionId: string;
 }
 
+/** Quién da cada valoración si la base no lo anotó (las de antes de 0461). */
 const TITULO: Record<"vpo" | "vpa", string> = { vpo: "VPO", vpa: "VPA · Anestesiología" };
 
-/** Las recomendaciones vigentes (VPO y luego VPA). */
+/** Lo que dejaron otros servicios del hilo, como llega en la fila o en la entrega. */
+type OtraRecomendacion = { quien: string; texto: string; en?: string; vueltaId?: string };
+
+/**
+ * Las recomendaciones vigentes: VPO, VPA y, después, las de los otros servicios que dijeron «por mi
+ * parte se puede operar» (se conservan y se muestran con las de la valoración; 0463).
+ */
 export function recomendacionesDe(
   v: FilaCenso["valoraciones"] | null | undefined,
+  otras: readonly OtraRecomendacion[] | null | undefined = null,
 ): Recomendacion[] {
   const out: Recomendacion[] = [];
   for (const tipo of ["vpo", "vpa"] as const) {
@@ -48,18 +58,45 @@ export function recomendacionesDe(
     if (x?.resultado !== "apto_con_recomendaciones") continue;
     out.push({
       tipo,
-      titulo: TITULO[tipo],
+      titulo: x.valoro ? `${tipo.toUpperCase()} · ${x.valoro}` : TITULO[tipo],
       dia: diaCorto(x.fecha),
       texto: x.nota?.trim() || null,
       valoracionId: x.valoracion_id,
     });
   }
+  (otras ?? []).forEach((o, i) => {
+    if (!o.texto?.trim()) return;
+    out.push({
+      tipo: "servicio",
+      titulo: o.quien,
+      dia: o.en ? diaCorto(o.en.slice(0, 10)) : "",
+      texto: o.texto.trim(),
+      valoracionId: o.vueltaId ?? `servicio-${i}`,
+    });
+  });
   return out;
 }
 
-/** Texto corrido para listas y el impreso: «VPO: … · VPA: …». */
+/** Las de una fila del censo: las de su valoración y las de los otros servicios del hilo. */
+export function recomendacionesDeFila(f: {
+  valoraciones?: FilaCenso["valoraciones"] | null;
+  recomendaciones_servicios?: FilaCenso["recomendaciones_servicios"];
+  otras_recomendaciones?: FilaCenso["otras_recomendaciones"];
+}): Recomendacion[] {
+  return recomendacionesDe(
+    f.valoraciones,
+    f.recomendaciones_servicios ?? f.otras_recomendaciones ?? null,
+  );
+}
+
+/** Texto corrido para listas y el impreso: «VPO: … · VPA: … · Neumología: …». */
 export function textoRecomendaciones(r: readonly Recomendacion[]): string {
-  return r.map((x) => `${x.tipo.toUpperCase()}: ${x.texto ?? "sin texto capturado"}`).join(" · ");
+  return r
+    .map(
+      (x) =>
+        `${x.tipo === "servicio" ? x.titulo : x.tipo.toUpperCase()}: ${x.texto ?? "sin texto capturado"}`,
+    )
+    .join(" · ");
 }
 
 const RESULTADO_CORTO: Record<ResultadoValoracion, string> = {
@@ -109,12 +146,6 @@ export const MOTIVOS_DETENCION: {
     pideTexto: false,
   },
   {
-    motivo: "tiempo_quirurgico",
-    titulo: "Sin tiempo quirúrgico",
-    sub: "Sigue en Listos, con la leyenda",
-    pideTexto: false,
-  },
-  {
     motivo: "piel_infeccion",
     titulo: "Piel o infección en el sitio",
     sub: "Sale de Listos hasta que se resuelva",
@@ -125,7 +156,6 @@ export const MOTIVOS_DETENCION: {
 
 const LEYENDA: Record<MotivoDetencion, string> = {
   material: "Espera material",
-  tiempo_quirurgico: "Sin tiempo quirúrgico",
   piel_infeccion: "Piel o infección",
   otro: "Detenido",
 };
@@ -136,7 +166,7 @@ function diasDesde(desde: string, ahora: string, zona?: string | null): number {
   return Math.max(0, Math.round((dia(ahora) - dia(desde)) / DIA_MS));
 }
 
-/** «Espera material · 3 d» · «Sin tiempo quirúrgico · hoy». */
+/** «Espera material · 3 d» · «Piel o infección · hoy». */
 export function leyendaDetencion(
   d: Pick<DetencionProgramar, "motivo" | "desde">,
   ahora: string,
