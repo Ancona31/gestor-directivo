@@ -127,7 +127,8 @@ begin
     ('pendientes_vistos', 'registro de solo inserción de quién abrió qué pendiente (novedad por persona); no es dato clínico ni se edita'),
     ('eventos_acceso', 'registro de solo inserción de los eventos del acceso (desbloqueos, PIN, passkeys); ya es la bitácora de lo que registra'),
     ('fotos_ocupacion', 'cálculo derivado que escriben solo la tarea programada y la reconstrucción (0244); no es captura de nadie y se rehace cada hora el día en curso'),
-    ('rol_tratante', 'puntero técnico del rol que mueve app.asignar_medico_rol; cada asignación queda en la auditoría de estancias (medico_tratante_id)');
+    ('rol_tratante', 'puntero técnico del rol que mueve app.asignar_medico_rol; cada asignación queda en la auditoría de estancias (medico_tratante_id)'),
+    ('valoracion_pelotas', 'tramos derivados (quién tiene la pelota y desde cuándo) que escribe solo app.hilo_anotar_pelota; no son captura de nadie y se deducen de pendientes, solicitudes y respuestas, ya auditadas');
 
   select string_agg(c.relname, ', ' order by c.relname) into culpables
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -277,6 +278,25 @@ begin
     -- Recomendaciones escritas (0450).
     ('app.fn_deshacer_valoracion(uuid)', '{authenticated}'),
     ('app.fn_corregir_recomendaciones(uuid, text, uuid)', '{authenticated}'),
+    -- 0463–0464: la valoración que no se suelta.
+    ('app.fn_valoracion_no_apta(uuid, text, text, text, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_contestar_interconsulta(uuid, text, text, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_agregar_pedido(uuid, jsonb)', '{authenticated}'),
+    ('app.fn_deshacer_vuelta(uuid)', '{authenticated}'),
+    ('app.hilos_de_valoracion()', '{authenticated}'),
+    ('app.tipos_por_texto()', '{authenticated,service_role}'),
+    -- Internas del hilo (0462–0464): solo las llaman las funciones de arriba.
+    ('app.hilo_dueno(uuid, public.tipo_valoracion)', '{}'),
+    ('app.hilo_quien(public.pendientes)', '{}'),
+    ('app.hilo_descendientes(uuid)', '{}'),
+    ('app.solicitud_vigente(uuid)', '{}'),
+    ('app.hilo_fase(public.pendientes)', '{}'),
+    ('app.hilo_pelota(public.pendientes, integer)', '{}'),
+    ('app.hilo_anotar_pelota(uuid)', '{}'),
+    ('app.hilo_crear_pedidos(public.estancias, public.pendientes, uuid, uuid, text, jsonb)', '{}'),
+    ('app.hilo_respuesta(public.valoracion_vueltas, jsonb)', '{}'),
+    ('app.hilo_contestar_solicitud(uuid)', '{}'),
+    ('app.hilo_ultima(uuid)', '{}'),
     ('app.fn_crear_pendiente(uuid, public.tipo_pendiente, text, jsonb)', '{authenticated}'),
     ('app.fn_resolver_pendiente(uuid, text)', '{authenticated}'),
     ('app.fn_cancelar_pendiente(uuid, text)', '{authenticated}'),

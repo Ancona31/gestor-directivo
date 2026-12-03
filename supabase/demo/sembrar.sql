@@ -155,7 +155,8 @@ declare
   tablas text[] := array['pendientes', 'programar_eventos', 'programar_detenciones', 'baterias_laboratorio', 'laboratorios',
     'laboratorios_personalizados', 'valoraciones', 'pendiente_actualizaciones', 'salidas_operado',
     'cambios_de_servicio', 'salidas_de_unidad', 'esperas_de_cama', 'cirugia_preparacion', 'estancia_estados',
-    'formatos_emitidos', 'pendiente_solicitudes', 'estancias'];
+    'formatos_emitidos', 'pendiente_solicitudes', 'valoracion_vueltas', 'valoracion_pedidos',
+    'valoracion_pelotas', 'estancias'];
 begin
   p_momento := pg_temp.demo_momento(p_estancia, p_momento);
   if p_momento is null or p_momento > now() then
@@ -387,10 +388,10 @@ insert into demo_pacientes values
   ( 4, 'piso', 'Santiago Herrera Uicab', 'M', 7, 'urgencias', null, null, null, 0.85, 'S42.4', 'izquierdo', 'Fractura supracondílea de húmero izquierdo, Gartland III', '{}', null, null, null, 3, 9, 'recien'),
   ( 5, 'piso', 'Kevin Josué Cauich May', 'M', 27, 'urgencias', null, null, null, 0.30, 'S72.3', 'derecho', 'Politraumatizado: fractura de diáfisis femoral derecha, fractura de ramas púbicas y TCE leve', '{}', null, null, 'Politraumatizado con TCE leve; vigilancia neurológica cada hora', 2, 10, 'politrauma'),
   ( 6, 'piso', 'Manuel Jesús Tzec Ek', 'M', 31, 'urgencias', null, null, 30, null, 'S82.2', 'izquierdo', 'Fractura de diáfisis de tibia izquierda expuesta, Gustilo II', '{}', null, null, null, 4, 6, 'falta_rx'),
-  ( 7, 'piso', 'Anselmo Couoh Pech', 'M', 79, 'urgencias', null, null, 21, null, 'S72.1', 'derecho', 'Fractura pertrocantérea de cadera derecha', '{cardiopatia,hipertension}', null, 'Warfarina', null, 1, 7, 'falta_vpo_vpa'),
+  ( 7, 'piso', 'Anselmo Couoh Pech', 'M', 79, 'urgencias', null, null, 21, null, 'S72.1', 'derecho', 'Fractura pertrocantérea de cadera derecha', '{cardiopatia,hipertension}', null, 'Warfarina', null, 1, 7, 'vpo_cardiologia'),
   ( 8, 'piso', 'Ángel Gabriel Ucán Moo', 'M', 24, 'urgencias', null, null, null, 0.60, null, null, 'Fractura de 4.º y 5.º metacarpianos de mano derecha (aplastamiento en el trabajo)', '{}', null, null, null, 5, 8, 'sin_codigo'),
 -- Protocolo incompleto en distintos puntos
-  ( 9, 'piso', 'Felipe Neri Balam Tun', 'M', 52, 'urgencias', null, null, 50, null, 'S82.2', 'derecho', 'Fractura de diáfisis de tibia derecha, trazo oblicuo', '{diabetes}', null, null, null, 2, 11, 'falta_vpa'),
+  ( 9, 'piso', 'Felipe Neri Balam Tun', 'M', 52, 'urgencias', null, null, 50, null, 'S82.2', 'derecho', 'Fractura de diáfisis de tibia derecha, trazo oblicuo', '{diabetes}', null, null, null, 2, 11, 'vpa_infeccion'),
   (10, 'piso', 'Guadalupe Escalante Cetz', 'F', 68, 'urgencias', null, null, 96, null, 'S42.2', 'derecho', 'Fractura de húmero proximal derecho en tres partes', '{hipertension,tiroides}', '{penicilina}', null, null, 3, 12, 'falta_tele_interconsulta'),
   (11, 'piso', 'Rodrigo Mena Kantún', 'M', 45, 'urgencias', null, null, 98, null, 'S32.4', 'derecho', 'Fractura de acetábulo derecho, pared posterior', '{}', null, null, null, 1, 13, 'fuera_reciente'),
   (12, 'piso', 'Isidro Pool Chuc', 'M', 38, 'urgencias', null, null, 122, null, 'S32.0', null, 'Fractura de L1 por estallamiento, sin déficit neurológico', '{}', null, null, null, 6, 14, 'tercer_nivel'),
@@ -421,7 +422,7 @@ insert into demo_pacientes values
   (32, 'piso', 'Abraham Tun Ucán', 'M', 19, 'urgencias', null, null, 20, null, 'S62.0', 'derecho', 'Fractura de escafoides derecho', '{}', null, null, null, 8, 14, 'recien_labs_rx'),
   (33, 'piso', 'Claudia Interián Sosa', 'F', 66, 'urgencias', null, null, 34, null, 'S92.0', 'izquierdo', 'Fractura de calcáneo izquierdo, Sanders III', '{diabetes,hipertension}', null, null, null, 10, 15, 'falta_vpo_vpa'),
 -- Pacientes de Ortopedia en cama prestada de otros servicios (se van a operar)
-  (41, 'prestada', 'Francisca Chuc Pool', 'F', 80, 'otro_servicio', 'Cirugía General', '412', 44, null, 'S72.0', 'derecho', 'Fractura de cuello femoral derecho', '{hipertension}', null, null, null, 1, 16, 'falta_vpo_vpa'),
+  (41, 'prestada', 'Francisca Chuc Pool', 'F', 80, 'otro_servicio', 'Cirugía General', '412', 44, null, 'S72.0', 'derecho', 'Fractura de cuello femoral derecho', '{diabetes,hipertension}', null, null, null, 1, 16, 'vpo_glucosa'),
   (42, 'prestada', 'Martha Elena Rosado Can', 'F', 55, 'otro_servicio', 'Medicina Interna', '214', 22, null, 'S52.5', 'derecho', 'Fractura de radio distal derecho conminuta', '{}', null, null, null, 2, 17, 'recien_labs_rx'),
   (43, 'prestada', 'Pedro Pablo Kú Chi', 'M', 29, 'otro_servicio', 'Ginecología', '508', 74, null, 'S82.6', 'izquierdo', 'Fractura de maléolo externo izquierdo', '{}', null, null, null, 3, 18, 'listo'),
   (44, 'prestada', 'Esperanza Uc May', 'F', 72, 'otro_servicio', 'Cirugía General', null, 9, null, 'S42.2', 'izquierdo', 'Fractura de húmero proximal izquierdo en dos partes', '{tiroides}', null, null, null, 4, 19, 'recien'),
@@ -667,16 +668,11 @@ begin
                                    p_ingreso + interval '1 hour', 12.9);
   when 'listo', 'listo_con_recomendaciones', 'listo_viejo' then
     -- Listo con recomendaciones: VPA «Apto con recomendaciones» con su texto (y VPO con las suyas
-    -- si es hipertenso). Listo viejo: además, «Algo lo detiene · Sin tiempo quirúrgico» (sigue en
-    -- Listos con la leyenda).
+    -- si es hipertenso). Listo viejo: listo desde hace días, sin nada que lo detenga («Sin tiempo
+    -- quirúrgico» ya no es un motivo, 0466).
     perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '80 hours' * (p.escenario = 'listo_viejo')::int - interval '2 hours',
                                    a, todo, p_ingreso + interval '1 hour', 13.2,
                                    case when p.escenario = 'listo_con_recomendaciones' then 'apto_con_recomendaciones' else 'apto' end);
-    if p.escenario = 'listo_viejo' then
-      v_id := pg_temp.demo_pend(p_e, 'programar_cirugia');
-      perform app.fn_detener_programar(v_id, 'tiempo_quirurgico');
-      perform pg_temp.demo_fechar(p_e, now() - interval '30 hours', a);
-    end if;
     if p.escenario = 'listo_con_recomendaciones' then
       -- «No aplica» con motivo, decidido por el jefe (historial).
       perform app.fn_crear_pendiente(p_e, 'lab_especial', 'Tiempos de coagulación');
@@ -685,6 +681,54 @@ begin
                                        'Anestesia no lo requiere: TP e INR en rango');
       perform pg_temp.demo_fechar(p_e, p_ingreso + interval '20 hours');
     end if;
+  -- La valoración que no se suelta (0460–0466): los tres recorridos a medio camino.
+  when 'vpo_glucosa' then
+    -- Interna la valoró no apta por la glucosa: pidió glucosa central y ajustar la insulina. La VPO
+    -- sigue viva «en espera de» lo pedido; el laboratorio ya se pidió (la pelota es del estudio).
+    perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '30 hours', a,
+                                   array['rx_lesion', 'ecg', 'rx_torax', 'vpa'], p_ingreso + interval '1 hour', 12.4);
+    v_id := pg_temp.demo_pend(p_e, 'vpo');
+    perform app.fn_pendiente_solicitar(v_id, pg_temp.demo_clave('vpo-sol:' || p_e));
+    perform pg_temp.demo_fechar(p_e, now() - interval '26 hours', a);
+    perform app.fn_valoracion_no_apta(v_id, 'Glucosa de 286 mg/dL en ayuno', 'revalora', null,
+      '[{"que":"laboratorios","texto":"Glucosa central en ayuno"},{"que":"indicaciones","texto":"Esquema de insulina de acción rápida"}]',
+      pg_temp.demo_clave('vpo-no:' || p_e));
+    perform pg_temp.demo_fechar(p_e, now() - interval '20 hours', a2);
+    perform app.fn_resolver_pendiente(pg_temp.demo_pend(p_e, 'otro'), 'Indicado en hoja de enfermería');
+    perform pg_temp.demo_fechar(p_e, now() - interval '19 hours', a2);
+    perform app.fn_pendiente_solicitar(pg_temp.demo_pend(p_e, 'lab_especial'), pg_temp.demo_clave('glu-sol:' || p_e));
+    perform pg_temp.demo_fechar(p_e, now() - interval '18 hours', a2);
+  when 'vpo_cardiologia' then
+    -- Interna pasó la VPO a Cardiología (ya no regresa); Cardiología pidió ecocardiograma (4-30-200 a
+    -- Electrodiagnóstico) y enzimas cardiacas.
+    perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '50 hours', a,
+                                   array['rx_lesion', 'ecg', 'rx_torax'], p_ingreso + interval '1 hour', 11.8);
+    v_id := pg_temp.demo_pend(p_e, 'vpo');
+    perform app.fn_pendiente_solicitar(v_id, pg_temp.demo_clave('vpo-sol:' || p_e));
+    perform pg_temp.demo_fechar(p_e, now() - interval '46 hours', a);
+    perform app.fn_valoracion_no_apta(v_id, 'Soplo sistólico; FEVI desconocida', 'pasa_a_otro_servicio', 'Cardiología',
+                                      p_clave => pg_temp.demo_clave('vpo-no:' || p_e));
+    perform pg_temp.demo_fechar(p_e, now() - interval '40 hours', a);
+    perform app.fn_pendiente_solicitar(v_id, pg_temp.demo_clave('vpo-sol2:' || p_e));
+    perform pg_temp.demo_fechar(p_e, now() - interval '38 hours', a2);
+    perform app.fn_valoracion_no_apta(v_id, 'Descartar valvulopatía antes de la cirugía', 'revalora', null,
+      '[{"que":"estudio","estudio":"eco"},{"que":"laboratorios","texto":"Enzimas cardiacas"}]',
+      pg_temp.demo_clave('vpo-no2:' || p_e));
+    perform pg_temp.demo_fechar(p_e, now() - interval '20 hours', a2);
+  when 'vpa_infeccion' then
+    -- Anestesiología: no apta por infección de vías aéreas; antibiótico y que mejore. La revalora
+    -- siempre Anestesiología.
+    perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '28 hours', a,
+                                   array['rx_lesion', 'ecg', 'rx_torax', 'vpo'], p_ingreso + interval '2 hours', 13.1);
+    v_id := pg_temp.demo_pend(p_e, 'vpa');
+    perform app.fn_pendiente_solicitar(v_id, pg_temp.demo_clave('vpa-sol:' || p_e));
+    perform pg_temp.demo_fechar(p_e, now() - interval '24 hours', a);
+    perform app.fn_valoracion_no_apta(v_id, 'Infección de vías aéreas superiores', 'revalora', null,
+      '[{"que":"esperar"},{"que":"indicaciones","texto":"Amoxicilina con clavulanato 7 días"}]',
+      pg_temp.demo_clave('vpa-no:' || p_e));
+    perform pg_temp.demo_fechar(p_e, now() - interval '16 hours', a2);
+    perform app.fn_resolver_pendiente(pg_temp.demo_pend(p_e, 'otro'), 'Indicado');
+    perform pg_temp.demo_fechar(p_e, now() - interval '15 hours', a2);
   when 'detiene_valoracion' then
     perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '100 hours', a, todo, p_ingreso + interval '1 hour', 11.2,
                                    'apto_con_recomendaciones');

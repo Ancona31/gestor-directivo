@@ -22,7 +22,7 @@ import {
   estadoProgramar,
   evidenciaProgramar,
   leyendasDeListo,
-  recomendacionesDe,
+  recomendacionesDeFila,
   type Recomendacion,
 } from "../censo/recomendaciones";
 import { paredEnZona } from "../fechas";
@@ -31,7 +31,7 @@ type Fila = Pick<
   FilaCenso,
   "estancia_id" | "cama" | "cama_ajena" | "espera_cama" | "diagnostico" | "programar" | "cirugia"
 > & { paciente: Pick<FilaCenso["paciente"], "nombre"> } & Partial<
-    Pick<FilaCenso, "valoraciones" | "vigencia_labs">
+    Pick<FilaCenso, "valoraciones" | "vigencia_labs" | "recomendaciones_servicios">
   >;
 
 const DIA_MS = 86_400_000;
@@ -109,7 +109,7 @@ export function listosParaProgramar(
         valoraciones: f.valoraciones ?? { vpo: null, vpa: null },
         vigencia_labs: f.vigencia_labs,
       }),
-      recomendaciones: recomendacionesDe(f.valoraciones),
+      recomendaciones: recomendacionesDeFila(f),
       leyendas: leyendasDeListo(p, ahora, zona),
       avisoLabs: avisoLabs(f.vigencia_labs),
       listoDesde: desde,

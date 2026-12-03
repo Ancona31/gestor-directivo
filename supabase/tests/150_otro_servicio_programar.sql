@@ -302,11 +302,11 @@ begin
   assert (select datos ->> 'detencion_id' from public.pendientes where id = (r ->> 'pendiente_id')::uuid) = r ->> 'detencion_id';
   p2 := pg_temp.prog(pg_temp.k('q1'));
   assert p2.id = p.id and p2.creado_en = nacio and p2.datos ->> 'condicion' = 'listo', p2::text;
-  -- Sin tiempo quirúrgico: sigue listo, sin pendiente.
-  perform pg_temp.guardar('det_tiempo', (app.fn_detener_programar(p.id, 'tiempo_quirurgico') ->> 'detencion_id')::uuid);
-  assert (pg_temp.prog(pg_temp.k('q1'))).datos ->> 'condicion' = 'listo';
+  -- «Sin tiempo quirúrgico» ya no es un motivo (0466): no es algo del paciente.
+  assert pg_temp.error_de(format($q$select app.fn_detener_programar('%s', 'tiempo_quirurgico')$q$, p.id)) like '22023:%';
   select app.censo_fila(e) -> 'programar' into f from public.estancias e where e.id = pg_temp.k('q1');
-  assert f ->> 'condicion' = 'listo' and jsonb_array_length(f -> 'detenciones') = 2
+  assert f ->> 'condicion' = 'listo' and jsonb_array_length(f -> 'detenciones') = 1
+     and not (f -> 'detenciones' -> 0 ? 'puede_quitar')
      and not exists (select from jsonb_array_elements(f -> 'detenciones') x where (x ->> 'bloquea')::boolean), f::text;
   assert (f ->> 'listo_desde')::timestamptz >= nacio and f ->> 'le_falta_desde' is null, f::text;
   -- Piel o infección: sale de listos; nace su pendiente y su texto es el motivo.
@@ -351,9 +351,6 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_quitar_detencion('%s')$q$, pg_temp.k('ev'))) like 'P0001:%';
   select app.censo_fila(e) -> 'programar' into f from public.estancias e where e.id = pg_temp.k('q1');
   assert not exists (select from jsonb_array_elements(f -> 'detenciones') x where (x ->> 'puede_deshacer')::boolean), f::text;
-  -- «Sin tiempo quirúrgico» lo quita cualquiera: «Ya hay tiempo quirúrgico».
-  assert app.fn_quitar_detencion(pg_temp.k('det_tiempo')) ->> 'nota' = 'Ya hay tiempo quirúrgico';
-  assert (app.fn_quitar_detencion(pg_temp.k('det_tiempo')) ->> 'repetido')::boolean;
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000150d1');
 select app.declarar_personal('00000000-0000-0000-0000-0000000150c1');
@@ -470,7 +467,7 @@ do $$
 begin
   assert not exists (select from public.programar_eventos);
   assert not exists (select from public.programar_detenciones);
-  assert pg_temp.error_de(format($q$select app.fn_detener_programar('%s', 'tiempo_quirurgico')$q$, pg_temp.k('pq1')))
+  assert pg_temp.error_de(format($q$select app.fn_detener_programar('%s', 'material')$q$, pg_temp.k('pq1')))
          like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_quitar_detencion('%s')$q$, pg_temp.k('ev'))) like 'P0002:%';
 end $$;

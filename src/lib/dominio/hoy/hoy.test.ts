@@ -47,7 +47,6 @@ function detencion(d: Partial<DetencionProgramar> = {}): DetencionProgramar {
     pendiente_id: "pm",
     bloquea: false,
     puede_deshacer: false,
-    puede_quitar: false,
     ...d,
   };
 }

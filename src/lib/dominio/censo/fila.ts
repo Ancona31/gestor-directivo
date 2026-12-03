@@ -26,6 +26,7 @@ import type { MotivoSemaforo } from "./semaforo";
 import type { ColorSemaforo } from "./tipos";
 import type { AsignacionPendiente } from "./solicitud";
 import type { SolicitudPendiente } from "./ciclo";
+import type { NodoHilo, RecomendacionServicio } from "./hilo";
 
 export interface PendienteAbierto {
   id: string;
@@ -74,10 +75,15 @@ export interface PendienteAbierto {
    * la junta desde `app.solicitudes_de_pendientes()`.
    */
   solicitud?: SolicitudPendiente | null;
+  /**
+   * Su lugar en el hilo de una valoración (0462): la VPO/VPA viva (su fase, dueño y pelota) o lo
+   * que cuelga de ella. La lectura lo junta desde `app.hilos_de_valoracion()`.
+   */
+  hilo?: NodoHilo | null;
 }
 
 /** «Algo lo detiene» (0451): lo opcional que anota quien programa. */
-export type MotivoDetencion = "material" | "tiempo_quirurgico" | "piel_infeccion" | "otro";
+export type MotivoDetencion = "material" | "piel_infeccion" | "otro";
 
 /** Una detención viva de «Programar» (app.programar_json_de, 0451). */
 export interface DetencionProgramar {
@@ -88,14 +94,12 @@ export interface DetencionProgramar {
   /** Desde cuándo (la leyenda «Espera material · 3 d»). */
   desde: string;
   por: string | null;
-  /** Su pendiente (material, piel u otro); null en «Sin tiempo quirúrgico». */
+  /** Su pendiente (material, piel u otro). */
   pendiente_id: string | null;
-  /** Piel u otro: lo saca de «Listos para programar». Material y tiempo: sigue, con la leyenda. */
+  /** Piel u otro: lo saca de «Listos para programar». Material: sigue, con la leyenda. */
   bloquea: boolean;
   /** 10 min, quien la puso o el jefe. */
   puede_deshacer: boolean;
-  /** «Sin tiempo quirúrgico» lo quita cualquiera («Ya hay tiempo quirúrgico»). */
-  puede_quitar: boolean;
 }
 
 /** app.programar_json: el pendiente "Programar cirugía" de una estancia (0152, 0451). */
@@ -230,6 +234,13 @@ export interface FilaCenso {
   vigencia_labs?: VigenciaLabs | null;
   hb_posquirurgica: { valor: number; tomado_en: string; cirugia_id: string | null } | null;
   valoraciones: { vpo: ValoracionVigente | null; vpa: ValoracionVigente | null };
+  /**
+   * Lo que dejaron otros servicios del hilo al decir «por mi parte se puede operar» (0463): se
+   * muestra junto a las recomendaciones de la valoración. La lectura lo junta aparte; en la
+   * entrega llega como `otras_recomendaciones` (0466).
+   */
+  recomendaciones_servicios?: RecomendacionServicio[];
+  otras_recomendaciones?: { quien: string; texto: string }[];
   pendientes: PendienteAbierto[];
   a_cargo_otro_servicio: {
     pendiente_id: string;
