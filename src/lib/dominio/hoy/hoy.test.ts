@@ -643,13 +643,24 @@ describe("«Ahora» con el ciclo de los pendientes (0401)", () => {
           solicitudes: [
             {
               estanciaId: "p201",
+              pendienteId: "x201",
+              tipo: "rx_torax",
               cama: "201",
               nombre: "Paciente",
               texto: "Recabar tele de tórax",
               desde: "2026-12-03T02:00:00Z",
             },
           ],
-          prioritariosSinTomar: [{ estanciaId: "p305", cama: "305", texto: "Transfundir" }],
+          prioritariosSinTomar: [
+            {
+              estanciaId: "p305",
+              pendienteId: "x305",
+              tipo: "transfundir",
+              cama: "305",
+              nombre: "Otro paciente",
+              texto: "Transfundir",
+            },
+          ],
         },
       }),
     );
@@ -659,6 +670,8 @@ describe("«Ahora» con el ciclo de los pendientes (0401)", () => {
       "305 · Transfundir · sin tomar · 201 · Recabar tele de tórax · hace 18 h",
     );
     expect(t.boton?.texto).toBe("Ver y asignar");
+    // Abre la lista de todo lo atorado, no la ficha del primero (a1-ver-y-asignar).
+    expect(t.boton?.destino).toEqual({ tipo: "lista", clave: "atorado" });
     const nada = tarjetaAhora(
       entrada({
         rol: "jefe",

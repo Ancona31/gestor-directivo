@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertaClinica,
   clases,
@@ -76,6 +77,7 @@ import {
   type Prioritario,
 } from "@/lib/dominio/prioritarios";
 import { FranjaPrioritarios, MarcaPrioritario } from "../_piso/Prioritarios";
+import { useLlevarAlPendiente } from "../_piso/llevar-al-pendiente";
 import {
   caderasEsperando,
   gruposConPendientes,
@@ -244,6 +246,7 @@ function Contenido({
   prioritarios = SIN_PRIORITARIOS,
 }: PropsHoy) {
   const piso = usePiso();
+  const router = useRouter();
   // El acceso a la entrega solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
   const entregaVisible = useEntregaAbierta(ventanaEntrega, hoy.generado_en);
   const [lista, setLista] = useState<string | null>(null);
@@ -381,6 +384,8 @@ function Contenido({
             .filter((x) => solicitudAtorada(x, ahoraLectura))
             .map((x) => ({
               estanciaId: p.estancia_id,
+              pendienteId: x.id,
+              tipo: x.tipo,
               cama: p.cama,
               nombre: p.paciente.nombre,
               texto: textoBasePendiente(x),
@@ -390,7 +395,14 @@ function Contenido({
         .sort((a, b) => Date.parse(a.desde) - Date.parse(b.desde)),
       prioritariosSinTomar: prioritarios.activos
         .filter((x) => !x.loTiene && !x.noSePudo)
-        .map((x) => ({ estanciaId: x.estanciaId, cama: x.cama, texto: textoBasePendiente(x) })),
+        .map((x) => ({
+          estanciaId: x.estanciaId,
+          pendienteId: x.pendienteId,
+          tipo: x.tipo,
+          cama: x.cama,
+          nombre: x.paciente,
+          texto: textoBasePendiente(x),
+        })),
     };
   }, [rol, hoy.generado_en, censo.pacientes, prioritarios]);
   const e = guardiaHoy?.entrega ?? null;
@@ -660,6 +672,61 @@ function Contenido({
         })),
       };
     }
+    if (clave === "atorado" && atorados) {
+      // Lo atorado del jefe (a1-ver-y-asignar): primero los prioritarios sin tomar, luego las
+      // solicitudes sin recabar (la más vieja arriba). Cada renglón: su ficha en el pendiente y
+      // «Asignar» a la mano. Un pendiente que es las dos cosas va una vez.
+      const vistos = new Set<string>();
+      const descripcionDe = (e: string, id: string) =>
+        porId.get(e)?.pendientes.find((x) => x.id === id)?.descripcion ?? null;
+      const ahoraLectura = Date.parse(hoy.generado_en);
+      const filas: FilaPaciente[] = [];
+      for (const x of atorados.prioritariosSinTomar) {
+        if (vistos.has(x.pendienteId)) continue;
+        vistos.add(x.pendienteId);
+        const texto = textoConLeyenda({
+          pendiente_id: x.pendienteId,
+          tipo: x.tipo,
+          descripcion: descripcionDe(x.estanciaId, x.pendienteId),
+        });
+        filas.push({
+          clave: x.pendienteId,
+          estanciaId: x.estanciaId,
+          nombre: x.nombre,
+          cama: x.cama,
+          // Por qué está atorado, primero: el texto del pendiente puede ser largo (2 renglones).
+          detalle: `Sin tomar · ${texto}`,
+          pendiente: { id: x.pendienteId, texto: x.texto, tipo: x.tipo },
+          prioritario: marcaPrioritaria.get(x.pendienteId),
+        });
+      }
+      for (const x of atorados.solicitudes) {
+        if (vistos.has(x.pendienteId)) continue;
+        vistos.add(x.pendienteId);
+        const texto = textoConLeyenda({
+          pendiente_id: x.pendienteId,
+          tipo: x.tipo,
+          descripcion: descripcionDe(x.estanciaId, x.pendienteId),
+        });
+        const horas = Math.max(0, Math.floor((ahoraLectura - Date.parse(x.desde)) / 3_600_000));
+        filas.push({
+          clave: x.pendienteId,
+          estanciaId: x.estanciaId,
+          nombre: x.nombre,
+          cama: x.cama,
+          detalle: `Sin recabar hace ${horas} h · ${texto}`,
+          pendiente: { id: x.pendienteId, texto: x.texto, tipo: x.tipo },
+          prioritario: marcaPrioritaria.get(x.pendienteId),
+        });
+      }
+      return {
+        titulo: "Lo atorado",
+        icono: "reloj",
+        color: "azul",
+        vacio: "Nada atorado.",
+        filas,
+      };
+    }
     if (clave === "nuevos") {
       return {
         titulo: "Pendientes nuevos",
@@ -742,10 +809,25 @@ function Contenido({
   }
 
   const def = lista ? definir(lista) : null;
-  const abrirFicha = (id: string | null) => {
-    if (!id || !porId.has(id)) return;
+  // La ficha se abre en el pendiente que se tocó (a1-ver-y-asignar).
+  const llevarAlPendiente = useLlevarAlPendiente();
+  const abrirFicha = (id: string | null, pendienteId?: string) => {
+    if (!id) return;
+    if (!porId.has(id)) {
+      // Nunca un toque sin respuesta: si el paciente ya no está en lo leído, se dice y se piden
+      // datos frescos.
+      piso.avisar({
+        titulo: "Ese paciente ya no está en el censo de hoy",
+        mensaje: "Se actualizó la pantalla.",
+        icono: "atencion",
+        tono: "acento",
+      });
+      router.refresh();
+      return;
+    }
     setLista(null);
     setActiva(id);
+    llevarAlPendiente(pendienteId ?? null);
   };
 
   const servicio = censo.servicio?.nombre ?? "Servicio";
@@ -1899,7 +1981,12 @@ function Contenido({
               soloLectura={rol === "jefe"}
             />
             {ahora.escalon === "prioritario" ? null : (
-              <TarjetaAhoraVista t={ahora} soloLectura={rol === "jefe"} alAbrirFicha={abrirFicha} />
+              <TarjetaAhoraVista
+                t={ahora}
+                soloLectura={rol === "jefe"}
+                alAbrirFicha={abrirFicha}
+                alAbrirLista={setLista}
+              />
             )}
             <div
               className={clases(
@@ -1970,7 +2057,7 @@ function Contenido({
         }
         descripcion={
           def
-            ? `${cuentaLista(def.filas, Boolean(lista?.startsWith("p:")) || lista === "nuevos")} · toca un nombre para abrir su ficha`
+            ? `${cuentaLista(def.filas, Boolean(lista?.startsWith("p:")) || lista === "nuevos" || lista === "atorado")} · toca un nombre para abrir su ficha`
             : undefined
         }
       >
@@ -2193,7 +2280,7 @@ function ListaModal({
 }: {
   def: DefLista;
   porId: Map<string, PacienteDelCenso>;
-  alAbrir: (id: string | null) => void;
+  alAbrir: (id: string | null, pendienteId?: string) => void;
 }) {
   const piso = usePiso();
   const { regresar, ocupado } = useRegresar();
@@ -2223,8 +2310,8 @@ function ListaModal({
             />
             <button
               type="button"
-              disabled={!p}
-              onClick={() => alAbrir(f.estanciaId)}
+              disabled={!f.estanciaId}
+              onClick={() => alAbrir(f.estanciaId, f.pendiente?.id)}
               className="flex min-w-0 flex-1 flex-col text-left disabled:cursor-default"
             >
               <span className="flex min-w-0 items-center gap-2">

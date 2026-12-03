@@ -2360,6 +2360,15 @@ kbd.tecla {
   }
 }
 
+/* El pendiente al que se llegó desde una lista (a1-ver-y-asignar): se tiñe un momento con el
+   acento y vuelve solo. Con movimiento reducido, el tinte aparece y se va sin transición. */
+[data-enfocado] {
+  background-color: var(--color-acento-suave);
+}
+[id^="pendiente-"] {
+  transition: background-color 0.6s ease-out;
+}
+
 /* Movimiento reducido: nada se desliza, gira ni parpadea. Lo que se anima
    desde JS lo apaga resorte.ts (prefiereMenosMovimiento). */
 @media (prefers-reduced-motion: reduce) {

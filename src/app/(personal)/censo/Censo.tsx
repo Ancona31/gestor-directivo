@@ -92,6 +92,7 @@ import { MarcaEspera, TiempoEspera } from "../_piso/EsperaCama";
 import { MarcaFuera } from "../_piso/FueraDeUnidad";
 import { AgregarPendiente, ENCABEZADO_COPIA, textoCopia, textoDiagnostico } from "../_piso/Ficha";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
+import { useLlevarAlPendiente } from "../_piso/llevar-al-pendiente";
 import { CajaCama, CLASE_TEXTO_CAMA_AJENA, fechaCorta, plural, textoCama } from "../_piso/piezas";
 
 /** «Egresos»: los egresos del día natural, solo lectura (0221), en lugar de los internados. */
@@ -431,6 +432,8 @@ export function Censo(props: {
   /** Id de personal de quien mira (de la sesión): sus pacientes como tratante. */
   yo?: string | null;
   pacienteInicial: string | null;
+  /** Con `pacienteInicial`: el pendiente al que se lleva su ficha (`/censo?…&pendiente=`). */
+  pendienteInicial?: string | null;
   /**
    * Abrir con «Mis pacientes» puesto (`/censo?mios=1`, desde «Ver mis pacientes» de Hoy). Solo un
    * indicador: quién es «mío» lo dice la sesión, nunca la URL.
@@ -464,6 +467,7 @@ function Contenido({
   tipo = null,
   yo = null,
   pacienteInicial,
+  pendienteInicial = null,
   misPacientesInicial = false,
 }: {
   censo: CensoDelDia;
@@ -474,6 +478,8 @@ function Contenido({
   tipo?: "jefe" | "medico_base" | "residente" | null;
   yo?: string | null;
   pacienteInicial: string | null;
+  /** Con `pacienteInicial`: el pendiente al que se lleva su ficha (`/censo?…&pendiente=`). */
+  pendienteInicial?: string | null;
   /**
    * Abrir con «Mis pacientes» puesto (`/censo?mios=1`, desde «Ver mis pacientes» de Hoy). Solo un
    * indicador: quién es «mío» lo dice la sesión, nunca la URL.
@@ -514,6 +520,7 @@ function Contenido({
   }, []);
   const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
   const [activa, setActiva] = useState<string | null>(pacienteInicial);
+  useLlevarAlPendiente(pendienteInicial);
   const [densidad, setDensidad] = useState<"compacta" | "comoda">("compacta");
   const buscador = useRef<HTMLInputElement>(null);
   const [arribaInspector, setArribaInspector] = useState(68);
