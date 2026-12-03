@@ -71,6 +71,8 @@ describe("ocupación: una sola definición (0243) en tablero, encabezado e impre
       // Prestadas = de otro servicio (1) + a cargo de otro (1) + fuera del catálogo (1).
       prestadas: 3,
       enUrgencias: 1,
+      enRecuperacion: 0,
+      enOtroLugar: 0,
       fueraSinCama: 1,
       camasPropias: { ocupadas: 3, censables: 4, porcentaje: 75 },
     });

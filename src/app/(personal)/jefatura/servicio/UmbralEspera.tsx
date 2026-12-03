@@ -6,7 +6,7 @@ import { useCambios } from "../_componentes/useCambios";
 import { alertaEsperaCamaAccion } from "./acciones-espera";
 
 /**
- * "Esperando cama": a partir de cuántas horas en Urgencias sin cama se resalta (censo, ficha, Hoy
+ * "Esperando cama": a partir de cuántas horas esperando cama (urgencias o recuperación) se resalta (censo, ficha, Hoy
  * en el piso, entrega y tablero), junto a los demás umbrales de Servicio. Un toque, con aviso y
  * Deshacer. `horas` es el vigente (app.umbral_espera_cama, 0217): el ajuste a mano del jefe, si no
  * el del tipo de hospital (12 h segundo nivel, 8 h tercero), si no 8 h.
@@ -25,7 +25,7 @@ export function UmbralEspera({
       {avisos}
       <Lista
         titulo="Esperando cama"
-        pie="Un paciente del servicio sin cama espera en Urgencias. Si pasa de este tiempo, se resalta y cuenta en tu tablero."
+        pie="Un paciente del servicio que espera cama (en urgencias, en recuperación u otro lugar). Si pasa de este tiempo, se resalta y cuenta en tu tablero. El indicador de espera en urgencias usa el umbral oficial del tipo de hospital."
       >
         {[...new Set<number>([...UMBRALES_ESPERA, horas, ...(delTipo ? [delTipo] : [])])]
           .sort((a, b) => a - b)

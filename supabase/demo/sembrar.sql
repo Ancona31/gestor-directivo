@@ -937,6 +937,9 @@ end $$;
 --       uno de varios días y uno
 --       grave, en «URG» o en el lugar que usa el personal (app.fn_espera_cama). El de varios
 --       días no supo su hora de llegada: cuenta desde el ingreso, marcada aproximada (0195).
+--   7a'. «Espera cama» en RECUPERACIÓN (0410, k1-espera-cama): dos operados de urgencia que nunca
+--       tuvieron cama, uno reciente (2 h) y uno que ya pasó el umbral (14 h). Con lugar =
+--       recuperación desde el ingreso: no cuentan en el indicador de espera en urgencias.
 --   7b. Fuera de la unidad con la cama liberada: el escenario «interconsulta» de arriba
 --       (fn_sale_de_unidad con p_guarda_cama => false).
 -- Tipo de hospital (0205, 0217): si la unidad aún no lo tiene, HGR (segundo nivel). De él sale el
@@ -953,7 +956,9 @@ insert into demo_pacientes values
   (71, 'urgencias', 'Gerardo Ek Tun', 'M', 45, 'urgencias', null, null, 1, null, 'S82.2', 'derecho', 'Fractura de diáfisis de tibia derecha cerrada', '{}', null, null, null, 3, 11, 'urg'),
   (72, 'urgencias', 'Leticia Balam Noh', 'F', 79, 'urgencias', null, null, 13, null, 'S72.0', 'derecho', 'Fractura de cuello femoral derecho, Garden III', '{hipertension}', null, null, null, 1, 12, 'urg'),
   (73, 'urgencias', 'Bernardo Caamal Yam', 'M', 58, 'urgencias', null, null, 52, null, 'S32.4', 'izquierdo', 'Fractura de acetábulo izquierdo', '{diabetes}', null, null, null, 2, 13, 'urg'),
-  (74, 'urgencias', 'Ofelia Dzib Chablé', 'F', 86, 'urgencias', null, null, 4, null, 'S72.1', 'izquierdo', 'Fractura pertrocantérea de cadera izquierda', '{cardiopatia}', null, null, 'Fibrilación auricular con respuesta rápida', 1, 14, 'urg');
+  (74, 'urgencias', 'Ofelia Dzib Chablé', 'F', 86, 'urgencias', null, null, 4, null, 'S72.1', 'izquierdo', 'Fractura pertrocantérea de cadera izquierda', '{cardiopatia}', null, null, 'Fibrilación auricular con respuesta rápida', 1, 14, 'urg'),
+  (75, 'urgencias', 'Mateo Poot Canul', 'M', 33, 'urgencias', null, null, 2, null, 'S82.1', 'derecho', 'Fractura de platillo tibial derecho; osteosíntesis de urgencia', '{}', null, null, null, 2, 15, 'rec'),
+  (76, 'urgencias', 'Irma Tzuc Chan', 'F', 70, 'urgencias', null, null, 14, null, 'S72.3', 'izquierdo', 'Fractura de diáfisis femoral izquierda; enclavado de urgencia', '{hipertension}', null, null, null, 3, 16, 'rec');
 
 do $$
 declare
@@ -966,10 +971,12 @@ begin
     -- Sin cama (grupo distinto de piso/egresado y sin cama ajena): el ingreso abre la espera.
     select * into x from pg_temp.demo_ingresar(p, v_ingreso);
     if x.nueva then
+      -- (Lugar: urgencias, o recuperación en 7a'. Recién abierta: se corrige en el mismo tramo.)
       perform app.fn_espera_cama(x.estancia,
                                  case p.n when 72 then 'Pasillo 1' when 73 then 'Camilla 4'
-                                          when 74 then 'Cama 10 de choque' end,
-                                 null, p.n = 73);
+                                          when 74 then 'Cama 10 de choque' when 76 then 'Cubículo 2' end,
+                                 null, p.n = 73,
+                                 case when p.escenario = 'rec' then 'recuperacion' else 'urgencias' end);
       perform pg_temp.demo_fechar(x.estancia, v_ingreso, pg_temp.demo_residente(p.residente));
     end if;
   end loop;

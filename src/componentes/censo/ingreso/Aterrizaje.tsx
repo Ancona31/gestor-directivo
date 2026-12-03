@@ -26,6 +26,8 @@ export function textoCompletar(faltan: number): string {
 export interface ResultadoAterrizaje {
   nombre: string;
   cama: string | null;
+  /** Espera cama (0410): «Espera cama · Recuperación». null si tiene cama. */
+  espera?: string | null;
   estado: EstadoEstancia;
   estadoMotivo: string | null;
   semaforo: ColorSemaforo;
@@ -120,7 +122,9 @@ export function Aterrizaje({
         {paciente ? (
           <p className="text-cuerpo text-texto-secundario">
             {paciente.nombre}
-            {paciente.cama ? ` · cama ${paciente.cama}` : " · en espera de cama"}
+            {paciente.cama
+              ? ` · cama ${paciente.cama}`
+              : ` · ${(paciente.espera ?? "Espera cama").replace(/^E/, "e")}`}
           </p>
         ) : null}
       </div>

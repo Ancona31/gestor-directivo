@@ -24,6 +24,7 @@ import {
   type ColumnaOrdenable,
 } from "./columnas";
 import { formatoDiagnostico } from "./diagnostico";
+import { abreviaturaEspera } from "./espera";
 import { ETIQUETA_ESTADO } from "./etiquetas";
 import { medicoCorto, nombresCortosMedicos } from "./medicos";
 import type { EstadoEstancia } from "./tipos";
@@ -110,6 +111,8 @@ export function esMiPaciente(p: PacienteDelCenso, yo: string | null | undefined)
 }
 
 export const SIN_CAMA = "Sin cama";
+/** Filtro de la columna Cama: «Espera cama · URG», «Espera cama · REC» (0410). */
+export const ESPERA_CAMA = "Espera cama";
 export const SIN_ASIGNAR = "Sin asignar";
 export const SIN_DATO = "Sin dato";
 
@@ -141,7 +144,10 @@ export function valorFiltro(
 ): string | number | null {
   switch (clave) {
     case "cama":
-      return p.cama ?? SIN_CAMA;
+      return (
+        p.cama ??
+        (p.espera_cama ? `${ESPERA_CAMA} · ${abreviaturaEspera(p.espera_cama)}` : SIN_CAMA)
+      );
     case "nss":
       return `${p.paciente.nss ?? ""} ${p.paciente.nss_completo ?? ""}`;
     case "agregado":
@@ -188,7 +194,10 @@ export const ORDEN_ESTADO: EstadoEstancia[] = [
 export function valorOrden(clave: string, p: PacienteDelCenso, ctx: ContextoVista): ValorOrdenable {
   switch (clave) {
     case "cama":
-      return p.cama ?? "~";
+      // Sin cama (espera cama o fuera sin cama): vacío, y ordenarFilas manda los vacíos SIEMPRE al
+      // final, en ascendente y en descendente (0410: «al ordenar por cama van hasta abajo»). Antes
+      // era "~", que el colador del español pone ANTES de los dígitos.
+      return p.cama ?? null;
     case "numero":
       return p.numero;
     case "nombre":
@@ -304,10 +313,9 @@ export function valoresDeColumna(
   }
   const colador = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
   const alFinal = new Set([SIN_CAMA, SIN_ASIGNAR, SIN_DATO]);
+  const final = (v: string) => alFinal.has(v) || v.startsWith(`${ESPERA_CAMA} · `);
   return lista.sort(
-    (a, b) =>
-      Number(alFinal.has(a.valor)) - Number(alFinal.has(b.valor)) ||
-      colador.compare(a.valor, b.valor),
+    (a, b) => Number(final(a.valor)) - Number(final(b.valor)) || colador.compare(a.valor, b.valor),
   );
 }
 
@@ -424,7 +432,7 @@ export function describirRapidos(r: FiltrosRapidos, ctx: ContextoVista): string[
   if (r.segmento === "estancia") salida.push("estancia de más de 7 días");
   if (r.segmento === "sin_actualizar") salida.push("sin actualizar hoy");
   if (r.estado === "graves") salida.push("graves");
-  else if (r.estado === "espera") salida.push("en espera de cama");
+  else if (r.estado === "espera") salida.push("esperando cama");
   else if (r.estado) salida.push(`Estado: ${NOMBRE_GRUPO_ESTADO[r.estado]}`);
   if (r.medico) salida.push(`Médico: ${medicoCorto(ctx.medicos, r.medico) ?? r.medico}`);
   return salida;

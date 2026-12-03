@@ -1,23 +1,32 @@
 "use client";
 
 /**
- * Pacientes esperando cama (0193) en las pantallas del piso:
+ * «Espera cama» (0193, 0410) en las pantallas del piso:
  * · TiempoEspera: "19 h", en el tono de atención de los pendientes antiguos pasado el umbral del
- *   jefe (8 h de fábrica).
- * · MarcaEspera: "URG · Pasillo 1 · 19 h" con el reloj de arena (una línea, sobria; el tiempo
- *   no se corta).
- * · TarjetaEspera: en la ficha, dónde espera y desde cuándo, "Cambiar" (un toque + texto, en la
- *   misma tarjeta) y "Asignar cama" (el cambio de cama de siempre, que cierra la espera).
+ *   jefe (8 h de fábrica; el mismo en urgencias y en recuperación).
+ * · MarcaEspera: "URG · Pasillo 1 · 19 h" / "REC · 2 h" con el reloj de arena (una línea, sobria;
+ *   el tiempo no se corta).
+ * · TarjetaEspera: en la ficha, «Espera cama · Urgencias», desde cuándo, «Cambiar dónde espera»
+ *   (lugar de un toque + detalle, en la misma tarjeta; pasar de urgencias a recuperación abre un
+ *   tramo nuevo en la base) y «Asignar cama» a la vista (el cambio de cama de siempre, que cierra
+ *   la espera).
  */
 import { useState, useTransition } from "react";
 import { Boton, CampoEmbudo, EnlaceTransicion, Icono, clases } from "@/componentes/ui";
+import { DetalleEspera, SelectorLugarEspera } from "@/componentes/censo/LugarEspera";
 import {
+  detalleEspera,
+  enLugarEspera,
   esperaPasaDelUmbral,
   horaCorta,
   instanteDeHoraPasada,
+  lugarDe,
   lugarEspera,
+  NOMBRE_LUGAR_ESPERA,
+  textoEsperaCama,
   tiempoEsperaDe,
   type EsperaCama,
+  type LugarEspera,
 } from "@/lib/dominio/censo";
 import {
   esperaCamaAccion,
@@ -58,7 +67,7 @@ export function MarcaEspera({
     <span
       data-espera-cama=""
       suppressHydrationWarning
-      aria-label={`Espera cama en ${lugarEspera(e)}, ${tiempoEsperaDe(e)}`}
+      aria-label={`Espera cama ${enLugarEspera(e)}${detalleEspera(e) && lugarDe(e) !== "otro" ? `, ${detalleEspera(e)}` : ""}, ${tiempoEsperaDe(e)}`}
       className={clases("inline-flex min-w-0 items-center gap-1 text-texto-secundario", className)}
     >
       <Icono nombre="reloj-arena" tamano={13} grosor={2.2} className="shrink-0" />
@@ -93,11 +102,14 @@ export function TarjetaEspera({
 }) {
   const piso = usePiso();
   const [editando, setEditando] = useState(false);
-  const [lugar, setLugar] = useState("");
+  const [lugar, setLugar] = useState<LugarEspera>(lugarDe(e));
+  const [detalle, setDetalle] = useState("");
   const [hora, setHora] = useState("");
   const [ocupado, iniciar] = useTransition();
+  const cambiaDeLugar = lugar !== lugarDe(e);
   const abrir = () => {
-    setLugar(e.ubicacion === "URG" ? "" : e.ubicacion);
+    setLugar(lugarDe(e));
+    setDetalle(detalleEspera(e));
     setHora("");
     setEditando(true);
   };
@@ -108,11 +120,15 @@ export function TarjetaEspera({
         piso.avisar({ titulo: "Revisa la hora", icono: "atencion", tono: "naranja" });
         return;
       }
-      const r = comoResultado(await esperaCamaAccion(estanciaId, lugar, desde));
+      if (lugar === "otro" && !detalle.trim()) {
+        piso.avisar({ titulo: "Escribe dónde espera", icono: "atencion", tono: "naranja" });
+        return;
+      }
+      const r = comoResultado(await esperaCamaAccion(estanciaId, lugar, detalle.trim(), desde));
       if (!piso.revisar(r)) return;
       setEditando(false);
       piso.avisar({
-        titulo: `Espera en ${lugarEspera(r.valor)}`,
+        titulo: textoEsperaCama(r.valor),
         mensaje: nombre,
         icono: "reloj-arena",
         tono: "acento",
@@ -120,8 +136,9 @@ export function TarjetaEspera({
     });
   return (
     <section
-      aria-label="Esperando cama"
+      aria-label="Espera cama"
       data-tarjeta-espera=""
+      data-lugar={lugarDe(e)}
       className="esquina-continua flex flex-col rounded-grupo bg-superficie px-4 py-3"
     >
       <div className="flex items-center gap-3">
@@ -132,7 +149,9 @@ export function TarjetaEspera({
           <Icono nombre="reloj-arena" tamano={17} grosor={2.2} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <p className="text-subencabezado font-semibold text-texto">Esperando cama</p>
+          <p className="text-subencabezado font-semibold text-texto">
+            Espera cama · {lugarDe(e) === "otro" ? lugarEspera(e) : NOMBRE_LUGAR_ESPERA[lugarDe(e)]}
+          </p>
           <p className="text-pie text-texto-secundario" suppressHydrationWarning>
             <span data-lugar-espera="">{lugarEspera(e)}</span> · desde {horaCorta(e.desde)}
             {e.aproximada ? (
@@ -179,18 +198,30 @@ export function TarjetaEspera({
       </div>
       {editando ? (
         <div data-editar-espera="" className="mt-3 flex animate-aparecer flex-col gap-2.5">
-          <CampoEmbudo
-            etiqueta="¿Dónde espera?"
-            nombreCampo="ubicacion"
+          <SelectorLugarEspera
             valor={lugar}
-            maxLength={40}
-            placeholder="URG · p. ej. Pasillo 1"
-            enfocar
-            alCambiar={setLugar}
+            alCambiar={(l) => {
+              setLugar(l);
+              setDetalle(l === lugarDe(e) ? detalleEspera(e) : "");
+            }}
+          />
+          <DetalleEspera
+            lugar={lugar}
+            valor={detalle}
+            nombreCampo="detalle"
+            enfocar={lugar === "otro"}
+            alCambiar={setDetalle}
             alEnter={guardar}
           />
           <CampoEmbudo
-            etiqueta="Llegó a Urgencias (opcional)"
+            etiqueta={
+              cambiaDeLugar
+                ? `Pasó a ${lugar === "otro" ? "ese lugar" : NOMBRE_LUGAR_ESPERA[lugar].toLowerCase()} a las (opcional; si no, ahora)`
+                : lugar === "urgencias"
+                  ? "Llegó a Urgencias (opcional)"
+                  : "Desde qué hora está ahí (opcional)"
+            }
+            etiquetaVisible
             nombreCampo="llego"
             valor={hora}
             type="time"

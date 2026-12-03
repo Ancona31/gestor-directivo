@@ -248,7 +248,7 @@ describe("Regresó sin cama (0191)", () => {
     expect(rc.ayuda).toMatch(/^No hay camas libres/);
     expect(rc.rejilla).toBe(false);
     expect(rc.opciones?.map((o) => o.valor)).toEqual([ESPERA]);
-    expect(rc.opciones?.[0].titulo).toBe("Sin cama · espera en Urgencias");
+    expect(rc.opciones?.[0].titulo).toBe("Espera cama en urgencias");
   });
 
   it("lo elegido: la cama o en espera", () => {

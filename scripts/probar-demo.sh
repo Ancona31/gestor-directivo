@@ -141,8 +141,19 @@ begin
   assert (select count(*) from public.esperas_de_cama where hasta is null) >= 4, 'esperando cama en Urgencias';
   assert (select count(*) from public.esperas_de_cama where hasta is null and desde < now() - interval '48 hours') >= 1,
     'uno esperando cama varios días';
-  assert (select count(*) from public.esperas_de_cama where hasta is null and ubicacion <> 'URG') = 3,
-    'lugares de espera escritos';
+  assert (select count(*) from public.esperas_de_cama where hasta is null and lugar = 'urgencias'
+            and detalle is not null) = 3, 'lugares de espera escritos';
+  -- k1-espera-cama (0410): dos esperan cama en recuperación, uno pasado del umbral; el indicador
+  -- (en_espera_cama) cuenta solo a los de urgencias.
+  assert (select count(*) from public.esperas_de_cama where hasta is null and lugar = 'recuperacion') = 2,
+    'esperan cama en recuperación';
+  assert (select count(*) from public.esperas_de_cama where hasta is null and lugar = 'recuperacion'
+            and desde < now() - interval '12 hours') = 1, 'uno en recuperación pasado del umbral';
+  assert (select en_espera_cama from app.ocupacion_servicio((select id from public.servicios)))
+         = (select count(*) from public.esperas_de_cama where hasta is null and lugar = 'urgencias'),
+    'en_espera_cama: solo urgencias';
+  assert (select en_espera_recuperacion from app.ocupacion_servicio((select id from public.servicios))) = 2,
+    'en recuperación, aparte';
   assert (select count(*) from public.esperas_de_cama where hasta is null and llegada_aproximada) = 1,
     'una llegada a urgencias aproximada';
   assert (select count(*) from public.pendientes where tipo = 'programar_cirugia' and estado = 'abierto'

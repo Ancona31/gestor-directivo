@@ -40,7 +40,7 @@ const MODOS: { modo: ModoTratante; explicacion: string }[] = [
   },
   {
     modo: "rol_al_asignar_cama",
-    explicacion: "En urgencias sin cama lo lleva quien ingresó; el rol se asigna al darle cama.",
+    explicacion: "Mientras espera cama lo lleva quien ingresó; el rol se asigna al darle cama.",
   },
 ];
 
@@ -379,7 +379,7 @@ export function CensoServicio({
 
       <Lista
         titulo="Retirados por error y anulados"
-        pie="No cuentan en ninguna estadística. Restituir los devuelve al censo; si su cama ya está ocupada, vuelven en espera de cama."
+        pie="No cuentan en ninguna estadística. Restituir los devuelve al censo; si su cama ya está ocupada, vuelven a esperar cama."
       >
         {invalidadas.length === 0 ? (
           <FilaLista titulo={<span className="text-texto-secundario">Ninguno</span>} />

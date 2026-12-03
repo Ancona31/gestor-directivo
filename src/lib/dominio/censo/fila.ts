@@ -332,7 +332,11 @@ export interface OcupacionCruda {
   camas_censables: number | null;
   /** Camas propias ocupadas ÷ camas censables (un decimal). */
   porcentaje: number | null;
+  /** Espera cama EN URGENCIAS (0410: la cifra de los indicadores). */
   en_espera_cama?: number;
+  /** Espera cama en recuperación y en otro lugar (0410): aparte; cuentan en la carga real. */
+  en_espera_recuperacion?: number;
+  en_espera_otro_lugar?: number;
   camas_fuente?: "catalogo" | "parametro" | null;
   /** Puntos de la carga real sobre 100 (0 si no se pasa). */
   sobreocupacion?: number | null;

@@ -141,7 +141,8 @@ begin
     "en_espera_cama": 1, "camas_fuente": "catalogo", "sobreocupacion": 75, "pacientes": 8, "carga_real": 7,
     "carga_real_pct": 175, "camas_propias_ocupadas": 3, "camas_propias_pct": 75, "en_cama_propia": 2,
     "fuera_cama_guardada": 1, "fuera_de_catalogo": 1, "prestadas": 1, "a_cargo_de_otro": 1,
-    "a_cargo_de_otro_conserva_cama": 1, "fuera_sin_cama": 1}$fixtura$::jsonb, v::text;
+    "a_cargo_de_otro_conserva_cama": 1, "fuera_sin_cama": 1,
+    "en_espera_recuperacion": 0, "en_espera_otro_lugar": 0}$fixtura$::jsonb, v::text;
   -- El censo del día y Hoy en el piso traen esa misma (sin tocarlas: to_jsonb de la función).
   assert (app.censo_del_dia() -> 'ocupacion') = v, 'censo_del_dia';
   assert (app.hoy_en_el_piso() -> 'ocupacion') = v, 'hoy_en_el_piso';

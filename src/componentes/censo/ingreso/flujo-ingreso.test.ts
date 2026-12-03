@@ -8,13 +8,14 @@ import {
   estadoPrevisto,
   tieneImagenDeLesion,
   faltaDelProtocolo,
+  lugarEsperaDe,
   pasosIngreso,
   pasosProtocolo,
   pedidoHbPosqx,
   pendientesPrevistos,
   planDeIngreso,
   textoPedidoHbPosqx,
-  textoSinCamaIngreso,
+  textoEsperaCamaIngreso,
   protocoloEnBlanco,
   renglonesIngreso,
   renglonesProtocolo,
@@ -428,33 +429,40 @@ describe("ronda nocturna: tratante, valoraciones con comentario y grave", () => 
   });
 });
 
-describe("sin cama · espera en Urgencias (0193)", () => {
-  it("sin texto queda en URG (lo pone la base); con texto, la acción que lo anota", () => {
+describe("espera cama · dónde (0193, 0410)", () => {
+  it("urgencias sin texto: nada que anotar (lo pone la base); con detalle, la acción que lo anota", () => {
     const urg = planDeIngreso(base("urgencias", { cama: "espera" }));
     expect(urg.ingreso.cama).toBeUndefined();
     expect(urg.despues.some((a) => a.tipo === "espera_cama")).toBe(false);
-    const pasillo = planDeIngreso(
-      base("urgencias", { cama: "espera", esperaUbicacion: "  Pasillo   1 " }),
+    const camilla = planDeIngreso(
+      base("urgencias", {
+        cama: "espera",
+        esperaLugar: "urgencias",
+        esperaDetalle: "  Camilla   4 ",
+      }),
     );
-    expect(pasillo.despues).toContainEqual({
+    expect(camilla.despues).toContainEqual({
       tipo: "espera_cama",
-      ubicacion: "Pasillo 1",
+      lugar: "urgencias",
+      detalle: "Camilla 4",
       desde: null,
     });
-    // Llegó antes: la hora anotada viaja aunque espere en "URG".
+    // Llegó antes: la hora anotada viaja aunque espere en urgencias sin detalle.
     const antes = planDeIngreso(
       base("urgencias", { cama: "espera", esperaLlego: "2026-12-01T08:00:00.000Z" }),
     );
     expect(antes.despues).toContainEqual({
       tipo: "espera_cama",
-      ubicacion: null,
+      lugar: "urgencias",
+      detalle: null,
       desde: "2026-12-01T08:00:00.000Z",
     });
     // No se sabe cuándo llegó: desde el ingreso, marcada aproximada (0195).
     const nose = planDeIngreso(base("urgencias", { cama: "espera", esperaAproximada: true }));
     expect(nose.despues).toContainEqual({
       tipo: "espera_cama",
-      ubicacion: null,
+      lugar: "urgencias",
+      detalle: null,
       desde: null,
       aproximada: true,
     });
@@ -467,14 +475,51 @@ describe("sin cama · espera en Urgencias (0193)", () => {
       }),
     );
     expect(ambas.despues.find((a) => a.tipo === "espera_cama")).not.toHaveProperty("aproximada");
-    // Con cama elegida, el texto escrito no cuenta.
-    const conCama = planDeIngreso(base("urgencias", { cama: "101", esperaUbicacion: "Pasillo 1" }));
-    expect(conCama.despues.some((a) => a.tipo === "espera_cama")).toBe(false);
-    expect(textoSinCamaIngreso({ esperaUbicacion: null })).toBe("Sin cama · URG");
-    expect(textoSinCamaIngreso({ esperaUbicacion: "URG" })).toBe("Sin cama · URG");
-    expect(textoSinCamaIngreso({ esperaUbicacion: "Camilla 4" })).toBe(
-      "Sin cama · URG · Camilla 4",
+    // Con cama elegida, lo escrito no cuenta.
+    const conCama = planDeIngreso(
+      base("urgencias", { cama: "101", esperaLugar: "recuperacion", esperaDetalle: "Pasillo 1" }),
     );
+    expect(conCama.despues.some((a) => a.tipo === "espera_cama")).toBe(false);
+    expect(textoEsperaCamaIngreso({ via: "urgencias", esperaDetalle: null })).toBe(
+      "Espera cama · Urgencias",
+    );
+    expect(textoEsperaCamaIngreso({ via: "urgencias", esperaDetalle: "URG" })).toBe(
+      "Espera cama · Urgencias",
+    );
+    expect(textoEsperaCamaIngreso({ via: "urgencias", esperaDetalle: "Camilla 4" })).toBe(
+      "Espera cama · Urgencias · Camilla 4",
+    );
+  });
+
+  it("posquirúrgico: de fábrica espera cama en recuperación; se anota el lugar", () => {
+    const d = base("posquirurgico", { cama: "espera" });
+    expect(lugarEsperaDe(d)).toBe("recuperacion");
+    expect(textoEsperaCamaIngreso(d)).toBe("Espera cama · Recuperación");
+    expect(planDeIngreso(d).despues).toContainEqual({
+      tipo: "espera_cama",
+      lugar: "recuperacion",
+      detalle: null,
+      desde: null,
+    });
+    // Eligió urgencias: lo de siempre, sin acción.
+    expect(
+      planDeIngreso(
+        base("posquirurgico", { cama: "espera", esperaLugar: "urgencias" }),
+      ).despues.some((a) => a.tipo === "espera_cama"),
+    ).toBe(false);
+    // Otro lugar: lo escrito.
+    expect(
+      planDeIngreso(
+        base("urgencias", { cama: "espera", esperaLugar: "otro", esperaDetalle: "UCI" }),
+      ).despues,
+    ).toContainEqual({ tipo: "espera_cama", lugar: "otro", detalle: "UCI", desde: null });
+  });
+
+  it("el paso de la hora va justo después de la cama, en cualquier lugar", () => {
+    for (const esperaLugar of ["urgencias", "recuperacion", "otro"] as const) {
+      const s = pasosIngreso(base("urgencias", { cama: "espera", esperaLugar }));
+      expect(s[s.indexOf("cama") + 1]).toBe("llegada");
+    }
   });
 });
 

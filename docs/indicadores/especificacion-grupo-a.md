@@ -103,7 +103,7 @@ La ocupación de un mes necesita saber cómo estaba el servicio cada día. Hoy n
 | `en_cama_propia` | Con cama del catálogo del servicio (o escrita, si el servicio no tiene catálogo) |
 | `prestadas` | En cama de otro servicio o escrita fuera del catálogo, **siguiendo a cargo de ortopedia** |
 | `a_cargo_de_otro` | Pasó a otro servicio y no ha regresado (pendiente de la respuesta del jefe; se guarda aparte para poder decidir después) |
-| `en_urgencias` | Con espera de cama abierta |
+| `en_urgencias` | Con espera de cama abierta EN URGENCIAS (0410: en `fotos_ocupacion` es `esperando_cama`; recuperación y otro lugar van en `esperando_recuperacion` y `esperando_otro_lugar`, también en la carga real) |
 | `fuera_sin_cama` | Fuera de la unidad con la cama liberada (no cuenta en `a_cargo`) |
 | `egresos_mismo_dia` | Ingresaron y egresaron ese día (suman un día-paciente cada uno) |
 | `camas_censables` | Las de `app.camas_censables_servicio` ese día |
@@ -143,7 +143,7 @@ with p as (
          count(v.id) as a_cargo,
          count(v.id) filter (where exists (
            select from public.esperas_de_cama w
-            where w.estancia_id = v.id and w.servicio_id = v.servicio_id
+            where w.estancia_id = v.id and w.servicio_id = v.servicio_id and w.lugar = 'urgencias'  -- 0410
               and w.desde < d.corte and (w.hasta is null or w.hasta >= d.corte))) as en_urgencias,
          count(v.id) filter (where exists (
            select from public.salidas_de_unidad s
@@ -191,6 +191,7 @@ select (select count(*) from dias) as dias_periodo,
 - Umbral = el oficial por nivel: 12 h (segundo), 8 h (tercero). **No** el del aviso (`app.umbral_espera_cama`), que el jefe puede ajustar.
 - Dos renglones: adultos (17 años o más) y pediátricos (0 a 16), por `edad_al_ingreso`.
 - No entran las esperas que empezaron después del ingreso (regreso de otro servicio, regreso de fuera, cambio a «en espera»); esas van solo a la vista operativa.
+- **Solo urgencias (0410, k1-espera-cama).** La espera tiene lugar: `urgencias`, `recuperacion` u `otro`. Una espera del ingreso en recuperación (operado que nunca tuvo cama) **no entra** (no llegó a urgencias). Si estando en urgencias pasa a recuperación, su espera del ingreso se cierra con `cierre = 'lugar'` a la hora del cambio: esa es su **salida de urgencias** (el tiempo en recuperación es otro tramo, origen `cambio_de_lugar`, que no entra). Usar `origen = 'ingreso' and lugar = 'urgencias'` (o `app.llegada_urgencias`, que ya filtra así).
 - Las esperas aún abiertas no entran al porcentaje del mes; se ven en vivo.
 
 ```sql
@@ -206,7 +207,7 @@ with p as (
     from public.esperas_de_cama w
     join public.estancias e on e.id = w.estancia_id and e.servicio_id = w.servicio_id
     join p on p.servicio_id = w.servicio_id
-   where w.desde <= e.ingreso_en + interval '2 minutes'
+   where w.origen = 'ingreso' and w.lugar = 'urgencias'   -- 0242 (origen) y 0410 (lugar)
    order by w.estancia_id, w.secuencia
 ), casos as (
   select e.id, e.edad_al_ingreso,
@@ -246,6 +247,8 @@ select case when c.edad_al_ingreso >= 17 then 'adultos' else 'pediatricos' end a
 - Ingreso anulado o por error → no cuenta.
 - Espera que cruza el fin de mes → pertenece al mes en que terminó.
 - Ingresó por consulta externa pero esperó cama en urgencias → cuenta (tiene espera del ingreso).
+- Esperó cama en urgencias y luego en recuperación (0410) → cuenta hasta que salió de urgencias (fin de su espera del ingreso, `cierre = 'lugar'`).
+- Ingreso posquirúrgico que espera cama en recuperación (0410) → no cuenta en este indicador; se ve aparte («en recuperación»).
 
 ## 7. Cómo se ve
 

@@ -238,7 +238,7 @@ begin
   assert r ->> 'cierre' = 'regreso' and (pg_temp.e(pg_temp.k('a1'))).cama = '101', r::text;
   -- Sin cama: dónde espera.
   perform app.fn_espera_cama(pg_temp.k('a3'), 'Pasillo de urgencias');
-  assert (select ubicacion from public.esperas_de_cama where estancia_id = pg_temp.k('a3') and hasta is null)
+  assert (select detalle from public.esperas_de_cama where estancia_id = pg_temp.k('a3') and hasta is null)
          = 'Pasillo de urgencias';
   -- Egreso y deshacer.
   r := app.fn_egresar_censo(pg_temp.k('a2'), 'alta', 'propios_medios');

@@ -69,7 +69,7 @@ for (const [ancho, alto, tema] of [
     await boton(page, /Derecho/).click();
     await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
     await foto(page, n("01-cama-catalogo"));
-    await boton(page, /Sin cama, se queda en urgencias/).click();
+    await boton(page, /^Espera cama en urgencias/).click();
     await boton(page, /^Acaba de llegar/).click();
     await expect(pregunta(page)).toHaveText("¿Tiene enfermedades crónicas?");
     await page

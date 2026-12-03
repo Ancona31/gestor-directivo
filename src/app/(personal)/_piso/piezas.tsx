@@ -9,10 +9,14 @@ import {
   type NombreIcono,
 } from "@/componentes/ui";
 import {
+  abreviaturaEspera,
   duracionCorta,
   haceCuanto,
+  lugarDe,
   pasaDelUmbral,
+  textoEsperaCama,
   type AccionPrincipal,
+  type EsperaCama,
   type SiguientePaso,
 } from "@/lib/dominio/censo";
 import { fechaCorta, fechaLarga, hora, ICONO_GRUPO, plural } from "./formato";
@@ -28,12 +32,20 @@ export function textoSexo(sexo: "M" | "F" | null, largo = false): string {
 }
 
 /**
- * Cama para leer en voz alta: "Cama 305-B", "En espera de cama", "MI-214 (otro servicio)",
- * "Sin cama (otro servicio)". `ajena`: la cama es de otro servicio (camaAjena de la fila).
+ * Cama para leer en voz alta: "Cama 305-B", "Espera cama · Urgencias", "MI-214 (otro servicio)",
+ * "Sin cama (otro servicio)". `ajena`: la cama es de otro servicio (camaAjena de la fila);
+ * `espera`: dónde espera cama (0410).
  */
-export function textoCama(cama: string | null, ajena?: boolean): string {
+export function textoCama(
+  cama: string | null,
+  ajena?: boolean,
+  espera?: Pick<EsperaCama, "lugar" | "detalle"> | null,
+  fuera?: boolean,
+): string {
   if (ajena) return cama ? `${cama} (otro servicio)` : "Sin cama (otro servicio)";
-  return cama ? `Cama ${cama}` : "En espera de cama";
+  if (cama) return `Cama ${cama}`;
+  if (espera) return textoEsperaCama(espera);
+  return fuera ? "Fuera de la unidad, sin cama" : "Espera cama";
 }
 
 /** Color "cama de otro servicio" (morado del sistema, en tokens): texto, fondo y borde. */
@@ -59,8 +71,8 @@ export function CajaCama({
   ajena?: boolean;
   /** Fuera de la unidad (0191): sin cama no "espera" cama; se dice "Fuera", en gris. */
   fuera?: boolean;
-  /** Espera cama en Urgencias (0193): se lee "URG". */
-  espera?: boolean;
+  /** Espera cama (0193, 0410): se lee "URG", "REC" o lo escrito en «otro». */
+  espera?: Pick<EsperaCama, "lugar" | "detalle"> | boolean | null;
   semaforo?: "verde" | "amarillo" | "rojo" | null;
   tamano?: "normal" | "chico";
 }) {
@@ -105,7 +117,16 @@ export function CajaCama({
       ) : !cama ? (
         <>
           <Icono nombre="reloj" tamano={14} grosor={2.2} />
-          <span className="mt-0.5 text-[9px] font-semibold">{espera ? "URG" : "Espera"}</span>
+          <span
+            data-caja-espera={espera && typeof espera === "object" ? lugarDe(espera) : undefined}
+            className="mt-0.5 max-w-full truncate px-0.5 text-[9px] font-semibold"
+          >
+            {espera && typeof espera === "object"
+              ? abreviaturaEspera(espera)
+              : espera
+                ? "URG"
+                : "Espera"}
+          </span>
         </>
       ) : (
         <>

@@ -39,6 +39,7 @@ import {
 } from "@/componentes/ui";
 import {
   UMBRAL_FUERA_FABRICA,
+  camaDelEgreso,
   diaYHora,
   horaEgresoReal,
   marcaEgreso,
@@ -630,7 +631,7 @@ export function EntregaGuardia({
                   <FilaResumen
                     key={e.estancia_id}
                     id={`eg-${e.estancia_id}`}
-                    clave={e.cama ?? "Sin cama"}
+                    clave={camaDelEgreso(e)}
                     valor={e.nombre}
                     detalle={[
                       textoTipoEgreso(e),

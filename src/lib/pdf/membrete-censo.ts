@@ -88,7 +88,7 @@ export const ETIQUETAS_MEMBRETE_CENSO: Record<CampoMembreteCenso, string> = {
   pacientes: "Pacientes",
   camas: "Ocupación",
   camaAjena: "En cama de otro servicio",
-  enEspera: "En espera de cama",
+  enEspera: "Espera cama",
   graves: "Graves",
   ingresos: "Ingresos",
   egresos: "Egresos",

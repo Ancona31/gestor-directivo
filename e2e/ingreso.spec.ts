@@ -288,7 +288,7 @@ test("consulta externa sin protocolo: entra En evolución · manejo médico, sin
     await expect(opcion(page, lado)).toBeVisible();
   await m.toca(opcion(page, /Bilateral/));
   await m.toca(opcion(page, /Toma de estudios/));
-  await m.toca(opcion(page, /Sin cama, se queda en urgencias/));
+  await m.toca(opcion(page, /^Espera cama en urgencias/));
   await m.toca(opcion(page, /^Acaba de llegar/));
   await m.toca(opcion(page, /No, ninguna/));
   await m.toca(opcion(page, /Sin alergias conocidas/));

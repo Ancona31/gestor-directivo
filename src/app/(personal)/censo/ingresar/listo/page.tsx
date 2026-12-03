@@ -5,7 +5,7 @@ import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estad
 import { espacioIngreso } from "@/componentes/censo/ingreso/borrador-ingreso";
 import { leerCensoDelDia, type PacienteDelCenso } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
-import { PENDIENTES_PROTOCOLO, formatoDiagnostico } from "@/lib/dominio/censo";
+import { PENDIENTES_PROTOCOLO, formatoDiagnostico, textoEsperaCama } from "@/lib/dominio/censo";
 
 export const metadata: Metadata = { title: "Ingresado · Censo" };
 
@@ -54,6 +54,7 @@ async function Contenido({
           ? {
               nombre: paciente.paciente.nombre,
               cama: paciente.cama,
+              espera: paciente.espera_cama ? textoEsperaCama(paciente.espera_cama) : null,
               estado: paciente.estadoEfectivo,
               estadoMotivo: paciente.estado_motivo,
               semaforo: paciente.semaforo.color,

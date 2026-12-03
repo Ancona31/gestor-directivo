@@ -24,6 +24,7 @@ import {
   type PersonaFormato,
   type RenglonMaterial,
 } from "@/lib/dominio/formatos";
+import { abreviaturaEspera } from "@/lib/dominio/censo/espera";
 import { PESO, TABULAR, prepararTipografia } from "../../tipografia";
 import {
   MARGEN,
@@ -70,6 +71,9 @@ export function nssImpreso(nss: string | null | undefined): string {
   return nss ?? "";
 }
 
+/** Con cama o esperándola (0410): está hospitalizado, no es externo. */
+const hospitalizado = (d: DatosFormato) => !!d.estancia.cama || !!d.estancia.esperaLugar;
+
 export function pacienteImpreso(d: DatosFormato | null): PacienteImpreso | null {
   if (!d) return null;
   return {
@@ -78,8 +82,17 @@ export function pacienteImpreso(d: DatosFormato | null): PacienteImpreso | null 
     agregado: d.paciente.agregado ?? "",
     edad: d.paciente.edad !== null ? `${d.paciente.edad} a` : "",
     sexo: d.paciente.sexo ?? "",
-    // Una cama larga («URG-ESPERA-1») se parte tras los guiones para no salirse de su celda.
-    cama: (d.estancia.cama ?? "URG").replace(/-/g, "- ").trim(),
+    // Una cama larga («URG-ESPERA-1») se parte tras los guiones para no salirse de su celda. Sin
+    // cama: dónde espera, corto («URG», «REC»; 0410).
+    cama: (
+      d.estancia.cama ??
+      abreviaturaEspera({
+        lugar: d.estancia.esperaLugar ?? "urgencias",
+        detalle: d.estancia.esperaDetalle,
+      })
+    )
+      .replace(/-/g, "- ")
+      .trim(),
   };
 }
 
@@ -806,8 +819,9 @@ function MitadLaboratorio({
         <P.Fila>
           <P.Campo rotulo="Fecha de solicitud" valor={d ? fechaCorta(d.hoy) : null} span={2} />
           <P.CampoOpciones rotulo="Paciente externo" span={2}>
-            <P.Casilla texto="Sí" marcada={Boolean(d && !d.estancia.cama)} />
-            <P.Casilla texto="No" marcada={Boolean(d && d.estancia.cama)} />
+            {/* Quien espera cama está hospitalizado (no es externo; 0410). */}
+            <P.Casilla texto="Sí" marcada={Boolean(d && !hospitalizado(d))} />
+            <P.Casilla texto="No" marcada={Boolean(d && hospitalizado(d))} />
           </P.CampoOpciones>
           <P.Campo
             rotulo="Servicio que solicita"
@@ -1098,8 +1112,8 @@ function TantoTransfusion({
             span={2}
           />
           <P.CampoOpciones span={3} ultimaCol>
-            <P.Casilla texto="Externo" marcada={Boolean(d && !d.estancia.cama)} />
-            <P.Casilla texto="Hospitalizado" marcada={Boolean(d && d.estancia.cama)} />
+            <P.Casilla texto="Externo" marcada={Boolean(d && !hospitalizado(d))} />
+            <P.Casilla texto="Hospitalizado" marcada={Boolean(d && hospitalizado(d))} />
           </P.CampoOpciones>
         </P.Fila>
         <P.Fila>

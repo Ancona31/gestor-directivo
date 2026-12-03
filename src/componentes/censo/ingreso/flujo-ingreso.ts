@@ -32,6 +32,10 @@ import {
   type BorradorBateria,
   type EntradaBateria,
   type FijoBateria,
+  LUGARES_ESPERA,
+  detalleEspera,
+  textoEsperaCama,
+  type LugarEspera,
 } from "@/lib/dominio/censo";
 import { complementoValido } from "@/lib/dominio/censo/diagnostico";
 import { edadAproximada, validarAgregado } from "@/lib/dominio/agregado";
@@ -356,15 +360,20 @@ export interface DatosEmbudoIngreso {
   lado: LadoDiagnostico | null;
   /** Complemento diagnóstico: el diagnóstico como lo maneja el servicio (obligatorio). */
   complemento: string;
-  /** null sin contestar · "espera" (sin cama: espera en Urgencias, 0193) · la cama. */
+  /** null sin contestar · "espera" (espera cama: urgencias, recuperación u otro; 0193, 0410) · la cama. */
   cama: string | null;
-  /** Sin cama: dónde espera, texto libre opcional ("Pasillo 1"); vacío = "URG". */
-  esperaUbicacion?: string | null;
-  /** Sin cama: cuándo llegó a Urgencias (ISO, no futura); null = ahora (la hora del ingreso). */
+  /**
+   * Espera cama: dónde. null = el de la vía (recuperación en posquirúrgico, urgencias en las
+   * demás; `lugarEsperaDe`).
+   */
+  esperaLugar?: LugarEspera | null;
+  /** Espera cama: detalle opcional («Camilla 4»); en «otro», el lugar escrito (obligatorio). */
+  esperaDetalle?: string | null;
+  /** Espera cama: desde qué hora está ahí (ISO, no futura); null = ahora (la hora del ingreso). */
   esperaLlego?: string | null;
   /**
-   * Sin cama y no se sabe cuándo llegó a Urgencias: se cuenta desde el ingreso, marcada
-   * aproximada (0195). Excluye `esperaLlego`.
+   * Espera cama y no se sabe desde cuándo: se cuenta desde el ingreso, marcada aproximada (0195).
+   * Excluye `esperaLlego`.
    */
   esperaAproximada?: boolean | null;
   servicio: string | null;
@@ -491,7 +500,8 @@ export function datosEnBlanco(
     lado: null,
     complemento: "",
     cama: null,
-    esperaUbicacion: null,
+    esperaLugar: null,
+    esperaDetalle: null,
     servicio: null,
     camaOtro: null,
     motivoOtro: null,
@@ -670,7 +680,7 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
   if (d.via === "consulta_externa") s.push("proposito");
   if (d.via !== "otro_servicio") {
     s.push("cama");
-    // Sin cama, se queda en urgencias: «¿Desde qué hora está en urgencias?» (ronda del 2-dic).
+    // Espera cama: «¿Desde qué hora está en urgencias / en recuperación?» (ronda del 2-dic; 0410).
     if (d.cama === "espera") s.push("llegada");
   }
   if (d.via === "posquirurgico") {
@@ -968,10 +978,11 @@ export type AccionDespues =
   | { tipo: "pendientes_diagnostico" }
   /** Cambio del tratante hecho por el jefe en urgencias o de otro servicio (la base lo asigna sola). */
   | { tipo: "reasignar"; medicoId: string }
-  /** Sin cama en Urgencias (0193): dónde espera (si no es "URG") y cuándo llegó (si no es ahora). */
+  /** Espera cama (0193, 0410): dónde (si no es urgencias sin detalle) y desde cuándo (si no es ahora). */
   | {
       tipo: "espera_cama";
-      ubicacion: string | null;
+      lugar: LugarEspera;
+      detalle: string | null;
       desde: string | null;
       /** No se supo la hora de llegada: desde el ingreso, aproximada. */
       aproximada?: true;
@@ -1150,13 +1161,19 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
       descripcion: "Especificar la alergia «otra»",
     });
   if (proto && d.labsModo === "tomados") despues.push({ tipo: "labs_tomados" });
-  const ubicacion = esperaUbicacionDe(d);
+  const lugarEspera = lugarEsperaDe(d);
+  const detalleEsperaCama = esperaDetalleDe(d);
   const llego = d.esperaLlego && !Number.isNaN(Date.parse(d.esperaLlego)) ? d.esperaLlego : null;
   const aproximada = !llego && !!d.esperaAproximada;
-  if (d.via !== "otro_servicio" && d.cama === "espera" && (ubicacion || llego || aproximada))
+  if (
+    d.via !== "otro_servicio" &&
+    d.cama === "espera" &&
+    (lugarEspera !== "urgencias" || detalleEsperaCama || llego || aproximada)
+  )
     despues.push({
       tipo: "espera_cama",
-      ubicacion,
+      lugar: lugarEspera,
+      detalle: detalleEsperaCama,
       desde: llego,
       ...(aproximada ? { aproximada: true as const } : {}),
     });
@@ -1194,16 +1211,26 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   return { ingreso, despues };
 }
 
-/** Dónde espera, si se escribió algo distinto de "URG" (si no, la base deja "URG"). */
-export function esperaUbicacionDe(d: Pick<DatosEmbudoIngreso, "esperaUbicacion">): string | null {
-  const t = (d.esperaUbicacion ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
-  return t && t.toUpperCase() !== "URG" ? t : null;
+/** Dónde espera cama: lo elegido o, de fábrica, recuperación en posquirúrgico y urgencias en las demás. */
+export function lugarEsperaDe(d: Pick<DatosEmbudoIngreso, "via" | "esperaLugar">): LugarEspera {
+  if (d.esperaLugar && LUGARES_ESPERA.includes(d.esperaLugar)) return d.esperaLugar;
+  return d.via === "posquirurgico" ? "recuperacion" : "urgencias";
 }
 
-/** "Sin cama · URG" o "Sin cama · URG · Pasillo 1" (resumen del ingreso). */
-export function textoSinCamaIngreso(d: Pick<DatosEmbudoIngreso, "esperaUbicacion">): string {
-  const u = esperaUbicacionDe(d);
-  return `Sin cama · URG${u ? ` · ${u.replace(/^URG\b[\s·:,-]*/i, "")}` : ""}`;
+/** El detalle escrito (sin repetir «URG»), o null. */
+export function esperaDetalleDe(
+  d: Pick<DatosEmbudoIngreso, "via" | "esperaLugar" | "esperaDetalle">,
+): string | null {
+  const t = (d.esperaDetalle ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+  const sin = detalleEspera({ lugar: lugarEsperaDe(d), detalle: t });
+  return sin || null;
+}
+
+/** «Espera cama · Urgencias», «Espera cama · Recuperación · Cubículo 2» (resumen del ingreso). */
+export function textoEsperaCamaIngreso(
+  d: Pick<DatosEmbudoIngreso, "via" | "esperaLugar" | "esperaDetalle">,
+): string {
+  return textoEsperaCama({ lugar: lugarEsperaDe(d), detalle: esperaDetalleDe(d) });
 }
 
 // ── Completar protocolo ────────────────────────────────────────────────────────

@@ -9,6 +9,7 @@
  */
 import { paredEnZona } from "../fechas";
 import type { PartesDiagnostico } from "./diagnostico";
+import { abreviaturaEspera, type EsperaCama } from "./espera";
 import { ETIQUETA_EGRESO, ETIQUETA_MEDIO_EGRESO } from "./etiquetas";
 import type { MedioEgreso, TipoEgreso } from "./tipos";
 
@@ -17,6 +18,8 @@ export interface EgresoDeHoy {
   /** La cama que tenía al egresar (null si no tenía). */
   cama: string | null;
   cama_ajena?: boolean;
+  /** Egresó esperando cama (0410): dónde esperaba. null o ausente si no. */
+  espera?: Pick<EsperaCama, "lugar" | "detalle"> | null;
   nombre: string;
   nss: string | null;
   nss_completo?: string | null;
@@ -106,4 +109,9 @@ export function diaYHora(iso: string, ahora: Date, zona?: string | null): string
 /** La defunción va en tono sobrio: sin color ni ícono que llame la atención. */
 export function egresoSobrio(e: Pick<EgresoDeHoy, "egreso_tipo">): boolean {
   return e.egreso_tipo === "defuncion";
+}
+
+/** La cama del egreso como se lee: la cama, «URG»/«REC» si egresó esperando cama, o «Sin cama». */
+export function camaDelEgreso(e: Pick<EgresoDeHoy, "cama" | "espera">): string {
+  return e.cama ?? (e.espera ? abreviaturaEspera(e.espera) : "Sin cama");
 }
