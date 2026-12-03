@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { abrirSeccion } from "./apoyo/secciones";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
 import { enLaEntrega } from "./apoyo/entrega";
@@ -225,6 +226,7 @@ test("Deshacer la salida; regresó a otra hora; Hoy en el piso con «Regresó» 
   // Hoy en el piso: la cifra con su alerta, la lista y "Regresó" de un toque.
   await page.goto("/hoy");
   await page.waitForLoadState("load");
+  await abrirSeccion(page, "atencion");
   // «Requiere atención» (opción B) dice quién pasó del umbral; la lista se abre desde «El piso ahora».
   await expect(page.locator('[data-atencion="fuera"]')).toContainText(
     "1 fuera de la unidad más de 8 h",

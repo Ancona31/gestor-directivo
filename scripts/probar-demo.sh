@@ -193,20 +193,32 @@ begin
   assert (select count(*) from public.pendiente_prioridades where marcada_en < now() - interval '2 hours') = 1,
     'uno que ya lleva más de dos horas (realerta)';
   -- Pendientes en sus dos tiempos (0401, i1): tres con su solicitud impresa (folio), una entregada
-  -- sin imprimir, dos atoradas (más de 12 h sin recabar) y un consentimiento en «pedir».
+  -- sin imprimir, dos atoradas (más de 12 h sin recabar) y un consentimiento en «pedir». Cuenta la
+  -- solicitud vigente (0461: ni deshecha ni contestada); a esas se suma la glucosa que pidió Interna
+  -- en la VPO no apta (escenario vpo_glucosa), entregada sin imprimir hace 18 h. Las cuatro
+  -- solicitudes de valoración ya contestadas (vpo_glucosa, vpa_infeccion y las dos vueltas de
+  -- vpo_cardiologia) quedan como historia.
   assert (select count(*) from public.pendiente_solicitudes s join public.pendientes x on x.id = s.pendiente_id
-           where s.deshecha_en is null and x.estado = 'abierto' and s.modo = 'impresa') = 3, 'tres solicitudes impresas';
+           where s.deshecha_en is null and s.contestada_en is null and x.estado = 'abierto' and s.modo = 'impresa') = 3, 'tres solicitudes impresas';
   assert (select count(*) from public.pendiente_solicitudes s join public.pendientes x on x.id = s.pendiente_id
-           where s.deshecha_en is null and x.estado = 'abierto' and s.modo = 'sin_imprimir') = 1, 'una sin imprimir';
+           where s.deshecha_en is null and s.contestada_en is null and x.estado = 'abierto' and s.modo = 'sin_imprimir') = 2,
+    'una sin imprimir y la glucosa que pidió Interna';
   assert (select count(*) from public.pendiente_solicitudes s join public.pendientes x on x.id = s.pendiente_id
-           where s.deshecha_en is null and x.estado = 'abierto' and s.desde < now() - interval '12 hours') = 2,
-    'dos atoradas para el jefe';
+           where s.deshecha_en is null and s.contestada_en is null and x.estado = 'abierto' and s.desde < now() - interval '12 hours') = 3,
+    'dos atoradas para el jefe y la glucosa que pidió Interna';
+  assert exists (select from public.pendiente_solicitudes s join public.pendientes x on x.id = s.pendiente_id
+                  where s.deshecha_en is null and s.contestada_en is null and x.estado = 'abierto'
+                    and x.tipo = 'lab_especial' and x.descripcion = 'Glucosa central en ayuno'
+                    and s.modo = 'sin_imprimir' and s.desde < now() - interval '12 hours'),
+    'la glucosa que pidió Interna, en recabar';
+  assert (select count(*) from public.pendiente_solicitudes where deshecha_en is null and contestada_en is not null) = 4,
+    'solicitudes de valoración contestadas';
   assert (select count(*) from public.pendientes where tipo = 'transfundir' and estado = 'abierto'
             and exists (select from public.pendiente_solicitudes s where s.pendiente_id = pendientes.id
-                          and s.deshecha_en is null)) = 1, 'transfundir en espera de paquetes';
+                          and s.deshecha_en is null and s.contestada_en is null)) = 1, 'transfundir en espera de paquetes';
   assert (select count(*) from public.pendientes x where x.tipo = 'consentimiento' and x.estado = 'abierto'
             and not exists (select from public.pendiente_solicitudes s where s.pendiente_id = x.id
-                              and s.deshecha_en is null)) = 1, 'un consentimiento en «pedir»';
+                              and s.deshecha_en is null and s.contestada_en is null)) = 1, 'un consentimiento en «pedir»';
   assert not exists (select from public.pendiente_solicitudes where registrada_por = (
                        select id from public.personal where tipo = 'jefe' and auth_user_id is not null limit 1)),
     'atribuidas a residentes';
@@ -264,7 +276,7 @@ begin
   assert (select count(*) from public.camas where activa) = 5, 'solo las camas del jefe (301, 302, 303, 101, 102)';
   assert (select count(*) from public.guardias where activa) = 2, 'solo las guardias del jefe (A y B)';
   assert not exists (select from public.pendiente_prioridades where retirada_en is null), 'prioritarios de la demo';
-  assert not exists (select from public.pendiente_solicitudes where deshecha_en is null), 'solicitudes de la demo';
+  assert not exists (select from public.pendiente_solicitudes where deshecha_en is null and contestada_en is null), 'solicitudes de la demo';
   assert not exists (select from privado.segundo_factor_sesiones), 'segundo factor inventado';
 end $$;
 SQL

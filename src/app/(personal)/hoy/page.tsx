@@ -19,7 +19,7 @@ import { ErrorCarga } from "../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { HoyEnElPiso } from "./HoyEnElPiso";
 import { leerPaseDeVisita } from "@/lib/datos/pase";
-import { resumenPase } from "@/lib/dominio/pase/pase";
+import { cifrasPaseGuardia, resumenPase } from "@/lib/dominio/pase/pase";
 import { ContinuarPase, EnlacePase, LineaPaseGuardia } from "./pase/AccesoPase";
 
 export const metadata: Metadata = { title: "Resumen de piso" };
@@ -115,7 +115,16 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
               pase && quien.esJefe ? (
                 <LineaPaseGuardia lectura={pase} pacientes={pacientes} />
               ) : null,
+            guardiaCifras: pase && quien.esJefe ? cifrasPaseGuardia(pase, pacientes) : null,
           }}
+          // Qué secciones deja abiertas, recordado en este aparato por persona (S1).
+          usuario={
+            captura.tipo === "jefe"
+              ? `jefe:${captura.jefe.id}`
+              : captura.personalId
+                ? `personal:${captura.personalId}`
+                : null
+          }
         />
       ) : (
         <Pantalla titulo="Resumen de piso">

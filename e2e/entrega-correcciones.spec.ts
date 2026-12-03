@@ -1,4 +1,5 @@
 import { devices, expect, test, type Page } from "@playwright/test";
+import { abrirSeccion } from "./apoyo/secciones";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
 import { enLaEntrega, instanteDelRelevo, relojALas, relojEnVentanaEntrega } from "./apoyo/entrega";
 import { pacienteEn } from "./apoyo/salidas";
@@ -165,9 +166,10 @@ test.describe("punto 4: Preparar para mañana", () => {
     const cirugia = uuid(await operaManana(s));
     await entrarComoResidente(page, s);
     await page.goto("/hoy");
-    const seccion = page.locator("section").filter({
-      has: page.getByRole("heading", { name: "Preparar para mañana" }),
-    });
+    // La página termina de cargar (y de pedir lo suyo) antes de abrir la sección plegada.
+    await page.waitForLoadState("networkidle");
+    await abrirSeccion(page, "manana");
+    const seccion = page.getByRole("region", { name: "Preparar para mañana" });
     const ayuno = seccion.getByRole("checkbox", { name: "Ayuno" });
     await expect(ayuno).not.toBeChecked();
     await page.waitForLoadState("networkidle");
@@ -203,11 +205,11 @@ test.describe("punto 4: Preparar para mañana", () => {
     expect(cuadros.slice(desde).every(Boolean)).toBe(true);
     await expect(ayuno).toBeChecked();
     // Y al recargar sigue marcada (lo dice la base).
+    // (La sección sigue abierta: lo abierto se recuerda en el aparato.)
     await page.reload();
     await expect(
       page
-        .locator("section")
-        .filter({ has: page.getByRole("heading", { name: "Preparar para mañana" }) })
+        .getByRole("region", { name: "Preparar para mañana" })
         .getByRole("checkbox", { name: "Ayuno" }),
     ).toBeChecked();
   });

@@ -633,16 +633,6 @@ begin
   when 'sin_codigo' then
     perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '15 minutes', a, array['rx_lesion'],
                                    p_ingreso + interval '30 minutes', 15.0);
-  when 'falta_vpa' then
-    perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '3 hours', a, array['rx_lesion', 'ecg', 'rx_torax', 'vpo'],
-                                   p_ingreso + interval '2 hours', 13.4);
-    -- Un pendiente duplicado que anuló quien lo agregó (motivo «Repetido»).
-    v_id := (app.fn_crear_pendiente(p_e, 'otro', 'Solicitar TAC de pierna')).id;
-    perform pg_temp.demo_fechar(p_e, p_ingreso + interval '3 hours', a);
-    perform app.fn_crear_pendiente(p_e, 'otro', 'Solicitar TAC de la pierna derecha');
-    perform pg_temp.demo_fechar(p_e, p_ingreso + interval '3 hours 4 minutes', a);
-    perform app.fn_anular_pendiente(v_id, 'repetido');
-    perform pg_temp.demo_fechar(p_e, p_ingreso + interval '3 hours 6 minutes', a);
   when 'falta_tele_interconsulta' then
     perform app.fn_crear_pendiente(p_e, 'otro', 'Interconsulta a Cardiología (soplo sistólico)');
     perform pg_temp.demo_fechar(p_e, p_ingreso + interval '2 hours', a);
@@ -730,6 +720,15 @@ begin
     perform pg_temp.demo_fechar(p_e, now() - interval '16 hours', a2);
     perform app.fn_resolver_pendiente(pg_temp.demo_pend(p_e, 'otro'), 'Indicado');
     perform pg_temp.demo_fechar(p_e, now() - interval '15 hours', a2);
+    -- Un pendiente duplicado que anuló quien lo agregó (motivo «Repetido»). Era del escenario
+    -- «falta_vpa» de este mismo paciente, que v2 cambió por éste; va al final para que el «otro» de
+    -- arriba siga siendo la indicación que pidió Anestesiología.
+    v_id := (app.fn_crear_pendiente(p_e, 'otro', 'Solicitar TAC de pierna')).id;
+    perform pg_temp.demo_fechar(p_e, p_ingreso + interval '3 hours', a);
+    perform app.fn_crear_pendiente(p_e, 'otro', 'Solicitar TAC de la pierna derecha');
+    perform pg_temp.demo_fechar(p_e, p_ingreso + interval '3 hours 4 minutes', a);
+    perform app.fn_anular_pendiente(v_id, 'repetido');
+    perform pg_temp.demo_fechar(p_e, p_ingreso + interval '3 hours 6 minutes', a);
   when 'detiene_valoracion' then
     perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '100 hours', a, todo, p_ingreso + interval '1 hour', 11.2,
                                    'apto_con_recomendaciones');

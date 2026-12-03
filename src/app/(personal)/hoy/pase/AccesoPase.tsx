@@ -7,7 +7,12 @@
  */
 import { EnlaceTransicion, Icono } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
-import { ordenPase, type LecturaPase, type ResumenPase } from "@/lib/dominio/pase/pase";
+import {
+  cifrasPaseGuardia,
+  ordenPase,
+  type LecturaPase,
+  type ResumenPase,
+} from "@/lib/dominio/pase/pase";
 import { RUTA_PASE_VISITA } from "@/lib/navegacion/bloques";
 import { hora, plural } from "../../_piso/formato";
 
@@ -85,6 +90,7 @@ export function LineaPaseGuardia({
   pacientes: readonly PacienteDelCenso[];
 }) {
   const orden = ordenPase(pacientes);
+  const c = cifrasPaseGuardia(lectura, pacientes);
   const ayer = new Set(lectura.ayer_sin_ver);
   const camasAyer = orden
     .filter((p) => ayer.has(p.estancia_id))
@@ -96,8 +102,8 @@ export function LineaPaseGuardia({
         Pase de visita
       </span>
       <p className="text-subencabezado text-texto tabular-nums">
-        Pase de hoy: {lectura.vistos_servicio} de {orden.length} vistos ·{" "}
-        {plural(lectura.agregados_servicio, "pendiente nuevo", "pendientes nuevos")}
+        Pase de hoy: {c.vistos} de {c.total} vistos ·{" "}
+        {plural(c.agregados, "pendiente nuevo", "pendientes nuevos")}
       </p>
       {lectura.hubo_pase_ayer && camasAyer.length ? (
         <p className="text-pie text-texto-secundario">

@@ -200,6 +200,22 @@ export function ordenPase<P extends Pick<PacientePase, "cama" | "espera_cama">>(
   return [...pacientes.filter((p) => !sinCama(p)), ...pacientes.filter(sinCama)];
 }
 
+/**
+ * Las cifras de la línea del jefe en «Cómo va la guardia» («Pase de hoy: 35 de 38 vistos · 21
+ * pendientes nuevos»). Una sola fuente para la línea y para el resumen de la sección plegada (S1),
+ * así la línea plegada dice lo mismo que hay adentro.
+ */
+export function cifrasPaseGuardia(
+  lectura: Pick<LecturaPase, "vistos_servicio" | "agregados_servicio">,
+  pacientes: readonly unknown[],
+): { vistos: number; total: number; agregados: number } {
+  return {
+    vistos: lectura.vistos_servicio,
+    total: pacientes.length,
+    agregados: lectura.agregados_servicio,
+  };
+}
+
 /** ¿Es paciente de quien mira? (su médico tratante, como «Mis pacientes» del censo). */
 export function esMio(p: Pick<PacientePase, "medico_tratante">, yo: string | null | undefined) {
   return !!yo && p.medico_tratante?.id === yo;

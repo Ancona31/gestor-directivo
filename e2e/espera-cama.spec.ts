@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { abrirSeccion } from "./apoyo/secciones";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import { entrarComoResidente, estanciaDe, nssFicticio, sembrarCensoIngreso } from "./apoyo/censo";
 import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
@@ -249,6 +250,7 @@ test("censo, ficha, Hoy y entrega: se lee dónde espera y cuánto; «Asignar cam
   // Hoy en el piso: la cifra con su alerta y la lista, el más antiguo arriba.
   await page.goto("/hoy");
   await page.waitForLoadState("load");
+  await abrirSeccion(page, "atencion");
   // «Requiere atención» (opción B): el renglón de quien espera más que el umbral.
   // Cada paciente con «Asignar cama» a la vista (k1-espera-cama).
   const renglon = page.locator('[data-atencion="espera"]');
