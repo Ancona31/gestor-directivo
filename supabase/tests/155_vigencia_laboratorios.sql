@@ -1,7 +1,7 @@
 -- Pruebas de 0155–0157: vigencia de los laboratorios prequirúrgicos (30 días desde la fecha de
 -- toma, por día de calendario de Mérida), sus efectos (semáforo, renglón del protocolo, renace
--- "Pedir laboratorios" sin heredar el nacimiento, "Programar" condicionado), el plazo que cambia
--- el jefe, la programación del tablero del jefe (listos y condicionados), la condición en la
+-- "Pedir laboratorios" sin heredar el nacimiento, a "Programar" le falta), el plazo que cambia
+-- el jefe, la lectura de "Programar" (listo o le falta, y desde cuándo), la condición en la
 -- alerta de pendientes antiguos y la hoja de laboratorio que nunca sustituye la captura.
 -- Independiente de la hora: las tomas se fijan por DÍA de Mérida relativo a hoy (con hora de la
 -- mañana del día de la toma, nunca futura) y la regla pura se prueba con instantes fijos que
@@ -91,9 +91,9 @@ grant select, insert, update on k to authenticated, service_role;
 do $$
 begin
   assert has_function_privilege('authenticated', 'app.fn_configurar_vigencia_labs(integer)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.programacion_servicio()', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_detener_programar(uuid, text, text, uuid)', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.fn_configurar_vigencia_labs(integer)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.programacion_servicio()', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_detener_programar(uuid, text, text, uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.vencer_laboratorios(uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.bateria_tiene_valores(uuid)', 'EXECUTE');
   -- De fábrica: 30 días.
@@ -201,7 +201,7 @@ begin
                       where x ->> 'tipo' in ('ecg', 'rx_torax') and x ? 'vencido');
 end $$;
 
--- 3b. La sincronización (pg_cron a las 00:02 y cada hora) renace el pendiente y condiciona.
+-- 3b. La sincronización (pg_cron a las 00:02 y cada hora) renace el pendiente y le falta.
 reset role;
 select app.sincronizar_programar_todos() > 0;
 do $$
@@ -209,7 +209,7 @@ declare p public.pendientes; l public.pendientes; antes public.pendientes; h jso
 begin
   p := pg_temp.prog(pg_temp.k('hoy'));
   assert p.id = pg_temp.k('prog_hoy'), 'el mismo "Programar": no se borra';
-  assert p.datos ->> 'condicion' = 'condicionado'
+  assert p.datos ->> 'condicion' = 'le_falta'
      and p.datos -> 'motivos' = '["Laboratorios vencidos: Hb, TP, plaquetas (más de 30 días)"]'::jsonb, p::text;
   assert (pg_temp.e(pg_temp.k('hoy'))).estado = 'recien_ingresado';
   -- Renace "Pedir laboratorios": de regla, clave del vencimiento, nacimiento PROPIO (no hereda).
@@ -221,7 +221,7 @@ begin
   -- Idempotente.
   perform app.sincronizar_programar_todos();
   assert pg_temp.abiertos(pg_temp.k('hoy'), 'labs_prequirurgicos') = 1;
-  assert (select count(*) from public.programar_eventos where pendiente_id = p.id and tipo = 'condicionado') = 1;
+  assert (select count(*) from public.programar_eventos where pendiente_id = p.id and tipo = 'le_falta') = 1;
   -- El protocolo muestra el nuevo abierto; los de antes pasan a "otros" (completados).
   h := app.historial_pendientes(pg_temp.k('hoy'));
   assert (select count(*) from jsonb_array_elements(h -> 'protocolo') x where x ->> 'tipo' = 'labs_prequirurgicos') = 1
@@ -232,34 +232,31 @@ begin
          = '["Laboratorios vencidos: Hb, TP, plaquetas (más de 30 días)"]'::jsonb;
 end $$;
 
--- 3c. Tablero del jefe: "Programar" condicionado (desde cuándo, nacimiento, motivos) y sin
---     alerta propia en pendientes antiguos.
+-- 3c. La lectura de "Programar": le falta (desde cuándo, nacimiento, motivos) y sin alerta propia
+--     en pendientes antiguos.
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000155f1');
 do $$
-declare t jsonb; r jsonb; a jsonb;
+declare r jsonb; a jsonb;
 begin
-  t := app.programacion_servicio();
-  select x into r from jsonb_array_elements(t -> 'programar') x where x ->> 'estancia_id' = pg_temp.k('hoy')::text;
-  assert r ->> 'condicion' = 'condicionado' and r ->> 'cama' = '101' and r ->> 'nombre' = 'Paciente VenceHoy'
-     and r #>> '{diagnostico,cie10}' = 'S82.2' and r #>> '{diagnostico,texto}' = 'Fractura de tibia derecha', r::text;
-  assert (r ->> 'condicionado_desde')::timestamptz <= now() and r ->> 'listo_desde' is null, r::text;
-  assert (r ->> 'nacio_en')::timestamptz = (select nacio_en from public.pendientes where id = pg_temp.k('prog_hoy'));
-  assert r -> 'motivos' ->> 0 like 'Laboratorios vencidos%';
-  -- "YaVencida" no tiene "Programar": no aparece.
-  assert not exists (select from jsonb_array_elements(t -> 'programar') x where x ->> 'estancia_id' = pg_temp.k('ya')::text);
+  r := app.programar_json(pg_temp.e(pg_temp.k('hoy')));
+  assert r ->> 'condicion' = 'le_falta' and (r ->> 'le_falta_desde')::timestamptz <= now(), r::text;
+  assert (r ->> 'listo_desde')::timestamptz < (r ->> 'le_falta_desde')::timestamptz, r::text;
+  assert (r ->> 'desde')::timestamptz = (select nacio_en from public.pendientes where id = pg_temp.k('prog_hoy'));
+  assert r -> 'motivos' ->> 0 like 'Laboratorios vencidos%' and r -> 'detenciones' = '[]'::jsonb, r::text;
+  -- "YaVencida" no tiene "Programar".
+  assert app.programar_json(pg_temp.e(pg_temp.k('ya'))) is null;
   a := app.pendientes_antiguos();
   assert (select x ->> 'condicion' from jsonb_array_elements(a -> 'pendientes') x
-           where x ->> 'pendiente_id' = pg_temp.k('prog_hoy')::text) = 'condicionado', a;
+           where x ->> 'pendiente_id' = pg_temp.k('prog_hoy')::text) = 'le_falta', a;
   assert (select x ->> 'condicion' from jsonb_array_elements(a -> 'pendientes') x
            where x ->> 'tipo' = 'labs_prequirurgicos' limit 1) is null;
 end $$;
--- El jefe de otro servicio no ve nada; el residente no puede leerlo.
+-- El jefe de otro servicio no ve nada.
 select pg_temp.como('00000000-0000-0000-0000-0000000155f2');
-do $$ begin assert app.programacion_servicio() -> 'programar' = '[]'::jsonb; end $$;
+do $$ begin assert app.programar_json(pg_temp.e(pg_temp.k('hoy'))) is null; end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000155d1');
 select app.declarar_personal('00000000-0000-0000-0000-0000000155c1');
-do $$ begin assert pg_temp.error_de('select app.programacion_servicio()') like '42501:%'; end $$;
 
 -- ── 4. Recaptura: parcial no basta; completa vuelve a listo con el MISMO nacimiento ─
 do $$
@@ -278,33 +275,31 @@ begin
                       where x ? 'vencido');
 end $$;
 
--- ── 5. Listo en el tablero ───────────────────────────────────────────────────────
+-- ── 5. Listo de nuevo ─────────────────────────────────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000155f1');
 do $$
 declare r jsonb;
 begin
-  select x into r from jsonb_array_elements(app.programacion_servicio() -> 'programar') x
-   where x ->> 'estancia_id' = pg_temp.k('hoy')::text;
+  r := app.programar_json(pg_temp.e(pg_temp.k('hoy')));
   assert r ->> 'condicion' = 'listo' and (r ->> 'listo_desde')::timestamptz <= now()
-     and r ->> 'condicionado_desde' is null, r::text;
+     and (r ->> 'listo_desde')::timestamptz >= (r ->> 'le_falta_desde')::timestamptz, r::text;
   -- Pendientes antiguos: ahora es "listo".
   assert (select x ->> 'condicion' from jsonb_array_elements(app.pendientes_antiguos() -> 'pendientes') x
            where x ->> 'pendiente_id' = pg_temp.k('prog_hoy')::text) = 'listo';
 end $$;
 
--- ── 6. Condicionado a mano: faltantes y quién lo pidió en el tablero ─────────────
+-- ── 6. «Algo lo detiene» (otro): sale de listos con lo escrito como motivo ─────────
 select pg_temp.como('00000000-0000-0000-0000-0000000155d1');
 select app.declarar_personal('00000000-0000-0000-0000-0000000155c1');
-select app.fn_condicionar_programar(pg_temp.k('prog_hoy'), '{valoracion_otro_servicio}', null, 'anestesiologia') is not null;
+select app.fn_detener_programar(pg_temp.k('prog_hoy'), 'otro', 'Valoración por cardiología') is not null;
 select pg_temp.como('00000000-0000-0000-0000-0000000155f1');
 do $$
 declare r jsonb;
 begin
-  select x into r from jsonb_array_elements(app.programacion_servicio() -> 'programar') x
-   where x ->> 'estancia_id' = pg_temp.k('hoy')::text;
-  assert r ->> 'condicion' = 'condicionado' and r ->> 'pidio' = 'anestesiologia', r::text;
-  assert jsonb_array_length(r -> 'faltantes') = 1 and r #>> '{faltantes,0,faltante}' = 'valoracion_otro_servicio'
-     and r #>> '{faltantes,0,nacio_en}' is not null, r -> 'faltantes';
+  r := app.programar_json(pg_temp.e(pg_temp.k('hoy')));
+  assert r ->> 'condicion' = 'le_falta' and r -> 'motivos' = '["Valoración por cardiología"]'::jsonb, r::text;
+  assert jsonb_array_length(r -> 'detenciones') = 1 and r #>> '{detenciones,0,motivo}' = 'otro'
+     and (r #>> '{detenciones,0,bloquea}')::boolean, r -> 'detenciones';
 end $$;
 
 -- ── 7. El jefe cambia la vigencia ────────────────────────────────────────────────

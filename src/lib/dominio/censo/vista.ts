@@ -120,7 +120,7 @@ const SEXO: Record<string, string> = { M: "Hombre", F: "Mujer" };
 const VALORACION: Record<string, string> = {
   apto: "Apto",
   no_apto: "No apto",
-  condicionada: "Apto c/rec.",
+  apto_con_recomendaciones: "Apto c/rec.",
   pendiente: "Pendiente",
   no_requiere: "No requiere",
 };

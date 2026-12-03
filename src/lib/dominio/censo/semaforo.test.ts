@@ -62,7 +62,7 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
       graveMotivo: " Choque ",
       impedimentos: ["tce_sin_resolver", "derrame_pleural"],
       labs: { ...completo.labs, glucosa: { valor: 201 }, tsh: { valor: 10.1 } },
-      valoraciones: { vpo: "no_apto", vpa: "condicionada" },
+      valoraciones: { vpo: "no_apto", vpa: "apto_con_recomendaciones" },
       notasValoracion: { vpo: "TSH elevada; control tiroideo" },
     });
     expect(s.color).toBe("rojo");
@@ -115,8 +115,8 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
     ).toEqual([]);
   });
 
-  it("valoración condicionada no detiene; los pendientes de labs no cuentan (cuentan los valores)", () => {
-    expect(claves({ valoraciones: { vpo: "condicionada", vpa: "apto" } })).toEqual([]);
+  it("apto con recomendaciones no detiene; los pendientes de labs no cuentan (cuentan los valores)", () => {
+    expect(claves({ valoraciones: { vpo: "apto_con_recomendaciones", vpa: "apto" } })).toEqual([]);
     expect(
       claves({ pendientesAbiertos: ["labs_prequirurgicos", "labs_tomados", "curacion"] }),
     ).toEqual([]);

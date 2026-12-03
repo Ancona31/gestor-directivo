@@ -184,22 +184,12 @@ function censoVariado() {
           programar: {
             pendiente_id: "pd-6",
             desde: horasAntes(10),
-            condicion: "condicionado",
+            condicion: "le_falta",
             motivos: [],
-            ahora: { cumple: false, motivos: [] },
-            confirmado_en: null,
-            confirmado_por: null,
-            faltantes: [
-              {
-                id: "f-1",
-                tipo: "otro",
-                descripcion: null,
-                faltante: "mas_laboratorios",
-                creado_en: horasAntes(9),
-              },
-            ],
-            veces_condicionado: 1,
-            historial: [],
+            ahora: { cumple: false, motivos: ["Laboratorios vencidos"] },
+            listo_desde: null,
+            le_falta_desde: horasAntes(9),
+            detenciones: [],
           },
         }),
       ],
@@ -352,10 +342,62 @@ describe("mapeo del censo al impreso", () => {
     expect(de("e-3").fuera).toMatch(/ · sin cama$/);
   });
 
-  it("pendientes legibles; Programar cirugía dice si está condicionada y a qué", () => {
+  it("pendientes legibles; Programar cirugía dice qué le falta", () => {
     expect(por("e-6").pendientes).toEqual([
-      "Programar cirugía (condicionada: Más laboratorios)",
+      "Programar cirugía (completar protocolo: Laboratorios vencidos)",
       "Curación",
+    ]);
+  });
+
+  it("anexo: recomendaciones escritas de listos y programados, tal cual", () => {
+    const vpa = {
+      valoracion_id: "v",
+      resultado: "apto_con_recomendaciones" as const,
+      fecha: "2026-11-28",
+      riesgo: null,
+      nota: "Reservar 2 paquetes globulares",
+    };
+    const prog = {
+      pendiente_id: "pp",
+      desde: horasAntes(10),
+      condicion: "listo" as const,
+      motivos: [],
+      ahora: { cumple: true, motivos: [] },
+      listo_desde: null,
+      le_falta_desde: null,
+      detenciones: [],
+    };
+    const d = datosDelImpreso(
+      armarCenso(
+        crudo([
+          filaPrueba({
+            estancia_id: "r-1",
+            cama: "7",
+            programar: prog,
+            valoraciones: { vpo: null, vpa },
+          }),
+          // Le falta algo: no va al anexo aunque tenga recomendaciones.
+          filaPrueba({
+            estancia_id: "r-2",
+            cama: "8",
+            programar: { ...prog, condicion: "le_falta" },
+            valoraciones: { vpo: null, vpa },
+          }),
+          // Listo sin recomendaciones: tampoco.
+          filaPrueba({ estancia_id: "r-3", cama: "9", programar: prog }),
+        ]),
+        AHORA,
+      ),
+      { unidad: null, guardia: null, ahora: AHORA },
+    );
+    expect(d.recomendaciones).toEqual([
+      {
+        id: "r-1",
+        cama: "7",
+        paciente: expect.any(String),
+        situacion: "Listo para programar",
+        lineas: ["VPA · Anestesiología · 28 nov: Reservar 2 paquetes globulares"],
+      },
     ]);
   });
 
@@ -557,6 +599,7 @@ describe("generar el censo impreso (servidor)", () => {
       papel: "carta",
       columnas: "pantalla",
       filtros: true,
+      anexoRecomendaciones: true,
       filas: "grupos",
     });
 
@@ -736,6 +779,7 @@ describe("generar el censo impreso (servidor)", () => {
       papel: "carta",
       columnas: "menos",
       filtros: true,
+      anexoRecomendaciones: true,
       filas: "grupos",
     });
     expect(raro.pacientes).toBe(10);

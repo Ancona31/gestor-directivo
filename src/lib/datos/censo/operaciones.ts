@@ -26,7 +26,7 @@ import type {
   TareaPreparacion,
   VigilarEntrega,
 } from "@/lib/dominio/censo";
-import type { MotivoSemaforo } from "@/lib/dominio/censo";
+import type { MotivoDetencion, MotivoSemaforo } from "@/lib/dominio/censo";
 import { ErrorCenso, errorCenso } from "./errores";
 
 type FuncionesApp = Database["app"]["Functions"];
@@ -500,6 +500,28 @@ export async function capturarValoracion(
       p_nota: v.nota,
       p_clave_idempotencia: v.clave,
     }),
+  );
+}
+
+/** «Deshacer» del aviso: 10 min, quien la capturó o el jefe (0450). */
+export async function deshacerValoracion(
+  cliente: ClienteSupabase,
+  valoracionId: string,
+): Promise<Valoracion> {
+  return llamar(cliente, "fn_deshacer_valoracion", { p_valoracion: valoracionId });
+}
+
+/** «Editar recomendaciones»: la versión anterior queda anulada, no se pisa (0450). */
+export async function corregirRecomendaciones(
+  cliente: ClienteSupabase,
+  valoracionId: string,
+  texto: string,
+  clave?: string,
+): Promise<Valoracion> {
+  return llamar(
+    cliente,
+    "fn_corregir_recomendaciones",
+    sinVacios({ p_valoracion: valoracionId, p_texto: texto, p_clave_idempotencia: clave }),
   );
 }
 
@@ -1427,42 +1449,34 @@ export async function leerServiciosInterconsulta(cliente: ClienteSupabase): Prom
   return (data ?? []).map((x) => x.nombre);
 }
 
-// ── Programar cirugía (0152) ───────────────────────────────────────────────────
-/** "¿El protocolo está completo y el paciente es apto?" → Sí. */
-export async function confirmarProgramar(
+// ── Programar cirugía (0152, 0451): sin pregunta; «Algo lo detiene» es opcional ──────
+/** Material, tiempo quirúrgico, piel o infección, u otro (estos dos, con texto). */
+export async function detenerProgramar(
   cliente: ClienteSupabase,
   pendienteId: string,
-): Promise<{ confirmadoEn: string }> {
-  const r = (await llamar(cliente, "fn_confirmar_programar", {
-    p_pendiente: pendienteId,
-  })) as unknown as { confirmado_en: string };
-  return { confirmadoEn: r.confirmado_en };
-}
-
-/** → No: lo que hizo falta (cada uno nace como pendiente propio) y, opcional, quién lo pidió. */
-export async function condicionarProgramar(
-  cliente: ClienteSupabase,
-  pendienteId: string,
-  d: { faltantes: string[]; otro?: string; pidio?: string; pidioOtro?: string },
-): Promise<{ eventoId: string; pendientes: string[] }> {
+  d: { motivo: MotivoDetencion; texto?: string; clave?: string },
+): Promise<{ detencionId: string; pendienteId: string | null; sigueEnListos: boolean }> {
   const r = (await llamar(
     cliente,
-    "fn_condicionar_programar",
+    "fn_detener_programar",
     sinVacios({
       p_pendiente: pendienteId,
-      p_faltantes: d.faltantes,
-      p_otro: d.otro,
-      p_pidio: d.pidio,
-      p_pidio_otro: d.pidioOtro,
+      p_motivo: d.motivo,
+      p_texto: d.texto,
+      p_clave_idempotencia: d.clave,
     }),
-  )) as unknown as { evento_id: string; pendientes: string[] };
-  return { eventoId: r.evento_id, pendientes: r.pendientes };
+  )) as unknown as { detencion_id: string; pendiente_id: string | null; sigue_en_listos?: boolean };
+  return {
+    detencionId: r.detencion_id,
+    pendienteId: r.pendiente_id,
+    sigueEnListos: Boolean(r.sigue_en_listos),
+  };
 }
 
-/** Deshace un condicionamiento en su plazo: cancela los faltantes que creó. */
-export async function deshacerCondicionProgramar(
+/** Deshace (10 min) o, en «Sin tiempo quirúrgico», quita la detención. */
+export async function quitarDetencion(
   cliente: ClienteSupabase,
-  eventoId: string,
+  detencionId: string,
 ): Promise<void> {
-  await llamar(cliente, "fn_deshacer_condicion", { p_evento: eventoId });
+  await llamar(cliente, "fn_quitar_detencion", { p_detencion: detencionId });
 }

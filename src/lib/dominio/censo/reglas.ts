@@ -430,10 +430,9 @@ export function motivoRequerido(estado: EstadoEstancia): boolean {
 }
 
 /**
- * Avisos que viajan a la programación (no bloquean; igual que app.avisos_programacion, 0075):
- * Hb < 10, y por valoración: "apto" con comentario → "VPO: <recomendación>"; condicionada
- * ("Apto con recomendación" en la interfaz) → "VPO apto con recomendación: <comentario o
- * riesgo>"; "no apto" → "VPO no apto: <motivo>".
+ * Avisos que viajan a la programación (no bloquean; igual que app.avisos_de, 0450): Hb < 10, y por
+ * valoración: «Apto con recomendaciones» → "VPO con recomendaciones: <texto>" (o «sin texto
+ * capturado»); "no apto" → "VPO no apto: <motivo>". El «Apto» va sin texto.
  */
 export function avisosProgramacion(
   hbUltima: number | null,
@@ -452,13 +451,10 @@ export function avisosProgramacion(
     const v = valoraciones[tipo];
     const t = tipo.toUpperCase();
     const comentario = v?.nota?.trim() || null;
-    if (v?.resultado === "condicionada") {
-      const c = comentario || v.riesgo?.trim();
-      avisos.push(`${t} apto con recomendación${c ? `: ${c}` : ""}`);
+    if (v?.resultado === "apto_con_recomendaciones") {
+      avisos.push(`${t} con recomendaciones: ${comentario ?? "sin texto capturado"}`);
     } else if (v?.resultado === "no_apto") {
       avisos.push(`${t} no apto${comentario ? `: ${comentario}` : ""}`);
-    } else if (v?.resultado === "apto" && comentario) {
-      avisos.push(`${t}: ${comentario}`);
     }
   }
   return avisos;

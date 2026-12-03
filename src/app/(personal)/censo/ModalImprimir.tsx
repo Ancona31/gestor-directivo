@@ -79,6 +79,7 @@ export function useModalImprimir({
     ...(estilo.mio ?? estilo.servicio),
     columnas: "pantalla",
     filtros: true,
+    anexoRecomendaciones: true,
   }));
   const [vista, setVista] = useState<(VistaPrevia & { url: string }) | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -437,6 +438,11 @@ export function useModalImprimir({
                 onChange={(e) => cambiar({ filtros: e.currentTarget.checked })}
               />
             ) : null}
+            <Interruptor
+              etiqueta="Anexo: recomendaciones de listos y programados"
+              checked={opciones.anexoRecomendaciones}
+              onChange={(e) => cambiar({ anexoRecomendaciones: e.currentTarget.checked })}
+            />
             <p className="text-pie text-texto-secundario" data-ayuda-filas="">
               {filas === "pantalla"
                 ? "Como en pantalla: mismo orden que tu censo, en una sola lista."

@@ -299,8 +299,8 @@ begin
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_tsh => 1.5, p_hb => 9.5);
   assert (app.semaforo_prequirurgico(pg_temp.est('urg')) ->> 'color') = 'amarillo' and pg_temp.claves('urg') = array['hb_baja'];
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_hb => 12);
-  -- Condicionada cuenta como hecha
-  perform app.fn_capturar_valoracion(pg_temp.k('urg'), 'vpa', 'condicionada', p_nota => 'Con monitoreo invasivo');
+  -- Con recomendaciones cuenta como hecha
+  perform app.fn_capturar_valoracion(pg_temp.k('urg'), 'vpa', 'apto_con_recomendaciones', p_nota => 'Con monitoreo invasivo');
   assert (pg_temp.est('urg')).estado = 'listo_para_programar';
 end $$;
 
@@ -446,7 +446,8 @@ begin
             from jsonb_array_elements(h -> 'pendientes_por_tipo') x where x ->> 'grupo' = 'laboratorios');
   assert jsonb_array_length(h #> '{salidas,por_egresar}') >= 1, 'otro: ya puede irse';
   assert (select array_agg(x ->> 'clave' order by o) from jsonb_array_elements(g -> 'secciones') with ordinality s (x, o))
-       = array['graves', 'ingresos', 'posoperados', 'altas', 'prealtas', 'detenidos', 'fuera', 'laboratorios'], 'orden fijo';
+       = array['graves', 'ingresos', 'posoperados', 'programados', 'altas', 'prealtas', 'detenidos', 'fuera',
+               'laboratorios'], 'orden fijo';
   -- 0330: «graves» va primero; el ingreso, en la suya (o en graves si está grave).
   -- 0331: el ingreso de ahora es de la guardia que se entrega solo antes de las 07:00 del corte;
   -- de 07:00 a 19:00 es de la guardia entrante (la siguiente entrega).

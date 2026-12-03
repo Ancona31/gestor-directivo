@@ -383,7 +383,11 @@ export async function guardarProtocolo(entrada: {
         await capturarValoracion(cliente, estanciaId, {
           tipo,
           resultado: v as ResultadoValoracion,
-          nota: (tipo === "vpo" ? datos.vpoNota : datos.vpaNota)?.trim() || undefined,
+          // «Apto» no lleva texto; «con recomendaciones» lo exige (la base lo valida, 0450).
+          nota:
+            v === "apto"
+              ? undefined
+              : (tipo === "vpo" ? datos.vpoNota : datos.vpaNota)?.trim() || undefined,
           clave: tipo === "vpo" ? claves.vpo : claves.vpa,
         });
     }

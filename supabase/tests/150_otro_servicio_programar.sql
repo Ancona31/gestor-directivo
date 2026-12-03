@@ -1,7 +1,7 @@
 -- Pruebas de 0150–0153: cama de otro servicio (cama real, "Sin cama" y su pendiente, fuera de la
 -- ocupación), "Pasa a otro servicio" y "Regresa a Ortopedia" con su cama y su deshacer, la
 -- pregunta "¿Va a requerir cirugía?" y el pendiente automático "Programar cirugía" (nace, se
--- condiciona solo o a mano, vuelve a listo, se cierra al programarse).
+-- falta algo solo o porque «algo lo detiene», vuelve a listo, se cierra al programarse; 0451).
 -- Sin depender de la hora: los plazos se prueban moviendo fechas propias de la prueba hacia atrás
 -- (como dueño) y la vigencia de laboratorios con una toma de hace días.
 begin;
@@ -287,72 +287,83 @@ begin
                                  where x ->> 'pendiente_id' = p.id::text)), h::text;
   select app.censo_fila(e) into f from public.estancias e where e.id = pg_temp.k('q1');
   assert f -> 'programar' ->> 'pendiente_id' = p.id::text and f -> 'programar' ->> 'condicion' = 'listo', f::text;
-  -- "Hecho" a mano no existe: sigue sin cerrarse (se cierra solo al programarse).
-  -- Sí: confirmado.
-  r := app.fn_confirmar_programar(p.id);
-  assert r ->> 'confirmado_en' is not null, r::text;
-  -- No: más laboratorios y "otro"; cada faltante nace como pendiente propio; condicionado.
-  assert pg_temp.error_de(format($q$select app.fn_condicionar_programar('%s', '{}')$q$, p.id)) like '22023:%';
-  assert pg_temp.error_de(format($q$select app.fn_condicionar_programar('%s', '{otro}')$q$, p.id)) like '22023:%';
-  assert pg_temp.error_de(format($q$select app.fn_condicionar_programar('%s', '{mas_laboratorios}', null, 'enfermeria')$q$, p.id)) like '22023:%';
-  r := app.fn_condicionar_programar(p.id, '{mas_laboratorios,otro}', 'Ecocardiograma', 'anestesiologia');
-  assert jsonb_array_length(r -> 'creados') = 2, r::text;
+  -- "Hecho" a mano no existe: sigue sin cerrarse (se cierra solo al programarse). Nadie confirma.
+  -- «Algo lo detiene»: qué y, si sale de listos, qué se va a hacer.
+  assert pg_temp.error_de(format($q$select app.fn_detener_programar('%s', 'nada')$q$, p.id)) like '22023:%';
+  assert pg_temp.error_de(format($q$select app.fn_detener_programar('%s', 'otro')$q$, p.id)) like '22023:%';
+  assert pg_temp.error_de(format($q$select app.fn_detener_programar('%s', 'piel_infeccion', '  ')$q$, p.id)) like '22023:%';
+  -- Material: sigue listo y nace «Material de osteosíntesis» ligado; la clave lo hace idempotente.
+  r := app.fn_detener_programar(p.id, 'material', p_clave_idempotencia => '00000000-0000-0000-0000-0000001500a1');
+  assert not (r ->> 'repetido')::boolean and (r ->> 'sigue_en_listos')::boolean, r::text;
+  assert (app.fn_detener_programar(p.id, 'material', p_clave_idempotencia => '00000000-0000-0000-0000-0000001500a1')
+          ->> 'repetido')::boolean;
+  assert pg_temp.error_de(format($q$select app.fn_detener_programar('%s', 'material')$q$, p.id)) like 'P0001:%';
+  assert pg_temp.abiertos(pg_temp.k('q1'), 'material_osteosintesis') = 1;
+  assert (select datos ->> 'detencion_id' from public.pendientes where id = (r ->> 'pendiente_id')::uuid) = r ->> 'detencion_id';
   p2 := pg_temp.prog(pg_temp.k('q1'));
-  assert p2.id = p.id and p2.creado_en = nacio and p2.datos ->> 'condicion' = 'condicionado'
-         and p2.datos ->> 'confirmado_en' is null, p2::text;
-  assert pg_temp.abiertos(pg_temp.k('q1'), 'actualizar_labs') = 1;
-  assert (select descripcion from public.pendientes where estancia_id = pg_temp.k('q1') and tipo = 'otro' and estado = 'abierto')
-         = 'Para programar: Ecocardiograma (pidió Anestesiología)';
-  assert pg_temp.error_de(format($q$select app.fn_confirmar_programar('%s')$q$, p.id)) like 'P0001:%';
-  -- Llegan los laboratorios (cierran "Más laboratorios"): sigue condicionado por el otro faltante.
-  perform app.fn_capturar_laboratorios(pg_temp.k('q1'), 12.8, 12, 260000, null, null, now());
-  assert pg_temp.abiertos(pg_temp.k('q1'), 'actualizar_labs') = 0;
-  assert (pg_temp.prog(pg_temp.k('q1'))).datos ->> 'condicion' = 'condicionado';
-  -- Se resuelve el último: vuelve solo a listo y vuelve a preguntar (sin confirmación).
-  perform app.fn_decidir_pendiente((select id from public.pendientes where estancia_id = pg_temp.k('q1')
-                                     and tipo = 'otro' and estado = 'abierto'), 'hecho', 'Ecocardiograma normal');
+  assert p2.id = p.id and p2.creado_en = nacio and p2.datos ->> 'condicion' = 'listo', p2::text;
+  -- Sin tiempo quirúrgico: sigue listo, sin pendiente.
+  perform pg_temp.guardar('det_tiempo', (app.fn_detener_programar(p.id, 'tiempo_quirurgico') ->> 'detencion_id')::uuid);
+  assert (pg_temp.prog(pg_temp.k('q1'))).datos ->> 'condicion' = 'listo';
+  select app.censo_fila(e) -> 'programar' into f from public.estancias e where e.id = pg_temp.k('q1');
+  assert f ->> 'condicion' = 'listo' and jsonb_array_length(f -> 'detenciones') = 2
+     and not exists (select from jsonb_array_elements(f -> 'detenciones') x where (x ->> 'bloquea')::boolean), f::text;
+  assert (f ->> 'listo_desde')::timestamptz >= nacio and f ->> 'le_falta_desde' is null, f::text;
+  -- Piel o infección: sale de listos; nace su pendiente y su texto es el motivo.
+  r := app.fn_detener_programar(p.id, 'piel_infeccion', 'Curación diaria de la flictena');
   p2 := pg_temp.prog(pg_temp.k('q1'));
-  assert p2.datos ->> 'condicion' = 'listo' and p2.datos ->> 'confirmado_en' is null and p2.creado_en = nacio, p2::text;
-  -- Se condiciona solo: grave (y vuelve al quitarlo).
+  assert p2.datos ->> 'condicion' = 'le_falta'
+     and p2.datos -> 'motivos' = '["Piel o infección en el sitio: Curación diaria de la flictena"]'::jsonb, p2::text;
+  assert (select descripcion from public.pendientes where id = (r ->> 'pendiente_id')::uuid)
+         = 'Piel o infección en el sitio: Curación diaria de la flictena';
+  -- Se resuelve su pendiente: la detención termina sola y vuelve a listo con el mismo nacimiento.
+  perform app.fn_decidir_pendiente((r ->> 'pendiente_id')::uuid, 'hecho', 'Piel íntegra');
+  p2 := pg_temp.prog(pg_temp.k('q1'));
+  assert p2.datos ->> 'condicion' = 'listo' and p2.creado_en = nacio, p2::text;
+  assert (select terminada_nota from public.programar_detenciones where id = (r ->> 'detencion_id')::uuid)
+         = 'Se resolvió su pendiente';
+  -- Le falta solo: grave (y vuelve al quitarlo).
   perform app.fn_marcar_grave(pg_temp.k('q1'), true, 'Desaturación');
   p2 := pg_temp.prog(pg_temp.k('q1'));
-  assert p2.datos ->> 'condicion' = 'condicionado' and p2.datos -> 'motivos' ->> 0 like 'Grave%', p2::text;
+  assert p2.datos ->> 'condicion' = 'le_falta' and p2.datos -> 'motivos' ->> 0 like 'Grave%', p2::text;
   perform app.fn_marcar_grave(pg_temp.k('q1'), false);
   assert (pg_temp.prog(pg_temp.k('q1'))).datos ->> 'condicion' = 'listo';
-  -- Deshacer un condicionamiento: cancela sus faltantes y vuelve a listo.
-  r := app.fn_condicionar_programar(p.id, '{material}');
-  assert (pg_temp.prog(pg_temp.k('q1'))).datos ->> 'condicion' = 'condicionado';
-  r := app.fn_deshacer_condicion((r ->> 'evento_id')::uuid);
-  assert (pg_temp.prog(pg_temp.k('q1'))).datos ->> 'condicion' = 'listo', r::text;
+  -- Deshacer (10 min, quien la puso): cancela el pendiente que nació con ella y vuelve a listo.
+  r := app.fn_detener_programar(p.id, 'otro', 'Ecocardiograma');
+  assert (pg_temp.prog(pg_temp.k('q1'))).datos ->> 'condicion' = 'le_falta';
+  r := app.fn_quitar_detencion((r ->> 'detencion_id')::uuid);
+  assert r ->> 'nota' = 'Se deshizo', r::text;
+  assert (pg_temp.prog(pg_temp.k('q1'))).datos ->> 'condicion' = 'listo';
   assert pg_temp.abiertos(pg_temp.k('q1'), 'otro') = 0;
-  -- Historial: cuántas veces y por qué (sin contar lo deshecho).
-  select app.censo_fila(e) -> 'programar' into f from public.estancias e where e.id = pg_temp.k('q1');
-  assert (f ->> 'veces_condicionado')::integer = 2, f::text;
-  assert exists (select from jsonb_array_elements(f -> 'historial') x
-                  where x ->> 'tipo' = 'condicionado' and x -> 'faltantes' ? 'mas_laboratorios'
-                    and x ->> 'pidio' = 'anestesiologia' and x ->> 'otro_texto' = 'Ecocardiograma'), f::text;
-  assert exists (select from jsonb_array_elements(f -> 'historial') x where (x ->> 'deshecho')::boolean);
-  -- Otra persona no lo deshace.
-  r := app.fn_condicionar_programar(p.id, '{tiempo_quirurgico}');
-  perform pg_temp.guardar('ev', (r ->> 'evento_id')::uuid);
+  -- Historia: solo nace, listo y le falta (piel, grave y el «otro» deshecho).
+  assert (select array_agg(tipo order by secuencia) from public.programar_eventos where estancia_id = pg_temp.k('q1'))
+         = array['nace', 'le_falta', 'listo', 'le_falta', 'listo', 'le_falta', 'listo'];
+  -- Otra persona no la deshace.
+  r := app.fn_detener_programar(p.id, 'otro', 'Pedir hemoderivados');
+  perform pg_temp.guardar('ev', (r ->> 'detencion_id')::uuid);
 end $$;
 
 select pg_temp.como('00000000-0000-0000-0000-0000000150d3');
 select app.declarar_personal('00000000-0000-0000-0000-0000000150c3');
 do $$
+declare f jsonb;
 begin
-  assert pg_temp.error_de(format($q$select app.fn_deshacer_condicion('%s')$q$, pg_temp.k('ev'))) like '42501:%';
-  assert not ((select app.censo_fila(e) -> 'programar' -> 'historial' -> -1 from public.estancias e
-                where e.id = pg_temp.k('q1')) ->> 'puede_deshacer')::boolean;
+  assert pg_temp.error_de(format($q$select app.fn_quitar_detencion('%s')$q$, pg_temp.k('ev'))) like 'P0001:%';
+  select app.censo_fila(e) -> 'programar' into f from public.estancias e where e.id = pg_temp.k('q1');
+  assert not exists (select from jsonb_array_elements(f -> 'detenciones') x where (x ->> 'puede_deshacer')::boolean), f::text;
+  -- «Sin tiempo quirúrgico» lo quita cualquiera: «Ya hay tiempo quirúrgico».
+  assert app.fn_quitar_detencion(pg_temp.k('det_tiempo')) ->> 'nota' = 'Ya hay tiempo quirúrgico';
+  assert (app.fn_quitar_detencion(pg_temp.k('det_tiempo')) ->> 'repetido')::boolean;
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000150d1');
 select app.declarar_personal('00000000-0000-0000-0000-0000000150c1');
 do $$
 declare p public.pendientes;
 begin
-  assert ((select app.censo_fila(e) -> 'programar' -> 'historial' -> -1 from public.estancias e
-            where e.id = pg_temp.k('q1')) ->> 'puede_deshacer')::boolean;
-  perform app.fn_deshacer_condicion(pg_temp.k('ev'));
+  assert exists (select from jsonb_array_elements((select app.censo_fila(e) -> 'programar' -> 'detenciones'
+                                                     from public.estancias e where e.id = pg_temp.k('q1'))) x
+                  where x ->> 'id' = pg_temp.k('ev')::text and (x ->> 'puede_deshacer')::boolean);
+  perform app.fn_quitar_detencion(pg_temp.k('ev'));
   p := pg_temp.prog(pg_temp.k('q1'));
   assert p.datos ->> 'condicion' = 'listo', p::text;
   -- Laboratorios vencidos (vigencia de 2 días en este servicio): se condiciona solo, no se borra.
@@ -392,16 +403,12 @@ begin
          and p.nacio_en = v.nacio_en and p.nacio_de = v.id, p::text;
   select app.censo_fila(e) -> 'programar' into f from public.estancias e where e.id = pg_temp.k('q2');
   assert (f ->> 'desde')::timestamptz = v.nacio_en, f::text;
-  -- Condicionado tras renacer: su faltante se liga a la raíz y conserva el nacimiento.
-  r := app.fn_condicionar_programar(p.id, '{material}');
+  -- Lo detiene algo tras renacer: la detención se liga a la raíz y conserva el nacimiento.
+  r := app.fn_detener_programar(p.id, 'otro', 'Ecocardiograma');
   select app.censo_fila(e) -> 'programar' into f from public.estancias e where e.id = pg_temp.k('q2');
-  assert f ->> 'condicion' = 'condicionado' and jsonb_array_length(f -> 'faltantes') = 1
-         and (f ->> 'desde')::timestamptz = v.nacio_en and (f ->> 'veces_condicionado')::integer = 1, f::text;
-  assert (select datos ->> 'programar_id' from public.pendientes
-           where estancia_id = pg_temp.k('q2') and tipo = 'otro' and estado = 'abierto') = v.id::text;
-  -- Un historial que viene del pendiente anterior también se ve.
-  assert exists (select from jsonb_array_elements(f -> 'historial') x
-                  where x ->> 'tipo' = 'cerrado'), f::text;
+  assert f ->> 'condicion' = 'le_falta' and jsonb_array_length(f -> 'detenciones') = 1
+         and (f ->> 'desde')::timestamptz = v.nacio_en, f::text;
+  assert (select programar_id from public.programar_detenciones where id = (r ->> 'detencion_id')::uuid) = v.id;
   -- Se resuelve: vuelve solo a listo, mismo nacimiento.
   perform app.fn_decidir_pendiente((select id from public.pendientes where estancia_id = pg_temp.k('q2')
                                      and tipo = 'otro' and estado = 'abierto'), 'hecho', 'Ya se hizo');
@@ -411,7 +418,7 @@ end $$;
 reset role;
 
 -- Vencen con el reloj (la toma envejece sin que nadie toque al paciente): la sincronización de
--- cada hora lo condiciona.
+-- cada hora lo deja en «le falta».
 alter table public.laboratorios disable trigger user;
 update public.laboratorios set tomado_en = tomado_en - interval '3 days' where estancia_id = pg_temp.k('q1');
 alter table public.laboratorios enable trigger user;
@@ -419,7 +426,7 @@ select app.sincronizar_programar_todos() > 0;
 do $$
 declare p public.pendientes := pg_temp.prog(pg_temp.k('q1'));
 begin
-  assert p.datos ->> 'condicion' = 'condicionado' and p.datos -> 'motivos' ->> 0 like 'Laboratorios vencidos%', p::text;
+  assert p.datos ->> 'condicion' = 'le_falta' and p.datos -> 'motivos' ->> 0 like 'Laboratorios vencidos%', p::text;
 end $$;
 
 -- Llegan laboratorios nuevos: vuelve a listo. Al programarse se cierra solo.
@@ -443,18 +450,29 @@ begin
   assert (select cierre_nota from public.pendientes where id = pg_temp.k('pq1')) = 'Cirugía programada';
   assert (select tipo from public.programar_eventos where estancia_id = pg_temp.k('q1') order by secuencia desc limit 1)
          = 'cerrado';
+  -- Lo que lo detenía para programar termina (el material sigue como su propio pendiente).
+  assert not exists (select from public.programar_detenciones where estancia_id = pg_temp.k('q1') and terminada_en is null);
+  assert (select terminada_nota from public.programar_detenciones where estancia_id = pg_temp.k('q1') and motivo = 'material')
+         = 'Cirugía programada';
+  assert pg_temp.abiertos(pg_temp.k('q1'), 'material_osteosintesis') = 1;
+  -- Las detenciones no se editan ni se borran.
+  assert pg_temp.error_de($q$update public.programar_detenciones set texto = 'x'$q$) like '42501:%';
+  assert pg_temp.error_de($q$delete from public.programar_detenciones$q$) like '42501:%';
   -- El historial es de solo inserción.
   assert pg_temp.error_de($q$update public.programar_eventos set motivos = '{}'$q$) like 'P0001:%';
 end $$;
 
--- Otro servicio no ve el historial de "Programar" de A.
+-- Otro servicio no ve el historial ni las detenciones de "Programar" de A, ni las toca.
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000150d2');
 select app.declarar_personal('00000000-0000-0000-0000-0000000150c2');
 do $$
 begin
   assert not exists (select from public.programar_eventos);
-  assert pg_temp.error_de(format($q$select app.fn_confirmar_programar('%s')$q$, pg_temp.k('pq1'))) like 'P0002:%';
+  assert not exists (select from public.programar_detenciones);
+  assert pg_temp.error_de(format($q$select app.fn_detener_programar('%s', 'tiempo_quirurgico')$q$, pg_temp.k('pq1')))
+         like 'P0002:%';
+  assert pg_temp.error_de(format($q$select app.fn_quitar_detencion('%s')$q$, pg_temp.k('ev'))) like 'P0002:%';
 end $$;
 reset role;
 

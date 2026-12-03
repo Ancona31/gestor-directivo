@@ -415,9 +415,12 @@ function BloquePiso({ t, fallas }: { t: DatosDelTablero; fallas: FallasTablero }
           sobre={porProgramar ? ` de ${porProgramar}` : undefined}
           detalle={
             porProgramar
-              ? t.porProgramar.lesFalta
-                ? `${t.porProgramar.lesFalta} ${t.porProgramar.lesFalta === 1 ? "le falta" : "les falta"} algo`
-                : "todos listos"
+              ? (t.porProgramar.lesFalta
+                  ? `${t.porProgramar.lesFalta} ${t.porProgramar.lesFalta === 1 ? "le falta" : "les falta"} algo`
+                  : "todos listos") +
+                (t.porProgramar.conRecomendaciones
+                  ? ` · ${t.porProgramar.conRecomendaciones} con recomendaciones`
+                  : "")
               : "Nadie por programar"
           }
         />

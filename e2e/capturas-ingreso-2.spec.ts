@@ -97,10 +97,13 @@ for (const [ancho, alto, tema] of [
         await expect(pregunta(page)).toHaveText(q);
         await boton(page, /^Aún no/).click();
       }
-      await boton(page, /^Apto$/).click();
-      await expect(pregunta(page)).toHaveText("¿Alguna recomendación?");
-      await foto(page, n("05-vpo-recomendacion"));
-      await boton(page, /^Ninguna/).click();
+      await boton(page, /^Apto con recomendaciones$/).click();
+      await expect(pregunta(page)).toHaveText("¿Qué recomendaciones dejó?");
+      await page
+        .getByLabel("Recomendaciones")
+        .fill("Tomar antihipertensivo la mañana de la cirugía");
+      await foto(page, n("05-vpo-recomendaciones"));
+      await boton(page, "Listo").click();
       await boton(page, /^No apto/).click();
       await expect(pregunta(page)).toHaveText("¿Por qué no fue apto?");
       await foto(page, n("06-vpa-no-apto-motivo"));

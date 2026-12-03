@@ -342,7 +342,7 @@ async function Cuerpo({
             estanciaId={f.estancia_id}
           />
         );
-      return <EmbudoProgramar p={p} programar={f.programar} />;
+      return <EmbudoProgramar p={p} programar={f.programar} fila={f} />;
     case "fuera":
       if (f.fuera)
         return (

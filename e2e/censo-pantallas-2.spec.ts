@@ -8,6 +8,7 @@ import {
   sembrarJefatura,
   type Jefatura,
   clienteDePruebas,
+  psql,
 } from "./apoyo/supabase";
 
 // Pantallas del censo, ronda 2 (docs/decisiones/2026-11-29-ronda-nocturna.md y "Gravedad" de
@@ -202,12 +203,12 @@ test("marcar grave con un motivo sugerido y quitarlo (cualquier médico)", async
   await ctx.close();
 });
 
-test("valoraciones: 'Apto con recomendación' con su comentario y el motivo del no apto a la vista", async ({
+test("valoraciones: 'Apto con recomendaciones' arriba de la ficha, se corrige sin perder la anterior, y el motivo del no apto a la vista", async ({
   browser,
 }) => {
   const { j, dispositivo, estancias } = await servicio();
   for (const [tipo, resultado, nota] of [
-    ["vpo", "condicionada", "Corregir Hb antes de la cirugía"],
+    ["vpo", "apto_con_recomendaciones", "Corregir Hb antes de la cirugía"],
     ["vpa", "no_apto", "TSH elevada; control tiroideo antes de operar"],
   ] as const) {
     const { error } = await dispositivo.schema("app").rpc("fn_capturar_valoracion", {
@@ -220,15 +221,31 @@ test("valoraciones: 'Apto con recomendación' con su comentario y el motivo del 
   }
   const { ctx, page } = await residenteEn(browser, j);
   const ficha = await abrirFicha(page, "Paciente Prueba R2 Uno");
-  // Sin desplegar "Más".
+  // Sin desplegar "Más": las recomendaciones, arriba, tal cual se escribieron.
+  const tarjeta = ficha.getByRole("region", { name: "Con recomendaciones" });
+  await expect(tarjeta).toContainText("Corregir Hb antes de la cirugía");
   await expect(
     ficha.getByText("VPA no apto: TSH elevada; control tiroideo antes de operar"),
   ).toBeVisible();
   await abrirMas(ficha);
   const valoraciones = ficha.getByRole("region", { name: "Valoraciones" });
-  await expect(valoraciones.getByText("Apto con recomendación")).toBeVisible();
+  await expect(valoraciones.getByText("Apto con recomendaciones")).toBeVisible();
   await expect(valoraciones.getByText("Corregir Hb antes de la cirugía")).toBeVisible();
-  await expect(valoraciones.getByText(/Condicionada/)).toHaveCount(0);
+  await expect(ficha.getByText(/condicionad/i)).toHaveCount(0);
+  // «Editar recomendaciones»: la nueva queda vigente; la anterior, anulada (no se pisa).
+  await tarjeta.getByRole("button", { name: "Editar recomendaciones" }).click();
+  const hoja = page.getByRole("dialog", { name: "Editar recomendaciones" });
+  await hoja.getByLabel("¿Qué recomendaciones dejó?").fill("Transfundir 1 paquete globular antes");
+  await hoja.getByRole("button", { name: "Guardar" }).click();
+  await expect(tarjeta).toContainText("Transfundir 1 paquete globular antes");
+  await expect
+    .poll(() =>
+      psql(`select string_agg(nota || ' | ' || coalesce(anulado_motivo, 'vigente'), ' ; ' order by creado_en)
+              from public.valoraciones where estancia_id = '${estancias[0]}' and tipo = 'vpo'`),
+    )
+    .toBe(
+      "Corregir Hb antes de la cirugía | Recomendaciones corregidas ; Transfundir 1 paquete globular antes | vigente",
+    );
   await ctx.close();
 });
 

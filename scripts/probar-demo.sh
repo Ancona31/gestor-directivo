@@ -157,7 +157,23 @@ begin
   assert (select count(*) from public.esperas_de_cama where hasta is null and llegada_aproximada) = 1,
     'una llegada a urgencias aproximada';
   assert (select count(*) from public.pendientes where tipo = 'programar_cirugia' and estado = 'abierto'
-            and datos ->> 'condicion' = 'condicionado') >= 4, 'programación condicionada';
+            and datos ->> 'condicion' = 'le_falta') >= 4, 'a «Programar» le falta algo';
+  assert not exists (select from public.pendientes where tipo = 'programar_cirugia' and estado = 'abierto'
+                      and (datos ->> 'condicion' not in ('listo', 'le_falta') or datos ? 'confirmado_en')),
+    'solo «listo» o «le falta», sin confirmación';
+  assert exists (select from public.pendientes p
+                  where p.tipo = 'programar_cirugia' and p.estado = 'abierto' and p.datos ->> 'condicion' = 'listo'
+                    and exists (select from public.valoraciones v
+                                 where v.estancia_id = p.estancia_id and v.anulado_en is null
+                                   and v.resultado = 'apto_con_recomendaciones' and v.nota is not null)),
+    'un listo con recomendaciones';
+  assert exists (select from public.programar_detenciones d
+                   join public.pendientes p on p.id = d.programar_id
+                  where d.terminada_en is null and d.motivo = 'material' and p.estado = 'abierto'
+                    and p.datos ->> 'condicion' = 'listo' and d.creado_en < now() - interval '2 days'),
+    '«Algo lo detiene»: espera material, sigue en listos';
+  assert not exists (select from public.valoraciones where anulado_en is null and resultado = 'apto' and nota is not null),
+    '«Apto» sin texto';
   assert (select count(*) from public.pendientes where tipo = 'programar_cirugia' and estado = 'abierto'
             and coalesce(datos ->> 'condicion', 'listo') = 'listo') >= 4, 'listos para programar';
   assert (select count(*) from public.pendientes where estado = 'abierto' and nacio_en < now() - interval '72 hours') >= 8,

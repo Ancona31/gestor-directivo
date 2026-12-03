@@ -33,8 +33,10 @@ import {
   ETIQUETA_VIA,
   GRUPO_PENDIENTE,
   camaAjena,
-  condicionProgramar,
   esDeProtocolo,
+  estadoProgramar,
+  leyendasDeListo,
+  recomendacionesDe,
   queYDonde,
   textoHistorialSalida,
   horaCorta,
@@ -79,6 +81,8 @@ import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { OpcionesPendiente } from "./AnularPendiente";
 import { contextoPendiente, usePiso } from "./contexto";
 import { lineaDelTiempo } from "./CicloPendiente";
+import { EditarRecomendaciones } from "./EditarRecomendaciones";
+import { Recomendaciones } from "@/componentes/censo/Recomendaciones";
 import { BloquePrioritarioFicha, MarcaPrioritario, textoDe } from "./Prioritarios";
 import { HojaPrioritario, QuitarPrioridad, type ObjetivoPrioritario } from "./MarcarPrioritario";
 import type { Prioritario } from "@/lib/dominio/prioritarios";
@@ -335,7 +339,10 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     const tiempo = tiempoDe(x);
     // El médico de base no completa y el jefe asigna primero (decisiones 3 y 5 del 3 dic).
     const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
-    const lineaCiclo = lineaDelTiempo(x);
+    const lineaCiclo =
+      x.tipo === "programar_cirugia" && p.programar
+        ? lineaProgramar(p.programar, abiertaEn)
+        : lineaDelTiempo(x);
     return (
       <FilaLista
         key={x.id}
@@ -426,8 +433,8 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             <TextoAntiguedad
               nacio={nacio}
               umbral={piso.umbralAntiguedad}
-              // "Programar" condicionado no alerta por sí mismo: alertan sus faltantes (dueño, 30 nov).
-              sinAlerta={x.tipo === "programar_cirugia" && programarCondicionado(p)}
+              // «Completar protocolo» no alerta por sí mismo: alerta lo que falta (dueño, 30 nov).
+              sinAlerta={x.tipo === "programar_cirugia" && programarLeFalta(p)}
             />
           ),
           enProceso: textoEnProceso(nacio, x.proceso_desde),
@@ -560,6 +567,8 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       </span>
     );
 
+  const recomendaciones = recomendacionesDe(p.valoraciones);
+
   return (
     <div className={clases("flex flex-col", enInspector ? "gap-3.5" : "gap-4 pb-4")}>
       {!enInspector ? (
@@ -611,6 +620,22 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
           );
         })}
       </div>
+
+      {/* Arriba de todo lo demás: lo que dejó la valoración, escrito a mano (entrega 1). */}
+      <Recomendaciones
+        recomendaciones={recomendaciones}
+        acciones={
+          piso.rol
+            ? recomendaciones.map((r) => (
+                <EditarRecomendaciones
+                  key={r.valoracionId}
+                  recomendacion={r}
+                  paciente={p.paciente.nombre}
+                />
+              ))
+            : null
+        }
+      />
 
       {p.fuera ? (
         <TarjetaFuera
@@ -1665,9 +1690,25 @@ function detallePendiente({
   );
 }
 
-/** ¿"Programar cirugía" está condicionado (guardado o al leer)? */
-function programarCondicionado(p: PacienteDelCenso): boolean {
-  return p.programar ? condicionProgramar(p.programar).condicion === "condicionado" : false;
+/** ¿A «Programar cirugía» le falta algo (guardado o al leer)? */
+function programarLeFalta(p: PacienteDelCenso): boolean {
+  return p.programar ? estadoProgramar(p.programar).condicion === "le_falta" : false;
+}
+
+/**
+ * Bajo «Programar cirugía»: «Listo para programar · Espera material · 3 d» o «Completar protocolo
+ * · Falta: VPA» (entrega 2: nadie confirma; se ve por qué está o no está listo).
+ */
+function lineaProgramar(
+  programar: NonNullable<PacienteDelCenso["programar"]>,
+  ahora: Date,
+): string {
+  const { condicion, falta } = estadoProgramar(programar);
+  if (condicion === "le_falta")
+    return ["Completar protocolo", falta.length ? `Falta: ${falta.join(", ")}` : null]
+      .filter(Boolean)
+      .join(" · ");
+  return ["Listo para programar", ...leyendasDeListo(programar, ahora.toISOString())].join(" · ");
 }
 
 /**

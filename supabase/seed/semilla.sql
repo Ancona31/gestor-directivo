@@ -451,13 +451,15 @@ begin
     if completo then
       perform app.fn_completar_ingreso(e.id, p_protocolo => array['ecg', 'rx_lesion', 'rx_torax']);
       if e.edad_al_ingreso > 45 or cardinality(e.comorbilidades) > 0 then
-        perform app.fn_capturar_valoracion(e.id, 'vpo', 'apto', app.fecha_merida(e.ingreso_en),
+        perform app.fn_capturar_valoracion(e.id, 'vpo',
+          case when 'hipertension' = any (e.comorbilidades) then 'apto_con_recomendaciones' else 'apto' end::public.resultado_valoracion,
+          app.fecha_merida(e.ingreso_en),
           p_riesgo => 'Goldman I',
-          -- Comentario de la valoración (ronda 2): la recomendación en "apto", si la hay.
+          -- «Apto» va sin texto; si dejó indicaciones, es «Apto con recomendaciones» (0450).
           p_nota => case when 'hipertension' = any (e.comorbilidades) then 'Continuar antihipertensivo hasta la cirugía' end,
           p_clave_idempotencia => pg_temp.semilla_uuid('vpo', p.n));
         perform app.fn_capturar_valoracion(e.id, 'vpa',
-          case when e.edad_al_ingreso > 75 then 'condicionada' else 'apto' end::public.resultado_valoracion,
+          case when e.edad_al_ingreso > 75 then 'apto_con_recomendaciones' else 'apto' end::public.resultado_valoracion,
           app.fecha_merida(e.ingreso_en), p_riesgo => 'ASA II',
           p_nota => case when e.edad_al_ingreso > 75 then 'Manejo cuidadoso de líquidos; vigilar presión arterial' end,
           p_clave_idempotencia => pg_temp.semilla_uuid('vpa', p.n));

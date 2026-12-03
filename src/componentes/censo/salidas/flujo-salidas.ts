@@ -37,7 +37,7 @@ import {
   type TipoPendiente,
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
-import type { FaltanteProgramar, QuienPidio } from "@/lib/dominio/censo";
+import { MOTIVOS_DETENCION, type MotivoDetencion } from "@/lib/dominio/censo";
 import { instanteDesdeParedMerida, paredMerida } from "@/lib/dominio/fechas";
 
 export const OTRA = "__otra";
@@ -1533,128 +1533,73 @@ export function pasosRequiereCirugia(): PasoSalida[] {
   ];
 }
 
-// ── Programar cirugía (condicionado) ───────────────────────────────────────────
-export const FALTANTES_PROGRAMAR: readonly { valor: FaltanteProgramar; titulo: string }[] = [
-  { valor: "mas_laboratorios", titulo: "Más laboratorios" },
-  { valor: "valoracion_otro_servicio", titulo: "Valoración por otro servicio" },
-  { valor: "control_metabolico", titulo: "Control metabólico o de presión" },
-  { valor: "suspender_anticoagulante", titulo: "Suspender anticoagulante" },
-  { valor: "material", titulo: "Material no disponible" },
-  { valor: "tiempo_quirurgico", titulo: "Sin tiempo quirúrgico" },
-  { valor: "piel_infeccion", titulo: "Condición de piel o infección" },
-  { valor: "otro", titulo: "Otro" },
-];
-export const QUIEN_PIDIO: readonly { valor: QuienPidio; titulo: string; icono: NombreIcono }[] = [
-  { valor: "anestesiologia", titulo: "Anestesiología", icono: "estetoscopio" },
-  { valor: "medicina_interna", titulo: "Medicina interna", icono: "estetoscopio" },
-  { valor: "cirujano", titulo: "El cirujano", icono: "tijeras" },
-  { valor: "otro", titulo: "Otro", icono: "lapiz" },
-];
-/** Separador de las respuestas de selección múltiple. */
-export const SEP = ",";
-export const elegidos = (v: string | undefined) => (v ? v.split(SEP).filter(Boolean) : []);
+// ── Programar cirugía: «Algo lo detiene» (0451) ───────────────────────────────
+const ICONO_DETENCION: Record<MotivoDetencion, { icono: NombreIcono; color: OpcionPaso["color"] }> =
+  {
+    material: { icono: "bisturi", color: "azul" },
+    tiempo_quirurgico: { icono: "reloj", color: "azul" },
+    piel_infeccion: { icono: "vendaje", color: "naranja" },
+    otro: { icono: "lapiz", color: "gris" },
+  };
 
 /**
- * Al abrir "Programar": "¿El protocolo está completo y el paciente es apto?". Sí guarda en ese
- * toque. No: qué hizo falta (varios, un toque cada uno; "Otro" con texto) y, opcional, quién lo
- * pidió. Con `soloFaltantes` empieza en lo que hizo falta (ya confirmado o ya condicionado).
+ * Opcional, para quien programa (el protocolo ya está completo; nadie lo confirma): qué lo detiene.
+ * Material y tiempo quirúrgico guardan en ese toque y lo dejan en Listos con su leyenda; piel o
+ * infección pide qué se va a hacer y «Otro», qué lo detiene: esos lo sacan de Listos.
  */
-export function pasosProgramar(a: Respuestas, soloFaltantes = false): PasoSalida[] {
-  const pasos: PasoSalida[] = [];
-  if (!soloFaltantes)
-    pasos.push({
-      id: "apto",
-      pregunta: "¿El protocolo está completo y el paciente es apto?",
-      ayuda: "Laboratorios vigentes, ECG, radiografías y valoraciones.",
-      resumen: "¿Completo y apto?",
-      opciones: [
-        {
-          valor: "si",
-          titulo: "Sí, está listo",
-          descripcion: "Queda «Listo para programar» para el jefe",
-          icono: "cheque",
-          color: "verde",
-          inmediata: true,
-        },
-        {
-          valor: "no",
-          titulo: "No, hizo falta algo",
-          descripcion: "Queda condicionado; no se pierde",
-          icono: "pausa",
-          color: "naranja",
-        },
-      ],
-      formato: (v) => (v === "si" ? "Sí" : "No"),
-    });
-  if (soloFaltantes || a.apto === "no") {
-    pasos.push({
-      id: "falta",
-      pregunta: "¿Qué hizo falta?",
-      ayuda: "Marca todo lo que aplique. Cada cosa queda como pendiente propio.",
-      resumen: "Hizo falta",
-      depende: soloFaltantes ? undefined : "apto",
-      multiple: true,
-      opciones: FALTANTES_PROGRAMAR.map((f) => ({ valor: f.valor, titulo: f.titulo })),
-      formato: (v) =>
-        elegidos(v)
-          .map((x) =>
-            x === "otro"
-              ? (a.falta_txt?.trim() ?? "Otro")
-              : (FALTANTES_PROGRAMAR.find((f) => f.valor === x)?.titulo ?? x),
-          )
-          .join(", "),
-    });
-    if (elegidos(a.falta).includes("otro"))
-      pasos.push(
-        pasoTexto(
-          "falta",
-          "¿Qué otra cosa hizo falta?",
-          "Qué hizo falta",
-          "Otro",
-          "p. ej. ecocardiograma",
-        ),
-      );
-    pasos.push({
-      id: "pidio",
-      pregunta: "¿Quién lo pidió?",
-      ayuda: "Opcional.",
-      resumen: "Lo pidió",
-      depende: soloFaltantes ? undefined : "apto",
-      despues: "No anotar",
-      textoDespues: "Sin anotar",
-      opciones: QUIEN_PIDIO.map((q) => ({
-        valor: q.valor === "otro" ? OTRA : q.valor,
-        titulo: q.titulo,
-        icono: q.icono,
-        color: "gris" as const,
+export function pasosDetener(a: Respuestas): PasoSalida[] {
+  const pasos: PasoSalida[] = [
+    {
+      id: "motivo",
+      pregunta: "¿Qué lo detiene?",
+      ayuda: "Su protocolo está completo. Esto es para quien programa.",
+      resumen: "Lo detiene",
+      opciones: MOTIVOS_DETENCION.map((m) => ({
+        valor: m.motivo,
+        titulo: m.titulo,
+        descripcion: m.sub,
+        ...ICONO_DETENCION[m.motivo],
+        inmediata: !m.pideTexto,
       })),
-    });
-    if (a.pidio === OTRA)
-      pasos.push(pasoTexto("pidio", "¿Quién lo pidió?", "Quién", "Lo pidió", "p. ej. Cardiología"));
-  }
+      formato: (v) => MOTIVOS_DETENCION.find((m) => m.motivo === v)?.titulo ?? v,
+    },
+  ];
+  if (a.motivo === "piel_infeccion")
+    pasos.push(
+      pasoTexto(
+        "motivo",
+        "¿Qué se va a hacer?",
+        "Qué se va a hacer",
+        "Se va a hacer",
+        "p. ej. curación diaria de la flictena",
+      ),
+    );
+  if (a.motivo === "otro")
+    pasos.push(
+      pasoTexto(
+        "motivo",
+        "¿Qué lo detiene?",
+        "Qué lo detiene",
+        "Otro",
+        "p. ej. espera de sangre cruzada",
+      ),
+    );
   return pasos;
 }
 
-export interface PlanCondicion {
-  faltantes: FaltanteProgramar[];
-  otro?: string;
-  pidio?: QuienPidio;
-  pidioOtro?: string;
+export interface PlanDetencion {
+  motivo: MotivoDetencion;
+  texto?: string;
 }
 
-export function planCondicion(a: Respuestas): PlanCondicion {
-  const faltantes = elegidos(a.falta) as FaltanteProgramar[];
-  const pidio =
-    a.pidio === undefined || a.pidio === DESPUES
-      ? undefined
-      : a.pidio === OTRA
-        ? "otro"
-        : (a.pidio as QuienPidio);
+export function planDetencion(a: Respuestas, inmediata?: string): PlanDetencion {
+  const motivo = (inmediata ?? a.motivo) as MotivoDetencion;
   return {
-    faltantes,
-    otro: faltantes.includes("otro") ? a.falta_txt?.trim() || undefined : undefined,
-    pidio,
-    pidioOtro: pidio === "otro" ? a.pidio_txt?.trim() || undefined : undefined,
+    motivo,
+    texto:
+      motivo === "piel_infeccion" || motivo === "otro"
+        ? a.motivo_txt?.trim() || undefined
+        : undefined,
   };
 }
 
@@ -1703,6 +1648,13 @@ export const PORTADA_ENTREGA: Record<
     vacio: "Nadie se operó ayer.",
     icono: "tijeras",
     color: "indigo",
+  },
+  programados: {
+    titulo: "Se operan hoy · con recomendaciones",
+    para: "Tienen fecha para hoy y su valoración dejó recomendaciones: van escritas en la tarjeta.",
+    vacio: "Nadie con recomendaciones se opera hoy.",
+    icono: "calendario",
+    color: "verde",
   },
   altas: {
     titulo: "Altas",
@@ -1805,7 +1757,11 @@ function tieneTexto(f: FilaCenso): string {
         .filter((x) => !(rxPorMarcar && x === "radiografia"))
         .map((x) => (x === "radiografia" ? "Rx" : x.toUpperCase())),
     );
-  const res = { apto: "apta", condicionada: "apta con recomendación", no_apto: "no apta" } as const;
+  const res = {
+    apto: "apta",
+    apto_con_recomendaciones: "apta con recomendaciones",
+    no_apto: "no apta",
+  } as const;
   if (f.valoraciones.vpo) e.push(`VPO ${res[f.valoraciones.vpo.resultado]}`);
   if (f.valoraciones.vpa) e.push(`VPA ${res[f.valoraciones.vpa.resultado]}`);
   return [t.join(", "), e.join(", ")].filter(Boolean).join("; ");
@@ -1874,6 +1830,13 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
       s
         ? `Salida: ${s.salida === "en_evolucion" ? "en evolución" : s.salida}${s.motivo ? ` (${minusculaInicial(s.motivo)})` : ""}.`
         : "Falta marcar su salida.",
+    );
+    if (pend.length)
+      p.push(`Pendiente: ${pend.map((x) => minusculaInicial(textoPendiente(x))).join(", ")}.`);
+  } else if (seccion === "programados") {
+    p.push(`${diagnosticoDe(f)}.`);
+    p.push(
+      `Se opera hoy${f.cirugia?.procedimiento ? `: ${minusculaInicial(f.cirugia.procedimiento)}` : ""}.`,
     );
     if (pend.length)
       p.push(`Pendiente: ${pend.map((x) => minusculaInicial(textoPendiente(x))).join(", ")}.`);

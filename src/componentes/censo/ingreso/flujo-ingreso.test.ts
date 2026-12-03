@@ -390,7 +390,7 @@ describe("ronda nocturna: tratante, valoraciones con comentario y grave", () => 
     });
     expect(textoFuente("temporal")).toBe("temporal: quien ingresa · se asigna al darle cama");
   });
-  it("la nota de la valoración va con su resultado; tras elegirlo se pregunta", () => {
+  it("el texto de la valoración va con su resultado; «Apto» no pregunta nada", () => {
     const d = base("urgencias", {
       preq: "si",
       cronicas: ["diabetes"],
@@ -398,9 +398,10 @@ describe("ronda nocturna: tratante, valoraciones con comentario y grave", () => 
       vpo: "no_apto",
       vpoNota: "TSH elevada",
       vpa: "apto",
-      vpaNota: "",
+      vpaNota: "lo que sea",
     });
-    expect(pasosIngreso(d)).toEqual(expect.arrayContaining(["vpo", "vpoNota", "vpa", "vpaNota"]));
+    expect(pasosIngreso(d)).toEqual(expect.arrayContaining(["vpo", "vpoNota", "vpa"]));
+    expect(pasosIngreso(d)).not.toContain("vpaNota");
     expect(planDeIngreso(d).despues).toContainEqual({
       tipo: "valoracion",
       valoracion: "vpo",
@@ -414,7 +415,8 @@ describe("ronda nocturna: tratante, valoraciones con comentario y grave", () => 
       nota: null,
     });
     const f = { labs: [], ecg: false, rxLesion: false, tele: false, vpo: true, vpa: false };
-    expect(pasosProt(f, { ...protocoloEnBlanco(), vpo: "apto" })).toEqual([
+    expect(pasosProt(f, { ...protocoloEnBlanco(), vpo: "apto" })).toEqual(["vpo", "presumen"]);
+    expect(pasosProt(f, { ...protocoloEnBlanco(), vpo: "apto_con_recomendaciones" })).toEqual([
       "vpo",
       "vpoNota",
       "presumen",

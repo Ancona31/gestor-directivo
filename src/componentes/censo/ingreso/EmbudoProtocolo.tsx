@@ -395,6 +395,7 @@ export function EmbudoProtocolo({
                     }
                     alElegir={(a) => {
                       setErrorBateria(null);
+                      // eslint-disable-next-line react-hooks/refs -- solo corre al tocar
                       elegir((x) => ({
                         ...x,
                         labsModo: "capt",
@@ -533,7 +534,7 @@ export function EmbudoProtocolo({
               {(
                 [
                   ["apto", "sello", "verde"],
-                  ["condicionada", "atencion", "naranja"],
+                  ["apto_con_recomendaciones", "atencion", "naranja"],
                   ["no_apto", "cruz", "rojo"],
                 ] as const
               ).map(([r, icono, color]) => (
@@ -575,7 +576,6 @@ export function EmbudoProtocolo({
           resultado: r,
           nota: p[`${k}Nota`] ?? "",
           alCambiar: (t) => enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, [`${k}Nota`]: t }) }),
-          alNinguna: () => elegir((x) => ({ ...x, [`${k}Nota`]: "" })),
           alListo: () => !ocupado && enviar({ tipo: "responder", paso }),
         });
       }
@@ -713,17 +713,21 @@ export function EmbudoProtocolo({
                     detalle={
                       p.vpo === "no_apto"
                         ? p.vpoNota?.trim() || "Sin motivo"
-                        : p.vpo && p.vpo !== "pedir"
-                          ? p.vpoNota?.trim() || undefined
+                        : p.vpo === "apto_con_recomendaciones"
+                          ? p.vpoNota?.trim() || "Faltan las recomendaciones"
                           : undefined
                     }
                     tono={p.vpo === "no_apto" ? "rojo" : undefined}
                     etiqueta={
-                      !p.vpo || p.vpo === "pedir" || (p.vpo === "no_apto" && !p.vpoNota?.trim())
+                      !p.vpo || p.vpo === "pedir" || (p.vpo !== "apto" && !p.vpoNota?.trim())
                         ? "pendiente"
                         : null
                     }
-                    onClick={ed(p.vpo === "no_apto" && !p.vpoNota?.trim() ? "vpoNota" : "vpo")}
+                    onClick={ed(
+                      p.vpo !== "apto" && p.vpo !== "pedir" && p.vpo && !p.vpoNota?.trim()
+                        ? "vpoNota"
+                        : "vpo",
+                    )}
                   />
                 ) : null}
                 {falta.vpa ? (
@@ -734,17 +738,21 @@ export function EmbudoProtocolo({
                     detalle={
                       p.vpa === "no_apto"
                         ? p.vpaNota?.trim() || "Sin motivo"
-                        : p.vpa && p.vpa !== "pedir"
-                          ? p.vpaNota?.trim() || undefined
+                        : p.vpa === "apto_con_recomendaciones"
+                          ? p.vpaNota?.trim() || "Faltan las recomendaciones"
                           : undefined
                     }
                     tono={p.vpa === "no_apto" ? "rojo" : undefined}
                     etiqueta={
-                      !p.vpa || p.vpa === "pedir" || (p.vpa === "no_apto" && !p.vpaNota?.trim())
+                      !p.vpa || p.vpa === "pedir" || (p.vpa !== "apto" && !p.vpaNota?.trim())
                         ? "pendiente"
                         : null
                     }
-                    onClick={ed(p.vpa === "no_apto" && !p.vpaNota?.trim() ? "vpaNota" : "vpa")}
+                    onClick={ed(
+                      p.vpa !== "apto" && p.vpa !== "pedir" && p.vpa && !p.vpaNota?.trim()
+                        ? "vpaNota"
+                        : "vpa",
+                    )}
                   />
                 ) : null}
               </GrupoResumen>
@@ -778,7 +786,6 @@ export function EmbudoProtocolo({
       }
     }
   };
-  // eslint-disable-next-line react-hooks/refs -- las funciones de cada paso solo corren al tocar
   const v = pantalla();
 
   return (
