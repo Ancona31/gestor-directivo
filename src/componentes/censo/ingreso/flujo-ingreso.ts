@@ -429,7 +429,10 @@ export interface DatosEmbudoIngreso {
   valModo: "pedir" | "capt" | null;
   vpo: ResultadoValoracion | null;
   vpa: ResultadoValoracion | null;
-  /** Comentario de la valoración: la recomendación (apto) o el porqué (no apto). */
+  /**
+   * Texto de la valoración: las recomendaciones escritas («Apto con recomendaciones», obligatorio)
+   * o el porqué (no apto, opcional). «Apto» no lleva texto.
+   */
   vpoNota: string | null;
   vpaNota: string | null;
   /** null = no se tocó (no grave). */
@@ -786,9 +789,9 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
       s.push("val");
       if (d.valModo === "capt") {
         s.push("vpo");
-        if (d.vpo) s.push("vpoNota");
+        if (d.vpo && d.vpo !== "apto") s.push("vpoNota");
         s.push("vpa");
-        if (d.vpa) s.push("vpaNota");
+        if (d.vpa && d.vpa !== "apto") s.push("vpaNota");
       }
     }
   } else {
@@ -995,14 +998,14 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
     },
     cfg,
   );
-  const condicionadas = (["vpo", "vpa"] as const)
-    .filter((k) => d[k] === "condicionada")
-    .map((k) => `${k.toUpperCase()} condicionada: la condición se muestra al programar`);
+  const conRecomendaciones = (["vpo", "vpa"] as const)
+    .filter((k) => d[k] === "apto_con_recomendaciones")
+    .map((k) => `${k.toUpperCase()} con recomendaciones: se verán al programar y en la entrega`);
   if (s.color === "verde")
     return {
       color: "verde",
       titulo: "Entrará como: Listo para programar",
-      detalle: ["Tiene protocolo completo.", ...condicionadas].join(" "),
+      detalle: ["Tiene protocolo completo.", ...conRecomendaciones].join(" "),
     };
   const motivos = s.motivos.slice(0, 4).map((m) => minusculaInicial(m.texto));
   return {
@@ -1010,7 +1013,7 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
     titulo: "Entrará como: Recién ingresado",
     detalle:
       `${s.color === "rojo" ? "No operable por ahora" : "Le falta protocolo"}: ${motivos.join(", ")}${s.motivos.length > 4 ? "…" : "."}` +
-      (condicionadas.length ? ` ${condicionadas.join(". ")}.` : ""),
+      (conRecomendaciones.length ? ` ${conRecomendaciones.join(". ")}.` : ""),
   };
 }
 
@@ -1270,14 +1273,14 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
         tipo: "valoracion",
         valoracion: "vpo",
         resultado: d.vpo,
-        nota: d.vpoNota?.trim() || null,
+        nota: d.vpo === "apto" ? null : d.vpoNota?.trim() || null,
       });
     if (d.vpa)
       despues.push({
         tipo: "valoracion",
         valoracion: "vpa",
         resultado: d.vpa,
-        nota: d.vpaNota?.trim() || null,
+        nota: d.vpa === "apto" ? null : d.vpaNota?.trim() || null,
       });
   }
   if (otroServicio) {
@@ -1370,11 +1373,11 @@ export function pasosProtocolo(f: FaltaProtocolo, p: DatosProtocolo): string[] {
   if (f.tele) s.push("tele");
   if (f.vpo) {
     s.push("vpo");
-    if (p.vpo && p.vpo !== "pedir") s.push("vpoNota");
+    if (p.vpo && p.vpo !== "pedir" && p.vpo !== "apto") s.push("vpoNota");
   }
   if (f.vpa) {
     s.push("vpa");
-    if (p.vpa && p.vpa !== "pedir") s.push("vpaNota");
+    if (p.vpa && p.vpa !== "pedir" && p.vpa !== "apto") s.push("vpaNota");
   }
   s.push("presumen");
   return s;
@@ -1428,14 +1431,9 @@ export function renglonesProtocolo(f: FaltaProtocolo, tiroideo = false): FijoBat
   ];
 }
 
-// ── Comentario de la valoración (decisión del 29-nov, ronda nocturna) ──────────
-/** Sugerencias de un toque para la recomendación de un apto. */
-export const RECOMENDACIONES_VALORACION = [
-  "Corregir Hb antes de cirugía",
-  "Antihipertensivo previo",
-  "Manejo de líquidos",
-  "Control de glucosa",
-] as const;
+// ── Texto de la valoración ───────────────────────────────────────────────────────
+// Las recomendaciones se escriben a mano, como vienen en la nota: nunca un catálogo (entrega 1 de
+// docs/propuestas/flujo-valoraciones-preoperatorias.md).
 /** Sugerencias del porqué de un no apto. */
 export const MOTIVOS_NO_APTO = [
   "TSH elevada: control tiroideo antes de cirugía",
@@ -1444,7 +1442,7 @@ export const MOTIVOS_NO_APTO = [
   "Hb baja",
 ] as const;
 
-/** Pregunta del comentario según el resultado. */
+/** Pregunta del texto según el resultado («Apto» no pregunta nada). */
 export function preguntaNota(resultado: ResultadoValoracion): string {
-  return resultado === "no_apto" ? "¿Por qué no fue apto?" : "¿Alguna recomendación?";
+  return resultado === "no_apto" ? "¿Por qué no fue apto?" : "¿Qué recomendaciones dejó?";
 }

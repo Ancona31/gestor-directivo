@@ -119,7 +119,7 @@ test("camas del catálogo: la rejilla ofrece las libres del catálogo", async ({
   expect((await estanciaDe(nss, s.unidadId))?.estancias?.[0]?.cama).toBe("253");
 });
 
-test("valoraciones: apto sin recomendación cuesta un toque; no apto pide el porqué y se puede seguir sin él", async ({
+test("valoraciones: apto es un toque (sin texto); con recomendaciones exige el texto; no apto pide el porqué y se puede seguir sin él", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
@@ -136,9 +136,19 @@ test("valoraciones: apto sin recomendación cuesta un toque; no apto pide el por
     await opcion(page, /^Aún no/).click();
   }
   await expect(pregunta(page)).toHaveText("Valoración preoperatoria (VPO)");
+  // «Con recomendaciones»: el texto es obligatorio y se escribe a mano (sin catálogo).
+  await opcion(page, /^Apto con recomendaciones$/).click();
+  await expect(pregunta(page)).toHaveText("¿Qué recomendaciones dejó?");
+  await expect(
+    actual(page).getByRole("button", { name: /Escribe las recomendaciones/ }),
+  ).toBeDisabled();
+  await expect(actual(page).getByRole("button", { name: /Antihipertensivo previo/ })).toHaveCount(
+    0,
+  );
+  // Se arrepiente: era «Apto» a secas, que no lleva texto (un toque).
+  await page.getByRole("button", { name: "Atrás" }).click();
+  await expect(pregunta(page)).toHaveText("Valoración preoperatoria (VPO)");
   await opcion(page, /^Apto$/).click();
-  await expect(pregunta(page)).toHaveText("¿Alguna recomendación?");
-  await opcion(page, /^Ninguna/).click(); // el único toque extra de un apto
   await expect(pregunta(page)).toHaveText("Valoración preanestésica (VPA)");
   await opcion(page, /^No apto/).click();
   await expect(pregunta(page)).toHaveText("¿Por qué no fue apto?");

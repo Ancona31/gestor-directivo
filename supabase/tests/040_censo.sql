@@ -281,13 +281,14 @@ begin
                                    p_protocolo => array['ecg', 'rx_lesion', 'rx_torax']);
   assert pg_temp.claves('mayor') = array['falta_vpo', 'falta_vpa'];
   perform app.fn_capturar_valoracion(pg_temp.k('mayor'), 'vpo', 'apto', p_riesgo => 'Goldman II');
-  v := app.fn_capturar_valoracion(pg_temp.k('mayor'), 'vpa', 'condicionada', p_riesgo => 'ASA III');
-  assert (pg_temp.est('mayor')).estado = 'listo_para_programar', 'condicionada cuenta como valorada';
+  v := app.fn_capturar_valoracion(pg_temp.k('mayor'), 'vpa', 'apto_con_recomendaciones', p_riesgo => 'ASA III',
+                                  p_nota => 'Medias compresivas');
+  assert (pg_temp.est('mayor')).estado = 'listo_para_programar', 'con recomendaciones cuenta como valorada';
   assert pg_temp.abiertos('mayor') = '{}';
   -- No apto: rojo
   v := app.fn_capturar_valoracion(pg_temp.k('mayor'), 'vpa', 'no_apto');
   assert pg_temp.claves('mayor') = array['vpa_no_apto'] and (pg_temp.est('mayor')).estado = 'recien_ingresado';
-  -- Anular el no apto: vale la condicionada anterior
+  -- Anular el no apto: vale la de recomendaciones anterior
   perform app.fn_anular_valoracion(v.id, 'Capturada en el paciente equivocado');
   assert (pg_temp.est('mayor')).estado = 'listo_para_programar';
   assert pg_temp.error_de(format($q$select app.fn_capturar_valoracion(%L, 'vpo', 'apto', p_fecha => app.fecha_merida(now()) + 3)$q$,

@@ -11,8 +11,8 @@
  *   con pendiente abierto.
  * - Amarillo también: laboratorios requeridos vencidos (0155, vigencia.ts) mientras el paciente
  *   está en su protocolo (`vigenciaAplica`): el protocolo deja de estar completo.
- * - Verde: listo. La valoración "condicionada" cuenta como hecha (su condición va como aviso a
- *   la programación: `avisosProgramacion`).
+ * - Verde: listo. «Apto con recomendaciones» cuenta como hecha (sus recomendaciones van como
+ *   aviso a la programación: `avisosProgramacion`).
  *
  * Turno, cirujano y material son de la programación, no del censo.
  */

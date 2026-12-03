@@ -39,8 +39,10 @@ import {
   horaCorta,
   queYDonde,
   type SalidaDeUnidad,
-  condicionProgramar,
+  estadoProgramar,
   duracionCorta,
+  recomendacionesDe,
+  textoRecomendaciones,
   haceCuanto,
   ETIQUETA_TAREA_PREPARACION,
   ETIQUETA_VIA,
@@ -80,11 +82,8 @@ import {
   miPapelEnLaEntrega,
   veNoSeEntrego,
 } from "@/lib/dominio/hoy/piso";
-import {
-  faltaParaProgramar,
-  type DiaProgramado,
-  type ListoParaProgramar,
-} from "@/lib/dominio/hoy/programacion";
+import { type DiaProgramado, type ListoParaProgramar } from "@/lib/dominio/hoy/programacion";
+import { Recomendaciones } from "@/componentes/censo/Recomendaciones";
 import { estadoDeLaEntrega } from "@/lib/dominio/tablero";
 import { RUTA_ENTREGAS_ANTERIORES, RUTA_PENDIENTES_ANTIGUOS } from "@/lib/navegacion/bloques";
 import { FallaLectura } from "../jefatura/_componentes/FallaLectura";
@@ -137,7 +136,7 @@ interface FilaPaciente {
   pendiente?: { id: string; texto: string; tipo: TipoPendiente };
   /** Desde cuándo está pendiente (nacimiento, nacio_en). */
   desde?: string | null;
-  /** No se resalta aunque pase del umbral ("Programar" condicionado: alertan sus faltantes). */
+  /** No se resalta aunque pase del umbral («Completar protocolo»: alerta lo que falta). */
   sinAlerta?: boolean;
   /** Enlace de acción a la derecha (Egresar, Actualizar). */
   enlace?: { etiqueta: string; href: string };
@@ -192,8 +191,8 @@ export interface PropsHoy {
   /** Listos sin fecha, con los días que llevan listos (armado en el servidor). */
   listos?: ListoParaProgramar[];
   /**
-   * «Les falta algo» (programación condicionada, mudada del tablero del jefe; punto 31 del 2 dic):
-   * sin fecha y aún no listos, con qué falta, quién lo pidió y desde cuándo (armado en el servidor).
+   * «Les falta algo» (mudada del tablero del jefe; punto 31 del 2 dic): sin fecha y aún no listos,
+   * con qué falta y desde cuándo (armado en el servidor).
    */
   lesFalta?: RenglonProgramacion[];
   /** Pendientes más antiguos del servicio (0370); null si no se pudieron leer. */
@@ -357,10 +356,10 @@ function Contenido({
         faltaProtocolo: p.pendientes
           .filter((x) => PENDIENTES_PROTOCOLO.includes(x.tipo))
           .map((x) => enFrase(textoPendiente(x).split(" · ")[0])),
-        faltaParaProgramar:
-          p.programar && condicionProgramar(p.programar).condicion !== "listo"
-            ? faltaParaProgramar(p.programar)
-            : undefined,
+        faltaParaProgramar: (() => {
+          const e = p.programar ? estadoProgramar(p.programar) : null;
+          return e?.condicion === "le_falta" ? e.falta : undefined;
+        })(),
         // Pendientes de solicitud por tiempo (0401): «falta pedir» se hace ya; «recabar» espera.
         tiempos: {
           pedir: p.pendientes.filter((x) => tiempoDe(x) === "pedir").length,
@@ -733,7 +732,7 @@ function Contenido({
               x.tipo === "programar_cirugia" &&
               (() => {
                 const pr = porId.get(x.estancia_id)?.programar;
-                return pr ? condicionProgramar(pr).condicion === "condicionado" : false;
+                return pr ? estadoProgramar(pr).condicion === "le_falta" : false;
               })(),
           };
         }),
@@ -1030,11 +1029,21 @@ function Contenido({
     </Seccion>
   );
 
+  const conRecomendaciones = listos.filter((l) => l.recomendaciones.length).length;
   const bloqueListos = (
     <Seccion
       titulo="Listos para programar"
       clave="listos"
-      aparte={listos.length ? `${listos.length} sin fecha` : "sin fecha quirúrgica"}
+      aparte={
+        listos.length
+          ? [
+              `${listos.length} sin fecha`,
+              conRecomendaciones ? `${conRecomendaciones} con rec.` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : "sin fecha quirúrgica"
+      }
     >
       {listos.length ? (
         <ul role="list" className={clases(TARJETA, "flex list-none flex-col overflow-hidden pl-0")}>
@@ -1065,13 +1074,44 @@ function Contenido({
                   >
                     {l.diagnostico}
                   </span>
-                  <span className="text-subencabezado lg:text-pie">
-                    {l.confirmado ? (
-                      <span className="font-semibold text-verde-texto">Completo y apto</span>
-                    ) : (
-                      <span className="text-texto-secundario">Falta confirmar que es apto</span>
-                    )}
+                  {/* La evidencia, sin pregunta (entrega 2): por qué está listo. */}
+                  <span
+                    data-evidencia=""
+                    className="text-pie text-texto-secundario lg:truncate"
+                    title={l.evidencia}
+                  >
+                    {l.evidencia}
                   </span>
+                  {l.recomendaciones.length ? (
+                    <span
+                      data-recomendaciones-listo=""
+                      className="mt-0.5 text-subencabezado text-verde-texto lg:line-clamp-2 lg:text-pie"
+                    >
+                      <b className="font-semibold">Con recomendaciones</b> ·{" "}
+                      {textoRecomendaciones(l.recomendaciones)}
+                    </span>
+                  ) : null}
+                  {l.leyendas.length || l.avisoLabs ? (
+                    <span className="mt-0.5 flex flex-wrap gap-1">
+                      {l.leyendas.map((t) => (
+                        <span
+                          key={t}
+                          data-leyenda-detencion=""
+                          className="rounded-full bg-acento-suave px-2 py-0.5 text-[12px] font-semibold text-acento"
+                        >
+                          {t}
+                        </span>
+                      ))}
+                      {l.avisoLabs ? (
+                        <span
+                          data-aviso-labs=""
+                          className="rounded-full bg-amarillo-suave px-2 py-0.5 text-[12px] font-semibold text-amarillo-texto"
+                        >
+                          {l.avisoLabs}
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : null}
                 </span>
                 <span
                   className="flex shrink-0 flex-col items-end leading-none"
@@ -1189,12 +1229,12 @@ function Contenido({
           {(todosLesFalta ? lesFalta : lesFalta.slice(0, LISTOS_A_LA_VISTA)).map((r) => (
             <li
               key={r.pendienteId}
-              data-condicionado={r.estanciaId}
+              data-le-falta={r.estanciaId}
               className="relative after:absolute after:right-0 after:bottom-0 after:left-[4.4rem] after:h-px after:bg-separador after:content-[''] last:after:hidden lg:after:left-14"
             >
               <EnlaceTransicion
                 href={r.ruta}
-                aria-label={`${r.cama ? `Cama ${r.cama}` : esperaDe.get(r.estanciaId) ? textoEsperaCama(esperaDe.get(r.estanciaId)!) : "Sin cama"}, ${r.nombre}. Falta ${r.falta}${r.pidio ? `, lo pidió ${r.pidio}` : ""}. Desde hace ${duracionCorta(r.desde, ahoraLectura)}${r.faltanteEnAlerta ? ", pasa del límite" : ""}.`}
+                aria-label={`${r.cama ? `Cama ${r.cama}` : esperaDe.get(r.estanciaId) ? textoEsperaCama(esperaDe.get(r.estanciaId)!) : "Sin cama"}, ${r.nombre}. Falta ${r.falta}. Desde hace ${duracionCorta(r.desde, ahoraLectura)}${r.faltanteEnAlerta ? ", pasa del límite" : ""}.`}
                 className="flex items-center gap-3 px-3.5 py-2.5 lg:px-3 lg:py-1.5"
               >
                 <CajaCama
@@ -1210,11 +1250,6 @@ function Contenido({
                   <span className="text-subencabezado text-texto lg:line-clamp-2 lg:text-pie">
                     Falta: {r.falta}
                   </span>
-                  {r.pidio ? (
-                    <span className="text-subencabezado text-texto-secundario lg:text-pie">
-                      Lo pidió {r.pidio}
-                    </span>
-                  ) : null}
                 </span>
                 <span
                   data-alerta={r.faltanteEnAlerta ? "" : undefined}
@@ -1708,6 +1743,8 @@ function Contenido({
                   nota="suspender antes de la cirugía"
                 />
               ) : null}
+              {/* El texto completo de las valoraciones con recomendaciones (entrega 1). */}
+              <Recomendaciones recomendaciones={recomendacionesDe(p?.valoraciones)} compacta />
               <div className="flex flex-col lg:flex-row lg:flex-wrap lg:gap-1.5">
                 {aplican.map((t) => (
                   <TareaCasilla

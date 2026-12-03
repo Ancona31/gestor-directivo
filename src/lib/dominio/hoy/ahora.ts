@@ -82,7 +82,7 @@ export interface PacienteParaAhora {
   lugarEspera?: string;
   diasEstancia: number;
   grave: boolean;
-  /** Ya confirmado «completo y apto»: espera fecha del jefe, nada que hacer en el piso. */
+  /** Listo para programar: espera la fecha, nada que hacer en el piso. */
   esperaFecha: boolean;
   tratanteId: string | null;
   siguientePaso: SiguientePaso;
@@ -173,7 +173,8 @@ function peso(p: PacienteParaAhora): number | null {
     case "egresar":
       return 1; // libera cama
     case "programar":
-      return s.texto === "Programar cirugía" ? 2 : 5; // confirmar «completo y apto» lo deja listo
+      // Listo: nadie confirma nada (0451), solo espera la fecha. Le falta algo: lo que falta.
+      return s.texto === "Completar protocolo" ? 5 : null;
     case "marcar_salida":
       return 3;
     case "resolver_impedimento":
@@ -228,11 +229,6 @@ function textoSugerencia(p: PacienteParaAhora): { titulo: string; detalle: strin
     return {
       titulo: `${quien} puede egresar`,
       detalle: `Libera ${lugar(p)} · ${s.detalle ?? "listo para alta"}`,
-    };
-  if (s.accion === "programar" && s.texto === "Programar cirugía")
-    return {
-      titulo: `Confirma si ${p.cama ? `la ${p.cama}` : p.nombre} está completo y apto`,
-      detalle: `${p.nombre} · así queda listo para programar`,
     };
   // Lo que falta pedir y lo que falta recabar se dicen aparte (0401).
   const t = p.tiempos;
@@ -308,7 +304,7 @@ function enLista(xs: readonly string[]): string {
  * Lo que necesita un paciente, en una frase llana para «Tus pacientes» del médico de base («A la
  * 220 le falta la valoración por otro servicio para programar»), con los mismos textos de los
  * pendientes (`textoPendiente`) y de los faltantes de «Les falta algo». Nunca la etiqueta cruda
- * del siguiente paso («Programar: condicionado»).
+ * del siguiente paso.
  */
 export function fraseDeMiPaciente(p: PacienteParaAhora): string {
   const s = p.siguientePaso;
@@ -316,8 +312,8 @@ export function fraseDeMiPaciente(p: PacienteParaAhora): string {
   const el = p.cama ? `La ${p.cama}` : p.nombre;
   switch (s.accion) {
     case "programar":
-      if (s.texto === "Programar cirugía")
-        return `${a} le falta confirmar que está completo y apto`;
+      if (s.texto !== "Completar protocolo")
+        return `${el} está lista para programar: espera la fecha`;
       return !p.faltaParaProgramar?.length
         ? `${a} le falta lo que se pidió para programar`
         : p.faltaParaProgramar.length === 1

@@ -14,6 +14,7 @@ export const ORDEN_ENTREGA: readonly SeccionEntrega[] = [
   "graves",
   "ingresos",
   "posoperados",
+  "programados",
   "altas",
   "prealtas",
   "detenidos",

@@ -4,10 +4,9 @@ import { revalidatePath } from "next/cache";
 import {
   cambiarCama,
   cambiarEstado,
-  condicionarProgramar,
-  confirmarProgramar,
   deshacerCambioServicio,
-  deshacerCondicionProgramar,
+  detenerProgramar,
+  quitarDetencion,
   pasarAOtroServicio,
   regresarAOrtopedia,
   responderRequiereCirugia,
@@ -57,7 +56,6 @@ import {
   esMotivoSinCirugia,
   type MotivoSinCirugia,
   type OperacionSalida,
-  type PlanCondicion,
   type PlanEgreso,
 } from "@/componentes/censo/salidas/flujo-salidas";
 
@@ -493,62 +491,43 @@ export async function responderCirugiaAccion(
   });
 }
 
-/** Programar: "¿Completo y apto?" → Sí. */
-export async function confirmarProgramarAccion(
+const MOTIVOS_DETENCION = ["material", "tiempo_quirurgico", "piel_infeccion", "otro"] as const;
+
+/**
+ * Programar sin pregunta (0451): «Algo lo detiene», opcional, para quien programa. Material y
+ * tiempo quirúrgico lo dejan en Listos con su leyenda; piel o infección y «Otro» (con lo que se va
+ * a hacer) lo sacan hasta que se resuelva su pendiente. Idempotente por clave (doble toque).
+ */
+export async function detenerProgramarAccion(
   estanciaId: string,
   pendienteId: string,
-): Promise<RespuestaSalida> {
+  d: { motivo: string; texto?: string; clave?: string },
+): Promise<RespuestaSalida<{ detencionId: string; sigueEnListos: boolean }>> {
   if (!UUID.test(pendienteId)) return { ok: false, codigo: "dato", error: "Pendiente no válido." };
+  const motivo = MOTIVOS_DETENCION.find((m) => m === d.motivo);
+  if (!motivo) return { ok: false, codigo: "dato", error: "Elige qué lo detiene." };
+  const escrito = texto(d.texto, 200);
+  if ((motivo === "piel_infeccion" || motivo === "otro") && !escrito)
+    return { ok: false, codigo: "dato", error: "Escribe qué se va a hacer." };
+  const clave = d.clave && UUID.test(d.clave) ? d.clave : undefined;
   return conCaptura(estanciaId, async (c) => {
-    await confirmarProgramar(c, pendienteId);
-    return undefined;
-  });
-}
-
-const FALTANTES = [
-  "mas_laboratorios",
-  "valoracion_otro_servicio",
-  "control_metabolico",
-  "suspender_anticoagulante",
-  "material",
-  "tiempo_quirurgico",
-  "piel_infeccion",
-  "otro",
-];
-const QUIENES = ["anestesiologia", "medicina_interna", "cirujano", "otro"];
-
-/** Programar → No: lo que hizo falta (cada uno es un pendiente propio) y quién lo pidió. */
-export async function condicionarProgramarAccion(
-  estanciaId: string,
-  pendienteId: string,
-  plan: PlanCondicion,
-): Promise<RespuestaSalida<{ eventoId: string }>> {
-  if (!UUID.test(pendienteId)) return { ok: false, codigo: "dato", error: "Pendiente no válido." };
-  const faltantes = (plan.faltantes ?? []).filter((f) => FALTANTES.includes(f));
-  if (!faltantes.length) return { ok: false, codigo: "dato", error: "Elige qué hizo falta." };
-  const otro = texto(plan.otro, 200);
-  if (faltantes.includes("otro") && !otro)
-    return { ok: false, codigo: "dato", error: "Escribe qué otra cosa hizo falta." };
-  const pidio = plan.pidio && QUIENES.includes(plan.pidio) ? plan.pidio : undefined;
-  return conCaptura(estanciaId, async (c) => {
-    const r = await condicionarProgramar(c, pendienteId, {
-      faltantes,
-      otro,
-      pidio,
-      pidioOtro: pidio === "otro" ? texto(plan.pidioOtro, 100) : undefined,
+    const r = await detenerProgramar(c, pendienteId, {
+      motivo,
+      texto: motivo === "piel_infeccion" || motivo === "otro" ? escrito : undefined,
+      clave,
     });
-    return { eventoId: r.eventoId };
+    return { detencionId: r.detencionId, sigueEnListos: r.sigueEnListos };
   });
 }
 
-/** Deshace un condicionamiento en su plazo. */
-export async function deshacerCondicionAccion(
+/** Deshace la detención en su plazo, o «Ya hay tiempo quirúrgico». */
+export async function quitarDetencionAccion(
   estanciaId: string,
-  eventoId: string,
+  detencionId: string,
 ): Promise<RespuestaSalida> {
-  if (!UUID.test(eventoId)) return { ok: false, codigo: "dato", error: "Condición no válida." };
+  if (!UUID.test(detencionId)) return { ok: false, codigo: "dato", error: "No válido." };
   return conCaptura(estanciaId, async (c) => {
-    await deshacerCondicionProgramar(c, eventoId);
+    await quitarDetencion(c, detencionId);
     return undefined;
   });
 }

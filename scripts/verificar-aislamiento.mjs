@@ -34,7 +34,6 @@ export const ZONA_PERMITIDA_SRC = {
   "src/componentes/censo/VisorAdjuntos.tsx": 1,
   "src/componentes/censo/ingreso/EmbudoIngreso.tsx": 2,
   "src/componentes/censo/ingreso/flujo-ingreso.ts": 1,
-  "src/componentes/censo/salidas/EmbudoProgramar.tsx": 1,
   "src/componentes/censo/salidas/flujo-salidas.ts": 5,
   "src/lib/dominio/censo/antiguedad.ts": 1,
   "src/lib/dominio/censo/historial.ts": 1,

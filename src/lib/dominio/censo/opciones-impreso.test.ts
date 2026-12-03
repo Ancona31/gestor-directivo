@@ -24,6 +24,7 @@ describe("opciones del censo impreso (puntos 34–37 del 2 dic)", () => {
       ...ESTILO_IMPRESO_FABRICA,
       columnas: "pantalla",
       filtros: true,
+      anexoRecomendaciones: true,
     });
   });
 
@@ -37,6 +38,7 @@ describe("opciones del censo impreso (puntos 34–37 del 2 dic)", () => {
         papel: "tabloide",
         columnas: "todas",
         filtros: false,
+        anexoRecomendaciones: false,
         servicio_id: "otro",
         pacientes: ["x"],
       },
@@ -49,8 +51,10 @@ describe("opciones del censo impreso (puntos 34–37 del 2 dic)", () => {
       papel: "a4",
       columnas: "pantalla",
       filtros: false,
+      anexoRecomendaciones: false,
     });
     expect(Object.keys(o).sort()).toEqual([
+      "anexoRecomendaciones",
       "color",
       "columnas",
       "estilo",

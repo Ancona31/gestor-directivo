@@ -9,11 +9,16 @@
  *   (graves, en piso, en cama de otro servicio, en espera de cama) conservando este orden.
  * - Diagnóstico `CÓDIGO - Complemento` (formatoDiagnostico), con el lado si el texto no lo dice.
  * - Fuera de la unidad con la marca única de la pantalla (`textoFuera`).
- * - "Programar cirugía" dice si está listo o condicionado (y a qué).
+ * - "Programar cirugía" dice si está listo (y lo que lo detiene sin sacarlo) o qué le falta.
+ * - Anexo al final: las recomendaciones escritas de listos y programados (entrega 1).
  */
 import type { PacienteDelCenso, CensoDelDia } from "./lectura";
 import { ETIQUETA_PENDIENTE } from "@/lib/dominio/censo/etiquetas";
-import { textoFaltante } from "@/lib/dominio/censo/programacion";
+import {
+  estadoProgramar,
+  leyendasDeListo,
+  recomendacionesDe,
+} from "@/lib/dominio/censo/recomendaciones";
 import { abreviaturaEspera, detalleEspera, lugarDe } from "@/lib/dominio/censo/espera";
 import { fueraSinCama, textoFuera } from "@/lib/dominio/censo/fuera";
 import { camaAjena } from "@/lib/dominio/censo/reglas";
@@ -26,6 +31,7 @@ import type {
   EstudioImagen,
   MedicionLab,
   PacienteCenso,
+  RecomendacionCenso,
   TipoSangre,
   ValoracionCenso,
 } from "@/lib/pdf/plantillas/censo-datos";
@@ -109,15 +115,38 @@ function valoracion(v: ValoracionVigente | null | undefined): ValoracionCenso | 
   return v ? { resultado: v.resultado, fecha: diaDe(v.fecha), riesgo: v.riesgo } : null;
 }
 
-/** "Programar cirugía (listo)" / "Programar cirugía (condicionada: Más laboratorios · …)". */
-export function textoProgramar(p: PacienteDelCenso): string | null {
+/**
+ * "Programar cirugía (listo)" · "Programar cirugía (listo · Espera material · 3 d)" ·
+ * "Programar cirugía (completar protocolo: VPA · Labs vencidos)".
+ */
+export function textoProgramar(p: PacienteDelCenso, ahora: Date = new Date()): string | null {
   const g = p.programar;
   if (!g) return null;
-  if (g.condicion === "listo") return "Programar cirugía (listo)";
-  const falta = [...new Set([...g.faltantes.map(textoFaltante), ...(g.motivos ?? [])])];
+  const { condicion, falta } = estadoProgramar(g);
+  if (condicion === "listo")
+    return `Programar cirugía (${["listo", ...leyendasDeListo(g, ahora.toISOString())].join(" · ")})`;
   return falta.length
-    ? `Programar cirugía (condicionada: ${falta.join(" · ")})`
-    : "Programar cirugía (condicionada)";
+    ? `Programar cirugía (completar protocolo: ${falta.join(" · ")})`
+    : "Programar cirugía (completar protocolo)";
+}
+
+/**
+ * Renglón del anexo de recomendaciones: solo quien está listo para programar o ya tiene fecha, y
+ * tiene al menos una valoración «Apto con recomendaciones».
+ */
+export function recomendacionImpresa(p: PacienteDelCenso): RecomendacionCenso | null {
+  const listo = p.programar ? estadoProgramar(p.programar).condicion === "listo" : false;
+  const qx = p.cirugia?.estado === "programada" ? textoCirugia(p) : null;
+  if (!listo && !qx) return null;
+  const r = recomendacionesDe(p.valoraciones);
+  if (!r.length) return null;
+  return {
+    id: p.estancia_id,
+    cama: p.cama,
+    paciente: p.paciente.nombre,
+    situacion: qx ?? "Listo para programar",
+    lineas: r.map((x) => `${x.titulo} · ${x.dia}: ${x.texto ?? "sin texto capturado"}`),
+  };
 }
 
 /** "Operado 30/11: Hemiartroplastia…" o "Qx 02/12: …"; null sin cirugía vigente. */
@@ -139,16 +168,15 @@ export function textoCirugia(p: PacienteDelCenso): string | null {
   return null;
 }
 
-/** Pendientes abiertos legibles; el de programar dice si está listo o condicionado. */
 /** Orden fijo por tipo (el del catálogo: protocolo primero), para que las filas se lean igual. */
 const ORDEN_TIPO = new Map(Object.keys(ETIQUETA_PENDIENTE).map((t, i) => [t, i]));
 
 /**
  * Pendientes abiertos legibles, del más antiguo al más nuevo y, si nacieron juntos, en el orden
- * del catálogo; el de programar dice si está listo o condicionado.
+ * del catálogo; el de programar dice si está listo o qué le falta.
  */
-function pendientes(p: PacienteDelCenso, soloPrioritarios = false): string[] {
-  const programar = textoProgramar(p);
+function pendientes(p: PacienteDelCenso, ahora: Date, soloPrioritarios = false): string[] {
+  const programar = textoProgramar(p, ahora);
   return (
     p.pendientes
       .map((x, i) => ({
@@ -232,8 +260,8 @@ export function pacienteImpreso(
     alergias: p.paciente.alergias,
     sinAlergiasConocidas: p.paciente.sin_alergias_conocidas,
     anticoagulante: p.anticoagulante ? (p.anticoagulante_detalle ?? "") : null,
-    pendientes: pendientes(p),
-    prioritarios: pendientes(p, true),
+    pendientes: pendientes(p, ahora),
+    prioritarios: pendientes(p, ahora, true),
     laboratorios: {
       hb: lab(p.labs.hb),
       tp: lab(p.labs.tp),
@@ -311,6 +339,9 @@ export function datosDelImpreso(censo: CensoDelDia, ctx: ContextoImpreso): Datos
     },
     pacientes: lista.map((p) => pacienteImpreso(p, ctx.ahora, medicos)),
     cirugiasDiaPrevio: censo.cirugiasDiaPrevio.map(cirugiaPrevia),
+    recomendaciones: lista
+      .map(recomendacionImpresa)
+      .filter((x): x is RecomendacionCenso => x !== null),
     leyenda: ctx.leyenda ?? null,
     filtro: ctx.filtro ?? null,
     vista: ctx.vista ?? null,

@@ -127,7 +127,7 @@ describe("tablero: cada tarjeta falla sola", () => {
     expect(html).not.toContain("Paciente Prueba Grave");
     expect(html).toContain("cama 301");
     // Ya no lee la programación ni los pendientes antiguos del servicio.
-    expect(html).not.toContain("Programación condicionada");
+    expect(html).not.toContain("Les falta algo");
     expect(html).not.toContain("Pendientes más antiguos");
     expect(html).toContain('href="/hoy"');
   });

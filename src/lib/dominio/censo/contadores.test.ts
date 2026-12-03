@@ -342,11 +342,9 @@ describe("cama de otro servicio y Programar (0151–0152)", () => {
     condicion: "listo" as const,
     motivos: [],
     ahora: { cumple: true, motivos: [] },
-    confirmado_en: null,
-    confirmado_por: null,
-    faltantes: [],
-    veces_condicionado: 0,
-    historial: [],
+    listo_desde: null,
+    le_falta_desde: null,
+    detenciones: [],
     ...cambios,
   });
   const verde = { color: "verde" as const, motivos: [] };
@@ -355,31 +353,57 @@ describe("cama de otro servicio y Programar (0151–0152)", () => {
       filaPrueba({ estado: "listo_para_programar", semaforo: verde, programar: programar(p) }),
       AHORA,
     );
-  it("listo sin confirmar pregunta; confirmado espera la fecha; condicionado dice qué falta", () => {
-    expect(paso({})).toMatchObject({ accion: "programar", texto: "Programar cirugía" });
-    expect(paso({ confirmado_en: horasAntes(1) })).toMatchObject({
+  it("listo espera la fecha sin pregunta; si le falta algo, «Completar protocolo» con qué", () => {
+    expect(paso({})).toMatchObject({
       accion: "programar",
       texto: "Listo para programar",
+      detalle: "Protocolo completo · espera la fecha",
     });
+    // Material o tiempo quirúrgico no lo sacan de listo.
     expect(
       paso({
-        condicion: "condicionado",
-        faltantes: [
+        detenciones: [
           {
-            id: "f",
-            tipo: "otro",
-            descripcion: "Para programar: material no disponible",
-            faltante: "material",
-            creado_en: horasAntes(2),
+            id: "d",
+            motivo: "material",
+            texto: null,
+            desde: horasAntes(2),
+            por: null,
+            pendiente_id: "pm",
+            bloquea: false,
+            puede_deshacer: false,
+            puede_quitar: false,
           },
         ],
       }),
-    ).toMatchObject({ texto: "Programar: condicionado", detalle: "Falta: material no disponible" });
+    ).toMatchObject({ texto: "Listo para programar" });
+    expect(
+      paso({
+        condicion: "le_falta",
+        motivos: [],
+        detenciones: [
+          {
+            id: "d",
+            motivo: "piel_infeccion",
+            texto: "flictenas",
+            desde: horasAntes(2),
+            por: null,
+            pendiente_id: "pp",
+            bloquea: true,
+            puede_deshacer: false,
+            puede_quitar: false,
+          },
+        ],
+      }),
+    ).toMatchObject({
+      texto: "Completar protocolo",
+      detalle: "Falta: Piel o infección en el sitio: flictenas",
+    });
     // Lo que vence con el reloj se ve al leer, antes de la sincronización de cada hora.
     expect(
       paso({ ahora: { cumple: false, motivos: ["Laboratorios vencidos (más de 30 días)"] } }),
     ).toMatchObject({
-      texto: "Programar: condicionado",
+      texto: "Completar protocolo",
       detalle: "Falta: Laboratorios vencidos (más de 30 días)",
     });
   });

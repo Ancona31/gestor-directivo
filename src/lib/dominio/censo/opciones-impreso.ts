@@ -47,6 +47,8 @@ export interface OpcionesImpreso extends EstiloImpreso {
   filtros: boolean;
   /** Sin valor: el de la pestaña (`filasDePestana`). */
   filas?: FilasImpreso;
+  /** Anexo «Recomendaciones de listos y programados» al final (de fábrica: sí). */
+  anexoRecomendaciones: boolean;
 }
 
 export const ESTILOS: readonly EstiloCenso[] = ["banda", "barra", "tinta"];
@@ -208,6 +210,7 @@ export function normalizarOpcionesImpreso(
     ...normalizarEstiloImpreso(e, base),
     columnas: de(PREAJUSTES_COLUMNAS, e.columnas, "pantalla"),
     filtros: e.filtros !== false,
+    anexoRecomendaciones: e.anexoRecomendaciones !== false,
     ...(typeof e.filas === "string" && (FILAS as readonly string[]).includes(e.filas)
       ? { filas: e.filas as FilasImpreso }
       : {}),

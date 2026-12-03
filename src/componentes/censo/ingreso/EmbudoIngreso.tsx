@@ -2177,7 +2177,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               <OpcionEmbudo
                 id="o-val-capt"
                 titulo="Sí, anotar el resultado"
-                descripcion="Apto, apto con recomendación o no apto"
+                descripcion="Apto, apto con recomendaciones o no apto"
                 icono="estetoscopio"
                 color="morado"
                 seleccionada={d.valModo === "capt"}
@@ -2200,7 +2200,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               {(
                 [
                   ["apto", "sello", "verde"],
-                  ["condicionada", "atencion", "naranja"],
+                  ["apto_con_recomendaciones", "atencion", "naranja"],
                   ["no_apto", "cruz", "rojo"],
                 ] as const
               ).map(([r, icono, color]) => (
@@ -2245,7 +2245,6 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           resultado: r,
           nota: d[`${k}Nota`] ?? "",
           alCambiar: (t) => cambiar((x) => ({ ...x, [`${k}Nota`]: t })),
-          alNinguna: () => elegir((x) => ({ ...x, [`${k}Nota`]: "" })),
           alListo: () => listo(),
         });
       }
@@ -3122,11 +3121,15 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                       clave={k.toUpperCase()}
                       valor={r ? ETIQUETA_RESULTADO_VALORACION[r] : "Pendiente"}
                       detalle={
-                        r === "no_apto" ? (nota ?? "Sin motivo") : r ? nota || undefined : undefined
+                        r === "no_apto"
+                          ? (nota ?? "Sin motivo")
+                          : r === "apto_con_recomendaciones"
+                            ? nota || "Faltan las recomendaciones"
+                            : undefined
                       }
                       tono={r === "no_apto" ? "rojo" : r ? undefined : "apagado"}
-                      etiqueta={r === "no_apto" && !nota ? "pendiente" : null}
-                      onClick={editar(r === "no_apto" && !nota ? `${k}Nota` : r ? k : "val")}
+                      etiqueta={r && r !== "apto" && !nota ? "pendiente" : null}
+                      onClick={editar(r && r !== "apto" && !nota ? `${k}Nota` : r ? k : "val")}
                     />
                   );
                 })}

@@ -4,8 +4,11 @@
  * Hojas del ciclo de un pendiente (docs/decisiones/2026-12-03-pendientes-con-formato.md; 0401):
  *
  *  - `HojaCierre`: el segundo tiempo («recabar») se cierra cuando el resultado está: «Ya se
- *    transfundió» (paquetes, opcional), la valoración (apto, con recomendación, no apto) o «Ya está»
- *    con una nota opcional. «Reimprimir» sigue a la mano.
+ *    transfundió» (paquetes, opcional), la valoración o «Ya está» con una nota opcional.
+ *    «Reimprimir» sigue a la mano. La valoración (entrega 1 de
+ *    docs/propuestas/flujo-valoraciones-preoperatorias.md): «Apto» guarda en ese toque con
+ *    «Deshacer»; «Apto con recomendaciones» pide el texto escrito a mano (nunca un catálogo);
+ *    «No apto» con motivo opcional.
  *  - `HojaOtro`: un pendiente de texto libre se cierra diciendo CÓMO se cumplió (decisión 2): una
  *    frase de un toque o escrita, y/o una foto como evidencia. Al menos una.
  *  - `HojaAsignar`: lo del jefe y del médico de base (decisiones 3 y 5): asignar a un residente (o
@@ -81,13 +84,22 @@ export function HojaCierre({
 }: {
   abierta: PendienteDeHoja | null;
   alCerrar: () => void;
-  /** Ya se cerró: el texto para el aviso y si se puede deshacer (no la valoración). */
-  alCerrado: (p: PendienteDeHoja, mensaje: string, deshacible: boolean) => void;
+  /**
+   * Ya se cerró: el texto para el aviso y cómo se deshace: el pendiente (`true`), la valoración
+   * capturada (su id; 10 min, en la base) o nada.
+   */
+  alCerrado: (
+    p: PendienteDeHoja,
+    mensaje: string,
+    deshacer: boolean | { valoracionId: string },
+  ) => void;
   alReimprimir: (p: PendienteDeHoja) => void;
 }) {
   const [nota, setNota] = useState("");
   const [paquetes, setPaquetes] = useState<number | null>(null);
-  const [resultado, setResultado] = useState<"apto" | "condicionada" | "no_apto" | null>(null);
+  const [resultado, setResultado] = useState<
+    "apto" | "apto_con_recomendaciones" | "no_apto" | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
   const [de, setDe] = useState<string | null>(null);
@@ -99,26 +111,36 @@ export function HojaCierre({
     setError(null);
   }
   const cierre = abierta ? cierreDe(abierta.tipo) : "ya_esta";
-  const listo = cierre !== "valoracion" || resultado !== null;
+  const conRecomendaciones = resultado === "apto_con_recomendaciones";
+  const listo =
+    cierre !== "valoracion" ||
+    (resultado !== null && (!conRecomendaciones || nota.trim().length > 0));
+
+  function guardarValoracion(
+    p: PendienteDeHoja,
+    r: "apto" | "apto_con_recomendaciones" | "no_apto",
+  ) {
+    iniciar(async () => {
+      const tipo = p.tipo === "vpa" ? "vpa" : "vpo";
+      const g = await capturarValoracionAccion(
+        p.estanciaId,
+        tipo,
+        r,
+        r === "apto" ? undefined : nota,
+      );
+      if (!g.ok) return setError(g.error);
+      alCerrado(
+        p,
+        `${tipo.toUpperCase()}: ${r === "apto" ? "apto" : r === "no_apto" ? "no apto" : "apto con recomendaciones"}`,
+        { valoracionId: g.valor.valoracionId },
+      );
+    });
+  }
 
   function guardar() {
     if (!abierta || !listo) return;
+    if (cierre === "valoracion") return guardarValoracion(abierta, resultado!);
     iniciar(async () => {
-      if (cierre === "valoracion") {
-        const r = await capturarValoracionAccion(
-          abierta.estanciaId,
-          abierta.tipo === "vpa" ? "vpa" : "vpo",
-          resultado!,
-          nota,
-        );
-        if (!r.ok) return setError(r.error);
-        alCerrado(
-          abierta,
-          `Valoración ${abierta.tipo === "vpa" ? "VPA" : "VPO"}: ${resultado === "apto" ? "apto" : resultado === "no_apto" ? "no apto" : "apto con recomendación"}`,
-          false,
-        );
-        return;
-      }
       const texto =
         cierre === "transfusion"
           ? [
@@ -160,13 +182,15 @@ export function HojaCierre({
       cerrarConVelo={!nota}
       acciones={
         <>
-          <Boton onClick={guardar} cargando={guardando} disabled={!listo} data-cerrar-ciclo="">
-            {cierre === "transfusion"
-              ? "Ya se transfundió"
-              : cierre === "valoracion"
-                ? "Guardar valoración"
-                : "Ya está"}
-          </Boton>
+          {cierre !== "valoracion" || resultado !== null ? (
+            <Boton onClick={guardar} cargando={guardando} disabled={!listo} data-cerrar-ciclo="">
+              {cierre === "transfusion"
+                ? "Ya se transfundió"
+                : cierre === "valoracion"
+                  ? "Guardar valoración"
+                  : "Ya está"}
+            </Boton>
+          ) : null}
           {s?.modo === "impresa" && s.formatoEmitidoId && abierta ? (
             <Boton variante="gris" icono="imprimir" onClick={() => alReimprimir(abierta)}>
               Reimprimir solicitud
@@ -194,31 +218,60 @@ export function HojaCierre({
           </Grupo>
         ) : null}
         {cierre === "valoracion" ? (
-          <Grupo titulo="¿Cómo salió?">
-            <Chip activo={resultado === "apto"} onClick={() => setResultado("apto")}>
+          <Grupo
+            titulo={`¿Cómo salió la valoración ${abierta?.tipo === "vpa" ? "preanestésica" : "preoperatoria"}?`}
+          >
+            {/* «Apto» guarda en ese toque: el aviso trae «Deshacer». */}
+            <Chip
+              activo={resultado === "apto"}
+              onClick={() => {
+                setResultado("apto");
+                if (abierta && !guardando) guardarValoracion(abierta, "apto");
+              }}
+            >
               Apto
             </Chip>
             <Chip
-              activo={resultado === "condicionada"}
-              onClick={() => setResultado("condicionada")}
+              activo={conRecomendaciones}
+              onClick={() => setResultado("apto_con_recomendaciones")}
             >
-              Apto con recomendación
+              Apto con recomendaciones
             </Chip>
             <Chip activo={resultado === "no_apto"} onClick={() => setResultado("no_apto")}>
               No apto
             </Chip>
           </Grupo>
         ) : null}
-        <Campo
-          etiqueta={cierre === "valoracion" ? "Comentario (opcional)" : "Nota (opcional)"}
-          placeholder={
-            cierre === "transfusion" ? "Ej. Sin reacciones" : "Ej. Resultado en el expediente"
-          }
-          value={nota}
-          onChange={(e) => setNota(e.target.value)}
-          maxLength={200}
-          enterKeyHint="done"
-        />
+        {cierre === "valoracion" && conRecomendaciones ? (
+          <Campo
+            variante="area"
+            etiqueta="¿Qué recomendaciones dejó?"
+            ayuda={`Escríbelas como vienen en la nota. Se verán al programar y en la entrega. ${nota.length}/500`}
+            obligatorio
+            autoFocus
+            rows={4}
+            data-recomendaciones-texto=""
+            placeholder="Ej. Tomar antihipertensivo la mañana de la cirugía"
+            value={nota}
+            onChange={(e) => setNota(e.target.value)}
+            maxLength={500}
+          />
+        ) : cierre !== "valoracion" || resultado === "no_apto" ? (
+          <Campo
+            etiqueta={cierre === "valoracion" ? "Motivo (opcional)" : "Nota (opcional)"}
+            placeholder={
+              cierre === "transfusion"
+                ? "Ej. Sin reacciones"
+                : cierre === "valoracion"
+                  ? "Ej. Descompensado, revalorar en 48 h"
+                  : "Ej. Resultado en el expediente"
+            }
+            value={nota}
+            onChange={(e) => setNota(e.target.value)}
+            maxLength={cierre === "valoracion" ? 500 : 200}
+            enterKeyHint="done"
+          />
+        ) : null}
         {error ? (
           <Aviso tono="error" anunciar="urgente">
             {error}

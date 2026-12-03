@@ -60,7 +60,7 @@ for (const [ancho, alto, tema] of [
       protocolo: true,
     });
     const cond = await pacienteEn(s, {
-      nombre: "Paciente Prueba Condicionado",
+      nombre: "Paciente Prueba Detenido",
       cama: "103",
       protocolo: true,
     });
@@ -79,10 +79,10 @@ for (const [ancho, alto, tema] of [
       .eq("tipo", "programar_cirugia")
       .eq("estado", "abierto")
       .single();
-    await c.schema("app").rpc("fn_condicionar_programar", {
+    await c.schema("app").rpc("fn_detener_programar", {
       p_pendiente: prog!.id,
-      p_faltantes: ["valoracion_otro_servicio", "suspender_anticoagulante"],
-      p_pidio: "anestesiologia",
+      p_motivo: "otro",
+      p_texto: "Valoración por otro servicio",
     } as never);
 
     await entrarComoResidente(page, s);
@@ -151,23 +151,26 @@ for (const [ancho, alto, tema] of [
     await expect(pregunta(page)).toHaveText("¿A qué cama regresa?");
     await foto(page, n("08-regresa-cama"));
 
-    // Programar: listo (pregunta), lo que hizo falta, y condicionado con su historial.
+    // Programar sin pregunta: listo con su evidencia, «Algo lo detiene» y lo que le falta.
     await abrir(page, `/censo/${listo.estanciaId}/programar`);
-    await expect(pregunta(page)).toHaveText("¿El protocolo está completo y el paciente es apto?");
+    await expect(page.locator("[data-estado-programar='listo']")).toBeVisible({ timeout: 20_000 });
     await foto(page, n("09-programar-listo"));
-    await boton(page, /^No, hizo falta algo/).click();
-    await expect(pregunta(page)).toHaveText("¿Qué hizo falta?");
-    await boton(page, "Más laboratorios").click();
-    await boton(page, "Control metabólico o de presión").click();
-    await foto(page, n("10-programar-que-falto"));
+    await page.getByRole("button", { name: "Algo lo detiene" }).click();
+    await expect(pregunta(page)).toHaveText("¿Qué lo detiene?");
+    await foto(page, n("10-programar-algo-lo-detiene"));
     await abrir(page, `/censo/${cond.estanciaId}/programar`);
-    await expect(page.getByText("Condicionado").first()).toBeVisible({ timeout: 20_000 });
-    await foto(page, n("11-programar-condicionado"));
+    await expect(page.locator("[data-estado-programar='le_falta']")).toContainText(
+      "Completar protocolo",
+      { timeout: 20_000 },
+    );
+    await foto(page, n("11-programar-completar-protocolo"));
     await abrir(page, `/censo?paciente=${cond.estanciaId}`);
-    await expect(page.getByRole("link", { name: /^Programar: condicionado/ }).last()).toBeVisible({
+    await expect(
+      page.getByText(/Completar protocolo · Falta: Valoración por otro servicio/).last(),
+    ).toBeVisible({
       timeout: 20_000,
     });
-    await foto(page, n("12-ficha-programar-condicionado"));
+    await foto(page, n("12-ficha-programar-completar-protocolo"));
     await abrir(page, "/hoy");
     await expect(page.getByRole("button", { name: /Por programar/ }).first()).toBeVisible({
       timeout: 20_000,

@@ -466,10 +466,10 @@ describe("decisiones del 29-nov en la lectura", () => {
             vpo: null,
             vpa: {
               valoracion_id: "v",
-              resultado: "condicionada",
+              resultado: "apto_con_recomendaciones",
               fecha: "2026-11-29",
               riesgo: "ASA III",
-              nota: null,
+              nota: "Reservar 2 paquetes globulares",
             },
           },
           suplencia: {
@@ -483,7 +483,7 @@ describe("decisiones del 29-nov en la lectura", () => {
       AHORA,
     ).pacientes[0];
     expect(p.avisosProgramacion).toHaveLength(2);
-    expect(p.avisosProgramacion[1]).toBe("VPA apto con recomendación: ASA III");
+    expect(p.avisosProgramacion[1]).toBe("VPA con recomendaciones: Reservar 2 paquetes globulares");
     expect(p.ambulanciaSugerida).toBe(true);
     expect(p.suplenciaTexto).toBe("Operó Dr. Prueba M2 en suplencia de Dr. Prueba M3");
   });

@@ -13,8 +13,8 @@ import {
  * Otro servicio y "Programar" (decisiones del 30 nov, §1, §3, §4 y §5) contra el Supabase local,
  * con la fricción medida desde la ficha ("Fila" = abrir al paciente en el censo = 1 toque):
  *   pasa a una cama de otro servicio 8 (1 escrito: la cama) · regresa a Ortopedia con cama 4 ·
- *   desde "Actualizar hoy" 4 · "¿Va a requerir cirugía?" pendiente 3 · Programar «Sí» 3 ·
- *   Programar «No» con dos faltantes y quién lo pidió 8.
+ *   desde "Actualizar hoy" 4 · "¿Va a requerir cirugía?" pendiente 3 · ver que está listo 2 ·
+ *   «Algo lo detiene» material 4 · piel con su texto 3 (desde la pantalla de Programar).
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.use({ viewport: { width: 390, height: 844 } });
@@ -252,12 +252,12 @@ test("«¿Va a requerir cirugía?» pendiente: Sí en 3 toques y entra al protoc
   expect(tipos).not.toContain("a_cargo_otro_servicio");
 });
 
-test("Programar: nace solo; «Sí» en 3 toques; «No» condiciona en 8 y vuelve solo a listo", async ({
+test("Programar sin pregunta: nace solo y se ve listo; «Algo lo detiene» material lo deja en Listos y piel lo saca hasta resolverse", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
   const a = { nombre: `Paciente Prueba Listo ${s.sufijo}` };
-  const b = { nombre: `Paciente Prueba Condicion ${s.sufijo}` };
+  const b = { nombre: `Paciente Prueba Detiene ${s.sufijo}` };
   const pa = await pacienteEn(s, { nombre: a.nombre, cama: "105", protocolo: true });
   const pb = await pacienteEn(s, { nombre: b.nombre, cama: "106", protocolo: true });
   expect((await pendientesAbiertos(pa.estanciaId)).map((p) => p.tipo)).not.toContain(
@@ -267,72 +267,83 @@ test("Programar: nace solo; «Sí» en 3 toques; «No» condiciona en 8 y vuelve
   await completarProtocolo(s, pb.estanciaId);
   const programarDe = async (id: string) =>
     (await pendientesAbiertos(id)).find((p) => p.tipo === "programar_cirugia");
-  expect(await programarDe(pa.estanciaId)).toBeTruthy();
+  expect((await programarDe(pa.estanciaId))?.datos).toMatchObject({ condicion: "listo" });
 
+  // Sin pregunta: la pantalla dice que está listo y por qué.
   await entrarComoResidente(page, s);
   const m = new Medidor(page);
   await m.fila(pa.estanciaId, a.nombre);
   await m.toca(page.getByRole("link", { name: /^Programar cirugía/ }).first());
-  await expect(pregunta(page)).toHaveText("¿El protocolo está completo y el paciente es apto?");
-  await m.toca(opcion(page, /^Sí, está listo/));
-  await expect(resultado(page)).toHaveText("Listo para programar");
-  expect(m.toques, "programar: sí").toBeLessThanOrEqual(3);
-  expect((await programarDe(pa.estanciaId))?.datos).toMatchObject({ condicion: "listo" });
+  const estado = page.locator("[data-estado-programar]");
+  await expect(estado).toHaveAttribute("data-estado-programar", "listo", { timeout: 20_000 });
+  await expect(estado).toContainText("Listo para programar");
+  await expect(estado).toContainText(/VPO apto/);
+  await expect(page.getByText(/completo y (el paciente )?es apto/)).toHaveCount(0);
+  expect(m.toques, "ver que está listo").toBeLessThanOrEqual(2);
 
+  // «Algo lo detiene» · Material: un toque, sigue en Listos con su leyenda.
   const nacio = (await programarDe(pb.estanciaId))?.creado_en;
   const n = new Medidor(page);
   await n.fila(pb.estanciaId, b.nombre);
   await n.toca(page.getByRole("link", { name: /^Programar cirugía/ }).first());
-  await n.toca(opcion(page, /^No, hizo falta algo/));
-  await expect(pregunta(page)).toHaveText("¿Qué hizo falta?");
-  await n.toca(opcion(page, "Más laboratorios"));
-  await n.toca(opcion(page, "Material no disponible"));
-  await n.toca(embudo(page).getByRole("button", { name: "Continuar" }));
-  await expect(pregunta(page)).toHaveText("¿Quién lo pidió?");
-  await n.toca(opcion(page, /^Anestesiología/));
-  await n.toca(opcion(page, "Condicionar · no se pierde"));
-  await expect(resultado(page)).toHaveText("Programar: condicionado");
-  expect(n.toques, "programar: no, con dos faltantes").toBeLessThanOrEqual(8);
-  const abiertos = await pendientesAbiertos(pb.estanciaId);
-  const prog = abiertos.find((p) => p.tipo === "programar_cirugia");
-  expect(prog?.datos).toMatchObject({ condicion: "condicionado" });
-  expect(prog?.creado_en).toBe(nacio);
-  expect(abiertos.map((p) => p.descripcion)).toContain(
-    "Para programar: material no disponible (pidió Anestesiología)",
-  );
-  expect(abiertos.map((p) => p.tipo)).toContain("actualizar_labs");
+  await n.toca(page.getByRole("button", { name: "Algo lo detiene" }));
+  await expect(pregunta(page)).toHaveText("¿Qué lo detiene?");
+  await n.toca(opcion(page, /^Material no disponible/));
+  await expect(resultado(page)).toHaveText("Sigue en Listos para programar");
+  expect(n.toques, "detener: material").toBeLessThanOrEqual(4);
+  let abiertos = await pendientesAbiertos(pb.estanciaId);
+  expect(abiertos.find((p) => p.tipo === "programar_cirugia")?.datos).toMatchObject({
+    condicion: "listo",
+  });
+  const material = abiertos.find((p) => p.tipo === "material_osteosintesis");
+  expect(material?.datos).toHaveProperty("detencion_id");
+  expect(
+    psql(`select motivo || '|' || (terminada_en is null) from public.programar_detenciones
+           where estancia_id = '${pb.estanciaId}'`),
+  ).toBe("material|t");
 
-  // Al resolverse todo, vuelve solo a "listo" (y vuelve a preguntar).
-  const c = await dispositivoDe(s.servicioId, s.medicos[0].nombre);
-  // La fecha de toma es obligatoria (0145): sin ella la base rechaza la captura.
-  const labs = await c.schema("app").rpc("fn_capturar_laboratorios", {
-    p_estancia: pb.estanciaId,
-    p_hb: 13,
-    p_tp_seg: 12,
-    p_plaquetas: 250000,
-    p_tomado_en: new Date().toISOString(),
-  } as never);
-  expect(labs.error).toBeNull();
-  const material = (await pendientesAbiertos(pb.estanciaId)).find((p) => p.tipo === "otro");
-  const { data: ids } = await c
-    .from("pendientes")
-    .select("id")
-    .eq("estancia_id", pb.estanciaId)
-    .eq("tipo", "otro")
-    .eq("estado", "abierto");
-  expect(material).toBeTruthy();
-  // Lo resuelve un residente diciendo cómo (0401: «Otro» con nota; el médico de base no
-  // completa). El enlace del residente ya lo usa la página: se cierra en la base como lo haría.
-  psql(`update public.pendientes set estado = 'resuelto', cerrado_en = now(), cierre_decision = 'hecho',
-          cierre_nota = 'Material conseguido' where id = '${ids![0].id}'`);
-  const otra = await programarDe(pb.estanciaId);
-  expect(otra?.datos).toMatchObject({ condicion: "listo", confirmado_en: null });
-  expect(otra?.creado_en).toBe(nacio);
-
-  // El detalle cuenta cuántas veces se condicionó y por qué.
+  // · Piel o infección: escribe qué se va a hacer; sale de Listos hasta que se resuelva.
   await page.goto(`/censo/${pb.estanciaId}/programar`);
   await page.waitForLoadState("load");
-  await expect(pregunta(page)).toHaveText("¿El protocolo está completo y el paciente es apto?", {
-    timeout: 20_000,
-  });
+  await expect(page.locator("[data-estado-programar]")).toContainText(
+    /Espera material · (hoy|1 d)/,
+    {
+      timeout: 20_000,
+    },
+  );
+  const p = new Medidor(page);
+  await p.toca(page.getByRole("button", { name: "Algo lo detiene" }));
+  await p.toca(opcion(page, /^Piel o infección en el sitio/));
+  await expect(pregunta(page)).toHaveText("¿Qué se va a hacer?");
+  await p.escribe(actual(page).getByRole("textbox"), "Curación diaria de la flictena", "piel");
+  await p.toca(embudo(page).getByRole("button", { name: "Guardar" }));
+  await expect(resultado(page)).toHaveText("Sale de Listos");
+  expect(p.toques, "detener: piel").toBeLessThanOrEqual(3);
+  abiertos = await pendientesAbiertos(pb.estanciaId);
+  const prog = abiertos.find((x) => x.tipo === "programar_cirugia");
+  expect(prog?.datos).toMatchObject({ condicion: "le_falta" });
+  expect(prog?.creado_en).toBe(nacio);
+  const piel = abiertos.find(
+    (x) => x.descripcion === "Piel o infección en el sitio: Curación diaria de la flictena",
+  );
+  expect(piel).toBeTruthy();
+
+  // Al cerrarse su pendiente, vuelve solo a «listo» (y sin pregunta). Lo cierra un residente
+  // diciendo cómo (0401: «Otro» con nota); se cierra en la base como lo haría la página.
+  psql(`update public.pendientes set estado = 'resuelto', cerrado_en = now(), cierre_decision = 'hecho',
+          cierre_nota = 'Piel sana' where id = '${piel!.id}'`);
+  const otra = await programarDe(pb.estanciaId);
+  expect(otra?.datos).toMatchObject({ condicion: "listo" });
+  expect(otra?.creado_en).toBe(nacio);
+  expect(
+    psql(`select string_agg(motivo || ':' || coalesce(terminada_nota, 'viva'), ',' order by creado_en)
+            from public.programar_detenciones where estancia_id = '${pb.estanciaId}'`),
+  ).toBe("material:viva,piel_infeccion:Se resolvió su pendiente");
+  await page.goto(`/censo/${pb.estanciaId}/programar`);
+  await page.waitForLoadState("load");
+  await expect(page.locator("[data-estado-programar]")).toHaveAttribute(
+    "data-estado-programar",
+    "listo",
+    { timeout: 20_000 },
+  );
 });

@@ -27,8 +27,8 @@ const p = (id: string, horas: number, grupo = "otros"): PendienteAntiguoCrudo =>
 });
 
 describe("pendientes más antiguos del servicio", () => {
-  it("'Programar' condicionado no alerta por sí mismo; listo sí; sus faltantes sí", () => {
-    const prog = (id: string, condicion: "listo" | "condicionado") => ({
+  it("'Programar' al que le falta algo no alerta por sí mismo; listo sí; lo que falta sí", () => {
+    const prog = (id: string, condicion: "listo" | "le_falta") => ({
       ...p(id, 200, "programar"),
       tipo: "programar_cirugia" as const,
       condicion,
@@ -37,7 +37,7 @@ describe("pendientes más antiguos del servicio", () => {
       {
         generado_en: ahora,
         umbral_horas: 72,
-        pendientes: [prog("pc", "condicionado"), prog("pl", "listo"), p("faltante", 90)],
+        pendientes: [prog("pc", "le_falta"), prog("pl", "listo"), p("faltante", 90)],
       },
       ahora,
     );
