@@ -38,6 +38,11 @@ export interface SolicitudAbierta {
    * pasa a «recabar». Al lado, discreta, «Ya la entregué sin imprimir».
    */
   ciclo?: boolean;
+  /**
+   * Una salida discreta, al pie (la revaloración: «Todavía no está en condiciones»). Devuelve un
+   * error o null; sin error, la hoja se cierra.
+   */
+  aparte?: { texto: string; hacer: () => Promise<string | null> };
 }
 
 const RUTA = "/api/formatos";
@@ -444,6 +449,23 @@ export function HojaSolicitud({
               Hoja en papel: se imprime y se entrega en mano. Queda registrado qué se pidió, quién y
               cuándo.
             </p>
+            {abierta.aparte ? (
+              <button
+                type="button"
+                data-aparte-solicitud=""
+                disabled={imprimiendo || sinImprimir}
+                className="self-start text-subencabezado text-acento underline-offset-2 hover:underline disabled:opacity-45"
+                onClick={async () => {
+                  setError(null);
+                  const e = await abierta
+                    .aparte!.hacer()
+                    .catch(() => "Revisa la conexión y vuelve a intentarlo.");
+                  if (e) setError(e);
+                }}
+              >
+                {abierta.aparte.texto}
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}

@@ -23,3 +23,4 @@ export * from "./programacion";
 export * from "./recomendaciones";
 export * from "./columnas";
 export * from "./egresos-hoy";
+export * from "./hilo";

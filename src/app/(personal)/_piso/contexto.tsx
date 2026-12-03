@@ -23,6 +23,7 @@ import {
   tiempoDe,
   textoBasePendiente,
   type AsignacionPendiente,
+  type NodoHilo,
   type PendienteAbierto,
   type SolicitudPendiente,
   UMBRAL_ANTIGUEDAD_FABRICA,
@@ -60,7 +61,12 @@ import { FICHA_FORMATO, folioImpreso, formatoAlCompletar } from "@/lib/dominio/f
 import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
 import { HojaFormatos, type FormatosAbiertos } from "./formatos/HojaFormatos";
 import { HojaAsignar, HojaCierre, HojaOtro, type PendienteDeHoja } from "./CicloPendiente";
-import { deshacerValoracionAccion, solicitarSinImprimirAccion } from "./acciones-ciclo";
+import {
+  agregarPedidoAccion,
+  deshacerValoracionAccion,
+  solicitarSinImprimirAccion,
+} from "./acciones-ciclo";
+import { HojaHilo, type HiloAbierto } from "./HojaHilo";
 import { CapturarLabs } from "./LabsPorBateria";
 import { HojaPrioritario, type ObjetivoPrioritario } from "./MarcarPrioritario";
 
@@ -99,6 +105,10 @@ export interface ContextoPendiente {
   asignacion?: AsignacionPendiente | null;
   /** Prioritario del jefe activo. */
   prioritario?: boolean;
+  /** Su lugar en el hilo de una VPO/VPA viva (0462): fase, dueño, pelota y lo que espera. */
+  hilo?: NodoHilo | null;
+  /** Formato elegido para un estudio especial del hilo (4-30-200 o 4-30-8). */
+  formato?: "servicios" | "referencia";
 }
 
 /** Rol de quien mira: el jefe dirige, el médico de base asigna, el residente completa (0401). */
@@ -346,6 +356,7 @@ export function ProveedorPiso({
     [pacientes],
   );
   const [cierre, setCierre] = useState<PendienteDeHoja | null>(null);
+  const [hiloAbierto, setHiloAbierto] = useState<HiloAbierto | null>(null);
   const [otro, setOtro] = useState<PendienteDeHoja | null>(null);
   const [asignar, setAsignar] = useState<{ p: PendienteDeHoja; de: ContextoPendiente } | null>(
     null,
@@ -401,6 +412,13 @@ export function ProveedorPiso({
       const delCenso = registro.get(pendienteId);
       if (deLlamada && delCenso) deLlamada = { ...delCenso, ...deLlamada };
       const de = deLlamada;
+      // La VPO/VPA viva (entregas 3 y 4): en espera o en la jefatura no se palomea; se ve qué
+      // falta y quién tiene la pelota (y «Agregar algo que pidieron»).
+      const h = de?.hilo ?? null;
+      if (de && h && (h.fase === "espera" || h.fase === "jefatura")) {
+        setHiloAbierto({ pendienteId, estanciaId: de.estanciaId, paciente: de.paciente, hilo: h });
+        return;
+      }
       // El médico de base no completa: asigna. El jefe asigna y dirige primero; completar es
       // su acción secundaria («Completarlo yo») (decisiones 3 y 5 del 3 dic).
       if (
@@ -409,6 +427,11 @@ export function ProveedorPiso({
         (rolEfectivo === "medico_base" || rolEfectivo === "jefe")
       ) {
         setAsignar({ p: hojaDe(pendienteId, texto, de), de });
+        return;
+      }
+      // «¿Qué contestó Neumología?»: la interconsulta del hilo se contesta en su embudo.
+      if (de && h && !h.madre && h.fase === "revisar" && de.tipo === "interconsulta") {
+        router.push(`/censo/${de.estanciaId}/valoracion?pendiente=${pendienteId}`);
         return;
       }
       // Los que no se palomean (Programar, "¿Va a requerir cirugía?", anotar cama): a su embudo.
@@ -434,12 +457,36 @@ export function ProveedorPiso({
       const ciclo = de ? CICLO_DE_SOLICITUD[de.tipo] : undefined;
       if (de && tiempo === "pedir" && ciclo) {
         setFormatosDe(null);
+        // La revaloración (vuelve sola, con todo lo pedido): la 4-30-200 ya redactada y, discreto,
+        // «Todavía no está en condiciones».
+        const revalora = h?.fase === "revalorar";
         setSolicitud({
           estanciaId: de.estanciaId,
-          formato: ciclo.formato,
+          formato: de.formato ?? ciclo.formato,
           pendienteId,
           paciente: de.paciente,
           ciclo: true,
+          aparte: revalora
+            ? {
+                texto: "Todavía no está en condiciones",
+                hacer: async () => {
+                  const r = await agregarPedidoAccion(pendienteId, [{ que: "esperar" }]);
+                  if (!r.ok) {
+                    if (r.sesionVencida) setSesionVencida(true);
+                    return r.error;
+                  }
+                  setSolicitud(null);
+                  mostrar({
+                    titulo: "En espera",
+                    mensaje: ["Que mejore el paciente", de.paciente].filter(Boolean).join(" · "),
+                    icono: "pausa",
+                    tono: "acento",
+                  });
+                  iniciar(() => router.refresh());
+                  return null;
+                },
+              }
+            : undefined,
         });
         return;
       }
@@ -734,9 +781,31 @@ export function ProveedorPiso({
           });
         }}
       />
+      <HojaHilo
+        abierto={hiloAbierto}
+        alCerrar={() => setHiloAbierto(null)}
+        alAgregado={(h, mensaje) => {
+          setHiloAbierto(null);
+          mostrar({
+            titulo: "En espera",
+            mensaje: [mensaje, h.paciente].filter(Boolean).join(" · "),
+            icono: "pausa",
+            tono: "acento",
+          });
+          iniciar(() => router.refresh());
+        }}
+      />
       <HojaCierre
         abierta={cierre}
         alCerrar={() => setCierre(null)}
+        alNoApto={
+          cierre && registro.get(cierre.pendienteId)?.hilo?.madre
+            ? (p) => {
+                setCierre(null);
+                router.push(`/censo/${p.estanciaId}/valoracion?pendiente=${p.pendienteId}`);
+              }
+            : undefined
+        }
         alReimprimir={(p) => {
           setCierre(null);
           if (p.solicitud?.formatoEmitidoId && p.solicitud.formato)
@@ -904,6 +973,10 @@ export function contextoPendiente(
     ingresoEn: p.ingreso_en,
     asignacion: x.asignacion ?? null,
     prioritario: Boolean(x.prioritario),
+    hilo: x.hilo ?? null,
+    ...(x.datos?.formato === "referencia" || x.datos?.formato === "servicios"
+      ? { formato: x.datos.formato }
+      : {}),
     ...(enFicha ? { enFicha: true } : {}),
   };
 }

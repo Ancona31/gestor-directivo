@@ -41,7 +41,7 @@ import {
   type SalidaDeUnidad,
   estadoProgramar,
   duracionCorta,
-  recomendacionesDe,
+  recomendacionesDeFila,
   textoRecomendaciones,
   haceCuanto,
   ETIQUETA_TAREA_PREPARACION,
@@ -51,6 +51,7 @@ import {
   textoPendiente,
   textoBasePendiente,
   tiempoDe,
+  enEsperaDelHilo,
   desdeDelTiempo,
   solicitudAtorada,
   HORAS_SOLICITUD_ATORADA,
@@ -362,7 +363,8 @@ function Contenido({
         })(),
         // Pendientes de solicitud por tiempo (0401): «falta pedir» se hace ya; «recabar» espera.
         tiempos: {
-          pedir: p.pendientes.filter((x) => tiempoDe(x) === "pedir").length,
+          pedir: p.pendientes.filter((x) => !enEsperaDelHilo(x.hilo) && tiempoDe(x) === "pedir")
+            .length,
           recabar: p.pendientes.filter((x) => tiempoDe(x) === "recabar").length,
         },
       })),
@@ -1744,7 +1746,7 @@ function Contenido({
                 />
               ) : null}
               {/* El texto completo de las valoraciones con recomendaciones (entrega 1). */}
-              <Recomendaciones recomendaciones={recomendacionesDe(p?.valoraciones)} compacta />
+              <Recomendaciones recomendaciones={p ? recomendacionesDeFila(p) : []} compacta />
               <div className="flex flex-col lg:flex-row lg:flex-wrap lg:gap-1.5">
                 {aplican.map((t) => (
                   <TareaCasilla

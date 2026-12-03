@@ -56,4 +56,6 @@ export interface ValoracionVigente {
   fecha: string;
   riesgo: string | null;
   nota: string | null;
+  /** Quién valoró (0461): «Medicina interna», «Cardiología», «Anestesiología»; null en las de antes. */
+  valoro?: string | null;
 }

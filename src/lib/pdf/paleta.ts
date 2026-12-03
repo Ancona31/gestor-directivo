@@ -71,6 +71,14 @@ export function paletaImpresion(tinta: TintaImpresion): PaletaImpresion {
     terciaria: "#3C3C3C",
     linea: "#000000",
     lineaFuerte: "#000000",
-    tono: { rojo: NEGRO, ambar: NEGRO, verde: NEGRO, azul: NEGRO, lila: NEGRO, teal: NEGRO, gris: NEGRO },
+    tono: {
+      rojo: NEGRO,
+      ambar: NEGRO,
+      verde: NEGRO,
+      azul: NEGRO,
+      lila: NEGRO,
+      teal: NEGRO,
+      gris: NEGRO,
+    },
   };
 }

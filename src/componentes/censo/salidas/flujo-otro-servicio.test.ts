@@ -104,12 +104,11 @@ describe("regresa a Ortopedia", () => {
 });
 
 describe("programar cirugía: «Algo lo detiene» (sin pregunta)", () => {
-  it("material y tiempo se guardan en un toque; piel y otro piden el texto", () => {
+  it("material se guarda en un toque; piel y otro piden el texto; sin «Sin tiempo quirúrgico»", () => {
     const p = pasosDetener({});
     expect(ids(p)).toEqual(["motivo"]);
     expect(p[0].opciones?.map((o) => [o.valor, Boolean(o.inmediata)])).toEqual([
       ["material", true],
-      ["tiempo_quirurgico", true],
       ["piel_infeccion", false],
       ["otro", false],
     ]);

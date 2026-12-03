@@ -491,11 +491,11 @@ export async function responderCirugiaAccion(
   });
 }
 
-const MOTIVOS_DETENCION = ["material", "tiempo_quirurgico", "piel_infeccion", "otro"] as const;
+const MOTIVOS_DETENCION = ["material", "piel_infeccion", "otro"] as const;
 
 /**
- * Programar sin pregunta (0451): «Algo lo detiene», opcional, para quien programa. Material y
- * tiempo quirúrgico lo dejan en Listos con su leyenda; piel o infección y «Otro» (con lo que se va
+ * Programar sin pregunta (0451): «Algo lo detiene», opcional, para quien programa. Material lo
+ * deja en Listos con su leyenda; piel o infección y «Otro» (con lo que se va
  * a hacer) lo sacan hasta que se resuelva su pendiente. Idempotente por clave (doble toque).
  */
 export async function detenerProgramarAccion(
@@ -520,7 +520,7 @@ export async function detenerProgramarAccion(
   });
 }
 
-/** Deshace la detención en su plazo, o «Ya hay tiempo quirúrgico». */
+/** Deshace la detención en su plazo (10 min, quien la puso o el jefe). */
 export async function quitarDetencionAccion(
   estanciaId: string,
   detencionId: string,

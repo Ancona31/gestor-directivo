@@ -108,6 +108,7 @@ export const FORMATOS_DE_PENDIENTE: Partial<Record<TipoPendiente, readonly Forma
   programar_cirugia: ["hoja_quirurgica", "consentimiento", "material", "transfusion"],
   interconsulta: ["servicios"],
   otra_unidad: ["referencia"],
+  estudio_gabinete: ["servicios", "referencia"],
   hoja_quirurgica: ["hoja_quirurgica"],
   consentimiento: ["consentimiento"],
   material_osteosintesis: ["material"],
@@ -835,6 +836,12 @@ export interface PendienteDeFormato {
   id: string;
   tipo: TipoPendiente;
   descripcion?: string | null;
+  /**
+   * La 4-30-200 que Argus ya redacta (entrega 3): para quién (el dueño de la VPO, Electrodiagnóstico
+   * para el eco) y el motivo (la revaloración con lo que se cumplió). El residente solo la revisa.
+   */
+  para?: string | null;
+  motivo?: string | null;
 }
 
 /**
@@ -903,9 +910,13 @@ export function contenidoInicial<F extends Formato>(
             : tipo === "ecg"
               ? "Cardiología · electrocardiograma"
               : (textoLimpio(pendiente?.descripcion, 120) ?? SERVICIOS_FRECUENTES[0]);
+      const paraDelHilo = textoLimpio(pendiente?.para, 120);
+      const motivoDelHilo = textoLimpio(pendiente?.motivo, 900);
       return {
-        para,
-        motivo: borradorMotivo(datos, para, tipo),
+        para: paraDelHilo ?? para,
+        motivo: motivoDelHilo
+          ? [cirugiaEnTexto(datos), antecedentes(datos), motivoDelHilo].filter(Boolean).join(" ")
+          : borradorMotivo(datos, paraDelHilo ?? para, tipo),
         diagnostico: dxEstancia || undefined,
       } as ContenidoPorFormato[F];
     }

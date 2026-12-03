@@ -537,6 +537,116 @@ export async function anularValoracion(
   );
 }
 
+// ── La valoración que no se suelta (0463) ──────────────────────────────────────
+/** Lo que pidió el valorador, como lo recibe la base (app.hilo_crear_pedidos). */
+export interface PedidoDelHilo {
+  que: string;
+  texto?: string;
+  estudio?: string;
+  formato?: string;
+}
+
+/** Lo que devuelven las respuestas del hilo. */
+export interface RespuestaHilo {
+  vueltaId: string;
+  valoracionId: string | null;
+  fase: string | null;
+  dueno: string | null;
+  hijos: { id: string; tipo: string; descripcion: string | null; nuevo: boolean }[];
+}
+
+function respuestaHilo(x: Json): RespuestaHilo {
+  const r = (x ?? {}) as Record<string, unknown>;
+  return {
+    vueltaId: String(r.vuelta_id ?? ""),
+    valoracionId: typeof r.valoracion_id === "string" ? r.valoracion_id : null,
+    fase: typeof r.fase === "string" ? r.fase : null,
+    dueno: typeof r.dueno === "string" ? r.dueno : null,
+    hijos: Array.isArray(r.hijos) ? (r.hijos as RespuestaHilo["hijos"]) : [],
+  };
+}
+
+const pedidosJson = (p: readonly PedidoDelHilo[]) =>
+  p.map((x) => sinVacios({ ...x })) as unknown as Json;
+
+/** «No apto» con su embudo: la madre sigue viva; nacen los hijos; o pasa a Cardiología. */
+export async function valoracionNoApta(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  d: {
+    motivo: string;
+    siguiente: string;
+    pasaA?: string;
+    pedidos: readonly PedidoDelHilo[];
+    clave?: string;
+  },
+): Promise<RespuestaHilo> {
+  return respuestaHilo(
+    await llamar(
+      cliente,
+      "fn_valoracion_no_apta",
+      sinVacios({
+        p_pendiente: pendienteId,
+        p_motivo: d.motivo,
+        p_siguiente: d.siguiente,
+        p_pasa_a: d.pasaA,
+        p_pedidos: pedidosJson(d.pedidos),
+        p_clave: d.clave,
+      }),
+    ),
+  );
+}
+
+/** «¿Qué contestó Neumología?» de una interconsulta del hilo. */
+export async function contestarInterconsulta(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  d: { respuesta: string; texto?: string; pedidos: readonly PedidoDelHilo[]; clave?: string },
+): Promise<RespuestaHilo> {
+  return respuestaHilo(
+    await llamar(
+      cliente,
+      "fn_contestar_interconsulta",
+      sinVacios({
+        p_pendiente: pendienteId,
+        p_respuesta: d.respuesta,
+        p_texto: d.texto,
+        p_pedidos: pedidosJson(d.pedidos),
+        p_clave: d.clave,
+      }),
+    ),
+  );
+}
+
+/** «Agregar algo que pidieron» y «Todavía no está en condiciones». */
+export async function agregarPedido(
+  cliente: ClienteSupabase,
+  nodoId: string,
+  pedidos: readonly PedidoDelHilo[],
+): Promise<{ hijos: RespuestaHilo["hijos"]; fase: string | null }> {
+  const r = (await llamar(cliente, "fn_agregar_pedido", {
+    p_nodo: nodoId,
+    p_pedidos: pedidosJson(pedidos),
+  })) as Record<string, unknown> | null;
+  return {
+    hijos: Array.isArray(r?.hijos) ? (r.hijos as RespuestaHilo["hijos"]) : [],
+    fase: typeof r?.fase === "string" ? r.fase : null,
+  };
+}
+
+/** Deshace una respuesta (10 min, quien la capturó o el jefe): dice qué se canceló y qué queda. */
+export async function deshacerVuelta(
+  cliente: ClienteSupabase,
+  vueltaId: string,
+): Promise<{ cancelados: string[]; quedan: string[] }> {
+  const r = (await llamar(cliente, "fn_deshacer_vuelta", { p_vuelta: vueltaId })) as Record<
+    string,
+    unknown
+  > | null;
+  const lista = (x: unknown) => (Array.isArray(x) ? x.filter((y) => typeof y === "string") : []);
+  return { cancelados: lista(r?.cancelados), quedan: lista(r?.quedan) };
+}
+
 // ── Pendientes ─────────────────────────────────────────────────────────────────
 /** Pendiente rápido (idempotente: si ya hay uno abierto igual, devuelve ese). */
 export async function crearPendiente(
@@ -1450,7 +1560,7 @@ export async function leerServiciosInterconsulta(cliente: ClienteSupabase): Prom
 }
 
 // ── Programar cirugía (0152, 0451): sin pregunta; «Algo lo detiene» es opcional ──────
-/** Material, tiempo quirúrgico, piel o infección, u otro (estos dos, con texto). */
+/** Material, piel o infección, u otro (estos dos, con texto). */
 export async function detenerProgramar(
   cliente: ClienteSupabase,
   pendienteId: string,
@@ -1473,7 +1583,7 @@ export async function detenerProgramar(
   };
 }
 
-/** Deshace (10 min) o, en «Sin tiempo quirúrgico», quita la detención. */
+/** Deshace la detención (10 min, quien la puso o el jefe). */
 export async function quitarDetencion(
   cliente: ClienteSupabase,
   detencionId: string,

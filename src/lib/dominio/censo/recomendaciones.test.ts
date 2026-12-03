@@ -5,6 +5,7 @@ import {
   evidenciaProgramar,
   leyendaDetencion,
   leyendasDeListo,
+  MOTIVOS_DETENCION,
   recomendacionesDe,
   textoDetencion,
   textoRecomendaciones,
@@ -34,7 +35,6 @@ const det = (d: Partial<DetencionProgramar>): DetencionProgramar => ({
   pendiente_id: "p",
   bloquea: false,
   puede_deshacer: false,
-  puede_quitar: false,
   ...d,
 });
 
@@ -92,12 +92,12 @@ describe("programar sin pregunta (entrega 2)", () => {
     expect(leyendaDetencion(det({}), "2026-12-03T14:00:00Z")).toBe("Espera material · 3 d");
     expect(
       leyendaDetencion(
-        det({ motivo: "tiempo_quirurgico", desde: "2026-12-03T13:00:00Z" }),
+        det({ motivo: "piel_infeccion", desde: "2026-12-03T13:00:00Z" }),
         "2026-12-03T23:00:00Z",
       ),
-    ).toBe("Sin tiempo quirúrgico · hoy");
+    ).toBe("Piel o infección · hoy");
   });
-  it("listo o le falta: protocolo vivo y lo que bloquea; material y tiempo no sacan de Listos", () => {
+  it("listo o le falta: protocolo vivo y lo que bloquea; material no saca de Listos", () => {
     const base = {
       condicion: "listo" as const,
       motivos: [],
@@ -122,7 +122,11 @@ describe("programar sin pregunta (entrega 2)", () => {
         "2026-12-03T14:00:00Z",
       ),
     ).toEqual(["Espera material · 3 d"]);
-    expect(textoDetencion(det({ motivo: "tiempo_quirurgico" }))).toBe("Sin tiempo quirúrgico");
+    // «Sin tiempo quirúrgico» ya no es un motivo (0466).
+    expect(MOTIVOS_DETENCION.map((m) => m.motivo)).toEqual(["material", "piel_infeccion", "otro"]);
+    expect(textoDetencion({ motivo: "material", texto: null })).toBe(
+      MOTIVOS_DETENCION.find((m) => m.motivo === "material")!.titulo,
+    );
   });
   it("la ruta del renglón es la ficha en su pendiente", () => {
     expect(rutaProgramar({ estancia_id: "e", pendiente_id: "p" })).toBe(

@@ -14,7 +14,7 @@ import {
   textoEsperaCama,
   queYDonde,
   estadoProgramar,
-  recomendacionesDe,
+  recomendacionesDeFila,
   textoFuera,
   textoHistorialSalida,
   tiempoEsperaDe,
@@ -104,7 +104,7 @@ export function TarjetaEntrega({
   const recomendaciones =
     p.cirugia?.estado === "programada" ||
     (p.programar && estadoProgramar(p.programar).condicion === "listo")
-      ? recomendacionesDe(p.valoraciones)
+      ? recomendacionesDeFila(p)
       : [];
 
   return (
@@ -270,7 +270,11 @@ export function TarjetaEntrega({
 
       {/* «Qué vigilar» arriba del texto: es lo primero que necesita quien recibe (0330). */}
       {children}
-      <Recomendaciones recomendaciones={recomendaciones} compacta />
+      <Recomendaciones
+        recomendaciones={recomendaciones}
+        compacta
+        titulo={p.cirugia?.estado === "programada" ? "Se opera con recomendaciones" : undefined}
+      />
 
       <div className="flex flex-col gap-1.5">
         {parrafos.map((t, i) => (

@@ -36,7 +36,8 @@ import {
   esDeProtocolo,
   estadoProgramar,
   leyendasDeListo,
-  recomendacionesDe,
+  recomendacionesDeFila,
+  noAptoVigente,
   queYDonde,
   textoHistorialSalida,
   horaCorta,
@@ -47,6 +48,8 @@ import {
   textoVigencia,
   textoEstadoConFecha,
   tiempoDe,
+  enEsperaDelHilo,
+  lineaDelHilo,
   vigenciaEnAtencion,
   type RenglonHistorial,
   type AlertaLab,
@@ -336,13 +339,14 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     // Las preguntas del ingreso se contestan en su hoja de opciones (D1).
     const pregunta = PREGUNTA_DE_PENDIENTE[x.tipo];
     // Pendientes de solicitud (0401): «pedir» se imprime; «recabar» se cierra con el resultado.
-    const tiempo = tiempoDe(x);
+    // La VPO/VPA viva en espera o en la jefatura no se imprime ni se palomea (0462).
+    const tiempo = enEsperaDelHilo(x.hilo) ? null : tiempoDe(x);
     // El médico de base no completa y el jefe asigna primero (decisiones 3 y 5 del 3 dic).
     const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
     const lineaCiclo =
       x.tipo === "programar_cirugia" && p.programar
         ? lineaProgramar(p.programar, abiertaEn)
-        : lineaDelTiempo(x);
+        : (lineaDelHilo(x.hilo) ?? lineaDelTiempo(x));
     return (
       <FilaLista
         key={x.id}
@@ -567,7 +571,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       </span>
     );
 
-  const recomendaciones = recomendacionesDe(p.valoraciones);
+  const recomendaciones = recomendacionesDeFila(p);
 
   return (
     <div className={clases("flex flex-col", enInspector ? "gap-3.5" : "gap-4 pb-4")}>
@@ -596,7 +600,9 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               false,
             )}
           </span>
-          {p.estado_motivo && p.estadoEfectivo === p.estado ? ` · ${p.estado_motivo}` : ""}
+          {p.estado_motivo && (p.estadoEfectivo === p.estado || noAptoVigente(p.valoraciones))
+            ? ` · ${p.estado_motivo}`
+            : ""}
         </p>
         {p.grave ? (
           <p className="flex items-center gap-1.5 text-subencabezado font-semibold text-rojo-texto">

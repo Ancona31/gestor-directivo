@@ -1,11 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { fechaCorta, fechaLarga, fechaNumerica, numero, porcentaje, sumarDias, tituloBitacora } from "./formato";
+import {
+  fechaCorta,
+  fechaLarga,
+  fechaNumerica,
+  numero,
+  porcentaje,
+  sumarDias,
+  tituloBitacora,
+} from "./formato";
 
 describe("formatos de impresión", () => {
   it("título de bitácora dentro del mes, cruzando mes y cruzando año", () => {
     expect(tituloBitacora("2026-11-27")).toBe("Bitácora del 27 al 28 de noviembre de 2026");
-    expect(tituloBitacora("2026-11-30")).toBe("Bitácora del 30 de noviembre al 1 de diciembre de 2026");
-    expect(tituloBitacora("2026-12-31")).toBe("Bitácora del 31 de diciembre de 2026 al 1 de enero de 2027");
+    expect(tituloBitacora("2026-11-30")).toBe(
+      "Bitácora del 30 de noviembre al 1 de diciembre de 2026",
+    );
+    expect(tituloBitacora("2026-12-31")).toBe(
+      "Bitácora del 31 de diciembre de 2026 al 1 de enero de 2027",
+    );
     expect(tituloBitacora("2028-02-28")).toBe("Bitácora del 28 al 29 de febrero de 2028");
   });
 

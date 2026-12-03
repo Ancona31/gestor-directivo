@@ -17,7 +17,7 @@ import { ETIQUETA_PENDIENTE } from "@/lib/dominio/censo/etiquetas";
 import {
   estadoProgramar,
   leyendasDeListo,
-  recomendacionesDe,
+  recomendacionesDeFila,
 } from "@/lib/dominio/censo/recomendaciones";
 import { abreviaturaEspera, detalleEspera, lugarDe } from "@/lib/dominio/censo/espera";
 import { fueraSinCama, textoFuera } from "@/lib/dominio/censo/fuera";
@@ -138,7 +138,7 @@ export function recomendacionImpresa(p: PacienteDelCenso): RecomendacionCenso | 
   const listo = p.programar ? estadoProgramar(p.programar).condicion === "listo" : false;
   const qx = p.cirugia?.estado === "programada" ? textoCirugia(p) : null;
   if (!listo && !qx) return null;
-  const r = recomendacionesDe(p.valoraciones);
+  const r = recomendacionesDeFila(p);
   if (!r.length) return null;
   return {
     id: p.estancia_id,

@@ -9,8 +9,10 @@ import {
   type CatalogosFormato,
   type Contenido,
   type Formato,
+  type PendienteDeFormato,
 } from "@/lib/dominio/formatos";
-import type { TipoPendiente } from "@/lib/dominio/censo/tipos";
+import { redaccionDelHilo } from "@/lib/dominio/censo/hilo";
+import { leerHilos } from "@/lib/datos/censo/lectura";
 import { ErrorFormato, leerCatalogos, leerDatosFormato } from "@/lib/servidor/formatos";
 
 type Resultado<T> = { ok: true; valor: T } | { ok: false; error: string; sesionVencida?: boolean };
@@ -47,15 +49,36 @@ export async function prepararFormatoAccion(
   const s = await capturaVigente();
   if (!s) return SIN_SESION;
   try {
-    let pendiente: { id: string; tipo: TipoPendiente; descripcion: string | null } | null = null;
+    let pendiente: PendienteDeFormato | null = null;
     if (typeof pendienteId === "string" && UUID.test(pendienteId)) {
       const { data } = await s.cliente
         .from("pendientes")
-        .select("id, tipo, descripcion")
+        .select("id, tipo, descripcion, datos")
         .eq("id", pendienteId)
         .eq("estancia_id", estanciaId)
         .maybeSingle();
-      if (data && pendienteAdmiteFormato(data.tipo, formato)) pendiente = data;
+      if (data && pendienteAdmiteFormato(data.tipo, formato)) {
+        // Del hilo de una VPO/VPA viva (0462): la 4-30-200 ya redactada (revaloración, eco…).
+        const delHilo =
+          ["vpo", "vpa", "interconsulta", "estudio_gabinete"].includes(data.tipo) &&
+          formato === "servicios"
+            ? redaccionDelHilo(
+                {
+                  tipo: data.tipo,
+                  descripcion: data.descripcion,
+                  datos: (data.datos ?? {}) as Record<string, unknown>,
+                },
+                (await leerHilos(s.cliente)).nodos.get(data.id),
+              )
+            : null;
+        pendiente = {
+          id: data.id,
+          tipo: data.tipo,
+          descripcion: data.descripcion,
+          para: delHilo?.para,
+          motivo: delHilo?.motivo,
+        };
+      }
     }
     const [datos, catalogos] = await Promise.all([
       leerDatosFormato(s.cliente, estanciaId),

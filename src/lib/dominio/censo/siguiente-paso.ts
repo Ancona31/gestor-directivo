@@ -21,7 +21,7 @@
  */
 import { textoPendiente } from "./etiquetas";
 import { textoCirugiaProgramada } from "./cirugia-programada";
-import { estadoProgramar, recomendacionesDe } from "./recomendaciones";
+import { estadoProgramar, recomendacionesDeFila } from "./recomendaciones";
 import { estadoEfectivo } from "./reglas";
 import type { FilaCenso } from "./fila";
 import type { TipoPendiente } from "./tipos";
@@ -210,7 +210,7 @@ export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
       return {
         accion: "programar",
         texto: "Listo para programar",
-        detalle: recomendacionesDe(f.valoraciones).length
+        detalle: recomendacionesDeFila(f).length
           ? "Con recomendaciones · espera la fecha"
           : "Protocolo completo · espera la fecha",
         accionable: true,

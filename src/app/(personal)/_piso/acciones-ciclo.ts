@@ -2,13 +2,19 @@
 
 import { refresh } from "next/cache";
 import {
+  agregarPedido,
   asignarPendiente,
   capturarValoracion,
+  contestarInterconsulta,
   corregirRecomendaciones,
   decidirPendiente,
   deshacerValoracion,
+  deshacerVuelta,
   ErrorCenso,
   solicitarSinImprimir,
+  valoracionNoApta,
+  type PedidoDelHilo,
+  type RespuestaHilo,
 } from "@/lib/datos/censo";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
 import type { ResultadoValoracion, TipoValoracion } from "@/lib/dominio/censo";
@@ -170,4 +176,103 @@ export async function asignarPendienteAccion(
   return conCaptura((c) =>
     asignarPendiente(c, pendienteId, para, clave && UUID.test(clave) ? clave : undefined),
   );
+}
+
+// ── La valoración que no se suelta (0463) ─────────────────────────────────────
+const QUE = [
+  "laboratorios",
+  "estudio",
+  "interconsulta",
+  "otra_unidad",
+  "indicaciones",
+  "esperar",
+  "otro",
+];
+
+/** Lo pedido, limpio: lo que no se entiende se descarta y la base dice lo que falte. */
+function pedidosLimpios(x: unknown): PedidoDelHilo[] {
+  if (!Array.isArray(x)) return [];
+  return x.slice(0, 12).flatMap((y): PedidoDelHilo[] => {
+    if (!y || typeof y !== "object") return [];
+    const p = y as Record<string, unknown>;
+    if (typeof p.que !== "string" || !QUE.includes(p.que)) return [];
+    return [
+      {
+        que: p.que,
+        texto: limpio(p.texto, 200),
+        estudio:
+          p.estudio === "eco" || p.estudio === "rx" || p.estudio === "especial"
+            ? p.estudio
+            : undefined,
+        formato: p.formato === "servicios" || p.formato === "referencia" ? p.formato : undefined,
+      },
+    ];
+  });
+}
+
+const claveValida = (clave?: string) => (clave && UUID.test(clave) ? clave : undefined);
+
+/** «No apto» con su embudo (¿por qué?, ¿qué sigue?, ¿qué pidió?). */
+export async function valoracionNoAptaAccion(
+  pendienteId: string,
+  d: { motivo: string; siguiente: string; pasaA?: string; pedidos: unknown },
+  clave?: string,
+): Promise<Resultado<RespuestaHilo>> {
+  if (!UUID.test(pendienteId)) return { ok: false, error: "Valoración desconocida." };
+  const motivo = textoEscrito(d.motivo);
+  if (!motivo) return { ok: false, error: "Escribe por qué no es apto." };
+  if (motivo.length > MAX_RECOMENDACIONES)
+    return { ok: false, error: `El motivo cabe en ${MAX_RECOMENDACIONES} letras.` };
+  if (!["revalora", "pasa_a_otro_servicio", "no_candidato"].includes(d.siguiente))
+    return { ok: false, error: "Elige qué sigue." };
+  return conCaptura((c) =>
+    valoracionNoApta(c, pendienteId, {
+      motivo,
+      siguiente: d.siguiente,
+      pasaA: limpio(d.pasaA, 80),
+      pedidos: pedidosLimpios(d.pedidos),
+      clave: claveValida(clave),
+    }),
+  );
+}
+
+/** «¿Qué contestó …?» de una interconsulta del hilo. */
+export async function contestarInterconsultaAccion(
+  pendienteId: string,
+  d: { respuesta: string; texto?: string; pedidos: unknown },
+  clave?: string,
+): Promise<Resultado<RespuestaHilo>> {
+  if (!UUID.test(pendienteId)) return { ok: false, error: "Interconsulta desconocida." };
+  if (!["sin_pendientes", "pidio_y_vuelve", "pidio_y_no_vuelve"].includes(d.respuesta))
+    return { ok: false, error: "Elige qué contestó." };
+  const texto = textoEscrito(d.texto);
+  if (texto && texto.length > MAX_RECOMENDACIONES)
+    return { ok: false, error: `El texto cabe en ${MAX_RECOMENDACIONES} letras.` };
+  return conCaptura((c) =>
+    contestarInterconsulta(c, pendienteId, {
+      respuesta: d.respuesta,
+      texto,
+      pedidos: pedidosLimpios(d.pedidos),
+      clave: claveValida(clave),
+    }),
+  );
+}
+
+/** «Agregar algo que pidieron» y, discreto, «Todavía no está en condiciones». */
+export async function agregarPedidoAccion(
+  nodoId: string,
+  pedidos: unknown,
+): Promise<Resultado<{ hijos: RespuestaHilo["hijos"]; fase: string | null }>> {
+  if (!UUID.test(nodoId)) return { ok: false, error: "Pendiente desconocido." };
+  const limpios = pedidosLimpios(pedidos);
+  if (!limpios.length) return { ok: false, error: "Marca lo que pidió." };
+  return conCaptura((c) => agregarPedido(c, nodoId, limpios));
+}
+
+/** «Deshacer» de una respuesta del hilo: 10 min, quien la capturó o el jefe (la base decide). */
+export async function deshacerVueltaAccion(
+  vueltaId: string,
+): Promise<Resultado<{ cancelados: string[]; quedan: string[] }>> {
+  if (!UUID.test(vueltaId)) return { ok: false, error: "Respuesta desconocida." };
+  return conCaptura((c) => deshacerVuelta(c, vueltaId));
 }
