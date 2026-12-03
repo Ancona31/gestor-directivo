@@ -12,6 +12,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Image, Line, Svg, Text, View } from "@react-pdf/renderer";
 import { PESO, TABULAR } from "../../tipografia";
+import { ajustarTexto, anchoTexto, type TextoAjustado } from "../../ajustar-texto";
 
 export const NEGRO = "#000000";
 /** Gris de los renglones para escribir: se ve en la fotocopia y no compite con la letra. */
@@ -58,6 +59,78 @@ export interface Dibujo {
 const LISO: Dibujo = { blanco: false, denso: false };
 
 // ── Cabecera ───────────────────────────────────────────────────────────────────
+/**
+ * Institución y unidad COMPLETAS en la cabecera (j1): se parten en renglones y reducen la letra
+ * antes que cortarse, sin que el bloque pase de un alto fijo, para que la hoja no crezca. Hoja
+ * completa: el alto del logo (46.5 pt) menos el renglón del servicio. Media hoja (tantos de
+ * estudios y hemoderivados, la más justa): el alto de siempre, un renglón de institución y uno de
+ * unidad. Se elige la combinación de renglones con la letra más grande que cabe; si ninguna cabe
+ * (textos al tope de «Identidad»), la más baja de todas, completa.
+ */
+export function identidadDeFormato(
+  institucion: string,
+  unidad: string,
+  ancho: number,
+  mini: boolean,
+  lado: number,
+) {
+  const tamInst = mini ? 5.6 : 6.6;
+  const tamUnidad = mini ? 9 : 11.5;
+  const minUnidad = mini ? 5.5 : 6.5;
+  const altoMaximo = mini ? tamInst * 1.2 + tamUnidad * 1.15 : lado - (9 * 1.2 + 1) - 1;
+  const alto = (i: TextoAjustado | null, u: TextoAjustado) =>
+    (i ? i.renglones.length * i.tamano * 1.2 : 0) + u.renglones.length * u.tamano * 1.15;
+  type Opcion = { institucion: TextoAjustado | null; unidad: TextoAjustado };
+  let mejor = null as Opcion | null;
+  let masBaja = null as Opcion | null;
+  for (const maxInst of [1, 2, 3])
+    for (const maxUni of [1, 2]) {
+      const i = institucion
+        ? ajustarTexto(institucion.toUpperCase(), ancho, {
+            maximo: tamInst,
+            minimo: 3.6,
+            maxRenglones: maxInst,
+            espaciado: 0.4 / tamInst,
+          })
+        : null;
+      if (i && !i.cabe) continue;
+      let maximo = tamUnidad;
+      let u = ajustarTexto(unidad, ancho, { maximo, minimo: minUnidad, maxRenglones: maxUni });
+      while (u.cabe && alto(i, u) > altoMaximo && u.tamano > minUnidad) {
+        maximo = Math.round((u.tamano - 0.1) * 100) / 100;
+        u = ajustarTexto(unidad, ancho, { maximo, minimo: minUnidad, maxRenglones: maxUni });
+      }
+      if (!u.cabe) continue;
+      const opcion = { institucion: i, unidad: u };
+      if (!masBaja || alto(i, u) < alto(masBaja.institucion, masBaja.unidad)) masBaja = opcion;
+      if (alto(i, u) <= altoMaximo) {
+        const puntos = u.tamano * 10 + (i?.tamano ?? 0);
+        const puntosMejor = mejor
+          ? mejor.unidad.tamano * 10 + (mejor.institucion?.tamano ?? 0)
+          : -1;
+        if (puntos > puntosMejor) mejor = opcion;
+      }
+    }
+  return (
+    mejor ??
+    masBaja ?? {
+      institucion: institucion
+        ? ajustarTexto(institucion.toUpperCase(), ancho, {
+            maximo: tamInst,
+            minimo: 3.6,
+            maxRenglones: 3,
+            espaciado: 0.4 / tamInst,
+          })
+        : null,
+      unidad: ajustarTexto(unidad, ancho, {
+        maximo: tamUnidad,
+        minimo: minUnidad,
+        maxRenglones: 2,
+      }),
+    }
+  );
+}
+
 export function Cabecera({
   titulo,
   clave,
@@ -74,6 +147,28 @@ export function Cabecera({
 }) {
   const lado = mini ? 30 : 46.5;
   const inst = identidad.instituciones.filter(Boolean).slice(0, 3).join(" · ");
+  // Institución y unidad COMPLETAS (j1): se parten en renglones y, si hace falta, reducen la letra
+  // en lugar de cortarse; el ancho es el que dejan el logo y el bloque del título.
+  const tamTitulo = mini ? 10.5 : 12.5;
+  const anchoDerecha = Math.min(
+    mini ? 300 : 248,
+    Math.max(
+      anchoTexto(titulo, tamTitulo),
+      anchoTexto(clave, mini ? 7 : 8, 0.4) +
+        12.7 +
+        (tanto && mini ? 5 + anchoTexto(tanto.toUpperCase(), 6.6, 0.35) : 0),
+      tanto && !mini ? anchoTexto(tanto.toUpperCase(), 6.6, 0.35) : 0,
+    ),
+  );
+  const anchoIdentidad = 612 - 2 * MARGEN.lados - lado - (mini ? 6.75 : 9) - 8 - anchoDerecha;
+  const tamInst = mini ? 5.6 : 6.6;
+  const { institucion: renglonesInst, unidad: renglonesUnidad } = identidadDeFormato(
+    inst,
+    identidad.unidad,
+    anchoIdentidad,
+    mini,
+    lado,
+  );
   return (
     <View
       style={{
@@ -98,30 +193,32 @@ export function Cabecera({
         ) : null}
       </View>
       <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, paddingRight: 8 }}>
-        {inst ? (
+        {renglonesInst?.renglones.map((r, i) => (
           <Text
+            key={i}
             style={{
-              fontSize: mini ? 5.6 : 6.6,
+              fontSize: renglonesInst.tamano,
               fontWeight: PESO.semi,
-              letterSpacing: 0.4,
-              textTransform: "uppercase",
-              maxLines: 2,
+              letterSpacing: 0.4 * (renglonesInst.tamano / tamInst),
+              lineHeight: 1.2,
             }}
           >
-            {inst}
+            {r}
           </Text>
-        ) : null}
-        <Text
-          style={{
-            fontSize: mini ? 9 : 11.5,
-            fontWeight: PESO.semi,
-            lineHeight: 1.15,
-            marginTop: 1,
-            maxLines: 2,
-          }}
-        >
-          {identidad.unidad}
-        </Text>
+        ))}
+        {renglonesUnidad.renglones.map((r, i) => (
+          <Text
+            key={i}
+            style={{
+              fontSize: renglonesUnidad.tamano,
+              fontWeight: PESO.semi,
+              lineHeight: 1.15,
+              marginTop: i === 0 ? 1 : 0,
+            }}
+          >
+            {r}
+          </Text>
+        ))}
         <Text
           style={{ fontSize: mini ? 7.5 : 9, fontWeight: PESO.medio, marginTop: 1, maxLines: 1 }}
         >

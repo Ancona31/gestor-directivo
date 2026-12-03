@@ -9,7 +9,8 @@ import {
 import { formatoDiagnostico } from "@/lib/dominio/censo/diagnostico";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { marcaDePie } from "@/lib/marca";
-import { DocumentoPDF } from "../DocumentoPDF";
+import { ajustarTexto, anchoTexto, guardiaQueCabe } from "../ajustar-texto";
+import { DocumentoPDF, MEDIDAS_HOJA } from "../DocumentoPDF";
 import { fechaCorta, fechaLarga, numero, porcentaje, sumarDias, tituloBitacora } from "../formato";
 import { colorSeguro, textoSobre } from "../membrete";
 import {
@@ -137,6 +138,16 @@ const MEDIDAS: Record<DensidadCenso, Medidas> = {
     escala: 1,
   },
 };
+
+/**
+ * Márgenes de la hoja con estilo (j1, 3 dic): el mínimo que imprime sin recortar una impresora de
+ * oficina, igual en los cuatro lados. La HP Smart Tank 750 del servicio no imprime 3.3 mm (9.4 pt)
+ * por lado; las láser de oficina, ≈ 4.2 mm (12 pt). 14 pt (4.9 mm) deja ese mínimo más ≈ 0.7 mm de
+ * tolerancia de arrastre del papel. La tinta del pie queda a 14 pt del borde (su base, a 13). Lo
+ * que se gana frente a los 20 pt de antes va a la tabla: 12 pt más de ancho y 5 de alto por hoja.
+ * docs/estado/reportes/j1-censo-impreso-centrado.md.
+ */
+export const MARGENES_CENSO = { arriba: 14, lados: 14, abajo: 28, pie: 13 } as const;
 
 /**
  * Medidas de los estilos (propuesta del 2 dic): «Compacto» es exactamente la compacta de siempre;
@@ -1158,6 +1169,50 @@ const CAMPOS_CABECERA: CampoMembreteCenso[] = [
 /** Alto de la cabecera nueva en «Compacto»: el mismo de la de siempre (33 pt + 3 de separación). */
 export const ALTO_CABECERA_CENSO = 33;
 
+/** Ancho del bloque de identidad (institución, unidad, servicio y fecha) en «Compacto». */
+const ANCHO_IDENTIDAD = 208;
+const ESPACIADO_INSTITUCION = 0.25 / 4.7;
+const TAMANO_SELLO = 4.8;
+
+/**
+ * Institución, unidad y servicio que caben COMPLETOS en el bloque de identidad (33 pt × 208 en
+ * «Compacto»), aun con los textos más largos que admite «Identidad de la unidad» (tres renglones de
+ * institución de 90 letras, unidad de 120): cada uno se parte en renglones y, si hace falta, reduce
+ * la letra; la unidad cede primero hasta que todo entra en el alto. El sello «DATOS DE PRUEBA» va a
+ * la derecha del servicio, con su ancho descontado: ya no se encima en el nombre de la unidad.
+ */
+export function identidadQueCabe(
+  institucion: string,
+  unidad: string,
+  servicio: string,
+  sello: string | null,
+  s = 1,
+) {
+  const ancho = ANCHO_IDENTIDAD * s;
+  const alto = ALTO_CABECERA_CENSO * s;
+  const inst = ajustarTexto(institucion.toUpperCase(), ancho, {
+    maximo: 4.7 * s,
+    minimo: 3.4 * s,
+    maxRenglones: 3,
+    espaciado: ESPACIADO_INSTITUCION,
+  });
+  const anchoSello = sello ? anchoTexto(sello, TAMANO_SELLO * s) + (5 + 4) * s : 0;
+  const serv = ajustarTexto(servicio, ancho - anchoSello, {
+    maximo: 5.6 * s,
+    minimo: 4.2 * s,
+    maxRenglones: 1,
+  });
+  const fijo =
+    inst.renglones.length * inst.tamano * 1.15 + 0.6 * s + serv.tamano * 1.15 + 0.6 * s + 0.4 * s;
+  let maximo = 8.2 * s;
+  let uni = ajustarTexto(unidad, ancho, { maximo, minimo: 4.6 * s, maxRenglones: 2 });
+  while (fijo + uni.renglones.length * uni.tamano * 1.1 > alto && maximo > 4.6 * s) {
+    maximo = Math.round((uni.tamano - 0.1) * 100) / 100;
+    uni = ajustarTexto(unidad, ancho, { maximo, minimo: 4.6 * s, maxRenglones: 2 });
+  }
+  return { institucion: inst, unidad: uni, servicio: serv };
+}
+
 /**
  * Cabecera de los estilos nuevos (propuesta del 2 dic, §2): una fila de alto fijo con el hueco del
  * logo, la identidad de la unidad (institución, unidad con el sello de prueba, servicio y
@@ -1187,40 +1242,73 @@ function BloqueCabecera({ datos, k, n }: { datos: DatosCenso; k: Kit; n: PaletaC
     </View>
   );
   const linea = { borderColor: n.rejilla, borderWidth: 0.35 };
+  const id = identidadQueCabe(
+    institucion || "Censo del servicio",
+    m.unidad ?? "Unidad médica",
+    m.servicio ? `${m.servicio} · ${bitacora}` : bitacora,
+    datos.leyenda ?? null,
+    s,
+  );
+  // «Guardia de hoy»: si la lista no cabe en su celda, termina en «y N más» (nunca a media palabra).
+  const anchoCampos =
+    k.anchoTabla - (33 + 5) * s - (ANCHO_IDENTIDAD + 5) * s - (m.imagenDerecha ? (52 + 5) * s : 0);
+  const pesoCampos = campos.reduce((t, x) => t + PESO_CAMPO[x.campo], 0);
+  const anchoValor = (campo: CampoMembreteCenso) =>
+    ((anchoCampos - 0.35 * (campos.length + 1)) * PESO_CAMPO[campo]) / pesoCampos - 3 * s - 0.5;
   return (
     <View style={{ flexDirection: "row", height: alto, marginBottom: 3, alignItems: "stretch" }}>
       <View style={{ marginRight: 5 * s }}>{logo(m.imagenIzquierda, 33)}</View>
-      <View style={{ width: 208 * s, marginRight: 5 * s, justifyContent: "center" }}>
-        <Text
-          style={{
-            fontSize: 4.7 * s,
-            lineHeight: 1.15,
-            fontWeight: PESO.semi,
-            letterSpacing: 0.25 * s,
-            color: n.secundario,
-            marginBottom: 0.6 * s,
-            maxLines: 1,
-          }}
-        >
-          {(institucion || "Censo del servicio").toUpperCase()}
-        </Text>
-        <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 0.6 * s }}>
+      <View style={{ width: ANCHO_IDENTIDAD * s, marginRight: 5 * s, justifyContent: "center" }}>
+        {id.institucion.renglones.map((r, i) => (
           <Text
+            key={i}
             style={{
-              fontSize: 8.2 * s,
+              fontSize: id.institucion.tamano,
+              lineHeight: 1.15,
+              fontWeight: PESO.semi,
+              letterSpacing: id.institucion.tamano * ESPACIADO_INSTITUCION,
+              color: n.secundario,
+              marginBottom: i === id.institucion.renglones.length - 1 ? 0.6 * s : 0,
+            }}
+          >
+            {r}
+          </Text>
+        ))}
+        {id.unidad.renglones.map((r, i) => (
+          <Text
+            key={i}
+            style={{
+              fontSize: id.unidad.tamano,
               lineHeight: 1.1,
               fontWeight: PESO.semi,
               color: n.inst,
-              flexShrink: 1,
-              maxLines: 1,
+              marginBottom: i === id.unidad.renglones.length - 1 ? 0.6 * s : 0,
             }}
           >
-            {m.unidad ?? "Unidad médica"}
+            {r}
+          </Text>
+        ))}
+        {/* El sello de prueba va en su lugar, a la derecha del servicio: nunca encima del nombre. */}
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <Text
+            style={{
+              fontSize: id.servicio.tamano,
+              lineHeight: 1.15,
+              color: n.texto,
+              flexGrow: 1,
+              flexShrink: 1,
+              flexBasis: 0,
+            }}
+          >
+            {id.servicio.cabe && m.servicio ? (
+              <Text style={{ fontWeight: PESO.semi }}>{`${m.servicio} · `}</Text>
+            ) : null}
+            {id.servicio.cabe ? bitacora : id.servicio.renglones[0]}
           </Text>
           {datos.leyenda ? (
             <Text
               style={{
-                fontSize: 4.8 * s,
+                fontSize: TAMANO_SELLO * s,
                 fontWeight: PESO.semi,
                 color: "#FFFFFF",
                 backgroundColor: n.grises ? "#000000" : n.rojo,
@@ -1233,10 +1321,6 @@ function BloqueCabecera({ datos, k, n }: { datos: DatosCenso; k: Kit; n: PaletaC
             </Text>
           ) : null}
         </View>
-        <Text style={{ fontSize: 5.6 * s, lineHeight: 1.15, color: n.texto, maxLines: 1 }}>
-          {m.servicio ? <Text style={{ fontWeight: PESO.semi }}>{`${m.servicio} · `}</Text> : null}
-          {bitacora}
-        </Text>
       </View>
       <View style={{ flexGrow: 1, flexBasis: 0, justifyContent: "center" }}>
         <View style={[{ flexDirection: "row" }, linea, { borderRightWidth: 0 }]}>
@@ -1277,10 +1361,17 @@ function BloqueCabecera({ datos, k, n }: { datos: DatosCenso; k: Kit; n: PaletaC
                 style={[
                   k.e.centro,
                   TABULAR,
-                  { paddingVertical: 1 * s, paddingHorizontal: 1.5 * s, maxLines: 1 },
+                  {
+                    paddingVertical: 1 * s,
+                    paddingHorizontal: 1.5 * s,
+                    // La guardia con un solo nombre que no cabe parte renglón antes que cortarse.
+                    maxLines: campo === "guardia" ? 2 : 1,
+                  },
                 ]}
               >
-                {valor}
+                {campo === "guardia" && valor
+                  ? guardiaQueCabe(valor, anchoValor(campo), k.m.letra, 2)
+                  : valor}
               </Text>
             </View>
           ))}
@@ -1442,7 +1533,8 @@ export function PlantillaCenso({
   const c = n ? coloresDeEstilo(n) : colores(tinta, banda);
   const claves = opciones.columnas ?? COLUMNAS_CENSO_FABRICA;
   const hoja = opciones.tamano ?? "carta";
-  const anchoTabla = (hoja === "oficio" ? 1008 : 792) - 2 * m.margen;
+  const margenes = estilo ? MARGENES_CENSO : null;
+  const anchoTabla = MEDIDAS_HOJA[hoja].largo - 2 * (margenes?.lados ?? m.margen);
   const k: Kit = { m, c, e: crearEstilos(m, c), visibles: new Set(claves), anchoTabla, n };
   const definidas = definirColumnas(k);
   // Encabezados que no chocan (decisión 38): el título que cabe; si es el calendario, dibujado.
@@ -1485,7 +1577,7 @@ export function PlantillaCenso({
   );
   const fueraSinCama = numerar(resto.filter((p) => ubicacion(p) === "fuera"));
   const tituloGrupo: EstiloPDF | undefined = n ? { color: n.grupo.texto } : undefined;
-  const grupos: GrupoPDF<FilaCenso>[] = [
+  const porGrupos: GrupoPDF<FilaCenso>[] = [
     {
       titulo: `Graves · ${graves.length}`,
       filas: graves,
@@ -1505,6 +1597,18 @@ export function PlantillaCenso({
       estiloTitulo: tituloGrupo,
     },
   ].filter((g) => g.filas.length > 0);
+  // «Como en pantalla» (3 dic, punto 3): una lista en el orden recibido, sin reagrupar ni
+  // reordenar, numerada de corrido; los graves conservan su marca en la fila y su contador.
+  if (opciones.comoEnPantalla) num = 0;
+  const grupos: GrupoPDF<FilaCenso>[] = opciones.comoEnPantalla
+    ? [
+        {
+          titulo: `${opciones.comoEnPantalla} · ${datos.pacientes.length}`,
+          filas: numerar(datos.pacientes),
+          estiloTitulo: tituloGrupo,
+        },
+      ].filter((g) => g.filas.length > 0)
+    : porGrupos;
 
   const encabezadoPersonal: EncabezadoPDF | undefined = n
     ? {
@@ -1548,6 +1652,7 @@ export function PlantillaCenso({
       tamano={hoja}
       orientacion="horizontal"
       margen={m.margen}
+      margenes={margenes ?? undefined}
       tamanoLetra={m.letra}
       variante="sinEncabezado"
       monocromo={n ? n.grises : tinta !== "color"}

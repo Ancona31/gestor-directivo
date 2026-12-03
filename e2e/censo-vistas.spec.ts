@@ -225,6 +225,71 @@ test("imprimir = lo que está en pantalla: con filtro, la leyenda «Viendo N de 
   expect(textoOficial).toContain("Paciente Prueba Vistas 1");
 });
 
+test("Filas «Como en pantalla»: «Mi vista» por cama sale en el orden de la tabla; «Por grupos», con sus grupos", async ({
+  page,
+}) => {
+  const { j, nombres } = await escenario();
+  await entrarPersona(page, j, j.residente);
+  await abrirCenso(page);
+  await pestana(page, "Mi vista");
+  // Ordenar «Mi vista» por Cama, de la Z a la A (V-3, V-2, V-1).
+  await page.getByRole("button", { name: /^Filtrar y ordenar Cama/ }).click();
+  await page.getByRole("button", { name: "Z → A" }).click();
+  await page.keyboard.press("Escape");
+  const enTabla = async () =>
+    (await filas(page).allInnerTexts()).map((t) => nombres.find((n) => t.includes(n))!);
+  await expect.poll(enTabla).toEqual([...nombres].reverse());
+  const ordenTabla = await enTabla();
+
+  // El modal abre en «Como en pantalla» en «Mi vista» y lo pide así.
+  const [peticion] = await Promise.all([
+    page.waitForRequest((r) => r.url().endsWith("/api/censo/impreso") && r.method() === "POST"),
+    page.getByRole("button", { name: "Imprimir censo" }).click(),
+  ]);
+  const cuerpo = peticion.postDataJSON() as { opciones: { filas: string } };
+  expect(cuerpo.opciones.filas).toBe("pantalla");
+  const modal = page.getByRole("dialog", { name: "Imprimir censo" });
+  await expect(
+    modal
+      .getByRole("radiogroup", { name: "Filas" })
+      .getByRole("radio", { name: "Como en pantalla" }),
+  ).toBeChecked();
+  await expect(modal.locator("[data-ayuda-filas]")).toContainText("mismo orden que tu censo");
+  const pdf = textoPDF(
+    await (await page.request.post("/api/censo/impreso", { data: cuerpo })).body(),
+  );
+  // El nombre parte renglón en su celda: «Vistas N» basta para ubicar cada fila.
+  const enPDF = ordenTabla.map((n) =>
+    pdf.search(new RegExp(`Vistas ${/Vistas (\d)/.exec(n)![1]}\\b`)),
+  );
+  expect(enPDF.every((i) => i >= 0)).toBe(true);
+  expect([...enPDF].sort((a, b) => a - b)).toEqual(enPDF);
+  expect(pdf).toContain("Por cama (descendente) · 3");
+  expect(pdf).not.toMatch(/En piso ·|Graves ·/);
+
+  // «Por grupos»: los grupos de siempre; la elección se recuerda para «Mi vista».
+  const [otra] = await Promise.all([
+    page.waitForRequest((r) => r.url().endsWith("/api/censo/impreso") && r.method() === "POST"),
+    modal
+      .getByRole("radiogroup", { name: "Filas" })
+      .getByRole("radio", { name: "Por grupos" })
+      .check({ force: true }),
+  ]);
+  const cuerpoGrupos = otra.postDataJSON() as { opciones: { filas: string } };
+  expect(cuerpoGrupos.opciones.filas).toBe("grupos");
+  const grupos = textoPDF(
+    await (await page.request.post("/api/censo/impreso", { data: cuerpoGrupos })).body(),
+  );
+  expect(grupos).toContain("En piso · 3");
+  await expect
+    .poll(() =>
+      psql(`select v.impreso_filas ->> 'mi_vista'
+              from public.vistas_de_censo v join public.personal p on p.id = v.personal_id
+             where p.nombre_completo = '${j.residente}'`),
+    )
+    .toBe("grupos");
+});
+
 test("«Tarea» del jefe: apagada de fábrica, se prende desde «Columnas»", async ({ page }) => {
   const { j } = await escenario();
   await entrarJefe(page, j);

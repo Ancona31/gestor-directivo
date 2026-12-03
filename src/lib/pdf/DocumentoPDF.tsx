@@ -8,7 +8,7 @@ import { FUENTE, PESO, prepararTipografia } from "./tipografia";
 
 prepararTipografia();
 
-export type TamanoHoja = "carta" | "oficio";
+export type TamanoHoja = "carta" | "oficio" | "a4";
 export type Orientacion = "vertical" | "horizontal";
 
 export interface DocumentoPDFProps {
@@ -25,6 +25,12 @@ export interface DocumentoPDFProps {
   orientacion?: Orientacion;
   /** Margen de página en puntos (72 pt = 1 in). Por omisión, 36. */
   margen?: number;
+  /**
+   * Márgenes explícitos (sustituyen los que se derivan de `margen`): arriba, a los lados, dónde
+   * termina el contenido abajo y a qué altura del borde va la base del pie. Para el censo, que usa
+   * el mínimo que imprime una impresora de oficina sin recortar.
+   */
+  margenes?: { arriba: number; lados: number; abajo: number; pie: number };
   /** Tamaño base del texto en puntos. Por omisión, 9. */
   tamanoLetra?: number;
   /**
@@ -53,7 +59,14 @@ export interface DocumentoPDFProps {
   children: ReactNode;
 }
 
-const TAMANOS = { carta: "LETTER", oficio: "LEGAL" } as const;
+const TAMANOS = { carta: "LETTER", oficio: "LEGAL", a4: "A4" } as const;
+
+/** Lado largo y corto de cada hoja en puntos (A4 = 297 × 210 mm). */
+export const MEDIDAS_HOJA: Record<TamanoHoja, { largo: number; corto: number }> = {
+  carta: { largo: 792, corto: 612 },
+  oficio: { largo: 1008, corto: 612 },
+  a4: { largo: 841.89, corto: 595.28 },
+};
 
 const e = StyleSheet.create({
   encabezado: { marginBottom: 8 },
@@ -128,6 +141,7 @@ export function DocumentoPDF({
   tamano = "carta",
   orientacion = "vertical",
   margen = 36,
+  margenes,
   tamanoLetra = 9,
   variante = "normal",
   complementoEncabezado,
@@ -165,9 +179,9 @@ export function DocumentoPDF({
           fontFamily: FUENTE,
           fontSize: tamanoLetra,
           color: TINTA.principal,
-          paddingTop: compacta ? margen : margen - 6,
-          paddingBottom: compacta ? margen + 7 : margen + 10,
-          paddingHorizontal: margen,
+          paddingTop: margenes ? margenes.arriba : compacta ? margen : margen - 6,
+          paddingBottom: margenes ? margenes.abajo : compacta ? margen + 7 : margen + 10,
+          paddingHorizontal: margenes ? margenes.lados : margen,
         }}
       >
         {variante === "compacta" ? (
@@ -251,7 +265,9 @@ export function DocumentoPDF({
             compacta ? c.pie : {},
             pieMono,
             colorPie ? { borderTopColor: colorPie } : {},
-            { left: margen, right: margen, bottom: compacta ? margen - 8 : margen - 14 },
+            margenes
+              ? { left: margenes.lados, right: margenes.lados, bottom: margenes.pie }
+              : { left: margen, right: margen, bottom: compacta ? margen - 8 : margen - 14 },
           ]}
         >
           <Text>{sinEncabezado ? `${titulo} · ${generado}` : generado}</Text>

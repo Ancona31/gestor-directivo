@@ -8,16 +8,22 @@ import {
   contextoVista,
   describirFiltros,
   describirRapidos,
+  nombreFiltro,
   normalizarPresentacion,
   SIN_FILTROS_RAPIDOS,
+  valorOrden,
   vistaDesdeOficial,
+  type OrdenFilas,
   type PresentacionImpreso,
 } from "@/lib/dominio/censo/vista";
+import { porTiempoDeEspera } from "@/lib/dominio/censo/espera";
+import { ordenarFilas } from "@/componentes/ui/tabla-orden";
 import { leerGuardiaEn } from "@/lib/datos/guardias";
 import { leerEstiloImpreso } from "@/lib/datos/censo/estilo-impreso";
 import {
   COLUMNAS_PREAJUSTE,
   ESTILO_IMPRESO_FABRICA,
+  filasDePestana,
   normalizarOpcionesImpreso,
   type OpcionesImpreso,
 } from "@/lib/dominio/censo/opciones-impreso";
@@ -51,7 +57,7 @@ export const OPCIONES_IMPRESO: OpcionesCenso = {
 /** Las opciones elegidas, en lo que entiende la plantilla. */
 export function opcionesDePlantilla(o: OpcionesImpreso): OpcionesCenso {
   return {
-    tamano: "carta",
+    tamano: o.papel,
     estilo: o.estilo,
     grises: o.color === "grises",
     letra: o.tamano,
@@ -63,6 +69,38 @@ export function opcionesDePlantilla(o: OpcionesImpreso): OpcionesCenso {
 export function contarHojasPDF(pdf: Uint8Array): number {
   const texto = Buffer.from(pdf).toString("latin1");
   return texto.match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length ?? 0;
+}
+
+/** La tabla de escritorio de la pestaña oficial abre ordenada por estado (graves primero). */
+const ORDEN_OFICIAL: OrdenFilas = { clave: "estado", direccion: "asc" };
+
+/**
+ * Los pacientes en el orden exacto de la tabla de escritorio (Censo.tsx): lo que deja
+ * `aplicarPresentacion` y, con el filtro «En espera de cama», antes por tiempo de espera, como la
+ * pantalla; después, el orden de la columna (orden estable, el mismo `ordenarFilas`).
+ */
+export function enOrdenDePantalla<P extends Parameters<typeof aplicarPresentacion>[0][number]>(
+  pacientes: readonly P[],
+  rapidos: Parameters<typeof aplicarPresentacion>[1]["rapidos"],
+  filtros: Parameters<typeof aplicarPresentacion>[1]["filtros"],
+  orden: OrdenFilas | null,
+  ctx: Parameters<typeof aplicarPresentacion>[2],
+): P[] {
+  if (rapidos.estado !== "espera")
+    return aplicarPresentacion(pacientes, { rapidos, filtros, ordenFilas: orden }, ctx);
+  const enEspera = porTiempoDeEspera(
+    aplicarPresentacion(pacientes, { rapidos, filtros, ordenFilas: null }, ctx),
+  );
+  return orden
+    ? ordenarFilas(enEspera, (x) => valorOrden(orden.clave, x, ctx), orden.direccion)
+    : enEspera;
+}
+
+/** El único renglón de título de «Como en pantalla»: «Por cama», «Por días (descendente)»… */
+export function criterioDeOrden(orden: OrdenFilas | null): string {
+  if (!orden) return "Como en pantalla";
+  const nombre = `Por ${nombreFiltro(orden.clave).toLowerCase()}`;
+  return orden.direccion === "desc" ? `${nombre} (descendente)` : nombre;
 }
 
 /** Mientras la plataforma solo tenga datos ficticios, como el aviso de la pantalla del censo. */
@@ -166,11 +204,21 @@ export async function generarCensoImpreso(
   // «Sin filtros» (opción del modal): todos los pacientes, en el orden de la vista.
   const rapidos = opciones.filtros ? presentacion.rapidos : SIN_FILTROS_RAPIDOS;
   const filtrosColumnas = opciones.filtros ? (vista?.filtros ?? {}) : {};
-  const filtrados = aplicarPresentacion(
-    censo.pacientes,
-    { rapidos, filtros: filtrosColumnas, ordenFilas: vista?.ordenFilas ?? null },
-    ctx,
-  );
+  // Filas (3 dic, punto 3): «pantalla» = una lista en el orden exacto de la tabla de escritorio;
+  // «grupos» = los grupos de siempre. Sin elección en el pedido: lo de esa pestaña.
+  const filas = opciones.filas ?? filasDePestana(presentacion.pestana, estiloGuardado?.filas);
+  const comoEnPantalla = filas === "pantalla";
+  // El orden de la pantalla: en «Mi vista», el suyo (o ninguno); en la oficial, la tabla abre por
+  // estado (su `ordenInicial`). Con «En espera de cama», antes el que lleva más tiempo (como la
+  // pantalla, que ordena así lo filtrado y después por la columna).
+  const ordenPantalla: OrdenFilas | null = vista ? vista.ordenFilas : ORDEN_OFICIAL;
+  const filtrados = comoEnPantalla
+    ? enOrdenDePantalla(censo.pacientes, rapidos, filtrosColumnas, ordenPantalla, ctx)
+    : aplicarPresentacion(
+        censo.pacientes,
+        { rapidos, filtros: filtrosColumnas, ordenFilas: vista?.ordenFilas ?? null },
+        ctx,
+      );
   const total = censo.pacientes.length;
   const enPalabras = [...describirRapidos(rapidos, ctx), ...describirFiltros(filtrosColumnas)];
   const filtro =
@@ -191,8 +239,10 @@ export async function generarCensoImpreso(
       ahora,
       leyenda: LEYENDA_IMPRESO,
       medicos: ctx.medicos,
-      // «Mi vista» ordenada por una columna (no por estado): en ese orden; si no, por cama.
-      ordenarPorCama: !(vista?.ordenFilas && vista.ordenFilas.clave !== "estado"),
+      // «Como en pantalla»: tal cual. Por grupos: «Mi vista» ordenada por una columna (no por
+      // estado) en ese orden; si no, por cama.
+      ordenarPorCama:
+        !comoEnPantalla && !(vista?.ordenFilas && vista.ordenFilas.clave !== "estado"),
       filtro,
       vista: vista ? "Mi vista (vista personal, no la oficial)" : null,
       identidad: identidad
@@ -213,6 +263,7 @@ export async function generarCensoImpreso(
   const deLaPlantilla = opcionesPlantilla ?? opcionesDePlantilla(opciones);
   const conOrden: OpcionesCenso = {
     ...deLaPlantilla,
+    comoEnPantalla: comoEnPantalla ? criterioDeOrden(ordenPantalla) : null,
     columnas:
       deLaPlantilla.columnas ??
       (vista
@@ -236,7 +287,7 @@ export async function generarCensoImpreso(
     pacientes: datos.pacientes.length,
     total,
     hojas: contarHojasPDF(pdf),
-    opciones,
+    opciones: { ...opciones, filas },
     tiempos: {
       lectura: Math.round(t1 - t0),
       censo: Math.round(tCenso),

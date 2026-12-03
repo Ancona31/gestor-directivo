@@ -3,8 +3,15 @@
 import { ErrorVista, guardarMiVista, guardarPestana } from "@/lib/datos/censo/vista";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { normalizarVista, vistaDesdeOficial, type PestanaCenso } from "@/lib/dominio/censo/vista";
-import { ErrorEstiloImpreso, guardarMiEstiloImpreso } from "@/lib/datos/censo/estilo-impreso";
-import { normalizarEstiloImpreso } from "@/lib/dominio/censo/opciones-impreso";
+import {
+  ErrorEstiloImpreso,
+  guardarMiEstiloImpreso,
+  guardarMisFilasImpreso,
+} from "@/lib/datos/censo/estilo-impreso";
+import {
+  normalizarEstiloImpreso,
+  normalizarFilasPorPestana,
+} from "@/lib/dominio/censo/opciones-impreso";
 
 export type ResultadoVista = { ok: true } | { ok: false; error: string };
 
@@ -57,6 +64,23 @@ export async function guardarEstiloImpresoAccion(estilo: unknown): Promise<Resul
     return {
       ok: false,
       error: e instanceof ErrorEstiloImpreso ? e.message : "No se pudo recordar tu estilo.",
+    };
+  }
+}
+
+/**
+ * Recuerda «Filas» (como en pantalla o por grupos) de quien llama, por pestaña (0430). null =
+ * lo de cada pestaña. Solo pestañas y valores de la lista; la base vuelve a validarlo.
+ */
+export async function guardarFilasImpresoAccion(filas: unknown): Promise<ResultadoVista> {
+  const limpio = filas === null ? null : normalizarFilasPorPestana(filas);
+  try {
+    await guardarMisFilasImpreso(await clienteServidor(), limpio);
+    return { ok: true };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof ErrorEstiloImpreso ? e.message : "No se pudo recordar tus filas.",
     };
   }
 }

@@ -367,8 +367,8 @@ export interface OpcionesCenso {
   tinta?: TintaCenso;
   /** Columnas visibles en su orden. Por omisión, las de fábrica de la densidad. */
   columnas?: readonly ColumnaCenso[];
-  /** Por omisión, carta. Oficio da más ancho para texto largo. */
-  tamano?: "carta" | "oficio";
+  /** Por omisión, carta. Oficio da más ancho para texto largo; A4 para la impresora que lo tiene. */
+  tamano?: "carta" | "oficio" | "a4";
   /**
    * Estilo de la propuesta del 2 dic (banda, barra, tinta): cabecera nueva del mismo alto, jerarquía
    * y marcas sobre la misma rejilla. Con estilo, `densidad` y `tinta` no cuentan (los sustituyen
@@ -379,4 +379,11 @@ export interface OpcionesCenso {
   grises?: boolean;
   /** Con estilo: «compacto» (el de siempre, 5.3 pt), «normal» o «grande». */
   letra?: TamanoLetraCenso;
+  /**
+   * Filas «como en pantalla» (decisión del 3 dic, punto 3): una sola lista con los pacientes en el
+   * orden en que llegan (el de la pantalla), numerados de corrido, con este criterio como único
+   * renglón de título («Por cama», «Como en pantalla»; la plantilla añade « · N»). Sin esto, por
+   * grupos (graves, en piso, en cama de otro servicio, en espera de cama, fuera de la unidad).
+   */
+  comoEnPantalla?: string | null;
 }
