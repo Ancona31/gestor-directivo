@@ -10,7 +10,10 @@ import {
   dependenciasDe,
   destinoElegido,
   egresaDeVerdad,
+  egresoPorMotivo,
   egresoPrecargado,
+  esMotivoSinCirugia,
+  sinCirugiaDelEgreso,
   egresoSinRevision,
   faltaContestar,
   fechasProximas,
@@ -20,7 +23,6 @@ import {
   pasosCama,
   pasosDestino,
   pasosEgreso,
-  pasosEstado,
   AHORA_EGRESO,
   diasDelEgreso,
   horaDelDia,
@@ -28,8 +30,6 @@ import {
   textoHoraEgreso,
   pasosSalida,
   planEgreso,
-  planEstado,
-  SEGUN_PROTOCOLO,
   planSalida,
   planTercerNivel,
   textoConfirmarEgreso,
@@ -499,54 +499,79 @@ describe("entrega: laboratorios de la guardia", () => {
   });
 });
 
-describe("cambiar estado a mano", () => {
-  const valores = (p: ReturnType<typeof pasosEstado>[number]) =>
-    (p.opciones ?? []).map((o) => o.valor);
-
-  it("un solo paso; no ofrece el estado actual ni «según su protocolo» si ya lo calcula el semáforo", () => {
-    expect(ids(pasosEstado({}, "recien_ingresado"))).toEqual(["estado"]);
-    expect(valores(pasosEstado({}, "recien_ingresado")[0])).toEqual([
-      "en_evolucion",
-      "prealta",
-      "listo_para_alta",
-      "alta_demorada",
+describe("candado de alta: ¿por qué se va sin operarse? (0421)", () => {
+  it("alta demorada con el protocolo abierto: primero el motivo; voluntaria y traslado siguen al egreso", () => {
+    expect(ids(pasosAltaDemorada({}, true))).toEqual(["sin_cirugia", "causa"]);
+    expect(ids(pasosAltaDemorada({ sin_cirugia: "manejo_conservador" }, true))).toEqual([
+      "sin_cirugia",
+      "causa",
     ]);
-    expect(valores(pasosEstado({}, "listo_para_programar")[0])).not.toContain(SEGUN_PROTOCOLO);
-    const desdeEvolucion = valores(pasosEstado({}, "en_evolucion")[0]);
-    expect(desdeEvolucion).toContain(SEGUN_PROTOCOLO);
-    expect(desdeEvolucion).not.toContain("en_evolucion");
-    expect(pasosEstado({}, "en_evolucion")[0].ayuda).toContain("Ahora: En evolución");
-  });
-
-  it("listo para alta y prealta guardan sin motivo", () => {
-    expect(planEstado({ estado: "listo_para_alta" })).toEqual({
-      estado: "listo_para_alta",
-      motivo: null,
-    });
-    expect(ids(pasosEstado({ estado: "prealta" }, "en_evolucion"))).toEqual(["estado"]);
-  });
-
-  it("en evolución pide motivo (un toque u «Otro motivo» escrito)", () => {
-    expect(ids(pasosEstado({ estado: "en_evolucion" }, "listo_para_alta"))).toEqual([
-      "estado",
-      "motivo",
+    expect(ids(pasosAltaDemorada({ sin_cirugia: "alta_voluntaria" }, true))).toEqual([
+      "sin_cirugia",
     ]);
-    expect(planEstado({ estado: "en_evolucion", motivo: "Manejo médico" })).toEqual({
-      estado: "en_evolucion",
-      motivo: "Manejo médico",
-    });
-    const a = { estado: "en_evolucion", motivo: OTRA, motivo_txt: " Cultivo " };
-    expect(ids(pasosEstado(a, "listo_para_alta"))).toEqual(["estado", "motivo", "motivo_txt"]);
-    expect(planEstado(a).motivo).toBe("Cultivo");
+    const paso = pasosAltaDemorada({}, true)[0];
+    expect(paso.opciones?.map((o) => [o.valor, !!o.inmediata])).toEqual([
+      ["manejo_conservador", false],
+      ["alta_voluntaria", true],
+      ["traslado", true],
+    ]);
+    expect(egresoPorMotivo("traslado")).toBe("traslado");
+    expect(egresoPorMotivo("manejo_conservador")).toBeNull();
+    expect(esMotivoSinCirugia("porque si")).toBe(false);
   });
 
-  it("alta demorada reusa las causas del embudo de alta demorada, dependientes del estado", () => {
-    const pasos = pasosEstado({ estado: "alta_demorada" }, "listo_para_alta");
-    expect(ids(pasos)).toEqual(["estado", "causa"]);
-    expect(pasos[1].depende).toBe("estado");
-    expect(planEstado({ estado: "alta_demorada", causa: "Papeleo" })).toEqual({
-      estado: "alta_demorada",
-      motivo: "Papeleo",
-    });
+  it("«Ya puede irse» con el protocolo abierto ya no guarda en un toque: pregunta el motivo", () => {
+    const u = pasosActualizar(null, "Manejo médico", {}, true)[0];
+    expect(u.opciones?.find((o) => o.valor === "puede_irse")?.inmediata).toBe(false);
+    expect(u.opciones?.find((o) => o.valor === "sigue_igual")?.inmediata).toBe(true);
+    expect(ids(pasosActualizar(null, "Manejo médico", { u: "puede_irse" }, true))).toEqual([
+      "u",
+      "sin_cirugia",
+    ]);
+    expect(ids(pasosActualizar(null, "Manejo médico", { u: "puede_irse" }, false))).toEqual(["u"]);
+  });
+
+  it("egreso de alta con el protocolo abierto pide el motivo; voluntaria y traslado lo cierran solos", () => {
+    const c: ContextoEgreso = {
+      ...egreso,
+      protocoloPendiente: true,
+      pendientes: [
+        { id: "p1", texto: "Electrocardiograma", protocolo: true },
+        { id: "p2", texto: "Curación", protocolo: false },
+      ],
+    };
+    const alta = { tipo: "alta", medio: "propios_medios", hora: AHORA_EGRESO };
+    expect(ids(pasosEgreso(alta, c, {}))).toContain("sin_cirugia");
+    expect(sinCirugiaDelEgreso(alta, c)).toBeNull();
+    const conservador = { ...alta, sin_cirugia: "manejo_conservador" };
+    expect(sinCirugiaDelEgreso(conservador, c)).toBe("manejo_conservador");
+    // Los del protocolo ya no se preguntan: se cierran con el motivo.
+    expect(pasosEgreso(conservador, c, {}).find((p) => p.id === "pend")?.pregunta).toBe(
+      "Tiene 1 pendiente abierto",
+    );
+    const voluntaria = { tipo: "alta_voluntaria", medio: "propios_medios", hora: AHORA_EGRESO };
+    expect(ids(pasosEgreso(voluntaria, c, {}))).not.toContain("sin_cirugia");
+    expect(planEgreso(voluntaria, c).sinCirugia).toBe("alta_voluntaria");
+    expect(planEgreso({ ...voluntaria, pend: "no_aplican" }, c).pendientes).toBe("no_aplican");
+    // Sin protocolo pendiente, nada cambia.
+    expect(planEgreso(voluntaria, egreso).sinCirugia).toBeUndefined();
+  });
+
+  it("«Alta voluntaria» del menú «Más»: el egreso con ese tipo ya elegido", () => {
+    const pre = egresoPrecargado("en_evolucion", "alta_voluntaria");
+    expect(pre).toEqual({ tipo: "alta_voluntaria", hora: AHORA_EGRESO });
+    const pasos = pasosEgreso(pre, egreso, pre);
+    expect(pasos.find((p) => p.id === "medio")?.enlacePie?.texto).toBe("Cambiar tipo de egreso");
+  });
+});
+
+describe("actualizar hoy a quien ya puede irse (0422)", () => {
+  it("listo para alta o alta demorada: sin «Ya puede irse», con «Empeoró» que lo regresa", () => {
+    const u = pasosActualizar(null, null, {}, false, "alta_demorada")[0];
+    expect(u.opciones?.map((o) => o.valor)).toEqual(["sigue_igual", "mejoro", "empeoro"]);
+    expect(u.opciones?.find((o) => o.valor === "empeoro")?.descripcion).toBe(
+      "Regresa a «en evolución»",
+    );
+    expect(u.ayuda).toContain("Alta demorada");
   });
 });

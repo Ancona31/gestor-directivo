@@ -14,19 +14,29 @@ import type { EstiloImpresoGuardado } from "@/lib/datos/censo/estilo-impreso";
 import {
   COLORES,
   ESTILOS,
+  FILAS,
+  filasDePestana,
   ETIQUETA_COLOR,
   ETIQUETA_COLUMNAS,
   ETIQUETA_ESTILO,
+  ETIQUETA_FILAS,
+  ETIQUETA_PAPEL,
   ETIQUETA_TAMANO,
+  MEDIDA_PAPEL,
   mismoEstilo,
+  PAPEL_EN_EL_DIALOGO,
+  PAPELES,
   PREAJUSTES_COLUMNAS,
   TAMANOS,
   textoPacientesImpreso,
   type EstiloImpreso,
+  type FilasImpreso,
+  type FilasPorPestana,
   type OpcionesImpreso,
 } from "@/lib/dominio/censo/opciones-impreso";
+import { AvisoPapel } from "../_piso/AvisoPapel";
 import { usePiso } from "../_piso/contexto";
-import { guardarEstiloImpresoAccion } from "./acciones-vista";
+import { guardarEstiloImpresoAccion, guardarFilasImpresoAccion } from "./acciones-vista";
 import {
   descargar,
   entregaPara,
@@ -78,6 +88,11 @@ export function useModalImprimir({
   useEffect(() => {
     presentacionActual.current = presentacion;
   }, [presentacion]);
+  // «Filas» (3 dic, punto 3): lo último de la persona en cada pestaña; si no, «Como en pantalla»
+  // en «Mi vista» y «Por grupos» en la oficial. No es de la jefatura.
+  const [filasElegidas, setFilasElegidas] = useState<FilasPorPestana>(() => estilo.filas ?? {});
+  const filasActuales = useRef(filasElegidas);
+  const filas = filasDePestana(presentacion.pestana, filasElegidas);
   const marco = useRef<HTMLIFrameElement>(null);
 
   // La URL del PDF vive lo que la vista previa: se libera al cambiarla o al salir del censo.
@@ -97,7 +112,11 @@ export function useModalImprimir({
     setCargando(true);
     setError(null);
     try {
-      const v = await pedirVistaPrevia(presentacionActual.current, o, c.signal);
+      const conFilas: OpcionesImpreso = {
+        ...o,
+        filas: o.filas ?? filasDePestana(presentacionActual.current.pestana, filasActuales.current),
+      };
+      const v = await pedirVistaPrevia(presentacionActual.current, conFilas, c.signal);
       if (c.signal.aborted) return;
       const url = URL.createObjectURL(v.blob);
       if (urlActual.current) URL.revokeObjectURL(urlActual.current);
@@ -139,16 +158,25 @@ export function useModalImprimir({
     // Estilo, color o tamaño: la app recuerda la última elección de cada quien (0360).
     if (
       estilo.editable &&
-      ("estilo" in cambio || "color" in cambio || "tamano" in cambio) &&
+      ("estilo" in cambio || "color" in cambio || "tamano" in cambio || "papel" in cambio) &&
       !mismoEstilo(nuevas, opciones)
     ) {
       const propio: EstiloImpreso = {
         estilo: nuevas.estilo,
         color: nuevas.color,
         tamano: nuevas.tamano,
+        papel: nuevas.papel,
       };
       void guardarEstiloImpresoAccion(mismoEstilo(propio, estilo.servicio) ? null : propio);
     }
+  };
+
+  const cambiarFilas = (v: FilasImpreso) => {
+    const nuevas = { ...filasElegidas, [presentacion.pestana]: v };
+    filasActuales.current = nuevas;
+    setFilasElegidas(nuevas);
+    void generar({ ...opciones, filas: v });
+    if (estilo.editable) void guardarFilasImpresoAccion(nuevas);
   };
 
   const comoLaJefatura = () => {
@@ -158,8 +186,14 @@ export function useModalImprimir({
       columnas: "pantalla",
     };
     setOpciones(nuevas);
+    // Las filas vuelven a lo de cada pestaña.
+    filasActuales.current = {};
+    setFilasElegidas({});
     void generar(nuevas);
-    if (estilo.editable) void guardarEstiloImpresoAccion(null);
+    if (estilo.editable) {
+      void guardarEstiloImpresoAccion(null);
+      void guardarFilasImpresoAccion(null);
+    }
   };
 
   const visor = abierto && hayVisorPDF();
@@ -200,7 +234,9 @@ export function useModalImprimir({
   };
 
   const distintoDeJefatura =
-    !mismoEstilo(opciones, estilo.servicio) || opciones.columnas !== "pantalla";
+    !mismoEstilo(opciones, estilo.servicio) ||
+    opciones.columnas !== "pantalla" ||
+    filas !== filasDePestana(presentacion.pestana, null);
   const etiquetaPrincipal = visor || pantalla === "telefono" ? "Imprimir" : "Descargar";
 
   const resumen = vista ? (
@@ -317,6 +353,24 @@ export function useModalImprimir({
                 </button>
               </p>
             ) : null}
+            {visor && pantalla === "escritorio" ? (
+              <AvisoPapel
+                papel={ETIQUETA_PAPEL[opciones.papel]}
+                enElDialogo={PAPEL_EN_EL_DIALOGO[opciones.papel]}
+                medida={MEDIDA_PAPEL[opciones.papel]}
+                orientacion="horizontal"
+              />
+            ) : null}
+            {fila(
+              "Papel",
+              <ControlSegmentado
+                etiqueta="Papel"
+                anchoCompleto
+                valor={opciones.papel}
+                alCambiar={(v) => cambiar({ papel: v as OpcionesImpreso["papel"] })}
+                opciones={PAPELES.map((p) => ({ valor: p, etiqueta: ETIQUETA_PAPEL[p] }))}
+              />,
+            )}
             {fila(
               "Estilo",
               <ControlSegmentado
@@ -348,6 +402,16 @@ export function useModalImprimir({
               />,
             )}
             {fila(
+              "Filas",
+              <ControlSegmentado
+                etiqueta="Filas"
+                anchoCompleto
+                valor={filas}
+                alCambiar={(v) => cambiarFilas(v as FilasImpreso)}
+                opciones={FILAS.map((f) => ({ valor: f, etiqueta: ETIQUETA_FILAS[f] }))}
+              />,
+            )}
+            {fila(
               "Columnas",
               <ControlSegmentado
                 etiqueta="Columnas"
@@ -373,6 +437,11 @@ export function useModalImprimir({
                 onChange={(e) => cambiar({ filtros: e.currentTarget.checked })}
               />
             ) : null}
+            <p className="text-pie text-texto-secundario" data-ayuda-filas="">
+              {filas === "pantalla"
+                ? "Como en pantalla: mismo orden que tu censo, en una sola lista."
+                : "Por grupos: graves, en piso, en cama de otro servicio, esperando cama y fuera."}
+            </p>
             <p className="text-pie text-texto-secundario">
               {opciones.columnas === "pantalla"
                 ? "Columnas como en pantalla: la pestaña abierta, en su orden, sin las apagadas ni las colapsadas."

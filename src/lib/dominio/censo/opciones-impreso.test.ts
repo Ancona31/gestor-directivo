@@ -3,15 +3,23 @@ import { COLUMNAS_CENSO_FABRICA } from "@/lib/pdf/plantillas/censo-datos";
 import {
   COLUMNAS_PREAJUSTE,
   ESTILO_IMPRESO_FABRICA,
+  estiloParaGuardar,
+  filasDePestana,
   mismoEstilo,
   normalizarEstiloImpreso,
+  normalizarFilasPorPestana,
   normalizarOpcionesImpreso,
   textoPacientesImpreso,
 } from "./opciones-impreso";
 
 describe("opciones del censo impreso (puntos 34–37 del 2 dic)", () => {
   it("de fábrica: barra, color, compacto; columnas como en pantalla, con filtros", () => {
-    expect(ESTILO_IMPRESO_FABRICA).toEqual({ estilo: "barra", color: "color", tamano: "compacto" });
+    expect(ESTILO_IMPRESO_FABRICA).toEqual({
+      estilo: "barra",
+      color: "color",
+      tamano: "compacto",
+      papel: "carta",
+    });
     expect(normalizarOpcionesImpreso(undefined)).toEqual({
       ...ESTILO_IMPRESO_FABRICA,
       columnas: "pantalla",
@@ -20,12 +28,13 @@ describe("opciones del censo impreso (puntos 34–37 del 2 dic)", () => {
   });
 
   it("listas cerradas: lo desconocido vale lo de la jefatura; nada elige servicio ni pacientes", () => {
-    const jefatura = { estilo: "tinta", color: "grises", tamano: "normal" } as const;
+    const jefatura = { estilo: "tinta", color: "grises", tamano: "normal", papel: "a4" } as const;
     const o = normalizarOpcionesImpreso(
       {
         estilo: "neón",
         color: "grises",
         tamano: 9,
+        papel: "tabloide",
         columnas: "todas",
         filtros: false,
         servicio_id: "otro",
@@ -37,10 +46,18 @@ describe("opciones del censo impreso (puntos 34–37 del 2 dic)", () => {
       estilo: "tinta",
       color: "grises",
       tamano: "normal",
+      papel: "a4",
       columnas: "pantalla",
       filtros: false,
     });
-    expect(Object.keys(o).sort()).toEqual(["color", "columnas", "estilo", "filtros", "tamano"]);
+    expect(Object.keys(o).sort()).toEqual([
+      "color",
+      "columnas",
+      "estilo",
+      "filtros",
+      "papel",
+      "tamano",
+    ]);
     expect(normalizarEstiloImpreso("banda")).toEqual(ESTILO_IMPRESO_FABRICA);
     expect(normalizarOpcionesImpreso({ columnas: "mas", filtros: "no" })).toMatchObject({
       columnas: "mas",
@@ -69,5 +86,42 @@ describe("opciones del censo impreso (puntos 34–37 del 2 dic)", () => {
     expect(
       mismoEstilo(ESTILO_IMPRESO_FABRICA, { ...ESTILO_IMPRESO_FABRICA, color: "grises" }),
     ).toBe(false);
+  });
+
+  it("papel (j1): carta de fábrica; lo guardado antes de 0430 (sin papel) vale carta", () => {
+    expect(normalizarEstiloImpreso({ estilo: "tinta", color: "color", tamano: "grande" })).toEqual({
+      estilo: "tinta",
+      color: "color",
+      tamano: "grande",
+      papel: "carta",
+    });
+    expect(normalizarEstiloImpreso({ ...ESTILO_IMPRESO_FABRICA, papel: "oficio" }).papel).toBe(
+      "oficio",
+    );
+    // Carta no se guarda: lo de fábrica sigue siendo igual a lo de fábrica en la base.
+    expect(estiloParaGuardar(ESTILO_IMPRESO_FABRICA)).toEqual({
+      estilo: "barra",
+      color: "color",
+      tamano: "compacto",
+    });
+    expect(estiloParaGuardar({ ...ESTILO_IMPRESO_FABRICA, papel: "a4" }).papel).toBe("a4");
+    expect(mismoEstilo(ESTILO_IMPRESO_FABRICA, { ...ESTILO_IMPRESO_FABRICA, papel: "a4" })).toBe(
+      false,
+    );
+  });
+
+  it("filas (3 dic, punto 3): por pestaña, lo recordado manda, lista cerrada", () => {
+    expect(filasDePestana("mi_vista")).toBe("pantalla");
+    expect(filasDePestana("oficial")).toBe("grupos");
+    expect(filasDePestana("oficial", { oficial: "pantalla" })).toBe("pantalla");
+    expect(filasDePestana("mi_vista", { oficial: "pantalla" })).toBe("pantalla");
+    expect(filasDePestana("mi_vista", { mi_vista: "grupos" })).toBe("grupos");
+    expect(
+      normalizarFilasPorPestana({ oficial: "pantalla", mi_vista: "todas", otra: "x" }),
+    ).toEqual({ oficial: "pantalla" });
+    expect(normalizarFilasPorPestana("pantalla")).toBeNull();
+    expect(normalizarFilasPorPestana({})).toBeNull();
+    expect(normalizarOpcionesImpreso({ filas: "grupos" }).filas).toBe("grupos");
+    expect(normalizarOpcionesImpreso({ filas: "por cama" }).filas).toBeUndefined();
   });
 });

@@ -18,7 +18,10 @@ export interface OpcionesPaciente {
   /** Complemento diagnóstico; por omisión, uno de radio distal (con el código por omisión). */
   complemento?: string;
   cama?: string;
-  /** Estado manual después de ingresar (con su motivo si es "en evolución" o "alta demorada"). */
+  /**
+   * Estado después de ingresar, por sus acciones (0422): listo para alta con «Ya puede irse»; alta
+   * demorada además con su causa (`motivo`); en evolución con su motivo.
+   */
   estado?: "listo_para_alta" | "en_evolucion" | "alta_demorada";
   motivo?: string;
   /** Operado hace 2 h (cirugía realizada ligada a la estancia), con su sangrado. */
@@ -88,7 +91,17 @@ export async function pacienteEn(s: ServicioCenso, o: OpcionesPaciente) {
       "cirugía",
     );
   }
-  if (o.estado)
+  // Los estados ya no se fijan a mano (0422): «listo para alta» nace de «Ya puede irse» en la
+  // actualización diaria; la alta demorada, de anotar su causa a quien ya podía irse.
+  if (o.estado === "listo_para_alta" || o.estado === "alta_demorada")
+    sinError(
+      await cliente.schema("app").rpc("fn_actualizacion_diaria", {
+        p_estancia: estanciaId,
+        p_valor: "puede_irse",
+      } as never),
+      "ya puede irse",
+    );
+  if (o.estado === "en_evolucion" || o.estado === "alta_demorada")
     sinError(
       await cliente.schema("app").rpc("fn_cambiar_estado", {
         p_estancia: estanciaId,

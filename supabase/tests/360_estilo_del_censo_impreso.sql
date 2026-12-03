@@ -78,7 +78,7 @@ set local role authenticated;
 do $$
 declare r jsonb := app.fn_impreso_censo();
 begin
-  assert r = '{"mio": null, "jefe": false, "editable": true,
+  assert r = '{"mio": null, "filas": null, "jefe": false, "editable": true,
                "servicio": {"color": "color", "estilo": "barra", "tamano": "compacto"}}', r::text;
 end $$;
 -- El residente no fija el del servicio.

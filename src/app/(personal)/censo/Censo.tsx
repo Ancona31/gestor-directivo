@@ -43,7 +43,7 @@ import {
   ordenarSegun,
   SIEMPRE_PRENDIDAS,
   sonApagadasDeFabrica,
-  type EstadoEstancia,
+  type EstadoVisible,
 } from "@/lib/dominio/censo";
 import {
   COLUMNA_TAREA,
@@ -59,6 +59,8 @@ import {
   hayFiltros,
   hayFiltrosRapidos,
   nombreFiltro,
+  NOMBRE_GRUPO_ESTADO as GRUPO_ESTADO,
+  ORDEN_ESTADO,
   valoresDeColumna,
   valorOrden,
   type ClaveFiltrable,
@@ -95,27 +97,16 @@ import { CajaCama, CLASE_TEXTO_CAMA_AJENA, fechaCorta, plural, textoCama } from 
 /** «Egresos»: los egresos del día natural, solo lectura (0221), en lugar de los internados. */
 type Filtro = "todos" | "pendientes" | "estancia" | "sin_actualizar" | "egresos";
 
-/** Grupos de la lista, en el orden del recorrido del paciente (los graves van aparte, arriba). */
-const ORDEN_ESTADO: EstadoEstancia[] = [
-  "recien_ingresado",
-  "listo_para_programar",
-  "programado",
-  "en_evolucion",
-  "prealta",
-  "listo_para_alta",
-  "alta_demorada",
-];
-const GRUPO_ESTADO: Record<EstadoEstancia, string> = {
-  recien_ingresado: "Recién ingresados",
-  listo_para_programar: "Listos para programar",
-  programado: "Programados",
-  en_evolucion: "En evolución",
-  prealta: "Prealta",
-  listo_para_alta: "Listos para alta",
-  alta_demorada: "Alta demorada",
-};
+/*
+ * Grupos de la lista: ORDEN_ESTADO y sus nombres (GRUPO_ESTADO) vienen de dominio/censo/vista, en
+ * el orden del recorrido del paciente (los graves van aparte, arriba).
+ */
 
-const PREQUIRURGICOS: EstadoEstancia[] = ["recien_ingresado", "listo_para_programar"];
+const PREQUIRURGICOS: EstadoVisible[] = [
+  "recien_ingresado",
+  "en_protocolo",
+  "listo_para_programar",
+];
 
 function semaforoDe(p: PacienteDelCenso) {
   return PREQUIRURGICOS.includes(p.estadoEfectivo) ? p.semaforo.color : null;
@@ -311,27 +302,15 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
       texto: (p) => ETIQUETA_ESTADO[p.estadoEfectivo],
       celda: (p) => {
         const s = semaforoDe(p);
-        // Un clic en el estado abre "Cambiar estado" (el mismo embudo de la ficha); el resto de
-        // la fila abre la ficha.
-        // El semáforo va FUERA del enlace: su clic abre su burbuja, no el cambio de estado
-        // (entrevista del 2 dic, punto 32); el cambio de estado se abre desde el chip.
+        // El semáforo abre su burbuja; el estado ya no se cambia a mano (Ángel, 3 dic, 0422).
         return (
           <span className="inline-flex max-w-full min-w-0 items-center gap-1">
             {s ? <BurbujaSemaforo p={p} estado={s} /> : null}
-            <EnlaceTransicion
-              href={`/censo/${p.estancia_id}/estado`}
-              transicion="presentar"
-              aria-label={`Cambiar estado de ${p.paciente.nombre} (ahora ${ETIQUETA_ESTADO[p.estadoEfectivo]})`}
-              title="Cambiar estado"
-              data-cambiar-estado=""
-              className="-mx-0.5 inline-flex max-w-full min-w-0 items-center rounded-[0.375rem] px-0.5 [@media(hover:hover)]:hover:bg-relleno"
-            >
-              <ChipEstado
-                estado={p.estadoEfectivo}
-                atencion={!!p.alertaTiempo}
-                cirugia={{ fecha: p.cirugia?.fecha_programada, ahora: new Date() }}
-              />
-            </EnlaceTransicion>
+            <ChipEstado
+              estado={p.estadoEfectivo}
+              atencion={!!p.alertaTiempo}
+              cirugia={{ fecha: p.cirugia?.fecha_programada, ahora: new Date() }}
+            />
           </span>
         );
       },
@@ -502,7 +481,7 @@ function Contenido({
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [medico, setMedico] = useState<string | null>(null);
-  const [estado, setEstado] = useState<EstadoEstancia | "graves" | "espera" | null>(null);
+  const [estado, setEstado] = useState<EstadoVisible | "graves" | "espera" | null>(null);
   // «Mis pacientes» (entrevista del 2 dic, puntos 17 y 18): los de quien mira como tratante, a un
   // toque. Del médico de base (y del jefe si es tratante de alguno). El residente no tiene
   // pacientes asignados en el modelo: no ve el botón. El médico de base abre con sus pacientes
@@ -719,8 +698,7 @@ function Contenido({
 
   const c = censo.contadores;
   const servicio = censo.servicio?.nombre ?? "Servicio";
-  const conteoEstado = (e: EstadoEstancia) =>
-    pacientes.filter((p) => p.estadoEfectivo === e).length;
+  const conteoEstado = (e: EstadoVisible) => pacientes.filter((p) => p.estadoEfectivo === e).length;
   const limpiar = () => {
     setMios(false);
     setFiltro("todos");

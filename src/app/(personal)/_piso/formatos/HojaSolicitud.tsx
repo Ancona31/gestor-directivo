@@ -21,6 +21,7 @@ import {
   type RenglonMaterial,
 } from "@/lib/dominio/formatos";
 import { descargar, entregaPara, hayVisorPDF, puedeCompartir } from "../../censo/imprimir";
+import { AvisoPapel } from "../AvisoPapel";
 import { prepararFormatoAccion, type Preparado } from "./acciones";
 
 /** Qué hoja se va a imprimir. Sin `hojaId`: una nueva; con `hojaId`: reimprimir esa. */
@@ -403,6 +404,14 @@ export function HojaSolicitud({
             className="order-1 flex min-w-0 flex-col gap-4 lg:order-2 lg:overflow-y-auto lg:pr-0.5"
             data-captura-formato=""
           >
+            {visor && pantalla === "escritorio" ? (
+              <AvisoPapel
+                papel="Carta"
+                enElDialogo="Carta"
+                medida="21.6 × 27.9 cm"
+                orientacion="vertical"
+              />
+            ) : null}
             {error ? (
               <p role="alert" className="text-subencabezado font-semibold text-rojo-texto">
                 {error}{" "}

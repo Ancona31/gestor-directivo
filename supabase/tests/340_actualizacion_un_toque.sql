@@ -187,11 +187,12 @@ begin
   assert (r -> 'actualizacion' ->> 'creado_por')::uuid = '00000000-0000-0000-0000-0000000340c3';
   assert pg_temp.error_de(format($q$select app.fn_anular_actualizacion(%L)$q$, pg_temp.k('act_b'))) like '42501:%';
   perform app.declarar_personal('00000000-0000-0000-0000-0000000340c1');
-  -- «Ya puede irse» no se deshace aquí (regresa el estado, como antes).
+  -- 0422: «Ya puede irse» también se deshace aquí y devuelve el estado que tenía.
   perform pg_temp.guardar('c', pg_temp.ingresar('Tres', '3400000003'));
   r := app.fn_actualizacion_diaria(pg_temp.k('c'), 'puede_irse');
-  assert pg_temp.error_de(format($q$select app.fn_anular_actualizacion(%L)$q$, (r -> 'actualizacion' ->> 'id')))
-         like 'P0001:%';
+  assert r ->> 'estado' = 'listo_para_alta';
+  r := app.fn_anular_actualizacion((r -> 'actualizacion' ->> 'id')::uuid);
+  assert r ->> 'estado' = 'en_evolucion', r::text;
 end $$;
 
 -- El jefe sí deshace la de otro (con su cuenta).
@@ -211,11 +212,11 @@ begin
   m := app.uso_actualizaciones(hoy - 2, hoy + 1);
   select x into fila from jsonb_array_elements(m) x
    where (x ->> 'personal_id')::uuid = '00000000-0000-0000-0000-0000000340c1';
-  -- Residente Uno A: vigentes = sigue igual de un toque (a) + mejoró (b) + ya puede irse (c);
-  -- deshechas = el primer «sigue igual» y el «empeoró».
-  assert (fila ->> 'total')::int = 3, fila::text;
+  -- Residente Uno A: vigentes = sigue igual de un toque (a) + mejoró (b); deshechas = el primer
+  -- «sigue igual», el «empeoró» y (0422) el «ya puede irse» (c).
+  assert (fila ->> 'total')::int = 2, fila::text;
   assert (fila ->> 'sigue_igual')::int = 1 and (fila ->> 'un_toque')::int = 1, fila::text;
-  assert (fila ->> 'deshechas')::int = 2, fila::text;
+  assert (fila ->> 'deshechas')::int = 3, fila::text;
   assert (fila ->> 'max_un_toque_2_min')::int = 1, fila::text;
   assert fila ->> 'nombre' = 'Residente Uno A';
   select x into fila from jsonb_array_elements(m) x

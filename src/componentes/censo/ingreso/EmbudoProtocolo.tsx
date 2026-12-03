@@ -38,7 +38,9 @@ import {
 } from "@/componentes/ui";
 import {
   ETIQUETA_PENDIENTE,
+  ETIQUETA_ESTADO,
   ETIQUETA_RESULTADO_VALORACION,
+  estadoVisible,
   semaforoPrequirurgico,
   type ConfigCenso,
   type ResultadoValoracion,
@@ -614,7 +616,19 @@ export function EmbudoProtocolo({
               />
               <EstadoResumen
                 color={sem.color}
-                titulo={`Queda como: ${sem.color === "verde" ? "Listo para programar" : "Recién ingresado"}`}
+                titulo={`Queda como: ${
+                  sem.color === "verde"
+                    ? ETIQUETA_ESTADO.listo_para_programar
+                    : // Pasadas 12 h del ingreso, «Completar protocolo» (lo que dirá el censo).
+                      ETIQUETA_ESTADO[
+                        estadoVisible(
+                          "recien_ingresado",
+                          paciente.ingresoEn,
+                          new Date(),
+                          cfg.recien_ingresado_horas,
+                        )
+                      ]
+                }`}
                 detalle={detalleColor}
               />
               <GrupoResumen titulo="Protocolo prequirúrgico">

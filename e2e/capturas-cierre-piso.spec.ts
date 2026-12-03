@@ -147,8 +147,6 @@ for (const ancho of [1440, 390] as const) {
       await foto(page, `${base}-censo`);
       if (ancho < 600) await desplazada(page, `${base}-censo`, 24);
       await fichas(page, idFicha, base);
-      await ir(page, `/censo/${idFicha}/estado`);
-      await foto(page, `${base}-cambiar-estado`);
       await ir(page, "/censo/ingresar");
       await foto(page, `${base}-ingresar`);
       await ir(page, "/hoy/entrega");

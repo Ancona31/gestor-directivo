@@ -8,8 +8,10 @@ import {
   ESTILOS,
   ETIQUETA_COLOR,
   ETIQUETA_ESTILO,
+  ETIQUETA_PAPEL,
   ETIQUETA_TAMANO,
   mismoEstilo,
+  PAPELES,
   TAMANOS,
   type EstiloImpreso as Estilo,
 } from "@/lib/dominio/censo/opciones-impreso";
@@ -30,7 +32,7 @@ export function EstiloImpreso({ estilo = ESTILO_IMPRESO_FABRICA }: { estilo?: Es
     guardar(
       () => estiloImpresoAccion(mismoEstilo(nuevo, ESTILO_IMPRESO_FABRICA) ? null : nuevo),
       () => ({
-        mensaje: `Censo impreso: ${ETIQUETA_ESTILO[nuevo.estilo]}, ${ETIQUETA_COLOR[nuevo.color].toLowerCase()}, ${ETIQUETA_TAMANO[nuevo.tamano].toLowerCase()}.`,
+        mensaje: `Censo impreso: ${ETIQUETA_ESTILO[nuevo.estilo]}, ${ETIQUETA_COLOR[nuevo.color].toLowerCase()}, ${ETIQUETA_TAMANO[nuevo.tamano].toLowerCase()}, papel ${ETIQUETA_PAPEL[nuevo.papel].toLowerCase()}.`,
         deshacer: () => estiloImpresoAccion(estilo),
       }),
     );
@@ -46,8 +48,20 @@ export function EstiloImpreso({ estilo = ESTILO_IMPRESO_FABRICA }: { estilo?: Es
       {avisos}
       <Lista
         titulo="Censo impreso"
-        pie={`Con esto abre «Imprimir» para todo el servicio; cada quien puede cambiarlo en su papel y la app recuerda su elección. ${DESCRIPCION_ESTILO[estilo.estilo]} De fábrica: Barra, color, compacto.`}
+        pie={`Con esto abre «Imprimir» para todo el servicio; cada quien puede cambiarlo en su papel y la app recuerda su elección. ${DESCRIPCION_ESTILO[estilo.estilo]} Papel: el que tiene la impresora del servicio (el PDF sale en ese tamaño exacto). De fábrica: Barra, color, compacto, carta.`}
       >
+        <li>
+          {fila(
+            "Papel",
+            <ControlSegmentado
+              etiqueta="Papel del censo impreso"
+              anchoCompleto
+              valor={estilo.papel}
+              alCambiar={(v) => cambiar({ papel: v as Estilo["papel"] })}
+              opciones={PAPELES.map((p) => ({ valor: p, etiqueta: ETIQUETA_PAPEL[p] }))}
+            />,
+          )}
+        </li>
         <li>
           {fila(
             "Estilo",

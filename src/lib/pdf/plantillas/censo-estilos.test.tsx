@@ -7,7 +7,13 @@ import { describe, expect, it } from "vitest";
 import { COLUMNAS_PREAJUSTE } from "@/lib/dominio/censo/opciones-impreso";
 import { MEMBRETE_CENSO_FABRICA } from "../membrete-censo";
 import { renderizarPDF } from "../renderizar";
-import { medidasDeLetra, PlantillaCenso, pesosDelImpreso, titulosDelImpreso } from "./censo";
+import {
+  MARGENES_CENSO,
+  medidasDeLetra,
+  PlantillaCenso,
+  pesosDelImpreso,
+  titulosDelImpreso,
+} from "./censo";
 import {
   COLUMNAS_CENSO,
   COLUMNAS_CENSO_FABRICA,
@@ -30,7 +36,7 @@ import {
 import { datosCensoDemo } from "./demo";
 import { logoDePrueba } from "../logoDePrueba";
 
-const ANCHO_TABLA = 792 - 40;
+const ANCHO_TABLA = 792 - 2 * MARGENES_CENSO.lados;
 const PREAJUSTES: Record<string, readonly ColumnaCenso[]> = COLUMNAS_PREAJUSTE;
 const PREAJUSTE_SET = new Set<readonly ColumnaCenso[]>(Object.values(PREAJUSTES));
 
