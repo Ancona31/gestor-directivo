@@ -73,6 +73,9 @@ import {
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { OpcionesPendiente } from "./AnularPendiente";
 import { usePiso } from "./contexto";
+import { BloquePrioritarioFicha, MarcaPrioritario, textoDe } from "./Prioritarios";
+import { HojaPrioritario, QuitarPrioridad, type ObjetivoPrioritario } from "./MarcarPrioritario";
+import type { Prioritario } from "@/lib/dominio/prioritarios";
 import { leyendaDeQuienPide, ParaResidente, usePedidoMedicoBase } from "./PedirPendiente";
 import { useDetallesPersonal } from "./detalles-personal";
 import { registrarPaso } from "./barra-sigue";
@@ -167,6 +170,8 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   const [modalReasignar, setModalReasignar] = useState(false);
   const [modalRetirar, setModalRetirar] = useState(false);
   const [modalDx, setModalDx] = useState(false);
+  // Prioritarios del jefe (0380): «Agregar pendiente prioritario» y «Marcar como prioritario».
+  const [hojaPrioritario, setHojaPrioritario] = useState<ObjetivoPrioritario | null>(null);
   // Lo que era nuevo al abrir la ficha se sigue marcando mientras esté abierta, aunque el
   // servidor ya lo haya dado por visto.
   const [nuevosAlAbrir, setNuevosAlAbrir] = useState<ReadonlySet<string>>(
@@ -175,6 +180,8 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   const idMas = useId();
   const idPendientes = useId();
   const pendientes = p.pendientes.filter((x) => !piso.oculto(x.id));
+  // Hora en que se abrió la ficha: «desde hace…» y el siguiente paso con lo palomeado aquí.
+  const [abiertaEn] = useState(() => new Date());
 
   // Al cambiar de paciente (flechas en el inspector), "Más" vuelve a plegarse.
   const [visto, setVisto] = useState(p.estancia_id);
@@ -340,8 +347,25 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         extremo={
           // Anular es para lo agregado a mano por error; lo que nace solo se cierra con su
           // decisión ("No aplica", "Sin protocolo"). Sin ruido de ⋯ en el protocolo.
-          x.puede_anular && !x.nace_solo ? (
-            <OpcionesPendiente p={x} texto={texto} paciente={p.paciente.nombre} />
+          // El jefe además lo marca como prioritario (0380) con la bandera.
+          (x.puede_anular && !x.nace_solo) || (piso.esJefe && !x.prioritario) ? (
+            <span className="flex items-center gap-0.5">
+              {piso.esJefe && !x.prioritario ? (
+                <button
+                  type="button"
+                  aria-label={`Marcar como prioritario: ${texto}`}
+                  title="Marcar como prioritario"
+                  data-marcar-prioritario={x.id}
+                  onClick={() => setHojaPrioritario({ tipo: "marcar", pendienteId: x.id, texto })}
+                  className="boton-resorte relative inline-flex size-9 items-center justify-center rounded-full text-texto-terciario after:absolute after:-inset-1 after:content-[''] active:bg-relleno"
+                >
+                  <Icono nombre="bandera" tamano={17} grosor={2.2} />
+                </button>
+              ) : null}
+              {x.puede_anular && !x.nace_solo ? (
+                <OpcionesPendiente p={x} texto={texto} paciente={p.paciente.nombre} />
+              ) : null}
+            </span>
           ) : undefined
         }
         onClick={
@@ -369,6 +393,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         titulo={texto}
         detalle={detallePendiente({
           nuevo: nuevosAlAbrir.has(x.id),
+          prioritario: x.prioritario ?? null,
           delJefe: Boolean(x.del_jefe),
           // Un reabierto (deshacer, valoración anulada) es el mismo pendiente: no es eslabón.
           encadenado: x.origen === "cadena" && !x.nacio_de,
@@ -388,7 +413,6 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
 
   // El siguiente paso con lo palomeado aquí (antes de que conteste el servidor): el botón azul y
   // la barra «Sigue» ya no ofrecen lo que se acaba de hacer. Sin nada palomeado, el del servidor.
-  const [abiertaEn] = useState(() => new Date());
   const paso =
     pendientes.length === p.pendientes.length
       ? p.siguientePaso
@@ -650,6 +674,21 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             p={p}
             egresarEsPrincipal={paso.accion === "egresar"}
             alAgregar={() => setModalAgregar(true)}
+            alAgregarPrioritario={
+              piso.esJefe
+                ? () => setHojaPrioritario({ tipo: "crear", estanciaId: p.estancia_id })
+                : undefined
+            }
+          />
+          <BloquePrioritarioFicha
+            prioritarios={pendientes.flatMap((x) => (x.prioritario ? [x.prioritario] : []))}
+            soyResidente={pendientes.some((x) => x.prioritario?.soyResidente)}
+            ahora={abiertaEn.toISOString()}
+            extremo={
+              piso.esJefe
+                ? (x) => <QuitarPrioridad prioridadId={x.id} texto={textoDe(x)} />
+                : undefined
+            }
           />
           {p.anulableHasta ? (
             <AnularIngreso
@@ -1058,6 +1097,11 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         </>
       )}
 
+      <HojaPrioritario
+        objetivo={hojaPrioritario}
+        paciente={p.paciente.nombre}
+        alCerrar={() => setHojaPrioritario(null)}
+      />
       <AgregarPendiente
         abierto={modalAgregar}
         alCerrar={() => setModalAgregar(false)}
@@ -1088,13 +1132,16 @@ function AccionesFicha({
   p,
   egresarEsPrincipal,
   alAgregar,
+  alAgregarPrioritario,
 }: {
   p: PacienteDelCenso;
   egresarEsPrincipal: boolean;
   alAgregar: () => void;
+  /** Solo el jefe (o su suplente): «Agregar pendiente prioritario» (0380). */
+  alAgregarPrioritario?: () => void;
 }) {
   const salir = !p.fuera && !camaAjena(p);
-  const n = 1 + (salir ? 1 : 0) + (egresarEsPrincipal ? 0 : 1);
+  const n = 1 + (alAgregarPrioritario ? 1 : 0) + (salir ? 1 : 0) + (egresarEsPrincipal ? 0 : 1);
   const estilo =
     "boton-resorte esquina-continua flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-[1.125rem] bg-relleno px-1.5 py-1.5 text-center text-pie leading-tight font-semibold text-acento active:bg-relleno-fuerte";
   return (
@@ -1104,7 +1151,13 @@ function AccionesFicha({
       data-acciones-ficha=""
       className={clases(
         "-mt-1 grid gap-2",
-        n === 3 ? "grid-cols-3" : n === 2 ? "grid-cols-2" : "grid-cols-1",
+        n === 4
+          ? "grid-cols-2 sm:grid-cols-4"
+          : n === 3
+            ? "grid-cols-3"
+            : n === 2
+              ? "grid-cols-2"
+              : "grid-cols-1",
       )}
     >
       {/* Ronda del 2-dic (punto 15): a la vista y a un toque, no al final de la lista. */}
@@ -1112,6 +1165,17 @@ function AccionesFicha({
         <Icono nombre="mas" tamano={18} grosor={2.4} />
         Agregar pendiente
       </button>
+      {alAgregarPrioritario ? (
+        <button
+          type="button"
+          data-agregar-prioritario=""
+          onClick={alAgregarPrioritario}
+          className={clases(estilo, "text-rojo-texto")}
+        >
+          <Icono nombre="bandera" tamano={18} grosor={2.2} />
+          Agregar pendiente prioritario
+        </button>
+      ) : null}
       {salir ? (
         // Estado temporal: su cama queda apartada (no es "Pasa a otro servicio").
         <EnlaceTransicion
@@ -1466,12 +1530,15 @@ function Retirar({
 /** "Nuevo · Del jefe · Encadenado", discreto, bajo el texto del pendiente. */
 function detallePendiente({
   nuevo,
+  prioritario = null,
   delJefe,
   encadenado,
   hace,
   enProceso,
 }: {
   nuevo: boolean;
+  /** Prioritario del jefe (0380): chip rojo, primero. «Del jefe» sigue siendo la etiqueta gris. */
+  prioritario?: Prioritario | null;
   delJefe: boolean;
   encadenado: boolean;
   /**
@@ -1483,6 +1550,7 @@ function detallePendiente({
   enProceso?: string | null;
 }) {
   const partes = [
+    prioritario ? <MarcaPrioritario key="pr" p={prioritario} breve /> : null,
     nuevo ? (
       <span key="n" className="inline-flex items-center gap-1 font-semibold text-acento">
         <span aria-hidden="true" className="size-1.5 rounded-full bg-acento-solido" />

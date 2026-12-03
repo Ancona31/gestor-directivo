@@ -357,6 +357,9 @@ export type Database = {
 "exigir_jefe_guardias":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"exigir_jefe_prioritarios":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "expandir_termino":
 { Args: { "p": string }; Returns: string
                            },
@@ -777,6 +780,9 @@ export type Database = {
 "fn_pedir_pendiente":
 { Args: { "p_clave"?: string,"p_descripcion"?: string,"p_estancia": string,"p_para"?: string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Json
                            },
+"fn_pendiente_prioritario_crear":
+{ Args: { "p_clave"?: string,"p_descripcion"?: string,"p_estancia": string,"p_nota"?: string,"p_para"?: string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Json
+                           },
 "fn_pendientes_diagnostico":
 { Args: { "p_estancia": string }; Returns: Json
                            },
@@ -788,6 +794,27 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_prioridad_dirigir":
+{ Args: { "p_para"?: string,"p_prioridad": string }; Returns: Json
+                           },
+"fn_prioridad_enterado":
+{ Args: { "p_avisos": Json }; Returns: number
+                           },
+"fn_prioridad_marcar":
+{ Args: { "p_clave"?: string,"p_nota"?: string,"p_para"?: string,"p_pendiente": string }; Returns: Json
+                           },
+"fn_prioridad_no_se_pudo":
+{ Args: { "p_motivo": string,"p_nota"?: string,"p_prioridad": string }; Returns: Json
+                           },
+"fn_prioridad_reintentar":
+{ Args: { "p_prioridad": string }; Returns: Json
+                           },
+"fn_prioridad_retirar":
+{ Args: { "p_prioridad": string }; Returns: Json
+                           },
+"fn_prioridad_tomar":
+{ Args: { "p_prioridad": string }; Returns: Json
+                           },
 "fn_puede_instalar_suplente":
 { Args: { "persona": string }; Returns: boolean
                            },
@@ -1207,6 +1234,38 @@ export type Database = {
 "primer_arranque":
 { Args: { "p_clave": string,"p_jefe": string,"p_servicio": string,"p_unidad": string,"p_usuario": string }; Returns: string
                            },
+"prioridad_ajustes":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"prioridad_asignar":
+{ Args: { "p_para": string,"p_pendiente": string,"p_por": string,"p_servicio": string }; Returns: boolean
+                           },
+"prioridad_marcar":
+{ Args: { "p_clave": string,"p_dirigir": boolean,"p_nota": string,"p_para": string,"p_pendiente": string,"p_servicio": string }; Returns: Json
+                           },
+"prioridad_ronda":
+{ Args: { "p_ahora": string,"p_marcada": string }; Returns: number
+                           },
+"prioridad_tomar_fila":
+{ Args: { "p_prioridad": string,"p_servicio": string }; Returns: Database["public"]['Tables']["pendiente_prioridades"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "pendiente_prioridades"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"prioritarios":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"prioritarios_del_jefe":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"prioritarios_en":
+{ Args: { "p_ahora": string,"p_jefe"?: boolean }; Returns: Json
+                           },
+"prioritarios_version":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "programacion_servicio":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1308,6 +1367,14 @@ export type Database = {
               "asunto": string,"texto": string
             }[]
                            },
+"residente_activo":
+{ Args: { "p_persona": string,"p_servicio": string }; Returns: Database["public"]['Tables']["personal"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "personal"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "reto_consumir":
 { Args: { "id": string,"proposito": string,"sujeto": string }; Returns: string
                            },
@@ -1401,6 +1468,14 @@ export type Database = {
 "tipo_hospital_servicio":
 { Args: { "p_servicio": string }; Returns: Json
                            },
+"toma_vigente":
+{ Args: { "p_pendiente": string,"p_servicio": string }; Returns: Database["public"]['Tables']["pendiente_tomas"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "pendiente_tomas"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "tomar_fotos_ocupacion":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -3161,6 +3236,112 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"pendiente_prioridades": {
+                  Row: {
+                    "actualizado_en": string,"clave_idempotencia": string | null,"creado_en": string,"estancia_id": string,"id": string,"marcada_en": string,"marcada_por": string,"nota": string | null,"pendiente_id": string,"retirada_en": string | null,"retirada_por": string | null,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"clave_idempotencia"?: string | null,"creado_en"?: string,"estancia_id": string,"id"?: string,"marcada_en"?: string,"marcada_por": string,"nota"?: string | null,"pendiente_id": string,"retirada_en"?: string | null,"retirada_por"?: string | null,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"clave_idempotencia"?: string | null,"creado_en"?: string,"estancia_id"?: string,"id"?: string,"marcada_en"?: string,"marcada_por"?: string,"nota"?: string | null,"pendiente_id"?: string,"retirada_en"?: string | null,"retirada_por"?: string | null,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pendiente_prioridades_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_prioridades_marcada_por_servicio_id_fkey"
+      columns: ["marcada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_prioridades_pendiente_id_fkey"
+      columns: ["pendiente_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pendiente_prioridades_retirada_por_servicio_id_fkey"
+      columns: ["retirada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_prioridades_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pendiente_prioridades_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "pendiente_prioridades_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pendiente_tomas": {
+                  Row: {
+                    "actualizado_en": string,"creado_en": string,"estancia_id": string,"id": string,"origen": string,"pendiente_id": string,"persona_id": string,"servicio_id": string,"soltada_en": string | null,"soltada_motivo": string | null,"tomada_en": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"creado_en"?: string,"estancia_id": string,"id"?: string,"origen"?: string,"pendiente_id": string,"persona_id": string,"servicio_id": string,"soltada_en"?: string | null,"soltada_motivo"?: string | null,"tomada_en"?: string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"creado_en"?: string,"estancia_id"?: string,"id"?: string,"origen"?: string,"pendiente_id"?: string,"persona_id"?: string,"servicio_id"?: string,"soltada_en"?: string | null,"soltada_motivo"?: string | null,"tomada_en"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pendiente_tomas_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_tomas_pendiente_id_fkey"
+      columns: ["pendiente_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pendiente_tomas_persona_id_servicio_id_fkey"
+      columns: ["persona_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_tomas_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pendiente_tomas_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "pendiente_tomas_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"pendientes": {
                   Row: {
                     "actualizado_en": string,"anterior_id": string | null,"cerrado_en": string | null,"cerrado_por": string | null,"cierre_decision": Database["public"]['Enums']["decision_pendiente"] | null,"cierre_nota": string | null,"creado_en": string,"creado_por": string | null,"datos": NonNullable<Json>,"del_jefe": boolean,"descripcion": string | null,"estado": Database["public"]['Enums']["estado_pendiente"],"estancia_id": string,"id": string,"nacio_de": string | null,"nacio_en": string,"origen": Database["public"]['Enums']["origen_pendiente"],"proceso_desde": string,"regla_clave": string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_pendiente"],"unidad_id": string,"version": number,"visto_en": string | null,"visto_por": string | null
@@ -3337,6 +3518,100 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "preferencias_apariencia_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"prioridad_avisos_vistos": {
+                  Row: {
+                    "creado_en": string,"desde": string,"id": string,"persona_id": string,"prioridad_id": string,"ronda": number,"servicio_id": string,"unidad_id": string,"visto_en": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "creado_en"?: string,"desde": string,"id"?: string,"persona_id": string,"prioridad_id": string,"ronda": number,"servicio_id": string,"unidad_id": string,"visto_en"?: string
+                  }
+                  Update: {
+                    "creado_en"?: string,"desde"?: string,"id"?: string,"persona_id"?: string,"prioridad_id"?: string,"ronda"?: number,"servicio_id"?: string,"unidad_id"?: string,"visto_en"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "prioridad_avisos_vistos_persona_id_servicio_id_fkey"
+      columns: ["persona_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "prioridad_avisos_vistos_prioridad_id_fkey"
+      columns: ["prioridad_id"]
+isOneToOne: false
+      referencedRelation: "pendiente_prioridades"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prioridad_avisos_vistos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prioridad_avisos_vistos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "prioridad_avisos_vistos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"prioridad_no_se_pudo": {
+                  Row: {
+                    "actualizado_en": string,"atendido_en": string | null,"atendido_por": string | null,"creado_en": string,"decision": string | null,"id": string,"motivo": string,"nota": string | null,"persona_id": string,"prioridad_id": string,"registrado_en": string,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"atendido_en"?: string | null,"atendido_por"?: string | null,"creado_en"?: string,"decision"?: string | null,"id"?: string,"motivo": string,"nota"?: string | null,"persona_id": string,"prioridad_id": string,"registrado_en"?: string,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"atendido_en"?: string | null,"atendido_por"?: string | null,"creado_en"?: string,"decision"?: string | null,"id"?: string,"motivo"?: string,"nota"?: string | null,"persona_id"?: string,"prioridad_id"?: string,"registrado_en"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "prioridad_no_se_pudo_atendido_por_servicio_id_fkey"
+      columns: ["atendido_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "prioridad_no_se_pudo_persona_id_servicio_id_fkey"
+      columns: ["persona_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "prioridad_no_se_pudo_prioridad_id_fkey"
+      columns: ["prioridad_id"]
+isOneToOne: false
+      referencedRelation: "pendiente_prioridades"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prioridad_no_se_pudo_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prioridad_no_se_pudo_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "prioridad_no_se_pudo_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

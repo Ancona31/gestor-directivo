@@ -970,6 +970,82 @@ begin
   end loop;
 end $$;
 
+-- ── 7c. Prioritarios del jefe (0380, h1) ───────────────────────────────────────
+-- Tres, con las funciones del jefe (como en la app) y su reloj relativo a ahora (sin depender de
+-- la hora): uno dirigido a un residente con nota (hasta 50 min, sin pasar de la creación de su
+-- pendiente), uno «a quien lo tome» que ya lleva
+-- más de dos horas (realerta, «sin tomar» para el jefe) y uno agregado como prioritario (hace
+-- 10 min). Idempotente: clave determinista; el reloj se ajusta solo en lo recién marcado.
+do $$
+declare
+  v_a uuid;
+  v_b uuid;
+  v_c uuid;
+  r jsonb;
+  v_ids uuid[] := '{}';
+  v_min int[] := '{}';
+  i int;
+begin
+  select x.id into v_a from public.pendientes x
+    join public.estancias e on e.id = x.estancia_id and e.egreso_en is null
+    join public.pacientes p on p.id = e.paciente_id and p.nss ~ '^99[0-9]{2}7[0-9]{5}$'
+   where x.servicio_id = (select servicio from demo_ctx) and x.estado = 'abierto' and x.tipo = 'otro'
+     and x.descripcion = 'TAC de cráneo de control a las 24 h'
+   order by e.ingreso_en limit 1;
+  select x.id into v_b from public.pendientes x
+    join public.estancias e on e.id = x.estancia_id and e.egreso_en is null and e.cama is not null
+    join public.pacientes p on p.id = e.paciente_id and p.nss ~ '^99[0-9]{2}7[0-9]{5}$'
+   where x.servicio_id = (select servicio from demo_ctx) and x.estado = 'abierto'
+     and x.tipo in ('curacion', 'donadores', 'transfundir', 'ecg') and x.id is distinct from v_a
+     and x.creado_en < now() - interval '3 hours'
+   order by array_position(array['curacion', 'donadores', 'transfundir', 'ecg'], x.tipo::text), e.ingreso_en, x.id
+   limit 1;
+  select e.id into v_c from public.estancias e
+    join public.pacientes p on p.id = e.paciente_id and p.nss ~ '^99[0-9]{2}7[0-9]{5}$'
+   where e.servicio_id = (select servicio from demo_ctx) and e.egreso_en is null and e.cama is not null
+     and not e.cama_ajena and e.ingreso_en < now() - interval '1 day'
+     and e.id not in (select y.estancia_id from public.pendientes y where y.id in (v_a, v_b))
+   order by e.cama limit 1;
+  if v_a is not null then
+    r := app.fn_prioridad_marcar(v_a, 'antes del pase', pg_temp.demo_residente(1),
+                                 pg_temp.demo_clave('prioritario:1'));
+    v_ids := v_ids || (r ->> 'prioridad_id')::uuid;
+    v_min := v_min || 50;
+  end if;
+  if v_b is not null then
+    r := app.fn_prioridad_marcar(v_b, null, null, pg_temp.demo_clave('prioritario:2'));
+    v_ids := v_ids || (r ->> 'prioridad_id')::uuid;
+    v_min := v_min || 125;
+  end if;
+  if v_c is not null then
+    r := app.fn_pendiente_prioritario_crear(v_c, 'otro', 'Hablar con la familia antes de la cirugía', null,
+                                            null, pg_temp.demo_clave('prioritario:3'));
+    -- El pendiente recién agregado nace hace 12 min (queda «del jefe», sin autor de residente).
+    perform pg_temp.demo_fechar(v_c, now() - interval '12 minutes');
+    v_ids := v_ids || (r ->> 'prioridad_id')::uuid;
+    v_min := v_min || 10;
+  end if;
+  -- El reloj de cada prioritario recién marcado (y de su asignación) a «hace N min», sin pasar de
+  -- la creación de su pendiente. Solo durante este UPDATE, sin la fila fija (la bitácora queda).
+  if exists (select from public.pendiente_prioridades where id = any (v_ids) and marcada_en = now()) then
+    alter table public.pendiente_prioridades disable trigger fija;
+    alter table public.pendiente_asignaciones disable trigger fija;
+    for i in 1 .. cardinality(v_ids) loop
+      update public.pendiente_prioridades pr
+         set marcada_en = least(now() - interval '1 minute',
+                                greatest(x.creado_en + interval '1 minute', now() - make_interval(mins => v_min[i])))
+        from public.pendientes x
+       where pr.id = v_ids[i] and x.id = pr.pendiente_id and pr.marcada_en = now();
+      update public.pendiente_asignaciones a set asignada_en = pr.marcada_en
+        from public.pendiente_prioridades pr
+       where pr.id = v_ids[i] and a.pendiente_id = pr.pendiente_id and a.retirada_en is null
+         and a.origen = 'jefe' and a.asignada_en = now();
+    end loop;
+    alter table public.pendiente_prioridades enable trigger fija;
+    alter table public.pendiente_asignaciones enable trigger fija;
+  end if;
+end $$;
+
 -- ── 8. Cierre ──────────────────────────────────────────────────────────────────
 -- Estadísticas al día de lo sembrado: sin ellas, recién sembrado, el planificador elige mal y la
 -- tarjeta «Programación» del tablero tarda segundos (medido: 7 s → 0.5 s) hasta que pase el

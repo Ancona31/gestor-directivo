@@ -46,6 +46,7 @@ vi.mock("./datos", () => ({
 vi.mock("@/lib/datos/censo", () => ({
   leerHoyEnElPiso: () => lecturas.hoy(),
   leerCensoCrudo: () => lecturas.censo(),
+  leerPrioritariosDelJefe: async () => null,
 }));
 vi.mock("@/lib/datos/guardias", () => ({
   leerGuardiaYVentana: async () => ({ guardia: await lecturas.guardia(), ventana: null }),

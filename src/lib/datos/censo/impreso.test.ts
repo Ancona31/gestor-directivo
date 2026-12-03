@@ -346,6 +346,49 @@ describe("mapeo del censo al impreso", () => {
     ]);
   });
 
+  it("prioritario del jefe (0380): aparte y primero, sin cambiar la rejilla; «del jefe» como uno más", () => {
+    const pend = (id: string, tipo: "ecg" | "curacion", h: number) => ({
+      id,
+      tipo,
+      descripcion: null,
+      origen: "manual" as const,
+      datos: {},
+      creado_en: horasAntes(h),
+      anterior_id: null,
+    });
+    const base = fila(1, { pendientes: [pend("x-a", "ecg", 5), pend("x-b", "curacion", 3)] });
+    const b = base.pendientes[1];
+    const prioritario = {
+      id: "r1",
+      pendienteId: b.id,
+      estanciaId: base.estancia_id,
+      cama: base.cama,
+      paciente: base.paciente.nombre,
+      tipo: b.tipo,
+      descripcion: b.descripcion,
+      datos: {},
+      delJefe: false,
+      nota: null,
+      marcadaEn: horasAntes(1),
+      marcadaPor: null,
+      ronda: 1,
+      para: null,
+      paraMi: false,
+      loTiene: null,
+      loTengo: false,
+      noSePudo: null,
+      puedoActuar: false,
+    };
+    const d = datosDelImpreso(
+      armarCenso(crudo([base]), AHORA, new Map(), new Map([[b.id, prioritario]])),
+      { unidad: "Hospital Prueba", guardia: null, ahora: AHORA, leyenda: "DATOS DE PRUEBA" },
+    );
+    const p = d.pacientes[0];
+    expect(p.prioritarios).toHaveLength(1);
+    expect(p.pendientes).toHaveLength(base.pendientes.length - 1);
+    expect(p.pendientes).not.toContain(p.prioritarios![0]);
+  });
+
   it("guardia en una línea", () => {
     expect(textoGuardia(null)).toBeNull();
     expect(
@@ -477,6 +520,7 @@ describe("generar el censo impreso (servidor)", () => {
       "estado_entrega",
       "fn_impreso_censo",
       "guardia_en",
+      "prioritarios",
       "registrar_lectura",
     ]);
     // Sin parámetros de servicio: la base lo toma de la sesión.

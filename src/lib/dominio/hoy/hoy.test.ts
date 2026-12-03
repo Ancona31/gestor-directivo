@@ -400,7 +400,7 @@ const borrador = {
 };
 
 describe("escalera de la tarjeta «Ahora»", () => {
-  it("1 · el prioritario del jefe (reservado) gana a todo", () => {
+  it("1 · el prioritario del jefe gana a todo, con su botón («Voy yo» o «Hecho»)", () => {
     const t = tarjetaAhora(
       entrada({
         prioritario: { pendienteId: "p", estanciaId: "e", texto: "Interconsulta", cama: "308" },
@@ -408,7 +408,13 @@ describe("escalera de la tarjeta «Ahora»", () => {
         entrega: enVentana,
       }),
     );
-    expect(t.escalon).toBe("prioritario");
+    expect(t).toMatchObject({ escalon: "prioritario", boton: { texto: "Voy yo" } });
+    const mio = tarjetaAhora(
+      entrada({
+        prioritario: { pendienteId: "p", estanciaId: "e", texto: "x", cama: null, boton: "Hecho" },
+      }),
+    );
+    expect(mio.boton?.texto).toBe("Hecho");
   });
   it("2 · lo que dejé a medias, antes que la entrega", () => {
     const t = tarjetaAhora(entrada({ borrador, entrega: enVentana }));

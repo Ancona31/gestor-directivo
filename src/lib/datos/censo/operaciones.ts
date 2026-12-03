@@ -874,6 +874,130 @@ export async function marcarPendientesVistos(
   return llamar(cliente, "fn_marcar_pendientes_vistos", { p_estancia: estanciaId });
 }
 
+// ── Prioritarios del jefe (0380) ───────────────────────────────────────────────
+// La base exige el papel de cada quien: el jefe (o su suplente vigente) marca, dirige, reintenta
+// y quita; el residente dice «Voy yo», «No se pudo» y «Enterado». «Hecho» es la operación de
+// siempre (resolverPendiente o su embudo): la prioridad deja de estar activa sola.
+
+export interface MarcaHecha {
+  prioridadId: string;
+  pendienteId: string;
+  /** Prioritarios activos del servicio después de marcar (la pantalla se los recuerda). */
+  activos: number;
+}
+
+function marcaHecha(r: unknown): MarcaHecha {
+  const o = (r ?? {}) as { prioridad_id?: string; pendiente_id?: string; activos?: number };
+  return {
+    prioridadId: String(o.prioridad_id ?? ""),
+    pendienteId: String(o.pendiente_id ?? ""),
+    activos: Number(o.activos ?? 0),
+  };
+}
+
+/** «Marcar como prioritario» un pendiente abierto, opcionalmente dirigido a un residente. */
+export async function marcarPrioritario(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  opciones: { nota?: string | null; para?: string | null; clave?: string } = {},
+): Promise<MarcaHecha> {
+  return marcaHecha(
+    await llamar(
+      cliente,
+      "fn_prioridad_marcar",
+      sinVacios({
+        p_pendiente: pendienteId,
+        p_nota: opciones.nota ?? undefined,
+        p_para: opciones.para ?? undefined,
+        p_clave: opciones.clave,
+      }),
+    ),
+  );
+}
+
+/** «Agregar pendiente prioritario»: crea el pendiente (queda «del jefe») y lo marca. */
+export async function crearPendientePrioritario(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  pedido: { tipo: TipoPendiente; descripcion?: string },
+  opciones: { nota?: string | null; para?: string | null; clave?: string } = {},
+): Promise<MarcaHecha> {
+  return marcaHecha(
+    await llamar(
+      cliente,
+      "fn_pendiente_prioritario_crear",
+      sinVacios({
+        p_estancia: estanciaId,
+        p_tipo: pedido.tipo,
+        p_descripcion: pedido.descripcion,
+        p_nota: opciones.nota ?? undefined,
+        p_para: opciones.para ?? undefined,
+        p_clave: opciones.clave,
+      }),
+    ),
+  );
+}
+
+/** Dirigir a un residente, o dejarlo «a quien lo tome» (null). */
+export async function dirigirPrioritario(
+  cliente: ClienteSupabase,
+  prioridadId: string,
+  para: string | null,
+): Promise<void> {
+  await llamar(
+    cliente,
+    "fn_prioridad_dirigir",
+    sinVacios({ p_prioridad: prioridadId, p_para: para ?? undefined }),
+  );
+}
+
+export async function reintentarPrioritario(
+  cliente: ClienteSupabase,
+  prioridadId: string,
+): Promise<void> {
+  await llamar(cliente, "fn_prioridad_reintentar", { p_prioridad: prioridadId });
+}
+
+export async function quitarPrioridad(
+  cliente: ClienteSupabase,
+  prioridadId: string,
+): Promise<void> {
+  await llamar(cliente, "fn_prioridad_retirar", { p_prioridad: prioridadId });
+}
+
+/** «Voy yo»: nunca falla por carrera; si otra persona ganó, dice quién. */
+export async function tomarPrioritario(
+  cliente: ClienteSupabase,
+  prioridadId: string,
+): Promise<{ tomada: boolean; loTiene: string | null }> {
+  const r = (await llamar(cliente, "fn_prioridad_tomar", { p_prioridad: prioridadId })) as {
+    tomada?: boolean;
+    lo_tiene?: { nombre?: string } | null;
+  } | null;
+  return { tomada: r?.tomada === true, loTiene: r?.lo_tiene?.nombre ?? null };
+}
+
+export async function noSePudoPrioritario(
+  cliente: ClienteSupabase,
+  prioridadId: string,
+  motivo: string,
+  nota: string | null,
+): Promise<void> {
+  await llamar(
+    cliente,
+    "fn_prioridad_no_se_pudo",
+    sinVacios({ p_prioridad: prioridadId, p_motivo: motivo, p_nota: nota?.trim() || undefined }),
+  );
+}
+
+/** «Enterado» de los avisos que se mostraron (claves de la lectura). */
+export async function enteradoPrioritarios(
+  cliente: ClienteSupabase,
+  claves: { prioridad_id: string; ronda: number; desde: string }[],
+): Promise<number> {
+  return llamar(cliente, "fn_prioridad_enterado", { p_avisos: claves as unknown as Json });
+}
+
 /**
  * Anula el ingreso en sus primeros minutos (anular_ingreso_min, 15 de fábrica): quien lo hizo o
  * el jefe. Sale del censo sin egreso, libera la cama, cancela sus pendientes, devuelve el turno

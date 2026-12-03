@@ -494,6 +494,8 @@ function textoTercerNivel(p: PacienteCenso): string {
  */
 function CeldaPendientes({ p, k }: { p: PacienteCenso; k: Kit }) {
   const grave = p.grave && p.graveMotivo ? `GRAVE: ${p.graveMotivo}.` : null;
+  // Prioritarios del jefe (0380): primero, con la misma marca de alarma (texto, no solo color).
+  const prioritario = p.prioritarios?.length ? `PRIORITARIO: ${p.prioritarios.join(" / ")}.` : null;
   const tercer = p.tercerNivel && !k.visibles.has("tercerNivel") ? textoTercerNivel(p) : null;
   const resto = [
     p.fuera ? (/^fuera\b/i.test(p.fuera) ? `${p.fuera}.` : `Fuera · ${p.fuera}.`) : null,
@@ -504,10 +506,13 @@ function CeldaPendientes({ p, k }: { p: PacienteCenso; k: Kit }) {
   ]
     .filter(Boolean)
     .join(" ");
-  if (!grave && !resto) return <Vacio k={k} />;
+  if (!grave && !prioritario && !resto) return <Vacio k={k} />;
   return (
     <Text style={k.e.texto}>
-      {grave ? <Text style={k.e.alarma}>{resto ? `${grave} ` : grave}</Text> : null}
+      {grave ? <Text style={k.e.alarma}>{resto || prioritario ? `${grave} ` : grave}</Text> : null}
+      {prioritario ? (
+        <Text style={k.e.alarma}>{resto ? `${prioritario} ` : prioritario}</Text>
+      ) : null}
       {resto}
     </Text>
   );

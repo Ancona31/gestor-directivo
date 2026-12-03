@@ -5,8 +5,11 @@ import {
   leerCensoDelDia,
   leerEgresosDeHoy,
   leerHoyEnElPiso,
+  leerPrioritarios,
+  leerVersionPrioritarios,
   type CensoDelDia,
 } from "@/lib/datos/censo";
+import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import { leerMiVista, MI_VISTA_SIN_GUARDAR, type MiVistaCenso } from "@/lib/datos/censo/vista";
 import {
@@ -85,11 +88,29 @@ function mensaje(e: unknown): string {
   return "No se pudo cargar. Revisa la conexión y vuelve a intentarlo.";
 }
 
+/**
+ * Prioritarios del jefe activos (0380), una vez por petición: los usan la franja de Resumen de
+ * piso, las marcas del censo y la ficha, la entrega y el aviso del marco. Si falla, vacío.
+ */
+export const cargarPrioritarios = cache(async (): Promise<LecturaPrioritarios> => {
+  const { cliente } = await capturaDeLaPeticion();
+  return leerPrioritarios(cliente);
+});
+
+/** Versión de los prioritarios para el sondeo del aviso (null si no se pudo leer). */
+export const cargarVersionPrioritarios = cache(async (): Promise<string | null> => {
+  const { cliente } = await capturaDeLaPeticion();
+  return leerVersionPrioritarios(cliente).catch(() => null);
+});
+
 /** Censo del día completo (filas con todo lo que deduce el dominio). */
 export async function cargarCenso(): Promise<Lectura<CensoDelDia>> {
   const { cliente } = await capturaDeLaPeticion();
   try {
-    return { ok: true, datos: await leerCensoDelDia(cliente) };
+    return {
+      ok: true,
+      datos: await leerCensoDelDia(cliente, new Date(), { prioritarios: cargarPrioritarios() }),
+    };
   } catch (e) {
     return { ok: false, error: mensaje(e) };
   }
@@ -135,7 +156,10 @@ export async function cargarGuardiaHoy(): Promise<{
 export async function cargarHoy(): Promise<Lectura<{ hoy: HoyEnElPisoCrudo; censo: CensoDelDia }>> {
   const { cliente } = await capturaDeLaPeticion();
   try {
-    const [hoy, censo] = await Promise.all([leerHoyEnElPiso(cliente), leerCensoDelDia(cliente)]);
+    const [hoy, censo] = await Promise.all([
+      leerHoyEnElPiso(cliente),
+      leerCensoDelDia(cliente, new Date(), { prioritarios: cargarPrioritarios() }),
+    ]);
     return { ok: true, datos: { hoy, censo } };
   } catch (e) {
     return { ok: false, error: mensaje(e) };

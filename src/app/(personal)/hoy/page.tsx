@@ -8,7 +8,13 @@ import {
   listosParaProgramar,
   programadosPorDia,
 } from "@/lib/dominio/hoy/programacion";
-import { capturaDeLaPeticion, cargarGuardiaHoy, cargarHoy, leerQuien } from "../_piso/datos";
+import {
+  capturaDeLaPeticion,
+  cargarGuardiaHoy,
+  cargarHoy,
+  cargarPrioritarios,
+  leerQuien,
+} from "../_piso/datos";
 import { ErrorCarga } from "../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { HoyEnElPiso } from "./HoyEnElPiso";
@@ -37,19 +43,22 @@ export default function PaginaHoy({ searchParams }: PageProps<"/hoy">) {
 }
 
 async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
-  const [quien, lectura, params, { guardia, ventana }, { captura }, antiguos] = await Promise.all([
-    leerQuien(),
-    cargarHoy(),
-    searchParams,
-    cargarGuardiaHoy(),
-    capturaDeLaPeticion(),
-    // «Pendientes más antiguos» (punto 31 del 2 dic; 0370), en paralelo con lo demás: si falla, su
-    // renglón dice «No se pudo leer» y el resto de la pantalla se ve.
-    capturaDeLaPeticion()
-      .then(({ cliente }) => leerPendientesAntiguos(cliente))
-      .then((a) => armarAntiguos(a))
-      .catch(() => null),
-  ]);
+  const [quien, lectura, params, { guardia, ventana }, { captura }, antiguos, prioritarios] =
+    await Promise.all([
+      leerQuien(),
+      cargarHoy(),
+      searchParams,
+      cargarGuardiaHoy(),
+      capturaDeLaPeticion(),
+      // «Pendientes más antiguos» (punto 31 del 2 dic; 0370), en paralelo con lo demás: si falla, su
+      // renglón dice «No se pudo leer» y el resto de la pantalla se ve.
+      capturaDeLaPeticion()
+        .then(({ cliente }) => leerPendientesAntiguos(cliente))
+        .then((a) => armarAntiguos(a))
+        .catch(() => null),
+      // Prioritarios del jefe (0380): la misma lectura que marca el censo (una vez por petición).
+      cargarPrioritarios(),
+    ]);
   // Listos para programar (con los días que llevan listos) y programados por día: se arman aquí,
   // en la lectura del servidor, con los renglones del censo que ya recibe todo el personal.
   const ahora = lectura.ok ? lectura.datos.hoy.generado_en : "";
@@ -88,6 +97,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
           lesFalta={lesFalta}
           antiguos={antiguos}
           programados={programados}
+          prioritarios={prioritarios}
         />
       ) : (
         <Pantalla titulo="Resumen de piso">
