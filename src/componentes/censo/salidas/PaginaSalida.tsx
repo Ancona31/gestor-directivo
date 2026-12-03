@@ -21,7 +21,7 @@ import {
   formatoDiagnostico,
   fueraSinCama,
   horaCorta,
-  lugarEspera,
+  dondeEspera,
   queYDonde,
 } from "@/lib/dominio/censo";
 import {
@@ -180,7 +180,7 @@ async function Cuerpo({
     fueraSinCama: fueraSinCama(f) ? (f.fuera?.cama_liberada ?? "") : null,
     espera: f.espera_cama
       ? {
-          lugar: lugarEspera(f.espera_cama),
+          lugar: dondeEspera(f.espera_cama),
           desde: f.espera_cama.desde,
           aproximada: f.espera_cama.aproximada ?? false,
         }

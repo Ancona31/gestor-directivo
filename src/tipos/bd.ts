@@ -689,7 +689,7 @@ export type Database = {
         isSetofReturn: false
       } },
 "fn_espera_cama":
-{ Args: { "p_aproximada"?: boolean,"p_desde"?: string,"p_estancia": string,"p_ubicacion"?: string }; Returns: Json
+{ Args: { "p_aproximada"?: boolean,"p_desde"?: string,"p_detalle"?: string,"p_estancia": string,"p_lugar"?: string }; Returns: Json
                            },
 "fn_estado_cuenta":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1198,12 +1198,12 @@ export type Database = {
                            },
 "ocupacion_en":
 { Args: { "p_instante": string,"p_servicio": string }; Returns: {
-              "a_cargo_de_otro": number,"a_cargo_de_otro_conserva_cama": number,"aproximado": (string)[],"camas_censables": number,"camas_fuente": string,"camas_propias_ocupadas": number,"camas_propias_pct": number,"carga_real": number,"carga_real_pct": number,"en_cama_propia": number,"en_vivo": boolean,"esperando_cama": number,"fuera_cama_guardada": number,"fuera_cama_liberada": number,"fuera_de_catalogo": number,"instante": string,"pacientes": number,"prestadas": number
+              "a_cargo_de_otro": number,"a_cargo_de_otro_conserva_cama": number,"aproximado": (string)[],"camas_censables": number,"camas_fuente": string,"camas_propias_ocupadas": number,"camas_propias_pct": number,"carga_real": number,"carga_real_pct": number,"en_cama_propia": number,"en_vivo": boolean,"esperando_cama": number,"esperando_otro_lugar": number,"esperando_recuperacion": number,"fuera_cama_guardada": number,"fuera_cama_liberada": number,"fuera_de_catalogo": number,"instante": string,"pacientes": number,"prestadas": number
             }[]
                            },
 "ocupacion_servicio":
 { Args: { "servicio": string }; Returns: {
-              "a_cargo_de_otro": number,"a_cargo_de_otro_conserva_cama": number,"camas_censables": number,"camas_fuente": string,"camas_propias_ocupadas": number,"camas_propias_pct": number,"carga_real": number,"carga_real_pct": number,"en_cama_ajena": number,"en_cama_propia": number,"en_espera_cama": number,"estancias_activas": number,"fuera_cama_guardada": number,"fuera_de_catalogo": number,"fuera_sin_cama": number,"pacientes": number,"porcentaje": number,"prestadas": number,"sobreocupacion": number
+              "a_cargo_de_otro": number,"a_cargo_de_otro_conserva_cama": number,"camas_censables": number,"camas_fuente": string,"camas_propias_ocupadas": number,"camas_propias_pct": number,"carga_real": number,"carga_real_pct": number,"en_cama_ajena": number,"en_cama_propia": number,"en_espera_cama": number,"en_espera_otro_lugar": number,"en_espera_recuperacion": number,"estancias_activas": number,"fuera_cama_guardada": number,"fuera_de_catalogo": number,"fuera_sin_cama": number,"pacientes": number,"porcentaje": number,"prestadas": number,"sobreocupacion": number
             }[]
                            },
 "orden_rol":
@@ -2430,14 +2430,14 @@ isOneToOne: false
                   ]
                 },"esperas_de_cama": {
                   Row: {
-                    "actualizado_en": string,"actualizado_por": string | null,"cama": string | null,"cerrada_por": string | null,"cierre": string | null,"cierre_registrado_en": string | null,"continua_de": string | null,"creado_en": string,"creado_por": string | null,"desde": string,"estancia_id": string,"hasta": string | null,"id": string,"llegada_aproximada": boolean,"origen": string,"secuencia": number,"servicio_id": string,"ubicacion": string,"unidad_id": string
+                    "actualizado_en": string,"actualizado_por": string | null,"cama": string | null,"cerrada_por": string | null,"cierre": string | null,"cierre_registrado_en": string | null,"continua_de": string | null,"creado_en": string,"creado_por": string | null,"desde": string,"detalle": string | null,"estancia_id": string,"hasta": string | null,"id": string,"llegada_aproximada": boolean,"lugar": string,"origen": string,"secuencia": number,"servicio_id": string,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"actualizado_por"?: string | null,"cama"?: string | null,"cerrada_por"?: string | null,"cierre"?: string | null,"cierre_registrado_en"?: string | null,"continua_de"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"desde": string,"estancia_id": string,"hasta"?: string | null,"id"?: string,"llegada_aproximada"?: boolean,"origen": string,"secuencia"?: never,"servicio_id": string,"ubicacion"?: string,"unidad_id": string
+                    "actualizado_en"?: string,"actualizado_por"?: string | null,"cama"?: string | null,"cerrada_por"?: string | null,"cierre"?: string | null,"cierre_registrado_en"?: string | null,"continua_de"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"desde": string,"detalle"?: string | null,"estancia_id": string,"hasta"?: string | null,"id"?: string,"llegada_aproximada"?: boolean,"lugar"?: string,"origen": string,"secuencia"?: never,"servicio_id": string,"unidad_id": string
                   }
                   Update: {
-                    "actualizado_en"?: string,"actualizado_por"?: string | null,"cama"?: string | null,"cerrada_por"?: string | null,"cierre"?: string | null,"cierre_registrado_en"?: string | null,"continua_de"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"estancia_id"?: string,"hasta"?: string | null,"id"?: string,"llegada_aproximada"?: boolean,"origen"?: string,"secuencia"?: never,"servicio_id"?: string,"ubicacion"?: string,"unidad_id"?: string
+                    "actualizado_en"?: string,"actualizado_por"?: string | null,"cama"?: string | null,"cerrada_por"?: string | null,"cierre"?: string | null,"cierre_registrado_en"?: string | null,"continua_de"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"detalle"?: string | null,"estancia_id"?: string,"hasta"?: string | null,"id"?: string,"llegada_aproximada"?: boolean,"lugar"?: string,"origen"?: string,"secuencia"?: never,"servicio_id"?: string,"unidad_id"?: string
                   }
                   Relationships: [
                     {
@@ -2786,14 +2786,14 @@ isOneToOne: false
                   ]
                 },"fotos_ocupacion": {
                   Row: {
-                    "a_cargo_de_otro": number,"a_cargo_de_otro_conserva_cama": number,"actualizado_en": string,"aproximado": (string)[],"camas_censables": number | null,"camas_fuente": string | null,"camas_propias_ocupadas": number,"carga_real": number,"dias_paciente": number,"egresos": number,"egresos_alta": number,"egresos_alta_voluntaria": number,"egresos_defuncion": number,"egresos_mismo_dia": number,"egresos_mismo_dia_cama_propia": number,"egresos_traslado": number,"en_cama_propia": number,"en_curso": boolean,"esperando_cama": number,"fecha": string,"fuera_cama_guardada": number,"fuera_cama_liberada": number,"fuera_de_catalogo": number,"id": string,"ingresos": number,"medida_en": string,"origen": string,"pacientes": number,"prestadas": number,"servicio_id": string,"tomada_en": string,"unidad_id": string,"zona_horaria": string
+                    "a_cargo_de_otro": number,"a_cargo_de_otro_conserva_cama": number,"actualizado_en": string,"aproximado": (string)[],"camas_censables": number | null,"camas_fuente": string | null,"camas_propias_ocupadas": number,"carga_real": number,"dias_paciente": number,"egresos": number,"egresos_alta": number,"egresos_alta_voluntaria": number,"egresos_defuncion": number,"egresos_mismo_dia": number,"egresos_mismo_dia_cama_propia": number,"egresos_traslado": number,"en_cama_propia": number,"en_curso": boolean,"esperando_cama": number,"esperando_otro_lugar": number,"esperando_recuperacion": number,"fecha": string,"fuera_cama_guardada": number,"fuera_cama_liberada": number,"fuera_de_catalogo": number,"id": string,"ingresos": number,"medida_en": string,"origen": string,"pacientes": number,"prestadas": number,"servicio_id": string,"tomada_en": string,"unidad_id": string,"zona_horaria": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "a_cargo_de_otro": number,"a_cargo_de_otro_conserva_cama": number,"actualizado_en"?: string,"aproximado"?: (string)[],"camas_censables"?: number | null,"camas_fuente"?: string | null,"camas_propias_ocupadas": number,"carga_real": number,"dias_paciente": number,"egresos": number,"egresos_alta": number,"egresos_alta_voluntaria": number,"egresos_defuncion": number,"egresos_mismo_dia": number,"egresos_mismo_dia_cama_propia": number,"egresos_traslado": number,"en_cama_propia": number,"en_curso": boolean,"esperando_cama": number,"fecha": string,"fuera_cama_guardada": number,"fuera_cama_liberada": number,"fuera_de_catalogo": number,"id"?: string,"ingresos": number,"medida_en": string,"origen": string,"pacientes": number,"prestadas": number,"servicio_id": string,"tomada_en"?: string,"unidad_id": string,"zona_horaria": string
+                    "a_cargo_de_otro": number,"a_cargo_de_otro_conserva_cama": number,"actualizado_en"?: string,"aproximado"?: (string)[],"camas_censables"?: number | null,"camas_fuente"?: string | null,"camas_propias_ocupadas": number,"carga_real": number,"dias_paciente": number,"egresos": number,"egresos_alta": number,"egresos_alta_voluntaria": number,"egresos_defuncion": number,"egresos_mismo_dia": number,"egresos_mismo_dia_cama_propia": number,"egresos_traslado": number,"en_cama_propia": number,"en_curso": boolean,"esperando_cama": number,"esperando_otro_lugar"?: number,"esperando_recuperacion"?: number,"fecha": string,"fuera_cama_guardada": number,"fuera_cama_liberada": number,"fuera_de_catalogo": number,"id"?: string,"ingresos": number,"medida_en": string,"origen": string,"pacientes": number,"prestadas": number,"servicio_id": string,"tomada_en"?: string,"unidad_id": string,"zona_horaria": string
                   }
                   Update: {
-                    "a_cargo_de_otro"?: number,"a_cargo_de_otro_conserva_cama"?: number,"actualizado_en"?: string,"aproximado"?: (string)[],"camas_censables"?: number | null,"camas_fuente"?: string | null,"camas_propias_ocupadas"?: number,"carga_real"?: number,"dias_paciente"?: number,"egresos"?: number,"egresos_alta"?: number,"egresos_alta_voluntaria"?: number,"egresos_defuncion"?: number,"egresos_mismo_dia"?: number,"egresos_mismo_dia_cama_propia"?: number,"egresos_traslado"?: number,"en_cama_propia"?: number,"en_curso"?: boolean,"esperando_cama"?: number,"fecha"?: string,"fuera_cama_guardada"?: number,"fuera_cama_liberada"?: number,"fuera_de_catalogo"?: number,"id"?: string,"ingresos"?: number,"medida_en"?: string,"origen"?: string,"pacientes"?: number,"prestadas"?: number,"servicio_id"?: string,"tomada_en"?: string,"unidad_id"?: string,"zona_horaria"?: string
+                    "a_cargo_de_otro"?: number,"a_cargo_de_otro_conserva_cama"?: number,"actualizado_en"?: string,"aproximado"?: (string)[],"camas_censables"?: number | null,"camas_fuente"?: string | null,"camas_propias_ocupadas"?: number,"carga_real"?: number,"dias_paciente"?: number,"egresos"?: number,"egresos_alta"?: number,"egresos_alta_voluntaria"?: number,"egresos_defuncion"?: number,"egresos_mismo_dia"?: number,"egresos_mismo_dia_cama_propia"?: number,"egresos_traslado"?: number,"en_cama_propia"?: number,"en_curso"?: boolean,"esperando_cama"?: number,"esperando_otro_lugar"?: number,"esperando_recuperacion"?: number,"fecha"?: string,"fuera_cama_guardada"?: number,"fuera_cama_liberada"?: number,"fuera_de_catalogo"?: number,"id"?: string,"ingresos"?: number,"medida_en"?: string,"origen"?: string,"pacientes"?: number,"prestadas"?: number,"servicio_id"?: string,"tomada_en"?: string,"unidad_id"?: string,"zona_horaria"?: string
                   }
                   Relationships: [
                     {

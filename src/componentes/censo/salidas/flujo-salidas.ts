@@ -11,7 +11,7 @@ import type { ColorSistema, NombreIcono } from "@/componentes/ui";
 import {
   camaAjena,
   fueraSinCama,
-  lugarEspera,
+  dondeEspera,
   tiempoEsperaDe,
   ETIQUETA_DECISION,
   ETIQUETA_EGRESO,
@@ -309,7 +309,7 @@ export function pasosOtroServicio(
             : `Cama ${c.camaActual} · sigue contando en Ortopedia`
           : c.camaAjena
             ? "Sigue sin cama anotada"
-            : "Sigue en espera de cama",
+            : "Sigue esperando cama",
         icono: "cama",
         color: "azul",
         sugerida: true,
@@ -1382,7 +1382,7 @@ export function pasosCama(
       opciones: [
         ...libres.map((c) => ({ valor: c, titulo: c, inmediata: true })),
         { valor: OTRA, titulo: "Otra" },
-        { valor: "__espera", titulo: "En espera", inmediata: true },
+        { valor: "__espera", titulo: "Espera cama", inmediata: true },
       ],
     },
   ];
@@ -1434,7 +1434,7 @@ export function pasosRegresa(
           : []),
         ...libres.map((x) => ({ valor: x, titulo: x, inmediata: true })),
         { valor: OTRA, titulo: "Otra" },
-        { valor: "__espera", titulo: "En espera", inmediata: true },
+        { valor: "__espera", titulo: "Espera cama", inmediata: true },
       ],
     },
   ];
@@ -1776,10 +1776,10 @@ function tieneTexto(f: FilaCenso): string {
 export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string[] {
   if (seccion === "graves") return parrafosGrave(f);
   const p: string[] = [`${sexoTexto(f.paciente.sexo)} de ${f.paciente.edad} años.`];
-  // Esperando cama (0193): dónde y desde cuándo, primero (es lo que el que recibe debe resolver).
+  // Espera cama (0193, 0410): dónde y desde cuándo, primero (es lo que el que recibe debe resolver).
   if (f.espera_cama)
     p.push(
-      `Espera cama en ${lugarEspera(f.espera_cama)} desde ${horaCorta(f.espera_cama.desde).replace(/^(\d)/, "las $1")}${f.espera_cama.aproximada ? ", hora aproximada del ingreso" : ""} (${tiempoEsperaDe(f.espera_cama)}).`,
+      `Espera cama ${dondeEspera(f.espera_cama)} desde ${horaCorta(f.espera_cama.desde).replace(/^(\d)/, "las $1")}${f.espera_cama.aproximada ? ", hora aproximada del ingreso" : ""} (${tiempoEsperaDe(f.espera_cama)}).`,
     );
   // Fuera de la unidad: se dice primero (con su cama apartada, o sin cama si se liberó).
   if (f.fuera)
@@ -1897,7 +1897,7 @@ function parrafosGrave(f: FilaEntrega): string[] {
   if (!tambien.length) {
     p.push(`${diagnosticoDe(f)}.`);
     if (f.espera_cama)
-      p.push(`Espera cama en ${lugarEspera(f.espera_cama)} (${tiempoEsperaDe(f.espera_cama)}).`);
+      p.push(`Espera cama ${dondeEspera(f.espera_cama)} (${tiempoEsperaDe(f.espera_cama)}).`);
     if (f.fuera)
       p.push(
         `Está fuera de la unidad: ${minusculaInicial(queYDonde(f.fuera))}${fueraSinCama(f) ? ", sin cama" : ""}.`,

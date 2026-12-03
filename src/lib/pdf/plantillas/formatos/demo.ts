@@ -64,6 +64,8 @@ export function datosDemo(
     estancia: {
       id: "00000000-0000-4000-8000-00000000d001",
       cama: "312",
+      esperaLugar: null,
+      esperaDetalle: null,
       diagnosticoTexto: "Fractura transtrocantérica de fémur",
       diagnosticoCie10: "S72.1",
       lado: "derecho",

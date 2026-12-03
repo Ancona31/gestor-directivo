@@ -88,7 +88,7 @@ export interface PacienteSalida {
   camaAjena: boolean;
   /** Fuera de la unidad sin cama (0191): la cama que se liberó, o "" si no tenía. */
   fueraSinCama?: string | null;
-  /** Esperando cama (0193): "URG · Pasillo 1" y desde cuándo. */
+  /** Espera cama (0193, 0410): «en urgencias (Pasillo 1)», «en recuperación» y desde cuándo. */
   espera?: { lugar: string; desde: string; aproximada?: boolean | null } | null;
   diagnostico: string;
   estado: EstadoEstancia;
@@ -157,8 +157,8 @@ export function Resuelto({ p }: { p: PacienteSalida }) {
               ? `fuera, sin cama (tenía la ${p.fueraSinCama})`
               : "fuera, sin cama"
             : p.espera
-              ? `espera cama en ${p.espera.lugar}`
-              : "en espera de cama"}{" "}
+              ? `espera cama ${p.espera.lugar}`
+              : "espera cama"}{" "}
       · {p.diagnostico}
     </>
   );
@@ -627,7 +627,7 @@ export function EmbudoCama({
   apartadas?: readonly CamaApartada[];
 }) {
   const borrador = useBorradorSalida(p, "cama", "Cambio de cama");
-  const ahora = p.camaAjena ? (p.cama ?? "sin cama") : (p.cama ?? "en espera");
+  const ahora = p.camaAjena ? (p.cama ?? "sin cama") : (p.cama ?? "espera cama");
   const pasos = useCallback(
     (a: Respuestas) => pasosCama(a, p.camaAjena ? [] : libres, ahora, p.camaAjena),
     [libres, ahora, p.camaAjena],
@@ -655,15 +655,13 @@ export function EmbudoCama({
                   if (!r.ok) return r.error;
                   listo({
                     titulo: `Cama ${c.cama}`,
-                    detalle: `${p.nombre} · antes ${p.cama ?? "en espera"} · era de ${c.nombre}, que sigue fuera, sin cama`,
+                    detalle: `${p.nombre} · antes ${p.cama ?? "esperaba cama"} · era de ${c.nombre}, que sigue fuera, sin cama`,
                     icono: "cama",
                     color: "azul",
                     deshacer: {
                       hacer: async () => errorDe(await cambiarCamaAccion(p.estanciaId, p.cama)),
                     },
-                    textoDeshecho: p.cama
-                      ? `Sigue en la cama ${p.cama}`
-                      : "Sigue en espera de cama",
+                    textoDeshecho: p.cama ? `Sigue en la cama ${p.cama}` : "Sigue esperando cama",
                   });
                   return null;
                 }}
@@ -680,17 +678,17 @@ export function EmbudoCama({
                   ? `Cama ${r.valor.cama}`
                   : p.camaAjena
                     ? "Sin cama · pendiente de anotarla"
-                    : "En espera de cama",
+                    : "Espera cama",
                 detalle:
                   p.espera && r.valor.cama
-                    ? `${p.nombre} · esperó ${tiempoEsperaDe(p.espera)} en ${p.espera.lugar}`
-                    : `${p.nombre} · antes ${p.cama ?? "en espera"}`,
+                    ? `${p.nombre} · esperó ${tiempoEsperaDe(p.espera)} ${p.espera.lugar}`
+                    : `${p.nombre} · antes ${p.cama ?? "esperaba cama"}`,
                 icono: "cama",
                 color: "azul",
                 deshacer: {
                   hacer: async () => errorDe(await cambiarCamaAccion(p.estanciaId, p.cama)),
                 },
-                textoDeshecho: p.cama ? `Sigue en la cama ${p.cama}` : "Sigue en espera de cama",
+                textoDeshecho: p.cama ? `Sigue en la cama ${p.cama}` : "Sigue esperando cama",
               });
             return aGuardado(r);
           }}
@@ -904,7 +902,7 @@ export function EmbudoRegresa({
                     ? `se queda en la ${p.cama}`
                     : r.valor.cama
                       ? `cama ${r.valor.cama}`
-                      : "en espera de cama",
+                      : "espera cama",
                 ].join(" · "),
                 icono: "cama",
                 color: "azul",

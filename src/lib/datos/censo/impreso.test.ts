@@ -319,11 +319,22 @@ describe("mapeo del censo al impreso", () => {
         crudo([
           fila(1, {
             cama: null,
-            espera_cama: { id: "x", ubicacion: "Pasillo 1", desde: horasAntes(19) },
+            espera_cama: {
+              id: "x",
+              lugar: "urgencias",
+              detalle: "Pasillo 1",
+              desde: horasAntes(19),
+            },
           }),
           fila(2, {
             cama: null,
-            espera_cama: { id: "y", ubicacion: "URG", desde: horasAntes(3), aproximada: true },
+            espera_cama: {
+              id: "y",
+              lugar: "recuperacion",
+              detalle: null,
+              desde: horasAntes(3),
+              aproximada: true,
+            },
           }),
           fila(3, { cama: null, fuera: salida }),
         ]),
@@ -334,7 +345,8 @@ describe("mapeo del censo al impreso", () => {
     const de = (id: string) => d.pacientes.find((p) => p.id === id)!;
     expect(de("e-1").espera).toEqual({ lugar: "URG", detalle: "Pasillo 1", horas: 19 });
     // Llegada desconocida (0195): desde el ingreso, marcada aproximada ("~3 h" en la hoja).
-    expect(de("e-2").espera).toEqual({ lugar: "URG", detalle: null, horas: 3, aproximada: true });
+    // Recuperación (0410): «REC». Llegada desconocida (0195): marcada aproximada ("~3 h").
+    expect(de("e-2").espera).toEqual({ lugar: "REC", detalle: null, horas: 3, aproximada: true });
     expect(de("e-3")).toMatchObject({ espera: null, camaLiberada: "104" });
     expect(de("e-3").fuera).toMatch(/ · sin cama$/);
   });
@@ -558,7 +570,7 @@ describe("generar el censo impreso (servidor)", () => {
     expect(todo).toContain("S72.0 - Fractura de cuello femoral izquierdo");
     expect(todo).toContain("Hospital Prueba");
     expect(todo).toContain("Ortopedia Prueba");
-    expect(todo).toMatch(/En espera de cama · 5/);
+    expect(todo).toMatch(/Esperando cama · 5/);
     expect(todo).toContain("Graves · 3");
     expect(todo).toContain("DATOS DE PRUEBA");
     // Cada paciente aparece una sola vez: ninguna fila se parte ni se repite entre hojas.

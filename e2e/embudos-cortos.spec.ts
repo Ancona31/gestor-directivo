@@ -371,7 +371,7 @@ test("ingreso: «Ir al resumen» claro, TAC cierra la radiografía y un solo bot
     .getByLabel("Complemento diagnóstico")
     .fill("Fractura de radio distal izquierdo");
   await opcion(page, "Continuar").click();
-  await opcion(page, /^Sin cama, se queda en urgencias/).click();
+  await opcion(page, /^Espera cama en urgencias/).click();
   await opcion(page, /^Acaba de llegar/).click();
   // «Ir al resumen»: botón claro (con fondo), sin «Pregunta N de M».
   const irResumen = embudo(page).getByRole("button", { name: /Ir al resumen/ });

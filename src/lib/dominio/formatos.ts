@@ -11,6 +11,7 @@
  * tamaño; aquí se cierra cada valor contra su lista. Lo desconocido se descarta.
  */
 import type { TipoPendiente } from "@/lib/dominio/censo/tipos";
+import { LUGARES_ESPERA, type LugarEspera } from "@/lib/dominio/censo/espera";
 
 export const FORMATOS = [
   "estudios",
@@ -501,6 +502,9 @@ export interface DatosFormato {
   estancia: {
     id: string;
     cama: string | null;
+    /** Espera cama (0410): dónde espera; null si tiene cama. */
+    esperaLugar: LugarEspera | null;
+    esperaDetalle: string | null;
     diagnosticoTexto: string | null;
     diagnosticoCie10: string | null;
     lado: string | null;
@@ -574,6 +578,8 @@ export function normalizarDatosFormato(crudo: unknown): DatosFormato {
     estancia: {
       id: texto(e.id) ?? "",
       cama: texto(e.cama),
+      esperaLugar: uno(e.espera_lugar, LUGARES_ESPERA) ?? null,
+      esperaDetalle: texto(e.espera_detalle),
       diagnosticoTexto: texto(e.diagnostico_texto),
       diagnosticoCie10: texto(e.diagnostico_cie10),
       lado: texto(e.lado),

@@ -25,9 +25,15 @@ import {
   camaAjena,
   fueraSinCama,
   umbralEsperaCama,
+  abreviaturaEspera,
+  cuentaEspera,
+  desgloseEspera,
+  enLugarEspera,
   esperaPasaDelUmbral,
   lugarEspera,
   porTiempoDeEspera,
+  textoEsperaCama,
+  tiempoEsperaDe,
   type EsperaCama,
   fueraPasaDelUmbral,
   horaCorta,
@@ -309,11 +315,19 @@ function Contenido({
   );
 
   const ocupacion = hoy.ocupacion;
-  // En espera de cama (0193): sin cama propia ni ajena y en la unidad (fuera sin cama no espera);
-  // quien lleva más tiempo esperando, primero.
+  // Espera cama (0193, 0410): sin cama propia ni ajena y en la unidad (fuera sin cama no espera),
+  // en urgencias, recuperación u otro lugar; quien lleva más tiempo esperando, primero.
   const enEspera = porTiempoDeEspera(
     censo.pacientes.filter((p) => p.cama === null && !camaAjena(p) && !fueraSinCama(p)),
   );
+  // Sin cama: dónde espera, corto («URG», «REC»), para las listas que solo traen la cama.
+  const esperaDe = new Map(
+    censo.pacientes.filter((p) => p.espera_cama).map((p) => [p.estancia_id, p.espera_cama!]),
+  );
+  const camaCorta = (cama: string | null, estanciaId: string) => {
+    const e = esperaDe.get(estanciaId);
+    return cama ?? (e ? abreviaturaEspera(e) : "—");
+  };
   const esperanMucho = enEspera.filter((p) =>
     esperaPasaDelUmbral(p.espera_cama, piso.umbralEspera),
   );
@@ -334,6 +348,7 @@ function Contenido({
         cama: p.cama,
         nombre: p.paciente.nombre,
         enEspera: p.cama === null && Boolean(p.espera_cama),
+        lugarEspera: p.espera_cama ? enLugarEspera(p.espera_cama).replace(/^en /, "") : undefined,
         diasEstancia: p.dias_estancia,
         grave: p.grave,
         esperaFecha: p.siguientePaso.texto === "Listo para programar",
@@ -496,7 +511,7 @@ function Contenido({
         };
       case "ingsc":
         return {
-          titulo: "Ingresos sin cama",
+          titulo: "Ingresos que esperan cama",
           icono: "cama",
           color: "naranja",
           vacio: "Todos los ingresos tienen cama.",
@@ -590,7 +605,7 @@ function Contenido({
         };
       case "esp":
         return {
-          titulo: "En espera de cama",
+          titulo: "Esperando cama",
           icono: "cama",
           color: "naranja",
           vacio: "Nadie espera cama.",
@@ -786,7 +801,7 @@ function Contenido({
         titulo={plural(hoy.graves.length, "paciente grave", "pacientes graves")}
         detalle={lineas(
           hoy.graves.map((x) =>
-            [x.cama ?? "Espera", x.nombre, x.motivo].filter(Boolean).join(" · "),
+            [camaCorta(x.cama, x.estancia_id), x.nombre, x.motivo].filter(Boolean).join(" · "),
           ),
         ).map((t) => (
           <span key={t} className="block">
@@ -815,18 +830,21 @@ function Contenido({
               : null}
           </>
         }
-        detalle={lineas(caderas.map((c) => `${c.cama ?? "URG"} · ${c.nombre} · ${c.horas} h`)).map(
-          (t) => (
-            <span key={t} className="block tabular-nums">
-              {t}
-            </span>
-          ),
-        )}
+        detalle={lineas(
+          caderas.map((c) => `${camaCorta(c.cama, c.estanciaId)} · ${c.nombre} · ${c.horas} h`),
+        ).map((t) => (
+          <span key={t} className="block tabular-nums">
+            {t}
+          </span>
+        ))}
         alTocar={() => setLista("cad")}
       />,
     );
   }
   if (esperanMucho.length > 0) {
+    // 0410: urgencias y recuperación, con el mismo umbral; cada uno con «Asignar cama» a la vista.
+    const desglose = desgloseEspera(cuentaEspera(esperanMucho));
+    const MAX = 3;
     atencion.push(
       <RenglonAtencion
         key="espera"
@@ -835,14 +853,46 @@ function Contenido({
         color="naranja"
         tono="naranja"
         titulo={`${esperanMucho.length} esperando cama más de ${piso.umbralEspera} h`}
-        detalle={lineas(
-          esperanMucho.map((p) => `${lugarEspera(p.espera_cama!)} · ${p.paciente.nombre}`),
-        ).map((t) => (
-          <span key={t} className="block">
-            {t}
-          </span>
-        ))}
-        alTocar={() => setLista("esp")}
+        detalle={desglose ?? undefined}
+        acciones={
+          <ul data-espera-asignar="" className="flex w-full flex-col gap-1.5 lg:gap-1">
+            {esperanMucho.slice(0, MAX).map((p) => (
+              <li key={p.estancia_id} className="flex min-w-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => abrirFicha(p.estancia_id)}
+                  className="min-w-0 flex-1 truncate text-left text-subencabezado text-texto-secundario lg:text-pie"
+                >
+                  <b className="font-semibold text-texto">{lugarEspera(p.espera_cama!)}</b> ·{" "}
+                  <span suppressHydrationWarning className="tabular-nums">
+                    {tiempoEsperaDe(p.espera_cama!)}
+                  </span>{" "}
+                  · {p.paciente.nombre}
+                </button>
+                <EnlaceTransicion
+                  href={`/censo/${p.estancia_id}/cama`}
+                  transicion="presentar"
+                  aria-label={`Asignar cama: ${p.paciente.nombre}`}
+                  className="boton-resorte inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento lg:h-7 lg:text-pie"
+                >
+                  <Icono nombre="cama" tamano={15} grosor={2.2} />
+                  Asignar cama
+                </EnlaceTransicion>
+              </li>
+            ))}
+            {esperanMucho.length > MAX ? (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setLista("esp")}
+                  className="text-subencabezado font-semibold text-acento lg:text-pie"
+                >
+                  Ver los {esperanMucho.length}
+                </button>
+              </li>
+            ) : null}
+          </ul>
+        }
       />,
     );
   }
@@ -894,7 +944,7 @@ function Contenido({
         detalle={lineas(
           sinAyuno.map((m) =>
             [
-              m.cama ?? "URG",
+              camaCorta(m.cama, m.estancia_id),
               m.nombre,
               m.procedimiento,
               m.anticoagulante ? `toma ${m.anticoagulante_detalle ?? "anticoagulante"}` : null,
@@ -998,7 +1048,12 @@ function Contenido({
                 href={rutaProgramar({ estancia_id: l.estanciaId, pendiente_id: l.pendienteId })}
                 className="flex items-center gap-3 px-3.5 py-2.5 lg:px-3 lg:py-1.5"
               >
-                <CajaCama cama={l.cama} ajena={l.camaAjena} espera={l.enEspera} tamano="chico" />
+                <CajaCama
+                  cama={l.cama}
+                  ajena={l.camaAjena}
+                  espera={esperaDe.get(l.estanciaId) ?? l.enEspera}
+                  tamano="chico"
+                />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-encabezado font-semibold text-texto lg:text-subencabezado">
                     {l.nombre}
@@ -1139,10 +1194,15 @@ function Contenido({
             >
               <EnlaceTransicion
                 href={r.ruta}
-                aria-label={`${r.cama ? `Cama ${r.cama}` : "Sin cama"}, ${r.nombre}. Falta ${r.falta}${r.pidio ? `, lo pidió ${r.pidio}` : ""}. Desde hace ${duracionCorta(r.desde, ahoraLectura)}${r.faltanteEnAlerta ? ", pasa del límite" : ""}.`}
+                aria-label={`${r.cama ? `Cama ${r.cama}` : esperaDe.get(r.estanciaId) ? textoEsperaCama(esperaDe.get(r.estanciaId)!) : "Sin cama"}, ${r.nombre}. Falta ${r.falta}${r.pidio ? `, lo pidió ${r.pidio}` : ""}. Desde hace ${duracionCorta(r.desde, ahoraLectura)}${r.faltanteEnAlerta ? ", pasa del límite" : ""}.`}
                 className="flex items-center gap-3 px-3.5 py-2.5 lg:px-3 lg:py-1.5"
               >
-                <CajaCama cama={r.cama} ajena={r.camaAjena} tamano="chico" />
+                <CajaCama
+                  cama={r.cama}
+                  ajena={r.camaAjena}
+                  espera={esperaDe.get(r.estanciaId)}
+                  tamano="chico"
+                />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-encabezado font-semibold text-texto lg:text-subencabezado">
                     {r.nombre}
@@ -1203,7 +1263,22 @@ function Contenido({
   // La carga real y lo que la forma, de la ocupación de la base (0243): aquí no se cuenta.
   const grande = ocupacion?.carga_real ?? ocupacion?.pacientes ?? n;
   const enPiso = ocupacion?.camas_propias_ocupadas ?? ocupacion?.estancias_activas ?? 0;
-  const esperandoCama = ocupacion?.en_espera_cama ?? enEspera.length;
+  // Espera cama por lugar (0410): de la base; si no viniera, de las filas.
+  const contadas = cuentaEspera(enEspera);
+  const porLugar = {
+    urgencias: ocupacion?.en_espera_cama ?? contadas.urgencias,
+    recuperacion: ocupacion?.en_espera_recuperacion ?? contadas.recuperacion,
+    otro: ocupacion?.en_espera_otro_lugar ?? contadas.otro,
+  };
+  const esperandoCama = porLugar.urgencias + porLugar.recuperacion + porLugar.otro;
+  // «5 esperando cama» → «4 en urgencias · 1 en recuperación» cuando hay de más de un lugar.
+  const leyendaEspera = desgloseEspera(porLugar)
+    ? [
+        { n: porLugar.urgencias, texto: "en urgencias" },
+        { n: porLugar.recuperacion, texto: "en recuperación" },
+        { n: porLugar.otro, texto: "en otro lugar" },
+      ].filter((x) => x.n > 0)
+    : [{ n: esperandoCama, texto: "esperando cama" }];
   // El resto de la carga está en cama ajena (prestada, de otro servicio o fuera del catálogo).
   const enAjena = Math.max(0, grande - enPiso - esperandoCama);
   const barra = [
@@ -1256,12 +1331,15 @@ function Contenido({
           texto="en otro servicio"
           alTocar={() => setLista("otr")}
         />
-        <LeyendaToque
-          n={esperandoCama}
-          color={barra[2].color}
-          texto="esperando cama"
-          alTocar={() => setLista("esp")}
-        />
+        {leyendaEspera.map((x) => (
+          <LeyendaToque
+            key={x.texto}
+            n={x.n}
+            color={barra[2].color}
+            texto={x.texto}
+            alTocar={() => setLista("esp")}
+          />
+        ))}
         {fuera.length > 0 ? (
           <LeyendaToque
             n={fuera.length}
@@ -1479,7 +1557,7 @@ function Contenido({
             />
             <CifraToque
               n={hoy.ingresos.sin_cama}
-              texto="sin cama"
+              texto="esperan cama"
               alTocar={() => setLista("ingsc")}
             />
           </div>
@@ -1697,7 +1775,9 @@ function Contenido({
                       onClick={() => abrirFicha(p.estanciaId)}
                       className="text-left text-subencabezado text-texto lg:text-pie"
                     >
-                      <b className="mr-1.5 font-bold tabular-nums">{p.cama ?? "URG"}</b>
+                      <b className="mr-1.5 font-bold tabular-nums">
+                        {camaCorta(p.cama, p.estanciaId)}
+                      </b>
                       {p.nombre}
                       {p.procedimiento ? (
                         <span className="text-texto-secundario"> · {p.procedimiento}</span>

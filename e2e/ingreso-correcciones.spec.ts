@@ -20,7 +20,8 @@ import { camasDelCatalogo } from "./apoyo/salidas";
  *   20 · laboratorios de hace tres meses (consulta externa) se capturan en el ingreso;
  *   21 · con «Radiografía» de la lesión marcada, el resumen no la anuncia y no nace pendiente;
  *   22 · paso de la cama: escribirla y las libres primero, lo de sin cama al final;
- *   23 · un solo botón «Sin cama, se queda en urgencias» → «¿Desde qué hora está en urgencias?»;
+ *   23 · «Espera cama» (antes «Sin cama, se queda en urgencias»; k1: un toque por lugar) →
+ *        «¿Desde qué hora está en urgencias?»;
  *   24 · cirugía mayor Sí/No con su explicación;
  *   25 · «Pedir Hb posquirúrgica» con lista corta (biometría hemática marcada) → el pendiente con lo
  *        pedido; «Ya tiene resultados» es lo discreto;
@@ -96,10 +97,11 @@ test("urgencias: cama primero, sin cama con la hora, labs de tres meses y radiog
   const y = async (l: Locator) => (await l.boundingBox())!.y;
   const escrita = actual(page).locator("input[data-campo='cama']");
   const libre = actual(page).locator('[data-cama="101"]');
-  const sinCama = opcion(page, /^Sin cama, se queda en urgencias/);
+  const sinCama = opcion(page, /^Espera cama en urgencias/);
   expect(await y(escrita)).toBeLessThan(await y(libre));
   expect(await y(libre)).toBeLessThan(await y(sinCama));
-  await expect(actual(page).getByRole("button", { name: /^Sin cama/ })).toHaveCount(1);
+  // k1-espera-cama: un toque por lugar (urgencias, recuperación, otro), urgencias primero.
+  await expect(actual(page).getByRole("button", { name: /^Espera cama en / })).toHaveCount(3);
   await captura(page, "01-cama-390");
 
   // 23 · Un toque, y la pregunta de la hora.

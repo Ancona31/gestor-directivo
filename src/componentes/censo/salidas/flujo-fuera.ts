@@ -193,7 +193,7 @@ export interface CamaDeRegreso {
 /**
  * Regresó (desde la ficha). Sin `pideCama`: la hora y guarda en ese toque ("Regresó antes · otra
  * hora"). Con `pideCama` (su cama se liberó): la hora y luego la cama: primero la que tenía si
- * sigue libre (un toque), luego las libres, y "En espera de cama" (si no hay libres, es lo único y
+ * sigue libre (un toque), luego las libres, y "Espera cama" (si no hay libres, es lo único y
  * se dice claro). No se inventan camas: solo las libres del piso.
  */
 export function pasosRegreso(
@@ -220,7 +220,7 @@ export function pasosRegreso(
         ]
           .filter(Boolean)
           .join(" y ") + "."
-      : "No hay camas libres. Espera en Urgencias, como cualquier paciente del servicio sin cama.",
+      : "No hay camas libres. Espera cama, como cualquier paciente del servicio sin cama.",
     resumen: "Cama",
     rejilla: hay,
     opciones: [
@@ -230,14 +230,16 @@ export function pasosRegreso(
       ...otras.map((c) => ({ valor: c, titulo: c, inmediata: true })),
       {
         valor: ESPERA,
-        titulo: hay ? "En espera" : "Sin cama · espera en Urgencias",
-        descripcion: hay ? undefined : "Regresa sin cama; cuenta su espera hasta que se le asigne",
+        titulo: hay ? "Espera cama" : "Espera cama en urgencias",
+        descripcion: hay
+          ? undefined
+          : "Cuenta su espera hasta que se le asigne; dónde espera se cambia en su ficha",
         icono: hay ? undefined : ("reloj-arena" as const),
         color: hay ? undefined : ("naranja" as const),
         inmediata: true,
       },
     ],
-    formato: (v) => (v === ESPERA ? "En espera de cama" : `Cama ${v}`),
+    formato: (v) => (v === ESPERA ? "Espera cama" : `Cama ${v}`),
   });
   return pasos;
 }

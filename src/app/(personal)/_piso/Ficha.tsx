@@ -564,7 +564,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     <div className={clases("flex flex-col", enInspector ? "gap-3.5" : "gap-4 pb-4")}>
       {!enInspector ? (
         <div className="flex items-center gap-3 px-1 pt-1">
-          <CajaCama cama={p.cama} ajena={camaAjena(p)} fuera={!!p.fuera} espera={!!p.espera_cama} />
+          <CajaCama cama={p.cama} ajena={camaAjena(p)} fuera={!!p.fuera} espera={p.espera_cama} />
           <div className="flex min-w-0 flex-col">
             <h2 className="truncate text-titulo-2 font-bold text-texto select-text">
               {p.paciente.nombre}
@@ -949,7 +949,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     icono="cama"
                     color="azul"
                     titulo="Cambiar de cama"
-                    detalle={textoCama(p.cama, camaAjena(p))}
+                    detalle={textoCama(p.cama, camaAjena(p), p.espera_cama, !!p.fuera)}
                   />
                   <FilaAccion
                     href={`/censo/${p.estancia_id}/tercer-nivel`}
@@ -1079,7 +1079,10 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     }
                   />
                   <FilaLista titulo="Agregado" valor={p.paciente.agregado ?? "—"} />
-                  <FilaLista titulo="Cama" valor={textoCama(p.cama, camaAjena(p))} />
+                  <FilaLista
+                    titulo="Cama"
+                    valor={textoCama(p.cama, camaAjena(p), p.espera_cama, !!p.fuera)}
+                  />
                   <FilaLista
                     titulo="Ingreso"
                     valor={`${fechaCorta(p.ingreso_en)} ${hora(p.ingreso_en)} · ${ETIQUETA_VIA[p.via_ingreso]}`}

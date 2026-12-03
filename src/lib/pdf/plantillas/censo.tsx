@@ -385,7 +385,7 @@ function CeldaCama({ p, k }: { p: PacienteCenso; k: Kit }) {
       ? [e.lugar, e.detalle, e.horas !== null ? `${e.aproximada ? "~" : ""}${e.horas} h` : null]
           .filter(Boolean)
           .join("\n")
-      : "Sin cama";
+      : "Espera cama";
     return (
       <View style={{ alignItems: "center" }}>
         <IconoEspera color={n && p.grave ? "#FFFFFF" : ambar} lado={k.m.letra + 0.6} />
@@ -1497,7 +1497,7 @@ export function PlantillaCenso({
       filas: enOtro,
       estiloTitulo: tituloGrupo,
     },
-    { titulo: `En espera de cama · ${sinCama.length}`, filas: sinCama, estiloTitulo: tituloGrupo },
+    { titulo: `Esperando cama · ${sinCama.length}`, filas: sinCama, estiloTitulo: tituloGrupo },
     {
       titulo: `Fuera de la unidad, sin cama · ${fueraSinCama.length}`,
       filas: fueraSinCama,

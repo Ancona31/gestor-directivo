@@ -4,7 +4,8 @@
  * censo, el impreso y Hoy en el piso, así las cuatro pantallas dicen lo mismo que la foto diaria
  * (0244). Las reglas viven en la base:
  *  - cama escrita fuera del catálogo = prestada;
- *  - el que espera cama en Urgencias no ocupa cama propia (sí cuenta en la carga real);
+ *  - el que espera cama (en urgencias, recuperación u otro lugar) no ocupa cama propia (sí cuenta
+ *    en la carga real); `enUrgencias` es solo urgencias (lo que alimenta indicadores, 0410);
  *  - fuera de la unidad con su cama liberada no cuenta en la carga real;
  *  - «a cargo de otro servicio» va aparte (app.ocupacion_cuenta_a_cargo_de_otro decide si cuenta).
  */
@@ -30,7 +31,13 @@ export interface Ocupacion {
   /** En cama de otro servicio (prestadas de otro servicio + a cargo de otro servicio). */
   enCamaAjena: number;
   aCargoDeOtro: number;
+  /** Espera cama en urgencias (la cifra de los indicadores). */
   enUrgencias: number;
+  /** Espera cama en recuperación y en otro lugar (0410), aparte. */
+  enRecuperacion: number;
+  enOtroLugar: number;
+  /** Todos los que esperan cama, en cualquier lugar. */
+  esperanCama: number;
   fueraSinCama: number;
 }
 
@@ -58,6 +65,12 @@ export function ocupacionDe(oc: OcupacionCruda | null | undefined, pacientes = 0
     enCamaAjena,
     aCargoDeOtro: oc?.a_cargo_de_otro ?? 0,
     enUrgencias: oc?.en_espera_cama ?? 0,
+    enRecuperacion: oc?.en_espera_recuperacion ?? 0,
+    enOtroLugar: oc?.en_espera_otro_lugar ?? 0,
+    esperanCama:
+      (oc?.en_espera_cama ?? 0) +
+      (oc?.en_espera_recuperacion ?? 0) +
+      (oc?.en_espera_otro_lugar ?? 0),
     fueraSinCama,
   };
 }

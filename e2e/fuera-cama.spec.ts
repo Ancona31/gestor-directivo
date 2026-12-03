@@ -317,9 +317,9 @@ test("ingreso: la apartada se libera y se usa; regresó sin camas libres queda e
   await page.waitForLoadState("load");
   await expect(pregunta(page)).toHaveText("¿A qué cama regresa?", { timeout: 20_000 });
   await expect(actual(page).getByText(/^No hay camas libres/)).toBeVisible();
-  await opcion(page, /^Sin cama · espera en Urgencias/).click();
+  await opcion(page, /^Espera cama en urgencias/).click();
   await expect(resultado(page)).toHaveText("Regresó a la unidad");
-  await expect(page.getByText(/en espera de cama/).first()).toBeVisible();
+  await expect(page.getByText(/espera cama/).first()).toBeVisible();
   expect(await estancia(fuera.estanciaId)).toMatchObject({ cama: null });
   expect(salidaAbierta(fuera.estanciaId)).toMatchObject({
     cierre: "regreso",

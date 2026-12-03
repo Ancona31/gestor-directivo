@@ -12,8 +12,10 @@ import {
   type ColumnaDatos,
 } from "@/componentes/ui";
 import {
+  camaDelEgreso,
   formatoDiagnostico,
   horaEgresoReal,
+  textoEsperaCama,
   textoMedioEgreso,
   diaYHora,
   marcaEgreso,
@@ -153,8 +155,8 @@ export function ListaEgresosDeHoy({
         marcaDe(e, reloj) ? `, ${marcaDe(e, reloj)}` : ""
       }`}
       inicio={
-        e.cama ? (
-          <CajaCama cama={e.cama} ajena={!!e.cama_ajena} />
+        e.cama || e.espera ? (
+          <CajaCama cama={e.cama} ajena={!!e.cama_ajena} espera={e.espera} />
         ) : (
           <span
             aria-hidden="true"
@@ -204,7 +206,8 @@ const columnasDe = (reloj: Reloj): ColumnaDatos<EgresoDeHoy>[] => [
     ancho: 80,
     fija: true,
     numerica: true,
-    valor: (e) => e.cama ?? "~",
+    // Sin cama: vacío, al final (como en el censo).
+    valor: (e) => e.cama ?? null,
     celda: (e) =>
       e.cama_ajena ? (
         <span
@@ -215,8 +218,14 @@ const columnasDe = (reloj: Reloj): ColumnaDatos<EgresoDeHoy>[] => [
           {e.cama ?? "Sin cama"}
         </span>
       ) : (
-        <span className={clases("font-semibold", !e.cama && "text-texto-secundario")}>
-          {e.cama ?? "Sin cama"}
+        <span
+          className={clases(
+            "font-semibold",
+            !e.cama && (e.espera ? "text-naranja-texto" : "text-texto-secundario"),
+          )}
+          title={e.espera ? textoEsperaCama(e.espera) : undefined}
+        >
+          {camaDelEgreso(e)}
         </span>
       ),
   },

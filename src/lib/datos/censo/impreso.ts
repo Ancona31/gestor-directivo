@@ -14,7 +14,7 @@
 import type { PacienteDelCenso, CensoDelDia } from "./lectura";
 import { ETIQUETA_PENDIENTE } from "@/lib/dominio/censo/etiquetas";
 import { textoFaltante } from "@/lib/dominio/censo/programacion";
-import { lugarEspera } from "@/lib/dominio/censo/espera";
+import { abreviaturaEspera, detalleEspera, lugarDe } from "@/lib/dominio/censo/espera";
 import { fueraSinCama, textoFuera } from "@/lib/dominio/censo/fuera";
 import { camaAjena } from "@/lib/dominio/censo/reglas";
 import { medicoCorto, nombresCortosMedicos } from "@/lib/dominio/censo/medicos";
@@ -216,11 +216,12 @@ export function pacienteImpreso(
     fuera: p.fuera ? textoFuera(p.fuera, ahora, fueraSinCama(p)) : null,
     // 0191: fuera y sin cama porque se liberó: la que tenía (dato histórico).
     camaLiberada: fueraSinCama(p) ? (p.fuera?.cama_liberada ?? null) : null,
-    // 0193: esperando cama: "URG", el lugar escrito y las horas de espera al generar.
+    // 0193, 0410: espera cama: "URG" / "REC" (o lo escrito en «otro»), el detalle y las horas de
+    // espera al generar.
     espera: p.espera_cama
       ? {
-          lugar: "URG",
-          detalle: lugarEspera(p.espera_cama).replace(/^URG( · )?/, "") || null,
+          lugar: abreviaturaEspera(p.espera_cama),
+          detalle: lugarDe(p.espera_cama) === "otro" ? null : detalleEspera(p.espera_cama) || null,
           horas: Math.max(
             0,
             Math.floor((new Date(ahora).getTime() - Date.parse(p.espera_cama.desde)) / 3_600_000),

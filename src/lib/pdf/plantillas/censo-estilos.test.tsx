@@ -151,7 +151,7 @@ function datos72(conFiltro: boolean): DatosCenso {
 }
 
 /**
- * Filas de pacientes por hoja: una palabra de cama (3 dígitos, URG, Sin, Fuera) junto al margen
+ * Filas de pacientes por hoja: una palabra de cama (3 dígitos, URG, REC, Sin, Espera, Fuera) junto al margen
  * izquierdo, antes de la tabla de cirugías. Con pdftotext -bbox (poppler-utils, como en CI).
  */
 function porHoja(pdf: Buffer): number[] {
@@ -169,7 +169,7 @@ function porHoja(pdf: Buffer): number[] {
         let n = 0;
         for (const m of pag.matchAll(/<word xMin="([\d.]+)"[^>]*>([^<]*)<\/word>/g)) {
           if (corte >= 0 && (m.index ?? 0) > corte) break;
-          if (Number(m[1]) < 70 && /^(\d{3}|URG|Sin|Fuera)$/.test(m[2])) n++;
+          if (Number(m[1]) < 70 && /^(\d{3}|URG|REC|Sin|Espera|Fuera)$/.test(m[2])) n++;
         }
         return n;
       });

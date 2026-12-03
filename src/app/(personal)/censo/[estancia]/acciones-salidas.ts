@@ -38,7 +38,10 @@ import {
 } from "@/lib/datos/censo";
 import { exigirNombre } from "@/lib/datos/censo/exigir-captura";
 import { clienteServidor } from "@/lib/datos/servidor";
+import { LUGARES_ESPERA } from "@/lib/dominio/censo";
 import type {
+  EsperaCama,
+  LugarEspera,
   MotivoSalidaUnidad,
   DecisionPendiente,
   EstadoEstancia,
@@ -693,19 +696,34 @@ export async function deshacerFueraAccion(
 }
 
 // ── Espera de cama (0193) ──────────────────────────────────────────────────────
-/** Dónde espera cama (vacío = "URG") y, si se da, desde cuándo llegó a Urgencias. */
+/**
+ * Dónde espera cama (lugar y detalle; 0410) y, si se da, desde cuándo: la llegada, o la hora del
+ * cambio si cambió de lugar (p. ej. pasó de urgencias a recuperación).
+ */
 export async function esperaCamaAccion(
   estanciaId: string,
-  ubicacion: string,
+  lugar: LugarEspera,
+  detalle: string,
   desde: string | null,
-): Promise<RespuestaSalida<{ ubicacion: string; desde: string }>> {
+): Promise<RespuestaSalida<EsperaCama>> {
+  if (!LUGARES_ESPERA.includes(lugar))
+    return { ok: false, codigo: "dato", error: "Elige dónde espera." };
+  const d = texto(detalle, 40);
+  if (lugar === "otro" && !d) return { ok: false, codigo: "dato", error: "Escribe dónde espera." };
   if (desde !== null && !instanteValido(desde))
-    return { ok: false, codigo: "dato", error: "Revisa la hora de llegada." };
+    return { ok: false, codigo: "dato", error: "Revisa la hora." };
   return conCaptura(estanciaId, async (c) => {
     const r = await fijarEsperaCama(c, estanciaId, {
-      ubicacion: texto(ubicacion, 40),
+      lugar,
+      detalle: d,
       desde: instanteValido(desde),
     });
-    return { ubicacion: r.ubicacion, desde: r.desde };
+    return {
+      id: r.id,
+      lugar: r.lugar,
+      detalle: r.detalle ?? null,
+      desde: r.desde,
+      aproximada: r.aproximada ?? false,
+    };
   });
 }

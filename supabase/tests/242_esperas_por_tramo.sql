@@ -141,11 +141,11 @@ begin
   assert cardinality(t) = 2, t::text;
   assert t[1].origen = 'ingreso' and t[1].cierre = 'fuera' and t[1].hasta = now() - interval '4 hours';
   assert t[2].origen = 'regreso_fuera' and t[2].continua_de = t[1].id and t[2].hasta is null
-         and t[2].desde = now() - interval '1 hour' and t[2].ubicacion = 'Pasillo 1', t[2]::text;
+         and t[2].desde = now() - interval '1 hour' and t[2].detalle = 'Pasillo 1', t[2]::text;
   -- Lo que se ve no cambia: «URG · Pasillo 1» desde la llegada, hace 6 h.
   f := pg_temp.fila(pg_temp.k('fu'));
   assert (f -> 'espera_cama' ->> 'desde')::timestamptz = now() - interval '6 hours', f::text;
-  assert f -> 'espera_cama' ->> 'ubicacion' = 'Pasillo 1';
+  assert f -> 'espera_cama' ->> 'detalle' = 'Pasillo 1';
   assert (f ->> 'llegada_urgencias')::timestamptz = now() - interval '6 hours';
   -- Lo que esperó de verdad: 2 h + 1 h (las 3 h fuera no cuentan).
   assert app.espera_duracion(t[1]) + app.espera_duracion(t[2]) = interval '3 hours';
@@ -273,7 +273,7 @@ begin
                                  pg_temp.k('h2'))) like 'P0002:%';
   -- Nada de A cambió con la sesión de B.
   -- (En la sección 3 se anotó la hora sin lugar: «URG», como siempre.)
-  assert (select ubicacion from public.esperas_de_cama where estancia_id = pg_temp.k('fu') and hasta is null) = 'URG';
+  assert (select (lugar, detalle) from public.esperas_de_cama where estancia_id = pg_temp.k('fu') and hasta is null) = ('urgencias'::text, null::text);
   assert pg_temp.error_de(format($q$update public.esperas_de_cama set origen = 'ingreso' where estancia_id = %L$q$,
                                  pg_temp.k('cx'))) like 'P0001:%';
 end $$;
