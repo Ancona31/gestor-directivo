@@ -171,6 +171,8 @@ test("censo por cama: los que esperan van hasta abajo; Resumen de piso con «Asi
     "REC",
   );
   await captura(page, "1280-05-censo-cama-ascendente");
+  // Dos clics seguidos serían doble clic (colapsa la columna): se espera a que pase su ventana.
+  await page.waitForTimeout(900);
   await encabezado.click();
   await expect(encabezado).toHaveAttribute("aria-sort", "descending");
   // Al revés, los que esperan siguen hasta abajo.
