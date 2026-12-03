@@ -3,6 +3,7 @@ import { COLUMNAS_CENSO_FABRICA } from "@/lib/pdf/plantillas/censo-datos";
 import {
   COLUMNAS_PREAJUSTE,
   ESTILO_IMPRESO_FABRICA,
+  estiloParaGuardar,
   mismoEstilo,
   normalizarEstiloImpreso,
   normalizarOpcionesImpreso,
@@ -11,7 +12,12 @@ import {
 
 describe("opciones del censo impreso (puntos 34–37 del 2 dic)", () => {
   it("de fábrica: barra, color, compacto; columnas como en pantalla, con filtros", () => {
-    expect(ESTILO_IMPRESO_FABRICA).toEqual({ estilo: "barra", color: "color", tamano: "compacto" });
+    expect(ESTILO_IMPRESO_FABRICA).toEqual({
+      estilo: "barra",
+      color: "color",
+      tamano: "compacto",
+      papel: "carta",
+    });
     expect(normalizarOpcionesImpreso(undefined)).toEqual({
       ...ESTILO_IMPRESO_FABRICA,
       columnas: "pantalla",
@@ -20,12 +26,13 @@ describe("opciones del censo impreso (puntos 34–37 del 2 dic)", () => {
   });
 
   it("listas cerradas: lo desconocido vale lo de la jefatura; nada elige servicio ni pacientes", () => {
-    const jefatura = { estilo: "tinta", color: "grises", tamano: "normal" } as const;
+    const jefatura = { estilo: "tinta", color: "grises", tamano: "normal", papel: "a4" } as const;
     const o = normalizarOpcionesImpreso(
       {
         estilo: "neón",
         color: "grises",
         tamano: 9,
+        papel: "tabloide",
         columnas: "todas",
         filtros: false,
         servicio_id: "otro",
@@ -37,10 +44,18 @@ describe("opciones del censo impreso (puntos 34–37 del 2 dic)", () => {
       estilo: "tinta",
       color: "grises",
       tamano: "normal",
+      papel: "a4",
       columnas: "pantalla",
       filtros: false,
     });
-    expect(Object.keys(o).sort()).toEqual(["color", "columnas", "estilo", "filtros", "tamano"]);
+    expect(Object.keys(o).sort()).toEqual([
+      "color",
+      "columnas",
+      "estilo",
+      "filtros",
+      "papel",
+      "tamano",
+    ]);
     expect(normalizarEstiloImpreso("banda")).toEqual(ESTILO_IMPRESO_FABRICA);
     expect(normalizarOpcionesImpreso({ columnas: "mas", filtros: "no" })).toMatchObject({
       columnas: "mas",
@@ -69,5 +84,27 @@ describe("opciones del censo impreso (puntos 34–37 del 2 dic)", () => {
     expect(
       mismoEstilo(ESTILO_IMPRESO_FABRICA, { ...ESTILO_IMPRESO_FABRICA, color: "grises" }),
     ).toBe(false);
+  });
+
+  it("papel (j1): carta de fábrica; lo guardado antes de 0410 (sin papel) vale carta", () => {
+    expect(normalizarEstiloImpreso({ estilo: "tinta", color: "color", tamano: "grande" })).toEqual({
+      estilo: "tinta",
+      color: "color",
+      tamano: "grande",
+      papel: "carta",
+    });
+    expect(normalizarEstiloImpreso({ ...ESTILO_IMPRESO_FABRICA, papel: "oficio" }).papel).toBe(
+      "oficio",
+    );
+    // Carta no se guarda: lo de fábrica sigue siendo igual a lo de fábrica en la base.
+    expect(estiloParaGuardar(ESTILO_IMPRESO_FABRICA)).toEqual({
+      estilo: "barra",
+      color: "color",
+      tamano: "compacto",
+    });
+    expect(estiloParaGuardar({ ...ESTILO_IMPRESO_FABRICA, papel: "a4" }).papel).toBe("a4");
+    expect(mismoEstilo(ESTILO_IMPRESO_FABRICA, { ...ESTILO_IMPRESO_FABRICA, papel: "a4" })).toBe(
+      false,
+    );
   });
 });

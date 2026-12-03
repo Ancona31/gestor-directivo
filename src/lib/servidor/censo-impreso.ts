@@ -51,7 +51,7 @@ export const OPCIONES_IMPRESO: OpcionesCenso = {
 /** Las opciones elegidas, en lo que entiende la plantilla. */
 export function opcionesDePlantilla(o: OpcionesImpreso): OpcionesCenso {
   return {
-    tamano: "carta",
+    tamano: o.papel,
     estilo: o.estilo,
     grises: o.color === "grises",
     letra: o.tamano,

@@ -364,8 +364,8 @@ export interface OpcionesCenso {
   tinta?: TintaCenso;
   /** Columnas visibles en su orden. Por omisión, las de fábrica de la densidad. */
   columnas?: readonly ColumnaCenso[];
-  /** Por omisión, carta. Oficio da más ancho para texto largo. */
-  tamano?: "carta" | "oficio";
+  /** Por omisión, carta. Oficio da más ancho para texto largo; A4 para la impresora que lo tiene. */
+  tamano?: "carta" | "oficio" | "a4";
   /**
    * Estilo de la propuesta del 2 dic (banda, barra, tinta): cabecera nueva del mismo alto, jerarquía
    * y marcas sobre la misma rejilla. Con estilo, `densidad` y `tinta` no cuentan (los sustituyen

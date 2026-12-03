@@ -15,12 +15,19 @@ import type { EstiloCenso, TamanoLetraCenso } from "@/lib/pdf/plantillas/censo-e
 export type { EstiloCenso, TamanoLetraCenso };
 export type ColorImpreso = "color" | "grises";
 export type ColumnasImpreso = "pantalla" | "menos" | "fabrica" | "mas";
+/**
+ * Papel en que se genera el PDF (j1, 3 dic): el navegador NO toma el tamaño del PDF para su diálogo
+ * (usa el de la impresora o el último elegido), y si el diálogo dice A4 con carta en la bandeja la
+ * hoja sale corrida y cortada. Se genera en el papel de la impresora: carta de fábrica.
+ */
+export type PapelImpreso = "carta" | "a4" | "oficio";
 
 /** Lo que fija la jefatura y recuerda cada persona. */
 export interface EstiloImpreso {
   estilo: EstiloCenso;
   color: ColorImpreso;
   tamano: TamanoLetraCenso;
+  papel: PapelImpreso;
 }
 
 /** Todo lo que se elige en el modal de impresión. */
@@ -33,6 +40,7 @@ export interface OpcionesImpreso extends EstiloImpreso {
 export const ESTILOS: readonly EstiloCenso[] = ["banda", "barra", "tinta"];
 export const COLORES: readonly ColorImpreso[] = ["color", "grises"];
 export const TAMANOS: readonly TamanoLetraCenso[] = ["compacto", "normal", "grande"];
+export const PAPELES: readonly PapelImpreso[] = ["carta", "a4", "oficio"];
 export const PREAJUSTES_COLUMNAS: readonly ColumnasImpreso[] = [
   "pantalla",
   "menos",
@@ -48,6 +56,7 @@ export const ESTILO_IMPRESO_FABRICA: EstiloImpreso = {
   estilo: "barra",
   color: "color",
   tamano: "compacto",
+  papel: "carta",
 };
 
 export const ETIQUETA_ESTILO: Record<EstiloCenso, string> = {
@@ -69,6 +78,23 @@ export const ETIQUETA_TAMANO: Record<TamanoLetraCenso, string> = {
   normal: "Normal",
   grande: "Grande",
 };
+export const ETIQUETA_PAPEL: Record<PapelImpreso, string> = {
+  carta: "Carta",
+  a4: "A4",
+  oficio: "Oficio",
+};
+/** Cómo lo nombra el diálogo de impresión del navegador (Chrome, Edge, Brave en español). */
+export const PAPEL_EN_EL_DIALOGO: Record<PapelImpreso, string> = {
+  carta: "Carta",
+  a4: "A4",
+  oficio: "Legal",
+};
+export const MEDIDA_PAPEL: Record<PapelImpreso, string> = {
+  carta: "21.6 × 27.9 cm",
+  a4: "21 × 29.7 cm",
+  oficio: "21.6 × 35.6 cm",
+};
+
 export const ETIQUETA_COLUMNAS: Record<ColumnasImpreso, string> = {
   pantalla: "Como en pantalla",
   menos: "Menos",
@@ -135,6 +161,7 @@ export function normalizarEstiloImpreso(
     estilo: de(ESTILOS, e.estilo, base.estilo),
     color: de(COLORES, e.color, base.color),
     tamano: de(TAMANOS, e.tamano, base.tamano),
+    papel: de(PAPELES, e.papel, base.papel),
   };
 }
 
@@ -152,10 +179,23 @@ export function normalizarOpcionesImpreso(
 }
 
 export function mismoEstilo(a: EstiloImpreso, b: EstiloImpreso): boolean {
-  return a.estilo === b.estilo && a.color === b.color && a.tamano === b.tamano;
+  return (
+    a.estilo === b.estilo && a.color === b.color && a.tamano === b.tamano && a.papel === b.papel
+  );
 }
 
 /** Lo que el modal dice de los pacientes: «30 de 30» o «8 de 30 · filtrado». */
 export function textoPacientesImpreso(salen: number, total: number): string {
   return salen < total ? `${salen} de ${total} · filtrado` : `${salen} de ${total}`;
+}
+
+/**
+ * Lo que se guarda en la base (0360/0410): sin `papel` cuando es carta, así lo guardado antes de
+ * 0410 y lo de fábrica siguen siendo iguales a sí mismos.
+ */
+export function estiloParaGuardar(e: EstiloImpreso): Omit<EstiloImpreso, "papel"> & {
+  papel?: PapelImpreso;
+} {
+  const { papel, ...resto } = e;
+  return papel === "carta" ? resto : { ...resto, papel };
 }

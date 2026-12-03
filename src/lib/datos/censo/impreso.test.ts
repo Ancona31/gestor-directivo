@@ -539,6 +539,7 @@ describe("generar el censo impreso (servidor)", () => {
       estilo: "barra",
       color: "color",
       tamano: "compacto",
+      papel: "carta",
       columnas: "pantalla",
       filtros: true,
     });
@@ -716,6 +717,7 @@ describe("generar el censo impreso (servidor)", () => {
       estilo: "banda",
       color: "grises",
       tamano: "grande",
+      papel: "carta",
       columnas: "menos",
       filtros: true,
     });

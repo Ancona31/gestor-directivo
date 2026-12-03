@@ -17,14 +17,19 @@ import {
   ETIQUETA_COLOR,
   ETIQUETA_COLUMNAS,
   ETIQUETA_ESTILO,
+  ETIQUETA_PAPEL,
   ETIQUETA_TAMANO,
+  MEDIDA_PAPEL,
   mismoEstilo,
+  PAPEL_EN_EL_DIALOGO,
+  PAPELES,
   PREAJUSTES_COLUMNAS,
   TAMANOS,
   textoPacientesImpreso,
   type EstiloImpreso,
   type OpcionesImpreso,
 } from "@/lib/dominio/censo/opciones-impreso";
+import { AvisoPapel } from "../_piso/AvisoPapel";
 import { usePiso } from "../_piso/contexto";
 import { guardarEstiloImpresoAccion } from "./acciones-vista";
 import {
@@ -139,13 +144,14 @@ export function useModalImprimir({
     // Estilo, color o tamaño: la app recuerda la última elección de cada quien (0360).
     if (
       estilo.editable &&
-      ("estilo" in cambio || "color" in cambio || "tamano" in cambio) &&
+      ("estilo" in cambio || "color" in cambio || "tamano" in cambio || "papel" in cambio) &&
       !mismoEstilo(nuevas, opciones)
     ) {
       const propio: EstiloImpreso = {
         estilo: nuevas.estilo,
         color: nuevas.color,
         tamano: nuevas.tamano,
+        papel: nuevas.papel,
       };
       void guardarEstiloImpresoAccion(mismoEstilo(propio, estilo.servicio) ? null : propio);
     }
@@ -317,6 +323,24 @@ export function useModalImprimir({
                 </button>
               </p>
             ) : null}
+            {visor && pantalla === "escritorio" ? (
+              <AvisoPapel
+                papel={ETIQUETA_PAPEL[opciones.papel]}
+                enElDialogo={PAPEL_EN_EL_DIALOGO[opciones.papel]}
+                medida={MEDIDA_PAPEL[opciones.papel]}
+                orientacion="horizontal"
+              />
+            ) : null}
+            {fila(
+              "Papel",
+              <ControlSegmentado
+                etiqueta="Papel"
+                anchoCompleto
+                valor={opciones.papel}
+                alCambiar={(v) => cambiar({ papel: v as OpcionesImpreso["papel"] })}
+                opciones={PAPELES.map((p) => ({ valor: p, etiqueta: ETIQUETA_PAPEL[p] }))}
+              />,
+            )}
             {fila(
               "Estilo",
               <ControlSegmentado

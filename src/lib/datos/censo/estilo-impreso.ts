@@ -6,6 +6,7 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { Json } from "@/tipos/bd";
 import {
   ESTILO_IMPRESO_FABRICA,
+  estiloParaGuardar,
   normalizarEstiloImpreso,
   type EstiloImpreso,
 } from "@/lib/dominio/censo/opciones-impreso";
@@ -60,9 +61,9 @@ export async function guardarMiEstiloImpreso(
   cliente: ClienteSupabase,
   estilo: EstiloImpreso | null,
 ): Promise<void> {
-  const { error: e } = await cliente
-    .schema("app")
-    .rpc("fn_guardar_impreso_censo", { p_impreso: (estilo ?? null) as Json });
+  const { error: e } = await cliente.schema("app").rpc("fn_guardar_impreso_censo", {
+    p_impreso: (estilo ? estiloParaGuardar(estilo) : null) as Json,
+  });
   if (e) throw error(e);
 }
 
@@ -71,9 +72,9 @@ export async function configurarEstiloImpreso(
   cliente: ClienteSupabase,
   estilo: EstiloImpreso | null,
 ): Promise<EstiloImpreso> {
-  const { data, error: e } = await cliente
-    .schema("app")
-    .rpc("fn_configurar_impreso_censo", { p_impreso: (estilo ?? null) as Json });
+  const { data, error: e } = await cliente.schema("app").rpc("fn_configurar_impreso_censo", {
+    p_impreso: (estilo ? estiloParaGuardar(estilo) : null) as Json,
+  });
   if (e) throw error(e);
   return normalizarEstiloImpreso(data);
 }

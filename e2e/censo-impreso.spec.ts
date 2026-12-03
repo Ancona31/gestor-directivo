@@ -257,6 +257,7 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
               estilo: "tinta",
               color: "grises",
               tamano: "grande",
+              papel: "carta",
               columnas: "pantalla",
               filtros: true,
             }),
