@@ -4,6 +4,15 @@ import { refresh } from "next/cache";
 import {
   agregarPedido,
   asignarPendiente,
+  decidirNoCandidato,
+  decidirNoSePudo,
+  deshacerDecision,
+  deshacerEnCondiciones,
+  deshacerPedirRevaloracion,
+  pedirRevaloracion,
+  todaviaNoEnCondiciones,
+  yaEnCondiciones,
+  type RespuestaDecision,
   capturarValoracion,
   contestarInterconsulta,
   corregirRecomendaciones,
@@ -187,6 +196,7 @@ const QUE = [
   "indicaciones",
   "esperar",
   "otro",
+  "existente",
 ];
 
 /** Lo pedido, limpio: lo que no se entiende se descarta y la base dice lo que falte. */
@@ -196,6 +206,11 @@ function pedidosLimpios(x: unknown): PedidoDelHilo[] {
     if (!y || typeof y !== "object") return [];
     const p = y as Record<string, unknown>;
     if (typeof p.que !== "string" || !QUE.includes(p.que)) return [];
+    // Lo que ya pidió la otra valoración (0468): solo su id.
+    if (p.que === "existente")
+      return typeof p.pendiente === "string" && UUID.test(p.pendiente)
+        ? [{ que: "existente", pendiente: p.pendiente }]
+        : [];
     return [
       {
         que: p.que,
@@ -275,4 +290,104 @@ export async function deshacerVueltaAccion(
 ): Promise<Resultado<{ cancelados: string[]; quedan: string[] }>> {
   if (!UUID.test(vueltaId)) return { ok: false, error: "Respuesta desconocida." };
   return conCaptura((c) => deshacerVuelta(c, vueltaId));
+}
+
+// ── Cierre del flujo de valoraciones (0467–0469) ──────────────────────────────
+
+/** «¿Qué se decide con este paciente?» (no es candidato): la base exige que sea la jefatura. */
+export async function decidirNoCandidatoAccion(
+  pendienteId: string,
+  d: { decision: string; nota?: string; pasaA?: string },
+  clave?: string,
+): Promise<Resultado<RespuestaDecision>> {
+  if (!UUID.test(pendienteId)) return { ok: false, error: "Valoración desconocida." };
+  if (!["se_va_sin_operarse", "otra_opinion", "se_opera_con_riesgo"].includes(d.decision))
+    return { ok: false, error: "Elige qué se decide." };
+  const nota = textoEscrito(d.nota);
+  if (d.decision === "se_opera_con_riesgo" && !nota)
+    return { ok: false, error: "Escribe por qué se opera aceptando el riesgo." };
+  if (nota && nota.length > MAX_RECOMENDACIONES)
+    return { ok: false, error: `La nota cabe en ${MAX_RECOMENDACIONES} letras.` };
+  return conCaptura((c) =>
+    decidirNoCandidato(c, pendienteId, {
+      decision: d.decision,
+      nota,
+      pasaA: limpio(d.pasaA, 80),
+      clave: claveValida(clave),
+    }),
+  );
+}
+
+/** «No se pudo: … ¿Qué hacemos?». */
+export async function decidirNoSePudoAccion(
+  pendienteId: string,
+  decision: string,
+  clave?: string,
+): Promise<Resultado<RespuestaDecision>> {
+  if (!UUID.test(pendienteId)) return { ok: false, error: "Valoración desconocida." };
+  if (!["otra_forma", "revalorar_asi", "jefe"].includes(decision))
+    return { ok: false, error: "Elige qué hacemos." };
+  return conCaptura((c) => decidirNoSePudo(c, pendienteId, decision, claveValida(clave)));
+}
+
+/** «Deshacer» de una decisión: 10 min, quien decidió o el jefe (la base decide). */
+export async function deshacerDecisionAccion(decisionId: string): Promise<Resultado> {
+  if (!UUID.test(decisionId)) return { ok: false, error: "Decisión desconocida." };
+  return conCaptura(async (c) => {
+    await deshacerDecision(c, decisionId);
+    return undefined;
+  });
+}
+
+/** «Pedir revaloración» a un toque: la valoración no caduca; esto la reabre. */
+export async function pedirRevaloracionAccion(
+  estanciaId: string,
+  tipo: string,
+  motivo?: string,
+  clave?: string,
+): Promise<Resultado<{ pendienteId: string }>> {
+  if (!UUID.test(estanciaId)) return { ok: false, error: "Paciente desconocido." };
+  if (tipo !== "vpo" && tipo !== "vpa") return { ok: false, error: "Elige qué valoración." };
+  return conCaptura((c) =>
+    pedirRevaloracion(c, estanciaId, tipo, limpio(motivo, 300), claveValida(clave)),
+  );
+}
+
+export async function deshacerPedirRevaloracionAccion(pendienteId: string): Promise<Resultado> {
+  if (!UUID.test(pendienteId)) return { ok: false, error: "Pendiente desconocido." };
+  return conCaptura(async (c) => {
+    await deshacerPedirRevaloracion(c, pendienteId);
+    return undefined;
+  });
+}
+
+/** «Ya está en condiciones de revalorar» (Actualizar hoy). */
+export async function yaEnCondicionesAccion(
+  estanciaId: string,
+  nota?: string,
+  clave?: string,
+): Promise<Resultado<{ actualizacionId: string; cerrados: number }>> {
+  if (!UUID.test(estanciaId)) return { ok: false, error: "Paciente desconocido." };
+  return conCaptura((c) =>
+    yaEnCondiciones(c, estanciaId, limpio(nota, 1000), claveValida(clave)),
+  );
+}
+
+export async function deshacerEnCondicionesAccion(actualizacionId: string): Promise<Resultado> {
+  if (!UUID.test(actualizacionId)) return { ok: false, error: "Actualización desconocida." };
+  return conCaptura(async (c) => {
+    await deshacerEnCondiciones(c, actualizacionId);
+    return undefined;
+  });
+}
+
+/** «Todavía no está en condiciones»: ¿qué falta? (queda registrado; vuelve a «en espera»). */
+export async function todaviaNoEnCondicionesAccion(
+  pendienteId: string,
+  pedidos: unknown,
+): Promise<Resultado<{ hijos: RespuestaHilo["hijos"]; fase: string | null }>> {
+  if (!UUID.test(pendienteId)) return { ok: false, error: "Valoración desconocida." };
+  const limpios = pedidosLimpios(pedidos);
+  if (!limpios.length) return { ok: false, error: "Marca qué falta." };
+  return conCaptura((c) => todaviaNoEnCondiciones(c, pendienteId, limpios));
 }

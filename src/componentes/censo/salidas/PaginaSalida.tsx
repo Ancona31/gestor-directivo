@@ -25,6 +25,7 @@ import {
   PENDIENTES_PROTOCOLO,
   protocoloPendiente,
   queYDonde,
+  textoEsperaHilo,
 } from "@/lib/dominio/censo";
 import {
   EmbudoActualizar,
@@ -147,7 +148,13 @@ async function Contenido({
     embudo === "valoracion"
       ? {
           pendiente: typeof b?.pendiente === "string" ? b.pendiente : "",
-          agregar: b?.modo === "agregar",
+          modo:
+            b?.modo === "agregar" ||
+            b?.modo === "todavia_no" ||
+            b?.modo === "decidir" ||
+            b?.modo === "no_se_pudo"
+              ? (b.modo as "agregar" | "todavia_no" | "decidir" | "no_se_pudo")
+              : null,
           motivo: typeof b?.motivo === "string" ? b.motivo.slice(0, 500) : null,
         }
       : null;
@@ -178,7 +185,11 @@ async function Cuerpo({
   embudo: ClaveSalida;
   horaAhora: boolean;
   tipoInicial: "alta_voluntaria" | "traslado" | null;
-  valoracion: { pendiente: string; agregar: boolean; motivo: string | null } | null;
+  valoracion: {
+    pendiente: string;
+    modo: "agregar" | "todavia_no" | "decidir" | "no_se_pudo" | null;
+    motivo: string | null;
+  } | null;
 }) {
   const { cliente, captura } = await exigirCaptura();
   let censo: CensoDelDia;
@@ -215,6 +226,10 @@ async function Cuerpo({
     estadoMotivo: f.estado_motivo,
     espacio: `salidas:${captura.personalId ?? "jefe"}`,
     protocoloPendiente: protocoloPendiente(f),
+    // Entrega 6: una revaloración espera a que mejore → «Ya está en condiciones de revalorar».
+    esperaCondiciones: f.pendientes.some((x) => x.tipo === "en_condiciones")
+      ? "Se reabre la valoración: falta mandar la revaloración"
+      : null,
   };
 
   switch (embudo) {
@@ -231,12 +246,37 @@ async function Cuerpo({
         );
       const madre = h.madre ? h : f.pendientes.find((y) => y.id === h.madreId)?.hilo;
       const dueno = madre?.dueno ?? madre?.quien ?? h.quien;
-      const modo = valoracion.agregar ? "agregar" : h.madre ? "no_apto" : "contesto";
+      const modo = valoracion.modo ?? (h.madre ? "no_apto" : "contesto");
+      const d = h.madre ? h.decision : null;
+      // La pregunta ya no está (otro la contestó): no se decide dos veces.
+      if (
+        (modo === "decidir" && d?.sobre !== "no_candidato") ||
+        (modo === "no_se_pudo" && d?.sobre !== "no_se_pudo")
+      )
+        return (
+          <Vacio
+            titulo="Ya se decidió"
+            descripcion="Esa pregunta ya se contestó. No se cambió nada."
+            estanciaId={f.estancia_id}
+          />
+        );
+      const esJefe = captura.tipo === "jefe";
       return (
         <EmbudoValoracion
           p={p}
           pendienteId={x.id}
-          contexto={{ modo, tipo: h.madreTipo, dueno, quien: h.quien }}
+          contexto={{
+            modo,
+            tipo: h.madreTipo,
+            dueno,
+            quien: h.quien,
+            compartibles: madre?.compartibles ?? [],
+            esJefe,
+            noSePudo: d?.hijo
+              ? { que: textoEsperaHilo(d.hijo), nota: d.hijo.nota }
+              : null,
+            noCandidato: d?.sobre === "no_candidato" ? { quien: d.quien, motivo: d.motivo } : null,
+          }}
           motivoPrevio={modo === "no_apto" ? valoracion.motivo : null}
         />
       );

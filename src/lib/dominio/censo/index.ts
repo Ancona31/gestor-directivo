@@ -24,3 +24,5 @@ export * from "./recomendaciones";
 export * from "./columnas";
 export * from "./egresos-hoy";
 export * from "./hilo";
+export * from "./pelota";
+export * from "./revaloracion";

@@ -1175,8 +1175,27 @@ function Contenido({
                       {textoRecomendaciones(l.recomendaciones)}
                     </span>
                   ) : null}
-                  {l.leyendas.length || l.avisoLabs ? (
+                  {/* «Se opera aceptando el riesgo» (0467): entra como urgencia, con la nota del jefe. */}
+                  {l.urgencia ? (
+                    <span
+                      data-urgencia-listo=""
+                      className="mt-0.5 text-subencabezado font-semibold text-rojo-texto lg:line-clamp-2 lg:text-pie"
+                    >
+                      {l.urgencia}
+                    </span>
+                  ) : null}
+                  {l.leyendas.length || l.avisoLabs || l.valoracionAntigua.length ? (
                     <span className="mt-0.5 flex flex-wrap gap-1">
+                      {/* La valoración no caduca: a los 30 días avisa (en la ficha, «Pedir revaloración»). */}
+                      {l.valoracionAntigua.map((v) => (
+                        <span
+                          key={v.tipo}
+                          data-valoracion-antigua={v.tipo}
+                          className="rounded-full bg-amarillo-suave px-2 py-0.5 text-[12px] font-semibold text-amarillo-texto"
+                        >
+                          {v.texto}
+                        </span>
+                      ))}
                       {l.leyendas.map((t) => (
                         <span
                           key={t}
@@ -1260,10 +1279,18 @@ function Contenido({
   );
 
   const ahoraLectura = hoy.generado_en;
-  const masAntiguoLesFalta = lesFalta[0];
+  // El orden es por quién tiene la pelota; el que más lleva se busca aparte.
+  const masAntiguoLesFalta = lesFalta.reduce<(typeof lesFalta)[number] | undefined>(
+    (m, r) => (!m || Date.parse(r.desde) < Date.parse(m.desde) ? r : m),
+    undefined,
+  );
   const enAlertaLesFalta = lesFalta.filter((r) => r.faltanteEnAlerta).length;
   const bloqueLesFalta = lesFalta.length ? (
-    <Seccion titulo="Les falta algo" clave="les-falta" aparte={`${lesFalta.length} aún no listos`}>
+    <Seccion
+      titulo="Les falta algo"
+      clave="les-falta"
+      aparte={`${lesFalta.length} · por quién tiene la pelota`}
+    >
       <div className={clases(TARJETA, "flex flex-col overflow-hidden")}>
         {/* Escritorio: plegada en un renglón con su cuenta; se despliega al tocarla. */}
         <button
@@ -1318,7 +1345,7 @@ function Contenido({
             >
               <EnlaceTransicion
                 href={r.ruta}
-                aria-label={`${r.cama ? `Cama ${r.cama}` : esperaDe.get(r.estanciaId) ? textoEsperaCama(esperaDe.get(r.estanciaId)!) : "Sin cama"}, ${r.nombre}. Falta ${r.falta}. Desde hace ${duracionCorta(r.desde, ahoraLectura)}${r.faltanteEnAlerta ? ", pasa del límite" : ""}.`}
+                aria-label={`${r.cama ? `Cama ${r.cama}` : esperaDe.get(r.estanciaId) ? textoEsperaCama(esperaDe.get(r.estanciaId)!) : "Sin cama"}, ${r.nombre}. ${r.grupo ?? "Falta"}: ${r.detalle ?? r.falta}. Desde hace ${duracionCorta(r.pelotaDesde ?? r.desde, ahoraLectura)}${r.faltanteEnAlerta ? ", pasa del límite" : ""}.`}
                 className="flex items-center gap-3 px-3.5 py-2.5 lg:px-3 lg:py-1.5"
               >
                 <CajaCama
@@ -1328,11 +1355,15 @@ function Contenido({
                   tamano="chico"
                 />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-encabezado font-semibold text-texto lg:text-subencabezado">
-                    {r.nombre}
+                  {/* Entrega 6: por quién tiene la pelota («Falta que pidamos»…), y quién es. */}
+                  <span
+                    data-pelota={r.pelota ?? "residente"}
+                    className="text-encabezado font-semibold text-texto lg:text-subencabezado"
+                  >
+                    {r.grupo ?? "Falta que pidamos"}
                   </span>
                   <span className="text-subencabezado text-texto lg:line-clamp-2 lg:text-pie">
-                    Falta: {r.falta}
+                    {r.nombre} · {r.detalle ?? r.falta}
                   </span>
                 </span>
                 <span
@@ -1342,7 +1373,7 @@ function Contenido({
                     r.faltanteEnAlerta ? "font-bold text-naranja-texto" : "text-texto-secundario",
                   )}
                 >
-                  {haceCuanto(r.desde, ahoraLectura)}
+                  {duracionCorta(r.pelotaDesde ?? r.desde, ahoraLectura)}
                 </span>
                 <Icono
                   nombre="chevron-derecha"

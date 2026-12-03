@@ -41,6 +41,10 @@ import {
   type RespuestaSalida,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { CamasApartadas } from "./CamasApartadas";
+import {
+  deshacerEnCondicionesAccion,
+  yaEnCondicionesAccion,
+} from "@/app/(personal)/_piso/acciones-ciclo";
 import type { CamaApartada } from "./camas-apartadas";
 import { EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
 import { FotoFormato } from "./FotoFormato";
@@ -58,6 +62,7 @@ import {
   egresoPrecargado,
   egresoSinRevision,
   pasosActualizar,
+  EN_CONDICIONES,
   pasosAltaDemorada,
   pasosCama,
   pasosEgreso,
@@ -102,6 +107,11 @@ export interface PacienteSalida {
    * operarse (la base lo exige igual).
    */
   protocoloPendiente?: boolean;
+  /**
+   * Una revaloración espera a que mejore (pendiente «en condiciones» abierto): «Actualizar hoy»
+   * ofrece «Ya está en condiciones de revalorar». El texto dice qué pasa al elegirla.
+   */
+  esperaCondiciones?: string | null;
 }
 
 /** Borrador del embudo: uno por persona, paciente y embudo (reabre tras un bloqueo). */
@@ -493,8 +503,15 @@ export function EmbudoActualizar({
   const clave = useRef(nuevaClave());
   const pasos = useCallback(
     (a: Respuestas) =>
-      pasosActualizar(aCargoDeOtro, p.estadoMotivo, a, p.protocoloPendiente, p.estado),
-    [aCargoDeOtro, p.estadoMotivo, p.protocoloPendiente, p.estado],
+      pasosActualizar(
+        aCargoDeOtro,
+        p.estadoMotivo,
+        a,
+        p.protocoloPendiente,
+        p.estado,
+        p.esperaCondiciones ?? null,
+      ),
+    [aCargoDeOtro, p.estadoMotivo, p.protocoloPendiente, p.estado, p.esperaCondiciones],
   );
   return (
     <ConHecho
@@ -520,6 +537,24 @@ export function EmbudoActualizar({
           alGuardar={async (a, o) => {
             // El valor es la respuesta de «¿Cómo sigue?» (con el candado, la opción inmediata
             // puede ser la de «¿Por qué se va sin operarse?»).
+            if ((a.u ?? o?.valor) === EN_CONDICIONES) {
+              // Entrega 6: la pelota vuelve a nosotros; la actualización del día queda «Mejoró».
+              const r = await yaEnCondicionesAccion(p.estanciaId, nota, clave.current);
+              if (r.ok)
+                listo({
+                  titulo: "Ya está en condiciones",
+                  detalle: [p.nombre, "falta mandar la revaloración"].join(" · "),
+                  excluir: ["actualizar_hoy"],
+                  deshacer: {
+                    hacer: async () => {
+                      const d = await deshacerEnCondicionesAccion(r.valor.actualizacionId);
+                      return d.ok ? null : d.error;
+                    },
+                  },
+                  textoDeshecho: "Sigue esperando a que mejore",
+                });
+              return r.ok ? { ok: true } : { ok: false, codigo: "dato", error: r.error };
+            }
             const v = (a.u ?? o?.valor) as ValorActualizacion;
             const irse = v === "puede_irse" ? egresoPorMotivo(a.sin_cirugia) : null;
             if (irse) return alEgresoSinOperarse(p, irse, router.replace);

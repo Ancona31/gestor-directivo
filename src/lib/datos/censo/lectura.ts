@@ -237,13 +237,24 @@ export function armarCenso(
     // Y su primer tiempo cumplido si es una solicitud (0401): el texto se lee según su tiempo.
     // Y su lugar en el hilo de una valoración viva (0462): la madre y lo que cuelga de ella.
     const recomendacionesServicios = hilos.recomendaciones.get(crudo.estancia_id);
+    // Y lo de 0469: decisiones recientes (para «Deshacer») y la valoración de la estancia anterior.
+    const decisionesRecientes = hilos.decisionesRecientes?.get(crudo.estancia_id);
+    const anteriores = hilos.anteriores?.get(crudo.estancia_id);
     const f =
-      asignaciones.size || prioritarios.size || solicitudes.size || hilos.nodos.size
+      asignaciones.size ||
+      prioritarios.size ||
+      solicitudes.size ||
+      hilos.nodos.size ||
+      recomendacionesServicios ||
+      decisionesRecientes ||
+      anteriores
         ? {
             ...crudo,
             ...(recomendacionesServicios
               ? { recomendaciones_servicios: recomendacionesServicios }
               : {}),
+            ...(decisionesRecientes ? { decisiones_recientes: decisionesRecientes } : {}),
+            ...(anteriores ? { valoraciones_anteriores: anteriores } : {}),
             pendientes: crudo.pendientes.map((x) => {
               const asignacion = asignaciones.get(x.id);
               const prioritario = prioritarios.get(x.id);

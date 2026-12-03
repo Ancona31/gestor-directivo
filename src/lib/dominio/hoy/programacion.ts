@@ -17,6 +17,14 @@ import { formatoDiagnostico } from "../censo/diagnostico";
 import type { FilaCenso, ProgramarCirugia } from "../censo/fila";
 import { pasaDelUmbral, UMBRAL_ANTIGUEDAD_FABRICA } from "../censo/antiguedad";
 import { rutaProgramar, type RenglonProgramacion } from "../censo/programacion";
+import { rutaFichaPendiente } from "../censo/antiguos";
+import {
+  GRUPO_PELOTA,
+  ORDEN_PELOTA,
+  pelotaDelPaciente,
+  totalDePelota,
+  type PelotaDelPaciente,
+} from "../censo/pelota";
 import {
   avisoLabs,
   estadoProgramar,
@@ -26,12 +34,16 @@ import {
   type Recomendacion,
 } from "../censo/recomendaciones";
 import { paredEnZona } from "../fechas";
+import { valoracionesAntiguas, type AvisoValoracionAntigua } from "../censo/revaloracion";
 
 type Fila = Pick<
   FilaCenso,
   "estancia_id" | "cama" | "cama_ajena" | "espera_cama" | "diagnostico" | "programar" | "cirugia"
 > & { paciente: Pick<FilaCenso["paciente"], "nombre"> } & Partial<
-    Pick<FilaCenso, "valoraciones" | "vigencia_labs" | "recomendaciones_servicios">
+    Pick<
+      FilaCenso,
+      "valoraciones" | "vigencia_labs" | "recomendaciones_servicios" | "pendientes" | "semaforo"
+    >
   >;
 
 const DIA_MS = 86_400_000;
@@ -82,6 +94,13 @@ export interface ListoParaProgramar {
   listoDesde: string;
   /** Días de calendario que lleva listo (0 = quedó listo hoy). */
   dias: number;
+  /**
+   * «Se opera aceptando el riesgo» (0467): entra como urgencia; la leyenda lleva la nota del jefe.
+   * null si no.
+   */
+  urgencia: string | null;
+  /** La valoración apta de 30 días o más: avisa y deja «Pedir revaloración» (no bloquea). */
+  valoracionAntigua: AvisoValoracionAntigua[];
 }
 
 /** Listos sin fecha, del que más lleva esperando al más reciente. */
@@ -114,6 +133,15 @@ export function listosParaProgramar(
       avisoLabs: avisoLabs(f.vigencia_labs),
       listoDesde: desde,
       dias: Math.max(0, diasEntre(fechaDelDia(new Date(desde), zona), hoy)),
+      urgencia: f.semaforo?.urgencia
+        ? `Urgencia · se opera aceptando el riesgo: ${f.semaforo.urgencia.nota}`
+        : null,
+      valoracionAntigua: f.semaforo?.urgencia
+        ? []
+        : valoracionesAntiguas(f.valoraciones, hoy, {
+            vpo: f.pendientes?.some((x) => x.tipo === "vpo"),
+            vpa: f.pendientes?.some((x) => x.tipo === "vpa"),
+          }),
     });
   }
   return out.sort(
@@ -143,9 +171,32 @@ export function lesFaltaAlgo(
   const out: RenglonProgramacion[] = [];
   for (const f of filas) {
     const p = f.programar;
-    if (!p || tieneFechaQuirurgica(f)) continue;
+    if (tieneFechaQuirurgica(f) || f.cirugia?.estado === "realizada") continue;
+    // Entrega 6: quién tiene la pelota (la misma regla de la ficha, el pase y el jefe).
+    const pelota = f.pendientes ? pelotaDelPaciente({ ...f, pendientes: f.pendientes }, ahora) : null;
+    if (!p) {
+      // Sin «Programar» abierto (lo cerró el «no apto»): la valoración viva también espera fecha.
+      const m = f.pendientes?.find((x) => x.hilo?.madre && x.hilo.vueltas.length > 0);
+      if (!m || !pelota) continue;
+      out.push({
+        pendienteId: m.id,
+        estanciaId: f.estancia_id,
+        cama: f.cama,
+        camaAjena: Boolean(f.cama_ajena),
+        nombre: f.paciente.nombre,
+        diagnostico: formatoDiagnostico(f.diagnostico),
+        nacioEn: m.nacio_en ?? m.creado_en,
+        desde: pelota.desde ?? ahora,
+        falta: pelota.detalle,
+        faltanteEnAlerta: false,
+        ruta: rutaFichaPendiente({ estancia_id: f.estancia_id, pendiente_id: m.id }),
+        ...camposPelota(pelota, ahora),
+      });
+      continue;
+    }
     const { condicion, falta } = estadoProgramar(p);
     if (condicion === "listo") continue;
+    const texto = falta.join(" · ") || "Lo que se pidió";
     out.push({
       pendienteId: p.pendiente_id,
       estanciaId: f.estancia_id,
@@ -155,19 +206,42 @@ export function lesFaltaAlgo(
       diagnostico: formatoDiagnostico(f.diagnostico),
       nacioEn: p.desde,
       desde: (p.condicion === "le_falta" ? p.le_falta_desde : null) ?? ahora,
-      falta: falta.join(" · ") || "Lo que se pidió",
+      falta: texto,
       faltanteEnAlerta: (p.detenciones ?? []).some(
         (d) => d.bloquea && pasaDelUmbral(d.desde, umbralHoras, ahora),
       ),
       ruta: rutaProgramar({ estancia_id: f.estancia_id, pendiente_id: p.pendiente_id }),
+      ...(pelota
+        ? camposPelota(pelota, ahora)
+        : {
+            pelota: "residente" as const,
+            grupo: GRUPO_PELOTA.residente,
+            detalle: texto,
+            pelotaDesde: (p.condicion === "le_falta" ? p.le_falta_desde : null) ?? ahora,
+          }),
     });
   }
+  // Por quién tiene la pelota (lo que pide actuar primero) y, dentro, del que más lleva.
   return out.sort(
     (a, b) =>
-      Date.parse(a.desde) - Date.parse(b.desde) ||
+      ORDEN_PELOTA.indexOf(a.pelota ?? "residente") - ORDEN_PELOTA.indexOf(b.pelota ?? "residente") ||
+      Date.parse(a.pelotaDesde ?? a.desde) - Date.parse(b.pelotaDesde ?? b.desde) ||
       Date.parse(a.nacioEn) - Date.parse(b.nacioEn) ||
       a.pendienteId.localeCompare(b.pendienteId),
   );
+}
+
+function camposPelota(
+  p: PelotaDelPaciente,
+  ahora: string,
+): Pick<RenglonProgramacion, "pelota" | "grupo" | "detalle" | "pelotaDesde"> {
+  const total = totalDePelota(p, ahora);
+  return {
+    pelota: p.pelota,
+    grupo: p.grupo,
+    detalle: [p.detalle, total].filter(Boolean).join(" · "),
+    pelotaDesde: p.desde ?? ahora,
+  };
 }
 
 export interface ProgramadoDelDia {

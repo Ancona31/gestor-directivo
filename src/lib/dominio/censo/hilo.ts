@@ -605,7 +605,7 @@ export function redaccionRevaloracion(
   const r = n.revaloracion;
   if (!ultimaNoApto && r) {
     const previa = r.resultadoPrevio
-      ? `${sig} previa: ${r.resultadoPrevio === "apto_con_recomendaciones" ? "apto con recomendaciones" : r.resultadoPrevio.replace(/_/g, " ")}${r.fechaPrevia ? ` (${fechaCorta(r.fechaPrevia)})` : ""}.`
+      ? `${sig} previa: ${r.resultadoPrevio === "apto_con_recomendaciones" ? "apto con recomendaciones" : r.resultadoPrevio.replace(/_/g, " ")}${r.fechaPrevia ? ` (${diaYMes(r.fechaPrevia)})` : ""}.`
       : null;
     return {
       para: n.quien,
@@ -642,7 +642,7 @@ const MESES_CORTOS = [
 ];
 
 /** AAAA-MM-DD → «3 dic». */
-export function fechaCorta(fecha: string): string {
+function diaYMes(fecha: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(fecha);
   if (!m) return fecha;
   return `${Number(m[3])} ${MESES_CORTOS[Number(m[2]) - 1]}`;
