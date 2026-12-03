@@ -310,7 +310,7 @@ begin
   assert (pg_temp.prog(pg_temp.k('q1'))).datos ->> 'condicion' = 'condicionado';
   -- Se resuelve el último: vuelve solo a listo y vuelve a preguntar (sin confirmación).
   perform app.fn_decidir_pendiente((select id from public.pendientes where estancia_id = pg_temp.k('q1')
-                                     and tipo = 'otro' and estado = 'abierto'), 'hecho');
+                                     and tipo = 'otro' and estado = 'abierto'), 'hecho', 'Ecocardiograma normal');
   p2 := pg_temp.prog(pg_temp.k('q1'));
   assert p2.datos ->> 'condicion' = 'listo' and p2.datos ->> 'confirmado_en' is null and p2.creado_en = nacio, p2::text;
   -- Se condiciona solo: grave (y vuelve al quitarlo).
@@ -404,7 +404,7 @@ begin
                   where x ->> 'tipo' = 'cerrado'), f::text;
   -- Se resuelve: vuelve solo a listo, mismo nacimiento.
   perform app.fn_decidir_pendiente((select id from public.pendientes where estancia_id = pg_temp.k('q2')
-                                     and tipo = 'otro' and estado = 'abierto'), 'hecho');
+                                     and tipo = 'otro' and estado = 'abierto'), 'hecho', 'Ya se hizo');
   p := pg_temp.prog(pg_temp.k('q2'));
   assert p.datos ->> 'condicion' = 'listo' and p.nacio_en = v.nacio_en, p::text;
 end $$;

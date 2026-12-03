@@ -175,7 +175,7 @@ begin
   -- El residente lo marca hecho y lo deshace tres veces: el contador nunca vuelve a cero.
   for i in 1..3 loop
     n := pg_temp.abierto(pg_temp.k('p1'), 'otro');
-    perform app.fn_resolver_pendiente(n.id);
+    perform app.fn_resolver_pendiente(n.id, 'Hecho, sin novedad');
     perform app.fn_deshacer_pendiente(n.id);
     n := pg_temp.abierto(pg_temp.k('p1'), 'otro');
     assert n.id <> original.id;
@@ -197,7 +197,7 @@ do $$
 declare original public.pendientes := pg_temp.p(pg_temp.k('inter')); n public.pendientes;
 begin
   n := pg_temp.abierto(pg_temp.k('p1'), 'otro');
-  perform app.fn_resolver_pendiente(n.id);
+  perform app.fn_resolver_pendiente(n.id, 'Hecho, sin novedad');
   -- Lo vuelve a pedir enseguida, con otro uso de mayúsculas y espacios: hereda.
   n := app.fn_crear_pendiente(pg_temp.k('p1'), 'otro', '  interconsulta a cardiología ');
   assert n.nacio_en = original.nacio_en and n.nacio_de = original.id, to_jsonb(n)::text;
@@ -220,24 +220,27 @@ end $$;
 do $$
 declare labs public.pendientes := pg_temp.p(pg_temp.k('labs')); t public.pendientes; r jsonb;
 begin
+  -- Ciclo (0401): «Hecho» en el primer tiempo = ya se pidió; el MISMO pendiente pasa a «recabar»
+  -- con su nacimiento intacto (ya no nace el eslabón «¿ya se tomaron?»).
   r := app.fn_resolver_pendiente(labs.id);
-  t := pg_temp.abierto(pg_temp.k('p1'), 'labs_tomados');
-  assert t.anterior_id = labs.id and t.nacio_en = now() and t.nacio_de is null, to_jsonb(t)::text;
-  assert t.proceso_desde = labs.nacio_en, 'en proceso desde el primer eslabón';
-  -- Deshacer el "¿ya se tomaron?" lo reabre con SU nacimiento y el mismo proceso.
-  perform app.fn_resolver_pendiente(t.id);
-  perform app.fn_deshacer_pendiente(t.id);
-  assert (pg_temp.abierto(pg_temp.k('p1'), 'labs_tomados')).nacio_en = t.nacio_en;
-  assert (pg_temp.abierto(pg_temp.k('p1'), 'labs_tomados')).proceso_desde = labs.nacio_en;
-  -- Deshacer el "actualizar labs": se cancela el eslabón y el original vuelve con sus 3 días.
+  assert (r ->> 'avanzo')::boolean, r::text;
+  t := pg_temp.abierto(pg_temp.k('p1'), 'actualizar_labs');
+  assert t.id = labs.id and t.nacio_en = labs.nacio_en, to_jsonb(t)::text;
+  assert (pg_temp.abierto(pg_temp.k('p1'), 'labs_tomados')).id is null;
+  -- Se cierra en «recabar» y se deshace: el reabierto hereda el nacimiento y la solicitud
+  -- (sigue en «recabar» desde el mismo momento).
+  perform app.fn_resolver_pendiente(labs.id, 'Ya están en el expediente');
+  assert (pg_temp.p(labs.id)).estado = 'resuelto';
   perform app.fn_deshacer_pendiente(labs.id);
-  assert (pg_temp.abierto(pg_temp.k('p1'), 'actualizar_labs')).nacio_en = labs.nacio_en;
-  assert pg_temp.abierto(pg_temp.k('p1'), 'labs_tomados') is null
-      or (pg_temp.abierto(pg_temp.k('p1'), 'labs_tomados')).id is null;
-  -- Vuelve a marcarse hecho días después: el nuevo eslabón conserva el proceso desde el principio.
-  perform app.fn_resolver_pendiente((pg_temp.abierto(pg_temp.k('p1'), 'actualizar_labs')).id);
-  assert (pg_temp.abierto(pg_temp.k('p1'), 'labs_tomados')).proceso_desde = labs.nacio_en;
-  -- El protocolo del ingreso (regla) también: labs de hace 5 días → "¿ya se tomaron?".
+  t := pg_temp.abierto(pg_temp.k('p1'), 'actualizar_labs');
+  assert t.id <> labs.id and t.nacio_en = labs.nacio_en, to_jsonb(t)::text;
+  assert (select s.desde from public.pendiente_solicitudes s where s.pendiente_id = t.id and s.deshecha_en is null)
+       = (select s.desde from public.pendiente_solicitudes s where s.pendiente_id = labs.id), 'hereda la solicitud';
+  -- Deshacer en «recabar»: regresa a «pedir».
+  perform app.fn_deshacer_pendiente(t.id);
+  assert not exists (select from public.pendiente_solicitudes s where s.pendiente_id = t.id and s.deshecha_en is null);
+  assert (pg_temp.abierto(pg_temp.k('p1'), 'actualizar_labs')).id = t.id;
+  -- El protocolo del ingreso (regla) también: «Hecho» lo lleva a «recabar».
   perform app.fn_resolver_pendiente((select id from public.pendientes where estancia_id = pg_temp.k('p1')
                                        and tipo = 'labs_prequirurgicos'));
 end $$;
@@ -296,7 +299,7 @@ begin
   assert pg_temp.error_de(format('select app.fn_anular_pendiente(%L, %L)',
                                  (pg_temp.abierto(pg_temp.k('p2'), 'ecg')).id, 'no_se_pidio')) like '42501:%';
   assert pg_temp.error_de(format('select app.fn_anular_pendiente(%L, %L)',
-                                 (pg_temp.abierto(pg_temp.k('p1'), 'labs_tomados')).id, 'no_se_pidio')) like '42501:%';
+                                 (pg_temp.abierto(pg_temp.k('p1'), 'actualizar_labs')).id, 'no_se_pidio')) like '42501:%';
   x := app.fn_crear_pendiente(pg_temp.k('p2'), 'hb_posquirurgica');
   assert pg_temp.error_de(format('select app.fn_anular_pendiente(%L, %L)', x.id, 'repetido')) like '42501:%';
   -- Lo reabierto por deshacer (hereda un nacimiento viejo): tampoco.
@@ -355,7 +358,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000141d1');
 do $$
 declare t public.pendientes := pg_temp.p(pg_temp.k('tarea_jefe')); n public.pendientes;
 begin
-  perform app.fn_resolver_pendiente(t.id);
+  perform app.fn_resolver_pendiente(t.id, 'Revisado');
   n := app.fn_crear_pendiente(pg_temp.k('p3'), 'otro', 'Revisar expediente');
   assert n.nacio_en = t.nacio_en and n.nacio_de = t.id, 'quien la recrea no la rejuvenece';
 end $$;

@@ -144,7 +144,7 @@ do $$
 begin
   assert pg_temp.nuevo_en_fila(pg_temp.k('q'));
   assert pg_temp.nuevos_en_hoy() = 1;
-  perform app.fn_resolver_pendiente(pg_temp.k('q'));
+  perform app.fn_resolver_pendiente(pg_temp.k('q'), 'Hecho, sin novedad');
   assert pg_temp.nuevos_en_hoy() = 0, 'resuelto deja de contar';
 end $$;
 

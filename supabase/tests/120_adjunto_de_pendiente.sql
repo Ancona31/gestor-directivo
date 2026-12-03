@@ -124,8 +124,9 @@ begin
   -- Reglas
   assert pg_temp.error_de(format($q$select app.fn_reservar_adjunto('%s', 'estudio', 'image/jpeg', 1000, p_modalidad => 'rx', p_pendiente => '%s')$q$,
                                  pg_temp.k('p1'), pg_temp.k('vpa'))) like '22023:%VPO, VPA, electrocardiograma%', 'VPA: solo como documento (0135)';
-  assert pg_temp.error_de(format($q$select app.fn_reservar_adjunto('%s', 'documento', 'application/pdf', 1000, p_titulo => 'X', p_pendiente => '%s')$q$,
-                                 pg_temp.k('p1'), pg_temp.k('otro'))) like '22023:%', 'solo VPO, VPA o ECG';
+  -- «Otro» admite su foto como evidencia (documento, 0401), no como estudio de imagen.
+  assert pg_temp.error_de(format($q$select app.fn_reservar_adjunto('%s', 'estudio', 'image/jpeg', 1000, p_modalidad => 'rx', p_pendiente => '%s')$q$,
+                                 pg_temp.k('p1'), pg_temp.k('otro'))) like '22023:%', 'otro: solo como documento';
   assert pg_temp.error_de(format($q$select app.fn_reservar_adjunto('%s', 'documento', 'application/pdf', 1000, p_titulo => 'X', p_pendiente => '%s')$q$,
                                  pg_temp.k('p1'), pg_temp.k('vpa2'))) like '22023:%', 'de la misma estancia';
   assert pg_temp.error_de(format($q$select app.fn_reservar_adjunto('%s', 'documento', 'application/pdf', 1000, p_titulo => 'X', p_pendiente => '%s')$q$,

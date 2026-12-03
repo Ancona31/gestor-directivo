@@ -90,8 +90,9 @@ begin
   perform pg_temp.guardar('otro2', (app.fn_crear_pendiente(pg_temp.k('p1'), 'otro', 'Pedir cita de rehabilitación')).id);
 
   perform app.fn_resolver_pendiente(pg_temp.k('ecg'), 'Ritmo sinusal');
-  perform app.fn_resolver_pendiente(pg_temp.k('labs'));             -- encadena "¿ya se tomaron?"
-  perform app.fn_resolver_pendiente(pg_temp.k('otro1'));
+  perform app.fn_resolver_pendiente(pg_temp.k('labs'));             -- pasa a «recabar» (0401)
+  perform app.fn_resolver_pendiente(pg_temp.k('labs'), 'Resultados en el expediente'); -- se cierra
+  perform app.fn_resolver_pendiente(pg_temp.k('otro1'), 'Se habló con el familiar');
   perform app.fn_resolver_pendiente(pg_temp.k('vpo'));
   perform app.fn_deshacer_pendiente(pg_temp.k('vpo'));               -- vuelve a abrir uno nuevo
 
@@ -109,8 +110,8 @@ begin
   assert jsonb_array_length(f -> 'fotos') = 0, 'la foto aún no se confirma';
   assert exists (select from jsonb_array_elements(h -> 'protocolo') x
                   where x ->> 'id' = pg_temp.k('labs')::text and x ->> 'estado' = 'resuelto');
-  assert exists (select from jsonb_array_elements(h -> 'protocolo') x
-                  where x ->> 'tipo' = 'labs_tomados' and x ->> 'estado' = 'abierto'), 'la cadena aparece';
+  assert not exists (select from jsonb_array_elements(h -> 'protocolo') x
+                      where x ->> 'tipo' = 'labs_tomados'), 'ya no nace «¿ya se tomaron?» (0401)';
   -- VPO deshecho: una sola fila, la nueva y abierta.
   assert (select count(*) from jsonb_array_elements(h -> 'protocolo') x where x ->> 'tipo' = 'vpo') = 1, h::text;
   assert not exists (select from jsonb_array_elements(h -> 'protocolo') x where x ->> 'id' = pg_temp.k('vpo')::text);
