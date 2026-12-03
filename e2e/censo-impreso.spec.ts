@@ -248,7 +248,21 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
         const d = await descarga;
         expect(d.suggestedFilename()).toMatch(/^censo-\d{4}-\d{2}-\d{2}\.pdf$/);
         const bajado = readFileSync(await d.path());
-        expect(bajado.equals(servidos.at(-1)!.pdf)).toBe(true);
+        // Es, byte por byte, el PDF que el servidor generó con las últimas opciones (con la
+        // máquina cargada, una petición cancelada puede terminar en el servidor después).
+        const ultimo = servidos.findLast(
+          (x) =>
+            JSON.stringify((x.cuerpo as { opciones?: unknown }).opciones) ===
+            JSON.stringify({
+              estilo: "tinta",
+              color: "grises",
+              tamano: "grande",
+              columnas: "pantalla",
+              filtros: true,
+            }),
+        );
+        expect(ultimo).toBeTruthy();
+        expect(bajado.equals(ultimo!.pdf)).toBe(true);
         // Letra grande: el nombre parte renglón; basta con la parte que no se separa.
         for (const n of nombres)
           expect(textoPDF(bajado)).toContain(n.replace(/^Paciente Prueba /, ""));

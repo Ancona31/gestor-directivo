@@ -9,7 +9,8 @@ Solo datos ficticios; ningún logo real.
 |---|---|
 | `1320346` | Modal de impresión, tres estilos, cabecera nueva, encabezados, cirugías, 0360, burbuja |
 | `85b0d57` | Deja `demo.ts` y `prueba-motor.tsx` como estaban (solo formato) |
-| _ver `git log`_ | Barra punteada, ajustes de e2e, capturas y este reporte |
+| `6f357c2` | Barra punteada en tramos, prueba contra el impreso medido en `e647fcc`, e2e |
+| (último) | Etiqueta «Fábrica», visor sin miniaturas, capturas y este reporte |
 
 ## Por punto
 
@@ -169,10 +170,53 @@ residentes y un jefe por unidad; forma; el residente no fija el del servicio; el
 directo (update, insert a nombre de otro, delete); la unidad vecina no ve ni toca nada; restablecer;
 lo mal guardado vale fábrica; sin sesión, nada.
 
-## Verificación
+## Verificación (árbol final)
 
-_Ver la sección final (resultados reales del árbol final)._
+| Comando | Resultado |
+|---|---|
+| `npm run lint` | sin errores |
+| `npm run tipos` | sin errores |
+| `npm run pruebas` (`--maxWorkers=3`) | 94 archivos, 972 pruebas, todas pasan |
+| `BASE_REF=origin/develop npm run verificar` | migraciones en orden (0360), frontera, secretos y aislamiento en verde |
+| `npm run formato:verificar` | en verde |
+| `npm run build` | compila |
+| `BD_LOCAL=g1_censo npm run bd:todo` (Postgres 16 propio en `/tmp/pg-g1censo`, puerto 58640) | **82 ✓, 0 ✗** (incluye 290, 351, 360 y 999) |
+| `BD_LOCAL=g1_demo npm run bd:demo:probar` (mismo Postgres) | en verde (siembra dos veces sin duplicar, lecturas, retirar) |
+| e2e **completa** en Chromium (`--trace off`, 2 trabajadores, Supabase propio `gd-g1censo` en 58721/58722, app en 3591; incluye las de WebKit que lanza `censo-impreso` y las demás suites) | **292 ✓, 1 ✗, 121 omitidas** (capturas y ambientes que se piden aparte). La falla: `residentes-guardias.spec.ts:291` («La cierra la Guardia A»): busca un texto de la entrega de guardia que hoy sale en minúscula dentro del resumen («… · la cierra la Guardia A · 0 pacientes»); se repite sola y fuera de horario (19:17 de Mérida); no toca nada de esta rama (la entrega es de otro escritor). |
+| e2e del censo tras el último cambio (impreso, burbuja, vistas, mis pacientes) | 21 ✓ |
+
+Nota: la primera corrida completa se cayó a media ejecución porque el demonio de Docker reinició
+todos los contenedores de la máquina (también los de otro escritor): 124 fallas en ~100 ms por
+«fetch failed». Levanté de nuevo mi Supabase y repetí la corrida completa (la de la tabla).
+
+Pruebas nuevas o cambiadas: `src/componentes/ui/burbuja-logica.test.ts`,
+`src/lib/dominio/censo/opciones-impreso.test.ts`, `src/lib/pdf/plantillas/censo-estilos.test.tsx`
+(métricas de Inter contra la fuente; M/F, Gpo/Rh, calendario; ningún encabezado se encima en los
+preajustes × tamaños y en 200 combinaciones; gris sin color; **pacientes por hoja en Compacto ≥
+antes**, contra lo medido en `e647fcc` y contra el impreso anterior en vivo, en los tres estilos a
+color y en gris, con y sin filtro; Normal y Grande, más hojas sin perder pacientes; cirugías
+realizadas), `src/lib/datos/censo/impreso.test.ts` (opciones, jefatura, «sin filtros», hojas),
+`supabase/tests/360_…`, `999`; e2e `censo-burbuja.spec.ts` (nueva: 500 ms, clic fija sin abrir
+«Cambiar estado», fuera y Esc, foco de teclado con `aria-describedby`, desplazamiento, toque en el
+teléfono sin abrir la ficha), `censo-impreso.spec.ts` (reescrita: modal, «3 de 3», hojas, visor o
+respaldo, cancelación de la petición vieja, «Descargar» entrega el mismo PDF, error con
+«Reintentar», filtros «1 de 3 · filtrado», estilo de la jefatura, el propio recordado y «Como la
+jefatura», hoja del teléfono en WebKit, unidad vecina y 401), `censo-mis-pacientes.spec.ts` (cierra
+el modal antes de seguir), `capturas-g1-censo.spec.ts` (solo con `CAPTURAS_G1=1`).
 
 ## Capturas y PDF
 
-`docs/capturas/g1-censo-impresion-y-burbuja/` (modo claro, demo ficticia).
+`docs/capturas/g1-censo-impresion-y-burbuja/` (modo claro, demo ficticia sembrada; Chromium con
+visor de PDF). Las revisé una por una.
+
+- `escritorio-1280-modal-imprimir.png`: modal con la vista previa real (Barra, color, compacto),
+  «Pacientes 42 de 42 · Hojas 2».
+- `escritorio-1280-modal-banda-mas.png`: Banda con «Más» (17 columnas: «M/F», «Rh», calendario) y
+  «Como la jefatura».
+- `telefono-390-hoja-imprimir.png` y `telefono-390-hoja-imprimir-opciones.png`: la hoja del teléfono.
+- `escritorio-1280-burbuja-le-falta.png`: burbuja a medio segundo, debajo de la fila, «Le falta» y la
+  lista limpia; `escritorio-1280-burbuja-grave-fija.png`: la de «Grave», fija por clic.
+- `telefono-390-burbuja-toque.png`: la burbuja abierta con un toque en el semáforo de la cama.
+- `pdf/`: primera hoja de los 18 PDF (3 estilos × color/gris × 3 tamaños, 72 pacientes, con leyenda
+  de filtro). Mirados: legibles en gris, ningún encabezado encimado, barra punteada completa, la
+  leyenda del filtro en un renglón y las mismas filas por hoja en Compacto.

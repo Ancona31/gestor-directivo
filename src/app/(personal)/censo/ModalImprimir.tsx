@@ -238,7 +238,7 @@ export function useModalImprimir({
         <iframe
           ref={marco}
           title="Vista previa del censo en PDF"
-          src={`${vista.url}#view=FitH`}
+          src={`${vista.url}#view=FitH&navpanes=0`}
           className={clases(
             "block aspect-[792/612] w-full border-0 bg-white transition-opacity duration-150 motion-reduce:transition-none lg:h-full lg:aspect-auto",
             cargando && "opacity-45",
@@ -301,7 +301,7 @@ export function useModalImprimir({
       }
     >
       {abierto ? (
-        <div className="flex flex-col gap-4 lg:grid lg:h-[min(62dvh,640px)] lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-5">
+        <div className="flex flex-col gap-4 lg:grid lg:h-[min(62dvh,640px)] lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-5">
           {previa}
           <div className="flex min-w-0 flex-col gap-3.5 lg:overflow-y-auto lg:pr-0.5">
             {resumen}
@@ -356,7 +356,12 @@ export function useModalImprimir({
                 alCambiar={(v) => cambiar({ columnas: v as OpcionesImpreso["columnas"] })}
                 opciones={PREAJUSTES_COLUMNAS.map((c) => ({
                   valor: c,
-                  etiqueta: c === "pantalla" ? "Pantalla" : ETIQUETA_COLUMNAS[c],
+                  etiqueta:
+                    c === "pantalla"
+                      ? "Pantalla"
+                      : c === "fabrica"
+                        ? "Fábrica"
+                        : ETIQUETA_COLUMNAS[c],
                   etiquetaAccesible: ETIQUETA_COLUMNAS[c],
                 }))}
               />,
