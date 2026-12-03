@@ -54,7 +54,11 @@ export function textoDe(p: Pick<Prioritario, "tipo" | "descripcion">): string {
 const LEYENDA = "El jefe marcó esto como prioritario";
 
 // ── Botones: «Voy yo», «Hecho», «No se pudo» ─────────────────────────────────────
-function useAccionesPrioritario(alAbrirFicha?: (estanciaId: string, pendienteId?: string) => void) {
+function useAccionesPrioritario(
+  alAbrirFicha?: (estanciaId: string, pendienteId?: string) => void,
+  /** Desde la ficha: lo hecho sale en su barra «Sigue» (con «Imprimir» si aplica), como el renglón. */
+  enFicha = false,
+) {
   const piso = usePiso();
   const router = useRouter();
   const [ocupado, iniciar] = useTransition();
@@ -107,6 +111,7 @@ function useAccionesPrioritario(alAbrirFicha?: (estanciaId: string, pendienteId?
       estanciaId: p.estanciaId,
       tipo: p.tipo,
       paciente: p.paciente,
+      ...(enFicha ? { enFicha: true } : {}),
     });
   }
 
@@ -499,7 +504,7 @@ export function BloquePrioritarioFicha({
   /** Acciones del jefe (quitar prioridad). */
   extremo?: (p: Prioritario) => ReactNode;
 }) {
-  const acciones = useAccionesPrioritario();
+  const acciones = useAccionesPrioritario(undefined, true);
   const visibles = prioritarios.filter((p) => !acciones.oculto(p.pendienteId));
   if (visibles.length === 0) return null;
   return (

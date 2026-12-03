@@ -28,6 +28,7 @@ import {
   TITULOS_CENSO,
 } from "./censo-estilos";
 import { datosCensoDemo } from "./demo";
+import { logoDePrueba } from "../logoDePrueba";
 
 const ANCHO_TABLA = 792 - 40;
 const PREAJUSTES: Record<string, readonly ColumnaCenso[]> = COLUMNAS_PREAJUSTE;
@@ -177,6 +178,45 @@ function porHoja(pdf: Buffer): number[] {
   }
 }
 
+/**
+ * La identidad de la unidad (0390) en su caso más cargado: tres renglones de institución,
+ * delegación, unidad larga y los dos logos. Entra en la cabecera sin hacerla crecer.
+ */
+function conIdentidad(d: DatosCenso): DatosCenso {
+  return {
+    ...d,
+    membrete: {
+      ...d.membrete,
+      titulos: [
+        "Institución de prueba con un nombre largo",
+        "Órgano de operación de prueba",
+        "Tercer renglón",
+      ],
+      organo: "Delegación de prueba",
+      unidad: "Hospital General Regional de Prueba con un nombre largo de verdad",
+      imagenIzquierda: { src: logoDePrueba("#1F4E3D", 128) },
+      imagenDerecha: { src: logoDePrueba("#7A2E2E", 128) },
+    },
+  };
+}
+
+/**
+ * Prioritarios del jefe (0380) junto con la identidad (integración h1 + h2): uno de cada ocho
+ * pacientes con pendientes lleva su primer pendiente como prioritario («PRIORITARIO: …», primero en
+ * la celda, mismo flujo de texto). Como en la demo: tres de 24.
+ */
+function conPrioritarios(d: DatosCenso): DatosCenso {
+  let n = 0;
+  return {
+    ...d,
+    pacientes: d.pacientes.map((p) => {
+      if (!p.pendientes.length || n++ % 8 !== 0) return p;
+      const [primero, ...resto] = p.pendientes;
+      return { ...p, prioritarios: [primero], pendientes: resto };
+    }),
+  };
+}
+
 const acumulado = (xs: number[]) => xs.reduce<number[]>((a, x) => [...a, (a.at(-1) ?? 0) + x], []);
 
 describe("los tres estilos en «Compacto» no pierden pacientes por hoja", () => {
@@ -220,10 +260,11 @@ describe("los tres estilos en «Compacto» no pierden pacientes por hoja", () =>
         );
         for (const estilo of ESTILOS_CENSO)
           for (const grises of [false, true]) {
+            // Con la identidad de la unidad y sus dos logos (0390): la cabecera no crece.
             const ahora = porHoja(
               await renderizarPDF(
                 <PlantillaCenso
-                  datos={datos}
+                  datos={conIdentidad(datos)}
                   opciones={{ estilo, grises, letra: "compacto", columnas }}
                 />,
               ),
@@ -243,6 +284,61 @@ describe("los tres estilos en «Compacto» no pierden pacientes por hoja", () =>
           }
       }
     }, 240_000);
+
+  it("la identidad de la unidad con sus logos no cambia cuántos pacientes salen en cada hoja", async () => {
+    for (const filtro of [false, true]) {
+      const datos = datos72(filtro);
+      for (const estilo of ESTILOS_CENSO) {
+        const sin = porHoja(
+          await renderizarPDF(<PlantillaCenso datos={datos} opciones={{ estilo }} />),
+        );
+        const con = porHoja(
+          await renderizarPDF(<PlantillaCenso datos={conIdentidad(datos)} opciones={{ estilo }} />),
+        );
+        expect(con, `${estilo} filtro=${filtro}`).toEqual(sin);
+      }
+    }
+  }, 120_000);
+
+  it("identidad con logos y prioritarios del jefe juntos: los mismos pacientes por hoja", async () => {
+    // La identidad no mueve ni un paciente aunque haya prioritarios, en los tres preajustes y los
+    // tres estilos; con las columnas de fábrica, además, igual que sin prioritarios ni identidad.
+    // (Con «más» columnas la celda de pendientes es angosta y «PRIORITARIO: …» puede bajar un
+    // renglón: eso es de 0380, con o sin identidad.)
+    for (const filtro of [false, true]) {
+      const datos = datos72(filtro);
+      expect(conPrioritarios(datos).pacientes.filter((p) => p.prioritarios?.length).length).toBe(9);
+      for (const [nombre, columnas] of [
+        ["de fábrica", undefined],
+        ["menos", COLUMNAS_PREAJUSTE.menos],
+        ["más", COLUMNAS_PREAJUSTE.mas],
+      ] as const)
+        for (const estilo of ESTILOS_CENSO) {
+          const grises = nombre === "de fábrica" && estilo === "barra";
+          const opciones = { estilo, grises, columnas };
+          const soloPrioritarios = porHoja(
+            await renderizarPDF(
+              <PlantillaCenso datos={conPrioritarios(datos)} opciones={opciones} />,
+            ),
+          );
+          const juntos = porHoja(
+            await renderizarPDF(
+              <PlantillaCenso datos={conIdentidad(conPrioritarios(datos))} opciones={opciones} />,
+            ),
+          );
+          const donde = `${nombre} ${estilo} filtro=${filtro}`;
+          expect(
+            juntos.reduce((x, y) => x + y, 0),
+            donde,
+          ).toBe(72);
+          expect(juntos, donde).toEqual(soloPrioritarios);
+          if (!columnas)
+            expect(juntos, donde).toEqual(
+              porHoja(await renderizarPDF(<PlantillaCenso datos={datos} opciones={opciones} />)),
+            );
+        }
+    }
+  }, 300_000);
 
   it("con letra más grande salen más hojas, nunca menos pacientes", async () => {
     const datos = datos72(false);
