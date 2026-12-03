@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
+import { abrirSeccion } from "./apoyo/secciones";
 import {
   clienteDePruebas,
   crearEnlacePersona,
@@ -139,6 +140,7 @@ test.describe("residente", () => {
     // Hoy en el piso: la antigüedad desde el nacimiento, resaltada (pasa de 72 h).
     await page.goto("/hoy");
     await page.waitForLoadState("load");
+    await abrirSeccion(page, "pendientes");
     await page
       .getByRole("button", { name: /^Otros: / })
       .first()
@@ -234,6 +236,7 @@ test.describe("jefe", () => {
     // El tablero ya no los enlista (2 dic, puntos 28–31): se mudaron a Resumen de piso.
     await expect(page.locator("[data-pendiente-antiguo]")).toHaveCount(0);
     await page.goto("/hoy");
+    await abrirSeccion(page, "pendientes");
     const renglon = page.locator("[data-renglon-antiguos]");
     await expect(renglon.locator("[data-conteo-alerta]")).toHaveText("1 con más de 72 h");
     await expect(renglon).toContainText("El más viejo, hace 4 días");
@@ -357,6 +360,7 @@ test.describe("teléfono del residente", () => {
     const page = await ctx.newPage();
     const e = await escenario("Paciente Prueba Telefono");
     await entrarResidente(page, e.j);
+    await abrirSeccion(page, "pendientes");
     const renglon = page.getByRole("link", { name: /Pendientes más antiguos/ });
     await expect(renglon).toContainText("1 con más de 72 h");
     await renglon.click();

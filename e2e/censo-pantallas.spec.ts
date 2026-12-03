@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { abrirSeccion } from "./apoyo/secciones";
 import { ETIQUETA_GRUPO, type HoyEnElPisoCrudo } from "../src/lib/dominio/censo";
 import {
   crearEnlacePersona,
@@ -49,6 +50,8 @@ test("Hoy en el piso muestra las cifras de la semilla", async ({ page }) => {
 
   await entrarComo(page, SERVICIO_SEMILLA, "Residente Prueba Uno");
   await expect(page.getByRole("heading", { level: 1, name: "Resumen de piso" })).toBeVisible();
+  // Secciones plegadas (S1): se abren como lo haría la persona.
+  await abrirSeccion(page, "atencion", "pendientes", "salidas", "manana");
   await expect(
     page.getByRole("button", { name: `Pacientes graves: ${hoy.graves.length}` }),
   ).toBeVisible();
@@ -67,11 +70,11 @@ test("Hoy en el piso muestra las cifras de la semilla", async ({ page }) => {
   }
   const manana = page.getByRole("region", { name: "Preparar para mañana" });
   if (hoy.preparar_manana.length > 0) {
-    await expect(
-      manana.getByText(
-        `${hoy.preparar_manana.length} ${hoy.preparar_manana.length === 1 ? "se opera" : "se operan"}`,
-      ),
-    ).toBeVisible();
+    // Cuántos se operan: en la línea del título de la sección (y una tarjeta por cada uno).
+    await expect(page.locator('[data-seccion="manana"] [data-linea]')).toContainText(
+      `${hoy.preparar_manana.length} ${hoy.preparar_manana.length === 1 ? "se opera" : "se operan"} mañana`,
+    );
+    await expect(manana.locator("[data-manana]")).toHaveCount(hoy.preparar_manana.length);
   } else {
     await expect(manana.getByText("Nadie se opera mañana")).toBeVisible();
   }
@@ -139,6 +142,7 @@ test("pedir con un toque, recabar, cerrar y deshacer (0401)", async ({ page }) =
     ).data ?? [];
 
   // Hoy en el piso → Laboratorios → «Imprimir solicitud» (primer tiempo).
+  await abrirSeccion(page, "pendientes");
   await page.getByRole("button", { name: "Laboratorios: 1" }).click();
   const lista = page.getByRole("dialog", { name: /Laboratorios pendientes/ });
   await lista

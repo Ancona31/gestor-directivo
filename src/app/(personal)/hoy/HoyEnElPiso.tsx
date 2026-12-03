@@ -86,6 +86,26 @@ import {
   veNoSeEntrego,
 } from "@/lib/dominio/hoy/piso";
 import { type DiaProgramado, type ListoParaProgramar } from "@/lib/dominio/hoy/programacion";
+import {
+  altaDetenidaEnRojo,
+  cuantosMios,
+  esUrgenteSinPedir,
+  mananaEnRojo,
+  pasoElCorte,
+  programadoEnRojo,
+  renglonesDeAtencion,
+  renglonesLesFalta,
+  resumenAtencion,
+  resumenGuardia,
+  resumenLesFalta,
+  resumenListos,
+  resumenManana,
+  resumenPendientes,
+  resumenPiso,
+  resumenProgramados,
+  resumenSalidas,
+  type CirugiaDeManana,
+} from "@/lib/dominio/hoy/secciones";
 import { Recomendaciones } from "@/componentes/censo/Recomendaciones";
 import { estadoDeLaEntrega } from "@/lib/dominio/tablero";
 import { RUTA_ENTREGAS_ANTERIORES, RUTA_PENDIENTES_ANTIGUOS } from "@/lib/navegacion/bloques";
@@ -117,10 +137,10 @@ import {
   plural,
   TextoAntiguedad,
 } from "../_piso/piezas";
+import { ProveedorPlegado, SeccionPlegable, usePlegado, VolverDeFabrica } from "./plegado";
 import {
   BuscadorPaciente,
   RenglonAtencion,
-  Seccion,
   TARJETA,
   TarjetaAhoraVista,
   useBorradorAMedias,
@@ -204,6 +224,11 @@ export interface PropsHoy {
   programados?: { total: number; dias: DiaProgramado[] };
   /** Prioritarios del jefe activos, como los ve quien mira (0380). */
   prioritarios?: LecturaPrioritarios;
+  /**
+   * Quién mira, para recordar en ESTE aparato qué secciones deja abiertas («jefe:<id>» o
+   * «personal:<id>»; nunca sale del aparato). null: no se recuerda.
+   */
+  usuario?: string | null;
 }
 
 export function HoyEnElPiso(props: PropsHoy) {
@@ -245,17 +270,18 @@ function Contenido({
   antiguos,
   programados = { total: 0, dias: [] },
   prioritarios = SIN_PRIORITARIOS,
+  usuario = null,
 }: PropsHoy) {
   const piso = usePiso();
+  // Secciones plegadas (S1): lo abierto de fábrica o lo que esta persona dejó en este aparato.
+  const plegado = usePlegado(usuario);
   const router = useRouter();
   // El acceso a la entrega solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
   const entregaVisible = useEntregaAbierta(ventanaEntrega, hoy.generado_en);
   const [lista, setLista] = useState<string | null>(null);
   // «Listos para programar»: los 4 que más llevan esperando y «y N más» que despliega el resto.
   const [todosLosListos, setTodosLosListos] = useState(false);
-  // «Les falta algo»: en el teléfono, 4 y «y N más»; en escritorio empieza plegada en un renglón
-  // con su cuenta (así «Programados» sigue a la vista a 1280 × 800) y se despliega al tocarla.
-  const [lesFaltaAbierta, setLesFaltaAbierta] = useState(false);
+  // «Les falta algo»: 4 y «y N más» (plegar la sección entera lo hace ahora SeccionPlegable).
   const [todosLesFalta, setTodosLesFalta] = useState(false);
   const [activa, setActiva] = useState<string | null>(pacienteInicial);
   const porId = useMemo(
@@ -272,7 +298,15 @@ function Contenido({
         censo.pacientes.flatMap((p) =>
           p.pendientes.map(
             (x) =>
-              [x.id, { datos: x.datos, asignacion: x.asignacion, solicitud: x.solicitud }] as const,
+              [
+                x.id,
+                {
+                  datos: x.datos,
+                  asignacion: x.asignacion,
+                  solicitud: x.solicitud,
+                  hilo: x.hilo,
+                },
+              ] as const,
           ),
         ),
       ),
@@ -842,22 +876,55 @@ function Contenido({
   const g = guardiaHoy?.actual ?? null;
 
   // ── Requiere atención: una sola lista, lo más urgente arriba ───────────────────
+  // Qué renglones van lo decide `renglonesDeAtencion` (dominio), de donde salen también la cuenta
+  // y la línea del título plegado: así nunca dicen otra cosa que la lista.
+  const caderasPasadas = caderas.filter((c) => c.nivel === "rojo").length;
+  const horasMetaCadera = censo.pacientes.find((p) => p.meta_tiempo)?.meta_tiempo?.horas_rojo ?? 48;
+  const renglonesAt = renglonesDeAtencion({
+    entrega:
+      entregaVisible &&
+      papel === "entregar" &&
+      ahora.escalon !== "entrega" &&
+      e?.entrega &&
+      e.recibe
+        ? { vencida: Boolean(e.vencida) }
+        : null,
+    graves: hoy.graves.length,
+    caderas: caderas.length,
+    caderasPasadas,
+    horasMetaCadera,
+    esperanMucho: esperanMucho.length,
+    umbralEspera: piso.umbralEspera,
+    fueraMucho: fueraMucho.length,
+    umbralFuera: piso.umbralFuera,
+    faltan: g?.faltan?.length ?? 0,
+    sinAyuno: sinAyuno.length,
+    nuevos: nuevosTotal,
+    delJefe: delJefeTotal,
+    sinActualizar,
+  });
+  const hay = (c: (typeof renglonesAt)[number]["clave"]) => renglonesAt.some((r) => r.clave === c);
+  const urgenteAt = (c: (typeof renglonesAt)[number]["clave"]) =>
+    renglonesAt.some((r) => r.clave === c && r.rojo);
+  // Médico de base: cuántos pacientes de una sección son suyos (§5.2).
+  const mios =
+    rol === "medico_base" && miId
+      ? new Set(
+          censo.pacientes.filter((p) => p.medico_tratante?.id === miId).map((p) => p.estancia_id),
+        )
+      : null;
   const lineas = (filas: string[], max = 3) =>
     filas.length > max ? [...filas.slice(0, max), `y ${filas.length - max} más`] : filas;
   const atencion: ReactNode[] = [];
-  if (
-    entregaVisible &&
-    papel === "entregar" &&
-    ahora.escalon !== "entrega" &&
-    e?.entrega &&
-    e.recibe
-  ) {
+  if (hay("entrega") && e?.entrega && e.recibe) {
     atencion.push(
       <RenglonAtencion
         key="entrega"
         clave="entrega"
+        urgente={urgenteAt("entrega")}
         icono="portapapeles"
         color="azul"
+        tono={e.vencida ? "rojo" : null}
         titulo="Toca entregar la guardia"
         detalle={`Guardia ${e.entrega.nombre} → Guardia ${e.recibe.nombre} · la cierra tu guardia${e.limite ? ` · hasta las ${hora(e.limite)}` : ""}`}
         acciones={
@@ -873,11 +940,12 @@ function Contenido({
       />,
     );
   }
-  if (hoy.graves.length > 0) {
+  if (hay("graves")) {
     atencion.push(
       <RenglonAtencion
         key="graves"
         clave="graves"
+        urgente={urgenteAt("graves")}
         icono="atencion"
         color="rojo"
         tono="rojo"
@@ -896,12 +964,13 @@ function Contenido({
       />,
     );
   }
-  if (caderas.length > 0) {
-    const pasadas = caderas.filter((c) => c.nivel === "rojo").length;
+  if (hay("caderas")) {
+    const pasadas = caderasPasadas;
     atencion.push(
       <RenglonAtencion
         key="caderas"
         clave="caderas"
+        urgente={urgenteAt("caderas")}
         icono="reloj"
         color={pasadas > 0 ? "rojo" : "indigo"}
         tono={pasadas > 0 ? "rojo" : null}
@@ -909,7 +978,7 @@ function Contenido({
           <>
             {plural(caderas.length, "cadera esperando cirugía", "caderas esperando cirugía")}
             {pasadas > 0
-              ? ` · ${pasadas} ${pasadas === 1 ? "pasó" : "pasaron"} de ${censo.pacientes.find((p) => p.meta_tiempo)?.meta_tiempo?.horas_rojo ?? 48} h`
+              ? ` · ${pasadas} ${pasadas === 1 ? "pasó" : "pasaron"} de ${horasMetaCadera} h`
               : null}
           </>
         }
@@ -924,7 +993,7 @@ function Contenido({
       />,
     );
   }
-  if (esperanMucho.length > 0) {
+  if (hay("espera")) {
     // 0410: urgencias y recuperación, con el mismo umbral; cada uno con «Asignar cama» a la vista.
     const desglose = desgloseEspera(cuentaEspera(esperanMucho));
     const MAX = 3;
@@ -932,6 +1001,7 @@ function Contenido({
       <RenglonAtencion
         key="espera"
         clave="espera"
+        urgente={urgenteAt("espera")}
         icono="cama"
         color="naranja"
         tono="naranja"
@@ -979,12 +1049,13 @@ function Contenido({
       />,
     );
   }
-  if (fueraMucho.length > 0) {
+  if (hay("fuera")) {
     const uno = fueraMucho.length === 1 ? fueraMucho[0] : null;
     atencion.push(
       <RenglonAtencion
         key="fuera"
         clave="fuera"
+        urgente={urgenteAt("fuera")}
         icono="salir"
         color="gris"
         tono="naranja"
@@ -1004,11 +1075,12 @@ function Contenido({
       />,
     );
   }
-  for (const f of g?.faltan ?? []) {
+  for (const f of hay("falta") ? (g?.faltan ?? []) : []) {
     atencion.push(
       <RenglonAtencion
         key={`falta-${f.id}`}
         clave="falta"
+        urgente={urgenteAt("falta")}
         icono="reloj-arena"
         color="indigo"
         titulo={`Falta en la Guardia ${g!.guardia?.nombre ?? ""}`.trim()}
@@ -1016,11 +1088,12 @@ function Contenido({
       />,
     );
   }
-  if (sinAyuno.length > 0) {
+  if (hay("ayuno")) {
     atencion.push(
       <RenglonAtencion
         key="ayuno"
         clave="ayuno"
+        urgente={urgenteAt("ayuno")}
         icono="calendario"
         color="morado"
         titulo={`${sinAyuno.length} sin ayuno indicado para mañana`}
@@ -1041,19 +1114,22 @@ function Contenido({
             {t}
           </span>
         ))}
-        alTocar={() =>
+        alTocar={() => {
+          // Plegada, se abre antes de llevar a ella.
+          plegado.abrir("manana");
           document
             .getElementById("preparar-manana")
-            ?.scrollIntoView({ behavior: "smooth", block: "start" })
-        }
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
       />,
     );
   }
-  if (nuevosTotal + delJefeTotal > 0) {
+  if (hay("nuevos")) {
     atencion.push(
       <RenglonAtencion
         key="nuevos"
         clave="nuevos"
+        urgente={urgenteAt("nuevos")}
         icono="bandeja"
         color="azul"
         titulo={[
@@ -1070,11 +1146,12 @@ function Contenido({
       />,
     );
   }
-  if (sinActualizar > 0) {
+  if (hay("sin-actualizar")) {
     atencion.push(
       <RenglonAtencion
         key="sin-actualizar"
         clave="sin-actualizar"
+        urgente={urgenteAt("sin-actualizar")}
         icono="reloj"
         color="amarillo"
         titulo={`${sinActualizar} sin actualizar hoy`}
@@ -1085,16 +1162,26 @@ function Contenido({
   }
 
   // ── Bloques ────────────────────────────────────────────────────────────────
+  const resumenAt = resumenAtencion(
+    renglonesAt,
+    cuantosMios(
+      [
+        ...hoy.graves.map((x) => x.estancia_id),
+        ...caderas.map((x) => x.estanciaId),
+        ...esperanMucho.map((x) => x.estancia_id),
+        ...fueraMucho.map((x) => x.estancia_id),
+        ...sinAyuno.map((x) => x.estancia_id),
+        ...pendientes.flatMap((x) =>
+          x.pacientes
+            .filter((y) => y.nuevo || y.del_jefe || x.grupo === "sin_actualizar_hoy")
+            .map((y) => y.estancia_id),
+        ),
+      ],
+      mios,
+    ),
+  );
   const bloqueAtencion = (
-    <Seccion
-      titulo="Requiere atención"
-      clave="atencion"
-      aparte={
-        atencion.length
-          ? `${plural(atencion.length, "cosa", "cosas")} · lo más urgente arriba`
-          : undefined
-      }
-    >
+    <SeccionPlegable titulo="Requiere atención" clave="atencion" resumen={resumenAt}>
       {atencion.length ? (
         <ul role="list" className={clases(TARJETA, "flex list-none flex-col overflow-hidden pl-0")}>
           {atencion}
@@ -1110,24 +1197,20 @@ function Contenido({
           Nada requiere atención ahora.
         </p>
       )}
-    </Seccion>
+    </SeccionPlegable>
   );
 
-  const conRecomendaciones = listos.filter((l) => l.recomendaciones.length).length;
   const bloqueListos = (
-    <Seccion
+    <SeccionPlegable
       titulo="Listos para programar"
       clave="listos"
-      aparte={
-        listos.length
-          ? [
-              `${listos.length} sin fecha`,
-              conRecomendaciones ? `${conRecomendaciones} con rec.` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")
-          : "sin fecha quirúrgica"
-      }
+      resumen={resumenListos(
+        listos,
+        cuantosMios(
+          listos.map((l) => l.estanciaId),
+          mios,
+        ),
+      )}
     >
       {listos.length ? (
         <ul role="list" className={clases(TARJETA, "flex list-none flex-col overflow-hidden pl-0")}>
@@ -1256,59 +1339,39 @@ function Contenido({
           </span>
         </div>
       )}
-    </Seccion>
+    </SeccionPlegable>
   );
 
   const ahoraLectura = hoy.generado_en;
-  const masAntiguoLesFalta = lesFalta[0];
-  const enAlertaLesFalta = lesFalta.filter((r) => r.faltanteEnAlerta).length;
-  const bloqueLesFalta = lesFalta.length ? (
-    <Seccion titulo="Les falta algo" clave="les-falta" aparte={`${lesFalta.length} aún no listos`}>
-      <div className={clases(TARJETA, "flex flex-col overflow-hidden")}>
-        {/* Escritorio: plegada en un renglón con su cuenta; se despliega al tocarla. */}
-        <button
-          type="button"
-          data-les-falta-plegar=""
-          aria-expanded={lesFaltaAbierta}
-          aria-controls="les-falta-lista"
-          onClick={() => setLesFaltaAbierta((v) => !v)}
-          className={clases(
-            "hidden w-full items-center gap-2.5 px-3 py-1.5 text-left text-pie lg:flex",
-            lesFaltaAbierta && "border-b border-separador",
-          )}
-        >
-          <span
-            className="shrink-0 text-texto-secundario"
-            title={
-              masAntiguoLesFalta
-                ? `El que más lleva: ${masAntiguoLesFalta.nombre}, ${haceCuanto(masAntiguoLesFalta.desde, ahoraLectura)}`
-                : undefined
-            }
-          >
-            <b className="font-semibold whitespace-nowrap text-texto">
-              {plural(lesFalta.length, "paciente", "pacientes")}
-            </b>
-          </span>
-          {enAlertaLesFalta ? (
-            <span className="min-w-0 flex-1 truncate font-semibold text-naranja-texto">
-              {enAlertaLesFalta} {enAlertaLesFalta === 1 ? "pasa" : "pasan"} del límite
-            </span>
-          ) : null}
-          <span className="ml-auto shrink-0 font-semibold text-acento">
-            {lesFaltaAbierta ? "Ver menos" : "Ver"}
-          </span>
-          <Icono
-            nombre={lesFaltaAbierta ? "chevron-arriba" : "chevron-abajo"}
-            tamano={14}
-            grosor={2.4}
-            className="shrink-0 text-acento"
-          />
-        </button>
+  // Por renglón, lo que dice su título plegado: cuántas cosas le faltan (de la misma regla viva de
+  // «Listos», `estadoProgramar`) y si tiene una solicitud sin recabar hace más de 12 h (rojo).
+  const resumenFalta = renglonesLesFalta(lesFalta, (id) => porId.get(id), ahoraLectura);
+  const atoradaLesFalta = new Set(
+    lesFalta.filter((_, i) => resumenFalta[i].atorada).map((r) => r.pendienteId),
+  );
+  const bloqueLesFalta = (
+    <SeccionPlegable
+      titulo="Les falta algo"
+      clave="les-falta"
+      resumen={resumenLesFalta(
+        resumenFalta,
+        HORAS_SOLICITUD_ATORADA,
+        cuantosMios(
+          lesFalta.map((r) => r.estanciaId),
+          mios,
+        ),
+      )}
+    >
+      {lesFalta.length === 0 ? (
+        <p className={clases(TARJETA, "px-3.5 py-2.5 text-subencabezado text-texto-secundario")}>
+          A nadie le falta nada para programarse.
+        </p>
+      ) : (
         <ul
           id="les-falta-lista"
           role="list"
           aria-label="Les falta algo"
-          className={clases("flex list-none flex-col pl-0", !lesFaltaAbierta && "lg:hidden")}
+          className={clases(TARJETA, "flex list-none flex-col overflow-hidden pl-0")}
         >
           {(todosLesFalta ? lesFalta : lesFalta.slice(0, LISTOS_A_LA_VISTA)).map((r) => (
             <li
@@ -1334,6 +1397,11 @@ function Contenido({
                   <span className="text-subencabezado text-texto lg:line-clamp-2 lg:text-pie">
                     Falta: {r.falta}
                   </span>
+                  {atoradaLesFalta.has(r.pendienteId) ? (
+                    <span data-atorada="" className="text-pie font-semibold text-rojo-texto">
+                      Solicitud sin recabar hace más de {HORAS_SOLICITUD_ATORADA} h
+                    </span>
+                  ) : null}
                 </span>
                 <span
                   data-alerta={r.faltanteEnAlerta ? "" : undefined}
@@ -1372,9 +1440,9 @@ function Contenido({
             </li>
           ) : null}
         </ul>
-      </div>
-    </Seccion>
-  ) : null;
+      )}
+    </SeccionPlegable>
+  );
 
   // El piso ahora: ocupación, guardia de hoy y entrega (una franja en escritorio).
   const camas = ocupacion?.camas_censables ?? null;
@@ -1550,7 +1618,21 @@ function Contenido({
     </div>
   ) : null;
   const bloquePiso = (
-    <Seccion titulo="El piso ahora" clave="piso">
+    <SeccionPlegable
+      titulo="El piso ahora"
+      clave="piso"
+      resumen={resumenPiso({
+        pacientes: grande,
+        enPiso,
+        camas,
+        esperanCama: esperandoCama,
+        enOtroServicio: enAjena,
+        fuera: fuera.length,
+        esperanMucho: esperanMucho.map((p) => p.espera_cama!),
+        umbralEspera: piso.umbralEspera,
+        ahora: hoy.generado_en,
+      })}
+    >
       <div
         className={clases(
           TARJETA,
@@ -1564,7 +1646,7 @@ function Contenido({
         {celdaGuardia}
         {celdaEntrega}
       </div>
-    </Seccion>
+    </SeccionPlegable>
   );
 
   // «Pendientes más antiguos» (punto 31 del 2 dic): cuántos pasan del umbral del servicio y la
@@ -1607,8 +1689,31 @@ function Contenido({
       </EnlaceTransicion>
     ) : null;
 
+  // Cada pendiente con su tiempo (0401: por pedir o por recabar), para la línea y el rojo: solo un
+  // tipo urgente que nadie ha pedido (la transfusión). Nunca por antigüedad (§5.3). Lo que espera
+  // en el hilo de una valoración (la pelota la tiene otro) no cuenta como «por pedir» (0463).
+  const pendientesConTiempo = pendientes.map((x) => ({
+    ...x,
+    pacientes: x.pacientes.map((y) => {
+      const l = leyendas.get(y.pendiente_id);
+      return {
+        ...y,
+        tiempo: enEsperaDelHilo(l?.hilo)
+          ? null
+          : tiempoDe({ tipo: y.tipo, solicitud: l?.solicitud }),
+      };
+    }),
+  }));
+  const urgentesSinPedir = new Map(
+    pendientesConTiempo.map((x) => [x.grupo, x.pacientes.filter(esUrgenteSinPedir).length]),
+  );
   const bloquePendientes = (
-    <Seccion titulo="Pendientes del piso" clave="pendientes" aparte="por tipo">
+    <SeccionPlegable
+      titulo="Pendientes del piso"
+      clave="pendientes"
+      resumen={resumenPendientes(pendientesConTiempo, antiguos)}
+      cuerpoClassName="[&_[data-grupo]>button]:bg-superficie-hundida [&>ul]:p-2.5"
+    >
       {pendientes.length ? (
         <ul
           role="list"
@@ -1636,6 +1741,11 @@ function Contenido({
                   <span className="min-w-0 flex-1 text-pie leading-tight font-semibold text-texto [overflow-wrap:anywhere] hyphens-auto">
                     {ETIQUETA_GRUPO[x.grupo]}
                     {marcasGrupo(x.nuevos, x.delJefe)}
+                    {urgentesSinPedir.get(x.grupo) ? (
+                      <span data-urgente="" className="block font-semibold text-rojo-texto">
+                        {urgentesSinPedir.get(x.grupo)} sin pedir
+                      </span>
+                    ) : null}
                   </span>
                   <span className="text-titulo-3 font-bold text-texto tabular-nums lg:text-encabezado">
                     {x.conteo}
@@ -1651,18 +1761,49 @@ function Contenido({
         </p>
       )}
       {renglonAntiguos}
-    </Seccion>
+    </SeccionPlegable>
   );
 
+  // «No se entregó» (solo el jefe y la guardia a la que le tocaba): pinta de rojo «Cómo va la
+  // guardia» y se dice también adentro.
+  const noSeEntrego = mostrarEntrega && entregaEstado.noSeEntrego ? entregaEstado : null;
   const bloqueGuardia = (
-    <Seccion
+    <SeccionPlegable
       titulo="Cómo va la guardia"
       clave="guardia"
-      aparte={`desde las ${hora(hoy.guardia.desde)}`}
+      resumen={resumenGuardia({
+        letra: g?.guardia?.nombre ?? null,
+        ingresos: hoy.ingresos.total,
+        cirugias: {
+          programadas: hoy.cirugias_hoy.programadas,
+          realizadas: hoy.cirugias_hoy.realizadas,
+          porOperar: hoy.cirugias_hoy.por_operar,
+        },
+        noSeEntrego: noSeEntrego ? { guardia: noSeEntrego.laCierra } : null,
+      })}
     >
       <div className={clases(TARJETA, "flex flex-col")}>
+        {noSeEntrego ? (
+          <div
+            data-guardia-no-entregada=""
+            className="flex items-start gap-2.5 border-b border-separador px-4 py-3 lg:px-3 lg:py-2"
+          >
+            <Icono
+              nombre="atencion"
+              tamano={16}
+              grosor={2.2}
+              className="mt-0.5 shrink-0 text-rojo-texto"
+            />
+            <span className="flex min-w-0 flex-col text-subencabezado lg:text-pie">
+              <b className="font-semibold text-rojo-texto">{noSeEntrego.titulo}: no se entregó</b>
+              <span className="text-texto-secundario">
+                Le tocaba a la Guardia {noSeEntrego.laCierra}
+              </span>
+            </span>
+          </div>
+        ) : null}
         <div className="flex flex-col gap-1.5 px-4 py-3.5 lg:px-3 lg:py-2.5">
-          <Rotulo icono="entrar">Ingresos</Rotulo>
+          <Rotulo icono="entrar">Ingresos · desde las {hora(hoy.guardia.desde)}</Rotulo>
           <div className="flex flex-wrap gap-x-5 gap-y-1">
             <CifraToque
               n={hoy.ingresos.total}
@@ -1708,15 +1849,24 @@ function Contenido({
           </div>
         </div>
       </div>
-    </Seccion>
+    </SeccionPlegable>
   );
 
   const diasCama =
     Math.round(
       hoy.salidas.altas_detenidas.reduce((s, a) => s + Number(a.dias_cama_perdidos ?? 0), 0) * 10,
     ) / 10;
+  const detenidasViejas = hoy.salidas.altas_detenidas.filter(altaDetenidaEnRojo).length;
   const bloqueSalidas = (
-    <Seccion titulo="Salidas" clave="salidas">
+    <SeccionPlegable
+      titulo="Salidas"
+      clave="salidas"
+      resumen={resumenSalidas({
+        porEgresar: hoy.salidas.por_egresar.length,
+        altasDetenidas: hoy.salidas.altas_detenidas,
+        prealtas: hoy.salidas.prealtas.length,
+      })}
+    >
       <Lista aria-label="Salidas">
         <FilaSalida
           icono="salir"
@@ -1730,8 +1880,16 @@ function Contenido({
           color="gris"
           titulo="Altas detenidas"
           detalle={
-            diasCama > 0 ? `${diasCama.toLocaleString("es-MX")} días-cama perdidos` : undefined
+            [
+              detenidasViejas
+                ? `${detenidasViejas} ${detenidasViejas === 1 ? "lleva" : "llevan"} más de un día`
+                : null,
+              diasCama > 0 ? `${diasCama.toLocaleString("es-MX")} días-cama perdidos` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || undefined
           }
+          rojo={detenidasViejas > 0}
           n={hoy.salidas.altas_detenidas.length}
           alTocar={() => setLista("det")}
         />
@@ -1743,19 +1901,34 @@ function Contenido({
           alTocar={() => setLista("pre")}
         />
       </Lista>
-    </Seccion>
+    </SeccionPlegable>
   );
 
+  // Tareas de cada cirugía de mañana (con lo marcado en la pantalla): las mismas para el
+  // contador de cada tarjeta y para la línea del título plegado.
+  const tareasDe = (m: (typeof hoy.preparar_manana)[number]) => {
+    const aplican = TAREAS.filter(
+      (t) => t !== "suspender_anticoagulante" || m.tareas.suspender_anticoagulante !== null,
+    );
+    const hechas = aplican.filter((t) => piso.tarea(m.cirugia_id, t, Boolean(m.tareas[t]))).length;
+    return { aplican, hechas };
+  };
+  const cirugiasManana = hoy.preparar_manana.map((m): CirugiaDeManana => {
+    const { aplican, hechas } = tareasDe(m);
+    return {
+      aplican: aplican.length,
+      hechas,
+      ayunoIndicado: piso.tarea(m.cirugia_id, "ayuno", m.tareas.ayuno),
+    };
+  });
+  // Hora de corte (18:00 de fábrica) de la lectura, no del reloj del aparato.
+  const corteVencido = pasoElCorte(hoy.generado_en);
   const bloqueManana = (
-    <Seccion
+    <SeccionPlegable
       titulo="Preparar para mañana"
       clave="manana"
       id="preparar-manana"
-      aparte={
-        hoy.preparar_manana.length
-          ? `${plural(hoy.preparar_manana.length, "se opera", "se operan")}${sinAyuno.length ? ` · ${sinAyuno.length} sin ayuno indicado` : ""}`
-          : undefined
-      }
+      resumen={resumenManana(cirugiasManana, corteVencido)}
     >
       {hoy.preparar_manana.length === 0 ? (
         <div className={clases(TARJETA, "flex items-center gap-3 px-3.5 py-2.5 opacity-80")}>
@@ -1770,14 +1943,10 @@ function Contenido({
           </span>
         </div>
       ) : (
-        hoy.preparar_manana.map((m) => {
+        hoy.preparar_manana.map((m, i) => {
           const p = porId.get(m.estancia_id);
-          const aplican = TAREAS.filter(
-            (t) => t !== "suspender_anticoagulante" || m.tareas.suspender_anticoagulante !== null,
-          );
-          const hechas = aplican.filter((t) =>
-            piso.tarea(m.cirugia_id, t, Boolean(m.tareas[t])),
-          ).length;
+          const { aplican, hechas } = tareasDe(m);
+          const enRojo = mananaEnRojo(cirugiasManana[i], corteVencido);
           return (
             <article
               key={m.cirugia_id}
@@ -1815,7 +1984,13 @@ function Contenido({
                     {m.procedimiento ?? "Procedimiento por definir"} · {fechaCorta(m.fecha_cirugia)}
                   </span>
                 </div>
-                <span className="mt-0.5 rounded-full bg-relleno px-2 py-0.5 text-pie font-semibold text-texto-secundario tabular-nums">
+                <span
+                  data-incompleta={enRojo ? "" : undefined}
+                  className={clases(
+                    "mt-0.5 rounded-full px-2 py-0.5 text-pie font-semibold tabular-nums",
+                    enRojo ? "bg-rojo text-sobre-rojo" : "bg-relleno text-texto-secundario",
+                  )}
+                >
                   {hechas}/{aplican.length}
                 </span>
               </header>
@@ -1852,14 +2027,14 @@ function Contenido({
           );
         })
       )}
-    </Seccion>
+    </SeccionPlegable>
   );
 
   const bloqueProgramados = (
-    <Seccion
+    <SeccionPlegable
       titulo="Programados"
       clave="programados"
-      aparte={programados.total ? `${programados.total} con fecha` : "sin fecha quirúrgica"}
+      resumen={resumenProgramados(programados.dias)}
     >
       {programados.dias.length ? (
         <div className={clases(TARJETA, "flex flex-col py-0.5")}>
@@ -1879,14 +2054,26 @@ function Contenido({
                 {d.remiteAManana ? (
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      plegado.abrir("manana");
                       document
                         .getElementById("preparar-manana")
-                        ?.scrollIntoView({ behavior: "smooth", block: "start" })
-                    }
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
                     className="text-left text-subencabezado text-texto-secundario lg:text-pie"
                   >
                     {d.pacientes.length} · en «Preparar para mañana»
+                    {(() => {
+                      const vencidos = d.pacientes.filter((p) =>
+                        programadoEnRojo(d.enDias, p),
+                      ).length;
+                      return vencidos ? (
+                        <span data-labs-vencidos="" className="font-semibold text-rojo-texto">
+                          {" "}
+                          · {vencidos} con laboratorios vencidos
+                        </span>
+                      ) : null;
+                    })()}
                   </button>
                 ) : (
                   d.pacientes.map((p) => (
@@ -1903,6 +2090,15 @@ function Contenido({
                       {p.procedimiento ? (
                         <span className="text-texto-secundario"> · {p.procedimiento}</span>
                       ) : null}
+                      {programadoEnRojo(d.enDias, p) ? (
+                        <span data-labs-vencidos="" className="font-semibold text-rojo-texto">
+                          {" "}
+                          · laboratorios vencidos
+                        </span>
+                      ) : null}
+                      {p.conRecomendaciones ? (
+                        <span className="text-verde-texto"> · con recomendaciones</span>
+                      ) : null}
                     </button>
                   ))
                 )}
@@ -1915,7 +2111,7 @@ function Contenido({
           Nadie tiene fecha quirúrgica.
         </p>
       )}
-    </Seccion>
+    </SeccionPlegable>
   );
 
   // Acomodo 1: franja «El piso ahora» a todo lo ancho y tres columnas (ahora · mañana ·
@@ -1971,72 +2167,75 @@ function Contenido({
             </>
           }
         >
-          <div className="flex flex-col gap-6 pb-8 lg:gap-3">
-            <AvisoSesionVencida esJefe={esJefe} />
-            {/* Prioritarios del jefe (0380): franja fija arriba de todo. Si a quien mira le toca
+          <ProveedorPlegado value={plegado}>
+            <div className="flex flex-col gap-2.5 pb-8 lg:gap-3">
+              <AvisoSesionVencida esJefe={esJefe} />
+              {/* Prioritarios del jefe (0380): franja fija arriba de todo. Si a quien mira le toca
                 uno, la franja ES la tarjeta «Ahora» (escalón 1, un solo botón relleno); si no, es
                 una línea que informa y la tarjeta «Ahora» sigue con su escalera. */}
-            <FranjaPrioritarios
-              lectura={prioritariosConCiclo}
-              ahora={hoy.generado_en}
-              alAbrirFicha={(id) => abrirFicha(id)}
-              soloLectura={rol === "jefe"}
-            />
-            {ahora.escalon === "prioritario" ? null : (
-              <TarjetaAhoraVista
-                t={ahora}
+              <FranjaPrioritarios
+                lectura={prioritariosConCiclo}
+                ahora={hoy.generado_en}
+                alAbrirFicha={(id) => abrirFicha(id)}
                 soloLectura={rol === "jefe"}
-                alAbrirFicha={abrirFicha}
-                alAbrirLista={setLista}
               />
-            )}
-            <div
-              className={clases(
-                "flex flex-col gap-6 lg:grid lg:items-start lg:gap-x-4 lg:gap-y-3",
-                tres
-                  ? "lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1.42fr)_minmax(0,2fr)]"
-                  : "lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]",
+              {ahora.escalon === "prioritario" ? null : (
+                <TarjetaAhoraVista
+                  t={ahora}
+                  soloLectura={rol === "jefe"}
+                  alAbrirFicha={abrirFicha}
+                  alAbrirLista={setLista}
+                />
               )}
-            >
-              <div className="order-4 lg:order-none lg:col-span-full">{bloquePiso}</div>
-              <div className="contents lg:flex lg:flex-col lg:gap-3">
-                <div className="order-1">{bloqueAtencion}</div>
-                <div className="order-5">{bloquePendientes}</div>
-              </div>
+              {/* Secciones plegadas (S1): en el teléfono, en el orden de la propuesta (§5.2); en
+                escritorio, el acomodo aprobado (franja y tres columnas), cada una crece en su lugar. */}
               <div
                 className={clases(
-                  "contents lg:flex lg:flex-col lg:gap-3",
-                  tres && "xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-4",
+                  "flex flex-col gap-2.5 lg:grid lg:items-start lg:gap-x-4 lg:gap-y-3",
+                  tres
+                    ? "lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1.42fr)_minmax(0,2fr)]"
+                    : "lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]",
                 )}
               >
-                <div className={clases("contents", tres && "xl:flex xl:flex-col xl:gap-3")}>
-                  <div className={clases("order-8 lg:order-3", tres && "xl:order-none")}>
-                    {bloqueManana}
-                  </div>
-                  <div className={clases("order-6 lg:order-5", tres && "xl:order-none")}>
-                    {bloqueGuardia}
-                  </div>
+                <div className="order-1 lg:order-none lg:col-span-full">{bloquePiso}</div>
+                <div className="contents lg:flex lg:flex-col lg:gap-3">
+                  <div className="order-2">{bloqueAtencion}</div>
+                  <div className="order-8">{bloquePendientes}</div>
                 </div>
-                <div className={clases("contents", tres && "xl:flex xl:flex-col xl:gap-3")}>
-                  <div className={clases("order-2 lg:order-1", tres && "xl:order-none")}>
-                    {bloqueListos}
+                <div
+                  className={clases(
+                    "contents lg:flex lg:flex-col lg:gap-3",
+                    tres && "xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-4",
+                  )}
+                >
+                  <div className={clases("contents", tres && "xl:flex xl:flex-col xl:gap-3")}>
+                    <div className={clases("order-5 lg:order-3", tres && "xl:order-none")}>
+                      {bloqueManana}
+                    </div>
+                    <div className={clases("order-9 lg:order-5", tres && "xl:order-none")}>
+                      {bloqueGuardia}
+                    </div>
                   </div>
-                  {/* «Les falta algo» inmediatamente bajo «Listos para programar» (punto 31). */}
-                  {bloqueLesFalta ? (
-                    <div className={clases("order-3 lg:order-2", tres && "xl:order-none")}>
+                  <div className={clases("contents", tres && "xl:flex xl:flex-col xl:gap-3")}>
+                    <div className={clases("order-3 lg:order-1", tres && "xl:order-none")}>
+                      {bloqueListos}
+                    </div>
+                    {/* «Les falta algo» inmediatamente bajo «Listos para programar» (punto 31). */}
+                    <div className={clases("order-4 lg:order-2", tres && "xl:order-none")}>
                       {bloqueLesFalta}
                     </div>
-                  ) : null}
-                  <div className={clases("order-9 lg:order-4", tres && "xl:order-none")}>
-                    {bloqueProgramados}
-                  </div>
-                  <div className={clases("order-7 lg:order-6", tres && "xl:order-none")}>
-                    {bloqueSalidas}
+                    <div className={clases("order-6 lg:order-4", tres && "xl:order-none")}>
+                      {bloqueProgramados}
+                    </div>
+                    <div className={clases("order-7 lg:order-6", tres && "xl:order-none")}>
+                      {bloqueSalidas}
+                    </div>
                   </div>
                 </div>
               </div>
+              <VolverDeFabrica />
             </div>
-          </div>
+          </ProveedorPlegado>
         </Pantalla>
       </div>
 
@@ -2235,6 +2434,7 @@ function FilaSalida({
   detalle,
   n,
   alTocar,
+  rojo = false,
 }: {
   icono: NombreIcono;
   color: ColorSistema;
@@ -2242,6 +2442,8 @@ function FilaSalida({
   detalle?: string;
   n: number;
   alTocar: () => void;
+  /** Algo de esta fila pinta de rojo «Salidas» (alta detenida de más de un día). */
+  rojo?: boolean;
 }) {
   return (
     <FilaLista
@@ -2250,7 +2452,14 @@ function FilaSalida({
       titulo={titulo}
       detalle={detalle}
       className={n === 0 ? "opacity-45" : undefined}
-      valor={<span className="text-titulo-3 font-bold text-texto">{n}</span>}
+      valor={
+        <span
+          data-rojo={rojo ? "" : undefined}
+          className={clases("text-titulo-3 font-bold", rojo ? "text-rojo-texto" : "text-texto")}
+        >
+          {n}
+        </span>
+      }
       onClick={n > 0 ? alTocar : undefined}
       etiqueta={`${titulo}: ${n}`}
     />

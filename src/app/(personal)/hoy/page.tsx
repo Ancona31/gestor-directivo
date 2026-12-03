@@ -98,6 +98,14 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
           antiguos={antiguos}
           programados={programados}
           prioritarios={prioritarios}
+          // Qué secciones deja abiertas, recordado en este aparato por persona (S1).
+          usuario={
+            captura.tipo === "jefe"
+              ? `jefe:${captura.jefe.id}`
+              : captura.personalId
+                ? `personal:${captura.personalId}`
+                : null
+          }
         />
       ) : (
         <Pantalla titulo="Resumen de piso">

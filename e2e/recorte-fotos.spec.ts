@@ -12,6 +12,7 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
+import { abrirSeccion } from "./apoyo/secciones";
 import {
   clienteDePruebas,
   crearEnlacePersona,
@@ -445,6 +446,7 @@ test("ECG desde Hoy en el piso (lista en diálogo): si la subida falla lo dice c
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
   });
   const page = await entrar(ctx, j);
+  await abrirSeccion(page, "pendientes");
   await page.getByRole("button", { name: /^Electrocardiograma: 1/ }).click();
   const lista = page.getByRole("dialog", { name: /Electrocardiograma pendientes/ });
   await lista.getByRole("button", { name: new RegExp(`^Cerrar: .* de ${nombre}$`) }).click();
@@ -589,6 +591,7 @@ test("Rx de control desde Hoy en el piso: la cámara del renglón guarda la foto
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
   });
   const page = await entrar(ctx, j);
+  await abrirSeccion(page, "pendientes");
   await page.getByRole("button", { name: /^Rayos X: \d/ }).click();
   const lista = page.getByRole("dialog", { name: /Rayos X pendientes/ });
   await captura(page, "12-hoy-rayos-x-camara");
