@@ -175,6 +175,10 @@ export interface ProgramadoDelDia {
   cama: string | null;
   nombre: string;
   procedimiento: string | null;
+  /** Perdió su protocolo: laboratorios vencidos (va en rojo si se opera hoy o mañana). */
+  labsVencidos?: boolean;
+  /** Su valoración vigente dejó recomendaciones escritas. */
+  conRecomendaciones?: boolean;
 }
 
 export interface DiaProgramado {
@@ -186,6 +190,8 @@ export interface DiaProgramado {
   sub: string;
   /** Mañana: no se repiten (están en «Preparar para mañana»); solo su número. */
   remiteAManana: boolean;
+  /** Días de calendario desde hoy (0 hoy, 1 mañana; negativo: la fecha ya pasó). */
+  enDias: number;
   pacientes: ProgramadoDelDia[];
 }
 
@@ -214,6 +220,8 @@ export function programadosPorDia(
       cama: f.cama,
       nombre: f.paciente.nombre,
       procedimiento: f.cirugia!.procedimiento,
+      labsVencidos: Boolean(f.vigencia_labs?.aplica && f.vigencia_labs.vencidos.length > 0),
+      conRecomendaciones: recomendacionesDeFila(f).length > 0,
     });
     porFecha.set(fecha, lista);
   }
@@ -234,6 +242,7 @@ export function programadosPorDia(
         etiqueta,
         sub,
         remiteAManana: d === 1,
+        enDias: d,
         pacientes: [...pacientes].sort(
           (a, b) =>
             (a.cama ?? "~").localeCompare(b.cama ?? "~", "es", { numeric: true }) ||

@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { devices, expect, test, webkit, type BrowserContext, type Page } from "@playwright/test";
+import { abrirSeccion } from "./apoyo/secciones";
 import {
   esperarHidratacion,
   esperarInspectorVisible,
@@ -467,6 +468,7 @@ test.describe("las otras pantallas con inspector (mismo componente)", () => {
 
     // Hoy en el piso: graves → ficha, dos veces.
     await page.goto("/hoy");
+    await abrirSeccion(page, "atencion");
     const contenido = page.locator("[data-reserva-inspector]:visible");
     const graves = page.getByRole("button", { name: /^Pacientes graves: 1/ });
     await esperarHidratacion(graves);

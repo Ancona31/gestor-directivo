@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { abrirSeccion } from "./apoyo/secciones";
 import { clienteDePruebas, haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
 import {
   entrarComoResidente,
@@ -281,6 +282,7 @@ test("«Sigue igual» de un toque en «Sin actualizar hoy», con quién, Deshace
   await entrarComoResidente(page, s);
   await page.goto("/hoy");
   await page.waitForLoadState("load");
+  await abrirSeccion(page, "atencion", "pendientes");
   await page
     .getByRole("button", { name: /^Sin actualizar hoy: \d+/ })
     .first()
