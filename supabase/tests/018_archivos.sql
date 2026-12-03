@@ -95,7 +95,7 @@ end $$;
 call app.configurar_almacenamiento();
 do $$
 begin
-  assert (select count(*) from pg_policy where polrelid = 'storage.objects'::regclass and polname like 'gestor\_%') = 2;
+  assert (select count(*) from pg_policy where polrelid = 'storage.objects'::regclass and polname like 'gestor\_archivos\_%') = 2;
 end $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────

@@ -534,6 +534,9 @@ export type Database = {
 "fn_configurar_corte_entrega":
 { Args: { "p_hora": string }; Returns: string
                            },
+"fn_configurar_identidad":
+{ Args: { "p_identidad": Json }; Returns: Json
+                           },
 "fn_configurar_impreso_censo":
 { Args: { "p_impreso": Json }; Returns: Json
                            },
@@ -704,6 +707,9 @@ export type Database = {
 "fn_guardias_iniciar":
 { Args: { "nombres": (string)[] }; Returns: (string)[]
                            },
+"fn_identidad":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "fn_impreso_censo":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -791,6 +797,9 @@ export type Database = {
 "fn_puede_instalar_suplente":
 { Args: { "persona": string }; Returns: boolean
                            },
+"fn_quitar_logo":
+{ Args: { "p_ranura": string }; Returns: Json
+                           },
 "fn_reasignar_medico_tratante":
 { Args: { "p_estancia": string,"p_medico": string }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -804,6 +813,9 @@ export type Database = {
                            },
 "fn_registrar_compartido":
 { Args: { "p_archivo": string }; Returns: Json
+                           },
+"fn_registrar_logo":
+{ Args: { "p_ranura": string,"p_ruta": string }; Returns: Json
                            },
 "fn_regresa_ortopedia":
 { Args: { "p_cama"?: string,"p_clave_idempotencia"?: string,"p_estancia": string,"p_misma"?: boolean,"p_nota"?: string }; Returns: Json
@@ -946,6 +958,9 @@ export type Database = {
 "hoy_en_el_piso":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"identidad_textos_validos":
+{ Args: { "p": Json }; Returns: boolean
+                           },
 "impreso_censo_fabrica":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1007,6 +1022,9 @@ export type Database = {
                            },
 "limite_bytes_bucket":
 { Args: { "bucket": string }; Returns: number
+                           },
+"limite_bytes_logo":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "limite_bytes_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: number
@@ -1257,8 +1275,14 @@ export type Database = {
 "puede_anular_pendiente_de":
 { Args: { "p_es_jefe": boolean,"p_personal": string,"x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
                            },
+"puede_leer_logo":
+{ Args: { "p_ruta": string }; Returns: boolean
+                           },
 "puede_leer_objeto":
 { Args: { "p_bucket": string,"p_ruta": string }; Returns: boolean
+                           },
+"puede_subir_logo":
+{ Args: { "p_ruta": string }; Returns: boolean
                            },
 "puede_subir_objeto":
 { Args: { "p_bucket": string,"p_ruta": string }; Returns: boolean
@@ -1308,6 +1332,9 @@ export type Database = {
               "asunto": string,"texto": string
             }[]
                            },
+"renglon_identidad_valido":
+{ Args: { "maximo": number,"t": Json }; Returns: boolean
+                           },
 "reto_consumir":
 { Args: { "id": string,"proposito": string,"sujeto": string }; Returns: string
                            },
@@ -1324,6 +1351,9 @@ export type Database = {
                            },
 "rotar_orden":
 { Args: { "k": number,"orden": (string)[] }; Returns: (string)[]
+                           },
+"ruta_logo_valida":
+{ Args: { "p_ranura": string,"p_ruta": string,"p_servicio": string }; Returns: boolean
                            },
 "salida_tomar_cama":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_cama": string,"p_que": string }; Returns: Database["public"]['Tables']["estancias"]['Row']
