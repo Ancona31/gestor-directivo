@@ -185,8 +185,13 @@ begin
   update storage.objects set name = 'x' where bucket_id = 'identidad';
   get diagnostics n = row_count;
   assert n = 0, 'update de un logo';
-  delete from storage.objects where bucket_id = 'identidad';
-  get diagnostics n = row_count;
+  -- En Supabase real, además, storage.protect_delete rechaza todo delete directo: también cuenta.
+  begin
+    delete from storage.objects where bucket_id = 'identidad';
+    get diagnostics n = row_count;
+  exception when others then
+    n := 0;
+  end;
   assert n = 0, 'delete de un logo';
 end $$;
 select pg_temp.debe_fallar($q$select app.fn_configurar_identidad('{"instituciones": ["1", "2", "3", "4"]}')$q$,
