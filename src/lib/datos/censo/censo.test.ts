@@ -329,7 +329,8 @@ describe("censo del día armado", () => {
     });
     expect(c.pacientes[0]).toMatchObject({
       numero: 1,
-      estadoEfectivo: "recien_ingresado",
+      // Ingresó hace 30 h con el protocolo incompleto: «Completar protocolo» (0420), no «recién».
+      estadoEfectivo: "en_protocolo",
       siguientePaso: { accion: "completar_protocolo" },
       relojMeta: { nivel: "amarillo", detenido: false },
       alertaRoja: false,

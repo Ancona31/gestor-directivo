@@ -22,11 +22,13 @@ export type TintaCenso = TintaImpresion | "ahorro";
  */
 
 /**
- * Estado de la estancia (enum `estado_estancia` de 0013_nucleo_clinico.sql
- * más `prealta`, decidida el 28-nov-2026 y aún no migrada).
+ * Estado de la estancia (enum `estado_estancia` de 0013_nucleo_clinico.sql) como se ve: más
+ * `en_protocolo` («Completar protocolo»: recién ingresado de más de 12 h, que no se guarda; ver
+ * `estadoVisible` en dominio/censo/reglas.ts).
  */
 export type EstadoCenso =
   | "recien_ingresado"
+  | "en_protocolo"
   | "listo_para_programar"
   | "programado"
   | "en_evolucion"
@@ -365,8 +367,8 @@ export interface OpcionesCenso {
   tinta?: TintaCenso;
   /** Columnas visibles en su orden. Por omisión, las de fábrica de la densidad. */
   columnas?: readonly ColumnaCenso[];
-  /** Por omisión, carta. Oficio da más ancho para texto largo. */
-  tamano?: "carta" | "oficio";
+  /** Por omisión, carta. Oficio da más ancho para texto largo; A4 para la impresora que lo tiene. */
+  tamano?: "carta" | "oficio" | "a4";
   /**
    * Estilo de la propuesta del 2 dic (banda, barra, tinta): cabecera nueva del mismo alto, jerarquía
    * y marcas sobre la misma rejilla. Con estilo, `densidad` y `tinta` no cuentan (los sustituyen
@@ -377,4 +379,11 @@ export interface OpcionesCenso {
   grises?: boolean;
   /** Con estilo: «compacto» (el de siempre, 5.3 pt), «normal» o «grande». */
   letra?: TamanoLetraCenso;
+  /**
+   * Filas «como en pantalla» (decisión del 3 dic, punto 3): una sola lista con los pacientes en el
+   * orden en que llegan (el de la pantalla), numerados de corrido, con este criterio como único
+   * renglón de título («Por cama», «Como en pantalla»; la plantilla añade « · N»). Sin esto, por
+   * grupos (graves, en piso, en cama de otro servicio, en espera de cama, fuera de la unidad).
+   */
+  comoEnPantalla?: string | null;
 }

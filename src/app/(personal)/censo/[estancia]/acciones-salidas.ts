@@ -28,6 +28,8 @@ import {
   guardarVigilar,
   registrarEnvioTercerNivel,
   sesionDeCaptura,
+  seVaSinOperarse,
+  deshacerSinOperarse,
   deshacerLiberarCama,
   fijarEsperaCama,
   deshacerSalidaUnidad,
@@ -51,10 +53,12 @@ import type {
   ValorActualizacion,
   VigilarEntrega,
 } from "@/lib/dominio/censo";
-import type {
-  OperacionSalida,
-  PlanCondicion,
-  PlanEgreso,
+import {
+  esMotivoSinCirugia,
+  type MotivoSinCirugia,
+  type OperacionSalida,
+  type PlanCondicion,
+  type PlanEgreso,
 } from "@/componentes/censo/salidas/flujo-salidas";
 
 /**
@@ -81,6 +85,26 @@ function refrescarPiso() {
 
 const texto = (v: unknown, max = 300) =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
+
+/**
+ * Candado de alta (0421): con motivo, primero cierra el protocolo («se va sin operarse») y luego
+ * hace lo pedido; si lo pedido falla, reabre el protocolo (mejor esfuerzo) para no dejarlo a medias.
+ */
+async function conSinCirugia<T>(
+  c: Awaited<ReturnType<typeof clienteServidor>>,
+  estanciaId: string,
+  motivo: MotivoSinCirugia | null | undefined,
+  hacer: () => Promise<T>,
+): Promise<T> {
+  if (!esMotivoSinCirugia(motivo)) return hacer();
+  const cierre = await seVaSinOperarse(c, estanciaId, motivo);
+  try {
+    return await hacer();
+  } catch (e) {
+    if (cierre.cerrados > 0) await deshacerSinOperarse(c, estanciaId).catch(() => undefined);
+    throw e;
+  }
+}
 
 async function conCaptura<T>(
   estanciaId: string,
@@ -218,18 +242,22 @@ export async function egresarAccion(
   const egresoEn = plan.egresoEn === undefined ? undefined : Date.parse(plan.egresoEn);
   if (egresoEn !== undefined && Number.isNaN(egresoEn))
     return { ok: false, codigo: "dato", error: "Escribe la hora del egreso." };
+  const sinCirugia = esMotivoSinCirugia(plan.sinCirugia) ? plan.sinCirugia : null;
   return conCaptura(estanciaId, async (c) => {
-    const r = await egresar(c, estanciaId, {
-      tipo: plan.tipo,
-      medio: plan.tipo === "defuncion" ? undefined : plan.medio,
-      ambulancia: plan.medio === "ambulancia" ? plan.ambulancia : undefined,
-      pendientes: plan.pendientes,
-      decisiones: plan.decisiones?.filter(
-        (d) => UUID.test(d.pendienteId) && DECISIONES.includes(d.decision),
-      ),
-      destino: plan.tipo === "traslado" ? texto(plan.destino, 120) : undefined,
-      egresoEn: egresoEn === undefined ? undefined : new Date(egresoEn).toISOString(),
-    });
+    // Se va sin operarse con el protocolo abierto (0421): primero se cierra con su motivo.
+    const r = await conSinCirugia(c, estanciaId, sinCirugia, () =>
+      egresar(c, estanciaId, {
+        tipo: plan.tipo,
+        medio: plan.tipo === "defuncion" ? undefined : plan.medio,
+        ambulancia: plan.medio === "ambulancia" ? plan.ambulancia : undefined,
+        pendientes: plan.pendientes,
+        decisiones: plan.decisiones?.filter(
+          (d) => UUID.test(d.pendienteId) && DECISIONES.includes(d.decision),
+        ),
+        destino: plan.tipo === "traslado" ? texto(plan.destino, 120) : undefined,
+        egresoEn: egresoEn === undefined ? undefined : new Date(egresoEn).toISOString(),
+      }),
+    );
     return {
       egresado: r.egresado,
       estado: r.estado,
@@ -250,45 +278,20 @@ export async function deshacerEgresoAccion(estanciaId: string): Promise<Respuest
 export async function altaDemoradaAccion(
   estanciaId: string,
   causa: string,
+  sinCirugia: MotivoSinCirugia | null = null,
 ): Promise<RespuestaSalida> {
   const t = texto(causa);
   if (!t) return { ok: false, codigo: "dato", error: "Falta la causa." };
   return conCaptura(estanciaId, async (c) => {
-    await marcarAltaDemorada(c, estanciaId, t);
+    await conSinCirugia(c, estanciaId, sinCirugia, () => marcarAltaDemorada(c, estanciaId, t));
     return undefined;
   });
 }
 
-const ESTADOS_A_MANO: readonly EstadoEstancia[] = [
-  "recien_ingresado",
-  "en_evolucion",
-  "prealta",
-  "listo_para_alta",
-  "alta_demorada",
-];
-
 /**
- * Cambiar estado a mano (embudo «estado»). La base pone las reglas (`fn_cambiar_estado`: motivo
- * en evolución y alta demorada; "recién ingresado" lo recalcula el semáforo). Devuelve el estado
- * con el que quedó, que puede ser "listo para programar" si el protocolo ya está completo.
+ * Deshacer un cambio de estado de un toque (alta demorada, traslado): vuelve al anterior. La base
+ * solo deja regresar a «listo para alta» o «prealta» en los 10 minutos siguientes (0422).
  */
-export async function cambiarEstadoAccion(
-  estanciaId: string,
-  estado: EstadoEstancia,
-  motivo: string | null,
-): Promise<RespuestaSalida<{ estado: EstadoEstancia }>> {
-  if (!ESTADOS_A_MANO.includes(estado))
-    return { ok: false, codigo: "dato", error: "Ese estado no se elige a mano." };
-  const m = texto(motivo);
-  if ((estado === "en_evolucion" || estado === "alta_demorada") && !m)
-    return { ok: false, codigo: "dato", error: "Falta el motivo." };
-  return conCaptura(estanciaId, async (c) => {
-    const e = await cambiarEstado(c, estanciaId, estado, { motivo: m });
-    return { estado: e.estado as EstadoEstancia };
-  });
-}
-
-/** Deshacer un cambio de estado de un toque (alta demorada, "ya puede irse"): vuelve al anterior. */
 export async function volverAEstadoAccion(
   estanciaId: string,
   estado: EstadoEstancia,
@@ -296,6 +299,30 @@ export async function volverAEstadoAccion(
 ): Promise<RespuestaSalida> {
   return conCaptura(estanciaId, async (c) => {
     await cambiarEstado(c, estanciaId, estado, { motivo: texto(motivo) });
+    return undefined;
+  });
+}
+
+/**
+ * «¿Por qué se va sin operarse?» → alta voluntaria o traslado (0421): cierra el protocolo con ese
+ * motivo; la pantalla sigue al embudo de egreso con ese tipo.
+ */
+export async function seVaSinOperarseAccion(
+  estanciaId: string,
+  motivo: MotivoSinCirugia,
+): Promise<RespuestaSalida<{ cerrados: number }>> {
+  if (!esMotivoSinCirugia(motivo))
+    return { ok: false, codigo: "dato", error: "Elige por qué se va sin operarse." };
+  return conCaptura(estanciaId, async (c) => {
+    const r = await seVaSinOperarse(c, estanciaId, motivo);
+    return { cerrados: r.cerrados };
+  });
+}
+
+/** «Deshacer» de lo anterior: reabre el protocolo y vuelve a «recién ingresado». */
+export async function deshacerSinOperarseAccion(estanciaId: string): Promise<RespuestaSalida> {
+  return conCaptura(estanciaId, async (c) => {
+    await deshacerSinOperarse(c, estanciaId);
     return undefined;
   });
 }
@@ -313,14 +340,17 @@ export async function actualizarHoyAccion(
   valor: ValorActualizacion,
   nota: string,
   clave: string,
+  sinCirugia: MotivoSinCirugia | null = null,
 ): Promise<RespuestaSalida<{ estado: EstadoEstancia; actualizacionId: string }>> {
   if (!VALORES.includes(valor)) return { ok: false, codigo: "dato", error: "Elige cómo sigue." };
   return conCaptura(estanciaId, async (c) => {
-    const r = await registrarActualizacionDiaria(c, estanciaId, valor, {
-      nota: texto(nota, 500),
-      clave: UUID.test(clave) ? clave : undefined,
-      origen: "embudo",
-    });
+    const r = await conSinCirugia(c, estanciaId, valor === "puede_irse" ? sinCirugia : null, () =>
+      registrarActualizacionDiaria(c, estanciaId, valor, {
+        nota: texto(nota, 500),
+        clave: UUID.test(clave) ? clave : undefined,
+        origen: "embudo",
+      }),
+    );
     return { estado: r.estado, actualizacionId: r.actualizacion.id };
   });
 }

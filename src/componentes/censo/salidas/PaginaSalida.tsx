@@ -22,6 +22,8 @@ import {
   fueraSinCama,
   horaCorta,
   dondeEspera,
+  PENDIENTES_PROTOCOLO,
+  protocoloPendiente,
   queYDonde,
 } from "@/lib/dominio/censo";
 import {
@@ -29,7 +31,6 @@ import {
   EmbudoAltaDemorada,
   EmbudoCama,
   EmbudoEgreso,
-  EmbudoEstado,
   EmbudoGrave,
   EmbudoOtroServicio,
   EmbudoRegresa,
@@ -135,13 +136,16 @@ async function Contenido({
   busqueda?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { estancia } = await params;
-  const horaAhora = (await busqueda)?.hora === "ahora";
+  const b = await busqueda;
+  const horaAhora = b?.hora === "ahora";
+  // «Alta voluntaria» del menú «Más» (o «se va sin operarse»): el egreso con ese tipo ya elegido.
+  const tipoInicial = b?.tipo === "alta_voluntaria" || b?.tipo === "traslado" ? b.tipo : null;
   if (!/^[0-9a-f-]{36}$/i.test(estancia)) notFound();
   // La raíz es siempre el mismo marco: si el servidor vuelve a pintar sin el paciente (egresado),
   // la pantalla "Hecho" con su Deshacer sigue a la vista.
   return (
     <MarcoSalida estanciaId={estancia}>
-      <Cuerpo estancia={estancia} embudo={embudo} horaAhora={horaAhora} />
+      <Cuerpo estancia={estancia} embudo={embudo} horaAhora={horaAhora} tipoInicial={tipoInicial} />
     </MarcoSalida>
   );
 }
@@ -150,10 +154,12 @@ async function Cuerpo({
   estancia,
   embudo,
   horaAhora,
+  tipoInicial,
 }: {
   estancia: string;
   embudo: ClaveSalida;
   horaAhora: boolean;
+  tipoInicial: "alta_voluntaria" | "traslado" | null;
 }) {
   const { cliente, captura } = await exigirCaptura();
   let censo: CensoDelDia;
@@ -189,6 +195,7 @@ async function Cuerpo({
     estado: f.estadoEfectivo,
     estadoMotivo: f.estado_motivo,
     espacio: `salidas:${captura.personalId ?? "jefe"}`,
+    protocoloPendiente: protocoloPendiente(f),
   };
 
   switch (embudo) {
@@ -236,14 +243,24 @@ async function Cuerpo({
             pendientes: f.pendientes.map((x, i) => ({
               id: x.id,
               texto: f.pendientesTexto[i] ?? x.descripcion ?? x.tipo,
+              protocolo: PENDIENTES_PROTOCOLO.includes(x.tipo),
             })),
+            protocoloPendiente: protocoloPendiente(f),
+            tipoInicial,
           }}
         />
       );
     case "alta-demorada":
       return <EmbudoAltaDemorada p={p} />;
     case "estado":
-      return <EmbudoEstado p={p} />;
+      // «Cambiar estado a mano» se quitó (Ángel, 3 dic, 0422): cambia solo.
+      return (
+        <Vacio
+          titulo="El estado cambia solo"
+          descripcion="Ya no se cambia a mano: cambia al completar el protocolo, al programar, al operarse, con «Actualizar hoy» y al egresar."
+          estanciaId={f.estancia_id}
+        />
+      );
     case "actualizar":
       return (
         <EmbudoActualizar

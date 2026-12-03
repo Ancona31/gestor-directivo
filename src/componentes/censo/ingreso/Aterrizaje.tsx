@@ -10,7 +10,7 @@ import {
   PendientesResumen,
   clasesBoton,
 } from "@/componentes/ui";
-import { ETIQUETA_ESTADO, type ColorSemaforo, type EstadoEstancia } from "@/lib/dominio/censo";
+import { ETIQUETA_ESTADO, type ColorSemaforo, type EstadoVisible } from "@/lib/dominio/censo";
 import { AnularIngreso } from "./AnularIngreso";
 import { olvidarBorrador, reabrirTrasAnular } from "./borrador-ingreso";
 
@@ -28,7 +28,7 @@ export interface ResultadoAterrizaje {
   cama: string | null;
   /** Espera cama (0410): «Espera cama · Recuperación». null si tiene cama. */
   espera?: string | null;
-  estado: EstadoEstancia;
+  estado: EstadoVisible;
   estadoMotivo: string | null;
   semaforo: ColorSemaforo;
   medico: string | null;
@@ -96,15 +96,18 @@ export function Aterrizaje({
   }
   if (protocolo && estanciaId) return null;
   const ya = resultado === "ya_internado";
-  // Le falta protocolo: lo siguiente es completarlo (lo mismo que diría su ficha).
-  const completar = paciente?.estado === "recien_ingresado" || (paciente?.faltanProtocolo ?? 0) > 0;
+  // Le falta protocolo: lo siguiente es completarlo (lo mismo que diría su ficha). «Completar
+  // protocolo» es un recién ingresado de más de 12 h (p. ej. «ya estaba internado»).
+  const sinProtocolo =
+    paciente?.estado === "recien_ingresado" || paciente?.estado === "en_protocolo";
+  const completar = sinProtocolo || (paciente?.faltanProtocolo ?? 0) > 0;
   const color =
     paciente?.estado === "listo_para_programar" ||
     paciente?.estado === "listo_para_alta" ||
     paciente?.estado === "prealta"
       ? "verde"
-      : paciente?.estado === "recien_ingresado"
-        ? paciente.semaforo === "rojo"
+      : sinProtocolo
+        ? paciente?.semaforo === "rojo"
           ? "rojo"
           : "amarillo"
         : "gris";

@@ -9,6 +9,11 @@
 -- Hb de control y los permisos de anular; más normalizar_cie10 y cie10_empieza_con sobre una lista
 -- de códigos. Todo en la misma transacción (el mismo now()): byte a byte, sin normalizar nada.
 --
+-- 0422 (estados automáticos) cambió a propósito la salida: la alta demorada automática (listo para
+-- alta por más de alerta_listo_alta_dias) cuenta en horas_alta_demorada, «por egresar», «altas
+-- detenidas» y la entrega. Las copias de abajo llevan ese mismo cambio (marcado «0422») para que
+-- la prueba siga comparando todo lo demás byte a byte.
+--
 -- Las copias anteriores llaman a las funciones de una sola consulta que app.censo_filas repite por
 -- dentro (espera de cama, salidas, labs vigentes, valoraciones, metas, estancia
 -- esperada…) en su versión VIGENTE: si alguien cambia una sin la otra, esta prueba falla.
@@ -98,9 +103,16 @@ AS $function$
       jsonb_build_object('fecha', e.envio_tercer_nivel_en, 'folio', e.envio_tercer_nivel_folio,
                          'destino', e.envio_tercer_nivel_destino) end,
     'ambulancia_sugerida', app.cie10_en_lista(e.diagnostico_cie10, app.config_censo(e.servicio_id) -> 'ambulancia_cie10'),
+    -- 0422: más la alta demorada automática.
     'horas_alta_demorada', (
-      select round((extract(epoch from sum(coalesce(h.hasta, now()) - h.desde)) / 3600)::numeric, 1)
-        from public.estancia_estados h where h.estancia_id = e.id and h.estado = 'alta_demorada'),
+      select case when x.s is not null or x.d is not null
+                  then round(((coalesce(x.s, 0) + coalesce(x.d, 0)) / 3600)::numeric, 1) end
+        from (select (select extract(epoch from sum(coalesce(h.hasta, now()) - h.desde))
+                        from public.estancia_estados h
+                       where h.estancia_id = e.id and h.estado = 'alta_demorada') as s,
+                     extract(epoch from now() - app.alta_demorada_desde(
+                       e.estado, e.estado_desde, e.prealta_hasta,
+                       app.horas_demora_alta(app.config_censo(e.servicio_id)), now())) as d) x),
     'labs', app.censo_labs_vigentes(e.id),
     'vigencia_labs', pg_temp.vigencia_labs(e),
     'hb_posquirurgica', (
@@ -288,13 +300,13 @@ select jsonb_build_object(
          and coalesce(c.entrada_quirofano, c.salida_quirofano) < (select hasta from g)), '[]'::jsonb)),
     jsonb_build_object('clave', 'altas', 'titulo', 'Amanecieron en alta', 'pacientes', coalesce((
       select jsonb_agg(pg_temp.censo_fila(e) order by e.estado_desde) from act e
-       where e.estado = 'listo_para_alta' or (e.estado = 'prealta' and e.prealta_hasta <= now())), '[]'::jsonb)),
+       where app.estado_vigente(e.estado, e.estado_desde, e.prealta_hasta, app.horas_demora_alta(app.config_censo(e.servicio_id)), now()) = 'listo_para_alta'), '[]'::jsonb)),  -- 0422
     jsonb_build_object('clave', 'prealtas', 'titulo', 'Prealtas', 'pacientes', coalesce((
       select jsonb_agg(pg_temp.censo_fila(e) order by e.prealta_hasta) from act e
        where e.estado = 'prealta' and e.prealta_hasta > now()), '[]'::jsonb)),
     jsonb_build_object('clave', 'detenidos', 'titulo', 'Egresos detenidos y traslados', 'pacientes', coalesce((
       select jsonb_agg(pg_temp.censo_fila(e) order by e.estado_desde) from act e
-       where e.estado = 'alta_demorada' or e.envio_tercer_nivel), '[]'::jsonb)),
+       where app.estado_vigente(e.estado, e.estado_desde, e.prealta_hasta, app.horas_demora_alta(app.config_censo(e.servicio_id)), now()) = 'alta_demorada' or e.envio_tercer_nivel), '[]'::jsonb)),  -- 0422
     -- Fuera de la unidad (0168): los que están fuera y los que salieron y regresaron en la guardia
     jsonb_build_object('clave', 'fuera', 'titulo', 'Fuera de la unidad',
                        'umbral_horas', (app.config_censo((select id from s)) ->> 'fuera_alerta_horas')::numeric,
@@ -440,15 +452,19 @@ select jsonb_build_object(
                                                                  app.cie10_en_lista(a.diagnostico_cie10, (select cfg from s) -> 'ambulancia_cie10'))
                                               order by a.estado_desde)
                                from act a
-                              where a.estado = 'listo_para_alta' or (a.estado = 'prealta' and a.prealta_hasta <= now())),
+                              where app.estado_vigente(a.estado, a.estado_desde, a.prealta_hasta, app.horas_demora_alta((select cfg from s)), now()) = 'listo_para_alta'),  -- 0422
                             '[]'::jsonb),
     'altas_detenidas', coalesce((select jsonb_agg(jsonb_build_object(
-                                   'estancia_id', a.id, 'nombre', a.nombre, 'cama', a.cama, 'causa', a.estado_motivo,
-                                   'dias_cama_perdidos', round((extract(epoch from (
+                                   -- 0422: causa solo si se anotó; días-cama con la automática.
+                                   'estancia_id', a.id, 'nombre', a.nombre, 'cama', a.cama, 'causa', case when a.estado = 'alta_demorada' then a.estado_motivo end,
+                                   'dias_cama_perdidos', round(((coalesce(extract(epoch from (
                                       select sum(coalesce(h.hasta, now()) - h.desde) from public.estancia_estados h
-                                       where h.estancia_id = a.id and h.estado = 'alta_demorada')) / 86400)::numeric, 1))
+                                       where h.estancia_id = a.id and h.estado = 'alta_demorada')), 0)
+                                   + coalesce(extract(epoch from now() - app.alta_demorada_desde(
+                                       a.estado, a.estado_desde, a.prealta_hasta, app.horas_demora_alta((select cfg from s)), now())), 0))
+                                   / 86400)::numeric, 1))
                                    order by a.estado_desde)
-                                   from act a where a.estado = 'alta_demorada'), '[]'::jsonb),
+                                   from act a where app.estado_vigente(a.estado, a.estado_desde, a.prealta_hasta, app.horas_demora_alta((select cfg from s)), now()) = 'alta_demorada'), '[]'::jsonb),
     'prealtas', coalesce((select jsonb_agg(jsonb_build_object('estancia_id', a.id, 'nombre', a.nombre, 'cama', a.cama,
                                                               'prealta_hasta', a.prealta_hasta) order by a.prealta_hasta)
                             from act a where a.estado = 'prealta' and a.prealta_hasta > now()), '[]'::jsonb)),

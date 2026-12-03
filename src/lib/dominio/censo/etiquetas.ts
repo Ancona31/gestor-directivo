@@ -1,7 +1,7 @@
 /** Textos de interfaz de los enumerados del censo (una sola fuente para pantallas e impreso). */
 import type {
   DecisionPendiente,
-  EstadoEstancia,
+  EstadoVisible,
   LadoDiagnostico,
   MedioEgreso,
   TareaPreparacion,
@@ -15,14 +15,21 @@ import type {
 import { leyendaPendiente, type AsignacionPendiente } from "./solicitud";
 import { textoRecabar, type SolicitudPendiente } from "./ciclo";
 
-export const ETIQUETA_ESTADO: Record<EstadoEstancia, string> = {
+export const ETIQUETA_ESTADO: Record<EstadoVisible, string> = {
   recien_ingresado: "Recién ingresado",
+  // Un recién ingresado con más de 12 h y el protocolo incompleto (no se guarda; reglas.ts).
+  en_protocolo: "Completar protocolo",
   listo_para_programar: "Listo para programar",
   programado: "Programado",
   en_evolucion: "En evolución",
   prealta: "Prealta",
   listo_para_alta: "Listo para alta",
   alta_demorada: "Alta demorada",
+};
+
+/** Nombre corto para chips angostos (solo los que lo necesitan; el resto usa ETIQUETA_ESTADO). */
+export const ETIQUETA_ESTADO_CORTA: Partial<Record<EstadoVisible, string>> = {
+  en_protocolo: "En protocolo",
 };
 
 export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {

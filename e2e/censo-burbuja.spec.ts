@@ -80,9 +80,8 @@ test.describe("escritorio 1280", () => {
     await page.keyboard.press("Escape");
     await expect(burbuja).toBeHidden();
 
-    // El chip de estado sí abre «Cambiar estado».
-    await page.locator("[data-cambiar-estado]:visible").first().click();
-    await expect(page).toHaveURL(/\/estado$/);
+    // El estado ya no se cambia a mano (0422): el chip no es un enlace.
+    await expect(page.locator("[data-cambiar-estado]")).toHaveCount(0);
   });
 
   test("el foco del teclado la abre y al irse se cierra", async ({ page }) => {
