@@ -20,3 +20,16 @@
 - **Cambio de régimen** (muy raro): preguntar «¿Es la misma persona?» y, si lo es, actualizar sus datos en lugar de crear otra.
 - Capturar con la cámara (cartilla, CURP) es lo preferible.
 - Un paciente que entra por nuestro servicio se ingresa, haya estado donde haya estado.
+
+## Respuestas sobre las entregas 1 y 2 (3 dic, tarde)
+
+- **Anexo de recomendaciones del censo impreso:** encendido de fábrica.
+- **«Sin tiempo quirúrgico» no va pegado a un paciente.** No es algo del paciente sino del servicio: si no hay tiempo para uno, no lo hay para los demás. El paciente listo sigue siempre en «Listos para programar» y el jefe le asigna tiempo. Se quita de los motivos de «Algo lo detiene»; si algún día se registra, será a nivel del servicio.
+- **Laboratorios por vencer:** avisar 3 días antes está bien.
+- **«Se operan hoy» en la entrega:** van **todos** los programados para hoy (los de la agenda quirúrgica). Si alguno tiene recomendaciones, se muestran ahí mismo («se opera con recomendación de tener 2 paquetes globulares…»). Siempre visible.
+
+## Jefe: lo atorado y agregar con asignación (3 dic, tarde)
+
+- **Defecto:** en Resumen de piso, «Ver y asignar» de la tarjeta «Lo atorado» («4 solicitudes sin recabar hace más de 12 horas · 8 prioritarios sin tomar») no abre nada. Asignar desde la ficha sí funciona.
+- Ángel espera **ver la lista de lo atorado** y asignar desde ahí.
+- **Agregar pendiente en un solo flujo para el jefe:** elegir el pendiente y, en el mismo paso, asignarlo a alguien o marcarlo prioritario. No en flujos separados (hoy hay que agregarlo, volver a tocarlo, abrir «⋯» y entonces asignar).

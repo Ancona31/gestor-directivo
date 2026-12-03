@@ -49,6 +49,8 @@ async function ContenidoCenso({ searchParams }: Pick<PageProps<"/censo">, "searc
     searchParams,
   ]);
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
+  // «Abrir» de un prioritario del tablero: la ficha en ese pendiente (a1-ver-y-asignar).
+  const pendiente = typeof params.pendiente === "string" ? params.pendiente : null;
   // «Ver mis pacientes» de Hoy: solo un indicador; quién es «mío» lo decide la sesión.
   const mios = params.mios === "1";
   return (
@@ -68,6 +70,7 @@ async function ContenidoCenso({ searchParams }: Pick<PageProps<"/censo">, "searc
           tipo={quien.tipo ?? null}
           yo={captura.personalId}
           pacienteInicial={paciente}
+          pendienteInicial={paciente ? pendiente : null}
           misPacientesInicial={mios}
         />
       ) : (

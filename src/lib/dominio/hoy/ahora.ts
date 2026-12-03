@@ -28,6 +28,7 @@
  * botón de UNA persona. Sin reloj propio: todo lo que depende de la hora llega en la entrada.
  */
 import type { SiguientePaso } from "../censo/siguiente-paso";
+import type { TipoPendiente } from "../censo/tipos";
 
 /** El prioritario del jefe que le toca a quien mira (escalón 1). */
 export interface PrioritarioDelJefe {
@@ -102,6 +103,8 @@ export interface Atorados {
   /** Solicitudes en «recabar» hace más de `horas`, de la más vieja a la más nueva. */
   solicitudes: {
     estanciaId: string;
+    pendienteId: string;
+    tipo: TipoPendiente;
     cama: string | null;
     nombre: string;
     texto: string;
@@ -109,7 +112,14 @@ export interface Atorados {
   }[];
   horas: number;
   /** Prioritarios activos que nadie ha tomado ni tienen «no se pudo». */
-  prioritariosSinTomar: { estanciaId: string; cama: string | null; texto: string }[];
+  prioritariosSinTomar: {
+    estanciaId: string;
+    pendienteId: string;
+    tipo: TipoPendiente;
+    cama: string | null;
+    nombre: string;
+    texto: string;
+  }[];
 }
 
 export type Rol = "jefe" | "medico_base" | "residente" | null;
@@ -132,6 +142,11 @@ export type DestinoAhora =
   | { tipo: "ruta"; href: string; reanudar?: { ruta: string; id: string } | null }
   | { tipo: "ficha"; estanciaId: string }
   | { tipo: "mis_pacientes" }
+  /**
+   * Una lista de Resumen de piso (la de lo atorado del jefe): cada renglón lleva a su pendiente,
+   * con «Asignar» a la mano (a1-ver-y-asignar).
+   */
+  | { tipo: "lista"; clave: "atorado" }
   /** «Recibido» de la guardia que entra: un toque, sin salir de Hoy (0330). */
   | { tipo: "recibir"; entregaId: string };
 
@@ -278,15 +293,14 @@ export function tarjetaDelJefe(a: Atorados | null | undefined, ahora: number): T
       .slice(0, pri.length ? 1 : 2)
       .map((x) => `${x.cama ?? x.nombre} · ${x.texto} · hace ${horasDesde(x.desde, ahora)} h`),
   ].join(" · ");
-  const primero = pri[0]?.estanciaId ?? sol[0]?.estanciaId;
+  // «Ver y asignar» abre la lista de TODO lo atorado (no salta al primero): cada renglón con su
+  // «Asignar» y su ficha (a1-ver-y-asignar).
   return {
     escalon: "atorado",
     rotulo: "Lo atorado",
     titulo: partes.join(" · "),
     detalle: detalle || null,
-    boton: primero
-      ? { texto: "Ver y asignar", destino: { tipo: "ficha", estanciaId: primero } }
-      : null,
+    boton: { texto: "Ver y asignar", destino: { tipo: "lista", clave: "atorado" } },
   };
 }
 

@@ -895,7 +895,10 @@ export function ProveedorPiso({
           setAsignar(null);
           mostrar({
             titulo: para ? `Asignado a ${residenteCorto(para)}` : "A quien lo tome",
-            mensaje: [p.texto, p.paciente].filter(Boolean).join(" · "),
+            // Desde las listas de Resumen el texto ya trae al paciente: no se repite.
+            mensaje: [p.texto, p.paciente && !p.texto.endsWith(p.paciente) ? p.paciente : null]
+              .filter(Boolean)
+              .join(" · "),
             icono: "persona",
             tono: "acento",
             enPagina: true,

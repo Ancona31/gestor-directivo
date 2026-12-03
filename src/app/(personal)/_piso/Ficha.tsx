@@ -90,6 +90,7 @@ import { BloquePrioritarioFicha, MarcaPrioritario, textoDe } from "./Prioritario
 import { HojaPrioritario, QuitarPrioridad, type ObjetivoPrioritario } from "./MarcarPrioritario";
 import type { Prioritario } from "@/lib/dominio/prioritarios";
 import { leyendaDeQuienPide, ParaResidente, usePedidoMedicoBase } from "./PedirPendiente";
+import { OpcionesDelJefe, usePedidoDelJefe } from "./PedirDelJefe";
 import { useDetallesPersonal } from "./detalles-personal";
 import { registrarPaso } from "./barra-sigue";
 import { LabsPorBateria } from "./LabsPorBateria";
@@ -828,7 +829,12 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               titulo={`Pendientes · ${abiertosOtros.length}`}
               accion={
                 abiertosOtros.length > 0 ? (
-                  <span className="text-pie text-texto-secundario">Toca para resolver</span>
+                  <span className="text-pie text-texto-secundario">
+                    {/* El jefe y el médico de base asignan (a1-ver-y-asignar). */}
+                    {piso.rol === "jefe" || piso.rol === "medico_base"
+                      ? "Toca para asignar"
+                      : "Toca para resolver"}
+                  </span>
                 ) : undefined
               }
             >
@@ -1335,7 +1341,17 @@ export function AgregarPendiente({
   const [masRapidos, setMasRapidos] = useState(false);
   // Médico de base (0352): lo que agrega queda a su nombre y lo puede asignar a un residente.
   const pedido = usePedidoMedicoBase(abierto);
-  const ocupado = guardando || pedido.pidiendo;
+  // Jefe (a1, añadido B): a quién y si es prioritario, en el mismo paso.
+  const delJefe = usePedidoDelJefe(abierto, piso.esJefe);
+  const ocupado = guardando || pedido.pidiendo || delJefe.guardando;
+  function agregarComoJefe(que: { tipo: TipoPendiente } | { texto: string }) {
+    delJefe.agregar(p.estancia_id, que, (r) => {
+      if (!r.ok) return setError(r.error);
+      setTexto("");
+      setError(null);
+      alCerrar();
+    });
+  }
   function pedirComoMedicoBase(que: { tipo: TipoPendiente } | { texto: string }) {
     pedido.pedir(p.estancia_id, que, (r) => {
       if (!r.ok) {
@@ -1348,6 +1364,7 @@ export function AgregarPendiente({
     });
   }
   function guardar() {
+    if (delJefe.hayOpciones) return agregarComoJefe({ texto });
     if (pedido.medicoBase) {
       pedirComoMedicoBase({ texto });
       return;
@@ -1415,6 +1432,7 @@ export function AgregarPendiente({
           autoFocus
           enterKeyHint="done"
         />
+        {piso.esJefe ? <OpcionesDelJefe pedido={delJefe} deshabilitado={ocupado} /> : null}
         {pedido.medicoBase ? (
           <ParaResidente
             residentes={pedido.residentes}
@@ -1437,7 +1455,11 @@ export function AgregarPendiente({
                     data-rapido={t}
                     aria-label={ETIQUETA_PENDIENTE[t]}
                     onClick={() =>
-                      pedido.medicoBase ? pedirComoMedicoBase({ tipo: t }) : agregarRapido(t)
+                      delJefe.hayOpciones
+                        ? agregarComoJefe({ tipo: t })
+                        : pedido.medicoBase
+                          ? pedirComoMedicoBase({ tipo: t })
+                          : agregarRapido(t)
                     }
                     className="boton-resorte inline-flex h-9 items-center gap-2 rounded-full bg-superficie pr-3.5 pl-1.5 text-subencabezado text-texto disabled:opacity-50"
                   >
