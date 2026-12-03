@@ -41,7 +41,8 @@
 --
 -- Bloques independientes: 0 guardas · 1 contexto y ayudantes · 2 camas · 3 médicos de base ·
 -- 4 guardias y residentes · 5 corridas anteriores · 6 pacientes por grupo · 7 pendiente de otra
--- rama (vacío) · 7c prioritarios · 7d pendientes en sus dos tiempos (0401) · 8 cierre.
+-- rama (vacío) · 7c prioritarios · 7d pendientes en sus dos tiempos (0401) · 7e pase de visita
+-- (0480) · 8 cierre.
 
 -- ── 0. Guardas ─────────────────────────────────────────────────────────────────
 -- Parámetros de la corrida (variables de psql que pasa scripts/demo.sh; sin ellas, error de sintaxis
@@ -1275,6 +1276,52 @@ begin
     perform app.fn_crear_pendiente(e, 'consentimiento');
     perform pg_temp.demo_fechar(e, now() - interval '40 minutes', pg_temp.demo_residente(6));
   end if;
+end $$;
+
+-- ── 7e. Pase de visita (0480, p2) ──────────────────────────────────────────────
+-- Algunos «Visto en pase de visita»: los primeros pacientes por cama, vistos AYER por un residente
+-- en un pase que no terminó (así «No se vieron ayer en pase» del jefe tiene camas), y tres vistos HOY
+-- por otro residente (la tarjeta dice «Lo vio…» y la línea «Pase de hoy» tiene cifras). Por la
+-- función de la app (como el jefe) y luego atribuidos y, los de ayer, llevados a ayer con el
+-- disparador «inmutable» apagado SOLO durante ese UPDATE. Idempotente: clave determinista por
+-- corrida y paciente; solo se ajusta lo que aún figura a nombre del jefe.
+do $$
+declare
+  r record;
+  v jsonb;
+  n int := 0;
+  v_jefe uuid := (select jefe from demo_ctx);
+  -- Día de guardia de hoy (corte de las 07:00) con la zona de la unidad del servicio, como 0480.
+  v_zona text := app.zona_horaria_servicio((select servicio from demo_ctx));
+  v_hoy date := app.fecha_local(now() - interval '7 hours', v_zona);
+  -- Inicio del día de guardia de AYER: solo pacientes ya internados entonces (ni un visto antes de
+  -- su ingreso) y el visto de ayer a las 08:00 de ese día (nunca en el futuro: ya terminó).
+  v_ayer_inicio timestamptz := ((v_hoy - 1)::timestamp + time '07:00') at time zone v_zona;
+begin
+  for r in
+    select es.id from public.estancias es
+      join public.pacientes p on p.id = es.paciente_id and p.nss ~ '^99[0-9]{2}7[0-9]{5}$'
+     where es.servicio_id = (select servicio from demo_ctx) and es.egreso_en is null
+       and es.invalidada_en is null and es.cama is not null and es.ingreso_en < v_ayer_inicio
+     order by es.cama, es.id
+     limit 12
+  loop
+    n := n + 1;
+    v := app.fn_pase_visto(r.id, 'telefono', pg_temp.demo_clave('pase:' || n));
+    alter table public.pase_vistos disable trigger inmutable;
+    if n <= 9 then
+      update public.pase_vistos
+         set persona_id = pg_temp.demo_residente(1),
+             visto_en = v_ayer_inicio + interval '1 hour' + make_interval(mins => n * 3),
+             creado_en = v_ayer_inicio + interval '1 hour' + make_interval(mins => n * 3),
+             fecha = v_hoy - 1
+       where id = (v -> 'visto' ->> 'id')::uuid and persona_id = v_jefe;
+    else
+      update public.pase_vistos set persona_id = pg_temp.demo_residente(2)
+       where id = (v -> 'visto' ->> 'id')::uuid and persona_id = v_jefe;
+    end if;
+    alter table public.pase_vistos enable trigger inmutable;
+  end loop;
 end $$;
 
 -- ── 8. Cierre ──────────────────────────────────────────────────────────────────

@@ -861,6 +861,12 @@ export type Database = {
 "fn_pasa_a_otro_servicio":
 { Args: { "p_cama"?: string,"p_conserva"?: boolean,"p_estancia": string,"p_motivo": string,"p_servicio": string }; Returns: Json
                            },
+"fn_pase_anular_visto":
+{ Args: { "p_visto": string }; Returns: Json
+                           },
+"fn_pase_visto":
+{ Args: { "p_aparato"?: string,"p_clave_idempotencia"?: string,"p_estancia": string }; Returns: Json
+                           },
 "fn_pedir_pendiente":
 { Args: { "p_clave"?: string,"p_descripcion"?: string,"p_estancia": string,"p_para"?: string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Json
                            },
@@ -1374,6 +1380,15 @@ export type Database = {
                            },
 "parametro_acceso":
 { Args: { "clave": string,"defecto": number,"servicio": string }; Returns: number
+                           },
+"pase_de_visita":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"pase_de_visita_en":
+{ Args: { "p_ahora": string }; Returns: Json
+                           },
+"pase_vistos_de":
+{ Args: { "p_estancia": string }; Returns: Json
                            },
 "passkey_registrar":
 { Args: { "auth_user": string,"contador": number,"credencial": string,"llave": string,"sesion": string,"transportes": (string)[] }; Returns: undefined
@@ -3494,6 +3509,56 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "pacientes_agregados_cambiados_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pase_vistos": {
+                  Row: {
+                    "anulado_en": string | null,"anulado_por": string | null,"aparato": string | null,"clave_idempotencia": string | null,"creado_en": string,"estancia_id": string,"fecha": string,"id": string,"pendientes_abiertos": number,"persona_id": string,"servicio_id": string,"unidad_id": string,"visto_en": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "anulado_en"?: string | null,"anulado_por"?: string | null,"aparato"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"estancia_id": string,"fecha": string,"id"?: string,"pendientes_abiertos": number,"persona_id": string,"servicio_id": string,"unidad_id": string,"visto_en"?: string
+                  }
+                  Update: {
+                    "anulado_en"?: string | null,"anulado_por"?: string | null,"aparato"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"estancia_id"?: string,"fecha"?: string,"id"?: string,"pendientes_abiertos"?: number,"persona_id"?: string,"servicio_id"?: string,"unidad_id"?: string,"visto_en"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pase_vistos_anulado_por_servicio_id_fkey"
+      columns: ["anulado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pase_vistos_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pase_vistos_persona_id_servicio_id_fkey"
+      columns: ["persona_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pase_vistos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pase_vistos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "pase_vistos_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

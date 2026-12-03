@@ -36,6 +36,7 @@ import {
   type EntradaAtencion,
   type ResumenSeccion,
 } from "./secciones";
+import { cifrasPaseGuardia } from "@/lib/dominio/pase/pase";
 
 /**
  * Las líneas de resumen son lógica nueva y el lugar más probable de un error tonto («dice 4 graves
@@ -703,6 +704,15 @@ describe("Cómo va la guardia", () => {
         cirugias: { programadas: 0, realizadas: 0, porOperar: 0 },
       }).partes,
     ).toEqual(["sin ingresos", "sin cirugías hoy"]);
+  });
+  it("con la línea del pase (jefe, p2): sus cifras, las mismas que la línea de adentro", () => {
+    const lectura = { vistos_servicio: 3, agregados_servicio: 2 };
+    const pacientes = [{}, {}, {}, {}];
+    const c = cifrasPaseGuardia(lectura, pacientes);
+    const r = resumenGuardia({ ...g, pase: c });
+    comprobarForma(r);
+    expect(r.partes).toEqual(["3 ingresos", "2 de 5 cirugías realizadas", "pase 3 de 4 vistos"]);
+    expect(resumenGuardia({ ...g, pase: null }).partes).toEqual(resumenGuardia(g).partes);
   });
   it("rojo si la entrega no se hizo (solo quien la puede ver)", () => {
     const r = resumenGuardia({ ...g, noSeEntrego: { guardia: "A" } });

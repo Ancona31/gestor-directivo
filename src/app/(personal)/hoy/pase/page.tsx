@@ -1,0 +1,67 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { Pantalla } from "@/componentes/ui";
+import { leerPaseDeVisita } from "@/lib/datos/pase";
+import { capturaDeLaPeticion, cargarCenso, leerQuien } from "../../_piso/datos";
+import { ErrorCarga } from "../../_piso/Estados";
+import { CargandoPiso, MarcoPiso } from "../../_piso/MarcoPiso";
+import { RUTA_PASE_VISITA } from "@/lib/navegacion/bloques";
+import { PaseDeVisita } from "./PaseDeVisita";
+
+export const metadata: Metadata = { title: "Pase de visita" };
+
+/**
+ * Pase de visita (propuesta pase-de-visita-modo-pendientes-y-secciones §2, V1–V4): una tarjeta
+ * por paciente, cama por cama, que se desliza como galería en el teléfono y es lista más tarjeta
+ * grande en la computadora. Lee el censo del día (lo mismo que la ficha) y, aparte, los vistos de
+ * hoy y «Lo último» (`app.pase_de_visita()`, 0480). Si esa segunda lectura falla, el pase sirve
+ * igual: sin vistos de otros y sin «Lo último».
+ */
+export default function PaginaPase({ searchParams }: PageProps<"/hoy/pase">) {
+  return (
+    <Suspense
+      fallback={
+        <MarcoPiso activo={RUTA_PASE_VISITA} quien={null}>
+          <CargandoPiso titulo="Pase de visita" />
+        </MarcoPiso>
+      }
+    >
+      <Pase searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function Pase({ searchParams }: Pick<PageProps<"/hoy/pase">, "searchParams">) {
+  const [quien, censo, params, { cliente, captura }] = await Promise.all([
+    leerQuien(),
+    cargarCenso(),
+    searchParams,
+    capturaDeLaPeticion(),
+  ]);
+  const lectura = await leerPaseDeVisita(cliente).catch(() => null);
+  const paciente = typeof params.paciente === "string" ? params.paciente : null;
+  const filtro = typeof params.filtro === "string" ? params.filtro : null;
+  return (
+    <MarcoPiso
+      activo={RUTA_PASE_VISITA}
+      quien={quien}
+      servicio={censo.ok ? (censo.datos.servicio?.nombre ?? null) : null}
+    >
+      {censo.ok ? (
+        <PaseDeVisita
+          censo={censo.datos}
+          lectura={lectura}
+          rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
+          esJefe={quien.esJefe}
+          yo={lectura?.yo ?? (captura.tipo === "jefe" ? null : (captura.personalId ?? null))}
+          pacienteInicial={paciente}
+          filtroPedido={filtro}
+        />
+      ) : (
+        <Pantalla titulo="Pase de visita">
+          <ErrorCarga mensaje={censo.error} />
+        </Pantalla>
+      )}
+    </MarcoPiso>
+  );
+}
