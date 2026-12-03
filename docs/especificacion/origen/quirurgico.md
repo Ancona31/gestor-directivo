@@ -228,3 +228,10 @@ El formulario de cierre de cirugía (si se operó, sangrado, si fue la planeada,
 9. Quién captura la hora de entrada y salida, qué roles lleva el equipo quirúrgico y qué campos lleva una cirugía de urgencia.
 10. El texto y la anticipación del aviso al paciente.
 11. Qué pasa cuando lo que escribe el médico no coincide con el catálogo.
+
+## Añadido del 3 de diciembre de 2026 (dicho por Ángel al probar Piso): cómo se nombra una cirugía programada
+
+- Siempre que un paciente esté programado, en la ficha y donde se mencione debe decir **para qué día y a qué hora o turno**, «para que sepamos cuánto tenemos de rango de error». «Cirugía programada» a secas no sirve.
+- Su forma habitual: «Paciente Socorro Puc Novelo programado para el día 3 de diciembre, **turno matutino, primera hora**»: con eso se sabe que es la primera cirugía de la mañana sin escribir horario. Es decir: **día + turno + orden dentro del turno** (primera hora, segunda hora…).
+- También puede manejarse con hora («8 de la mañana»). Sale directamente de la programación (módulo de Quirófano, aún sin construir).
+- Mientras no exista Quirófano: mostrar al menos la **fecha** que ya se guarda al programar.
