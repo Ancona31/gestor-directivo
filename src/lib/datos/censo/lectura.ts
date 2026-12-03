@@ -53,6 +53,7 @@ import {
   type Prioritario,
 } from "@/lib/dominio/prioritarios";
 import { errorCenso } from "./errores";
+import { leerVistosDe } from "@/lib/datos/pase";
 
 export interface PacienteDelCenso extends FilaCenso {
   /** 1, 2, 3… en el orden en que llega (cama; en espera al final). */
@@ -456,7 +457,8 @@ export async function leerEstanciasInvalidadas(
 export interface CambioRegistro {
   /** ISO 8601. */
   en: string;
-  tipo: "estado" | "pendiente";
+  /** «visto»: «Visto en pase de visita por…» (0480). */
+  tipo: "estado" | "pendiente" | "visto";
   texto: string;
   detalle: string | null;
 }
@@ -471,7 +473,7 @@ export async function leerRegistroEstancia(
   estanciaId: string,
   limite = 30,
 ): Promise<CambioRegistro[]> {
-  const [estados, pendientes] = await Promise.all([
+  const [estados, pendientes, vistos] = await Promise.all([
     cliente
       .from("estancia_estados")
       .select("estado, desde, motivo, manual")
@@ -485,6 +487,8 @@ export async function leerRegistroEstancia(
       .neq("estado", "abierto")
       .order("cerrado_en", { ascending: false })
       .limit(limite),
+    // Vistos del pase de visita (0480). Si no se pueden leer, el registro se ve sin ellos.
+    leerVistosDe(cliente, estanciaId).catch(() => []),
   ]);
   if (estados.error) throw errorCenso(estados.error);
   if (pendientes.error) throw errorCenso(pendientes.error);
@@ -507,6 +511,12 @@ export async function leerRegistroEstancia(
           ]
         : [],
     ),
+    ...vistos.map((v): CambioRegistro => ({
+      en: v.visto_en,
+      tipo: "visto",
+      texto: "Visto en pase de visita",
+      detalle: v.por ? `Por ${v.por}` : null,
+    })),
   ];
   return cambios.sort((a, b) => Date.parse(b.en) - Date.parse(a.en)).slice(0, limite);
 }

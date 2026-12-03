@@ -1,0 +1,400 @@
+import { describe, expect, it } from "vitest";
+import type { PendienteAbierto, SiguientePaso } from "@/lib/dominio/censo";
+import { ZONA_HORARIA } from "@/lib/dominio/fechas";
+import {
+  accionDeRenglon,
+  cuandoCorto,
+  cupoPendientes,
+  filtrarPase,
+  filtroInicial,
+  franjaDe,
+  labsClave,
+  leerLecturaPase,
+  ordenPase,
+  pendientesDeTarjeta,
+  puntoDeRetorno,
+  resumenPase,
+  textoHecho,
+  ultimosDe,
+  vistosPorPaciente,
+  type PacientePase,
+} from "./pase";
+
+const ZONA = ZONA_HORARIA;
+const AHORA = "2026-12-03T15:00:00Z"; // 09:00 en la zona de prueba
+
+function pendiente(o: Partial<PendienteAbierto> & Pick<PendienteAbierto, "id" | "tipo">) {
+  return {
+    descripcion: null,
+    origen: "manual",
+    datos: {},
+    creado_en: "2026-12-01T12:00:00Z",
+    anterior_id: null,
+    ...o,
+  } as PendienteAbierto;
+}
+
+const PASO: SiguientePaso = {
+  accion: "al_corriente",
+  texto: "Al corriente",
+  detalle: null,
+  accionable: false,
+};
+
+function paciente(o: Partial<PacientePase> & { estancia_id: string }): PacientePase {
+  return {
+    cama: null,
+    espera_cama: null,
+    grave: false,
+    grave_motivo: null,
+    medico_tratante: null,
+    pendientes: [],
+    labs: { hb: null, tp: null, plaquetas: null, glucosa: null, tsh: null },
+    vigencia_labs: null,
+    valoraciones: { vpo: null, vpa: null },
+    comorbilidades: [],
+    paciente: { nombre: `Paciente ${o.estancia_id}` },
+    siguientePaso: PASO,
+    pendientesTexto: [],
+    ...o,
+  };
+}
+
+describe("lectura del pase", () => {
+  it("rellena lo que falta y descarta renglones incompletos", () => {
+    const l = leerLecturaPase({
+      fecha: "2026-12-03",
+      vistos: [
+        { id: "v1", estancia_id: "e1", persona_id: "p1", visto_en: AHORA, mio: true },
+        { id: "v2", estancia_id: null },
+      ],
+      ultimos: [{ estancia_id: "e1", en: AHORA, clase: "visto", por: "Dr. Prueba" }],
+      ayer_sin_ver: ["e2", 3],
+    });
+    expect(l.vistos).toHaveLength(1);
+    expect(l.vistos[0].mio).toBe(true);
+    expect(l.ultimos[0].clase).toBe("visto");
+    expect(l.ayer_sin_ver).toEqual(["e2"]);
+    expect(l.agregados).toBe(0);
+    expect(leerLecturaPase(null).vistos).toEqual([]);
+  });
+
+  it("separa el visto propio de los de los demás", () => {
+    const m = vistosPorPaciente([
+      {
+        id: "a",
+        estancia_id: "e1",
+        persona_id: "x",
+        nombre: "Dra. Otra",
+        visto_en: AHORA,
+        mio: false,
+      },
+      { id: "b", estancia_id: "e1", persona_id: "y", nombre: "Yo", visto_en: AHORA, mio: true },
+    ]);
+    expect(m.get("e1")?.mio?.id).toBe("b");
+    expect(m.get("e1")?.otros.map((v) => v.id)).toEqual(["a"]);
+  });
+});
+
+describe("orden y filtros", () => {
+  const P = [
+    paciente({ estancia_id: "urg", espera_cama: { lugar: "urgencias" } as never }),
+    paciente({ estancia_id: "301", cama: "301", medico_tratante: { id: "base", nombre: "Dra." } }),
+    paciente({ estancia_id: "sin", cama: null }),
+    paciente({ estancia_id: "302", cama: "302" }),
+  ];
+
+  it("por cama, con los que esperan cama al final y en su orden", () => {
+    expect(ordenPase(P).map((p) => p.estancia_id)).toEqual(["301", "302", "urg", "sin"]);
+  });
+
+  it("Mis pacientes: los suyos como tratante", () => {
+    const r = filtrarPase(P, "mios", { yo: "base", vistoPorMi: () => false });
+    expect(r.map((p) => p.estancia_id)).toEqual(["301"]);
+  });
+
+  it("Faltan de ver: los no vistos por quien mira; congelados al elegir el filtro", () => {
+    const visto = (id: string) => id === "302";
+    expect(
+      filtrarPase(P, "faltan", { yo: null, vistoPorMi: visto }).map((p) => p.estancia_id),
+    ).toEqual(["301", "urg", "sin"]);
+    const congelados = new Set(["301", "302"]);
+    expect(
+      filtrarPase(P, "faltan", { yo: null, vistoPorMi: visto, congelados }).map(
+        (p) => p.estancia_id,
+      ),
+    ).toEqual(["301", "302"]);
+  });
+
+  it("el médico de base abre en Mis pacientes si tiene; los demás en todo el piso", () => {
+    expect(filtroInicial("medico_base", null, 3)).toBe("mios");
+    expect(filtroInicial("medico_base", null, 0)).toBe("todos");
+    expect(filtroInicial("residente", null, 0)).toBe("todos");
+    expect(filtroInicial("residente", "faltan", 0)).toBe("faltan");
+    expect(filtroInicial("jefe", "mios", 0)).toBe("todos");
+  });
+});
+
+describe("pendientes de la tarjeta", () => {
+  const lista = [
+    pendiente({ id: "viejo", tipo: "curacion" as never, nacio_en: "2026-11-28T12:00:00Z" }),
+    pendiente({ id: "proto", tipo: "vpo", nacio_en: "2026-12-02T12:00:00Z" }),
+    pendiente({
+      id: "prio",
+      tipo: "otro",
+      nacio_en: "2026-12-03T12:00:00Z",
+      prioritario: { id: "x" } as never,
+    }),
+    pendiente({ id: "nuevo", tipo: "otro", nacio_en: "2026-12-03T13:00:00Z" }),
+  ];
+
+  it("prioritario, luego protocolo, luego el más antiguo; con «y N más»", () => {
+    const { visibles, mas } = pendientesDeTarjeta(lista, 3);
+    expect(visibles.map((x) => x.id)).toEqual(["prio", "proto", "viejo"]);
+    expect(mas).toBe(1);
+  });
+
+  it("cupo: 3, 2 con recomendaciones, 1 sin actualizar hoy", () => {
+    expect(cupoPendientes({ conRecomendaciones: false, sinActualizar: false })).toBe(3);
+    expect(cupoPendientes({ conRecomendaciones: true, sinActualizar: false })).toBe(2);
+    expect(cupoPendientes({ conRecomendaciones: true, sinActualizar: true })).toBe(1);
+  });
+
+  it("el botón del renglón según el rol y el tiempo del pendiente", () => {
+    const pedir = pendiente({ id: "a", tipo: "labs_prequirurgicos" });
+    const recabarLabs = pendiente({
+      id: "b",
+      tipo: "labs_prequirurgicos",
+      solicitud: {
+        modo: "impresa",
+        folio: 1,
+        formato: null,
+        formatoEmitidoId: null,
+        desde: AHORA,
+        por: null,
+      },
+    });
+    const recabarRx = { ...recabarLabs, tipo: "rx_torax" as const };
+    expect(accionDeRenglon(pedir, "residente", "e").etiqueta).toBe("Imprimir");
+    expect(accionDeRenglon(recabarLabs, "residente", "e").etiqueta).toBe("Capturar");
+    expect(accionDeRenglon(recabarRx, "residente", "e").etiqueta).toBe("Recabar");
+    expect(accionDeRenglon(pendiente({ id: "c", tipo: "otro" }), "residente", "e").etiqueta).toBe(
+      "Hecho",
+    );
+    expect(
+      accionDeRenglon(pendiente({ id: "d", tipo: "preguntar_alergias" }), "residente", "e")
+        .etiqueta,
+    ).toBe("Contestar");
+    // El médico de base y el jefe asignan; no completan.
+    expect(accionDeRenglon(pedir, "medico_base", "e")).toEqual({
+      etiqueta: "Asignar",
+      como: "asignar",
+    });
+    expect(accionDeRenglon(pedir, "jefe", "e").como).toBe("asignar");
+    // Los de embudo van a su pantalla para todos.
+    expect(
+      accionDeRenglon(pendiente({ id: "f", tipo: "programar_cirugia" }), "jefe", "e9"),
+    ).toEqual({
+      etiqueta: "Abrir",
+      como: "embudo",
+      ruta: "/censo/e9/programar",
+    });
+  });
+});
+
+describe("franja «Le falta»", () => {
+  it("sin pelota, dice lo que le falta del siguiente paso", () => {
+    const f = franjaDe(
+      paciente({
+        estancia_id: "e",
+        siguientePaso: {
+          accion: "programar",
+          texto: "Completar protocolo",
+          detalle: "Falta: Hb vigente, VPO",
+          accionable: true,
+        },
+      }),
+    );
+    expect(f).toMatchObject({ tono: "naranja", rotulo: "Le falta", titulo: "Hb vigente, VPO" });
+  });
+
+  it("grave va en rojo con su motivo", () => {
+    const f = franjaDe(paciente({ estancia_id: "e", grave: true, grave_motivo: "TCE" }));
+    expect(f).toMatchObject({ tono: "rojo", titulo: "TCE" });
+  });
+
+  it("listo con recomendaciones lleva su texto", () => {
+    const f = franjaDe(
+      paciente({
+        estancia_id: "e",
+        valoraciones: {
+          vpo: {
+            valoracion_id: "v",
+            resultado: "apto_con_recomendaciones",
+            fecha: "2026-12-02",
+            riesgo: null,
+            nota: "Control de glucosa",
+          },
+          vpa: null,
+        },
+        siguientePaso: {
+          accion: "programar",
+          texto: "Listo para programar",
+          detalle: "Con recomendaciones · espera la fecha",
+          accionable: true,
+        },
+      }),
+    );
+    expect(f.tono).toBe("acento");
+    expect(f.recomendaciones).toBe("VPO: Control de glucosa");
+  });
+});
+
+describe("laboratorios y lo último", () => {
+  it("cinco valores, en rojo lo fuera de corte y «—» lo que no hay", () => {
+    const l = labsClave({
+      labs: {
+        hb: {
+          valor: 9.4,
+          tomado_en: AHORA,
+          contexto: "prequirurgico" as never,
+          laboratorio_id: "1",
+        },
+        tp: null,
+        plaquetas: {
+          valor: 236000,
+          tomado_en: AHORA,
+          contexto: "prequirurgico" as never,
+          laboratorio_id: "1",
+        },
+        glucosa: {
+          valor: 212,
+          tomado_en: AHORA,
+          contexto: "prequirurgico" as never,
+          laboratorio_id: "1",
+        },
+        tsh: null,
+      },
+    });
+    expect(l.map((x) => x.valor)).toEqual(["9.4", "—", "236k", "212", "—"]);
+    expect(l.filter((x) => x.fuera).map((x) => x.clave)).toEqual(["hb", "glucosa"]);
+  });
+
+  it("hoy, ayer o la fecha, en la zona de la unidad", () => {
+    expect(cuandoCorto("2026-12-03T12:40:00Z", AHORA, ZONA)).toBe("Hoy 06:40");
+    expect(cuandoCorto("2026-12-02T19:15:00Z", AHORA, ZONA)).toBe("Ayer 13:15");
+    expect(cuandoCorto("2026-11-28T19:15:00Z", AHORA, ZONA)).toBe("28 nov 13:15");
+  });
+
+  it("los dos más recientes del paciente, con quién", () => {
+    const r = ultimosDe(
+      [
+        {
+          estancia_id: "e",
+          en: "2026-12-01T15:00:00Z",
+          clase: "pendiente",
+          tipo: "ecg",
+          descripcion: null,
+          decision: "hecho",
+          por: "Dr. Ku",
+        },
+        {
+          estancia_id: "e",
+          en: "2026-12-03T14:00:00Z",
+          clase: "visto",
+          tipo: null,
+          descripcion: null,
+          decision: null,
+          por: "Dra. Pech",
+        },
+        {
+          estancia_id: "e",
+          en: "2026-12-02T15:00:00Z",
+          clase: "pendiente",
+          tipo: "otro",
+          descripcion: "Hablar con familiar",
+          decision: "no_aplica",
+          por: null,
+        },
+        {
+          estancia_id: "otra",
+          en: AHORA,
+          clase: "visto",
+          tipo: null,
+          descripcion: null,
+          decision: null,
+          por: "X",
+        },
+      ],
+      "e",
+      AHORA,
+      ZONA,
+    );
+    expect(r).toEqual([
+      "Hoy 08:00 · Visto en pase de visita · Dra. Pech",
+      "Ayer 09:00 · Hablar con familiar · ya no aplica",
+    ]);
+    expect(
+      textoHecho({
+        estancia_id: "e",
+        en: AHORA,
+        clase: "pendiente",
+        tipo: "ecg",
+        descripcion: null,
+        decision: null,
+        por: null,
+      }),
+    ).toMatch(/ hecho$/);
+  });
+});
+
+describe("retomar", () => {
+  const orden = ["301", "302", "303", "304"].map((c) => paciente({ estancia_id: c, cama: c }));
+
+  it("el primero sin ver después del último visto", () => {
+    const vistos = new Map([
+      ["301", "2026-12-03T14:00:00Z"],
+      ["302", "2026-12-03T14:05:00Z"],
+    ]);
+    expect(puntoDeRetorno(orden, vistos)?.estancia_id).toBe("303");
+  });
+
+  it("si después ya no queda, vuelve al primero sin ver; null si los vio a todos", () => {
+    const vistos = new Map([
+      ["304", "2026-12-03T14:10:00Z"],
+      ["302", "2026-12-03T14:00:00Z"],
+    ]);
+    expect(puntoDeRetorno(orden, vistos)?.estancia_id).toBe("301");
+    const todos = new Map(orden.map((p) => [p.estancia_id, AHORA]));
+    expect(puntoDeRetorno(orden, todos)).toBeNull();
+  });
+
+  it("Resumen de piso solo ofrece continuar si hoy empezó", () => {
+    const sinEmpezar = resumenPase(orden, { vistos: [], mi_inicio: null });
+    expect(sinEmpezar.empezado).toBe(false);
+    expect(sinEmpezar.retomar).toBeNull();
+    const r = resumenPase(orden, {
+      mi_inicio: "2026-12-03T14:00:00Z",
+      vistos: [
+        {
+          id: "v",
+          estancia_id: "301",
+          persona_id: "y",
+          nombre: null,
+          visto_en: "2026-12-03T14:00:00Z",
+          mio: true,
+        },
+        {
+          id: "w",
+          estancia_id: "302",
+          persona_id: "o",
+          nombre: null,
+          visto_en: "2026-12-03T14:01:00Z",
+          mio: false,
+        },
+      ],
+    });
+    expect(r).toMatchObject({ total: 4, vistosPorMi: 1, faltan: 3, empezado: true });
+    expect(r.retomar).toMatchObject({ estancia_id: "302", cama: "302", indice: 1 });
+  });
+});

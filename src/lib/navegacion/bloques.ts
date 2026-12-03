@@ -56,6 +56,17 @@ const CENSO: DestinoNavegacion = {
   color: "turquesa",
   atajo: 2,
 };
+/**
+ * Pase de visita (propuesta pase-de-visita-modo-pendientes-y-secciones §2): una tarjeta por
+ * paciente, cama por cama. Disponible todo el día; sin atajo de teclado propio (⌘1…4 se quedan).
+ */
+export const RUTA_PASE_VISITA = "/hoy/pase";
+const PASE: DestinoNavegacion = {
+  href: RUTA_PASE_VISITA,
+  etiqueta: "Pase de visita",
+  icono: "estetoscopio",
+  color: "morado",
+};
 const INGRESAR: DestinoNavegacion = {
   href: "/censo/ingresar",
   etiqueta: "Ingresar",
@@ -83,7 +94,7 @@ export const BLOQUES: readonly Bloque[] = [
     clave: "piso",
     etiqueta: "Piso",
     icono: "cama",
-    destinos: [HOY, CENSO, INGRESAR, ENTREGA],
+    destinos: [HOY, CENSO, PASE, INGRESAR, ENTREGA],
     pestanas: [
       { ...HOY, etiqueta: "Resumen" },
       CENSO,
@@ -111,7 +122,9 @@ export const BLOQUES_PRONTO: readonly BloquePronto[] = [
 ];
 
 /** Atajos ⌘/Ctrl 1…4: siempre los destinos del piso, desde cualquier pantalla. */
-export const DESTINOS_CON_ATAJO: DestinoNavegacion[] = BLOQUE_DEL_PERSONAL.destinos;
+export const DESTINOS_CON_ATAJO: DestinoNavegacion[] = BLOQUE_DEL_PERSONAL.destinos.filter(
+  (d) => d.atajo !== undefined,
+);
 
 /** Atajo de Configuración: ⌘, (convención de macOS para "Ajustes"). */
 export const ATAJO_CONFIGURACION = ",";
