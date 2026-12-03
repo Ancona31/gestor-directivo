@@ -51,6 +51,8 @@ export interface ContextoImpreso {
   vista?: string | null;
   /** Nombres cortos de los médicos, calculados con TODO el censo (no solo lo filtrado). */
   medicos?: ReadonlyMap<string, string>;
+  /** Color de la cabecera (#RRGGBB); por omisión, el del membrete de fábrica. */
+  colorCabecera?: string;
 }
 
 const COMORBILIDAD: Record<string, string> = {
@@ -272,6 +274,7 @@ export function datosDelImpreso(censo: CensoDelDia, ctx: ContextoImpreso): Datos
   return {
     membrete: {
       ...MEMBRETE_CENSO_FABRICA,
+      ...(ctx.colorCabecera ? { colorBanda: ctx.colorCabecera } : {}),
       unidad: ctx.unidad,
       servicio: censo.servicio?.nombre ?? null,
     },

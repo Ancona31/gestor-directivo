@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
-import { ErrorImpreso, generarCensoImpreso, OPCIONES_IMPRESO } from "@/lib/servidor/censo-impreso";
+import { ErrorImpreso, generarCensoImpreso } from "@/lib/servidor/censo-impreso";
 
 /**
  * PDF del censo del servicio de la sesión (botón «Imprimir» del censo). Sin parámetros: el
@@ -13,9 +13,11 @@ export async function GET() {
 
 /**
  * Imprimir = lo que está en pantalla (ronda del 2 dic, punto 18): el cuerpo trae la pestaña
- * abierta, sus filtros y (en «Mi vista») sus columnas. Solo presentación, normalizada: quita filas
- * y acomoda columnas de lo que se lee con la sesión; nada del cuerpo elige servicio, unidad ni
- * pacientes.
+ * abierta, sus filtros y (en «Mi vista») sus columnas, y las opciones del modal de impresión
+ * (`opciones`: estilo, color, tamaño, columnas, filtros; puntos 34–37), cada una de una lista
+ * cerrada. Solo presentación, normalizada: quita filas y acomoda columnas de lo que se lee con la
+ * sesión; nada del cuerpo elige servicio, unidad ni pacientes. Es también la vista previa del
+ * modal: cada PDF que sale queda en la bitácora.
  */
 export async function POST(peticion: Request) {
   let cuerpo: unknown = null;
@@ -40,7 +42,7 @@ async function imprimir(presentacion: unknown): Promise<Response> {
     // «Mis pacientes»: quien imprime sale de la sesión, nunca del cuerpo del pedido.
     const r = await generarCensoImpreso(
       quien.cliente,
-      OPCIONES_IMPRESO,
+      undefined,
       new Date(),
       presentacion,
       quien.captura.personalId,
@@ -53,7 +55,10 @@ async function imprimir(presentacion: unknown): Promise<Response> {
         "Cache-Control": "private, no-store, max-age=0",
         "X-Content-Type-Options": "nosniff",
         "Server-Timing": `lectura;dur=${t.lectura}, censo;dur=${t.censo}, registro;dur=${t.registro}, pdf;dur=${t.render}`,
+        // Lo que dice el modal: «8 de 30 · filtrado» y cuántas hojas.
         "X-Censo-Pacientes": String(r.pacientes),
+        "X-Censo-Total": String(r.total),
+        "X-Censo-Hojas": String(r.hojas),
       },
     });
   } catch (e) {

@@ -7,18 +7,19 @@ import {
   BarraHerramientas,
   BotonHerramienta,
   Burbuja,
+  BurbujaIcono,
   clases,
   ControlSegmentado,
   EnlaceTransicion,
   EstadoVacio,
   FilaLista,
   Icono,
-  IndicadorActividad,
   Indicador,
   Lista,
   Menu,
   Pantalla,
-  Semaforo,
+  SimboloSemaforo,
+  sinPrefijoFalta,
   TablaDatos,
   useTeclaMando,
   type ColumnaDatos,
@@ -53,6 +54,7 @@ import {
   filtrarRapidos,
   filtroVacio,
   hayFiltros,
+  hayFiltrosRapidos,
   nombreFiltro,
   valoresDeColumna,
   valorOrden,
@@ -73,7 +75,9 @@ import { medicoCorto } from "@/lib/dominio/censo/medicos";
 import { AvisoFiltrado, BotonFiltroColumna, FiltrosTelefono } from "./FiltroColumna";
 import { useVistaCenso } from "./vista-cliente";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
-import { useImprimirCenso, type PresentacionImpreso } from "./imprimir";
+import type { PresentacionImpreso } from "./imprimir";
+import { useModalImprimir } from "./ModalImprimir";
+import type { EstiloImpresoGuardado } from "@/lib/datos/censo/estilo-impreso";
 import { PanelColumnas, useColumnasApagadas, useOrdenColumnas } from "./PanelColumnas";
 import { egresosQueCoinciden, ListaEgresosDeHoy, TablaEgresosDeHoy } from "./EgresosDeHoy";
 import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
@@ -83,14 +87,7 @@ import { MarcaEspera, TiempoEspera } from "../_piso/EsperaCama";
 import { MarcaFuera } from "../_piso/FueraDeUnidad";
 import { AgregarPendiente, ENCABEZADO_COPIA, textoCopia, textoDiagnostico } from "../_piso/Ficha";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
-import {
-  AlertasEnLinea,
-  CajaCama,
-  CLASE_TEXTO_CAMA_AJENA,
-  fechaCorta,
-  plural,
-  textoCama,
-} from "../_piso/piezas";
+import { CajaCama, CLASE_TEXTO_CAMA_AJENA, fechaCorta, plural, textoCama } from "../_piso/piezas";
 
 /** «Egresos»: los egresos del día natural, solo lectura (0221), en lugar de los internados. */
 type Filtro = "todos" | "pendientes" | "estancia" | "sin_actualizar" | "egresos";
@@ -153,20 +150,26 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
         camaAjena(p) ? (
           <span
             className={`inline-flex items-center gap-1 font-semibold ${CLASE_TEXTO_CAMA_AJENA}`}
-            title="Cama de otro servicio"
           >
-            <Icono nombre="edificio" tamano={12} grosor={2.2} />
+            <BurbujaIcono
+              titulo="Cama de otro servicio"
+              texto={p.cama ? `Está en la ${p.cama}, prestada por otro servicio.` : "Sin cama."}
+            >
+              <Icono nombre="edificio" tamano={12} grosor={2.2} />
+            </BurbujaIcono>
             {p.cama ?? "Sin cama"}
           </span>
         ) : p.cama ? (
           <span className="font-semibold">{p.cama}</span>
         ) : p.fuera ? (
           // Fuera de la unidad sin cama (0191): no espera cama mientras está fuera.
-          <span
-            className="inline-flex items-center gap-1 font-semibold text-texto-secundario"
-            title={p.fuera.cama_liberada ? `Se liberó la ${p.fuera.cama_liberada}` : "Sin cama"}
-          >
-            <Icono nombre="salir" tamano={12} grosor={2.2} />
+          <span className="inline-flex items-center gap-1 font-semibold text-texto-secundario">
+            <BurbujaIcono
+              titulo="Fuera de la unidad"
+              texto={p.fuera.cama_liberada ? `Se liberó la ${p.fuera.cama_liberada}.` : "Sin cama."}
+            >
+              <Icono nombre="salir" tamano={12} grosor={2.2} />
+            </BurbujaIcono>
             Fuera
           </span>
         ) : p.espera_cama ? (
@@ -174,7 +177,9 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
           <CeldaEspera p={p} />
         ) : (
           <span className="inline-flex items-center gap-1 font-semibold text-naranja-texto">
-            <Icono nombre="reloj" tamano={12} grosor={2.2} />
+            <BurbujaIcono titulo="Espera cama" texto="Sin cama asignada en el servicio.">
+              <Icono nombre="reloj" tamano={12} grosor={2.2} />
+            </BurbujaIcono>
             Espera
           </span>
         ),
@@ -200,49 +205,7 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
         <span className="flex flex-col gap-0.5 leading-tight">
           <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <span className="font-semibold">{p.paciente.nombre}</span>
-            {p.grave ? (
-              <Indicador
-                icono="atencion"
-                tono="rojo"
-                texto={`Grave: ${p.grave_motivo ?? ""}`}
-                soloIcono
-                className="[&>span]:size-[18px]! [&>span]:rounded-[5px]!"
-              />
-            ) : null}
-            {p.paciente.alergias.length > 0 ? (
-              <AlertaClinica
-                forma="icono"
-                tamano="chico"
-                tipo="alergia"
-                detalle={p.paciente.alergias.join(", ")}
-              />
-            ) : null}
-            {p.anticoagulante ? (
-              <AlertaClinica
-                forma="icono"
-                tamano="chico"
-                tipo="anticoagulante"
-                detalle={p.anticoagulante_detalle ?? undefined}
-              />
-            ) : null}
-            {p.envio_tercer_nivel ? (
-              <Indicador
-                icono="enviar"
-                tono="indigo"
-                texto="Traslado a otra unidad"
-                soloIcono
-                className="[&>span]:size-[18px]! [&>span]:rounded-[5px]!"
-              />
-            ) : null}
-            {p.faltaActualizacionHoy ? (
-              <Indicador
-                icono="reloj"
-                tono="amarillo"
-                texto="Sin actualizar hoy"
-                soloIcono
-                className="[&>span]:size-[18px]! [&>span]:rounded-[5px]!"
-              />
-            ) : null}
+            <AlertasDeFila p={p} />
             <MarcaAdjuntos p={p} />
             <MarcaCadera p={p} />
           </span>
@@ -346,25 +309,22 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
         const s = semaforoDe(p);
         // Un clic en el estado abre "Cambiar estado" (el mismo embudo de la ficha); el resto de
         // la fila abre la ficha.
+        // El semáforo va FUERA del enlace: su clic abre su burbuja, no el cambio de estado
+        // (entrevista del 2 dic, punto 32); el cambio de estado se abre desde el chip.
         return (
-          <EnlaceTransicion
-            href={`/censo/${p.estancia_id}/estado`}
-            transicion="presentar"
-            aria-label={`Cambiar estado de ${p.paciente.nombre} (ahora ${ETIQUETA_ESTADO[p.estadoEfectivo]})`}
-            title="Cambiar estado"
-            data-cambiar-estado=""
-            className="-mx-1 inline-flex max-w-full items-center gap-1.5 rounded-[0.375rem] px-1 [@media(hover:hover)]:hover:bg-relleno"
-          >
-            {s ? (
-              <Semaforo
-                estado={s}
-                forma="punto"
-                faltantes={p.semaforo.motivos.map((m) => m.texto)}
-                className="size-4!"
-              />
-            ) : null}
-            <ChipEstado estado={p.estadoEfectivo} atencion={!!p.alertaTiempo} />
-          </EnlaceTransicion>
+          <span className="inline-flex max-w-full min-w-0 items-center gap-1">
+            {s ? <BurbujaSemaforo p={p} estado={s} /> : null}
+            <EnlaceTransicion
+              href={`/censo/${p.estancia_id}/estado`}
+              transicion="presentar"
+              aria-label={`Cambiar estado de ${p.paciente.nombre} (ahora ${ETIQUETA_ESTADO[p.estadoEfectivo]})`}
+              title="Cambiar estado"
+              data-cambiar-estado=""
+              className="-mx-0.5 inline-flex max-w-full min-w-0 items-center rounded-[0.375rem] px-0.5 [@media(hover:hover)]:hover:bg-relleno"
+            >
+              <ChipEstado estado={p.estadoEfectivo} atencion={!!p.alertaTiempo} />
+            </EnlaceTransicion>
+          </span>
         );
       },
     },
@@ -470,6 +430,8 @@ export function Censo(props: {
   censo: CensoDelDia;
   /** «Mi vista» y la última pestaña de quien mira (0290). */
   miVista: MiVistaCenso;
+  /** Estilo del censo impreso: el de la jefatura y el último de quien mira (0360). */
+  estiloImpreso: EstiloImpresoGuardado;
   /** «Egresos de hoy» (0221); null si no se pudo leer (el filtro lo dice con «Reintentar»). */
   egresos: EgresosDeHoy | null;
   esJefe: boolean;
@@ -504,6 +466,7 @@ function Contenido({
   censo,
   egresos,
   miVista,
+  estiloImpreso,
   esJefe,
   tipo = null,
   yo = null,
@@ -513,6 +476,7 @@ function Contenido({
   censo: CensoDelDia;
   egresos: EgresosDeHoy | null;
   miVista: MiVistaCenso;
+  estiloImpreso: EstiloImpresoGuardado;
   esJefe: boolean;
   tipo?: "jefe" | "medico_base" | "residente" | null;
   yo?: string | null;
@@ -525,7 +489,6 @@ function Contenido({
 }) {
   const piso = usePiso();
   const mando = useTeclaMando();
-  const { generando, imprimir } = useImprimirCenso();
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [medico, setMedico] = useState<string | null>(null);
@@ -700,10 +663,13 @@ function Contenido({
     }),
     [vc.pestana, rapidos, enMiVista, vista, colapsadasOficial],
   );
-  const presentacionActual = useRef(presentacion);
-  useEffect(() => {
-    presentacionActual.current = presentacion;
-  }, [presentacion]);
+  // «Imprimir» abre el modal con la vista previa del PDF real (puntos 34–37 del 2 dic).
+  const impresion = useModalImprimir({
+    presentacion,
+    hayFiltros: hayFiltrosRapidos(rapidos) || (enMiVista && hayFiltros(vista.filtros)),
+    estilo: estiloImpreso,
+  });
+
   const esperan = useMemo(() => pacientes.filter((p) => p.espera_cama).length, [pacientes]);
   // «Egresos»: la lista de los egresos de hoy (solo lectura) en lugar de los internados.
   const verEgresos = filtro === "egresos";
@@ -731,13 +697,15 @@ function Contenido({
         buscador.current?.focus();
         buscador.current?.select();
       } else if (tecla === "p" && !e.shiftKey) {
+        // Con el modal abierto, imprime lo que ya muestra la vista previa; si no, lo abre.
         e.preventDefault();
-        void imprimir("escritorio", presentacionActual.current);
+        if (impresion.abierto) void impresion.entregar();
+        else impresion.abrir("escritorio");
       }
     };
     window.addEventListener("keydown", alTeclear);
     return () => window.removeEventListener("keydown", alTeclear);
-  }, [imprimir]);
+  }, [impresion]);
 
   const c = censo.contadores;
   const servicio = censo.servicio?.nombre ?? "Servicio";
@@ -908,6 +876,7 @@ function Contenido({
 
   return (
     <>
+      {impresion.modal}
       {/* ───────── Teléfono y tableta vertical: lista agrupada; la ficha entra empujando ───────── */}
       <div className="lg:hidden">
         <Pantalla
@@ -920,21 +889,14 @@ function Contenido({
               titulo="Censo"
               opciones={[
                 {
-                  etiqueta: generando ? "Generando el censo…" : "Imprimir censo",
+                  etiqueta: "Imprimir censo",
                   icono: "imprimir",
-                  deshabilitada: generando,
-                  alElegir: () => void imprimir("telefono", presentacion),
+                  alElegir: () => impresion.abrir("telefono"),
                 },
                 "separador",
                 ...opcionesMedico,
               ]}
-              disparador={
-                generando ? (
-                  <IndicadorActividad className="text-[19px]" />
-                ) : (
-                  <Icono nombre="mas-opciones" tamano={20} />
-                )
-              }
+              disparador={<Icono nombre="mas-opciones" tamano={20} />}
             />
           }
           encabezado={
@@ -1146,13 +1108,11 @@ function Contenido({
               <BotonHerramienta
                 etiqueta="Imprimir censo"
                 atajo={`${mando}P`}
-                onClick={() => void imprimir("escritorio", presentacion)}
-                aria-busy={generando || undefined}
-                aria-disabled={generando || undefined}
-                data-generando={generando ? "si" : undefined}
+                onClick={() => impresion.abrir("escritorio")}
+                aria-haspopup="dialog"
               >
-                {generando ? <IndicadorActividad /> : <Icono nombre="imprimir" tamano={16} />}
-                <span aria-hidden="true">{generando ? "Generando…" : "Imprimir"}</span>
+                <Icono nombre="imprimir" tamano={16} />
+                <span aria-hidden="true">Imprimir</span>
               </BotonHerramienta>
               <EnlaceTransicion
                 href="/censo/ingresar"
@@ -1428,29 +1388,38 @@ function claseBotonBarra(activo: boolean) {
 
 /** Fila del teléfono: una línea de datos y como máximo una etiqueta (jerarquía 29-nov). */
 function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void }) {
+  const semaforo = semaforoDe(p);
+  // Lo que dicen las burbujas también va en el nombre de la fila (lector de pantalla, teclado).
+  const alertas = [
+    semaforo && p.semaforo.motivos.length
+      ? `${tituloSemaforo(semaforo)}: ${p.semaforo.motivos.map((m) => sinPrefijoFalta(m.texto)).join(", ")}`
+      : null,
+    p.paciente.alergias.length ? `alergia: ${p.paciente.alergias.join(", ")}` : null,
+    p.anticoagulante ? "anticoagulado" : null,
+  ].filter(Boolean);
   return (
     <FilaLista
       onClick={alAbrir}
-      etiqueta={`${p.paciente.nombre}, ${textoCama(p.cama, camaAjena(p))}${p.pendientes.length ? `, ${plural(p.pendientes.length, "pendiente", "pendientes")}` : ""}`}
+      etiqueta={`${p.paciente.nombre}, ${textoCama(p.cama, camaAjena(p))}${p.pendientes.length ? `, ${plural(p.pendientes.length, "pendiente", "pendientes")}` : ""}${alertas.length ? `, ${alertas.join("; ")}` : ""}`}
       inicio={
-        <CajaCama
-          cama={p.cama}
-          ajena={camaAjena(p)}
-          fuera={!!p.fuera}
-          espera={!!p.espera_cama}
-          semaforo={semaforoDe(p)}
-        />
+        <span className="relative inline-flex shrink-0">
+          <CajaCama cama={p.cama} ajena={camaAjena(p)} fuera={!!p.fuera} espera={!!p.espera_cama} />
+          {semaforo ? (
+            // La fila es un botón: el semáforo abre su burbuja con un toque (no la ficha).
+            <BurbujaSemaforo
+              p={p}
+              estado={semaforo}
+              dentroDeControl
+              className="absolute -top-1 -right-1 after:absolute after:-inset-2.5 after:content-['']"
+            />
+          ) : null}
+        </span>
       }
       titulo={
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate font-semibold">{p.paciente.nombre}</span>
-          <MarcaCadera p={p} />
-          <AlertasEnLinea
-            soloIcono
-            alergias={p.paciente.alergias}
-            anticoagulante={p.anticoagulante}
-            anticoagulanteDetalle={p.anticoagulante_detalle}
-          />
+          <MarcaCadera p={p} dentroDeControl />
+          <AlertasClinicasConBurbuja p={p} dentroDeControl />
         </span>
       }
       detalle={
@@ -1472,7 +1441,7 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
       accesorio={
         p.pendientes.length > 0 || totalAdjuntos(p) > 0 ? (
           <span className="flex items-center gap-2">
-            <MarcaAdjuntos p={p} />
+            <MarcaAdjuntos p={p} dentroDeControl />
             {p.pendientes.length > 0 ? (
               <Burbuja
                 cantidad={p.pendientes.length}
@@ -1511,25 +1480,36 @@ function CeldaEspera({ p }: { p: PacienteDelCenso }) {
  * desde la llegada (o el ingreso) mientras no entra a quirófano. Discreta; en atención al acercarse
  * (amarillo, 24 h de fábrica) y al pasar la meta (rojo, 48 h).
  */
-function MarcaCadera({ p }: { p: PacienteDelCenso }) {
+function MarcaCadera({
+  p,
+  dentroDeControl = false,
+}: {
+  p: PacienteDelCenso;
+  dentroDeControl?: boolean;
+}) {
   const r = p.relojMeta;
   if (!r || r.detenido) return null;
   return (
-    <span
-      data-reloj-cadera={r.nivel}
-      title={`${r.nombre}: ${Math.floor(r.horas)} h desde la llegada`}
-      className={clases(
-        "inline-flex shrink-0 items-center gap-0.5 text-pie tabular-nums",
-        r.nivel === "rojo"
-          ? "font-semibold text-rojo-texto"
-          : r.nivel === "amarillo"
-            ? "font-semibold text-naranja-texto"
-            : "text-texto-secundario",
-      )}
+    <BurbujaIcono
+      titulo={r.nombre}
+      texto={`${Math.floor(r.horas)} h desde la llegada, sin entrar a quirófano.`}
+      dentroDeControl={dentroDeControl}
     >
-      <Icono nombre="reloj" tamano={12} grosor={2.2} />
-      {Math.floor(r.horas)} h
-    </span>
+      <span
+        data-reloj-cadera={r.nivel}
+        className={clases(
+          "inline-flex shrink-0 items-center gap-0.5 text-pie tabular-nums",
+          r.nivel === "rojo"
+            ? "font-semibold text-rojo-texto"
+            : r.nivel === "amarillo"
+              ? "font-semibold text-naranja-texto"
+              : "text-texto-secundario",
+        )}
+      >
+        <Icono nombre="reloj" tamano={12} grosor={2.2} />
+        {Math.floor(r.horas)} h
+      </span>
+    </BurbujaIcono>
   );
 }
 
@@ -1625,7 +1605,13 @@ function totalAdjuntos(p: PacienteDelCenso): number {
 }
 
 /** Discreto: clip gris con el número de estudios y documentos (conteo del servidor). */
-function MarcaAdjuntos({ p }: { p: PacienteDelCenso }) {
+function MarcaAdjuntos({
+  p,
+  dentroDeControl = false,
+}: {
+  p: PacienteDelCenso;
+  dentroDeControl?: boolean;
+}) {
   const n = totalAdjuntos(p);
   if (n === 0) return null;
   const e = p.adjuntos?.estudios ?? 0;
@@ -1637,15 +1623,16 @@ function MarcaAdjuntos({ p }: { p: PacienteDelCenso }) {
     .filter(Boolean)
     .join(" y ");
   return (
-    <span
-      role="img"
-      aria-label={`Tiene ${texto}`}
-      title={`Tiene ${texto}`}
-      className="inline-flex shrink-0 items-center gap-0.5 text-pie text-texto-secundario tabular-nums"
-    >
-      <Icono nombre="clip" tamano={13} grosor={2.2} />
-      {n}
-    </span>
+    <BurbujaIcono titulo="Adjuntos" texto={`Tiene ${texto}.`} dentroDeControl={dentroDeControl}>
+      <span
+        role="img"
+        aria-label={`Tiene ${texto}`}
+        className="inline-flex shrink-0 items-center gap-0.5 text-pie text-texto-secundario tabular-nums"
+      >
+        <Icono nombre="clip" tamano={13} grosor={2.2} />
+        {n}
+      </span>
+    </BurbujaIcono>
   );
 }
 
@@ -1669,5 +1656,145 @@ function Contadores({ censo }: { censo: CensoDelDia }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Título de la burbuja del semáforo prequirúrgico: «Le falta», «No operable», «Listo». */
+function tituloSemaforo(estado: "verde" | "amarillo" | "rojo"): string {
+  return estado === "amarillo" ? "Le falta" : estado === "rojo" ? "No operable" : "Listo";
+}
+
+/**
+ * Semáforo prequirúrgico con su burbuja (punto 32): título corto y la lista limpia («Le falta» ·
+ * «hemoglobina · tiempo de protrombina · plaquetas»), no «Le falta algo. Le falta: Falta…».
+ */
+function BurbujaSemaforo({
+  p,
+  estado,
+  dentroDeControl = false,
+  className,
+}: {
+  p: PacienteDelCenso;
+  estado: "verde" | "amarillo" | "rojo";
+  dentroDeControl?: boolean;
+  className?: string;
+}) {
+  const lista = p.semaforo.motivos.map((m) => sinPrefijoFalta(m.texto));
+  return (
+    <BurbujaIcono
+      titulo={tituloSemaforo(estado)}
+      lista={lista}
+      texto={
+        lista.length === 0 && estado === "verde" ? "Protocolo completo para programar." : undefined
+      }
+      dentroDeControl={dentroDeControl}
+      className={className}
+      datos={{ "data-semaforo": estado }}
+    >
+      <SimboloSemaforo
+        estado={estado}
+        className={dentroDeControl ? "size-3.5 rounded-full ring-2 ring-superficie" : "size-4"}
+      />
+    </BurbujaIcono>
+  );
+}
+
+/** Alergia y anticoagulante como íconos con su burbuja (tabla y teléfono). */
+function AlertasClinicasConBurbuja({
+  p,
+  dentroDeControl = false,
+}: {
+  p: PacienteDelCenso;
+  dentroDeControl?: boolean;
+}) {
+  return (
+    <>
+      {p.paciente.alergias.length > 0 ? (
+        <BurbujaIcono
+          titulo="Alergia"
+          lista={p.paciente.alergias}
+          dentroDeControl={dentroDeControl}
+          datos={{ "data-burbuja-de": "alergia" }}
+        >
+          <AlertaClinica
+            forma="icono"
+            tamano="chico"
+            tipo="alergia"
+            detalle={p.paciente.alergias.join(", ")}
+            sinTitulo
+          />
+        </BurbujaIcono>
+      ) : null}
+      {p.anticoagulante ? (
+        <BurbujaIcono
+          titulo="Anticoagulado"
+          texto={p.anticoagulante_detalle ?? undefined}
+          dentroDeControl={dentroDeControl}
+          datos={{ "data-burbuja-de": "anticoagulante" }}
+        >
+          <AlertaClinica
+            forma="icono"
+            tamano="chico"
+            tipo="anticoagulante"
+            detalle={p.anticoagulante_detalle ?? undefined}
+            sinTitulo
+          />
+        </BurbujaIcono>
+      ) : null}
+    </>
+  );
+}
+
+const CUADRO_CHICO = "[&>span]:size-[18px]! [&>span]:rounded-[5px]!";
+
+/** Los íconos junto al nombre en la tabla (grave, alergia, anticoagulante, traslado, sin actualizar). */
+function AlertasDeFila({ p }: { p: PacienteDelCenso }) {
+  return (
+    <>
+      {p.grave ? (
+        <BurbujaIcono
+          titulo="Grave"
+          texto={p.grave_motivo ?? undefined}
+          datos={{ "data-burbuja-de": "grave" }}
+        >
+          <Indicador
+            icono="atencion"
+            tono="rojo"
+            texto={`Grave: ${p.grave_motivo ?? ""}`}
+            soloIcono
+            sinTitulo
+            className={CUADRO_CHICO}
+          />
+        </BurbujaIcono>
+      ) : null}
+      <AlertasClinicasConBurbuja p={p} />
+      {p.envio_tercer_nivel ? (
+        <BurbujaIcono
+          titulo="Traslado a otra unidad"
+          texto={p.envio_tercer_nivel.folio ? `Folio ${p.envio_tercer_nivel.folio}` : undefined}
+        >
+          <Indicador
+            icono="enviar"
+            tono="indigo"
+            texto="Traslado a otra unidad"
+            soloIcono
+            sinTitulo
+            className={CUADRO_CHICO}
+          />
+        </BurbujaIcono>
+      ) : null}
+      {p.faltaActualizacionHoy ? (
+        <BurbujaIcono titulo="Sin actualizar hoy" texto="Nadie lo ha actualizado en esta bitácora.">
+          <Indicador
+            icono="reloj"
+            tono="amarillo"
+            texto="Sin actualizar hoy"
+            soloIcono
+            sinTitulo
+            className={CUADRO_CHICO}
+          />
+        </BurbujaIcono>
+      ) : null}
+    </>
   );
 }

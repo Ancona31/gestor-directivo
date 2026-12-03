@@ -3,6 +3,8 @@
 import { ErrorVista, guardarMiVista, guardarPestana } from "@/lib/datos/censo/vista";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { normalizarVista, vistaDesdeOficial, type PestanaCenso } from "@/lib/dominio/censo/vista";
+import { ErrorEstiloImpreso, guardarMiEstiloImpreso } from "@/lib/datos/censo/estilo-impreso";
+import { normalizarEstiloImpreso } from "@/lib/dominio/censo/opciones-impreso";
 
 export type ResultadoVista = { ok: true } | { ok: false; error: string };
 
@@ -37,6 +39,24 @@ export async function guardarPestanaAccion(pestana: PestanaCenso): Promise<Resul
     return {
       ok: false,
       error: e instanceof ErrorVista ? e.message : "No se pudo recordar la pestaña.",
+    };
+  }
+}
+
+/**
+ * Recuerda el estilo, color y tamaño del censo impreso de quien llama (0360). null = «Como la
+ * jefatura». Lo que llega se valida contra las listas cerradas; la base vuelve a validarlo y lo
+ * guarda a nombre de la persona y el servicio de la sesión.
+ */
+export async function guardarEstiloImpresoAccion(estilo: unknown): Promise<ResultadoVista> {
+  const limpio = estilo === null ? null : normalizarEstiloImpreso(estilo);
+  try {
+    await guardarMiEstiloImpreso(await clienteServidor(), limpio);
+    return { ok: true };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof ErrorEstiloImpreso ? e.message : "No se pudo recordar tu estilo.",
     };
   }
 }

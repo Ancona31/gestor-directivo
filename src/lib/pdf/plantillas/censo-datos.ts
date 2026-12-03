@@ -1,5 +1,6 @@
 import type { MembreteCenso } from "../membrete-censo";
 import type { TintaImpresion } from "../paleta";
+import type { EstiloCenso, TamanoLetraCenso } from "./censo-estilos";
 
 /**
  * Tinta del censo: "color" y "monocromo" (rellenos con significado), o "ahorro": sin ningún
@@ -360,4 +361,14 @@ export interface OpcionesCenso {
   columnas?: readonly ColumnaCenso[];
   /** Por omisión, carta. Oficio da más ancho para texto largo. */
   tamano?: "carta" | "oficio";
+  /**
+   * Estilo de la propuesta del 2 dic (banda, barra, tinta): cabecera nueva del mismo alto, jerarquía
+   * y marcas sobre la misma rejilla. Con estilo, `densidad` y `tinta` no cuentan (los sustituyen
+   * `letra` y `grises`). Sin estilo, el impreso anterior (lo usan las demostraciones).
+   */
+  estilo?: EstiloCenso;
+  /** Con estilo: escala de grises (como sale en una impresora de una tinta). */
+  grises?: boolean;
+  /** Con estilo: «compacto» (el de siempre, 5.3 pt), «normal» o «grande». */
+  letra?: TamanoLetraCenso;
 }

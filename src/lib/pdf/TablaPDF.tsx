@@ -15,6 +15,11 @@ export interface ColumnaPDF<F> {
    */
   ancho?: number | `${number}%`;
   alinear?: "left" | "center" | "right";
+  /**
+   * Encabezado dibujado en lugar del texto (p. ej. un ícono cuando el título no cabe). `titulo`
+   * sigue siendo el nombre de la columna.
+   */
+  encabezado?: ReactNode;
   /** Contenido de la celda. Texto o nodos de react-pdf. */
   valor: (fila: F, indice: number) => ReactNode;
   /** Estilo extra de la celda (p. ej. resaltar con significado). */
@@ -27,6 +32,23 @@ export interface GrupoPDF<F> {
   filas: F[];
   /** Estilo del texto del título (color, peso). */
   estiloTitulo?: EstiloPDF;
+  /** Fondo del renglón de título de este grupo (si no, `fondoGrupo`). */
+  fondo?: string;
+}
+
+/**
+ * Encabezado de columnas a la medida (estilos del censo impreso): fondo, color del texto, reglas
+ * de arriba y abajo y divisores verticales. Las reglas ocupan siempre su grosor (transparentes si
+ * no se ven) para que el alto no cambie entre estilos.
+ */
+export interface EncabezadoPDF {
+  fondo?: string;
+  texto: string;
+  reglaSuperior: { grosor: number; color: string };
+  reglaInferior: { grosor: number; color: string };
+  divisor: string;
+  /** Borde izquierdo de la primera columna. */
+  borde: string;
 }
 
 export interface TablaPDFProps<F> {
@@ -66,6 +88,15 @@ export interface TablaPDFProps<F> {
   grupos?: GrupoPDF<F>[];
   /** Fondo del renglón de título de grupo. */
   fondoGrupo?: string;
+  /** Encabezado a la medida; sustituye a `encabezado` y `color`. */
+  encabezadoPersonal?: EncabezadoPDF;
+  /** Color de los filetes verticales de la rejilla (si no, el de `rejilla`). */
+  colorVertical?: string;
+  /**
+   * Hijos con posición absoluta dentro de la fila (barra de estado, filete cada cinco filas): no
+   * ocupan espacio, así que el alto de la fila no cambia. `enGrupo`: posición dentro de su grupo.
+   */
+  adornoFila?: (fila: F, indice: number, enGrupo: number) => ReactNode;
 }
 
 const e = StyleSheet.create({
@@ -102,14 +133,28 @@ export function TablaPDF<F>({
   centrarVertical = false,
   grupos,
   fondoGrupo = "#EDEDED",
+  encabezadoPersonal,
+  colorVertical,
+  adornoFila,
 }: TablaPDFProps<F>) {
   const regla = encabezado === "regla";
   const oscuro = encabezado === "oscuro";
   const principal = colorSeguro(color);
   const franja = aclarar(principal, 0.95);
-  const celda: EstiloPDF = { paddingVertical: relleno.vertical, paddingHorizontal: relleno.horizontal };
+  const celda: EstiloPDF = {
+    paddingVertical: relleno.vertical,
+    paddingHorizontal: relleno.horizontal,
+  };
+  const vertical = colorVertical ?? rejilla?.color;
   const lineaVertical = (i: number): EstiloPDF =>
-    rejilla ? { borderRightWidth: rejilla.grosor, borderRightColor: rejilla.color, ...(i === 0 ? { borderLeftWidth: rejilla.grosor, borderLeftColor: rejilla.color } : {}) } : {};
+    rejilla
+      ? {
+          borderRightWidth: rejilla.grosor,
+          borderRightColor: vertical,
+          ...(i === 0 ? { borderLeftWidth: rejilla.grosor, borderLeftColor: vertical } : {}),
+        }
+      : {};
+  const ep = encabezadoPersonal;
   const lineaFila: EstiloPDF = rejilla
     ? { borderBottomColor: rejilla.color, borderBottomWidth: rejilla.grosor }
     : { borderBottomColor: colorLinea, borderBottomWidth: regla ? 0.3 : 0.5 };
@@ -124,11 +169,23 @@ export function TablaPDF<F>({
         fixed
         style={[
           e.encabezado,
-          regla
-            ? { borderTopWidth: 0.8, borderTopColor: principal, borderBottomColor: principal }
-            : oscuro
-              ? { backgroundColor: principal, borderBottomColor: principal, borderBottomWidth: rejilla?.grosor ?? 0.5 }
-              : { backgroundColor: aclarar(principal, 0.88), borderBottomColor: principal },
+          ep
+            ? {
+                backgroundColor: ep.fondo,
+                borderTopWidth: ep.reglaSuperior.grosor,
+                borderTopColor: ep.reglaSuperior.color,
+                borderBottomWidth: ep.reglaInferior.grosor,
+                borderBottomColor: ep.reglaInferior.color,
+              }
+            : regla
+              ? { borderTopWidth: 0.8, borderTopColor: principal, borderBottomColor: principal }
+              : oscuro
+                ? {
+                    backgroundColor: principal,
+                    borderBottomColor: principal,
+                    borderBottomWidth: rejilla?.grosor ?? 0.5,
+                  }
+                : { backgroundColor: aclarar(principal, 0.88), borderBottomColor: principal },
         ]}
       >
         {columnas.map((c, i) => (
@@ -138,45 +195,111 @@ export function TablaPDF<F>({
               celda,
               { paddingVertical: relleno.vertical + 0.4, justifyContent: "center" },
               estiloAncho(c.ancho),
-              rejilla ? { borderRightWidth: rejilla.grosor, borderRightColor: oscuro ? aclarar(principal, 0.35) : rejilla.color } : {},
-              rejilla && i === 0 ? { borderLeftWidth: rejilla.grosor, borderLeftColor: oscuro ? principal : rejilla.color } : {},
+              rejilla
+                ? {
+                    borderRightWidth: rejilla.grosor,
+                    borderRightColor: ep
+                      ? ep.divisor
+                      : oscuro
+                        ? aclarar(principal, 0.35)
+                        : rejilla.color,
+                  }
+                : {},
+              rejilla && i === 0
+                ? {
+                    borderLeftWidth: rejilla.grosor,
+                    borderLeftColor: ep ? ep.borde : oscuro ? principal : rejilla.color,
+                  }
+                : {},
+              c.encabezado
+                ? {
+                    alignItems:
+                      c.alinear === "center"
+                        ? "center"
+                        : c.alinear === "right"
+                          ? "flex-end"
+                          : "flex-start",
+                  }
+                : {},
             ]}
           >
-            <Text style={[e.tituloColumna, { fontSize: tamanoEncabezado, color: textoEncabezado, textAlign: c.alinear ?? "left" }]}>
-              {c.titulo}
-            </Text>
+            {c.encabezado ?? (
+              <Text
+                style={[
+                  e.tituloColumna,
+                  {
+                    fontSize: tamanoEncabezado,
+                    color: ep ? ep.texto : textoEncabezado,
+                    textAlign: c.alinear ?? "left",
+                  },
+                ]}
+              >
+                {c.titulo}
+              </Text>
+            )}
           </View>
         ))}
       </View>
-      {total === 0 && !grupos ? <Text style={[e.vacia, { fontSize: tamanoEncabezado + 0.5 }]}>{vacia}</Text> : null}
+      {total === 0 && !grupos ? (
+        <Text style={[e.vacia, { fontSize: tamanoEncabezado + 0.5 }]}>{vacia}</Text>
+      ) : null}
       {secciones.map((g, gi) => {
         const tituloGrupo = g.titulo ? (
           <View
             style={[
               e.grupo,
-              { backgroundColor: fondoGrupo, paddingVertical: relleno.vertical, paddingHorizontal: relleno.horizontal },
+              {
+                backgroundColor: g.fondo ?? fondoGrupo,
+                paddingVertical: relleno.vertical,
+                paddingHorizontal: relleno.horizontal,
+              },
               lineaFila,
-              rejilla ? { borderLeftWidth: rejilla.grosor, borderRightWidth: rejilla.grosor, borderLeftColor: rejilla.color, borderRightColor: rejilla.color } : {},
+              rejilla
+                ? {
+                    borderLeftWidth: rejilla.grosor,
+                    borderRightWidth: rejilla.grosor,
+                    borderLeftColor: vertical,
+                    borderRightColor: vertical,
+                  }
+                : {},
             ]}
           >
-            <Text style={[{ fontSize: tamanoEncabezado, fontWeight: PESO.semi }, g.estiloTitulo ?? {}]}>{g.titulo}</Text>
+            <Text
+              style={[{ fontSize: tamanoEncabezado, fontWeight: PESO.semi }, g.estiloTitulo ?? {}]}
+            >
+              {g.titulo}
+            </Text>
           </View>
         ) : null;
+        let enGrupo = -1;
         const renglon = (fila: F) => {
           indice += 1;
+          enGrupo += 1;
           const n = indice;
+          const adorno = adornoFila?.(fila, n, enGrupo);
           return (
             <View
               key={clave(fila, n)}
               wrap={false}
-              style={[e.fila, lineaFila, cebra && n % 2 === 1 ? { backgroundColor: franja } : {}, estiloFila?.(fila, n) ?? {}]}
+              style={[
+                e.fila,
+                lineaFila,
+                cebra && n % 2 === 1 ? { backgroundColor: franja } : {},
+                estiloFila?.(fila, n) ?? {},
+              ]}
             >
               {columnas.map((c, i) => {
                 const contenido = c.valor(fila, n);
                 return (
                   <View
                     key={i}
-                    style={[celda, estiloAncho(c.ancho), centrarVertical ? { justifyContent: "center" } : {}, lineaVertical(i), c.estilo?.(fila, n) ?? {}]}
+                    style={[
+                      celda,
+                      estiloAncho(c.ancho),
+                      centrarVertical ? { justifyContent: "center" } : {},
+                      lineaVertical(i),
+                      c.estilo?.(fila, n) ?? {},
+                    ]}
                   >
                     {typeof contenido === "string" || typeof contenido === "number" ? (
                       <Text style={{ textAlign: c.alinear ?? "left" }}>{contenido}</Text>
@@ -186,6 +309,7 @@ export function TablaPDF<F>({
                   </View>
                 );
               })}
+              {adorno ?? null}
             </View>
           );
         };
