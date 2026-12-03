@@ -137,7 +137,7 @@ demo sembrada; app de e2e en `E2E_PUERTO=3941`; Postgres 16 desechable en `/tmp/
 |---|---|
 | `npm run lint` | sin errores ni avisos |
 | `npm run tipos` | sin errores |
-| `npm run pruebas` | 91 archivos, 956 pruebas, todas pasan |
+| `npm run pruebas` | 91 archivos, 957 pruebas, todas pasan (segunda vuelta) |
 | `BASE_REF=origin/develop npm run verificar` | migraciones en orden (solo el aviso de huecos), frontera, secretos y aislamiento ✓ |
 | `npm run formato:verificar` | ✓ |
 | `npm run build` | compila |
@@ -164,6 +164,38 @@ Las corridas completas:
    dependiente de la hora y ajeno a g2: la misma prueba pasó en mis corridas dirigidas antes de las
    19:00 (19 de 19 de `navegacion-bloques` + `residentes-guardias`). Sus otras 8 pruebas pasan.
 
+## Segunda vuelta (coordinador)
+
+1. **`residentes-guardias.spec.ts:293` ya no depende de la hora real.** Causa: el texto de la
+   revisión final de la Entrega lo decide la base con SU hora (el navegador tiene el reloj fijo; la
+   base no). El relevo «más cercano» es el del día de `now() + 5 h` en la zona de la unidad: pasadas
+   las 19:00 ya es el de mañana, cuya ventana de cierre (05:00 → corte) aún no empieza, y
+   `app.estado_entrega` marca `antes_de_hora`; `EntregaGuardia.tsx` dice entonces «Se entrega de las
+   05:00 a las HH:MM · la cierra la Guardia X · …» en vez de «La cierra la Guardia X · …». La prueba
+   ahora pregunta a la base en qué franja está (`cierreAbiertoEnBD`, el mecanismo de
+   `e2e/apoyo/entrega.ts`) y afirma, con la misma estrictez, el texto exacto de esa franja. Corrida
+   5 de 5 con la base en la franja nocturna (19:20 de Mérida, `antes_de_hora`) y 5 de 5 con la base en
+   la franja de cierre: como Postgres corre dentro de Docker y libfaketime no se le puede precargar,
+   la franja se movió cambiando, solo para esa demostración y sin dejarlo en el código, la zona de la
+   unidad del servicio de prueba a `Asia/Tokyo` (10:20 allá, dentro de 05:00–19:00; mismo día del
+   relevo, así que las guardias A/B no cambian): `cierreAbiertoEnBD` dio `true` y la rama «La cierra»
+   pasó. Además: el filtro `hasNotText: "Entregas anteriores"` del enlace a la Entrega.
+2. **Encabezado de Resumen de piso a 1280 px:** el subtítulo queda en un renglón (en escritorio sin
+   el servicio, que ya encabeza la barra lateral, ni «en el servicio»: «Miércoles 2 dic · 19:27 · 42
+   pacientes»); el título y el subtítulo no ceden y el buscador se angosta (de 23 rem a 12 rem). La
+   ayuda del buscador se mide con la fuente real: completa («Buscar paciente: nombre, NSS o cama»)
+   si cabe, «Buscar paciente» si no; nunca cortada. Medido en `primera-vista.json`: día normal, un
+   renglón y ayuda completa; ventana de entrega (con «Entrega de guardia» en la línea), un renglón y
+   «Buscar paciente». `Pantalla` con `compactoEscritorio` solo la usa Resumen de piso.
+3. **Tarjeta «Ahora» del médico de base:** el detalle es una frase llana por paciente
+   (`fraseDeMiPaciente`, `src/lib/dominio/hoy/ahora.ts`): «A la 220 le falta valoración por otro
+   servicio para programar», «A la 221 le falta electrocardiograma y Rx de tórax», «La 308 puede
+   egresar»… Lo que falta para programar usa los mismos textos que «Les falta algo»
+   (`faltaParaProgramar`, compartida con `lesFaltaAlgo`); el protocolo, los de `textoPendiente`. Nunca
+   la etiqueta cruda del siguiente paso. Pruebas en `hoy.test.ts`.
+
+E2E completa de la segunda vuelta (Chromium, `--workers=3 --trace off`, demo sembrada, corrida pasadas las 19:00 de Mérida): **288 pasan, 0 fallan, 121 omitidas** (11.3 min). Lint, tipos, 957 pruebas unitarias, formato y build en verde.
+
 ## Capturas
 
 `docs/capturas/g2-tablero-y-resumen-de-piso/` (demo, reloj del navegador a las 14:30 del relevo):
@@ -171,5 +203,5 @@ Las corridas completas:
 `tablero-390-completa`, `tablero-390-celda-abierta`, `tablero-390-oscuro`, `resumen-1280`,
 `resumen-1280-completa`, `resumen-1280-les-falta-abierta`, `resumen-390`, `resumen-390-completa`,
 `resumen-390-oscuro`, `pendientes-antiguos-1280`/`-390`, `entregas-anteriores-1280`/`-390` y
-`primera-vista.json`. La demo no trae entregas cerradas: «Entregas anteriores» sale vacía en las
+`primera-vista.json` (con la medida del encabezado); segunda vuelta: `resumen-1280-ventana`. La demo no trae entregas cerradas: «Entregas anteriores» sale vacía en las
 capturas; la lista con datos la cubre `residentes-guardias`.

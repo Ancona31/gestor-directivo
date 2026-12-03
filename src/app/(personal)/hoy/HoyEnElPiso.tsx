@@ -56,7 +56,11 @@ import {
   miPapelEnLaEntrega,
   veNoSeEntrego,
 } from "@/lib/dominio/hoy/piso";
-import type { DiaProgramado, ListoParaProgramar } from "@/lib/dominio/hoy/programacion";
+import {
+  faltaParaProgramar,
+  type DiaProgramado,
+  type ListoParaProgramar,
+} from "@/lib/dominio/hoy/programacion";
 import { estadoDeLaEntrega } from "@/lib/dominio/tablero";
 import { RUTA_ENTREGAS_ANTERIORES, RUTA_PENDIENTES_ANTIGUOS } from "@/lib/navegacion/bloques";
 import { FallaLectura } from "../jefatura/_componentes/FallaLectura";
@@ -298,6 +302,10 @@ function Contenido({
         faltaProtocolo: p.pendientes
           .filter((x) => PENDIENTES_PROTOCOLO.includes(x.tipo))
           .map((x) => enFrase(textoPendiente(x).split(" · ")[0])),
+        faltaParaProgramar:
+          p.programar && condicionProgramar(p.programar).condicion !== "listo"
+            ? faltaParaProgramar(p.programar)
+            : undefined,
       })),
     [censo.pacientes],
   );
@@ -1668,11 +1676,11 @@ function Contenido({
           }
           subtitulo={
             <>
-              <span className="block text-pie font-semibold lg:inline lg:text-subencabezado">
-                {servicio}
-              </span>
-              <span className="max-lg:hidden"> · </span>
-              {fechaLarga(hoy.generado_en)} · {plural(n, "paciente", "pacientes")} en el servicio
+              {/* En escritorio el servicio ya está arriba de la barra lateral: el subtítulo cabe
+                  en un renglón junto al buscador y la entrega (1280 px, con la ventana abierta). */}
+              <span className="block text-pie font-semibold lg:hidden">{servicio}</span>
+              {fechaLarga(hoy.generado_en)} · {plural(n, "paciente", "pacientes")}
+              <span className="lg:hidden"> en el servicio</span>
             </>
           }
         >

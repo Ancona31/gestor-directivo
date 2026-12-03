@@ -110,6 +110,24 @@ export function listosParaProgramar(
 }
 
 /**
+ * Lo que le falta a un «Programar» para quedar listo, en las palabras de la lista «Les falta algo»:
+ * los faltantes pedidos (su etiqueta o lo escrito en «Otro») y los motivos automáticos vivos (labs
+ * vencidos…); «Más laboratorios» ya dice lo de «Faltan laboratorios actualizados». Sin repetir.
+ */
+export function faltaParaProgramar(
+  p: Pick<ProgramarCirugia, "faltantes" | "motivos" | "ahora">,
+): string[] {
+  const motivos = (p.ahora?.motivos ?? p.motivos ?? []).filter(
+    (m) =>
+      !(
+        m === "Faltan laboratorios actualizados" &&
+        p.faltantes.some((x) => x.faltante === "mas_laboratorios")
+      ),
+  );
+  return [...new Set([...p.faltantes.map(textoFaltante), ...motivos])];
+}
+
+/**
  * «Les falta algo» (programación condicionada, mudada del tablero del jefe a Resumen de piso; punto
  * 31 del 2 dic): los «Programar cirugía» abiertos, sin fecha, que HOY no están listos con la MISMA
  * regla viva de «Listos para programar» (`condicionProgramar`). Entre las dos secciones está todo lo
@@ -147,14 +165,7 @@ export function lesFaltaAlgo(
     const pidioFaltante = p.faltantes
       .map((x) => x.descripcion?.match(/\(pidió ([^)]*)\)$/)?.[1] ?? null)
       .find(Boolean);
-    const motivos = (p.ahora?.motivos ?? p.motivos ?? []).filter(
-      (m) =>
-        !(
-          m === "Faltan laboratorios actualizados" &&
-          p.faltantes.some((x) => x.faltante === "mas_laboratorios")
-        ),
-    );
-    const partes = [...new Set([...p.faltantes.map(textoFaltante), ...motivos])];
+    const partes = faltaParaProgramar(p);
     out.push({
       pendienteId: p.pendiente_id,
       estanciaId: f.estancia_id,

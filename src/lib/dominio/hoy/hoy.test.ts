@@ -3,6 +3,7 @@ import { filaPrueba, horasAntes, AHORA } from "../censo/fixtura.test-util";
 import type { EventoProgramar, ProgramarCirugia } from "../censo/fila";
 import type { SiguientePaso } from "../censo/siguiente-paso";
 import {
+  fraseDeMiPaciente,
   misPacientes,
   sugerencia,
   tarjetaAhora,
@@ -492,6 +493,46 @@ describe("escalera de la tarjeta «Ahora»", () => {
       boton: { texto: "Ver mis pacientes", destino: { tipo: "mis_pacientes" } },
     });
     expect(misPacientes(mios, "dr").mios).toHaveLength(2);
+    expect(t.detalle).toBe("La 308 puede egresar");
+  });
+  it("médico de base: el detalle es una frase llana, nunca «programar: condicionado»", () => {
+    const condicionado = pac({
+      estanciaId: "c220",
+      cama: "220",
+      tratanteId: "dr",
+      siguientePaso: paso({
+        accion: "programar",
+        texto: "Programar: condicionado",
+        detalle: "Falta: valoración",
+        accionable: true,
+      }),
+      faltaParaProgramar: ["Valoración por otro servicio", "Faltan laboratorios actualizados"],
+    });
+    const protocolo = pac({
+      estanciaId: "p221",
+      cama: "221",
+      tratanteId: "dr",
+      siguientePaso: paso({ accion: "completar_protocolo", texto: "x", accionable: true }),
+      faltaProtocolo: ["electrocardiograma", "Rx de tórax"],
+    });
+    const t = tarjetaAhora(
+      entrada({
+        rol: "medico_base",
+        miId: "dr",
+        pacientes: [condicionado, protocolo, { ...pendiente, tratanteId: "dr" }],
+      }),
+    );
+    expect(t.detalle).toBe(
+      "A la 220 le faltan 2 cosas para programar: valoración por otro servicio; faltan laboratorios actualizados" +
+        " · A la 221 le falta electrocardiograma y Rx de tórax · A la 301 le falta curación",
+    );
+    expect(t.detalle).not.toMatch(/condicionado|: programar/i);
+    expect(
+      fraseDeMiPaciente({ ...condicionado, faltaParaProgramar: ["Valoración preoperatoria"] }),
+    ).toBe("A la 220 le falta valoración preoperatoria para programar");
+    expect(fraseDeMiPaciente({ ...condicionado, faltaParaProgramar: [] })).toBe(
+      "A la 220 le falta lo que se pidió para programar",
+    );
   });
 });
 

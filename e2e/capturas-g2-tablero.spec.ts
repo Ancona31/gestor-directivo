@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { devices, test, type Browser, type Page } from "@playwright/test";
-import { relojALas } from "./apoyo/entrega";
+import { relojALas, relojEnVentanaEntrega } from "./apoyo/entrega";
 import { crearEnlacePersona, haySupabase, ipDePrueba, psql } from "./apoyo/supabase";
 
 /**
@@ -75,7 +75,39 @@ function residente(servicio: string) {
      order by p.nombre_completo limit 1`);
 }
 
-const primeraVista: Record<string, Record<string, boolean>> = {};
+const primeraVista: Record<string, Record<string, boolean | number | string>> = {};
+
+/** Encabezado de Resumen de piso: renglones del subtítulo y la ayuda del buscador (y si cabe). */
+async function medirEncabezado(page: Page) {
+  return page.evaluate(() => {
+    const h1 = document.querySelector("h1");
+    const sub = h1?.nextElementSibling as HTMLElement | null;
+    const campo = document.querySelector<HTMLInputElement>("[data-buscador-paciente] input");
+    const lh = sub ? parseFloat(getComputedStyle(sub).lineHeight) : 0;
+    let cabe = true;
+    if (campo) {
+      const c = document.createElement("canvas").getContext("2d")!;
+      const st = getComputedStyle(campo);
+      c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+      const libre = campo.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+      cabe = c.measureText(campo.placeholder).width <= libre;
+    }
+    return {
+      renglonesSubtitulo: sub && lh ? Math.round(sub.getBoundingClientRect().height / lh) : 0,
+      subtituloTruncado: sub ? sub.scrollWidth > sub.clientWidth : false,
+      ayudaBuscador: campo?.placeholder ?? "",
+      ayudaCabe: cabe,
+      anchoCampo: campo?.clientWidth ?? 0,
+      anchoAyudaLarga: (() => {
+        if (!campo) return 0;
+        const c = document.createElement("canvas").getContext("2d")!;
+        const st = getComputedStyle(campo);
+        c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+        return Math.round(c.measureText("Buscar paciente: nombre, NSS o cama").width);
+      })(),
+    };
+  });
+}
 test.afterAll(() => {
   mkdirSync(RAIZ, { recursive: true });
   writeFileSync(`${RAIZ}/primera-vista.json`, `${JSON.stringify(primeraVista, null, 2)}\n`);
@@ -137,6 +169,7 @@ test("Resumen de piso (residente): 1280 y 390, claro y oscuro; primera vista a 1
     await foto(page, `resumen-${sufijo}`);
     if (ancho === 1280) {
       await page.evaluate(() => window.scrollTo(0, 0));
+      primeraVista["resumen-1280-encabezado"] = await medirEncabezado(page);
       primeraVista["resumen-1280x800"] = Object.fromEntries(
         await page
           .locator("section[data-seccion] > h2")
@@ -156,6 +189,17 @@ test("Resumen de piso (residente): 1280 y 390, claro y oscuro; primera vista a 1
       }
     } else if (!oscuro) {
       await foto(page, `resumen-${sufijo}-completa`, true);
+    }
+    if (ancho === 1280) {
+      // En la ventana de la entrega el encabezado lleva además «Entrega de guardia».
+      const v = await ctx.newPage();
+      await relojEnVentanaEntrega(v, servicio);
+      await v.goto("/hoy");
+      await v.locator("[data-ahora]").waitFor();
+      await v.locator("[data-acceso-entrega]").first().waitFor();
+      primeraVista["resumen-1280-ventana-encabezado"] = await medirEncabezado(v);
+      await foto(v, "resumen-1280-ventana");
+      await v.close();
     }
     if (!oscuro) {
       await page.goto("/hoy/pendientes");

@@ -303,9 +303,15 @@ test("la guardia que recibe, los médicos de base y el jefe la recorren en lectu
   const enLectura = async () => {
     await e.hastaElFinal();
     await expect(e.pregunta).toHaveText(`Guardia ${entrega} entrega a Guardia ${recibe}`);
-    await expect(
-      e.actual.getByText(new RegExp(`^La cierra la Guardia ${entrega} · `)),
-    ).toBeVisible();
+    // Lo que dice depende de la ventana de cierre que la base calcula con SU hora (no la del
+    // navegador): de las 05:00 al corte, «La cierra la Guardia X · …»; fuera (p. ej. pasadas las
+    // 19:00, cuando el relevo más cercano ya es el de mañana), la base marca «antes de hora» y la
+    // entrega dice «Se entrega de las 05:00 a las HH:MM · la cierra la Guardia X · …». Se afirma
+    // el texto del estado que la base reporta en este momento: igual de estricto a cualquier hora.
+    const texto = cierreAbiertoEnBD(j.servicioId)
+      ? `^La cierra la Guardia ${entrega} · `
+      : `^Se entrega de las 05:00 a las \\d{2}:\\d{2} · la cierra la Guardia ${entrega} · `;
+    await expect(e.actual.getByText(new RegExp(texto))).toBeVisible();
     await expect(e.actual.locator("[data-equipo]")).toHaveCount(2);
     await expect(page.getByRole("button", { name: "Entregar guardia" })).toHaveCount(0);
   };
