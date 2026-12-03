@@ -243,9 +243,17 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
       await modal.getByRole("radio", { name: "Escala de grises" }).check({ force: true });
       await modal.getByRole("radio", { name: "Grande" }).check({ force: true });
       await modalListo(page);
+      // «Grises» y «Grande» seguidos: el navegador cancela la de «grises», pero `ruta.fetch()` ya la
+      // llevó al servidor y puede terminar DESPUÉS de la de «grande» (con la máquina cargada). Por eso
+      // no se mira la última que llegó, sino que esté la de las últimas opciones.
       await expect
-        .poll(() => servidos.at(-1)?.cuerpo)
-        .toMatchObject({ opciones: { estilo: "tinta", color: "grises", tamano: "grande" } });
+        .poll(() =>
+          servidos.some(({ cuerpo }) => {
+            const o = (cuerpo as { opciones?: Record<string, unknown> }).opciones;
+            return o?.estilo === "tinta" && o.color === "grises" && o.tamano === "grande";
+          }),
+        )
+        .toBe(true);
       await expect(modal.locator("[data-pacientes-impreso]")).toHaveText("3 de 3");
 
       // Segundo toque: entrega ese mismo PDF (sin pedir otro). Sin visor, se descarga.
