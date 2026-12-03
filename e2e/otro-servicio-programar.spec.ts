@@ -273,7 +273,7 @@ test("Programar sin pregunta: nace solo y se ve listo; «Algo lo detiene» mater
   await entrarComoResidente(page, s);
   const m = new Medidor(page);
   await m.fila(pa.estanciaId, a.nombre);
-  await m.toca(page.getByRole("link", { name: /^Programar cirugía/ }).first());
+  await m.toca(page.getByRole("link", { name: /^Listo para programar/ }).first());
   const estado = page.locator("[data-estado-programar]");
   await expect(estado).toHaveAttribute("data-estado-programar", "listo", { timeout: 20_000 });
   await expect(estado).toContainText("Listo para programar");
@@ -285,7 +285,7 @@ test("Programar sin pregunta: nace solo y se ve listo; «Algo lo detiene» mater
   const nacio = (await programarDe(pb.estanciaId))?.creado_en;
   const n = new Medidor(page);
   await n.fila(pb.estanciaId, b.nombre);
-  await n.toca(page.getByRole("link", { name: /^Programar cirugía/ }).first());
+  await n.toca(page.getByRole("link", { name: /^Listo para programar/ }).first());
   await n.toca(page.getByRole("button", { name: "Algo lo detiene" }));
   await expect(pregunta(page)).toHaveText("¿Qué lo detiene?");
   await n.toca(opcion(page, /^Material no disponible/));
@@ -300,7 +300,7 @@ test("Programar sin pregunta: nace solo y se ve listo; «Algo lo detiene» mater
   expect(
     psql(`select motivo || '|' || (terminada_en is null) from public.programar_detenciones
            where estancia_id = '${pb.estanciaId}'`),
-  ).toBe("material|t");
+  ).toBe("material|true");
 
   // · Piel o infección: escribe qué se va a hacer; sale de Listos hasta que se resuelva.
   await page.goto(`/censo/${pb.estanciaId}/programar`);
@@ -316,7 +316,7 @@ test("Programar sin pregunta: nace solo y se ve listo; «Algo lo detiene» mater
   await p.toca(opcion(page, /^Piel o infección en el sitio/));
   await expect(pregunta(page)).toHaveText("¿Qué se va a hacer?");
   await p.escribe(actual(page).getByRole("textbox"), "Curación diaria de la flictena", "piel");
-  await p.toca(embudo(page).getByRole("button", { name: "Guardar" }));
+  await p.toca(embudo(page).getByRole("button", { name: "Guardar", exact: true }));
   await expect(resultado(page)).toHaveText("Sale de Listos");
   expect(p.toques, "detener: piel").toBeLessThanOrEqual(3);
   abiertos = await pendientesAbiertos(pb.estanciaId);

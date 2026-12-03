@@ -8,6 +8,7 @@ import {
   sembrarJefatura,
   type Jefatura,
   clienteDePruebas,
+  psql,
 } from "./apoyo/supabase";
 
 // Pantallas del censo, ronda 2 (docs/decisiones/2026-11-29-ronda-nocturna.md y "Gravedad" de
@@ -237,17 +238,14 @@ test("valoraciones: 'Apto con recomendaciones' arriba de la ficha, se corrige si
   await hoja.getByLabel("¿Qué recomendaciones dejó?").fill("Transfundir 1 paquete globular antes");
   await hoja.getByRole("button", { name: "Guardar" }).click();
   await expect(tarjeta).toContainText("Transfundir 1 paquete globular antes");
-  const { data } = await dispositivo
-    .from("valoraciones")
-    .select("nota, anulado_motivo")
-    .eq("estancia_id", estancias[0])
-    .eq("tipo", "vpo");
-  expect(data).toEqual(
-    expect.arrayContaining([
-      { nota: "Corregir Hb antes de la cirugía", anulado_motivo: "Recomendaciones corregidas" },
-      { nota: "Transfundir 1 paquete globular antes", anulado_motivo: null },
-    ]),
-  );
+  await expect
+    .poll(() =>
+      psql(`select string_agg(nota || ' | ' || coalesce(anulado_motivo, 'vigente'), ' ; ' order by creado_en)
+              from public.valoraciones where estancia_id = '${estancias[0]}' and tipo = 'vpo'`),
+    )
+    .toBe(
+      "Corregir Hb antes de la cirugía | Recomendaciones corregidas ; Transfundir 1 paquete globular antes | vigente",
+    );
   await ctx.close();
 });
 
