@@ -28,10 +28,10 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// Costura de la integración h1 + h2 (prioritarios del jefe × formatos imprimibles): un pendiente
-// PRIORITARIO de pedir estudios se cierra con «Hecho» por el camino normal y, además, ofrece
-// «Imprimir» (último paso opcional), con un solo botón relleno en la pantalla. Desde Resumen de
-// piso (aviso) y desde la ficha (barra «Sigue»). Con CAPTURAS_INTEG=1 deja capturas a 390 y 1280 de
+// Costura de la integración h1 + h2 (prioritarios del jefe × formatos imprimibles), con el ciclo de
+// i1 (0401): el «Hecho» de un pendiente PRIORITARIO de pedir estudios abre su solicitud; imprimirla
+// (o «Ya la entregué sin imprimir») lo pasa a «recabar» y sigue prioritario hasta el resultado, con
+// un solo botón relleno en la pantalla. Desde Resumen de piso y desde la ficha. Con CAPTURAS_INTEG=1 deja capturas a 390 y 1280 de
 // la costura y del censo impreso con logo y un prioritario. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 180_000 });
@@ -39,7 +39,6 @@ test.describe.configure({ timeout: 180_000 });
 const CAPTURAS = process.env.CAPTURAS_INTEG === "1";
 const RAIZ = resolve("docs/capturas/integracion-formatos");
 const CHROMIUM_LOCAL = "/opt/pw-browsers/chromium";
-const IMPRIMIR_LAB = "Imprimir solicitud: Laboratorio y rayos X";
 
 const rellenos = (page: Page) =>
   page.locator("#contenido :is(button, a).bg-acento-solido:not(.sr-only):visible");
@@ -159,7 +158,7 @@ async function hechoDesdeLaFranja(page: Page) {
   await hecho.click();
 }
 
-test("prioritario de pedir estudios desde Resumen de piso: «Hecho» lo cierra y ofrece «Imprimir»; un solo relleno", async ({
+test("prioritario de pedir estudios desde Resumen de piso: «Hecho» abre «Imprimir solicitud»; impresa, pasa a recabar y sigue prioritario", async ({
   browser,
 }) => {
   const e = await escenario("Paciente Prueba Costura Hoy");
@@ -173,20 +172,9 @@ test("prioritario de pedir estudios desde Resumen de piso: «Hecho» lo cierra y
   await hoyEnterado(page);
   await hechoDesdeLaFranja(page);
 
-  // El pendiente queda resuelto por el camino normal y deja de ser un prioritario abierto.
-  const imprimir = page.getByRole("button", { name: IMPRIMIR_LAB });
-  await expect(imprimir).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator("[data-franja-prioritarios]")).toHaveCount(0, { timeout: 20_000 });
-  expect(estado(e)).toBe("resuelto true");
-  expect(
-    psql(`select count(*) from public.pendiente_prioridades where id = '${e.prioridadId}'`),
-  ).toBe("1");
-  // «Imprimir» es un paso opcional, no compite con «Ahora»: nunca dos rellenos.
-  expect(await rellenos(page).count()).toBeLessThanOrEqual(1);
-  await expect(imprimir).not.toHaveClass(/bg-acento-solido/);
-
-  await imprimir.click();
-  const hoja = page.getByRole("dialog", { name: /Imprimir · Laboratorio y rayos X/ });
+  // Un pendiente de pedir estudios en su primer tiempo (0401): «Hecho» abre su solicitud, con lo
+  // que implica marcado y la vista previa.
+  const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · Laboratorio y rayos X/ });
   await expect(hoja).toBeVisible({ timeout: 20_000 });
   await expect(
     hoja.getByRole("button", { name: "Biometría hemática", pressed: true }),
@@ -201,15 +189,26 @@ test("prioritario de pedir estudios desde Resumen de piso: «Hecho» lo cierra y
   const [descarga] = await Promise.all([page.waitForEvent("download"), boton.click()]);
   const pdf = readFileSync((await descarga.path())!);
   expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
-  await expect(page.getByText("Solicitud impresa")).toBeVisible();
+  await expect(page.getByText("Solicitud impresa", { exact: true })).toBeVisible();
   expect(
     psql(`select formato || ' ' || folio from public.formatos_emitidos
            where pendiente_id = '${e.pendienteId}'`),
   ).toBe("estudios 1");
+  // El MISMO pendiente pasa a «recabar»: sigue abierto y sigue prioritario hasta el resultado.
+  expect(estado(e)).toBe("abierto true");
+  expect(
+    psql(`select modo || ' ' || folio from public.pendiente_solicitudes
+           where pendiente_id = '${e.pendienteId}' and deshecha_en is null`),
+  ).toBe("impresa 1");
+  const franja = page.locator("[data-franja-prioritarios]");
+  await expect(franja).toContainText("Recabar Hb posquirúrgica", { timeout: 20_000 });
+  // Nunca dos rellenos (ya cerrada la hoja de la solicitud).
+  await expect(hoja).toBeHidden();
+  await expect.poll(() => rellenos(page).count()).toBeLessThanOrEqual(1);
   await ctx.close();
 });
 
-test("prioritario de pedir estudios desde la ficha: «Hecho» va a la barra «Sigue» con «Imprimir», sin sumar rellenos", async ({
+test("prioritario de pedir estudios desde la ficha: «Hecho» → «Ya la entregué sin imprimir», sin sumar rellenos", async ({
   browser,
 }) => {
   const e = await escenario("Paciente Prueba Costura Ficha");
@@ -235,14 +234,20 @@ test("prioritario de pedir estudios desde la ficha: «Hecho» va a la barra «Si
   await expect(page.getByText("Es tuyo")).toBeVisible();
   await bloque.getByRole("button", { name: "Hecho" }).click();
 
-  const barra = page.getByRole("button", { name: IMPRIMIR_LAB });
-  await expect(barra).toBeVisible({ timeout: 15_000 });
-  await expect(barra).toHaveAttribute("data-imprimir-solicitud", "");
-  await expect(bloque).toHaveCount(0);
-  expect(estado(e)).toBe("resuelto true");
-  // Ni «Hecho» ni «Imprimir» suman un relleno: en la ficha sigue solo el azul de «qué sigue» (la
-  // barra de herramientas del censo tiene el suyo, «Ingresar», antes y después).
-  await expect(barra).not.toHaveClass(/bg-acento-solido/);
+  const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · Laboratorio y rayos X/ });
+  await expect(hoja).toBeVisible({ timeout: 20_000 });
+  await hoja.getByRole("button", { name: "Ya la entregué sin imprimir" }).click();
+  await expect(hoja).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByText("Entregada sin imprimir")).toBeVisible();
+  expect(estado(e)).toBe("abierto true");
+  expect(
+    psql(`select modo from public.pendiente_solicitudes
+           where pendiente_id = '${e.pendienteId}' and deshecha_en is null`),
+  ).toBe("sin_imprimir");
+  // El bloque sigue (prioritario) y se lee en su segundo tiempo.
+  await expect(bloque).toContainText("Recabar Hb posquirúrgica", { timeout: 20_000 });
+  // Nada suma un relleno: en la ficha sigue solo el azul de «qué sigue» (la barra de
+  // herramientas del censo tiene el suyo, «Ingresar», antes y después).
   await expect(f.locator(":is(button, a).bg-acento-solido:visible")).toHaveCount(1);
   await expect(rellenos(page)).toHaveCount(antes);
   await f.getByRole("button", { name: /^Más/ }).click();
@@ -310,12 +315,7 @@ test("capturas: costura «Hecho → Imprimir» y censo impreso con logo y un pri
     await expect(page.getByText("Es tuyo")).toBeVisible();
     await foto(page, `${n}-ficha-prioritario-de-estudios`);
     await bloque.getByRole("button", { name: "Hecho" }).click();
-    await expect(page.getByRole("button", { name: IMPRIMIR_LAB })).toBeVisible({
-      timeout: 15_000,
-    });
-    await foto(page, `${n}-hecho-ofrece-imprimir`);
-    await page.getByRole("button", { name: IMPRIMIR_LAB }).click();
-    const hoja = page.getByRole("dialog", { name: /Imprimir · Laboratorio y rayos X/ });
+    const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · Laboratorio y rayos X/ });
     await expect(hoja.locator("[data-vista-previa-formato]")).not.toHaveAttribute(
       "aria-busy",
       "true",
@@ -377,7 +377,7 @@ test("capturas: costura «Hecho → Imprimir» y censo impreso con logo y un pri
     expect(r.status()).toBe(200);
     const pdf = Buffer.from(await r.body());
     const texto = execFileSync("pdftotext", ["-", "-"], { input: pdf, encoding: "utf8" });
-    expect(texto).toContain("PRIORITARIO:");
+    expect(texto).toContain("PRIORITARIO");
     expect(texto).toContain("INSTITUCIÓN DE PRUEBA");
     expect(/\/Subtype\s*\/Image/.test(pdf.toString("latin1"))).toBe(true);
     if (!telefono) pdfAPng(pdf, `${RAIZ}/censo-impreso-hoja-1.png`);

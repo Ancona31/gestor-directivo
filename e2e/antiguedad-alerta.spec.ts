@@ -157,8 +157,12 @@ test.describe("residente", () => {
     await expect(f.getByRole("button", { name: `Opciones: ${e.viejo}` })).toHaveCount(0);
 
     // Lo marca hecho y lo deshace: vuelve con sus 4 días (antes volvía a "hace un momento").
+    // «Otro» se cierra diciendo cómo (0401): una frase de un toque y «Hecho».
     await renglon.click();
-    const aviso = page.getByRole("status").filter({ hasText: e.viejo });
+    const como = page.getByRole("dialog", { name: "¿Cómo se cumplió?" });
+    await como.getByRole("button", { name: "Hecho, sin novedad" }).click();
+    await como.getByRole("button", { name: "Hecho", exact: true }).click();
+    const aviso = page.getByRole("status").filter({ hasText: "Hecho, sin novedad" });
     await aviso.getByRole("button", { name: "Deshacer" }).click();
     await expect(f.getByRole("button", { name: `Resolver: ${e.viejo}` })).toContainText(
       "hace 4 días",
@@ -254,7 +258,8 @@ test.describe("jefe", () => {
       .getByRole("complementary", { name: e.nombre })
       .or(page.getByRole("region", { name: e.nombre, exact: true }));
     await expect(f).toBeVisible({ timeout: 20_000 });
-    await expect(f.getByRole("button", { name: `Resolver: ${e.viejo}` })).toBeFocused({
+    // Para el jefe, el toque del renglón es «Asignar» (0401: asignar y dirigir).
+    await expect(f.getByRole("button", { name: `Asignar: ${e.viejo}` })).toBeFocused({
       timeout: 10_000,
     });
 
@@ -426,7 +431,8 @@ test("capturas: tablero, vista completa, ficha con más de 72 h y anulado", asyn
         await captura(page, `02-vista-completa-${sufijo}`);
         const f = await ficha(page, ficha1, e.nombre);
         // Abierta "en ese pendiente": el renglón queda a la vista y con el foco.
-        await expect(f.getByRole("button", { name: `Resolver: ${e.viejo}` })).toBeFocused({
+        // Para el jefe, el toque del renglón es «Asignar» (0401: asignar y dirigir).
+        await expect(f.getByRole("button", { name: `Asignar: ${e.viejo}` })).toBeFocused({
           timeout: 10_000,
         });
         await captura(page, `03-ficha-mas-de-72h-${sufijo}`);

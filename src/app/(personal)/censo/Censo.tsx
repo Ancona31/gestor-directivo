@@ -322,7 +322,11 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
               data-cambiar-estado=""
               className="-mx-0.5 inline-flex max-w-full min-w-0 items-center rounded-[0.375rem] px-0.5 [@media(hover:hover)]:hover:bg-relleno"
             >
-              <ChipEstado estado={p.estadoEfectivo} atencion={!!p.alertaTiempo} />
+              <ChipEstado
+                estado={p.estadoEfectivo}
+                atencion={!!p.alertaTiempo}
+                cirugia={{ fecha: p.cirugia?.fecha_programada, ahora: new Date() }}
+              />
             </EnlaceTransicion>
           </span>
         );

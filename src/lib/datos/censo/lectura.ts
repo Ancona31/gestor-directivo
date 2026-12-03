@@ -222,7 +222,9 @@ export function armarCenso(
                 ? {
                     ...x,
                     ...(asignacion ? { asignacion } : {}),
-                    ...(prioritario ? { prioritario } : {}),
+                    ...(prioritario
+                      ? { prioritario: solicitud ? { ...prioritario, solicitud } : prioritario }
+                      : {}),
                     ...(solicitud ? { solicitud } : {}),
                   }
                 : x;

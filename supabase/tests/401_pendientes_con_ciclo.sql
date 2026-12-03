@@ -312,6 +312,11 @@ begin
   assert (select count(*) from public.pendiente_asignaciones where pendiente_id = p) = 2, 'la anterior se retira';
   -- Ve el censo completo con sus solicitudes.
   assert jsonb_array_length(app.solicitudes_de_pendientes()) >= 1;
+  -- Pero si él ingresa al paciente, en esa primera hora anota lo que ya trae (es el ingreso).
+  c := pg_temp.ingresar('Ingresado por la base', '4010000009');
+  r := app.fn_resolver_pendiente((select id from public.pendientes where estancia_id = c
+                                    and tipo = 'labs_prequirurgicos' and estado = 'abierto'));
+  assert (r ->> 'avanzo')::boolean, r::text;
 end $$;
 
 -- El residente asignado sí lo completa; un residente no asigna.

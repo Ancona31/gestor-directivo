@@ -21,6 +21,7 @@
  * Solo actualizar hoy (3–4) o resolver sus pendientes (6); si no hay nada, "Al corriente".
  */
 import { textoPendiente } from "./etiquetas";
+import { textoCirugiaProgramada } from "./cirugia-programada";
 import { estadoEfectivo } from "./reglas";
 import type { FilaCenso } from "./fila";
 import type { TipoPendiente } from "./tipos";
@@ -244,7 +245,8 @@ export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
   if (estado === "programado") {
     return {
       accion: "esperar_cirugia",
-      texto: "Cirugía programada",
+      // Con su fecha (Ángel, 3 dic): «Cirugía programada · jueves 3 de diciembre».
+      texto: textoCirugiaProgramada(f.cirugia?.fecha_programada, ahora),
       detalle: null,
       accionable: false,
     };

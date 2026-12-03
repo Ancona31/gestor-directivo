@@ -8,6 +8,7 @@ export * from "./siguiente-paso";
 export * from "./etiquetas";
 export * from "./solicitud";
 export * from "./ciclo";
+export * from "./cirugia-programada";
 export type * from "./fila";
 export * from "./laboratorios";
 export * from "./bateria";

@@ -114,7 +114,7 @@ async function servicioConIngreso() {
   return { j, estanciaId };
 }
 
-async function abiertos(estanciaId: string, tipo: "labs_prequirurgicos" | "ecg") {
+async function abiertos(estanciaId: string, tipo: "labs_prequirurgicos" | "labs_tomados" | "ecg") {
   const { data } = await bd()
     .from("pendientes")
     .select("id, estado")
@@ -124,34 +124,59 @@ async function abiertos(estanciaId: string, tipo: "labs_prequirurgicos" | "ecg")
   return data ?? [];
 }
 
-test("resolver un pendiente con un toque y deshacerlo", async ({ page }) => {
+test("pedir con un toque, recabar, cerrar y deshacer (0401)", async ({ page }) => {
   const { j, estanciaId } = await servicioConIngreso();
   expect(await abiertos(estanciaId, "labs_prequirurgicos")).toHaveLength(1);
   await entrarComo(page, j.servicioId, j.residente);
+  const solicitud = async (tipo: string) =>
+    (
+      await bd()
+        .from("pendiente_solicitudes")
+        .select("modo, pendientes!inner(tipo, estancia_id)")
+        .is("deshecha_en", null)
+        .eq("pendientes.estancia_id", estanciaId)
+        .eq("pendientes.tipo", tipo as never)
+    ).data ?? [];
 
-  // Hoy en el piso → Laboratorios → ✓
+  // Hoy en el piso → Laboratorios → «Imprimir solicitud» (primer tiempo).
   await page.getByRole("button", { name: "Laboratorios: 1" }).click();
   const lista = page.getByRole("dialog", { name: /Laboratorios pendientes/ });
-  await lista.getByRole("button", { name: /^Resolver: Pedir laboratorios prequirúrgicos/ }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Resuelto" })).toBeVisible();
-  await expect.poll(async () => (await abiertos(estanciaId, "labs_prequirurgicos")).length).toBe(0);
-  // Encadena "¿ya se tomaron?" (sigue en Laboratorios).
-  await expect(lista.getByText("¿Ya se tomaron los laboratorios?")).toBeVisible();
+  await lista
+    .getByRole("button", { name: /^Imprimir solicitud: Pedir laboratorios prequirúrgicos/ })
+    .click();
+  const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · Laboratorio y rayos X/ });
+  await expect(hoja).toBeVisible({ timeout: 20_000 });
+  await hoja.getByRole("button", { name: "Ya la entregué sin imprimir" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Entregada sin imprimir" }),
+  ).toBeVisible();
+  // El MISMO pendiente sigue abierto, ahora en «recabar» (ya no nace «¿Ya se tomaron?»).
+  await expect.poll(async () => (await solicitud("labs_prequirurgicos")).length).toBe(1);
+  expect(await abiertos(estanciaId, "labs_prequirurgicos")).toHaveLength(1);
+  expect(await abiertos(estanciaId, "labs_tomados")).toHaveLength(0);
 
-  // Deshacer: vuelve a estar pendiente (uno nuevo, encadenado al que se cerró).
+  // Deshacer: regresa a «pedir».
   await page.getByRole("button", { name: "Deshacer" }).click();
-  await expect.poll(async () => (await abiertos(estanciaId, "labs_prequirurgicos")).length).toBe(1);
+  await expect.poll(async () => (await solicitud("labs_prequirurgicos")).length).toBe(0);
   await expect(page.getByRole("button", { name: "Laboratorios: 1" })).toBeVisible();
 
-  // Desde la ficha del censo (teléfono): un toque sobre el pendiente lo resuelve.
+  // Desde la ficha del censo (teléfono): ECG pedido sin hoja → «Recabar» → «Ya está».
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/censo");
   await page.getByRole("button", { name: /Paciente Prueba E2E Pantallas/ }).click();
   const ficha = page.getByRole("region", { name: "Paciente Prueba E2E Pantallas" });
   await expect(ficha.getByRole("link", { name: /Completar protocolo/ })).toBeVisible();
-  await ficha.getByRole("button", { name: "Resolver: Electrocardiograma" }).click();
+  await ficha.getByRole("button", { name: "Imprimir solicitud: Electrocardiograma" }).click();
+  const hojaEcg = page.getByRole("dialog", { name: /Imprimir solicitud · 4-30-200/ });
+  await hojaEcg.getByRole("button", { name: "Ya la entregué sin imprimir" }).click();
+  await expect(hojaEcg).toBeHidden({ timeout: 15_000 });
+  const recabar = ficha.getByRole("button", { name: "Cerrar: Recabar electrocardiograma" });
+  await expect(recabar).toBeVisible({ timeout: 15_000 });
+  await recabar.click();
+  const cierre = page.getByRole("dialog", { name: "Recabar electrocardiograma" });
+  await cierre.getByRole("button", { name: "Ya está" }).click();
   await expect.poll(async () => (await abiertos(estanciaId, "ecg")).length).toBe(0);
-  await expect(ficha.getByRole("button", { name: "Resolver: Electrocardiograma" })).toHaveCount(0);
+  await expect(recabar).toHaveCount(0);
 
   // El siguiente paso abre el embudo real de "Completar protocolo" (f1-ingreso-pantallas).
   await ficha.getByRole("link", { name: /Completar protocolo/ }).click();

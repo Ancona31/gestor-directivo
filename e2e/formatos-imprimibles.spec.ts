@@ -179,14 +179,9 @@ test("completar «Hb posquirúrgica» → Imprimir solicitud → vista previa �
   });
   const page = await entrarResidente(ctx, j);
   const f = await ficha(page, estanciaId, nombre);
-  await f.getByRole("button", { name: /^Resolver: Hb posquirúrgica/ }).click();
-  // La barra «Sigue» ofrece «Imprimir» como último paso opcional (el pendiente ya quedó cerrado).
-  const imprimir = page.getByRole("button", { name: "Imprimir solicitud: Laboratorio y rayos X" });
-  await expect(imprimir).toBeVisible({ timeout: 15_000 });
-  expect(psql(`select estado from public.pendientes where id = '${pendienteId}'`)).toBe("resuelto");
-  await imprimir.click();
-
-  const hoja = await hojaLista(page, /Imprimir · Laboratorio y rayos X/);
+  // Primer tiempo del pendiente (0401): tocarlo abre su solicitud.
+  await f.getByRole("button", { name: /^Imprimir solicitud: Hb posquirúrgica/ }).click();
+  const hoja = await hojaLista(page, /Imprimir solicitud · Laboratorio y rayos X/);
   // Lo que el pendiente ya implica, marcado de entrada.
   await expect(
     hoja.getByRole("button", { name: "Biometría hemática", pressed: true }),
@@ -216,7 +211,9 @@ test("completar «Hb posquirúrgica» → Imprimir solicitud → vista previa �
   expect(t).toContain("PACIENTE PRUEBA FORMATOS LAB");
   expect(t).toContain("folio 000001");
   expect(t).not.toContain("Solicitud de estudios radiográficos"); // solo la mitad pedida
-  await expect(page.getByText("Solicitud impresa")).toBeVisible();
+  await expect(page.getByText("Solicitud impresa", { exact: true })).toBeVisible();
+  // El mismo pendiente pasa a «recabar» (sigue abierto hasta el resultado).
+  expect(psql(`select estado from public.pendientes where id = '${pendienteId}'`)).toBe("abierto");
 
   const filas = emitidas(estanciaId);
   expect(filas).toHaveLength(1);

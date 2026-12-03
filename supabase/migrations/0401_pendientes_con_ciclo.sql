@@ -298,13 +298,17 @@ begin
   if p_decision = 'anulado' then
     raise exception 'Para quitar un pendiente agregado por error, anúlalo' using errcode = '22023';
   end if;
-  perform app.exigir_quien_completa();
   select x.estancia_id into v_estancia from public.pendientes x
    where x.id = p_pendiente and x.servicio_id = v_servicio;
   if v_estancia is null then
     raise exception 'Pendiente no encontrado' using errcode = 'P0002';
   end if;
   e := app.censo_tomar_estancia(v_estancia);
+  -- Quien ingresa al paciente anota lo que ya trae (protocolo, preguntas) en la primera hora: es el
+  -- ingreso, no completar un pendiente. Fuera de eso, el médico de base no completa.
+  if not (e.ingresado_por = app.personal_actual() and e.creado_en > now() - interval '1 hour') then
+    perform app.exigir_quien_completa();
+  end if;
   select * into p from public.pendientes where id = p_pendiente for update;
   if p.estado = 'abierto' and p_decision = 'no_aplica' then
     if v_nota is null then

@@ -361,13 +361,20 @@ export function ProveedorPiso({
   } | null>(null);
   /** Aviso con «Deshacer» (regresa al tiempo anterior o reabre lo cerrado). */
   const avisarConDeshacer = useCallback(
-    (titulo: string, mensaje: string, pendienteId: string, icono: NombreIcono) =>
+    (
+      titulo: string,
+      mensaje: string,
+      pendienteId: string,
+      icono: NombreIcono,
+      accionIcono?: AvisoPiso["accionIcono"],
+    ) =>
       mostrar({
         titulo,
         mensaje,
         icono,
         tono: "verde",
-        enPagina: true,
+        // Dentro de la lista abierta si la hay (Resumen de piso): fuera de ella sería inerte.
+        accionIcono,
         accion: {
           etiqueta: "Deshacer",
           alElegir: () =>
@@ -745,14 +752,30 @@ export function ProveedorPiso({
           setCierre(null);
           setOcultos((s) => new Set(s).add(p.pendienteId));
           const texto = [mensaje, p.paciente].filter(Boolean).join(" · ");
-          if (deshacible) avisarConDeshacer("Listo", texto, p.pendienteId, "cheque");
+          // VPO, VPA, ECG y rayos X: «Foto» del resultado a la mano (opcional, como antes).
+          const tipoFoto = pendienteConFoto(p.tipo) ? p.tipo : null;
+          const conFoto = tipoFoto
+            ? {
+                etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
+                texto: "Foto",
+                icono: "camara" as NombreIcono,
+                alElegir: () =>
+                  foto.current?.tomar({
+                    pendienteId: p.pendienteId,
+                    estanciaId: p.estanciaId,
+                    tipo: tipoFoto,
+                    paciente: p.paciente,
+                  }),
+              }
+            : undefined;
+          if (deshacible) avisarConDeshacer("Listo", texto, p.pendienteId, "cheque", conFoto);
           else
             mostrar({
               titulo: "Listo",
               mensaje: texto,
               icono: "cheque",
               tono: "verde",
-              enPagina: true,
+              accionIcono: conFoto,
             });
         }}
       />

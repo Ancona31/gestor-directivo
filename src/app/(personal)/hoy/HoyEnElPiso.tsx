@@ -275,6 +275,17 @@ function Contenido({
     descripcion: string | null;
   }) => textoPendiente({ ...x, ...leyendas.get(x.pendiente_id) });
   const borrador = useBorradorAMedias(miId);
+  // Cada prioritario con el tiempo de su pendiente (0401): la franja lo lee según su tiempo.
+  const prioritariosConCiclo = useMemo(
+    () => ({
+      ...prioritarios,
+      activos: prioritarios.activos.map((x) => {
+        const solicitud = leyendas.get(x.pendienteId)?.solicitud;
+        return solicitud ? { ...x, solicitud } : x;
+      }),
+    }),
+    [prioritarios, leyendas],
+  );
   const marcaPrioritaria = useMemo(() => prioritariosPorPendiente(prioritarios), [prioritarios]);
 
   // Pendientes por tipo: los tipos en cero no se muestran (respuesta del 2 dic, mañana).
@@ -372,7 +383,7 @@ function Contenido({
   const papel = miPapelEnLaEntrega(guardiaHoy, miId);
   // Escalón 1: el prioritario del jefe que le toca a quien mira (el jefe la ve en lectura).
   const prioritarioMio = elQueSeMuestra({
-    activos: prioritarios.activos.filter((x) => !piso.oculto(x.pendienteId)),
+    activos: prioritariosConCiclo.activos.filter((x) => !piso.oculto(x.pendienteId)),
     soyResidente: prioritarios.soyResidente && rol !== "jefe",
   });
   const ahora = tarjetaAhora({
@@ -1765,7 +1776,7 @@ function Contenido({
                 uno, la franja ES la tarjeta «Ahora» (escalón 1, un solo botón relleno); si no, es
                 una línea que informa y la tarjeta «Ahora» sigue con su escalera. */}
             <FranjaPrioritarios
-              lectura={prioritarios}
+              lectura={prioritariosConCiclo}
               ahora={hoy.generado_en}
               alAbrirFicha={(id) => abrirFicha(id)}
               soloLectura={rol === "jefe"}

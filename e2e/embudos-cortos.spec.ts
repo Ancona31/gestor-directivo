@@ -335,13 +335,20 @@ test("barra «Sigue» tras palomear en la ficha: lo siguiente del paciente, un s
   await opcion(page, /^Sigue igual/).click();
   // De regreso en la ficha: ya actualizado, lo siguiente es el pendiente que quedaba.
   await expect(resultado(page)).toHaveText("Actualizado · Sigue igual");
-  await expect(principal).toHaveText("Sigue: Radiografía de control", { timeout: 10_000 });
+  await expect(principal).toHaveText("Sigue: Estudio de imagen", { timeout: 10_000 });
+  // Un pendiente de solicitud (0401): lo siguiente abre su solicitud; sin imprimir también avanza
+  // y el mismo pendiente sigue abierto, ahora en «recabar».
   await principal.click();
-  await expect.poll(async () => (await pendientesAbiertos(estanciaId)).length).toBe(0);
-  await expect(resultado(page)).toHaveText("Resuelto");
-  // Deshacer de la barra regresa el último.
-  await barra(page).getByRole("button", { name: "Deshacer" }).click();
-  await expect.poll(async () => (await pendientesAbiertos(estanciaId)).length).toBe(1);
+  const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · Laboratorio y rayos X/ });
+  await hoja.getByRole("button", { name: "Ya la entregué sin imprimir" }).click();
+  await expect(hoja).toBeHidden({ timeout: 15_000 });
+  await expect(
+    page.getByRole("status").filter({ hasText: "Entregada sin imprimir" }),
+  ).toBeVisible();
+  expect(await pendientesAbiertos(estanciaId)).toHaveLength(1);
+  await expect(
+    ficha(page, nombre).getByRole("button", { name: "Cerrar: Recabar estudio de imagen" }),
+  ).toBeVisible({ timeout: 15_000 });
 });
 
 test("ingreso: «Ir al resumen» claro, TAC cierra la radiografía y un solo botón al terminar", async ({

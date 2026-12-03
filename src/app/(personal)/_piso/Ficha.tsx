@@ -43,6 +43,7 @@ import {
   nacimiento,
   siguientePaso,
   textoVigencia,
+  textoEstadoConFecha,
   tiempoDe,
   vigenciaEnAtencion,
   type RenglonHistorial,
@@ -129,7 +130,13 @@ export function lineaIdentidad(p: PacienteDelCenso): string {
     `${p.paciente.edad} años`,
     textoSexo(p.paciente.sexo, true),
     `${p.dias_estancia} ${p.dias_estancia === 1 ? "día" : "días"}`,
-    ETIQUETA_ESTADO[p.estadoEfectivo],
+    // Programado: con la fecha de su cirugía (Ángel, 3 dic).
+    textoEstadoConFecha(
+      ETIQUETA_ESTADO[p.estadoEfectivo],
+      p.estadoEfectivo,
+      p.cirugia?.fecha_programada,
+      new Date(),
+    ),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -578,7 +585,15 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
           className="boton-resorte relative -mx-1 flex min-w-0 items-center gap-1.5 self-start rounded-[0.5rem] px-1 py-0.5 text-subencabezado after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] [@media(hover:hover)]:hover:bg-relleno"
         >
           <span className="truncate text-texto-secundario">
-            <span className="font-semibold text-texto">{ETIQUETA_ESTADO[p.estadoEfectivo]}</span>
+            <span className="font-semibold text-texto" suppressHydrationWarning>
+              {textoEstadoConFecha(
+                ETIQUETA_ESTADO[p.estadoEfectivo],
+                p.estadoEfectivo,
+                p.cirugia?.fecha_programada,
+                abiertaEn,
+                false,
+              )}
+            </span>
             {p.estado_motivo && p.estadoEfectivo === p.estado ? ` · ${p.estado_motivo}` : ""}
           </span>
           <span className="shrink-0 font-semibold text-acento">Cambiar</span>

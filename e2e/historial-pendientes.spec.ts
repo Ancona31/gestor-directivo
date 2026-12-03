@@ -57,7 +57,8 @@ async function abiertos(estanciaId: string) {
 async function resolver(d: Dispositivo, id: string) {
   const { error } = await d
     .schema("app")
-    .rpc("fn_resolver_pendiente", { p_pendiente: id } as never);
+    // «Otro» se cierra diciendo cómo (0401).
+    .rpc("fn_resolver_pendiente", { p_pendiente: id, p_nota: "Hecho, sin novedad" } as never);
   if (error) throw new Error(`resolver: ${error.message}`);
 }
 
@@ -120,20 +121,31 @@ test("protocolo siempre a la vista: palomear lo deja hecho con fecha y quién; f
   let f = await ficha(page, estanciaId, nombre);
   const protocolo = f.getByRole("region", { name: "Protocolo prequirúrgico" });
   await expect(
-    protocolo.getByRole("button", { name: "Resolver: Electrocardiograma" }),
+    protocolo.getByRole("button", { name: "Imprimir solicitud: Electrocardiograma" }),
   ).toBeVisible();
 
-  // Un toque (como siempre): queda en su lugar, hecho, apagado y con palomita.
-  await protocolo.getByRole("button", { name: "Resolver: Electrocardiograma" }).click();
+  // Se pide (sin hoja de Argus) y se recaba con «Ya está» (0401): queda en su lugar, hecho,
+  // apagado y con palomita.
+  await protocolo.getByRole("button", { name: "Imprimir solicitud: Electrocardiograma" }).click();
+  const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · 4-30-200/ });
+  await hoja.getByRole("button", { name: "Ya la entregué sin imprimir" }).click();
+  await expect(hoja).toBeHidden({ timeout: 15_000 });
+  await protocolo
+    .getByRole("button", { name: "Cerrar: Recabar electrocardiograma" })
+    .click({ timeout: 15_000 });
+  await page
+    .getByRole("dialog", { name: "Recabar electrocardiograma" })
+    .getByRole("button", { name: "Ya está" })
+    .click();
   const hecho = protocolo.getByRole("button", { name: "Ver: Electrocardiograma" });
   await expect(hecho).toBeVisible();
   // En la ficha solo la fecha; quién lo hizo y cuánto tardó van en el detalle.
   await expect(hecho).toContainText(/Hecho \d+ \w+/, { timeout: 15_000 });
   await expect(hecho).not.toContainText("Residente");
   await expect(hecho).not.toContainText("tardó");
-  await expect(protocolo.getByRole("button", { name: "Resolver: Electrocardiograma" })).toHaveCount(
-    0,
-  );
+  await expect(
+    protocolo.getByRole("button", { name: "Cerrar: Recabar electrocardiograma" }),
+  ).toHaveCount(0);
 
   // Otro día (recargar no lo pierde): el renglón sigue.
   f = await ficha(page, estanciaId, nombre);
@@ -206,8 +218,11 @@ test("otros pendientes: salen de la lista al resolverse, viven en su historial p
     lista.getByRole("button", { name: "Resolver: Pedir cita de rehabilitación" }),
   ).toBeVisible();
   await expect(lista.getByRole("button", { name: "Resolver: Llamar a familiar" })).toHaveCount(0);
-  // Se resuelve aquí: sale de la lista activa.
+  // Se resuelve aquí diciendo cómo (0401): sale de la lista activa.
   await lista.getByRole("button", { name: "Resolver: Pedir cita de rehabilitación" }).click();
+  const como = page.getByRole("dialog", { name: "¿Cómo se cumplió?" });
+  await como.getByRole("button", { name: "Hecho, sin novedad" }).click();
+  await como.getByRole("button", { name: "Hecho", exact: true }).click();
   await expect(
     lista.getByRole("button", { name: "Resolver: Pedir cita de rehabilitación" }),
   ).toHaveCount(0);
@@ -281,30 +296,41 @@ test("radiografías: la de la lesión es renglón del protocolo (pendiente aunqu
     })
     .toBe(true);
   await expect(
-    protocolo.getByRole("button", { name: "Resolver: Radiografía de la lesión" }),
+    protocolo.getByRole("button", { name: "Imprimir solicitud: Radiografía de la lesión" }),
   ).toContainText(/hace (un momento|\d+ (min|h))/);
   // Resultado de la cirugía: la Rx de control con su foto.
   const resultado = f.getByRole("region", { name: "Resultado de la cirugía" });
   await expect(
-    resultado.getByRole("button", { name: "Resolver: Radiografía de control" }),
+    resultado.getByRole("button", { name: "Imprimir solicitud: Estudio de imagen" }),
   ).toBeVisible();
   await expect(
-    resultado.getByRole("button", { name: "Tomar foto: Radiografía de control" }),
+    resultado.getByRole("button", { name: "Tomar foto: Estudio de imagen" }),
   ).toBeVisible();
   await expect(f.getByRole("region", { name: /^Pendientes · / })).not.toContainText(
-    "Radiografía de control",
+    "Estudio de imagen",
   );
   await captura(page, "05-resultado-cirugia-pendiente");
-  // Se palomea: se queda en su bloque, hecha (no se va a "Otros pendientes completados").
-  await resultado.getByRole("button", { name: "Resolver: Radiografía de control" }).click();
-  await expect(resultado.getByRole("button", { name: "Ver: Radiografía de control" })).toBeVisible({
+  // Se pide y se recaba (0401): se queda en su bloque, hecha (no se va a "Otros pendientes
+  // completados").
+  await resultado.getByRole("button", { name: "Imprimir solicitud: Estudio de imagen" }).click();
+  const hojaRx = page.getByRole("dialog", { name: /Imprimir solicitud · Laboratorio y rayos X/ });
+  await hojaRx.getByRole("button", { name: "Ya la entregué sin imprimir" }).click();
+  await expect(hojaRx).toBeHidden({ timeout: 15_000 });
+  await resultado
+    .getByRole("button", { name: "Cerrar: Recabar estudio de imagen" })
+    .click({ timeout: 15_000 });
+  await page
+    .getByRole("dialog", { name: "Recabar estudio de imagen" })
+    .getByRole("button", { name: "Ya está" })
+    .click();
+  await expect(resultado.getByRole("button", { name: "Ver: Estudio de imagen" })).toBeVisible({
     timeout: 15_000,
   });
   await expect(f.getByRole("button", { name: /^Otros pendientes completados/ })).toHaveCount(0);
   // Foto después, desde el bloque: estudio completo, ligado.
   const foto = await fotoDeHoja(page);
   const espera = page.waitForEvent("filechooser");
-  await resultado.getByRole("button", { name: "Tomar foto: Radiografía de control" }).click();
+  await resultado.getByRole("button", { name: "Tomar foto: Estudio de imagen" }).click();
   await (await espera).setFiles({ name: "rx.jpg", mimeType: "image/jpeg", buffer: foto });
   const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
   await expect(tarjeta.getByText("Foto completa.", { exact: false })).toBeVisible({
@@ -312,9 +338,7 @@ test("radiografías: la de la lesión es renglón del protocolo (pendiente aunqu
   });
   await tarjeta.getByRole("button", { name: "Guardar estudio" }).click();
   await expect(tarjeta).toBeHidden({ timeout: 20_000 });
-  await expect(
-    resultado.getByRole("button", { name: "Ver foto: Radiografía de control" }),
-  ).toBeVisible({
+  await expect(resultado.getByRole("button", { name: "Ver foto: Estudio de imagen" })).toBeVisible({
     timeout: 15_000,
   });
   await captura(page, "06-resultado-cirugia-hecha-con-foto");
