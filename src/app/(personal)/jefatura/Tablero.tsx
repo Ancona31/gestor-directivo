@@ -22,7 +22,8 @@ import { RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
 import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
 import { fechaLarga, hora, plural } from "../_piso/formato";
 import type { AvisosAcceso as DatosAvisos } from "./datos";
-import type { FallasTablero } from "./datos-tablero";
+import type { FallasTablero, ValoracionesTablero } from "./datos-tablero";
+import { duracionCorta } from "@/lib/dominio/censo";
 import { FallaLectura } from "./_componentes/FallaLectura";
 import { ZonaJefe } from "./_componentes/ZonaJefe";
 import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
@@ -46,6 +47,8 @@ interface Props {
   noHechas?: EntregasNoHechasMes | null;
   /** «Mis prioritarios» (0380); null si no se pudo leer. */
   prioritarios?: LecturaPrioritarios | null;
+  /** Decisiones de cirugía y valoraciones detenidas (entregas 5 y 6); null si no se leyó. */
+  valoraciones?: ValoracionesTablero | null;
 }
 
 const SIN_FALLAS: FallasTablero = { censo: false, hoy: false, entregas: false };
@@ -71,6 +74,7 @@ export function Tablero({
   fallas = SIN_FALLAS,
   noHechas,
   prioritarios = null,
+  valoraciones = null,
 }: Props) {
   const ahora = new Date(generadoEn);
   const deHoy = estadoDeLaEntrega(guardia?.entrega, ahora);
@@ -83,6 +87,7 @@ export function Tablero({
         cuando={accesos ? cuandos(accesos, ahora) : {}}
         fallaEntregas={fallas.entregas}
         prioritarios={prioritarios}
+        decisiones={valoraciones?.decisiones ?? []}
         ahora={generadoEn}
         entrega={{
           noSeEntregoHoy: deHoy?.noSeEntrego ? deHoy.texto : null,
@@ -92,7 +97,7 @@ export function Tablero({
           cuando: t.entregas.map((e) => cuandoCorto(e.en, ahora)),
         }}
       />
-      <BloquePiso t={t} fallas={fallas} />
+      <BloquePiso t={t} fallas={fallas} valoraciones={valoraciones} ahora={ahora} />
       <div className="grid grid-cols-1 gap-4 md:gap-3 lg:grid-cols-3 lg:items-stretch">
         <div className="order-2 flex min-w-0 flex-col lg:order-1">
           <EnConstruccion
@@ -204,7 +209,10 @@ function Cifra({
   detalle,
   tono,
   falla,
+  ancha = false,
 }: {
+  /** Ocupa el renglón entero (la quinta cifra, sola). */
+  ancha?: boolean;
   clave: string;
   rotulo: string;
   /** null: no hay cifra que pintar (cero): se dice con palabras, en gris. */
@@ -218,7 +226,10 @@ function Cifra({
   falla?: ReactNode;
 }) {
   return (
-    <div data-cifra={clave} className="min-w-0 px-4 py-2.5 md:px-3.5 md:py-2">
+    <div
+      data-cifra={clave}
+      className={clases("min-w-0 px-4 py-2.5 md:px-3.5 md:py-2", ancha && "col-span-2")}
+    >
       <dt className="text-[0.78125rem]/[1.2] text-texto-secundario md:text-[0.75rem]">{rotulo}</dt>
       {falla ? (
         <dd className="mt-1">{falla}</dd>
@@ -257,7 +268,18 @@ function Cifra({
   );
 }
 
-function BloquePiso({ t, fallas }: { t: DatosDelTablero; fallas: FallasTablero }) {
+function BloquePiso({
+  t,
+  fallas,
+  valoraciones,
+  ahora,
+}: {
+  t: DatosDelTablero;
+  fallas: FallasTablero;
+  valoraciones: ValoracionesTablero | null;
+  ahora: Date;
+}) {
+  const detenidas = valoraciones?.detenidas ?? null;
   const c = t.cargaReal;
   const censables = c.camasPropias.censables;
   const barra = [
@@ -425,6 +447,22 @@ function BloquePiso({ t, fallas }: { t: DatosDelTablero; fallas: FallasTablero }
           }
         />
       )}
+      {/* Entrega 6: la pelota a la vista también en cifras (sin listas: eso vive en Resumen). */}
+      {detenidas ? (
+        <Cifra
+          ancha
+          clave="valoraciones-detenidas"
+          rotulo="Valoraciones detenidas"
+          valor={detenidas.n || null}
+          detalle={
+            detenidas.n
+              ? detenidas.masAntiguaDesde
+                ? `la más antigua ${duracionCorta(detenidas.masAntiguaDesde, ahora)}`
+                : undefined
+              : "Ninguna"
+          }
+        />
+      ) : null}
     </dl>
   );
 

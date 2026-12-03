@@ -61,11 +61,7 @@ import { FICHA_FORMATO, folioImpreso, formatoAlCompletar } from "@/lib/dominio/f
 import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
 import { HojaFormatos, type FormatosAbiertos } from "./formatos/HojaFormatos";
 import { HojaAsignar, HojaCierre, HojaOtro, type PendienteDeHoja } from "./CicloPendiente";
-import {
-  agregarPedidoAccion,
-  deshacerValoracionAccion,
-  solicitarSinImprimirAccion,
-} from "./acciones-ciclo";
+import { deshacerValoracionAccion, solicitarSinImprimirAccion } from "./acciones-ciclo";
 import { HojaHilo, type HiloAbierto } from "./HojaHilo";
 import { CapturarLabs } from "./LabsPorBateria";
 import { HojaPrioritario, type ObjetivoPrioritario } from "./MarcarPrioritario";
@@ -429,11 +425,7 @@ export function ProveedorPiso({
           return;
         }
       }
-      if (
-        de &&
-        h &&
-        (h.fase === "espera" || h.fase === "jefatura" || h.fase === "no_se_pudo")
-      ) {
+      if (de && h && (h.fase === "espera" || h.fase === "jefatura" || h.fase === "no_se_pudo")) {
         setHiloAbierto({ pendienteId, estanciaId: de.estanciaId, paciente: de.paciente, hilo: h });
         return;
       }

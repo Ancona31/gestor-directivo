@@ -361,11 +361,7 @@ export function estadoDelPaciente(
     horas,
   );
   // «Se opera aceptando el riesgo» (0467): la jefatura decidió; ya no está en evolución.
-  if (
-    noAptoVigente(f.valoraciones) &&
-    !f.semaforo?.urgencia &&
-    ANTES_DE_OPERARSE.includes(visible)
-  )
+  if (noAptoVigente(f.valoraciones) && !f.semaforo?.urgencia && ANTES_DE_OPERARSE.includes(visible))
     return "en_evolucion";
   return visible;
 }

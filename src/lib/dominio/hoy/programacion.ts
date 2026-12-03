@@ -173,7 +173,9 @@ export function lesFaltaAlgo(
     const p = f.programar;
     if (tieneFechaQuirurgica(f) || f.cirugia?.estado === "realizada") continue;
     // Entrega 6: quién tiene la pelota (la misma regla de la ficha, el pase y el jefe).
-    const pelota = f.pendientes ? pelotaDelPaciente({ ...f, pendientes: f.pendientes }, ahora) : null;
+    const pelota = f.pendientes
+      ? pelotaDelPaciente({ ...f, pendientes: f.pendientes }, ahora)
+      : null;
     if (!p) {
       // Sin «Programar» abierto (lo cerró el «no apto»): la valoración viva también espera fecha.
       const m = f.pendientes?.find((x) => x.hilo?.madre && x.hilo.vueltas.length > 0);
@@ -224,7 +226,8 @@ export function lesFaltaAlgo(
   // Por quién tiene la pelota (lo que pide actuar primero) y, dentro, del que más lleva.
   return out.sort(
     (a, b) =>
-      ORDEN_PELOTA.indexOf(a.pelota ?? "residente") - ORDEN_PELOTA.indexOf(b.pelota ?? "residente") ||
+      ORDEN_PELOTA.indexOf(a.pelota ?? "residente") -
+        ORDEN_PELOTA.indexOf(b.pelota ?? "residente") ||
       Date.parse(a.pelotaDesde ?? a.desde) - Date.parse(b.pelotaDesde ?? b.desde) ||
       Date.parse(a.nacioEn) - Date.parse(b.nacioEn) ||
       a.pendienteId.localeCompare(b.pendienteId),

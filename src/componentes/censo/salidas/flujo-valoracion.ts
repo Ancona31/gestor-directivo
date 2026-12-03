@@ -24,12 +24,7 @@ import { OTRA, valor, type OpcionPaso, type PasoSalida, type Respuestas } from "
  *  - no_se_pudo  «No se pudo: ecocardiograma. ¿Qué hacemos?».
  */
 export type ModoEmbudoValoracion =
-  | "no_apto"
-  | "contesto"
-  | "agregar"
-  | "todavia_no"
-  | "decidir"
-  | "no_se_pudo";
+  "no_apto" | "contesto" | "agregar" | "todavia_no" | "decidir" | "no_se_pudo";
 
 export interface ContextoValoracion {
   modo: ModoEmbudoValoracion;
@@ -873,8 +868,7 @@ export function planDecidir(
   return {
     decision,
     nota: decision === "otra_opinion" ? undefined : a.nota?.trim() || undefined,
-    pasaA:
-      decision === "otra_opinion" ? (c.tipo === "vpa" ? "Anestesiología" : a.pasa) : undefined,
+    pasaA: decision === "otra_opinion" ? (c.tipo === "vpa" ? "Anestesiología" : a.pasa) : undefined,
   };
 }
 
@@ -939,7 +933,7 @@ export function loQueVaAPasar(a: Respuestas, c: ContextoValoracion): string[] {
   if (p.siguiente === "no_candidato")
     return [
       `La ${s} queda: «No es candidato a cirugía · decisión de jefatura».`,
-      "La jefatura lo ve en sus pendientes; nada se pide por ahora.",
+      "El jefe lo ve en «Solo tú lo resuelves» y decide; nada se pide por ahora.",
       ...fin,
     ];
   if (p.siguiente === "pasa_a_otro_servicio" && p.pasaA && esCardiologia(p.pasaA))

@@ -272,9 +272,7 @@ async function Cuerpo({
             quien: h.quien,
             compartibles: madre?.compartibles ?? [],
             esJefe,
-            noSePudo: d?.hijo
-              ? { que: textoEsperaHilo(d.hijo), nota: d.hijo.nota }
-              : null,
+            noSePudo: d?.hijo ? { que: textoEsperaHilo(d.hijo), nota: d.hijo.nota } : null,
             noCandidato: d?.sobre === "no_candidato" ? { quien: d.quien, motivo: d.motivo } : null,
           }}
           motivoPrevio={modo === "no_apto" ? valoracion.motivo : null}

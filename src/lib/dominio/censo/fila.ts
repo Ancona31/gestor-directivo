@@ -26,12 +26,7 @@ import type { MotivoSemaforo } from "./semaforo";
 import type { ColorSemaforo } from "./tipos";
 import type { AsignacionPendiente } from "./solicitud";
 import type { SolicitudPendiente } from "./ciclo";
-import type {
-  DecisionReciente,
-  NodoHilo,
-  RecomendacionServicio,
-  ValoracionAnterior,
-} from "./hilo";
+import type { DecisionReciente, NodoHilo, RecomendacionServicio, ValoracionAnterior } from "./hilo";
 
 /**
  * «Se opera aceptando el riesgo» (0467): la decisión de la jefatura con la que la cirugía entra

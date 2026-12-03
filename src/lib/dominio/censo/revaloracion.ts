@@ -33,7 +33,8 @@ export function valoracionesAntiguas(
     if (!v || abiertas[tipo]) continue;
     if (v.resultado !== "apto" && v.resultado !== "apto_con_recomendaciones") continue;
     const dias = Math.round(
-      (Date.parse(`${hoy.slice(0, 10)}T00:00:00Z`) - Date.parse(`${v.fecha.slice(0, 10)}T00:00:00Z`)) /
+      (Date.parse(`${hoy.slice(0, 10)}T00:00:00Z`) -
+        Date.parse(`${v.fecha.slice(0, 10)}T00:00:00Z`)) /
         DIA_MS,
     );
     if (!Number.isFinite(dias) || dias < DIAS_AVISO_VALORACION) continue;

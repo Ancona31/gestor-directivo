@@ -1367,21 +1367,21 @@ export function pasosActualizar(
             ]
           : []),
         ...valores.map((v) => ({
-        valor: v,
-        titulo: ETIQUETA_VALOR_ACTUALIZACION[v],
-        descripcion:
-          v === "puede_irse"
-            ? "Pasa a «listo para alta»"
-            : v === "empeoro" && yaPuedeIrse
-              ? "Regresa a «en evolución»"
-              : v === "regresa_ortopedia"
-                ? "Elige su cama de Ortopedia"
-                : undefined,
-        icono: icono[v],
-        color: color[v],
-        // «Ya puede irse» con el protocolo abierto pregunta antes por qué (candado, 0421).
-        inmediata: !(v === "puede_irse" && conProtocoloPendiente),
-      })),
+          valor: v,
+          titulo: ETIQUETA_VALOR_ACTUALIZACION[v],
+          descripcion:
+            v === "puede_irse"
+              ? "Pasa a «listo para alta»"
+              : v === "empeoro" && yaPuedeIrse
+                ? "Regresa a «en evolución»"
+                : v === "regresa_ortopedia"
+                  ? "Elige su cama de Ortopedia"
+                  : undefined,
+          icono: icono[v],
+          color: color[v],
+          // «Ya puede irse» con el protocolo abierto pregunta antes por qué (candado, 0421).
+          inmediata: !(v === "puede_irse" && conProtocoloPendiente),
+        })),
       ],
     },
     ...(a.u === "puede_irse" && conProtocoloPendiente ? [pasoSinCirugia("u")] : []),

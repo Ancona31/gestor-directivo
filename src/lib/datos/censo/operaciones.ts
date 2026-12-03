@@ -706,7 +706,10 @@ export async function decidirNoSePudo(
 }
 
 /** «Deshacer» de una decisión (10 min, quien decidió o el jefe). */
-export async function deshacerDecision(cliente: ClienteSupabase, decisionId: string): Promise<void> {
+export async function deshacerDecision(
+  cliente: ClienteSupabase,
+  decisionId: string,
+): Promise<void> {
   await llamar(cliente, "fn_deshacer_decision", { p_decision: decisionId });
 }
 

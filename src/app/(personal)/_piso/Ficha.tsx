@@ -596,7 +596,10 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       if (!piso.revisar(r)) return;
       router.refresh();
       piso.avisar({
-        titulo: tipo === "vpo" ? "Revaloración preoperatoria pedida" : "Revaloración preanestésica pedida",
+        titulo:
+          tipo === "vpo"
+            ? "Revaloración preoperatoria pedida"
+            : "Revaloración preanestésica pedida",
         mensaje: "Queda en «Les falta algo» hasta que se mande",
         icono: "estetoscopio",
         tono: "acento",

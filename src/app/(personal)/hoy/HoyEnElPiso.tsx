@@ -51,6 +51,7 @@ import {
   rutaProgramar,
   textoPendiente,
   textoBasePendiente,
+  valoracionesAtoradas,
   tiempoDe,
   enEsperaDelHilo,
   desdeDelTiempo,
@@ -405,6 +406,8 @@ function Contenido({
           nombre: x.paciente,
           texto: textoBasePendiente(x),
         })),
+      // Valoraciones (entregas 5 y 6): decisiones de cirugía, segunda no apta, pelota nuestra > 12 h.
+      valoraciones: valoracionesAtoradas(censo.pacientes, ahoraLectura),
     };
   }, [rol, hoy.generado_en, censo.pacientes, prioritarios]);
   const e = guardiaHoy?.entrega ?? null;
@@ -683,6 +686,27 @@ function Contenido({
         porId.get(e)?.pendientes.find((x) => x.id === id)?.descripcion ?? null;
       const ahoraLectura = Date.parse(hoy.generado_en);
       const filas: FilaPaciente[] = [];
+      // Primero lo que solo el jefe decide (no es candidato, no se pudo) y las valoraciones
+      // detenidas: tocar el renglón abre su pregunta (el resolver de la madre).
+      for (const x of atorados.valoraciones ?? []) {
+        if (vistos.has(x.pendienteId)) continue;
+        vistos.add(x.pendienteId);
+        filas.push({
+          clave: x.pendienteId,
+          estanciaId: x.estanciaId,
+          nombre: x.nombre,
+          cama: x.cama,
+          detalle: [
+            x.razon === "decision" ? "Decide jefatura" : null,
+            x.texto,
+            x.desde ? `hace ${duracionCorta(x.desde, new Date(ahoraLectura))}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          pendiente: { id: x.pendienteId, texto: x.texto, tipo: x.tipo },
+          prioritario: marcaPrioritaria.get(x.pendienteId),
+        });
+      }
       for (const x of atorados.prioritariosSinTomar) {
         if (vistos.has(x.pendienteId)) continue;
         vistos.add(x.pendienteId);

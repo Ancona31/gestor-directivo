@@ -368,9 +368,7 @@ export async function yaEnCondicionesAccion(
   clave?: string,
 ): Promise<Resultado<{ actualizacionId: string; cerrados: number }>> {
   if (!UUID.test(estanciaId)) return { ok: false, error: "Paciente desconocido." };
-  return conCaptura((c) =>
-    yaEnCondiciones(c, estanciaId, limpio(nota, 1000), claveValida(clave)),
-  );
+  return conCaptura((c) => yaEnCondiciones(c, estanciaId, limpio(nota, 1000), claveValida(clave)));
 }
 
 export async function deshacerEnCondicionesAccion(actualizacionId: string): Promise<Resultado> {
