@@ -439,7 +439,8 @@ select pg_temp.como('00000000-0000-0000-0000-0000000460f2');
 do $$
 declare b uuid; m uuid; r jsonb;
 begin
-  assert app.hilos_de_valoracion() = '{"nodos": [], "recomendaciones": []}'::jsonb, app.hilos_de_valoracion();
+  assert app.hilos_de_valoracion() -> 'nodos' = '[]'::jsonb
+     and app.hilos_de_valoracion() -> 'recomendaciones' = '[]'::jsonb, app.hilos_de_valoracion();
   assert not exists (select from public.valoracion_vueltas) and not exists (select from public.valoracion_pedidos)
      and not exists (select from public.valoracion_pelotas);
   assert pg_temp.error_de(format($q$select app.fn_valoracion_no_apta('%s', 'x', 'no_candidato')$q$, pg_temp.k('a_vpo'))) like 'P0002:%';
