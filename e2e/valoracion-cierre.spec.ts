@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { esperarHidratacion } from "./apoyo/reposo";
+import { abrirSeccion } from "./apoyo/secciones";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -176,12 +177,13 @@ for (const ancho of [390, 1280] as const) {
       { timeout: 20_000 },
     );
     await page.goto("/hoy");
+    // La línea plegada ya lo dice; adentro, el renglón va en su grupo.
+    await expect(page.locator('[data-seccion="les-falta"] [data-linea]')).toContainText(
+      "3 esperan decisión de jefatura",
+      { timeout: 20_000 },
+    );
+    await abrirSeccion(page, "les-falta");
     const falta = page.getByRole("region", { name: "Les falta algo" });
-    const plegar = falta.locator("[data-les-falta-plegar]");
-    if (await plegar.isVisible()) {
-      await esperarHidratacion(plegar);
-      await plegar.click();
-    }
     await expect(falta.locator(`[data-le-falta="${va}"] [data-pelota='jefatura']`)).toHaveText(
       "Decisión de jefatura",
       { timeout: 20_000 },

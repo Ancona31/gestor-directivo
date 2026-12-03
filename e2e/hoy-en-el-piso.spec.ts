@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { entrarComoResidente, prepararRecienIngresado, sembrarCensoIngreso } from "./apoyo/censo";
 import { relojALas } from "./apoyo/entrega";
+import { abrirSeccion } from "./apoyo/secciones";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase } from "./apoyo/supabase";
 
@@ -29,7 +30,8 @@ test("tarjeta «Ahora», tipos en cero ocultos, listos vacío y buscador", async
   // El marcador «Prioritarios del jefe · Próximamente» de la maqueta no lo ve el personal.
   await expect(page.getByText("Próximamente")).toHaveCount(0);
 
-  // Pendientes por tipo: ningún tipo en cero.
+  // Pendientes por tipo: ningún tipo en cero (se abren las secciones plegadas, como la persona).
+  await abrirSeccion(page, "pendientes", "listos");
   const tipos = page.getByRole("region", { name: "Pendientes del piso" }).getByRole("button");
   expect(await tipos.count()).toBeGreaterThan(0);
   for (const nombreTipo of await tipos.evaluateAll((b) =>
