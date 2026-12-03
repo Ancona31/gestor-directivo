@@ -219,6 +219,7 @@ export function useBorradorAMedias(personalId: string | null): BorradorAMedias |
 }
 
 // ── Buscador de paciente ───────────────────────────────────────────────────────
+const AYUDA_LARGA = "Buscar paciente: nombre, NSS o cama";
 /**
  * Nombre, NSS o cama; los resultados salen justo debajo del campo (arriba de la pantalla, sobre el
  * teclado) y un toque abre la ficha.
@@ -235,6 +236,24 @@ export function BuscadorPaciente({
   const [q, setQ] = useState("");
   const [abierto, setAbierto] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
+  // Si el campo se angosta (escritorio, cuando el encabezado no cabe), la ayuda corta: nunca cortada.
+  const campo = useRef<HTMLInputElement>(null);
+  const [corto, setCorto] = useState(false);
+  useEffect(() => {
+    const el = campo.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const lienzo = document.createElement("canvas").getContext("2d");
+    const medir = () => {
+      const st = getComputedStyle(el);
+      const libre = el.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+      if (!lienzo || libre <= 0) return;
+      lienzo.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+      setCorto(lienzo.measureText(AYUDA_LARGA).width > libre);
+    };
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const resultados = buscarPacientes(pacientes, q);
   const mostrar = abierto && q.trim() !== "";
   useEffect(() => {
@@ -271,7 +290,8 @@ export function BuscadorPaciente({
           enterKeyHint="search"
           autoComplete="off"
           value={q}
-          placeholder="Buscar paciente: nombre, NSS o cama"
+          ref={campo}
+          placeholder={corto ? "Buscar paciente" : AYUDA_LARGA}
           onChange={(e) => {
             setQ(e.currentTarget.value);
             setAbierto(true);
@@ -291,7 +311,7 @@ export function BuscadorPaciente({
               elegir(resultados[0].estancia_id);
             }
           }}
-          className="h-full w-full min-w-0 scroll-mt-28 rounded-full bg-transparent pr-3 pl-9 text-cuerpo text-texto outline-none placeholder:text-texto-secundario lg:text-subencabezado"
+          className="h-full w-full min-w-0 scroll-mt-28 rounded-full bg-transparent pr-3 pl-9 text-cuerpo text-texto outline-none placeholder:text-texto-secundario lg:pr-2 lg:text-subencabezado"
         />
       </label>
       {mostrar ? (

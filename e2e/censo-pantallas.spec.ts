@@ -48,7 +48,7 @@ test("Hoy en el piso muestra las cifras de la semilla", async ({ page }) => {
   expect(hoy.graves.length).toBeGreaterThan(0);
 
   await entrarComo(page, SERVICIO_SEMILLA, "Residente Prueba Uno");
-  await expect(page.getByRole("heading", { level: 1, name: "Hoy en el piso" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Resumen de piso" })).toBeVisible();
   await expect(
     page.getByRole("button", { name: `Pacientes graves: ${hoy.graves.length}` }),
   ).toBeVisible();
@@ -201,7 +201,7 @@ test("el jefe entra a Hoy en el piso y al censo con su cuenta", async ({ page, b
   await entrarJefe(page, browser);
   await page.goto("/hoy");
   await expect(page).toHaveURL(/\/hoy$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Hoy en el piso" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Resumen de piso" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Secciones" });
   // Navegación por bloques: Inicio (el tablero) arriba y el engrane de Configuración al fondo.
   await expect(page.getByRole("link", { name: "Inicio" })).toBeVisible();

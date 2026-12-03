@@ -262,47 +262,58 @@ test.describe("escritorio", () => {
     await expect(vig).not.toHaveAttribute("data-atencion", "");
   });
 
-  test("tablero del jefe: listos, condicionados y la ficha en ese pendiente; el plazo en Configuración", async ({
+  test("Resumen de piso: listos, les falta algo y la ficha en ese pendiente; el plazo en Configuración", async ({
     page,
   }) => {
     const e = await escenario();
     await entrarJefe(page, e.j);
-    // Ocupación y graves siguen siendo el protagonista.
-    // El tablero se transmite al cargar: se espera a que llegue.
-    await expect(page.getByRole("region", { name: "Ocupación y graves" })).toBeVisible({
-      timeout: 30_000,
-    });
-    const t = page.getByRole("region", { name: "Programación" }).filter({ visible: true });
-    await expect(t).toBeVisible();
-    const listos = t.getByRole("group", { name: /Listos para programar/ });
-    const cond = t.getByRole("group", { name: /Programación condicionada/ });
-    await expect(listos.locator("[data-listo-programar]")).toHaveCount(2);
+    // El tablero ya no enlista la programación (2 dic, puntos 28–31): da la cifra con la MISMA
+    // definición de «listo» que Resumen de piso, y la lista vive allá.
+    const cifra = page.locator("[data-bloque='piso'] [data-cifra='por-programar']");
+    await expect(cifra).toContainText("2 de 4", { timeout: 30_000 });
+    await expect(cifra).toContainText("2 les falta algo");
+    await expect(page.locator("[data-condicionado-programar]")).toHaveCount(0);
+    await page.goto("/hoy");
+    const listos = page.getByRole("region", { name: "Listos para programar" });
+    await expect(listos.locator("[data-listo]")).toHaveCount(2);
     await expect(listos).toContainText(e.listo.nombre);
     await expect(listos).toContainText(e.porVencer.nombre);
     await expect(listos).toContainText(DX);
-    // Los condicionados NO van en listos: el vencido (en la lectura) y el condicionado a mano.
+    // Los que no están listos NO van en listos: el vencido (en la lectura) y el condicionado a mano.
     await expect(listos).not.toContainText(e.vencido.nombre);
-    await expect(cond).toContainText("2 condicionados");
-    const c1 = cond.locator(`[data-condicionado-programar="${e.condicionado.programarId}"]`);
-    await expect(c1).toContainText("Falta: Valoración por otro servicio · pidió Anestesiología");
-    await expect(c1).toContainText("Condicionado hace 4 días · por programar desde hace 4 días");
-    // Su faltante pasa del umbral: el renglón lo señala con el tono de atención.
-    await expect(c1.locator("[data-alerta]")).toBeVisible();
+    const cond = page.getByRole("region", { name: "Les falta algo" });
+    // En escritorio empieza plegada en un renglón con su cuenta; se despliega al tocarla.
+    const plegar = cond.locator("[data-les-falta-plegar]");
+    await expect(plegar).toContainText("2 pacientes");
+    await expect(plegar).toContainText("1 pasa del límite");
+    await esperarHidratacion(plegar);
+    await plegar.click();
+    const c1 = cond.locator(`[data-condicionado="${e.condicionado.estanciaId}"]`);
+    await expect(c1).toContainText("Falta: Valoración por otro servicio");
+    await expect(c1).toContainText("Lo pidió Anestesiología");
+    await expect(c1.locator("[data-alerta]")).toHaveText("hace 4 días");
     await expect(cond).toContainText("Laboratorios vencidos: Hb, TP, plaquetas (más de 30 días)");
-    // Del más antiguo al más nuevo.
-    await expect(cond.locator("[data-condicionado-programar]").first()).toContainText(
-      e.condicionado.nombre,
-    );
+    // Del que más lleva al más reciente.
+    await expect(cond.locator("[data-condicionado]").first()).toContainText(e.condicionado.nombre);
     // Pendientes más antiguos: el "Programar" condicionado no se pinta como alerta; su faltante sí.
-    const antiguos = page.getByRole("region", { name: "Pendientes más antiguos" });
-    const prog = antiguos.locator(`[data-pendiente-antiguo="${e.condicionado.programarId}"]`);
+    await expect(page.locator("[data-renglon-antiguos] [data-conteo-alerta]")).toHaveText(
+      "1 con más de 72 h",
+    );
+    await page.goto("/hoy/pendientes");
+    const prog = page.locator(`[data-pendiente-antiguo="${e.condicionado.programarId}"]`);
     await expect(prog).toBeVisible();
     await expect(prog.locator("[data-alerta]")).toHaveCount(0);
-    await expect(antiguos.locator("[data-conteo-alerta]")).toHaveText("1 con más de 72 h");
-    await captura(page, "01-tablero-1440-claro");
+    await captura(page, "01-pendientes-1440-claro");
 
     // Cada renglón abre la ficha en ese pendiente.
-    await c1.getByRole("link").click();
+    await page.goto("/hoy");
+    const cond2 = page.getByRole("region", { name: "Les falta algo" });
+    await esperarHidratacion(cond2.locator("[data-les-falta-plegar]"));
+    await cond2.locator("[data-les-falta-plegar]").click();
+    await cond2
+      .locator(`[data-condicionado="${e.condicionado.estanciaId}"]`)
+      .getByRole("link")
+      .click();
     await expect(page).toHaveURL(
       new RegExp(
         `/censo\\?paciente=${e.condicionado.estanciaId}&pendiente=${e.condicionado.programarId}`,
@@ -329,32 +340,33 @@ test.describe("escritorio", () => {
     expect(psql(`select app.config_censo('${e.j.servicioId}') ->> 'vigencia_labs_dias'`)).toBe(
       "45",
     );
-    await page.goto("/jefatura");
+    await page.goto("/hoy");
     await page.waitForLoadState("load");
-    await expect(
-      page
-        .getByRole("region", { name: "Programación" })
-        .filter({ visible: true })
-        .getByRole("group", { name: /Listos para programar/ }),
-    ).toContainText(e.vencido.nombre, { timeout: 30_000 });
+    await expect(page.getByRole("region", { name: "Listos para programar" })).toContainText(
+      e.vencido.nombre,
+      { timeout: 30_000 },
+    );
   });
 });
 
-test.describe("teléfono del jefe", () => {
-  test("la programación en la versión compacta; cada renglón abre la ficha", async ({
+test.describe("teléfono del residente", () => {
+  test("Resumen de piso: listos y les falta algo a la vista; cada renglón abre la ficha", async ({
     browser,
   }) => {
     const ctx = await contexto(browser, 390, false);
     const page = await ctx.newPage();
     const e = await escenario();
-    await entrarJefe(page, e.j);
-    const t = page.getByRole("region", { name: "Programación" }).filter({ visible: true });
-    await expect(t).toContainText("2 listos · 2 condicionados", { timeout: 30_000 });
-    await expect(t.locator("[data-listo-programar]")).toHaveCount(2);
-    const r = t.locator("[data-listo-programar]").first();
-    const id = await r.getAttribute("data-listo-programar");
+    await page.goto(`/e/${await crearEnlacePersona(e.j.servicioId, e.j.residente)}`);
+    await expect(page).toHaveURL(/\/hoy$/);
+    // En el teléfono «Les falta algo» va desplegada, bajo «Listos para programar».
+    const cond = page.getByRole("region", { name: "Les falta algo" });
+    await expect(cond.locator("[data-condicionado]")).toHaveCount(2, { timeout: 30_000 });
+    const listos = page.getByRole("region", { name: "Listos para programar" });
+    await expect(listos.locator("[data-listo]")).toHaveCount(2);
+    const r = listos.locator("[data-listo]").first();
+    const id = await r.getAttribute("data-listo");
     await r.getByRole("link").click();
-    await expect(page).toHaveURL(new RegExp(`pendiente=${id}`));
+    await expect(page).toHaveURL(new RegExp(`paciente=${id}`));
     await ctx.close();
   });
 });

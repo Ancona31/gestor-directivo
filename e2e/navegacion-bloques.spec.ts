@@ -35,16 +35,24 @@ test.describe("escritorio", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Tablero del servicio" }),
     ).toBeVisible();
-    const protagonista = page.getByRole("region", { name: "Ocupación y graves" });
-    await expect(protagonista).toBeVisible();
-    await expect(protagonista.getByText("Ningún paciente grave.")).toBeVisible();
-    await expect(page.getByText("Aún no se ha entregado ninguna guardia")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Pendientes del piso" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Avisos de acceso" })).toBeVisible();
-    // "Cirugías de hoy" queda oculta hasta que exista Quirófano.
-    await expect(page.getByRole("region", { name: "Cirugías de hoy" })).toHaveCount(0);
-    // Cada tarjeta lleva a su destino.
-    await protagonista.getByRole("link", { name: "Ver en Hoy en el piso" }).click();
+    // Tablero v2 (2 dic, puntos 28–31): «Solo tú lo resuelves» y los cuatro bloques.
+    await expect(page.getByRole("region", { name: "Solo tú lo resuelves" })).toContainText(
+      "Nada por resolver",
+    );
+    const piso = page.getByRole("region", { name: "Piso", exact: true });
+    await expect(piso).toBeVisible();
+    await expect(piso.locator("[data-cifra='graves']")).toContainText("Ninguno");
+    await expect(page.getByRole("region", { name: "Administrativo" })).toBeVisible();
+    // Los que aún no existen: punteados, «En construcción», sin una sola cifra.
+    for (const n of ["Quirófano", "Indicadores"]) {
+      const b = page.getByRole("region", { name: `${n}: en construcción` });
+      await expect(b).toContainText("En construcción");
+      await expect(b).not.toContainText(/\d/);
+    }
+    // Sin listas de pacientes ni pendientes en el tablero.
+    await expect(page.getByRole("region", { name: "Pendientes del piso" })).toHaveCount(0);
+    // Una sola puerta por bloque: Piso lleva a Resumen de piso.
+    await piso.getByRole("link", { name: "Resumen de piso" }).click();
     await expect(page).toHaveURL(/\/hoy$/);
   });
 
@@ -57,11 +65,17 @@ test.describe("escritorio", () => {
     await entrarJefe(page, j);
     const lateral = page.getByRole("navigation", { name: "Secciones" });
     const bloques = page.getByRole("navigation", { name: "Bloque" });
-    // Solo existe Piso: los bloques que aún no existen no se ven.
+    // Solo existe Piso: los demás se ven atenuados, con «pronto», y no son enlaces (decisión 29).
     await expect(bloques.getByRole("link")).toHaveText(["Piso"]);
-    await expect(page.getByText("Quirófano")).toHaveCount(0);
+    await expect(bloques.locator("[data-bloque-pronto]")).toHaveText([
+      "Quirófanopronto",
+      "Administrativopronto",
+      "Indicadorespronto",
+    ]);
+    await expect(lateral.locator("[data-bloque-pronto]")).toHaveCount(3);
+    await expect(lateral.getByRole("link", { name: /Quirófano/ })).toHaveCount(0);
     // Inicio lleva directo a los destinos del piso.
-    for (const n of ["Hoy en el piso", "Censo", "Ingresar", "Entrega de guardia"]) {
+    for (const n of ["Resumen de piso", "Censo", "Ingresar", "Entrega de guardia"]) {
       await expect(lateral.getByRole("link", { name: n, exact: true })).toBeVisible();
     }
     await lateral.getByRole("link", { name: "Censo", exact: true }).click();
@@ -141,7 +155,7 @@ test.describe("escritorio", () => {
     await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
     await expect(page).toHaveURL(/\/hoy$/);
     const lateral = page.getByRole("navigation", { name: "Secciones" });
-    for (const n of ["Hoy en el piso", "Censo", "Ingresar", "Entrega de guardia"]) {
+    for (const n of ["Resumen de piso", "Censo", "Ingresar", "Entrega de guardia"]) {
       await expect(lateral.getByRole("link", { name: n, exact: true })).toBeVisible();
     }
     await expect(page.getByRole("navigation", { name: "Bloque" })).toHaveCount(0);
@@ -171,17 +185,34 @@ test.describe("teléfono", () => {
   }) => {
     const j = await sembrarJefatura();
     await entrarJefe(page, j);
-    await expect(page.getByRole("heading", { level: 1, name: "Tablero" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Tablero del servicio" }),
+    ).toBeVisible();
     // En Inicio no hay pestañas.
     await expect(page.getByRole("navigation", { name: "Secciones" })).toHaveCount(0);
     const pildora = page.getByRole("button", { name: /Bloque: Inicio/ });
     await pildora.click();
     const menu = page.getByRole("menu", { name: "Cambiar de bloque" });
-    await expect(menu.getByRole("menuitem")).toHaveText(["Inicio", "Piso", "Configuración"]);
+    // Los bloques que aún no existen, atenuados con «pronto» y sin navegar (decisión 29).
+    await expect(menu.getByRole("menuitem")).toHaveText([
+      "Inicio",
+      "Piso",
+      "Quirófanopronto",
+      "Administrativopronto",
+      "Indicadorespronto",
+      "Configuración",
+    ]);
+    await expect(menu.getByRole("menuitem", { name: /Quirófano/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await menu.getByRole("menuitem", { name: /Quirófano/ }).dispatchEvent("click");
+    await expect(page).toHaveURL(/\/jefatura$/);
+    await expect(menu).toBeVisible();
     await menu.getByRole("menuitem", { name: "Piso" }).click();
     await expect(page).toHaveURL(/\/hoy$/);
     const pestanas = page.getByRole("navigation", { name: "Secciones" });
-    await expect(pestanas.getByRole("link")).toHaveText(["Hoy", "Censo", "Ingresar", "Más"]);
+    await expect(pestanas.getByRole("link")).toHaveText(["Resumen", "Censo", "Ingresar", "Más"]);
     await page.getByRole("button", { name: /Bloque: Piso/ }).click();
     await page.getByRole("menuitem", { name: "Configuración" }).click();
     await expect(page).toHaveURL(/\/jefatura\/configuracion$/);
@@ -196,7 +227,7 @@ test.describe("teléfono", () => {
     await expect(page).toHaveURL(/\/hoy$/);
     await expect(page.locator("[data-pildora-bloque]")).toHaveCount(0);
     const pestanas = page.getByRole("navigation", { name: "Secciones" });
-    await expect(pestanas.getByRole("link")).toHaveText(["Hoy", "Censo", "Ingresar", "Más"]);
+    await expect(pestanas.getByRole("link")).toHaveText(["Resumen", "Censo", "Ingresar", "Más"]);
     await pestanas.getByRole("link", { name: "Más" }).click();
     await expect(page).toHaveURL(/\/mas$/);
     await expect(page.getByRole("link", { name: "Entrega de guardia" })).toBeVisible();

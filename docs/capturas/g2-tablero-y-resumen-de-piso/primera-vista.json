@@ -1,0 +1,29 @@
+{
+  "resumen-1280-encabezado": {
+    "renglonesSubtitulo": 1,
+    "subtituloTruncado": false,
+    "ayudaBuscador": "Buscar paciente: nombre, NSS o cama",
+    "ayudaCabe": true,
+    "anchoCampo": 324,
+    "anchoAyudaLarga": 273
+  },
+  "resumen-1280x800": {
+    "El piso ahora": true,
+    "Requiere atención": true,
+    "Pendientes del piso": false,
+    "Preparar para mañana": true,
+    "Cómo va la guardia": true,
+    "Listos para programar": true,
+    "Les falta algo": true,
+    "Programados": true,
+    "Salidas": false
+  },
+  "resumen-1280-ventana-encabezado": {
+    "renglonesSubtitulo": 1,
+    "subtituloTruncado": false,
+    "ayudaBuscador": "Buscar paciente",
+    "ayudaCabe": true,
+    "anchoCampo": 234,
+    "anchoAyudaLarga": 273
+  }
+}

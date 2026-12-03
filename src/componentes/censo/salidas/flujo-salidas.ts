@@ -187,7 +187,7 @@ export function pasosGrave(a: Respuestas, pre = "", depende?: string): PasoSalid
     {
       id,
       pregunta: "¿Por qué está grave?",
-      ayuda: "Sale arriba en Hoy en el piso y siempre en la entrega de guardia.",
+      ayuda: "Sale arriba en Resumen de piso y siempre en la entrega de guardia.",
       resumen: "Grave por",
       depende,
       opciones: [

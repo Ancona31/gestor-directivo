@@ -8,7 +8,9 @@ import type { DestinoNavegacion, NombreIcono } from "@/componentes/ui";
  * Médicos y residentes solo tienen el bloque Piso, sin selector, sin Inicio y sin Configuración.
  *
  * Agregar un bloque = declararlo en BLOQUES (orden del selector). Los que aún no existen
- * (Quirófano, Administrativo, Indicadores) no se declaran: quedan ocultos hasta que existan.
+ * (Quirófano, Administrativo, Indicadores) van en BLOQUES_PRONTO: el jefe los ve atenuados, con
+ * «pronto», sin llevar a ningún lado (decisión 29 del 2 dic, que sustituye la del 30-nov de
+ * ocultarlos). Al construir uno, pasa de BLOQUES_PRONTO a BLOQUES.
  * Reglas puras: sin React ni red; las usan los marcos, las pruebas y el proxy.
  */
 
@@ -28,13 +30,21 @@ export interface Bloque {
 
 export const RUTA_INICIO_JEFE = "/jefatura";
 export const RUTA_CONFIGURACION = "/jefatura/configuracion";
-/** Vista completa de los pendientes más antiguos: se abre desde el tablero y es parte de Inicio. */
-export const RUTA_PENDIENTES_ANTIGUOS = "/jefatura/pendientes";
+/** Resumen de piso (antes «Hoy en el piso»; decisión 30 del 2 dic). La ruta se queda: enlaces y PWA. */
+export const RUTA_RESUMEN_PISO = "/hoy";
+/**
+ * Vista completa de los pendientes más antiguos (punto 31 del 2 dic): se mudó del tablero del jefe
+ * a Resumen de piso, para todo el personal. La ruta anterior (/jefatura/pendientes) redirige aquí.
+ */
+export const RUTA_PENDIENTES_ANTIGUOS = "/hoy/pendientes";
+const RUTA_PENDIENTES_ANTIGUOS_ANTERIOR = "/jefatura/pendientes";
+/** Entregas de guardia anteriores, con su detalle (antes solo en el tablero del jefe). */
+export const RUTA_ENTREGAS_ANTERIORES = "/hoy/entregas";
 export const RUTA_MAS = "/mas";
 
 const HOY: DestinoNavegacion = {
-  href: "/hoy",
-  etiqueta: "Hoy en el piso",
+  href: RUTA_RESUMEN_PISO,
+  etiqueta: "Resumen de piso",
   icono: "actividad",
   color: "azul",
   atajo: 1,
@@ -75,7 +85,7 @@ export const BLOQUES: readonly Bloque[] = [
     icono: "cama",
     destinos: [HOY, CENSO, INGRESAR, ENTREGA],
     pestanas: [
-      { ...HOY, etiqueta: "Hoy" },
+      { ...HOY, etiqueta: "Resumen" },
       CENSO,
       INGRESAR,
       { href: RUTA_MAS, etiqueta: "Más", icono: "mas-opciones" },
@@ -85,6 +95,20 @@ export const BLOQUES: readonly Bloque[] = [
 ];
 
 export const BLOQUE_DEL_PERSONAL: Bloque = BLOQUES[0];
+
+/** Un bloque del servicio que aún no existe: se ve atenuado, con «pronto», y no navega. */
+export interface BloquePronto {
+  clave: "quirofano" | "administrativo" | "indicadores";
+  etiqueta: string;
+  icono: NombreIcono;
+}
+
+/** Los que faltan, en el orden de los cuatro bloques del tablero (maqueta tablero-del-servicio v2). */
+export const BLOQUES_PRONTO: readonly BloquePronto[] = [
+  { clave: "quirofano", etiqueta: "Quirófano", icono: "bisturi" },
+  { clave: "administrativo", etiqueta: "Administrativo", icono: "personas" },
+  { clave: "indicadores", etiqueta: "Indicadores", icono: "grafica" },
+];
 
 /** Atajos ⌘/Ctrl 1…4: siempre los destinos del piso, desde cualquier pantalla. */
 export const DESTINOS_CON_ATAJO: DestinoNavegacion[] = BLOQUE_DEL_PERSONAL.destinos;
@@ -126,7 +150,9 @@ function dentro(ruta: string, base: string): boolean {
 /** A qué vista pertenece una ruta (sin consulta ni ancla). */
 export function vistaDeRuta(ruta: string): Vista {
   const r = ruta.split(/[?#]/)[0] || "/";
-  if (r === RUTA_INICIO_JEFE || dentro(r, RUTA_PENDIENTES_ANTIGUOS)) return { tipo: "inicio" };
+  // La ruta anterior de los pendientes antiguos solo redirige a Resumen de piso.
+  if (r === RUTA_INICIO_JEFE || dentro(r, RUTA_PENDIENTES_ANTIGUOS_ANTERIOR))
+    return { tipo: "inicio" };
   if (dentro(r, RUTA_INICIO_JEFE)) return { tipo: "configuracion" };
   const bloque = BLOQUES.find((b) => b.rutas.some((base) => dentro(r, base)));
   return bloque ? { tipo: "bloque", bloque } : { tipo: "bloque", bloque: BLOQUE_DEL_PERSONAL };
@@ -180,10 +206,9 @@ export interface Padre {
 export function padreDeRuta(ruta: string): Padre | null {
   const r = (ruta.split(/[?#]/)[0] || "/").replace(/\/+$/, "") || "/";
   if (r === RUTA_INICIO_JEFE || r === RUTA_CONFIGURACION) return null;
-  if (dentro(r, RUTA_PENDIENTES_ANTIGUOS)) {
-    return r === RUTA_PENDIENTES_ANTIGUOS
-      ? { href: RUTA_INICIO_JEFE, etiqueta: "Inicio", soloTelefono: true }
-      : { href: RUTA_PENDIENTES_ANTIGUOS, etiqueta: "Pendientes", soloTelefono: false };
+  // Lo que cuelga de Resumen de piso vuelve a él en todos los tamaños.
+  if (dentro(r, RUTA_PENDIENTES_ANTIGUOS) || dentro(r, RUTA_ENTREGAS_ANTERIORES)) {
+    return { href: RUTA_RESUMEN_PISO, etiqueta: "Resumen", soloTelefono: false };
   }
   // El destino de Configuración más largo que contiene la ruta (sin el Resumen).
   let destino: DestinoNavegacion | null = null;

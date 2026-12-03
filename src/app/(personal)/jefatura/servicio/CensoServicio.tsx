@@ -229,7 +229,7 @@ export function CensoServicio({
 
       <Lista
         titulo="Pendientes antiguos"
-        pie="Un pendiente que pasa de este tiempo sin resolverse se marca en tu tablero, en la ficha y en Hoy en el piso. Cuenta desde que se pidió: deshacer o volver a pedirlo no lo reinicia."
+        pie="Un pendiente que pasa de este tiempo sin resolverse se marca en la ficha y en Resumen de piso. Cuenta desde que se pidió: deshacer o volver a pedirlo no lo reinicia."
       >
         {[...new Set([...UMBRALES_ANTIGUEDAD, alertaHoras])]
           .sort((a, b) => a - b)

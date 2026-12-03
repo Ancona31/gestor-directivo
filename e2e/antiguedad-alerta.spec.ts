@@ -204,10 +204,15 @@ test.describe("residente", () => {
       cierre_nota: "Repetido",
     });
     expect(x.cerrado_por).toBe(await idDe(e.j.servicioId, e.j.residente));
-    // El residente no ve la lista de anulados (es del jefe) ni la vista de servicio.
+    // El residente no ve la lista de anulados (es del jefe).
     await expect(f.getByRole("button", { name: /^Anulados/ })).toHaveCount(0);
+    // Desde el 2 dic (punto 31; 0370) sí ve «Pendientes más antiguos» de su servicio, en Resumen de
+    // piso; la ruta anterior del jefe lo lleva ahí.
     await page.goto("/jefatura/pendientes");
-    await expect(page).not.toHaveURL(/\/jefatura\/pendientes/);
+    await expect(page).toHaveURL(/\/hoy\/pendientes$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Pendientes más antiguos" }),
+    ).toBeVisible();
   });
 });
 
@@ -217,22 +222,28 @@ test.describe("jefe", () => {
     await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
   });
 
-  test("tablero: los más antiguos con su alerta; la ficha en ese pendiente; vista completa y anulación", async ({
+  test("Resumen de piso: los más antiguos con su alerta; la ficha en ese pendiente; vista completa y anulación", async ({
     page,
   }) => {
     const e = await escenario("Paciente Prueba Tablero");
     await entrarJefe(page, e.j);
-    const tarjeta = page.getByRole("region", { name: "Pendientes más antiguos" });
-    await expect(tarjeta).toBeVisible();
-    // Ocupación y graves siguen siendo el protagonista.
-    await expect(page.getByRole("region", { name: "Ocupación y graves" })).toBeVisible();
-    await expect(tarjeta.locator("[data-conteo-alerta]")).toHaveText("1 con más de 72 h");
-    const primero = tarjeta.getByRole("link").filter({ hasText: e.viejo });
+    // El tablero ya no los enlista (2 dic, puntos 28–31): se mudaron a Resumen de piso.
+    await expect(page.locator("[data-pendiente-antiguo]")).toHaveCount(0);
+    await page.goto("/hoy");
+    const renglon = page.locator("[data-renglon-antiguos]");
+    await expect(renglon.locator("[data-conteo-alerta]")).toHaveText("1 con más de 72 h");
+    await expect(renglon).toContainText("El más viejo, hace 4 días");
+    await renglon.click();
+    await expect(page).toHaveURL(/\/hoy\/pendientes$/);
+    const primero = page
+      .locator("[data-pendiente-antiguo]")
+      .getByRole("link")
+      .filter({ hasText: e.viejo });
     await expect(primero).toContainText("hace 4 días");
     await expect(primero).toContainText(`Lo pidió ${e.j.residente}`);
     await expect(primero.locator("[data-alerta]")).toBeVisible();
     // Del más viejo al más nuevo: la interconsulta va primero.
-    await expect(tarjeta.locator("[data-pendiente-antiguo]").first()).toContainText(e.viejo);
+    await expect(page.locator("[data-pendiente-antiguo]").first()).toContainText(e.viejo);
 
     // Cada renglón abre la ficha en ese pendiente.
     await primero.click();
@@ -279,15 +290,16 @@ test.describe("jefe", () => {
     const otra = await abiertoDe(e.estanciaId, e.viejo);
     expect(otra?.nacio_de).toBe(e.viejoId);
 
-    // Vista completa, filtrable por tipo.
+    // Vista completa, filtrable por tipo (la ruta anterior del jefe redirige aquí).
     await page.goto("/jefatura/pendientes");
+    await expect(page).toHaveURL(/\/hoy\/pendientes$/);
     await expect(
       page.getByRole("heading", { level: 1, name: "Pendientes más antiguos" }),
     ).toBeVisible();
     await expect(page.locator("[data-pendiente-antiguo]").first()).toContainText(e.viejo);
-    // En escritorio un solo "Inicio": el de la barra superior (sin el «‹ Inicio» duplicado).
+    // «‹ Resumen» vuelve a Resumen de piso.
     await expect(
-      page.getByRole("link", { name: "Inicio", exact: true }).filter({ visible: true }),
+      page.getByRole("link", { name: "Resumen", exact: true }).filter({ visible: true }),
     ).toHaveCount(1);
     const filtro = page.getByRole("navigation", { name: "Filtrar por tipo" });
     await filtro.getByRole("link", { name: /^Laboratorios/ }).click();
@@ -318,30 +330,32 @@ test.describe("jefe", () => {
     );
     await expect(lista.first()).toBeVisible();
     // Con 4 días de umbral, la interconsulta (4 días 2 h) sigue en alerta; con 7 días, no.
-    await page.goto("/jefatura");
-    await expect(
-      page.getByRole("region", { name: "Pendientes más antiguos" }).locator("[data-conteo-alerta]"),
-    ).toHaveText("1 con más de 4 días");
+    await page.goto("/hoy");
+    await expect(page.locator("[data-renglon-antiguos] [data-conteo-alerta]")).toHaveText(
+      "1 con más de 4 días",
+    );
     psql(`update public.configuracion_servicio
              set banderas = jsonb_set(banderas, '{censo}', coalesce(banderas -> 'censo', '{}') || '{"alerta_pendiente_horas": 168}')
            where servicio_id = '${e.j.servicioId}'`);
     await page.reload();
-    await expect(
-      page.getByRole("region", { name: "Pendientes más antiguos" }).locator("[data-conteo-alerta]"),
-    ).toHaveText("Ninguno con más de 7 días");
+    await expect(page.locator("[data-renglon-antiguos] [data-conteo-alerta]")).toHaveText(
+      "Ninguno con más de 7 días",
+    );
   });
 });
 
-test.describe("teléfono del jefe", () => {
-  test("el renglón de pendientes antiguos lleva a la vista completa", async ({ browser }) => {
+test.describe("teléfono del residente", () => {
+  test("el renglón de pendientes antiguos de Resumen de piso lleva a la vista completa", async ({
+    browser,
+  }) => {
     const ctx = await contexto(browser, 390, false);
     const page = await ctx.newPage();
     const e = await escenario("Paciente Prueba Telefono");
-    await entrarJefe(page, e.j);
+    await entrarResidente(page, e.j);
     const renglon = page.getByRole("link", { name: /Pendientes más antiguos/ });
     await expect(renglon).toContainText("1 con más de 72 h");
     await renglon.click();
-    await expect(page).toHaveURL(/\/jefatura\/pendientes$/);
+    await expect(page).toHaveURL(/\/hoy\/pendientes$/);
     await expect(page.locator("[data-pendiente-antiguo]").first()).toContainText(e.viejo);
     await ctx.close();
   });

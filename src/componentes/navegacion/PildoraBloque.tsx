@@ -4,6 +4,7 @@ import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { clases, Icono, Popover, useNavegar, type NombreIcono } from "@/componentes/ui";
 import {
   BLOQUES,
+  BLOQUES_PRONTO,
   RUTA_CONFIGURACION,
   RUTA_INICIO_JEFE,
   iconoVista,
@@ -15,13 +16,15 @@ interface Opcion {
   clave: string;
   etiqueta: string;
   icono: NombreIcono;
-  href: string;
+  /** null: bloque que aún no existe («pronto»): atenuado y sin navegar. */
+  href: string | null;
   actual: boolean;
 }
 
 /**
  * Teléfono del jefe (como .blk-pill y .menu de navegacion-bloques.html): píldora de vidrio con el
- * bloque actual; al tocarla, un menú con Inicio, los bloques que existen y Configuración. Las
+ * bloque actual; al tocarla, un menú con Inicio, los bloques que existen, los que aún no (atenuados,
+ * «pronto», sin navegar; decisión 29 del 2 dic) y Configuración. Las
  * pestañas de abajo cambian según el bloque. Teclado: flechas, Inicio/Fin y Escape.
  */
 export function PildoraBloque({ activo }: { activo: string }) {
@@ -46,6 +49,13 @@ export function PildoraBloque({ activo }: { activo: string }) {
       icono: b.icono,
       href: b.destinos[0].href,
       actual: vista.tipo === "bloque" && vista.bloque.clave === b.clave,
+    })),
+    ...BLOQUES_PRONTO.map((b) => ({
+      clave: b.clave,
+      etiqueta: b.etiqueta,
+      icono: b.icono,
+      href: null,
+      actual: false,
     })),
     "separador",
     {
@@ -124,18 +134,26 @@ export function PildoraBloque({ activo }: { activo: string }) {
               type="button"
               role="menuitem"
               aria-current={o.actual ? "true" : undefined}
+              aria-disabled={o.href === null ? "true" : undefined}
+              data-bloque-pronto={o.href === null ? o.clave : undefined}
               onClick={() => {
+                if (o.href === null) return;
                 cerrar(false);
                 if (!o.actual) navegar(o.href, "pestana");
               }}
               className={clases(
-                "flex min-h-[42px] w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-[0.9375rem] text-texto outline-none focus-visible:bg-relleno-fuerte active:bg-relleno-fuerte [@media(hover:hover)]:hover:bg-relleno-suave",
+                "flex min-h-[42px] w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-[0.9375rem] outline-none focus-visible:bg-relleno-fuerte",
+                o.href === null
+                  ? "cursor-default text-texto-terciario"
+                  : "text-texto active:bg-relleno-fuerte [@media(hover:hover)]:hover:bg-relleno-suave",
                 o.actual && "font-semibold",
               )}
             >
               <Icono nombre={o.icono} tamano={20} />
               <span className="min-w-0 flex-1">{o.etiqueta}</span>
-              {o.actual ? (
+              {o.href === null ? (
+                <small className="text-[0.75rem] font-semibold">pronto</small>
+              ) : o.actual ? (
                 <Icono nombre="cheque" tamano={18} grosor={2.4} className="text-sistema-azul" />
               ) : null}
             </button>

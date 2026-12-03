@@ -34,6 +34,8 @@ import {
   queYDonde,
   type SalidaDeUnidad,
   condicionProgramar,
+  duracionCorta,
+  haceCuanto,
   ETIQUETA_TAREA_PREPARACION,
   ETIQUETA_VIA,
   esPendienteDeDiagnostico,
@@ -41,6 +43,8 @@ import {
   textoPendiente,
   type GrupoPendiente,
   type HoyEnElPisoCrudo,
+  type PendientesAntiguos,
+  type RenglonProgramacion,
   type TareaPreparacion,
   type TipoPendiente,
   type TipoPendienteConFoto,
@@ -52,8 +56,15 @@ import {
   miPapelEnLaEntrega,
   veNoSeEntrego,
 } from "@/lib/dominio/hoy/piso";
-import type { DiaProgramado, ListoParaProgramar } from "@/lib/dominio/hoy/programacion";
+import {
+  faltaParaProgramar,
+  type DiaProgramado,
+  type ListoParaProgramar,
+} from "@/lib/dominio/hoy/programacion";
 import { estadoDeLaEntrega } from "@/lib/dominio/tablero";
+import { RUTA_ENTREGAS_ANTERIORES, RUTA_PENDIENTES_ANTIGUOS } from "@/lib/navegacion/bloques";
+import { FallaLectura } from "../jefatura/_componentes/FallaLectura";
+import { textoEnAlerta } from "../_piso/PendientesAntiguos";
 import { textoAusencia } from "@/lib/dominio/plantilla";
 import { pendienteConFoto } from "../_piso/FotoDePendiente";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
@@ -128,7 +139,7 @@ interface DefLista {
 /** Pendientes que tienen su propia operación: no se resuelven con ✓ desde la lista. */
 const SIN_TOQUE: Grupo[] = ["otro_servicio", "tercer_nivel", "sin_actualizar_hoy", "programar"];
 
-/** Cuántos «Listos para programar» se ven antes de «y N más». */
+/** Cuántos «Listos para programar» (y «Les falta algo») se ven antes de «y N más». */
 const LISTOS_A_LA_VISTA = 4;
 
 const TAREAS: TareaPreparacion[] = [
@@ -154,6 +165,13 @@ export interface PropsHoy {
   miId?: string | null;
   /** Listos sin fecha, con los días que llevan listos (armado en el servidor). */
   listos?: ListoParaProgramar[];
+  /**
+   * «Les falta algo» (programación condicionada, mudada del tablero del jefe; punto 31 del 2 dic):
+   * sin fecha y aún no listos, con qué falta, quién lo pidió y desde cuándo (armado en el servidor).
+   */
+  lesFalta?: RenglonProgramacion[];
+  /** Pendientes más antiguos del servicio (0370); null si no se pudieron leer. */
+  antiguos?: PendientesAntiguos | null;
   /** Cirugías con fecha, por día (armado en el servidor). */
   programados?: { total: number; dias: DiaProgramado[] };
 }
@@ -191,6 +209,8 @@ function Contenido({
   rol = esJefe ? "jefe" : null,
   miId = null,
   listos = [],
+  lesFalta = [],
+  antiguos,
   programados = { total: 0, dias: [] },
 }: PropsHoy) {
   const piso = usePiso();
@@ -199,6 +219,10 @@ function Contenido({
   const [lista, setLista] = useState<string | null>(null);
   // «Listos para programar»: los 4 que más llevan esperando y «y N más» que despliega el resto.
   const [todosLosListos, setTodosLosListos] = useState(false);
+  // «Les falta algo»: en el teléfono, 4 y «y N más»; en escritorio empieza plegada en un renglón
+  // con su cuenta (así «Programados» sigue a la vista a 1280 × 800) y se despliega al tocarla.
+  const [lesFaltaAbierta, setLesFaltaAbierta] = useState(false);
+  const [todosLesFalta, setTodosLesFalta] = useState(false);
   const [activa, setActiva] = useState<string | null>(pacienteInicial);
   const porId = useMemo(
     () => new Map(censo.pacientes.map((p) => [p.estancia_id, p])),
@@ -278,6 +302,10 @@ function Contenido({
         faltaProtocolo: p.pendientes
           .filter((x) => PENDIENTES_PROTOCOLO.includes(x.tipo))
           .map((x) => enFrase(textoPendiente(x).split(" · ")[0])),
+        faltaParaProgramar:
+          p.programar && condicionProgramar(p.programar).condicion !== "listo"
+            ? faltaParaProgramar(p.programar)
+            : undefined,
       })),
     [censo.pacientes],
   );
@@ -966,6 +994,123 @@ function Contenido({
     </Seccion>
   );
 
+  const ahoraLectura = hoy.generado_en;
+  const masAntiguoLesFalta = lesFalta[0];
+  const enAlertaLesFalta = lesFalta.filter((r) => r.faltanteEnAlerta).length;
+  const bloqueLesFalta = lesFalta.length ? (
+    <Seccion titulo="Les falta algo" clave="les-falta" aparte={`${lesFalta.length} aún no listos`}>
+      <div className={clases(TARJETA, "flex flex-col overflow-hidden")}>
+        {/* Escritorio: plegada en un renglón con su cuenta; se despliega al tocarla. */}
+        <button
+          type="button"
+          data-les-falta-plegar=""
+          aria-expanded={lesFaltaAbierta}
+          aria-controls="les-falta-lista"
+          onClick={() => setLesFaltaAbierta((v) => !v)}
+          className={clases(
+            "hidden w-full items-center gap-2.5 px-3 py-1.5 text-left text-pie lg:flex",
+            lesFaltaAbierta && "border-b border-separador",
+          )}
+        >
+          <span
+            className="shrink-0 text-texto-secundario"
+            title={
+              masAntiguoLesFalta
+                ? `El que más lleva: ${masAntiguoLesFalta.nombre}, ${haceCuanto(masAntiguoLesFalta.desde, ahoraLectura)}`
+                : undefined
+            }
+          >
+            <b className="font-semibold whitespace-nowrap text-texto">
+              {plural(lesFalta.length, "paciente", "pacientes")}
+            </b>
+          </span>
+          {enAlertaLesFalta ? (
+            <span className="min-w-0 flex-1 truncate font-semibold text-naranja-texto">
+              {enAlertaLesFalta} {enAlertaLesFalta === 1 ? "pasa" : "pasan"} del límite
+            </span>
+          ) : null}
+          <span className="ml-auto shrink-0 font-semibold text-acento">
+            {lesFaltaAbierta ? "Ver menos" : "Ver"}
+          </span>
+          <Icono
+            nombre={lesFaltaAbierta ? "chevron-arriba" : "chevron-abajo"}
+            tamano={14}
+            grosor={2.4}
+            className="shrink-0 text-acento"
+          />
+        </button>
+        <ul
+          id="les-falta-lista"
+          role="list"
+          aria-label="Les falta algo"
+          className={clases("flex list-none flex-col pl-0", !lesFaltaAbierta && "lg:hidden")}
+        >
+          {(todosLesFalta ? lesFalta : lesFalta.slice(0, LISTOS_A_LA_VISTA)).map((r) => (
+            <li
+              key={r.pendienteId}
+              data-condicionado={r.estanciaId}
+              className="relative after:absolute after:right-0 after:bottom-0 after:left-[4.4rem] after:h-px after:bg-separador after:content-[''] last:after:hidden lg:after:left-14"
+            >
+              <EnlaceTransicion
+                href={r.ruta}
+                aria-label={`${r.cama ? `Cama ${r.cama}` : "Sin cama"}, ${r.nombre}. Falta ${r.falta}${r.pidio ? `, lo pidió ${r.pidio}` : ""}. Desde hace ${duracionCorta(r.desde, ahoraLectura)}${r.faltanteEnAlerta ? ", pasa del límite" : ""}.`}
+                className="flex items-center gap-3 px-3.5 py-2.5 lg:px-3 lg:py-1.5"
+              >
+                <CajaCama cama={r.cama} ajena={r.camaAjena} tamano="chico" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-encabezado font-semibold text-texto lg:text-subencabezado">
+                    {r.nombre}
+                  </span>
+                  <span className="text-subencabezado text-texto lg:line-clamp-2 lg:text-pie">
+                    Falta: {r.falta}
+                  </span>
+                  {r.pidio ? (
+                    <span className="text-subencabezado text-texto-secundario lg:text-pie">
+                      Lo pidió {r.pidio}
+                    </span>
+                  ) : null}
+                </span>
+                <span
+                  data-alerta={r.faltanteEnAlerta ? "" : undefined}
+                  className={clases(
+                    "shrink-0 text-right text-pie whitespace-nowrap tabular-nums",
+                    r.faltanteEnAlerta ? "font-bold text-naranja-texto" : "text-texto-secundario",
+                  )}
+                >
+                  {haceCuanto(r.desde, ahoraLectura)}
+                </span>
+                <Icono
+                  nombre="chevron-derecha"
+                  tamano={14}
+                  grosor={2.4}
+                  className="shrink-0 text-texto-terciario lg:hidden"
+                />
+              </EnlaceTransicion>
+            </li>
+          ))}
+          {lesFalta.length > LISTOS_A_LA_VISTA ? (
+            <li>
+              <button
+                type="button"
+                data-mas-les-falta=""
+                aria-expanded={todosLesFalta}
+                onClick={() => setTodosLesFalta((v) => !v)}
+                className="flex w-full items-center gap-1.5 border-t border-separador px-3.5 py-2.5 text-left text-subencabezado font-semibold text-acento lg:px-3 lg:py-1.5 lg:text-pie"
+              >
+                {todosLesFalta ? "Ver menos" : `y ${lesFalta.length - LISTOS_A_LA_VISTA} más`}
+                <Icono
+                  nombre={todosLesFalta ? "chevron-arriba" : "chevron-abajo"}
+                  tamano={14}
+                  grosor={2.4}
+                />
+              </button>
+            </li>
+          ) : null}
+        </ul>
+      </div>
+    </Seccion>
+  ) : null;
+
   // El piso ahora: ocupación, guardia de hoy y entrega (una franja en escritorio).
   const camas = ocupacion?.camas_censables ?? null;
   const pct = ocupacion?.carga_real_pct ?? ocupacion?.porcentaje ?? null;
@@ -1042,6 +1187,17 @@ function Contenido({
     </div>
   );
   const mostrarEntrega = entregaEstado && (!entregaEstado.noSeEntrego || verNoSeEntrego);
+  const enlaceEntregasAnteriores = (
+    <EnlaceTransicion
+      href={RUTA_ENTREGAS_ANTERIORES}
+      transicion="avanzar"
+      data-entregas-anteriores=""
+      className="mt-1 inline-flex items-center gap-0.5 font-semibold text-acento"
+    >
+      Entregas anteriores
+      <Icono nombre="chevron-derecha" tamano={12} grosor={2.4} />
+    </EnlaceTransicion>
+  );
   const celdaGuardia = (
     <div
       data-guardia-hoy={g?.guardia?.nombre ?? ""}
@@ -1053,13 +1209,17 @@ function Contenido({
       <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--color-sistema-indigo)] text-encabezado font-bold text-white lg:size-7">
         {g?.guardia?.nombre?.slice(0, 2) ?? "—"}
       </span>
-      <span className="min-w-0 text-subencabezado text-texto-secundario lg:text-pie">
+      <span className="flex min-w-0 flex-col items-start text-subencabezado text-texto-secundario lg:text-pie">
         <b className="block font-semibold text-texto">Guardia de hoy</b>
-        {g?.guardia
-          ? g.cubren.length
-            ? g.cubren.map((c) => (c.grado ? `${c.nombre} (${c.grado})` : c.nombre)).join(", ")
-            : "Nadie la cubre"
-          : "Sin rol de guardias"}
+        <span>
+          {g?.guardia
+            ? g.cubren.length
+              ? g.cubren.map((c) => (c.grado ? `${c.nombre} (${c.grado})` : c.nombre)).join(", ")
+              : "Nadie la cubre"
+            : "Sin rol de guardias"}
+        </span>
+        {/* Sin celda de la entrega, el historial sigue a un toque desde aquí. */}
+        {mostrarEntrega ? null : enlaceEntregasAnteriores}
       </span>
     </div>
   );
@@ -1077,7 +1237,7 @@ function Contenido({
         color={entregaEstado.cerrada ? "verde" : entregaEstado.noSeEntrego ? "naranja" : "azul"}
         className="size-[22px]! rounded-[6px]! [&_svg]:size-3.5"
       />
-      <span className="min-w-0 flex-1 text-subencabezado text-texto-secundario lg:text-pie">
+      <span className="flex min-w-0 flex-1 flex-col items-start text-subencabezado text-texto-secundario lg:text-pie">
         <b
           className={clases(
             "block font-semibold",
@@ -1095,6 +1255,8 @@ function Contenido({
           : entregaEstado.noSeEntrego
             ? `Le tocaba a la Guardia ${entregaEstado.laCierra}`
             : `La cierra la Guardia ${entregaEstado.laCierra}${e?.limite ? ` · hasta las ${hora(e.limite)}` : ""}`}
+        {/* La anterior y su detalle (antes solo en el tablero del jefe; 2 dic, puntos 28–31). */}
+        {enlaceEntregasAnteriores}
       </span>
       {!entregaEstado.cerrada && !entregaEstado.noSeEntrego && entregaVisible ? (
         <span className="inline-flex items-center gap-1 rounded-full bg-acento-suave px-2 py-0.5 text-pie font-semibold text-acento lg:hidden">
@@ -1121,6 +1283,46 @@ function Contenido({
       </div>
     </Seccion>
   );
+
+  // «Pendientes más antiguos» (punto 31 del 2 dic): cuántos pasan del umbral del servicio y la
+  // lista completa (/hoy/pendientes), junto a los pendientes por tipo. Sin pendientes, no se pinta.
+  const masViejo = antiguos?.lista[0];
+  const renglonAntiguos =
+    antiguos === null ? (
+      <div className={clases(TARJETA, "px-3.5 py-2.5")} data-antiguos-falla="">
+        <FallaLectura que="los pendientes más antiguos" />
+      </div>
+    ) : antiguos && masViejo ? (
+      <EnlaceTransicion
+        href={RUTA_PENDIENTES_ANTIGUOS}
+        transicion="avanzar"
+        data-renglon-antiguos=""
+        className={clases(TARJETA, "flex items-center gap-2.5 px-3 py-2.5 lg:py-2")}
+      >
+        <IconoRecuadro
+          icono="reloj"
+          color={antiguos.enAlerta ? "naranja" : "gris"}
+          className="size-[22px]! rounded-[6px]! [&_svg]:size-3.5"
+        />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-pie font-semibold text-texto">Pendientes más antiguos</span>
+          <span
+            data-conteo-alerta={antiguos.enAlerta}
+            className={clases(
+              "truncate text-pie",
+              antiguos.enAlerta ? "font-semibold text-naranja-texto" : "text-texto-secundario",
+            )}
+          >
+            {textoEnAlerta(antiguos)}
+          </span>
+          <span className="truncate text-pie text-texto-secundario">
+            El más viejo, {haceCuanto(masViejo.nacio_en, antiguos.generadoEn)}
+          </span>
+        </span>
+        <span className="shrink-0 text-pie font-semibold text-acento">Ver todos</span>
+        <Icono nombre="chevron-derecha" tamano={14} grosor={2.4} className="shrink-0 text-acento" />
+      </EnlaceTransicion>
+    ) : null;
 
   const bloquePendientes = (
     <Seccion titulo="Pendientes del piso" clave="pendientes" aparte="por tipo">
@@ -1165,6 +1367,7 @@ function Contenido({
           Sin pendientes abiertos en el piso.
         </p>
       )}
+      {renglonAntiguos}
     </Seccion>
   );
 
@@ -1441,7 +1644,7 @@ function Contenido({
         className="flex flex-1 flex-col max-lg:pr-0!"
       >
         <Pantalla
-          titulo="Hoy en el piso"
+          titulo="Resumen de piso"
           ancho="amplio"
           compactoEscritorio
           aLaDerecha={<BuscadorPaciente pacientes={censo.pacientes} alElegir={abrirFicha} />}
@@ -1473,11 +1676,11 @@ function Contenido({
           }
           subtitulo={
             <>
-              <span className="block text-pie font-semibold lg:inline lg:text-subencabezado">
-                {servicio}
-              </span>
-              <span className="max-lg:hidden"> · </span>
-              {fechaLarga(hoy.generado_en)} · {plural(n, "paciente", "pacientes")} en el servicio
+              {/* En escritorio el servicio ya está arriba de la barra lateral: el subtítulo cabe
+                  en un renglón junto al buscador y la entrega (1280 px, con la ventana abierta). */}
+              <span className="block text-pie font-semibold lg:hidden">{servicio}</span>
+              {fechaLarga(hoy.generado_en)} · {plural(n, "paciente", "pacientes")}
+              <span className="lg:hidden"> en el servicio</span>
             </>
           }
         >
@@ -1494,10 +1697,10 @@ function Contenido({
                   : "lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]",
               )}
             >
-              <div className="order-3 lg:order-none lg:col-span-full">{bloquePiso}</div>
+              <div className="order-4 lg:order-none lg:col-span-full">{bloquePiso}</div>
               <div className="contents lg:flex lg:flex-col lg:gap-3">
                 <div className="order-1">{bloqueAtencion}</div>
-                <div className="order-4">{bloquePendientes}</div>
+                <div className="order-5">{bloquePendientes}</div>
               </div>
               <div
                 className={clases(
@@ -1506,10 +1709,10 @@ function Contenido({
                 )}
               >
                 <div className={clases("contents", tres && "xl:flex xl:flex-col xl:gap-3")}>
-                  <div className={clases("order-7 lg:order-2", tres && "xl:order-none")}>
+                  <div className={clases("order-8 lg:order-3", tres && "xl:order-none")}>
                     {bloqueManana}
                   </div>
-                  <div className={clases("order-5 lg:order-4", tres && "xl:order-none")}>
+                  <div className={clases("order-6 lg:order-5", tres && "xl:order-none")}>
                     {bloqueGuardia}
                   </div>
                 </div>
@@ -1517,10 +1720,16 @@ function Contenido({
                   <div className={clases("order-2 lg:order-1", tres && "xl:order-none")}>
                     {bloqueListos}
                   </div>
-                  <div className={clases("order-8 lg:order-3", tres && "xl:order-none")}>
+                  {/* «Les falta algo» inmediatamente bajo «Listos para programar» (punto 31). */}
+                  {bloqueLesFalta ? (
+                    <div className={clases("order-3 lg:order-2", tres && "xl:order-none")}>
+                      {bloqueLesFalta}
+                    </div>
+                  ) : null}
+                  <div className={clases("order-9 lg:order-4", tres && "xl:order-none")}>
                     {bloqueProgramados}
                   </div>
-                  <div className={clases("order-6 lg:order-5", tres && "xl:order-none")}>
+                  <div className={clases("order-7 lg:order-6", tres && "xl:order-none")}>
                     {bloqueSalidas}
                   </div>
                 </div>
@@ -1556,7 +1765,7 @@ function Contenido({
         {def ? <ListaModal def={def} porId={porId} alAbrir={abrirFicha} /> : null}
       </Modal>
 
-      <PanelFicha p={elegido} alCerrar={() => setActiva(null)} volverEtiqueta="Hoy" />
+      <PanelFicha p={elegido} alCerrar={() => setActiva(null)} volverEtiqueta="Resumen" />
     </>
   );
 }
