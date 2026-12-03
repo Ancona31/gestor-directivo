@@ -39,3 +39,9 @@ Dicho por Ángel el 3 de diciembre de 2026, al probar staging. Es de los flujos 
 
 ## Pendiente
 Ángel pidió una propuesta de flujo pensada con calma (agente con contexto limpio). Nada de esto se construye hasta que la apruebe.
+
+## Criterio de diseño (3 dic)
+Dicho por Ángel después de encargar la propuesta:
+- **No se recortan ramas del flujo para ahorrar toques.** Capturar las decisiones es parte del trabajo; lo que se busca es sistematizar y automatizar el flujo completo, con todas sus ramificaciones.
+- La herramienta existe para ir **dirigiendo al médico paso a paso**: un residente de unos 25 años, sin dormir ni comer, que lleva él solo los pendientes de unos 40 pacientes. Él es el cuello de botella y no se puede ampliar («no podemos mejorar el hardware; hay que optimizar el programa»).
+- Por tanto: **cada pantalla hace una sola pregunta clara, con opciones grandes, y la aplicación decide sola el siguiente paso** (qué pendiente nace, a quién se reinterconsulta, cuándo vuelve la revaloración). El residente no debe tener que recordar ni decidir la logística. Se optimiza la carga mental y el olvido, no el número de toques. Los toques se siguen contando, pero como dato, no como motivo para quitar ramas.
