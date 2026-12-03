@@ -67,7 +67,7 @@ export function lineaDelTiempo(p: {
   if (t === "pedir") return "Falta pedir";
   if (t !== "recabar") return null;
   const desde = haceCuanto(desdeDelTiempo(p));
-  return p.solicitud ? `${detalleSolicitud(p.solicitud)} · ${desde}` : `Pedido ${desde}`;
+  return p.solicitud ? `${detalleSolicitud(p.solicitud)} · pedida ${desde}` : `Pedido ${desde}`;
 }
 
 const FRASES_OTRO = ["Hecho, sin novedad", "Se habló con el familiar", "No fue posible: "];

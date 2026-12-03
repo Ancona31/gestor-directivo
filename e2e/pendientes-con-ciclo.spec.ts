@@ -462,6 +462,14 @@ test("capturas: pedir, recabar, cierre, «Otro», asignar y lo atorado a 390 y 1
     await e.crear("otro", "Hablar con el familiar: no hay material");
     const d = await dispositivoDe(e.j.servicioId, e.j.residente);
     await d.schema("app").rpc("fn_pendiente_solicitar", { p_pendiente: tele });
+    const em = await d.schema("app").rpc("fn_emitir_formato", {
+      p_estancia: e.estanciaId,
+      p_formato: "transfusion",
+      p_contenido: { producto: "concentrado", paquetes: 2 },
+      p_pendiente: sangre,
+      p_clave: randomUUID(),
+    } as never);
+    if (em.error) throw new Error(em.error.message);
     const ctx = await navegador.newContext({
       ...(telefono ? iphone : {}),
       baseURL: `http://127.0.0.1:${process.env.E2E_PUERTO ?? 3100}`,
@@ -486,13 +494,6 @@ test("capturas: pedir, recabar, cierre, «Otro», asignar y lo atorado a 390 y 1
     await hoja.getByRole("button", { name: "Ya la entregué sin imprimir" }).click();
     await expect(hoja).toBeHidden();
     await foto(page, `${n}-aviso-con-deshacer`);
-    await d.schema("app").rpc("fn_emitir_formato", {
-      p_estancia: e.estanciaId,
-      p_formato: "transfusion",
-      p_contenido: { producto: "concentrado", paquetes: 2 },
-      p_pendiente: sangre,
-      p_clave: randomUUID(),
-    } as never);
     await page.reload();
     const f2 = await ficha(page, e);
     await renglon(f2, sangre).click();
