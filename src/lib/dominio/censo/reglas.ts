@@ -7,6 +7,7 @@ import { CONFIG_CENSO_FABRICA, type ConfigCenso } from "./config";
 import type {
   ContextoLaboratorio,
   EstadoEstancia,
+  EstadoVisible,
   EstudioLab,
   LabsVigentes,
   ViaIngreso,
@@ -270,11 +271,85 @@ export function estadoEfectivo(
   return estado;
 }
 
+/**
+ * «Recién ingresado» caduca (Ángel, 3 dic): solo se ve así durante las primeras
+ * `recien_ingresado_horas` (de fábrica 12) desde su ingreso; pasadas, el mismo paciente —protocolo
+ * incompleto— se ve «Completar protocolo» (`en_protocolo`). Con el protocolo completo la base ya lo
+ * pasó a «Listo para programar» (app.recalcular_estado al capturar, y cada hora), así que aquí
+ * solo cambia lo que se ve: nada se guarda, no hay tarea de reloj ni filas en el historial. Las
+ * horas son transcurridas (no dependen de la zona horaria). Recibe el estado ya efectivo.
+ */
+export function estadoVisible(
+  efectivo: EstadoEstancia,
+  ingresoEn: string,
+  ahora: Date,
+  horas: number = CONFIG_CENSO_FABRICA.recien_ingresado_horas,
+): EstadoVisible {
+  if (efectivo === "recien_ingresado" && ahora.getTime() - ms(ingresoEn) >= horas * HORA_MS) {
+    return "en_protocolo";
+  }
+  return efectivo;
+}
+
+/**
+ * Alta demorada automática (Ángel, 3 dic: «cuando pongan listo para alta, y ese listo para alta
+ * dura más de 24 horas, eso prácticamente es una alta demorada»): un listo para alta por más de
+ * `alerta_listo_alta_dias` (de fábrica 1 día) sin egresar se ve «Alta demorada». La prealta vencida
+ * es listo para alta desde que venció. No se guarda (igual que app.estado_vigente, 0422); la causa
+ * se anota aparte («¿Por qué no se ha ido?»).
+ */
+export function altaDemoradaDesde(
+  f: { estado: EstadoEstancia; estado_desde: string; prealta_hasta: string | null },
+  ahora: Date,
+  horasDemora: number = CONFIG_CENSO_FABRICA.alerta_listo_alta_dias * 24,
+): Date | null {
+  const listoDesde =
+    f.estado === "listo_para_alta"
+      ? ms(f.estado_desde)
+      : f.estado === "prealta" && f.prealta_hasta && ms(f.prealta_hasta) <= ahora.getTime()
+        ? ms(f.prealta_hasta)
+        : null;
+  if (listoDesde === null) return null;
+  const limite = listoDesde + horasDemora * HORA_MS;
+  return limite <= ahora.getTime() ? new Date(limite) : null;
+}
+
+/**
+ * Estado de una fila del censo como se ve (una sola regla para todas las vistas): el efectivo,
+ * la alta demorada automática y «Completar protocolo».
+ */
+export function estadoDelPaciente(
+  f: {
+    estado: EstadoEstancia;
+    prealta_hasta: string | null;
+    ingreso_en: string;
+    estado_desde: string;
+    semaforo?: { color: string } | null;
+    estado_manual?: boolean | null;
+  },
+  ahora: Date,
+  horas: number = CONFIG_CENSO_FABRICA.recien_ingresado_horas,
+  horasDemora: number = CONFIG_CENSO_FABRICA.alerta_listo_alta_dias * 24,
+): EstadoVisible {
+  if (altaDemoradaDesde(f, ahora, horasDemora)) return "alta_demorada";
+  return estadoVisible(
+    estadoEfectivo(f.estado, f.prealta_hasta, ahora, f.semaforo, f.estado_manual),
+    f.ingreso_en,
+    ahora,
+    horas,
+  );
+}
+
+/** El estado que la base guarda detrás del visible («Completar protocolo» es un recién ingresado). */
+export function estadoGuardado(e: EstadoVisible): EstadoEstancia {
+  return e === "en_protocolo" ? "recien_ingresado" : e;
+}
+
 export type AlertaTiempo = "listo_para_alta_prolongado" | "en_evolucion_prolongado";
 
 /** Parpadeo por demasiados días en "listo para alta" (> 1) o "en evolución" (> 3). */
 export function alertaTiempoEnEstado(
-  estado: EstadoEstancia,
+  estado: EstadoVisible,
   estadoDesde: string,
   ahora: Date,
   cfg: ConfigCenso = CONFIG_CENSO_FABRICA,

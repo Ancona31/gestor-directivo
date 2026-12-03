@@ -28,7 +28,7 @@ import {
   textoLaboratorio,
   textoPendiente,
   type DecisionPendiente,
-  type EstadoEstancia,
+  type EstadoVisible,
   type FilaCenso,
   type MedioEgreso,
   type SalidaOperado,
@@ -731,10 +731,12 @@ export function textoGuardarSalida(a: Respuestas): string {
 export interface PendienteParaEgreso {
   id: string;
   texto: string;
+  /** Del protocolo prequirúrgico: si se va sin operarse, se cierra solo (no se pregunta). */
+  protocolo?: boolean;
 }
 
 export interface ContextoEgreso {
-  estado: EstadoEstancia;
+  estado: EstadoVisible;
   ambulanciaSugerida: boolean;
   /** "Fractura de cadera" para la línea "Sugerido por su diagnóstico". */
   diagnostico: string;
@@ -745,6 +747,26 @@ export interface ContextoEgreso {
   ingresoEn?: string;
   /** Reloj del embudo (al abrirlo): las horas relativas y «Ahora» salen de aquí. */
   ahora?: Date;
+  /** Protocolo prequirúrgico abierto y sin operarse (candado de alta, 0421). */
+  protocoloPendiente?: boolean;
+  /** Entrada directa con el tipo ya elegido («Alta voluntaria» del menú «Más», 0421). */
+  tipoInicial?: "alta_voluntaria" | "traslado" | null;
+}
+
+/**
+ * ¿Este egreso cierra el protocolo como «se va sin operarse»? Alta voluntaria y traslado, sí (su
+ * tipo es el motivo); alta, cuando se eligió «manejo conservador». Devuelve el motivo o null.
+ */
+export function sinCirugiaDelEgreso(a: Respuestas, c: ContextoEgreso): MotivoSinCirugia | null {
+  if (!c.protocoloPendiente) return null;
+  if (a.tipo === "alta_voluntaria" || a.tipo === "traslado") return a.tipo;
+  if (a.tipo === "alta" && a.sin_cirugia === "manejo_conservador") return "manejo_conservador";
+  return null;
+}
+
+/** Pendientes que pregunta el egreso: sin los del protocolo si se cierran por «sin operarse». */
+function pendientesDelEgreso(a: Respuestas, c: ContextoEgreso): readonly PendienteParaEgreso[] {
+  return sinCirugiaDelEgreso(a, c) ? c.pendientes.filter((p) => !p.protocolo) : c.pendientes;
 }
 
 /** Hora del egreso: «Ahora» por omisión (no se pregunta; se corrige desde el resumen). */
@@ -754,7 +776,12 @@ export const AHORA_EGRESO = "ahora";
  * Tipo de egreso precargado: el paciente ya está para irse (el tipo es Alta y no se pregunta). La
  * hora va siempre precargada en «Ahora»: el caso común no suma toques.
  */
-export function egresoPrecargado(estado: EstadoEstancia): Respuestas {
+export function egresoPrecargado(
+  estado: EstadoVisible,
+  /** Entrada directa con el tipo ya elegido (p. ej. «Alta voluntaria» del menú «Más»). */
+  tipo?: "alta_voluntaria" | "traslado" | null,
+): Respuestas {
+  if (tipo) return { tipo, hora: AHORA_EGRESO };
   return ["listo_para_alta", "alta_demorada", "prealta"].includes(estado)
     ? { tipo: "alta", hora: AHORA_EGRESO }
     : { hora: AHORA_EGRESO };
@@ -767,7 +794,7 @@ export function egresoPrecargado(estado: EstadoEstancia): Respuestas {
  * cambia el tipo (defunción, traslado, voluntaria) o el paciente no estaba listo, queda la revisión.
  */
 export function egresoSinRevision(
-  estado: EstadoEstancia,
+  estado: EstadoVisible,
   precargado: Respuestas,
   a: Respuestas,
 ): boolean {
@@ -986,6 +1013,13 @@ export function pasosEgreso(
     },
   ];
   if (a.tipo === "traslado") pasos.push(...pasosDestino(a, c.unidadesDestino ?? [], "", "tipo"));
+  // Candado de alta (0421): alta sin operarse con el protocolo abierto pide el motivo; alta
+  // voluntaria y traslado ya lo son.
+  if (a.tipo === "alta" && c.protocoloPendiente)
+    pasos.push({
+      ...pasoSinCirugia("tipo", true),
+      enlacePie: { texto: "Es alta voluntaria o traslado: cambiar tipo de egreso", paso: "tipo" },
+    });
   if (a.tipo && !def) {
     pasos.push({
       id: "medio",
@@ -1014,7 +1048,13 @@ export function pasosEgreso(
       ],
       enlacePie:
         precargado.tipo !== undefined && a.tipo === precargado.tipo
-          ? { texto: "No es alta: cambiar tipo de egreso", paso: "tipo" }
+          ? {
+              texto:
+                precargado.tipo === "alta"
+                  ? "No es alta: cambiar tipo de egreso"
+                  : "Cambiar tipo de egreso",
+              paso: "tipo",
+            }
           : undefined,
       // Egreso corto (sin resumen donde corregir la hora): la hora real, a la mano.
       otroEnlacePie:
@@ -1060,13 +1100,14 @@ export function pasosEgreso(
       });
   }
   pasos.push(...pasosHoraEgreso(a, c));
-  if (c.pendientes.length) {
+  const pendientes = pendientesDelEgreso(a, c);
+  if (pendientes.length) {
     pasos.push({
       id: "pend",
       pregunta:
-        c.pendientes.length === 1
+        pendientes.length === 1
           ? "Tiene 1 pendiente abierto"
-          : `Tiene ${c.pendientes.length} pendientes abiertos`,
+          : `Tiene ${pendientes.length} pendientes abiertos`,
       ayuda: "Antes de egresar, ¿qué pasa con ellos?",
       resumen: "Pendientes abiertos",
       opciones: [
@@ -1082,7 +1123,7 @@ export function pasosEgreso(
         })[v] ?? v,
     });
     if (a.pend === "uno_por_uno")
-      for (const p of c.pendientes)
+      for (const p of pendientes)
         pasos.push({
           id: `pi_${p.id}`,
           pregunta: p.texto,
@@ -1110,20 +1151,24 @@ export interface PlanEgreso {
   destino?: string;
   /** Hora declarada del egreso (ISO); sin ella, «Ahora» (la hora del servidor). */
   egresoEn?: string;
+  /** Se va sin operarse con el protocolo abierto: se cierra antes de egresar (0421). */
+  sinCirugia?: MotivoSinCirugia;
 }
 
 export function planEgreso(a: Respuestas, c: ContextoEgreso): PlanEgreso {
   const tipo = a.tipo as TipoEgreso;
   const def = tipo === "defuncion";
   const pend = a.pend as PlanEgreso["pendientes"];
+  const pendientes = pendientesDelEgreso(a, c);
   return {
     tipo,
+    sinCirugia: sinCirugiaDelEgreso(a, c) ?? undefined,
     medio: def ? undefined : (a.medio as MedioEgreso | undefined),
     ambulancia: !def && a.medio === "ambulancia" ? (a.amb as PlanEgreso["ambulancia"]) : undefined,
-    pendientes: c.pendientes.length ? pend : undefined,
+    pendientes: pendientes.length ? pend : undefined,
     decisiones:
       pend === "uno_por_uno"
-        ? c.pendientes
+        ? pendientes
             .filter((p) => a[`pi_${p.id}`])
             .map((p) => ({ pendienteId: p.id, decision: a[`pi_${p.id}`] as DecisionPendiente }))
         : undefined,
@@ -1151,142 +1196,129 @@ export const CAUSAS_ALTA_DEMORADA = [
   { valor: "Espera de material", titulo: "Espera de material", icono: "capas" },
 ] as const;
 
-export function pasosAltaDemorada(a: Respuestas): PasoSalida[] {
-  const pasos: PasoSalida[] = [
-    {
-      id: "causa",
-      pregunta: "¿Por qué sigue en piso?",
-      ayuda: "Ya puede irse; la causa no es médica. Cuenta días-cama perdidos.",
-      resumen: "Causa",
-      opciones: [
-        ...CAUSAS_ALTA_DEMORADA.map((c) => ({ ...c, color: "naranja" as const })),
-        otraOpcion("Otra causa"),
-      ],
-    },
-  ];
+export function pasosAltaDemorada(a: Respuestas, conProtocoloPendiente = false): PasoSalida[] {
+  const pasos: PasoSalida[] = [];
+  // Candado de alta (0421): primero por qué se va sin operarse.
+  if (conProtocoloPendiente) {
+    pasos.push(pasoSinCirugia());
+    if (egresoPorMotivo(a.sin_cirugia)) return pasos;
+  }
+  pasos.push({
+    id: "causa",
+    pregunta: "¿Por qué sigue en piso?",
+    ayuda: "Ya puede irse; la causa no es médica. Cuenta días-cama perdidos.",
+    resumen: "Causa",
+    opciones: [
+      ...CAUSAS_ALTA_DEMORADA.map((c) => ({ ...c, color: "naranja" as const })),
+      otraOpcion("Otra causa"),
+    ],
+    depende: conProtocoloPendiente ? "sin_cirugia" : undefined,
+  });
   if (a.causa === OTRA)
     pasos.push(pasoTexto("causa", "¿Cuál es la causa?", "Causa", "Causa", "Causa breve"));
   return pasos;
 }
 
-// ── Cambiar estado a mano (maqueta embudos-salida.html, FUN.estado) ───────────
+// ── Candado de alta: ¿por qué se va sin operarse? (0421; Ángel, 3 dic) ────────
 /**
- * "Según su protocolo": se manda `recien_ingresado` y la base decide con el semáforo
- * (`app.estado_derivado`: recién ingresado o listo para programar). "Programado" no se elige: lo
- * pone el calendario de quirófano.
+ * Con el protocolo prequirúrgico abierto y sin operarse, ningún camino a «ya puede irse» avanza
+ * sin elegir por qué: la base lo rechaza (disparador app.candado_alta_sin_operarse) y la pantalla
+ * lo pregunta antes. Al elegir, app.fn_se_va_sin_operarse cierra el protocolo como «ya no aplica»
+ * con ese motivo; alta voluntaria y traslado siguen al embudo de egreso con ese tipo.
  */
-export const SEGUN_PROTOCOLO = "recien_ingresado" as const;
+export type MotivoSinCirugia = "manejo_conservador" | "alta_voluntaria" | "traslado";
+export const MOTIVOS_SIN_CIRUGIA: readonly MotivoSinCirugia[] = [
+  "manejo_conservador",
+  "alta_voluntaria",
+  "traslado",
+];
+export const esMotivoSinCirugia = (v: unknown): v is MotivoSinCirugia =>
+  MOTIVOS_SIN_CIRUGIA.includes(v as MotivoSinCirugia);
 
-/** Estados que se eligen a mano en el embudo, en el orden del recorrido del paciente. */
-export type EstadoAMano =
-  typeof SEGUN_PROTOCOLO | "en_evolucion" | "prealta" | "listo_para_alta" | "alta_demorada";
-
-const OPCIONES_ESTADO: readonly (OpcionPaso & { valor: EstadoAMano })[] = [
-  {
-    valor: SEGUN_PROTOCOLO,
-    titulo: "Según su protocolo",
-    descripcion: "Recién ingresado o listo para programar: lo calcula el semáforo",
-    icono: "lista",
-    color: "azul",
-  },
-  {
-    valor: "en_evolucion",
-    titulo: "En evolución",
-    descripcion: "Sin fecha para irse · pide actualización diaria",
-    icono: "actividad",
-    color: "naranja",
-  },
-  {
-    valor: "prealta",
-    titulo: "Prealta",
-    descripcion: "A las 24 h pasa sola a «listo para alta»",
-    icono: "reloj",
-    color: "turquesa",
-  },
-  {
-    valor: "listo_para_alta",
-    titulo: "Listo para alta",
-    descripcion: "Ya puede irse",
-    icono: "sello",
-    color: "verde",
-  },
-  {
-    valor: "alta_demorada",
-    titulo: "Alta demorada",
-    descripcion: "Ya puede irse, pero sigue por una causa no médica",
-    icono: "pausa",
-    color: "naranja",
-  },
+/** Estados de salida (ya puede irse): «Actualizar hoy» no ofrece «Ya puede irse» y sí «Empeoró». */
+export const ESTADOS_DE_SALIDA: readonly EstadoVisible[] = [
+  "prealta",
+  "listo_para_alta",
+  "alta_demorada",
 ];
 
-/** Motivos de un toque para "en evolución" a mano (la base exige motivo). */
-export const MOTIVOS_ESTADO_EVOLUCION = [
-  { valor: "Complicación", titulo: "Complicación", icono: "atencion" },
-  { valor: "Se agravó", titulo: "Se agravó", icono: "actividad" },
-  { valor: "Manejo médico", titulo: "Manejo médico", icono: "estetoscopio" },
-] as const;
-
-/** Lo que calcula el sistema: "Según su protocolo" no cambia nada si ya está ahí. */
-const DERIVADOS: readonly EstadoEstancia[] = ["recien_ingresado", "listo_para_programar"];
+/** El motivo que lleva al embudo de egreso (alta voluntaria o traslado), o null. */
+export function egresoPorMotivo(m: string | undefined): "alta_voluntaria" | "traslado" | null {
+  return m === "alta_voluntaria" || m === "traslado" ? m : null;
+}
 
 /**
- * Cambiar estado a mano: un toque elige el estado (y guarda); "en evolución" y "alta demorada"
- * piden además su motivo (un toque u "Otro…"). No ofrece el estado en el que ya está.
+ * «¿Por qué se va sin operarse?». `soloConservador`: en el egreso de alta (alta voluntaria y
+ * traslado son otro tipo de egreso: se cambian arriba). Fuera del egreso, alta voluntaria y
+ * traslado guardan en ese toque y siguen al egreso.
  */
-export function pasosEstado(a: Respuestas, actual: EstadoEstancia): PasoSalida[] {
-  const opciones = OPCIONES_ESTADO.filter((o) =>
-    o.valor === SEGUN_PROTOCOLO ? !DERIVADOS.includes(actual) : o.valor !== actual,
-  );
-  const pasos: PasoSalida[] = [
+export function pasoSinCirugia(depende?: string, soloConservador = false): PasoSalida {
+  const opciones: OpcionPaso[] = [
     {
-      id: "estado",
-      pregunta: "¿A qué estado?",
-      ayuda: `Ahora: ${ETIQUETA_ESTADO[actual]}. Normalmente cambia solo al terminar un embudo; esto queda en el registro.`,
-      resumen: "Nuevo estado",
-      opciones,
+      valor: "manejo_conservador",
+      titulo: "Manejo conservador",
+      descripcion: "No se opera",
+      icono: "estetoscopio",
+      color: "verde",
     },
   ];
-  if (a.estado === "en_evolucion") {
-    pasos.push({
-      id: "motivo",
-      pregunta: "¿Por qué en evolución?",
-      ayuda: "Obligatorio.",
-      resumen: "Motivo",
-      depende: "estado",
-      opciones: [
-        ...MOTIVOS_ESTADO_EVOLUCION.map((m) => ({ ...m, color: "naranja" as const })),
-        otraOpcion("Otro motivo"),
-      ],
-    });
-    if (a.motivo === OTRA)
-      pasos.push(pasoTexto("motivo", "¿Cuál es el motivo?", "Motivo", "Motivo", "Motivo breve"));
-  }
-  if (a.estado === "alta_demorada")
-    pasos.push(
-      ...pasosAltaDemorada(a).map((p): PasoSalida => ({ ...p, depende: p.depende ?? "estado" })),
+  if (!soloConservador)
+    opciones.push(
+      {
+        valor: "alta_voluntaria",
+        titulo: "Alta voluntaria",
+        descripcion: "Sigue al egreso por alta voluntaria",
+        icono: "lapiz",
+        color: "gris",
+        inmediata: true,
+      },
+      {
+        valor: "traslado",
+        titulo: "Traslado a otra unidad",
+        descripcion: "Sigue al egreso por traslado",
+        icono: "edificio",
+        color: "azul",
+        inmediata: true,
+      },
     );
-  return pasos;
+  return {
+    id: "sin_cirugia",
+    pregunta: "¿Por qué se va sin operarse?",
+    ayuda:
+      "Tiene el protocolo prequirúrgico abierto. Sus pendientes del protocolo se cierran como «ya no aplica» con este motivo (se puede deshacer).",
+    resumen: "Se va sin operarse",
+    depende,
+    opciones,
+    formato: (v) => ETIQUETA_SIN_CIRUGIA[v as MotivoSinCirugia] ?? v,
+  };
 }
 
-/** Estado y motivo que se guardan (motivo solo donde la base lo pide). */
-export function planEstado(a: Respuestas): { estado: EstadoAMano; motivo: string | null } {
-  const estado = a.estado as EstadoAMano;
-  const motivo =
-    estado === "en_evolucion"
-      ? (valor(a, "motivo") ?? null)
-      : estado === "alta_demorada"
-        ? (valor(a, "causa") ?? null)
-        : null;
-  return { estado, motivo };
-}
+export const ETIQUETA_SIN_CIRUGIA: Record<MotivoSinCirugia, string> = {
+  manejo_conservador: "Manejo conservador (no se opera)",
+  alta_voluntaria: "Alta voluntaria",
+  traslado: "Traslado a otra unidad",
+};
 
+// ── Actualizar hoy ─────────────────────────────────────────────────────────────
+/**
+ * «Cambiar estado a mano» se quitó (Ángel, 3 dic, 0422): todos los estados cambian solos, por sus
+ * acciones o al leer. «Actualizar hoy» sigue para quien ya puede irse: «Empeoró» lo regresa a en
+ * evolución (la base lo hace) y deshacerla devuelve su estado.
+ */
 export function pasosActualizar(
   aCargoDeOtro: string | null,
   motivoEstado: string | null,
+  a: Respuestas = {},
+  conProtocoloPendiente = false,
+  /** El estado que se ve: si ya puede irse, «Empeoró» lo regresa a en evolución. */
+  estado: EstadoVisible = "en_evolucion",
 ): PasoSalida[] {
+  const yaPuedeIrse = ESTADOS_DE_SALIDA.includes(estado);
   const valores: ValorActualizacion[] = aCargoDeOtro
     ? ["sigue_igual", "mejoro", "empeoro", "regresa_ortopedia"]
-    : ["sigue_igual", "mejoro", "empeoro", "puede_irse"];
+    : yaPuedeIrse
+      ? ["sigue_igual", "mejoro", "empeoro"]
+      : ["sigue_igual", "mejoro", "empeoro", "puede_irse"];
   const icono: Record<ValorActualizacion, NombreIcono> = {
     sigue_igual: "pausa",
     mejoro: "grafica",
@@ -1305,7 +1337,13 @@ export function pasosActualizar(
     {
       id: "u",
       pregunta: aCargoDeOtro ? "¿En qué va hoy?" : "¿Cómo sigue hoy?",
-      ayuda: aCargoDeOtro ?? (motivoEstado ? `En evolución · ${motivoEstado}` : "En evolución"),
+      ayuda:
+        aCargoDeOtro ??
+        (yaPuedeIrse
+          ? `${ETIQUETA_ESTADO[estado]} · si empeoró, regresa a en evolución`
+          : motivoEstado
+            ? `En evolución · ${motivoEstado}`
+            : "En evolución"),
       resumen: "Hoy",
       opciones: valores.map((v) => ({
         valor: v,
@@ -1313,14 +1351,18 @@ export function pasosActualizar(
         descripcion:
           v === "puede_irse"
             ? "Pasa a «listo para alta»"
-            : v === "regresa_ortopedia"
-              ? "Elige su cama de Ortopedia"
-              : undefined,
+            : v === "empeoro" && yaPuedeIrse
+              ? "Regresa a «en evolución»"
+              : v === "regresa_ortopedia"
+                ? "Elige su cama de Ortopedia"
+                : undefined,
         icono: icono[v],
         color: color[v],
-        inmediata: true,
+        // «Ya puede irse» con el protocolo abierto pregunta antes por qué (candado, 0421).
+        inmediata: !(v === "puede_irse" && conProtocoloPendiente),
       })),
     },
+    ...(a.u === "puede_irse" && conProtocoloPendiente ? [pasoSinCirugia("u")] : []),
   ];
 }
 

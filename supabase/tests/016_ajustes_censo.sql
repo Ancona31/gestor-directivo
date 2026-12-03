@@ -438,7 +438,14 @@ begin
   update public.estancias set estado = 'en_evolucion' where id = pg_temp.k('e_ana');
   assert (select prealta_hasta is null from public.estancias where id = pg_temp.k('e_ana')), 'reloj cancelado';
   update public.estancias set estado = 'prealta' where id = pg_temp.k('e_ana');
-  -- Sin cirugía, 24 h desde que se marca
+  -- Sin cirugía, 24 h desde que se marca. 0421: con el protocolo abierto no entra a prealta
+  -- (candado de alta); se cierra como «se va sin operarse» y entonces sí.
+  assert pg_temp.error_de(format($q$update public.estancias set estado = 'prealta', estado_manual = true
+    where id = %L$q$, pg_temp.k('e_luis2'))) like 'P0001:%protocolo prequirúrgico abierto%', 'candado de prealta';
+  update public.pendientes
+     set estado = 'cancelado', cerrado_en = now(), cierre_decision = 'no_aplica',
+         cierre_nota = 'Se va sin operarse: Manejo conservador (no se opera)'
+   where estancia_id = pg_temp.k('e_luis2') and estado = 'abierto' and tipo = any (app.tipos_protocolo());
   update public.estancias set estado = 'prealta', estado_manual = true where id = pg_temp.k('e_luis2');
   assert (select prealta_hasta = now() + interval '24 hours' from public.estancias where id = pg_temp.k('e_luis2'));
 end $$;

@@ -456,19 +456,17 @@ for (const motor of ["chromium", "webkit"] as const)
         .poll(() => columnasEnPantalla(page).then((c) => c.slice(0, 5)))
         .toEqual(["cama", "tarea", "nombre", "diagnostico", "estado"]);
 
-      // Con el orden movido, la celda del estado sigue abriendo «Cambiar estado» (un clic).
-      // Escape cierra el panel desde dentro (el foco quedó en el botón ya deshabilitado).
+      // Con el orden movido, la celda del estado sigue mostrando el chip (ya no abre «Cambiar
+      // estado»: el estado cambia solo, 0422). Escape cierra el panel desde dentro (el foco quedó
+      // en el botón ya deshabilitado).
       await panel.getByRole("button", { name: "Mover NSS" }).focus();
       await page.keyboard.press("Escape");
       await expect(panel).toBeHidden();
       await encabezado(page, "estado").getByRole("button").focus();
       await page.keyboard.press("ArrowLeft");
       await expect.poll(() => ordenGuardado(j)).not.toBeNull();
-      await page
-        .getByRole("link", { name: /^Cambiar estado de/ })
-        .first()
-        .click();
-      await expect(page).toHaveURL(/\/censo\/[0-9a-f-]{36}\/estado$/);
+      await expect(page.locator("table [data-chip-estado]").first()).toBeVisible();
+      await expect(page.getByRole("link", { name: /^Cambiar estado de/ })).toHaveCount(0);
     } finally {
       await navegador.close();
     }

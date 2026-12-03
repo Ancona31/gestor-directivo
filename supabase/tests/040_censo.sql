@@ -375,12 +375,15 @@ begin
   assert e.estado = 'listo_para_programar' and not e.estado_manual and e.estado_motivo is null, e.estado::text;
   assert pg_temp.error_de(format($q$select app.fn_cambiar_estado(%L, 'programado')$q$, pg_temp.k('mayor')))
     like '22023:%calendario%';
+  -- 0422: «listo para alta» ya no se fija a mano (nace de «Ya puede irse» o de la salida).
+  assert pg_temp.error_de(format($q$select app.fn_cambiar_estado(%L, 'listo_para_alta')$q$, pg_temp.k('mayor')))
+    like 'P0001:%ya no se cambia a mano%';
   -- Concurrencia optimista
   v := e.version;
-  perform app.fn_cambiar_estado(pg_temp.k('mayor'), 'listo_para_alta', p_version => v);
+  perform app.fn_cambiar_estado(pg_temp.k('mayor'), 'en_evolucion', 'Vigilancia', p_version => v);
   assert pg_temp.error_de(format($q$select app.fn_cambiar_estado(%L, 'en_evolucion', p_version => %s)$q$,
     pg_temp.k('mayor'), v)) like '40001:%';
-  e := app.fn_cambiar_estado(pg_temp.k('mayor'), 'listo_para_programar');
+  e := app.fn_cambiar_estado(pg_temp.k('mayor'), 'recien_ingresado');
   assert e.estado = 'listo_para_programar';
 end $$;
 reset role;
@@ -388,7 +391,7 @@ do $$
 begin
   assert (select array_agg(estado::text order by secuencia) from public.estancia_estados
            where estancia_id = pg_temp.k('mayor'))
-       @> array['en_evolucion', 'alta_demorada', 'listo_para_alta'], 'historial con los regresos';
+       @> array['en_evolucion', 'alta_demorada', 'listo_para_programar'], 'historial con los regresos';
   assert (select count(*) from auditoria.cambios where tabla = 'public.estancias'
             and registro_id = pg_temp.k('mayor') and campos @> array['estado'] and ambito = 'personal'
             and personal_declarado_id = '00000000-0000-0000-0000-0000000000c3') >= 4, 'regresos auditados con su autor';

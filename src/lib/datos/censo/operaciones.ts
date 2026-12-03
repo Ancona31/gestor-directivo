@@ -315,6 +315,34 @@ export async function cambiarEstado(
   );
 }
 
+/**
+ * «¿Por qué se va sin operarse?» (candado de alta, 0421): cierra el protocolo prequirúrgico como
+ * «ya no aplica» con ese motivo (quién y cuándo quedan en cada pendiente) y deja de pedirlo. Si no
+ * hay protocolo pendiente, no cambia nada (`cerrados` = 0).
+ */
+export async function seVaSinOperarse(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  motivo: "manejo_conservador" | "alta_voluntaria" | "traslado",
+): Promise<{ cerrados: number; estado: EstadoEstancia }> {
+  const r = (await llamar(cliente, "fn_se_va_sin_operarse", {
+    p_estancia: estanciaId,
+    p_motivo: motivo,
+  })) as unknown as { cerrados: number; estado: EstadoEstancia };
+  return { cerrados: Number(r.cerrados), estado: r.estado };
+}
+
+/** Deshace lo anterior: reabre esos pendientes y vuelve a «recién ingresado». */
+export async function deshacerSinOperarse(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<{ reabiertos: number; estado: EstadoEstancia }> {
+  const r = (await llamar(cliente, "fn_deshacer_sin_operarse", {
+    p_estancia: estanciaId,
+  })) as unknown as { reabiertos: number; estado: EstadoEstancia };
+  return { reabiertos: Number(r.reabiertos), estado: r.estado };
+}
+
 export async function marcarAltaDemorada(
   cliente: ClienteSupabase,
   estanciaId: string,

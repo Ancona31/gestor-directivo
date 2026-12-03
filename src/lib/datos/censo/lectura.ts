@@ -21,7 +21,7 @@ import {
   type ProgramacionCruda,
   contadoresEncabezado,
   diasCamaPerdidos,
-  estadoEfectivo,
+  estadoDelPaciente,
   estanciaProlongada,
   normalizarConfig,
   relojMeta,
@@ -39,7 +39,7 @@ import {
   type ConfigCenso,
   type ContadoresEncabezado,
   type EgresoDelDia,
-  type EstadoEstancia,
+  type EstadoVisible,
   type FilaCenso,
   type RelojMeta,
   type SiguientePaso,
@@ -56,7 +56,12 @@ import { errorCenso } from "./errores";
 export interface PacienteDelCenso extends FilaCenso {
   /** 1, 2, 3… en el orden en que llega (cama; en espera al final). */
   numero: number;
-  estadoEfectivo: EstadoEstancia;
+  /**
+   * Estado como se ve (prealta vencida → listo para alta; listo sin semáforo verde → recién
+   * ingresado; recién ingresado de más de `recien_ingresado_horas` → «Completar protocolo»).
+   * Para mandar a la base, `estadoGuardado` (reglas.ts).
+   */
+  estadoEfectivo: EstadoVisible;
   siguientePaso: SiguientePaso;
   alertasLab: AlertaLab[];
   alertaTiempo: AlertaTiempo | null;
@@ -202,7 +207,12 @@ export function armarCenso(
         : crudo;
     const fin = f.cirugia?.salida_quirofano ?? f.cirugia?.entrada_quirofano ?? null;
     const operado = f.cirugia?.estado === "realizada";
-    const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora, f.semaforo, f.estado_manual);
+    const estado = estadoDelPaciente(
+      f,
+      ahora,
+      config.recien_ingresado_horas,
+      config.alerta_listo_alta_dias * 24,
+    );
     return {
       ...f,
       estado_motivo: motivoVigente(f.estado_motivo),

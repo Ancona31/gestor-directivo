@@ -5,7 +5,7 @@ import { AlertaEnLinea, clases, Icono, type NombreIcono } from "@/componentes/ui
 import {
   camaAjena,
   esperaPasaDelUmbral,
-  estadoEfectivo,
+  estadoDelPaciente,
   estanciaProlongada,
   fueraPasaDelUmbral,
   fueraSinCama,
@@ -82,7 +82,9 @@ export function TarjetaEntrega({
   umbralFuera: number;
   esJefe?: boolean;
 }) {
-  const estado = estadoEfectivo(p.estado, p.prealta_hasta, ahora);
+  // Como en el censo («Completar protocolo» pasadas 12 h; la entrega no trae la configuración del
+  // servicio: usa las horas de fábrica).
+  const estado = estadoDelPaciente(p, ahora);
   const color = p.grave ? "var(--color-sistema-rojo)" : ESTILO_ESTADO[estado].color;
   const pendientes = p.pendientes.length;
   const dias = p.dias_estancia;
@@ -147,7 +149,7 @@ export function TarjetaEntrega({
             Grave
           </Chip>
         ) : null}
-        <ChipEstado data-chip="estado" estado={estado} tamano="tarjeta" />
+        <ChipEstado data-chip="estado" estado={estado} tamano="tarjeta" corto />
         <Chip
           data-chip="dias"
           color={largo ? "var(--color-sistema-naranja)" : "var(--color-sistema-gris)"}

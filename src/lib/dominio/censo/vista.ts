@@ -26,7 +26,7 @@ import {
 import { formatoDiagnostico } from "./diagnostico";
 import { ETIQUETA_ESTADO } from "./etiquetas";
 import { medicoCorto, nombresCortosMedicos } from "./medicos";
-import type { EstadoEstancia } from "./tipos";
+import type { EstadoVisible } from "./tipos";
 
 export type PestanaCenso = "oficial" | "mi_vista";
 export const PESTANAS_CENSO: readonly PestanaCenso[] = ["oficial", "mi_vista"];
@@ -173,9 +173,13 @@ export function valorFiltro(
   }
 }
 
-/** Orden de los estados en el recorrido del paciente (los graves aparte, arriba). */
-export const ORDEN_ESTADO: EstadoEstancia[] = [
+/**
+ * Orden de los estados en el recorrido del paciente (los graves aparte, arriba). «Completar
+ * protocolo» va entre «Recién ingresado» y «Listo para programar»: es el mismo tramo, más viejo.
+ */
+export const ORDEN_ESTADO: EstadoVisible[] = [
   "recien_ingresado",
+  "en_protocolo",
   "listo_para_programar",
   "programado",
   "en_evolucion",
@@ -346,7 +350,7 @@ export function describirFiltros(filtros: FiltrosColumnas): string[] {
 
 /** «Egresos» no filtra el censo: muestra otra lista (los egresos de hoy, solo lectura). */
 export type Segmento = "todos" | "pendientes" | "estancia" | "sin_actualizar" | "egresos";
-export type EstadoRapido = EstadoEstancia | "graves" | "espera";
+export type EstadoRapido = EstadoVisible | "graves" | "espera";
 
 export interface FiltrosRapidos {
   busqueda: string;
@@ -369,8 +373,9 @@ export const SIN_FILTROS_RAPIDOS: FiltrosRapidos = {
   mios: false,
 };
 
-export const NOMBRE_GRUPO_ESTADO: Record<EstadoEstancia, string> = {
+export const NOMBRE_GRUPO_ESTADO: Record<EstadoVisible, string> = {
   recien_ingresado: "Recién ingresados",
+  en_protocolo: "Completar protocolo",
   listo_para_programar: "Listos para programar",
   programado: "Programados",
   en_evolucion: "En evolución",
@@ -623,7 +628,7 @@ function normalizarRapidos(entrada: unknown): FiltrosRapidos {
   const estado =
     e.estado === "graves" ||
     e.estado === "espera" ||
-    ORDEN_ESTADO.includes(e.estado as EstadoEstancia)
+    ORDEN_ESTADO.includes(e.estado as EstadoVisible)
       ? (e.estado as EstadoRapido)
       : null;
   return {
