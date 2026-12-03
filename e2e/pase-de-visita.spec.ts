@@ -11,6 +11,7 @@ import {
 } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
+import { abrirSeccion } from "./apoyo/secciones";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -380,6 +381,15 @@ test("1280 jefe: lista y tarjeta grande con el teclado, asignar, deshacer el vis
   // Esc sale a Resumen de piso: la línea del jefe en «Cómo va la guardia».
   await page.locator("body").press("Escape");
   await expect(page).toHaveURL(/\/hoy$/, { timeout: 20_000 });
+  // «Continuar en la X» queda a la vista, fuera de las secciones plegadas (S1).
+  await expect(page.locator("[data-continuar-pase]")).toBeVisible();
+  await expect(page.locator("[data-seccion] [data-continuar-pase]")).toHaveCount(0);
+  // Plegada, la línea de «Cómo va la guardia» ya dice las mismas cifras que hay adentro.
+  await expect(page.locator('[data-seccion="guardia"] [data-linea]')).toHaveAttribute(
+    "title",
+    /pase 1 de 4 vistos/,
+  );
+  await abrirSeccion(page, "guardia");
   await expect(page.locator("[data-pase-guardia]:visible")).toContainText(
     "Pase de hoy: 1 de 4 vistos",
   );
