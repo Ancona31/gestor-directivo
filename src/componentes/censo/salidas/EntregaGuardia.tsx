@@ -42,6 +42,7 @@ import {
   diaYHora,
   horaEgresoReal,
   marcaEgreso,
+  textoBasePendiente,
   textoTipoEgreso,
   type EgresosDeHoy,
   type EntregaDeGuardiaCrudo,
@@ -62,6 +63,13 @@ import {
 import { fechaHoraCorta, lineaDeEntrega, textoAcuse } from "@/lib/dominio/tablero";
 import { useEntregaAbierta } from "@/componentes/navegacion/ventana-entrega";
 import { ConcentradoPendientes } from "./ConcentradoPendientes";
+import {
+  corto,
+  dondeEsta,
+  haceCuanto,
+  TEXTO_MOTIVO,
+  type Prioritario,
+} from "@/lib/dominio/prioritarios";
 import { FranjaGuardias } from "./FranjaGuardias";
 import { Hecho } from "./Hecho";
 import { TarjetaEntrega } from "./TarjetaEntrega";
@@ -73,6 +81,8 @@ const RUTA_ENTREGA = "/hoy/entrega";
 
 /** Pantalla del concentrado de pendientes, antes de la revisión final (punto 28). */
 const CONCENTRADO = "c_pendientes";
+/** Primera pantalla: los prioritarios del jefe sin resolver (0380), si hay. */
+const PRIORITARIOS = "c_prioritarios";
 
 const RUTA_GUARDIAS = "/jefatura/guardias";
 
@@ -98,7 +108,13 @@ export function EntregaGuardia({
   esJefe = false,
   egresos = null,
   ultima = null,
+  prioritarios = [],
 }: {
+  /**
+   * Prioritarios del jefe abiertos (0380): encabezan la entrega y pasan a la guardia que entra,
+   * fijos y con su realerta hasta que se resuelvan.
+   */
+  prioritarios?: Prioritario[];
   entrega: EntregaDeGuardiaCrudo;
   /**
    * Egresos de la guardia (app.egresos_de_la_guardia, 0221) con su hora real y la marca
@@ -155,15 +171,18 @@ export function EntregaGuardia({
   const def = useMemo<DefinicionFlujo<null>>(
     () => ({
       pasos: () => [
+        ...(prioritarios.length ? [PRIORITARIOS] : []),
         ...pantallas.map((p) => p.id),
         // Sin pendientes no hay concentrado que leer: la revisión final dice «Ninguno».
         ...(concentrado.total ? [CONCENTRADO] : []),
         RESUMEN,
       ],
     }),
-    [pantallas, concentrado.total],
+    [pantallas, concentrado.total, prioritarios.length],
   );
-  const primero = pantallas[0]?.id ?? (concentrado.total ? CONCENTRADO : RESUMEN);
+  const primero = prioritarios.length
+    ? PRIORITARIOS
+    : (pantallas[0]?.id ?? (concentrado.total ? CONCENTRADO : RESUMEN));
   const [flujo, setFlujo] = useState<EstadoFlujo>(() => iniciarFlujo(primero));
   const [dir, setDir] = useState<1 | -1 | 0>(0);
   const [abierto, setAbierto] = useState(true);
@@ -454,6 +473,45 @@ export function EntregaGuardia({
       textoFaltan: "",
       fraccion: total ? actual.k / total : 0,
     };
+  } else if (flujo.actual === PRIORITARIOS) {
+    seccion = "Primero";
+    pregunta = `Prioritarios del jefe sin resolver · ${prioritarios.length}`;
+    ayuda =
+      "Pasan a la guardia que entra: siguen fijos, con su realerta, hasta que se resuelvan. Quien entra dice «Voy yo».";
+    icono = <CuadroIcono icono="bandera" color="rojo" tamano="enorme" />;
+    contenido = (
+      <ul className="flex list-none flex-col gap-2 pl-0" data-entrega-prioritarios="">
+        {prioritarios.map((x) => (
+          <li
+            key={x.id}
+            className="esquina-continua flex flex-col rounded-grupo border-l-4 border-rojo bg-superficie px-3.5 py-2.5"
+          >
+            <span className="text-pie font-semibold text-rojo-texto">
+              El jefe marcó esto como prioritario · {haceCuanto(x.marcadaEn, ahora)}
+            </span>
+            <span className="text-subencabezado font-semibold text-texto">
+              {textoBasePendiente(x)} · {dondeEsta(x)}
+            </span>
+            <span className="text-pie text-texto-secundario">
+              {[
+                x.loTiene
+                  ? `Lo tenía ${corto(x.loTiene)}`
+                  : x.para
+                    ? `Para ${corto(x.para)}`
+                    : "Nadie lo ha tomado",
+                x.noSePudo
+                  ? `último «no se pudo»: ${TEXTO_MOTIVO[x.noSePudo.motivo].toLowerCase()}${x.noSePudo.nota ? ` («${x.noSePudo.nota}»)` : ""}`
+                  : null,
+                x.nota ? `«${x.nota}»` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+    posicion = { texto: "Prioritarios del jefe", textoFaltan: "", fraccion: 0 };
   } else if (flujo.actual === CONCENTRADO) {
     seccion = "Antes de cerrar";
     pregunta = `Pendientes · ${concentrado.total}`;

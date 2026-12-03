@@ -3,6 +3,7 @@
  * (timestamptz) o AAAA-MM-DD (date). Es el contrato entre la base y las vistas lista, tabla y
  * tablero; las reglas de este directorio derivan lo demás sobre estas filas.
  */
+import type { Prioritario } from "../prioritarios";
 import type {
   LadoDiagnostico,
   MedioEgreso,
@@ -61,6 +62,11 @@ export interface PendienteAbierto {
    * lectura la junta desde `app.asignaciones_de_pendientes()`.
    */
   asignacion?: AsignacionPendiente | null;
+  /**
+   * Prioritario del jefe activo (0380), tal como lo lee quien mira. Tampoco viene en la fila del
+   * censo: la lectura lo junta desde `app.prioritarios()`. Distinto de `del_jefe` (etiqueta).
+   */
+  prioritario?: Prioritario | null;
 }
 
 /** Lo que hizo falta para programar (multiselección de un toque, 0152). */

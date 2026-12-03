@@ -41,6 +41,7 @@ import {
   esPendienteDeDiagnostico,
   rutaProgramar,
   textoPendiente,
+  textoBasePendiente,
   type GrupoPendiente,
   type HoyEnElPisoCrudo,
   type PendientesAntiguos,
@@ -50,6 +51,14 @@ import {
   type TipoPendienteConFoto,
 } from "@/lib/dominio/censo";
 import { tarjetaAhora, type PacienteParaAhora, type Rol } from "@/lib/dominio/hoy/ahora";
+import {
+  elQueSeMuestra,
+  prioritariosPorPendiente,
+  SIN_PRIORITARIOS,
+  type LecturaPrioritarios,
+  type Prioritario,
+} from "@/lib/dominio/prioritarios";
+import { FranjaPrioritarios, MarcaPrioritario } from "../_piso/Prioritarios";
 import {
   caderasEsperando,
   gruposConPendientes,
@@ -122,6 +131,8 @@ interface FilaPaciente {
   /** Marcas discretas del pendiente. */
   nuevo?: boolean;
   delJefe?: boolean;
+  /** Prioritario del jefe (0380): chip rojo, distinto del gris «Del jefe». */
+  prioritario?: Prioritario;
   /** Fuera de la unidad: su antigüedad (umbral propio) y "Regresó" de un toque. */
   fuera?: SalidaDeUnidad;
   /** Esperando cama (0193): cuánto lleva (umbral propio). */
@@ -174,6 +185,8 @@ export interface PropsHoy {
   antiguos?: PendientesAntiguos | null;
   /** Cirugías con fecha, por día (armado en el servidor). */
   programados?: { total: number; dias: DiaProgramado[] };
+  /** Prioritarios del jefe activos, como los ve quien mira (0380). */
+  prioritarios?: LecturaPrioritarios;
 }
 
 export function HoyEnElPiso(props: PropsHoy) {
@@ -212,6 +225,7 @@ function Contenido({
   lesFalta = [],
   antiguos,
   programados = { total: 0, dias: [] },
+  prioritarios = SIN_PRIORITARIOS,
 }: PropsHoy) {
   const piso = usePiso();
   // El acceso a la entrega solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
@@ -247,6 +261,7 @@ function Contenido({
     descripcion: string | null;
   }) => textoPendiente({ ...x, ...leyendas.get(x.pendiente_id) });
   const borrador = useBorradorAMedias(miId);
+  const marcaPrioritaria = useMemo(() => prioritariosPorPendiente(prioritarios), [prioritarios]);
 
   // Pendientes por tipo: los tipos en cero no se muestran (respuesta del 2 dic, mañana).
   const pendientes = useMemo(
@@ -311,10 +326,23 @@ function Contenido({
   );
   const e = guardiaHoy?.entrega ?? null;
   const papel = miPapelEnLaEntrega(guardiaHoy, miId);
+  // Escalón 1: el prioritario del jefe que le toca a quien mira (el jefe la ve en lectura).
+  const prioritarioMio = elQueSeMuestra({
+    activos: prioritarios.activos.filter((x) => !piso.oculto(x.pendienteId)),
+    soyResidente: prioritarios.soyResidente && rol !== "jefe",
+  });
   const ahora = tarjetaAhora({
     rol,
     miId,
-    prioritario: null,
+    prioritario: prioritarioMio?.escalon
+      ? {
+          pendienteId: prioritarioMio.p.pendienteId,
+          estanciaId: prioritarioMio.p.estanciaId,
+          texto: textoBasePendiente(prioritarioMio.p),
+          cama: prioritarioMio.p.cama,
+          boton: prioritarioMio.boton === "hecho" ? "Hecho" : "Voy yo",
+        }
+      : null,
     borrador,
     entrega:
       e?.entrega && e.recibe
@@ -579,6 +607,7 @@ function Contenido({
               detalle: textoConLeyenda(x),
               nuevo: Boolean(x.nuevo),
               delJefe: Boolean(x.del_jefe),
+              prioritario: marcaPrioritaria.get(x.pendiente_id),
               desde: x.nacio_en ?? x.creado_en ?? null,
             })),
         ),
@@ -626,6 +655,7 @@ function Contenido({
                   : undefined,
             nuevo: Boolean(x.nuevo),
             delJefe: Boolean(x.del_jefe),
+            prioritario: marcaPrioritaria.get(x.pendiente_id),
             // Nacimiento (0141): deshacer o volver a pedirlo enseguida no lo reinicia.
             desde: grupo === "sin_actualizar_hoy" ? null : (x.nacio_en ?? x.creado_en ?? null),
             sinAlerta:
@@ -1686,9 +1716,18 @@ function Contenido({
         >
           <div className="flex flex-col gap-6 pb-8 lg:gap-3">
             <AvisoSesionVencida esJefe={esJefe} />
-            <TarjetaAhoraVista t={ahora} soloLectura={rol === "jefe"} alAbrirFicha={abrirFicha} />
-            {/* Aquí irá la franja fija de prioritarios del jefe (etapa 1 de la pendientera): los
-                que lleva otra persona, en una línea. El escalón 1 de `tarjetaAhora` ya la espera. */}
+            {/* Prioritarios del jefe (0380): franja fija arriba de todo. Si a quien mira le toca
+                uno, la franja ES la tarjeta «Ahora» (escalón 1, un solo botón relleno); si no, es
+                una línea que informa y la tarjeta «Ahora» sigue con su escalera. */}
+            <FranjaPrioritarios
+              lectura={prioritarios}
+              ahora={hoy.generado_en}
+              alAbrirFicha={(id) => abrirFicha(id)}
+              soloLectura={rol === "jefe"}
+            />
+            {ahora.escalon === "prioritario" ? null : (
+              <TarjetaAhoraVista t={ahora} soloLectura={rol === "jefe"} alAbrirFicha={abrirFicha} />
+            )}
             <div
               className={clases(
                 "flex flex-col gap-6 lg:grid lg:items-start lg:gap-x-4 lg:gap-y-3",
@@ -2022,8 +2061,9 @@ function ListaModal({
                   Esperando <TiempoEspera e={f.espera} umbral={piso.umbralEspera} />
                 </span>
               ) : null}
-              {f.nuevo || f.delJefe || f.desde ? (
-                <span className="flex items-center gap-1.5 text-pie">
+              {f.nuevo || f.delJefe || f.desde || f.prioritario ? (
+                <span className="flex flex-wrap items-center gap-1.5 text-pie">
+                  {f.prioritario ? <MarcaPrioritario p={f.prioritario} breve /> : null}
                   {f.nuevo ? (
                     <span className="inline-flex items-center gap-1 font-semibold text-acento">
                       <span aria-hidden="true" className="size-1.5 rounded-full bg-acento-solido" />

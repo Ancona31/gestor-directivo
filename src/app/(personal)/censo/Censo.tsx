@@ -1545,23 +1545,47 @@ function CeldaPendientes({ p }: { p: PacienteDelCenso }) {
       className="list-none pl-0 leading-[22px]"
       data-pendientes=""
     >
-      {p.pendientesTexto.map((t, i) => {
-        const nuevo = p.pendientes[i]?.nuevo;
-        return (
-          <li
-            key={p.pendientes[i]?.id ?? i}
-            className={clases(
-              "mr-1 inline rounded-[5px] px-1.5 py-[2px] [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
-              // Los cortos no se parten («Tele de tórax» entero); los largos sí, para no dejar huecos.
-              t.length <= 34 && "whitespace-nowrap",
-              nuevo ? "bg-acento-suave font-medium text-acento" : "bg-relleno-suave text-texto",
-            )}
-          >
-            {t}
-            {nuevo ? <span className="sr-only"> (nuevo)</span> : null}
-          </li>
-        );
-      })}
+      {/* El prioritario del jefe (0380) va primero, en rojo y con su palabra; ningún filtro ni
+          pliegue lo esconde. «Del jefe» sin prioridad sigue como cualquiera. */}
+      {p.pendientesTexto
+        .map((t, i) => ({ t, x: p.pendientes[i], i }))
+        .sort(
+          (a, b) =>
+            Number(Boolean(b.x?.prioritario)) - Number(Boolean(a.x?.prioritario)) || a.i - b.i,
+        )
+        .map(({ t, x, i }) => {
+          const nuevo = x?.nuevo;
+          const prioritario = x?.prioritario ?? null;
+          return (
+            <li
+              key={x?.id ?? i}
+              data-pendiente-prioritario={prioritario ? "" : undefined}
+              title={prioritario ? "El jefe marcó esto como prioritario" : undefined}
+              className={clases(
+                "mr-1 inline rounded-[5px] px-1.5 py-[2px] [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
+                // Los cortos no se parten («Tele de tórax» entero); los largos sí, para no dejar huecos.
+                t.length <= 34 && "whitespace-nowrap",
+                prioritario
+                  ? "bg-rojo-suave font-semibold text-rojo-texto"
+                  : nuevo
+                    ? "bg-acento-suave font-medium text-acento"
+                    : "bg-relleno-suave text-texto",
+              )}
+            >
+              {prioritario ? (
+                <Icono
+                  nombre="bandera"
+                  tamano={11}
+                  grosor={2.6}
+                  className="mr-1 inline align-[-1px]"
+                />
+              ) : null}
+              {t}
+              {prioritario ? <span className="sr-only"> (prioritario del jefe)</span> : null}
+              {nuevo ? <span className="sr-only"> (nuevo)</span> : null}
+            </li>
+          );
+        })}
     </ul>
   );
 }

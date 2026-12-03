@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { ErrorCenso, pedirPendiente } from "@/lib/datos/censo";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
-import { leerGuardiaEn } from "@/lib/datos/guardias";
+import { leerResidentesParaAsignar, type ResidenteParaPedir } from "./residentes-para-asignar";
 import { ETIQUETA_PENDIENTE, type TipoPendiente } from "@/lib/dominio/censo";
 import type { Resultado } from "./acciones";
 
@@ -14,14 +14,7 @@ import type { Resultado } from "./acciones";
  * servicio y que el residente sea activo del mismo servicio.
  */
 
-export interface ResidenteParaPedir {
-  id: string;
-  nombre: string;
-  grado: string | null;
-  guardia: string | null;
-  /** Cubre la guardia de ahora (app.guardia_en): va primero, en la lista corta. */
-  deGuardia: boolean;
-}
+export type { ResidenteParaPedir };
 
 export interface PreparacionPedido {
   /** Quien abre el diálogo es médico de base: sus pendientes llevan su leyenda y se asignan. */
@@ -50,32 +43,7 @@ export async function prepararPedidoAccion(): Promise<Resultado<PreparacionPedid
       .eq("id", yo)
       .maybeSingle();
     if (mio?.tipo !== "medico_base") return { ok: true, valor: NADA };
-    const [lista, guardia] = await Promise.all([
-      s.cliente
-        .from("personal_lista")
-        .select("id, nombre_completo, grado, guardia")
-        .eq("tipo", "residente"),
-      leerGuardiaEn(s.cliente).catch(() => null),
-    ]);
-    if (lista.error) throw new Error(lista.error.message);
-    const cubren = new Set((guardia?.actual.cubren ?? []).map((r) => r.id));
-    const residentes = (lista.data ?? [])
-      .filter((r): r is typeof r & { id: string; nombre_completo: string } =>
-        Boolean(r.id && r.nombre_completo),
-      )
-      .map((r) => ({
-        id: r.id,
-        nombre: r.nombre_completo,
-        grado: r.grado ?? null,
-        guardia: r.guardia ?? null,
-        deGuardia: cubren.has(r.id),
-      }))
-      .sort(
-        (a, b) =>
-          Number(b.deGuardia) - Number(a.deGuardia) ||
-          (b.grado ?? "").localeCompare(a.grado ?? "") ||
-          a.nombre.localeCompare(b.nombre, "es"),
-      );
+    const residentes = await leerResidentesParaAsignar(s.cliente);
     return { ok: true, valor: { medicoBase: true, nombre: mio.nombre_completo, residentes } };
   } catch {
     return { ok: false, error: "No se pudo leer la lista de residentes. Revisa la conexión." };

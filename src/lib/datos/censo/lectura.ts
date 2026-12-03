@@ -44,6 +44,13 @@ import {
   type RelojMeta,
   type SiguientePaso,
 } from "@/lib/dominio/censo";
+import {
+  leerPrioritarios as leerPrioritariosCrudo,
+  prioritariosPorPendiente,
+  SIN_PRIORITARIOS,
+  type LecturaPrioritarios,
+  type Prioritario,
+} from "@/lib/dominio/prioritarios";
 import { errorCenso } from "./errores";
 
 export interface PacienteDelCenso extends FilaCenso {
@@ -113,6 +120,38 @@ export async function leerAsignaciones(
   }
 }
 
+/**
+ * Prioritarios del jefe activos del servicio, tal como los ve quien mira (0380): lectura pequeña
+ * aparte, en paralelo con el censo (no toca app.censo_filas). Si falla, todo se ve igual, sin
+ * marcas ni franja.
+ */
+export async function leerPrioritarios(cliente: ClienteSupabase): Promise<LecturaPrioritarios> {
+  try {
+    const { data, error } = await cliente.schema("app").rpc("prioritarios");
+    return error ? SIN_PRIORITARIOS : leerPrioritariosCrudo(data);
+  } catch {
+    return SIN_PRIORITARIOS;
+  }
+}
+
+/** «Mis prioritarios» del tablero del jefe: lo anterior más vistos, hechos del día y el mes. */
+export async function leerPrioritariosDelJefe(
+  cliente: ClienteSupabase,
+): Promise<LecturaPrioritarios | null> {
+  try {
+    const { data, error } = await cliente.schema("app").rpc("prioritarios_del_jefe");
+    return error ? null : leerPrioritariosCrudo(data);
+  } catch {
+    return null;
+  }
+}
+
+/** Versión barata para el sondeo (0380): cambia cuando cambia algo de los prioritarios. */
+export async function leerVersionPrioritarios(cliente: ClienteSupabase): Promise<string | null> {
+  const { data, error } = await cliente.schema("app").rpc("prioritarios_version");
+  return error ? null : (data ?? "");
+}
+
 export async function leerCensoDelDia(
   cliente: ClienteSupabase,
   ahora = new Date(),
@@ -121,33 +160,46 @@ export async function leerCensoDelDia(
      * Para el papel: sin «Para ti» (el impreso dice a quién se asignó, como lo leen los demás).
      */
     sinParaMi?: boolean;
+    /** Los prioritarios ya leídos en la misma petición (si no, se leen aquí, en paralelo). */
+    prioritarios?: Promise<LecturaPrioritarios>;
   } = {},
 ): Promise<CensoDelDia> {
-  const [crudo, asignaciones] = await Promise.all([
+  const [crudo, asignaciones, prioritarios] = await Promise.all([
     leerCensoCrudo(cliente),
     leerAsignaciones(cliente),
+    opciones.prioritarios ?? leerPrioritarios(cliente),
   ]);
   if (opciones.sinParaMi) for (const a of asignaciones.values()) a.paraMi = false;
-  return armarCenso(crudo, ahora, asignaciones);
+  return armarCenso(crudo, ahora, asignaciones, prioritariosPorPendiente(prioritarios));
 }
 
 export function armarCenso(
   c: CensoCrudo,
   ahora: Date,
   asignaciones: ReadonlyMap<string, AsignacionPendiente> = new Map(),
+  prioritarios: ReadonlyMap<string, Prioritario> = new Map(),
 ): CensoDelDia {
   const config = normalizarConfig(c.config);
   const pacientes = c.pacientes.map((crudo, i): PacienteDelCenso => {
-    // La asignación de cada pendiente que pidió un médico de base (0352), junto al pendiente.
-    const f = asignaciones.size
-      ? {
-          ...crudo,
-          pendientes: crudo.pendientes.map((x) => {
-            const asignacion = asignaciones.get(x.id);
-            return asignacion ? { ...x, asignacion } : x;
-          }),
-        }
-      : crudo;
+    // La asignación de cada pendiente que pidió un médico de base (0352) y, si el jefe lo marcó,
+    // su prioritario (0380), junto al pendiente.
+    const f =
+      asignaciones.size || prioritarios.size
+        ? {
+            ...crudo,
+            pendientes: crudo.pendientes.map((x) => {
+              const asignacion = asignaciones.get(x.id);
+              const prioritario = prioritarios.get(x.id);
+              return asignacion || prioritario
+                ? {
+                    ...x,
+                    ...(asignacion ? { asignacion } : {}),
+                    ...(prioritario ? { prioritario } : {}),
+                  }
+                : x;
+            }),
+          }
+        : crudo;
     const fin = f.cirugia?.salida_quirofano ?? f.cirugia?.entrada_quirofano ?? null;
     const operado = f.cirugia?.estado === "realizada";
     const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora, f.semaforo, f.estado_manual);

@@ -24,6 +24,7 @@ import type { AvisosAcceso as DatosAvisos } from "./datos";
 import type { FallasTablero } from "./datos-tablero";
 import { FallaLectura } from "./_componentes/FallaLectura";
 import { ZonaJefe } from "./_componentes/ZonaJefe";
+import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
 
 const RUTA_GUARDIAS = "/jefatura/guardias";
 const RUTA_SERVICIO = "/jefatura/servicio";
@@ -42,6 +43,8 @@ interface Props {
   fallas?: FallasTablero;
   /** Entregas «No se entregó» del mes por guardia (0222); null o sin ninguna: no se muestra. */
   noHechas?: EntregasNoHechasMes | null;
+  /** «Mis prioritarios» (0380); null si no se pudo leer. */
+  prioritarios?: LecturaPrioritarios | null;
 }
 
 const SIN_FALLAS: FallasTablero = { censo: false, hoy: false, entregas: false };
@@ -66,6 +69,7 @@ export function Tablero({
   guardia = null,
   fallas = SIN_FALLAS,
   noHechas,
+  prioritarios = null,
 }: Props) {
   const ahora = new Date(generadoEn);
   const deHoy = estadoDeLaEntrega(guardia?.entrega, ahora);
@@ -77,6 +81,8 @@ export function Tablero({
         accesos={accesos}
         cuando={accesos ? cuandos(accesos, ahora) : {}}
         fallaEntregas={fallas.entregas}
+        prioritarios={prioritarios}
+        ahora={generadoEn}
         entrega={{
           noSeEntregoHoy: deHoy?.noSeEntrego ? deHoy.texto : null,
           cuentaMes,

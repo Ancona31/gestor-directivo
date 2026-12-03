@@ -3,8 +3,9 @@
  * mesa 03-pendientera §2.3). UNA tarjeta con UN botón, decidida por una escalera fija: se muestra
  * el primer escalón que aplique.
  *
- *   1. Prioritario del jefe — RESERVADO. Aún no existe (etapa 1 de la pendientera); el punto de
- *      extensión es `EntradaAhora.prioritario`, que hoy siempre llega null.
+ *   1. Prioritario del jefe (0380): uno mío (lo tengo o me lo asignaron) o el primero de la cola
+ *      que nadie tiene. En pantalla, la franja «Prioritarios del jefe» ES esta tarjeta (un solo
+ *      botón relleno: «Voy yo» o «Hecho»); lo decide `elQueSeMuestra` (dominio/prioritarios).
  *   2. Lo que dejé a medias: un borrador de embudo de ESTE aparato y de esta persona.
  *   3. Entrega de guardia: ya cerrada y mi guardia aún no da el «Recibido» (lo dice la base:
  *      `estado_entrega.puedo_recibir`, 0330), o dentro de la ventana, sin cerrar, y me toca
@@ -22,12 +23,14 @@
  */
 import type { SiguientePaso } from "../censo/siguiente-paso";
 
-/** Reservado para la etapa 1 de la pendientera (prioritarios del jefe). */
+/** El prioritario del jefe que le toca a quien mira (escalón 1). */
 export interface PrioritarioDelJefe {
   pendienteId: string;
   estanciaId: string;
   texto: string;
   cama: string | null;
+  /** «Voy yo» si nadie lo tiene; «Hecho» si ya es mío. */
+  boton?: "Voy yo" | "Hecho";
 }
 
 /** Un borrador de embudo a medias en este aparato. */
@@ -253,14 +256,17 @@ export function misPacientes(pacientes: readonly PacienteParaAhora[], miId: stri
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 export function tarjetaAhora(e: EntradaAhora): TarjetaAhora {
-  // 1. Prioritario del jefe (reservado: hoy nunca llega).
+  // 1. Prioritario del jefe: gana a todo (decisión 5a: cambia la pantalla en el acto).
   if (e.prioritario) {
     return {
       escalon: "prioritario",
-      rotulo: "Prioritario del jefe",
+      rotulo: "Prioritarios del jefe",
       titulo: e.prioritario.texto,
       detalle: e.prioritario.cama,
-      boton: { texto: "Empezar", destino: { tipo: "ficha", estanciaId: e.prioritario.estanciaId } },
+      boton: {
+        texto: e.prioritario.boton ?? "Voy yo",
+        destino: { tipo: "ficha", estanciaId: e.prioritario.estanciaId },
+      },
     };
   }
   // 2. Lo que dejé a medias.

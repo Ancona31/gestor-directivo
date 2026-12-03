@@ -161,6 +161,11 @@ export interface PacienteCenso {
   anticoagulante: string | null;
   /** Pendientes abiertos en orden de prioridad. */
   pendientes: string[];
+  /**
+   * Los que el jefe marcó como prioritarios (0380), fuera de `pendientes`: van primero en la celda,
+   * con la marca de alarma, sin cambiar la rejilla. Ausente o vacío = ninguno.
+   */
+  prioritarios?: string[];
   laboratorios: LaboratoriosCenso;
   /** null = aún no se registra nada de esa valoración. */
   vpo: ValoracionCenso | null;

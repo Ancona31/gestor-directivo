@@ -94,11 +94,14 @@ export function ParaResidente({
   para,
   alElegir,
   deshabilitado,
+  textoNadie = "Nadie en especial",
 }: {
   residentes: readonly ResidenteParaPedir[];
   para: string | null;
   alElegir: (id: string | null) => void;
   deshabilitado?: boolean;
+  /** La opción sin residente («A quien lo tome» para un prioritario del jefe). */
+  textoNadie?: string;
 }) {
   const [todos, setTodos] = useState(false);
   if (residentes.length === 0) return null;
@@ -119,7 +122,7 @@ export function ParaResidente({
           alElegir={() => alElegir(null)}
           deshabilitado={deshabilitado}
         >
-          Nadie en especial
+          {textoNadie}
         </Opcion>
         {visibles.map((r) => (
           <Opcion

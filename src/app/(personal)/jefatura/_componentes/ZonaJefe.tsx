@@ -14,6 +14,8 @@ import { RUTA_ENTREGAS_ANTERIORES } from "@/lib/navegacion/bloques";
 import type { AvisosAcceso as DatosAvisos } from "../datos";
 import { AvisosAcceso } from "./AvisosAcceso";
 import { FallaLectura } from "./FallaLectura";
+import { MisPrioritarios, resumenMisPrioritarios } from "./MisPrioritarios";
+import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
 
 /**
  * «Solo tú lo resuelves» (maqueta tablero-del-servicio.html v2, acomodo 1): la franja de lo que solo
@@ -21,10 +23,9 @@ import { FallaLectura } from "./FallaLectura";
  * siempre («Desbloquear», «Revisar», «Listo»): la acción queda a dos toques. Una celda a la vez.
  * En escritorio las celdas van en una fila; en el teléfono, en renglones.
  *
- * Celdas que existen hoy: avisos de acceso, altas recientes y la entrega de guardia (si hoy no se
- * entregó o hubo entregas no hechas en el mes, con el acuse de la última). Una celda en cero no se
- * pinta. PUNTO DE EXTENSIÓN: «Mis prioritarios» (etapa 1 de la pendientera) entra como primera
- * celda (`clave: "prioritarios"`) cuando exista su lectura; hoy no se pinta su lugar.
+ * Celdas: «Mis prioritarios» (0380, primera: abiertos con su estado y acciones, y los hechos del
+ * día), avisos de acceso, altas recientes y la entrega de guardia (si hoy no se entregó o hubo
+ * entregas no hechas en el mes, con el acuse de la última). Una celda en cero no se pinta.
  */
 
 export type ClaveCelda = "prioritarios" | "accesos" | "altas" | "entrega";
@@ -58,7 +59,13 @@ export function ZonaJefe({
   cuando,
   entrega,
   fallaEntregas,
+  prioritarios = null,
+  ahora,
 }: {
+  /** «Mis prioritarios» (app.prioritarios_del_jefe); null si no se pudo leer (la celda no sale). */
+  prioritarios?: LecturaPrioritarios | null;
+  /** Hora de la lectura (ISO), para «hace N min». */
+  ahora?: string;
   /** null: no se pudieron leer los avisos (la franja lo dice con «Reintentar»). */
   accesos: DatosAvisos | null;
   /** «hoy 07:12» por id de aviso y «hasta las 13:50» por PIN. */
@@ -70,7 +77,21 @@ export function ZonaJefe({
   const id = useId();
 
   const celdas: Celda[] = [];
-  // Aquí, primero, irá «Mis prioritarios» (ver arriba).
+  // Primero, «Mis prioritarios» (0380): solo si hay abiertos o hechos hoy.
+  if (prioritarios) {
+    const hora = ahora ?? prioritarios.generadoEn;
+    const r = resumenMisPrioritarios(prioritarios, hora);
+    if (r.hay)
+      celdas.push({
+        clave: "prioritarios",
+        icono: "bandera",
+        color: "rojo",
+        titulo: r.titulo,
+        detalle: r.detalle,
+        atencion: r.atencion,
+        panel: <MisPrioritarios lectura={prioritarios} ahora={hora} />,
+      });
+  }
   if (accesos) {
     const nAcceso = accesos.avisos.length + accesos.pinesSinAviso.length;
     if (nAcceso) {
