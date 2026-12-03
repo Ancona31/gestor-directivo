@@ -440,7 +440,7 @@ export function useModalImprimir({
             <p className="text-pie text-texto-secundario" data-ayuda-filas="">
               {filas === "pantalla"
                 ? "Como en pantalla: mismo orden que tu censo, en una sola lista."
-                : "Por grupos: graves, en piso, en cama de otro servicio, en espera de cama y fuera."}
+                : "Por grupos: graves, en piso, en cama de otro servicio, esperando cama y fuera."}
             </p>
             <p className="text-pie text-texto-secundario">
               {opciones.columnas === "pantalla"

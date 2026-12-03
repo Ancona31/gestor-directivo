@@ -401,6 +401,15 @@ test("jefe: «Asignar» en primer plano (completar es secundario) y «Ahora» mu
   await expect(ahora.getByRole("button", { name: "Empezar" })).toHaveCount(0);
   await foto(page, "escritorio-1280-jefe-lo-atorado");
   const f = await ficha(page, e);
+  // Integración con «Estados automáticos» (0422): el jefe tampoco cambia el estado a mano; el
+  // estado se lee en la ficha y «Más» ya no lo ofrece (sí «Alta voluntaria»).
+  await expect(page.locator("[data-cambiar-estado]")).toHaveCount(0);
+  await expect(page.locator("[data-estado-ficha]:visible").first()).toBeVisible();
+  await page.getByRole("button", { name: /^Más/ }).first().click();
+  await expect(page.getByText("Cambiar estado a mano")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Alta voluntaria/ }).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("link", { name: /^Alta voluntaria/ })).toBeHidden();
   const r = renglon(f, id);
   await expect(r).toHaveAccessibleName(/^Asignar: Tele de tórax/);
   await esperarHidratacion(r);

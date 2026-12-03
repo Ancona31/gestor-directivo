@@ -781,7 +781,12 @@ function censoGrandeConDias(): CensoCrudo {
       // Los sin cama esperan cama desde horas distintas (no en el orden de la lista).
       espera_cama: f.cama
         ? null
-        : { id: `w${i}`, ubicacion: "URG", desde: horasAntes(((i * 5) % 11) + 1) },
+        : {
+            id: `w${i}`,
+            lugar: "urgencias" as const,
+            detalle: null,
+            desde: horasAntes(((i * 5) % 11) + 1),
+          },
     })),
   };
 }
@@ -866,7 +871,7 @@ describe("filas del impreso: como en pantalla o por grupos (3 dic, punto 3)", ()
       // Sin elección: en «Mi vista» abre como en pantalla.
       expect(r.opciones.filas).toBe("pantalla");
       const todo = textoPDF(r.pdf).join("\n");
-      expect(todo).not.toMatch(/Graves ·|En piso ·|En espera de cama ·|A cargo, en cama de otro/);
+      expect(todo).not.toMatch(/Graves ·|En piso ·|Esperando cama ·|A cargo, en cama de otro/);
       expect(todo).toContain(
         `Por ${orden.clave === "dias" ? "días (descendente)" : orden.clave} · 45`,
       );
@@ -944,7 +949,7 @@ describe("filas del impreso: como en pantalla o por grupos (3 dic, punto 3)", ()
     expect(grupos.opciones.filas).toBe("grupos");
     const t = textoPDF(grupos.pdf).join("\n");
     expect(t).toContain("Graves · 3");
-    expect(t).toMatch(/En espera de cama · 5/);
+    expect(t).toMatch(/Esperando cama · 5/);
     const oficial = await generarCensoImpreso(clienteFalso(c).cliente, undefined, AHORA, {
       pestana: "oficial",
       rapidos,
@@ -986,4 +991,68 @@ describe("filas del impreso: como en pantalla o por grupos (3 dic, punto 3)", ()
     });
     expect(raro.opciones.filas).toBe("pantalla");
   }, 120_000);
+});
+
+describe("costura l1 × k1 × j1: espera cama con el protocolo incompleto", () => {
+  it("«Completar protocolo» a las 12 h, en su grupo «Esperando cama» y al final por cama", async () => {
+    const c = crudo([
+      fila(1, {
+        cama: "101",
+        ingreso_en: horasAntes(2),
+        estado_desde: horasAntes(2),
+      }),
+      fila(2, {
+        cama: null,
+        ingreso_en: horasAntes(14),
+        estado_desde: horasAntes(14),
+        espera_cama: { id: "w", lugar: "urgencias", detalle: "Camilla 4", desde: horasAntes(14) },
+      }),
+      fila(3, { cama: "102", ingreso_en: horasAntes(13), estado_desde: horasAntes(13) }),
+    ]);
+    const d = datosDelImpreso(armarCenso(c, AHORA), {
+      unidad: "Hospital Prueba",
+      guardia: null,
+      ahora: AHORA,
+      leyenda: "DATOS DE PRUEBA",
+    });
+    const de = (id: string) => d.pacientes.find((p) => p.id === id)!;
+    expect(de("e-1").estado).toBe("recien_ingresado");
+    expect(de("e-2").estado).toBe("en_protocolo");
+    expect(de("e-2").espera).toEqual({ lugar: "URG", detalle: "Camilla 4", horas: 14 });
+    expect(de("e-3").estado).toBe("en_protocolo");
+
+    // Por grupos: el paciente que espera cama sigue en «Esperando cama», con su estado nuevo.
+    const grupos = await generarCensoImpreso(clienteFalso(c).cliente, undefined, AHORA, {
+      pestana: "oficial",
+      rapidos: SIN_FILTROS_RAPIDOS,
+      opciones: { filas: "grupos" },
+    });
+    const texto = textoPDF(grupos.pdf).join("\n");
+    // Del título del grupo a la tabla de cirugías: solo ese grupo (la celda parte renglón).
+    const enGrupo = texto.slice(
+      texto.indexOf("Esperando cama · 1"),
+      texto.indexOf("Cirugías realizadas"),
+    );
+    expect(texto).toContain("En piso · 2");
+    expect(enGrupo).toContain("Paciente Prueba 02");
+    expect(enGrupo).toMatch(/Completar[\s\S]*protocolo/);
+    expect(texto).toMatch(/Recién[\s\S]*ingresado/);
+
+    // Como en pantalla, «Mi vista» por cama (asc y desc): quien espera cama, siempre al final.
+    for (const direccion of ["asc", "desc"] as const) {
+      const r = await generarCensoImpreso(clienteFalso(c).cliente, undefined, AHORA, {
+        pestana: "mi_vista",
+        rapidos: SIN_FILTROS_RAPIDOS,
+        vista: { ordenFilas: { clave: "cama", direccion } },
+        opciones: { filas: "pantalla" },
+      });
+      const t = textoPDF(r.pdf).join("\n");
+      const orden = ["01", "02", "03"]
+        .map((n) => ({ n, en: t.indexOf(`Paciente Prueba ${n}`) }))
+        .sort((a, b) => a.en - b.en)
+        .map((x) => x.n);
+      expect(orden).toEqual(direccion === "asc" ? ["01", "03", "02"] : ["03", "01", "02"]);
+      expect(t).not.toContain("Esperando cama ·");
+    }
+  }, 60_000);
 });

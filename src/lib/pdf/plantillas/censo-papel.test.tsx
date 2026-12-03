@@ -345,7 +345,10 @@ describe("cabecera de los siete formatos (j1)", { timeout: 180_000 }, () => {
 
 // ── Filas «como en pantalla»: nunca menos pacientes por hoja (3 dic, punto 3) ────────────────
 
-/** Pacientes por hoja: una palabra de cama junto al margen izquierdo, antes de las cirugías. */
+/**
+ * Pacientes por hoja: una palabra de cama (3 dígitos, URG, REC, Sin, Espera, Fuera; k1 0410) junto
+ * al margen izquierdo, antes de las cirugías.
+ */
 function porHoja(pdf: Buffer): number[] {
   return enCarpeta(pdf, (archivo) =>
     execFileSync("pdftotext", ["-bbox", archivo, "-"], { encoding: "utf8" })
@@ -356,7 +359,7 @@ function porHoja(pdf: Buffer): number[] {
         let n = 0;
         for (const m of pag.matchAll(/<word xMin="([\d.]+)"[^>]*>([^<]*)<\/word>/g)) {
           if (corte >= 0 && (m.index ?? 0) > corte) break;
-          if (Number(m[1]) < 70 && /^(\d{3}|URG|Sin|Fuera)$/.test(m[2])) n++;
+          if (Number(m[1]) < 70 && /^(\d{3}|URG|REC|Sin|Espera|Fuera)$/.test(m[2])) n++;
         }
         return n;
       }),
