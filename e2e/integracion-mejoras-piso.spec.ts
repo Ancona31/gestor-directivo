@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { abrirSeccion } from "./apoyo/secciones";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -100,6 +101,7 @@ test("el pendiente que pide el médico de base dice «Para ti · lo pidió…» 
   // El residente asignado: «Para ti · lo pidió Dr. …» en la lista de curaciones de Hoy.
   await entrarPersona(page, j.servicioId, RESIDENTE_DOS);
   await page.goto("/hoy");
+  await abrirSeccion(page, "pendientes");
   const tipos = page.getByRole("region", { name: "Pendientes del piso" });
   const curaciones = tipos.getByRole("button", { name: /^Curaciones/ });
   await esperarHidratacion(curaciones);
@@ -111,6 +113,7 @@ test("el pendiente que pide el médico de base dice «Para ti · lo pidió…» 
   // Otro residente lee a quién se le pidió.
   await entrarPersona(page, j.servicioId, j.residente);
   await page.goto("/hoy");
+  await abrirSeccion(page, "pendientes");
   const otra = page.getByRole("region", { name: "Pendientes del piso" });
   const cur = otra.getByRole("button", { name: /^Curaciones/ });
   await esperarHidratacion(cur);

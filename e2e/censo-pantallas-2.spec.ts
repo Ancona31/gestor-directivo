@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { abrirSeccion } from "./apoyo/secciones";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -118,6 +119,7 @@ test("el jefe asigna un pendiente libre desde la tabla; al equipo le llega nuevo
 
   // El residente: "Otros" con "1 nuevo · 1 del jefe" en Hoy en el piso.
   const { ctx, page: celular } = await residenteEn(browser, j);
+  await abrirSeccion(celular, "pendientes");
   const otros = celular.getByRole("button", { name: /^Otros: 1/ });
   await expect(otros).toBeVisible();
   await expect(otros).toContainText("1 nuevo");

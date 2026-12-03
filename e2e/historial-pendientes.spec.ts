@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { devices, expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { abrirSeccion } from "./apoyo/secciones";
 import {
   psql,
   clienteDePruebas,
@@ -195,6 +196,7 @@ test("protocolo siempre a la vista: palomear lo deja hecho con fecha y quién; f
 
   // Hoy en el piso no cambia: sigue mostrando solo lo pendiente (el ECG ya no está).
   await page.goto("/hoy");
+  await abrirSeccion(page, "pendientes");
   await expect(page.getByRole("button", { name: /^Electrocardiograma: / })).toHaveCount(0);
   await ctx.close();
 });
@@ -344,6 +346,7 @@ test("radiografías: la de la lesión es renglón del protocolo (pendiente aunqu
   await captura(page, "06-resultado-cirugia-hecha-con-foto");
   // Hoy en el piso: la de la lesión pendiente, con su antigüedad discreta.
   await page.goto("/hoy");
+  await abrirSeccion(page, "pendientes");
   await page.getByRole("button", { name: /^Rayos X: \d/ }).click();
   const lista = page.getByRole("dialog", { name: /Rayos X pendientes/ });
   await expect(
@@ -419,6 +422,7 @@ for (const ancho of [390, 1440] as const) {
       await captura(page, `05-resultado-cirugia-${sufijo}`);
       // Hoy en el piso: la antigüedad, discreta, en la línea secundaria.
       await page.goto("/hoy");
+      await abrirSeccion(page, "pendientes");
       await page.getByRole("button", { name: /^Rayos X: \d/ }).click();
       await expect(page.getByRole("dialog", { name: /Rayos X pendientes/ })).toBeVisible();
       await captura(page, `06-hoy-antiguedad-${sufijo}`);
