@@ -26,6 +26,17 @@ Lint, tipos, 229 pruebas, build, E2E, 3 verificadores y 16 baterías de base de 
 - Supabase local con Docker; canje del enlace, elegir nombre, proxy de sesión.
 - Sistema de diseño v1, calendario y rejilla de quirófano, motor de PDF con plantillas de censo y hoja de programación quirúrgica.
 
+## Estado al 2 dic (noche): segunda tanda de mejoras de Piso en staging
+
+- PR 27 (13 defectos de la mesa) y PR 28 (Hoy en el piso B, entrega clínica, embudos cortos, censo «Mis pacientes») fusionados; staging en `5c892c3`; migraciones aplicadas hasta **0352**. Humo OK.
+- Decisiones del día: `docs/decisiones/2026-12-02-entrevista-mesa-de-mejora.md` (39 puntos). Qué probar: `docs/estado/reportes/integracion-mejoras-piso.md`. Mesa de mejora: `docs/propuestas/mesa/00-sintesis.md`.
+- **En construcción (ramas locales de escritores):** `g1-censo-impresion-y-burbuja` (burbuja de alertas + modal de vista previa de impresión con tres estilos; migraciones 0360–0369) y `g2-tablero-y-resumen-de-piso` (tablero por cuatro bloques, renombre «Hoy en el piso» → «Resumen de piso», mudanza de «Les falta algo» y «Pendientes más antiguos»; migraciones 0370–0379).
+- **En cola, ya decidido:** prioritarios del jefe (etapa 1 de la pendientera; renumerar migraciones de su especificación), los siete formatos imprimibles (`docs/propuestas/formatos-imprimibles.md`) y la pantalla «Identidad de la unidad» (logo y nombre; sirve también al censo impreso), paquete 8 de la mesa («¿Ahora qué hago?» completa y medición).
+- Detalles por corregir en la siguiente pasada: subtítulo partido y buscador cortado en el encabezado de Hoy a 1280; frase «220: programar: condicionado» en la tarjeta del médico de base.
+- Pendiente de Ángel: horarios reales del hospital (laboratorio, ventanilla, rayos X, pase de visita); elegir música del embudo inicial (`docs/propuestas/musica-embudo-inicial.md`); 25 decisiones abiertas menores en el reporte de integración.
+- Lecciones: tras un reinicio del contenedor, las ramas y worktrees de los escritores sobreviven aunque sus reportes no lleguen: leer `docs/estado/reportes/` en cada worktree. Verificar que la rama fusionada es la del commit del escritor (una maqueta quedó fuera por fusionar un nombre de rama vacío). Una caída de GitHub puede retrasar una hora CI y migraciones: tras fusionar, comprobar siempre que «Migraciones a staging» corrió.
+- Quirófano: sigue en espera.
+
 ## Estado al 2 dic (madrugada): ronda de correcciones de Piso en staging
 
 - PR 26 fusionado a `develop` (`6cb38f2`); staging en esa versión; migraciones aplicadas hasta **0300** (nuevas: 0290 `vistas_de_censo`, 0300 fecha de laboratorios). Humo OK.
