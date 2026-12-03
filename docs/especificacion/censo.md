@@ -38,20 +38,25 @@ Con eso el censo agrupa solo al paciente en "pendiente protocolo" o "listo para 
 
 ## 4. Estados
 
-`recién ingresado` → `listo para programar` → `programado` → tras la cirugía, una de tres salidas → `listo para alta` (y su variante demorada).
+`recién ingresado` → `completar protocolo` → `listo para programar` → `programado` → tras la cirugía, una de tres salidas → `listo para alta` → (24 h) `alta demorada`.
 
-| Estado | Quién / cómo |
+**Todos los estados cambian solos** (Ángel, 3 dic 2026; 0420–0422): ya no existe «Cambiar estado a mano». Cada estado nace de una acción (completar protocolo, programar, salida del operado, «Actualizar hoy», egreso) o se deduce al leer con el reloj; nada lo cambia una tarea programada salvo la de prealta que ya existía (y la vista no la espera).
+
+| Estado | Qué lo dispara |
 |---|---|
-| Recién ingresado | Automático: le falta protocolo prequirúrgico |
-| Listo para programar | Lo calcula el sistema (semáforo). No listo si hay algo que impida operar: grave, TCE sin resolver, derrame pleural |
-| Programado | Automático cuando el jefe le asigna fecha en el calendario |
-| **Alta** (salida 1) | Cirugía pequeña o ambulatoria; se queda menos de 24 h; puede egresar de inmediato |
-| **Prealta** (salida 2) | Se queda más de 24 h pero con certeza de que se va; pasa sola a "listo para alta" al cumplirlas |
-| **En evolución** (salida 3) | Sin certeza de cuándo se va (complicación, se agravó, a cargo de otro servicio); motivo opcional; lo mueve un médico |
-| Listo para alta | Lo marca un residente o el jefe |
-| Listo para alta, demorado | Ya puede irse pero sigue en piso por causa no médica (sin ambulancia, papeleo); lleva motivo; da los días-cama perdidos |
+| Recién ingresado | Protocolo prequirúrgico incompleto y **menos de 12 h** desde el ingreso (`recien_ingresado_horas`, por servicio; de fábrica 12) |
+| Completar protocolo | Lo mismo con **12 h o más** desde el ingreso. Se deduce al leer (no se guarda; en la base sigue `recien_ingresado`). Chip amarillo con portapapeles; nombre corto «En protocolo» |
+| Listo para programar | Protocolo completo (semáforo verde) y sin fecha. No listo si hay algo que impida operar: grave, TCE sin resolver, derrame pleural |
+| Programado | Tiene fecha de cirugía (calendario del jefe) |
+| **Alta** (salida 1) | Salida del operado: cirugía pequeña o ambulatoria; pasa a listo para alta |
+| **Prealta** (salida 2) | Salida del operado: a las 24 h de la salida de quirófano es listo para alta (al leer, y la tarea de cada 15 min lo guarda) |
+| **En evolución** (salida 3) | Ya se operó y sigue (salida del operado, con motivo) o es de manejo conservador: ingresó sin protocolo, «Sin protocolo» o «se va sin operarse» |
+| Listo para alta | Alguien contestó «Ya puede irse» en «Actualizar hoy» (o la salida del operado «alta»). Con el protocolo abierto y sin operarse, primero «¿Por qué se va sin operarse?» (candado, abajo) |
+| Alta demorada | Listo para alta por más de `alerta_listo_alta_dias` (de fábrica 1 día = **24 h**) sin egresar: se deduce al leer. La causa se anota aparte («¿Por qué no se ha ido?», «¿No puede irse aún?», o «Sin ambulancia» del egreso) y da los días-cama perdidos |
 
-Cualquiera puede regresar un estado, con registro. Ejemplos de interpretación: yeso sin labs → no listo; infección posquirúrgica para aseo → para programar, no listo; joven con labs y radiografías → listo desde el ingreso.
+Reversa natural: «Actualizar hoy» sigue para quien ya puede irse; «Empeoró» lo regresa a en evolución. Deshacer una actualización (10 min) devuelve el estado que tenía.
+
+**Candado de alta** (0421): con el protocolo prequirúrgico abierto y sin cirugía realizada, ningún camino entra a listo para alta, prealta o alta demorada sin elegir por qué se va sin operarse: «Manejo conservador (no se opera)», «Alta voluntaria» o «Traslado a otra unidad». Al elegir, los pendientes del protocolo se cierran como «ya no aplica» con ese motivo (quién y cuándo; se puede deshacer); alta voluntaria y traslado siguen al embudo de egreso con ese tipo. La base lo exige (disparador), no solo la pantalla. «Alta voluntaria» también está directa en «Más» de la ficha.
 
 Semáforo de "listo para programar": verde (listo), amarillo (le falta algo), rojo (no operable). Requiere: valoraciones que apliquen (§7), laboratorios capturados en rango, y que no esté grave. Turno, cirujano y material son de la programación, no del censo.
 

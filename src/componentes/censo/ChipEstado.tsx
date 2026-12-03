@@ -1,14 +1,36 @@
 import type { CSSProperties } from "react";
 import { clases, Icono, type NombreIcono } from "@/componentes/ui";
-import { ETIQUETA_ESTADO, textoEstadoConFecha, type EstadoEstancia } from "@/lib/dominio/censo";
+import {
+  ETIQUETA_ESTADO,
+  ETIQUETA_ESTADO_CORTA,
+  textoEstadoConFecha,
+  type EstadoVisible,
+} from "@/lib/dominio/censo";
 
 /**
  * Color e ícono de cada estado del paciente (ronda del 2 dic, punto 11), con los de la maqueta
  * aprobada (docs/maquetas/censo.html, `.stt`). Única fuente: la usan el censo y la tarjeta de la
  * entrega de guardia (punto 26), que antes tenía su propia copia.
  */
-export const ESTILO_ESTADO: Record<EstadoEstancia, { color: string; icono: NombreIcono }> = {
+export const ESTILO_ESTADO: Record<
+  EstadoVisible,
+  {
+    color: string;
+    icono: NombreIcono;
+    /** Texto del chip si la mezcla de siempre no da contraste (amarillo). */
+    texto?: string;
+    /** Ícono sobre el mosaico si el blanco no da contraste (amarillo). */
+    tinta?: string;
+  }
+> = {
   recien_ingresado: { color: "var(--color-sistema-cian)", icono: "persona-mas" },
+  // «Le falta algo»: el amarillo del semáforo («Le falta») y el portapapeles del protocolo.
+  en_protocolo: {
+    color: "var(--color-sistema-amarillo)",
+    icono: "portapapeles",
+    texto: "var(--color-amarillo-texto)",
+    tinta: "rgb(0 0 0 / 0.78)",
+  },
   listo_para_programar: { color: "var(--color-sistema-indigo)", icono: "calendario" },
   programado: { color: "var(--color-sistema-azul)", icono: "tijeras" },
   en_evolucion: { color: "var(--color-sistema-naranja)", icono: "actividad" },
@@ -27,10 +49,13 @@ export function ChipEstado({
   atencion = false,
   tamano = "compacto",
   cirugia = null,
+  corto = false,
   className,
   ...resto
 }: {
-  estado: EstadoEstancia;
+  estado: EstadoVisible;
+  /** Nombre corto donde lo hay («En protocolo»), para chips angostos. */
+  corto?: boolean;
   /** Lleva demasiado tiempo en el estado: el texto va en naranja y negrita. */
   atencion?: boolean;
   tamano?: "compacto" | "tarjeta";
@@ -44,23 +69,28 @@ export function ChipEstado({
     <span
       {...resto}
       data-chip-estado={estado}
-      style={{ "--chip": e.color } as CSSProperties}
+      title={corto && ETIQUETA_ESTADO_CORTA[estado] ? ETIQUETA_ESTADO[estado] : undefined}
+      style={
+        {
+          "--chip": e.color,
+          "--chip-texto": e.texto ?? "color-mix(in srgb, var(--chip) 62%, var(--color-texto))",
+          "--chip-tinta": e.tinta ?? "white",
+        } as CSSProperties
+      }
       className={clases(
         "inline-flex max-w-full min-w-0 items-center gap-1.5 text-pie font-semibold",
         tarjeta
           ? "h-7 rounded-[8px] pr-2 pl-1 whitespace-nowrap"
           : "rounded-[7px] py-[2px] pr-[7px] pl-[3px] leading-[18px]",
         "bg-[color-mix(in_srgb,var(--chip)_14%,var(--color-superficie))]",
-        atencion
-          ? "text-naranja-texto"
-          : "text-[color-mix(in_srgb,var(--chip)_62%,var(--color-texto))]",
+        atencion ? "text-naranja-texto" : "text-[color:var(--chip-texto)]",
         className,
       )}
     >
       <span
         aria-hidden="true"
         className={clases(
-          "inline-flex shrink-0 items-center justify-center bg-(--chip) text-white",
+          "inline-flex shrink-0 items-center justify-center bg-(--chip) text-[color:var(--chip-tinta)]",
           tarjeta ? "size-5 rounded-[6px]" : "size-[18px] rounded-[5px]",
         )}
       >
@@ -68,8 +98,13 @@ export function ChipEstado({
       </span>
       <span className="truncate" suppressHydrationWarning>
         {cirugia
-          ? textoEstadoConFecha(ETIQUETA_ESTADO[estado], estado, cirugia.fecha, cirugia.ahora)
-          : ETIQUETA_ESTADO[estado]}
+          ? textoEstadoConFecha(
+              (corto && ETIQUETA_ESTADO_CORTA[estado]) || ETIQUETA_ESTADO[estado],
+              estado,
+              cirugia.fecha,
+              cirugia.ahora,
+            )
+          : (corto && ETIQUETA_ESTADO_CORTA[estado]) || ETIQUETA_ESTADO[estado]}
       </span>
     </span>
   );

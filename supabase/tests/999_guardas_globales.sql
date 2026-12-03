@@ -685,6 +685,16 @@ begin
     ('app.fn_pendiente_solicitar(uuid, uuid)', '{authenticated}'),
     ('app.fn_asignar_pendiente(uuid, uuid, uuid)', '{authenticated}'),
     ('app.solicitudes_de_pendientes()', '{authenticated}'),
+    -- 0421: candado de alta con el protocolo abierto.
+    ('app.fn_se_va_sin_operarse(uuid, text)', '{authenticated}'),
+    ('app.fn_deshacer_sin_operarse(uuid)', '{authenticated}'),
+    ('app.tipos_protocolo()', '{}'),
+    ('app.protocolo_pendiente(public.estancias)', '{}'),
+    ('app.texto_sin_cirugia(text)', '{}'),
+    -- 0422: estados automáticos (la regla al leer, la usan lecturas invoker).
+    ('app.horas_demora_alta(jsonb)', '{authenticated,service_role}'),
+    ('app.alta_demorada_desde(public.estado_estancia, timestamptz, timestamptz, numeric, timestamptz)', '{authenticated,service_role}'),
+    ('app.estado_vigente(public.estado_estancia, timestamptz, timestamptz, numeric, timestamptz)', '{authenticated,service_role}'),
     -- Nadie: las llaman funciones security definer o solo el dueño.
     ('app.fecha_bitacora(timestamptz)', '{}'),
     ('app.plantillas_mensaje()', '{}'),

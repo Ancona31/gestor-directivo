@@ -34,6 +34,9 @@ export type Database = {
 "agregado_valido":
 { Args: { "t": string }; Returns: boolean
                            },
+"alta_demorada_desde":
+{ Args: { "p_ahora": string,"p_desde": string,"p_estado": Database["public"]['Enums']["estado_estancia"],"p_horas": number,"p_prealta_hasta": string }; Returns: string
+                           },
 "ambito":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -354,6 +357,9 @@ export type Database = {
 "estado_entrega":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"estado_vigente":
+{ Args: { "p_ahora": string,"p_desde": string,"p_estado": Database["public"]['Enums']["estado_estancia"],"p_horas": number,"p_prealta_hasta": string }; Returns: Database["public"]['Enums']["estado_estancia"]
+                           },
 "exigir_captura":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -643,6 +649,9 @@ export type Database = {
                            },
 "fn_deshacer_salida_unidad":
 { Args: { "p_que": string,"p_salida": string }; Returns: Json
+                           },
+"fn_deshacer_sin_operarse":
+{ Args: { "p_estancia": string }; Returns: Json
                            },
 "fn_editar_adjunto":
 { Args: { "p_adjunto": string,"p_descripcion"?: string,"p_fecha"?: string,"p_modalidad"?: Database["public"]['Enums']["modalidad_estudio"],"p_titulo"?: string,"p_version_leida"?: number }; Returns: Database["public"]['Tables']["adjuntos"]['Row']
@@ -954,6 +963,9 @@ export type Database = {
 "fn_salida_operado":
 { Args: { "p_cirugia"?: string,"p_estancia": string,"p_motivo"?: string,"p_salida": Database["public"]['Enums']["salida_operado"] }; Returns: Json
                            },
+"fn_se_va_sin_operarse":
+{ Args: { "p_estancia": string,"p_motivo": string }; Returns: Json
+                           },
 "fn_tomar_turno":
 { Args: { "p_canal": Database["public"]['Enums']["canal_turno"],"p_curp": string,"p_motivo": Database["public"]['Enums']["motivo_turno"],"p_nombre": string,"p_nss": string }; Returns: {
               "fecha": string,"numero": number
@@ -1033,6 +1045,9 @@ export type Database = {
                            },
 "hora_corte_entrega":
 { Args: { "p_servicio": string }; Returns: string
+                           },
+"horas_demora_alta":
+{ Args: { "p_cfg": Json }; Returns: number
                            },
 "hoy_en_el_piso":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1380,6 +1395,9 @@ export type Database = {
 "protocolo_para_programar":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
+"protocolo_pendiente":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
+                           },
 "protocolo_sugerido":
 { Args: { "via": Database["public"]['Enums']["via_ingreso"] }; Returns: boolean
                            },
@@ -1567,6 +1585,9 @@ export type Database = {
 "texto_pendiente_normalizado":
 { Args: { "t": string }; Returns: string
                            },
+"texto_sin_cirugia":
+{ Args: { "motivo": string }; Returns: string
+                           },
 "tipo_hospital_servicio":
 { Args: { "p_servicio": string }; Returns: Json
                            },
@@ -1574,6 +1595,9 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["tipo_pendiente"])[]
                            },
 "tipos_de_solicitud":
+{ Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["tipo_pendiente"])[]
+                           },
+"tipos_protocolo":
 { Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["tipo_pendiente"])[]
                            },
 "toma_vigente":

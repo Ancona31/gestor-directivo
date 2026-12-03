@@ -271,6 +271,7 @@ function crearEstilos(m: Medidas, c: Colores) {
 
 const ESTADOS: Record<EstadoCenso, string> = {
   recien_ingresado: "Recién ingresado",
+  en_protocolo: "Completar protocolo",
   listo_para_programar: "Listo para programar",
   programado: "Programado",
   en_evolucion: "En evolución",

@@ -22,11 +22,13 @@ export type TintaCenso = TintaImpresion | "ahorro";
  */
 
 /**
- * Estado de la estancia (enum `estado_estancia` de 0013_nucleo_clinico.sql
- * más `prealta`, decidida el 28-nov-2026 y aún no migrada).
+ * Estado de la estancia (enum `estado_estancia` de 0013_nucleo_clinico.sql) como se ve: más
+ * `en_protocolo` («Completar protocolo»: recién ingresado de más de 12 h, que no se guarda; ver
+ * `estadoVisible` en dominio/censo/reglas.ts).
  */
 export type EstadoCenso =
   | "recien_ingresado"
+  | "en_protocolo"
   | "listo_para_programar"
   | "programado"
   | "en_evolucion"

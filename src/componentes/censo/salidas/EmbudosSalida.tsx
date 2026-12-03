@@ -13,9 +13,10 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode
 import { CampoEmbudo, EstadoResumen, PendientesResumen, TarjetaNota } from "@/componentes/ui";
 import {
   ETIQUETA_ESTADO,
+  estadoGuardado,
   ETIQUETA_VALOR_ACTUALIZACION,
   tiempoEsperaDe,
-  type EstadoEstancia,
+  type EstadoVisible,
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
 import {
@@ -23,8 +24,9 @@ import {
   altaDemoradaAccion,
   anularActualizacionAccion,
   cambiarCamaAccion,
-  cambiarEstadoAccion,
   cancelarTercerNivelAccion,
+  deshacerSinOperarseAccion,
+  seVaSinOperarseAccion,
   deshacerEgresoAccion,
   egresarAccion,
   guardarSalidaAccion,
@@ -42,7 +44,6 @@ import { CamasApartadas } from "./CamasApartadas";
 import type { CamaApartada } from "./camas-apartadas";
 import { EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
 import { FotoFormato } from "./FotoFormato";
-import type { ColorSistema } from "@/componentes/ui";
 import { hayRutaPrevia, mostrarSigue, type HechoSigue } from "@/app/(personal)/_piso/barra-sigue";
 import {
   OTRA,
@@ -53,19 +54,18 @@ import {
   pasosRequiereCirugia,
   destinoElegido,
   egresaDeVerdad,
+  egresoPorMotivo,
   egresoPrecargado,
   egresoSinRevision,
   pasosActualizar,
   pasosAltaDemorada,
   pasosCama,
   pasosEgreso,
-  pasosEstado,
   pasosGrave,
   pasosOtroServicio,
   pasosSalida,
   pasosTercerNivel,
   planEgreso,
-  planEstado,
   planOtroServicio,
   planSalida,
   planTercerNivel,
@@ -73,6 +73,7 @@ import {
   textoGuardarSalida,
   textoHoraEgreso,
   valor,
+  type MotivoSinCirugia,
   type ContextoEgreso,
   type ContextoOtroServicio,
   type ContextoSalida,
@@ -91,10 +92,16 @@ export interface PacienteSalida {
   /** Espera cama (0193, 0410): «en urgencias (Pasillo 1)», «en recuperación» y desde cuándo. */
   espera?: { lugar: string; desde: string; aproximada?: boolean | null } | null;
   diagnostico: string;
-  estado: EstadoEstancia;
+  /** El que se ve (puede ser «Completar protocolo»). */
+  estado: EstadoVisible;
   estadoMotivo: string | null;
   /** Espacio de borradores de quien captura (`salidas:<persona>`). */
   espacio: string;
+  /**
+   * Protocolo prequirúrgico abierto y sin operarse (0421): para irse pide antes por qué se va sin
+   * operarse (la base lo exige igual).
+   */
+  protocoloPendiente?: boolean;
 }
 
 /** Borrador del embudo: uno por persona, paciente y embudo (reabre tras un bloqueo). */
@@ -167,6 +174,34 @@ export function Resuelto({ p }: { p: PacienteSalida }) {
 export const aGuardado = (r: RespuestaSalida<unknown>): ResultadoGuardado =>
   r.ok ? { ok: true } : { ok: false, codigo: r.codigo, error: r.error };
 export const errorDe = (r: RespuestaSalida<unknown>) => (r.ok ? null : r.error);
+
+/**
+ * Candado de alta (0421) · «Alta voluntaria» o «Traslado» como motivo de irse sin operarse: cierra
+ * el protocolo con ese motivo y sigue al embudo de egreso con ese tipo ya elegido.
+ */
+async function alEgresoSinOperarse(
+  p: PacienteSalida,
+  motivo: "alta_voluntaria" | "traslado",
+  ir: (ruta: string) => void,
+): Promise<ResultadoGuardado> {
+  const r = await seVaSinOperarseAccion(p.estanciaId, motivo);
+  if (r.ok) ir(`/censo/${p.estanciaId}/egreso?tipo=${motivo}`);
+  return aGuardado(r);
+}
+
+/**
+ * «Deshacer» de una acción que antes cerró el protocolo por «se va sin operarse» (0421): primero
+ * deshace la acción (regresa su estado) y luego reabre el protocolo.
+ */
+async function deshacerConSinCirugia(
+  p: PacienteSalida,
+  sinCirugia: MotivoSinCirugia | null,
+  deshacerAccion: () => Promise<string | null>,
+): Promise<string | null> {
+  const e = await deshacerAccion();
+  if (e || !sinCirugia) return e;
+  return errorDe(await deshacerSinOperarseAccion(p.estanciaId));
+}
 
 /** Lo que deja un embudo al terminar: va a la barra «Sigue» (sin pantalla «Listo»). */
 export type DatosHecho = Omit<HechoSigue, "estanciaId">;
@@ -283,7 +318,10 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
   const borrador = useBorradorSalida(p, "egreso", "Egreso");
   // Reloj del embudo: «Ahora» y «Hace 1 h» se cuentan desde que se abrió.
   const ctx = useMemo(() => ({ ...contexto, ahora: new Date() }), [contexto]);
-  const inicial = useMemo(() => egresoPrecargado(contexto.estado), [contexto.estado]);
+  const inicial = useMemo(
+    () => egresoPrecargado(contexto.estado, contexto.tipoInicial),
+    [contexto.estado, contexto.tipoInicial],
+  );
   const pasos = useCallback((a: Respuestas) => pasosEgreso(a, ctx, inicial), [ctx, inicial]);
   return (
     <ConHecho
@@ -342,7 +380,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                             errorDe(
                               await volverAEstadoAccion(
                                 p.estanciaId,
-                                contexto.estado,
+                                estadoGuardado(contexto.estado),
                                 p.estadoMotivo,
                               ),
                             ),
@@ -388,6 +426,11 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
 // ── Alta demorada (un toque) ───────────────────────────────────────────────────
 export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
   const borrador = useBorradorSalida(p, "alta-demorada", "Alta demorada");
+  const router = useRouter();
+  const pasos = useCallback(
+    (a: Respuestas) => pasosAltaDemorada(a, p.protocoloPendiente),
+    [p.protocoloPendiente],
+  );
   return (
     <ConHecho
       estanciaId={p.estanciaId}
@@ -396,11 +439,14 @@ export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
           borrador={borrador}
           titulo={() => "Alta demorada"}
           resuelto={<Resuelto p={p} />}
-          pasos={pasosAltaDemorada}
+          pasos={pasos}
           unaPregunta
           alGuardar={async (a) => {
+            const irse = egresoPorMotivo(a.sin_cirugia);
+            if (irse) return alEgresoSinOperarse(p, irse, router.replace);
+            const sinCirugia = (a.sin_cirugia as MotivoSinCirugia | undefined) ?? null;
             const causa = valor(a, "causa") ?? "";
-            const r = await altaDemoradaAccion(p.estanciaId, causa);
+            const r = await altaDemoradaAccion(p.estanciaId, causa, sinCirugia);
             if (r.ok)
               listo({
                 titulo: "Alta demorada",
@@ -410,66 +456,20 @@ export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
                 deshacer:
                   p.estado !== "alta_demorada"
                     ? {
-                        hacer: async () =>
-                          errorDe(
-                            await volverAEstadoAccion(p.estanciaId, p.estado, p.estadoMotivo),
+                        hacer: () =>
+                          deshacerConSinCirugia(p, sinCirugia, async () =>
+                            errorDe(
+                              await volverAEstadoAccion(
+                                p.estanciaId,
+                                estadoGuardado(p.estado),
+                                p.estadoMotivo,
+                              ),
+                            ),
                           ),
                       }
                     : null,
                 textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[p.estado].toLowerCase()}`,
               });
-            return aGuardado(r);
-          }}
-          alSalir={salir}
-        />
-      )}
-    />
-  );
-}
-
-// ── Cambiar estado a mano (un toque; motivo donde la base lo pide) ─────────────
-const COLOR_ESTADO: Partial<Record<EstadoEstancia, ColorSistema>> = {
-  en_evolucion: "naranja",
-  alta_demorada: "naranja",
-  prealta: "turquesa",
-  listo_para_alta: "verde",
-};
-
-export function EmbudoEstado({ p }: { p: PacienteSalida }) {
-  const borrador = useBorradorSalida(p, "estado", "Cambiar estado");
-  const pasos = useCallback((a: Respuestas) => pasosEstado(a, p.estado), [p.estado]);
-  return (
-    <ConHecho
-      estanciaId={p.estanciaId}
-      render={(listo, salir) => (
-        <EmbudoPasos
-          borrador={borrador}
-          titulo={() => "Cambiar estado"}
-          resuelto={<Resuelto p={p} />}
-          pasos={pasos}
-          unaPregunta
-          alGuardar={async (a) => {
-            const plan = planEstado(a);
-            const r = await cambiarEstadoAccion(p.estanciaId, plan.estado, plan.motivo);
-            if (r.ok) {
-              const quedo = r.valor.estado;
-              listo({
-                titulo: ETIQUETA_ESTADO[quedo],
-                detalle: `${p.nombre}${plan.motivo ? ` · ${plan.motivo.toLowerCase()}` : ""} · antes: ${ETIQUETA_ESTADO[p.estado].toLowerCase()}`,
-                icono: quedo === "alta_demorada" ? "pausa" : "cheque",
-                color: COLOR_ESTADO[quedo] ?? "azul",
-                deshacer:
-                  quedo !== p.estado
-                    ? {
-                        hacer: async () =>
-                          errorDe(
-                            await volverAEstadoAccion(p.estanciaId, p.estado, p.estadoMotivo),
-                          ),
-                      }
-                    : null,
-                textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[p.estado].toLowerCase()}`,
-              });
-            }
             return aGuardado(r);
           }}
           alSalir={salir}
@@ -492,8 +492,9 @@ export function EmbudoActualizar({
   const [nota, setNota] = useState("");
   const clave = useRef(nuevaClave());
   const pasos = useCallback(
-    () => pasosActualizar(aCargoDeOtro, p.estadoMotivo),
-    [aCargoDeOtro, p.estadoMotivo],
+    (a: Respuestas) =>
+      pasosActualizar(aCargoDeOtro, p.estadoMotivo, a, p.protocoloPendiente, p.estado),
+    [aCargoDeOtro, p.estadoMotivo, p.protocoloPendiente, p.estado],
   );
   return (
     <ConHecho
@@ -517,39 +518,42 @@ export function EmbudoActualizar({
             />
           }
           alGuardar={async (a, o) => {
-            const v = (o?.valor ?? a.u) as ValorActualizacion;
+            // El valor es la respuesta de «¿Cómo sigue?» (con el candado, la opción inmediata
+            // puede ser la de «¿Por qué se va sin operarse?»).
+            const v = (a.u ?? o?.valor) as ValorActualizacion;
+            const irse = v === "puede_irse" ? egresoPorMotivo(a.sin_cirugia) : null;
+            if (irse) return alEgresoSinOperarse(p, irse, router.replace);
+            const sinCirugia =
+              v === "puede_irse" ? ((a.sin_cirugia as MotivoSinCirugia | undefined) ?? null) : null;
             if (v === "regresa_ortopedia") {
               // Regresar pide la cama: su propio embudo (la nota escrita aquí no se pierde
               // porque no se ha guardado nada; se vuelve a escribir si hace falta).
               router.replace(`/censo/${p.estanciaId}/regresa`);
               return { ok: true };
             }
-            const r = await actualizarHoyAccion(p.estanciaId, v, nota, clave.current);
+            const r = await actualizarHoyAccion(p.estanciaId, v, nota, clave.current, sinCirugia);
             if (r.ok)
               listo({
                 titulo: `Actualizado · ${ETIQUETA_VALOR_ACTUALIZACION[v]}`,
                 detalle: [p.nombre, nota.trim()].filter(Boolean).join(" · "),
                 excluir: ["actualizar_hoy"],
-                // «Ya puede irse» se deshace regresando el estado (como antes); lo demás, anulando
-                // la actualización en la base (0340: queda anulada con quién y cuándo).
-                deshacer:
-                  v === "puede_irse"
-                    ? r.valor.estado === "listo_para_alta"
-                      ? {
-                          hacer: async () =>
-                            errorDe(
-                              await volverAEstadoAccion(p.estanciaId, p.estado, p.estadoMotivo),
-                            ),
-                        }
-                      : null
-                    : {
-                        hacer: async () =>
-                          errorDe(
-                            await anularActualizacionAccion(p.estanciaId, r.valor.actualizacionId),
-                          ),
-                      },
+                // Deshacer anula la actualización en la base (0340: queda anulada con quién y
+                // cuándo); si cambió el estado («Ya puede irse», «Empeoró»), la base lo devuelve
+                // (0422). Si cerró el protocolo, después se reabre.
+                deshacer: {
+                  hacer: () =>
+                    deshacerConSinCirugia(p, sinCirugia, async () =>
+                      errorDe(
+                        await anularActualizacionAccion(p.estanciaId, r.valor.actualizacionId),
+                      ),
+                    ),
+                },
                 textoDeshecho:
-                  v === "puede_irse" ? "Sigue en evolución" : "Se deshizo: falta la de hoy",
+                  r.valor.estado === estadoGuardado(p.estado)
+                    ? "Se deshizo: falta la de hoy"
+                    : p.estado === "en_evolucion"
+                      ? "Sigue en evolución"
+                      : `Sigue en ${ETIQUETA_ESTADO[p.estado].toLowerCase()}`,
               });
             return aGuardado(r);
           }}
@@ -765,7 +769,11 @@ export function EmbudoTercerNivel({
                     const e = errorDe(await cancelarTercerNivelAccion(p.estanciaId));
                     if (e || p.estado === "en_evolucion") return e;
                     return errorDe(
-                      await volverAEstadoAccion(p.estanciaId, p.estado, p.estadoMotivo),
+                      await volverAEstadoAccion(
+                        p.estanciaId,
+                        estadoGuardado(p.estado),
+                        p.estadoMotivo,
+                      ),
                     );
                   },
                 },

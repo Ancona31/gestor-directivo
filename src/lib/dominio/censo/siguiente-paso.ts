@@ -59,6 +59,21 @@ export const PENDIENTES_PROTOCOLO: readonly TipoPendiente[] = [
   "tomar_tsh",
 ];
 
+/**
+ * ¿Tiene el protocolo prequirúrgico pendiente? Igual que app.protocolo_pendiente (0421): sin
+ * cirugía realizada y con algún pendiente del protocolo abierto. Con él, irse pide antes por qué
+ * se va sin operarse (candado de alta).
+ */
+export function protocoloPendiente(f: {
+  cirugia?: { estado: string } | null;
+  pendientes: readonly { tipo: TipoPendiente }[];
+}): boolean {
+  return (
+    f.cirugia?.estado !== "realizada" &&
+    f.pendientes.some((p) => PENDIENTES_PROTOCOLO.includes(p.tipo))
+  );
+}
+
 const CON_OPERACION_PROPIA: readonly TipoPendiente[] = [
   "a_cargo_otro_servicio",
   "envio_tercer_nivel",

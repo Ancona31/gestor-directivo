@@ -322,10 +322,11 @@ end $$;
 reset role;
 do $$
 begin
+  -- 0421: con el protocolo abierto, el candado de alta (P0001) se adelanta al CHECK; ambos rechazan.
   assert pg_temp.error_de($q$update public.estancias set estado = 'alta_demorada', estado_manual = true
-    where id = pg_temp.k('e_titular')$q$) like '23514:%', 'alta demorada sin causa';
+    where id = pg_temp.k('e_titular')$q$) similar to '(23514|P0001):%', 'alta demorada sin causa';
   assert pg_temp.error_de($q$update public.estancias set estado = 'listo_para_alta'
-    where id = pg_temp.k('e_titular')$q$) like '23514:%', 'listo para alta no se deduce';
+    where id = pg_temp.k('e_titular')$q$) similar to '(23514|P0001):%', 'listo para alta no se deduce';
 end $$;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
@@ -342,6 +343,10 @@ begin
   update public.estancias set estado = 'listo_para_programar' where id = e;
   update public.estancias set estado = 'programado' where id = e;
   update public.estancias set estado = 'en_evolucion', estado_motivo = 'Vigilar Hb' where id = e;
+  -- 0421: con el protocolo abierto no entra a listo para alta (candado); se cierra antes.
+  update public.pendientes set estado = 'cancelado', cerrado_en = now(), cierre_decision = 'no_aplica',
+         cierre_nota = 'Se va sin operarse: Manejo conservador (no se opera)'
+   where estancia_id = e and estado = 'abierto' and tipo = any (app.tipos_protocolo());
   update public.estancias set estado = 'listo_para_alta', estado_manual = true, estado_motivo = null where id = e;
   update public.estancias set estado = 'alta_demorada', estado_motivo = 'Sin ambulancia' where id = e;
 

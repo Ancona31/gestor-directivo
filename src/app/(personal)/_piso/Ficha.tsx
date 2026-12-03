@@ -576,34 +576,19 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
 
       <div className="flex flex-col gap-1 px-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">{alergiasLinea}</div>
-        {/* El estado a la vista, y a un toque su embudo (el mismo que abre el censo). */}
-        <EnlaceTransicion
-          href={`/censo/${p.estancia_id}/estado`}
-          transicion="presentar"
-          aria-label={`Cambiar estado (ahora ${ETIQUETA_ESTADO[p.estadoEfectivo]})`}
-          data-cambiar-estado=""
-          className="boton-resorte relative -mx-1 flex min-w-0 items-center gap-1.5 self-start rounded-[0.5rem] px-1 py-0.5 text-subencabezado after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] [@media(hover:hover)]:hover:bg-relleno"
-        >
-          <span className="truncate text-texto-secundario">
-            <span className="font-semibold text-texto" suppressHydrationWarning>
-              {textoEstadoConFecha(
-                ETIQUETA_ESTADO[p.estadoEfectivo],
-                p.estadoEfectivo,
-                p.cirugia?.fecha_programada,
-                abiertaEn,
-                false,
-              )}
-            </span>
-            {p.estado_motivo && p.estadoEfectivo === p.estado ? ` · ${p.estado_motivo}` : ""}
+        {/* El estado a la vista. Ya no se cambia a mano (Ángel, 3 dic, 0422): cambia solo. */}
+        <p data-estado-ficha="" className="truncate text-subencabezado text-texto-secundario">
+          <span className="font-semibold text-texto" suppressHydrationWarning>
+            {textoEstadoConFecha(
+              ETIQUETA_ESTADO[p.estadoEfectivo],
+              p.estadoEfectivo,
+              p.cirugia?.fecha_programada,
+              abiertaEn,
+              false,
+            )}
           </span>
-          <span className="shrink-0 font-semibold text-acento">Cambiar</span>
-          <Icono
-            nombre="chevron-derecha"
-            tamano={13}
-            grosor={2.6}
-            className="shrink-0 text-acento"
-          />
-        </EnlaceTransicion>
+          {p.estado_motivo && p.estadoEfectivo === p.estado ? ` · ${p.estado_motivo}` : ""}
+        </p>
         {p.grave ? (
           <p className="flex items-center gap-1.5 text-subencabezado font-semibold text-rojo-texto">
             <Icono nombre="atencion" tamano={15} grosor={2.4} />
@@ -700,14 +685,31 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             alTocar={paso.accion === "resolver_pendientes" ? resolverDesdePaso : undefined}
             ocupado={ocupado}
           />
-          {paso.accion === "egresar" && p.estadoEfectivo !== "alta_demorada" ? (
-            <EnlaceTransicion
-              href={`/censo/${p.estancia_id}/alta-demorada`}
-              transicion="presentar"
-              className="-mt-2 self-center px-3 py-2.5 text-subencabezado font-semibold text-acento"
-            >
-              ¿No puede irse aún?
-            </EnlaceTransicion>
+          {paso.accion === "egresar" ? (
+            // Ya puede irse (0422): la causa de que siga se anota aparte (la alta demorada llega
+            // sola a las 24 h) y, si empeoró, «Actualizar hoy» lo regresa a en evolución.
+            <div className="-mt-2 flex flex-wrap items-center justify-center">
+              {p.estado !== "alta_demorada" ? (
+                <EnlaceTransicion
+                  href={`/censo/${p.estancia_id}/alta-demorada`}
+                  transicion="presentar"
+                  data-por-que-no-se-ha-ido=""
+                  className="px-3 py-2.5 text-subencabezado font-semibold text-acento"
+                >
+                  {p.estadoEfectivo === "alta_demorada"
+                    ? "¿Por qué no se ha ido?"
+                    : "¿No puede irse aún?"}
+                </EnlaceTransicion>
+              ) : null}
+              <EnlaceTransicion
+                href={`/censo/${p.estancia_id}/actualizar`}
+                transicion="presentar"
+                data-empeoro=""
+                className="px-3 py-2.5 text-subencabezado font-semibold text-acento"
+              >
+                ¿Empeoró? Actualizar hoy
+              </EnlaceTransicion>
+            </div>
           ) : null}
           <AccionesFicha
             p={p}
@@ -883,7 +885,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
           >
             <span className="flex-1 text-encabezado font-semibold text-texto">Más</span>
             <span className="truncate text-pie text-texto-secundario">
-              estado, grave, cama, valoraciones, datos
+              alta voluntaria, grave, cama, valoraciones, datos
             </span>
             <Icono
               nombre="chevron-derecha"
@@ -918,12 +920,14 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     detalle={textoDiagnostico(p)}
                     onClick={() => setModalDx(true)}
                   />
+                  {/* Alta voluntaria a la vista (Ángel, 3 dic): el egreso con ese tipo ya elegido;
+                      si debe protocolo, se cierra como «ya no aplica» al egresar (0421). */}
                   <FilaAccion
-                    href={`/censo/${p.estancia_id}/estado`}
-                    icono="ajustes"
+                    href={`/censo/${p.estancia_id}/egreso?tipo=alta_voluntaria`}
+                    icono="lapiz"
                     color="gris"
-                    titulo="Cambiar estado a mano"
-                    detalle={`Ahora: ${ETIQUETA_ESTADO[p.estadoEfectivo]} · queda en el registro`}
+                    titulo="Alta voluntaria"
+                    detalle="A petición del paciente o familiar · egreso"
                   />
                   {p.grave ? (
                     <FilaLista

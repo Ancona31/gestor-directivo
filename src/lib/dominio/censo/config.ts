@@ -103,6 +103,12 @@ export interface ConfigCenso {
    * fábrica 09:00; 19:00 = todo el relevo). Lo lee la base con app.hora_corte_entrega.
    */
   entrega_hora_corte: string;
+  /**
+   * Horas desde el ingreso en que un paciente con protocolo incompleto se ve «Recién ingresado»
+   * (0420; de fábrica 12, de 1 a 48 por servicio). Pasadas, se ve «Completar protocolo»
+   * (Ángel, 3 dic: «más de 12 horas ya no debe ser recién ingresado»). Regla: `estadoVisible`.
+   */
+  recien_ingresado_horas: number;
 }
 
 /**
@@ -182,6 +188,7 @@ export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
   orden_columnas: [...COLUMNAS_ORDENABLES],
   columnas_apagadas: [...COLUMNAS_APAGADAS_FABRICA],
   entrega_hora_corte: "09:00",
+  recien_ingresado_horas: 12,
 });
 
 function mismoTipo(fabrica: unknown, valor: unknown): boolean {

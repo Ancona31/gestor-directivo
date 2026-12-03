@@ -340,7 +340,11 @@ begin
   assert (pg_temp.est('otro')).estado = 'en_evolucion';
   assert pg_temp.error_de(format($q$select app.fn_actualizacion_diaria(%L, 'regresa_ortopedia')$q$, pg_temp.k('otro')))
     like '22023:%';
-  -- En evolución sin otro servicio también se actualiza; "ya puede irse" → listo para alta
+  -- En evolución sin otro servicio también se actualiza; "ya puede irse" → listo para alta.
+  -- 0421: con el protocolo abierto, primero «¿por qué se va sin operarse?».
+  assert pg_temp.error_de(format($q$select app.fn_actualizacion_diaria(%L, 'puede_irse')$q$, pg_temp.k('otro')))
+    like 'P0001:%protocolo prequirúrgico abierto%', 'candado de alta en «ya puede irse»';
+  perform app.fn_se_va_sin_operarse(pg_temp.k('otro'), 'manejo_conservador');
   r := app.fn_actualizacion_diaria(pg_temp.k('otro'), 'puede_irse');
   assert r ->> 'estado' = 'listo_para_alta' and (pg_temp.est('otro')).estado_manual;
 end $$;
