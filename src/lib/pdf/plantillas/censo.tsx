@@ -1542,7 +1542,7 @@ export function PlantillaCenso({
   );
   const fueraSinCama = numerar(resto.filter((p) => ubicacion(p) === "fuera"));
   const tituloGrupo: EstiloPDF | undefined = n ? { color: n.grupo.texto } : undefined;
-  const grupos: GrupoPDF<FilaCenso>[] = [
+  const porGrupos: GrupoPDF<FilaCenso>[] = [
     {
       titulo: `Graves · ${graves.length}`,
       filas: graves,
@@ -1562,6 +1562,18 @@ export function PlantillaCenso({
       estiloTitulo: tituloGrupo,
     },
   ].filter((g) => g.filas.length > 0);
+  // «Como en pantalla» (3 dic, punto 3): una lista en el orden recibido, sin reagrupar ni
+  // reordenar, numerada de corrido; los graves conservan su marca en la fila y su contador.
+  if (opciones.comoEnPantalla) num = 0;
+  const grupos: GrupoPDF<FilaCenso>[] = opciones.comoEnPantalla
+    ? [
+        {
+          titulo: `${opciones.comoEnPantalla} · ${datos.pacientes.length}`,
+          filas: numerar(datos.pacientes),
+          estiloTitulo: tituloGrupo,
+        },
+      ].filter((g) => g.filas.length > 0)
+    : porGrupos;
 
   const encabezadoPersonal: EncabezadoPDF | undefined = n
     ? {

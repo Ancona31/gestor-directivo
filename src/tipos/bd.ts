@@ -709,6 +709,9 @@ export type Database = {
               "apariencia": string,"intensidad": number,"tema_claro": string
             }[]
                            },
+"fn_guardar_filas_impreso":
+{ Args: { "p_filas": Json }; Returns: Json
+                           },
 "fn_guardar_impreso_censo":
 { Args: { "p_impreso": Json }; Returns: Json
                            },
@@ -1035,6 +1038,9 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "impreso_censo_valido":
+{ Args: { "p": Json }; Returns: boolean
+                           },
+"impreso_filas_valido":
 { Args: { "p": Json }; Returns: boolean
                            },
 "inicio_entrega":
@@ -4305,14 +4311,14 @@ isOneToOne: false
                   ]
                 },"vistas_de_censo": {
                   Row: {
-                    "actualizado_en": string,"creado_en": string,"id": string,"impreso": Json | null,"personal_id": string,"pestana": string,"servicio_id": string,"unidad_id": string,"version": number,"vista": Json | null
+                    "actualizado_en": string,"creado_en": string,"id": string,"impreso": Json | null,"impreso_filas": Json | null,"personal_id": string,"pestana": string,"servicio_id": string,"unidad_id": string,"version": number,"vista": Json | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"creado_en"?: string,"id"?: string,"impreso"?: Json | null,"personal_id": string,"pestana"?: string,"servicio_id": string,"unidad_id": string,"version"?: number,"vista"?: Json | null
+                    "actualizado_en"?: string,"creado_en"?: string,"id"?: string,"impreso"?: Json | null,"impreso_filas"?: Json | null,"personal_id": string,"pestana"?: string,"servicio_id": string,"unidad_id": string,"version"?: number,"vista"?: Json | null
                   }
                   Update: {
-                    "actualizado_en"?: string,"creado_en"?: string,"id"?: string,"impreso"?: Json | null,"personal_id"?: string,"pestana"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"vista"?: Json | null
+                    "actualizado_en"?: string,"creado_en"?: string,"id"?: string,"impreso"?: Json | null,"impreso_filas"?: Json | null,"personal_id"?: string,"pestana"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"vista"?: Json | null
                   }
                   Relationships: [
                     {

@@ -78,9 +78,9 @@ igual (`antes-formato-referencia-dialogo-a4.png` = `despues-…-dialogo-carta.pn
    «Censo impreso» (la jefatura). El PDF se genera **a ese tamaño exacto** (A4 841.89 × 595.28 pt,
    oficio 1008 × 612), horizontal sin giro. Si la impresora del servicio tiene A4, se imprime A4 sin
    recorte. Se recuerda por persona como estilo, color y tamaño (0360). Migración
-   **`0410_papel_del_censo_impreso.sql`**: `papel` es una cuarta llave **opcional** de lista cerrada
+   **`0430_papel_del_censo_impreso.sql`**: `papel` es una cuarta llave **opcional** de lista cerrada
    en lo guardado; sin ella vale carta (lo guardado antes y lo de fábrica no cambian; la app no guarda
-   `papel` cuando es carta). Prueba SQL `410_…` con dos unidades.
+   `papel` cuando es carta). Prueba SQL `430_…` con dos unidades.
 2. **Aviso antes de imprimir** (`_piso/AvisoPapel.tsx`), en el modal del censo y en el de los
    formatos, solo cuando hay riesgo (escritorio con visor de PDF, que abre el diálogo): «**Papel:
    Carta horizontal** (21.6 × 27.9 cm) · En el diálogo, «Más ajustes»: **Tamaño del papel: Carta** y
@@ -146,8 +146,8 @@ con identidad y logos) sigue pasando. En A4 (De fábrica · Compacto): 23 · 30 
   **marco del PDF**, no el de la página; el PDF es 792 × 612 sin giro; el aviso dice «Papel: Carta
   horizontal», «Tamaño del papel: Carta», «Escala: Predeterminado»; «Entendido» lo cierra y no vuelve
   tras recargar; A4 → PDF 841.89 × 595.28 y el aviso vuelve para A4, y se guarda a su nombre; oficio
-  1008 × 612. Segunda prueba: el papel de la jefatura (0410) abre el modal y el GET también lo usa.
-- `supabase/tests/410_papel_del_censo_impreso.sql`: forma, el jefe fija A4, el residente recuerda
+  1008 × 612. Segunda prueba: el papel de la jefatura (0430) abre el modal y el GET también lo usa.
+- `supabase/tests/430_papel_del_censo_impreso.sql`: forma, el jefe fija A4, el residente recuerda
   oficio, valores inventados se rechazan; la unidad vecina no ve ni toca nada.
 - `opciones-impreso.test.ts`: papel de fábrica, normalización, lo guardado sin papel vale carta.
 
@@ -167,6 +167,51 @@ identidad (institución, unidad, servicio y sello), el ancho de la celda de guar
 constantes `ANCHO_IDENTIDAD`, `ESPACIADO_INSTITUCION`, `TAMANO_SELLO` y la función `identidadQueCabe`
 tras `ALTO_CABECERA_CENSO`. **No toqué** el chip «PRIORITARIO» ni los textos de pendientes.
 
+## Segunda tanda: migración 0430 y «Filas» (decisión del 3 dic, punto 3)
+
+- **Renumerada 0410 → `0430_papel_del_censo_impreso.sql`** (y su prueba, `430_…`, con los ids de
+  prueba `…0430…`): el rango 0410–0419 es de `k1-espera-cama`.
+- **Defecto:** «Mi vista» ordenada por cama no salía en el orden de la pantalla. El orden sí viajaba
+  (`vista.ordenFilas`) y el servidor lo aplicaba con `aplicarPresentacion`, pero `PlantillaCenso`
+  siempre repartía en grupos fijos y reordenaba «en espera» por horas.
+- **Control nuevo en el modal, separado de «Columnas»: «Filas: Como en pantalla | Por grupos».**
+  - *Como en pantalla:* una sola lista con las filas en el orden exacto de la tabla de escritorio,
+    numerada 1..N de corrido (columna «#»), sin el reordenamiento por espera; un solo renglón de
+    título con el criterio: «Por cama · 32», «Por días (descendente) · 32», «Como en pantalla · 32»
+    (Mi vista sin orden) o «Por estado · 32» (la oficial: su tabla abre por estado). Los graves
+    conservan su marca de fila (cama invertida, barra roja, «GRAVE: …») y el contador de la cabecera.
+    Con el filtro rápido «En espera de cama», el servidor ordena como la pantalla (más tiempo
+    esperando primero, después la columna): `enOrdenDePantalla` en `censo-impreso.ts`.
+  - *Por grupos:* como antes, byte por byte.
+  - *Valor inicial:* «Mi vista» abre en «Como en pantalla»; la oficial, en «Por grupos». Se recuerda
+    la última elección **de cada persona en cada pestaña**. «Como la jefatura» también la olvida. La
+    jefatura no la fija.
+- **Dónde se guarda:** en `vistas_de_censo.impreso_filas` (columna nueva de 0430,
+  `{oficial?, mi_vista?}` con `pantalla | grupos`, validada por `app.impreso_filas_valido`), escrita
+  solo por `app.fn_guardar_filas_impreso(jsonb)` con la persona y el servicio de la sesión, y leída en
+  `app.fn_impreso_censo()` (nueva llave `filas`). Decidí no meterla en `impreso`: ahí null significa
+  «como la jefatura» en estilo/color/tamaño/papel, y las filas no son de la jefatura; mezclarlas
+  habría congelado el estilo de quien solo cambió las filas. El servidor también valida la lista
+  (`normalizarOpcionesImpreso`, `normalizarFilasPorPestana`); lo desconocido vale lo de la pestaña.
+- **Pacientes por hoja:** «Como en pantalla» con las mismas filas en el mismo orden nunca saca menos
+  pacientes en ninguna hoja que «Por grupos» (prueba con 72 pacientes, tres preajustes de columnas y
+  tres estilos en «Compacto»): solo faltan los renglones de título de grupo. La prueba de g1 de
+  «Compacto» sigue pasando (es por grupos).
+- **Pruebas:** `impreso.test.ts` (censo grande con días y esperas variados): «Mi vista» por cama asc,
+  días desc y nombre asc → sin «Graves ·» ni «En piso ·» y los nombres en el orden de
+  `aplicarPresentacion`; columna «#» 1..45 de corrido y los tres graves con «GRAVE: …»; con filtro,
+  «Viendo 10 de 45» y el orden respetado; «En espera de cama» por tiempo de espera; «Por grupos»
+  conserva los grupos (Mi vista y oficial), la oficial abre por grupos, lo recordado manda y lo
+  inventado vale lo de la pestaña. `censo-papel.test.tsx`: pacientes por hoja en ambos modos.
+  `430_…sql`: filas por persona y pestaña, la vecina no ve ni toca, «nada directo».
+  `999_guardas_globales.sql`: las dos funciones nuevas en la lista blanca. `360_…sql`: `fn_impreso_censo`
+  ahora devuelve también `filas`. E2E `censo-vistas.spec.ts`: ordenar «Mi vista» por Cama (Z → A),
+  abrir el modal (abre en «Como en pantalla»), el orden de nombres del PDF = el de la tabla, título
+  «Por cama (descendente) · 3» y sin grupos; «Por grupos» → «En piso · 3» y se recuerda en la base.
+- **Fusión:** en `censo.tsx` solo cambia el bloque de grupos: `grupos` pasa a llamarse `porGrupos`
+  (mismo contenido, ni una línea reindentada) y debajo se elige entre la lista única y `porGrupos`. El
+  cambio de nombre de grupo de `k1` («Esperando cama») y su orden de sin cama al final se heredan solos.
+
 ## Visto y no arreglado (fuera de alcance)
 
 - Con «Grande», dos logos e identidad larga, las celdas de datos de la cabecera se aprietan («Pacie»,
@@ -174,20 +219,27 @@ tras `ALTO_CABECERA_CENSO`. **No toqué** el chip «PRIORITARIO» ni los textos 
 
 ## Verificación
 
+Primera tanda (papel, márgenes, cabecera): lint, tipos, formato, build, verificar ✓; 1026 pruebas;
+`bd:todo` 87 ✓; E2E completa 304 pasaron + 1 falla de infraestructura de WebKit que pasó al repetirla.
+
+Segunda tanda (0430 y «Filas»), resultados finales de la rama:
+
 - `npm run lint` ✓ · `npm run tipos` ✓ · `npm run formato:verificar` ✓ · `npm run build` ✓ ·
-  `BASE_REF=origin/develop npm run verificar` ✓ (migraciones en orden, frontera, secretos,
+  `BASE_REF=origin/develop npm run verificar` ✓ (migraciones en orden con 0430, frontera, secretos,
   aislamiento).
-- `npm run pruebas`: **99 archivos, 1026 pruebas** ✓ (incluida la de pacientes por hoja en
-  «Compacto» de g1 y `censo-papel.test.tsx`). Ajusté a `papel: "carta"` dos `toEqual` de
-  `src/lib/datos/censo/impreso.test.ts`.
+- `npm run pruebas`: **99 archivos, 1034 pruebas** ✓.
 - `BD_LOCAL=j1_impreso npm run bd:todo` ✓ (Postgres 16 propio en `/tmp/pg-j1impreso`, puerto 55441):
-  87 pruebas, 0 fallas, incluida `410_papel_del_censo_impreso.sql`.
-- Supabase local propio (`--workdir` en el scratchpad, proyecto `j1-impreso`, API 55631, base
-  55632) con 0410 aplicada; `src/tipos/bd.ts` generado de ahí es idéntico al del repo.
-- E2E completa en Chromium (`--trace off`): **304 pasaron, 127 saltadas, 1 falla** de infraestructura
-  ajena («WebKit encountered an internal error» en `page.goto` de `campos-fecha-hora.spec.ts`,
-  plegable-720 claro); al repetirla, junto con `censo-impreso` (Chromium, Chromium con visor y
-  WebKit), `censo-impreso-papel` y `formatos-imprimibles`: **16 pasaron**, 0 fallas.
+  87 archivos de prueba, 0 fallas (incluidos `360_…`, `430_…` y `999_guardas_globales.sql`).
+- `npm run supabase:probar` ✓ contra el Supabase local propio recién reiniciado (`--workdir` en el
+  scratchpad, proyecto `j1-impreso`, API 55631, base 55632; `SUPABASE_BD_PUERTO=55632`): 87, 0
+  fallas. `src/tipos/bd.ts` regenerado de esa base (columna `impreso_filas`,
+  `fn_guardar_filas_impreso`, `impreso_filas_valido`).
+- E2E completa en Chromium (`--trace off`): **305 pasaron, 128 saltadas, 1 falla**: «dos toques» de
+  `censo-impreso.spec.ts` contó una petición de más: una vista previa cancelada en el navegador
+  terminó en el servidor después de contar (carrera ya prevista en su comentario, con la máquina
+  cargada). Endurecí la prueba (espera a que no quede ninguna en camino antes de contar) y
+  `censo-impreso.spec.ts` pasó **12 de 12 con `--repeat-each 2`** (y 18 de 18 con 3 antes del
+  ajuste). `censo-vistas` (con la nueva de «Filas») y `censo-impreso-papel` (con las capturas): verdes.
 
 ## Imágenes (`docs/capturas/j1-censo-impreso-centrado/`)
 
@@ -200,6 +252,10 @@ tras `ALTO_CABECERA_CENSO`. **No toqué** el chip «PRIORITARIO» ni los textos 
 - `cabecera-antes.png` / `cabecera-despues.png` (la de la foto) y `cabecera-larga-antes.png` /
   `cabecera-larga-despues.png` (lo más largo permitido, dos logos).
 - `modal-aviso-papel-escritorio-1440.png`: el modal con el aviso y la opción de papel.
+- `modal-filas-como-en-pantalla-1440.png`: el modal en «Mi vista» ordenada por cama (Z → A) con
+  «Filas: Como en pantalla».
+- `pdf-como-en-pantalla-mi-vista-por-cama.png`: ese PDF: una lista «Por cama (descendente) · 4» en el
+  orden de la tabla (4, 3, 2, 1), sin grupos.
 
 Las hojas «impresas» son simulación de lo que hace Chromium al imprimir (reglas citadas arriba) sobre
 la HP: el PDF real se coloca como lo coloca Chromium y se blanquea lo que la impresora no imprime

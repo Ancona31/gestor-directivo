@@ -624,6 +624,9 @@ begin
     ('app.fn_impreso_censo()', '{authenticated}'),
     ('app.fn_configurar_impreso_censo(jsonb)', '{authenticated}'),
     ('app.fn_guardar_impreso_censo(jsonb)', '{authenticated}'),
+    -- Filas del impreso por pestaña, de cada persona (0430).
+    ('app.impreso_filas_valido(jsonb)', '{authenticated,service_role}'),
+    ('app.fn_guardar_filas_impreso(jsonb)', '{authenticated}'),
     -- Identidad de la unidad: textos y logos del servicio (0390).
     ('app.renglon_identidad_valido(jsonb, integer)', '{authenticated,service_role}'),
     ('app.identidad_textos_validos(jsonb)', '{authenticated,service_role}'),

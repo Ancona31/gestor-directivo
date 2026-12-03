@@ -8,6 +8,8 @@ import {
   ESTILO_IMPRESO_FABRICA,
   estiloParaGuardar,
   normalizarEstiloImpreso,
+  normalizarFilasPorPestana,
+  type FilasPorPestana,
   type EstiloImpreso,
 } from "@/lib/dominio/censo/opciones-impreso";
 
@@ -16,6 +18,8 @@ export interface EstiloImpresoGuardado {
   servicio: EstiloImpreso;
   /** La última elección de quien llama; null = como la jefatura. */
   mio: EstiloImpreso | null;
+  /** «Filas» de quien llama por pestaña (0430); null = lo de cada pestaña. */
+  filas: FilasPorPestana | null;
   /** false sin persona en la sesión: no se recuerda la elección. */
   editable: boolean;
   /** Quien llama es el jefe del servicio. */
@@ -25,6 +29,7 @@ export interface EstiloImpresoGuardado {
 export const ESTILO_IMPRESO_SIN_GUARDAR: EstiloImpresoGuardado = {
   servicio: ESTILO_IMPRESO_FABRICA,
   mio: null,
+  filas: null,
   editable: false,
   jefe: false,
 };
@@ -38,6 +43,7 @@ export async function leerEstiloImpreso(cliente: ClienteSupabase): Promise<Estil
   return {
     servicio,
     mio: d.mio && typeof d.mio === "object" ? normalizarEstiloImpreso(d.mio, servicio) : null,
+    filas: normalizarFilasPorPestana(d.filas),
     editable: d.editable === true,
     jefe: d.jefe === true,
   };
@@ -77,4 +83,15 @@ export async function configurarEstiloImpreso(
   });
   if (e) throw error(e);
   return normalizarEstiloImpreso(data);
+}
+
+/** «Filas» propias por pestaña (0430); null = lo de cada pestaña. */
+export async function guardarMisFilasImpreso(
+  cliente: ClienteSupabase,
+  filas: FilasPorPestana | null,
+): Promise<void> {
+  const { error: e } = await cliente
+    .schema("app")
+    .rpc("fn_guardar_filas_impreso", { p_filas: (filas ?? null) as Json });
+  if (e) throw error(e);
 }

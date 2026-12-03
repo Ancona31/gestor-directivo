@@ -376,4 +376,11 @@ export interface OpcionesCenso {
   grises?: boolean;
   /** Con estilo: «compacto» (el de siempre, 5.3 pt), «normal» o «grande». */
   letra?: TamanoLetraCenso;
+  /**
+   * Filas «como en pantalla» (decisión del 3 dic, punto 3): una sola lista con los pacientes en el
+   * orden en que llegan (el de la pantalla), numerados de corrido, con este criterio como único
+   * renglón de título («Por cama», «Como en pantalla»; la plantilla añade « · N»). Sin esto, por
+   * grupos (graves, en piso, en cama de otro servicio, en espera de cama, fuera de la unidad).
+   */
+  comoEnPantalla?: string | null;
 }

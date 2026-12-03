@@ -7,7 +7,8 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { CensoCrudo, FilaCenso, OcupacionCruda } from "@/lib/dominio/censo";
 import { AHORA, filaPrueba, horasAntes } from "@/lib/dominio/censo/fixtura.test-util";
 import { marcaDePie } from "@/lib/marca";
-import { ErrorImpreso, generarCensoImpreso } from "@/lib/servidor/censo-impreso";
+import { contextoVista, SIN_FILTROS_RAPIDOS } from "@/lib/dominio/censo/vista";
+import { enOrdenDePantalla, ErrorImpreso, generarCensoImpreso } from "@/lib/servidor/censo-impreso";
 import { compararCamas, datosDelImpreso, diaDe, ordenarPorCama, textoGuardia } from "./impreso";
 import { armarCenso } from "./lectura";
 
@@ -542,6 +543,7 @@ describe("generar el censo impreso (servidor)", () => {
       papel: "carta",
       columnas: "pantalla",
       filtros: true,
+      filas: "grupos",
     });
 
     const hojas = textoPDF(r.pdf);
@@ -720,6 +722,7 @@ describe("generar el censo impreso (servidor)", () => {
       papel: "carta",
       columnas: "menos",
       filtros: true,
+      filas: "grupos",
     });
     expect(raro.pacientes).toBe(10);
     expect(raro.total).toBe(45);
@@ -749,4 +752,224 @@ describe("generar el censo impreso (servidor)", () => {
     expect(e).toBeInstanceOf(ErrorImpreso);
     expect(e.estado).toBe(500);
   }, 30_000);
+});
+
+// ── Filas: «como en pantalla» o «por grupos» (decisión del 3 dic, punto 3) ─────────────────
+
+/** El censo grande con días de estancia variados (para ordenar por días). */
+function censoGrandeConDias(): CensoCrudo {
+  const c = censoGrande();
+  return {
+    ...c,
+    pacientes: c.pacientes.map((f, i) => ({
+      ...f,
+      dias_estancia: (i * 7) % 13,
+      // Los sin cama esperan cama desde horas distintas (no en el orden de la lista).
+      espera_cama: f.cama
+        ? null
+        : { id: `w${i}`, ubicacion: "URG", desde: horasAntes(((i * 5) % 11) + 1) },
+    })),
+  };
+}
+
+/** Los «Paciente Prueba NN» del PDF en el orden en que salen (una vez cada uno). */
+function nombresEnOrden(pdf: Buffer): string[] {
+  // Hasta la tabla de cirugías del día previo (lleva nombres de pacientes).
+  return (
+    textoPDF(pdf)
+      .map((h) => h.split(/Cirugías realizadas/)[0])
+      .join("\n")
+      .match(/Paciente Prueba \d{2}\b/g) ?? []
+  );
+}
+
+/** Los números de la columna «#» del PDF, hoja por hoja, de arriba abajo (pdftotext -bbox). */
+function numerosDeFila(pdf: Buffer): number[] {
+  const dir = mkdtempSync(join(tmpdir(), "censo-impreso-"));
+  try {
+    const archivo = join(dir, "censo.pdf");
+    writeFileSync(archivo, pdf);
+    const html = execFileSync("pdftotext", ["-bbox", archivo, "-"], { encoding: "utf8" });
+    return html
+      .split("<page ")
+      .slice(1)
+      .flatMap((pag) => {
+        const palabras = [
+          ...pag.matchAll(
+            /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]*)<\/word>/g,
+          ),
+        ].map((m) => ({ x0: Number(m[1]), y: Number(m[2]), x1: Number(m[3]), t: m[4] }));
+        // El «#» del encabezado de la tabla: en el renglón de «Cama».
+        const cama = palabras.find((w) => w.t === "Cama");
+        const gato = palabras.find((w) => w.t === "#" && cama && Math.abs(w.y - cama.y) < 3);
+        if (!gato) return [];
+        // La tabla de cirugías del día previo, abajo (la cabecera también dice «Cirugías»).
+        const fin = palabras.find((w) => w.t === "Cirugías" && w.y > gato.y)?.y ?? Infinity;
+        return palabras
+          .filter(
+            (w) =>
+              w.y > gato.y &&
+              w.y < fin &&
+              /^\d+$/.test(w.t) &&
+              w.x0 < gato.x1 + 6 &&
+              w.x1 > gato.x0 - 8,
+          )
+          .sort((a, b) => a.y - b.y)
+          .map((w) => Number(w.t));
+      });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Lo que la pantalla muestra, con las mismas funciones (aplicarPresentacion y su orden). */
+function ordenDePantalla(
+  crudoCenso: CensoCrudo,
+  rapidos: typeof SIN_FILTROS_RAPIDOS,
+  filtros: Parameters<typeof enOrdenDePantalla>[2],
+  orden: Parameters<typeof enOrdenDePantalla>[3],
+): string[] {
+  const pacientes = armarCenso(crudoCenso, AHORA).pacientes;
+  return enOrdenDePantalla(pacientes, rapidos, filtros, orden, contextoVista(pacientes)).map(
+    (p) => p.paciente.nombre,
+  );
+}
+
+describe("filas del impreso: como en pantalla o por grupos (3 dic, punto 3)", () => {
+  const rapidos = { busqueda: "", segmento: "todos", estado: null, medico: null } as const;
+  for (const orden of [
+    { clave: "cama", direccion: "asc" },
+    { clave: "dias", direccion: "desc" },
+    { clave: "nombre", direccion: "asc" },
+  ] as const)
+    it(`«Mi vista» por ${orden.clave} ${orden.direccion}: una sola lista en el orden de la pantalla`, async () => {
+      const c = censoGrandeConDias();
+      const r = await generarCensoImpreso(clienteFalso(c).cliente, undefined, AHORA, {
+        pestana: "mi_vista",
+        rapidos,
+        vista: { ordenFilas: orden },
+      });
+      // Sin elección: en «Mi vista» abre como en pantalla.
+      expect(r.opciones.filas).toBe("pantalla");
+      const todo = textoPDF(r.pdf).join("\n");
+      expect(todo).not.toMatch(/Graves ·|En piso ·|En espera de cama ·|A cargo, en cama de otro/);
+      expect(todo).toContain(
+        `Por ${orden.clave === "dias" ? "días (descendente)" : orden.clave} · 45`,
+      );
+      expect(nombresEnOrden(r.pdf)).toEqual(
+        ordenDePantalla(c, { ...SIN_FILTROS_RAPIDOS, ...rapidos }, {}, orden),
+      );
+    }, 60_000);
+
+  it("numerada de corrido y la fila grave conserva su marca (cama invertida, «GRAVE:»)", async () => {
+    const c = censoGrandeConDias();
+    const r = await generarCensoImpreso(clienteFalso(c).cliente, undefined, AHORA, {
+      pestana: "mi_vista",
+      rapidos,
+      // Con la columna «#» (apagada de fábrica) a la vista.
+      vista: { ordenFilas: { clave: "cama", direccion: "asc" }, ocultas: [] },
+      opciones: { estilo: "barra", filas: "pantalla" },
+    });
+    const todo = textoPDF(r.pdf).join("\n");
+    // Los graves (pacientes 01, 16 y 31) salen donde los pone el orden, con su motivo.
+    expect(todo.match(/GRAVE: Inestabilidad hemodinámica/g)).toHaveLength(3);
+    expect(todo).toContain("Graves");
+    // La columna «#» numera de corrido 1..45, de arriba abajo y de hoja en hoja.
+    expect(numerosDeFila(r.pdf)).toEqual(Array.from({ length: 45 }, (_, k) => k + 1));
+    expect(nombresEnOrden(r.pdf)).toEqual(
+      ordenDePantalla(
+        c,
+        { ...SIN_FILTROS_RAPIDOS, ...rapidos },
+        {},
+        {
+          clave: "cama",
+          direccion: "asc",
+        },
+      ),
+    );
+  }, 60_000);
+
+  it("con filtro: «Viendo N de M» y el orden de la pantalla; «En espera de cama» por tiempo de espera", async () => {
+    const c = censoGrandeConDias();
+    const filtros = { nombre: { tipo: "texto", texto: "Prueba 1" } } as const;
+    const r = await generarCensoImpreso(clienteFalso(c).cliente, undefined, AHORA, {
+      pestana: "mi_vista",
+      rapidos,
+      vista: { filtros, ordenFilas: { clave: "dias", direccion: "desc" } },
+    });
+    expect(r.pacientes).toBe(10);
+    expect(textoPDF(r.pdf).join("\n")).toContain("Viendo 10 de 45 pacientes");
+    expect(nombresEnOrden(r.pdf)).toEqual(
+      ordenDePantalla(c, { ...SIN_FILTROS_RAPIDOS, ...rapidos }, filtros, {
+        clave: "dias",
+        direccion: "desc",
+      }),
+    );
+    // El filtro rápido «En espera de cama» sin orden propio: quien lleva más tiempo, primero.
+    const espera = { ...rapidos, estado: "espera" } as const;
+    const e = await generarCensoImpreso(clienteFalso(c).cliente, undefined, AHORA, {
+      pestana: "mi_vista",
+      rapidos: espera,
+      vista: { ordenFilas: null },
+    });
+    expect(e.pacientes).toBeGreaterThan(0);
+    expect(textoPDF(e.pdf).join("\n")).toContain(`Como en pantalla · ${e.pacientes}`);
+    expect(nombresEnOrden(e.pdf)).toEqual(
+      ordenDePantalla(c, { ...SIN_FILTROS_RAPIDOS, ...espera }, {}, null),
+    );
+  }, 60_000);
+
+  it("«Por grupos» conserva los grupos (Mi vista y Oficial); la oficial abre por grupos", async () => {
+    const c = censoGrandeConDias();
+    const grupos = await generarCensoImpreso(clienteFalso(c).cliente, undefined, AHORA, {
+      pestana: "mi_vista",
+      rapidos,
+      vista: { ordenFilas: { clave: "cama", direccion: "asc" } },
+      opciones: { filas: "grupos" },
+    });
+    expect(grupos.opciones.filas).toBe("grupos");
+    const t = textoPDF(grupos.pdf).join("\n");
+    expect(t).toContain("Graves · 3");
+    expect(t).toMatch(/En espera de cama · 5/);
+    const oficial = await generarCensoImpreso(clienteFalso(c).cliente, undefined, AHORA, {
+      pestana: "oficial",
+      rapidos,
+    });
+    expect(oficial.opciones.filas).toBe("grupos");
+    expect(textoPDF(oficial.pdf).join("\n")).toContain("Graves · 3");
+    // La oficial «como en pantalla»: la tabla abre por estado (graves primero).
+    const oficialPantalla = await generarCensoImpreso(clienteFalso(c).cliente, undefined, AHORA, {
+      pestana: "oficial",
+      rapidos,
+      opciones: { filas: "pantalla" },
+    });
+    expect(textoPDF(oficialPantalla.pdf).join("\n")).toContain("Por estado · 45");
+    expect(nombresEnOrden(oficialPantalla.pdf)).toEqual(
+      ordenDePantalla(
+        c,
+        { ...SIN_FILTROS_RAPIDOS, ...rapidos },
+        {},
+        {
+          clave: "estado",
+          direccion: "asc",
+        },
+      ),
+    );
+    // Lo último de la persona en esa pestaña manda sobre lo de la pestaña.
+    const recordado = await generarCensoImpreso(
+      clienteFalso(c, { impreso: { filas: { oficial: "pantalla" } } }).cliente,
+      undefined,
+      AHORA,
+      { pestana: "oficial", rapidos },
+    );
+    expect(recordado.opciones.filas).toBe("pantalla");
+    // Valores inventados: lo de la pestaña.
+    const raro = await generarCensoImpreso(clienteFalso(c).cliente, undefined, AHORA, {
+      pestana: "mi_vista",
+      rapidos,
+      vista: { ordenFilas: null },
+      opciones: { filas: "todas" },
+    });
+    expect(raro.opciones.filas).toBe("pantalla");
+  }, 120_000);
 });

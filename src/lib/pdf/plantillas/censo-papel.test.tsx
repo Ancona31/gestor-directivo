@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
+import { COLUMNAS_PREAJUSTE } from "@/lib/dominio/censo/opciones-impreso";
 import { CATALOGOS_FABRICA, FORMATOS } from "@/lib/dominio/formatos";
 import { LIMITES_IDENTIDAD } from "@/lib/dominio/identidad";
 import { ajustarTexto, guardiaQueCabe } from "../ajustar-texto";
@@ -339,5 +340,86 @@ describe("cabecera de los siete formatos (j1)", { timeout: 180_000 }, () => {
       expect(real.hojas, `${formato} con identidad real`).toBe(1);
       expect(real.completo("Hospital General Regional No. 1 Cd. Obregón"), formato).toBe(true);
     }
+  });
+});
+
+// ── Filas «como en pantalla»: nunca menos pacientes por hoja (3 dic, punto 3) ────────────────
+
+/** Pacientes por hoja: una palabra de cama junto al margen izquierdo, antes de las cirugías. */
+function porHoja(pdf: Buffer): number[] {
+  return enCarpeta(pdf, (archivo) =>
+    execFileSync("pdftotext", ["-bbox", archivo, "-"], { encoding: "utf8" })
+      .split("<page ")
+      .slice(1)
+      .map((pag) => {
+        const corte = />Cirugías<\/word>\s*<word[^>]*>realizadas</.exec(pag)?.index ?? -1;
+        let n = 0;
+        for (const m of pag.matchAll(/<word xMin="([\d.]+)"[^>]*>([^<]*)<\/word>/g)) {
+          if (corte >= 0 && (m.index ?? 0) > corte) break;
+          if (Number(m[1]) < 70 && /^(\d{3}|URG|Sin|Fuera)$/.test(m[2])) n++;
+        }
+        return n;
+      }),
+  );
+}
+
+/**
+ * Los nombres en el orden del PDF, cada uno la primera vez que sale (la tabla de cirugías del día
+ * previo, al final, repite algunos).
+ */
+function nombres(pdf: Buffer): string[] {
+  return enCarpeta(pdf, (archivo) => [
+    ...new Set(
+      execFileSync("pdftotext", [archivo, "-"], { encoding: "utf8" }).match(
+        /Paciente Prueba \d{2}\b/g,
+      ) ?? [],
+    ),
+  ]);
+}
+
+describe("filas «como en pantalla» (3 dic, punto 3)", { timeout: 300_000 }, () => {
+  it("en el mismo orden, sin los renglones de grupo nunca salen menos pacientes por hoja", async () => {
+    const d = DEMO();
+    const datos: DatosCenso = {
+      ...d,
+      pacientes: [0, 1, 2].flatMap((c) =>
+        d.pacientes.map((p, i) => ({
+          ...p,
+          id: `${c}-${p.id}`,
+          nombre: `Paciente Prueba ${String(c * 24 + i + 1).padStart(2, "0")}`,
+          cama: p.cama ? String(301 + c * 24 + i) : null,
+        })),
+      ),
+    };
+    const acumulado = (xs: number[]) =>
+      xs.reduce<number[]>((a, x) => [...a, (a.at(-1) ?? 0) + x], []);
+    for (const columnas of [undefined, COLUMNAS_PREAJUSTE.menos, COLUMNAS_PREAJUSTE.mas])
+      for (const estilo of ESTILOS_CENSO) {
+        const opciones = { estilo, letra: "compacto" as const, columnas };
+        const grupos = await renderizarPDF(<PlantillaCenso datos={datos} opciones={opciones} />);
+        // Las mismas filas en el orden en que las dejaron los grupos: solo cambian los títulos.
+        const orden = nombres(grupos);
+        expect(orden).toHaveLength(72);
+        const enOrden = {
+          ...datos,
+          pacientes: orden.map((n) => datos.pacientes.find((p) => p.nombre === n)!),
+        };
+        const pantalla = await renderizarPDF(
+          <PlantillaCenso
+            datos={enOrden}
+            opciones={{ ...opciones, comoEnPantalla: "Como en pantalla" }}
+          />,
+        );
+        expect(nombres(pantalla)).toEqual(orden);
+        const g = acumulado(porHoja(grupos));
+        const p = acumulado(porHoja(pantalla));
+        expect(p.at(-1), estilo).toBe(72);
+        p.forEach((n, i) =>
+          expect(
+            n,
+            `${estilo} ${columnas?.length ?? 14} columnas, hoja ${i + 1}`,
+          ).toBeGreaterThanOrEqual(g[Math.min(i, g.length - 1)]),
+        );
+      }
   });
 });

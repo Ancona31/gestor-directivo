@@ -21,7 +21,7 @@ import {
 //  - el PDF sale en el papel elegido con su caja exacta (carta 792×612, A4 842×595), sin giro;
 //  - antes de imprimir, el aviso «Papel: Carta» dice qué dejar en el diálogo; «Entendido» lo cierra
 //    para siempre en ese navegador, y vuelve si se elige otro papel;
-//  - el papel que fija la jefatura (0410) es con el que abre el modal; el propio se recuerda.
+//  - el papel que fija la jefatura (0430) es con el que abre el modal; el propio se recuerda.
 // Datos ficticios. Con CAPTURAS_J1=1 deja la captura del modal en docs/capturas/.
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 120_000 });
@@ -33,24 +33,26 @@ async function lanzarConVisor(): Promise<Browser> {
   return chromium.launch(completo ? { executablePath: completo } : { channel: "chromium" });
 }
 
-async function servicioConUnPaciente() {
+async function servicioConUnPaciente(n = 1) {
   const s = await sembrarCensoIngreso();
   const cliente = await dispositivoDe(s.servicioId, s.residente);
-  const { error } = await cliente.schema("app").rpc("fn_ingresar_paciente", {
-    p_clave_idempotencia: crypto.randomUUID(),
-    p_nombre_completo: `Paciente Prueba Papel ${s.sufijo}`,
-    p_via_ingreso: "urgencias",
-    p_nss: nssFicticio(),
-    p_agregado: "1M1980OR",
-    p_diagnostico_cie10: "S52.5",
-    p_diagnostico_texto: "Fractura de radio distal izquierdo",
-    p_lado: "izquierdo",
-    p_cama: "1",
-    p_comorbilidades: [],
-    p_sin_alergias_conocidas: true,
-    p_anticoagulante: false,
-  } as never);
-  if (error) throw new Error(`ingreso: ${error.message}`);
+  for (let i = 1; i <= n; i++) {
+    const { error } = await cliente.schema("app").rpc("fn_ingresar_paciente", {
+      p_clave_idempotencia: crypto.randomUUID(),
+      p_nombre_completo: `Paciente Prueba Papel ${n > 1 ? `${i} ` : ""}${s.sufijo}`,
+      p_via_ingreso: "urgencias",
+      p_nss: nssFicticio(),
+      p_agregado: "1M1980OR",
+      p_diagnostico_cie10: "S52.5",
+      p_diagnostico_texto: "Fractura de radio distal izquierdo",
+      p_lado: "izquierdo",
+      p_cama: String(i),
+      p_comorbilidades: [],
+      p_sin_alergias_conocidas: true,
+      p_anticoagulante: false,
+    } as never);
+    if (error) throw new Error(`ingreso: ${error.message}`);
+  }
   return s;
 }
 
@@ -186,7 +188,7 @@ test("con visor de PDF: imprime el PDF del marco en su papel y avisa qué dejar 
   }
 });
 
-test("el papel de la jefatura (0410) es con el que abre el modal", async ({ baseURL }) => {
+test("el papel de la jefatura (0430) es con el que abre el modal", async ({ baseURL }) => {
   const s = await servicioConUnPaciente();
   psql(`update public.configuracion_servicio
            set banderas = jsonb_set(banderas, '{censo,impreso}',
@@ -222,6 +224,72 @@ test("el papel de la jefatura (0410) es con el que abre el modal", async ({ base
     const c = cajaPDF(await r.body());
     expect(c.ancho).toBeCloseTo(841.89, 0);
     expect(c.alto).toBeCloseTo(595.28, 0);
+  } finally {
+    await navegador.close();
+  }
+});
+
+// Capturas del modal con «Filas» y de un PDF «como en pantalla» (solo con CAPTURAS_J1=1).
+test("capturas: «Mi vista» por cama, el modal con «Filas» y el PDF como en pantalla", async ({
+  baseURL,
+}) => {
+  test.skip(!process.env.CAPTURAS_J1, "solo con CAPTURAS_J1=1");
+  const s = await servicioConUnPaciente(4);
+  const navegador = await lanzarConVisor();
+  try {
+    const ctx = await navegador.newContext({
+      baseURL,
+      viewport: { width: 1440, height: 900 },
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+      serviceWorkers: "block",
+    });
+    const pdfs: Buffer[] = [];
+    await ctx.route("**/api/censo/impreso", async (ruta) => {
+      const r = await ruta.fetch();
+      pdfs.push(await r.body());
+      await ruta.fulfill({ response: r });
+    });
+    const page = await ctx.newPage();
+    await page.goto(`/e/${await crearEnlacePersona(s.servicioId, s.residente)}`);
+    await expect(page).toHaveURL(/\/(hoy|inicio)$/, { timeout: 20_000 });
+    await page.goto("/censo");
+    await esperarHidratacion(page.getByRole("button", { name: "Imprimir censo" }));
+    await page
+      .locator("label:visible")
+      .filter({ hasText: /^Mi vista$/ })
+      .click();
+    await page.getByRole("button", { name: /^Filtrar y ordenar Cama/ }).click();
+    await page.getByRole("button", { name: "Z → A" }).click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Imprimir censo" }).click();
+    const modal = await modalListo(page);
+    await expect(
+      modal
+        .getByRole("radiogroup", { name: "Filas" })
+        .getByRole("radio", { name: "Como en pantalla" }),
+    ).toBeChecked();
+    const dir = "docs/capturas/j1-censo-impreso-centrado";
+    mkdirSync(dir, { recursive: true });
+    await page.waitForTimeout(1200);
+    await modal.screenshot({ path: `${dir}/modal-filas-como-en-pantalla-1440.png` });
+    const carpeta = mkdtempSync(join(tmpdir(), "e2e-filas-"));
+    try {
+      writeFileSync(join(carpeta, "x.pdf"), pdfs.at(-1)!);
+      execFileSync("pdftoppm", [
+        "-r",
+        "110",
+        "-f",
+        "1",
+        "-l",
+        "1",
+        "-png",
+        "-singlefile",
+        join(carpeta, "x.pdf"),
+        `${dir}/pdf-como-en-pantalla-mi-vista-por-cama`,
+      ]);
+    } finally {
+      rmSync(carpeta, { recursive: true, force: true });
+    }
   } finally {
     await navegador.close();
   }
