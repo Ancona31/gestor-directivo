@@ -200,6 +200,23 @@ function conIdentidad(d: DatosCenso): DatosCenso {
   };
 }
 
+/**
+ * Prioritarios del jefe (0380) junto con la identidad (integración h1 + h2): uno de cada ocho
+ * pacientes con pendientes lleva su primer pendiente como prioritario («PRIORITARIO: …», primero en
+ * la celda, mismo flujo de texto). Como en la demo: tres de 24.
+ */
+function conPrioritarios(d: DatosCenso): DatosCenso {
+  let n = 0;
+  return {
+    ...d,
+    pacientes: d.pacientes.map((p) => {
+      if (!p.pendientes.length || n++ % 8 !== 0) return p;
+      const [primero, ...resto] = p.pendientes;
+      return { ...p, prioritarios: [primero], pendientes: resto };
+    }),
+  };
+}
+
 const acumulado = (xs: number[]) => xs.reduce<number[]>((a, x) => [...a, (a.at(-1) ?? 0) + x], []);
 
 describe("los tres estilos en «Compacto» no pierden pacientes por hoja", () => {
@@ -282,6 +299,46 @@ describe("los tres estilos en «Compacto» no pierden pacientes por hoja", () =>
       }
     }
   }, 120_000);
+
+  it("identidad con logos y prioritarios del jefe juntos: los mismos pacientes por hoja", async () => {
+    // La identidad no mueve ni un paciente aunque haya prioritarios, en los tres preajustes y los
+    // tres estilos; con las columnas de fábrica, además, igual que sin prioritarios ni identidad.
+    // (Con «más» columnas la celda de pendientes es angosta y «PRIORITARIO: …» puede bajar un
+    // renglón: eso es de 0380, con o sin identidad.)
+    for (const filtro of [false, true]) {
+      const datos = datos72(filtro);
+      expect(conPrioritarios(datos).pacientes.filter((p) => p.prioritarios?.length).length).toBe(9);
+      for (const [nombre, columnas] of [
+        ["de fábrica", undefined],
+        ["menos", COLUMNAS_PREAJUSTE.menos],
+        ["más", COLUMNAS_PREAJUSTE.mas],
+      ] as const)
+        for (const estilo of ESTILOS_CENSO) {
+          const grises = nombre === "de fábrica" && estilo === "barra";
+          const opciones = { estilo, grises, columnas };
+          const soloPrioritarios = porHoja(
+            await renderizarPDF(
+              <PlantillaCenso datos={conPrioritarios(datos)} opciones={opciones} />,
+            ),
+          );
+          const juntos = porHoja(
+            await renderizarPDF(
+              <PlantillaCenso datos={conIdentidad(conPrioritarios(datos))} opciones={opciones} />,
+            ),
+          );
+          const donde = `${nombre} ${estilo} filtro=${filtro}`;
+          expect(
+            juntos.reduce((x, y) => x + y, 0),
+            donde,
+          ).toBe(72);
+          expect(juntos, donde).toEqual(soloPrioritarios);
+          if (!columnas)
+            expect(juntos, donde).toEqual(
+              porHoja(await renderizarPDF(<PlantillaCenso datos={datos} opciones={opciones} />)),
+            );
+        }
+    }
+  }, 300_000);
 
   it("con letra más grande salen más hojas, nunca menos pacientes", async () => {
     const datos = datos72(false);
