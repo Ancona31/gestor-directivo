@@ -10,7 +10,7 @@ Solo datos ficticios; ningún logo real.
 | `1320346` | Modal de impresión, tres estilos, cabecera nueva, encabezados, cirugías, 0360, burbuja |
 | `85b0d57` | Deja `demo.ts` y `prueba-motor.tsx` como estaban (solo formato) |
 | `6f357c2` | Barra punteada en tramos, prueba contra el impreso medido en `e647fcc`, e2e |
-| (último) | Etiqueta «Fábrica», visor sin miniaturas, capturas y este reporte |
+| `f7b1124` | Etiqueta «Fábrica», visor sin miniaturas, capturas y este reporte |
 
 ## Por punto
 
