@@ -280,7 +280,7 @@ export function HojaSolicitud({
 
   const previa = (
     <div
-      className="relative min-h-0 overflow-hidden rounded-[14px] bg-relleno esquina-continua"
+      className="relative min-h-0 overflow-hidden rounded-[14px] bg-relleno esquina-continua lg:h-full"
       aria-busy={cargando || undefined}
       data-vista-previa-formato=""
     >
@@ -355,7 +355,7 @@ export function HojaSolicitud({
     >
       {abierta ? (
         <div className="flex flex-col gap-4 lg:grid lg:h-[min(66dvh,700px)] lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-5">
-          <div className="order-2 lg:order-1 lg:min-h-0">{previa}</div>
+          <div className="order-2 lg:order-1 lg:h-full lg:min-h-0">{previa}</div>
           <div
             className="order-1 flex min-w-0 flex-col gap-4 lg:order-2 lg:overflow-y-auto lg:pr-0.5"
             data-captura-formato=""
@@ -981,7 +981,7 @@ function Renglones({
             etiquetaOculta
             placeholder="Clave"
             value={r.clave ?? ""}
-            maxLength={30}
+            maxLength={20}
             onChange={(e) =>
               alCambiar(
                 Object.assign([...con], { [i]: { ...r, clave: e.currentTarget.value } }).filter(
@@ -1009,7 +1009,7 @@ function Renglones({
             etiquetaOculta
             placeholder="Cant."
             value={r.cantidad ?? ""}
-            maxLength={10}
+            maxLength={6}
             inputMode="numeric"
             onChange={(e) =>
               alCambiar(

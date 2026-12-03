@@ -337,7 +337,7 @@ export function Campo({
   const largo = (valor ?? "").length;
   // La cama crece en su celda: si el identificador es largo, la letra baja para no salirse.
   const tamano = grande
-    ? (denso ? 10.5 : 13) * (largo > 8 ? 0.55 : largo > 4 ? 0.75 : 1)
+    ? (denso ? 10.5 : 13) * (largo > 8 ? 0.5 : largo > 4 ? 0.75 : 1)
     : enfasis
       ? largo > 60
         ? 9.5
@@ -345,7 +345,7 @@ export function Campo({
       : denso
         ? 8.4
         : 9.5;
-  const maximo = denso ? Math.min(lineas, 2) : lineas;
+  const maximo = grande ? (denso ? 2 : 3) : denso ? Math.min(lineas, 2) : lineas;
   return (
     <Celda span={span} ultimaCol={ultimaCol} alto={alto} grow={grow} d={d}>
       <Rotulo texto={rotulo} nota={nota} d={d} />

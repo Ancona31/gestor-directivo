@@ -341,9 +341,9 @@ function renglones(x: unknown, cuantos: number): RenglonMaterial[] {
       const descripcion = textoLimpio(o.descripcion, 160);
       if (!descripcion) return null;
       return sinIndefinidos({
-        clave: textoLimpio(o.clave, 30),
+        clave: textoLimpio(o.clave, 20),
         descripcion,
-        cantidad: textoLimpio(o.cantidad, 10),
+        cantidad: textoLimpio(o.cantidad, 6),
       });
     })
     .filter((r): r is RenglonMaterial => r !== null)

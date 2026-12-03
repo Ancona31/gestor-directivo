@@ -78,7 +78,8 @@ export function pacienteImpreso(d: DatosFormato | null): PacienteImpreso | null 
     agregado: d.paciente.agregado ?? "",
     edad: d.paciente.edad !== null ? `${d.paciente.edad} a` : "",
     sexo: d.paciente.sexo ?? "",
-    cama: d.estancia.cama ?? "URG",
+    // Una cama larga («URG-ESPERA-1») se parte tras los guiones para no salirse de su celda.
+    cama: (d.estancia.cama ?? "URG").replace(/-/g, "- ").trim(),
   };
 }
 
@@ -931,7 +932,9 @@ function TablaMaterial({
   );
   const val = (t: string | undefined) =>
     t && !blanco ? (
-      <Text style={{ fontSize: 8.6, fontWeight: PESO.medio, maxLines: 1 }}>{t}</Text>
+      <Text style={{ fontSize: t.length > 12 ? 7.5 : 8.6, fontWeight: PESO.medio, maxLines: 1 }}>
+        {t}
+      </Text>
     ) : null;
   return (
     <View style={{ borderWidth: 0.75, borderColor: NEGRO }}>
