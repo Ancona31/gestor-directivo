@@ -19,7 +19,7 @@ import { fueraSinCama, textoFuera } from "@/lib/dominio/censo/fuera";
 import { camaAjena } from "@/lib/dominio/censo/reglas";
 import { medicoCorto, nombresCortosMedicos } from "@/lib/dominio/censo/medicos";
 import { fechaMerida } from "@/lib/dominio/fechas";
-import { MEMBRETE_CENSO_FABRICA } from "@/lib/pdf/membrete-censo";
+import { MEMBRETE_CENSO_FABRICA, type MembreteCenso } from "@/lib/pdf/membrete-censo";
 import type {
   CirugiaDiaPrevio,
   DatosCenso,
@@ -53,6 +53,14 @@ export interface ContextoImpreso {
   medicos?: ReadonlyMap<string, string>;
   /** Color de la cabecera (#RRGGBB); por omisión, el del membrete de fábrica. */
   colorCabecera?: string;
+  /**
+   * Identidad de la unidad (0390): renglones de la institución, delegación, unidad, servicio y
+   * logos ya listos para el PDF. Sin ella, el membrete neutro de fábrica.
+   */
+  identidad?: Pick<
+    MembreteCenso,
+    "titulos" | "organo" | "unidad" | "servicio" | "imagenIzquierda" | "imagenDerecha"
+  > | null;
 }
 
 const COMORBILIDAD: Record<string, string> = {
@@ -283,6 +291,7 @@ export function datosDelImpreso(censo: CensoDelDia, ctx: ContextoImpreso): Datos
       ...(ctx.colorCabecera ? { colorBanda: ctx.colorCabecera } : {}),
       unidad: ctx.unidad,
       servicio: censo.servicio?.nombre ?? null,
+      ...(ctx.identidad ?? {}),
     },
     fechaBitacora: censo.fechaBitacora,
     contadores: {

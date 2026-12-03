@@ -48,6 +48,9 @@ import {
   type TareasOptimistas,
 } from "./tareas-optimistas";
 import { mostrarSigue } from "./barra-sigue";
+import { FICHA_FORMATO, folioImpreso, formatoAlCompletar } from "@/lib/dominio/formatos";
+import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
+import { HojaFormatos, type FormatosAbiertos } from "./formatos/HojaFormatos";
 
 interface AvisoPiso {
   titulo: string;
@@ -113,6 +116,10 @@ interface ValorPiso {
   umbralFuera: number;
   /** Horas esperando cama a partir de las cuales se resalta (banderas.censo, 0193). */
   umbralEspera: number;
+  /** Abre la hoja de captura y vista previa de un formato imprimible (0391). */
+  imprimirSolicitud: (s: SolicitudAbierta) => void;
+  /** «Formatos» de la ficha: emitir sin pendiente o reimprimir. */
+  abrirFormatos: (f: FormatosAbiertos) => void;
 }
 
 const Contexto = createContext<ValorPiso | null>(null);
@@ -224,6 +231,15 @@ export function ProveedorPiso({
     [],
   );
 
+  // Formatos imprimibles: «Imprimir solicitud» tras «Hecho» y «Formatos» de la ficha.
+  const [solicitud, setSolicitud] = useState<SolicitudAbierta | null>(null);
+  const [formatosDe, setFormatosDe] = useState<FormatosAbiertos | null>(null);
+  const imprimirSolicitud = useCallback((x: SolicitudAbierta) => {
+    setFormatosDe(null);
+    setSolicitud(x);
+  }, []);
+  const abrirFormatos = useCallback((f: FormatosAbiertos) => setFormatosDe(f), []);
+
   // Pregunta del ingreso que se está contestando (D1: sin respuesta no se cierra).
   const [pregunta, setPregunta] = useState<PreguntaAbierta | null>(null);
   const [contestando, iniciarContestar] = useTransition();
@@ -278,6 +294,18 @@ export function ProveedorPiso({
           return;
         }
         const tipoFoto = de && pendienteConFoto(de.tipo) ? de.tipo : null;
+        // «Imprimir solicitud»: último paso opcional de los pendientes de pedir estudios.
+        const formato = de ? formatoAlCompletar(de.tipo) : null;
+        const imprimirDe =
+          de && formato
+            ? () =>
+                imprimirSolicitud({
+                  estanciaId: de.estanciaId,
+                  formato,
+                  pendienteId,
+                  paciente: de.paciente,
+                })
+            : null;
         const tomarFotoDe =
           de && tipoFoto
             ? () =>
@@ -304,6 +332,13 @@ export function ProveedorPiso({
                     alElegir: tomarFotoDe,
                   }
                 : null,
+            imprimir:
+              formato && imprimirDe
+                ? {
+                    etiqueta: `Imprimir solicitud: ${FICHA_FORMATO[formato].nombre}`,
+                    alElegir: imprimirDe,
+                  }
+                : null,
             deshacer: {
               hacer: async () => {
                 const d = await deshacerPendienteAccion(pendienteId);
@@ -325,20 +360,27 @@ export function ProveedorPiso({
           icono: "cheque",
           tono: "verde",
           accionIcono:
-            de && tipoFoto
+            !tipoFoto && formato && imprimirDe
               ? {
-                  etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
-                  texto: "Foto",
-                  icono: "camara",
-                  alElegir: () =>
-                    foto.current?.tomar({
-                      pendienteId,
-                      estanciaId: de.estanciaId,
-                      tipo: tipoFoto,
-                      paciente: de.paciente,
-                    }),
+                  etiqueta: `Imprimir solicitud: ${FICHA_FORMATO[formato].nombre}`,
+                  texto: "Imprimir",
+                  icono: "imprimir",
+                  alElegir: imprimirDe,
                 }
-              : undefined,
+              : de && tipoFoto
+                ? {
+                    etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
+                    texto: "Foto",
+                    icono: "camara",
+                    alElegir: () =>
+                      foto.current?.tomar({
+                        pendienteId,
+                        estanciaId: de.estanciaId,
+                        tipo: tipoFoto,
+                        paciente: de.paciente,
+                      }),
+                  }
+                : undefined,
           accion: {
             etiqueta: "Deshacer",
             alElegir: () =>
@@ -358,7 +400,7 @@ export function ProveedorPiso({
         });
       });
     },
-    [revisar, quitar, mostrar, router],
+    [revisar, quitar, mostrar, router, imprimirSolicitud],
   );
 
   // Lo optimista se queda hasta la siguiente lectura del servidor (ver tareas-optimistas.ts:
@@ -401,6 +443,8 @@ export function ProveedorPiso({
       umbralAntiguedad,
       umbralFuera,
       umbralEspera,
+      imprimirSolicitud,
+      abrirFormatos,
     }),
     [
       ocultos,
@@ -418,6 +462,8 @@ export function ProveedorPiso({
       umbralAntiguedad,
       umbralFuera,
       umbralEspera,
+      imprimirSolicitud,
+      abrirFormatos,
     ],
   );
 
@@ -451,6 +497,31 @@ export function ProveedorPiso({
         alCerrar={() => setPregunta(null)}
         alContestar={alContestar}
         guardando={contestando}
+      />
+      <HojaFormatos
+        abierta={formatosDe}
+        alCerrar={() => setFormatosDe(null)}
+        alElegir={imprimirSolicitud}
+      />
+      <HojaSolicitud
+        abierta={solicitud}
+        alCerrar={() => setSolicitud(null)}
+        alImpreso={({ folio, formato, paciente }) => {
+          setSolicitud(null);
+          mostrar({
+            titulo: "Solicitud impresa",
+            mensaje: [
+              FICHA_FORMATO[formato].nombre,
+              folio ? `folio ${folioImpreso(folio)}` : null,
+              paciente,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            icono: "imprimir",
+            tono: "verde",
+            enPagina: true,
+          });
+        }}
       />
       <FotoDePendiente
         ref={foto}

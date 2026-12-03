@@ -28,6 +28,7 @@ import {
   TITULOS_CENSO,
 } from "./censo-estilos";
 import { datosCensoDemo } from "./demo";
+import { logoDePrueba } from "../logoDePrueba";
 
 const ANCHO_TABLA = 792 - 40;
 const PREAJUSTES: Record<string, readonly ColumnaCenso[]> = COLUMNAS_PREAJUSTE;
@@ -177,6 +178,28 @@ function porHoja(pdf: Buffer): number[] {
   }
 }
 
+/**
+ * La identidad de la unidad (0390) en su caso más cargado: tres renglones de institución,
+ * delegación, unidad larga y los dos logos. Entra en la cabecera sin hacerla crecer.
+ */
+function conIdentidad(d: DatosCenso): DatosCenso {
+  return {
+    ...d,
+    membrete: {
+      ...d.membrete,
+      titulos: [
+        "Institución de prueba con un nombre largo",
+        "Órgano de operación de prueba",
+        "Tercer renglón",
+      ],
+      organo: "Delegación de prueba",
+      unidad: "Hospital General Regional de Prueba con un nombre largo de verdad",
+      imagenIzquierda: { src: logoDePrueba("#1F4E3D", 128) },
+      imagenDerecha: { src: logoDePrueba("#7A2E2E", 128) },
+    },
+  };
+}
+
 const acumulado = (xs: number[]) => xs.reduce<number[]>((a, x) => [...a, (a.at(-1) ?? 0) + x], []);
 
 describe("los tres estilos en «Compacto» no pierden pacientes por hoja", () => {
@@ -220,10 +243,11 @@ describe("los tres estilos en «Compacto» no pierden pacientes por hoja", () =>
         );
         for (const estilo of ESTILOS_CENSO)
           for (const grises of [false, true]) {
+            // Con la identidad de la unidad y sus dos logos (0390): la cabecera no crece.
             const ahora = porHoja(
               await renderizarPDF(
                 <PlantillaCenso
-                  datos={datos}
+                  datos={conIdentidad(datos)}
                   opciones={{ estilo, grises, letra: "compacto", columnas }}
                 />,
               ),
@@ -243,6 +267,21 @@ describe("los tres estilos en «Compacto» no pierden pacientes por hoja", () =>
           }
       }
     }, 240_000);
+
+  it("la identidad de la unidad con sus logos no cambia cuántos pacientes salen en cada hoja", async () => {
+    for (const filtro of [false, true]) {
+      const datos = datos72(filtro);
+      for (const estilo of ESTILOS_CENSO) {
+        const sin = porHoja(
+          await renderizarPDF(<PlantillaCenso datos={datos} opciones={{ estilo }} />),
+        );
+        const con = porHoja(
+          await renderizarPDF(<PlantillaCenso datos={conIdentidad(datos)} opciones={{ estilo }} />),
+        );
+        expect(con, `${estilo} filtro=${filtro}`).toEqual(sin);
+      }
+    }
+  }, 120_000);
 
   it("con letra más grande salen más hojas, nunca menos pacientes", async () => {
     const datos = datos72(false);

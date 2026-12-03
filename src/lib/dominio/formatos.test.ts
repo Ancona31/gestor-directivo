@@ -1,0 +1,166 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { datosDemo } from "@/lib/pdf/plantillas/formatos/demo";
+import {
+  borradorRayos,
+  borradorResumen,
+  CATALOGOS_FABRICA,
+  contenidoInicial,
+  ErrorContenido,
+  FORMATOS,
+  FORMATOS_DE_PENDIENTE,
+  formatoAlCompletar,
+  LIMITE,
+  normalizarCatalogos,
+  normalizarContenido,
+  normalizarDatosFormato,
+  resumenContenido,
+} from "./formatos";
+
+describe("qué formato pide cada pendiente", () => {
+  it("es la misma tabla que la base (app.formatos_de_pendiente, 0391)", () => {
+    const sql = readFileSync(
+      path.join(process.cwd(), "supabase/migrations/0391_formatos_emitidos.sql"),
+      "utf8",
+    );
+    const cuerpo = sql.slice(sql.indexOf("app.formatos_de_pendiente(t public.tipo_pendiente)"));
+    const enBase = Object.fromEntries(
+      [
+        ...cuerpo.slice(0, cuerpo.indexOf("$$;")).matchAll(/when '(\w+)' then array\[([^\]]+)\]/g),
+      ].map((m) => [m[1], m[2].split(",").map((x) => x.trim().replace(/'/g, ""))]),
+    );
+    expect(enBase).toEqual(FORMATOS_DE_PENDIENTE);
+  });
+
+  it("al completar: laboratorios y rayos → estudios; VPO → 4-30-200; traslado → 4-30-8; sangre → hemoderivados", () => {
+    expect(formatoAlCompletar("hb_posquirurgica")).toBe("estudios");
+    expect(formatoAlCompletar("rx_control")).toBe("estudios");
+    expect(formatoAlCompletar("vpo")).toBe("servicios");
+    expect(formatoAlCompletar("envio_tercer_nivel")).toBe("referencia");
+    expect(formatoAlCompletar("transfundir")).toBe("transfusion");
+    // «Otro» no se sabe si es dentro o fuera; «Programar» se cierra sola: van por «Formatos».
+    expect(formatoAlCompletar("otro")).toBeNull();
+    expect(formatoAlCompletar("programar_cirugia")).toBeNull();
+    expect(formatoAlCompletar("curacion")).toBeNull();
+  });
+});
+
+describe("lo capturado se cierra contra listas", () => {
+  it("descarta lo desconocido y recorta lo largo", () => {
+    const c = normalizarContenido("estudios", {
+      laboratorio: {
+        estudios: ["Biometría hemática", "Biometría hemática", 4],
+        prioridad: "ya",
+        otros: "x".repeat(900),
+      },
+      rayos: { regiones: ["huesos", "marte"], proyecciones: ["AP", "Cenital"] },
+      servicio_id: "ajeno",
+    });
+    expect(c).toEqual({
+      laboratorio: {
+        estudios: ["Biometría hemática"],
+        prioridad: "ordinaria",
+        otros: "x".repeat(LIMITE.otrosLab),
+      },
+      rayos: { regiones: ["huesos"], proyecciones: ["AP"] },
+    });
+    expect(() => normalizarContenido("estudios", { laboratorio: { estudios: [] } })).toThrow(
+      ErrorContenido,
+    );
+    expect(() => normalizarContenido("servicios", { motivo: "x" })).toThrow(/servicio/);
+    expect(normalizarContenido("referencia", { motivo: 9, prioridad: "urgente" })).toEqual({
+      prioridad: "urgente",
+    });
+    expect(normalizarContenido("transfusion", { paquetes: "3", hora_operacion: "25:00" })).toEqual({
+      producto: "concentrado",
+      prioridad: "ordinaria",
+      paquetes: 3,
+    });
+  });
+
+  it("todos los formatos aceptan su contenido inicial", () => {
+    const d = datosDemo();
+    for (const f of FORMATOS) {
+      const c = contenidoInicial(f, d, CATALOGOS_FABRICA, null);
+      expect(normalizarContenido(f, c), f).toEqual(c);
+    }
+  });
+});
+
+describe("lo que llega marcado", () => {
+  const d = datosDemo();
+  it("Hb posquirúrgica: biometría (y lo pedido al ingresar); urgente", () => {
+    const c = contenidoInicial("estudios", d, CATALOGOS_FABRICA, {
+      id: "x",
+      tipo: "hb_posquirurgica",
+      descripcion: "Hb posquirúrgica: biometría hemática y química sanguínea",
+    });
+    expect(c.laboratorio?.estudios).toEqual(["Biometría hemática", "Química sanguínea"]);
+    expect(c.laboratorio?.prioridad).toBe("urgente");
+    expect(c.rayos).toBeUndefined();
+  });
+
+  it("prequirúrgicos: el paquete de la jefatura; TSH: perfil tiroideo", () => {
+    expect(
+      contenidoInicial("estudios", d, CATALOGOS_FABRICA, { id: "x", tipo: "labs_prequirurgicos" })
+        .laboratorio?.estudios,
+    ).toEqual(CATALOGOS_FABRICA.prequirurgicos);
+    expect(
+      contenidoInicial("estudios", d, CATALOGOS_FABRICA, { id: "x", tipo: "tomar_tsh" }).laboratorio
+        ?.estudios,
+    ).toEqual(["Perfil tiroideo / TSH"]);
+  });
+
+  it("rayos: huesos con AP y lateral de la región y el lado; tórax PA para la tele", () => {
+    const c = contenidoInicial("estudios", d, CATALOGOS_FABRICA, { id: "x", tipo: "rx_control" });
+    expect(c.rayos?.regiones).toEqual(["huesos"]);
+    expect(c.rayos?.datos_clinicos).toBe(
+      "Rx AP y lateral de fémur derecho. Control posquirúrgico.",
+    );
+    expect(
+      contenidoInicial("estudios", d, CATALOGOS_FABRICA, { id: "x", tipo: "rx_torax" }).rayos
+        ?.regiones,
+    ).toEqual(["torax"]);
+    expect(
+      borradorRayos({ ...d, estancia: { ...d.estancia, region: "rodilla" } }, ["AP", "Lateral"]),
+    ).toBe("Rx AP y lateral de rodilla derecha.");
+  });
+
+  it("VPO: Medicina Interna con el motivo redactado; resumen del 4-30-8 con lo de la ficha", () => {
+    const c = contenidoInicial("servicios", d, CATALOGOS_FABRICA, { id: "x", tipo: "vpo" });
+    expect(c.para).toMatch(/Medicina Interna/);
+    expect(c.motivo).toMatch(/valoración preoperatoria/);
+    const r = borradorResumen(d);
+    expect(r).toMatch(/^Masculino de 78 años que ingresa el 30\/11\/2026/);
+    expect(r).toMatch(/hipertensión arterial/);
+    expect(r).toMatch(/Hemoglobina 11.8 g\/dL/);
+  });
+
+  it("consentimiento: el texto del servicio; resumen de lo emitido en una línea", () => {
+    const c = contenidoInicial("consentimiento", d, CATALOGOS_FABRICA, null);
+    expect(c.riesgos).toBe(CATALOGOS_FABRICA.riesgos);
+    expect(c.tipo).toBe("electiva");
+    expect(
+      resumenContenido("estudios", {
+        laboratorio: { estudios: ["Biometría hemática"] },
+        rayos: { regiones: ["huesos"] },
+      }),
+    ).toBe("Laboratorio: Biometría hemática · Rayos X: Huesos");
+  });
+});
+
+describe("lecturas tolerantes", () => {
+  it("datos y catálogos raros no rompen: valen los de fábrica", () => {
+    const d = normalizarDatosFormato({
+      paciente: { nombre: "X", sexo: "Z" },
+      labs: { hb: { valor: "9.1" } },
+    });
+    expect(d.paciente.sexo).toBeNull();
+    expect(d.labs.hb).toBe(9.1);
+    expect(d.cirugia).toBeNull();
+    const c = normalizarCatalogos({ laboratorio: [], riesgos: 4 });
+    expect(c.laboratorio).toEqual(CATALOGOS_FABRICA.laboratorio);
+    expect(c.riesgos).toBe(CATALOGOS_FABRICA.riesgos);
+  });
+});

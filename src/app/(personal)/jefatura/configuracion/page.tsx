@@ -177,6 +177,11 @@ async function Contenido() {
       comoDetalle: true,
       atencion: Boolean(tipo && !tipo.tipo),
     },
+    {
+      href: "/jefatura/identidad",
+      valor: "Logo, institución y unidad del censo impreso y los formatos",
+      comoDetalle: true,
+    },
   ];
   const seguridad: Opcion[] = [
     {

@@ -136,6 +136,13 @@ export const DESTINOS_CONFIGURACION: DestinoNavegacion[] = [
   { href: "/jefatura/rol", etiqueta: "Rol", icono: "calendario", color: "indigo" },
   { href: "/jefatura/turnos", etiqueta: "Turnos", icono: "reloj", color: "indigo" },
   { href: "/jefatura/servicio", etiqueta: "Servicio", icono: "cama", color: "turquesa" },
+  // Identidad de la unidad (0390): institución, unidad, logos, y catálogos de los formatos.
+  {
+    href: "/jefatura/identidad",
+    etiqueta: "Identidad y formatos",
+    icono: "sello",
+    color: "turquesa",
+  },
   { href: "/jefatura/accesos", etiqueta: "Accesos", icono: "candado", color: "gris" },
   { href: "/jefatura/dispositivos", etiqueta: "Dispositivos", icono: "telefono", color: "gris" },
 ];

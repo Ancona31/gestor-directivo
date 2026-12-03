@@ -181,7 +181,7 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
           <Icono nombre="cruz" tamano={14} grosor={2.4} />
         </button>
       </div>
-      {(h.deshacer || h.otra || h.conIcono) && !deshecho ? (
+      {(h.deshacer || h.otra || h.conIcono || h.imprimir) && !deshecho ? (
         <div className="flex min-h-11 items-center gap-1">
           {h.deshacer ? (
             <button
@@ -207,6 +207,21 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
             >
               <Icono nombre={h.conIcono.icono} tamano={16} grosor={2.2} />
               <span aria-hidden="true">{h.conIcono.texto}</span>
+            </button>
+          ) : null}
+          {h.imprimir ? (
+            <button
+              type="button"
+              aria-label={h.imprimir.etiqueta}
+              data-imprimir-solicitud=""
+              onClick={() => {
+                h.imprimir!.alElegir();
+                cerrarSigue(h.id);
+              }}
+              className="boton-resorte inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-subencabezado font-semibold text-acento"
+            >
+              <Icono nombre="imprimir" tamano={16} grosor={2.2} />
+              <span aria-hidden="true">Imprimir</span>
             </button>
           ) : null}
           {h.otra ? (

@@ -1,0 +1,148 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { FilaLista, Hoja, IndicadorActividad, Lista } from "@/componentes/ui";
+import { FICHA_FORMATO, FORMATOS, folioImpreso, type Formato } from "@/lib/dominio/formatos";
+import { hojasEmitidasAccion, type HojaEmitida } from "./acciones";
+import type { SolicitudAbierta } from "./HojaSolicitud";
+
+export interface FormatosAbiertos {
+  estanciaId: string;
+  paciente: string;
+}
+
+const ICONO: Record<
+  Formato,
+  "matraz" | "documento" | "ambulancia" | "tijeras" | "sello" | "vendaje" | "corazon"
+> = {
+  estudios: "matraz",
+  servicios: "documento",
+  referencia: "ambulancia",
+  hoja_quirurgica: "tijeras",
+  consentimiento: "sello",
+  material: "vendaje",
+  transfusion: "corazon",
+};
+
+function cuando(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("es-MX", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/**
+ * «Formatos» de la ficha: emitir cualquiera de los siete sin pendiente y reimprimir lo ya emitido
+ * (mismo folio, leyenda «Reimpresión»). Hojas en papel que se entregan en mano.
+ */
+export function HojaFormatos({
+  abierta,
+  alCerrar,
+  alElegir,
+}: {
+  abierta: FormatosAbiertos | null;
+  alCerrar: () => void;
+  alElegir: (s: SolicitudAbierta) => void;
+}) {
+  const [emitidas, setEmitidas] = useState<HojaEmitida[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!abierta) return;
+    let vigente = true;
+    /* eslint-disable react-hooks/set-state-in-effect -- se vuelve a leer al abrir */
+    setEmitidas(null);
+    setError(null);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    void hojasEmitidasAccion(abierta.estanciaId).then((r) => {
+      if (!vigente) return;
+      if (r.ok) setEmitidas(r.valor);
+      else setError(r.error);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [abierta]);
+
+  return (
+    <Hoja
+      abierto={abierta !== null}
+      alCerrar={alCerrar}
+      titulo="Formatos"
+      descripcion={abierta?.paciente}
+      tamano="mediano"
+    >
+      {abierta ? (
+        <div className="flex flex-col gap-6 pb-2" data-hoja-formatos="">
+          <Lista
+            titulo="Imprimir"
+            pie="Hoja en papel: se imprime y se entrega en mano. Lo que Argus ya sabe sale solo."
+          >
+            {FORMATOS.map((f) => (
+              <FilaLista
+                key={f}
+                icono={ICONO[f]}
+                colorIcono="azul"
+                titulo={FICHA_FORMATO[f].nombre}
+                detalle={FICHA_FORMATO[f].detalle}
+                chevron
+                onClick={() =>
+                  alElegir({
+                    estanciaId: abierta.estanciaId,
+                    formato: f,
+                    paciente: abierta.paciente,
+                  })
+                }
+              />
+            ))}
+          </Lista>
+          <Lista titulo="Ya emitidas">
+            {emitidas === null && !error ? (
+              <li className="flex items-center gap-2 px-4 py-3 text-subencabezado text-texto-secundario">
+                <IndicadorActividad /> Leyendo…
+              </li>
+            ) : error ? (
+              <li className="px-4 py-3 text-subencabezado text-rojo-texto">{error}</li>
+            ) : emitidas!.length === 0 ? (
+              <li className="px-4 py-3 text-subencabezado text-texto-secundario">
+                Aún no se ha impreso ninguna.
+              </li>
+            ) : (
+              emitidas!.map((h) => (
+                <FilaLista
+                  key={h.id}
+                  icono={ICONO[h.formato]}
+                  colorIcono="gris"
+                  titulo={`${FICHA_FORMATO[h.formato].nombre} · folio ${folioImpreso(h.folio)}`}
+                  detalle={[
+                    h.resumen,
+                    `${cuando(h.emitidoEn)}${h.emitidoPor ? ` · ${h.emitidoPor}` : ""}`,
+                    h.reimpresiones
+                      ? `${h.reimpresiones} reimpresión${h.reimpresiones > 1 ? "es" : ""}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  valor="Reimprimir"
+                  onClick={() =>
+                    alElegir({
+                      estanciaId: abierta.estanciaId,
+                      formato: h.formato,
+                      paciente: abierta.paciente,
+                      hojaId: h.id,
+                      folio: h.folio,
+                    })
+                  }
+                />
+              ))
+            )}
+          </Lista>
+        </div>
+      ) : null}
+    </Hoja>
+  );
+}
