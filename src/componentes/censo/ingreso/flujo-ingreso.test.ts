@@ -6,6 +6,7 @@ import {
   textoFuente,
   tratanteMostrado,
   estadoPrevisto,
+  tieneImagenDeLesion,
   faltaDelProtocolo,
   pasosIngreso,
   pasosProtocolo,
@@ -505,12 +506,43 @@ describe("ronda de correcciones del 2-dic (ingreso)", () => {
       expect(t.some((y) => y.startsWith(x))).toBe(false);
     expect(planDeIngreso(todos).ingreso.protocolo).toEqual(["ecg", "rx_lesion", "rx_torax"]);
     expect(planDeIngreso(todos).ingreso.estudiosImagen).toEqual(["radiografia", "tac", "rm"]);
-    // TAC o RM de la lesión no sustituyen a la radiografía.
-    expect(textos(conProto({ estudios: ["tac"] }))).toContain("Radiografía de la lesión");
     // Sin protocolo, marcar la radiografía no manda nada del protocolo.
     expect(
       planDeIngreso(base("consulta_externa", { preq: "no", estudios: ["rx"] })).ingreso.protocolo,
     ).toBeUndefined();
+  });
+  it("entrevista 2-dic, 21: TAC o RM de la lesión también cierran «Radiografía de la lesión»", () => {
+    // Para cada combinación de imagen de la lesión: lo que anuncia el resumen, el estado previsto
+    // y lo que se manda a la base coinciden.
+    const casos: { estudios: string[]; cierra: boolean }[] = [
+      { estudios: [], cierra: false },
+      { estudios: ["ecg"], cierra: false },
+      { estudios: ["rx"], cierra: true },
+      { estudios: ["tac"], cierra: true },
+      { estudios: ["rm"], cierra: true },
+      { estudios: ["tac", "rm"], cierra: true },
+      { estudios: ["rm", "tele"], cierra: true },
+    ];
+    for (const c of casos) {
+      const d = conProto({ estudios: c.estudios });
+      const anuncia = textos(d).includes("Radiografía de la lesión");
+      const manda = planDeIngreso(d).ingreso.protocolo?.includes("rx_lesion") ?? false;
+      expect({ estudios: c.estudios, anuncia, manda }).toEqual({
+        estudios: c.estudios,
+        anuncia: !c.cierra,
+        manda: c.cierra,
+      });
+      // El estado previsto la trata igual que si se hubiera marcado la radiografía.
+      const conRx = conProto({
+        estudios: [...c.estudios.filter((x) => x !== "tac" && x !== "rm"), "rx"],
+      });
+      if (c.cierra) expect(estadoPrevisto(d)).toEqual(estadoPrevisto(conRx));
+    }
+    // Lo que se guarda como estudios de imagen no cambia: cada uno con su nombre.
+    expect(planDeIngreso(conProto({ estudios: ["tac"] })).ingreso.estudiosImagen).toEqual(["tac"]);
+    expect(tieneImagenDeLesion(["rm"])).toBe(true);
+    expect(tieneImagenDeLesion(["ecg", "tele"])).toBe(false);
+    expect(tieneImagenDeLesion(null)).toBe(false);
   });
   it("23: sin cama se pregunta desde qué hora está en urgencias; con cama, no", () => {
     expect(pasosIngreso(base("urgencias", { cama: "espera" }))).toContain("llegada");

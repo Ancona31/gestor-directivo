@@ -47,3 +47,29 @@ Respuestas de Ángel en entrevista. «Recomendada» = aceptó la recomendación.
 
 ## Sigue pendiente de Ángel
 Horarios reales del hospital (laboratorio, ventanilla, rayos X, pase de visita) para los «momentos del día» de la pendientera.
+
+## Tablero del servicio (2 de diciembre, noche)
+
+Ángel rechazó la maqueta v1 (era una copia de Hoy en el piso) y fijó el criterio: **el tablero de jefatura es la visión global del servicio**, no un tablero de piso. De piso solo lleva números generales (ocupación y carga, camas propias, carga por médico tratante). Pendientes, listos para programar y demás van en piso. Faltan tres módulos (Quirófano, Administrativo, Indicadores) y el tablero debe darles lugar. Maqueta v2: `docs/maquetas/tablero-del-servicio.html`.
+
+28. **Acomodo 1, cuatro bloques** (Piso, Quirófano, Administrativo, Indicadores), cada uno con pocas cifras y una puerta a su módulo; franja «Solo tú lo resuelves» arriba.
+29. Los bloques que aún no existen quedan **a la vista, punteados, «En construcción», sin cifras** (tablero y menú). Sustituye la decisión del 30-nov de ocultarlos.
+30. **«Hoy en el piso» pasa a llamarse «Resumen de piso»** (menú y título, para todo el personal).
+31. Al salir del tablero, **«Les falta algo» (programación condicionada) y «Pendientes más antiguos» se mudan a Resumen de piso**, visibles para todos: la primera bajo «Listos para programar», la segunda junto a los pendientes por tipo.
+
+## Censo: burbuja de las alertas (2 de diciembre)
+32. Los íconos de alerta del censo muestran una **burbuja con el diseño de Argus** (no la del navegador) a **medio segundo** de dejar el cursor. **Clic o toque en el ícono abre esa burbuja** (fija hasta tocar fuera), no el cambio de estado; el cambio de estado se abre desde el chip. Texto limpio: título «Le falta» y lista. Lo de aplicar la misma burbuja a los demás íconos es criterio del orquestador.
+
+## Censo impreso (2 de diciembre)
+33. Ángel está conforme con el impreso; pide más diseño (color en cabecera, logos a color, jerarquía) **sin cambiar dimensiones ni reducir pacientes por hoja**. La cebra fue solo un ejemplo. Propuesta: `docs/propuestas/censo-impreso-diseno.md`.
+
+## Vista previa y configuración de impresión del censo (2 de diciembre, noche)
+
+Idea de Ángel al ver la maqueta `docs/maquetas/censo-impreso-diseno.html`: llevar esa pantalla a la aplicación. **Sustituye la decisión 18 de la ronda de correcciones** («sin pantalla de configuración de impresión»).
+
+34. **«Imprimir» siempre abre un modal con la vista previa** del PDF real, ya con lo que el usuario tiene en pantalla y su último estilo; sin cambios, un toque más imprime (dos en total).
+35. En el modal se elige: **estilo** (las tres variantes de la maqueta: banda, barra, tinta), **color o escala de grises**, **columnas** («Como en pantalla» de entrada, más los preajustes «Menos», «De fábrica» y «Más»; el preajuste solo cambia ese papel, no la vista), **si aplican o no los filtros**, y **tamaño** con tres preajustes: **Compacto** (el actual), **Normal** y **Grande**; el modal dice cuántas hojas salen.
+36. **El jefe fija en Configuración el estilo, color y tamaño de fábrica del servicio**; cada usuario puede cambiarlos para su papel y la app recuerda su elección. La pestaña Oficial siempre puede imprimirse «como la jefatura» con un toque.
+37. Criterios del orquestador (a confirmar al ver la pantalla): la vista previa es el PDF real del servidor, no una imitación; el modal muestra siempre cuántos pacientes salen («30 de 30» / «8 de 30 · filtrado»); sin deslizadores ni valores libres.
+38. Censo impreso, encabezados que chocan en la vista cargada («Más»): **Género → «M/F»**; **Sangre → «Gpo/Rh»** (o «Rh» si no cabe); **fecha de ingreso → ícono de calendario** si el texto choca. Cualquier otro encabezado que no quepa se abrevia igual; ninguno debe encimarse. La simbología del pie está bien como quedó.
+39. Tabla de **cirugías realizadas**: siempre se escribe **la cirugía que se realizó**, aunque sea la misma que la planeada; nunca la abreviatura «la planeada» («uno no tiene en la mente la programación del día previo»).

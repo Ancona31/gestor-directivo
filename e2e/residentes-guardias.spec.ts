@@ -12,7 +12,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 import { esperarHidratacion } from "./apoyo/reposo";
-import { relojEnVentanaEntrega } from "./apoyo/entrega";
+import { cierreAbiertoEnBD, relojEnVentanaEntrega } from "./apoyo/entrega";
 
 // Residentes aparte y guardias (0171–0175) contra el Supabase local, con datos ficticios: dos
 // plantillas separadas, alta de residente con su guardia, pantalla de Guardias, la entrega de
@@ -153,7 +153,9 @@ function embudoEntrega(page: Page) {
     pregunta,
     /** Toca "Siguiente" hasta el último paso; devuelve cuántos toques fueron. */
     async hastaElFinal() {
-      await esperarHidratacion(actual.getByRole("button", { name: "Siguiente" }));
+      // Sin portadas (2 dic): sin pacientes, la entrega abre ya en la revisión final.
+      await expect(pregunta).toBeVisible({ timeout: 20_000 });
+      await esperarHidratacion(page.getByRole("dialog").getByRole("button"));
       let toques = 0;
       for (let i = 0; i < 20; i++) {
         const t = (await pregunta.textContent()) ?? "";
@@ -170,10 +172,13 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
   page,
 }) => {
   const { j, residenteB } = await conDosGuardias();
+  // La base solo acepta el cierre de las 05:00 al corte (0330): de noche no se puede cerrar.
+  test.skip(!cierreAbiertoEnBD(j.servicioId), "La base está fuera del horario de la entrega");
   // El acceso a la entrega solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
   await relojEnVentanaEntrega(page, j.servicioId);
   const recibe = guardiaQueRecibe();
   const entrega = recibe === "A" ? "B" : "A";
+  const deLaQueRecibe = recibe === "A" ? j.residente : residenteB;
   // Solo la guardia que entrega la cierra (0187): entra un residente de ella.
   const quienCierra = entrega === "A" ? j.residente : residenteB;
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, quienCierra)}`);
@@ -181,7 +186,8 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
   // Hoy en el piso dice, sobrio, qué guardia cubre hoy y quiénes, y que la entrega está pendiente.
   await expect(page.locator("[data-guardia-hoy='A']").first()).toContainText(j.residente);
   await expect(page.locator("[data-entrega-estado='pendiente']").first()).toHaveText(
-    new RegExp(`^Entrega de (hoy|mañana): pendiente·la cierra la Guardia ${entrega}$`),
+    // «El piso ahora» (opción B): estado arriba y quién la cierra debajo.
+    new RegExp(`^Entrega de (hoy|mañana): pendienteLa cierra la Guardia ${entrega}\\b`),
   );
 
   // Toques desde Hoy: "Entregar guardia" + "Siguiente" por pantalla + "Entregar guardia".
@@ -215,8 +221,8 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
       ),
     ),
   ).toBeVisible();
-  // Sin pacientes: 6 portadas. Antes: tocar a quien recibe; ahora: "Entregar guardia" (igual).
-  expect(toques).toBe(1 + 6 + 1);
+  // Sin pacientes y sin portadas (2 dic): abrir y «Entregar guardia». Antes, 6 portadas: 8.
+  expect(toques).toBe(1 + 1);
 
   // Queda de guardia a guardia; quién tocó el botón es solo auditoría (de la guardia que entrega).
   await expect
@@ -230,6 +236,34 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
              where e.servicio_id = '${j.servicioId}'`),
     )
     .toBe(`${entrega}>${recibe}|true|${quienCierra}|false`);
+
+  // «Recibido» (0330): alguien de la guardia que entra lo confirma con un toque; no cierra nada.
+  const quienRecibe = await page
+    .context()
+    .browser()!
+    .newPage({
+      viewport: { width: 390, height: 844 },
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+  await relojEnVentanaEntrega(quienRecibe, j.servicioId);
+  await quienRecibe.goto(`/e/${await crearEnlacePersona(j.servicioId, deLaQueRecibe)}`);
+  await expect(quienRecibe).toHaveURL(/\/hoy$/);
+  await quienRecibe.goto("/hoy/entrega");
+  const recibido = quienRecibe.locator("[data-recibido]:visible");
+  await esperarHidratacion(recibido);
+  await recibido.click();
+  await expect(
+    quienRecibe.locator("[data-acuse-entrega='recibida']:visible").first(),
+  ).toContainText(new RegExp(`Recibida por ${deLaQueRecibe} a las \\d{2}:\\d{2}`));
+  await expect(quienRecibe.locator("[data-recibido]")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      psql(`select p.nombre_completo from public.acuses_entrega a
+              join public.personal p on p.id = a.recibio_por
+             where a.servicio_id = '${j.servicioId}'`),
+    )
+    .toBe(deLaQueRecibe);
+  await quienRecibe.close();
 
   // El tablero del jefe dice "Guardia X → Guardia Y", no una persona.
   const jefe = await page
@@ -246,6 +280,10 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
   // Y la entrega de este relevo ya está cerrada: «Guardia A → Guardia B · 07:12».
   await expect(jefe.locator("[data-entrega-estado='cerrada']").first()).toHaveText(
     new RegExp(`^Entrega de (hoy|mañana): Guardia ${entrega} → Guardia ${recibe} · \\d{2}:\\d{2}$`),
+  );
+  // Y quién la recibió y a qué hora (0330).
+  await expect(jefe.locator("[data-acuse-entrega]:visible").first()).toHaveText(
+    new RegExp(`Recibida por ${deLaQueRecibe} a las \\d{2}:\\d{2}$`),
   );
   await jefe.close();
 });
@@ -333,7 +371,7 @@ test("una sola entrega por relevo: ya cerrada, el botón desaparece y dice «Ya 
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, quienCierra)}`);
   await expect(page).toHaveURL(/\/hoy$/);
   await expect(page.locator("[data-entrega-estado='cerrada']").first()).toHaveText(
-    new RegExp(`^Entrega de (hoy|mañana): Guardia ${entrega} → Guardia ${recibe} · \\d{2}:\\d{2}$`),
+    new RegExp(`^Entrega de (hoy|mañana)Guardia ${entrega} → Guardia ${recibe} · \\d{2}:\\d{2}$`),
   );
   await page.goto("/hoy/entrega");
   const e = embudoEntrega(page);
@@ -350,6 +388,58 @@ test("una sola entrega por relevo: ya cerrada, el botón desaparece y dice «Ya 
   ).toBe("1");
 });
 
+test("«Recibido» desde la tarjeta «Ahora» de Hoy: un toque, sin abrir la entrega (e1 + e2)", async ({
+  page,
+}) => {
+  const { j, residenteB } = await conDosGuardias();
+  const recibe = guardiaQueRecibe();
+  const entrega = recibe === "A" ? "B" : "A";
+  const quienCierra = entrega === "A" ? j.residente : residenteB;
+  const deLaQueRecibe = recibe === "A" ? j.residente : residenteB;
+  // Ya cerrada por la guardia que entrega (como en la prueba anterior, sin depender de la hora).
+  psql(`insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia, guardia_desde,
+                                             entrega_por, pacientes, entregada_en)
+        select s.unidad_id, s.id, gen_random_uuid(), app.guardia_desde(), p.id, 0, now()
+          from public.servicios s join public.personal p on p.servicio_id = s.id
+         where s.id = '${j.servicioId}' and p.nombre_completo = '${quienCierra}'`);
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, deLaQueRecibe)}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  // La tarjeta «Ahora» (escalón de la entrega) ofrece «Recibido» como su único botón relleno.
+  const ahora = page.locator("[data-ahora]");
+  await expect(ahora).toHaveAttribute("data-ahora", "entrega");
+  await expect(ahora).toContainText(
+    new RegExp(`La Guardia ${entrega} entregó el piso a las \\d{2}:\\d{2}`),
+  );
+  await expect(page.locator("#contenido .bg-acento-solido:visible")).toHaveCount(1);
+  const recibido = ahora.locator("[data-recibido]");
+  await esperarHidratacion(recibido);
+  await recibido.click();
+  await expect
+    .poll(() =>
+      psql(`select p.nombre_completo from public.acuses_entrega a
+              join public.personal p on p.id = a.recibio_por
+             where a.servicio_id = '${j.servicioId}'`),
+    )
+    .toBe(deLaQueRecibe);
+  // Dado el acuse, la tarjeta pasa al siguiente escalón y la entrega lo dice.
+  await expect(page.locator("[data-recibido]")).toHaveCount(0);
+  await expect(ahora).not.toHaveAttribute("data-ahora", "entrega");
+  await page.goto("/hoy/entrega");
+  await expect(page.locator("[data-acuse-entrega='recibida']:visible").first()).toContainText(
+    new RegExp(`Recibida por ${deLaQueRecibe} a las \\d{2}:\\d{2}`),
+  );
+  // La guardia que entrega no ve «Recibido» (es de la que entra).
+  const otra = await page
+    .context()
+    .browser()!
+    .newPage({ extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() } });
+  await otra.goto(`/e/${await crearEnlacePersona(j.servicioId, quienCierra)}`);
+  await expect(otra).toHaveURL(/\/hoy$/);
+  await expect(otra.locator("[data-ahora]")).toBeVisible();
+  await expect(otra.locator("[data-recibido]")).toHaveCount(0);
+  await otra.close();
+});
+
 test("si toda la guardia que entrega faltó, la cierra la guardia que recibe y queda anotado", async ({
   page,
 }) => {
@@ -358,6 +448,8 @@ test("si toda la guardia que entrega faltó, la cierra la guardia que recibe y q
   const entrega = recibe === "A" ? "B" : "A";
   const deLaQueEntrega = entrega === "A" ? j.residente : residenteB;
   const deLaQueRecibe = recibe === "A" ? j.residente : residenteB;
+  test.skip(!cierreAbiertoEnBD(j.servicioId), "La base está fuera del horario de la entrega");
+  await relojEnVentanaEntrega(page, j.servicioId);
   // Su único residente faltó su día de guardia (el anterior al corte de las 07:00).
   psql(`insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
         select s.unidad_id, s.id, p.id, 'vacaciones', r.corte - 3, r.corte + 3
@@ -367,7 +459,7 @@ test("si toda la guardia que entrega faltó, la cierra la guardia que recibe y q
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, deLaQueRecibe)}`);
   await expect(page).toHaveURL(/\/hoy$/);
   await expect(page.locator("[data-entrega-estado='pendiente']").first()).toHaveText(
-    new RegExp(`^Entrega de (hoy|mañana): pendiente·la cierra la Guardia ${recibe}$`),
+    new RegExp(`^Entrega de (hoy|mañana): pendienteLa cierra la Guardia ${recibe}\\b`),
   );
   await page.goto("/hoy/entrega");
   const e = embudoEntrega(page);
@@ -389,6 +481,11 @@ test("si toda la guardia que entrega faltó, la cierra la guardia que recibe y q
              where e.servicio_id = '${j.servicioId}'`),
     )
     .toBe(`true|${deLaQueRecibe}`);
+  // Su cierre es el acuse (0330): queda «recibida» por quien cerró, sin otro toque.
+  expect(
+    psql(`select a.automatico || '|' || p.nombre_completo from public.acuses_entrega a
+            join public.personal p on p.id = a.recibio_por where a.servicio_id = '${j.servicioId}'`),
+  ).toBe(`true|${deLaQueRecibe}`);
   // Hoy lo dice, sobrio.
   await page.goto("/hoy");
   await expect(page.locator("[data-entrega-estado='cerrada']").first()).toContainText(
@@ -432,10 +529,13 @@ test("arranque en Argus: «arrancan hoy con la Guardia B» en dos toques, y ese 
     ),
   ).toBe("A");
 
-  // Ese mismo día la entrega se cierra (antes de las 19:00 la cierra la A; después, la B).
+  // Ese mismo día la entrega se cierra (de las 05:00 al corte, 0330; antes de las 19:00 la cierra
+  // la A; después, la B, ya de madrugada).
+  test.skip(!cierreAbiertoEnBD(j.servicioId), "La base está fuera del horario de la entrega");
   const tarde = new Date().getTime() >= Date.parse(`${diaDeGuardia(new Date())}T19:00:00-06:00`);
   const quien = tarde ? residenteB : j.residente;
   await page.context().clearCookies();
+  await relojEnVentanaEntrega(page, j.servicioId);
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, quien)}`);
   await expect(page).toHaveURL(/\/hoy$/);
   await page.goto("/hoy/entrega");
@@ -502,10 +602,13 @@ test("un residente de vacaciones no figura cubriendo su guardia: los demás leen
   // Un médico de base: sabe que falta, no por qué (0270).
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
   await expect(page).toHaveURL(/\/hoy$/);
+  // Hoy en el piso (opción B): la guardia en «El piso ahora» y quien falta en «Requiere atención».
   const linea = page.locator("[data-guardia-hoy='A']").first();
-  await expect(linea).toContainText("nadie la cubre");
-  await expect(linea).toContainText(`Falta: ${j.residente} (ausente)`);
-  await expect(linea).not.toContainText("vacaciones");
+  await expect(linea).toContainText(/nadie la cubre/i);
+  const falta = page.locator("[data-atencion='falta']").first();
+  await expect(falta).toContainText("Falta en la Guardia A");
+  await expect(falta).toContainText(new RegExp(`${j.residente}( \\(R\\d\\))? · ausente`));
+  await expect(falta).not.toContainText("vacaciones");
 
   // El propio residente, en su teléfono: el motivo de la suya.
   const contexto = await browser.newContext({
@@ -514,8 +617,8 @@ test("un residente de vacaciones no figura cubriendo su guardia: los demás leen
   const suyo = await contexto.newPage();
   await suyo.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
   await expect(suyo).toHaveURL(/\/hoy$/);
-  await expect(suyo.locator("[data-guardia-hoy='A']").first()).toContainText(
-    `Falta: ${j.residente} (vacaciones)`,
+  await expect(suyo.locator("[data-atencion='falta']").first()).toContainText(
+    new RegExp(`${j.residente}( \\(R\\d\\))? · vacaciones`),
   );
   await contexto.close();
 

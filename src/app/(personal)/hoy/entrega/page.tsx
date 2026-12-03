@@ -4,12 +4,15 @@ import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estad
 import { Reiniciable } from "@/componentes/censo/salidas/EmbudosSalida";
 import { EntregaGuardia } from "@/componentes/censo/salidas/EntregaGuardia";
 import { leerEgresosDeLaGuardia, leerEntregaDeGuardia } from "@/lib/datos/censo";
-import { leerGuardiaEn, relevoDeLaEntrega } from "@/lib/datos/guardias";
+import { leerGuardiaEn, leerUltimaEntrega, relevoDeLaEntrega } from "@/lib/datos/guardias";
 import { capturaDeLaPeticion, leerQuien } from "../../_piso/datos";
 
 export const metadata: Metadata = { title: "Entrega de guardia" };
 
-/** Entrega de guardia: embudo de orden fijo con portada por sección (`app.entrega_de_guardia()`). */
+/**
+ * Entrega de guardia (`app.entrega_de_guardia()`): una tarjeta por paciente, graves primero, sin
+ * portadas (entrevista del 2 dic, punto 10). Fuera del horario se lee, con la última entrega.
+ */
 export default function PaginaEntrega() {
   return (
     <Suspense
@@ -26,13 +29,15 @@ export default function PaginaEntrega() {
 
 async function Contenido() {
   const { cliente } = await capturaDeLaPeticion();
-  const [quien, entrega, guardia, egresos] = await Promise.all([
+  const [quien, entrega, guardia, egresos, ultima] = await Promise.all([
     leerQuien(),
     leerEntregaDeGuardia(cliente).catch(() => null),
     // De guardia a guardia (0185): la que entrega y la que recibe según la rotación (app.guardia_en).
     leerGuardiaEn(cliente).catch(() => null),
     // Egresos de la guardia con su hora real y la marca «registrado después» (0221).
     leerEgresosDeLaGuardia(cliente).catch(() => null),
+    // Historial fuera del horario: la última entrega cerrada y su acuse (0330).
+    leerUltimaEntrega(cliente).catch(() => null),
   ]);
   if (!entrega)
     return (
@@ -50,6 +55,7 @@ async function Contenido() {
         estado={guardia?.entrega ?? null}
         esJefe={quien.esJefe}
         egresos={egresos}
+        ultima={ultima}
       />
     </Reiniciable>
   );

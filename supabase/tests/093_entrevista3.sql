@@ -7,6 +7,13 @@
 --  · entrega de guardia registrada (de guardia a guardia desde 0185), solo por función, sin delete;
 --  · el censo no muestra incapacidades.
 begin;
+-- El cierre se acepta desde las 05:00 del día del relevo (0330). Para cerrar a cualquier hora en
+-- esta prueba, la ventana abre «desde siempre» solo dentro de esta transacción (se deshace con el
+-- rollback); el horario se prueba en 330_entrega_clinica.sql.
+create or replace function app.inicio_entrega(p_servicio uuid, p_corte date) returns timestamptz
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select '-infinity'::timestamptz
+$$;
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -273,7 +280,9 @@ begin
   r := app.fn_entregar_guardia(clave, 7, '{"ingresos": 2, "altas": 5}');
   select * into e from public.entregas_guardia where id = (r ->> 'id')::uuid;
   assert e.entrega_por = '00000000-0000-0000-0000-0000000093c2' and e.recibe_id is null
-     and e.pacientes = 7 and e.secciones ->> 'altas' = '5' and e.guardia_desde = app.guardia_desde()
+     and e.pacientes = 7 and e.secciones ->> 'altas' = '5'
+     -- 0331: el inicio de la guardia que entrega (07:00 del día anterior al corte).
+     and e.guardia_desde = (select desde from app.periodo_de_la_entrega())
      and e.entrega_sesion = '00000000-0000-0000-0000-0000000093d1'
      and e.guardia_entrega_id is not null and e.guardia_recibe_id is not null;
   assert (app.fn_entregar_guardia(clave) ->> 'id')::uuid = e.id, 'misma clave: la misma entrega';

@@ -1,11 +1,13 @@
 import { Suspense, type ReactNode } from "react";
 import { VigiladorSesion } from "./_acceso/VigiladorSesion";
+import { BarraSigue } from "./_piso/BarraSigue";
 
 /**
  * Todas las pantallas del personal (y la jefatura) pasan por aquí solo para el vigilante del
- * bloqueo por inactividad y el botón "Terminar" de la computadora del piso (0080). No pinta nada
- * más ni lee datos: cada pantalla sigue siendo dueña de su marco. El vigilante va en Suspense
- * (usa la ruta, que solo existe al pedir la página) y no tiene contenido de espera.
+ * bloqueo por inactividad, el botón "Terminar" de la computadora del piso (0080) y la barra
+ * «Sigue» (lo recién hecho con «Deshacer» y lo siguiente: sobrevive al regreso desde un embudo).
+ * No pinta nada más ni lee datos: cada pantalla sigue siendo dueña de su marco. Los dos van en
+ * Suspense (usan la ruta, que solo existe al pedir la página) y no tienen contenido de espera.
  */
 export default function LayoutPersonal({ children }: { children: ReactNode }) {
   return (
@@ -13,6 +15,9 @@ export default function LayoutPersonal({ children }: { children: ReactNode }) {
       {children}
       <Suspense fallback={null}>
         <VigiladorSesion />
+      </Suspense>
+      <Suspense fallback={null}>
+        <BarraSigue />
       </Suspense>
     </>
   );

@@ -12,6 +12,7 @@ import {
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
 import { pacienteEn } from "./apoyo/salidas";
 import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
+import { enLaEntrega } from "./apoyo/entrega";
 
 /**
  * Medición (no es prueba de regresión) de la fluidez de las transiciones principales a 2× (o 3×
@@ -257,7 +258,13 @@ for (const [ancho, alto] of VENTANAS)
       const page = await ctx.newPage();
       const s = await sembrarCensoIngreso();
       for (const [i, nombre] of ["Paciente Prueba Alfa", "Paciente Prueba Beta"].entries())
-        await pacienteEn(s, { nombre, cama: `30${i + 1}-A`, pendientes: ["rx_control"] });
+        await pacienteEn(s, {
+          nombre,
+          cama: `30${i + 1}-A`,
+          pendientes: ["rx_control"],
+          // En la guardia que se entrega (0331): la medición recorre la entrega.
+          ingresoEn: enLaEntrega(s.servicioId, 20 - i),
+        });
       await entrarComoResidente(page, s);
       const cdp = NAVEGADOR === "chromium" ? await ctx.newCDPSession(page) : null;
       if (cdp && CPU > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU });
@@ -269,15 +276,13 @@ for (const [ancho, alto] of VENTANAS)
         );
       };
 
-      // Entrega de guardia: portada → paciente → siguiente → atrás → cerrar.
+      // Entrega de guardia (sin portadas, 2 dic): paciente → paciente → siguiente → atrás → cerrar.
       await page.goto("/hoy/entrega");
-      await expect(pregunta(page)).toHaveText(/^Ingresos de la guardia · \d+$/, {
-        timeout: 30_000,
-      });
+      await expect(actual(page).locator("article")).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(900);
-      await medir("entrega: portada → paciente", () => boton(page, "Siguiente").click());
-      await expect(actual(page).locator("article")).toBeVisible();
       await medir("entrega: paciente → paciente", () => boton(page, "Siguiente").click());
+      await expect(actual(page).locator("article")).toBeVisible();
+      await medir("entrega: paciente → revisión", () => boton(page, "Siguiente").click());
       await medir("entrega: atrás", () => boton(page, "Atrás").click());
       await medir("embudo: cerrar (✕)", () => boton(page, "Cerrar y guardar borrador").click());
 

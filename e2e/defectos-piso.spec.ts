@@ -9,7 +9,12 @@ import {
   sembrarCensoIngreso,
   type ServicioCenso,
 } from "./apoyo/censo";
-import { relojEnVentanaEntrega, ventanaEntregaBD } from "./apoyo/entrega";
+import {
+  cierreAbiertoEnBD,
+  enLaEntrega,
+  relojEnVentanaEntrega,
+  ventanaEntregaBD,
+} from "./apoyo/entrega";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
@@ -130,7 +135,7 @@ test.describe("D1: las preguntas del ingreso se contestan", () => {
       .locator("[data-hoja-pregunta='alergias']")
       .getByRole("button", { name: "Sin alergias conocidas" })
       .click();
-    await expect(page.getByText(/^Sin alergias conocidas · /)).toBeVisible();
+    await expect(page.getByText(/^Sin alergias conocidas · Paciente/)).toBeVisible();
     await expect(f.getByRole("button", { name: "Contestar: Preguntar alergias" })).toHaveCount(0);
     await f.getByText("Sin alergias conocidas").first().scrollIntoViewIfNeeded();
     if (CAPTURAS) await page.waitForTimeout(3_500); // que se vaya el aviso de arriba
@@ -322,7 +327,8 @@ test.describe("ingreso (D4, D8, D9, D10)", () => {
     await expect(page.getByText(/^Quedaron \d+ pendientes$/)).toBeVisible();
     await expect(page.locator("h4:visible", { hasText: /^Se crearán/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Ir al censo" })).toBeInViewport();
-    await expect(page.getByRole("link", { name: "Completar protocolo" })).toBeInViewport();
+    // Una sola salida principal (e3): «Completar protocolo · faltan N».
+    await expect(page.getByRole("link", { name: /^Completar protocolo · falta/ })).toBeInViewport();
     await captura(page, "390-D10-aterrizaje");
     expect((await estanciaDe(nss, s.unidadId))?.estancias?.length).toBe(1);
     await ctx.close();
@@ -339,7 +345,12 @@ test.describe("ficha y censo (D5, D6, D11)", () => {
     const { ctx, page } = await telefono(browser);
     await entrarComoResidente(page, s);
     const f = await ficha(page, e, nombre);
-    await f.getByRole("button", { name: "Agregar pendiente" }).scrollIntoViewIfNeeded();
+    // La ficha entra empujada desde la derecha (resorte de 0.4 s, más bajo carga). Mientras llega,
+    // la rueda en (0, 0) no cae en la ficha sino en la lista de atrás, la ficha no se desplaza y el
+    // título compacto nunca aparece: se espera a que la ficha esté en su lugar y se desplaza con el
+    // puntero encima de ella. («Agregar pendiente» ya está arriba, e3: no sirve para desplazar.)
+    await expect.poll(async () => Math.round((await f.boundingBox())?.x ?? -1)).toBe(0);
+    await page.mouse.move(195, 500);
     await page.mouse.wheel(0, 900);
     const volver = page.getByRole("button", { name: "Censo", exact: true });
     const titulo = page.locator(`p[id]`, { hasText: nombre }).last();
@@ -404,20 +415,23 @@ test.describe("entrega (D7, D13, franja)", () => {
     browser,
   }) => {
     const s = await sembrarCensoIngreso();
-    await ingresoConPreguntas(s, `Paciente Prueba Corte ${s.sufijo}`);
+    // En la guardia que se entrega (0331), a cualquier hora en que corra la prueba.
+    await ingresoConPreguntas(s, `Paciente Prueba Corte ${s.sufijo}`, {
+      p_ingreso_en: enLaEntrega(s.servicioId),
+    });
+    // La base dice si ya abrió (0330, 05:00): de noche manda ella y no hay corte que contar.
+    test.skip(!cierreAbiertoEnBD(s.servicioId), "La base está fuera del horario de la entrega");
     const v = ventanaEntregaBD(s.servicioId);
     const { ctx, page } = await telefono(browser);
     await page.clock.setFixedTime(new Date(v.fin - 40 * 60_000));
     await entrarComoResidente(page, s);
     await page.goto("/hoy/entrega");
-    await expect(pregunta(page)).toHaveText(/^Ingresos de la guardia · \d+$/);
+    // Sin portada (2 dic): la hora de corte, a la vista desde la tarjeta del primer paciente.
+    await expect(actual(page).locator("[data-tarjeta-entrega]")).toBeVisible();
     const corte = embudo(page).getByText(/^Corte \d{2}:\d{2} · quedan 40 min$/);
     await expect(corte).toBeVisible();
     await expect(page.locator("[data-aviso-corte]")).toHaveCount(0);
     await captura(page, "390-D7-entrega-con-corte");
-    // En la tarjeta del paciente sigue a la vista.
-    await actual(page).getByRole("button", { name: "Siguiente" }).first().click();
-    await expect(embudo(page).getByText(/^Corte \d{2}:\d{2} · quedan \d+ min$/)).toBeVisible();
     // Pasa la hora de corte con la pantalla abierta: se avisa ahí mismo.
     await page.clock.setFixedTime(new Date(v.fin + 1_000));
     await expect(page.locator("[data-aviso-corte]")).toBeVisible({ timeout: 30_000 });
@@ -445,6 +459,7 @@ test.describe("entrega (D7, D13, franja)", () => {
     await ingresoConPreguntas(s, nombre, {
       p_estudios_imagen: ["radiografia"],
       p_requiere_protocolo: true,
+      p_ingreso_en: enLaEntrega(s.servicioId),
     });
     // Más residentes en la guardia que entrega, para ver los círculos juntos.
     const g = uuid(
@@ -468,8 +483,7 @@ test.describe("entrega (D7, D13, franja)", () => {
     await relojEnVentanaEntrega(page, s.servicioId);
     await entrarComoResidente(page, s);
     await page.goto("/hoy/entrega");
-    await expect(pregunta(page)).toHaveText(/^Ingresos de la guardia · \d+$/);
-    await actual(page).getByRole("button", { name: "Siguiente" }).first().click();
+    // Sin portada (2 dic): la entrega abre en la tarjeta del primer paciente.
     const tarjeta = actual(page).locator("[data-tarjeta-entrega]");
     await expect(tarjeta).toContainText(nombre);
     await expect(tarjeta).not.toContainText("Tiene: Rx");

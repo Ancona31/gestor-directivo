@@ -52,7 +52,8 @@ test("Hoy en el piso muestra las cifras de la semilla", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: `Pacientes graves: ${hoy.graves.length}` }),
   ).toBeVisible();
-  for (const g of hoy.pendientes_por_tipo) {
+  // Los tipos en cero no se muestran (opción B, 2 dic).
+  for (const g of hoy.pendientes_por_tipo.filter((x) => x.conteo > 0)) {
     const nombre = ETIQUETA_GRUPO[g.grupo as keyof typeof ETIQUETA_GRUPO];
     await expect(page.getByRole("button", { name: `${nombre}: ${g.conteo}` })).toBeVisible();
   }
@@ -64,14 +65,24 @@ test("Hoy en el piso muestra las cifras de la semilla", async ({ page }) => {
   ] as const) {
     await expect(salidas.getByLabel(`${titulo}: ${n}`)).toBeVisible();
   }
-  await expect(
-    page.getByText(
-      `${hoy.preparar_manana.length} ${hoy.preparar_manana.length === 1 ? "se opera" : "se operan"} mañana`,
-    ),
-  ).toBeVisible();
-  if (hoy.ocupacion?.camas_censables) {
+  const manana = page.getByRole("region", { name: "Preparar para mañana" });
+  if (hoy.preparar_manana.length > 0) {
     await expect(
-      page.getByText(`${hoy.ocupacion.estancias_activas}/${hoy.ocupacion.camas_censables}`),
+      manana.getByText(
+        `${hoy.preparar_manana.length} ${hoy.preparar_manana.length === 1 ? "se opera" : "se operan"}`,
+      ),
+    ).toBeVisible();
+  } else {
+    await expect(manana.getByText("Nadie se opera mañana")).toBeVisible();
+  }
+  // «El piso ahora»: la carga real sobre las camas censables (ocupación de la base, 0243).
+  if (hoy.ocupacion?.camas_censables) {
+    const piso = page.getByRole("region", { name: "El piso ahora" });
+    await expect(
+      piso.getByText(
+        `${hoy.ocupacion.carga_real ?? hoy.ocupacion.pacientes ?? hoy.ocupacion.estancias_activas}/${hoy.ocupacion.camas_censables} camas`,
+        { exact: false },
+      ),
     ).toBeVisible();
   }
 

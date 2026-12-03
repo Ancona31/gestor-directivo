@@ -1056,8 +1056,9 @@ declare
   q text; a text; b text; ea text; eb text; n int := 0;
   e public.estancias; c public.cirugias; x public.pendientes;
 begin
-  foreach q in array array['censo_del_dia', 'hoy_en_el_piso', 'programacion_servicio', 'pendientes_antiguos',
-                           'entrega_de_guardia'] loop
+  -- entrega_de_guardia ya no se compara: 0330 la cambió a propósito (graves primero y sin
+  -- repetir, «vigilar» por paciente); su forma nueva se prueba en 330_entrega_clinica.sql.
+  foreach q in array array['censo_del_dia', 'hoy_en_el_piso', 'programacion_servicio', 'pendientes_antiguos'] loop
     a := null; b := null; ea := null; eb := null;
     begin execute format('select pg_temp.%I()::text', q) into a; exception when others then ea := sqlstate || ' ' || sqlerrm; end;
     begin execute format('select app.%I()::text', q) into b; exception when others then eb := sqlstate || ' ' || sqlerrm; end;

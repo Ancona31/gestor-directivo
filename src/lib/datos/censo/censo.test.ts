@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { AHORA, filaPrueba, horasAntes } from "@/lib/dominio/censo/fixtura.test-util";
 import type { CensoCrudo } from "@/lib/dominio/censo";
+import { textoPendiente } from "@/lib/dominio/censo";
 import { ErrorCenso, errorCenso } from "./errores";
 import { armarCenso, leerCensoDelDia, leerEntregaDeGuardia, leerHoyEnElPiso } from "./lectura";
 import {
@@ -312,7 +313,11 @@ describe("censo del día armado", () => {
   it("lee app.censo_del_dia con la sesión y deriva lo de cada paciente", async () => {
     const { cliente, llamadas } = clienteFalso(() => ({ data: crudo() }));
     const c = await leerCensoDelDia(cliente, AHORA);
-    expect(llamadas).toEqual([{ esquema: "app", nombre: "censo_del_dia", args: {} }]);
+    // El censo y, en paralelo, las asignaciones de los pendientes del médico de base (0352).
+    expect(llamadas).toEqual([
+      { esquema: "app", nombre: "censo_del_dia", args: {} },
+      { esquema: "app", nombre: "asignaciones_de_pendientes", args: {} },
+    ]);
     expect(c.config.glucosa_no_operable).toBe(180);
     expect(c.contadores).toMatchObject({
       hospitalizados: 1,
@@ -507,9 +512,52 @@ describe("decisiones del 29-nov en la lectura", () => {
     }));
     const h = await leerHoyEnElPiso(cliente);
     const g = await leerEntregaDeGuardia(cliente);
-    expect(llamadas.map((l) => l.nombre)).toEqual(["hoy_en_el_piso", "entrega_de_guardia"]);
+    // La entrega lee aparte, en paralelo, a quién asignó el médico de base cada pendiente (0352).
+    expect(llamadas.map((l) => l.nombre)).toEqual([
+      "hoy_en_el_piso",
+      "entrega_de_guardia",
+      "asignaciones_de_pendientes",
+    ]);
     expect(h.guardia.fecha).toBe("2026-11-29");
     expect(g.secciones[0].suplencias).toEqual(["Operó Dr. A en suplencia de Dr. B"]);
+  });
+
+  it("entrega de guardia: el pendiente pedido por el médico de base dice «Para ti» (0352)", async () => {
+    const pendiente = {
+      id: "pe-1",
+      tipo: "rx_torax" as const,
+      descripcion: null,
+      origen: "manual" as const,
+      datos: { solicitado_por: { id: "mb", nombre: "Dra. Ana Cámara Ruiz" } },
+      creado_en: "2026-11-29T10:00:00Z",
+      anterior_id: null,
+    };
+    const { cliente } = clienteFalso((n) => ({
+      data:
+        n === "entrega_de_guardia"
+          ? {
+              guardia: { fecha: "2026-11-29", desde: "x", hasta: "y" },
+              generado_en: "z",
+              secciones: [
+                {
+                  clave: "ingresos",
+                  titulo: "Ingresos",
+                  pacientes: [filaPrueba({ pendientes: [pendiente] })],
+                },
+              ],
+            }
+          : [
+              {
+                pendiente_id: "pe-1",
+                asignada_a: { id: "r1", nombre: "Luis Tun Cauich", grado: "R2" },
+                asignada_por: { id: "mb", nombre: "Dra. Ana Cámara Ruiz" },
+                para_mi: true,
+              },
+            ],
+    }));
+    const g = await leerEntregaDeGuardia(cliente);
+    const x = g.secciones[0].pacientes[0].pendientes[0];
+    expect(textoPendiente(x)).toMatch(/· Para ti · lo pidió /);
   });
 });
 

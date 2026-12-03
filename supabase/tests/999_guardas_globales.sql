@@ -279,7 +279,10 @@ begin
     ('app.fn_cancelar_pendiente(uuid, text)', '{authenticated}'),
     ('app.fn_envio_tercer_nivel(uuid, boolean, timestamptz, text, text)', '{authenticated}'),
     ('app.fn_a_cargo_otro_servicio(uuid, text, text)', '{authenticated}'),
-    ('app.fn_actualizacion_diaria(uuid, public.valor_actualizacion, text, uuid)', '{authenticated}'),
+    ('app.fn_actualizacion_diaria(uuid, public.valor_actualizacion, text, uuid, text)', '{authenticated}'),
+    -- «Sigue igual» de un toque, «Deshacer» de la actualización y su medición (0340)
+    ('app.fn_anular_actualizacion(uuid)', '{authenticated}'),
+    ('app.uso_actualizaciones(date, date)', '{authenticated}'),
     -- Censo, decisiones del 29-nov (0044–0048)
     ('app.cie10_en_lista(text, jsonb)', '{authenticated,service_role}'),
     ('app.motivos_en_evolucion()', '{authenticated,service_role}'),
@@ -476,6 +479,14 @@ begin
     ('app.fn_configurar_corte_entrega(time without time zone)', '{authenticated}'),
     ('app.entrega_del_relevo(uuid, date)', '{}'),
     ('app.guardia_que_cierra(uuid, uuid, date)', '{}'),
+    -- Entrega clínica (0330): horario en la base, «Recibido» y «qué vigilar».
+    ('app.inicio_entrega(uuid, date)', '{}'),
+    ('app.fn_acusar_entrega(uuid)', '{authenticated}'),
+    ('app.fn_guardar_vigilar(uuid, text[], text)', '{authenticated}'),
+    ('app.vigilar_del_relevo()', '{authenticated}'),
+    -- El periodo de la entrega es el del relevo (0331).
+    ('app.periodo_de_la_entrega()', '{authenticated}'),
+    ('app.inicio_guardia_del_relevo(uuid, date)', '{}'),
     -- Egresos del día natural en el censo (0221) y entregas no hechas del mes (0222).
     ('app.egresos_de_hoy()', '{authenticated}'),
     ('app.egresos_de_la_guardia()', '{authenticated}'),
@@ -607,6 +618,10 @@ begin
     ('app.fn_guardar_vista_censo(jsonb)', '{authenticated}'),
     ('app.fn_guardar_pestana_censo(text)', '{authenticated}'),
     ('app.persona_vista_censo(uuid)', '{}'),
+    -- Pendientes que pide el médico de base y su asignación a un residente (0352).
+    ('app.crear_pendiente_manual(uuid, public.tipo_pendiente, text, jsonb)', '{}'),
+    ('app.fn_pedir_pendiente(uuid, public.tipo_pendiente, text, uuid, uuid)', '{authenticated}'),
+    ('app.asignaciones_de_pendientes()', '{authenticated}'),
     -- Nadie: las llaman funciones security definer o solo el dueño.
     ('app.fecha_bitacora(timestamptz)', '{}'),
     ('app.plantillas_mensaje()', '{}'),

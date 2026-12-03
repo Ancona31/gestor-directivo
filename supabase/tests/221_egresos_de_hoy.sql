@@ -188,9 +188,13 @@ select pg_temp.como('00000000-0000-0000-0000-0000000221f1');
 do $$
 begin
   assert jsonb_array_length(app.egresos_de_hoy() -> 'egresos') = 4;
-  -- La entrega de guardia lee los de su guardia (el egreso de ahora siempre está).
-  assert (app.egresos_de_la_guardia() ->> 'desde')::timestamptz = app.guardia_desde();
-  assert pg_temp.k('ahora') = any (pg_temp.ids(app.egresos_de_la_guardia()));
+  -- La entrega de guardia lee los de la guardia que se entrega (0331: de las 07:00 del día
+  -- anterior al corte a las 07:00 del corte). El egreso de ahora está si aún no son las 07:00 del
+  -- corte; de 07:00 a 19:00 es de la guardia entrante (la siguiente entrega).
+  assert (app.egresos_de_la_guardia() ->> 'desde')::timestamptz = (select desde from app.periodo_de_la_entrega());
+  assert (app.egresos_de_la_guardia() ->> 'hasta')::timestamptz = (select hasta from app.periodo_de_la_entrega());
+  assert (pg_temp.k('ahora') = any (pg_temp.ids(app.egresos_de_la_guardia())))
+         = (now() < (select hasta from app.periodo_de_la_entrega()));
 end $$;
 
 -- ── 2. La vecina (B): su lista, vacía; no ve ni toca nada de A ─────────────────

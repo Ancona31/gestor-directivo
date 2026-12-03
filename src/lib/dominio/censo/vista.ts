@@ -90,10 +90,23 @@ export function nombreFiltro(clave: ClaveFiltrable): string {
 /** Lo que hace falta del censo completo para leer un valor (médicos con su nombre corto). */
 export interface ContextoVista {
   medicos: ReadonlyMap<string, string>;
+  /**
+   * Quien mira (su id de personal, de la sesión): «Mis pacientes» son los suyos como tratante.
+   * En el servidor sale de la sesión, nunca del pedido.
+   */
+  yo?: string | null;
 }
 
-export function contextoVista(pacientes: readonly PacienteDelCenso[]): ContextoVista {
-  return { medicos: nombresCortosMedicos(pacientes.map((p) => p.medico_tratante?.nombre)) };
+export function contextoVista(
+  pacientes: readonly PacienteDelCenso[],
+  yo: string | null = null,
+): ContextoVista {
+  return { medicos: nombresCortosMedicos(pacientes.map((p) => p.medico_tratante?.nombre)), yo };
+}
+
+/** ¿Es paciente de quien mira? (es su médico tratante). */
+export function esMiPaciente(p: PacienteDelCenso, yo: string | null | undefined): boolean {
+  return !!yo && p.medico_tratante?.id === yo;
 }
 
 export const SIN_CAMA = "Sin cama";
@@ -341,6 +354,11 @@ export interface FiltrosRapidos {
   estado: EstadoRapido | null;
   /** Nombre completo del médico tratante («Sin asignar» si no tiene). */
   medico: string | null;
+  /**
+   * «Mis pacientes» (entrevista del 2 dic, punto 18): solo los de quien mira como tratante. Quién
+   * es «yo» no viaja aquí: lo pone la pantalla (o el servidor, de la sesión) en `ContextoVista`.
+   */
+  mios?: boolean;
 }
 
 export const SIN_FILTROS_RAPIDOS: FiltrosRapidos = {
@@ -348,6 +366,7 @@ export const SIN_FILTROS_RAPIDOS: FiltrosRapidos = {
   segmento: "todos",
   estado: null,
   medico: null,
+  mios: false,
 };
 
 export const NOMBRE_GRUPO_ESTADO: Record<EstadoEstancia, string> = {
@@ -363,18 +382,25 @@ export const NOMBRE_GRUPO_ESTADO: Record<EstadoEstancia, string> = {
 export function hayFiltrosRapidos(r: FiltrosRapidos): boolean {
   return (
     !!r.busqueda.trim() ||
+    !!r.mios ||
     (r.segmento !== "todos" && r.segmento !== "egresos") ||
     r.estado !== null ||
     r.medico !== null
   );
 }
 
+/**
+ * Los filtros rápidos de la barra. «Mis pacientes» necesita a quien mira (`yo`); sin él no filtra
+ * (nunca deja el censo vacío por no saber quién es).
+ */
 export function filtrarRapidos<P extends PacienteDelCenso>(
   pacientes: readonly P[],
   r: FiltrosRapidos,
+  yo: string | null = null,
 ): P[] {
   const q = sinAcentos(r.busqueda);
   return pacientes.filter((p) => {
+    if (r.mios && yo && !esMiPaciente(p, yo)) return false;
     if (r.segmento === "pendientes" && p.pendientes.length === 0) return false;
     if (r.segmento === "estancia" && !p.estanciaProlongada) return false;
     if (r.segmento === "sin_actualizar" && !p.faltaActualizacionHoy) return false;
@@ -392,6 +418,7 @@ export function filtrarRapidos<P extends PacienteDelCenso>(
 
 export function describirRapidos(r: FiltrosRapidos, ctx: ContextoVista): string[] {
   const salida: string[] = [];
+  if (r.mios && ctx.yo) salida.push("mis pacientes");
   if (r.busqueda.trim()) salida.push(`búsqueda «${r.busqueda.trim()}»`);
   if (r.segmento === "pendientes") salida.push("con pendientes");
   if (r.segmento === "estancia") salida.push("estancia de más de 7 días");
@@ -558,7 +585,11 @@ export function aplicarPresentacion<P extends PacienteDelCenso>(
   },
   ctx: ContextoVista,
 ): P[] {
-  const filtrados = filtrarPorColumnas(filtrarRapidos(pacientes, p.rapidos), p.filtros, ctx);
+  const filtrados = filtrarPorColumnas(
+    filtrarRapidos(pacientes, p.rapidos, ctx.yo ?? null),
+    p.filtros,
+    ctx,
+  );
   if (!p.ordenFilas) return filtrados;
   const { clave, direccion } = p.ordenFilas;
   return ordenarFilas(filtrados, (x) => valorOrden(clave, x, ctx), direccion);
@@ -571,6 +602,11 @@ export interface PresentacionImpreso {
   pestana: PestanaCenso;
   rapidos: FiltrosRapidos;
   vista: VistaCenso | null;
+  /**
+   * En la oficial, las columnas colapsadas en esa pantalla (no se guardan): no salen en el papel,
+   * como en «Mi vista» (entrevista del 2 dic, punto 19). En «Mi vista» van en `vista.colapsadas`.
+   */
+  colapsadas?: (ClaveVista | "cama")[];
 }
 
 const SEGMENTOS: readonly Segmento[] = [
@@ -595,6 +631,7 @@ function normalizarRapidos(entrada: unknown): FiltrosRapidos {
     segmento: SEGMENTOS.includes(e.segmento as Segmento) ? (e.segmento as Segmento) : "todos",
     estado,
     medico: texto(e.medico, 160),
+    mios: e.mios === true,
   };
 }
 
@@ -605,12 +642,19 @@ function normalizarRapidos(entrada: unknown): FiltrosRapidos {
  */
 export function normalizarPresentacion(entrada: unknown, base: VistaCenso): PresentacionImpreso {
   if (!entrada || typeof entrada !== "object" || Array.isArray(entrada))
-    return { pestana: "oficial", rapidos: SIN_FILTROS_RAPIDOS, vista: null };
+    return { pestana: "oficial", rapidos: SIN_FILTROS_RAPIDOS, vista: null, colapsadas: [] };
   const e = entrada as Record<string, unknown>;
   const pestana: PestanaCenso = e.pestana === "mi_vista" ? "mi_vista" : "oficial";
   return {
     pestana,
     rapidos: normalizarRapidos(e.rapidos),
     vista: pestana === "mi_vista" ? normalizarVista(e.vista, base) : null,
+    colapsadas:
+      pestana === "oficial"
+        ? listaDeClaves(
+            e.colapsadas,
+            (c): c is ClaveVista | "cama" => c === "cama" || esClaveVista(c),
+          )
+        : [],
   };
 }

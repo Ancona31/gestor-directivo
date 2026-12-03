@@ -26,7 +26,7 @@ export async function guardarVistaAccion(vista: unknown): Promise<ResultadoVista
   }
 }
 
-/** Recuerda la última pestaña del censo de quien llama (en la computadora del piso, no). */
+/** Recuerda la última pestaña del censo de quien llama (también en la computadora del piso, 0351). */
 export async function guardarPestanaAccion(pestana: PestanaCenso): Promise<ResultadoVista> {
   if (pestana !== "oficial" && pestana !== "mi_vista")
     return { ok: false, error: "Esa pestaña no existe." };

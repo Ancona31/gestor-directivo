@@ -89,8 +89,9 @@ async function entrarJefe(page: Page, j: Jefatura) {
 const tabla = (page: Page) => page.getByRole("region", { name: TABLA });
 const fila = (page: Page, nombre: string) =>
   tabla(page).locator("tr[data-clave]").filter({ hasText: nombre });
-/** Celda del nombre: un clic en la fila completa (no en "+ Pendiente" ni en la casilla). */
-const celda = (page: Page, nombre: string) => fila(page, nombre).locator("td").nth(4);
+/** Celda del nombre: un clic en la fila completa (no en "+ Pendiente", la casilla ni el estado). */
+const celda = (page: Page, nombre: string) =>
+  fila(page, nombre).locator('td[data-columna="nombre"]');
 
 /** Abre la ficha con un clic en la fila (lo que hizo Ángel) y exige verla. */
 async function abrir(page: Page, nombre: string) {

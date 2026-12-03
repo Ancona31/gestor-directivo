@@ -21,7 +21,8 @@ const ESPERA_GUARDAR_MS = 700;
  *   cambia, hasta que la persona acomode la suya).
  * - Cada cambio se aplica al instante y se guarda solo (sin botón), una vez por tanda; si la base
  *   lo rechaza, un aviso lo dice y la pantalla conserva lo que se ve.
- * - En la computadora compartida del piso (`editable` false) funciona igual pero no se guarda.
+ * - También en la computadora compartida del piso: se guarda a nombre de quien la desbloqueó (0351).
+ *   Solo sin nombre elegido (`editable` false) funciona igual pero no se guarda.
  * - La pestaña abierta se recuerda por persona.
  */
 export function useVistaCenso(

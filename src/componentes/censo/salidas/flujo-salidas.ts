@@ -98,6 +98,8 @@ export interface PasoSalida {
   depende?: string;
   /** Enlace discreto al pie (p. ej. "No es alta: cambiar tipo de egreso"). */
   enlacePie?: { texto: string; paso: string };
+  /** Segundo enlace discreto al pie (p. ej. «Egresó antes: cambiar la hora» sin resumen). */
+  otroEnlacePie?: { texto: string; paso: string };
 }
 
 /** Respuesta efectiva: la escrita si se eligió "Otra…". */
@@ -758,6 +760,24 @@ export function egresoPrecargado(estado: EstadoEstancia): Respuestas {
     : { hora: AHORA_EGRESO };
 }
 
+/**
+ * Egreso corto (entrevista del 2-dic, punto 7): un listo para alta (o alta demorada) que se va de
+ * alta, con el tipo que ya venía puesto, guarda al contestar la última pregunta, sin «Revisa y
+ * confirma»; «Deshacer» va en la barra «Sigue» (la base deshace el egreso hasta el corte). Si se
+ * cambia el tipo (defunción, traslado, voluntaria) o el paciente no estaba listo, queda la revisión.
+ */
+export function egresoSinRevision(
+  estado: EstadoEstancia,
+  precargado: Respuestas,
+  a: Respuestas,
+): boolean {
+  return (
+    (estado === "listo_para_alta" || estado === "alta_demorada") &&
+    precargado.tipo === "alta" &&
+    a.tipo === "alta"
+  );
+}
+
 /** "hoy 05:30" / "ayer 23:50" / "antier 23:50" / "27/11 23:50" (hora de Mérida) para el resumen. */
 export function textoHoraEgreso(iso: string, ahora: Date): string {
   const pared = paredMerida(new Date(iso));
@@ -995,6 +1015,11 @@ export function pasosEgreso(
       enlacePie:
         precargado.tipo !== undefined && a.tipo === precargado.tipo
           ? { texto: "No es alta: cambiar tipo de egreso", paso: "tipo" }
+          : undefined,
+      // Egreso corto (sin resumen donde corregir la hora): la hora real, a la mano.
+      otroEnlacePie:
+        egresoSinRevision(c.estado, precargado, a) && a.hora === AHORA_EGRESO
+          ? { texto: "Egresó antes: cambiar la hora", paso: "hora" }
           : undefined,
     });
     if (a.medio === "ambulancia")
@@ -1608,12 +1633,21 @@ type FilaEntrega = FilaCenso & {
     paciente_estable: boolean | null;
     cirujano: string | null;
   };
+  /** Sección «graves» (0330): las otras secciones donde estaría. */
+  tambien?: SeccionEntrega[];
 };
 
 export const PORTADA_ENTREGA: Record<
   SeccionEntrega,
   { titulo: string; para: string; vacio: string; icono: NombreIcono; color: ColorSistema }
 > = {
+  graves: {
+    titulo: "Graves",
+    para: "Todos los graves del servicio, primero: por qué está grave y qué vigilar.",
+    vacio: "Nadie está grave.",
+    icono: "atencion",
+    color: "rojo",
+  },
   ingresos: {
     titulo: "Ingresos de la guardia",
     para: "Los que llegaron desde las 07:00: qué traen, qué se les hizo y qué les falta.",
@@ -1740,6 +1774,7 @@ function tieneTexto(f: FilaCenso): string {
  * datos del paciente; la primera línea es sexo y edad.
  */
 export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string[] {
+  if (seccion === "graves") return parrafosGrave(f);
   const p: string[] = [`${sexoTexto(f.paciente.sexo)} de ${f.paciente.edad} años.`];
   // Esperando cama (0193): dónde y desde cuándo, primero (es lo que el que recibe debe resolver).
   if (f.espera_cama)
@@ -1847,6 +1882,42 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
     const d = f.horas_alta_demorada === null ? 0 : Math.floor(f.horas_alta_demorada / 24);
     if (d > 0) p.push(`Lleva ${d} ${d === 1 ? "día-cama perdido" : "días-cama perdidos"}.`);
   }
+  return p;
+}
+
+/**
+ * Un grave (0330): sale una sola vez, en «Graves». Lo de cada sección donde también estaría
+ * (ingreso, cirugía de la guardia, alta…), sin repetir renglones; si no cae en ninguna, su
+ * diagnóstico y sus pendientes. Por qué está grave lo dice la línea roja de la tarjeta.
+ */
+function parrafosGrave(f: FilaEntrega): string[] {
+  // El motivo de gravedad ya va en rojo arriba del texto (y el chip «Grave»): no se repite.
+  const p: string[] = [`${sexoTexto(f.paciente.sexo)} de ${f.paciente.edad} años.`];
+  const tambien = (f.tambien ?? []).filter((s) => s !== "graves");
+  if (!tambien.length) {
+    p.push(`${diagnosticoDe(f)}.`);
+    if (f.espera_cama)
+      p.push(`Espera cama en ${lugarEspera(f.espera_cama)} (${tiempoEsperaDe(f.espera_cama)}).`);
+    if (f.fuera)
+      p.push(
+        `Está fuera de la unidad: ${minusculaInicial(queYDonde(f.fuera))}${fueraSinCama(f) ? ", sin cama" : ""}.`,
+      );
+    if (f.pendientes.length)
+      p.push(
+        `Pendiente: ${f.pendientes.map((x) => minusculaInicial(textoPendiente(x))).join(", ")}.`,
+      );
+    return p;
+  }
+  const dx = diagnosticoDe(f).toLowerCase();
+  const vistos = new Set(p);
+  for (const s of tambien)
+    for (const t of parrafosEntrega(f, s).slice(1)) {
+      // El diagnóstico solo, si otro renglón ya lo dijo (p. ej. «Ingresó … con S72.3 - …»).
+      const soloDx = t.toLowerCase() === `${dx}.`;
+      if (vistos.has(t) || (soloDx && p.some((x) => x.toLowerCase().includes(dx)))) continue;
+      vistos.add(t);
+      p.push(t);
+    }
   return p;
 }
 

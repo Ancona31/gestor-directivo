@@ -200,9 +200,15 @@ begin
   -- Entrega de guardia: sección de laboratorios de la guardia, al final
   assert (select x ->> 'clave' from jsonb_array_elements(g -> 'secciones') with ordinality s (x, o) order by o desc limit 1) = 'laboratorios';
   select x into sec from jsonb_array_elements(g -> 'secciones') x where x ->> 'clave' = 'laboratorios';
-  assert jsonb_array_length(sec -> 'pacientes') = 2, sec::text;
-  assert (select jsonb_array_length(p -> 'laboratorios_guardia') from jsonb_array_elements(sec -> 'pacientes') p
-           where p ->> 'estancia_id' = pg_temp.k('p1')::text) = 2;
+  -- 0331: la entrega cubre la guardia que se entrega (hasta las 07:00 del corte); lo capturado
+  -- ahora, de 07:00 a 19:00, es de la guardia entrante (la siguiente entrega).
+  if now() < (select hasta from app.periodo_de_la_entrega()) then
+    assert jsonb_array_length(sec -> 'pacientes') = 2, sec::text;
+    assert (select jsonb_array_length(p -> 'laboratorios_guardia') from jsonb_array_elements(sec -> 'pacientes') p
+             where p ->> 'estancia_id' = pg_temp.k('p1')::text) = 2;
+  else
+    assert jsonb_array_length(sec -> 'pacientes') = 0, sec::text;
+  end if;
   -- Sugerencias: lo usado en el servicio, con la unidad más usada
   perform app.fn_agregar_laboratorio(pg_temp.k('p2'), 'NT-proBNP', '300', 'pg/mL', p_tomado_en => now());
   perform app.fn_agregar_laboratorio(pg_temp.k('p2'), 'nt-probnp', '310', p_tomado_en => now());

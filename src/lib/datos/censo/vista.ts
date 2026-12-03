@@ -10,7 +10,10 @@ export interface MiVistaCenso {
   /** Lo guardado (sin normalizar; la app lo normaliza contra la oficial). null = copia de la oficial. */
   vista: unknown;
   pestana: PestanaCenso;
-  /** false en la computadora compartida del piso: «Mi vista» no se guarda ahí. */
+  /**
+   * false solo sin persona en la sesión (sin nombre elegido). En la computadora del piso se guarda a
+   * nombre de quien la desbloqueó, igual que en su teléfono (0351).
+   */
   editable: boolean;
 }
 
@@ -44,10 +47,7 @@ export class ErrorVista extends Error {
 
 function error(e: { code?: string } | null): ErrorVista {
   if (e?.code === "42501")
-    return new ErrorVista(
-      "sin_permiso",
-      "Mi vista se guarda desde tu propio teléfono o tu cuenta, no en la computadora del piso.",
-    );
+    return new ErrorVista("sin_permiso", "Elige tu nombre para guardar tu vista.");
   if (e?.code === "23514" || e?.code === "22023")
     return new ErrorVista("invalida", "Esa vista no es válida.");
   return new ErrorVista("otro", "No se pudo guardar tu vista. Revisa la conexión.");

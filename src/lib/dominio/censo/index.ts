@@ -6,6 +6,7 @@ export * from "./contadores";
 export * from "./ocupacion";
 export * from "./siguiente-paso";
 export * from "./etiquetas";
+export * from "./solicitud";
 export type * from "./fila";
 export * from "./laboratorios";
 export * from "./bateria";

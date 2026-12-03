@@ -65,8 +65,17 @@ export function TarjetaEntrega({
   ahora,
   umbralFuera,
   esJefe = false,
+  etiqueta,
+  children,
 }: {
   p: Paciente;
+  /**
+   * La sección a la que pertenece, discreta en la esquina («Ingresos · 2 de 6»): la entrega ya no
+   * tiene portadas (entrevista del 2 dic, punto 10).
+   */
+  etiqueta?: { texto: string; color: string } | null;
+  /** Lo que va antes del texto que se lee: «Qué vigilar» (0330). */
+  children?: ReactNode;
   parrafos: readonly string[];
   /** Instante de la lectura (no el reloj del navegador: servidor y cliente coinciden). */
   ahora: Date;
@@ -113,7 +122,7 @@ export function TarjetaEntrega({
             (p.cama ?? "—")
           )}
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <b className="block text-[19px] leading-6 font-bold tracking-[-0.025em] text-texto">
             {p.paciente.nombre}
           </b>
@@ -121,6 +130,15 @@ export function TarjetaEntrega({
             <span className="text-pie text-texto-secundario">{p.medico_tratante.nombre}</span>
           ) : null}
         </div>
+        {etiqueta ? (
+          <span
+            data-etiqueta-seccion=""
+            style={{ "--c": etiqueta.color } as CSSProperties}
+            className="max-w-[9.5rem] shrink-0 self-start truncate rounded-full bg-[color-mix(in_srgb,var(--c)_10%,transparent)] px-2 py-0.5 text-[12px] leading-[18px] font-semibold text-[color-mix(in_srgb,var(--c)_62%,var(--color-texto-secundario))] tabular-nums"
+          >
+            {etiqueta.texto}
+          </span>
+        ) : null}
       </header>
 
       <div data-chips-paciente="" className="flex flex-wrap gap-1.5">
@@ -223,6 +241,9 @@ export function TarjetaEntrega({
           ))}
         </div>
       ) : null}
+
+      {/* «Qué vigilar» arriba del texto: es lo primero que necesita quien recibe (0330). */}
+      {children}
 
       <div className="flex flex-col gap-1.5">
         {parrafos.map((t, i) => (

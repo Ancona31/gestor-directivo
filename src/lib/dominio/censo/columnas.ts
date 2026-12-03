@@ -4,7 +4,7 @@
  * al inicio, siempre, y no forma parte del orden. Mostrar u ocultar columnas sigue siendo de cada
  * usuario en su pantalla.
  *
- * Espejo de `app.columnas_censo_fabrica()` (0206_orden_columnas_censo.sql): mismas claves, mismo
+ * Espejo de `app.columnas_censo_fabrica()` (0206, orden de fábrica de 0350): mismas claves, mismo
  * orden de fábrica. El orden vigente llega en `config.orden_columnas` (app.config_censo) y lo
  * cambia el jefe con `app.fn_ordenar_columnas_censo`.
  *
@@ -16,19 +16,21 @@ import type { ColumnaCenso } from "@/lib/pdf/plantillas/censo-datos";
 
 /** Columnas que se ordenan (todas menos la cama), en su orden de fábrica. */
 export const COLUMNAS_ORDENABLES = [
+  // Primero lo que dice qué le falta a cada paciente (0350, entrevista del 2 dic, punto 18): a
+  // 1280 px Estado y Pendientes se ven sin desplazar.
+  "nombre",
+  "diagnostico",
+  "estado",
+  "pendientes",
+  "medico",
   "nss",
   "agregado",
-  "nombre",
   "edad",
   "numero",
   "ingreso",
   "dias",
-  "diagnostico",
-  "medico",
-  "estado",
   "hb",
   "labs",
-  "pendientes",
   "valoraciones",
 ] as const;
 
@@ -194,13 +196,19 @@ const COLUMNAS_IMPRESAS: Record<ColumnaOrdenable, readonly ColumnaCenso[]> = {
 /**
  * Columnas del censo impreso: exactamente las del servicio, en el orden del jefe y sin las que él
  * apagó (no las que cada quien oculta en su pantalla), con la cama primero. Hb y laboratorios
- * comparten la celda «Laboratorios»: sale si cualquiera de las dos está prendida.
+ * comparten la celda «Laboratorios»: sale si cualquiera de las dos está abierta.
+ *
+ * `colapsadas`: las que la pantalla tiene colapsadas tampoco salen (entrevista del 2 dic, punto 19:
+ * «se imprime exactamente lo que está abierto»). La cama y el nombre siempre salen: son el renglón
+ * del paciente en el papel.
  */
 export function columnasDelImpreso(
   orden: readonly string[],
   apagadas: readonly string[] = COLUMNAS_APAGADAS_FABRICA,
+  colapsadas: readonly string[] = [],
 ): ColumnaCenso[] {
   const fuera = new Set<string>(normalizarApagadas(apagadas));
+  for (const c of colapsadas) if (c !== "nombre") fuera.add(c);
   const salida: ColumnaCenso[] = ["cama"];
   for (const c of normalizarOrden(orden)) {
     if (fuera.has(c)) continue;

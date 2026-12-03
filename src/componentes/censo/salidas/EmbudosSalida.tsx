@@ -4,27 +4,13 @@
  * Los embudos de salida reales (maqueta aprobada docs/maquetas/embudos-salida.html, v2) sobre
  * EmbudoPasos: salida del operado, egreso, alta demorada, actualizar hoy, marcar grave, cambio de
  * cama, traslado a otra unidad y a cargo de otro servicio. Cada uno guarda con las acciones de
- * `acciones-salidas.ts` y deja la pantalla "Hecho" con Deshacer cuando la base lo permite.
+ * `acciones-salidas.ts`, regresa a donde estaba y deja la barra «Sigue» con «Deshacer» cuando la
+ * base lo permite (sin pantalla final «Listo»).
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import {
-  CampoEmbudo,
-  EstadoResumen,
-  PendientesResumen,
-  TarjetaNota,
-  clasesBoton,
-} from "@/componentes/ui";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { CampoEmbudo, EstadoResumen, PendientesResumen, TarjetaNota } from "@/componentes/ui";
 import {
   ETIQUETA_ESTADO,
   ETIQUETA_VALOR_ACTUALIZACION,
@@ -35,6 +21,7 @@ import {
 import {
   actualizarHoyAccion,
   altaDemoradaAccion,
+  anularActualizacionAccion,
   cambiarCamaAccion,
   cambiarEstadoAccion,
   cancelarTercerNivelAccion,
@@ -55,7 +42,8 @@ import { CamasApartadas } from "./CamasApartadas";
 import type { CamaApartada } from "./camas-apartadas";
 import { EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
 import { FotoFormato } from "./FotoFormato";
-import { Hecho, type PropsHecho } from "./Hecho";
+import type { ColorSistema } from "@/componentes/ui";
+import { hayRutaPrevia, mostrarSigue, type HechoSigue } from "@/app/(personal)/_piso/barra-sigue";
 import {
   OTRA,
   camaDeRegreso,
@@ -66,6 +54,7 @@ import {
   destinoElegido,
   egresaDeVerdad,
   egresoPrecargado,
+  egresoSinRevision,
   pasosActualizar,
   pasosAltaDemorada,
   pasosCama,
@@ -123,18 +112,21 @@ export function useBorradorSalida(p: PacienteSalida, clave: string, titulo: stri
 
 const nuevaClave = () => crypto.randomUUID();
 
-/** Regresa a donde estaba (la ficha en el censo o Hoy en el piso). */
+/**
+ * Regresa a donde estaba (la ficha en el censo o Hoy en el piso). Si el embudo se abrió por su
+ * dirección (sin pantalla previa de la app), a la ficha en el censo: «atrás» saldría de la app.
+ */
 function useVolver(estanciaId: string) {
   const router = useRouter();
   return useCallback(() => {
-    if (window.history.length > 1) router.back();
+    if (hayRutaPrevia() && window.history.length > 1) router.back();
     else router.replace(`/censo?paciente=${estanciaId}`);
   }, [router, estanciaId]);
 }
 
 /**
  * Con cacheComponents la ruta anterior se conserva oculta (Activity) con su estado: al volver a
- * abrir el mismo embudo debe empezar de cero, no en "Hecho". Al ocultarse se cambia la llave.
+ * abrir el mismo embudo debe empezar de cero. Al ocultarse se cambia la llave.
  */
 export function Reiniciable({ children }: { children: ReactNode }) {
   const [n, setN] = useState(0);
@@ -176,37 +168,23 @@ export const aGuardado = (r: RespuestaSalida<unknown>): ResultadoGuardado =>
   r.ok ? { ok: true } : { ok: false, codigo: r.codigo, error: r.error };
 export const errorDe = (r: RespuestaSalida<unknown>) => (r.ok ? null : r.error);
 
-type DatosHecho = Omit<PropsHecho, "alTerminar">;
-const ContextoHecho = createContext<((h: DatosHecho) => void) | null>(null);
+/** Lo que deja un embudo al terminar: va a la barra «Sigue» (sin pantalla «Listo»). */
+export type DatosHecho = Omit<HechoSigue, "estanciaId">;
 
-/**
- * Raíz de toda página de salida (embudo, "no está en el censo", error): guarda la pantalla
- * "Hecho" aunque el servidor vuelva a pintar la página sin el paciente (egresado), y empieza de
- * cero si la ruta oculta (Activity) se vuelve a mostrar.
- */
-export function MarcoSalida({ estanciaId, children }: { estanciaId: string; children: ReactNode }) {
-  const volver = useVolver(estanciaId);
-  const [hecho, setHecho] = useState<DatosHecho | null>(null);
-  const montado = useRef(false);
-  useLayoutEffect(() => {
-    // Al volver a mostrarse la ruta oculta: de cero (el embudo, no el "Hecho" anterior).
-    if (montado.current) setHecho(null);
-    montado.current = true;
-  }, []);
+/** Raíz de toda página de salida (embudo, "no está en el censo", error). */
+export function MarcoSalida({ children }: { estanciaId: string; children: ReactNode }) {
   return (
     <main data-ambiente="clinico" className="lienzo-ambiente flex min-h-dvh flex-col">
-      {hecho ? (
-        <Hecho {...hecho} alTerminar={volver} />
-      ) : (
-        <ContextoHecho.Provider value={setHecho}>
-          <Reiniciable>{children}</Reiniciable>
-        </ContextoHecho.Provider>
-      )}
+      <Reiniciable>{children}</Reiniciable>
     </main>
   );
 }
 
-/** El embudo y, al guardar, la pantalla "Hecho" del MarcoSalida. */
+/**
+ * El embudo y, al guardar, de regreso a donde estaba con la barra «Sigue» (lo hecho, «Deshacer»
+ * y lo siguiente de ese paciente). Sustituye la pantalla final «Hecho · Listo» (entrevista del
+ * 2-dic, puntos 4 y 7): el último toque guarda.
+ */
 export function ConHecho({
   estanciaId,
   render,
@@ -215,10 +193,14 @@ export function ConHecho({
   render: (listo: (h: DatosHecho) => void, salir: () => void) => ReactNode;
 }) {
   const volver = useVolver(estanciaId);
-  const marco = useContext(ContextoHecho);
-  const [local, setLocal] = useState<DatosHecho | null>(null);
-  if (local) return <Hecho {...local} alTerminar={volver} />;
-  return <>{render(marco ?? setLocal, volver)}</>;
+  const listo = useCallback(
+    (h: DatosHecho) => {
+      mostrarSigue({ ...h, estanciaId });
+      volver();
+    },
+    [estanciaId, volver],
+  );
+  return <>{render(listo, volver)}</>;
 }
 
 // ── Salida del operado ─────────────────────────────────────────────────────────
@@ -280,20 +262,12 @@ export function EmbudoSalida({
                       ? "En prealta"
                       : "En evolución",
                 detalle: `${p.nombre}${a.salida === "en_evolucion" && a.motivo ? ` · ${a.motivo.toLowerCase()}` : ""}`,
-                acciones:
-                  a.salida === "alta" ? (
-                    <Link
-                      href={`/censo/${p.estanciaId}/egreso`}
-                      replace
-                      className={clasesBoton({
-                        variante: "tintado",
-                        tamano: "grande",
-                        ancho: "completo",
-                      })}
-                    >
-                      Egresar ahora
-                    </Link>
-                  ) : undefined,
+                // Lo que acaba de hacerse no se ofrece; marcada como alta, lo que sigue es egresar.
+                excluir: ["marcar_salida"],
+                sugerido:
+                  a.salida === "alta"
+                    ? { texto: "Sigue: Egresar", ruta: `/censo/${p.estanciaId}/egreso` }
+                    : null,
               });
             return aGuardado(r);
           }}
@@ -321,6 +295,10 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
           inicial={inicial}
+          // Listo para alta (o alta demorada) que se va de alta: el último toque egresa y deja
+          // «Deshacer» en la barra (la base lo deshace hasta el corte, 0215). Los demás egresos
+          // (defunción, traslado, voluntaria, en evolución) conservan «Revisa y confirma».
+          sinRevision={(a) => egresoSinRevision(contexto.estado, inicial, a)}
           textoConfirmar={textoConfirmarEgreso}
           sobrio={(a) => a.tipo === "defuncion"}
           debajoDelPrimero={
@@ -353,6 +331,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
               if (!r.valor.egresado || !egresaDeVerdad(plan))
                 listo({
                   titulo: "Alta demorada · sin ambulancia",
+                  excluir: ["egresar"],
                   detalle: `${p.nombre} sigue en piso${plan.ambulancia === "no_solicitada" ? "; quedó «Solicitar ambulancia»" : ""}. Cuenta días-cama perdidos.`,
                   icono: "pausa",
                   color: "naranja",
@@ -378,6 +357,8 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                     : `Egresado · ${textoConfirmarEgreso(a).replace("Egresar · ", "")}`,
                   detalle: [
                     p.nombre,
+                    // La cama que se libera es justo lo que el piso necesita saber.
+                    p.cama && !p.camaAjena ? `cama ${p.cama} libre` : null,
                     plan.destino ? `a ${plan.destino}` : null,
                     // La hora real, si se registró después (queda marcado en la base).
                     r.valor.registradoDespues && r.valor.egresoEn
@@ -388,6 +369,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                     .join(" · "),
                   icono: defuncion ? "documento" : "puerta",
                   color: defuncion ? "gris" : "verde",
+                  excluir: ["egresar"],
                   deshacer: {
                     hacer: async () => errorDe(await deshacerEgresoAccion(p.estanciaId)),
                   },
@@ -446,7 +428,7 @@ export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
 }
 
 // ── Cambiar estado a mano (un toque; motivo donde la base lo pide) ─────────────
-const COLOR_ESTADO: Partial<Record<EstadoEstancia, PropsHecho["color"]>> = {
+const COLOR_ESTADO: Partial<Record<EstadoEstancia, ColorSistema>> = {
   en_evolucion: "naranja",
   alta_demorada: "naranja",
   prealta: "turquesa",
@@ -547,16 +529,27 @@ export function EmbudoActualizar({
               listo({
                 titulo: `Actualizado · ${ETIQUETA_VALOR_ACTUALIZACION[v]}`,
                 detalle: [p.nombre, nota.trim()].filter(Boolean).join(" · "),
+                excluir: ["actualizar_hoy"],
+                // «Ya puede irse» se deshace regresando el estado (como antes); lo demás, anulando
+                // la actualización en la base (0340: queda anulada con quién y cuándo).
                 deshacer:
-                  v === "puede_irse" && r.valor.estado === "listo_para_alta"
-                    ? {
+                  v === "puede_irse"
+                    ? r.valor.estado === "listo_para_alta"
+                      ? {
+                          hacer: async () =>
+                            errorDe(
+                              await volverAEstadoAccion(p.estanciaId, p.estado, p.estadoMotivo),
+                            ),
+                        }
+                      : null
+                    : {
                         hacer: async () =>
                           errorDe(
-                            await volverAEstadoAccion(p.estanciaId, p.estado, p.estadoMotivo),
+                            await anularActualizacionAccion(p.estanciaId, r.valor.actualizacionId),
                           ),
-                      }
-                    : null,
-                textoDeshecho: "Sigue en evolución",
+                      },
+                textoDeshecho:
+                  v === "puede_irse" ? "Sigue en evolución" : "Se deshizo: falta la de hoy",
               });
             return aGuardado(r);
           }}

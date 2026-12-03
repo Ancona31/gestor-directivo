@@ -6,7 +6,8 @@ import { camasDelCatalogo, estancia, fijarUnidadesDestino, pacienteEn } from "./
 /**
  * "Sale de la unidad": ¿se guarda su cama o se libera? (0191–0192), contra el Supabase local, con
  * los toques medidos desde la ficha ("Fila" = abrir al paciente en el censo = 1 toque):
- *   sale y se libera 8 (uno más que antes: la pregunta de la cama, sin opción preseleccionada) ·
+ *   sale y se libera 6 (la pregunta de la cama, sin opción preseleccionada; «Sale de la unidad» a
+ *   la vista y sin revisión ni «Listo», e3-embudos-cortos) ·
  *   regresó pidiendo cama, a la suya que sigue libre, 3 · liberar después desde la ficha 3 ·
  *   «Liberar y usar» en el cambio de cama de otro paciente 3 (desde su paso de cama).
  */
@@ -79,7 +80,7 @@ async function llamadorDe(servicioId: string, nombre: string) {
   };
 }
 
-test("sale y se libera en 8 toques: la cama queda libre de verdad; regresó pide cama y vuelve a la suya en 3", async ({
+test("sale y se libera en 6 toques: la cama queda libre de verdad; regresó pide cama y vuelve a la suya en 3", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
@@ -92,7 +93,6 @@ test("sale y se libera en 8 toques: la cama queda libre de verdad; regresó pide
 
   const m = new Medidor(page);
   await m.fila(estanciaId, nombre);
-  await m.toca(masDeLaFicha(page));
   await m.toca(page.getByRole("link", { name: /^Sale de la unidad/ }).first());
   await m.toca(opcion(page, /^HGZ de prueba 1/));
   await m.toca(opcion(page, /^Estudio/));
@@ -101,13 +101,11 @@ test("sale y se libera en 8 toques: la cama queda libre de verdad; regresó pide
   // Sin opción preseleccionada.
   await expect(actual(page).locator("[aria-pressed=true]")).toHaveCount(0);
   await expect(actual(page).getByText("Sugerido")).toHaveCount(0);
+  // La última respuesta guarda (sin «Revisa y confirma»).
   await m.toca(opcion(page, /^Se libera/));
-  await expect(embudo(page).getByText("Su cama 101 queda libre para otro paciente")).toBeVisible();
-  await expect(embudo(page).getByText("Se libera la 101")).toBeVisible();
-  await m.toca(opcion(page, "Registrar salida"));
   await expect(resultado(page)).toHaveText("Fuera de la unidad");
   await expect(page.getByText(/su cama 101 queda libre para otro paciente/)).toBeVisible();
-  expect(m.toques, "sale y se libera").toBeLessThanOrEqual(8);
+  expect(m.toques, "sale y se libera").toBeLessThanOrEqual(6);
 
   // En la base: sin cama, la salida con la cama liberada; la cama libre de verdad.
   expect(await estancia(estanciaId)).toMatchObject({ cama: null, egreso_en: null });
@@ -138,7 +136,7 @@ test("sale y se libera en 8 toques: la cama queda libre de verdad; regresó pide
   expect(ocupacion(s.servicioId)).toBe(ocupadas);
 
   // Deshacer el regreso: otra vez fuera y sin cama.
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Deshacer", exact: true }).click();
   await expect(resultado(page)).toHaveText("Sigue fuera de la unidad, sin cama");
   expect(await estancia(estanciaId)).toMatchObject({ cama: null });
 
@@ -208,7 +206,6 @@ test("liberar después desde la ficha (confirmación en la tarjeta) y deshacer; 
   await opcion(page, /^Procedimiento/).click();
   await opcion(page, /^Ahora/).click();
   await opcion(page, /^Se libera/).click();
-  await opcion(page, "Registrar salida").click();
   await expect(resultado(page)).toHaveText("Fuera de la unidad");
   // (Con el teléfono de otro médico: el enlace del residente ya lo usa la página.)
   await pacienteEn(s, {
@@ -216,7 +213,7 @@ test("liberar después desde la ficha (confirmación en la tarjeta) y deshacer; 
     cama: "201",
     quien: s.medicos[1].nombre,
   });
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Deshacer", exact: true }).click();
   await expect(
     page.getByText(
       /No se puede deshacer la salida: registra «Regresó» y elige cama\. La cama 201 ya la ocupa Paciente Prueba Toma/,

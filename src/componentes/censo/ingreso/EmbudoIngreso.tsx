@@ -1912,7 +1912,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
           seccion: "Estudios",
           pregunta: proto ? "¿Qué estudios ya tiene?" : "¿Qué estudios de imagen ya tiene?",
           ayuda: proto
-            ? "Marca lo que ya está hecho. Lo que falte del protocolo queda pendiente."
+            ? "Marca lo que ya está hecho. Radiografía, TAC o RM cuentan como imagen de la lesión. Lo que falte del protocolo queda pendiente."
             : "De la lesión. Sin protocolo no se crean pendientes.",
           contenido: (
             <>
