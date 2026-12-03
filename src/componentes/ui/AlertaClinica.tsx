@@ -84,6 +84,8 @@ export interface PropsAlertaClinica {
   quieta?: boolean;
   /** chico: texto de pie (filas densas) y cuadro de 22 px. */
   tamano?: "normal" | "chico";
+  /** Sin el `title` del navegador: lo explica una BurbujaIcono alrededor. */
+  sinTitulo?: boolean;
   className?: string;
 }
 
@@ -104,6 +106,7 @@ export function AlertaClinica({
   forma = "linea",
   tamano = "normal",
   nota,
+  sinTitulo = false,
   className,
 }: PropsAlertaClinica) {
   const texto = detalle ? `${textos[tipo]}: ${detalle}` : textos[tipo];
@@ -174,7 +177,7 @@ export function AlertaClinica({
       <span
         role="img"
         aria-label={texto}
-        title={texto}
+        title={sinTitulo ? undefined : texto}
         className={clases("inline-flex", className)}
       >
         <span

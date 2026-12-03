@@ -42,15 +42,15 @@ export interface PropsHoja {
   accionDerecha?: ReactNode;
   /** Detentes en el teléfono. El primero es donde abre. Por omisión, solo "completa". */
   detentes?: Detente[];
-  /** Ancho de la ventana en tableta y escritorio. */
-  tamano?: "chico" | "mediano" | "grande";
+  /** Ancho de la ventana en tableta y escritorio («amplio»: vista previa de un documento). */
+  tamano?: "chico" | "mediano" | "grande" | "amplio";
   /** Si es false, ni el velo ni arrastrar cierran (formularios con cambios). */
   cerrarConGesto?: boolean;
   /** Título centrado en la barra (iOS) o grande a la izquierda. */
   estiloTitulo?: "barra" | "grande";
 }
 
-const anchos = { chico: 400, mediano: 540, grande: 720 } as const;
+const anchos = { chico: 400, mediano: 540, grande: 720, amplio: 1180 } as const;
 const MEDIA = 0.52; // fracción de la pantalla del detente medio
 
 const enfocables =

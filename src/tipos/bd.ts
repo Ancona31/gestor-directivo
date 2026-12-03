@@ -534,6 +534,9 @@ export type Database = {
 "fn_configurar_corte_entrega":
 { Args: { "p_hora": string }; Returns: string
                            },
+"fn_configurar_impreso_censo":
+{ Args: { "p_impreso": Json }; Returns: Json
+                           },
 "fn_configurar_tratante_modo":
 { Args: { "p_modo": string }; Returns: string
                            },
@@ -677,6 +680,9 @@ export type Database = {
               "apariencia": string,"intensidad": number,"tema_claro": string
             }[]
                            },
+"fn_guardar_impreso_censo":
+{ Args: { "p_impreso": Json }; Returns: Json
+                           },
 "fn_guardar_pestana_censo":
 { Args: { "p_pestana": string }; Returns: string
                            },
@@ -697,6 +703,9 @@ export type Database = {
                            },
 "fn_guardias_iniciar":
 { Args: { "nombres": (string)[] }; Returns: (string)[]
+                           },
+"fn_impreso_censo":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "fn_ingresar_paciente":
 { Args: { "p_agregado"?: string,"p_alergias"?: (string)[],"p_anticoagulante"?: boolean,"p_anticoagulante_detalle"?: string,"p_cama"?: string,"p_cirugia_id"?: string,"p_cirujano_id"?: string,"p_clave_idempotencia": string,"p_comorbilidad_otra"?: string,"p_comorbilidades"?: (string)[],"p_curp"?: string,"p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_edad_al_ingreso"?: number,"p_envio_tercer_nivel"?: boolean,"p_envio_tercer_nivel_en"?: string,"p_envio_tercer_nivel_folio"?: string,"p_estudios_imagen"?: (string)[],"p_fecha_nacimiento"?: string,"p_grave"?: boolean,"p_grave_motivo"?: string,"p_ingreso_en"?: string,"p_lado"?: Database["public"]['Enums']["lado_diagnostico"],"p_manejo_inicial"?: string,"p_medico_tratante_id"?: string,"p_nombre_completo": string,"p_nss"?: string,"p_requiere_protocolo"?: boolean,"p_sexo"?: Database["public"]['Enums']["sexo_paciente"],"p_sin_afiliacion"?: boolean,"p_sin_alergias_conocidas"?: boolean,"p_sin_contestar"?: (string)[],"p_telefono"?: string,"p_tipo_sangre"?: string,"p_tratamiento_requerido"?: string,"p_tratante_suplido"?: boolean,"p_via_ingreso": Database["public"]['Enums']["via_ingreso"],"p_via_ingreso_detalle"?: string }; Returns: Json
@@ -936,6 +945,12 @@ export type Database = {
                            },
 "hoy_en_el_piso":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"impreso_censo_fabrica":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"impreso_censo_valido":
+{ Args: { "p": Json }; Returns: boolean
                            },
 "inicio_entrega":
 { Args: { "p_corte": string,"p_servicio": string }; Returns: string
@@ -3880,14 +3895,14 @@ isOneToOne: false
                   ]
                 },"vistas_de_censo": {
                   Row: {
-                    "actualizado_en": string,"creado_en": string,"id": string,"personal_id": string,"pestana": string,"servicio_id": string,"unidad_id": string,"version": number,"vista": Json | null
+                    "actualizado_en": string,"creado_en": string,"id": string,"impreso": Json | null,"personal_id": string,"pestana": string,"servicio_id": string,"unidad_id": string,"version": number,"vista": Json | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"creado_en"?: string,"id"?: string,"personal_id": string,"pestana"?: string,"servicio_id": string,"unidad_id": string,"version"?: number,"vista"?: Json | null
+                    "actualizado_en"?: string,"creado_en"?: string,"id"?: string,"impreso"?: Json | null,"personal_id": string,"pestana"?: string,"servicio_id": string,"unidad_id": string,"version"?: number,"vista"?: Json | null
                   }
                   Update: {
-                    "actualizado_en"?: string,"creado_en"?: string,"id"?: string,"personal_id"?: string,"pestana"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"vista"?: Json | null
+                    "actualizado_en"?: string,"creado_en"?: string,"id"?: string,"impreso"?: Json | null,"personal_id"?: string,"pestana"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"vista"?: Json | null
                   }
                   Relationships: [
                     {

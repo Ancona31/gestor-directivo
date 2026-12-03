@@ -47,6 +47,8 @@ export {
 } from "./Semaforo";
 export { Insignia, type PropsInsignia } from "./Insignia";
 export { Burbuja, type PropsBurbuja } from "./Burbuja";
+export { BurbujaIcono, type PropsBurbujaIcono } from "./BurbujaIcono";
+export { sinPrefijoFalta } from "./burbuja-logica";
 export { Tarjeta, type PropsTarjeta } from "./Tarjeta";
 export { Hoja, type PropsHoja, type Detente } from "./Hoja";
 export { Modal, type PropsModal } from "./Modal";

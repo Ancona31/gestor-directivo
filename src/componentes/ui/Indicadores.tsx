@@ -37,6 +37,8 @@ export interface PropsIndicador {
   latido?: boolean;
   /** Contorno punteado: "falta algo" (p. ej. cama en espera de asignación). */
   punteado?: boolean;
+  /** Sin el `title` del navegador: lo explica una BurbujaIcono alrededor. */
+  sinTitulo?: boolean;
   className?: string;
 }
 
@@ -52,6 +54,7 @@ export function Indicador({
   soloIcono,
   latido,
   punteado,
+  sinTitulo = false,
   className,
 }: PropsIndicador) {
   const cuadro = (
@@ -73,7 +76,7 @@ export function Indicador({
       <span
         role="img"
         aria-label={texto}
-        title={texto}
+        title={sinTitulo ? undefined : texto}
         className={clases("inline-flex", punteado && fondos[tono].split(" ")[1], className)}
       >
         {cuadro}

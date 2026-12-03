@@ -23,11 +23,12 @@ import {
   psql,
 } from "./apoyo/supabase";
 
-// Botón «Imprimir» del censo (docs/estado/reportes/f1-censo-impreso.md): un toque genera el PDF
-// real del servicio en el servidor con la sesión de quien lo pide. Escritorio (Chromium sin visor de
-// PDF —el «headless shell» del CI—, Chromium con visor y WebKit): pestaña nueva con un documento
-// propio que trae ese mismo PDF (incrustado si hay visor) y «Descargar»; teléfono (WebKit 390 px): el menú «···» lo entrega (compartir o
-// descargar). Se lee el texto con pdftotext (poppler-utils, declarado en ci.yml). Otra unidad no
+// Botón «Imprimir» del censo (entrevista del 2 dic, puntos 34–37; g1): siempre abre un modal (hoja
+// en el teléfono) con la vista previa del PDF REAL que genera el servidor con la sesión de quien lo
+// pide y las opciones elegidas; un segundo toque lo entrega. Escritorio (Chromium sin visor de PDF
+// —el «headless shell» del CI—, Chromium con visor y WebKit): con visor, el PDF en el marco y
+// «Imprimir»; sin visor, el aviso y «Descargar»; teléfono (WebKit 390 px): el menú «···» abre la
+// hoja y «Imprimir» lo entrega (compartir o descargar). Se lee el texto con pdftotext (poppler-utils, declarado en ci.yml). Otra unidad no
 // obtiene el PDF ajeno. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 120_000 });
@@ -90,32 +91,6 @@ async function lanzar(motor: Motor): Promise<Browser> {
   return chromium.launch(completo ? { executablePath: completo } : { channel: "chromium" });
 }
 
-/** Lo que muestra la pestaña nueva: el título, el PDF que trae (leído desde ella) y si lo incrusta. */
-async function pdfDeLaPestana(nueva: Page) {
-  const bajar = nueva.getByRole("link", { name: "Descargar" });
-  await expect(bajar).toBeVisible({ timeout: 15_000 });
-  const href = (await bajar.getAttribute("href")) ?? "";
-  expect(href).toMatch(/^blob:/);
-  expect(await bajar.getAttribute("download")).toMatch(/^censo-\d{4}-\d{2}-\d{2}\.pdf$/);
-  expect(await nueva.title()).toBe(await bajar.getAttribute("download"));
-  const visor = await nueva.evaluate(() => navigator.pdfViewerEnabled);
-  const marco = nueva.locator('iframe[title="Censo en PDF"]');
-  if (visor) {
-    await expect(marco).toHaveAttribute("src", href);
-    await expect(nueva.getByRole("button", { name: "Imprimir" })).toBeVisible();
-  } else {
-    await expect(marco).toHaveCount(0);
-    await expect(
-      nueva.getByText("Este navegador no muestra PDF dentro de la página."),
-    ).toBeVisible();
-  }
-  const bytes = await nueva.evaluate(async (u) => {
-    const r = await fetch(u);
-    return Array.from(new Uint8Array(await r.arrayBuffer()));
-  }, href);
-  return { pdf: Buffer.from(bytes), visor };
-}
-
 async function entrar(ctx: BrowserContext, s: ServicioCenso): Promise<Page> {
   const page = await ctx.newPage();
   await page.goto(`/e/${await crearEnlacePersona(s.servicioId, s.residente)}`);
@@ -135,8 +110,19 @@ function impresionesDe(servicioId: string): number {
   );
 }
 
+/** El modal de impresión: la vista previa ya cargada (sin indicador) y su resumen. */
+async function modalListo(page: Page) {
+  const modal = page.getByRole("dialog", { name: "Imprimir censo" });
+  await expect(modal).toBeVisible();
+  await expect(modal.locator("[data-vista-previa]")).not.toHaveAttribute("aria-busy", "true", {
+    timeout: 30_000,
+  });
+  await expect(modal.locator("[data-pacientes-impreso]")).toBeVisible();
+  return modal;
+}
+
 for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const)
-  test(`${motor}, escritorio: «Imprimir» abre el PDF real del servicio en una pestaña nueva`, async ({
+  test(`${motor}, escritorio: «Imprimir» abre el modal con la vista previa del PDF real; dos toques`, async ({
     baseURL,
   }) => {
     test.skip(motor === "webkit" && process.env.E2E_WEBKIT === "0", "E2E_WEBKIT=0");
@@ -147,6 +133,7 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
       const ctx = await navegador.newContext({
         baseURL,
         viewport: { width: 1440, height: 900 },
+        acceptDownloads: true,
         extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
         // Lo que pasa por el service worker no lo intercepta page.route (WebKit).
         serviceWorkers: "block",
@@ -157,44 +144,53 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
       const antes = impresionesDe(s.servicioId);
 
       // Los bytes que respondió el servidor se toman al pasar por la red, no con
-      // `response.body()`: el Chromium 153 de `playwright install` (el del CI) devuelve un cuerpo
-      // VACÍO cuando la página lo leyó con `Response.blob()`, como hace el censo (ver «Nota: el
-      // impreso en el CI (2)» en docs/estado/reportes/f1-censo-impreso.md). La ruta solo
-      // reenvía la petición tal cual; cuenta además cuántas llegan al servidor.
-      const servidos: Buffer[] = [];
+      // `response.body()`: el Chromium de `playwright install` (el del CI) devuelve un cuerpo VACÍO
+      // cuando la página lo leyó con `Response.blob()` (ver «Nota: el impreso en el CI (2)» en
+      // docs/estado/reportes/f1-censo-impreso.md). La ruta solo reenvía la petición tal cual.
+      const servidos: { cuerpo: unknown; pdf: Buffer }[] = [];
       await ctx.route("**/api/censo/impreso", async (ruta) => {
         const delServidor = await ruta.fetch();
-        servidos.push(await delServidor.body());
+        servidos.push({ cuerpo: ruta.request().postDataJSON(), pdf: await delServidor.body() });
         await ruta.fulfill({ response: delServidor });
       });
-      const peticiones: string[] = [];
-      ctx.on("request", (q) => {
-        if (new URL(q.url()).pathname === "/api/censo/impreso") peticiones.push(q.url());
-      });
 
+      // Un toque: el modal con la vista previa (una petición) y lo que sale.
       const respuesta = page.waitForResponse((r) => r.url().endsWith("/api/censo/impreso"));
-      const pestana = ctx.waitForEvent("page");
       await boton.click();
-      const nueva = await pestana;
       const r = await respuesta;
       expect(r.status()).toBe(200);
       expect(r.headers()["content-type"]).toBe("application/pdf");
       expect(r.headers()["cache-control"]).toContain("no-store");
-      // La pestaña nueva trae ese mismo PDF, haya o no visor de PDF en el navegador.
-      const { pdf, visor } = await pdfDeLaPestana(nueva);
+      expect(r.headers()["x-censo-total"]).toBe("3");
+      expect(r.headers()["x-censo-hojas"]).toBe("1");
+      const modal = await modalListo(page);
+      await expect(modal.locator("[data-pacientes-impreso]")).toHaveText("3 de 3");
+      await expect(modal.locator("[data-hojas-impreso]")).toHaveText("1");
+      // Abre con el estilo de fábrica (no hay ni del jefe ni propio) y columnas «como en pantalla».
+      expect(servidos).toHaveLength(1);
+      expect(servidos[0].cuerpo).toMatchObject({
+        pestana: "oficial",
+        opciones: { estilo: "barra", color: "color", tamano: "compacto", columnas: "pantalla" },
+      });
+      // Sin filtros en pantalla, el control de filtros no aparece.
+      await expect(modal.getByText("Aplicar los filtros de la pantalla")).toHaveCount(0);
+
+      const visor = await page.evaluate(() => navigator.pdfViewerEnabled);
       if (motor === "chromium") expect(visor).toBe(false);
       if (motor === "chromium con visor de PDF") expect(visor).toBe(true);
-      // Una impresión, una sola petición (ni precarga ni doble invocación) y el PDF de la pestaña
-      // es, byte por byte, el que generó el servidor.
-      expect(peticiones).toHaveLength(1);
-      expect(servidos).toHaveLength(1);
-      expect(servidos[0].length).toBeGreaterThan(1000);
-      expect(pdf.equals(servidos[0])).toBe(true);
-      await expect(page.getByText("No se pudo imprimir el censo")).toHaveCount(0);
-      await expect(boton).not.toHaveAttribute("aria-busy", "true");
+      const marco = modal.locator('iframe[title="Vista previa del censo en PDF"]');
+      if (visor) {
+        await expect(marco).toHaveAttribute("src", /^blob:/);
+        await expect(modal.getByRole("button", { name: "Imprimir", exact: true })).toBeEnabled();
+      } else {
+        await expect(marco).toHaveCount(0);
+        await expect(
+          modal.getByText("Este navegador no muestra PDF dentro de la página."),
+        ).toBeVisible();
+      }
 
-      const texto = textoPDF(pdf);
-      // Todo el servicio, ordenado por cama, con su encabezado y la paginación.
+      const texto = textoPDF(servidos[0].pdf);
+      // Todo el servicio, ordenado por cama, con su cabecera y la paginación.
       const posiciones = nombres.map((n) => texto.indexOf(n));
       expect(posiciones.every((p) => p >= 0)).toBe(true);
       expect([...posiciones].sort((a, b) => a - b)).toEqual(posiciones);
@@ -203,23 +199,63 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
       expect(texto).toContain("S52.5 - Fractura de radio distal izquierdo");
       expect(texto).toMatch(/Hoja 1 de 1/);
       expect(texto).toContain("Argus V1");
-      // Nada del servicio vecino.
       expect(texto).not.toContain(vecino.nombres[0]);
       expect(texto).not.toContain(`Ortopedia E2E ${vecino.s.sufijo}`);
-      // Quedó en la bitácora, una sola vez: quién (la persona declarada) y cuándo.
+      // Cada PDF que sale (también la vista previa) queda en la bitácora.
       expect(impresionesDe(s.servicioId)).toBe(antes + 1);
 
-      // Atajo de teclado: ⌘P / Ctrl+P imprime el censo, no la página. Otra petición, otro registro.
-      const otra = ctx.waitForEvent("page");
-      await page.keyboard.press("ControlOrMeta+p");
-      const segundo = (await pdfDeLaPestana(await otra)).pdf;
-      for (const n of nombres) expect(textoPDF(segundo)).toContain(n);
-      expect(peticiones).toHaveLength(2);
-      expect(servidos).toHaveLength(2);
-      expect(segundo.equals(servidos[1])).toBe(true);
-      expect(impresionesDe(s.servicioId)).toBe(antes + 2);
+      // Cambiar una opción pide otro PDF con esa opción; el anterior, si sigue en camino, se cancela.
+      let soltar = () => {};
+      const detenida = new Promise<void>((listo) => (soltar = listo));
+      await page.route("**/api/censo/impreso", async (ruta) => {
+        if (
+          (ruta.request().postDataJSON() as { opciones?: { estilo?: string } }).opciones?.estilo ===
+          "banda"
+        ) {
+          await detenida;
+          await ruta.abort().catch(() => {});
+          return;
+        }
+        await ruta.fallback();
+      });
+      const canceladas: string[] = [];
+      page.on("requestfailed", (q) => {
+        if (q.url().endsWith("/api/censo/impreso")) canceladas.push(q.failure()?.errorText ?? "");
+      });
+      await modal.getByRole("radio", { name: "Banda" }).check({ force: true });
+      await expect(modal.locator("[data-vista-previa]")).toHaveAttribute("aria-busy", "true");
+      await expect(modal.getByRole("status")).toContainText("Generando la vista previa");
+      const ultima = page.waitForResponse((q) => q.url().endsWith("/api/censo/impreso"));
+      await modal.getByRole("radio", { name: "Tinta" }).check({ force: true });
+      await ultima;
+      soltar();
+      await expect.poll(() => canceladas.length).toBeGreaterThan(0);
+      await page.unroute("**/api/censo/impreso");
+      await modalListo(page);
+      await modal.getByRole("radio", { name: "Escala de grises" }).check({ force: true });
+      await modal.getByRole("radio", { name: "Grande" }).check({ force: true });
+      await modalListo(page);
+      await expect
+        .poll(() => servidos.at(-1)?.cuerpo)
+        .toMatchObject({ opciones: { estilo: "tinta", color: "grises", tamano: "grande" } });
+      await expect(modal.locator("[data-pacientes-impreso]")).toHaveText("3 de 3");
 
-      // Si el servidor falla, el error se ve en el censo y la pestaña vacía no se queda.
+      // Segundo toque: entrega ese mismo PDF (sin pedir otro). Sin visor, se descarga.
+      const pedidas = servidos.length;
+      if (!visor) {
+        const descarga = page.waitForEvent("download");
+        await modal.getByRole("button", { name: "Descargar", exact: true }).click();
+        const d = await descarga;
+        expect(d.suggestedFilename()).toMatch(/^censo-\d{4}-\d{2}-\d{2}\.pdf$/);
+        const bajado = readFileSync(await d.path());
+        expect(bajado.equals(servidos.at(-1)!.pdf)).toBe(true);
+        // Letra grande: el nombre parte renglón; basta con la parte que no se separa.
+        for (const n of nombres)
+          expect(textoPDF(bajado)).toContain(n.replace(/^Paciente Prueba /, ""));
+      }
+      expect(servidos.length).toBe(pedidas);
+
+      // Si el servidor falla, el error se ve en el modal con «Reintentar».
       await page.route("**/api/censo/impreso", (ruta) =>
         ruta.fulfill({
           status: 500,
@@ -227,17 +263,85 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
           body: "No se pudo generar el censo. Vuelve a intentarlo.",
         }),
       );
-      const fallida = ctx.waitForEvent("page");
-      await boton.click();
-      const vacia = await fallida;
-      await expect(page.getByText("No se pudo imprimir el censo")).toBeVisible();
-      await expect.poll(() => vacia.isClosed()).toBe(true);
+      await modal.getByRole("radio", { name: "Normal" }).check({ force: true });
+      await expect(modal.getByRole("alert")).toContainText("No se pudo generar el censo");
+      await expect(modal.getByRole("button", { name: "Reintentar" })).toBeVisible();
     } finally {
       await navegador.close();
     }
   });
 
-test("WebKit, iPhone 390 px: «Imprimir censo» desde el menú «···» entrega el PDF", async ({
+test("filtros y estilo: «8 de 30 · filtrado», quitar filtros, el de la jefatura y el propio recordado", async ({
+  baseURL,
+}) => {
+  const { s, nombres } = await servicioConPacientes(3);
+  // El jefe fijó Tinta, gris, normal para el servicio (0360).
+  psql(`update public.configuracion_servicio
+           set banderas = jsonb_set(banderas, '{censo,impreso}',
+                                    '{"estilo": "tinta", "color": "grises", "tamano": "normal"}')
+         where servicio_id = '${s.servicioId}'`);
+  const navegador = await lanzar("chromium");
+  try {
+    const ctx = await navegador.newContext({
+      baseURL,
+      viewport: { width: 1280, height: 900 },
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+    const page = await entrar(ctx, s);
+    // Un filtro en pantalla: buscar al primero.
+    await page.getByRole("searchbox").first().fill(nombres[0]);
+    const boton = page.getByRole("button", { name: "Imprimir censo" });
+    await esperarHidratacion(boton);
+    const primera = page.waitForRequest((q) => q.url().endsWith("/api/censo/impreso"));
+    await boton.click();
+    expect((await primera).postDataJSON()).toMatchObject({
+      opciones: { estilo: "tinta", color: "grises", tamano: "normal", filtros: true },
+    });
+    const modal = await modalListo(page);
+    await expect(modal.locator("[data-pacientes-impreso]")).toHaveText("1 de 3 · filtrado");
+    await expect(modal.getByRole("radio", { name: "Tinta" })).toBeChecked();
+    await expect(modal.locator("[data-como-jefatura]")).toHaveCount(0);
+    // Sin los filtros de la pantalla: todos.
+    await modal.getByText("Aplicar los filtros de la pantalla").click();
+    await modalListo(page);
+    await expect(modal.locator("[data-pacientes-impreso]")).toHaveText("3 de 3");
+
+    // Cambia a Banda: se recuerda a su nombre (no toca el del servicio).
+    await modal.getByRole("radio", { name: "Banda" }).check({ force: true });
+    await modalListo(page);
+    await expect
+      .poll(() =>
+        psql(`select impreso ->> 'estilo' from public.vistas_de_censo
+               where servicio_id = '${s.servicioId}'`),
+      )
+      .toBe("banda");
+    expect(
+      psql(`select banderas #>> '{censo,impreso,estilo}' from public.configuracion_servicio
+             where servicio_id = '${s.servicioId}'`),
+    ).toBe("tinta");
+    await page.keyboard.press("Escape");
+
+    // Al volver, abre con su última elección; «Como la jefatura» la restablece y la olvida.
+    await page.reload();
+    await esperarHidratacion(page.getByRole("button", { name: "Imprimir censo" }));
+    await page.getByRole("button", { name: "Imprimir censo" }).click();
+    const otra = await modalListo(page);
+    await expect(otra.getByRole("radio", { name: "Banda" })).toBeChecked();
+    await otra.locator("[data-como-jefatura]").click();
+    await modalListo(page);
+    await expect(otra.getByRole("radio", { name: "Tinta" })).toBeChecked();
+    await expect
+      .poll(() =>
+        psql(`select coalesce(impreso::text, 'nulo') from public.vistas_de_censo
+               where servicio_id = '${s.servicioId}'`),
+      )
+      .toBe("nulo");
+  } finally {
+    await navegador.close();
+  }
+});
+
+test("WebKit, iPhone 390 px: «Imprimir censo» desde el menú «···» abre la hoja y entrega el PDF", async ({
   baseURL,
 }) => {
   test.skip(process.env.E2E_WEBKIT === "0", "E2E_WEBKIT=0");
@@ -255,16 +359,17 @@ test("WebKit, iPhone 390 px: «Imprimir censo» desde el menú «···» entreg
     await esperarHidratacion(menu);
     await menu.click();
     const respuesta = page.waitForResponse((r) => r.url().endsWith("/api/censo/impreso"));
-    // Este WebKit no tiene hoja de compartir archivos: se descarga (en el iPhone, compartir).
-    const descarga = page.waitForEvent("download");
     await page.getByRole("menuitem", { name: "Imprimir censo" }).click();
     expect((await respuesta).status()).toBe(200);
+    const modal = await modalListo(page);
+    await expect(modal.locator("[data-pacientes-impreso]")).toHaveText("2 de 2");
+    // Este WebKit no tiene hoja de compartir archivos: se descarga (en el iPhone, compartir).
+    const descarga = page.waitForEvent("download");
+    await modal.locator("[data-imprimir-modal]").click();
     const d = await descarga;
     expect(d.suggestedFilename()).toMatch(/^censo-\d{4}-\d{2}-\d{2}\.pdf$/);
-    const ruta = await d.path();
-    const texto = textoPDF(readFileSync(ruta));
+    const texto = textoPDF(readFileSync(await d.path()));
     for (const n of nombres) expect(texto).toContain(n);
-    await expect(page.getByText("Censo descargado")).toBeVisible();
   } finally {
     await navegador.close();
   }
