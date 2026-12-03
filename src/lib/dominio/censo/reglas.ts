@@ -314,9 +314,30 @@ export function altaDemoradaDesde(
   return limite <= ahora.getTime() ? new Date(limite) : null;
 }
 
+type ValoracionesVigentes = {
+  vpo?: { resultado: string } | null;
+  vpa?: { resultado: string } | null;
+} | null;
+
+/** Las valoraciones vigentes «No apto»: «VPO», «VPA» o «VPO y VPA»; null si ninguna. */
+export function noAptoVigente(v: ValoracionesVigentes | undefined): string | null {
+  const t = (["vpo", "vpa"] as const).filter((k) => v?.[k]?.resultado === "no_apto");
+  return t.length ? t.map((k) => k.toUpperCase()).join(" y ") : null;
+}
+
+/** Estados de antes de operarse que un «No apto» vuelve «En evolución». */
+const ANTES_DE_OPERARSE: readonly EstadoVisible[] = [
+  "recien_ingresado",
+  "en_protocolo",
+  "listo_para_programar",
+  "en_evolucion",
+];
+
 /**
  * Estado de una fila del censo como se ve (una sola regla para todas las vistas): el efectivo,
- * la alta demorada automática y «Completar protocolo».
+ * la alta demorada automática y «Completar protocolo». Con una valoración vigente «No apto», el
+ * paciente que espera operarse está «En evolución · no apto (VPO)» (entrega 3, decisión del 3 dic):
+ * se deduce al leer y vuelve solo cuando la revaloran apta.
  */
 export function estadoDelPaciente(
   f: {
@@ -326,18 +347,37 @@ export function estadoDelPaciente(
     estado_desde: string;
     semaforo?: { color: string } | null;
     estado_manual?: boolean | null;
+    valoraciones?: ValoracionesVigentes;
   },
   ahora: Date,
   horas: number = CONFIG_CENSO_FABRICA.recien_ingresado_horas,
   horasDemora: number = CONFIG_CENSO_FABRICA.alerta_listo_alta_dias * 24,
 ): EstadoVisible {
   if (altaDemoradaDesde(f, ahora, horasDemora)) return "alta_demorada";
-  return estadoVisible(
+  const visible = estadoVisible(
     estadoEfectivo(f.estado, f.prealta_hasta, ahora, f.semaforo, f.estado_manual),
     f.ingreso_en,
     ahora,
     horas,
   );
+  if (noAptoVigente(f.valoraciones) && ANTES_DE_OPERARSE.includes(visible)) return "en_evolucion";
+  return visible;
+}
+
+/**
+ * El motivo que acompaña al estado a la vista: «no apto (VPO)» si el «En evolución» viene de una
+ * valoración no apta; si no, el guardado, solo cuando el estado a la vista es el guardado.
+ */
+export function motivoDelEstado(p: {
+  estado: EstadoEstancia;
+  estadoEfectivo: EstadoVisible;
+  estado_motivo?: string | null;
+  valoraciones?: ValoracionesVigentes;
+}): string | null {
+  const noApto = noAptoVigente(p.valoraciones);
+  if (noApto && p.estadoEfectivo === "en_evolucion" && p.estado !== "en_evolucion")
+    return `no apto (${noApto})`;
+  return p.estadoEfectivo === p.estado ? (p.estado_motivo ?? null) : null;
 }
 
 /** El estado que la base guarda detrás del visible («Completar protocolo» es un recién ingresado). */

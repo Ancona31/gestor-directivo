@@ -6,9 +6,9 @@
  *
  * - Nadie confirma «¿completo y apto?»: la pantalla dice si está listo (con su evidencia, sus
  *   recomendaciones y el aviso de labs que vencen) o qué le falta («Completar protocolo»).
- * - «Algo lo detiene» es opcional, para quien programa: material o tiempo quirúrgico lo dejan en
- *   Listos con su leyenda; piel o infección y «Otro» lo sacan hasta resolverse su pendiente.
- *   Deshacer en 10 min; «Ya hay tiempo quirúrgico» quita la leyenda.
+ * - «Algo lo detiene» es opcional, para quien programa: material lo deja en Listos con su
+ *   leyenda; piel o infección y «Otro» lo sacan hasta resolverse su pendiente. Deshacer en 10 min.
+ *   («Sin tiempo quirúrgico» ya no es motivo: no es algo del paciente; 0466.)
  * - La fecha la pone quien programa, en el bloque de Quirófano (aún no existe).
  */
 import { useRouter } from "next/navigation";
@@ -19,7 +19,7 @@ import {
   estadoProgramar,
   evidenciaProgramar,
   leyendaDetencion,
-  recomendacionesDe,
+  recomendacionesDeFila,
   textoDetencion,
   type FilaCenso,
   type ProgramarCirugia,
@@ -150,7 +150,7 @@ function EstadoProgramar({
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
   const [ahora] = useState(() => new Date().toISOString());
-  const recomendaciones = recomendacionesDe(fila.valoraciones);
+  const recomendaciones = recomendacionesDeFila(fila);
   const labs = avisoLabs(fila.vigencia_labs);
   function quitar(id: string) {
     iniciar(async () => {
@@ -220,14 +220,14 @@ function EstadoProgramar({
                   .filter(Boolean)
                   .join(" · ")}
                 accesorio={
-                  d.puede_deshacer || d.puede_quitar ? (
+                  d.puede_deshacer ? (
                     <Boton
                       variante="tintado"
                       tamano="compacto"
                       cargando={ocupado}
                       onClick={() => quitar(d.id)}
                     >
-                      {d.puede_deshacer ? "Deshacer" : "Ya hay tiempo"}
+                      Deshacer
                     </Boton>
                   ) : undefined
                 }

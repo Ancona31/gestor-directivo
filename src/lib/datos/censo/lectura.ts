@@ -30,6 +30,10 @@ import {
   textoPendiente,
   asignacionesPorPendiente,
   solicitudesPorPendiente,
+  hilosDeValoracion,
+  motivoDelEstado,
+  SIN_HILOS,
+  type HilosDeValoracion,
   ETIQUETA_ESTADO,
   type SolicitudPendiente,
   type AsignacionPendiente,
@@ -144,6 +148,20 @@ export async function leerSolicitudes(
 }
 
 /**
+ * El hilo de cada valoración viva (0462–0464): fase, dueño, pelota y lo que cuelga de ella, más
+ * las recomendaciones de los otros servicios. Lectura pequeña aparte, en paralelo con el censo. Si
+ * falla, todo se ve como antes (cada pendiente con su texto de siempre).
+ */
+export async function leerHilos(cliente: ClienteSupabase): Promise<HilosDeValoracion> {
+  try {
+    const { data, error } = await cliente.schema("app").rpc("hilos_de_valoracion");
+    return error ? SIN_HILOS : hilosDeValoracion(data);
+  } catch {
+    return SIN_HILOS;
+  }
+}
+
+/**
  * Prioritarios del jefe activos del servicio, tal como los ve quien mira (0380): lectura pequeña
  * aparte, en paralelo con el censo (no toca app.censo_filas). Si falla, todo se ve igual, sin
  * marcas ni franja.
@@ -187,11 +205,12 @@ export async function leerCensoDelDia(
     prioritarios?: Promise<LecturaPrioritarios>;
   } = {},
 ): Promise<CensoDelDia> {
-  const [crudo, asignaciones, prioritarios, solicitudes] = await Promise.all([
+  const [crudo, asignaciones, prioritarios, solicitudes, hilos] = await Promise.all([
     leerCensoCrudo(cliente),
     leerAsignaciones(cliente),
     opciones.prioritarios ?? leerPrioritarios(cliente),
     leerSolicitudes(cliente),
+    leerHilos(cliente),
   ]);
   if (opciones.sinParaMi) for (const a of asignaciones.values()) a.paraMi = false;
   return armarCenso(
@@ -200,6 +219,7 @@ export async function leerCensoDelDia(
     asignaciones,
     prioritariosPorPendiente(prioritarios),
     solicitudes,
+    hilos,
   );
 }
 
@@ -209,21 +229,28 @@ export function armarCenso(
   asignaciones: ReadonlyMap<string, AsignacionPendiente> = new Map(),
   prioritarios: ReadonlyMap<string, Prioritario> = new Map(),
   solicitudes: ReadonlyMap<string, SolicitudPendiente> = new Map(),
+  hilos: HilosDeValoracion = SIN_HILOS,
 ): CensoDelDia {
   const config = normalizarConfig(c.config);
   const pacientes = c.pacientes.map((crudo, i): PacienteDelCenso => {
     // La asignación de cada pendiente que pidió un médico de base (0352) y, si el jefe lo marcó,
     // su prioritario (0380), junto al pendiente.
     // Y su primer tiempo cumplido si es una solicitud (0401): el texto se lee según su tiempo.
+    // Y su lugar en el hilo de una valoración viva (0462): la madre y lo que cuelga de ella.
+    const recomendacionesServicios = hilos.recomendaciones.get(crudo.estancia_id);
     const f =
-      asignaciones.size || prioritarios.size || solicitudes.size
+      asignaciones.size || prioritarios.size || solicitudes.size || hilos.nodos.size
         ? {
             ...crudo,
+            ...(recomendacionesServicios
+              ? { recomendaciones_servicios: recomendacionesServicios }
+              : {}),
             pendientes: crudo.pendientes.map((x) => {
               const asignacion = asignaciones.get(x.id);
               const prioritario = prioritarios.get(x.id);
               const solicitud = solicitudes.get(x.id);
-              return asignacion || prioritario || solicitud
+              const hilo = hilos.nodos.get(x.id);
+              return asignacion || prioritario || solicitud || hilo
                 ? {
                     ...x,
                     ...(asignacion ? { asignacion } : {}),
@@ -231,6 +258,7 @@ export function armarCenso(
                       ? { prioritario: solicitud ? { ...prioritario, solicitud } : prioritario }
                       : {}),
                     ...(solicitud ? { solicitud } : {}),
+                    ...(hilo ? { hilo } : {}),
                   }
                 : x;
             }),
@@ -246,7 +274,11 @@ export function armarCenso(
     );
     return {
       ...f,
-      estado_motivo: motivoVigente(f.estado_motivo),
+      // «En evolución · no apto (VPO)»: el motivo sale de la valoración vigente, no se guarda.
+      estado_motivo:
+        estado === "en_evolucion" && f.estado !== "en_evolucion"
+          ? motivoDelEstado({ ...f, estadoEfectivo: estado })
+          : motivoVigente(f.estado_motivo),
       numero: i + 1,
       estadoEfectivo: estado,
       siguientePaso: siguientePaso(f, ahora),
