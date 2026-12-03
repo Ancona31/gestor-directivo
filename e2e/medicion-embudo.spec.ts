@@ -142,22 +142,23 @@ test("fluidez del embudo de ingreso con CPU limitada", async ({ page, context })
   const s = await sembrarCensoIngreso();
   await entrarComoResidente(page, s);
   await page.goto("/censo/ingresar?via=urgencias");
-  await expect(pregunta(page)).toHaveText("Datos del paciente");
+  await expect(pregunta(page)).toHaveText("Número de seguridad social");
   await page.waitForTimeout(800);
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: FACTOR });
 
   const medidas: Medida[] = [];
-  medidas.push(
-    await medir(page, cdp, "Escribir a mano →", () => opcion(page, /Escribir a mano/).click()),
-  );
-  await page.getByLabel("Nombre completo").fill("Paciente Prueba Medición");
-  medidas.push(await medir(page, cdp, "Nombre → NSS", () => opcion(page, "Continuar").click()));
   await embudo(page).getByLabel("NSS").fill(nssFicticio());
+  await expect(opcion(page, "Continuar")).toBeEnabled();
   medidas.push(await medir(page, cdp, "NSS → Agregado", () => opcion(page, "Continuar").click()));
   await embudo(page).getByLabel("Agregado").fill("1M1980OR");
+  await expect(opcion(page, "Continuar")).toBeEnabled();
   medidas.push(
-    await medir(page, cdp, "Agregado → Diagnóstico", () => opcion(page, "Continuar").click()),
+    await medir(page, cdp, "Agregado → Nombre", () => opcion(page, "Continuar").click()),
+  );
+  await page.getByLabel("Nombre completo").fill("Paciente Prueba Medición");
+  medidas.push(
+    await medir(page, cdp, "Nombre → Diagnóstico", () => opcion(page, "Continuar").click()),
   );
   medidas.push(
     await medir(page, cdp, "Diagnóstico (auto) → Lado", () =>

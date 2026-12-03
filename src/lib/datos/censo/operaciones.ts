@@ -65,6 +65,11 @@ export interface DatosIngreso {
   /** UUID generado al abrir el formulario; repetir el envío no duplica. */
   clave: string;
   nombre: string;
+  /**
+   * Paciente que ya existe: su nombre guardado solo cambia si quien ingresa lo corrigió a propósito
+   * («Corregir el nombre»); sin esto, manda el guardado y `nombre` se ignora.
+   */
+  corregirNombre?: boolean;
   via: ViaIngreso;
   /** 10 dígitos, u 11 con el verificador. */
   nss: string;
@@ -192,6 +197,7 @@ export async function ingresarPaciente(
       p_manejo_inicial: d.manejoInicial,
       p_tratamiento_requerido: d.tratamientoRequerido,
       p_sin_contestar: sinContestar(d),
+      p_corregir_nombre: d.corregirNombre ? true : undefined,
     }),
   )) as unknown as {
     estancia_id: string;

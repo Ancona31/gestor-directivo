@@ -29,12 +29,11 @@ const opcion = (page: Page, n: string | RegExp) =>
 
 async function hastaElResumenAMano(page: Page, nss: string) {
   await page.goto("/censo/ingresar?via=urgencias");
-  await opcion(page, /Escribir a mano/).click();
-  await page.getByLabel("Nombre completo").fill("Paciente Prueba Estados");
-  await opcion(page, "Continuar").click();
   await embudo(page).getByLabel("NSS").fill(nss);
   await opcion(page, "Continuar").click();
   await embudo(page).getByLabel("Agregado").fill("1M1980OR");
+  await opcion(page, "Continuar").click();
+  await page.getByLabel("Nombre completo").fill("Paciente Prueba Estados");
   await opcion(page, "Continuar").click();
   await opcion(page, /Fractura de la epífisis inferior del radio/).click();
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
@@ -51,10 +50,12 @@ test("borrador: ✕ guarda lo capturado y Retomar vuelve a la misma pregunta", a
   const s = await sembrarCensoIngreso();
   await entrarComoResidente(page, s);
   await page.goto("/censo/ingresar?via=urgencias");
-  await opcion(page, /Escribir a mano/).click();
-  await page.getByLabel("Nombre completo").fill("Paciente Prueba Borrador");
+  await embudo(page).getByLabel("NSS").fill(nssFicticio());
   await opcion(page, "Continuar").click();
-  await expect(pregunta(page)).toHaveText("Número de seguridad social");
+  await embudo(page).getByLabel("Agregado").fill("1M1980OR");
+  await opcion(page, "Continuar").click();
+  await expect(pregunta(page)).toHaveText("¿Cómo se llama?");
+  await page.getByLabel("Nombre completo").fill("Paciente Prueba Borrador");
   await embudo(page).getByRole("button", { name: "Cerrar y guardar borrador" }).click();
   await expect(page.getByText("Borrador · Urgencias")).toBeVisible();
   await expect(page.getByText(/Paciente Prueba Borrador · faltan/)).toBeVisible();
@@ -63,9 +64,10 @@ test("borrador: ✕ guarda lo capturado y Retomar vuelve a la misma pregunta", a
   expect(guardado).toContain("Paciente Prueba Borrador");
   expect(guardado).not.toMatch(/data:image|base64/);
   await page.getByRole("button", { name: "Retomar" }).click();
-  await expect(pregunta(page)).toHaveText("Número de seguridad social");
-  await embudo(page).getByRole("button", { name: "Atrás" }).click();
+  await expect(pregunta(page)).toHaveText("¿Cómo se llama?");
   await expect(page.getByLabel("Nombre completo")).toHaveValue("Paciente Prueba Borrador");
+  await embudo(page).getByRole("button", { name: "Atrás" }).click();
+  await expect(embudo(page).getByLabel("Agregado")).toHaveValue("1M1980OR");
 });
 
 test("falla de red al confirmar: se conserva todo y el reintento (doble toque) ingresa una sola vez", async ({

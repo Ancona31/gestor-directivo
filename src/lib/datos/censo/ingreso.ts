@@ -1,6 +1,7 @@
 /**
  * Lecturas del embudo de ingreso (0071_censo_ingreso_lectura.sql): una llamada al abrir, la
- * búsqueda de diagnóstico con lateralidad y el aviso de "ya internado / reingreso" por NSS.
+ * búsqueda de diagnóstico con lateralidad y, por NSS, el aviso de "ya internado" y los pacientes
+ * del servicio con ese número (0440: el ingreso los carga solos).
  * Con el cliente de la sesión del usuario; la base exige sesión de captura del servicio.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
@@ -213,16 +214,25 @@ export interface PacientePorNss {
     estanciaId?: string;
     nombre?: string;
     cama?: string | null;
+    agregado?: string | null;
     otroServicio: boolean;
   } | null;
-  /** Último egreso del servicio: es reingreso y vuelve con su médico (si sigue activo). */
-  previo: {
-    nombre: string;
-    agregado: string | null;
-    egresoEn: string;
-    dias: number;
-    medico: { id: string; nombre: string } | null;
-  } | null;
+  /**
+   * Los pacientes del servicio con ese número que no están internados (el titular y sus
+   * beneficiarios comparten número: uno por agregado), con su identidad guardada. Con `egresoEn`,
+   * es reingreso (el tratante sale del rol, como cualquier ingreso).
+   */
+  pacientes: PacienteConocido[];
+}
+
+export interface PacienteConocido {
+  nombre: string;
+  agregado: string | null;
+  sexo: "M" | "F" | null;
+  fechaNacimiento: string | null;
+  /** Último egreso del servicio; null si nunca egresó de él (p. ej. su internamiento se anuló). */
+  egresoEn: string | null;
+  dias: number | null;
 }
 
 export async function pacientePorNss(
@@ -239,15 +249,17 @@ export async function pacientePorNss(
       estancia_id?: string;
       nombre?: string;
       cama?: string | null;
+      agregado?: string | null;
       otro_servicio?: boolean;
     } | null;
-    previo: {
+    pacientes?: {
       nombre: string;
       agregado: string | null;
-      egreso_en: string;
-      dias: number;
-      medico: { id: string; nombre: string } | null;
-    } | null;
+      sexo: "M" | "F" | null;
+      fecha_nacimiento: string | null;
+      egreso_en: string | null;
+      dias: number | null;
+    }[];
   };
   return {
     activo: r.activo
@@ -255,17 +267,17 @@ export async function pacientePorNss(
           estanciaId: r.activo.estancia_id,
           nombre: r.activo.nombre,
           cama: r.activo.cama ?? null,
+          agregado: r.activo.agregado ?? null,
           otroServicio: !!r.activo.otro_servicio,
         }
       : null,
-    previo: r.previo
-      ? {
-          nombre: r.previo.nombre,
-          agregado: r.previo.agregado,
-          egresoEn: r.previo.egreso_en,
-          dias: r.previo.dias,
-          medico: r.previo.medico,
-        }
-      : null,
+    pacientes: (r.pacientes ?? []).map((p) => ({
+      nombre: p.nombre,
+      agregado: p.agregado,
+      sexo: p.sexo,
+      fechaNacimiento: p.fecha_nacimiento,
+      egresoEn: p.egreso_en,
+      dias: p.dias,
+    })),
   };
 }

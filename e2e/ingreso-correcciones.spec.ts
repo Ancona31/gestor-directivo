@@ -78,12 +78,11 @@ test("urgencias: cama primero, sin cama con la hora, labs de tres meses y radiog
   const nombre = `Paciente Prueba Ronda Ingreso ${s.sufijo}`;
   await page.goto("/censo/ingresar?via=urgencias");
   await page.waitForLoadState("load");
-  await opcion(page, /Escribir a mano/).click();
-  await page.getByLabel("Nombre completo").fill(nombre);
-  await opcion(page, "Continuar").click();
   await embudo(page).getByLabel("NSS").fill(nss);
   await opcion(page, "Continuar").click();
   await embudo(page).getByLabel("Agregado").fill("1M1960OR");
+  await opcion(page, "Continuar").click();
+  await page.getByLabel("Nombre completo").fill(nombre);
   await opcion(page, "Continuar").click();
   await opcion(page, /Fractura de la epífisis inferior del radio/).click();
   await embudo(page)

@@ -87,12 +87,11 @@ async function telefono(
   await expect(page).toHaveURL(/\/hoy$/);
 
   await page.goto("/censo/ingresar?via=urgencias");
-  await opcion(page, /Escribir a mano/).click();
-  await page.getByLabel("Nombre completo").fill(paciente);
-  await opcion(page, "Continuar").click();
   await embudo(page).getByLabel("NSS").fill(nss);
   await opcion(page, "Continuar").click();
   await embudo(page).getByLabel("Agregado").fill("1M1980OR");
+  await opcion(page, "Continuar").click();
+  await page.getByLabel("Nombre completo").fill(paciente);
   await opcion(page, "Continuar").click();
   await opcion(page, /Fractura de la epífisis inferior del radio/).click();
   // Complemento diagnóstico (obligatorio desde f1-complemento-dx); sin lado escrito, se pregunta.

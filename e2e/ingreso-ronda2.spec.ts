@@ -29,12 +29,11 @@ const opcion = (page: Page, n: string | RegExp) =>
 
 async function hastaElResumen(page: Page, nss: string) {
   await page.goto("/censo/ingresar?via=urgencias");
-  await opcion(page, /Escribir a mano/).click();
-  await page.getByLabel("Nombre completo").fill("Paciente Prueba Ronda");
-  await opcion(page, "Continuar").click();
   await embudo(page).getByLabel("NSS").fill(nss);
   await opcion(page, "Continuar").click();
   await embudo(page).getByLabel("Agregado").fill("1M1980OR");
+  await opcion(page, "Continuar").click();
+  await page.getByLabel("Nombre completo").fill("Paciente Prueba Ronda");
   await opcion(page, "Continuar").click();
   await opcion(page, /Fractura de la epífisis inferior del radio/).click();
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");

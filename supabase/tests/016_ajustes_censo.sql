@@ -370,19 +370,21 @@ begin
 end $$;
 reset role;
 
--- ── Reingreso: vuelve con su médico y no avanza el rol ─────────────────────────
+-- ── Reingreso: se marca y se asigna por rol, como cualquier ingreso (decisión del 3-dic, 0440) ──
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 select pg_temp.egresar(pg_temp.k('e_luis'), 'alta');
 do $$
-declare antes smallint := (select ultimo_orden from public.rol_tratante); r jsonb;
+declare r jsonb;
 begin
+  -- Luis se fue con M2. Un ingreso nuevo toma a M2 (tras M3, con M1 ausente): a Luis le toca M3.
+  assert pg_temp.medico(pg_temp.ingresar('00000000-0000-0000-0000-00000000e016', '1515151515', '1M1980OR')) = 'M2';
   r := pg_temp.ingresar('00000000-0000-0000-0000-00000000e013', '6666666666', '1M1950OR', 'urgencias');
   assert r ->> 'reingreso_de_id' = pg_temp.k('e_luis')::text and (r ->> 'reingreso_dias')::int = 0;
-  assert pg_temp.medico(r) = 'M2', 'con su médico anterior';
+  assert pg_temp.medico(r) = 'M3', 'el reingreso va por rol, no con su médico anterior (M2)';
   perform pg_temp.guardar('e_luis2', (r ->> 'estancia_id')::uuid);
   assert pg_temp.medico(pg_temp.ingresar('00000000-0000-0000-0000-00000000e014', '1414141414', '1M1980OR')) = 'M2',
-    'el rol sigue donde iba (tras M3 → M2, con M1 ausente)';
+    'el reingreso avanzó el rol (tras M3 → M2, con M1 ausente)';
 end $$;
 
 -- El jefe reasigna sin mover el rol; nadie más

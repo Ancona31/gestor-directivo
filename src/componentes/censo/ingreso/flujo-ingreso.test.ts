@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  conciliarConocido,
+  conocerPaciente,
   datosEnBlanco,
+  edadDe,
+  nombreDe,
+  type PacienteConocido,
   obligatoriosOk,
   pasosProtocolo as pasosProt,
   textoFuente,
@@ -637,5 +642,92 @@ describe("ronda de correcciones del 2-dic (ingreso)", () => {
     // Sin sugerencia (no fue mayor, sin sangrado) no hay nada que pedir.
     const no = base("posquirurgico", { cirugia: "urgencia", mayor: "no" });
     expect(textos(no).some((t) => t.startsWith("Hb posquirúrgica"))).toBe(false);
+  });
+});
+
+// ── Reingreso por afiliación (decisión del 3-dic; 0440) ──────────────────────────
+describe("identidad: el NSS primero y el paciente que ya existe", () => {
+  const titular: PacienteConocido = {
+    nombre: "Paciente Prueba Titular",
+    nss: "9900000012",
+    agregado: "1M1960OR",
+    sexo: "M",
+    fechaNacimiento: "1960-03-15",
+    egresoEn: "2026-11-20T18:00:00Z",
+    dias: 9,
+  };
+  const consulta = (agregado: string) => ({ nss: "9900000012", agregado, pacientes: [titular] });
+
+  it("el NSS es lo primero; el agregado antes del nombre; la foto lleva a revisar", () => {
+    const p = pasosIngreso(base("urgencias"));
+    expect(p.slice(0, 3)).toEqual(["nss", "agregado", "nombre"]);
+    expect(p).not.toContain("foto");
+    expect(pasosIngreso(base("urgencias", { ocr: true })).slice(0, 2)).toEqual(["nss", "revisar"]);
+    expect(pasosIngreso(base("posquirurgico")).slice(0, 4)).toEqual([
+      "qx",
+      "nss",
+      "agregado",
+      "nombre",
+    ]);
+  });
+
+  it("con NSS y agregado de un paciente del servicio, su nombre guardado manda y no se pregunta", () => {
+    const d = base("urgencias", { nombre: "Paciente Prueva Titlar", agregado: "1M1960OR" });
+    const r = conciliarConocido(d, "9900000012", "1M1960OR", consulta("1M1960OR"));
+    expect(r?.previos).toEqual({ limpiar: [], marcar: ["nombre"] });
+    expect(nombreDe(r!.cambio)).toBe("Paciente Prueba Titular");
+    // Y ya conciliado, nada que hacer.
+    expect(conciliarConocido(r!.cambio, "9900000012", "1M1960OR", consulta("1M1960OR"))).toBeNull();
+  });
+
+  it("sin respuesta para esas claves, otro agregado o sin agregado: no se reconoce a nadie", () => {
+    const d = base("urgencias", { agregado: "1M1960OR" });
+    expect(conciliarConocido(d, "9900000012", "1M1960OR", null)).toBeNull();
+    expect(conciliarConocido(d, "9900000012", "1M1960OR", consulta(""))).toBeNull();
+    const otro = base("urgencias", { agregado: "3M2001OR" });
+    expect(conciliarConocido(otro, "9900000012", "3M2001OR", consulta("3M2001OR"))).toBeNull();
+  });
+
+  it("si cambian el NSS o el agregado, se suelta: el nombre guardado no se queda", () => {
+    const d = conocerPaciente(base("urgencias"), titular);
+    const r = conciliarConocido(d, "9900000012", "2F1990OR", consulta("2F1990OR"));
+    expect(r?.cambio.conocido).toBeNull();
+    expect(r?.cambio.nombre).toBe("");
+    expect(r?.previos).toEqual({ limpiar: ["agregado", "nombre"], marcar: [] });
+    expect(conciliarConocido(d, "9900000013", "1M1960OR", null)?.cambio.conocido).toBeNull();
+  });
+
+  it("el nombre guardado solo cambia corregido a propósito; el plan lo dice a la base", () => {
+    const d = { ...conocerPaciente(base("urgencias"), titular), nombre: "Paciente Prueba X" };
+    expect(planDeIngreso(d).ingreso).toMatchObject({
+      nombre: "Paciente Prueba Titular",
+      fechaNacimiento: "1960-03-15",
+      agregado: "1M1960OR",
+    });
+    expect(planDeIngreso(d).ingreso.corregirNombre).toBeUndefined();
+    const corregido = { ...d, nombre: "  Paciente  Prueba Corregido ", corregirNombre: true };
+    expect(planDeIngreso(corregido).ingreso).toMatchObject({
+      nombre: "Paciente Prueba Corregido",
+      corregirNombre: true,
+    });
+    // Un paciente nuevo nunca manda la corrección.
+    expect(planDeIngreso(base("urgencias", { corregirNombre: true })).ingreso.corregirNombre).toBe(
+      undefined,
+    );
+  });
+
+  it("la edad sale de la fecha de nacimiento guardada (sin ella, del agregado)", () => {
+    const ahora = new Date(2026, 2, 14, 12);
+    expect(edadDe({ agregado: "1M1960OR", conocido: titular }, ahora)).toBe(65);
+    expect(edadDe({ agregado: "1M1960OR", conocido: titular }, new Date(2026, 2, 15, 12))).toBe(66);
+    expect(edadDe({ agregado: "1M1960OR" }, ahora)).toBe(66);
+  });
+
+  it("el reingreso entra al rol como cualquier ingreso (sin «su médico anterior»)", () => {
+    const d = conocerPaciente(base("urgencias"), titular);
+    expect(
+      tratanteMostrado(d, { ...ctx, modo: "rol_al_ingresar", siguienteRol: ctx.siguienteRol }),
+    ).toEqual({ ...ctx.siguienteRol, fuente: "rol" });
+    expect(planDeIngreso(d).ingreso.medicoTratanteId).toBeUndefined();
   });
 });

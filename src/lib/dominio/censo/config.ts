@@ -52,8 +52,9 @@ export interface ConfigCenso {
   /** Prefijos CIE-10 en que se sugiere ambulancia al egreso. */
   ambulancia_cie10: string[];
   /**
-   * Cómo se asigna el tratante en ingresos que no son posquirúrgicos ni reingresos (consulta
-   * externa conserva su regla): quien_ingresa (por omisión), rol_al_ingresar o rol_al_asignar_cama.
+   * Cómo se asigna el tratante en ingresos que no son posquirúrgicos (consulta externa conserva su
+   * regla; un reingreso, como cualquiera): quien_ingresa (por omisión), rol_al_ingresar o
+   * rol_al_asignar_cama.
    */
   tratante_modo: ModoTratante | string;
   /** Minutos en que quien ingresó (o el jefe) puede anular el ingreso. */
