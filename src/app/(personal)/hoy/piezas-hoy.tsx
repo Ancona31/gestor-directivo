@@ -100,9 +100,11 @@ export function TarjetaAhoraVista({
         ? "lapiz"
         : t.escalon === "mis_pacientes"
           ? "personas"
-          : t.escalon === "al_corriente"
-            ? "cheque"
-            : "bandera";
+          : t.escalon === "atorado"
+            ? "reloj"
+            : t.escalon === "al_corriente"
+              ? "cheque"
+              : "bandera";
   return (
     <section
       data-ahora={t.escalon}

@@ -30,7 +30,9 @@ import {
   sugerirHbPosquirurgica,
   textoPendiente,
   asignacionesPorPendiente,
+  solicitudesPorPendiente,
   ETIQUETA_ESTADO,
+  type SolicitudPendiente,
   type AsignacionPendiente,
   type AlertaLab,
   type AlertaTiempo,
@@ -121,6 +123,22 @@ export async function leerAsignaciones(
 }
 
 /**
+ * Primer tiempo cumplido de los pendientes de solicitud abiertos (0401: impresa con folio o
+ * entregada sin imprimir): lectura pequeña aparte, en paralelo con el censo (no toca
+ * app.censo_filas). Si falla, todo se ve igual, cada pendiente en su primer tiempo.
+ */
+export async function leerSolicitudes(
+  cliente: ClienteSupabase,
+): Promise<Map<string, SolicitudPendiente>> {
+  try {
+    const { data, error } = await cliente.schema("app").rpc("solicitudes_de_pendientes");
+    return error ? new Map() : solicitudesPorPendiente(data);
+  } catch {
+    return new Map();
+  }
+}
+
+/**
  * Prioritarios del jefe activos del servicio, tal como los ve quien mira (0380): lectura pequeña
  * aparte, en paralelo con el censo (no toca app.censo_filas). Si falla, todo se ve igual, sin
  * marcas ni franja.
@@ -164,13 +182,20 @@ export async function leerCensoDelDia(
     prioritarios?: Promise<LecturaPrioritarios>;
   } = {},
 ): Promise<CensoDelDia> {
-  const [crudo, asignaciones, prioritarios] = await Promise.all([
+  const [crudo, asignaciones, prioritarios, solicitudes] = await Promise.all([
     leerCensoCrudo(cliente),
     leerAsignaciones(cliente),
     opciones.prioritarios ?? leerPrioritarios(cliente),
+    leerSolicitudes(cliente),
   ]);
   if (opciones.sinParaMi) for (const a of asignaciones.values()) a.paraMi = false;
-  return armarCenso(crudo, ahora, asignaciones, prioritariosPorPendiente(prioritarios));
+  return armarCenso(
+    crudo,
+    ahora,
+    asignaciones,
+    prioritariosPorPendiente(prioritarios),
+    solicitudes,
+  );
 }
 
 export function armarCenso(
@@ -178,23 +203,27 @@ export function armarCenso(
   ahora: Date,
   asignaciones: ReadonlyMap<string, AsignacionPendiente> = new Map(),
   prioritarios: ReadonlyMap<string, Prioritario> = new Map(),
+  solicitudes: ReadonlyMap<string, SolicitudPendiente> = new Map(),
 ): CensoDelDia {
   const config = normalizarConfig(c.config);
   const pacientes = c.pacientes.map((crudo, i): PacienteDelCenso => {
     // La asignación de cada pendiente que pidió un médico de base (0352) y, si el jefe lo marcó,
     // su prioritario (0380), junto al pendiente.
+    // Y su primer tiempo cumplido si es una solicitud (0401): el texto se lee según su tiempo.
     const f =
-      asignaciones.size || prioritarios.size
+      asignaciones.size || prioritarios.size || solicitudes.size
         ? {
             ...crudo,
             pendientes: crudo.pendientes.map((x) => {
               const asignacion = asignaciones.get(x.id);
               const prioritario = prioritarios.get(x.id);
-              return asignacion || prioritario
+              const solicitud = solicitudes.get(x.id);
+              return asignacion || prioritario || solicitud
                 ? {
                     ...x,
                     ...(asignacion ? { asignacion } : {}),
                     ...(prioritario ? { prioritario } : {}),
+                    ...(solicitud ? { solicitud } : {}),
                   }
                 : x;
             }),
@@ -313,9 +342,21 @@ export async function leerProgramacion(cliente: ClienteSupabase): Promise<Progra
 export async function leerPendientesAntiguos(
   cliente: ClienteSupabase,
 ): Promise<PendientesAntiguosCrudo> {
-  const { data, error } = await cliente.schema("app").rpc("pendientes_antiguos");
+  // Con su primer tiempo cumplido (0401): cada renglón se lee según su tiempo.
+  const [{ data, error }, solicitudes] = await Promise.all([
+    cliente.schema("app").rpc("pendientes_antiguos"),
+    leerSolicitudes(cliente),
+  ]);
   if (error) throw errorCenso(error);
-  return data as unknown as PendientesAntiguosCrudo;
+  const crudo = data as unknown as PendientesAntiguosCrudo;
+  if (!solicitudes.size || !Array.isArray(crudo?.pendientes)) return crudo;
+  return {
+    ...crudo,
+    pendientes: crudo.pendientes.map((x) => {
+      const solicitud = solicitudes.get(x.pendiente_id);
+      return solicitud ? { ...x, solicitud } : x;
+    }),
+  };
 }
 
 /**
@@ -329,9 +370,10 @@ export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
 > {
   // A quién asignó el médico de base cada pendiente (0352), como en el censo: la tarjeta dice
   // «Para ti · lo pidió…» o «Solicitado por… · para R2 Tun» con el mismo `textoPendiente`.
-  const [{ data, error }, asignaciones] = await Promise.all([
+  const [{ data, error }, asignaciones, solicitudes] = await Promise.all([
     cliente.schema("app").rpc("entrega_de_guardia"),
     leerAsignaciones(cliente),
+    leerSolicitudes(cliente),
   ]);
   if (error) throw errorCenso(error);
   const e = data as unknown as EntregaDeGuardiaCrudo;
@@ -339,15 +381,23 @@ export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
     ...e,
     secciones: e.secciones.map((s) => ({
       ...s,
-      pacientes: asignaciones.size
-        ? s.pacientes.map((p) => ({
-            ...p,
-            pendientes: p.pendientes.map((x) => {
-              const asignacion = asignaciones.get(x.id);
-              return asignacion ? { ...x, asignacion } : x;
-            }),
-          }))
-        : s.pacientes,
+      pacientes:
+        asignaciones.size || solicitudes.size
+          ? s.pacientes.map((p) => ({
+              ...p,
+              pendientes: p.pendientes.map((x) => {
+                const asignacion = asignaciones.get(x.id);
+                const solicitud = solicitudes.get(x.id);
+                return asignacion || solicitud
+                  ? {
+                      ...x,
+                      ...(asignacion ? { asignacion } : {}),
+                      ...(solicitud ? { solicitud } : {}),
+                    }
+                  : x;
+              }),
+            }))
+          : s.pacientes,
       suplencias: s.pacientes.map((p) => textoSuplencia(p.suplencia ?? null)),
     })),
   };

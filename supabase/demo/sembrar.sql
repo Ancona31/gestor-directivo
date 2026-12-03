@@ -41,7 +41,7 @@
 --
 -- Bloques independientes: 0 guardas · 1 contexto y ayudantes · 2 camas · 3 médicos de base ·
 -- 4 guardias y residentes · 5 corridas anteriores · 6 pacientes por grupo · 7 pendiente de otra
--- rama (vacío) · 8 cierre.
+-- rama (vacío) · 7c prioritarios · 7d pendientes en sus dos tiempos (0401) · 8 cierre.
 
 -- ── 0. Guardas ─────────────────────────────────────────────────────────────────
 -- Parámetros de la corrida (variables de psql que pasa scripts/demo.sh; sin ellas, error de sintaxis
@@ -155,7 +155,7 @@ declare
   tablas text[] := array['pendientes', 'programar_eventos', 'baterias_laboratorio', 'laboratorios',
     'laboratorios_personalizados', 'valoraciones', 'pendiente_actualizaciones', 'salidas_operado',
     'cambios_de_servicio', 'salidas_de_unidad', 'esperas_de_cama', 'cirugia_preparacion', 'estancia_estados',
-    'estancias'];
+    'formatos_emitidos', 'pendiente_solicitudes', 'estancias'];
 begin
   p_momento := pg_temp.demo_momento(p_estancia, p_momento);
   if p_momento is null or p_momento > now() then
@@ -355,6 +355,11 @@ begin
        and p.nss ~ '^99[0-9]{2}7[0-9]{5}$'
        and substr(p.nss, 3, 2)::int <> (select corrida from demo_ctx) % 100
   loop
+    -- Sus pendientes en «recabar» regresan a «pedir» antes de retirarlos (0401; como retirar.sql).
+    perform app.fn_deshacer_pendiente(s.pendiente_id)
+       from public.pendiente_solicitudes s
+       join public.pendientes x on x.id = s.pendiente_id and x.estado = 'abierto'
+      where s.estancia_id = v_e and s.deshecha_en is null;
     perform app.fn_retirar_por_error(v_e, 'Demo de una corrida anterior (se sembró otra)');
   end loop;
 end $$;
@@ -1043,6 +1048,113 @@ begin
     end loop;
     alter table public.pendiente_prioridades enable trigger fija;
     alter table public.pendiente_asignaciones enable trigger fija;
+  end if;
+end $$;
+
+-- ── 7d. Pendientes que cierran su ciclo con un formato (0401, i1) ──────────────────
+-- Pendientes en los dos tiempos, con las funciones de la app (como el jefe, atribuidos después a un
+-- residente) y su reloj relativo a ahora (sin depender de la hora; nunca antes de que naciera el
+-- pendiente): una tele de tórax con su solicitud impresa hace 2 h (recabar), una VPO entregada sin
+-- imprimir hace 5 h, transfundir con la solicitud impresa hace 14 h («en espera de paquetes»;
+-- atorada para el jefe), un envío a otra unidad (4-30-8) impreso hace 26 h (atorado) y un
+-- consentimiento informado recién pedido (rápido nuevo, en «pedir»). Lo demás queda en «pedir».
+-- Idempotente: claves deterministas; el reloj se ajusta solo en lo recién hecho (demo_fechar).
+do $$
+declare
+  v uuid;
+  e uuid;
+  h public.formatos_emitidos;
+  -- Un momento hace N min, nunca antes de que naciera el pendiente.
+  momento constant text := 'select greatest(x.creado_en + interval ''1 minute'', now() - make_interval(mins => $2))
+                              from public.pendientes x where x.id = $1';
+  t timestamptz;
+begin
+  -- 1. Tele de tórax: solicitud impresa hace 2 h.
+  select x.id, x.estancia_id into v, e from public.pendientes x
+    join public.estancias es on es.id = x.estancia_id and es.egreso_en is null and es.cama is not null
+    join public.pacientes p on p.id = es.paciente_id and p.nss ~ '^99[0-9]{2}7[0-9]{5}$'
+   where x.servicio_id = (select servicio from demo_ctx) and x.estado = 'abierto' and x.tipo = 'rx_torax'
+     and x.creado_en < now() - interval '3 hours'
+   order by es.ingreso_en, x.id limit 1;
+  if v is not null then
+    h := app.fn_emitir_formato(e, 'estudios',
+           '{"rayos": {"regiones": ["torax"], "proyecciones": [], "datos_clinicos": "Protocolo prequirúrgico"}}',
+           v, pg_temp.demo_clave('ciclo:1'));
+    execute momento into t using v, 120;
+    perform pg_temp.demo_fechar(e, t, pg_temp.demo_residente(2));
+  end if;
+
+  -- 2. VPO: entregada sin imprimir hace 5 h.
+  v := null;
+  select x.id, x.estancia_id into v, e from public.pendientes x
+    join public.estancias es on es.id = x.estancia_id and es.egreso_en is null and es.cama is not null
+    join public.pacientes p on p.id = es.paciente_id and p.nss ~ '^99[0-9]{2}7[0-9]{5}$'
+   where x.servicio_id = (select servicio from demo_ctx) and x.estado = 'abierto' and x.tipo = 'vpo'
+     and x.creado_en < now() - interval '6 hours'
+   order by es.ingreso_en, x.id limit 1;
+  if v is not null then
+    perform app.fn_pendiente_solicitar(v, pg_temp.demo_clave('ciclo:2'));
+    execute momento into t using v, 300;
+    perform pg_temp.demo_fechar(e, t, pg_temp.demo_residente(3));
+  end if;
+
+  -- 3. Transfundir (pedido hace 16 h): solicitud de transfusión impresa hace 14 h, en espera de
+  -- paquetes. En un operado en evolución que no tenga ya uno abierto (una sola vez por corrida).
+  e := null;
+  if not exists (select from public.formatos_emitidos f
+                  where f.servicio_id = (select servicio from demo_ctx)
+                    and f.clave_idempotencia = pg_temp.demo_clave('ciclo:3')) then
+  select es.id into e from public.estancias es
+    join public.pacientes p on p.id = es.paciente_id and p.nss ~ '^99[0-9]{2}7[0-9]{5}$'
+   where es.servicio_id = (select servicio from demo_ctx) and es.egreso_en is null and es.cama is not null
+     and es.estado = 'en_evolucion' and es.ingreso_en < now() - interval '2 days'
+     and not exists (select from public.pendientes y where y.estancia_id = es.id and y.estado = 'abierto'
+                       and y.tipo = 'transfundir')
+   order by es.ingreso_en, es.id limit 1;
+  end if;
+  if e is not null then
+    v := (app.fn_crear_pendiente(e, 'transfundir')).id;
+    perform pg_temp.demo_fechar(e, now() - interval '16 hours', pg_temp.demo_residente(4));
+    h := app.fn_emitir_formato(e, 'transfusion',
+           '{"producto": "concentrado", "prioridad": "urgente", "paquetes": 2, "inmediata_ml": 300, "reserva_ml": 300}',
+           v, pg_temp.demo_clave('ciclo:3'));
+    execute momento into t using v, 840;
+    perform pg_temp.demo_fechar(e, t, pg_temp.demo_residente(4));
+  end if;
+
+  -- 4. Envío o interconsulta a otra unidad (4-30-8): impreso hace 26 h, esperando respuesta (una
+  -- sola vez por corrida).
+  e := null;
+  if not exists (select from public.formatos_emitidos f
+                  where f.servicio_id = (select servicio from demo_ctx)
+                    and f.clave_idempotencia = pg_temp.demo_clave('ciclo:4')) then
+  select es.id into e from public.estancias es
+    join public.pacientes p on p.id = es.paciente_id and p.nss ~ '^99[0-9]{2}7[0-9]{5}$'
+   where es.servicio_id = (select servicio from demo_ctx) and es.egreso_en is null and es.cama is not null
+     and es.estado = 'en_evolucion' and es.ingreso_en < now() - interval '2 days'
+     and not exists (select from public.pendientes y where y.estancia_id = es.id and y.estado = 'abierto'
+                       and y.tipo = 'transfundir' and y.creado_en < now() - interval '15 hours')
+   order by es.ingreso_en desc, es.id limit 1;
+  end if;
+  if e is not null then
+    v := (app.fn_crear_pendiente(e, 'otra_unidad', 'Cirugía de mano (UMAE)')).id;
+    perform pg_temp.demo_fechar(e, now() - interval '30 hours', pg_temp.demo_residente(5));
+    h := app.fn_emitir_formato(e, 'referencia',
+           '{"prioridad": "ordinario", "especialidad": "Cirugía de mano", "motivo": 2}',
+           v, pg_temp.demo_clave('ciclo:4'));
+    execute momento into t using v, 26 * 60;
+    perform pg_temp.demo_fechar(e, t, pg_temp.demo_residente(5));
+  end if;
+
+  -- 5. Consentimiento informado de un programado: recién pedido, en «pedir».
+  e := null;
+  select es.id into e from public.estancias es
+    join public.pacientes p on p.id = es.paciente_id and p.nss ~ '^99[0-9]{2}7[0-9]{5}$'
+   where es.servicio_id = (select servicio from demo_ctx) and es.egreso_en is null and es.estado = 'programado'
+   order by es.ingreso_en, es.id limit 1;
+  if e is not null then
+    perform app.fn_crear_pendiente(e, 'consentimiento');
+    perform pg_temp.demo_fechar(e, now() - interval '40 minutes', pg_temp.demo_residente(6));
   end if;
 end $$;
 

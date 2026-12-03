@@ -24,7 +24,10 @@ import {
   ETIQUETA_ESTADO,
   formatoDiagnostico,
   ETIQUETA_PENDIENTE,
+  ETIQUETA_RAPIDO,
   ETIQUETA_RESULTADO_VALORACION,
+  PENDIENTES_RAPIDOS,
+  RAPIDOS_A_LA_VISTA,
   EMBUDO_DE_PENDIENTE,
   PREGUNTA_DE_PENDIENTE,
   ETIQUETA_VIA,
@@ -40,6 +43,7 @@ import {
   nacimiento,
   siguientePaso,
   textoVigencia,
+  tiempoDe,
   vigenciaEnAtencion,
   type RenglonHistorial,
   type AlertaLab,
@@ -72,7 +76,8 @@ import {
 } from "./HistorialPendientes";
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { OpcionesPendiente } from "./AnularPendiente";
-import { usePiso } from "./contexto";
+import { contextoPendiente, usePiso } from "./contexto";
+import { lineaDelTiempo } from "./CicloPendiente";
 import { BloquePrioritarioFicha, MarcaPrioritario, textoDe } from "./Prioritarios";
 import { HojaPrioritario, QuitarPrioridad, type ObjetivoPrioritario } from "./MarcarPrioritario";
 import type { Prioritario } from "@/lib/dominio/prioritarios";
@@ -129,15 +134,6 @@ export function lineaIdentidad(p: PacienteDelCenso): string {
     .filter(Boolean)
     .join(" · ");
 }
-
-const RAPIDOS: TipoPendiente[] = [
-  "rx_control",
-  "actualizar_labs",
-  "curacion",
-  "hb_posquirurgica",
-  "donadores",
-  "transfundir",
-];
 
 const LABS: { clave: EstudioLab; nombre: string; unidad: string; fmt: (v: number) => string }[] = [
   { clave: "hb", nombre: "Hb", unidad: "g/dL", fmt: (v) => v.toFixed(1) },
@@ -328,6 +324,11 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     const embudo = EMBUDO_DE_PENDIENTE[x.tipo];
     // Las preguntas del ingreso se contestan en su hoja de opciones (D1).
     const pregunta = PREGUNTA_DE_PENDIENTE[x.tipo];
+    // Pendientes de solicitud (0401): «pedir» se imprime; «recabar» se cierra con el resultado.
+    const tiempo = tiempoDe(x);
+    // El médico de base no completa y el jefe asigna primero (decisiones 3 y 5 del 3 dic).
+    const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
+    const lineaCiclo = lineaDelTiempo(x);
     return (
       <FilaLista
         key={x.id}
@@ -336,13 +337,19 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         href={embudo ? `/censo/${p.estancia_id}/${embudo.embudo}` : undefined}
         transicion="presentar"
         etiqueta={
-          embudo
-            ? `${embudo.etiqueta}: ${texto}`
-            : pregunta
-              ? `Contestar: ${texto}`
-              : esPendienteDeDiagnostico(x.tipo)
-                ? `Corregir: ${texto}`
-                : `Resolver: ${texto}`
+          asigna && !embudo
+            ? `Asignar: ${texto}`
+            : embudo
+              ? `${embudo.etiqueta}: ${texto}`
+              : tiempo === "pedir"
+                ? `Imprimir solicitud: ${texto}`
+                : tiempo === "recabar"
+                  ? `Cerrar: ${texto}`
+                  : pregunta
+                    ? `Contestar: ${texto}`
+                    : esPendienteDeDiagnostico(x.tipo)
+                      ? `Corregir: ${texto}`
+                      : `Resolver: ${texto}`
         }
         extremo={
           // Anular es para lo agregado a mano por error; lo que nace solo se cierra con su
@@ -372,26 +379,37 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
           embudo
             ? undefined
             : () =>
-                esPendienteDeDiagnostico(x.tipo)
+                esPendienteDeDiagnostico(x.tipo) && !asigna
                   ? setModalDx(true)
-                  : piso.resolver(x.id, texto, {
-                      estanciaId: p.estancia_id,
-                      tipo: x.tipo,
-                      paciente: p.paciente.nombre,
-                      enFicha: true,
-                    })
+                  : piso.resolver(x.id, texto, contextoPendiente(p, x, true))
         }
         inicio={
           <span className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="size-6 shrink-0 rounded-[7px] border-2 border-borde-control"
-            />
+            {asigna ? null : tiempo === "pedir" ? (
+              // Primer tiempo: se imprime la solicitud (no se palomea).
+              <span
+                aria-hidden="true"
+                data-tiempo="pedir"
+                className="flex size-6 shrink-0 items-center justify-center rounded-[7px] border-2 border-borde-control text-texto-secundario"
+              >
+                <Icono nombre="imprimir" tamano={13} grosor={2.4} />
+              </span>
+            ) : (
+              <span
+                aria-hidden="true"
+                data-tiempo={tiempo ?? undefined}
+                className={clases(
+                  "size-6 shrink-0 rounded-[7px] border-2",
+                  tiempo === "recabar" ? "border-acento" : "border-borde-control",
+                )}
+              />
+            )}
             <IconoRecuadro icono={g.icono} color={g.color} className="size-7!" />
           </span>
         }
         titulo={texto}
         detalle={detallePendiente({
+          ciclo: lineaCiclo,
           nuevo: nuevosAlAbrir.has(x.id),
           prioritario: x.prioritario ?? null,
           delJefe: Boolean(x.del_jefe),
@@ -445,7 +463,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       piso.resolver(
         x.id,
         p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo],
-        { estanciaId: p.estancia_id, tipo: x.tipo, paciente: p.paciente.nombre, enFicha: true },
+        contextoPendiente(p, x, true),
       );
       return;
     }
@@ -656,7 +674,13 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       ) : (
         <>
           <BotonSiguientePaso
-            paso={paso}
+            paso={
+              // El jefe y el médico de base no completan pendientes: los asignan (0401).
+              (piso.rol === "medico_base" || piso.rol === "jefe") &&
+              paso.accion === "resolver_pendientes"
+                ? { ...paso, texto: paso.texto.replace(/^Resolver/, "Asignar") }
+                : paso
+            }
             estanciaId={p.estancia_id}
             alTocar={paso.accion === "resolver_pendientes" ? resolverDesdePaso : undefined}
             ocupado={ocupado}
@@ -1255,6 +1279,7 @@ export function AgregarPendiente({
   const [texto, setTexto] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
+  const [masRapidos, setMasRapidos] = useState(false);
   // Médico de base (0352): lo que agrega queda a su nombre y lo puede asignar a un residente.
   const pedido = usePedidoMedicoBase(abierto);
   const ocupado = guardando || pedido.pidiendo;
@@ -1292,7 +1317,9 @@ export function AgregarPendiente({
       alCerrar();
     });
   }
-  const rapidos = RAPIDOS.filter((t) => !p.pendientes.some((x) => x.tipo === t));
+  // Uno por formato, del más frecuente al menos (0401): los primeros a la vista, el resto tras «Más».
+  const rapidos = PENDIENTES_RAPIDOS.filter((t) => !p.pendientes.some((x) => x.tipo === t));
+  const visibles = masRapidos ? rapidos : rapidos.slice(0, RAPIDOS_A_LA_VISTA);
   return (
     <Modal
       abierto={abierto}
@@ -1347,13 +1374,15 @@ export function AgregarPendiente({
           <div className="flex flex-col gap-2" role="group" aria-label="Pendientes rápidos">
             <p className="px-1 text-pie text-texto-secundario">O uno rápido, con un toque</p>
             <div className="flex flex-wrap gap-2">
-              {rapidos.map((t) => {
+              {visibles.map((t) => {
                 const g = ICONO_GRUPO[GRUPO_PENDIENTE[t]];
                 return (
                   <button
                     key={t}
                     type="button"
                     disabled={ocupado}
+                    data-rapido={t}
+                    aria-label={ETIQUETA_PENDIENTE[t]}
                     onClick={() =>
                       pedido.medicoBase ? pedirComoMedicoBase({ tipo: t }) : agregarRapido(t)
                     }
@@ -1364,10 +1393,20 @@ export function AgregarPendiente({
                       color={g.color}
                       className="size-6! rounded-full! [&_svg]:size-[14px]"
                     />
-                    {ETIQUETA_PENDIENTE[t]}
+                    {ETIQUETA_RAPIDO[t] ?? ETIQUETA_PENDIENTE[t]}
                   </button>
                 );
               })}
+              {rapidos.length > visibles.length ? (
+                <button
+                  type="button"
+                  onClick={() => setMasRapidos(true)}
+                  className="boton-resorte inline-flex h-9 items-center rounded-full px-3 text-subencabezado text-acento"
+                  data-mas-rapidos=""
+                >
+                  Más · {rapidos.length - visibles.length}
+                </button>
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -1540,6 +1579,7 @@ function Retirar({
 
 /** "Nuevo · Del jefe · Encadenado", discreto, bajo el texto del pendiente. */
 function detallePendiente({
+  ciclo = null,
   nuevo,
   prioritario = null,
   delJefe,
@@ -1547,6 +1587,11 @@ function detallePendiente({
   hace,
   enProceso,
 }: {
+  /**
+   * El tiempo de una solicitud (0401): «Falta pedir» o «Solicitud impresa · folio 000012 · R2 Tun
+   * · hace 3 h» (desde cuándo está en «recabar»).
+   */
+  ciclo?: string | null;
   nuevo: boolean;
   /** Prioritario del jefe (0380): chip rojo, primero. «Del jefe» sigue siendo la etiqueta gris. */
   prioritario?: Prioritario | null;
@@ -1569,6 +1614,11 @@ function detallePendiente({
       </span>
     ) : null,
     delJefe ? <span key="j">Del jefe</span> : null,
+    ciclo ? (
+      <span key="c" data-ciclo="" suppressHydrationWarning>
+        {ciclo}
+      </span>
+    ) : null,
     encadenado ? <span key="e">Encadenado</span> : null,
     <span key="h">{hace}</span>,
     enProceso ? (

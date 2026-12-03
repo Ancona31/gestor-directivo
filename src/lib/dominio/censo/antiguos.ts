@@ -4,6 +4,7 @@
  * arma la tarjeta del tablero y la vista completa. Puro y probado (antiguos.test.ts). Si un
  * pendiente pasa del umbral lo decide SOLO `pasaDelUmbral` (antiguedad.ts).
  */
+import type { SolicitudPendiente } from "./ciclo";
 import { pasaDelUmbral, UMBRAL_ANTIGUEDAD_FABRICA } from "./antiguedad";
 import type { GrupoPendiente } from "./etiquetas";
 import type { TipoPendiente } from "./tipos";
@@ -25,6 +26,8 @@ export interface PendienteAntiguoCrudo {
   creado_por: { id: string; nombre: string | null } | null;
   /** Solo "Programar cirugía" (0156): su condición calculada al leer. */
   condicion?: "listo" | "condicionado" | null;
+  /** Primer tiempo cumplido de una solicitud (0401; lo junta la lectura). */
+  solicitud?: SolicitudPendiente | null;
 }
 
 export interface PendientesAntiguosCrudo {

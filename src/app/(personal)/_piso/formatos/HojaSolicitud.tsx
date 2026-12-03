@@ -32,6 +32,11 @@ export interface SolicitudAbierta {
   paciente?: string;
   hojaId?: string | null;
   folio?: number | null;
+  /**
+   * El pendiente está en su primer tiempo («pedir», 0401): imprimir cumple ese tiempo y el pendiente
+   * pasa a «recabar». Al lado, discreta, «Ya la entregué sin imprimir».
+   */
+  ciclo?: boolean;
 }
 
 const RUTA = "/api/formatos";
@@ -73,17 +78,28 @@ async function pedirPDF(cuerpo: Record<string, unknown>, senal?: AbortSignal) {
  * otra vista previa (cancela la anterior). «Imprimir» registra la hoja (folio del servicio, qué se
  * pidió, quién y cuándo) y la entrega: diálogo de impresión, hoja de compartir o descarga.
  *
- * Nunca bloquea cerrar el pendiente: esto se ofrece DESPUÉS de «Hecho» y se puede cerrar sin
- * imprimir. FRONTERA: es una hoja en papel que se entrega en mano.
+ * Un pendiente de solicitud en su primer tiempo (`ciclo`) abre aquí: «Imprimir» registra la
+ * solicitud impresa y el MISMO pendiente pasa a «recabar» (0401); «Ya la entregué sin imprimir»
+ * también avanza y queda registrado que fue sin hoja de Argus. Desde «Formatos» se imprime sin
+ * pendiente. FRONTERA: es una hoja en papel que se entrega en mano.
  */
 export function HojaSolicitud({
   abierta,
   alCerrar,
   alImpreso,
+  alSinImprimir,
 }: {
   abierta: SolicitudAbierta | null;
   alCerrar: () => void;
-  alImpreso: (r: { folio: number | null; formato: Formato; paciente?: string }) => void;
+  alImpreso: (r: {
+    folio: number | null;
+    formato: Formato;
+    paciente?: string;
+    pendienteId?: string | null;
+    ciclo?: boolean;
+  }) => void;
+  /** «Ya la entregué sin imprimir» (solo con `ciclo`). Devuelve un error o null. */
+  alSinImprimir?: (s: SolicitudAbierta) => Promise<string | null>;
 }) {
   const [preparado, setPreparado] = useState<Preparado | null>(null);
   const [contenido, setContenido] = useState<Contenido | null>(null);
@@ -91,6 +107,7 @@ export function HojaSolicitud({
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);
+  const [sinImprimir, setSinImprimir] = useState(false);
   const [pantalla, setPantalla] = useState<"escritorio" | "telefono">("escritorio");
   const control = useRef<AbortController | null>(null);
   const urlActual = useRef<string | null>(null);
@@ -261,7 +278,13 @@ export function HojaSolicitud({
         ponerVista(final);
         descargar(url, r.nombre);
       }
-      alImpreso({ folio: r.folio, formato: abierta.formato, paciente: abierta.paciente });
+      alImpreso({
+        folio: r.folio,
+        formato: abierta.formato,
+        paciente: abierta.paciente,
+        pendienteId: abierta.pendienteId ?? null,
+        ciclo: abierta.ciclo,
+      });
     } catch (e) {
       setError(
         e instanceof TypeError
@@ -321,7 +344,7 @@ export function HojaSolicitud({
     <Hoja
       abierto={abierta !== null}
       alCerrar={cerrar}
-      titulo={titulo}
+      titulo={abierta?.ciclo && f ? `Imprimir solicitud · ${f.nombre}` : titulo}
       descripcion={
         abierta
           ? [
@@ -336,15 +359,35 @@ export function HojaSolicitud({
       tamano="amplio"
       acciones={
         <>
-          <Boton variante="plano" onClick={cerrar}>
-            Cerrar sin imprimir
-          </Boton>
+          {abierta?.ciclo && alSinImprimir ? (
+            <Boton
+              variante="plano"
+              cargando={sinImprimir}
+              disabled={imprimiendo}
+              data-sin-imprimir=""
+              onClick={async () => {
+                setSinImprimir(true);
+                setError(null);
+                const e = await alSinImprimir(abierta).catch(
+                  () => "Revisa la conexión y vuelve a intentarlo.",
+                );
+                setSinImprimir(false);
+                if (e) setError(e);
+              }}
+            >
+              Ya la entregué sin imprimir
+            </Boton>
+          ) : (
+            <Boton variante="plano" onClick={cerrar}>
+              Cerrar sin imprimir
+            </Boton>
+          )}
           <Boton
             variante="relleno"
             icono="imprimir"
             ancho="movil"
             onClick={() => void imprimir()}
-            disabled={!vista || cargando || (!reimpresion && !contenido)}
+            disabled={!vista || cargando || sinImprimir || (!reimpresion && !contenido)}
             cargando={imprimiendo}
             data-imprimir-formato=""
           >

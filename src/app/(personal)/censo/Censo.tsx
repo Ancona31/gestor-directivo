@@ -449,6 +449,8 @@ export function Censo(props: {
   return (
     <ProveedorPiso
       esJefe={props.esJefe}
+      rol={props.tipo ?? (props.esJefe ? "jefe" : null)}
+      pacientes={props.censo.pacientes}
       cuotaAdjuntos={{
         archivos: props.censo.config.adjuntos_max_por_estancia,
         mb: props.censo.config.adjuntos_mb_por_estancia,

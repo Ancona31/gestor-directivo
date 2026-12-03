@@ -381,7 +381,7 @@ function ErrorHoja({
  * La batería en la ficha: los cinco habituales siempre (decisión del 30-nov), "Agregar otro" y la
  * foto opcional de la hoja. Un solo "Guardar". Lo capturado (y la clave) se conserva si falla.
  */
-function CapturarLabs({
+export function CapturarLabs({
   abierto,
   p,
   sugerencias,
@@ -389,7 +389,8 @@ function CapturarLabs({
   alGuardar,
 }: {
   abierto: boolean;
-  p: PacienteDelCenso;
+  /** Solo el internamiento y su ingreso (la toma no puede ser anterior a dos años). */
+  p: Pick<PacienteDelCenso, "estancia_id" | "ingreso_en"> & { paciente: { nombre: string } };
   sugerencias: readonly SugerenciaLaboratorio[];
   alCerrar: () => void;
   alGuardar: () => void;

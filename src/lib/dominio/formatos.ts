@@ -83,7 +83,10 @@ export const FICHA_FORMATO: Record<
   },
 };
 
-/** Qué formato pide cada pendiente (§4 del análisis; misma tabla que app.formatos_de_pendiente). */
+/**
+ * Qué formato pide cada pendiente (§4 del análisis; misma tabla que app.formatos_de_pendiente,
+ * 0401). El primero es el de su ciclo: imprimirlo cumple el primer tiempo del pendiente.
+ */
 export const FORMATOS_DE_PENDIENTE: Partial<Record<TipoPendiente, readonly Formato[]>> = {
   labs_prequirurgicos: ["estudios"],
   actualizar_labs: ["estudios"],
@@ -102,6 +105,11 @@ export const FORMATOS_DE_PENDIENTE: Partial<Record<TipoPendiente, readonly Forma
   donadores: ["transfusion"],
   transfundir: ["transfusion"],
   programar_cirugia: ["hoja_quirurgica", "consentimiento", "material", "transfusion"],
+  interconsulta: ["servicios"],
+  otra_unidad: ["referencia"],
+  hoja_quirurgica: ["hoja_quirurgica"],
+  consentimiento: ["consentimiento"],
+  material_osteosintesis: ["material"],
 };
 
 /**

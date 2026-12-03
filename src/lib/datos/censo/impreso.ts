@@ -147,7 +147,7 @@ const ORDEN_TIPO = new Map(Object.keys(ETIQUETA_PENDIENTE).map((t, i) => [t, i])
  * Pendientes abiertos legibles, del más antiguo al más nuevo y, si nacieron juntos, en el orden
  * del catálogo; el de programar dice si está listo o condicionado.
  */
-function pendientes(p: PacienteDelCenso, prioritarios = false): string[] {
+function pendientes(p: PacienteDelCenso, soloPrioritarios = false): string[] {
   const programar = textoProgramar(p);
   return (
     p.pendientes
@@ -156,8 +156,9 @@ function pendientes(p: PacienteDelCenso, prioritarios = false): string[] {
         x,
         texto: x.tipo === "programar_cirugia" && programar ? programar : p.pendientesTexto[i],
       }))
-      // Los prioritarios del jefe van aparte (primero, con su marca); el resto, como siempre.
-      .filter((y) => y.prioritario === prioritarios)
+      // Los prioritarios del jefe se quedan en su lugar (la celda los marca sin cambiar su texto
+      // ni su alto); `soloPrioritarios` da cuáles son.
+      .filter((y) => !soloPrioritarios || y.prioritario)
       .sort(
         (a, b) =>
           Date.parse(a.x.nacio_en ?? a.x.creado_en) - Date.parse(b.x.nacio_en ?? b.x.creado_en) ||
