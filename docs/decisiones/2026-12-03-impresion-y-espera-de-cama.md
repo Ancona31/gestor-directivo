@@ -17,3 +17,9 @@ Palabras de Ángel: «no puede haber un paciente sin cama oficialmente en el hos
 8. Reloj: en urgencias desde la llegada a urgencias (como hoy); en recuperación desde que entró a recuperación. **El indicador institucional de espera en urgencias cuenta solo a los de urgencias**; recuperación se cuenta aparte.
 9. Ingreso «Posquirúrgico» (operado desde consulta externa): en el paso de cama, «Espera cama en recuperación».
 10. No cambia cómo se guarda la espera ni su historial.
+
+## Estados automáticos (3 de diciembre)
+11. **Se quita «Cambiar estado a mano» para todos.** Todos los estados cambian solos: Recién ingresado (< 12 h), Completar protocolo (≥ 12 h y protocolo incompleto), Listo para programar (protocolo completo sin fecha), Programado (con fecha), En evolución (operado o manejo conservador), Prealta (como hoy), Listo para alta (alguien contestó «Ya puede irse» en Actualizar hoy), **Alta demorada (listo para alta por más de 24 h sin egresar)**.
+12. **Candado de alta:** marcar «Ya puede irse» a un paciente con protocolo pendiente y sin operar exige elegir por qué se va sin operarse (manejo conservador, alta voluntaria, traslado); cierra el protocolo como «ya no aplica». Candado en la base.
+13. **Alta voluntaria** también como entrada directa en «Más» de la ficha.
+14. El motivo de la alta demorada se sigue anotando aparte (no es lo que cambia el estado), para conservar los días-cama perdidos.

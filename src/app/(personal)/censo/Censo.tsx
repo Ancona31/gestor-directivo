@@ -32,7 +32,10 @@ import {
   camaAjena,
   fueraSinCama,
   umbralEsperaCama,
+  lugarDe,
+  lugarEspera,
   porTiempoDeEspera,
+  textoEsperaCama,
   esOrdenable,
   esOrdenDeFabrica,
   moverA,
@@ -128,7 +131,7 @@ const SIN_OCULTAS: ClaveVista[] = [];
 const SIN_FILTROS: FiltrosColumnas = {};
 
 function etiquetaFila(p: PacienteDelCenso) {
-  return `${p.paciente.nombre}, ${textoCama(p.cama, camaAjena(p)).toLowerCase()}`;
+  return `${p.paciente.nombre}, ${textoCama(p.cama, camaAjena(p), p.espera_cama, !!p.fuera).toLowerCase()}`;
 }
 
 /**
@@ -144,7 +147,8 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
       titulo: "Cama",
       ancho: 80,
       fija: true,
-      valor: (p) => p.cama ?? "~",
+      // Sin cama (espera cama, fuera sin cama): vacío, así quedan siempre al final (0410).
+      valor: (p) => p.cama ?? null,
       numerica: true,
       celda: (p) =>
         camaAjena(p) ? (
@@ -173,7 +177,7 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
             Fuera
           </span>
         ) : p.espera_cama ? (
-          // Espera cama en Urgencias (0193): se lee dónde ("URG", "Pasillo 1") y cuánto lleva.
+          // Espera cama (0193, 0410): se lee dónde ("URG · Camilla 4", "REC") y cuánto lleva.
           <CeldaEspera p={p} />
         ) : (
           <span className="inline-flex items-center gap-1 font-semibold text-naranja-texto">
@@ -649,7 +653,7 @@ function Contenido({
       filtrosColumnas,
       ctx,
     );
-    // "En espera de cama": quien lleva más tiempo esperando, primero.
+    // "Espera cama": quien lleva más tiempo esperando, primero.
     return rapidos.estado === "espera" ? porTiempoDeEspera(filtrados) : filtrados;
   }, [pacientes, rapidos, filtrosColumnas, ctx, yo]);
   // Lo que filtra la pantalla, en palabras (para el aviso y el impreso).
@@ -824,9 +828,9 @@ function Contenido({
       marcada: estado === "graves",
       alElegir: () => setEstado("graves"),
     },
-    // 0193: los que esperan cama en Urgencias, el más antiguo primero.
+    // 0193: los que esperan cama (urgencias, recuperación…), el más antiguo primero.
     {
-      etiqueta: `En espera de cama · ${esperan}`,
+      etiqueta: `Espera cama · ${esperan}`,
       marcada: estado === "espera",
       alElegir: () => setEstado("espera"),
     },
@@ -858,7 +862,7 @@ function Contenido({
     const resto = visibles.filter((p) => !p.grave && !p.espera_cama);
     return [
       { clave: "graves", titulo: "Graves", filas: graves },
-      { clave: "espera", titulo: "En espera de cama", filas: espera },
+      { clave: "espera", titulo: "Esperando cama", filas: espera },
       ...ORDEN_ESTADO.map((e) => ({
         clave: e,
         titulo: GRUPO_ESTADO[e],
@@ -1034,7 +1038,7 @@ function Contenido({
                       ? estado === "graves"
                         ? "Graves"
                         : estado === "espera"
-                          ? "En espera de cama"
+                          ? "Espera cama"
                           : GRUPO_ESTADO[estado]
                       : "Estado"}
                   </span>
@@ -1406,10 +1410,10 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
   return (
     <FilaLista
       onClick={alAbrir}
-      etiqueta={`${p.paciente.nombre}, ${textoCama(p.cama, camaAjena(p))}${p.pendientes.length ? `, ${plural(p.pendientes.length, "pendiente", "pendientes")}` : ""}${alertas.length ? `, ${alertas.join("; ")}` : ""}`}
+      etiqueta={`${p.paciente.nombre}, ${textoCama(p.cama, camaAjena(p), p.espera_cama, !!p.fuera)}${p.pendientes.length ? `, ${plural(p.pendientes.length, "pendiente", "pendientes")}` : ""}${alertas.length ? `, ${alertas.join("; ")}` : ""}`}
       inicio={
         <span className="relative inline-flex shrink-0">
-          <CajaCama cama={p.cama} ajena={camaAjena(p)} fuera={!!p.fuera} espera={!!p.espera_cama} />
+          <CajaCama cama={p.cama} ajena={camaAjena(p)} fuera={!!p.fuera} espera={p.espera_cama} />
           {semaforo ? (
             // La fila es un botón: el semáforo abre su burbuja con un toque (no la ficha).
             <BurbujaSemaforo
@@ -1473,18 +1477,21 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
   );
 }
 
-/** Celda de cama de quien espera: "Pasillo 1" (o "URG") y su tiempo debajo. */
+/** Celda de cama de quien espera: "URG · Camilla 4", "REC" (abreviado) y su tiempo debajo. */
 function CeldaEspera({ p }: { p: PacienteDelCenso }) {
   const piso = usePiso();
   const e = p.espera_cama!;
-  const lugar = e.ubicacion.trim() || "URG";
   return (
     <span
       data-celda-espera=""
+      data-lugar={lugarDe(e)}
       className="inline-flex max-w-full min-w-0 flex-col leading-tight font-semibold text-naranja-texto"
-      title={`Espera cama en ${lugar}`}
+      title={textoEsperaCama(e)}
     >
-      <span className="truncate">{lugar}</span>
+      <span className="truncate">
+        <span className="sr-only">Espera cama · </span>
+        {lugarEspera(e)}
+      </span>
       <span className="text-pie font-normal text-texto-secundario">
         <TiempoEspera e={e} umbral={piso.umbralEspera} />
       </span>

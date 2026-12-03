@@ -173,7 +173,7 @@ export function Servicio({
 
         <Lista
           titulo="Camas"
-          pie="Carga real: todos los pacientes a cargo del servicio, en sus camas, en camas prestadas de otro servicio (o fuera del catálogo) y esperando cama en urgencias, entre las camas censables; puede pasar de 100 %. Camas propias: las camas del servicio ocupadas. Quien salió de la unidad y liberó su cama no cuenta mientras está fuera."
+          pie="Carga real: todos los pacientes a cargo del servicio, en sus camas, en camas prestadas de otro servicio (o fuera del catálogo) y los que esperan cama (en urgencias o en recuperación), entre las camas censables; puede pasar de 100 %. Camas propias: las camas del servicio ocupadas. Quien salió de la unidad y liberó su cama no cuenta mientras está fuera."
         >
           <FilaLista
             icono="cama"
@@ -207,6 +207,8 @@ export function Servicio({
                   `${carga.enPiso} en piso`,
                   `${carga.prestadas} en cama prestada`,
                   `${carga.enUrgencias} en urgencias`,
+                  carga.enRecuperacion ? `${carga.enRecuperacion} en recuperación` : null,
+                  carga.enOtroLugar ? `${carga.enOtroLugar} esperan cama en otro lugar` : null,
                   carga.fueraSinCama ? `${carga.fueraSinCama} fuera sin cama (no cuenta)` : null,
                 ]
                   .filter(Boolean)

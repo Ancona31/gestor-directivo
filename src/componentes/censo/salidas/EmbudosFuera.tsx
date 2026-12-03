@@ -188,7 +188,7 @@ export function EmbudoRegreso({
                       ? `cama ${camaNueva}`
                       : `en su cama ${camaNueva}`
                     : pideCama
-                      ? "en espera de cama"
+                      ? "espera cama"
                       : null,
                 ]
                   .filter(Boolean)

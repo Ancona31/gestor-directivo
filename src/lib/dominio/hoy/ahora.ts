@@ -76,8 +76,10 @@ export interface PacienteParaAhora {
   estanciaId: string;
   cama: string | null;
   nombre: string;
-  /** Sin cama, esperando en urgencias (su protocolo no avanza ahí: va antes en el empate). */
+  /** Espera cama (su protocolo no avanza ahí: va antes en el empate). */
   enEspera: boolean;
+  /** Dónde espera cama, en minúsculas («urgencias», «recuperación»); de fábrica, urgencias. */
+  lugarEspera?: string;
   diasEstancia: number;
   grave: boolean;
   /** Ya confirmado «completo y apto»: espera fecha del jefe, nada que hacer en el piso. */
@@ -185,8 +187,8 @@ function peso(p: PacienteParaAhora): number | null {
   }
 }
 
-const lugar = (p: Pick<PacienteParaAhora, "cama" | "enEspera">) =>
-  p.cama ? `la ${p.cama}` : p.enEspera ? "urgencias" : "sin cama";
+const lugar = (p: Pick<PacienteParaAhora, "cama" | "enEspera" | "lugarEspera">) =>
+  p.cama ? `la ${p.cama}` : p.enEspera ? (p.lugarEspera ?? "urgencias") : "sin cama";
 
 /** El paciente cuyo siguiente paso vale más; null si nadie tiene nada que hacer. */
 export function sugerencia(pacientes: readonly PacienteParaAhora[]): PacienteParaAhora | null {

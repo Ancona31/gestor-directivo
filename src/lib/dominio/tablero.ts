@@ -7,6 +7,7 @@ import {
   lugarEspera,
   normalizarConfig,
   ocupacionDe,
+  cuentaEspera,
   resumenEspera,
   umbralEsperaCama,
 } from "./censo";
@@ -44,6 +45,7 @@ export interface OcupacionTablero {
   porcentaje: number | null;
   /** Puntos de la carga real sobre 100 % (0 si no hay). */
   sobreocupacion: number;
+  /** Espera cama EN URGENCIAS (la cifra de los indicadores, 0410). */
   enEspera: number;
   enOtroServicio: number;
   /** Todos los pacientes del censo. */
@@ -68,7 +70,10 @@ export interface FueraTablero {
  * espera y desde cuándo; el tiempo se mide al leer).
  */
 export interface EsperaTablero {
+  /** Todos los que esperan cama (urgencias, recuperación u otro lugar). */
   total: number;
+  /** Por lugar (0410): «4 en urgencias · 1 en recuperación». */
+  porLugar: { urgencias: number; recuperacion: number; otro: number };
   umbralHoras: number;
   mucho: number;
   masAntiguo: {
@@ -92,8 +97,11 @@ export interface CargaReal {
   enPiso: number;
   /** En cama prestada: de otro servicio (cama ajena, 0151) o escrita fuera del catálogo. */
   prestadas: number;
-  /** Sin cama, esperando en Urgencias. */
+  /** Espera cama en urgencias (la cifra de los indicadores). */
   enUrgencias: number;
+  /** Espera cama en recuperación y en otro lugar (0410): cuentan en la carga, aparte. */
+  enRecuperacion: number;
+  enOtroLugar: number;
   /** Fuera de la unidad y sin cama (0191): NO cuenta en la carga mientras está fuera. */
   fueraSinCama: number;
   /** Camas propias ocupadas: en cama del servicio ÷ camas censables (no pasa de lo que hay). */
@@ -275,6 +283,8 @@ export function cargaRealDe(ocupacion: OcupacionCruda | null, pacientes = 0): Ca
     enPiso: oc.camasPropias,
     prestadas: oc.prestadas,
     enUrgencias: oc.enUrgencias,
+    enRecuperacion: oc.enRecuperacion,
+    enOtroLugar: oc.enOtroLugar,
     fueraSinCama: oc.fueraSinCama,
     camasPropias: {
       ocupadas: oc.camasPropias,
@@ -325,6 +335,9 @@ export function armarTablero(
     },
     espera: {
       total: re.total,
+      porLugar: (({ urgencias, recuperacion, otro }) => ({ urgencias, recuperacion, otro }))(
+        cuentaEspera(censo.pacientes),
+      ),
       umbralHoras: umbralEspera,
       mucho: re.mucho,
       masAntiguo: re.masAntiguo?.espera_cama

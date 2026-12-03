@@ -10,7 +10,8 @@ import {
   fueraPasaDelUmbral,
   fueraSinCama,
   haceCuantoFuera,
-  lugarEspera,
+  abreviaturaEspera,
+  textoEsperaCama,
   queYDonde,
   textoFuera,
   textoHistorialSalida,
@@ -118,8 +119,15 @@ export function TarjetaEntrega({
               <Icono nombre="edificio" tamano={13} grosor={2} />
               <span className="mt-0.5 max-w-11 truncate text-[11px]">{p.cama ?? "Sin cama"}</span>
             </span>
+          ) : p.cama ? (
+            p.cama
+          ) : p.espera_cama ? (
+            // Espera cama (0410): «URG», «REC».
+            <span className="max-w-11 truncate text-[12px]" title={textoEsperaCama(p.espera_cama)}>
+              {abreviaturaEspera(p.espera_cama)}
+            </span>
           ) : (
-            (p.cama ?? "—")
+            "—"
           )}
         </span>
         <div className="min-w-0 flex-1">
@@ -185,14 +193,15 @@ export function TarjetaEntrega({
             <span className="text-pie font-semibold text-rojo-texto">{p.grave_motivo}</span>
           ) : null}
           {p.espera_cama ? (
-            // Esperando cama (0193): dónde y cuánto lleva; pasado el umbral, tono de atención.
+            // Espera cama (0193, 0410): «Espera cama · Urgencias · Camilla 4 · 19 h»; pasado el
+            // umbral, tono de atención.
             <span
               data-espera-cama=""
               className="inline-flex items-center gap-1 text-pie text-texto-secundario"
             >
               <Icono nombre="reloj-arena" tamano={13} grosor={2.2} />
               <span suppressHydrationWarning>
-                Espera cama · {lugarEspera(p.espera_cama)} ·{" "}
+                {textoEsperaCama(p.espera_cama)} ·{" "}
                 <span
                   data-tiempo-espera=""
                   data-alerta={

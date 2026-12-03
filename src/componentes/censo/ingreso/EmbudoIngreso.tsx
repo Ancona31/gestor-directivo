@@ -135,8 +135,12 @@ import {
   tratanteMostrado,
   type ClaveTeclado,
   type DatosEmbudoIngreso,
-  textoSinCamaIngreso,
+  esperaDetalleDe,
+  lugarEsperaDe,
+  textoEsperaCamaIngreso,
 } from "./flujo-ingreso";
+import { DetalleEspera } from "@/componentes/censo/LugarEspera";
+import { NOMBRE_LUGAR_ESPERA, type LugarEspera } from "@/lib/dominio/censo";
 import {
   AtajosFecha,
   CapturaBateria,
@@ -759,7 +763,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     <TarjetaNota icono="cama" color="naranja" titulo="Ya está en el censo">
       {nssInfo.activo.otroServicio
         ? "Tiene un internamiento activo en otro servicio."
-        : `${nssInfo.activo.nombre ?? "Este paciente"} sigue internado${nssInfo.activo.cama ? ` en la ${nssInfo.activo.cama}` : " (en espera de cama)"}. Al confirmar no se duplica.`}
+        : `${nssInfo.activo.nombre ?? "Este paciente"} sigue internado${nssInfo.activo.cama ? ` en la ${nssInfo.activo.cama}` : " (espera cama)"}. Al confirmar no se duplica.`}
     </TarjetaNota>
   ) : previo ? (
     <TarjetaNota icono="reloj" color="azul" titulo="Reingreso">
@@ -1399,7 +1403,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
             ? "Camas libres del piso ahora mismo."
             : camasLibres.length
               ? "Camas que el piso usó hace poco y hoy están libres."
-              : "Escríbela. Si no hay cama, al final: se queda en urgencias.",
+              : "Escríbela. Si no hay cama, al final: espera cama.",
           // Ronda del 2-dic (puntos 22 y 23): primero escribirla y las camas disponibles; lo de sin
           // cama va al final y es un solo botón (la hora de llegada se pregunta en el paso siguiente).
           contenido: (
@@ -1475,16 +1479,40 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   return null;
                 }}
               />
-              <GrupoOpcionesEmbudo titulo="¿No hay cama?" etiqueta="Sin cama">
-                <OpcionEmbudo
-                  id="o-cama-espera"
-                  titulo="Sin cama, se queda en urgencias"
-                  descripcion="Cuenta sus horas en urgencias hasta que tenga cama"
-                  icono="reloj-arena"
-                  color="naranja"
-                  seleccionada={d.cama === "espera"}
-                  onClick={() => elegir((x) => ({ ...x, cama: "espera" }))}
-                />
+              <GrupoOpcionesEmbudo titulo="¿No hay cama?" etiqueta="Espera cama">
+                {/* «Espera cama» y dónde (0410): un toque elige el lugar; posquirúrgico, recuperación primero. */}
+                {(d.via === "posquirurgico"
+                  ? (["recuperacion", "urgencias", "otro"] as const)
+                  : (["urgencias", "recuperacion", "otro"] as const)
+                ).map((l: LugarEspera, i) => (
+                  <OpcionEmbudo
+                    key={l}
+                    id={i === 0 ? "o-cama-espera" : `o-cama-espera-${l}`}
+                    data-lugar-espera={l}
+                    titulo={
+                      l === "otro"
+                        ? "Espera cama en otro lugar"
+                        : `Espera cama en ${NOMBRE_LUGAR_ESPERA[l].toLowerCase()}`
+                    }
+                    descripcion={
+                      i === 0
+                        ? `Cuenta sus horas en ${NOMBRE_LUGAR_ESPERA[l].toLowerCase()} hasta que tenga cama`
+                        : undefined
+                    }
+                    icono="reloj-arena"
+                    color="naranja"
+                    tamano={i === 0 ? "normal" : "chica"}
+                    seleccionada={d.cama === "espera" && lugarEsperaDe(d) === l}
+                    onClick={() =>
+                      elegir((x) => ({
+                        ...x,
+                        cama: "espera",
+                        esperaLugar: l,
+                        esperaDetalle: lugarEsperaDe(x) === l ? x.esperaDetalle : null,
+                      }))
+                    }
+                  />
+                ))}
               </GrupoOpcionesEmbudo>
             </>
           ),
@@ -1502,19 +1530,39 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
       case "llegada": {
         const horaValida = instanteDeHoraPasada(horaLlego);
         const conHora = llegoAntes || !!d.esperaLlego;
+        const lugar = lugarEsperaDe(d);
+        // «Otro» necesita el lugar escrito antes de seguir.
+        const faltaLugar = lugar === "otro" && !esperaDetalleDe(d);
+        const donde = lugar === "otro" ? "ahí" : `en ${NOMBRE_LUGAR_ESPERA[lugar].toLowerCase()}`;
+        const detalle = (
+          <DetalleEspera
+            lugar={lugar}
+            valor={d.esperaDetalle ?? ""}
+            enfocar={lugar === "otro"}
+            alCambiar={(v) => cambiar((x) => ({ ...x, esperaDetalle: v || null }))}
+          />
+        );
         return {
           seccion: "Cama",
-          pregunta: "¿Desde qué hora está en urgencias?",
-          ayuda: "De ahí arranca el contador de horas en urgencias.",
+          pregunta:
+            lugar === "otro"
+              ? "¿Desde qué hora espera cama ahí?"
+              : `¿Desde qué hora está ${donde}?`,
+          ayuda:
+            lugar === "otro"
+              ? "Escribe dónde espera. De la hora arranca el contador de espera."
+              : `De ahí arranca el contador de horas ${donde}.`,
           contenido: (
             <>
-              <GrupoOpcionesEmbudo etiqueta="Llegada a urgencias">
+              {lugar === "otro" ? detalle : null}
+              <GrupoOpcionesEmbudo etiqueta={`Desde qué hora está ${donde}`}>
                 <OpcionEmbudo
                   id="o-llegada-ahora"
                   titulo="Acaba de llegar"
                   descripcion="Cuenta desde ahora"
                   icono="reloj-arena"
                   color="naranja"
+                  disabled={faltaLugar}
                   seleccionada={
                     e.flujo.marcas.llegada !== undefined &&
                     !d.esperaLlego &&
@@ -1546,7 +1594,11 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               {llegoAntes ? (
                 <>
                   <CampoEmbudo
-                    etiqueta="Llegó a urgencias"
+                    etiqueta={
+                      lugar === "otro"
+                        ? "Llegó a las"
+                        : `Llegó a ${NOMBRE_LUGAR_ESPERA[lugar].toLowerCase()}`
+                    }
                     nombreCampo="esperaLlego"
                     type="time"
                     valor={horaLlego}
@@ -1564,6 +1616,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                     type="button"
                     id="o-llegada-aprox"
                     aria-pressed={!!d.esperaAproximada}
+                    disabled={faltaLugar}
                     onClick={() => {
                       setLlegoAntes(false);
                       listo((x) => ({ ...x, esperaLlego: null, esperaAproximada: true }));
@@ -1578,21 +1631,22 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   Hora aproximada: cuenta desde el ingreso.
                 </p>
               ) : null}
-              <EncabezadoGrupo>Dónde espera, si no es «URG» (opcional)</EncabezadoGrupo>
-              <CampoEmbudo
-                etiqueta="¿Dónde espera? (opcional)"
-                nombreCampo="esperaUbicacion"
-                valor={d.esperaUbicacion ?? ""}
-                maxLength={40}
-                placeholder="URG · p. ej. Pasillo 1"
-                alCambiar={(v) => cambiar((x) => ({ ...x, esperaUbicacion: v || null }))}
-              />
+              {lugar !== "otro" ? (
+                <>
+                  <EncabezadoGrupo>
+                    {lugar === "urgencias"
+                      ? "Dónde en urgencias (opcional)"
+                      : "Dónde en recuperación (opcional)"}
+                  </EncabezadoGrupo>
+                  {detalle}
+                </>
+              ) : null}
             </>
           ),
           pie: llegoAntes ? (
             <BotonPie
               id="f-ok"
-              disabled={!horaValida}
+              disabled={!horaValida || faltaLugar}
               onClick={() =>
                 listo((x) => ({
                   ...x,
@@ -2786,7 +2840,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
               clave="Cama"
               valor={
                 d.cama === "espera"
-                  ? `${textoSinCamaIngreso(d)}${d.esperaLlego ? ` · llegó ${horaCorta(d.esperaLlego)}` : d.esperaAproximada ? " · llegada aprox. (ingreso)" : ""}`
+                  ? `${textoEsperaCamaIngreso(d)}${d.esperaLlego ? ` · llegó ${horaCorta(d.esperaLlego)}` : d.esperaAproximada ? " · llegada aprox. (ingreso)" : ""}`
                   : (d.cama ?? "—")
               }
               etiqueta={pendiente(d.cama === null)}

@@ -25,6 +25,7 @@ import { exigirNombre } from "@/lib/datos/censo/exigir-captura";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { entradaDeBateria, problemaBateria } from "@/lib/dominio/censo";
 import {
+  LUGARES_ESPERA,
   normalizarConfig,
   type EstadoEstancia,
   type ResultadoValoracion,
@@ -260,9 +261,11 @@ export async function confirmarIngreso(entrada: {
           });
           break;
         case "espera_cama":
-          // Sin cama: dónde espera en Urgencias (la espera la abrió el ingreso, 0193).
+          // Espera cama: dónde (urgencias, recuperación u otro) y desde cuándo. La espera la abrió
+          // el ingreso hace un instante (0193): la base corrige su lugar en el mismo tramo (0410).
           await fijarEsperaCama(cliente, estanciaId, {
-            ubicacion: a.ubicacion ?? undefined,
+            lugar: LUGARES_ESPERA.includes(a.lugar) ? a.lugar : undefined,
+            detalle: a.detalle?.slice(0, 40) ?? undefined,
             desde:
               a.desde && !Number.isNaN(Date.parse(a.desde))
                 ? new Date(a.desde).toISOString()

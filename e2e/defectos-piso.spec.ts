@@ -285,7 +285,7 @@ test.describe("ingreso (D4, D8, D9, D10)", () => {
     await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
     await medir();
     await captura(page, "390-D4-ingreso-sin-contador");
-    await opcion(page, /^Sin cama, se queda en urgencias/).click();
+    await opcion(page, /^Espera cama en urgencias/).click();
     await opcion(page, /^Acaba de llegar/).click();
     await medir();
     await opcion(page, /No, ninguna/).click();

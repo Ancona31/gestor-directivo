@@ -338,7 +338,7 @@ export function BuscadorPaciente({
                       cama={p.cama}
                       ajena={camaAjena(p)}
                       fuera={!!p.fuera}
-                      espera={!!p.espera_cama}
+                      espera={p.espera_cama}
                       tamano="chico"
                     />
                     <span className="flex min-w-0 flex-col">

@@ -101,8 +101,8 @@ begin
   assert not has_table_privilege('authenticated', 'public.esperas_de_cama', 'INSERT, UPDATE, DELETE, TRUNCATE');
   assert not has_table_privilege('anon', 'public.esperas_de_cama', 'SELECT');
   assert not has_table_privilege('service_role', 'public.esperas_de_cama', 'DELETE, TRUNCATE');
-  assert has_function_privilege('authenticated', 'app.fn_espera_cama(uuid, text, timestamptz, boolean)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_espera_cama(uuid, text, timestamptz, boolean)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_espera_cama(uuid, text, timestamptz, boolean, text)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_espera_cama(uuid, text, timestamptz, boolean, text)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.sincronizar_espera_cama(uuid, timestamptz, timestamptz, text)', 'EXECUTE');
   assert (app.censo_valores_de_fabrica() ->> 'espera_cama_alerta_horas')::integer = 8;
   assert (app.config_censo('00000000-0000-0000-0000-0000000182b1') ->> 'espera_cama_alerta_horas')::integer = 8;
@@ -122,22 +122,23 @@ begin
   perform pg_temp.guardar('u3', pg_temp.ingresar('Tres', '1820000003', null, interval '30 minutes'));
   perform pg_temp.guardar('p1', pg_temp.ingresar('Piso', '1820000004', '101'));
   a := pg_temp.abierta(pg_temp.k('u1'));
-  assert a.ubicacion = 'URG' and a.desde = (pg_temp.e(pg_temp.k('u1'))).ingreso_en, a::text;
+  assert a.lugar = 'urgencias' and a.detalle is null and a.desde = (pg_temp.e(pg_temp.k('u1'))).ingreso_en, a::text;
   -- Varios en "URG" a la vez: no es una cama.
   assert (select count(*) from public.esperas_de_cama where hasta is null) = 3;
   assert pg_temp.abierta(pg_temp.k('p1')) is null;
   -- La fila del censo la trae.
   f := pg_temp.fila(pg_temp.k('u1'));
-  assert f -> 'espera_cama' ->> 'ubicacion' = 'URG' and f -> 'cama' = 'null'::jsonb, f::text;
+  assert f -> 'espera_cama' ->> 'lugar' = 'urgencias' and f -> 'espera_cama' -> 'detalle' = 'null'::jsonb and f -> 'cama' = 'null'::jsonb, f::text;
   assert pg_temp.fila(pg_temp.k('p1')) -> 'espera_cama' = 'null'::jsonb;
 
   -- Ubicación y hora de llegada (un toque + texto).
   f := app.fn_espera_cama(pg_temp.k('u2'), '  Pasillo   1 ', now() - interval '3 hours');
-  assert f ->> 'ubicacion' = 'Pasillo 1' and (f ->> 'desde')::timestamptz = now() - interval '3 hours', f::text;
-  assert app.fn_espera_cama(pg_temp.k('u3'), 'Cama 10 de choque') ->> 'ubicacion' = 'Cama 10 de choque';
+  assert f ->> 'detalle' = 'Pasillo 1' and (f ->> 'desde')::timestamptz = now() - interval '3 hours', f::text;
+  assert app.fn_espera_cama(pg_temp.k('u3'), 'Cama 10 de choque') ->> 'detalle' = 'Cama 10 de choque';
   -- Cambiar solo dónde espera conserva su hora de llegada.
   assert (app.fn_espera_cama(pg_temp.k('u2'), 'Pasillo 1') ->> 'desde')::timestamptz = now() - interval '3 hours';
-  assert app.fn_espera_cama(pg_temp.k('u3'), '   ') ->> 'ubicacion' = 'URG';
+  assert app.fn_espera_cama(pg_temp.k('u3'), '   ') -> 'detalle' = 'null'::jsonb;
+  assert app.fn_espera_cama(pg_temp.k('u3'), 'URG') -> 'detalle' = 'null'::jsonb;
   assert pg_temp.error_de(format($q$select app.fn_espera_cama('%s', 'URG', now() + interval '1 hour')$q$, pg_temp.k('u2')))
          like '22023:%después de ahora%';
   assert pg_temp.error_de(format($q$select app.fn_espera_cama('%s', 'URG', now() - interval '73 hours')$q$, pg_temp.k('u2')))
@@ -145,7 +146,7 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_espera_cama('%s', 'URG')$q$, pg_temp.k('p1')))
          like 'P0001: No está esperando cama%';
   -- Corta: más de 40 caracteres se recorta (no falla).
-  assert length(app.fn_espera_cama(pg_temp.k('u3'), repeat('x', 41)) ->> 'ubicacion') = 40;
+  assert length(app.fn_espera_cama(pg_temp.k('u3'), repeat('x', 41)) ->> 'detalle') = 40;
   perform app.fn_espera_cama(pg_temp.k('u3'));
   -- Hora de llegada: anotada = exacta; "no se sabe" = desde el ingreso, marcada aproximada (0195).
   assert (app.fn_espera_cama(pg_temp.k('u2'), 'Pasillo 1') ->> 'aproximada')::boolean = false;
@@ -208,7 +209,7 @@ begin
   -- (0242) Regresar sin cama abre un tramo nuevo que continúa al anterior (el tiempo fuera no
   -- cuenta como espera); lo que se ve sigue contando desde su hora y en su lugar.
   a := pg_temp.abierta(pg_temp.k('u2'));
-  assert a.id <> id2 and a.continua_de = id2 and a.origen = 'regreso_fuera' and a.ubicacion = 'Pasillo 1', a::text;
+  assert a.id <> id2 and a.continua_de = id2 and a.origen = 'regreso_fuera' and a.detalle = 'Pasillo 1', a::text;
   assert (pg_temp.fila(pg_temp.k('u2')) -> 'espera_cama' ->> 'desde')::timestamptz = desde2;
   -- Con cama que se libera al salir (0191): al regresar sin cama libre, espera nueva desde el regreso.
   perform app.fn_sale_de_unidad(pg_temp.k('p1'), 'HGZ de prueba', 'estudio', null, now() - interval '20 minutes',
@@ -217,7 +218,7 @@ begin
   perform pg_temp.guardar('p2', pg_temp.ingresar('Toma', '1820000005', '101'));
   perform app.fn_regreso_a_unidad(pg_temp.k('p1'), now() - interval '5 minutes', null, null, true);
   a := pg_temp.abierta(pg_temp.k('p1'));
-  assert a.ubicacion = 'URG' and a.desde = now() - interval '5 minutes', a::text;
+  assert a.lugar = 'urgencias' and a.detalle is null and a.desde = now() - interval '5 minutes', a::text;
 end $$;
 
 -- ── 3b. Llegada a urgencias (0194): cadera que espera 30 h y sube a piso conserva su reloj ──
@@ -291,7 +292,7 @@ begin
   -- Su propio paciente sin cama tiene su propia espera, también en "URG".
   perform pg_temp.guardar('b1', pg_temp.ingresar('Be', '1820000099'));
   assert (select count(*) from public.esperas_de_cama) = 1;
-  assert (pg_temp.abierta(pg_temp.k('b1'))).ubicacion = 'URG';
+  assert (pg_temp.abierta(pg_temp.k('b1'))).lugar = 'urgencias';
 end $$;
 
 -- ── 7. Sin escritura directa; no se borra; auditada ────────────────────────────
@@ -299,7 +300,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000182d1');
 select app.declarar_personal('00000000-0000-0000-0000-0000000182c1');
 do $$
 begin
-  assert pg_temp.error_de(format($q$update public.esperas_de_cama set ubicacion = 'x' where estancia_id = '%s'$q$,
+  assert pg_temp.error_de(format($q$update public.esperas_de_cama set detalle = 'x' where estancia_id = '%s'$q$,
                                  pg_temp.k('u2'))) like '42501:%';
   assert pg_temp.error_de($q$insert into public.esperas_de_cama (unidad_id, servicio_id, estancia_id, desde)
     values ('00000000-0000-0000-0000-0000000182a1', '00000000-0000-0000-0000-0000000182b1', gen_random_uuid(), now())$q$)
@@ -313,7 +314,7 @@ begin
   assert pg_temp.error_de(format($q$update public.esperas_de_cama set estancia_id = '%s' where estancia_id = '%s'$q$,
                                  pg_temp.k('u1'), pg_temp.k('u2'))) like 'P0001:%';
   assert exists (select from auditoria.cambios c where c.tabla = 'public.esperas_de_cama'
-                    and c.operacion = 'U' and c.despues ->> 'ubicacion' = 'Pasillo 1'
+                    and c.operacion = 'U' and c.despues ->> 'detalle' = 'Pasillo 1'
                     and c.personal_declarado_id = '00000000-0000-0000-0000-0000000182c1');
 end $$;
 

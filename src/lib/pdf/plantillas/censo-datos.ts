@@ -144,9 +144,9 @@ export interface PacienteCenso {
    */
   camaLiberada?: string | null;
   /**
-   * Sin cama del servicio, esperando en otro lugar (p. ej. Urgencias): se imprime en la celda de
-   * la cama ("URG", el texto libre y las horas de espera) y la fila va al grupo «En espera de
-   * cama». null o ausente: sin dato de espera (un paciente sin cama sigue en ese grupo).
+   * Espera cama (0193, 0410): se imprime en la celda de la cama ("URG" o "REC", el detalle y las
+   * horas de espera) y la fila va al grupo «Esperando cama». null o ausente: sin dato de espera
+   * (un paciente sin cama sigue en ese grupo).
    */
   espera?: EsperaDeCama | null;
   /**
@@ -175,9 +175,9 @@ export interface PacienteCenso {
   tercerNivel: { fecha: string | null; folio: string | null } | null;
 }
 
-/** Lugar donde espera cama un paciente sin cama del servicio. */
+/** Dónde espera cama un paciente del servicio (0410). */
 export interface EsperaDeCama {
-  /** Clave corta del lugar: "URG". */
+  /** Clave corta del lugar: "URG", "REC" o lo escrito en «otro». */
   lugar: string;
   /** Texto libre (pasillo, cubículo…); null si no se escribió. */
   detalle: string | null;

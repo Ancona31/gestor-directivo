@@ -6,7 +6,8 @@
 -- Qué hace:
 --   * Internados de la demo (NSS 99CC7NNNNN, de cualquier corrida): «Retirar por error» (el jefe):
 --     egreso «registro inválido», no cuentan en censo, ocupación, indicadores ni reingresos. Su
---     salida de la unidad abierta, si la hay, se cierra sola con ese egreso.
+--     salida de la unidad abierta, si la hay, se cierra sola con ese egreso; igual su espera de
+--     cama abierta, en urgencias o en recuperación (0410).
 --   * Médicos de base y residentes de la demo (matrículas 998000xx y 998100xx): baja lógica
 --     (activo = false, como «Dar de baja» en Jefatura): salen del rol, de las guardias del día y de
 --     las listas; se conservan las filas.
@@ -128,6 +129,15 @@ begin
     perform app.fn_guardia_activa(v_id, false);
     n_gua := n_gua + 1;
   end loop;
+
+  -- Ninguna espera de cama de la demo queda abierta (urgencias ni recuperación, 0410).
+  if exists (select from public.esperas_de_cama w
+               join public.estancias e on e.id = w.estancia_id
+               join public.pacientes p on p.id = e.paciente_id
+              where w.servicio_id = (select servicio from demo_ctx) and w.hasta is null
+                and p.nss ~ '^99[0-9]{2}7[0-9]{5}$') then
+    raise exception 'Quedó abierta una espera de cama de la demo';
+  end if;
 
   raise notice 'Demo retirada: % pacientes, % personas, % camas, % guardias', n_pac, n_per, n_cam, n_gua;
 end $$;

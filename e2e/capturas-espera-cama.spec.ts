@@ -31,9 +31,9 @@ const uuid = (x: string) => {
   if (!/^[0-9a-f-]{36}$/.test(x)) throw new Error("id inválido");
   return x;
 };
-function esperaDesdeHace(estanciaId: string, horas: number, ubicacion = "URG") {
+function esperaDesdeHace(estanciaId: string, horas: number, detalle = "") {
   psql(`update public.esperas_de_cama set desde = now() - interval '${Number(horas)} hours',
-               ubicacion = '${ubicacion.replace(/'/g, "")}'
+               detalle = nullif('${detalle.replace(/'/g, "")}', '')
          where estancia_id = '${uuid(estanciaId)}' and hasta is null`);
 }
 
@@ -88,8 +88,14 @@ for (const [ancho, alto, tema] of [
     await foto(page, n("02-censo-espera"));
     if (ancho === 1440) {
       // Escritorio: el filtro «Estado › En espera de cama» (el más antiguo primero).
-      await page.locator("button:visible", { hasText: /^Estado$/ }).first().click();
-      await page.getByRole("menuitem", { name: /En espera de cama/ }).first().click();
+      await page
+        .locator("button:visible", { hasText: /^Estado$/ })
+        .first()
+        .click();
+      await page
+        .getByRole("menuitem", { name: /Espera cama/ })
+        .first()
+        .click();
       await page.waitForTimeout(300);
       await foto(page, n("03-censo-filtro-espera"));
     }
@@ -109,7 +115,7 @@ for (const [ancho, alto, tema] of [
     await expect(cifra).toBeVisible({ timeout: 20_000 });
     await foto(page, n("06-hoy-espera"));
     await cifra.click();
-    await expect(page.getByRole("dialog", { name: /En espera de cama/ })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: /Esperando cama/ })).toBeVisible();
     await foto(page, n("07-hoy-lista-espera"));
 
     // Entrega: la portada de ingresos con dónde y cuánto.

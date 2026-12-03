@@ -9,6 +9,7 @@ import {
   type NombreIcono,
 } from "@/componentes/ui";
 import type { GuardiaEn } from "@/lib/datos/guardias";
+import { desgloseEspera } from "@/lib/dominio/censo";
 import { textoAusencia } from "@/lib/dominio/plantilla";
 import {
   cuandoCorto,
@@ -263,9 +264,17 @@ function BloquePiso({ t, fallas }: { t: DatosDelTablero; fallas: FallasTablero }
     { n: c.enPiso, color: "var(--color-sistema-azul)", texto: "en piso" },
     { n: c.prestadas, color: "var(--color-sistema-morado)", texto: "en cama prestada" },
     { n: c.enUrgencias, color: "var(--color-sistema-naranja)", texto: "en urgencias" },
+    // 0410: espera cama fuera de urgencias, aparte (cuenta en la carga).
+    { n: c.enRecuperacion, color: "var(--color-sistema-amarillo)", texto: "en recuperación" },
+    {
+      n: c.enOtroLugar,
+      color: "var(--color-sistema-amarillo)",
+      texto: "esperan cama en otro lugar",
+    },
   ].filter((b) => b.n > 0);
+  const desglose = desgloseEspera(t.espera.porLugar);
   const graves = t.graves;
-  const camasGraves = graves.map((g) => g.cama ?? "sin cama");
+  const camasGraves = graves.map((g) => g.cama ?? "espera cama");
   const porProgramar = t.porProgramar.listos + t.porProgramar.lesFalta;
   const maxCarga = Math.max(1, ...t.carga.map((x) => x.pacientes));
 
@@ -368,9 +377,14 @@ function BloquePiso({ t, fallas }: { t: DatosDelTablero; fallas: FallasTablero }
             detalle={
               !t.espera.total
                 ? "Nadie"
-                : t.espera.mucho
-                  ? `${t.espera.mucho} ${t.espera.mucho === 1 ? "pasa" : "pasan"} de ${t.espera.umbralHoras} h`
-                  : `ninguno pasa de ${t.espera.umbralHoras} h`
+                : [
+                    desglose,
+                    t.espera.mucho
+                      ? `${t.espera.mucho} ${t.espera.mucho === 1 ? "pasa" : "pasan"} de ${t.espera.umbralHoras} h`
+                      : `ninguno pasa de ${t.espera.umbralHoras} h`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
             }
           />
         </>

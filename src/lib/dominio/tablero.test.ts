@@ -211,7 +211,11 @@ describe("tablero del servicio", () => {
 
   it("esperando cama (0193) y carga real: a cargo ÷ censables, con su desglose", () => {
     // generado_en de hoyVacio: 2026-11-30 19:40Z.
-    const espera = (desde: string, ubicacion = "URG") => ({ id: desde, ubicacion, desde });
+    const espera = (
+      desde: string,
+      detalle: string | null = null,
+      lugar: "urgencias" | "recuperacion" = "urgencias",
+    ) => ({ id: desde, lugar, detalle, desde });
     const censo = censoCon([
       filaPrueba({ estancia_id: "a", cama: "101" }),
       filaPrueba({ estancia_id: "b", cama: "MI-2", cama_ajena: true }),
@@ -221,7 +225,12 @@ describe("tablero del servicio", () => {
         espera_cama: espera("2026-11-30T00:40:00Z", "Pasillo 1"),
         paciente: { ...filaPrueba().paciente, nombre: "Paciente Prueba Antiguo" },
       }),
-      filaPrueba({ estancia_id: "d", cama: null, espera_cama: espera("2026-11-30T18:40:00Z") }),
+      // 0410: uno en recuperación (se cuenta aparte; el umbral del aviso es el mismo).
+      filaPrueba({
+        estancia_id: "d",
+        cama: null,
+        espera_cama: espera("2026-11-30T18:40:00Z", null, "recuperacion"),
+      }),
     ]);
     // Lo que da la base para esas filas (0243): 1 propia, 1 prestada, 2 esperando.
     const t = armarTablero(
@@ -232,7 +241,8 @@ describe("tablero del servicio", () => {
           camas_censables: 2,
           porcentaje: 50,
           sobreocupacion: 100,
-          en_espera_cama: 2,
+          en_espera_cama: 1,
+          en_espera_recuperacion: 1,
           pacientes: 4,
           carga_real: 4,
           carga_real_pct: 200,
@@ -247,7 +257,14 @@ describe("tablero del servicio", () => {
       [],
       new Map(),
     );
-    expect(t.espera).toMatchObject({ total: 2, mucho: 1, umbralHoras: 8 });
+    expect(t.espera).toMatchObject({
+      total: 2,
+      mucho: 1,
+      umbralHoras: 8,
+      porLugar: { urgencias: 1, recuperacion: 1, otro: 0 },
+    });
+    // El indicador (y la cifra «en urgencias») cuenta solo a los de urgencias.
+    expect(t.ocupacion.enEspera).toBe(1);
     expect(t.espera.masAntiguo).toMatchObject({
       estanciaId: "c",
       nombre: "Paciente Prueba Antiguo",
@@ -258,7 +275,9 @@ describe("tablero del servicio", () => {
       aCargo: 4,
       enPiso: 1,
       prestadas: 1,
-      enUrgencias: 2,
+      enUrgencias: 1,
+      enRecuperacion: 1,
+      enOtroLugar: 0,
       fueraSinCama: 0,
       camasPropias: { ocupadas: 1, censables: 2, porcentaje: 50 },
     });

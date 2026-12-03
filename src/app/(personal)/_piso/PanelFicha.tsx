@@ -90,7 +90,11 @@ export function PanelFicha({
         ancho={ANCHO_INSPECTOR}
         arriba={arriba}
         titulo={p?.paciente.nombre ?? ""}
-        subtitulo={p ? `${textoCama(p.cama, camaAjena(p))} · ${lineaIdentidad(p)}` : ""}
+        subtitulo={
+          p
+            ? `${textoCama(p.cama, camaAjena(p), p.espera_cama, !!p.fuera)} · ${lineaIdentidad(p)}`
+            : ""
+        }
         acciones={copiar}
       >
         {p ? (

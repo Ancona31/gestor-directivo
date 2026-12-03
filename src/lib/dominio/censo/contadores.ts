@@ -28,6 +28,7 @@ export interface ContadoresEncabezado {
   /** A cargo del servicio, incluidos los que están en cama de otro servicio. */
   hospitalizados: number;
   enCamaAjena: number;
+  /** Espera cama, en cualquier lugar (urgencias, recuperación u otro; 0410). */
   enEsperaDeCama: number;
   /** Fuera de la unidad sin cama (se liberó): no ocupa cama ni la espera mientras está fuera. */
   fueraSinCama: number;
@@ -83,7 +84,7 @@ export function contadoresEncabezado(
   return {
     hospitalizados,
     enCamaAjena: oc.enCamaAjena,
-    enEsperaDeCama: oc.enUrgencias,
+    enEsperaDeCama: oc.esperanCama,
     fueraSinCama: oc.fueraSinCama,
     ingresos: base.ingresos,
     egresos: base.egresos,
