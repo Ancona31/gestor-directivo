@@ -156,6 +156,14 @@ begin
             and descripcion ilike '%vencieron%') = 1, 'laboratorios vencidos que renacen';
   assert (select count(*) from public.cirugias where estado = 'realizada') >= 7, 'cirugías realizadas';
   assert (select count(*) from public.incapacidades) = 1, 'incapacidad';
+  -- Prioritarios del jefe (0380, h1): tres activos, uno dirigido con nota, uno que ya realerta.
+  assert (select count(*) from public.pendiente_prioridades pr join public.pendientes x on x.id = pr.pendiente_id
+           where pr.retirada_en is null and x.estado = 'abierto') = 3, 'tres prioritarios del jefe';
+  assert (select count(*) from public.pendiente_prioridades where nota = 'antes del pase') = 1, 'uno con nota';
+  assert (select count(*) from public.pendiente_asignaciones where origen = 'jefe' and retirada_en is null) = 1,
+    'uno dirigido a un residente';
+  assert (select count(*) from public.pendiente_prioridades where marcada_en < now() - interval '2 hours') = 1,
+    'uno que ya lleva más de dos horas (realerta)';
   -- Carga por tratante desigual: el que más tiene, al menos el triple que el que menos (con alguno).
   select jsonb_object_agg(medico_tratante_id, n) into c from (
     select medico_tratante_id, count(*) n from public.estancias where egreso_en is null group by 1) x;
@@ -209,6 +217,7 @@ begin
   assert (select count(*) from public.personal where activo) = 3, 'solo quedan jefe, su médico y su residente';
   assert (select count(*) from public.camas where activa) = 5, 'solo las camas del jefe (301, 302, 303, 101, 102)';
   assert (select count(*) from public.guardias where activa) = 2, 'solo las guardias del jefe (A y B)';
+  assert not exists (select from public.pendiente_prioridades where retirada_en is null), 'prioritarios de la demo';
   assert not exists (select from privado.segundo_factor_sesiones), 'segundo factor inventado';
 end $$;
 SQL

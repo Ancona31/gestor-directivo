@@ -139,19 +139,24 @@ const ORDEN_TIPO = new Map(Object.keys(ETIQUETA_PENDIENTE).map((t, i) => [t, i])
  * Pendientes abiertos legibles, del más antiguo al más nuevo y, si nacieron juntos, en el orden
  * del catálogo; el de programar dice si está listo o condicionado.
  */
-function pendientes(p: PacienteDelCenso): string[] {
+function pendientes(p: PacienteDelCenso, prioritarios = false): string[] {
   const programar = textoProgramar(p);
-  return p.pendientes
-    .map((x, i) => ({
-      x,
-      texto: x.tipo === "programar_cirugia" && programar ? programar : p.pendientesTexto[i],
-    }))
-    .sort(
-      (a, b) =>
-        Date.parse(a.x.nacio_en ?? a.x.creado_en) - Date.parse(b.x.nacio_en ?? b.x.creado_en) ||
-        (ORDEN_TIPO.get(a.x.tipo) ?? 99) - (ORDEN_TIPO.get(b.x.tipo) ?? 99),
-    )
-    .map((y) => y.texto);
+  return (
+    p.pendientes
+      .map((x, i) => ({
+        prioritario: Boolean(x.prioritario),
+        x,
+        texto: x.tipo === "programar_cirugia" && programar ? programar : p.pendientesTexto[i],
+      }))
+      // Los prioritarios del jefe van aparte (primero, con su marca); el resto, como siempre.
+      .filter((y) => y.prioritario === prioritarios)
+      .sort(
+        (a, b) =>
+          Date.parse(a.x.nacio_en ?? a.x.creado_en) - Date.parse(b.x.nacio_en ?? b.x.creado_en) ||
+          (ORDEN_TIPO.get(a.x.tipo) ?? 99) - (ORDEN_TIPO.get(b.x.tipo) ?? 99),
+      )
+      .map((y) => y.texto)
+  );
 }
 
 export function pacienteImpreso(
@@ -218,6 +223,7 @@ export function pacienteImpreso(
     sinAlergiasConocidas: p.paciente.sin_alergias_conocidas,
     anticoagulante: p.anticoagulante ? (p.anticoagulante_detalle ?? "") : null,
     pendientes: pendientes(p),
+    prioritarios: pendientes(p, true),
     laboratorios: {
       hb: lab(p.labs.hb),
       tp: lab(p.labs.tp),

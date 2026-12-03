@@ -5,7 +5,7 @@ import { Reiniciable } from "@/componentes/censo/salidas/EmbudosSalida";
 import { EntregaGuardia } from "@/componentes/censo/salidas/EntregaGuardia";
 import { leerEgresosDeLaGuardia, leerEntregaDeGuardia } from "@/lib/datos/censo";
 import { leerGuardiaEn, leerUltimaEntrega, relevoDeLaEntrega } from "@/lib/datos/guardias";
-import { capturaDeLaPeticion, leerQuien } from "../../_piso/datos";
+import { capturaDeLaPeticion, cargarPrioritarios, leerQuien } from "../../_piso/datos";
 
 export const metadata: Metadata = { title: "Entrega de guardia" };
 
@@ -29,7 +29,7 @@ export default function PaginaEntrega() {
 
 async function Contenido() {
   const { cliente } = await capturaDeLaPeticion();
-  const [quien, entrega, guardia, egresos, ultima] = await Promise.all([
+  const [quien, entrega, guardia, egresos, ultima, prioritarios] = await Promise.all([
     leerQuien(),
     leerEntregaDeGuardia(cliente).catch(() => null),
     // De guardia a guardia (0185): la que entrega y la que recibe según la rotación (app.guardia_en).
@@ -38,6 +38,8 @@ async function Contenido() {
     leerEgresosDeLaGuardia(cliente).catch(() => null),
     // Historial fuera del horario: la última entrega cerrada y su acuse (0330).
     leerUltimaEntrega(cliente).catch(() => null),
+    // Prioritarios del jefe abiertos (0380): encabezan la entrega.
+    cargarPrioritarios(),
   ]);
   if (!entrega)
     return (
@@ -56,6 +58,7 @@ async function Contenido() {
         esJefe={quien.esJefe}
         egresos={egresos}
         ultima={ultima}
+        prioritarios={prioritarios.activos}
       />
     </Reiniciable>
   );

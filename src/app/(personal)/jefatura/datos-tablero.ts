@@ -1,4 +1,5 @@
-import { leerCensoCrudo, leerHoyEnElPiso } from "@/lib/datos/censo";
+import { leerCensoCrudo, leerHoyEnElPiso, leerPrioritariosDelJefe } from "@/lib/datos/censo";
+import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
 import { leerEntregasRecientes } from "@/lib/datos/entregas-recientes";
 import { leerGuardiaYVentana, type GuardiaEn } from "@/lib/datos/guardias";
 import type { CensoCrudo, HoyEnElPisoCrudo } from "@/lib/dominio/censo";
@@ -26,6 +27,8 @@ export interface DatosTablero {
   guardia: GuardiaEn | null;
   /** Entregas «No se entregó» del mes por guardia (0222); null si no se pudo leer (no se muestra). */
   noHechas: EntregasNoHechasMes | null;
+  /** «Mis prioritarios» (0380): abiertos, hechos del día y el mes; null si no se pudo leer. */
+  prioritarios: LecturaPrioritarios | null;
   /** Lecturas que fallaron: su bloque dice «No se pudo leer» con «Reintentar»; el resto se ve. */
   fallas: FallasTablero;
 }
@@ -93,18 +96,21 @@ async function leerEntregasNoHechas(
  */
 export async function leerTablero(): Promise<DatosTablero> {
   const { cliente } = await jefeDeLaPeticion();
-  const [{ servicio }, hoy, censo, entregas, accesos, guardia, noHechas] = await Promise.all([
-    leerServicio(),
-    leerHoyEnElPiso(cliente).catch(() => null),
-    leerCensoCrudo(cliente).catch(() => null),
-    leerEntregasRecientes(cliente, 2).catch((): EntregaTablero[] | null => null),
-    leerAvisosAcceso().catch(() => null),
-    leerGuardiaYVentana(cliente, undefined, true)
-      .then((g) => ({ ok: true as const, g: g.guardia }))
-      .catch(() => ({ ok: false as const, g: null })),
-    // La cuenta del mes se calcula al leer (0222); si falla, la línea no se muestra.
-    leerEntregasNoHechas(cliente),
-  ]);
+  const [{ servicio }, hoy, censo, entregas, accesos, guardia, noHechas, prioritarios] =
+    await Promise.all([
+      leerServicio(),
+      leerHoyEnElPiso(cliente).catch(() => null),
+      leerCensoCrudo(cliente).catch(() => null),
+      leerEntregasRecientes(cliente, 2).catch((): EntregaTablero[] | null => null),
+      leerAvisosAcceso().catch(() => null),
+      leerGuardiaYVentana(cliente, undefined, true)
+        .then((g) => ({ ok: true as const, g: g.guardia }))
+        .catch(() => ({ ok: false as const, g: null })),
+      // La cuenta del mes se calcula al leer (0222); si falla, la línea no se muestra.
+      leerEntregasNoHechas(cliente),
+      // «Mis prioritarios» (0380), en la franja «Solo tú lo resuelves»; si falla, la celda no sale.
+      leerPrioritariosDelJefe(cliente).catch(() => null),
+    ]);
   const ahora = hoy?.generado_en ?? censo?.generado_en ?? new Date().toISOString();
   const tablero = armarTablero(hoy ?? hoyVacio(ahora), censo ?? censoVacio(ahora), [], new Map());
   return {
@@ -114,6 +120,7 @@ export async function leerTablero(): Promise<DatosTablero> {
     accesos,
     guardia: guardia.g,
     noHechas,
+    prioritarios,
     fallas: {
       censo: !censo,
       hoy: !hoy,

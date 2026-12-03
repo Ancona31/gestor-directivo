@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Esqueleto, Pantalla } from "@/componentes/ui";
 import { MarcoBloques } from "@/componentes/navegacion/MarcoBloques";
 import { RUTA_MI_ACCESO } from "@/lib/acceso/rutas-acceso";
 import { ContadorEngrane } from "../jefatura/_componentes/Contadores";
-import type { Quien } from "./datos";
+import { cargarPrioritarios, cargarVersionPrioritarios, type Quien } from "./datos";
+import { VigiaPrioritarios } from "./Prioritarios";
 import { fechaLarga } from "./formato";
 
 /**
@@ -37,7 +38,25 @@ export function MarcoPiso({
       denso={denso}
     >
       {children}
+      {/* Aviso de prioritarios del jefe (hoja con «Enterado») y sondeo ligero de su versión. */}
+      {quien ? (
+        <Suspense fallback={null}>
+          <AvisosDelPiso />
+        </Suspense>
+      ) : null}
     </MarcoBloques>
+  );
+}
+
+async function AvisosDelPiso() {
+  const [lectura, version] = await Promise.all([cargarPrioritarios(), cargarVersionPrioritarios()]);
+  return (
+    <VigiaPrioritarios
+      version={version}
+      avisos={lectura.avisos}
+      activos={lectura.activos}
+      ahora={lectura.generadoEn || new Date().toISOString()}
+    />
   );
 }
 

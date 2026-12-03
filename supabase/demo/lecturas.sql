@@ -20,7 +20,8 @@ declare
   o int := 0;
   q text;
   nombres text[] := array['censo_del_dia', 'hoy_en_el_piso', 'programacion_servicio', 'pendientes_antiguos',
-                          'entrega_de_guardia', 'guardia_en'];
+                          'entrega_de_guardia', 'guardia_en', 'asignaciones_de_pendientes', 'prioritarios',
+                          'prioritarios_del_jefe', 'prioritarios_version'];
 begin
   foreach q in array nombres loop
     o := o + 1;
@@ -40,6 +41,9 @@ begin
                                      case when jsonb_typeof(r) = 'array' then r else coalesce(r -> 'pendientes', '[]') end)::text || ' pendientes'
                                    when 'entrega_de_guardia' then (select string_agg(x ->> 'clave' || ' ' || coalesce(jsonb_array_length(x -> 'pacientes'), 0), ', ')
                                                                      from jsonb_array_elements(r -> 'secciones') x)
+                                   when 'prioritarios' then jsonb_array_length(r -> 'activos')::text || ' activos'
+                                   when 'prioritarios_del_jefe' then jsonb_array_length(r -> 'activos')::text || ' activos, '
+                                     || jsonb_array_length(r -> 'del_dia')::text || ' del día'
                                    else null end);
   end loop;
 end $$;

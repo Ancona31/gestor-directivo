@@ -1,0 +1,202 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { Alerta, Boton, Campo, Modal } from "@/componentes/ui";
+import {
+  crearPrioritarioAccion,
+  marcarPrioritarioAccion,
+  prepararPrioritarioAccion,
+  quitarPrioridadAccion,
+} from "./acciones-prioritarios";
+import type { ResidenteParaPedir } from "./residentes-para-asignar";
+import { usePiso } from "./contexto";
+import { ParaResidente } from "./PedirPendiente";
+
+/**
+ * Lo que hace el jefe (o su suplente) desde la ficha (0380):
+ *  - «Agregar pendiente prioritario»: escribe el pendiente y queda prioritario (y «del jefe»);
+ *  - «Marcar como prioritario» un pendiente abierto, del tipo y origen que sea;
+ *  - «Quitar prioridad»: el pendiente sigue abierto como uno más.
+ * Opcionalmente lo dirige a un residente (la guardia de ahora primero) o lo deja «a quien lo tome».
+ * Al confirmar, el aviso le recuerda cuántos prioritarios tiene abiertos (sin tope duro).
+ */
+export type ObjetivoPrioritario =
+  { tipo: "marcar"; pendienteId: string; texto: string } | { tipo: "crear"; estanciaId: string };
+
+export function HojaPrioritario({
+  objetivo,
+  paciente,
+  alCerrar,
+}: {
+  objetivo: ObjetivoPrioritario | null;
+  paciente: string;
+  alCerrar: () => void;
+}) {
+  const piso = usePiso();
+  const abierto = objetivo !== null;
+  const [residentes, setResidentes] = useState<ResidenteParaPedir[]>([]);
+  const [para, setPara] = useState<string | null>(null);
+  const [nota, setNota] = useState("");
+  const [texto, setTexto] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, iniciar] = useTransition();
+  // Una clave por apertura: un doble toque o un reintento no duplican nada.
+  const clave = useRef<string>("");
+
+  useEffect(() => {
+    if (!abierto) return;
+    clave.current = crypto.randomUUID();
+    let vigente = true;
+    void prepararPrioritarioAccion()
+      .catch(() => null)
+      .then((r) => {
+        if (!vigente) return;
+        setPara(null);
+        setNota("");
+        setTexto("");
+        setError(null);
+        setResidentes(r && r.ok ? r.valor.residentes : []);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [abierto]);
+
+  const crear = objetivo?.tipo === "crear";
+  const listo = crear ? texto.trim().length > 0 : true;
+
+  function guardar() {
+    if (!objetivo || !listo) return;
+    const opciones = { nota: nota.trim() || null, para, clave: clave.current };
+    const elegido = residentes.find((r) => r.id === para) ?? null;
+    iniciar(async () => {
+      const r =
+        objetivo.tipo === "crear"
+          ? await crearPrioritarioAccion(objetivo.estanciaId, { texto }, opciones)
+          : await marcarPrioritarioAccion(objetivo.pendienteId, opciones);
+      if (!r.ok) {
+        if (r.sesionVencida) piso.revisar(r);
+        setError(r.error);
+        return;
+      }
+      const n = r.valor.activos;
+      piso.avisar({
+        titulo: elegido ? `Prioritario para ${elegido.nombre}` : "Marcado como prioritario",
+        mensaje: `Tienes ${n} ${n === 1 ? "prioritario abierto" : "prioritarios abiertos"} · se avisa a todos los residentes`,
+        icono: "bandera",
+        tono: "rojo",
+      });
+      alCerrar();
+    });
+  }
+
+  return (
+    <Modal
+      abierto={abierto}
+      alCerrar={alCerrar}
+      titulo={crear ? "Agregar pendiente prioritario" : "Marcar como prioritario"}
+      descripcion={
+        objetivo?.tipo === "marcar"
+          ? `${objetivo.texto} · ${paciente} · a la brevedad: se avisa a todos y se realerta cada hora`
+          : `${paciente} · a la brevedad: se avisa a todos y se realerta cada hora`
+      }
+      tamano="chico"
+      cerrarConVelo={!texto && !nota}
+      acciones={
+        <>
+          <Boton
+            onClick={guardar}
+            cargando={guardando}
+            disabled={!listo}
+            data-confirmar-prioritario=""
+          >
+            {crear ? "Agregar prioritario" : "Marcar prioritario"}
+          </Boton>
+          <Boton variante="gris" onClick={alCerrar}>
+            Cancelar
+          </Boton>
+        </>
+      }
+    >
+      <form
+        className="flex flex-col gap-3 pb-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          guardar();
+        }}
+      >
+        {crear ? (
+          <Campo
+            etiqueta="Pendiente"
+            placeholder="Ej. Solicitar interconsulta a Hematología"
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            maxLength={300}
+            autoFocus
+            error={error ?? undefined}
+          />
+        ) : null}
+        <ParaResidente
+          residentes={residentes}
+          para={para}
+          alElegir={setPara}
+          deshabilitado={guardando}
+          textoNadie="A quien lo tome"
+        />
+        <Campo
+          etiqueta="Nota (opcional)"
+          placeholder="Ej. antes del pase"
+          value={nota}
+          onChange={(e) => setNota(e.target.value)}
+          maxLength={140}
+          error={!crear ? (error ?? undefined) : undefined}
+        />
+      </form>
+    </Modal>
+  );
+}
+
+/** «Quitar prioridad» (jefe): confirma, porque volver a marcar empieza un reloj nuevo. */
+export function QuitarPrioridad({ prioridadId, texto }: { prioridadId: string; texto: string }) {
+  const piso = usePiso();
+  const [abierto, setAbierto] = useState(false);
+  const [, iniciar] = useTransition();
+  return (
+    <>
+      <button
+        type="button"
+        data-quitar-prioridad={prioridadId}
+        onClick={() => setAbierto(true)}
+        className="boton-resorte inline-flex h-8 shrink-0 items-center rounded-full px-2.5 text-pie font-semibold text-acento"
+      >
+        Quitar prioridad
+      </button>
+      <Alerta
+        abierto={abierto}
+        alCerrar={() => setAbierto(false)}
+        titulo="¿Quitar la prioridad?"
+        mensaje={`${texto} sigue abierto como un pendiente más. Si lo vuelves a marcar, su reloj empieza de nuevo.`}
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setAbierto(false) },
+          {
+            etiqueta: "Quitar prioridad",
+            estilo: "destructiva",
+            alElegir: () => {
+              setAbierto(false);
+              iniciar(async () => {
+                const r = await quitarPrioridadAccion(prioridadId);
+                if (piso.revisar(r))
+                  piso.avisar({
+                    titulo: "Ya no es prioritario",
+                    mensaje: texto,
+                    icono: "bandera",
+                    tono: "acento",
+                  });
+              });
+            },
+          },
+        ]}
+      />
+    </>
+  );
+}

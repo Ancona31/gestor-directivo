@@ -26,6 +26,13 @@ Lint, tipos, 229 pruebas, build, E2E, 3 verificadores y 16 baterías de base de 
 - Supabase local con Docker; canje del enlace, elegir nombre, proxy de sesión.
 - Sistema de diseño v1, calendario y rejilla de quirófano, motor de PDF con plantillas de censo y hoja de programación quirúrgica.
 
+## Estado al 2 dic (cierre del día): tablero por bloques, Resumen de piso y censo con vista previa en staging
+
+- PR 29 fusionado; staging en `738fd2c`; migraciones aplicadas hasta **0370** (0360 estilo del censo impreso, 0370 pendientes antiguos para el personal). Humo OK. Ya no quedan ramas de escritores sin integrar (salvo `f2-festivos-y-dominio-quirofano`, en espera).
+- «Hoy en el piso» se llama ahora **«Resumen de piso»** (ruta `/hoy` sin cambio). Tablero del servicio = visión global en cuatro bloques. Reportes: `docs/estado/reportes/g1-censo-impresion-y-burbuja.md`, `g2-tablero-y-resumen-de-piso.md`.
+- **Siguiente, ya decidido y sin lanzar:** (1) prioritarios del jefe, etapa 1 de la pendientera (renumerar migraciones después de 0370; punto de extensión ya en la tarjeta «Ahora» y en «Solo tú lo resuelves»); (2) los siete formatos imprimibles + pantalla «Identidad de la unidad» (logo, institución, unidad, delegación/ciudad; la plantilla del censo ya tiene el hueco); (3) paquete 8 de la mesa.
+- Música del embudo inicial: Ángel quiere la radio de YouTube «Hyperfocus Night Office»; el crédito no basta y el reproductor incrustado no puede ser solo audio ni sonar sin un toque. Pendiente: que Ángel lea la descripción del video (licencia) o se busquen pistas libres del mismo estilo.
+
 ## Estado al 2 dic (noche): segunda tanda de mejoras de Piso en staging
 
 - PR 27 (13 defectos de la mesa) y PR 28 (Hoy en el piso B, entrega clínica, embudos cortos, censo «Mis pacientes») fusionados; staging en `5c892c3`; migraciones aplicadas hasta **0352**. Humo OK.
