@@ -1,18 +1,38 @@
 # p2 · Modo pase de visita
 
-Rama `p2-pase-de-visita`, fusionada con `origin/foundation` f34e893. Trae a1 («¿Para un residente?» y
-«Prioritario» en «Agregar pendiente», `useLlevarAlPendiente`, `?pendiente=` en el censo) y v2 de
-valoraciones (0460–0466, demo corrida 8).
-
-Fusión:
-
-- Único choque: `supabase/demo/EJECUTAR`. Queda `corrida=9`.
-- `sembrar.sql` y las listas blancas de `999_guardas_globales.sql` se unieron solas.
-- `src/tipos/bd.ts`: con todas las migraciones aplicadas (`supabase db reset`), el generador da
-  exactamente el archivo fusionado (`tipos:bd:verificar` ✓). Cubre la
-Pieza 1 (V1–V4) de `docs/propuestas/pase-de-visita-modo-pendientes-y-secciones.md`, con la maqueta
-`docs/maquetas/pase-de-visita-y-modo-pendientes.html` y las decisiones del 3 dic
+Cubre la Pieza 1 (V1–V4) de `docs/propuestas/pase-de-visita-modo-pendientes-y-secciones.md`, con
+la maqueta `docs/maquetas/pase-de-visita-y-modo-pendientes.html` y las decisiones del 3 dic
 (`docs/decisiones/2026-12-03-cierre-de-piso.md`: pase personal, camino A de §2.10).
+
+Rama `p2-pase-de-visita`, fusionada con `origin/foundation` 434da98. Trae:
+
+- a1: «¿Para un residente?» y «Prioritario» en «Agregar pendiente», `useLlevarAlPendiente` y
+  `?pendiente=` en el censo.
+- v2 de valoraciones: 0460–0466, demo corrida 8.
+- s1: secciones plegadas del Resumen de piso.
+- d1: arreglo de la demo.
+
+Fusiones:
+
+- **f34e893** (v2):
+  - Único choque: `supabase/demo/EJECUTAR`. Queda `corrida=9`.
+  - `sembrar.sql` y las listas blancas de `999_guardas_globales.sql` se unieron solas.
+  - `src/tipos/bd.ts`: con todas las migraciones aplicadas, el generador da exactamente el
+    archivo fusionado.
+- **434da98** (s1 y d1): chocaron `HoyEnElPiso.tsx` y `hoy/page.tsx`. Se conservó todo:
+  - Las secciones plegadas de s1, tal como están.
+  - El botón «Pase» en la barra.
+  - «Continuar en la X» a la vista, arriba y fuera de toda sección; el e2e lo comprueba.
+  - La línea del jefe dentro de «Cómo va la guardia».
+  - La línea plegada de esa sección suma «pase X de N vistos». Las cifras salen de la misma
+    función que la línea de adentro (`cifrasPaseGuardia` en `src/lib/dominio/pase/pase.ts`), para
+    que coincidan. Se agregó un parámetro opcional `pase` a `resumenGuardia`
+    (`src/lib/dominio/hoy/secciones.ts`), con su prueba en `secciones.test.ts`; sin él, la línea
+    queda como la dejó s1. Como toda parte de s1, se corta por ancho y queda completa en el
+    `title`.
+  - Demo 7e más robusta ante el reloj: los vistos de ayer solo van a pacientes ya internados al
+    empezar el día de guardia de ayer, a las 08:00 de ese día en la zona de la unidad. Así ninguno
+    queda antes del ingreso ni en el futuro, a cualquier hora del CI.
 
 - Migración: 0480 (rango 0480–0489).
 - Prueba SQL: `supabase/tests/480_pase_de_visita.sql`, con dos unidades.
@@ -158,22 +178,23 @@ Cambios en archivos compartidos, mínimos:
 - `bloques.ts`: el destino.
 - `censo/lectura.ts`: los vistos en el Registro.
 
-## 3. Verificación (sobre el árbol fusionado con f34e893)
+## 3. Verificación (sobre el árbol fusionado con 434da98)
 
 | Comando | Resultado |
 |---|---|
 | `npm run lint` | ✓ sin hallazgos |
 | `npm run tipos` | ✓ |
-| `npm run pruebas` | ✓ 105 archivos, 1120 pruebas |
+| `npm run pruebas` | ✓ 106 archivos, 1155 pruebas |
 | `npm run build` | ✓ |
 | `npm run formato:verificar` | ✓ |
-| `BASE_REF=origin/develop npm run verificar` | ✓ migraciones en orden, frontera, secretos, aislamiento (había un `"America/Merida"` en `pase.test.ts`; ahora usa `ZONA_HORARIA`) |
-| `BD_LOCAL=p2_pase npm run bd:todo` | ✓ 97 de 97, incluidas `460_valoracion_viva.sql`, `480_pase_de_visita.sql` y `999_guardas_globales.sql` |
-| `npm run supabase:probar` (pila propia, puerto 55822, tras `db reset`) | ✓ 97 de 97 |
-| `npm run tipos:bd:verificar` | ✓ `src/tipos/bd.ts` al día |
-| Demo local (`BD_LOCAL=p2_pase_demo npm run bd:demo`) | ✓ corrida 9 con los bloques de v2: 9 vistos de ayer y 3 de hoy; sembrar otra vez no duplica |
+| `BASE_REF=origin/develop npm run verificar` | ✓ migraciones en orden, frontera, secretos, aislamiento |
+| `BD_LOCAL=p2_pase npm run bd:todo` | ✓ 97 de 97 |
+| `scripts/probar-demo.sh` | ✓ siembra, resiembra idempotente, sin fechas futuras ni anteriores al ingreso, guardas 999, prueba 230, corrida nueva y retiro |
+| `BD_RELOJ_ACCION=demo scripts/bd-reloj.sh` (las cinco horas del CI) | ✓ 2026-12-03 07:02, 07:47 y 00:10; 2026-12-31 23:50; 2027-01-01 07:02 |
+| `scripts/bd-reloj.sh` (suite a las tres horas del CI) | ✓ 00:10 y 2026-12-31 23:50 en paralelo. 07:05 falló la primera vez porque el puerto de su Postgres desechable estaba ocupado (no arrancó). Repetida en otro puerto: ✓ 97 de 97 |
+| `supabase db reset` en la pila propia + `tipos:bd:verificar` | ✓ `src/tipos/bd.ts` al día |
 | `e2e/pase-de-visita.spec.ts` (Chromium) | ✓ 4 de 4 |
-| E2E completo, Chromium, `--trace off` | ✓ 346 pasan, 126 omitidas (las de WebKit), 0 fallan (28.9 min) |
+| E2E completo, Chromium, `--trace off` | ✓ 355 pasan, 126 omitidas (las de WebKit), 0 fallan (28.9 min) |
 
 Lo que cubre el e2e del pase:
 
