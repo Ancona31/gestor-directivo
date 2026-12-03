@@ -148,6 +148,34 @@ describe("operaciones: arman la llamada a app.fn_*", () => {
     expect(r.completado).toBeNull();
   });
 
+  it("agregado actualizado a propósito: primero se cambia (misma clave) y se ingresa con el nuevo", async () => {
+    const { cliente, llamadas } = clienteFalso((n) => ({
+      data:
+        n === "fn_ingresar_paciente"
+          ? { estancia_id: "e", paciente_id: "p", resultado: "creada", medico_tratante_id: null }
+          : { resultado: "actualizado", paciente_id: "p" },
+    }));
+    await ingresarPaciente(cliente, {
+      clave: "c",
+      nombre: "X",
+      via: "urgencias",
+      nss: "9900000001",
+      agregado: "1M1960OR",
+      agregadoNuevo: "1M1960PE",
+    });
+    expect(llamadas.map((l) => l.nombre)).toEqual([
+      "fn_actualizar_agregado",
+      "fn_ingresar_paciente",
+    ]);
+    expect(llamadas[0].args).toEqual({
+      p_clave_idempotencia: "c",
+      p_nss: "9900000001",
+      p_agregado: "1M1960OR",
+      p_agregado_nuevo: "1M1960PE",
+    });
+    expect(llamadas[1].args).toMatchObject({ p_clave_idempotencia: "c", p_agregado: "1M1960PE" });
+  });
+
   it("errores se lanzan como ErrorCenso", async () => {
     const { cliente } = clienteFalso(() => ({
       error: {

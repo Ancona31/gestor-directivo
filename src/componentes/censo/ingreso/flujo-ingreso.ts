@@ -360,6 +360,13 @@ export interface DatosEmbudoIngreso {
    * resumen). Sin esto, manda el guardado aunque `nombre` diga otra cosa (`nombreDe`).
    */
   corregirNombre?: boolean;
+  /**
+   * Agregado nuevo del conocido (cambio de régimen, muy raro; 0445): lo que se escribe en
+   * «Actualizar el agregado» (solo desde el resumen). `agregado` sigue siendo el guardado (dice
+   * quién es); el nuevo solo se usa con `actualizarAgregado`, que pone únicamente su botón.
+   */
+  agregadoNuevo?: string;
+  actualizarAgregado?: boolean;
   /** Campos que la lectura marcó dudosos, con su motivo. */
   dudosos: Partial<Record<"nombre" | "nss" | "agregado", string>>;
   nombre: string;
@@ -502,6 +509,8 @@ export function datosEnBlanco(
     ocr: false,
     conocido: null,
     corregirNombre: false,
+    agregadoNuevo: "",
+    actualizarAgregado: false,
     dudosos: {},
     nombre: "",
     nss: "",
@@ -597,14 +606,97 @@ export const nombreDe = (d: Pick<DatosEmbudoIngreso, "nombre" | "conocido" | "co
 
 export const esReingreso = (d: Pick<DatosEmbudoIngreso, "conocido">) => !!d.conocido?.egresoEn;
 
-/** Elegido (o reconocido por NSS y agregado): su identidad guardada llena el embudo. */
-export function conocerPaciente(d: DatosEmbudoIngreso, p: PacienteConocido): DatosEmbudoIngreso {
-  return { ...d, conocido: p, corregirNombre: false, nombre: p.nombre, agregado: p.agregado };
+/**
+ * Elegido (o reconocido por NSS y agregado): su identidad guardada llena el embudo. `tecleado`:
+ * el agregado que se escribió antes de confirmar «Es la misma persona»; queda solo como propuesta
+ * de «Actualizar el agregado» (no cambia nada si no se guarda a propósito).
+ */
+export function conocerPaciente(
+  d: DatosEmbudoIngreso,
+  p: PacienteConocido,
+  tecleado?: string,
+): DatosEmbudoIngreso {
+  return {
+    ...d,
+    conocido: p,
+    corregirNombre: false,
+    nombre: p.nombre,
+    agregado: p.agregado,
+    agregadoNuevo: tecleado ?? p.agregado,
+    actualizarAgregado: false,
+  };
 }
 
 /** Ya no es ese paciente (cambió el NSS o el agregado): su nombre guardado no se queda. */
 export function soltarConocido(d: DatosEmbudoIngreso): DatosEmbudoIngreso {
-  return { ...d, conocido: null, corregirNombre: false, nombre: "" };
+  return {
+    ...d,
+    conocido: null,
+    corregirNombre: false,
+    nombre: "",
+    agregadoNuevo: "",
+    actualizarAgregado: false,
+  };
+}
+
+// ── Familia: el NSS es por familia; el agregado distingue a cada persona ──────
+const AGREGADO = /^([1-6])([MF])(\d{4})(OR|ES|PE)$/;
+
+/**
+ * ¿Es probable que dos agregados distintos sean la misma persona? Mismo sexo y mismo año (cambió
+ * el dígito o el régimen), o un solo carácter distinto, o dos vecinos invertidos (1970 ↔ 1907).
+ */
+export function agregadosParecidos(a: string, b: string): boolean {
+  const x = a.toUpperCase();
+  const y = b.toUpperCase();
+  if (x === y || x.length !== 8 || y.length !== 8) return false;
+  const mx = AGREGADO.exec(x);
+  const my = AGREGADO.exec(y);
+  if (!mx || !my) return false;
+  if (mx[2] === my[2] && mx[3] === my[3]) return true;
+  const distintos: number[] = [];
+  for (let i = 0; i < 8; i++) if (x[i] !== y[i]) distintos.push(i);
+  if (distintos.length === 1) return true;
+  const [i, j] = distintos;
+  return distintos.length === 2 && j === i + 1 && x[i] === y[j] && x[j] === y[i];
+}
+
+/**
+ * El familiar ya guardado con un agregado casi igual al escrito (misma persona probable), o null.
+ * Con agregado idéntico no: ese ya se reconoce solo (`conciliarConocido`).
+ */
+export function familiarParecido(
+  agregado: string,
+  familia: readonly PacienteConocido[],
+): PacienteConocido | null {
+  const a = agregado.toUpperCase();
+  if (familia.some((f) => f.agregado === a)) return null;
+  return familia.find((f) => agregadosParecidos(a, f.agregado)) ?? null;
+}
+
+/** El agregado con el que se ingresa: el guardado, o el nuevo si se actualizó a propósito. */
+export const agregadoDe = (
+  d: Pick<DatosEmbudoIngreso, "agregado" | "conocido" | "agregadoNuevo" | "actualizarAgregado">,
+) =>
+  d.conocido && d.actualizarAgregado && agregadoOk(d.agregadoNuevo ?? "")
+    ? (d.agregadoNuevo ?? "").toUpperCase()
+    : d.agregado;
+
+/**
+ * Lo escrito en «Actualizar el agregado» se puede guardar: válido, distinto del guardado y que no
+ * sea el de otro familiar (ese es otra persona: se elige de la lista del NSS).
+ */
+export function agregadoNuevoOk(
+  d: Pick<DatosEmbudoIngreso, "conocido" | "agregadoNuevo">,
+  familia: readonly PacienteConocido[],
+): boolean {
+  const n = (d.agregadoNuevo ?? "").toUpperCase();
+  return (
+    !!d.conocido &&
+    agregadoOk(n) &&
+    n !== d.conocido.agregado &&
+    !familia.some((f) => f.agregado === n && f.agregado !== d.conocido?.agregado)
+  );
 }
 
 /** Respuesta de app.paciente_por_nss para esas claves (NSS canónico; agregado o ""). */
@@ -831,6 +923,8 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
   cronicas: ["val", "vpo", "vpa"],
   agregado: ["nombre", "val", "vpo", "vpa"],
   revisar: ["val", "vpo", "vpa"],
+  // «Actualizar el agregado» (solo desde el resumen) no vuelve a preguntar nada: la persona y su
+  // edad (fecha de nacimiento o agregado guardados) son las mismas.
   salida: ["motivoEvol"],
   preq: ["labs", "bateria", "estudios", "val", "vpo", "vpa", "motivoOtro"],
 };
@@ -1137,6 +1231,7 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   const ingreso: Omit<DatosIngreso, "clave"> = {
     nombre: nombreDe(d).trim().replace(/\s+/g, " "),
     corregirNombre: d.conocido && d.corregirNombre ? true : undefined,
+    agregadoNuevo: agregadoDe(d) !== d.agregado ? agregadoDe(d) : undefined,
     fechaNacimiento: d.conocido?.fechaNacimiento ?? undefined,
     via: d.via,
     nss: nss.valido ? nss.nss : d.nss,
