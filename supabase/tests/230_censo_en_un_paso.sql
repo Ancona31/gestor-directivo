@@ -891,8 +891,10 @@ AS $function$
 declare
   v_servicio uuid := app.servicio_id();
 begin
-  if v_servicio is null or not app.es_jefe() then
-    raise exception 'Solo el jefe ve los pendientes antiguos del servicio' using errcode = '42501';
+  -- 0370 abrió SOLO la puerta al personal del piso (el cuerpo no cambió): la copia lleva la
+  -- puerta vigente para que se siga comparando el cuerpo, renglón por renglón, como cada sesión.
+  if v_servicio is null or not (app.es_jefe() or app.ambito() = 'personal') then
+    raise exception 'Solo el personal del piso ve los pendientes antiguos del servicio' using errcode = '42501';
   end if;
   return jsonb_build_object(
     'generado_en', now(),

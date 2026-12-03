@@ -11,6 +11,7 @@ import {
   umbralEsperaCama,
 } from "./censo";
 import { fechaMerida, paredMerida } from "./fechas";
+import { lesFaltaAlgo, listosParaProgramar } from "./hoy/programacion";
 
 /**
  * Tablero del servicio (inicio del jefe, maqueta navegacion-bloques.html). Reglas puras que arman
@@ -170,6 +171,11 @@ export interface Tablero {
    * corriendo (aún sin entrar a quirófano) y cuántos pasaron del rojo (48 h de fábrica).
    */
   relojCadera: { corriendo: number; pasados: number; horasRojo: number | null };
+  /**
+   * Cuántos esperan fecha quirúrgica, con la MISMA definición de «listo» que Resumen de piso
+   * (`listosParaProgramar` y `lesFaltaAlgo`, del censo): listos de cuántos (listos + les falta algo).
+   */
+  porProgramar: { listos: number; lesFalta: number };
 }
 
 /** Pendientes por tipo: con cifra primero (de más a menos), luego los fijos en cero. */
@@ -340,6 +346,14 @@ export function armarTablero(
     carga,
     sinTratante,
     entregas: entregasDelTablero(entregas, nombres),
+    porProgramar: {
+      listos: listosParaProgramar(censo.pacientes, hoy.generado_en).length,
+      lesFalta: lesFaltaAlgo(
+        censo.pacientes,
+        hoy.generado_en,
+        normalizarConfig(censo.config).alerta_pendiente_horas,
+      ).length,
+    },
     relojCadera: {
       corriendo: relojes.length,
       pasados: relojes.filter((r) => r.nivel === "rojo").length,

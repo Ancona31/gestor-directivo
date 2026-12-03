@@ -17,7 +17,7 @@ import {
   veNoSeEntrego,
   type GuardiaParaHoy,
 } from "./piso";
-import { listoDesde, listosParaProgramar, programadosPorDia } from "./programacion";
+import { lesFaltaAlgo, listoDesde, listosParaProgramar, programadosPorDia } from "./programacion";
 
 // Reloj fijo: 2026-11-29 18:00 UTC = 12:00 de pared en la zona de fábrica (UTC−6).
 const ISO = AHORA.toISOString();
@@ -124,6 +124,96 @@ describe("listos para programar", () => {
     expect(l[0]).toMatchObject({ dias: 6, confirmado: true, cama: "306" });
     expect(l[1]).toMatchObject({ dias: 0, confirmado: false, enEspera: true });
     expect(l[0].diagnostico).toMatch(/^S72\.0 - /);
+  });
+});
+
+describe("les falta algo (programación condicionada en Resumen de piso)", () => {
+  const manual = (creado_en: string, pidio: EventoProgramar["pidio"], deshecho = false) => ({
+    ...evento("condicionado", creado_en, deshecho),
+    origen: "manual" as const,
+    pidio,
+  });
+  const faltante = (desc: string, horas: number, f: string | null = null) => ({
+    id: `f-${desc}`,
+    tipo: "otro" as const,
+    descripcion: desc,
+    faltante: f,
+    creado_en: horasAntes(horas),
+  });
+  const filas = [
+    // Condicionado a mano por Anestesiología hace 80 h; su faltante pasa de 72 h.
+    filaPrueba({
+      estancia_id: "a",
+      cama: "301",
+      programar: programar({
+        pendiente_id: "pa",
+        condicion: "condicionado",
+        faltantes: [
+          faltante(
+            "Para programar: valoración (pidió Anestesiología)",
+            80,
+            "valoracion_otro_servicio",
+          ),
+        ],
+        historial: [
+          evento("nace", horasAntes(200)),
+          manual(horasAntes(100), "medicina_interna", true),
+          manual(horasAntes(80), "anestesiologia"),
+        ],
+      }),
+    }),
+    // Guardado listo pero vencieron los labs: condicionado desde ahora, sin pidió, sin alerta.
+    filaPrueba({
+      estancia_id: "b",
+      cama: "302",
+      programar: programar({
+        pendiente_id: "pb",
+        ahora: { cumple: false, motivos: ["Faltan laboratorios actualizados"] },
+      }),
+    }),
+    // Listo: sale en «Listos para programar», no aquí.
+    filaPrueba({ estancia_id: "c", programar: programar({ pendiente_id: "pc" }) }),
+    // Condicionado pero ya con fecha: está en «Programados».
+    filaPrueba({
+      estancia_id: "d",
+      programar: programar({ pendiente_id: "pd", condicion: "condicionado" }),
+      cirugia: {
+        id: "cx",
+        estado: "programada",
+        entrada_quirofano: null,
+        salida_quirofano: null,
+        sangrado_ml: null,
+        procedimiento: null,
+        fecha_programada: "2026-12-01",
+        salida: null,
+      },
+    }),
+  ];
+  it("los no listos sin fecha, con qué falta, quién lo pidió, desde cuándo y su alerta", () => {
+    const r = lesFaltaAlgo(filas, ISO, 72);
+    expect(r.map((x) => x.estanciaId)).toEqual(["a", "b"]);
+    expect(r[0]).toMatchObject({
+      falta: "Valoración por otro servicio",
+      pidio: "Anestesiología",
+      desde: horasAntes(80),
+      faltanteEnAlerta: true,
+      ruta: "/censo?paciente=a&pendiente=pa",
+    });
+    expect(r[1]).toMatchObject({
+      falta: "Faltan laboratorios actualizados",
+      pidio: null,
+      desde: ISO,
+      faltanteEnAlerta: false,
+    });
+  });
+  it("con un umbral mayor, el faltante ya no alerta", () => {
+    expect(lesFaltaAlgo(filas, ISO, 96)[0].faltanteEnAlerta).toBe(false);
+  });
+  it("listos y les falta algo se reparten lo que espera fecha, sin repetir", () => {
+    const listos = listosParaProgramar(filas, ISO).map((x) => x.estanciaId);
+    const faltan = lesFaltaAlgo(filas, ISO).map((x) => x.estanciaId);
+    expect(listos).toEqual(["c"]);
+    expect(listos.filter((x) => faltan.includes(x))).toEqual([]);
   });
 });
 

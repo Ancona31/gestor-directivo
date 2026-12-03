@@ -198,7 +198,7 @@ test("egreso de un listo para alta: 2 toques, Deshacer en la base y Volver a Hoy
   expect(e?.egreso_tipo).toBe("alta");
   expect(e?.egreso_medio).toBe("propios_medios");
   // Ya no está en el censo: lo que sigue es volver a Hoy.
-  await expect(barra(page).getByRole("button", { name: "Volver a Hoy" })).toBeVisible();
+  await expect(barra(page).getByRole("button", { name: "Volver a Resumen" })).toBeVisible();
   await captura(page, "05-egreso-barra-deshacer-390");
   await barra(page).getByRole("button", { name: "Deshacer" }).click();
   await expect(resultado(page)).toHaveText("Sigue en el censo");

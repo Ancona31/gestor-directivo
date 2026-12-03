@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { esRutaPersonal } from "@/lib/acceso/canje";
 import {
   BLOQUES,
+  BLOQUES_PRONTO,
   DESTINOS_CON_ATAJO,
   DESTINOS_CONFIGURACION,
   destinoActivo,
@@ -12,23 +13,38 @@ import {
 } from "./bloques";
 
 describe("navegación por bloques", () => {
-  it("hoy solo existe Piso; los bloques por construir quedan ocultos", () => {
+  it("hoy solo existe Piso; los demás bloques se anuncian «pronto», sin destinos", () => {
     expect(BLOQUES.map((b) => b.etiqueta)).toEqual(["Piso"]);
+    expect(BLOQUES_PRONTO.map((b) => b.etiqueta)).toEqual([
+      "Quirófano",
+      "Administrativo",
+      "Indicadores",
+    ]);
+    expect(BLOQUES_PRONTO.some((b) => "destinos" in b || "href" in b)).toBe(false);
     expect(BLOQUES[0].destinos.map((d) => d.etiqueta)).toEqual([
-      "Hoy en el piso",
+      "Resumen de piso",
       "Censo",
       "Ingresar",
       "Entrega de guardia",
     ]);
-    expect(BLOQUES[0].pestanas.map((d) => d.etiqueta)).toEqual(["Hoy", "Censo", "Ingresar", "Más"]);
+    expect(BLOQUES[0].pestanas.map((d) => d.etiqueta)).toEqual([
+      "Resumen",
+      "Censo",
+      "Ingresar",
+      "Más",
+    ]);
   });
 
   it("cada ruta cae en su vista", () => {
     expect(vistaDeRuta("/jefatura").tipo).toBe("inicio");
     expect(vistaDeRuta("/jefatura?x=1").tipo).toBe("inicio");
-    // La vista completa de pendientes antiguos se abre desde el tablero: es de Inicio.
+    // La ruta anterior de los pendientes antiguos (solo redirige) sigue en Inicio; la nueva y las
+    // entregas anteriores cuelgan de Resumen de piso.
     expect(vistaDeRuta("/jefatura/pendientes").tipo).toBe("inicio");
-    expect(vistaDeRuta("/jefatura/pendientes?grupo=laboratorios").tipo).toBe("inicio");
+    for (const r of ["/hoy/pendientes?grupo=laboratorios", "/hoy/entregas"]) {
+      const v = vistaDeRuta(r);
+      expect(v.tipo === "bloque" && v.bloque.clave).toBe("piso");
+    }
     for (const r of [
       "/jefatura/configuracion",
       "/jefatura/plantilla/alta",
@@ -92,12 +108,11 @@ describe("padre lógico de cada pantalla (botón de volver, punto 34)", () => {
     expect(padreDeRuta("/jefatura/plantilla/abc/ausencia")?.etiqueta).toBe("Médicos de base");
   });
 
-  it("pendientes más antiguos vuelve a Inicio; una ruta desconocida de la jefatura, a Configuración", () => {
-    expect(padreDeRuta("/jefatura/pendientes?grupo=labs")).toEqual({
-      href: "/jefatura",
-      etiqueta: "Inicio",
-      soloTelefono: true,
-    });
+  it("pendientes antiguos y entregas anteriores vuelven a Resumen; lo desconocido de la jefatura, a Configuración", () => {
+    for (const r of ["/hoy/pendientes?grupo=labs", "/hoy/entregas"])
+      expect(padreDeRuta(r)).toEqual({ href: "/hoy", etiqueta: "Resumen", soloTelefono: false });
+    expect(padreDeRuta("/hoy")).toBeNull();
+    expect(padreDeRuta("/hoy/entrega")).toBeNull();
     expect(padreDeRuta("/jefatura/otra-cosa")?.href).toBe("/jefatura/configuracion");
   });
 });

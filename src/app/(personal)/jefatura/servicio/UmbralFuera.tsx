@@ -16,7 +16,7 @@ export function UmbralFuera({ horas = UMBRAL_FUERA_FABRICA }: { horas?: number }
       {avisos}
       <Lista
         titulo="Fuera de la unidad"
-        pie="Un paciente que sale a un estudio o interconsulta en otra unidad conserva su cama. Si pasa de este tiempo sin regresar, se resalta en su ficha, en Hoy en el piso y en tu tablero."
+        pie="Un paciente que sale a un estudio o interconsulta en otra unidad conserva su cama. Si pasa de este tiempo sin regresar, se resalta en su ficha y en Resumen de piso."
       >
         {[...new Set<number>([...UMBRALES_FUERA, horas])]
           .sort((a, b) => a - b)

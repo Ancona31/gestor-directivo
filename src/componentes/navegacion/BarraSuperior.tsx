@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { clases, EnlaceTransicion, Icono } from "@/componentes/ui";
-import { BLOQUES, RUTA_INICIO_JEFE, vistaDeRuta } from "@/lib/navegacion/bloques";
+import { BLOQUES, BLOQUES_PRONTO, RUTA_INICIO_JEFE, vistaDeRuta } from "@/lib/navegacion/bloques";
 
 /**
  * Barra superior del jefe en escritorio (como .tbar de navegacion-bloques.html): "Inicio" aparte a
@@ -10,8 +10,9 @@ import { BLOQUES, RUTA_INICIO_JEFE, vistaDeRuta } from "@/lib/navegacion/bloques
  * del escritorio del jefe: al desplazar aparece el borde de desplazamiento detrás (la Pantalla deja
  * de fijar la suya). Ningún desenfoque se anima: solo la opacidad de esa capa.
  *
- * Con un solo bloque (hoy, Piso) el selector se muestra como píldora única: conserva la
- * composición aprobada, dice en qué bloque está el jefe y es el clic directo a Hoy en el piso.
+ * Con un solo bloque (hoy, Piso) el selector conserva la composición aprobada, dice en qué bloque
+ * está el jefe y es el clic directo a Resumen de piso. Los bloques que aún no existen se ven a su
+ * lado, atenuados y con «pronto», sin llevar a ningún lado (decisión 29 del 2 dic).
  */
 export function BarraSuperior({ activo, fecha }: { activo: string; fecha: ReactNode }) {
   const vista = vistaDeRuta(activo);
@@ -78,6 +79,19 @@ export function BarraSuperior({ activo, fecha }: { activo: string; fecha: ReactN
               </EnlaceTransicion>
             );
           })}
+          {BLOQUES_PRONTO.map((b) => (
+            <span
+              key={b.clave}
+              aria-disabled="true"
+              data-bloque-pronto={b.clave}
+              title={`${b.etiqueta}: en construcción`}
+              className="texto-sobre-vidrio flex min-h-[30px] cursor-default items-center gap-1.5 rounded-full px-3 text-[0.84375rem] font-semibold text-texto-terciario select-none"
+            >
+              <Icono nombre={b.icono} tamano={15} />
+              {b.etiqueta}
+              <small className="text-[0.6875rem] font-semibold">pronto</small>
+            </span>
+          ))}
         </nav>
 
         <span className="texto-sobre-vidrio justify-self-end text-[0.78125rem] whitespace-nowrap text-texto-secundario tabular-nums">

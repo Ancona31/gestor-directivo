@@ -43,7 +43,7 @@ async function Contenido() {
     ? { href: "/jefatura/configuracion", etiqueta: "Configuración" }
     : quien.miAcceso
       ? { href: RUTA_MI_ACCESO, etiqueta: "Mi acceso" }
-      : { href: "/hoy", etiqueta: "Hoy" };
+      : { href: "/hoy", etiqueta: "Resumen" };
   return (
     <EditorTema inicial={deFilaBase(fila)} editable={Boolean(fila?.editable)} volver={volver} />
   );

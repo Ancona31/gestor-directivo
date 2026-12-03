@@ -1,26 +1,33 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Pantalla } from "@/componentes/ui";
-import { listosParaProgramar, programadosPorDia } from "@/lib/dominio/hoy/programacion";
+import { leerPendientesAntiguos } from "@/lib/datos/censo";
+import { armarAntiguos } from "@/lib/dominio/censo";
+import {
+  lesFaltaAlgo,
+  listosParaProgramar,
+  programadosPorDia,
+} from "@/lib/dominio/hoy/programacion";
 import { capturaDeLaPeticion, cargarGuardiaHoy, cargarHoy, leerQuien } from "../_piso/datos";
 import { ErrorCarga } from "../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { HoyEnElPiso } from "./HoyEnElPiso";
 
-export const metadata: Metadata = { title: "Hoy en el piso" };
+export const metadata: Metadata = { title: "Resumen de piso" };
 
 /**
- * Hoy en el piso, opción B «Lo urgente primero» (decisiones del 2 dic): la pantalla de entrada del
- * personal (y visible para el jefe). Tarjeta «Ahora», requiere atención, listos para programar, el
- * piso ahora, pendientes por tipo, cómo va la guardia, salidas, preparar para mañana y programados
- * (`app.hoy_en_el_piso()` y el censo del día).
+ * Resumen de piso (antes «Hoy en el piso»; decisión 30 del 2 dic), opción B «Lo urgente primero»:
+ * la pantalla de entrada del personal (y visible para el jefe). Tarjeta «Ahora», requiere atención,
+ * listos para programar, les falta algo, el piso ahora, pendientes por tipo con los más antiguos,
+ * cómo va la guardia, salidas, preparar para mañana y programados (`app.hoy_en_el_piso()`, el censo
+ * del día y, aparte, `app.pendientes_antiguos()` para el renglón de los más antiguos).
  */
 export default function PaginaHoy({ searchParams }: PageProps<"/hoy">) {
   return (
     <Suspense
       fallback={
         <MarcoPiso activo="/hoy" quien={null}>
-          <CargandoPiso titulo="Hoy en el piso" columnas={3} />
+          <CargandoPiso titulo="Resumen de piso" columnas={3} />
         </MarcoPiso>
       }
     >
@@ -30,12 +37,18 @@ export default function PaginaHoy({ searchParams }: PageProps<"/hoy">) {
 }
 
 async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
-  const [quien, lectura, params, { guardia, ventana }, { captura }] = await Promise.all([
+  const [quien, lectura, params, { guardia, ventana }, { captura }, antiguos] = await Promise.all([
     leerQuien(),
     cargarHoy(),
     searchParams,
     cargarGuardiaHoy(),
     capturaDeLaPeticion(),
+    // «Pendientes más antiguos» (punto 31 del 2 dic; 0370), en paralelo con lo demás: si falla, su
+    // renglón dice «No se pudo leer» y el resto de la pantalla se ve.
+    capturaDeLaPeticion()
+      .then(({ cliente }) => leerPendientesAntiguos(cliente))
+      .then((a) => armarAntiguos(a))
+      .catch(() => null),
   ]);
   // Listos para programar (con los días que llevan listos) y programados por día: se arman aquí,
   // en la lectura del servidor, con los renglones del censo que ya recibe todo el personal.
@@ -44,6 +57,15 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
   const programados = lectura.ok
     ? programadosPorDia(lectura.datos.censo.pacientes, ahora)
     : { total: 0, dias: [] };
+  // «Les falta algo» (programación condicionada): la otra mitad de lo que espera fecha, con el
+  // umbral de pendientes antiguos del servicio para el naranja.
+  const lesFalta = lectura.ok
+    ? lesFaltaAlgo(
+        lectura.datos.censo.pacientes,
+        ahora,
+        lectura.datos.censo.config.alerta_pendiente_horas,
+      )
+    : [];
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
   return (
     <MarcoPiso
@@ -63,10 +85,12 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
           rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
           miId={captura.tipo === "jefe" ? null : (captura.personalId ?? null)}
           listos={listos}
+          lesFalta={lesFalta}
+          antiguos={antiguos}
           programados={programados}
         />
       ) : (
-        <Pantalla titulo="Hoy en el piso">
+        <Pantalla titulo="Resumen de piso">
           <ErrorCarga mensaje={lectura.error} />
         </Pantalla>
       )}

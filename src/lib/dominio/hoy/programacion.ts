@@ -15,6 +15,13 @@
 import { condicionProgramar } from "../censo/siguiente-paso";
 import { formatoDiagnostico } from "../censo/diagnostico";
 import type { FilaCenso, ProgramarCirugia } from "../censo/fila";
+import { pasaDelUmbral, UMBRAL_ANTIGUEDAD_FABRICA } from "../censo/antiguedad";
+import {
+  rutaProgramar,
+  textoFaltante,
+  textoQuienPidio,
+  type RenglonProgramacion,
+} from "../censo/programacion";
 import { paredEnZona } from "../fechas";
 
 type Fila = Pick<
@@ -99,6 +106,78 @@ export function listosParaProgramar(
   return out.sort(
     (a, b) =>
       Date.parse(a.listoDesde) - Date.parse(b.listoDesde) || a.nombre.localeCompare(b.nombre, "es"),
+  );
+}
+
+/**
+ * «Les falta algo» (programación condicionada, mudada del tablero del jefe a Resumen de piso; punto
+ * 31 del 2 dic): los «Programar cirugía» abiertos, sin fecha, que HOY no están listos con la MISMA
+ * regla viva de «Listos para programar» (`condicionProgramar`). Entre las dos secciones está todo lo
+ * que espera fecha: ninguno sale en las dos ni se pierde.
+ *
+ * Por renglón, lo mismo que decía la tarjeta del jefe (app.programacion_servicio, 0156), armado con
+ * lo que el censo ya trae al personal:
+ *  - qué falta: los faltantes pedidos (su etiqueta o lo escrito en «Otro») y los motivos automáticos
+ *    vivos (labs vencidos…); «Más laboratorios» ya dice lo de «Faltan laboratorios actualizados»;
+ *  - quién lo pidió: el último condicionamiento manual (no deshecho) desde el último «listo»; si no,
+ *    el «(pidió …)» del faltante;
+ *  - desde cuándo: el primer condicionamiento (no deshecho) desde el último «nace»/«listo»; si solo
+ *    lo sabe la lectura (vencieron los labs y aún no corre la sincronización), desde ahora;
+ *  - alerta (naranja): algún faltante pasa del umbral de pendientes antiguos del servicio.
+ * Del que más lleva condicionado al más reciente.
+ */
+export function lesFaltaAlgo(
+  filas: readonly Fila[],
+  ahora: string,
+  umbralHoras: number = UMBRAL_ANTIGUEDAD_FABRICA,
+): RenglonProgramacion[] {
+  const out: RenglonProgramacion[] = [];
+  for (const f of filas) {
+    const p = f.programar;
+    if (!p || tieneFechaQuirurgica(f) || condicionProgramar(p).condicion === "listo") continue;
+    const vivos = (p.historial ?? []).filter((e) => !e.deshecho);
+    const ultimoListo = vivos
+      .filter((e) => e.tipo === "nace" || e.tipo === "listo")
+      .map((e) => Date.parse(e.creado_en))
+      .reduce((a, b) => Math.max(a, b), Number.NEGATIVE_INFINITY);
+    const condicionamientos = vivos
+      .filter((e) => e.tipo === "condicionado" && Date.parse(e.creado_en) >= ultimoListo)
+      .sort((a, b) => Date.parse(a.creado_en) - Date.parse(b.creado_en));
+    const manual = [...condicionamientos].reverse().find((e) => e.origen === "manual");
+    const pidioFaltante = p.faltantes
+      .map((x) => x.descripcion?.match(/\(pidió ([^)]*)\)$/)?.[1] ?? null)
+      .find(Boolean);
+    const motivos = (p.ahora?.motivos ?? p.motivos ?? []).filter(
+      (m) =>
+        !(
+          m === "Faltan laboratorios actualizados" &&
+          p.faltantes.some((x) => x.faltante === "mas_laboratorios")
+        ),
+    );
+    const partes = [...new Set([...p.faltantes.map(textoFaltante), ...motivos])];
+    out.push({
+      pendienteId: p.pendiente_id,
+      estanciaId: f.estancia_id,
+      cama: f.cama,
+      camaAjena: Boolean(f.cama_ajena),
+      nombre: f.paciente.nombre,
+      diagnostico: formatoDiagnostico(f.diagnostico),
+      nacioEn: p.desde,
+      desde: condicionamientos[0]?.creado_en ?? ahora,
+      falta: partes.join(" · ") || "Lo que se pidió",
+      pidio: manual?.pidio
+        ? textoQuienPidio(manual.pidio, manual.pidio_otro)
+        : (pidioFaltante ?? null),
+      faltanteEnAlerta: p.faltantes.some((x) => pasaDelUmbral(x.creado_en, umbralHoras, ahora)),
+      confirmado: false,
+      ruta: rutaProgramar({ estancia_id: f.estancia_id, pendiente_id: p.pendiente_id }),
+    });
+  }
+  return out.sort(
+    (a, b) =>
+      Date.parse(a.desde) - Date.parse(b.desde) ||
+      Date.parse(a.nacioEn) - Date.parse(b.nacioEn) ||
+      a.pendienteId.localeCompare(b.pendienteId),
   );
 }
 

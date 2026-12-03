@@ -17,6 +17,7 @@ import {
 import {
   ATAJO_CONFIGURACION,
   BLOQUES,
+  BLOQUES_PRONTO,
   DESTINOS_CON_ATAJO,
   DESTINOS_CONFIGURACION,
   RUTA_CONFIGURACION,
@@ -115,6 +116,37 @@ function Seccion({
             </li>
           );
         })}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Los bloques que aún no existen (decisión 29 del 2 dic): a la vista, atenuados, con «pronto» y sin
+ * llevar a ningún lado. No son enlaces ni botones: nada que tocar.
+ */
+function BloquesPronto() {
+  if (!BLOQUES_PRONTO.length) return null;
+  return (
+    <div className="flex flex-col">
+      <p className={ROTULO}>Otros bloques</p>
+      <ul
+        role="list"
+        aria-label="Bloques en construcción"
+        className="flex list-none flex-col gap-px pl-0"
+      >
+        {BLOQUES_PRONTO.map((b) => (
+          <li
+            key={b.clave}
+            data-bloque-pronto={b.clave}
+            aria-label={`${b.etiqueta}: pronto`}
+            className={clases(FILA, "cursor-default font-medium text-texto-terciario select-none")}
+          >
+            <Icono nombre={b.icono} tamano={15} className="mx-[3px] [@media(pointer:fine)]:mx-px" />
+            <span className="texto-sobre-vidrio min-w-0 flex-1 truncate">{b.etiqueta}</span>
+            <small className="texto-sobre-vidrio text-[0.6875rem] font-semibold">pronto</small>
+          </li>
+        ))}
       </ul>
     </div>
   );
@@ -248,6 +280,7 @@ export function BarraLateralBloques({
             Elige un bloque arriba para ver sus destinos aquí.
           </p>
         )}
+        <BloquesPronto />
       </>
     );
   } else {

@@ -10,59 +10,65 @@ import {
   type GrupoPendiente,
   type PendientesAntiguos,
 } from "@/lib/dominio/censo";
-import { RUTA_INICIO_JEFE, RUTA_PENDIENTES_ANTIGUOS } from "@/lib/navegacion/bloques";
+import { RUTA_PENDIENTES_ANTIGUOS } from "@/lib/navegacion/bloques";
+import { capturaDeLaPeticion, leerQuien } from "../../_piso/datos";
 import { ErrorCarga } from "../../_piso/Estados";
-import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
-import { RenglonAntiguo, textoEnAlerta, textoTotal } from "../_componentes/PendientesAntiguos";
-import { jefeDeLaPeticion } from "../datos";
+import { CargandoPiso, MarcoPiso } from "../../_piso/MarcoPiso";
+import { RenglonAntiguo, textoEnAlerta, textoTotal } from "../../_piso/PendientesAntiguos";
 
 export const metadata: Metadata = { title: "Pendientes más antiguos" };
 
 /**
  * Vista completa de los pendientes sin resolver de todo el servicio, del más viejo al más nuevo
- * ("Ver todos" de la tarjeta del tablero). Solo el jefe: la base lo exige (app.pendientes_antiguos,
- * 0142) y el proxy manda a los demás a la entrada. Filtro por tipo con enlaces (sin estado en el
- * navegador); cada renglón abre la ficha del paciente en ese pendiente.
+ * (renglón «Pendientes más antiguos» de Resumen de piso). Desde el 2 dic (punto 31) es de todo el
+ * personal del piso: la base decide (app.pendientes_antiguos, 0370: jefe y sesiones de captura, solo
+ * su servicio). Filtro por tipo con enlaces (sin estado en el navegador); cada renglón abre la
+ * ficha del paciente en ese pendiente. «‹ Resumen» lo pone el marco (padreDeRuta).
  */
-export default function PaginaPendientesAntiguos({
-  searchParams,
-}: PageProps<"/jefatura/pendientes">) {
+export default function PaginaPendientesAntiguos({ searchParams }: PageProps<"/hoy/pendientes">) {
   return (
-    <MarcoJefatura activo={RUTA_INICIO_JEFE}>
-      <Suspense fallback={<CargandoPantalla titulo="Pendientes más antiguos" />}>
-        <Contenido searchParams={searchParams} />
-      </Suspense>
-    </MarcoJefatura>
+    <Suspense
+      fallback={
+        <MarcoPiso activo={RUTA_PENDIENTES_ANTIGUOS} quien={null}>
+          <CargandoPiso titulo="Pendientes más antiguos" />
+        </MarcoPiso>
+      }
+    >
+      <Contenido searchParams={searchParams} />
+    </Suspense>
   );
 }
 
-async function Contenido({
-  searchParams,
-}: Pick<PageProps<"/jefatura/pendientes">, "searchParams">) {
-  const params = await searchParams;
+async function Contenido({ searchParams }: Pick<PageProps<"/hoy/pendientes">, "searchParams">) {
+  const [params, quien] = await Promise.all([searchParams, leerQuien()]);
+  return (
+    <MarcoPiso activo={RUTA_PENDIENTES_ANTIGUOS} quien={quien}>
+      <Vista grupo={params.grupo} />
+    </MarcoPiso>
+  );
+}
+
+async function Vista({ grupo: pedidoCrudo }: { grupo: string | string[] | undefined }) {
   let a: PendientesAntiguos | null = null;
   try {
-    const { cliente } = await jefeDeLaPeticion();
+    const { cliente } = await capturaDeLaPeticion();
     a = armarAntiguos(await leerPendientesAntiguos(cliente));
   } catch (e) {
     unstable_rethrow(e);
   }
-  // En escritorio la barra superior ya lleva "Inicio": el volver es solo del teléfono.
-  const volver = { href: RUTA_INICIO_JEFE, etiqueta: "Inicio", soloTelefono: true };
   if (!a)
     return (
-      <Pantalla titulo="Pendientes más antiguos" volver={volver}>
+      <Pantalla titulo="Pendientes más antiguos">
         <ErrorCarga mensaje="No se pudieron leer los pendientes. Revisa la conexión y vuelve a intentarlo." />
       </Pantalla>
     );
-  const pedido = typeof params.grupo === "string" ? params.grupo : "todos";
+  const pedido = typeof pedidoCrudo === "string" ? pedidoCrudo : "todos";
   const grupo = a.grupos.includes(pedido as GrupoPendiente) ? (pedido as GrupoPendiente) : "todos";
   const lista = filtrarAntiguos(a.lista, grupo);
   const enAlerta = lista.filter((p) => p.alerta).length;
   return (
     <Pantalla
       titulo="Pendientes más antiguos"
-      volver={volver}
       subtitulo={
         <span>
           {textoTotal(a.lista.length)} ·{" "}
@@ -141,7 +147,7 @@ async function Contenido({
         </section>
         <p className="px-4 text-pie text-texto-secundario">
           La antigüedad cuenta desde que se pidió cada pendiente: deshacer o volver a pedirlo
-          enseguida no la reinicia. El umbral se cambia en Configuración › Servicio.
+          enseguida no la reinicia. El umbral lo fija el jefe en Configuración › Servicio.
         </p>
       </div>
     </Pantalla>

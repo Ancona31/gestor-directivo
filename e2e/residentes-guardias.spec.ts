@@ -265,7 +265,8 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
     .toBe(deLaQueRecibe);
   await quienRecibe.close();
 
-  // El tablero del jefe dice "Guardia X → Guardia Y", no una persona.
+  // Entregas anteriores (antes en el tablero del jefe; 2 dic, puntos 28–31): "Guardia X → Guardia
+  // Y", no una persona, y quién la recibió y a qué hora (0330). Se llega desde Resumen de piso.
   const jefe = await page
     .context()
     .browser()!
@@ -274,15 +275,16 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
       extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
     });
   await entrarJefe(jefe, j);
-  const ultima = jefe.locator("[data-ultima-entrega]:visible");
-  // "Guardia A › Guardia B" (el chevron se lee "entregó a"); nadie con nombre propio.
-  await expect(ultima).toHaveText(`Guardia ${entrega}entregó aGuardia ${recibe}`);
-  // Y la entrega de este relevo ya está cerrada: «Guardia A → Guardia B · 07:12».
-  await expect(jefe.locator("[data-entrega-estado='cerrada']").first()).toHaveText(
-    new RegExp(`^Entrega de (hoy|mañana): Guardia ${entrega} → Guardia ${recibe} · \\d{2}:\\d{2}$`),
+  await jefe.goto("/hoy");
+  const celda = jefe.locator("[data-entrega-estado='cerrada']").first();
+  await expect(celda).toContainText(
+    new RegExp(`Guardia ${entrega} → Guardia ${recibe} · \\d{2}:\\d{2}`),
   );
-  // Y quién la recibió y a qué hora (0330).
-  await expect(jefe.locator("[data-acuse-entrega]:visible").first()).toHaveText(
+  await celda.locator("[data-entregas-anteriores]").click();
+  await expect(jefe).toHaveURL(/\/hoy\/entregas$/);
+  const ultima = jefe.locator("[data-entrega-anterior]").first();
+  await expect(ultima).toContainText(`Guardia ${entrega} → Guardia ${recibe}`);
+  await expect(ultima.locator("[data-acuse-entrega]")).toHaveText(
     new RegExp(`Recibida por ${deLaQueRecibe} a las \\d{2}:\\d{2}$`),
   );
   await jefe.close();
@@ -311,7 +313,10 @@ test("la guardia que recibe, los médicos de base y el jefe la recorren en lectu
   // Un residente de la guardia que recibe: desde Hoy abre la entrega (sin «Entregar») y la lee.
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, deLaQueRecibe)}`);
   await expect(page).toHaveURL(/\/hoy$/);
-  const enlace = page.getByRole("link", { name: /Entrega/ }).first();
+  const enlace = page
+    .getByRole("link", { name: /Entrega/ })
+    .filter({ hasNotText: "Entregas anteriores" })
+    .first();
   await expect(enlace).not.toHaveText(/Entregar/);
   await esperarHidratacion(enlace);
   await enlace.click();
@@ -331,20 +336,17 @@ test("la guardia que recibe, los médicos de base y el jefe la recorren en lectu
 
   await page.context().clearCookies();
   await entrarJefe(page, j);
-  // El tablero dice que está pendiente y a qué guardia le toca; el jefe no tiene atajo para cerrarla.
-  await expect(page.locator("[data-entrega-estado='pendiente']:visible").first()).toHaveText(
-    new RegExp(`^Entrega de (hoy|mañana): pendiente·la cierra la Guardia ${entrega}$`),
-  );
-  // Desde el tablero (tarjeta «Entrega de guardia › Piso») la abre en lectura.
-  const ir = page.getByRole("link", { name: "Ir a la entrega de guardia" });
-  await esperarHidratacion(ir);
-  await ir.click();
-  await expect(page).toHaveURL(/\/hoy\/entrega$/);
-  await enLectura();
-  // Y desde Hoy en el piso: el botón no dice «Entregar» y lleva a la misma lectura.
+  // El tablero ya no enseña la entrega (2 dic, puntos 28–31): Resumen de piso dice que está
+  // pendiente y a qué guardia le toca; el jefe no tiene atajo para cerrarla.
+  // Desde Resumen de piso: el botón no dice «Entregar» y lleva a la lectura.
   await page.goto("/hoy");
-  await expect(page.locator("[data-entrega-estado='pendiente']").first()).toBeVisible();
-  const desdeHoy = page.getByRole("link", { name: /Entrega/ }).first();
+  await expect(page.locator("[data-entrega-estado='pendiente']").first()).toContainText(
+    new RegExp(`pendiente.*La cierra la Guardia ${entrega}`),
+  );
+  const desdeHoy = page
+    .getByRole("link", { name: /Entrega/ })
+    .filter({ hasNotText: "Entregas anteriores" })
+    .first();
   await expect(desdeHoy).not.toHaveText(/Entregar/);
   await esperarHidratacion(desdeHoy);
   await desdeHoy.click();
@@ -371,7 +373,9 @@ test("una sola entrega por relevo: ya cerrada, el botón desaparece y dice «Ya 
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, quienCierra)}`);
   await expect(page).toHaveURL(/\/hoy$/);
   await expect(page.locator("[data-entrega-estado='cerrada']").first()).toHaveText(
-    new RegExp(`^Entrega de (hoy|mañana)Guardia ${entrega} → Guardia ${recibe} · \\d{2}:\\d{2}$`),
+    new RegExp(
+      `^Entrega de (hoy|mañana)Guardia ${entrega} → Guardia ${recibe} · \\d{2}:\\d{2}Entregas anteriores$`,
+    ),
   );
   await page.goto("/hoy/entrega");
   const e = embudoEntrega(page);
@@ -629,7 +633,8 @@ test("un residente de vacaciones no figura cubriendo su guardia: los demás leen
   });
   await entrarJefe(jefe, j);
   await expect(jefe.locator("[data-guardia-hoy='A']:visible").first()).toContainText(
-    `Falta: ${j.residente} (vacaciones)`,
+    // Bloque Administrativo del tablero: «Falta: Nombre (R2) · vacaciones».
+    new RegExp(`Falta: ${j.residente}( \\(R\\d\\))? · vacaciones`),
   );
   await jefe.close();
 });
