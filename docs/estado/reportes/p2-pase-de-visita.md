@@ -1,7 +1,15 @@
 # p2 · Modo pase de visita
 
-Rama `p2-pase-de-visita`, al día con `origin/foundation` 3e177d6 (trae a1: «¿Para un residente?» y
-«Prioritario» en «Agregar pendiente», `useLlevarAlPendiente`, `?pendiente=` en el censo). Cubre la
+Rama `p2-pase-de-visita`, fusionada con `origin/foundation` f34e893. Trae a1 («¿Para un residente?» y
+«Prioritario» en «Agregar pendiente», `useLlevarAlPendiente`, `?pendiente=` en el censo) y v2 de
+valoraciones (0460–0466, demo corrida 8).
+
+Fusión:
+
+- Único choque: `supabase/demo/EJECUTAR`. Queda `corrida=9`.
+- `sembrar.sql` y las listas blancas de `999_guardas_globales.sql` se unieron solas.
+- `src/tipos/bd.ts`: con todas las migraciones aplicadas (`supabase db reset`), el generador da
+  exactamente el archivo fusionado (`tipos:bd:verificar` ✓). Cubre la
 Pieza 1 (V1–V4) de `docs/propuestas/pase-de-visita-modo-pendientes-y-secciones.md`, con la maqueta
 `docs/maquetas/pase-de-visita-y-modo-pendientes.html` y las decisiones del 3 dic
 (`docs/decisiones/2026-12-03-cierre-de-piso.md`: pase personal, camino A de §2.10).
@@ -11,7 +19,7 @@ Pieza 1 (V1–V4) de `docs/propuestas/pase-de-visita-modo-pendientes-y-secciones
 - E2E: `e2e/pase-de-visita.spec.ts`, como residente, médico de base y jefe.
 - Capturas: `docs/capturas/p2-pase-de-visita/` (390 y 1280).
 - **Demo:** cambió la siembra. Bloque 7e, «vistos del pase». `supabase/demo/EJECUTAR` pasa a
-  **`corrida=9`** (estaba en 7). Otro escritor también la sube: hay que reconciliar al fusionar.
+  **`corrida=9`**. v2 ya la había subido a 8; 9 cubre ambas.
 - No toca `CicloPendiente.tsx`, `EmbudoProgramar`, el embudo de valoración, la entrega, el impreso
   ni SQL 0460–0479.
 - No construye la hoja de asignar: usa la que ya existe por `piso.resolver` y deja el enganche.
@@ -150,22 +158,22 @@ Cambios en archivos compartidos, mínimos:
 - `bloques.ts`: el destino.
 - `censo/lectura.ts`: los vistos en el Registro.
 
-## 3. Verificación (sobre el árbol final)
+## 3. Verificación (sobre el árbol fusionado con f34e893)
 
 | Comando | Resultado |
 |---|---|
 | `npm run lint` | ✓ sin hallazgos |
 | `npm run tipos` | ✓ |
-| `npm run pruebas` | RESULTADO_VITEST |
+| `npm run pruebas` | ✓ 105 archivos, 1120 pruebas |
 | `npm run build` | ✓ |
 | `npm run formato:verificar` | ✓ |
 | `BASE_REF=origin/develop npm run verificar` | ✓ migraciones en orden, frontera, secretos, aislamiento (había un `"America/Merida"` en `pase.test.ts`; ahora usa `ZONA_HORARIA`) |
-| `BD_LOCAL=p2_pase npm run bd:todo` | ✓ todas las pruebas SQL, incluidas `480_pase_de_visita.sql` y `999_guardas_globales.sql` |
-| `npm run supabase:probar` (pila propia, puerto 55822) | ✓ |
+| `BD_LOCAL=p2_pase npm run bd:todo` | ✓ 97 de 97, incluidas `460_valoracion_viva.sql`, `480_pase_de_visita.sql` y `999_guardas_globales.sql` |
+| `npm run supabase:probar` (pila propia, puerto 55822, tras `db reset`) | ✓ 97 de 97 |
 | `npm run tipos:bd:verificar` | ✓ `src/tipos/bd.ts` al día |
-| Demo local (`BD_LOCAL=p2_pase_demo npm run bd:demo`) | ✓ corrida 9: 9 vistos de ayer y 3 de hoy; al repetirla no duplica (12) |
+| Demo local (`BD_LOCAL=p2_pase_demo npm run bd:demo`) | ✓ corrida 9 con los bloques de v2: 9 vistos de ayer y 3 de hoy; sembrar otra vez no duplica |
 | `e2e/pase-de-visita.spec.ts` (Chromium) | ✓ 4 de 4 |
-| E2E completo, Chromium, `--trace off` | RESULTADO_E2E |
+| E2E completo, Chromium, `--trace off` | ✓ 346 pasan, 126 omitidas (las de WebKit), 0 fallan (28.9 min) |
 
 Lo que cubre el e2e del pase:
 
@@ -193,7 +201,7 @@ Lo que cubre el e2e del pase:
 
 | Enganche | Dónde | Estado |
 |---|---|---|
-| «Quién tiene la pelota» | `pelotaDe()` en `src/lib/dominio/pase/pase.ts`; la franja ya tiene su lugar | Devuelve `null` hasta que exista el dato |
+| «Quién tiene la pelota» | `pelotaDe()` en `src/lib/dominio/pase/pase.ts`; la franja ya tiene su lugar | Devuelve `null`. La función pura la construye v3; al llegar, `pelotaDe` la llama |
 | Hoja de asignar | El renglón «Asignar» y Enter llaman a `piso.resolver(...)`, que abre la `HojaAsignar` existente para el jefe y el médico de base | No construí hoja nueva |
 | Origen «nació en el pase» | `agregados` y `agregados_servicio` cuentan, como aproximación, los pendientes **manuales** creados desde el primer visto de quien mira (o desde el inicio del día de guardia). Comentario ENGANCHE en `PaseDeVisita.tsx` junto a `AgregarPendiente` | Cuando el pendiente tenga columna de origen, se cambia la cuenta en `pase_de_visita_en` |
 | Orden del motor M1 | `ordenarPendientes()`: prioritario → protocolo → más antiguo | Se reemplaza por el orden del motor cuando exista |
