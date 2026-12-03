@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  agregadoDe,
+  agregadoNuevoOk,
+  agregadosParecidos,
   conciliarConocido,
   conocerPaciente,
+  familiarParecido,
+  soltarConocido,
   datosEnBlanco,
   edadDe,
   nombreDe,
@@ -731,5 +736,93 @@ describe("identidad: el NSS primero y el paciente que ya existe", () => {
       tratanteMostrado(d, { ...ctx, modo: "rol_al_ingresar", siguienteRol: ctx.siguienteRol }),
     ).toEqual({ ...ctx.siguienteRol, fuente: "rol" });
     expect(planDeIngreso(d).ingreso.medicoTratanteId).toBeUndefined();
+  });
+});
+
+// ── El NSS es por familia; cambio de régimen (decisión del 3-dic; 0445) ──────────
+describe("familia: agregado casi igual y cambio de agregado", () => {
+  const titular: PacienteConocido = {
+    nombre: "Paciente Prueba Titular",
+    nss: "9900000012",
+    agregado: "1M1960OR",
+    sexo: "M",
+    fechaNacimiento: "1960-03-15",
+    egresoEn: "2026-11-20T18:00:00Z",
+    dias: 9,
+  };
+  const esposa: PacienteConocido = {
+    ...titular,
+    nombre: "Paciente Prueba Esposa",
+    agregado: "2F1965OR",
+    sexo: "F",
+    fechaNacimiento: null,
+  };
+  const familia = [titular, esposa];
+
+  it("misma persona probable: mismo sexo y año, un carácter distinto o dos vecinos invertidos", () => {
+    expect(agregadosParecidos("1M1960PE", "1M1960OR")).toBe(true); // régimen
+    expect(agregadosParecidos("3M1960OR", "1M1960OR")).toBe(true); // dígito
+    expect(agregadosParecidos("1M1961OR", "1M1960OR")).toBe(true); // un carácter
+    expect(agregadosParecidos("1M1906OR", "1M1960OR")).toBe(true); // invertidos
+    expect(agregadosParecidos("1m1960pe", "1M1960OR")).toBe(true);
+    // Otra persona: otro sexo y año, o igual (ese se reconoce solo), o incompleto.
+    expect(agregadosParecidos("3M2001OR", "1M1960OR")).toBe(false);
+    expect(agregadosParecidos("2F1990OR", "1M1960OR")).toBe(false);
+    expect(agregadosParecidos("1M1960OR", "1M1960OR")).toBe(false);
+    expect(agregadosParecidos("1M196", "1M1960OR")).toBe(false);
+    expect(agregadosParecidos("1M1970ES", "1M1960OR")).toBe(false); // dos caracteres, no vecinos
+  });
+
+  it("el familiar parecido: nunca el idéntico ni uno sin parecido", () => {
+    expect(familiarParecido("1M1960PE", familia)).toBe(titular);
+    expect(familiarParecido("2F1966OR", familia)).toBe(esposa);
+    expect(familiarParecido("1M1960OR", familia)).toBeNull();
+    expect(familiarParecido("3M2001OR", familia)).toBeNull();
+    expect(familiarParecido("1M1960PE", [])).toBeNull();
+  });
+
+  it("«Sí, es la misma persona» usa su registro; lo escrito queda solo como propuesta", () => {
+    const d = conocerPaciente(base("urgencias", { agregado: "1M1960PE" }), titular, "1M1960PE");
+    expect(d.agregado).toBe("1M1960OR");
+    expect(d.agregadoNuevo).toBe("1M1960PE");
+    expect(agregadoDe(d)).toBe("1M1960OR");
+    expect(planDeIngreso(d).ingreso.agregado).toBe("1M1960OR");
+    expect(planDeIngreso(d).ingreso.agregadoNuevo).toBeUndefined();
+    expect(nombreDe(d)).toBe("Paciente Prueba Titular");
+  });
+
+  it("el agregado guardado solo cambia a propósito, y nunca al de otro familiar", () => {
+    const d = conocerPaciente(base("urgencias"), titular);
+    expect(agregadoNuevoOk(d, familia)).toBe(false); // igual al guardado
+    const pe = { ...d, agregadoNuevo: "1m1960pe" };
+    expect(agregadoNuevoOk(pe, familia)).toBe(true);
+    expect(agregadoNuevoOk({ ...d, agregadoNuevo: "2F1965OR" }, familia)).toBe(false);
+    expect(agregadoNuevoOk({ ...d, agregadoNuevo: "1X1960PE" }, familia)).toBe(false);
+    expect(agregadoNuevoOk({ ...base("urgencias"), agregadoNuevo: "1M1960PE" }, familia)).toBe(
+      false,
+    );
+    // Escrito pero sin «Guardar el agregado nuevo»: no cambia nada.
+    expect(planDeIngreso(pe).ingreso.agregadoNuevo).toBeUndefined();
+    const guardado = { ...pe, actualizarAgregado: true };
+    expect(agregadoDe(guardado)).toBe("1M1960PE");
+    expect(planDeIngreso(guardado).ingreso).toMatchObject({
+      agregado: "1M1960OR",
+      agregadoNuevo: "1M1960PE",
+    });
+    // Un paciente nuevo nunca manda el cambio; soltar al conocido lo olvida.
+    expect(
+      planDeIngreso(base("urgencias", { agregadoNuevo: "1M1960PE", actualizarAgregado: true }))
+        .ingreso.agregadoNuevo,
+    ).toBeUndefined();
+    expect(soltarConocido(guardado)).toMatchObject({
+      agregadoNuevo: "",
+      actualizarAgregado: false,
+    });
+  });
+
+  it("«Actualizar el agregado» solo se abre desde el resumen", () => {
+    expect(pasosIngreso(conocerPaciente(base("urgencias"), titular))).not.toContain(
+      "actualizarAgregado",
+    );
   });
 });
