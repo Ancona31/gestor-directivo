@@ -148,8 +148,8 @@ describe("revisarRaiz", () => {
   });
 
   it("la lista congelada y el corte de migraciones son los del 2026-12-01", () => {
-    // 20 al congelar; 19 desde f1-entrega-por-guardia (EntregaGuardia.tsx ya no tiene el literal).
-    expect(Object.values(ZONA_PERMITIDA_SRC).reduce((a, b) => a + b, 0)).toBe(19);
+    // 20 al congelar; 19 desde f1-entrega-por-guardia; 18 desde m1 (EmbudoIngreso.tsx usa ZONA_HORARIA).
+    expect(Object.values(ZONA_PERMITIDA_SRC).reduce((a, b) => a + b, 0)).toBe(18);
     expect(ULTIMA_MIGRACION).toBe(168);
     expect([...MIGRACIONES_ANTERIORES_A_LA_REGLA].every((m) => /^017[1-9]_/.test(m))).toBe(true);
   });

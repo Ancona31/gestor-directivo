@@ -108,12 +108,11 @@ for (const [ancho, alto, tema] of [
 
     // Ingreso por otro servicio: "¿Va a requerir cirugía?".
     await abrir(page, "/censo/ingresar?via=otro_servicio");
-    await boton(page, /Escribir a mano/).click();
-    await page.getByLabel("Nombre completo").fill("Paciente Prueba Ingreso");
-    await boton(page, "Continuar").click();
     await page.getByRole("dialog").getByLabel("NSS").fill("9912345678");
     await boton(page, "Continuar").click();
     await page.getByRole("dialog").getByLabel("Agregado").fill("1M1970OR");
+    await boton(page, "Continuar").click();
+    await page.getByLabel("Nombre completo").fill("Paciente Prueba Ingreso");
     await boton(page, "Continuar").click();
     await boton(page, /Fractura de la diáfisis de la tibia/).click();
     await page

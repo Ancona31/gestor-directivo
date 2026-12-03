@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flujo de valoraciones</title>
+<meta name="description" content="Maqueta del flujo propuesto para las valoraciones preoperatoria y preanestésica: recomendaciones a la vista, programar sin pregunta y los tres recorridos de ejemplo. Datos ficticios.">
+<style>
+/* Tokens de la app (globals.css, tema «Actual»), como las demás maquetas de docs/maquetas. */
+:root{
+  --bg:#F2F2F7; --cell:#FFFFFF; --sunk:#F2F2F7; --press:#E5E5EA;
+  --label:#000000; --label2:#58585d; --label3:#616166; --label4:#b8b8bd;
+  --sep:rgba(60,60,67,.17); --fill3:rgba(118,118,128,.12);
+  --acc:#0060c9; --acc-solid:#0071e3; --acc-soft:#dcebff; --on-tint:#FFFFFF;
+  --red-text:#c4140c; --red-soft:#ffe0de; --red-solid:#d70015;
+  --orange-text:#a33f00; --orange-soft:#ffeed6;
+  --green-text:#1b7a34; --green-soft:#dff6e4; --green:#34C759;
+  --indigo-text:#3f3dbd; --indigo-soft:#e6e6fb;
+  --purple-text:#7a2fb5; --purple-soft:#f1e3fb;
+  --gray-text:#48484d; --gray-soft:#ededee;
+  --bezel:#1C1C1E; --sh:rgba(0,0,0,.14); --focus:rgba(0,113,227,.55);
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Segoe UI",Roboto,Arial,sans-serif;
+  --round:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Helvetica Neue","Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000; --cell:#1C1C1E; --sunk:#2C2C2E; --press:#3A3A3C;
+    --label:#FFFFFF; --label2:#aeaeb2; --label3:#98989f; --label4:#5a5a5f;
+    --sep:rgba(84,84,88,.6); --fill3:rgba(118,118,128,.24);
+    --acc:#3b9bff; --acc-solid:#0071e3; --acc-soft:#13314f;
+    --red-text:#ff6961; --red-soft:#44201f;
+    --orange-text:#ff9f0a; --orange-soft:#42301a;
+    --green-text:#30d158; --green-soft:#1d3a25; --green:#30D158;
+    --indigo-text:#a5a4ff; --indigo-soft:#26255a;
+    --purple-text:#d49cff; --purple-soft:#3a2350;
+    --gray-text:#c7c7cc; --gray-soft:#37373a;
+    --bezel:#48484a; --sh:rgba(0,0,0,.5); --focus:rgba(59,155,255,.7);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#000000; --cell:#1C1C1E; --sunk:#2C2C2E; --press:#3A3A3C;
+  --label:#FFFFFF; --label2:#aeaeb2; --label3:#98989f; --label4:#5a5a5f;
+  --sep:rgba(84,84,88,.6); --fill3:rgba(118,118,128,.24);
+  --acc:#3b9bff; --acc-solid:#0071e3; --acc-soft:#13314f;
+  --red-text:#ff6961; --red-soft:#44201f;
+  --orange-text:#ff9f0a; --orange-soft:#42301a;
+  --green-text:#30d158; --green-soft:#1d3a25; --green:#30D158;
+  --indigo-text:#a5a4ff; --indigo-soft:#26255a;
+  --purple-text:#d49cff; --purple-soft:#3a2350;
+  --gray-text:#c7c7cc; --gray-soft:#37373a;
+  --bezel:#48484a; --sh:rgba(0,0,0,.5); --focus:rgba(59,155,255,.7);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--label);font-family:var(--sans);font-size:16px;line-height:1.45;letter-spacing:-.015em;-webkit-font-smoothing:antialiased}
+.pag{max-width:1180px;margin:0 auto;padding:28px max(16px,env(safe-area-inset-right,0px)) 64px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:44px}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{text-wrap:balance;letter-spacing:-.03em}
+h1{font-size:clamp(1.75rem,6vw,2.25rem);line-height:1.12;font-weight:700}
+h2{font-size:1.375rem;line-height:1.25;font-weight:700}
+.sobre{font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--label3)}
+.entrada{display:flex;flex-direction:column;gap:12px;max-width:70ch}
+.lead{font-size:1.0625rem;color:var(--label2)}
+.sec{display:flex;flex-direction:column;gap:16px;min-width:0}
+.sec>p{max-width:70ch;color:var(--label2)}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{font-size:.8125rem;font-weight:600;padding:5px 12px;border-radius:99px;background:var(--cell);color:var(--label2)}
+.reja{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:28px 22px;align-items:start}
+.col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.rot{font-size:.8125rem;font-weight:600;color:var(--label2);display:flex;gap:8px;align-items:baseline}
+.rot i{font-style:normal;font-family:var(--round);font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums}
+.nota{font-size:.8125rem;color:var(--label3);max-width:44ch}
+
+/* Teléfono */
+.tel{width:100%;max-width:372px;background:var(--bezel);border-radius:36px;padding:7px;box-shadow:0 10px 30px var(--sh)}
+.pant{background:var(--bg);border-radius:29px;overflow:hidden;display:flex;flex-direction:column;min-height:600px;font-size:15px;line-height:1.32}
+.nav{display:flex;align-items:center;gap:8px;padding:14px 16px 4px;color:var(--acc);font-size:15px}
+.nav b{margin-left:auto;margin-right:auto;color:var(--label);font-size:15px;font-weight:600}
+.nav span:last-child{min-width:44px;text-align:right}
+.avance{height:4px;margin:6px 16px 0;background:var(--fill3);border-radius:9px;overflow:hidden}
+.avance u{display:block;height:100%;background:var(--acc-solid);border-radius:9px}
+.quien{margin:12px 16px 0;font-size:13px;color:var(--label2)}
+.quien b{color:var(--label);font-weight:600}
+.preg{padding:10px 16px 2px;font-size:24px;line-height:1.14;font-weight:700;letter-spacing:-.035em;text-wrap:balance}
+.ayuda{padding:4px 16px 0;font-size:13.5px;color:var(--label2)}
+.ops{display:flex;flex-direction:column;gap:9px;padding:14px 12px 12px}
+.op{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:64px;padding:11px 14px;background:var(--cell);border-radius:18px;border:2px solid transparent}
+.op.sel{border-color:var(--acc-solid);background:var(--acc-soft)}
+.op b{display:block;font-size:17px;font-weight:600;letter-spacing:-.022em}
+.op small{display:block;font-size:13px;color:var(--label2);margin-top:1px}
+.ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;font-weight:700}
+.ic.v{background:var(--green-soft);color:var(--green-text)} .ic.o{background:var(--orange-soft);color:var(--orange-text)}
+.ic.r{background:var(--red-soft);color:var(--red-text)} .ic.a{background:var(--acc-soft);color:var(--acc)}
+.ic.i{background:var(--indigo-soft);color:var(--indigo-text)} .ic.g{background:var(--gray-soft);color:var(--gray-text)}
+.ic.m{background:var(--purple-soft);color:var(--purple-text)}
+.pal{width:24px;height:24px;border-radius:99px;border:2px solid var(--label4);display:grid;place-items:center;color:transparent;font-size:13px;font-weight:700}
+.sel .pal{background:var(--acc-solid);border-color:var(--acc-solid);color:#fff}
+.lig{text-align:center;color:var(--acc);font-size:14px;padding:2px 0 10px}
+.campo{margin:14px 12px 0;background:var(--cell);border-radius:16px;padding:12px 14px;min-height:112px;font-size:16px}
+.campo.ch{min-height:54px}
+.campo em{font-style:normal;color:var(--label4)}
+.cur{display:inline-block;width:2px;height:1.1em;background:var(--acc-solid);vertical-align:-3px;margin-left:1px}
+.frases{display:flex;flex-wrap:wrap;gap:7px;padding:12px 12px 0}
+.fr{font-size:13.5px;padding:7px 12px;border-radius:99px;background:var(--cell);color:var(--label)}
+.fr.sel{background:var(--acc-solid);color:#fff;font-weight:600}
+.pie{margin-top:auto;padding:10px 12px 16px;display:flex;flex-direction:column;gap:8px}
+.bot{font-weight:600;font-size:17px;padding:14px;border-radius:15px;background:var(--acc-solid);color:var(--on-tint);text-align:center}
+.bot.g{background:var(--fill3);color:var(--acc)}
+.bot.r{background:var(--red-solid)}
+.sub{font-size:12.5px;color:var(--label3);text-align:center}
+.tit{padding:2px 16px 0;font-size:28px;font-weight:700;letter-spacing:-.035em}
+.grupo{margin:10px 12px 0;background:var(--cell);border-radius:18px;overflow:hidden}
+.gt{padding:16px 16px 0;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--label3);display:flex;justify-content:space-between;gap:8px}
+.gt span{font-weight:400;text-transform:none;letter-spacing:0}
+.fila{padding:11px 14px;border-top:.5px solid var(--sep);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 10px;align-items:center}
+.fila:first-child{border-top:0}
+.fila .t{font-weight:600;font-size:15px;min-width:0}
+.fila .d{grid-column:2/-1;font-size:13px;color:var(--label2)}
+.fila .d.rec{color:var(--label);background:var(--sunk);border-radius:10px;padding:7px 9px;margin-top:3px}
+.fila .h{font-size:12.5px;color:var(--label3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cama{font-family:var(--round);font-weight:700;font-size:13px;background:var(--fill3);border-radius:7px;padding:3px 7px;font-variant-numeric:tabular-nums;grid-row:span 1}
+.chip{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap;vertical-align:1px}
+.c-v{background:var(--green-soft);color:var(--green-text)} .c-o{background:var(--orange-soft);color:var(--orange-text)}
+.c-r{background:var(--red-soft);color:var(--red-text)} .c-a{background:var(--acc-soft);color:var(--acc)}
+.c-g{background:var(--gray-soft);color:var(--gray-text)} .c-i{background:var(--indigo-soft);color:var(--indigo-text)}
+.tarj{margin:10px 12px 0;background:var(--cell);border-radius:18px;padding:14px}
+.tarj.rec{background:var(--green-soft)}
+.tarj .k{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.tarj.rec .k{color:var(--green-text)}
+.tarj .de{font-size:12.5px;color:var(--label2);margin-top:9px}
+.tarj .tx{font-size:15.5px;margin-top:2px}
+.acc2{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:11px;font-size:13.5px;color:var(--acc);font-weight:600}
+.pelota{margin:10px 12px 0;border-radius:18px;padding:13px 14px;background:var(--orange-soft);color:var(--orange-text)}
+.pelota.r{background:var(--red-soft);color:var(--red-text)} .pelota.a{background:var(--acc-soft);color:var(--acc)}
+.pelota .k{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.pelota b{display:block;color:var(--label);font-size:17px;font-weight:700;letter-spacing:-.025em;margin-top:2px}
+.pelota small{display:block;font-size:13px;margin-top:2px}
+.arbol{padding:4px 14px 12px}
+.nodo{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:2px 8px;align-items:start;padding:8px 0;border-top:.5px solid var(--sep)}
+.nodo:first-child{border-top:0}
+.nodo.n2{padding-left:22px} .nodo.n3{padding-left:44px}
+.pt{width:18px;height:18px;border-radius:99px;margin-top:1px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff}
+.pt.ok{background:var(--green)} .pt.es{background:none;border:2px solid var(--orange-text)} .pt.yo{background:var(--acc-solid)} .pt.gr{background:var(--label4)}
+.nodo .t{font-size:14.5px;font-weight:600}
+.nodo .d{grid-column:2/-1;font-size:12.5px;color:var(--label2)}
+.nodo .h{font-size:12.5px;color:var(--label3);white-space:nowrap}
+.hoja{margin:12px 12px 0;background:var(--cell);border-radius:14px;padding:14px;font-size:13.5px;line-height:1.4;border:.5px solid var(--sep)}
+.hoja .k{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--label3);margin-bottom:6px}
+.res{margin:12px 12px 0;background:var(--cell);border-radius:18px;padding:4px 14px}
+.res div{padding:11px 0;border-top:.5px solid var(--sep);font-size:14.5px}
+.res div:first-child{border-top:0}
+.res small{display:block;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--label3);margin-bottom:2px}
+.cab{padding:14px 16px 0}
+.cab .n{font-size:22px;font-weight:700;letter-spacing:-.03em}
+.cab .dx{font-size:13.5px;color:var(--label2)}
+.ley{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.ley div{background:var(--cell);border-radius:14px;padding:12px 14px;font-size:.875rem;color:var(--label2)}
+.ley b{display:block;color:var(--label);font-size:.9375rem}
+.sello{font-size:.75rem;color:var(--label3)}
+@media (max-width:420px){.reja{grid-template-columns:minmax(0,1fr)}.tel{max-width:none}}
+</style>
+</head>
+<body>
+<main class="pag">
+
+<header class="entrada">
+  <span class="sobre">Propuesta · Piso · 3 de diciembre de 2026</span>
+  <h1>Valoraciones que no se sueltan hasta salir apto</h1>
+  <p class="lead">La valoración preoperatoria y la preanestésica dejan de cerrarse con un «no apto». Argus pregunta una cosa por pantalla y decide solo qué pendiente nace, a quién se reinterconsulta y cuándo toca revalorar.</p>
+  <div class="pills"><span class="pill">Teléfono, 390 px</span><span class="pill">Datos ficticios</span><span class="pill">Nada se construye sin tu visto bueno</span></div>
+</header>
+
+<!-- ───────────── A. Con recomendaciones ───────────── -->
+<section class="sec" id="recomendaciones">
+  <span class="sobre">A · Programar con recomendaciones</span>
+  <h2>El texto se escribe una vez y se lee donde hace falta</h2>
+  <p>«Condicionado» desaparece. Un paciente apto con una indicación menor está listo para programar; la indicación viaja con él. El botón de programar ya no pregunta nada.</p>
+  <div class="reja">
+
+    <div class="col">
+      <div class="rot"><i>A1</i> Ficha: arriba, fuera de «Más»</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>‹ Censo</span><b>Cama 12</b><span></span></div>
+        <div class="cab"><div class="n">Rosa Canul Pech</div><div class="dx">68 a · Fractura transtrocantérica izquierda · día 6</div>
+          <p style="margin-top:8px"><span class="chip c-v">Listo para programar</span> <span class="chip c-a">Con recomendaciones</span></p></div>
+        <div class="tarj rec">
+          <div class="k">Con recomendaciones</div>
+          <div class="de">VPO · Medicina interna · 5 dic</div>
+          <div class="tx">Insulina NPH la noche previa. Glucometría antes de pasar a quirófano.</div>
+          <div class="de">VPA · Anestesiología · 5 dic</div>
+          <div class="tx">Tomar antihipertensivo la mañana de la cirugía. Medias compresivas. 2 paquetes globulares disponibles.</div>
+          <div class="acc2"><span>Ya están en las indicaciones</span><span>Convertir en pendiente</span><span>Editar</span></div>
+        </div>
+        <div class="grupo">
+          <div class="fila"><span class="ic v" style="width:30px;height:30px;font-size:14px">✓</span><span class="t">Protocolo completo</span><span class="h"></span>
+            <span class="d">VPO apto c/rec. 5 dic · VPA apto c/rec. 5 dic · labs vigentes hasta el 28 dic</span></div>
+          <div class="fila"><span class="ic g" style="width:30px;height:30px;font-size:14px">⏸</span><span class="t">Algo lo detiene</span><span class="h">›</span>
+            <span class="d">Material, tiempo quirúrgico, piel u otro. Nadie está obligado a tocarlo.</span></div>
+          <div class="fila"><span class="ic i" style="width:30px;height:30px;font-size:14px">↻</span><span class="t">Pedir revaloración</span><span class="h">›</span>
+            <span class="d">Si cambió algo desde que lo valoraron.</span></div>
+        </div>
+        <div class="pie"><div class="sub">La fecha la pone quien programa. Sin preguntas.</div></div>
+      </div></div>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>A2</i> Resumen de piso: Listos para programar</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span></span><b>Resumen de piso</b><span></span></div>
+        <div class="gt">Listos para programar <span>4 · 2 con rec.</span></div>
+        <div class="grupo">
+          <div class="fila"><span class="cama">12</span><span class="t">Rosa Canul Pech</span><span class="h">listo 1 d</span>
+            <span class="d"><span class="chip c-a">Con recomendaciones</span></span>
+            <span class="d rec">VPO: insulina NPH la noche previa; glucometría antes de quirófano. VPA: antihipertensivo la mañana de la cirugía; medias compresivas; 2 paquetes globulares.</span></div>
+          <div class="fila"><span class="cama">7</span><span class="t">Manuel Dzul Chan</span><span class="h">listo 3 h</span>
+            <span class="d"><span class="chip c-a">Con recomendaciones</span> <span class="chip c-o">Espera material · 3 d</span></span>
+            <span class="d rec">VPO (Cardiología): continuar betabloqueador; agregar amiodarona; monitoreo posquirúrgico 24 h.</span></div>
+          <div class="fila"><span class="cama">3</span><span class="t">Elda Poot Ku</span><span class="h">listo 2 d</span>
+            <span class="d"><span class="chip c-o">Labs vencen en 3 días</span></span></div>
+          <div class="fila"><span class="cama">21</span><span class="t">Luis Uc May</span><span class="h">listo 20 min</span>
+            <span class="d">9 a · VPA apto 9 dic</span></div>
+        </div>
+        <div class="gt">Les falta algo <span>5 · por quién tiene la pelota</span></div>
+        <div class="grupo">
+          <div class="fila"><span class="cama">15</span><span class="t">Falta que pidamos</span><span class="h">14 h</span>
+            <span class="d">Jorge Cab Tuz · Pedir revaloración a Medicina interna</span></div>
+          <div class="fila"><span class="cama">9</span><span class="t">Esperando interconsultante</span><span class="h">3 d</span>
+            <span class="d">Ana Ek Noh · VPO con Cardiología · lleva 9 d en total</span></div>
+          <div class="fila"><span class="cama">18</span><span class="t">Esperando estudio</span><span class="h">2 d</span>
+            <span class="d">Raúl Chi Balam · ecocardiograma, para la VPO</span></div>
+          <div class="fila"><span class="cama">4</span><span class="t">Decisión de jefatura</span><span class="h">1 d</span>
+            <span class="d">Pedro May Cen · no es candidato a cirugía</span></div>
+        </div>
+        <div class="pie"></div>
+      </div></div>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>A3</i> «Algo lo detiene» (opcional)</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>‹ Atrás</span><b>Manuel Dzul Chan</b><span></span></div>
+        <div class="preg">¿Qué lo detiene?</div>
+        <div class="ayuda">Su protocolo está completo. Esto es para quien programa.</div>
+        <div class="ops">
+          <div class="op sel"><span class="ic o">▣</span><span><b>Material no disponible</b><small>Sigue en Listos · nace el vale de material</small></span><span class="pal">✓</span></div>
+          <div class="op"><span class="ic o">◷</span><span><b>Sin tiempo quirúrgico</b><small>Sigue en Listos, con la leyenda</small></span><span class="pal">✓</span></div>
+          <div class="op"><span class="ic r">!</span><span><b>Piel o infección en el sitio</b><small>Sale de Listos hasta que se resuelva</small></span><span class="pal">✓</span></div>
+          <div class="op"><span class="ic g">✎</span><span><b>Otro</b><small>Lo escribes</small></span><span class="pal">✓</span></div>
+        </div>
+        <div class="pie"><div class="bot">Guardar</div></div>
+      </div></div>
+      <p class="nota">Lo que antes salía al tocar «Programar». Lo que pide un valorador ya no vive aquí: se captura al contestar la valoración.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── B. Glucosa ───────────── -->
+<section class="sec" id="glucosa">
+  <span class="sobre">B · Recorrido 1</span>
+  <h2>Medicina interna pide corregir la glucosa</h2>
+  <p>Una pregunta por pantalla. Al final Argus dice qué va a pasar; después lo hace solo.</p>
+  <div class="reja">
+
+    <div class="col">
+      <div class="rot"><i>B1</i> ¿Cómo salió?</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>Cancelar</span><b>Valoración preoperatoria</b><span></span></div>
+        <div class="avance"><u style="width:16%"></u></div>
+        <div class="quien"><b>Rosa Canul Pech</b> · cama 12 · Medicina interna · pedida hace 1 d · folio 000123</div>
+        <div class="preg">¿Cómo salió la valoración preoperatoria?</div>
+        <div class="ops">
+          <div class="op"><span class="ic v">✓</span><span><b>Apto</b><small>Sin indicaciones</small></span><span></span></div>
+          <div class="op"><span class="ic a">✎</span><span><b>Apto con recomendaciones</b><small>Puede operarse; dejó indicaciones</small></span><span></span></div>
+          <div class="op sel"><span class="ic r">✕</span><span><b>No apto</b><small>Pidió algo o no puede operarse</small></span><span></span></div>
+        </div>
+        <div class="lig">Todavía no contesta</div>
+        <div class="pie"></div>
+      </div></div>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>B2</i> ¿Por qué?</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>‹ Atrás</span><b>Valoración preoperatoria</b><span></span></div>
+        <div class="avance"><u style="width:33%"></u></div>
+        <div class="preg">¿Por qué no es apto?</div>
+        <div class="ayuda">Como lo escribió Medicina interna.</div>
+        <div class="frases">
+          <span class="fr sel">Descontrol de glucosa</span><span class="fr">Descontrol de presión</span><span class="fr">Desequilibrio hidroelectrolítico</span><span class="fr">Antecedente cardiaco</span><span class="fr">Infección de vías aéreas</span>
+        </div>
+        <div class="campo ch">Descontrol de glucosa, 286 mg/dL<span class="cur"></span></div>
+        <div class="pie"><div class="sub">Las frases solo ahorran teclear; se guarda el texto.</div><div class="bot">Siguiente</div></div>
+      </div></div>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>B3</i> ¿Qué sigue? (regla de Medicina interna)</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>‹ Atrás</span><b>Valoración preoperatoria</b><span></span></div>
+        <div class="avance"><u style="width:50%"></u></div>
+        <div class="preg">¿Qué sigue?</div>
+        <div class="ops">
+          <div class="op sel"><span class="ic o">↻</span><span><b>Pidió corregir algo y vuelve a valorar</b><small>Se reinterconsulta a Medicina interna</small></span><span></span></div>
+          <div class="op"><span class="ic i">→</span><span><b>Pidió valoración por otro servicio</b><small>La valoración pasa a ser de ese servicio</small></span><span></span></div>
+          <div class="op"><span class="ic r">⦸</span><span><b>No es candidato a cirugía</b><small>Lo decide la jefatura</small></span><span></span></div>
+        </div>
+        <div class="pie"></div>
+      </div></div>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>B4</i> ¿Qué pidió?</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>‹ Atrás</span><b>Valoración preoperatoria</b><span></span></div>
+        <div class="avance"><u style="width:66%"></u></div>
+        <div class="preg">¿Qué pidió?</div>
+        <div class="ayuda">Marca todo. Cada cosa nace como pendiente con su formato.</div>
+        <div class="ops">
+          <div class="op sel"><span class="ic m">⚗</span><span><b>Laboratorios</b><small>Solicitud de laboratorio</small></span><span class="pal">✓</span></div>
+          <div class="op"><span class="ic i">▤</span><span><b>Estudio de imagen o gabinete</b><small>Rayos X, ecocardiograma…</small></span><span class="pal">✓</span></div>
+          <div class="op"><span class="ic a">⇄</span><span><b>Interconsulta a otro servicio</b><small>4-30-200</small></span><span class="pal">✓</span></div>
+          <div class="op sel"><span class="ic o">✎</span><span><b>Cambiar indicaciones</b><small>Medicamentos, soluciones, dieta</small></span><span class="pal">✓</span></div>
+          <div class="op"><span class="ic g">◷</span><span><b>Esperar a que mejore</b><small>Se pregunta cada día</small></span><span class="pal">✓</span></div>
+          <div class="op"><span class="ic g">…</span><span><b>Otra unidad u otro</b><small>4-30-8 o texto</small></span><span class="pal">✓</span></div>
+        </div>
+        <div class="pie"><div class="bot">Siguiente</div></div>
+      </div></div>
+      <p class="nota">Después, una pantalla por cada cosa marcada: «¿Qué laboratorios?», «¿Qué indicaciones?».</p>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>B5</i> Esto va a pasar</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>‹ Atrás</span><b>Valoración preoperatoria</b><span></span></div>
+        <div class="avance"><u style="width:100%"></u></div>
+        <div class="preg">Esto va a pasar</div>
+        <div class="res">
+          <div><small>Valoración</small>VPO · <b>no apto por ahora</b> — descontrol de glucosa, 286 mg/dL</div>
+          <div><small>Nacen 2 pendientes</small>Pedir laboratorios: glucosa en ayuno y HbA1c<br>Actualizar indicaciones: ajustar insulina</div>
+          <div><small>La valoración</small>Queda <b>en espera</b>. Cuando los dos estén, Argus te pedirá <b>la revaloración a Medicina interna</b>.</div>
+          <div><small>El paciente</small>Pasa a <span class="chip c-o">En evolución · no apto (VPO)</span></div>
+        </div>
+        <div class="pie"><div class="bot">Guardar</div><div class="sub">Tienes 10 minutos para deshacer.</div></div>
+      </div></div>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>B6</i> El hilo en la ficha: quién tiene la pelota</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>‹ Cama 12</span><b>Valoración preoperatoria</b><span></span></div>
+        <div class="pelota">
+          <div class="k">La pelota la tiene</div>
+          <b>Laboratorio · 5 h</b>
+          <small>VPO en espera de lo que pidió Medicina interna · 1 de 2 listo · lleva 2 d en total</small>
+        </div>
+        <div class="gt">Lo que pidió <span>1.ª vuelta · 3 dic</span></div>
+        <div class="grupo"><div class="arbol">
+          <div class="nodo"><span class="pt ok">✓</span><span class="t">Actualizar indicaciones: ajustar insulina</span><span class="h">hecho</span>
+            <span class="d">R2 Tun · «Indicaciones actualizadas» · 3 dic 11:20</span></div>
+          <div class="nodo"><span class="pt es"></span><span class="t">Recabar laboratorios: glucosa en ayuno y HbA1c</span><span class="h">5 h</span>
+            <span class="d">Solicitud impresa · folio 000131 · R2 Tun</span></div>
+        </div></div>
+        <div class="gt">Vueltas</div>
+        <div class="grupo"><div class="arbol">
+          <div class="nodo"><span class="pt gr"></span><span class="t">Medicina interna · no apto</span><span class="h">3 dic</span>
+            <span class="d">Descontrol de glucosa, 286 mg/dL · tardó 1 d en contestar</span></div>
+        </div></div>
+        <div class="pie"><div class="bot g">Agregar algo que pidieron</div></div>
+      </div></div>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>B7</i> Sale sola: pedir revaloración</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>Cerrar</span><b>Rosa Canul Pech</b><span></span></div>
+        <div class="pelota a">
+          <div class="k">Ya está todo lo que pidió</div>
+          <b>Pedir revaloración a Medicina interna</b>
+          <small>Glucosa en ayuno 132 mg/dL · HbA1c 7.9 % (4 dic)</small>
+        </div>
+        <div class="hoja">
+          <div class="k">4-30-200 · ya redactada</div>
+          Revaloración preoperatoria. Motivo previo: descontrol de glucosa, 286 mg/dL (3 dic). Se realizó: ajuste de insulina (3 dic); glucosa en ayuno 132 mg/dL y HbA1c 7.9 % (4 dic).
+        </div>
+        <div class="pie">
+          <div class="bot">Imprimir solicitud</div>
+          <div class="bot g">Ya la entregué sin imprimir</div>
+          <div class="lig" style="padding:6px 0 0">Todavía no está en condiciones</div>
+        </div>
+      </div></div>
+      <p class="nota">Nadie tuvo que acordarse. La regla (vuelve a Medicina interna) la aplicó Argus.</p>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>B8</i> Revaloración: apto con recomendaciones</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>‹ Atrás</span><b>Valoración preoperatoria</b><span></span></div>
+        <div class="avance"><u style="width:60%"></u></div>
+        <div class="preg">¿Qué recomendaciones dejó?</div>
+        <div class="ayuda">Escríbelas como vienen en la nota. Se verán al programar y en la entrega.</div>
+        <div class="campo">Insulina NPH la noche previa. Glucometría antes de pasar a quirófano.<span class="cur"></span></div>
+        <div class="lig" style="padding-top:12px">Agregar foto de la valoración</div>
+        <div class="pie"><div class="sub">Siempre a mano. No hay catálogo.</div><div class="bot">Guardar</div></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── C. Cardiología ───────────── -->
+<section class="sec" id="cardiologia">
+  <span class="sobre">C · Recorrido 2</span>
+  <h2>Medicina interna pide cardiología; cardiología pide eco y enzimas</h2>
+  <p>La valoración preoperatoria cambia de dueño. A Medicina interna no se le vuelve a pedir nada; cardiología cierra.</p>
+  <div class="reja">
+
+    <div class="col">
+      <div class="rot"><i>C1</i> ¿A qué servicio pasa?</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>‹ Atrás</span><b>Valoración preoperatoria</b><span></span></div>
+        <div class="avance"><u style="width:75%"></u></div>
+        <div class="quien"><b>Manuel Dzul Chan</b> · cama 7 · no apto: antecedente cardiaco</div>
+        <div class="preg">¿A qué servicio pasa la valoración?</div>
+        <div class="ayuda">Ya no se reinterconsulta a Medicina interna.</div>
+        <div class="ops">
+          <div class="op sel"><span class="ic r">♥</span><span><b>Cardiología</b><small>La más frecuente</small></span><span></span></div>
+          <div class="op"><span class="ic a">◌</span><span><b>Neumología</b></span><span></span></div>
+          <div class="op"><span class="ic i">◍</span><span><b>Nefrología</b></span><span></span></div>
+          <div class="op"><span class="ic g">✎</span><span><b>Otro</b><small>Lo escribes</small></span><span></span></div>
+        </div>
+        <div class="pie"></div>
+      </div></div>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>C2</i> El mismo pendiente, con otro dueño</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>Cerrar</span><b>Manuel Dzul Chan</b><span></span></div>
+        <div class="pelota a">
+          <div class="k">La VPO ahora es de Cardiología</div>
+          <b>Pedir valoración preoperatoria a Cardiología</b>
+          <small>Antes: Medicina interna (2 dic), no apto por antecedente cardiaco</small>
+        </div>
+        <div class="hoja">
+          <div class="k">4-30-200 · ya redactada</div>
+          Valoración preoperatoria por Cardiología. Fractura de fémur derecho, 74 años. Medicina interna (2 dic): no apto por antecedente cardiaco, infarto hace 3 años; solicita valoración por su servicio.
+        </div>
+        <div class="pie"><div class="bot">Imprimir solicitud</div><div class="bot g">Ya la entregué sin imprimir</div></div>
+      </div></div>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>C3</i> Cardiología contestó: regla del nuevo dueño</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>‹ Atrás</span><b>Valoración preoperatoria</b><span></span></div>
+        <div class="avance"><u style="width:50%"></u></div>
+        <div class="quien"><b>Cardiología</b> · no apto: requiere estudios</div>
+        <div class="preg">¿Qué sigue?</div>
+        <div class="ops">
+          <div class="op sel"><span class="ic o">↻</span><span><b>Pidió estudios y vuelve a valorar</b><small>Se reinterconsulta a Cardiología</small></span><span></span></div>
+          <div class="op"><span class="ic i">→</span><span><b>Pidió valoración por otro servicio</b><small>La valoración pasa a ser de ese servicio</small></span><span></span></div>
+          <div class="op"><span class="ic r">⦸</span><span><b>No es candidato a cirugía</b><small>Lo decide la jefatura</small></span><span></span></div>
+        </div>
+        <div class="pie"></div>
+      </div></div>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>C4</i> El hilo ramificado, con días</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>‹ Cama 7</span><b>Valoración preoperatoria</b><span></span></div>
+        <div class="pelota r">
+          <div class="k">La pelota la tiene</div>
+          <b>Gabinete · ecocardiograma · 3 d</b>
+          <small>VPO con Cardiología · 1 de 2 listo · lleva 7 d en total · 2.ª vuelta</small>
+        </div>
+        <div class="gt">Lo que pidió Cardiología <span>2.ª vuelta · 5 dic</span></div>
+        <div class="grupo"><div class="arbol">
+          <div class="nodo"><span class="pt ok">✓</span><span class="t">Laboratorios: enzimas cardiacas y BNP</span><span class="h">hecho</span>
+            <span class="d">Capturados 5 dic 18:40 · R1 Pat</span></div>
+          <div class="nodo"><span class="pt es"></span><span class="t">Recabar estudio: ecocardiograma</span><span class="h">3 d</span>
+            <span class="d">Solicitud impresa · folio 000140 · en «Pendientes más antiguos»</span></div>
+        </div></div>
+        <div class="gt">Vueltas</div>
+        <div class="grupo"><div class="arbol">
+          <div class="nodo"><span class="pt gr"></span><span class="t">Cardiología · no apto por ahora</span><span class="h">5 dic</span>
+            <span class="d">Requiere estudios · tardó 2 d en contestar</span></div>
+          <div class="nodo"><span class="pt gr"></span><span class="t">Medicina interna · pasó a Cardiología</span><span class="h">2 dic</span>
+            <span class="d">Antecedente cardiaco · tardó 1 d en contestar</span></div>
+        </div></div>
+        <div class="pie"><div class="bot g">Agregar algo que pidieron</div></div>
+      </div></div>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>C5</i> Si no es candidato: lo decide el jefe</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>‹ Tablero</span><b>Decisiones de cirugía</b><span></span></div>
+        <div class="quien"><b>Pedro May Cen</b> · cama 4 · 81 a · Cardiología (8 dic): «FEVI 20 %, riesgo inminente de muerte»</div>
+        <div class="preg">¿Qué se decide con este paciente?</div>
+        <div class="ops">
+          <div class="op sel"><span class="ic g">⌂</span><span><b>Se va sin operarse</b><small>Manejo conservador · cierra el protocolo</small></span><span></span></div>
+          <div class="op"><span class="ic i">⇄</span><span><b>Pedir otra opinión</b><small>La valoración pasa a otro servicio</small></span><span></span></div>
+        </div>
+        <div class="campo ch"><em>Nota (opcional): se habló con la familia…</em></div>
+        <div class="pie"><div class="sub">Usa el candado que ya existe: «¿Por qué se va sin operarse?»</div><div class="bot">Guardar</div></div>
+      </div></div>
+      <p class="nota">Aparece en «Solo tú lo resuelves». El residente y el médico de base no pueden tomar esta decisión.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── D. Anestesia ───────────── -->
+<section class="sec" id="anestesia">
+  <span class="sobre">D · Recorrido 3</span>
+  <h2>Anestesiología: no apto por infección de vías aéreas</h2>
+  <p>La revaloración siempre vuelve a anestesiología. Neumología es una interconsulta que cuelga de la valoración, no su nuevo dueño.</p>
+  <div class="reja">
+
+    <div class="col">
+      <div class="rot"><i>D1</i> ¿Qué sigue? (regla de Anestesiología)</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>‹ Atrás</span><b>Valoración preanestésica</b><span></span></div>
+        <div class="avance"><u style="width:50%"></u></div>
+        <div class="quien"><b>Luis Uc May</b> · cama 21 · no apto: infección de vías aéreas superiores</div>
+        <div class="preg">¿Qué sigue?</div>
+        <div class="ops">
+          <div class="op sel"><span class="ic o">↻</span><span><b>Pidió algo y vuelve a valorar</b><small>Siempre revalora Anestesiología</small></span><span></span></div>
+          <div class="op"><span class="ic r">⦸</span><span><b>No es candidato a cirugía</b><small>Lo decide la jefatura</small></span><span></span></div>
+        </div>
+        <div class="pie"><div class="sub">Aquí no existe «pasa a otro servicio».</div></div>
+      </div></div>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>D2</i> Al cerrar la interconsulta: ¿pidió más?</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>Cancelar</span><b>Interconsulta</b><span></span></div>
+        <div class="avance"><u style="width:30%"></u></div>
+        <div class="quien"><b>Luis Uc May</b> · para la VPA · pedida hace 1 d · folio 000152</div>
+        <div class="preg">¿Qué contestó Neumología?</div>
+        <div class="ops">
+          <div class="op"><span class="ic v">✓</span><span><b>Sin pendientes</b><small>Escribes lo que dijo y se cierra</small></span><span></span></div>
+          <div class="op sel"><span class="ic o">＋</span><span><b>Pidió algo más</b><small>Nace colgado de esta interconsulta</small></span><span></span></div>
+        </div>
+        <div class="lig">Todavía no contesta</div>
+        <div class="pie"></div>
+      </div></div>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>D3</i> El hilo: tres niveles</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>‹ Cama 21</span><b>Valoración preanestésica</b><span></span></div>
+        <div class="cab" style="padding-top:8px"><span class="chip c-o">En evolución · no apto (VPA)</span></div>
+        <div class="pelota">
+          <div class="k">La pelota la tiene</div>
+          <b>El paciente · debe mejorar · 3 d</b>
+          <small>VPA en espera · 2 de 3 listo · lleva 5 d en total</small>
+        </div>
+        <div class="gt">Lo que pidió Anestesiología <span>1.ª vuelta · 4 dic</span></div>
+        <div class="grupo"><div class="arbol">
+          <div class="nodo"><span class="pt ok">✓</span><span class="t">Interconsulta a Neumología</span><span class="h">hecho</span>
+            <span class="d">Contestó en 1 d · pidió algo más</span></div>
+          <div class="nodo n2"><span class="pt ok">✓</span><span class="t">Actualizar indicaciones: amoxicilina 7 días</span><span class="h">hecho</span>
+            <span class="d">Lo pidió Neumología · R1 Pat · 5 dic</span></div>
+          <div class="nodo"><span class="pt es"></span><span class="t">Revisar si ya está en condiciones</span><span class="h">3 d</span>
+            <span class="d">Se pregunta cada día en «Actualizar hoy»</span></div>
+        </div></div>
+        <div class="pie"><div class="bot g">Agregar algo que pidieron</div></div>
+      </div></div>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>D4</i> Actualizar hoy: una opción más</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>Cancelar</span><b>Actualizar hoy</b><span></span></div>
+        <div class="quien"><b>Luis Uc May</b> · cama 21 · no apto (VPA): infección de vías aéreas · día 5</div>
+        <div class="preg">¿Cómo sigue hoy?</div>
+        <div class="ops">
+          <div class="op"><span class="ic g">＝</span><span><b>Sigue igual</b></span><span></span></div>
+          <div class="op sel"><span class="ic v">↑</span><span><b>Ya está en condiciones de revalorar</b><small>Argus pide la revaloración a Anestesiología</small></span><span></span></div>
+          <div class="op"><span class="ic r">↓</span><span><b>Empeoró</b></span><span></span></div>
+          <div class="op"><span class="ic a">⌂</span><span><b>Ya puede irse</b><small>Pregunta por qué se va sin operarse</small></span><span></span></div>
+        </div>
+        <div class="pie"><div class="sub">El último toque guarda y deja «Deshacer».</div></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <span class="sobre">Cómo leer el hilo</span>
+  <div class="ley">
+    <div><b>Falta que pidamos</b>La pelota es del residente: algo por pedir o la revaloración por mandar.</div>
+    <div><b>Esperando interconsultante</b>Medicina interna, Anestesiología, Cardiología u otro servicio.</div>
+    <div><b>Esperando estudio</b>Laboratorio, rayos X o gabinete ya pedidos.</div>
+    <div><b>Esperando al paciente</b>Debe mejorar. Se pregunta cada día.</div>
+    <div><b>Decisión de jefatura</b>No es candidato a cirugía.</div>
+  </div>
+  <p class="sello">Maqueta de propuesta. Pacientes, médicos y folios ficticios. Detalle en docs/propuestas/flujo-valoraciones-preoperatorias.md.</p>
+</section>
+
+</main>
+</body>
+</html>

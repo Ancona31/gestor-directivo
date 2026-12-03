@@ -53,12 +53,11 @@ for (const [ancho, alto, tema] of [
     await entrarComoResidente(page, s);
 
     await page.goto("/censo/ingresar?via=urgencias");
-    await boton(page, /Escribir a mano/).click();
-    await page.getByLabel("Nombre completo").fill("Paciente Prueba Ronda");
-    await boton(page, "Continuar").click();
     await page.getByRole("dialog").getByLabel("NSS").fill(nssFicticio());
     await boton(page, "Continuar").click();
     await page.getByRole("dialog").getByLabel("Agregado").fill("1M1960OR");
+    await boton(page, "Continuar").click();
+    await page.getByLabel("Nombre completo").fill("Paciente Prueba Ronda");
     await boton(page, "Continuar").click();
     await boton(page, /Fractura del cuello del fémur/).click();
     await page

@@ -63,7 +63,7 @@ for (const [ancho, alto, etiqueta] of [
       await expect(page.getByRole("heading", { name: "Ingresar paciente" })).toBeVisible();
       await foto(page, n("00-via"));
       await page.getByRole("button", { name: /^Urgencias/ }).click();
-      await expect(pregunta(page)).toHaveText("Datos del paciente");
+      await expect(pregunta(page)).toHaveText("Número de seguridad social");
       if (completo || ancho === 1440) await foto(page, n("01-urg-foto"));
       const elegir = page.waitForEvent("filechooser");
       await boton(page, /Tomar foto de la cartilla/).click();
@@ -144,12 +144,11 @@ for (const [ancho, alto, etiqueta] of [
       if (completo) {
         // De otro servicio: cama escrita
         await page.goto("/censo/ingresar?via=otro_servicio");
-        await boton(page, /Escribir a mano/).click();
-        await page.getByLabel("Nombre completo").fill("Paciente Prueba Otro");
-        await boton(page, "Continuar").click();
         await page.getByRole("dialog").getByLabel("NSS").fill("9912345678");
         await boton(page, "Continuar").click();
         await page.getByRole("dialog").getByLabel("Agregado").fill("1M1970OR");
+        await boton(page, "Continuar").click();
+        await page.getByLabel("Nombre completo").fill("Paciente Prueba Otro");
         await boton(page, "Continuar").click();
         await boton(page, /Fractura de la diáfisis de la tibia/).click();
         await page

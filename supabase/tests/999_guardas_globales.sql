@@ -236,7 +236,7 @@ begin
     ('app.dias_estancia(public.estancias)', '{authenticated}'),
     ('app.dias_estancia(uuid)', '{authenticated}'),
     ('app.exigir_captura()', '{authenticated}'),
-    ('app.fn_ingresar_paciente(uuid, text, public.via_ingreso, text, text, text, text, text, text, text, public.sexo_paciente, date, integer, timestamptz, text[], text, text[], boolean, boolean, text, text, text, text[], boolean, text, boolean, timestamptz, text, uuid, boolean, public.lado_diagnostico, boolean, uuid, uuid, boolean, text, text, text[])', '{authenticated}'),
+    ('app.fn_ingresar_paciente(uuid, text, public.via_ingreso, text, text, text, text, text, text, text, public.sexo_paciente, date, integer, timestamptz, text[], text, text[], boolean, boolean, text, text, text, text[], boolean, text, boolean, timestamptz, text, uuid, boolean, public.lado_diagnostico, boolean, uuid, uuid, boolean, text, text, text[], boolean)', '{authenticated}'),
     ('app.fn_reasignar_medico_tratante(uuid, uuid)', '{authenticated}'),
     ('app.digito_verificador_nss(text)', '{authenticated,service_role}'),
     ('app.nss_canonico(text)', '{authenticated,service_role}'),

@@ -99,12 +99,11 @@ async function captura(page: Page, nombre: string) {
 async function hastaElProtocolo(page: Page, nss: string, nombre: string) {
   await page.goto("/censo/ingresar?via=urgencias");
   await page.waitForLoadState("load");
-  await opcion(page, /Escribir a mano/).click();
-  await page.getByLabel("Nombre completo").fill(nombre);
-  await opcion(page, "Continuar").click();
   await embudo(page).getByLabel("NSS").fill(nss);
   await opcion(page, "Continuar").click();
   await embudo(page).getByLabel("Agregado").fill("1M1960OR");
+  await opcion(page, "Continuar").click();
+  await page.getByLabel("Nombre completo").fill(nombre);
   await opcion(page, "Continuar").click();
   await opcion(page, /Fractura de la epífisis inferior del radio/).click();
   await embudo(page)

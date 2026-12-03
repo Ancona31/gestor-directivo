@@ -26,6 +26,18 @@ Lint, tipos, 229 pruebas, build, E2E, 3 verificadores y 16 baterías de base de 
 - Supabase local con Docker; canje del enlace, elegir nombre, proxy de sesión.
 - Sistema de diseño v1, calendario y rejilla de quirófano, motor de PDF con plantillas de censo y hoja de programación quirúrgica.
 
+## Estado al 3 dic: tanda de Piso cerrada y en staging
+
+PR 31–34 fusionados a `develop` (staging en `4ca6cf7`, migraciones hasta la 0430, demo corrida 6). Reportes en `docs/estado/reportes/` (g1, g2, h1, h2, i1, k1, integracion-formatos, integracion-estados).
+
+- **Prioritarios del jefe** (0380), **identidad de la unidad y siete formatos** con folio (0390, 0391).
+- **Pendientes en dos tiempos** (pedir → recabar), rápidos por formato; el médico de base asigna pero no completa (0400, 0401).
+- **Espera cama** con lugar: urgencias, recuperación u otro (0410).
+- **Estados automáticos** (0420–0422): «Recién ingresado» caduca a las 12 h hacia «Completar protocolo» o «Listo para programar»; «Alta demorada» sola a las 24 h; sin cambio de estado a mano; candado «¿Por qué se va sin operarse?»; «Alta voluntaria» en «Más».
+- **Censo impreso** (0430): márgenes de 14 pt, papel Carta/A4/Oficio, aviso del diálogo, «Filas: Como en pantalla | Por grupos».
+
+**Acuerdo del 3 dic:** los errores se corrigen siempre; las funciones nuevas se anotan en `docs/decisiones/2026-12-03-ideas-en-espera-piso.md` (pase de visita, modo pendientes, secciones plegadas) y no se construyen hasta que Ángel pruebe esta tanda y lo diga. Preguntas abiertas de la integración: al final de `docs/estado/reportes/integracion-estados.md`.
+
 ## Estado al 2 dic (cierre del día): tablero por bloques, Resumen de piso y censo con vista previa en staging
 
 - PR 29 fusionado; staging en `738fd2c`; migraciones aplicadas hasta **0370** (0360 estilo del censo impreso, 0370 pendientes antiguos para el personal). Humo OK. Ya no quedan ramas de escritores sin integrar (salvo `f2-festivos-y-dominio-quirofano`, en espera).

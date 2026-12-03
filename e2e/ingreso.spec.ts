@@ -77,9 +77,9 @@ test("urgencias con foto: 8 toques y 1 escrito (complemento con el lado, Ir al r
   await m.toca(page.getByRole("link", { name: /Ingresar/ }).first());
   await expect(page.getByRole("heading", { name: "Ingresar paciente" })).toBeVisible();
   await m.toca(page.getByRole("button", { name: /^Urgencias/ }));
-  await expect(pregunta(page)).toHaveText("Datos del paciente");
-  // "Escribir a mano" siempre a la vista.
-  await expect(opcion(page, /Escribir a mano/)).toBeVisible();
+  // Lo primero, el NSS (decisión del 3-dic); la foto de la cartilla, en el mismo paso.
+  await expect(pregunta(page)).toHaveText("Número de seguridad social");
+  await expect(embudo(page).getByLabel("NSS")).toBeVisible();
   await m.foto("cartilla-p1-limpia.jpg");
   await expect(pregunta(page)).toHaveText("Revisa lo que se leyó", { timeout: 30_000 });
   await expect(page.getByLabel("Nombre")).toHaveValue("Paciente Prueba Ficticio");
@@ -264,14 +264,13 @@ test("consulta externa sin protocolo: entra En evolución · manejo médico, sin
   const m = new Medidor(page);
   const nss = nssFicticio();
   await m.abrir("/censo/ingresar?via=consulta_externa");
-  await m.toca(opcion(page, /Escribir a mano/));
-  await m.escribe(page.getByLabel("Nombre completo"), "Paciente Prueba Consulta", "nombre");
-  await m.toca(opcion(page, "Continuar"));
   await m.escribe(embudo(page).getByLabel("NSS"), nss, "nss");
   await expect(embudo(page).getByText("NSS completo.")).toBeVisible();
   await m.toca(opcion(page, "Continuar"));
   await m.escribe(embudo(page).getByLabel("Agregado"), "2f1980or", "agregado");
   await expect(embudo(page).getByText(/Mujer · nació en 1980/)).toBeVisible();
+  await m.toca(opcion(page, "Continuar"));
+  await m.escribe(page.getByLabel("Nombre completo"), "Paciente Prueba Consulta", "nombre");
   await m.toca(opcion(page, "Continuar"));
   await m.escribe(embudo(page).getByLabel("Buscar diagnóstico"), "gonartrosis", "dx");
   await m.toca(opcion(page, /Gonartrosis primaria, bilateral/));

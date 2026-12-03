@@ -191,8 +191,8 @@ export function Rol({ lugares, hoy }: { lugares: LugarRol[]; hoy: string }) {
           <FilaLista
             icono="flecha-izquierda"
             colorIcono="gris"
-            titulo="El reingreso vuelve con su médico"
-            detalle="Y no avanza el rol"
+            titulo="El reingreso entra al rol"
+            detalle="Como cualquier ingreso; solo se marca «Reingreso»"
           />
           <FilaLista
             icono="calendario"

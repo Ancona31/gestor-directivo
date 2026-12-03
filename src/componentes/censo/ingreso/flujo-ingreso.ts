@@ -39,6 +39,7 @@ import {
 } from "@/lib/dominio/censo";
 import { complementoValido } from "@/lib/dominio/censo/diagnostico";
 import { edadAproximada, validarAgregado } from "@/lib/dominio/agregado";
+import { fechaMerida } from "@/lib/dominio/fechas";
 import { validarNss } from "@/lib/dominio/nss";
 
 // ── Catálogos de un toque ──────────────────────────────────────────────────────
@@ -310,7 +311,6 @@ const yLista = (a: readonly string[]) =>
 export type FuenteMedico =
   | "rol"
   | "propio"
-  | "reingreso"
   | "manual"
   | "cirujano"
   | "suplencia"
@@ -350,6 +350,16 @@ export interface DatosEmbudoIngreso {
   titular: Persona | null;
   /** Los datos de identidad vienen de la foto (paso "revisar"). */
   ocr: boolean;
+  /**
+   * El paciente ya existe en el servicio (mismo NSS y agregado; 0440): su identidad guardada manda
+   * y, si egresó antes, es reingreso. null o ausente (borradores de antes): paciente nuevo.
+   */
+  conocido?: PacienteConocido | null;
+  /**
+   * Se corrigió a propósito el nombre guardado del conocido («Corregir el nombre», solo desde el
+   * resumen). Sin esto, manda el guardado aunque `nombre` diga otra cosa (`nombreDe`).
+   */
+  corregirNombre?: boolean;
   /** Campos que la lectura marcó dudosos, con su motivo. */
   dudosos: Partial<Record<"nombre" | "nss" | "agregado", string>>;
   nombre: string;
@@ -436,16 +446,15 @@ export interface ContextoTratante {
 
 /**
  * Médico tratante que se muestra (y que asignará la base) en urgencias y de otro servicio, con
- * `tratanteAlIngresar` del dominio. Reingreso y cambio manual del jefe mandan; posquirúrgico y
- * consulta externa llevan el suyo en `d.medico`.
+ * `tratanteAlIngresar` del dominio; un reingreso, igual que cualquier ingreso (decisión del 3-dic).
+ * El cambio manual del jefe manda; posquirúrgico y consulta externa llevan el suyo en `d.medico`.
  */
 export function tratanteMostrado(
   d: DatosEmbudoIngreso,
   ctx: ContextoTratante,
 ): (Persona & { fuente: FuenteMedico }) | null {
   if (d.via === "posquirurgico" || d.via === "consulta_externa") return d.medico;
-  if (d.medico && (d.medico.fuente === "reingreso" || d.medico.fuente === "manual"))
-    return d.medico;
+  if (d.medico?.fuente === "manual") return d.medico;
   const t = tratanteAlIngresar(ctx.modo, {
     quienIngresaEsMedicoDeBase: !!ctx.yo?.esMedico,
     tieneCama: !!d.cama && d.cama !== "espera",
@@ -463,7 +472,6 @@ export function textoFuente(fuente: FuenteMedico, cirujano?: string | null): str
   return {
     rol: "por rol",
     propio: "lo ingresa",
-    reingreso: "su médico anterior",
     manual: "asignado por el jefe",
     cirujano: "lo operó",
     suplencia: `operó ${cirujano ?? "otro médico"} en suplencia`,
@@ -492,6 +500,8 @@ export function datosEnBlanco(
     suplido: false,
     titular: null,
     ocr: false,
+    conocido: null,
+    corregirNombre: false,
     dudosos: {},
     nombre: "",
     nss: "",
@@ -537,7 +547,7 @@ export const nombreOk = (s: string) =>
 export const nssOk = (s: string) => validarNss(s).valido;
 export const agregadoOk = (s: string) => validarAgregado(s).valido;
 export const identidadOk = (d: DatosEmbudoIngreso) =>
-  nombreOk(d.nombre) && nssOk(d.nss) && agregadoOk(d.agregado);
+  nombreOk(nombreDe(d)) && nssOk(d.nss) && agregadoOk(d.agregado);
 export const ladoOk = (d: DatosEmbudoIngreso) => !d.dx?.admiteLado || d.lado !== null;
 export const complementoOk = (d: Pick<DatosEmbudoIngreso, "complemento">) =>
   complementoValido(d.complemento);
@@ -550,9 +560,80 @@ export const obligatoriosOk = (d: DatosEmbudoIngreso) =>
 
 export const tiroides = (d: DatosEmbudoIngreso) => !!d.cronicas?.includes("tiroides");
 export const diabetes = (d: DatosEmbudoIngreso) => !!d.cronicas?.includes("diabetes");
-export function edadDe(d: Pick<DatosEmbudoIngreso, "agregado">, ahora = new Date()): number | null {
+/** Edad: la exacta si el paciente conocido tiene fecha de nacimiento; si no, la del agregado. */
+export function edadDe(
+  d: Pick<DatosEmbudoIngreso, "agregado" | "conocido">,
+  ahora = new Date(),
+): number | null {
+  const nacio = d.conocido?.fechaNacimiento;
+  if (nacio && /^\d{4}-\d{2}-\d{2}$/.test(nacio)) {
+    // Día de calendario de la unidad (como edadAproximada): AAAA-MM-DD se compara como texto.
+    const hoy = fechaMerida(ahora);
+    return (
+      Number(hoy.slice(0, 4)) - Number(nacio.slice(0, 4)) - (hoy.slice(5) < nacio.slice(5) ? 1 : 0)
+    );
+  }
   const a = validarAgregado(d.agregado);
   return a.valido ? edadAproximada(a.anioNacimiento, ahora) : null;
+}
+
+// ── Paciente que ya existe en el servicio (reingreso por afiliación, 0440) ──────
+/** Lo que el servicio ya tiene de un paciente (app.paciente_por_nss), con el NSS canónico. */
+export interface PacienteConocido {
+  nombre: string;
+  nss: string;
+  agregado: string;
+  sexo: "M" | "F" | null;
+  /** AAAA-MM-DD, o null si no se guardó. */
+  fechaNacimiento: string | null;
+  /** Último egreso del servicio: es reingreso. null: existe pero nunca egresó de aquí. */
+  egresoEn: string | null;
+  dias: number | null;
+}
+
+/** El nombre con el que se ingresa: el guardado del conocido, salvo que se haya corregido. */
+export const nombreDe = (d: Pick<DatosEmbudoIngreso, "nombre" | "conocido" | "corregirNombre">) =>
+  d.conocido && !d.corregirNombre ? d.conocido.nombre : d.nombre;
+
+export const esReingreso = (d: Pick<DatosEmbudoIngreso, "conocido">) => !!d.conocido?.egresoEn;
+
+/** Elegido (o reconocido por NSS y agregado): su identidad guardada llena el embudo. */
+export function conocerPaciente(d: DatosEmbudoIngreso, p: PacienteConocido): DatosEmbudoIngreso {
+  return { ...d, conocido: p, corregirNombre: false, nombre: p.nombre, agregado: p.agregado };
+}
+
+/** Ya no es ese paciente (cambió el NSS o el agregado): su nombre guardado no se queda. */
+export function soltarConocido(d: DatosEmbudoIngreso): DatosEmbudoIngreso {
+  return { ...d, conocido: null, corregirNombre: false, nombre: "" };
+}
+
+/** Respuesta de app.paciente_por_nss para esas claves (NSS canónico; agregado o ""). */
+export interface ConsultaNss {
+  nss: string;
+  agregado: string;
+  pacientes: readonly PacienteConocido[];
+}
+
+/**
+ * Concilia lo capturado con lo que el servicio ya tiene. Con NSS y agregado de un paciente que ya
+ * existe, su identidad guardada manda (el nombre ya no se pregunta: queda «previo»); si después
+ * cambian el NSS o el agregado, se suelta y el nombre se vuelve a preguntar. null: nada que hacer.
+ * `nss` y `agregado` son las claves de lo capturado ahora (canónicas, o "" si aún no son válidas).
+ */
+export function conciliarConocido(
+  d: DatosEmbudoIngreso,
+  nss: string,
+  agregado: string,
+  consulta: ConsultaNss | null,
+): { cambio: DatosEmbudoIngreso; previos: { limpiar: string[]; marcar: string[] } } | null {
+  if (d.conocido) {
+    if (d.conocido.nss === nss && d.conocido.agregado === agregado) return null;
+    return { cambio: soltarConocido(d), previos: { limpiar: ["agregado", "nombre"], marcar: [] } };
+  }
+  if (!nss || !agregado || !consulta || consulta.nss !== nss || consulta.agregado !== agregado)
+    return null;
+  const p = consulta.pacientes.find((x) => x.agregado === agregado);
+  return p ? { cambio: conocerPaciente(d, p), previos: { limpiar: [], marcar: ["nombre"] } } : null;
 }
 /** VPO y VPA: más de 45 años o alguna comorbilidad (regla del dominio). */
 export const necesitaValoraciones = (d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA) =>
@@ -647,7 +728,12 @@ export function pideHbPosqx(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA): 
 }
 
 // ── Pasos ──────────────────────────────────────────────────────────────────────
-export const PASOS_IDENTIDAD = ["foto", "revisar", "nombre", "nss", "agregado"] as const;
+/**
+ * Identidad: el NSS primero (decisión del 3-dic: si el paciente ya existe en el servicio, sus datos
+ * se cargan solos y no se reteclea el nombre). En el mismo paso, la foto de la cartilla. Luego el
+ * agregado (con el NSS dice quién es) y, solo si es nuevo, el nombre.
+ */
+export const PASOS_IDENTIDAD = ["nss", "revisar", "agregado", "nombre"] as const;
 /** Pasos donde no se ofrece "Ir al resumen" (son o llevan a los obligatorios). */
 export const SIN_IR_AL_RESUMEN = new Set<string>([
   ...PASOS_IDENTIDAD,
@@ -666,9 +752,9 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
     if (d.cirugia === "urgencia") s.push("cirujano");
     if (d.suplido) s.push("titular");
   }
-  s.push("foto");
+  s.push("nss");
   if (d.ocr) s.push("revisar");
-  else s.push("nombre", "nss", "agregado");
+  else s.push("agregado", "nombre");
   s.push("dx", "complemento");
   if (d.dx?.admiteLado) s.push("lado");
   // Otro servicio: "¿Va a requerir cirugía?" en lugar de la pregunta de protocolo; el motivo (y
@@ -719,7 +805,7 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
   grave: ["graveMotivo"],
   vpo: ["vpoNota"],
   vpa: ["vpaNota"],
-  foto: ["revisar", "nombre", "nss", "agregado"],
+  nss: ["revisar", "agregado", "nombre", "val", "vpo", "vpa"],
   dx: ["lado"],
   mayor: ["hbpq"],
   labs: ["bateria"],
@@ -729,11 +815,10 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
   qx: [
     "cirujano",
     "titular",
-    "foto",
-    "revisar",
-    "nombre",
     "nss",
+    "revisar",
     "agregado",
+    "nombre",
     "dx",
     "complemento",
     "lado",
@@ -744,7 +829,7 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
     "anticoag",
   ],
   cronicas: ["val", "vpo", "vpa"],
-  agregado: ["val", "vpo", "vpa"],
+  agregado: ["nombre", "val", "vpo", "vpa"],
   revisar: ["val", "vpo", "vpa"],
   salida: ["motivoEvol"],
   preq: ["labs", "bateria", "estudios", "val", "vpo", "vpa", "motivoOtro"],
@@ -1050,7 +1135,9 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   } else if (d.via === "consulta_externa" && d.medico) medicoTratanteId = d.medico.id;
 
   const ingreso: Omit<DatosIngreso, "clave"> = {
-    nombre: d.nombre.trim().replace(/\s+/g, " "),
+    nombre: nombreDe(d).trim().replace(/\s+/g, " "),
+    corregirNombre: d.conocido && d.corregirNombre ? true : undefined,
+    fechaNacimiento: d.conocido?.fechaNacimiento ?? undefined,
     via: d.via,
     nss: nss.valido ? nss.nss : d.nss,
     agregado: agr.valido ? agr.agregado : d.agregado,

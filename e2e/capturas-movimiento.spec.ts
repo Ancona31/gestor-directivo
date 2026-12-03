@@ -117,18 +117,17 @@ test("tiras de cuadros", async ({ browser }) => {
     await ctx.close();
   }
 
-  // 2. Ingreso, escritorio retina, oscuro: un paso con campo ("Escribir a mano").
+  // 2. Ingreso, escritorio retina, oscuro: del NSS al agregado (dos pasos con campo).
   {
     const ctx = await contexto(browser, { ancho: 1728, alto: 1117, escala: 2, tema: "dark" });
     const page = await ctx.newPage();
     await entrarComoResidente(page, s);
     await page.goto("/censo/ingresar?via=urgencias");
-    await expect(pregunta(page)).toHaveText("Datos del paciente", { timeout: 30_000 });
-    await expect(boton(page, /Escribir a mano/)).toBeEnabled();
+    await expect(pregunta(page)).toHaveText("Número de seguridad social", { timeout: 30_000 });
+    await page.getByRole("dialog").getByLabel("NSS").fill("9912345678");
+    await expect(boton(page, "Continuar")).toBeEnabled();
     await page.waitForTimeout(900);
-    await tira(page, "ingreso-paso-oscuro", panel(page), () =>
-      boton(page, /Escribir a mano/).click(),
-    );
+    await tira(page, "ingreso-paso-oscuro", panel(page), () => boton(page, "Continuar").click());
     await ctx.close();
   }
 
