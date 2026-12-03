@@ -128,7 +128,8 @@ begin
     ('eventos_acceso', 'registro de solo inserción de los eventos del acceso (desbloqueos, PIN, passkeys); ya es la bitácora de lo que registra'),
     ('fotos_ocupacion', 'cálculo derivado que escriben solo la tarea programada y la reconstrucción (0244); no es captura de nadie y se rehace cada hora el día en curso'),
     ('rol_tratante', 'puntero técnico del rol que mueve app.asignar_medico_rol; cada asignación queda en la auditoría de estancias (medico_tratante_id)'),
-    ('valoracion_pelotas', 'tramos derivados (quién tiene la pelota y desde cuándo) que escribe solo app.hilo_anotar_pelota; no son captura de nadie y se deducen de pendientes, solicitudes y respuestas, ya auditadas');
+    ('valoracion_pelotas', 'tramos derivados (quién tiene la pelota y desde cuándo) que escribe solo app.hilo_anotar_pelota; no son captura de nadie y se deducen de pendientes, solicitudes y respuestas, ya auditadas'),
+    ('pendientera_presencias', 'latido del modo pendientes (quién trabaja ahora y desde qué aparato) que refresca solo el sondeo cada 30 s; no es captura de nadie');
 
   select string_agg(c.relname, ', ' order by c.relname) into culpables
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -691,6 +692,17 @@ begin
     ('app.fn_prioridad_tomar(uuid)', '{authenticated}'),
     ('app.fn_prioridad_no_se_pudo(uuid, text, text)', '{authenticated}'),
     ('app.fn_prioridad_enterado(jsonb)', '{authenticated}'),
+    ('app.modo_ajustes()', '{authenticated}'),
+    ('app.fn_modo_tomar(uuid[], uuid)', '{authenticated}'),
+    ('app.fn_modo_soltar(uuid[])', '{authenticated}'),
+    ('app.fn_modo_aplazar(uuid[], text, text, text, uuid)', '{authenticated}'),
+    ('app.fn_modo_latido(text)', '{authenticated}'),
+    ('app.modo_version()', '{authenticated}'),
+    ('app.modo_estado()', '{authenticated}'),
+    ('app.modo_exigir_residente(uuid)', '{}'),
+    ('app.modo_toma_caduca(uuid, public.pendiente_tomas)', '{}'),
+    ('app.modo_sellar_caducas(uuid, uuid[])', '{}'),
+    ('app.modo_avanzar_tandas(uuid, uuid[])', '{}'),
     ('app.prioritarios()', '{authenticated}'),
     ('app.prioritarios_del_jefe()', '{authenticated}'),
     ('app.prioritarios_version()', '{authenticated}'),

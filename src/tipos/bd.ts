@@ -831,6 +831,18 @@ export type Database = {
 "fn_mi_vista_censo":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"fn_modo_aplazar":
+{ Args: { "p_clase": string,"p_clave"?: string,"p_motivo"?: string,"p_nota"?: string,"p_pendientes": (string)[] }; Returns: Json
+                           },
+"fn_modo_latido":
+{ Args: { "p_dispositivo": string }; Returns: string
+                           },
+"fn_modo_soltar":
+{ Args: { "p_pendientes": (string)[] }; Returns: number
+                           },
+"fn_modo_tomar":
+{ Args: { "p_pendientes": (string)[],"p_tanda": string }; Returns: Json
+                           },
 "fn_notificar":
 { Args: { "p_clave_dedupe": string,"p_cuerpo"?: string,"p_destinatario_id"?: string,"p_recurso_id"?: string,"p_recurso_tipo"?: string,"p_servicio_id": string,"p_severidad": Database["public"]['Enums']["severidad_notificacion"],"p_tipo": string,"p_titulo": string }; Returns: string
                            },
@@ -1242,6 +1254,27 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: {
               "creado_en": string,"es_este": boolean,"navegador": string,"sesion_id": string,"ultimo_uso": string
             }[]
+                           },
+"modo_ajustes":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"modo_avanzar_tandas":
+{ Args: { "p_servicio": string,"p_tandas": (string)[] }; Returns: undefined
+                           },
+"modo_estado":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"modo_exigir_residente":
+{ Args: { "p_servicio": string }; Returns: string
+                           },
+"modo_sellar_caducas":
+{ Args: { "p_pendientes": (string)[],"p_servicio": string }; Returns: undefined
+                           },
+"modo_toma_caduca":
+{ Args: { "p_servicio": string,"t": Omit<Database["public"]['Tables']["pendiente_tomas"]['Row'], Database["public"]['Tables']["pendiente_tomas"]['ComputedFields']> }; Returns: boolean
+                           },
+"modo_version":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "motivo_ausencia_visible":
 { Args: { "persona": string }; Returns: boolean
@@ -3485,6 +3518,62 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"pendiente_aplazamientos": {
+                  Row: {
+                    "clase": string,"clave_idempotencia": string | null,"creado_en": string,"estancia_id": string,"id": string,"motivo": string | null,"nota": string | null,"pendiente_id": string,"persona_id": string,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "clase": string,"clave_idempotencia"?: string | null,"creado_en"?: string,"estancia_id": string,"id"?: string,"motivo"?: string | null,"nota"?: string | null,"pendiente_id": string,"persona_id": string,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "clase"?: string,"clave_idempotencia"?: string | null,"creado_en"?: string,"estancia_id"?: string,"id"?: string,"motivo"?: string | null,"nota"?: string | null,"pendiente_id"?: string,"persona_id"?: string,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pendiente_aplazamientos_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_aplazamientos_pendiente_id_fkey"
+      columns: ["pendiente_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pendiente_aplazamientos_pendiente_id_servicio_id_fkey"
+      columns: ["pendiente_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_aplazamientos_persona_id_servicio_id_fkey"
+      columns: ["persona_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_aplazamientos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pendiente_aplazamientos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "pendiente_aplazamientos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"pendiente_asignaciones": {
                   Row: {
                     "actualizado_en": string,"asignada_a": string,"asignada_en": string,"asignada_por": string,"clave_idempotencia": string | null,"creado_en": string,"estancia_id": string,"id": string,"origen": string,"pendiente_id": string,"retirada_en": string | null,"retirada_por": string | null,"servicio_id": string,"unidad_id": string,"version": number
@@ -3679,14 +3768,14 @@ isOneToOne: false
                   ]
                 },"pendiente_tomas": {
                   Row: {
-                    "actualizado_en": string,"creado_en": string,"estancia_id": string,"id": string,"origen": string,"pendiente_id": string,"persona_id": string,"servicio_id": string,"soltada_en": string | null,"soltada_motivo": string | null,"tomada_en": string,"unidad_id": string,"version": number
+                    "actualizado_en": string,"creado_en": string,"estancia_id": string,"id": string,"origen": string,"pendiente_id": string,"persona_id": string,"servicio_id": string,"soltada_en": string | null,"soltada_motivo": string | null,"tanda_clave": string | null,"tomada_en": string,"ultimo_avance_en": string,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"creado_en"?: string,"estancia_id": string,"id"?: string,"origen"?: string,"pendiente_id": string,"persona_id": string,"servicio_id": string,"soltada_en"?: string | null,"soltada_motivo"?: string | null,"tomada_en"?: string,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"creado_en"?: string,"estancia_id": string,"id"?: string,"origen"?: string,"pendiente_id": string,"persona_id": string,"servicio_id": string,"soltada_en"?: string | null,"soltada_motivo"?: string | null,"tanda_clave"?: string | null,"tomada_en"?: string,"ultimo_avance_en"?: string,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"creado_en"?: string,"estancia_id"?: string,"id"?: string,"origen"?: string,"pendiente_id"?: string,"persona_id"?: string,"servicio_id"?: string,"soltada_en"?: string | null,"soltada_motivo"?: string | null,"tomada_en"?: string,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"creado_en"?: string,"estancia_id"?: string,"id"?: string,"origen"?: string,"pendiente_id"?: string,"persona_id"?: string,"servicio_id"?: string,"soltada_en"?: string | null,"soltada_motivo"?: string | null,"tanda_clave"?: string | null,"tomada_en"?: string,"ultimo_avance_en"?: string,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -3721,6 +3810,44 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "pendiente_tomas_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pendientera_presencias": {
+                  Row: {
+                    "activa_desde": string,"actualizado_en": string,"creado_en": string,"dispositivo": string,"id": string,"persona_id": string,"servicio_id": string,"unidad_id": string,"version": number,"visto_en": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activa_desde"?: string,"actualizado_en"?: string,"creado_en"?: string,"dispositivo": string,"id"?: string,"persona_id": string,"servicio_id": string,"unidad_id": string,"version"?: number,"visto_en"?: string
+                  }
+                  Update: {
+                    "activa_desde"?: string,"actualizado_en"?: string,"creado_en"?: string,"dispositivo"?: string,"id"?: string,"persona_id"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"visto_en"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pendientera_presencias_persona_id_servicio_id_fkey"
+      columns: ["persona_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendientera_presencias_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pendientera_presencias_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "pendientera_presencias_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

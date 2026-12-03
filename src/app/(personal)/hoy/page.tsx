@@ -12,6 +12,7 @@ import {
   capturaDeLaPeticion,
   cargarGuardiaHoy,
   cargarHoy,
+  cargarModo,
   cargarPrioritarios,
   leerQuien,
 } from "../_piso/datos";
@@ -43,7 +44,7 @@ export default function PaginaHoy({ searchParams }: PageProps<"/hoy">) {
 }
 
 async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
-  const [quien, lectura, params, { guardia, ventana }, { captura }, antiguos, prioritarios] =
+  const [quien, lectura, params, { guardia, ventana }, { captura }, antiguos, prioritarios, modo] =
     await Promise.all([
       leerQuien(),
       cargarHoy(),
@@ -58,6 +59,8 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
         .catch(() => null),
       // Prioritarios del jefe (0380): la misma lectura que marca el censo (una vez por petición).
       cargarPrioritarios(),
+      // Modo pendientes (0491): la tarjeta «Ahora» propone lo mismo que el modo al entrar.
+      cargarModo(),
     ]);
   // Listos para programar (con los días que llevan listos) y programados por día: se arman aquí,
   // en la lectura del servidor, con los renglones del censo que ya recibe todo el personal.
@@ -98,6 +101,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
           antiguos={antiguos}
           programados={programados}
           prioritarios={prioritarios}
+          modo={modo}
         />
       ) : (
         <Pantalla titulo="Resumen de piso">

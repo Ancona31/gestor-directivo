@@ -78,23 +78,45 @@ const ENTREGA: DestinoNavegacion = {
   atajo: 4,
 };
 
+/**
+ * Modo pendientes (Pieza 2 de docs/propuestas/pase-de-visita-modo-pendientes-y-secciones.md): solo
+ * residentes. Pantalla completa en el teléfono (sin pestañas); en escritorio, la mesa de trabajo
+ * con la barra lateral. La barra solo lo muestra a residentes (`destinosDe`).
+ */
+export const RUTA_MODO_PENDIENTES = "/pendientes";
+const MODO: DestinoNavegacion = {
+  href: RUTA_MODO_PENDIENTES,
+  etiqueta: "Modo pendientes",
+  icono: "cheque",
+  color: "naranja",
+  transicion: "presentar",
+};
+
 export const BLOQUES: readonly Bloque[] = [
   {
     clave: "piso",
     etiqueta: "Piso",
     icono: "cama",
-    destinos: [HOY, CENSO, INGRESAR, ENTREGA],
+    destinos: [HOY, CENSO, INGRESAR, MODO, ENTREGA],
     pestanas: [
       { ...HOY, etiqueta: "Resumen" },
       CENSO,
       INGRESAR,
       { href: RUTA_MAS, etiqueta: "Más", icono: "mas-opciones" },
     ],
-    rutas: ["/hoy", "/censo", RUTA_MAS],
+    rutas: ["/hoy", "/censo", RUTA_MAS, RUTA_MODO_PENDIENTES],
   },
 ];
 
 export const BLOQUE_DEL_PERSONAL: Bloque = BLOQUES[0];
+
+/** Los destinos que ve una persona: el modo pendientes, solo los residentes. */
+export function destinosDe(
+  destinos: readonly DestinoNavegacion[],
+  tipo: "jefe" | "medico_base" | "residente" | null | undefined,
+): DestinoNavegacion[] {
+  return destinos.filter((d) => d.href !== RUTA_MODO_PENDIENTES || tipo === "residente");
+}
 
 /** Un bloque del servicio que aún no existe: se ve atenuado, con «pronto», y no navega. */
 export interface BloquePronto {

@@ -10,9 +10,10 @@
  *   3. Entrega de guardia: ya cerrada y mi guardia aún no da el «Recibido» (lo dice la base:
  *      `estado_entrega.puedo_recibir`, 0330), o dentro de la ventana, sin cerrar, y me toca
  *      entregarla o recibirla.
- *   4. Sugerencia: el siguiente paso más valioso según el principio del servicio quirúrgico
- *      (docs/especificacion/origen/principio-del-servicio-quirurgico.md), con lo que ya calcula
- *      `siguientePaso` para cada paciente.
+ *   4. Sugerencia: lo que propone el MODO PENDIENTES (`pantallaDelModo`, dominio/pendientera), el
+ *      mismo cálculo que verá el residente al entrar: la tanda que sigue según el principio del
+ *      servicio quirúrgico, o la tanda que ya lleva a medias. El residente entra al modo con el
+ *      botón; quien no es residente abre la ficha del primer paciente de la tanda.
  *   5. Al corriente.
  *
  * El médico de base no recibe sugerencias del piso: su tarjeta es «Tus pacientes» (entrevista,
@@ -21,14 +22,15 @@
  * El jefe (decisión 3 del 3 dic) no recibe una tarea: su tarjeta muestra LO ATORADO (solicitudes
  * impresas hace más de N horas sin recabar, prioritarios sin tomar) para asignar y dirigir.
  *
- * Pendientes de solicitud (0401): la sugerencia distingue «falta pedir» (se hace ya) de «falta
- * recabar» (se espera el resultado): un paciente que solo espera resultados va después.
+ * Pendientes de solicitud (0401): el modo distingue «falta pedir» (se hace ya) de «falta recabar»
+ * (se espera el resultado): lo que solo espera resultados va después.
  *
  * Función pura, hermana de `siguientePaso` (que decide el botón de UN paciente); esta decide el
  * botón de UNA persona. Sin reloj propio: todo lo que depende de la hora llega en la entrada.
  */
 import type { SiguientePaso } from "../censo/siguiente-paso";
 import type { TipoPendiente } from "../censo/tipos";
+import type { SugerenciaDelModo } from "../pendientera/modo";
 
 /** El prioritario del jefe que le toca a quien mira (escalón 1). */
 export interface PrioritarioDelJefe {
@@ -124,6 +126,9 @@ export interface Atorados {
 
 export type Rol = "jefe" | "medico_base" | "residente" | null;
 
+/** La pantalla del modo pendientes. */
+export const RUTA_MODO = "/pendientes";
+
 export interface EntradaAhora {
   rol: Rol;
   /** Id del personal de quien mira (null: jefe con cuenta o sesión sin nombre). */
@@ -134,6 +139,11 @@ export interface EntradaAhora {
   pacientes: readonly PacienteParaAhora[];
   /** Solo el jefe: lo atorado (0401). */
   atorados?: Atorados | null;
+  /**
+   * Escalón 4: lo que propone el modo pendientes para quien mira (`sugerenciaDelModo`). Sin él (o
+   * sin nada que proponer), el piso está al corriente.
+   */
+  modo?: SugerenciaDelModo | null;
   /** ms desde epoch de la lectura (sin reloj propio). */
   ahora?: number;
 }
@@ -167,98 +177,6 @@ export interface TarjetaAhora {
   detalle: string | null;
   /** El único botón relleno de la pantalla; null en «Al corriente». */
   boton: { texto: string; destino: DestinoAhora } | null;
-}
-
-/** Peso de cada acción según el principio del servicio quirúrgico (menor = antes). */
-function peso(p: PacienteParaAhora): number | null {
-  const s = p.siguientePaso;
-  if (!s.accionable || p.esperaFecha) return null;
-  // Solo espera resultados (todo lo pedido ya salió): va después de lo que se hace ya (0401).
-  if (
-    p.tiempos &&
-    p.tiempos.pedir === 0 &&
-    p.tiempos.recabar > 0 &&
-    (s.accion === "completar_protocolo" || s.accion === "resolver_pendientes")
-  )
-    return 8;
-  switch (s.accion) {
-    case "completar_protocolo":
-      // Lo que deja a un paciente listo para cirugía es lo que más mueve el piso.
-      return p.faltaProtocolo.length === 1 ? 0 : 4;
-    case "egresar":
-      return 1; // libera cama
-    case "programar":
-      // Listo: nadie confirma nada (0451), solo espera la fecha. Le falta algo: lo que falta.
-      return s.texto === "Completar protocolo" ? 5 : null;
-    case "marcar_salida":
-      return 3;
-    case "resolver_impedimento":
-      return 5;
-    case "actualizar_hoy":
-      return 6;
-    case "resolver_pendientes":
-      return 7;
-    default:
-      return null;
-  }
-}
-
-const lugar = (p: Pick<PacienteParaAhora, "cama" | "enEspera" | "lugarEspera">) =>
-  p.cama ? `la ${p.cama}` : p.enEspera ? (p.lugarEspera ?? "urgencias") : "sin cama";
-
-/** El paciente cuyo siguiente paso vale más; null si nadie tiene nada que hacer. */
-export function sugerencia(pacientes: readonly PacienteParaAhora[]): PacienteParaAhora | null {
-  let mejor: { p: PacienteParaAhora; w: number } | null = null;
-  for (const p of pacientes) {
-    const w = peso(p);
-    if (w === null) continue;
-    if (
-      !mejor ||
-      w < mejor.w ||
-      (w === mejor.w &&
-        (Number(p.enEspera) - Number(mejor.p.enEspera) > 0 ||
-          (p.enEspera === mejor.p.enEspera &&
-            (p.diasEstancia > mejor.p.diasEstancia ||
-              (p.diasEstancia === mejor.p.diasEstancia &&
-                (p.cama ?? "~").localeCompare(mejor.p.cama ?? "~", "es", { numeric: true }) < 0)))))
-    )
-      mejor = { p, w };
-  }
-  return mejor?.p ?? null;
-}
-
-function textoSugerencia(p: PacienteParaAhora): { titulo: string; detalle: string | null } {
-  const s = p.siguientePaso;
-  const quien = p.cama ? `${p.cama} · ${p.nombre}` : p.nombre;
-  if (s.accion === "completar_protocolo" && p.faltaProtocolo.length === 1) {
-    return {
-      titulo: p.cama
-        ? `A la ${p.cama} solo le falta ${p.faltaProtocolo[0]} para estar lista`
-        : `A ${p.nombre} solo le falta ${p.faltaProtocolo[0]} para estar listo`,
-      detalle: p.cama
-        ? `${p.nombre} · después queda para programar`
-        : "después queda para programar",
-    };
-  }
-  if (s.accion === "egresar")
-    return {
-      titulo: `${quien} puede egresar`,
-      detalle: `Libera ${lugar(p)} · ${s.detalle ?? "listo para alta"}`,
-    };
-  // Lo que falta pedir y lo que falta recabar se dicen aparte (0401).
-  const t = p.tiempos;
-  const ciclo =
-    t && (t.pedir || t.recabar)
-      ? [t.pedir ? `falta pedir ${t.pedir}` : null, t.recabar ? `por recabar ${t.recabar}` : null]
-          .filter(Boolean)
-          .join(" · ")
-      : null;
-  return {
-    titulo: `${s.texto} · ${quien}`,
-    detalle: ciclo
-      ? [ciclo[0].toUpperCase() + ciclo.slice(1), s.detalle].filter(Boolean).join(" · ")
-      : s.detalle,
-  };
 }
 
 /** «hace 14 h» sin reloj propio: lo que llega en la entrada. */
@@ -452,16 +370,29 @@ export function tarjetaAhora(e: EntradaAhora): TarjetaAhora {
           boton: { texto: "Ver la entrega", destino: { tipo: "ruta", href: "/hoy/entrega" } },
         };
   }
-  // 4. Sugerencia.
-  const s = sugerencia(e.pacientes);
-  if (s) {
-    const t = textoSugerencia(s);
+  // 4. Sugerencia: el modo pendientes (mismo cálculo que la pantalla del modo).
+  const m = e.modo;
+  const residente = e.rol === "residente";
+  if (m?.enCurso && residente) {
+    const { titulo, hechas, total } = m.enCurso;
+    return {
+      escalon: "sugerencia",
+      rotulo: "Modo pendientes",
+      titulo: `${titulo} · ${Math.min(total, hechas + 1)} de ${total}`,
+      detalle: "Lo dejaste a medias: retomas donde ibas.",
+      boton: { texto: "Volver al modo", destino: { tipo: "ruta", href: RUTA_MODO } },
+    };
+  }
+  if (m?.propuesta) {
+    const t = m.propuesta;
     return {
       escalon: "sugerencia",
       rotulo: "Ahora",
       titulo: t.titulo,
-      detalle: t.detalle,
-      boton: { texto: "Empezar", destino: { tipo: "ficha", estanciaId: s.estanciaId } },
+      detalle: [t.donde, t.razon].filter(Boolean).join(" · ") || null,
+      boton: residente
+        ? { texto: "Entrar a modo pendientes", destino: { tipo: "ruta", href: RUTA_MODO } }
+        : { texto: "Empezar", destino: { tipo: "ficha", estanciaId: t.estanciaId } },
     };
   }
   // 5. Al corriente.

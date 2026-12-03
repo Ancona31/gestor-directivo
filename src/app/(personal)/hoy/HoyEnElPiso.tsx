@@ -70,6 +70,9 @@ import {
   type PacienteParaAhora,
   type Rol,
 } from "@/lib/dominio/hoy/ahora";
+import { sugerenciaDelModo } from "@/lib/dominio/pendientera/modo";
+import type { EstadoModo } from "@/lib/dominio/pendientera/tipos";
+import { useDispositivo, usePantallaModo } from "../pendientes/usar-modo";
 import {
   elQueSeMuestra,
   prioritariosPorPendiente,
@@ -204,6 +207,8 @@ export interface PropsHoy {
   programados?: { total: number; dias: DiaProgramado[] };
   /** Prioritarios del jefe activos, como los ve quien mira (0380). */
   prioritarios?: LecturaPrioritarios;
+  /** Estado del modo pendientes (0491): la tarjeta «Ahora» usa su mismo cálculo. */
+  modo?: EstadoModo | null;
 }
 
 export function HoyEnElPiso(props: PropsHoy) {
@@ -245,8 +250,12 @@ function Contenido({
   antiguos,
   programados = { total: 0, dias: [] },
   prioritarios = SIN_PRIORITARIOS,
+  modo = null,
 }: PropsHoy) {
   const piso = usePiso();
+  // Escalón 4 de «Ahora»: lo que propone el modo pendientes (mismo cálculo, mismo aparato).
+  const [aparato] = useDispositivo();
+  const pantallaModo = usePantallaModo(censo, modo, piso.oculto, aparato);
   const router = useRouter();
   // El acceso a la entrega solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
   const entregaVisible = useEntregaAbierta(ventanaEntrega, hoy.generado_en);
@@ -444,6 +453,7 @@ function Contenido({
           }
         : null,
     pacientes: paraAhora,
+    modo: pantallaModo ? sugerenciaDelModo(pantallaModo) : null,
     ...(rol === "jefe" ? { atorados, ahora: Date.parse(hoy.generado_en) } : {}),
   });
 
