@@ -409,6 +409,9 @@ export type Database = {
 "fn_actualizacion_diaria":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_nota"?: string,"p_origen"?: string,"p_valor": Database["public"]['Enums']["valor_actualizacion"] }; Returns: Json
                            },
+"fn_actualizar_agregado":
+{ Args: { "p_agregado": string,"p_agregado_nuevo": string,"p_clave_idempotencia": string,"p_nss": string }; Returns: Json
+                           },
 "fn_acusar_entrega":
 { Args: { "p_entrega": string }; Returns: Json
                            },
@@ -3306,6 +3309,50 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "pacientes_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pacientes_agregados_cambiados": {
+                  Row: {
+                    "agregado_anterior": string,"agregado_nuevo": string,"cambiado_en": string,"cambiado_por": string,"clave_idempotencia": string,"id": string,"nss": string,"paciente_id": string,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agregado_anterior": string,"agregado_nuevo": string,"cambiado_en"?: string,"cambiado_por": string,"clave_idempotencia": string,"id"?: string,"nss": string,"paciente_id": string,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "agregado_anterior"?: string,"agregado_nuevo"?: string,"cambiado_en"?: string,"cambiado_por"?: string,"clave_idempotencia"?: string,"id"?: string,"nss"?: string,"paciente_id"?: string,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pacientes_agregados_cambiados_cambiado_por_servicio_id_fkey"
+      columns: ["cambiado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pacientes_agregados_cambiados_paciente_id_unidad_id_fkey"
+      columns: ["paciente_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "pacientes"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "pacientes_agregados_cambiados_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pacientes_agregados_cambiados_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "pacientes_agregados_cambiados_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"
