@@ -2,7 +2,7 @@
 --
 -- Compara, como cada tipo de sesión (jefe, dispositivo del personal con nombre declarado, sin
 -- nombre, quirófano y sin sesión), el texto JSON de app.censo_del_dia, hoy_en_el_piso,
--- programacion_servicio, pendientes_antiguos y entrega_de_guardia (o el error, si lo hay) contra
+-- pendientes_antiguos y entrega_de_guardia (o el error, si lo hay) contra
 -- las definiciones ANTERIORES, conservadas aquí abajo como copia literal (pg_temp). Y, por cada
 -- estancia, cirugía y pendiente que ve la sesión, las funciones que cambiaron de cuerpo:
 -- censo_fila, semáforo, vigencia de laboratorios, protocolo, avisos, «Programar», condición viva,
@@ -13,6 +13,11 @@
 -- alta por más de alerta_listo_alta_dias) cuenta en horas_alta_demorada, «por egresar», «altas
 -- detenidas» y la entrega. Las copias de abajo llevan ese mismo cambio (marcado «0422») para que
 -- la prueba siga comparando todo lo demás byte a byte.
+--
+-- 0450/0451 (recomendaciones escritas; programar sin pregunta) también la cambiaron a propósito:
+-- los avisos dicen «con recomendaciones» y el «Apto» ya no lleva texto; «Programar» queda listo o
+-- «le falta» (protocolo y lo que lo detiene), sin confirmación ni faltantes ni historial, y
+-- app.programacion_servicio ya no existe. Las copias llevan ese cambio (marcado «0451»).
 --
 -- Las copias anteriores llaman a las funciones de una sola consulta que app.censo_filas repite por
 -- dentro (espera de cama, salidas, labs vigentes, valoraciones, metas, estancia
@@ -715,68 +720,58 @@ begin
   foreach t in array array['vpo', 'vpa'] loop
     v := app.censo_valoracion_vigente(e.id, t::public.tipo_valoracion);
     c := nullif(trim(v ->> 'nota'), '');
-    if v ->> 'resultado' = 'condicionada' then
-      c := coalesce(c, nullif(trim(v ->> 'riesgo'), ''));
-      avisos := avisos || to_jsonb(upper(t) || ' apto con recomendación' || coalesce(': ' || c, ''));
+    -- 0451 (0450): con recomendaciones lleva su texto; el «Apto» ya no lleva.
+    if v ->> 'resultado' = 'apto_con_recomendaciones' then
+      avisos := avisos || to_jsonb(upper(t) || ' con recomendaciones: ' || coalesce(c, 'sin texto capturado'));
     elsif v ->> 'resultado' = 'no_apto' then
       avisos := avisos || to_jsonb(upper(t) || ' no apto' || coalesce(': ' || c, ''));
-    elsif v ->> 'resultado' = 'apto' and c is not null then
-      avisos := avisos || to_jsonb(upper(t) || ': ' || c);
     end if;
   end loop;
   return avisos;
 end $function$
 ;
 
+-- 0451: listo o le falta, desde cuándo y lo que lo detiene (sin confirmación ni historial).
 create function pg_temp.programar_json(e estancias)
  RETURNS jsonb
  LANGUAGE sql
  STABLE
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
+  with linaje as (
+    select p.*, coalesce(p.nacio_de, p.id) as raiz
+      from public.pendientes p
+     where p.estancia_id = e.id and p.tipo = 'programar_cirugia' and p.estado = 'abierto')
   select jsonb_build_object(
     'pendiente_id', p.id,
-    -- Su nacimiento (0141): se conserva al condicionarse y al volver tras cerrarse sin operarse.
     'desde', p.nacio_en,
     'condicion', coalesce(p.datos ->> 'condicion', 'listo'),
     'motivos', coalesce(p.datos -> 'motivos', '[]'::jsonb),
-    -- En vivo (lo que vence con el reloj se ve antes de la sincronización de cada hora).
     'ahora', pg_temp.protocolo_para_programar(e),
-    'confirmado_en', p.datos ->> 'confirmado_en',
-    'confirmado_por', (select m.nombre_completo from public.personal m
-                        where m.id = (p.datos ->> 'confirmado_por')::uuid),
-    'faltantes', coalesce((
-      select jsonb_agg(jsonb_build_object('id', x.id, 'tipo', x.tipo, 'descripcion', x.descripcion,
-                                          'faltante', x.datos ->> 'faltante', 'creado_en', x.creado_en)
-                       order by x.creado_en, x.id)
-        from public.pendientes x
-       where x.estancia_id = e.id and x.estado = 'abierto' and x.datos ->> 'programar_id' = coalesce(p.nacio_de, p.id)::text), '[]'::jsonb),
-    'veces_condicionado', (
-      select count(*) from public.programar_eventos v
-       where v.pendiente_id in (select y.id from public.pendientes y
+    'listo_desde', (
+      select max(v.creado_en) from public.programar_eventos v
+       where v.estancia_id = e.id and v.tipo in ('nace', 'listo')
+         and v.pendiente_id in (select y.id from public.pendientes y
                                  where y.estancia_id = e.id and y.tipo = 'programar_cirugia'
-                                   and coalesce(y.nacio_de, y.id) = coalesce(p.nacio_de, p.id))
-         and v.tipo = 'condicionado'
-         and not exists (select from public.programar_eventos d where d.deshace_id = v.id)),
-    'historial', coalesce((
+                                   and coalesce(y.nacio_de, y.id) = p.raiz)),
+    'le_falta_desde', (
+      select max(v.creado_en) from public.programar_eventos v
+       where v.estancia_id = e.id and v.tipo in ('le_falta', 'condicionado')
+         and v.pendiente_id in (select y.id from public.pendientes y
+                                 where y.estancia_id = e.id and y.tipo = 'programar_cirugia'
+                                   and coalesce(y.nacio_de, y.id) = p.raiz)),
+    'detenciones', coalesce((
       select jsonb_agg(jsonb_build_object(
-               'id', v.id, 'tipo', v.tipo, 'origen', v.origen, 'faltantes', to_jsonb(v.faltantes),
-               'otro_texto', v.otro_texto, 'pidio', v.pidio, 'pidio_otro', v.pidio_otro,
-               'motivos', to_jsonb(v.motivos), 'creado_en', v.creado_en,
-               'por', (select m.nombre_completo from public.personal m where m.id = v.creado_por),
-               'deshecho', exists (select from public.programar_eventos d where d.deshace_id = v.id),
-               'puede_deshacer', v.tipo = 'condicionado' and v.origen = 'manual'
-                                 and v.creado_en > now() - interval '10 minutes'
-                                 and not exists (select from public.programar_eventos d where d.deshace_id = v.id)
-                                 and app.es_mio_o_jefe(v.creado_por))
-             order by v.secuencia)
-        from public.programar_eventos v
-       where v.pendiente_id in (select y.id from public.pendientes y
-                                 where y.estancia_id = e.id and y.tipo = 'programar_cirugia'
-                                   and coalesce(y.nacio_de, y.id) = coalesce(p.nacio_de, p.id))
-         and v.tipo <> 'deshecho'), '[]'::jsonb))
-    from public.pendientes p
-   where p.estancia_id = e.id and p.tipo = 'programar_cirugia' and p.estado = 'abierto'
+               'id', d.id, 'motivo', d.motivo, 'texto', d.texto, 'desde', d.creado_en,
+               'por', (select m.nombre_completo from public.personal m where m.id = d.creado_por),
+               'pendiente_id', d.pendiente_id,
+               'bloquea', d.motivo in ('piel_infeccion', 'otro'),
+               'puede_deshacer', d.creado_en > now() - interval '10 minutes' and app.es_mio_o_jefe(d.creado_por),
+               'puede_quitar', d.motivo = 'tiempo_quirurgico')
+             order by d.creado_en, d.id)
+        from public.programar_detenciones d
+       where d.estancia_id = e.id and d.programar_id = p.raiz and d.terminada_en is null), '[]'::jsonb))
+    from linaje p
 $function$
 ;
 
@@ -796,6 +791,7 @@ AS $function$
 $function$
 ;
 
+-- 0451: listo = protocolo completo y nada que lo detenga (piel o infección, otro).
 create function pg_temp.programar_condicion_viva(p pendientes, e estancias)
  RETURNS jsonb
  LANGUAGE sql
@@ -803,99 +799,17 @@ create function pg_temp.programar_condicion_viva(p pendientes, e estancias)
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
   with r as materialized (select pg_temp.protocolo_para_programar(e) as r),
-  f as (select exists (select from public.pendientes x
-                        where x.estancia_id = e.id and x.estado = 'abierto'
-                          and x.datos ->> 'programar_id' = coalesce(p.nacio_de, p.id)::text) as faltan)
+  d as (
+    select coalesce(jsonb_agg(case x.motivo when 'piel_infeccion' then 'Piel o infección en el sitio: ' || x.texto
+                                            else x.texto end order by x.creado_en, x.id), '[]'::jsonb) as m
+      from public.programar_detenciones x
+     where x.estancia_id = e.id and x.programar_id = coalesce(p.nacio_de, p.id)
+       and x.terminada_en is null and x.motivo in ('piel_infeccion', 'otro'))
   select jsonb_build_object(
-    'condicion', case when (r.r ->> 'cumple')::boolean and not f.faltan then 'listo' else 'condicionado' end,
-    'motivos', coalesce(r.r -> 'motivos', '[]'::jsonb))
-    from r, f
+    'condicion', case when (r.r ->> 'cumple')::boolean and jsonb_array_length(d.m) = 0 then 'listo' else 'le_falta' end,
+    'motivos', coalesce(r.r -> 'motivos', '[]'::jsonb) || d.m)
+    from r, d
 $function$
-;
-
-create function pg_temp.programacion_servicio()
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE
- SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-AS $function$
-declare
-  v_servicio uuid := app.servicio_id();
-begin
-  if v_servicio is null or not app.es_jefe() then
-    raise exception 'Solo el jefe ve la programación del servicio' using errcode = '42501';
-  end if;
-  return jsonb_build_object(
-    'generado_en', now(),
-    'umbral_horas', (app.config_censo(v_servicio) ->> 'alerta_pendiente_horas')::numeric,
-    'programar', coalesce((
-      select jsonb_agg(fila order by fila ->> 'nacio_en', fila ->> 'pendiente_id')
-        from (
-          select jsonb_build_object(
-                   'pendiente_id', p.id, 'estancia_id', e.id, 'cama', e.cama, 'cama_ajena', e.cama_ajena,
-                   'nombre', pa.nombre_completo,
-                   'diagnostico', jsonb_build_object(
-                     'cie10', e.diagnostico_cie10, 'texto', e.diagnostico_texto, 'lado', e.lado,
-                     'descripcion', (select d.descripcion from public.cat_diagnosticos d where d.cie10 = e.diagnostico_cie10)),
-                   'nacio_en', p.nacio_en,
-                   'condicion', viva ->> 'condicion',
-                   'motivos', viva -> 'motivos',
-                   'confirmado_en', p.datos ->> 'confirmado_en',
-                   -- Desde cuándo está listo: el último "nace"/"listo" del linaje (si la base aún lo
-                   -- tiene condicionado y ya cumple, desde ahora).
-                   'listo_desde', case when viva ->> 'condicion' = 'listo' then
-                     case when coalesce(p.datos ->> 'condicion', 'listo') = 'listo' then coalesce(ev.ultimo_listo, p.nacio_en)
-                          else now() end end,
-                   -- Desde cuándo está condicionado: el primer condicionamiento (no deshecho) después
-                   -- del último "listo"; si solo lo sabe la lectura (vencieron los labs y aún no
-                   -- corre la sincronización), desde que vencieron.
-                   'condicionado_desde', case when viva ->> 'condicion' = 'condicionado' then
-                     coalesce(ev.condicionado_desde,
-                              case when jsonb_array_length(vig -> 'vencidos') > 0 then
-                                ((select min((x.value ->> 'vence_el')::date) from jsonb_each(vig -> 'labs') x
-                                   where (x.value ->> 'restantes')::integer < 0) + 1)::timestamp
-                                  at time zone 'America/Merida' end,
-                              now()) end,
-                   'pidio', ev.pidio, 'pidio_otro', ev.pidio_otro,
-                   'faltantes', coalesce((
-                     select jsonb_agg(jsonb_build_object('id', x.id, 'tipo', x.tipo, 'descripcion', x.descripcion,
-                                                         'faltante', x.datos ->> 'faltante', 'nacio_en', x.nacio_en,
-                                                         'pidio', x.datos ->> 'pidio', 'pidio_otro', x.datos ->> 'pidio_otro')
-                                      order by x.nacio_en, x.id)
-                       from public.pendientes x
-                      where x.estancia_id = e.id and x.estado = 'abierto'
-                        and x.datos ->> 'programar_id' = coalesce(p.nacio_de, p.id)::text), '[]'::jsonb)) as fila
-            from public.pendientes p
-            join public.estancias e on e.id = p.estancia_id
-            join public.pacientes pa on pa.id = e.paciente_id
-            -- offset 0: cada cálculo una sola vez por renglón (sin él, el planificador sustituye
-            -- la expresión en cada uso y la repite).
-            cross join lateral (select pg_temp.programar_condicion_viva(p, e) as viva, pg_temp.vigencia_labs(e) as vig
-                                offset 0) c
-            cross join lateral (
-              with linaje as (
-                select v.* from public.programar_eventos v
-                 where v.pendiente_id in (select y.id from public.pendientes y
-                                           where y.estancia_id = e.id and y.tipo = 'programar_cirugia'
-                                             and coalesce(y.nacio_de, y.id) = coalesce(p.nacio_de, p.id))
-                   and not exists (select from public.programar_eventos d where d.deshace_id = v.id)
-              ), ul as (select max(l.creado_en) as en from linaje l where l.tipo in ('nace', 'listo'))
-              select (select en from ul) as ultimo_listo,
-                     (select min(l.creado_en) from linaje l
-                       where l.tipo = 'condicionado' and l.creado_en >= coalesce((select en from ul), '-infinity')) as condicionado_desde,
-                     (select l.pidio from linaje l
-                       where l.tipo = 'condicionado' and l.origen = 'manual'
-                         and l.creado_en >= coalesce((select en from ul), '-infinity')
-                       order by l.secuencia desc limit 1) as pidio,
-                     (select l.pidio_otro from linaje l
-                       where l.tipo = 'condicionado' and l.origen = 'manual'
-                         and l.creado_en >= coalesce((select en from ul), '-infinity')
-                       order by l.secuencia desc limit 1) as pidio_otro
-            ) ev
-           where p.servicio_id = v_servicio and p.tipo = 'programar_cirugia' and p.estado = 'abierto'
-             and e.egreso_en is null and e.invalidada_en is null
-        ) t), '[]'::jsonb));
-end $function$
 ;
 
 create function pg_temp.pendientes_antiguos()
@@ -1076,7 +990,7 @@ declare
 begin
   -- entrega_de_guardia ya no se compara: 0330 la cambió a propósito (graves primero y sin
   -- repetir, «vigilar» por paciente); su forma nueva se prueba en 330_entrega_clinica.sql.
-  foreach q in array array['censo_del_dia', 'hoy_en_el_piso', 'programacion_servicio', 'pendientes_antiguos'] loop
+  foreach q in array array['censo_del_dia', 'hoy_en_el_piso', 'pendientes_antiguos'] loop
     a := null; b := null; ea := null; eb := null;
     begin execute format('select pg_temp.%I()::text', q) into a; exception when others then ea := sqlstate || ' ' || sqlerrm; end;
     begin execute format('select app.%I()::text', q) into b; exception when others then eb := sqlstate || ' ' || sqlerrm; end;
@@ -1114,7 +1028,8 @@ begin
     if x.tipo = 'programar_cirugia' then
       insert into resultados
         select caso, 'condicion viva ' || x.id,
-               pg_temp.programar_condicion_viva(x, s)::text is not distinct from app.programar_condicion_viva(x, s)::text, null
+               pg_temp.programar_condicion_viva(x, s)::text
+                 is not distinct from app.programar_condicion_con(x, s, app.protocolo_para_programar(s))::text, null
           from public.estancias s where s.id = x.estancia_id;
     end if;
     n := n + 1;
@@ -1219,7 +1134,8 @@ begin
   perform app.fn_capturar_laboratorios(p_estancia => e1, p_hb => 9.1, p_tp_seg => 16, p_plaquetas => 120000,
     p_glucosa => 250, p_tsh => 6, p_tomado_en => now() - interval '20 hours', p_contexto => 'prequirurgico');
   perform app.fn_capturar_valoracion(e1, 'vpo', 'no_apto', p_riesgo => 'Goldman III', p_nota => 'Soplo sin estudiar');
-  perform app.fn_capturar_valoracion(e1, 'vpa', 'condicionada', p_riesgo => 'ASA III');
+  perform app.fn_capturar_valoracion(e1, 'vpa', 'apto_con_recomendaciones', p_riesgo => 'ASA III',
+                                    p_nota => 'Medias compresivas');
   perform app.fn_crear_pendiente(e1, 'otro', 'Pendiente que pidió el jefe');
   perform app.fn_marcar_grave(e1, true, 'Inestable');
 
@@ -1228,7 +1144,7 @@ begin
   e3 := pg_temp.ingresar('Tres A', '9930700003', 'A2', 'S82.1', '{}', true, interval '50 hours');
   perform app.fn_capturar_laboratorios(p_estancia => e3, p_hb => 13.2, p_tp_seg => 12, p_plaquetas => 230000,
     p_glucosa => 92, p_tomado_en => now() - interval '40 hours', p_contexto => 'prequirurgico');
-  perform app.fn_capturar_valoracion(e3, 'vpo', 'apto', p_nota => 'Continuar antihipertensivo');
+  perform app.fn_capturar_valoracion(e3, 'vpo', 'apto_con_recomendaciones', p_nota => 'Continuar antihipertensivo');
   perform app.fn_capturar_valoracion(e3, 'vpa', 'apto');
   for v_p in select x.id from public.pendientes x where x.estancia_id = e3 and x.estado = 'abierto'
                 and x.tipo in ('ecg', 'rx_torax', 'rx_lesion') loop
@@ -1236,7 +1152,8 @@ begin
   end loop;
   v_p := (select x.id from public.pendientes x where x.estancia_id = e3 and x.estado = 'abierto' and x.tipo = 'programar_cirugia');
   if v_p is not null then
-    perform app.fn_condicionar_programar(v_p, array['material'], p_pidio => 'cirujano');
+    perform app.fn_detener_programar(v_p, 'material');
+    perform app.fn_detener_programar(v_p, 'otro', 'Ecocardiograma');
   end if;
 
   e4 := pg_temp.ingresar('Cuatro A', '9930700004', 'A3', 'S52.5', '{}', false, interval '20 hours');

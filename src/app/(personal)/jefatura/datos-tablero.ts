@@ -15,7 +15,7 @@ import { jefeDeLaPeticion, leerAvisosAcceso, leerServicio, type AvisosAcceso } f
  * Tablero del servicio, acomodo 1 «Cuatro bloques» (maqueta tablero-del-servicio.html v2, estado
  * «Hoy: solo Piso»; entrevista del 2 dic, puntos 28–31). Solo cifras generales: las listas de
  * pacientes, los pendientes y la programación viven en Resumen de piso. Por eso aquí ya NO se leen
- * app.programacion_servicio() ni app.pendientes_antiguos().
+ * app.pendientes_antiguos().
  */
 export interface DatosTablero {
   servicio: string;

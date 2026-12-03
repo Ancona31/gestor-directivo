@@ -300,11 +300,11 @@ select pg_temp.como('00000000-0000-0000-0000-0000000076d1');
 do $$
 declare f jsonb;
 begin
-  perform app.fn_capturar_valoracion(pg_temp.k('res'), 'vpo', 'apto', p_nota => 'Corregir Hb antes de cirugía');
-  perform app.fn_capturar_valoracion(pg_temp.k('res'), 'vpa', 'condicionada', p_nota => 'Continuar antihipertensivo');
+  perform app.fn_capturar_valoracion(pg_temp.k('res'), 'vpo', 'apto_con_recomendaciones', p_nota => 'Corregir Hb antes de cirugía');
+  perform app.fn_capturar_valoracion(pg_temp.k('res'), 'vpa', 'apto_con_recomendaciones', p_nota => 'Continuar antihipertensivo');
   f := pg_temp.fila('res');
   assert f #>> '{valoraciones,vpo,nota}' = 'Corregir Hb antes de cirugía';
-  assert f -> 'avisos_programacion' = '["VPO: Corregir Hb antes de cirugía", "VPA apto con recomendación: Continuar antihipertensivo"]'::jsonb,
+  assert f -> 'avisos_programacion' = '["VPO con recomendaciones: Corregir Hb antes de cirugía", "VPA con recomendaciones: Continuar antihipertensivo"]'::jsonb,
     f -> 'avisos_programacion';
   perform app.fn_capturar_valoracion(pg_temp.k('res'), 'vpa', 'no_apto', p_nota => 'TSH elevada; control tiroideo');
   f := pg_temp.fila('res');

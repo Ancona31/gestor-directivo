@@ -182,8 +182,9 @@ export interface Tablero {
   /**
    * Cuántos esperan fecha quirúrgica, con la MISMA definición de «listo» que Resumen de piso
    * (`listosParaProgramar` y `lesFaltaAlgo`, del censo): listos de cuántos (listos + les falta algo).
+   * De los listos, cuántos van con recomendaciones: solo la cifra (el texto está en Resumen de piso).
    */
-  porProgramar: { listos: number; lesFalta: number };
+  porProgramar: { listos: number; lesFalta: number; conRecomendaciones: number };
 }
 
 /** Pendientes por tipo: con cifra primero (de más a menos), luego los fijos en cero. */
@@ -360,7 +361,13 @@ export function armarTablero(
     sinTratante,
     entregas: entregasDelTablero(entregas, nombres),
     porProgramar: {
-      listos: listosParaProgramar(censo.pacientes, hoy.generado_en).length,
+      ...(() => {
+        const listos = listosParaProgramar(censo.pacientes, hoy.generado_en);
+        return {
+          listos: listos.length,
+          conRecomendaciones: listos.filter((l) => l.recomendaciones.length > 0).length,
+        };
+      })(),
       lesFalta: lesFaltaAlgo(
         censo.pacientes,
         hoy.generado_en,

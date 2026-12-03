@@ -274,6 +274,9 @@ begin
     ('app.fn_anular_laboratorio(uuid, text)', '{authenticated}'),
     ('app.fn_capturar_valoracion(uuid, public.tipo_valoracion, public.resultado_valoracion, date, text, text, uuid)', '{authenticated}'),
     ('app.fn_anular_valoracion(uuid, text)', '{authenticated}'),
+    -- Recomendaciones escritas (0450).
+    ('app.fn_deshacer_valoracion(uuid)', '{authenticated}'),
+    ('app.fn_corregir_recomendaciones(uuid, text, uuid)', '{authenticated}'),
     ('app.fn_crear_pendiente(uuid, public.tipo_pendiente, text, jsonb)', '{authenticated}'),
     ('app.fn_resolver_pendiente(uuid, text)', '{authenticated}'),
     ('app.fn_cancelar_pendiente(uuid, text)', '{authenticated}'),
@@ -524,14 +527,14 @@ begin
     ('app.protocolo_para_programar(public.estancias)', '{authenticated}'),
     ('app.programar_json(public.estancias)', '{authenticated}'),
     ('app.es_mio_o_jefe(uuid)', '{authenticated}'),
-    ('app.fn_confirmar_programar(uuid)', '{authenticated}'),
-    ('app.fn_condicionar_programar(uuid, text[], text, text, text)', '{authenticated}'),
-    ('app.fn_deshacer_condicion(uuid)', '{authenticated}'),
     ('app.programar_hecho(public.estancias, timestamptz)', '{}'),
     ('app.programar_evento(public.pendientes, text, text, text[])', '{}'),
     ('app.programar_tomar(uuid)', '{}'),
     ('app.sincronizar_programar(uuid)', '{}'),
     ('app.sincronizar_programar_todos()', '{}'),
+    -- Programar sin pregunta: «Algo lo detiene» (0451).
+    ('app.fn_detener_programar(uuid, text, text, uuid)', '{authenticated}'),
+    ('app.fn_quitar_detencion(uuid)', '{authenticated}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
     ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),
@@ -590,8 +593,6 @@ begin
     ('app.texto_labs_vencidos(jsonb)', '{authenticated,service_role}'),
     ('app.fn_configurar_vigencia_labs(integer)', '{authenticated}'),
     ('app.vencer_laboratorios(uuid)', '{}'),
-    ('app.programar_condicion_viva(public.pendientes, public.estancias)', '{authenticated}'),
-    ('app.programacion_servicio()', '{authenticated}'),
     -- El censo en un paso (0230): las reglas con lo ya leído las ejecuta quien ejecutaba la
     -- función de siempre que las envuelve; censo_filas y censo_reglas, como censo_fila.
     ('app.censo_filas(uuid[])', '{authenticated}'),

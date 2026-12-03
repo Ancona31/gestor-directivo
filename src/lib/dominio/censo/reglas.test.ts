@@ -194,26 +194,30 @@ describe("decisiones del 29-nov", () => {
     expect(motivoRequerido("alta_demorada")).toBe(true);
     expect(motivoRequerido("listo_para_alta")).toBe(false);
   });
-  it("avisos a la programación: Hb < 10 y condicionadas con su condición", () => {
+  it("avisos a la programación: Hb < 10 y las recomendaciones escritas (0450)", () => {
     expect(
       avisosProgramacion(9.5, {
         vpo: { resultado: "apto" },
-        vpa: { resultado: "condicionada", nota: "Con monitoreo invasivo" },
+        vpa: { resultado: "apto_con_recomendaciones", nota: "Con monitoreo invasivo" },
       }),
     ).toEqual([
       "La última hemoglobina registrada es menor de 10. Actualice el dato; riesgo alto de suspensión.",
-      "VPA apto con recomendación: Con monitoreo invasivo",
+      "VPA con recomendaciones: Con monitoreo invasivo",
     ]);
+    // Las de antes de 0450 sin texto: se dice, no se inventa.
     expect(
-      avisosProgramacion(12, { vpo: { resultado: "condicionada", riesgo: "ASA III" } }),
-    ).toEqual(["VPO apto con recomendación: ASA III"]);
-    // Ronda 2 (mismos textos que app.avisos_programacion, 076)
+      avisosProgramacion(12, { vpo: { resultado: "apto_con_recomendaciones", riesgo: "ASA III" } }),
+    ).toEqual(["VPO con recomendaciones: sin texto capturado"]);
+    // Mismos textos que app.avisos_de (076, 450)
     expect(
       avisosProgramacion(12, {
-        vpo: { resultado: "apto", nota: "Corregir Hb antes de cirugía" },
+        vpo: { resultado: "apto_con_recomendaciones", nota: "Corregir Hb antes de cirugía" },
         vpa: { resultado: "no_apto", nota: "TSH elevada; control tiroideo" },
       }),
-    ).toEqual(["VPO: Corregir Hb antes de cirugía", "VPA no apto: TSH elevada; control tiroideo"]);
+    ).toEqual([
+      "VPO con recomendaciones: Corregir Hb antes de cirugía",
+      "VPA no apto: TSH elevada; control tiroideo",
+    ]);
     expect(
       avisosProgramacion(12, { vpo: { resultado: "apto" }, vpa: { resultado: "no_apto" } }),
     ).toEqual(["VPA no apto"]);

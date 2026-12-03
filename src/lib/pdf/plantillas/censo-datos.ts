@@ -57,7 +57,8 @@ export interface LaboratoriosCenso {
   tsh: MedicionLab | null;
 }
 
-export type ResultadoValoracion = "pendiente" | "apto" | "no_apto" | "condicionada" | "no_requiere";
+export type ResultadoValoracion =
+  "pendiente" | "apto" | "no_apto" | "apto_con_recomendaciones" | "no_requiere";
 
 /** Valoración preoperatoria (VPO, medicina interna) o preanestésica (VPA). */
 export interface ValoracionCenso {
@@ -251,6 +252,21 @@ export interface ContadoresCenso {
   enEsperaDeCama?: number;
 }
 
+/**
+ * Anexo «Recomendaciones de listos y programados» (entrega 1 de
+ * docs/propuestas/flujo-valoraciones-preoperatorias.md): el texto escrito de cada valoración
+ * «Apto con recomendaciones» de quien está listo para programar o ya tiene fecha.
+ */
+export interface RecomendacionCenso {
+  id: string;
+  cama: string | null;
+  paciente: string;
+  /** «Listo para programar» · «Qx 04/12». */
+  situacion: string;
+  /** «VPA · Anestesiología · 3 dic: Reservar 2 paquetes globulares». */
+  lineas: string[];
+}
+
 export interface DatosCenso {
   /** Membrete institucional editable (logos, títulos y datos rotulados). */
   membrete: MembreteCenso;
@@ -261,6 +277,8 @@ export interface DatosCenso {
   pacientes: PacienteCenso[];
   /** Cirugías realizadas el día previo a la bitácora. */
   cirugiasDiaPrevio: CirugiaDiaPrevio[];
+  /** Anexo al final: recomendaciones de listos y programados (vacío: no se imprime). */
+  recomendaciones?: RecomendacionCenso[];
   /** Leyenda en cada página ("DATOS DE PRUEBA"…). */
   leyenda?: string | null;
   /**
@@ -386,4 +404,6 @@ export interface OpcionesCenso {
    * grupos (graves, en piso, en cama de otro servicio, en espera de cama, fuera de la unidad).
    */
   comoEnPantalla?: string | null;
+  /** Anexo «Recomendaciones de listos y programados» al final (de fábrica: sí). */
+  anexoRecomendaciones?: boolean;
 }

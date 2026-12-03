@@ -66,7 +66,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
   const programados = lectura.ok
     ? programadosPorDia(lectura.datos.censo.pacientes, ahora)
     : { total: 0, dias: [] };
-  // «Les falta algo» (programación condicionada): la otra mitad de lo que espera fecha, con el
+  // «Les falta algo» (a «Programar» le falta algo o algo lo detiene): la otra mitad de lo que espera fecha, con el
   // umbral de pendientes antiguos del servicio para el naranja.
   const lesFalta = lectura.ok
     ? lesFaltaAlgo(

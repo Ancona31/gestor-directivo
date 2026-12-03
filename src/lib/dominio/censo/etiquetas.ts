@@ -130,8 +130,7 @@ export const ETIQUETA_SALIDA: Record<SalidaOperado, string> = {
 export const ETIQUETA_RESULTADO_VALORACION: Record<ResultadoValoracion, string> = {
   apto: "Apto",
   no_apto: "No apto",
-  // En la interfaz "condicionada" se llama "Apto con recomendación" (el enum no cambia).
-  condicionada: "Apto con recomendación",
+  apto_con_recomendaciones: "Apto con recomendaciones",
 };
 
 /**

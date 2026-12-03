@@ -13,6 +13,8 @@ import {
   abreviaturaEspera,
   textoEsperaCama,
   queYDonde,
+  estadoProgramar,
+  recomendacionesDe,
   textoFuera,
   textoHistorialSalida,
   tiempoEsperaDe,
@@ -20,6 +22,7 @@ import {
 } from "@/lib/dominio/censo";
 import { CLASE_TEXTO_CAMA_AJENA } from "@/app/(personal)/_piso/piezas";
 import { ChipEstado, ESTILO_ESTADO } from "../ChipEstado";
+import { Recomendaciones } from "../Recomendaciones";
 import { AdjuntosEntrega } from "./AdjuntosEntrega";
 
 type Paciente = EntregaDeGuardiaCrudo["secciones"][number]["pacientes"][number];
@@ -97,6 +100,12 @@ export function TarjetaEntrega({
     p.fuera ||
     p.espera_cama ||
     p.salidas_guardia?.length;
+  // Listo para programar o ya con fecha: sus recomendaciones van escritas, como «qué vigilar».
+  const recomendaciones =
+    p.cirugia?.estado === "programada" ||
+    (p.programar && estadoProgramar(p.programar).condicion === "listo")
+      ? recomendacionesDe(p.valoraciones)
+      : [];
 
   return (
     <article
@@ -261,6 +270,7 @@ export function TarjetaEntrega({
 
       {/* «Qué vigilar» arriba del texto: es lo primero que necesita quien recibe (0330). */}
       {children}
+      <Recomendaciones recomendaciones={recomendaciones} compacta />
 
       <div className="flex flex-col gap-1.5">
         {parrafos.map((t, i) => (

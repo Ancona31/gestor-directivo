@@ -10,9 +10,8 @@
  * 5. Prequirúrgico (recién ingresado o listo para programar):
  *    - recién ingresado en rojo → resolver lo que impide operar;
  *    - le falta protocolo (pendientes de protocolo o semáforo incompleto) → completar protocolo;
- *    - con el pendiente "Programar cirugía" (0152): condicionado → lo que falta; listo sin
- *      confirmar → "Programar cirugía" (pregunta si está completo y apto); confirmado → "Listo
- *      para programar" (espera la fecha del jefe);
+ *    - con el pendiente "Programar cirugía" (0152, 0451): le falta algo → «Completar protocolo»
+ *      con lo que falta; listo → «Listo para programar» (sin pregunta: espera la fecha);
  *    - listo para programar en verde (aún sin el pendiente) → programar.
  * 6. Con pendientes abiertos → resolverlos ("Resolver: X" o "Resolver pendientes · n").
  * 7. Nada que tocar: se informa (cirugía programada, prealta corriendo o "Al corriente").
@@ -22,6 +21,7 @@
  */
 import { textoPendiente } from "./etiquetas";
 import { textoCirugiaProgramada } from "./cirugia-programada";
+import { estadoProgramar, recomendacionesDe } from "./recomendaciones";
 import { estadoEfectivo } from "./reglas";
 import type { FilaCenso } from "./fila";
 import type { TipoPendiente } from "./tipos";
@@ -117,24 +117,7 @@ type Entrada = Pick<
   | "grave"
   | "pendientes"
 > &
-  Partial<Pick<FilaCenso, "actualizacion" | "programar">>;
-
-/** Condición que se ve de "Programar": la guardada, o condicionado si al leer ya no cumple. */
-export function condicionProgramar(p: NonNullable<FilaCenso["programar"]>): {
-  condicion: "listo" | "condicionado";
-  falta: string[];
-} {
-  const falta = [
-    ...p.faltantes.map(
-      (x) =>
-        x.descripcion?.replace(/^Para programar: /, "").replace(/ \(pidió [^)]*\)$/, "") ??
-        "lo que se pidió",
-    ),
-    ...(p.ahora?.motivos ?? p.motivos),
-  ];
-  const condicionado = p.condicion === "condicionado" || (p.ahora ? !p.ahora.cumple : false);
-  return { condicion: condicionado ? "condicionado" : "listo", falta };
-}
+  Partial<Pick<FilaCenso, "actualizacion" | "programar" | "valoraciones">>;
 
 export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
   const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora);
@@ -216,25 +199,20 @@ export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
       };
     }
     if (f.programar) {
-      const { condicion, falta } = condicionProgramar(f.programar);
-      if (condicion === "condicionado")
+      const { condicion, falta } = estadoProgramar(f.programar);
+      if (condicion === "le_falta")
         return {
           accion: "programar",
-          texto: "Programar: condicionado",
+          texto: "Completar protocolo",
           detalle: falta.length ? `Falta: ${falta.join(", ")}` : "Falta resolver lo que se pidió",
-          accionable: true,
-        };
-      if (f.programar.confirmado_en)
-        return {
-          accion: "programar",
-          texto: "Listo para programar",
-          detalle: "Completo y apto · espera la fecha del jefe",
           accionable: true,
         };
       return {
         accion: "programar",
-        texto: "Programar cirugía",
-        detalle: "¿El protocolo está completo y es apto?",
+        texto: "Listo para programar",
+        detalle: recomendacionesDe(f.valoraciones).length
+          ? "Con recomendaciones · espera la fecha"
+          : "Protocolo completo · espera la fecha",
         accionable: true,
       };
     }

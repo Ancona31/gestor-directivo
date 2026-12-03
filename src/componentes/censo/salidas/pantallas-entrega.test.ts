@@ -52,11 +52,12 @@ describe("entrega sin portadas (entrevista del 2 dic, punto 10)", () => {
     expect(seccionesEntrega(entrega({ fuera: [paciente("f1")] }))).toContain("fuera");
   });
 
-  it("conserva el orden que manda la base (y el de Ángel después de graves)", () => {
+  it("conserva el orden que manda la base (y el de Ángel después de graves; programados con recomendaciones tras posoperados)", () => {
     expect(ORDEN_ENTREGA).toEqual([
       "graves",
       "ingresos",
       "posoperados",
+      "programados",
       "altas",
       "prealtas",
       "detenidos",

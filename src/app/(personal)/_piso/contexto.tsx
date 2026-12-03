@@ -60,7 +60,7 @@ import { FICHA_FORMATO, folioImpreso, formatoAlCompletar } from "@/lib/dominio/f
 import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
 import { HojaFormatos, type FormatosAbiertos } from "./formatos/HojaFormatos";
 import { HojaAsignar, HojaCierre, HojaOtro, type PendienteDeHoja } from "./CicloPendiente";
-import { solicitarSinImprimirAccion } from "./acciones-ciclo";
+import { deshacerValoracionAccion, solicitarSinImprimirAccion } from "./acciones-ciclo";
 import { CapturarLabs } from "./LabsPorBateria";
 import { HojaPrioritario, type ObjetivoPrioritario } from "./MarcarPrioritario";
 
@@ -748,7 +748,7 @@ export function ProveedorPiso({
               paciente: p.paciente,
             });
         }}
-        alCerrado={(p, mensaje, deshacible) => {
+        alCerrado={(p, mensaje, deshacer) => {
           setCierre(null);
           setOcultos((s) => new Set(s).add(p.pendienteId));
           const texto = [mensaje, p.paciente].filter(Boolean).join(" · ");
@@ -768,7 +768,32 @@ export function ProveedorPiso({
                   }),
               }
             : undefined;
-          if (deshacible) avisarConDeshacer("Listo", texto, p.pendienteId, "cheque", conFoto);
+          if (deshacer === true)
+            avisarConDeshacer("Listo", texto, p.pendienteId, "cheque", conFoto);
+          else if (deshacer)
+            mostrar({
+              titulo: "Listo",
+              mensaje: texto,
+              icono: "cheque",
+              tono: "verde",
+              accionIcono: conFoto,
+              accion: {
+                etiqueta: "Deshacer",
+                alElegir: () =>
+                  iniciar(async () => {
+                    const d = await deshacerValoracionAccion(deshacer.valoracionId);
+                    if (revisar(d)) {
+                      quitar(p.pendienteId);
+                      mostrar({
+                        titulo: "Se deshizo",
+                        mensaje: texto,
+                        icono: "deshacer",
+                        tono: "acento",
+                      });
+                    }
+                  }),
+              },
+            });
           else
             mostrar({
               titulo: "Listo",

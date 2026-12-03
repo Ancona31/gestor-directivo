@@ -25,7 +25,7 @@ export interface PendienteAntiguoCrudo {
   proceso_desde: string;
   creado_por: { id: string; nombre: string | null } | null;
   /** Solo "Programar cirugía" (0156): su condición calculada al leer. */
-  condicion?: "listo" | "condicionado" | null;
+  condicion?: "listo" | "le_falta" | null;
   /** Primer tiempo cumplido de una solicitud (0401; lo junta la lectura). */
   solicitud?: SolicitudPendiente | null;
 }
@@ -69,8 +69,8 @@ export function armarAntiguos(
     )
     .map((p) => ({
       ...p,
-      // "Programar" condicionado no alerta por sí mismo: lo detenido son sus faltantes, que
-      // alertan por su propia antigüedad (decisión del dueño, 30 nov).
+      // «Programar» al que le falta algo no alerta por sí mismo: alerta lo que falta, por su
+      // propia antigüedad (decisión del dueño, 30 nov).
       alerta: !sinAlertaPropia(p) && pasaDelUmbral(p.nacio_en, umbralHoras, ahora),
     }));
   const grupos: GrupoPendiente[] = [];
@@ -87,9 +87,9 @@ export function armarAntiguos(
   };
 }
 
-/** "Programar cirugía" condicionado: se ve, pero no se pinta como alerta de antigüedad. */
+/** «Programar cirugía» al que le falta algo: se ve, pero no se pinta como alerta de antigüedad. */
 export function sinAlertaPropia(p: Pick<PendienteAntiguoCrudo, "tipo" | "condicion">): boolean {
-  return p.tipo === "programar_cirugia" && p.condicion === "condicionado";
+  return p.tipo === "programar_cirugia" && p.condicion === "le_falta";
 }
 
 /** Filtra por grupo ("todos" = sin filtro); conserva el orden. */

@@ -270,7 +270,7 @@ export function CensoServicio({
 
       <Lista
         titulo="Vigencia de laboratorios prequirúrgicos"
-        pie="Desde el día de la toma. Al vencer, el protocolo deja de estar completo, «Programar cirugía» queda condicionado y vuelve a nacer el pendiente de laboratorios. Solo cuentan los valores capturados, no la foto de la hoja."
+        pie="Desde el día de la toma. Al vencer, el protocolo deja de estar completo, «Programar cirugía» pasa a «Completar protocolo» y vuelve a nacer el pendiente de laboratorios. Solo cuentan los valores capturados, no la foto de la hoja."
       >
         {[...new Set([...VIGENCIAS_LABS, vigenciaDias])]
           .sort((a, b) => a - b)

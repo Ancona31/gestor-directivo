@@ -62,6 +62,7 @@ export function opcionesDePlantilla(o: OpcionesImpreso): OpcionesCenso {
     grises: o.color === "grises",
     letra: o.tamano,
     columnas: o.columnas === "pantalla" ? undefined : COLUMNAS_PREAJUSTE[o.columnas],
+    anexoRecomendaciones: o.anexoRecomendaciones,
   };
 }
 

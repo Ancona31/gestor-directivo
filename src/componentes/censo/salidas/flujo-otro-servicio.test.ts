@@ -8,9 +8,9 @@ import {
   liberaCama,
   pasosCama,
   pasosOtroServicio,
-  pasosProgramar,
+  pasosDetener,
   pasosRegresa,
-  planCondicion,
+  planDetencion,
   planOtroServicio,
   textoRespuesta,
 } from "./flujo-salidas";
@@ -103,50 +103,28 @@ describe("regresa a Ortopedia", () => {
   });
 });
 
-describe("programar cirugía", () => {
-  it("Sí guarda en un toque; No pregunta qué hizo falta y quién lo pidió", () => {
-    expect(ids(pasosProgramar({}))).toEqual(["apto"]);
-    expect(pasosProgramar({})[0].opciones?.find((o) => o.valor === "si")?.inmediata).toBe(true);
-    expect(ids(pasosProgramar({ apto: "no" }))).toEqual(["apto", "falta", "pidio"]);
-    expect(ids(pasosProgramar({ apto: "no", falta: "material,otro", pidio: OTRA }))).toEqual([
-      "apto",
-      "falta",
-      "falta_txt",
-      "pidio",
-      "pidio_txt",
+describe("programar cirugía: «Algo lo detiene» (sin pregunta)", () => {
+  it("material y tiempo se guardan en un toque; piel y otro piden el texto", () => {
+    const p = pasosDetener({});
+    expect(ids(p)).toEqual(["motivo"]);
+    expect(p[0].opciones?.map((o) => [o.valor, Boolean(o.inmediata)])).toEqual([
+      ["material", true],
+      ["tiempo_quirurgico", true],
+      ["piel_infeccion", false],
+      ["otro", false],
     ]);
-    // Ya condicionado o confirmado: empieza en lo que hizo falta.
-    expect(ids(pasosProgramar({}, true))).toEqual(["falta", "pidio"]);
+    expect(ids(pasosDetener({ motivo: "piel_infeccion" }))).toEqual(["motivo", "motivo_txt"]);
+    expect(ids(pasosDetener({ motivo: "otro" }))).toEqual(["motivo", "motivo_txt"]);
   });
-  it("lo que hizo falta es multiselección: sin marcar no se sigue", () => {
-    const pasos = pasosProgramar({ apto: "no", falta: "" });
-    expect(faltaContestar(pasos, { apto: "no", falta: "" })?.id).toBe("falta");
-    expect(textoRespuesta(pasos[1], { falta: "mas_laboratorios,material" })).toBe(
-      "Más laboratorios, Material no disponible",
-    );
+  it("sin texto no se sigue en piel u otro", () => {
+    const a = { motivo: "otro" };
+    expect(faltaContestar(pasosDetener(a), a)?.id).toBe("motivo_txt");
   });
-  it("plan: faltantes, otro escrito y quién lo pidió (opcional)", () => {
-    expect(
-      planCondicion({
-        apto: "no",
-        falta: "mas_laboratorios,otro",
-        falta_txt: " Eco ",
-        pidio: "anestesiologia",
-      }),
-    ).toEqual({
-      faltantes: ["mas_laboratorios", "otro"],
-      otro: "Eco",
-      pidio: "anestesiologia",
-      pidioOtro: undefined,
+  it("plan: el motivo y, si lo pide, el texto limpio", () => {
+    expect(planDetencion({}, "material")).toEqual({ motivo: "material", texto: undefined });
+    expect(planDetencion({ motivo: "piel_infeccion", motivo_txt: "  curación diaria " })).toEqual({
+      motivo: "piel_infeccion",
+      texto: "curación diaria",
     });
-    expect(planCondicion({ falta: "material", pidio: DESPUES })).toEqual({
-      faltantes: ["material"],
-      otro: undefined,
-      pidio: undefined,
-      pidioOtro: undefined,
-    });
-    expect(
-      planCondicion({ falta: "material", pidio: OTRA, pidio_txt: "Cardiología" }),
-    ).toMatchObject({ pidio: "otro", pidioOtro: "Cardiología" });
   });
 });

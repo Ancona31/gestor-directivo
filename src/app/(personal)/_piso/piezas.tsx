@@ -358,7 +358,7 @@ export function TextoAntiguedad({
 }: {
   nacio: string;
   umbral: number;
-  /** No se resalta aunque pase del umbral ("Programar" condicionado: alertan sus faltantes). */
+  /** No se resalta aunque pase del umbral («Completar protocolo»: alerta lo que falta). */
   sinAlerta?: boolean;
 }) {
   const alerta = !sinAlerta && pasaDelUmbral(nacio, umbral);

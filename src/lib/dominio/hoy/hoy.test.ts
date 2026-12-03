@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filaPrueba, horasAntes, AHORA } from "../censo/fixtura.test-util";
-import type { EventoProgramar, ProgramarCirugia } from "../censo/fila";
+import type { DetencionProgramar, ProgramarCirugia } from "../censo/fila";
 import type { SiguientePaso } from "../censo/siguiente-paso";
 import {
   fraseDeMiPaciente,
@@ -23,27 +23,6 @@ import { lesFaltaAlgo, listoDesde, listosParaProgramar, programadosPorDia } from
 // Reloj fijo: 2026-11-29 18:00 UTC = 12:00 de pared en la zona de fábrica (UTC−6).
 const ISO = AHORA.toISOString();
 
-function evento(
-  tipo: EventoProgramar["tipo"],
-  creado_en: string,
-  deshecho = false,
-): EventoProgramar {
-  return {
-    id: `${tipo}-${creado_en}`,
-    tipo,
-    origen: "automatico",
-    faltantes: [],
-    otro_texto: null,
-    pidio: null,
-    pidio_otro: null,
-    motivos: [],
-    creado_en,
-    por: null,
-    deshecho,
-    puede_deshacer: false,
-  };
-}
-
 function programar(c: Partial<ProgramarCirugia> = {}): ProgramarCirugia {
   return {
     pendiente_id: "pp-1",
@@ -51,47 +30,79 @@ function programar(c: Partial<ProgramarCirugia> = {}): ProgramarCirugia {
     condicion: "listo",
     motivos: [],
     ahora: { cumple: true, motivos: [] },
-    confirmado_en: null,
-    confirmado_por: null,
-    faltantes: [],
-    veces_condicionado: 0,
-    historial: [],
+    listo_desde: null,
+    le_falta_desde: null,
+    detenciones: [],
     ...c,
   };
 }
 
-describe("listo desde (misma regla que app.programacion_servicio)", () => {
-  it("el último nace/listo no deshecho del linaje", () => {
-    const p = programar({
-      historial: [
-        evento("nace", horasAntes(200)),
-        evento("condicionado", horasAntes(150)),
-        evento("listo", horasAntes(100)),
-        evento("listo", horasAntes(10), true),
-      ],
-    });
-    expect(listoDesde(p, ISO)).toBe(horasAntes(100));
+function detencion(d: Partial<DetencionProgramar> = {}): DetencionProgramar {
+  return {
+    id: "d-1",
+    motivo: "material",
+    texto: null,
+    desde: horasAntes(50),
+    por: null,
+    pendiente_id: "pm",
+    bloquea: false,
+    puede_deshacer: false,
+    puede_quitar: false,
+    ...d,
+  };
+}
+
+describe("listo desde (misma regla que app.programar_json_de)", () => {
+  it("el último nace/listo del linaje", () => {
+    expect(listoDesde(programar({ listo_desde: horasAntes(100) }), ISO)).toBe(horasAntes(100));
   });
   it("sin eventos: su nacimiento", () => {
     expect(listoDesde(programar(), ISO)).toBe(horasAntes(200));
   });
-  it("guardado condicionado pero ya cumple al leer: desde ahora", () => {
-    const p = programar({ condicion: "condicionado", ahora: { cumple: true, motivos: [] } });
-    // La condición viva toma la guardada: condicionado → no está listo.
+  it("guardado «le falta»: no está listo aunque al leer ya cumpla (la base lo pasa sola)", () => {
+    const p = programar({ condicion: "le_falta", ahora: { cumple: true, motivos: [] } });
     expect(listoDesde(p, ISO)).toBeNull();
   });
   it("guardado listo pero ya no cumple (vencieron labs): no está listo", () => {
     const p = programar({ ahora: { cumple: false, motivos: ["Labs vencidos"] } });
     expect(listoDesde(p, ISO)).toBeNull();
   });
+  it("material o tiempo no lo sacan; piel u otro sí", () => {
+    expect(listoDesde(programar({ detenciones: [detencion()] }), ISO)).toBe(horasAntes(200));
+    expect(
+      listoDesde(
+        programar({ detenciones: [detencion({ motivo: "otro", texto: "x", bloquea: true })] }),
+        ISO,
+      ),
+    ).toBeNull();
+  });
 });
 
-describe("listos para programar", () => {
+describe("listos para programar (sin pregunta: con su evidencia)", () => {
   const filas = [
     filaPrueba({
       estancia_id: "a",
       cama: "306",
-      programar: programar({ desde: horasAntes(6 * 24 + 1), confirmado_en: horasAntes(5) }),
+      programar: programar({
+        desde: horasAntes(6 * 24 + 1),
+        detenciones: [detencion({ desde: "2026-11-26T15:00:00Z" })],
+      }),
+      valoraciones: {
+        vpo: {
+          valoracion_id: "v1",
+          resultado: "apto",
+          fecha: "2026-11-25",
+          riesgo: null,
+          nota: null,
+        },
+        vpa: {
+          valoracion_id: "v2",
+          resultado: "apto_con_recomendaciones",
+          fecha: "2026-11-26",
+          riesgo: null,
+          nota: "Reservar 2 paquetes globulares",
+        },
+      },
     }),
     filaPrueba({
       estancia_id: "b",
@@ -114,56 +125,48 @@ describe("listos para programar", () => {
         salida: null,
       },
     }),
-    // Condicionado: no.
-    filaPrueba({ estancia_id: "d", programar: programar({ condicion: "condicionado" }) }),
+    // Le falta algo: no.
+    filaPrueba({ estancia_id: "d", programar: programar({ condicion: "le_falta" }) }),
     // Sin «Programar»: no.
     filaPrueba({ estancia_id: "e" }),
   ];
   it("solo los listos sin fecha, con días de calendario, el más antiguo primero", () => {
     const l = listosParaProgramar(filas, ISO);
     expect(l.map((x) => x.estanciaId)).toEqual(["a", "b"]);
-    expect(l[0]).toMatchObject({ dias: 6, confirmado: true, cama: "306" });
-    expect(l[1]).toMatchObject({ dias: 0, confirmado: false, enEspera: true });
+    expect(l[0]).toMatchObject({
+      dias: 6,
+      cama: "306",
+      evidencia: "VPO apto 25 nov · VPA apto c/rec. 26 nov",
+      leyendas: ["Espera material · 3 d"],
+    });
+    expect(l[0].recomendaciones.map((r) => r.texto)).toEqual(["Reservar 2 paquetes globulares"]);
+    expect(l[1]).toMatchObject({ dias: 0, enEspera: true, recomendaciones: [], leyendas: [] });
     expect(l[0].diagnostico).toMatch(/^S72\.0 - /);
   });
 });
 
-describe("les falta algo (programación condicionada en Resumen de piso)", () => {
-  const manual = (creado_en: string, pidio: EventoProgramar["pidio"], deshecho = false) => ({
-    ...evento("condicionado", creado_en, deshecho),
-    origen: "manual" as const,
-    pidio,
-  });
-  const faltante = (desc: string, horas: number, f: string | null = null) => ({
-    id: `f-${desc}`,
-    tipo: "otro" as const,
-    descripcion: desc,
-    faltante: f,
-    creado_en: horasAntes(horas),
-  });
+describe("les falta algo (Resumen de piso)", () => {
   const filas = [
-    // Condicionado a mano por Anestesiología hace 80 h; su faltante pasa de 72 h.
+    // Detenido por «Otro» hace 80 h; su pendiente pasa de 72 h.
     filaPrueba({
       estancia_id: "a",
       cama: "301",
       programar: programar({
         pendiente_id: "pa",
-        condicion: "condicionado",
-        faltantes: [
-          faltante(
-            "Para programar: valoración (pidió Anestesiología)",
-            80,
-            "valoracion_otro_servicio",
-          ),
-        ],
-        historial: [
-          evento("nace", horasAntes(200)),
-          manual(horasAntes(100), "medicina_interna", true),
-          manual(horasAntes(80), "anestesiologia"),
+        condicion: "le_falta",
+        motivos: ["Valoración por otro servicio"],
+        le_falta_desde: horasAntes(80),
+        detenciones: [
+          detencion({
+            motivo: "otro",
+            texto: "Valoración por otro servicio",
+            bloquea: true,
+            desde: horasAntes(80),
+          }),
         ],
       }),
     }),
-    // Guardado listo pero vencieron los labs: condicionado desde ahora, sin pidió, sin alerta.
+    // Guardado listo pero vencieron los labs: le falta desde ahora, sin alerta.
     filaPrueba({
       estancia_id: "b",
       cama: "302",
@@ -174,10 +177,10 @@ describe("les falta algo (programación condicionada en Resumen de piso)", () =>
     }),
     // Listo: sale en «Listos para programar», no aquí.
     filaPrueba({ estancia_id: "c", programar: programar({ pendiente_id: "pc" }) }),
-    // Condicionado pero ya con fecha: está en «Programados».
+    // Le falta pero ya con fecha: está en «Programados».
     filaPrueba({
       estancia_id: "d",
-      programar: programar({ pendiente_id: "pd", condicion: "condicionado" }),
+      programar: programar({ pendiente_id: "pd", condicion: "le_falta" }),
       cirugia: {
         id: "cx",
         estado: "programada",
@@ -190,24 +193,22 @@ describe("les falta algo (programación condicionada en Resumen de piso)", () =>
       },
     }),
   ];
-  it("los no listos sin fecha, con qué falta, quién lo pidió, desde cuándo y su alerta", () => {
+  it("los no listos sin fecha, con qué falta, desde cuándo y su alerta", () => {
     const r = lesFaltaAlgo(filas, ISO, 72);
     expect(r.map((x) => x.estanciaId)).toEqual(["a", "b"]);
     expect(r[0]).toMatchObject({
       falta: "Valoración por otro servicio",
-      pidio: "Anestesiología",
       desde: horasAntes(80),
       faltanteEnAlerta: true,
       ruta: "/censo?paciente=a&pendiente=pa",
     });
     expect(r[1]).toMatchObject({
       falta: "Faltan laboratorios actualizados",
-      pidio: null,
       desde: ISO,
       faltanteEnAlerta: false,
     });
   });
-  it("con un umbral mayor, el faltante ya no alerta", () => {
+  it("con un umbral mayor, lo que lo detiene ya no alerta", () => {
     expect(lesFaltaAlgo(filas, ISO, 96)[0].faltanteEnAlerta).toBe(false);
   });
   it("listos y les falta algo se reparten lo que espera fecha, sin repetir", () => {
@@ -501,14 +502,14 @@ describe("escalera de la tarjeta «Ahora»", () => {
     expect(misPacientes(mios, "dr").mios).toHaveLength(2);
     expect(t.detalle).toBe("La 308 puede egresar");
   });
-  it("médico de base: el detalle es una frase llana, nunca «programar: condicionado»", () => {
-    const condicionado = pac({
+  it("médico de base: el detalle es una frase llana, nunca la etiqueta del paso", () => {
+    const leFalta = pac({
       estanciaId: "c220",
       cama: "220",
       tratanteId: "dr",
       siguientePaso: paso({
         accion: "programar",
-        texto: "Programar: condicionado",
+        texto: "Completar protocolo",
         detalle: "Falta: valoración",
         accionable: true,
       }),
@@ -525,18 +526,18 @@ describe("escalera de la tarjeta «Ahora»", () => {
       entrada({
         rol: "medico_base",
         miId: "dr",
-        pacientes: [condicionado, protocolo, { ...pendiente, tratanteId: "dr" }],
+        pacientes: [leFalta, protocolo, { ...pendiente, tratanteId: "dr" }],
       }),
     );
     expect(t.detalle).toBe(
       "A la 220 le faltan 2 cosas para programar: valoración por otro servicio; faltan laboratorios actualizados" +
         " · A la 221 le falta electrocardiograma y Rx de tórax · A la 301 le falta curación",
     );
-    expect(t.detalle).not.toMatch(/condicionado|: programar/i);
+    expect(t.detalle).not.toMatch(/completar protocolo|: programar/i);
     expect(
-      fraseDeMiPaciente({ ...condicionado, faltaParaProgramar: ["Valoración preoperatoria"] }),
+      fraseDeMiPaciente({ ...leFalta, faltaParaProgramar: ["Valoración preoperatoria"] }),
     ).toBe("A la 220 le falta valoración preoperatoria para programar");
-    expect(fraseDeMiPaciente({ ...condicionado, faltaParaProgramar: [] })).toBe(
+    expect(fraseDeMiPaciente({ ...leFalta, faltaParaProgramar: [] })).toBe(
       "A la 220 le falta lo que se pidió para programar",
     );
   });

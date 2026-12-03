@@ -379,8 +379,7 @@ test("VPA desde la ficha: ✓ → Foto → recorte → PDF ligado al pendiente, 
   await f.getByRole("button", { name: "Cerrar: Revisar si ya está la valoración (VPA)" }).click();
   const hojaVpa = page.getByRole("dialog", { name: "Revisar si ya está la valoración (VPA)" });
   await hojaVpa.getByRole("button", { name: "Apto", exact: true }).click();
-  await hojaVpa.getByRole("button", { name: "Guardar valoración" }).click();
-  const aviso = page.getByRole("status").filter({ hasText: "Valoración VPA" });
+  const aviso = page.getByRole("status").filter({ hasText: "VPA: apto" });
   await expect(aviso).toBeVisible();
   const foto = await fotoDeHoja(page);
   const [selector] = await Promise.all([
@@ -498,13 +497,12 @@ test("sin foto: resolver VPO sigue siendo un toque y no crea nada", async ({ bro
   await f.getByRole("button", { name: "Cerrar: Revisar si ya está la valoración (VPO)" }).click();
   const hojaVpo = page.getByRole("dialog", { name: "Revisar si ya está la valoración (VPO)" });
   await hojaVpo.getByRole("button", { name: "Apto", exact: true }).click();
-  await hojaVpo.getByRole("button", { name: "Guardar valoración" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Valoración VPO" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "VPO: apto" })).toBeVisible();
   // Se ofrece la foto, pero no hace falta: el aviso se va solo y no queda nada.
   await expect(
     page.getByRole("button", { name: "Tomar foto: Valoración preoperatoria (VPO)" }),
   ).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Valoración VPO" })).toBeHidden({
+  await expect(page.getByRole("status").filter({ hasText: "VPO: apto" })).toBeHidden({
     timeout: 15_000,
   });
   expect(await adjuntosDe(estanciaId)).toHaveLength(0);
@@ -785,8 +783,7 @@ test("iPhone (WebKit, 390 px): estudio, documento y VPA con foto → recorte →
         name: "Revisar si ya está la valoración (VPA)",
       });
       await hojaVpa.getByRole("button", { name: "Apto", exact: true }).click();
-      await hojaVpa.getByRole("button", { name: "Guardar valoración" }).click();
-      const aviso = page.getByRole("status").filter({ hasText: "Valoración VPA" });
+      const aviso = page.getByRole("status").filter({ hasText: "VPA: apto" });
       await expect(aviso).toBeVisible();
       await captura(page, `06-aviso-foto-vpa-${sufijo}`);
       const espera = page.waitForEvent("filechooser");

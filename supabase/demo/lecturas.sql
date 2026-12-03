@@ -19,7 +19,7 @@ declare
   r jsonb;
   o int := 0;
   q text;
-  nombres text[] := array['censo_del_dia', 'hoy_en_el_piso', 'programacion_servicio', 'pendientes_antiguos',
+  nombres text[] := array['censo_del_dia', 'hoy_en_el_piso', 'pendientes_antiguos',
                           'entrega_de_guardia', 'guardia_en', 'asignaciones_de_pendientes', 'prioritarios',
                           'prioritarios_del_jefe', 'prioritarios_version', 'solicitudes_de_pendientes'];
 begin
@@ -36,7 +36,6 @@ begin
                                    when 'censo_del_dia' then (select count(*) from jsonb_array_elements(
                                      case when jsonb_typeof(r) = 'array' then r else coalesce(r -> 'pacientes', '[]') end))::text || ' renglones'
                                    when 'hoy_en_el_piso' then (r -> 'pendientes_resumen')::text
-                                   when 'programacion_servicio' then jsonb_array_length(r -> 'programar')::text || ' por programar'
                                    when 'pendientes_antiguos' then jsonb_array_length(
                                      case when jsonb_typeof(r) = 'array' then r else coalesce(r -> 'pendientes', '[]') end)::text || ' pendientes'
                                    when 'entrega_de_guardia' then (select string_agg(x ->> 'clave' || ' ' || coalesce(jsonb_array_length(x -> 'pacientes'), 0), ', ')

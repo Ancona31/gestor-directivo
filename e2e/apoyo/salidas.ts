@@ -212,7 +212,7 @@ export async function estancia(id: string) {
 export async function pendientesAbiertos(id: string) {
   const { data } = await bd()
     .from("pendientes")
-    .select("tipo, descripcion, datos, creado_en")
+    .select("id, tipo, descripcion, datos, creado_en")
     .eq("estancia_id", id)
     .eq("estado", "abierto");
   return data ?? [];

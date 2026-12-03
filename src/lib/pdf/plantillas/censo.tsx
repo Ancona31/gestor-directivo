@@ -32,6 +32,7 @@ import { PESO, TABULAR } from "../tipografia";
 import {
   COLUMNAS_CENSO_FABRICA,
   type CirugiaDiaPrevio,
+  type RecomendacionCenso,
   type ColumnaCenso,
   type DatosCenso,
   type DensidadCenso,
@@ -295,7 +296,7 @@ const VALORACION: Record<ResultadoValoracion, string> = {
   pendiente: "pendiente",
   apto: "apto",
   no_apto: "NO APTO",
-  condicionada: "condicionada",
+  apto_con_recomendaciones: "apto c/rec.",
   no_requiere: "no requiere",
 };
 
@@ -864,6 +865,43 @@ function definirColumnas(k: Kit): Record<ColumnaCenso, ColumnaPDF<FilaCenso>> {
       valor: (p) => centro(p.tercerNivel ? textoTercerNivel(p) : null),
     },
   };
+}
+
+/** Anexo «Recomendaciones de listos y programados»: el texto tal cual, sin recortar. */
+function columnasRecomendaciones(k: Kit): ColumnaPDF<RecomendacionCenso>[] {
+  const { e } = k;
+  const a = k.m.anchos;
+  return [
+    {
+      titulo: "Cama",
+      ancho: a.numero + a.cama,
+      alinear: "center",
+      valor: (r) => <Text style={e.centro}>{r.cama ?? "—"}</Text>,
+    },
+    {
+      titulo: "Nombre",
+      ancho: a.nss + a.agregado + a.nombre,
+      valor: (r) => <Text style={e.texto}>{r.paciente}</Text>,
+    },
+    {
+      titulo: "Situación",
+      ancho: 4,
+      valor: (r) => <Text style={e.texto}>{r.situacion}</Text>,
+    },
+    {
+      titulo: "Recomendaciones",
+      ancho: 18,
+      valor: (r) => (
+        <View>
+          {r.lineas.map((l, i) => (
+            <Text key={i} style={e.texto}>
+              {l}
+            </Text>
+          ))}
+        </View>
+      ),
+    },
+  ];
 }
 
 function columnasCirugia(k: Kit): ColumnaPDF<CirugiaDiaPrevio>[] {
@@ -1702,6 +1740,24 @@ export function PlantillaCenso({
           {...comun}
         />
       </View>
+
+      {opciones.anexoRecomendaciones !== false && datos.recomendaciones?.length ? (
+        <View style={{ marginTop: 5 }} wrap={datos.recomendaciones.length > 8}>
+          <TablaPDF
+            columnas={columnasRecomendaciones(k)}
+            filas={[]}
+            grupos={[
+              {
+                titulo: `Recomendaciones de listos y programados · ${datos.recomendaciones.length}`,
+                filas: datos.recomendaciones,
+                estiloTitulo: tituloGrupo,
+              },
+            ]}
+            clave={(x) => x.id}
+            {...comun}
+          />
+        </View>
+      ) : null}
     </DocumentoPDF>
   );
 }

@@ -389,7 +389,11 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
   return lista.map((c) => (c.valor ? { ...c, valor: (p) => valorOrden(c.clave, p, ctx) } : c));
 }
 
-const ETIQUETA_CORTA = { apto: "Apto", no_apto: "No apto", condicionada: "Apto c/rec." } as const;
+const ETIQUETA_CORTA = {
+  apto: "Apto",
+  no_apto: "No apto",
+  apto_con_recomendaciones: "Apto c/rec.",
+} as const;
 
 /** Solo el jefe: columna para asignar un pendiente al equipo sin abrir la ficha. */
 function columnaTareaJefe(

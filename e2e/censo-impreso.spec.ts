@@ -277,6 +277,7 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
               papel: "carta",
               columnas: "pantalla",
               filtros: true,
+              anexoRecomendaciones: true,
               filas: "grupos",
             }),
         );

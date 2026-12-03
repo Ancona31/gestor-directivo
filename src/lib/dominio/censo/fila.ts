@@ -76,56 +76,44 @@ export interface PendienteAbierto {
   solicitud?: SolicitudPendiente | null;
 }
 
-/** Lo que hizo falta para programar (multiselección de un toque, 0152). */
-export type FaltanteProgramar =
-  | "mas_laboratorios"
-  | "valoracion_otro_servicio"
-  | "control_metabolico"
-  | "suspender_anticoagulante"
-  | "material"
-  | "tiempo_quirurgico"
-  | "piel_infeccion"
-  | "otro";
-export type QuienPidio = "anestesiologia" | "medicina_interna" | "cirujano" | "otro";
+/** «Algo lo detiene» (0451): lo opcional que anota quien programa. */
+export type MotivoDetencion = "material" | "tiempo_quirurgico" | "piel_infeccion" | "otro";
 
-export interface EventoProgramar {
+/** Una detención viva de «Programar» (app.programar_json_de, 0451). */
+export interface DetencionProgramar {
   id: string;
-  tipo: "nace" | "condicionado" | "listo" | "confirmado" | "cerrado";
-  origen: "automatico" | "manual";
-  faltantes: FaltanteProgramar[];
-  otro_texto: string | null;
-  pidio: QuienPidio | null;
-  pidio_otro: string | null;
-  motivos: string[];
-  creado_en: string;
+  motivo: MotivoDetencion;
+  /** Lo escrito: obligatorio en piel o infección y en «Otro». */
+  texto: string | null;
+  /** Desde cuándo (la leyenda «Espera material · 3 d»). */
+  desde: string;
   por: string | null;
-  deshecho: boolean;
+  /** Su pendiente (material, piel u otro); null en «Sin tiempo quirúrgico». */
+  pendiente_id: string | null;
+  /** Piel u otro: lo saca de «Listos para programar». Material y tiempo: sigue, con la leyenda. */
+  bloquea: boolean;
+  /** 10 min, quien la puso o el jefe. */
   puede_deshacer: boolean;
+  /** «Sin tiempo quirúrgico» lo quita cualquiera («Ya hay tiempo quirúrgico»). */
+  puede_quitar: boolean;
 }
 
-/** app.programar_json: el pendiente "Programar cirugía" de una estancia. */
+/** app.programar_json: el pendiente "Programar cirugía" de una estancia (0152, 0451). */
 export interface ProgramarCirugia {
   pendiente_id: string;
   /** Nacimiento del pendiente (antigüedad). */
   desde: string;
   /** Guardada (se sincroniza con cada cambio y cada hora). */
-  condicion: "listo" | "condicionado";
-  /** Motivos automáticos guardados. */
+  condicion: "listo" | "le_falta";
+  /** Lo que le falta, guardado: protocolo y lo que lo detiene (piel u otro). */
   motivos: string[];
   /** Calculado al leer: lo que vence con el reloj se ve antes de la sincronización. */
   ahora: { cumple: boolean; motivos: string[] };
-  confirmado_en: string | null;
-  confirmado_por: string | null;
-  /** Faltantes abiertos (pendientes propios ligados a este). */
-  faltantes: {
-    id: string;
-    tipo: TipoPendiente;
-    descripcion: string | null;
-    faltante: string | null;
-    creado_en: string;
-  }[];
-  veces_condicionado: number;
-  historial: EventoProgramar[];
+  /** Último «nace»/«listo» de su linaje. */
+  listo_desde: string | null;
+  /** Último «le falta» de su linaje. */
+  le_falta_desde: string | null;
+  detenciones: DetencionProgramar[];
 }
 
 export interface SalidaMarcada {
@@ -487,7 +475,12 @@ export type SeccionEntrega =
   /** Fuera de la unidad (0168): quien está fuera y quien salió y regresó en la guardia. */
   | "fuera"
   /** Ronda 3: laboratorios personalizados de la guardia (cada paciente con laboratorios_guardia). */
-  | "laboratorios";
+  | "laboratorios"
+  /**
+   * 0452: se operan el día que empieza y su valoración vigente dejó recomendaciones; la tarjeta
+   * trae el texto ya escrito, como «qué vigilar».
+   */
+  | "programados";
 
 /** «Qué vigilar» de un paciente en la entrega (0330): sugerencias de un toque y texto libre. */
 export interface VigilarEntrega {

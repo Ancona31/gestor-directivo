@@ -4,7 +4,9 @@ import { refresh } from "next/cache";
 import {
   asignarPendiente,
   capturarValoracion,
+  corregirRecomendaciones,
   decidirPendiente,
+  deshacerValoracion,
   ErrorCenso,
   solicitarSinImprimir,
 } from "@/lib/datos/censo";
@@ -73,24 +75,81 @@ export async function cerrarPendienteAccion(
   });
 }
 
-/** Segundo tiempo de la VPO o la VPA: la valoración ya está (apto, con recomendación o no apto). */
+/**
+ * Las recomendaciones se guardan como se escribieron (con sus renglones), sin recortar en silencio:
+ * más de 500 letras es un error que se dice (0450).
+ */
+const MAX_RECOMENDACIONES = 500;
+function textoEscrito(x: unknown): string | undefined {
+  if (typeof x !== "string") return undefined;
+  const t = x
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((r) => r.replace(/[ \t]+/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return t || undefined;
+}
+
+/**
+ * Segundo tiempo de la VPO o la VPA: la valoración ya está. «Apto» sin nota; «Apto con
+ * recomendaciones» exige el texto escrito a mano (nunca un catálogo); «No apto» con motivo opcional.
+ * Devuelve el id para el «Deshacer» del aviso.
+ */
 export async function capturarValoracionAccion(
   estanciaId: string,
   tipo: TipoValoracion,
   resultado: ResultadoValoracion,
   nota?: string,
-): Promise<Resultado> {
+): Promise<Resultado<{ valoracionId: string }>> {
   if (!UUID.test(estanciaId) || (tipo !== "vpo" && tipo !== "vpa"))
     return { ok: false, error: "No se entendió qué valoración." };
-  if (resultado !== "apto" && resultado !== "no_apto" && resultado !== "condicionada")
+  if (resultado !== "apto" && resultado !== "no_apto" && resultado !== "apto_con_recomendaciones")
     return { ok: false, error: "Elige el resultado." };
+  const texto = resultado === "apto" ? undefined : textoEscrito(nota);
+  if (resultado === "apto_con_recomendaciones" && !texto)
+    return { ok: false, error: "Escribe las recomendaciones como vienen en la nota." };
+  if (texto && texto.length > MAX_RECOMENDACIONES)
+    return { ok: false, error: `El texto cabe en ${MAX_RECOMENDACIONES} letras.` };
   return conCaptura(async (c) => {
-    await capturarValoracion(c, estanciaId, {
+    const v = await capturarValoracion(c, estanciaId, {
       tipo,
       resultado,
-      nota: limpio(nota, 300),
+      nota: texto,
       clave: crypto.randomUUID(),
     });
+    return { valoracionId: v.id };
+  });
+}
+
+/** «Deshacer» del aviso de la valoración: 10 min, quien la capturó o el jefe (la base decide). */
+export async function deshacerValoracionAccion(valoracionId: string): Promise<Resultado> {
+  if (!UUID.test(valoracionId)) return { ok: false, error: "Valoración desconocida." };
+  return conCaptura(async (c) => {
+    await deshacerValoracion(c, valoracionId);
+    return undefined;
+  });
+}
+
+/** «Editar recomendaciones» (ficha): la versión anterior queda anulada, con su historia. */
+export async function corregirRecomendacionesAccion(
+  valoracionId: string,
+  texto: string,
+  clave?: string,
+): Promise<Resultado> {
+  if (!UUID.test(valoracionId)) return { ok: false, error: "Valoración desconocida." };
+  const t = textoEscrito(texto);
+  if (!t) return { ok: false, error: "Escribe las recomendaciones como vienen en la nota." };
+  if (t.length > MAX_RECOMENDACIONES)
+    return { ok: false, error: `El texto cabe en ${MAX_RECOMENDACIONES} letras.` };
+  return conCaptura(async (c) => {
+    await corregirRecomendaciones(
+      c,
+      valoracionId,
+      t,
+      clave && UUID.test(clave) ? clave : undefined,
+    );
     return undefined;
   });
 }
