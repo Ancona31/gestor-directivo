@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { IDENTIDAD_VACIA } from "@/lib/dominio/identidad";
 import { leerIdentidad } from "@/lib/servidor/identidad";
+import { leerCatalogos } from "@/lib/servidor/formatos";
+import { CatalogosFormatos } from "./CatalogosFormatos";
 import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
 import { jefeDeLaPeticion } from "../datos";
 import { Identidad } from "./Identidad";
@@ -20,6 +22,23 @@ export default function PaginaIdentidad() {
 
 async function Contenido() {
   const { cliente } = await jefeDeLaPeticion();
-  const identidad = (await leerIdentidad(cliente)) ?? IDENTIDAD_VACIA;
-  return <Identidad identidad={identidad} />;
+  const [identidad, catalogos] = await Promise.all([
+    leerIdentidad(cliente).then((i) => i ?? IDENTIDAD_VACIA),
+    leerCatalogos(cliente),
+  ]);
+  return (
+    <Identidad
+      identidad={identidad}
+      catalogos={
+        <CatalogosFormatos
+          catalogos={{
+            laboratorio: catalogos.laboratorio,
+            prequirurgicos: catalogos.prequirurgicos,
+            riesgos: catalogos.riesgos,
+            beneficios: catalogos.beneficios,
+          }}
+        />
+      }
+    />
+  );
 }

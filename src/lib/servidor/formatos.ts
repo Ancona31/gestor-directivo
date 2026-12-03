@@ -1,0 +1,324 @@
+/**
+ * Formatos imprimibles en el servidor (0391): arma el PDF real de una hoja (vista previa, emisión,
+ * reimpresión o plantilla en blanco) con la sesión de QUIEN LO PIDE. Servicio, unidad y persona
+ * salen de la sesión (la base los toma en app.fn_datos_formato y app.fn_emitir_formato); lo que
+ * llega del pedido se normaliza contra listas cerradas y los ids (estancia, pendiente, hoja) solo
+ * se buscan dentro del servicio de la sesión. Sin caché de ningún tipo.
+ *
+ * FRONTERA: hojas en papel que se entregan en mano. Nada se envía a ningún sistema.
+ */
+import { createElement } from "react";
+import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { paredEnZona } from "@/lib/dominio/fechas";
+import {
+  ErrorContenido,
+  esFormato,
+  FICHA_FORMATO,
+  folioImpreso,
+  normalizarCatalogos,
+  normalizarContenido,
+  normalizarDatosFormato,
+  type CatalogosFormato,
+  type Contenido,
+  type DatosFormato,
+  type Formato,
+  type PersonaFormato,
+} from "@/lib/dominio/formatos";
+import { unidadImpresa, type Identidad } from "@/lib/dominio/identidad";
+import { marcaDePie } from "@/lib/marca";
+import { DocumentoFormatos, type HojaFormato } from "@/lib/pdf/plantillas/formatos/hojas";
+import type { IdentidadImpresa } from "@/lib/pdf/plantillas/formatos/piezas";
+import { renderizarPDF } from "@/lib/pdf/renderizar";
+import type { Json } from "@/tipos/bd";
+import { contarHojasPDF, LEYENDA_IMPRESO } from "./censo-impreso";
+import { leerIdentidad, logosParaImprimir } from "./identidad";
+
+export class ErrorFormato extends Error {
+  constructor(
+    readonly estado: 400 | 401 | 403 | 404 | 500,
+    mensaje: string,
+  ) {
+    super(mensaje);
+    this.name = "ErrorFormato";
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid = (x: unknown): string | null => (typeof x === "string" && UUID.test(x) ? x : null);
+
+export type ModoFormato = "vista" | "emitir" | "reimprimir_vista" | "reimprimir" | "blanco";
+const MODOS: readonly ModoFormato[] = [
+  "vista",
+  "emitir",
+  "reimprimir_vista",
+  "reimprimir",
+  "blanco",
+];
+
+/** Lo que pide la pantalla, ya limpio. Ningún id de servicio, unidad ni persona. */
+export interface PedidoFormato {
+  modo: ModoFormato;
+  formato: Formato | null;
+  estanciaId: string | null;
+  pendienteId: string | null;
+  hojaId: string | null;
+  clave: string | null;
+  contenido: unknown;
+}
+
+export function normalizarPedido(crudo: unknown): PedidoFormato {
+  const o =
+    crudo && typeof crudo === "object" && !Array.isArray(crudo)
+      ? (crudo as Record<string, unknown>)
+      : {};
+  const modo = MODOS.find((m) => m === o.modo) ?? null;
+  if (!modo) throw new ErrorFormato(400, "No se entendió qué imprimir.");
+  return {
+    modo,
+    formato: esFormato(o.formato) ? o.formato : null,
+    estanciaId: uuid(o.estanciaId),
+    pendienteId: uuid(o.pendienteId),
+    hojaId: uuid(o.hojaId),
+    clave: uuid(o.clave),
+    contenido: o.contenido ?? null,
+  };
+}
+
+export interface FormatoImpreso {
+  pdf: Buffer;
+  archivo: string;
+  hojas: number;
+  folio: number | null;
+  /** Fila de public.formatos_emitidos (emitir y reimprimir). */
+  id: string | null;
+  formato: Formato;
+}
+
+function errorDeBase(e: { code?: string; message?: string; hint?: string } | null): ErrorFormato {
+  if (e?.code === "42501")
+    return new ErrorFormato(
+      403,
+      e.hint === "sin_nombre"
+        ? "Elige tu nombre antes de imprimir."
+        : "Tu sesión no puede imprimir este formato.",
+    );
+  if (e?.code === "P0002")
+    return new ErrorFormato(404, "No se encontró el paciente o la hoja en tu servicio.");
+  if (e?.code === "22023")
+    return new ErrorFormato(400, "Lo capturado no es válido para este formato.");
+  return new ErrorFormato(500, "No se pudo generar la hoja. Vuelve a intentarlo.");
+}
+
+export async function leerCatalogos(
+  cliente: ClienteSupabase,
+): Promise<CatalogosFormato & { editable: boolean; deFabrica: boolean }> {
+  const { data } = await cliente.schema("app").rpc("fn_formatos_config");
+  return normalizarCatalogos(data);
+}
+
+export async function leerDatosFormato(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<DatosFormato> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_datos_formato", { p_estancia: estanciaId });
+  if (error || !data) throw errorDeBase(error);
+  return normalizarDatosFormato(data);
+}
+
+async function identidadImpresa(cliente: ClienteSupabase): Promise<IdentidadImpresa> {
+  const identidad: Identidad | null = await leerIdentidad(cliente).catch(() => null);
+  if (!identidad) throw new ErrorFormato(401, "Tu sesión terminó. Vuelve a entrar con tu enlace.");
+  // Formatos en tinta negra: el logo siempre en escala de grises (generada aquí, no guardada).
+  const logos = await logosParaImprimir(cliente, identidad, true);
+  return {
+    instituciones: identidad.instituciones,
+    unidad: unidadImpresa(identidad),
+    servicio: identidad.servicio,
+    delegacion: identidad.delegacion,
+    ciudad: identidad.ciudad,
+    logo: logos.logo,
+    logoSecundario: logos.logoSecundario,
+  };
+}
+
+/** «Dr. Raúl Canul Tun, R2» para el pie. */
+function quienImprime(p: PersonaFormato | null): string {
+  if (!p) return "";
+  const cargo =
+    p.tipo === "residente"
+      ? (p.grado ?? "Residente")
+      : p.tipo === "jefe"
+        ? "Jefe de servicio"
+        : "Médico de base";
+  return `${p.nombre}, ${cargo}`;
+}
+
+function fechaHora(ahora: Date, zona: string | null): string {
+  const p = paredEnZona(ahora, zona);
+  return `${p.slice(8, 10)}/${p.slice(5, 7)}/${p.slice(0, 4)} ${p.slice(11, 16)}`;
+}
+
+interface FilaEmitida {
+  id: string;
+  formato: string;
+  folio: number;
+  contenido: Json;
+  estancia_id: string;
+  emitido_en: string;
+  reimpresion_de: string | null;
+}
+
+/**
+ * Genera el PDF. `vista`: con lo capturado, sin registrar (folio pendiente). `emitir`: registra la
+ * hoja (folio consecutivo del servicio) y la dibuja con su folio. `reimprimir_vista` /
+ * `reimprimir`: la misma hoja con el mismo contenido y folio, marcada «Reimpresión» (registrar solo
+ * en `reimprimir`). `blanco`: la plantilla para llenar a mano. Cada PDF con datos queda en la
+ * bitácora de lecturas como exportación.
+ */
+export async function generarFormato(
+  cliente: ClienteSupabase,
+  pedido: PedidoFormato,
+  ahora = new Date(),
+): Promise<FormatoImpreso> {
+  const [identidad, catalogos] = await Promise.all([
+    identidadImpresa(cliente),
+    leerCatalogos(cliente).catch(() => normalizarCatalogos(null)),
+  ]);
+  const marca = marcaDePie();
+
+  if (pedido.modo === "blanco") {
+    const formato = pedido.formato;
+    if (!formato) throw new ErrorFormato(400, "Formato desconocido.");
+    const hoja: HojaFormato = {
+      formato,
+      datos: null,
+      contenido: null,
+      identidad,
+      pie: { impreso: "", quien: "", folio: "" },
+      blanco: true,
+      marca,
+    };
+    return dibujar(
+      [hoja],
+      formato,
+      catalogos,
+      `${FICHA_FORMATO[formato].archivo}-en-blanco.pdf`,
+      null,
+      null,
+    );
+  }
+
+  let formato: Formato;
+  let contenido: Contenido;
+  let estanciaId: string;
+  let folio: number | null = null;
+  let id: string | null = null;
+  const reimpresion = pedido.modo === "reimprimir" || pedido.modo === "reimprimir_vista";
+
+  if (reimpresion) {
+    if (!pedido.hojaId) throw new ErrorFormato(400, "Falta la hoja a reimprimir.");
+    let fila: FilaEmitida | null = null;
+    if (pedido.modo === "reimprimir") {
+      if (!pedido.clave) throw new ErrorFormato(400, "Falta la clave de la impresión.");
+      const { data, error } = await cliente
+        .schema("app")
+        .rpc("fn_reimprimir_formato", { p_formato_emitido: pedido.hojaId, p_clave: pedido.clave });
+      if (error || !data) throw errorDeBase(error);
+      fila = data as unknown as FilaEmitida;
+    } else {
+      // La RLS (formatos_emitidos_leer) solo deja ver las del servicio de la sesión.
+      const { data } = await cliente
+        .from("formatos_emitidos")
+        .select("id, formato, folio, contenido, estancia_id, emitido_en, reimpresion_de")
+        .eq("id", pedido.hojaId)
+        .maybeSingle();
+      fila = (data as FilaEmitida | null) ?? null;
+      if (!fila) throw new ErrorFormato(404, "No se encontró la hoja en tu servicio.");
+    }
+    if (!esFormato(fila.formato)) throw new ErrorFormato(500, "Hoja con un formato desconocido.");
+    formato = fila.formato;
+    contenido = normalizarContenido(formato, fila.contenido);
+    estanciaId = fila.estancia_id;
+    folio = fila.folio;
+    id = fila.id;
+  } else {
+    if (!pedido.formato) throw new ErrorFormato(400, "Formato desconocido.");
+    if (!pedido.estanciaId) throw new ErrorFormato(400, "Falta el paciente.");
+    formato = pedido.formato;
+    estanciaId = pedido.estanciaId;
+    try {
+      contenido = normalizarContenido(formato, pedido.contenido);
+    } catch (e) {
+      if (e instanceof ErrorContenido) throw new ErrorFormato(400, e.message);
+      throw e;
+    }
+  }
+
+  const datos = await leerDatosFormato(cliente, estanciaId);
+
+  if (pedido.modo === "emitir") {
+    if (!pedido.clave) throw new ErrorFormato(400, "Falta la clave de la impresión.");
+    const { data, error } = await cliente.schema("app").rpc("fn_emitir_formato", {
+      p_estancia: estanciaId,
+      p_formato: formato,
+      p_contenido: contenido as unknown as Json,
+      // El pendiente es opcional: null emite desde «Formatos» de la ficha.
+      p_pendiente: pedido.pendienteId as string,
+      p_clave: pedido.clave,
+    });
+    if (error || !data) throw errorDeBase(error);
+    const fila = data as unknown as FilaEmitida;
+    folio = fila.folio;
+    id = fila.id;
+    // Reintento con la misma clave: la hoja ya registrada (mismo folio y contenido).
+    if (esFormato(fila.formato)) contenido = normalizarContenido(fila.formato, fila.contenido);
+  }
+
+  // Queda en la bitácora de lecturas: quién generó el PDF del paciente, cuándo y desde dónde.
+  const { error: errorBitacora } = await cliente.schema("app").rpc("registrar_lectura", {
+    objeto_tipo: "formato_impreso",
+    objeto_id: estanciaId,
+    accion: "exportar",
+  });
+  if (errorBitacora)
+    throw new ErrorFormato(500, "No se pudo registrar la impresión. Vuelve a intentarlo.");
+
+  const hoja: HojaFormato = {
+    formato,
+    datos,
+    contenido,
+    identidad,
+    pie: {
+      impreso: fechaHora(ahora, datos.zona),
+      quien: quienImprime(datos.quien),
+      folio: folioImpreso(folio),
+      reimpresion,
+      vistaPrevia: pedido.modo === "vista",
+      leyenda: LEYENDA_IMPRESO,
+    },
+    blanco: false,
+    marca,
+  };
+  const archivo = `${FICHA_FORMATO[formato].archivo}${folio ? `-${folioImpreso(folio)}` : ""}.pdf`;
+  return dibujar([hoja], formato, catalogos, archivo, folio, id);
+}
+
+async function dibujar(
+  hojas: HojaFormato[],
+  formato: Formato,
+  catalogos: CatalogosFormato,
+  archivo: string,
+  folio: number | null,
+  id: string | null,
+): Promise<FormatoImpreso> {
+  const pdf = await renderizarPDF(
+    createElement(DocumentoFormatos, {
+      hojas,
+      titulo: FICHA_FORMATO[formato].titulo,
+      catalogo: catalogos.laboratorio,
+    }),
+  );
+  return { pdf, archivo, hojas: contarHojasPDF(pdf), folio, id, formato };
+}
