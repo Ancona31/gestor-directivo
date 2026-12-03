@@ -45,3 +45,12 @@ Dicho por Ángel después de encargar la propuesta:
 - **No se recortan ramas del flujo para ahorrar toques.** Capturar las decisiones es parte del trabajo; lo que se busca es sistematizar y automatizar el flujo completo, con todas sus ramificaciones.
 - La herramienta existe para ir **dirigiendo al médico paso a paso**: un residente de unos 25 años, sin dormir ni comer, que lleva él solo los pendientes de unos 40 pacientes. Él es el cuello de botella y no se puede ampliar («no podemos mejorar el hardware; hay que optimizar el programa»).
 - Por tanto: **cada pantalla hace una sola pregunta clara, con opciones grandes, y la aplicación decide sola el siguiente paso** (qué pendiente nace, a quién se reinterconsulta, cuándo vuelve la revaloración). El residente no debe tener que recordar ni decidir la logística. Se optimiza la carga mental y el olvido, no el número de toques. Los toques se siguen contando, pero como dato, no como motivo para quitar ramas.
+
+## Quién puede dar la valoración preoperatoria (3 dic, al revisar la propuesta)
+
+Dicho por Ángel; corrige la pregunta 4 de la propuesta.
+
+- **La valoración preoperatoria, es decir, el riesgo cardiaco (Lee, Detsky, Goldman), solo la ponen medicina interna o cardiología.**
+- Si medicina interna pide **cardiología**, la valoración pasa al cardiólogo y él pone el riesgo (ya no vuelve a interna).
+- Si medicina interna pide **cualquier otro servicio** (neumología, nefrología, geriatría…): ese servicio hace sus ajustes, pide sus cosas y al terminar dice «por mi parte no hay inconveniente en que se opere», solo con sus recomendaciones. **El pendiente vuelve a medicina interna**, que hace la valoración preoperatoria.
+- Está bien que la lista incluya los demás servicios; lo que cambia es adónde regresa la valoración.
