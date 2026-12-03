@@ -15,8 +15,16 @@ import {
 } from "react";
 import { Notificacion, type NombreIcono } from "@/componentes/ui";
 import {
+  CICLO_DE_SOLICITUD,
+  cierreDe,
   EMBUDO_DE_PENDIENTE,
   PREGUNTA_DE_PENDIENTE,
+  residenteCorto,
+  tiempoDe,
+  textoBasePendiente,
+  type AsignacionPendiente,
+  type PendienteAbierto,
+  type SolicitudPendiente,
   UMBRAL_ANTIGUEDAD_FABRICA,
   UMBRAL_FUERA_FABRICA,
   UMBRAL_ESPERA_FABRICA,
@@ -51,6 +59,10 @@ import { mostrarSigue } from "./barra-sigue";
 import { FICHA_FORMATO, folioImpreso, formatoAlCompletar } from "@/lib/dominio/formatos";
 import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
 import { HojaFormatos, type FormatosAbiertos } from "./formatos/HojaFormatos";
+import { HojaAsignar, HojaCierre, HojaOtro, type PendienteDeHoja } from "./CicloPendiente";
+import { solicitarSinImprimirAccion } from "./acciones-ciclo";
+import { CapturarLabs } from "./LabsPorBateria";
+import { HojaPrioritario, type ObjetivoPrioritario } from "./MarcarPrioritario";
 
 interface AvisoPiso {
   titulo: string;
@@ -76,7 +88,21 @@ export interface ContextoPendiente {
    * de ese paciente) en vez del aviso de arriba.
    */
   enFicha?: boolean;
+  /** Lo que se pidió con su texto (laboratorio especial, interconsulta…). */
+  descripcion?: string | null;
+  /** Primer tiempo cumplido (0401): con ella el pendiente está en «recabar». */
+  solicitud?: SolicitudPendiente | null;
+  nacioEn?: string;
+  creadoEn?: string;
+  /** Ingreso del paciente: la toma de laboratorio no puede ser anterior (cierre con resultados). */
+  ingresoEn?: string;
+  asignacion?: AsignacionPendiente | null;
+  /** Prioritario del jefe activo. */
+  prioritario?: boolean;
 }
+
+/** Rol de quien mira: el jefe dirige, el médico de base asigna, el residente completa (0401). */
+export type RolPiso = "jefe" | "medico_base" | "residente" | null;
 
 interface ValorPiso {
   /** Pendientes resueltos con un toque que aún no desaparecen del servidor (optimista). */
@@ -85,7 +111,16 @@ interface ValorPiso {
    * Resolver con un toque. Con `de` (tipo y estancia), si es VPO, VPA o ECG el aviso ofrece
    * además "Foto" (opcional; no bloquea nada).
    */
-  resolver: (pendienteId: string, texto: string, de?: ContextoPendiente) => void;
+  resolver: (
+    pendienteId: string,
+    texto: string,
+    de?: ContextoPendiente,
+    opciones?: { comoResidente?: boolean },
+  ) => void;
+  /** Rol de quien mira (0401): el médico de base no completa; el jefe asigna primero. */
+  rol: RolPiso;
+  /** Quien mira completa pendientes (no es médico de base). */
+  completa: boolean;
   /**
    * Contestar una pregunta del ingreso (alergias, crónicas, anticoagulante): abre la hoja de
    * opciones del ingreso; la respuesta se guarda y cierra su pendiente. `resolver` la abre sola
@@ -124,6 +159,23 @@ interface ValorPiso {
 
 const Contexto = createContext<ValorPiso | null>(null);
 
+/** Lo que necesita una hoja del ciclo, del pendiente que se tocó. */
+function hojaDe(pendienteId: string, texto: string, de: ContextoPendiente): PendienteDeHoja {
+  return {
+    pendienteId,
+    estanciaId: de.estanciaId,
+    tipo: de.tipo,
+    texto,
+    descripcion: de.descripcion ?? null,
+    solicitud: de.solicitud ?? null,
+    nacioEn: de.nacioEn,
+    creadoEn: de.creadoEn,
+    paciente: de.paciente,
+    asignacion: de.asignacion ?? null,
+    prioritario: de.prioritario,
+  };
+}
+
 export function usePiso(): ValorPiso {
   const v = useContext(Contexto);
   if (!v) throw new Error("usePiso fuera de <ProveedorPiso>");
@@ -148,8 +200,22 @@ export function ProveedorPiso({
   umbralFuera = UMBRAL_FUERA_FABRICA,
   umbralEspera = UMBRAL_ESPERA_FABRICA,
   versionDatos,
+  rol = null,
+  pacientes,
 }: {
   children: ReactNode;
+  /**
+   * Los pacientes del censo a la vista: con ellos, cualquier `resolver` (listas, franja de
+   * prioritarios) conoce el tiempo, la asignación y el ingreso de cada pendiente (0401).
+   */
+  pacientes?: readonly {
+    estancia_id: string;
+    ingreso_en: string;
+    paciente: { nombre: string };
+    pendientes: readonly PendienteAbierto[];
+  }[];
+  /** Rol de quien mira (0401). Sin él, como hasta ahora (el jefe por `esJefe`). */
+  rol?: RolPiso;
   /**
    * Cambia con cada lectura nueva del servidor (p. ej. `generado_en`): suelta las casillas de
    * «Preparar para mañana» ya confirmadas, que a partir de ahí vienen en los datos.
@@ -267,8 +333,84 @@ export function ProveedorPiso({
     [pregunta, revisar, mostrar],
   );
 
+  // Ciclo de los pendientes (0401): cierre del segundo tiempo, «Otro» con evidencia, asignar,
+  // laboratorios y prioritario desde la hoja del jefe.
+  const rolEfectivo: RolPiso = rol ?? (esJefe ? "jefe" : null);
+  const registro = useMemo(
+    () =>
+      new Map(
+        (pacientes ?? []).flatMap((p) =>
+          p.pendientes.map((x) => [x.id, contextoPendiente(p, x)] as const),
+        ),
+      ),
+    [pacientes],
+  );
+  const [cierre, setCierre] = useState<PendienteDeHoja | null>(null);
+  const [otro, setOtro] = useState<PendienteDeHoja | null>(null);
+  const [asignar, setAsignar] = useState<{ p: PendienteDeHoja; de: ContextoPendiente } | null>(
+    null,
+  );
+  const [labs, setLabs] = useState<{
+    estancia_id: string;
+    ingreso_en: string;
+    paciente: { nombre: string };
+  } | null>(null);
+  const [prioritarioDe, setPrioritarioDe] = useState<{
+    objetivo: ObjetivoPrioritario;
+    paciente: string;
+  } | null>(null);
+  /** Aviso con «Deshacer» (regresa al tiempo anterior o reabre lo cerrado). */
+  const avisarConDeshacer = useCallback(
+    (
+      titulo: string,
+      mensaje: string,
+      pendienteId: string,
+      icono: NombreIcono,
+      accionIcono?: AvisoPiso["accionIcono"],
+    ) =>
+      mostrar({
+        titulo,
+        mensaje,
+        icono,
+        tono: "verde",
+        // Dentro de la lista abierta si la hay (Resumen de piso): fuera de ella sería inerte.
+        accionIcono,
+        accion: {
+          etiqueta: "Deshacer",
+          alElegir: () =>
+            iniciar(async () => {
+              const d = await deshacerPendienteAccion(pendienteId);
+              if (revisar(d)) {
+                quitar(pendienteId);
+                mostrar({ titulo: "Se deshizo", mensaje, icono: "deshacer", tono: "acento" });
+              }
+            }),
+        },
+      }),
+    [mostrar, revisar, quitar],
+  );
+
   const resolver = useCallback(
-    (pendienteId: string, texto: string, de?: ContextoPendiente) => {
+    (
+      pendienteId: string,
+      texto: string,
+      deLlamada?: ContextoPendiente,
+      opciones?: { comoResidente?: boolean },
+    ) => {
+      // Lo que no diga quien llama (tiempo, asignación, ingreso) sale del censo a la vista.
+      const delCenso = registro.get(pendienteId);
+      if (deLlamada && delCenso) deLlamada = { ...delCenso, ...deLlamada };
+      const de = deLlamada;
+      // El médico de base no completa: asigna. El jefe asigna y dirige primero; completar es
+      // su acción secundaria («Completarlo yo») (decisiones 3 y 5 del 3 dic).
+      if (
+        de &&
+        !opciones?.comoResidente &&
+        (rolEfectivo === "medico_base" || rolEfectivo === "jefe")
+      ) {
+        setAsignar({ p: hojaDe(pendienteId, texto, de), de });
+        return;
+      }
       // Los que no se palomean (Programar, "¿Va a requerir cirugía?", anotar cama): a su embudo.
       const embudo = de ? EMBUDO_DE_PENDIENTE[de.tipo] : undefined;
       if (de && embudo) {
@@ -284,6 +426,38 @@ export function ProveedorPiso({
           pendienteId,
           paciente: de.paciente,
         });
+        return;
+      }
+      // Pendientes de solicitud (0401): primer tiempo = imprimir su hoja (o «Ya la entregué sin
+      // imprimir»); segundo tiempo = se cierra cuando el resultado está.
+      const tiempo = de ? tiempoDe(de) : null;
+      const ciclo = de ? CICLO_DE_SOLICITUD[de.tipo] : undefined;
+      if (de && tiempo === "pedir" && ciclo) {
+        setFormatosDe(null);
+        setSolicitud({
+          estanciaId: de.estanciaId,
+          formato: ciclo.formato,
+          pendienteId,
+          paciente: de.paciente,
+          ciclo: true,
+        });
+        return;
+      }
+      if (de && tiempo === "recabar") {
+        if (cierreDe(de.tipo) === "laboratorios") {
+          setLabs({
+            estancia_id: de.estanciaId,
+            ingreso_en: de.ingresoEn ?? new Date(0).toISOString(),
+            paciente: { nombre: de.paciente ?? "" },
+          });
+          return;
+        }
+        setCierre(hojaDe(pendienteId, texto, de));
+        return;
+      }
+      // «Otro» se cierra diciendo cómo (nota o foto).
+      if (de && de.tipo === "otro") {
+        setOtro(hojaDe(pendienteId, texto, de));
         return;
       }
       setOcultos((s) => new Set(s).add(pendienteId));
@@ -400,7 +574,7 @@ export function ProveedorPiso({
         });
       });
     },
-    [revisar, quitar, mostrar, router, imprimirSolicitud],
+    [revisar, quitar, mostrar, router, imprimirSolicitud, rolEfectivo, registro],
   );
 
   // Lo optimista se queda hasta la siguiente lectura del servidor (ver tareas-optimistas.ts:
@@ -430,6 +604,8 @@ export function ProveedorPiso({
     () => ({
       oculto: (id) => ocultos.has(id),
       resolver,
+      rol: rolEfectivo,
+      completa: rolEfectivo !== "medico_base",
       contestar,
       tarea: (cirugiaId, t, servidor) => valorTarea(tareas, claveTarea(cirugiaId, t), servidor),
       marcarTarea,
@@ -449,6 +625,7 @@ export function ProveedorPiso({
     [
       ocultos,
       resolver,
+      rolEfectivo,
       contestar,
       tareas,
       marcarTarea,
@@ -506,8 +683,42 @@ export function ProveedorPiso({
       <HojaSolicitud
         abierta={solicitud}
         alCerrar={() => setSolicitud(null)}
-        alImpreso={({ folio, formato, paciente }) => {
+        alSinImprimir={async (x) => {
+          if (!x.pendienteId) return null;
+          const r = await solicitarSinImprimirAccion(x.pendienteId, crypto.randomUUID());
+          if (!r.ok) {
+            if (r.sesionVencida) setSesionVencida(true);
+            return r.error;
+          }
           setSolicitud(null);
+          avisarConDeshacer(
+            "Entregada sin imprimir",
+            ["Sin hoja de Argus · ahora a recabar", x.paciente].filter(Boolean).join(" · "),
+            x.pendienteId,
+            "cheque",
+          );
+          return null;
+        }}
+        alImpreso={({ folio, formato, paciente, pendienteId, ciclo }) => {
+          setSolicitud(null);
+          // Imprimir cumplió el primer tiempo (0401): el pendiente pasa a «recabar».
+          if (ciclo && pendienteId) {
+            iniciar(() => router.refresh());
+            avisarConDeshacer(
+              "Solicitud impresa",
+              [
+                FICHA_FORMATO[formato].nombre,
+                folio ? `folio ${folioImpreso(folio)}` : null,
+                "ahora a recabar",
+                paciente,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              pendienteId,
+              "imprimir",
+            );
+            return;
+          }
           mostrar({
             titulo: "Solicitud impresa",
             mensaje: [
@@ -522,6 +733,110 @@ export function ProveedorPiso({
             enPagina: true,
           });
         }}
+      />
+      <HojaCierre
+        abierta={cierre}
+        alCerrar={() => setCierre(null)}
+        alReimprimir={(p) => {
+          setCierre(null);
+          if (p.solicitud?.formatoEmitidoId && p.solicitud.formato)
+            setSolicitud({
+              estanciaId: p.estanciaId,
+              formato: p.solicitud.formato,
+              hojaId: p.solicitud.formatoEmitidoId,
+              folio: p.solicitud.folio,
+              paciente: p.paciente,
+            });
+        }}
+        alCerrado={(p, mensaje, deshacible) => {
+          setCierre(null);
+          setOcultos((s) => new Set(s).add(p.pendienteId));
+          const texto = [mensaje, p.paciente].filter(Boolean).join(" · ");
+          // VPO, VPA, ECG y rayos X: «Foto» del resultado a la mano (opcional, como antes).
+          const tipoFoto = pendienteConFoto(p.tipo) ? p.tipo : null;
+          const conFoto = tipoFoto
+            ? {
+                etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
+                texto: "Foto",
+                icono: "camara" as NombreIcono,
+                alElegir: () =>
+                  foto.current?.tomar({
+                    pendienteId: p.pendienteId,
+                    estanciaId: p.estanciaId,
+                    tipo: tipoFoto,
+                    paciente: p.paciente,
+                  }),
+              }
+            : undefined;
+          if (deshacible) avisarConDeshacer("Listo", texto, p.pendienteId, "cheque", conFoto);
+          else
+            mostrar({
+              titulo: "Listo",
+              mensaje: texto,
+              icono: "cheque",
+              tono: "verde",
+              accionIcono: conFoto,
+            });
+        }}
+      />
+      <HojaOtro
+        abierta={otro}
+        alCerrar={() => setOtro(null)}
+        alCerrado={(p, mensaje) => {
+          setOtro(null);
+          setOcultos((s) => new Set(s).add(p.pendienteId));
+          avisarConDeshacer(
+            "Hecho",
+            [mensaje, p.paciente].filter(Boolean).join(" · "),
+            p.pendienteId,
+            "cheque",
+          );
+        }}
+      />
+      <HojaAsignar
+        abierta={asignar?.p ?? null}
+        esJefe={rolEfectivo === "jefe"}
+        alCerrar={() => setAsignar(null)}
+        alAsignado={(p, para) => {
+          setAsignar(null);
+          mostrar({
+            titulo: para ? `Asignado a ${residenteCorto(para)}` : "A quien lo tome",
+            mensaje: [p.texto, p.paciente].filter(Boolean).join(" · "),
+            icono: "persona",
+            tono: "acento",
+            enPagina: true,
+          });
+        }}
+        alMarcarPrioritario={(p) => {
+          setAsignar(null);
+          setPrioritarioDe({
+            objetivo: {
+              tipo: "marcar",
+              pendienteId: p.pendienteId,
+              texto: textoBasePendiente({ tipo: p.tipo, descripcion: p.descripcion ?? null }),
+            },
+            paciente: p.paciente ?? "",
+          });
+        }}
+        alCompletar={(p) => {
+          const de = asignar?.de;
+          setAsignar(null);
+          if (de) resolver(p.pendienteId, p.texto, de, { comoResidente: true });
+        }}
+      />
+      {labs ? (
+        <CapturarLabs
+          abierto
+          p={labs}
+          sugerencias={[]}
+          alCerrar={() => setLabs(null)}
+          alGuardar={() => iniciar(() => router.refresh())}
+        />
+      ) : null}
+      <HojaPrioritario
+        objetivo={prioritarioDe?.objetivo ?? null}
+        paciente={prioritarioDe?.paciente ?? ""}
+        alCerrar={() => setPrioritarioDe(null)}
       />
       <FotoDePendiente
         ref={foto}
@@ -542,4 +857,28 @@ export function ProveedorPiso({
       />
     </Contexto.Provider>
   );
+}
+
+/**
+ * El contexto de un pendiente abierto del censo para `piso.resolver`: su tipo, su tiempo (0401),
+ * su asignación y lo que necesitan las hojas del ciclo. Lo usan la ficha y las listas.
+ */
+export function contextoPendiente(
+  p: { estancia_id: string; ingreso_en: string; paciente: { nombre: string } },
+  x: PendienteAbierto,
+  enFicha = false,
+): ContextoPendiente {
+  return {
+    estanciaId: p.estancia_id,
+    tipo: x.tipo,
+    paciente: p.paciente.nombre,
+    descripcion: x.descripcion,
+    solicitud: x.solicitud ?? null,
+    nacioEn: x.nacio_en,
+    creadoEn: x.creado_en,
+    ingresoEn: p.ingreso_en,
+    asignacion: x.asignacion ?? null,
+    prioritario: Boolean(x.prioritario),
+    ...(enFicha ? { enFicha: true } : {}),
+  };
 }

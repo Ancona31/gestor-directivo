@@ -202,17 +202,16 @@ function conIdentidad(d: DatosCenso): DatosCenso {
 
 /**
  * Prioritarios del jefe (0380) junto con la identidad (integración h1 + h2): uno de cada ocho
- * pacientes con pendientes lleva su primer pendiente como prioritario («PRIORITARIO: …», primero en
- * la celda, mismo flujo de texto). Como en la demo: tres de 24.
+ * pacientes con pendientes lleva su primer pendiente como prioritario (se queda en su lugar,
+ * marcado; la marca «PRIORITARIO» va superpuesta, i1). Como en la demo: tres de 24.
  */
-function conPrioritarios(d: DatosCenso): DatosCenso {
+function conPrioritarios(d: DatosCenso, cada = 8): DatosCenso {
   let n = 0;
   return {
     ...d,
     pacientes: d.pacientes.map((p) => {
-      if (!p.pendientes.length || n++ % 8 !== 0) return p;
-      const [primero, ...resto] = p.pendientes;
-      return { ...p, prioritarios: [primero], pendientes: resto };
+      if (!p.pendientes.length || n++ % cada !== 0) return p;
+      return { ...p, prioritarios: [p.pendientes[0]] };
     }),
   };
 }
@@ -302,9 +301,9 @@ describe("los tres estilos en «Compacto» no pierden pacientes por hoja", () =>
 
   it("identidad con logos y prioritarios del jefe juntos: los mismos pacientes por hoja", async () => {
     // La identidad no mueve ni un paciente aunque haya prioritarios, en los tres preajustes y los
-    // tres estilos; con las columnas de fábrica, además, igual que sin prioritarios ni identidad.
-    // (Con «más» columnas la celda de pendientes es angosta y «PRIORITARIO: …» puede bajar un
-    // renglón: eso es de 0380, con o sin identidad.)
+    // tres estilos; y, en los tres preajustes (también «Más», la celda de pendientes más angosta),
+    // los prioritarios tampoco: la marca no agrega alto de fila (i1; antes, con «Más», un
+    // «PRIORITARIO: …» podía bajar un renglón y mandar un paciente a la hoja siguiente).
     for (const filtro of [false, true]) {
       const datos = datos72(filtro);
       expect(conPrioritarios(datos).pacientes.filter((p) => p.prioritarios?.length).length).toBe(9);
@@ -332,13 +331,33 @@ describe("los tres estilos en «Compacto» no pierden pacientes por hoja", () =>
             donde,
           ).toBe(72);
           expect(juntos, donde).toEqual(soloPrioritarios);
-          if (!columnas)
-            expect(juntos, donde).toEqual(
-              porHoja(await renderizarPDF(<PlantillaCenso datos={datos} opciones={opciones} />)),
-            );
+          expect(soloPrioritarios, donde).toEqual(
+            porHoja(await renderizarPDF(<PlantillaCenso datos={datos} opciones={opciones} />)),
+          );
         }
     }
   }, 300_000);
+
+  it("un prioritario nunca agrega alto de fila: «Más», todos con prioritario, mismos pacientes por hoja", async () => {
+    // El caso del reporte de la integración: con «Más» la celda de pendientes es angosta. Aquí
+    // TODOS los pacientes con pendientes llevan uno prioritario (el más largo posible: el primero
+    // de su celda) y salen exactamente los mismos pacientes en cada hoja que sin ninguno.
+    for (const filtro of [false, true]) {
+      const datos = datos72(filtro);
+      for (const estilo of ESTILOS_CENSO) {
+        const opciones = { estilo, columnas: COLUMNAS_PREAJUSTE.mas };
+        const sin = porHoja(
+          await renderizarPDF(<PlantillaCenso datos={datos} opciones={opciones} />),
+        );
+        const con = porHoja(
+          await renderizarPDF(
+            <PlantillaCenso datos={conPrioritarios(datos, 1)} opciones={opciones} />,
+          ),
+        );
+        expect(con, `${estilo} filtro=${filtro}`).toEqual(sin);
+      }
+    }
+  }, 180_000);
 
   it("con letra más grande salen más hojas, nunca menos pacientes", async () => {
     const datos = datos72(false);

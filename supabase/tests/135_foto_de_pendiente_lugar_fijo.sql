@@ -72,7 +72,7 @@ begin
   assert not has_function_privilege('anon', 'app.fotos_de_pendientes(uuid)', 'EXECUTE');
   assert not has_table_privilege('authenticated', 'public.adjuntos', 'INSERT, UPDATE, DELETE');
   assert app.pendientes_con_foto('estudio') = array['rx_lesion', 'rx_torax', 'rx_control']::public.tipo_pendiente[];
-  assert app.pendientes_con_foto('documento') = array['vpo', 'vpa', 'ecg']::public.tipo_pendiente[];
+  assert app.pendientes_con_foto('documento') = array['vpo', 'vpa', 'ecg', 'otro']::public.tipo_pendiente[];
   assert app.pendientes_con_foto('cartilla') = '{}';
 end $$;
 

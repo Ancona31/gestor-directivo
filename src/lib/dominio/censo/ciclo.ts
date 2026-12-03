@@ -1,0 +1,256 @@
+/**
+ * Pendientes que cierran su ciclo con un formato (docs/decisiones/2026-12-03-pendientes-con-formato.md;
+ * 0401). Todo pendiente que consiste en PEDIR algo tiene dos tiempos:
+ *
+ *  1. «pedir»: su acción principal es «Imprimir solicitud» (la hoja de su formato, con folio); al
+ *     lado, discreta, «Ya la entregué sin imprimir». Cualquiera de las dos registra el primer tiempo.
+ *  2. «recabar»: el MISMO pendiente (misma antigüedad) cambia de texto y espera el resultado. Se
+ *     cierra con su captura donde existe (laboratorios, valoración apto/no apto), con «Ya se
+ *     transfundió» (transfundir) o con «Ya está» y una nota opcional (los demás).
+ *
+ * La fase no vive en la fila del pendiente: llega aparte (`app.solicitudes_de_pendientes()`) y se
+ * junta con cada pendiente como `solicitud`. Los «¿Ya se tomaron?» (labs_tomados) que nacieron antes
+ * de 0401 se leen como el segundo tiempo de los laboratorios.
+ *
+ * Puro.
+ */
+import type { TipoPendiente } from "./tipos";
+
+export type TiempoPendiente = "pedir" | "recabar";
+
+/** Cómo se cierra el segundo tiempo. */
+export type CierreSolicitud = "laboratorios" | "valoracion" | "transfusion" | "ya_esta";
+
+/** Formato imprimible del ciclo (mismos nombres que `src/lib/dominio/formatos`). */
+export type FormatoCiclo =
+  | "estudios"
+  | "servicios"
+  | "referencia"
+  | "hoja_quirurgica"
+  | "consentimiento"
+  | "material"
+  | "transfusion";
+
+export interface CicloDeSolicitud {
+  formato: FormatoCiclo;
+  /** Texto del segundo tiempo (el primero es la etiqueta de siempre). */
+  recabar: string;
+  cierre: CierreSolicitud;
+}
+
+/**
+ * Los pendientes de solicitud, su hoja, su texto al recabar y cómo se cierran (misma lista que
+ * `app.tipos_de_solicitud()`; la hoja es la primera de `app.formatos_de_pendiente`).
+ */
+export const CICLO_DE_SOLICITUD: Partial<Record<TipoPendiente, CicloDeSolicitud>> = {
+  labs_prequirurgicos: {
+    formato: "estudios",
+    recabar: "Recabar laboratorios",
+    cierre: "laboratorios",
+  },
+  actualizar_labs: { formato: "estudios", recabar: "Recabar laboratorios", cierre: "laboratorios" },
+  tomar_tsh: { formato: "estudios", recabar: "Recabar TSH", cierre: "laboratorios" },
+  hb_posquirurgica: {
+    formato: "estudios",
+    recabar: "Recabar Hb posquirúrgica",
+    cierre: "laboratorios",
+  },
+  lab_especial: { formato: "estudios", recabar: "Recabar laboratorio especial", cierre: "ya_esta" },
+  rx_lesion: {
+    formato: "estudios",
+    recabar: "Recabar radiografía de la lesión",
+    cierre: "ya_esta",
+  },
+  rx_torax: { formato: "estudios", recabar: "Recabar tele de tórax", cierre: "ya_esta" },
+  rx_control: { formato: "estudios", recabar: "Recabar estudio de imagen", cierre: "ya_esta" },
+  ecg: { formato: "servicios", recabar: "Recabar electrocardiograma", cierre: "ya_esta" },
+  vpo: {
+    formato: "servicios",
+    recabar: "Revisar si ya está la valoración (VPO)",
+    cierre: "valoracion",
+  },
+  vpa: {
+    formato: "servicios",
+    recabar: "Revisar si ya está la valoración (VPA)",
+    cierre: "valoracion",
+  },
+  interconsulta: {
+    formato: "servicios",
+    recabar: "Revisar si ya contestó la interconsulta",
+    cierre: "ya_esta",
+  },
+  otra_unidad: {
+    formato: "referencia",
+    recabar: "Esperar respuesta de la unidad",
+    cierre: "ya_esta",
+  },
+  transfundir: {
+    formato: "transfusion",
+    recabar: "Transfundir · en espera de paquetes",
+    cierre: "transfusion",
+  },
+  hoja_quirurgica: {
+    formato: "hoja_quirurgica",
+    recabar: "Entregar hoja quirúrgica a quirófano",
+    cierre: "ya_esta",
+  },
+  consentimiento: {
+    formato: "consentimiento",
+    recabar: "Recabar firma del consentimiento",
+    cierre: "ya_esta",
+  },
+  material_osteosintesis: {
+    formato: "material",
+    recabar: "Material: en espera de autorización o surtido",
+    cierre: "ya_esta",
+  },
+};
+
+export const TIPOS_DE_SOLICITUD = Object.keys(CICLO_DE_SOLICITUD) as TipoPendiente[];
+
+export function esDeSolicitud(t: TipoPendiente): boolean {
+  return t in CICLO_DE_SOLICITUD;
+}
+
+/** El primer tiempo de un pendiente de solicitud, ya cumplido (`app.solicitudes_de_pendientes`). */
+export interface SolicitudPendiente {
+  modo: "impresa" | "sin_imprimir";
+  folio: number | null;
+  formato: FormatoCiclo | null;
+  /** Hoja emitida (para reimprimir). */
+  formatoEmitidoId: string | null;
+  /** Desde cuándo está en «recabar» (ISO). */
+  desde: string;
+  /** Quién la registró. */
+  por: { id: string; nombre: string; grado: string | null } | null;
+}
+
+/** El tiempo de un pendiente; null si no es de solicitud. */
+export function tiempoDe(p: {
+  tipo: TipoPendiente;
+  solicitud?: SolicitudPendiente | null;
+}): TiempoPendiente | null {
+  // «¿Ya se tomaron?» de antes de 0401: es el segundo tiempo de los laboratorios.
+  if (p.tipo === "labs_tomados") return "recabar";
+  if (!esDeSolicitud(p.tipo)) return null;
+  return p.solicitud ? "recabar" : "pedir";
+}
+
+/** Cómo se cierra el segundo tiempo de un pendiente (labs_tomados: con los resultados). */
+export function cierreDe(t: TipoPendiente): CierreSolicitud {
+  if (t === "labs_tomados") return "laboratorios";
+  return CICLO_DE_SOLICITUD[t]?.cierre ?? "ya_esta";
+}
+
+/** Texto del segundo tiempo; null si el pendiente no está en «recabar». */
+export function textoRecabar(p: {
+  tipo: TipoPendiente;
+  descripcion: string | null;
+  solicitud?: SolicitudPendiente | null;
+}): string | null {
+  if (tiempoDe(p) !== "recabar") return null;
+  if (p.tipo === "labs_tomados") return "Recabar laboratorios";
+  const c = CICLO_DE_SOLICITUD[p.tipo];
+  if (!c) return null;
+  if (p.tipo === "transfundir")
+    return p.solicitud?.modo === "impresa"
+      ? "Transfundir · solicitud impresa, en espera de paquetes"
+      : "Transfundir · solicitud entregada, en espera de paquetes";
+  // Lo que se pidió con su texto (laboratorio especial, interconsulta, estudio de imagen…).
+  const desc = p.descripcion?.trim();
+  if (desc && p.tipo !== "labs_prequirurgicos") return `${c.recabar}: ${desc}`;
+  return c.recabar;
+}
+
+/** «folio 000012» (como lo imprime la hoja). */
+export function folioCorto(folio: number): string {
+  return `folio ${String(folio).padStart(6, "0")}`;
+}
+
+/** «R1 Tun» / «Dra. Cámara»: el apellido con su grado. */
+function quienCorto(por: SolicitudPendiente["por"]): string | null {
+  if (!por) return null;
+  const partes = por.nombre.trim().split(/\s+/);
+  const titulo = /^(dr|dra)\.?$/i.test(partes[0] ?? "") ? `${partes[0]} ` : "";
+  const resto = titulo ? partes.slice(1) : partes;
+  // Apellido paterno: el penúltimo si hay más de dos palabras, si no el último.
+  const apellido = resto.length > 2 ? resto[resto.length - 2] : (resto[resto.length - 1] ?? "");
+  return [por.grado, `${titulo}${apellido}`.trim()].filter(Boolean).join(" ") || null;
+}
+
+/**
+ * «Solicitud impresa · folio 000012 · R1 Tun» o «Entregada sin hoja de Argus · R1 Tun»: lo que se
+ * lee debajo de un pendiente en «recabar». Sin hora: quien lo pinta agrega «desde hace…».
+ */
+export function detalleSolicitud(s: SolicitudPendiente): string {
+  const quien = quienCorto(s.por);
+  const que =
+    s.modo === "impresa"
+      ? ["Solicitud impresa", s.folio ? folioCorto(s.folio) : null].filter(Boolean).join(" · ")
+      : "Entregada sin hoja de Argus";
+  return quien ? `${que} · ${quien}` : que;
+}
+
+/**
+ * Las solicitudes como las devuelve la base (`app.solicitudes_de_pendientes`), por pendiente. Lo
+ * que no tenga la forma esperada se descarta. Nunca falla.
+ */
+export function solicitudesPorPendiente(entrada: unknown): Map<string, SolicitudPendiente> {
+  const salida = new Map<string, SolicitudPendiente>();
+  if (!Array.isArray(entrada)) return salida;
+  for (const x of entrada) {
+    if (!x || typeof x !== "object") continue;
+    const f = x as Record<string, unknown>;
+    if (typeof f.pendiente_id !== "string" || typeof f.desde !== "string") continue;
+    if (f.modo !== "impresa" && f.modo !== "sin_imprimir") continue;
+    const por = f.por as Record<string, unknown> | null | undefined;
+    salida.set(f.pendiente_id, {
+      modo: f.modo,
+      folio: typeof f.folio === "number" ? f.folio : null,
+      formato: typeof f.formato === "string" ? (f.formato as FormatoCiclo) : null,
+      formatoEmitidoId: typeof f.formato_emitido_id === "string" ? f.formato_emitido_id : null,
+      desde: f.desde,
+      por:
+        por && typeof por.id === "string" && typeof por.nombre === "string"
+          ? {
+              id: por.id,
+              nombre: por.nombre,
+              grado: typeof por.grado === "string" ? por.grado : null,
+            }
+          : null,
+    });
+  }
+  return salida;
+}
+
+/**
+ * Desde cuándo está un pendiente en su tiempo actual: en «recabar», desde la solicitud (los
+ * «¿Ya se tomaron?» viejos, desde que nacieron); en «pedir», desde que nació.
+ */
+export function desdeDelTiempo(p: {
+  tipo: TipoPendiente;
+  nacio_en?: string;
+  creado_en: string;
+  solicitud?: SolicitudPendiente | null;
+}): string {
+  if (p.solicitud) return p.solicitud.desde;
+  return p.nacio_en ?? p.creado_en;
+}
+
+/** Horas que una solicitud lleva sin recabarse para que el jefe la vea atorada. */
+export const HORAS_SOLICITUD_ATORADA = 12;
+
+/** Pendiente en «recabar» desde hace más de `horas`. */
+export function solicitudAtorada(
+  p: {
+    tipo: TipoPendiente;
+    nacio_en?: string;
+    creado_en: string;
+    solicitud?: SolicitudPendiente | null;
+  },
+  ahora: Date,
+  horas = HORAS_SOLICITUD_ATORADA,
+): boolean {
+  if (tiempoDe(p) !== "recabar") return false;
+  return ahora.getTime() - Date.parse(desdeDelTiempo(p)) >= horas * 3_600_000;
+}

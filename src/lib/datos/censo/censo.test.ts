@@ -314,11 +314,12 @@ describe("censo del día armado", () => {
     const { cliente, llamadas } = clienteFalso(() => ({ data: crudo() }));
     const c = await leerCensoDelDia(cliente, AHORA);
     // El censo y, en paralelo, las asignaciones de los pendientes del médico de base (0352) y
-    // los prioritarios del jefe (0380).
+    // los prioritarios del jefe (0380) y el primer tiempo de las solicitudes (0401).
     expect(llamadas).toEqual([
       { esquema: "app", nombre: "censo_del_dia", args: {} },
       { esquema: "app", nombre: "asignaciones_de_pendientes", args: {} },
       { esquema: "app", nombre: "prioritarios", args: {} },
+      { esquema: "app", nombre: "solicitudes_de_pendientes", args: {} },
     ]);
     expect(c.config.glucosa_no_operable).toBe(180);
     expect(c.contadores).toMatchObject({
@@ -519,6 +520,7 @@ describe("decisiones del 29-nov en la lectura", () => {
       "hoy_en_el_piso",
       "entrega_de_guardia",
       "asignaciones_de_pendientes",
+      "solicitudes_de_pendientes",
     ]);
     expect(h.guardia.fecha).toBe("2026-11-29");
     expect(g.secciones[0].suplencias).toEqual(["Operó Dr. A en suplencia de Dr. B"]);

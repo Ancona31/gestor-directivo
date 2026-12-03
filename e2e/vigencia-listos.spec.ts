@@ -251,7 +251,8 @@ test.describe("escritorio", () => {
     f = await ficha(page, `/censo?paciente=${e.vencido.estanciaId}`, e.vencido.nombre);
     await expect(
       f.getByRole("button", {
-        name: "Resolver: Pedir laboratorios prequirúrgicos · los anteriores vencieron",
+        // Primer tiempo (0401): se pide imprimiendo su solicitud.
+        name: "Imprimir solicitud: Pedir laboratorios prequirúrgicos · los anteriores vencieron",
       }),
     ).toBeVisible();
     // Vigente: "Vence en 30 días" sin tono de atención.

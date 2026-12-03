@@ -676,6 +676,15 @@ begin
     ('app.toma_vigente(uuid, uuid)', '{}'),
     ('app.prioridad_asignar(uuid, uuid, uuid, uuid)', '{}'),
     ('app.prioridad_marcar(uuid, uuid, text, uuid, boolean, uuid)', '{}'),
+    -- Pendientes que cierran su ciclo con un formato (0401): pedir → recabar, quién completa y asignar.
+    ('app.tipos_de_solicitud()', '{authenticated,service_role}'),
+    ('app.pendiente_de_solicitud(public.tipo_pendiente)', '{authenticated,service_role}'),
+    ('app.tipos_de_laboratorio_con_resultado()', '{authenticated,service_role}'),
+    ('app.exigir_quien_completa()', '{}'),
+    ('app.registrar_solicitud(public.pendientes, text, uuid, integer, uuid)', '{}'),
+    ('app.fn_pendiente_solicitar(uuid, uuid)', '{authenticated}'),
+    ('app.fn_asignar_pendiente(uuid, uuid, uuid)', '{authenticated}'),
+    ('app.solicitudes_de_pendientes()', '{authenticated}'),
     -- Nadie: las llaman funciones security definer o solo el dueño.
     ('app.fecha_bitacora(timestamptz)', '{}'),
     ('app.plantillas_mensaje()', '{}'),

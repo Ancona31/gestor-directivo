@@ -335,16 +335,17 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'otro')$q$, pg_temp.k('mayor'))) like '22023:%';
   assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'labs_tomados')$q$, pg_temp.k('mayor')))
     like '22023:%propia operación%';
-  -- Cadena: actualizar labs → ¿ya se tomaron?
+  -- Ciclo (0401): «Hecho» en el primer tiempo de actualizar labs = ya se pidió; el MISMO pendiente
+  -- pasa a «recabar» (antes abría «¿ya se tomaron?»).
   p := app.fn_crear_pendiente(pg_temp.k('mayor'), 'actualizar_labs');
   r := app.fn_resolver_pendiente(p.id);
-  assert r #>> '{pendiente,estado}' = 'resuelto' and r #>> '{siguiente,tipo}' = 'labs_tomados', r::text;
-  assert r #>> '{siguiente,anterior_id}' = p.id::text and r #>> '{siguiente,origen}' = 'cadena';
-  -- Repetir sobre el resuelto no hace nada y devuelve el siguiente abierto
-  assert (app.fn_resolver_pendiente(p.id) #>> '{siguiente,id}') = r #>> '{siguiente,id}';
-  -- Capturar resultados cierra el "¿ya se tomaron?"
+  assert r #>> '{pendiente,estado}' = 'abierto' and (r ->> 'avanzo')::boolean, r::text;
+  assert r #>> '{siguiente,id}' = p.id::text and r #>> '{solicitud,modo}' = 'sin_imprimir', r::text;
+  assert not ('labs_tomados' = any (pg_temp.abiertos('mayor'))), 'ya no nace «¿ya se tomaron?»';
+  -- Repetir en «recabar» lo cierra (el resultado llegó por otro lado)… pero lo normal es capturar.
+  -- Capturar resultados cierra el pendiente en «recabar».
   perform app.fn_capturar_laboratorios(pg_temp.k('mayor'), p_tomado_en => now(), p_hb => 12.2);
-  assert not ('labs_tomados' = any (pg_temp.abiertos('mayor'))), 'el ciclo se cierra con los resultados';
+  assert not ('actualizar_labs' = any (pg_temp.abiertos('mayor'))), 'el ciclo se cierra con los resultados';
   -- Cancelar y no reabrir
   p := app.fn_crear_pendiente(pg_temp.k('mayor'), 'donadores');
   p := app.fn_cancelar_pendiente(p.id, 'Ya no se requiere');

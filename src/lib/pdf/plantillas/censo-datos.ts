@@ -162,8 +162,9 @@ export interface PacienteCenso {
   /** Pendientes abiertos en orden de prioridad. */
   pendientes: string[];
   /**
-   * Los que el jefe marcó como prioritarios (0380), fuera de `pendientes`: van primero en la celda,
-   * con la marca de alarma, sin cambiar la rejilla. Ausente o vacío = ninguno.
+   * Cuáles de `pendientes` marcó el jefe como prioritarios (0380). Se quedan en su lugar: la celda
+   * los subraya en el color de alarma y pone la marca «PRIORITARIO» sin agregar texto al renglón,
+   * así que nunca cambian el alto de la fila (i1). Ausente o vacío = ninguno.
    */
   prioritarios?: string[];
   laboratorios: LaboratoriosCenso;

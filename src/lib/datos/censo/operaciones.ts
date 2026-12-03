@@ -534,6 +534,42 @@ export async function deshacerPendiente(
 }
 
 /**
+ * «Ya la entregué sin imprimir» (0401): cumple el primer tiempo de un pendiente de solicitud sin la
+ * hoja de Argus; el mismo pendiente pasa a «recabar». `clave`: la del toque (idempotencia).
+ */
+export async function solicitarSinImprimir(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  clave?: string,
+): Promise<{ pendienteId: string; repetida: boolean }> {
+  const r = (await llamar(
+    cliente,
+    "fn_pendiente_solicitar",
+    sinVacios({ p_pendiente: pendienteId, p_clave: clave }),
+  )) as { pendiente_id: string; repetida: boolean };
+  return { pendienteId: r.pendiente_id, repetida: Boolean(r.repetida) };
+}
+
+/**
+ * Asignar un pendiente abierto a un residente activo del servicio, o dejarlo «a quien lo tome»
+ * con `para` nulo (0401). Solo el jefe (dirige; si es prioritario, con su operación) o un médico
+ * de base. La base vuelve a comprobarlo todo.
+ */
+export async function asignarPendiente(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  para: string | null,
+  clave?: string,
+): Promise<{ asignadaA: string | null }> {
+  const r = (await llamar(
+    cliente,
+    "fn_asignar_pendiente",
+    sinVacios({ p_pendiente: pendienteId, p_para: para ?? undefined, p_clave: clave }),
+  )) as { asignada_a: string | null };
+  return { asignadaA: r.asignada_a ?? null };
+}
+
+/**
  * Quitar un pendiente agregado por error = ANULAR (0141), no borrar: motivo obligatorio (lista
  * de un toque o "otro" con texto), quién y cuándo, en la auditoría. Quien lo agregó, en sus
  * primeros 10 minutos; después, solo el jefe. Los que nacen solos no los anula el personal.

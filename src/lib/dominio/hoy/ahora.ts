@@ -16,7 +16,13 @@
  *   5. Al corriente.
  *
  * El médico de base no recibe sugerencias del piso: su tarjeta es «Tus pacientes» (entrevista,
- * punto 17), después de los escalones 1 y 2.
+ * punto 17), después de los escalones 1 y 2; sin acciones de completar (0401: no completa).
+ *
+ * El jefe (decisión 3 del 3 dic) no recibe una tarea: su tarjeta muestra LO ATORADO (solicitudes
+ * impresas hace más de N horas sin recabar, prioritarios sin tomar) para asignar y dirigir.
+ *
+ * Pendientes de solicitud (0401): la sugerencia distingue «falta pedir» (se hace ya) de «falta
+ * recabar» (se espera el resultado): un paciente que solo espera resultados va después.
  *
  * Función pura, hermana de `siguientePaso` (que decide el botón de UN paciente); esta decide el
  * botón de UNA persona. Sin reloj propio: todo lo que depende de la hora llega en la entrada.
@@ -85,6 +91,23 @@ export interface PacienteParaAhora {
    * (`faltaParaProgramar`). Para la frase llana de «Tus pacientes».
    */
   faltaParaProgramar?: string[];
+  /** Sus pendientes de solicitud por tiempo (0401): cuántos faltan pedir y cuántos recabar. */
+  tiempos?: { pedir: number; recabar: number };
+}
+
+/** Lo atorado del piso para el jefe (0401). */
+export interface Atorados {
+  /** Solicitudes en «recabar» hace más de `horas`, de la más vieja a la más nueva. */
+  solicitudes: {
+    estanciaId: string;
+    cama: string | null;
+    nombre: string;
+    texto: string;
+    desde: string;
+  }[];
+  horas: number;
+  /** Prioritarios activos que nadie ha tomado ni tienen «no se pudo». */
+  prioritariosSinTomar: { estanciaId: string; cama: string | null; texto: string }[];
 }
 
 export type Rol = "jefe" | "medico_base" | "residente" | null;
@@ -97,6 +120,10 @@ export interface EntradaAhora {
   borrador: BorradorAMedias | null;
   entrega: EntregaParaAhora | null;
   pacientes: readonly PacienteParaAhora[];
+  /** Solo el jefe: lo atorado (0401). */
+  atorados?: Atorados | null;
+  /** ms desde epoch de la lectura (sin reloj propio). */
+  ahora?: number;
 }
 
 export type DestinoAhora =
@@ -107,7 +134,13 @@ export type DestinoAhora =
   | { tipo: "recibir"; entregaId: string };
 
 export type EscalonAhora =
-  "prioritario" | "a_medias" | "entrega" | "sugerencia" | "mis_pacientes" | "al_corriente";
+  | "prioritario"
+  | "a_medias"
+  | "entrega"
+  | "sugerencia"
+  | "mis_pacientes"
+  | "atorado"
+  | "al_corriente";
 
 export interface TarjetaAhora {
   escalon: EscalonAhora;
@@ -123,6 +156,14 @@ export interface TarjetaAhora {
 function peso(p: PacienteParaAhora): number | null {
   const s = p.siguientePaso;
   if (!s.accionable || p.esperaFecha) return null;
+  // Solo espera resultados (todo lo pedido ya salió): va después de lo que se hace ya (0401).
+  if (
+    p.tiempos &&
+    p.tiempos.pedir === 0 &&
+    p.tiempos.recabar > 0 &&
+    (s.accion === "completar_protocolo" || s.accion === "resolver_pendientes")
+  )
+    return 8;
   switch (s.accion) {
     case "completar_protocolo":
       // Lo que deja a un paciente listo para cirugía es lo que más mueve el piso.
@@ -191,7 +232,64 @@ function textoSugerencia(p: PacienteParaAhora): { titulo: string; detalle: strin
       titulo: `Confirma si ${p.cama ? `la ${p.cama}` : p.nombre} está completo y apto`,
       detalle: `${p.nombre} · así queda listo para programar`,
     };
-  return { titulo: `${s.texto} · ${quien}`, detalle: s.detalle };
+  // Lo que falta pedir y lo que falta recabar se dicen aparte (0401).
+  const t = p.tiempos;
+  const ciclo =
+    t && (t.pedir || t.recabar)
+      ? [t.pedir ? `falta pedir ${t.pedir}` : null, t.recabar ? `por recabar ${t.recabar}` : null]
+          .filter(Boolean)
+          .join(" · ")
+      : null;
+  return {
+    titulo: `${s.texto} · ${quien}`,
+    detalle: ciclo
+      ? [ciclo[0].toUpperCase() + ciclo.slice(1), s.detalle].filter(Boolean).join(" · ")
+      : s.detalle,
+  };
+}
+
+/** «hace 14 h» sin reloj propio: lo que llega en la entrada. */
+function horasDesde(desde: string, ahora: number): number {
+  return Math.max(0, Math.floor((ahora - Date.parse(desde)) / 3_600_000));
+}
+
+/** La tarjeta del jefe: lo atorado o «nada atorado» (sin «Empezar»). */
+export function tarjetaDelJefe(a: Atorados | null | undefined, ahora: number): TarjetaAhora {
+  const sol = a?.solicitudes ?? [];
+  const pri = a?.prioritariosSinTomar ?? [];
+  if (!sol.length && !pri.length) {
+    return {
+      escalon: "al_corriente",
+      rotulo: "Lo atorado",
+      titulo: "Nada atorado",
+      detalle: a
+        ? `Ninguna solicitud lleva más de ${a.horas} h sin recabarse y no hay prioritarios sin tomar.`
+        : null,
+      boton: null,
+    };
+  }
+  const partes = [
+    sol.length
+      ? `${plural(sol.length, "solicitud", "solicitudes")} sin recabar hace más de ${a!.horas} h`
+      : null,
+    pri.length ? plural(pri.length, "prioritario sin tomar", "prioritarios sin tomar") : null,
+  ].filter(Boolean);
+  const detalle = [
+    ...pri.slice(0, 1).map((x) => `${x.cama ?? "Sin cama"} · ${x.texto} · sin tomar`),
+    ...sol
+      .slice(0, pri.length ? 1 : 2)
+      .map((x) => `${x.cama ?? x.nombre} · ${x.texto} · hace ${horasDesde(x.desde, ahora)} h`),
+  ].join(" · ");
+  const primero = pri[0]?.estanciaId ?? sol[0]?.estanciaId;
+  return {
+    escalon: "atorado",
+    rotulo: "Lo atorado",
+    titulo: partes.join(" · "),
+    detalle: detalle || null,
+    boton: primero
+      ? { texto: "Ver y asignar", destino: { tipo: "ficha", estanciaId: primero } }
+      : null,
+  };
 }
 
 /** «valoración», «VPO», «Rx de tórax»: minúscula al empezar, salvo siglas y abreviaturas. */
@@ -281,6 +379,10 @@ export function tarjetaAhora(e: EntradaAhora): TarjetaAhora {
         destino: { tipo: "ruta", href: e.borrador.href, reanudar: e.borrador.reanudar ?? null },
       },
     };
+  }
+  // Jefe: asignar y dirigir; su tarjeta es lo atorado (después de lo que dejó a medias).
+  if (e.rol === "jefe" && e.atorados !== undefined) {
+    return tarjetaDelJefe(e.atorados, e.ahora ?? Date.now());
   }
   // Médico de base: sus pacientes.
   if (e.rol === "medico_base") {

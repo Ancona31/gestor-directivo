@@ -48,6 +48,8 @@ export const ICONO_GRUPO: Record<
   vpo: { icono: "estetoscopio", color: "morado" },
   vpa: { icono: "estetoscopio", color: "indigo" },
   tercer_nivel: { icono: "enviar", color: "naranja" },
+  interconsultas: { icono: "portapapeles", color: "turquesa" },
+  quirofano: { icono: "bisturi", color: "verde" },
   curaciones: { icono: "vendaje", color: "naranja" },
   sangre: { icono: "gota", color: "rosa" },
   preguntas: { icono: "pregunta", color: "turquesa" },

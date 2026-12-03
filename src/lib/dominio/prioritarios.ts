@@ -11,6 +11,7 @@
  */
 import { nombreCorto } from "./censo/solicitud";
 import type { TipoPendiente } from "./censo/tipos";
+import type { SolicitudPendiente } from "./censo/ciclo";
 
 export interface PersonaBreve {
   id: string;
@@ -66,6 +67,11 @@ export interface Prioritario {
   soyResidente?: boolean;
   /** Solo en la lectura del jefe. */
   vistos?: { n: number; total: number; sinVer: string[]; primeraToma: string | null };
+  /**
+   * Primer tiempo cumplido de su pendiente (0401), si es una solicitud: lo junta quien tiene el
+   * censo a la mano, para que el texto se lea según su tiempo.
+   */
+  solicitud?: SolicitudPendiente | null;
 }
 
 export interface AvisoPrioritario {

@@ -13,6 +13,7 @@ import type {
   ViaIngreso,
 } from "./tipos";
 import { leyendaPendiente, type AsignacionPendiente } from "./solicitud";
+import { textoRecabar, type SolicitudPendiente } from "./ciclo";
 
 export const ETIQUETA_ESTADO: Record<EstadoEstancia, string> = {
   recien_ingresado: "Recién ingresado",
@@ -26,7 +27,8 @@ export const ETIQUETA_ESTADO: Record<EstadoEstancia, string> = {
 
 export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
   labs_prequirurgicos: "Pedir laboratorios prequirúrgicos",
-  labs_tomados: "¿Ya se tomaron los laboratorios?",
+  // «¿Ya se tomaron?» de antes de 0401: se lee como el segundo tiempo de los laboratorios.
+  labs_tomados: "Recabar laboratorios",
   ecg: "Electrocardiograma",
   rx_lesion: "Radiografía de la lesión",
   rx_torax: "Tele de tórax",
@@ -34,7 +36,9 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
   vpa: "Valoración preanestésica (VPA)",
   tomar_tsh: "Tomar TSH",
   hb_posquirurgica: "Hb posquirúrgica",
-  rx_control: "Radiografía de control",
+  // «Radiografía de control» pasó a «Estudio de imagen» (decisión 4 del 3 dic): concluye con la
+  // solicitud de rayos X; después incluirá tomografía u otro estudio especial.
+  rx_control: "Estudio de imagen",
   actualizar_labs: "Actualizar laboratorios",
   donadores: "Donadores de sangre",
   transfundir: "Transfundir",
@@ -52,27 +56,48 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
   preguntar_cirugia: "¿Va a requerir cirugía?",
   anotar_cama: "Anotar la cama del otro servicio",
   programar_cirugia: "Programar cirugía",
+  interconsulta: "Valoración o interconsulta",
+  otra_unidad: "Envío o interconsulta a otra unidad",
+  hoja_quirurgica: "Imprimir hoja quirúrgica",
+  consentimiento: "Consentimiento informado",
+  material_osteosintesis: "Material de osteosíntesis",
 };
 
-/** Pendientes manuales rápidos que ofrece la burbuja (§7), en orden. */
+/**
+ * Pendientes rápidos de «Agregar pendiente» y de la burbuja, del más frecuente al menos (decisión 4
+ * del 3 dic): uno por cada formato, para que todo lo que se pide tenga su hoja y su final, más
+ * Donadores y Curación (sin formato: se cierran con nota). Los primeros `RAPIDOS_A_LA_VISTA` caben
+ * sin desplazar en el teléfono; el resto, tras «Más».
+ */
 export const PENDIENTES_RAPIDOS: readonly TipoPendiente[] = [
-  "rx_control",
   "actualizar_labs",
-  "donadores",
+  "rx_control",
+  "hb_posquirurgica",
+  "interconsulta",
   "transfundir",
   "curacion",
-  "hb_posquirurgica",
-  "envio_tercer_nivel",
-  "otro",
+  "hoja_quirurgica",
+  "consentimiento",
+  "material_osteosintesis",
+  "otra_unidad",
+  "donadores",
 ];
+export const RAPIDOS_A_LA_VISTA = 6;
 
-/** Pendientes que, al resolverse, abren "¿ya se tomaron?" (igual que app.fn_resolver_pendiente). */
-export const PENDIENTES_QUE_ENCADENAN: readonly TipoPendiente[] = [
-  "labs_prequirurgicos",
-  "actualizar_labs",
-  "hb_posquirurgica",
-  "tomar_tsh",
-];
+/** Texto corto del rápido (el chip): «Laboratorios», «Estudio de imagen»… */
+export const ETIQUETA_RAPIDO: Partial<Record<TipoPendiente, string>> = {
+  actualizar_labs: "Laboratorios",
+  rx_control: "Estudio de imagen",
+  hb_posquirurgica: "Hb posquirúrgica",
+  interconsulta: "Valoración o interconsulta",
+  transfundir: "Transfundir",
+  curacion: "Curación",
+  hoja_quirurgica: "Hoja quirúrgica",
+  consentimiento: "Consentimiento",
+  material_osteosintesis: "Material de osteosíntesis",
+  otra_unidad: "Envío a otra unidad",
+  donadores: "Donadores",
+};
 
 export const ETIQUETA_VIA: Record<ViaIngreso, string> = {
   posquirurgico: "Posquirúrgico",
@@ -113,14 +138,24 @@ export function textoPendiente(p: {
   descripcion: string | null;
   datos?: unknown;
   asignacion?: AsignacionPendiente | null;
+  solicitud?: SolicitudPendiente | null;
 }): string {
   const base = textoBasePendiente(p);
   const leyenda = leyendaPendiente(p);
   return leyenda ? `${base} · ${leyenda}` : base;
 }
 
-/** Texto de un pendiente abierto: el suyo si es libre o lleva motivo, si no el del tipo. */
-export function textoBasePendiente(p: { tipo: TipoPendiente; descripcion: string | null }): string {
+/**
+ * Texto de un pendiente abierto: el suyo si es libre o lleva motivo, si no el del tipo. Un pendiente
+ * de solicitud en su segundo tiempo se lee según ese tiempo («Recabar laboratorios», 0401).
+ */
+export function textoBasePendiente(p: {
+  tipo: TipoPendiente;
+  descripcion: string | null;
+  solicitud?: SolicitudPendiente | null;
+}): string {
+  const recabar = textoRecabar(p);
+  if (recabar) return recabar;
   // Renació porque vencieron los anteriores (0155): "… · los anteriores vencieron".
   if (p.descripcion && p.tipo === "labs_prequirurgicos") {
     return `${ETIQUETA_PENDIENTE[p.tipo]} · ${p.descripcion.charAt(0).toLowerCase()}${p.descripcion.slice(1)}`;
@@ -130,6 +165,9 @@ export function textoBasePendiente(p: { tipo: TipoPendiente; descripcion: string
     (p.tipo === "otro" ||
       p.tipo === "a_cargo_otro_servicio" ||
       p.tipo === "lab_especial" ||
+      p.tipo === "interconsulta" ||
+      p.tipo === "otra_unidad" ||
+      p.tipo === "rx_control" ||
       // Lo que se pidió con la Hb posquirúrgica (ingreso, ronda del 2-dic).
       p.tipo === "hb_posquirurgica")
   ) {
@@ -148,6 +186,8 @@ export type GrupoPendiente =
   | "vpo"
   | "vpa"
   | "tercer_nivel"
+  | "interconsultas"
+  | "quirofano"
   | "curaciones"
   | "sangre"
   | "preguntas"
@@ -184,6 +224,11 @@ export const GRUPO_PENDIENTE: Record<TipoPendiente, GrupoPendiente> = {
   anotar_cama: "otro_servicio",
   programar_cirugia: "programar",
   otro: "otros",
+  interconsulta: "interconsultas",
+  otra_unidad: "tercer_nivel",
+  hoja_quirurgica: "quirofano",
+  consentimiento: "quirofano",
+  material_osteosintesis: "quirofano",
 };
 
 export const ETIQUETA_GRUPO: Record<GrupoPendiente | "sin_actualizar_hoy", string> = {
@@ -193,7 +238,9 @@ export const ETIQUETA_GRUPO: Record<GrupoPendiente | "sin_actualizar_hoy", strin
   ecg: "Electrocardiograma",
   vpo: "VPO",
   vpa: "VPA",
-  tercer_nivel: "Traslados a otra unidad",
+  tercer_nivel: "Otra unidad",
+  interconsultas: "Interconsultas",
+  quirofano: "Para quirófano",
   curaciones: "Curaciones",
   sangre: "Donadores y transfusión",
   preguntas: "Preguntas pendientes del ingreso",

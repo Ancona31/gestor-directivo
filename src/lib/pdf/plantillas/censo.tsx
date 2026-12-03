@@ -241,6 +241,26 @@ function crearEstilos(m: Medidas, c: Colores) {
     texto: { fontSize: m.letra, lineHeight: m.interlinea, color: c.texto },
     centro: { fontSize: m.letra, lineHeight: m.interlinea, color: c.texto, textAlign: "center" },
     alarma: { fontWeight: PESO.semi, color: c.alarma },
+    // Prioritario del jefe: mismo peso y mismo texto (no cambia el alto), subrayado y en alarma.
+    prioritario: { color: c.alarma, textDecoration: "underline" },
+    // Marca «PRIORITARIO» superpuesta abajo a la derecha de la celda: fuera del flujo del texto.
+    marcaPrioritario: {
+      position: "absolute",
+      right: 1,
+      bottom: 0.6,
+      paddingHorizontal: 1.4,
+      borderWidth: 0.5,
+      borderColor: c.alarma,
+      borderRadius: 1.5,
+      backgroundColor: "#FFFFFF",
+    },
+    textoMarcaPrioritario: {
+      fontSize: Math.max(4.2, m.letra * 0.62),
+      lineHeight: 1.15,
+      fontWeight: PESO.semi,
+      color: c.alarma,
+      letterSpacing: 0.2,
+    },
     marcado: { fontWeight: PESO.semi },
     vacio: { fontSize: m.letra, color: c.rejilla, textAlign: "center" },
     piezas: { flexDirection: "row", flexWrap: "wrap" },
@@ -490,31 +510,45 @@ function textoTercerNivel(p: PacienteCenso): string {
 
 /**
  * Un solo párrafo: GRAVE (alarma), fuera de la unidad, cirugía de la estancia, traslado a otra
- * unidad, motivo del estado y pendientes separados por "/".
+ * unidad, motivo del estado y pendientes separados por "/". Los prioritarios del jefe (0380) se
+ * quedan en su lugar, subrayados en el color de alarma (sin cambiar el peso ni el texto), y la marca
+ * «PRIORITARIO» va superpuesta en la esquina de la celda: no agrega texto ni alto a la fila, así que
+ * ningún paciente cambia de hoja por un prioritario.
  */
 function CeldaPendientes({ p, k }: { p: PacienteCenso; k: Kit }) {
   const grave = p.grave && p.graveMotivo ? `GRAVE: ${p.graveMotivo}.` : null;
-  // Prioritarios del jefe (0380): primero, con la misma marca de alarma (texto, no solo color).
-  const prioritario = p.prioritarios?.length ? `PRIORITARIO: ${p.prioritarios.join(" / ")}.` : null;
+  const prioritarios = new Set(p.prioritarios ?? []);
   const tercer = p.tercerNivel && !k.visibles.has("tercerNivel") ? textoTercerNivel(p) : null;
-  const resto = [
+  const antes = [
     p.fuera ? (/^fuera\b/i.test(p.fuera) ? `${p.fuera}.` : `Fuera · ${p.fuera}.`) : null,
     p.cirugia ? `${p.cirugia}.` : null,
     tercer ? `${tercer}.` : null,
     p.estadoMotivo ? `${p.estadoMotivo}.` : null,
-    p.pendientes.length > 0 ? p.pendientes.join(" / ") : null,
   ]
     .filter(Boolean)
     .join(" ");
-  if (!grave && !prioritario && !resto) return <Vacio k={k} />;
+  const hayPendientes = p.pendientes.length > 0;
+  if (!grave && !antes && !hayPendientes) return <Vacio k={k} />;
+  const conMarca = prioritarios.size > 0;
   return (
-    <Text style={k.e.texto}>
-      {grave ? <Text style={k.e.alarma}>{resto || prioritario ? `${grave} ` : grave}</Text> : null}
-      {prioritario ? (
-        <Text style={k.e.alarma}>{resto ? `${prioritario} ` : prioritario}</Text>
+    <>
+      <Text style={k.e.texto}>
+        {grave ? (
+          <Text style={k.e.alarma}>{antes || hayPendientes ? `${grave} ` : grave}</Text>
+        ) : null}
+        {antes ? (hayPendientes ? `${antes} ` : antes) : null}
+        {p.pendientes.map((t, i) => (
+          <Text key={i} style={prioritarios.has(t) ? k.e.prioritario : undefined}>
+            {i > 0 ? ` / ${t}` : t}
+          </Text>
+        ))}
+      </Text>
+      {conMarca ? (
+        <View style={k.e.marcaPrioritario}>
+          <Text style={k.e.textoMarcaPrioritario}>PRIORITARIO</Text>
+        </View>
       ) : null}
-      {resto}
-    </Text>
+    </>
   );
 }
 
