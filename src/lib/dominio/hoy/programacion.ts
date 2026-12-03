@@ -221,7 +221,7 @@ export function programadosPorDia(
       nombre: f.paciente.nombre,
       procedimiento: f.cirugia!.procedimiento,
       labsVencidos: Boolean(f.vigencia_labs?.aplica && f.vigencia_labs.vencidos.length > 0),
-      conRecomendaciones: recomendacionesDe(f.valoraciones).length > 0,
+      conRecomendaciones: recomendacionesDeFila(f).length > 0,
     });
     porFecha.set(fecha, lista);
   }

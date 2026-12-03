@@ -5,7 +5,12 @@ import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./
 import { relojALas } from "./apoyo/entrega";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { pacienteEn } from "./apoyo/salidas";
-import { abrirSeccion, tituloDeSeccion, type SeccionResumen } from "./apoyo/secciones";
+import {
+  abrirSeccion,
+  nadaUrgenteEscondido,
+  tituloDeSeccion,
+  type SeccionResumen,
+} from "./apoyo/secciones";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -139,6 +144,8 @@ for (const ancho of [390, 1280]) {
       const atencion = seccion(page, "atencion");
       await expect(atencion).toHaveAttribute("data-rojo", "si");
       await expect(atencion.locator("[data-linea]")).toHaveText(/^1 grave/);
+      // §5.4: todo lo rojo de adentro tiene su título en rojo, y al revés.
+      await nadaUrgenteEscondido(page);
       // La cuenta de la sección = renglones del contenido.
       const cuenta = Number(await atencion.locator("[data-cuenta]").textContent());
       await abrirSeccion(page, "atencion");

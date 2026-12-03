@@ -298,7 +298,15 @@ function Contenido({
         censo.pacientes.flatMap((p) =>
           p.pendientes.map(
             (x) =>
-              [x.id, { datos: x.datos, asignacion: x.asignacion, solicitud: x.solicitud }] as const,
+              [
+                x.id,
+                {
+                  datos: x.datos,
+                  asignacion: x.asignacion,
+                  solicitud: x.solicitud,
+                  hilo: x.hilo,
+                },
+              ] as const,
           ),
         ),
       ),
@@ -896,6 +904,8 @@ function Contenido({
     sinActualizar,
   });
   const hay = (c: (typeof renglonesAt)[number]["clave"]) => renglonesAt.some((r) => r.clave === c);
+  const urgenteAt = (c: (typeof renglonesAt)[number]["clave"]) =>
+    renglonesAt.some((r) => r.clave === c && r.rojo);
   // Médico de base: cuántos pacientes de una sección son suyos (§5.2).
   const mios =
     rol === "medico_base" && miId
@@ -911,6 +921,7 @@ function Contenido({
       <RenglonAtencion
         key="entrega"
         clave="entrega"
+        urgente={urgenteAt("entrega")}
         icono="portapapeles"
         color="azul"
         tono={e.vencida ? "rojo" : null}
@@ -934,6 +945,7 @@ function Contenido({
       <RenglonAtencion
         key="graves"
         clave="graves"
+        urgente={urgenteAt("graves")}
         icono="atencion"
         color="rojo"
         tono="rojo"
@@ -958,6 +970,7 @@ function Contenido({
       <RenglonAtencion
         key="caderas"
         clave="caderas"
+        urgente={urgenteAt("caderas")}
         icono="reloj"
         color={pasadas > 0 ? "rojo" : "indigo"}
         tono={pasadas > 0 ? "rojo" : null}
@@ -988,6 +1001,7 @@ function Contenido({
       <RenglonAtencion
         key="espera"
         clave="espera"
+        urgente={urgenteAt("espera")}
         icono="cama"
         color="naranja"
         tono="naranja"
@@ -1041,6 +1055,7 @@ function Contenido({
       <RenglonAtencion
         key="fuera"
         clave="fuera"
+        urgente={urgenteAt("fuera")}
         icono="salir"
         color="gris"
         tono="naranja"
@@ -1065,6 +1080,7 @@ function Contenido({
       <RenglonAtencion
         key={`falta-${f.id}`}
         clave="falta"
+        urgente={urgenteAt("falta")}
         icono="reloj-arena"
         color="indigo"
         titulo={`Falta en la Guardia ${g!.guardia?.nombre ?? ""}`.trim()}
@@ -1077,6 +1093,7 @@ function Contenido({
       <RenglonAtencion
         key="ayuno"
         clave="ayuno"
+        urgente={urgenteAt("ayuno")}
         icono="calendario"
         color="morado"
         titulo={`${sinAyuno.length} sin ayuno indicado para mañana`}
@@ -1112,6 +1129,7 @@ function Contenido({
       <RenglonAtencion
         key="nuevos"
         clave="nuevos"
+        urgente={urgenteAt("nuevos")}
         icono="bandeja"
         color="azul"
         titulo={[
@@ -1133,6 +1151,7 @@ function Contenido({
       <RenglonAtencion
         key="sin-actualizar"
         clave="sin-actualizar"
+        urgente={urgenteAt("sin-actualizar")}
         icono="reloj"
         color="amarillo"
         titulo={`${sinActualizar} sin actualizar hoy`}
@@ -1671,13 +1690,19 @@ function Contenido({
     ) : null;
 
   // Cada pendiente con su tiempo (0401: por pedir o por recabar), para la línea y el rojo: solo un
-  // tipo urgente que nadie ha pedido (la transfusión). Nunca por antigüedad (§5.3).
+  // tipo urgente que nadie ha pedido (la transfusión). Nunca por antigüedad (§5.3). Lo que espera
+  // en el hilo de una valoración (la pelota la tiene otro) no cuenta como «por pedir» (0463).
   const pendientesConTiempo = pendientes.map((x) => ({
     ...x,
-    pacientes: x.pacientes.map((y) => ({
-      ...y,
-      tiempo: tiempoDe({ tipo: y.tipo, solicitud: leyendas.get(y.pendiente_id)?.solicitud }),
-    })),
+    pacientes: x.pacientes.map((y) => {
+      const l = leyendas.get(y.pendiente_id);
+      return {
+        ...y,
+        tiempo: enEsperaDelHilo(l?.hilo)
+          ? null
+          : tiempoDe({ tipo: y.tipo, solicitud: l?.solicitud }),
+      };
+    }),
   }));
   const urgentesSinPedir = new Map(
     pendientesConTiempo.map((x) => [x.grupo, x.pacientes.filter(esUrgenteSinPedir).length]),

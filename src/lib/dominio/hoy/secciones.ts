@@ -10,11 +10,12 @@
  * reloj propio: el instante es el de la lectura (`generado_en`), nunca la hora del aparato.
  */
 import { textoUmbral } from "../censo/antiguedad";
-import { HORAS_SOLICITUD_ATORADA, solicitudAtorada } from "../censo/ciclo";
 import { tiempoEsperaDe, type EsperaCama } from "../censo/espera";
-import type { FilaCenso } from "../censo/fila";
-import { estadoProgramar } from "../censo/recomendaciones";
 import { paredEnZona } from "../fechas";
+import { armar, plural, vacia, type ResumenSeccion } from "./linea";
+
+export { lineaDe, PARTES_EN_LINEA, type ResumenSeccion } from "./linea";
+export { renglonesLesFalta, resumenLesFalta, type RenglonLesFalta } from "./resumen-les-falta";
 
 // ── Las secciones ─────────────────────────────────────────────────────────────
 
@@ -104,48 +105,7 @@ export function escribirPreferencia(p: PreferenciaPlegado): string | null {
   return Object.keys(p).length ? JSON.stringify({ v: VERSION_PLEGADO, abiertas: p }) : null;
 }
 
-// ── El resumen de cada sección ────────────────────────────────────────────────
-
-export interface ResumenSeccion {
-  /** Lo que va en la pastilla: pacientes, renglones o la letra de la guardia. null = nada. */
-  cuenta: string | null;
-  /** Las partes de la línea, de más a menos grave (lo urgente primero). */
-  partes: string[];
-  /** Algo de adentro es urgente según la regla corta de la sección (§5.3). */
-  rojo: boolean;
-  /** Sin nada adentro: la sección no desaparece, se apaga. */
-  vacia: boolean;
-}
-
-/** Cuántas partes caben en la línea (si no caben a lo ancho, se cortan en la segunda). */
-export const PARTES_EN_LINEA = 3;
-
-const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
-
-/** La línea completa, con la primera letra en mayúscula. */
-export function lineaDe(r: Pick<ResumenSeccion, "partes">): string {
-  const t = r.partes.join(" · ");
-  return t ? t[0].toUpperCase() + t.slice(1) : t;
-}
-
-/**
- * Arma la línea: primero lo rojo, luego lo demás; hasta `PARTES_EN_LINEA`. Del médico de base,
- * «· N son tus pacientes» siempre al final (le toma el último lugar).
- */
-function armar(rojas: string[], grises: string[], tusPacientes = 0): string[] {
-  const max = tusPacientes > 0 ? PARTES_EN_LINEA - 1 : PARTES_EN_LINEA;
-  const partes = [...rojas, ...grises].slice(0, max);
-  if (tusPacientes > 0)
-    partes.push(tusPacientes === 1 ? "1 es tu paciente" : `${tusPacientes} son tus pacientes`);
-  return partes;
-}
-
-const vacia = (texto: string): ResumenSeccion => ({
-  cuenta: null,
-  partes: [texto],
-  rojo: false,
-  vacia: true,
-});
+// La pieza común de la línea (cuenta, partes, rojo, vacía) vive en `linea.ts`.
 
 /** Cuántos de los pacientes de una lista (por estancia, sin repetir) son de quien mira. */
 export function cuantosMios(
@@ -364,66 +324,7 @@ export function resumenListos(
   };
 }
 
-// ── Les falta algo ────────────────────────────────────────────────────────────
-
-export interface RenglonLesFalta {
-  /** Cuántas cosas le faltan para quedar listo (1 = «a un solo paso»). */
-  pasos: number;
-  /** Tiene una solicitud sin recabar hace más de 12 h (la pelota es nuestra). */
-  atorada: boolean;
-  /** Lo que lo detiene pasa del umbral de pendientes antiguos (naranja adentro). */
-  enAlerta: boolean;
-}
-
-/**
- * Los renglones de «Les falta algo» (los mismos que pinta la lista) con lo que dice su título:
- * cuántas cosas le faltan, con la MISMA regla viva que reparte entre «Listos» y «Les falta»
- * (`estadoProgramar`; sin nada escrito, «lo que se pidió» cuenta como una), y si alguno de sus
- * pendientes es una solicitud sin recabar hace `horas` o más (`solicitudAtorada`).
- */
-export function renglonesLesFalta(
-  lesFalta: readonly { estanciaId: string; faltanteEnAlerta: boolean }[],
-  filaDe: (estanciaId: string) => Pick<FilaCenso, "programar" | "pendientes"> | null | undefined,
-  ahora: string,
-  horas: number = HORAS_SOLICITUD_ATORADA,
-): RenglonLesFalta[] {
-  const instante = new Date(ahora);
-  return lesFalta.map((r) => {
-    const f = filaDe(r.estanciaId);
-    return {
-      pasos: f?.programar ? Math.max(1, estadoProgramar(f.programar).falta.length) : 1,
-      atorada: Boolean(f?.pendientes.some((x) => solicitudAtorada(x, instante, horas))),
-      enAlerta: r.faltanteEnAlerta,
-    };
-  });
-}
-
-/**
- * «3 a un solo paso · 2 pasan del límite»; rojo si alguno tiene una solicitud sin recabar hace más
- * de 12 h (mientras no exista «la pelota» de las valoraciones, entrega 6).
- */
-export function resumenLesFalta(
-  renglones: readonly RenglonLesFalta[],
-  horasAtorada: number,
-  tusPacientes = 0,
-): ResumenSeccion {
-  if (renglones.length === 0) return vacia("A nadie le falta nada");
-  const atorados = renglones.filter((r) => r.atorada).length;
-  const unPaso = renglones.filter((r) => r.pasos === 1).length;
-  const enAlerta = renglones.filter((r) => r.enAlerta).length;
-  const rojas = atorados ? [`${atorados} sin recabar hace más de ${horasAtorada} h`] : [];
-  const grises = [
-    unPaso ? `${unPaso} a un solo paso` : null,
-    enAlerta ? `${plural(enAlerta, "pasa", "pasan")} del límite` : null,
-  ].filter((x): x is string => Boolean(x));
-  if (grises.length === 0) grises.push(plural(renglones.length, "aún no listo", "aún no listos"));
-  return {
-    cuenta: String(renglones.length),
-    partes: armar(rojas, grises, tusPacientes),
-    rojo: atorados > 0,
-    vacia: false,
-  };
-}
+// «Les falta algo» vive aparte, en `resumen-les-falta.ts` (su contenido cambiará: v3).
 
 // ── Preparar para mañana ──────────────────────────────────────────────────────
 
