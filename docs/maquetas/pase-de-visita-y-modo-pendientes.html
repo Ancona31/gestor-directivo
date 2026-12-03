@@ -1,0 +1,1013 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pase de visita, modo pendientes y secciones plegadas</title>
+<meta name="description" content="Maqueta de tres piezas de Piso: pase de visita con una tarjeta por paciente, modo pendientes a pantalla completa y Resumen de piso con secciones plegadas. Datos ficticios.">
+<style>
+/* Tokens de la app (globals.css, tema «Actual»), como las demás maquetas de docs/maquetas. */
+:root{
+  --bg:#F2F2F7; --cell:#FFFFFF; --sunk:#F2F2F7; --press:#E5E5EA;
+  --label:#000000; --label2:#58585d; --label3:#616166; --label4:#b8b8bd;
+  --sep:rgba(60,60,67,.17); --fill3:rgba(118,118,128,.12);
+  --acc:#0060c9; --acc-solid:#0071e3; --acc-soft:#dcebff; --on-tint:#FFFFFF;
+  --red-text:#c4140c; --red-soft:#ffe0de; --red-solid:#d70015;
+  --orange-text:#a33f00; --orange-soft:#ffeed6;
+  --green-text:#1b7a34; --green-soft:#dff6e4; --green:#34C759;
+  --indigo-text:#3f3dbd; --indigo-soft:#e6e6fb;
+  --gray-text:#48484d; --gray-soft:#ededee;
+  --bezel:#1C1C1E; --sh:rgba(0,0,0,.14); --focus:rgba(0,113,227,.55);
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Segoe UI",Roboto,Arial,sans-serif;
+  --round:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Helvetica Neue","Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000; --cell:#1C1C1E; --sunk:#2C2C2E; --press:#3A3A3C;
+    --label:#FFFFFF; --label2:#aeaeb2; --label3:#98989f; --label4:#5a5a5f;
+    --sep:rgba(84,84,88,.6); --fill3:rgba(118,118,128,.24);
+    --acc:#3b9bff; --acc-solid:#0071e3; --acc-soft:#13314f;
+    --red-text:#ff6961; --red-soft:#44201f;
+    --orange-text:#ff9f0a; --orange-soft:#42301a;
+    --green-text:#30d158; --green-soft:#1d3a25; --green:#30D158;
+    --indigo-text:#a5a4ff; --indigo-soft:#26255a;
+    --gray-text:#c7c7cc; --gray-soft:#37373a;
+    --bezel:#48484a; --sh:rgba(0,0,0,.5); --focus:rgba(59,155,255,.7);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#000000; --cell:#1C1C1E; --sunk:#2C2C2E; --press:#3A3A3C;
+  --label:#FFFFFF; --label2:#aeaeb2; --label3:#98989f; --label4:#5a5a5f;
+  --sep:rgba(84,84,88,.6); --fill3:rgba(118,118,128,.24);
+  --acc:#3b9bff; --acc-solid:#0071e3; --acc-soft:#13314f;
+  --red-text:#ff6961; --red-soft:#44201f;
+  --orange-text:#ff9f0a; --orange-soft:#42301a;
+  --green-text:#30d158; --green-soft:#1d3a25; --green:#30D158;
+  --indigo-text:#a5a4ff; --indigo-soft:#26255a;
+  --gray-text:#c7c7cc; --gray-soft:#37373a;
+  --bezel:#48484a; --sh:rgba(0,0,0,.5); --focus:rgba(59,155,255,.7);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--label);font-family:var(--sans);font-size:16px;line-height:1.45;letter-spacing:-.015em;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;letter-spacing:inherit;border:0;background:none;padding:0;margin:0;cursor:pointer;text-align:inherit;-webkit-tap-highlight-color:transparent}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+h1,h2,h3,p,ul{margin:0} ul{padding:0;list-style:none}
+h1,h2,h3{text-wrap:balance;letter-spacing:-.03em}
+h1{font-size:clamp(1.75rem,6vw,2.25rem);line-height:1.12;font-weight:700}
+h2{font-size:1.5rem;line-height:1.2;font-weight:700}
+h3{font-size:1.0625rem;font-weight:700}
+.pag{max-width:1220px;margin:0 auto;padding:28px 0 64px;display:flex;flex-direction:column;gap:52px}
+.margen{padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+.sobre{font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--label3)}
+.entrada{display:flex;flex-direction:column;gap:12px}
+.entrada>*{max-width:70ch}
+.lead{font-size:1.0625rem;color:var(--label2)}
+.sec{display:flex;flex-direction:column;gap:18px;min-width:0}
+.sec>.margen>p{max-width:70ch;color:var(--label2);margin-top:8px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{font-size:.8125rem;font-weight:600;padding:5px 12px;border-radius:99px;background:var(--cell);color:var(--label2)}
+.reja{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:34px 22px;align-items:start}
+.col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.rot{font-size:.8125rem;font-weight:600;color:var(--label2);display:flex;gap:8px;align-items:baseline}
+.rot i{font-style:normal;font-family:var(--round);font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums}
+.nota{font-size:.8125rem;color:var(--label3);max-width:46ch}
+.seg{display:inline-flex;background:var(--fill3);border-radius:10px;padding:2px;gap:2px;max-width:100%}
+.seg button{font-size:13px;font-weight:600;padding:6px 12px;border-radius:8px;color:var(--label2);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--cell);color:var(--label);box-shadow:0 1px 3px var(--sh)}
+.barra-tema{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ley{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.ley div{background:var(--cell);border-radius:14px;padding:12px 14px;font-size:.875rem;color:var(--label2)}
+.ley b{display:block;color:var(--label);font-size:.9375rem}
+kbd{font-family:var(--round);font-size:12px;font-weight:700;background:var(--fill3);border-radius:6px;padding:2px 6px;color:var(--label2)}
+
+/* Teléfono */
+.tel{width:100%;max-width:404px;background:var(--bezel);border-radius:38px;padding:7px;box-shadow:0 10px 30px var(--sh)}
+.pant{position:relative;background:var(--bg);border-radius:31px;overflow:hidden;display:flex;flex-direction:column;height:690px;font-size:15px;line-height:1.3}
+.pant.libre{height:auto;min-height:690px}
+.nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:12px 14px 6px;color:var(--acc);font-size:15px;flex:none}
+.nav b{color:var(--label);font-size:15px;font-weight:600;white-space:nowrap}
+.nav>:last-child{justify-self:end}
+.nav button{min-height:32px;font-weight:500}
+.chip{display:inline-flex;align-items:center;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap;line-height:1.5}
+.c-v{background:var(--green-soft);color:var(--green-text)} .c-o{background:var(--orange-soft);color:var(--orange-text)}
+.c-r{background:var(--red-soft);color:var(--red-text)} .c-a{background:var(--acc-soft);color:var(--acc)}
+.c-g{background:var(--gray-soft);color:var(--gray-text)} .c-i{background:var(--indigo-soft);color:var(--indigo-text)}
+.c-R{background:var(--red-solid);color:#fff}
+.bot{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:17px;min-height:50px;padding:0 16px;border-radius:15px;background:var(--acc-solid);color:var(--on-tint);text-align:center;transition:transform .18s cubic-bezier(.2,.9,.3,1.2),opacity .15s}
+.bot:active{transform:scale(.97);opacity:.85}
+.bot.g{background:var(--fill3);color:var(--acc)}
+.bot.r{background:var(--red-solid)}
+.bot.ch{font-size:15px;min-height:44px;border-radius:13px}
+.sub{font-size:12.5px;color:var(--label3);text-align:center}
+
+/* ── Pase de visita ───────────────────────────────────────────── */
+.tira{flex:none;padding:0 14px 8px;display:flex;flex-direction:column;gap:7px}
+.tira .cta{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--label2)}
+.tira .cta b{color:var(--label);font-family:var(--round);font-variant-numeric:tabular-nums}
+.tira .fl{width:34px;height:30px;border-radius:9px;background:var(--fill3);color:var(--acc);display:grid;place-items:center;font-size:18px;font-weight:700}
+.tira .fl[disabled]{opacity:.35}
+.pts{display:flex;gap:4px}
+.pts button{flex:1;height:18px;display:grid;place-items:center}
+.pts u{display:block;width:100%;height:6px;border-radius:9px;background:var(--label4);text-decoration:none}
+.pts .v u{background:var(--green)} .pts .g u{background:var(--red-solid)} .pts .g.v u{background:var(--green)}
+.pts .aq u{height:10px;outline:2px solid var(--acc-solid);outline-offset:1px}
+.carr{flex:1;min-height:0;display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0 10px;overscroll-behavior-x:contain}
+.carr::-webkit-scrollbar{display:none}
+.tj{flex:0 0 calc(100% - 4px);scroll-snap-align:center;scroll-snap-stop:always;background:var(--cell);border-radius:22px;padding:12px 13px;display:flex;flex-direction:column;gap:6px;overflow:hidden;min-width:0}
+.tj>*{flex:none}
+.tj-h{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+.camaG{font-family:var(--round);font-weight:700;font-size:21px;min-width:56px;height:46px;padding:0 8px;border-radius:13px;display:grid;place-items:center;background:var(--acc-soft);color:var(--acc);font-variant-numeric:tabular-nums}
+.camaG.gr{background:var(--red-solid);color:#fff}
+.camaG.es{background:var(--orange-soft);color:var(--orange-text);font-size:15px}
+.tj-h b{display:block;font-size:17px;font-weight:700;letter-spacing:-.025em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tj-h small{display:block;font-size:12.5px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vm{font-size:11px;font-weight:600;color:var(--green-text);text-align:right;line-height:1.25}
+.vm:empty{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.dx{font-size:13.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dx span{color:var(--label2)}
+.pel{border-radius:13px;padding:8px 11px;background:var(--orange-soft);color:var(--orange-text)}
+.pel.a{background:var(--acc-soft);color:var(--acc)} .pel.r{background:var(--red-soft);color:var(--red-text)} .pel.v{background:var(--green-soft);color:var(--green-text)} .pel.g{background:var(--gray-soft);color:var(--gray-text)}
+.pel .k{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;display:block}
+.pel b{display:block;color:var(--label);font-size:14.5px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
+.pel small{display:block;font-size:12px;line-height:1.3;margin-top:1px}
+.pel small.rc{color:var(--label);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.labs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.labs div{background:var(--sunk);border-radius:9px;padding:4px 2px;text-align:center;min-width:0}
+.labs small{display:block;font-size:10.5px;color:var(--label3);font-weight:600}
+.labs b{font-family:var(--round);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.labs .al{background:var(--red-soft)} .labs .al b{color:var(--red-text)}
+.labs .nd b{color:var(--label4)}
+.lf{font-size:11.5px;color:var(--label3);margin-top:-4px}
+.lf.al{color:var(--red-text);font-weight:600}
+.ph{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--label3)}
+.ph button{font-size:12.5px;text-transform:none;letter-spacing:0;color:var(--acc);font-weight:600}
+.pr{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:0 9px;align-items:center;padding:4px 0;border-top:.5px solid var(--sep);min-height:37px}
+.pr:first-of-type{border-top:0}
+.pr i{width:9px;height:9px;border-radius:99px;background:var(--acc-solid)}
+.pr i.e{background:none;border:2px solid var(--orange-text)} .pr i.r{background:var(--red-solid)} .pr i.n{background:var(--green)}
+.pr b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr small{display:block;font-size:11.5px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr .ac{font-size:12.5px;font-weight:700;color:var(--acc);background:var(--acc-soft);border-radius:99px;padding:6px 11px;min-height:30px;white-space:nowrap}
+.pr .ac.q{background:none;color:var(--label3);font-weight:600;padding-inline:2px}
+.mas{font-size:12.5px;color:var(--acc);font-weight:600;padding-top:2px}
+.ult{margin-top:auto;font-size:12px;color:var(--label2);border-top:.5px solid var(--sep);padding-top:7px;line-height:1.35}
+.ult b{color:var(--label3);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;display:block}
+.ult span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sa{display:flex;align-items:center;gap:6px;background:var(--orange-soft);border-radius:12px;padding:6px 6px 6px 11px;font-size:12.5px;color:var(--orange-text);font-weight:600}
+.sa span{flex:1;min-width:0}
+.sa button{font-size:12.5px;font-weight:700;background:var(--cell);color:var(--label);border-radius:9px;padding:0 10px;min-height:32px;white-space:nowrap}
+.sa.ok{background:var(--green-soft);color:var(--green-text)}
+.pie-pase{flex:none;display:grid;grid-template-columns:auto 1fr;gap:8px;padding:10px 12px 14px}
+.pie-pase .bot.g{padding:0 14px}
+.fin{flex:0 0 calc(100% - 4px);scroll-snap-align:center;background:none;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:0 10px;text-align:center}
+.fin h3{font-size:24px}
+.fin p{color:var(--label2);font-size:14.5px}
+.fin ul{background:var(--cell);border-radius:16px;text-align:left;margin-top:6px}
+.fin li{padding:11px 14px;border-top:.5px solid var(--sep);font-size:14.5px;display:flex;gap:10px;align-items:center}
+.fin li:first-child{border-top:0}
+.fin li span{font-family:var(--round);font-weight:700;background:var(--fill3);border-radius:7px;padding:2px 7px;font-size:13px}
+/* Hoja (sheet) dentro del teléfono */
+#capa{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#capa.abierta{pointer-events:auto}
+.velo{position:absolute;inset:0;background:rgba(0,0,0,.36);opacity:0;pointer-events:none;transition:opacity .25s}
+.hoja{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:24px 24px 0 0;padding:8px 12px 14px;transform:translateY(105%);transition:transform .42s cubic-bezier(.32,.72,0,1);display:flex;flex-direction:column;gap:10px;max-height:92%}
+.abierta>.velo{opacity:1;pointer-events:auto} .abierta>.hoja{transform:none}
+.hoja.fija{position:static;transform:none;margin-top:auto;box-shadow:0 -8px 30px var(--sh)}
+.asa{width:36px;height:5px;border-radius:9px;background:var(--label4);margin:0 auto 2px}
+.hoja h3{font-size:19px;padding:0 4px}
+.hoja .k{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--label3);padding:2px 4px 0}
+.ops{display:flex;flex-wrap:wrap;gap:7px}
+.o{font-size:14px;font-weight:600;padding:0 13px;min-height:40px;border-radius:12px;background:var(--cell);color:var(--label);display:inline-flex;align-items:center;gap:6px}
+.o small{font-weight:500;color:var(--label3);font-size:11.5px}
+.o.sel{background:var(--acc-solid);color:#fff} .o.sel small{color:rgba(255,255,255,.8)}
+.o.rj.sel{background:var(--red-solid)}
+.campo{background:var(--cell);border-radius:13px;padding:11px 13px;font-size:15px;color:var(--label4);display:flex;justify-content:space-between;gap:8px}
+.campo span{color:var(--acc);font-weight:600;font-size:13px;white-space:nowrap}
+.hecho-l{font-size:13px;color:var(--green-text);font-weight:600;padding:0 4px;min-height:18px}
+
+/* ── Modo pendientes ───────────────────────────────────────────── */
+.mp{background:var(--bg)}
+.mp-nav{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 8px;font-size:14px;color:var(--label2);flex:none}
+.mp-nav{min-height:54px}
+.mp-nav button{color:var(--acc);font-size:15px;font-weight:500;min-height:32px}
+.mp-nav b{color:var(--label);font-family:var(--round)}
+.av{height:5px;margin:0 16px;background:var(--fill3);border-radius:9px;overflow:hidden;flex:none}
+.av u{display:block;height:100%;background:var(--acc-solid);border-radius:9px}
+.mp-c{flex:1;display:flex;flex-direction:column;gap:10px;padding:18px 16px 0;min-height:0}
+.mp-k{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--acc)}
+.mp-k.r{color:var(--red-text)}
+.mp-t{font-size:28px;line-height:1.1;font-weight:700;letter-spacing:-.035em;text-wrap:balance}
+.mp-d{font-size:15.5px;color:var(--label2)}
+.mp-pac{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;background:var(--cell);border-radius:18px;padding:12px}
+.mp-pac b{display:block;font-size:17px;font-weight:700}
+.mp-pac small{display:block;font-size:13px;color:var(--label2)}
+.pq{background:var(--cell);border-radius:18px;padding:4px 14px}
+.pq li{padding:10px 0;border-top:.5px solid var(--sep);font-size:14.5px;display:grid;grid-template-columns:20px 1fr;gap:8px}
+.pq li:first-child{border-top:0}
+.pq li i{font-style:normal;color:var(--acc);font-weight:700}
+.pq li.r i{color:var(--red-text)}
+.lin{font-size:13px;color:var(--label2);background:var(--fill3);border-radius:12px;padding:9px 12px}
+.lin b{color:var(--label);font-weight:600}
+.mp-pie{flex:none;display:flex;flex-direction:column;gap:8px;padding:12px 14px 16px}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.franja{background:var(--red-solid);color:#fff;border-radius:18px;padding:13px 14px}
+.franja .k{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.9}
+.franja b{display:block;font-size:17px;font-weight:700;letter-spacing:-.02em;margin-top:2px}
+.franja small{display:block;font-size:13px;opacity:.92;margin-top:2px}
+.pausa{opacity:.55}
+.ok-g{width:64px;height:64px;border-radius:99px;background:var(--green-soft);color:var(--green-text);display:grid;place-items:center;font-size:32px;font-weight:700;margin:20px auto 4px}
+
+/* ── Resumen plegado ───────────────────────────────────────────── */
+.res{padding:4px 12px 16px;display:flex;flex-direction:column;gap:10px}
+.res-t{padding:14px 16px 2px;flex:none}
+.res-t h3{font-size:28px;letter-spacing:-.035em}
+.res-t small{font-size:13px;color:var(--label2)}
+.ahora{background:var(--cell);border-radius:18px;padding:13px 14px;display:flex;flex-direction:column;gap:7px}
+.ahora .k{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--acc)}
+.ahora b{font-size:17px;font-weight:700;letter-spacing:-.025em;line-height:1.2}
+.ahora small{font-size:13px;color:var(--label2)}
+.ahora .lig{font-size:13px;color:var(--acc);font-weight:600;text-align:center;padding-top:2px}
+.plg{background:var(--cell);border-radius:18px;overflow:hidden}
+.plg>button{display:grid;grid-template-columns:minmax(0,1fr) auto 14px;gap:2px 10px;align-items:center;width:100%;padding:12px 14px;min-height:62px}
+.plg .ti{grid-column:1;grid-row:1;font-size:19px;font-weight:700;letter-spacing:-.03em;line-height:1.2}
+.plg .n{font-family:var(--round);font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;color:var(--label2);grid-column:2;grid-row:1;justify-self:end}
+.plg .fl2{grid-row:1/3;grid-column:3;color:var(--label4);font-size:15px;font-weight:700;transition:transform .3s cubic-bezier(.32,.72,0,1)}
+.plg .ln{grid-column:1/3;grid-row:2;font-size:13px;color:var(--label2);line-height:1.3}
+.plg.rojo .ln{color:var(--red-text);font-weight:600}
+.plg.rojo .n{background:var(--red-solid);color:#fff;border-radius:99px;padding:0 9px;font-size:15px;line-height:1.55}
+.plg.rojo .ti::before{content:"";display:inline-block;width:9px;height:9px;border-radius:99px;background:var(--red-solid);margin-right:7px;vertical-align:2px}
+.plg.vacia .ti,.plg.vacia .ln{color:var(--label3)}
+.plg[data-abierta="si"] .fl2{transform:rotate(90deg)}
+.plg .cuerpo{display:grid;grid-template-rows:0fr;transition:grid-template-rows .34s cubic-bezier(.32,.72,0,1)}
+.plg[data-abierta="si"] .cuerpo{grid-template-rows:1fr}
+.plg .cuerpo>div{overflow:hidden;min-height:0}
+.rg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:9px 14px;border-top:.5px solid var(--sep);font-size:14px}
+.rg b{font-weight:600} .rg small{display:block;color:var(--label2);font-size:12.5px}
+.rg .h{font-size:12.5px;color:var(--label3);white-space:nowrap}
+.cm{font-family:var(--round);font-weight:700;font-size:13px;background:var(--fill3);border-radius:7px;padding:3px 7px;font-variant-numeric:tabular-nums}
+.cm.r{background:var(--red-solid);color:#fff}
+.mos{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--sep);border-top:.5px solid var(--sep)}
+.mos div{background:var(--cell);padding:9px 6px;text-align:center}
+.mos b{display:block;font-family:var(--round);font-size:20px;font-weight:700}
+.mos small{font-size:11.5px;color:var(--label2)}
+.mos .r b{color:var(--red-text)}
+.pief{font-size:12.5px;color:var(--acc);text-align:center;font-weight:600;padding:4px}
+
+/* ── Escritorio ───────────────────────────────────────────── */
+.desliza{font-size:.8125rem;color:var(--label3);display:none}
+.esc-w{overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+.esc{min-width:1120px;background:var(--bg);border-radius:16px;border:.5px solid var(--sep);box-shadow:0 10px 30px var(--sh);overflow:hidden;font-size:14px;line-height:1.3}
+.esc-b{display:flex;align-items:center;gap:7px;padding:9px 14px;background:var(--cell);border-bottom:.5px solid var(--sep);font-size:12.5px;color:var(--label3)}
+.esc-b i{width:11px;height:11px;border-radius:99px;background:var(--label4)}
+.esc-b span{margin-left:10px}
+.esc-in{display:grid;min-height:560px}
+.lat{background:var(--cell);border-right:.5px solid var(--sep);padding:12px 8px;display:flex;flex-direction:column;gap:2px;font-size:13.5px}
+.lat b{font-size:12px;color:var(--label3);padding:4px 10px 8px;letter-spacing:.04em;text-transform:uppercase}
+.lat span{padding:7px 10px;border-radius:9px;color:var(--label2)}
+.lat span.on{background:var(--acc-soft);color:var(--acc);font-weight:600}
+.e-cab{display:flex;align-items:center;gap:12px;padding:14px 18px 10px}
+.e-cab h3{font-size:22px} .e-cab small{color:var(--label2);font-size:13px}
+.e-cab .dch{margin-left:auto;display:flex;gap:8px;align-items:center}
+.li-p{display:flex;flex-direction:column;overflow:hidden}
+.li-p div{display:grid;grid-template-columns:8px 44px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 12px;border-top:.5px solid var(--sep);font-size:13.5px}
+.li-p div.on{background:var(--acc-soft)}
+.li-p i{width:8px;height:8px;border-radius:99px;background:var(--label4)} .li-p i.v{background:var(--green)}
+.li-p span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li-p em{font-style:normal;font-family:var(--round);font-weight:700;color:var(--label2);font-size:12.5px}
+.tarjE{background:var(--cell);border-radius:20px;padding:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px 22px;align-content:start}
+.tarjE .tj-h{grid-column:1/-1}
+.tarjE .camaG{font-size:26px;height:56px;min-width:70px}
+.tarjE .tj-h b{font-size:21px}
+.tarjE .tj-h small{font-size:14px}
+.tarjE .c{display:flex;flex-direction:column;gap:10px;min-width:0}
+.tarjE .dx{font-size:14.5px;-webkit-line-clamp:3}
+.tarjE .pr b{font-size:14.5px}
+.col3{display:grid;gap:12px;padding:0 18px 18px;align-items:start}
+.caja{background:var(--cell);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.caja h4{margin:0;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--label3)}
+.caja .rn{display:grid;grid-template-columns:18px 44px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:.5px solid var(--sep);font-size:13.5px}
+.caja .rn.on{background:var(--acc-soft);margin:0 -8px;padding:6px 8px;border-radius:9px;border-top-color:transparent}
+.cas{width:16px;height:16px;border-radius:5px;border:2px solid var(--label4);display:grid;place-items:center;font-size:11px;color:transparent;font-weight:700}
+.cas.ok{background:var(--acc-solid);border-color:var(--acc-solid);color:#fff}
+.sig{padding:9px 0;border-top:.5px solid var(--sep);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.sig b{font-size:14px} .sig small{grid-column:1;color:var(--label2);font-size:12.5px}
+.sig .bot{grid-row:1/3;grid-column:2;font-size:13px;min-height:34px;border-radius:10px;padding:0 12px}
+.eq{padding:8px 0;border-top:.5px solid var(--sep);font-size:13.5px}
+.eq small{display:block;color:var(--label2);font-size:12.5px}
+.atajos{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--label3);padding:0 18px 14px}
+.rejaE{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:12px;padding:0 18px 18px;align-items:start}
+.rejaE .c{display:flex;flex-direction:column;gap:12px;min-width:0}
+.rejaE .plg>button{min-height:56px;padding:10px 14px}
+.rejaE .plg .ti{font-size:16px}
+
+@media (max-width:1180px){.desliza{display:block}}
+@media (max-width:440px){
+  .reja{grid-template-columns:minmax(0,1fr);gap:30px}
+  .col>.rot,.col>.nota,.col>.seg-w{padding-inline:16px}
+  .tel{max-width:none;border-radius:0;padding:0;box-shadow:none}
+  .pant{border-radius:0}
+  .seg button{padding:6px 9px}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<main class="pag">
+
+<header class="entrada margen">
+  <span class="sobre">Propuesta · Piso · 3 de diciembre de 2026</span>
+  <h1>Pase de visita, modo pendientes y Resumen plegado</h1>
+  <p class="lead">Tres maneras de mirar el mismo piso. En el pase de visita se recorre <b>paciente por paciente</b> y nacen los pendientes. En el modo pendientes se recorre <b>tarea por tarea</b> y se resuelven. El Resumen de piso da el panorama sin bombardear.</p>
+  <div class="pills"><span class="pill">Teléfono, 390 px</span><span class="pill">Datos ficticios</span><span class="pill">Nada se construye sin tu visto bueno</span></div>
+  <div class="barra-tema">
+    <span class="nota">Tema de esta página:</span>
+    <div class="seg" role="group" aria-label="Tema">
+      <button type="button" data-tema="" aria-pressed="true">Del aparato</button>
+      <button type="button" data-tema="light" aria-pressed="false">Claro</button>
+      <button type="button" data-tema="dark" aria-pressed="false">Oscuro</button>
+    </div>
+  </div>
+</header>
+
+<!-- ═══════════════ 1. PASE DE VISITA ═══════════════ -->
+<section class="sec" id="pase">
+  <div class="margen">
+    <span class="sobre">Pieza 1</span>
+    <h2>Pase de visita</h2>
+    <p>Una tarjeta por paciente, en orden de cama. Se desliza como una galería de fotos. La primera pantalla funciona: desliza, usa las flechas o el teclado, toca «Visto», agrega un pendiente y cambia de rol para ver qué cambia.</p>
+  </div>
+
+  <div class="reja">
+    <div class="col">
+      <div class="rot"><i>1</i> La tarjeta (funciona)</div>
+      <div class="seg-w"><div class="seg" role="group" aria-label="Quién mira" id="rol">
+        <button type="button" data-rol="residente" aria-pressed="true">Residente</button>
+        <button type="button" data-rol="base" aria-pressed="false">Médico de base</button>
+        <button type="button" data-rol="jefe" aria-pressed="false">Jefe</button>
+      </div></div>
+      <div class="tel"><div class="pant" id="pase-demo" tabindex="0" aria-label="Pase de visita. Flechas izquierda y derecha cambian de paciente.">
+        <div class="nav"><button type="button">✕ Salir</button><b>Pase de visita</b><button type="button">Censo</button></div>
+        <div class="tira">
+          <div class="cta">
+            <button type="button" class="fl" id="ant" aria-label="Paciente anterior">‹</button>
+            <span><b id="cta-n">1 de 6</b> · <span id="cta-f">faltan 6 de ver</span> · <span id="cta-filtro">todo el piso</span></span>
+            <button type="button" class="fl" id="sig" aria-label="Paciente siguiente">›</button>
+          </div>
+          <div class="pts" id="pts" role="tablist" aria-label="Ir a un paciente"></div>
+        </div>
+        <div class="carr" id="carr"></div>
+        <div class="pie-pase">
+          <button type="button" class="bot g" id="b-pend">＋ Pendiente</button>
+          <button type="button" class="bot" id="b-visto">Visto ›</button>
+        </div>
+        <div id="capa">
+          <div class="velo" id="velo"></div>
+          <div class="hoja" id="hoja" role="dialog" aria-label="Nuevo pendiente">
+            <div class="asa"></div>
+            <h3 id="hoja-t">Nuevo pendiente</h3>
+            <div id="hoja-quien">
+              <div class="k">¿Para quién?</div>
+              <div class="ops" id="quien" style="margin-top:6px">
+                <button type="button" class="o sel">Quien lo tome</button>
+                <button type="button" class="o">Dr. Ku <small>R1</small></button>
+                <button type="button" class="o">Dra. Pech <small>R2</small></button>
+                <button type="button" class="o">Dr. May <small>R1</small></button>
+                <button type="button" class="o rj" id="prio">Prioritario</button>
+              </div>
+            </div>
+            <div class="k">¿Qué hay que hacer? Cada toque lo agrega</div>
+            <div class="ops" id="tipos">
+              <button type="button" class="o">Laboratorios</button>
+              <button type="button" class="o">Estudio de imagen</button>
+              <button type="button" class="o">Interconsulta</button>
+              <button type="button" class="o">Curación</button>
+              <button type="button" class="o">Transfundir</button>
+              <button type="button" class="o">Envío a otra unidad</button>
+              <button type="button" class="o">Consentimiento</button>
+              <button type="button" class="o">Hoja quirúrgica</button>
+            </div>
+            <div class="campo">Otro: escribe o dicta la indicación… <span>Micrófono del teclado</span></div>
+            <div class="hecho-l" id="hecho-l" role="status"></div>
+            <button type="button" class="bot" id="hoja-cerrar">Listo</button>
+          </div>
+        </div>
+      </div></div>
+      <p class="nota">Teclado: <kbd>←</kbd> <kbd>→</kbd> cambian de paciente, <kbd>V</kbd> visto, <kbd>P</kbd> pendiente. La tarjeta nunca se desplaza hacia abajo: lo que no cabe se resume en «y N más» y abre la ficha.</p>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>2</i> Agregar y asignar en el mismo paso (jefe)</div>
+      <div class="tel"><div class="pant">
+        <div class="nav"><span>✕ Salir</span><b>Pase de visita</b><span>Censo</span></div>
+        <div style="flex:1;min-height:0;overflow:hidden;opacity:.35;padding:0 12px"><div class="tj" style="height:150px"><div class="tj-h"><span class="camaG">305</span><div><b>Manuel Dzul Chan</b><small>64 a · M · día 3 · Dr. Prueba</small></div></div><p class="dx">Fractura de tobillo izquierdo, Weber B</p></div></div>
+        <div class="hoja fija">
+          <div class="asa"></div>
+          <h3>Nuevo pendiente · cama 305</h3>
+          <div class="k">¿Para quién?</div>
+          <div class="ops">
+            <span class="o">Quien lo tome</span><span class="o sel">Dr. Ku <small>R1</small></span><span class="o">Dra. Pech <small>R2</small></span><span class="o">Dr. May <small>R1</small></span><span class="o rj">Prioritario</span>
+          </div>
+          <div class="k">¿Qué hay que hacer? Cada toque lo agrega</div>
+          <div class="ops">
+            <span class="o sel">✓ Laboratorios</span><span class="o">Estudio de imagen</span><span class="o sel">✓ Interconsulta</span><span class="o">Curación</span><span class="o">Transfundir</span><span class="o">Envío a otra unidad</span><span class="o">Consentimiento</span><span class="o">Hoja quirúrgica</span>
+          </div>
+          <div class="campo">Otro: escribe o dicta la indicación… <span>Micrófono del teclado</span></div>
+          <div class="hecho-l">2 agregados para Dr. Ku · Deshacer</div>
+          <span class="bot">Listo</span>
+        </div>
+      </div></div>
+      <p class="nota">La persona elegida se queda puesta mientras dure el pase. Un toque por pendiente. El residente ve la misma hoja sin el renglón «¿Para quién?».</p>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>3</i> Volver al pase desde el censo</div>
+      <div class="tel"><div class="pant">
+        <div class="res-t"><h3>Resumen de piso</h3><small>Jueves 3 de diciembre · 38 pacientes</small></div>
+        <div class="res">
+          <div class="ahora" style="background:var(--acc-soft)">
+            <span class="k">Pase de visita · sin terminar</span>
+            <b>Vas en la 305 · 14 de 38</b>
+            <small>Empezaste a las 08:05. Faltan 24 de ver; 9 pendientes nacieron en este pase.</small>
+            <span class="bot ch">Continuar en la 305</span>
+          </div>
+          <div class="ahora">
+            <span class="k">Ahora</span>
+            <b>Tomar 4 muestras · camas 301 a 307</b>
+            <small>Dos son lo único que les falta para estar listos para cirugía.</small>
+            <span class="bot g ch">Entrar a modo pendientes</span>
+          </div>
+          <div class="plg rojo"><button type="button" tabindex="-1"><span class="ti">Requiere atención</span><span class="n">8</span><span class="fl2">›</span><span class="ln">4 graves · 3 caderas pasan de 48 h</span></button></div>
+        </div>
+        <div style="margin-top:auto;padding:0 12px 16px"><div class="ahora" style="flex-direction:row;align-items:center;justify-content:space-between;box-shadow:0 6px 20px var(--sh)"><small style="color:var(--label)"><b style="font-size:14px">Pase de visita · cama 305</b></small><span class="chip c-a" style="font-size:13px;padding:6px 12px">Volver ›</span></div></div>
+      </div></div>
+      <p class="nota">Si sales al censo o a una ficha, queda una pastilla flotante para regresar al mismo paciente. Si cierras la app, Resumen de piso te ofrece continuar donde ibas.</p>
+    </div>
+  </div>
+
+  <div class="margen">
+    <h3>Qué cambia según quién mira</h3>
+    <div class="ley" style="margin-top:10px">
+      <div><b>Residente</b>Ve todo el piso. Completa cada pendiente desde su renglón («Pedir», «Recabar», «Capturar»), agrega pendientes, marca «Sigue igual» y «Visto».</div>
+      <div><b>Médico de base</b>Abre en «Mis pacientes» y puede pasar a todo el piso. Agrega y asigna a un residente. No completa: su renglón dice «Asignar».</div>
+      <div><b>Jefe</b>Ve todo el piso. Agrega, asigna y marca prioritario en el mismo paso. Completar queda dentro de la ficha, como acción secundaria.</div>
+    </div>
+  </div>
+
+  <div class="margen">
+    <div class="rot"><i>4</i> Escritorio: en la oficina, con los expedientes</div>
+    <p class="desliza">Desliza hacia los lados para ver la pantalla completa →</p>
+  </div>
+  <div class="esc-w margen"><div class="esc">
+    <div class="esc-b"><i></i><i></i><i></i><span>Argus · Pase de visita · 1280 px</span></div>
+    <div class="esc-in" style="grid-template-columns:170px 250px minmax(0,1fr)">
+      <div class="lat"><b>Piso</b><span>Resumen de piso</span><span>Censo</span><span class="on">Pase de visita</span><span>Ingresar</span><span>Entrega de guardia</span></div>
+      <div class="li-p" style="border-right:.5px solid var(--sep);background:var(--cell)">
+        <div style="border-top:0;grid-template-columns:1fr auto"><span style="font-weight:700">Todo el piso · 38</span><em>faltan 24</em></div>
+        <div><i class="v"></i><span class="cm">301</span><span>Elda Poot Ku</span><em>2</em></div>
+        <div><i class="v"></i><span class="cm r">302</span><span>Luis Uc May</span><em>4</em></div>
+        <div><i class="v"></i><span class="cm">303</span><span>Ana Cocom Tun</span><em>1</em></div>
+        <div><i class="v"></i><span class="cm">304</span><span>Jorge Balam Cen</span><em>0</em></div>
+        <div class="on"><i></i><span class="cm">305</span><span><b>Manuel Dzul Chan</b></span><em>3</em></div>
+        <div><i></i><span class="cm">306</span><span>Irma Noh Caamal</span><em>2</em></div>
+        <div><i></i><span class="cm">307</span><span>Pedro Chi Yam</span><em>5</em></div>
+        <div><i></i><span class="cm">308</span><span>Rosa Canul Pech</span><em>3</em></div>
+        <div><i></i><span class="cm">309</span><span>Saúl Ek Cauich</span><em>1</em></div>
+        <div><i></i><span class="cm">310</span><span>Lidia Tzab Moo</span><em>2</em></div>
+        <div><i></i><span class="cm">311</span><span>Raúl Huchim Pat</span><em>0</em></div>
+        <div><i></i><span class="cm">312</span><span>Marta Yah Kantún</span><em>4</em></div>
+      </div>
+      <div>
+        <div class="e-cab"><h3>Pase de visita</h3><small>5 de 38 · empezaste 08:05</small>
+          <div class="dch"><div class="seg"><button type="button" tabindex="-1" aria-pressed="true">Todo el piso</button><button type="button" tabindex="-1" aria-pressed="false">Mis pacientes</button><button type="button" tabindex="-1" aria-pressed="false">Faltan de ver</button></div></div>
+        </div>
+        <div style="padding:0 18px 14px">
+          <div class="tarjE">
+            <div class="tj-h"><span class="camaG">305</span><div><b>Manuel Dzul Chan</b><small>64 a · M · día 3 · Dr. Prueba</small></div><div class="chips"><span class="chip c-o">Completar protocolo</span><span class="chip c-g">Se opera con fecha pendiente</span></div></div>
+            <div class="c">
+              <p class="dx">Fractura de tobillo izquierdo, Weber B. <span>Plan: reducción abierta y fijación con placa.</span></p>
+              <div class="pel a"><span class="k">Quién tiene la pelota</span><b>Nosotros: pedir revaloración a Medicina interna</b><small>VPO · ya está todo lo pedido desde hace 5 h · lleva 3 d · 2.ª vuelta</small></div>
+              <div class="labs"><div><small>Hb</small><b>13.1</b></div><div><small>Leu</small><b>7.4</b></div><div><small>Plaq</small><b>236</b></div><div class="al"><small>Gluc</small><b>212</b></div><div><small>Cr</small><b>0.9</b></div></div>
+              <p class="lf">Tomados hoy 06:10 · vigentes hasta el 2 de enero</p>
+              <div class="ult" style="margin-top:0"><b>Lo último</b><span>Hoy 06:40 · Glucosa de control recabada · Dra. Pech</span><span>Ayer 13:15 · VPO: no apto por glucosa · M. interna</span><span>Ayer 09:02 · Visto en pase de visita por Dr. Prueba</span></div>
+            </div>
+            <div class="c">
+              <div class="ph"><span>Pendientes · 3</span><span style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--acc)">Abrir ficha completa</span></div>
+              <div>
+                <div class="pr"><i></i><div><b>Pedir revaloración a M. interna</b><small>Para la VPO · 4-30-200 ya redactada</small></div><span class="ac">Imprimir</span></div>
+                <div class="pr"><i class="e"></i><div><b>Recabar radiografía de tórax</b><small>Solicitud impresa ayer 11:20 · Dr. Ku</small></div><span class="ac">Recabar</span></div>
+                <div class="pr"><i></i><div><b>Consentimiento informado</b><small>Por imprimir · nadie lo tiene</small></div><span class="ac">Imprimir</span></div>
+              </div>
+              <div class="dos" style="margin-top:auto"><span class="bot g ch">＋ Pendiente <kbd>P</kbd></span><span class="bot ch">Visto › <kbd style="background:rgba(255,255,255,.25);color:#fff">V</kbd></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="atajos"><span><kbd>↑</kbd> <kbd>↓</kbd> paciente anterior y siguiente</span><span><kbd>V</kbd> visto y siguiente</span><span><kbd>P</kbd> nuevo pendiente</span><span><kbd>I</kbd> sigue igual</span><span><kbd>Enter</kbd> abre el primer pendiente</span><span><kbd>Esc</kbd> salir</span></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ═══════════════ 2. MODO PENDIENTES ═══════════════ -->
+<section class="sec" id="modo">
+  <div class="margen">
+    <span class="sobre">Pieza 2 · solo residentes</span>
+    <h2>Modo pendientes</h2>
+    <p>Pantalla completa, sin menú. Argus decide qué sigue y dice por qué en una línea. Una tarea a la vez, con su acción ahí mismo. Salir no se castiga: al volver, retoma donde iba.</p>
+  </div>
+
+  <div class="reja">
+    <div class="col">
+      <div class="rot"><i>1</i> Argus propone la tanda</div>
+      <div class="tel"><div class="pant mp">
+        <div class="mp-nav"><button type="button" tabindex="-1">✕ Salir</button><span><b>12</b> hechos hoy · quedan <b>9</b></span></div>
+        <div class="mp-c">
+          <span class="mp-k">Sigue</span>
+          <h3 class="mp-t">Tomar 4 muestras</h3>
+          <p class="mp-d">Camas 301, 302, 305 y 307. Mismo pasillo, en ese orden.</p>
+          <ul class="pq">
+            <li><i>1</i><span>En dos de ellos es <b>lo único que falta</b> para que estén listos para cirugía.</span></li>
+            <li><i>2</i><span>Laboratorio recibe hasta las 9:00. <b>Faltan 48 min.</b></span></li>
+            <li><i>3</i><span>Dra. Pech acaba de imprimir las solicitudes.</span></li>
+          </ul>
+          <div class="lin">Después: <b>Curaciones (2)</b> · <b>Recabar electrocardiogramas (3)</b></div>
+          <div class="lin">Dra. Pech, en computadora: pide laboratorios, 3 de 6 · hace 2 min</div>
+        </div>
+        <div class="mp-pie"><span class="bot">Empezar</span><span class="bot g">No ahora</span></div>
+      </div></div>
+      <p class="nota">«Empezar» avisa a los demás que esta tanda es tuya; a ellos se les propone otra cosa.</p>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>2</i> Un pendiente a la vez</div>
+      <div class="tel"><div class="pant mp">
+        <div class="mp-nav"><button type="button" tabindex="-1">✕ Salir</button><span>Tomar muestras · <b>2 de 4</b></span></div>
+        <div class="av"><u style="width:38%"></u></div>
+        <div class="mp-c">
+          <span class="mp-k">Ahora</span>
+          <h3 class="mp-t">Tomar muestra en la 305</h3>
+          <div class="mp-pac"><span class="camaG">305</span><div><b>Manuel Dzul Chan</b><small>64 a · fractura de tobillo izquierdo</small></div></div>
+          <ul class="pq">
+            <li><i>›</i><span>Biometría, química y tiempos. Solicitud impresa 07:40 por Dra. Pech.</span></li>
+            <li><i>›</i><span><b>Es lo único que le falta</b> para pedir la revaloración de Medicina interna.</span></li>
+          </ul>
+          <div class="lin">Sigue: <b>307 · Pedro Chi Yam</b></div>
+        </div>
+        <div class="mp-pie"><span class="bot">Hecho: muestra tomada</span><span class="bot g">No ahora</span><span class="sub">Al tocar «Hecho» pasa solo al siguiente. Queda «Deshacer» unos segundos.</span></div>
+      </div></div>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>3</i> «No ahora»: más tarde o no se pudo</div>
+      <div class="tel"><div class="pant mp">
+        <div class="mp-nav"><span style="color:var(--acc)">✕ Salir</span><span>Tomar muestras · <b>2 de 4</b></span></div>
+        <div class="mp-c pausa"><span class="mp-k">Ahora</span><h3 class="mp-t">Tomar muestra en la 305</h3></div>
+        <div class="hoja fija">
+          <div class="asa"></div>
+          <h3>¿Qué pasó con la 305?</h3>
+          <span class="o" style="min-height:54px;justify-content:space-between">Más tarde <small>vuelve a salir en una hora</small></span>
+          <div class="k">No se pudo, porque…</div>
+          <div class="ops">
+            <span class="o">Paciente en estudio</span><span class="o sel">Sin acceso venoso</span><span class="o">Sin material</span><span class="o">Espera resultado</span><span class="o">El paciente no acepta</span><span class="o">Falta otro servicio</span><span class="o">Otro</span>
+          </div>
+          <div class="hecho-l" style="color:var(--label3);font-weight:500">Se anota con tu nombre. A la tercera vez lo ve el jefe como atorado.</div>
+          <span class="bot">Seguir con la 307</span>
+        </div>
+      </div></div>
+      <p class="nota">Ninguna de las dos cambia la antigüedad del pendiente. Un prioritario del jefe no admite «Más tarde».</p>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>4</i> Pendiente con formato: pedir y luego recabar</div>
+      <div class="tel"><div class="pant mp">
+        <div class="mp-nav"><button type="button" tabindex="-1">✕ Salir</button><span><b>14</b> hechos hoy · quedan <b>7</b></span></div>
+        <div class="mp-c">
+          <span class="mp-k">Ahora</span>
+          <h3 class="mp-t">Pedir revaloración a Medicina interna</h3>
+          <div class="mp-pac"><span class="camaG">305</span><div><b>Manuel Dzul Chan</b><small>VPO · ya está todo lo pedido · lleva 3 d</small></div></div>
+          <ul class="pq">
+            <li><i>›</i><span>La pelota es nuestra desde hace 5 h. <b>Destraba la cirugía.</b></span></li>
+            <li><i>›</i><span>La 4-30-200 ya está redactada: «Revaloración preoperatoria. Glucosa 132 mg/dL hoy 06:40; se ajustó insulina.»</span></li>
+          </ul>
+          <div class="lin">Al imprimir, el pendiente cambia solo a <b>«Revisar si ya valoró Medicina interna»</b> y sale de tu ruta hasta la tarde.</div>
+        </div>
+        <div class="mp-pie"><span class="bot">Imprimir solicitud</span><div class="dos"><span class="bot g ch">Ya la entregué</span><span class="bot g ch">No ahora</span></div></div>
+      </div></div>
+      <p class="nota">La hoja de impresión y el embudo de la valoración («¿Cómo salió?») se abren encima, sin salir del modo. Al cerrar, sigue la siguiente tarea.</p>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>5</i> Entra un prioritario del jefe</div>
+      <div class="tel"><div class="pant mp">
+        <div class="mp-nav"><button type="button" tabindex="-1">✕ Salir</button><span><b>14</b> hechos hoy · quedan <b>8</b></span></div>
+        <div class="mp-c">
+          <div class="franja"><span class="k">El jefe marcó esto como prioritario · hace 4 min</span><b>Interconsulta a Hematología</b><small>Cama 308 · Rosa Canul Pech · a quien lo tome</small></div>
+          <ul class="pq"><li class="r"><i>!</i><span>Va antes que todo lo demás. No se puede dejar para más tarde.</span></li></ul>
+          <div class="lin pausa">En pausa: <b>Curaciones · 1 de 2</b>. Vuelve sola al terminar.</div>
+        </div>
+        <div class="mp-pie"><span class="bot r">Voy yo</span><span class="bot g">No se pudo</span></div>
+      </div></div>
+      <p class="nota">Cambia la pantalla en el momento. Si otro residente toca «Voy yo» primero, tu tanda regresa sola.</p>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>6</i> Al corriente</div>
+      <div class="tel"><div class="pant mp">
+        <div class="mp-nav"><button type="button" tabindex="-1">✕ Salir</button><span><b>21</b> hechos hoy</span></div>
+        <div class="mp-c" style="text-align:center">
+          <div class="ok-g">✓</div>
+          <h3 class="mp-t">Por ahora, nada más para ti</h3>
+          <p class="mp-d">Argus te avisa aquí mismo cuando haya algo que hacer.</p>
+          <ul class="pq" style="text-align:left">
+            <li><i>6</i><span>esperan resultado o respuesta de otro servicio.</span></li>
+            <li><i>3</i><span>son de computadora; los lleva Dra. Pech.</span></li>
+            <li><i>1</i><span>no se pudo hoy: 305, sin acceso venoso.</span></li>
+          </ul>
+        </div>
+        <div class="mp-pie"><span class="bot g">Ver todos los pendientes del piso</span><span class="bot">Volver a Resumen de piso</span></div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="margen">
+    <div class="rot"><i>7</i> Escritorio: la mesa de trabajo (ya aprobada), con el mismo orden</div>
+    <p class="desliza">Desliza hacia los lados para ver la pantalla completa →</p>
+  </div>
+  <div class="esc-w margen"><div class="esc">
+    <div class="esc-b"><i></i><i></i><i></i><span>Argus · Modo pendientes · 1280 px</span></div>
+    <div class="esc-in" style="grid-template-columns:170px minmax(0,1fr)">
+      <div class="lat"><b>Piso</b><span>Resumen de piso</span><span>Censo</span><span>Pase de visita</span><span class="on">Modo pendientes</span><span>Entrega de guardia</span></div>
+      <div>
+        <div class="e-cab"><h3>Modo pendientes</h3><small>Dra. Pech · en computadora</small>
+          <div class="dch"><small>Piso: 23 abiertos · 9 tomados · 08:12</small><div class="seg"><button type="button" tabindex="-1" aria-pressed="false">Recorrido</button><button type="button" tabindex="-1" aria-pressed="true">Escritorio</button></div></div>
+        </div>
+        <div style="padding:0 18px 12px"><div class="franja" style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border-radius:14px"><div><span class="k">Prioritario del jefe · hace 54 min · asignado a Dr. Ku</span><b style="font-size:15px">308 · Rosa Canul Pech · Interconsulta a Hematología</b></div><span class="chip" style="background:rgba(255,255,255,.2);color:#fff;font-size:12.5px;padding:5px 11px">Lo tiene Dr. Ku</span></div></div>
+        <div class="col3" style="grid-template-columns:1.25fr 1fr 1fr">
+          <div class="caja">
+            <h4>Lo mío, en curso · Pedir laboratorios 2 de 6</h4>
+            <div class="rn"><span class="cas ok">✓</span><span class="cm">301</span><span>Elda Poot Ku · prequirúrgicos</span><em style="font-style:normal;color:var(--label3);font-size:12px">impresa</em></div>
+            <div class="rn"><span class="cas ok">✓</span><span class="cm r">302</span><span>Luis Uc May · biometría</span><em style="font-style:normal;color:var(--label3);font-size:12px">impresa</em></div>
+            <div class="rn on"><span class="cas"></span><span class="cm">305</span><span><b>Manuel Dzul Chan · prequirúrgicos</b></span><span class="chip c-a">se opera mañana</span></div>
+            <div class="rn"><span class="cas"></span><span class="cm">307</span><span>Pedro Chi Yam · TSH</span><span></span></div>
+            <div class="rn"><span class="cas"></span><span class="cm">310</span><span>Lidia Tzab Moo · prequirúrgicos</span><span></span></div>
+            <div class="rn"><span class="cas"></span><span class="cm">URG</span><span>Saúl Ek Cauich · prequirúrgicos</span><span class="chip c-o">sin cama 9 h</span></div>
+            <div class="dos" style="margin-top:8px"><span class="bot ch">Imprimir <kbd style="background:rgba(255,255,255,.25);color:#fff">Enter</kbd></span><span class="bot g ch">No ahora <kbd>N</kbd></span></div>
+          </div>
+          <div class="caja">
+            <h4>Lo que sigue</h4>
+            <div class="sig" style="border-top:0"><b>Pedir revaloración a Medicina interna (1)</b><small>305 · destraba la cirugía</small><span class="bot">Empezar</span></div>
+            <div class="sig"><b>Traslados (2)</b><small>Ventanilla cierra 11:00</small><span class="bot g">Empezar</span></div>
+            <div class="sig"><b>Consentimientos (3)</b><small>Se operan mañana</small><span class="bot g">Empezar</span></div>
+            <h4 style="margin-top:8px">De recorrido · los lleva quien camina</h4>
+            <div class="eq" style="color:var(--label2)">Tomar muestras (4) · Dr. Ku</div>
+            <div class="eq" style="color:var(--label2)">Curaciones (2) · nadie todavía</div>
+          </div>
+          <div class="caja">
+            <h4>El equipo, ahora</h4>
+            <div class="eq" style="border-top:0"><b>Dr. Ku · recorrido</b><small>Tomar muestras · 2 de 4 · hace 1 min</small></div>
+            <div class="eq"><b>Dr. May · recorrido</b><small>Curaciones 307 y 310 · 1 de 2</small></div>
+            <h4 style="margin-top:8px">Relevos de hoy</h4>
+            <div class="eq"><small>08:05 · Tú imprimiste 2 solicitudes → Dr. Ku ya tomó 1</small></div>
+            <div class="eq"><small>07:50 · Dr. Ku: no se pudo 304, electrocardiograma (paciente en estudio)</small></div>
+          </div>
+        </div>
+        <div class="atajos"><span><kbd>↑</kbd> <kbd>↓</kbd> mover</span><span><kbd>Enter</kbd> hacer</span><span><kbd>N</kbd> no ahora</span><span>Lo del compañero se ve con unos 10 segundos de retraso</span></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ═══════════════ 3. SECCIONES PLEGADAS ═══════════════ -->
+<section class="sec" id="secciones">
+  <div class="margen">
+    <span class="sobre">Pieza 3</span>
+    <h2>Resumen de piso con secciones plegadas</h2>
+    <p>Abiertas de fábrica solo «Prioritarios del jefe» y «El piso ahora». Las demás muestran su título en grande, su cuenta y una línea. En rojo cuando hay algo urgente. La primera pantalla funciona: toca cualquier título.</p>
+  </div>
+
+  <div class="reja">
+    <div class="col">
+      <div class="rot"><i>1</i> De fábrica, residente (funciona)</div>
+      <div class="tel"><div class="pant libre">
+        <div class="res-t"><h3>Resumen de piso</h3><small>Jueves 3 de diciembre · 38 pacientes</small></div>
+        <div class="res" id="plegables">
+          <div class="franja"><span class="k">Prioritario del jefe · hace 54 min · y 1 más</span><b>308 · Interconsulta a Hematología</b><small>Lo tiene Dr. Ku</small></div>
+          <div class="ahora"><span class="k">Ahora</span><b>Tomar 4 muestras · camas 301 a 307</b><small>Dos son lo único que les falta para estar listos para cirugía.</small><span class="bot ch">Entrar a modo pendientes</span></div>
+
+          <div class="plg" data-abierta="si"><button type="button" aria-expanded="true"><span class="ti">El piso ahora</span><span class="n">38</span><span class="fl2">›</span><span class="ln">34 de 36 camas · 3 esperan cama</span></button>
+            <div class="cuerpo"><div><div class="mos"><div><b>34/36</b><small>camas</small></div><div class="r"><b>4</b><small>graves</small></div><div><b>3</b><small>esperan cama</small></div><div><b>14</b><small>listos</small></div><div><b>9</b><small>les falta algo</small></div><div><b>5</b><small>se operan mañana</small></div></div></div></div></div>
+
+          <div class="plg rojo"><button type="button" aria-expanded="false"><span class="ti">Requiere atención</span><span class="n">8</span><span class="fl2">›</span><span class="ln">4 graves · 3 caderas pasan de 48 h</span></button>
+            <div class="cuerpo"><div><div class="rg"><span class="cm r">302</span><div><b>4 pacientes graves</b><small>302, 309, 315 y 320</small></div><span class="h">›</span></div><div class="rg"><span class="cm r">48 h</span><div><b>3 caderas esperan cirugía</b><small>312 lleva 61 h · 318 · 322</small></div><span class="h">›</span></div><div class="rg"><span class="cm">1</span><div><b>1 sin ayuno indicado para mañana</b><small>305 · Manuel Dzul Chan</small></div><span class="h">›</span></div></div></div></div>
+
+          <div class="plg"><button type="button" aria-expanded="false"><span class="ti">Listos para programar</span><span class="n">6</span><span class="fl2">›</span><span class="ln">6 sin fecha · 2 con recomendaciones</span></button>
+            <div class="cuerpo"><div><div class="rg"><span class="cm">301</span><div><b>Elda Poot Ku</b><small>VPO apto 2 dic · VPA apto con recomendaciones 3 dic</small></div><span class="h">2 d</span></div><div class="rg"><span class="cm">304</span><div><b>Jorge Balam Cen</b><small>VPO y VPA aptos · laboratorios vigentes</small></div><span class="h">1 d</span></div><div class="pief">y 4 más</div></div></div></div>
+
+          <div class="plg"><button type="button" aria-expanded="false"><span class="ti">Les falta algo</span><span class="n">9</span><span class="fl2">›</span><span class="ln">3 a un solo paso · 4 falta que pidamos</span></button>
+            <div class="cuerpo"><div><div class="rg"><span class="cm">305</span><div><b>Manuel Dzul Chan</b><small>Falta que pidamos: revaloración a Medicina interna</small></div><span class="h">5 h</span></div><div class="rg"><span class="cm">307</span><div><b>Pedro Chi Yam</b><small>Esperando interconsultante: Cardiología</small></div><span class="h">3 d</span></div><div class="pief">y 7 más</div></div></div></div>
+
+          <div class="plg rojo"><button type="button" aria-expanded="false"><span class="ti">Preparar para mañana</span><span class="n">5</span><span class="fl2">›</span><span class="ln">1 sin ayuno indicado · 5 se operan mañana</span></button>
+            <div class="cuerpo"><div><div class="rg"><span class="cm r">305</span><div><b>Manuel Dzul Chan</b><small>Falta: ayuno, consentimiento</small></div><span class="h">›</span></div><div class="rg"><span class="cm">301</span><div><b>Elda Poot Ku</b><small>Completa · tomar antihipertensivo 6:00</small></div><span class="h">›</span></div></div></div></div>
+
+          <div class="plg"><button type="button" aria-expanded="false"><span class="ti">Programados</span><span class="n">8</span><span class="fl2">›</span><span class="ln">3 hoy · 5 mañana · 2 con recomendaciones</span></button>
+            <div class="cuerpo"><div><div class="rg"><span class="cm">311</span><div><b>Raúl Huchim Pat</b><small>Hoy · sala 2 · prótesis de rodilla</small></div><span class="h">hoy</span></div><div class="pief">y 7 más</div></div></div></div>
+
+          <div class="plg"><button type="button" aria-expanded="false"><span class="ti">Salidas</span><span class="n">6</span><span class="fl2">›</span><span class="ln">2 por egresar hoy · 1 alta detenida · 3 prealtas</span></button>
+            <div class="cuerpo"><div><div class="rg"><span class="cm">303</span><div><b>Ana Cocom Tun</b><small>Por egresar hoy · falta receta</small></div><span class="h">›</span></div><div class="pief">y 5 más</div></div></div></div>
+
+          <div class="plg"><button type="button" aria-expanded="false"><span class="ti">Pendientes del piso</span><span class="n">41</span><span class="fl2">›</span><span class="ln">12 por pedir · 18 por recabar · 6 pasan de 72 h</span></button>
+            <div class="cuerpo"><div><div class="rg"><span class="cm">12</span><div><b>Laboratorios</b><small>5 por pedir · 7 por recabar</small></div><span class="h">›</span></div><div class="rg"><span class="cm">9</span><div><b>Valoraciones e interconsultas</b><small>la más antigua, 9 d</small></div><span class="h">›</span></div><div class="pief">Ver pendientes más antiguos</div></div></div></div>
+
+          <div class="plg"><button type="button" aria-expanded="false"><span class="ti">Cómo va la guardia</span><span class="n">B</span><span class="fl2">›</span><span class="ln">12 de 19 hechos · entrega a las 08:00</span></button>
+            <div class="cuerpo"><div><div class="rg"><span class="cm">B</span><div><b>Guardia B</b><small>Dr. Ku, Dra. Pech, Dr. May</small></div><span class="h">›</span></div></div></div></div>
+
+          <button type="button" class="pief" id="fabrica">Volver a como viene de fábrica</button>
+        </div>
+      </div></div>
+      <p class="nota">Los prioritarios del jefe y la tarjeta «Ahora» no se pliegan. Lo que cada quien deja abierto se recuerda en su aparato.</p>
+    </div>
+
+    <div class="col">
+      <div class="rot"><i>2</i> Los tres estados de un título plegado</div>
+      <div class="tel"><div class="pant libre" style="min-height:0">
+        <div class="res" style="padding-top:16px">
+          <div class="sub" style="text-align:left;padding:0 4px">Con algo urgente: punto, cuenta y línea en rojo. La línea dice qué es.</div>
+          <div class="plg rojo"><button type="button" tabindex="-1"><span class="ti">Salidas</span><span class="n">6</span><span class="fl2">›</span><span class="ln">1 alta detenida hace 2 días · 2 por egresar hoy</span></button></div>
+          <div class="sub" style="text-align:left;padding:0 4px">Sin urgencia: cuenta y línea en gris.</div>
+          <div class="plg"><button type="button" tabindex="-1"><span class="ti">Salidas</span><span class="n">5</span><span class="fl2">›</span><span class="ln">2 por egresar hoy · 3 prealtas</span></button></div>
+          <div class="sub" style="text-align:left;padding:0 4px">Vacía: no desaparece (el lugar no cambia), pero se apaga.</div>
+          <div class="plg vacia"><button type="button" tabindex="-1"><span class="ti">Salidas</span><span class="n"></span><span class="fl2">›</span><span class="ln">Sin salidas por ahora</span></button></div>
+          <div class="sub" style="text-align:left;padding:0 4px">Médico de base: la línea agrega cuántos son suyos.</div>
+          <div class="plg"><button type="button" tabindex="-1"><span class="ti">Les falta algo</span><span class="n">9</span><span class="fl2">›</span><span class="ln">3 a un solo paso · 2 son tus pacientes</span></button></div>
+          <div class="sub" style="text-align:left;padding:0 4px">Jefe: su tarjeta «Ahora» sigue siendo «Lo atorado».</div>
+          <div class="ahora"><span class="k">Lo atorado</span><b>4 solicitudes sin recabar hace más de 12 h</b><small>2 prioritarios sin tomar</small><span class="bot ch">Ver y asignar</span></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="margen">
+    <div class="rot"><i>3</i> Escritorio: mismo acomodo de tres columnas, plegado</div>
+    <p class="desliza">Desliza hacia los lados para ver la pantalla completa →</p>
+  </div>
+  <div class="esc-w margen"><div class="esc">
+    <div class="esc-b"><i></i><i></i><i></i><span>Argus · Resumen de piso · 1280 px</span></div>
+    <div class="esc-in" style="grid-template-columns:170px minmax(0,1fr)">
+      <div class="lat"><b>Piso</b><span class="on">Resumen de piso</span><span>Censo</span><span>Pase de visita</span><span>Modo pendientes</span><span>Entrega de guardia</span></div>
+      <div>
+        <div class="e-cab"><h3>Resumen de piso</h3><small>Jueves 3 de diciembre · 38 pacientes</small><div class="dch"><span class="chip c-a" style="font-size:13px;padding:6px 12px">Pase de visita</span><span class="chip c-a" style="font-size:13px;padding:6px 12px">Entrega de guardia</span></div></div>
+        <div style="padding:0 18px 12px;display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="franja" style="border-radius:16px"><span class="k">Prioritario del jefe · hace 54 min · y 1 más</span><b>308 · Interconsulta a Hematología</b><small>Lo tiene Dr. Ku</small></div>
+          <div class="ahora" style="flex-direction:row;align-items:center;gap:14px"><div style="flex:1;display:flex;flex-direction:column;gap:3px"><span class="k">Ahora</span><b>Tomar 4 muestras · camas 301 a 307</b><small>Dos son lo único que les falta para cirugía.</small></div><span class="bot ch">Entrar a modo pendientes</span></div>
+        </div>
+        <div style="padding:0 18px 12px"><div class="plg" data-abierta="si"><button type="button" tabindex="-1"><span class="ti">El piso ahora</span><span class="n">38</span><span class="fl2">›</span><span class="ln">34 de 36 camas · 3 esperan cama</span></button><div class="cuerpo"><div><div class="mos" style="grid-template-columns:repeat(6,1fr)"><div><b>34/36</b><small>camas</small></div><div class="r"><b>4</b><small>graves</small></div><div><b>3</b><small>esperan cama</small></div><div><b>14</b><small>listos</small></div><div><b>9</b><small>les falta algo</small></div><div><b>5</b><small>se operan mañana</small></div></div></div></div></div></div>
+        <div class="rejaE">
+          <div class="c">
+            <div class="plg rojo" data-abierta="si"><button type="button" tabindex="-1"><span class="ti">Requiere atención</span><span class="n">8</span><span class="fl2">›</span><span class="ln">4 graves · 3 caderas pasan de 48 h</span></button><div class="cuerpo"><div><div class="rg"><span class="cm r">302</span><div><b>4 pacientes graves</b><small>302, 309, 315 y 320</small></div><span class="h">›</span></div><div class="rg"><span class="cm r">48 h</span><div><b>3 caderas esperan cirugía</b><small>312 lleva 61 h · 318 · 322</small></div><span class="h">›</span></div><div class="rg"><span class="cm">1</span><div><b>1 sin ayuno indicado para mañana</b><small>305 · Manuel Dzul Chan</small></div><span class="h">›</span></div></div></div></div>
+            <div class="plg"><button type="button" tabindex="-1"><span class="ti">Pendientes del piso</span><span class="n">41</span><span class="fl2">›</span><span class="ln">12 por pedir · 18 por recabar · 6 pasan de 72 h</span></button></div>
+          </div>
+          <div class="c">
+            <div class="plg rojo"><button type="button" tabindex="-1"><span class="ti">Preparar para mañana</span><span class="n">5</span><span class="fl2">›</span><span class="ln">1 sin ayuno indicado · 5 se operan mañana</span></button></div>
+            <div class="plg"><button type="button" tabindex="-1"><span class="ti">Cómo va la guardia</span><span class="n">B</span><span class="fl2">›</span><span class="ln">12 de 19 hechos · entrega a las 08:00</span></button></div>
+          </div>
+          <div class="c">
+            <div class="plg"><button type="button" tabindex="-1"><span class="ti">Listos para programar</span><span class="n">6</span><span class="fl2">›</span><span class="ln">6 sin fecha · 2 con recomendaciones</span></button></div>
+            <div class="plg"><button type="button" tabindex="-1"><span class="ti">Les falta algo</span><span class="n">9</span><span class="fl2">›</span><span class="ln">3 a un solo paso · 4 falta que pidamos</span></button></div>
+            <div class="plg"><button type="button" tabindex="-1"><span class="ti">Programados</span><span class="n">8</span><span class="fl2">›</span><span class="ln">3 hoy · 5 mañana · 2 con recomendaciones</span></button></div>
+            <div class="plg"><button type="button" tabindex="-1"><span class="ti">Salidas</span><span class="n">6</span><span class="fl2">›</span><span class="ln">2 por egresar hoy · 1 alta detenida · 3 prealtas</span></button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+  <p class="nota margen">En el ejemplo de escritorio la persona dejó abierta «Requiere atención»: la pantalla lo recuerda. De fábrica viene plegada, igual que en el teléfono.</p>
+</section>
+
+<footer class="margen"><p class="nota">Todos los nombres, camas y cifras son ficticios. Propuesta completa: <code>docs/propuestas/pase-de-visita-modo-pendientes-y-secciones.md</code>.</p></footer>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var reducido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* Tema de la página */
+  document.querySelectorAll("[data-tema]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var t = b.getAttribute("data-tema");
+      if (t) document.documentElement.setAttribute("data-theme", t);
+      else document.documentElement.removeAttribute("data-theme");
+      document.querySelectorAll("[data-tema]").forEach(function(o){ o.setAttribute("aria-pressed", String(o === b)); });
+    });
+  });
+
+  /* ── Pase de visita: datos ficticios ── */
+  var P = [
+    { cama:"301", nombre:"Elda Poot Ku", sub:"71 a · F · día 4 · Dr. Prueba", mio:true,
+      chips:[["c-v","Lista para programar"]],
+      dx:"Coxartrosis derecha grado IV.", plan:"Plan: prótesis total de cadera.",
+      pel:["v","Quién tiene la pelota","Jefatura: asignar fecha de cirugía","Lista desde hace 2 d · con recomendaciones","VPA: tomar antihipertensivo a las 6:00 con un trago de agua; contar con 2 paquetes globulares."],
+      labs:[["Hb","12.4"],["Leu","6.9"],["Plaq","251"],["Gluc","104"],["Cr","0.8"]], lf:"1 dic · vigentes hasta el 31 de diciembre",
+      pend:[["","Consentimiento informado","Por imprimir · nadie lo tiene","Imprimir"],["e","Recabar paquetes globulares","Solicitud impresa ayer 12:10 · Dra. Pech","Recabar"]],
+      ult:["Ayer 16:30 · VPA: apto con recomendaciones","Ayer 09:10 · Visto en pase de visita por Dr. Prueba"] },
+    { cama:"302", nombre:"Luis Uc May", sub:"83 a · M · día 2 · Dra. Ficticia", grave:true,
+      chips:[["c-R","Grave"],["c-o","Completar protocolo"],["c-r","Cadera · 52 h"]],
+      dx:"Fractura transtrocantérica de cadera izquierda.", plan:"Plan: clavo cefalomedular.",
+      pel:["r","Quién tiene la pelota","Nosotros: transfundir y repetir biometría","VPO: no apto por anemia · lleva 1 d · 1.ª vuelta"],
+      labs:[["Hb","7.9",1],["Leu","11.8"],["Plaq","188"],["Gluc","141"],["Cr","1.4",1]], lf:"Hoy 05:50 · 2 fuera de rango", lfa:true,
+      pend:[["r","Transfundir 2 paquetes","Solicitud impresa 07:15 · espera paquetes","Recabar"],["","Pedir biometría de control","Para la VPO · por pedir","Pedir"],["e","Revisar si ya valoró Anestesiología","Pedida ayer 10:20 · 22 h","Capturar"],["","Electrocardiograma","Por pedir · Dr. Ku lo tomó","Pedir"],["","Radiografía de tórax","Por pedir","Pedir"],["","Consentimiento informado","Por imprimir","Imprimir"]],
+      ult:["Hoy 07:15 · Solicitud de transfusión impresa · Dr. Ku","Ayer 18:05 · VPO: no apto, anemia · Medicina interna"] },
+    { cama:"303", nombre:"Ana Cocom Tun", sub:"45 a · F · día 3 · Dr. Prueba", mio:true,
+      chips:[["c-i","Posoperada · día 2"],["c-v","Prealta"]],
+      dx:"Fractura de radio distal derecho.", plan:"Se hizo: reducción abierta y placa volar (1 dic).",
+      sa:true,
+      pel:["g","Quién tiene la pelota","Nosotros: radiografía de control y receta","Acerca el egreso · libera cama"],
+      labs:[["Hb","11.6"],["Leu","8.8"],["Plaq","305"],["Gluc","97"],["Cr","0.7"]], lf:"Hb posquirúrgica de ayer 06:00",
+      pend:[["e","Recabar radiografía de control","Solicitud impresa hoy 07:30 · Dr. May","Recabar"],["","Curación","Hoy · nadie la tiene","Hecha"]],
+      ult:["Ayer 06:40 · Hb posquirúrgica recabada: 11.6 · Dr. May","Ayer 09:14 · Visto en pase de visita por Dr. Prueba"] },
+    { cama:"304", nombre:"Jorge Balam Cen", sub:"58 a · M · día 5 · Dra. Ficticia",
+      chips:[["c-a","Programado · mañana"]],
+      dx:"Gonartrosis izquierda.", plan:"Plan: prótesis total de rodilla, mañana, primer turno.",
+      pel:["v","Quién tiene la pelota","Nadie: está completo","Se opera mañana · ayuno indicado · consentimiento firmado"],
+      labs:[["Hb","14.2"],["Leu","7.1"],["Plaq","240"],["Gluc","110"],["Cr","1.0"]], lf:"28 nov · vigentes hasta el 28 de diciembre",
+      pend:[],
+      ult:["Ayer 20:10 · Ayuno indicado · Dra. Pech","Ayer 17:45 · Consentimiento firmado · Dr. Ku"] },
+    { cama:"305", nombre:"Manuel Dzul Chan", sub:"64 a · M · día 3 · Dr. Prueba", mio:true,
+      chips:[["c-o","Completar protocolo"]],
+      dx:"Fractura de tobillo izquierdo, Weber B.", plan:"Plan: reducción abierta y fijación con placa.",
+      pel:["a","Quién tiene la pelota","Nosotros: pedir revaloración a M. interna","VPO · todo lo pedido ya está (5 h) · 2.ª vuelta"],
+      labs:[["Hb","13.1"],["Leu","7.4"],["Plaq","236"],["Gluc","212",1],["Cr","0.9"]], lf:"Hoy 06:10 · vigentes hasta el 2 de enero",
+      pend:[["","Pedir revaloración a M. interna","Para la VPO · 4-30-200 ya redactada","Imprimir"],["e","Recabar radiografía de tórax","Solicitud impresa ayer 11:20 · Dr. Ku","Recabar"],["","Consentimiento informado","Por imprimir · nadie lo tiene","Imprimir"]],
+      ult:["Hoy 06:40 · Glucosa de control recabada · Dra. Pech","Ayer 13:15 · VPO: no apto por glucosa"] },
+    { cama:"Urg.", espera:true, nombre:"Saúl Ek Cauich", sub:"39 a · M · espera cama 9 h · sin tratante",
+      chips:[["c-o","Espera cama · urgencias"],["c-g","Recién ingresado"]],
+      dx:"Fractura diafisaria de tibia derecha, cerrada.", plan:"Plan: clavo centromedular.",
+      pel:["o","Quién tiene la pelota","Nosotros: pedir laboratorios y valoraciones","En urgencias su protocolo no avanza solo"],
+      labs:[["Hb","—",0,1],["Leu","—",0,1],["Plaq","—",0,1],["Gluc","—",0,1],["Cr","—",0,1]], lf:"Sin laboratorios en esta estancia",
+      pend:[["","Pedir laboratorios prequirúrgicos","Por pedir · nadie lo tiene","Pedir"],["","Pedir valoración preoperatoria","Por pedir","Pedir"],["","Pedir valoración preanestésica","Por pedir","Pedir"],["","Radiografía de tórax","Por pedir","Pedir"]],
+      ult:["Hoy 23:40 · Ingresó por urgencias · Dr. May"] }
+  ];
+  var rol = "residente", visto = {}, sigue = {}, nuevos = {}, i = 0;
+  var carr = document.getElementById("carr"), pts = document.getElementById("pts");
+  var demo = document.getElementById("pase-demo");
+
+  function lista(){ return rol === "base" && !window.__todo ? P.filter(function(p){return p.mio;}) : P; }
+  function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+
+  function tarjeta(p){
+    var k = p.cama, h = "";
+    h += '<div class="tj-h"><span class="camaG'+(p.grave?" gr":"")+(p.espera?" es":"")+'">'+esc(p.cama)+'</span><div><b>'+esc(p.nombre)+'</b><small>'+esc(p.sub)+'</small></div><span class="vm">'+(visto[k]?"Visto hoy<br>"+visto[k]:"")+'</span></div>';
+    h += '<div class="chips">'+p.chips.map(function(c){return '<span class="chip '+c[0]+'">'+esc(c[1])+'</span>';}).join("")+'</div>';
+    h += '<p class="dx">'+esc(p.dx)+' <span>'+esc(p.plan)+'</span></p>';
+    if (p.sa && rol !== "base") h += sigue[k]
+      ? '<div class="sa ok"><span>✓ Sigue igual · tú, ahora</span><button type="button" data-des="'+k+'">Deshacer</button></div>'
+      : '<div class="sa"><span>Sin actualizar hoy</span><button type="button" data-si="'+k+'">Sigue igual</button><button type="button">Cambió algo</button></div>';
+    h += '<div class="pel '+p.pel[0]+'"><span class="k">'+esc(p.pel[1])+'</span><b>'+esc(p.pel[2])+'</b><small>'+esc(p.pel[3])+'</small>'+(p.pel[4]?'<small class="rc">'+esc(p.pel[4])+'</small>':'')+'</div>';
+    h += '<div class="labs">'+p.labs.map(function(l){return '<div class="'+(l[2]?"al":"")+(l[3]?" nd":"")+'"><small>'+l[0]+'</small><b>'+l[1]+'</b></div>';}).join("")+'</div>';
+    h += '<p class="lf'+(p.lfa?" al":"")+'">'+esc(p.lf)+'</p>';
+    var todos = (nuevos[k]||[]).concat(p.pend), cabe = p.sa ? 1 : p.pel[4] ? 2 : 3, n = todos.length;
+    h += '<div><div class="ph"><span>Pendientes · '+n+'</span><button type="button">Ficha</button></div>';
+    if (!n) h += '<div class="pr"><i class="n"></i><div><b>Sin pendientes abiertos</b><small>Agrega lo que salga en el pase</small></div><span></span></div>';
+    todos.slice(0, cabe).forEach(function(r){
+      var ac = rol === "residente" ? r[3] : "Asignar";
+      h += '<div class="pr"><i class="'+r[0]+'"></i><div><b>'+esc(r[1])+'</b><small>'+esc(r[2])+'</small></div><button type="button" class="ac">'+esc(ac)+'</button></div>';
+    });
+    if (n > cabe) h += '<button type="button" class="mas">y '+(n-cabe)+' más · abrir ficha</button>';
+    h += '</div>';
+    h += '<div class="ult"><b>Lo último</b>'+p.ult.map(function(u){return '<span>'+esc(u)+'</span>';}).join("")+'</div>';
+    return '<article class="tj" aria-label="Cama '+esc(p.cama)+', '+esc(p.nombre)+'">'+h+'</article>';
+  }
+  function fin(){
+    var L = lista(), f = L.filter(function(p){return !visto[p.cama];});
+    return '<div class="fin"><h3>'+(f.length?"Faltan "+f.length+" de ver":"Pase completo")+'</h3><p>'+(f.length?"Toca una cama para ir directo.":"Viste a los "+L.length+". Lo que nació en el pase ya está en los pendientes del piso.")+'</p>'+
+      (f.length?'<ul>'+f.map(function(p){return '<li data-ir="'+P.indexOf(p)+'"><span>'+esc(p.cama)+'</span>'+esc(p.nombre)+'</li>';}).join("")+'</ul>':'')+'</div>';
+  }
+  function pintar(mantener){
+    var L = lista(), x = mantener ? carr.scrollLeft : 0;
+    carr.innerHTML = L.map(tarjeta).join("") + fin();
+    pts.innerHTML = L.map(function(p, n){
+      return '<button type="button" role="tab" aria-label="Cama '+esc(p.cama)+(visto[p.cama]?", visto":"")+'" class="'+(visto[p.cama]?"v ":"")+(p.grave?"g ":"")+(n===i?"aq":"")+'" data-n="'+n+'"><u></u></button>';
+    }).join("");
+    carr.scrollLeft = x;
+    cuenta();
+    document.getElementById("hoja-quien").style.display = rol === "residente" ? "none" : "";
+    document.getElementById("prio").style.display = rol === "jefe" ? "" : "none";
+  }
+  function cuenta(){
+    var L = lista(), f = L.filter(function(p){return !visto[p.cama];}).length;
+    document.getElementById("cta-n").textContent = i >= L.length ? "Fin" : (i+1)+" de "+L.length;
+    document.getElementById("cta-f").textContent = f ? "faltan "+f+" de ver" : "todos vistos";
+    document.getElementById("cta-filtro").textContent = rol === "base" ? "mis pacientes" : "todo el piso";
+    document.getElementById("ant").disabled = i === 0;
+    document.getElementById("sig").disabled = i >= L.length;
+    document.getElementById("b-visto").textContent = i >= L.length ? "Terminar" : (L[i] && visto[L[i].cama] ? "Siguiente ›" : "Visto ›");
+    document.getElementById("b-pend").disabled = i >= L.length;
+    pts.querySelectorAll("button").forEach(function(b, n){ b.classList.toggle("aq", n === i); });
+  }
+  function ir(n, sinAnim){
+    var L = lista(); n = Math.max(0, Math.min(L.length, n));
+    var el = carr.children[n]; if (!el) return;
+    carr.scrollTo({ left: el.offsetLeft - (carr.clientWidth - el.clientWidth)/2, behavior: (reducido || sinAnim) ? "auto" : "smooth" });
+  }
+  var espera = null;
+  carr.addEventListener("scroll", function(){
+    if (espera) return;
+    espera = requestAnimationFrame(function(){
+      espera = null;
+      var c = carr.scrollLeft + carr.clientWidth/2, mejor = 0, d = 1e9;
+      for (var n = 0; n < carr.children.length; n++){
+        var el = carr.children[n], m = Math.abs(el.offsetLeft + el.clientWidth/2 - c);
+        if (m < d){ d = m; mejor = n; }
+      }
+      if (mejor !== i){ i = mejor; cuenta(); }
+    });
+  }, { passive:true });
+  function hora(){ var d = new Date(); return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2); }
+  function marcarVisto(){
+    var L = lista();
+    if (i >= L.length){ ir(0); return; }
+    if (!visto[L[i].cama]) visto[L[i].cama] = hora();
+    var n = i; pintar(true); i = n; cuenta(); ir(n+1);
+  }
+  document.getElementById("b-visto").addEventListener("click", marcarVisto);
+  document.getElementById("ant").addEventListener("click", function(){ ir(i-1); });
+  document.getElementById("sig").addEventListener("click", function(){ ir(i+1); });
+  pts.addEventListener("click", function(e){ var b = e.target.closest("button"); if (b) ir(+b.getAttribute("data-n")); });
+  carr.addEventListener("click", function(e){
+    var s = e.target.closest("[data-si]"), d = e.target.closest("[data-des]"), g = e.target.closest("[data-ir]");
+    if (s){ sigue[s.getAttribute("data-si")] = 1; pintar(true); }
+    else if (d){ delete sigue[d.getAttribute("data-des")]; pintar(true); }
+    else if (g){ var p = P[+g.getAttribute("data-ir")]; ir(lista().indexOf(p)); }
+  });
+  demo.addEventListener("keydown", function(e){
+    if (e.target.closest("#hoja")) { if (e.key === "Escape") cerrar(); return; }
+    if (e.key === "ArrowRight"){ e.preventDefault(); ir(i+1); }
+    else if (e.key === "ArrowLeft"){ e.preventDefault(); ir(i-1); }
+    else if (e.key === "v" || e.key === "V"){ marcarVisto(); }
+    else if (e.key === "p" || e.key === "P"){ abrir(); }
+    else if (e.key === "Escape"){ cerrar(); }
+  });
+  document.querySelectorAll("#rol button").forEach(function(b){
+    b.addEventListener("click", function(){
+      rol = b.getAttribute("data-rol"); i = 0;
+      document.querySelectorAll("#rol button").forEach(function(o){ o.setAttribute("aria-pressed", String(o === b)); });
+      pintar(false);
+    });
+  });
+
+  /* Hoja «Nuevo pendiente» */
+  var capa = document.getElementById("capa"), agregados = 0, para = "Quien lo tome";
+  function abrir(){
+    var L = lista(); if (i >= L.length) return;
+    agregados = 0;
+    document.getElementById("hoja-t").textContent = "Nuevo pendiente · cama " + L[i].cama;
+    document.getElementById("hecho-l").textContent = "";
+    document.querySelectorAll("#tipos .o").forEach(function(o){ o.classList.remove("sel"); o.textContent = o.textContent.replace(/^✓ /,""); });
+    capa.classList.add("abierta");
+  }
+  function cerrar(){ capa.classList.remove("abierta"); }
+  document.getElementById("b-pend").addEventListener("click", abrir);
+  document.getElementById("velo").addEventListener("click", cerrar);
+  document.getElementById("hoja-cerrar").addEventListener("click", cerrar);
+  document.getElementById("quien").addEventListener("click", function(e){
+    var b = e.target.closest(".o"); if (!b) return;
+    if (b.id === "prio"){ b.classList.toggle("sel"); return; }
+    document.querySelectorAll("#quien .o:not(#prio)").forEach(function(o){ o.classList.toggle("sel", o === b); });
+    para = b.firstChild.textContent.trim();
+  });
+  document.getElementById("tipos").addEventListener("click", function(e){
+    var b = e.target.closest(".o"); if (!b || b.classList.contains("sel")) return;
+    var L = lista(), k = L[i].cama, t = b.textContent;
+    b.classList.add("sel"); b.textContent = "✓ " + t; agregados++;
+    var quien = rol === "residente" ? "nadie lo tiene" : (para === "Quien lo tome" ? "a quien lo tome" : "para " + para);
+    var prio = rol === "jefe" && document.getElementById("prio").classList.contains("sel");
+    (nuevos[k] = nuevos[k] || []).unshift([prio ? "r" : "n", t, "Nació en este pase · " + quien + (prio ? " · prioritario" : ""), "Pedir"]);
+    document.getElementById("hecho-l").textContent = agregados + (agregados === 1 ? " agregado" : " agregados") + (rol === "residente" ? "" : " · " + quien) + " · Deshacer";
+    var n = i; pintar(true); i = n; cuenta();
+  });
+  pintar(false);
+
+  /* ── Secciones plegadas ── */
+  var cont = document.getElementById("plegables");
+  cont.addEventListener("click", function(e){
+    var b = e.target.closest(".plg > button"); if (!b) return;
+    var s = b.parentNode, a = s.getAttribute("data-abierta") === "si";
+    s.setAttribute("data-abierta", a ? "no" : "si");
+    b.setAttribute("aria-expanded", String(!a));
+  });
+  document.getElementById("fabrica").addEventListener("click", function(){
+    cont.querySelectorAll(".plg").forEach(function(s, n){
+      s.setAttribute("data-abierta", n === 0 ? "si" : "no");
+      s.firstElementChild.setAttribute("aria-expanded", String(n === 0));
+    });
+  });
+})();
+</script>
+</body>
+</html>
