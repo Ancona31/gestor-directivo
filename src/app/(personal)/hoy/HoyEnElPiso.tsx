@@ -1397,7 +1397,7 @@ function Contenido({
                     r.faltanteEnAlerta ? "font-bold text-naranja-texto" : "text-texto-secundario",
                   )}
                 >
-                  {duracionCorta(r.pelotaDesde ?? r.desde, ahoraLectura)}
+                  {haceCuanto(r.pelotaDesde ?? r.desde, ahoraLectura)}
                 </span>
                 <Icono
                   nombre="chevron-derecha"

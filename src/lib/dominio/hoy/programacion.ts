@@ -214,7 +214,7 @@ export function lesFaltaAlgo(
       ),
       ruta: rutaProgramar({ estancia_id: f.estancia_id, pendiente_id: p.pendiente_id }),
       ...(pelota
-        ? camposPelota(pelota, ahora)
+        ? { ...camposPelota(pelota, ahora), ...(pelota.tipo ? {} : { detalle: texto }) }
         : {
             pelota: "residente" as const,
             grupo: GRUPO_PELOTA.residente,
