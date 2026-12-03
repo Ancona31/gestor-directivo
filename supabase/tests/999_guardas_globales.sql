@@ -555,6 +555,13 @@ begin
     -- Programar sin pregunta: «Algo lo detiene» (0451).
     ('app.fn_detener_programar(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_quitar_detencion(uuid)', '{authenticated}'),
+    -- Pase de visita: «Visto», su «Deshacer» y la lectura del pase (0480).
+    ('app.fn_pase_visto(uuid, text, uuid)', '{authenticated}'),
+    ('app.fn_pase_anular_visto(uuid)', '{authenticated}'),
+    ('app.pase_de_visita()', '{authenticated}'),
+    ('app.pase_de_visita_en(timestamptz)', '{}'),
+    ('app.pase_vistos_de(uuid)', '{authenticated}'),
+    ('app.pase_visto_solo_anular()', '{}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
     ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),

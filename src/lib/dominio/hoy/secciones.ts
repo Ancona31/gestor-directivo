@@ -515,13 +515,15 @@ export function resumenPendientes(
 
 /**
  * «3 ingresos · 2 de 5 cirugías realizadas»; la cuenta es la letra de la guardia. Rojo si la
- * entrega no se hizo y quien mira la puede ver (el jefe y esa guardia).
+ * entrega no se hizo y quien mira la puede ver (el jefe y esa guardia). Con la línea del pase de
+ * visita adentro (solo el jefe, p2), «pase 3 de 38 vistos» toma el tercer lugar.
  */
 export function resumenGuardia(g: {
   letra: string | null;
   ingresos: number;
   cirugias: { programadas: number; realizadas: number; porOperar: number };
   noSeEntrego: { guardia: string } | null;
+  pase?: { vistos: number; total: number } | null;
 }): ResumenSeccion {
   const rojas = g.noSeEntrego ? [`no se entregó la guardia ${g.noSeEntrego.guardia}`] : [];
   const grises = [
@@ -529,6 +531,7 @@ export function resumenGuardia(g: {
     g.cirugias.programadas
       ? `${g.cirugias.realizadas} de ${plural(g.cirugias.programadas, "cirugía realizada", "cirugías realizadas")}`
       : "sin cirugías hoy",
+    g.pase ? `pase ${g.pase.vistos} de ${g.pase.total} vistos` : null,
     g.cirugias.porOperar ? `${g.cirugias.porOperar} por operar` : null,
   ].filter((x): x is string => Boolean(x));
   return {

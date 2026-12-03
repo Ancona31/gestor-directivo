@@ -225,6 +225,17 @@ export interface PropsHoy {
   /** Prioritarios del jefe activos, como los ve quien mira (0380). */
   prioritarios?: LecturaPrioritarios;
   /**
+   * Pase de visita (p2), armado en el servidor: el botón de la barra, «Continuar en la 305» arriba
+   * y, para el jefe, la línea «Pase de hoy» en «Cómo va la guardia». Aquí solo se colocan.
+   */
+  pase?: {
+    acceso?: ReactNode;
+    continuar?: ReactNode;
+    guardia?: ReactNode;
+    /** Las cifras de `guardia`, para que la línea plegada de la sección diga lo mismo. */
+    guardiaCifras?: { vistos: number; total: number } | null;
+  };
+  /**
    * Quién mira, para recordar en ESTE aparato qué secciones deja abiertas («jefe:<id>» o
    * «personal:<id>»; nunca sale del aparato). null: no se recuerda.
    */
@@ -270,6 +281,7 @@ function Contenido({
   antiguos,
   programados = { total: 0, dias: [] },
   prioritarios = SIN_PRIORITARIOS,
+  pase,
   usuario = null,
 }: PropsHoy) {
   const piso = usePiso();
@@ -1780,6 +1792,7 @@ function Contenido({
           porOperar: hoy.cirugias_hoy.por_operar,
         },
         noSeEntrego: noSeEntrego ? { guardia: noSeEntrego.laCierra } : null,
+        pase: pase?.guardia ? (pase.guardiaCifras ?? null) : null,
       })}
     >
       <div className={clases(TARJETA, "flex flex-col")}>
@@ -1848,6 +1861,12 @@ function Contenido({
             />
           </div>
         </div>
+        {pase?.guardia ? (
+          <>
+            <div className="mx-4 h-px bg-separador lg:mx-3" />
+            {pase.guardia}
+          </>
+        ) : null}
       </div>
     </SeccionPlegable>
   );
@@ -2135,6 +2154,7 @@ function Contenido({
           acciones={
             <>
               {miAcceso ? <EnlaceMiAcceso /> : null}
+              {pase?.acceso}
               {entregaVisible ? (
                 <EnlaceTransicion
                   data-acceso-entrega=""
@@ -2170,6 +2190,7 @@ function Contenido({
           <ProveedorPlegado value={plegado}>
             <div className="flex flex-col gap-2.5 pb-8 lg:gap-3">
               <AvisoSesionVencida esJefe={esJefe} />
+              {pase?.continuar}
               {/* Prioritarios del jefe (0380): franja fija arriba de todo. Si a quien mira le toca
                 uno, la franja ES la tarjeta «Ahora» (escalón 1, un solo botón relleno); si no, es
                 una línea que informa y la tarjeta «Ahora» sigue con su escalera. */}

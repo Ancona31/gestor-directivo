@@ -1,0 +1,44 @@
+"use client";
+
+/**
+ * Pastilla flotante «Pase de visita · cama 305 · Volver» (propuesta §2.1 y §2.7): al salir del
+ * pase hacia el censo, un embudo o cualquier pantalla del piso, un toque regresa a la misma
+ * tarjeta. Vive en el marco del personal; no se ve dentro del pase ni fuera del piso.
+ */
+import { usePathname } from "next/navigation";
+import { EnlaceTransicion, Icono } from "@/componentes/ui";
+import { olvidarRetorno, useRetorno } from "./retorno";
+
+const DEL_PISO = /^\/(hoy|censo)(\/|$)/;
+
+export function PastillaPase() {
+  const ruta = usePathname();
+  const r = useRetorno();
+  if (!r || !ruta || ruta.startsWith("/hoy/pase") || !DEL_PISO.test(ruta)) return null;
+  return (
+    <div
+      data-pastilla-pase=""
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-[29] flex justify-center px-4 md:bottom-5 md:pl-[16rem] lg:pl-[18.5rem]"
+    >
+      <div className="vidrio vidrio-menu pointer-events-auto flex items-center gap-1 rounded-full py-1 pr-1 pl-3.5 shadow-[0_10px_30px_-12px_var(--sombra-2)]">
+        <span className="text-pie text-texto-secundario">
+          Pase de visita · <b className="text-texto tabular-nums">{r.cama}</b>
+        </span>
+        <EnlaceTransicion
+          href={r.href}
+          className="boton-resorte inline-flex h-8 items-center gap-1 rounded-full bg-acento-solido px-3 text-pie font-semibold text-sobre-acento"
+        >
+          Volver
+        </EnlaceTransicion>
+        <button
+          type="button"
+          aria-label="Quitar el acceso al pase"
+          onClick={olvidarRetorno}
+          className="boton-resorte inline-flex size-8 items-center justify-center rounded-full text-texto-terciario"
+        >
+          <Icono nombre="cruz" tamano={13} grosor={2.4} />
+        </button>
+      </div>
+    </div>
+  );
+}

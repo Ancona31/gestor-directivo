@@ -1,0 +1,606 @@
+/**
+ * Pase de visita (propuesta docs/propuestas/pase-de-visita-modo-pendientes-y-secciones.md §2;
+ * decisiones del 3 dic, docs/decisiones/2026-12-03-cierre-de-piso.md): lo que se decide sin
+ * pantalla. Qué pacientes y en qué orden, qué renglones caben en la tarjeta, qué botón lleva cada
+ * pendiente según quién mira, la franja «Le falta», los cinco laboratorios, «Lo último» y dónde
+ * se retoma. Puro: los instantes entran como ISO y la zona la manda la base (la de la unidad).
+ */
+import {
+  EMBUDO_DE_PENDIENTE,
+  ETIQUETA_DECISION,
+  ETIQUETA_PENDIENTE,
+  PENDIENTES_PROTOCOLO,
+  PREGUNTA_DE_PENDIENTE,
+  alertasLaboratorio,
+  cierreDe,
+  esPendienteDeDiagnostico,
+  recomendacionesDe,
+  tiempoDe,
+  type DecisionPendiente,
+  type EstudioLab,
+  type FilaCenso,
+  type PendienteAbierto,
+  type SiguientePaso,
+  type TipoPendiente,
+} from "@/lib/dominio/censo";
+import { paredEnZona } from "@/lib/dominio/fechas";
+import { LAB } from "@/lib/dominio/laboratorios";
+
+// ── Lectura de la base (app.pase_de_visita, 0480) ──────────────────────────────
+export interface VistoPase {
+  id: string;
+  estancia_id: string;
+  persona_id: string;
+  /** Nombre de quien lo marcó (null si ya no está en la plantilla). */
+  nombre: string | null;
+  visto_en: string;
+  /** Lo marcó quien mira. */
+  mio: boolean;
+}
+
+/** Uno de los dos hechos más recientes de un paciente: un pendiente cerrado o un visto. */
+export interface HechoPase {
+  estancia_id: string;
+  en: string;
+  clase: "pendiente" | "visto";
+  tipo: TipoPendiente | null;
+  descripcion: string | null;
+  decision: DecisionPendiente | null;
+  por: string | null;
+}
+
+export interface LecturaPase {
+  /** Día de guardia del servicio (AAAA-MM-DD). */
+  fecha: string;
+  generado_en: string;
+  /** Zona IANA de la unidad (la hora de pared con la que se dice «Hoy 08:12»). */
+  zona: string | null;
+  /** Id de personal de quien mira (también el jefe con su cuenta). */
+  yo: string | null;
+  /** Vistos de hoy del servicio, de todos, en el orden en que se marcaron. */
+  vistos: VistoPase[];
+  /** Primer visto de hoy de quien mira; null si hoy no ha empezado. */
+  mi_inicio: string | null;
+  /** Pendientes que agregó a mano quien mira desde su primer visto de hoy. */
+  agregados: number;
+  /** Pacientes vistos hoy por alguien del servicio. */
+  vistos_servicio: number;
+  /** Pendientes agregados a mano hoy en el servicio. */
+  agregados_servicio: number;
+  ultimos: HechoPase[];
+  /** Pacientes que ya estaban ayer y nadie vio en el pase de ayer. */
+  ayer_sin_ver: string[];
+  hubo_pase_ayer: boolean;
+}
+
+export const LECTURA_PASE_VACIA: LecturaPase = {
+  fecha: "",
+  generado_en: "",
+  zona: null,
+  yo: null,
+  vistos: [],
+  mi_inicio: null,
+  agregados: 0,
+  vistos_servicio: 0,
+  agregados_servicio: 0,
+  ultimos: [],
+  ayer_sin_ver: [],
+  hubo_pase_ayer: false,
+};
+
+const texto = (x: unknown): string | null => (typeof x === "string" && x ? x : null);
+const numero = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) ? x : 0);
+const lista = (x: unknown): Record<string, unknown>[] =>
+  Array.isArray(x)
+    ? x.filter((y): y is Record<string, unknown> => !!y && typeof y === "object")
+    : [];
+
+/** El jsonb de `app.pase_de_visita()` tal como llega, con sus vacíos rellenos. */
+export function leerLecturaPase(crudo: unknown): LecturaPase {
+  if (!crudo || typeof crudo !== "object") return LECTURA_PASE_VACIA;
+  const c = crudo as Record<string, unknown>;
+  return {
+    fecha: texto(c.fecha) ?? "",
+    generado_en: texto(c.generado_en) ?? "",
+    zona: texto(c.zona),
+    yo: texto(c.yo),
+    vistos: lista(c.vistos).flatMap((v) => {
+      const id = texto(v.id);
+      const estancia = texto(v.estancia_id);
+      const en = texto(v.visto_en);
+      if (!id || !estancia || !en) return [];
+      return [
+        {
+          id,
+          estancia_id: estancia,
+          persona_id: texto(v.persona_id) ?? "",
+          nombre: texto(v.nombre),
+          visto_en: en,
+          mio: v.mio === true,
+        },
+      ];
+    }),
+    mi_inicio: texto(c.mi_inicio),
+    agregados: numero(c.agregados),
+    vistos_servicio: numero(c.vistos_servicio),
+    agregados_servicio: numero(c.agregados_servicio),
+    ultimos: lista(c.ultimos).flatMap((u) => {
+      const estancia = texto(u.estancia_id);
+      const en = texto(u.en);
+      if (!estancia || !en) return [];
+      return [
+        {
+          estancia_id: estancia,
+          en,
+          clase: u.clase === "visto" ? ("visto" as const) : ("pendiente" as const),
+          tipo: texto(u.tipo) as TipoPendiente | null,
+          descripcion: texto(u.descripcion),
+          decision: texto(u.decision) as DecisionPendiente | null,
+          por: texto(u.por),
+        },
+      ];
+    }),
+    ayer_sin_ver: Array.isArray(c.ayer_sin_ver)
+      ? c.ayer_sin_ver.filter((x): x is string => typeof x === "string")
+      : [],
+    hubo_pase_ayer: c.hubo_pase_ayer === true,
+  };
+}
+
+// ── Pacientes del pase ─────────────────────────────────────────────────────────
+/** Lo que el pase necesita de cada paciente del censo (`PacienteDelCenso` lo cumple). */
+export type PacientePase = Pick<
+  FilaCenso,
+  | "estancia_id"
+  | "cama"
+  | "espera_cama"
+  | "grave"
+  | "grave_motivo"
+  | "medico_tratante"
+  | "pendientes"
+  | "labs"
+  | "vigencia_labs"
+  | "valoraciones"
+  | "comorbilidades"
+> & {
+  paciente: { nombre: string };
+  siguientePaso: SiguientePaso;
+  pendientesTexto: string[];
+};
+
+export type FiltroPase = "todos" | "mios" | "faltan";
+
+/** Vistos de hoy por paciente: el de quien mira y los de los demás. */
+export interface VistosDe {
+  mio: VistoPase | null;
+  otros: VistoPase[];
+}
+
+export function vistosPorPaciente(vistos: readonly VistoPase[]): Map<string, VistosDe> {
+  const m = new Map<string, VistosDe>();
+  for (const v of vistos) {
+    const x = m.get(v.estancia_id) ?? { mio: null, otros: [] };
+    if (v.mio) x.mio = x.mio ?? v;
+    else x.otros.push(v);
+    m.set(v.estancia_id, x);
+  }
+  return m;
+}
+
+/** ¿Espera cama (urgencias, recuperación, otro lugar) o no tiene cama? Va al final. */
+const sinCama = (p: Pick<PacientePase, "cama" | "espera_cama">) => !p.cama || !!p.espera_cama;
+
+/**
+ * Orden del pase (§2.3): el del censo (por cama), con los que esperan cama al final, juntos. El
+ * censo ya llega así; esto solo lo garantiza sin reordenar lo demás (orden estable).
+ */
+export function ordenPase<P extends Pick<PacientePase, "cama" | "espera_cama">>(
+  pacientes: readonly P[],
+): P[] {
+  return [...pacientes.filter((p) => !sinCama(p)), ...pacientes.filter(sinCama)];
+}
+
+/**
+ * Las cifras de la línea del jefe en «Cómo va la guardia» («Pase de hoy: 35 de 38 vistos · 21
+ * pendientes nuevos»). Una sola fuente para la línea y para el resumen de la sección plegada (S1),
+ * así la línea plegada dice lo mismo que hay adentro.
+ */
+export function cifrasPaseGuardia(
+  lectura: Pick<LecturaPase, "vistos_servicio" | "agregados_servicio">,
+  pacientes: readonly unknown[],
+): { vistos: number; total: number; agregados: number } {
+  return {
+    vistos: lectura.vistos_servicio,
+    total: pacientes.length,
+    agregados: lectura.agregados_servicio,
+  };
+}
+
+/** ¿Es paciente de quien mira? (su médico tratante, como «Mis pacientes» del censo). */
+export function esMio(p: Pick<PacientePase, "medico_tratante">, yo: string | null | undefined) {
+  return !!yo && p.medico_tratante?.id === yo;
+}
+
+/**
+ * Los pacientes de un filtro, en el orden del pase. «Faltan de ver» son los que quien mira no ha
+ * visto hoy; `congelados` (los que faltaban al elegir el filtro) evita que la tarjeta recién vista
+ * desaparezca bajo el dedo: se van al volver a elegir el filtro.
+ */
+export function filtrarPase<P extends PacientePase>(
+  pacientes: readonly P[],
+  filtro: FiltroPase,
+  o: { yo: string | null; vistoPorMi: (id: string) => boolean; congelados?: ReadonlySet<string> },
+): P[] {
+  const orden = ordenPase(pacientes);
+  if (filtro === "mios") return orden.filter((p) => esMio(p, o.yo));
+  if (filtro === "faltan")
+    return orden.filter((p) =>
+      o.congelados ? o.congelados.has(p.estancia_id) : !o.vistoPorMi(p.estancia_id),
+    );
+  return orden;
+}
+
+/** Filtro con el que abre: el médico de base, en «Mis pacientes» si tiene alguno. */
+export function filtroInicial(
+  rol: "jefe" | "medico_base" | "residente" | null,
+  pedido: string | null | undefined,
+  misPacientes: number,
+): FiltroPase {
+  if (pedido === "todos" || pedido === "faltan") return pedido;
+  if (pedido === "mios") return misPacientes > 0 ? "mios" : "todos";
+  return rol === "medico_base" && misPacientes > 0 ? "mios" : "todos";
+}
+
+// ── Pendientes de la tarjeta ───────────────────────────────────────────────────
+const instante = (x?: string | null) => (x ? Date.parse(x) : Number.POSITIVE_INFINITY);
+
+/**
+ * Los que más mueven al paciente primero (§2.4.7). Mientras no exista el motor del modo
+ * pendientes (M1), el criterio es: prioritarios del jefe, luego los del protocolo prequirúrgico,
+ * luego el más antiguo. ENGANCHE M1: cambiar este orden por el del motor.
+ */
+export function ordenarPendientes<
+  T extends Pick<PendienteAbierto, "tipo" | "prioritario" | "nacio_en" | "creado_en">,
+>(pendientes: readonly T[]): T[] {
+  const peso = (x: T) => (x.prioritario ? 0 : PENDIENTES_PROTOCOLO.includes(x.tipo) ? 1 : 2);
+  return pendientes
+    .map((x, i) => ({ x, i }))
+    .sort(
+      (a, b) =>
+        peso(a.x) - peso(b.x) ||
+        instante(a.x.nacio_en ?? a.x.creado_en) - instante(b.x.nacio_en ?? b.x.creado_en) ||
+        a.i - b.i,
+    )
+    .map(({ x }) => x);
+}
+
+/**
+ * Cuántos renglones de pendientes caben sin desplazar (§2.4.7): tres; dos si la franja lleva
+ * recomendaciones; uno si está «Sin actualizar hoy».
+ */
+export function cupoPendientes(o: { conRecomendaciones: boolean; sinActualizar: boolean }) {
+  return o.sinActualizar ? 1 : o.conRecomendaciones ? 2 : 3;
+}
+
+export function pendientesDeTarjeta<
+  T extends Pick<PendienteAbierto, "tipo" | "prioritario" | "nacio_en" | "creado_en">,
+>(pendientes: readonly T[], cupo: number): { visibles: T[]; mas: number } {
+  const orden = ordenarPendientes(pendientes);
+  return { visibles: orden.slice(0, cupo), mas: Math.max(0, orden.length - cupo) };
+}
+
+export type RolPase = "jefe" | "medico_base" | "residente" | null;
+
+/**
+ * El botón de un renglón (§2.2 y §2.5). `como`:
+ * - "embudo": se resuelve en su pantalla (`ruta`), para todos.
+ * - "asignar": el médico de base y el jefe asignan (decisiones 3 y 5 del 3 dic); la hoja es la
+ *   de la ficha (`piso.resolver`).
+ * - "diagnostico": el residente lo resuelve corrigiendo el diagnóstico.
+ * - "resolver": el ciclo del pendiente (imprimir, recabar, capturar, contestar, hecho).
+ */
+export function accionDeRenglon(
+  x: Pick<PendienteAbierto, "tipo" | "solicitud">,
+  rol: RolPase,
+  estanciaId: string,
+): { etiqueta: string; como: "embudo" | "asignar" | "diagnostico" | "resolver"; ruta?: string } {
+  const embudo = EMBUDO_DE_PENDIENTE[x.tipo];
+  if (embudo)
+    return {
+      etiqueta: embudo.etiqueta,
+      como: "embudo",
+      ruta: `/censo/${estanciaId}/${embudo.embudo}`,
+    };
+  if (rol === "jefe" || rol === "medico_base") return { etiqueta: "Asignar", como: "asignar" };
+  if (esPendienteDeDiagnostico(x.tipo)) return { etiqueta: "Corregir", como: "diagnostico" };
+  if (PREGUNTA_DE_PENDIENTE[x.tipo]) return { etiqueta: "Contestar", como: "resolver" };
+  const tiempo = tiempoDe(x);
+  if (tiempo === "pedir") return { etiqueta: "Imprimir", como: "resolver" };
+  if (tiempo === "recabar") {
+    const cierre = cierreDe(x.tipo);
+    return {
+      etiqueta: cierre === "laboratorios" || cierre === "valoracion" ? "Capturar" : "Recabar",
+      como: "resolver",
+    };
+  }
+  return { etiqueta: "Hecho", como: "resolver" };
+}
+
+/** Punto del renglón (maqueta `.pr i`): rojo prioritario, contorno naranja si ya va en «recabar». */
+export function marcaRenglon(
+  x: Pick<PendienteAbierto, "tipo" | "solicitud" | "prioritario">,
+): "prioritario" | "en_curso" | "abierto" {
+  if (x.prioritario) return "prioritario";
+  return tiempoDe(x) === "recabar" ? "en_curso" : "abierto";
+}
+
+// ── Franja «Le falta» (hasta que exista «Quién tiene la pelota») ─────────────
+export type TonoFranja = "rojo" | "naranja" | "acento" | "verde" | "gris";
+
+export interface Franja {
+  tono: TonoFranja;
+  /** Rótulo chico: «Le falta», «Sigue», «Listo para programar». */
+  rotulo: string;
+  titulo: string;
+  detalle: string | null;
+  /** Recomendaciones escritas de VPO/VPA si está listo con recomendaciones (dos renglones). */
+  recomendaciones: string | null;
+}
+
+/**
+ * ENGANCHE «Quién tiene la pelota» (valoraciones, entrega 6): cuando la base sepa de quién es el
+ * siguiente movimiento (nosotros, otro servicio, jefatura, nadie), esta función lo devuelve y la
+ * franja lo dice tal cual. Hoy no existe: devuelve null y la franja cae a «Le falta», que sale del
+ * siguiente paso y del semáforo que ya calcula el censo.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- el enganche ya recibe al paciente
+export function pelotaDe(_p: PacientePase): Franja | null {
+  return null;
+}
+
+const sinPrefijo = (t: string | null) => (t ? t.replace(/^Falta:\s*/, "") : null);
+
+export function franjaDe(p: PacientePase): Franja {
+  const pelota = pelotaDe(p);
+  if (pelota) return pelota;
+  const paso = p.siguientePaso;
+  const recs = recomendacionesDe(p.valoraciones);
+  const recomendaciones = recs.length
+    ? recs.map((r) => `${r.titulo.split(" ·")[0]}: ${r.texto ?? "sin texto capturado"}`).join(" · ")
+    : null;
+  if (p.grave)
+    return {
+      tono: "rojo",
+      rotulo: "Grave",
+      titulo: p.grave_motivo ?? "Grave",
+      detalle: paso.accionable ? paso.texto : null,
+      recomendaciones: null,
+    };
+  switch (paso.accion) {
+    case "completar_protocolo":
+    case "resolver_impedimento":
+      return {
+        tono: "naranja",
+        rotulo: "Le falta",
+        titulo: sinPrefijo(paso.detalle) ?? paso.texto,
+        detalle: paso.texto,
+        recomendaciones: null,
+      };
+    case "programar":
+      return paso.texto === "Completar protocolo"
+        ? {
+            tono: "naranja",
+            rotulo: "Le falta",
+            titulo: sinPrefijo(paso.detalle) ?? paso.texto,
+            detalle: "Para programar",
+            recomendaciones: null,
+          }
+        : {
+            tono: "acento",
+            rotulo: paso.texto,
+            titulo: paso.detalle ?? "Espera la fecha",
+            detalle: null,
+            recomendaciones,
+          };
+    case "actualizar_hoy":
+      return {
+        tono: "naranja",
+        rotulo: "Sigue",
+        titulo: paso.texto,
+        detalle: paso.detalle,
+        recomendaciones: null,
+      };
+    case "resolver_pendientes":
+      return {
+        tono: "acento",
+        rotulo: "Sigue",
+        titulo: paso.texto.replace(/^Resolver: /, ""),
+        detalle: paso.detalle !== "Un toque para resolverlo" ? paso.detalle : null,
+        recomendaciones: null,
+      };
+    case "marcar_salida":
+    case "egresar":
+      return {
+        tono: "verde",
+        rotulo: "Sigue",
+        titulo: paso.texto,
+        detalle: paso.detalle,
+        recomendaciones: null,
+      };
+    case "esperar_cirugia":
+    case "esperar_prealta":
+      return {
+        tono: "gris",
+        rotulo: "En espera",
+        titulo: paso.texto,
+        detalle: paso.detalle,
+        recomendaciones,
+      };
+    default:
+      return {
+        tono: "verde",
+        rotulo: "Al corriente",
+        titulo: "Nada pendiente",
+        detalle: paso.detalle,
+        recomendaciones,
+      };
+  }
+}
+
+// ── Laboratorios clave ─────────────────────────────────────────────────────────
+/**
+ * Los cinco de la tarjeta (§2.4.6). La propuesta pide Hb, leucocitos, plaquetas, glucosa y
+ * creatinina; el censo solo captura Hb, TP, plaquetas, glucosa y TSH como fijos (leucocitos y
+ * creatinina no existen como laboratorio fijo): se muestran los que hay (pregunta abierta a Ángel).
+ */
+export const LABS_CLAVE: readonly EstudioLab[] = ["hb", "tp", "plaquetas", "glucosa", "tsh"];
+
+export interface LabClave {
+  clave: EstudioLab;
+  etiqueta: string;
+  /** «13.1», «236 mil», «—» sin valor. */
+  valor: string;
+  fuera: boolean;
+  falta: boolean;
+}
+
+function valorLab(clave: EstudioLab, v: number): string {
+  if (clave === "plaquetas") return v >= 1000 ? `${Math.round(v / 1000)}k` : String(v);
+  return Number.isInteger(v) ? String(v) : v.toLocaleString("es-MX", { maximumFractionDigits: 1 });
+}
+
+export function labsClave(p: Pick<PacientePase, "labs">): LabClave[] {
+  const alertas = new Set(alertasLaboratorio(p.labs ?? {}).map((a) => a.estudio));
+  return LABS_CLAVE.map((clave) => {
+    const m = p.labs?.[clave] ?? null;
+    return {
+      clave,
+      etiqueta: LAB[clave].etiqueta,
+      valor: m ? valorLab(clave, m.valor) : "—",
+      fuera: !!m && alertas.has(clave),
+      falta: !m,
+    };
+  });
+}
+
+/** Toma más reciente de los cinco (para «Hoy 06:10 · …»); null sin laboratorios. */
+export function ultimaTomaLabs(p: Pick<PacientePase, "labs">): string | null {
+  let mejor: string | null = null;
+  for (const k of LABS_CLAVE) {
+    const t = p.labs?.[k]?.tomado_en;
+    if (t && (!mejor || Date.parse(t) > Date.parse(mejor))) mejor = t;
+  }
+  return mejor;
+}
+
+// ── Fechas relativas en la zona de la unidad ───────────────────────────────────
+/** «Hoy 06:40», «Ayer 13:15», «28 nov 13:15», con la hora de pared de la zona de la unidad. */
+export function cuandoCorto(iso: string, ahora: string, zona?: string | null): string {
+  const pared = paredEnZona(new Date(iso), zona);
+  const hoy = paredEnZona(new Date(ahora), zona).slice(0, 10);
+  const dia = pared.slice(0, 10);
+  const hhmm = pared.slice(11, 16);
+  const ayer = new Date(Date.parse(`${hoy}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  if (dia === hoy) return `Hoy ${hhmm}`;
+  if (dia === ayer) return `Ayer ${hhmm}`;
+  const meses = [
+    "ene",
+    "feb",
+    "mar",
+    "abr",
+    "may",
+    "jun",
+    "jul",
+    "ago",
+    "sep",
+    "oct",
+    "nov",
+    "dic",
+  ];
+  return `${Number(dia.slice(8, 10))} ${meses[Number(dia.slice(5, 7)) - 1]} ${hhmm}`;
+}
+
+/** Texto de un hecho de «Lo último»: «VPO · hecho», «Otro: … · ya no aplica», «Visto en pase de visita». */
+export function textoHecho(h: HechoPase): string {
+  if (h.clase === "visto") return "Visto en pase de visita";
+  const que =
+    !h.tipo || h.tipo === "otro" || !ETIQUETA_PENDIENTE[h.tipo]
+      ? (h.descripcion ?? "Pendiente")
+      : ETIQUETA_PENDIENTE[h.tipo];
+  const decision = h.decision ? ETIQUETA_DECISION[h.decision] : "Hecho";
+  return `${que} · ${decision.toLowerCase()}`;
+}
+
+/** Los dos hechos más recientes de un paciente, ya en texto: «Hoy 06:40 · … · Dra. Pech». */
+export function ultimosDe(
+  ultimos: readonly HechoPase[],
+  estanciaId: string,
+  ahora: string,
+  zona?: string | null,
+): string[] {
+  return ultimos
+    .filter((u) => u.estancia_id === estanciaId)
+    .sort((a, b) => Date.parse(b.en) - Date.parse(a.en))
+    .slice(0, 2)
+    .map((u) => [cuandoCorto(u.en, ahora, zona), textoHecho(u), u.por].filter(Boolean).join(" · "));
+}
+
+// ── Retomar ────────────────────────────────────────────────────────────────────
+/**
+ * Dónde se retoma (§2.7): el primer paciente sin ver (por quien mira) después del último que vio
+ * en el orden del pase; si después ya no queda, el primero sin ver desde el principio. null si ya
+ * los vio a todos.
+ */
+export function puntoDeRetorno<P extends Pick<PacientePase, "estancia_id">>(
+  orden: readonly P[],
+  vistosMios: ReadonlyMap<string, string>,
+): P | null {
+  let ultimo = -1;
+  let ultimoEn = Number.NEGATIVE_INFINITY;
+  orden.forEach((p, i) => {
+    const en = vistosMios.get(p.estancia_id);
+    if (en && Date.parse(en) >= ultimoEn) {
+      ultimoEn = Date.parse(en);
+      ultimo = i;
+    }
+  });
+  const sinVer = (p: P) => !vistosMios.has(p.estancia_id);
+  return orden.slice(ultimo + 1).find(sinVer) ?? orden.slice(0, ultimo + 1).find(sinVer) ?? null;
+}
+
+export interface ResumenPase {
+  total: number;
+  vistosPorMi: number;
+  faltan: number;
+  /** Paciente donde se retoma (null si ya terminó o no ha empezado). */
+  retomar: { estancia_id: string; cama: string | null; nombre: string; indice: number } | null;
+  empezado: boolean;
+}
+
+/** Para la tarjeta «Continuar» de Resumen de piso: solo si hoy empezó y le faltan. */
+export function resumenPase(
+  pacientes: readonly (Pick<PacientePase, "estancia_id" | "cama" | "espera_cama"> & {
+    paciente: { nombre: string };
+  })[],
+  lectura: Pick<LecturaPase, "vistos" | "mi_inicio">,
+): ResumenPase {
+  const orden = ordenPase(pacientes);
+  const mios = new Map(lectura.vistos.filter((v) => v.mio).map((v) => [v.estancia_id, v.visto_en]));
+  const vistos = orden.filter((p) => mios.has(p.estancia_id)).length;
+  const empezado = !!lectura.mi_inicio && vistos > 0;
+  const r = empezado ? puntoDeRetorno(orden, mios) : null;
+  return {
+    total: orden.length,
+    vistosPorMi: vistos,
+    faltan: orden.length - vistos,
+    empezado,
+    retomar: r
+      ? {
+          estancia_id: r.estancia_id,
+          cama: r.cama,
+          nombre: r.paciente.nombre,
+          indice: orden.indexOf(r),
+        }
+      : null,
+  };
+}

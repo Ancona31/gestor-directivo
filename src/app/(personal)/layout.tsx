@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { VigiladorSesion } from "./_acceso/VigiladorSesion";
 import { BarraSigue } from "./_piso/BarraSigue";
+import { PastillaPase } from "./hoy/pase/PastillaPase";
 
 /**
  * Todas las pantallas del personal (y la jefatura) pasan por aquí solo para el vigilante del
@@ -18,6 +19,10 @@ export default function LayoutPersonal({ children }: { children: ReactNode }) {
       </Suspense>
       <Suspense fallback={null}>
         <BarraSigue />
+      </Suspense>
+      {/* «Pase de visita · cama 305 · Volver» al salir del pase a otra pantalla del piso. */}
+      <Suspense fallback={null}>
+        <PastillaPase />
       </Suspense>
     </>
   );

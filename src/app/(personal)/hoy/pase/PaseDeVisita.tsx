@@ -1,0 +1,868 @@
+"use client";
+
+/**
+ * Pase de visita (propuesta §2; decisiones del 3 dic). Dos presentaciones de la misma tarjeta:
+ *  - teléfono (< 768 px): pantalla completa encima de las pestañas, con su barra («✕ Salir»,
+ *    «Censo»), filtros, la tira (‹ 3 de 38 · faltan 12 ›, un punto por paciente), la galería que
+ *    se desliza con el dedo (scroll-snap nativo: sigue al dedo, se acomoda sola, se interrumpe a
+ *    medio camino y rebota en los extremos) y, fijos abajo, «＋ Pendiente» y «Visto ›».
+ *  - computadora (≥ 768 px): la lista de camas y la tarjeta en grande, todo con el teclado.
+ * Teclado: ← → (↑ ↓ en la lista) cambian de paciente; V visto; P pendiente; I sigue igual; Enter
+ * abre el primer pendiente; Esc sale. Movimiento reducido: el cambio de tarjeta es instantáneo.
+ * La dirección lleva al paciente actual (`?paciente=`): «atrás» o la pastilla regresan a él.
+ */
+import { useRouter } from "next/navigation";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+import { useConsultaMedia } from "@/componentes/calendario/useConsultaMedia";
+import {
+  Boton,
+  clases,
+  ControlSegmentado,
+  EnlaceTransicion,
+  Icono,
+  Pantalla,
+} from "@/componentes/ui";
+import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
+import {
+  ETIQUETA_PENDIENTE,
+  textoEsperaCama,
+  umbralEsperaCama,
+  type TipoPendiente,
+} from "@/lib/dominio/censo";
+import {
+  esMio,
+  filtrarPase,
+  filtroInicial,
+  ultimosDe,
+  vistosPorPaciente,
+  type FiltroPase,
+  type LecturaPase,
+  type RolPase,
+} from "@/lib/dominio/pase/pase";
+import { RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
+import { crearPendienteAccion } from "../../_piso/acciones";
+import { ProveedorPiso, usePiso } from "../../_piso/contexto";
+import { AgregarPendiente, Ficha } from "../../_piso/Ficha";
+import { LimiteFicha } from "../../_piso/LimiteFicha";
+import { ANCHO_INSPECTOR, PanelFicha } from "../../_piso/PanelFicha";
+import { anularVistoAccion, marcarVistoAccion } from "./acciones";
+import { guardarRetorno, olvidarRetorno } from "./retorno";
+import { TarjetaPase, type VistoLocal } from "./TarjetaPase";
+
+export interface PropsPase {
+  censo: CensoDelDia;
+  /** null si no se pudo leer: el pase sirve igual, sin vistos de otros ni «Lo último». */
+  lectura: LecturaPase | null;
+  rol: RolPase;
+  esJefe: boolean;
+  yo: string | null;
+  pacienteInicial: string | null;
+  filtroPedido: string | null;
+}
+
+/**
+ * Cada visita al pase empieza de nuevo desde su dirección (paciente y filtro); con «atrás» o
+ * «adelante» se conserva como estaba (Next guarda la ruta oculta; patrón de EmbudoIngreso).
+ */
+export function PaseDeVisita(props: PropsPase) {
+  const { bfcacheId } = useRouter();
+  const { censo } = props;
+  return (
+    <ProveedorPiso
+      esJefe={props.esJefe}
+      rol={props.rol}
+      pacientes={censo.pacientes}
+      versionDatos={censo.generadoEn}
+      cuotaAdjuntos={{
+        archivos: censo.config.adjuntos_max_por_estancia,
+        mb: censo.config.adjuntos_mb_por_estancia,
+      }}
+      umbralAntiguedad={censo.config.alerta_pendiente_horas}
+      umbralFuera={censo.config.fuera_alerta_horas}
+      umbralEspera={umbralEsperaCama(censo.config)}
+    >
+      <PaseDeEstaVisita key={bfcacheId} {...props} />
+    </ProveedorPiso>
+  );
+}
+
+const nadaQueOir = () => () => undefined;
+
+const ETIQUETA_FILTRO: Record<FiltroPase, string> = {
+  todos: "Todo el piso",
+  mios: "Mis pacientes",
+  faltan: "Faltan de ver",
+};
+
+const cama = (p: PacienteDelCenso) =>
+  p.cama ??
+  (p.espera_cama ? textoEsperaCama(p.espera_cama).replace("Espera cama · ", "") : "Sin cama");
+
+function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedido }: PropsPase) {
+  const piso = usePiso();
+  const router = useRouter();
+  const ancho = useConsultaMedia("(min-width: 768px)");
+  const escritorio = useConsultaMedia("(min-width: 1024px)");
+  const reducido = useConsultaMedia("(prefers-reduced-motion: reduce)") === true;
+  // Teléfonos altos: más renglones de pendientes sin desplazar (la regla base es para 690 px).
+  const alto1 = useConsultaMedia("(min-height: 760px)") === true;
+  const alto2 = useConsultaMedia("(min-height: 830px)") === true;
+  const cupoExtra = (alto1 ? 1 : 0) + (alto2 ? 1 : 0);
+  const ahora = lectura?.generado_en || censo.generadoEn;
+  const zona = lectura?.zona ?? null;
+
+  // ── Vistos: los de la lectura y los marcados aquí (null = anulado aquí) ──
+  const vistos = useMemo(() => vistosPorPaciente(lectura?.vistos ?? []), [lectura]);
+  const [locales, setLocales] = useState<ReadonlyMap<string, VistoLocal | null>>(() => new Map());
+  const vistoMio = useCallback(
+    (id: string): VistoLocal | null => {
+      if (locales.has(id)) return locales.get(id) ?? null;
+      const v = vistos.get(id)?.mio;
+      return v ? { id: v.id, visto_en: v.visto_en } : null;
+    },
+    [locales, vistos],
+  );
+
+  // ── Filtro y lista ──
+  const misPacientes = useMemo(
+    () => censo.pacientes.filter((p) => esMio(p, yo)).length,
+    [censo.pacientes, yo],
+  );
+  const [filtro, setFiltro] = useState<FiltroPase>(() =>
+    filtroInicial(rol, filtroPedido, misPacientes),
+  );
+  const [congelados, setCongelados] = useState<ReadonlySet<string> | null>(() =>
+    filtro === "faltan"
+      ? new Set(censo.pacientes.filter((p) => !vistoMio(p.estancia_id)).map((p) => p.estancia_id))
+      : null,
+  );
+  const lista = useMemo(
+    () =>
+      filtrarPase(censo.pacientes, filtro, {
+        yo,
+        vistoPorMi: (id) => vistoMio(id) !== null,
+        congelados: congelados ?? undefined,
+      }),
+    [censo.pacientes, filtro, yo, vistoMio, congelados],
+  );
+  const faltan = lista.filter((p) => !vistoMio(p.estancia_id)).length;
+
+  // ── Paciente actual (lista.length = la tarjeta del final) ──
+  const [indice, setIndice] = useState(() => {
+    const i = pacienteInicial ? lista.findIndex((p) => p.estancia_id === pacienteInicial) : -1;
+    return Math.max(0, i);
+  });
+  const actual: PacienteDelCenso | null = lista[indice] ?? null;
+  const alFinal = indice >= lista.length;
+
+  // La dirección y la pastilla «Volver al pase» siguen al paciente actual.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (actual) url.searchParams.set("paciente", actual.estancia_id);
+    else url.searchParams.delete("paciente");
+    url.searchParams.set("filtro", filtro);
+    if (url.href !== window.location.href) window.history.replaceState(null, "", url.href);
+    if (actual) guardarRetorno({ href: `${url.pathname}${url.search}`, cama: cama(actual) });
+  }, [actual, filtro]);
+
+  // ── Ficha encima y «＋ Pendiente» ──
+  const [fichaDe, setFichaDe] = useState<string | null>(null);
+  const ficha = fichaDe ? (censo.pacientes.find((p) => p.estancia_id === fichaDe) ?? null) : null;
+  const [agregando, setAgregando] = useState(false);
+  const [, iniciar] = useTransition();
+  function agregarRapido(p: PacienteDelCenso, tipo: TipoPendiente) {
+    setAgregando(false);
+    iniciar(async () => {
+      const r = await crearPendienteAccion(p.estancia_id, tipo);
+      if (piso.revisar(r))
+        piso.avisar({
+          titulo: "Pendiente agregado",
+          mensaje: `${ETIQUETA_PENDIENTE[tipo]} · ${p.paciente.nombre}`,
+          icono: "mas",
+          tono: "acento",
+        });
+    });
+  }
+
+  // ── Galería del teléfono ──
+  const carril = useRef<HTMLDivElement>(null);
+  const irA = useCallback(
+    (n: number, instantaneo = false) => {
+      const destino = Math.max(0, Math.min(lista.length, n));
+      setIndice(destino);
+      const c = carril.current;
+      const el = c?.children[destino] as HTMLElement | undefined;
+      if (c && el && c.getClientRects().length > 0) {
+        c.scrollTo({
+          left: el.offsetLeft - (c.clientWidth - el.clientWidth) / 2,
+          behavior: reducido || instantaneo ? "auto" : "smooth",
+        });
+      }
+    },
+    [lista.length, reducido],
+  );
+  // Al montar la galería (o cambiar de lista), se coloca en el paciente actual sin animar.
+  const indiceRef = useRef(indice);
+  useEffect(() => {
+    indiceRef.current = indice;
+  }, [indice]);
+  const telefono = ancho === false;
+  useEffect(() => {
+    if (!telefono) return;
+    const c = carril.current;
+    const el = c?.children[indiceRef.current] as HTMLElement | undefined;
+    if (c && el) c.scrollLeft = el.offsetLeft - (c.clientWidth - el.clientWidth) / 2;
+  }, [telefono, lista]);
+  // El dedo manda: el índice sale de la posición del carril (un cálculo por cuadro).
+  useEffect(() => {
+    const c = carril.current;
+    if (!c || !telefono) return;
+    let cuadro = 0;
+    const medir = () => {
+      cuadro = 0;
+      const centro = c.scrollLeft + c.clientWidth / 2;
+      let mejor = 0;
+      let distancia = Number.POSITIVE_INFINITY;
+      for (let n = 0; n < c.children.length; n++) {
+        const el = c.children[n] as HTMLElement;
+        const d = Math.abs(el.offsetLeft + el.clientWidth / 2 - centro);
+        if (d < distancia) {
+          distancia = d;
+          mejor = n;
+        }
+      }
+      setIndice((i) => (i === mejor ? i : mejor));
+    };
+    const alDesplazar = () => {
+      if (!cuadro) cuadro = requestAnimationFrame(medir);
+    };
+    c.addEventListener("scroll", alDesplazar, { passive: true });
+    return () => {
+      c.removeEventListener("scroll", alDesplazar);
+      cancelAnimationFrame(cuadro);
+    };
+  }, [telefono, lista]);
+
+  // ── Visto ──
+  const [aviso, setAviso] = useState("");
+  const marcarVisto = useCallback(() => {
+    const p = lista[indice];
+    if (!p) {
+      irA(0);
+      return;
+    }
+    if (vistoMio(p.estancia_id)) {
+      irA(indice + 1);
+      return;
+    }
+    const en = new Date().toISOString();
+    setLocales((m) => new Map(m).set(p.estancia_id, { id: null, visto_en: en }));
+    setAviso(`Visto: ${cama(p)}, ${p.paciente.nombre}`);
+    irA(indice + 1);
+    const aparato = ancho === false ? "telefono" : ancho ? "computadora" : null;
+    iniciar(async () => {
+      const r = await marcarVistoAccion(p.estancia_id, crypto.randomUUID(), aparato).catch(
+        () => null,
+      );
+      if (r?.ok) {
+        setLocales((m) =>
+          new Map(m).set(p.estancia_id, { id: r.valor.id, visto_en: r.valor.vistoEn }),
+        );
+        return;
+      }
+      setLocales((m) => {
+        const n = new Map(m);
+        n.delete(p.estancia_id);
+        return n;
+      });
+      if (r) piso.revisar(r);
+      else
+        piso.avisar({
+          titulo: "No hubo conexión. El visto no se guardó.",
+          icono: "atencion",
+          tono: "rojo",
+        });
+    });
+  }, [lista, indice, irA, vistoMio, ancho, piso]);
+
+  const deshacerVisto = useCallback(
+    (p: PacienteDelCenso) => {
+      const v = vistoMio(p.estancia_id);
+      if (!v?.id) return;
+      const id = v.id;
+      setLocales((m) => new Map(m).set(p.estancia_id, null));
+      iniciar(async () => {
+        const r = await anularVistoAccion(id).catch(() => null);
+        if (r?.ok) {
+          setAviso(`Se deshizo el visto: ${cama(p)}`);
+          return;
+        }
+        setLocales((m) => new Map(m).set(p.estancia_id, v));
+        if (r) piso.revisar(r);
+      });
+    },
+    [vistoMio, piso],
+  );
+
+  function cambiarFiltro(f: FiltroPase) {
+    const id = actual?.estancia_id ?? null;
+    const nuevos =
+      f === "faltan"
+        ? new Set(censo.pacientes.filter((p) => !vistoMio(p.estancia_id)).map((p) => p.estancia_id))
+        : null;
+    const siguiente = filtrarPase(censo.pacientes, f, {
+      yo,
+      vistoPorMi: (x) => vistoMio(x) !== null,
+      congelados: nuevos ?? undefined,
+    });
+    setCongelados(nuevos);
+    setFiltro(f);
+    const i = id ? siguiente.findIndex((p) => p.estancia_id === id) : -1;
+    setIndice(Math.max(0, i));
+    indiceRef.current = Math.max(0, i);
+  }
+
+  function salir() {
+    olvidarRetorno();
+    router.push(RUTA_RESUMEN_PISO);
+  }
+
+  // ── Teclado ──
+  const raiz = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function alTeclear(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, select, [contenteditable='true'], dialog")) return;
+      if (document.querySelector("dialog[open]")) return;
+      if (fichaDe) return;
+      const tarjeta = () =>
+        raiz.current?.querySelector<HTMLElement>("[data-actual][data-tarjeta-pase]") ?? null;
+      const siguiente = e.key === "ArrowRight" || (ancho && e.key === "ArrowDown");
+      const anterior = e.key === "ArrowLeft" || (ancho && e.key === "ArrowUp");
+      if (siguiente || anterior) {
+        // El control segmentado usa las flechas para sí.
+        if (t?.closest("[role='radiogroup']")) return;
+        e.preventDefault();
+        irA(indice + (siguiente ? 1 : -1));
+        return;
+      }
+      const tecla = e.key.toLowerCase();
+      if (tecla === "v") {
+        e.preventDefault();
+        marcarVisto();
+      } else if (tecla === "p" && actual) {
+        e.preventDefault();
+        setAgregando(true);
+      } else if (tecla === "i") {
+        const b = tarjeta()?.querySelector<HTMLElement>("[data-sigue-igual] button");
+        if (b) {
+          e.preventDefault();
+          b.click();
+        }
+      } else if (e.key === "Enter") {
+        if (t?.closest("button, a")) return;
+        const b = tarjeta()?.querySelector<HTMLElement>("[data-renglon-accion]");
+        if (b) {
+          e.preventDefault();
+          b.click();
+        }
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        salir();
+      }
+    }
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  });
+
+  const comunTarjeta = (p: PacienteDelCenso, i: number, variante: "telefono" | "mesa") => ({
+    p,
+    vistos: vistos.get(p.estancia_id),
+    mioLocal: locales.has(p.estancia_id) ? (locales.get(p.estancia_id) ?? null) : undefined,
+    ahora,
+    zona,
+    ultimos: ultimosDe(lectura?.ultimos ?? [], p.estancia_id, ahora, zona),
+    variante,
+    actual: i === indice,
+    alAbrirFicha: () => setFichaDe(p.estancia_id),
+    alDeshacerVisto: () => deshacerVisto(p),
+    cupoExtra,
+  });
+
+  const filtros = (
+    <ControlSegmentado
+      etiqueta="Qué pacientes"
+      anchoCompleto
+      valor={filtro}
+      alCambiar={(v) => cambiarFiltro(v as FiltroPase)}
+      opciones={(["todos", "mios", "faltan"] as const)
+        .filter((f) => f !== "mios" || misPacientes > 0)
+        .map((f) => ({ valor: f, etiqueta: ETIQUETA_FILTRO[f] }))}
+    />
+  );
+
+  const vistoBoton = (clase?: string) => (
+    <Boton
+      data-visto=""
+      onClick={marcarVisto}
+      disabled={lista.length === 0}
+      className={clase}
+      aria-keyshortcuts="V"
+    >
+      {alFinal
+        ? "Volver al inicio"
+        : actual && vistoMio(actual.estancia_id)
+          ? "Siguiente ›"
+          : "Visto ›"}
+    </Boton>
+  );
+  const pendienteBoton = (clase?: string) => (
+    <Boton
+      variante="gris"
+      data-agregar-pase=""
+      onClick={() => setAgregando(true)}
+      disabled={!actual}
+      className={clase}
+      aria-keyshortcuts="P"
+    >
+      ＋ Pendiente
+    </Boton>
+  );
+
+  const fin = (
+    <FinDelPase lista={lista} vistoMio={vistoMio} alIr={(i) => irA(i)} total={lista.length} />
+  );
+
+  const vivo = (
+    <p role="status" aria-live="polite" className="sr-only">
+      {aviso}
+    </p>
+  );
+
+  // ── Teléfono: pantalla completa, encima de las pestañas ──
+  // En el servidor y al hidratar, en su lugar; ya montado, va directo al body (fuera de la escena,
+  // para que nada la desplace ni la encoja).
+  const montado = useSyncExternalStore(
+    nadaQueOir,
+    () => true,
+    () => false,
+  );
+  const pantallaTelefono =
+    ancho === true ? null : (
+      <div
+        ref={ancho === false ? raiz : undefined}
+        data-pase-telefono=""
+        className="fixed inset-0 z-[31] flex flex-col bg-fondo pt-[env(safe-area-inset-top)] md:hidden"
+      >
+        <div className="flex h-11 shrink-0 items-center justify-between px-2">
+          <button
+            type="button"
+            onClick={salir}
+            className="boton-resorte inline-flex h-11 items-center gap-1 px-2 text-cuerpo text-acento"
+          >
+            <Icono nombre="cruz" tamano={16} grosor={2.4} /> Salir
+          </button>
+          <h1 className="text-encabezado text-texto">Pase de visita</h1>
+          <EnlaceTransicion
+            href={actual ? `/censo?paciente=${actual.estancia_id}` : "/censo"}
+            className="boton-resorte inline-flex h-11 items-center px-2 text-cuerpo text-acento"
+          >
+            Censo
+          </EnlaceTransicion>
+        </div>
+        <div className="shrink-0 px-3.5 pb-2">{filtros}</div>
+        <Tira lista={lista} indice={indice} faltan={faltan} vistoMio={vistoMio} alIr={irA} />
+        <div
+          ref={carril}
+          data-carril-pase=""
+          className="flex min-h-0 flex-1 snap-x snap-mandatory gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {lista.map((p, i) => (
+            <div
+              key={p.estancia_id}
+              className="flex min-w-0 shrink-0 basis-[calc(100%-4px)] snap-center snap-always"
+            >
+              <div className="flex min-h-0 w-full flex-col [&>article]:h-full">
+                <TarjetaPase {...comunTarjeta(p, i, "telefono")} />
+              </div>
+            </div>
+          ))}
+          <div className="flex shrink-0 basis-[calc(100%-4px)] snap-center">{fin}</div>
+        </div>
+        <div className="grid shrink-0 grid-cols-[auto_1fr] gap-2 px-3 pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+          {pendienteBoton("px-4")}
+          {vistoBoton()}
+        </div>
+        {vivo}
+        {/* La ficha se abre encima del pase y al cerrarla sigue en el mismo paciente. */}
+        <FichaEncima p={ficha} alCerrar={() => setFichaDe(null)} reducido={reducido} />
+      </div>
+    );
+
+  // ── Computadora: lista de camas y tarjeta en grande ──
+  const mesa =
+    ancho === false ? null : (
+      <div
+        ref={ancho === true ? raiz : undefined}
+        className="hidden md:block"
+        style={ficha && escritorio ? { paddingRight: ANCHO_INSPECTOR + 8 } : undefined}
+      >
+        <Pantalla
+          titulo="Pase de visita"
+          ancho="amplio"
+          compactoEscritorio
+          subtitulo={
+            <>
+              {lista.length === 0
+                ? "Sin pacientes"
+                : alFinal
+                  ? "Fin"
+                  : `${indice + 1} de ${lista.length}`}
+              {" · "}
+              {faltan ? `faltan ${faltan} de ver` : "todos vistos"}
+            </>
+          }
+          acciones={
+            <button
+              type="button"
+              onClick={salir}
+              aria-keyshortcuts="Escape"
+              className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento"
+            >
+              <Icono nombre="cruz" tamano={14} grosor={2.4} /> Salir
+            </button>
+          }
+        >
+          <div className="grid gap-4 pb-8 md:grid-cols-[17rem_minmax(0,1fr)] lg:grid-cols-[19rem_minmax(0,1fr)]">
+            <div className="flex min-w-0 flex-col gap-3">
+              {filtros}
+              <ListaCamas
+                lista={lista}
+                indice={indice}
+                vistoMio={vistoMio}
+                alElegir={(i) => setIndice(i)}
+              />
+              <p className="px-1 text-leyenda text-texto-terciario">
+                ↑ ↓ cambian de paciente · V visto · P pendiente · I sigue igual · Enter abre el
+                primer pendiente · Esc sale
+              </p>
+            </div>
+            <div className="min-w-0">
+              {actual ? (
+                <TarjetaPase
+                  key={actual.estancia_id}
+                  {...comunTarjeta(actual, indice, "mesa")}
+                  pie={
+                    <div className="mt-auto grid grid-cols-[auto_1fr] gap-2">
+                      {pendienteBoton("px-5")}
+                      {vistoBoton()}
+                    </div>
+                  }
+                />
+              ) : (
+                <div className="esquina-continua flex min-h-80 rounded-[20px] bg-superficie p-5">
+                  {fin}
+                </div>
+              )}
+            </div>
+          </div>
+          {vivo}
+        </Pantalla>
+        <PanelFicha p={ficha} alCerrar={() => setFichaDe(null)} volverEtiqueta="Pase" />
+      </div>
+    );
+
+  return (
+    <>
+      {mesa}
+      {pantallaTelefono && montado
+        ? createPortal(pantallaTelefono, document.body)
+        : pantallaTelefono}
+      {actual ? (
+        // ENGANCHE a1: «＋ Pendiente» usa el diálogo de la ficha (con «¿Para un residente?» y
+        // «Prioritario» del jefe, y la asignación del médico de base). Cuando el pendiente traiga
+        // su origen, este lugar lo marca como «nació en el pase de visita».
+        <AgregarPendiente
+          abierto={agregando}
+          alCerrar={() => setAgregando(false)}
+          p={actual}
+          agregarRapido={(t) => agregarRapido(actual, t)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+// ── Piezas ─────────────────────────────────────────────────────────────────────
+function Tira({
+  lista,
+  indice,
+  faltan,
+  vistoMio,
+  alIr,
+}: {
+  lista: PacienteDelCenso[];
+  indice: number;
+  faltan: number;
+  vistoMio: (id: string) => VistoLocal | null;
+  alIr: (n: number) => void;
+}) {
+  const flecha =
+    "boton-resorte grid h-[30px] w-[34px] place-items-center rounded-[9px] bg-relleno text-acento disabled:opacity-35";
+  return (
+    <div className="flex shrink-0 flex-col gap-1.5 px-3.5 pb-2">
+      <div className="flex items-center justify-between text-pie text-texto-secundario">
+        <button
+          type="button"
+          className={flecha}
+          aria-label="Paciente anterior"
+          disabled={indice === 0}
+          onClick={() => alIr(indice - 1)}
+        >
+          <Icono nombre="chevron-derecha" tamano={16} grosor={2.6} className="rotate-180" />
+        </button>
+        <span data-cuenta-pase="">
+          <b className="font-[family-name:var(--font-redondeada)] text-texto tabular-nums">
+            {indice >= lista.length ? "Fin" : `${indice + 1} de ${lista.length}`}
+          </b>
+          {" · "}
+          {faltan ? `faltan ${faltan} de ver` : "todos vistos"}
+        </span>
+        <button
+          type="button"
+          className={flecha}
+          aria-label="Paciente siguiente"
+          disabled={indice >= lista.length}
+          onClick={() => alIr(indice + 1)}
+        >
+          <Icono nombre="chevron-derecha" tamano={16} grosor={2.6} />
+        </button>
+      </div>
+      <div className="flex gap-1" role="group" aria-label="Ir a un paciente">
+        {lista.map((p, i) => {
+          const visto = vistoMio(p.estancia_id) !== null;
+          return (
+            <button
+              key={p.estancia_id}
+              type="button"
+              aria-label={`${p.cama ? `Cama ${p.cama}` : cama(p)}${visto ? ", visto" : ""}${p.grave ? ", grave" : ""}`}
+              aria-current={i === indice ? "true" : undefined}
+              data-punto={visto ? "visto" : p.grave ? "grave" : ""}
+              onClick={() => alIr(i)}
+              className="grid h-[18px] min-w-0 flex-1 place-items-center"
+            >
+              <u
+                className={clases(
+                  "block w-full rounded-full no-underline",
+                  i === indice ? "h-2.5 outline-2 outline-offset-1 outline-acento-solido" : "h-1.5",
+                  visto ? "bg-verde" : p.grave ? "bg-rojo" : "bg-separador",
+                )}
+              />
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ListaCamas({
+  lista,
+  indice,
+  vistoMio,
+  alElegir,
+}: {
+  lista: PacienteDelCenso[];
+  indice: number;
+  vistoMio: (id: string) => VistoLocal | null;
+  alElegir: (i: number) => void;
+}) {
+  const piso = usePiso();
+  const elegido = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    elegido.current?.scrollIntoView({ block: "nearest" });
+  }, [indice]);
+  return (
+    <div
+      role="list"
+      aria-label="Camas del pase"
+      className="esquina-continua flex max-h-[calc(100dvh-16rem)] flex-col overflow-y-auto rounded-2xl bg-superficie"
+    >
+      {lista.map((p, i) => {
+        const visto = vistoMio(p.estancia_id) !== null;
+        const n = p.pendientes.filter((x) => !piso.oculto(x.id)).length;
+        return (
+          <div role="listitem" key={p.estancia_id}>
+            <button
+              ref={i === indice ? elegido : undefined}
+              type="button"
+              data-cama-lista={p.estancia_id}
+              aria-current={i === indice ? "true" : undefined}
+              onClick={() => alElegir(i)}
+              className={clases(
+                "grid w-full grid-cols-[8px_3rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 text-left text-subencabezado",
+                i > 0 && "border-t-[0.5px] border-separador",
+                i === indice ? "bg-acento-suave" : "active:bg-relleno",
+              )}
+            >
+              <i
+                aria-hidden="true"
+                className={clases(
+                  "size-2 rounded-full",
+                  visto ? "bg-verde" : p.grave ? "bg-rojo" : "bg-separador",
+                )}
+              />
+              <span className="font-[family-name:var(--font-redondeada)] font-bold tabular-nums">
+                {p.cama ?? "Esp."}
+              </span>
+              <span className="truncate">
+                {p.paciente.nombre}
+                {visto ? <span className="sr-only">, visto</span> : null}
+              </span>
+              <em className="font-[family-name:var(--font-redondeada)] text-pie font-bold not-italic text-texto-secundario tabular-nums">
+                {n || ""}
+              </em>
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function FinDelPase({
+  lista,
+  vistoMio,
+  alIr,
+  total,
+}: {
+  lista: PacienteDelCenso[];
+  vistoMio: (id: string) => VistoLocal | null;
+  alIr: (i: number) => void;
+  total: number;
+}) {
+  const sinVer = lista.map((p, i) => ({ p, i })).filter(({ p }) => !vistoMio(p.estancia_id));
+  return (
+    <div
+      data-fin-pase=""
+      className="flex w-full flex-col justify-center gap-2.5 px-2.5 text-center"
+    >
+      <h2 className="text-titulo-2 text-texto">
+        {total === 0
+          ? "Sin pacientes"
+          : sinVer.length
+            ? `Faltan ${sinVer.length} de ver`
+            : "Pase completo"}
+      </h2>
+      <p className="text-subencabezado text-texto-secundario">
+        {total === 0
+          ? "No hay pacientes con este filtro."
+          : sinVer.length
+            ? "Toca una cama para ir directo."
+            : `Viste a los ${total}. Lo que salió en el pase ya está en los pendientes del piso.`}
+      </p>
+      {sinVer.length ? (
+        <ul className="esquina-continua mt-1.5 max-h-[50dvh] overflow-y-auto rounded-2xl bg-superficie text-left">
+          {sinVer.map(({ p, i }, n) => (
+            <li
+              key={p.estancia_id}
+              className={clases(n > 0 && "border-t-[0.5px] border-separador")}
+            >
+              <button
+                type="button"
+                onClick={() => alIr(i)}
+                className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-subencabezado"
+              >
+                <span className="rounded-[7px] bg-relleno px-1.5 py-0.5 font-[family-name:var(--font-redondeada)] text-pie font-bold tabular-nums">
+                  {cama(p)}
+                </span>
+                <span className="truncate">{p.paciente.nombre}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * La ficha encima del pase en el teléfono: entra de lado (sin animar con movimiento reducido) y
+ * al cerrarla se sigue en el mismo paciente. Es la misma ficha de siempre.
+ */
+function FichaEncima({
+  p,
+  alCerrar,
+  reducido,
+}: {
+  p: PacienteDelCenso | null;
+  alCerrar: () => void;
+  reducido: boolean;
+}): ReactNode {
+  const volver = useRef<HTMLButtonElement>(null);
+  const hoja = useRef<HTMLElement>(null);
+  const abierta = p !== null;
+  useEffect(() => {
+    if (!abierta) return;
+    volver.current?.focus({ preventScroll: true });
+    // Entra de lado con la curva de la app; con movimiento reducido, aparece.
+    if (!reducido)
+      hoja.current?.animate([{ transform: "translateX(100%)" }, { transform: "none" }], {
+        duration: 320,
+        easing: "cubic-bezier(0.2, 0.9, 0.3, 1)",
+      });
+  }, [abierta, reducido]);
+  useEffect(() => {
+    if (!p) return;
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
+        e.preventDefault();
+        alCerrar();
+      }
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [p, alCerrar]);
+  if (!p) return null;
+  return (
+    <section
+      ref={hoja}
+      role="dialog"
+      aria-label={`Ficha de ${p.paciente.nombre}`}
+      data-ficha-pase=""
+      className="absolute inset-0 z-10 flex flex-col bg-fondo pt-[env(safe-area-inset-top)]"
+    >
+      <div className="vidrio vidrio-barra flex h-11 shrink-0 items-center gap-2 px-2">
+        <button
+          ref={volver}
+          type="button"
+          onClick={alCerrar}
+          className="boton-resorte inline-flex h-11 items-center gap-0.5 px-1 text-cuerpo text-acento"
+        >
+          <Icono nombre="chevron-derecha" tamano={18} grosor={2.6} className="rotate-180" />
+          Pase
+        </button>
+        <span className="min-w-0 flex-1 truncate text-center text-encabezado text-texto">
+          {p.paciente.nombre}
+        </span>
+        <span className="w-16" />
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <LimiteFicha clave={p.estancia_id}>
+          <Ficha p={p} />
+        </LimiteFicha>
+      </div>
+    </section>
+  );
+}

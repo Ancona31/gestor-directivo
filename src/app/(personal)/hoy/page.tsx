@@ -18,6 +18,9 @@ import {
 import { ErrorCarga } from "../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { HoyEnElPiso } from "./HoyEnElPiso";
+import { leerPaseDeVisita } from "@/lib/datos/pase";
+import { cifrasPaseGuardia, resumenPase } from "@/lib/dominio/pase/pase";
+import { ContinuarPase, EnlacePase, LineaPaseGuardia } from "./pase/AccesoPase";
 
 export const metadata: Metadata = { title: "Resumen de piso" };
 
@@ -43,7 +46,7 @@ export default function PaginaHoy({ searchParams }: PageProps<"/hoy">) {
 }
 
 async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
-  const [quien, lectura, params, { guardia, ventana }, { captura }, antiguos, prioritarios] =
+  const [quien, lectura, params, { guardia, ventana }, { captura }, antiguos, prioritarios, pase] =
     await Promise.all([
       leerQuien(),
       cargarHoy(),
@@ -58,6 +61,10 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
         .catch(() => null),
       // Prioritarios del jefe (0380): la misma lectura que marca el censo (una vez por petición).
       cargarPrioritarios(),
+      // Pase de visita (0480): «Continuar en la 305» y la línea del jefe. Si falla, no se ven.
+      capturaDeLaPeticion()
+        .then(({ cliente }) => leerPaseDeVisita(cliente))
+        .catch(() => null),
     ]);
   // Listos para programar (con los días que llevan listos) y programados por día: se arman aquí,
   // en la lectura del servidor, con los renglones del censo que ya recibe todo el personal.
@@ -76,6 +83,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
       )
     : [];
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
+  const pacientes = lectura.ok ? lectura.datos.censo.pacientes : [];
   return (
     <MarcoPiso
       activo="/hoy"
@@ -98,6 +106,17 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
           antiguos={antiguos}
           programados={programados}
           prioritarios={prioritarios}
+          pase={{
+            acceso: <EnlacePase />,
+            continuar: pase ? (
+              <ContinuarPase resumen={resumenPase(pacientes, pase)} lectura={pase} />
+            ) : null,
+            guardia:
+              pase && quien.esJefe ? (
+                <LineaPaseGuardia lectura={pase} pacientes={pacientes} />
+              ) : null,
+            guardiaCifras: pase && quien.esJefe ? cifrasPaseGuardia(pase, pacientes) : null,
+          }}
           // Qué secciones deja abiertas, recordado en este aparato por persona (S1).
           usuario={
             captura.tipo === "jefe"
