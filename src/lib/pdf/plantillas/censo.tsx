@@ -1561,6 +1561,9 @@ export function PlantillaCenso({
   );
 }
 
+/** Tramos de la barra punteada: alcanzan para la fila más alta posible (se recortan). */
+const TRAMOS_BARRA = 60;
+
 /**
  * Lo que se pinta encima de la fila sin ocupar espacio: la barra de estado de 2.6 pt (B) y el
  * filete cada cinco filas de un grupo (A y C), sobre el de 0.35 pt (no suma alto).
@@ -1584,13 +1587,16 @@ function AdornoFila({
     if (p.grave) barra = <View style={[caja, { backgroundColor: n.rojoBarra }]} />;
     else if (listoParaAlta(p)) barra = <View style={[caja, { backgroundColor: n.verdeBarra }]} />;
     else if (programadoConFecha(p))
+      // Punteada: tramos de 2.2 pt con huecos de 1.1 pt, recortados al alto de la fila.
       barra = (
-        <View
-          style={[
-            caja,
-            { borderLeftWidth: ancho, borderLeftColor: n.azulBarra, borderLeftStyle: "dashed" },
-          ]}
-        />
+        <View style={[caja, { overflow: "hidden" }]}>
+          {Array.from({ length: TRAMOS_BARRA }, (_, i) => (
+            <View
+              key={i}
+              style={{ height: 2.2 * s, marginBottom: 1.1 * s, backgroundColor: n.azulBarra }}
+            />
+          ))}
+        </View>
       );
     else if (fueraDeSuLugar(p))
       barra = <View style={[caja, { borderWidth: 0.7, borderColor: n.ambarBarra }]} />;

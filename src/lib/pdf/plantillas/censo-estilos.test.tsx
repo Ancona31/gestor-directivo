@@ -182,6 +182,25 @@ const acumulado = (xs: number[]) => xs.reduce<number[]>((a, x) => [...a, (a.at(-
 describe("los tres estilos en «Compacto» no pierden pacientes por hoja", () => {
   // El impreso de antes (lo que sacaba el botón: tinta «ahorro», compacta) con los mismos datos.
   const ANTES: OpcionesCenso = { tamano: "carta", densidad: "compacta", tinta: "ahorro" };
+  /**
+   * Pacientes por hoja que daba el impreso ANTES de g1 (código de e647fcc, sin los encabezados
+   * abreviados) con estos mismos 72 pacientes, sin y con leyenda de filtro. Medido una vez con
+   * pdftotext -bbox; el impreso de antes ya no existe tal cual para medirlo en vivo.
+   */
+  const MEDIDO_EN_E647FCC: Record<string, [number[], number[]]> = {
+    "de fábrica": [
+      [22, 30, 20],
+      [22, 30, 20],
+    ],
+    menos: [
+      [28, 32, 12],
+      [27, 33, 12],
+    ],
+    más: [
+      [20, 27, 25],
+      [20, 27, 25],
+    ],
+  };
   for (const [nombre, columnas] of [
     ["de fábrica", undefined],
     ["menos", COLUMNAS_PREAJUSTE.menos],
@@ -190,10 +209,15 @@ describe("los tres estilos en «Compacto» no pierden pacientes por hoja", () =>
     it(`${nombre}: después de cada hoja salen al menos tantos pacientes como antes (con y sin filtro)`, async () => {
       for (const filtro of [false, true]) {
         const datos = datos72(filtro);
-        const antes = porHoja(
+        const vivo = porHoja(
           await renderizarPDF(<PlantillaCenso datos={datos} opciones={{ ...ANTES, columnas }} />),
         );
-        expect(antes.reduce((a, b) => a + b, 0)).toBe(72);
+        expect(vivo.reduce((a, b) => a + b, 0)).toBe(72);
+        // Se compara con lo más exigente de los dos: el de antes medido y el de antes en vivo.
+        const medido = MEDIDO_EN_E647FCC[nombre][filtro ? 1 : 0];
+        const antes = acumulado(medido).map((m, i) =>
+          Math.max(m, acumulado(vivo)[Math.min(i, vivo.length - 1)]),
+        );
         for (const estilo of ESTILOS_CENSO)
           for (const grises of [false, true]) {
             const ahora = porHoja(
@@ -208,8 +232,8 @@ describe("los tres estilos en «Compacto» no pierden pacientes por hoja", () =>
             expect(
               ahora.length,
               `${estilo} ${grises ? "gris" : "color"}: hojas`,
-            ).toBeLessThanOrEqual(antes.length);
-            const a = acumulado(antes);
+            ).toBeLessThanOrEqual(Math.max(medido.length, vivo.length));
+            const a = antes;
             acumulado(ahora).forEach((n, i) =>
               expect(
                 n,

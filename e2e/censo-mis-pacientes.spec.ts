@@ -160,6 +160,10 @@ test("«Mis pacientes»: el médico de base abre con los suyos; un toque muestra
   const texto = textoPDF(await r.body());
   expect(texto).toContain("Viendo 2 de 3 pacientes");
   expect(texto).not.toContain(nombres[2]);
+  // «Imprimir» abrió el modal con la vista previa (g1): se cierra para seguir.
+  await expect(page.getByRole("dialog", { name: "Imprimir censo" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Imprimir censo" })).toBeHidden();
 
   await boton.click();
   await expect(boton).toHaveAttribute("aria-pressed", "false");
