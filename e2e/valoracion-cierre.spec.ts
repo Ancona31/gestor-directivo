@@ -277,7 +277,8 @@ for (const ancho of [390, 1280] as const) {
       e.ingresar(`Paciente Prueba Antigua ${s}`),
     ]);
     // La VPO se pidió: la pelota es de Medicina interna.
-    await e.rpc("fn_pendiente_solicitar", { p_pendiente: abierto(espera, "vpo") });
+    const vpoEspera = abierto(espera, "vpo");
+    await e.rpc("fn_pendiente_solicitar", { p_pendiente: vpoEspera });
     // Operado de urgencia con la VPO abierta (como lo dejaría Quirófano): se cierra sola.
     const vpoOperado = abierto(operado, "vpo");
     psql(`insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, estado,
@@ -286,7 +287,7 @@ for (const ancho of [390, 1280] as const) {
           select e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', 'realizada', 'S72.0',
                  'Hemiartroplastia de cadera', now() - interval '1 hour',
                  (select id from public.personal where servicio_id = e.servicio_id and tipo = 'medico_base'
-                   order by nombre limit 1),
+                   order by nombre_completo limit 1),
                  now() - interval '3 hours', now() - interval '1 hour', 150
             from public.estancias e where e.id = '${uuid(operado)}'`);
     // Valoración apta de hace 34 días.
@@ -304,10 +305,18 @@ for (const ancho of [390, 1280] as const) {
     await entrarResidente(page, e);
 
     await fichaDe(page, espera);
-    await expect(page.locator("[data-pelota-ficha='interconsultante']").first()).toContainText(
-      "Lo tiene Medicina interna",
+    // La cabecera dice la pelota más urgente (falta pedir el resto del protocolo: «Nos toca»);
+    // el renglón de la VPO dice quién la tiene.
+    await expect(page.locator("[data-pelota-ficha='residente']").first()).toContainText(
+      "Nos toca",
       { timeout: 20_000 },
     );
+    await expect(
+      page
+        .locator(`[id="pendiente-${uuid(vpoEspera)}"]`)
+        .filter({ visible: true })
+        .first(),
+    ).toContainText("Lo tiene Medicina interna");
     await foto(page, "07-ficha-pelota");
 
     expect(
