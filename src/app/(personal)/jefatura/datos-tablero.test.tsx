@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
 /**
- * Tablero del jefe (f1-cierre-piso, punto 3): una lectura lenta o sin red ya no tumba la pantalla.
- * La del censo era la única sin `catch` (f1-siembra-demo): ahora cada tarjeta falla sola, con su
- * «Reintentar», y el resto se ve. Lecturas simuladas; datos ficticios.
+ * Tablero del jefe (f1-cierre-piso, punto 3): una lectura lenta o sin red ya no tumba la pantalla:
+ * cada bloque falla solo, con su «Reintentar», y el resto se ve. Lecturas simuladas; datos ficticios.
  * Cierre de Piso 3: «No se entregó · le tocaba a la Guardia …» y la cuenta del mes (0222).
+ * Tablero v2 (2 dic, puntos 28–31): cuatro bloques; sin listas de pacientes ni pendientes; los
+ * bloques que no existen, punteados y sin cifras.
  */
 const lecturas = vi.hoisted(() => ({
   hoy: vi.fn(),
@@ -13,6 +14,7 @@ const lecturas = vi.hoisted(() => ({
   entregas: vi.fn(),
   noHechas: vi.fn(),
   guardia: vi.fn(),
+  accesos: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} }) }));
@@ -39,26 +41,15 @@ vi.mock("./datos", () => ({
     },
   }),
   leerServicio: async () => ({ servicio: "Ortopedia" }),
-  leerAvisosAcceso: async () => ({
-    avisos: [],
-    otros: [],
-    pinesSinAviso: [],
-    total: 0,
-    dispositivosNuevos: 0,
-    pinesBloqueados: 0,
-  }),
+  leerAvisosAcceso: () => lecturas.accesos(),
 }));
 vi.mock("@/lib/datos/censo", () => ({
   leerHoyEnElPiso: () => lecturas.hoy(),
   leerCensoCrudo: () => lecturas.censo(),
-  leerPendientesAntiguos: async () => {
-    throw new Error("sin datos");
-  },
-  leerProgramacion: async () => {
-    throw new Error("sin datos");
-  },
 }));
-vi.mock("@/lib/datos/guardias", () => ({ leerGuardiaEn: async () => lecturas.guardia() }));
+vi.mock("@/lib/datos/guardias", () => ({
+  leerGuardiaYVentana: async () => ({ guardia: await lecturas.guardia(), ventana: null }),
+}));
 
 const { leerTablero } = await import("./datos-tablero");
 const { Tablero } = await import("./Tablero");
@@ -108,49 +99,78 @@ beforeEach(() => {
   lecturas.entregas.mockReturnValue({ data: [], error: null });
   lecturas.noHechas.mockResolvedValue({ data: null, error: { message: "sin datos" } });
   lecturas.guardia.mockResolvedValue(null);
+  lecturas.accesos.mockResolvedValue({
+    avisos: [],
+    otros: [],
+    pinesSinAviso: [],
+    total: 0,
+    dispositivosNuevos: 0,
+    pinesBloqueados: 0,
+  });
 });
 
 const pinta = async () => renderToStaticMarkup(<Tablero {...await leerTablero()} />);
 
 describe("tablero: cada tarjeta falla sola", () => {
-  it("con todo leído, sin fallas", async () => {
+  const SIN_FALLAS = { censo: false, hoy: false, entregas: false, accesos: false, guardia: false };
+
+  it("con todo leído, sin fallas: cuatro bloques, los que no existen sin cifras", async () => {
     const d = await leerTablero();
-    expect(d.fallas).toEqual({ censo: false, hoy: false, entregas: false });
-    expect(await pinta()).not.toContain("No se pudo leer");
+    expect(d.fallas).toEqual(SIN_FALLAS);
+    const html = await pinta();
+    expect(html).not.toContain("No se pudo leer");
+    for (const b of ["piso", "administrativo", "quirofano", "indicadores"])
+      expect(html).toContain(`data-bloque="${b}"`);
+    expect(html.match(/data-en-construccion=""/g)).toHaveLength(2);
+    // Sin listas de pacientes en el tablero: el grave es una cifra con su cama, no su nombre.
+    expect(html).not.toContain("Paciente Prueba Grave");
+    expect(html).toContain("cama 301");
+    // Ya no lee la programación ni los pendientes antiguos del servicio.
+    expect(html).not.toContain("Programación condicionada");
+    expect(html).not.toContain("Pendientes más antiguos");
+    expect(html).toContain('href="/hoy"');
   });
 
-  it("el censo lento (statement_timeout) deja sin ocupación ni carga; graves y pendientes se ven", async () => {
+  it("el censo lento (statement_timeout) deja sin carga ni tratantes; los graves se ven", async () => {
     lecturas.censo.mockRejectedValue(new Error("canceling statement due to statement timeout"));
     const d = await leerTablero();
-    expect(d.fallas).toEqual({ censo: true, hoy: false, entregas: false });
+    expect(d.fallas).toEqual({ ...SIN_FALLAS, censo: true });
     expect(d.tablero.graves).toHaveLength(1);
     const html = await pinta();
     expect(html).toContain("No se pudo leer la ocupación");
     expect(html).toContain("No se pudo leer la carga por tratante");
     expect(html).toContain("Reintentar");
-    expect(html).toContain("Paciente Prueba Grave");
+    expect(html).toContain("cama 301");
     expect(html).not.toContain("No se pudo leer los graves");
     expect(html).not.toContain("No se pudo cargar el tablero");
   });
 
-  it("Hoy en el piso sin red: graves y pendientes con Reintentar; la ocupación sale del censo", async () => {
+  it("Resumen de piso sin red: los graves con Reintentar; la carga sale del censo", async () => {
     lecturas.hoy.mockRejectedValue(new TypeError("fetch failed"));
     const d = await leerTablero();
-    expect(d.fallas).toEqual({ censo: false, hoy: true, entregas: false });
+    expect(d.fallas).toEqual({ ...SIN_FALLAS, hoy: true });
     expect(d.tablero.ocupacion.censables).toBe(10);
     const html = await pinta();
     expect(html).toContain("No se pudo leer los graves");
-    expect(html).toContain("No se pudo leer los pendientes del piso");
     expect(html).not.toContain("No se pudo leer la ocupación");
+  });
+
+  it("los avisos o la guardia que no se leen no tumban el tablero: cada bloque lo dice", async () => {
+    lecturas.accesos.mockRejectedValue(new Error("timeout"));
+    lecturas.guardia.mockRejectedValue(new Error("timeout"));
+    const d = await leerTablero();
+    expect(d.fallas).toEqual({ ...SIN_FALLAS, accesos: true, guardia: true });
+    const html = await pinta();
+    expect(html).toContain("No se pudo leer los avisos de acceso");
+    expect(html).toContain("No se pudo leer la guardia de hoy");
+    expect(html).toContain("cama 301");
   });
 
   it("la entrega de guardia que no se lee no tumba el tablero", async () => {
     lecturas.entregas.mockReturnValue({ data: null, error: { message: "timeout" } });
     const d = await leerTablero();
     expect(d.fallas.entregas).toBe(true);
-    const html = await pinta();
-    expect(html).toContain("No se pudo leer la entrega de guardia");
-    expect(html).toContain("Paciente Prueba Grave");
+    expect(await pinta()).toContain("cama 301");
   });
 });
 
@@ -182,14 +202,15 @@ describe("entrega no hecha: el aviso del día y la cuenta del mes (0219, 0222)",
     },
   });
 
-  it("pasado el corte: «No se entregó · le tocaba a la Guardia A», en el tono de atención", async () => {
+  it("pasado el corte: «No se entregó la guardia» en «Solo tú lo resuelves», en el tono de atención", async () => {
     lecturas.guardia.mockResolvedValue(guardia(true));
     const html = await pinta();
-    expect(html).toContain('data-entrega-estado="no-entregada"');
-    expect(html).toMatch(/text-naranja-texto">No se entregó</);
+    expect(html).toContain('data-celda-jefe="entrega"');
+    expect(html).toMatch(/text-naranja-texto">No se entregó la guardia</);
     expect(html).toContain("le tocaba a la Guardia A");
-    // En el teléfono, la fila de la entrega dice lo mismo.
-    expect(html).toContain("No se entregó · le tocaba a la Guardia A");
+    // Sin la entrega no hecha, la celda no se pinta (una celda en cero no se pinta).
+    lecturas.guardia.mockResolvedValue(guardia(false));
+    expect(await pinta()).not.toContain('data-celda-jefe="entrega"');
   });
 
   it("la cuenta del mes por guardia, sobria; nada si no hubo", async () => {
@@ -209,8 +230,9 @@ describe("entrega no hecha: el aviso del día y la cuenta del mes (0219, 0222)",
     const d = await leerTablero();
     expect(d.noHechas?.total).toBe(3);
     const html = await pinta();
-    // Escritorio (tarjeta de la entrega) y teléfono (su fila).
-    expect(html.match(/Entregas no hechas este mes: Guardia A 2 · Guardia C 1/g)).toHaveLength(2);
+    // La celda resume la cuenta del mes; el desglose por guardia está en su lista (al tocarla).
+    expect(html).toContain("Entregas no hechas");
+    expect(html).toContain("3 este mes");
 
     lecturas.noHechas.mockResolvedValue({
       data: { mes: "2026-11", desde: "2026-11-01", hasta: "2026-11-29", guardias: [], total: 0 },
@@ -221,6 +243,6 @@ describe("entrega no hecha: el aviso del día y la cuenta del mes (0219, 0222)",
     lecturas.noHechas.mockResolvedValue({ data: null, error: { message: "42501" } });
     const sinLeer = await pinta();
     expect(sinLeer).not.toContain("Entregas no hechas");
-    expect(sinLeer).toContain("Paciente Prueba Grave");
+    expect(sinLeer).toContain("cama 301");
   });
 });

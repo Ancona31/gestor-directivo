@@ -129,7 +129,12 @@ test.describe("teléfono", () => {
             'Alta del paciente de la cama 12', '${clave}', 'Egresó por alta (prueba).',
             null, 'estancia', null)`);
     await entrarJefe(page, j);
-    const altas = page.getByRole("region", { name: "Altas recientes" });
+    // En «Solo tú lo resuelves» (tablero v2): la celda resume y, al tocarla, abre la lista.
+    const celda = page.locator("[data-celda-jefe='altas']:visible");
+    await expect(celda).toContainText("1 alta reciente");
+    await expect(celda).toContainText("cama 12 · por enterar");
+    await celda.click();
+    const altas = page.getByRole("region", { name: "1 alta reciente" });
     await expect(altas.getByText("Alta del paciente de la cama 12")).toBeVisible();
 
     await page.goto("/jefatura/accesos");
@@ -139,6 +144,7 @@ test.describe("teléfono", () => {
 
     // «Listo» desde el tablero lo marca leído.
     await page.goto("/jefatura");
+    await page.locator("[data-celda-jefe='altas']:visible").click();
     await altas.getByRole("button", { name: /Marcar leído: Alta del paciente/ }).click();
     await expect
       .poll(() =>

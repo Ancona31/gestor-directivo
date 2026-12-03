@@ -9,6 +9,11 @@ import {
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import { leerMiVista, MI_VISTA_SIN_GUARDAR, type MiVistaCenso } from "@/lib/datos/censo/vista";
+import {
+  ESTILO_IMPRESO_SIN_GUARDAR,
+  leerEstiloImpreso,
+  type EstiloImpresoGuardado,
+} from "@/lib/datos/censo/estilo-impreso";
 import { leerGuardiaYVentana, type GuardiaEn } from "@/lib/datos/guardias";
 import type { VentanaEntrega } from "@/lib/dominio/entrega";
 import { detalleResidente } from "@/lib/dominio/guardias";
@@ -106,6 +111,12 @@ export async function cargarEgresosDeHoy(): Promise<EgresosDeHoy | null> {
 export async function cargarMiVistaCenso(): Promise<MiVistaCenso> {
   const { cliente } = await capturaDeLaPeticion();
   return leerMiVista(cliente).catch(() => MI_VISTA_SIN_GUARDAR);
+}
+
+/** Estilo del censo impreso: el de la jefatura y la última elección de quien mira (0360). */
+export async function cargarEstiloImpreso(): Promise<EstiloImpresoGuardado> {
+  const { cliente } = await capturaDeLaPeticion();
+  return leerEstiloImpreso(cliente).catch(() => ESTILO_IMPRESO_SIN_GUARDAR);
 }
 
 /**

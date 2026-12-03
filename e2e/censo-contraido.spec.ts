@@ -123,8 +123,17 @@ async function coherente(page: Page, reposo: Geometria) {
   else await esperarReposo(tabla(page), reposo);
 }
 
+/**
+ * Desde el tablero al censo. El tablero v2 (2 dic, puntos 28–31) ya no tiene la tarjeta «Carga por
+ * tratante › Censo»: desde Inicio, el censo está a un clic en la sección Piso de la barra lateral.
+ */
+const enlaceCensoDelTablero = (page: Page) =>
+  page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Censo", exact: true });
+
 async function irAlCenso(page: Page, via: "tablero" | "lateral") {
-  if (via === "tablero") await page.getByRole("link", { name: "Ver en el censo" }).click();
+  if (via === "tablero") await enlaceCensoDelTablero(page).click();
   else
     await page
       .getByRole("navigation", { name: "Secciones" })
@@ -251,7 +260,7 @@ for (const ancho of [1440, 1920, 2000] as const) {
     }) => {
       const e = await escenario();
       await entrarJefe(page, e.j);
-      await esperarHidratacion(page.getByRole("link", { name: "Ver en el censo" }));
+      await esperarHidratacion(enlaceCensoDelTablero(page));
       await irAlCenso(page, "tablero");
       const reposo = await geometria(tabla(page));
       // Una ficha cualquiera abierta y cerrada en esta sesión del censo…
@@ -261,7 +270,7 @@ for (const ancho of [1440, 1920, 2000] as const) {
       // …se va al tablero y vuelve por "Ver en el censo" (la pantalla del censo sobrevive)…
       await page.getByRole("link", { name: "Inicio" }).click();
       await expect(page).toHaveURL(/\/jefatura$/);
-      await esperarHidratacion(page.getByRole("link", { name: "Ver en el censo" }));
+      await esperarHidratacion(enlaceCensoDelTablero(page));
       await irAlCenso(page, "tablero");
       await esperarReposo(tabla(page), reposo);
       // …y el clic en la fila completa del paciente de otro servicio muestra su ficha.
@@ -282,7 +291,7 @@ for (const ancho of [1440, 1920, 2000] as const) {
     }) => {
       const e = await escenario();
       await entrarJefe(page, e.j);
-      await esperarHidratacion(page.getByRole("link", { name: "Ver en el censo" }));
+      await esperarHidratacion(enlaceCensoDelTablero(page));
       await irAlCenso(page, "tablero");
       await recorrerVias(page, e);
       expect(erroresDePagina).toEqual([]);
@@ -317,7 +326,7 @@ test.describe("la ficha que falla al cargar", () => {
   }) => {
     const e = await escenario();
     await entrarJefe(page, e.j);
-    await esperarHidratacion(page.getByRole("link", { name: "Ver en el censo" }));
+    await esperarHidratacion(enlaceCensoDelTablero(page));
     await irAlCenso(page, "tablero");
     const reposo = await geometria(tabla(page));
 
@@ -371,7 +380,7 @@ test.describe("la ficha que falla al cargar", () => {
   }) => {
     const e = await escenario();
     await entrarJefe(page, e.j);
-    await esperarHidratacion(page.getByRole("link", { name: "Ver en el censo" }));
+    await esperarHidratacion(enlaceCensoDelTablero(page));
     await irAlCenso(page, "tablero");
     const reposo = await geometria(tabla(page));
 
@@ -427,7 +436,7 @@ test.describe("escritorio con CPU limitada", () => {
   test("abrir y cerrar sin esperar, con la CPU 6× más lenta (interrupciones)", async ({ page }) => {
     const e = await escenario();
     await entrarJefe(page, e.j);
-    await esperarHidratacion(page.getByRole("link", { name: "Ver en el censo" }));
+    await esperarHidratacion(enlaceCensoDelTablero(page));
     await irAlCenso(page, "tablero");
     const reposo = await geometria(tabla(page));
     const cdp = await page.context().newCDPSession(page);
@@ -550,7 +559,7 @@ test("WebKit escritorio: abrir, cerrar y abrir otra ficha", async ({ baseURL }) 
     const page = await ctx.newPage();
     const e = await escenario();
     await entrarJefe(page, e.j);
-    await esperarHidratacion(page.getByRole("link", { name: "Ver en el censo" }));
+    await esperarHidratacion(enlaceCensoDelTablero(page));
     await irAlCenso(page, "tablero");
     const reposo = await geometria(tabla(page));
     for (const n of [UNO, OTRO, DOS, OTRO]) {
@@ -591,7 +600,7 @@ for (const motor of ["chromium", "webkit"] as const)
       page.on("pageerror", (x) => errores.push(`${x.name}: ${x.message}`));
       const e = await escenario();
       await entrarJefe(page, e.j);
-      await esperarHidratacion(page.getByRole("link", { name: "Ver en el censo" }));
+      await esperarHidratacion(enlaceCensoDelTablero(page));
       await irAlCenso(page, "tablero");
       const reposo = await geometria(tabla(page));
       const cerrar = page.getByRole("button", { name: "Cerrar el inspector" });

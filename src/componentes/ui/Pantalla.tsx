@@ -177,7 +177,9 @@ export function Pantalla({
       <div className={clases("mx-auto flex w-full flex-1 flex-col px-4 sm:px-6", anchos[ancho])}>
         {compactoEscritorio ? (
           <div className="pb-4 lg:flex lg:items-center lg:gap-4 lg:pt-5 lg:pb-3">
-            <div className="min-w-0 lg:flex lg:flex-1 lg:flex-wrap lg:items-baseline lg:gap-x-3">
+            {/* El título y el subtítulo van en un renglón y no ceden: si falta ancho, cede lo de la
+                derecha (el buscador se angosta hasta su mínimo) y, al final, el subtítulo se trunca. */}
+            <div className="min-w-0 lg:flex lg:shrink-0 lg:items-baseline lg:gap-x-3 lg:whitespace-nowrap">
               <h1
                 ref={tituloRef}
                 className="titulo-grande-colapsable text-titulo-grande text-texto lg:text-titulo-1"
@@ -185,13 +187,15 @@ export function Pantalla({
                 {titulo}
               </h1>
               {subtitulo ? (
-                <p className="mt-0.5 text-subencabezado text-texto-secundario lg:mt-0">
+                <p className="mt-0.5 text-subencabezado text-texto-secundario lg:mt-0 lg:min-w-0 lg:truncate">
                   {subtitulo}
                 </p>
               ) : null}
             </div>
             {aLaDerecha ? (
-              <div className="max-lg:mt-4 lg:w-80 lg:shrink-0">{aLaDerecha}</div>
+              <div className="max-lg:mt-4 lg:ml-auto lg:max-w-[23rem] lg:min-w-48 lg:flex-1 lg:basis-[23rem] lg:shrink-[100]">
+                {aLaDerecha}
+              </div>
             ) : null}
             {accionesEnLinea && acciones ? (
               <div className="flex shrink-0 items-center gap-2 max-lg:hidden">{acciones}</div>

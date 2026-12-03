@@ -100,11 +100,13 @@ for (const motor of ["chromium", "webkit"] as const)
       await page.getByRole("button", { name: "Entrar" }).click();
       await expect(page).toHaveURL(/\/jefatura$/);
 
-      const enlace = page.getByRole("link", { name: "Ver en el censo" });
-      await esperarHidratacion(enlace);
+      // El tablero v2 ya no tiene «Ver en el censo» (una puerta por bloque): desde Inicio, el censo
+      // está en la sección Piso de la barra lateral.
       const censoLateral = page
         .getByRole("navigation", { name: "Secciones" })
         .getByRole("link", { name: "Censo", exact: true });
+      const enlace = censoLateral;
+      await esperarHidratacion(enlace);
       await expect(censoLateral).not.toHaveAttribute("aria-current", "page");
 
       await enlace.click();

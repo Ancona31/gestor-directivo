@@ -104,11 +104,14 @@ export async function leerGuardiaEn(
 export async function leerGuardiaYVentana(
   cliente: ClienteSupabase,
   instante?: Date,
+  /** Si la lectura falla, lanza (el tablero dice «No se pudo leer»); sin rotación sigue en null. */
+  lanzar = false,
 ): Promise<{ guardia: GuardiaEn | null; ventana: VentanaEntrega | null }> {
   const [guardia, estado] = await Promise.all([
     cliente.schema("app").rpc("guardia_en", instante ? { instante: instante.toISOString() } : {}),
     cliente.schema("app").rpc("estado_entrega", {}),
   ]);
+  if (lanzar && guardia.error) throw errorCenso(guardia.error);
   if (guardia.error || !guardia.data) return { guardia: null, ventana: null };
   const g = guardia.data as unknown as Omit<GuardiaEn, "entrega">;
   const e = estado.error || !estado.data ? null : (estado.data as unknown as EstadoEntrega);

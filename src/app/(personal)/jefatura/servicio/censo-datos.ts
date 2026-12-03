@@ -7,6 +7,8 @@ import {
 } from "@/lib/datos/censo";
 import { normalizarConfig, umbralEsperaCama } from "@/lib/dominio/censo";
 import { jefeDeLaPeticion } from "../datos";
+import { leerEstiloImpreso } from "@/lib/datos/censo/estilo-impreso";
+import { ESTILO_IMPRESO_FABRICA, type EstiloImpreso } from "@/lib/dominio/censo/opciones-impreso";
 
 /**
  * Lo del censo que configura el jefe en Servicio: catálogo de camas, cómo se asigna el médico
@@ -23,9 +25,11 @@ export async function leerCensoServicio(): Promise<{
   esperaHoras: number;
   corteEntrega: string;
   vigenciaDias: number;
+  /** Estilo con que abre «Imprimir» para todo el servicio (0360). */
+  estiloImpreso: EstiloImpreso;
 }> {
   const { cliente, jefe } = await jefeDeLaPeticion();
-  const [camas, carga, invalidadas, config] = await Promise.all([
+  const [camas, carga, invalidadas, config, impreso] = await Promise.all([
     leerCamas(cliente),
     leerCargaPorMedico(cliente).catch(() => null),
     leerEstanciasInvalidadas(cliente),
@@ -33,6 +37,7 @@ export async function leerCensoServicio(): Promise<{
       .schema("app")
       .rpc("config_censo", { servicio: jefe.servicioId })
       .then((r) => r.data),
+    leerEstiloImpreso(cliente).catch(() => null),
   ]);
   const cfg = normalizarConfig(config);
   return {
@@ -45,5 +50,6 @@ export async function leerCensoServicio(): Promise<{
     esperaHoras: umbralEsperaCama(cfg),
     corteEntrega: cfg.entrega_hora_corte,
     vigenciaDias: cfg.vigencia_labs_dias,
+    estiloImpreso: impreso?.servicio ?? ESTILO_IMPRESO_FABRICA,
   };
 }

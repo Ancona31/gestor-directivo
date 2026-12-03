@@ -5,6 +5,7 @@ import {
   capturaDeLaPeticion,
   cargarCenso,
   cargarEgresosDeHoy,
+  cargarEstiloImpreso,
   cargarMiVistaCenso,
   leerQuien,
 } from "../_piso/datos";
@@ -37,12 +38,14 @@ export default function PaginaCenso({ searchParams }: PageProps<"/censo">) {
 async function ContenidoCenso({ searchParams }: Pick<PageProps<"/censo">, "searchParams">) {
   // «Egresos de hoy» (0221): una lectura aparte, en paralelo; si falla, el censo se ve igual.
   // «Mi vista» y la última pestaña (0290): otra lectura pequeña, también en paralelo.
-  const [{ captura }, quien, lectura, egresos, miVista, params] = await Promise.all([
+  // El estilo del censo impreso (0360): otra lectura pequeña, en paralelo.
+  const [{ captura }, quien, lectura, egresos, miVista, estiloImpreso, params] = await Promise.all([
     capturaDeLaPeticion(),
     leerQuien(),
     cargarCenso(),
     cargarEgresosDeHoy(),
     cargarMiVistaCenso(),
+    cargarEstiloImpreso(),
     searchParams,
   ]);
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
@@ -60,6 +63,7 @@ async function ContenidoCenso({ searchParams }: Pick<PageProps<"/censo">, "searc
           censo={lectura.datos}
           egresos={egresos}
           miVista={miVista}
+          estiloImpreso={estiloImpreso}
           esJefe={quien.esJefe}
           tipo={quien.tipo ?? null}
           yo={captura.personalId}

@@ -201,7 +201,7 @@ test("imprimir = lo que está en pantalla: con filtro, la leyenda «Viendo N de 
   await page.keyboard.press("Escape");
   await expect(aviso(page)).toContainText("Viendo 1 de 3 pacientes");
 
-  // El botón «Imprimir» manda la pestaña y sus filtros (POST); la pestaña nueva muestra el PDF.
+  // El botón «Imprimir» manda la pestaña y sus filtros (POST) para la vista previa del modal.
   const [peticion] = await Promise.all([
     page.waitForRequest((r) => r.url().endsWith("/api/censo/impreso") && r.method() === "POST"),
     page.getByRole("button", { name: "Imprimir censo" }).click(),

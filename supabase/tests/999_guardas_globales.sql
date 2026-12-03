@@ -618,6 +618,12 @@ begin
     ('app.fn_guardar_vista_censo(jsonb)', '{authenticated}'),
     ('app.fn_guardar_pestana_censo(text)', '{authenticated}'),
     ('app.persona_vista_censo(uuid)', '{}'),
+    -- Estilo del censo impreso: el de la jefatura y el de cada persona (0360).
+    ('app.impreso_censo_valido(jsonb)', '{authenticated,service_role}'),
+    ('app.impreso_censo_fabrica()', '{authenticated,service_role}'),
+    ('app.fn_impreso_censo()', '{authenticated}'),
+    ('app.fn_configurar_impreso_censo(jsonb)', '{authenticated}'),
+    ('app.fn_guardar_impreso_censo(jsonb)', '{authenticated}'),
     -- Pendientes que pide el médico de base y su asignación a un residente (0352).
     ('app.crear_pendiente_manual(uuid, public.tipo_pendiente, text, jsonb)', '{}'),
     ('app.fn_pedir_pendiente(uuid, public.tipo_pendiente, text, uuid, uuid)', '{authenticated}'),

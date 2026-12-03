@@ -373,7 +373,12 @@ describe("mapeo del censo al impreso", () => {
 /** Cliente falso con lo que lee el impreso: censo, unidad, guardia y la bitácora de lecturas. */
 function clienteFalso(
   censo: CensoCrudo,
-  opciones: { errorCenso?: { code: string; message: string }; errorBitacora?: boolean } = {},
+  opciones: {
+    errorCenso?: { code: string; message: string };
+    errorBitacora?: boolean;
+    /** Lo que devuelve app.fn_impreso_censo (0360): el estilo de la jefatura. */
+    impreso?: unknown;
+  } = {},
 ) {
   const rpcs: { nombre: string; args: Record<string, unknown> }[] = [];
   const cliente = {
@@ -384,6 +389,7 @@ function clienteFalso(
           return opciones.errorCenso
             ? { data: null, error: opciones.errorCenso }
             : { data: censo, error: null };
+        if (nombre === "fn_impreso_censo") return { data: opciones.impreso ?? null, error: null };
         if (nombre === "registrar_lectura")
           return { data: null, error: opciones.errorBitacora ? { message: "falló" } : null };
         return { data: null, error: null }; // guardia_en: sin rotación
@@ -469,6 +475,7 @@ describe("generar el censo impreso (servidor)", () => {
       "asignaciones_de_pendientes",
       "censo_del_dia",
       "estado_entrega",
+      "fn_impreso_censo",
       "guardia_en",
       "registrar_lectura",
     ]);
@@ -481,9 +488,19 @@ describe("generar el censo impreso (servidor)", () => {
     });
     expect(r.archivo).toBe("censo-2026-11-29.pdf");
     expect(r.pacientes).toBe(45);
+    expect(r.total).toBe(45);
+    // Sin opciones en el pedido ni estilo de la jefatura: el de fábrica.
+    expect(r.opciones).toEqual({
+      estilo: "barra",
+      color: "color",
+      tamano: "compacto",
+      columnas: "pantalla",
+      filtros: true,
+    });
 
     const hojas = textoPDF(r.pdf);
     expect(hojas.length).toBeGreaterThanOrEqual(2);
+    expect(r.hojas).toBe(hojas.length);
     hojas.forEach((h, i) => {
       expect(h).toContain(`Hoja ${i + 1} de ${hojas.length}`);
       expect(h).toContain(marcaDePie());
@@ -600,14 +617,17 @@ describe("generar el censo impreso (servidor)", () => {
     expect(msCpu).toBeLessThan(8_000);
   }, 120_000);
 
-  it("sin fondos: todo en grises (ninguna tinta de color) y sin bandas oscuras", async () => {
+  it("«Tinta» en escala de grises: ninguna tinta de color y sin bandas oscuras", async () => {
     const { cliente } = clienteFalso(
       crudo([
         fila(1, { estado: "listo_para_alta", grave: true, grave_motivo: "Sangrado activo" }),
         fila(2, { cama: "2", estado: "programado" }),
       ]),
     );
-    const r = await generarCensoImpreso(cliente, undefined, AHORA);
+    const r = await generarCensoImpreso(cliente, undefined, AHORA, {
+      pestana: "oficial",
+      opciones: { estilo: "tinta", color: "grises" },
+    });
     expect(textoPDF(r.pdf).join("")).toContain("Listo para alta");
     const { ancho, alto, pixeles } = primeraHojaEnPixeles(r.pdf);
     let color = 0;
@@ -621,6 +641,54 @@ describe("generar el censo impreso (servidor)", () => {
     // Solo texto y rejilla fina: muy lejos de una banda o fila rellena.
     expect(oscuros / (ancho * alto)).toBeLessThan(0.06);
   }, 30_000);
+
+  it("opciones del modal: el estilo de la jefatura de fábrica, listas cerradas y «sin filtros»", async () => {
+    const jefatura = {
+      servicio: { estilo: "banda", color: "grises", tamano: "normal" },
+      mio: null,
+      editable: true,
+      jefe: false,
+    };
+    // GET (sin cuerpo): con lo que fijó el jefe.
+    const get = await generarCensoImpreso(
+      clienteFalso(censoGrande(), { impreso: jefatura }).cliente,
+      undefined,
+      AHORA,
+    );
+    expect(get.opciones).toMatchObject({ estilo: "banda", color: "grises", tamano: "normal" });
+    // Lo desconocido vale lo de la jefatura; nada del pedido elige servicio ni pacientes.
+    const raro = await generarCensoImpreso(
+      clienteFalso(censoGrande(), { impreso: jefatura }).cliente,
+      undefined,
+      AHORA,
+      {
+        pestana: "oficial",
+        rapidos: { busqueda: "Prueba 1", segmento: "todos", estado: null, medico: null },
+        opciones: { estilo: "neón", tamano: "grande", columnas: "menos", servicio_id: "otro" },
+      },
+    );
+    expect(raro.opciones).toEqual({
+      estilo: "banda",
+      color: "grises",
+      tamano: "grande",
+      columnas: "menos",
+      filtros: true,
+    });
+    expect(raro.pacientes).toBe(10);
+    expect(raro.total).toBe(45);
+    const texto = textoPDF(raro.pdf).join("\n");
+    expect(texto).toContain("Viendo 10 de 45 pacientes");
+    // «Menos»: sin NSS ni valoraciones en el papel.
+    expect(texto).not.toContain("Valoraciones");
+    // «Sin filtros»: todos, sin leyenda de filtro.
+    const todos = await generarCensoImpreso(clienteFalso(censoGrande()).cliente, undefined, AHORA, {
+      pestana: "oficial",
+      rapidos: { busqueda: "Prueba 1", segmento: "todos", estado: null, medico: null },
+      opciones: { filtros: false },
+    });
+    expect(todos.pacientes).toBe(45);
+    expect(textoPDF(todos.pdf).join("\n")).not.toContain("Viendo");
+  }, 90_000);
 
   it("si la base niega el permiso, 403 sin PDF; si no se puede registrar, tampoco hay PDF", async () => {
     const sinPermiso = clienteFalso(crudo([]), { errorCenso: { code: "42501", message: "no" } });

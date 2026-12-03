@@ -56,11 +56,11 @@ test.describe("punto 3: el acceso a la entrega solo de las 05:00 a la hora de co
       await relojALas(page, s.servicioId, hora);
       await entrarComoResidente(page, s);
       await page.goto("/hoy");
-      await expect(page.getByRole("heading", { level: 1, name: "Hoy en el piso" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Resumen de piso" })).toBeVisible();
       const lateral = page.getByRole("navigation", { name: "Secciones" });
       // La barra lateral ya leyó su ventana (Hoy en el piso siempre está).
       await expect(
-        lateral.getByRole("link", { name: "Hoy en el piso", exact: true }),
+        lateral.getByRole("link", { name: "Resumen de piso", exact: true }),
       ).toBeVisible();
       await page.waitForLoadState("networkidle");
       const boton = page.locator("[data-acceso-entrega]");

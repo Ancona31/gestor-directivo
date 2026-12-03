@@ -85,7 +85,7 @@ export function MiAcceso({
   }
 
   return (
-    <Pantalla titulo="Mi acceso" volver={{ href: "/hoy", etiqueta: "Hoy" }}>
+    <Pantalla titulo="Mi acceso" volver={{ href: "/hoy", etiqueta: "Resumen" }}>
       <div className="flex flex-col gap-8 pb-8">
         {hecho ? (
           <Aviso tono="exito" anunciar="cortes">

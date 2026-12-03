@@ -77,6 +77,11 @@ export interface PacienteParaAhora {
   siguientePaso: SiguientePaso;
   /** Pendientes del protocolo abiertos (para «solo le falta X»). */
   faltaProtocolo: string[];
+  /**
+   * Si su «Programar» no está listo: lo que le falta, con los textos de «Les falta algo»
+   * (`faltaParaProgramar`). Para la frase llana de «Tus pacientes».
+   */
+  faltaParaProgramar?: string[];
 }
 
 export type Rol = "jefe" | "medico_base" | "residente" | null;
@@ -186,6 +191,58 @@ function textoSugerencia(p: PacienteParaAhora): { titulo: string; detalle: strin
   return { titulo: `${s.texto} · ${quien}`, detalle: s.detalle };
 }
 
+/** «valoración», «VPO», «Rx de tórax»: minúscula al empezar, salvo siglas y abreviaturas. */
+const enMinuscula = (t: string) =>
+  /^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2}/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
+
+/** «a, b y c». */
+function enLista(xs: readonly string[]): string {
+  const ys = xs.map(enMinuscula);
+  return ys.length <= 1 ? (ys[0] ?? "") : `${ys.slice(0, -1).join(", ")} y ${ys[ys.length - 1]}`;
+}
+
+/**
+ * Lo que necesita un paciente, en una frase llana para «Tus pacientes» del médico de base («A la
+ * 220 le falta la valoración por otro servicio para programar»), con los mismos textos de los
+ * pendientes (`textoPendiente`) y de los faltantes de «Les falta algo». Nunca la etiqueta cruda
+ * del siguiente paso («Programar: condicionado»).
+ */
+export function fraseDeMiPaciente(p: PacienteParaAhora): string {
+  const s = p.siguientePaso;
+  const a = p.cama ? `A la ${p.cama}` : `A ${p.nombre}`;
+  const el = p.cama ? `La ${p.cama}` : p.nombre;
+  switch (s.accion) {
+    case "programar":
+      if (s.texto === "Programar cirugía")
+        return `${a} le falta confirmar que está completo y apto`;
+      return !p.faltaParaProgramar?.length
+        ? `${a} le falta lo que se pidió para programar`
+        : p.faltaParaProgramar.length === 1
+          ? `${a} le falta ${enMinuscula(p.faltaParaProgramar[0])} para programar`
+          : `${a} le faltan ${p.faltaParaProgramar.length} cosas para programar: ${p.faltaParaProgramar.map(enMinuscula).join("; ")}`;
+    case "completar_protocolo":
+      return p.faltaProtocolo.length
+        ? `${a} le falta ${enLista(p.faltaProtocolo)}`
+        : `${a} le falta completar el protocolo`;
+    case "egresar":
+      return `${el} puede egresar`;
+    case "marcar_salida":
+      return `${a} le falta marcar su salida de quirófano`;
+    case "actualizar_hoy":
+      return `${a} le falta la actualización de hoy`;
+    case "resolver_impedimento":
+      return s.detalle
+        ? `${el} aún no puede operarse: ${enMinuscula(s.detalle)}`
+        : `${el} aún no puede operarse`;
+    case "resolver_pendientes":
+      return s.texto.startsWith("Resolver: ")
+        ? `${a} le falta ${enMinuscula(s.texto.slice("Resolver: ".length))}`
+        : `${el} tiene ${s.texto.replace(/^Resolver pendientes · /, "")} pendientes`;
+    default:
+      return `${el}: ${enMinuscula(s.texto)}`;
+  }
+}
+
 /** «Tus pacientes»: los del médico de base y cuántos necesitan algo. */
 export function misPacientes(pacientes: readonly PacienteParaAhora[], miId: string | null) {
   const mios = miId ? pacientes.filter((p) => p.tratanteId === miId) : [];
@@ -241,7 +298,7 @@ export function tarjetaAhora(e: EntradaAhora): TarjetaAhora {
       detalle:
         necesitan
           .slice(0, 3)
-          .map((p) => `${p.cama ?? "Espera"}: ${p.siguientePaso.texto.toLowerCase()}`)
+          .map((p) => fraseDeMiPaciente(p))
           .join(" · ") || null,
       boton: { texto: "Ver mis pacientes", destino: { tipo: "mis_pacientes" } },
     };

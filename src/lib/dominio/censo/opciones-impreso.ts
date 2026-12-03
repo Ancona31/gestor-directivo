@@ -1,0 +1,161 @@
+/**
+ * Opciones del censo impreso (entrevista del 2 dic, puntos 34–37): todas son preajustes de listas
+ * cerradas, sin valores libres. El servidor normaliza lo que llega con estas mismas funciones; nada
+ * de aquí elige servicio, unidad ni pacientes.
+ *
+ *  - estilo, color y tamaño: los fija el jefe para el servicio («como la jefatura») y cada quien
+ *    puede cambiarlos; la app recuerda la última elección por persona y servicio (0360);
+ *  - columnas: «Como en pantalla» (la pestaña abierta, su orden, sin apagadas ni colapsadas) o un
+ *    preajuste solo para ese papel;
+ *  - filtros: aplicar o no los de la pantalla (si no hay, el control no aparece).
+ */
+import { COLUMNAS_CENSO_FABRICA, type ColumnaCenso } from "@/lib/pdf/plantillas/censo-datos";
+import type { EstiloCenso, TamanoLetraCenso } from "@/lib/pdf/plantillas/censo-estilos";
+
+export type { EstiloCenso, TamanoLetraCenso };
+export type ColorImpreso = "color" | "grises";
+export type ColumnasImpreso = "pantalla" | "menos" | "fabrica" | "mas";
+
+/** Lo que fija la jefatura y recuerda cada persona. */
+export interface EstiloImpreso {
+  estilo: EstiloCenso;
+  color: ColorImpreso;
+  tamano: TamanoLetraCenso;
+}
+
+/** Todo lo que se elige en el modal de impresión. */
+export interface OpcionesImpreso extends EstiloImpreso {
+  columnas: ColumnasImpreso;
+  /** Aplicar los filtros de la pantalla. */
+  filtros: boolean;
+}
+
+export const ESTILOS: readonly EstiloCenso[] = ["banda", "barra", "tinta"];
+export const COLORES: readonly ColorImpreso[] = ["color", "grises"];
+export const TAMANOS: readonly TamanoLetraCenso[] = ["compacto", "normal", "grande"];
+export const PREAJUSTES_COLUMNAS: readonly ColumnasImpreso[] = [
+  "pantalla",
+  "menos",
+  "fabrica",
+  "mas",
+];
+
+/**
+ * De fábrica (mientras el jefe no elija): B · Barra al margen (la recomendada en la propuesta), a
+ * color pensado para leerse también en blanco y negro, y el tamaño de siempre.
+ */
+export const ESTILO_IMPRESO_FABRICA: EstiloImpreso = {
+  estilo: "barra",
+  color: "color",
+  tamano: "compacto",
+};
+
+export const ETIQUETA_ESTILO: Record<EstiloCenso, string> = {
+  banda: "Banda",
+  barra: "Barra",
+  tinta: "Tinta",
+};
+export const DESCRIPCION_ESTILO: Record<EstiloCenso, string> = {
+  banda: "Encabezado en bloque de color; el estado pinta la fila.",
+  barra: "Hoja blanca; una barra de color junto a la cama.",
+  tinta: "Todo en negro; pensado para blanco y negro.",
+};
+export const ETIQUETA_COLOR: Record<ColorImpreso, string> = {
+  color: "Color",
+  grises: "Escala de grises",
+};
+export const ETIQUETA_TAMANO: Record<TamanoLetraCenso, string> = {
+  compacto: "Compacto",
+  normal: "Normal",
+  grande: "Grande",
+};
+export const ETIQUETA_COLUMNAS: Record<ColumnasImpreso, string> = {
+  pantalla: "Como en pantalla",
+  menos: "Menos",
+  fabrica: "De fábrica",
+  mas: "Más",
+};
+
+/**
+ * Preajustes de columnas (los de la maqueta, en el orden de fábrica de 0350: primero lo que dice
+ * qué falta). Solo cambian ese papel, no la vista.
+ */
+export const COLUMNAS_PREAJUSTE: Record<
+  Exclude<ColumnasImpreso, "pantalla">,
+  readonly ColumnaCenso[]
+> = {
+  // 8: lo indispensable para pasar visita.
+  menos: [
+    "cama",
+    "nombre",
+    "diagnostico",
+    "estado",
+    "pendientes",
+    "edadGenero",
+    "diasEstancia",
+    "laboratorios",
+  ],
+  // 14: las de fábrica del servicio.
+  fabrica: COLUMNAS_CENSO_FABRICA,
+  // 17: las de fábrica más tipo de sangre, vía de ingreso y estudios de imagen.
+  mas: [
+    "cama",
+    "nombre",
+    "diagnostico",
+    "estado",
+    "pendientes",
+    "medico",
+    "nss",
+    "agregado",
+    "edad",
+    "genero",
+    "tipoSangre",
+    "ingreso",
+    "diasEstancia",
+    "viaIngreso",
+    "estudiosImagen",
+    "laboratorios",
+    "valoraciones",
+  ],
+};
+
+function de<T extends string>(lista: readonly T[], valor: unknown, otro: T): T {
+  return typeof valor === "string" && (lista as readonly string[]).includes(valor)
+    ? (valor as T)
+    : otro;
+}
+
+/** Estilo, color y tamaño desde cualquier cosa: lo desconocido vale lo de `base`. */
+export function normalizarEstiloImpreso(
+  entrada: unknown,
+  base: EstiloImpreso = ESTILO_IMPRESO_FABRICA,
+): EstiloImpreso {
+  const e = entrada && typeof entrada === "object" ? (entrada as Record<string, unknown>) : {};
+  return {
+    estilo: de(ESTILOS, e.estilo, base.estilo),
+    color: de(COLORES, e.color, base.color),
+    tamano: de(TAMANOS, e.tamano, base.tamano),
+  };
+}
+
+/** Todas las opciones del papel; lo desconocido vale lo de `base` (columnas «como en pantalla», con filtros). */
+export function normalizarOpcionesImpreso(
+  entrada: unknown,
+  base: EstiloImpreso = ESTILO_IMPRESO_FABRICA,
+): OpcionesImpreso {
+  const e = entrada && typeof entrada === "object" ? (entrada as Record<string, unknown>) : {};
+  return {
+    ...normalizarEstiloImpreso(e, base),
+    columnas: de(PREAJUSTES_COLUMNAS, e.columnas, "pantalla"),
+    filtros: e.filtros !== false,
+  };
+}
+
+export function mismoEstilo(a: EstiloImpreso, b: EstiloImpreso): boolean {
+  return a.estilo === b.estilo && a.color === b.color && a.tamano === b.tamano;
+}
+
+/** Lo que el modal dice de los pacientes: «30 de 30» o «8 de 30 · filtrado». */
+export function textoPacientesImpreso(salen: number, total: number): string {
+  return salen < total ? `${salen} de ${total} · filtrado` : `${salen} de ${total}`;
+}

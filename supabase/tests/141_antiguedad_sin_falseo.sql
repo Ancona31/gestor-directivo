@@ -415,12 +415,13 @@ begin
                     and c.personal_declarado_id = '00000000-0000-0000-0000-0000000141c1');
 end $$;
 set local role authenticated;
--- El residente no ve la lista de anulados (es del jefe) ni la vista de pendientes antiguos.
+-- El residente no ve la lista de anulados (es del jefe). Desde 0370 sí ve los pendientes antiguos
+-- de SU servicio (se mudaron a «Resumen de piso»); la unidad vecina, en 370_pendientes_antiguos_personal.
 select pg_temp.como('00000000-0000-0000-0000-0000000141d1');
 do $$
 begin
   assert jsonb_array_length(app.historial_pendientes(pg_temp.k('p3')) -> 'anulados') = 0;
-  assert pg_temp.error_de('select app.pendientes_antiguos()') like '42501:%';
+  assert jsonb_array_length(app.pendientes_antiguos() -> 'pendientes') > 0;
   assert pg_temp.error_de('select app.fn_configurar_alerta_pendientes(48)') like '42501:%';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000141d3');

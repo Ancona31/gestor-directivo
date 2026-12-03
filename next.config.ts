@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/pdf/**": ["./src/lib/pdf/fuentes/*.otf"],
   },
+  // «Pendientes más antiguos» se mudó del tablero del jefe a Resumen de piso (2 dic, punto 31):
+  // la ruta anterior lleva a la nueva, con su filtro (la consulta pasa sola), sin romper enlaces.
+  async redirects() {
+    return [{ source: "/jefatura/pendientes", destination: "/hoy/pendientes", permanent: false }];
+  },
   turbopack: {
     // onnxruntime-web (motor opcional PaddleOCR): la variante sin el runtime empaquetado. Así el
     // build no copia su .wasm de 15 MB a .next/static en cada despliegue; el worker recibe el

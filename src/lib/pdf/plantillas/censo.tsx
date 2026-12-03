@@ -11,7 +11,7 @@ import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { marcaDePie } from "@/lib/marca";
 import { DocumentoPDF } from "../DocumentoPDF";
 import { fechaCorta, fechaLarga, numero, porcentaje, sumarDias, tituloBitacora } from "../formato";
-import { colorSeguro } from "../membrete";
+import { colorSeguro, textoSobre } from "../membrete";
 import {
   CAMPOS_MEMBRETE_CENSO,
   ETIQUETAS_MEMBRETE_CENSO,
@@ -20,7 +20,13 @@ import {
   type ImagenMembrete,
   type MembreteCenso,
 } from "../membrete-censo";
-import { TablaPDF, type ColumnaPDF, type EstiloPDF, type GrupoPDF } from "../TablaPDF";
+import {
+  TablaPDF,
+  type ColumnaPDF,
+  type EncabezadoPDF,
+  type EstiloPDF,
+  type GrupoPDF,
+} from "../TablaPDF";
 import { PESO, TABULAR } from "../tipografia";
 import {
   COLUMNAS_CENSO_FABRICA,
@@ -38,6 +44,19 @@ import {
   type ValoracionCenso,
   type ViaIngreso,
 } from "./censo-datos";
+import {
+  anchoParaTitulo,
+  anchosUtiles,
+  CALENDARIO_EN_LETRAS,
+  MINIMO_EN_LETRAS,
+  escalaCenso,
+  ICONO_CALENDARIO,
+  LETRA_TAMANO,
+  paletaCenso,
+  tituloQueCabe,
+  type PaletaCenso,
+  type TamanoLetraCenso,
+} from "./censo-estilos";
 
 /*
  * Lenguaje visual (decisión del 28-nov-2026, tras comparar con la bitácora de
@@ -64,6 +83,11 @@ interface Medidas {
   margen: number;
   encabezadoTabla: number;
   anchos: Record<ColumnaCenso, number>;
+  /**
+   * Con estilo: cuánto crece todo respecto a «Compacto» (letra, encabezados, rellenos, cabecera y
+   * el ancho de las columnas angostas). 1 en el impreso de siempre.
+   */
+  escala: number;
 }
 
 export const DENSIDAD_CENSO_FABRICA: DensidadCenso = "compacta";
@@ -101,6 +125,7 @@ const MEDIDAS: Record<DensidadCenso, Medidas> = {
     margen: 20, // 7 mm: seguro para impresoras de oficina
     encabezadoTabla: 5.4,
     anchos: ANCHOS,
+    escala: 1,
   },
   comoda: {
     letra: 6.8,
@@ -109,8 +134,30 @@ const MEDIDAS: Record<DensidadCenso, Medidas> = {
     margen: 22,
     encabezadoTabla: 6.4,
     anchos: ANCHOS,
+    escala: 1,
   },
 };
+
+/**
+ * Medidas de los estilos (propuesta del 2 dic): «Compacto» es exactamente la compacta de siempre;
+ * «Normal» y «Grande» escalan juntos letra, encabezado, rellenos y cabecera (la interlínea es la
+ * misma proporción) y el margen de la hoja no cambia.
+ */
+export function medidasDeLetra(t: TamanoLetraCenso): Medidas {
+  const b = MEDIDAS.compacta;
+  const s = escalaCenso(t);
+  if (s === 1) return b;
+  const r = (n: number) => Math.round(n * 100) / 100;
+  return {
+    letra: LETRA_TAMANO[t],
+    interlinea: b.interlinea,
+    relleno: { vertical: r(b.relleno.vertical * s), horizontal: r(b.relleno.horizontal * s) },
+    margen: b.margen,
+    encabezadoTabla: r(b.encabezadoTabla * s),
+    anchos: ANCHOS,
+    escala: s,
+  };
+}
 
 /** Tamaño de letra de datos según densidad (uno solo para todo el cuerpo). */
 export const LETRA_CENSO = { compacta: MEDIDAS.compacta.letra, comoda: MEDIDAS.comoda.letra };
@@ -164,11 +211,29 @@ function colores(tinta: TintaCenso, banda: string): Colores {
   };
 }
 
+/** Colores de las celdas con un estilo nuevo (los de la paleta). */
+function coloresDeEstilo(p: PaletaCenso): Colores {
+  return {
+    texto: p.texto,
+    rejilla: p.rejilla,
+    alarma: p.alarma,
+    listoAlta: p.verdeFondo,
+    programado: p.azulFondo,
+    grupo: p.grupo.fondo ?? "#FFFFFF",
+    banda: p.inst,
+    sinRellenos: !p.rellenos,
+  };
+}
+
 interface Kit {
   m: Medidas;
   c: Colores;
   e: ReturnType<typeof crearEstilos>;
   visibles: ReadonlySet<ColumnaCenso>;
+  /** Ancho de la tabla en puntos (hoja menos márgenes). */
+  anchoTabla: number;
+  /** Con estilo (banda, barra, tinta): su paleta. null: el impreso anterior. */
+  n: PaletaCenso | null;
 }
 
 function crearEstilos(m: Medidas, c: Colores) {
@@ -240,9 +305,54 @@ function IconoEspera({ color, lado }: { color: string; lado: number }) {
   );
 }
 
+/** Marcas junto a la cama (propuesta del 2 dic): ✓ listo para alta, ◆ programado, ↗ fuera. */
+const TRAZO_MARCA = {
+  alta: { d: "M1.2 5.4 4 8.2 8.9 2", grosor: 1.9, relleno: false },
+  programado: { d: "M5 .6 9.4 5 5 9.4.6 5z", grosor: 0, relleno: true },
+  fuera: { d: "M2 8 8 2M3.6 1.6H8.4V6.4", grosor: 1.7, relleno: false },
+} as const;
+
+export function MarcaCama({
+  tipo,
+  color,
+  lado,
+}: {
+  tipo: keyof typeof TRAZO_MARCA;
+  color: string;
+  lado: number;
+}) {
+  const t = TRAZO_MARCA[tipo];
+  return (
+    <Svg width={lado} height={lado} viewBox="0 0 10 10">
+      <Path
+        d={t.d}
+        fill={t.relleno ? color : "none"}
+        stroke={t.relleno ? undefined : color}
+        strokeWidth={t.relleno ? undefined : t.grosor}
+      />
+    </Svg>
+  );
+}
+
+/** Qué marca lleva la cama (solo en piso; los graves ya van invertidos). */
+function marcaDe(p: PacienteCenso): keyof typeof TRAZO_MARCA | null {
+  if (p.grave || ubicacion(p) !== "piso" || (p.cama?.length ?? 0) > 5) return null;
+  if (p.fuera) return "fuera";
+  if (listoParaAlta(p)) return "alta";
+  if (programadoConFecha(p)) return "programado";
+  return null;
+}
+
 function CeldaCama({ p, k }: { p: PacienteCenso; k: Kit }) {
+  const n = k.n;
+  const ambar = n?.ubicacionEnAmbar ? n.ambar : k.c.texto;
   // Cama de otro servicio: su número real; sin él, "Sin cama" (no espera cama de este servicio).
-  if (ubicacion(p) === "otro") return <Text style={k.e.centro}>{p.cama ?? "Sin cama"}</Text>;
+  if (ubicacion(p) === "otro")
+    return (
+      <Text style={[k.e.centro, n ? k.e.marcado : {}, n && p.grave ? { color: "#FFFFFF" } : {}]}>
+        {p.cama ?? "Sin cama"}
+      </Text>
+    );
   if (ubicacion(p) === "fuera")
     return (
       <Text style={k.e.centro}>
@@ -258,12 +368,43 @@ function CeldaCama({ p, k }: { p: PacienteCenso; k: Kit }) {
       : "Sin cama";
     return (
       <View style={{ alignItems: "center" }}>
-        <IconoEspera color={k.c.texto} lado={k.m.letra + 0.6} />
-        <Text style={k.e.centro}>{lineas}</Text>
+        <IconoEspera color={n && p.grave ? "#FFFFFF" : ambar} lado={k.m.letra + 0.6} />
+        <Text style={[k.e.centro, n && p.grave ? { color: "#FFFFFF" } : {}]}>{lineas}</Text>
       </View>
     );
   }
-  return <Text style={k.e.centro}>{p.cama}</Text>;
+  if (!n) return <Text style={k.e.centro}>{p.cama}</Text>;
+  const marca = marcaDe(p);
+  const lado = 4.4 * k.m.escala;
+  return (
+    <>
+      <Text style={[k.e.centro, TABULAR, k.e.marcado, p.grave ? { color: "#FFFFFF" } : {}]}>
+        {p.cama}
+      </Text>
+      {marca ? (
+        <View
+          style={{
+            position: "absolute",
+            left: (n.barra ? 3.4 : 1.5) * k.m.escala,
+            top: "50%",
+            marginTop: -lado / 2,
+          }}
+        >
+          <MarcaCama
+            tipo={marca}
+            lado={lado}
+            color={
+              marca === "alta"
+                ? n.marca.alta
+                : marca === "programado"
+                  ? n.marca.programado
+                  : n.marca.ubicacion
+            }
+          />
+        </View>
+      ) : null}
+    </>
+  );
 }
 
 /** Alergia y anticoagulante: siempre visibles, rojo en negrita con ⚠ (spec §11). */
@@ -275,13 +416,20 @@ function CeldaNombre({ p, k }: { p: PacienteCenso; k: Kit }) {
     !v.has("edad") && !v.has("edadGenero") && p.edad !== null ? String(p.edad) : null,
     !v.has("genero") && !v.has("edadGenero") ? p.sexo : null,
   ].filter(Boolean);
+  const n = k.n;
   return (
     <View>
-      <Text style={k.e.texto}>{p.nombre}</Text>
+      <Text style={[k.e.texto, n ? k.e.marcado : {}]}>{p.nombre}</Text>
       {faltantes.length > 0 ? (
-        <Text style={[k.e.texto, TABULAR]}>{faltantes.join(" · ")}</Text>
+        <Text style={[k.e.texto, TABULAR, n ? { color: n.secundario } : {}]}>
+          {faltantes.join(" · ")}
+        </Text>
       ) : null}
-      {p.otroServicio ? <Text style={k.e.texto}>{`En ${p.otroServicio}`}</Text> : null}
+      {p.otroServicio ? (
+        <Text style={[k.e.texto, n?.ubicacionEnAmbar ? { color: n.ambar } : {}]}>
+          {`En ${p.otroServicio}`}
+        </Text>
+      ) : null}
       {p.alergias.length > 0 ? (
         <Text style={[k.e.texto, k.e.alarma]}>{`⚠ Alergia: ${p.alergias.join(", ")}`}</Text>
       ) : null}
@@ -295,12 +443,24 @@ function CeldaNombre({ p, k }: { p: PacienteCenso; k: Kit }) {
 }
 
 /** "S52.0 - Fractura de olécranon derecho" (formato único del dominio) y las comorbilidades. */
-function CeldaDiagnostico({ p }: { p: PacienteCenso; k: Kit }) {
+function CeldaDiagnostico({ p, k }: { p: PacienteCenso; k: Kit }) {
   const { texto, cie10, comorbilidades, lado, descripcion } = p.diagnostico;
   const dx = formatoDiagnostico({ cie10, complemento: texto, lado, descripcion }, "");
-  return [dx, comorbilidades.length > 0 ? comorbilidades.join(", ") : null]
-    .filter(Boolean)
-    .join(" · ");
+  const comorb = comorbilidades.length > 0 ? comorbilidades.join(", ") : null;
+  const n = k.n;
+  if (!n || n.secundario === n.texto)
+    return <Text style={k.e.texto}>{[dx, comorb].filter(Boolean).join(" · ")}</Text>;
+  // Código y comorbilidades en el gris secundario; ningún tramo empieza con espacio.
+  const sec = { color: n.secundario };
+  const conCodigo = cie10 && dx.startsWith(`${cie10} - `);
+  const resto = conCodigo ? dx.slice(cie10.length + 3) : dx;
+  return (
+    <Text style={k.e.texto}>
+      {conCodigo ? <Text style={sec}>{`${cie10} - `}</Text> : null}
+      {comorb ? `${resto} · ` : resto}
+      {comorb ? <Text style={sec}>{comorb}</Text> : null}
+    </Text>
+  );
 }
 
 /**
@@ -311,7 +471,13 @@ function CeldaEstado({ p, k }: { p: PacienteCenso; k: Kit }) {
   const base = ESTADOS[p.estado];
   const texto = programadoConFecha(p) ? `${base} ${fechaCorta(p.fechaCirugia!)}` : base;
   const marcado = listoParaAlta(p) || programadoConFecha(p);
-  return <Text style={[k.e.centro, marcado ? k.e.marcado : {}]}>{texto}</Text>;
+  const color =
+    k.n?.estadoEnColor && listoParaAlta(p)
+      ? { color: k.n.verde }
+      : k.n?.estadoEnColor && programadoConFecha(p)
+        ? { color: k.n.azul }
+        : {};
+  return <Text style={[k.e.centro, marcado ? k.e.marcado : {}, color]}>{texto}</Text>;
 }
 
 function textoTercerNivel(p: PacienteCenso): string {
@@ -395,11 +561,12 @@ function LineaValoracion({ sigla, v, k }: { sigla: string; v: ValoracionCenso | 
   const resultado = v?.resultado ?? "pendiente";
   const detalle = [v?.riesgo, v?.fecha ? fechaCorta(v.fecha) : null].filter(Boolean).join(" · ");
   const texto = VALORACION[resultado];
+  const sec = k.n ? { color: k.n.secundario } : {};
   return (
     <Text style={[k.e.texto, TABULAR]}>
-      {`${sigla} `}
+      <Text style={sec}>{`${sigla} `}</Text>
       <Text style={resultado === "no_apto" ? k.e.alarma : {}}>{detalle ? `${texto} ` : texto}</Text>
-      {detalle ? `· ${detalle}` : ""}
+      {detalle ? <Text style={sec}>{`· ${detalle}`}</Text> : ""}
     </Text>
   );
 }
@@ -439,14 +606,90 @@ export function repartirAnchos(
   return salida;
 }
 
+/**
+ * Pesos de las columnas en esta hoja. «Compacto»: el reparto de siempre (`repartirAnchos`). Con
+ * letra más grande, cada columna recibe al menos lo que su dato necesita con esa letra
+ * (`MINIMO_EN_LETRAS`: once dígitos del NSS, «evolución» en el estado…) y las demás se reparten el
+ * resto en la proporción de siempre: anchos, letra, interlínea y cabecera crecen juntos sin que un
+ * dato se salga de su celda. Si ni así cabe todo (muchas columnas con letra grande), todos los
+ * mínimos se reducen en la misma proporción.
+ */
+export function pesosDelImpreso(
+  claves: readonly ColumnaCenso[],
+  m: Pick<Medidas, "anchos" | "escala" | "relleno" | "letra">,
+  anchoTabla: number,
+): Record<ColumnaCenso, number> {
+  const base = repartirAnchos(claves, m.anchos);
+  if (m.escala === 1) return base;
+  const utiles = anchosUtiles(claves, base, anchoTabla, m.relleno.horizontal, 0.35);
+  const total = claves.reduce((t, c) => t + utiles[c], 0);
+  const necesita = (c: ColumnaCenso) => MINIMO_EN_LETRAS[c] * m.letra;
+  const fijas = new Set<ColumnaCenso>();
+  let resto = total;
+  for (let vuelta = 0; vuelta < claves.length; vuelta++) {
+    const libres = claves.filter((c) => !fijas.has(c));
+    resto = total - [...fijas].reduce((t, c) => t + necesita(c), 0);
+    const peso = libres.reduce((t, c) => t + base[c], 0);
+    const nuevas = libres.filter((c) => peso <= 0 || (resto * base[c]) / peso < necesita(c));
+    if (nuevas.length === 0) break;
+    for (const c of nuevas) fijas.add(c);
+  }
+  const salida = { ...base };
+  const libres = claves.filter((c) => !fijas.has(c));
+  const peso = libres.reduce((t, c) => t + base[c], 0);
+  const minimos = [...fijas].reduce((t, c) => t + necesita(c), 0);
+  if (libres.length === 0 || resto <= 0) {
+    // Ni los mínimos caben: todos en la misma proporción.
+    for (const c of claves) salida[c] = (necesita(c) * total) / minimos;
+    return salida;
+  }
+  for (const c of fijas) salida[c] = necesita(c);
+  for (const c of libres) salida[c] = (resto * base[c]) / peso;
+  return salida;
+}
+
+/** Calendario dibujado (Inter no trae el glifo): «Ingreso» cuando el texto no cabe (decisión 38). */
+function IconoCalendario({ color, lado }: { color: string; lado: number }) {
+  return (
+    <Svg width={lado} height={lado} viewBox="0 0 10 10">
+      <Path
+        d="M1.3 2.3h7.4v6.6H1.3zM1.3 4.4h7.4M3.3 1v2.4M6.7 1v2.4"
+        fill="none"
+        stroke={color}
+        strokeWidth={0.9}
+      />
+    </Svg>
+  );
+}
+
+/**
+ * Encabezados que no chocan (decisión 38): cada columna toma el título más largo que cabe en un
+ * renglón con el ancho que le toca en esta hoja, con esta letra y estas columnas.
+ */
+export function titulosDelImpreso(
+  claves: readonly ColumnaCenso[],
+  m: Pick<Medidas, "anchos" | "escala" | "relleno" | "encabezadoTabla" | "letra">,
+  anchoTabla: number,
+): Record<string, { titulo: string; tamano: number }> {
+  const pesos = pesosDelImpreso(claves, m, anchoTabla);
+  const utiles = anchosUtiles(claves, pesos, anchoTabla, m.relleno.horizontal, 0.35);
+  return Object.fromEntries(
+    claves.map((c) => [
+      c,
+      tituloQueCabe(c, anchoParaTitulo(c, utiles[c], m.relleno.horizontal), m.encabezadoTabla),
+    ]),
+  );
+}
+
 function definirColumnas(k: Kit): Record<ColumnaCenso, ColumnaPDF<FilaCenso>> {
   const { e, m } = k;
-  const a = repartirAnchos([...k.visibles], m.anchos);
-  const centro = (texto: string | number | null) =>
+  const a = pesosDelImpreso([...k.visibles], m, k.anchoTabla);
+  const sec = k.n && k.n.secundario !== k.n.texto ? { color: k.n.secundario } : {};
+  const centro = (texto: string | number | null, secundario = false) =>
     texto === null || texto === "" ? (
       <Vacio k={k} />
     ) : (
-      <Text style={[e.centro, TABULAR]}>{texto}</Text>
+      <Text style={[e.centro, TABULAR, secundario ? sec : {}]}>{texto}</Text>
     );
   return {
     numero: { titulo: "#", ancho: a.numero, alinear: "center", valor: (p) => centro(p.n) },
@@ -455,18 +698,29 @@ function definirColumnas(k: Kit): Record<ColumnaCenso, ColumnaPDF<FilaCenso>> {
       ancho: a.cama,
       alinear: "center",
       valor: (p) => <CeldaCama p={p} k={k} />,
+      // Grave: la cama invertida (blanco sobre rojo) en los tres estilos. A: la cama de quien no
+      // está en su lugar (fuera, urgencias, cama prestada) con relleno ámbar tenue.
+      estilo: (p) =>
+        !k.n
+          ? undefined
+          : p.grave
+            ? { backgroundColor: k.n.rojo === "#000000" ? k.n.rojoBarra : k.n.rojo }
+            : k.n.rellenos && fueraDeSuLugar(p)
+              ? { backgroundColor: k.n.ambarFondo }
+              : undefined,
     },
     nss: {
       titulo: "NSS",
       ancho: a.nss,
       alinear: "center",
-      valor: (p) => centro(p.nss ?? "Provisional"),
+      valor: (p) => centro(p.nss ?? "Provisional", true),
     },
     agregado: {
       titulo: "Agregado",
       ancho: a.agregado,
       alinear: "center",
-      valor: (p) => (p.agregado ? <Text style={e.centro}>{p.agregado}</Text> : <Vacio k={k} />),
+      valor: (p) =>
+        p.agregado ? <Text style={[e.centro, sec]}>{p.agregado}</Text> : <Vacio k={k} />,
     },
     nombre: { titulo: "Nombre", ancho: a.nombre, valor: (p) => <CeldaNombre p={p} k={k} /> },
     edad: { titulo: "Edad", ancho: a.edad, alinear: "center", valor: (p) => centro(p.edad) },
@@ -481,7 +735,7 @@ function definirColumnas(k: Kit): Record<ColumnaCenso, ColumnaPDF<FilaCenso>> {
       titulo: "Ingreso",
       ancho: a.ingreso,
       alinear: "center",
-      valor: (p) => centro(fechaCorta(p.ingreso)),
+      valor: (p) => centro(fechaCorta(p.ingreso), true),
     },
     diasEstancia: {
       titulo: "Días",
@@ -497,18 +751,18 @@ function definirColumnas(k: Kit): Record<ColumnaCenso, ColumnaPDF<FilaCenso>> {
       titulo: "Vía de ingreso",
       ancho: a.viaIngreso,
       alinear: "center",
-      valor: (p) => centro(p.viaIngreso ? VIAS[p.viaIngreso] : null),
+      valor: (p) => centro(p.viaIngreso ? VIAS[p.viaIngreso] : null, true),
     },
     diagnostico: {
       titulo: "Diagnóstico",
       ancho: a.diagnostico,
-      valor: (p) => <Text style={e.texto}>{CeldaDiagnostico({ p, k })}</Text>,
+      valor: (p) => <CeldaDiagnostico p={p} k={k} />,
     },
     medico: {
       titulo: "Médico",
       ancho: a.medico,
       alinear: "center",
-      valor: (p) => centro(p.medicoTratante ? sinTratamiento(p.medicoTratante) : null),
+      valor: (p) => centro(p.medicoTratante ? sinTratamiento(p.medicoTratante) : null, true),
     },
     estado: {
       titulo: "Estado",
@@ -516,7 +770,7 @@ function definirColumnas(k: Kit): Record<ColumnaCenso, ColumnaPDF<FilaCenso>> {
       alinear: "center",
       valor: (p) => <CeldaEstado p={p} k={k} />,
       estilo: (p) =>
-        programadoConFecha(p) && !listoParaAlta(p)
+        programadoConFecha(p) && !listoParaAlta(p) && !k.c.sinRellenos
           ? { backgroundColor: k.c.programado }
           : undefined,
     },
@@ -584,12 +838,13 @@ function columnasCirugia(k: Kit): ColumnaPDF<CirugiaDiaPrevio>[] {
     {
       titulo: "Cirugía realizada",
       ancho: 6.2,
-      valor: (c) =>
-        c.fueLaPlaneada ? (
-          <Text style={e.centro}>La planeada</Text>
-        ) : (
-          <Text style={[e.texto, { fontWeight: PESO.semi }]}>{c.realizada ?? "Sin registrar"}</Text>
-        ),
+      // Siempre la cirugía que se realizó, aunque sea la planeada (decisión 39: «uno no tiene en la
+      // mente la programación del día previo»); en negrita solo si cambió.
+      valor: (c) => (
+        <Text style={[e.texto, c.fueLaPlaneada ? {} : { fontWeight: PESO.semi }]}>
+          {c.realizada ?? (c.fueLaPlaneada ? c.planeada : "Sin registrar")}
+        </Text>
+      ),
     },
     {
       titulo: "Cirujano",
@@ -845,6 +1100,228 @@ function BloqueMembrete({ datos, k }: { datos: DatosCenso; k: Kit }) {
   );
 }
 
+/** Datos rotulados de la cabecera nueva: unidad, servicio y bitácora ya van en la identidad. */
+const CAMPOS_CABECERA: CampoMembreteCenso[] = [
+  "guardia",
+  "pacientes",
+  "camas",
+  "camaAjena",
+  "enEspera",
+  "graves",
+  "ingresos",
+  "egresos",
+  "porEgresar",
+  "estanciaProlongada",
+  "cirugias",
+];
+
+/** Alto de la cabecera nueva en «Compacto»: el mismo de la de siempre (33 pt + 3 de separación). */
+export const ALTO_CABECERA_CENSO = 33;
+
+/**
+ * Cabecera de los estilos nuevos (propuesta del 2 dic, §2): una fila de alto fijo con el hueco del
+ * logo, la identidad de la unidad (institución, unidad con el sello de prueba, servicio y
+ * bitácora), los datos rotulados y, debajo de ellos, la leyenda de filtros en UN renglón (ya no
+ * cuesta alto). El logo, cuando la unidad lo cargue, entra en su caja sin hacerla crecer; sin
+ * logo, el hueco queda vacío. El segundo logo es opcional (si no hay, los datos toman su ancho).
+ */
+function BloqueCabecera({ datos, k, n }: { datos: DatosCenso; k: Kit; n: PaletaCenso }) {
+  const m = { ...MEMBRETE_CENSO_FABRICA, ...datos.membrete };
+  const s = k.m.escala;
+  const alto = ALTO_CABECERA_CENSO * s;
+  const institucion = [...(m.titulos ?? []).filter((t) => t !== "Censo del servicio"), m.organo]
+    .filter(Boolean)
+    .join(" · ");
+  const campos = CAMPOS_CABECERA.map((campo) => ({
+    campo,
+    valor: valorCampo(campo, datos, m),
+  })).filter((x) => x.valor !== null && x.valor !== "");
+  const filtro = [datos.vista, datos.filtro].filter(Boolean).join(" · ");
+  const bitacora = tituloBitacora(datos.fechaBitacora).replace(/^Bitácora del /, "Censo del ");
+  const logo = (imagen: ImagenMembrete | null | undefined, ancho: number) => (
+    <View style={{ width: ancho * s, height: alto, justifyContent: "center" }}>
+      {imagen ? (
+        // eslint-disable-next-line jsx-a11y/alt-text -- Image de react-pdf no admite alt
+        <Image src={imagen.src} style={{ width: ancho * s, height: alto, objectFit: "contain" }} />
+      ) : null}
+    </View>
+  );
+  const linea = { borderColor: n.rejilla, borderWidth: 0.35 };
+  return (
+    <View style={{ flexDirection: "row", height: alto, marginBottom: 3, alignItems: "stretch" }}>
+      <View style={{ marginRight: 5 * s }}>{logo(m.imagenIzquierda, 33)}</View>
+      <View style={{ width: 208 * s, marginRight: 5 * s, justifyContent: "center" }}>
+        <Text
+          style={{
+            fontSize: 4.7 * s,
+            lineHeight: 1.15,
+            fontWeight: PESO.semi,
+            letterSpacing: 0.25 * s,
+            color: n.secundario,
+            marginBottom: 0.6 * s,
+            maxLines: 1,
+          }}
+        >
+          {(institucion || "Censo del servicio").toUpperCase()}
+        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 0.6 * s }}>
+          <Text
+            style={{
+              fontSize: 8.2 * s,
+              lineHeight: 1.1,
+              fontWeight: PESO.semi,
+              color: n.inst,
+              flexShrink: 1,
+              maxLines: 1,
+            }}
+          >
+            {m.unidad ?? "Unidad médica"}
+          </Text>
+          {datos.leyenda ? (
+            <Text
+              style={{
+                fontSize: 4.8 * s,
+                fontWeight: PESO.semi,
+                color: "#FFFFFF",
+                backgroundColor: n.grises ? "#000000" : n.rojo,
+                paddingHorizontal: 2.5 * s,
+                paddingVertical: 0.4 * s,
+                marginLeft: 4 * s,
+              }}
+            >
+              {datos.leyenda}
+            </Text>
+          ) : null}
+        </View>
+        <Text style={{ fontSize: 5.6 * s, lineHeight: 1.15, color: n.texto, maxLines: 1 }}>
+          {m.servicio ? <Text style={{ fontWeight: PESO.semi }}>{`${m.servicio} · `}</Text> : null}
+          {bitacora}
+        </Text>
+      </View>
+      <View style={{ flexGrow: 1, flexBasis: 0, justifyContent: "center" }}>
+        <View style={[{ flexDirection: "row" }, linea, { borderRightWidth: 0 }]}>
+          {campos.map(({ campo, valor }) => (
+            <View
+              key={campo}
+              style={{
+                flexGrow: PESO_CAMPO[campo],
+                flexBasis: 0,
+                borderRightWidth: 0.35,
+                borderRightColor: n.rejilla,
+              }}
+            >
+              <View
+                style={{
+                  flexGrow: 1,
+                  justifyContent: "center",
+                  backgroundColor: n.rotulo.fondo,
+                  borderBottomWidth: n.rotulo.filete ? 0.35 : 0,
+                  borderBottomColor: n.rejilla,
+                  paddingVertical: 1 * s,
+                  paddingHorizontal: 1.5 * s,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 4.9 * s,
+                    lineHeight: 1.2,
+                    fontWeight: PESO.semi,
+                    color: n.rotulo.texto,
+                    textAlign: "center",
+                  }}
+                >
+                  {m.etiquetas?.[campo] ?? ETIQUETAS_MEMBRETE_CENSO[campo]}
+                </Text>
+              </View>
+              <Text
+                style={[
+                  k.e.centro,
+                  TABULAR,
+                  { paddingVertical: 1 * s, paddingHorizontal: 1.5 * s, maxLines: 1 },
+                ]}
+              >
+                {valor}
+              </Text>
+            </View>
+          ))}
+        </View>
+        {/* Vista personal o filtrado: dicho arriba, en negrita, en un renglón (punto 18 del 2 dic). */}
+        {filtro ? (
+          <View style={{ marginTop: 1.4 * s, paddingLeft: 4.6 * s }}>
+            <View
+              style={{
+                position: "absolute",
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 2.6 * s,
+                backgroundColor: n.inst,
+              }}
+            />
+            <Text
+              style={{
+                fontSize: 5.6 * s,
+                lineHeight: 1.12,
+                fontWeight: PESO.semi,
+                color: n.texto,
+                paddingVertical: 0.7 * s,
+                textOverflow: "ellipsis",
+                maxLines: 1,
+              }}
+            >
+              {filtro}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      {m.imagenDerecha ? (
+        <View style={{ marginLeft: 5 * s }}>{logo(m.imagenDerecha, 52)}</View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Leyenda del pie de los estilos nuevos (una línea, en el lugar de la de siempre): grave, las
+ * marcas de la cama y la alarma.
+ */
+function LeyendaEstilo({ n }: { n: PaletaCenso }) {
+  const t = { fontSize: 5, color: n.texto };
+  const lado = 4.4;
+  const sep = { marginRight: 6 };
+  const marca = (tipo: "alta" | "programado" | "fuera", color: string) => (
+    <View style={{ marginRight: 1.6 }}>
+      <MarcaCama tipo={tipo} color={color} lado={lado} />
+    </View>
+  );
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center" }}>
+      <View
+        style={{
+          width: 7,
+          height: 4.5,
+          backgroundColor: n.grises ? n.rojoBarra : n.rojo,
+          marginRight: 1.6,
+        }}
+      />
+      <Text style={[t, sep]}>Grave</Text>
+      {marca("alta", n.marca.alta)}
+      <Text style={[t, sep]}>Listo para alta</Text>
+      {marca("programado", n.marca.programado)}
+      <Text style={[t, sep]}>Programado, con fecha</Text>
+      {marca("fuera", n.marca.ubicacion)}
+      <View style={{ marginRight: 1.6 }}>
+        <IconoEspera color={n.marca.ubicacion} lado={lado} />
+      </View>
+      <Text style={[t, sep]}>No está en su cama: fuera, urgencias o cama prestada</Text>
+      <Text style={[t, { fontWeight: PESO.semi, color: n.alarma, marginRight: 1.6 }]}>
+        {"Negrita ▲▼ ⚠"}
+      </Text>
+      <Text style={t}>alarma</Text>
+    </View>
+  );
+}
+
 /** Leyenda mínima de colores, en el pie de cada hoja. */
 function LeyendaColores({ k }: { k: Kit }) {
   if (k.c.sinRellenos) {
@@ -889,6 +1366,11 @@ function LeyendaColores({ k }: { k: Kit }) {
 
 // ── Plantilla ─────────────────────────────────────────────────────────────
 
+/** No está en su cama: fuera de la unidad, en espera (urgencias) o en cama de otro servicio. */
+function fueraDeSuLugar(p: PacienteCenso): boolean {
+  return ubicacion(p) !== "piso" || !!p.fuera;
+}
+
 /** Ubicación del paciente, para agrupar como la bitácora: piso, cama de otro servicio, sin cama. */
 function ubicacion(p: PacienteCenso): "piso" | "otro" | "sinCama" | "fuera" {
   if (p.camaAjena ?? (p.viaIngreso === "otro_servicio" || p.otroServicio)) return "otro";
@@ -910,18 +1392,47 @@ export function PlantillaCenso({
   datos: DatosCenso;
   opciones?: OpcionesCenso;
 }) {
+  const estilo = opciones.estilo ?? null;
   const densidad = opciones.densidad ?? DENSIDAD_CENSO_FABRICA;
   const tinta = opciones.tinta ?? TINTA_CENSO_FABRICA;
-  const m = MEDIDAS[densidad];
+  const m = estilo ? medidasDeLetra(opciones.letra ?? "compacto") : MEDIDAS[densidad];
   const membrete = { ...MEMBRETE_CENSO_FABRICA, ...datos.membrete };
-  const c = colores(tinta, colorSeguro(membrete.colorBanda ?? MEMBRETE_CENSO_FABRICA.colorBanda!));
+  const banda = colorSeguro(membrete.colorBanda ?? MEMBRETE_CENSO_FABRICA.colorBanda!);
+  const n = estilo ? paletaCenso(estilo, banda, !!opciones.grises) : null;
+  const c = n ? coloresDeEstilo(n) : colores(tinta, banda);
   const claves = opciones.columnas ?? COLUMNAS_CENSO_FABRICA;
-  const k: Kit = { m, c, e: crearEstilos(m, c), visibles: new Set(claves) };
+  const hoja = opciones.tamano ?? "carta";
+  const anchoTabla = (hoja === "oficio" ? 1008 : 792) - 2 * m.margen;
+  const k: Kit = { m, c, e: crearEstilos(m, c), visibles: new Set(claves), anchoTabla, n };
   const definidas = definirColumnas(k);
-  const columnas = claves.map((clave) => definidas[clave]);
+  // Encabezados que no chocan (decisión 38): el título que cabe; si es el calendario, dibujado.
+  const titulos = titulosDelImpreso(claves, m, anchoTabla);
+  const textoEncabezado = n ? n.encabezado.texto : c.sinRellenos ? c.banda : textoSobre(c.banda);
+  const columnas = claves.map((clave): ColumnaPDF<FilaCenso> => {
+    const { titulo: t, tamano } = titulos[clave];
+    const col = definidas[clave];
+    if (t === ICONO_CALENDARIO)
+      return {
+        ...col,
+        encabezado: (
+          <IconoCalendario color={textoEncabezado} lado={tamano * CALENDARIO_EN_LETRAS} />
+        ),
+      };
+    if (tamano < m.encabezadoTabla)
+      return {
+        ...col,
+        titulo: t,
+        encabezado: (
+          <Text style={{ fontSize: tamano, fontWeight: PESO.semi, color: textoEncabezado }}>
+            {t}
+          </Text>
+        ),
+      };
+    return { ...col, titulo: t };
+  });
 
-  let n = 0;
-  const numerar = (lista: PacienteCenso[]): FilaCenso[] => lista.map((p) => ({ ...p, n: ++n }));
+  let num = 0;
+  const numerar = (lista: PacienteCenso[]): FilaCenso[] => lista.map((p) => ({ ...p, n: ++num }));
   const graves = numerar(datos.pacientes.filter((p) => p.grave));
   const resto = datos.pacientes.filter((p) => !p.grave);
   const enPiso = numerar(resto.filter((p) => ubicacion(p) === "piso"));
@@ -933,14 +1444,39 @@ export function PlantillaCenso({
       .sort((a, b) => (b.espera?.horas ?? -1) - (a.espera?.horas ?? -1)),
   );
   const fueraSinCama = numerar(resto.filter((p) => ubicacion(p) === "fuera"));
+  const tituloGrupo: EstiloPDF | undefined = n ? { color: n.grupo.texto } : undefined;
   const grupos: GrupoPDF<FilaCenso>[] = [
-    { titulo: `Graves · ${graves.length}`, filas: graves, estiloTitulo: { color: c.alarma } },
-    { titulo: `En piso · ${enPiso.length}`, filas: enPiso },
-    { titulo: `A cargo, en cama de otro servicio · ${enOtro.length}`, filas: enOtro },
-    { titulo: `En espera de cama · ${sinCama.length}`, filas: sinCama },
-    { titulo: `Fuera de la unidad, sin cama · ${fueraSinCama.length}`, filas: fueraSinCama },
+    {
+      titulo: `Graves · ${graves.length}`,
+      filas: graves,
+      estiloTitulo: { color: n ? n.graves.texto : c.alarma },
+      fondo: n ? (n.graves.fondo ?? "#FFFFFF") : undefined,
+    },
+    { titulo: `En piso · ${enPiso.length}`, filas: enPiso, estiloTitulo: tituloGrupo },
+    {
+      titulo: `A cargo, en cama de otro servicio · ${enOtro.length}`,
+      filas: enOtro,
+      estiloTitulo: tituloGrupo,
+    },
+    { titulo: `En espera de cama · ${sinCama.length}`, filas: sinCama, estiloTitulo: tituloGrupo },
+    {
+      titulo: `Fuera de la unidad, sin cama · ${fueraSinCama.length}`,
+      filas: fueraSinCama,
+      estiloTitulo: tituloGrupo,
+    },
   ].filter((g) => g.filas.length > 0);
 
+  const encabezadoPersonal: EncabezadoPDF | undefined = n
+    ? {
+        fondo: n.encabezado.fondo,
+        texto: n.encabezado.texto,
+        // Los grosores de la regla de siempre (0.8 y 1 pt): el alto no cambia entre estilos.
+        reglaSuperior: { grosor: 0.8, color: n.encabezado.reglaSuperior },
+        reglaInferior: { grosor: 1, color: n.encabezado.reglaInferior },
+        divisor: n.encabezado.divisor,
+        borde: n.encabezado.borde,
+      }
+    : undefined;
   const comun = {
     relleno: m.relleno,
     tamanoEncabezado: m.encabezadoTabla,
@@ -948,10 +1484,12 @@ export function PlantillaCenso({
     color: c.banda,
     rejilla: { color: c.rejilla, grosor: 0.35 },
     centrarVertical: true,
-    fondoGrupo: c.grupo,
+    fondoGrupo: n ? (n.grupo.fondo ?? "#FFFFFF") : c.grupo,
+    encabezadoPersonal,
+    colorVertical: n?.rejillaVertical,
   };
   const filaListoAlta = (p: PacienteCenso): EstiloPDF | undefined =>
-    listoParaAlta(p) ? { backgroundColor: c.listoAlta } : undefined;
+    listoParaAlta(p) && !c.sinRellenos ? { backgroundColor: c.listoAlta } : undefined;
   const diaPrevio = sumarDias(datos.fechaBitacora, -1);
   const titulo = tituloBitacora(datos.fechaBitacora);
 
@@ -967,17 +1505,18 @@ export function PlantillaCenso({
       }}
       leyenda={datos.leyenda}
       generadoEn={datos.generadoEn}
-      tamano={opciones.tamano ?? "carta"}
+      tamano={hoja}
       orientacion="horizontal"
       margen={m.margen}
       tamanoLetra={m.letra}
       variante="sinEncabezado"
-      monocromo={tinta !== "color"}
-      pieCentro={<LeyendaColores k={k} />}
+      monocromo={n ? n.grises : tinta !== "color"}
+      colorPie={n?.pie}
+      pieCentro={n ? <LeyendaEstilo n={n} /> : <LeyendaColores k={k} />}
       rotuloPagina="Hoja"
       marca={marcaDePie()}
     >
-      <BloqueMembrete datos={datos} k={k} />
+      {n ? <BloqueCabecera datos={datos} k={k} n={n} /> : <BloqueMembrete datos={datos} k={k} />}
 
       <TablaPDF
         columnas={columnas}
@@ -985,6 +1524,9 @@ export function PlantillaCenso({
         grupos={grupos.length > 0 ? grupos : [{ titulo: "Sin pacientes a cargo", filas: [] }]}
         clave={(p) => p.id}
         estiloFila={filaListoAlta}
+        adornoFila={
+          n ? (p, _i, enGrupo) => <AdornoFila p={p} n={n} k={k} enGrupo={enGrupo} /> : undefined
+        }
         {...comun}
       />
 
@@ -1008,6 +1550,7 @@ export function PlantillaCenso({
             {
               titulo: `Cirugías realizadas el día previo · ${fechaLarga(diaPrevio)} · ${datos.cirugiasDiaPrevio.length}`,
               filas: datos.cirugiasDiaPrevio,
+              estiloTitulo: tituloGrupo,
             },
           ]}
           clave={(x) => x.id}
@@ -1015,5 +1558,67 @@ export function PlantillaCenso({
         />
       </View>
     </DocumentoPDF>
+  );
+}
+
+/** Tramos de la barra punteada: alcanzan para la fila más alta posible (se recortan). */
+const TRAMOS_BARRA = 60;
+
+/**
+ * Lo que se pinta encima de la fila sin ocupar espacio: la barra de estado de 2.6 pt (B) y el
+ * filete cada cinco filas de un grupo (A y C), sobre el de 0.35 pt (no suma alto).
+ */
+function AdornoFila({
+  p,
+  n,
+  k,
+  enGrupo,
+}: {
+  p: PacienteCenso;
+  n: PaletaCenso;
+  k: Kit;
+  enGrupo: number;
+}) {
+  const s = k.m.escala;
+  const ancho = 2.6 * s;
+  const caja = { position: "absolute" as const, left: 0, top: 0, bottom: 0, width: ancho };
+  let barra = null;
+  if (n.barra) {
+    if (p.grave) barra = <View style={[caja, { backgroundColor: n.rojoBarra }]} />;
+    else if (listoParaAlta(p)) barra = <View style={[caja, { backgroundColor: n.verdeBarra }]} />;
+    else if (programadoConFecha(p))
+      // Punteada: tramos de 2.2 pt con huecos de 1.1 pt, recortados al alto de la fila.
+      barra = (
+        <View style={[caja, { overflow: "hidden" }]}>
+          {Array.from({ length: TRAMOS_BARRA }, (_, i) => (
+            <View
+              key={i}
+              style={{ height: 2.2 * s, marginBottom: 1.1 * s, backgroundColor: n.azulBarra }}
+            />
+          ))}
+        </View>
+      );
+    else if (fueraDeSuLugar(p))
+      barra = <View style={[caja, { borderWidth: 0.7, borderColor: n.ambarBarra }]} />;
+  }
+  const quinta =
+    n.quinta && enGrupo % 5 === 4 ? (
+      <View
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: -0.35,
+          height: n.quinta.grosor,
+          backgroundColor: n.quinta.color,
+        }}
+      />
+    ) : null;
+  if (!barra && !quinta) return null;
+  return (
+    <>
+      {barra}
+      {quinta}
+    </>
   );
 }

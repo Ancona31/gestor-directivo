@@ -119,7 +119,7 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
           }
         : !enHoy
           ? {
-              texto: "Volver a Hoy",
+              texto: "Volver a Resumen",
               ir: () => {
                 cerrarSigue(h.id);
                 router.push("/hoy");
