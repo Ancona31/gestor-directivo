@@ -167,9 +167,9 @@ function RenglonJefe({
           )}
         >
           {e.texto}
-          {p.para ? ` · para ${corto(p.para)}` : ""}
+          {p.para && !p.noSePudo && !p.loTiene ? ` · para ${corto(p.para)}` : ""}
         </span>
-        {p.vistos && p.vistos.sinVer.length && !p.loTiene ? (
+        {p.vistos && p.vistos.sinVer.length && !p.loTiene && !p.noSePudo ? (
           <span className="truncate text-[0.75rem] text-texto-terciario">
             Sin ver: {p.vistos.sinVer.slice(0, 4).join(", ")}
             {p.vistos.sinVer.length > 4 ? ` y ${p.vistos.sinVer.length - 4} más` : ""}

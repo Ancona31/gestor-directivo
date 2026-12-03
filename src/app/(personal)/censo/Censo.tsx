@@ -1441,6 +1441,17 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
       accesorio={
         p.pendientes.length > 0 || totalAdjuntos(p) > 0 ? (
           <span className="flex items-center gap-2">
+            {/* Prioritario del jefe (0380): bandera roja con su palabra para el lector. */}
+            {p.pendientes.some((x) => x.prioritario) ? (
+              <span
+                data-marca-prioritario=""
+                title="El jefe marcó esto como prioritario"
+                className="inline-flex size-6 items-center justify-center rounded-full bg-rojo-suave text-rojo-texto"
+              >
+                <Icono nombre="bandera" tamano={13} grosor={2.6} />
+                <span className="sr-only">Prioritario del jefe</span>
+              </span>
+            ) : null}
             <MarcaAdjuntos p={p} dentroDeControl />
             {p.pendientes.length > 0 ? (
               <Burbuja

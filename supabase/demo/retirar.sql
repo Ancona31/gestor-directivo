@@ -56,6 +56,18 @@ declare
   v_id uuid;
   n_pac int := 0; n_per int := 0; n_cam int := 0; n_gua int := 0;
 begin
+  -- Prioritarios del jefe de la demo (0380): «Quitar prioridad» (el jefe), antes de retirar a sus
+  -- pacientes. Los pendientes no se tocan aquí: se cancelan con el retiro del paciente.
+  for v_id in
+    select pr.id from public.pendiente_prioridades pr
+      join public.estancias e on e.id = pr.estancia_id
+      join public.pacientes p on p.id = e.paciente_id
+     where pr.servicio_id = (select servicio from demo_ctx) and pr.retirada_en is null
+       and p.nss ~ '^99[0-9]{2}7[0-9]{5}$'
+  loop
+    perform app.fn_prioridad_retirar(v_id);
+  end loop;
+
   -- Pacientes internados de la demo.
   for v_id in
     select e.id from public.estancias e join public.pacientes p on p.id = e.paciente_id

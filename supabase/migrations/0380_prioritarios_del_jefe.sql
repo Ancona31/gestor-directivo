@@ -535,9 +535,13 @@ begin
   if r.retirada_en is not null then
     return jsonb_build_object('prioridad_id', r.id, 'retirada', false);
   end if;
-  perform app.censo_tomar_estancia(r.estancia_id);
+  -- Se puede quitar también si el paciente ya egresó (limpieza): solo se bloquea la marca.
+  perform from public.pendiente_prioridades where id = r.id for update;
   update public.pendiente_prioridades set retirada_en = now(), retirada_por = v_yo
    where id = r.id and retirada_en is null;
+  if not found then
+    return jsonb_build_object('prioridad_id', r.id, 'retirada', false);
+  end if;
   update public.pendiente_tomas set soltada_en = now(), soltada_motivo = 'retirada'
    where servicio_id = v_servicio and pendiente_id = r.pendiente_id and soltada_en is null;
   update public.prioridad_no_se_pudo
@@ -791,8 +795,10 @@ begin
                  'paciente', pa.nombre_completo, 'tipo', x.tipo, 'descripcion', x.descripcion,
                  'datos', x.datos, 'marcada_en', pr.marcada_en, 'cerrado_en', x.cerrado_en,
                  'estado', x.estado, 'egreso', e.egreso_en is not null,
-                 'cerrado_por', (select jsonb_build_object('id', m.id, 'nombre', m.nombre_completo)
-                                   from public.personal m where m.id = x.cerrado_por and m.servicio_id = v_servicio),
+                 'cerrado_por', (select jsonb_build_object('id', m.id, 'nombre', m.nombre_completo, 'grado', rr.grado)
+                                   from public.personal m
+                                   left join public.residentes rr on rr.personal_id = m.id and rr.servicio_id = v_servicio
+                                  where m.id = x.cerrado_por and m.servicio_id = v_servicio),
                  'primera_toma', (select min(t.tomada_en) from public.pendiente_tomas t
                                    where t.servicio_id = v_servicio and t.pendiente_id = x.id))
                order by x.cerrado_en desc)

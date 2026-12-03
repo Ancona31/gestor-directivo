@@ -14,7 +14,8 @@ import {
   tomarPrioritario,
   type MarcaHecha,
 } from "@/lib/datos/censo";
-import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
+import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
+import { clienteServidor } from "@/lib/datos/servidor";
 import type { TipoPendiente } from "@/lib/dominio/censo";
 import type { MotivoNoSePudo } from "@/lib/dominio/prioritarios";
 import type { Resultado } from "./acciones";
@@ -57,10 +58,10 @@ async function hacer<T>(
  * a la vista). Una lectura barata; si cambió, la pantalla pide datos frescos. Sin sesión: null.
  */
 export async function versionPrioritariosAccion(): Promise<string | null> {
-  const s = await capturaVigente();
-  if (!s) return null;
+  // Una sola lectura: la base exige la sesión del servicio (42501 si no hay) y no marca actividad
+  // (el bloqueo por inactividad sigue contando aunque la pestaña pregunte).
   try {
-    return await leerVersionPrioritarios(s.cliente);
+    return await leerVersionPrioritarios(await clienteServidor());
   } catch {
     return null;
   }
