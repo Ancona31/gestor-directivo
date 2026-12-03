@@ -34,12 +34,23 @@ function ordenRuta(a: Tarea, b: Tarea): number {
   );
 }
 
-/** Orden de las tandas: más puntos primero; empate: la más vieja, luego la clave (determinista). */
+/**
+ * Orden de las tandas: lo urgente del servicio (transfundir, ambulancia…) va antes que todo, sin
+ * importar cuántas tareas junte otra tanda; luego más puntos; empate: la más vieja, luego la clave
+ * (determinista).
+ */
 export function ordenTandas(a: Tanda, b: Tanda): number {
   return (
-    b.puntos - a.puntos || masVieja(a).localeCompare(masVieja(b)) || a.clave.localeCompare(b.clave)
+    urgente(b) - urgente(a) ||
+    b.puntos - a.puntos ||
+    masVieja(a).localeCompare(masVieja(b)) ||
+    a.clave.localeCompare(b.clave)
   );
 }
+const urgente = (t: Tanda) =>
+  t.tareas.some((x) => x.aportes.some((a) => a.familia === "clinica" && a.factor === "urgente"))
+    ? 1
+    : 0;
 const masVieja = (t: Tanda) => t.tareas.map((x) => x.pendiente?.nacioEn ?? "~").sort()[0] ?? "~";
 
 /** «la 301», «urgencias», «Paciente Prueba 3». */
@@ -53,19 +64,20 @@ export function dondeDe(tareas: readonly Tarea[]): string {
   const camas = [
     ...new Set(tareas.map((t) => t.paciente.cama).filter((c): c is string => !!c)),
   ].sort(compararCama);
-  const sinCama = new Map<string, number>();
+  // Sin cama se cuentan pacientes, no tareas (dos placas del mismo paciente son uno).
+  const sinCama = new Map<string, Set<string>>();
   for (const t of tareas) {
     if (t.paciente.cama) continue;
     const k = t.paciente.enEspera ? (t.paciente.lugarEspera ?? "urgencias") : "sin cama";
-    sinCama.set(k, (sinCama.get(k) ?? 0) + 1);
+    sinCama.set(k, (sinCama.get(k) ?? new Set()).add(t.paciente.estanciaId));
   }
   const partes: string[] = [];
   if (camas.length === 1) partes.push(`Cama ${camas[0]}`);
   else if (camas.length >= 4) partes.push(`Camas ${camas[0]} a ${camas[camas.length - 1]}`);
   else if (camas.length > 1)
     partes.push(`Camas ${camas.slice(0, -1).join(", ")} y ${camas[camas.length - 1]}`);
-  for (const [k, n] of [...sinCama].sort((a, b) => a[0].localeCompare(b[0])))
-    partes.push(k === "sin cama" ? `${n} sin cama` : `${n} en ${k}`);
+  for (const [k, xs] of [...sinCama].sort((a, b) => a[0].localeCompare(b[0])))
+    partes.push(k === "sin cama" ? `${xs.size} sin cama` : `${xs.size} en ${k}`);
   return partes.join(" · ");
 }
 
@@ -121,11 +133,35 @@ export function armarTandas(tareas: readonly Tarea[], max: number): Tanda[] {
 }
 
 /** «la 301 y la 305», «3 pacientes». */
-function quienes(tareas: readonly Tarea[]): string {
-  const ls = [...new Set(tareas.map(lugarDe))];
-  if (ls.length === 1) return ls[0];
-  if (ls.length === 2) return `${ls[0]} y ${ls[1]}`;
-  return `${ls.length} pacientes`;
+/**
+ * A quién se refiere una frase: por paciente, no por tarea. «la 301», «la 301 y la 302», «quien
+ * espera en urgencias», «3 pacientes de urgencias», «4 pacientes». `cama` dice si la frase habla
+ * de una cama (concuerda en femenino: «la 301 … lista»).
+ */
+function quienes(tareas: readonly Tarea[]): { texto: string; n: number; cama: boolean } {
+  const pacientes = [...new Map(tareas.map((t) => [t.paciente.estanciaId, t.paciente])).values()];
+  const n = pacientes.length;
+  const conCama = pacientes.filter((p) => p.cama);
+  if (n === 1) {
+    const p = pacientes[0];
+    if (p.cama) return { texto: `la ${p.cama}`, n, cama: true };
+    if (p.enEspera)
+      return { texto: `quien espera en ${p.lugarEspera ?? "urgencias"}`, n, cama: false };
+    return { texto: p.nombre, n, cama: false };
+  }
+  if (n === 2 && conCama.length === 2) {
+    const [a, b] = conCama.map((p) => p.cama as string).sort(compararCama);
+    return { texto: `la ${a} y la ${b}`, n, cama: true };
+  }
+  const lugares = new Set(
+    pacientes.map((p) => (p.cama ? null : p.enEspera ? (p.lugarEspera ?? "urgencias") : "")),
+  );
+  const [solo] = [...lugares];
+  return {
+    texto: lugares.size === 1 && solo ? `${n} pacientes de ${solo}` : `${n} pacientes`,
+    n,
+    cama: false,
+  };
 }
 
 const mayus = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -177,27 +213,32 @@ export function razonesDe(tareas: readonly Tarea[]): string[] {
 }
 
 function frase(k: string, ts: readonly Tarea[]): string | null {
-  const q = quienes(ts);
-  const una = ts.length === 1;
+  const { texto: q, n, cama } = quienes(ts);
+  const uno = n === 1;
+  // Concordancia: «la 301 … lista», «3 pacientes … listos»; de una persona sin cama no se
+  // supone el género («para poder programarse»).
+  const estarListo =
+    uno && !cama
+      ? "poder programarse"
+      : `estar ${cama ? (uno ? "lista" : "listas") : "listos"} para programar`;
   switch (k) {
     case "clinica:urgente":
-      return una
-        ? `${mayus(ts[0].titulo)} es de lo urgente del servicio.`
-        : "Hay algo urgente del servicio.";
+      // El título ya dice qué es; la frase dice por qué va primero (lo urgente de fábrica).
+      return ts.length === 1
+        ? "Es de lo urgente del servicio: va antes que lo demás."
+        : "Son de lo urgente del servicio: van antes que lo demás.";
     case "clinica:grave":
-      return una ? `${mayus(q)} está grave.` : `${mayus(q)} están graves.`;
+      return uno ? `${mayus(q)} está grave.` : `${mayus(q)} están graves.`;
     case "cirugia:unico":
-      return una
-        ? `A ${q} solo le falta esto para estar lista para programar.`
-        : `A ${q} solo les falta esto para estar listas para programar.`;
+      return uno
+        ? `A ${q} solo le falta esto para ${estarListo}.`
+        : `A ${q} solo les falta esto para ${estarListo}.`;
     case "cirugia:dos":
-      return una
+      return uno
         ? `A ${q} le faltan dos cosas para programar: esta es una.`
         : `A ${q} les faltan dos cosas para programar.`;
     case "cirugia:para_listo":
-      return una
-        ? `Acerca a ${q} a estar lista para programar.`
-        : `Acerca a ${q} a estar listas para programar.`;
+      return `Acerca a ${q} a ${estarListo}.`;
     case "cirugia:destraba":
       return "Sin esto no se puede pedir la valoración preoperatoria.";
     case "cirugia:revaloracion":
@@ -205,13 +246,21 @@ function frase(k: string, ts: readonly Tarea[]): string | null {
     case "camas:egreso":
       return `Acerca el egreso de ${q}: libera cama.`;
     case "camas:egresar":
-      return `${mayus(q)} ya puede irse: libera cama.`;
+      return uno
+        ? `${mayus(q)} ya puede irse: libera cama.`
+        : `${mayus(q)} ya pueden irse: liberan cama.`;
     case "camas:salida":
-      return `${mayus(q)} ya salió de quirófano: falta anotarlo.`;
+      return uno
+        ? `${mayus(q)} ya salió de quirófano: falta anotarlo.`
+        : `${mayus(q)} ya salieron de quirófano: falta anotarlo.`;
     case "urgencias:espera":
-      return `${mayus(q)} espera cama: su protocolo no avanza ahí.`;
+      return uno
+        ? `${mayus(q)} espera cama: su protocolo no avanza ahí.`
+        : `${mayus(q)} esperan cama: su protocolo no avanza ahí.`;
     case "urgencias:umbral":
-      return `${mayus(q)} lleva más de lo esperado sin cama.`;
+      return uno
+        ? `${mayus(q)} lleva más de lo esperado sin cama.`
+        : `${mayus(q)} llevan más de lo esperado sin cama.`;
     case "equipo:relevo": {
       const por = ts[0].pendiente?.solicitud?.por?.nombre;
       return por ? `La pidió ${por}, que ya no está en el modo: el relevo es de quien siga.` : null;

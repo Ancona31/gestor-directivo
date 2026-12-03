@@ -188,6 +188,16 @@ describe("clasificación de cada tarea", () => {
       lugar: "recorrido",
       agrupa: "paciente",
     });
+    // En su primer tiempo es imprimir la solicitud: el título no dice «Transfundir».
+    expect(
+      claseDePendiente(
+        pend("transfundir", { texto: "Transfundir", tiempo: "pedir", formato: "transfusion" }),
+      ),
+    ).toMatchObject({
+      clase: "imprimir:transfusion",
+      titulo: "Imprimir solicitud de transfusión",
+      lugar: "escritorio",
+    });
   });
   it("lo de pie de cama se junta por paciente", () => {
     expect(claseDePendiente(curacion())).toMatchObject({ lugar: "recorrido", agrupa: "paciente" });
@@ -533,6 +543,45 @@ describe("tandas", () => {
     expect(r.length).toBeLessThanOrEqual(3);
     expect(r.join(" ")).not.toMatch(/\d+ ?pts|puntos/);
     expect(r[0]).toBe("A la 301 solo le falta esto para estar lista para programar.");
+  });
+  it("lo urgente del servicio va antes que una tanda grande de graves en urgencias", () => {
+    const urg = (id: string) =>
+      pac(null, {
+        estanciaId: id,
+        grave: true,
+        enEspera: true,
+        lugarEspera: "urgencias",
+        esperaPasaUmbral: true,
+        noListo: true,
+        faltan: 3,
+        pendientes: [pedirLabs({ id: `${id}-l` })],
+      });
+    const ps = [
+      urg("u1"),
+      urg("u2"),
+      urg("u3"),
+      urg("u4"),
+      pac("322", { pendientes: [pend("transfundir", { texto: "Transfundir" })] }),
+    ];
+    const p = primera(entrada(ps))!;
+    expect(p.tareas.map((t) => t.paciente.cama)).toEqual(["322"]);
+  });
+  it("cuenta pacientes, no tareas, y la frase concuerda con quién", () => {
+    const ctx = { ahora: AHORA.getTime(), alertaHoras: null, activos: new Set<string>() };
+    const urg = (id: string) =>
+      pac(null, {
+        estanciaId: id,
+        grave: true,
+        enEspera: true,
+        lugarEspera: "urgencias",
+        pendientes: [curacion(), curacion({ id: `${id}-2`, texto: "Otra curación" })],
+      });
+    const una = tareasDelPiso([urg("u1")], ctx);
+    expect(dondeDe(una)).toBe("1 en urgencias");
+    expect(razonesDe(una)).toContain("Quien espera en urgencias está grave.");
+    const tres = tareasDelPiso([urg("u1"), urg("u2"), urg("u3")], ctx);
+    expect(dondeDe(tres)).toBe("3 en urgencias");
+    expect(razonesDe(tres)).toContain("3 pacientes de urgencias están graves.");
   });
   it("sin nada especial, dice que se puede hacer ya", () => {
     const t = tareasDelPiso([pac("301", { pendientes: [curacion({ nacioEn: ISO })] })], {

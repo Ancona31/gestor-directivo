@@ -133,7 +133,10 @@ export const BLOQUES_PRONTO: readonly BloquePronto[] = [
 ];
 
 /** Atajos ⌘/Ctrl 1…4: siempre los destinos del piso, desde cualquier pantalla. */
-export const DESTINOS_CON_ATAJO: DestinoNavegacion[] = BLOQUE_DEL_PERSONAL.destinos;
+/** Los destinos con atajo ⌘1…⌘4 (el modo pendientes no tiene: es de residentes). */
+export const DESTINOS_CON_ATAJO: DestinoNavegacion[] = BLOQUE_DEL_PERSONAL.destinos.filter(
+  (d) => d.atajo !== undefined,
+);
 
 /** Atajo de Configuración: ⌘, (convención de macOS para "Ajustes"). */
 export const ATAJO_CONFIGURACION = ",";

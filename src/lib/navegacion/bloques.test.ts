@@ -6,6 +6,7 @@ import {
   DESTINOS_CON_ATAJO,
   DESTINOS_CONFIGURACION,
   destinoActivo,
+  destinosDe,
   nombreVista,
   padreDeRuta,
   RUTA_MAS,
@@ -25,8 +26,14 @@ describe("navegación por bloques", () => {
       "Resumen de piso",
       "Censo",
       "Ingresar",
+      "Modo pendientes",
       "Entrega de guardia",
     ]);
+    // El modo pendientes es solo de residentes.
+    const piso = BLOQUES[0].destinos;
+    expect(destinosDe(piso, "residente").map((d) => d.etiqueta)).toContain("Modo pendientes");
+    for (const tipo of ["jefe", "medico_base", null] as const)
+      expect(destinosDe(piso, tipo).map((d) => d.etiqueta)).not.toContain("Modo pendientes");
     expect(BLOQUES[0].pestanas.map((d) => d.etiqueta)).toEqual([
       "Resumen",
       "Censo",

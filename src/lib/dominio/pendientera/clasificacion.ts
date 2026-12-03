@@ -135,7 +135,9 @@ export function claseDePendiente(
           : "imprimir:laboratorio"
         : `imprimir:${f}`;
     // La revaloración y lo del hilo ya traen su verbo («Solicitar revaloración a Medicina interna»).
-    return { clase, titulo: enVerbo(p.texto), lugar: "escritorio", agrupa: "clase" };
+    // «Transfundir» en su primer tiempo es imprimir la solicitud (transfundir es el segundo).
+    const titulo = t === "transfundir" ? CLASES["imprimir:transfusion"].uno : enVerbo(p.texto);
+    return { clase, titulo, lugar: "escritorio", agrupa: "clase" };
   }
   if (p.tiempo === "recabar") {
     const cierre = cierreDe(t);
