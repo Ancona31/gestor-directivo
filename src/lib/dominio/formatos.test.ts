@@ -19,9 +19,9 @@ import {
 } from "./formatos";
 
 describe("qué formato pide cada pendiente", () => {
-  it("es la misma tabla que la base (app.formatos_de_pendiente, 0391)", () => {
+  it("es la misma tabla que la base (app.formatos_de_pendiente, 0401)", () => {
     const sql = readFileSync(
-      path.join(process.cwd(), "supabase/migrations/0391_formatos_emitidos.sql"),
+      path.join(process.cwd(), "supabase/migrations/0401_pendientes_con_ciclo.sql"),
       "utf8",
     );
     const cuerpo = sql.slice(sql.indexOf("app.formatos_de_pendiente(t public.tipo_pendiente)"));

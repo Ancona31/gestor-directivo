@@ -371,12 +371,17 @@ test("VPA desde la ficha: ✓ → Foto → recorte → PDF ligado al pendiente, 
     viewport: { width: 1440, height: 900 },
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
   });
+  // Ya se pidió (0401): está en «recabar»; se cierra con la valoración y el aviso ofrece la foto.
+  const s1 = await dispositivo.schema("app").rpc("fn_pendiente_solicitar", { p_pendiente: vpa });
+  if (s1.error) throw new Error(s1.error.message);
   const page = await entrar(ctx, j);
   let f = await ficha(page, estanciaId, nombre);
-  await f.getByRole("button", { name: "Resolver: Valoración preanestésica (VPA)" }).click();
-  const aviso = page.getByRole("status").filter({ hasText: "Resuelto" });
+  await f.getByRole("button", { name: "Cerrar: Revisar si ya está la valoración (VPA)" }).click();
+  const hojaVpa = page.getByRole("dialog", { name: "Revisar si ya está la valoración (VPA)" });
+  await hojaVpa.getByRole("button", { name: "Apto", exact: true }).click();
+  await hojaVpa.getByRole("button", { name: "Guardar valoración" }).click();
+  const aviso = page.getByRole("status").filter({ hasText: "Valoración VPA" });
   await expect(aviso).toBeVisible();
-  await expect(aviso.getByRole("button", { name: "Deshacer" })).toBeVisible();
   const foto = await fotoDeHoja(page);
   const [selector] = await Promise.all([
     page.waitForEvent("filechooser"),
@@ -432,6 +437,8 @@ test("ECG desde Hoy en el piso (lista en diálogo): si la subida falla lo dice c
   const nombre = "Paciente Prueba Recorte ECG";
   const { j, dispositivo, estanciaId } = await servicio(nombre);
   const ecg = await pendiente(dispositivo, estanciaId, "ecg");
+  // Ya se pidió (0401): en «recabar», se cierra con «Ya está» y el aviso ofrece la foto.
+  await dispositivo.schema("app").rpc("fn_pendiente_solicitar", { p_pendiente: ecg });
   const ctx = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
@@ -439,8 +446,12 @@ test("ECG desde Hoy en el piso (lista en diálogo): si la subida falla lo dice c
   const page = await entrar(ctx, j);
   await page.getByRole("button", { name: /^Electrocardiograma: 1/ }).click();
   const lista = page.getByRole("dialog", { name: /Electrocardiograma pendientes/ });
-  await lista.getByRole("button", { name: new RegExp(`^Resolver: .* de ${nombre}$`) }).click();
-  const aviso = page.getByRole("status").filter({ hasText: "Resuelto" });
+  await lista.getByRole("button", { name: new RegExp(`^Cerrar: .* de ${nombre}$`) }).click();
+  await page
+    .getByRole("dialog", { name: /Recabar electrocardiograma/ })
+    .getByRole("button", { name: "Ya está" })
+    .click();
+  const aviso = page.getByRole("status").filter({ hasText: "Listo" });
   await expect(aviso).toBeVisible();
   const foto = await fotoDeHoja(page);
   const [selector] = await Promise.all([
@@ -475,20 +486,25 @@ test("ECG desde Hoy en el piso (lista en diálogo): si la subida falla lo dice c
 test("sin foto: resolver VPO sigue siendo un toque y no crea nada", async ({ browser }) => {
   const nombre = "Paciente Prueba Recorte VPO";
   const { j, dispositivo, estanciaId } = await servicio(nombre);
-  await pendiente(dispositivo, estanciaId, "vpo");
+  const vpo = await pendiente(dispositivo, estanciaId, "vpo");
+  await dispositivo.schema("app").rpc("fn_pendiente_solicitar", { p_pendiente: vpo });
   const ctx = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
   });
   const page = await entrar(ctx, j);
   const f = await ficha(page, estanciaId, nombre);
-  await f.getByRole("button", { name: "Resolver: Valoración preoperatoria (VPO)" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Resuelto" })).toBeVisible();
+  // En «recabar» (0401): la valoración lo cierra.
+  await f.getByRole("button", { name: "Cerrar: Revisar si ya está la valoración (VPO)" }).click();
+  const hojaVpo = page.getByRole("dialog", { name: "Revisar si ya está la valoración (VPO)" });
+  await hojaVpo.getByRole("button", { name: "Apto", exact: true }).click();
+  await hojaVpo.getByRole("button", { name: "Guardar valoración" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Valoración VPO" })).toBeVisible();
   // Se ofrece la foto, pero no hace falta: el aviso se va solo y no queda nada.
   await expect(
     page.getByRole("button", { name: "Tomar foto: Valoración preoperatoria (VPO)" }),
   ).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Resuelto" })).toBeHidden({
+  await expect(page.getByRole("status").filter({ hasText: "Valoración VPO" })).toBeHidden({
     timeout: 15_000,
   });
   expect(await adjuntosDe(estanciaId)).toHaveLength(0);
@@ -578,12 +594,12 @@ test("Rx de control desde Hoy en el piso: la cámara del renglón guarda la foto
   const espera = page.waitForEvent("filechooser");
   await lista
     .getByRole("button", {
-      name: new RegExp(`^Tomar foto: Radiografía de control.* de ${nombre}$`),
+      name: new RegExp(`^Tomar foto: Estudio de imagen.* de ${nombre}$`),
     })
     .click();
   await (await espera).setFiles({ name: "rx.jpg", mimeType: "image/jpeg", buffer: foto });
   const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
-  await expect(tarjeta).toContainText("Radiografía de control");
+  await expect(tarjeta).toContainText("Estudio de imagen");
   await expect(tarjeta.getByText("Foto completa.", { exact: false })).toBeVisible({
     timeout: 20_000,
   });
@@ -601,7 +617,7 @@ test("Rx de control desde Hoy en el piso: la cámara del renglón guarda la foto
   expect(adj).toMatchObject({
     tipo: "estudio",
     modalidad: "rx",
-    descripcion: "Radiografía de control",
+    descripcion: "Estudio de imagen",
     pendiente_id: rx,
   });
   // Foto completa: misma proporción que la original (1500 × 2000) y con la mesa en la orilla.
@@ -672,6 +688,8 @@ test("iPhone (WebKit, 390 px): estudio, documento y VPA con foto → recorte →
   const nombre = "Paciente Prueba Recorte iPhone";
   const { j, dispositivo, estanciaId } = await servicio(nombre);
   const vpa = await pendiente(dispositivo, estanciaId, "vpa");
+  // Ya se pidió (0401): en «recabar», la valoración lo cierra y el aviso ofrece la foto.
+  await dispositivo.schema("app").rpc("fn_pendiente_solicitar", { p_pendiente: vpa });
   const navegador: Browser = await webkit.launch({ executablePath: webkit.executablePath() });
   try {
     for (const tema of ["light", "dark"] as const) {
@@ -760,8 +778,15 @@ test("iPhone (WebKit, 390 px): estudio, documento y VPA con foto → recorte →
 
       // VPA: ✓ → Foto → recorte → guardada y ligada.
       f = await ficha(page, estanciaId, nombre);
-      await f.getByRole("button", { name: "Resolver: Valoración preanestésica (VPA)" }).click();
-      const aviso = page.getByRole("status").filter({ hasText: "Resuelto" });
+      await f
+        .getByRole("button", { name: "Cerrar: Revisar si ya está la valoración (VPA)" })
+        .click();
+      const hojaVpa = page.getByRole("dialog", {
+        name: "Revisar si ya está la valoración (VPA)",
+      });
+      await hojaVpa.getByRole("button", { name: "Apto", exact: true }).click();
+      await hojaVpa.getByRole("button", { name: "Guardar valoración" }).click();
+      const aviso = page.getByRole("status").filter({ hasText: "Valoración VPA" });
       await expect(aviso).toBeVisible();
       await captura(page, `06-aviso-foto-vpa-${sufijo}`);
       const espera = page.waitForEvent("filechooser");

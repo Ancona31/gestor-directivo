@@ -29,6 +29,7 @@ CONTEO="select json_build_object(
   'asignaciones', (select count(*) from public.guardia_asignaciones), 'ausentismos', (select count(*) from public.ausentismos),
   'laboratorios', (select count(*) from public.laboratorios), 'valoraciones', (select count(*) from public.valoraciones),
   'salidas_unidad', (select count(*) from public.salidas_de_unidad), 'bitacora', (select count(*) from auditoria.cambios),
+  'formatos', (select count(*) from public.formatos_emitidos), 'solicitudes', (select count(*) from public.pendiente_solicitudes),
   'segundo_factor', (select count(*) from privado.segundo_factor_sesiones))::text"
 
 # Ninguna fecha sembrada en el futuro ni antes del ingreso de su estancia, en TODAS las tablas con
@@ -164,6 +165,24 @@ begin
     'uno dirigido a un residente';
   assert (select count(*) from public.pendiente_prioridades where marcada_en < now() - interval '2 hours') = 1,
     'uno que ya lleva más de dos horas (realerta)';
+  -- Pendientes en sus dos tiempos (0401, i1): tres con su solicitud impresa (folio), una entregada
+  -- sin imprimir, dos atoradas (más de 12 h sin recabar) y un consentimiento en «pedir».
+  assert (select count(*) from public.pendiente_solicitudes s join public.pendientes x on x.id = s.pendiente_id
+           where s.deshecha_en is null and x.estado = 'abierto' and s.modo = 'impresa') = 3, 'tres solicitudes impresas';
+  assert (select count(*) from public.pendiente_solicitudes s join public.pendientes x on x.id = s.pendiente_id
+           where s.deshecha_en is null and x.estado = 'abierto' and s.modo = 'sin_imprimir') = 1, 'una sin imprimir';
+  assert (select count(*) from public.pendiente_solicitudes s join public.pendientes x on x.id = s.pendiente_id
+           where s.deshecha_en is null and x.estado = 'abierto' and s.desde < now() - interval '12 hours') = 2,
+    'dos atoradas para el jefe';
+  assert (select count(*) from public.pendientes where tipo = 'transfundir' and estado = 'abierto'
+            and exists (select from public.pendiente_solicitudes s where s.pendiente_id = pendientes.id
+                          and s.deshecha_en is null)) = 1, 'transfundir en espera de paquetes';
+  assert (select count(*) from public.pendientes x where x.tipo = 'consentimiento' and x.estado = 'abierto'
+            and not exists (select from public.pendiente_solicitudes s where s.pendiente_id = x.id
+                              and s.deshecha_en is null)) = 1, 'un consentimiento en «pedir»';
+  assert not exists (select from public.pendiente_solicitudes where registrada_por = (
+                       select id from public.personal where tipo = 'jefe' and auth_user_id is not null limit 1)),
+    'atribuidas a residentes';
   -- Carga por tratante desigual: el que más tiene, al menos el triple que el que menos (con alguno).
   select jsonb_object_agg(medico_tratante_id, n) into c from (
     select medico_tratante_id, count(*) n from public.estancias where egreso_en is null group by 1) x;
@@ -218,6 +237,7 @@ begin
   assert (select count(*) from public.camas where activa) = 5, 'solo las camas del jefe (301, 302, 303, 101, 102)';
   assert (select count(*) from public.guardias where activa) = 2, 'solo las guardias del jefe (A y B)';
   assert not exists (select from public.pendiente_prioridades where retirada_en is null), 'prioritarios de la demo';
+  assert not exists (select from public.pendiente_solicitudes where deshecha_en is null), 'solicitudes de la demo';
   assert not exists (select from privado.segundo_factor_sesiones), 'segundo factor inventado';
 end $$;
 SQL

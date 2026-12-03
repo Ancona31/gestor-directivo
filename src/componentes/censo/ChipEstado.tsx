@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { clases, Icono, type NombreIcono } from "@/componentes/ui";
-import { ETIQUETA_ESTADO, type EstadoEstancia } from "@/lib/dominio/censo";
+import { ETIQUETA_ESTADO, textoEstadoConFecha, type EstadoEstancia } from "@/lib/dominio/censo";
 
 /**
  * Color e ícono de cada estado del paciente (ronda del 2 dic, punto 11), con los de la maqueta
@@ -26,6 +26,7 @@ export function ChipEstado({
   estado,
   atencion = false,
   tamano = "compacto",
+  cirugia = null,
   className,
   ...resto
 }: {
@@ -33,6 +34,8 @@ export function ChipEstado({
   /** Lleva demasiado tiempo en el estado: el texto va en naranja y negrita. */
   atencion?: boolean;
   tamano?: "compacto" | "tarjeta";
+  /** Programado: la fecha de su cirugía («Programado · mañana»), con la hora de la lectura. */
+  cirugia?: { fecha: string | null | undefined; ahora: Date } | null;
   className?: string;
 } & Record<`data-${string}`, string>) {
   const e = ESTILO_ESTADO[estado];
@@ -63,7 +66,11 @@ export function ChipEstado({
       >
         <Icono nombre={e.icono} tamano={tarjeta ? 12 : 11} grosor={tarjeta ? 2.4 : 2.6} />
       </span>
-      <span className="truncate">{ETIQUETA_ESTADO[estado]}</span>
+      <span className="truncate" suppressHydrationWarning>
+        {cirugia
+          ? textoEstadoConFecha(ETIQUETA_ESTADO[estado], estado, cirugia.fecha, cirugia.ahora)
+          : ETIQUETA_ESTADO[estado]}
+      </span>
     </span>
   );
 }

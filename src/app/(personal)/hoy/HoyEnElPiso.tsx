@@ -42,6 +42,10 @@ import {
   rutaProgramar,
   textoPendiente,
   textoBasePendiente,
+  tiempoDe,
+  desdeDelTiempo,
+  solicitudAtorada,
+  HORAS_SOLICITUD_ATORADA,
   type GrupoPendiente,
   type HoyEnElPisoCrudo,
   type PendientesAntiguos,
@@ -50,7 +54,12 @@ import {
   type TipoPendiente,
   type TipoPendienteConFoto,
 } from "@/lib/dominio/censo";
-import { tarjetaAhora, type PacienteParaAhora, type Rol } from "@/lib/dominio/hoy/ahora";
+import {
+  tarjetaAhora,
+  type Atorados,
+  type PacienteParaAhora,
+  type Rol,
+} from "@/lib/dominio/hoy/ahora";
 import {
   elQueSeMuestra,
   prioritariosPorPendiente,
@@ -193,6 +202,8 @@ export function HoyEnElPiso(props: PropsHoy) {
   return (
     <ProveedorPiso
       esJefe={props.esJefe}
+      rol={props.rol ?? (props.esJefe ? "jefe" : null)}
+      pacientes={props.censo.pacientes}
       versionDatos={props.hoy.generado_en}
       cuotaAdjuntos={{
         archivos: props.censo.config.adjuntos_max_por_estancia,
@@ -250,7 +261,10 @@ function Contenido({
     () =>
       new Map(
         censo.pacientes.flatMap((p) =>
-          p.pendientes.map((x) => [x.id, { datos: x.datos, asignacion: x.asignacion }] as const),
+          p.pendientes.map(
+            (x) =>
+              [x.id, { datos: x.datos, asignacion: x.asignacion, solicitud: x.solicitud }] as const,
+          ),
         ),
       ),
     [censo.pacientes],
@@ -261,6 +275,17 @@ function Contenido({
     descripcion: string | null;
   }) => textoPendiente({ ...x, ...leyendas.get(x.pendiente_id) });
   const borrador = useBorradorAMedias(miId);
+  // Cada prioritario con el tiempo de su pendiente (0401): la franja lo lee según su tiempo.
+  const prioritariosConCiclo = useMemo(
+    () => ({
+      ...prioritarios,
+      activos: prioritarios.activos.map((x) => {
+        const solicitud = leyendas.get(x.pendienteId)?.solicitud;
+        return solicitud ? { ...x, solicitud } : x;
+      }),
+    }),
+    [prioritarios, leyendas],
+  );
   const marcaPrioritaria = useMemo(() => prioritariosPorPendiente(prioritarios), [prioritarios]);
 
   // Pendientes por tipo: los tipos en cero no se muestran (respuesta del 2 dic, mañana).
@@ -321,14 +346,44 @@ function Contenido({
           p.programar && condicionProgramar(p.programar).condicion !== "listo"
             ? faltaParaProgramar(p.programar)
             : undefined,
+        // Pendientes de solicitud por tiempo (0401): «falta pedir» se hace ya; «recabar» espera.
+        tiempos: {
+          pedir: p.pendientes.filter((x) => tiempoDe(x) === "pedir").length,
+          recabar: p.pendientes.filter((x) => tiempoDe(x) === "recabar").length,
+        },
       })),
     [censo.pacientes],
   );
+  // Lo atorado, para el jefe (0401): solicitudes sin recabar hace más de N h y prioritarios sin
+  // tomar. Sin reloj propio: la hora de la lectura.
+  const atorados = useMemo((): Atorados | null => {
+    if (rol !== "jefe") return null;
+    const ahoraLectura = new Date(hoy.generado_en);
+    return {
+      horas: HORAS_SOLICITUD_ATORADA,
+      solicitudes: censo.pacientes
+        .flatMap((p) =>
+          p.pendientes
+            .filter((x) => solicitudAtorada(x, ahoraLectura))
+            .map((x) => ({
+              estanciaId: p.estancia_id,
+              cama: p.cama,
+              nombre: p.paciente.nombre,
+              texto: textoBasePendiente(x),
+              desde: desdeDelTiempo(x),
+            })),
+        )
+        .sort((a, b) => Date.parse(a.desde) - Date.parse(b.desde)),
+      prioritariosSinTomar: prioritarios.activos
+        .filter((x) => !x.loTiene && !x.noSePudo)
+        .map((x) => ({ estanciaId: x.estanciaId, cama: x.cama, texto: textoBasePendiente(x) })),
+    };
+  }, [rol, hoy.generado_en, censo.pacientes, prioritarios]);
   const e = guardiaHoy?.entrega ?? null;
   const papel = miPapelEnLaEntrega(guardiaHoy, miId);
   // Escalón 1: el prioritario del jefe que le toca a quien mira (el jefe la ve en lectura).
   const prioritarioMio = elQueSeMuestra({
-    activos: prioritarios.activos.filter((x) => !piso.oculto(x.pendienteId)),
+    activos: prioritariosConCiclo.activos.filter((x) => !piso.oculto(x.pendienteId)),
     soyResidente: prioritarios.soyResidente && rol !== "jefe",
   });
   const ahora = tarjetaAhora({
@@ -361,6 +416,7 @@ function Contenido({
           }
         : null,
     pacientes: paraAhora,
+    ...(rol === "jefe" ? { atorados, ahora: Date.parse(hoy.generado_en) } : {}),
   });
 
   function filaCenso(p: PacienteDelCenso, detalle: string): FilaPaciente {
@@ -1720,7 +1776,7 @@ function Contenido({
                 uno, la franja ES la tarjeta «Ahora» (escalón 1, un solo botón relleno); si no, es
                 una línea que informa y la tarjeta «Ahora» sigue con su escalera. */}
             <FranjaPrioritarios
-              lectura={prioritarios}
+              lectura={prioritariosConCiclo}
               ahora={hoy.generado_en}
               alAbrirFicha={(id) => abrirFicha(id)}
               soloLectura={rol === "jefe"}
@@ -1995,6 +2051,24 @@ function FilaSalida({
   );
 }
 
+/** La solicitud vigente de un pendiente del censo (0401), si la tiene. */
+function solicitudDe(p: PacienteDelCenso | undefined, pendienteId: string) {
+  return p?.pendientes.find((x) => x.id === pendienteId)?.solicitud ?? null;
+}
+
+/** Qué hace el toque de un renglón de pendiente, según quién mira y el tiempo del pendiente. */
+function accionDeRenglon(
+  rol: Rol,
+  tipo: TipoPendiente,
+  solicitud: PacienteDelCenso["pendientes"][number]["solicitud"],
+): "Asignar" | "Imprimir solicitud" | "Cerrar" | "Contestar" | "Resolver" {
+  if (rol === "jefe" || rol === "medico_base") return "Asignar";
+  const t = tiempoDe({ tipo, solicitud });
+  if (t === "pedir") return "Imprimir solicitud";
+  if (t === "recabar") return "Cerrar";
+  return PREGUNTA_DE_PENDIENTE[tipo] ? "Contestar" : "Resolver";
+}
+
 function ListaModal({
   def,
   porId,
@@ -2106,8 +2180,15 @@ function ListaModal({
             {f.pendiente ? (
               <button
                 type="button"
-                // Las preguntas del ingreso se contestan en su hoja (D1), no se palomean.
-                aria-label={`${PREGUNTA_DE_PENDIENTE[f.pendiente.tipo] ? "Contestar" : "Resolver"}: ${f.pendiente.texto} de ${f.nombre}`}
+                // Las preguntas del ingreso se contestan en su hoja (D1), no se palomean. Una
+                // solicitud en su primer tiempo se imprime (0401); el jefe y el médico de base
+                // asignan (no completan).
+                aria-label={`${accionDeRenglon(piso.rol, f.pendiente.tipo, solicitudDe(p, f.pendiente.id))}: ${f.pendiente.texto} de ${f.nombre}`}
+                data-accion-renglon={accionDeRenglon(
+                  piso.rol,
+                  f.pendiente.tipo,
+                  solicitudDe(p, f.pendiente.id),
+                )}
                 onClick={() =>
                   piso.resolver(
                     f.pendiente!.id,
@@ -2117,9 +2198,28 @@ function ListaModal({
                       : undefined,
                   )
                 }
-                className="boton-resorte relative inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-verde-suave text-verde-texto after:absolute after:-inset-0.5 after:content-['']"
+                className={clases(
+                  "boton-resorte relative inline-flex size-11 shrink-0 items-center justify-center rounded-full after:absolute after:-inset-0.5 after:content-['']",
+                  piso.rol === "jefe" || piso.rol === "medico_base"
+                    ? "bg-acento-suave text-acento"
+                    : "bg-verde-suave text-verde-texto",
+                )}
               >
-                <Icono nombre="cheque" tamano={20} grosor={2.6} />
+                <Icono
+                  nombre={
+                    {
+                      Asignar: "persona",
+                      "Imprimir solicitud": "imprimir",
+                      Cerrar: "cheque",
+                      Contestar: "cheque",
+                      Resolver: "cheque",
+                    }[
+                      accionDeRenglon(piso.rol, f.pendiente.tipo, solicitudDe(p, f.pendiente.id))
+                    ] as NombreIcono
+                  }
+                  tamano={20}
+                  grosor={2.6}
+                />
               </button>
             ) : f.fuera && f.estanciaId ? (
               <span className="flex shrink-0 items-center gap-1.5">

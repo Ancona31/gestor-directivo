@@ -68,6 +68,19 @@ begin
     perform app.fn_prioridad_retirar(v_id);
   end loop;
 
+  -- Pendientes de la demo en su segundo tiempo (0401): «Deshacer» (el jefe) regresa cada uno a
+  -- «pedir», simétrico a 7d. Las hojas impresas quedan registradas (el papel ya salió).
+  for v_id in
+    select s.pendiente_id from public.pendiente_solicitudes s
+      join public.pendientes x on x.id = s.pendiente_id and x.estado = 'abierto'
+      join public.estancias e on e.id = s.estancia_id and e.egreso_en is null
+      join public.pacientes p on p.id = e.paciente_id
+     where s.servicio_id = (select servicio from demo_ctx) and s.deshecha_en is null
+       and p.nss ~ '^99[0-9]{2}7[0-9]{5}$'
+  loop
+    perform app.fn_deshacer_pendiente(v_id);
+  end loop;
+
   -- Pacientes internados de la demo.
   for v_id in
     select e.id from public.estancias e join public.pacientes p on p.id = e.paciente_id

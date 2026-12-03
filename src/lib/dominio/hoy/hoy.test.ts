@@ -584,3 +584,91 @@ describe("buscador de paciente", () => {
     expect(buscarPacientes(ps, "  ")).toEqual([]);
   });
 });
+
+describe("«Ahora» con el ciclo de los pendientes (0401)", () => {
+  const entrada = (e: Partial<EntradaAhora>): EntradaAhora => ({
+    rol: "residente",
+    miId: "r1",
+    borrador: null,
+    entrega: null,
+    pacientes: [],
+    ...e,
+  });
+  const recabar = pac({
+    estanciaId: "p201",
+    cama: "201",
+    diasEstancia: 9,
+    siguientePaso: paso({
+      accion: "completar_protocolo",
+      texto: "Completar protocolo · falta 1",
+      accionable: true,
+    }),
+    faltaProtocolo: ["recabar laboratorios"],
+    tiempos: { pedir: 0, recabar: 1 },
+  });
+  const pedir = pac({
+    estanciaId: "p305",
+    cama: "305",
+    siguientePaso: paso({
+      accion: "completar_protocolo",
+      texto: "Completar protocolo · falta 1",
+      accionable: true,
+    }),
+    faltaProtocolo: ["pedir laboratorios prequirúrgicos"],
+    tiempos: { pedir: 1, recabar: 0 },
+  });
+
+  it("distingue «falta pedir» (se hace ya) de «falta recabar» (se espera): pedir va primero", () => {
+    const t = tarjetaAhora(entrada({ pacientes: [recabar, pedir] }));
+    expect(t.escalon).toBe("sugerencia");
+    expect(t.titulo).toBe(
+      "A la 305 solo le falta pedir laboratorios prequirúrgicos para estar lista",
+    );
+    // Solo con lo que se espera, se sugiere recabar.
+    const r = tarjetaAhora(entrada({ pacientes: [recabar] }));
+    expect(r.titulo).toBe("A la 201 solo le falta recabar laboratorios para estar lista");
+  });
+
+  it("el jefe ve lo atorado (no «Empezar»): solicitudes sin recabar y prioritarios sin tomar", () => {
+    const ahora = Date.parse("2026-12-03T20:00:00Z");
+    const t = tarjetaAhora(
+      entrada({
+        rol: "jefe",
+        miId: null,
+        pacientes: [pedir],
+        ahora,
+        atorados: {
+          horas: 12,
+          solicitudes: [
+            {
+              estanciaId: "p201",
+              cama: "201",
+              nombre: "Paciente",
+              texto: "Recabar tele de tórax",
+              desde: "2026-12-03T02:00:00Z",
+            },
+          ],
+          prioritariosSinTomar: [{ estanciaId: "p305", cama: "305", texto: "Transfundir" }],
+        },
+      }),
+    );
+    expect(t.escalon).toBe("atorado");
+    expect(t.titulo).toBe("1 solicitud sin recabar hace más de 12 h · 1 prioritario sin tomar");
+    expect(t.detalle).toBe(
+      "305 · Transfundir · sin tomar · 201 · Recabar tele de tórax · hace 18 h",
+    );
+    expect(t.boton?.texto).toBe("Ver y asignar");
+    const nada = tarjetaAhora(
+      entrada({
+        rol: "jefe",
+        miId: null,
+        pacientes: [pedir],
+        ahora,
+        atorados: { horas: 12, solicitudes: [], prioritariosSinTomar: [] },
+      }),
+    );
+    expect(nada.escalon).toBe("al_corriente");
+    expect(nada.titulo).toBe("Nada atorado");
+    expect(nada.boton).toBeNull();
+  });
+});

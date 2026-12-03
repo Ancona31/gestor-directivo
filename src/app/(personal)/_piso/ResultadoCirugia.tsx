@@ -75,9 +75,7 @@ export function ResultadoCirugia({
               valor={<span className="text-acento">{lista.length ? "Ver" : "Tomar foto"}</span>}
               chevron={false}
               etiqueta={
-                lista.length
-                  ? "Ver foto: Radiografía de control"
-                  : "Tomar foto: Radiografía de control"
+                lista.length ? "Ver foto: Estudio de imagen" : "Tomar foto: Estudio de imagen"
               }
               onClick={() =>
                 lista.length

@@ -140,6 +140,9 @@ export function detalleHecho(r: RenglonHistorial, conDuracion = false): string {
   return [
     `${etiqueta} ${cuando}`.trim(),
     conDuracion && e === "hecho" && r.cerrado_en ? cuantoTardo(nacimiento(r), r.cerrado_en) : null,
+    // Cómo se cumplió un «Otro» (0401) y cuántos paquetes se transfundieron: a la vista de quien
+    // lo pidió.
+    e === "hecho" && (r.tipo === "otro" || r.tipo === "transfundir") ? r.cierre_nota : null,
     n ? (n === 1 ? "1 foto" : `${n} fotos`) : null,
   ]
     .filter(Boolean)

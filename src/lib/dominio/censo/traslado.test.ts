@@ -9,7 +9,7 @@ import {
 
 describe("traslados a otra unidad (antes «envíos a tercer nivel»)", () => {
   it("las etiquetas visibles ya no dicen tercer nivel", () => {
-    expect(ETIQUETA_GRUPO.tercer_nivel).toBe("Traslados a otra unidad");
+    expect(ETIQUETA_GRUPO.tercer_nivel).toBe("Otra unidad");
     expect(ETIQUETA_PENDIENTE.envio_tercer_nivel).toBe("Traslado a otra unidad");
     expect(MOTIVOS_EN_EVOLUCION).toContain("Espera de traslado a otra unidad");
     expect(MOTIVOS_EN_EVOLUCION.join(" ")).not.toMatch(/tercer nivel/i);

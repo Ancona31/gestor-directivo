@@ -321,9 +321,10 @@ test("Programar: nace solo; «Sí» en 3 toques; «No» condiciona en 8 y vuelve
     .eq("tipo", "otro")
     .eq("estado", "abierto");
   expect(material).toBeTruthy();
-  await c
-    .schema("app")
-    .rpc("fn_decidir_pendiente", { p_pendiente: ids![0].id, p_decision: "hecho" } as never);
+  // Lo resuelve un residente diciendo cómo (0401: «Otro» con nota; el médico de base no
+  // completa). El enlace del residente ya lo usa la página: se cierra en la base como lo haría.
+  psql(`update public.pendientes set estado = 'resuelto', cerrado_en = now(), cierre_decision = 'hecho',
+          cierre_nota = 'Material conseguido' where id = '${ids![0].id}'`);
   const otra = await programarDe(pb.estanciaId);
   expect(otra?.datos).toMatchObject({ condicion: "listo", confirmado_en: null });
   expect(otra?.creado_en).toBe(nacio);

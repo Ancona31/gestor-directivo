@@ -1,10 +1,12 @@
 import { clases, EnlaceTransicion, IconoRecuadro } from "@/componentes/ui";
 import {
+  detalleSolicitud,
   duracionCorta,
   haceCuanto,
   rutaFichaPendiente,
   textoPendiente,
   textoUmbral,
+  tiempoDe,
   type GrupoPendiente,
   type PendienteAntiguo,
   type PendientesAntiguos,
@@ -71,6 +73,12 @@ export function RenglonAntiguo({
           <small className="block truncate text-[0.75rem] text-texto-secundario">
             {[
               p.nombre,
+              // Su tiempo (0401): «Falta pedir» o «Solicitud impresa · folio … · R2 Tun».
+              tiempoDe(p) === "pedir"
+                ? "Falta pedir"
+                : p.solicitud
+                  ? detalleSolicitud(p.solicitud)
+                  : null,
               p.creado_por?.nombre ? `Lo pidió ${p.creado_por.nombre}` : "Automático",
               p.del_jefe ? "Del jefe" : null,
               enProceso,

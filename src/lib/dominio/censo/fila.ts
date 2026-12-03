@@ -25,6 +25,7 @@ import type { VigenciaLabs } from "./vigencia";
 import type { MotivoSemaforo } from "./semaforo";
 import type { ColorSemaforo } from "./tipos";
 import type { AsignacionPendiente } from "./solicitud";
+import type { SolicitudPendiente } from "./ciclo";
 
 export interface PendienteAbierto {
   id: string;
@@ -67,6 +68,12 @@ export interface PendienteAbierto {
    * censo: la lectura lo junta desde `app.prioritarios()`. Distinto de `del_jefe` (etiqueta).
    */
   prioritario?: Prioritario | null;
+  /**
+   * Primer tiempo ya cumplido de un pendiente de solicitud (0401): impresa con folio o entregada sin
+   * imprimir; con ella el pendiente está en «recabar». Tampoco viene en la fila del censo: la lectura
+   * la junta desde `app.solicitudes_de_pendientes()`.
+   */
+  solicitud?: SolicitudPendiente | null;
 }
 
 /** Lo que hizo falta para programar (multiselección de un toque, 0152). */

@@ -147,7 +147,12 @@ export function TarjetaEntrega({
             Grave
           </Chip>
         ) : null}
-        <ChipEstado data-chip="estado" estado={estado} tamano="tarjeta" />
+        <ChipEstado
+          data-chip="estado"
+          estado={estado}
+          tamano="tarjeta"
+          cirugia={{ fecha: p.cirugia?.fecha_programada, ahora }}
+        />
         <Chip
           data-chip="dias"
           color={largo ? "var(--color-sistema-naranja)" : "var(--color-sistema-gris)"}

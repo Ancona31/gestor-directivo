@@ -50,7 +50,9 @@ export function errorCenso(error: ErrorPostgrest): ErrorCenso {
             // sesión sigue sirviendo, así que no se manda a abrir el enlace de nuevo.
             error.hint === "solo_residentes" ||
               error.hint === "otra_guardia" ||
-              error.hint === "sin_nombre"
+              error.hint === "sin_nombre" ||
+              // 0401: el médico de base no completa pendientes (asigna).
+              error.hint === "medico_base_no_completa"
             ? "regla"
             : code === "22023" || code === "23514" || code === "22P02"
               ? "dato_invalido"

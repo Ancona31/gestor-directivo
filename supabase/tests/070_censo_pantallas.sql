@@ -90,24 +90,34 @@ begin
   labs := pg_temp.abierto(e, 'labs_prequirurgicos');
   assert labs is not null, 'urgencias abre labs prequirúrgicos';
 
-  -- Resolver encadena "¿ya se tomaron?"; deshacer lo cancela y reabre labs (uno nuevo encadenado).
+  -- Ciclo (0401): «Hecho» en el primer tiempo de labs = ya se pidió; el MISMO pendiente pasa a
+  -- «recabar». Deshacer lo regresa a «pedir» (sin renglón nuevo ni «¿ya se tomaron?»).
   r := app.fn_resolver_pendiente(labs);
-  tomados := (r -> 'siguiente' ->> 'id')::uuid;
-  assert tomados is not null and pg_temp.abierto(e, 'labs_prequirurgicos') is null;
+  assert (r ->> 'avanzo')::boolean and pg_temp.abierto(e, 'labs_prequirurgicos') = labs, r::text;
+  assert pg_temp.abierto(e, 'labs_tomados') is null, 'ya no nace «¿ya se tomaron?»';
   r := app.fn_deshacer_pendiente(labs);
+  assert (r -> 'pendiente' ->> 'id')::uuid = labs and r -> 'solicitud_deshecha' ->> 'pendiente_id' = labs::text, r::text;
+  assert not exists (select from public.pendiente_solicitudes s where s.pendiente_id = labs and s.deshecha_en is null),
+    'regresa a pedir';
+  -- Otra vez: deshacer sin solicitud vigente no hace nada.
+  r := app.fn_deshacer_pendiente(labs);
+  assert (r -> 'pendiente' ->> 'id')::uuid = labs and r -> 'solicitud_deshecha' = 'null'::jsonb;
+
+  -- Un cierre (ECG) se deshace con un renglón nuevo encadenado.
+  r := app.fn_resolver_pendiente(pg_temp.abierto(e, 'ecg'));
+  tomados := (r -> 'pendiente' ->> 'id')::uuid;
+  assert (select estado = 'resuelto' from public.pendientes where id = tomados);
+  r := app.fn_deshacer_pendiente(tomados);
   nuevo := (r -> 'pendiente' ->> 'id')::uuid;
-  assert nuevo <> labs and pg_temp.abierto(e, 'labs_prequirurgicos') = nuevo, 'abre uno nuevo';
-  assert (select origen = 'cadena' and anterior_id = labs and datos ->> 'deshace' = labs::text
+  assert nuevo <> tomados and pg_temp.abierto(e, 'ecg') = nuevo, 'abre uno nuevo';
+  assert (select origen = 'cadena' and anterior_id = tomados and datos ->> 'deshace' = tomados::text
             from public.pendientes where id = nuevo), 'encadenado al cerrado';
-  assert (r -> 'cancelado' ->> 'id')::uuid = tomados;
-  assert (select estado = 'cancelado' and cierre_decision = 'no_aplica' from public.pendientes where id = tomados);
-  assert pg_temp.abierto(e, 'labs_tomados') is null, 'el ¿ya se tomaron? ya no está abierto';
-  assert (select estado = 'resuelto' from public.pendientes where id = labs), 'lo cerrado sigue cerrado';
+  assert (select estado = 'resuelto' from public.pendientes where id = tomados), 'lo cerrado sigue cerrado';
 
   -- Idempotente: deshacer de nuevo devuelve el mismo.
-  r := app.fn_deshacer_pendiente(labs);
+  r := app.fn_deshacer_pendiente(tomados);
   assert (r -> 'pendiente' ->> 'id')::uuid = nuevo;
-  assert (select count(*) from public.pendientes where estancia_id = e and tipo = 'labs_prequirurgicos'
+  assert (select count(*) from public.pendientes where estancia_id = e and tipo = 'ecg'
             and estado = 'abierto') = 1;
 
   -- Sobre uno abierto no hace nada.
@@ -116,7 +126,8 @@ begin
 
   -- "Otro" con texto: vuelve con su texto.
   perform app.fn_crear_pendiente(e, 'otro', 'Resultado de cultivo');
-  r := app.fn_resolver_pendiente((select id from public.pendientes where estancia_id = e and tipo = 'otro' and estado = 'abierto'));
+  r := app.fn_resolver_pendiente((select id from public.pendientes where estancia_id = e and tipo = 'otro' and estado = 'abierto'),
+                                 'Hecho, sin novedad');
   r := app.fn_deshacer_pendiente((r -> 'pendiente' ->> 'id')::uuid);
   assert r -> 'pendiente' ->> 'descripcion' = 'Resultado de cultivo' and r -> 'pendiente' ->> 'estado' = 'abierto';
 

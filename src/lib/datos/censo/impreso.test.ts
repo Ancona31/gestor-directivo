@@ -384,9 +384,10 @@ describe("mapeo del censo al impreso", () => {
       { unidad: "Hospital Prueba", guardia: null, ahora: AHORA, leyenda: "DATOS DE PRUEBA" },
     );
     const p = d.pacientes[0];
+    // El prioritario se queda en su lugar (i1: la celda lo marca sin cambiar el alto de la fila).
     expect(p.prioritarios).toHaveLength(1);
-    expect(p.pendientes).toHaveLength(base.pendientes.length - 1);
-    expect(p.pendientes).not.toContain(p.prioritarios![0]);
+    expect(p.pendientes).toHaveLength(base.pendientes.length);
+    expect(p.pendientes).toContain(p.prioritarios![0]);
   });
 
   it("guardia en una línea", () => {
@@ -523,6 +524,7 @@ describe("generar el censo impreso (servidor)", () => {
       "guardia_en",
       "prioritarios",
       "registrar_lectura",
+      "solicitudes_de_pendientes",
     ]);
     // Sin parámetros de servicio: la base lo toma de la sesión.
     expect(rpcs.find((x) => x.nombre === "censo_del_dia")!.args).toEqual({});
