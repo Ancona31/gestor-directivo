@@ -624,6 +624,32 @@ begin
     ('app.fn_impreso_censo()', '{authenticated}'),
     ('app.fn_configurar_impreso_censo(jsonb)', '{authenticated}'),
     ('app.fn_guardar_impreso_censo(jsonb)', '{authenticated}'),
+    -- Identidad de la unidad: textos y logos del servicio (0390).
+    ('app.renglon_identidad_valido(jsonb, integer)', '{authenticated,service_role}'),
+    ('app.identidad_textos_validos(jsonb)', '{authenticated,service_role}'),
+    ('app.ruta_logo_valida(uuid, text, text)', '{authenticated,service_role}'),
+    ('app.limite_bytes_logo()', '{authenticated,service_role}'),
+    ('app.fn_identidad()', '{authenticated}'),
+    ('app.fn_configurar_identidad(jsonb)', '{authenticated}'),
+    ('app.fn_registrar_logo(text, text)', '{authenticated}'),
+    ('app.fn_quitar_logo(text)', '{authenticated}'),
+    ('app.puede_leer_logo(text)', '{authenticated}'),
+    ('app.puede_subir_logo(text)', '{authenticated}'),
+    ('app.configurar_almacenamiento_identidad()', '{}'),
+    -- Formatos imprimibles: hojas emitidas, catálogos y lo que se precarga (0391).
+    ('app.formatos_imprimibles()', '{authenticated,service_role}'),
+    ('app.formatos_de_pendiente(public.tipo_pendiente)', '{authenticated,service_role}'),
+    ('app.llaves_contenido_formato(text)', '{authenticated,service_role}'),
+    ('app.contenido_formato_valido(text, jsonb)', '{authenticated,service_role}'),
+    ('app.formatos_config_fabrica()', '{authenticated,service_role}'),
+    ('app.formatos_config_valida(jsonb)', '{authenticated,service_role}'),
+    ('app.fn_formatos_config()', '{authenticated}'),
+    ('app.fn_configurar_formatos(jsonb)', '{authenticated}'),
+    ('app.fn_emitir_formato(uuid, text, jsonb, uuid, uuid)', '{authenticated}'),
+    ('app.fn_reimprimir_formato(uuid, uuid)', '{authenticated}'),
+    ('app.fn_formatos_de_estancia(uuid)', '{authenticated}'),
+    ('app.persona_de_formato(uuid, uuid)', '{}'),
+    ('app.fn_datos_formato(uuid)', '{authenticated}'),
     -- Pendientes que pide el médico de base y su asignación a un residente (0352).
     ('app.crear_pendiente_manual(uuid, public.tipo_pendiente, text, jsonb)', '{}'),
     ('app.fn_pedir_pendiente(uuid, public.tipo_pendiente, text, uuid, uuid)', '{authenticated}'),
@@ -759,11 +785,11 @@ begin
   end if;
   execute $q$
     select string_agg(id, ', ') from storage.buckets
-     where id in ('evidencia', 'snapshots', 'temporal', 'respaldos') and public$q$ into culpables;
+     where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad') and public$q$ into culpables;
   assert culpables is null, 'Buckets de la app públicos: ' || culpables;
   execute $q$select count(*)::text from storage.buckets
-               where id in ('evidencia', 'snapshots', 'temporal', 'respaldos')$q$ into culpables;
-  assert culpables = '4', 'Faltan buckets de la app (hay ' || culpables || ' de 4)';
+               where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad')$q$ into culpables;
+  assert culpables = '5', 'Faltan buckets de la app (hay ' || culpables || ' de 5)';
 
   select string_agg(p.polname, ', ') into culpables
     from pg_policy p
@@ -775,7 +801,7 @@ begin
   select string_agg(p.polname, ', ') into culpables
     from pg_policy p
    where p.polrelid = 'storage.objects'::regclass and p.polcmd in ('w', 'd', '*')
-     and (pg_get_expr(p.polqual, p.polrelid) ~ '(evidencia|snapshots|temporal|respaldos)'
+     and (pg_get_expr(p.polqual, p.polrelid) ~ '(evidencia|snapshots|temporal|respaldos|identidad)'
           or p.polroles @> array[0::oid]);
   assert culpables is null, 'Políticas de update/delete que alcanzan los buckets de la app: ' || culpables;
 end $$;

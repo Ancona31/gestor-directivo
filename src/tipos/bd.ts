@@ -219,6 +219,9 @@ export type Database = {
               "auth_user_id": string,"nombre": string,"personal_id": string
             }[]
                            },
+"contenido_formato_valido":
+{ Args: { "p": Json,"p_formato": string }; Returns: boolean
+                           },
 "continuar_rotacion":
 { Args: { "p_orden": (string)[],"servicio": string }; Returns: undefined
                            },
@@ -537,6 +540,12 @@ export type Database = {
 "fn_configurar_corte_entrega":
 { Args: { "p_hora": string }; Returns: string
                            },
+"fn_configurar_formatos":
+{ Args: { "p_config": Json }; Returns: Json
+                           },
+"fn_configurar_identidad":
+{ Args: { "p_identidad": Json }; Returns: Json
+                           },
 "fn_configurar_impreso_censo":
 { Args: { "p_impreso": Json }; Returns: Json
                            },
@@ -588,6 +597,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_datos_formato":
+{ Args: { "p_estancia": string }; Returns: Json
+                           },
 "fn_decidir_pendiente":
 { Args: { "p_decision": Database["public"]['Enums']["decision_pendiente"],"p_nota"?: string,"p_pendiente": string }; Returns: Json
                            },
@@ -648,6 +660,14 @@ export type Database = {
 "fn_elegir_tipo_hospital":
 { Args: { "p_tipo": Database["public"]['Enums']["tipo_hospital"] }; Returns: Json
                            },
+"fn_emitir_formato":
+{ Args: { "p_clave": string,"p_contenido": Json,"p_estancia": string,"p_formato": string,"p_pendiente": string }; Returns: Database["public"]['Tables']["formatos_emitidos"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "formatos_emitidos"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "fn_encolar_mensaje":
 { Args: { "p_canal": Database["public"]['Enums']["canal_mensaje"],"p_clave_idempotencia": string,"p_correo_destino"?: string,"p_destinatario_id": string,"p_destinatario_tipo": Database["public"]['Enums']["destinatario_mensaje"],"p_enviar_desde"?: string,"p_notificacion_id"?: string,"p_plantilla": string,"p_servicio_id": string,"p_variables": Json }; Returns: string
                            },
@@ -678,6 +698,12 @@ export type Database = {
 "fn_fijar_rotacion":
 { Args: { "p_desde": string,"p_orden": (string)[] }; Returns: string
                            },
+"fn_formatos_config":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"fn_formatos_de_estancia":
+{ Args: { "p_estancia": string }; Returns: Json
+                           },
 "fn_guardar_apariencia":
 { Args: { "p_apariencia": string,"p_intensidad": number,"p_tema_claro": string }; Returns: {
               "apariencia": string,"intensidad": number,"tema_claro": string
@@ -706,6 +732,9 @@ export type Database = {
                            },
 "fn_guardias_iniciar":
 { Args: { "nombres": (string)[] }; Returns: (string)[]
+                           },
+"fn_identidad":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "fn_impreso_censo":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -818,6 +847,9 @@ export type Database = {
 "fn_puede_instalar_suplente":
 { Args: { "persona": string }; Returns: boolean
                            },
+"fn_quitar_logo":
+{ Args: { "p_ranura": string }; Returns: Json
+                           },
 "fn_reasignar_medico_tratante":
 { Args: { "p_estancia": string,"p_medico": string }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -832,12 +864,23 @@ export type Database = {
 "fn_registrar_compartido":
 { Args: { "p_archivo": string }; Returns: Json
                            },
+"fn_registrar_logo":
+{ Args: { "p_ranura": string,"p_ruta": string }; Returns: Json
+                           },
 "fn_regresa_ortopedia":
 { Args: { "p_cama"?: string,"p_clave_idempotencia"?: string,"p_estancia": string,"p_misma"?: boolean,"p_nota"?: string }; Returns: Json
                            },
 "fn_regreso_a_unidad":
 { Args: { "p_cama"?: string,"p_clave_idempotencia"?: string,"p_en_espera"?: boolean,"p_estancia": string,"p_regreso_en"?: string }; Returns: Json
                            },
+"fn_reimprimir_formato":
+{ Args: { "p_clave": string,"p_formato_emitido": string }; Returns: Database["public"]['Tables']["formatos_emitidos"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "formatos_emitidos"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "fn_requiere_protocolo":
 { Args: { "p_estancia": string,"p_requiere": boolean }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -915,6 +958,18 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"formatos_config_fabrica":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"formatos_config_valida":
+{ Args: { "p": Json }; Returns: boolean
+                           },
+"formatos_de_pendiente":
+{ Args: { "t": Database["public"]['Enums']["tipo_pendiente"] }; Returns: (string)[]
+                           },
+"formatos_imprimibles":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
 "fotos_de_pendientes":
 { Args: { "p_estancia": string }; Returns: Json
                            },
@@ -972,6 +1027,9 @@ export type Database = {
                            },
 "hoy_en_el_piso":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"identidad_textos_validos":
+{ Args: { "p": Json }; Returns: boolean
                            },
 "impreso_censo_fabrica":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1035,11 +1093,17 @@ export type Database = {
 "limite_bytes_bucket":
 { Args: { "bucket": string }; Returns: number
                            },
+"limite_bytes_logo":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "limite_bytes_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: number
                            },
 "limite_entrega":
 { Args: { "p_corte": string,"p_servicio": string }; Returns: string
+                           },
+"llaves_contenido_formato":
+{ Args: { "p_formato": string }; Returns: (string)[]
                            },
 "llegada_urgencias":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: string
@@ -1191,6 +1255,9 @@ export type Database = {
 "persona_apariencia":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"persona_de_formato":
+{ Args: { "p_persona": string,"p_servicio": string }; Returns: Json
+                           },
 "persona_vista_censo":
 { Args: { "p_servicio": string }; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -1316,8 +1383,14 @@ export type Database = {
 "puede_anular_pendiente_de":
 { Args: { "p_es_jefe": boolean,"p_personal": string,"x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
                            },
+"puede_leer_logo":
+{ Args: { "p_ruta": string }; Returns: boolean
+                           },
 "puede_leer_objeto":
 { Args: { "p_bucket": string,"p_ruta": string }; Returns: boolean
+                           },
+"puede_subir_logo":
+{ Args: { "p_ruta": string }; Returns: boolean
                            },
 "puede_subir_objeto":
 { Args: { "p_bucket": string,"p_ruta": string }; Returns: boolean
@@ -1367,6 +1440,9 @@ export type Database = {
               "asunto": string,"texto": string
             }[]
                            },
+"renglon_identidad_valido":
+{ Args: { "maximo": number,"t": Json }; Returns: boolean
+                           },
 "residente_activo":
 { Args: { "p_persona": string,"p_servicio": string }; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -1391,6 +1467,9 @@ export type Database = {
                            },
 "rotar_orden":
 { Args: { "k": number,"orden": (string)[] }; Returns: (string)[]
+                           },
+"ruta_logo_valida":
+{ Args: { "p_ranura": string,"p_ruta": string,"p_servicio": string }; Returns: boolean
                            },
 "salida_tomar_cama":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_cama": string,"p_que": string }; Returns: Database["public"]['Tables']["estancias"]['Row']
@@ -2614,6 +2693,62 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "eventos_acceso_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"formatos_emitidos": {
+                  Row: {
+                    "clave_idempotencia": string,"contenido": NonNullable<Json>,"emitido_en": string,"emitido_por": string,"estancia_id": string,"folio": number,"formato": string,"id": string,"pendiente_id": string | null,"reimpresion_de": string | null,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "clave_idempotencia": string,"contenido": NonNullable<Json>,"emitido_en"?: string,"emitido_por": string,"estancia_id": string,"folio": number,"formato": string,"id"?: string,"pendiente_id"?: string | null,"reimpresion_de"?: string | null,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "clave_idempotencia"?: string,"contenido"?: NonNullable<Json>,"emitido_en"?: string,"emitido_por"?: string,"estancia_id"?: string,"folio"?: number,"formato"?: string,"id"?: string,"pendiente_id"?: string | null,"reimpresion_de"?: string | null,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "formatos_emitidos_emitido_por_servicio_id_fkey"
+      columns: ["emitido_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "formatos_emitidos_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "formatos_emitidos_pendiente_id_servicio_id_fkey"
+      columns: ["pendiente_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "formatos_emitidos_reimpresion_de_servicio_id_fkey"
+      columns: ["reimpresion_de","servicio_id"]
+isOneToOne: false
+      referencedRelation: "formatos_emitidos"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "formatos_emitidos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "formatos_emitidos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "formatos_emitidos_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

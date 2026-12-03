@@ -25,6 +25,8 @@ import { COLOR_CABECERA_CENSO } from "@/lib/pdf/plantillas/censo-estilos";
 import { PlantillaCenso } from "@/lib/pdf/plantillas/censo";
 import type { OpcionesCenso } from "@/lib/pdf/plantillas/censo-datos";
 import { renderizarPDF } from "@/lib/pdf/renderizar";
+import { unidadImpresa } from "@/lib/dominio/identidad";
+import { leerIdentidad, logosParaImprimir } from "./identidad";
 
 /**
  * Censo impreso del servicio de la sesión (botón «Imprimir» del censo). Todo con el cliente de
@@ -121,7 +123,7 @@ export async function generarCensoImpreso(
 ): Promise<CensoImpreso> {
   const t0 = performance.now();
   let tCenso = 0;
-  const [censo, unidad, guardia, estiloGuardado] = await Promise.all([
+  const [censo, unidad, guardia, estiloGuardado, identidad] = await Promise.all([
     leerCensoDelDia(cliente, ahora, { sinParaMi: true })
       .finally(() => (tCenso = performance.now() - t0))
       .catch((e: unknown) => {
@@ -134,6 +136,8 @@ export async function generarCensoImpreso(
     leerGuardiaEn(cliente, ahora).catch(() => null),
     // Estilo de la jefatura (0360): lo que vale si el pedido no trae opciones (GET).
     leerEstiloImpreso(cliente).catch(() => null),
+    // Identidad de la unidad (0390): institución, unidad, delegación y logos.
+    leerIdentidad(cliente).catch(() => null),
   ]);
   if (!censo.servicio) {
     throw new ErrorImpreso(403, "Tu sesión no tiene un servicio para imprimir.");
@@ -173,6 +177,10 @@ export async function generarCensoImpreso(
     filtrados.length < total || enPalabras.length > 0
       ? `Viendo ${filtrados.length} de ${total} pacientes${enPalabras.length ? ` · filtros: ${enPalabras.join("; ")}` : ""}`
       : null;
+  // Logos: a color, o en escala de grises si el papel sale en grises (generada aquí, no guardada).
+  const logos = identidad
+    ? await logosParaImprimir(cliente, identidad, opciones.color === "grises")
+    : { logo: null, logoSecundario: null };
   const datos = datosDelImpreso(
     { ...censo, pacientes: filtrados },
     {
@@ -187,6 +195,16 @@ export async function generarCensoImpreso(
       ordenarPorCama: !(vista?.ordenFilas && vista.ordenFilas.clave !== "estado"),
       filtro,
       vista: vista ? "Mi vista (vista personal, no la oficial)" : null,
+      identidad: identidad
+        ? {
+            titulos: identidad.instituciones,
+            organo: identidad.delegacion,
+            unidad: unidadImpresa(identidad),
+            servicio: identidad.servicio,
+            imagenIzquierda: logos.logo ? { src: logos.logo } : null,
+            imagenDerecha: logos.logoSecundario ? { src: logos.logoSecundario } : null,
+          }
+        : null,
     },
   );
   // Oficial: exactamente las columnas del servicio, el orden y las prendidas que dicta el jefe

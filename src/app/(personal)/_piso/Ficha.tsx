@@ -861,6 +861,17 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             {mas ? (
               <>
                 <Lista titulo="Acciones">
+                  {/* Formatos imprimibles (0391): emitir sin pendiente o reimprimir. */}
+                  <FilaLista
+                    icono="imprimir"
+                    colorIcono="azul"
+                    titulo="Formatos"
+                    detalle="Solicitudes, consentimiento, vale de material y hemoderivados"
+                    chevron
+                    onClick={() =>
+                      piso.abrirFormatos({ estanciaId: p.estancia_id, paciente: p.paciente.nombre })
+                    }
+                  />
                   <FilaLista
                     icono="lapiz"
                     colorIcono="gris"
