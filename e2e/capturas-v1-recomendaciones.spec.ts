@@ -175,7 +175,7 @@ for (const [ancho, alto] of [
     await expect(pregunta(page)).toHaveText("¿Qué lo detiene?");
     await foto("05-algo-lo-detiene");
 
-    // 5. La entrega: «Se operan hoy · con recomendaciones», con el texto en la tarjeta.
+    // 5. La entrega: «Se operan hoy» (todos los programados, 0466), con el texto en la tarjeta.
     await page.goto("/hoy/entrega");
     await page.waitForLoadState("load");
     const enTarjeta = actual(page).locator("[data-tarjeta-entrega]");

@@ -47,9 +47,19 @@ export function renglonesDePrueba(cantidad = RENGLONES_PRUEBA): Renglon[] {
 }
 
 const COLUMNAS: ColumnaPDF<Renglon>[] = [
-  { titulo: "Renglón", ancho: 1, alinear: "right", valor: (r) => <Text style={[TABULAR, { textAlign: "right" }]}>{r.numero}</Text> },
+  {
+    titulo: "Renglón",
+    ancho: 1,
+    alinear: "right",
+    valor: (r) => <Text style={[TABULAR, { textAlign: "right" }]}>{r.numero}</Text>,
+  },
   { titulo: "Contenido de prueba", ancho: 8, valor: (r) => r.texto },
-  { titulo: "Cifra", ancho: 1.5, alinear: "right", valor: (r) => <Text style={[TABULAR, { textAlign: "right" }]}>{r.cifra}</Text> },
+  {
+    titulo: "Cifra",
+    ancho: 1.5,
+    alinear: "right",
+    valor: (r) => <Text style={[TABULAR, { textAlign: "right" }]}>{r.cifra}</Text>,
+  },
 ];
 
 const e = StyleSheet.create({
@@ -81,7 +91,9 @@ export function PlantillaPruebaMotor({
       <View style={e.codigos}>
         <CodigoQR valor={QR_PRUEBA} tamano={80} />
         <CodigoBarras valor={BARRAS_PRUEBA} alto={40} modulo={1.2} />
-        <Text style={e.nota}>QR a una dirección .invalid y código de barras de prueba. Sin datos de personas.</Text>
+        <Text style={e.nota}>
+          QR a una dirección .invalid y código de barras de prueba. Sin datos de personas.
+        </Text>
       </View>
       <TablaPDF columnas={COLUMNAS} filas={renglonesDePrueba()} cebra clave={(r) => r.numero} />
     </DocumentoPDF>

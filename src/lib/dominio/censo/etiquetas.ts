@@ -14,6 +14,7 @@ import type {
 } from "./tipos";
 import { leyendaPendiente, type AsignacionPendiente } from "./solicitud";
 import { textoRecabar, type SolicitudPendiente } from "./ciclo";
+import { leyendaHilo, textoHilo, type NodoHilo } from "./hilo";
 
 export const ETIQUETA_ESTADO: Record<EstadoVisible, string> = {
   recien_ingresado: "Recién ingresado",
@@ -68,6 +69,9 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
   hoja_quirurgica: "Imprimir hoja quirúrgica",
   consentimiento: "Consentimiento informado",
   material_osteosintesis: "Material de osteosíntesis",
+  // Lo que pidió un valorador (0460): estudio de gabinete o especial, y esperar a que mejore.
+  estudio_gabinete: "Estudio de gabinete",
+  en_condiciones: "Revisar si ya está en condiciones",
 };
 
 /**
@@ -145,9 +149,10 @@ export function textoPendiente(p: {
   datos?: unknown;
   asignacion?: AsignacionPendiente | null;
   solicitud?: SolicitudPendiente | null;
+  hilo?: NodoHilo | null;
 }): string {
   const base = textoBasePendiente(p);
-  const leyenda = leyendaPendiente(p);
+  const leyenda = [leyendaHilo(p.hilo), leyendaPendiente(p)].filter(Boolean).join(" · ");
   return leyenda ? `${base} · ${leyenda}` : base;
 }
 
@@ -159,7 +164,11 @@ export function textoBasePendiente(p: {
   tipo: TipoPendiente;
   descripcion: string | null;
   solicitud?: SolicitudPendiente | null;
+  hilo?: NodoHilo | null;
 }): string {
+  // La VPO/VPA viva y sus interconsultas se leen según su fase (0462): «Solicitar revaloración…».
+  const delHilo = p.hilo ? textoHilo(p.hilo) : null;
+  if (delHilo) return delHilo;
   const recabar = textoRecabar(p);
   if (recabar) return recabar;
   // Renació porque vencieron los anteriores (0155): "… · los anteriores vencieron".
@@ -174,6 +183,7 @@ export function textoBasePendiente(p: {
       p.tipo === "interconsulta" ||
       p.tipo === "otra_unidad" ||
       p.tipo === "rx_control" ||
+      p.tipo === "estudio_gabinete" ||
       // Lo que se pidió con la Hb posquirúrgica (ingreso, ronda del 2-dic).
       p.tipo === "hb_posquirurgica")
   ) {
@@ -235,6 +245,8 @@ export const GRUPO_PENDIENTE: Record<TipoPendiente, GrupoPendiente> = {
   hoja_quirurgica: "quirofano",
   consentimiento: "quirofano",
   material_osteosintesis: "quirofano",
+  estudio_gabinete: "interconsultas",
+  en_condiciones: "otros",
 };
 
 export const ETIQUETA_GRUPO: Record<GrupoPendiente | "sin_actualizar_hoy", string> = {

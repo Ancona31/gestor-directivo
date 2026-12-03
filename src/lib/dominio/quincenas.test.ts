@@ -27,18 +27,40 @@ describe("quincenas", () => {
   });
 
   it("siguiente y anterior cruzan mes y año", () => {
-    expect(quincenaSiguiente({ anio: 2026, mes: 5, numero: 1 })).toEqual({ anio: 2026, mes: 5, numero: 2 });
-    expect(quincenaSiguiente({ anio: 2026, mes: 5, numero: 2 })).toEqual({ anio: 2026, mes: 6, numero: 1 });
-    expect(quincenaSiguiente({ anio: 2026, mes: 12, numero: 2 })).toEqual({ anio: 2027, mes: 1, numero: 1 });
-    expect(quincenaAnterior({ anio: 2027, mes: 1, numero: 1 })).toEqual({ anio: 2026, mes: 12, numero: 2 });
-    expect(quincenaAnterior({ anio: 2026, mes: 6, numero: 2 })).toEqual({ anio: 2026, mes: 6, numero: 1 });
+    expect(quincenaSiguiente({ anio: 2026, mes: 5, numero: 1 })).toEqual({
+      anio: 2026,
+      mes: 5,
+      numero: 2,
+    });
+    expect(quincenaSiguiente({ anio: 2026, mes: 5, numero: 2 })).toEqual({
+      anio: 2026,
+      mes: 6,
+      numero: 1,
+    });
+    expect(quincenaSiguiente({ anio: 2026, mes: 12, numero: 2 })).toEqual({
+      anio: 2027,
+      mes: 1,
+      numero: 1,
+    });
+    expect(quincenaAnterior({ anio: 2027, mes: 1, numero: 1 })).toEqual({
+      anio: 2026,
+      mes: 12,
+      numero: 2,
+    });
+    expect(quincenaAnterior({ anio: 2026, mes: 6, numero: 2 })).toEqual({
+      anio: 2026,
+      mes: 6,
+      numero: 1,
+    });
   });
 
   it("24 quincenas consecutivas son contiguas y sin huecos", () => {
     let q = quincenaDe("2026-01-01");
     for (let i = 0; i < 24; i++) {
       const sig = quincenaSiguiente(q);
-      const diaDespues = new Date(Date.parse(finQuincena(q)) + 86_400_000).toISOString().slice(0, 10);
+      const diaDespues = new Date(Date.parse(finQuincena(q)) + 86_400_000)
+        .toISOString()
+        .slice(0, 10);
       expect(inicioQuincena(sig)).toBe(diaDespues);
       expect(quincenaAnterior(sig)).toEqual(q);
       q = sig;
@@ -51,12 +73,19 @@ describe("quincenas", () => {
     expect(quincenaDe(new Date("2026-03-16T05:00:00Z")).numero).toBe(1);
     expect(quincenaDe(new Date("2026-03-16T06:00:00Z")).numero).toBe(2);
     // 1-ene 03:00 UTC sigue siendo 31-dic en Mérida
-    expect(quincenaDe(new Date("2027-01-01T03:00:00Z"))).toEqual({ anio: 2026, mes: 12, numero: 2 });
+    expect(quincenaDe(new Date("2027-01-01T03:00:00Z"))).toEqual({
+      anio: 2026,
+      mes: 12,
+      numero: 2,
+    });
   });
 
   it("clave ordenable", () => {
     expect(claveQuincena({ anio: 2026, mes: 2, numero: 2 })).toBe("2026-02-Q2");
-    expect(claveQuincena({ anio: 2026, mes: 10, numero: 1 }) > claveQuincena({ anio: 2026, mes: 9, numero: 2 })).toBe(true);
+    expect(
+      claveQuincena({ anio: 2026, mes: 10, numero: 1 }) >
+        claveQuincena({ anio: 2026, mes: 9, numero: 2 }),
+    ).toBe(true);
   });
 
   it("rechaza fechas mal formadas o inexistentes", () => {

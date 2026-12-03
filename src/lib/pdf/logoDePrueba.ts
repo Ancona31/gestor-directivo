@@ -28,7 +28,11 @@ function bloque(tipo: string, datos: Buffer): Buffer {
 }
 
 /** PNG RGBA a partir de una función de píxel. */
-export function pngDesdePixeles(ancho: number, alto: number, pixel: (x: number, y: number) => [number, number, number, number]): Buffer {
+export function pngDesdePixeles(
+  ancho: number,
+  alto: number,
+  pixel: (x: number, y: number) => [number, number, number, number],
+): Buffer {
   const crudo = Buffer.alloc((ancho * 4 + 1) * alto);
   for (let y = 0; y < alto; y++) {
     const fila = y * (ancho * 4 + 1);

@@ -12,9 +12,12 @@ export function Recomendaciones({
   recomendaciones,
   acciones,
   compacta = false,
+  titulo = "Con recomendaciones",
   className,
 }: {
   recomendaciones: readonly Recomendacion[];
+  /** «Se opera con recomendaciones» en «Se operan hoy» de la entrega (0466). */
+  titulo?: string;
   /** Abajo, a la derecha: «Editar recomendaciones» en la ficha. */
   acciones?: ReactNode;
   /** En la tarjeta de la entrega: sin título grande. */
@@ -25,7 +28,7 @@ export function Recomendaciones({
   return (
     <section
       data-recomendaciones=""
-      aria-label="Con recomendaciones"
+      aria-label={titulo}
       className={clases(
         "esquina-continua flex flex-col gap-2.5 rounded-[16px] bg-verde-suave px-3.5 py-3",
         className,
@@ -33,12 +36,12 @@ export function Recomendaciones({
     >
       <header className="flex items-center gap-1.5 text-pie font-semibold text-verde-texto">
         <Icono nombre="estetoscopio" tamano={14} grosor={2.2} />
-        Con recomendaciones
+        {titulo}
       </header>
       {recomendaciones.map((r) => (
-        <div key={r.tipo} data-recomendacion={r.tipo} className="flex flex-col gap-0.5">
+        <div key={r.valoracionId} data-recomendacion={r.tipo} className="flex flex-col gap-0.5">
           <span className="text-pie text-texto-secundario">
-            {r.titulo} · {r.dia}
+            {[r.titulo, r.dia].filter(Boolean).join(" · ")}
           </span>
           {r.texto ? (
             <p

@@ -577,6 +577,7 @@ describe("generar el censo impreso (servidor)", () => {
       "fn_identidad",
       "fn_impreso_censo",
       "guardia_en",
+      "hilos_de_valoracion",
       "prioritarios",
       "registrar_lectura",
       "solicitudes_de_pendientes",

@@ -1,7 +1,7 @@
 -- Pruebas de 0450–0452: recomendaciones escritas (el «Apto» va sin texto; «Apto con
 -- recomendaciones» lo exige, hasta 500 letras, sin recortar), «Deshacer» de la valoración (10 min,
 -- quien la capturó o el jefe), «Editar recomendaciones» sin pisar la versión anterior, los avisos
--- que viajan con el paciente, la sección de la entrega con los que se operan hoy, y la clave de
+-- que viajan con el paciente, la sección de la entrega con los que se operan hoy (todos, desde 0466), y la clave de
 -- idempotencia por servicio. Dos unidades: la vecina no ve ni toca nada.
 -- Sin depender de la hora: el plazo de 10 min se prueba moviendo hacia atrás la hora de captura, y
 -- la entrega usa la fecha de corte que da app.periodo_de_la_entrega() en ese momento.
@@ -227,11 +227,13 @@ do $$
 declare g jsonb := app.entrega_de_guardia(); sec jsonb;
 begin
   select x into sec from jsonb_array_elements(g -> 'secciones') x where x ->> 'clave' = 'programados';
-  assert sec ->> 'titulo' = 'Se operan hoy · con recomendaciones', sec::text;
-  -- a1 (con recomendaciones) sí; a2 («Apto» sin texto) no.
-  assert jsonb_array_length(sec -> 'pacientes') = 1
-     and sec -> 'pacientes' -> 0 ->> 'estancia_id' = pg_temp.k('a1')::text, sec::text;
-  assert sec -> 'pacientes' -> 0 #>> '{valoraciones,vpa,nota}' = '2 paquetes globulares cruzados y disponibles';
+  -- 0466: trae a todos los programados del corte; las recomendaciones van en su fila.
+  assert sec ->> 'titulo' = 'Se operan hoy', sec::text;
+  assert jsonb_array_length(sec -> 'pacientes') = 2, sec::text;
+  assert (select x #>> '{valoraciones,vpa,nota}' from jsonb_array_elements(sec -> 'pacientes') x
+           where x ->> 'estancia_id' = pg_temp.k('a1')::text) = '2 paquetes globulares cruzados y disponibles';
+  assert (select x #>> '{valoraciones,vpo,resultado}' from jsonb_array_elements(sec -> 'pacientes') x
+           where x ->> 'estancia_id' = pg_temp.k('a2')::text) = 'apto';
 end $$;
 
 -- ── 6. La vecina no ve ni toca nada ────────────────────────────────────────────

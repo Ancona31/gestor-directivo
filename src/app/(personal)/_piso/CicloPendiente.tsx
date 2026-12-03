@@ -81,6 +81,7 @@ export function HojaCierre({
   alCerrar,
   alCerrado,
   alReimprimir,
+  alNoApto,
 }: {
   abierta: PendienteDeHoja | null;
   alCerrar: () => void;
@@ -94,6 +95,11 @@ export function HojaCierre({
     deshacer: boolean | { valoracionId: string },
   ) => void;
   alReimprimir: (p: PendienteDeHoja) => void;
+  /**
+   * «No apto» de una VPO/VPA viva (entrega 3): en vez del motivo suelto, el embudo (¿por qué?,
+   * ¿qué sigue?, ¿qué pidió?). Sin ella, «No apto» se guarda aquí con su motivo, como antes.
+   */
+  alNoApto?: (p: PendienteDeHoja) => void;
 }) {
   const [nota, setNota] = useState("");
   const [paquetes, setPaquetes] = useState<number | null>(null);
@@ -237,7 +243,13 @@ export function HojaCierre({
             >
               Apto con recomendaciones
             </Chip>
-            <Chip activo={resultado === "no_apto"} onClick={() => setResultado("no_apto")}>
+            <Chip
+              activo={resultado === "no_apto"}
+              onClick={() => {
+                if (alNoApto && abierta) return alNoApto(abierta);
+                setResultado("no_apto");
+              }}
+            >
               No apto
             </Chip>
           </Grupo>
