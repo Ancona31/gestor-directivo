@@ -208,7 +208,7 @@ export function CensoServicio({
 
       <Lista
         titulo="Cómo se asigna el médico tratante"
-        pie="Aplica a urgencias y a pacientes de otro servicio. Consulta externa, reingresos y posquirúrgicos conservan su regla. Reasignar a mano un paciente se hace desde su ficha."
+        pie="Aplica a urgencias y a pacientes de otro servicio, también si es reingreso. Consulta externa y posquirúrgicos conservan su regla. Reasignar a mano un paciente se hace desde su ficha."
       >
         {MODOS.map((m) => (
           <FilaLista

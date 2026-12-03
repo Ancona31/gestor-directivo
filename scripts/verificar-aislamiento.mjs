@@ -32,7 +32,7 @@ export const ZONA_PERMITIDA_SRC = {
   "src/app/(personal)/_piso/formato.ts": 1,
   "src/app/(personal)/censo/[estancia]/protocolo/page.tsx": 1,
   "src/componentes/censo/VisorAdjuntos.tsx": 1,
-  "src/componentes/censo/ingreso/EmbudoIngreso.tsx": 3,
+  "src/componentes/censo/ingreso/EmbudoIngreso.tsx": 2,
   "src/componentes/censo/ingreso/flujo-ingreso.ts": 1,
   "src/componentes/censo/salidas/EmbudoProgramar.tsx": 1,
   "src/componentes/censo/salidas/flujo-salidas.ts": 5,

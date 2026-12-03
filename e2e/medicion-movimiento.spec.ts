@@ -299,9 +299,11 @@ for (const [ancho, alto] of VENTANAS)
 
       // Ingreso: abrir el embudo (pantalla presentada) y un cambio de paso con campo.
       await page.goto("/censo/ingresar?via=urgencias");
-      await expect(pregunta(page)).toHaveText("Datos del paciente", { timeout: 30_000 });
+      await expect(pregunta(page)).toHaveText("Número de seguridad social", { timeout: 30_000 });
+      await page.getByRole("dialog").getByLabel("NSS").fill("9912345678");
+      await expect(boton(page, "Continuar")).toBeEnabled();
       await page.waitForTimeout(900);
-      await medir("ingreso: paso con campo", () => boton(page, /Escribir a mano/).click());
+      await medir("ingreso: paso con campo", () => boton(page, "Continuar").click());
 
       console.log(
         `\n${NAVEGADOR} ${ancho}x${alto} ${tema} cpu${CPU}${process.env.MEDIR_SIN_LIMITE ? " sin-limite" : ""}${process.env.MEDIR_SOFTWARE ? " software" : ""} ${NIVEL} ${ETIQUETA}`,

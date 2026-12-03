@@ -501,8 +501,8 @@ export function tratantePosquirurgico(e: {
 
 // ── Ronda 2 (29-nov, noche) ─────────────────────────────────────────────────────
 /**
- * Cómo queda el tratante de un ingreso que no es posquirúrgico, reingreso ni consulta externa
- * (igual que app.fn_ingresar_paciente, 0074):
+ * Cómo queda el tratante de un ingreso que no es posquirúrgico ni consulta externa, aunque sea
+ * reingreso (igual que app.fn_ingresar_paciente, 0074 y 0440):
  * - quien_ingresa: el médico de base que ingresa ("quien_ingresa"); si no lo es, por rol ahora;
  * - rol_al_asignar_cama: sin cama (y no de otro servicio) → temporal (quien ingresa) y el rol
  *   avanza al asignar cama; con cama → por rol ahora;

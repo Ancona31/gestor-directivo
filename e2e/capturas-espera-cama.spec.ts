@@ -65,12 +65,11 @@ for (const [ancho, alto, tema] of [
 
     // Ingreso: el paso de la cama con "Sin cama · espera en Urgencias".
     await abrir(page, "/censo/ingresar?via=urgencias");
-    await boton(page, /Escribir a mano/).click();
-    await page.getByLabel("Nombre completo").fill("Paciente Prueba Nuevo");
-    await boton(page, "Continuar").click();
     await page.getByRole("dialog").getByLabel("NSS").fill("9912345678");
     await boton(page, "Continuar").click();
     await page.getByRole("dialog").getByLabel("Agregado").fill("1M1980OR");
+    await boton(page, "Continuar").click();
+    await page.getByLabel("Nombre completo").fill("Paciente Prueba Nuevo");
     await boton(page, "Continuar").click();
     await boton(page, /Fractura de la epífisis inferior del radio/).click();
     await page.getByRole("dialog").getByLabel("Complemento diagnóstico").fill("Fractura de radio");

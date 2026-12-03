@@ -23,7 +23,7 @@ El reingreso lo detecta el sistema por afiliación; no es una vía que se elija.
 
 Obligatorios para guardar: **nombre, diagnóstico, NSS y agregado**. Todo lo demás es opcional y se completa después desde el censo.
 
-1. Foto de la cartilla (OCR) → nombre, NSS y agregado; el residente siempre revisa y corrige.
+1. **El NSS primero** (decisión del 3 de diciembre de 2026). Si el paciente ya existe en el servicio, se elige de la lista de ese número (titular y beneficiarios: uno por agregado) y se cargan solos nombre, agregado, sexo y edad; se marca «Reingreso» si egresó antes. Su nombre guardado no lo pisa uno mal tecleado: solo cambia con «Corregir el nombre» desde el resumen. Si no existe, siguen el agregado y el nombre. En el mismo paso, la foto de la cartilla (OCR) llena NSS, agregado y nombre; el residente siempre revisa y corrige.
 2. **NSS:** 10 dígitos, con o sin el dígito verificador (11.º). **Agregado:** un dígito del 1 al 6, una letra M o F, el año de nacimiento en 4 dígitos y dos letras (OR, ES o PE); ejemplo `1M1990OR`. Son dos datos y dos columnas distintas. Sexo y año de nacimiento (y por tanto la edad aproximada) se proponen a partir del agregado.
 3. Vía de ingreso (un toque).
 4. Cama: opcional. Si no se sabe, el paciente aparece con un ícono de "en espera de asignación".
@@ -62,7 +62,7 @@ Semáforo de "listo para programar": verde (listo), amarillo (le falta algo), ro
 
 ## 5. Médico tratante por rol
 
-Asignación automática al ingresar, en orden rotativo entre los médicos de base activos (orden fijado en la plantilla). Un solo rol para el servicio. El ausente se salta. El reingreso vuelve con su médico anterior y no avanza el rol. El de consulta externa conserva al médico que lo ingresó. El jefe puede reasignar; el cambio manual no mueve el rol.
+Asignación automática al ingresar, en orden rotativo entre los médicos de base activos (orden fijado en la plantilla). Un solo rol para el servicio. El ausente se salta. El reingreso se asigna igual que cualquier ingreso de su vía (por rol) y solo se marca «Reingreso» (decisión del 3 de diciembre de 2026, `docs/decisiones/2026-12-03-reingreso-y-cuelgue-del-ingreso.md`). El de consulta externa conserva al médico que lo ingresó. El jefe puede reasignar; el cambio manual no mueve el rol.
 
 ## 6. Laboratorios
 

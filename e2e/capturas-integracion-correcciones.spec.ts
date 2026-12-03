@@ -113,12 +113,11 @@ for (const ancho of ANCHOS) {
     // Ingreso por urgencias hasta el paso de la cama.
     await page.goto("/censo/ingresar?via=urgencias");
     await page.waitForLoadState("load");
-    await opcion(page, /Escribir a mano/).click();
-    await page.getByLabel("Nombre completo").fill("Paciente Ficticio Integración");
-    await opcion(page, "Continuar").click();
     await embudo(page).getByLabel("NSS").fill("1234567890");
     await opcion(page, "Continuar").click();
     await embudo(page).getByLabel("Agregado").fill("1M1960OR");
+    await opcion(page, "Continuar").click();
+    await page.getByLabel("Nombre completo").fill("Paciente Ficticio Integración");
     await opcion(page, "Continuar").click();
     await opcion(page, /Fractura de la epífisis inferior del radio/).click();
     await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
@@ -142,12 +141,11 @@ for (const ancho of ANCHOS) {
     await entrarComoResidente(page, s);
     await page.goto("/censo/ingresar?via=urgencias");
     await page.waitForLoadState("load");
-    await opcion(page, /Escribir a mano/).click();
-    await page.getByLabel("Nombre completo").fill("Paciente Ficticio Cama Libre");
-    await opcion(page, "Continuar").click();
     await embudo(page).getByLabel("NSS").fill("1234567891");
     await opcion(page, "Continuar").click();
     await embudo(page).getByLabel("Agregado").fill("1M1960OR");
+    await opcion(page, "Continuar").click();
+    await page.getByLabel("Nombre completo").fill("Paciente Ficticio Cama Libre");
     await opcion(page, "Continuar").click();
     await opcion(page, /Fractura de la epífisis inferior del radio/).click();
     await embudo(page)

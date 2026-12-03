@@ -266,15 +266,14 @@ test.describe("ingreso (D4, D8, D9, D10)", () => {
       // D4: ni «Pregunta N de M» ni «Faltan K».
       await expect(embudo(page).getByText(/Pregunta \d+ de \d+|^Faltan \d+/)).toHaveCount(0);
     };
-    await opcion(page, /Escribir a mano/).click();
-    await page.getByLabel("Nombre completo").fill(nombre);
-    await opcion(page, "Continuar").click();
     // D8: la ayuda del NSS una sola vez.
     await expect(pregunta(page)).toHaveText("Número de seguridad social");
     await expect(actual(page).getByText(/verificador/)).toHaveCount(1);
     await embudo(page).getByLabel("NSS").fill(nss);
     await opcion(page, "Continuar").click();
     await embudo(page).getByLabel("Agregado").fill("1M1960OR");
+    await opcion(page, "Continuar").click();
+    await page.getByLabel("Nombre completo").fill(nombre);
     await opcion(page, "Continuar").click();
     await medir();
     await opcion(page, /Fractura de la epífisis inferior del radio/).click();

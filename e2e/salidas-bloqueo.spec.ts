@@ -7,7 +7,12 @@ import {
   motivoSinSupabase,
   sesionesDe,
 } from "./apoyo/supabase";
-import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
+import {
+  entrarComoResidente,
+  nssFicticio,
+  sembrarCensoIngreso,
+  type ServicioCenso,
+} from "./apoyo/censo";
 import { enLaEntrega } from "./apoyo/entrega";
 import { estancia, pacienteEn } from "./apoyo/salidas";
 
@@ -50,15 +55,15 @@ test("ingreso a medias: tras el bloqueo vuelve a la misma pregunta con lo captur
   const s = await sembrarCensoIngreso();
   await entrarComoResidente(page, s);
   await page.goto("/censo/ingresar?via=urgencias");
-  await opcion(page, /Escribir a mano/).click();
-  await page.getByLabel("Nombre completo").fill("Paciente Prueba Bloqueo");
+  const nss = nssFicticio();
+  await embudo(page).getByLabel("NSS").fill(nss);
   await opcion(page, "Continuar").click();
-  await expect(pregunta(page)).toHaveText("Número de seguridad social");
+  await expect(pregunta(page)).toHaveText("Agregado");
   await bloquearYDesbloquear(page, s, "/censo/ingresar");
-  await expect(pregunta(page)).toHaveText("Número de seguridad social");
-  // Atrás regresa al nombre, que sigue escrito.
+  await expect(pregunta(page)).toHaveText("Agregado");
+  // Atrás regresa al NSS, que sigue escrito.
   await embudo(page).getByRole("button", { name: "Atrás" }).click();
-  await expect(page.getByLabel("Nombre completo")).toHaveValue("Paciente Prueba Bloqueo");
+  await expect(embudo(page).getByLabel("NSS")).toHaveValue(nss);
 });
 
 test("egreso a medias: tras el bloqueo vuelve al mismo paso con lo elegido", async ({ page }) => {

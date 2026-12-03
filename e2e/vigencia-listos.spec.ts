@@ -389,13 +389,12 @@ test.describe("ingreso con foto de la hoja", () => {
     const nss = nssFicticio();
     await page.goto("/censo/ingresar?via=urgencias");
     await page.waitForLoadState("load");
-    await esperarHidratacion(opcion(page, /Escribir a mano/));
-    await opcion(page, /Escribir a mano/).click();
-    await page.getByLabel("Nombre completo").fill("Paciente Prueba Hoja");
-    await opcion(page, "Continuar").click();
+    await esperarHidratacion(opcion(page, /Tomar foto de la cartilla/));
     await embudo(page).getByLabel("NSS").fill(nss);
     await opcion(page, "Continuar").click();
     await embudo(page).getByLabel("Agregado").fill("1M1990OR");
+    await opcion(page, "Continuar").click();
+    await page.getByLabel("Nombre completo").fill("Paciente Prueba Hoja");
     await opcion(page, "Continuar").click();
     await opcion(page, /Fractura de la epífisis inferior del radio/).click();
     await embudo(page)

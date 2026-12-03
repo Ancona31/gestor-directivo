@@ -78,12 +78,11 @@ for (const ancho of [390, 1280] as const) {
     if (CAPTURAS) {
       await page.goto("/censo/ingresar?via=urgencias");
       await page.waitForLoadState("load");
-      await opcion(page, /Escribir a mano/).click();
-      await page.getByLabel("Nombre completo").fill("Paciente Prueba Captura");
-      await opcion(page, "Continuar").click();
       await embudo(page).getByLabel("NSS").fill("9912345678");
       await opcion(page, "Continuar").click();
       await embudo(page).getByLabel("Agregado").fill("1M1980OR");
+      await opcion(page, "Continuar").click();
+      await page.getByLabel("Nombre completo").fill("Paciente Prueba Captura");
       await opcion(page, "Continuar").click();
       await opcion(page, /Fractura de la epífisis inferior del radio/).click();
       await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");

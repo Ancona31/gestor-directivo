@@ -188,15 +188,17 @@ declare r jsonb;
 begin
   r := app.paciente_por_nss('6000000001');
   assert r -> 'activo' ->> 'nombre' = 'Paciente Prueba 60' and r -> 'activo' ->> 'cama' = '301-A';
-  assert r -> 'previo' = 'null'::jsonb;
+  assert r -> 'pacientes' = '[]'::jsonb, 'el internado no se ofrece para reingresar';
   r := app.paciente_por_nss(app.nss_completo('6000000002'), '2F1960OR');
   assert r -> 'activo' = 'null'::jsonb;
-  assert r -> 'previo' ->> 'nombre' = 'Paciente Prueba 61' and (r -> 'previo' ->> 'dias')::int = 0;
-  assert (r -> 'previo' -> 'medico' ->> 'id')::uuid = pg_temp.k('medico_egresado');
+  assert jsonb_array_length(r -> 'pacientes') = 1;
+  assert r -> 'pacientes' -> 0 ->> 'nombre' = 'Paciente Prueba 61' and (r -> 'pacientes' -> 0 ->> 'dias')::int = 0
+     and r -> 'pacientes' -> 0 ->> 'agregado' = '2F1960OR' and r -> 'pacientes' -> 0 ->> 'egreso_en' is not null;
+  assert not (r -> 'pacientes' -> 0) ? 'medico', 'ya no se dice su médico anterior (0440)';
   r := app.paciente_por_nss('6000000002', '1M1990OR');
-  assert r -> 'previo' = 'null'::jsonb, 'otro agregado: otra persona';
+  assert r -> 'pacientes' = '[]'::jsonb, 'otro agregado: otra persona';
   r := app.paciente_por_nss('60000000');
-  assert r -> 'activo' = 'null'::jsonb and r -> 'previo' = 'null'::jsonb, 'NSS incompleto';
+  assert r -> 'activo' = 'null'::jsonb and r -> 'pacientes' = '[]'::jsonb, 'NSS incompleto';
 end $$;
 
 -- ── Otro servicio no ve nada del A ─────────────────────────────────────────────
@@ -207,7 +209,7 @@ begin
   assert jsonb_array_length(d -> 'medicos') = 0 and jsonb_array_length(d -> 'cirugias') = 0;
   assert d -> 'siguiente_rol' = 'null'::jsonb and jsonb_array_length(d -> 'camas_libres') = 0;
   r := app.paciente_por_nss('6000000002');
-  assert r -> 'previo' = 'null'::jsonb, 'el egreso del A no se ve desde el B';
+  assert r -> 'pacientes' = '[]'::jsonb, 'el egreso del A no se ve desde el B';
   -- El internado del A existe en la unidad A, no en la B: tampoco aparece.
   r := app.paciente_por_nss('6000000001');
   assert r -> 'activo' = 'null'::jsonb;

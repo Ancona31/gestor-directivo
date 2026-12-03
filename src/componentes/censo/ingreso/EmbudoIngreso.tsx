@@ -17,6 +17,7 @@ import {
   BotonPie,
   CampoEmbudo,
   CapaProceso,
+  Insignia,
   CasillaEmbudo,
   CasillasConNinguna,
   EmbudoGuiado,
@@ -68,6 +69,7 @@ import type {
   DiagnosticoIngreso,
   PacientePorNss,
 } from "@/lib/datos/censo/ingreso";
+import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 import {
   COMPLEMENTO_MAX,
   ETIQUETA_LADO,
@@ -108,6 +110,13 @@ import {
   VIAS,
   agregadoOk,
   complementoOk,
+  conciliarConocido,
+  conocerPaciente,
+  esReingreso,
+  nombreDe,
+  soltarConocido,
+  type ConsultaNss,
+  type PacienteConocido,
   conProtocolo,
   datosEnBlanco,
   definicionIngreso,
@@ -265,7 +274,22 @@ export interface PropsEmbudoIngreso {
 
 const RUTA_INGRESO = "/censo/ingresar";
 
-export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbudoIngreso) {
+/**
+ * Cada visita a /censo/ingresar empieza de cero (cuelgue del 3-dic,
+ * docs/estado/reportes/m1-reingreso-y-cuelgue.md). Con `cacheComponents`, Next conserva ocultas
+ * (<Activity>) hasta tres rutas CON SU ESTADO, y al volver a /censo/ingresar con «Ingresar» mostraba
+ * la visita anterior tal como quedó: cerrada (ni la tarjeta «¿Por dónde llega?» ni el embudo
+ * abiertos: pantalla en blanco sin salida en la app instalada) o en el resumen de un ingreso ya
+ * confirmado (con sus claves de idempotencia). La llave `bfcacheId` cambia en cada navegación
+ * nueva (push o replace) y se conserva en atrás/adelante. Lo capturado a medias no se pierde: va
+ * en el borrador.
+ */
+export function EmbudoIngreso(props: PropsEmbudoIngreso) {
+  const { bfcacheId } = useRouter();
+  return <EmbudoIngresoDeEstaVisita key={bfcacheId} {...props} />;
+}
+
+function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: PropsEmbudoIngreso) {
   const router = useRouter();
   const cfg = datos.config;
   const def = useMemo(() => definicionIngreso(cfg), [cfg]);
@@ -306,7 +330,10 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
   const [dxQ, setDxQ] = useState("");
   const [dxRes, setDxRes] = useState<DiagnosticoIngreso[] | null>(null);
   const [dxError, setDxError] = useState(false);
-  const [nssInfo, setNssInfo] = useState<PacientePorNss | null>(null);
+  /** Lo que el servicio ya tiene con ese NSS (y agregado): la respuesta, con las claves que pidió. */
+  const [nssInfo, setNssInfo] = useState<
+    (PacientePorNss & { nss: string; agregado: string }) | null
+  >(null);
   const [camaEscrita, setCamaEscrita] = useState("");
   // Camas apartadas que se liberaron aquí con "Liberar y usar" (0191): ya están libres.
   const [liberadas, setLiberadas] = useState<readonly string[]>([]);
@@ -321,7 +348,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     const d = datosEnBlanco(via, ctx);
     return {
       d,
-      flujo: iniciarFlujo(via === "posquirurgico" ? "qx" : "foto"),
+      flujo: iniciarFlujo(via === "posquirurgico" ? "qx" : "nss"),
       dir: 0,
       kp: "",
       ocupado: false,
@@ -408,8 +435,8 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
       id: idBorrador,
       version: VERSION_BORRADOR,
       titulo: `Borrador · ${via}`,
-      detalle: `${d.nombre || "Sin nombre aún"} · ${faltan ? `faltan ${faltan}` : "en el resumen"}`,
-      // Sin fotos ni lo que el servidor puede volver a dar (cirugías, búsquedas, reingreso).
+      detalle: `${nombreDe(d) || "Sin nombre aún"} · ${faltan ? `faltan ${faltan}` : "en el resumen"}`,
+      // Sin fotos ni lo que el servidor puede volver a dar (cirugías, búsquedas por NSS).
       datos: { d: { ...d, dudosos: {} }, flujo, claves, hechos },
     });
   };
@@ -442,10 +469,13 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     [],
   );
 
-  // ── Reingreso / ya internado por NSS (aviso en vivo; la base decide al guardar) ──
+  // ── Por NSS: ya internado, o paciente que ya existe en el servicio (0440) ──
+  // La base busca solo en el servicio de la sesión. En el paso del NSS se pide sin agregado (todos
+  // los de ese número: titular y beneficiarios); después, con el agregado (esa persona).
   const nssCanonico = validarNss(d.nss);
   const nssClave = nssCanonico.valido ? nssCanonico.nss : "";
   const agrClave = agregadoOk(d.agregado) ? d.agregado.toUpperCase() : "";
+  const agrConsulta = paso === "nss" && !d.ocr ? "" : agrClave;
   useEffect(() => {
     if (!nssClave || !abierto) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- limpiar el aviso al borrar el NSS
@@ -453,34 +483,36 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
       return;
     }
     let vigente = true;
-    void buscarPorNss(nssClave, agrClave || undefined)
+    const sinRespuesta = { activo: null, pacientes: [] };
+    void buscarPorNss(nssClave, agrConsulta || undefined)
       .then((r) => {
-        if (vigente && r.ok) setNssInfo(r.valor);
+        if (vigente)
+          setNssInfo({ ...(r.ok ? r.valor : sinRespuesta), nss: nssClave, agregado: agrConsulta });
       })
-      .catch(() => undefined);
+      // Sin red: se sigue como paciente nuevo (la base no duplica ni pisa el nombre guardado).
+      .catch(
+        () => vigente && setNssInfo({ ...sinRespuesta, nss: nssClave, agregado: agrConsulta }),
+      );
     return () => {
       vigente = false;
     };
-  }, [nssClave, agrClave, abierto]);
-  const previo = nssInfo?.previo ?? null;
+  }, [nssClave, agrConsulta, abierto]);
+  const nssRespondido =
+    !nssClave || (nssInfo?.nss === nssClave && nssInfo.agregado === agrConsulta);
+  const consultaNss: ConsultaNss | null = nssInfo
+    ? { nss: nssInfo.nss, agregado: nssInfo.agregado, pacientes: conocidosDe(nssInfo) }
+    : null;
+  const porConciliar = conciliarConocido(d, nssClave, agrClave, consultaNss);
   useEffect(() => {
-    if (d.via === "posquirurgico" || d.via === "consulta_externa") return;
-    if (previo?.medico && d.medico?.fuente !== "reingreso" && d.medico?.fuente !== "manual") {
-      const medico = previo.medico;
-      enviar({
-        tipo: "cambiar",
-        cambio: (x) => ({ ...x, medico: { ...medico, fuente: "reingreso" } }),
-      });
-    } else if (!previo?.medico && d.medico?.fuente === "reingreso") {
-      enviar({
-        tipo: "cambiar",
-        cambio: (x) => ({
-          ...x,
-          medico: null,
-        }),
-      });
-    }
-  }, [previo, d.via, d.medico?.fuente, datos.siguienteRol]);
+    if (!porConciliar) return;
+    enviar({
+      tipo: "cambiar",
+      cambio: (x) => conciliarConocido(x, nssClave, agrClave, consultaNss)?.cambio ?? x,
+      previos: porConciliar.previos,
+    });
+  });
+  /** Hasta saber si ya existe, no se avanza (decide si se pregunta el nombre). */
+  const esperandoNss = !nssRespondido || porConciliar !== null;
 
   // ── Diagnóstico: búsqueda en CIE-10 ──
   useEffect(() => {
@@ -527,8 +559,8 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     setErrorLectura(null);
     enviar({
       tipo: "responder",
-      paso: "foto",
-      olvidar: ["revisar", "nombre", "nss", "agregado"],
+      paso: "nss",
+      olvidar: ["revisar", "agregado", "nombre"],
       cambio: (x) => ({
         ...x,
         ocr: true,
@@ -759,20 +791,24 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
         }
       : { tono: null, texto: null };
 
-  const avisosNss = nssInfo?.activo ? (
+  const activo = nssRespondido ? (nssInfo?.activo ?? null) : null;
+  const avisosNss = activo ? (
     <TarjetaNota icono="cama" color="naranja" titulo="Ya está en el censo">
-      {nssInfo.activo.otroServicio
+      {activo.otroServicio
         ? "Tiene un internamiento activo en otro servicio."
-        : `${nssInfo.activo.nombre ?? "Este paciente"} sigue internado${nssInfo.activo.cama ? ` en la ${nssInfo.activo.cama}` : " (espera cama)"}. Al confirmar no se duplica.`}
+        : `${activo.nombre ?? "Este paciente"}${agrConsulta || !activo.agregado ? "" : ` (${activo.agregado})`} sigue internado${activo.cama ? ` en la ${activo.cama}` : " (espera cama)"}. Al confirmar no se duplica.`}
     </TarjetaNota>
-  ) : previo ? (
-    <TarjetaNota icono="reloj" color="azul" titulo="Reingreso">
-      {`${previo.nombre} egresó el ${fechaCorta(previo.egresoEn)}.`}
-      {d.via === "posquirurgico" || d.via === "consulta_externa"
-        ? ""
-        : previo.medico
-          ? ` Vuelve con ${previo.medico.nombre}; el rol no avanza.`
-          : " Su médico anterior ya no está activo: lo asigna el rol."}
+  ) : null;
+  /** El paciente ya existe en el servicio: «Reingreso» si egresó antes; su nombre guardado manda. */
+  const notaConocido = d.conocido ? (
+    <TarjetaNota
+      icono={esReingreso(d) ? "reloj" : "persona"}
+      color="azul"
+      titulo={esReingreso(d) ? "Reingreso" : "Ya está registrado en el servicio"}
+    >
+      <span data-conocido="">
+        {`${d.conocido.nombre}${d.conocido.egresoEn ? ` egresó el ${fechaCorta(d.conocido.egresoEn)}` : ""}. Sus datos ya están cargados.`}
+      </span>
     </TarjetaNota>
   ) : null;
 
@@ -889,46 +925,113 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
           ),
         };
       }
-      case "foto":
+      case "nss": {
+        // Los que ya existen en el servicio con este número (titular y beneficiarios): se elige
+        // uno y su identidad se carga sola (decisión del 3-dic). Sin ellos, sigue el agregado.
+        const conocidos = nssRespondido && consultaNss ? consultaNss.pacientes : [];
+        const lista = !d.ocr && nssOk(d.nss) ? conocidos : [];
         return {
           seccion: "Identificación",
-          pregunta: "Datos del paciente",
-          ayuda: "La foto de la cartilla llena nombre, NSS y agregado. Tú solo revisas.",
+          pregunta: "Número de seguridad social",
+          ayuda: lista.length
+            ? "Ya está en el servicio con este número. Toca quién es y sus datos se cargan solos."
+            : "Si ya estuvo en el servicio, sus datos se cargan solos.",
           contenido: (
             <>
+              <CampoEmbudo
+                etiqueta="NSS"
+                nombreCampo="nss"
+                enfocar
+                valor={d.nss}
+                monoespaciado
+                inputMode="numeric"
+                maxLength={11}
+                placeholder="0000000000"
+                enterKeyHint="next"
+                limpiar={(v) => v.replace(/\D/g, "").slice(0, 11)}
+                alEnter={() => nssOk(d.nss) && !esperandoNss && !lista.length && listo()}
+                alCambiar={(v) => cambiar((x) => ({ ...x, nss: v, ocr: false, dudosos: {} }))}
+                tono={pistaNss.tono}
+                pista={pistaNss.texto}
+                debajo={avisosNss}
+              />
+              {lista.length ? (
+                <GrupoOpcionesEmbudo etiqueta="Pacientes del servicio con este número">
+                  {lista.map((c) => (
+                    <OpcionEmbudo
+                      key={c.agregado}
+                      data-conocido={c.agregado}
+                      titulo={c.nombre}
+                      descripcion={descripcionConocido(c)}
+                      icono="persona"
+                      color="azul"
+                      etiqueta={c.egresoEn ? "Reingreso" : undefined}
+                      seleccionada={d.conocido?.agregado === c.agregado}
+                      onClick={() =>
+                        elegir((x) => conocerPaciente(x, c), undefined, {
+                          limpiar: [],
+                          marcar: ["agregado", "nombre"],
+                        })
+                      }
+                    />
+                  ))}
+                  <OpcionEmbudo
+                    id="o-nss-otro"
+                    titulo="Es otro paciente con este número"
+                    descripcion="Escribes su agregado y su nombre"
+                    icono="persona-mas"
+                    color="gris"
+                    onClick={() =>
+                      elegir(
+                        (x) => (x.conocido ? { ...soltarConocido(x), agregado: "" } : x),
+                        undefined,
+                        {
+                          limpiar: ["agregado", "nombre"],
+                          marcar: [],
+                        },
+                      )
+                    }
+                  />
+                </GrupoOpcionesEmbudo>
+              ) : null}
               {lectura.selector}
               {errorLectura ? (
                 <Aviso tono="atencion" titulo="No se pudo leer" anunciar="cortes">
                   {errorLectura}
                 </Aviso>
               ) : null}
-              <GrupoOpcionesEmbudo etiqueta="Cómo capturar">
-                <OpcionEmbudo
-                  id="o-foto-foto"
-                  titulo={errorLectura ? "Tomar otra foto" : "Tomar foto de la cartilla"}
-                  descripcion="Se lee sola en este teléfono · después revisas"
-                  icono="camara"
-                  color="indigo"
-                  tamano="alta"
-                  seleccionada={d.ocr}
-                  onClick={() => {
-                    if (ocupado) return;
-                    precargarLectorLocal();
-                    lectura.abrir();
-                  }}
-                />
-                <OpcionEmbudo
-                  id="o-foto-manual"
-                  titulo="Escribir a mano"
-                  descripcion="Nombre, NSS y agregado"
-                  icono="lapiz"
-                  color="gris"
-                  onClick={() => elegir((x) => ({ ...x, ocr: false, dudosos: {} }), ["revisar"])}
-                />
-              </GrupoOpcionesEmbudo>
+              {lista.length ? null : (
+                <GrupoOpcionesEmbudo etiqueta="O con la cartilla">
+                  <OpcionEmbudo
+                    id="o-foto-foto"
+                    titulo={errorLectura ? "Tomar otra foto" : "Tomar foto de la cartilla"}
+                    descripcion="Llena NSS, agregado y nombre · después revisas"
+                    icono="camara"
+                    color="indigo"
+                    tamano="chica"
+                    seleccionada={d.ocr}
+                    onClick={() => {
+                      if (ocupado) return;
+                      precargarLectorLocal();
+                      lectura.abrir();
+                    }}
+                  />
+                </GrupoOpcionesEmbudo>
+              )}
             </>
           ),
+          pie: lista.length ? undefined : (
+            <BotonPie
+              id="f-ok"
+              disabled={!nssOk(d.nss) || esperandoNss}
+              cargando={nssOk(d.nss) && esperandoNss}
+              onClick={() => listo()}
+            >
+              Continuar
+            </BotonPie>
+          ),
         };
+      }
       case "revisar":
         return {
           seccion: "Identificación",
@@ -936,31 +1039,42 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
           ayuda: "Compara con la cartilla. Toca un dato para corregirlo.",
           contenido: (
             <>
-              <CampoEmbudo
-                etiqueta="Nombre"
-                etiquetaVisible
-                nombreCampo="nombre"
-                valor={d.nombre}
-                autoCapitalize="words"
-                alCambiar={(v) =>
-                  cambiar((x) => ({
-                    ...x,
-                    nombre: v,
-                    dudosos: { ...x.dudosos, nombre: undefined },
-                  }))
-                }
-                tono={
-                  d.dudosos.nombre ? "aviso" : nombreOk(d.nombre) ? null : d.nombre ? "error" : null
-                }
-                pista={
-                  d.dudosos.nombre ? (
-                    <>
-                      <Icono nombre="atencion" tamano={15} />
-                      {d.dudosos.nombre}
-                    </>
-                  ) : null
-                }
-              />
+              {/* Ya existe en el servicio: manda su nombre guardado (se corrige desde el resumen). */}
+              {d.conocido ? (
+                notaConocido
+              ) : (
+                <CampoEmbudo
+                  etiqueta="Nombre"
+                  etiquetaVisible
+                  nombreCampo="nombre"
+                  valor={d.nombre}
+                  autoCapitalize="words"
+                  alCambiar={(v) =>
+                    cambiar((x) => ({
+                      ...x,
+                      nombre: v,
+                      dudosos: { ...x.dudosos, nombre: undefined },
+                    }))
+                  }
+                  tono={
+                    d.dudosos.nombre
+                      ? "aviso"
+                      : nombreOk(d.nombre)
+                        ? null
+                        : d.nombre
+                          ? "error"
+                          : null
+                  }
+                  pista={
+                    d.dudosos.nombre ? (
+                      <>
+                        <Icono nombre="atencion" tamano={15} />
+                        {d.dudosos.nombre}
+                      </>
+                    ) : null
+                  }
+                />
+              )}
               <CampoEmbudo
                 etiqueta="NSS"
                 etiquetaVisible
@@ -1015,69 +1129,71 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
             </>
           ),
           pie: (
-            <BotonPie id="f-ok" disabled={!identidadOk(d)} onClick={() => listo()}>
+            <BotonPie id="f-ok" disabled={!identidadOk(d) || esperandoNss} onClick={() => listo()}>
               Sí, están correctos
             </BotonPie>
           ),
         };
-      case "nombre":
+      case "nombre": {
+        // Paciente que ya existe: solo se llega desde el resumen, para corregir a propósito su
+        // nombre guardado (un nombre mal tecleado no lo pisa; decisión del 3-dic).
+        const guardado = d.conocido?.nombre ?? null;
+        const normal = (t: string) => t.trim().replace(/\s+/g, " ");
+        const corregido = guardado !== null && nombreOk(d.nombre) && normal(d.nombre) !== guardado;
         return {
-          seccion: "Identificación · 1 de 3",
-          pregunta: "¿Cómo se llama?",
-          ayuda: "Nombre completo, como viene en la cartilla.",
+          seccion: "Identificación",
+          pregunta: guardado ? "Corregir el nombre" : "¿Cómo se llama?",
+          ayuda: guardado
+            ? `Guardado en el servicio: ${guardado}. Cámbialo solo si está mal escrito.`
+            : "Nombre completo, como viene en la cartilla.",
           contenido: (
-            <CampoEmbudo
-              etiqueta="Nombre completo"
-              nombreCampo="nombre"
-              enfocar
-              valor={d.nombre}
-              placeholder="Nombre y apellidos"
-              autoCapitalize="words"
-              enterKeyHint="next"
-              alEnter={() => nombreOk(d.nombre) && listo()}
-              alCambiar={(v) => cambiar((x) => ({ ...x, nombre: v }))}
-            />
+            <>
+              <CampoEmbudo
+                etiqueta="Nombre completo"
+                nombreCampo="nombre"
+                enfocar
+                valor={d.nombre}
+                placeholder="Nombre y apellidos"
+                autoCapitalize="words"
+                enterKeyHint={guardado ? "done" : "next"}
+                alEnter={() =>
+                  guardado
+                    ? corregido && listo((x) => ({ ...x, corregirNombre: true }))
+                    : nombreOk(d.nombre) && listo()
+                }
+                alCambiar={(v) => cambiar((x) => ({ ...x, nombre: v }))}
+              />
+              {guardado ? (
+                <OpcionEmbudo
+                  id="o-nombre-dejar"
+                  titulo="Dejar el nombre guardado"
+                  descripcion={guardado}
+                  icono="deshacer"
+                  color="gris"
+                  tamano="chica"
+                  onClick={() => elegir((x) => ({ ...x, nombre: guardado, corregirNombre: false }))}
+                />
+              ) : null}
+            </>
           ),
-          pie: (
+          pie: guardado ? (
+            <BotonPie
+              id="f-ok"
+              disabled={!corregido}
+              onClick={() => listo((x) => ({ ...x, corregirNombre: true }))}
+            >
+              Guardar el nombre corregido
+            </BotonPie>
+          ) : (
             <BotonPie id="f-ok" disabled={!nombreOk(d.nombre)} onClick={() => listo()}>
               Continuar
             </BotonPie>
           ),
         };
-      case "nss":
-        return {
-          seccion: "Identificación · 2 de 3",
-          pregunta: "Número de seguridad social",
-          // Sin ayuda arriba: la pista del campo ya dice «10 dígitos; 11 si incluye el
-          // verificador» (D8: salía dos veces).
-          contenido: (
-            <CampoEmbudo
-              etiqueta="NSS"
-              nombreCampo="nss"
-              enfocar
-              valor={d.nss}
-              monoespaciado
-              inputMode="numeric"
-              maxLength={11}
-              placeholder="0000000000"
-              enterKeyHint="next"
-              limpiar={(v) => v.replace(/\D/g, "").slice(0, 11)}
-              alEnter={() => nssOk(d.nss) && listo()}
-              alCambiar={(v) => cambiar((x) => ({ ...x, nss: v }))}
-              tono={pistaNss.tono}
-              pista={pistaNss.texto}
-              debajo={avisosNss}
-            />
-          ),
-          pie: (
-            <BotonPie id="f-ok" disabled={!nssOk(d.nss)} onClick={() => listo()}>
-              Continuar
-            </BotonPie>
-          ),
-        };
+      }
       case "agregado":
         return {
-          seccion: "Identificación · 3 de 3",
+          seccion: "Identificación",
           pregunta: "Agregado",
           ayuda: "Como viene en la cartilla, por ejemplo 1M1990OR.",
           contenido: (
@@ -1098,15 +1214,25 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                   .replace(/[^0-9A-Z]/g, "")
                   .slice(0, 8)
               }
-              alEnter={() => agregadoOk(d.agregado) && listo()}
+              alEnter={() => agregadoOk(d.agregado) && !esperandoNss && listo()}
               alCambiar={(v) => cambiar((x) => ({ ...x, agregado: v }))}
               tono={pistaAgregado.tono}
               pista={pistaAgregado.texto}
-              debajo={<SegmentosCampo segmentos={agrPartes} />}
+              debajo={
+                <>
+                  <SegmentosCampo segmentos={agrPartes} />
+                  {notaConocido ?? avisosNss}
+                </>
+              }
             />
           ),
           pie: (
-            <BotonPie id="f-ok" disabled={!agregadoOk(d.agregado)} onClick={() => listo()}>
+            <BotonPie
+              id="f-ok"
+              disabled={!agregadoOk(d.agregado) || esperandoNss}
+              cargando={agregadoOk(d.agregado) && esperandoNss}
+              onClick={() => listo()}
+            >
               Continuar
             </BotonPie>
           ),
@@ -2353,11 +2479,10 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
   function elegirCirugia(id: string) {
     const c = datos.cirugias.find((x) => x.id === id);
     const previos = [
-      "foto",
-      "revisar",
-      "nombre",
       "nss",
+      "revisar",
       "agregado",
+      "nombre",
       "dx",
       "complemento",
       "lado",
@@ -2377,6 +2502,8 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                 nombre: "",
                 nss: "",
                 agregado: "",
+                conocido: null,
+                corregirNombre: false,
                 dx: null,
                 lado: null,
                 complemento: "",
@@ -2442,7 +2569,7 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
       validarNss(c.paciente.nss).valido &&
       agregadoOk(c.paciente.agregado)
     )
-      pre.push("foto", "revisar", "nombre", "nss", "agregado");
+      pre.push("nss", "revisar", "agregado", "nombre");
     if (c.diagnostico.cie10) pre.push("dx");
     if (complementoOk({ complemento: c.diagnostico.texto ?? "" })) pre.push("complemento");
     if (c.lado || !c.diagnostico.admiteLado || ladoDeTexto(c.diagnostico.texto)) pre.push("lado");
@@ -2630,7 +2757,20 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
     return (
       <div className="flex flex-col">
         <FichaResumen
-          titulo={d.nombre ? d.nombre : <span className="text-rojo-texto">Sin nombre</span>}
+          titulo={
+            nombreDe(d) ? (
+              <>
+                {nombreDe(d)}
+                {esReingreso(d) ? (
+                  <Insignia tono="acento" icono="reloj" className="ml-2 align-[3px]">
+                    Reingreso
+                  </Insignia>
+                ) : null}
+              </>
+            ) : (
+              <span className="text-rojo-texto">Sin nombre</span>
+            )
+          }
           linea={`${d.nss ? `NSS ${d.nss}` : "Sin NSS"} · ${d.agregado || "sin agregado"}${a.valido ? ` · ${a.sexo === "F" ? "Mujer" : "Hombre"}, ${edad} años` : ""}`}
           alertas={conAlertas ? alertas : undefined}
         />
@@ -2741,9 +2881,19 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
           <FilaResumen
             id="s-nombre"
             clave="Nombre"
-            valor={d.nombre || "—"}
-            etiqueta={etiquetaObligatorio(nombreOk(d.nombre))}
-            onClick={editar(idPaso("nombre"))}
+            valor={nombreDe(d) || "—"}
+            detalle={
+              d.conocido
+                ? d.corregirNombre
+                  ? `Corregido · guardado: ${d.conocido.nombre}`
+                  : d.conocido.egresoEn
+                    ? `Reingreso · egresó el ${fechaCorta(d.conocido.egresoEn)}`
+                    : "Ya registrado en el servicio"
+                : undefined
+            }
+            etiqueta={etiquetaObligatorio(nombreOk(nombreDe(d)))}
+            // El nombre guardado de un paciente que ya existe se corrige a propósito, en su paso.
+            onClick={editar(d.conocido ? "nombre" : idPaso("nombre"))}
           />
           <FilaResumen
             id="s-nss"
@@ -3006,7 +3156,14 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
   const lr = lineaResuelto(d, tratanteMostrado(d, ctxTratante));
   const resuelto = (
     <>
-      <b className="font-semibold text-texto">{lr.via}</b> · hoy {lr.hora} ·{" "}
+      <b className="font-semibold text-texto">{lr.via}</b>
+      {esReingreso(d) ? (
+        <>
+          {" · "}
+          <b className="font-semibold text-acento">Reingreso</b>
+        </>
+      ) : null}{" "}
+      · hoy {lr.hora} ·{" "}
       {lr.medico ? (
         <>
           <b className="font-semibold text-texto">{lr.medico}</b> ({lr.fuente})
@@ -3151,8 +3308,9 @@ export function EmbudoIngreso({ datos, viaInicial, espacio, retomar }: PropsEmbu
                     icono="lapiz"
                     className="text-white"
                     onClick={() => {
+                      // Se queda en el paso del NSS, con el campo a la vista.
                       lectura.cancelar();
-                      elegir((x) => ({ ...x, ocr: false, dudosos: {} }), ["revisar"]);
+                      cambiar((x) => ({ ...x, ocr: false, dudosos: {} }));
                     }}
                   >
                     Escribir a mano
@@ -3211,8 +3369,40 @@ function fechaCorta(iso: string) {
     day: "numeric",
     month: "short",
     year: "numeric",
-    timeZone: "America/Merida",
+    timeZone: ZONA_HORARIA,
   });
+}
+
+/** «Ana Pérez · 2F1990OR · Mujer, 36 años · egresó el 1 dic 2026». */
+function descripcionConocido(c: PacienteConocido): string {
+  const edad = edadDe({ agregado: c.agregado, conocido: c });
+  const sexo = c.sexo === "F" ? "Mujer" : c.sexo === "M" ? "Hombre" : null;
+  return [
+    c.agregado,
+    [sexo, edad !== null ? `${edad} años` : null].filter(Boolean).join(", ") || null,
+    c.egresoEn ? `egresó el ${fechaCorta(c.egresoEn)}` : "sin egresos del servicio",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Los de app.paciente_por_nss que el embudo puede reconocer (con agregado: así los guarda). */
+function conocidosDe(r: PacientePorNss & { nss: string }): PacienteConocido[] {
+  return r.pacientes.flatMap((p) =>
+    p.agregado
+      ? [
+          {
+            nombre: p.nombre,
+            nss: r.nss,
+            agregado: p.agregado,
+            sexo: p.sexo,
+            fechaNacimiento: p.fechaNacimiento,
+            egresoEn: p.egresoEn,
+            dias: p.dias,
+          },
+        ]
+      : [],
+  );
 }
 
 /** Cómo va cada parte del agregado: 1 a 6 · M o F · año · OR/ES/PE. */

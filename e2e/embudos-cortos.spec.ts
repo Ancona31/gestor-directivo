@@ -359,12 +359,11 @@ test("ingreso: «Ir al resumen» claro, TAC cierra la radiografía y un solo bot
   const nombre = `Paciente Prueba Ingreso Tac ${s.sufijo}`;
   await page.goto("/censo/ingresar?via=urgencias");
   await page.waitForLoadState("load");
-  await opcion(page, /Escribir a mano/).click();
-  await page.getByLabel("Nombre completo").fill(nombre);
-  await opcion(page, "Continuar").click();
   await embudo(page).getByLabel("NSS").fill(nss);
   await opcion(page, "Continuar").click();
   await embudo(page).getByLabel("Agregado").fill("1M1990OR");
+  await opcion(page, "Continuar").click();
+  await page.getByLabel("Nombre completo").fill(nombre);
   await opcion(page, "Continuar").click();
   await opcion(page, /Fractura de la epífisis inferior del radio/).click();
   await embudo(page)

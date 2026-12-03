@@ -93,10 +93,9 @@ begin
                  and o.en_espera_cama = 2 and o.fuera_de_catalogo = 1 and o.carga_real = 24
             from app.ocupacion_servicio(s) o), 'ocupación';
 
-  -- Reingreso detectado por la base, con su médico anterior
+  -- Reingreso detectado por la base (su tratante va por la regla de su vía, no el anterior: 0440)
   assert (select count(*) from public.estancias e join public.estancias previa on previa.id = e.reingreso_de_id
-           where e.servicio_id = s and e.egreso_en is null and e.reingreso_dias = 12
-             and e.medico_tratante_id = previa.medico_tratante_id) = 1, 'reingreso';
+           where e.servicio_id = s and e.egreso_en is null and e.reingreso_dias = 12) = 1, 'reingreso';
 
   -- Rol: todos los internados con médico de base activo; la de vacaciones no recibe a nadie
   assert not exists (select from public.estancias where servicio_id = s and medico_tratante_id is null);
