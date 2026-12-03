@@ -105,15 +105,15 @@ declare
 begin
   select count(*) into v_demo from public.estancias e join public.pacientes p on p.id = e.paciente_id
    where e.egreso_en is null and p.nss ~ '^99017[0-9]{5}$';
-  -- +4 esperando cama en Urgencias (7a, f1-fuera-cama).
-  assert v_demo between 38 and 44, 'internados de la demo: ' || v_demo;
+  -- +4 esperando cama en Urgencias (7a, f1-fuera-cama); +5 en cama ajena del cierre de valoraciones.
+  assert v_demo between 43 and 49, 'internados de la demo: ' || v_demo;
   select count(*) into v_libres from public.camas c
    where c.activa and c.identificador ~ '^3[0-3][0-9]$' and c.identificador::int between 301 and 330
      and not exists (select from public.estancias e where e.egreso_en is null and not e.cama_ajena and e.cama = c.identificador);
   assert v_libres = 0, 'quedan camas 301–330 libres: ' || v_libres;
   assert (select count(*) from public.camas where identificador ~ '^3[0-3][0-9]$' and identificador::int between 301 and 330) = 30, 'camas 301–330';
   select count(*) into v_ajenas from public.estancias where egreso_en is null and cama_ajena;
-  assert v_ajenas between 6 and 8, 'en cama de otro servicio: ' || v_ajenas;
+  assert v_ajenas between 11 and 13, 'en cama de otro servicio: ' || v_ajenas;
   select count(*) into v_graves from public.estancias where egreso_en is null and grave;
   -- +1 grave esperando cama en Urgencias (7a, f1-fuera-cama).
   assert v_graves = 4, 'graves: ' || v_graves;
@@ -193,14 +193,37 @@ begin
   assert (select count(*) from public.pendiente_prioridades where marcada_en < now() - interval '2 hours') = 1,
     'uno que ya lleva más de dos horas (realerta)';
   -- Pendientes en sus dos tiempos (0401, i1): tres con su solicitud impresa (folio), una entregada
-  -- sin imprimir, dos atoradas (más de 12 h sin recabar) y un consentimiento en «pedir».
+  -- sin imprimir, dos atoradas (más de 12 h sin recabar) y un consentimiento en «pedir». Sin contar
+  -- las valoraciones vivas ni lo que cuelga de ellas (0460–0470): esas se cuentan aparte.
   assert (select count(*) from public.pendiente_solicitudes s join public.pendientes x on x.id = s.pendiente_id
-           where s.deshecha_en is null and x.estado = 'abierto' and s.modo = 'impresa') = 3, 'tres solicitudes impresas';
+           where s.deshecha_en is null and x.estado = 'abierto' and s.modo = 'impresa'
+             and x.tipo not in ('vpo', 'vpa')
+             and not exists (select from public.valoracion_pedidos vp where vp.hijo_id = x.id)) = 3,
+    'tres solicitudes impresas';
   assert (select count(*) from public.pendiente_solicitudes s join public.pendientes x on x.id = s.pendiente_id
-           where s.deshecha_en is null and x.estado = 'abierto' and s.modo = 'sin_imprimir') = 1, 'una sin imprimir';
+           where s.deshecha_en is null and x.estado = 'abierto' and s.modo = 'sin_imprimir'
+             and x.tipo not in ('vpo', 'vpa')
+             and not exists (select from public.valoracion_pedidos vp where vp.hijo_id = x.id)) = 0
+     and (select count(*) from public.pendiente_solicitudes s join public.pendientes x on x.id = s.pendiente_id
+           where s.deshecha_en is null and x.estado = 'abierto' and s.modo = 'sin_imprimir'
+             and x.tipo in ('vpo', 'vpa') and s.desde > now() - interval '12 hours') = 1, 'una sin imprimir';
   assert (select count(*) from public.pendiente_solicitudes s join public.pendientes x on x.id = s.pendiente_id
-           where s.deshecha_en is null and x.estado = 'abierto' and s.desde < now() - interval '12 hours') = 2,
+           where s.deshecha_en is null and x.estado = 'abierto' and s.desde < now() - interval '12 hours'
+             and x.tipo not in ('vpo', 'vpa')
+             and not exists (select from public.valoracion_pedidos vp where vp.hijo_id = x.id)) = 2,
     'dos atoradas para el jefe';
+  -- Cierre de valoraciones (0467–0470): la pelota en cada mano y la decisión del jefe.
+  assert (select count(*) from public.valoracion_decisiones where anulada_en is null and sobre = 'no_candidato'
+            and decision is null) = 1, 'un «No es candidato» esperando al jefe';
+  assert (select count(*) from public.valoracion_decisiones where anulada_en is null
+            and decision = 'se_opera_con_riesgo') = 1, 'uno que se opera aceptando el riesgo';
+  assert (select count(*) from public.valoracion_decisiones where anulada_en is null and sobre = 'no_se_pudo'
+            and decision is null) = 1, 'un «no se pudo» por decidir';
+  assert (select count(distinct p) from (
+            select app.hilo_pelota(x) ->> 'pelota' p from public.pendientes x
+             where x.estado = 'abierto' and x.tipo in ('vpo', 'vpa')) y
+           where p in ('residente', 'interconsultante', 'estudio', 'paciente', 'jefatura')) = 5,
+    'la pelota en las cinco manos';
   assert (select count(*) from public.pendientes where tipo = 'transfundir' and estado = 'abierto'
             and exists (select from public.pendiente_solicitudes s where s.pendiente_id = pendientes.id
                           and s.deshecha_en is null)) = 1, 'transfundir en espera de paquetes';
@@ -246,8 +269,8 @@ begin
   assert (select count(*) from public.estancias e join public.pacientes p on p.id = e.paciente_id
            where e.egreso_en is null and p.nss ~ '^99017') = 0, 'la corrida 1 sigue internada';
   assert (select count(*) from public.estancias e join public.pacientes p on p.id = e.paciente_id
-           where e.egreso_en is null and p.nss ~ '^99027') between 38 and 44, 'la corrida 2 no se sembró';
-  assert (select count(*) from public.estancias where invalidada_tipo = 'error') between 38 and 44, 'retiradas por error';
+           where e.egreso_en is null and p.nss ~ '^99027') between 43 and 49, 'la corrida 2 no se sembró';
+  assert (select count(*) from public.estancias where invalidada_tipo = 'error') between 43 and 49, 'retiradas por error';
   assert (select count(*) from public.medicos_base where matricula ~ '^998000') = 10, 'no duplica médicos';
   assert (select count(*) from public.residentes where matricula ~ '^998100') = 20, 'no duplica residentes';
 end $$;
@@ -264,7 +287,10 @@ begin
   assert (select count(*) from public.camas where activa) = 5, 'solo las camas del jefe (301, 302, 303, 101, 102)';
   assert (select count(*) from public.guardias where activa) = 2, 'solo las guardias del jefe (A y B)';
   assert not exists (select from public.pendiente_prioridades where retirada_en is null), 'prioritarios de la demo';
-  assert not exists (select from public.pendiente_solicitudes where deshecha_en is null), 'solicitudes de la demo';
+  -- Las valoraciones vivas (0460–0470) de los retirados conservan su solicitud: su estancia ya no
+  -- se ve (retirada por error) y sus pendientes quedan como estaban, como los demás.
+  assert not exists (select from public.pendiente_solicitudes s join public.estancias e on e.id = s.estancia_id
+                      where s.deshecha_en is null and e.egreso_en is null), 'solicitudes de la demo';
   assert not exists (select from privado.segundo_factor_sesiones), 'segundo factor inventado';
 end $$;
 SQL

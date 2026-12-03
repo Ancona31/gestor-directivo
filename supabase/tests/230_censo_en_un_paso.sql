@@ -982,17 +982,31 @@ end $$;
 
 create temp table resultados (caso text, que text, iguales boolean, detalle text);
 create temp table ajenas (servicio uuid, estancias uuid[]);
+-- Leídas aquí, sin RLS: no todos los ámbitos (quirófano) ven las decisiones de la valoración.
+create temp table urgencias_jefatura as
+  select d.estancia_id as estancia from public.valoracion_decisiones d
+   where d.decision = 'se_opera_con_riesgo' and d.anulada_en is null;
 
 -- Compara, en la sesión actual, lo de antes contra lo de ahora. Devuelve lo que se comparó.
 create function pg_temp.comparar(caso text, por_renglon boolean) returns int language plpgsql as $$
 declare
   q text; a text; b text; ea text; eb text; n int := 0;
   e public.estancias; c public.cirugias; x public.pendientes;
+  -- «Se opera aceptando el riesgo» (0467) cambia a propósito el semáforo, el protocolo y la
+  -- condición de «Programar» de ESE paciente (entra como urgencia; se prueba en
+  -- 467_valoracion_cierre.sql): con uno así, las lecturas completas ya no son iguales a las de antes
+  -- y sus renglones se omiten; los demás se comparan igual.
+  v_urgencias uuid[] := array(select estancia from urgencias_jefatura);
 begin
   -- entrega_de_guardia ya no se compara: 0330 la cambió a propósito (graves primero y sin
   -- repetir, «vigilar» por paciente); su forma nueva se prueba en 330_entrega_clinica.sql.
   foreach q in array array['censo_del_dia', 'hoy_en_el_piso', 'pendientes_antiguos'] loop
     a := null; b := null; ea := null; eb := null;
+    if cardinality(v_urgencias) > 0 then
+      insert into resultados values (caso, q, true, 'omitida: hay urgencia por decisión de jefatura (0467)');
+      n := n + 1;
+      continue;
+    end if;
     begin execute format('select pg_temp.%I()::text', q) into a; exception when others then ea := sqlstate || ' ' || sqlerrm; end;
     begin execute format('select app.%I()::text', q) into b; exception when others then eb := sqlstate || ' ' || sqlerrm; end;
     insert into resultados values (caso, q, a is not distinct from b and ea is not distinct from eb,
@@ -1002,7 +1016,7 @@ begin
   if not por_renglon then
     return n;
   end if;
-  for e in select * from public.estancias loop
+  for e in select * from public.estancias where id <> all (v_urgencias) loop
     insert into resultados values
       (caso, 'censo_fila ' || e.id, pg_temp.censo_fila(e)::text is not distinct from app.censo_fila(e)::text, null),
       (caso, 'semaforo ' || e.id, pg_temp.semaforo_prequirurgico(e)::text is not distinct from app.semaforo_prequirurgico(e)::text, null),
@@ -1019,7 +1033,7 @@ begin
       (caso, 'hb_control ' || c.id, pg_temp.cirugia_hb_control(c) is not distinct from app.cirugia_hb_control(c), null);
     n := n + 1;
   end loop;
-  for x in select * from public.pendientes loop
+  for x in select * from public.pendientes where estancia_id <> all (v_urgencias) loop
     insert into resultados values
       (caso, 'pendiente ' || x.id,
        pg_temp.puede_anular_pendiente(x) is not distinct from app.puede_anular_pendiente(x)
@@ -1040,6 +1054,7 @@ end $$;
 
 grant execute on all functions in schema pg_temp to public;
 grant select, insert on resultados, ajenas to authenticated;
+grant select on urgencias_jefatura to authenticated;
 
 -- ── Estructura ────────────────────────────────────────────────────────────────────
 do $$
