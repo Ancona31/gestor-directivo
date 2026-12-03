@@ -1,7 +1,9 @@
 # q1 · Modo pendientes (Pieza 2)
 
 Rama local `q1-modo-pendientes`, desde `origin/foundation` (f34e893) e integrada después con
-`origin/foundation` (cd46e2e, arreglo de la demo; sin conflictos). Fuente: Pieza 2 de
+`origin/foundation` dos veces: cd46e2e (arreglo de la demo; sin conflictos) y 434da98 (secciones
+plegadas de s1; conflicto en `hoy/page.tsx` y `HoyEnElPiso.tsx`, conciliado: las dos props
+`modo` y `usuario` conviven). Fuente: Pieza 2 de
 `docs/propuestas/pase-de-visita-modo-pendientes-y-secciones.md` y la maqueta
 `docs/maquetas/pase-de-visita-y-modo-pendientes.html` (§«modo»). Sin push ni PR. Solo datos
 ficticios. No se tocó `CicloPendiente.tsx`, el embudo de la valoración ni `EmbudoProgramar`; de
@@ -12,7 +14,7 @@ ficticios. No se tocó `CicloPendiente.tsx`, el embudo de la valoración ni `Emb
 | Pieza | Estado |
 |---|---|
 | Base (0490–0491) | `pendiente_tomas` admite `origen = 'modo'` con `tanda_clave` y `ultimo_avance_en`, y motivos de soltada nuevos (hecho, otro_lo_hizo, paso, mas_tarde, inactividad, otra_tanda). Tablas nuevas `pendiente_aplazamientos` («Más tarde» / «No se pudo» con motivo y nota ≤140) y `pendientera_presencias` (quién tiene el modo abierto y en qué aparato). Las tres con `unidad_id` + `servicio_id`, llaves compuestas a `servicios`, RLS activo y forzado, políticas por `app.servicio_id()`, sin `delete`. Funciones `security definer` que toman el servicio y la persona de la sesión en su primera línea: `fn_modo_tomar` (idempotente por tanda; si otro ganó un pendiente, dice quién), `fn_modo_soltar`, `fn_modo_aplazar` (idempotente por clave + servicio), `fn_modo_latido`, `modo_version` (barata, para el sondeo) y `modo_estado`. **Solo residentes**: cualquier otro tipo recibe `42501 · solo_residentes`. Ajustes en `app.modo_ajustes()` (45 min sin avance libera la toma, «¿Sigues?» a los 35, «Más tarde» vuelve en 60 min, 3 «no se pudo» = atorado, tandas de 6). Pruebas en `supabase/tests/490_modo_pendientes.sql` con dos unidades (la vecina no ve ni toca nada). |
-| Dominio puro `src/lib/dominio/pendientera/` | Qué entra al modo (`entraAlModo`: ni prioritarios, que van aparte, ni «Programar», ni «A cargo de otro servicio»), puntos por tarea (`tareas.ts`, nunca se muestran), clase y lugar de cada pendiente (`clasificacion.ts`: escritorio / recorrido / ambos), tandas por clase y zona con la ruta por cama y los graves primero (`tandas.ts`), el porqué en ≤3 frases con palabras del servicio, las exclusiones (oculto, tomado por mí u otro, aplazado por mí, de otro lugar) y equipo/relevos (`modo.ts`). Un solo cálculo para el modo y para la tarjeta «Ahora» (`sugerenciaDelModo`). 49 pruebas en `pendientera.test.ts` (orden, exclusiones, lugar, tandas, propiedades de cobertura/determinismo, lectura robusta del estado, mapper del censo). |
+| Dominio puro `src/lib/dominio/pendientera/` | Qué entra al modo (`entraAlModo`: ni prioritarios, que van aparte, ni «Programar», ni «A cargo de otro servicio»), puntos por tarea (`tareas.ts`, nunca se muestran), clase y lugar de cada pendiente (`clasificacion.ts`: escritorio / recorrido / ambos), tandas por clase y zona con la ruta por cama y los graves primero (`tandas.ts`), el porqué en ≤3 frases con palabras del servicio, las exclusiones (oculto, tomado por mí u otro, aplazado por mí, de otro lugar) y equipo/relevos (`modo.ts`). Un solo cálculo para el modo y para la tarjeta «Ahora» (`sugerenciaDelModo`). 48 pruebas en `pendientera.test.ts` (orden, exclusiones, lugar, tandas, propiedades de cobertura/determinismo, lectura robusta del estado, mapper del censo). |
 | `/pendientes` en el teléfono | Pantalla completa sin pestañas ni menú (`MarcoPiso pantallaCompleta`). Propone la tanda («Sigue», dónde, porqué numerado, «Después:», lo que lleva el compañero), luego un pendiente a la vez con su acción ahí mismo (reutiliza `usePiso().resolver`: imprimir solicitud, «Ya la entregué», capturar labs, «Hecho: transfundido», embudos, preguntas; el resto «Hecho» con «Deshacer»). «No ahora» abre la hoja: «Más tarde» (sin motivo) o «No se pudo, porque…» con los 7 motivos (Otro pide nota ≤140) y «Seguir con la 307». «Ver todos los pendientes del piso» a un toque. «Por ahora, nada más para ti» con lo que espera respuesta, lo que lleva el compañero, lo que no se pudo y lo dejado para más tarde. Salir no castiga: al volver retoma donde iba. |
 | Prioritario del jefe | Interrumpe en el acto (mismo `elQueSeMuestra` de Resumen de piso), con «En pausa: … · Vuelve sola al terminar». Botones de `BotonesPrioritario` (exportado de `_piso/Prioritarios.tsx`): «Voy yo» y, para quien lo tiene o a quien se lo asignaron, «No se pudo». No admite «Más tarde». |
 | Compañero | Sondeo cada 8 s de `modo_version` (y latido cada 30 s con la pestaña a la vista); si cambió, `router.refresh()`. Sin websockets. Lo que toma otro sale de mi propuesta y aparece en «El equipo». |
@@ -76,6 +78,9 @@ relevo 15, del jefe 10, antigüedad +1 cada 4 h (tope 18), alerta del servicio 1
   «Voy yo».
 - Frases por paciente, no por tarea («3 en urgencias», no «6»); de una persona sin cama no se
   supone el género («Acerca a quien espera en urgencias a poder programarse»).
+- `e2e/hoy-en-el-piso.spec.ts` (tarjeta «Ahora»): para el residente la tarjeta ya no es
+  «Empezar» a la ficha sino «Entrar a modo pendientes»; la prueba comprueba que el modo propone lo
+  mismo que dice la tarjeta.
 - Prueba e2e «volver a entrar»: dentro de la ventana de entrega la tarjeta «Ahora» es la entrega
   (gana por escalón), así que la prueba entra por «Más → Modo pendientes»; fuera de la ventana
   comprueba la tarjeta. No depende de la hora.
@@ -93,4 +98,22 @@ atajos al pie). Diferencias: sin horarios (arriba) y sin «Por ahora, nada más 
 
 ## Verificación
 
-VERIFICACION
+Sobre el árbol final (tras la segunda integración):
+
+| Comando | Resultado |
+|---|---|
+| `npm run lint` · `npm run tipos` · `npm run formato:verificar` | sin errores |
+| `npm run pruebas` | 106 archivos, 1182 pruebas en verde |
+| `npm run build` | correcto |
+| `BASE_REF=origin/develop npm run verificar` | migraciones, frontera, secretos y aislamiento en verde |
+| `BD_LOCAL=q1_pendientes npm run bd:todo` | en verde (incluye 490_modo_pendientes y 999) |
+| `scripts/probar-demo.sh` | en verde |
+| `scripts/bd-reloj.sh "07:02" "23:55"` | las dos horas en verde |
+| `npm run supabase:probar` (stack propio recién reiniciado) | en verde |
+| e2e completa, Chromium `--trace off` | 357 en verde, 127 omitidas (capturas y WebKit, por variable), 0 fallas (25.6 min) |
+
+La primera corrida completa tuvo 2 fallas: `hoy-en-el-piso.spec.ts` (esperaba «Empezar» a la
+ficha en la tarjeta del residente; se ajustó, ver arriba) y `labs-bateria.spec.ts` (1440 px: un
+diálogo tapó el botón bajo carga; sola pasó, y en la segunda corrida completa también). Las seis
+e2e nuevas de `modo-pendientes.spec.ts` (tanda de punta a punta, «No se pudo», interrupción por
+prioritario, dos residentes, volver a entrar sin recargar, solo residentes) pasan en las dos.
