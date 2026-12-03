@@ -64,15 +64,19 @@ export const TARJETA = "esquina-continua min-w-0 rounded-grupo bg-superficie";
 export function TarjetaAhoraVista({
   t,
   alAbrirFicha,
+  alAbrirLista,
   soloLectura,
 }: {
   t: TarjetaAhora;
   alAbrirFicha: (estanciaId: string) => void;
+  /** Abre una lista de Resumen de piso (lo atorado del jefe). */
+  alAbrirLista?: (clave: string) => void;
   /** El jefe la ve en lectura: el botón no se rellena (su acción principal está en el tablero). */
   soloLectura?: boolean;
 }) {
   const router = useRouter();
-  const b = t.boton;
+  // Nunca un botón que no hace nada: una lista sin quien la abra no se ofrece.
+  const b = t.boton?.destino.tipo === "lista" && !alAbrirLista ? null : t.boton;
   // «Recibido» (0330): un toque, sin salir de Hoy; la base dice quién puede y hasta cuándo.
   const [recibiendo, setRecibiendo] = useState(false);
   const [errorRecibir, setErrorRecibir] = useState<string | null>(null);
@@ -166,9 +170,11 @@ export function TarjetaAhoraVista({
           <button
             type="button"
             className={claseBoton}
+            data-destino={b.destino.tipo}
             onClick={() => {
               const d = b.destino;
               if (d.tipo === "ficha") alAbrirFicha(d.estanciaId);
+              else if (d.tipo === "lista") alAbrirLista?.(d.clave);
             }}
           >
             {b.texto}
