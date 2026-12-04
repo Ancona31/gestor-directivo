@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import {
   Boton,
   Campo,
@@ -140,6 +140,7 @@ const camaCorta = (t: Pick<Tarea, "paciente">) =>
 function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   const router = useRouter();
   const piso = usePiso();
+  const { lugarAviso } = piso;
   const [dispositivo, setDispositivo] = useDispositivo();
   const pantalla = usePantallaModo(censo, estado, piso.oculto, dispositivo);
   const [ocupado, iniciar] = useTransition();
@@ -311,6 +312,15 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
           ) : (
             <PantallaAlCorriente {...comun} />
           )}
+          {/* El aviso («Resuelto · Deshacer») sale aquí: pegado abajo como la barra de acciones
+              (`Pie`) y justo encima de ella (su alto lo da `Pie`), sin tapar «Salir» ni los
+              botones. Fuera de cada pantalla: no se desmonta al pasar a la siguiente tarea. */}
+          <div className="sticky bottom-0 z-50 h-0">
+            <div
+              ref={lugarAviso}
+              className="absolute -inset-x-4 bottom-[var(--alto-pie,0px)] h-0"
+            />
+          </div>
         </main>
       </div>
 
@@ -489,8 +499,23 @@ function Porque({ razones, numeradas = true }: { razones: string[]; numeradas?: 
 }
 
 function Pie({ children, nota }: { children: ReactNode; nota?: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Su alto, a la columna del teléfono: el lugar del aviso queda justo encima.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const columna = el?.closest<HTMLElement>("[data-modo-telefono]");
+    if (!el || !columna) return;
+    const medir = () => columna.style.setProperty("--alto-pie", `${el.offsetHeight}px`);
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(el);
+    return () => observador.disconnect();
+  }, []);
   return (
-    <div className="sticky bottom-0 mt-auto flex flex-col gap-2 bg-gradient-to-t from-fondo via-fondo/95 to-transparent pt-4 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+    <div
+      ref={ref}
+      className="sticky bottom-0 mt-auto flex flex-col gap-2 bg-gradient-to-t from-fondo via-fondo/95 to-transparent pt-4 pb-[max(env(safe-area-inset-bottom),0.75rem)]"
+    >
       {children}
       {nota ? <span className="text-center text-pie text-texto-secundario">{nota}</span> : null}
     </div>

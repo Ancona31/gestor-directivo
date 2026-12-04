@@ -161,6 +161,13 @@ interface ValorPiso {
   imprimirSolicitud: (s: SolicitudAbierta) => void;
   /** «Formatos» de la ficha: emitir sin pendiente o reimprimir. */
   abrirFormatos: (f: FormatosAbiertos) => void;
+  /**
+   * Lugar del aviso en una pantalla completa del teléfono (modo pendientes, pase de visita): un
+   * elemento de alto cero justo encima de su barra de acciones. Arriba, el aviso tapaba «Salir»
+   * y lo de la barra superior; ahí sale sobre el contenido, cerca del dedo y sin tapar botones.
+   * Solo cuenta si está a la vista; si no, el aviso va arriba, como en el resto de la app.
+   */
+  lugarAviso: (el: HTMLElement | null) => void;
 }
 
 const Contexto = createContext<ValorPiso | null>(null);
@@ -261,16 +268,26 @@ export function ProveedorPiso({
   }, [router]);
 
   // Con una tarjeta modal abierta (lista de Hoy en el piso), el resto de la página queda inerte:
-  // el aviso con "Deshacer" se pinta dentro del <dialog> para poder tocarlo.
+  // el aviso con "Deshacer" se pinta dentro del <dialog> para poder tocarlo. Sin diálogo, en el
+  // lugar que ofrece la pantalla (`lugarAviso`), si lo hay a la vista.
   const [destino, setDestino] = useState<Element | null>(null);
+  const lugar = useRef<HTMLElement | null>(null);
+  const lugarAviso = useCallback((el: HTMLElement | null) => {
+    lugar.current = el;
+  }, []);
   const foto = useRef<ControlFotoPendiente>(null);
   const [versionFotos, setVersionFotos] = useState(0);
   const tomarFoto = useCallback((o: ObjetivoFoto) => foto.current?.tomar(o), []);
   const mostrar = useCallback((a: AvisoPiso | null) => {
-    // Uno que ya se está cerrando (data-cerrando, useDialogo) no cuenta: el aviso se iría con él.
-    setDestino(
-      a && !a.enPagina ? document.querySelector("dialog[open]:not([data-cerrando])") : null,
-    );
+    // Al cerrarse se queda donde está, para irse con su animación.
+    if (a) {
+      // Uno que ya se está cerrando (data-cerrando, useDialogo) no cuenta: el aviso se iría con él.
+      const dialogo = a.enPagina
+        ? null
+        : document.querySelector("dialog[open]:not([data-cerrando])");
+      const l = lugar.current;
+      setDestino(dialogo ?? (l?.isConnected && l.getClientRects().length > 0 ? l : null));
+    }
     setAviso(a);
   }, []);
   const avisar = useCallback((a: AvisoPiso) => mostrar(a), [mostrar]);
@@ -671,6 +688,7 @@ export function ProveedorPiso({
       umbralEspera,
       imprimirSolicitud,
       abrirFormatos,
+      lugarAviso,
     }),
     [
       ocultos,
@@ -691,6 +709,7 @@ export function ProveedorPiso({
       umbralEspera,
       imprimirSolicitud,
       abrirFormatos,
+      lugarAviso,
     ],
   );
 
@@ -709,10 +728,14 @@ export function ProveedorPiso({
             accion={aviso?.accion}
             accionIcono={aviso?.accionIcono}
             duracion={aviso?.accionIcono ? 9000 : aviso?.accion ? 6000 : 3200}
+            posicion={
+              destino?.isConnected && !(destino instanceof HTMLDialogElement) ? "abajo" : "pantalla"
+            }
           />
         );
-        // Sin diálogo abierto, al <body>: en el teléfono la ficha es una hoja fija por encima de
-        // la escena, y el aviso (con Deshacer y Foto) quedaba debajo de ella, sin poder tocarse.
+        // Sin diálogo abierto ni lugar de la pantalla, al <body>: en el teléfono la ficha es una
+        // hoja fija por encima de la escena, y el aviso (con Deshacer y Foto) quedaba debajo de
+        // ella, sin poder tocarse.
         return destino?.isConnected
           ? createPortal(n, destino)
           : typeof document !== "undefined"

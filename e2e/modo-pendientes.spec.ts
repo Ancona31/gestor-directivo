@@ -284,6 +284,19 @@ test("volver a entrar navegando, sin recargar: retoma donde iba", async ({ brows
   await tocar(t.locator("[data-empezar]"));
   await expect(t.locator("[data-tarea]")).toContainText("la 301");
   await tocar(t.locator("[data-hacer]"));
+  // El aviso («Resuelto · Deshacer») sale encima de la barra de acciones: no tapa «Salir» (se
+  // puede tocar de inmediato) ni «Hecho» / «No ahora».
+  const aviso = page.getByRole("status").filter({ hasText: "Resuelto" });
+  await expect(aviso).toBeVisible();
+  await t.locator("[data-salir-modo]").click({ trial: true, timeout: 2_000 });
+  // (Con sondeo: mientras entra, el resorte aún lo trae desde abajo.)
+  await expect
+    .poll(async () => {
+      const caja = await aviso.boundingBox();
+      const hacer = await t.locator("[data-hacer]").boundingBox();
+      return caja && hacer ? hacer.y - (caja.y + caja.height) : -1;
+    })
+    .toBeGreaterThanOrEqual(0);
   await expect(t.locator("[data-tarea]")).toContainText("la 302", { timeout: 20_000 });
   await tocar(t.locator("[data-salir-modo]"));
   await expect(page).toHaveURL(/\/hoy$/);
