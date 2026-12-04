@@ -30,6 +30,7 @@
  */
 import type { SiguientePaso } from "../censo/siguiente-paso";
 import type { TipoPendiente } from "../censo/tipos";
+import type { ValoracionDelJefe } from "../censo/valoraciones-jefe";
 import type { SugerenciaDelModo } from "../pendientera/modo";
 
 /** El prioritario del jefe que le toca a quien mira (escalón 1). */
@@ -122,6 +123,11 @@ export interface Atorados {
     nombre: string;
     texto: string;
   }[];
+  /**
+   * Valoraciones (entregas 5 y 6): «No es candidato a cirugía» y «no se pudo» que le tocan,
+   * la segunda vuelta no apta y la pelota nuestra hace más de 12 h. Ausente: como antes.
+   */
+  valoraciones?: readonly ValoracionDelJefe[];
 }
 
 export type Rol = "jefe" | "medico_base" | "residente" | null;
@@ -188,7 +194,10 @@ function horasDesde(desde: string, ahora: number): number {
 export function tarjetaDelJefe(a: Atorados | null | undefined, ahora: number): TarjetaAhora {
   const sol = a?.solicitudes ?? [];
   const pri = a?.prioritariosSinTomar ?? [];
-  if (!sol.length && !pri.length) {
+  const val = a?.valoraciones ?? [];
+  const dec = val.filter((x) => x.razon === "decision");
+  const otras = val.filter((x) => x.razon !== "decision");
+  if (!sol.length && !pri.length && !val.length) {
     return {
       escalon: "al_corriente",
       rotulo: "Lo atorado",
@@ -200,15 +209,20 @@ export function tarjetaDelJefe(a: Atorados | null | undefined, ahora: number): T
     };
   }
   const partes = [
+    dec.length ? plural(dec.length, "decisión de cirugía", "decisiones de cirugía") : null,
+    otras.length ? plural(otras.length, "valoración detenida", "valoraciones detenidas") : null,
     sol.length
       ? `${plural(sol.length, "solicitud", "solicitudes")} sin recabar hace más de ${a!.horas} h`
       : null,
     pri.length ? plural(pri.length, "prioritario sin tomar", "prioritarios sin tomar") : null,
   ].filter(Boolean);
   const detalle = [
-    ...pri.slice(0, 1).map((x) => `${x.cama ?? "Sin cama"} · ${x.texto} · sin tomar`),
+    ...val.slice(0, 1).map((x) => `${x.cama ?? x.nombre} · ${x.texto}`),
+    ...pri
+      .slice(0, val.length ? 0 : 1)
+      .map((x) => `${x.cama ?? "Sin cama"} · ${x.texto} · sin tomar`),
     ...sol
-      .slice(0, pri.length ? 1 : 2)
+      .slice(0, pri.length || val.length ? 1 : 2)
       .map((x) => `${x.cama ?? x.nombre} · ${x.texto} · hace ${horasDesde(x.desde, ahora)} h`),
   ].join(" · ");
   // «Ver y asignar» abre la lista de TODO lo atorado (no salta al primero): cada renglón con su

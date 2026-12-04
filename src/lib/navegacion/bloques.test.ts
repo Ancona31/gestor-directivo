@@ -25,6 +25,7 @@ describe("navegación por bloques", () => {
     expect(BLOQUES[0].destinos.map((d) => d.etiqueta)).toEqual([
       "Resumen de piso",
       "Censo",
+      "Pase de visita",
       "Ingresar",
       "Modo pendientes",
       "Entrega de guardia",
@@ -58,7 +59,14 @@ describe("navegación por bloques", () => {
       "/jefatura/dispositivos",
     ])
       expect(vistaDeRuta(r).tipo).toBe("configuracion");
-    for (const r of ["/hoy", "/hoy/entrega", "/censo", "/censo/abc/egreso", RUTA_MAS]) {
+    for (const r of [
+      "/hoy",
+      "/hoy/entrega",
+      "/hoy/pase",
+      "/censo",
+      "/censo/abc/egreso",
+      RUTA_MAS,
+    ]) {
       const v = vistaDeRuta(r);
       expect(v.tipo === "bloque" && v.bloque.clave).toBe("piso");
     }
@@ -70,6 +78,8 @@ describe("navegación por bloques", () => {
     expect(destinoActivo(piso, "/censo/ingresar")).toBe("/censo/ingresar");
     expect(destinoActivo(piso, "/censo/123")).toBe("/censo");
     expect(destinoActivo(piso, "/hoy/entrega")).toBe("/hoy/entrega");
+    expect(destinoActivo(piso, "/hoy/pase")).toBe("/hoy/pase");
+    expect(destinoActivo(piso, "/hoy")).toBe("/hoy");
     expect(destinoActivo(DESTINOS_CONFIGURACION, "/jefatura/plantilla/alta")).toBe(
       "/jefatura/plantilla",
     );

@@ -41,7 +41,8 @@
 --
 -- Bloques independientes: 0 guardas · 1 contexto y ayudantes · 2 camas · 3 médicos de base ·
 -- 4 guardias y residentes · 5 corridas anteriores · 6 pacientes por grupo · 7 pendiente de otra
--- rama (vacío) · 7c prioritarios · 7d pendientes en sus dos tiempos (0401) · 8 cierre.
+-- rama (vacío) · 7c prioritarios · 7d pendientes en sus dos tiempos (0401) · 7e pase de visita
+-- (0480) · 8 cierre.
 
 -- ── 0. Guardas ─────────────────────────────────────────────────────────────────
 -- Parámetros de la corrida (variables de psql que pasa scripts/demo.sh; sin ellas, error de sintaxis
@@ -156,7 +157,7 @@ declare
     'laboratorios_personalizados', 'valoraciones', 'pendiente_actualizaciones', 'salidas_operado',
     'cambios_de_servicio', 'salidas_de_unidad', 'esperas_de_cama', 'cirugia_preparacion', 'estancia_estados',
     'formatos_emitidos', 'pendiente_solicitudes', 'valoracion_vueltas', 'valoracion_pedidos',
-    'valoracion_pelotas', 'estancias'];
+    'valoracion_pelotas', 'valoracion_decisiones', 'estancias'];
 begin
   p_momento := pg_temp.demo_momento(p_estancia, p_momento);
   if p_momento is null or p_momento > now() then
@@ -427,6 +428,12 @@ insert into demo_pacientes values
   (43, 'prestada', 'Pedro Pablo Kú Chi', 'M', 29, 'otro_servicio', 'Ginecología', '508', 74, null, 'S82.6', 'izquierdo', 'Fractura de maléolo externo izquierdo', '{}', null, null, null, 3, 18, 'listo'),
   (44, 'prestada', 'Esperanza Uc May', 'F', 72, 'otro_servicio', 'Cirugía General', null, 9, null, 'S42.2', 'izquierdo', 'Fractura de húmero proximal izquierdo en dos partes', '{tiroides}', null, null, null, 4, 19, 'recien'),
   (45, 'prestada', 'Celestino Pat Euán', 'M', 83, 'otro_servicio', 'Medicina Interna', '220', 122, null, 'S72.1', 'izquierdo', 'Fractura pertrocantérea de cadera izquierda', '{diabetes,cardiopatia}', null, null, null, 1, 20, 'detiene_metabolico'),
+-- Cierre de valoraciones (0467–0470): la pelota en cada mano, la decisión del jefe y los bordes
+  (46, 'prestada', 'Saturnino Canul Xool', 'M', 86, 'otro_servicio', 'Medicina Interna', '216', 70, null, 'S72.0', 'izquierdo', 'Fractura de cuello femoral izquierdo', '{cardiopatia,hipertension}', null, null, null, 2, 1, 'no_candidato'),
+  (47, 'prestada', 'Agustina Dzul Poot', 'F', 82, 'otro_servicio', 'Cirugía General', '414', 80, null, 'S72.1', 'derecho', 'Fractura subtrocantérica de cadera derecha, inestable', '{cardiopatia}', null, null, null, 3, 2, 'urgencia_riesgo'),
+  (48, 'prestada', 'Ramiro Chan Cauich', 'M', 47, 'consulta_externa', null, '510', 60, null, 'S82.6', 'derecho', 'Fractura de maléolo externo derecho, consolidación viciosa', '{}', null, null, null, 4, 3, 'vpo_antigua'),
+  (49, 'prestada', 'Rosalía Ek Tun', 'F', 71, 'otro_servicio', 'Medicina Interna', '222', 40, null, 'S42.2', 'izquierdo', 'Fractura de húmero proximal izquierdo en cuatro partes', '{diabetes}', null, null, null, 5, 4, 'vpo_espera_interna'),
+  (50, 'prestada', 'Bartolo Puc Chim', 'M', 77, 'otro_servicio', 'Cirugía General', '416', 90, null, 'S72.1', 'izquierdo', 'Fractura pertrocantérea de cadera izquierda', '{cardiopatia}', null, null, null, 6, 5, 'no_se_pudo'),
 -- A cargo de otro servicio
   (51, 'otro', 'Dolores Cab Couoh', 'F', 72, 'otro_servicio', 'Medicina Interna', '230', 60, null, 'S12.2', null, 'Fractura de C6 estable, manejo con collarín', '{hipertension}', null, null, null, 7, 1, 'a_cargo_sin_actualizar'),
   (52, 'otro', 'Sebastián Moo Pech', 'M', 67, 'otro_servicio', 'UCI', 'UCI-4', 30, null, 'S32.7', null, 'Fractura de pelvis en libro abierto con fractura de sacro', '{}', null, null, 'Choque hipovolémico; intubado en UCI', 5, 2, 'a_cargo_grave'),
@@ -671,6 +678,59 @@ begin
                                        'Anestesia no lo requiere: TP e INR en rango');
       perform pg_temp.demo_fechar(p_e, p_ingreso + interval '20 hours');
     end if;
+  -- Cierre de valoraciones (0467–0470).
+  when 'no_candidato', 'urgencia_riesgo' then
+    -- Interna: «No es candidato a cirugía». La pelota es de la jefatura («Solo tú lo resuelves»).
+    -- En la otra, el jefe ya decidió «Se opera aceptando el riesgo»: entra como urgencia.
+    perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '40 hours', a,
+                                   array['rx_lesion', 'ecg', 'rx_torax', 'vpa'], p_ingreso + interval '1 hour', 11.4);
+    v_id := pg_temp.demo_pend(p_e, 'vpo');
+    perform app.fn_pendiente_solicitar(v_id, pg_temp.demo_clave('vpo-sol:' || p_e));
+    perform pg_temp.demo_fechar(p_e, now() - interval '36 hours', a);
+    perform app.fn_valoracion_no_apta(v_id, 'Cardiopatía isquémica descompensada; riesgo quirúrgico prohibitivo',
+                                      'no_candidato', p_clave => pg_temp.demo_clave('vpo-no:' || p_e));
+    perform pg_temp.demo_fechar(p_e, now() - interval '20 hours', a2);
+    if p.escenario = 'urgencia_riesgo' then
+      perform app.fn_decidir_no_candidato(v_id, 'se_opera_con_riesgo',
+        'Fractura inestable con dolor no controlable; la familia acepta el riesgo',
+        p_clave => pg_temp.demo_clave('decide:' || p_e));
+      perform pg_temp.demo_fechar(p_e, now() - interval '6 hours');
+    end if;
+  when 'vpo_antigua' then
+    -- Valoración apta de hace 34 días (la trajo de consulta externa): avisa, no caduca ni bloquea.
+    perform app.fn_capturar_valoracion(p_e, 'vpo', 'apto', app.fecha_merida(now()) - 34, p_riesgo => 'Goldman I',
+                                       p_clave_idempotencia => pg_temp.demo_clave('vpo:' || p_e));
+    perform pg_temp.demo_fechar(p_e, p_ingreso + interval '30 minutes', a);
+    perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '30 hours', a,
+                                   array['rx_lesion', 'ecg', 'rx_torax', 'vpa'], p_ingreso + interval '1 hour', 14.2);
+  when 'vpo_espera_interna' then
+    -- La VPO se pidió hace 30 h y Medicina interna no ha contestado: la pelota es suya.
+    perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '32 hours', a,
+                                   array['rx_lesion', 'ecg', 'rx_torax', 'vpa'], p_ingreso + interval '1 hour', 12.6);
+    v_id := pg_temp.demo_pend(p_e, 'vpo');
+    perform app.fn_pendiente_solicitar(v_id, pg_temp.demo_clave('vpo-sol:' || p_e));
+    perform pg_temp.demo_fechar(p_e, now() - interval '30 hours', a);
+    -- Un pendiente duplicado que anuló quien lo agregó (motivo «Repetido»; antes en «falta_vpa»,
+    -- que ya no tiene paciente desde 0460).
+    v_id := (app.fn_crear_pendiente(p_e, 'otro', 'Solicitar TAC de hombro')).id;
+    perform pg_temp.demo_fechar(p_e, now() - interval '29 hours', a);
+    perform app.fn_crear_pendiente(p_e, 'otro', 'Solicitar TAC del hombro izquierdo');
+    perform pg_temp.demo_fechar(p_e, now() - interval '28 hours 56 minutes', a);
+    perform app.fn_anular_pendiente(v_id, 'repetido');
+    perform pg_temp.demo_fechar(p_e, now() - interval '28 hours 54 minutes', a);
+  when 'no_se_pudo' then
+    -- Interna pidió ecocardiograma y no hay en la unidad: «No se pudo: ecocardiograma. ¿Qué hacemos?»
+    perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '60 hours', a,
+                                   array['rx_lesion', 'ecg', 'rx_torax', 'vpa'], p_ingreso + interval '1 hour', 12.2);
+    v_id := pg_temp.demo_pend(p_e, 'vpo');
+    perform app.fn_pendiente_solicitar(v_id, pg_temp.demo_clave('vpo-sol:' || p_e));
+    perform pg_temp.demo_fechar(p_e, now() - interval '56 hours', a);
+    perform app.fn_valoracion_no_apta(v_id, 'Soplo sistólico; descartar estenosis aórtica', 'revalora', null,
+      '[{"que":"estudio","estudio":"eco"}]', pg_temp.demo_clave('vpo-no:' || p_e));
+    perform pg_temp.demo_fechar(p_e, now() - interval '40 hours', a2);
+    perform app.fn_decidir_pendiente(pg_temp.demo_pend(p_e, 'estudio_gabinete'), 'no_aplica',
+                                     'No hay ecocardiograma en la unidad');
+    perform pg_temp.demo_fechar(p_e, now() - interval '9 hours', a2);
   -- La valoración que no se suelta (0460–0466): los tres recorridos a medio camino.
   when 'vpo_glucosa' then
     -- Interna la valoró no apta por la glucosa: pidió glucosa central y ajustar la insulina. La VPO
@@ -1216,6 +1276,52 @@ begin
     perform app.fn_crear_pendiente(e, 'consentimiento');
     perform pg_temp.demo_fechar(e, now() - interval '40 minutes', pg_temp.demo_residente(6));
   end if;
+end $$;
+
+-- ── 7e. Pase de visita (0480, p2) ──────────────────────────────────────────────
+-- Algunos «Visto en pase de visita»: los primeros pacientes por cama, vistos AYER por un residente
+-- en un pase que no terminó (así «No se vieron ayer en pase» del jefe tiene camas), y tres vistos HOY
+-- por otro residente (la tarjeta dice «Lo vio…» y la línea «Pase de hoy» tiene cifras). Por la
+-- función de la app (como el jefe) y luego atribuidos y, los de ayer, llevados a ayer con el
+-- disparador «inmutable» apagado SOLO durante ese UPDATE. Idempotente: clave determinista por
+-- corrida y paciente; solo se ajusta lo que aún figura a nombre del jefe.
+do $$
+declare
+  r record;
+  v jsonb;
+  n int := 0;
+  v_jefe uuid := (select jefe from demo_ctx);
+  -- Día de guardia de hoy (corte de las 07:00) con la zona de la unidad del servicio, como 0480.
+  v_zona text := app.zona_horaria_servicio((select servicio from demo_ctx));
+  v_hoy date := app.fecha_local(now() - interval '7 hours', v_zona);
+  -- Inicio del día de guardia de AYER: solo pacientes ya internados entonces (ni un visto antes de
+  -- su ingreso) y el visto de ayer a las 08:00 de ese día (nunca en el futuro: ya terminó).
+  v_ayer_inicio timestamptz := ((v_hoy - 1)::timestamp + time '07:00') at time zone v_zona;
+begin
+  for r in
+    select es.id from public.estancias es
+      join public.pacientes p on p.id = es.paciente_id and p.nss ~ '^99[0-9]{2}7[0-9]{5}$'
+     where es.servicio_id = (select servicio from demo_ctx) and es.egreso_en is null
+       and es.invalidada_en is null and es.cama is not null and es.ingreso_en < v_ayer_inicio
+     order by es.cama, es.id
+     limit 12
+  loop
+    n := n + 1;
+    v := app.fn_pase_visto(r.id, 'telefono', pg_temp.demo_clave('pase:' || n));
+    alter table public.pase_vistos disable trigger inmutable;
+    if n <= 9 then
+      update public.pase_vistos
+         set persona_id = pg_temp.demo_residente(1),
+             visto_en = v_ayer_inicio + interval '1 hour' + make_interval(mins => n * 3),
+             creado_en = v_ayer_inicio + interval '1 hour' + make_interval(mins => n * 3),
+             fecha = v_hoy - 1
+       where id = (v -> 'visto' ->> 'id')::uuid and persona_id = v_jefe;
+    else
+      update public.pase_vistos set persona_id = pg_temp.demo_residente(2)
+       where id = (v -> 'visto' ->> 'id')::uuid and persona_id = v_jefe;
+    end if;
+    alter table public.pase_vistos enable trigger inmutable;
+  end loop;
 end $$;
 
 -- ── 8. Cierre ──────────────────────────────────────────────────────────────────

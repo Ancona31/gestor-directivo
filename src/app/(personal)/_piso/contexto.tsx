@@ -61,11 +61,7 @@ import { FICHA_FORMATO, folioImpreso, formatoAlCompletar } from "@/lib/dominio/f
 import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
 import { HojaFormatos, type FormatosAbiertos } from "./formatos/HojaFormatos";
 import { HojaAsignar, HojaCierre, HojaOtro, type PendienteDeHoja } from "./CicloPendiente";
-import {
-  agregarPedidoAccion,
-  deshacerValoracionAccion,
-  solicitarSinImprimirAccion,
-} from "./acciones-ciclo";
+import { deshacerValoracionAccion, solicitarSinImprimirAccion } from "./acciones-ciclo";
 import { HojaHilo, type HiloAbierto } from "./HojaHilo";
 import { CapturarLabs } from "./LabsPorBateria";
 import { HojaPrioritario, type ObjetivoPrioritario } from "./MarcarPrioritario";
@@ -415,7 +411,21 @@ export function ProveedorPiso({
       // La VPO/VPA viva (entregas 3 y 4): en espera o en la jefatura no se palomea; se ve qué
       // falta y quién tiene la pelota (y «Agregar algo que pidieron»).
       const h = de?.hilo ?? null;
-      if (de && h && (h.fase === "espera" || h.fase === "jefatura")) {
+      // «¿Qué se decide con este paciente?» (solo la jefatura) y «No se pudo: … ¿Qué hacemos?»
+      // (el residente, o la jefatura si se le pasó): una pregunta por pantalla (0467).
+      if (de && h?.madre && h.decision) {
+        const decide =
+          h.decision.sobre === "no_candidato" || h.decision.aJefatura
+            ? rolEfectivo === "jefe"
+            : rolEfectivo !== "medico_base";
+        if (decide) {
+          router.push(
+            `/censo/${de.estanciaId}/valoracion?pendiente=${pendienteId}&modo=${h.decision.sobre === "no_candidato" ? "decidir" : "no_se_pudo"}`,
+          );
+          return;
+        }
+      }
+      if (de && h && (h.fase === "espera" || h.fase === "jefatura" || h.fase === "no_se_pudo")) {
         setHiloAbierto({ pendienteId, estanciaId: de.estanciaId, paciente: de.paciente, hilo: h });
         return;
       }
@@ -469,20 +479,13 @@ export function ProveedorPiso({
           aparte: revalora
             ? {
                 texto: "Todavía no está en condiciones",
+                // Decisión del 3 dic (c): no solo pospone; pregunta qué falta (queda registrado)
+                // y la valoración regresa a «en espera».
                 hacer: async () => {
-                  const r = await agregarPedidoAccion(pendienteId, [{ que: "esperar" }]);
-                  if (!r.ok) {
-                    if (r.sesionVencida) setSesionVencida(true);
-                    return r.error;
-                  }
                   setSolicitud(null);
-                  mostrar({
-                    titulo: "En espera",
-                    mensaje: ["Que mejore el paciente", de.paciente].filter(Boolean).join(" · "),
-                    icono: "pausa",
-                    tono: "acento",
-                  });
-                  iniciar(() => router.refresh());
+                  router.push(
+                    `/censo/${de.estanciaId}/valoracion?pendiente=${pendienteId}&modo=todavia_no`,
+                  );
                   return null;
                 },
               }

@@ -19,6 +19,9 @@ import {
 import { ErrorCarga } from "../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { HoyEnElPiso } from "./HoyEnElPiso";
+import { leerPaseDeVisita } from "@/lib/datos/pase";
+import { cifrasPaseGuardia, resumenPase } from "@/lib/dominio/pase/pase";
+import { ContinuarPase, EnlacePase, LineaPaseGuardia } from "./pase/AccesoPase";
 
 export const metadata: Metadata = { title: "Resumen de piso" };
 
@@ -44,24 +47,37 @@ export default function PaginaHoy({ searchParams }: PageProps<"/hoy">) {
 }
 
 async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
-  const [quien, lectura, params, { guardia, ventana }, { captura }, antiguos, prioritarios, modo] =
-    await Promise.all([
-      leerQuien(),
-      cargarHoy(),
-      searchParams,
-      cargarGuardiaHoy(),
-      capturaDeLaPeticion(),
-      // «Pendientes más antiguos» (punto 31 del 2 dic; 0370), en paralelo con lo demás: si falla, su
-      // renglón dice «No se pudo leer» y el resto de la pantalla se ve.
-      capturaDeLaPeticion()
-        .then(({ cliente }) => leerPendientesAntiguos(cliente))
-        .then((a) => armarAntiguos(a))
-        .catch(() => null),
-      // Prioritarios del jefe (0380): la misma lectura que marca el censo (una vez por petición).
-      cargarPrioritarios(),
-      // Modo pendientes (0491): la tarjeta «Ahora» propone lo mismo que el modo al entrar.
-      cargarModo(),
-    ]);
+  const [
+    quien,
+    lectura,
+    params,
+    { guardia, ventana },
+    { captura },
+    antiguos,
+    prioritarios,
+    modo,
+    pase,
+  ] = await Promise.all([
+    leerQuien(),
+    cargarHoy(),
+    searchParams,
+    cargarGuardiaHoy(),
+    capturaDeLaPeticion(),
+    // «Pendientes más antiguos» (punto 31 del 2 dic; 0370), en paralelo con lo demás: si falla, su
+    // renglón dice «No se pudo leer» y el resto de la pantalla se ve.
+    capturaDeLaPeticion()
+      .then(({ cliente }) => leerPendientesAntiguos(cliente))
+      .then((a) => armarAntiguos(a))
+      .catch(() => null),
+    // Prioritarios del jefe (0380): la misma lectura que marca el censo (una vez por petición).
+    cargarPrioritarios(),
+    // Modo pendientes (0491): la tarjeta «Ahora» propone lo mismo que el modo al entrar.
+    cargarModo(),
+    // Pase de visita (0480): «Continuar en la 305» y la línea del jefe. Si falla, no se ven.
+    capturaDeLaPeticion()
+      .then(({ cliente }) => leerPaseDeVisita(cliente))
+      .catch(() => null),
+  ]);
   // Listos para programar (con los días que llevan listos) y programados por día: se arman aquí,
   // en la lectura del servidor, con los renglones del censo que ya recibe todo el personal.
   const ahora = lectura.ok ? lectura.datos.hoy.generado_en : "";
@@ -79,6 +95,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
       )
     : [];
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
+  const pacientes = lectura.ok ? lectura.datos.censo.pacientes : [];
   return (
     <MarcoPiso
       activo="/hoy"
@@ -102,6 +119,17 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
           programados={programados}
           prioritarios={prioritarios}
           modo={modo}
+          pase={{
+            acceso: <EnlacePase />,
+            continuar: pase ? (
+              <ContinuarPase resumen={resumenPase(pacientes, pase)} lectura={pase} />
+            ) : null,
+            guardia:
+              pase && quien.esJefe ? (
+                <LineaPaseGuardia lectura={pase} pacientes={pacientes} />
+              ) : null,
+            guardiaCifras: pase && quien.esJefe ? cifrasPaseGuardia(pase, pacientes) : null,
+          }}
           // Qué secciones deja abiertas, recordado en este aparato por persona (S1).
           usuario={
             captura.tipo === "jefe"

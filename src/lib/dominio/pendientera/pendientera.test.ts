@@ -362,8 +362,11 @@ describe("lo que el modo no propone", () => {
     const hilo = {
       fase: "espera",
       madre: true,
+      madreId: "m1",
+      madreTipo: "vpo",
+      espera: [],
       pelota: { pelota: "interconsultante", quien: "Cardiología", desde: horasAntes(3) },
-    } as NodoHilo;
+    } as unknown as NodoHilo;
     const p = pend("vpo", { hilo });
     expect(pelotaDe(p)).toEqual({
       de: "otro_servicio",
@@ -373,6 +376,26 @@ describe("lo que el modo no propone", () => {
     const s = pantallaDelModo(entrada([pac("301", { pendientes: [p] })]));
     expect(s.propuesta).toBeNull();
     expect(s.alCorriente.esperanRespuesta).toBe(1);
+  });
+  it("la pelota es la de v3: la VPO de vuelta con nosotros sí se propone; el protocolo pedido, también", () => {
+    const hilo = {
+      fase: "revisar",
+      madre: true,
+      madreId: "m2",
+      madreTipo: "vpo",
+      quien: "Medicina interna",
+      espera: [],
+      pelota: { pelota: "residente", quien: null, desde: horasAntes(2) },
+    } as unknown as NodoHilo;
+    expect(pelotaDe(pend("vpo", { hilo })).de).toBe("nosotros");
+    // Sin hilo (laboratorios ya pedidos): v3 diría «Esperando estudio», pero recabarlo es del piso.
+    expect(pelotaDe(recabarLabs()).de).toBe("nosotros");
+    const jefatura = {
+      ...hilo,
+      fase: "jefatura",
+      pelota: { pelota: "jefatura", quien: null, desde: null },
+    };
+    expect(pelotaDe(pend("vpo", { hilo: jefatura as NodoHilo })).de).toBe("jefatura");
   });
   it("lo que tiene otro no se le propone a nadie más", () => {
     const p = curacion();

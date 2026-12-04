@@ -7,6 +7,7 @@
  * sala) con el mismo pendiente.
  */
 import { rutaFichaPendiente } from "./antiguos";
+import type { PelotaHilo } from "./hilo";
 
 export interface RenglonProgramacion {
   pendienteId: string;
@@ -25,6 +26,15 @@ export interface RenglonProgramacion {
   faltanteEnAlerta: boolean;
   /** Adónde lleva el renglón (enganche del bloque de Quirófano). */
   ruta: string;
+  /**
+   * Quién tiene la pelota (entrega 6; `pelotaDelPaciente`): el grupo («Falta que pidamos»,
+   * «Esperando interconsultante»…), qué es y desde cuándo la tiene. Siempre presente en «Les falta
+   * algo»; si nada del censo dice otra cosa, es nuestra («Falta que pidamos»).
+   */
+  pelota?: PelotaHilo;
+  grupo?: string;
+  detalle?: string;
+  pelotaDesde?: string;
 }
 
 /** Ruta del renglón. Hoy: la ficha en ese pendiente. Con Quirófano: su solicitud. */

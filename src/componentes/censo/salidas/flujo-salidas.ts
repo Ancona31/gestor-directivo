@@ -1300,6 +1300,9 @@ export const ETIQUETA_SIN_CIRUGIA: Record<MotivoSinCirugia, string> = {
 };
 
 // ── Actualizar hoy ─────────────────────────────────────────────────────────────
+/** La opción «Ya está en condiciones de revalorar» (no es un valor de la actualización). */
+export const EN_CONDICIONES = "en_condiciones";
+
 /**
  * «Cambiar estado a mano» se quitó (Ángel, 3 dic, 0422): todos los estados cambian solos, por sus
  * acciones o al leer. «Actualizar hoy» sigue para quien ya puede irse: «Empeoró» lo regresa a en
@@ -1312,6 +1315,11 @@ export function pasosActualizar(
   conProtocoloPendiente = false,
   /** El estado que se ve: si ya puede irse, «Empeoró» lo regresa a en evolución. */
   estado: EstadoVisible = "en_evolucion",
+  /**
+   * Entrega 6: una revaloración espera a que mejore («en condiciones»). Con ella, la primera
+   * opción es «Ya está en condiciones de revalorar» (la pelota vuelve a nosotros: mandarla).
+   */
+  esperaCondiciones: string | null = null,
 ): PasoSalida[] {
   const yaPuedeIrse = ESTADOS_DE_SALIDA.includes(estado);
   const valores: ValorActualizacion[] = aCargoDeOtro
@@ -1345,22 +1353,36 @@ export function pasosActualizar(
             ? `En evolución · ${motivoEstado}`
             : "En evolución"),
       resumen: "Hoy",
-      opciones: valores.map((v) => ({
-        valor: v,
-        titulo: ETIQUETA_VALOR_ACTUALIZACION[v],
-        descripcion:
-          v === "puede_irse"
-            ? "Pasa a «listo para alta»"
-            : v === "empeoro" && yaPuedeIrse
-              ? "Regresa a «en evolución»"
-              : v === "regresa_ortopedia"
-                ? "Elige su cama de Ortopedia"
-                : undefined,
-        icono: icono[v],
-        color: color[v],
-        // «Ya puede irse» con el protocolo abierto pregunta antes por qué (candado, 0421).
-        inmediata: !(v === "puede_irse" && conProtocoloPendiente),
-      })),
+      opciones: [
+        ...(esperaCondiciones
+          ? [
+              {
+                valor: EN_CONDICIONES,
+                titulo: "Ya está en condiciones de revalorar",
+                descripcion: esperaCondiciones,
+                icono: "estetoscopio" as NombreIcono,
+                color: "verde" as ColorSistema,
+                inmediata: true,
+              },
+            ]
+          : []),
+        ...valores.map((v) => ({
+          valor: v,
+          titulo: ETIQUETA_VALOR_ACTUALIZACION[v],
+          descripcion:
+            v === "puede_irse"
+              ? "Pasa a «listo para alta»"
+              : v === "empeoro" && yaPuedeIrse
+                ? "Regresa a «en evolución»"
+                : v === "regresa_ortopedia"
+                  ? "Elige su cama de Ortopedia"
+                  : undefined,
+          icono: icono[v],
+          color: color[v],
+          // «Ya puede irse» con el protocolo abierto pregunta antes por qué (candado, 0421).
+          inmediata: !(v === "puede_irse" && conProtocoloPendiente),
+        })),
+      ],
     },
     ...(a.u === "puede_irse" && conProtocoloPendiente ? [pasoSinCirugia("u")] : []),
   ];

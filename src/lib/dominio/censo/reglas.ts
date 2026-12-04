@@ -345,7 +345,7 @@ export function estadoDelPaciente(
     prealta_hasta: string | null;
     ingreso_en: string;
     estado_desde: string;
-    semaforo?: { color: string } | null;
+    semaforo?: { color: string; urgencia?: unknown } | null;
     estado_manual?: boolean | null;
     valoraciones?: ValoracionesVigentes;
   },
@@ -360,7 +360,9 @@ export function estadoDelPaciente(
     ahora,
     horas,
   );
-  if (noAptoVigente(f.valoraciones) && ANTES_DE_OPERARSE.includes(visible)) return "en_evolucion";
+  // «Se opera aceptando el riesgo» (0467): la jefatura decidió; ya no está en evolución.
+  if (noAptoVigente(f.valoraciones) && !f.semaforo?.urgencia && ANTES_DE_OPERARSE.includes(visible))
+    return "en_evolucion";
   return visible;
 }
 

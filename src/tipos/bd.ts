@@ -623,6 +623,12 @@ export type Database = {
 "fn_datos_formato":
 { Args: { "p_estancia": string }; Returns: Json
                            },
+"fn_decidir_no_candidato":
+{ Args: { "p_clave"?: string,"p_decision": string,"p_nota"?: string,"p_pasa_a"?: string,"p_pendiente": string }; Returns: Json
+                           },
+"fn_decidir_no_se_pudo":
+{ Args: { "p_clave"?: string,"p_decision": string,"p_pendiente": string }; Returns: Json
+                           },
 "fn_decidir_pendiente":
 { Args: { "p_decision": Database["public"]['Enums']["decision_pendiente"],"p_nota"?: string,"p_pendiente": string }; Returns: Json
                            },
@@ -641,6 +647,9 @@ export type Database = {
 "fn_deshacer_cambio_servicio":
 { Args: { "p_cambio": string }; Returns: Json
                            },
+"fn_deshacer_decision":
+{ Args: { "p_decision": string }; Returns: Json
+                           },
 "fn_deshacer_egreso":
 { Args: { "p_estancia": string,"p_motivo"?: string }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -649,8 +658,14 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_deshacer_en_condiciones":
+{ Args: { "p_actualizacion": string }; Returns: Json
+                           },
 "fn_deshacer_liberar_cama":
 { Args: { "p_salida": string }; Returns: Json
+                           },
+"fn_deshacer_pedir_revaloracion":
+{ Args: { "p_pendiente": string }; Returns: Json
                            },
 "fn_deshacer_pendiente":
 { Args: { "p_pendiente": string }; Returns: Json
@@ -858,8 +873,17 @@ export type Database = {
 "fn_pasa_a_otro_servicio":
 { Args: { "p_cama"?: string,"p_conserva"?: boolean,"p_estancia": string,"p_motivo": string,"p_servicio": string }; Returns: Json
                            },
+"fn_pase_anular_visto":
+{ Args: { "p_visto": string }; Returns: Json
+                           },
+"fn_pase_visto":
+{ Args: { "p_aparato"?: string,"p_clave_idempotencia"?: string,"p_estancia": string }; Returns: Json
+                           },
 "fn_pedir_pendiente":
 { Args: { "p_clave"?: string,"p_descripcion"?: string,"p_estancia": string,"p_para"?: string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Json
+                           },
+"fn_pedir_revaloracion":
+{ Args: { "p_clave"?: string,"p_estancia": string,"p_motivo"?: string,"p_tipo": Database["public"]['Enums']["tipo_valoracion"] }; Returns: Json
                            },
 "fn_pendiente_prioritario_crear":
 { Args: { "p_clave"?: string,"p_descripcion"?: string,"p_estancia": string,"p_nota"?: string,"p_para"?: string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Json
@@ -1006,6 +1030,9 @@ export type Database = {
 "fn_se_va_sin_operarse":
 { Args: { "p_estancia": string,"p_motivo": string }; Returns: Json
                            },
+"fn_todavia_no_en_condiciones":
+{ Args: { "p_pedidos": Json,"p_pendiente": string }; Returns: Json
+                           },
 "fn_tomar_turno":
 { Args: { "p_canal": Database["public"]['Enums']["canal_turno"],"p_curp": string,"p_motivo": Database["public"]['Enums']["motivo_turno"],"p_nombre": string,"p_nss": string }; Returns: {
               "fecha": string,"numero": number
@@ -1021,6 +1048,9 @@ export type Database = {
       } },
 "fn_valoracion_no_apta":
 { Args: { "p_clave"?: string,"p_motivo": string,"p_pasa_a"?: string,"p_pedidos"?: Json,"p_pendiente": string,"p_siguiente": string }; Returns: Json
+                           },
+"fn_ya_en_condiciones":
+{ Args: { "p_clave"?: string,"p_estancia": string,"p_nota"?: string }; Returns: Json
                            },
 "formatos_config_fabrica":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1092,6 +1122,20 @@ export type Database = {
 "hilo_crear_pedidos":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"m": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']>,"p_padre": string,"p_pedidos": Json,"p_por": string,"p_vuelta": string }; Returns: Json
                            },
+"hilo_decision_de":
+{ Args: { "p_vuelta": string }; Returns: Database["public"]['Tables']["valoracion_decisiones"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "valoracion_decisiones"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"hilo_decision_json":
+{ Args: { "m": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: Json
+                           },
+"hilo_decision_respuesta":
+{ Args: { "d": Omit<Database["public"]['Tables']["valoracion_decisiones"]['Row'], Database["public"]['Tables']["valoracion_decisiones"]['ComputedFields']>,"p_extra": Json }; Returns: Json
+                           },
 "hilo_descendientes":
 { Args: { "p_nodo": string }; Returns: {
               "hijo_id": string,"nivel": number,"padre_id": string,"pedido_en": string,"pedido_id": string,"pedido_por": string,"vuelta_id": string
@@ -1103,6 +1147,17 @@ export type Database = {
 "hilo_fase":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
                            },
+"hilo_linaje":
+{ Args: { "p_madre": string }; Returns: (string)[]
+                           },
+"hilo_no_se_pudo":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: Database["public"]['Tables']["valoracion_decisiones"]['Row']
+                          SetofOptions: {
+        from: "pendientes"
+        to: "valoracion_decisiones"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "hilo_pelota":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']>,"p_nivel"?: number }; Returns: Json
                            },
@@ -1112,9 +1167,25 @@ export type Database = {
 "hilo_respuesta":
 { Args: { "p_hijos": Json,"u": Omit<Database["public"]['Tables']["valoracion_vueltas"]['Row'], Database["public"]['Tables']["valoracion_vueltas"]['ComputedFields']> }; Returns: Json
                            },
+"hilo_tomar_madre":
+{ Args: { "p_pendiente": string,"v_servicio": string }; Returns: Database["public"]['Tables']["pendientes"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "pendientes"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "hilo_ultima":
 { Args: { "p_nodo": string }; Returns: Json
                            },
+"hilo_vuelta_madre":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: Database["public"]['Tables']["valoracion_vueltas"]['Row']
+                          SetofOptions: {
+        from: "pendientes"
+        to: "valoracion_vueltas"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "hilos_de_valoracion":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1288,6 +1359,9 @@ export type Database = {
 "nivel_de_tipo_hospital":
 { Args: { "t": Database["public"]['Enums']["tipo_hospital"] }; Returns: number
                            },
+"no_apto_vigente":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
+                           },
 "nombre_busqueda":
 { Args: { "t": string }; Returns: string
                            },
@@ -1339,6 +1413,15 @@ export type Database = {
                            },
 "parametro_acceso":
 { Args: { "clave": string,"defecto": number,"servicio": string }; Returns: number
+                           },
+"pase_de_visita":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"pase_de_visita_en":
+{ Args: { "p_ahora": string }; Returns: Json
+                           },
+"pase_vistos_de":
+{ Args: { "p_estancia": string }; Returns: Json
                            },
 "passkey_registrar":
 { Args: { "auth_user": string,"contador": number,"credencial": string,"llave": string,"sesion": string,"transportes": (string)[] }; Returns: undefined
@@ -1770,6 +1853,9 @@ export type Database = {
                            },
 "unidad_id":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"urgencia_de":
+{ Args: { "p_estancia": string }; Returns: Json
                            },
 "uso_actualizaciones":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: Json
@@ -3462,6 +3548,56 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"pase_vistos": {
+                  Row: {
+                    "anulado_en": string | null,"anulado_por": string | null,"aparato": string | null,"clave_idempotencia": string | null,"creado_en": string,"estancia_id": string,"fecha": string,"id": string,"pendientes_abiertos": number,"persona_id": string,"servicio_id": string,"unidad_id": string,"visto_en": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "anulado_en"?: string | null,"anulado_por"?: string | null,"aparato"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"estancia_id": string,"fecha": string,"id"?: string,"pendientes_abiertos": number,"persona_id": string,"servicio_id": string,"unidad_id": string,"visto_en"?: string
+                  }
+                  Update: {
+                    "anulado_en"?: string | null,"anulado_por"?: string | null,"aparato"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"estancia_id"?: string,"fecha"?: string,"id"?: string,"pendientes_abiertos"?: number,"persona_id"?: string,"servicio_id"?: string,"unidad_id"?: string,"visto_en"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pase_vistos_anulado_por_servicio_id_fkey"
+      columns: ["anulado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pase_vistos_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pase_vistos_persona_id_servicio_id_fkey"
+      columns: ["persona_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pase_vistos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pase_vistos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "pase_vistos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"pendiente_actualizaciones": {
                   Row: {
                     "anulada_en": string | null,"anulada_por": string | null,"clave_idempotencia": string | null,"creado_en": string,"creado_por": string | null,"estancia_id": string,"fecha_bitacora": string,"id": string,"origen": string | null,"pendiente_id": string | null,"secuencia": number,"servicio_id": string,"texto": string | null,"unidad_id": string,"valor": Database["public"]['Enums']["valor_actualizacion"] | null
@@ -4697,6 +4833,80 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"valoracion_decisiones": {
+                  Row: {
+                    "a_jefatura": boolean,"a_jefatura_en": string | null,"a_jefatura_por": string | null,"actualizado_en": string,"anulada_en": string | null,"anulada_motivo": string | null,"anulada_por": string | null,"clave_idempotencia": string | null,"creado_en": string,"decidida_en": string | null,"decidida_por": string | null,"decision": string | null,"estancia_id": string,"hijo_id": string | null,"id": string,"madre_id": string,"nota": string | null,"orden": number,"pasa_a": string | null,"servicio_id": string,"sobre": string,"tipo": Database["public"]['Enums']["tipo_valoracion"],"tras_orden": number,"unidad_id": string,"version": number,"vuelta_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "a_jefatura"?: boolean,"a_jefatura_en"?: string | null,"a_jefatura_por"?: string | null,"actualizado_en"?: string,"anulada_en"?: string | null,"anulada_motivo"?: string | null,"anulada_por"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"decidida_en"?: string | null,"decidida_por"?: string | null,"decision"?: string | null,"estancia_id": string,"hijo_id"?: string | null,"id"?: string,"madre_id": string,"nota"?: string | null,"orden"?: never,"pasa_a"?: string | null,"servicio_id": string,"sobre": string,"tipo": Database["public"]['Enums']["tipo_valoracion"],"tras_orden"?: number,"unidad_id": string,"version"?: number,"vuelta_id"?: string | null
+                  }
+                  Update: {
+                    "a_jefatura"?: boolean,"a_jefatura_en"?: string | null,"a_jefatura_por"?: string | null,"actualizado_en"?: string,"anulada_en"?: string | null,"anulada_motivo"?: string | null,"anulada_por"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"decidida_en"?: string | null,"decidida_por"?: string | null,"decision"?: string | null,"estancia_id"?: string,"hijo_id"?: string | null,"id"?: string,"madre_id"?: string,"nota"?: string | null,"orden"?: never,"pasa_a"?: string | null,"servicio_id"?: string,"sobre"?: string,"tipo"?: Database["public"]['Enums']["tipo_valoracion"],"tras_orden"?: number,"unidad_id"?: string,"version"?: number,"vuelta_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "valoracion_decisiones_a_jefatura_por_servicio_id_fkey"
+      columns: ["a_jefatura_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "valoracion_decisiones_anulada_por_servicio_id_fkey"
+      columns: ["anulada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "valoracion_decisiones_decidida_por_servicio_id_fkey"
+      columns: ["decidida_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "valoracion_decisiones_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "valoracion_decisiones_hijo_id_servicio_id_fkey"
+      columns: ["hijo_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "valoracion_decisiones_madre_id_servicio_id_fkey"
+      columns: ["madre_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "valoracion_decisiones_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "valoracion_decisiones_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "valoracion_decisiones_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "valoracion_decisiones_vuelta_id_servicio_id_fkey"
+      columns: ["vuelta_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "valoracion_vueltas"
+      referencedColumns: ["id","servicio_id"]
+    }
                   ]
                 },"valoracion_pedidos": {
                   Row: {

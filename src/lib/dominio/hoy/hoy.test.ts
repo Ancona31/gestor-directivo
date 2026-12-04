@@ -215,6 +215,89 @@ describe("les falta algo (Resumen de piso)", () => {
     expect(listos).toEqual(["c"]);
     expect(listos.filter((x) => faltan.includes(x))).toEqual([]);
   });
+  it("entrega 6: se agrupan por quién tiene la pelota; la decisión de jefatura va primero", () => {
+    const madreJefatura = {
+      id: "mj",
+      tipo: "vpo" as const,
+      descripcion: null,
+      creado_en: horasAntes(150),
+      nacio_en: horasAntes(150),
+      hilo: {
+        pendienteId: "mj",
+        estanciaId: "j",
+        tipo: "vpo" as const,
+        madre: true,
+        madreId: "mj",
+        madreTipo: "vpo" as const,
+        nivel: 0,
+        padreId: null,
+        fase: "jefatura" as const,
+        quien: "Medicina interna",
+        dueno: "Medicina interna",
+        pelota: { pelota: "jefatura" as const, quien: null, desde: horasAntes(20) },
+        ultima: null,
+        espera: [],
+        vueltas: [
+          {
+            vueltaId: "v",
+            quien: "Medicina interna",
+            respuesta: "no_apto" as const,
+            motivo: "Cardiopatía descompensada",
+            siguiente: "no_candidato" as const,
+            pasaA: null,
+            en: horasAntes(20),
+            porId: null,
+            valoracionId: null,
+            interconsulta: false,
+          },
+        ],
+        pedidoPor: null,
+        valora: false,
+        nacioEn: horasAntes(150),
+      },
+    };
+    // Sin «Programar» abierto (lo cerró el «no apto»): también espera fecha.
+    const jefatura = filaPrueba({
+      estancia_id: "j",
+      cama: "309",
+      pendientes: [madreJefatura] as never,
+    });
+    const r = lesFaltaAlgo([...filas, jefatura], ISO, 72);
+    expect(r.map((x) => [x.estanciaId, x.grupo])).toEqual([
+      ["j", "Decisión de jefatura"],
+      ["a", "Falta que pidamos"],
+      ["b", "Falta que pidamos"],
+    ]);
+    expect(r[0]).toMatchObject({ pelota: "jefatura", pelotaDesde: horasAntes(20) });
+  });
+});
+
+describe("listos: urgencia por decisión de jefatura y aviso de valoración antigua", () => {
+  it("«Se opera aceptando el riesgo» lleva su leyenda; la valoración de 30 días avisa sin sacarlo", () => {
+    const conRiesgo = filaPrueba({
+      estancia_id: "u",
+      programar: programar({ pendiente_id: "pu" }),
+      semaforo: {
+        urgencia: { tipo: "vpo", nota: "Fractura expuesta", en: ISO, decision_id: "d", por: null },
+      } as never,
+    });
+    const antigua = filaPrueba({
+      estancia_id: "v",
+      programar: programar({ pendiente_id: "pv" }),
+      valoraciones: {
+        vpo: { resultado: "apto", fecha: "2026-10-20", riesgo: null, nota: null },
+        vpa: null,
+      } as never,
+    });
+    const [u, v] = listosParaProgramar([conRiesgo, antigua], ISO);
+    expect(u).toMatchObject({
+      estanciaId: "u",
+      urgencia: "Urgencia · se opera aceptando el riesgo: Fractura expuesta",
+      valoracionAntigua: [],
+    });
+    expect(v!.urgencia).toBeNull();
+    expect(v!.valoracionAntigua).toEqual([{ tipo: "vpo", dias: 40, texto: "VPO de hace 40 días" }]);
+  });
 });
 
 describe("programados por día", () => {
@@ -679,5 +762,50 @@ describe("«Ahora» con el ciclo de los pendientes (0401)", () => {
     expect(nada.escalon).toBe("al_corriente");
     expect(nada.titulo).toBe("Nada atorado");
     expect(nada.boton).toBeNull();
+  });
+
+  it("entregas 5 y 6: las decisiones de cirugía y las valoraciones detenidas van primero", () => {
+    const ahora = Date.parse("2026-12-03T20:00:00Z");
+    const t = tarjetaAhora(
+      entrada({
+        rol: "jefe",
+        miId: null,
+        pacientes: [pedir],
+        ahora,
+        atorados: {
+          horas: 12,
+          solicitudes: [],
+          prioritariosSinTomar: [],
+          valoraciones: [
+            {
+              estanciaId: "p309",
+              pendienteId: "m309",
+              tipo: "vpo",
+              cama: "309",
+              nombre: "Paciente",
+              razon: "decision",
+              texto: "VPO: no es candidato a cirugía",
+              desde: "2026-12-03T08:00:00Z",
+              modo: "decidir",
+            },
+            {
+              estanciaId: "p310",
+              pendienteId: "m310",
+              tipo: "vpa",
+              cama: "310",
+              nombre: "Otro",
+              razon: "sin_mandar",
+              texto: "Solicitar revaloración a Anestesiología (VPA)",
+              desde: "2026-12-03T02:00:00Z",
+              modo: null,
+            },
+          ],
+        },
+      }),
+    );
+    expect(t.escalon).toBe("atorado");
+    expect(t.titulo).toBe("1 decisión de cirugía · 1 valoración detenida");
+    expect(t.detalle).toBe("309 · VPO: no es candidato a cirugía");
+    expect(t.boton?.destino).toEqual({ tipo: "lista", clave: "atorado" });
   });
 });

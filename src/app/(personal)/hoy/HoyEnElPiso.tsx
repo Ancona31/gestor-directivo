@@ -51,6 +51,7 @@ import {
   rutaProgramar,
   textoPendiente,
   textoBasePendiente,
+  valoracionesAtoradas,
   tiempoDe,
   enEsperaDelHilo,
   desdeDelTiempo,
@@ -230,6 +231,17 @@ export interface PropsHoy {
   /** Estado del modo pendientes (0491): la tarjeta «Ahora» usa su mismo cálculo. */
   modo?: EstadoModo | null;
   /**
+   * Pase de visita (p2), armado en el servidor: el botón de la barra, «Continuar en la 305» arriba
+   * y, para el jefe, la línea «Pase de hoy» en «Cómo va la guardia». Aquí solo se colocan.
+   */
+  pase?: {
+    acceso?: ReactNode;
+    continuar?: ReactNode;
+    guardia?: ReactNode;
+    /** Las cifras de `guardia`, para que la línea plegada de la sección diga lo mismo. */
+    guardiaCifras?: { vistos: number; total: number } | null;
+  };
+  /**
    * Quién mira, para recordar en ESTE aparato qué secciones deja abiertas («jefe:<id>» o
    * «personal:<id>»; nunca sale del aparato). null: no se recuerda.
    */
@@ -276,6 +288,7 @@ function Contenido({
   programados = { total: 0, dias: [] },
   prioritarios = SIN_PRIORITARIOS,
   modo = null,
+  pase,
   usuario = null,
 }: PropsHoy) {
   const piso = usePiso();
@@ -448,6 +461,8 @@ function Contenido({
           nombre: x.paciente,
           texto: textoBasePendiente(x),
         })),
+      // Valoraciones (entregas 5 y 6): decisiones de cirugía, segunda no apta, pelota nuestra > 12 h.
+      valoraciones: valoracionesAtoradas(censo.pacientes, ahoraLectura),
     };
   }, [rol, hoy.generado_en, censo.pacientes, prioritarios]);
   const e = guardiaHoy?.entrega ?? null;
@@ -727,6 +742,27 @@ function Contenido({
         porId.get(e)?.pendientes.find((x) => x.id === id)?.descripcion ?? null;
       const ahoraLectura = Date.parse(hoy.generado_en);
       const filas: FilaPaciente[] = [];
+      // Primero lo que solo el jefe decide (no es candidato, no se pudo) y las valoraciones
+      // detenidas: tocar el renglón abre su pregunta (el resolver de la madre).
+      for (const x of atorados.valoraciones ?? []) {
+        if (vistos.has(x.pendienteId)) continue;
+        vistos.add(x.pendienteId);
+        filas.push({
+          clave: x.pendienteId,
+          estanciaId: x.estanciaId,
+          nombre: x.nombre,
+          cama: x.cama,
+          detalle: [
+            x.razon === "decision" ? "Decide jefatura" : null,
+            x.texto,
+            x.desde ? `hace ${duracionCorta(x.desde, new Date(ahoraLectura))}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          pendiente: { id: x.pendienteId, texto: x.texto, tipo: x.tipo },
+          prioritario: marcaPrioritaria.get(x.pendienteId),
+        });
+      }
       for (const x of atorados.prioritariosSinTomar) {
         if (vistos.has(x.pendienteId)) continue;
         vistos.add(x.pendienteId);
@@ -1268,8 +1304,27 @@ function Contenido({
                       {textoRecomendaciones(l.recomendaciones)}
                     </span>
                   ) : null}
-                  {l.leyendas.length || l.avisoLabs ? (
+                  {/* «Se opera aceptando el riesgo» (0467): entra como urgencia, con la nota del jefe. */}
+                  {l.urgencia ? (
+                    <span
+                      data-urgencia-listo=""
+                      className="mt-0.5 text-subencabezado font-semibold text-rojo-texto lg:line-clamp-2 lg:text-pie"
+                    >
+                      {l.urgencia}
+                    </span>
+                  ) : null}
+                  {l.leyendas.length || l.avisoLabs || l.valoracionAntigua.length ? (
                     <span className="mt-0.5 flex flex-wrap gap-1">
+                      {/* La valoración no caduca: a los 30 días avisa (en la ficha, «Pedir revaloración»). */}
+                      {l.valoracionAntigua.map((v) => (
+                        <span
+                          key={v.tipo}
+                          data-valoracion-antigua={v.tipo}
+                          className="rounded-full bg-amarillo-suave px-2 py-0.5 text-[12px] font-semibold text-amarillo-texto"
+                        >
+                          {v.texto}
+                        </span>
+                      ))}
                       {l.leyendas.map((t) => (
                         <span
                           key={t}
@@ -1391,7 +1446,7 @@ function Contenido({
             >
               <EnlaceTransicion
                 href={r.ruta}
-                aria-label={`${r.cama ? `Cama ${r.cama}` : esperaDe.get(r.estanciaId) ? textoEsperaCama(esperaDe.get(r.estanciaId)!) : "Sin cama"}, ${r.nombre}. Falta ${r.falta}. Desde hace ${duracionCorta(r.desde, ahoraLectura)}${r.faltanteEnAlerta ? ", pasa del límite" : ""}.`}
+                aria-label={`${r.cama ? `Cama ${r.cama}` : esperaDe.get(r.estanciaId) ? textoEsperaCama(esperaDe.get(r.estanciaId)!) : "Sin cama"}, ${r.nombre}. ${r.grupo ?? "Falta"}: ${r.detalle ?? r.falta}. Desde hace ${duracionCorta(r.pelotaDesde ?? r.desde, ahoraLectura)}${r.faltanteEnAlerta ? ", pasa del límite" : ""}.`}
                 className="flex items-center gap-3 px-3.5 py-2.5 lg:px-3 lg:py-1.5"
               >
                 <CajaCama
@@ -1401,11 +1456,15 @@ function Contenido({
                   tamano="chico"
                 />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-encabezado font-semibold text-texto lg:text-subencabezado">
-                    {r.nombre}
+                  {/* Entrega 6: por quién tiene la pelota («Falta que pidamos»…), y quién es. */}
+                  <span
+                    data-pelota={r.pelota ?? "residente"}
+                    className="text-encabezado font-semibold text-texto lg:text-subencabezado"
+                  >
+                    {r.grupo ?? "Falta que pidamos"}
                   </span>
                   <span className="text-subencabezado text-texto lg:line-clamp-2 lg:text-pie">
-                    Falta: {r.falta}
+                    {r.nombre} · {r.detalle ?? r.falta}
                   </span>
                   {atoradaLesFalta.has(r.pendienteId) ? (
                     <span data-atorada="" className="text-pie font-semibold text-rojo-texto">
@@ -1420,7 +1479,7 @@ function Contenido({
                     r.faltanteEnAlerta ? "font-bold text-naranja-texto" : "text-texto-secundario",
                   )}
                 >
-                  {haceCuanto(r.desde, ahoraLectura)}
+                  {haceCuanto(r.pelotaDesde ?? r.desde, ahoraLectura)}
                 </span>
                 <Icono
                   nombre="chevron-derecha"
@@ -1790,6 +1849,7 @@ function Contenido({
           porOperar: hoy.cirugias_hoy.por_operar,
         },
         noSeEntrego: noSeEntrego ? { guardia: noSeEntrego.laCierra } : null,
+        pase: pase?.guardia ? (pase.guardiaCifras ?? null) : null,
       })}
     >
       <div className={clases(TARJETA, "flex flex-col")}>
@@ -1858,6 +1918,12 @@ function Contenido({
             />
           </div>
         </div>
+        {pase?.guardia ? (
+          <>
+            <div className="mx-4 h-px bg-separador lg:mx-3" />
+            {pase.guardia}
+          </>
+        ) : null}
       </div>
     </SeccionPlegable>
   );
@@ -2145,6 +2211,7 @@ function Contenido({
           acciones={
             <>
               {miAcceso ? <EnlaceMiAcceso /> : null}
+              {pase?.acceso}
               {entregaVisible ? (
                 <EnlaceTransicion
                   data-acceso-entrega=""
@@ -2180,6 +2247,7 @@ function Contenido({
           <ProveedorPlegado value={plegado}>
             <div className="flex flex-col gap-2.5 pb-8 lg:gap-3">
               <AvisoSesionVencida esJefe={esJefe} />
+              {pase?.continuar}
               {/* Prioritarios del jefe (0380): franja fija arriba de todo. Si a quien mira le toca
                 uno, la franja ES la tarjeta «Ahora» (escalón 1, un solo botón relleno); si no, es
                 una línea que informa y la tarjeta «Ahora» sigue con su escalera. */}

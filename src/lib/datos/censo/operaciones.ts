@@ -544,6 +544,8 @@ export interface PedidoDelHilo {
   texto?: string;
   estudio?: string;
   formato?: string;
+  /** «existente» (0468): el pendiente que ya pidió la otra valoración. */
+  pendiente?: string;
 }
 
 /** Lo que devuelven las respuestas del hilo. */
@@ -645,6 +647,134 @@ export async function deshacerVuelta(
   > | null;
   const lista = (x: unknown) => (Array.isArray(x) ? x.filter((y) => typeof y === "string") : []);
   return { cancelados: lista(r?.cancelados), quedan: lista(r?.quedan) };
+}
+
+// ── Cierre del flujo de valoraciones (0467–0469) ──────────────────────────────
+/** Lo que devuelven las decisiones del hilo. */
+export interface RespuestaDecision {
+  decisionId: string;
+  fase: string | null;
+  estado: string | null;
+  hijos: RespuestaHilo["hijos"];
+}
+
+function respuestaDecision(x: Json): RespuestaDecision {
+  const r = (x ?? {}) as Record<string, unknown>;
+  return {
+    decisionId: String(r.decision_id ?? ""),
+    fase: typeof r.fase === "string" ? r.fase : null,
+    estado: typeof r.estado === "string" ? r.estado : null,
+    hijos: Array.isArray(r.hijos) ? (r.hijos as RespuestaHilo["hijos"]) : [],
+  };
+}
+
+/** «¿Qué se decide con este paciente?» (no es candidato): solo la jefatura (la base lo exige). */
+export async function decidirNoCandidato(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  d: { decision: string; nota?: string; pasaA?: string; clave?: string },
+): Promise<RespuestaDecision> {
+  return respuestaDecision(
+    await llamar(
+      cliente,
+      "fn_decidir_no_candidato",
+      sinVacios({
+        p_pendiente: pendienteId,
+        p_decision: d.decision,
+        p_nota: d.nota,
+        p_pasa_a: d.pasaA,
+        p_clave: d.clave,
+      }),
+    ),
+  );
+}
+
+/** «No se pudo: … ¿Qué hacemos?». */
+export async function decidirNoSePudo(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  decision: string,
+  clave?: string,
+): Promise<RespuestaDecision> {
+  return respuestaDecision(
+    await llamar(
+      cliente,
+      "fn_decidir_no_se_pudo",
+      sinVacios({ p_pendiente: pendienteId, p_decision: decision, p_clave: clave }),
+    ),
+  );
+}
+
+/** «Deshacer» de una decisión (10 min, quien decidió o el jefe). */
+export async function deshacerDecision(
+  cliente: ClienteSupabase,
+  decisionId: string,
+): Promise<void> {
+  await llamar(cliente, "fn_deshacer_decision", { p_decision: decisionId });
+}
+
+/** «Pedir revaloración» a un toque (aviso de los 30 días o «cambió algo»). */
+export async function pedirRevaloracion(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  tipo: "vpo" | "vpa",
+  motivo?: string,
+  clave?: string,
+): Promise<{ pendienteId: string }> {
+  const r = (await llamar(
+    cliente,
+    "fn_pedir_revaloracion",
+    sinVacios({ p_estancia: estanciaId, p_tipo: tipo, p_motivo: motivo, p_clave: clave }),
+  )) as Record<string, unknown> | null;
+  return { pendienteId: String(r?.pendiente_id ?? "") };
+}
+
+export async function deshacerPedirRevaloracion(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+): Promise<void> {
+  await llamar(cliente, "fn_deshacer_pedir_revaloracion", { p_pendiente: pendienteId });
+}
+
+/** «Ya está en condiciones de revalorar» (Actualizar hoy). */
+export async function yaEnCondiciones(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  nota?: string,
+  clave?: string,
+): Promise<{ actualizacionId: string; cerrados: number }> {
+  const r = (await llamar(
+    cliente,
+    "fn_ya_en_condiciones",
+    sinVacios({ p_estancia: estanciaId, p_nota: nota, p_clave: clave }),
+  )) as Record<string, unknown> | null;
+  return {
+    actualizacionId: String(r?.actualizacion_id ?? ""),
+    cerrados: typeof r?.cerrados === "number" ? r.cerrados : 0,
+  };
+}
+
+export async function deshacerEnCondiciones(
+  cliente: ClienteSupabase,
+  actualizacionId: string,
+): Promise<void> {
+  await llamar(cliente, "fn_deshacer_en_condiciones", { p_actualizacion: actualizacionId });
+}
+
+/** «Todavía no está en condiciones»: ¿qué falta? (vuelve a «en espera»). */
+export async function todaviaNoEnCondiciones(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  pedidos: readonly PedidoDelHilo[],
+): Promise<{ hijos: RespuestaHilo["hijos"]; fase: string | null }> {
+  const r = (await llamar(cliente, "fn_todavia_no_en_condiciones", {
+    p_pendiente: pendienteId,
+    p_pedidos: pedidosJson(pedidos),
+  })) as Record<string, unknown> | null;
+  return {
+    hijos: Array.isArray(r?.hijos) ? (r.hijos as RespuestaHilo["hijos"]) : [],
+    fase: typeof r?.fase === "string" ? r.fase : null,
+  };
 }
 
 // ── Pendientes ─────────────────────────────────────────────────────────────────

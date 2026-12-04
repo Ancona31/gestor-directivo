@@ -118,12 +118,104 @@ describe("hilo de la valoración (entregas 3 y 4)", () => {
     expect(textoHilo(r)).toBe("Solicitar revaloración a Medicina interna (VPO)");
     expect(detalleHilo(r)).toBe("Con todo lo pedido · a la espera de revaloración");
     expect(enEsperaDelHilo(r)).toBe(false);
+    // Decisión del 3 dic (d): la hoja dice «Revaloración preoperatoria» de entrada y en «Para».
     expect(redaccionRevaloracion(r).motivo).toBe(
-      "En VPO previa se consideró no apto por: Glucosa descontrolada. Se cumplió con lo solicitado. Se solicita revaloración preoperatoria.",
+      "Revaloración preoperatoria. En VPO previa se consideró no apto por: Glucosa descontrolada. Se cumplió con lo solicitado.",
     );
     expect(redaccionDelHilo({ tipo: "vpo", descripcion: null }, r)?.para).toBe(
-      "Medicina Interna · valoración preoperatoria",
+      "Medicina Interna · revaloración preoperatoria",
     );
+    expect(
+      redaccionDelHilo({ tipo: "vpa", descripcion: null }, { ...r, madreTipo: "vpa" })?.para,
+    ).toBe("Anestesiología · revaloración preanestésica");
+    expect(
+      redaccionDelHilo({ tipo: "vpo", descripcion: null }, { ...r, quien: "Cardiología" })?.para,
+    ).toBe("Cardiología · revaloración preoperatoria");
+  });
+
+  it("«Pedir revaloración» (30 días): la hoja dice la previa y el motivo", () => {
+    const r: NodoHilo = {
+      ...madre,
+      fase: "revalorar",
+      espera: [],
+      vueltas: [],
+      ultima: null,
+      revaloracion: {
+        motivo: "Cumplió 30 días",
+        fechaPrevia: "2026-11-02",
+        resultadoPrevio: "apto",
+        en: AHORA,
+        porId: "r1",
+      },
+    };
+    expect(redaccionRevaloracion(r).motivo).toBe(
+      "Revaloración preoperatoria. VPO previa: apto (2 nov). Motivo: Cumplió 30 días.",
+    );
+  });
+
+  it("lee la pregunta viva, lo compartible, lo reciente y la estancia anterior (0469)", () => {
+    const h2 = hilosDeValoracion({
+      ...crudo,
+      nodos: [
+        {
+          ...crudo.nodos[0],
+          fase: "no_se_pudo",
+          decision: {
+            decision_id: "d1",
+            sobre: "no_se_pudo",
+            a_jefatura: false,
+            en: "2026-12-03T12:00:00Z",
+            hijo: {
+              pendiente_id: "eco",
+              tipo: "estudio_gabinete",
+              descripcion: "Ecocardiograma",
+              nota: "No hay en la unidad",
+            },
+          },
+          compartibles: [
+            { pendiente_id: "bh", tipo: "lab_especial", descripcion: "Biometría", de: "vpa" },
+            { pendiente_id: "x" },
+          ],
+        },
+      ],
+      decisiones_recientes: [
+        {
+          decision_id: "d0",
+          estancia_id: "e",
+          tipo: "vpo",
+          sobre: "no_candidato",
+          decision: "se_opera_con_riesgo",
+          nota: "Acepta el riesgo",
+          en: AHORA,
+          por_id: "j",
+        },
+        { decision_id: "d9", estancia_id: "e", decision: "inventada" },
+      ],
+      anteriores: [
+        {
+          estancia_id: "e",
+          tipo: "vpo",
+          estancia_anterior_id: "e0",
+          egreso_en: "2026-11-20T10:00:00Z",
+          valoracion: { resultado: "apto", fecha: "2026-11-10", valoro: "Medicina interna" },
+        },
+      ],
+    });
+    const m = h2.nodos.get("m")!;
+    expect(m.decision?.hijo?.descripcion).toBe("Ecocardiograma");
+    expect(textoHilo(m)).toBe("VPO: no se pudo ecocardiograma");
+    expect(detalleHilo(m)).toBe("No hay en la unidad");
+    expect(enEsperaDelHilo(m)).toBe(true);
+    expect(detalleHilo({ ...m, decision: { ...m.decision!, aJefatura: true } })).toBe(
+      "Lo decide la jefatura · No hay en la unidad",
+    );
+    expect(m.compartibles).toEqual([
+      { pendienteId: "bh", tipo: "lab_especial", descripcion: "Biometría", de: "vpa" },
+    ]);
+    expect(h2.decisionesRecientes?.get("e")?.map((d) => d.decision)).toEqual([
+      "se_opera_con_riesgo",
+    ]);
+    expect(h2.anteriores?.get("e")?.[0]).toMatchObject({ resultado: "apto", fecha: "2026-11-10" });
   });
 
   it("cuando pasa a Cardiología la 4-30-200 va para Cardiología", () => {

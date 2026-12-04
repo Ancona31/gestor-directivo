@@ -298,6 +298,25 @@ begin
     ('app.hilo_respuesta(public.valoracion_vueltas, jsonb)', '{}'),
     ('app.hilo_contestar_solicitud(uuid)', '{}'),
     ('app.hilo_ultima(uuid)', '{}'),
+    -- 0467–0469: cierre del flujo de valoraciones.
+    ('app.fn_decidir_no_candidato(uuid, text, text, text, uuid)', '{authenticated}'),
+    ('app.fn_decidir_no_se_pudo(uuid, text, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_decision(uuid)', '{authenticated}'),
+    ('app.fn_pedir_revaloracion(uuid, public.tipo_valoracion, text, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_pedir_revaloracion(uuid)', '{authenticated}'),
+    ('app.fn_ya_en_condiciones(uuid, text, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_en_condiciones(uuid)', '{authenticated}'),
+    ('app.fn_todavia_no_en_condiciones(uuid, jsonb)', '{authenticated}'),
+    -- Invocadora: la RLS de quien lee decide (como censo_valoracion_vigente).
+    ('app.urgencia_de(uuid)', '{authenticated,service_role}'),
+    ('app.hilo_linaje(uuid)', '{}'),
+    ('app.hilo_vuelta_madre(public.pendientes)', '{}'),
+    ('app.hilo_decision_de(uuid)', '{}'),
+    ('app.hilo_no_se_pudo(public.pendientes)', '{}'),
+    ('app.hilo_decision_json(public.pendientes)', '{}'),
+    ('app.hilo_decision_respuesta(public.valoracion_decisiones, jsonb)', '{}'),
+    ('app.hilo_tomar_madre(uuid, uuid)', '{}'),
+    ('app.no_apto_vigente(public.estancias)', '{}'),
     ('app.fn_crear_pendiente(uuid, public.tipo_pendiente, text, jsonb)', '{authenticated}'),
     ('app.fn_resolver_pendiente(uuid, text)', '{authenticated}'),
     ('app.fn_cancelar_pendiente(uuid, text)', '{authenticated}'),
@@ -556,6 +575,13 @@ begin
     -- Programar sin pregunta: «Algo lo detiene» (0451).
     ('app.fn_detener_programar(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_quitar_detencion(uuid)', '{authenticated}'),
+    -- Pase de visita: «Visto», su «Deshacer» y la lectura del pase (0480).
+    ('app.fn_pase_visto(uuid, text, uuid)', '{authenticated}'),
+    ('app.fn_pase_anular_visto(uuid)', '{authenticated}'),
+    ('app.pase_de_visita()', '{authenticated}'),
+    ('app.pase_de_visita_en(timestamptz)', '{}'),
+    ('app.pase_vistos_de(uuid)', '{authenticated}'),
+    ('app.pase_visto_solo_anular()', '{}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
     ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),

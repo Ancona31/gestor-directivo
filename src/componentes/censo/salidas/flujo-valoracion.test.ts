@@ -5,6 +5,7 @@ import {
   pasosValoracion,
   pedidosDe,
   planContesto,
+  planDecidir,
   planNoApto,
   textoPedido,
   type ContextoValoracion,
@@ -30,6 +31,7 @@ describe("embudo «No apto» (entrega 3)", () => {
     expect(ids({}, interna)).toEqual(["motivo", "sigue"]);
     expect(ids({ motivo: "Glucosa descontrolada", sigue: "revalora" }, interna)).toEqual([
       "motivo",
+      "motivo_dato",
       "sigue",
       "que",
     ]);
@@ -38,7 +40,17 @@ describe("embudo «No apto» (entrega 3)", () => {
         { motivo: OTRA, sigue: "revalora", que: "laboratorios,estudio", est: "especial" },
         interna,
       ),
-    ).toEqual(["motivo", "motivo_txt", "sigue", "que", "lab", "est", "est_txt", "est_fmt"]);
+    ).toEqual([
+      "motivo",
+      "motivo_txt",
+      "motivo_dato",
+      "sigue",
+      "que",
+      "lab",
+      "est",
+      "est_txt",
+      "est_fmt",
+    ]);
   });
 
   it("la VPA no se pasa a otro servicio: siempre la revalora Anestesiología", () => {
@@ -80,7 +92,7 @@ describe("embudo «No apto» (entrega 3)", () => {
       serv: "Cardiología",
     };
     // Con Cardiología no se pregunta «¿pidió algo más?»: la valoración ya no es de interna.
-    expect(ids(a, interna)).toEqual(["motivo", "sigue", "serv"]);
+    expect(ids(a, interna)).toEqual(["motivo", "motivo_dato", "sigue", "serv"]);
     expect(planNoApto(a)).toMatchObject({
       siguiente: "pasa_a_otro_servicio",
       pasaA: "Cardiología",
@@ -101,7 +113,16 @@ describe("embudo «No apto» (entrega 3)", () => {
       est: "rx",
       est_rx: "Tele de tórax",
     };
-    expect(ids(a, interna)).toEqual(["motivo", "sigue", "serv", "mas", "que", "est", "est_rx"]);
+    expect(ids(a, interna)).toEqual([
+      "motivo",
+      "motivo_dato",
+      "sigue",
+      "serv",
+      "mas",
+      "que",
+      "est",
+      "est_rx",
+    ]);
     expect(planNoApto(a).pedidos).toEqual([
       { que: "estudio", estudio: "rx", texto: "Tele de tórax" },
     ]);
@@ -180,5 +201,88 @@ describe("«Agregar algo que pidieron»", () => {
       "Nace: Revisar si ya está en condiciones",
       "La VPO espera también esto antes de la revaloración.",
     ]);
+  });
+});
+
+describe("cierre (entregas 5 y 7): decisiones y bordes", () => {
+  it("«No apto»: el dato que lo completa es opcional y se suma al motivo", () => {
+    expect(planNoApto({ motivo: "Glucosa descontrolada", motivo_dato: "286 mg/dL" }).motivo).toBe(
+      "Glucosa descontrolada, 286 mg/dL",
+    );
+    expect(planNoApto({ motivo: "Glucosa descontrolada" }).motivo).toBe("Glucosa descontrolada");
+  });
+
+  it("«Pidió algo más y ya no vuelve»: pregunta (opcional) si dejó recomendaciones", () => {
+    const c: ContextoValoracion = { ...interna, modo: "contesto", quien: "Neumología" };
+    const a: Respuestas = { resp: "pidio_y_no_vuelve", que: "laboratorios", lab: "Gasometría" };
+    const recs = pasosValoracion(a, c).find((p) => p.id === "recs");
+    expect(recs?.pregunta).toBe("¿Dejó recomendaciones?");
+    expect(planContesto({ ...a, recs: "Inspirometría incentiva" })).toMatchObject({
+      respuesta: "pidio_y_no_vuelve",
+      texto: "Inspirometría incentiva",
+    });
+    // «Pidió algo y vuelve»: las recomendaciones las dará al revalorar.
+    expect(planContesto({ resp: "pidio_y_vuelve", recs: "x" }).texto).toBeUndefined();
+  });
+
+  it("«¿Qué se decide con este paciente?»: tres salidas; la VPO pide quién da la otra opinión", () => {
+    const c: ContextoValoracion = {
+      ...interna,
+      modo: "decidir",
+      noCandidato: { quien: "Medicina interna", motivo: "Cardiopatía descompensada" },
+    };
+    const [dec] = pasosValoracion({}, c);
+    expect(dec!.opciones!.map((o) => o.valor)).toEqual([
+      "se_va_sin_operarse",
+      "otra_opinion",
+      "se_opera_con_riesgo",
+    ]);
+    expect(ids({ dec: "otra_opinion" }, c)).toEqual(["dec", "pasa"]);
+    expect(planDecidir({ dec: "otra_opinion", pasa: "Cardiología" }, c)).toEqual({
+      decision: "otra_opinion",
+      nota: undefined,
+      pasaA: "Cardiología",
+    });
+    // VPA: la otra opinión es de Anestesiología (no se pregunta).
+    const vpa = { ...anestesia, modo: "decidir" as const };
+    expect(ids({ dec: "otra_opinion" }, vpa)).toEqual(["dec"]);
+    expect(planDecidir({ dec: "otra_opinion" }, vpa).pasaA).toBe("Anestesiología");
+  });
+
+  it("«Se opera aceptando el riesgo»: la nota es obligatoria y entra como urgencia", () => {
+    const c: ContextoValoracion = { ...interna, modo: "decidir" };
+    const nota = pasosValoracion({ dec: "se_opera_con_riesgo" }, c).find((p) => p.id === "nota");
+    expect(nota?.entrada?.opcional).toBeFalsy();
+    expect(planDecidir({ dec: "se_opera_con_riesgo", nota: " Fractura inestable " }, c)).toEqual({
+      decision: "se_opera_con_riesgo",
+      nota: "Fractura inestable",
+      pasaA: undefined,
+    });
+    expect(loQueVaAPasar({ dec: "se_opera_con_riesgo" }, c).join(" ")).toMatch(/urgencia/);
+    // «Se va sin operarse»: la nota es opcional.
+    const nota2 = pasosValoracion({ dec: "se_va_sin_operarse" }, c).find((p) => p.id === "nota");
+    expect(nota2?.entrada?.opcional).toBe(true);
+  });
+
+  it("«No se pudo»: el jefe no se ofrece «Que decida el jefe» a sí mismo", () => {
+    const c: ContextoValoracion = {
+      ...interna,
+      modo: "no_se_pudo",
+      noSePudo: { que: "Ecocardiograma", nota: "No hay ecocardiografista" },
+    };
+    const [p] = pasosValoracion({}, c);
+    expect(p!.pregunta).toBe("No se pudo: ecocardiograma. ¿Qué hacemos?");
+    expect(p!.opciones!.map((o) => o.valor)).toEqual(["otra_forma", "revalorar_asi", "jefe"]);
+    const [pj] = pasosValoracion({}, { ...c, esJefe: true });
+    expect(pj!.opciones!.map((o) => o.valor)).toEqual(["otra_forma", "revalorar_asi"]);
+    expect(loQueVaAPasar({ nsp: "otra_forma" }, c)[0]).toBe(
+      "Nace: Otra unidad: Ecocardiograma · 4-30-8",
+    );
+  });
+
+  it("«Todavía no está en condiciones»: pregunta qué falta y vuelve a «en espera»", () => {
+    const c: ContextoValoracion = { ...interna, modo: "todavia_no" };
+    expect(ids({}, c)[0]).toBe("que");
+    expect(loQueVaAPasar({ que: "condiciones" }, c).at(-1)).toMatch(/vuelve a «en espera»/);
   });
 });

@@ -304,7 +304,9 @@ test.describe("escritorio", () => {
     await abrirSeccion(page, "les-falta");
     const cond = page.getByRole("region", { name: "Les falta algo" });
     const c1 = cond.locator(`[data-le-falta="${e.leFalta.estanciaId}"]`);
-    await expect(c1).toContainText("Falta: Valoración por otro servicio");
+    // Entrega 6: el renglón dice quién tiene la pelota y, debajo, qué es.
+    await expect(c1.locator("[data-pelota]")).toHaveText("Falta que pidamos");
+    await expect(c1).toContainText(`${e.leFalta.nombre} · Valoración por otro servicio`);
     await expect(c1.locator("[data-alerta]")).toHaveText("hace 4 días");
     await expect(cond).toContainText("Laboratorios vencidos: Hb, TP, plaquetas (más de 30 días)");
     // Del que más lleva al más reciente.

@@ -7,6 +7,7 @@
 import { HORAS_SOLICITUD_ATORADA, solicitudAtorada } from "../censo/ciclo";
 import type { FilaCenso } from "../censo/fila";
 import { estadoProgramar } from "../censo/recomendaciones";
+import type { PelotaHilo } from "../censo/hilo";
 import { armar, plural, vacia, type ResumenSeccion } from "./linea";
 
 // ── Les falta algo ────────────────────────────────────────────────────────────
@@ -18,6 +19,8 @@ export interface RenglonLesFalta {
   atorada: boolean;
   /** Lo que lo detiene pasa del umbral de pendientes antiguos (naranja adentro). */
   enAlerta: boolean;
+  /** Quién tiene la pelota (entrega 6, `pelotaDelPaciente`); la lista se agrupa por ella. */
+  pelota?: PelotaHilo;
 }
 
 /**
@@ -27,7 +30,7 @@ export interface RenglonLesFalta {
  * pendientes es una solicitud sin recabar hace `horas` o más (`solicitudAtorada`).
  */
 export function renglonesLesFalta(
-  lesFalta: readonly { estanciaId: string; faltanteEnAlerta: boolean }[],
+  lesFalta: readonly { estanciaId: string; faltanteEnAlerta: boolean; pelota?: PelotaHilo }[],
   filaDe: (estanciaId: string) => Pick<FilaCenso, "programar" | "pendientes"> | null | undefined,
   ahora: string,
   horas: number = HORAS_SOLICITUD_ATORADA,
@@ -39,13 +42,15 @@ export function renglonesLesFalta(
       pasos: f?.programar ? Math.max(1, estadoProgramar(f.programar).falta.length) : 1,
       atorada: Boolean(f?.pendientes.some((x) => solicitudAtorada(x, instante, horas))),
       enAlerta: r.faltanteEnAlerta,
+      ...(r.pelota ? { pelota: r.pelota } : {}),
     };
   });
 }
 
 /**
- * «3 a un solo paso · 2 pasan del límite»; rojo si alguno tiene una solicitud sin recabar hace más
- * de 12 h (mientras no exista «la pelota» de las valoraciones, entrega 6).
+ * «1 espera decisión de jefatura · 3 a un solo paso · 2 pasan del límite»; rojo si alguno tiene una
+ * solicitud sin recabar hace más de 12 h. Con la pelota (entrega 6), lo que espera al jefe va primero:
+ * es lo único que nadie más del piso puede destrabar.
  */
 export function resumenLesFalta(
   renglones: readonly RenglonLesFalta[],
@@ -57,7 +62,9 @@ export function resumenLesFalta(
   const unPaso = renglones.filter((r) => r.pasos === 1).length;
   const enAlerta = renglones.filter((r) => r.enAlerta).length;
   const rojas = atorados ? [`${atorados} sin recabar hace más de ${horasAtorada} h`] : [];
+  const jefatura = renglones.filter((r) => r.pelota === "jefatura").length;
   const grises = [
+    jefatura ? `${jefatura} ${jefatura === 1 ? "espera" : "esperan"} decisión de jefatura` : null,
     unPaso ? `${unPaso} a un solo paso` : null,
     enAlerta ? `${plural(enAlerta, "pasa", "pasan")} del límite` : null,
   ].filter((x): x is string => Boolean(x));

@@ -16,8 +16,11 @@
 import { haceCuanto } from "./antiguedad";
 import type { TipoPendiente } from "./tipos";
 
-/** Fase de un nodo del hilo (la madre o una interconsulta que valora). */
-export type FaseHilo = "pedir" | "revisar" | "espera" | "revalorar" | "jefatura";
+/**
+ * Fase de un nodo del hilo (la madre o una interconsulta que valora). `no_se_pudo` (0467): algo que
+ * pidió se cerró «Ya no aplica» y hay que decidir qué hacemos.
+ */
+export type FaseHilo = "pedir" | "revisar" | "espera" | "revalorar" | "jefatura" | "no_se_pudo";
 
 /** Quién tiene la pelota (para medir tiempos en la entrega 6). */
 export type PelotaHilo = "residente" | "interconsultante" | "estudio" | "paciente" | "jefatura";
@@ -48,6 +51,46 @@ export interface EsperaHilo {
   nivel: number;
 }
 
+/**
+ * La pregunta viva de una madre (0467–0469): «¿Qué se decide con este paciente?» (no es candidato:
+ * solo la jefatura) o «No se pudo: … ¿Qué hacemos?» (el residente, o la jefatura si se le pasó).
+ */
+export interface DecisionHilo {
+  decisionId: string;
+  sobre: "no_candidato" | "no_se_pudo";
+  /** Ya es de la jefatura (no es candidato siempre; no se pudo si «Que decida el jefe»). */
+  aJefatura: boolean;
+  /** Desde cuándo espera (o desde que se le pasó al jefe). */
+  en: string;
+  /** Quién dijo «no es candidato» y por qué. */
+  quien: string | null;
+  motivo: string | null;
+  /** Lo que no se pudo (y la nota con que se cerró). */
+  hijo: {
+    pendienteId: string;
+    tipo: TipoPendiente;
+    descripcion: string | null;
+    nota: string | null;
+  } | null;
+}
+
+/** Nació de «Pedir revaloración» (aviso de los 30 días o «cambió algo»). */
+export interface RevaloracionPedida {
+  motivo: string | null;
+  fechaPrevia: string | null;
+  resultadoPrevio: string | null;
+  en: string;
+  porId: string | null;
+}
+
+/** Lo que la otra valoración ya pidió y sigue abierto: cuenta para las dos. */
+export interface Compartible {
+  pendienteId: string;
+  tipo: TipoPendiente;
+  descripcion: string | null;
+  de: "vpo" | "vpa";
+}
+
 export interface NodoHilo {
   pendienteId: string;
   estanciaId: string;
@@ -75,6 +118,12 @@ export interface NodoHilo {
   /** Interconsulta que valora (nació de «Pidió valoración por otro servicio»). */
   valora: boolean;
   nacioEn: string | null;
+  /** Solo la madre (0469): la pregunta viva, si hay. */
+  decision?: DecisionHilo | null;
+  /** Solo la madre (0469): si nació de «Pedir revaloración». */
+  revaloracion?: RevaloracionPedida | null;
+  /** Solo la madre (0469): lo que ya pidió la otra valoración. */
+  compartibles?: Compartible[];
 }
 
 export interface RecomendacionServicio {
@@ -85,17 +134,70 @@ export interface RecomendacionServicio {
   texto: string;
   en: string;
   vueltaId: string;
+  /** «Por mi parte se puede operar» o «pidió algo más y ya no vuelve» (0469: no se pierden). */
+  respuesta?: "sin_pendientes" | "pidio_y_no_vuelve";
+}
+
+export type DecisionTomada =
+  "se_va_sin_operarse" | "otra_opinion" | "se_opera_con_riesgo" | "otra_forma" | "revalorar_asi";
+
+/** Una decisión de los últimos 10 minutos (para «Deshacer», aunque la madre ya se cerró). */
+export interface DecisionReciente {
+  decisionId: string;
+  estanciaId: string;
+  tipo: "vpo" | "vpa";
+  sobre: "no_candidato" | "no_se_pudo";
+  decision: DecisionTomada;
+  nota: string | null;
+  pasaA: string | null;
+  en: string;
+  porId: string | null;
+}
+
+/** Reingreso: la valoración vigente de la estancia anterior del mismo paciente (referencia). */
+export interface ValoracionAnterior {
+  estanciaId: string;
+  tipo: "vpo" | "vpa";
+  estanciaAnteriorId: string;
+  egresoEn: string | null;
+  resultado: string;
+  fecha: string;
+  valoro: string | null;
+  nota: string | null;
 }
 
 export interface HilosDeValoracion {
   nodos: Map<string, NodoHilo>;
   /** Por estancia. */
   recomendaciones: Map<string, RecomendacionServicio[]>;
+  /** Por estancia (0469). */
+  decisionesRecientes?: Map<string, DecisionReciente[]>;
+  /** Por estancia (0469). */
+  anteriores?: Map<string, ValoracionAnterior[]>;
 }
 
-export const SIN_HILOS: HilosDeValoracion = { nodos: new Map(), recomendaciones: new Map() };
+export const SIN_HILOS: HilosDeValoracion = {
+  nodos: new Map(),
+  recomendaciones: new Map(),
+  decisionesRecientes: new Map(),
+  anteriores: new Map(),
+};
 
-const FASES: readonly FaseHilo[] = ["pedir", "revisar", "espera", "revalorar", "jefatura"];
+const FASES: readonly FaseHilo[] = [
+  "pedir",
+  "revisar",
+  "espera",
+  "revalorar",
+  "jefatura",
+  "no_se_pudo",
+];
+const DECISIONES: readonly DecisionTomada[] = [
+  "se_va_sin_operarse",
+  "otra_opinion",
+  "se_opera_con_riesgo",
+  "otra_forma",
+  "revalorar_asi",
+];
 const PELOTAS: readonly PelotaHilo[] = [
   "residente",
   "interconsultante",
@@ -153,11 +255,79 @@ function esperas(x: unknown): EsperaHilo[] {
   return out;
 }
 
+function decisionHilo(x: unknown): DecisionHilo | null {
+  if (!x || typeof x !== "object") return null;
+  const d = x as Record<string, unknown>;
+  const sobre = de(d.sobre, ["no_candidato", "no_se_pudo"] as const);
+  const id = texto(d.decision_id);
+  const en = texto(d.en);
+  if (!sobre || !id || !en) return null;
+  const h = d.hijo as Record<string, unknown> | null | undefined;
+  return {
+    decisionId: id,
+    sobre,
+    aJefatura: d.a_jefatura === true,
+    en,
+    quien: texto(d.quien),
+    motivo: texto(d.motivo),
+    hijo:
+      h && typeof h.pendiente_id === "string" && typeof h.tipo === "string"
+        ? {
+            pendienteId: h.pendiente_id,
+            tipo: h.tipo as TipoPendiente,
+            descripcion: texto(h.descripcion),
+            nota: texto(h.nota),
+          }
+        : null,
+  };
+}
+
+function revaloracionPedida(x: unknown): RevaloracionPedida | null {
+  if (!x || typeof x !== "object") return null;
+  const r = x as Record<string, unknown>;
+  const en = texto(r.en);
+  if (!en) return null;
+  return {
+    motivo: texto(r.motivo),
+    fechaPrevia: texto(r.fecha_previa),
+    resultadoPrevio: texto(r.resultado_previo),
+    en,
+    porId: texto(r.por_id),
+  };
+}
+
+function compartibles(x: unknown): Compartible[] {
+  if (!Array.isArray(x)) return [];
+  const out: Compartible[] = [];
+  for (const y of x) {
+    if (!y || typeof y !== "object") continue;
+    const c = y as Record<string, unknown>;
+    const deTipo = de(c.de, ["vpo", "vpa"] as const);
+    if (typeof c.pendiente_id !== "string" || typeof c.tipo !== "string" || !deTipo) continue;
+    out.push({
+      pendienteId: c.pendiente_id,
+      tipo: c.tipo as TipoPendiente,
+      descripcion: texto(c.descripcion),
+      de: deTipo,
+    });
+  }
+  return out.sort((a, b) => textoEsperaHilo(a).localeCompare(textoEsperaHilo(b), "es"));
+}
+
+function agregar<T>(m: Map<string, T[]>, clave: string, v: T) {
+  const lista = m.get(clave) ?? [];
+  lista.push(v);
+  m.set(clave, lista);
+}
+
 /** Lo que devuelve `app.hilos_de_valoracion()`; lo malformado se descarta. Nunca falla. */
 export function hilosDeValoracion(entrada: unknown): HilosDeValoracion {
   const nodos = new Map<string, NodoHilo>();
   const recomendaciones = new Map<string, RecomendacionServicio[]>();
-  if (!entrada || typeof entrada !== "object") return { nodos, recomendaciones };
+  const decisionesRecientes = new Map<string, DecisionReciente[]>();
+  const anteriores = new Map<string, ValoracionAnterior[]>();
+  if (!entrada || typeof entrada !== "object")
+    return { nodos, recomendaciones, decisionesRecientes, anteriores };
   const crudo = entrada as Record<string, unknown>;
   for (const x of Array.isArray(crudo.nodos) ? crudo.nodos : []) {
     if (!x || typeof x !== "object") continue;
@@ -194,6 +364,9 @@ export function hilosDeValoracion(entrada: unknown): HilosDeValoracion {
       pedidoPor: texto(n.pedido_por),
       valora: n.valora === true,
       nacioEn: texto(n.nacio_en),
+      decision: decisionHilo(n.decision),
+      revaloracion: revaloracionPedida(n.revaloracion),
+      compartibles: compartibles(n.compartibles),
     });
   }
   for (const x of Array.isArray(crudo.recomendaciones) ? crudo.recomendaciones : []) {
@@ -210,18 +383,65 @@ export function hilosDeValoracion(entrada: unknown): HilosDeValoracion {
       typeof r.vuelta_id !== "string"
     )
       continue;
-    const lista = recomendaciones.get(r.estancia_id) ?? [];
-    lista.push({
+    agregar(recomendaciones, r.estancia_id, {
       estanciaId: r.estancia_id,
       tipo,
       quien,
       texto: t,
       en: texto(r.en) ?? "",
       vueltaId: r.vuelta_id,
+      respuesta:
+        de(r.respuesta, ["sin_pendientes", "pidio_y_no_vuelve"] as const) ?? "sin_pendientes",
     });
-    recomendaciones.set(r.estancia_id, lista);
   }
-  return { nodos, recomendaciones };
+  for (const x of Array.isArray(crudo.decisiones_recientes) ? crudo.decisiones_recientes : []) {
+    if (!x || typeof x !== "object") continue;
+    const d = x as Record<string, unknown>;
+    const tipo = de(d.tipo, ["vpo", "vpa"] as const);
+    const sobre = de(d.sobre, ["no_candidato", "no_se_pudo"] as const);
+    const decision = de(d.decision, DECISIONES);
+    const id = texto(d.decision_id);
+    const en = texto(d.en);
+    if (typeof d.estancia_id !== "string" || !tipo || !sobre || !decision || !id || !en) continue;
+    agregar(decisionesRecientes, d.estancia_id, {
+      decisionId: id,
+      estanciaId: d.estancia_id,
+      tipo,
+      sobre,
+      decision,
+      nota: texto(d.nota),
+      pasaA: texto(d.pasa_a),
+      en,
+      porId: texto(d.por_id),
+    });
+  }
+  for (const x of Array.isArray(crudo.anteriores) ? crudo.anteriores : []) {
+    if (!x || typeof x !== "object") continue;
+    const a = x as Record<string, unknown>;
+    const tipo = de(a.tipo, ["vpo", "vpa"] as const);
+    const v = a.valoracion as Record<string, unknown> | null | undefined;
+    const resultado = texto(v?.resultado);
+    const fecha = texto(v?.fecha);
+    if (
+      typeof a.estancia_id !== "string" ||
+      typeof a.estancia_anterior_id !== "string" ||
+      !tipo ||
+      !resultado ||
+      !fecha
+    )
+      continue;
+    agregar(anteriores, a.estancia_id, {
+      estanciaId: a.estancia_id,
+      tipo,
+      estanciaAnteriorId: a.estancia_anterior_id,
+      egresoEn: texto(a.egreso_en),
+      resultado,
+      fecha,
+      valoro: texto(v?.valoro),
+      nota: texto(v?.nota),
+    });
+  }
+  return { nodos, recomendaciones, decisionesRecientes, anteriores };
 }
 
 /** «VPO» · «VPA». */
@@ -272,6 +492,10 @@ export function textoHilo(n: NodoHilo): string | null {
         return `Solicitar revaloración a ${n.quien} (${sig})`;
       case "jefatura":
         return `${sig}: no es candidato a cirugía · decisión de jefatura`;
+      case "no_se_pudo": {
+        const h = n.decision?.hijo;
+        return h ? `${sig}: no se pudo ${minuscula(textoEsperaHilo(h))}` : `${sig}: no se pudo`;
+      }
       default:
         return null;
     }
@@ -308,7 +532,18 @@ export function detalleHilo(n: NodoHilo): string | null {
   if (n.fase === "espera" && u?.respuesta === "no_apto")
     return `No apto: ${u.motivo ?? "sin motivo"} · ${u.quien}`;
   if (n.fase === "jefatura" && u?.motivo) return u.motivo;
+  if (n.fase === "no_se_pudo") {
+    const nota = n.decision?.hijo?.nota ?? null;
+    return n.decision?.aJefatura
+      ? `Lo decide la jefatura${nota ? ` · ${nota}` : ""}`
+      : (nota ?? "¿Qué hacemos?");
+  }
   return null;
+}
+
+/** «Ecocardiograma» → «ecocardiograma» (sin tocar siglas: «BH», «VPO»). */
+export function minuscula(t: string): string {
+  return /^[A-ZÁÉÍÓÚÑ][a-záéíóúñü]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
 }
 
 /** La leyenda de lo que cuelga del hilo, junto a su texto: «Para la VPO». */
@@ -357,22 +592,60 @@ export function puedeDeshacerVuelta(
  * Redacción de la 4-30-200 de una revaloración: para quién (el dueño) y el motivo, con lo que se
  * hizo de lo que pidió. Lo arma Argus; el residente solo la revisa.
  */
-export function redaccionRevaloracion(n: Pick<NodoHilo, "madreTipo" | "quien" | "vueltas">): {
+export function redaccionRevaloracion(
+  n: Pick<NodoHilo, "madreTipo" | "quien" | "vueltas"> & Partial<Pick<NodoHilo, "revaloracion">>,
+): {
   para: string;
   motivo: string;
 } {
   const ultimaNoApto = [...n.vueltas].reverse().find((v) => v.respuesta === "no_apto");
   const sig = siglasValoracion(n.madreTipo);
+  // Decisión del 3 dic (d): la hoja dice «Revaloración preoperatoria/preanestésica» de entrada.
+  const titulo = `Revaloración ${n.madreTipo === "vpo" ? "preoperatoria" : "preanestésica"}.`;
+  const r = n.revaloracion;
+  if (!ultimaNoApto && r) {
+    const previa = r.resultadoPrevio
+      ? `${sig} previa: ${r.resultadoPrevio === "apto_con_recomendaciones" ? "apto con recomendaciones" : r.resultadoPrevio.replace(/_/g, " ")}${r.fechaPrevia ? ` (${diaYMes(r.fechaPrevia)})` : ""}.`
+      : null;
+    return {
+      para: n.quien,
+      motivo: [titulo, previa, r.motivo ? `Motivo: ${r.motivo.replace(/\.$/, "")}.` : null]
+        .filter(Boolean)
+        .join(" "),
+    };
+  }
   const motivo = [
+    titulo,
     ultimaNoApto
       ? `En ${sig} previa se consideró no apto${ultimaNoApto.motivo ? ` por: ${ultimaNoApto.motivo.replace(/\.$/, "")}` : ""}.`
       : null,
     "Se cumplió con lo solicitado.",
-    `Se solicita revaloración ${n.madreTipo === "vpo" ? "preoperatoria" : "preanestésica"}.`,
   ]
     .filter(Boolean)
     .join(" ");
   return { para: n.quien, motivo };
+}
+
+const MESES_CORTOS = [
+  "ene",
+  "feb",
+  "mar",
+  "abr",
+  "may",
+  "jun",
+  "jul",
+  "ago",
+  "sep",
+  "oct",
+  "nov",
+  "dic",
+];
+
+/** AAAA-MM-DD → «3 dic». */
+function diaYMes(fecha: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(fecha);
+  if (!m) return fecha;
+  return `${Number(m[3])} ${MESES_CORTOS[Number(m[2]) - 1]}`;
 }
 
 /** Una vuelta del hilo, en una línea: «Medicina interna · pasó a Cardiología · Soplo sistólico». */
@@ -392,9 +665,12 @@ export function textoVuelta(v: VueltaHilo): string {
   return [v.quien, que, v.motivo].filter(Boolean).join(" · ");
 }
 
-/** La madre (o la interconsulta) espera o la decide la jefatura: no se imprime ni se palomea. */
+/**
+ * La madre (o la interconsulta) espera, la decide la jefatura o falta decidir qué hacemos con lo que
+ * no se pudo: no se imprime ni se palomea.
+ */
 export function enEsperaDelHilo(n: Pick<NodoHilo, "fase"> | null | undefined): boolean {
-  return n?.fase === "espera" || n?.fase === "jefatura";
+  return n?.fase === "espera" || n?.fase === "jefatura" || n?.fase === "no_se_pudo";
 }
 
 /**
@@ -437,7 +713,14 @@ export function redaccionDelHilo(
         : /interna/i.test(n.quien)
           ? "Medicina Interna · valoración preoperatoria"
           : n.quien;
-    if (n.fase === "revalorar") return { para, motivo: redaccionRevaloracion(n).motivo };
+    if (n.fase === "revalorar")
+      return {
+        // «Para ser atendido por»: también dice que es revaloración (decisión del 3 dic, d).
+        para: para.includes("·")
+          ? para.replace(/· valoración (preoperatoria|preanestésica)$/, "· revaloración $1")
+          : `${para} · revaloración preoperatoria`,
+        motivo: redaccionRevaloracion(n).motivo,
+      };
     if (n.fase === "pedir" && para !== "Medicina Interna · valoración preoperatoria") {
       // Pasó de dueño (Cardiología): la hoja dice por qué la pidió el anterior.
       const u = n.ultima?.pasaA ? n.ultima : null;
