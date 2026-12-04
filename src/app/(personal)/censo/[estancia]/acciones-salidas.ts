@@ -10,6 +10,8 @@ import {
   pasarAOtroServicio,
   regresarAOrtopedia,
   responderRequiereCirugia,
+  iniciarProtocolo,
+  deshacerInicioProtocolo,
   crearPendiente,
   crearPendienteLibre,
   deshacerEgreso,
@@ -39,7 +41,7 @@ import {
 } from "@/lib/datos/censo";
 import { exigirNombre } from "@/lib/datos/censo/exigir-captura";
 import { clienteServidor } from "@/lib/datos/servidor";
-import { LUGARES_ESPERA } from "@/lib/dominio/censo";
+import { LUGARES_ESPERA, RENGLONES_PROTOCOLO, type RenglonTipo } from "@/lib/dominio/censo";
 import type {
   EsperaCama,
   LugarEspera,
@@ -489,6 +491,40 @@ export async function responderCirugiaAccion(
     const r = await responderRequiereCirugia(c, estanciaId, requiere === true);
     return { estado: r.estado };
   });
+}
+
+/**
+ * «Iniciar protocolo quirúrgico» (0510): nacen los renglones marcados en su primer tiempo y el
+ * paciente entra (o vuelve) al protocolo. Lo ya pedido no se duplica. Idempotente por clave.
+ */
+export async function iniciarProtocoloAccion(
+  estanciaId: string,
+  d: { tipos: string[]; material?: string; clave?: string },
+): Promise<
+  RespuestaSalida<{
+    inicioId: string;
+    pedidos: string[];
+    omitidos: string[];
+    estado: EstadoEstancia;
+  }>
+> {
+  const tipos = [...new Set(d.tipos)].filter((t): t is RenglonTipo =>
+    RENGLONES_PROTOCOLO.includes(t as RenglonTipo),
+  );
+  if (tipos.length !== new Set(d.tipos).size)
+    return { ok: false, codigo: "dato", error: "Hay un renglón que no es del protocolo." };
+  const material = tipos.includes("material_osteosintesis") ? texto(d.material, 300) : undefined;
+  const clave = d.clave && UUID.test(d.clave) ? d.clave : undefined;
+  return conCaptura(estanciaId, (c) => iniciarProtocolo(c, estanciaId, { tipos, material, clave }));
+}
+
+/** «Deshacer» de lo anterior (10 min, quien lo inició o el jefe). */
+export async function deshacerInicioProtocoloAccion(
+  estanciaId: string,
+  inicioId: string,
+): Promise<RespuestaSalida<{ cancelados: number; quedan: number }>> {
+  if (!UUID.test(inicioId)) return { ok: false, codigo: "dato", error: "No válido." };
+  return conCaptura(estanciaId, (c) => deshacerInicioProtocolo(c, inicioId));
 }
 
 const MOTIVOS_DETENCION = ["material", "piel_infeccion", "otro"] as const;

@@ -11,6 +11,7 @@ import {
   type PendienteAntiguo,
   type PendientesAntiguos,
 } from "@/lib/dominio/censo";
+import { TextoCama } from "@/componentes/censo/TextoCama";
 import { ICONO_GRUPO, plural } from "./formato";
 
 /**
@@ -65,9 +66,11 @@ export function RenglonAntiguo({
             className="size-5! rounded-[6px]! [&_svg]:size-3"
           />
         ) : null}
-        <span className="w-11 shrink-0 text-[0.8125rem] text-texto-secundario tabular-nums">
-          {p.cama ?? "—"}
-        </span>
+        <TextoCama
+          cama={p.cama ?? "—"}
+          className="w-11 shrink-0 text-texto-secundario tabular-nums"
+          tamanos={{ normal: "text-[0.8125rem]", media: "text-[11px]", chica: "text-[9.5px]" }}
+        />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{texto}</span>
           <small className="block truncate text-[0.75rem] text-texto-secundario">

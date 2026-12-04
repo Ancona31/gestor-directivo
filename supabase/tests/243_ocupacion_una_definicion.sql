@@ -97,7 +97,7 @@ begin
   perform pg_temp.guardar('propia', pg_temp.ingresar('Propia', '2430000001', '101', interval '10 hours'));
   perform pg_temp.guardar('guardada', pg_temp.ingresar('Guardada', '2430000002', '102', interval '8 hours'));
   perform app.fn_sale_de_unidad(pg_temp.k('guardada'), 'HGZ de prueba', 'estudio', p_guarda_cama => true);
-  perform pg_temp.guardar('catalogo', pg_temp.ingresar('Catalogo', '2430000003', 'PASILLO-3'));
+  perform pg_temp.guardar('catalogo', pg_temp.ingresar('Catalogo', '2430000003', 'PASILLO3'));
   perform pg_temp.guardar('espera', pg_temp.ingresar('Espera', '2430000004'));
   perform pg_temp.guardar('prestada', pg_temp.ingresar('Prestada', '2430000005', 'MI-5', interval '2 hours',
                                                        'otro_servicio', 'Medicina Interna'));

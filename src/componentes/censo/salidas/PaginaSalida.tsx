@@ -11,12 +11,14 @@ import { EstadoVacio, clasesBoton } from "@/componentes/ui";
 import {
   leerCamasLibres,
   leerCensoDelDia,
+  leerProtocoloPropuesto,
   leerServiciosInterconsulta,
   type CensoDelDia,
   type PacienteDelCenso,
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import {
+  accionProtocolo,
   camaAjena,
   formatoDiagnostico,
   fueraSinCama,
@@ -41,6 +43,7 @@ import {
   MarcoSalida,
   type PacienteSalida,
 } from "./EmbudosSalida";
+import { EmbudoIniciarProtocolo } from "./EmbudoIniciarProtocolo";
 import { EmbudoProgramar } from "./EmbudoProgramar";
 import { EmbudoValoracion } from "./EmbudoValoracion";
 import { EmbudoFuera, EmbudoRegreso } from "./EmbudosFuera";
@@ -59,6 +62,7 @@ export type ClaveSalida =
   | "otro-servicio"
   | "regresa"
   | "requiere-cirugia"
+  | "iniciar-protocolo"
   | "programar"
   | "fuera"
   | "regreso"
@@ -406,6 +410,24 @@ async function Cuerpo({
     }
     case "requiere-cirugia":
       return <EmbudoRequiereCirugia p={p} />;
+    case "iniciar-protocolo": {
+      // Lo que ya tiene sale de la base (laboratorios vigentes, valoración apta, ya pedido).
+      let propuesta;
+      try {
+        propuesta = await leerProtocoloPropuesto(cliente, f.estancia_id);
+      } catch {
+        return (
+          <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
+        );
+      }
+      return (
+        <EmbudoIniciarProtocolo
+          p={p}
+          propuesta={propuesta}
+          accion={accionProtocolo({ requiere_protocolo: f.requiere_protocolo, estado: f.estado })}
+        />
+      );
+    }
     case "programar":
       if (!f.programar)
         return (

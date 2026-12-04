@@ -13,6 +13,7 @@
  * desde que entró a recuperación (la base no cruza un cambio de lugar). El aviso usa la misma regla
  * que los pendientes (`pasaDelUmbral`) con su propio umbral, igual para todos los lugares. Puro.
  */
+import { LARGO_MAXIMO_DETALLE_ESPERA } from "./cama";
 import { pasaDelUmbral } from "./antiguedad";
 import type { ConfigCenso } from "./config";
 
@@ -130,7 +131,7 @@ export function partirDetalleUrgencias(detalle: string | null | undefined): {
 /** { tipo: "Camilla", resto: "4" } → «Camilla 4» (sin tipo, el resto). */
 export function unirDetalleUrgencias(tipo: DetalleUrgencias | null, resto: string): string {
   const r = resto.replace(/^\s+/, "");
-  return (tipo ? `${tipo} ${r}` : r).slice(0, 40);
+  return (tipo ? `${tipo} ${r}` : r).slice(0, LARGO_MAXIMO_DETALLE_ESPERA);
 }
 
 /** «en urgencias (Camilla 4)», «en recuperación», «en UCI»: para frases («Espera cama en …»). */

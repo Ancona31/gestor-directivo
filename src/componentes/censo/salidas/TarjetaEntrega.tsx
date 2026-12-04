@@ -22,6 +22,7 @@ import {
 } from "@/lib/dominio/censo";
 import { CLASE_TEXTO_CAMA_AJENA } from "@/app/(personal)/_piso/piezas";
 import { ChipEstado, ESTILO_ESTADO } from "../ChipEstado";
+import { TextoCama } from "../TextoCama";
 import { Recomendaciones } from "../Recomendaciones";
 import { AdjuntosEntrega } from "./AdjuntosEntrega";
 
@@ -117,7 +118,7 @@ export function TarjetaEntrega({
         <span
           data-cama=""
           className={clases(
-            "grid size-12 shrink-0 place-items-center rounded-[14px] text-[15px] font-bold tabular-nums",
+            "grid h-12 max-w-[5.75rem] min-w-12 shrink-0 place-items-center rounded-[14px] px-1 text-[15px] font-bold tabular-nums",
             // La cama de otro servicio ya tiene su color (morado): sobre fondo neutro.
             camaAjena(p) ? "bg-relleno" : TINTADA,
           )}
@@ -131,7 +132,11 @@ export function TarjetaEntrega({
               <span className="mt-0.5 max-w-11 truncate text-[11px]">{p.cama ?? "Sin cama"}</span>
             </span>
           ) : p.cama ? (
-            p.cama
+            // Hasta 8 caracteres (0500): la letra baja con las anchas y el recuadro se ensancha.
+            <TextoCama
+              cama={p.cama}
+              tamanos={{ normal: "text-[15px]", media: "text-[12px]", chica: "text-[10.5px]" }}
+            />
           ) : p.espera_cama ? (
             // Espera cama (0410): «URG», «REC».
             <span className="max-w-11 truncate text-[12px]" title={textoEsperaCama(p.espera_cama)}>

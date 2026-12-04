@@ -964,7 +964,11 @@ export function contenidoInicial<F extends Formato>(
       }) as ContenidoPorFormato[F];
     case "material":
       return sinIndefinidos<ContenidoMaterial>({
-        material: [],
+        // Lo que se escribió al pedirlo (ficha o «Iniciar protocolo quirúrgico», t3), en el primer
+        // renglón del vale; la clave y la cantidad se completan en la hoja.
+        material: pendiente?.descripcion?.trim()
+          ? [{ descripcion: pendiente.descripcion.trim().slice(0, 160) }]
+          : [],
         alternativo: [],
         fecha_cirugia: datos.cirugia?.fecha ?? undefined,
         diagnostico: diagnosticoCirugia(datos) || undefined,

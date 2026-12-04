@@ -422,6 +422,7 @@ export function EmbudoPasos({
             }}
             placeholder={actual.entrada.placeholder}
             mayusculas={actual.entrada.mayusculas}
+            contador={actual.entrada.contador}
             type={
               actual.entrada.tipo === "hora"
                 ? "time"
