@@ -132,25 +132,44 @@ test("con visor de PDF: imprime el PDF del marco en su papel y avisa qué dejar 
       await modal.screenshot({ path: `${dir}/modal-aviso-papel-escritorio-1440.png` });
     }
 
-    // «Imprimir» manda a imprimir el DOCUMENTO PDF del marco, no la página que lo contiene.
-    const marco = modal.locator('iframe[title="Vista previa del censo en PDF"]');
-    await expect(marco).toHaveAttribute("src", /^blob:/);
-    await page.waitForTimeout(500);
+    // «Imprimir» imprime la PÁGINA, pero con solo las hojas del PDF (dibujadas con pdf.js a 300 ppp)
+    // en un contenedor propio y del tamaño de su papel; lo demás se oculta al imprimir (t2-impresion:
+    // `print()` del visor incrustado no hacía nada en Chrome ni Edge).
     await page.evaluate(() => {
-      const w = window as unknown as { __impreso?: string[] };
+      const w = window as unknown as {
+        __impreso?: { hojas: number; ancho: number; css: string }[];
+      };
       w.__impreso = [];
-      window.print = () => void w.__impreso!.push("página");
-      const f = document.querySelector<HTMLIFrameElement>(
-        'iframe[title="Vista previa del censo en PDF"]',
-      )!;
-      f.contentWindow!.print = () => void w.__impreso!.push(`marco:${f.src.split("#")[0]}`);
+      window.print = () => {
+        const imgs = [
+          ...document.querySelectorAll<HTMLImageElement>("div[data-impresion-argus] img"),
+        ];
+        const css = [...document.querySelectorAll("style[data-impresion-argus]")]
+          .map((e) => e.textContent ?? "")
+          .join("");
+        w.__impreso!.push({ hojas: imgs.length, ancho: imgs[0]?.naturalWidth ?? 0, css });
+        window.dispatchEvent(new Event("beforeprint"));
+        window.dispatchEvent(new Event("afterprint"));
+      };
     });
     await modal.locator("[data-imprimir-modal]").click();
-    const impreso = await page.evaluate(
-      () => (window as unknown as { __impreso: string[] }).__impreso,
+    await expect
+      .poll(
+        () => page.evaluate(() => (window as unknown as { __impreso: unknown[] }).__impreso.length),
+        { timeout: 45_000 },
+      )
+      .toBe(1);
+    const [impreso] = await page.evaluate(
+      () =>
+        (window as unknown as { __impreso: { hojas: number; ancho: number; css: string }[] })
+          .__impreso,
     );
-    expect(impreso).toHaveLength(1);
-    expect(impreso[0]).toMatch(/^marco:blob:/);
+    expect(impreso.hojas).toBe(1);
+    // Carta horizontal (11") a 300 ppp.
+    expect(impreso.ancho).toBeGreaterThanOrEqual(3300);
+    expect(impreso.css).toContain("@page { size: 792pt 612pt; margin: 0; }");
+    // Tras imprimir, el contenedor se quita.
+    await expect(page.locator("[data-impresion-argus]")).toHaveCount(0);
 
     // «Entendido»: no vuelve en este navegador…
     await aviso.locator("[data-aviso-papel-entendido]").click();
@@ -217,8 +236,9 @@ test("el papel de la jefatura (0430) es con el que abre el modal", async ({ base
     expect((await primera).postDataJSON()).toMatchObject({ opciones: { papel: "a4" } });
     const modal = await modalListo(page);
     await expect(modal.getByRole("radio", { name: "A4" })).toBeChecked();
-    // Sin visor de PDF no hay diálogo de impresión: se descarga y no hace falta el aviso.
-    await expect(modal.locator("[data-aviso-papel]")).toHaveCount(0);
+    // En escritorio siempre hay diálogo de impresión (también sin visor de PDF; t2-impresion): el
+    // aviso dice qué papel elegir en él, el de la jefatura.
+    await expect(modal.locator("[data-aviso-papel]")).toContainText("A4");
     // Y el GET (sin opciones) también sale en el papel de la jefatura.
     const r = await ctx.request.get("/api/censo/impreso");
     const c = cajaPDF(await r.body());

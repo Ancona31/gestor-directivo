@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
@@ -10,6 +10,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
+import { imprimirFormato } from "./apoyo/impresion";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -251,14 +252,9 @@ test("«Pedir material de osteosíntesis»: un toque lo agrega, imprime su vale 
     { timeout: 45_000 },
   );
   await foto(page, "04-vale-de-material-1280");
-  const boton = hoja.getByRole("button", { name: /^(Imprimir|Descargar)$/ });
-  await expect(boton).toBeEnabled({ timeout: 20_000 });
-  const [descarga] = await Promise.all([page.waitForEvent("download"), boton.click()]);
-  expect(
-    readFileSync((await descarga.path())!)
-      .subarray(0, 5)
-      .toString("latin1"),
-  ).toBe("%PDF-");
+  // «Imprimir» abre el diálogo de impresión; con él abierto se marca sin preguntar (t2-impresion).
+  const pdf = await imprimirFormato(page, hoja);
+  expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
   expect(
     psql(
       `select formato || ' ' || (folio > 0) from public.formatos_emitidos where pendiente_id = '${id}'`,

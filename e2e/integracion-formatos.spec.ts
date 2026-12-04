@@ -13,6 +13,7 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
+import { imprimirFormato } from "./apoyo/impresion";
 import { nssFicticio } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
@@ -184,10 +185,8 @@ test("prioritario de pedir estudios desde Resumen de piso: «Hecho» abre «Impr
     "true",
     { timeout: 45_000 },
   );
-  const boton = hoja.getByRole("button", { name: /^(Imprimir|Descargar)$/ });
-  await expect(boton).toBeEnabled();
-  const [descarga] = await Promise.all([page.waitForEvent("download"), boton.click()]);
-  const pdf = readFileSync((await descarga.path())!);
+  // «Imprimir» abre el diálogo de impresión; con él abierto se marca sin preguntar (t2-impresion).
+  const pdf = await imprimirFormato(page, hoja);
   expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
   await expect(page.getByText("Solicitud impresa", { exact: true })).toBeVisible();
   expect(

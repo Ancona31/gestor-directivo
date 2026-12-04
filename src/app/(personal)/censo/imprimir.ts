@@ -8,48 +8,9 @@ export type { PresentacionImpreso };
 /** El PDF del censo del servicio de la sesión (src/app/api/censo/impreso/route.ts). */
 export const RUTA_CENSO_IMPRESO = "/api/censo/impreso";
 
-/**
- * Cómo se entrega el PDF ya generado (el de la vista previa del modal; no se pide otra vez):
- *  - "imprimir": escritorio con visor de PDF. El PDF ya está en el marco de la vista previa y se
- *    imprime desde ahí (el diálogo de impresión del sistema).
- *  - "compartir": teléfono con hoja de compartir archivos (Safari iOS, también instalada en la
- *    pantalla de inicio, y Chrome Android): trae «Imprimir», «Guardar en Archivos», AirDrop…
- *  - "descargar": sin visor de PDF (algunos navegadores, el «headless shell» del CI) o teléfono
- *    sin hoja de compartir archivos: se descarga el archivo.
- */
-export type EntregaImpreso = "imprimir" | "compartir" | "descargar";
-
-export function entregaPara(
-  pantalla: "escritorio" | "telefono",
-  puedeCompartirArchivos: boolean,
-  hayVisorPDF: boolean,
-): EntregaImpreso {
-  if (pantalla === "escritorio") return hayVisorPDF ? "imprimir" : "descargar";
-  return puedeCompartirArchivos ? "compartir" : "descargar";
-}
-
-export function puedeCompartir(archivo: File): boolean {
-  try {
-    return typeof navigator.canShare === "function" && navigator.canShare({ files: [archivo] });
-  } catch {
-    return false;
-  }
-}
-
-/** `pdfViewerEnabled` es el estándar para saber si el navegador muestra PDF incrustados. */
-export function hayVisorPDF(): boolean {
-  return typeof navigator !== "undefined" && navigator.pdfViewerEnabled !== false;
-}
-
-export function descargar(url: string, nombre: string) {
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nombre;
-  a.rel = "noopener";
-  document.body.append(a);
-  a.click();
-  a.remove();
-}
+// Cómo sale el PDF (diálogo de impresión, hoja de compartir, pestaña o descarga): ver
+// src/componentes/impresion/entrega.ts. `descargar` se sigue exportando aquí para quien ya lo usaba.
+export { descargar } from "@/componentes/impresion/entrega";
 
 function nombreDeArchivo(r: Response): string {
   const m = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "");

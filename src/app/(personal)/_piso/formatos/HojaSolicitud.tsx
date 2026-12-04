@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Boton, Campo, clases, Hoja, Icono, IndicadorActividad } from "@/componentes/ui";
+import { Boton, Campo, clases, Hoja, IndicadorActividad } from "@/componentes/ui";
 import {
   FICHA_FORMATO,
   LIMITE,
@@ -20,7 +20,17 @@ import {
   type Formato,
   type RenglonMaterial,
 } from "@/lib/dominio/formatos";
-import { descargar, entregaPara, hayVisorPDF, puedeCompartir } from "../../censo/imprimir";
+import {
+  compartir,
+  imprimirHojas,
+  limpiarImpresion,
+  puedeCompartir,
+  toqueVigente,
+} from "@/componentes/impresion/entrega";
+import { PanelEntrega } from "@/componentes/impresion/PanelEntrega";
+import { dibujarHojas, liberarHojas, type HojaDibujada } from "@/componentes/impresion/pdf";
+import { VisorPDF } from "@/componentes/impresion/VisorPDF";
+import { marcarSolicitudImpresaAccion } from "../acciones-ciclo";
 import { AvisoPapel } from "../AvisoPapel";
 import { prepararFormatoAccion, type Preparado } from "./acciones";
 
@@ -46,12 +56,13 @@ export interface SolicitudAbierta {
 }
 
 const RUTA = "/api/formatos";
-
-interface Vista {
-  url: string;
-  blob: Blob;
-  nombre: string;
-}
+/**
+ * Resolución del papel en escritorio: 300 ppp (el texto de 7–8 pt de los formatos sale nítido). El
+ * máximo por lado deja la hoja oficio horizontal (14") cerca de 300 ppp sin pasar del límite de
+ * lienzo de Safari (16.7 Mpx).
+ */
+const PPP_PAPEL = 300;
+const MAX_LADO_PAPEL = 4400;
 
 async function pedirPDF(cuerpo: Record<string, unknown>, senal?: AbortSignal) {
   const r = await fetch(RUTA, {
@@ -74,18 +85,54 @@ async function pedirPDF(cuerpo: Record<string, unknown>, senal?: AbortSignal) {
     blob,
     nombre: m?.[1] ?? "formato.pdf",
     folio: Number(r.headers.get("X-Formato-Folio") ?? 0) || null,
+    id: r.headers.get("X-Formato-Id"),
   };
 }
+
+/** La hoja ya registrada (con folio): lo que se comparte, se imprime, se abre o se descarga. */
+interface Emitida {
+  blob: Blob;
+  url: string;
+  nombre: string;
+  folio: number | null;
+  /** Fila de formatos_emitidos (para cumplir el primer tiempo cuando salió). */
+  id: string | null;
+}
+
+/**
+ * En qué va la entrega:
+ *  - captura: se llena la hoja; «Imprimir» la registra (folio) y la entrega.
+ *  - preparando: registrando la hoja o dibujando sus hojas para el papel.
+ *  - compartir: teléfono; la hoja ya está y un toque abre la hoja de compartir (el toque anterior
+ *    se gastó esperando a la red, o se canceló / el teléfono no la abrió).
+ *  - abrir: teléfono sin hoja de compartir; un toque abre el PDF en otra pestaña.
+ *  - reintentar: escritorio; el diálogo de impresión no se abrió (o falló marcar): nada se marcó,
+ *    la hoja sigue lista para «Imprimir otra vez».
+ *  - marcando: se abrió el diálogo o se compartió; se cumple el primer tiempo del pendiente.
+ */
+type Fase = "captura" | "preparando" | "compartir" | "abrir" | "reintentar" | "marcando";
+
+const SIN_CONEXION = "Revisa la conexión y vuelve a intentarlo.";
 
 /**
  * «Imprimir solicitud» (ronda del 2 dic, puntos 5–7; propuesta de formatos §5): una sola hoja con
  * lo que el pendiente ya implica marcado (casillas grandes, teclado solo para «Otro») y la VISTA
- * PREVIA del PDF real a un lado (debajo en el teléfono), como el modal del censo. Cada cambio pide
- * otra vista previa (cancela la anterior). «Imprimir» registra la hoja (folio del servicio, qué se
- * pidió, quién y cuándo) y la entrega: diálogo de impresión, hoja de compartir o descarga.
+ * PREVIA del PDF real a un lado (debajo en el teléfono), con todas sus hojas. Cada cambio pide otra
+ * vista previa (cancela la anterior), sin folio.
  *
- * Un pendiente de solicitud en su primer tiempo (`ciclo`) abre aquí: «Imprimir» registra la
- * solicitud impresa y el MISMO pendiente pasa a «recabar» (0401); «Ya la entregué sin imprimir»
+ * «Imprimir» (t2-impresion, 4 dic) registra la hoja (folio del servicio, qué se pidió, quién y
+ * cuándo; idempotente con su clave) y la entrega, sin preguntas ni otro modal:
+ *  - Escritorio: el diálogo de impresión del sistema, siempre (las hojas dibujadas a 300 ppp; ya no
+ *    `print()` del visor de PDF incrustado, que en Chrome y Edge no hacía nada). Cuenta como
+ *    impresa cuando el navegador avisa que abrió el diálogo (`beforeprint`/`afterprint`).
+ *  - Teléfono: la hoja de compartir (con «Imprimir»). Cuenta solo si se compartió. Si el toque se
+ *    gastó esperando a la red, un segundo toque «Compartir o imprimir» con la hoja ya lista. Sin
+ *    hoja de compartir: el PDF en otra pestaña (no se marca).
+ * El pendiente en su primer tiempo (`ciclo`) pasa a «recabar» SOLO cuando la hoja salió (0540),
+ * nunca por intentarlo; cancelado, bloqueado o fallido no marca nada y lo dice en una línea con
+ * «Abrir el documento» y «Descargar» a la mano.
+ *
+ * Un pendiente de solicitud en su primer tiempo (`ciclo`) abre aquí; «Ya la entregué sin imprimir»
  * también avanza y queda registrado que fue sin hoja de Argus. Desde «Formatos» se imprime sin
  * pendiente. FRONTERA: es una hoja en papel que se entrega en mano.
  */
@@ -97,6 +144,7 @@ export function HojaSolicitud({
 }: {
   abierta: SolicitudAbierta | null;
   alCerrar: () => void;
+  /** La hoja salió (y, con `ciclo`, el pendiente ya pasó a «recabar»). */
   alImpreso: (r: {
     folio: number | null;
     formato: Formato;
@@ -109,24 +157,31 @@ export function HojaSolicitud({
 }) {
   const [preparado, setPreparado] = useState<Preparado | null>(null);
   const [contenido, setContenido] = useState<Contenido | null>(null);
-  const [vista, setVista] = useState<Vista | null>(null);
+  const [vista, setVista] = useState<Blob | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [imprimiendo, setImprimiendo] = useState(false);
   const [sinImprimir, setSinImprimir] = useState(false);
   const [pantalla, setPantalla] = useState<"escritorio" | "telefono">("escritorio");
+  const [fase, setFase] = useState<Fase>("captura");
+  const [emitida, setEmitida] = useState<Emitida | null>(null);
+  const [aviso, setAviso] = useState<{ mensaje: string; tono: "info" | "atencion" } | null>(null);
   const control = useRef<AbortController | null>(null);
-  const urlActual = useRef<string | null>(null);
-  const marco = useRef<HTMLIFrameElement>(null);
   const clave = useRef<string>("");
+  const claveMarca = useRef<string>("");
   const temporizador = useRef<number | null>(null);
+  const emitidaActual = useRef<Emitida | null>(null);
+  const hojasPapel = useRef<{ blob: Blob; hojas: Promise<HojaDibujada[]> } | null>(null);
   const reimpresion = Boolean(abierta?.hojaId);
+  const ocupado = fase === "preparando" || fase === "marcando";
 
-  const ponerVista = (v: Vista | null) => {
-    if (urlActual.current && urlActual.current !== v?.url) URL.revokeObjectURL(urlActual.current);
-    urlActual.current = v?.url ?? null;
-    setVista(v);
-  };
+  const soltarEmitida = useCallback(() => {
+    if (emitidaActual.current) URL.revokeObjectURL(emitidaActual.current.url);
+    emitidaActual.current = null;
+    const h = hojasPapel.current;
+    hojasPapel.current = null;
+    void h?.hojas.then(liberarHojas, () => undefined);
+    limpiarImpresion();
+  }, []);
 
   const generar = useCallback(
     async (c: Contenido | null) => {
@@ -149,15 +204,12 @@ export function HojaSolicitud({
           ac.signal,
         );
         if (ac.signal.aborted) return;
-        const url = URL.createObjectURL(r.blob);
-        if (urlActual.current) URL.revokeObjectURL(urlActual.current);
-        urlActual.current = url;
-        setVista({ url, blob: r.blob, nombre: r.nombre });
+        setVista(r.blob);
       } catch (e) {
         if (ac.signal.aborted || (e instanceof DOMException && e.name === "AbortError")) return;
         setError(
           e instanceof TypeError
-            ? "Revisa la conexión y vuelve a intentarlo."
+            ? SIN_CONEXION
             : e instanceof Error
               ? e.message
               : "No se pudo generar la hoja.",
@@ -169,19 +221,23 @@ export function HojaSolicitud({
     [abierta],
   );
 
-  // Al abrir: lo marcado de entrada y la primera vista previa.
+  // Al abrir: lo marcado de entrada y la primera vista previa (sin folio: abrir y cerrar no gasta
+  // folios; el folio sale al tocar «Imprimir»).
   useEffect(() => {
     if (!abierta) return;
     clave.current = crypto.randomUUID();
+    claveMarca.current = crypto.randomUUID();
+    soltarEmitida();
     // Se reinicia la hoja al abrirse (otro paciente u otro formato).
     // eslint-disable-next-line react-hooks/set-state-in-effect -- dónde se abrió (teléfono o escritorio)
     setPantalla(window.matchMedia("(max-width: 639px)").matches ? "telefono" : "escritorio");
     setPreparado(null);
     setContenido(null);
     setError(null);
-    if (urlActual.current) URL.revokeObjectURL(urlActual.current);
-    urlActual.current = null;
     setVista(null);
+    setEmitida(null);
+    setFase("captura");
+    setAviso(null);
     if (abierta.hojaId) {
       void generar(null);
       return;
@@ -204,14 +260,14 @@ export function HojaSolicitud({
     return () => {
       vigente = false;
     };
-  }, [abierta, generar]);
+  }, [abierta, generar, soltarEmitida]);
 
   useEffect(
     () => () => {
       control.current?.abort();
-      if (urlActual.current) URL.revokeObjectURL(urlActual.current);
+      soltarEmitida();
     },
-    [],
+    [soltarEmitida],
   );
 
   const cambiar = (c: Contenido) => {
@@ -224,17 +280,136 @@ export function HojaSolicitud({
     control.current?.abort();
     if (temporizador.current) window.clearTimeout(temporizador.current);
     setCargando(false);
+    limpiarImpresion();
     alCerrar();
   };
 
-  const visor = Boolean(abierta) && hayVisorPDF();
-  const etiquetaPrincipal = visor || pantalla === "telefono" ? "Imprimir" : "Descargar";
+  /** Las hojas de la hoja emitida en resolución de papel (una vez por hoja emitida). */
+  const hojasParaPapel = (e: Emitida) => {
+    if (hojasPapel.current?.blob !== e.blob) {
+      const hojas = dibujarHojas(e.blob, { ppp: PPP_PAPEL, maxLado: MAX_LADO_PAPEL });
+      hojas.catch(() => {
+        if (hojasPapel.current?.hojas === hojas) hojasPapel.current = null;
+      });
+      hojasPapel.current = { blob: e.blob, hojas };
+    }
+    return hojasPapel.current.hojas;
+  };
 
-  /** Registra la hoja y la entrega (el mismo toque). */
-  const imprimir = async () => {
+  /** La hoja salió: con `ciclo`, el pendiente pasa a «recabar» (0540); después, `alImpreso`. */
+  const salio = async (e: Emitida) => {
     if (!abierta) return;
-    setImprimiendo(true);
+    if (abierta.ciclo && abierta.pendienteId && !reimpresion && e.id) {
+      setFase("marcando");
+      const r = await marcarSolicitudImpresaAccion(e.id, claveMarca.current).catch(() => ({
+        ok: false as const,
+        error: SIN_CONEXION,
+      }));
+      if (!r.ok) {
+        setError(r.error);
+        setFase("reintentar");
+        return;
+      }
+    }
+    limpiarImpresion();
+    alImpreso({
+      folio: e.folio,
+      formato: abierta.formato,
+      paciente: abierta.paciente,
+      pendienteId: abierta.pendienteId ?? null,
+      ciclo: abierta.ciclo,
+    });
+  };
+
+  /** Teléfono: la hoja de compartir. Se llama DIRECTO desde un toque (o con el toque vigente). */
+  const compartirHoja = async (e: Emitida) => {
+    const archivo = new File([e.blob], e.nombre, { type: "application/pdf" });
+    setAviso(null);
     setError(null);
+    const r = await compartir(archivo, e.nombre);
+    if (r === "compartido") {
+      await salio(e);
+      return;
+    }
+    setFase("compartir");
+    setAviso(
+      r === "cancelado"
+        ? { mensaje: "No se compartió, así que no se marcó como hecho.", tono: "info" }
+        : {
+            mensaje:
+              "El teléfono no abrió la hoja de compartir. Toca «Compartir o imprimir» otra vez, o abre el documento.",
+            tono: "atencion",
+          },
+    );
+  };
+
+  /** Teléfono sin hoja de compartir: el PDF en otra pestaña (desde ahí se imprime; no se marca). */
+  const abrirHoja = (e: Emitida) => {
+    const ventana = window.open(e.url, "_blank");
+    setFase("abrir");
+    setAviso(
+      ventana
+        ? {
+            mensaje:
+              "La hoja se abrió en otra pestaña: imprímela desde ahí. Este teléfono no deja compartirla, así que no se marcó como hecho.",
+            tono: "info",
+          }
+        : { mensaje: "El navegador no abrió la pestaña. Tócalo otra vez:", tono: "atencion" },
+    );
+  };
+
+  /** Escritorio: el diálogo de impresión. Abierto de verdad: la hoja salió. */
+  const imprimirEnPapel = async (e: Emitida) => {
+    setFase("preparando");
+    setAviso(null);
+    setError(null);
+    try {
+      if ((await imprimirHojas(await hojasParaPapel(e))) === "abierto") {
+        await salio(e);
+        return;
+      }
+      setAviso({
+        mensaje:
+          "El navegador no abrió el diálogo de impresión, así que no se marcó como hecho. Toca «Imprimir otra vez», o abre o descarga la hoja:",
+        tono: "atencion",
+      });
+    } catch {
+      setAviso({
+        mensaje:
+          "No se pudo preparar la hoja para imprimir, así que no se marcó como hecho. Ábrela o descárgala:",
+        tono: "atencion",
+      });
+    }
+    setFase("reintentar");
+  };
+
+  /** Entrega la hoja ya registrada. `conToque`: se llama directo desde un toque. */
+  const entregar = (e: Emitida, conToque: boolean) => {
+    if (pantalla === "telefono") {
+      const archivo = new File([e.blob], e.nombre, { type: "application/pdf" });
+      const vigente = conToque || toqueVigente() === true;
+      if (puedeCompartir(archivo)) {
+        if (vigente) void compartirHoja(e);
+        else setFase("compartir");
+        return;
+      }
+      if (vigente) abrirHoja(e);
+      else setFase("abrir");
+      return;
+    }
+    void imprimirEnPapel(e);
+  };
+
+  /** «Imprimir»: registra la hoja (si aún no) y la entrega. */
+  const imprimir = async () => {
+    if (!abierta || ocupado) return;
+    if (emitida) {
+      entregar(emitida, true);
+      return;
+    }
+    setFase("preparando");
+    setError(null);
+    setAviso(null);
     try {
       const r = await pedirPDF(
         abierta.hojaId
@@ -248,103 +423,119 @@ export function HojaSolicitud({
               clave: clave.current,
             },
       );
-      const url = URL.createObjectURL(r.blob);
-      const final = { url, blob: r.blob, nombre: r.nombre };
-      const archivo = new File([r.blob], r.nombre, { type: "application/pdf" });
-      const entrega = entregaPara(
-        pantalla,
-        pantalla === "telefono" && puedeCompartir(archivo),
-        visor,
-      );
-      if (entrega === "imprimir" && marco.current) {
-        ponerVista(final);
-        await new Promise<void>((listo) => {
-          const m = marco.current!;
-          const alCargar = () => {
-            m.removeEventListener("load", alCargar);
-            listo();
-          };
-          m.addEventListener("load", alCargar);
-          window.setTimeout(listo, 2500);
-        });
-        try {
-          marco.current?.contentWindow?.focus();
-          marco.current?.contentWindow?.print();
-        } catch {
-          descargar(url, r.nombre);
-        }
-      } else if (entrega === "compartir") {
-        ponerVista(final);
-        try {
-          await navigator.share({ files: [archivo], title: r.nombre });
-        } catch (e) {
-          if (!(e instanceof DOMException && e.name === "AbortError")) descargar(url, r.nombre);
-        }
-      } else {
-        ponerVista(final);
-        descargar(url, r.nombre);
-      }
-      alImpreso({
-        folio: r.folio,
-        formato: abierta.formato,
-        paciente: abierta.paciente,
-        pendienteId: abierta.pendienteId ?? null,
-        ciclo: abierta.ciclo,
-      });
+      soltarEmitida();
+      const e: Emitida = { ...r, url: URL.createObjectURL(r.blob) };
+      emitidaActual.current = e;
+      setEmitida(e);
+      entregar(e, false);
     } catch (e) {
+      setFase("captura");
       setError(
         e instanceof TypeError
-          ? "Revisa la conexión y vuelve a intentarlo."
+          ? SIN_CONEXION
           : e instanceof Error
             ? e.message
             : "No se pudo imprimir.",
       );
-    } finally {
-      setImprimiendo(false);
     }
   };
 
   const f = abierta ? FICHA_FORMATO[abierta.formato] : null;
   const titulo = f ? (reimpresion ? `Reimprimir ${f.nombre}` : `Imprimir · ${f.nombre}`) : "";
+  const folio = emitida?.folio ? folioImpreso(emitida.folio) : null;
 
   const previa = (
     <div
-      className="relative min-h-0 overflow-hidden rounded-[14px] bg-relleno esquina-continua lg:h-full"
+      className="min-h-0 lg:h-full"
       aria-busy={cargando || undefined}
       data-vista-previa-formato=""
     >
-      {vista && visor ? (
-        <iframe
-          ref={marco}
-          title={`Vista previa: ${f?.titulo ?? "formato"}`}
-          src={`${vista.url}#view=FitH&navpanes=0`}
-          className={clases(
-            "block aspect-[612/792] w-full border-0 bg-white transition-opacity duration-150 motion-reduce:transition-none lg:h-full lg:aspect-auto",
-            cargando && "opacity-45",
-          )}
-        />
-      ) : vista ? (
-        <div className="flex aspect-[612/400] flex-col items-center justify-center gap-1.5 px-6 text-center text-subencabezado text-texto-secundario lg:h-full lg:aspect-auto">
-          <Icono nombre="imprimir" tamano={28} />
-          <p>Este navegador no muestra PDF dentro de la página.</p>
-          <p>Toca «{etiquetaPrincipal}» y ábrelo para imprimirlo.</p>
-        </div>
-      ) : (
-        <div className="aspect-[612/400] lg:h-full lg:aspect-auto" />
-      )}
-      {cargando ? (
-        <div
-          role="status"
-          className="absolute inset-0 flex items-center justify-center text-subencabezado text-texto-secundario"
-        >
-          <span className="vidrio vidrio-barra inline-flex items-center gap-2 rounded-full px-3.5 py-2">
-            <IndicadorActividad />
-            Generando la vista previa…
-          </span>
-        </div>
-      ) : null}
+      <VisorPDF
+        documento={emitida?.blob ?? vista}
+        cargando={cargando && !emitida}
+        titulo={`Vista previa: ${f?.titulo ?? "formato"}`}
+        orientacion="vertical"
+      />
     </div>
   );
+
+  // Botones del pie según la fase. Siempre hay una salida sin marcar nada.
+  const salida = (
+    <Boton variante="plano" onClick={cerrar} disabled={fase === "marcando"}>
+      {emitida ? "Cerrar" : "Cerrar sin imprimir"}
+    </Boton>
+  );
+  let acciones: ReactNode;
+  if (fase === "compartir" && emitida) {
+    acciones = (
+      <>
+        {salida}
+        <Boton
+          variante="relleno"
+          icono="compartir"
+          ancho="movil"
+          data-compartir-formato=""
+          onClick={() => void compartirHoja(emitida)}
+        >
+          Compartir o imprimir
+        </Boton>
+      </>
+    );
+  } else if (fase === "abrir" && emitida) {
+    acciones = (
+      <>
+        {salida}
+        <Boton
+          variante="relleno"
+          icono="documento"
+          ancho="movil"
+          data-abrir-formato=""
+          onClick={() => abrirHoja(emitida)}
+        >
+          Abrir el documento
+        </Boton>
+      </>
+    );
+  } else {
+    acciones = (
+      <>
+        {abierta?.ciclo && alSinImprimir && !emitida ? (
+          <Boton
+            variante="plano"
+            cargando={sinImprimir}
+            disabled={ocupado}
+            data-sin-imprimir=""
+            onClick={async () => {
+              setSinImprimir(true);
+              setError(null);
+              const e = await alSinImprimir(abierta).catch(() => SIN_CONEXION);
+              setSinImprimir(false);
+              if (e) setError(e);
+            }}
+          >
+            Ya la entregué sin imprimir
+          </Boton>
+        ) : (
+          salida
+        )}
+        <Boton
+          variante="relleno"
+          icono="imprimir"
+          ancho="movil"
+          onClick={() => void imprimir()}
+          disabled={!vista || cargando || sinImprimir || (!reimpresion && !contenido)}
+          cargando={ocupado}
+          data-imprimir-formato=""
+        >
+          {fase === "reintentar"
+            ? pantalla === "telefono"
+              ? "Compartir o imprimir"
+              : "Imprimir otra vez"
+            : "Imprimir"}
+        </Boton>
+      </>
+    );
+  }
 
   return (
     <Hoja
@@ -363,44 +554,8 @@ export function HojaSolicitud({
           : undefined
       }
       tamano="amplio"
-      acciones={
-        <>
-          {abierta?.ciclo && alSinImprimir ? (
-            <Boton
-              variante="plano"
-              cargando={sinImprimir}
-              disabled={imprimiendo}
-              data-sin-imprimir=""
-              onClick={async () => {
-                setSinImprimir(true);
-                setError(null);
-                const e = await alSinImprimir(abierta).catch(
-                  () => "Revisa la conexión y vuelve a intentarlo.",
-                );
-                setSinImprimir(false);
-                if (e) setError(e);
-              }}
-            >
-              Ya la entregué sin imprimir
-            </Boton>
-          ) : (
-            <Boton variante="plano" onClick={cerrar}>
-              Cerrar sin imprimir
-            </Boton>
-          )}
-          <Boton
-            variante="relleno"
-            icono="imprimir"
-            ancho="movil"
-            onClick={() => void imprimir()}
-            disabled={!vista || cargando || sinImprimir || (!reimpresion && !contenido)}
-            cargando={imprimiendo}
-            data-imprimir-formato=""
-          >
-            {etiquetaPrincipal}
-          </Boton>
-        </>
-      }
+      cerrarConGesto={fase !== "marcando"}
+      acciones={acciones}
     >
       {abierta ? (
         <div className="flex flex-col gap-4 lg:grid lg:h-[min(66dvh,700px)] lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-5">
@@ -409,7 +564,20 @@ export function HojaSolicitud({
             className="order-1 flex min-w-0 flex-col gap-4 lg:order-2 lg:overflow-y-auto lg:pr-0.5"
             data-captura-formato=""
           >
-            {visor && pantalla === "escritorio" ? (
+            {emitida && (aviso || fase !== "captura") ? (
+              <PanelEntrega
+                mensaje={
+                  aviso?.mensaje ??
+                  (pantalla === "telefono"
+                    ? `Hoja lista${folio ? ` · folio ${folio}` : ""}. ¿No salió? Ábrela o descárgala:`
+                    : `Hoja lista${folio ? ` · folio ${folio}` : ""}. ¿No apareció el diálogo de impresión? Ábrela o descárgala:`)
+                }
+                tono={aviso?.tono ?? "info"}
+                url={emitida.url}
+                nombre={emitida.nombre}
+              />
+            ) : null}
+            {pantalla === "escritorio" && !emitida ? (
               <AvisoPapel
                 papel="Carta"
                 enElDialogo="Carta"
@@ -420,46 +588,57 @@ export function HojaSolicitud({
             {error ? (
               <p role="alert" className="text-subencabezado font-semibold text-rojo-texto">
                 {error}{" "}
-                <button
-                  type="button"
-                  onClick={() => void generar(contenido)}
-                  className="text-acento underline"
-                >
-                  Reintentar
-                </button>
+                {!emitida ? (
+                  <button
+                    type="button"
+                    onClick={() => void generar(contenido)}
+                    className="text-acento underline"
+                  >
+                    Reintentar
+                  </button>
+                ) : null}
               </p>
             ) : null}
-            {reimpresion ? (
-              <p className="text-subencabezado text-texto-secundario">
-                Sale igual que la primera vez, con el mismo folio y la leyenda «Reimpresión».
-              </p>
-            ) : contenido && preparado ? (
-              <Captura
-                formato={abierta.formato}
-                contenido={contenido}
-                preparado={preparado}
-                alCambiar={cambiar}
-              />
-            ) : !error ? (
-              <p className="flex items-center gap-2 text-subencabezado text-texto-secundario">
-                <IndicadorActividad /> Preparando lo que ya sabe Argus…
+            {emitida ? (
+              <p className="text-subencabezado text-texto-secundario" data-hoja-registrada="">
+                {reimpresion
+                  ? "Reimpresión registrada con el mismo folio."
+                  : `Hoja registrada${folio ? ` con el folio ${folio}` : ""}. Para cambiar lo pedido, ciérrala y vuelve a abrirla.`}
               </p>
             ) : null}
+            <div inert={Boolean(emitida)} className={clases(emitida && "opacity-55")}>
+              {reimpresion ? (
+                <p className="text-subencabezado text-texto-secundario">
+                  Sale igual que la primera vez, con el mismo folio y la leyenda «Reimpresión».
+                </p>
+              ) : contenido && preparado ? (
+                <div className="flex flex-col gap-4">
+                  <Captura
+                    formato={abierta.formato}
+                    contenido={contenido}
+                    preparado={preparado}
+                    alCambiar={cambiar}
+                  />
+                </div>
+              ) : !error ? (
+                <p className="flex items-center gap-2 text-subencabezado text-texto-secundario">
+                  <IndicadorActividad /> Preparando lo que ya sabe Argus…
+                </p>
+              ) : null}
+            </div>
             <p className="text-pie text-texto-secundario">
               Hoja en papel: se imprime y se entrega en mano. Queda registrado qué se pidió, quién y
               cuándo.
             </p>
-            {abierta.aparte ? (
+            {abierta.aparte && !emitida ? (
               <button
                 type="button"
                 data-aparte-solicitud=""
-                disabled={imprimiendo || sinImprimir}
+                disabled={ocupado || sinImprimir}
                 className="self-start text-subencabezado text-acento underline-offset-2 hover:underline disabled:opacity-45"
                 onClick={async () => {
                   setError(null);
-                  const e = await abierta
-                    .aparte!.hacer()
-                    .catch(() => "Revisa la conexión y vuelve a intentarlo.");
+                  const e = await abierta.aparte!.hacer().catch(() => SIN_CONEXION);
                   if (e) setError(e);
                 }}
               >
