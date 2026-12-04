@@ -91,12 +91,17 @@ ingreso, «Mejoró» hoy, sin pendientes): al corriente, con «Dar de alta» a l
 
 ## Pantallas pequeñas
 
-Revisadas a 390×560, 320×568 y 844×390 (prueba e2e que comprueba que «Dar de alta» no se encima con
-«＋ Pendiente» ni «Visto» y no se sale de la pantalla; capturas `390x560-pase.png`,
-`320x568-pase.png`, `844x390-pase.png`). A 320×568 el **contenido de la tarjeta** del pase se
-amontona («Lo último» sobre «Sin pendientes abiertos»); pasa igual **sin** el botón (lo comprobé con
-el alta ya iniciada): es la tarjeta de alto fijo que está cambiando t1 (desplazamiento interno). Al
-momento de entregar, `origin/foundation` no traía cambios nuevos, así que no hubo nada que mezclar.
+Antes de entregar se mezcló `origin/foundation` con lo de t1 (tarjeta del pase con desplazamiento
+interno y acciones fijas abajo). Se mezcló sin conflictos: «Dar de alta» vive en la zona de acciones
+de t1, como renglón propio arriba de «＋ Pendiente» y «Visto», sin alturas fijas.
+
+Revisado a 390×560, 320×568 y 844×390 con una prueba e2e que comprueba que «Dar de alta» no se
+encima con «＋ Pendiente» ni con «Visto» y que no se sale de la pantalla. Capturas:
+`390x560-pase.png`, `320x568-pase.png` y `844x390-pase.png`. Con la tarjeta de t1 ya no hay nada
+encimado. Antes de mezclar, a 320×568 la tarjeta se amontonaba, con botón o sin él.
+
+A 844×390 (acostado), el renglón del botón le quita unos 50 px a la tarjeta, que se desplaza por
+dentro. Está a la vista, pero conviene que Ángel lo vea.
 
 ## Verificación
 
@@ -120,3 +125,9 @@ locales `t4_alta`/`t4_demo`. `supabase/config.toml` quedó como estaba y el stac
   falla bajo carga.
 - `e2e/dar-de-alta.spec.ts`: sus 4 pruebas pasan, sola y dentro de la suite completa. Ninguna
   depende de la hora del día.
+
+**Después de mezclar `origin/foundation` (t1):** `lint`, `tipos`, `formato:verificar`, `verificar`,
+`build` limpios; `pruebas` 1253 de 1253; `bd:todo` y `probar-demo.sh` en verde; stack reiniciado
+con todas las migraciones (0500 y 0530) y `tipos-verificar` al día; e2e de `dar-de-alta`,
+`pase-de-visita`, `cama-ocho-caracteres`, `iniciar-protocolo`, `salidas` y `salidas-bloqueo`: 39
+pasan, 2 omitidas (solo capturas). La suite e2e completa no se volvió a correr después de mezclar.
