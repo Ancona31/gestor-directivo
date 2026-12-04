@@ -26,6 +26,7 @@ import {
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { ErrorDeLectura } from "../_piso/HistorialPendientes";
 import { CajaCama, CLASE_TEXTO_CAMA_AJENA, plural } from "../_piso/piezas";
+import { TextoCama } from "@/componentes/censo/TextoCama";
 
 /**
  * «Egresos de hoy» del censo (decisión del dueño, 1 dic; app.egresos_de_hoy, 0221): los egresos
@@ -203,7 +204,7 @@ const columnasDe = (reloj: Reloj): ColumnaDatos<EgresoDeHoy>[] => [
   {
     clave: "cama",
     titulo: "Cama",
-    ancho: 80,
+    ancho: 92,
     fija: true,
     numerica: true,
     // Sin cama: vacío, al final (como en el censo).
@@ -215,7 +216,14 @@ const columnasDe = (reloj: Reloj): ColumnaDatos<EgresoDeHoy>[] => [
           title="Cama de otro servicio"
         >
           <Icono nombre="edificio" tamano={12} grosor={2.2} />
-          {e.cama ?? "Sin cama"}
+          {e.cama ? (
+            <TextoCama
+              cama={e.cama}
+              tamanos={{ normal: "", media: "text-pie", chica: "text-[11px]" }}
+            />
+          ) : (
+            "Sin cama"
+          )}
         </span>
       ) : (
         <span
@@ -225,7 +233,10 @@ const columnasDe = (reloj: Reloj): ColumnaDatos<EgresoDeHoy>[] => [
           )}
           title={e.espera ? textoEsperaCama(e.espera) : undefined}
         >
-          {camaDelEgreso(e)}
+          <TextoCama
+            cama={camaDelEgreso(e)}
+            tamanos={{ normal: "", media: "text-pie", chica: "text-[11px]" }}
+          />
         </span>
       ),
   },

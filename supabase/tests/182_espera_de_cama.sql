@@ -145,8 +145,9 @@ begin
          like '22023:%72 horas%';
   assert pg_temp.error_de(format($q$select app.fn_espera_cama('%s', 'URG')$q$, pg_temp.k('p1')))
          like 'P0001: No está esperando cama%';
-  -- Corta: más de 40 caracteres se recorta (no falla).
-  assert length(app.fn_espera_cama(pg_temp.k('u3'), repeat('x', 41)) ->> 'detalle') = 40;
+  -- Desde 0500 el detalle de urgencias admite hasta 20 caracteres (antes se recortaba a 40).
+  assert pg_temp.error_de(format($q$select app.fn_espera_cama('%s', repeat('x', 41))$q$, pg_temp.k('u3')))
+         like '22023:%hasta 20 caracteres%';
   perform app.fn_espera_cama(pg_temp.k('u3'));
   -- Hora de llegada: anotada = exacta; "no se sabe" = desde el ingreso, marcada aproximada (0195).
   assert (app.fn_espera_cama(pg_temp.k('u2'), 'Pasillo 1') ->> 'aproximada')::boolean = false;

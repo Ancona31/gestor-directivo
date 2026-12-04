@@ -141,3 +141,60 @@ export function guardiaQueCabe(
     .join(" · ");
   return cuenta;
 }
+
+/**
+ * La cama en su celda del impreso (censo y formatos). Desde 0500 se captura con 8 caracteres como
+ * mucho, y aun «WWWWWWWW» o «AISLADO3» tienen que leerse completas sin salirse: primero en un
+ * renglón con la letra más grande que quepa (hasta `minimo`); si ni así, en dos renglones (tras el
+ * guion o el espacio más cercano a la mitad; si no hay, a la mitad) con la letra que quepa. Una
+ * cama de antes de 0500 más larga que eso sale en la letra mínima con «…» (nunca se sale).
+ * Con `alto` (pt de texto que la fila ya tiene, con interlineado 1.05), los dos renglones no la
+ * hacen crecer: su letra se limita a `alto / 2.1`, aunque quede por debajo de `minimo`.
+ */
+export function ajustarCama(
+  cama: string,
+  ancho: number,
+  { maximo, minimo, alto }: { maximo: number; minimo: number; alto?: number },
+): TextoAjustado {
+  const limpio = cama.replace(/\s+/g, " ").trim();
+  const escalera = (desde: number, hasta: number) => {
+    const r: number[] = [];
+    for (let t = desde; t >= hasta - 1e-9; t = Math.round((t - 0.1) * 100) / 100) r.push(t);
+    return r;
+  };
+  for (const t of escalera(maximo, minimo))
+    if (anchoTexto(limpio, t) <= ancho) return { tamano: t, renglones: [limpio], cabe: true };
+  const partes = partirCama(limpio);
+  const tope = alto === undefined ? maximo : Math.floor((alto / 2.1) * 10) / 10;
+  for (const t of escalera(Math.min(maximo, tope), Math.min(minimo, tope)))
+    if (partes.every((r) => anchoTexto(r, t) <= ancho))
+      return { tamano: t, renglones: partes, cabe: true };
+  const recortar = (r: string) => {
+    if (anchoTexto(r, minimo) <= ancho) return r;
+    let x = r;
+    while (x.length > 1 && anchoTexto(`${x}…`, minimo) > ancho) x = x.slice(0, -1);
+    return `${x}…`;
+  };
+  return { tamano: minimo, renglones: partes.map(recortar), cabe: false };
+}
+
+/** Dos renglones de una cama: tras el guion o el espacio más cercano a la mitad, o a la mitad. */
+export function partirCama(cama: string): string[] {
+  const letras = [...cama];
+  const n = letras.length;
+  if (n < 2) return [cama];
+  const mitad = n / 2;
+  let corte = -1;
+  for (let i = 1; i < n; i++) {
+    const antes = letras[i - 1];
+    if (
+      (antes === "-" || antes === " ") &&
+      (corte < 0 || Math.abs(i - mitad) < Math.abs(corte - mitad))
+    )
+      corte = i;
+  }
+  if (corte < 0) corte = Math.ceil(mitad);
+  return [letras.slice(0, corte).join("").trim(), letras.slice(corte).join("").trim()].filter(
+    Boolean,
+  );
+}

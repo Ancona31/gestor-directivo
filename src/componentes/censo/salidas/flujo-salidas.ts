@@ -39,7 +39,7 @@ import {
   type TipoPendiente,
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
-import { MOTIVOS_DETENCION, type MotivoDetencion } from "@/lib/dominio/censo";
+import { LARGO_MAXIMO_CAMA, MOTIVOS_DETENCION, type MotivoDetencion } from "@/lib/dominio/censo";
 import { instanteDesdeParedMerida, paredMerida } from "@/lib/dominio/fechas";
 
 export const OTRA = "__otra";
@@ -77,6 +77,8 @@ export interface PasoSalida {
     etiqueta: string;
     placeholder?: string;
     mayusculas?: boolean;
+    /** Tope de caracteres a la vista («5/8»; la cama: `LARGO_MAXIMO_CAMA`, 0500). */
+    contador?: number;
     /** Se puede seguir vacío (nota opcional). */
     opcional?: boolean;
     /**
@@ -335,7 +337,13 @@ export function pasosOtroServicio(
       id: `${ou}_txt`,
       pregunta: `¿Qué cama ${deServicio}?`,
       ayuda: "Escríbela como la anota ese servicio.",
-      entrada: { tipo: "texto", etiqueta: "Cama", placeholder: "p. ej. MI-214", mayusculas: true },
+      entrada: {
+        tipo: "texto",
+        etiqueta: "Cama",
+        placeholder: "p. ej. MI-214",
+        mayusculas: true,
+        contador: LARGO_MAXIMO_CAMA,
+      },
       despues: "No sé la cama",
       textoDespues: "Sin cama · queda pendiente anotarla",
       resumen: "Cama nueva",
@@ -1469,6 +1477,7 @@ export function pasosCama(
           etiqueta: "Cama",
           placeholder: "p. ej. MI-214",
           mayusculas: true,
+          contador: LARGO_MAXIMO_CAMA,
         },
         resumen: "Cama",
         depende: "c",
@@ -1499,6 +1508,7 @@ export function pasosCama(
         etiqueta: "Cama",
         placeholder: "p. ej. 214 o MI-214",
         mayusculas: true,
+        contador: LARGO_MAXIMO_CAMA,
       },
       resumen: "Cama",
       depende: "c",
@@ -1545,7 +1555,13 @@ export function pasosRegresa(
     pasos.push({
       id: "c_txt",
       pregunta: "¿Qué cama de Ortopedia?",
-      entrada: { tipo: "texto", etiqueta: "Cama", placeholder: "p. ej. 214", mayusculas: true },
+      entrada: {
+        tipo: "texto",
+        etiqueta: "Cama",
+        placeholder: "p. ej. 214",
+        mayusculas: true,
+        contador: LARGO_MAXIMO_CAMA,
+      },
       resumen: "Cama",
       depende: "c",
     });

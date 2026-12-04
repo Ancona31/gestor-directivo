@@ -152,7 +152,7 @@ import {
   textoEsperaCamaIngreso,
 } from "./flujo-ingreso";
 import { DetalleEspera } from "@/componentes/censo/LugarEspera";
-import { NOMBRE_LUGAR_ESPERA, type LugarEspera } from "@/lib/dominio/censo";
+import { LARGO_MAXIMO_CAMA, NOMBRE_LUGAR_ESPERA, type LugarEspera } from "@/lib/dominio/censo";
 import {
   AtajosFecha,
   CapturaBateria,
@@ -1600,7 +1600,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 valor={escrita}
                 monoespaciado
                 mayusculas
-                maxLength={10}
+                contador={LARGO_MAXIMO_CAMA}
                 placeholder="p. ej. 214-B"
                 autoCapitalize="characters"
                 enterKeyHint="next"
@@ -1608,7 +1608,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   v
                     .toUpperCase()
                     .replace(/[^0-9A-Z\- ]/g, "")
-                    .slice(0, 10)
+                    .slice(0, LARGO_MAXIMO_CAMA)
                 }
                 alEnter={() => escrita.trim() && listo()}
                 alCambiar={(v) => cambiar((x) => ({ ...x, camaOtro: v.trim() ? v : null }))}
@@ -1709,14 +1709,14 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 valor={camaEscrita}
                 monoespaciado
                 mayusculas
-                maxLength={10}
+                contador={LARGO_MAXIMO_CAMA}
                 placeholder="p. ej. 318-A"
                 autoCapitalize="characters"
                 limpiar={(v) =>
                   v
                     .toUpperCase()
                     .replace(/[^0-9A-Z\- ]/g, "")
-                    .slice(0, 10)
+                    .slice(0, LARGO_MAXIMO_CAMA)
                 }
                 alCambiar={setCamaEscrita}
                 alEnter={() =>

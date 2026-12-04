@@ -1,0 +1,46 @@
+/**
+ * Largo de la cama escrita a mano (decisión de Ángel, 4 dic): «Aislado de tercer piso» no cabe en
+ * el recuadro de la cama y rompe los formatos. Toda captura de cama (ingreso, cambio de cama, otro
+ * servicio, regreso, catálogo) admite hasta 8 caracteres; la base lo exige igual (0500). El lugar
+ * «otro» de quien espera cama se lee donde iría la cama: hasta 12; el detalle de urgencias o
+ * recuperación («Camilla 4», «Cubículo 2») va en el texto largo: hasta 20.
+ */
+export const LARGO_MAXIMO_CAMA = 8;
+export const LARGO_MAXIMO_LUGAR_OTRO = 12;
+export const LARGO_MAXIMO_DETALLE_ESPERA = 20;
+
+/** Lo escrito como cama, recortado al máximo (lo que sobra no se teclea: `maxLength`). */
+export function recortarCama(texto: string): string {
+  return [...texto].slice(0, LARGO_MAXIMO_CAMA).join("");
+}
+
+/** «Cama: 5 de 8»: contador visible bajo el campo. */
+export function contadorCama(texto: string, maximo = LARGO_MAXIMO_CAMA): string {
+  return `${[...texto.trim()].length} de ${maximo}`;
+}
+
+/**
+ * Qué tan ancha se ve una cama, en «letras promedio» (W y M cuentan más; dígitos, guion y espacio,
+ * menos): decide el tamaño de letra de la insignia en pantalla sin medir el texto.
+ */
+export function anchoVisualCama(cama: string): number {
+  let ancho = 0;
+  for (const ch of cama) {
+    if (/[WM]/.test(ch)) ancho += 1.35;
+    else if (/[0-9]/.test(ch)) ancho += 0.85;
+    else if (/[-\s.]/.test(ch)) ancho += 0.5;
+    else if (/[IJ1l]/.test(ch)) ancho += 0.5;
+    else ancho += 1;
+  }
+  return ancho;
+}
+
+/**
+ * Escalón de letra de la insignia de la cama: «normal» hasta ~4 letras («305-B», «URG»), «media»
+ * hasta ~6 («MI-214»), «chica» para lo demás («AISLADO3», «WWWWWWWW»). Cada insignia elige sus
+ * tamaños; con «chica» aún cabe lo más ancho que se puede escribir (8 W).
+ */
+export function escalonCama(cama: string | null | undefined): "normal" | "media" | "chica" {
+  const a = anchoVisualCama(cama ?? "");
+  return a <= 4.6 ? "normal" : a <= 5.8 ? "media" : "chica";
+}
