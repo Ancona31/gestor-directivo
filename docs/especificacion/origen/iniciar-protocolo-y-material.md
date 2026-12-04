@@ -98,3 +98,38 @@ sus palabras y lo que se construyó con ellas (rama `t3-iniciar-protocolo-y-mate
 **Lo que falta decidir**
 - [No se habló] Qué formato llevan los donadores. La decisión del 3-dic dice «Sin formato propio
   en el Excel: preguntar».
+
+## Donadores con la solicitud de hemoderivados (4-dic-2026, t5; 0551)
+
+Responde «Qué formato llevan los donadores».
+
+### Puntos
+- [Aceptada] El pendiente «Donadores de sangre» lleva la solicitud de hemoderivados (la hoja de
+  transfusión). Va en dos tiempos, como el material:
+  1. imprimir la solicitud;
+  2. «Confirmar donadores» → «Ya están los donadores».
+- [Aceptada] La hoja es la misma de t2 (`HojaSolicitud`); no cambió su mecánica.
+- [Claude] La solicitud no se duplica:
+  - si el paciente ya tiene impresa la hoja de «Transfundir» y ese pendiente sigue abierto, los
+    donadores nacen directo en «Confirmar donadores» con esa hoja y su folio;
+  - si la hoja de «Transfundir» se imprime después, los donadores que esperaban la comparten;
+  - deshacer esa impresión deshace lo compartido.
+- [Claude] Al revés no: «Transfundir» siempre lleva su propia hoja (prioridad urgente).
+- [Claude] En modo pendientes, el primer tiempo es «Imprimir solicitud de donadores» (escritorio)
+  y el segundo «Confirmar donadores», agrupados por clase.
+- [No se habló] ¿La hoja de los donadores debe decir algo distinto, como «reposición de
+  donadores» en las observaciones? Hoy sale con producto «concentrado» y prioridad ordinaria.
+
+## «Iniciar protocolo» en la tarjeta del pase (4-dic-2026, t5)
+
+### Puntos
+- [Aceptada] «Iniciar protocolo quirúrgico» también va en la tarjeta del pase de visita.
+  - Se muestra con la misma regla que la ficha: en evolución, sin operarse y sin nada del
+    protocolo abierto.
+- [Aceptada] Convive con «Dar de alta», «＋ Pendiente» y «Visto».
+  - Con alta y protocolo a la vez van en un renglón compartido, mitad y mitad, arriba de
+    «＋ Pendiente» y «Visto».
+  - Cabe a 390×560, 320×568 y 844×390; a 320 el texto baja a dos renglones y no se corta.
+- [Claude] A la vista dice «Iniciar protocolo»; para lectores de pantalla, el nombre completo.
+- [Aceptada] Al terminar o cerrar el embudo se regresa al pase, en el mismo paciente: la
+  dirección del pase lleva `?paciente=`.

@@ -76,6 +76,11 @@ export interface DatosIngreso {
    */
   corregirNombre?: boolean;
   /**
+   * De otro servicio que pasa a cargo de Ortopedia en una cama NUEVA de Ortopedia (0558): `cama` es
+   * propia (se valida: única, del catálogo o escrita). Sin esto, su cama es la del otro servicio.
+   */
+  camaPropia?: boolean;
+  /**
    * Paciente que ya existe y cuyo agregado cambió (p. ej. de régimen): su agregado guardado
    * (`agregado`) pasa a ser este, a propósito («Actualizar el agregado» del resumen), antes de
    * ingresarlo. Sin esto nunca se toca el agregado guardado.
@@ -219,6 +224,7 @@ export async function ingresarPaciente(
       p_tratamiento_requerido: d.tratamientoRequerido,
       p_sin_contestar: sinContestar(d),
       p_corregir_nombre: d.corregirNombre ? true : undefined,
+      p_cama_propia: d.camaPropia ? true : undefined,
     }),
   )) as unknown as {
     estancia_id: string;
@@ -954,17 +960,67 @@ export async function registrarEnvioTercerNivel(
   );
 }
 
+/**
+ * «A cargo de otro servicio» (0042) con la misma firma: desde 0556 inicia el MANEJO CONJUNTO (una
+ * marca, no un pendiente). Motivo obligatorio.
+ */
 export async function marcarACargoDeOtroServicio(
   cliente: ClienteSupabase,
   estanciaId: string,
   motivo: string,
   servicio?: string,
-): Promise<{ pendiente: Pendiente; estado: EstadoEstancia; version: number }> {
-  return (await llamar(
+): Promise<{ manejoConjunto: { id: string }; estado: EstadoEstancia; version: number }> {
+  const r = (await llamar(
     cliente,
     "fn_a_cargo_otro_servicio",
     sinVacios({ p_estancia: estanciaId, p_motivo: motivo, p_servicio: servicio }),
-  )) as unknown as { pendiente: Pendiente; estado: EstadoEstancia; version: number };
+  )) as unknown as { manejo_conjunto: { id: string }; estado: EstadoEstancia; version: number };
+  return { manejoConjunto: r.manejo_conjunto, estado: r.estado, version: r.version };
+}
+
+/**
+ * Manejo conjunto con otro servicio (0556): la marca. `origen` «ingreso» cuando entra como
+ * interconsulta (no cambia su estado); «pasa» desde el censo (en evolución con el motivo).
+ */
+export async function iniciarManejoConjunto(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: { servicio: string; motivo?: string; origen?: "pasa" | "ingreso"; clave?: string },
+): Promise<{ id: string; estado: EstadoEstancia }> {
+  const r = (await llamar(
+    cliente,
+    "fn_manejo_conjunto",
+    sinVacios({
+      p_estancia: estanciaId,
+      p_servicio: d.servicio,
+      p_motivo: d.motivo,
+      p_origen: d.origen,
+      p_clave: d.clave,
+    }),
+  )) as unknown as { id: string; estado: EstadoEstancia };
+  return { id: r.id, estado: r.estado };
+}
+
+/** «Ya no hay manejo conjunto»: se quita la marca y sigue en Ortopedia (0556). */
+export async function concluirManejoConjunto(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  clave?: string,
+): Promise<{ id: string; servicio: string; repetido: boolean }> {
+  const r = (await llamar(
+    cliente,
+    "fn_concluir_manejo_conjunto",
+    sinVacios({ p_estancia: estanciaId, p_clave: clave }),
+  )) as unknown as { id: string; servicio: string; repetido: boolean };
+  return { id: r.id, servicio: r.servicio, repetido: r.repetido === true };
+}
+
+/** Deshacer «Ya no hay manejo conjunto» (10 minutos, quien lo hizo o el jefe). */
+export async function reabrirManejoConjunto(
+  cliente: ClienteSupabase,
+  manejoId: string,
+): Promise<void> {
+  await llamar(cliente, "fn_reabrir_manejo_conjunto", { p_manejo: manejoId });
 }
 
 /**
@@ -1085,8 +1141,13 @@ export interface DatosEgreso {
   pendientes?: "resueltos" | "no_aplican" | "uno_por_uno";
   /** Con "uno_por_uno". */
   decisiones?: { pendienteId: string; decision: DecisionPendiente }[];
-  /** Traslado: unidad de destino (de la lista del jefe o escrita). Opcional. */
+  /**
+   * Traslado: unidad de destino (de la lista del jefe o escrita). Opcional. Pasa a otro servicio
+   * (`cambio_servicio`): el servicio que lo recibe, obligatorio.
+   */
   destino?: string;
+  /** Pasa a otro servicio: su cama allá (hasta 8 caracteres), si se sabe. */
+  cama?: string | null;
   /**
    * Hora real del egreso (ISO) cuando se registra después; sin ella, la del servidor. La base la
    * rechaza si es futura o anterior al ingreso y sella aparte la hora de captura (0215).
@@ -1111,23 +1172,40 @@ export async function egresar(
   egresoEn: string | null;
   registradoDespues: boolean;
 }> {
-  const r = (await llamar(
-    cliente,
-    "fn_egresar_censo",
-    sinVacios({
-      p_estancia: estanciaId,
-      p_tipo: d.tipo,
-      p_medio: d.medio,
-      p_ambulancia: d.ambulancia,
-      p_pendientes: d.pendientes,
-      p_decisiones: d.decisiones?.map((x) => ({
-        pendiente_id: x.pendienteId,
-        decision: x.decision,
-      })),
-      p_destino: d.destino,
-      p_egreso_en: d.egresoEn,
-    }),
-  )) as unknown as {
+  // Pasa a otro servicio (0556): su propia función (servicio que lo recibe y su cama, sin medio).
+  const r = (d.tipo === "cambio_servicio"
+    ? await llamar(
+        cliente,
+        "fn_egresar_cambio_servicio",
+        sinVacios({
+          p_estancia: estanciaId,
+          p_servicio: d.destino ?? "",
+          p_cama: d.cama ?? undefined,
+          p_pendientes: d.pendientes,
+          p_decisiones: d.decisiones?.map((x) => ({
+            pendiente_id: x.pendienteId,
+            decision: x.decision,
+          })),
+          p_egreso_en: d.egresoEn,
+        }),
+      )
+    : await llamar(
+        cliente,
+        "fn_egresar_censo",
+        sinVacios({
+          p_estancia: estanciaId,
+          p_tipo: d.tipo,
+          p_medio: d.medio,
+          p_ambulancia: d.ambulancia,
+          p_pendientes: d.pendientes,
+          p_decisiones: d.decisiones?.map((x) => ({
+            pendiente_id: x.pendienteId,
+            decision: x.decision,
+          })),
+          p_destino: d.destino,
+          p_egreso_en: d.egresoEn,
+        }),
+      )) as unknown as {
     egresado: boolean;
     repetido: boolean;
     estado: EstadoEstancia;
@@ -1880,5 +1958,48 @@ export async function cancelarAlta(
   const r = (await llamar(cliente, "fn_cancelar_alta", { p_alta: altaId })) as unknown as {
     estado: EstadoEstancia;
   };
+  return { estado: r.estado };
+}
+
+/** Lo que devuelve «Diferir alta» (0550). */
+export interface AltaDiferida {
+  diferidaId: string;
+  estado: EstadoEstancia;
+  grave: boolean;
+}
+
+/**
+ * «Diferir alta»: el paciente de alta pasa a en evolución y, si está grave, queda marcado grave con
+ * su motivo. La base rechaza si no está de alta. Idempotente por clave. `pendienteId`: el pendiente
+ * recién agregado que lo motivó (si vino de «Agregar pendiente»).
+ */
+export async function diferirAlta(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: { grave: boolean; motivo?: string; pendienteId?: string },
+  clave?: string,
+): Promise<AltaDiferida> {
+  const r = (await llamar(
+    cliente,
+    "fn_diferir_alta",
+    sinVacios({
+      p_estancia: estanciaId,
+      p_grave: d.grave,
+      p_motivo: d.motivo,
+      p_pendiente: d.pendienteId,
+      p_clave: clave,
+    }),
+  )) as unknown as { diferida_id: string; estado: EstadoEstancia; grave: boolean };
+  return { diferidaId: r.diferida_id, estado: r.estado, grave: Boolean(r.grave) };
+}
+
+/** «Deshacer» de «Diferir alta» (10 minutos, quien la difirió o el jefe). */
+export async function deshacerDiferirAlta(
+  cliente: ClienteSupabase,
+  diferidaId: string,
+): Promise<{ estado: EstadoEstancia }> {
+  const r = (await llamar(cliente, "fn_deshacer_diferir_alta", {
+    p_diferida: diferidaId,
+  })) as unknown as { estado: EstadoEstancia };
   return { estado: r.estado };
 }

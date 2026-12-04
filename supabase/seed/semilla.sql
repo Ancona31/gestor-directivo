@@ -195,7 +195,7 @@ insert into semilla_pacientes values
   ( 5, '9900000005', '1M1981OR', 45, 'urgencias', null, '304-A', 3, '09:00', 'S72.3', '{}', null, null, null, 'programado', null, null, null, 11.8, '{radiografia}'),
   ( 6, '9900000006', '3F1959PE', 67, 'urgencias', null, '304-B', 4, '16:30', 'S42.2', '{hipertension}', '{sulfas}', null, null, 'programado', null, null, null, 12.0, '{radiografia,tac}'),
   ( 7, '9900000007', '1M1974OR', 52, 'urgencias', null, '305-A', 9, '10:10', 'T84.6', '{diabetes}', null, null, null, 'en_evolucion', 'Infección de herida quirúrgica; antibiótico intravenoso', null, null, 8.7, '{radiografia}'),
-  ( 8, '9900000008', '1M1952ES', 74, 'otro_servicio', 'Medicina Interna, cama MI-12', null, 5, '13:00', 'S32.4', '{cardiopatia,hipertension}', null, null, null, 'en_evolucion', 'A cargo de Medicina Interna; manejo conservador', null, null, 10.6, '{radiografia,tac}'),
+  ( 8, '9900000008', '1M1952ES', 74, 'otro_servicio', 'Medicina Interna, cama MI-12', null, 5, '13:00', 'S32.4', '{cardiopatia,hipertension}', null, null, null, 'en_evolucion', 'Manejo conjunto con Medicina Interna; manejo conservador', null, null, 10.6, '{radiografia,tac}'),
   ( 9, '9900000009', '1M2003OR', 23, 'urgencias', null, '306-A', 0, '01:45', 'S72.3', '{}', null, null, 'Traumatismo craneoencefálico', 'recien_ingresado', null, null, null, 7.9, '{radiografia,tac}'),
   (10, '9900000010', '2F1957OR', 69, 'urgencias', null, '306-B', 6, '08:15', 'S72.1', '{hipertension,cardiopatia}', null, 'Enoxaparina', 'Tromboembolia pulmonar en manejo', 'en_evolucion', 'Tromboembolia pulmonar posquirúrgica', null, null, 9.6, '{radiografia,tac}'),
   (11, '9900000011', '2F1985OR', 41, 'urgencias', null, '307-A', 2, '12:30', 'S82.6', '{}', null, null, null, 'prealta', null, null, null, 11.2, '{radiografia}'),
@@ -475,10 +475,11 @@ begin
   perform app.fn_crear_pendiente(pg_temp.semilla_estancia(21), 'actualizar_labs');
 
 
-  -- A cargo de Medicina Interna, con su actualización de hoy
-  if not exists (select from public.pendientes
-                  where estancia_id = pg_temp.semilla_estancia(8) and tipo = 'a_cargo_otro_servicio') then
-    perform app.fn_a_cargo_otro_servicio(pg_temp.semilla_estancia(8), 'Descompensación cardiaca', 'Medicina Interna');
+  -- Manejo conjunto con Medicina Interna (0556: una marca, no un pendiente), con su actualización de hoy
+  if not exists (select from public.manejos_conjuntos
+                  where estancia_id = pg_temp.semilla_estancia(8)) then
+    perform app.fn_manejo_conjunto(pg_temp.semilla_estancia(8), 'Medicina Interna', 'Descompensación cardiaca',
+                                   'pasa', pg_temp.semilla_uuid('manejo_conjunto', 8));
   end if;
   perform app.fn_actualizacion_diaria(pg_temp.semilla_estancia(8), 'sigue_igual',
     'Estable; interna ajusta diurético (prueba)', pg_temp.semilla_uuid('actualizacion', 8));

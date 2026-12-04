@@ -22,6 +22,11 @@ import {
   darDeAlta,
   cambiarFechaAlta,
   cancelarAlta,
+  concluirManejoConjunto,
+  reabrirManejoConjunto,
+  diferirAlta,
+  deshacerDiferirAlta,
+  type AltaDiferida,
   type AltaGuardada,
   type DiaAlta,
 } from "@/lib/datos/censo";
@@ -297,6 +302,61 @@ export async function cancelarAltaAccion(altaId: string): Promise<Resultado> {
   if (!UUID_ALTA.test(altaId)) return { ok: false, error: "No válido." };
   return conCaptura(async (c) => {
     await cancelarAlta(c, altaId);
+    return undefined;
+  });
+}
+
+/**
+ * «Ya no hay manejo conjunto» (0556): se quita la marca y sigue en Ortopedia. Un toque, con
+ * «Deshacer» (fn_reabrir_manejo_conjunto). Repetir no hace nada.
+ */
+export async function concluirManejoConjuntoAccion(
+  estanciaId: string,
+  clave?: string,
+): Promise<Resultado<{ manejoId: string; servicio: string }>> {
+  if (!UUID_ALTA.test(estanciaId)) return { ok: false, error: "No válido." };
+  const k = clave && UUID_ALTA.test(clave) ? clave : undefined;
+  return conCaptura(async (c) => {
+    const r = await concluirManejoConjunto(c, estanciaId, k);
+    return { manejoId: r.id, servicio: r.servicio };
+  });
+}
+
+/** Deshacer «Ya no hay manejo conjunto» (10 minutos; quien lo hizo o el jefe). */
+export async function reabrirManejoConjuntoAccion(manejoId: string): Promise<Resultado> {
+  if (!UUID_ALTA.test(manejoId)) return { ok: false, error: "No válido." };
+  return conCaptura(async (c) => {
+    await reabrirManejoConjunto(c, manejoId);
+    return undefined;
+  });
+}
+
+/**
+ * «Diferir alta» (0550): el paciente de alta pasa a en evolución; si está grave, con su motivo. La
+ * base rechaza si no está de alta o si falta el motivo de un grave que no lo tenía.
+ */
+export async function diferirAltaAccion(
+  estanciaId: string,
+  d: { grave: boolean; motivo?: string; pendienteId?: string },
+  clave?: string,
+): Promise<Resultado<AltaDiferida>> {
+  if (!UUID_ALTA.test(estanciaId) || typeof d?.grave !== "boolean")
+    return { ok: false, error: "No válido." };
+  const motivo =
+    typeof d.motivo === "string" ? d.motivo.trim().replace(/\s+/g, " ").slice(0, 200) : "";
+  const pendienteId =
+    typeof d.pendienteId === "string" && UUID_ALTA.test(d.pendienteId) ? d.pendienteId : undefined;
+  const k = clave && UUID_ALTA.test(clave) ? clave : undefined;
+  return conCaptura((c) =>
+    diferirAlta(c, estanciaId, { grave: d.grave, motivo: motivo || undefined, pendienteId }, k),
+  );
+}
+
+/** «Deshacer» de «Diferir alta»: regresa al estado de alta de antes. */
+export async function deshacerDiferirAltaAccion(diferidaId: string): Promise<Resultado> {
+  if (!UUID_ALTA.test(diferidaId)) return { ok: false, error: "No válido." };
+  return conCaptura(async (c) => {
+    await deshacerDiferirAlta(c, diferidaId);
     return undefined;
   });
 }

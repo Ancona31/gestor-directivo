@@ -445,23 +445,13 @@ describe("censo del día armado", () => {
               creado_en: horasAntes(2),
               anterior_id: null,
             },
-            {
-              id: "p2",
-              tipo: "a_cargo_otro_servicio",
-              descripcion: "TEP",
-              origen: "manual",
-              datos: {},
-              creado_en: horasAntes(2),
-              anterior_id: null,
-            },
           ],
-          a_cargo_otro_servicio: {
-            pendiente_id: "p2",
+          manejo_conjunto: {
+            id: "mc-2",
             motivo: "TEP",
-            servicio: null,
+            servicio: "Medicina interna",
+            origen: "pasa",
             desde: horasAntes(2),
-            ultima_actualizacion: null,
-            actualizado_hoy: false,
           },
         }),
       ]),
@@ -470,7 +460,7 @@ describe("censo del día armado", () => {
     expect(c.graves).toEqual(["b"]);
     const b = c.pacientes[1];
     expect(b.numero).toBe(2);
-    expect(b.pendientesTexto).toEqual(["Ecocardiograma", "A cargo de otro servicio: TEP"]);
+    expect(b.pendientesTexto).toEqual(["Ecocardiograma"]);
     expect(b.faltaActualizacionHoy).toBe(true);
     expect(b.diasCamaPerdidos).toBe(2);
     expect(c.contadores.pendientesDeEgresar).toBe(1);

@@ -71,6 +71,8 @@ async function piso(camas: string[]): Promise<Piso> {
   return { j, dos, estancias };
 }
 
+// El trámite de un toque que se junta por clase es «Solicitar ambulancia»: hasta t5 era «Donadores
+// de sangre», que desde 0551 lleva la solicitud de hemoderivados (dos tiempos).
 async function pendiente(p: Piso, cama: string, tipo: string, descripcion?: string) {
   const d = await dispositivoDe(p.j.servicioId, p.j.residente);
   const { data, error } = await d.schema("app").rpc("fn_crear_pendiente", {
@@ -122,21 +124,21 @@ test("tanda de punta a punta en el teléfono: Empezar, Hecho, Hecho, Hecho, al c
   browser,
 }) => {
   const p = await piso(["305", "301", "302"]);
-  for (const c of ["305", "301", "302"]) await pendiente(p, c, "donadores");
+  for (const c of ["305", "301", "302"]) await pendiente(p, c, "solicitar_ambulancia");
   const page = await entrar(browser, p, p.j.residente);
   await page.goto("/pendientes");
   const t = telefono(page);
   // Pantalla completa: sin pestañas.
   await expect(page.getByRole("link", { name: "Censo", exact: true }).first()).toBeHidden();
   const propuesta = t.locator("[data-propuesta]");
-  await expect(propuesta).toContainText("Donadores de sangre (3)");
+  await expect(propuesta).toContainText("Solicitar ambulancias (3)");
   await expect(propuesta).toContainText("Camas 301, 302 y 305");
   await expect(propuesta.locator("[data-porque] li")).not.toHaveCount(0);
   await tocar(t.locator("[data-empezar]"));
   for (const cama of ["301", "302", "305"]) {
     const tarea = t.locator("[data-tarea]");
     await expect(tarea).toContainText(`la ${cama}`, { timeout: 20_000 });
-    await expect(t.locator("[data-cuenta-modo]")).toContainText("Donadores");
+    await expect(t.locator("[data-cuenta-modo]")).toContainText("ambulancia");
     await tocar(t.locator("[data-hacer]"));
   }
   await expect(t.locator("[data-al-corriente]")).toBeVisible({ timeout: 20_000 });
@@ -181,13 +183,13 @@ test("un prioritario del jefe interrumpe el modo en el acto; la tanda queda en p
   browser,
 }) => {
   const p = await piso(["301", "302", "308"]);
-  await pendiente(p, "301", "donadores");
-  await pendiente(p, "302", "donadores");
+  await pendiente(p, "301", "solicitar_ambulancia");
+  await pendiente(p, "302", "solicitar_ambulancia");
   const otro = await pendiente(p, "308", "otro", "Interconsulta a Hematología");
   const page = await entrar(browser, p, p.j.residente);
   await page.goto("/pendientes");
   const t = telefono(page);
-  await expect(t.locator("[data-propuesta]")).toContainText("Donadores de sangre (2)");
+  await expect(t.locator("[data-propuesta]")).toContainText("Solicitar ambulancias (2)");
   await tocar(t.locator("[data-empezar]"));
   await expect(t.locator("[data-tarea]")).toContainText("la 301");
   // El jefe marca (con su cuenta); el modo lo ve en el siguiente sondeo (unos 8 s).
@@ -201,7 +203,7 @@ test("un prioritario del jefe interrumpe el modo en el acto; la tanda queda en p
   await sinAviso(page);
   await expect(pri).toContainText("Interconsulta a Hematología");
   await expect(pri).toContainText("No se puede dejar para más tarde");
-  await expect(pri.locator("[data-en-pausa]")).toContainText("Donadores de sangre (2) · 1 de 2");
+  await expect(pri.locator("[data-en-pausa]")).toContainText("Solicitar ambulancias (2) · 1 de 2");
   // Solo «Voy yo» (y, ya mío, «Hecho» y «No se pudo»): nada de «No ahora».
   await expect(pri.locator("[data-no-ahora]")).toHaveCount(0);
   await tocar(pri.locator("[data-voy-yo]"));
@@ -213,8 +215,8 @@ test("dos residentes a la vez: lo que toma uno sale de la propuesta del otro", a
   browser,
 }) => {
   const p = await piso(["301", "302", "310"]);
-  await pendiente(p, "301", "donadores");
-  await pendiente(p, "302", "donadores");
+  await pendiente(p, "301", "solicitar_ambulancia");
+  await pendiente(p, "302", "solicitar_ambulancia");
   await pendiente(p, "310", "curacion");
   const uno = await entrar(browser, p, p.j.residente, ESCRITORIO);
   const dos = await entrar(browser, p, p.dos, ESCRITORIO);
@@ -223,14 +225,14 @@ test("dos residentes a la vez: lo que toma uno sale de la propuesta del otro", a
   const e1 = escritorio(uno);
   const e2 = escritorio(dos);
   await expect(e1.locator("[data-caja=mio] [data-propuesta]")).toContainText(
-    "Donadores de sangre (2)",
+    "Solicitar ambulancias (2)",
   );
   await expect(e2.locator("[data-caja=mio] [data-propuesta]")).toContainText(
-    "Donadores de sangre (2)",
+    "Solicitar ambulancias (2)",
   );
   await tocar(e1.locator("[data-caja=mio] [data-empezar]"));
   await expect(e1.locator("[data-caja=mio]")).toContainText(
-    "Lo mío, en curso · Donadores de sangre (2) 1 de 2",
+    "Lo mío, en curso · Solicitar ambulancias (2) 1 de 2",
     {
       timeout: 20_000,
     },
@@ -240,7 +242,9 @@ test("dos residentes a la vez: lo que toma uno sale de la propuesta del otro", a
     timeout: 25_000,
   });
   await expect(e2.locator("[data-caja=equipo]")).toContainText(p.j.residente, { timeout: 25_000 });
-  await expect(e2.locator("[data-caja=equipo]")).toContainText("Donadores de sangre (2) · 0 de 2");
+  await expect(e2.locator("[data-caja=equipo]")).toContainText(
+    "Solicitar ambulancias (2) · 0 de 2",
+  );
   // El otro empieza lo suyo: cada quien con su tanda.
   await e2.locator("[data-caja=mio] [data-empezar]").click();
   await expect(e2.locator("[data-caja=mio]")).toContainText("Lo mío, en curso", {
@@ -273,13 +277,13 @@ async function alModo(page: Page, dice: string, boton: string) {
 
 test("volver a entrar navegando, sin recargar: retoma donde iba", async ({ browser }) => {
   const p = await piso(["301", "302"]);
-  await pendiente(p, "301", "donadores");
-  await pendiente(p, "302", "donadores");
+  await pendiente(p, "301", "solicitar_ambulancia");
+  await pendiente(p, "302", "solicitar_ambulancia");
   const page = await entrar(browser, p, p.j.residente);
   await page.goto("/hoy");
   await page.evaluate(() => ((window as unknown as { __sinRecargar: number }).__sinRecargar = 1));
   // La tarjeta «Ahora» es la puerta: el mismo cálculo que el modo.
-  await alModo(page, "Donadores de sangre (2)", "Entrar a modo pendientes");
+  await alModo(page, "Solicitar ambulancias (2)", "Entrar a modo pendientes");
   const t = telefono(page);
   await tocar(t.locator("[data-empezar]"));
   await expect(t.locator("[data-tarea]")).toContainText("la 301");

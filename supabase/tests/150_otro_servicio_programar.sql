@@ -36,6 +36,8 @@ language sql as $$
 $$;
 create or replace function pg_temp.abiertos(estancia uuid, t public.tipo_pendiente) returns integer
 language sql as $$ select count(*)::integer from public.pendientes where estancia_id = estancia and tipo = t and estado = 'abierto' $$;
+create or replace function pg_temp.conjunto(estancia uuid) returns text
+language sql as $$ select servicio_conjunto from public.manejos_conjuntos where estancia_id = estancia and concluido_en is null $$;
 create or replace function pg_temp.prog(estancia uuid) returns public.pendientes
 language sql as $$ select * from public.pendientes where estancia_id = estancia and tipo = 'programar_cirugia' and estado = 'abierto' $$;
 create or replace function pg_temp.e(estancia uuid) returns public.estancias
@@ -123,25 +125,26 @@ begin
   r := app.fn_pasa_a_otro_servicio(pg_temp.k('o1'), 'Cardiología', 'Infarto', false, 'uc-3');
   assert r ->> 'cama_liberada' = '101' and r ->> 'cama' = 'UC-3' and (r ->> 'cama_ajena')::boolean, r::text;
   assert (pg_temp.e(pg_temp.k('o1'))).estado = 'en_evolucion';
-  assert pg_temp.abiertos(pg_temp.k('o1'), 'a_cargo_otro_servicio') = 1;
+  -- Manejo conjunto (0556): una marca, no un pendiente.
+  assert pg_temp.abiertos(pg_temp.k('o1'), 'a_cargo_otro_servicio') = 0;
+  assert pg_temp.conjunto(pg_temp.k('o1')) = 'Cardiología';
   select * into o from app.ocupacion_servicio('00000000-0000-0000-0000-0000000150b1');
   -- (0243) o2, en MI-214 fuera del catálogo, es prestada; o1 queda «a cargo de otro» aparte.
   assert o.estancias_activas = 0 and o.en_cama_ajena = 3 and o.a_cargo_de_otro = 1 and o.fuera_de_catalogo = 1, o::text;
   assert app.camas_libres('00000000-0000-0000-0000-0000000150b1') ? '101', 'la 101 quedó libre';
-  -- La fila del censo: a cargo de otro servicio (actualización diaria).
-  assert (select app.censo_fila(e) -> 'a_cargo_otro_servicio' ->> 'servicio' from public.estancias e
+  -- La fila del censo: la marca de manejo conjunto.
+  assert (select app.censo_fila(e) -> 'manejo_conjunto' ->> 'servicio' from public.estancias e
            where e.id = pg_temp.k('o1')) = 'Cardiología';
   -- Otro paciente toma la 101: deshacer ya no puede regresarlo a ella.
   perform pg_temp.guardar('o3', pg_temp.ingresar('Orto3', '1500000005', 'urgencias', '101'));
   c := (r ->> 'cambio_id')::uuid;
   assert pg_temp.error_de(format($q$select app.fn_deshacer_cambio_servicio('%s')$q$, c)) like '23505:%';
-  -- Liberada otra vez: deshacer regresa cama, estado y cancela el pendiente que creó.
+  -- Liberada otra vez: deshacer regresa cama, estado y da por deshecha la marca que creó.
   perform app.fn_cambiar_cama(pg_temp.k('o3'), '102');
   d := app.fn_deshacer_cambio_servicio(c);
   assert d ->> 'cama' = '101' and not (d ->> 'cama_ajena')::boolean and d ->> 'estado' = antes.estado::text, d::text;
-  assert pg_temp.abiertos(pg_temp.k('o1'), 'a_cargo_otro_servicio') = 0;
-  assert (select cierre_nota from public.pendientes where estancia_id = pg_temp.k('o1') and tipo = 'a_cargo_otro_servicio')
-         = 'Se deshizo el cambio de servicio';
+  assert pg_temp.conjunto(pg_temp.k('o1')) is null;
+  assert (select conclusion from public.manejos_conjuntos where estancia_id = pg_temp.k('o1')) = 'deshecho';
   -- Repetir el deshacer no hace nada.
   assert (app.fn_deshacer_cambio_servicio(c) ->> 'repetido')::boolean;
 
@@ -150,20 +153,20 @@ begin
   assert r ->> 'cama' = '101' and not (r ->> 'cama_ajena')::boolean and r ->> 'cama_liberada' is null, r::text;
   -- "Regresa a Ortopedia" ya no se registra suelto en la actualización diaria.
   assert pg_temp.error_de(format($q$select app.fn_actualizacion_diaria('%s', 'regresa_ortopedia')$q$, pg_temp.k('o1'))) like '22023:%';
-  -- Regresa y se queda en la misma: cierra el pendiente con la actualización de siempre.
+  -- Regresa y se queda en la misma: termina la marca con la actualización de siempre.
   r := app.fn_regresa_ortopedia(pg_temp.k('o1'), null, true);
-  assert r ->> 'cama' = '101' and pg_temp.abiertos(pg_temp.k('o1'), 'a_cargo_otro_servicio') = 0, r::text;
+  assert r ->> 'cama' = '101' and pg_temp.conjunto(pg_temp.k('o1')) is null, r::text;
   assert (pg_temp.e(pg_temp.k('o1'))).estado_motivo = 'Regresó a Ortopedia';
   assert exists (select from public.pendiente_actualizaciones u
                   where u.estancia_id = pg_temp.k('o1') and u.valor = 'regresa_ortopedia'
                     and u.id = (select actualizacion_id from public.cambios_de_servicio where id = (r ->> 'cambio_id')::uuid));
   -- Ya en Ortopedia y en su cama: no hay a dónde regresar.
   assert pg_temp.error_de(format($q$select app.fn_regresa_ortopedia('%s', null, true)$q$, pg_temp.k('o1'))) like 'P0001:%';
-  -- Deshacer el regreso: vuelve a estar a cargo del otro servicio (encadenado).
+  -- Deshacer el regreso: vuelve la misma marca de manejo conjunto, y la actualización se anula.
   d := app.fn_deshacer_cambio_servicio((r ->> 'cambio_id')::uuid);
-  assert pg_temp.abiertos(pg_temp.k('o1'), 'a_cargo_otro_servicio') = 1, d::text;
-  assert (select origen from public.pendientes where estancia_id = pg_temp.k('o1') and tipo = 'a_cargo_otro_servicio'
-            and estado = 'abierto') = 'cadena';
+  assert pg_temp.conjunto(pg_temp.k('o1')) = 'Medicina interna', d::text;
+  assert (select anulada_en is not null from public.pendiente_actualizaciones
+           where id = (select actualizacion_id from public.cambios_de_servicio where id = (r ->> 'cambio_id')::uuid));
 
   -- Paciente de otro servicio (cama ajena, sin "a cargo"): no puede "quedarse en la misma".
   assert pg_temp.error_de(format($q$select app.fn_regresa_ortopedia('%s', null, true)$q$, pg_temp.k('mi'))) like '22023:%';
@@ -234,6 +237,8 @@ begin
   assert (r ->> 'requiere_protocolo')::boolean and r ->> 'estado' = 'recien_ingresado', r::text;
   assert pg_temp.abiertos(pg_temp.k('ns'), 'preguntar_cirugia') = 0;
   assert pg_temp.abiertos(pg_temp.k('ns'), 'a_cargo_otro_servicio') = 0;
+  -- La marca sigue: sigue en manejo conjunto aunque Ortopedia lo vaya a operar.
+  assert pg_temp.conjunto(pg_temp.k('ns')) = 'Cirugía general';
   assert pg_temp.abiertos(pg_temp.k('ns'), 'ecg') = 1 and pg_temp.abiertos(pg_temp.k('ns'), 'rx_lesion') = 1;
   assert (pg_temp.e(pg_temp.k('ns'))).cama_ajena, 'sigue en la cama del otro servicio';
   -- No: seguimiento con actualización diaria, sin protocolo.

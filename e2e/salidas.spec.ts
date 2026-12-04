@@ -329,7 +329,7 @@ test("traslado a otra unidad: 8 toques y 1 escrito; unidad de la lista del jefe;
   expect(e?.estado).toBe("en_evolucion");
 });
 
-test("pasa a otro servicio conservando su cama: 7 toques; pide la actualización diaria", async ({
+test("manejo conjunto conservando su cama: 8 toques; la marca, no un pendiente", async ({
   page,
 }) => {
   const s = await preparar();
@@ -341,17 +341,19 @@ test("pasa a otro servicio conservando su cama: 7 toques; pide la actualización
   const m = new Medidor(page);
   await m.fila(estanciaId);
   await m.toca(masDeLaFicha(page));
-  await m.toca(page.getByRole("link", { name: /^Pasa a otro servicio/ }).first());
+  await m.toca(page.getByRole("link", { name: /^Otro servicio/ }).first());
+  await m.toca(opcion(page, /^Manejo conjunto/));
   await m.toca(opcion(page, /^Medicina interna/));
   await m.toca(opcion(page, /^Sepsis/));
   await m.toca(opcion(page, /^Conserva su cama/));
-  await m.toca(opcion(page, "Pasar a Medicina interna"));
-  await expect(resultado(page)).toHaveText("Pasa a Medicina interna");
-  expect(m.toques).toBeLessThanOrEqual(7);
+  await m.toca(opcion(page, "Guardar manejo conjunto"));
+  await expect(resultado(page)).toHaveText("Manejo conjunto · Medicina interna");
+  expect(m.toques).toBeLessThanOrEqual(8);
   expect((await estancia(estanciaId))?.cama).toBe("212");
   const e = await estancia(estanciaId);
   expect(e?.estado).toBe("en_evolucion");
-  expect((await pendientesAbiertos(estanciaId)).map((p) => p.tipo)).toContain(
+  // Manejo conjunto (0556): una marca, no el pendiente «a cargo de otro servicio».
+  expect((await pendientesAbiertos(estanciaId)).map((p) => p.tipo)).not.toContain(
     "a_cargo_otro_servicio",
   );
 });

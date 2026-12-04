@@ -274,7 +274,7 @@ describe("ronda 2", () => {
     const f = {
       estado: "en_evolucion" as const,
       estado_desde: horasAntes(30),
-      a_cargo_otro_servicio: null,
+      manejo_conjunto: null,
     };
     expect(faltaActualizacionHoy(f, guardia)).toBe(true);
     expect(faltaActualizacionHoy({ ...f, actualizacion: { hoy: true } }, guardia)).toBe(false);
@@ -282,7 +282,7 @@ describe("ronda 2", () => {
     expect(faltaActualizacionHoy({ ...f, estado: "listo_para_alta" }, guardia)).toBe(false);
     expect(
       faltaActualizacionHoy(
-        { ...f, estado: "listo_para_alta", a_cargo_otro_servicio: { actualizado_hoy: false } },
+        { ...f, estado: "listo_para_alta", manejo_conjunto: { servicio: "Medicina interna" } },
         guardia,
       ),
     ).toBe(true);

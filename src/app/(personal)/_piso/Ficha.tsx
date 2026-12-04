@@ -61,6 +61,8 @@ import {
   type AlertaLab,
   type EstudioLab,
   type TipoPendiente,
+  textoManejoConjunto,
+  deAlta,
 } from "@/lib/dominio/censo";
 import {
   crearPendienteAccion,
@@ -102,12 +104,8 @@ import { pedirRevaloracionAccion, deshacerPedirRevaloracionAccion } from "./acci
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { registrarPaso } from "./barra-sigue";
 import { LabsPorBateria } from "./LabsPorBateria";
-import {
-  BotonDarDeAlta,
-  HojaParaCuando,
-  TarjetaAltaIniciada,
-  useDarDeAltaALaVista,
-} from "./DarDeAlta";
+import { BotonDarDeAlta, HojaParaCuando, TarjetaDeAlta, useDarDeAltaALaVista } from "./DarDeAlta";
+import { TarjetaManejoConjunto } from "./ManejoConjunto";
 import {
   AlertasEnLinea,
   BotonSiguientePaso,
@@ -537,13 +535,16 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   function agregar(tipo: TipoPendiente) {
     iniciar(async () => {
       const r = await crearPendienteAccion(p.estancia_id, tipo);
-      if (piso.revisar(r))
+      if (piso.revisar(r)) {
         piso.avisar({
           titulo: "Pendiente agregado",
           mensaje: ETIQUETA_PENDIENTE[tipo],
           icono: "mas",
           tono: "acento",
         });
+        // De alta: «¿Se difiere el alta?» (0550). El pendiente ya quedó.
+        piso.preguntarSiDifiere(p, r.valor.id);
+      }
     });
   }
 
@@ -626,6 +627,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             }),
         },
       });
+      piso.preguntarSiDifiere(p, r.valor.pendienteId);
     });
   }
 
@@ -843,7 +845,8 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               </EnlaceTransicion>
             </div>
           ) : null}
-          {p.alta_iniciada ? <TarjetaAltaIniciada p={p} alta={p.alta_iniciada} /> : null}
+          {deAlta(p) ? <TarjetaDeAlta p={p} /> : null}
+          {p.manejo_conjunto ? <TarjetaManejoConjunto p={p} conjunto={p.manejo_conjunto} /> : null}
           <AccionesFicha
             p={p}
             egresarEsPrincipal={paso.accion === "egresar"}
@@ -851,7 +854,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             alDarDeAlta={darDeAltaALaVista ? () => setParaCuando(true) : undefined}
             alAgregarPrioritario={
               piso.esJefe
-                ? () => setHojaPrioritario({ tipo: "crear", estanciaId: p.estancia_id })
+                ? () => setHojaPrioritario({ tipo: "crear", estanciaId: p.estancia_id, p })
                 : undefined
             }
           />
@@ -1122,14 +1125,14 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     href={`/censo/${p.estancia_id}/otro-servicio`}
                     icono="edificio"
                     color="morado"
-                    titulo="Pasa a otro servicio / manejo conjunto"
+                    titulo="Otro servicio"
                     detalle={
-                      p.a_cargo_otro_servicio
-                        ? `Ahora: ${p.a_cargo_otro_servicio.servicio ?? "Otro servicio"} · ${p.a_cargo_otro_servicio.motivo}`
-                        : "Servicio, motivo y cama"
+                      p.manejo_conjunto
+                        ? `Ahora: ${textoManejoConjunto(p.manejo_conjunto)}`
+                        : "¿Manejo conjunto o pasa a su cargo?"
                     }
                   />
-                  {p.a_cargo_otro_servicio || camaAjena(p) ? (
+                  {p.manejo_conjunto || camaAjena(p) ? (
                     <FilaAccion
                       href={`/censo/${p.estancia_id}/regresa`}
                       icono="entrar"
@@ -1485,6 +1488,7 @@ export function AgregarPendiente({
       setTexto("");
       setError(null);
       alCerrar();
+      piso.preguntarSiDifiere(p);
     });
   }
   function pedirComoMedicoBase(que: { tipo: TipoPendiente } | { texto: string }) {
@@ -1496,6 +1500,7 @@ export function AgregarPendiente({
       setTexto("");
       setError(null);
       alCerrar();
+      piso.preguntarSiDifiere(p);
     });
   }
   function guardar() {
@@ -1520,6 +1525,7 @@ export function AgregarPendiente({
       setTexto("");
       setError(null);
       alCerrar();
+      piso.preguntarSiDifiere(p, r.valor.id);
     });
   }
   // Uno por formato, del más frecuente al menos (0401): los primeros a la vista, el resto tras «Más».

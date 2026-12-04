@@ -36,6 +36,7 @@ import {
   lugarEspera,
   porTiempoDeEspera,
   textoEsperaCama,
+  textoManejoConjunto,
   esOrdenable,
   esOrdenDeFabrica,
   moverA,
@@ -91,6 +92,7 @@ import { useDetallesPersonal } from "../_piso/detalles-personal";
 import { AvisoSesionVencida } from "../_piso/Estados";
 import { MarcaEspera, TiempoEspera } from "../_piso/EsperaCama";
 import { MarcaFuera } from "../_piso/FueraDeUnidad";
+import { MarcaConjunto } from "../_piso/ManejoConjunto";
 import { AgregarPendiente, ENCABEZADO_COPIA, textoCopia, textoDiagnostico } from "../_piso/Ficha";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
 import { useLlevarAlPendiente } from "../_piso/llevar-al-pendiente";
@@ -214,6 +216,10 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
             <MarcaAdjuntos p={p} />
             <MarcaCadera p={p} />
           </span>
+          {/* Manejo conjunto (0556): la marca a la vista, bajo el nombre. */}
+          {p.manejo_conjunto ? (
+            <MarcaConjunto conjunto={p.manejo_conjunto} className="self-start" />
+          ) : null}
           {/* «Fuera · estudio en…» va en su propia línea, bajo el nombre (punto 8). */}
           {p.fuera ? (
             <MarcaFueraFila
@@ -1307,13 +1313,17 @@ function Contenido({
             if (!id) return;
             iniciarRapido(async () => {
               const r = await crearPendienteAccion(id, t);
-              if (piso.revisar(r))
+              if (piso.revisar(r)) {
                 piso.avisar({
                   titulo: "Pendiente asignado al equipo",
                   mensaje: ETIQUETA_PENDIENTE[t],
                   icono: "mas",
                   tono: "acento",
                 });
+                // De alta: «¿Se difiere el alta?» (0550).
+                const de = pacientes.find((x) => x.estancia_id === id);
+                if (de) piso.preguntarSiDifiere(de, r.valor.id);
+              }
             });
           }}
         />
@@ -1404,7 +1414,17 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
       : null,
     p.paciente.alergias.length ? `alergia: ${p.paciente.alergias.join(", ")}` : null,
     p.anticoagulante ? "anticoagulado" : null,
+    p.manejo_conjunto ? textoManejoConjunto(p.manejo_conjunto) : null,
   ].filter(Boolean);
+  const datos = (
+    <span>
+      {p.paciente.edad} a · {p.paciente.sexo ?? "—"} ·{" "}
+      <span className={p.estanciaProlongada ? "font-semibold text-naranja-texto" : undefined}>
+        {p.dias_estancia} d
+      </span>{" "}
+      · {textoDiagnostico(p)}
+    </span>
+  );
   return (
     <FilaLista
       onClick={alAbrir}
@@ -1436,14 +1456,13 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
           <MarcaFueraFila f={p.fuera} sinCama={fueraSinCama(p)} className="max-w-full" />
         ) : p.espera_cama ? (
           <MarcaEsperaFila e={p.espera_cama} className="max-w-full" />
-        ) : (
-          <span>
-            {p.paciente.edad} a · {p.paciente.sexo ?? "—"} ·{" "}
-            <span className={p.estanciaProlongada ? "font-semibold text-naranja-texto" : undefined}>
-              {p.dias_estancia} d
-            </span>{" "}
-            · {textoDiagnostico(p)}
+        ) : p.manejo_conjunto ? (
+          <span className="flex min-w-0 flex-col items-start gap-0.5">
+            <MarcaConjunto conjunto={p.manejo_conjunto} />
+            {datos}
           </span>
+        ) : (
+          datos
         )
       }
       accesorio={

@@ -25,7 +25,7 @@ create temp table k (nombre text primary key, id uuid not null);
 create or replace function pg_temp.k(n text) returns uuid language sql as $$ select id from k where nombre = n $$;
 create or replace function pg_temp.guardar(n text, v uuid) returns uuid
 language sql as $$ insert into k values (n, v) on conflict (nombre) do update set id = excluded.id returning id $$;
--- Ingreso sin protocolo y a cargo de otro servicio: pide la actualización diaria desde ya (no
+-- Ingreso sin protocolo y en manejo conjunto con otro servicio (0556): pide la actualización diaria desde ya (no
 -- depende de la hora de la guardia).
 create or replace function pg_temp.ingresar(nombre text, nss text) returns uuid
 language plpgsql as $$
@@ -48,8 +48,7 @@ $$;
 -- ¿El censo lo da por actualizado hoy?
 create or replace function pg_temp.actualizado_hoy(n text) returns boolean
 language sql as $$
-  select coalesce((f -> 'a_cargo_otro_servicio' ->> 'actualizado_hoy')::boolean, false)
-     and coalesce((f -> 'actualizacion' ->> 'hoy')::boolean, false)
+  select coalesce((f -> 'actualizacion' ->> 'hoy')::boolean, false)
     from jsonb_array_elements(app.censo_del_dia() -> 'pacientes') f
    where (f ->> 'estancia_id')::uuid = pg_temp.k(n)
 $$;

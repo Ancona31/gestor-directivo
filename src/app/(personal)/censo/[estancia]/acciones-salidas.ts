@@ -218,7 +218,15 @@ export async function guardarSalidaAccion(
   });
 }
 
-const TIPOS: readonly TipoEgreso[] = ["alta", "defuncion", "traslado", "alta_voluntaria"];
+const TIPOS: readonly TipoEgreso[] = [
+  "alta",
+  "defuncion",
+  "traslado",
+  "alta_voluntaria",
+  "cambio_servicio",
+];
+/** Sin medio de egreso: la defunción y el cambio de servicio (sigue en el hospital). */
+const SIN_MEDIO: readonly TipoEgreso[] = ["defuncion", "cambio_servicio"];
 const MEDIOS: readonly MedioEgreso[] = ["propios_medios", "ambulancia"];
 const DECISIONES: readonly DecisionPendiente[] = ["hecho", "no_aplica", "consulta_externa"];
 
@@ -236,8 +244,13 @@ export async function egresarAccion(
 > {
   if (!TIPOS.includes(plan.tipo))
     return { ok: false, codigo: "dato", error: "Falta el tipo de egreso." };
-  if (plan.tipo !== "defuncion" && (!plan.medio || !MEDIOS.includes(plan.medio)))
+  if (!SIN_MEDIO.includes(plan.tipo) && (!plan.medio || !MEDIOS.includes(plan.medio)))
     return { ok: false, codigo: "dato", error: "Falta cómo se va." };
+  const servicioDestino = plan.tipo === "cambio_servicio" ? texto(plan.destino, 100) : undefined;
+  if (plan.tipo === "cambio_servicio" && !servicioDestino)
+    return { ok: false, codigo: "dato", error: "Falta a qué servicio pasa." };
+  const camaDestino =
+    plan.tipo === "cambio_servicio" ? texto(plan.cama ?? undefined, 20) : undefined;
   // Hora real (si se registra después): la regla es de la base (ni futura ni antes del ingreso).
   const egresoEn = plan.egresoEn === undefined ? undefined : Date.parse(plan.egresoEn);
   if (egresoEn !== undefined && Number.isNaN(egresoEn))
@@ -248,13 +261,17 @@ export async function egresarAccion(
     const r = await conSinCirugia(c, estanciaId, sinCirugia, () =>
       egresar(c, estanciaId, {
         tipo: plan.tipo,
-        medio: plan.tipo === "defuncion" ? undefined : plan.medio,
-        ambulancia: plan.medio === "ambulancia" ? plan.ambulancia : undefined,
+        medio: SIN_MEDIO.includes(plan.tipo) ? undefined : plan.medio,
+        ambulancia:
+          !SIN_MEDIO.includes(plan.tipo) && plan.medio === "ambulancia"
+            ? plan.ambulancia
+            : undefined,
         pendientes: plan.pendientes,
         decisiones: plan.decisiones?.filter(
           (d) => UUID.test(d.pendienteId) && DECISIONES.includes(d.decision),
         ),
-        destino: plan.tipo === "traslado" ? texto(plan.destino, 120) : undefined,
+        destino: plan.tipo === "traslado" ? texto(plan.destino, 120) : servicioDestino,
+        cama: camaDestino?.toUpperCase() ?? null,
         egresoEn: egresoEn === undefined ? undefined : new Date(egresoEn).toISOString(),
       }),
     );

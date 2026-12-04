@@ -124,6 +124,8 @@ for (const [ancho, alto, tema] of [
     await boton(page, /Medicina Interna/).click();
     await page.getByRole("dialog").getByLabel("Cama del otro servicio").fill("214-B");
     await boton(page, "Continuar").click();
+    await expect(pregunta(page)).toHaveText("¿Quién lo lleva?");
+    await boton(page, /^Interconsulta/).click();
     await expect(pregunta(page)).toHaveText("¿Va a requerir cirugía?");
     await foto(page, n("03-ingreso-requiere-cirugia"));
 
@@ -132,9 +134,11 @@ for (const [ancho, alto, tema] of [
     await expect(pregunta(page)).toHaveText("¿Va a requerir cirugía?");
     await foto(page, n("04-pregunta-pendiente"));
 
-    // Pasa a otro servicio / manejo conjunto.
+    // Otro servicio: manejo conjunto (0556).
     await abrir(page, `/censo/${piso.estanciaId}/otro-servicio`);
-    await expect(pregunta(page)).toHaveText("¿A qué servicio pasa?");
+    await expect(pregunta(page)).toHaveText("¿Manejo conjunto o pasa a su cargo?");
+    await boton(page, /^Manejo conjunto/).click();
+    await expect(pregunta(page)).toHaveText("¿Con qué servicio?");
     await foto(page, n("05-pasa-servicio"));
     await boton(page, /^Cardiología/).click();
     await boton(page, /^Infarto/).click();

@@ -558,23 +558,22 @@ export function tratanteAlIngresar(
 }
 
 /**
- * ¿Le falta la actualización de hoy? A cargo de otro servicio sin la de hoy, o en evolución desde
- * antes de que empezara la guardia sin la de hoy (igual que "sin_actualizar_hoy" de
- * app.hoy_en_el_piso, 0075).
+ * ¿Le falta la actualización de hoy? En manejo conjunto sin la de hoy (la marca la pide cada
+ * guardia, como la pedía el pendiente «a cargo», 0557), o en evolución desde antes de que empezara
+ * la guardia sin la de hoy (igual que "sin_actualizar_hoy" de app.hoy_en_el_piso).
  */
 export function faltaActualizacionHoy(
   f: {
     estado: EstadoEstancia;
     estado_desde: string;
-    a_cargo_otro_servicio: { actualizado_hoy: boolean } | null;
+    manejo_conjunto?: unknown;
     actualizacion?: { hoy: boolean } | null;
   },
   guardiaDesde: string,
 ): boolean {
-  if (f.a_cargo_otro_servicio) return !f.a_cargo_otro_servicio.actualizado_hoy;
-  return (
-    f.estado === "en_evolucion" && ms(f.estado_desde) < ms(guardiaDesde) && !f.actualizacion?.hoy
-  );
+  if (f.actualizacion?.hoy) return false;
+  if (f.manejo_conjunto) return true;
+  return f.estado === "en_evolucion" && ms(f.estado_desde) < ms(guardiaDesde);
 }
 
 /** ¿Todavía se puede anular el ingreso? (la base vuelve a comprobarlo, con quién lo pide). */

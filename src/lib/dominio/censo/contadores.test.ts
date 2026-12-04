@@ -141,13 +141,12 @@ describe("siguiente paso: una sola acción principal (orden de nextStep de la ma
     procedimiento: "Osteosíntesis",
     salida: null,
   };
-  const aCargo = {
-    pendiente_id: "p",
+  const conjunto = {
+    id: "mc",
     motivo: "TEP",
     servicio: "Medicina interna",
+    origen: "pasa" as const,
     desde: horasAntes(30),
-    ultima_actualizacion: null,
-    actualizado_hoy: false,
   };
   const actualizadoHoy = {
     valor: "sigue_igual" as const,
@@ -215,14 +214,11 @@ describe("siguiente paso: una sola acción principal (orden de nextStep de la ma
       detalle: "Sin ambulancia",
     });
   });
-  it("a cargo de otro servicio o en evolución sin la actualización de hoy → actualizar hoy", () => {
-    expect(
-      paso({
-        estado: "en_evolucion",
-        a_cargo_otro_servicio: aCargo,
-        pendientes: [pendiente("a_cargo_otro_servicio", "TEP")],
-      }),
-    ).toMatchObject({ accion: "actualizar_hoy", detalle: "Con Medicina interna: TEP" });
+  it("manejo conjunto o en evolución sin la actualización de hoy → actualizar hoy", () => {
+    expect(paso({ estado: "en_evolucion", manejo_conjunto: conjunto })).toMatchObject({
+      accion: "actualizar_hoy",
+      detalle: "Con Medicina interna: TEP",
+    });
     expect(paso({ estado: "en_evolucion", estado_motivo: "Manejo médico" })).toMatchObject({
       accion: "actualizar_hoy",
       detalle: "En evolución · Manejo médico",
@@ -234,11 +230,8 @@ describe("siguiente paso: una sola acción principal (orden de nextStep de la ma
       accionable: false,
     });
     expect(
-      paso({
-        estado: "en_evolucion",
-        a_cargo_otro_servicio: { ...aCargo, actualizado_hoy: true },
-        pendientes: [pendiente("a_cargo_otro_servicio", "TEP")],
-      }).accion,
+      paso({ estado: "en_evolucion", manejo_conjunto: conjunto, actualizacion: actualizadoHoy })
+        .accion,
     ).toBe("al_corriente");
   });
 

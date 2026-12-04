@@ -468,26 +468,29 @@ begin
   assert not ('envio_tercer_nivel' = any (pg_temp.abiertos('joven')));
 end $$;
 
--- ── A cargo de otro servicio y actualización diaria ────────────────────────────
+-- ── A cargo de otro servicio (manejo conjunto, 0556) y actualización diaria ─────
 do $$
 declare r jsonb; a public.pendiente_actualizaciones; f jsonb;
 begin
   assert pg_temp.error_de(format($q$select app.fn_a_cargo_otro_servicio(%L, '  ')$q$, pg_temp.k('mayor')))
     like '22023:%';
   r := app.fn_a_cargo_otro_servicio(pg_temp.k('mayor'), 'Tromboembolia pulmonar', 'Medicina interna');
-  assert r ->> 'estado' = 'en_evolucion' and r #>> '{pendiente,tipo}' = 'a_cargo_otro_servicio';
-  assert (pg_temp.est('mayor')).estado_motivo = 'A cargo de Medicina interna: Tromboembolia pulmonar';
+  assert r ->> 'estado' = 'en_evolucion' and r #>> '{manejo_conjunto,servicio}' = 'Medicina interna', r::text;
+  assert (pg_temp.est('mayor')).estado_motivo = 'Manejo conjunto con Medicina interna: tromboembolia pulmonar';
+  assert not exists (select from public.pendientes where estancia_id = pg_temp.k('mayor')
+                      and tipo = 'a_cargo_otro_servicio'), 'ya no es un pendiente';
   f := pg_temp.fila('mayor');
-  assert not (f #>> '{a_cargo_otro_servicio,actualizado_hoy}')::boolean, 'falta la actualización de hoy';
+  assert f #>> '{manejo_conjunto,servicio}' = 'Medicina interna', f::text;
+  assert f -> 'actualizacion' = 'null'::jsonb or not (f #>> '{actualizacion,hoy}')::boolean, 'falta la de hoy';
   a := jsonb_populate_record(null::public.pendiente_actualizaciones, app.fn_actualizacion_diaria(pg_temp.k('mayor'),
          'sigue_igual', 'Anticoagulado, estable', '00000000-0000-0000-0000-00000000add1') -> 'actualizacion');
   assert (app.fn_actualizacion_diaria(pg_temp.k('mayor'), 'mejoro', 'Otra vez',
             '00000000-0000-0000-0000-00000000add1') #>> '{actualizacion,id}') = a.id::text;
   f := pg_temp.fila('mayor');
-  assert (f #>> '{a_cargo_otro_servicio,actualizado_hoy}')::boolean
-     and f #>> '{a_cargo_otro_servicio,ultima_actualizacion,texto}' = 'Anticoagulado, estable', f::text;
+  assert (f #>> '{actualizacion,hoy}')::boolean
+     and f #>> '{actualizacion,texto}' = 'Anticoagulado, estable', f::text;
   assert pg_temp.error_de(format($q$select app.fn_actualizacion_diaria(%L, 'sigue_igual')$q$, pg_temp.k('joven')))
-    like 'P0001:%', 'ni en evolución ni a cargo de otro servicio';
+    like 'P0001:%', 'ni en evolución ni en manejo conjunto';
   assert pg_temp.error_de(format($q$update public.pendiente_actualizaciones set texto = 'x' where id = %L$q$, a.id))
     like '42501:%';
 end $$;

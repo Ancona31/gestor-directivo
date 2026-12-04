@@ -111,6 +111,14 @@ export const CICLO_DE_SOLICITUD: Partial<Record<TipoPendiente, CicloDeSolicitud>
     cierre: "ya_esta",
     confirmar: "Ya llegó el material",
   },
+  // Ángel (t5): los donadores van con la solicitud de hemoderivados. Se imprime la hoja de
+  // transfusión (o se comparte la de «Transfundir» ya impresa: 0551) y se confirma que llegaron.
+  donadores: {
+    formato: "transfusion",
+    recabar: "Confirmar donadores",
+    cierre: "ya_esta",
+    confirmar: "Ya están los donadores",
+  },
 };
 
 export const TIPOS_DE_SOLICITUD = Object.keys(CICLO_DE_SOLICITUD) as TipoPendiente[];
