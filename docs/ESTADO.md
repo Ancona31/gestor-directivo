@@ -147,3 +147,17 @@ Para el bloque de Quirófano ya está decidida la regla de cirugías sin hora de
 - Propuestas de Claude Design del censo impreso (lienzo "Rediseño del censo").
 - Tinte lila de fila; columna "Plan del médico de base"; tabla de pacientes de otra sede.
 - Laboratorio de diseño dentro de la app y videos.
+
+## Estado al 4 dic (tarde): correcciones tras la primera prueba de Ángel
+
+En staging (`develop` en `659a147`, migraciones hasta la 0540, demo corrida 13):
+
+- **PR 42** · «Iniciar protocolo quirúrgico» y «Pedir material de osteosíntesis» (t3, 0510); pase de visita en pantallas cortas y cama de 8 caracteres (t1, 0500).
+- **PR 43** · «Dar de alta» al paciente al corriente (t4, 0530).
+- **PR 44** · Impresión fiable en PC y teléfono (t2, 0540): `window.print()` de la página con pdf.js local, sin pregunta «¿Se imprimió?». Sin probar en Edge ni iPhone reales.
+
+Reportes: `docs/estado/reportes/t1-…`, `t2-impresion.md`, `t3-…`, `t4-…`.
+
+Pendiente acordado con Ángel: cuando termine de probar y lo pida, vaciar todos los pacientes de staging (se quedan personal, camas, catálogos y configuración), apagar la siembra de la demo y dejar la semilla disponible para volver a sembrar.
+
+Lección: `response.body()` de Playwright llega vacío en el Chromium del CI si la página ya leyó el cuerpo; usar `capturarPdfs` de `e2e/apoyo/impresion.ts`.
