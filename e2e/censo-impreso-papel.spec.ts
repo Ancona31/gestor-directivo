@@ -154,8 +154,9 @@ test("con visor de PDF: imprime el PDF del marco en su papel y avisa qué dejar 
     });
     await modal.locator("[data-imprimir-modal]").click();
     await expect
-      .poll(() =>
-        page.evaluate(() => (window as unknown as { __impreso: unknown[] }).__impreso.length),
+      .poll(
+        () => page.evaluate(() => (window as unknown as { __impreso: unknown[] }).__impreso.length),
+        { timeout: 45_000 },
       )
       .toBe(1);
     const [impreso] = await page.evaluate(
@@ -235,8 +236,9 @@ test("el papel de la jefatura (0430) es con el que abre el modal", async ({ base
     expect((await primera).postDataJSON()).toMatchObject({ opciones: { papel: "a4" } });
     const modal = await modalListo(page);
     await expect(modal.getByRole("radio", { name: "A4" })).toBeChecked();
-    // Sin visor de PDF no hay diálogo de impresión: se descarga y no hace falta el aviso.
-    await expect(modal.locator("[data-aviso-papel]")).toHaveCount(0);
+    // En escritorio siempre hay diálogo de impresión (también sin visor de PDF; t2-impresion): el
+    // aviso dice qué papel elegir en él, el de la jefatura.
+    await expect(modal.locator("[data-aviso-papel]")).toContainText("A4");
     // Y el GET (sin opciones) también sale en el papel de la jefatura.
     const r = await ctx.request.get("/api/censo/impreso");
     const c = cajaPDF(await r.body());

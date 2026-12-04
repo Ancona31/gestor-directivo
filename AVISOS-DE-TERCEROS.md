@@ -4,17 +4,25 @@ Gestor Directivo incluye y sirve desde su propio sitio (carpeta `/ocr/`, tambié
 `/ocr/AVISOS-DE-TERCEROS.txt`) los siguientes componentes de terceros para leer la cartilla en
 el navegador del usuario. Se redistribuyen sin modificar.
 
-| Componente | Qué es | Titular | Licencia |
-|---|---|---|---|
-| tesseract.js 7.0.0 (`worker.min.js`) | Envoltura de Tesseract para el navegador | Proyecto Naptha / colaboradores de tesseract.js | Apache-2.0 |
-| tesseract.js-core 7 (`tesseract-core*-lstm.wasm.js`) | Motor Tesseract OCR compilado a WebAssembly | Colaboradores de Tesseract OCR (Google y otros) y de tesseract.js-core | Apache-2.0 |
-| Datos de idioma `spa` (tessdata_best_int 4.0.0, paquete `@tesseract.js-data/spa`) | Modelo LSTM de español | Colaboradores de tesseract-ocr/tessdata_best | Apache-2.0 (datos de tessdata); el paquete npm se publica como MIT |
-| onnxruntime-web 1.31.1 (`ort-wasm-simd-threaded.wasm`, solo si se compila con PaddleOCR) | Runtime de ONNX en WebAssembly | Microsoft Corporation | MIT |
-| PP-OCRv5_mobile_det (ONNX, solo si se compila con PaddleOCR) | Modelo de detección de texto | PaddlePaddle Authors | Apache-2.0 |
-| latin_PP-OCRv5_mobile_rec (ONNX, solo si se compila con PaddleOCR) | Modelo de reconocimiento de texto latino | PaddlePaddle Authors | Apache-2.0 |
+| Componente                                                                               | Qué es                                      | Titular                                                                | Licencia                                                           |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| tesseract.js 7.0.0 (`worker.min.js`)                                                     | Envoltura de Tesseract para el navegador    | Proyecto Naptha / colaboradores de tesseract.js                        | Apache-2.0                                                         |
+| tesseract.js-core 7 (`tesseract-core*-lstm.wasm.js`)                                     | Motor Tesseract OCR compilado a WebAssembly | Colaboradores de Tesseract OCR (Google y otros) y de tesseract.js-core | Apache-2.0                                                         |
+| Datos de idioma `spa` (tessdata_best_int 4.0.0, paquete `@tesseract.js-data/spa`)        | Modelo LSTM de español                      | Colaboradores de tesseract-ocr/tessdata_best                           | Apache-2.0 (datos de tessdata); el paquete npm se publica como MIT |
+| onnxruntime-web 1.31.1 (`ort-wasm-simd-threaded.wasm`, solo si se compila con PaddleOCR) | Runtime de ONNX en WebAssembly              | Microsoft Corporation                                                  | MIT                                                                |
+| PP-OCRv5_mobile_det (ONNX, solo si se compila con PaddleOCR)                             | Modelo de detección de texto                | PaddlePaddle Authors                                                   | Apache-2.0                                                         |
+| latin_PP-OCRv5_mobile_rec (ONNX, solo si se compila con PaddleOCR)                       | Modelo de reconocimiento de texto latino    | PaddlePaddle Authors                                                   | Apache-2.0                                                         |
 
 El diccionario de caracteres del modelo latino (`src/lib/cartilla/ocr/paddle/diccionario-latin.json`)
 se extrajo de la configuración publicada con el modelo (`inference.yml`), Apache-2.0.
+
+Para la vista previa con todas las hojas y para imprimir los PDF (censo y formatos), se incluye y
+sirve también pdf.js: su código va en el paquete de la app y su worker se copia sin modificar a
+`/pdfjs/<versión>/` (`scripts/copiar-pdfjs.mjs`).
+
+| Componente                                                        | Qué es                               | Titular                                      | Licencia   |
+| ----------------------------------------------------------------- | ------------------------------------ | -------------------------------------------- | ---------- |
+| pdfjs-dist 6.5.438 (`legacy/build/pdf.mjs`, `pdf.worker.min.mjs`) | Lector y dibujante de PDF de Mozilla | Mozilla Foundation y colaboradores de pdf.js | Apache-2.0 |
 
 ## Licencia MIT (onnxruntime-web)
 
@@ -42,7 +50,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Licencia Apache 2.0 (Tesseract, tesseract.js, tessdata y modelos PP-OCRv5)
+## Licencia Apache 2.0 (Tesseract, tesseract.js, tessdata, modelos PP-OCRv5 y pdf.js)
 
 ```
                                  Apache License

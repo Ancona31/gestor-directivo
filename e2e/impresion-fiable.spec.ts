@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
 import {
   expect,
   test,
@@ -417,11 +418,23 @@ async function previaLista(modal: Locator): Promise<number> {
     timeout: 45_000,
   });
   const visor = modal.locator("[data-visor-pdf]");
-  await expect(visor).not.toHaveAttribute("aria-busy", "true", { timeout: 45_000 });
-  const total = Number(
-    await visor.locator("[data-hojas-previa]").getAttribute("data-hojas-previa"),
+  // Lista: sin indicador y con tantas hojas dibujadas como dice el servidor (X-Censo-Hojas).
+  await expect
+    .poll(
+      async () => {
+        const ocupado = await visor.getAttribute("aria-busy");
+        const servidor = (await modal.locator("[data-hojas-impreso]").textContent())?.trim();
+        const dibujadas = await visor.locator("[data-hoja-previa]").count();
+        return ocupado !== "true" && servidor === String(dibujadas);
+      },
+      { timeout: 45_000 },
+    )
+    .toBe(true);
+  const total = await visor.locator("[data-hoja-previa]").count();
+  await expect(visor.locator("[data-hojas-previa]")).toHaveAttribute(
+    "data-hojas-previa",
+    String(total),
   );
-  await expect(visor.locator("[data-hoja-previa]")).toHaveCount(total);
   return total;
 }
 
@@ -643,6 +656,73 @@ for (const ancho of [320, 390, 1280]) {
     await expect(interruptor).toBeChecked();
     await expect.poll(() => pdfs.length, { timeout: 30_000 }).toBeGreaterThan(antes2);
     expect(await textoDePdf(pdfs.at(-1)!)).toMatch(ANEXO);
+    await ctx.close();
+  });
+}
+
+// ── Capturas (solo con CAPTURAS_T2=1): docs/capturas/t2-impresion/, a 390 y 1280 ───────────────
+
+for (const vista of [TELEFONO, ESCRITORIO]) {
+  test(`capturas t2-impresion ${vista.width}`, async ({ browser }) => {
+    test.skip(process.env.CAPTURAS_T2 !== "1", "Solo con CAPTURAS_T2=1");
+    const dir = "docs/capturas/t2-impresion";
+    mkdirSync(dir, { recursive: true });
+    const telefono = vista.width < 640;
+    const s = await censoGrande(40);
+    const e = await escenario(["301"]);
+    const id = await e.crear("301", "actualizar_labs");
+    const ctx = await browser.newContext({
+      viewport: vista,
+      deviceScaleFactor: telefono ? 2 : 1,
+      hasTouch: telefono,
+      isMobile: telefono,
+      colorScheme: "light",
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+      serviceWorkers: "block",
+    });
+    await ctx.addInitScript(simularImpresora);
+    await ctx.addInitScript(simularCompartir);
+    const foto = async (page: Page, nombre: string) => {
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: `${dir}/${nombre}-${vista.width}.png` });
+    };
+
+    // Censo: la vista previa con todas las hojas (la segunda a la vista) y el anexo.
+    const page = await entrar(ctx, s.servicioId, s.residente);
+    await page.goto("/censo");
+    const modal = await abrirCenso(page, telefono);
+    await previaLista(modal);
+    await foto(page, "01-censo-vista-previa");
+    await modal.locator('[data-hoja-previa="2"]').scrollIntoViewIfNeeded();
+    await foto(page, "02-censo-segunda-hoja");
+    await modal.locator('[data-interruptor-impreso="anexo"]').scrollIntoViewIfNeeded();
+    await foto(page, "03-censo-anexar-recomendaciones");
+    if (telefono) {
+      await modoCompartir(page, "AbortError");
+      await modal.locator("[data-imprimir-modal]").click();
+      await expect(modal.locator("[data-panel-entrega]")).toBeVisible();
+      await modal.locator("[data-panel-entrega]").scrollIntoViewIfNeeded();
+      await foto(page, "04-censo-no-se-compartio");
+    } else {
+      await sinDialogo(page, true);
+      await modal.locator("[data-imprimir-modal]").click();
+      await expect(modal.locator('[data-panel-entrega="atencion"]')).toBeVisible({
+        timeout: 45_000,
+      });
+      await foto(page, "04-censo-sin-dialogo");
+    }
+    await page.close();
+
+    // Formato de un pendiente: la hoja con su vista previa y, si no salió, la línea con la otra salida.
+    const p2 = await entrar(ctx, e.j.servicioId, e.j.residente);
+    const hoja = await abrirSolicitudEnFicha(p2, e.estancias["301"], id);
+    await foto(p2, "05-solicitud-vista-previa");
+    if (telefono) await modoCompartir(p2, "NotAllowedError");
+    else await sinDialogo(p2, true);
+    await hoja.locator("[data-imprimir-formato]").click();
+    await expect(hoja.locator('[data-panel-entrega="atencion"]')).toBeVisible({ timeout: 45_000 });
+    await hoja.locator('[data-panel-entrega="atencion"]').scrollIntoViewIfNeeded();
+    await foto(p2, telefono ? "06-solicitud-no-se-abrio-compartir" : "06-solicitud-sin-dialogo");
     await ctx.close();
   });
 }

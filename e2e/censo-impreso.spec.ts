@@ -189,7 +189,7 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
       // Con o sin visor de PDF, la vista previa son las hojas dibujadas con pdf.js (t2-impresion):
       // nada de <iframe>, y «Imprimir» siempre.
       await expect(modal.locator("iframe")).toHaveCount(0);
-      await expect(modal.locator("[data-hoja-previa]")).toHaveCount(1);
+      await expect(modal.locator("[data-hoja-previa]")).toHaveCount(1, { timeout: 45_000 });
       await expect(modal.getByRole("button", { name: "Imprimir", exact: true })).toBeEnabled();
 
       const texto = textoPDF(servidos[0].pdf);
@@ -295,7 +295,9 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
         }),
       );
       await modal.getByRole("radio", { name: "Normal" }).check({ force: true });
-      await expect(modal.getByRole("alert")).toContainText("No se pudo generar el censo");
+      await expect(
+        modal.getByRole("alert").filter({ hasText: "No se pudo generar el censo" }),
+      ).toBeVisible();
       await expect(modal.getByRole("button", { name: "Reintentar" })).toBeVisible();
     } finally {
       await navegador.close();

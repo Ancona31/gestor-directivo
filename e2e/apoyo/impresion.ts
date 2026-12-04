@@ -39,7 +39,10 @@ export async function imprimirFormato(page: Page, hoja: Locator): Promise<Buffer
     boton.click(),
   ]);
   expect(respuesta.ok()).toBe(true);
-  return respuesta.body();
+  const pdf = await respuesta.body();
+  // Con el diálogo abierto, la hoja marca (si es de un pendiente) y después se cierra.
+  await expect(hoja).toBeHidden({ timeout: 45_000 });
+  return pdf;
 }
 
 /**
