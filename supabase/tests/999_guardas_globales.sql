@@ -616,6 +616,9 @@ begin
     ('app.pase_de_visita_en(timestamptz)', '{}'),
     ('app.pase_vistos_de(uuid)', '{authenticated}'),
     ('app.pase_visto_solo_anular()', '{}'),
+    -- Pendientes de hoy: lo pedido hoy y lo de ayer abierto (0575).
+    ('app.pendientes_de_hoy()', '{authenticated}'),
+    ('app.pendientes_de_hoy_en(timestamptz)', '{}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
     ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),
@@ -738,14 +741,14 @@ begin
     ('app.fn_datos_formato(uuid)', '{authenticated}'),
     -- Pendientes que pide el médico de base y su asignación a un residente (0352).
     ('app.crear_pendiente_manual(uuid, public.tipo_pendiente, text, jsonb)', '{}'),
-    ('app.fn_pedir_pendiente(uuid, public.tipo_pendiente, text, uuid, uuid)', '{authenticated}'),
+    ('app.fn_pedir_pendiente(uuid, public.tipo_pendiente, text, uuid, uuid, jsonb)', '{authenticated}'),
     ('app.asignaciones_de_pendientes()', '{authenticated}'),
     -- Prioritarios del jefe (0380): el jefe marca, dirige y quita; el residente toma, dice «no se
     -- pudo» y da «Enterado»; la lectura con hora inyectada no la ejecuta nadie de la app.
     ('app.prioridad_ajustes()', '{authenticated}'),
     ('app.prioridad_ronda(timestamptz, timestamptz)', '{authenticated}'),
     ('app.fn_prioridad_marcar(uuid, text, uuid, uuid)', '{authenticated}'),
-    ('app.fn_pendiente_prioritario_crear(uuid, public.tipo_pendiente, text, text, uuid, uuid)', '{authenticated}'),
+    ('app.fn_pendiente_prioritario_crear(uuid, public.tipo_pendiente, text, text, uuid, uuid, jsonb)', '{authenticated}'),
     ('app.fn_prioridad_dirigir(uuid, uuid)', '{authenticated}'),
     ('app.fn_prioridad_reintentar(uuid)', '{authenticated}'),
     ('app.fn_prioridad_retirar(uuid)', '{authenticated}'),

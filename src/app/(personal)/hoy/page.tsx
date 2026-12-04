@@ -21,7 +21,12 @@ import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { HoyEnElPiso } from "./HoyEnElPiso";
 import { leerPaseDeVisita } from "@/lib/datos/pase";
 import { cifrasPaseGuardia, resumenPase } from "@/lib/dominio/pase/pase";
-import { ContinuarPase, EnlacePase, LineaPaseGuardia } from "./pase/AccesoPase";
+import {
+  ContinuarPase,
+  EnlacePase,
+  EnlacePendientesDeHoy,
+  LineaPaseGuardia,
+} from "./pase/AccesoPase";
 
 export const metadata: Metadata = { title: "Resumen de piso" };
 
@@ -120,7 +125,12 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
           prioritarios={prioritarios}
           modo={modo}
           pase={{
-            acceso: <EnlacePase />,
+            acceso: (
+              <>
+                <EnlacePase />
+                <EnlacePendientesDeHoy />
+              </>
+            ),
             continuar: pase ? (
               <ContinuarPase resumen={resumenPase(pacientes, pase)} lectura={pase} />
             ) : null,

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { clases, Icono } from "@/componentes/ui";
-import type { TipoPendiente } from "@/lib/dominio/censo";
+import type { PedidoPendiente } from "@/lib/dominio/censo";
 import { agregarPendienteDelJefeAccion } from "./acciones-pedir-jefe";
 import { prepararPrioritarioAccion } from "./acciones-prioritarios";
 import { usePiso } from "./contexto";
@@ -54,7 +54,7 @@ export function usePedidoDelJefe(abierto: boolean, esJefe: boolean) {
   const agregar = useCallback(
     (
       estanciaId: string,
-      pedido: { tipo: TipoPendiente } | { texto: string },
+      pedido: PedidoPendiente,
       alTerminar: (r: { ok: true } | { ok: false; error: string }) => void,
     ) => {
       const elegido = residentes.find((r) => r.id === para) ?? null;

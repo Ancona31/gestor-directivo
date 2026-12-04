@@ -136,7 +136,7 @@ describe("pendientes de solicitud (0401)", () => {
     expect(CICLO_DE_SOLICITUD.material_osteosintesis!.confirmar).toBe("Ya llegó el material");
     expect(
       textoPendiente({ tipo: "interconsulta", descripcion: "Hematología", solicitud: impresa }),
-    ).toBe("Revisar si ya contestó la interconsulta: Hematología");
+    ).toBe("Revisar si ya contestó la interconsulta a Hematología");
   });
 
   it("dice cómo se pidió y quién", () => {

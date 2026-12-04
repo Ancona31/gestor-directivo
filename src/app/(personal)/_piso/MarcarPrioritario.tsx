@@ -11,11 +11,20 @@ import {
 import type { ResidenteParaPedir } from "./residentes-para-asignar";
 import { usePiso } from "./contexto";
 import { ParaResidente } from "./PedirPendiente";
+import {
+  CategoriaDelEscrito,
+  ESCRITO_INICIAL,
+  pedidoEscrito,
+  useServicios,
+  type EstadoEscrito,
+} from "./PedidoConPreguntas";
 import type { PacienteParaDiferir } from "./DarDeAlta";
 
 /**
  * Lo que hace el jefe (o su suplente) desde la ficha (0380):
- *  - «Agregar pendiente prioritario»: escribe el pendiente y queda prioritario (y «del jefe»);
+ *  - «Agregar pendiente prioritario»: escribe el pendiente con su categoría (u2: Laboratorio, Estudio
+ *    de imagen, Interconsulta o valoración, Envío a otra unidad o Pendiente simple) y queda
+ *    prioritario (y «del jefe»);
  *  - «Marcar como prioritario» un pendiente abierto, del tipo y origen que sea;
  *  - «Quitar prioridad»: el pendiente sigue abierto como uno más.
  * Opcionalmente lo dirige a un residente (la guardia de ahora primero) o lo deja «a quien lo tome».
@@ -41,6 +50,8 @@ export function HojaPrioritario({
   const [para, setPara] = useState<string | null>(null);
   const [nota, setNota] = useState("");
   const [texto, setTexto] = useState("");
+  const [escrito, setEscrito] = useState<EstadoEscrito>(ESCRITO_INICIAL);
+  const servicios = useServicios(abierto);
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
   // Una clave por apertura: un doble toque o un reintento no duplican nada.
@@ -57,6 +68,7 @@ export function HojaPrioritario({
         setPara(null);
         setNota("");
         setTexto("");
+        setEscrito(ESCRITO_INICIAL);
         setError(null);
         setResidentes(r && r.ok ? r.valor.residentes : []);
       });
@@ -66,7 +78,8 @@ export function HojaPrioritario({
   }, [abierto]);
 
   const crear = objetivo?.tipo === "crear";
-  const listo = crear ? texto.trim().length > 0 : true;
+  const pedido = crear ? pedidoEscrito(texto, escrito) : null;
+  const listo = crear ? pedido !== null : true;
 
   function guardar() {
     if (!objetivo || !listo) return;
@@ -75,7 +88,7 @@ export function HojaPrioritario({
     iniciar(async () => {
       const r =
         objetivo.tipo === "crear"
-          ? await crearPrioritarioAccion(objetivo.estanciaId, { texto }, opciones)
+          ? await crearPrioritarioAccion(objetivo.estanciaId, pedido!, opciones)
           : await marcarPrioritarioAccion(objetivo.pendienteId, opciones);
       if (!r.ok) {
         if (r.sesionVencida) piso.revisar(r);
@@ -138,6 +151,15 @@ export function HojaPrioritario({
             maxLength={300}
             autoFocus
             error={error ?? undefined}
+          />
+        ) : null}
+        {crear && texto.trim() ? (
+          <CategoriaDelEscrito
+            texto={texto}
+            valor={escrito}
+            alCambiar={setEscrito}
+            servicios={servicios}
+            deshabilitado={guardando}
           />
         ) : null}
         <ParaResidente

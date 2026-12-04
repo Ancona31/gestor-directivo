@@ -538,7 +538,7 @@ export function ProveedorPiso({
         setCierre(hojaDe(pendienteId, texto, de));
         return;
       }
-      // «Otro» se cierra diciendo cómo (nota o foto).
+      // «Pendiente simple» (otro): «¿Quedó hecho?», con nota o foto opcionales (u2, 0565).
       if (de && de.tipo === "otro") {
         setOtro(hojaDe(pendienteId, texto, de));
         return;

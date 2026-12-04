@@ -6,7 +6,7 @@ import {
   contestarAntecedente,
   corregirDiagnostico,
   crearPendiente,
-  crearPendienteLibre,
+  leerServiciosInterconsulta,
   deshacerPendiente,
   ErrorCenso,
   leerCargaPorMedico,
@@ -33,6 +33,10 @@ import {
 import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import { detalleResidente } from "@/lib/dominio/guardias";
 import {
+  armarPedido,
+  ETIQUETA_PENDIENTE,
+  SERVICIOS_DE_FABRICA,
+  type PedidoPendiente,
   MAX_DIAS_ALTA,
   PREGUNTAS_ANTECEDENTE,
   complementoValido,
@@ -212,14 +216,45 @@ export async function leerRegistroAccion(estanciaId: string): Promise<Resultado<
   return conCaptura((c) => leerRegistroEstancia(c, estanciaId), false);
 }
 
-/** Pendiente de texto libre ("Solicitar interconsulta a Hematología"); del jefe si lo crea él. */
+/**
+ * Pendiente con lo que pregunta (u2): la interconsulta con su servicio y su ámbito, los donadores
+ * con sus paquetes, o uno escrito con su categoría («Solicitar PCR de tuberculosis» →
+ * Laboratorio). Del jefe si lo crea él. Servicio y unidad salen de la sesión, en la base.
+ */
+export async function crearPedidoAccion(
+  estanciaId: string,
+  pedido: PedidoPendiente,
+): Promise<Resultado<{ id: string; nombre: string }>> {
+  const armado = armarPedido(pedido, (t) => ETIQUETA_PENDIENTE[t]);
+  if (!armado.ok) return { ok: false, error: armado.error };
+  const { nombre, tipo, descripcion, datos } = armado.valor;
+  return conCaptura(async (c) => ({
+    id: (await crearPendiente(c, estanciaId, tipo, { descripcion, datos })).id,
+    nombre,
+  }));
+}
+
+/** Pendiente de texto libre sin categoría: «Pendiente simple» (lo de siempre). */
 export async function crearPendienteLibreAccion(
   estanciaId: string,
   texto: string,
 ): Promise<Resultado<{ id: string }>> {
-  const limpio = texto.trim();
-  if (!limpio) return { ok: false, error: "Escribe el pendiente." };
-  return conCaptura(async (c) => ({ id: (await crearPendienteLibre(c, estanciaId, limpio)).id }));
+  return crearPedidoAccion(estanciaId, { texto, categoria: "simple" });
+}
+
+/**
+ * «¿A qué servicio?»: los del catálogo de interconsultas del servicio (los mismos de «Otro
+ * servicio»); si no hay o falla la lectura, los de fábrica. Solo lectura.
+ */
+export async function leerServiciosAccion(): Promise<Resultado<string[]>> {
+  return conCaptura(async (c) => {
+    try {
+      const lista = await leerServiciosInterconsulta(c);
+      return lista.length ? lista : [...SERVICIOS_DE_FABRICA];
+    } catch {
+      return [...SERVICIOS_DE_FABRICA];
+    }
+  }, false);
 }
 
 /**

@@ -95,6 +95,11 @@ const ENTREGA: DestinoNavegacion = {
  * con la barra lateral. La barra solo lo muestra a residentes (`destinosDe`).
  */
 export const RUTA_MODO_PENDIENTES = "/pendientes";
+/**
+ * «Pendientes de hoy» (docs/especificacion/origen/pendientes-de-hoy.md): la hoja de lo que salió
+ * hoy, dentro de la misma pantalla. Se llega desde el final del pase y desde el Resumen de piso.
+ */
+export const RUTA_PENDIENTES_DE_HOY = `${RUTA_MODO_PENDIENTES}?vista=hoy`;
 const MODO: DestinoNavegacion = {
   href: RUTA_MODO_PENDIENTES,
   etiqueta: "Modo pendientes",

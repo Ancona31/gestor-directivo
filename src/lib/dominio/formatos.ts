@@ -12,6 +12,7 @@
  */
 import type { TipoPendiente } from "@/lib/dominio/censo/tipos";
 import { LUGARES_ESPERA, type LugarEspera } from "@/lib/dominio/censo/espera";
+import { donacionDe, esEscrito, interconsultaDe, TIPOS_SANGRE } from "@/lib/dominio/censo/pedido";
 
 export const FORMATOS = [
   "estudios",
@@ -106,7 +107,8 @@ export const FORMATOS_DE_PENDIENTE: Partial<Record<TipoPendiente, readonly Forma
   donadores: ["transfusion"],
   transfundir: ["transfusion"],
   programar_cirugia: ["hoja_quirurgica", "consentimiento", "material", "transfusion"],
-  interconsulta: ["servicios"],
+  // Dentro de la unidad → 4-30-200 (la primera); fuera → 4-30-8 (u2, `datos.formato`).
+  interconsulta: ["servicios", "referencia"],
   otra_unidad: ["referencia"],
   estudio_gabinete: ["servicios", "referencia"],
   hoja_quirurgica: ["hoja_quirurgica"],
@@ -249,6 +251,13 @@ export interface ContenidoTransfusion {
   fecha_operacion?: string;
   hora_operacion?: string;
   diagnostico?: string;
+  /**
+   * «Solicitud de donación» (u2, Ángel 4-dic): la misma hoja, para el familiar, con «Se requieren N
+   * paquetes globulares · gestionar donación de sangre» (N = `paquetes`).
+   */
+  donacion?: boolean;
+  /** Tipo de sangre dicho al pedir los donadores, si el expediente no lo trae. */
+  tipo_sangre?: (typeof TIPOS_SANGRE)[number];
 }
 
 export interface ContenidoPorFormato {
@@ -465,6 +474,8 @@ export function normalizarContenido<F extends Formato>(
         fecha_operacion: fechaISO(c.fecha_operacion),
         hora_operacion: horaHHMM(c.hora_operacion),
         diagnostico: textoLimpio(c.diagnostico, LIMITE.diagnostico),
+        donacion: c.donacion === true ? true : undefined,
+        tipo_sangre: uno(c.tipo_sangre, TIPOS_SANGRE),
       }) as ContenidoPorFormato[F];
   }
   throw new ErrorContenido("Formato desconocido.");
@@ -842,6 +853,11 @@ export interface PendienteDeFormato {
    */
   para?: string | null;
   motivo?: string | null;
+  /**
+   * Lo propio del pendiente (u2): el servicio y el ámbito de la interconsulta, si se escribió a
+   * mano con su categoría (su texto va en el campo que corresponde) y los paquetes de donadores.
+   */
+  datos?: Record<string, unknown> | null;
 }
 
 /**
@@ -857,6 +873,8 @@ export function contenidoInicial<F extends Formato>(
 ): ContenidoPorFormato[F] {
   const tipo = pendiente?.tipo ?? null;
   const dxEstancia = diagnosticoImpreso(datos.estancia);
+  const escrito = esEscrito(pendiente?.datos);
+  const inter = interconsultaDe(pendiente?.datos);
   switch (formato) {
     case "estudios": {
       const esRx = tipo === "rx_lesion" || tipo === "rx_torax" || tipo === "rx_control";
@@ -868,11 +886,22 @@ export function contenidoInicial<F extends Formato>(
               ? ["columna"]
               : ["huesos"];
         const proyecciones: Proyeccion[] = tipo === "rx_torax" ? [] : ["AP", "Lateral"];
+        // Lo que se escribió al pedirlo (u2: «Estudio de imagen» escrito, o lo del valorador) va
+        // primero en los datos clínicos.
+        const pedido = tipo === "rx_control" ? textoLimpio(pendiente?.descripcion, 140) : undefined;
         return {
           rayos: {
             regiones,
             proyecciones,
-            datos_clinicos: borradorRayos(datos, proyecciones, tipo),
+            datos_clinicos: textoLimpio(
+              [
+                pedido ? `${pedido.replace(/\.$/, "")}.` : null,
+                borradorRayos(datos, proyecciones, tipo),
+              ]
+                .filter(Boolean)
+                .join(" "),
+              LIMITE.datosClinicos,
+            ),
           },
         } as ContenidoPorFormato[F];
       }
@@ -888,11 +917,15 @@ export function contenidoInicial<F extends Formato>(
         estudios = delCatalogo(catalogos.laboratorio, "tsh", "tiroid");
       else if (tipo === "labs_prequirurgicos" || tipo === "actualizar_labs")
         estudios = catalogos.prequirurgicos.filter((x) => catalogos.laboratorio.includes(x));
+      else if (tipo === "lab_especial" && escrito) estudios = [];
       else if (tipo === "lab_especial")
         estudios = delCatalogo(catalogos.laboratorio, ...(desc ? [desc.split(/[,·]/)[0]] : []));
       else estudios = delCatalogo(catalogos.laboratorio, "biometria");
+      // Escrito a mano (u2: «Solicitar PCR de tuberculosis»): el texto tal cual, en «Otros».
       const otros =
-        tipo === "lab_especial" && desc && !estudios.length ? textoLimpio(desc, 200) : undefined;
+        tipo === "lab_especial" && desc && (escrito || !estudios.length)
+          ? textoLimpio(desc, LIMITE.otrosLab)
+          : undefined;
       return sinIndefinidos({
         laboratorio: sinIndefinidos({
           estudios,
@@ -909,25 +942,56 @@ export function contenidoInicial<F extends Formato>(
             ? SERVICIOS_FRECUENTES[1]
             : tipo === "ecg"
               ? "Cardiología · electrocardiograma"
-              : (textoLimpio(pendiente?.descripcion, 120) ?? SERVICIOS_FRECUENTES[0]);
+              : // La interconsulta con su servicio (u2); si no, su texto.
+                (textoLimpio(inter?.servicio, 120) ??
+                textoLimpio(pendiente?.descripcion, 120) ??
+                SERVICIOS_FRECUENTES[0]);
       const paraDelHilo = textoLimpio(pendiente?.para, 120);
       const motivoDelHilo = textoLimpio(pendiente?.motivo, 900);
+      // Escrito a mano (u2): lo que se escribió es lo que se pide.
+      const escritoEnMotivo = escrito ? textoLimpio(pendiente?.descripcion, 300) : undefined;
       return {
         para: paraDelHilo ?? para,
         motivo: motivoDelHilo
           ? [cirugiaEnTexto(datos), antecedentes(datos), motivoDelHilo].filter(Boolean).join(" ")
-          : borradorMotivo(datos, paraDelHilo ?? para, tipo),
+          : escritoEnMotivo
+            ? [
+                cirugiaEnTexto(datos),
+                antecedentes(datos),
+                labsEnTexto(datos),
+                `${escritoEnMotivo.replace(/\.$/, "")}.`,
+              ]
+                .filter(Boolean)
+                .join(" ")
+            : borradorMotivo(datos, paraDelHilo ?? para, tipo),
         diagnostico: dxEstancia || undefined,
       } as ContenidoPorFormato[F];
     }
-    case "referencia":
+    case "referencia": {
+      // Interconsulta fuera de la unidad (u2): su servicio es la especialidad. Envío a otra unidad:
+      // lo que se pidió (del valorador o escrito a mano).
+      const especialidad =
+        textoLimpio(inter?.servicio, 120) ??
+        (tipo === "otra_unidad" && !escrito ? textoLimpio(pendiente?.descripcion, 120) : undefined);
+      const escritoEnResumen = escrito ? textoLimpio(pendiente?.descripcion, 300) : undefined;
       return sinIndefinidos({
         prioridad: "ordinario" as const,
+        especialidad,
         unidad_destino: datos.estancia.envioDestino ?? undefined,
         diagnostico: dxEstancia || undefined,
-        resumen: borradorResumen(datos),
+        resumen: textoLimpio(
+          [
+            borradorResumen(datos, especialidad),
+            escritoEnResumen ? `${escritoEnResumen.replace(/\.$/, "")}.` : null,
+          ]
+            .filter(Boolean)
+            .join(" "),
+          LIMITE.resumen,
+          true,
+        ),
         motivo: 6,
       }) as ContenidoPorFormato[F];
+    }
     case "hoja_quirurgica": {
       const c = datos.cirugia;
       const prioridad = c?.prioridad ?? null;
@@ -973,7 +1037,21 @@ export function contenidoInicial<F extends Formato>(
         fecha_cirugia: datos.cirugia?.fecha ?? undefined,
         diagnostico: diagnosticoCirugia(datos) || undefined,
       }) as unknown as ContenidoPorFormato[F];
-    case "transfusion":
+    case "transfusion": {
+      // Donadores (u2): la «Solicitud de donación» para el familiar, con los paquetes pedidos y,
+      // si el expediente no lo trae, el tipo de sangre que se dijo al pedirlos.
+      if (tipo === "donadores") {
+        const d = donacionDe(pendiente?.datos);
+        return sinIndefinidos<ContenidoTransfusion>({
+          producto: "concentrado",
+          prioridad: "ordinaria",
+          paquetes: d?.paquetes ?? 2,
+          fecha_operacion: datos.cirugia?.fecha ?? undefined,
+          diagnostico: dxEstancia || undefined,
+          donacion: true,
+          tipo_sangre: datos.paciente.tipoSangre ? undefined : (d?.tipoSangre ?? undefined),
+        }) as unknown as ContenidoPorFormato[F];
+      }
       return sinIndefinidos({
         producto: "concentrado" as const,
         prioridad: (tipo === "transfundir" ? "urgente" : "ordinaria") as Prioridad2,
@@ -984,6 +1062,7 @@ export function contenidoInicial<F extends Formato>(
         fecha_operacion: datos.cirugia?.fecha ?? undefined,
         diagnostico: dxEstancia || undefined,
       }) as ContenidoPorFormato[F];
+    }
   }
   throw new ErrorContenido("Formato desconocido.");
 }
@@ -1019,6 +1098,10 @@ export function resumenContenido(formato: Formato, c: unknown): string {
     case "material":
       return Array.isArray(o.material) ? `${o.material.length} renglones de material` : "";
     case "transfusion": {
+      if (o.donacion === true)
+        return ["Donación", typeof o.paquetes === "number" ? `${o.paquetes} PG` : "", o.tipo_sangre]
+          .filter((x) => typeof x === "string" && x)
+          .join(" · ");
       const p = PRODUCTOS_SANGRE.find((x) => x.clave === o.producto)?.etiqueta ?? "";
       return [p, typeof o.paquetes === "number" ? `${o.paquetes} PG` : ""]
         .filter(Boolean)

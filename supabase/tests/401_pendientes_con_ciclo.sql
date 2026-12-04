@@ -2,7 +2,7 @@
 -- imprimir su hoja (folio, quién, cuándo) o con «Ya la entregué sin imprimir»; el MISMO pendiente pasa a
 -- «recabar» (fila intacta, nacio_en intacto) y se cierra con su captura o «Ya está»; «Deshacer»
 -- regresa al tiempo anterior y el reabierto hereda la solicitud; la cadena de laboratorios ya no abre
--- «¿Ya se tomaron?»; «Otro» se cierra con nota o foto; médicos de base no completan (ni por la
+-- «¿Ya se tomaron?»; «Otro» («Pendiente simple» desde 0565) se cierra con o sin nota, o con foto; médicos de base no completan (ni por la
 -- base) pero asignan; el jefe asigna y dirige; la unidad vecina no ve ni toca nada. Sin hora fija.
 begin;
 set constraints all immediate;
@@ -100,7 +100,8 @@ begin
   assert not has_function_privilege('anon', 'app.solicitudes_de_pendientes()', 'EXECUTE');
   -- Cada pendiente rápido de formato tiene su hoja; curación no es solicitud (donadores sí, desde
   -- 0551: usan la solicitud de hemoderivados).
-  assert app.formatos_de_pendiente('interconsulta') = '{servicios}';
+  -- (0565: la interconsulta fuera de la unidad se pide con la 4-30-8.)
+  assert app.formatos_de_pendiente('interconsulta') = '{servicios,referencia}';
   assert app.formatos_de_pendiente('otra_unidad') = '{referencia}';
   assert app.formatos_de_pendiente('hoja_quirurgica') = '{hoja_quirurgica}';
   assert app.formatos_de_pendiente('consentimiento') = '{consentimiento}';
@@ -247,7 +248,7 @@ begin
            where x.estancia_id = e and x.tipo = 'otra_unidad' and s.deshecha_en is null) = 'impresa';
 end $$;
 
--- ── 4. «Otro» se cierra diciendo cómo ───────────────────────────────────────────
+-- ── 4. «Otro» (pendiente simple, 0565): la nota se permite, no se exige ─────────
 do $$
 declare
   e uuid := pg_temp.k('e');
@@ -256,17 +257,15 @@ declare
   r jsonb;
 begin
   perform pg_temp.guardar('o2', o2);
-  assert pg_temp.error_de(format('select app.fn_resolver_pendiente(%L)', o1)) like '22023:%nota%';
-  assert pg_temp.error_de(format('select app.fn_resolver_pendiente(%L, %L)', o1, '   ')) like '22023:%';
-  assert (pg_temp.p(o1)).estado = 'abierto';
-  r := app.fn_resolver_pendiente(o1, 'Se habló con el familiar');
+  r := app.fn_resolver_pendiente(o1, '   ');
+  assert r #>> '{pendiente,estado}' = 'resuelto' and r #>> '{pendiente,cierre_nota}' is null, r::text;
+  r := app.fn_resolver_pendiente((app.fn_crear_pendiente(e, 'otro', 'Llamar a trabajo social')).id,
+                                 'Se habló con el familiar');
   assert r #>> '{pendiente,cierre_nota}' = 'Se habló con el familiar';
   -- Con foto: el documento queda ligado al pendiente.
   r := app.fn_reservar_adjunto(e, 'documento', 'application/pdf', 1000, p_titulo => 'Evidencia', p_pendiente => o2);
   perform pg_temp.guardar('foto', (r ->> 'archivo_id')::uuid);
   perform pg_temp.subir(pg_temp.k('foto'));
-  -- Sin confirmar la subida no cuenta.
-  assert pg_temp.error_de(format('select app.fn_resolver_pendiente(%L)', o2)) like '22023:%';
 end $$;
 reset role;
 set local role service_role;
@@ -275,7 +274,7 @@ reset role;
 set local role authenticated;
 do $$
 begin
-  assert (app.fn_resolver_pendiente(pg_temp.k('o2')) #>> '{pendiente,estado}') = 'resuelto', 'la foto basta';
+  assert (app.fn_resolver_pendiente(pg_temp.k('o2')) #>> '{pendiente,estado}') = 'resuelto', 'con foto, igual';
 end $$;
 
 -- ── 5. Médico de base: no completa (ni por la base); sí agrega y asigna ───────────

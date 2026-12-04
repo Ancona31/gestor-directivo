@@ -16,7 +16,7 @@ import {
 } from "@/lib/datos/censo";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
 import { clienteServidor } from "@/lib/datos/servidor";
-import type { TipoPendiente } from "@/lib/dominio/censo";
+import { armarPedido, ETIQUETA_PENDIENTE, type PedidoPendiente } from "@/lib/dominio/censo";
 import type { MotivoNoSePudo } from "@/lib/dominio/prioritarios";
 import type { Resultado } from "./acciones";
 import { leerResidentesParaAsignar, type ResidenteParaPedir } from "./residentes-para-asignar";
@@ -119,20 +119,14 @@ export async function marcarPrioritarioAccion(
 
 export async function crearPrioritarioAccion(
   estanciaId: string,
-  pedido: { tipo: TipoPendiente } | { texto: string },
+  pedido: PedidoPendiente,
   opciones: { nota: string | null; para: string | null; clave: string },
 ): Promise<Resultado<MarcaHecha>> {
-  const texto = "texto" in pedido ? pedido.texto.trim() : null;
-  if (texto !== null && !texto) return { ok: false, error: "Escribe el pendiente." };
+  const armado = armarPedido(pedido, (t) => ETIQUETA_PENDIENTE[t]);
+  if (!armado.ok) return { ok: false, error: armado.error };
+  const { tipo, descripcion, datos } = armado.valor;
   return hacer((c) =>
-    crearPendientePrioritario(
-      c,
-      estanciaId,
-      texto !== null
-        ? { tipo: "otro", descripcion: texto }
-        : { tipo: (pedido as { tipo: TipoPendiente }).tipo },
-      opciones,
-    ),
+    crearPendientePrioritario(c, estanciaId, { tipo, descripcion, datos }, opciones),
   );
 }
 
