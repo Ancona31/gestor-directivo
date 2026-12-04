@@ -551,7 +551,7 @@ function textoTercerNivel(p: PacienteCenso): string {
 }
 
 /**
- * Un solo párrafo: GRAVE (alarma), fuera de la unidad, cirugía de la estancia, traslado a otra
+ * Un solo párrafo: GRAVE (alarma), recién ingresado, fuera de la unidad, cirugía de la estancia, traslado a otra
  * unidad, motivo del estado y pendientes separados por "/". Los prioritarios del jefe (0380) se
  * quedan en su lugar, subrayados en el color de alarma (sin cambiar el peso ni el texto), y la marca
  * «PRIORITARIO» va superpuesta en la esquina de la celda: no agrega texto ni alto a la fila, así que
@@ -562,6 +562,8 @@ function CeldaPendientes({ p, k }: { p: PacienteCenso; k: Kit }) {
   const prioritarios = new Set(p.prioritarios ?? []);
   const tercer = p.tercerNivel && !k.visibles.has("tercerNivel") ? textoTercerNivel(p) : null;
   const antes = [
+    // La marca «Recién ingresado» (Ángel, 4 dic), sobria, al inicio de la celda ancha.
+    p.recienIngresado ? "Recién ingresado." : null,
     p.fuera ? (/^fuera\b/i.test(p.fuera) ? `${p.fuera}.` : `Fuera · ${p.fuera}.`) : null,
     p.cirugia ? `${p.cirugia}.` : null,
     tercer ? `${tercer}.` : null,

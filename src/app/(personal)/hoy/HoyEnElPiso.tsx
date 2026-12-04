@@ -13,6 +13,7 @@ import {
   Lista,
   Modal,
   Pantalla,
+  sinPrefijoFalta,
   type ColorSistema,
   type NombreIcono,
 } from "@/componentes/ui";
@@ -122,7 +123,10 @@ import { TiempoEspera } from "../_piso/EsperaCama";
 import { HaceFuera, useLiberarCama, useRegresar } from "../_piso/FueraDeUnidad";
 import { EnlaceMiAcceso } from "../_piso/EnlaceMiAcceso";
 import { AvisoSesionVencida } from "../_piso/Estados";
-import type { GuardiaEn } from "@/lib/datos/guardias";
+import type { EstadoEntrega, GuardiaEn } from "@/lib/datos/guardias";
+import { cuadroDeLaGuardia, diaSiguiente, textoDiaDeGuardia } from "@/lib/dominio/corte-guardia";
+import { GuardiaSinEntregar } from "../_piso/GuardiaSinEntregar";
+import { IngresosNuevos } from "./IngresosNuevos";
 import type { VentanaEntrega } from "@/lib/dominio/entrega";
 import { useEntregaAbierta } from "@/componentes/navegacion/ventana-entrega";
 import { textoDiagnostico } from "../_piso/Ficha";
@@ -212,6 +216,11 @@ export interface PropsHoy {
   guardia?: GuardiaEn | null;
   /** De cuándo a cuándo se ve el acceso a la entrega (05:00 a la hora de corte); null: nunca. */
   ventanaEntrega?: VentanaEntrega | null;
+  /**
+   * La entrega del relevo de ahora también sin rol de guardias (0581): el cuadro «Cómo va la
+   * guardia» muestra la pasada hasta que se entregue (o el jefe la cierre).
+   */
+  estadoEntrega?: EstadoEntrega | null;
   /** Tipo de personal de quien mira y su id (la tarjeta «Ahora» y «No se entregó»). */
   rol?: Rol;
   miId?: string | null;
@@ -268,6 +277,18 @@ export function HoyEnElPiso(props: PropsHoy) {
   );
 }
 
+/** Los laboratorios que «trae» un ingreso nuevo (Ángel, 4 dic: «lo que ya trae y lo que le falta»). */
+const LABS_TRAE = [
+  ["hb", "Hb"],
+  ["tp", "TP"],
+  ["plaquetas", "plaquetas"],
+  ["glucosa", "glucosa"],
+  ["tsh", "TSH"],
+] as const;
+
+/** «3 dic 17:10»: el ingreso nuevo puede ser de ayer o de esta madrugada. */
+const diaYHora = (iso: string) => `${fechaCorta(iso)} ${hora(iso)}`;
+
 /** «electrocardiograma», «VPO»: minúscula salvo siglas. */
 const enFrase = (t: string) =>
   /^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
@@ -280,6 +301,7 @@ function Contenido({
   pacienteInicial,
   guardia: guardiaHoy = null,
   ventanaEntrega = null,
+  estadoEntrega = null,
   rol = esJefe ? "jefe" : null,
   miId = null,
   listos = [],
@@ -467,6 +489,20 @@ function Contenido({
   }, [rol, hoy.generado_en, censo.pacientes, prioritarios]);
   const e = guardiaHoy?.entrega ?? null;
   const papel = miPapelEnLaEntrega(guardiaHoy, miId);
+  // «Cómo va la guardia» se reinicia con la ENTREGA (Ángel, 4 dic; 0581): pasado el corte de las
+  // 07:00 y sin entrega, muestra la guardia pasada (congelada) con la nota; si no, la que va.
+  const entregaAhora = e ?? estadoEntrega;
+  const anterior = hoy.guardia_anterior ?? null;
+  const cuadro = cuadroDeLaGuardia(entregaAhora, hoy.generado_en);
+  const pasada = cuadro.muestra === "pasada" && anterior ? cuadro : null;
+  const ingG = pasada && anterior ? anterior.ingresos : hoy.ingresos;
+  // Quién entrega los «Ingresos nuevos»: la guardia que entrega en el relevo de ahora, solo si ese
+  // relevo es el de esa guardia (de 07:00 a 19:00; de noche el relevo ya es el siguiente).
+  const letraNuevos =
+    anterior && entregaAhora?.corte === diaSiguiente(anterior.fecha)
+      ? (entregaAhora.entrega?.nombre ?? null)
+      : null;
+  const cxG = pasada && anterior ? anterior.cirugias : hoy.cirugias_hoy;
   // Escalón 1: el prioritario del jefe que le toca a quien mira (el jefe la ve en lectura).
   const prioritarioMio = elQueSeMuestra({
     activos: prioritariosConCiclo.activos.filter((x) => !piso.oculto(x.pendienteId)),
@@ -519,8 +555,38 @@ function Contenido({
     const p = id ? porId.get(id) : undefined;
     return p ? textoDiagnostico(p) : "";
   };
+  // «Ingresos nuevos»: lo que trae y lo que le falta, del renglón del censo (Ángel, 4 dic).
+  const traeYFalta = (id: string) => {
+    const p = porId.get(id);
+    if (!p) return null;
+    const trae = LABS_TRAE.filter(([k]) => p.labs[k]).map(([, n]) => n);
+    const falta = (p.semaforo?.motivos ?? []).map((m) => sinPrefijoFalta(m.texto));
+    return [
+      trae.length ? `trae ${trae.join(", ")}` : null,
+      falta.length
+        ? `le falta ${falta.slice(0, 3).join(", ")}${falta.length > 3 ? "…" : ""}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
   function definir(clave: string): DefLista | null {
-    const ing = hoy.ingresos.lista;
+    const nuevos = anterior?.ingresos.lista ?? [];
+    const nuevo = (i: (typeof nuevos)[number]): FilaPaciente => ({
+      clave: i.estancia_id,
+      estanciaId: i.egresado ? null : i.estancia_id,
+      nombre: i.nombre,
+      cama: i.cama,
+      detalle: [
+        diaYHora(i.ingreso_en),
+        ETIQUETA_VIA[i.via_ingreso],
+        i.egresado ? "ya egresó" : diag(i.estancia_id),
+        i.egresado ? null : traeYFalta(i.estancia_id),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    });
+    const ing = ingG.lista;
     const ingreso = (i: (typeof ing)[number]): FilaPaciente => ({
       clave: i.estancia_id,
       estanciaId: i.egresado ? null : i.estancia_id,
@@ -534,7 +600,7 @@ function Contenido({
         .filter(Boolean)
         .join(" · "),
     });
-    const cx = hoy.cirugias_hoy.lista;
+    const cx = cxG.lista;
     const cirugia = (c: (typeof cx)[number]): FilaPaciente => ({
       clave: c.cirugia_id,
       estanciaId: c.estancia_id,
@@ -546,6 +612,60 @@ function Contenido({
       ].join(" · "),
     });
     switch (clave) {
+      case "ingn":
+        return {
+          titulo: "Ingresos nuevos",
+          icono: "persona-mas",
+          color: "azul",
+          vacio: "La guardia anterior no tuvo ingresos.",
+          filas: nuevos.map(nuevo),
+        };
+      case "ingnp":
+        return {
+          titulo: "Ingresos nuevos con pendientes",
+          icono: "persona-mas",
+          color: "azul",
+          vacio: "Ningún ingreso nuevo tiene pendientes.",
+          filas: nuevos
+            .filter((i) => i.pendientes > 0)
+            .map((i) => ({
+              ...nuevo(i),
+              detalle: `${plural(i.pendientes, "pendiente", "pendientes")} · ${nuevo(i).detalle}`,
+            })),
+        };
+      case "ingnsc":
+        return {
+          titulo: "Ingresos nuevos que esperan cama",
+          icono: "cama",
+          color: "naranja",
+          vacio: "Todos los ingresos nuevos tienen cama.",
+          filas: nuevos.filter((i) => i.cama === null && !camaAjena(i) && !i.egresado).map(nuevo),
+        };
+      case "alt":
+        return {
+          titulo: "De alta",
+          icono: "salir",
+          color: "verde",
+          vacio: "Nadie está de alta.",
+          filas: [
+            ...hoy.salidas.por_egresar.map((x) => ({
+              clave: x.estancia_id,
+              estanciaId: x.estancia_id,
+              nombre: x.nombre,
+              cama: x.cama,
+              detalle: `${ETIQUETA_ESTADO.listo_para_alta} desde ${fechaCorta(x.desde)}`,
+              enlace: { etiqueta: "Egresar", href: `/censo/${x.estancia_id}/egreso` },
+            })),
+            ...hoy.salidas.altas_detenidas.map((x) => ({
+              clave: x.estancia_id,
+              estanciaId: x.estancia_id,
+              nombre: x.nombre,
+              cama: x.cama,
+              detalle: `No se ha ido · ${x.causa ?? "sin causa"}`,
+              enlace: { etiqueta: "Egresar", href: `/censo/${x.estancia_id}/egreso` },
+            })),
+          ],
+        };
       case "graves":
         return {
           titulo: "Pacientes graves",
@@ -565,7 +685,7 @@ function Contenido({
           titulo: "Ingresos de la guardia",
           icono: "entrar",
           color: "azul",
-          vacio: "Sin ingresos desde las 07:00.",
+          vacio: pasada ? "La guardia pasada no tuvo ingresos." : "Sin ingresos desde las 07:00.",
           filas: ing.map(ingreso),
         };
       case "ingp":
@@ -591,10 +711,10 @@ function Contenido({
         };
       case "qx":
         return {
-          titulo: "Cirugías de hoy",
+          titulo: pasada ? "Cirugías de la guardia pasada" : "Cirugías de hoy",
           icono: "bisturi",
           color: "indigo",
-          vacio: "Sin cirugías hoy.",
+          vacio: pasada ? "Sin cirugías en la guardia pasada." : "Sin cirugías hoy.",
           filas: cx.map(cirugia),
         };
       case "qxr":
@@ -1836,23 +1956,38 @@ function Contenido({
   // «No se entregó» (solo el jefe y la guardia a la que le tocaba): pinta de rojo «Cómo va la
   // guardia» y se dice también adentro.
   const noSeEntrego = mostrarEntrega && entregaEstado.noSeEntrego ? entregaEstado : null;
+  // La guardia pasada que no se ha entregado (0581): su letra y lo que ya lleva la de hoy.
+  const letraPasada = entregaAhora?.entrega?.nombre ?? null;
   const bloqueGuardia = (
     <SeccionPlegable
       titulo="Cómo va la guardia"
       clave="guardia"
       resumen={resumenGuardia({
-        letra: g?.guardia?.nombre ?? null,
-        ingresos: hoy.ingresos.total,
+        letra: pasada ? letraPasada : (g?.guardia?.nombre ?? null),
+        ingresos: ingG.total,
         cirugias: {
-          programadas: hoy.cirugias_hoy.programadas,
-          realizadas: hoy.cirugias_hoy.realizadas,
-          porOperar: hoy.cirugias_hoy.por_operar,
+          programadas: cxG.programadas,
+          realizadas: cxG.realizadas,
+          porOperar: cxG.por_operar,
         },
         noSeEntrego: noSeEntrego ? { guardia: noSeEntrego.laCierra } : null,
+        sinEntregar: pasada?.nota === "sin_entregar" ? { guardia: letraPasada } : null,
         pase: pase?.guardia ? (pase.guardiaCifras ?? null) : null,
       })}
     >
       <div className={clases(TARJETA, "flex flex-col")}>
+        {pasada ? (
+          <GuardiaSinEntregar
+            nota={pasada.nota}
+            guardia={letraPasada}
+            enCurso={hoy.ingresos.total ? plural(hoy.ingresos.total, "ingreso", "ingresos") : null}
+            puedoCerrar={!!entregaAhora?.puedo_cerrar}
+            esJefe={rol === "jefe"}
+            puedoDarPorEntregada={!!entregaAhora?.puedo_dar_por_entregada}
+            pedida={prioritarios.entregaPedida?.nota ?? null}
+            className="border-b border-separador"
+          />
+        ) : null}
         {noSeEntrego ? (
           <div
             data-guardia-no-entregada=""
@@ -1873,49 +2008,47 @@ function Contenido({
           </div>
         ) : null}
         <div className="flex flex-col gap-1.5 px-4 py-3.5 lg:px-3 lg:py-2.5">
-          <Rotulo icono="entrar">Ingresos · desde las {hora(hoy.guardia.desde)}</Rotulo>
+          <Rotulo icono="entrar">
+            {pasada && anterior
+              ? `Ingresos · guardia del ${textoDiaDeGuardia(anterior.fecha)}, hasta las ${hora(anterior.hasta)}`
+              : `Ingresos · desde las ${hora(hoy.guardia.desde)}`}
+          </Rotulo>
           <div className="flex flex-wrap gap-x-5 gap-y-1">
             <CifraToque
-              n={hoy.ingresos.total}
-              texto={hoy.ingresos.total === 1 ? "ingreso" : "ingresos"}
+              n={ingG.total}
+              texto={ingG.total === 1 ? "ingreso" : "ingresos"}
               alTocar={() => setLista("ing")}
             />
             <CifraToque
-              n={hoy.ingresos.con_pendientes}
+              n={ingG.con_pendientes}
               texto="con pendientes"
               alTocar={() => setLista("ingp")}
             />
-            <CifraToque
-              n={hoy.ingresos.sin_cama}
-              texto="esperan cama"
-              alTocar={() => setLista("ingsc")}
-            />
+            <CifraToque n={ingG.sin_cama} texto="esperan cama" alTocar={() => setLista("ingsc")} />
           </div>
         </div>
         <div className="mx-4 h-px bg-separador lg:mx-3" />
         <div className="flex flex-col gap-1.5 px-4 py-3.5 lg:px-3 lg:py-2.5">
-          <Rotulo icono="tijeras">Cirugías de hoy</Rotulo>
+          <Rotulo icono="tijeras">
+            {pasada ? "Cirugías de la guardia pasada" : "Cirugías de hoy"}
+          </Rotulo>
           <div className="flex flex-wrap gap-x-5 gap-y-1">
             <CifraToque
-              n={hoy.cirugias_hoy.programadas}
-              texto={hoy.cirugias_hoy.programadas === 1 ? "programada" : "programadas"}
+              n={cxG.programadas}
+              texto={cxG.programadas === 1 ? "programada" : "programadas"}
               alTocar={() => setLista("qx")}
             />
             <CifraToque
-              n={hoy.cirugias_hoy.realizadas}
-              texto={hoy.cirugias_hoy.realizadas === 1 ? "realizada" : "realizadas"}
+              n={cxG.realizadas}
+              texto={cxG.realizadas === 1 ? "realizada" : "realizadas"}
               alTocar={() => setLista("qxr")}
             />
             <CifraToque
-              n={hoy.cirugias_hoy.suspendidas}
-              texto={hoy.cirugias_hoy.suspendidas === 1 ? "suspendida" : "suspendidas"}
+              n={cxG.suspendidas}
+              texto={cxG.suspendidas === 1 ? "suspendida" : "suspendidas"}
               alTocar={() => setLista("qxs")}
             />
-            <CifraToque
-              n={hoy.cirugias_hoy.por_operar}
-              texto="por operar"
-              alTocar={() => setLista("qxp")}
-            />
+            <CifraToque n={cxG.por_operar} texto="por operar" alTocar={() => setLista("qxp")} />
           </div>
         </div>
         {pase?.guardia ? (
@@ -2265,6 +2398,19 @@ function Contenido({
                   alAbrirLista={setLista}
                 />
               )}
+              {/* «Ingresos nuevos» (Ángel, 4 dic): lo primero que se ve, sin desplegar nada. */}
+              {anterior ? (
+                <IngresosNuevos
+                  dia={textoDiaDeGuardia(anterior.fecha)}
+                  guardia={letraNuevos}
+                  ingresos={anterior.ingresos.total}
+                  conPendientes={anterior.ingresos.con_pendientes}
+                  sinCama={anterior.ingresos.sin_cama}
+                  deAlta={hoy.salidas.por_egresar.length + hoy.salidas.altas_detenidas.length}
+                  noSeHanIdo={hoy.salidas.altas_detenidas.length}
+                  alAbrirLista={setLista}
+                />
+              ) : null}
               {/* Secciones plegadas (S1): en el teléfono, en el orden de la propuesta (§5.2); en
                 escritorio, el acomodo aprobado (franja y tres columnas), cada una crece en su lugar. */}
               <div

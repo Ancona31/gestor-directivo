@@ -43,6 +43,8 @@ export interface EntregaRegistrada {
   vigilar?: number;
   /** Día del corte del relevo que entregó (AAAA-MM-DD): su periodo, para el historial (0331). */
   relevo?: string | null;
+  /** 'jefe': la dio por entregada el jefe (0581); 'guardia' o ausente: la cerró la guardia. */
+  cierre?: "guardia" | "jefe";
 }
 
 /** El acuse «Recibido» de una entrega (0330). */
@@ -55,7 +57,7 @@ export interface AcuseEntrega {
 /**
  * La entrega del relevo de ahora (app.estado_entrega, 0187, 0219): qué guardia la cierra, si quien
  * consulta puede cerrarla (misma regla que app.fn_entregar_guardia) y, si ya se cerró, cómo. Una
- * sola por relevo; se puede cerrar hasta la hora de corte (09:00 de fábrica) y después queda «No
+ * sola por relevo; se puede cerrar hasta la hora de corte (19:00 de fábrica, todo el relevo) y después queda «No
  * se entregó».
  */
 export interface EstadoEntrega {
@@ -76,6 +78,14 @@ export interface EstadoEntrega {
   puedo_cerrar: boolean;
   /** Quien mira es de la guardia que recibe y la entrega cerrada aún no tiene acuse (0330). */
   puedo_recibir?: boolean;
+  /** Las 07:00 del corte (0581): desde ahí, sin entrega, la guardia está atrasada. */
+  corte_en?: string | null;
+  /** Pasaron las 07:00 del corte sin entrega y antes de la hora de corte (0581). */
+  atrasada?: boolean;
+  /** Guardias y residentes en el relevo: corre el flujo completo (nota roja). Sin ellos, manual. */
+  con_residentes?: boolean;
+  /** El jefe puede darla por entregada (0581). */
+  puedo_dar_por_entregada?: boolean;
   cerrada: EntregaRegistrada | null;
 }
 
@@ -106,7 +116,12 @@ export async function leerGuardiaYVentana(
   instante?: Date,
   /** Si la lectura falla, lanza (el tablero dice «No se pudo leer»); sin rotación sigue en null. */
   lanzar = false,
-): Promise<{ guardia: GuardiaEn | null; ventana: VentanaEntrega | null }> {
+): Promise<{
+  guardia: GuardiaEn | null;
+  ventana: VentanaEntrega | null;
+  /** La entrega del relevo de ahora aunque el servicio no tenga rotación (el jefe la cierra a mano). */
+  estado?: EstadoEntrega | null;
+}> {
   const [guardia, estado] = await Promise.all([
     cliente.schema("app").rpc("guardia_en", instante ? { instante: instante.toISOString() } : {}),
     cliente.schema("app").rpc("estado_entrega", {}),
@@ -116,8 +131,8 @@ export async function leerGuardiaYVentana(
   const g = guardia.data as unknown as Omit<GuardiaEn, "entrega">;
   const e = estado.error || !estado.data ? null : (estado.data as unknown as EstadoEntrega);
   const ventana = e ? ventanaDeEntrega(g.relevo?.corte, e.limite, e.inicio) : null;
-  if (!g.configurada) return { guardia: null, ventana };
-  return { guardia: { ...g, entrega: e }, ventana };
+  if (!g.configurada) return { guardia: null, ventana, estado: e };
+  return { guardia: { ...g, entrega: e }, ventana, estado: e };
 }
 
 /** Un equipo del relevo: la guardia y sus integrantes de ese día (presentes y ausentes). */

@@ -19,7 +19,7 @@ import {
   leerEstiloImpreso,
   type EstiloImpresoGuardado,
 } from "@/lib/datos/censo/estilo-impreso";
-import { leerGuardiaYVentana, type GuardiaEn } from "@/lib/datos/guardias";
+import { leerGuardiaYVentana, type EstadoEntrega, type GuardiaEn } from "@/lib/datos/guardias";
 import type { VentanaEntrega } from "@/lib/dominio/entrega";
 import { detalleResidente } from "@/lib/dominio/guardias";
 
@@ -158,9 +158,11 @@ export async function cargarEstiloImpreso(): Promise<EstiloImpresoGuardado> {
 export async function cargarGuardiaHoy(): Promise<{
   guardia: GuardiaEn | null;
   ventana: VentanaEntrega | null;
+  /** La entrega del relevo de ahora, también sin rotación (0581: el jefe la cierra a mano). */
+  estado?: EstadoEntrega | null;
 }> {
   const { cliente } = await capturaDeLaPeticion();
-  return leerGuardiaYVentana(cliente).catch(() => ({ guardia: null, ventana: null }));
+  return leerGuardiaYVentana(cliente).catch(() => ({ guardia: null, ventana: null, estado: null }));
 }
 
 /** Hoy en el piso más el censo (la ficha se abre desde cualquier lista). */

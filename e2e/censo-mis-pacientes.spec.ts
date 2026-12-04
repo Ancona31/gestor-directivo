@@ -202,9 +202,11 @@ test("teléfono: filtros rápidos a la vista; «Mis pacientes» de un toque; bus
     "true",
   );
   // Buscar: las tarjetas de cifras se esconden mientras se busca.
-  await expect(res.page.getByText("Ingresos hoy")).toBeVisible();
+  // (La barra del escritorio dice lo mismo, oculta en el teléfono: solo cuenta lo visible.)
+  const cifraIngresos = res.page.getByText("Ingresos ayer").filter({ visible: true });
+  await expect(cifraIngresos).toBeVisible();
   await res.page.getByRole("searchbox").fill("Mios 1");
-  await expect(res.page.getByText("Ingresos hoy")).toHaveCount(0);
+  await expect(cifraIngresos).toHaveCount(0);
   await res.ctx.close();
 
   const med = await telefono(browser, j, medico);
