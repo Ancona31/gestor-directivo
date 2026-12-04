@@ -67,6 +67,10 @@ export function esPdf(b: Buffer | undefined): boolean {
  * abierto, la hoja marca (si es de un pendiente) y se cierra sola.
  */
 export async function imprimirFormato(page: Page, hoja: Locator): Promise<Buffer> {
+  // Un cambio en la captura pide otra vista previa 450 ms después (y mientras llega, «Imprimir» se
+  // desactiva): si la prueba acaba de tocar una opción, el clic podía caer en ese instante y
+  // perderse (visto en modo CI, u1-impresion-ipad). Se deja pasar ese plazo antes de mirar.
+  await page.waitForTimeout(600);
   await expect(hoja.locator("[data-vista-previa-formato]")).not.toHaveAttribute(
     "aria-busy",
     "true",
@@ -212,4 +216,91 @@ export async function textoDePdf(pdf: Buffer): Promise<string> {
   }
   await tarea.destroy();
   return partes.join(" ").replace(/\s+/g, " ");
+}
+
+/** Cómo se presenta un aparato a la página (lo que lee src/componentes/impresion/camino.ts). */
+export interface Aparato {
+  /** `navigator.platform` (Safari y Firefox no tienen `userAgentData`; se quita). */
+  plataforma: string;
+  /** `navigator.maxTouchPoints`. */
+  puntos: number;
+  /** Abierta desde la pantalla de inicio (`navigator.standalone`, `display-mode: standalone`). */
+  standalone: boolean;
+}
+
+/** Un iPad: desde iPadOS 13 Safari dice ser un Mac («MacIntel»); lo delata la pantalla táctil. */
+export const IPAD: Aparato = { plataforma: "MacIntel", puntos: 5, standalone: false };
+export const IPAD_INSTALADA: Aparato = { ...IPAD, standalone: true };
+/** Un Mac con Safari (también comparte archivos, pero imprime con el diálogo). */
+export const MAC: Aparato = { plataforma: "MacIntel", puntos: 0, standalone: false };
+/** Una PC con pantalla táctil (Edge también comparte archivos en Windows). */
+export const PC_TACTIL: Aparato = { plataforma: "Win32", puntos: 10, standalone: false };
+
+/** Agente de usuario de Safari en iPadOS (idéntico al de un Mac). */
+export const UA_IPAD =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15";
+
+/** Script de inicio (u1-impresion-ipad): el aparato como lo ve la página. */
+export function simularAparato({ plataforma, puntos, standalone }: Aparato) {
+  const nav = Navigator.prototype as unknown as Record<string, unknown>;
+  Object.defineProperty(nav, "platform", { configurable: true, get: () => plataforma });
+  Object.defineProperty(nav, "maxTouchPoints", { configurable: true, get: () => puntos });
+  Object.defineProperty(nav, "userAgentData", { configurable: true, get: () => undefined });
+  Object.defineProperty(nav, "standalone", { configurable: true, get: () => standalone });
+  const original = window.matchMedia.bind(window);
+  window.matchMedia = (q: string) => {
+    if (/display-mode:\s*standalone/.test(q)) {
+      const m = original("(min-width: 0px)");
+      return Object.defineProperty(Object.create(m), "matches", { value: standalone });
+    }
+    return original(q);
+  };
+  (window as unknown as { __ipad: { standalone: boolean } }).__ipad = { standalone };
+}
+
+/**
+ * Script de inicio (después de `simularImpresora` y `simularIPad`): `window.print()` como en iOS.
+ * En la app instalada no hace nada (iOS lo ignora). En Safari avisa `beforeprint` y `afterprint`
+ * un momento después, con el diálogo todavía abierto (WebKit, error 245171); después la prueba
+ * puede volver a maquetar para imprimir, como hace iOS al elegir impresora, con
+ * `page.emulateMedia({ media: "print" })`.
+ */
+export function impresoraDeIOS() {
+  const w = window as unknown as {
+    __impresion: { llamadas: number; hojas: number[]; anchos: number[]; sinDialogo: boolean };
+    __ipad?: { standalone: boolean };
+  };
+  window.print = () => {
+    w.__impresion.llamadas++;
+    const imgs = [...document.querySelectorAll<HTMLImageElement>("div[data-impresion-argus] img")];
+    w.__impresion.hojas.push(imgs.length);
+    w.__impresion.anchos.push(...imgs.map((i) => i.naturalWidth));
+    if (w.__ipad?.standalone || w.__impresion.sinDialogo) return;
+    setTimeout(() => {
+      window.dispatchEvent(new Event("beforeprint"));
+      window.dispatchEvent(new Event("afterprint"));
+    }, 50);
+  };
+}
+
+/**
+ * Lo que saldría al papel si el navegador volviera a maquetar la página para imprimir AHORA (como
+ * iOS al elegir impresora): ¿se ven las hojas de Argus? ¿se ve algo de la pantalla?
+ */
+export async function loQueSaleAlPapel(page: Page): Promise<{ hojas: number; pantalla: boolean }> {
+  await page.emulateMedia({ media: "print" });
+  try {
+    return await page.evaluate(() => {
+      const visible = (el: Element) => el.getClientRects().length > 0;
+      const hojas = [...document.querySelectorAll("div[data-impresion-argus] img")].filter(
+        visible,
+      ).length;
+      const pantalla = [...document.body.children].some(
+        (el) => !el.hasAttribute("data-impresion-argus") && el.tagName !== "SCRIPT" && visible(el),
+      );
+      return { hojas, pantalla };
+    });
+  } finally {
+    await page.emulateMedia({ media: null });
+  }
 }
