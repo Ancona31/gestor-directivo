@@ -137,6 +137,16 @@ se indica abajo.
   - la «Solicitud de donación» con su leyenda y «Para el familiar»;
   - el censo impreso con el nombre largo.
 
+Después de integrar `origin/foundation` (`2225aba`, impresión en iPad de u1; sin conflictos, sin
+SQL nuevo):
+
+- formato, lint, tipos y build: bien.
+- `pruebas`: 116 archivos, 1295 pruebas.
+- `verificar`: bien.
+- Modo CI con `pendientes-con-categoria`, `pase-de-visita`, `modo-pendientes`,
+  `impresion-fiable` (la de u1), `diferir-alta-donadores-protocolo` y `pendientes-con-ciclo`:
+  **60 pasaron, 3 omitidas, 0 fallidas**.
+
 ## Capturas
 
 En `docs/capturas/u2-pendientes-con-categoria/`:
