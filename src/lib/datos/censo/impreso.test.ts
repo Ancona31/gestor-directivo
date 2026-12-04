@@ -1039,7 +1039,7 @@ describe("filas del impreso: como en pantalla o por grupos (3 dic, punto 3)", ()
 });
 
 describe("costura l1 × k1 × j1: espera cama con el protocolo incompleto", () => {
-  it("«Completar protocolo» a las 12 h, en su grupo «Esperando cama» y al final por cama", async () => {
+  it("«Completar protocolo» (con la marca «Recién ingresado», 0580), en su grupo «Esperando cama» y al final por cama", async () => {
     const c = crudo([
       fila(1, {
         cama: "101",
@@ -1061,7 +1061,10 @@ describe("costura l1 × k1 × j1: espera cama con el protocolo incompleto", () =
       leyenda: "DATOS DE PRUEBA",
     });
     const de = (id: string) => d.pacientes.find((p) => p.id === id)!;
-    expect(de("e-1").estado).toBe("recien_ingresado");
+    // El estado guardado «recién ingresado» se muestra como «Completar protocolo»; lo reciente lo
+    // dice la marca (hasta las 07:00 del día de guardia siguiente).
+    expect(de("e-1").estado).toBe("en_protocolo");
+    expect(de("e-1").recienIngresado).toBe(true);
     expect(de("e-2").estado).toBe("en_protocolo");
     expect(de("e-2").espera).toEqual({ lugar: "URG", detalle: "Camilla 4", horas: 14 });
     expect(de("e-3").estado).toBe("en_protocolo");

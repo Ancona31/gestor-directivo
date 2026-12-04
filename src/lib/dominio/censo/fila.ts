@@ -375,6 +375,8 @@ export interface CensoCrudo {
   desde: string;
   hasta: string;
   generado_en: string;
+  /** Zona de la unidad de la sesión (0580): para la marca «Recién ingresado» de cada renglón. */
+  zona_horaria?: string | null;
   servicio: { id: string; nombre: string } | null;
   config: unknown;
   ocupacion: OcupacionCruda | null;
@@ -393,37 +395,57 @@ export interface PacienteBreve {
   cama: string | null;
 }
 
+/** Los ingresos de un día de guardia (app.hoy_en_el_piso y app.guardia_anterior_del_piso). */
+export interface IngresosDeGuardia {
+  total: number;
+  con_pendientes: number;
+  sin_cama: number;
+  lista: (PacienteBreve & {
+    via_ingreso: ViaIngreso;
+    /** Cama de otro servicio (0151): no cuenta como "sin cama" de Ortopedia. */
+    cama_ajena?: boolean;
+    ingreso_en: string;
+    pendientes: number;
+    egresado: boolean;
+  })[];
+}
+
+/** Las cirugías de un día de guardia. */
+export interface CirugiasDeGuardia {
+  programadas: number;
+  realizadas: number;
+  suspendidas: number;
+  por_operar: number;
+  lista: {
+    cirugia_id: string;
+    estancia_id: string | null;
+    nombre: string;
+    cama: string | null;
+    estado: EstadoCirugia;
+    procedimiento: string | null;
+  }[];
+}
+
+/**
+ * El día de guardia anterior al de ahora (0580): «Ingresos nuevos» (los que entrega la guardia
+ * anterior) y lo que muestra «Cómo va la guardia» mientras esa guardia no se entrega.
+ */
+export interface GuardiaAnteriorCruda {
+  fecha: string;
+  desde: string;
+  hasta: string;
+  ingresos: IngresosDeGuardia;
+  cirugias: CirugiasDeGuardia;
+}
+
 export interface HoyEnElPisoCrudo {
   guardia: { fecha: string; desde: string; hasta: string };
   generado_en: string;
+  /** Sin la migración 0580 (o sin sesión): ausente o nulo. */
+  guardia_anterior?: GuardiaAnteriorCruda | null;
   graves: (PacienteBreve & { motivo: string | null; desde: string | null })[];
-  ingresos: {
-    total: number;
-    con_pendientes: number;
-    sin_cama: number;
-    lista: (PacienteBreve & {
-      via_ingreso: ViaIngreso;
-      /** Cama de otro servicio (0151): no cuenta como "sin cama" de Ortopedia. */
-      cama_ajena?: boolean;
-      ingreso_en: string;
-      pendientes: number;
-      egresado: boolean;
-    })[];
-  };
-  cirugias_hoy: {
-    programadas: number;
-    realizadas: number;
-    suspendidas: number;
-    por_operar: number;
-    lista: {
-      cirugia_id: string;
-      estancia_id: string | null;
-      nombre: string;
-      cama: string | null;
-      estado: EstadoCirugia;
-      procedimiento: string | null;
-    }[];
-  };
+  ingresos: IngresosDeGuardia;
+  cirugias_hoy: CirugiasDeGuardia;
   pendientes_por_tipo: {
     grupo: string;
     conteo: number;

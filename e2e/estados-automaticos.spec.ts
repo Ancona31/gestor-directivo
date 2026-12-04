@@ -11,8 +11,9 @@ import { completarProtocolo, estancia, pacienteEn, pendientesAbiertos } from "./
 
 /**
  * Estados que cambian solos (Ángel, 3 dic; 0420–0422):
- *  · «Recién ingresado» solo las primeras 12 h; después, con el protocolo incompleto, «Completar
- *    protocolo»; completo, «Listo para programar». El filtro por estado los ofrece por separado.
+ *  · Con el protocolo incompleto, «Completar protocolo»; completo, «Listo para programar». Desde
+ *    0580 (Ángel, 4 dic) «Recién ingresado» ya no es un estado sino una marca que convive con él
+ *    (hasta las 07:00 del día de guardia siguiente; ver recien-ingresado-y-guardia.spec.ts).
  *  · Ya no existe «Cambiar estado a mano» (ni en la ficha, ni en «Más», ni en el chip del censo).
  *  · Candado de alta: «Ya puede irse» con el protocolo abierto pide por qué se va sin operarse.
  *  · «Alta voluntaria» directa en «Más».
@@ -78,49 +79,56 @@ for (const ancho of [1280, 390] as const)
     const s = await sembrarCensoIngreso();
     const { recien, protocolo, listo } = await sembrarTres(s);
     expect((await estancia(listo.estanciaId))?.estado).toBe("listo_para_programar");
-    // La base no guarda «completar protocolo»: es un recién ingresado de más de 12 h.
+    // La base no guarda «completar protocolo»: es su estado guardado «recién ingresado».
     expect((await estancia(protocolo.estanciaId))?.estado).toBe("recien_ingresado");
     await entrarComoResidente(page, s);
     await page.goto("/censo");
     const chip = (estado: string) => page.locator(`[data-chip-estado="${estado}"]:visible`);
+    // El de hace 1 h lleva la marca a cualquier hora; el de hace 60 h, nunca (dura 48 h a lo más).
+    // La marca va junto al nombre (tabla y teléfono): en el mismo renglón del nombre.
+    const fila = (nombre: string) =>
+      page.getByText(nombre, { exact: true }).filter({ visible: true }).first().locator("xpath=..");
+    await expect(
+      fila(`Paciente Prueba Recien ${s.sufijo}`).locator("[data-marca-recien-ingresado]"),
+    ).toBeVisible();
+    await expect(
+      fila(`Paciente Prueba Protocolo ${s.sufijo}`).locator("[data-marca-recien-ingresado]"),
+    ).toHaveCount(0);
     if (ancho > 600) {
-      await expect(chip("recien_ingresado")).toHaveCount(1);
-      await expect(chip("en_protocolo")).toHaveCount(1);
-      await expect(chip("en_protocolo")).toHaveText("Completar protocolo");
+      await expect(chip("recien_ingresado")).toHaveCount(0);
+      await expect(chip("en_protocolo")).toHaveCount(2);
+      await expect(chip("en_protocolo").first()).toHaveText("Completar protocolo");
       await expect(chip("listo_para_programar")).toHaveCount(1);
     } else {
       // Teléfono: grupos por estado, en el orden del recorrido.
       await expect(
         page
-          .getByText(/^Completar protocolo · 1$/i)
+          .getByText(/^Completar protocolo · 2$/i)
           .filter({ visible: true })
           .first(),
       ).toBeVisible();
-      await expect(
-        page
-          .getByText(/^Recién ingresados · 1$/i)
-          .filter({ visible: true })
-          .first(),
-      ).toBeVisible();
+      await expect(page.getByText(/^Recién ingresados · /i).filter({ visible: true })).toHaveCount(
+        0,
+      );
     }
     // Ya no se cambia el estado a mano desde el censo.
     await expect(page.locator("[data-cambiar-estado]")).toHaveCount(0);
     await foto(page, `censo-tres-estados-${ancho}`);
 
-    // Filtro por estado (barra del escritorio; en el teléfono la lista ya va por grupos):
-    // «Recién ingresados» y «Completar protocolo» por separado.
+    // Filtro por estado (barra del escritorio; en el teléfono la lista ya va por grupos): el recién
+    // ingresado cuenta en «Completar protocolo».
     if (ancho > 600) {
       await page.getByRole("button", { name: "Filtrar por estado" }).click();
-      await expect(page.getByRole("menuitem", { name: "Recién ingresados · 1" })).toBeVisible();
-      await expect(page.getByRole("menuitem", { name: "Completar protocolo · 1" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: /^Recién ingresados/ })).toHaveCount(0);
+      await expect(page.getByRole("menuitem", { name: "Completar protocolo · 2" })).toBeVisible();
       await expect(page.getByRole("menuitem", { name: "Listos para programar · 1" })).toBeVisible();
       await foto(page, `censo-filtro-estado-${ancho}`);
-      await page.getByRole("menuitem", { name: "Completar protocolo · 1" }).click();
+      await page.getByRole("menuitem", { name: "Completar protocolo · 2" }).click();
       await expect(
         page.getByText(`Paciente Prueba Protocolo ${s.sufijo}`).filter({ visible: true }).first(),
       ).toBeVisible();
       await expect(
-        page.getByText(`Paciente Prueba Recien ${s.sufijo}`).filter({ visible: true }),
+        page.getByText(`Paciente Prueba Listo ${s.sufijo}`).filter({ visible: true }),
       ).toHaveCount(0);
     }
 

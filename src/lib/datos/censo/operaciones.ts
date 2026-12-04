@@ -2005,3 +2005,34 @@ export async function deshacerDiferirAlta(
   })) as unknown as { estado: EstadoEstancia };
   return { estado: r.estado };
 }
+
+/**
+ * El jefe da por entregada la guardia atrasada (0581): queda registrado que la cerró él, no la
+ * guardia. La base exige que sea el jefe (o su suplente), el relevo de ahora y el horario.
+ */
+export async function darPorEntregada(
+  cliente: ClienteSupabase,
+  clave: string,
+): Promise<{ id: string; entregadaEn: string }> {
+  const r = (await llamar(cliente, "fn_dar_por_entregada", {
+    p_clave_idempotencia: clave,
+  })) as { id: string; entregada_en: string };
+  return { id: r.id, entregadaEn: r.entregada_en };
+}
+
+/**
+ * El jefe pide la entrega (0582): «Entregar la guardia · la pidió el jefe» (o su texto) a todos
+ * los residentes, por el mismo camino de los prioritarios. Uno por relevo; se cierra solo al
+ * entregarse la guardia.
+ */
+export async function pedirEntrega(
+  cliente: ClienteSupabase,
+  nota: string | null,
+  clave: string,
+): Promise<{ id: string; nota: string }> {
+  const r = (await llamar(cliente, "fn_pedir_entrega", {
+    p_nota: nota ?? "",
+    p_clave_idempotencia: clave,
+  })) as { id: string; nota: string };
+  return { id: r.id, nota: r.nota };
+}

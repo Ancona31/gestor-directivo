@@ -23,8 +23,8 @@ export type TintaCenso = TintaImpresion | "ahorro";
 
 /**
  * Estado de la estancia (enum `estado_estancia` de 0013_nucleo_clinico.sql) como se ve: más
- * `en_protocolo` («Completar protocolo»: recién ingresado de más de 12 h, que no se guarda; ver
- * `estadoVisible` en dominio/censo/reglas.ts).
+ * `en_protocolo` («Completar protocolo»: así se ve el estado guardado recién ingresado; ver
+ * `estadoVisible` en dominio/censo/reglas.ts). «Recién ingresado» se imprime como marca.
  */
 export type EstadoCenso =
   | "recien_ingresado"
@@ -132,6 +132,11 @@ export interface PacienteCenso {
   estadoMotivo: string | null;
   /** AAAA-MM-DD de la cirugía si está programado. */
   fechaCirugia: string | null;
+  /**
+   * Marca «Recién ingresado» (Ángel, 4 dic; `esRecienIngresado`): se imprime al inicio de la celda
+   * de pendientes. Ausente = no.
+   */
+  recienIngresado?: boolean;
   /** Bandera "grave": el paciente sale en la sección de graves. */
   grave: boolean;
   graveMotivo: string | null;

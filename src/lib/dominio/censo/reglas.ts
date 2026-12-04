@@ -272,23 +272,16 @@ export function estadoEfectivo(
 }
 
 /**
- * «Recién ingresado» caduca (Ángel, 3 dic): solo se ve así durante las primeras
- * `recien_ingresado_horas` (de fábrica 12) desde su ingreso; pasadas, el mismo paciente —protocolo
- * incompleto— se ve «Completar protocolo» (`en_protocolo`). Con el protocolo completo la base ya lo
- * pasó a «Listo para programar» (app.recalcular_estado al capturar, y cada hora), así que aquí
- * solo cambia lo que se ve: nada se guarda, no hay tarea de reloj ni filas en el historial. Las
- * horas son transcurridas (no dependen de la zona horaria). Recibe el estado ya efectivo.
+ * «Completar protocolo» (Ángel, 3 y 4 dic): el estado guardado `recien_ingresado` (protocolo
+ * incompleto) se ve siempre «Completar protocolo» (`en_protocolo`). «Recién ingresado» ya no es un
+ * estado: es la MARCA del corte de guardia (lo que resta de su día de guardia más el siguiente;
+ * `esRecienIngresado`, dominio/corte-guardia.ts) y convive con el estado real, así que el mismo
+ * nombre no dice dos cosas. Antes se veía «Recién ingresado» las primeras `recien_ingresado_horas`
+ * (0420); esa regla queda sin uso. Con el protocolo completo la base ya lo pasó a «Listo para
+ * programar»: aquí solo cambia lo que se ve. Recibe el estado ya efectivo.
  */
-export function estadoVisible(
-  efectivo: EstadoEstancia,
-  ingresoEn: string,
-  ahora: Date,
-  horas: number = CONFIG_CENSO_FABRICA.recien_ingresado_horas,
-): EstadoVisible {
-  if (efectivo === "recien_ingresado" && ahora.getTime() - ms(ingresoEn) >= horas * HORA_MS) {
-    return "en_protocolo";
-  }
-  return efectivo;
+export function estadoVisible(efectivo: EstadoEstancia): EstadoVisible {
+  return efectivo === "recien_ingresado" ? "en_protocolo" : efectivo;
 }
 
 /**
@@ -350,15 +343,11 @@ export function estadoDelPaciente(
     valoraciones?: ValoracionesVigentes;
   },
   ahora: Date,
-  horas: number = CONFIG_CENSO_FABRICA.recien_ingresado_horas,
   horasDemora: number = CONFIG_CENSO_FABRICA.alerta_listo_alta_dias * 24,
 ): EstadoVisible {
   if (altaDemoradaDesde(f, ahora, horasDemora)) return "alta_demorada";
   const visible = estadoVisible(
     estadoEfectivo(f.estado, f.prealta_hasta, ahora, f.semaforo, f.estado_manual),
-    f.ingreso_en,
-    ahora,
-    horas,
   );
   // «Se opera aceptando el riesgo» (0467): la jefatura decidió; ya no está en evolución.
   if (noAptoVigente(f.valoraciones) && !f.semaforo?.urgencia && ANTES_DE_OPERARSE.includes(visible))

@@ -2,6 +2,7 @@ import { devices, expect, test, type Page } from "@playwright/test";
 import {
   crearEnlacePersona,
   haySupabase,
+  horaLocalDelServicio,
   ipDePrueba,
   motivoSinSupabase,
   sembrarJefatura,
@@ -31,6 +32,9 @@ test.describe("escritorio", () => {
 
   test("el jefe aterriza en el tablero del servicio, con estado vacío digno", async ({ page }) => {
     const j = await sembrarJefatura();
+    // Antes de las 07:00 locales: la guardia que va todavía no termina, nada que entregar (0581:
+    // de las 07:00 a la entrega, la guardia pasada sin entregar sale en «Solo tú lo resuelves»).
+    horaLocalDelServicio(j.servicioId, 3);
     await entrarJefe(page, j);
     await expect(
       page.getByRole("heading", { level: 1, name: "Tablero del servicio" }),

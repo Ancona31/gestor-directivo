@@ -1,5 +1,6 @@
 "use client";
 
+import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import {
@@ -664,19 +665,26 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       <div className="flex flex-col gap-1 px-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">{alergiasLinea}</div>
         {/* El estado a la vista. Ya no se cambia a mano (Ángel, 3 dic, 0422): cambia solo. */}
-        <p data-estado-ficha="" className="truncate text-subencabezado text-texto-secundario">
-          <span className="font-semibold text-texto" suppressHydrationWarning>
-            {textoEstadoConFecha(
-              ETIQUETA_ESTADO[p.estadoEfectivo],
-              p.estadoEfectivo,
-              p.cirugia?.fecha_programada,
-              abiertaEn,
-              false,
-            )}
+        <p
+          data-estado-ficha=""
+          className="flex min-w-0 items-center gap-2 text-subencabezado text-texto-secundario"
+        >
+          {/* «Recién ingresado» es una marca que convive con el estado (Ángel, 4 dic). */}
+          {p.recienIngresado ? <MarcaRecienIngresado /> : null}
+          <span className="min-w-0 truncate">
+            <span className="font-semibold text-texto" suppressHydrationWarning>
+              {textoEstadoConFecha(
+                ETIQUETA_ESTADO[p.estadoEfectivo],
+                p.estadoEfectivo,
+                p.cirugia?.fecha_programada,
+                abiertaEn,
+                false,
+              )}
+            </span>
+            {p.estado_motivo && (p.estadoEfectivo === p.estado || noAptoVigente(p.valoraciones))
+              ? ` · ${p.estado_motivo}`
+              : ""}
           </span>
-          {p.estado_motivo && (p.estadoEfectivo === p.estado || noAptoVigente(p.valoraciones))
-            ? ` · ${p.estado_motivo}`
-            : ""}
         </p>
         {p.grave ? (
           <p className="flex items-center gap-1.5 text-subencabezado font-semibold text-rojo-texto">

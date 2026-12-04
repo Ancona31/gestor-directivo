@@ -195,7 +195,7 @@ export function Demostracion() {
               <FichaResumen titulo={d.nombre || "Sin nombre"} linea="Datos ficticios" />
               <EstadoResumen
                 color="amarillo"
-                titulo="Entrará como: Recién ingresado"
+                titulo="Entrará como: Recién ingresado · completar protocolo"
                 detalle="Le falta protocolo."
               />
               <GrupoResumen titulo="Capturado">

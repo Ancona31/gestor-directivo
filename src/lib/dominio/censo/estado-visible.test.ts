@@ -16,32 +16,17 @@ import { NOMBRE_GRUPO_ESTADO, ORDEN_ESTADO } from "./vista";
 const INGRESO = "2026-12-02T18:00:00Z"; // 12:00 en Mérida
 const tras = (h: number, desde = INGRESO) => new Date(Date.parse(desde) + h * 3_600_000);
 
-describe("«Recién ingresado» caduca a las 12 h (Ángel, 3 dic)", () => {
-  it("1 h, 11 h 59, 12 h 01 y 3 días del ingreso", () => {
-    expect(estadoVisible("recien_ingresado", INGRESO, tras(1))).toBe("recien_ingresado");
-    expect(estadoVisible("recien_ingresado", INGRESO, tras(11 + 59 / 60))).toBe("recien_ingresado");
-    expect(estadoVisible("recien_ingresado", INGRESO, tras(12))).toBe("en_protocolo");
-    expect(estadoVisible("recien_ingresado", INGRESO, tras(12 + 1 / 60))).toBe("en_protocolo");
-    expect(estadoVisible("recien_ingresado", INGRESO, tras(72))).toBe("en_protocolo");
-  });
-
-  it("ingresó el 2 a mediodía: al empezar el 3 ya no es «recién ingresado»", () => {
-    // 00:01 del 3 de diciembre en Mérida = 06:01Z.
-    expect(estadoVisible("recien_ingresado", INGRESO, new Date("2026-12-03T06:01:00Z"))).toBe(
-      "en_protocolo",
-    );
-  });
-
-  it("los demás estados no caducan; el umbral es del servicio", () => {
-    expect(estadoVisible("listo_para_programar", INGRESO, tras(72))).toBe("listo_para_programar");
-    expect(estadoVisible("en_evolucion", INGRESO, tras(72))).toBe("en_evolucion");
-    expect(estadoVisible("recien_ingresado", INGRESO, tras(20), 24)).toBe("recien_ingresado");
+describe("«Completar protocolo»: «Recién ingresado» ya es la marca del corte (Ángel, 4 dic)", () => {
+  it("el recién ingresado guardado se ve siempre «Completar protocolo»", () => {
+    expect(estadoVisible("recien_ingresado")).toBe("en_protocolo");
+    expect(estadoVisible("listo_para_programar")).toBe("listo_para_programar");
+    expect(estadoVisible("en_evolucion")).toBe("en_evolucion");
+    // La bandera de 0420 se conserva por compatibilidad, sin uso.
     expect(CONFIG_CENSO_FABRICA.recien_ingresado_horas).toBe(12);
     expect(normalizarConfig({ recien_ingresado_horas: 24 }).recien_ingresado_horas).toBe(24);
-    expect(normalizarConfig({ recien_ingresado_horas: "6" }).recien_ingresado_horas).toBe(12);
   });
 
-  it("listo para programar sin semáforo verde se ve recién ingresado y, pasadas 12 h, completar protocolo", () => {
+  it("listo para programar sin semáforo verde se ve completar protocolo, a cualquier hora", () => {
     const f = {
       estado: "listo_para_programar" as const,
       prealta_hasta: null,
@@ -50,7 +35,7 @@ describe("«Recién ingresado» caduca a las 12 h (Ángel, 3 dic)", () => {
       semaforo: { color: "amarillo" },
       estado_manual: false,
     };
-    expect(estadoDelPaciente(f, tras(2))).toBe("recien_ingresado");
+    expect(estadoDelPaciente(f, tras(2))).toBe("en_protocolo");
     expect(estadoDelPaciente(f, tras(13))).toBe("en_protocolo");
     expect(estadoDelPaciente({ ...f, semaforo: { color: "verde" } }, tras(13))).toBe(
       "listo_para_programar",
@@ -84,7 +69,7 @@ describe("alta demorada automática a las 24 h de listo para alta (0422)", () =>
     expect(altaDemoradaDesde(listo, tras(30))?.toISOString()).toBe(tras(24).toISOString());
     expect(altaDemoradaDesde(listo, tras(23))).toBeNull();
     // Umbral del servicio (alerta_listo_alta_dias = 2 → 48 h).
-    expect(estadoDelPaciente(listo, tras(30), 12, 48)).toBe("listo_para_alta");
+    expect(estadoDelPaciente(listo, tras(30), 48)).toBe("listo_para_alta");
   });
   it("la prealta vencida cuenta desde que venció", () => {
     const prealta = {

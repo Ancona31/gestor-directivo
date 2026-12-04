@@ -33,6 +33,13 @@ import { duracionCorta, rutaDecision, type ValoracionDelJefe } from "@/lib/domin
 export type ClaveCelda = "prioritarios" | "decisiones" | "accesos" | "altas" | "entrega";
 
 export interface EntregaDeLaZona {
+  /**
+   * La guardia pasada no se ha entregado (0581): la nota con «Dar por entregada» y «Pedir que la
+   * entreguen», o null. Abre la celda de la entrega aunque no haya nada más.
+   */
+  sinEntregar?: ReactNode | null;
+  /** La nota es roja (hay residentes que la deben); si no, la cierra el jefe a mano. */
+  sinEntregarRoja?: boolean;
   /** «No se entregó · le tocaba a la Guardia A» de hoy, o null si no aplica. */
   noSeEntregoHoy: string | null;
   /** «Entregas no hechas este mes: Guardia A 2 · Guardia C 1», o null si ninguna. */
@@ -190,22 +197,31 @@ export function ZonaJefe({
       });
     }
   }
-  if (entrega.noSeEntregoHoy || entrega.cuentaMes) {
+  if (entrega.sinEntregar || entrega.noSeEntregoHoy || entrega.cuentaMes) {
     const [ultima, anterior] = entrega.ultimas;
     celdas.push({
       clave: "entrega",
       icono: "portapapeles",
       color: "indigo",
-      titulo: entrega.noSeEntregoHoy ? "No se entregó la guardia" : "Entregas no hechas",
-      atencion: Boolean(entrega.noSeEntregoHoy),
+      titulo: entrega.sinEntregar
+        ? "Guardia sin entregar"
+        : entrega.noSeEntregoHoy
+          ? "No se entregó la guardia"
+          : "Entregas no hechas",
+      atencion: Boolean(entrega.sinEntregarRoja || entrega.noSeEntregoHoy),
       detalle: [
-        entrega.noSeEntregoHoy?.replace(/^No se entregó · /, ""),
+        entrega.sinEntregar
+          ? entrega.sinEntregarRoja
+            ? "no se ha entregado"
+            : "la cierras tú"
+          : entrega.noSeEntregoHoy?.replace(/^No se entregó · /, ""),
         entrega.totalMes ? `${entrega.totalMes} este mes` : null,
       ]
         .filter(Boolean)
         .join(" · "),
       panel: (
         <div className="flex flex-col gap-1.5 px-3.5 pt-1 pb-2.5 text-[0.8125rem] text-texto-secundario">
+          {entrega.sinEntregar ?? null}
           {entrega.noSeEntregoHoy ? (
             <p data-entrega-estado="no-entregada" className="font-semibold text-naranja-texto">
               {entrega.noSeEntregoHoy}

@@ -228,14 +228,17 @@ begin
   e := app.fn_retirar_por_error(pg_temp.k('concama2'), 'Duplicado de captura');
   assert e.invalidada_tipo = 'error' and e.egreso_tipo = 'registro_invalido';
   c := app.censo_del_dia();
-  assert (c #>> '{contadores_base,ingresos}')::int = 3, 'ni el anulado ni el retirado cuentan: ' || (c ->> 'contadores_base');
+  -- «Ingresos» del censo cuenta el día de guardia anterior (0580), con las mismas reglas que
+  -- «Ingresos nuevos»; los de la guardia en curso se cuentan en el Resumen de piso.
+  assert (c #>> '{contadores_base,ingresos}')::int = (app.hoy_en_el_piso() #>> '{guardia_anterior,ingresos,total}')::int,
+    'el censo y el Resumen de piso cuentan lo mismo: ' || (c ->> 'contadores_base');
   assert (c #>> '{contadores_base,egresos}')::int = 0 and jsonb_array_length(c -> 'egresos_del_dia') = 0;
   h := app.hoy_en_el_piso();
-  assert (h #>> '{ingresos,total}')::int = 3;
+  assert (h #>> '{ingresos,total}')::int = 3, 'ni el anulado ni el retirado cuentan';
   assert pg_temp.error_de(format($q$select app.fn_deshacer_egreso(%L)$q$, pg_temp.k('concama2'))) like 'P0001:%';
   e := app.fn_restituir_estancia(pg_temp.k('concama2'), 'No era duplicado');
   assert e.egreso_en is null and e.invalidada_en is null and e.cama = 'B8';
-  assert (app.censo_del_dia() #>> '{contadores_base,ingresos}')::int = 4;
+  assert (app.hoy_en_el_piso() #>> '{ingresos,total}')::int = 4;
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000076d1');
 do $$
