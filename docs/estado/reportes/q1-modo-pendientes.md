@@ -1,9 +1,12 @@
 # q1 · Modo pendientes (Pieza 2)
 
 Rama local `q1-modo-pendientes`, desde `origin/foundation` (f34e893) e integrada después con
-`origin/foundation` dos veces: cd46e2e (arreglo de la demo; sin conflictos) y 434da98 (secciones
-plegadas de s1; conflicto en `hoy/page.tsx` y `HoyEnElPiso.tsx`, conciliado: las dos props
-`modo` y `usuario` conviven). Fuente: Pieza 2 de
+`origin/foundation` tres veces: cd46e2e (arreglo de la demo; sin conflictos), 434da98 (secciones
+plegadas de s1; las props `modo` y `usuario` conviven) y b0ca23a (pase de visita de p2 y cierre de
+valoraciones de v3; conflictos en `hoy/page.tsx`, `HoyEnElPiso.tsx`, `ahora.ts` y `bloques.ts`,
+conciliados: «Pase», «Continuar en la X», «Les falta algo» por pelota y la puerta al modo
+conviven; menú Resumen · Censo · Pase de visita · Ingresar · Modo pendientes · Entrega; demo
+`corrida=11`). Fuente: Pieza 2 de
 `docs/propuestas/pase-de-visita-modo-pendientes-y-secciones.md` y la maqueta
 `docs/maquetas/pase-de-visita-y-modo-pendientes.html` (§«modo»). Sin push ni PR. Solo datos
 ficticios. No se tocó `CicloPendiente.tsx`, el embudo de la valoración ni `EmbudoProgramar`; de
@@ -64,8 +67,13 @@ relevo 15, del jefe 10, antigüedad +1 cada 4 h (tope 18), alerta del servicio 1
   servicio no tiene esos horarios en la base. Punto preparado: `HorariosDelServicio` en
   `pendientera/tipos.ts` y `EntradaModo.horarios` (hoy siempre vacío), anotado para cuando exista la
   configuración.
-- **«Quién tiene la pelota» (v3)**: interfaz `pelota.ts`; hoy `pelotaDe = pelotaDeFoundation`
-  (lo que ya dice el censo). Cuando v3 entregue la suya, se cambia esa línea.
+- **«Quién tiene la pelota» (v3)**: `pendientera/pelota.ts` usa `pelotaDelPaciente` de
+  `censo/pelota.ts` (`pelotaDe = pelotaDeV3`). La VPO/VPA viva cuya pelota no es nuestra
+  (interconsultante, estudio, paciente, jefatura) no se propone y se cuenta en «esperan
+  respuesta». Lo demás del protocolo ya pedido, que v3 llama «Esperando estudio», sigue en el modo
+  como «recabar» (ir por el resultado es tarea del piso; va al final por su peso): así lo muestra
+  la maqueta («Recabar electrocardiogramas (3)»). Si se quiere que salga del modo, es un cambio
+  en esa función.
 - **«A la tercera lo ve el jefe como atorado»**: el ajuste (`atoradoVeces = 3`) y los «no se pudo»
   quedan en la base, pero la vista del jefe no se tocó (es de M4). La hoja no promete lo que aún no
   pasa: dice «Se anota con tu nombre. Ninguna de las dos cambia la antigüedad del pendiente.»
@@ -98,21 +106,22 @@ atajos al pie). Diferencias: sin horarios (arriba) y sin «Por ahora, nada más 
 
 ## Verificación
 
-Sobre el árbol final (tras la segunda integración):
+Sobre el árbol final (tras la tercera integración, b0ca23a):
 
 | Comando | Resultado |
 |---|---|
 | `npm run lint` · `npm run tipos` · `npm run formato:verificar` | sin errores |
-| `npm run pruebas` | 106 archivos, 1182 pruebas en verde |
+| `npm run pruebas` | 109 archivos, 1227 pruebas en verde |
 | `npm run build` | correcto |
 | `BASE_REF=origin/develop npm run verificar` | migraciones, frontera, secretos y aislamiento en verde |
 | `BD_LOCAL=q1_pendientes npm run bd:todo` | en verde (incluye 490_modo_pendientes y 999) |
 | `scripts/probar-demo.sh` | en verde |
 | `scripts/bd-reloj.sh "07:02" "23:55"` | las dos horas en verde |
 | `npm run supabase:probar` (stack propio recién reiniciado) | en verde |
-| e2e completa, Chromium `--trace off` | 357 en verde, 127 omitidas (capturas y WebKit, por variable), 0 fallas (25.6 min) |
+| `npm run tipos:bd` sobre el stack propio | `src/tipos/bd.ts` sin cambios |
+| e2e completa, Chromium `--trace off` | 363 en verde, 127 omitidas (capturas y WebKit, por variable), 0 fallas (19.9 min) |
 
-La primera corrida completa tuvo 2 fallas: `hoy-en-el-piso.spec.ts` (esperaba «Empezar» a la
+Antes de la tercera integración, la primera corrida completa tuvo 2 fallas: `hoy-en-el-piso.spec.ts` (esperaba «Empezar» a la
 ficha en la tarjeta del residente; se ajustó, ver arriba) y `labs-bateria.spec.ts` (1440 px: un
 diálogo tapó el botón bajo carga; sola pasó, y en la segunda corrida completa también). Las seis
 e2e nuevas de `modo-pendientes.spec.ts` (tanda de punta a punta, «No se pudo», interrupción por
