@@ -26,6 +26,20 @@ Lint, tipos, 229 pruebas, build, E2E, 3 verificadores y 16 baterías de base de 
 - Supabase local con Docker; canje del enlace, elegir nombre, proxy de sesión.
 - Sistema de diseño v1, calendario y rejilla de quirófano, motor de PDF con plantillas de censo y hoja de programación quirúrgica.
 
+## Estado al 4 dic: Piso cerrado para prueba de Ángel
+
+PR 35–41 a `develop`. Migraciones hasta la **0491** (0440, 0445, 0450–0452, 0460–0470, 0480, 0490–0491); demo corrida 11. Qué probar por rol y preguntas abiertas: `docs/estado/reportes/integracion-cierre-de-piso.md`.
+
+- **Ingreso y reingreso:** NSS primero con carga de datos, siempre por rol, aviso por familia y régimen; arreglo del cuelgue de Ingresar (`key={bfcacheId}`).
+- **Valoraciones preoperatorias completas** (7 entregas de `docs/propuestas/flujo-valoraciones-preoperatorias.md`): recomendaciones, «no apto» vivo, «No es candidato» con decisión del jefe, quién tiene la pelota (`src/lib/dominio/censo/pelota.ts`).
+- **Jefe:** «Lo atorado» y agregar + asignar en un paso.
+- **Resumen de piso:** secciones plegadas.
+- **Pase de visita** (`/hoy/pase`) y **modo pendientes** (`/pendientes`, solo residentes).
+
+**Acuerdo:** Ángel prueba unos días como jefe, residente y médico de base; después solo correcciones menores. Quirófano, Administrativo, Indicadores, multiunidad y embudo inicial siguen en espera.
+
+**Lecciones:** todo escritor corre también `scripts/probar-demo.sh` y `scripts/bd-reloj.sh`; migraciones con número menor deben llegar a `develop` antes o junto con las de número mayor (`db push` las rechaza después); cada escritor usa su propio stack de Supabase, nunca el de fábrica.
+
 ## Estado al 3 dic: tanda de Piso cerrada y en staging
 
 PR 31–34 fusionados a `develop` (staging en `4ca6cf7`, migraciones hasta la 0430, demo corrida 6). Reportes en `docs/estado/reportes/` (g1, g2, h1, h2, i1, k1, integracion-formatos, integracion-estados).
