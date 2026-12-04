@@ -14,6 +14,7 @@ import {
   pelotaDe,
   pendientesDeTarjeta,
   puntoDeRetorno,
+  resumirFalta,
   resumenPase,
   textoHecho,
   ultimosDe,
@@ -217,6 +218,16 @@ describe("franja «Le falta»", () => {
       }),
     );
     expect(f).toMatchObject({ tono: "naranja", rotulo: "Le falta", titulo: "Hb vigente, VPO" });
+  });
+
+  it("la lista larga se compacta: las dos primeras y «y N más»", () => {
+    expect(resumirFalta("Hb vigente, VPO")).toEqual({ texto: "Hb vigente, VPO", mas: 0 });
+    expect(resumirFalta("Laboratorios prequirúrgicos, ECG, Rx de tórax, VPO")).toEqual({
+      texto: "Laboratorios prequirúrgicos, ECG",
+      mas: 2,
+    });
+    expect(resumirFalta("Completar protocolo")).toEqual({ texto: "Completar protocolo", mas: 0 });
+    expect(resumirFalta("A, B, C", 3)).toEqual({ texto: "A, B, C", mas: 0 });
   });
 
   it("si la pelota no es nuestra, la franja dice quién la tiene (gancho pelotaDe)", () => {

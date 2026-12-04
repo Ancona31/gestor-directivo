@@ -11,6 +11,7 @@ import {
   Icono,
   type NombreIcono,
 } from "@/componentes/ui";
+import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { CensoDelDia } from "@/lib/datos/censo";
 import { cierreDe, EMBUDO_DE_PENDIENTE, PREGUNTA_DE_PENDIENTE } from "@/lib/dominio/censo";
 import {
@@ -683,11 +684,14 @@ function FilaPaciente({ t }: { t: Tarea }) {
     <div className="esquina-continua flex items-center gap-3 rounded-grupo bg-superficie px-3.5 py-3">
       <span
         className={clases(
-          "inline-flex h-9 min-w-11 shrink-0 items-center justify-center rounded-[10px] px-2 text-subencabezado font-bold tabular-nums",
+          "inline-flex h-9 max-w-[6.5rem] min-w-11 shrink-0 items-center justify-center rounded-[10px] px-2 font-bold tabular-nums",
           t.paciente.grave ? "bg-rojo text-sobre-rojo" : "bg-relleno text-texto",
         )}
       >
-        {camaCorta(t)}
+        <TextoCama
+          cama={camaCorta(t)}
+          tamanos={{ normal: "text-subencabezado", media: "text-[13px]", chica: "text-[11px]" }}
+        />
       </span>
       <div className="flex min-w-0 flex-col">
         <b className="truncate text-cuerpo font-semibold text-texto">{t.paciente.nombre}</b>
@@ -1079,11 +1083,14 @@ function RenglonPaso({
       </span>
       <span
         className={clases(
-          "inline-flex h-6 min-w-9 items-center justify-center rounded-md px-1.5 text-pie font-bold tabular-nums",
+          "inline-flex h-6 max-w-[5.5rem] min-w-9 items-center justify-center rounded-md px-1.5 font-bold tabular-nums",
           t?.paciente.grave ? "bg-rojo text-sobre-rojo" : "bg-relleno text-texto",
         )}
       >
-        {t ? camaCorta(t) : "·"}
+        <TextoCama
+          cama={t ? camaCorta(t) : "·"}
+          tamanos={{ normal: "text-pie", media: "text-[11px]", chica: "text-[10px]" }}
+        />
       </span>
       <span
         className={clases(

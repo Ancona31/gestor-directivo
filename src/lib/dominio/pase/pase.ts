@@ -370,6 +370,20 @@ export function pelotaDe(p: PacientePase, ahora: string | Date = new Date()): Fr
 
 const sinPrefijo = (t: string | null) => (t ? t.replace(/^Falta:\s*/, "") : null);
 
+/**
+ * La lista de «Le falta» compacta para la tarjeta (iPhone de Ángel, 4 dic: cuatro cosas ocupaban
+ * cinco renglones): las primeras `maximo` y cuántas más («… y 2 más»). La lista llega separada por
+ * comas (`siguientePaso.detalle`); un título que no es lista queda tal cual.
+ */
+export function resumirFalta(titulo: string, maximo = 2): { texto: string; mas: number } {
+  const partes = titulo
+    .split(/,\s+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (partes.length <= maximo) return { texto: titulo, mas: 0 };
+  return { texto: partes.slice(0, maximo).join(", "), mas: partes.length - maximo };
+}
+
 export function franjaDe(p: PacientePase, ahora: string | Date = new Date()): Franja {
   // El grave manda sobre la pelota: es lo primero que hay que ver en el pase.
   const pelota = p.grave ? null : pelotaDe(p, ahora);

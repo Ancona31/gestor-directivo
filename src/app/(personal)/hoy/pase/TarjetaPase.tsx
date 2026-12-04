@@ -3,13 +3,20 @@
 /**
  * La tarjeta de un paciente en el pase de visita (propuesta §2.4; maqueta
  * docs/maquetas/pase-de-visita-y-modo-pendientes.html, `.tj` y `.tarjE`). La misma para residente,
- * médico de base y jefe: solo cambia el botón del renglón. Regla dura: no se desplaza; lo que no
- * cabe se resume («y 3 más · abrir ficha»). Usa las piezas de la ficha (chip de estado, «Sigue
+ * médico de base y jefe: solo cambia el botón del renglón. Lo que no cabe se resume («y 3 más ·
+ * abrir ficha», «… y 2 más» en «Le falta»). Usa las piezas de la ficha (chip de estado, «Sigue
  * igual», `piso.resolver` con las hojas del ciclo, corregir diagnóstico) para no divergir de ella.
+ *
+ * En el teléfono la tarjeta tiene el alto que le deja la pantalla. Sus bloques NUNCA se encogen
+ * (`shrink-0`): con alturas fijas y bloques encogibles, en un iPhone con la barra de Safari
+ * (~580 px útiles) el diagnóstico quedaba cortado a media línea y los pendientes se dibujaban
+ * encima de «Lo último» (4 dic). Si en una pantalla baja no cabe todo, la tarjeta se desplaza por
+ * dentro; «＋ Pendiente» y «Visto» siguen fijos abajo y la barra, los filtros y la tira, arriba.
  */
 import { useState, type ReactNode } from "react";
 import { clases, EnlaceTransicion } from "@/componentes/ui";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
+import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   abreviaturaEspera,
@@ -28,6 +35,7 @@ import {
   labsClave,
   marcaRenglon,
   pendientesDeTarjeta,
+  resumirFalta,
   ultimaTomaLabs,
   type Franja,
   type VistosDe,
@@ -59,8 +67,9 @@ export interface PropsTarjeta {
   alAbrirFicha: () => void;
   alDeshacerVisto?: (() => void) | null;
   /**
-   * Renglones de más que caben en esta pantalla (teléfonos altos): la regla de la propuesta (3,
-   * 2 o 1) está medida para 690 px de alto; con más alto caben más sin desplazar.
+   * Renglones de más (o de menos, si es negativo) que caben en esta pantalla: la regla de la
+   * propuesta (3, 2 o 1) está medida para 690 px de alto; con más alto caben más sin desplazar y en
+   * una pantalla baja, uno menos (nunca menos de uno).
    */
   cupoExtra?: number;
   /** Botones fijos (solo en la mesa: en el teléfono van al pie de la pantalla). */
@@ -100,7 +109,10 @@ export function TarjetaPase({
   const sinActualizar = p.siguientePaso.accion === "actualizar_hoy" && rol !== "medico_base";
   const cupo = mesa
     ? 6
-    : cupoPendientes({ conRecomendaciones: !!franja.recomendaciones, sinActualizar }) + cupoExtra;
+    : Math.max(
+        1,
+        cupoPendientes({ conRecomendaciones: !!franja.recomendaciones, sinActualizar }) + cupoExtra,
+      );
   // Con «Sin actualizar hoy» a la vista, la franja diría lo mismo («Actualizar hoy»): no se repite.
   const conFranja = !(sinActualizar && p.siguientePaso.accion === "actualizar_hoy" && !p.grave);
   const { visibles, mas } = pendientesDeTarjeta(pendientes, cupo);
@@ -142,17 +154,27 @@ export function TarjetaPase({
       <span
         data-cama-pase=""
         className={clases(
-          "grid h-[46px] min-w-14 place-items-center rounded-[13px] px-2 font-[family-name:var(--font-redondeada)] font-bold tabular-nums",
-          mesa && "h-14 min-w-[70px] text-[26px]",
+          "grid h-[46px] max-w-[8.5rem] min-w-14 place-items-center rounded-[13px] px-2 font-[family-name:var(--font-redondeada)] font-bold tabular-nums",
+          mesa && "h-14 max-w-[10rem] min-w-[70px]",
           p.grave
             ? "bg-rojo text-sobre-rojo"
             : espera || !p.cama
-              ? "bg-naranja-suave text-[15px] text-naranja-texto"
-              : "bg-acento-suave text-[21px] text-acento",
+              ? "bg-naranja-suave text-naranja-texto"
+              : "bg-acento-suave text-acento",
         )}
         title={espera ? textoEsperaCama(espera) : undefined}
       >
-        {p.cama ?? (espera ? abreviaturaEspera(espera) : "—")}
+        {/* Hasta 8 caracteres (0500): la letra baja con las camas anchas y nunca se sale. */}
+        <TextoCama
+          cama={p.cama ?? (espera ? abreviaturaEspera(espera) : "—")}
+          tamanos={
+            p.cama
+              ? mesa
+                ? { normal: "text-[26px]", media: "text-[20px]", chica: "text-[16px]" }
+                : { normal: "text-[21px]", media: "text-[16px]", chica: "text-[13px]" }
+              : { normal: "text-[15px]", media: "text-[13px]", chica: "text-[11px]" }
+          }
+        />
       </span>
       <div className="min-w-0">
         <h2
@@ -253,20 +275,36 @@ export function TarjetaPase({
     </div>
   ) : null;
 
+  // «Le falta» compacto: el rótulo y su detalle en un renglón, y lo que falta en dos como mucho
+  // (las dos primeras cosas y «… y N más»). La lista completa queda en la ficha y en `title`.
+  const falta = resumirFalta(franja.titulo);
   const bandaFranja = (
     <div
       data-franja={franja.tono}
-      className={clases("rounded-[13px] px-3 py-2", TONO_FRANJA[franja.tono])}
+      className={clases("rounded-[13px] px-3 py-1.5", TONO_FRANJA[franja.tono])}
     >
-      <span className="block text-leyenda-2 font-bold tracking-[0.06em] uppercase">
+      <span className="block truncate text-leyenda-2 font-bold tracking-[0.06em] uppercase">
         {franja.rotulo}
+        {franja.detalle ? (
+          <span className="font-semibold tracking-normal normal-case"> · {franja.detalle}</span>
+        ) : null}
       </span>
-      <b className="line-clamp-2 block text-subencabezado leading-tight font-bold tracking-[-0.02em] text-texto">
-        {franja.titulo}
+      {/* El «… y N más» va aparte del texto recortado: nunca lo esconde el recorte a 2 renglones. */}
+      <b
+        data-franja-titulo=""
+        title={falta.mas ? franja.titulo : undefined}
+        className="flex items-end gap-x-1 text-subencabezado leading-tight font-bold tracking-[-0.02em] text-texto"
+      >
+        <span className="line-clamp-2 min-w-0">{falta.texto}</span>
+        {falta.mas ? (
+          <span
+            data-franja-mas=""
+            className="shrink-0 font-semibold whitespace-nowrap text-texto-secundario"
+          >
+            … y {falta.mas} más
+          </span>
+        ) : null}
       </b>
-      {franja.detalle ? (
-        <small className="block truncate text-leyenda">{franja.detalle}</small>
-      ) : null}
       {franja.recomendaciones ? (
         <small className="mt-0.5 line-clamp-2 block text-leyenda text-texto">
           {franja.recomendaciones}
@@ -326,7 +364,7 @@ export function TarjetaPase({
   );
 
   const bloquePendientes = (
-    <div className="flex min-h-0 flex-col">
+    <div data-bloque-pendientes="" className="flex flex-col">
       <div className="flex items-baseline justify-between text-leyenda-2 font-bold tracking-[0.05em] text-texto-terciario uppercase">
         <span>Pendientes · {pendientes.length}</span>
         <button
@@ -372,6 +410,7 @@ export function TarjetaPase({
 
   const bloqueUltimo = (
     <div
+      data-bloque-ultimo=""
       className={clases(
         "border-t-[0.5px] border-separador pt-1.5 text-leyenda leading-[1.35] text-texto-secundario",
         !mesa && "mt-auto",
@@ -403,10 +442,11 @@ export function TarjetaPase({
       data-tarjeta-pase={p.estancia_id}
       data-actual={actual ? "" : undefined}
       className={clases(
-        "esquina-continua min-w-0 overflow-hidden bg-superficie",
+        "esquina-continua min-w-0 bg-superficie",
         mesa
-          ? "grid grid-cols-1 content-start gap-x-6 gap-y-3 rounded-[20px] p-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
-          : "flex flex-col gap-1.5 rounded-[22px] px-3.5 py-3",
+          ? "grid grid-cols-1 content-start overflow-hidden gap-x-6 gap-y-3 rounded-[20px] p-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
+          : // Ningún bloque se encoge; si no cabe, se desplaza por dentro (sin arrastrar la página).
+            "flex flex-col gap-1.5 overflow-y-auto overscroll-y-contain rounded-[22px] px-3.5 py-3 *:shrink-0",
       )}
     >
       {mesa ? (

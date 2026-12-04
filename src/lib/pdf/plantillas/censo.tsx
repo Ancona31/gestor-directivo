@@ -9,7 +9,7 @@ import {
 import { formatoDiagnostico } from "@/lib/dominio/censo/diagnostico";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { marcaDePie } from "@/lib/marca";
-import { ajustarTexto, anchoTexto, guardiaQueCabe } from "../ajustar-texto";
+import { ajustarCama, ajustarTexto, anchoTexto, guardiaQueCabe } from "../ajustar-texto";
 import { DocumentoPDF, MEDIDAS_HOJA } from "../DocumentoPDF";
 import { fechaCorta, fechaLarga, numero, porcentaje, sumarDias, tituloBitacora } from "../formato";
 import { colorSeguro, textoSobre } from "../membrete";
@@ -244,6 +244,8 @@ interface Kit {
   visibles: ReadonlySet<ColumnaCenso>;
   /** Ancho de la tabla en puntos (hoja menos márgenes). */
   anchoTabla: number;
+  /** Ancho útil de la columna «Cama» en puntos (sin relleno): la cama se ajusta a él. */
+  anchoCama: number;
   /** Con estilo (banda, barra, tinta): su paleta. null: el impreso anterior. */
   n: PaletaCenso | null;
 }
@@ -376,16 +378,34 @@ function marcaDe(p: PacienteCenso): keyof typeof TRAZO_MARCA | null {
   return null;
 }
 
+/**
+ * La cama completa en su columna (hasta 8 caracteres, 0500; «WWWWWWWW» incluida): en un renglón con
+ * la letra del cuerpo o algo menor, o en dos (`ajustarCama`). Nunca invade la columna vecina.
+ */
+function camaQueCabe(cama: string, k: Kit): { fontSize: number; texto: string } {
+  const a = ajustarCama(cama, k.anchoCama, { maximo: k.m.letra, minimo: k.m.letra * 0.75 });
+  return { fontSize: a.tamano, texto: a.renglones.join("\n") };
+}
+
 function CeldaCama({ p, k }: { p: PacienteCenso; k: Kit }) {
   const n = k.n;
   const ambar = n?.ubicacionEnAmbar ? n.ambar : k.c.texto;
   // Cama de otro servicio: su número real; sin él, "Sin cama" (no espera cama de este servicio).
-  if (ubicacion(p) === "otro")
+  if (ubicacion(p) === "otro") {
+    const a = p.cama ? camaQueCabe(p.cama, k) : null;
     return (
-      <Text style={[k.e.centro, n ? k.e.marcado : {}, n && p.grave ? { color: "#FFFFFF" } : {}]}>
-        {p.cama ?? "Sin cama"}
+      <Text
+        style={[
+          k.e.centro,
+          n ? k.e.marcado : {},
+          n && p.grave ? { color: "#FFFFFF" } : {},
+          a ? { fontSize: a.fontSize } : {},
+        ]}
+      >
+        {a?.texto ?? "Sin cama"}
       </Text>
     );
+  }
   if (ubicacion(p) === "fuera")
     return (
       <Text style={k.e.centro}>
@@ -406,13 +426,22 @@ function CeldaCama({ p, k }: { p: PacienteCenso; k: Kit }) {
       </View>
     );
   }
-  if (!n) return <Text style={k.e.centro}>{p.cama}</Text>;
+  const cama = camaQueCabe(p.cama ?? "", k);
+  if (!n) return <Text style={[k.e.centro, { fontSize: cama.fontSize }]}>{cama.texto}</Text>;
   const marca = marcaDe(p);
   const lado = 4.4 * k.m.escala;
   return (
     <>
-      <Text style={[k.e.centro, TABULAR, k.e.marcado, p.grave ? { color: "#FFFFFF" } : {}]}>
-        {p.cama}
+      <Text
+        style={[
+          k.e.centro,
+          TABULAR,
+          k.e.marcado,
+          p.grave ? { color: "#FFFFFF" } : {},
+          { fontSize: cama.fontSize },
+        ]}
+      >
+        {cama.texto}
       </Text>
       {marca ? (
         <View
@@ -698,6 +727,23 @@ export function pesosDelImpreso(
   for (const c of fijas) salida[c] = necesita(c);
   for (const c of libres) salida[c] = (resto * base[c]) / peso;
   return salida;
+}
+
+/** Ancho útil (pt, sin relleno) de la columna «Cama» con estas columnas, esta letra y esta hoja. */
+export function anchoCamaDelImpreso(
+  claves: readonly ColumnaCenso[],
+  m: Pick<Medidas, "anchos" | "escala" | "relleno" | "letra">,
+  anchoTabla: number,
+): number {
+  const utiles = anchosUtiles(
+    claves,
+    pesosDelImpreso(claves, m, anchoTabla),
+    anchoTabla,
+    m.relleno.horizontal,
+    0.35,
+  );
+  // Medio punto de holgura: el motor redondea los anchos de las celdas.
+  return (utiles.cama ?? 0) - 0.5;
 }
 
 /** Calendario dibujado (Inter no trae el glifo): «Ingreso» cuando el texto no cabe (decisión 38). */
@@ -1573,7 +1619,15 @@ export function PlantillaCenso({
   const hoja = opciones.tamano ?? "carta";
   const margenes = estilo ? MARGENES_CENSO : null;
   const anchoTabla = MEDIDAS_HOJA[hoja].largo - 2 * (margenes?.lados ?? m.margen);
-  const k: Kit = { m, c, e: crearEstilos(m, c), visibles: new Set(claves), anchoTabla, n };
+  const k: Kit = {
+    m,
+    c,
+    e: crearEstilos(m, c),
+    visibles: new Set(claves),
+    anchoTabla,
+    anchoCama: anchoCamaDelImpreso(claves, m, anchoTabla),
+    n,
+  };
   const definidas = definirColumnas(k);
   // Encabezados que no chocan (decisión 38): el título que cabe; si es el calendario, dibujado.
   const titulos = titulosDelImpreso(claves, m, anchoTabla);

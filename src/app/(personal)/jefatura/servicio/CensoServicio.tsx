@@ -6,6 +6,7 @@ import type { CargaPorMedico, EstanciaInvalidada } from "@/lib/datos/censo";
 import type { Cama } from "@/lib/datos/censo/camas";
 import {
   ETIQUETA_TRATANTE_MODO,
+  LARGO_MAXIMO_CAMA,
   textoUmbral,
   UMBRAL_ANTIGUEDAD_FABRICA,
   VIGENCIA_LABS_FABRICA,
@@ -97,6 +98,12 @@ export function CensoServicio({
   const [listaUnidades, setListaUnidades] = useState("");
   const activas = camas.filter((c) => c.activa).length;
   const modo = (carga?.modo ?? "quien_ingresa") as ModoTratante;
+
+  // Hasta 8 caracteres por cama (0500): lo dice antes de mandar la lista.
+  const camasLargas = lista
+    .split(/\n+/)
+    .map((x) => x.trim())
+    .filter((x) => [...x].length > LARGO_MAXIMO_CAMA);
 
   function darDeAlta() {
     guardar(
@@ -426,7 +433,11 @@ export function CensoServicio({
         cerrarConVelo={!lista}
         acciones={
           <>
-            <Boton onClick={darDeAlta} cargando={ocupado} disabled={!lista.trim()}>
+            <Boton
+              onClick={darDeAlta}
+              cargando={ocupado}
+              disabled={!lista.trim() || camasLargas.length > 0}
+            >
               Agregar
             </Boton>
             <Boton variante="gris" onClick={() => setAgregar(false)}>
@@ -442,6 +453,12 @@ export function CensoServicio({
           placeholder={"301-A\n301-B\n302-A"}
           value={lista}
           onChange={(e) => setLista(e.target.value)}
+          ayuda={`Cada cama, hasta ${LARGO_MAXIMO_CAMA} caracteres.`}
+          error={
+            camasLargas.length
+              ? `${camasLargas.map((c) => `«${c}»`).join(", ")}: más de ${LARGO_MAXIMO_CAMA} caracteres.`
+              : undefined
+          }
           autoFocus
         />
       </Modal>
@@ -500,6 +517,8 @@ export function CensoServicio({
           <Campo
             etiqueta="Identificador"
             value={nuevoId}
+            maxLength={LARGO_MAXIMO_CAMA}
+            ayuda={`${[...nuevoId.trim()].length} de ${LARGO_MAXIMO_CAMA} caracteres`}
             onChange={(e) => setNuevoId(e.target.value)}
             autoFocus
           />
