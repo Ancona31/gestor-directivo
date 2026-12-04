@@ -1,9 +1,9 @@
--- Pruebas de 0551: donadores con la solicitud de hemoderivados.
+-- Pruebas de 0551 y 0566: donadores con la solicitud de hemoderivados.
 --   · «Donadores de sangre» es un pendiente de solicitud: su hoja es la de transfusión; imprimirla
 --     cumple el primer tiempo y queda «Confirmar donadores» hasta cerrarse.
---   · Sin duplicar: con la hoja de «Transfundir» ya impresa, los donadores nacen en su segundo tiempo
---     con esa hoja; si se imprime la de «Transfundir» después, los donadores que esperaban la
---     comparten; deshacer esa impresión deshace lo compartido. Al revés no.
+--   · Desde 0566 lleva su propia «Solicitud de donación»: ya no comparte la hoja de «Transfundir»
+--     (0551 la compartía). Con la de «Transfundir» impresa, los donadores nacen en «pedir»; imprimir
+--     la de «Transfundir» después no los toca, ni deshacerla. Al revés tampoco.
 -- Dos unidades: la vecina no ve ni toca nada. Sin hora fija.
 begin;
 set constraints all immediate;
@@ -96,39 +96,39 @@ begin
   assert (select estado = 'resuelto' from public.pendientes where id = d.id);
 end $$;
 
--- ── 2. Con la hoja de «Transfundir» ya impresa: nace en su segundo tiempo ─────────
+-- ── 2. Con la hoja de «Transfundir» ya impresa: los donadores piden la suya (0566) ─
 do $$
 declare
   e uuid := pg_temp.k('e');
-  t public.pendientes; d public.pendientes; h public.formatos_emitidos; n integer;
+  t public.pendientes; d public.pendientes; h public.formatos_emitidos;
 begin
   t := app.fn_crear_pendiente(e, 'transfundir');
   perform pg_temp.guardar('t', t.id);
   h := pg_temp.hoja(e, t.id);
   perform pg_temp.guardar('h_t', h.id);
   perform app.fn_marcar_solicitud_impresa(h.id, gen_random_uuid());
-  n := (select count(*) from public.formatos_emitidos where estancia_id = e);
-  d := app.fn_crear_pendiente(e, 'donadores');
+  d := app.fn_crear_pendiente(e, 'donadores', null, '{"paquetes": 3}');
   perform pg_temp.guardar('d2', d.id);
-  assert (pg_temp.sol(d.id)).formato_emitido_id = h.id and (pg_temp.sol(d.id)).folio = h.folio
-     and (pg_temp.sol(d.id)).modo = 'impresa' and (pg_temp.sol(d.id)).registrada_por = '00000000-0000-0000-0000-0000000551c1',
-    (pg_temp.sol(d.id))::text;
-  -- Ninguna hoja nueva.
-  assert (select count(*) from public.formatos_emitidos where estancia_id = e) = n;
-  -- Al revés no: «Transfundir» nuevo (otro paciente con donadores ya impresos) lleva su hoja.
+  assert (pg_temp.sol(d.id)).id is null, 'Nace en «pedir»: su hoja es la Solicitud de donación';
+  assert d.datos ->> 'paquetes' = '3', d.datos::text;
 end $$;
 
--- ── 3. Deshacer la impresión de «Transfundir» deshace lo compartido ─────────────
+-- ── 3. Imprimir o deshacer la de «Transfundir» no toca a los donadores ───────────
 do $$
 declare e uuid := pg_temp.k('e');
 begin
   perform app.fn_deshacer_pendiente(pg_temp.k('t'));
   assert (pg_temp.sol(pg_temp.k('t'))).id is null;
-  assert (pg_temp.sol(pg_temp.k('d2'))).id is null, 'Lo compartido también regresa a «pedir»';
-  -- Se vuelve a imprimir la de «Transfundir»: los donadores que esperaban la comparten.
   perform app.fn_marcar_solicitud_impresa(pg_temp.k('h_t'), gen_random_uuid());
-  assert (pg_temp.sol(pg_temp.k('d2'))).formato_emitido_id = pg_temp.k('h_t');
-  -- Deshacer lo de los donadores no toca «Transfundir».
+  assert (pg_temp.sol(pg_temp.k('t'))).formato_emitido_id = pg_temp.k('h_t');
+  assert (pg_temp.sol(pg_temp.k('d2'))).id is null, 'Los donadores que esperaban no la comparten';
+  -- Su propia solicitud de donación (contenido con la leyenda) cumple su primer tiempo.
+  perform app.fn_marcar_solicitud_impresa(
+    (app.fn_emitir_formato(e, 'transfusion',
+       '{"producto": "concentrado", "prioridad": "ordinaria", "paquetes": 3, "donacion": true, "tipo_sangre": "O+"}',
+       pg_temp.k('d2'), gen_random_uuid(), false)).id, gen_random_uuid());
+  assert (pg_temp.sol(pg_temp.k('d2'))).formato_emitido_id is distinct from pg_temp.k('h_t');
+  -- Deshacer lo de los donadores no toca «Transfundir», ni al revés.
   perform app.fn_deshacer_pendiente(pg_temp.k('d2'));
   assert (pg_temp.sol(pg_temp.k('d2'))).id is null and (pg_temp.sol(pg_temp.k('t'))).id is not null;
 end $$;

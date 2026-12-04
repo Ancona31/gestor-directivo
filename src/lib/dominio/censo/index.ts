@@ -31,3 +31,4 @@ export * from "./valoraciones-jefe";
 export * from "./protocolo-inicio";
 export * from "./alta";
 export * from "./conjunto";
+export * from "./pedido";

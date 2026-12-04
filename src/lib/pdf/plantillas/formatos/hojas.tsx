@@ -25,6 +25,7 @@ import {
   type RenglonMaterial,
 } from "@/lib/dominio/formatos";
 import { abreviaturaEspera } from "@/lib/dominio/censo/espera";
+import { leyendaDonacion } from "@/lib/dominio/censo/pedido";
 import { PESO, TABULAR, prepararTipografia } from "../../tipografia";
 import {
   MARGEN,
@@ -1060,16 +1061,36 @@ function TantoTransfusion({
   const c = h.contenido;
   const d = h.datos;
   const f = FICHA_FORMATO.transfusion;
-  const ts = d?.paciente.tipoSangre ?? null;
+  // Solicitud de donación (u2, 0566): la misma hoja, para el familiar, con cuántos paquetes se
+  // piden. El tipo de sangre del expediente manda; si no hay, el que se dijo al pedirlos.
+  const donacion = Boolean(c?.donacion) && !h.blanco;
+  const ts = d?.paciente.tipoSangre ?? (donacion ? (c?.tipo_sangre ?? null) : null);
   const grupo = ts ? ts.replace(/[+-]$/, "") : null;
   const rh = ts ? (ts.endsWith("-") ? "Negativo" : ts.endsWith("+") ? "Positivo" : null) : null;
   const hb = d ? (d.labs.hb ?? d.estancia.hbUltima) : null;
   const quien = d?.quien;
   return (
     <P.Tanto>
-      <P.Cabecera titulo={f.titulo} clave={f.clave} identidad={h.identidad} mini tanto={tanto} />
+      <P.Cabecera
+        titulo={donacion ? "Solicitud de donación" : f.titulo}
+        clave={f.clave}
+        identidad={h.identidad}
+        mini
+        tanto={tanto}
+      />
       <P.Caja arriba>
         <P.FilaPaciente p={pacienteImpreso(d)} />
+        {donacion ? (
+          <P.Fila>
+            <P.Campo
+              rotulo="Donación de sangre"
+              valor={leyendaDonacion(c?.paquetes ?? 1, ts)}
+              span={12}
+              ultimaCol
+              enfasis
+            />
+          </P.Fila>
+        ) : null}
         <P.Fila>
           <P.CampoOpciones rotulo="Por" span={7}>
             {PRODUCTOS_SANGRE.slice(0, 3).map((p) => (
@@ -1184,13 +1205,18 @@ function TantoTransfusion({
 
 function HojaTransfusion({ h }: PropsHoja<"transfusion">) {
   const P = piezasDe(h.blanco, true);
+  // La de donación se le entrega al familiar «para que vaya a trabajo social, banco de sangre…».
+  const tantos =
+    h.contenido?.donacion && !h.blanco
+      ? ["Para el familiar", "Para trabajo social", "Para banco de sangre"]
+      : ["Banco de sangre", "Para laboratorio", "Para enfermería"];
   return (
     <Hoja>
-      <TantoTransfusion h={h} tanto="Banco de sangre" derecha="Tanto 1 de 3" />
+      <TantoTransfusion h={h} tanto={tantos[0]} derecha="Tanto 1 de 3" />
       <P.Corte />
-      <TantoTransfusion h={h} tanto="Para laboratorio" derecha="Tanto 2 de 3" />
+      <TantoTransfusion h={h} tanto={tantos[1]} derecha="Tanto 2 de 3" />
       <P.Corte />
-      <TantoTransfusion h={h} tanto="Para enfermería" derecha="Tanto 3 de 3" />
+      <TantoTransfusion h={h} tanto={tantos[2]} derecha="Tanto 3 de 3" />
     </Hoja>
   );
 }

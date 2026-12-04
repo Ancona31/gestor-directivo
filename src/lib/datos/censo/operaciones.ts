@@ -1294,7 +1294,7 @@ export async function crearPendienteLibre(
 export async function pedirPendiente(
   cliente: ClienteSupabase,
   estanciaId: string,
-  pedido: { tipo: TipoPendiente; descripcion?: string },
+  pedido: { tipo: TipoPendiente; descripcion?: string; datos?: Record<string, Json> },
   opciones: { para?: string | null; clave?: string } = {},
 ): Promise<{ pendienteId: string; asignadaA: string | null; solicitado: boolean }> {
   const r = (await llamar(
@@ -1306,6 +1306,7 @@ export async function pedirPendiente(
       p_descripcion: pedido.descripcion,
       p_para: opciones.para ?? undefined,
       p_clave: opciones.clave,
+      p_datos: pedido.datos,
     }),
   )) as { pendiente_id?: string; asignada_a?: string | null; solicitado?: boolean } | null;
   return {
@@ -1368,7 +1369,7 @@ export async function marcarPrioritario(
 export async function crearPendientePrioritario(
   cliente: ClienteSupabase,
   estanciaId: string,
-  pedido: { tipo: TipoPendiente; descripcion?: string },
+  pedido: { tipo: TipoPendiente; descripcion?: string; datos?: Record<string, Json> },
   opciones: { nota?: string | null; para?: string | null; clave?: string } = {},
 ): Promise<MarcaHecha> {
   return marcaHecha(
@@ -1382,6 +1383,7 @@ export async function crearPendientePrioritario(
         p_nota: opciones.nota ?? undefined,
         p_para: opciones.para ?? undefined,
         p_clave: opciones.clave,
+        p_datos: pedido.datos,
       }),
     ),
   );

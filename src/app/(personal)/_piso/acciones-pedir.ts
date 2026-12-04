@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { ErrorCenso, pedirPendiente } from "@/lib/datos/censo";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
 import { leerResidentesParaAsignar, type ResidenteParaPedir } from "./residentes-para-asignar";
-import { ETIQUETA_PENDIENTE, type TipoPendiente } from "@/lib/dominio/censo";
+import { armarPedido, ETIQUETA_PENDIENTE, type PedidoPendiente } from "@/lib/dominio/censo";
 import type { Resultado } from "./acciones";
 
 /**
@@ -51,36 +51,25 @@ export async function prepararPedidoAccion(): Promise<Resultado<PreparacionPedid
 }
 
 /**
- * Pide el pendiente (uno rápido por su tipo, o de texto libre) y, si se eligió, lo asigna.
+ * Pide el pendiente (uno rápido, la interconsulta con su servicio, los donadores con sus paquetes
+ * o uno escrito con su categoría; u2) y, si se eligió, lo asigna.
  * `clave`: la del toque, para que un doble toque o un reintento no dupliquen nada.
  */
 export async function pedirPendienteAccion(
   estanciaId: string,
-  pedido: { tipo: TipoPendiente } | { texto: string },
+  pedido: PedidoPendiente,
   para: string | null,
   clave: string,
 ): Promise<Resultado<{ id: string; texto: string }>> {
-  const texto = "texto" in pedido ? pedido.texto.trim() : null;
-  if (texto !== null && !texto) return { ok: false, error: "Escribe el pendiente." };
+  const armado = armarPedido(pedido, (t) => ETIQUETA_PENDIENTE[t]);
+  if (!armado.ok) return { ok: false, error: armado.error };
+  const { nombre, ...que } = armado.valor;
   const s = await capturaConNombre();
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
-    const r = await pedirPendiente(
-      s.cliente,
-      estanciaId,
-      texto !== null
-        ? { tipo: "otro", descripcion: texto }
-        : { tipo: (pedido as { tipo: TipoPendiente }).tipo },
-      { para, clave },
-    );
+    const r = await pedirPendiente(s.cliente, estanciaId, que, { para, clave });
     refresh();
-    return {
-      ok: true,
-      valor: {
-        id: r.pendienteId,
-        texto: texto ?? ETIQUETA_PENDIENTE[(pedido as { tipo: TipoPendiente }).tipo],
-      },
-    };
+    return { ok: true, valor: { id: r.pendienteId, texto: nombre } };
   } catch (e) {
     if (e instanceof ErrorCenso) return { ok: false, error: e.message };
     return { ok: false, error: "No se pudo guardar. Revisa la conexión y vuelve a intentarlo." };

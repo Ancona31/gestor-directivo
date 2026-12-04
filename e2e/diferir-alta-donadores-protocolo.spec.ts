@@ -28,6 +28,7 @@ import {
 //  · Diferir alta (0550): al agregar un pendiente a un paciente de alta, «¿Se difiere el alta?» →
 //    «¿Está grave?» → en evolución (y grave, con su motivo). En la ficha, «Diferir alta».
 //  · Donadores (0551): con la solicitud de hemoderivados; se imprime y después «Confirmar donadores».
+//    Desde u2 (0566) llevan su propia «Solicitud de donación»: ya no comparten la de «Transfundir».
 //  · «Iniciar protocolo» en la tarjeta del pase, junto a «Dar de alta»; al volver, el mismo paciente.
 // No depende de la hora del día. Con CAPTURAS_T5=1 deja capturas a 390 y 1280. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
@@ -269,8 +270,8 @@ test("1280 donadores: «Imprimir solicitud» (hemoderivados) → «Confirmar don
   // Todo lo de la base antes de entrar: el enlace del navegador cierra esta sesión del residente.
   const dsp = await dispositivoDe(j.servicioId, j.residente);
   const id = await crearPendiente(dsp, p, "donadores");
-  // Sin duplicar: con la hoja de «Transfundir» ya impresa, donadores nuevos nacen en su segundo
-  // tiempo con esa misma hoja (ninguna hoja nueva).
+  // Desde u2 (0566): con la hoja de «Transfundir» ya impresa, los donadores nuevos NO la
+  // comparten; nacen en «pedir» con su Solicitud de donación.
   const t = await crearPendiente(dsp, p2, "transfundir");
   const emitida = await dsp.schema("app").rpc("fn_emitir_formato", {
     p_estancia: p2.estanciaId,
@@ -286,14 +287,11 @@ test("1280 donadores: «Imprimir solicitud» (hemoderivados) → «Confirmar don
     .schema("app")
     .rpc("fn_marcar_solicitud_impresa", { p_formato_emitido: hojaT } as never);
   if (impresa.error) throw new Error(`impresa: ${impresa.error.message}`);
-  const hojas = `select count(*) from public.formatos_emitidos where estancia_id = '${p2.estanciaId}'`;
-  const antes = psql(hojas);
   const otro = await crearPendiente(dsp, p2, "donadores");
   expect(
-    psql(`select formato_emitido_id from public.pendiente_solicitudes
+    psql(`select count(*) from public.pendiente_solicitudes
            where pendiente_id = '${otro}' and deshecha_en is null`),
-  ).toBe(hojaT);
-  expect(psql(hojas)).toBe(antes);
+  ).toBe("0");
   const ctx = await contexto(browser);
   const page = await entrar(ctx, j);
   const f = await ficha(page, p);
@@ -336,12 +334,13 @@ test("1280 donadores: «Imprimir solicitud» (hemoderivados) → «Confirmar don
     )
     .toBe("resuelto · Ya están los donadores");
 
-  // Sin duplicar (preparado antes de entrar): con la hoja de «Transfundir» ya impresa, los
-  // donadores nuevos nacen en «Confirmar donadores» con esa misma hoja.
+  // Preparado antes de entrar: con la hoja de «Transfundir» ya impresa, los donadores nuevos
+  // piden su propia solicitud (0566).
   await ficha(page, p2);
-  await expect(page.locator(`[id="pendiente-${otro}"]`)).toContainText("Confirmar donadores", {
-    timeout: 20_000,
-  });
+  await expect(page.locator(`[id="pendiente-${otro}"] > button`)).toHaveAccessibleName(
+    /^Imprimir solicitud: Donadores de sangre/,
+    { timeout: 20_000 },
+  );
   await ctx.close();
 });
 

@@ -222,7 +222,7 @@ test("otros pendientes: salen de la lista al resolverse, viven en su historial p
   await expect(lista.getByRole("button", { name: "Resolver: Llamar a familiar" })).toHaveCount(0);
   // Se resuelve aquí diciendo cómo (0401): sale de la lista activa.
   await lista.getByRole("button", { name: "Resolver: Pedir cita de rehabilitación" }).click();
-  const como = page.getByRole("dialog", { name: "¿Cómo se cumplió?" });
+  const como = page.getByRole("dialog", { name: "¿Quedó hecho?" });
   await como.getByRole("button", { name: "Hecho, sin novedad" }).click();
   await como.getByRole("button", { name: "Hecho", exact: true }).click();
   await expect(

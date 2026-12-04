@@ -18,6 +18,8 @@ import {
   planDetencion,
   planEgreso,
   planOtroServicio,
+  pasosSalida,
+  planSalida,
   textoConfirmarEgreso,
   textoRespuesta,
   type ContextoEgreso,
@@ -206,5 +208,38 @@ describe("egreso por cambio de servicio («pasa a su cargo», 0556)", () => {
     );
     expect(cc?.opciones?.map((o) => o.valor)).toEqual([OTRA]);
     expect(cc?.opciones?.[0].sugerida).toBe(true);
+  });
+});
+
+describe("el operado que sale a cargo de otro servicio (Ángel, 4 dic; u2 D1)", () => {
+  // «Operado por ortopedia ya es de ortopedia: siempre es manejo conjunto hasta que el paciente
+  // deje el hospital». Sin la pregunta «¿Manejo conjunto o pasa a su cargo?» y sin egreso.
+  const c = {
+    sugerirHb: false,
+    sangradoMl: null,
+    cirugiaMayor: false,
+    prealtaEstimada: null,
+    ahora: new Date("2026-12-04T12:00:00Z"),
+    otroServicio: { servicios: ["Cardiología"], camaActual: "101", camaAjena: false },
+  };
+  const a = {
+    salida: "en_evolucion",
+    motivo: "A cargo de otro servicio",
+    s_os: "Cardiología",
+    s_om: "Infarto",
+  };
+
+  it("no pregunta «¿Manejo conjunto o pasa a su cargo?»: es manejo conjunto", () => {
+    const pasos = pasosSalida(a, c);
+    expect(ids(pasos)).not.toContain("cargo");
+    expect(ids(pasos).some((x) => x.endsWith("cargo"))).toBe(false);
+    expect(ids(pasos)).toContain("s_os");
+  });
+
+  it("el plan inicia el manejo conjunto (otro_servicio) y no egresa", () => {
+    const ops = planSalida(a, c);
+    expect(ops.map((o) => o.tipo)).toEqual(["salida", "otro_servicio"]);
+    expect(ops[1]).toMatchObject({ servicio: "Cardiología", motivo: "Infarto" });
+    expect(JSON.stringify(ops)).not.toMatch(/egreso|cambio_servicio/);
   });
 });

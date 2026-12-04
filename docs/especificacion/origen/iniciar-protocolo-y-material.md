@@ -119,6 +119,24 @@ Responde «Qué formato llevan los donadores».
   y el segundo «Confirmar donadores», agrupados por clase.
 - [No se habló] ¿La hoja de los donadores debe decir algo distinto, como «reposición de
   donadores» en las observaciones? Hoy sale con producto «concentrado» y prioridad ordinaria.
+  **Respondido el 4-dic (u2), abajo.**
+
+## Solicitud de donación (4-dic-2026, u2; 0566)
+
+Detalle en `pendientes-con-categoria.md` § C.
+
+- [Ángel] «La hoja de donación para el familiar va con los datos del paciente y con la cantidad de
+  paquetes globulares que se solicitan para donar». «Debe ser el mismo documento prácticamente,
+  pero debe decir: “Se requieren 2 paquetes globulares, gestionar donación de sangre”, y eso se le
+  entrega al familiar para que vaya a trabajo social, banco de sangre… Es un recordatorio de
+  cuántos paquetes globulares se le están pidiendo; hay cirugías que piden 3 o 4, de un tipo de
+  sangre en específico».
+- [Aceptada] «Donadores» pregunta cuántos paquetes (1 · 2 · 3 · 4 de un toque; «Otro» hasta 10) y
+  el tipo de sangre solo si el expediente no lo trae.
+- [Aceptada] Su hoja: la de hemoderivados titulada «Solicitud de donación», con «Se requieren N
+  paquetes globulares · gestionar donación de sangre» (y el tipo de sangre si se sabe).
+- [Aceptada] **Ya no comparte la hoja de «Transfundir»**: lo de t5 de arriba («La solicitud no se
+  duplica») queda sin efecto para lo nuevo. Lo ya compartido se queda y se deshace igual.
 
 ## «Iniciar protocolo» en la tarjeta del pase (4-dic-2026, t5)
 

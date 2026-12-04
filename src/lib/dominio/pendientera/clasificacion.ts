@@ -137,12 +137,12 @@ export function claseDePendiente(
         : `imprimir:${f}`;
     // La revaloración y lo del hilo ya traen su verbo («Solicitar revaloración a Medicina interna»).
     // «Transfundir» en su primer tiempo es imprimir la solicitud (transfundir es el segundo).
-    // «Donadores» en su primer tiempo: la misma solicitud de hemoderivados (0551).
+    // «Donadores» en su primer tiempo: su «Solicitud de donación» (la hoja de hemoderivados, 0566).
     const titulo =
       t === "transfundir"
         ? CLASES["imprimir:transfusion"].uno
         : t === "donadores"
-          ? "Imprimir solicitud de donadores"
+          ? "Imprimir solicitud de donación"
           : enVerbo(p.texto);
     return { clase, titulo, lugar: "escritorio", agrupa: "clase" };
   }

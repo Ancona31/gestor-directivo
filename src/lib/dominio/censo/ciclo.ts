@@ -15,6 +15,7 @@
  * Puro.
  */
 import type { TipoPendiente } from "./tipos";
+import { donacionDe, esEscrito, RECABAR_ESCRITO } from "./pedido";
 
 export type TiempoPendiente = "pedir" | "recabar";
 
@@ -79,6 +80,8 @@ export const CICLO_DE_SOLICITUD: Partial<Record<TipoPendiente, CicloDeSolicitud>
     recabar: "Revisar si ya está la valoración (VPA)",
     cierre: "valoracion",
   },
+  // Ángel (u2): con su servicio y «¿Dentro o fuera de la unidad?»: dentro → 4-30-200 (de fábrica);
+  // fuera → 4-30-8, guardada en `datos.formato` (como el estudio de gabinete).
   interconsulta: {
     formato: "servicios",
     recabar: "Revisar si ya contestó la interconsulta",
@@ -111,8 +114,9 @@ export const CICLO_DE_SOLICITUD: Partial<Record<TipoPendiente, CicloDeSolicitud>
     cierre: "ya_esta",
     confirmar: "Ya llegó el material",
   },
-  // Ángel (t5): los donadores van con la solicitud de hemoderivados. Se imprime la hoja de
-  // transfusión (o se comparte la de «Transfundir» ya impresa: 0551) y se confirma que llegaron.
+  // Ángel (t5, u2): los donadores llevan su «Solicitud de donación» (la hoja de hemoderivados con
+  // «Se requieren N paquetes globulares · gestionar donación de sangre»); ya no comparten la de
+  // «Transfundir» (0566). Se imprime y se confirma que llegaron.
   donadores: {
     formato: "transfusion",
     recabar: "Confirmar donadores",
@@ -125,6 +129,26 @@ export const TIPOS_DE_SOLICITUD = Object.keys(CICLO_DE_SOLICITUD) as TipoPendien
 
 export function esDeSolicitud(t: TipoPendiente): boolean {
   return t in CICLO_DE_SOLICITUD;
+}
+
+/**
+ * La hoja del primer tiempo de un pendiente: la elegida al pedirlo (`datos.formato`: la
+ * interconsulta fuera de la unidad o el estudio de gabinete con la 4-30-8) o la de su tipo. Igual
+ * que `app.formato_de_primer_tiempo` (0540).
+ */
+export function formatoDelPrimerTiempo(p: {
+  tipo: TipoPendiente;
+  datos?: unknown;
+}): FormatoCiclo | null {
+  const c = CICLO_DE_SOLICITUD[p.tipo];
+  if (!c) return null;
+  const elegido = (p.datos as { formato?: unknown } | null | undefined)?.formato;
+  if (
+    (p.tipo === "interconsulta" || p.tipo === "estudio_gabinete") &&
+    (elegido === "servicios" || elegido === "referencia")
+  )
+    return elegido;
+  return c.formato;
 }
 
 /** El primer tiempo de un pendiente de solicitud, ya cumplido (`app.solicitudes_de_pendientes`). */
@@ -162,6 +186,7 @@ export function textoRecabar(p: {
   tipo: TipoPendiente;
   descripcion: string | null;
   solicitud?: SolicitudPendiente | null;
+  datos?: unknown;
 }): string | null {
   if (tiempoDe(p) !== "recabar") return null;
   if (p.tipo === "labs_tomados") return "Recabar laboratorios";
@@ -171,8 +196,17 @@ export function textoRecabar(p: {
     return p.solicitud?.modo === "impresa"
       ? "Transfundir · solicitud impresa, en espera de paquetes"
       : "Transfundir · solicitud entregada, en espera de paquetes";
-  // Lo que se pidió con su texto (laboratorio especial, interconsulta, estudio de imagen…).
   const desc = p.descripcion?.trim();
+  // Escrito a mano con su categoría (u2): su texto es su nombre.
+  const verbo = RECABAR_ESCRITO[p.tipo];
+  if (desc && verbo && esEscrito(p.datos)) return `${verbo}: ${desc}`;
+  if (desc && p.tipo === "interconsulta") return `${c.recabar} a ${desc}`;
+  if (p.tipo === "donadores") {
+    const d = donacionDe(p.datos);
+    if (d)
+      return `${c.recabar} · ${d.paquetes} ${d.paquetes === 1 ? "paquete globular" : "paquetes globulares"}`;
+  }
+  // Lo que se pidió con su texto (laboratorio especial, estudio de imagen…).
   if (desc && p.tipo !== "labs_prequirurgicos") return `${c.recabar}: ${desc}`;
   return c.recabar;
 }

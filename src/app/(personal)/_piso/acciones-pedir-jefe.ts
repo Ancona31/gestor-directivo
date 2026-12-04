@@ -8,7 +8,7 @@ import {
   ErrorCenso,
 } from "@/lib/datos/censo";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
-import { ETIQUETA_PENDIENTE, type TipoPendiente } from "@/lib/dominio/censo";
+import { armarPedido, ETIQUETA_PENDIENTE, type PedidoPendiente } from "@/lib/dominio/censo";
 import type { Resultado } from "./acciones";
 
 /**
@@ -37,22 +37,18 @@ export interface AgregadoPorElJefe {
 
 export async function agregarPendienteDelJefeAccion(
   estanciaId: string,
-  pedido: { tipo: TipoPendiente } | { texto: string },
+  pedido: PedidoPendiente,
   opciones: { para: string | null; prioritario: boolean; clave: string },
 ): Promise<Resultado<AgregadoPorElJefe>> {
-  const texto = "texto" in pedido ? pedido.texto.trim() : null;
-  if (texto !== null && !texto) return { ok: false, error: "Escribe el pendiente." };
+  const armado = armarPedido(pedido, (t) => ETIQUETA_PENDIENTE[t]);
+  if (!armado.ok) return { ok: false, error: armado.error };
   if (
     !UUID.test(estanciaId) ||
     !UUID.test(opciones.clave) ||
     (opciones.para !== null && !UUID.test(opciones.para))
   )
     return { ok: false, error: "No se entendió a quién asignar." };
-  const que: { tipo: TipoPendiente; descripcion?: string } =
-    texto !== null
-      ? { tipo: "otro", descripcion: texto }
-      : { tipo: (pedido as { tipo: TipoPendiente }).tipo };
-  const etiqueta = texto ?? ETIQUETA_PENDIENTE[que.tipo];
+  const { nombre: etiqueta, ...que } = armado.valor;
   const s = await capturaConNombre();
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
@@ -76,6 +72,7 @@ export async function agregarPendienteDelJefeAccion(
     }
     const p = await crearPendiente(s.cliente, estanciaId, que.tipo, {
       descripcion: que.descripcion,
+      datos: que.datos,
     });
     let sinAsignar: string | null = null;
     if (opciones.para) {

@@ -19,30 +19,20 @@ import {
 } from "./formatos";
 
 describe("qué formato pide cada pendiente", () => {
-  it("es la misma tabla que la base (app.formatos_de_pendiente, 0401)", () => {
+  it("es la misma tabla que la base (app.formatos_de_pendiente, completa desde 0565)", () => {
     const sql = readFileSync(
-      path.join(process.cwd(), "supabase/migrations/0401_pendientes_con_ciclo.sql"),
+      path.join(process.cwd(), "supabase/migrations/0565_pendientes_con_categoria.sql"),
       "utf8",
     );
     const cuerpo = sql.slice(sql.indexOf("app.formatos_de_pendiente(t public.tipo_pendiente)"));
-    const leer = (texto: string) =>
-      Object.fromEntries(
-        [...texto.matchAll(/when '(\w+)' then array\[([^\]]+)\]/g)].map((m) => [
-          m[1],
-          m[2].split(",").map((x) => x.trim().replace(/'/g, "")),
-        ]),
-      );
-    // 0461 agrega el estudio de gabinete del hilo (4-30-200 o 4-30-8, lo elige el usuario).
-    const v0461 = readFileSync(
-      path.join(process.cwd(), "supabase/migrations/0461_valoracion_viva_modelo.sql"),
-      "utf8",
+    const enBase = Object.fromEntries(
+      [
+        ...cuerpo.slice(0, cuerpo.indexOf("$$;")).matchAll(/when '(\w+)' then array\[([^\]]+)\]/g),
+      ].map((m) => [m[1], m[2].split(",").map((x) => x.trim().replace(/'/g, ""))]),
     );
-    const parche = v0461.slice(v0461.indexOf("app.formatos_de_pendiente(public.tipo_pendiente)"));
-    const enBase = {
-      ...leer(cuerpo.slice(0, cuerpo.indexOf("$$;"))),
-      ...leer(parche.slice(parche.indexOf("nueva :="), parche.indexOf("if nueva = def"))),
-    };
     expect(enBase).toEqual(FORMATOS_DE_PENDIENTE);
+    // La interconsulta: dentro de la unidad la 4-30-200 (primera, por omisión); fuera, la 4-30-8.
+    expect(enBase.interconsulta).toEqual(["servicios", "referencia"]);
   });
 
   it("al completar: laboratorios y rayos → estudios; VPO → 4-30-200; traslado → 4-30-8; sangre → hemoderivados", () => {

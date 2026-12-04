@@ -15,6 +15,13 @@ import type {
 import { leyendaPendiente, type AsignacionPendiente } from "./solicitud";
 import { textoRecabar, type SolicitudPendiente } from "./ciclo";
 import { leyendaHilo, textoHilo, type NodoHilo } from "./hilo";
+import {
+  donacionDe,
+  esEscrito,
+  interconsultaDe,
+  nombreDonadores,
+  nombreInterconsulta,
+} from "./pedido";
 
 export const ETIQUETA_ESTADO: Record<EstadoVisible, string> = {
   recien_ingresado: "Recién ingresado",
@@ -53,7 +60,8 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
   curacion: "Curación",
   envio_tercer_nivel: "Traslado a otra unidad",
   a_cargo_otro_servicio: "A cargo de otro servicio",
-  otro: "Otro",
+  // Los escritos sin formato (u2: «pendiente simple»; los de texto de antes también lo son).
+  otro: "Pendiente simple",
   preguntar_cronicas: "Preguntar enfermedades crónicas",
   preguntar_alergias: "Preguntar alergias",
   preguntar_anticoagulante: "Preguntar si toma anticoagulante",
@@ -65,7 +73,8 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
   anotar_cama: "Anotar la cama del otro servicio",
   programar_cirugia: "Programar cirugía",
   interconsulta: "Valoración o interconsulta",
-  otra_unidad: "Envío o interconsulta a otra unidad",
+  // La interconsulta a otra unidad es la interconsulta «fuera de la unidad» (u2): esto es el envío.
+  otra_unidad: "Envío a otra unidad",
   hoja_quirurgica: "Imprimir hoja quirúrgica",
   consentimiento: "Consentimiento informado",
   // «Pedir material de síntesis tiene que generar: imprimir la solicitud y entregarla» (Ángel, t3).
@@ -150,6 +159,7 @@ export const ETIQUETA_RESULTADO_VALORACION: Record<ResultadoValoracion, string> 
 export function textoPendiente(p: {
   tipo: TipoPendiente;
   descripcion: string | null;
+  /** Lo propio del pendiente (0352, u2): sin ellos se lee el texto de su tipo. */
   datos?: unknown;
   asignacion?: AsignacionPendiente | null;
   solicitud?: SolicitudPendiente | null;
@@ -169,6 +179,7 @@ export function textoBasePendiente(p: {
   descripcion: string | null;
   solicitud?: SolicitudPendiente | null;
   hilo?: NodoHilo | null;
+  datos?: unknown;
 }): string {
   // La VPO/VPA viva y sus interconsultas se leen según su fase (0462): «Solicitar revaloración…».
   const delHilo = p.hilo ? textoHilo(p.hilo) : null;
@@ -179,12 +190,20 @@ export function textoBasePendiente(p: {
   if (p.descripcion && p.tipo === "labs_prequirurgicos") {
     return `${ETIQUETA_PENDIENTE[p.tipo]} · ${p.descripcion.charAt(0).toLowerCase()}${p.descripcion.slice(1)}`;
   }
+  // Escrito a mano con su categoría (u2): «Solicitar PCR de tuberculosis» se llama así.
+  if (p.descripcion && esEscrito(p.datos)) return p.descripcion;
+  // La interconsulta con su servicio: «Interconsulta a Medicina Interna» (u2).
+  if (p.tipo === "interconsulta" && p.descripcion)
+    return nombreInterconsulta(p.descripcion, interconsultaDe(p.datos)?.ambito);
+  if (p.tipo === "donadores") {
+    const d = donacionDe(p.datos);
+    if (d) return nombreDonadores(d.paquetes, d.tipoSangre);
+  }
   if (
     p.descripcion &&
     (p.tipo === "otro" ||
       p.tipo === "a_cargo_otro_servicio" ||
       p.tipo === "lab_especial" ||
-      p.tipo === "interconsulta" ||
       p.tipo === "otra_unidad" ||
       p.tipo === "rx_control" ||
       p.tipo === "estudio_gabinete" ||

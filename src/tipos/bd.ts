@@ -950,13 +950,13 @@ export type Database = {
 { Args: { "p_aparato"?: string,"p_clave_idempotencia"?: string,"p_estancia": string }; Returns: Json
                            },
 "fn_pedir_pendiente":
-{ Args: { "p_clave"?: string,"p_descripcion"?: string,"p_estancia": string,"p_para"?: string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Json
+{ Args: { "p_clave"?: string,"p_datos"?: Json,"p_descripcion"?: string,"p_estancia": string,"p_para"?: string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Json
                            },
 "fn_pedir_revaloracion":
 { Args: { "p_clave"?: string,"p_estancia": string,"p_motivo"?: string,"p_tipo": Database["public"]['Enums']["tipo_valoracion"] }; Returns: Json
                            },
 "fn_pendiente_prioritario_crear":
-{ Args: { "p_clave"?: string,"p_descripcion"?: string,"p_estancia": string,"p_nota"?: string,"p_para"?: string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Json
+{ Args: { "p_clave"?: string,"p_datos"?: Json,"p_descripcion"?: string,"p_estancia": string,"p_nota"?: string,"p_para"?: string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Json
                            },
 "fn_pendiente_solicitar":
 { Args: { "p_clave"?: string,"p_pendiente": string }; Returns: Json
