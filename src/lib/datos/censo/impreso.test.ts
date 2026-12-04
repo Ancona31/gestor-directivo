@@ -571,6 +571,7 @@ describe("generar el censo impreso (servidor)", () => {
     const r = await generarCensoImpreso(cliente, undefined, AHORA);
 
     expect(rpcs.map((x) => x.nombre).sort()).toEqual([
+      "altas_iniciadas_vigentes",
       "asignaciones_de_pendientes",
       "censo_del_dia",
       "estado_entrega",

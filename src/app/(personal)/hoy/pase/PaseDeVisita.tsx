@@ -54,6 +54,7 @@ import { RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
 import { crearPendienteAccion } from "../../_piso/acciones";
 import { ProveedorPiso, usePiso } from "../../_piso/contexto";
 import { AgregarPendiente, Ficha } from "../../_piso/Ficha";
+import { BotonDarDeAlta, darDeAltaALaVista, HojaParaCuando } from "../../_piso/DarDeAlta";
 import { LimiteFicha } from "../../_piso/LimiteFicha";
 import { ANCHO_INSPECTOR, PanelFicha } from "../../_piso/PanelFicha";
 import { anularVistoAccion, marcarVistoAccion } from "./acciones";
@@ -191,6 +192,9 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
   const [fichaDe, setFichaDe] = useState<string | null>(null);
   const ficha = fichaDe ? (censo.pacientes.find((p) => p.estancia_id === fichaDe) ?? null) : null;
   const [agregando, setAgregando] = useState(false);
+  // «Dar de alta» (0530): a la vista solo con el paciente al corriente (Ángel, 4-dic).
+  const [paraCuando, setParaCuando] = useState(false);
+  const altaALaVista = !!actual && !alFinal && darDeAltaALaVista(actual, piso.oculto);
   const [, iniciar] = useTransition();
   function agregarRapido(p: PacienteDelCenso, tipo: TipoPendiente) {
     setAgregando(false);
@@ -452,6 +456,10 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
     </Boton>
   );
 
+  const altaBoton = altaALaVista ? (
+    <BotonDarDeAlta alTocar={() => setParaCuando(true)} className="col-span-full w-full" />
+  ) : null;
+
   const fin = (
     <FinDelPase lista={lista} vistoMio={vistoMio} alIr={(i) => irA(i)} total={lista.length} />
   );
@@ -530,6 +538,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
             arriba tapaba «Salir», «Censo» y los filtros. */}
         <div ref={lugarAviso} className="relative z-50 h-0 shrink-0" />
         <div className="grid shrink-0 grid-cols-[auto_1fr] gap-2 px-3 pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+          {altaBoton}
           {pendienteBoton("px-4")}
           {vistoBoton()}
         </div>
@@ -594,6 +603,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
                   {...comunTarjeta(actual, indice, "mesa")}
                   pie={
                     <div className="mt-auto grid grid-cols-[auto_1fr] gap-2">
+                      {altaBoton}
                       {pendienteBoton("px-5")}
                       {vistoBoton()}
                     </div>
@@ -628,6 +638,9 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
           p={actual}
           agregarRapido={(t) => agregarRapido(actual, t)}
         />
+      ) : null}
+      {actual ? (
+        <HojaParaCuando abierto={paraCuando} alCerrar={() => setParaCuando(false)} p={actual} />
       ) : null}
     </>
   );

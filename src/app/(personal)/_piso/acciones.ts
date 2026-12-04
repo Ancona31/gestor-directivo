@@ -19,10 +19,16 @@ import {
   marcarPreparacion,
   resolverPendiente,
   type CambioRegistro,
+  darDeAlta,
+  cambiarFechaAlta,
+  cancelarAlta,
+  type AltaGuardada,
+  type DiaAlta,
 } from "@/lib/datos/censo";
 import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import { detalleResidente } from "@/lib/dominio/guardias";
 import {
+  MAX_DIAS_ALTA,
   PREGUNTAS_ANTECEDENTE,
   complementoValido,
   type PreguntaAntecedente,
@@ -241,6 +247,56 @@ export async function retirarPorErrorAccion(
   if (!limpio) return { ok: false, error: "Escribe el motivo." };
   return conCaptura(async (c) => {
     await retirarPorError(c, estanciaId, limpio);
+    return undefined;
+  });
+}
+
+// ── «Dar de alta» al paciente al corriente (0530) ──────────────────────────────
+const UUID_ALTA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Forma del día pedido: 0–30 días o una fecha «AAAA-MM-DD» (la base valida el rango). */
+function diaAltaValido(dia: unknown): DiaAlta | null {
+  const d = dia as { dias?: unknown; fecha?: unknown } | null;
+  if (
+    d &&
+    typeof d.dias === "number" &&
+    Number.isInteger(d.dias) &&
+    d.dias >= 0 &&
+    d.dias <= MAX_DIAS_ALTA
+  )
+    return { dias: d.dias };
+  if (d && typeof d.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha))
+    return { fecha: d.fecha };
+  return null;
+}
+
+/** Inicia el alta (hoy o el día elegido). La base rechaza si todavía hay algo vivo. */
+export async function darDeAltaAccion(
+  estanciaId: string,
+  dia: DiaAlta,
+  clave?: string,
+): Promise<Resultado<AltaGuardada>> {
+  const d = diaAltaValido(dia);
+  if (!UUID_ALTA.test(estanciaId) || !d) return { ok: false, error: "Elige para cuándo." };
+  const k = clave && UUID_ALTA.test(clave) ? clave : undefined;
+  return conCaptura((c) => darDeAlta(c, estanciaId, d, k));
+}
+
+/** Cambia el día del alta iniciada. */
+export async function cambiarFechaAltaAccion(
+  altaId: string,
+  dia: DiaAlta,
+): Promise<Resultado<AltaGuardada>> {
+  const d = diaAltaValido(dia);
+  if (!UUID_ALTA.test(altaId) || !d) return { ok: false, error: "Elige para cuándo." };
+  return conCaptura((c) => cambiarFechaAlta(c, altaId, d));
+}
+
+/** Cancela el alta iniciada (vuelve a su estado de antes); también es «Deshacer». */
+export async function cancelarAltaAccion(altaId: string): Promise<Resultado> {
+  if (!UUID_ALTA.test(altaId)) return { ok: false, error: "No válido." };
+  return conCaptura(async (c) => {
+    await cancelarAlta(c, altaId);
     return undefined;
   });
 }

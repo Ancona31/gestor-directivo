@@ -5,6 +5,7 @@ Documentos tal como salieron del chat de planeación (27-nov-2026), con el orige
 - `quirurgico.md`: bloque quirúrgico.
 - `administrativo.md`: bloque administrativo, reportes, tablero e indicadores.
 - `iniciar-protocolo-y-material.md` (3-dic-2026, al probar): iniciar o volver a pedir el protocolo quirúrgico y el pendiente de material de osteosíntesis.
+- `dar-de-alta-al-corriente.md` (4-dic-2026, al probar el pase de visita): «Dar de alta» al paciente en evolución sin nada vivo, con «¿Para cuándo?».
 
 No son todavía la fuente única del bloque. Antes de construir cada uno se estandariza con Ángel (como se hizo con el censo) y el resultado queda en `docs/especificacion/<bloque>.md`, que es lo que mandan a seguir los escritores.
 

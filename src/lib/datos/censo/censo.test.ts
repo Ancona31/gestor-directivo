@@ -342,13 +342,16 @@ describe("censo del día armado", () => {
     const { cliente, llamadas } = clienteFalso(() => ({ data: crudo() }));
     const c = await leerCensoDelDia(cliente, AHORA);
     // El censo y, en paralelo, las asignaciones de los pendientes del médico de base (0352) y
-    // los prioritarios del jefe (0380) y el primer tiempo de las solicitudes (0401).
+    // los prioritarios del jefe (0380), el primer tiempo de las solicitudes (0401) y las altas
+    // iniciadas (0530).
     expect(llamadas).toEqual([
       { esquema: "app", nombre: "censo_del_dia", args: {} },
       { esquema: "app", nombre: "asignaciones_de_pendientes", args: {} },
       { esquema: "app", nombre: "prioritarios", args: {} },
       { esquema: "app", nombre: "solicitudes_de_pendientes", args: {} },
       { esquema: "app", nombre: "hilos_de_valoracion", args: {} },
+      // «Dar de alta» (0530): las altas iniciadas vigentes.
+      { esquema: "app", nombre: "altas_iniciadas_vigentes", args: {} },
     ]);
     expect(c.config.glucosa_no_operable).toBe(180);
     expect(c.contadores).toMatchObject({
