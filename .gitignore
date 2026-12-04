@@ -51,3 +51,6 @@ next-env.d.ts
 
 # Archivos del OCR local (los copia scripts/copiar-ocr.mjs de node_modules)
 /public/ocr/
+
+# Worker de pdf.js local (lo copia scripts/copiar-pdfjs.mjs de node_modules)
+/public/pdfjs/

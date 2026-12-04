@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -13,6 +13,7 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
+import { imprimirFormato } from "./apoyo/impresion";
 import { nssFicticio } from "./apoyo/censo";
 import {
   crearEnlacePersona,
@@ -128,18 +129,18 @@ async function hojaLista(page: Page, nombre: RegExp) {
       timeout: 45_000,
     },
   );
-  await expect(hoja.getByRole("button", { name: /^(Imprimir|Descargar)$/ })).toBeEnabled();
+  await expect(hoja.locator("[data-imprimir-formato]")).toBeEnabled();
   return hoja;
 }
 
-/** Toca «Imprimir» (o «Descargar» sin visor de PDF) y devuelve el PDF que se entregó. */
+/**
+ * Toca «Imprimir» (abre el diálogo de impresión; t2-impresion) y devuelve el PDF registrado. Con
+ * el diálogo abierto la hoja se cierra sola.
+ */
 async function imprimirYBajar(page: Page, hoja: ReturnType<Page["getByRole"]>): Promise<Buffer> {
-  const [descarga] = await Promise.all([
-    page.waitForEvent("download", { timeout: 30_000 }),
-    hoja.getByRole("button", { name: /^(Imprimir|Descargar)$/ }).click(),
-  ]);
-  const ruta = await descarga.path();
-  return readFileSync(ruta!);
+  const pdf = await imprimirFormato(page, hoja);
+  await expect(hoja).toBeHidden({ timeout: 20_000 });
+  return pdf;
 }
 
 function emitidas(estanciaId: string) {

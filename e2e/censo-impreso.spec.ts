@@ -26,8 +26,8 @@ import {
 // Botón «Imprimir» del censo (entrevista del 2 dic, puntos 34–37; g1): siempre abre un modal (hoja
 // en el teléfono) con la vista previa del PDF REAL que genera el servidor con la sesión de quien lo
 // pide y las opciones elegidas; un segundo toque lo entrega. Escritorio (Chromium sin visor de PDF
-// —el «headless shell» del CI—, Chromium con visor y WebKit): con visor, el PDF en el marco y
-// «Imprimir»; sin visor, el aviso y «Descargar»; teléfono (WebKit 390 px): el menú «···» abre la
+// —el «headless shell» del CI—, Chromium con visor y WebKit): las hojas dibujadas con pdf.js y
+// «Imprimir» (diálogo de impresión; t2-impresion); teléfono (WebKit 390 px): el menú «···» abre la
 // hoja y «Imprimir» lo entrega (compartir o descargar). Se lee el texto con pdftotext (poppler-utils, declarado en ci.yml). Otra unidad no
 // obtiene el PDF ajeno. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
@@ -186,16 +186,11 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
       const visor = await page.evaluate(() => navigator.pdfViewerEnabled);
       if (motor === "chromium") expect(visor).toBe(false);
       if (motor === "chromium con visor de PDF") expect(visor).toBe(true);
-      const marco = modal.locator('iframe[title="Vista previa del censo en PDF"]');
-      if (visor) {
-        await expect(marco).toHaveAttribute("src", /^blob:/);
-        await expect(modal.getByRole("button", { name: "Imprimir", exact: true })).toBeEnabled();
-      } else {
-        await expect(marco).toHaveCount(0);
-        await expect(
-          modal.getByText("Este navegador no muestra PDF dentro de la página."),
-        ).toBeVisible();
-      }
+      // Con o sin visor de PDF, la vista previa son las hojas dibujadas con pdf.js (t2-impresion):
+      // nada de <iframe>, y «Imprimir» siempre.
+      await expect(modal.locator("iframe")).toHaveCount(0);
+      await expect(modal.locator("[data-hoja-previa]")).toHaveCount(1, { timeout: 45_000 });
+      await expect(modal.getByRole("button", { name: "Imprimir", exact: true })).toBeEnabled();
 
       const texto = textoPDF(servidos[0].pdf);
       // Todo el servicio, ordenado por cama, con su cabecera y la paginación.
@@ -256,12 +251,14 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
         .toBe(true);
       await expect(modal.locator("[data-pacientes-impreso]")).toHaveText("3 de 3");
 
-      // Segundo toque: entrega ese mismo PDF (sin pedir otro). Sin visor, se descarga.
+      // Segundo toque: «Imprimir» abre el diálogo de impresión con ese mismo PDF (sin pedir otro);
+      // el panel de entrega lo deja abrir o bajar.
       await expect.poll(() => enCamino).toBe(0);
       const pedidas = servidos.length;
-      if (!visor) {
+      {
+        await modal.locator("[data-imprimir-modal]").click();
         const descarga = page.waitForEvent("download");
-        await modal.getByRole("button", { name: "Descargar", exact: true }).click();
+        await modal.locator("[data-descargar-documento]").click();
         const d = await descarga;
         expect(d.suggestedFilename()).toMatch(/^censo-\d{4}-\d{2}-\d{2}\.pdf$/);
         const bajado = readFileSync(await d.path());
@@ -298,7 +295,9 @@ for (const motor of ["chromium", "chromium con visor de PDF", "webkit"] as const
         }),
       );
       await modal.getByRole("radio", { name: "Normal" }).check({ force: true });
-      await expect(modal.getByRole("alert")).toContainText("No se pudo generar el censo");
+      await expect(
+        modal.getByRole("alert").filter({ hasText: "No se pudo generar el censo" }),
+      ).toBeVisible();
       await expect(modal.getByRole("button", { name: "Reintentar" })).toBeVisible();
     } finally {
       await navegador.close();
@@ -397,9 +396,18 @@ test("WebKit, iPhone 390 px: «Imprimir censo» desde el menú «···» abre l
     expect((await respuesta).status()).toBe(200);
     const modal = await modalListo(page);
     await expect(modal.locator("[data-pacientes-impreso]")).toHaveText("2 de 2");
-    // Este WebKit no tiene hoja de compartir archivos: se descarga (en el iPhone, compartir).
+    // Este WebKit no tiene hoja de compartir archivos: el PDF en otra pestaña (en el iPhone, la hoja
+    // de compartir; ver impresion-fiable.spec.ts) y el panel para abrirlo o bajarlo.
+    const [pestana] = await Promise.all([
+      ctx.waitForEvent("page"),
+      modal.locator("[data-imprimir-modal]").click(),
+    ]);
+    // (Sin visor de PDF, la pestaña nueva lo descarga: basta con que se abrió.)
+    expect(pestana).toBeTruthy();
+    await pestana.close();
+    await expect(modal.locator("[data-panel-entrega]")).toContainText("se abrió en otra pestaña");
     const descarga = page.waitForEvent("download");
-    await modal.locator("[data-imprimir-modal]").click();
+    await modal.locator("[data-descargar-documento]").click();
     const d = await descarga;
     expect(d.suggestedFilename()).toMatch(/^censo-\d{4}-\d{2}-\d{2}\.pdf$/);
     const texto = textoPDF(readFileSync(await d.path()));
