@@ -335,6 +335,19 @@ describe("un toque: alta demorada, actualizar, cama", () => {
     expect(propio.opciones?.every((o) => o.inmediata)).toBe(true);
   });
 
+  it("actualizar: si una revaloración espera a que mejore, primero «Ya está en condiciones»", () => {
+    const [u] = pasosActualizar(null, null, {}, true, "en_evolucion", "Se reabre la valoración");
+    expect(u.opciones?.[0]).toMatchObject({
+      valor: "en_condiciones",
+      titulo: "Ya está en condiciones de revalorar",
+      inmediata: true,
+    });
+    // «Todavía no» es «Sigue igual», como cualquier día.
+    expect(u.opciones?.map((o) => o.valor)).toContain("sigue_igual");
+    const [sin] = pasosActualizar(null, null);
+    expect(sin.opciones?.map((o) => o.valor)).not.toContain("en_condiciones");
+  });
+
   it("cama: libres del catálogo inmediatas, «En espera» y otra escrita", () => {
     const pasos = pasosCama({}, ["251", "252"], "250");
     expect(pasos[0].opciones?.map((o) => o.valor)).toEqual(["251", "252", OTRA, "__espera"]);

@@ -14,6 +14,7 @@ import {
   alertasLaboratorio,
   cierreDe,
   esPendienteDeDiagnostico,
+  pelotaDelPaciente,
   recomendacionesDe,
   tiempoDe,
   type DecisionPendiente,
@@ -162,11 +163,13 @@ export type PacientePase = Pick<
   | "vigencia_labs"
   | "valoraciones"
   | "comorbilidades"
-> & {
-  paciente: { nombre: string };
-  siguientePaso: SiguientePaso;
-  pendientesTexto: string[];
-};
+> &
+  // Para «Quién tiene la pelota» (si no vienen, la pelota sale solo de los pendientes).
+  Partial<Pick<FilaCenso, "programar" | "cirugia">> & {
+    paciente: { nombre: string };
+    siguientePaso: SiguientePaso;
+    pendientesTexto: string[];
+  };
 
 export type FiltroPase = "todos" | "mios" | "faltan";
 
@@ -348,20 +351,28 @@ export interface Franja {
 }
 
 /**
- * ENGANCHE «Quién tiene la pelota» (valoraciones, entrega 6): cuando la base sepa de quién es el
- * siguiente movimiento (nosotros, otro servicio, jefatura, nadie), esta función lo devuelve y la
- * franja lo dice tal cual. Hoy no existe: devuelve null y la franja cae a «Le falta», que sale del
- * siguiente paso y del semáforo que ya calcula el censo.
+ * «Quién tiene la pelota» (valoraciones, entrega 6; `pelotaDelPaciente`): si el siguiente
+ * movimiento NO es nuestro (otro servicio, un estudio, el paciente o la jefatura), la franja lo dice
+ * tal cual: «Esperando interconsultante · Lo tiene Cardiología · 3 días». Si nos toca a nosotros,
+ * null: la franja cae a «Le falta», que ya dice qué hacer (siguiente paso y semáforo del censo).
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- el enganche ya recibe al paciente
-export function pelotaDe(_p: PacientePase): Franja | null {
-  return null;
+export function pelotaDe(p: PacientePase, ahora: string | Date = new Date()): Franja | null {
+  const pelota = pelotaDelPaciente(p, ahora);
+  if (!pelota || pelota.pelota === "residente") return null;
+  return {
+    tono: pelota.pelota === "jefatura" ? "naranja" : "gris",
+    rotulo: pelota.grupo,
+    titulo: pelota.texto,
+    detalle: pelota.detalle,
+    recomendaciones: null,
+  };
 }
 
 const sinPrefijo = (t: string | null) => (t ? t.replace(/^Falta:\s*/, "") : null);
 
-export function franjaDe(p: PacientePase): Franja {
-  const pelota = pelotaDe(p);
+export function franjaDe(p: PacientePase, ahora: string | Date = new Date()): Franja {
+  // El grave manda sobre la pelota: es lo primero que hay que ver en el pase.
+  const pelota = p.grave ? null : pelotaDe(p, ahora);
   if (pelota) return pelota;
   const paso = p.siguientePaso;
   const recs = recomendacionesDe(p.valoraciones);

@@ -1,4 +1,10 @@
 import { leerCensoCrudo, leerHoyEnElPiso, leerPrioritariosDelJefe } from "@/lib/datos/censo";
+import { leerHilos } from "@/lib/datos/censo/lectura";
+import {
+  decisionesDeCirugia,
+  valoracionesDetenidas,
+  type ValoracionDelJefe,
+} from "@/lib/dominio/censo";
 import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
 import { leerEntregasRecientes } from "@/lib/datos/entregas-recientes";
 import { leerGuardiaYVentana, type GuardiaEn } from "@/lib/datos/guardias";
@@ -29,8 +35,18 @@ export interface DatosTablero {
   noHechas: EntregasNoHechasMes | null;
   /** «Mis prioritarios» (0380): abiertos, hechos del día y el mes; null si no se pudo leer. */
   prioritarios: LecturaPrioritarios | null;
+  /**
+   * Valoraciones (entregas 5 y 6): las decisiones de cirugía que solo el jefe toma (celda de
+   * «Solo tú lo resuelves») y la cifra «Valoraciones detenidas». null si el censo no se leyó.
+   */
+  valoraciones: ValoracionesTablero | null;
   /** Lecturas que fallaron: su bloque dice «No se pudo leer» con «Reintentar»; el resto se ve. */
   fallas: FallasTablero;
+}
+
+export interface ValoracionesTablero {
+  decisiones: ValoracionDelJefe[];
+  detenidas: { n: number; masAntiguaDesde: string | null };
 }
 
 export interface FallasTablero {
@@ -96,7 +112,7 @@ async function leerEntregasNoHechas(
  */
 export async function leerTablero(): Promise<DatosTablero> {
   const { cliente } = await jefeDeLaPeticion();
-  const [{ servicio }, hoy, censo, entregas, accesos, guardia, noHechas, prioritarios] =
+  const [{ servicio }, hoy, censo, entregas, accesos, guardia, noHechas, prioritarios, hilos] =
     await Promise.all([
       leerServicio(),
       leerHoyEnElPiso(cliente).catch(() => null),
@@ -110,7 +126,18 @@ export async function leerTablero(): Promise<DatosTablero> {
       leerEntregasNoHechas(cliente),
       // «Mis prioritarios» (0380), en la franja «Solo tú lo resuelves»; si falla, la celda no sale.
       leerPrioritariosDelJefe(cliente).catch(() => null),
+      // El hilo de cada valoración (0469): nunca falla (sin él, todo se ve como antes).
+      leerHilos(cliente),
     ]);
+  // Los pacientes del censo con el hilo de cada pendiente (la misma junta que el censo).
+  const conHilo = censo
+    ? censo.pacientes.map((p) => ({
+        estancia_id: p.estancia_id,
+        cama: p.cama,
+        paciente: { nombre: p.paciente.nombre },
+        pendientes: p.pendientes.map((x) => ({ id: x.id, hilo: hilos.nodos.get(x.id) ?? null })),
+      }))
+    : null;
   const ahora = hoy?.generado_en ?? censo?.generado_en ?? new Date().toISOString();
   const tablero = armarTablero(hoy ?? hoyVacio(ahora), censo ?? censoVacio(ahora), [], new Map());
   return {
@@ -121,6 +148,12 @@ export async function leerTablero(): Promise<DatosTablero> {
     guardia: guardia.g,
     noHechas,
     prioritarios,
+    valoraciones: conHilo
+      ? {
+          decisiones: decisionesDeCirugia(conHilo),
+          detenidas: valoracionesDetenidas(conHilo),
+        }
+      : null,
     fallas: {
       censo: !censo,
       hoy: !hoy,

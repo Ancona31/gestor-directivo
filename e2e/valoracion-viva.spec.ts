@@ -27,6 +27,12 @@ const boton = (page: Page, n: string | RegExp) =>
   actual(page).getByRole("button", { name: n }).first();
 const continuar = (page: Page) => page.locator("#f-ok").filter({ visible: true }).first();
 
+/** Decisión del 3 dic (a): tras el motivo, «¿Algún dato que lo complete?» es opcional. */
+async function sinDato(page: Page) {
+  await expect(pregunta(page)).toHaveText("¿Algún dato que lo complete?");
+  await continuar(page).click();
+}
+
 function uuid(v: string) {
   if (!/^[0-9a-f-]{36}$/.test(v)) throw new Error("id inválido");
   return v;
@@ -119,6 +125,7 @@ for (const [ancho, alto] of [
     await noApto(page, e.a.estanciaId, vpoA);
     await foto("01-por-que-no-es-apto");
     await boton(page, /^Glucosa descontrolada/).click();
+    await sinDato(page);
     await expect(pregunta(page)).toHaveText("¿Qué sigue?");
     await foto("02-que-sigue");
     await boton(page, /^Pidió algo y vuelve a valorar/).click();
@@ -185,6 +192,7 @@ for (const [ancho, alto] of [
     const vpoB = abierto(e.b.estanciaId, "vpo");
     await noApto(page, e.b.estanciaId, vpoB);
     await boton(page, /^Cardiopatía por estudiar/).click();
+    await sinDato(page);
     await boton(page, /^Pidió valoración por otro servicio/).click();
     await expect(pregunta(page)).toHaveText("¿A qué servicio?");
     await foto("09-a-que-servicio");
@@ -201,6 +209,7 @@ for (const [ancho, alto] of [
     await noApto(page, e.b.estanciaId, vpoB);
     await expect(actual(page)).toContainText("Lo que dice la nota de Cardiología.");
     await boton(page, /^Cardiopatía por estudiar/).click();
+    await sinDato(page);
     await boton(page, /^Pidió algo y vuelve a valorar/).click();
     await boton(page, /^Laboratorios/).click();
     await boton(page, /^Un estudio/).click();
@@ -227,6 +236,7 @@ for (const [ancho, alto] of [
     const vpaC = abierto(e.c.estanciaId, "vpa");
     await noApto(page, e.c.estanciaId, vpaC);
     await boton(page, /^Infección de vías respiratorias/).click();
+    await sinDato(page);
     // La VPA no se pasa a otro servicio.
     await expect(boton(page, /^Pidió valoración por otro servicio/)).toHaveCount(0);
     await boton(page, /^Pidió algo y vuelve a valorar/).click();

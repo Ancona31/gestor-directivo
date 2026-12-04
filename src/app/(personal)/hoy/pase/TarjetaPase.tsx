@@ -96,7 +96,7 @@ export function TarjetaPase({
   const mesa = variante === "mesa";
   const rol = piso.rol;
   const pendientes = p.pendientes.filter((x) => !piso.oculto(x.id));
-  const franja = franjaDe(p);
+  const franja = franjaDe(p, ahora);
   const sinActualizar = p.siguientePaso.accion === "actualizar_hoy" && rol !== "medico_base";
   const cupo = mesa
     ? 6

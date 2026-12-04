@@ -11,6 +11,7 @@ import {
   labsClave,
   leerLecturaPase,
   ordenPase,
+  pelotaDe,
   pendientesDeTarjeta,
   puntoDeRetorno,
   resumenPase,
@@ -216,6 +217,45 @@ describe("franja «Le falta»", () => {
       }),
     );
     expect(f).toMatchObject({ tono: "naranja", rotulo: "Le falta", titulo: "Hb vigente, VPO" });
+  });
+
+  it("si la pelota no es nuestra, la franja dice quién la tiene (gancho pelotaDe)", () => {
+    const vpo = pendiente({
+      id: "m",
+      tipo: "vpo",
+      nacio_en: "2026-11-27T15:00:00Z",
+      hilo: {
+        pendienteId: "m",
+        estanciaId: "e",
+        tipo: "vpo",
+        madre: true,
+        madreId: "m",
+        madreTipo: "vpo",
+        nivel: 0,
+        padreId: null,
+        fase: "revisar",
+        quien: "Cardiología",
+        dueno: "Cardiología",
+        pelota: { pelota: "interconsultante", quien: "Cardiología", desde: "2026-11-30T15:00:00Z" },
+        ultima: null,
+        espera: [],
+        vueltas: [],
+        pedidoPor: null,
+        valora: false,
+        nacioEn: "2026-11-27T15:00:00Z",
+      },
+    } as Partial<PendienteAbierto> & Pick<PendienteAbierto, "id" | "tipo">);
+    const p = paciente({ estancia_id: "e", pendientes: [vpo] });
+    expect(pelotaDe(p, AHORA)).toMatchObject({
+      tono: "gris",
+      rotulo: "Esperando interconsultante",
+      titulo: "Lo tiene Cardiología · 3 días",
+      detalle: "VPO con Cardiología",
+    });
+    expect(franjaDe(p, AHORA).rotulo).toBe("Esperando interconsultante");
+    // El grave manda sobre la pelota; y si nos toca, cae a «Le falta».
+    expect(franjaDe({ ...p, grave: true, grave_motivo: "TCE" }, AHORA).tono).toBe("rojo");
+    expect(pelotaDe(paciente({ estancia_id: "e" }), AHORA)).toBeNull();
   });
 
   it("grave va en rojo con su motivo", () => {

@@ -446,6 +446,16 @@ describe("Les falta algo", () => {
     expect(a.partes).toEqual(["1 pasa del límite"]);
     expect(resumenLesFalta([], 12).partes).toEqual(["A nadie le falta nada"]);
   });
+  it("entrega 6: lo que espera decisión de jefatura va primero en la línea", () => {
+    const r = resumenLesFalta(
+      [
+        { pasos: 1, atorada: false, enAlerta: false, pelota: "jefatura" },
+        { pasos: 1, atorada: false, enAlerta: false, pelota: "interconsultante" },
+      ],
+      12,
+    );
+    expect(r.partes).toEqual(["1 espera decisión de jefatura", "2 a un solo paso"]);
+  });
 });
 
 // ── Preparar para mañana ──────────────────────────────────────────────────────

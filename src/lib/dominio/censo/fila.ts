@@ -26,7 +26,21 @@ import type { MotivoSemaforo } from "./semaforo";
 import type { ColorSemaforo } from "./tipos";
 import type { AsignacionPendiente } from "./solicitud";
 import type { SolicitudPendiente } from "./ciclo";
-import type { NodoHilo, RecomendacionServicio } from "./hilo";
+import type { DecisionReciente, NodoHilo, RecomendacionServicio, ValoracionAnterior } from "./hilo";
+
+/**
+ * «Se opera aceptando el riesgo» (0467): la decisión de la jefatura con la que la cirugía entra
+ * como urgencia (sin valoración ni laboratorios: solo en ese caso). Llega dentro del semáforo.
+ */
+export interface UrgenciaJefatura {
+  tipo: "vpo" | "vpa";
+  nota: string;
+  en: string;
+  decision_id: string;
+  por: string | null;
+  /** Lo que el semáforo habría pedido y se omite por la urgencia. */
+  omitidos?: MotivoSemaforo[];
+}
 
 export interface PendienteAbierto {
   id: string;
@@ -263,7 +277,11 @@ export interface FilaCenso {
     fecha_bitacora: string;
     hoy: boolean;
   } | null;
-  semaforo: { color: ColorSemaforo; motivos: MotivoSemaforo[] };
+  semaforo: { color: ColorSemaforo; motivos: MotivoSemaforo[]; urgencia?: UrgenciaJefatura | null };
+  /** Decisiones de los últimos 10 minutos (para «Deshacer»; 0469). La lectura las junta aparte. */
+  decisiones_recientes?: DecisionReciente[];
+  /** Reingreso: la valoración vigente de la estancia anterior (referencia; 0469). */
+  valoraciones_anteriores?: ValoracionAnterior[];
   /** "Programar cirugía" abierto (0152): condición, faltantes e historial; null si no hay. */
   programar?: ProgramarCirugia | null;
   cirugia: {

@@ -16,6 +16,7 @@ import { AvisosAcceso } from "./AvisosAcceso";
 import { FallaLectura } from "./FallaLectura";
 import { MisPrioritarios, resumenMisPrioritarios } from "./MisPrioritarios";
 import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
+import { duracionCorta, rutaDecision, type ValoracionDelJefe } from "@/lib/dominio/censo";
 
 /**
  * «Solo tú lo resuelves» (maqueta tablero-del-servicio.html v2, acomodo 1): la franja de lo que solo
@@ -24,11 +25,12 @@ import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
  * En escritorio las celdas van en una fila; en el teléfono, en renglones.
  *
  * Celdas: «Mis prioritarios» (0380, primera: abiertos con su estado y acciones, y los hechos del
- * día), avisos de acceso, altas recientes y la entrega de guardia (si hoy no se entregó o hubo
+ * día), «Decisiones de cirugía» (entrega 5: «No es candidato a cirugía» y los «no se pudo» que se
+ * le pasaron; cada renglón abre su pregunta), avisos de acceso, altas recientes y la entrega de guardia (si hoy no se entregó o hubo
  * entregas no hechas en el mes, con el acuse de la última). Una celda en cero no se pinta.
  */
 
-export type ClaveCelda = "prioritarios" | "accesos" | "altas" | "entrega";
+export type ClaveCelda = "prioritarios" | "decisiones" | "accesos" | "altas" | "entrega";
 
 export interface EntregaDeLaZona {
   /** «No se entregó · le tocaba a la Guardia A» de hoy, o null si no aplica. */
@@ -60,8 +62,11 @@ export function ZonaJefe({
   entrega,
   fallaEntregas,
   prioritarios = null,
+  decisiones = [],
   ahora,
 }: {
+  /** «No es candidato a cirugía» y «no se pudo» que esperan al jefe (la más vieja primero). */
+  decisiones?: readonly ValoracionDelJefe[];
   /** «Mis prioritarios» (app.prioritarios_del_jefe); null si no se pudo leer (la celda no sale). */
   prioritarios?: LecturaPrioritarios | null;
   /** Hora de la lectura (ISO), para «hace N min». */
@@ -91,6 +96,52 @@ export function ZonaJefe({
         atencion: r.atencion,
         panel: <MisPrioritarios lectura={prioritarios} ahora={hora} />,
       });
+  }
+  if (decisiones.length) {
+    const hora = ahora ? new Date(ahora) : null;
+    const masVieja = decisiones[0]!;
+    celdas.push({
+      clave: "decisiones",
+      icono: "bisturi",
+      color: "rojo",
+      titulo:
+        decisiones.length === 1
+          ? "Decisiones de cirugía · 1"
+          : `Decisiones de cirugía · ${decisiones.length}`,
+      detalle: `${masVieja.cama ?? masVieja.nombre} · ${masVieja.texto}`,
+      panel: (
+        <ul role="list" className="flex list-none flex-col pl-0">
+          {decisiones.map((d) => (
+            <li key={d.pendienteId}>
+              <EnlaceTransicion
+                href={rutaDecision(d)}
+                transicion="presentar"
+                data-decision-jefe={d.modo ?? "decidir"}
+                className="flex min-h-11 items-center gap-2.5 px-3.5 py-2 active:bg-relleno"
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[0.90625rem] font-semibold text-texto">
+                    {d.cama ? `${d.cama} · ` : ""}
+                    {d.nombre}
+                  </span>
+                  <span className="line-clamp-2 text-[0.8125rem] text-texto-secundario">
+                    {d.texto}
+                    {d.desde && hora ? ` · hace ${duracionCorta(d.desde, hora)}` : ""}
+                  </span>
+                </span>
+                <span className="shrink-0 text-[0.8125rem] font-semibold text-acento">Decidir</span>
+                <Icono
+                  nombre="chevron-derecha"
+                  tamano={13}
+                  grosor={2.4}
+                  className="shrink-0 text-texto-terciario"
+                />
+              </EnlaceTransicion>
+            </li>
+          ))}
+        </ul>
+      ),
+    });
   }
   if (accesos) {
     const nAcceso = accesos.avisos.length + accesos.pinesSinAviso.length;
