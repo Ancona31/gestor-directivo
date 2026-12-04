@@ -249,7 +249,10 @@ test("de otro servicio con Ir al resumen: 8 toques y 1 escrito con foto", async 
   expect(e?.requiere_protocolo).toBe(false);
   expect(e?.cama).toBeNull();
   const pend = await pendientesDe(e!.id);
-  expect(pend.map((x) => x.descripcion)).toContain("Anotar por qué está en otro servicio");
+  // «¿Quién lo lleva?» sin contestar: queda la pregunta (0556), no un pendiente «a cargo».
+  expect(pend.map((x) => x.descripcion)).toContain(
+    "¿Pasa a cargo de Ortopedia o es interconsulta (manejo conjunto)?",
+  );
   // Sin cama conocida del otro servicio y con la cirugía por definir: sus pendientes (0151).
   expect(pend.map((x) => x.tipo)).toEqual(
     expect.arrayContaining(["anotar_cama", "preguntar_cirugia"]),

@@ -5,6 +5,8 @@ import {
   agregadosParecidos,
   conciliarConocido,
   conocerPaciente,
+  precargadosAlConocer,
+  esReingreso,
   familiarParecido,
   soltarConocido,
   datosEnBlanco,
@@ -69,8 +71,8 @@ describe("pasos del ingreso", () => {
     expect(pasosIngreso(base("posquirurgico"))).not.toContain("preq");
   });
   it("«¿En qué servicio?» solo en de otro servicio, y ahí no hay cama del piso", () => {
-    expect(pasosIngreso(base("otro_servicio"))).toEqual(
-      expect.arrayContaining(["servicio", "camaOtro", "motivoOtro"]),
+    expect(pasosIngreso(base("otro_servicio", { cargo: "conjunto" }))).toEqual(
+      expect.arrayContaining(["servicio", "camaOtro", "cargo", "motivoOtro"]),
     );
     expect(pasosIngreso(base("otro_servicio"))).not.toContain("cama");
     expect(pasosIngreso(base("urgencias"))).not.toContain("servicio");
@@ -293,11 +295,20 @@ describe("previsión y plan", () => {
       cirugiaId: "c1",
     });
   });
-  it("de otro servicio con motivo: a cargo; sin motivo: pendiente para anotarlo", () => {
+  it("de otro servicio, interconsulta: entra con la marca de manejo conjunto (0556)", () => {
     expect(
-      planDeIngreso(base("otro_servicio", { motivoOtro: "Sepsis", servicio: "Medicina Interna" }))
-        .despues,
-    ).toContainEqual({ tipo: "a_cargo", motivo: "Sepsis", servicio: "Medicina Interna" });
+      planDeIngreso(
+        base("otro_servicio", {
+          cargo: "conjunto",
+          motivoOtro: "Sepsis",
+          servicio: "Medicina Interna",
+        }),
+      ).despues,
+    ).toContainEqual({ tipo: "manejo_conjunto", motivo: "Sepsis", servicio: "Medicina Interna" });
+    // Sin decir quién lo lleva: la pregunta queda como pendiente.
+    expect(planDeIngreso(base("otro_servicio")).despues).toContainEqual(
+      expect.objectContaining({ tipo: "pendiente", pendiente: "otro" }),
+    );
     // El detalle es solo el servicio; la cama va como cama real (cama de otro servicio, 0151).
     expect(planDeIngreso(base("otro_servicio")).ingreso.viaDetalle).toBe("Otro servicio");
     const conCama = planDeIngreso(
@@ -309,19 +320,26 @@ describe("previsión y plan", () => {
   it("de otro servicio: «¿Va a requerir cirugía?» (sí, no, no se sabe)", () => {
     // La pregunta va con lo del otro servicio; el motivo solo si no se va a operar.
     const pasos = pasosIngreso(base("otro_servicio", { preq: "si" }));
-    expect(pasos.indexOf("preq")).toBe(pasos.indexOf("camaOtro") + 1);
+    expect(pasos.indexOf("preq")).toBe(pasos.indexOf("cargo") + 1);
     expect(pasos).not.toContain("motivoOtro");
     expect(pasos).toContain("labs");
-    expect(pasosIngreso(base("otro_servicio", { preq: "nose" }))).toContain("motivoOtro");
+    expect(pasosIngreso(base("otro_servicio", { preq: "nose", cargo: "conjunto" }))).toContain(
+      "motivoOtro",
+    );
+    expect(pasosIngreso(base("otro_servicio", { preq: "nose", cargo: "ortopedia" }))).not.toContain(
+      "motivoOtro",
+    );
     expect(pasosIngreso(base("otro_servicio", { preq: "nose" }))).not.toContain("labs");
-    // Sí: protocolo como cualquier quirúrgico, sin "a cargo" ni pregunta pendiente.
-    const si = planDeIngreso(base("otro_servicio", { preq: "si", motivoOtro: "Sepsis" }));
+    // Sí y pasa a cargo de Ortopedia: protocolo como cualquier quirúrgico, sin marca.
+    const si = planDeIngreso(base("otro_servicio", { preq: "si", cargo: "ortopedia" }));
     expect(si.ingreso.requiereProtocolo).toBe(true);
-    expect(si.despues.some((a) => a.tipo === "a_cargo")).toBe(false);
-    // No: sin protocolo, a cargo (actualización diaria), sin pregunta pendiente.
-    const no = planDeIngreso(base("otro_servicio", { preq: "no", motivoOtro: "Sepsis" }));
+    expect(si.despues.some((a) => a.tipo === "manejo_conjunto")).toBe(false);
+    // No, en manejo conjunto: sin protocolo, con la marca (actualización diaria).
+    const no = planDeIngreso(
+      base("otro_servicio", { preq: "no", cargo: "conjunto", motivoOtro: "Sepsis" }),
+    );
     expect(no.ingreso.requiereProtocolo).toBe(false);
-    expect(no.despues.some((a) => a.tipo === "a_cargo")).toBe(true);
+    expect(no.despues.some((a) => a.tipo === "manejo_conjunto")).toBe(true);
     expect(no.despues).not.toContainEqual({ tipo: "pendiente", pendiente: "preguntar_cirugia" });
     // No se sabe (o sin contestar): sin protocolo y la pregunta pendiente.
     for (const preq of ["nose", null] as const) {
@@ -329,6 +347,50 @@ describe("previsión y plan", () => {
       expect(ns.ingreso.requiereProtocolo).toBe(false);
       expect(ns.despues).toContainEqual({ tipo: "pendiente", pendiente: "preguntar_cirugia" });
     }
+  });
+  it("pasa a cargo de Ortopedia: «¿Se queda en su cama o cama nueva?» (0558)", () => {
+    const d = base("otro_servicio", { servicio: "Medicina Interna", camaOtro: "MI-12" });
+    const orto = pasosIngreso({ ...d, cargo: "ortopedia" });
+    expect(orto.indexOf("camaQueda")).toBe(orto.indexOf("cargo") + 1);
+    expect(orto).not.toContain("cama");
+    expect(pasosIngreso({ ...d, cargo: "conjunto" })).not.toContain("camaQueda");
+    // Se queda en su cama (un toque): la del otro servicio, prestada.
+    const misma = planDeIngreso({ ...d, cargo: "ortopedia", camaQueda: "misma" }).ingreso;
+    expect(misma).toMatchObject({ cama: "MI-12" });
+    expect(misma.camaPropia).toBeUndefined();
+    // Cama nueva: la de Ortopedia, propia (la base la valida como cualquier cama).
+    const nueva = { ...d, cargo: "ortopedia" as const, camaQueda: "nueva" as const };
+    expect(pasosIngreso(nueva)).toContain("cama");
+    expect(pasosIngreso(nueva)).not.toContain("llegada");
+    expect(planDeIngreso({ ...nueva, cama: "305" }).ingreso).toMatchObject({
+      cama: "305",
+      camaPropia: true,
+    });
+    // Sin elegirla todavía: se queda en la suya.
+    expect(planDeIngreso(nueva).ingreso).toMatchObject({ cama: "MI-12" });
+  });
+  it("vuelve a Ortopedia (egresó por cambio de servicio): reingreso con servicio y cama", () => {
+    const c = {
+      nombre: "Paciente Vuelta",
+      nss: "1234567890",
+      agregado: "1M1970OR",
+      sexo: "M" as const,
+      fechaNacimiento: null,
+      egresoEn: "2026-12-01T10:00:00Z",
+      dias: 3,
+      vuelta: { servicio: "Medicina Interna", cama: "MI-214" },
+    };
+    const d = conocerPaciente(base("otro_servicio", { servicio: null, camaOtro: null }), c);
+    expect(esReingreso(d)).toBe(true);
+    expect(d).toMatchObject({ servicio: "Medicina Interna", camaOtro: "MI-214" });
+    // Esos pasos ya no se preguntan (quedan como contestados).
+    expect(precargadosAlConocer(base("otro_servicio"), c)).toEqual(["servicio", "camaOtro"]);
+    expect(
+      precargadosAlConocer(base("otro_servicio"), { ...c, vuelta: { ...c.vuelta, cama: null } }),
+    ).toEqual(["servicio"]);
+    // Por otra vía no se precarga nada del otro servicio.
+    expect(conocerPaciente(base("urgencias", { servicio: null }), c).servicio).toBeNull();
+    expect(precargadosAlConocer(base("urgencias"), c)).toEqual([]);
   });
 });
 

@@ -155,7 +155,7 @@ declare
   v_disp text;
   tablas text[] := array['pendientes', 'programar_eventos', 'programar_detenciones', 'baterias_laboratorio', 'laboratorios',
     'laboratorios_personalizados', 'valoraciones', 'pendiente_actualizaciones', 'salidas_operado',
-    'cambios_de_servicio', 'salidas_de_unidad', 'esperas_de_cama', 'cirugia_preparacion', 'estancia_estados',
+    'cambios_de_servicio', 'manejos_conjuntos', 'salidas_de_unidad', 'esperas_de_cama', 'cirugia_preparacion', 'estancia_estados',
     'formatos_emitidos', 'pendiente_solicitudes', 'valoracion_vueltas', 'valoracion_pedidos',
     'valoracion_pelotas', 'valoracion_decisiones', 'estancias'];
 begin
@@ -440,8 +440,10 @@ insert into demo_pacientes values
 -- «Dar de alta» (0530): en evolución y al corriente (sin pendientes, sin protocolo, sin cirugía);
 -- en el pase y en la ficha aparece «Dar de alta» (Ángel, 4 dic: «el de la 230, fractura de C6»).
   (54, 'prestada', 'Leonardo Javier Cimé Ek', 'M', 58, 'urgencias', null, '228', 80, null, 'S12.2', null, 'Fractura de C6 estable, manejo con collarín', '{hipertension}', null, null, null, 9, 7, 'al_corriente'),
--- A cargo de otro servicio
-  (51, 'otro', 'Dolores Cab Couoh', 'F', 72, 'otro_servicio', 'Medicina Interna', '230', 60, null, 'S12.2', null, 'Fractura de C6 estable, manejo con collarín', '{hipertension}', null, null, null, 7, 1, 'a_cargo_sin_actualizar'),
+-- A cargo de otro servicio · manejo conjunto (0556): la 230 con Medicina Interna, al corriente
+-- (actualizada hoy); en la ficha, «Ortopedia termina: pasa a cargo de Medicina Interna» y «Ya no
+-- hay manejo conjunto» (Ángel, 4 dic).
+  (51, 'otro', 'Dolores Cab Couoh', 'F', 72, 'otro_servicio', 'Medicina Interna', '230', 60, null, 'S12.2', null, 'Fractura de C6 estable, manejo con collarín', '{hipertension}', null, null, null, 7, 1, 'conjunto_al_corriente'),
   (52, 'otro', 'Sebastián Moo Pech', 'M', 67, 'otro_servicio', 'UCI', 'UCI-4', 30, null, 'S32.7', null, 'Fractura de pelvis en libro abierto con fractura de sacro', '{}', null, null, 'Choque hipovolémico; intubado en UCI', 5, 2, 'a_cargo_grave'),
 -- Egresados (no ocupan cama al final)
   (61, 'egresado', 'Yolanda Chim Balam', 'F', 29, 'urgencias', null, null, 30, null, 'S82.6', 'derecho', 'Fractura de maléolo externo derecho', '{}', null, null, null, 4, 3, 'egreso_hoy');
@@ -990,7 +992,7 @@ begin
     perform app.fn_actualizacion_diaria(p_e, 'mejoro', 'Sin dolor; tolera la vía oral; sin déficit neurológico',
                                         pg_temp.demo_clave('actualizacion:' || p.n));
     perform pg_temp.demo_fechar(p_e, now() - interval '35 minutes', a);
-  when 'a_cargo_sin_actualizar', 'a_cargo_grave' then
+  when 'conjunto_al_corriente', 'a_cargo_grave' then
     r := app.fn_a_cargo_otro_servicio(p_e,
            case p.escenario when 'a_cargo_grave' then 'Choque hipovolémico; manejo en UCI' else 'Neumonía adquirida en la comunidad' end,
            p.servicio_ajeno);
@@ -1002,10 +1004,10 @@ begin
                                           pg_temp.demo_clave('actualizacion:' || p.n));
       perform pg_temp.demo_fechar(p_e, now() - interval '1 hour', a2);
     else
-      -- Se actualizó ayer, hoy no: sale en «Sin actualizar hoy».
+      -- Manejo conjunto al corriente: se actualizó en esta guardia (no sale en «Sin actualizar hoy»).
       perform app.fn_actualizacion_diaria(p_e, 'sigue_igual', 'Con antibiótico; afebril',
                                           pg_temp.demo_clave('actualizacion:' || p.n));
-      perform pg_temp.demo_fechar(p_e, app.guardia_desde() - interval '6 hours', a2);
+      perform pg_temp.demo_fechar(p_e, greatest(app.guardia_desde(), now() - interval '25 minutes'), a2);
     end if;
   end case;
 end $f$;

@@ -7,6 +7,8 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import {
   normalizarConfig,
+  vueltaDeOtroServicio,
+  type VueltaDeOtroServicio,
   type ConfigCenso,
   type LadoDiagnostico,
   type MotivoSalidaUnidad,
@@ -233,6 +235,8 @@ export interface PacienteConocido {
   /** Último egreso del servicio; null si nunca egresó de él (p. ej. su internamiento se anuló). */
   egresoEn: string | null;
   dias: number | null;
+  /** Su último egreso fue «pasa a otro servicio» (0556): a dónde se fue (servicio y cama). */
+  vuelta: VueltaDeOtroServicio | null;
 }
 
 export async function pacientePorNss(
@@ -259,6 +263,9 @@ export async function pacientePorNss(
       fecha_nacimiento: string | null;
       egreso_en: string | null;
       dias: number | null;
+      egreso_tipo?: string | null;
+      egreso_destino?: string | null;
+      egreso_cama_destino?: string | null;
     }[];
   };
   return {
@@ -278,6 +285,11 @@ export async function pacientePorNss(
       fechaNacimiento: p.fecha_nacimiento,
       egresoEn: p.egreso_en,
       dias: p.dias,
+      vuelta: vueltaDeOtroServicio({
+        egresoTipo: p.egreso_tipo,
+        egresoDestino: p.egreso_destino,
+        egresoCamaDestino: p.egreso_cama_destino,
+      }),
     })),
   };
 }

@@ -284,7 +284,7 @@ test("en cama de otro servicio no se ofrece «Sale de la unidad»", async ({ pag
   await page.waitForLoadState("load");
   await expect(ficha(page, nombre)).toBeVisible({ timeout: 20_000 });
   await masDeLaFicha(page).click();
-  await expect(page.getByRole("link", { name: /^Pasa a otro servicio/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Otro servicio/ }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /^Sale de la unidad/ })).toHaveCount(0);
   // Por la ruta directa: lo explica y no cambia nada.
   await page.goto(`/censo/${estanciaId}/fuera`);

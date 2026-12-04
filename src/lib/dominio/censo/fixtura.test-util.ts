@@ -51,7 +51,7 @@ export function filaPrueba(cambios: Partial<FilaCenso> = {}): FilaCenso {
     hb_posquirurgica: null,
     valoraciones: { vpo: null, vpa: null },
     pendientes: [],
-    a_cargo_otro_servicio: null,
+    manejo_conjunto: null,
     semaforo: {
       color: "amarillo",
       motivos: [{ clave: "falta_hb", nivel: "amarillo", texto: "Falta hemoglobina" }],

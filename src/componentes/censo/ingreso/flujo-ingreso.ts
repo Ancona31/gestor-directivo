@@ -36,6 +36,8 @@ import {
   detalleEspera,
   textoEsperaCama,
   type LugarEspera,
+  type CargoOtroServicio,
+  type VueltaDeOtroServicio,
 } from "@/lib/dominio/censo";
 import { complementoValido } from "@/lib/dominio/censo/diagnostico";
 import { edadAproximada, validarAgregado } from "@/lib/dominio/agregado";
@@ -396,6 +398,13 @@ export interface DatosEmbudoIngreso {
   servicio: string | null;
   /** null sin contestar · "nose" · la cama escrita. */
   camaOtro: string | null;
+  /**
+   * De otro servicio (Ángel, 4 dic; 0556–0558): «Pasa a cargo de Ortopedia» o «Interconsulta ·
+   * manejo conjunto» (entra con la marca). null sin contestar.
+   */
+  cargo?: CargoOtroServicio | null;
+  /** Pasa a cargo de Ortopedia: «Se queda en su cama» o «Cama nueva» (de Ortopedia, en `cama`). */
+  camaQueda?: "misma" | "nueva" | null;
   motivoOtro: string | null;
   proposito: "cirugia" | "estudios" | null;
   /**
@@ -526,6 +535,8 @@ export function datosEnBlanco(
     esperaDetalle: null,
     servicio: null,
     camaOtro: null,
+    cargo: null,
+    camaQueda: null,
     motivoOtro: null,
     proposito: null,
     mayor: null,
@@ -601,6 +612,11 @@ export interface PacienteConocido {
   /** Último egreso del servicio: es reingreso. null: existe pero nunca egresó de aquí. */
   egresoEn: string | null;
   dias: number | null;
+  /**
+   * Egresó «pasa a otro servicio» (0556) y vuelve: el servicio y la cama a donde se fue (se
+   * precargan en el ingreso «De otro servicio»).
+   */
+  vuelta?: VueltaDeOtroServicio | null;
 }
 
 /** El nombre con el que se ingresa: el guardado del conocido, salvo que se haya corregido. */
@@ -619,8 +635,16 @@ export function conocerPaciente(
   p: PacienteConocido,
   tecleado?: string,
 ): DatosEmbudoIngreso {
+  // Vuelve a Ortopedia de donde se fue por cambio de servicio: de qué servicio y su cama ya están.
+  const vuelta = d.via === "otro_servicio" ? p.vuelta : null;
   return {
     ...d,
+    ...(vuelta
+      ? {
+          servicio: d.servicio ?? vuelta.servicio,
+          camaOtro: d.camaOtro ?? vuelta.cama ?? null,
+        }
+      : {}),
     conocido: p,
     corregirNombre: false,
     nombre: p.nombre,
@@ -628,6 +652,15 @@ export function conocerPaciente(
     agregadoNuevo: tecleado ?? p.agregado,
     actualizarAgregado: false,
   };
+}
+
+/**
+ * Pasos que quedan contestados al reconocer al paciente, además de los de su identidad: si vuelve de
+ * otro servicio a donde pasó (egreso por cambio de servicio), el servicio y su cama ya están.
+ */
+export function precargadosAlConocer(d: DatosEmbudoIngreso, p: PacienteConocido): string[] {
+  if (d.via !== "otro_servicio" || !p.vuelta) return [];
+  return d.camaOtro || p.vuelta.cama ? ["servicio", "camaOtro"] : ["servicio"];
 }
 
 /** Ya no es ese paciente (cambió el NSS o el agregado): su nombre guardado no se queda. */
@@ -728,7 +761,12 @@ export function conciliarConocido(
   if (!nss || !agregado || !consulta || consulta.nss !== nss || consulta.agregado !== agregado)
     return null;
   const p = consulta.pacientes.find((x) => x.agregado === agregado);
-  return p ? { cambio: conocerPaciente(d, p), previos: { limpiar: [], marcar: ["nombre"] } } : null;
+  return p
+    ? {
+        cambio: conocerPaciente(d, p),
+        previos: { limpiar: [], marcar: ["nombre", ...precargadosAlConocer(d, p)] },
+      }
+    : null;
 }
 /** VPO y VPA: más de 45 años o alguna comorbilidad (regla del dominio). */
 export const necesitaValoraciones = (d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA) =>
@@ -737,6 +775,15 @@ export const conProtocolo = (d: DatosEmbudoIngreso) =>
   d.via === "otro_servicio"
     ? d.preq === "si"
     : requiereProtocolo(d.via, d.preq === null ? null : d.preq === "si");
+/** De otro servicio que pasa a cargo de Ortopedia en una cama nueva (de Ortopedia, 0558). */
+export const camaPropiaDeOtroServicio = (
+  d: Pick<DatosEmbudoIngreso, "via" | "cargo" | "camaQueda" | "cama">,
+): boolean =>
+  d.via === "otro_servicio" &&
+  d.cargo === "ortopedia" &&
+  d.camaQueda === "nueva" &&
+  !!d.cama &&
+  d.cama !== "espera";
 /** Otro servicio: "¿Va a requerir cirugía?" sin respuesta o "No se sabe" → pregunta pendiente. */
 export const cirugiaPorDefinir = (d: DatosEmbudoIngreso) =>
   d.via === "otro_servicio" && d.preq !== "si" && d.preq !== "no";
@@ -852,11 +899,17 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
   else s.push("agregado", "nombre");
   s.push("dx", "complemento");
   if (d.dx?.admiteLado) s.push("lado");
-  // Otro servicio: "¿Va a requerir cirugía?" en lugar de la pregunta de protocolo; el motivo (y
-  // la actualización diaria) solo si no se va a operar o no se sabe.
+  // Otro servicio: de qué servicio y su cama; «¿Quién lo lleva?» (pasa a cargo de Ortopedia, en su
+  // cama o en una nueva, o interconsulta en manejo conjunto, 0556); "¿Va a requerir cirugía?" en
+  // lugar de la pregunta de protocolo; el motivo del manejo conjunto si no se va a operar.
   if (d.via === "otro_servicio") {
-    s.push("servicio", "camaOtro", "preq");
-    if (d.preq !== "si") s.push("motivoOtro");
+    s.push("servicio", "camaOtro", "cargo");
+    if (d.cargo === "ortopedia") {
+      s.push("camaQueda");
+      if (d.camaQueda === "nueva") s.push("cama");
+    }
+    s.push("preq");
+    if (d.cargo === "conjunto" && d.preq !== "si") s.push("motivoOtro");
   }
   if (d.via === "consulta_externa") s.push("proposito");
   if (d.via !== "otro_servicio") {
@@ -906,6 +959,8 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
   labs: ["bateria"],
   val: ["vpo", "vpa"],
   servicio: ["camaOtro"],
+  cargo: ["camaQueda", "cama", "motivoOtro"],
+  camaQueda: ["cama"],
   cama: ["llegada"],
   qx: [
     "cirujano",
@@ -1007,11 +1062,10 @@ export function pendientesPrevistos(
   }
   if (d.via === "otro_servicio") {
     if (cirugiaPorDefinir(d)) P(ETIQUETA_PENDIENTE.preguntar_cirugia, "persona");
-    if (d.preq !== "si") {
-      if (d.motivoOtro) P("Actualización diaria (a cargo de otro servicio)", "reloj");
-      else P("Anotar por qué está en otro servicio", "edificio");
-    }
-    if (!d.camaOtro || d.camaOtro === "nose") P(ETIQUETA_PENDIENTE.anotar_cama, "edificio");
+    if (d.cargo === "conjunto") P("Actualización diaria (manejo conjunto)", "reloj");
+    if (!d.cargo) P("¿Pasa a cargo de Ortopedia o es interconsulta?", "edificio");
+    if (!camaPropiaDeOtroServicio(d) && (!d.camaOtro || d.camaOtro === "nose"))
+      P(ETIQUETA_PENDIENTE.anotar_cama, "edificio");
   }
   return p;
 }
@@ -1052,9 +1106,10 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
   if (d.via === "otro_servicio" && !conProtocolo(d))
     return {
       color: "gris",
-      titulo: d.motivoOtro
-        ? `Entrará como: En evolución · a cargo de ${d.servicio ?? "otro servicio"}`
-        : "Entrará como: En evolución · manejo médico",
+      titulo:
+        d.cargo === "conjunto"
+          ? `Entrará como: En evolución · manejo conjunto con ${d.servicio ?? "otro servicio"}`
+          : "Entrará como: En evolución · manejo médico",
       detalle: cirugiaPorDefinir(d)
         ? "Pedirá una actualización diaria. «¿Va a requerir cirugía?» queda por responder."
         : "Seguimiento con actualización diaria; sin protocolo prequirúrgico.",
@@ -1136,7 +1191,8 @@ export function lineaResuelto(
 
 // ── Traducción a las operaciones del servidor ──────────────────────────────────
 export type AccionDespues =
-  | { tipo: "a_cargo"; motivo: string; servicio: string | null }
+  /** Interconsulta de otro servicio: la marca de manejo conjunto (0556), origen «ingreso». */
+  | { tipo: "manejo_conjunto"; servicio: string; motivo: string | null }
   | { tipo: "salida"; salida: SalidaOperado; motivo: string | null; cirugiaId: string | null }
   | { tipo: "estado"; estado: "listo_para_alta" | "prealta" | "en_evolucion"; motivo: string }
   | {
@@ -1213,6 +1269,8 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   }
   const otroServicio = d.via === "otro_servicio";
   const camaOtro = d.camaOtro && d.camaOtro !== "nose" ? d.camaOtro.trim().toUpperCase() : null;
+  // Pasa a cargo de Ortopedia en una cama nueva: es de Ortopedia (0558), no la del otro servicio.
+  const camaPropia = camaPropiaDeOtroServicio(d);
   // via_ingreso_detalle solo vale para "de otro servicio" (check estancias_via_detalle): el
   // servicio. Su cama se guarda como cama real (cama ajena, 0151); sin cama queda "Sin cama" y
   // el pendiente de anotarla. El "¿Para qué ingresa?" de consulta externa viaja como tratamiento
@@ -1243,11 +1301,14 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     // El complemento va en diagnostico_texto (la descripción del CIE-10 no se guarda aparte).
     diagnosticoTexto: d.complemento.trim().replace(/\s+/g, " ") || undefined,
     lado: d.lado ? LADOS[d.lado] : undefined,
-    cama: otroServicio
-      ? (camaOtro ?? undefined)
-      : d.cama && d.cama !== "espera"
-        ? d.cama
-        : undefined,
+    cama: camaPropia
+      ? (d.cama ?? undefined)
+      : otroServicio
+        ? (camaOtro ?? undefined)
+        : d.cama && d.cama !== "espera"
+          ? d.cama
+          : undefined,
+    camaPropia: camaPropia ? true : undefined,
     viaDetalle: detalle,
     tratamientoRequerido,
     ingresoEn: d.ingresoEn,
@@ -1379,19 +1440,21 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
       });
   }
   if (otroServicio) {
-    // Sí se va a operar: entra al protocolo como cualquier quirúrgico (sin "a cargo"). No, o no se
-    // sabe: seguimiento con actualización diaria (a cargo de ese servicio, con su motivo).
     if (cirugiaPorDefinir(d)) despues.push({ tipo: "pendiente", pendiente: "preguntar_cirugia" });
-    if (d.preq !== "si") {
-      if (d.motivoOtro)
-        despues.push({ tipo: "a_cargo", motivo: d.motivoOtro, servicio: d.servicio });
-      else
-        despues.push({
-          tipo: "pendiente",
-          pendiente: "otro",
-          descripcion: "Anotar por qué está en otro servicio",
-        });
-    }
+    // Interconsulta: entra con la marca de manejo conjunto (0556; no es un pendiente). Pasa a
+    // cargo de Ortopedia: ya es nuestro, sin marca. Sin contestar: queda la pregunta.
+    if (d.cargo === "conjunto")
+      despues.push({
+        tipo: "manejo_conjunto",
+        servicio: d.servicio ?? "Otro servicio",
+        motivo: d.preq !== "si" ? d.motivoOtro : null,
+      });
+    else if (!d.cargo)
+      despues.push({
+        tipo: "pendiente",
+        pendiente: "otro",
+        descripcion: "¿Pasa a cargo de Ortopedia o es interconsulta (manejo conjunto)?",
+      });
   }
   return { ingreso, despues };
 }

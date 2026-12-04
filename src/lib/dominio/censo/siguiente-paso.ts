@@ -19,6 +19,7 @@
  * Paciente GRAVE: nunca se le ofrece egresar, marcar salida ni programar como paso principal.
  * Solo actualizar hoy (3–4) o resolver sus pendientes (6); si no hay nada, "Al corriente".
  */
+import { motivoManejoConjunto } from "./conjunto";
 import { textoPendiente } from "./etiquetas";
 import { textoCirugiaProgramada } from "./cirugia-programada";
 import { estadoProgramar, recomendacionesDeFila } from "./recomendaciones";
@@ -113,7 +114,7 @@ type Entrada = Pick<
   | "estado_motivo"
   | "semaforo"
   | "cirugia"
-  | "a_cargo_otro_servicio"
+  | "manejo_conjunto"
   | "grave"
   | "pendientes"
 > &
@@ -153,17 +154,16 @@ export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
   }
 
   // 3–4. Actualización diaria.
-  if (f.a_cargo_otro_servicio && !f.a_cargo_otro_servicio.actualizado_hoy) {
+  if (f.manejo_conjunto && !f.actualizacion?.hoy) {
+    const motivo = motivoManejoConjunto(f.manejo_conjunto);
     return {
       accion: "actualizar_hoy",
       texto: "Actualizar hoy",
-      detalle: f.a_cargo_otro_servicio.servicio
-        ? `Con ${f.a_cargo_otro_servicio.servicio}: ${f.a_cargo_otro_servicio.motivo}`
-        : "A cargo de otro servicio",
+      detalle: `Con ${f.manejo_conjunto.servicio}${motivo ? `: ${motivo}` : ""}`,
       accionable: true,
     };
   }
-  if (estado === "en_evolucion" && !f.a_cargo_otro_servicio && !f.actualizacion?.hoy) {
+  if (estado === "en_evolucion" && !f.actualizacion?.hoy) {
     return {
       accion: "actualizar_hoy",
       texto: "Actualizar hoy",

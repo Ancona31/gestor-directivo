@@ -212,9 +212,7 @@ export function pacienteImpreso(
     edad: p.paciente.edad,
     sexo: p.paciente.sexo,
     viaIngreso: p.via_ingreso,
-    otroServicio: ajena
-      ? (p.a_cargo_otro_servicio?.servicio ?? p.via_ingreso_detalle ?? null)
-      : null,
+    otroServicio: ajena ? (p.manejo_conjunto?.servicio ?? p.via_ingreso_detalle ?? null) : null,
     tipoSangre: SANGRE.has(p.paciente.tipo_sangre ?? "")
       ? (p.paciente.tipo_sangre as TipoSangre)
       : null,

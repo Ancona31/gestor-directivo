@@ -125,6 +125,7 @@ export const ETIQUETA_EGRESO: Record<TipoEgreso, string> = {
   defuncion: "Defunción",
   traslado: "Traslado a otra unidad",
   alta_voluntaria: "Alta voluntaria",
+  cambio_servicio: "Pasa a otro servicio",
   registro_invalido: "Registro anulado o retirado por error",
 };
 

@@ -3,16 +3,24 @@ import {
   DESPUES,
   MISMA,
   OTRA,
+  AHORA_EGRESO,
   camaDeRegreso,
+  camaDestinoElegida,
+  egresoPrecargado,
   faltaContestar,
   liberaCama,
+  pasoCargoOtroServicio,
   pasosCama,
+  pasosEgreso,
   pasosOtroServicio,
   pasosDetener,
   pasosRegresa,
   planDetencion,
+  planEgreso,
   planOtroServicio,
+  textoConfirmarEgreso,
   textoRespuesta,
+  type ContextoEgreso,
 } from "./flujo-salidas";
 
 const ids = (p: { id: string }[]) => p.map((x) => x.id);
@@ -125,5 +133,78 @@ describe("programar cirugía: «Algo lo detiene» (sin pregunta)", () => {
       motivo: "piel_infeccion",
       texto: "curación diaria",
     });
+  });
+});
+
+describe("¿manejo conjunto o pasa a su cargo? (0556)", () => {
+  it("dos salidas; «Pasa a su cargo» se elige en un toque (lleva al egreso)", () => {
+    const p = pasoCargoOtroServicio();
+    expect(p.id).toBe("cargo");
+    expect(p.opciones?.map((o) => o.valor)).toEqual(["conjunto", "pasa"]);
+    expect(p.opciones?.find((o) => o.valor === "pasa")?.inmediata).toBe(true);
+    expect(p.opciones?.find((o) => o.valor === "conjunto")?.inmediata).toBeFalsy();
+    expect(pasoCargoOtroServicio("Medicina Interna").ayuda).toBe(
+      "Ahora: manejo conjunto con Medicina Interna.",
+    );
+  });
+});
+
+describe("egreso por cambio de servicio («pasa a su cargo», 0556)", () => {
+  const c: ContextoEgreso = {
+    estado: "en_evolucion",
+    ambulanciaSugerida: false,
+    diagnostico: "Fractura de C6",
+    pendientes: [],
+    servicios: ["Cardiología", "Medicina Interna"],
+    camaActual: "230",
+    ahora: new Date("2026-12-04T18:00:00Z"),
+  };
+
+  it("desde la marca llega con el servicio ya elegido: solo pregunta la cama, sin «¿Cómo se va?»", () => {
+    const pre = egresoPrecargado("en_evolucion", "cambio_servicio", "Medicina Interna");
+    expect(pre).toEqual({ tipo: "cambio_servicio", cs: "Medicina Interna", hora: AHORA_EGRESO });
+    const pasos = pasosEgreso(pre, c, pre);
+    expect(ids(pasos)).toEqual(["tipo", "cs", "cc", "hora"]);
+    expect(ids(pasos)).not.toContain("medio");
+    expect(faltaContestar(pasos, pre)?.id).toBe("cc");
+    const cama = pasos.find((x) => x.id === "cc");
+    expect(cama?.opciones?.[0]).toMatchObject({ valor: "misma", sugerida: true });
+    expect(cama?.opciones?.[0].descripcion).toBe("Sigue en la 230");
+  });
+
+  it("un servicio fuera del catálogo (el del manejo conjunto) aparece como opción", () => {
+    const pre = egresoPrecargado("en_evolucion", "cambio_servicio", "Neurocirugía");
+    const cs = pasosEgreso(pre, c, pre).find((x) => x.id === "cs");
+    expect(cs?.opciones?.[0].valor).toBe("Neurocirugía");
+  });
+
+  it("se queda en su cama: destino = servicio, cama = la suya; sin medio", () => {
+    const a = { tipo: "cambio_servicio", cs: "Medicina Interna", cc: "misma", hora: AHORA_EGRESO };
+    expect(planEgreso(a, c)).toMatchObject({
+      tipo: "cambio_servicio",
+      destino: "Medicina Interna",
+      cama: "230",
+      medio: undefined,
+    });
+    expect(textoConfirmarEgreso(a)).toBe("Egresar · pasa a Medicina Interna");
+  });
+
+  it("otra cama escrita (en mayúsculas) o «No sé la cama»", () => {
+    expect(camaDestinoElegida({ cc: OTRA, cc_txt: " mi-214 " }, c)).toBe("MI-214");
+    expect(camaDestinoElegida({ cc: OTRA, cc_txt: DESPUES }, c)).toBeNull();
+    const a = { tipo: "cambio_servicio", cs: OTRA, cs_txt: "Hematología", cc: OTRA };
+    expect(ids(pasosEgreso(a, c, {}))).toEqual(["tipo", "cs", "cs_txt", "cc", "cc_txt", "hora"]);
+    expect(planEgreso({ ...a, cc_txt: DESPUES }, c)).toMatchObject({
+      destino: "Hematología",
+      cama: null,
+    });
+  });
+
+  it("sin cama actual no ofrece «Se queda en su cama»", () => {
+    const cc = pasosEgreso({ tipo: "cambio_servicio" }, { ...c, camaActual: null }, {}).find(
+      (x) => x.id === "cc",
+    );
+    expect(cc?.opciones?.map((o) => o.valor)).toEqual([OTRA]);
+    expect(cc?.opciones?.[0].sugerida).toBe(true);
   });
 });

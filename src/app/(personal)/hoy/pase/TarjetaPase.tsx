@@ -24,6 +24,7 @@ import {
   haceCuanto,
   nombreCorto,
   textoEsperaCama,
+  textoManejoConjunto,
   textoVigencia,
   type PendienteAbierto,
 } from "@/lib/dominio/censo";
@@ -236,6 +237,14 @@ export function TarjetaPase({
       {espera ? (
         <span className="inline-flex items-center rounded-[7px] bg-naranja-suave px-2 text-pie leading-[22px] font-semibold text-naranja-texto">
           {textoEsperaCama(espera)}
+        </span>
+      ) : null}
+      {p.manejo_conjunto ? (
+        <span
+          data-manejo-conjunto={p.manejo_conjunto.servicio}
+          className="inline-flex items-center rounded-[7px] bg-relleno-suave px-2 text-pie leading-[22px] font-semibold text-texto"
+        >
+          {textoManejoConjunto(p.manejo_conjunto)}
         </span>
       ) : null}
     </div>

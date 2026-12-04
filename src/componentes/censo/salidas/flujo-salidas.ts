@@ -27,6 +27,7 @@ import {
   ETIQUETA_VALOR_ACTUALIZACION,
   ETIQUETA_VIA,
   MOTIVOS_GRAVE,
+  motivoManejoConjunto,
   textoLaboratorio,
   textoPendiente,
   type DecisionPendiente,
@@ -249,6 +250,41 @@ const sinAcentos = (s: string) =>
     .toLowerCase();
 
 /**
+ * «¿Manejo conjunto o pasa a su cargo?» (Ángel, 4 dic; 0556): la primera pregunta de la acción
+ * «Otro servicio». Manejo conjunto sigue con los pasos de abajo (se queda en el censo, con la
+ * marca); «Pasa a su cargo» es un egreso por cambio de servicio: guarda en ese toque llevando al
+ * egreso con el tipo ya elegido.
+ */
+export function pasoCargoOtroServicio(conjuntoActual?: string | null): PasoSalida {
+  return {
+    id: "cargo",
+    pregunta: "¿Manejo conjunto o pasa a su cargo?",
+    ayuda: conjuntoActual
+      ? `Ahora: manejo conjunto con ${conjuntoActual}.`
+      : "Si pasa a su cargo, sale del censo de Ortopedia.",
+    resumen: "Otro servicio",
+    opciones: [
+      {
+        valor: "conjunto",
+        titulo: "Manejo conjunto",
+        descripcion: "Se queda en el censo de Ortopedia",
+        icono: "personas",
+        color: "morado",
+      },
+      {
+        valor: "pasa",
+        titulo: "Pasa a su cargo",
+        descripcion: "Egreso por cambio de servicio · sale del censo",
+        icono: "salir",
+        color: "naranja",
+        inmediata: true,
+      },
+    ],
+    formato: (v) => (v === "conjunto" ? "Manejo conjunto" : "Pasa a su cargo"),
+  };
+}
+
+/**
  * "Pasa a otro servicio / manejo conjunto" (decisión del 30 nov, §5): servicio (catálogo de
  * interconsultas u "Otro" escrito), motivo corto y cama: "Conserva su cama" o una del otro
  * servicio (escrita o "No sé la cama"). Con cama del otro servicio, la de Ortopedia se libera.
@@ -267,9 +303,9 @@ export function pasosOtroServicio(
   const pasos: PasoSalida[] = [
     {
       id: os,
-      pregunta: "¿A qué servicio pasa?",
-      ayuda: "Queda a cargo de ese servicio o en manejo conjunto.",
-      resumen: "Servicio",
+      pregunta: "¿Con qué servicio?",
+      ayuda: "Manejo conjunto: sigue en el censo de Ortopedia, con la marca.",
+      resumen: "Manejo conjunto con",
       depende,
       opciones: [
         ...lista.map((s) => ({
@@ -759,9 +795,26 @@ export interface ContextoEgreso {
   ahora?: Date;
   /** Protocolo prequirúrgico abierto y sin operarse (candado de alta, 0421). */
   protocoloPendiente?: boolean;
-  /** Entrada directa con el tipo ya elegido («Alta voluntaria» del menú «Más», 0421). */
-  tipoInicial?: "alta_voluntaria" | "traslado" | null;
+  /**
+   * Entrada directa con el tipo ya elegido («Alta voluntaria» del menú «Más», 0421; «Pasa a su
+   * cargo» de otro servicio, 0556).
+   */
+  tipoInicial?: TipoEgresoInicial | null;
+  /** Pasa a otro servicio: catálogo de interconsultas (vacío: los de fábrica). */
+  servicios?: readonly string[];
+  /** Su cama de ahora («Se queda en su cama»). */
+  camaActual?: string | null;
+  /** Pasa a su cargo: el servicio ya elegido (el del manejo conjunto o el de la ruta). */
+  servicioInicial?: string | null;
 }
+
+/** Tipos de egreso que se abren ya elegidos desde otra acción. */
+export type TipoEgresoInicial = "alta_voluntaria" | "traslado" | "cambio_servicio";
+export const TIPOS_EGRESO_INICIAL: readonly TipoEgresoInicial[] = [
+  "alta_voluntaria",
+  "traslado",
+  "cambio_servicio",
+];
 
 /**
  * ¿Este egreso cierra el protocolo como «se va sin operarse»? Alta voluntaria y traslado, sí (su
@@ -789,8 +842,12 @@ export const AHORA_EGRESO = "ahora";
 export function egresoPrecargado(
   estado: EstadoVisible,
   /** Entrada directa con el tipo ya elegido (p. ej. «Alta voluntaria» del menú «Más»). */
-  tipo?: "alta_voluntaria" | "traslado" | null,
+  tipo?: TipoEgresoInicial | null,
+  /** Pasa a su cargo: el servicio ya se sabe (el del manejo conjunto, o el elegido). */
+  servicio?: string | null,
 ): Respuestas {
+  if (tipo === "cambio_servicio" && servicio?.trim())
+    return { tipo, cs: servicio.trim(), hora: AHORA_EGRESO };
   if (tipo) return { tipo, hora: AHORA_EGRESO };
   return ["listo_para_alta", "alta_demorada", "prealta"].includes(estado)
     ? { tipo: "alta", hora: AHORA_EGRESO }
@@ -990,6 +1047,104 @@ function pasosHoraEgreso(a: Respuestas, c: ContextoEgreso): PasoSalida[] {
 export const minusculaInicial = (s: string) =>
   /^[A-ZÁÉÍÓÚÑ]{2}|^[A-Z]\d/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1);
 
+/**
+ * Pasa a otro servicio (egreso por cambio de servicio, 0556): a qué servicio (precargado si viene
+ * del manejo conjunto) y su cama allá: «Se queda en su cama» por omisión (un toque), otra cama de
+ * ese servicio escrita (hasta 8) o «No sé la cama». Sin «¿Cómo se va?»: sigue en el hospital.
+ */
+export function pasosCambioServicio(
+  a: Respuestas,
+  c: Pick<ContextoEgreso, "servicios" | "camaActual">,
+  precargado: Respuestas = {},
+): PasoSalida[] {
+  const lista: readonly string[] = c.servicios?.length ? c.servicios : SERVICIOS_INTERCONSULTA;
+  const precargadoFuera = precargado.cs && !lista.includes(precargado.cs) ? [precargado.cs] : [];
+  const pasos: PasoSalida[] = [
+    {
+      id: "cs",
+      pregunta: "¿A qué servicio pasa?",
+      ayuda: "Queda a su cargo: sale del censo de Ortopedia.",
+      resumen: "Pasa a",
+      depende: "tipo",
+      opciones: [
+        ...[...precargadoFuera, ...lista].map((s) => ({
+          valor: s,
+          titulo: s,
+          icono: ICONO_SERVICIO[sinAcentos(s)] ?? ("edificio" as const),
+          color: "morado" as const,
+        })),
+        otraOpcion("Otro servicio"),
+      ],
+    },
+  ];
+  if (a.cs === OTRA)
+    pasos.push(pasoTexto("cs", "¿Qué servicio?", "Servicio", "Servicio", "Nombre del servicio"));
+  const servicio = valor(a, "cs");
+  const deServicio = servicio ? `de ${servicio}` : "del otro servicio";
+  const cama = c.camaActual?.trim() || null;
+  pasos.push({
+    id: "cc",
+    pregunta: "¿Y su cama?",
+    resumen: "Cama",
+    depende: "tipo",
+    opciones: [
+      ...(cama
+        ? [
+            {
+              valor: "misma",
+              titulo: "Se queda en su cama",
+              descripcion: `Sigue en la ${cama}`,
+              icono: "cama" as const,
+              color: "azul" as const,
+              sugerida: true,
+            },
+          ]
+        : []),
+      {
+        valor: OTRA,
+        titulo: `Otra cama ${deServicio}`,
+        descripcion: "Escribe la cama o «No sé la cama»",
+        icono: "edificio",
+        color: "morado",
+        sugerida: !cama,
+      },
+    ],
+    formato: (v) => (v === "misma" ? `Se queda en la ${cama ?? "suya"}` : v),
+  });
+  if (a.cc === OTRA)
+    pasos.push({
+      id: "cc_txt",
+      pregunta: `¿Qué cama ${deServicio}?`,
+      ayuda: "Escríbela como la anota ese servicio.",
+      entrada: {
+        tipo: "texto",
+        etiqueta: "Cama",
+        placeholder: "p. ej. MI-214",
+        mayusculas: true,
+        contador: LARGO_MAXIMO_CAMA,
+      },
+      despues: "No sé la cama",
+      textoDespues: "Sin anotar",
+      resumen: "Cama allá",
+      depende: "cc",
+      formato: (v) => `Cama ${v.toUpperCase()}`,
+    });
+  return pasos;
+}
+
+/** La cama a donde pasa (egreso por cambio de servicio); null si no se sabe. */
+export function camaDestinoElegida(
+  a: Respuestas,
+  c: Pick<ContextoEgreso, "camaActual">,
+): string | null {
+  if (a.cc === "misma") return c.camaActual?.trim().toUpperCase() || null;
+  if (a.cc === OTRA) {
+    const t = a.cc_txt;
+    return t && t !== DESPUES && t.trim() ? t.trim().toUpperCase() : null;
+  }
+  return null;
+}
+
 export function pasosEgreso(
   a: Respuestas,
   c: ContextoEgreso,
@@ -1019,10 +1174,18 @@ export function pasosEgreso(
           icono: "lapiz",
           color: "gris",
         },
+        {
+          valor: "cambio_servicio",
+          titulo: "Pasa a otro servicio",
+          descripcion: "Queda a cargo de ellos · sigue en el hospital",
+          icono: "edificio",
+          color: "morado",
+        },
       ],
     },
   ];
   if (a.tipo === "traslado") pasos.push(...pasosDestino(a, c.unidadesDestino ?? [], "", "tipo"));
+  if (a.tipo === "cambio_servicio") pasos.push(...pasosCambioServicio(a, c, precargado));
   // Candado de alta (0421): alta sin operarse con el protocolo abierto pide el motivo; alta
   // voluntaria y traslado ya lo son.
   if (a.tipo === "alta" && c.protocoloPendiente)
@@ -1030,7 +1193,7 @@ export function pasosEgreso(
       ...pasoSinCirugia("tipo", true),
       enlacePie: { texto: "Es alta voluntaria o traslado: cambiar tipo de egreso", paso: "tipo" },
     });
-  if (a.tipo && !def) {
+  if (a.tipo && !def && a.tipo !== "cambio_servicio") {
     pasos.push({
       id: "medio",
       pregunta: "¿Cómo se va?",
@@ -1159,8 +1322,10 @@ export interface PlanEgreso {
   ambulancia?: "disponible" | "solicitada" | "no_solicitada";
   pendientes?: "resueltos" | "no_aplican" | "uno_por_uno";
   decisiones?: { pendienteId: string; decision: DecisionPendiente }[];
-  /** Traslado: unidad de destino. */
+  /** Traslado: unidad de destino. Pasa a otro servicio: el servicio que lo recibe. */
   destino?: string;
+  /** Pasa a otro servicio: su cama allá (null: «No sé la cama»). */
+  cama?: string | null;
   /** Hora declarada del egreso (ISO); sin ella, «Ahora» (la hora del servidor). */
   egresoEn?: string;
   /** Se va sin operarse con el protocolo abierto: se cierra antes de egresar (0421). */
@@ -1184,7 +1349,13 @@ export function planEgreso(a: Respuestas, c: ContextoEgreso): PlanEgreso {
             .filter((p) => a[`pi_${p.id}`])
             .map((p) => ({ pendienteId: p.id, decision: a[`pi_${p.id}`] as DecisionPendiente }))
         : undefined,
-    destino: tipo === "traslado" ? destinoElegido(a) : undefined,
+    destino:
+      tipo === "traslado"
+        ? destinoElegido(a)
+        : tipo === "cambio_servicio"
+          ? valor(a, "cs")
+          : undefined,
+    cama: tipo === "cambio_servicio" ? camaDestinoElegida(a, c) : undefined,
     egresoEn: egresoDeclarado(a, c.ahora ?? new Date()) ?? undefined,
   };
 }
@@ -1195,6 +1366,7 @@ export const egresaDeVerdad = (p: PlanEgreso) =>
 
 export function textoConfirmarEgreso(a: Respuestas): string {
   if (a.tipo === "defuncion") return "Registrar defunción";
+  if (a.tipo === "cambio_servicio") return `Egresar · pasa a ${valor(a, "cs") ?? "otro servicio"}`;
   return `Egresar · ${a.tipo === "traslado" ? "Traslado" : (ETIQUETA_EGRESO[a.tipo as TipoEgreso] ?? "")}`;
 }
 
@@ -1345,11 +1517,14 @@ export function pasosActualizar(
 ): PasoSalida[] {
   const yaPuedeIrse = ESTADOS_DE_SALIDA.includes(estado);
   const conPendientes = !conProtocoloPendiente && pendientesVivos.length > 0;
-  const valores: ValorActualizacion[] = aCargoDeOtro
-    ? ["sigue_igual", "mejoro", "empeoro", "regresa_ortopedia"]
-    : yaPuedeIrse
-      ? ["sigue_igual", "mejoro", "empeoro"]
-      : ["sigue_igual", "mejoro", "empeoro", "puede_irse"];
+  // En manejo conjunto (0556) también puede irse de alta de Ortopedia (Ángel, 4 dic) y, además,
+  // «Regresa a Ortopedia» (termina el manejo conjunto, con su cama).
+  const valores: ValorActualizacion[] = [
+    ...(yaPuedeIrse
+      ? (["sigue_igual", "mejoro", "empeoro"] as const)
+      : (["sigue_igual", "mejoro", "empeoro", "puede_irse"] as const)),
+    ...(aCargoDeOtro ? (["regresa_ortopedia"] as const) : []),
+  ];
   const icono: Record<ValorActualizacion, NombreIcono> = {
     sigue_igual: "pausa",
     mejoro: "grafica",
@@ -1860,6 +2035,13 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
     p.push(
       `Está fuera de la unidad: ${minusculaInicial(queYDonde(f.fuera))}, desde ${horaCorta(f.fuera.salio_en).replace(/^(\d)/, "las $1")}${fueraSinCama(f) ? ", sin cama" : ""}.`,
     );
+  // Manejo conjunto (0556): la marca se dice siempre (no es un pendiente).
+  if (f.manejo_conjunto) {
+    const motivo = motivoManejoConjunto(f.manejo_conjunto);
+    p.push(
+      `En manejo conjunto con ${f.manejo_conjunto.servicio}${motivo ? ` (${minusculaInicial(motivo)})` : ""}.`,
+    );
+  }
   const pend = f.pendientes;
   const otros = pend
     .filter((x) => !PROTOCOLO.includes(x.tipo))
@@ -1871,7 +2053,7 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
     );
     if (camaAjena(f)) {
       const servicio =
-        f.a_cargo_otro_servicio?.servicio ??
+        f.manejo_conjunto?.servicio ??
         (f.via_ingreso === "otro_servicio" ? f.via_ingreso_detalle : null);
       p.push(
         f.cama

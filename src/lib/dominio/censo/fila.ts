@@ -28,6 +28,7 @@ import type { AsignacionPendiente } from "./solicitud";
 import type { SolicitudPendiente } from "./ciclo";
 import type { DecisionReciente, NodoHilo, RecomendacionServicio, ValoracionAnterior } from "./hilo";
 import type { AltaIniciada } from "./alta";
+import type { ManejoConjunto } from "./conjunto";
 
 /**
  * «Se opera aceptando el riesgo» (0467): la decisión de la jefatura con la que la cirugía entra
@@ -257,20 +258,12 @@ export interface FilaCenso {
   recomendaciones_servicios?: RecomendacionServicio[];
   otras_recomendaciones?: { quien: string; texto: string }[];
   pendientes: PendienteAbierto[];
-  a_cargo_otro_servicio: {
-    pendiente_id: string;
-    motivo: string;
-    servicio: string | null;
-    desde: string;
-    ultima_actualizacion: {
-      valor?: ValorActualizacion | null;
-      texto: string | null;
-      creado_en: string;
-      fecha_bitacora: string;
-    } | null;
-    actualizado_hoy: boolean;
-  } | null;
-  /** Última actualización diaria (otro servicio o en evolución); `hoy` si es de esta guardia. */
+  /**
+   * Manejo conjunto con otro servicio (0556): una marca, no un pendiente. Sigue en el censo de
+   * Ortopedia; no impide «Dar de alta». null sin manejo conjunto.
+   */
+  manejo_conjunto: ManejoConjunto | null;
+  /** Última actualización diaria (en evolución); `hoy` si es de esta guardia. */
   actualizacion?: {
     valor: ValorActualizacion | null;
     texto: string | null;

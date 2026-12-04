@@ -149,13 +149,12 @@ function censoVariado() {
           cama: "305-B",
           cama_ajena: true,
           via_ingreso: "otro_servicio",
-          a_cargo_otro_servicio: {
-            pendiente_id: "pa-4",
-            motivo: "Manejo conjunto",
+          manejo_conjunto: {
+            id: "mc-4",
+            motivo: null,
             servicio: "Medicina interna",
+            origen: "pasa",
             desde: horasAntes(40),
-            ultima_actualizacion: null,
-            actualizado_hoy: false,
           },
         }),
         fila(5, { cama: "1", grave: true, grave_motivo: "Choque hipovolémico" }),

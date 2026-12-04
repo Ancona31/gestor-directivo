@@ -12,7 +12,7 @@ import {
 /**
  * Otro servicio y "Programar" (decisiones del 30 nov, §1, §3, §4 y §5) contra el Supabase local,
  * con la fricción medida desde la ficha ("Fila" = abrir al paciente en el censo = 1 toque):
- *   pasa a una cama de otro servicio 8 (1 escrito: la cama) · regresa a Ortopedia con cama 4 ·
+ *   manejo conjunto en una cama de otro servicio 9 (1 escrito: la cama) · regresa a Ortopedia con cama 4 ·
  *   desde "Actualizar hoy" 4 · "¿Va a requerir cirugía?" pendiente 3 · ver que está listo 2 ·
  *   «Algo lo detiene» material 4 · piel con su texto 3 (desde la pantalla de Programar).
  */
@@ -126,7 +126,7 @@ test("censo: la cama real de otro servicio (o «Sin cama» y su pendiente) y fue
   expect(ocupacion(s.servicioId)).toEqual({ ocupan: 1, ajenas: 2 });
 });
 
-test("pasa a una cama de otro servicio: libera la suya (8 toques, 1 escrito), Deshacer y regresa con cama (4)", async ({
+test("manejo conjunto en una cama de otro servicio: libera la suya (9 toques, 1 escrito), Deshacer y regresa con cama (4)", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
@@ -137,8 +137,10 @@ test("pasa a una cama de otro servicio: libera la suya (8 toques, 1 escrito), De
   const m = new Medidor(page);
   await m.fila(estanciaId, nombre);
   await m.toca(masDeLaFicha(page));
-  await m.toca(page.getByRole("link", { name: /^Pasa a otro servicio/ }).first());
-  await expect(pregunta(page)).toHaveText("¿A qué servicio pasa?");
+  await m.toca(page.getByRole("link", { name: /^Otro servicio/ }).first());
+  await expect(pregunta(page)).toHaveText("¿Manejo conjunto o pasa a su cargo?");
+  await m.toca(opcion(page, /^Manejo conjunto/));
+  await expect(pregunta(page)).toHaveText("¿Con qué servicio?");
   await m.toca(opcion(page, /^Cardiología/));
   await m.toca(opcion(page, /^Infarto/));
   await expect(pregunta(page)).toHaveText("¿Y su cama?");
@@ -146,9 +148,9 @@ test("pasa a una cama de otro servicio: libera la suya (8 toques, 1 escrito), De
   await m.escribe(embudo(page).getByLabel("Cama", { exact: true }), "uc-3", "cama");
   await m.toca(opcion(page, "Continuar"));
   await expect(embudo(page).getByText("La cama 101 de Ortopedia queda libre")).toBeVisible();
-  await m.toca(opcion(page, "Pasar a Cardiología"));
-  await expect(resultado(page)).toHaveText("Pasa a Cardiología");
-  expect(m.toques, "pasa a otro servicio con cama nueva").toBeLessThanOrEqual(8);
+  await m.toca(opcion(page, "Guardar manejo conjunto"));
+  await expect(resultado(page)).toHaveText("Manejo conjunto · Cardiología");
+  expect(m.toques, "manejo conjunto con cama nueva").toBeLessThanOrEqual(9);
   expect(m.escritos.size).toBe(1);
   expect(await estancia(estanciaId)).toMatchObject({
     cama: "UC-3",
