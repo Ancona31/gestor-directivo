@@ -6,6 +6,7 @@ import {
   dirigirPrioritario,
   enteradoPrioritarios,
   ErrorCenso,
+  fallaCenso,
   leerVersionPrioritarios,
   marcarPrioritario,
   noSePudoPrioritario,
@@ -46,8 +47,9 @@ async function hacer<T>(
   } catch (e) {
     if (e instanceof ErrorCenso) {
       // El prioritario cambió mientras se miraba (ya se resolvió, lo quitó el jefe…): datos frescos.
-      if (e.codigo === "regla" || e.codigo === "no_encontrado") refresh();
-      return { ok: false, error: e.message };
+      if (e.codigo === "regla" || e.codigo === "no_encontrado" || e.codigo === "ya_hecho")
+        refresh();
+      return fallaCenso(e);
     }
     return { ok: false, error: SIN_RED };
   }

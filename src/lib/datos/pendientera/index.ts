@@ -21,7 +21,7 @@ async function llamar<N extends keyof FuncionesApp>(
     a: unknown,
   ) => PromiseLike<{
     data: unknown;
-    error: { code?: string; message: string; hint?: string } | null;
+    error: { code?: string; message: string; hint?: string; details?: string } | null;
   }>;
   const { data, error } = await rpc.call(cliente.schema("app"), nombre, args);
   if (error) throw errorCenso(error);

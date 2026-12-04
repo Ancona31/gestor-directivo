@@ -2371,6 +2371,24 @@ kbd.tecla {
 
 /* Movimiento reducido: nada se desliza, gira ni parpadea. Lo que se anima
    desde JS lo apaga resorte.ts (prefiereMenosMovimiento). */
+/*
+ * En vivo (u4): el renglón que cambió otra persona se tiñe de acento un instante y se apaga solo.
+ * Solo color, sin desplazamiento: con movimiento reducido el tinte queda quieto (abajo).
+ */
+@keyframes resalte-en-vivo {
+  0%,
+  35% {
+    background-color: var(--color-acento-suave);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.resalte-en-vivo {
+  border-radius: 8px;
+  animation: resalte-en-vivo 1.8s var(--ease-salida) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -2394,6 +2412,11 @@ kbd.tecla {
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+  /* Sin fundido: el tinte queda quieto mientras dura (la pantalla lo quita sola). */
+  .resalte-en-vivo {
+    animation: none !important;
+    background-color: var(--color-acento-suave);
   }
 }
 

@@ -326,6 +326,12 @@ export type Database = {
 "egresos_entre":
 { Args: { "p_desde": string,"p_hasta": string,"p_servicio": string }; Returns: Json
                            },
+"en_vivo_canal":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"en_vivo_version":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "enlaces_del_personal":
 { Args: Record<PropertyKey, never>; Returns: {
               "agotado": boolean,"creado_en": string,"dispositivos": number,"personal_id": string
@@ -579,7 +585,7 @@ export type Database = {
 { Args: { "p_cirugia"?: string,"p_clave_idempotencia"?: string,"p_contexto"?: Database["public"]['Enums']["contexto_laboratorio"],"p_estancia": string,"p_glucosa"?: number,"p_hb"?: number,"p_plaquetas"?: number,"p_tomado_en"?: string,"p_tp_seg"?: number,"p_tsh"?: number }; Returns: Json
                            },
 "fn_capturar_valoracion":
-{ Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_fecha"?: string,"p_nota"?: string,"p_resultado": Database["public"]['Enums']["resultado_valoracion"],"p_riesgo"?: string,"p_tipo": Database["public"]['Enums']["tipo_valoracion"] }; Returns: Database["public"]['Tables']["valoraciones"]['Row']
+{ Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_fecha"?: string,"p_nota"?: string,"p_pendiente"?: string,"p_resultado": Database["public"]['Enums']["resultado_valoracion"],"p_riesgo"?: string,"p_tipo": Database["public"]['Enums']["tipo_valoracion"] }; Returns: Database["public"]['Tables']["valoraciones"]['Row']
                           SetofOptions: {
         from: "*"
         to: "valoraciones"
@@ -1199,6 +1205,9 @@ export type Database = {
 "guardia_que_cierra":
 { Args: { "p_corte": string,"p_entrega": string,"p_servicio": string }; Returns: string
                            },
+"hace_cuanto":
+{ Args: { "p_en": string }; Returns: string
+                           },
 "hay_cuenta_ligada":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -1344,6 +1353,9 @@ export type Database = {
 { Args: { "token": string }; Returns: {
               "nombre": string,"restablecer": boolean
             }[]
+                           },
+"instalar_en_vivo":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "jefe":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
@@ -1577,6 +1589,9 @@ export type Database = {
 "pendiente_nuevo_de":
 { Args: { "p_personal": string,"x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean[]
                            },
+"pendiente_ya_cerrado_por_mi":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
+                           },
 "pendientes_antiguos":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1596,6 +1611,9 @@ export type Database = {
                            },
 "persona_apariencia":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"persona_breve":
+{ Args: { "p_persona": string,"p_servicio": string }; Returns: Json
                            },
 "persona_de_formato":
 { Args: { "p_persona": string,"p_servicio": string }; Returns: Json
@@ -1752,6 +1770,9 @@ export type Database = {
 "recalcular_estado":
 { Args: { "estancia": string }; Returns: Database["public"]['Enums']["estado_estancia"]
                            },
+"rechazar_ya_hecho":
+{ Args: { "p_en": string,"p_por": string,"p_servicio": string,"p_ya": string }; Returns: undefined
+                           },
 "recien_ingresado_hasta":
 { Args: { "p_ingreso": string,"p_servicio": string }; Returns: string
                            },
@@ -1896,6 +1917,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"solicitud_ya_registrada_por_mi":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
+                           },
 "solicitudes_de_pendientes":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },

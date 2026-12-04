@@ -8,6 +8,13 @@
  *   regla, la sesión sigue sirviendo · 42501 + hint sin_nombre (0252: el dispositivo no eligió su
  *   nombre; tampoco es sesión vencida: las acciones mandan antes a «Elige tu nombre»).
  */
+import {
+  leerDetalleYaHecho,
+  mensajeYaHecho,
+  yaHechoDeHint,
+  type YaHecho,
+} from "@/lib/dominio/censo/ya-hecho";
+
 export type CodigoErrorCenso =
   | "dato_invalido"
   | "sin_permiso"
@@ -16,17 +23,27 @@ export type CodigoErrorCenso =
   | "cama_ocupada"
   | "conflicto_version"
   | "cuota_adjuntos"
+  /** Otra persona ya lo cerró o ya cumplió su primer tiempo (0591): aviso amable, no error. */
+  | "ya_hecho"
   | "desconocido";
 
 export class ErrorCenso extends Error {
   readonly codigo: CodigoErrorCenso;
   readonly sqlstate: string | null;
+  /** Con `codigo` «ya_hecho»: si ya se cerró o solo avanzó al segundo tiempo. */
+  readonly yaHecho: YaHecho | null;
 
-  constructor(codigo: CodigoErrorCenso, mensaje: string, sqlstate: string | null = null) {
+  constructor(
+    codigo: CodigoErrorCenso,
+    mensaje: string,
+    sqlstate: string | null = null,
+    yaHecho: YaHecho | null = null,
+  ) {
     super(mensaje);
     this.name = "ErrorCenso";
     this.codigo = codigo;
     this.sqlstate = sqlstate;
+    this.yaHecho = yaHecho;
   }
 }
 
@@ -34,11 +51,28 @@ interface ErrorPostgrest {
   code?: string | null;
   message: string;
   hint?: string | null;
+  details?: string | null;
+}
+
+/**
+ * El resultado fallido de una acción con un ErrorCenso: el mensaje y, si otra persona ya lo hizo,
+ * `yaHecho` para que la pantalla lo diga amable y vuelva a leer (0591).
+ */
+export function fallaCenso(e: ErrorCenso): { ok: false; error: string; yaHecho?: YaHecho } {
+  return e.yaHecho
+    ? { ok: false, error: e.message, yaHecho: e.yaHecho }
+    : { ok: false, error: e.message };
 }
 
 /** Traduce el error de PostgREST. El mensaje de la base se muestra tal cual (ya es para el usuario). */
 export function errorCenso(error: ErrorPostgrest): ErrorCenso {
   const code = error.code ?? null;
+  // Doble trabajo (0591): «Ya lo cerró Dra. Cámara · hace 2 min», corto y con la hora de ahora.
+  const ya = yaHechoDeHint(error.hint);
+  if (ya) {
+    const detalle = leerDetalleYaHecho(error.details);
+    return new ErrorCenso("ya_hecho", detalle ? mensajeYaHecho(detalle) : error.message, code, ya);
+  }
   const codigo: CodigoErrorCenso =
     error.hint === "cama_ocupada"
       ? "cama_ocupada"

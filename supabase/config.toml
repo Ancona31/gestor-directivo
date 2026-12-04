@@ -1,5 +1,5 @@
 # Supabase local (CLI 3.4.0). Referencia: https://supabase.com/docs/guides/local-development/cli/config
-# Solo lo necesario para F0: base, API (PostgREST), Auth con sesiones anónimas y Storage.
+# Solo lo necesario: base, API (PostgREST), Auth con sesiones anónimas, Storage y Realtime (u4).
 project_id = "gestor-directivo"
 
 [api]
@@ -43,10 +43,13 @@ anonymous_users = 300
 enabled = true
 enable_confirmations = false
 
-# Servicios que F0 no usa: apagados para que el arranque sea ligero.
+# Realtime (u4, 0590): el pase de visita se actualiza solo con un aviso «cambió algo» por servicio
+# (broadcast privado, autorizado por RLS en realtime.messages). Encendido para que la E2E pruebe
+# el canal de verdad; sin él, la pantalla cae al sondeo de respaldo.
 [realtime]
-enabled = false
+enabled = true
 
+# Servicios que F0 no usa: apagados para que el arranque sea ligero.
 [studio]
 enabled = false
 

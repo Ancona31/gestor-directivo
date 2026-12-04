@@ -55,7 +55,7 @@ async function llamar<N extends keyof FuncionesApp>(
     a: unknown,
   ) => PromiseLike<{
     data: unknown;
-    error: { code?: string; message: string; hint?: string } | null;
+    error: { code?: string; message: string; hint?: string; details?: string } | null;
   }>;
   const { data, error } = await rpc.call(cliente.schema("app"), nombre, args);
   if (error) throw errorCenso(error);
@@ -497,12 +497,15 @@ export async function capturarValoracion(
     riesgo?: string;
     nota?: string;
     clave?: string;
+    /** El pendiente VPO/VPA que esta captura cierra: candado contra el doble trabajo (0591). */
+    pendiente?: string;
   },
 ): Promise<Valoracion> {
   return llamar(
     cliente,
     "fn_capturar_valoracion",
     sinVacios({
+      p_pendiente: v.pendiente,
       p_estancia: estanciaId,
       p_tipo: v.tipo,
       p_resultado: v.resultado,

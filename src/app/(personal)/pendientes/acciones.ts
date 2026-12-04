@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { ErrorCenso } from "@/lib/datos/censo";
+import { ErrorCenso, fallaCenso } from "@/lib/datos/censo";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
 import {
   aplazar,
@@ -46,8 +46,9 @@ async function hacer<T>(
     return { ok: true, valor };
   } catch (e) {
     if (e instanceof ErrorCenso) {
-      if (e.codigo === "regla" || e.codigo === "no_encontrado") refresh();
-      return { ok: false, error: e.message };
+      if (e.codigo === "regla" || e.codigo === "no_encontrado" || e.codigo === "ya_hecho")
+        refresh();
+      return fallaCenso(e);
     }
     return { ok: false, error: SIN_RED };
   }
