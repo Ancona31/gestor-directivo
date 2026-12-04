@@ -22,7 +22,7 @@ async function rpc<T>(
     a: unknown,
   ) => PromiseLike<{
     data: unknown;
-    error: { code?: string; message: string; hint?: string } | null;
+    error: { code?: string; message: string; hint?: string; details?: string } | null;
   }>;
   const { data, error } = await llamar.call(cliente.schema("app"), nombre, args);
   if (error) throw errorCenso(error);

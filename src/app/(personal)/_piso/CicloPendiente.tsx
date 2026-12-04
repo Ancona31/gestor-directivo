@@ -43,6 +43,13 @@ import {
 import { abrirCamara } from "./FotoDePendiente";
 import { ParaResidente } from "./PedirPendiente";
 import type { ResidenteParaPedir } from "./residentes-para-asignar";
+import type { Resultado } from "./acciones";
+
+/**
+ * Otra persona ya lo cerró o ya lo avanzó (0591): la hoja se cierra y el piso lo avisa con quién y
+ * cuándo, en vez de dejar un error rojo dentro de la hoja.
+ */
+type AlYaHecho = (r: Extract<Resultado, { ok: false }>) => void;
 
 /** El pendiente sobre el que se abre una hoja del ciclo. */
 export interface PendienteDeHoja {
@@ -83,9 +90,11 @@ export function HojaCierre({
   alCerrado,
   alReimprimir,
   alNoApto,
+  alYaHecho,
 }: {
   abierta: PendienteDeHoja | null;
   alCerrar: () => void;
+  alYaHecho?: AlYaHecho;
   /**
    * Ya se cerró: el texto para el aviso y cómo se deshace: el pendiente (`true`), la valoración
    * capturada (su id; 10 min, en la base) o nada.
@@ -136,8 +145,9 @@ export function HojaCierre({
         tipo,
         r,
         r === "apto" ? undefined : nota,
+        p.pendienteId,
       );
-      if (!g.ok) return setError(g.error);
+      if (!g.ok) return g.yaHecho && alYaHecho ? alYaHecho(g) : setError(g.error);
       alCerrado(
         p,
         `${tipo.toUpperCase()}: ${r === "apto" ? "apto" : r === "no_apto" ? "no apto" : "apto con recomendaciones"}`,
@@ -161,7 +171,7 @@ export function HojaCierre({
               .join(" · ")
           : [confirmar, nota.trim() || null].filter(Boolean).join(" · ");
       const r = await cerrarPendienteAccion(abierta.pendienteId, texto || undefined);
-      if (!r.ok) return setError(r.error);
+      if (!r.ok) return r.yaHecho && alYaHecho ? alYaHecho(r) : setError(r.error);
       alCerrado(abierta, texto || "Ya está", true);
     });
   }
@@ -302,10 +312,12 @@ export function HojaOtro({
   abierta,
   alCerrar,
   alCerrado,
+  alYaHecho,
 }: {
   abierta: PendienteDeHoja | null;
   alCerrar: () => void;
   alCerrado: (p: PendienteDeHoja, mensaje: string) => void;
+  alYaHecho?: AlYaHecho;
 }) {
   const [nota, setNota] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -342,7 +354,11 @@ export function HojaOtro({
     if (!abierta || !listo) return;
     iniciar(async () => {
       const r = await cerrarPendienteAccion(abierta.pendienteId, nota.trim() || undefined);
-      if (!r.ok) return setError(r.error);
+      if (!r.ok) {
+        if (!r.yaHecho || !alYaHecho) return setError(r.error);
+        subida.reiniciar();
+        return alYaHecho(r);
+      }
       subida.reiniciar();
       alCerrado(abierta, nota.trim() || (conFoto ? "Con foto como evidencia" : "Hecho"));
     });
@@ -453,10 +469,12 @@ export function HojaAsignar({
   alAsignado,
   alMarcarPrioritario,
   alCompletar,
+  alYaHecho,
 }: {
   abierta: PendienteDeHoja | null;
   esJefe: boolean;
   alCerrar: () => void;
+  alYaHecho?: AlYaHecho;
   alAsignado: (p: PendienteDeHoja, para: ResidenteParaPedir | null) => void;
   /** Solo el jefe: «Marcar prioritario» (si no lo es ya). */
   alMarcarPrioritario?: (p: PendienteDeHoja) => void;
@@ -497,7 +515,7 @@ export function HojaAsignar({
     const elegido = residentes.find((r) => r.id === para) ?? null;
     iniciar(async () => {
       const r = await asignarPendienteAccion(abierta.pendienteId, para, clave.current);
-      if (!r.ok) return setError(r.error);
+      if (!r.ok) return r.yaHecho && alYaHecho ? alYaHecho(r) : setError(r.error);
       alAsignado(abierta, elegido);
     });
   }

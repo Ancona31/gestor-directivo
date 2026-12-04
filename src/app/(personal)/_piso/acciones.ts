@@ -9,6 +9,7 @@ import {
   leerServiciosInterconsulta,
   deshacerPendiente,
   ErrorCenso,
+  fallaCenso,
   leerCargaPorMedico,
   leerRegistroEstancia,
   marcarPendientesVistos,
@@ -45,6 +46,7 @@ import {
   type MotivoAnulacion,
   type TareaPreparacion,
   type TipoPendiente,
+  type YaHecho,
 } from "@/lib/dominio/censo";
 
 /**
@@ -54,7 +56,14 @@ import {
  */
 
 export type Resultado<T = undefined> =
-  { ok: true; valor: T } | { ok: false; error: string; sesionVencida?: boolean };
+  | { ok: true; valor: T }
+  | {
+      ok: false;
+      error: string;
+      sesionVencida?: boolean;
+      /** Otra persona ya lo cerró o ya lo avanzó (0591): aviso amable y datos frescos, no error. */
+      yaHecho?: YaHecho;
+    };
 
 const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
 
@@ -72,8 +81,8 @@ async function conCaptura<T>(
     return { ok: true, valor };
   } catch (e) {
     if (e instanceof ErrorCenso) {
-      if (e.codigo === "conflicto_version") refresh();
-      return { ok: false, error: e.message };
+      if (e.codigo === "conflicto_version" || e.codigo === "ya_hecho") refresh();
+      return fallaCenso(e);
     }
     return { ok: false, error: "No se pudo guardar. Revisa la conexión y vuelve a intentarlo." };
   }

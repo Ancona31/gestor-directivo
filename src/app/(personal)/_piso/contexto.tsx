@@ -313,10 +313,23 @@ export function ProveedorPiso({
     <T,>(r: Resultado<T>): r is { ok: true; valor: T } => {
       if (r.ok) return true;
       if (r.sesionVencida) setSesionVencida(true);
+      if (r.yaHecho) {
+        // Doble trabajo (0591; Ángel, 4 dic): otra persona ya lo hizo. No es un error: se dice
+        // quién y cuándo, y el renglón se pone al día (la acción ya pidió datos frescos).
+        mostrar({
+          titulo: r.error,
+          mensaje: "Ya está al día",
+          icono: "personas",
+          tono: "acento",
+          enPagina: true,
+        });
+        router.refresh();
+        return false;
+      }
       mostrar({ titulo: r.error, icono: "atencion", tono: "rojo" });
       return false;
     },
-    [mostrar],
+    [mostrar, router],
   );
 
   const quitar = useCallback(
@@ -780,6 +793,11 @@ export function ProveedorPiso({
           if (!x.pendienteId) return null;
           const r = await solicitarSinImprimirAccion(x.pendienteId, crypto.randomUUID());
           if (!r.ok) {
+            if (r.yaHecho) {
+              setSolicitud(null);
+              revisar(r);
+              return null;
+            }
             if (r.sesionVencida) setSesionVencida(true);
             return r.error;
           }
@@ -844,6 +862,10 @@ export function ProveedorPiso({
       <HojaCierre
         abierta={cierre}
         alCerrar={() => setCierre(null)}
+        alYaHecho={(r) => {
+          setCierre(null);
+          revisar(r);
+        }}
         alNoApto={
           cierre && registro.get(cierre.pendienteId)?.hilo?.madre
             ? (p) => {
@@ -922,6 +944,10 @@ export function ProveedorPiso({
       <HojaOtro
         abierta={otro}
         alCerrar={() => setOtro(null)}
+        alYaHecho={(r) => {
+          setOtro(null);
+          revisar(r);
+        }}
         alCerrado={(p, mensaje) => {
           setOtro(null);
           setOcultos((s) => new Set(s).add(p.pendienteId));
@@ -937,6 +963,10 @@ export function ProveedorPiso({
         abierta={asignar?.p ?? null}
         esJefe={rolEfectivo === "jefe"}
         alCerrar={() => setAsignar(null)}
+        alYaHecho={(r) => {
+          setAsignar(null);
+          revisar(r);
+        }}
         alAsignado={(p, para) => {
           setAsignar(null);
           mostrar({

@@ -20,6 +20,7 @@ import {
   deshacerValoracion,
   deshacerVuelta,
   ErrorCenso,
+  fallaCenso,
   marcarSolicitudImpresa,
   solicitarSinImprimir,
   valoracionNoApta,
@@ -54,8 +55,8 @@ async function conCaptura<T>(
     return { ok: true, valor };
   } catch (e) {
     if (e instanceof ErrorCenso) {
-      if (e.codigo === "conflicto_version") refresh();
-      return { ok: false, error: e.message };
+      if (e.codigo === "conflicto_version" || e.codigo === "ya_hecho") refresh();
+      return fallaCenso(e);
     }
     return { ok: false, error: "No se pudo guardar. Revisa la conexión y vuelve a intentarlo." };
   }
@@ -137,8 +138,13 @@ export async function capturarValoracionAccion(
   tipo: TipoValoracion,
   resultado: ResultadoValoracion,
   nota?: string,
+  pendienteId?: string,
 ): Promise<Resultado<{ valoracionId: string }>> {
-  if (!UUID.test(estanciaId) || (tipo !== "vpo" && tipo !== "vpa"))
+  if (
+    !UUID.test(estanciaId) ||
+    (tipo !== "vpo" && tipo !== "vpa") ||
+    (pendienteId !== undefined && !UUID.test(pendienteId))
+  )
     return { ok: false, error: "No se entendió qué valoración." };
   if (resultado !== "apto" && resultado !== "no_apto" && resultado !== "apto_con_recomendaciones")
     return { ok: false, error: "Elige el resultado." };
@@ -153,6 +159,7 @@ export async function capturarValoracionAccion(
       resultado,
       nota: texto,
       clave: crypto.randomUUID(),
+      pendiente: pendienteId,
     });
     return { valoracionId: v.id };
   });

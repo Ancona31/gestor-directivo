@@ -1,6 +1,6 @@
 "use server";
 
-import { ErrorCenso } from "@/lib/datos/censo";
+import { ErrorCenso, fallaCenso } from "@/lib/datos/censo";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
 import { anularVistoPase, marcarVistoPase, type VistoMarcado } from "@/lib/datos/pase";
 import type { Resultado } from "../../_piso/acciones";
@@ -24,7 +24,7 @@ async function conSesion<T>(
   try {
     return { ok: true, valor: await hacer(s.cliente) };
   } catch (e) {
-    if (e instanceof ErrorCenso) return { ok: false, error: e.message };
+    if (e instanceof ErrorCenso) return fallaCenso(e);
     return { ok: false, error: "No se pudo guardar. Revisa la conexión y vuelve a intentarlo." };
   }
 }

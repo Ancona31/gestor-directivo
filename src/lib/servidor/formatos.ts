@@ -24,6 +24,7 @@ import {
   type Formato,
   type PersonaFormato,
 } from "@/lib/dominio/formatos";
+import { leerDetalleYaHecho, mensajeYaHecho, yaHechoDeHint } from "@/lib/dominio/censo/ya-hecho";
 import { unidadImpresa, type Identidad } from "@/lib/dominio/identidad";
 import { marcaDePie } from "@/lib/marca";
 import { DocumentoFormatos, type HojaFormato } from "@/lib/pdf/plantillas/formatos/hojas";
@@ -35,7 +36,7 @@ import { leerIdentidad, logosParaImprimir } from "./identidad";
 
 export class ErrorFormato extends Error {
   constructor(
-    readonly estado: 400 | 401 | 403 | 404 | 500,
+    readonly estado: 400 | 401 | 403 | 404 | 409 | 500,
     mensaje: string,
   ) {
     super(mensaje);
@@ -94,7 +95,14 @@ export interface FormatoImpreso {
   formato: Formato;
 }
 
-function errorDeBase(e: { code?: string; message?: string; hint?: string } | null): ErrorFormato {
+function errorDeBase(
+  e: { code?: string; message?: string; hint?: string; details?: string } | null,
+): ErrorFormato {
+  // Otra persona ya lo cerró o ya entregó la hoja (0591): aviso con quién y cuándo.
+  if (e && yaHechoDeHint(e.hint)) {
+    const d = leerDetalleYaHecho(e.details);
+    return new ErrorFormato(409, d ? mensajeYaHecho(d) : (e.message ?? "Ya lo hizo otra persona."));
+  }
   if (e?.code === "42501")
     return new ErrorFormato(
       403,

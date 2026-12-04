@@ -75,6 +75,8 @@ export interface PropsTarjeta {
   cupoExtra?: number;
   /** Botones fijos (solo en la mesa: en el teléfono van al pie de la pantalla). */
   pie?: ReactNode;
+  /** Pendientes que otra persona acaba de agregar o cambiar: se resaltan un instante (u4). */
+  resaltados?: ReadonlySet<string>;
 }
 
 const TONO_FRANJA: Record<Franja["tono"], string> = {
@@ -100,6 +102,7 @@ export function TarjetaPase({
   alDeshacerVisto,
   pie,
   cupoExtra = 0,
+  resaltados,
 }: PropsTarjeta) {
   const piso = usePiso();
   const [dx, setDx] = useState(false);
@@ -400,6 +403,7 @@ export function TarjetaPase({
             x={x}
             actual={actual}
             alCorregir={() => setDx(true)}
+            resaltar={resaltados?.has(x.id) ?? false}
           />
         ))
       )}
@@ -504,18 +508,23 @@ function Renglon({
   detalle,
   boton,
   primero = true,
+  resaltar = false,
 }: {
   primero?: boolean;
   marca: keyof typeof PUNTO;
   titulo: string;
   detalle: ReactNode;
   boton?: ReactNode;
+  resaltar?: boolean;
 }) {
   return (
     <div
+      data-en-vivo={resaltar ? "" : undefined}
       className={clases(
         "grid min-h-[37px] grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-x-2.5 py-1",
         !primero && "border-t-[0.5px] border-separador",
+        // El tinte llega hasta el borde de la tarjeta sin mover el texto.
+        resaltar && "resalte-en-vivo -mx-1.5 px-1.5",
       )}
     >
       <i aria-hidden="true" className={clases("size-[9px] rounded-full", PUNTO[marca])} />
@@ -544,12 +553,14 @@ function RenglonPendiente({
   actual,
   alCorregir,
   primero,
+  resaltar,
 }: {
   primero: boolean;
   p: PacienteDelCenso;
   x: PendienteAbierto;
   actual: boolean;
   alCorregir: () => void;
+  resaltar: boolean;
 }) {
   const piso = usePiso();
   const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
@@ -591,6 +602,7 @@ function RenglonPendiente({
       titulo={texto}
       detalle={detalle}
       boton={boton}
+      resaltar={resaltar}
     />
   );
 }

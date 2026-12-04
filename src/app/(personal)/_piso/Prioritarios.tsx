@@ -128,6 +128,11 @@ export function useAccionesPrioritario(
             const r = await noSePudoAccion(p.id, motivo, nota).catch(() => null);
             if (!r) return listo("No hubo conexión. Vuelve a intentarlo.");
             if (!r.ok) {
+              if (r.yaHecho) {
+                setNoSePudo(null);
+                piso.revisar(r);
+                return listo(null);
+              }
               if (r.sesionVencida) piso.revisar(r);
               return listo(r.error);
             }

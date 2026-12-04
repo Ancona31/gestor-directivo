@@ -3,7 +3,7 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { AHORA, filaPrueba, horasAntes } from "@/lib/dominio/censo/fixtura.test-util";
 import type { CensoCrudo } from "@/lib/dominio/censo";
 import { textoPendiente } from "@/lib/dominio/censo";
-import { ErrorCenso, errorCenso } from "./errores";
+import { ErrorCenso, errorCenso, fallaCenso } from "./errores";
 import { armarCenso, leerCensoDelDia, leerEntregaDeGuardia, leerHoyEnElPiso } from "./lectura";
 import {
   cambiarCama,
@@ -71,6 +71,42 @@ describe("errores de la base", () => {
       "Solo el jefe reasigna",
     );
     expect(errorCenso({ code: "XX000", message: "boom" }).codigo).toBe("desconocido");
+  });
+
+  it("doble trabajo (0591): aviso con quién y cuándo, y si ya se cerró o solo avanzó", () => {
+    const en = new Date(Date.now() - 125_000).toISOString();
+    const cerrado = errorCenso({
+      code: "P0001",
+      message: "Ya lo cerró Dra. Lucía Cámara · hace 2 min",
+      hint: "ya_cerrado",
+      details: JSON.stringify({
+        ya: "cerrado",
+        por: { id: "x", nombre: "Dra. Lucía Cámara Peniche", tipo: "medico_base", grado: null },
+        en,
+      }),
+    });
+    expect(cerrado).toMatchObject({ codigo: "ya_hecho", yaHecho: "cerrado" });
+    expect(cerrado.message).toBe("Ya lo cerró Dra. Cámara · hace 2 min");
+    expect(fallaCenso(cerrado)).toEqual({
+      ok: false,
+      error: "Ya lo cerró Dra. Cámara · hace 2 min",
+      yaHecho: "cerrado",
+    });
+    // Sin detail legible se queda el mensaje de la base.
+    const avanzado = errorCenso({
+      code: "P0001",
+      message: "Ya la entregó R2",
+      hint: "ya_avanzado",
+    });
+    expect(avanzado).toMatchObject({
+      codigo: "ya_hecho",
+      yaHecho: "avanzado",
+      message: "Ya la entregó R2",
+    });
+    expect(fallaCenso(errorCenso({ code: "P0001", message: "x" }))).toEqual({
+      ok: false,
+      error: "x",
+    });
   });
 });
 

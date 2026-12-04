@@ -10,6 +10,12 @@
  * Teclado: ← → (↑ ↓ en la lista) cambian de paciente; V visto; P pendiente; I sigue igual; Enter
  * abre el primer pendiente; Esc sale. Movimiento reducido: el cambio de tarjeta es instantáneo.
  * La dirección lleva al paciente actual (`?paciente=`): «atrás» o la pastilla regresan a él.
+ *
+ * En vivo (u4; Ángel, 4 dic): lo que otra persona del servicio cambia aparece solo en 1–2 s
+ * (`useEnVivo`). Los datos frescos nunca cambian de paciente a nadie (se sigue por su id), no
+ * recolocan el carril si no cambió quién está en él (ni bajo el dedo), no cierran la ficha, las
+ * hojas ni los embudos, y respetan la lista congelada de «Faltan de ver». Lo que cambió otra
+ * persona se resalta un instante.
  */
 import { useRouter } from "next/navigation";
 import {
@@ -43,6 +49,12 @@ import {
   type TipoPendiente,
 } from "@/lib/dominio/censo";
 import {
+  cambiosDePase,
+  firmasDePendientes,
+  indiceTrasCambio,
+  SIN_CAMBIOS,
+} from "@/lib/dominio/pase/en-vivo";
+import {
   esMio,
   filtrarPase,
   filtroInicial,
@@ -59,6 +71,8 @@ import { AgregarPendiente, Ficha } from "../../_piso/Ficha";
 import { BotonDarDeAlta, darDeAltaALaVista, HojaParaCuando } from "../../_piso/DarDeAlta";
 import { LimiteFicha } from "../../_piso/LimiteFicha";
 import { ANCHO_INSPECTOR, PanelFicha } from "../../_piso/PanelFicha";
+import { SinConexionEnVivo } from "../../_piso/SinConexionEnVivo";
+import { useEnVivo } from "../../_piso/useEnVivo";
 import { anularVistoAccion, marcarVistoAccion } from "./acciones";
 import { guardarRetorno, olvidarRetorno } from "./retorno";
 import { TarjetaPase, type VistoLocal } from "./TarjetaPase";
@@ -136,6 +150,22 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
   const ahora = lectura?.generado_en || censo.generadoEn;
   const zona = lectura?.zona ?? null;
 
+  // ── En vivo: lo que cambia otra persona llega solo; se resalta un instante ──
+  const { sinConexion, deOtros } = useEnVivo({ yo });
+  const firmas = useMemo(() => firmasDePendientes(censo.pacientes), [censo.pacientes]);
+  const [firmasVistas, setFirmasVistas] = useState(firmas);
+  const [cambios, setCambios] = useState(SIN_CAMBIOS);
+  if (firmasVistas !== firmas) {
+    setFirmasVistas(firmas);
+    const c = cambiosDePase(firmasVistas, firmas, deOtros);
+    if (c !== SIN_CAMBIOS) setCambios(c);
+  }
+  useEffect(() => {
+    if (cambios === SIN_CAMBIOS) return;
+    const t = setTimeout(() => setCambios(SIN_CAMBIOS), 1900);
+    return () => clearTimeout(t);
+  }, [cambios]);
+
   // ── Vistos: los de la lectura y los marcados aquí (null = anulado aquí) ──
   const vistos = useMemo(() => vistosPorPaciente(lectura?.vistos ?? []), [lectura]);
   const [locales, setLocales] = useState<ReadonlyMap<string, VistoLocal | null>>(() => new Map());
@@ -177,6 +207,18 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
     const i = pacienteInicial ? lista.findIndex((p) => p.estancia_id === pacienteInicial) : -1;
     return Math.max(0, i);
   });
+  // Datos frescos con otros pacientes en la lista (ingresó, egresó, se reasignó): se sigue en el
+  // MISMO paciente por su id. Un cambio de filtro ya acomodó el índice (cambiarFiltro).
+  const idsLista = useMemo(() => lista.map((p) => p.estancia_id), [lista]);
+  const claveLista = idsLista.join(" ");
+  const [listaVista, setListaVista] = useState({ ids: idsLista, clave: claveLista, filtro });
+  if (listaVista.clave !== claveLista || listaVista.filtro !== filtro) {
+    setListaVista({ ids: idsLista, clave: claveLista, filtro });
+    if (listaVista.filtro === filtro) {
+      const n = indiceTrasCambio(listaVista.ids, idsLista, indice);
+      if (n !== indice) setIndice(n);
+    }
+  }
   const actual: PacienteDelCenso | null = lista[indice] ?? null;
   const alFinal = indice >= lista.length;
 
@@ -245,12 +287,15 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
     indiceRef.current = indice;
   }, [indice]);
   const telefono = ancho === false;
+  // Solo cuando cambia QUIÉN está en el carril (no con cada lectura fresca), y nunca con el dedo
+  // encima: al soltar, el carril se acomoda solo y el índice sale de su posición.
+  const tocando = useRef(false);
   useEffect(() => {
-    if (!telefono) return;
+    if (!telefono || tocando.current) return;
     const c = carril.current;
     const el = c?.children[indiceRef.current] as HTMLElement | undefined;
     if (c && el) c.scrollLeft = el.offsetLeft - (c.clientWidth - el.clientWidth) / 2;
-  }, [telefono, lista]);
+  }, [telefono, claveLista]);
   // El dedo manda: el índice sale de la posición del carril (un cálculo por cuadro).
   useEffect(() => {
     const c = carril.current;
@@ -275,12 +320,25 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
     const alDesplazar = () => {
       if (!cuadro) cuadro = requestAnimationFrame(medir);
     };
+    const alTocar = () => {
+      tocando.current = true;
+    };
+    const alSoltar = () => {
+      tocando.current = false;
+    };
     c.addEventListener("scroll", alDesplazar, { passive: true });
+    c.addEventListener("touchstart", alTocar, { passive: true });
+    c.addEventListener("touchend", alSoltar, { passive: true });
+    c.addEventListener("touchcancel", alSoltar, { passive: true });
     return () => {
       c.removeEventListener("scroll", alDesplazar);
+      c.removeEventListener("touchstart", alTocar);
+      c.removeEventListener("touchend", alSoltar);
+      c.removeEventListener("touchcancel", alSoltar);
       cancelAnimationFrame(cuadro);
+      tocando.current = false;
     };
-  }, [telefono, lista]);
+  }, [telefono, claveLista]);
 
   // ── Visto ──
   const [aviso, setAviso] = useState("");
@@ -427,6 +485,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
     alAbrirFicha: () => setFichaDe(p.estancia_id),
     alDeshacerVisto: () => deshacerVisto(p),
     cupoExtra,
+    resaltados: cambios.renglones,
   });
 
   const filtros = (
@@ -557,6 +616,10 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
         </div>
         {acostado ? null : <div className="shrink-0 px-3.5 pb-2">{filtros}</div>}
         <Tira lista={lista} indice={indice} faltan={faltan} vistoMio={vistoMio} alIr={irA} />
+        <SinConexionEnVivo
+          visible={sinConexion}
+          className={sinConexion ? "-mt-1 block shrink-0 px-4 pb-1.5 text-center" : undefined}
+        />
         <div
           ref={carril}
           data-carril-pase=""
@@ -609,6 +672,8 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
                   : `${indice + 1} de ${lista.length}`}
               {" · "}
               {faltan ? `faltan ${faltan} de ver` : "todos vistos"}
+              {sinConexion ? " · " : null}
+              <SinConexionEnVivo visible={sinConexion} />
             </>
           }
           acciones={
@@ -630,6 +695,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
                 indice={indice}
                 vistoMio={vistoMio}
                 alElegir={(i) => setIndice(i)}
+                cambiados={cambios.estancias}
               />
               <p className="px-1 text-leyenda text-texto-terciario">
                 ↑ ↓ cambian de paciente · V visto · P pendiente · I sigue igual · Enter abre el
@@ -764,11 +830,14 @@ function ListaCamas({
   indice,
   vistoMio,
   alElegir,
+  cambiados,
 }: {
   lista: PacienteDelCenso[];
   indice: number;
   vistoMio: (id: string) => VistoLocal | null;
   alElegir: (i: number) => void;
+  /** Pacientes que otra persona acaba de cambiar (resalte de un instante). */
+  cambiados: ReadonlySet<string>;
 }) {
   const piso = usePiso();
   const elegido = useRef<HTMLButtonElement>(null);
@@ -796,7 +865,9 @@ function ListaCamas({
                 "grid w-full grid-cols-[8px_3rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 text-left text-subencabezado",
                 i > 0 && "border-t-[0.5px] border-separador",
                 i === indice ? "bg-acento-suave" : "active:bg-relleno",
+                i !== indice && cambiados.has(p.estancia_id) && "resalte-en-vivo rounded-none",
               )}
+              data-en-vivo={cambiados.has(p.estancia_id) ? "" : undefined}
             >
               <i
                 aria-hidden="true"
