@@ -11,6 +11,7 @@ import { paredEnZona } from "../fechas";
 import type { PartesDiagnostico } from "./diagnostico";
 import { abreviaturaEspera, type EsperaCama } from "./espera";
 import { ETIQUETA_EGRESO, ETIQUETA_MEDIO_EGRESO } from "./etiquetas";
+import { textoEgresoCambioServicio } from "./conjunto";
 import type { MedioEgreso, TipoEgreso } from "./tipos";
 
 export interface EgresoDeHoy {
@@ -28,6 +29,8 @@ export interface EgresoDeHoy {
   egreso_tipo: Exclude<TipoEgreso, "registro_invalido">;
   egreso_medio: MedioEgreso | null;
   egreso_destino?: string | null;
+  /** Pasa a otro servicio (0556): su cama allá, si se anotó. */
+  egreso_cama_destino?: string | null;
   /** Hora real del egreso (la declarada). */
   egreso_en: string;
   /** Cuándo se registró (null en los anteriores a 0215). */
@@ -53,8 +56,16 @@ export interface EgresosDeHoy {
   egresos: EgresoDeHoy[];
 }
 
-/** «Alta», «Traslado a otra unidad · HGR 1», «Alta voluntaria», «Defunción». */
-export function textoTipoEgreso(e: Pick<EgresoDeHoy, "egreso_tipo" | "egreso_destino">): string {
+/**
+ * «Alta», «Traslado a otra unidad · HGR 1», «Alta voluntaria», «Defunción», «Pasa a Medicina
+ * Interna · cama MI-214».
+ */
+export function textoTipoEgreso(
+  e: Pick<EgresoDeHoy, "egreso_tipo" | "egreso_destino"> &
+    Partial<Pick<EgresoDeHoy, "egreso_cama_destino">>,
+): string {
+  if (e.egreso_tipo === "cambio_servicio")
+    return textoEgresoCambioServicio(e.egreso_destino ?? null, e.egreso_cama_destino);
   const base = ETIQUETA_EGRESO[e.egreso_tipo];
   return e.egreso_tipo === "traslado" && e.egreso_destino?.trim()
     ? `${base} · ${e.egreso_destino.trim()}`

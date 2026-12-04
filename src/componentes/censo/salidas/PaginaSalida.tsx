@@ -24,10 +24,12 @@ import {
   fueraSinCama,
   horaCorta,
   dondeEspera,
+  motivoManejoConjunto,
   PENDIENTES_PROTOCOLO,
   protocoloPendiente,
   queYDonde,
   textoEsperaHilo,
+  textoManejoConjunto,
 } from "@/lib/dominio/censo";
 import {
   EmbudoActualizar,
@@ -48,7 +50,7 @@ import { EmbudoProgramar } from "./EmbudoProgramar";
 import { EmbudoValoracion } from "./EmbudoValoracion";
 import { EmbudoFuera, EmbudoRegreso } from "./EmbudosFuera";
 import { camaApartadaDe } from "./camas-apartadas";
-import { cuando } from "./flujo-salidas";
+import { cuando, TIPOS_EGRESO_INICIAL, type TipoEgresoInicial } from "./flujo-salidas";
 
 export type ClaveSalida =
   | "salida"
@@ -146,7 +148,10 @@ async function Contenido({
   const b = await busqueda;
   const horaAhora = b?.hora === "ahora";
   // «Alta voluntaria» del menú «Más» (o «se va sin operarse»): el egreso con ese tipo ya elegido.
-  const tipoInicial = b?.tipo === "alta_voluntaria" || b?.tipo === "traslado" ? b.tipo : null;
+  // «Pasa a su cargo» (otro servicio, 0556): el egreso por cambio de servicio, con su servicio.
+  const tipoInicial = TIPOS_EGRESO_INICIAL.find((t) => t === b?.tipo) ?? null;
+  const servicioInicial =
+    typeof b?.servicio === "string" && b.servicio.trim() ? b.servicio.trim().slice(0, 100) : null;
   // Embudo de la valoración (0463): el pendiente del hilo, el modo y el motivo ya escrito.
   const valoracion =
     embudo === "valoracion"
@@ -172,6 +177,7 @@ async function Contenido({
         embudo={embudo}
         horaAhora={horaAhora}
         tipoInicial={tipoInicial}
+        servicioInicial={servicioInicial}
         valoracion={valoracion}
       />
     </MarcoSalida>
@@ -183,12 +189,14 @@ async function Cuerpo({
   embudo,
   horaAhora,
   tipoInicial,
+  servicioInicial,
   valoracion,
 }: {
   estancia: string;
   embudo: ClaveSalida;
   horaAhora: boolean;
-  tipoInicial: "alta_voluntaria" | "traslado" | null;
+  tipoInicial: TipoEgresoInicial | null;
+  servicioInicial: string | null;
   valoracion: {
     pendiente: string;
     modo: "agregar" | "todavia_no" | "decidir" | "no_se_pudo" | null;
@@ -337,6 +345,10 @@ async function Cuerpo({
             })),
             protocoloPendiente: protocoloPendiente(f),
             tipoInicial,
+            // Pasa a otro servicio: el del manejo conjunto si lo hay; su cama de ahora.
+            servicioInicial: servicioInicial ?? f.manejo_conjunto?.servicio ?? null,
+            servicios: tipoInicial === "cambio_servicio" ? await serviciosDe(cliente) : undefined,
+            camaActual: f.cama,
           }}
         />
       );
@@ -356,8 +368,13 @@ async function Cuerpo({
         <EmbudoActualizar
           p={p}
           aCargoDeOtro={
-            f.a_cargo_otro_servicio
-              ? `A cargo de ${f.a_cargo_otro_servicio.servicio ?? "otro servicio"}: ${f.a_cargo_otro_servicio.motivo.toLowerCase()}`
+            f.manejo_conjunto
+              ? [
+                  textoManejoConjunto(f.manejo_conjunto),
+                  motivoManejoConjunto(f.manejo_conjunto)?.toLowerCase(),
+                ]
+                  .filter(Boolean)
+                  .join(": ")
               : null
           }
         />
@@ -387,9 +404,15 @@ async function Cuerpo({
     case "tercer-nivel":
       return <EmbudoTercerNivel p={p} unidades={censo.config.unidades_destino} />;
     case "otro-servicio":
-      return <EmbudoOtroServicio p={p} servicios={await serviciosDe(cliente)} />;
+      return (
+        <EmbudoOtroServicio
+          p={p}
+          servicios={await serviciosDe(cliente)}
+          conjunto={f.manejo_conjunto?.servicio ?? null}
+        />
+      );
     case "regresa": {
-      if (!f.a_cargo_otro_servicio && !camaAjena(f))
+      if (!f.manejo_conjunto && !camaAjena(f))
         return (
           <Vacio
             titulo="Ya está en Ortopedia"
@@ -408,7 +431,7 @@ async function Cuerpo({
           p={p}
           libres={libres.filter((c) => c !== f.cama)}
           servicio={
-            f.a_cargo_otro_servicio?.servicio ??
+            f.manejo_conjunto?.servicio ??
             (f.via_ingreso === "otro_servicio" ? f.via_ingreso_detalle : null)
           }
         />

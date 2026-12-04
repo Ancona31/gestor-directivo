@@ -382,10 +382,9 @@ begin
   -- Un renglón del protocolo (nace solo): el jefe sí.
   x := pg_temp.abierto(pg_temp.k('p3'), 'ecg');
   perform app.fn_anular_pendiente(x.id, 'otro', 'Trae ECG de otra unidad');
-  -- Lo que tiene su propia operación, no.
+  -- El manejo conjunto es una marca (0556), no un pendiente: nada que anular.
   perform app.fn_a_cargo_otro_servicio(pg_temp.k('p3'), 'Infarto', 'Cardiología');
-  assert pg_temp.error_de(format('select app.fn_anular_pendiente(%L, %L)',
-                                 (pg_temp.abierto(pg_temp.k('p3'), 'a_cargo_otro_servicio')).id, 'repetido')) like '22023:%';
+  assert (pg_temp.abierto(pg_temp.k('p3'), 'a_cargo_otro_servicio')).id is null;
   -- No cuenta en Hoy en el piso ni en el protocolo; el jefe lo ve aparte.
   assert not exists (select from jsonb_array_elements(app.hoy_en_el_piso() -> 'pendientes_por_tipo') g,
                                  jsonb_array_elements(g -> 'pacientes') y

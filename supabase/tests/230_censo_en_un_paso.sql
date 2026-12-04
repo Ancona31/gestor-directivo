@@ -144,20 +144,11 @@ AS $function$
                                           'nuevo', pg_temp.pendiente_nuevo(x))
                        order by x.creado_en, x.id)
         from public.pendientes x where x.estancia_id = e.id and x.estado = 'abierto'), '[]'::jsonb),
-    'a_cargo_otro_servicio', (
-      select jsonb_build_object(
-               'pendiente_id', x.id, 'motivo', x.descripcion, 'servicio', x.datos ->> 'servicio',
-               'desde', x.creado_en,
-               'ultima_actualizacion', (
-                 select jsonb_build_object('valor', a.valor, 'texto', a.texto, 'creado_en', a.creado_en,
-                                           'fecha_bitacora', a.fecha_bitacora)
-                   from public.pendiente_actualizaciones a where a.estancia_id = e.id
-                  order by a.secuencia desc limit 1),
-               'actualizado_hoy', exists (
-                 select from public.pendiente_actualizaciones a
-                  where a.estancia_id = e.id and a.fecha_bitacora = app.fecha_merida(app.guardia_desde())))
-        from public.pendientes x
-       where x.estancia_id = e.id and x.estado = 'abierto' and x.tipo = 'a_cargo_otro_servicio'),
+    'manejo_conjunto', (
+      select jsonb_build_object('id', m.id, 'servicio', m.servicio_conjunto, 'motivo', m.motivo,
+                                'origen', m.origen, 'desde', m.iniciado_en,
+                                'por', (select q.nombre_completo from public.personal q where q.id = m.iniciado_por))
+        from public.manejos_conjuntos m where m.estancia_id = e.id and m.concluido_en is null),
     'actualizacion', (
       select jsonb_build_object('valor', a.valor, 'texto', a.texto, 'creado_en', a.creado_en,
                                 'fecha_bitacora', a.fecha_bitacora,
@@ -383,27 +374,19 @@ with s as (
     from public.pendientes x join act a on a.id = x.estancia_id
    where x.estado = 'abierto'
   union all
-  -- "Sin actualizar hoy": a cargo de otro servicio, o en evolución desde antes de esta guardia,
-  -- sin la actualización de la guardia. Un renglón por paciente: si está a cargo de otro
-  -- servicio, el de ese pendiente; si solo está en evolución, pendiente_id = la estancia (no hay
-  -- pendiente) con tipo "otro" y el texto "En evolución: <motivo>" (así lo pintan las pantallas
-  -- sin cambiar; no se resuelve aquí sino con la actualización diaria).
-  select 'sin_actualizar_hoy',
-         coalesce((select x.id from public.pendientes x where x.estancia_id = a.id and x.estado = 'abierto'
-                      and x.tipo = 'a_cargo_otro_servicio'), a.id),
-         case when exists (select from public.pendientes x where x.estancia_id = a.id and x.estado = 'abierto'
-                              and x.tipo = 'a_cargo_otro_servicio')
-              then 'a_cargo_otro_servicio' else 'otro' end::public.tipo_pendiente,
-         coalesce((select x.descripcion from public.pendientes x where x.estancia_id = a.id and x.estado = 'abierto'
-                      and x.tipo = 'a_cargo_otro_servicio'),
+  -- "Sin actualizar hoy" (0557): en evolución desde antes de esta guardia, sin la actualización de
+  -- la guardia. pendiente_id = la estancia (no hay pendiente), tipo "otro" y el texto «Manejo
+  -- conjunto con X» si tiene la marca, o «En evolución: <motivo>».
+  select 'sin_actualizar_hoy', a.id, 'otro'::public.tipo_pendiente,
+         coalesce((select 'Manejo conjunto con ' || m.servicio_conjunto from public.manejos_conjuntos m
+                    where m.estancia_id = a.id and m.concluido_en is null),
                   'En evolución' || coalesce(': ' || a.estado_motivo, '')),
          a.id, a.nombre, a.cama, false, false, null::timestamptz, null::timestamptz, null::timestamptz
     from act a
    where (a.estado = 'en_evolucion' and a.estado_desde < (select desde from g)
-          or exists (select from public.pendientes x where x.estancia_id = a.id and x.estado = 'abierto'
-                       and x.tipo = 'a_cargo_otro_servicio'))
+          or exists (select from public.manejos_conjuntos m where m.estancia_id = a.id and m.concluido_en is null))
      and not exists (select from public.pendiente_actualizaciones u
-                      where u.estancia_id = a.id and u.fecha_bitacora = (select hoy from g))
+                      where u.anulada_en is null and u.estancia_id = a.id and u.fecha_bitacora = (select hoy from g))
 )
 select jsonb_build_object(
   'guardia', (select jsonb_build_object('fecha', hoy, 'desde', desde, 'hasta', hasta) from g),

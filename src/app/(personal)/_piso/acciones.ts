@@ -22,6 +22,8 @@ import {
   darDeAlta,
   cambiarFechaAlta,
   cancelarAlta,
+  concluirManejoConjunto,
+  reabrirManejoConjunto,
   type AltaGuardada,
   type DiaAlta,
 } from "@/lib/datos/censo";
@@ -297,6 +299,31 @@ export async function cancelarAltaAccion(altaId: string): Promise<Resultado> {
   if (!UUID_ALTA.test(altaId)) return { ok: false, error: "No válido." };
   return conCaptura(async (c) => {
     await cancelarAlta(c, altaId);
+    return undefined;
+  });
+}
+
+/**
+ * «Ya no hay manejo conjunto» (0556): se quita la marca y sigue en Ortopedia. Un toque, con
+ * «Deshacer» (fn_reabrir_manejo_conjunto). Repetir no hace nada.
+ */
+export async function concluirManejoConjuntoAccion(
+  estanciaId: string,
+  clave?: string,
+): Promise<Resultado<{ manejoId: string; servicio: string }>> {
+  if (!UUID_ALTA.test(estanciaId)) return { ok: false, error: "No válido." };
+  const k = clave && UUID_ALTA.test(clave) ? clave : undefined;
+  return conCaptura(async (c) => {
+    const r = await concluirManejoConjunto(c, estanciaId, k);
+    return { manejoId: r.id, servicio: r.servicio };
+  });
+}
+
+/** Deshacer «Ya no hay manejo conjunto» (10 minutos; quien lo hizo o el jefe). */
+export async function reabrirManejoConjuntoAccion(manejoId: string): Promise<Resultado> {
+  if (!UUID_ALTA.test(manejoId)) return { ok: false, error: "No válido." };
+  return conCaptura(async (c) => {
+    await reabrirManejoConjunto(c, manejoId);
     return undefined;
   });
 }

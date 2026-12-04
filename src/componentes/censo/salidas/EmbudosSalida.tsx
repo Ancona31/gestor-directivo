@@ -16,6 +16,8 @@ import {
   estadoGuardado,
   ETIQUETA_VALOR_ACTUALIZACION,
   tiempoEsperaDe,
+  rutaPasaASuCargo,
+  textoEgresoCambioServicio,
   type EstadoVisible,
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
@@ -68,6 +70,7 @@ import {
   pasosCama,
   pasosEgreso,
   pasosGrave,
+  pasoCargoOtroServicio,
   pasosOtroServicio,
   pasosSalida,
   pasosTercerNivel,
@@ -335,8 +338,8 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
   // Reloj del embudo: «Ahora» y «Hace 1 h» se cuentan desde que se abrió.
   const ctx = useMemo(() => ({ ...contexto, ahora: new Date() }), [contexto]);
   const inicial = useMemo(
-    () => egresoPrecargado(contexto.estado, contexto.tipoInicial),
-    [contexto.estado, contexto.tipoInicial],
+    () => egresoPrecargado(contexto.estado, contexto.tipoInicial, contexto.servicioInicial),
+    [contexto.estado, contexto.tipoInicial, contexto.servicioInicial],
   );
   const pasos = useCallback((a: Respuestas) => pasosEgreso(a, ctx, inicial), [ctx, inicial]);
   return (
@@ -345,7 +348,13 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
-          titulo={(a) => (a.tipo === "defuncion" ? "Egreso por defunción" : "Egreso")}
+          titulo={(a) =>
+            a.tipo === "defuncion"
+              ? "Egreso por defunción"
+              : a.tipo === "cambio_servicio"
+                ? "Pasa a otro servicio"
+                : "Egreso"
+          }
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
           inicial={inicial}
@@ -356,7 +365,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
           textoConfirmar={textoConfirmarEgreso}
           sobrio={(a) => a.tipo === "defuncion"}
           debajoDelPrimero={
-            contexto.estado !== "alta_demorada" ? (
+            contexto.estado !== "alta_demorada" && contexto.tipoInicial !== "cambio_servicio" ? (
               <Link
                 href={`/censo/${p.estanciaId}/alta-demorada`}
                 replace
@@ -372,7 +381,9 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
               <p className="mx-1.5 mt-4 text-pie text-texto-secundario">
                 {a.tipo === "defuncion"
                   ? "Sale del censo y cuenta como egreso por defunción."
-                  : "Sale del censo y cuenta como egreso."}{" "}
+                  : a.tipo === "cambio_servicio"
+                    ? "Sale del censo de Ortopedia y cuenta como egreso por cambio de servicio; sigue en el hospital a cargo de ellos."
+                    : "Sale del censo y cuenta como egreso."}{" "}
                 Se puede regresar hasta el corte de las 07:00; después, solo el jefe.
               </p>
             </>
@@ -382,6 +393,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
             const r = await egresarAccion(p.estanciaId, plan);
             if (r.ok) {
               const defuncion = plan.tipo === "defuncion";
+              const cambio = plan.tipo === "cambio_servicio";
               if (!r.valor.egresado || !egresaDeVerdad(plan))
                 listo({
                   titulo: "Alta demorada · sin ambulancia",
@@ -408,12 +420,15 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                 listo({
                   titulo: defuncion
                     ? "Defunción registrada"
-                    : `Egresado · ${textoConfirmarEgreso(a).replace("Egresar · ", "")}`,
+                    : cambio
+                      ? `Egresado · ${textoEgresoCambioServicio(plan.destino ?? null, plan.cama)}`
+                      : `Egresado · ${textoConfirmarEgreso(a).replace("Egresar · ", "")}`,
                   detalle: [
                     p.nombre,
-                    // La cama que se libera es justo lo que el piso necesita saber.
+                    // La cama que se libera es justo lo que el piso necesita saber (si se queda en
+                    // ella con el otro servicio, deja de ser de Ortopedia igual).
                     p.cama && !p.camaAjena ? `cama ${p.cama} libre` : null,
-                    plan.destino ? `a ${plan.destino}` : null,
+                    plan.destino && !cambio ? `a ${plan.destino}` : null,
                     // La hora real, si se registró después (queda marcado en la base).
                     r.valor.registradoDespues && r.valor.egresoEn
                       ? `${defuncion ? "a las" : "egresó"} ${textoHoraEgreso(r.valor.egresoEn, ctx.ahora)} · registrado después`
@@ -421,8 +436,8 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                   ]
                     .filter(Boolean)
                     .join(" · "),
-                  icono: defuncion ? "documento" : "puerta",
-                  color: defuncion ? "gris" : "verde",
+                  icono: defuncion ? "documento" : cambio ? "edificio" : "puerta",
+                  color: defuncion ? "gris" : cambio ? "morado" : "verde",
                   excluir: ["egresar"],
                   deshacer: {
                     hacer: async () => errorDe(await deshacerEgresoAccion(p.estanciaId)),
@@ -846,36 +861,48 @@ export function EmbudoTercerNivel({
 export function EmbudoOtroServicio({
   p,
   servicios,
+  conjunto,
 }: {
   p: PacienteSalida;
   /** Catálogo de interconsultas del servicio (vacío: los de fábrica). */
   servicios: readonly string[];
+  /** Ya está en manejo conjunto con este servicio (0556). */
+  conjunto?: string | null;
 }) {
-  const borrador = useBorradorSalida(p, "otro-servicio", "Pasa a otro servicio");
+  const router = useRouter();
+  const borrador = useBorradorSalida(p, "otro-servicio", "Otro servicio");
   const ctx = useMemo<ContextoOtroServicio>(
     () => ({ servicios, camaActual: p.cama, camaAjena: p.camaAjena }),
     [servicios, p.cama, p.camaAjena],
   );
-  const pasos = useCallback((a: Respuestas) => pasosOtroServicio(a, "", undefined, ctx), [ctx]);
+  // «¿Manejo conjunto o pasa a su cargo?» primero (Ángel, 4 dic); el manejo conjunto sigue igual.
+  const pasos = useCallback(
+    (a: Respuestas) => [
+      pasoCargoOtroServicio(conjunto),
+      ...(a.cargo === "conjunto" ? pasosOtroServicio(a, "", "cargo", ctx) : []),
+    ],
+    [ctx, conjunto],
+  );
   return (
     <ConHecho
       estanciaId={p.estanciaId}
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
-          titulo={() => "Pasa a otro servicio"}
+          titulo={(a) => (a.cargo === "conjunto" ? "Manejo conjunto" : "Otro servicio")}
           resuelto={<Resuelto p={p} />}
           iconoResuelto="edificio"
           pasos={pasos}
-          textoConfirmar={(a) => `Pasar a ${valor(a, "os") ?? "otro servicio"}`}
+          // Distinto del renglón «Manejo conjunto con · X» del resumen (no comparten nombre).
+          textoConfirmar={() => "Guardar manejo conjunto"}
           abajoDelResumen={(a) => {
             const libre = liberaCama(a, ctx);
             return (
               <>
                 <EstadoResumen
                   color="amarillo"
-                  titulo={`Queda a cargo de ${valor(a, "os") ?? "otro servicio"} · en evolución`}
-                  detalle="Cada día pedirá «Actualizar hoy»: qué pasó y qué dijo el otro servicio."
+                  titulo={`Manejo conjunto · ${valor(a, "os") ?? "otro servicio"}`}
+                  detalle="Sigue en el censo con la marca; no impide «Dar de alta». Cada día pedirá «Actualizar hoy»."
                 />
                 {libre ? (
                   <EstadoResumen
@@ -887,12 +914,17 @@ export function EmbudoOtroServicio({
               </>
             );
           }}
-          alGuardar={async (a) => {
+          alGuardar={async (a, inmediata) => {
+            // «Pasa a su cargo»: el egreso por cambio de servicio, con el tipo ya elegido.
+            if (inmediata?.valor === "pasa") {
+              router.replace(rutaPasaASuCargo(p.estanciaId, conjunto));
+              return { ok: true };
+            }
             const plan = planOtroServicio(a);
             const r = await otroServicioAccion(p.estanciaId, plan);
             if (r.ok)
               listo({
-                titulo: `Pasa a ${valor(a, "os")}`,
+                titulo: `Manejo conjunto · ${valor(a, "os")}`,
                 detalle: [
                   p.nombre,
                   (valor(a, "om") ?? "").toLowerCase(),

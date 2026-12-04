@@ -10,7 +10,7 @@ import {
   ErrorCenso,
   fijarEsperaCama,
   ingresarPaciente,
-  marcarACargoDeOtroServicio,
+  iniciarManejoConjunto,
   marcarCirugiaMayor,
   marcarSalidaOperado,
   pendientesDeDiagnostico,
@@ -211,8 +211,13 @@ export async function confirmarIngreso(entrada: {
       const k = claveAccion(a);
       if (hechos.has(k)) continue;
       switch (a.tipo) {
-        case "a_cargo":
-          await marcarACargoDeOtroServicio(cliente, estanciaId, a.motivo, a.servicio ?? undefined);
+        case "manejo_conjunto":
+          // Interconsulta (0556): la marca, origen «ingreso» (el estado lo decidió el ingreso).
+          await iniciarManejoConjunto(cliente, estanciaId, {
+            servicio: a.servicio,
+            motivo: a.motivo ?? undefined,
+            origen: "ingreso",
+          });
           break;
         case "salida": {
           // Ya marcada (reintento): no se repite.

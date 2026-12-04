@@ -61,6 +61,7 @@ import {
   type AlertaLab,
   type EstudioLab,
   type TipoPendiente,
+  textoManejoConjunto,
 } from "@/lib/dominio/censo";
 import {
   crearPendienteAccion,
@@ -108,6 +109,7 @@ import {
   TarjetaAltaIniciada,
   useDarDeAltaALaVista,
 } from "./DarDeAlta";
+import { TarjetaManejoConjunto } from "./ManejoConjunto";
 import {
   AlertasEnLinea,
   BotonSiguientePaso,
@@ -844,6 +846,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             </div>
           ) : null}
           {p.alta_iniciada ? <TarjetaAltaIniciada p={p} alta={p.alta_iniciada} /> : null}
+          {p.manejo_conjunto ? <TarjetaManejoConjunto p={p} conjunto={p.manejo_conjunto} /> : null}
           <AccionesFicha
             p={p}
             egresarEsPrincipal={paso.accion === "egresar"}
@@ -1122,14 +1125,14 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     href={`/censo/${p.estancia_id}/otro-servicio`}
                     icono="edificio"
                     color="morado"
-                    titulo="Pasa a otro servicio / manejo conjunto"
+                    titulo="Otro servicio"
                     detalle={
-                      p.a_cargo_otro_servicio
-                        ? `Ahora: ${p.a_cargo_otro_servicio.servicio ?? "Otro servicio"} · ${p.a_cargo_otro_servicio.motivo}`
-                        : "Servicio, motivo y cama"
+                      p.manejo_conjunto
+                        ? `Ahora: ${textoManejoConjunto(p.manejo_conjunto)}`
+                        : "¿Manejo conjunto o pasa a su cargo?"
                     }
                   />
-                  {p.a_cargo_otro_servicio || camaAjena(p) ? (
+                  {p.manejo_conjunto || camaAjena(p) ? (
                     <FilaAccion
                       href={`/censo/${p.estancia_id}/regresa`}
                       icono="entrar"

@@ -115,6 +115,7 @@ import {
   conciliarConocido,
   familiarParecido,
   conocerPaciente,
+  precargadosAlConocer,
   esReingreso,
   nombreDe,
   soltarConocido,
@@ -152,7 +153,12 @@ import {
   textoEsperaCamaIngreso,
 } from "./flujo-ingreso";
 import { DetalleEspera } from "@/componentes/censo/LugarEspera";
-import { LARGO_MAXIMO_CAMA, NOMBRE_LUGAR_ESPERA, type LugarEspera } from "@/lib/dominio/censo";
+import {
+  LARGO_MAXIMO_CAMA,
+  NOMBRE_LUGAR_ESPERA,
+  OPCIONES_CARGO,
+  type LugarEspera,
+} from "@/lib/dominio/censo";
 import {
   AtajosFecha,
   CapturaBateria,
@@ -1003,7 +1009,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                       onClick={() =>
                         elegir((x) => conocerPaciente(x, c), undefined, {
                           limpiar: [],
-                          marcar: ["agregado", "nombre"],
+                          marcar: ["agregado", "nombre", ...precargadosAlConocer(d, c)],
                         })
                       }
                     />
@@ -1350,7 +1356,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                       elegir(
                         (x) => conocerPaciente(x, parecido, x.agregado.toUpperCase()),
                         undefined,
-                        { limpiar: [], marcar: ["nombre"] },
+                        { limpiar: [], marcar: ["nombre", ...precargadosAlConocer(d, parecido)] },
                       )
                     }
                   />
@@ -1626,11 +1632,83 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           ),
         };
       }
+      case "cargo":
+        // Ángel, 4 dic: ¿pasa a cargo de Ortopedia o es interconsulta (manejo conjunto)?
+        return {
+          seccion: "Otro servicio",
+          pregunta: "¿Quién lo lleva?",
+          ayuda: `Viene de ${d.servicio ?? "otro servicio"}.`,
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="A cargo de">
+              {OPCIONES_CARGO.map((o) => (
+                <OpcionEmbudo
+                  key={o.valor}
+                  id={`o-cargo-${o.valor}`}
+                  titulo={o.titulo}
+                  descripcion={
+                    o.valor === "conjunto"
+                      ? `Sigue a cargo de ${d.servicio ?? "ellos"}; Ortopedia lo valora y lo resuelve`
+                      : o.descripcion
+                  }
+                  icono={o.valor === "ortopedia" ? "entrar" : "personas"}
+                  color={o.valor === "ortopedia" ? "azul" : "morado"}
+                  seleccionada={d.cargo === o.valor}
+                  onClick={() =>
+                    elegir((x) => ({
+                      ...x,
+                      cargo: o.valor,
+                      camaQueda: o.valor === "ortopedia" ? x.camaQueda : null,
+                      motivoOtro: o.valor === "conjunto" ? x.motivoOtro : null,
+                    }))
+                  }
+                />
+              ))}
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      case "camaQueda": {
+        const suya = d.camaOtro && d.camaOtro !== "nose" ? d.camaOtro : null;
+        return {
+          seccion: "Cama",
+          pregunta: "¿Se queda en su cama o cama nueva?",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Cama">
+              <OpcionEmbudo
+                id="o-camaqueda-misma"
+                titulo="Se queda en su cama"
+                descripcion={
+                  suya
+                    ? `Sigue en la ${suya} de ${d.servicio ?? "ese servicio"}`
+                    : "Sin anotar todavía"
+                }
+                icono="cama"
+                color="azul"
+                etiqueta="Sugerido"
+                seleccionada={d.camaQueda === "misma"}
+                onClick={() => elegir((x) => ({ ...x, camaQueda: "misma", cama: null }))}
+              />
+              <OpcionEmbudo
+                id="o-camaqueda-nueva"
+                titulo="Cama nueva de Ortopedia"
+                descripcion={
+                  datos.camasLibres.length
+                    ? `${datos.camasLibres.length} libres ahora`
+                    : "Escríbela en el siguiente paso"
+                }
+                icono="entrar"
+                color="verde"
+                seleccionada={d.camaQueda === "nueva"}
+                onClick={() => elegir((x) => ({ ...x, camaQueda: "nueva" }))}
+              />
+            </GrupoOpcionesEmbudo>
+          ),
+        };
+      }
       case "motivoOtro":
         return {
           seccion: "Otro servicio",
-          pregunta: "¿Por qué sigue a cargo de ese servicio?",
-          ayuda: "Queda en evolución y pedirá una actualización diaria.",
+          pregunta: "¿Por qué está con ese servicio?",
+          ayuda: "Manejo conjunto: pedirá una actualización diaria.",
           contenido: (
             <GrupoOpcionesEmbudo etiqueta="Motivos">
               {MOTIVOS_OTRO_SERVICIO.map((m) => (
@@ -1773,41 +1851,44 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   return null;
                 }}
               />
-              <GrupoOpcionesEmbudo titulo="¿No hay cama?" etiqueta="Espera cama">
-                {/* «Espera cama» y dónde (0410): un toque elige el lugar; posquirúrgico, recuperación primero. */}
-                {(d.via === "posquirurgico"
-                  ? (["recuperacion", "urgencias", "otro"] as const)
-                  : (["urgencias", "recuperacion", "otro"] as const)
-                ).map((l: LugarEspera, i) => (
-                  <OpcionEmbudo
-                    key={l}
-                    id={i === 0 ? "o-cama-espera" : `o-cama-espera-${l}`}
-                    data-lugar-espera={l}
-                    titulo={
-                      l === "otro"
-                        ? "Espera cama en otro lugar"
-                        : `Espera cama en ${NOMBRE_LUGAR_ESPERA[l].toLowerCase()}`
-                    }
-                    descripcion={
-                      i === 0
-                        ? `Cuenta sus horas en ${NOMBRE_LUGAR_ESPERA[l].toLowerCase()} hasta que tenga cama`
-                        : undefined
-                    }
-                    icono="reloj-arena"
-                    color="naranja"
-                    tamano={i === 0 ? "normal" : "chica"}
-                    seleccionada={d.cama === "espera" && lugarEsperaDe(d) === l}
-                    onClick={() =>
-                      elegir((x) => ({
-                        ...x,
-                        cama: "espera",
-                        esperaLugar: l,
-                        esperaDetalle: lugarEsperaDe(x) === l ? x.esperaDetalle : null,
-                      }))
-                    }
-                  />
-                ))}
-              </GrupoOpcionesEmbudo>
+              {/* De otro servicio a una cama nueva de Ortopedia: ya tiene la suya, no espera cama. */}
+              {d.via === "otro_servicio" ? null : (
+                <GrupoOpcionesEmbudo titulo="¿No hay cama?" etiqueta="Espera cama">
+                  {/* «Espera cama» y dónde (0410): un toque elige el lugar; posquirúrgico, recuperación primero. */}
+                  {(d.via === "posquirurgico"
+                    ? (["recuperacion", "urgencias", "otro"] as const)
+                    : (["urgencias", "recuperacion", "otro"] as const)
+                  ).map((l: LugarEspera, i) => (
+                    <OpcionEmbudo
+                      key={l}
+                      id={i === 0 ? "o-cama-espera" : `o-cama-espera-${l}`}
+                      data-lugar-espera={l}
+                      titulo={
+                        l === "otro"
+                          ? "Espera cama en otro lugar"
+                          : `Espera cama en ${NOMBRE_LUGAR_ESPERA[l].toLowerCase()}`
+                      }
+                      descripcion={
+                        i === 0
+                          ? `Cuenta sus horas en ${NOMBRE_LUGAR_ESPERA[l].toLowerCase()} hasta que tenga cama`
+                          : undefined
+                      }
+                      icono="reloj-arena"
+                      color="naranja"
+                      tamano={i === 0 ? "normal" : "chica"}
+                      seleccionada={d.cama === "espera" && lugarEsperaDe(d) === l}
+                      onClick={() =>
+                        elegir((x) => ({
+                          ...x,
+                          cama: "espera",
+                          esperaLugar: l,
+                          esperaDetalle: lugarEsperaDe(x) === l ? x.esperaDetalle : null,
+                        }))
+                      }
+                    />
+                  ))}
+                </GrupoOpcionesEmbudo>
+              )}
             </>
           ),
           pie: camaEscrita.trim() ? (
@@ -3130,11 +3211,38 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               />
               <FilaResumen
                 id="s-camaotro"
-                clave="Cama"
+                clave={`Cama en ${d.servicio ?? "el otro servicio"}`}
                 valor={d.camaOtro && d.camaOtro !== "nose" ? d.camaOtro : "Sin anotar"}
                 onClick={editar("camaOtro")}
               />
-              {d.preq !== "si" ? (
+              <FilaResumen
+                id="s-cargo"
+                clave="Lo lleva"
+                valor={
+                  d.cargo === "ortopedia"
+                    ? "Ortopedia"
+                    : d.cargo === "conjunto"
+                      ? `Manejo conjunto con ${d.servicio ?? "otro servicio"}`
+                      : "—"
+                }
+                etiqueta={pendiente(!d.cargo)}
+                onClick={editar("cargo")}
+              />
+              {d.cargo === "ortopedia" ? (
+                <FilaResumen
+                  id="s-camaqueda"
+                  clave="Cama de Ortopedia"
+                  valor={
+                    d.camaQueda === "nueva"
+                      ? (d.cama ?? "—")
+                      : d.camaQueda === "misma"
+                        ? "Se queda en su cama"
+                        : "—"
+                  }
+                  onClick={editar("camaQueda")}
+                />
+              ) : null}
+              {d.cargo === "conjunto" && d.preq !== "si" ? (
                 <FilaResumen
                   id="s-motivootro"
                   clave="Motivo"
@@ -3559,7 +3667,9 @@ function descripcionConocido(c: PacienteConocido): string {
   return [
     c.agregado,
     [sexo, edad !== null ? `${edad} años` : null].filter(Boolean).join(", ") || null,
-    c.egresoEn ? `egresó el ${fechaCorta(c.egresoEn)}` : "sin egresos del servicio",
+    c.egresoEn
+      ? `egresó el ${fechaCorta(c.egresoEn)}${c.vuelta ? ` · pasó a ${c.vuelta.servicio}` : ""}`
+      : "sin egresos del servicio",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -3578,6 +3688,7 @@ function conocidosDe(r: PacientePorNss & { nss: string }): PacienteConocido[] {
             fechaNacimiento: p.fechaNacimiento,
             egresoEn: p.egresoEn,
             dias: p.dias,
+            vuelta: p.vuelta,
           },
         ]
       : [],
