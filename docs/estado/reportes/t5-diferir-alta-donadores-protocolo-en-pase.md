@@ -183,3 +183,22 @@ Además pasaron en corridas aparte, con capturas (`CAPTURAS_T5=1`).
 La e2e completa reescribe capturas de `m1-reingreso` y `m2-reingreso-familia`. Se restauraron.
 
 `origin/foundation` no tenía commits nuevos al cerrar, así que no hubo nada que fusionar.
+
+## Arreglo tras el CI del PR 45 (`pase-de-visita.spec.ts:185`)
+
+**Qué pasaba.** Al deslizar con el dedo en el pase, a veces la tarjeta regresaba sola al paciente
+de antes.
+
+**Causa.** Una lectura fresca (`router.refresh` tras «Hecho») podía llegar entre el deslizamiento y
+el momento en que React pinta el índice nuevo. Al llegar, el carril se volvía a centrar con el
+índice viejo. Es un defecto real para el usuario, no solo de la prueba. Con t5, esa lectura llega en
+otro momento y en el CI la carrera se volvió fija.
+
+**Arreglo** (`PaseDeVisita.tsx`): el índice del carril se guarda al instante, al deslizar y en
+`irA`. Así, una lectura que llegue después centra en el paciente correcto. La prueba no cambió.
+
+**Comprobación.**
+- Reproducido aquí con la CPU frenada 8× (Chromium de `playwright install`, `CI=1`): fallaba igual
+  que en el CI. Con el arreglo pasó 3 de 3.
+- `pase-de-visita` más la spec de t5, en modo CI con 2 procesos: 17 de 17, dos veces seguidas y sin
+  reintentos.

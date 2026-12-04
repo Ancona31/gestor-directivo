@@ -220,9 +220,14 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
 
   // ── Galería del teléfono ──
   const carril = useRef<HTMLDivElement>(null);
+  // Dónde está (o va) el carril, al instante: no espera a que React pinte el índice nuevo. Una
+  // lectura fresca (router.refresh) que llega entre el deslizamiento y ese pintado recolocaba el
+  // carril en el paciente de antes: la tarjeta regresaba sola bajo el dedo.
+  const indiceRef = useRef(indice);
   const irA = useCallback(
     (n: number, instantaneo = false) => {
       const destino = Math.max(0, Math.min(lista.length, n));
+      indiceRef.current = destino;
       setIndice(destino);
       const c = carril.current;
       const el = c?.children[destino] as HTMLElement | undefined;
@@ -236,7 +241,6 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
     [lista.length, reducido],
   );
   // Al montar la galería (o cambiar de lista), se coloca en el paciente actual sin animar.
-  const indiceRef = useRef(indice);
   useEffect(() => {
     indiceRef.current = indice;
   }, [indice]);
@@ -265,6 +269,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
           mejor = n;
         }
       }
+      indiceRef.current = mejor;
       setIndice((i) => (i === mejor ? i : mejor));
     };
     const alDesplazar = () => {
