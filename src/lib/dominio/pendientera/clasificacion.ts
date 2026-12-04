@@ -106,7 +106,7 @@ export function tituloDeClase(clase: string, n: number, unaSola?: string): strin
 }
 
 const VERBO =
-  /^(Imprimir|Pedir|Solicitar|Recabar|Revisar|Tomar|Transfundir|Anotar|Escribir|Preguntar|Esperar|Entregar|Egresar|Marcar|Actualizar|Completar|Programar|¿)/;
+  /^(Imprimir|Pedir|Solicitar|Recabar|Revisar|Confirmar|Tomar|Transfundir|Anotar|Escribir|Preguntar|Esperar|Entregar|Egresar|Marcar|Actualizar|Completar|Programar|¿)/;
 
 /** «Valoración preoperatoria (VPO)» → «Pedir valoración preoperatoria (VPO)». */
 export function enVerbo(texto: string, verbo = "Pedir"): string {

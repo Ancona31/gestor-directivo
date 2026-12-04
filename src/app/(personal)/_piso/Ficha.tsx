@@ -54,6 +54,9 @@ import {
   pelotaDelPaciente,
   totalDePelota,
   valoracionesAntiguas,
+  accionProtocolo,
+  iniciarProtocoloALaVista,
+  TITULO_ACCION_PROTOCOLO,
   type RenglonHistorial,
   type AlertaLab,
   type EstudioLab,
@@ -1010,7 +1013,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
           >
             <span className="flex-1 text-encabezado font-semibold text-texto">Más</span>
             <span className="truncate text-pie text-texto-secundario">
-              alta voluntaria, grave, cama, valoraciones, datos
+              protocolo, alta voluntaria, grave, cama, valoraciones, datos
             </span>
             <Icono
               nombre="chevron-derecha"
@@ -1027,6 +1030,19 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             {mas ? (
               <>
                 <Lista titulo="Acciones">
+                  {/* «Iniciar protocolo quirúrgico» o «Volver a pedir el protocolo» (0510): lo que
+                      falta o venció; lo ya pedido no se duplica. */}
+                  <FilaAccion
+                    href={`/censo/${p.estancia_id}/iniciar-protocolo`}
+                    icono="tijeras"
+                    color="azul"
+                    titulo={TITULO_ACCION_PROTOCOLO[accionProtocolo(p)]}
+                    detalle={
+                      accionProtocolo(p) === "iniciar"
+                        ? "Laboratorios, ECG, tele de tórax, radiografía y valoraciones"
+                        : "Lo que falta o venció · sin duplicar lo pedido"
+                    }
+                  />
                   {/* Formatos imprimibles (0391): emitir sin pendiente o reimprimir. */}
                   <FilaLista
                     icono="imprimir"
@@ -1342,6 +1358,18 @@ function AccionesFicha({
               : "grid-cols-1",
       )}
     >
+      {iniciarProtocoloALaVista(p) ? (
+        // El infectado que no mejora (Ángel, t3): en evolución y sin protocolo, a un toque.
+        <EnlaceTransicion
+          href={`/censo/${p.estancia_id}/iniciar-protocolo`}
+          transicion="presentar"
+          data-accion-ficha="iniciar-protocolo"
+          className={clases(estilo, "col-span-full flex-row gap-2")}
+        >
+          <Icono nombre="tijeras" tamano={18} grosor={2.2} />
+          {TITULO_ACCION_PROTOCOLO.iniciar}
+        </EnlaceTransicion>
+      ) : null}
       {/* Ronda del 2-dic (punto 15): a la vista y a un toque, no al final de la lista. */}
       <button type="button" data-agregar-pendiente="" onClick={alAgregar} className={estilo}>
         <Icono nombre="mas" tamano={18} grosor={2.4} />

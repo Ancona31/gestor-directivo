@@ -68,7 +68,8 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
   otra_unidad: "Envío o interconsulta a otra unidad",
   hoja_quirurgica: "Imprimir hoja quirúrgica",
   consentimiento: "Consentimiento informado",
-  material_osteosintesis: "Material de osteosíntesis",
+  // «Pedir material de síntesis tiene que generar: imprimir la solicitud y entregarla» (Ángel, t3).
+  material_osteosintesis: "Pedir material de osteosíntesis",
   // Lo que pidió un valorador (0460): estudio de gabinete o especial, y esperar a que mejore.
   estudio_gabinete: "Estudio de gabinete",
   en_condiciones: "Revisar si ya está en condiciones",
@@ -77,8 +78,8 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
 /**
  * Pendientes rápidos de «Agregar pendiente» y de la burbuja, del más frecuente al menos (decisión 4
  * del 3 dic): uno por cada formato, para que todo lo que se pide tenga su hoja y su final, más
- * Donadores y Curación (sin formato: se cierran con nota). Los primeros `RAPIDOS_A_LA_VISTA` caben
- * sin desplazar en el teléfono; el resto, tras «Más».
+ * Donadores y Curación (sin formato propio: se cierran con nota). Los primeros `RAPIDOS_A_LA_VISTA` caben sin desplazar en el teléfono; el resto, tras «Más». El
+ * material de osteosíntesis va a la vista (t3: Ángel no lo encontraba tras «Más»).
  */
 export const PENDIENTES_RAPIDOS: readonly TipoPendiente[] = [
   "actualizar_labs",
@@ -87,13 +88,13 @@ export const PENDIENTES_RAPIDOS: readonly TipoPendiente[] = [
   "interconsulta",
   "transfundir",
   "curacion",
+  "material_osteosintesis",
   "hoja_quirurgica",
   "consentimiento",
-  "material_osteosintesis",
   "otra_unidad",
   "donadores",
 ];
-export const RAPIDOS_A_LA_VISTA = 6;
+export const RAPIDOS_A_LA_VISTA = 7;
 
 /** Texto corto del rápido (el chip): «Laboratorios», «Estudio de imagen»… */
 export const ETIQUETA_RAPIDO: Partial<Record<TipoPendiente, string>> = {
@@ -184,6 +185,8 @@ export function textoBasePendiente(p: {
       p.tipo === "otra_unidad" ||
       p.tipo === "rx_control" ||
       p.tipo === "estudio_gabinete" ||
+      // El material que se pidió (texto libre de «Iniciar protocolo quirúrgico» o de la ficha).
+      p.tipo === "material_osteosintesis" ||
       // Lo que se pidió con la Hb posquirúrgica (ingreso, ronda del 2-dic).
       p.tipo === "hb_posquirurgica")
   ) {
