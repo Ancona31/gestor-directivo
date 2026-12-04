@@ -1,7 +1,8 @@
 # v3 · Cierre del flujo de valoraciones (entregas 5, 6 y 7)
 
-Rama local `v3-valoraciones-cierre`, con `origin/foundation` integrada al final (`434da98`, las
-secciones plegadas de s1, en `849cef1`). Sin push ni PR. Solo datos ficticios. Quirófano sin tocar;
+Rama local `v3-valoraciones-cierre`, con `origin/foundation` integrada dos veces: `434da98` (las
+secciones plegadas de s1, en `849cef1`) y `e817676` (el pase de visita de p2, 0480, en `404397f`).
+Sin push ni PR. Solo datos ficticios. Quirófano sin tocar;
 nada se integra con PHEDS ni con otro sistema del IMSS.
 
 Referencias: §10 de `docs/propuestas/flujo-valoraciones-preoperatorias.md` (entregas 5–7),
@@ -133,20 +134,36 @@ tras corrida 10: no candidato sin su pregunta 0 · preguntas de jefatura sin dec
 | Aviso de 30 días → «Pedir revaloración» | 1 (y 1 para «Deshacer») | nada |
 | «Ya está en condiciones de revalorar» | 1 opción dentro de «Actualizar hoy» | nada |
 
-## Resultados de la verificación (árbol final, con foundation integrada)
+## Conciliación con el pase de visita (p2, foundation `e817676`)
+
+- `HoyEnElPiso.tsx` y `hoy/page.tsx` se fusionaron solos: conviven el botón «Pase», «Continuar en
+  la X» y la línea del jefe con «Les falta algo» por pelota y las valoraciones atoradas del jefe.
+- **El gancho `pelotaDe()` del pase ya no devuelve null:** usa `pelotaDelPaciente`. Si el siguiente
+  movimiento no es nuestro, la franja de la tarjeta dice quién lo tiene («Esperando
+  interconsultante · Lo tiene Cardiología · 3 días»; la jefatura en naranja, los demás en gris); si
+  nos toca, cae a «Le falta» como antes. El grave manda sobre la pelota. `PacientePase` acepta
+  `programar` y `cirugia` opcionales; `franjaDe(p, ahora)` recibe la hora de la lectura. Prueba en
+  `pase.test.ts`.
+- `resumenGuardia` recibe `pase` opcional: el árbol fusionado ya lo pasa; nada que cambiar aquí.
+- Demo: `corrida=10`. Las migraciones 0467–0470 no se renumeran (van a staging con 0480).
+
+## Resultados de la verificación (árbol final, con foundation `e817676` integrada)
 
 | Comando | Resultado |
 |---|---|
 | `npm run lint` | ✓ |
 | `npm run tipos` | ✓ |
-| `npm run pruebas` | ✓ 1160 pruebas |
+| `npm run pruebas` | ✓ 108 archivos, 1180 pruebas |
 | `npm run build` | ✓ |
-| `npm run verificar` y `npm run formato:verificar` | ✓ |
-| `BD_LOCAL=v3_valoraciones npm run bd:todo` | ✓ 97 de 97 (incluye `467_valoracion_cierre.sql`) |
-| `npm run supabase:probar` (stack propio, base 57322, recién reiniciado) | ✓ 97 de 97 |
+| `npm run formato:verificar` | ✓ |
+| `BD_LOCAL=v3_valoraciones npm run bd:todo` | ✓ 98 de 98 (incluye `467_valoracion_cierre.sql` y `480_pase_de_visita.sql`) |
+| `npm run supabase:probar` (stack propio, base 57322, `reiniciar` antes) | ✓ 98 de 98 |
 | `scripts/probar-demo.sh` (corrida 10) | ✓ siembra, resiembra y retira |
 | `scripts/bd-reloj.sh "07:05" "23:55"` | ✓ las dos horas |
-| e2e completo, Chromium, `--trace off` | 351 ✓, 2 ✗, 126 omitidas. ✗ `lector-configurando` (intermitente: pasa al repetirlo, no se tocó) y ✗ `valoracion-cierre` (la prueba: columna `nombre_completo` y la cabecera de la ficha da la pelota más urgente, «Nos toca»; el renglón de la VPO dice «Lo tiene Medicina interna»). Corregida la prueba, las dos pasan |
+| e2e completo, Chromium, `--trace off` | ✓ 357, 126 omitidas, 0 fallas |
+
+Antes de esta fusión (árbol `849cef1`) la e2e completa dio 351 ✓ y 2 ✗: `lector-configurando`
+(intermitente; pasa al repetirlo) y `valoracion-cierre` (error de la prueba, corregido en `8c2e94d`).
 | `e2e/valoracion-cierre.spec.ts` con `CAPTURAS_V3=1` | ✓ 4 de 4 (390 y 1280) |
 | Ensayo de staging (arriba) | ✓ |
 
