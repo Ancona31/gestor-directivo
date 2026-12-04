@@ -13,6 +13,8 @@ import type { PacienteDelPiso, PendienteDelPiso } from "./tipos";
 
 export type FilaParaModo = FilaCenso & { siguientePaso: SiguientePaso };
 
+/** Estados del tramo prequirúrgico (antes de programar). */
+const EN_PROTOCOLO: ReadonlySet<string> = new Set(["recien_ingresado", "listo_para_programar"]);
 const POR_EGRESAR = new Set(["prealta", "listo_para_alta", "alta_demorada"]);
 
 /** «labs_tomados» es el segundo tiempo de los prequirúrgicos: no cuenta dos veces. */
@@ -82,7 +84,10 @@ export function pacienteParaModo(
     fuera: Boolean(p.fuera),
     camaAjena: camaAjena(p),
     // Quirúrgico sin operar con piezas del protocolo abiertas: lo que le falta para estar listo.
-    noListo: !operado && p.requiere_protocolo !== false && piezas.size > 0,
+    // El operado que vuelve a protocolo («Iniciar protocolo quirúrgico» para reintervenirlo, 0510)
+    // también: está otra vez en el tramo prequirúrgico.
+    noListo:
+      (!operado || EN_PROTOCOLO.has(p.estado)) && p.requiere_protocolo !== false && piezas.size > 0,
     faltan: piezas.size,
     porEgresar: POR_EGRESAR.has(p.estado),
     operado,

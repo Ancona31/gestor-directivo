@@ -27,6 +27,11 @@ import type {
   VigilarEntrega,
 } from "@/lib/dominio/censo";
 import type { MotivoDetencion, MotivoSemaforo } from "@/lib/dominio/censo";
+import {
+  propuestaDesdeBase,
+  type ProtocoloPropuesto,
+  type RenglonTipo,
+} from "@/lib/dominio/censo/protocolo-inicio";
 import { ErrorCenso, errorCenso } from "./errores";
 
 type FuncionesApp = Database["app"]["Functions"];
@@ -1719,4 +1724,58 @@ export async function quitarDetencion(
   detencionId: string,
 ): Promise<void> {
   await llamar(cliente, "fn_quitar_detencion", { p_detencion: detencionId });
+}
+
+// ── «Iniciar protocolo quirúrgico» (0510) ────────────────────────────────────────
+/** La propuesta: cada renglón del protocolo con lo que ya tiene el paciente. */
+export async function leerProtocoloPropuesto(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<ProtocoloPropuesto> {
+  return propuestaDesdeBase(
+    await llamar(cliente, "fn_protocolo_propuesto", { p_estancia: estanciaId }),
+  );
+}
+
+/** Nacen los marcados en su primer tiempo; idempotente por clave (doble toque). */
+export async function iniciarProtocolo(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: { tipos: readonly RenglonTipo[]; material?: string; clave?: string },
+): Promise<{ inicioId: string; pedidos: string[]; omitidos: string[]; estado: EstadoEstancia }> {
+  const r = (await llamar(
+    cliente,
+    "fn_iniciar_protocolo",
+    sinVacios({
+      p_estancia: estanciaId,
+      p_tipos: [...d.tipos],
+      p_material: d.material,
+      p_clave: d.clave,
+    }),
+  )) as unknown as {
+    inicio_id: string;
+    pedidos?: string[];
+    omitidos?: string[];
+    estado: EstadoEstancia;
+  };
+  return {
+    inicioId: r.inicio_id,
+    pedidos: r.pedidos ?? [],
+    omitidos: r.omitidos ?? [],
+    estado: r.estado,
+  };
+}
+
+/** «Deshacer» (10 min, quien lo inició o el jefe): lo ya pedido se queda. */
+export async function deshacerInicioProtocolo(
+  cliente: ClienteSupabase,
+  inicioId: string,
+): Promise<{ cancelados: number; quedan: number }> {
+  const r = (await llamar(cliente, "fn_deshacer_inicio_protocolo", {
+    p_inicio: inicioId,
+  })) as unknown as {
+    cancelados?: number;
+    quedan?: string[];
+  };
+  return { cancelados: r.cancelados ?? 0, quedan: r.quedan?.length ?? 0 };
 }

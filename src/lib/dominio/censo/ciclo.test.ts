@@ -121,7 +121,12 @@ describe("pendientes de solicitud (0401)", () => {
     );
     expect(
       textoPendiente({ tipo: "material_osteosintesis", descripcion: null, solicitud: impresa }),
-    ).toBe("Material: en espera de autorización o surtido");
+    ).toBe("Confirmar que llegó el material");
+    // Lo que se pidió con texto libre (t3): se lee en los dos tiempos.
+    expect(
+      textoPendiente({ tipo: "material_osteosintesis", descripcion: "Placa DCP", solicitud: null }),
+    ).toBe("Pedir material de osteosíntesis: Placa DCP");
+    expect(CICLO_DE_SOLICITUD.material_osteosintesis!.confirmar).toBe("Ya llegó el material");
     expect(
       textoPendiente({ tipo: "interconsulta", descripcion: "Hematología", solicitud: impresa }),
     ).toBe("Revisar si ya contestó la interconsulta: Hematología");

@@ -36,6 +36,8 @@ export interface CicloDeSolicitud {
   /** Texto del segundo tiempo (el primero es la etiqueta de siempre). */
   recabar: string;
   cierre: CierreSolicitud;
+  /** Botón del segundo tiempo cuando no es «Ya está» (queda como nota del cierre). */
+  confirmar?: string;
 }
 
 /**
@@ -102,10 +104,12 @@ export const CICLO_DE_SOLICITUD: Partial<Record<TipoPendiente, CicloDeSolicitud>
     recabar: "Recabar firma del consentimiento",
     cierre: "ya_esta",
   },
+  // Ángel (t3): «imprimir la solicitud y entregarla»; después, confirmar que llegó.
   material_osteosintesis: {
     formato: "material",
-    recabar: "Material: en espera de autorización o surtido",
+    recabar: "Confirmar que llegó el material",
     cierre: "ya_esta",
+    confirmar: "Ya llegó el material",
   },
 };
 
