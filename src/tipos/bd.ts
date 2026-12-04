@@ -34,8 +34,39 @@ export type Database = {
 "agregado_valido":
 { Args: { "t": string }; Returns: boolean
                            },
+"al_corriente":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
+                           },
+"alta_aplicar_fecha":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_fecha": string,"p_hoy": string,"p_zona": string }; Returns: Database["public"]['Tables']["estancias"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "estancias"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"alta_bloqueos":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
+                           },
 "alta_demorada_desde":
 { Args: { "p_ahora": string,"p_desde": string,"p_estado": Database["public"]['Enums']["estado_estancia"],"p_horas": number,"p_prealta_hasta": string }; Returns: string
+                           },
+"alta_fecha_pedida":
+{ Args: { "p_dias": number,"p_fecha": string,"p_hoy": string }; Returns: string
+                           },
+"alta_iniciada_json":
+{ Args: { "a": Omit<Database["public"]['Tables']["altas_iniciadas"]['Row'], Database["public"]['Tables']["altas_iniciadas"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_hoy": string }; Returns: Json
+                           },
+"alta_tomar":
+{ Args: { "p_alta": string }; Returns: Database["public"]['Tables']["altas_iniciadas"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "altas_iniciadas"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"altas_iniciadas_vigentes":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "ambito":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -515,6 +546,12 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_cambiar_fecha_alta":
+{ Args: { "p_alta": string,"p_dias"?: number,"p_fecha"?: string }; Returns: Json
+                           },
+"fn_cancelar_alta":
+{ Args: { "p_alta": string }; Returns: Json
+                           },
 "fn_cancelar_pendiente":
 { Args: { "p_motivo"?: string,"p_pendiente": string }; Returns: Database["public"]['Tables']["pendientes"]['Row']
                           SetofOptions: {
@@ -620,6 +657,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_dar_de_alta":
+{ Args: { "p_clave"?: string,"p_dias"?: number,"p_estancia": string,"p_fecha"?: string }; Returns: Json
+                           },
 "fn_datos_formato":
 { Args: { "p_estancia": string }; Returns: Json
                            },
@@ -1232,6 +1272,9 @@ export type Database = {
                            },
 "impreso_filas_valido":
 { Args: { "p": Json }; Returns: boolean
+                           },
+"inicio_dia_alta":
+{ Args: { "p_fecha": string,"p_zona": string }; Returns: string
                            },
 "inicio_entrega":
 { Args: { "p_corte": string,"p_servicio": string }; Returns: string
@@ -2038,6 +2081,62 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "adjuntos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"altas_iniciadas": {
+                  Row: {
+                    "actualizado_en": string,"cancelada_en": string | null,"cancelada_por": string | null,"clave_idempotencia": string | null,"creado_en": string,"estado_manual_previo": boolean,"estado_motivo_previo": string | null,"estado_previo": Database["public"]['Enums']["estado_estancia"],"estancia_id": string,"fecha": string,"fecha_cambiada_en": string | null,"fecha_cambiada_por": string | null,"id": string,"iniciada_en": string,"iniciada_por": string,"servicio_id": string,"terminada_como": string | null,"terminada_en": string | null,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"cancelada_en"?: string | null,"cancelada_por"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"estado_manual_previo": boolean,"estado_motivo_previo"?: string | null,"estado_previo": Database["public"]['Enums']["estado_estancia"],"estancia_id": string,"fecha": string,"fecha_cambiada_en"?: string | null,"fecha_cambiada_por"?: string | null,"id"?: string,"iniciada_en"?: string,"iniciada_por": string,"servicio_id": string,"terminada_como"?: string | null,"terminada_en"?: string | null,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"cancelada_en"?: string | null,"cancelada_por"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"estado_manual_previo"?: boolean,"estado_motivo_previo"?: string | null,"estado_previo"?: Database["public"]['Enums']["estado_estancia"],"estancia_id"?: string,"fecha"?: string,"fecha_cambiada_en"?: string | null,"fecha_cambiada_por"?: string | null,"id"?: string,"iniciada_en"?: string,"iniciada_por"?: string,"servicio_id"?: string,"terminada_como"?: string | null,"terminada_en"?: string | null,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "altas_iniciadas_cancelada_por_servicio_id_fkey"
+      columns: ["cancelada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "altas_iniciadas_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "altas_iniciadas_fecha_cambiada_por_servicio_id_fkey"
+      columns: ["fecha_cambiada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "altas_iniciadas_iniciada_por_servicio_id_fkey"
+      columns: ["iniciada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "altas_iniciadas_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "altas_iniciadas_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "altas_iniciadas_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

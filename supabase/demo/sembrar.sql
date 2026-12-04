@@ -437,6 +437,9 @@ insert into demo_pacientes values
 -- «Iniciar protocolo quirúrgico» (0510): el infectado en evolución con antibiótico que no mejora;
 -- entró sin protocolo (manejo médico) y hoy se decide operarlo.
   (53, 'prestada', 'Wilberth Antonio Pech Cauich', 'M', 49, 'urgencias', null, '226', 70, null, 'M00.9', 'derecho', 'Artritis séptica de rodilla derecha', '{diabetes}', null, null, null, 8, 6, 'infectado_antibiotico'),
+-- «Dar de alta» (0530): en evolución y al corriente (sin pendientes, sin protocolo, sin cirugía);
+-- en el pase y en la ficha aparece «Dar de alta» (Ángel, 4 dic: «el de la 230, fractura de C6»).
+  (54, 'prestada', 'Leonardo Javier Cimé Ek', 'M', 58, 'urgencias', null, '228', 80, null, 'S12.2', null, 'Fractura de C6 estable, manejo con collarín', '{hipertension}', null, null, null, 9, 7, 'al_corriente'),
 -- A cargo de otro servicio
   (51, 'otro', 'Dolores Cab Couoh', 'F', 72, 'otro_servicio', 'Medicina Interna', '230', 60, null, 'S12.2', null, 'Fractura de C6 estable, manejo con collarín', '{hipertension}', null, null, null, 7, 1, 'a_cargo_sin_actualizar'),
   (52, 'otro', 'Sebastián Moo Pech', 'M', 67, 'otro_servicio', 'UCI', 'UCI-4', 30, null, 'S32.7', null, 'Fractura de pelvis en libro abierto con fractura de sacro', '{}', null, null, 'Choque hipovolémico; intubado en UCI', 5, 2, 'a_cargo_grave'),
@@ -486,7 +489,7 @@ begin
     p_anticoagulante => p.anticoagulante is not null, p_anticoagulante_detalle => p.anticoagulante,
     p_grave => p.grave is not null and p.grupo <> 'otro', p_grave_motivo => case when p.grupo <> 'otro' then p.grave end,
     p_estudios_imagen => case when p.cie10 ~ '^(S12|S22|S32)' then '{radiografia,tac}'::text[] else '{radiografia}'::text[] end,
-    p_requiere_protocolo => case when p.grupo = 'otro' or p.escenario in ('tercer_nivel', 'infectado_antibiotico') then false
+    p_requiere_protocolo => case when p.grupo = 'otro' or p.escenario in ('tercer_nivel', 'infectado_antibiotico', 'al_corriente') then false
                                  when p.via in ('consulta_externa', 'otro_servicio') then true end,
     p_medico_tratante_id => case when p.via = 'consulta_externa' then pg_temp.demo_medico(p.tratante) end,
     p_manejo_inicial => case when p.escenario like 'recien%' or p.escenario in ('politrauma', 'sin_codigo')
@@ -974,6 +977,19 @@ begin
     perform app.fn_actualizacion_diaria(p_e, 'empeoro', 'Sin mejoría con antibiótico: más derrame y dolor; valorar lavado',
                                         pg_temp.demo_clave('actualizacion:' || p.n || ':2'));
     perform pg_temp.demo_fechar(p_e, now() - interval '50 minutes', a);
+  when 'al_corriente' then
+    -- Manejo conservador desde el ingreso, sin protocolo: labs del día de llegada, todo lo del
+    -- ingreso hecho y la actualización de hoy («Mejoró»). Nada vivo: «Dar de alta» a la vista (no
+    -- se siembra el alta: la inicia quien prueba la demo).
+    perform pg_temp.demo_protocolo(p_e, p_ingreso, p_ingreso + interval '2 hours', a, '{}',
+                                   p_ingreso + interval '1 hour', 13.4);
+    for v_id in select x.id from public.pendientes x where x.estancia_id = p_e and x.estado = 'abierto' loop
+      perform app.fn_resolver_pendiente(v_id);
+    end loop;
+    perform pg_temp.demo_fechar(p_e, p_ingreso + interval '3 hours', a);
+    perform app.fn_actualizacion_diaria(p_e, 'mejoro', 'Sin dolor; tolera la vía oral; sin déficit neurológico',
+                                        pg_temp.demo_clave('actualizacion:' || p.n));
+    perform pg_temp.demo_fechar(p_e, now() - interval '35 minutes', a);
   when 'a_cargo_sin_actualizar', 'a_cargo_grave' then
     r := app.fn_a_cargo_otro_servicio(p_e,
            case p.escenario when 'a_cargo_grave' then 'Choque hipovolémico; manejo en UCI' else 'Neumonía adquirida en la comunidad' end,

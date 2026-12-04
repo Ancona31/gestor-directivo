@@ -1797,3 +1797,88 @@ export async function deshacerInicioProtocolo(
   };
   return { cancelados: r.cancelados ?? 0, quedan: r.quedan?.length ?? 0 };
 }
+
+// ── «Dar de alta» al paciente al corriente (0530) ──────────────────────────────
+export interface AltaGuardada {
+  altaId: string;
+  /** Día tentativo («AAAA-MM-DD») y días desde hoy (calendario de la unidad). */
+  fecha: string;
+  dias: number;
+  estado: EstadoEstancia;
+  /** El día de antes, al cambiarlo (para «Deshacer»). */
+  fechaAnterior: string | null;
+}
+
+function altaGuardada(x: unknown): AltaGuardada {
+  const r = x as {
+    alta_id: string;
+    fecha: string;
+    dias?: number;
+    estado: EstadoEstancia;
+    fecha_anterior?: string | null;
+  };
+  return {
+    altaId: r.alta_id,
+    fecha: r.fecha,
+    dias: r.dias ?? 0,
+    estado: r.estado,
+    fechaAnterior: r.fecha_anterior ?? null,
+  };
+}
+
+/** Día pedido: `dias` (0 hoy, 1 mañana…) o una fecha escrita. */
+export type DiaAlta = { dias: number } | { fecha: string };
+
+/**
+ * Inicia el alta: hoy → listo para alta; otro día → prealta con esa fecha. La base rechaza si
+ * todavía hay algo vivo. Idempotente por clave (doble toque).
+ */
+export async function darDeAlta(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  dia: DiaAlta,
+  clave?: string,
+): Promise<AltaGuardada> {
+  return altaGuardada(
+    await llamar(
+      cliente,
+      "fn_dar_de_alta",
+      sinVacios({
+        p_estancia: estanciaId,
+        p_dias: "dias" in dia ? dia.dias : undefined,
+        p_fecha: "fecha" in dia ? dia.fecha : undefined,
+        p_clave: clave,
+      }),
+    ),
+  );
+}
+
+/** Cambia el día del alta iniciada (si se complica o mejora antes). */
+export async function cambiarFechaAlta(
+  cliente: ClienteSupabase,
+  altaId: string,
+  dia: DiaAlta,
+): Promise<AltaGuardada> {
+  return altaGuardada(
+    await llamar(
+      cliente,
+      "fn_cambiar_fecha_alta",
+      sinVacios({
+        p_alta: altaId,
+        p_dias: "dias" in dia ? dia.dias : undefined,
+        p_fecha: "fecha" in dia ? dia.fecha : undefined,
+      }),
+    ),
+  );
+}
+
+/** Cancela el alta iniciada: vuelve al estado de antes. También es el «Deshacer». */
+export async function cancelarAlta(
+  cliente: ClienteSupabase,
+  altaId: string,
+): Promise<{ estado: EstadoEstancia }> {
+  const r = (await llamar(cliente, "fn_cancelar_alta", { p_alta: altaId })) as unknown as {
+    estado: EstadoEstancia;
+  };
+  return { estado: r.estado };
+}
