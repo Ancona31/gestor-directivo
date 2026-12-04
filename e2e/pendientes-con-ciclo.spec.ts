@@ -266,7 +266,9 @@ test("rápido «Envío a otra unidad»: un toque lo agrega y su hoja es la 4-30-
   const modal = page.getByRole("dialog", { name: "Agregar pendiente" });
   await expect(modal).toBeVisible();
   // Uno por formato, del más frecuente al menos; los primeros a la vista y «Más».
-  await expect(modal.locator("[data-rapido]")).toHaveCount(6);
+  await expect(modal.locator("[data-rapido]")).toHaveCount(7);
+  // El material de osteosíntesis, a la vista (t3).
+  await expect(modal.locator('[data-rapido="material_osteosintesis"]')).toBeVisible();
   await modal.locator("[data-mas-rapidos]").click();
   await modal.locator('[data-rapido="otra_unidad"]').click();
   await expect(modal).toBeHidden();

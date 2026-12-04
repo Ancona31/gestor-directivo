@@ -22,6 +22,7 @@ import { Aviso, Boton, Campo, clases, Icono, Modal } from "@/componentes/ui";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import {
+  CICLO_DE_SOLICITUD,
   cierreDe,
   desdeDelTiempo,
   detalleSolicitud,
@@ -117,6 +118,8 @@ export function HojaCierre({
     setError(null);
   }
   const cierre = abierta ? cierreDe(abierta.tipo) : "ya_esta";
+  // «Ya llegó el material» (t3): el botón dice qué se confirma y queda como nota del cierre.
+  const confirmar = abierta ? (CICLO_DE_SOLICITUD[abierta.tipo]?.confirmar ?? null) : null;
   const conRecomendaciones = resultado === "apto_con_recomendaciones";
   const listo =
     cierre !== "valoracion" ||
@@ -156,7 +159,7 @@ export function HojaCierre({
             ]
               .filter(Boolean)
               .join(" · ")
-          : nota.trim();
+          : [confirmar, nota.trim() || null].filter(Boolean).join(" · ");
       const r = await cerrarPendienteAccion(abierta.pendienteId, texto || undefined);
       if (!r.ok) return setError(r.error);
       alCerrado(abierta, texto || "Ya está", true);
@@ -194,7 +197,7 @@ export function HojaCierre({
                 ? "Ya se transfundió"
                 : cierre === "valoracion"
                   ? "Guardar valoración"
-                  : "Ya está"}
+                  : (confirmar ?? "Ya está")}
             </Boton>
           ) : null}
           {s?.modo === "impresa" && s.formatoEmitidoId && abierta ? (

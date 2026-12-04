@@ -315,6 +315,13 @@ begin
     ('app.hilo_no_se_pudo(public.pendientes)', '{}'),
     ('app.hilo_decision_json(public.pendientes)', '{}'),
     ('app.hilo_decision_respuesta(public.valoracion_decisiones, jsonb)', '{}'),
+    -- 0510: «Iniciar protocolo quirúrgico».
+    ('app.fn_protocolo_propuesto(uuid)', '{authenticated}'),
+    ('app.fn_iniciar_protocolo(uuid, text[], text, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_inicio_protocolo(uuid)', '{authenticated}'),
+    ('app.protocolo_tipos_regla(public.estancias, boolean)', '{}'),
+    ('app.protocolo_renglones()', '{}'),
+    ('app.protocolo_propuesto_de(public.estancias)', '{}'),
     ('app.hilo_tomar_madre(uuid, uuid)', '{}'),
     ('app.no_apto_vigente(public.estancias)', '{}'),
     ('app.fn_crear_pendiente(uuid, public.tipo_pendiente, text, jsonb)', '{authenticated}'),

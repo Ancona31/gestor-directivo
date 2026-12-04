@@ -113,6 +113,22 @@ describe("lo que llega marcado", () => {
     expect(c.rayos).toBeUndefined();
   });
 
+  it("vale de material: lo escrito al pedirlo va en el primer renglón (t3)", () => {
+    expect(
+      contenidoInicial("material", d, CATALOGOS_FABRICA, {
+        id: "x",
+        tipo: "material_osteosintesis",
+        descripcion: " Placa DCP 4.5 de 8 orificios ",
+      }).material,
+    ).toEqual([{ descripcion: "Placa DCP 4.5 de 8 orificios" }]);
+    expect(
+      contenidoInicial("material", d, CATALOGOS_FABRICA, {
+        id: "x",
+        tipo: "material_osteosintesis",
+      }).material,
+    ).toEqual([]);
+  });
+
   it("prequirúrgicos: el paquete de la jefatura; TSH: perfil tiroideo", () => {
     expect(
       contenidoInicial("estudios", d, CATALOGOS_FABRICA, { id: "x", tipo: "labs_prequirurgicos" })

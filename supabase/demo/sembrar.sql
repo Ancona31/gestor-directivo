@@ -434,6 +434,9 @@ insert into demo_pacientes values
   (48, 'prestada', 'Ramiro Chan Cauich', 'M', 47, 'consulta_externa', null, '510', 60, null, 'S82.6', 'derecho', 'Fractura de maléolo externo derecho, consolidación viciosa', '{}', null, null, null, 4, 3, 'vpo_antigua'),
   (49, 'prestada', 'Rosalía Ek Tun', 'F', 71, 'otro_servicio', 'Medicina Interna', '222', 40, null, 'S42.2', 'izquierdo', 'Fractura de húmero proximal izquierdo en cuatro partes', '{diabetes}', null, null, null, 5, 4, 'vpo_espera_interna'),
   (50, 'prestada', 'Bartolo Puc Chim', 'M', 77, 'otro_servicio', 'Cirugía General', '416', 90, null, 'S72.1', 'izquierdo', 'Fractura pertrocantérea de cadera izquierda', '{cardiopatia}', null, null, null, 6, 5, 'no_se_pudo'),
+-- «Iniciar protocolo quirúrgico» (0510): el infectado en evolución con antibiótico que no mejora;
+-- entró sin protocolo (manejo médico) y hoy se decide operarlo.
+  (53, 'prestada', 'Wilberth Antonio Pech Cauich', 'M', 49, 'urgencias', null, '226', 70, null, 'M00.9', 'derecho', 'Artritis séptica de rodilla derecha', '{diabetes}', null, null, null, 8, 6, 'infectado_antibiotico'),
 -- A cargo de otro servicio
   (51, 'otro', 'Dolores Cab Couoh', 'F', 72, 'otro_servicio', 'Medicina Interna', '230', 60, null, 'S12.2', null, 'Fractura de C6 estable, manejo con collarín', '{hipertension}', null, null, null, 7, 1, 'a_cargo_sin_actualizar'),
   (52, 'otro', 'Sebastián Moo Pech', 'M', 67, 'otro_servicio', 'UCI', 'UCI-4', 30, null, 'S32.7', null, 'Fractura de pelvis en libro abierto con fractura de sacro', '{}', null, null, 'Choque hipovolémico; intubado en UCI', 5, 2, 'a_cargo_grave'),
@@ -483,7 +486,7 @@ begin
     p_anticoagulante => p.anticoagulante is not null, p_anticoagulante_detalle => p.anticoagulante,
     p_grave => p.grave is not null and p.grupo <> 'otro', p_grave_motivo => case when p.grupo <> 'otro' then p.grave end,
     p_estudios_imagen => case when p.cie10 ~ '^(S12|S22|S32)' then '{radiografia,tac}'::text[] else '{radiografia}'::text[] end,
-    p_requiere_protocolo => case when p.grupo = 'otro' or p.escenario = 'tercer_nivel' then false
+    p_requiere_protocolo => case when p.grupo = 'otro' or p.escenario in ('tercer_nivel', 'infectado_antibiotico') then false
                                  when p.via in ('consulta_externa', 'otro_servicio') then true end,
     p_medico_tratante_id => case when p.via = 'consulta_externa' then pg_temp.demo_medico(p.tratante) end,
     p_manejo_inicial => case when p.escenario like 'recien%' or p.escenario in ('politrauma', 'sin_codigo')
@@ -959,6 +962,18 @@ begin
     v_id := pg_temp.demo_pend(p_e, 'programar_cirugia');
     perform app.fn_detener_programar(v_id, 'otro', 'Control de glucosa antes de programar (lo pidió Medicina Interna)');
     perform pg_temp.demo_fechar(p_e, now() - interval '66 hours', a2);
+  when 'infectado_antibiotico' then
+    -- Manejo médico desde el ingreso: laboratorios del día de llegada, antibiótico intravenoso y
+    -- una actualización por día. No mejora: aquí se usa «Iniciar protocolo quirúrgico» (no se
+    -- siembra el inicio: lo hace quien prueba la demo).
+    perform pg_temp.demo_protocolo(p_e, p_ingreso, p_ingreso + interval '2 hours', a, '{}',
+                                   p_ingreso + interval '1 hour', 12.2);
+    perform app.fn_actualizacion_diaria(p_e, 'sigue_igual', 'Antibiótico IV (ceftriaxona + vancomicina); persiste fiebre',
+                                        pg_temp.demo_clave('actualizacion:' || p.n || ':1'));
+    perform pg_temp.demo_fechar(p_e, p_ingreso + interval '26 hours', a2);
+    perform app.fn_actualizacion_diaria(p_e, 'empeoro', 'Sin mejoría con antibiótico: más derrame y dolor; valorar lavado',
+                                        pg_temp.demo_clave('actualizacion:' || p.n || ':2'));
+    perform pg_temp.demo_fechar(p_e, now() - interval '50 minutes', a);
   when 'a_cargo_sin_actualizar', 'a_cargo_grave' then
     r := app.fn_a_cargo_otro_servicio(p_e,
            case p.escenario when 'a_cargo_grave' then 'Choque hipovolémico; manejo en UCI' else 'Neumonía adquirida en la comunidad' end,
