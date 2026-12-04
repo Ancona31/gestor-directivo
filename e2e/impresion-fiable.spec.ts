@@ -15,11 +15,20 @@ import {
   capturarPdfs,
   comparticiones,
   impresiones,
+  impresoraDeIOS,
+  IPAD,
+  IPAD_INSTALADA,
+  loQueSaleAlPapel,
+  MAC,
   modoCompartir,
+  PC_TACTIL,
+  simularAparato,
   simularCompartir,
   simularImpresora,
   sinDialogo,
   textoDePdf,
+  UA_IPAD,
+  type Aparato,
 } from "./apoyo/impresion";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
@@ -285,6 +294,9 @@ test("escritorio, «Formatos» de la ficha (4-30-200, sin pendiente): «Imprimir
     { timeout: 45_000 },
   );
   await hoja.getByRole("button", { name: "Cardiología", exact: true }).click();
+  // La vista previa nueva sale 450 ms después del cambio: se espera a que empiece y termine (si
+  // no, el clic puede caer justo cuando «Imprimir» se desactiva para la vista nueva).
+  await page.waitForTimeout(700);
   await expect(hoja.locator("[data-vista-previa-formato]")).not.toHaveAttribute(
     "aria-busy",
     "true",
@@ -338,7 +350,7 @@ for (const motor of WEBKIT ? (["chromium", "webkit"] as const) : (["chromium"] a
     await modoCompartir(page, "NotAllowedError");
     await hoja.locator("[data-imprimir-formato]").click();
     const alerta = hoja.locator('[data-panel-entrega="atencion"]');
-    await expect(alerta).toContainText("El teléfono no abrió la hoja de compartir", {
+    await expect(alerta).toContainText("No se abrió la hoja de compartir", {
       timeout: 45_000,
     });
     await expect(alerta.locator("[data-abrir-documento]")).toBeVisible();
@@ -668,6 +680,324 @@ for (const ancho of [320, 390, 1280]) {
       )
       .toBe(true);
     expect(await textoDePdf(conAnexo(true)!)).toMatch(ANEXO);
+    await ctx.close();
+  });
+}
+
+// ── iPad (u1-impresion-ipad, docs/estado/reportes/u1-impresion-ipad.md) ───────────────────────
+//
+// El iPad se presenta como un Mac de pantalla ancha; antes le tocaba `window.print()`, que en la
+// app instalada no hace nada y en Safari imprimía la pantalla. Ahora comparte, como el iPhone.
+// Corren en Chromium con el iPad simulado (lo que decide es JavaScript de la app) y, con
+// PW_WEBKIT, también en WebKit. La impresora simulada es la de iOS: en la app instalada ignora
+// `print()`; en Safari avisa `afterprint` con el diálogo aún abierto.
+
+const IPAD_PARADO = { width: 820, height: 1180 };
+const IPAD_ACOSTADO = { width: 1180, height: 820 };
+
+async function contextoAparato(
+  browser: Browser,
+  vista: { width: number; height: number },
+  aparato: Aparato,
+  { compartir = true }: { compartir?: boolean } = {},
+): Promise<BrowserContext> {
+  const webkitMotor = browser.browserType().name() === "webkit";
+  const apple = aparato.plataforma === "MacIntel";
+  const ctx = await browser.newContext({
+    viewport: vista,
+    hasTouch: aparato.puntos > 0,
+    isMobile: webkitMotor && aparato.puntos > 0,
+    userAgent: apple ? UA_IPAD : undefined,
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    serviceWorkers: "block",
+    acceptDownloads: true,
+  });
+  await ctx.addInitScript(simularAparato, aparato);
+  await ctx.addInitScript(simularImpresora);
+  await ctx.addInitScript(impresoraDeIOS);
+  if (compartir) await ctx.addInitScript(simularCompartir);
+  return ctx;
+}
+
+/**
+ * Toca «Imprimir» de la hoja de un formato y espera a que se llame a la hoja de compartir. Si el
+ * toque se gastó esperando a la red (el motor no conserva `userActivation`), la app pide un segundo
+ * toque «Compartir o imprimir», como en el iPhone.
+ */
+async function compartirFormato(page: Page, hoja: Locator) {
+  const antes = (await comparticiones(page)).llamadas;
+  await hoja.locator("[data-imprimir-formato]").click();
+  const segundo = hoja.locator("[data-compartir-formato]");
+  await expect
+    .poll(
+      async () =>
+        (await comparticiones(page)).llamadas > antes || ((await segundo.isVisible()) && "segundo"),
+      { timeout: 45_000 },
+    )
+    .toBeTruthy();
+  if ((await comparticiones(page)).llamadas === antes) await segundo.click();
+  await expect.poll(async () => (await comparticiones(page)).llamadas).toBe(antes + 1);
+}
+
+const motoresIPad = WEBKIT ? (["chromium", "webkit"] as const) : (["chromium"] as const);
+
+for (const motor of motoresIPad) {
+  for (const [orientacion, vista] of [
+    ["parado", IPAD_PARADO],
+    ["acostado", IPAD_ACOSTADO],
+  ] as const) {
+    for (const aparato of [IPAD, IPAD_INSTALADA]) {
+      const donde = aparato.standalone ? "app instalada" : "Safari";
+      test(`iPad ${orientacion} (${motor}, ${donde}), ficha: comparte; cancelar no marca; compartido marca; nunca window.print`, async ({
+        browser,
+      }) => {
+        const e = await escenario(["311"]);
+        const id = await e.crear("311", "actualizar_labs");
+        const nav = await navegadorTelefono(browser, motor);
+        const ctx = await contextoAparato(nav, vista, aparato);
+        const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+        const hoja = await abrirSolicitudEnFicha(page, e.estancias["311"], id);
+        // El camino es el de compartir: sin el aviso del papel del diálogo de impresión.
+        await expect(hoja.locator("[data-aviso-papel]")).toHaveCount(0);
+
+        await modoCompartir(page, "AbortError");
+        await compartirFormato(page, hoja);
+        await expect(
+          hoja
+            .getByRole("status")
+            .filter({ hasText: "No se compartió, así que no se marcó como hecho." }),
+        ).toBeVisible({ timeout: 20_000 });
+        expect(solicitud(id)).toBe("ninguna");
+        // En la app instalada no hay «Abrir el documento» (callejón en iOS): compartir y descargar.
+        const panel = hoja.locator("[data-panel-entrega]");
+        if (aparato.standalone) {
+          await expect(panel.locator("[data-abrir-documento]")).toHaveCount(0);
+          await expect(panel.locator("[data-compartir-documento]")).toBeVisible();
+        } else {
+          await expect(panel.locator("[data-abrir-documento]")).toBeVisible();
+        }
+        await expect(panel.locator("[data-descargar-documento]")).toBeVisible();
+
+        // Otra vez, ahora se comparte: misma hoja, marcada.
+        await modoCompartir(page, "resolver");
+        if (aparato.standalone) await panel.locator("[data-compartir-documento]").click();
+        else await hoja.locator("[data-compartir-formato]").click();
+        await expect(hoja).toBeHidden({ timeout: 20_000 });
+        await expect.poll(() => solicitud(id), { timeout: 15_000 }).toBe("impresa 1");
+        expect(hojasEmitidas(id)).toBe("1");
+        await expect(page.getByText("Solicitud impresa", { exact: true })).toBeVisible();
+        const c = await comparticiones(page);
+        expect(c.llamadas).toBe(2);
+        expect(c.tipos).toEqual(["application/pdf", "application/pdf"]);
+        expect(c.conToque.every(Boolean)).toBe(true);
+        expect((await impresiones(page)).llamadas).toBe(0);
+        await expect(page.locator("[data-pregunta-impresa]")).toHaveCount(0);
+        await ctx.close();
+        if (nav !== browser) await nav.close();
+      });
+
+      test(`iPad ${orientacion} (${motor}, ${donde}), censo: comparte; cancelar lo dice; nunca window.print`, async ({
+        browser,
+      }) => {
+        const s = await censoGrande(2);
+        const nav = await navegadorTelefono(browser, motor);
+        const ctx = await contextoAparato(nav, vista, aparato);
+        const page = await entrar(ctx, s.servicioId, s.residente);
+        await page.goto("/censo");
+        // Parado (< 1024 px) el censo se ve como en el teléfono (menú); acostado, como escritorio.
+        const modal = await abrirCenso(page, vista.width < 1024);
+        await previaLista(modal);
+        await expect(modal.locator("[data-aviso-papel]")).toHaveCount(0);
+        await modoCompartir(page, "AbortError");
+        await modal.locator("[data-imprimir-modal]").click();
+        await expect(modal.getByRole("status").filter({ hasText: "No se compartió" })).toBeVisible({
+          timeout: 20_000,
+        });
+        if (aparato.standalone)
+          await expect(modal.locator("[data-abrir-documento]")).toHaveCount(0);
+        await modoCompartir(page, "resolver");
+        await modal.locator("[data-imprimir-modal]").click();
+        await expect(page.getByText("Censo listo")).toBeVisible();
+        expect((await comparticiones(page)).conToque).toEqual([true, true]);
+        expect((await impresiones(page)).llamadas).toBe(0);
+        await ctx.close();
+        if (nav !== browser) await nav.close();
+      });
+    }
+  }
+
+  for (const aparato of [IPAD, IPAD_INSTALADA]) {
+    const donde = aparato.standalone ? "app instalada" : "Safari";
+    test(`iPad acostado (${motor}, ${donde}), modo pendientes: «Imprimir» comparte y marca solo si se compartió`, async ({
+      browser,
+    }) => {
+      const e = await escenario(["312"]);
+      const id = await e.crear("312", "actualizar_labs");
+      const nav = await navegadorTelefono(browser, motor);
+      const ctx = await contextoAparato(nav, IPAD_ACOSTADO, aparato);
+      const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+      await page.goto("/pendientes");
+      const modo = page.locator("[data-modo-escritorio]");
+      const empezar = modo.locator("[data-caja=mio] [data-empezar]");
+      await expect(empezar).toBeVisible();
+      await esperarHidratacion(empezar);
+      await empezar.click();
+      const hacer = modo.locator("[data-hacer]").filter({ visible: true }).first();
+      await expect(hacer).toContainText("Imprimir solicitud", { timeout: 20_000 });
+      await hacer.click();
+      const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · Laboratorio y rayos X/ });
+      await expect(hoja).toBeVisible();
+      await expect(hoja.locator("[data-vista-previa-formato]")).not.toHaveAttribute(
+        "aria-busy",
+        "true",
+        { timeout: 45_000 },
+      );
+      await modoCompartir(page, "AbortError");
+      await compartirFormato(page, hoja);
+      await expect(hoja.getByRole("status").filter({ hasText: "No se compartió" })).toBeVisible({
+        timeout: 20_000,
+      });
+      expect(solicitud(id)).toBe("ninguna");
+      await modoCompartir(page, "resolver");
+      await hoja.locator("[data-compartir-formato]").click();
+      await expect(hoja).toBeHidden({ timeout: 20_000 });
+      await expect.poll(() => solicitud(id), { timeout: 15_000 }).toBe("impresa 1");
+      expect((await impresiones(page)).llamadas).toBe(0);
+      await ctx.close();
+      if (nav !== browser) await nav.close();
+    });
+  }
+
+  test(`iPad acostado (${motor}, «Formatos» sin pendiente): comparte`, async ({ browser }) => {
+    const e = await escenario(["313"]);
+    const nav = await navegadorTelefono(browser, motor);
+    const ctx = await contextoAparato(nav, IPAD_ACOSTADO, IPAD);
+    const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+    await page.goto(`/censo?paciente=${e.estancias["313"]}`);
+    const f = page
+      .getByRole("complementary", { name: /Paciente Prueba Impresion 313/ })
+      .or(page.getByRole("region", { name: /Paciente Prueba Impresion 313/ }));
+    await expect(f).toBeVisible({ timeout: 20_000 });
+    const mas = f.getByRole("button", { name: /^Más/ });
+    await esperarHidratacion(mas);
+    await mas.click();
+    await f.getByRole("button", { name: /^Formatos/ }).click();
+    await page
+      .getByRole("dialog", { name: "Formatos" })
+      .getByRole("button", { name: /^4-30-200/ })
+      .click();
+    const hoja = page.getByRole("dialog", { name: /Imprimir · 4-30-200/ });
+    await expect(hoja).toBeVisible();
+    await hoja.getByRole("button", { name: "Cardiología", exact: true }).click();
+    // La vista previa nueva sale 450 ms después del cambio: se espera a que empiece y termine
+    // (si no, el toque puede caer justo cuando «Imprimir» se desactiva para la vista nueva).
+    await page.waitForTimeout(700);
+    await expect(hoja.locator("[data-vista-previa-formato]")).not.toHaveAttribute(
+      "aria-busy",
+      "true",
+      { timeout: 45_000 },
+    );
+    await expect(hoja.locator("[data-imprimir-formato]")).toBeEnabled({ timeout: 20_000 });
+    await compartirFormato(page, hoja);
+    await expect(hoja).toBeHidden({ timeout: 20_000 });
+    expect((await impresiones(page)).llamadas).toBe(0);
+    await ctx.close();
+    if (nav !== browser) await nav.close();
+  });
+
+  test(`iPad en Safari sin hoja de compartir (${motor}): el diálogo imprime las hojas, no la pantalla, aunque iOS avise antes afterprint`, async ({
+    browser,
+  }) => {
+    const e = await escenario(["314"]);
+    const id = await e.crear("314", "actualizar_labs");
+    const nav = await navegadorTelefono(browser, motor);
+    const ctx = await contextoAparato(nav, IPAD_ACOSTADO, IPAD, { compartir: false });
+    // Sin hoja de compartir archivos (iPadOS viejo): queda el diálogo de impresión.
+    await ctx.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, "canShare", {
+        configurable: true,
+        value: () => false,
+      });
+    });
+    const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+    const hoja = await abrirSolicitudEnFicha(page, e.estancias["314"], id);
+    await hoja.locator("[data-imprimir-formato]").click();
+    await expect.poll(async () => (await impresiones(page)).llamadas, { timeout: 45_000 }).toBe(1);
+    await expect(hoja).toBeHidden({ timeout: 20_000 });
+    await expect.poll(() => solicitud(id), { timeout: 15_000 }).toBe("impresa 1");
+    // iOS ya avisó `afterprint`, pero el diálogo sigue abierto: al elegir impresora vuelve a
+    // maquetar la página. Debe salir la hoja (una), nada de la pantalla.
+    expect(await loQueSaleAlPapel(page)).toEqual({ hojas: 1, pantalla: false });
+    // Con el diálogo cerrado, la persona vuelve a tocar la página: entonces se limpia.
+    await page.mouse.click(5, 5);
+    expect((await loQueSaleAlPapel(page)).hojas).toBe(0);
+    await ctx.close();
+    if (nav !== browser) await nav.close();
+  });
+
+  test(`iPad instalado sin hoja de compartir (${motor}): no llama a window.print; abre el documento y no marca`, async ({
+    browser,
+  }) => {
+    const e = await escenario(["315"]);
+    const id = await e.crear("315", "actualizar_labs");
+    const nav = await navegadorTelefono(browser, motor);
+    const ctx = await contextoAparato(nav, IPAD_ACOSTADO, IPAD_INSTALADA, { compartir: false });
+    // iPadOS viejo: sin hoja de compartir archivos.
+    await ctx.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, "canShare", {
+        configurable: true,
+        value: () => false,
+      });
+    });
+    const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+    const hoja = await abrirSolicitudEnFicha(page, e.estancias["315"], id);
+    await expect(hoja.locator("[data-aviso-papel]")).toHaveCount(0);
+    let pestana = false;
+    ctx.once("page", (p) => {
+      pestana = true;
+      void p.close();
+    });
+    await hoja.locator("[data-imprimir-formato]").click();
+    const abrir = hoja.locator("[data-abrir-formato]");
+    await expect(abrir).toBeVisible({ timeout: 45_000 });
+    // Si el toque se gastó esperando a la red, un segundo toque abre el documento.
+    await page.waitForTimeout(800);
+    if (!pestana) await abrir.click();
+    await expect.poll(() => pestana, { timeout: 20_000 }).toBe(true);
+    await expect(hoja.locator('[data-panel-entrega="info"]')).toContainText(
+      "no se marcó como hecho",
+    );
+    expect(solicitud(id)).toBe("ninguna");
+    expect((await impresiones(page)).llamadas).toBe(0);
+    await ctx.close();
+    if (nav !== browser) await nav.close();
+  });
+}
+
+for (const [nombre, aparato] of [
+  ["Mac con Safari (también comparte)", MAC],
+  ["PC táctil con Edge (también comparte)", PC_TACTIL],
+] as const) {
+  test(`${nombre}: sigue con el diálogo de impresión (ficha y censo)`, async ({ browser }) => {
+    const e = await escenario(["316"]);
+    const id = await e.crear("316", "actualizar_labs");
+    const ctx = await contextoAparato(browser, ESCRITORIO, aparato);
+    // En estos la impresora es la del escritorio (Chrome/Edge/Safari de Mac), no la de iOS.
+    await ctx.addInitScript(simularImpresora);
+    const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+    const hoja = await abrirSolicitudEnFicha(page, e.estancias["316"], id);
+    await expect(hoja.locator("[data-aviso-papel]")).toBeVisible();
+    await hoja.locator("[data-imprimir-formato]").click();
+    await expect.poll(async () => (await impresiones(page)).llamadas, { timeout: 45_000 }).toBe(1);
+    await expect(hoja).toBeHidden({ timeout: 20_000 });
+    await expect.poll(() => solicitud(id), { timeout: 15_000 }).toBe("impresa 1");
+    expect((await comparticiones(page)).llamadas).toBe(0);
+    await page.goto("/censo");
+    const modal = await abrirCenso(page, false);
+    await previaLista(modal);
+    await modal.locator("[data-imprimir-modal]").click();
+    await expect.poll(async () => (await impresiones(page)).llamadas, { timeout: 45_000 }).toBe(1);
+    expect((await comparticiones(page)).llamadas).toBe(0);
     await ctx.close();
   });
 }

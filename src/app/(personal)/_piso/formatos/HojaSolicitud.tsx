@@ -27,6 +27,7 @@ import {
   puedeCompartir,
   toqueVigente,
 } from "@/componentes/impresion/entrega";
+import { caminoDeEntrega, leerEntorno, type Camino } from "@/componentes/impresion/camino";
 import { PanelEntrega } from "@/componentes/impresion/PanelEntrega";
 import { dibujarHojas, liberarHojas, type HojaDibujada } from "@/componentes/impresion/pdf";
 import { VisorPDF } from "@/componentes/impresion/VisorPDF";
@@ -161,7 +162,8 @@ export function HojaSolicitud({
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sinImprimir, setSinImprimir] = useState(false);
-  const [pantalla, setPantalla] = useState<"escritorio" | "telefono">("escritorio");
+  /** Por dónde sale la hoja (camino.ts): compartir (teléfono, iPad), imprimir (Mac, PC) o abrir. */
+  const [camino, setCamino] = useState<Camino>("imprimir");
   const [fase, setFase] = useState<Fase>("captura");
   const [emitida, setEmitida] = useState<Emitida | null>(null);
   const [aviso, setAviso] = useState<{ mensaje: string; tono: "info" | "atencion" } | null>(null);
@@ -229,8 +231,8 @@ export function HojaSolicitud({
     claveMarca.current = crypto.randomUUID();
     soltarEmitida();
     // Se reinicia la hoja al abrirse (otro paciente u otro formato).
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- dónde se abrió (teléfono o escritorio)
-    setPantalla(window.matchMedia("(max-width: 639px)").matches ? "telefono" : "escritorio");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- por dónde sale en este aparato
+    setCamino(caminoDeEntrega(leerEntorno(window.matchMedia("(max-width: 639px)").matches)));
     setPreparado(null);
     setContenido(null);
     setError(null);
@@ -311,7 +313,8 @@ export function HojaSolicitud({
         return;
       }
     }
-    limpiarImpresion();
+    // Las hojas del papel se quedan (ocultas) hasta que la persona vuelva a tocar la página: en el
+    // iPad el diálogo sigue abierto y vuelve a dibujar al elegir impresora (ver entrega.ts).
     alImpreso({
       folio: e.folio,
       formato: abierta.formato,
@@ -337,13 +340,13 @@ export function HojaSolicitud({
         ? { mensaje: "No se compartió, así que no se marcó como hecho.", tono: "info" }
         : {
             mensaje:
-              "El teléfono no abrió la hoja de compartir. Toca «Compartir o imprimir» otra vez, o abre el documento.",
+              "No se abrió la hoja de compartir. Toca «Compartir o imprimir» otra vez, o abre el documento.",
             tono: "atencion",
           },
     );
   };
 
-  /** Teléfono sin hoja de compartir: el PDF en otra pestaña (desde ahí se imprime; no se marca). */
+  /** Sin hoja de compartir: el PDF en otra pestaña (desde ahí se imprime; no se marca). */
   const abrirHoja = (e: Emitida) => {
     const ventana = window.open(e.url, "_blank");
     setFase("abrir");
@@ -351,7 +354,7 @@ export function HojaSolicitud({
       ventana
         ? {
             mensaje:
-              "La hoja se abrió en otra pestaña: imprímela desde ahí. Este teléfono no deja compartirla, así que no se marcó como hecho.",
+              "La hoja se abrió en otra pestaña: imprímela desde ahí. Este navegador no deja compartirla, así que no se marcó como hecho.",
             tono: "info",
           }
         : { mensaje: "El navegador no abrió la pestaña. Tócalo otra vez:", tono: "atencion" },
@@ -385,7 +388,7 @@ export function HojaSolicitud({
 
   /** Entrega la hoja ya registrada. `conToque`: se llama directo desde un toque. */
   const entregar = (e: Emitida, conToque: boolean) => {
-    if (pantalla === "telefono") {
+    if (camino !== "imprimir") {
       const archivo = new File([e.blob], e.nombre, { type: "application/pdf" });
       const vigente = conToque || toqueVigente() === true;
       if (puedeCompartir(archivo)) {
@@ -528,7 +531,7 @@ export function HojaSolicitud({
           data-imprimir-formato=""
         >
           {fase === "reintentar"
-            ? pantalla === "telefono"
+            ? camino !== "imprimir"
               ? "Compartir o imprimir"
               : "Imprimir otra vez"
             : "Imprimir"}
@@ -568,16 +571,17 @@ export function HojaSolicitud({
               <PanelEntrega
                 mensaje={
                   aviso?.mensaje ??
-                  (pantalla === "telefono"
+                  (camino !== "imprimir"
                     ? `Hoja lista${folio ? ` · folio ${folio}` : ""}. ¿No salió? Ábrela o descárgala:`
                     : `Hoja lista${folio ? ` · folio ${folio}` : ""}. ¿No apareció el diálogo de impresión? Ábrela o descárgala:`)
                 }
                 tono={aviso?.tono ?? "info"}
                 url={emitida.url}
                 nombre={emitida.nombre}
+                alCompartir={fase === "marcando" ? undefined : () => void compartirHoja(emitida)}
               />
             ) : null}
-            {pantalla === "escritorio" && !emitida ? (
+            {camino === "imprimir" && !emitida ? (
               <AvisoPapel
                 papel="Carta"
                 enElDialogo="Carta"

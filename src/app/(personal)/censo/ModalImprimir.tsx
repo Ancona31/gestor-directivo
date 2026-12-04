@@ -8,6 +8,7 @@ import {
   limpiarImpresion,
   puedeCompartir,
 } from "@/componentes/impresion/entrega";
+import { caminoDeEntrega, leerEntorno, type Camino } from "@/componentes/impresion/camino";
 import { PanelEntrega } from "@/componentes/impresion/PanelEntrega";
 import { dibujarHojas, liberarHojas, type HojaDibujada } from "@/componentes/impresion/pdf";
 import { VisorPDF } from "@/componentes/impresion/VisorPDF";
@@ -77,7 +78,12 @@ export function useModalImprimir({
 }) {
   const piso = usePiso();
   const [abierto, setAbierto] = useState(false);
-  const [pantalla, setPantalla] = useState<"escritorio" | "telefono">("escritorio");
+  /**
+   * Por dónde sale el censo (camino.ts): la hoja de compartir en el teléfono y en el iPad, el
+   * diálogo de impresión en Mac y PC. `donde` (la distribución de la pantalla) ya no basta: el iPad
+   * acostado se ve como escritorio y su diálogo de impresión no sirve (u1-impresion-ipad).
+   */
+  const [camino, setCamino] = useState<Camino>("imprimir");
   const [opciones, setOpciones] = useState<OpcionesImpreso>(() => ({
     ...(estilo.mio ?? estilo.servicio),
     columnas: "pantalla",
@@ -172,7 +178,7 @@ export function useModalImprimir({
 
   const abrir = useCallback(
     (donde: "escritorio" | "telefono") => {
-      setPantalla(donde);
+      setCamino(caminoDeEntrega(leerEntorno(donde === "telefono")));
       setAbierto(true);
       void generar(opciones);
     },
@@ -190,9 +196,9 @@ export function useModalImprimir({
   // En el escritorio, las hojas para el papel se preparan apenas hay vista previa: «Imprimir» abre
   // el diálogo sin esperar.
   useEffect(() => {
-    if (abierto && pantalla === "escritorio" && vista && !cargando)
+    if (abierto && camino === "imprimir" && vista && !cargando)
       void hojasParaImprimir(vista.blob).catch(() => undefined);
-  }, [abierto, pantalla, vista, cargando, hojasParaImprimir]);
+  }, [abierto, camino, vista, cargando, hojasParaImprimir]);
 
   const cambiar = (cambio: Partial<OpcionesImpreso>) => {
     const nuevas = { ...opciones, ...cambio };
@@ -240,13 +246,13 @@ export function useModalImprimir({
   };
 
   /**
-   * Segundo toque. Teléfono: la hoja de compartir con el PDF que ya está (sin esperar nada antes,
-   * para no perder el toque). Escritorio: el diálogo de impresión con las hojas dibujadas.
+   * Segundo toque. Teléfono e iPad: la hoja de compartir con el PDF que ya está (sin esperar nada
+   * antes, para no perder el toque). Mac y PC: el diálogo de impresión con las hojas dibujadas.
    */
   const entregar = async () => {
     if (!vista || imprimiendo) return;
     const { blob, nombre, url } = vista;
-    if (pantalla === "telefono") {
+    if (camino !== "imprimir") {
       const archivo = new File([blob], nombre, { type: "application/pdf" });
       if (!puedeCompartir(archivo)) {
         // Sin hoja de compartir: el PDF en una pestaña nueva (desde ahí se imprime o se comparte).
@@ -272,7 +278,7 @@ export function useModalImprimir({
           ? { mensaje: "No se compartió. Toca «Imprimir» cuando quieras.", tono: "info" }
           : {
               mensaje:
-                "El teléfono no abrió la hoja de compartir. Toca «Imprimir» otra vez o abre el documento.",
+                "No se abrió la hoja de compartir. Toca «Imprimir» otra vez, o abre o descarga el documento.",
               tono: "atencion",
             },
       );
@@ -402,9 +408,10 @@ export function useModalImprimir({
                 tono={entrega.tono}
                 url={vista.url}
                 nombre={vista.nombre}
+                alCompartir={() => void entregar()}
               />
             ) : null}
-            {pantalla === "escritorio" ? (
+            {camino === "imprimir" ? (
               <AvisoPapel
                 papel={ETIQUETA_PAPEL[opciones.papel]}
                 enElDialogo={PAPEL_EN_EL_DIALOGO[opciones.papel]}
