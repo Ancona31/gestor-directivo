@@ -96,4 +96,43 @@ No se tocaron:
 
 ## Verificación real
 
-VERIFICACION_PENDIENTE
+Todo corrió en este contenedor, con mi propio Supabase local (`gd-u3-hoy`) y mi propio Postgres 16 (`BD_LOCAL=u3_hoy`).
+
+Antes del merge con `foundation`:
+
+- `npm ci`: hecho.
+- `npm run lint`, `npm run tipos` y `npm run formato:verificar`: en verde.
+- `npm run pruebas`: 1286 de 1286. Incluye las 17 nuevas de `pendientes-de-hoy.test.ts`, que cubren los bordes 06:55, 07:00, 07:02, 23:55 y 00:05, otra zona (Tijuana), el orden y «Mis pacientes».
+- `npm run build`: en verde.
+- `BASE_REF=origin/develop npm run verificar`: en verde. Al principio marcó un `"America/Merida"` literal en la prueba nueva; ahora usa `ZONA_HORARIA`.
+- `npm run bd:todo`: en verde, incluida `575_pendientes_de_hoy.sql`. Esa prueba siembra dos unidades en zonas distintas y cubre:
+  - lecturas a las 12:00, 00:05, 06:59 y 07:02;
+  - Deshacer sin duplicar;
+  - los dos tiempos;
+  - «quedó de ayer»;
+  - que la unidad vecina no ve nada y que sin sesión responde 42501.
+- `scripts/probar-demo.sh`: en verde.
+- `scripts/bd-reloj.sh "07:02" "23:55"`: las dos horas en verde.
+- e2e completo con `--trace off`: 410 pasaron, 130 se saltaron (las de capturas y las que piden banderas) y 0 fallaron, en 40 min.
+- Modo CI (`CI=1`, build y `next start`, 2 workers) con `pendientes-de-hoy`, `modo-pendientes` y `pase-de-visita`: 19 de 19.
+
+Merge de `origin/foundation` (u1, impresión en iPad), sin conflictos:
+
+- El botón «Imprimir» de esta vista ahora decide igual que el censo impreso (`camino.ts`): en el teléfono y el iPad usa la hoja de compartir; en Mac y PC, el diálogo de impresión.
+- Después del merge se repitió:
+  - `lint`, `tipos`, `formato:verificar` y `verificar`: en verde.
+  - `pruebas`: 1297 de 1298 en la corrida completa. La que faltó fue `pdf.test.tsx`, por un límite de tiempo de 30 s con el contenedor muy cargado (carga 10–16 en 4 núcleos); sola pasa 18 de 18.
+  - `build` (CI): en verde.
+  - `bd:todo`: en verde.
+  - Los tres e2e en modo CI: 19 de 19.
+
+Las capturas de `docs/capturas/u3-pendientes-de-hoy/` las revisé una por una:
+
+- Resumen de piso a 390 y 1280: la barra cabe.
+- Fin del pase.
+- La lista con lo hecho, lo cancelado y «Quedó de ayer».
+- El médico de base.
+- El jefe.
+- La vista previa al imprimir.
+- La hoja PDF (`hoja-pdf-1.jpg`).
+

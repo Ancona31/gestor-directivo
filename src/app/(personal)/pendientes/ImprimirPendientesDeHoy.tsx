@@ -8,6 +8,7 @@ import {
   limpiarImpresion,
   puedeCompartir,
 } from "@/componentes/impresion/entrega";
+import { caminoDeEntrega, leerEntorno, type Camino } from "@/componentes/impresion/camino";
 import { PanelEntrega } from "@/componentes/impresion/PanelEntrega";
 import { dibujarHojas, liberarHojas, type HojaDibujada } from "@/componentes/impresion/pdf";
 import { VisorPDF } from "@/componentes/impresion/VisorPDF";
@@ -20,8 +21,8 @@ const MAX_LADO_PAPEL = 3400;
 /**
  * «Imprimir» de Pendientes de hoy: la hoja con la vista previa del PDF que genera el servidor
  * (`/api/pendientes-de-hoy/impreso`, la sesión decide el servicio) y un solo botón «Imprimir». En
- * el escritorio abre el diálogo de impresión con las hojas ya dibujadas; en el teléfono, la hoja de
- * compartir. Lo que pase se dice y «Abrir el documento» / «Descargar» quedan a la mano. Usa las
+ * Mac y PC abre el diálogo de impresión con las hojas ya dibujadas; en el teléfono y el iPad, la
+ * hoja de compartir (el camino lo decide `camino.ts`, como el censo impreso). Lo que pase se dice y «Abrir el documento» / «Descargar» quedan a la mano. Usa las
  * mismas piezas que el censo impreso (src/componentes/impresion/), sin opciones: es una hoja sobria.
  */
 export function ImprimirPendientesDeHoy({ filtro }: { filtro: FiltroDeHoy }) {
@@ -33,6 +34,7 @@ export function ImprimirPendientesDeHoy({ filtro }: { filtro: FiltroDeHoy }) {
     null,
   );
   const [imprimiendo, setImprimiendo] = useState(false);
+  const [camino, setCamino] = useState<Camino>("imprimir");
   const control = useRef<AbortController | null>(null);
   const paraImprimir = useRef<{ blob: Blob; hojas: Promise<HojaDibujada[]> } | null>(null);
   const urlActual = useRef<string | null>(null);
@@ -103,15 +105,13 @@ export function ImprimirPendientesDeHoy({ filtro }: { filtro: FiltroDeHoy }) {
     }
   }, [filtro]);
 
-  const escritorio = () =>
-    typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
-
   useEffect(() => {
-    if (abierto && vista && !cargando && escritorio())
+    if (abierto && vista && !cargando && camino === "imprimir")
       void hojasDe(vista.blob).catch(() => undefined);
-  }, [abierto, vista, cargando, hojasDe]);
+  }, [abierto, vista, cargando, camino, hojasDe]);
 
   const abrir = () => {
+    setCamino(caminoDeEntrega(leerEntorno(!window.matchMedia("(min-width: 1024px)").matches)));
     setAbierto(true);
     void generar();
   };
@@ -126,7 +126,7 @@ export function ImprimirPendientesDeHoy({ filtro }: { filtro: FiltroDeHoy }) {
   const entregar = async () => {
     if (!vista || imprimiendo) return;
     const { blob, nombre, url } = vista;
-    if (!escritorio()) {
+    if (camino !== "imprimir") {
       const archivo = new File([blob], nombre, { type: "application/pdf" });
       if (!puedeCompartir(archivo)) {
         const ventana = window.open(url, "_blank");
@@ -148,7 +148,7 @@ export function ImprimirPendientesDeHoy({ filtro }: { filtro: FiltroDeHoy }) {
           ? { mensaje: "No se compartió. Toca «Imprimir» cuando quieras.", tono: "info" }
           : {
               mensaje:
-                "El teléfono no abrió la hoja de compartir. Toca «Imprimir» otra vez o abre el documento.",
+                "No se abrió la hoja de compartir. Toca «Imprimir» otra vez, o abre o descarga el documento.",
               tono: "atencion",
             },
       );
@@ -246,6 +246,7 @@ export function ImprimirPendientesDeHoy({ filtro }: { filtro: FiltroDeHoy }) {
                   tono={entrega.tono}
                   url={vista.url}
                   nombre={vista.nombre}
+                  alCompartir={() => void entregar()}
                 />
               ) : null}
             </div>
