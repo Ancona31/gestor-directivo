@@ -1882,3 +1882,46 @@ export async function cancelarAlta(
   };
   return { estado: r.estado };
 }
+
+/** Lo que devuelve «Diferir alta» (0550). */
+export interface AltaDiferida {
+  diferidaId: string;
+  estado: EstadoEstancia;
+  grave: boolean;
+}
+
+/**
+ * «Diferir alta»: el paciente de alta pasa a en evolución y, si está grave, queda marcado grave con
+ * su motivo. La base rechaza si no está de alta. Idempotente por clave. `pendienteId`: el pendiente
+ * recién agregado que lo motivó (si vino de «Agregar pendiente»).
+ */
+export async function diferirAlta(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: { grave: boolean; motivo?: string; pendienteId?: string },
+  clave?: string,
+): Promise<AltaDiferida> {
+  const r = (await llamar(
+    cliente,
+    "fn_diferir_alta",
+    sinVacios({
+      p_estancia: estanciaId,
+      p_grave: d.grave,
+      p_motivo: d.motivo,
+      p_pendiente: d.pendienteId,
+      p_clave: clave,
+    }),
+  )) as unknown as { diferida_id: string; estado: EstadoEstancia; grave: boolean };
+  return { diferidaId: r.diferida_id, estado: r.estado, grave: Boolean(r.grave) };
+}
+
+/** «Deshacer» de «Diferir alta» (10 minutos, quien la difirió o el jefe). */
+export async function deshacerDiferirAlta(
+  cliente: ClienteSupabase,
+  diferidaId: string,
+): Promise<{ estado: EstadoEstancia }> {
+  const r = (await llamar(cliente, "fn_deshacer_diferir_alta", {
+    p_diferida: diferidaId,
+  })) as unknown as { estado: EstadoEstancia };
+  return { estado: r.estado };
+}

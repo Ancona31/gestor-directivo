@@ -78,7 +78,9 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
 /**
  * Pendientes rápidos de «Agregar pendiente» y de la burbuja, del más frecuente al menos (decisión 4
  * del 3 dic): uno por cada formato, para que todo lo que se pide tenga su hoja y su final, más
- * Donadores y Curación (sin formato propio: se cierran con nota). Los primeros `RAPIDOS_A_LA_VISTA` caben sin desplazar en el teléfono; el resto, tras «Más». El
+ * Donadores (con la solicitud de hemoderivados desde t5, 0551) y Curación (sin formato: se cierra
+ * con nota). Los primeros `RAPIDOS_A_LA_VISTA` caben sin desplazar en el teléfono; el resto, tras
+ * «Más». El
  * material de osteosíntesis va a la vista (t3: Ángel no lo encontraba tras «Más»).
  */
 export const PENDIENTES_RAPIDOS: readonly TipoPendiente[] = [

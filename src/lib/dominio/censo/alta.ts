@@ -156,3 +156,34 @@ export function tituloAltaIniciada(a: Pick<AltaIniciada, "dias" | "fecha">): str
 export function avisoAlta(dias: number, fecha: string): string {
   return dias <= 0 ? "Listo para alta" : `Prealta · se va ${textoParaCuando(dias, fecha)}`;
 }
+
+// ── Diferir alta (0550) ────────────────────────────────────────────────────────
+/**
+ * «Cuando un paciente está de alta y se complica debe haber opción de diferir alta» (Ángel, 4 dic).
+ * «De alta» = estado guardado prealta (la del operado o la de «Dar de alta» con fecha), listo para
+ * alta o alta demorada. Espejo de `app.estados_de_alta()`: la base rechaza igual si no lo está.
+ */
+export const ESTADOS_DE_ALTA: readonly EstadoEstancia[] = [
+  "prealta",
+  "listo_para_alta",
+  "alta_demorada",
+];
+
+/** ¿Está de alta (y se puede diferir)? Con el estado guardado y sin egresar. */
+export function deAlta(f: { estado: EstadoEstancia; egreso_en?: string | null }): boolean {
+  return !f.egreso_en && ESTADOS_DE_ALTA.includes(f.estado);
+}
+
+/** «Prealta», «Listo para alta», «Alta demorada»: la tarjeta del paciente de alta sin alta iniciada. */
+export function tituloDeAlta(estado: EstadoEstancia): string {
+  return estado === "prealta"
+    ? "Prealta"
+    : estado === "alta_demorada"
+      ? "Alta demorada"
+      : "Listo para alta";
+}
+
+/** El aviso al diferir: «En evolución» o «En evolución · grave». */
+export function avisoDiferida(grave: boolean): string {
+  return grave ? "En evolución · grave" : "En evolución";
+}

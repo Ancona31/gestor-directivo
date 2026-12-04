@@ -98,14 +98,15 @@ begin
   assert not has_function_privilege('authenticated', 'app.exigir_quien_completa()', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.registrar_solicitud(public.pendientes, text, uuid, integer, uuid)', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.solicitudes_de_pendientes()', 'EXECUTE');
-  -- Cada pendiente rápido de formato tiene su hoja; curación y donadores no son solicitudes.
+  -- Cada pendiente rápido de formato tiene su hoja; curación no es solicitud (donadores sí, desde
+  -- 0551: usan la solicitud de hemoderivados).
   assert app.formatos_de_pendiente('interconsulta') = '{servicios}';
   assert app.formatos_de_pendiente('otra_unidad') = '{referencia}';
   assert app.formatos_de_pendiente('hoja_quirurgica') = '{hoja_quirurgica}';
   assert app.formatos_de_pendiente('consentimiento') = '{consentimiento}';
   assert app.formatos_de_pendiente('material_osteosintesis') = '{material}';
   assert app.pendiente_de_solicitud('transfundir') and app.pendiente_de_solicitud('rx_control');
-  assert not app.pendiente_de_solicitud('curacion') and not app.pendiente_de_solicitud('donadores')
+  assert not app.pendiente_de_solicitud('curacion') and app.pendiente_de_solicitud('donadores')
      and not app.pendiente_de_solicitud('otro') and not app.pendiente_de_solicitud('labs_tomados');
   assert app.grupo_pendiente('interconsulta') = 'interconsultas' and app.grupo_pendiente('otra_unidad') = 'tercer_nivel'
      and app.grupo_pendiente('consentimiento') = 'quirofano';

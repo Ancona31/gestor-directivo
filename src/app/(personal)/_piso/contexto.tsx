@@ -17,6 +17,7 @@ import { Notificacion, type NombreIcono } from "@/componentes/ui";
 import {
   CICLO_DE_SOLICITUD,
   cierreDe,
+  deAlta,
   EMBUDO_DE_PENDIENTE,
   PREGUNTA_DE_PENDIENTE,
   residenteCorto,
@@ -65,6 +66,7 @@ import { deshacerValoracionAccion, solicitarSinImprimirAccion } from "./acciones
 import { HojaHilo, type HiloAbierto } from "./HojaHilo";
 import { CapturarLabs } from "./LabsPorBateria";
 import { HojaPrioritario, type ObjetivoPrioritario } from "./MarcarPrioritario";
+import { HojaDiferirAlta, type PacienteParaDiferir, type PreguntaDiferir } from "./DarDeAlta";
 
 interface AvisoPiso {
   titulo: string;
@@ -168,6 +170,13 @@ interface ValorPiso {
    * Solo cuenta si está a la vista; si no, el aviso va arriba, como en el resto de la app.
    */
   lugarAviso: (el: HTMLElement | null) => void;
+  /**
+   * Tras agregar un pendiente (por cualquier camino): si el paciente está de alta, «¿Se difiere el
+   * alta?» (0550; Ángel, 4 dic). Si no lo está, no hace nada. El pendiente ya quedó agregado.
+   */
+  preguntarSiDifiere: (p: PacienteParaDiferir, pendienteId?: string) => void;
+  /** «Diferir alta» de la tarjeta de la ficha: directo a «¿Está grave?». */
+  diferirAlta: (p: PacienteParaDiferir) => void;
 }
 
 const Contexto = createContext<ValorPiso | null>(null);
@@ -379,6 +388,13 @@ export function ProveedorPiso({
     ingreso_en: string;
     paciente: { nombre: string };
   } | null>(null);
+  const [diferir, setDiferir] = useState<PreguntaDiferir | null>(null);
+  const preguntarSiDifiere = useCallback((p: PacienteParaDiferir, pendienteId?: string) => {
+    if (deAlta(p)) setDiferir({ p, desdePendiente: true, pendienteId });
+  }, []);
+  const diferirAlta = useCallback((p: PacienteParaDiferir) => {
+    if (deAlta(p)) setDiferir({ p, desdePendiente: false });
+  }, []);
   const [prioritarioDe, setPrioritarioDe] = useState<{
     objetivo: ObjetivoPrioritario;
     paciente: string;
@@ -689,6 +705,8 @@ export function ProveedorPiso({
       imprimirSolicitud,
       abrirFormatos,
       lugarAviso,
+      preguntarSiDifiere,
+      diferirAlta,
     }),
     [
       ocultos,
@@ -710,6 +728,8 @@ export function ProveedorPiso({
       imprimirSolicitud,
       abrirFormatos,
       lugarAviso,
+      preguntarSiDifiere,
+      diferirAlta,
     ],
   );
 
@@ -956,6 +976,7 @@ export function ProveedorPiso({
           alGuardar={() => iniciar(() => router.refresh())}
         />
       ) : null}
+      <HojaDiferirAlta pregunta={diferir} alCerrar={() => setDiferir(null)} />
       <HojaPrioritario
         objetivo={prioritarioDe?.objetivo ?? null}
         paciente={prioritarioDe?.paciente ?? ""}

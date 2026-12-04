@@ -1307,13 +1307,17 @@ function Contenido({
             if (!id) return;
             iniciarRapido(async () => {
               const r = await crearPendienteAccion(id, t);
-              if (piso.revisar(r))
+              if (piso.revisar(r)) {
                 piso.avisar({
                   titulo: "Pendiente asignado al equipo",
                   mensaje: ETIQUETA_PENDIENTE[t],
                   icono: "mas",
                   tono: "acento",
                 });
+                // De alta: «¿Se difiere el alta?» (0550).
+                const de = pacientes.find((x) => x.estancia_id === id);
+                if (de) piso.preguntarSiDifiere(de, r.valor.id);
+              }
             });
           }}
         />
