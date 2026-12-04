@@ -311,6 +311,9 @@ export type Database = {
 "digito_verificador_nss":
 { Args: { "diez": string }; Returns: number
                            },
+"donadores_con_hoja":
+{ Args: { "p_solo"?: string,"s": Omit<Database["public"]['Tables']["pendiente_solicitudes"]['Row'], Database["public"]['Tables']["pendiente_solicitudes"]['ComputedFields']> }; Returns: number
+                           },
 "egresos_de_hoy":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -390,6 +393,9 @@ export type Database = {
                            },
 "estado_vigente":
 { Args: { "p_ahora": string,"p_desde": string,"p_estado": Database["public"]['Enums']["estado_estancia"],"p_horas": number,"p_prealta_hasta": string }; Returns: Database["public"]['Enums']["estado_estancia"]
+                           },
+"estados_de_alta":
+{ Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["estado_estancia"])[]
                            },
 "exigir_captura":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -693,6 +699,9 @@ export type Database = {
 "fn_deshacer_decision":
 { Args: { "p_decision": string }; Returns: Json
                            },
+"fn_deshacer_diferir_alta":
+{ Args: { "p_diferida": string }; Returns: Json
+                           },
 "fn_deshacer_egreso":
 { Args: { "p_estancia": string,"p_motivo"?: string }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -735,6 +744,9 @@ export type Database = {
                            },
 "fn_detener_programar":
 { Args: { "p_clave_idempotencia"?: string,"p_motivo": string,"p_pendiente": string,"p_texto"?: string }; Returns: Json
+                           },
+"fn_diferir_alta":
+{ Args: { "p_clave"?: string,"p_estancia": string,"p_grave": boolean,"p_motivo"?: string,"p_pendiente"?: string }; Returns: Json
                            },
 "fn_editar_adjunto":
 { Args: { "p_adjunto": string,"p_descripcion"?: string,"p_fecha"?: string,"p_modalidad"?: Database["public"]['Enums']["modalidad_estudio"],"p_titulo"?: string,"p_version_leida"?: number }; Returns: Database["public"]['Tables']["adjuntos"]['Row']
@@ -1264,6 +1276,14 @@ export type Database = {
 "historial_pendientes":
 { Args: { "p_estancia": string }; Returns: Json
                            },
+"hoja_transfusion_vigente":
+{ Args: { "p_estancia": string,"p_servicio": string }; Returns: Database["public"]['Tables']["pendiente_solicitudes"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "pendiente_solicitudes"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "hora_corte_entrega":
 { Args: { "p_servicio": string }; Returns: string
                            },
@@ -2107,6 +2127,68 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "adjuntos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"altas_diferidas": {
+                  Row: {
+                    "actualizado_en": string,"alta_iniciada_id": string | null,"clave_idempotencia": string | null,"creado_en": string,"deshecha_en": string | null,"deshecha_por": string | null,"diferida_en": string,"diferida_por": string,"estado_manual_previo": boolean,"estado_motivo_previo": string | null,"estado_previo": Database["public"]['Enums']["estado_estancia"],"estancia_id": string,"grave": boolean,"grave_motivo": string | null,"grave_motivo_previo": string | null,"grave_previo": boolean,"id": string,"pendiente_id": string | null,"prealta_hasta_previo": string | null,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"alta_iniciada_id"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"deshecha_en"?: string | null,"deshecha_por"?: string | null,"diferida_en"?: string,"diferida_por": string,"estado_manual_previo": boolean,"estado_motivo_previo"?: string | null,"estado_previo": Database["public"]['Enums']["estado_estancia"],"estancia_id": string,"grave": boolean,"grave_motivo"?: string | null,"grave_motivo_previo"?: string | null,"grave_previo": boolean,"id"?: string,"pendiente_id"?: string | null,"prealta_hasta_previo"?: string | null,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"alta_iniciada_id"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"deshecha_en"?: string | null,"deshecha_por"?: string | null,"diferida_en"?: string,"diferida_por"?: string,"estado_manual_previo"?: boolean,"estado_motivo_previo"?: string | null,"estado_previo"?: Database["public"]['Enums']["estado_estancia"],"estancia_id"?: string,"grave"?: boolean,"grave_motivo"?: string | null,"grave_motivo_previo"?: string | null,"grave_previo"?: boolean,"id"?: string,"pendiente_id"?: string | null,"prealta_hasta_previo"?: string | null,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "altas_diferidas_alta_iniciada_id_servicio_id_fkey"
+      columns: ["alta_iniciada_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "altas_iniciadas"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "altas_diferidas_deshecha_por_servicio_id_fkey"
+      columns: ["deshecha_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "altas_diferidas_diferida_por_servicio_id_fkey"
+      columns: ["diferida_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "altas_diferidas_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "altas_diferidas_pendiente_id_servicio_id_fkey"
+      columns: ["pendiente_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "altas_diferidas_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "altas_diferidas_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "altas_diferidas_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

@@ -7,17 +7,25 @@
  *    (`alCorriente`, la misma regla que la base). Si se agrega un pendiente, desaparece.
  *  · `HojaParaCuando`: una pregunta, «¿Para cuándo?» · Hoy · Mañana · En 2 días · En 3 días · Otra
  *    fecha. Un toque guarda (tarjeta → «Dar de alta» → «Hoy» = 2 toques) y deja «Deshacer».
- *  · `TarjetaAltaIniciada`: en la ficha, el día tentativo con «Cambiar día» y «Cancelar alta» (vuelve
- *    al estado de antes) por si se complica.
+ *  · `TarjetaDeAlta`: en la ficha, para cualquier paciente de alta. Con el alta iniciada, el día
+ *    tentativo y «Cambiar día»; siempre, «Diferir alta» por si se complica (0550).
+ *  · `HojaDiferirAlta` (0550; Ángel, 4 dic): al agregar un pendiente a un paciente de alta, «¿Se
+ *    difiere el alta?» · «No, sigue de alta» / «Sí, diferir»; luego «¿Está grave?». Pasa a «En
+ *    evolución» (no al estado de antes); si está grave, con el motivo de «Marcar grave». La abre el
+ *    piso (`usePiso().preguntarSiDifiere` / `diferirAlta`), una sola para todas las pantallas.
  * No genera pendientes de egreso: solo cambia el estado. El egreso real sigue siendo «Egresar».
  */
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { Boton, Campo, clases, Icono, Modal } from "@/componentes/ui";
+import { Boton, Campo, clases, Icono, Modal, type NombreIcono } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   alCorriente,
   avisoAlta,
+  avisoDiferida,
+  MOTIVOS_GRAVE,
+  tituloDeAlta,
+  type EstadoEstancia,
   detalleParaCuando,
   diaYHora,
   hoyEnZona,
@@ -28,7 +36,13 @@ import {
   tituloAltaIniciada,
   type AltaIniciada,
 } from "@/lib/dominio/censo";
-import { cambiarFechaAltaAccion, cancelarAltaAccion, darDeAltaAccion } from "./acciones";
+import {
+  cambiarFechaAltaAccion,
+  cancelarAltaAccion,
+  darDeAltaAccion,
+  deshacerDiferirAltaAccion,
+  diferirAltaAccion,
+} from "./acciones";
 import { usePiso } from "./contexto";
 
 /** ¿Va el botón a la vista? Al corriente con lo que se ve (sin los recién resueltos de un toque). */
@@ -212,15 +226,7 @@ export function HojaParaCuando({
   );
 }
 
-function OpcionDia({
-  titulo,
-  detalle,
-  alElegir,
-  deshabilitada,
-  actual = false,
-  dato,
-  icono = "sello",
-}: {
+function OpcionDia(props: {
   titulo: string;
   detalle: string;
   alElegir: () => void;
@@ -229,10 +235,41 @@ function OpcionDia({
   dato: string;
   icono?: "sello" | "calendario";
 }) {
+  return <OpcionHoja {...props} atributo="data-para-cuando" />;
+}
+
+const TONO_OPCION = {
+  verde: "bg-verde-suave text-verde-texto",
+  naranja: "bg-naranja-suave text-naranja-texto",
+  rojo: "bg-rojo-suave text-rojo-texto",
+} as const;
+
+/** Una respuesta de un toque (renglón de 44 px o más, con su ícono y una línea de qué hace). */
+function OpcionHoja({
+  titulo,
+  detalle,
+  alElegir,
+  deshabilitada,
+  actual = false,
+  dato,
+  atributo,
+  icono = "sello",
+  tono = "verde",
+}: {
+  titulo: string;
+  detalle: string;
+  alElegir: () => void;
+  deshabilitada: boolean;
+  actual?: boolean;
+  dato: string;
+  atributo: `data-${string}`;
+  icono?: NombreIcono;
+  tono?: keyof typeof TONO_OPCION;
+}) {
   return (
     <button
       type="button"
-      data-para-cuando={dato}
+      {...{ [atributo]: dato }}
       aria-current={actual ? "true" : undefined}
       disabled={deshabilitada}
       onClick={alElegir}
@@ -241,7 +278,12 @@ function OpcionDia({
         actual && "ring-2 ring-verde",
       )}
     >
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-verde-suave text-verde-texto">
+      <span
+        className={clases(
+          "grid size-8 shrink-0 place-items-center rounded-full",
+          TONO_OPCION[tono],
+        )}
+      >
         <Icono nombre={icono} tamano={17} grosor={2.2} />
       </span>
       <span className="min-w-0 flex-1">
@@ -258,10 +300,13 @@ export function BotonDarDeAlta({
   alTocar,
   className,
   tabIndex,
+  compacto = false,
 }: {
   alTocar: () => void;
   className?: string;
   tabIndex?: number;
+  /** Medio renglón (junto a «Iniciar protocolo» en el pase): menos relleno y letra. */
+  compacto?: boolean;
 }) {
   return (
     <button
@@ -270,7 +315,8 @@ export function BotonDarDeAlta({
       onClick={alTocar}
       tabIndex={tabIndex}
       className={clases(
-        "boton-resorte esquina-continua inline-flex min-h-toque items-center justify-center gap-2 rounded-full bg-verde-suave px-4 text-cuerpo font-semibold text-verde-texto active:brightness-95",
+        "boton-resorte esquina-continua inline-flex min-h-toque items-center justify-center rounded-full bg-verde-suave py-1 font-semibold text-verde-texto active:brightness-95",
+        compacto ? "gap-1.5 px-2 text-subencabezado leading-tight" : "gap-2 px-4 text-cuerpo",
         className,
       )}
     >
@@ -280,80 +326,308 @@ export function BotonDarDeAlta({
   );
 }
 
+// ── Diferir alta (0550) ────────────────────────────────────────────────────────
+/** Lo mínimo del paciente para diferir su alta (PacienteDelCenso lo cumple). */
+export interface PacienteParaDiferir {
+  estancia_id: string;
+  estado: EstadoEstancia;
+  estado_motivo?: string | null;
+  paciente: { nombre: string };
+  grave: boolean;
+  grave_motivo: string | null;
+  alta_iniciada?: AltaIniciada | null;
+}
+
 /**
- * En la ficha, con el alta iniciada: para cuándo, quién la inició y, por si se complica, «Cambiar
- * día» y «Cancelar alta» (vuelve a su estado de antes).
+ * Lo que abre la hoja. `desdePendiente`: se acaba de agregar un pendiente (primero «¿Se difiere el
+ * alta?»); si no, se tocó «Diferir alta» (directo a «¿Está grave?»).
  */
-export function TarjetaAltaIniciada({ p, alta }: { p: PacienteDelCenso; alta: AltaIniciada }) {
+export interface PreguntaDiferir {
+  p: PacienteParaDiferir;
+  desdePendiente: boolean;
+  pendienteId?: string;
+}
+
+/** «Listo para alta», «Alta para mañana»…: cómo está de alta, en una línea. */
+function comoEstaDeAlta(p: PacienteParaDiferir): string {
+  return p.alta_iniciada ? tituloAltaIniciada(p.alta_iniciada) : tituloDeAlta(p.estado);
+}
+
+/**
+ * La pregunta, en una sola hoja para todo el piso. Desde un pendiente: «¿Se difiere el alta?» (No →
+ * nada cambia: el pendiente no impide el alta) · Sí → «¿Está grave?» → No: a en evolución; Sí: a en
+ * evolución y grave (el motivo, de un toque, como «Marcar grave»; si ya tenía uno, se conserva sin
+ * preguntar). Al guardar, el aviso trae «Deshacer».
+ */
+export function HojaDiferirAlta({
+  pregunta,
+  alCerrar,
+}: {
+  pregunta: PreguntaDiferir | null;
+  alCerrar: () => void;
+}) {
   const piso = usePiso();
   const router = useRouter();
-  const [cambiando, setCambiando] = useState(false);
   const [guardando, iniciar] = useTransition();
+  // Lo último que se preguntó se sigue pintando mientras la hoja sale.
+  const [ultima, setUltima] = useState(pregunta);
+  const [paso, setPaso] = useState<"difiere" | "grave" | "motivo">(
+    pregunta?.desdePendiente === false ? "grave" : "difiere",
+  );
+  const [otro, setOtro] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const clave = useRef<string | undefined>(undefined);
+  if (pregunta && pregunta !== ultima) {
+    setUltima(pregunta);
+    setPaso(pregunta.desdePendiente ? "difiere" : "grave");
+    setOtro("");
+    setError(null);
+  }
+  const q = pregunta ?? ultima;
+  if (!q) return null;
+  const { p } = q;
   const nombre = p.paciente.nombre;
-  function cancelar() {
+  const motivoActual = p.grave ? p.grave_motivo?.trim() || null : null;
+
+  function cerrar() {
+    clave.current = undefined;
+    alCerrar();
+  }
+
+  function guardar(grave: boolean, motivo?: string) {
+    if (!q) return;
+    // Una clave por pregunta: reintentar tras un error de red no difiere dos veces.
+    if (!clave.current) clave.current = nuevaClave();
+    const k = clave.current;
     iniciar(async () => {
-      const r = await cancelarAltaAccion(alta.altaId);
-      if (!piso.revisar(r)) return;
+      const r = await diferirAltaAccion(
+        q.p.estancia_id,
+        { grave, motivo, pendienteId: q.pendienteId },
+        k,
+      );
+      if (!r.ok) {
+        if (r.sesionVencida) piso.revisar(r);
+        setError(r.error);
+        return;
+      }
+      const v = r.valor;
+      cerrar();
       piso.avisar({
-        titulo: "Alta cancelada",
-        mensaje: `Sigue en evolución · ${nombre}`,
-        icono: "deshacer",
-        tono: "acento",
+        titulo: "Alta diferida",
+        mensaje: `${avisoDiferida(v.grave)} · ${nombre}`,
+        icono: v.grave ? "atencion" : "deshacer",
+        tono: v.grave ? "rojo" : "naranja",
         enPagina: true,
         accion: {
           etiqueta: "Deshacer",
           alElegir: () =>
             iniciar(async () => {
-              const d = await darDeAltaAccion(p.estancia_id, { fecha: alta.fecha });
-              if (piso.revisar(d)) router.refresh();
+              const d = await deshacerDiferirAltaAccion(v.diferidaId);
+              if (piso.revisar(d)) {
+                piso.avisar({
+                  titulo: "Se deshizo",
+                  mensaje: `Sigue de alta · ${nombre}`,
+                  icono: "deshacer",
+                  tono: "acento",
+                  enPagina: true,
+                });
+                router.refresh();
+              }
             }),
         },
       });
       router.refresh();
     });
   }
+
+  const titulo =
+    paso === "difiere"
+      ? "¿Se difiere el alta?"
+      : paso === "grave"
+        ? "¿Está grave?"
+        : "¿Por qué está grave?";
+  const descripcion =
+    paso === "difiere" ? `${nombre} · ${comoEstaDeAlta(p)}` : `${nombre} · pasa a en evolución`;
+  const errorVisible = error ? (
+    <p role="alert" className="px-1 text-pie text-rojo-texto">
+      {error}
+    </p>
+  ) : null;
+
+  return (
+    <Modal
+      abierto={!!pregunta}
+      alCerrar={cerrar}
+      titulo={titulo}
+      descripcion={descripcion}
+      tamano="chico"
+      cerrarConVelo={!otro.trim()}
+      acciones={
+        paso === "motivo" ? (
+          <>
+            <Boton
+              onClick={() => guardar(true, otro)}
+              cargando={guardando}
+              disabled={!otro.trim()}
+              data-guardar-motivo-diferir=""
+            >
+              Diferir y marcar grave
+            </Boton>
+            <Boton variante="gris" onClick={() => setPaso("grave")}>
+              Volver
+            </Boton>
+          </>
+        ) : undefined
+      }
+    >
+      <div className="flex flex-col gap-2 pb-2" role="group" aria-label={titulo}>
+        {paso === "difiere" ? (
+          <>
+            <OpcionHoja
+              atributo="data-diferir"
+              dato="no"
+              titulo="No, sigue de alta"
+              detalle="El pendiente no detiene el alta"
+              icono="sello"
+              tono="verde"
+              deshabilitada={guardando}
+              alElegir={cerrar}
+            />
+            <OpcionHoja
+              atributo="data-diferir"
+              dato="si"
+              titulo="Sí, diferir"
+              detalle="Pasa a en evolución"
+              icono="deshacer"
+              tono="naranja"
+              deshabilitada={guardando}
+              alElegir={() => setPaso("grave")}
+            />
+          </>
+        ) : paso === "grave" ? (
+          <>
+            <OpcionHoja
+              atributo="data-grave"
+              dato="no"
+              titulo="No"
+              detalle={
+                motivoActual ? `Sigue marcado grave: ${motivoActual}` : "Solo pasa a en evolución"
+              }
+              icono="deshacer"
+              tono="naranja"
+              deshabilitada={guardando}
+              alElegir={() => guardar(false)}
+            />
+            <OpcionHoja
+              atributo="data-grave"
+              dato="si"
+              titulo="Sí, está grave"
+              detalle={
+                motivoActual ? `Grave por ${motivoActual}` : "Queda marcado grave, con su motivo"
+              }
+              icono="atencion"
+              tono="rojo"
+              deshabilitada={guardando}
+              alElegir={() => (motivoActual ? guardar(true) : setPaso("motivo"))}
+            />
+            {errorVisible}
+          </>
+        ) : (
+          <>
+            {MOTIVOS_GRAVE.map((m) => (
+              <OpcionHoja
+                key={m}
+                atributo="data-motivo-grave"
+                dato={m}
+                titulo={m}
+                detalle="Sale arriba en Resumen de piso y en la entrega"
+                icono="atencion"
+                tono="rojo"
+                deshabilitada={guardando}
+                alElegir={() => guardar(true, m)}
+              />
+            ))}
+            <Campo
+              etiqueta="Otro motivo"
+              placeholder="Motivo breve"
+              value={otro}
+              maxLength={200}
+              onChange={(e) => {
+                setOtro(e.target.value);
+                setError(null);
+              }}
+              enterKeyHint="done"
+              data-otro-motivo-diferir=""
+            />
+            {errorVisible}
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * En la ficha, con el paciente de alta: cómo está (con el alta iniciada: para cuándo y quién la
+ * inició, con «Cambiar día») y, por si se complica, «Diferir alta» (a en evolución; 0550). Antes
+ * (t4) era «Cancelar alta» y solo para el alta iniciada; ahora es uno solo para cualquier alta.
+ */
+export function TarjetaDeAlta({ p }: { p: PacienteDelCenso }) {
+  const piso = usePiso();
+  const [cambiando, setCambiando] = useState(false);
+  const alta = p.alta_iniciada ?? null;
   return (
     <section
-      aria-label="Alta iniciada"
-      data-alta-iniciada={alta.dias}
+      aria-label={alta ? "Alta iniciada" : "De alta"}
+      data-alta-iniciada={alta ? alta.dias : undefined}
+      data-de-alta={p.estado}
       className="esquina-continua flex flex-col gap-2 rounded-grupo bg-verde-suave px-4 py-3"
     >
       <div className="flex items-start gap-3">
         <Icono nombre="sello" tamano={20} grosor={2.2} className="mt-0.5 text-verde-texto" />
         <div className="min-w-0 flex-1">
-          <b className="block text-cuerpo font-semibold text-texto">{tituloAltaIniciada(alta)}</b>
+          <b className="block text-cuerpo font-semibold text-texto">{comoEstaDeAlta(p)}</b>
           <small className="block text-pie text-texto-secundario" suppressHydrationWarning>
-            {[
-              alta.dias <= 0 ? "Listo para alta" : "Prealta",
-              alta.por ? `la inició ${alta.por}` : null,
-              alta.iniciadaEn ? diaYHora(alta.iniciadaEn, new Date()) : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            {alta
+              ? [
+                  alta.dias <= 0 ? "Listo para alta" : "Prealta",
+                  alta.por ? `la inició ${alta.por}` : null,
+                  alta.iniciadaEn ? diaYHora(alta.iniciadaEn, new Date()) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : (p.estado_motivo ?? "Si se complica, se difiere")}
           </small>
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
+        {alta ? (
+          <Boton
+            variante="gris"
+            tamano="compacto"
+            onClick={() => setCambiando(true)}
+            data-cambiar-dia-alta=""
+          >
+            Cambiar día
+          </Boton>
+        ) : null}
         <Boton
           variante="gris"
           tamano="compacto"
-          onClick={() => setCambiando(true)}
-          disabled={guardando}
-          data-cambiar-dia-alta=""
+          onClick={() => piso.diferirAlta(p)}
+          data-diferir-alta=""
         >
-          Cambiar día
-        </Boton>
-        <Boton
-          variante="gris"
-          tamano="compacto"
-          onClick={cancelar}
-          cargando={guardando}
-          data-cancelar-alta=""
-        >
-          Cancelar alta
+          Diferir alta
         </Boton>
       </div>
-      <HojaParaCuando abierto={cambiando} alCerrar={() => setCambiando(false)} p={p} alta={alta} />
+      {alta ? (
+        <HojaParaCuando
+          abierto={cambiando}
+          alCerrar={() => setCambiando(false)}
+          p={p}
+          alta={alta}
+        />
+      ) : null}
     </section>
   );
 }

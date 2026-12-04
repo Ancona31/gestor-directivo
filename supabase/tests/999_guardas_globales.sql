@@ -334,6 +334,13 @@ begin
     ('app.fn_cambiar_fecha_alta(uuid, integer, date)', '{authenticated}'),
     ('app.fn_cancelar_alta(uuid)', '{authenticated}'),
     ('app.altas_iniciadas_vigentes()', '{authenticated}'),
+    -- 0550: «Diferir alta».
+    ('app.estados_de_alta()', '{}'),
+    ('app.fn_diferir_alta(uuid, boolean, text, uuid, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_diferir_alta(uuid)', '{authenticated}'),
+    -- 0551: donadores con la solicitud de hemoderivados.
+    ('app.hoja_transfusion_vigente(uuid, uuid)', '{}'),
+    ('app.donadores_con_hoja(public.pendiente_solicitudes, uuid)', '{}'),
     ('app.hilo_tomar_madre(uuid, uuid)', '{}'),
     ('app.no_apto_vigente(public.estancias)', '{}'),
     ('app.fn_crear_pendiente(uuid, public.tipo_pendiente, text, jsonb)', '{authenticated}'),

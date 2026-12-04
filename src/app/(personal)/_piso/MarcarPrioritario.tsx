@@ -11,6 +11,7 @@ import {
 import type { ResidenteParaPedir } from "./residentes-para-asignar";
 import { usePiso } from "./contexto";
 import { ParaResidente } from "./PedirPendiente";
+import type { PacienteParaDiferir } from "./DarDeAlta";
 
 /**
  * Lo que hace el jefe (o su suplente) desde la ficha (0380):
@@ -21,7 +22,9 @@ import { ParaResidente } from "./PedirPendiente";
  * Al confirmar, el aviso le recuerda cuántos prioritarios tiene abiertos (sin tope duro).
  */
 export type ObjetivoPrioritario =
-  { tipo: "marcar"; pendienteId: string; texto: string } | { tipo: "crear"; estanciaId: string };
+  | { tipo: "marcar"; pendienteId: string; texto: string }
+  /** `p`: el paciente, para preguntar «¿Se difiere el alta?» si está de alta (0550). */
+  | { tipo: "crear"; estanciaId: string; p?: PacienteParaDiferir };
 
 export function HojaPrioritario({
   objetivo,
@@ -87,6 +90,7 @@ export function HojaPrioritario({
         tono: "rojo",
       });
       alCerrar();
+      if (objetivo.tipo === "crear" && objetivo.p) piso.preguntarSiDifiere(objetivo.p);
     });
   }
 

@@ -48,7 +48,8 @@ tocar. `TarjetaPase.tsx` solo ganó la marca de manejo conjunto.
 - La acción de la ficha se llama ahora **«Otro servicio»** (antes «Pasa a otro servicio / manejo
   conjunto»). Su primera pregunta es «¿Manejo conjunto o pasa a su cargo?».
   - **Manejo conjunto:** el mismo embudo de antes (servicio, motivo, cama), pero termina en la
-    marca.
+    marca. Se confirma con «Guardar manejo conjunto». Antes el botón decía lo mismo que el renglón
+    «Manejo conjunto con · X» del resumen, y tocarlo abría ese renglón.
   - **Pasa a su cargo:** se elige en un toque y lleva al egreso por cambio de servicio.
 
 ### C. Egreso por cambio de servicio («Pasa a otro servicio»)
@@ -150,9 +151,29 @@ Corrido de verdad con dos cosas mías:
 - `scripts/bd-reloj.sh "07:02" "23:55"`: las dos horas en verde. La demo también pasa a esas dos
   horas (`BD_RELOJ_ACCION=demo`).
 - `e2e/otro-servicio-conjunto.spec.ts`: 10 de 10. No depende de la hora del día.
-- e2e completa con `--trace off`: RESULTADO_E2E
+- e2e completa con `--trace off` (2 trabajadores): 398 pasan, 130 omitidas y 2 fallan.
+  - Las dos fallas eran las pruebas viejas de manejo conjunto (`salidas.spec.ts` y
+    `otro-servicio-programar.spec.ts`).
+  - El botón para confirmar decía lo mismo que un renglón del resumen, y la prueba tocaba el
+    renglón.
+  - Se corrigió el botón («Guardar manejo conjunto»).
 
-**Después de mezclar `origin/foundation` (t5):** RESULTADO_MEZCLA
+**Después de mezclar `origin/foundation` (t5):**
+- Hubo conflictos en `Ficha.tsx`, `_piso/acciones.ts` y el README de origen. Se resolvieron
+  conservando las dos partes: la tarjeta de alta de t5 y la tarjeta de manejo conjunto.
+- `lint`, `tipos`, `formato:verificar`, `BASE_REF=origin/develop npm run verificar` y `build`:
+  limpios.
+- `pruebas`: 114 archivos, 1269 pruebas, todas pasan.
+- Stack reiniciado con todas las migraciones (0550, 0551 y 0555–0559). `tipos:bd:verificar`:
+  `bd.ts` al día.
+- `bd:todo` (PostgreSQL 16 simple): 106 en verde, 0 fallas.
+- `probar-demo.sh`: pasa.
+- `bd-reloj.sh "07:02" "23:55"`: las dos horas en verde.
+- e2e completa con `--trace off`: 406 pasan, 130 omitidas y 1 falla.
+  - La falla fue `dar-de-alta.spec.ts` «pase a 390×560, 320×568 y 844×390…»: el elemento se
+    desmontó al hacer scroll.
+  - Sola pasa: 8 de 8 con `--repeat-each 2`. No toca nada de este cambio; la reporto como falla
+    bajo carga.
 
 ## Preguntas abiertas
 
