@@ -12,6 +12,7 @@ import {
 import { nssFicticio, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
 import {
   bajarDelPanel,
+  capturarPdfs,
   comparticiones,
   impresiones,
   modoCompartir,
@@ -596,20 +597,25 @@ for (const ancho of [320, 390, 1280]) {
     ]);
     const page = await entrar(ctx, s.servicioId, s.residente);
     await page.goto("/censo");
-    // Cada PDF que pide el modal (vista previa), en orden.
-    const pdfs: Buffer[] = [];
-    page.on("response", async (res) => {
-      if (res.url().endsWith("/api/censo/impreso") && res.ok())
-        pdfs.push(await res.body().catch(() => Buffer.alloc(0)));
-    });
+    // Cada PDF que pide el modal (vista previa), tomado al pasar por la red (no con
+    // `response.body()`, que en el Chromium del CI llega vacío; ver apoyo/impresion.ts).
+    const { servidos } = await capturarPdfs(page, "**/api/censo/impreso");
+    /** El último PDF servido con el anexo pedido así (las peticiones canceladas pueden terminar
+     * en el servidor fuera de orden). */
+    const conAnexo = (valor: boolean) =>
+      servidos.findLast(
+        (x) =>
+          (JSON.parse(x.pedido) as { opciones?: { anexoRecomendaciones?: boolean } }).opciones
+            ?.anexoRecomendaciones === valor,
+      )?.pdf;
     const modal = await abrirCenso(page, telefono);
     await previaLista(modal);
     const celda = modal.locator('[data-interruptor-impreso="anexo"]');
     const interruptor = celda.getByRole("switch", { name: /Anexar recomendaciones/ });
     await celda.scrollIntoViewIfNeeded();
     await expect(interruptor).toBeChecked();
-    await expect.poll(() => pdfs.length, { timeout: 30_000 }).toBeGreaterThan(0);
-    expect(await textoDePdf(pdfs.at(-1)!)).toMatch(ANEXO);
+    await expect.poll(() => conAnexo(true) !== undefined, { timeout: 30_000 }).toBe(true);
+    expect(await textoDePdf(conAnexo(true)!)).toMatch(ANEXO);
 
     // Toque de 44 px como mínimo y nada se sale (ni la celda del modal, ni la página).
     const geo = await celda.evaluate((el) => {
@@ -636,12 +642,11 @@ for (const ancho of [320, 390, 1280]) {
     expect(caja).toBeGreaterThanOrEqual(44);
 
     // Apagado: la siguiente vista previa (y lo que se imprime) ya no lleva el anexo.
-    const antes = pdfs.length;
     await celda.locator("label").click();
     await expect(interruptor).not.toBeChecked();
-    await expect.poll(() => pdfs.length, { timeout: 30_000 }).toBeGreaterThan(antes);
+    await expect.poll(() => conAnexo(false) !== undefined, { timeout: 30_000 }).toBe(true);
     await previaLista(modal);
-    expect(await textoDePdf(pdfs.at(-1)!)).not.toMatch(ANEXO);
+    expect(await textoDePdf(conAnexo(false)!)).not.toMatch(ANEXO);
     // Lo que sale al papel es esa misma vista previa.
     if (!telefono) {
       const pdf = await (async () => {
@@ -651,11 +656,18 @@ for (const ancho of [320, 390, 1280]) {
       expect(await textoDePdf(pdf)).not.toMatch(ANEXO);
     }
     // Encendido otra vez: vuelve.
-    const antes2 = pdfs.length;
+    const antes = servidos.length;
     await celda.locator("label").click();
     await expect(interruptor).toBeChecked();
-    await expect.poll(() => pdfs.length, { timeout: 30_000 }).toBeGreaterThan(antes2);
-    expect(await textoDePdf(pdfs.at(-1)!)).toMatch(ANEXO);
+    await expect
+      .poll(
+        () => servidos.slice(antes).some((x) => x.pedido.includes('"anexoRecomendaciones":true')),
+        {
+          timeout: 30_000,
+        },
+      )
+      .toBe(true);
+    expect(await textoDePdf(conAnexo(true)!)).toMatch(ANEXO);
     await ctx.close();
   });
 }

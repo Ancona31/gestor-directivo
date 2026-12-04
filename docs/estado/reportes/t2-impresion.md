@@ -187,6 +187,20 @@ Medido (Chromium sin interfaz en este contenedor, sin GPU), censo de 60 paciente
   impresión), que pasó en las corridas anteriores y vuelve a pasar sola. Junto con ella pasan
   también solos `modo-pendientes` y `pase-de-visita`, que fallaron una vez con la máquina cargada:
   25/25.
+- **El CI del PR 44 (PDF vacío en 8 pruebas).** No es un defecto de la app: es el mismo de
+  «Nota: el impreso en el CI (2)» en `f1-censo-impreso.md`. En el Chromium que instala
+  `playwright install` (el del CI), `response.body()` devuelve 0 bytes cuando la página ya leyó el
+  cuerpo con `Response.blob()`, que es justo lo que hacen el modal del censo y la hoja de formatos.
+  La app recibe el PDF entero (lo dibuja, lo imprime y lo comparte). Se reprodujo aquí con ese
+  Chromium (`CI=1`, `PLAYWRIGHT_BROWSERS_PATH` propio): «The PDF file is empty». Arreglo en
+  `e2e/apoyo/impresion.ts`: `capturarPdfs` toma el cuerpo al pasar por la red (`page.route` +
+  `route.fetch()`), guarda solo lo que empieza con `%PDF-` y reenvía la respuesta tal cual.
+  `imprimirFormato` y la prueba de «Anexar recomendaciones» lo usan (esta última elige el PDF por
+  la opción pedida, porque las vistas previas canceladas pueden acabar fuera de orden).
+  `imprimirFormato` pone además la impresora simulada si la prueba no la puso: el `print()` nativo
+  del «headless shell» del CI, con la máquina cargada, llegó a dejar la hoja abierta más de 45 s.
+  Las 5 specs afectadas, en modo CI (Chromium del CI, 2 trabajadores, sin reintentos): 29 bien
+  y 6 omitidas (capturas), dos corridas seguidas.
 
 ## Límites francos
 
