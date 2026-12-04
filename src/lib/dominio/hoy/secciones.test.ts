@@ -719,6 +719,18 @@ describe("Cómo va la guardia", () => {
     expect(r.rojo).toBe(true);
     expect(lineaDe(r)).toBe("No se entregó la guardia A · 3 ingresos · 2 de 5 cirugías realizadas");
   });
+  it("la guardia pasada sin entregar (0581): rojo para todos; sin «hoy» y cabe el pase", () => {
+    const r = resumenGuardia({ ...g, sinEntregar: { guardia: "A" } });
+    expect(r.rojo).toBe(true);
+    expect(r.partes[0]).toBe("no se ha entregado la guardia A");
+    const sinCx = resumenGuardia({
+      ...g,
+      cirugias: { programadas: 0, realizadas: 0, porOperar: 0 },
+      sinEntregar: { guardia: null },
+      pase: { vistos: 1, total: 4 },
+    });
+    expect(lineaDe(sinCx)).toBe("No se ha entregado la guardia · 3 ingresos · pase 1 de 4 vistos");
+  });
 });
 
 describe("cuántos son míos", () => {

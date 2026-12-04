@@ -237,6 +237,7 @@ export function pacienteImpreso(
     estadoMotivo: p.estado_motivo,
     fechaCirugia: p.estadoEfectivo === "programado" ? diaDe(p.cirugia?.fecha_programada) : null,
     cirugia: textoCirugia(p),
+    recienIngresado: p.recienIngresado,
     grave: p.grave,
     graveMotivo: p.grave_motivo,
     fuera: p.fuera ? textoFuera(p.fuera, ahora, fueraSinCama(p)) : null,

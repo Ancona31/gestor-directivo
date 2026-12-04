@@ -56,7 +56,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
     quien,
     lectura,
     params,
-    { guardia, ventana },
+    { guardia, ventana, estado: estadoEntrega },
     { captura },
     antiguos,
     prioritarios,
@@ -116,6 +116,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
           pacienteInicial={paciente}
           guardia={guardia}
           ventanaEntrega={ventana}
+          estadoEntrega={estadoEntrega ?? null}
           rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
           miId={captura.tipo === "jefe" ? null : (captura.personalId ?? null)}
           listos={listos}

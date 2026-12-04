@@ -619,15 +619,8 @@ export function EmbudoProtocolo({
                 titulo={`Queda como: ${
                   sem.color === "verde"
                     ? ETIQUETA_ESTADO.listo_para_programar
-                    : // Pasadas 12 h del ingreso, «Completar protocolo» (lo que dirá el censo).
-                      ETIQUETA_ESTADO[
-                        estadoVisible(
-                          "recien_ingresado",
-                          paciente.ingresoEn,
-                          new Date(),
-                          cfg.recien_ingresado_horas,
-                        )
-                      ]
+                    : // «Completar protocolo» (lo que dirá el censo; «Recién ingresado» es la marca).
+                      ETIQUETA_ESTADO[estadoVisible("recien_ingresado")]
                 }`}
                 detalle={detalleColor}
               />

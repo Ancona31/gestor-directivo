@@ -1,5 +1,5 @@
 -- Pruebas de 0219 (decisiones del dueño, 1 dic): una sola entrega por relevo, hora de corte del
--- servicio (09:00 de fábrica, único punto de lectura) y, si nadie de la guardia que entrega
+-- servicio (19:00 de fábrica desde 0581 —antes 09:00—, único punto de lectura) y, si nadie de la guardia que entrega
 -- estuvo, la cierra la guardia que recibe y queda anotado. Dos unidades: la vecina no ve ni toca.
 -- Lo relativo a "ahora" se calcula con app.relevo_de_entrega(servicio, now()): pasa a cualquier
 -- hora. Para cerrar sin depender de la hora, el corte de los servicios se pone en 19:00 (todo el
@@ -124,14 +124,20 @@ declare
   s constant uuid := '00000000-0000-0000-0000-0000000219b1';
   z text := app.zona_horaria_servicio('00000000-0000-0000-0000-0000000219b1');
 begin
-  assert app.hora_corte_entrega(s) = time '09:00', 'de fábrica, 09:00';
-  assert app.config_censo(s) ->> 'entrega_hora_corte' = '09:00';
+  -- De fábrica, 19:00 («Todo el relevo», 0581): la guardia no se da por no entregada antes de que
+  -- le toque entregar a la siguiente (Ángel, 4 dic).
+  assert app.hora_corte_entrega(s) = time '19:00', 'de fábrica, 19:00';
+  assert app.config_censo(s) ->> 'entrega_hora_corte' = '19:00';
+  assert app.limite_entrega(s, date '2026-12-02') = (timestamp '2026-12-02 19:00' at time zone z);
+  assert app.limite_entrega(s, date '2027-01-01') = (timestamp '2027-01-01 19:00' at time zone z), 'fin de año';
+  -- Una hora más temprana elegida por el jefe se respeta.
+  update public.configuracion_servicio set banderas = '{"censo": {"entrega_hora_corte": "09:00"}}'
+   where servicio_id = s;
   assert app.limite_entrega(s, date '2026-12-02') = (timestamp '2026-12-02 09:00' at time zone z);
-  assert app.limite_entrega(s, date '2027-01-01') = (timestamp '2027-01-01 09:00' at time zone z), 'fin de año';
-  -- Un valor guardado fuera de rango no se usa: sigue 09:00.
+  -- Un valor guardado fuera de rango no se usa: sigue el de fábrica.
   update public.configuracion_servicio set banderas = '{"censo": {"entrega_hora_corte": "05:00"}}'
    where servicio_id = s;
-  assert app.hora_corte_entrega(s) = time '09:00';
+  assert app.hora_corte_entrega(s) = time '19:00';
   update public.configuracion_servicio set banderas = '{}' where servicio_id = s;
   -- Sin residentes en la guardia: la cierra la que recibe.
   assert app.guardia_que_cierra(s, pg_temp.g(s, 'D'), date '2026-12-02') = 'recibe';
@@ -169,7 +175,7 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000219f2');
 do $$
 begin
-  assert app.config_censo('00000000-0000-0000-0000-0000000219b2') ->> 'entrega_hora_corte' = '09:00', 'la vecina sigue en 09:00';
+  assert app.config_censo('00000000-0000-0000-0000-0000000219b2') ->> 'entrega_hora_corte' = '19:00', 'la vecina sigue en la de fábrica';
   assert app.fn_configurar_corte_entrega('19:00') = '19:00';
 end $$;
 

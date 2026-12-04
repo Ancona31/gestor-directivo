@@ -19,6 +19,9 @@
 -- «le falta» (protocolo y lo que lo detiene), sin confirmación ni faltantes ni historial, y
 -- app.programacion_servicio ya no existe. Las copias llevan ese cambio (marcado «0451»).
 --
+-- 0580 (recién ingresado e ingresos nuevos) también: el censo trae la zona de la unidad y su
+-- contador «Ingresos» es del día de guardia anterior; Hoy trae «guardia_anterior». Marcado «0580».
+--
 -- Las copias anteriores llaman a las funciones de una sola consulta que app.censo_filas repite por
 -- dentro (espera de cama, salidas, labs vigentes, valoraciones, metas, estancia
 -- esperada…) en su versión VIGENTE: si alguien cambia una sin la otra, esta prueba falla.
@@ -202,6 +205,7 @@ select jsonb_build_object(
   'desde', (select desde from p),
   'hasta', (select hasta from p),
   'generado_en', now(),
+  'zona_horaria', app.zona_horaria_sesion(),  -- 0580
   'servicio', (select jsonb_build_object('id', sv.id, 'nombre', sv.nombre)
                  from public.servicios sv where sv.id = (select id from s)),
   'config', app.config_censo((select id from s)),
@@ -210,7 +214,8 @@ select jsonb_build_object(
   'contadores_base', jsonb_build_object(
     'ingresos', (select count(*) from public.estancias e
                   where e.servicio_id = (select id from s) and e.invalidada_en is null
-                    and e.ingreso_en >= (select desde from p) and e.ingreso_en < (select hasta from p)),
+                    -- 0580: el día de guardia anterior, como las cirugías.
+                    and e.ingreso_en >= (select desde from p) - interval '24 hours' and e.ingreso_en < (select desde from p)),
     'egresos', (select count(*) from public.estancias e
                  where e.servicio_id = (select id from s) and e.invalidada_en is null
                    and e.egreso_en >= (select desde from p) and e.egreso_en < (select hasta from p)),
@@ -391,6 +396,7 @@ with s as (
 select jsonb_build_object(
   'guardia', (select jsonb_build_object('fecha', hoy, 'desde', desde, 'hasta', hasta) from g),
   'generado_en', now(),
+  'guardia_anterior', app.guardia_anterior_del_piso(),  -- 0580
   'graves', coalesce((select jsonb_agg(jsonb_build_object('estancia_id', a.id, 'nombre', a.nombre, 'cama', a.cama,
                                                           'motivo', a.grave_motivo, 'desde', a.grave_desde)
                                        order by a.grave_desde)

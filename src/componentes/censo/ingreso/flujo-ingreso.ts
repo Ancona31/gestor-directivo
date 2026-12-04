@@ -1159,7 +1159,7 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
   const motivos = s.motivos.slice(0, 4).map((m) => minusculaInicial(m.texto));
   return {
     color: s.color,
-    titulo: "Entrará como: Recién ingresado",
+    titulo: "Entrará como: Recién ingresado · completar protocolo",
     detalle:
       `${s.color === "rojo" ? "No operable por ahora" : "Le falta protocolo"}: ${motivos.join(", ")}${s.motivos.length > 4 ? "…" : "."}` +
       (conRecomendaciones.length ? ` ${conRecomendaciones.join(". ")}.` : ""),

@@ -100,14 +100,16 @@ export interface ConfigCenso {
    */
   columnas_apagadas: ColumnaOrdenable[];
   /**
-   * Hasta qué hora («HH:MM») la guardia saliente puede cerrar la entrega de las 07:00 (0219; de
-   * fábrica 09:00; 19:00 = todo el relevo). Lo lee la base con app.hora_corte_entrega.
+   * Hasta qué hora («HH:MM») la guardia saliente puede cerrar la entrega de las 07:00 (0219). De
+   * fábrica 19:00 = todo el relevo (0581: la guardia atrasada tiene que poder «entregar para
+   * actualizar»; antes 09:00). Lo lee la base con app.hora_corte_entrega.
    */
   entrega_hora_corte: string;
   /**
-   * Horas desde el ingreso en que un paciente con protocolo incompleto se ve «Recién ingresado»
-   * (0420; de fábrica 12, de 1 a 48 por servicio). Pasadas, se ve «Completar protocolo»
-   * (Ángel, 3 dic: «más de 12 horas ya no debe ser recién ingresado»). Regla: `estadoVisible`.
+   * SIN USO desde 0580 (se conserva por compatibilidad): antes, horas desde el ingreso en que un
+   * paciente con protocolo incompleto se veía «Recién ingresado» (0420). Ahora se ve siempre
+   * «Completar protocolo» y «Recién ingresado» es la marca del corte de guardia (Ángel, 4 dic;
+   * `esRecienIngresado`, dominio/corte-guardia.ts).
    */
   recien_ingresado_horas: number;
 }
@@ -188,7 +190,7 @@ export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
   vigencia_labs_dias: 30,
   orden_columnas: [...COLUMNAS_ORDENABLES],
   columnas_apagadas: [...COLUMNAS_APAGADAS_FABRICA],
-  entrega_hora_corte: "09:00",
+  entrega_hora_corte: "19:00",
   recien_ingresado_horas: 12,
 });
 

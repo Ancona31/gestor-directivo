@@ -19,7 +19,7 @@ import {
  * real. Relevo del 3 dic: las 07:00 de Mérida (UTC−6) son las 13:00 UTC.
  */
 const CORTE_RELEVO = "2026-12-03T13:00:00Z"; // 07:00 de pared
-const LIMITE_0900 = "2026-12-03T15:00:00Z"; // 09:00 de pared (corte de fábrica)
+const LIMITE_0900 = "2026-12-03T15:00:00Z"; // 09:00 de pared (una hora de corte que eligió el jefe)
 const en = (iso: string) => new Date(iso);
 
 describe("ventana del acceso a la entrega (punto 3)", () => {
@@ -74,7 +74,8 @@ describe("ventana del acceso a la entrega (punto 3)", () => {
   });
 
   it("sin límite leído usa el corte de fábrica; sin relevo no hay ventana", () => {
-    expect(ventanaDeEntrega(CORTE_RELEVO, null)?.fin).toBe("2026-12-03T15:00:00.000Z");
+    // De fábrica, 19:00 («Todo el relevo», 0581): 12 h después de las 07:00 del corte.
+    expect(ventanaDeEntrega(CORTE_RELEVO, null)?.fin).toBe("2026-12-04T01:00:00.000Z");
     expect(ventanaDeEntrega(null, LIMITE_0900)).toBeNull();
     expect(entregaAbierta(null, en("2026-12-03T13:00:00Z"))).toBe(false);
   });
