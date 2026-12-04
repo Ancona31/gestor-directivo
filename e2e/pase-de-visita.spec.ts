@@ -422,3 +422,218 @@ test("la ficha del censo ofrece el pase desde esa cama", async ({ browser }) => 
   await expect.poll(() => vistosDe(b.estanciaId)).toBe("1");
   await ctx.close();
 });
+
+// ── t1 · Pantallas bajas: nada se encima ni se corta (iPhone de Ángel, 4 dic) ───────────────
+const CAPTURAS_T1 = process.env.CAPTURAS_T1 === "1";
+const RAIZ_T1 = resolve("docs/capturas/t1-pase-colisiones");
+
+/** Un paciente cargado como el de la foto: diagnóstico largo, «Le falta» de 4 y 5 pendientes. */
+async function escenarioCargado() {
+  const j = await sembrarJefatura();
+  const d = await dispositivoDe(j.servicioId, j.residente);
+  const s = Math.random().toString(16).slice(2, 6);
+  const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+    p_clave_idempotencia: randomUUID(),
+    p_nombre_completo: `Andrea Prueba Pech ${s}`,
+    p_via_ingreso: "urgencias",
+    p_nss: nssFicticio(),
+    p_agregado: "1F1980OR",
+    p_diagnostico_cie10: "S52.5",
+    p_diagnostico_texto: "Fractura de radio distal derecha conminuta",
+    p_lado: "derecho",
+    p_cama: "305",
+    p_requiere_protocolo: true,
+    p_comorbilidades: [],
+    p_sin_alergias_conocidas: true,
+    p_anticoagulante: false,
+    p_tratamiento_requerido: "Reducción abierta y fijación con placa volar",
+  } as never);
+  if (error) throw new Error(`ingreso: ${error.message}`);
+  const estanciaId = (data as { estancia_id: string }).estancia_id;
+  for (const [tipo, texto] of [
+    ["labs_prequirurgicos", null],
+    ["ecg", null],
+    ["rx_torax", null],
+    ["otro", "Hablar con el familiar sobre el material"],
+    ["curacion", null],
+  ] as const) {
+    const r = await d.schema("app").rpc("fn_crear_pendiente", {
+      p_estancia: estanciaId,
+      p_tipo: tipo,
+      ...(texto ? { p_descripcion: texto } : {}),
+    } as never);
+    // Los del protocolo pueden existir ya (los crea el ingreso con protocolo): no se duplican.
+    if (r.error && !/ya |duplic|abierto/i.test(r.error.message))
+      throw new Error(`pendiente ${tipo}: ${r.error.message}`);
+  }
+  return { j, estanciaId };
+}
+
+interface Caja {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+const seCruzan = (a: Caja, b: Caja) =>
+  a.left < b.right - 0.5 &&
+  b.left < a.right - 0.5 &&
+  a.top < b.bottom - 0.5 &&
+  b.top < a.bottom - 0.5;
+
+for (const [ancho, alto] of [
+  [390, 560],
+  [320, 568],
+  [390, 844],
+  // Acostado (Ángel, 4 dic: «con el teléfono horizontal se enciman»).
+  [844, 390],
+  [667, 375],
+  [568, 320],
+] as const) {
+  test(`${ancho}×${alto}: la tarjeta del pase no encima ni corta nada; se desplaza por dentro`, async ({
+    browser,
+  }) => {
+    const { j, estanciaId } = await escenarioCargado();
+    const ctx = await browser.newContext({
+      viewport: { width: ancho, height: alto },
+      hasTouch: true,
+      isMobile: true,
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+      serviceWorkers: "block",
+    });
+    const page = await entrarPersona(ctx, j, j.residente);
+    await page.goto(`/hoy/pase?paciente=${estanciaId}&filtro=todos`);
+    const pase = page.locator("[data-pase-telefono]");
+    const t = tarjetaActual(page);
+    await expect(t).toHaveAttribute("data-tarjeta-pase", estanciaId, { timeout: 20_000 });
+    await esperarHidratacion(pase.locator("[data-visto]"));
+    await expect(t.locator("[data-franja-titulo]")).toBeVisible();
+
+    const medida = await t.evaluate((art) => {
+      const caja = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+      };
+      const bloques = [...art.children].filter((x) => x.getBoundingClientRect().height > 0);
+      const diagnostico = [...art.querySelectorAll("p")].find((x) =>
+        /Fractura de radio/.test(x.textContent ?? ""),
+      );
+      const falta = art.querySelector<HTMLElement>("[data-franja-titulo]")!;
+      const renglones = (el: Element) =>
+        el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight);
+      return {
+        bloques: bloques.map(caja),
+        pendientes: caja(art.querySelector("[data-bloque-pendientes]")!),
+        ultimo: caja(art.querySelector("[data-bloque-ultimo]")!),
+        // Ningún bloque quedó más bajo que su contenido (salvo los recortes a propósito).
+        encogidos: bloques
+          .filter((b) => b.scrollHeight > b.getBoundingClientRect().height + 1)
+          .filter((b) => !/line-clamp|truncate/.test(b.className))
+          .map((b) => b.outerHTML.slice(0, 80)),
+        anchoDesborda: art.scrollWidth > art.clientWidth + 1,
+        // La línea del diagnóstico entera: su alto es un número entero de renglones.
+        diagnostico: diagnostico ? renglones(diagnostico) : null,
+        falta: {
+          renglones: renglones(falta),
+          texto: falta.textContent ?? "",
+          // «… y N más» a la vista, entero, dentro de la franja.
+          masVisible: (() => {
+            const m = falta.querySelector("[data-franja-mas]");
+            if (!m) return false;
+            const [a, b] = [m.getBoundingClientRect(), falta.getBoundingClientRect()];
+            return a.width > 0 && a.right <= b.right + 0.5 && a.bottom <= b.bottom + 0.5;
+          })(),
+        },
+        // La página de atrás no se desplaza: cabe, o queda bloqueada mientras el pase está encima.
+        pagina:
+          document.scrollingElement!.scrollHeight <= window.innerHeight + 1 ||
+          getComputedStyle(document.documentElement).overflowY === "hidden",
+      };
+    });
+    expect(medida.pagina, "la página no se desplaza").toBe(true);
+    expect(medida.anchoDesborda, "nada se sale a lo ancho").toBe(false);
+    expect(medida.encogidos, "ningún bloque encogido").toEqual([]);
+    expect(seCruzan(medida.pendientes, medida.ultimo), "«Pendientes» y «Lo último»").toBe(false);
+    for (let i = 1; i < medida.bloques.length; i++)
+      expect(medida.bloques[i].top, `bloque ${i} después del ${i - 1}`).toBeGreaterThanOrEqual(
+        medida.bloques[i - 1].bottom - 0.5,
+      );
+    expect(medida.diagnostico, "diagnóstico a la vista").not.toBeNull();
+    expect(Math.abs(medida.diagnostico! - Math.round(medida.diagnostico!))).toBeLessThan(0.1);
+    // «Le falta» compacto: dos renglones como mucho y «… y N más».
+    expect(medida.falta.renglones).toBeLessThanOrEqual(2.1);
+    expect(medida.falta.texto).toMatch(/y \d+ más/);
+    expect(medida.falta.masVisible, "«… y N más» a la vista").toBe(true);
+
+    // «＋ Pendiente» y «Visto» siempre a la vista abajo; barra, filtros y tira arriba; nada
+    // flotante encima de ellos.
+    const controles = [
+      pase.locator("[data-visto]"),
+      pase.locator("[data-agregar-pase]"),
+      pase.getByRole("button", { name: "Salir" }),
+      pase.getByRole("link", { name: "Censo" }),
+      pase.getByRole("button", { name: "Paciente anterior" }),
+      pase.getByRole("button", { name: "Paciente siguiente" }),
+      pase.getByRole("group", { name: "Ir a un paciente" }).getByRole("button").first(),
+      pase.getByRole("radiogroup", { name: "Qué pacientes" }).locator("label").last(),
+    ];
+    for (const l of controles) {
+      const nombre = await l.evaluate((el) => el.outerHTML.slice(0, 60));
+      const r = (await l.boundingBox())!;
+      expect(r, nombre).not.toBeNull();
+      expect(r.y, nombre).toBeGreaterThanOrEqual(0);
+      expect(r.x, nombre).toBeGreaterThanOrEqual(0);
+      expect(r.y + r.height, nombre).toBeLessThanOrEqual(alto + 0.5);
+      expect(r.x + r.width, nombre).toBeLessThanOrEqual(ancho + 0.5);
+      // Tocable: el centro es suyo (nada encima) y Playwright lo puede tocar.
+      const propio = await l.evaluate((el) => {
+        const b = el.getBoundingClientRect();
+        const x = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        return !!x && (x === el || el.contains(x));
+      });
+      expect(propio, nombre).toBe(true);
+      if (await l.isEnabled()) await l.click({ trial: true, timeout: 5_000 });
+    }
+    // La tarjeta queda entre la tira (el paginador) y los botones de abajo: no tapa ni la tapan.
+    const [rt0, rSig, rVisto] = [
+      (await t.boundingBox())!,
+      (await pase.getByRole("button", { name: "Paciente siguiente" }).boundingBox())!,
+      (await pase.locator("[data-visto]").boundingBox())!,
+    ];
+    expect(rt0.y, "la tarjeta empieza bajo el paginador").toBeGreaterThanOrEqual(
+      rSig.y + rSig.height - 0.5,
+    );
+    expect(rt0.y + rt0.height, "y termina sobre «Visto»").toBeLessThanOrEqual(rVisto.y + 0.5);
+    expect(rt0.height, "la tarjeta conserva alto útil").toBeGreaterThanOrEqual(120);
+
+    // Si no cabe, la tarjeta se desplaza por dentro (con la rueda o el dedo): al fondo, el último
+    // bloque y (si lo hay) «y N más · abrir ficha» quedan enteros dentro de la tarjeta.
+    const sobra = await t.evaluate((art) => art.scrollHeight - art.clientHeight);
+    if (sobra > 1) {
+      await page.mouse.move(rt0.x + rt0.width / 2, rt0.y + rt0.height / 2);
+      await page.mouse.wheel(0, 400);
+      await expect.poll(() => t.evaluate((art) => art.scrollTop)).toBeGreaterThan(0);
+    }
+    await t.evaluate((art) => art.scrollTo({ top: art.scrollHeight, behavior: "instant" }));
+    for (const l of [t.locator("[data-mas-pendientes]"), t.locator("[data-bloque-ultimo]")]) {
+      if ((await l.count()) === 0) continue;
+      const [rm, rt] = [(await l.boundingBox())!, (await t.boundingBox())!];
+      expect(rm.y).toBeGreaterThanOrEqual(rt.y - 0.5);
+      expect(rm.y + rm.height).toBeLessThanOrEqual(rt.y + rt.height + 0.5);
+    }
+    if (alto >= 800) await sinDesplazar(page);
+
+    if (CAPTURAS_T1) {
+      mkdirSync(RAIZ_T1, { recursive: true });
+      await t.evaluate((art) => art.scrollTo({ top: 0, behavior: "instant" }));
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: `${RAIZ_T1}/pase-${ancho}x${alto}.png` });
+      if (alto < 800) {
+        await t.evaluate((art) => art.scrollTo({ top: art.scrollHeight, behavior: "instant" }));
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: `${RAIZ_T1}/pase-${ancho}x${alto}-abajo.png` });
+      }
+    }
+    await ctx.close();
+  });
+}

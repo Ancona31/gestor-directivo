@@ -11,6 +11,7 @@ import {
 import {
   abreviaturaEspera,
   duracionCorta,
+  escalonCama,
   haceCuanto,
   lugarDe,
   pasaDelUmbral,
@@ -19,6 +20,7 @@ import {
   type EsperaCama,
   type SiguientePaso,
 } from "@/lib/dominio/censo";
+import { TextoCama } from "@/componentes/censo/TextoCama";
 import { fechaCorta, fechaLarga, hora, ICONO_GRUPO, plural } from "./formato";
 
 // Formato y mosaicos de grupo: viven en ./formato (sin "use client") para que también los usen
@@ -80,14 +82,18 @@ export function CajaCama({
   const [numero, letra] = (() => {
     if (!cama || otro) return [cama ?? "", ""];
     const i = cama.lastIndexOf("-");
-    return i > 0 ? [cama.slice(0, i), cama.slice(i + 1)] : [cama, ""];
+    return i > 0 && cama.length - i <= 2 ? [cama.slice(0, i), cama.slice(i + 1)] : [cama, ""];
   })();
+  // Una cama ancha (hasta 8 caracteres, 0500: «AISLADO3») ensancha el recuadro en vez de salirse.
+  const ancha = !!cama && !otro && escalonCama(numero) !== "normal";
   return (
     <span
       aria-hidden="true"
+      data-caja-cama=""
       className={clases(
         "esquina-continua relative inline-flex shrink-0 flex-col items-center justify-center leading-none tabular-nums",
-        tamano === "chico" ? "size-10 rounded-[10px]" : "size-11 rounded-[12px]",
+        tamano === "chico" ? "h-10 min-w-10 rounded-[10px]" : "h-11 min-w-11 rounded-[12px]",
+        ancha ? "max-w-[6.25rem] px-1" : tamano === "chico" ? "w-10" : "w-11",
         otro
           ? "border border-[color-mix(in_srgb,var(--color-sistema-morado)_45%,transparent)] bg-[color-mix(in_srgb,var(--color-sistema-morado)_12%,var(--color-superficie))] text-[color-mix(in_srgb,var(--color-sistema-morado)_85%,var(--color-texto))]"
           : !cama
@@ -130,11 +136,15 @@ export function CajaCama({
         </>
       ) : (
         <>
-          <span
-            className={clases("font-bold", tamano === "chico" ? "text-pie" : "text-subencabezado")}
-          >
-            {numero}
-          </span>
+          <TextoCama
+            cama={numero}
+            className="font-bold tracking-[-0.02em]"
+            tamanos={{
+              normal: tamano === "chico" ? "text-pie" : "text-subencabezado",
+              media: "text-[12px]",
+              chica: "text-[10.5px]",
+            }}
+          />
           {letra ? (
             <span className="mt-0.5 text-[9px] font-semibold text-texto-secundario">{letra}</span>
           ) : null}

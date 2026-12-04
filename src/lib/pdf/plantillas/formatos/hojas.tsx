@@ -82,17 +82,15 @@ export function pacienteImpreso(d: DatosFormato | null): PacienteImpreso | null 
     agregado: d.paciente.agregado ?? "",
     edad: d.paciente.edad !== null ? `${d.paciente.edad} a` : "",
     sexo: d.paciente.sexo ?? "",
-    // Una cama larga («URG-ESPERA-1») se parte tras los guiones para no salirse de su celda. Sin
-    // cama: dónde espera, corto («URG», «REC»; 0410).
+    // La celda la acomoda en uno o dos renglones sin salirse (`ajustarCama`). Sin cama: dónde
+    // espera, corto («URG», «REC»; 0410).
     cama: (
       d.estancia.cama ??
       abreviaturaEspera({
         lugar: d.estancia.esperaLugar ?? "urgencias",
         detalle: d.estancia.esperaDetalle,
       })
-    )
-      .replace(/-/g, "- ")
-      .trim(),
+    ).trim(),
   };
 }
 

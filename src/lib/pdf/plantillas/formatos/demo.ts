@@ -224,7 +224,7 @@ export function datosLargos(): DatosFormato {
       nombre:
         "Apellidopaternomuylargo Apellidomaternomuylargo, Nombreuno Nombredos Nombretres Nombrecuatro",
     },
-    { cama: "URG-ESPERA-1234", diagnosticoTexto: LARGO.repeat(5).slice(0, 300) },
+    { cama: "WWWWWWWW", diagnosticoTexto: LARGO.repeat(5).slice(0, 300) },
   );
   return {
     ...d,

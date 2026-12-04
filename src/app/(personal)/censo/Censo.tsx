@@ -80,6 +80,7 @@ import { medicoCorto } from "@/lib/dominio/censo/medicos";
 import { AvisoFiltrado, BotonFiltroColumna, FiltrosTelefono } from "./FiltroColumna";
 import { useVistaCenso } from "./vista-cliente";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
+import { TextoCama, type TamanosCama } from "@/componentes/censo/TextoCama";
 import type { PresentacionImpreso } from "./imprimir";
 import { useModalImprimir } from "./ModalImprimir";
 import type { EstiloImpresoGuardado } from "@/lib/datos/censo/estilo-impreso";
@@ -126,6 +127,13 @@ function etiquetaFila(p: PacienteDelCenso) {
   return `${p.paciente.nombre}, ${textoCama(p.cama, camaAjena(p), p.espera_cama, !!p.fuera).toLowerCase()}`;
 }
 
+/** La cama en la celda de la tabla: con 8 caracteres anchos («WWWWWWWW», 0500) la letra baja. */
+const TAMANOS_CELDA_CAMA: TamanosCama = {
+  normal: "",
+  media: "text-[13px]",
+  chica: "text-[11px]",
+};
+
 /**
  * Columnas de la tabla densa (§11). Solo la cama queda fija (siempre al inicio); nombre y NSS no
  * se ocultan. El orden del resto es el del servicio (lo dicta el jefe, 0206): aquí van en el de
@@ -137,7 +145,8 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
     {
       clave: "cama",
       titulo: "Cama",
-      ancho: 80,
+      // Cabe completa la cama más ancha que se puede escribir (8 caracteres, 0500: «WWWWWWWW»).
+      ancho: 92,
       fija: true,
       // Sin cama (espera cama, fuera sin cama): vacío, así quedan siempre al final (0410).
       valor: (p) => p.cama ?? null,
@@ -145,7 +154,7 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
       celda: (p) =>
         camaAjena(p) ? (
           <span
-            className={`inline-flex items-center gap-1 font-semibold ${CLASE_TEXTO_CAMA_AJENA}`}
+            className={`inline-flex max-w-full min-w-0 items-center gap-1 font-semibold ${CLASE_TEXTO_CAMA_AJENA}`}
           >
             <BurbujaIcono
               titulo="Cama de otro servicio"
@@ -153,10 +162,10 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
             >
               <Icono nombre="edificio" tamano={12} grosor={2.2} />
             </BurbujaIcono>
-            {p.cama ?? "Sin cama"}
+            {p.cama ? <TextoCama cama={p.cama} tamanos={TAMANOS_CELDA_CAMA} /> : "Sin cama"}
           </span>
         ) : p.cama ? (
-          <span className="font-semibold">{p.cama}</span>
+          <TextoCama cama={p.cama} tamanos={TAMANOS_CELDA_CAMA} className="font-semibold" />
         ) : p.fuera ? (
           // Fuera de la unidad sin cama (0191): no espera cama mientras está fuera.
           <span className="inline-flex items-center gap-1 font-semibold text-texto-secundario">

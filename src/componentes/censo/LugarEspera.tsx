@@ -6,10 +6,13 @@
  * · DetalleEspera: el detalle del lugar. En urgencias, chips de un toque «Camilla», «Pasillo»,
  *   «Choque» y un campo corto para el número o el texto; en recuperación, un campo opcional; en
  *   «otro», el lugar escrito (obligatorio).
+ * Topes (0500): el lugar «otro» se lee donde iría la cama, hasta 12; el detalle, hasta 20.
  */
 import { CampoEmbudo, ControlSegmentado, clases } from "@/componentes/ui";
 import {
   DETALLES_URGENCIAS,
+  LARGO_MAXIMO_DETALLE_ESPERA,
+  LARGO_MAXIMO_LUGAR_OTRO,
   LUGARES_ESPERA,
   NOMBRE_LUGAR_ESPERA,
   partirDetalleUrgencias,
@@ -60,7 +63,7 @@ export function DetalleEspera({
         etiquetaVisible
         nombreCampo={nombreCampo}
         valor={valor}
-        maxLength={40}
+        contador={LARGO_MAXIMO_LUGAR_OTRO}
         placeholder="p. ej. UCI, Hemodinamia"
         enfocar={enfocar}
         alCambiar={alCambiar}
@@ -74,7 +77,7 @@ export function DetalleEspera({
         etiquetaVisible
         nombreCampo={nombreCampo}
         valor={valor}
-        maxLength={40}
+        contador={LARGO_MAXIMO_DETALLE_ESPERA}
         placeholder="p. ej. Cubículo 2"
         enfocar={enfocar}
         alCambiar={alCambiar}
@@ -110,7 +113,7 @@ export function DetalleEspera({
         etiqueta={tipo ? `Número de ${tipo.toLowerCase()} (opcional)` : "Detalle (opcional)"}
         nombreCampo={nombreCampo}
         valor={resto}
-        maxLength={30}
+        contador={LARGO_MAXIMO_DETALLE_ESPERA - (tipo ? tipo.length + 1 : 0)}
         placeholder={tipo ? "p. ej. 4" : "Número o texto corto (opcional)"}
         enfocar={enfocar}
         alCambiar={(v) => alCambiar(unirDetalleUrgencias(tipo, v))}
