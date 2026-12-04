@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
 
 /**
  * Cómo sale un PDF en las pruebas (t2-impresion). La app ya no confía en el visor de PDF del
@@ -17,9 +17,54 @@ export async function bajarDelPanel(page: Page, donde: Locator): Promise<Buffer>
   return readFileSync((await descarga.path())!);
 }
 
+/** Un PDF que respondió el servidor y la petición que lo pidió (su cuerpo JSON, en texto). */
+export interface PdfServido {
+  pedido: string;
+  pdf: Buffer;
+}
+
+/**
+ * Captura los PDF que responde el servidor en `patron` AL PASAR POR LA RED (`route.fetch()`), no
+ * con `response.body()`: en las compilaciones de Chromium de `playwright install` (las del CI),
+ * `response.body()` llega VACÍO cuando la página leyó el cuerpo con `Response.blob()`, como hacen el
+ * censo y los formatos (ver «Nota: el impreso en el CI (2)» en
+ * docs/estado/reportes/f1-censo-impreso.md). La ruta reenvía la petición tal cual. Solo se guardan
+ * las respuestas 200 que de verdad son un PDF (`%PDF-`). `filtro` elige por el cuerpo de la petición.
+ */
+export async function capturarPdfs(
+  page: Page,
+  patron: string,
+  filtro: (pedido: string) => boolean = () => true,
+): Promise<{ servidos: PdfServido[]; soltar: () => Promise<void> }> {
+  const servidos: PdfServido[] = [];
+  const manejador = async (ruta: Route) => {
+    const pedido = ruta.request().postData() ?? "";
+    if (!filtro(pedido)) {
+      await ruta.fallback();
+      return;
+    }
+    try {
+      const delServidor = await ruta.fetch();
+      const pdf = await delServidor.body();
+      if (delServidor.ok() && esPdf(pdf)) servidos.push({ pedido, pdf });
+      await ruta.fulfill({ response: delServidor, body: pdf });
+    } catch {
+      // La página canceló la petición (otra opción de la vista previa) o cerró: nada que entregar.
+      await ruta.abort().catch(() => {});
+    }
+  };
+  await page.route(patron, manejador);
+  return { servidos, soltar: () => page.unroute(patron, manejador) };
+}
+
+export function esPdf(b: Buffer | undefined): boolean {
+  return Boolean(b && b.length > 5 && b.subarray(0, 5).toString("latin1") === "%PDF-");
+}
+
 /**
  * Formato (HojaSolicitud) en escritorio: espera la vista previa, toca «Imprimir» y devuelve el PDF
- * registrado (la respuesta de «emitir»/«reimprimir»). Con el diálogo abierto, la hoja se cierra sola.
+ * registrado (la respuesta de «emitir»/«reimprimir», tomada al pasar por la red). Con el diálogo
+ * abierto, la hoja marca (si es de un pendiente) y se cierra sola.
  */
 export async function imprimirFormato(page: Page, hoja: Locator): Promise<Buffer> {
   await expect(hoja.locator("[data-vista-previa-formato]")).not.toHaveAttribute(
@@ -29,20 +74,22 @@ export async function imprimirFormato(page: Page, hoja: Locator): Promise<Buffer
   );
   const boton = hoja.locator("[data-imprimir-formato]");
   await expect(boton).toBeEnabled({ timeout: 20_000 });
-  const [respuesta] = await Promise.all([
-    page.waitForResponse(
-      (r) =>
-        r.url().endsWith("/api/formatos") &&
-        /"modo":"(emitir|reimprimir)"/.test(r.request().postData() ?? ""),
-      { timeout: 45_000 },
-    ),
-    boton.click(),
-  ]);
-  expect(respuesta.ok()).toBe(true);
-  const pdf = await respuesta.body();
+  // La impresora simulada (`window.print` contado y con `beforeprint`/`afterprint`), si la prueba
+  // no la puso ya: el `print()` nativo del Chromium «headless shell» del CI, con la máquina cargada,
+  // puede tardar más que la espera y dejar la hoja abierta. Lo que se prueba es la app.
+  if (!(await page.evaluate(() => "__impresion" in window))) await page.evaluate(simularImpresora);
+  const { servidos, soltar } = await capturarPdfs(page, "**/api/formatos", (pedido) =>
+    /"modo":"(emitir|reimprimir)"/.test(pedido),
+  );
+  try {
+    await boton.click();
+    await expect.poll(() => servidos.length, { timeout: 45_000 }).toBeGreaterThan(0);
+  } finally {
+    await soltar();
+  }
   // Con el diálogo abierto, la hoja marca (si es de un pendiente) y después se cierra.
   await expect(hoja).toBeHidden({ timeout: 45_000 });
-  return pdf;
+  return servidos[0].pdf;
 }
 
 /**
