@@ -33,6 +33,8 @@ import {
   hilosDeValoracion,
   motivoDelEstado,
   SIN_HILOS,
+  altasDesdeBase,
+  type AltaIniciada,
   type HilosDeValoracion,
   ETIQUETA_ESTADO,
   type SolicitudPendiente,
@@ -205,12 +207,13 @@ export async function leerCensoDelDia(
     prioritarios?: Promise<LecturaPrioritarios>;
   } = {},
 ): Promise<CensoDelDia> {
-  const [crudo, asignaciones, prioritarios, solicitudes, hilos] = await Promise.all([
+  const [crudo, asignaciones, prioritarios, solicitudes, hilos, altas] = await Promise.all([
     leerCensoCrudo(cliente),
     leerAsignaciones(cliente),
     opciones.prioritarios ?? leerPrioritarios(cliente),
     leerSolicitudes(cliente),
     leerHilos(cliente),
+    leerAltasIniciadas(cliente),
   ]);
   if (opciones.sinParaMi) for (const a of asignaciones.values()) a.paraMi = false;
   return armarCenso(
@@ -220,7 +223,23 @@ export async function leerCensoDelDia(
     prioritariosPorPendiente(prioritarios),
     solicitudes,
     hilos,
+    altas,
   );
+}
+
+/**
+ * Altas iniciadas y vigentes (0530, «Dar de alta»): el día tentativo de cada una. Lectura pequeña
+ * aparte, en paralelo con el censo. Si falla, todo se ve igual, sin «Cambiar día» ni «Cancelar».
+ */
+export async function leerAltasIniciadas(
+  cliente: ClienteSupabase,
+): Promise<Map<string, AltaIniciada>> {
+  try {
+    const { data, error } = await cliente.schema("app").rpc("altas_iniciadas_vigentes");
+    return error ? new Map() : altasDesdeBase(data);
+  } catch {
+    return new Map();
+  }
 }
 
 export function armarCenso(
@@ -230,6 +249,7 @@ export function armarCenso(
   prioritarios: ReadonlyMap<string, Prioritario> = new Map(),
   solicitudes: ReadonlyMap<string, SolicitudPendiente> = new Map(),
   hilos: HilosDeValoracion = SIN_HILOS,
+  altas: ReadonlyMap<string, AltaIniciada> = new Map(),
 ): CensoDelDia {
   const config = normalizarConfig(c.config);
   const pacientes = c.pacientes.map((crudo, i): PacienteDelCenso => {
@@ -241,6 +261,8 @@ export function armarCenso(
     // Y lo de 0469: decisiones recientes (para «Deshacer») y la valoración de la estancia anterior.
     const decisionesRecientes = hilos.decisionesRecientes?.get(crudo.estancia_id);
     const anteriores = hilos.anteriores?.get(crudo.estancia_id);
+    // Y el alta iniciada (0530), si la tiene.
+    const alta = altas.get(crudo.estancia_id);
     const f =
       asignaciones.size ||
       prioritarios.size ||
@@ -248,9 +270,11 @@ export function armarCenso(
       hilos.nodos.size ||
       recomendacionesServicios ||
       decisionesRecientes ||
-      anteriores
+      anteriores ||
+      alta
         ? {
             ...crudo,
+            ...(alta ? { alta_iniciada: alta } : {}),
             ...(recomendacionesServicios
               ? { recomendaciones_servicios: recomendacionesServicios }
               : {}),

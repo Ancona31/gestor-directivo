@@ -27,6 +27,7 @@ import type { ColorSemaforo } from "./tipos";
 import type { AsignacionPendiente } from "./solicitud";
 import type { SolicitudPendiente } from "./ciclo";
 import type { DecisionReciente, NodoHilo, RecomendacionServicio, ValoracionAnterior } from "./hilo";
+import type { AltaIniciada } from "./alta";
 
 /**
  * «Se opera aceptando el riesgo» (0467): la decisión de la jefatura con la que la cirugía entra
@@ -280,6 +281,8 @@ export interface FilaCenso {
   semaforo: { color: ColorSemaforo; motivos: MotivoSemaforo[]; urgencia?: UrgenciaJefatura | null };
   /** Decisiones de los últimos 10 minutos (para «Deshacer»; 0469). La lectura las junta aparte. */
   decisiones_recientes?: DecisionReciente[];
+  /** «Dar de alta» iniciado y vigente (0530): el día tentativo. La lectura lo junta aparte. */
+  alta_iniciada?: AltaIniciada | null;
   /** Reingreso: la valoración vigente de la estancia anterior (referencia; 0469). */
   valoraciones_anteriores?: ValoracionAnterior[];
   /** "Programar cirugía" abierto (0152): condición, faltantes e historial; null si no hay. */

@@ -234,6 +234,12 @@ async function Cuerpo({
     esperaCondiciones: f.pendientes.some((x) => x.tipo === "en_condiciones")
       ? "Se reabre la valoración: falta mandar la revaloración"
       : null,
+    // Ángel, 4 dic: «Ya puede irse» con pendientes vivos los muestra en lugar de guardarse.
+    pendientesVivos: f.pendientes.flatMap((x, i) =>
+      PENDIENTES_PROTOCOLO.includes(x.tipo)
+        ? []
+        : [f.pendientesTexto[i] ?? x.descripcion ?? x.tipo],
+    ),
   };
 
   switch (embudo) {

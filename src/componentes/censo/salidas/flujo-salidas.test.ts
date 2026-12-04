@@ -348,6 +348,34 @@ describe("un toque: alta demorada, actualizar, cama", () => {
     expect(sin.opciones?.map((o) => o.valor)).not.toContain("en_condiciones");
   });
 
+  it("actualizar: «Ya puede irse» con pendientes vivos avisa y los muestra (Ángel, 4 dic)", () => {
+    const vivos = ["Curación", "Rx de control"];
+    const [u] = pasosActualizar(null, null, {}, false, "en_evolucion", null, vivos);
+    const irse = u.opciones?.find((o) => o.valor === "puede_irse");
+    expect(irse?.inmediata).toBe(false);
+    expect(irse?.descripcion).toBe("Este paciente todavía tiene pendientes");
+    const pasos = pasosActualizar(
+      null,
+      null,
+      { u: "puede_irse" },
+      false,
+      "en_evolucion",
+      null,
+      vivos,
+    );
+    expect(ids(pasos)).toEqual(["u", "pendientes_vivos"]);
+    expect(pasos[1].pregunta).toBe("Este paciente todavía tiene pendientes");
+    expect(pasos[1].ayuda).toContain("Curación · Rx de control");
+    expect(pasos[1].opciones?.map((o) => [o.valor, o.inmediata])).toEqual([
+      ["ver_pendientes", true],
+    ]);
+    // Sin pendientes vivos, como antes: un toque. Con el protocolo, manda el candado (0421).
+    expect(pasosActualizar(null, null)[0].opciones?.every((o) => o.inmediata)).toBe(true);
+    expect(
+      ids(pasosActualizar(null, null, { u: "puede_irse" }, true, "en_evolucion", null, vivos)),
+    ).toEqual(["u", "sin_cirugia"]);
+  });
+
   it("cama: libres del catálogo inmediatas, «En espera» y otra escrita", () => {
     const pasos = pasosCama({}, ["251", "252"], "250");
     expect(pasos[0].opciones?.map((o) => o.valor)).toEqual(["251", "252", OTRA, "__espera"]);
