@@ -8,6 +8,7 @@ Documentos tal como salieron del chat de planeación (27-nov-2026), con el orige
 - `dar-de-alta-al-corriente.md` (4-dic-2026, al probar el pase de visita): «Dar de alta» al paciente en evolución sin nada vivo, con «¿Para cuándo?». Desde t5, «Diferir alta» (al agregar un pendiente a un paciente de alta, y en la ficha).
 - `otro-servicio-conjunto-e-ingreso.md` (4-dic-2026): manejo conjunto (sigue en el censo) o pasa a cargo de otro servicio (egreso por cambio de servicio); ingreso «De otro servicio» y la vuelta a Ortopedia como reingreso. Desde u2, el operado siempre en manejo conjunto y el conteo en la sobreocupación.
 - `pendientes-con-categoria.md` (4-dic-2026, u2): «Valoración o interconsulta» con su servicio y dentro/fuera de la unidad (4-30-200 o 4-30-8); el pendiente escrito con su categoría (Laboratorio, Estudio de imagen, Interconsulta o valoración, Envío a otra unidad, Pendiente simple); la «Solicitud de donación» con los paquetes.
+- `pendientes-de-hoy.md` (4-dic-2026): la hoja de lo que salió hoy en el pase, como la bitácora impresa del jefe: lo pedido hoy por paciente y cama, lo hecho palomeado, «Quedó de ayer», e imprimible.
 
 No son todavía la fuente única del bloque. Antes de construir cada uno se estandariza con Ángel (como se hizo con el censo) y el resultado queda en `docs/especificacion/<bloque>.md`, que es lo que mandan a seguir los escritores.
 

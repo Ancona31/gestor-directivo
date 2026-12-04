@@ -616,6 +616,9 @@ begin
     ('app.pase_de_visita_en(timestamptz)', '{}'),
     ('app.pase_vistos_de(uuid)', '{authenticated}'),
     ('app.pase_visto_solo_anular()', '{}'),
+    -- Pendientes de hoy: lo pedido hoy y lo de ayer abierto (0575).
+    ('app.pendientes_de_hoy()', '{authenticated}'),
+    ('app.pendientes_de_hoy_en(timestamptz)', '{}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
     ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),
