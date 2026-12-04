@@ -297,7 +297,7 @@ export function HojaCierre({
   );
 }
 
-// ── «Otro»: cómo se cumplió ─────────────────────────────────────────────────────
+// ── «Pendiente simple» (otro): un solo paso; la nota del resultado es opcional (u2, 0565) ──
 export function HojaOtro({
   abierta,
   alCerrar,
@@ -323,7 +323,8 @@ export function HojaOtro({
     setConFoto(false);
   }
   const subiendo = subida.fase === "preparando" || subida.fase === "subiendo";
-  const listo = (nota.trim().length > 0 && !nota.trim().endsWith(":")) || conFoto;
+  // Sin nota también se cierra; una frase a medias («No fue posible: …») se completa primero.
+  const listo = !nota.trim().endsWith(":");
 
   async function guardarFoto(recortada: Blob) {
     if (!abierta) return;
@@ -343,7 +344,7 @@ export function HojaOtro({
       const r = await cerrarPendienteAccion(abierta.pendienteId, nota.trim() || undefined);
       if (!r.ok) return setError(r.error);
       subida.reiniciar();
-      alCerrado(abierta, nota.trim() || "Con foto como evidencia");
+      alCerrado(abierta, nota.trim() || (conFoto ? "Con foto como evidencia" : "Hecho"));
     });
   }
 
@@ -354,7 +355,7 @@ export function HojaOtro({
         alCerrar={() => {
           if (!subiendo) alCerrar();
         }}
-        titulo="¿Cómo se cumplió?"
+        titulo="¿Quedó hecho?"
         descripcion={
           abierta ? [abierta.texto, abierta.paciente].filter(Boolean).join(" · ") : undefined
         }
@@ -397,7 +398,7 @@ export function HojaOtro({
             ))}
           </div>
           <Campo
-            etiqueta="Cómo se cumplió"
+            etiqueta="Nota del resultado (opcional)"
             placeholder="Ej. Ya se habló con la familiar"
             value={nota}
             onChange={(e) => setNota(e.target.value)}
@@ -422,7 +423,7 @@ export function HojaOtro({
                 : "Agregar foto como evidencia"}
           </button>
           <p className="px-1 text-pie text-texto-secundario">
-            Escribe cómo se cumplió o agrega una foto: al menos una. Lo verá quien lo pidió.
+            Si quieres, deja una nota corta o una foto: la verá quien lo pidió.
           </p>
           {error ? (
             <Aviso tono="error" anunciar="urgente">

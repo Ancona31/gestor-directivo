@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { clases } from "@/componentes/ui";
-import { nombreCorto, residenteCorto, type TipoPendiente } from "@/lib/dominio/censo";
+import { nombreCorto, residenteCorto, type PedidoPendiente } from "@/lib/dominio/censo";
 import {
   pedirPendienteAccion,
   prepararPedidoAccion,
@@ -47,7 +47,7 @@ export function usePedidoMedicoBase(abierto: boolean) {
   const pedir = useCallback(
     (
       estanciaId: string,
-      pedido: { tipo: TipoPendiente } | { texto: string },
+      pedido: PedidoPendiente,
       alTerminar: (r: { ok: true } | { ok: false; error: string }) => void,
     ) => {
       const elegido = prep?.residentes.find((r) => r.id === para) ?? null;
@@ -151,7 +151,7 @@ export function ParaResidente({
   );
 }
 
-function Opcion({
+export function Opcion({
   marcada,
   alElegir,
   deshabilitado,

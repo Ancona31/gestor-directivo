@@ -75,6 +75,8 @@ export async function prepararFormatoAccion(
           id: data.id,
           tipo: data.tipo,
           descripcion: data.descripcion,
+          // Servicio y ámbito de la interconsulta, texto escrito, paquetes de donación (u2).
+          datos: (data.datos ?? {}) as Record<string, unknown>,
           para: delHilo?.para,
           motivo: delHilo?.motivo,
         };

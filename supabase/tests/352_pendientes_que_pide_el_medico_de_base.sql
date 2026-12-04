@@ -80,8 +80,8 @@ begin
   assert not has_table_privilege('authenticated', 'public.pendiente_asignaciones', 'DELETE');
   assert not has_table_privilege('anon', 'public.pendiente_asignaciones', 'SELECT');
   assert not has_table_privilege('service_role', 'public.pendiente_asignaciones', 'DELETE');
-  assert has_function_privilege('authenticated', 'app.fn_pedir_pendiente(uuid, public.tipo_pendiente, text, uuid, uuid)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_pedir_pendiente(uuid, public.tipo_pendiente, text, uuid, uuid)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_pedir_pendiente(uuid, public.tipo_pendiente, text, uuid, uuid, jsonb)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_pedir_pendiente(uuid, public.tipo_pendiente, text, uuid, uuid, jsonb)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.asignaciones_de_pendientes()', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.crear_pendiente_manual(uuid, public.tipo_pendiente, text, jsonb)', 'EXECUTE');
   assert (select count(*) from pg_policies where schemaname = 'public' and tablename = 'pendiente_asignaciones') = 1,

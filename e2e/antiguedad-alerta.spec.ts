@@ -161,7 +161,7 @@ test.describe("residente", () => {
     // Lo marca hecho y lo deshace: vuelve con sus 4 días (antes volvía a "hace un momento").
     // «Otro» se cierra diciendo cómo (0401): una frase de un toque y «Hecho».
     await renglon.click();
-    const como = page.getByRole("dialog", { name: "¿Cómo se cumplió?" });
+    const como = page.getByRole("dialog", { name: "¿Quedó hecho?" });
     await como.getByRole("button", { name: "Hecho, sin novedad" }).click();
     await como.getByRole("button", { name: "Hecho", exact: true }).click();
     const aviso = page.getByRole("status").filter({ hasText: "Hecho, sin novedad" });

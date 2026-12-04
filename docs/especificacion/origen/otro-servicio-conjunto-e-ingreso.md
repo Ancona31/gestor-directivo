@@ -72,12 +72,18 @@ cada punto:
 
 ## Lo que no se habló (queda abierto)
 
-- [No se habló] La salida del operado que queda «en evolución · a cargo de otro servicio» (embudo
-  «Salida del operado»): se registra como manejo conjunto; si en realidad pasó a cargo del otro
-  servicio, se egresa desde la marca. ¿Conviene preguntar ahí también «¿Manejo conjunto o pasa a su
-  cargo?»?
+- [No se habló → respondido el 4-dic, u2] La salida del operado que queda «en evolución · a cargo
+  de otro servicio»: [Ángel] «Operado por ortopedia ya es de ortopedia: siempre es manejo conjunto
+  hasta que el paciente deje el hospital». Sigue creando manejo conjunto directo, sin la pregunta
+  (fijado con pruebas).
 - [No se habló] ¿El paciente en manejo conjunto debe pedir «Actualizar hoy» cada día aunque no esté
   en evolución? Se conservó lo de antes: lo pide cada guardia, como lo pedía el pendiente «a
   cargo».
 - [No se habló] ¿Los días en manejo conjunto en cama de otro servicio cuentan en la ocupación de
   Ortopedia? Se dejó como estaba «a cargo de otro» (`app.ocupacion_cuenta_a_cargo_de_otro`).
+  **4-dic (u2):** [Ángel] «Si pasa a cargo de ortopedia y se queda con su cama del otro servicio,
+  pasa a ser de ortopedia; ellos no la cuentan en su censo y nosotros sí la debemos contar; se
+  necesita ese conteo para calcular la sobreocupación». Ese paciente («en cama prestada») ya
+  contaba en la carga real y la sobreocupación; queda fijado con una prueba. Para la interconsulta
+  o el manejo conjunto en cama ajena sigue la regla vigente (cuenta); sigue abierto con Ángel. Ver
+  `pendientes-con-categoria.md` § D.

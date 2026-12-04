@@ -96,8 +96,8 @@ export async function marcarSolicitudImpresaAccion(
 }
 
 /**
- * Cierra un pendiente con «Ya está» (nota opcional), «Ya se transfundió» o, si es «Otro», con cómo
- * se cumplió (nota o foto ya ligada; la base exige al menos una).
+ * Cierra un pendiente con «Ya está» (nota opcional), «Ya se transfundió» o, si es un pendiente
+ * simple («Otro»), con su nota o su foto ya ligada (las dos opcionales desde 0565).
  */
 export async function cerrarPendienteAccion(
   pendienteId: string,

@@ -280,10 +280,9 @@ test("rápido «Envío a otra unidad»: un toque lo agrega y su hoja es la 4-30-
     .toBe("1");
   const id = psql(`select id from public.pendientes
                     where estancia_id = '${e.estanciaId}' and tipo = 'otra_unidad' and estado = 'abierto'`);
-  await expect(renglon(f, id)).toHaveAccessibleName(
-    /^Imprimir solicitud: Envío o interconsulta a otra unidad/,
-    { timeout: 20_000 },
-  );
+  await expect(renglon(f, id)).toHaveAccessibleName(/^Imprimir solicitud: Envío a otra unidad/, {
+    timeout: 20_000,
+  });
   await renglon(f, id).click();
   const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · 4-30-8/ });
   await expect(hoja).toBeVisible({ timeout: 20_000 });
@@ -300,27 +299,29 @@ test("rápido «Envío a otra unidad»: un toque lo agrega y su hoja es la 4-30-
   await ctx.close();
 });
 
-test("«Otro» no se cierra sin decir cómo: nota de un toque (y la base lo exige)", async ({
-  browser,
-}) => {
+test("pendiente simple: se cierra con o sin nota (u2); nota de un toque", async ({ browser }) => {
   const e = await escenario("Paciente Prueba Ciclo Otro");
   const id = await e.crear("otro", "Hablar con el familiar: no hay material");
-  // La base: sin nota ni foto, no.
+  // La base: sin nota también se cierra (0565; antes exigía nota o foto).
+  const sinNota = await e.crear("otro", "Pedir silla de ruedas");
   const d = await dispositivoDe(e.j.servicioId, e.j.residente);
-  const sin = await d.schema("app").rpc("fn_resolver_pendiente", { p_pendiente: id });
-  expect(sin.error?.message).toMatch(/nota|foto/);
+  const sin = await d.schema("app").rpc("fn_resolver_pendiente", { p_pendiente: sinNota });
+  expect(sin.error).toBeNull();
   const ctx = await contexto(browser);
   const page = await entrarPersona(ctx, e.j, e.j.residente);
   const f = await ficha(page, e);
   const r = renglon(f, id);
   await esperarHidratacion(r);
   await r.click();
-  const hoja = page.getByRole("dialog", { name: "¿Cómo se cumplió?" });
+  const hoja = page.getByRole("dialog", { name: "¿Quedó hecho?" });
   await expect(hoja).toBeVisible();
   const hecho = hoja.getByRole("button", { name: "Hecho", exact: true });
-  await expect(hecho).toBeDisabled();
+  await expect(hecho).toBeEnabled();
   await expect(hoja.getByRole("button", { name: "Agregar foto como evidencia" })).toBeVisible();
   await foto(page, "escritorio-1280-otro-como-se-cumplio");
+  // Una frase a medias («No fue posible: …») se completa antes de cerrar.
+  await hoja.getByRole("button", { name: "No fue posible: …" }).click();
+  await expect(hecho).toBeDisabled();
   await hoja.getByRole("button", { name: "Se habló con el familiar" }).click();
   await expect(hecho).toBeEnabled();
   await hecho.click();
