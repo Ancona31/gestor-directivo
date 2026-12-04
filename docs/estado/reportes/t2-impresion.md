@@ -1,6 +1,6 @@
 # t2 · Imprimir que no falla en silencio (4 dic)
 
-Rama `t2-impresion` (desde `foundation`, con `origin/foundation` ya fusionada: t3 incluido).
+Rama `t2-impresion` (desde `foundation`, con `origin/foundation` ya fusionada: t1, t3 y t4 incluidos).
 Datos ficticios; nada de integración con sistemas del IMSS; sin logo institucional.
 
 Lo que reportó Ángel (iPhone y PC, Edge): en el teléfono no había forma de imprimir formatos ni
@@ -144,7 +144,7 @@ Medido (Chromium sin interfaz en este contenedor, sin GPU), censo de 60 paciente
 ## Verificación
 
 - `npm run lint`, `npm run tipos`, `npm run formato:verificar`: limpios.
-- `npm run pruebas`: 109 archivos, 1 227 pruebas, todas bien.
+- `npm run pruebas` (tras fusionar t1, t3 y t4): 113 archivos, 1 253 pruebas, todas bien.
 - `npm run build`: compila.
 - SQL: `bd-local.sh todo` (Postgres propio, `BD_LOCAL=gd_t2_impresion`) con 0500, 0510 y 0540: todo
   bien, incluida `supabase/tests/540_solicitud_impresa_al_salir.sql` (dos unidades; la vecina no ve
@@ -180,6 +180,13 @@ Medido (Chromium sin interfaz en este contenedor, sin GPU), censo de 60 paciente
   `pase-de-visita` (390), que no tocan nada de esto. Las cuatro pasan al volver a correrlas (27/27
   junto con todo `impresion-fiable`). Las dos ajenas fallan solo con la máquina cargada y no
   dependen de la hora del día.
+- **Corrida final, tras fusionar t1, t3 y t4** (base reiniciada con 0500, 0510, 0530 y 0540; tipos
+  regenerados sin diferencias; `bd-local.sh todo` bien; lint, tipos, pruebas, formato, build y
+  `verificar` limpios): e2e completa con 385 bien, 136 omitidas (capturas y otras que se encienden
+  con variables) y 1 mal: `columnas-tipo-hospital` en WebKit (arrastrar columnas, nada de
+  impresión), que pasó en las corridas anteriores y vuelve a pasar sola. Junto con ella pasan
+  también solos `modo-pendientes` y `pase-de-visita`, que fallaron una vez con la máquina cargada:
+  25/25.
 
 ## Límites francos
 
