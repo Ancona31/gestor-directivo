@@ -336,7 +336,7 @@ test("ocupación única (0243): el que espera y la cama fuera del catálogo no o
   const s = await sembrarCensoIngreso();
   await camasDelCatalogo(s, ["101", "102"]);
   await pacienteEn(s, { nombre: `Paciente Prueba Propia ${s.sufijo}`, cama: "101" });
-  await pacienteEn(s, { nombre: `Paciente Prueba Pasillo ${s.sufijo}`, cama: "PASILLO-9" });
+  await pacienteEn(s, { nombre: `Paciente Prueba Pasillo ${s.sufijo}`, cama: "PASILLO9" });
   await pacienteEn(s, { nombre: `Paciente Prueba Espera ${s.sufijo}` });
   // La base: 1 cama propia de 2 (50 %); carga real 3 de 2 (150 %), sobreocupación real +50.
   const o = JSON.parse(

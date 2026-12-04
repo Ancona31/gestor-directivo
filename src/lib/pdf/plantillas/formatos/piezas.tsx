@@ -12,7 +12,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Image, Line, Svg, Text, View } from "@react-pdf/renderer";
 import { PESO, TABULAR } from "../../tipografia";
-import { ajustarTexto, anchoTexto, type TextoAjustado } from "../../ajustar-texto";
+import { ajustarCama, ajustarTexto, anchoTexto, type TextoAjustado } from "../../ajustar-texto";
 
 export const NEGRO = "#000000";
 /** Gris de los renglones para escribir: se ve en la fotocopia y no compite con la letra. */
@@ -432,16 +432,19 @@ export function Campo({
 }) {
   const { blanco, denso } = d;
   const largo = (valor ?? "").length;
-  // La cama crece en su celda: si el identificador es largo, la letra baja para no salirse.
-  const tamano = grande
-    ? (denso ? 10.5 : 13) * (largo > 8 ? 0.5 : largo > 4 ? 0.75 : 1)
-    : enfasis
-      ? largo > 60
-        ? 9.5
-        : 11
-      : denso
-        ? 8.4
-        : 9.5;
+  // La cama (hasta 8 caracteres, 0500): la letra más grande con la que cabe completa en su celda,
+  // en uno o dos renglones (`ajustarCama`, medida con la fuente incrustada); nunca se sale, y los
+  // dos renglones caben en el alto de uno grande: la fila no crece ni empuja la hoja a una segunda.
+  const maximoCama = denso ? 10.5 : 13;
+  const cama =
+    grande && valor
+      ? ajustarCama(valor, anchoCampo(span, denso), {
+          maximo: maximoCama,
+          minimo: denso ? 5.5 : 6.5,
+          alto: maximoCama * 1.05,
+        })
+      : null;
+  const tamano = cama ? cama.tamano : enfasis ? (largo > 60 ? 9.5 : 11) : denso ? 8.4 : 9.5;
   const maximo = grande ? (denso ? 2 : 3) : denso ? Math.min(lineas, 2) : lineas;
   return (
     <Celda span={span} ultimaCol={ultimaCol} alto={alto} grow={grow} d={d}>
@@ -460,11 +463,19 @@ export function Campo({
             },
           ]}
         >
-          {valor}
+          {cama ? cama.renglones.join("\n") : valor}
         </Text>
       ) : null}
     </Celda>
   );
+}
+
+/**
+ * Ancho útil (pt) de una celda de `span` columnas: la hoja carta menos márgenes y el filete de la
+ * caja, entre 12, menos el relleno de la celda (y medio punto de holgura).
+ */
+export function anchoCampo(span: number, denso: boolean): number {
+  return ((612 - 2 * MARGEN.lados - 2 * LINEA) * span) / 12 - 2 * (denso ? 3.75 : 4.5) - 0.5;
 }
 
 /** Celda vacía de la rejilla (con su línea a la derecha). */

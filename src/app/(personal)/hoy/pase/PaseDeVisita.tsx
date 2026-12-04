@@ -32,6 +32,7 @@ import {
   Icono,
   Pantalla,
 } from "@/componentes/ui";
+import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import {
   ETIQUETA_PENDIENTE,
@@ -108,17 +109,27 @@ const cama = (p: PacienteDelCenso) =>
   p.cama ??
   (p.espera_cama ? textoEsperaCama(p.espera_cama).replace("Espera cama · ", "") : "Sin cama");
 
+/** Computadora o tableta: ancha y con alto. Las clases de abajo dicen lo mismo en CSS. */
+const CONSULTA_MESA = "(min-width: 768px) and (min-height: 500px)";
+
 function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedido }: PropsPase) {
   const piso = usePiso();
   const { lugarAviso } = piso;
   const router = useRouter();
-  const ancho = useConsultaMedia("(min-width: 768px)");
+  // La vista de computadora pide ancho Y alto: un teléfono acostado (844×390, 667×375) es ancho
+  // pero bajo, y con la de computadora la tarjeta y sus botones quedaban fuera de la pantalla.
+  // Va con la del teléfono (barra arriba, tarjeta que se desplaza por dentro, botones abajo).
+  const ancho = useConsultaMedia(CONSULTA_MESA);
   const escritorio = useConsultaMedia("(min-width: 1024px)");
   const reducido = useConsultaMedia("(prefers-reduced-motion: reduce)") === true;
-  // Teléfonos altos: más renglones de pendientes sin desplazar (la regla base es para 690 px).
+  // Teléfonos altos: más renglones de pendientes sin desplazar (la regla base es para 690 px);
+  // pantallas bajas (iPhone con la barra de Safari, ~580 px útiles): uno menos. Lo que aun así no
+  // quepa se desplaza dentro de la tarjeta.
   const alto1 = useConsultaMedia("(min-height: 760px)") === true;
   const alto2 = useConsultaMedia("(min-height: 830px)") === true;
-  const cupoExtra = (alto1 ? 1 : 0) + (alto2 ? 1 : 0);
+  const bajo = useConsultaMedia("(max-height: 640px)") === true;
+  const acostado = useConsultaMedia("(max-height: 460px) and (min-width: 480px)") === true;
+  const cupoExtra = (alto1 ? 1 : 0) + (alto2 ? 1 : 0) - (bajo ? 1 : 0);
   const ahora = lectura?.generado_en || censo.generadoEn;
   const zona = lectura?.zona ?? null;
 
@@ -459,12 +470,24 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
     () => true,
     () => false,
   );
+  // Con el pase del teléfono encima, la página de abajo no se desplaza: en pantallas bajas (o
+  // acostado) su pie y sus pestañas la hacían más alta que la pantalla, y un dedo sobre la barra
+  // movía lo de atrás (y la barra de Safari).
+  useEffect(() => {
+    if (ancho !== false) return;
+    const raizDoc = document.documentElement;
+    const antes = raizDoc.style.overflow;
+    raizDoc.style.overflow = "hidden";
+    return () => {
+      raizDoc.style.overflow = antes;
+    };
+  }, [ancho]);
   const pantallaTelefono =
     ancho === true ? null : (
       <div
         ref={ancho === false ? raiz : undefined}
         data-pase-telefono=""
-        className="fixed inset-0 z-[31] flex flex-col bg-fondo pt-[env(safe-area-inset-top)] md:hidden"
+        className="fixed inset-0 z-[31] flex flex-col bg-fondo pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] [@media(min-width:768px)_and_(min-height:500px)]:hidden"
       >
         <div className="flex h-11 shrink-0 items-center justify-between px-2">
           <button
@@ -474,7 +497,9 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
           >
             <Icono nombre="cruz" tamano={16} grosor={2.4} /> Salir
           </button>
-          <h1 className="text-encabezado text-texto">Pase de visita</h1>
+          <h1 className={acostado ? "sr-only" : "text-encabezado text-texto"}>Pase de visita</h1>
+          {/* Acostado (o muy bajo): los filtros suben a la barra y la tarjeta gana ese alto. */}
+          {acostado ? <div className="mx-2 max-w-md min-w-0 flex-1">{filtros}</div> : null}
           <EnlaceTransicion
             href={actual ? `/censo?paciente=${actual.estancia_id}` : "/censo"}
             className="boton-resorte inline-flex h-11 items-center px-2 text-cuerpo text-acento"
@@ -482,7 +507,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
             Censo
           </EnlaceTransicion>
         </div>
-        <div className="shrink-0 px-3.5 pb-2">{filtros}</div>
+        {acostado ? null : <div className="shrink-0 px-3.5 pb-2">{filtros}</div>}
         <Tira lista={lista} indice={indice} faltan={faltan} vistoMio={vistoMio} alIr={irA} />
         <div
           ref={carril}
@@ -519,7 +544,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
     ancho === false ? null : (
       <div
         ref={ancho === true ? raiz : undefined}
-        className="hidden md:block"
+        className="hidden [@media(min-width:768px)_and_(min-height:500px)]:block"
         style={ficha && escritorio ? { paddingRight: ANCHO_INSPECTOR + 8 } : undefined}
       >
         <Pantalla
@@ -727,9 +752,11 @@ function ListaCamas({
                   visto ? "bg-verde" : p.grave ? "bg-rojo" : "bg-separador",
                 )}
               />
-              <span className="font-[family-name:var(--font-redondeada)] font-bold tabular-nums">
-                {p.cama ?? "Esp."}
-              </span>
+              <TextoCama
+                cama={p.cama ?? "Esp."}
+                className="font-[family-name:var(--font-redondeada)] font-bold tabular-nums"
+                tamanos={{ normal: "", media: "text-pie", chica: "text-[11px]" }}
+              />
               <span className="truncate">
                 {p.paciente.nombre}
                 {visto ? <span className="sr-only">, visto</span> : null}

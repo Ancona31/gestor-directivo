@@ -502,6 +502,11 @@ export interface PropsCampoEmbudo extends Omit<
   /** Para medir campos escritos en las pruebas. */
   nombreCampo?: string;
   debajo?: ReactNode;
+  /**
+   * Tope de caracteres a la vista («5/8» dentro del campo, en naranja al llegar): fija `maxLength`.
+   * Para textos que se leen en un recuadro chico (la cama: 8, 0500).
+   */
+  contador?: number;
 }
 
 export function CampoEmbudo({
@@ -519,9 +524,11 @@ export function CampoEmbudo({
   alEnter,
   nombreCampo,
   debajo,
+  contador,
   id,
   ...resto
 }: PropsCampoEmbudo) {
+  const lleva = [...valor].length;
   const idCampo = id ?? `campo-${nombreCampo ?? etiqueta}`.replace(/\s+/g, "-").toLowerCase();
   return (
     <div className="flex flex-col gap-1.5">
@@ -572,8 +579,22 @@ export function CampoEmbudo({
             monoespaciado && "tracking-[0.06em] tabular-nums",
             mayusculas && "uppercase",
           )}
+          {...(contador ? { maxLength: contador } : {})}
           {...resto}
         />
+        {contador ? (
+          <span
+            data-contador={nombreCampo ?? ""}
+            title={`Hasta ${contador} caracteres`}
+            className={clases(
+              "shrink-0 text-pie font-semibold tabular-nums",
+              lleva >= contador ? "text-naranja-texto" : "text-texto-terciario",
+            )}
+          >
+            {lleva}/{contador}
+            <span className="sr-only"> caracteres, hasta {contador}</span>
+          </span>
+        ) : null}
       </div>
       {pista ? (
         <p

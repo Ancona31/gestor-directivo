@@ -1,6 +1,7 @@
 import { IconoRecuadro } from "@/componentes/ui";
 import type { Concentrado } from "@/lib/dominio/entrega";
 import { ICONO_GRUPO } from "@/app/(personal)/_piso/formato";
+import { TextoCama } from "../TextoCama";
 
 /**
  * Concentrado de pendientes al final de la entrega (ronda del 2 dic, punto 28): por tipo, con su
@@ -41,9 +42,11 @@ export function ConcentradoPendientes({ concentrado }: { concentrado: Concentrad
                   data-renglon-pendiente=""
                   className="relative flex items-start gap-3 py-2 pr-3.5 pl-3.5 before:absolute before:top-0 before:right-0 before:left-3.5 before:h-px before:bg-separador before:content-['']"
                 >
-                  <span className="w-12 shrink-0 pt-px text-[15px] font-bold text-texto tabular-nums">
-                    {r.cama ?? "—"}
-                  </span>
+                  <TextoCama
+                    cama={r.cama ?? "—"}
+                    className="w-12 shrink-0 pt-px font-bold text-texto tabular-nums"
+                    tamanos={{ normal: "text-[15px]", media: "text-[12px]", chica: "text-[10px]" }}
+                  />
                   <span className="min-w-0 flex-1">
                     <span className="block text-[15px] leading-5 font-semibold text-texto [overflow-wrap:anywhere]">
                       {r.nombre}

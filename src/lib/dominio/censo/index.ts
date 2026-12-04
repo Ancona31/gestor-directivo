@@ -18,6 +18,7 @@ export * from "./antiguedad";
 export * from "./antiguos";
 export * from "./fuera";
 export * from "./espera";
+export * from "./cama";
 export * from "./vigencia";
 export * from "./programacion";
 export * from "./recomendaciones";
