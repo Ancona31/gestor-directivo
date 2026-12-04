@@ -20,8 +20,8 @@ const minutosDe = (hhmm: string) => {
 
 /** Hora del corte del relevo (las 07:00 de pared): de ella se cuenta el inicio de la ventana. */
 const HORA_DEL_RELEVO = "07:00";
-/** Sin hora de corte leída: la de fábrica (09:00, dos horas después del relevo). */
-const CORTE_DE_FABRICA_MIN = 2 * 60;
+/** Sin hora de corte leída: la de fábrica (19:00, todo el relevo; 0581). */
+const CORTE_DE_FABRICA_MIN = 12 * 60;
 
 /** De cuándo a cuándo se ve el acceso a la entrega del relevo de ahora (instantes ISO). */
 export interface VentanaEntrega {
@@ -31,7 +31,7 @@ export interface VentanaEntrega {
 
 /**
  * La ventana del acceso a la entrega (punto 3): de las 05:00 (`ENTREGA_HORA_INICIO`) a la hora de
- * corte que configura la jefatura (09:00 de fábrica), del día del relevo, en la hora del servicio.
+ * corte que configura la jefatura (19:00 de fábrica, todo el relevo), del día del relevo, en la hora del servicio.
  *
  * Se arma con lo que ya calcula la base en la zona de la unidad, sin zona en la app:
  *  - `corteRelevo`: el instante de las 07:00 del relevo (app.guardia_en → relevo.corte);

@@ -5,8 +5,8 @@ type Enum = Database["public"]["Enums"];
 export type EstadoEstancia = Enum["estado_estancia"];
 /**
  * Estado como se ve en pantallas, entrega e impreso: el guardado (ya efectivo) más «Completar
- * protocolo» (`en_protocolo`), que no se guarda: es un «recién ingresado» con más de
- * `recien_ingresado_horas` desde su ingreso (Ángel, 3 dic; regla en `estadoVisible`, reglas.ts).
+ * protocolo» (`en_protocolo`), que no se guarda: así se ve el guardado «recién ingresado» (0580;
+ * regla en `estadoVisible`, reglas.ts). «Recién ingresado» es una marca aparte.
  * Lo que se manda a la base (cambiar estado, embudos) sigue siendo `EstadoEstancia`.
  */
 export type EstadoVisible = EstadoEstancia | "en_protocolo";

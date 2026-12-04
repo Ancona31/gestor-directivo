@@ -16,6 +16,7 @@
 import { useState, type ReactNode } from "react";
 import { clases, EnlaceTransicion } from "@/componentes/ui";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
+import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
@@ -232,6 +233,7 @@ export function TarjetaPase({
   const chips = (
     <div className="flex flex-wrap gap-1.5">
       <ChipEstado estado={p.estadoEfectivo} corto={!mesa} />
+      {p.recienIngresado ? <MarcaRecienIngresado className="leading-[22px]" /> : null}
       {p.grave ? (
         <span className="inline-flex items-center rounded-[7px] bg-rojo px-2 text-pie leading-[22px] font-semibold text-sobre-rojo">
           Grave

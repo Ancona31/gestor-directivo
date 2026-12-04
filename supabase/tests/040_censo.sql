@@ -567,8 +567,15 @@ begin
   assert ((c ->> 'desde')::timestamptz at time zone 'America/Merida')::time = time '07:00', 'corte a las 07:00 de Mérida';
   select count(*) into n from public.estancias where servicio_id = '00000000-0000-0000-0000-0000000000b1' and egreso_en is null;
   assert jsonb_array_length(c -> 'pacientes') = n, 'una fila por estancia activa';
-  assert (c #>> '{contadores_base,ingresos}')::int = 5 and (c #>> '{contadores_base,egresos}')::int = 1,
+  -- «Ingresos», como «Cirugías», cuenta el día de guardia anterior (0580): los sembrados ahora
+  -- son de la guardia en curso y no suman.
+  select count(*) into n from public.estancias e
+   where e.servicio_id = '00000000-0000-0000-0000-0000000000b1' and e.invalidada_en is null
+     and e.ingreso_en >= (c ->> 'desde')::timestamptz - interval '24 hours'
+     and e.ingreso_en < (c ->> 'desde')::timestamptz;
+  assert (c #>> '{contadores_base,ingresos}')::int = n and (c #>> '{contadores_base,egresos}')::int = 1,
     c -> 'contadores_base';
+  assert c ->> 'zona_horaria' = 'America/Merida', 'la zona de la unidad para la marca «Recién ingresado»';
   -- Las de la bitácora previa (cc01 cae en ella o en la actual según la hora en que se corre).
   select count(*) into n from public.cirugias x
    where x.servicio_id = '00000000-0000-0000-0000-0000000000b1' and x.estado = 'realizada'

@@ -109,6 +109,21 @@ export interface LecturaPrioritarios {
   /** Solo en la lectura del jefe. */
   delDia?: CerradoDelDia[];
   mes?: { n: number; medianaMin: number | null };
+  /**
+   * El jefe pidió que la guardia entregue (0582): lo ven todos los residentes por el mismo camino
+   * de los prioritarios; se quita solo al entregarse. null o ausente: no hay pedido vigente.
+   */
+  entregaPedida?: EntregaPedida | null;
+}
+
+/** «Entregar la guardia · la pidió el jefe» (o su texto), anclado al relevo, no a un paciente. */
+export interface EntregaPedida {
+  id: string;
+  nota: string;
+  pedidaEn: string;
+  pedidaPor: string | null;
+  /** Letra de la guardia que debe la entrega. */
+  guardia: string | null;
 }
 
 export const SIN_PRIORITARIOS: LecturaPrioritarios = {
@@ -261,6 +276,22 @@ export function leerPrioritarios(entrada: unknown): LecturaPrioritarios {
     mes: mes
       ? { n: num(mes.n), medianaMin: typeof mes.mediana_min === "number" ? mes.mediana_min : null }
       : undefined,
+    entregaPedida: entregaPedida(o.entrega_pedida),
+  };
+}
+
+function entregaPedida(x: unknown): EntregaPedida | null {
+  const o = obj(x);
+  const id = txt(o?.id);
+  const nota = txt(o?.nota);
+  const pedidaEn = txt(o?.pedida_en);
+  if (!o || !id || !nota || !pedidaEn) return null;
+  return {
+    id,
+    nota,
+    pedidaEn,
+    pedidaPor: txt(obj(o.pedida_por)?.nombre),
+    guardia: txt(obj(o.entrega)?.nombre),
   };
 }
 

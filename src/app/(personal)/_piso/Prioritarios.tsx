@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
-import { Boton, Campo, clases, Icono, Modal } from "@/componentes/ui";
+import { Boton, Campo, clases, EnlaceTransicion, Icono, Modal } from "@/componentes/ui";
+import { RUTA_ENTREGA_GUARDIA } from "@/lib/navegacion/bloques";
 import {
   EMBUDO_DE_PENDIENTE,
   esPendienteDeDiagnostico,
@@ -326,18 +327,71 @@ export function MarcaPrioritario({
 }
 
 // ── Franja de Resumen de piso ────────────────────────────────────────────────────
-export function FranjaPrioritarios({
-  lectura,
-  ahora,
-  alAbrirFicha,
-  soloLectura = false,
-}: {
+type PropsFranja = {
   lectura: LecturaPrioritarios;
   ahora: string;
   alAbrirFicha: (estanciaId: string, pendienteId?: string) => void;
   /** El jefe la ve en lectura (su acción vive en el tablero y la ficha). */
   soloLectura?: boolean;
+};
+
+export function FranjaPrioritarios(props: PropsFranja) {
+  const pedida = props.lectura.entregaPedida;
+  return (
+    <>
+      {pedida ? (
+        <FranjaEntregaPedida pedida={pedida} ahora={props.ahora} soloLectura={props.soloLectura} />
+      ) : null}
+      <FranjaCola {...props} />
+    </>
+  );
+}
+
+/**
+ * El jefe pidió la entrega (0582): una línea fija, roja, para todos (los residentes y el jefe), que
+ * lleva a la entrega. Se quita sola cuando la guardia entrega (o el jefe la da por entregada).
+ */
+function FranjaEntregaPedida({
+  pedida,
+  ahora,
+  soloLectura = false,
+}: {
+  pedida: NonNullable<LecturaPrioritarios["entregaPedida"]>;
+  ahora: string;
+  soloLectura?: boolean;
 }) {
+  return (
+    <section
+      data-franja-entrega-pedida=""
+      aria-label="El jefe pidió la entrega de guardia"
+      className="esquina-continua flex min-w-0 items-center gap-3 rounded-grupo border-l-4 border-rojo bg-rojo-suave px-3.5 py-2.5"
+    >
+      <Icono nombre="bandera" tamano={16} grosor={2.4} className="shrink-0 text-rojo-texto" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <b className="text-subencabezado font-semibold text-rojo-texto">{pedida.nota}</b>
+        <span className="text-pie text-texto-secundario">
+          {[
+            pedida.guardia ? `Guardia ${pedida.guardia}` : null,
+            `pedida ${haceCuanto(pedida.pedidaEn, ahora)}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+      </span>
+      {soloLectura ? null : (
+        <EnlaceTransicion
+          href={RUTA_ENTREGA_GUARDIA}
+          transicion="avanzar"
+          className="inline-flex h-9 shrink-0 items-center rounded-full bg-rojo px-4 text-pie font-semibold text-sobre-rojo"
+        >
+          Entregar
+        </EnlaceTransicion>
+      )}
+    </section>
+  );
+}
+
+function FranjaCola({ lectura, ahora, alAbrirFicha, soloLectura = false }: PropsFranja) {
   const acciones = useAccionesPrioritario(alAbrirFicha);
   const [abierta, setAbierta] = useState(false);
   const idCola = useId();

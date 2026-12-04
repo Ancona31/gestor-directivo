@@ -81,6 +81,7 @@ import { medicoCorto } from "@/lib/dominio/censo/medicos";
 import { AvisoFiltrado, BotonFiltroColumna, FiltrosTelefono } from "./FiltroColumna";
 import { useVistaCenso } from "./vista-cliente";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
+import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { TextoCama, type TamanosCama } from "@/componentes/censo/TextoCama";
 import type { PresentacionImpreso } from "./imprimir";
 import { useModalImprimir } from "./ModalImprimir";
@@ -212,6 +213,7 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
         <span className="flex flex-col gap-0.5 leading-tight">
           <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <span className="font-semibold">{p.paciente.nombre}</span>
+            {p.recienIngresado ? <MarcaRecienIngresado /> : null}
             <AlertasDeFila p={p} />
             <MarcaAdjuntos p={p} />
             <MarcaCadera p={p} />
@@ -839,7 +841,9 @@ function Contenido({
       alElegir: () => setEstado("espera"),
     },
     "separador" as const,
-    ...ORDEN_ESTADO.map((e) => ({
+    // 0580: «recién ingresado» ya no es un estado que se vea (es la marca); cuenta en «Completar
+    // protocolo», así que no se ofrece aparte.
+    ...ORDEN_ESTADO.filter((e) => e !== "recien_ingresado").map((e) => ({
       etiqueta: `${GRUPO_ESTADO[e]} · ${conteoEstado(e)}`,
       marcada: estado === e,
       alElegir: () => setEstado(e),
@@ -1250,7 +1254,7 @@ function Contenido({
             <ul className="flex list-none items-center gap-3 pl-0 xl:gap-4">
               {[
                 ["Hospitalizados", c.hospitalizados],
-                ["Ingresos", c.ingresos],
+                ["Ingresos ayer", c.ingresos],
                 // Los de «Egresos de hoy» (día natural, 0221): el mismo número que la lista.
                 ["Egresos", egresos ? egresos.egresos.length : "—"],
                 ["Por egresar", c.pendientesDeEgresar],
@@ -1415,6 +1419,7 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
     p.paciente.alergias.length ? `alergia: ${p.paciente.alergias.join(", ")}` : null,
     p.anticoagulante ? "anticoagulado" : null,
     p.manejo_conjunto ? textoManejoConjunto(p.manejo_conjunto) : null,
+    p.recienIngresado ? "recién ingresado" : null,
   ].filter(Boolean);
   const datos = (
     <span>
@@ -1446,6 +1451,7 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
       titulo={
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate font-semibold">{p.paciente.nombre}</span>
+          {p.recienIngresado ? <MarcaRecienIngresado /> : null}
           <MarcaCadera p={p} dentroDeControl />
           <AlertasClinicasConBurbuja p={p} dentroDeControl />
         </span>
@@ -1706,7 +1712,7 @@ function Contadores({ censo }: { censo: CensoDelDia }) {
   const c = censo.contadores;
   const datos: [number | string, string][] = [
     [c.hospitalizados, "Internados"],
-    [c.ingresos, "Ingresos hoy"],
+    [c.ingresos, "Ingresos ayer"],
     [c.pendientesDeEgresar, "Por egresar"],
   ];
   return (

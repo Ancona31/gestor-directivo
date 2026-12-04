@@ -297,6 +297,9 @@ export type Database = {
 "dia_de_guardia":
 { Args: { "instante": string }; Returns: string
                            },
+"dia_de_guardia_de":
+{ Args: { "p_instante": string,"p_servicio": string }; Returns: string
+                           },
 "dias_estancia":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: number
                            } |
@@ -347,6 +350,9 @@ export type Database = {
       } },
 "entrega_guardia_json":
 { Args: { "e": Omit<Database["public"]['Tables']["entregas_guardia"]['Row'], Database["public"]['Tables']["entregas_guardia"]['ComputedFields']> }; Returns: Json
+                           },
+"entrega_pedida_en":
+{ Args: { "p_ahora": string,"p_servicio": string }; Returns: Json
                            },
 "entregas_no_hechas":
 { Args: { "p_desde": string,"p_hasta": string,"p_servicio": string }; Returns: {
@@ -675,6 +681,9 @@ export type Database = {
 "fn_dar_de_alta":
 { Args: { "p_clave"?: string,"p_dias"?: number,"p_estancia": string,"p_fecha"?: string }; Returns: Json
                            },
+"fn_dar_por_entregada":
+{ Args: { "p_clave_idempotencia": string }; Returns: Json
+                           },
 "fn_datos_formato":
 { Args: { "p_estancia": string }; Returns: Json
                            },
@@ -955,6 +964,9 @@ export type Database = {
 "fn_pase_visto":
 { Args: { "p_aparato"?: string,"p_clave_idempotencia"?: string,"p_estancia": string }; Returns: Json
                            },
+"fn_pedir_entrega":
+{ Args: { "p_clave_idempotencia": string,"p_nota": string }; Returns: Json
+                           },
 "fn_pedir_pendiente":
 { Args: { "p_clave"?: string,"p_datos"?: Json,"p_descripcion"?: string,"p_estancia": string,"p_para"?: string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Json
                            },
@@ -1173,6 +1185,9 @@ export type Database = {
 "guardar_rotacion":
 { Args: { "p_ancla": string,"p_desde": string,"p_orden": (string)[],"servicio": string }; Returns: string
                            },
+"guardia_anterior_del_piso":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "guardia_de":
 { Args: { "dia": string,"persona": string }; Returns: string
                            },
@@ -1313,6 +1328,9 @@ export type Database = {
                            },
 "impreso_filas_valido":
 { Args: { "p": Json }; Returns: boolean
+                           },
+"inicio_de_guardia":
+{ Args: { "p_dia": string,"p_servicio": string }; Returns: string
                            },
 "inicio_dia_alta":
 { Args: { "p_fecha": string,"p_zona": string }; Returns: string
@@ -1755,6 +1773,9 @@ export type Database = {
 "rechazar_ya_hecho":
 { Args: { "p_en": string,"p_por": string,"p_servicio": string,"p_ya": string }; Returns: undefined
                            },
+"recien_ingresado_hasta":
+{ Args: { "p_ingreso": string,"p_servicio": string }; Returns: string
+                           },
 "recuperacion_disponible":
 { Args: { "p_codigo_hash": string }; Returns: boolean
                            },
@@ -1789,6 +1810,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"relevo_con_residentes":
+{ Args: { "p_corte": string,"p_entrega": string,"p_recibe": string,"p_servicio": string }; Returns: boolean
+                           },
 "relevo_de_entrega":
 { Args: { "instante": string,"servicio": string }; Returns: {
               "corte": string,"entrega": string,"recibe": string
@@ -2869,14 +2893,14 @@ isOneToOne: false
                   ]
                 },"entregas_guardia": {
                   Row: {
-                    "cerro_quien_recibe": boolean,"cierre_fuera_del_relevo": boolean | null,"clave_idempotencia": string,"entrega_por": string | null,"entrega_sesion": string | null,"entregada_en": string,"guardia_desde": string,"guardia_entrega_id": string | null,"guardia_recibe_id": string | null,"id": string,"pacientes": number,"recibe_id": string | null,"relevo": string | null,"secciones": NonNullable<Json>,"secuencia": number,"servicio_id": string,"unidad_id": string
+                    "cerro_quien_recibe": boolean,"cierre": string,"cierre_fuera_del_relevo": boolean | null,"clave_idempotencia": string,"entrega_por": string | null,"entrega_sesion": string | null,"entregada_en": string,"guardia_desde": string,"guardia_entrega_id": string | null,"guardia_recibe_id": string | null,"id": string,"pacientes": number,"recibe_id": string | null,"relevo": string | null,"secciones": NonNullable<Json>,"secuencia": number,"servicio_id": string,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cerro_quien_recibe"?: boolean,"cierre_fuera_del_relevo"?: boolean | null,"clave_idempotencia": string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde": string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes": number,"recibe_id"?: string | null,"relevo"?: string | null,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id": string,"unidad_id": string
+                    "cerro_quien_recibe"?: boolean,"cierre"?: string,"cierre_fuera_del_relevo"?: boolean | null,"clave_idempotencia": string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde": string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes": number,"recibe_id"?: string | null,"relevo"?: string | null,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id": string,"unidad_id": string
                   }
                   Update: {
-                    "cerro_quien_recibe"?: boolean,"cierre_fuera_del_relevo"?: boolean | null,"clave_idempotencia"?: string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde"?: string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes"?: number,"recibe_id"?: string | null,"relevo"?: string | null,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id"?: string,"unidad_id"?: string
+                    "cerro_quien_recibe"?: boolean,"cierre"?: string,"cierre_fuera_del_relevo"?: boolean | null,"clave_idempotencia"?: string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde"?: string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes"?: number,"recibe_id"?: string | null,"relevo"?: string | null,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id"?: string,"unidad_id"?: string
                   }
                   Relationships: [
                     {
@@ -2911,6 +2935,44 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "entregas_guardia_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"entregas_pedidas": {
+                  Row: {
+                    "clave_idempotencia": string,"creado_en": string,"id": string,"nota": string,"pedida_en": string,"pedida_por": string,"relevo": string,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "clave_idempotencia": string,"creado_en"?: string,"id"?: string,"nota": string,"pedida_en"?: string,"pedida_por": string,"relevo": string,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "clave_idempotencia"?: string,"creado_en"?: string,"id"?: string,"nota"?: string,"pedida_en"?: string,"pedida_por"?: string,"relevo"?: string,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "entregas_pedidas_pedida_por_servicio_id_fkey"
+      columns: ["pedida_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "entregas_pedidas_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "entregas_pedidas_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "entregas_pedidas_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

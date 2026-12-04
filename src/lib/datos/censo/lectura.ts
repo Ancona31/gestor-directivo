@@ -59,6 +59,7 @@ import {
   type Prioritario,
 } from "@/lib/dominio/prioritarios";
 import { errorCenso } from "./errores";
+import { esRecienIngresado } from "@/lib/dominio/corte-guardia";
 import { leerVistosDe } from "@/lib/datos/pase";
 
 export interface PacienteDelCenso extends FilaCenso {
@@ -66,7 +67,7 @@ export interface PacienteDelCenso extends FilaCenso {
   numero: number;
   /**
    * Estado como se ve (prealta vencida → listo para alta; listo sin semáforo verde → recién
-   * ingresado; recién ingresado de más de `recien_ingresado_horas` → «Completar protocolo»).
+   * ingresado → «Completar protocolo»). «Recién ingresado» es la marca `recienIngresado`.
    * Para mandar a la base, `estadoGuardado` (reglas.ts).
    */
   estadoEfectivo: EstadoVisible;
@@ -94,11 +95,18 @@ export interface PacienteDelCenso extends FilaCenso {
   ambulanciaSugerida: boolean;
   /** "Operó Dr. X en suplencia de Dr. Y" o null. */
   suplenciaTexto: string | null;
+  /**
+   * Marca «Recién ingresado» (Ángel, 4 dic): lo que resta de su día de guardia más el siguiente,
+   * en la zona de la unidad (`esRecienIngresado`). Convive con el estado.
+   */
+  recienIngresado: boolean;
 }
 
 export interface CensoDelDia {
-  /** Día X de la bitácora (07:00 de X a 06:59 de X+1, Mérida). */
+  /** Día X de la bitácora (07:00 de X a 06:59 de X+1, zona de la unidad). */
   fechaBitacora: string;
+  /** Zona de la unidad (0580); null sin dato: la de fábrica. */
+  zonaHoraria: string | null;
   desde: string;
   hasta: string;
   generadoEn: string;
@@ -301,12 +309,7 @@ export function armarCenso(
         : crudo;
     const fin = f.cirugia?.salida_quirofano ?? f.cirugia?.entrada_quirofano ?? null;
     const operado = f.cirugia?.estado === "realizada";
-    const estado = estadoDelPaciente(
-      f,
-      ahora,
-      config.recien_ingresado_horas,
-      config.alerta_listo_alta_dias * 24,
-    );
+    const estado = estadoDelPaciente(f, ahora, config.alerta_listo_alta_dias * 24);
     return {
       ...f,
       // «En evolución · no apto (VPO)»: el motivo sale de la valoración vigente, no se guarda.
@@ -351,6 +354,7 @@ export function armarCenso(
         f.ingreso && f.ingreso.puede_anular !== false ? f.ingreso.anulable_hasta : null,
       ambulanciaSugerida: f.ambulancia_sugerida ?? ambulanciaSugerida(f.diagnostico.cie10, config),
       suplenciaTexto: textoSuplencia(f.suplencia ?? null),
+      recienIngresado: esRecienIngresado(f.ingreso_en, ahora, c.zona_horaria),
     };
   });
   const porEstancia = new Map(c.pacientes.map((f) => [f.estancia_id, f]));
@@ -359,6 +363,7 @@ export function armarCenso(
     desde: c.desde,
     hasta: c.hasta,
     generadoEn: c.generado_en,
+    zonaHoraria: c.zona_horaria ?? null,
     servicio: c.servicio,
     config,
     contadores: contadoresEncabezado(

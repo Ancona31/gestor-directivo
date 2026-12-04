@@ -7,7 +7,7 @@ import {
 } from "@/lib/dominio/censo";
 import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
 import { leerEntregasRecientes } from "@/lib/datos/entregas-recientes";
-import { leerGuardiaYVentana, type GuardiaEn } from "@/lib/datos/guardias";
+import { leerGuardiaYVentana, type EstadoEntrega, type GuardiaEn } from "@/lib/datos/guardias";
 import type { CensoCrudo, HoyEnElPisoCrudo } from "@/lib/dominio/censo";
 import {
   armarTablero,
@@ -31,6 +31,8 @@ export interface DatosTablero {
   accesos: AvisosAcceso | null;
   /** Guardia de hoy (0174); null si no hay rotación (o no se pudo leer: ver `fallas.guardia`). */
   guardia: GuardiaEn | null;
+  /** La entrega del relevo de ahora, también sin rotación (0581: guardia sin entregar). */
+  estadoEntrega?: EstadoEntrega | null;
   /** Entregas «No se entregó» del mes por guardia (0222); null si no se pudo leer (no se muestra). */
   noHechas: EntregasNoHechasMes | null;
   /** «Mis prioritarios» (0380): abiertos, hechos del día y el mes; null si no se pudo leer. */
@@ -120,8 +122,8 @@ export async function leerTablero(): Promise<DatosTablero> {
       leerEntregasRecientes(cliente, 2).catch((): EntregaTablero[] | null => null),
       leerAvisosAcceso().catch(() => null),
       leerGuardiaYVentana(cliente, undefined, true)
-        .then((g) => ({ ok: true as const, g: g.guardia }))
-        .catch(() => ({ ok: false as const, g: null })),
+        .then((g) => ({ ok: true as const, g: g.guardia, e: g.estado ?? null }))
+        .catch(() => ({ ok: false as const, g: null, e: null })),
       // La cuenta del mes se calcula al leer (0222); si falla, la línea no se muestra.
       leerEntregasNoHechas(cliente),
       // «Mis prioritarios» (0380), en la franja «Solo tú lo resuelves»; si falla, la celda no sale.
@@ -146,6 +148,7 @@ export async function leerTablero(): Promise<DatosTablero> {
     tablero: { ...tablero, entregas: entregas ?? [] },
     accesos,
     guardia: guardia.g,
+    estadoEntrega: guardia.e,
     noHechas,
     prioritarios,
     valoraciones: conHilo

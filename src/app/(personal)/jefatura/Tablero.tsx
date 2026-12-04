@@ -8,7 +8,10 @@ import {
   type ColorSistema,
   type NombreIcono,
 } from "@/componentes/ui";
-import type { GuardiaEn } from "@/lib/datos/guardias";
+import type { EstadoEntrega, GuardiaEn } from "@/lib/datos/guardias";
+import { cuadroDeLaGuardia, textoDiaDeGuardia } from "@/lib/dominio/corte-guardia";
+import { GuardiaSinEntregar } from "../_piso/GuardiaSinEntregar";
+import { IngresosNuevos } from "../hoy/IngresosNuevos";
 import { desgloseEspera } from "@/lib/dominio/censo";
 import { textoAusencia } from "@/lib/dominio/plantilla";
 import {
@@ -42,6 +45,8 @@ interface Props {
   accesos: DatosAvisos | null;
   /** Guardia de hoy (rol de guardias, 0174); null si no hay rotación. */
   guardia?: GuardiaEn | null;
+  /** La entrega del relevo de ahora, también sin rotación (0581). */
+  estadoEntrega?: EstadoEntrega | null;
   fallas?: FallasTablero;
   /** Entregas «No se entregó» del mes por guardia (0222); null o sin ninguna: no se muestra. */
   noHechas?: EntregasNoHechasMes | null;
@@ -71,6 +76,7 @@ export function Tablero({
   tablero: t,
   accesos,
   guardia = null,
+  estadoEntrega = null,
   fallas = SIN_FALLAS,
   noHechas,
   prioritarios = null,
@@ -79,6 +85,10 @@ export function Tablero({
   const ahora = new Date(generadoEn);
   const deHoy = estadoDeLaEntrega(guardia?.entrega, ahora);
   const cuentaMes = textoEntregasNoHechas(noHechas);
+  // La guardia pasada que no se ha entregado (0581): el jefe la ve aquí y la cierra o la pide.
+  const entregaAhora = guardia?.entrega ?? estadoEntrega;
+  const cuadro = cuadroDeLaGuardia(entregaAhora, generadoEn);
+  const nuevos = t.ingresosNuevos ?? null;
   return (
     <div className="flex flex-col gap-4 px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-8 md:gap-3 md:px-3 md:pt-1.5 md:pr-[18px] md:pb-6">
       <Encabezado servicio={servicio} generadoEn={generadoEn} />
@@ -90,6 +100,19 @@ export function Tablero({
         decisiones={valoraciones?.decisiones ?? []}
         ahora={generadoEn}
         entrega={{
+          sinEntregar:
+            cuadro.muestra === "pasada" ? (
+              <GuardiaSinEntregar
+                nota={cuadro.nota}
+                guardia={entregaAhora?.entrega?.nombre ?? null}
+                puedoCerrar={false}
+                esJefe
+                puedoDarPorEntregada={!!entregaAhora?.puedo_dar_por_entregada}
+                pedida={prioritarios?.entregaPedida?.nota ?? null}
+                className="px-0! py-1!"
+              />
+            ) : null,
+          sinEntregarRoja: cuadro.muestra === "pasada" && cuadro.nota === "sin_entregar",
           noSeEntregoHoy: deHoy?.noSeEntrego ? deHoy.texto : null,
           cuentaMes,
           totalMes: noHechas?.total ?? 0,
@@ -97,6 +120,20 @@ export function Tablero({
           cuando: t.entregas.map((e) => cuandoCorto(e.en, ahora)),
         }}
       />
+      {/* «Ingresos nuevos» (Ángel, 4 dic): arriba, sin desplegar; las listas, en Resumen de piso. */}
+      {nuevos ? (
+        <IngresosNuevos
+          dia={textoDiaDeGuardia(nuevos.fecha)}
+          guardia={null}
+          ingresos={nuevos.total}
+          conPendientes={nuevos.conPendientes}
+          sinCama={nuevos.sinCama}
+          deAlta={nuevos.deAlta}
+          noSeHanIdo={nuevos.noSeHanIdo}
+          enlace={RUTA_RESUMEN_PISO}
+          className="shadow-tarjeta"
+        />
+      ) : null}
       <BloquePiso t={t} fallas={fallas} valoraciones={valoraciones} ahora={ahora} />
       <div className="grid grid-cols-1 gap-4 md:gap-3 lg:grid-cols-3 lg:items-stretch">
         <div className="order-2 flex min-w-0 flex-col lg:order-1">

@@ -286,7 +286,7 @@ export function EntregaGuardia({
   ) : antesDeHora ? (
     <div className="mb-3" data-aviso-fuera-de-horario="">
       <Aviso tono="info" titulo="Fuera del horario de la entrega">
-        Se entrega de las 05:00 a las {horaCorte || "09:00"}; mientras, aquí solo se lee.{" "}
+        Se entrega de las 05:00 a las {horaCorte || "19:00"}; mientras, aquí solo se lee.{" "}
         <span data-historial-entrega="">{historial}</span>
       </Aviso>
     </div>
@@ -539,9 +539,9 @@ export function EntregaGuardia({
             },
           )}${yaCerrada.cerro_quien_recibe ? " · la cerró quien recibía" : ""}`
         : estado?.vencida || vencioAqui
-          ? `No se entregó: se podía cerrar hasta las ${horaCorte || "09:00"} · le tocaba a la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia}`
+          ? `No se entregó: se podía cerrar hasta las ${horaCorte || "19:00"} · le tocaba a la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia}`
           : antesDeHora
-            ? `Se entrega de las 05:00 a las ${horaCorte || "09:00"} · la cierra la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia} · ${pacientes}`
+            ? `Se entrega de las 05:00 a las ${horaCorte || "19:00"} · la cierra la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia} · ${pacientes}`
             : puedeCerrar
               ? cierraRecibe
                 ? `Nadie de la Guardia ${relevo.entrega.guardia} estuvo: la cierra la Guardia ${relevo.recibe.guardia} y queda anotado · ${pacientes}`

@@ -339,6 +339,21 @@ export function psql(consulta: string): string {
   }).trim();
 }
 
+/**
+ * Pone la unidad del servicio en una zona fija (`Etc/GMT±N`) en la que ahora es la hora local
+ * `hora` (±1 h, por los minutos): pruebas que dependen de la guardia (07:00–07:00) o del relevo
+ * (19:00) sin depender de la hora real. No toca el reloj de nadie.
+ */
+export function horaLocalDelServicio(servicioId: string, hora: number) {
+  const desfase = ((hora - new Date().getUTCHours() + 36) % 24) - 12; // de −12 a +11
+  // Etc/GMT va al revés: UTC+5 es «Etc/GMT-5».
+  const zona = desfase === 0 ? "Etc/GMT" : `Etc/GMT${desfase > 0 ? "-" : "+"}${Math.abs(desfase)}`;
+  psql(
+    `update public.unidades set zona_horaria = '${zona}'
+      where id = (select unidad_id from public.servicios where id = '${uuid(servicioId)}')`,
+  );
+}
+
 function uuid(valor: string): string {
   if (!/^[0-9a-f-]{36}$/.test(valor)) throw new Error("id inválido");
   return valor;
