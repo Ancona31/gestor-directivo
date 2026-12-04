@@ -30,6 +30,11 @@ export interface PropsMarcoBloques {
   rutaMiAcceso: string;
   /** Escritorio denso (tablas a todo lo ancho). */
   denso?: boolean;
+  /**
+   * En el teléfono, la pantalla es toda del contenido: sin pestañas (modo pendientes). En
+   * escritorio y tableta, la barra lateral sigue.
+   */
+  pantallaCompleta?: boolean;
   children: ReactNode;
 }
 
@@ -52,15 +57,18 @@ export function MarcoBloques({
   cuentas,
   rutaMiAcceso,
   denso = false,
+  pantallaCompleta = false,
   children,
 }: PropsMarcoBloques) {
   const vista = vistaDeRuta(activo);
   const esJefe = persona?.esJefe ?? false;
-  const pestanas = esJefe
-    ? vista.tipo === "bloque"
-      ? vista.bloque.pestanas
-      : null
-    : BLOQUE_DEL_PERSONAL.pestanas;
+  const pestanas = pantallaCompleta
+    ? null
+    : esJefe
+      ? vista.tipo === "bloque"
+        ? vista.bloque.pestanas
+        : null
+      : BLOQUE_DEL_PERSONAL.pestanas;
 
   return (
     <div
@@ -113,7 +121,7 @@ export function MarcoBloques({
         </ProveedorMarco>
         {/* Teléfono: al final del contenido, después del último elemento (en escritorio va al
             fondo de la barra lateral). */}
-        <MarcaAutoria lugar="contenido" />
+        {pantallaCompleta ? null : <MarcaAutoria lugar="contenido" />}
       </div>
 
       {pestanas ? <BarraPestanas destinos={pestanas} activo={activo} /> : null}

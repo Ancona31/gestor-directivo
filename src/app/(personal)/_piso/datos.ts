@@ -1,4 +1,6 @@
 import { cache } from "react";
+import { leerModo } from "@/lib/datos/pendientera";
+import type { EstadoModo } from "@/lib/dominio/pendientera/tipos";
 import type { EgresosDeHoy, HoyEnElPisoCrudo } from "@/lib/dominio/censo";
 import {
   ErrorCenso,
@@ -101,6 +103,15 @@ export const cargarPrioritarios = cache(async (): Promise<LecturaPrioritarios> =
 export const cargarVersionPrioritarios = cache(async (): Promise<string | null> => {
   const { cliente } = await capturaDeLaPeticion();
   return leerVersionPrioritarios(cliente).catch(() => null);
+});
+
+/**
+ * Lo que la base sabe del modo pendientes (0491): tomas, aplazamientos, quién está en el modo y
+ * cuántos hechos lleva quien mira. Si falla, vacío (Resumen de piso se ve igual; el modo avisa).
+ */
+export const cargarModo = cache(async (): Promise<EstadoModo | null> => {
+  const { cliente } = await capturaDeLaPeticion();
+  return leerModo(cliente).catch(() => null);
 });
 
 /** Censo del día completo (filas con todo lo que deduce el dominio). */

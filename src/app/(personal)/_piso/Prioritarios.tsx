@@ -54,7 +54,8 @@ export function textoDe(p: Pick<Prioritario, "tipo" | "descripcion">): string {
 const LEYENDA = "El jefe marcó esto como prioritario";
 
 // ── Botones: «Voy yo», «Hecho», «No se pudo» ─────────────────────────────────────
-function useAccionesPrioritario(
+/** También los usa el modo pendientes: el prioritario lo interrumpe con estos mismos botones. */
+export function useAccionesPrioritario(
   alAbrirFicha?: (estanciaId: string, pendienteId?: string) => void,
   /** Desde la ficha: lo hecho sale en su barra «Sigue» (con «Imprimir» si aplica), como el renglón. */
   enFicha = false,
@@ -147,7 +148,7 @@ function useAccionesPrioritario(
   return { tomar, hecho, pedirNoSePudo: setNoSePudo, ocupado, hoja, oculto: piso.oculto };
 }
 
-function BotonesPrioritario({
+export function BotonesPrioritario({
   p,
   boton,
   relleno,

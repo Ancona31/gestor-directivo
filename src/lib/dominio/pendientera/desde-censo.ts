@@ -1,0 +1,92 @@
+/**
+ * Del renglón del censo (lo que ya lee todo el piso) a lo que necesita el modo. Una sola función
+ * para el modo pendientes y para la tarjeta «Ahora» de Resumen de piso: las dos ven el mismo piso.
+ */
+import { CICLO_DE_SOLICITUD, tiempoDe } from "../censo/ciclo";
+import { textoBasePendiente } from "../censo/etiquetas";
+import { enLugarEspera, esperaPasaDelUmbral } from "../censo/espera";
+import type { FilaCenso } from "../censo/fila";
+import { camaAjena } from "../censo/reglas";
+import { PENDIENTES_PROTOCOLO, type SiguientePaso } from "../censo/siguiente-paso";
+import type { TipoPendiente } from "../censo/tipos";
+import type { PacienteDelPiso, PendienteDelPiso } from "./tipos";
+
+export type FilaParaModo = FilaCenso & { siguientePaso: SiguientePaso };
+
+const POR_EGRESAR = new Set(["prealta", "listo_para_alta", "alta_demorada"]);
+
+/** «labs_tomados» es el segundo tiempo de los prequirúrgicos: no cuenta dos veces. */
+const mismaPieza = (t: TipoPendiente): TipoPendiente =>
+  t === "labs_tomados" ? "labs_prequirurgicos" : t;
+
+export function pendienteParaModo(x: FilaCenso["pendientes"][number]): PendienteDelPiso {
+  return {
+    id: x.id,
+    tipo: x.tipo,
+    texto: textoBasePendiente(x),
+    descripcion: x.descripcion,
+    nacioEn: x.nacio_en ?? x.creado_en,
+    tiempo: tiempoDe(x),
+    formato: CICLO_DE_SOLICITUD[x.tipo]?.formato ?? null,
+    solicitud: x.solicitud
+      ? {
+          desde: x.solicitud.desde,
+          por: x.solicitud.por
+            ? {
+                id: x.solicitud.por.id,
+                nombre: x.solicitud.por.nombre,
+                grado: x.solicitud.por.grado,
+              }
+            : null,
+          impresa: x.solicitud.modo === "impresa",
+        }
+      : null,
+    hilo: x.hilo ?? null,
+    delJefe: Boolean(x.del_jefe),
+    prioritario: Boolean(x.prioritario),
+  };
+}
+
+/**
+ * Un paciente del censo para el modo. `umbralEsperaHoras` es el del servicio (el mismo de Resumen
+ * de piso); `ahora`, la hora de la lectura.
+ */
+export function pacienteParaModo(
+  p: FilaParaModo,
+  umbralEsperaHoras: number,
+  ahora: string,
+): PacienteDelPiso {
+  const enEspera = p.cama === null && Boolean(p.espera_cama);
+  const operado = p.cirugia?.estado === "realizada";
+  const piezas = new Set(
+    p.pendientes
+      .filter((x) => PENDIENTES_PROTOCOLO.includes(x.tipo))
+      .map((x) => mismaPieza(x.tipo)),
+  );
+  return {
+    estanciaId: p.estancia_id,
+    cama: p.cama,
+    nombre: p.paciente.nombre,
+    detalle:
+      [
+        p.paciente.edad ? `${p.paciente.edad} a` : null,
+        p.diagnostico.texto ?? p.diagnostico.descripcion,
+      ]
+        .filter(Boolean)
+        .join(" · ") || null,
+    grave: p.grave,
+    enEspera,
+    lugarEspera: p.espera_cama ? enLugarEspera(p.espera_cama).replace(/^en /, "") : null,
+    esperaDesde: p.espera_cama?.desde ?? null,
+    esperaPasaUmbral: enEspera && esperaPasaDelUmbral(p.espera_cama, umbralEsperaHoras, ahora),
+    fuera: Boolean(p.fuera),
+    camaAjena: camaAjena(p),
+    // Quirúrgico sin operar con piezas del protocolo abiertas: lo que le falta para estar listo.
+    noListo: !operado && p.requiere_protocolo !== false && piezas.size > 0,
+    faltan: piezas.size,
+    porEgresar: POR_EGRESAR.has(p.estado),
+    operado,
+    siguientePaso: p.siguientePaso,
+    pendientes: p.pendientes.map(pendienteParaModo),
+  };
+}
