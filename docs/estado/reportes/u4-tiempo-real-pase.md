@@ -116,6 +116,7 @@ En local y en el CI no hay pasos: `supabase/config.toml` ahora dice `[realtime] 
 - **Cambio propio con otra persona en el mismo paciente.** Si alguien más tocó ese paciente en los últimos 12 s, un cambio propio también puede resaltarse. Es cosmético.
 - **El candado es por pendiente.** No cubre dos personas escribiendo a la vez la misma actualización de estado del paciente. Eso ya tenía su propio control de versión (`conflicto_version`).
 - **Etapa 2 sin hacer.** Modo pendientes y Pendientes de hoy no están conectados al canal: siguen con su sondeo de 8 s y los refrescos de siempre. Sí tienen el candado.
+- **Modo pendientes sin e2e propio del rechazo.** Que pase a la siguiente tarea tras «Ya lo cerró …» sale del mismo `piso.resolver` y de los datos frescos. Las e2e de modo pendientes siguen en verde, pero ninguna provoca ese rechazo ahí.
 - **Sondeo de respaldo cada 6 s.** Sin canal, un cambio puede tardar hasta unos 6 s más la lectura.
 
 ## Decisiones
@@ -186,4 +187,49 @@ Documentos
 
 Corrió en este contenedor, con mi propio Supabase local (`gd-u4-envivo`, con Realtime) y mi propio Postgres 16 (`gd-u4-pg16`, `BD_LOCAL=gd_u4`).
 
-(Se completa al final.)
+Antes del merge con `foundation`:
+
+- `npm ci`: hecho.
+- `npm run lint`, `npm run tipos` y `npm run formato:verificar`: en verde.
+- `npm run pruebas`: 1330 de 1330, con las nuevas de `ya-hecho`, `en-vivo` (ráfaga, una conexión por pestaña, aviso solo con ids), `pase/en-vivo` (qué resaltar, seguir al mismo paciente) y `errorCenso` con `ya_hecho`.
+- `npm run build`: en verde.
+- `BASE_REF=origin/develop npm run verificar`: migraciones, frontera, secretos y aislamiento, en verde.
+- `npm run bd:todo` sobre Postgres 16 pelado: en verde, incluidas `590_en_vivo.sql`, `591_candado_doble_trabajo.sql` y `concurrencia_doble_trabajo.sh`. Las tres siembran dos unidades y comprueban que la vecina no ve ni recibe nada.
+- Las mismas pruebas SQL sobre el stack de Supabase con Realtime encendido (`supabase db reset` + `supabase:probar`): 111 en verde. Ahí el disparador sí llama a `realtime.send` y la prueba 590 lee los mensajes reales de `realtime.messages` con RLS. `tipos:bd:verificar`: al día.
+- `scripts/probar-demo.sh`: en verde.
+- `scripts/bd-reloj.sh "07:02" "23:55"`: las dos horas en verde.
+- e2e completo con `--trace off` (3 workers): 431 pasaron, 130 se saltaron (capturas y banderas) y 1 falló, en 17.7 min.
+  - La que falló es `modo-pendientes.spec.ts` «dos residentes a la vez». Lee la base sin esperar (`psql` sin `expect.poll`) justo después de ver «Lo mío, en curso», y con el contenedor cargado contó 1 toma en vez de 2.
+  - No toca nada de esta rama (`fn_modo_tomar` no cambió). Sola, `--repeat-each=4`: 4 de 4. En modo CI pasó las cuatro veces.
+  - La corrida completa reescribió capturas ajenas (m1, m2); las devolví como estaban.
+- Modo CI (`CI=1`, build y `next start`, 2 workers) con `pase-en-vivo`, `pase-de-visita`, `modo-pendientes` y `diferir-alta-donadores-protocolo`: 26 de 26, dos veces.
+- Websocket revisado con Playwright:
+  - El canal privado se une con el token de la sesión.
+  - Sin token, Realtime lo rechaza («Unauthorized: You do not have permissions to read from this Channel topic»). Por eso el token se fija antes de unirse.
+  - Prueba aparte, no versionada: con el token local de 120 s, el canal sigue vivo a los 200 s y el cambio llega en menos de 5 s.
+
+Después del merge de `origin/foundation` (u5: 0580–0582). Hubo dos conflictos:
+
+- README de `origen/`: se quedaron las dos líneas.
+- `src/tipos/bd.ts`: regenerado sobre todas las migraciones.
+
+Se repitió:
+
+- `npm ci`, `lint`, `tipos`, `formato:verificar` y `verificar`: en verde.
+- `pruebas`: 1347 de 1347.
+- `build`: en verde.
+- `bd:todo`: en verde (112).
+- `supabase:probar` con Realtime: 112 en verde. `tipos:bd:verificar`: al día.
+- Los cuatro e2e en modo CI: 26 de 26, dos veces.
+
+Las capturas de `docs/capturas/u4-tiempo-real-pase/` las revisé una por una:
+
+- 390: llega lo del jefe (renglón teñido) y «Ya lo cerró R4 Chan · hace un momento · Ya está al día».
+- 1280: se quitó lo que cerró el residente, y «Sin conexión en vivo» junto a «faltan 3 de ver».
+
+Al terminar:
+
+- Detuve mi stack (`gd-u4-envivo`) y borré sus volúmenes.
+- Quité el contenedor `gd-u4-pg16`.
+- Devolví `config.toml` a sus puertos y `project_id` (se queda solo `[realtime] enabled = true`).
+- Borré `.env.local`.
