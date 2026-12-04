@@ -1,5 +1,6 @@
 "use client";
 
+import { aceptaArchivo } from "./camino";
 import type { HojaDibujada } from "./pdf";
 
 /**
@@ -10,16 +11,7 @@ import type { HojaDibujada } from "./pdf";
 
 /** ¿El navegador comparte archivos (Safari de iOS, Chrome de Android, Safari de macOS…)? */
 export function puedeCompartir(archivo: File): boolean {
-  try {
-    return (
-      typeof navigator !== "undefined" &&
-      typeof navigator.share === "function" &&
-      typeof navigator.canShare === "function" &&
-      navigator.canShare({ files: [archivo] })
-    );
-  } catch {
-    return false;
-  }
+  return aceptaArchivo(archivo);
 }
 
 /**
@@ -73,14 +65,38 @@ const MARCA = "data-impresion-argus";
 
 /** Quita lo que dejó una impresión anterior (contenedor y estilo de papel). */
 export function limpiarImpresion() {
+  soltarLimpiezaDiferida?.();
   document.querySelectorAll(`[${MARCA}]`).forEach((n) => n.remove());
+}
+
+let soltarLimpiezaDiferida: (() => void) | null = null;
+
+/**
+ * Quita las hojas de impresión cuando la persona vuelve a tocar la página (señal de que el diálogo
+ * de impresión ya se cerró), no al recibir `afterprint`: en iPadOS e iOS, `afterprint` llega en
+ * cuanto se dibuja la vista previa, con el diálogo aún abierto (WebKit, error 245171), y al elegir
+ * impresora o papel iOS vuelve a dibujar la página para imprimir. Si las hojas ya no estaban, salía
+ * la pantalla («una captura de la ventana»). Mientras tanto no estorban: en pantalla están ocultas.
+ */
+function limpiarAlVolver() {
+  soltarLimpiezaDiferida?.();
+  const alTocar = () => limpiarImpresion();
+  window.addEventListener("pointerdown", alTocar, { capture: true, once: true });
+  window.addEventListener("keydown", alTocar, { capture: true, once: true });
+  soltarLimpiezaDiferida = () => {
+    window.removeEventListener("pointerdown", alTocar, { capture: true });
+    window.removeEventListener("keydown", alTocar, { capture: true });
+    soltarLimpiezaDiferida = null;
+  };
 }
 
 /**
  * Imprime las hojas ya dibujadas con el diálogo de impresión del sistema (`window.print()` de la
  * página, no de un marco): un contenedor propio con una imagen por hoja, del tamaño del papel del
- * PDF (`@page`), y en la impresión se oculta todo lo demás. Funciona igual en Chrome, Edge, Firefox
- * y Safari (escritorio y iPad). Las imágenes se esperan decodificadas antes de llamar a `print()`.
+ * PDF (`@page`), y en la impresión se oculta todo lo demás. Es el camino de Chrome, Edge, Firefox y
+ * Safari de escritorio; el iPad y el iPhone comparten (ver camino.ts), aunque si un iPad llega aquí
+ * también imprime las hojas y no la pantalla. Las imágenes se esperan decodificadas antes de
+ * llamar a `print()`.
  *
  * Devuelve «abierto» cuando el navegador avisó que abrió el diálogo (`beforeprint`/`afterprint`):
  * con eso basta para dar la hoja por impresa, sin preguntar nada más (Ángel, 4 dic). «sin_dialogo»
@@ -101,6 +117,9 @@ export async function imprimirHojas(
   html, body { margin: 0 !important; padding: 0 !important; background: #fff !important;
     height: auto !important; min-height: 0 !important; overflow: visible !important; }
   body > *:not([${MARCA}]) { display: none !important; }
+  /* Por si acaso: un <dialog> modal abierto vive en la capa superior. (Con su ancestro oculto ya
+     no se dibuja en WebKit ni en Chromium; comprobado, no era la causa de lo del iPad.) */
+  dialog, dialog::backdrop, [popover] { display: none !important; }
   div[${MARCA}] { display: block !important; }
   div[${MARCA}] img { display: block; width: ${anchoPt}pt; height: ${altoPt}pt;
     break-after: page; page-break-after: always; }
@@ -130,15 +149,18 @@ export async function imprimirHojas(
     abierto = true;
     window.removeEventListener("beforeprint", alAbrir);
     window.removeEventListener("afterprint", despues);
-    // Firefox y Safari pueden volver de print() antes de tomar la página: se limpia al terminar.
-    limpiarImpresion();
+    // No se quitan aquí: iOS avisa `afterprint` con el diálogo todavía abierto y vuelve a dibujar
+    // la página al elegir impresora. Se quitan cuando la persona vuelve a tocar la página.
+    limpiarAlVolver();
   };
   window.addEventListener("beforeprint", alAbrir);
   window.addEventListener("afterprint", despues);
   try {
     window.print();
   } catch (e) {
-    despues();
+    window.removeEventListener("beforeprint", alAbrir);
+    window.removeEventListener("afterprint", despues);
+    limpiarImpresion();
     throw e;
   }
   for (let t = 0; !abierto && t < ESPERA_DIALOGO_MS; t += 100)

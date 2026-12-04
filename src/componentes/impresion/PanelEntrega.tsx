@@ -2,12 +2,18 @@
 
 import type { ReactNode } from "react";
 import { clases, Icono } from "@/componentes/ui";
+import { leerEntorno, sinVentanasUtiles } from "./camino";
 import { descargar } from "./entrega";
 
 /**
  * Lo que pasó con la entrega de un PDF (se abrió el diálogo, se canceló, el teléfono no dejó…) y
  * las otras salidas, siempre a la mano: «Abrir el documento» (pestaña nueva con el visor del
  * navegador, desde donde también se imprime o se comparte) y «Descargar». Nunca un silencio.
+ *
+ * En la app instalada de un iPad o iPhone (pantalla de inicio), «Abrir el documento» era un
+ * callejón: iOS abre el PDF en una vista aparte cuyos botones no imprimen ni comparten un documento
+ * `blob:` de la app. Ahí, en su lugar, «Compartir o imprimir» (la hoja de compartir con el PDF, que
+ * trae «Imprimir») si quien llama la ofrece (`alCompartir`, llamado directo desde el toque).
  */
 export function PanelEntrega({
   mensaje,
@@ -15,6 +21,7 @@ export function PanelEntrega({
   url,
   nombre,
   alAbrir,
+  alCompartir,
   children,
 }: {
   mensaje: ReactNode;
@@ -24,8 +31,11 @@ export function PanelEntrega({
   nombre: string;
   /** Se abrió el documento en otra pestaña (p. ej. para preguntar después si se imprimió). */
   alAbrir?: () => void;
+  /** Abre la hoja de compartir con el PDF (en la app instalada de iOS, en vez de abrirlo). */
+  alCompartir?: () => void;
   children?: ReactNode;
 }) {
+  const instalada = typeof window !== "undefined" && sinVentanasUtiles(leerEntorno(false));
   return (
     <div
       role={tono === "atencion" ? "alert" : "status"}
@@ -46,15 +56,26 @@ export function PanelEntrega({
       {children}
       {url ? (
         <p className="flex flex-wrap gap-x-5 gap-y-1 pl-6">
-          <a
-            href={url}
-            target="_blank"
-            onClick={() => alAbrir?.()}
-            className="inline-flex min-h-toque items-center font-semibold text-acento"
-            data-abrir-documento=""
-          >
-            Abrir el documento
-          </a>
+          {!instalada ? (
+            <a
+              href={url}
+              target="_blank"
+              onClick={() => alAbrir?.()}
+              className="inline-flex min-h-toque items-center font-semibold text-acento"
+              data-abrir-documento=""
+            >
+              Abrir el documento
+            </a>
+          ) : alCompartir ? (
+            <button
+              type="button"
+              onClick={alCompartir}
+              className="inline-flex min-h-toque items-center font-semibold text-acento"
+              data-compartir-documento=""
+            >
+              Compartir o imprimir
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => descargar(url, nombre)}

@@ -168,12 +168,14 @@ test("con visor de PDF: imprime el PDF del marco en su papel y avisa qué dejar 
     // Carta horizontal (11") a 300 ppp.
     expect(impreso.ancho).toBeGreaterThanOrEqual(3300);
     expect(impreso.css).toContain("@page { size: 792pt 612pt; margin: 0; }");
-    // Tras imprimir, el contenedor se quita.
-    await expect(page.locator("[data-impresion-argus]")).toHaveCount(0);
+    // Tras imprimir, el contenedor se queda oculto hasta que se vuelve a tocar la página (en iOS
+    // `afterprint` llega con el diálogo aún abierto: u1-impresion-ipad); con el toque se quita.
+    await expect(page.locator("div[data-impresion-argus]")).toBeHidden();
 
     // «Entendido»: no vuelve en este navegador…
     await aviso.locator("[data-aviso-papel-entendido]").click();
     await expect(aviso).toHaveCount(0);
+    await expect(page.locator("[data-impresion-argus]")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await page.reload();
     await esperarHidratacion(page.getByRole("button", { name: "Imprimir censo" }));
