@@ -13,7 +13,7 @@ import {
   type LecturaPase,
   type ResumenPase,
 } from "@/lib/dominio/pase/pase";
-import { RUTA_PASE_VISITA } from "@/lib/navegacion/bloques";
+import { RUTA_PASE_VISITA, RUTA_PENDIENTES_DE_HOY } from "@/lib/navegacion/bloques";
 import { hora, plural } from "../../_piso/formato";
 
 /** Botón «Pase de visita» de la barra de Resumen de piso. */
@@ -31,6 +31,28 @@ export function EnlacePase() {
             «Entrega de guardia», el nombre completo empujaría la barra fuera de la pantalla. */}
         Pase<span className="hidden 2xl:inline"> de visita</span>
       </span>
+    </EnlaceTransicion>
+  );
+}
+
+/**
+ * «Pendientes de hoy» junto al pase en la barra de Resumen de piso: un toque a la hoja de lo que
+ * salió hoy (docs/especificacion/origen/pendientes-de-hoy.md).
+ */
+export function EnlacePendientesDeHoy() {
+  return (
+    <EnlaceTransicion
+      data-acceso-pendientes-de-hoy=""
+      href={RUTA_PENDIENTES_DE_HOY}
+      transicion="presentar"
+      aria-label="Pendientes de hoy"
+      title="Pendientes de hoy"
+      className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-[''] 2xl:px-3.5"
+    >
+      <Icono nombre="lista" tamano={16} grosor={2.2} />
+      {/* Solo el ícono salvo con anchura de sobra: con «Pase», la entrega y el buscador, la barra
+          no cabe a 390 ni a 1280 con el nombre completo. */}
+      <span className="hidden whitespace-nowrap 2xl:inline">Pendientes de hoy</span>
     </EnlaceTransicion>
   );
 }

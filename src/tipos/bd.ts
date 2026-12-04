@@ -1565,6 +1565,12 @@ export type Database = {
 "pendientes_con_foto":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: (Database["public"]['Enums']["tipo_pendiente"])[]
                            },
+"pendientes_de_hoy":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"pendientes_de_hoy_en":
+{ Args: { "p_ahora": string }; Returns: Json
+                           },
 "periodo_de_la_entrega":
 { Args: Record<PropertyKey, never>; Returns: {
               "corte": string,"desde": string,"hasta": string

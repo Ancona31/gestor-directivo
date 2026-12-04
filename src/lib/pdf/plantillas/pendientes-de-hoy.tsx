@@ -1,0 +1,197 @@
+import { StyleSheet, Text, View } from "@react-pdf/renderer";
+import { DocumentoPDF } from "../DocumentoPDF";
+import { TablaPDF, type ColumnaPDF, type GrupoPDF } from "../TablaPDF";
+import { TINTA } from "../paleta";
+import { PESO } from "../tipografia";
+import {
+  lugarDelPaciente,
+  quienCorto,
+  situacionDe,
+  textoCierre,
+  textoPedido,
+  tiempoDelPedido,
+  horaEnZona,
+  resumenDeHoy,
+  type GrupoDeHoy,
+  type PedidoDeHoy,
+  type PendientesDeHoy,
+} from "@/lib/dominio/pendientes-de-hoy";
+
+/**
+ * «Pendientes de hoy» en papel (carta vertical, blanco y negro): la hoja del jefe. Por paciente
+ * (cama y nombre como título del grupo), cada pendiente con quién lo pidió y a qué hora, y una
+ * casilla: vacía si falta, rellena si ya se hizo (con quién y a qué hora), y «Anulado» o «Ya no
+ * aplica» en lugar de casilla. Debajo, «Quedó de ayer». Sin logos: unidad y servicio en texto.
+ */
+export interface DatosPendientesDeHoyImpreso {
+  lista: PendientesDeHoy;
+  unidad: string;
+  servicio: string;
+  /** «Jueves 4 dic» (día de guardia de la unidad). */
+  dia: string;
+  /** «Todo el servicio» o «Mis pacientes». */
+  alcance: string;
+  generadoEn: Date;
+  leyenda: string | null;
+}
+
+const NEGRO = "#000000";
+
+const s = StyleSheet.create({
+  seccion: { marginTop: 10, marginBottom: 4, flexDirection: "row", alignItems: "baseline" },
+  tituloSeccion: { fontSize: 10.5, fontWeight: PESO.semi },
+  cuenta: { fontSize: 8, color: TINTA.secundaria, marginLeft: 6 },
+  pedido: { fontSize: 9, lineHeight: 1.25 },
+  detalle: { fontSize: 7.2, color: TINTA.secundaria, marginTop: 1, lineHeight: 1.2 },
+  casillaFila: { flexDirection: "row", alignItems: "flex-start" },
+  casilla: {
+    width: 10,
+    height: 10,
+    borderWidth: 0.9,
+    borderColor: NEGRO,
+    marginRight: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  relleno: { width: 6, height: 6, backgroundColor: NEGRO },
+  hecho: { fontSize: 7.2, lineHeight: 1.2, flexShrink: 1 },
+  cancelado: { fontSize: 7.2, fontWeight: PESO.semi, color: TINTA.secundaria },
+  vacio: { fontSize: 9, color: TINTA.secundaria, marginTop: 6 },
+});
+
+function columnas(fecha: string, zona: string | null): ColumnaPDF<PedidoDeHoy>[] {
+  return [
+    {
+      titulo: "Pendiente",
+      ancho: 5,
+      valor: (p) => {
+        const tiempo = tiempoDelPedido(p, zona);
+        const anulado = situacionDe(p) === "anulado" || situacionDe(p) === "no_aplica";
+        return (
+          <View>
+            <Text
+              style={[
+                s.pedido,
+                anulado ? { textDecoration: "line-through", color: TINTA.secundaria } : {},
+              ]}
+            >
+              {textoPedido(p)}
+            </Text>
+            {tiempo ? <Text style={s.detalle}>{tiempo.texto}</Text> : null}
+            {p.nota ? <Text style={s.detalle}>{p.nota}</Text> : null}
+          </View>
+        );
+      },
+    },
+    {
+      titulo: "Pidió",
+      ancho: 2,
+      valor: (p) => (
+        <Text style={s.detalle}>
+          {[quienCorto(p.pedidoPor) ?? "—", horaEnZona(p.pedidoEn, zona)].join(" · ")}
+        </Text>
+      ),
+    },
+    {
+      titulo: "Hecho",
+      ancho: 2.4,
+      valor: (p) => {
+        const situacion = situacionDe(p);
+        if (situacion === "anulado" || situacion === "no_aplica")
+          return <Text style={s.cancelado}>{textoCierre(p, zona, fecha)}</Text>;
+        const hecho = situacion === "hecho";
+        return (
+          <View style={s.casillaFila}>
+            <View style={s.casilla}>{hecho ? <View style={s.relleno} /> : null}</View>
+            {hecho ? (
+              <Text style={s.hecho}>{textoCierre(p, zona, fecha)?.replace(/^Hecho · /, "")}</Text>
+            ) : null}
+          </View>
+        );
+      },
+    },
+  ];
+}
+
+function grupos(gs: GrupoDeHoy[]): GrupoPDF<PedidoDeHoy>[] {
+  return gs.map((g) => ({
+    titulo: `${lugarDelPaciente(g.paciente)} · ${g.paciente.nombre}`,
+    filas: g.pedidos,
+    estiloTitulo: { fontWeight: PESO.semi, color: NEGRO },
+  }));
+}
+
+function Seccion({
+  titulo,
+  cuenta,
+  gs,
+  fecha,
+  zona,
+  vacia,
+}: {
+  titulo: string;
+  cuenta: string;
+  gs: GrupoDeHoy[];
+  fecha: string;
+  zona: string | null;
+  vacia: string;
+}) {
+  return (
+    <View>
+      <View style={s.seccion} minPresenceAhead={40}>
+        <Text style={s.tituloSeccion}>{titulo}</Text>
+        <Text style={s.cuenta}>{cuenta}</Text>
+      </View>
+      {gs.length ? (
+        <TablaPDF
+          columnas={columnas(fecha, zona)}
+          filas={[]}
+          grupos={grupos(gs)}
+          color={NEGRO}
+          encabezado="regla"
+          fondoGrupo="#F2F2F2"
+          relleno={{ vertical: 4, horizontal: 4 }}
+          clave={(p) => p.pedidoId}
+        />
+      ) : (
+        <Text style={s.vacio}>{vacia}</Text>
+      )}
+    </View>
+  );
+}
+
+export function PlantillaPendientesDeHoy({ datos }: { datos: DatosPendientesDeHoyImpreso }) {
+  const { lista } = datos;
+  return (
+    <DocumentoPDF
+      titulo="Pendientes de hoy"
+      subtitulo={`${datos.dia} · ${datos.alcance}`}
+      membrete={{ color: NEGRO, logo: null, unidad: datos.unidad, servicio: datos.servicio }}
+      leyenda={datos.leyenda}
+      generadoEn={datos.generadoEn}
+      tamano="carta"
+      orientacion="vertical"
+      monocromo
+      rotuloPagina="Hoja"
+    >
+      <Seccion
+        titulo="Pedido hoy"
+        cuenta={resumenDeHoy(lista.cuentas)}
+        gs={lista.hoy}
+        fecha={lista.fecha}
+        zona={lista.zona}
+        vacia="Hoy no se ha pedido nada."
+      />
+      {lista.quedoDeAyer.length ? (
+        <Seccion
+          titulo="Quedó de ayer"
+          cuenta={`${lista.cuentas.deAyer} sin cumplir`}
+          gs={lista.quedoDeAyer}
+          fecha={lista.fecha}
+          zona={lista.zona}
+          vacia=""
+        />
+      ) : null}
+    </DocumentoPDF>
+  );
+}

@@ -52,7 +52,7 @@ import {
   type LecturaPase,
   type RolPase,
 } from "@/lib/dominio/pase/pase";
-import { RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
+import { RUTA_PENDIENTES_DE_HOY, RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
 import { crearPendienteAccion } from "../../_piso/acciones";
 import { ProveedorPiso, usePiso } from "../../_piso/contexto";
 import { AgregarPendiente, Ficha } from "../../_piso/Ficha";
@@ -876,6 +876,17 @@ function FinDelPase({
             </li>
           ))}
         </ul>
+      ) : null}
+      {total > 0 ? (
+        <EnlaceTransicion
+          href={RUTA_PENDIENTES_DE_HOY}
+          transicion="presentar"
+          data-pendientes-de-hoy=""
+          className="boton-resorte mx-auto mt-1 inline-flex min-h-toque items-center gap-1.5 px-3 text-cuerpo font-semibold text-acento"
+        >
+          <Icono nombre="lista" tamano={18} grosor={2.2} />
+          Pendientes de hoy
+        </EnlaceTransicion>
       ) : null}
     </div>
   );

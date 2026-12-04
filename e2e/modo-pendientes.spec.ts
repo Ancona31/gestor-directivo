@@ -319,7 +319,10 @@ test("solo residentes: el médico de base no entra ni lo ve en el menú", async 
   const base = await entrar(browser, p, p.j.medicos[0], ESCRITORIO);
   await expect(base.getByRole("link", { name: "Modo pendientes" })).toHaveCount(0);
   await base.goto("/pendientes");
-  await expect(base.locator("[data-modo-solo-residentes]")).toBeVisible();
+  // El modo es de residentes; el médico de base ve «Pendientes de hoy» (sin el modo).
+  await expect(base.getByRole("heading", { name: "Pendientes de hoy" })).toBeVisible();
+  await expect(base.locator("[data-tarea]")).toHaveCount(0);
+  await expect(base.locator("[data-volver-modo]")).toHaveCount(0);
   const r = await entrar(browser, p, p.j.residente, ESCRITORIO);
   await expect(r.getByRole("link", { name: "Modo pendientes" })).toBeVisible();
 });
