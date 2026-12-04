@@ -110,6 +110,7 @@ const cama = (p: PacienteDelCenso) =>
 
 function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedido }: PropsPase) {
   const piso = usePiso();
+  const { lugarAviso } = piso;
   const router = useRouter();
   const ancho = useConsultaMedia("(min-width: 768px)");
   const escritorio = useConsultaMedia("(min-width: 1024px)");
@@ -500,6 +501,9 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
           ))}
           <div className="flex shrink-0 basis-[calc(100%-4px)] snap-center">{fin}</div>
         </div>
+        {/* El aviso («Resuelto · Deshacer») sale aquí, justo encima de «＋ Pendiente» y «Visto»:
+            arriba tapaba «Salir», «Censo» y los filtros. */}
+        <div ref={lugarAviso} className="relative z-50 h-0 shrink-0" />
         <div className="grid shrink-0 grid-cols-[auto_1fr] gap-2 px-3 pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
           {pendienteBoton("px-4")}
           {vistoBoton()}

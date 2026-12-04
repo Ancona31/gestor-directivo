@@ -16,8 +16,13 @@ export interface PropsNotificacion {
   tono?: "acento" | "verde" | "naranja" | "rojo";
   /** Milisegundos antes de irse sola (0 = no se va sola). */
   duracion?: number;
-  /** pantalla: fija arriba de la ventana · contenedor: arriba del contenedor posicionado más cercano. */
-  posicion?: "pantalla" | "contenedor";
+  /**
+   * pantalla: fija arriba de la ventana · contenedor: arriba del contenedor posicionado más
+   * cercano · abajo: sobre el borde inferior del contenedor posicionado más cercano (encima de
+   * la barra de acciones de una pantalla completa, sin tapar sus botones); entra desde abajo y se
+   * desliza hacia abajo para cerrarla.
+   */
+  posicion?: "pantalla" | "contenedor" | "abajo";
   /** Botón a la derecha (p. ej. "Deshacer"). Al elegirlo también se cierra. */
   accion?: { etiqueta: string; alElegir: () => void };
   /**
@@ -37,11 +42,15 @@ const tonos = {
 /** Recorrido del arrastre que equivale a cerrar del todo (px), como la maqueta. */
 const RECORRIDO = 70;
 
+/** Hacia dónde se va: −1 arriba (entra bajando), 1 abajo (entra subiendo; `posicion="abajo"`). */
+const ladoDe = (el: HTMLElement) => (el.dataset.abajo === undefined ? -1 : 1);
+
 /**
  * Notificación tipo banner, 6B "fundido sutil": aparece difuminada en su sitio
  * (baja 26 px, crece de 0.9 a 1, se enfoca de 8 px a 0) con un resorte crítico
  * de 0.32 s, sin rebote, y se va por el mismo camino. Se cierra sola, al
- * tocarla, con Escape o deslizándola hacia arriba (con inercia).
+ * tocarla, con Escape o deslizándola hacia su borde (arriba; abajo con `posicion="abajo"`),
+ * con inercia.
  */
 export function Notificacion({
   visible,
@@ -56,6 +65,7 @@ export function Notificacion({
   accionIcono,
 }: PropsNotificacion) {
   const [montada, setMontada] = useState(visible);
+  const lado = posicion === "abajo" ? 1 : -1;
   const ref = useRef<HTMLDivElement>(null);
   const resorte = useRef<ResorteCompositor | null>(null);
   const gesto = useRef<{ y0: number; p0: number; muestras: { valor: number; t: number }[] } | null>(
@@ -71,20 +81,22 @@ export function Notificacion({
     (resorte.current ??= new ResorteCompositor(
       0,
       RESORTES.banner,
-      () =>
-        ref.current
+      () => {
+        const el = ref.current;
+        return el
           ? [
               {
-                el: ref.current,
+                el,
                 estilo: (p: number) => ({
                   opacity: Math.min(1, Math.max(0, p)).toFixed(4),
                   transform: prefiereMenosMovimiento()
                     ? "translate3d(-50%, 0, 0)"
-                    : `translate3d(-50%, ${((1 - p) * -26).toFixed(2)}px, 0) scale(${(0.9 + 0.1 * p).toFixed(4)})`,
+                    : `translate3d(-50%, ${((1 - p) * 26 * ladoDe(el)).toFixed(2)}px, 0) scale(${(0.9 + 0.1 * p).toFixed(4)})`,
                 }),
               },
             ]
-          : [],
+          : [];
+      },
       (p) => {
         if (ref.current)
           ref.current.style.visibility =
@@ -117,6 +129,7 @@ export function Notificacion({
     <div
       ref={ref}
       role="status"
+      data-abajo={posicion === "abajo" ? "" : undefined}
       aria-live="polite"
       tabIndex={0}
       onClick={alCerrar}
@@ -131,7 +144,7 @@ export function Notificacion({
         if (Math.abs(dy) < 5 && !obtener().moviendo && g.muestras.length === 0) return;
         if (g.muestras.length === 0) e.currentTarget.setPointerCapture(e.pointerId);
         g.muestras.push({ valor: e.clientY, t: performance.now() });
-        let p = g.p0 + dy / RECORRIDO;
+        let p = g.p0 - (lado * dy) / RECORRIDO;
         if (p > 1) p = 1 + elastico(p - 1, 1, 0.12);
         obtener().fijar(p);
       }}
@@ -149,18 +162,26 @@ export function Notificacion({
         const ultimas = g.muestras.slice(-4);
         const dt = (ultimas[ultimas.length - 1].t - ultimas[0].t) / 1000;
         const vy = dt > 0 ? (ultimas[ultimas.length - 1].valor - ultimas[0].valor) / dt : 0;
+        // Velocidad hacia el centro de la pantalla (positiva) o hacia su borde (negativa).
+        const v = -lado * vy;
         const r = obtener();
-        if (r.x + proyectar(vy, 0.99) / RECORRIDO < 0.6) {
-          r.impulsar(vy / RECORRIDO);
+        if (r.x + proyectar(v, 0.99) / RECORRIDO < 0.6) {
+          r.impulsar(v / RECORRIDO);
           alCerrar();
-        } else r.ir(1, { ...RESORTES.banner, velocidad: vy / RECORRIDO });
+        } else r.ir(1, { ...RESORTES.banner, velocidad: v / RECORRIDO });
       }}
-      style={{ transform: "translate3d(-50%, -26px, 0)", opacity: 0, visibility: "hidden" }}
+      style={{
+        transform: `translate3d(-50%, ${26 * lado}px, 0)`,
+        opacity: 0,
+        visibility: "hidden",
+      }}
       className={clases(
         "vidrio vidrio-barra esquina-continua left-1/2 z-50 flex w-[min(24rem,calc(100%-1.5rem))] cursor-pointer touch-none items-center gap-3 rounded-[1.6rem] px-3.5 py-3 will-change-[transform,opacity]",
         posicion === "pantalla"
           ? "fixed top-[max(0.5rem,env(safe-area-inset-top))]"
-          : "absolute top-2",
+          : posicion === "abajo"
+            ? "absolute bottom-2"
+            : "absolute top-2",
       )}
     >
       <span
