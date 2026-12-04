@@ -105,6 +105,13 @@ export function HojaHilo({
               El valorador dijo que no es candidato a cirugía. Lo decide la jefatura.
             </p>
           ) : null}
+          {h.fase === "no_se_pudo" ? (
+            <p className="text-subencabezado text-texto-secundario">
+              {h.decision?.aJefatura
+                ? "Se le pasó a la jefatura: el jefe decide qué hacemos."
+                : "Hay que decidir qué hacemos con lo que no se pudo."}
+            </p>
+          ) : null}
           {abierto && enEspera && !yaEsperaPaciente ? (
             <button
               type="button"

@@ -51,6 +51,9 @@ import {
   enEsperaDelHilo,
   lineaDelHilo,
   vigenciaEnAtencion,
+  pelotaDelPaciente,
+  totalDePelota,
+  valoracionesAntiguas,
   type RenglonHistorial,
   type AlertaLab,
   type EstudioLab,
@@ -92,6 +95,8 @@ import type { Prioritario } from "@/lib/dominio/prioritarios";
 import { leyendaDeQuienPide, ParaResidente, usePedidoMedicoBase } from "./PedirPendiente";
 import { OpcionesDelJefe, usePedidoDelJefe } from "./PedirDelJefe";
 import { useDetallesPersonal } from "./detalles-personal";
+import { pedirRevaloracionAccion, deshacerPedirRevaloracionAccion } from "./acciones-ciclo";
+import { paredEnZona } from "@/lib/dominio/fechas";
 import { registrarPaso } from "./barra-sigue";
 import { LabsPorBateria } from "./LabsPorBateria";
 import {
@@ -574,6 +579,44 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
 
   const recomendaciones = recomendacionesDeFila(p);
 
+  // Entrega 6: quién tiene la pelota, desde cuándo y cuánto lleva en total (sin notificaciones).
+  const urgencia = p.semaforo?.urgencia ?? null;
+  const pelota = urgencia ? null : pelotaDelPaciente(p, abiertaEn);
+  const totalPelota = pelota ? totalDePelota(pelota, abiertaEn) : null;
+  // Entrega 7: la valoración no caduca; a los 30 días avisa y deja «Pedir revaloración».
+  const antiguas = urgencia
+    ? []
+    : valoracionesAntiguas(p.valoraciones, paredEnZona(abiertaEn).slice(0, 10), {
+        vpo: p.pendientes.some((x) => x.tipo === "vpo"),
+        vpa: p.pendientes.some((x) => x.tipo === "vpa"),
+      });
+  function pedirRevaloracion(tipo: "vpo" | "vpa") {
+    iniciar(async () => {
+      const r = await pedirRevaloracionAccion(p.estancia_id, tipo);
+      if (!piso.revisar(r)) return;
+      router.refresh();
+      piso.avisar({
+        titulo:
+          tipo === "vpo"
+            ? "Revaloración preoperatoria pedida"
+            : "Revaloración preanestésica pedida",
+        mensaje: "Queda en «Les falta algo» hasta que se mande",
+        icono: "estetoscopio",
+        tono: "acento",
+        accion: {
+          etiqueta: "Deshacer",
+          alElegir: () =>
+            iniciar(async () => {
+              if (piso.revisar(await deshacerPedirRevaloracionAccion(r.valor.pendienteId))) {
+                router.refresh();
+                piso.avisar({ titulo: "Se deshizo", icono: "deshacer", tono: "acento" });
+              }
+            }),
+        },
+      });
+    });
+  }
+
   return (
     <div className={clases("flex flex-col", enInspector ? "gap-3.5" : "gap-4 pb-4")}>
       {!enInspector ? (
@@ -626,6 +669,51 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             </p>
           );
         })}
+        {/* «Se opera aceptando el riesgo»: entra como urgencia, con la nota del jefe. */}
+        {urgencia ? (
+          <p
+            data-urgencia-ficha=""
+            className="flex items-start gap-1.5 text-subencabezado font-semibold text-rojo-texto"
+          >
+            <Icono nombre="atencion" tamano={15} grosor={2.4} className="mt-0.5 shrink-0" />
+            <span className="min-w-0">
+              Urgencia · se opera aceptando el riesgo: {urgencia.nota}
+            </span>
+          </p>
+        ) : null}
+        {pelota ? (
+          <p data-pelota-ficha={pelota.pelota} className="text-subencabezado text-texto-secundario">
+            <span className="font-semibold text-texto" suppressHydrationWarning>
+              {pelota.texto}
+            </span>
+            <span suppressHydrationWarning>
+              {` · ${pelota.detalle}`}
+              {totalPelota ? ` · ${totalPelota}` : ""}
+            </span>
+          </p>
+        ) : null}
+        {antiguas.map((a) => (
+          <p
+            key={a.tipo}
+            data-valoracion-antigua-ficha={a.tipo}
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 text-subencabezado text-amarillo-texto"
+          >
+            <span className="flex min-w-0 items-center gap-1.5">
+              <Icono nombre="estetoscopio" tamano={15} grosor={2.2} className="shrink-0" />
+              {a.texto}
+            </span>
+            {piso.rol ? (
+              <button
+                type="button"
+                disabled={ocupado}
+                onClick={() => pedirRevaloracion(a.tipo)}
+                className="min-h-11 font-semibold text-acento active:opacity-60 disabled:opacity-40"
+              >
+                Pedir revaloración
+              </button>
+            ) : null}
+          </p>
+        ))}
       </div>
 
       {/* Arriba de todo lo demás: lo que dejó la valoración, escrito a mano (entrega 1). */}
@@ -1851,6 +1939,20 @@ function Valoraciones({ p }: { p: PacienteDelCenso }) {
   return (
     <section className="flex flex-col gap-2" aria-label="Valoraciones">
       <h3 className="px-4 text-pie text-texto-secundario uppercase">Valoraciones</h3>
+      {/* Reingreso (entrega 7): la valoración del internamiento anterior, como referencia. */}
+      {(p.valoraciones_anteriores ?? []).map((a) => (
+        <p
+          key={`${a.tipo}-${a.estanciaAnteriorId}`}
+          data-valoracion-anterior={a.tipo}
+          className="px-4 text-pie text-texto-secundario"
+        >
+          Internamiento anterior: {a.tipo.toUpperCase()}{" "}
+          {(ETIQUETA_RESULTADO_VALORACION as Record<string, string>)[a.resultado] ?? a.resultado}{" "}
+          del {fechaCorta(a.fecha)}
+          {a.valoro ? ` (${a.valoro})` : ""}
+          {a.nota ? ` · ${a.nota}` : ""}
+        </p>
+      ))}
       <div className="grid grid-cols-2 items-start gap-2">
         {items.map(({ clave, v }) => (
           <div

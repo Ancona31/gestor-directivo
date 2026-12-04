@@ -1,10 +1,13 @@
 "use client";
 
 /**
- * Embudos de la valoración que no se suelta (entregas 3 y 4; flujo-valoracion.ts):
- *  - «No apto»: ¿Por qué? → ¿Qué sigue? → ¿Qué pidió? → el detalle → «Esto va a pasar».
+ * Embudos de la valoración que no se suelta (entregas 3 a 7; flujo-valoracion.ts):
+ *  - «No apto»: ¿Por qué? (y el dato que lo completa) → ¿Qué sigue? → ¿Qué pidió? → el detalle →
+ *    «Esto va a pasar».
  *  - «¿Qué contestó Neumología?» de una interconsulta del hilo.
- *  - «Agregar algo que pidieron».
+ *  - «Agregar algo que pidieron» y «Todavía no está en condiciones» (¿Qué falta?).
+ *  - «¿Qué se decide con este paciente?» (no es candidato; solo la jefatura).
+ *  - «No se pudo: … ¿Qué hacemos?».
  * Al guardar, de regreso a donde estaba con la barra «Sigue» y su «Deshacer» (10 min).
  */
 import { useCallback, useMemo } from "react";
@@ -12,7 +15,11 @@ import { TarjetaNota } from "@/componentes/ui";
 import {
   agregarPedidoAccion,
   contestarInterconsultaAccion,
+  decidirNoCandidatoAccion,
+  decidirNoSePudoAccion,
+  deshacerDecisionAccion,
   deshacerVueltaAccion,
+  todaviaNoEnCondicionesAccion,
   valoracionNoAptaAccion,
 } from "@/app/(personal)/_piso/acciones-ciclo";
 import { ConHecho, Resuelto, useBorradorSalida, type PacienteSalida } from "./EmbudosSalida";
@@ -23,6 +30,7 @@ import {
   pasosValoracion,
   pedidosDe,
   planContesto,
+  planDecidir,
   planNoApto,
   type ContextoValoracion,
 } from "./flujo-valoracion";
@@ -32,6 +40,9 @@ const TITULO: Record<ContextoValoracion["modo"], (c: ContextoValoracion) => stri
   no_apto: (c) => `${c.tipo.toUpperCase()} no apta`,
   contesto: (c) => `Contestó ${c.quien}`,
   agregar: (c) => `Lo que pidieron para la ${c.tipo.toUpperCase()}`,
+  todavia_no: (c) => `${c.tipo.toUpperCase()} · todavía no`,
+  decidir: () => "Decisiones de cirugía",
+  no_se_pudo: (c) => `${c.tipo.toUpperCase()} · no se pudo`,
 };
 
 export function EmbudoValoracion({
@@ -85,14 +96,57 @@ export function EmbudoValoracion({
             </div>
           )}
           alGuardar={async (a): Promise<ResultadoGuardado> => {
-            if (contexto.modo === "agregar") {
-              const r = await agregarPedidoAccion(pendienteId, pedidosDe(a));
+            if (contexto.modo === "agregar" || contexto.modo === "todavia_no") {
+              const r =
+                contexto.modo === "agregar"
+                  ? await agregarPedidoAccion(pendienteId, pedidosDe(a))
+                  : await todaviaNoEnCondicionesAccion(pendienteId, pedidosDe(a));
               if (!r.ok) return { ok: false, codigo: "dato", error: r.error };
               listo({
-                titulo: "Agregado",
+                titulo: contexto.modo === "agregar" ? "Agregado" : `${s} en espera`,
                 detalle: `${r.valor.hijos.length} para la ${s} · ${p.nombre}`,
-                icono: "lista",
+                icono: contexto.modo === "agregar" ? "lista" : "pausa",
                 color: "azul",
+              });
+              return { ok: true };
+            }
+            if (contexto.modo === "decidir" || contexto.modo === "no_se_pudo") {
+              const plan = contexto.modo === "decidir" ? planDecidir(a, contexto) : null;
+              const r = plan
+                ? await decidirNoCandidatoAccion(pendienteId, plan, clave)
+                : await decidirNoSePudoAccion(pendienteId, a.nsp ?? "", clave);
+              if (!r.ok) return { ok: false, codigo: "dato", error: r.error };
+              const titulo = plan
+                ? plan.decision === "se_va_sin_operarse"
+                  ? "Se va sin operarse"
+                  : plan.decision === "otra_opinion"
+                    ? `Otra opinión · ${plan.pasaA ?? ""}`
+                    : "Se opera aceptando el riesgo"
+                : a.nsp === "otra_forma"
+                  ? "Se pide de otra forma"
+                  : a.nsp === "revalorar_asi"
+                    ? "Se pide la revaloración así"
+                    : "Lo decide el jefe";
+              listo({
+                titulo,
+                detalle: [
+                  plan?.decision === "se_opera_con_riesgo" ? "Entra como urgencia" : null,
+                  p.nombre,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+                icono: plan?.decision === "se_opera_con_riesgo" ? "bisturi" : "estetoscopio",
+                color: plan?.decision === "se_opera_con_riesgo" ? "rojo" : "azul",
+                deshacer:
+                  r.valor.decisionId && (plan || a.nsp !== "jefe")
+                    ? {
+                        hacer: async () => {
+                          const d = await deshacerDecisionAccion(r.valor.decisionId);
+                          return d.ok ? null : d.error;
+                        },
+                      }
+                    : null,
+                textoDeshecho: `Se deshizo · la pregunta sigue abierta · ${p.nombre}`,
               });
               return { ok: true };
             }
