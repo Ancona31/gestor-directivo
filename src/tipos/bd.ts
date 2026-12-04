@@ -713,7 +713,7 @@ export type Database = {
 { Args: { "p_tipo": Database["public"]['Enums']["tipo_hospital"] }; Returns: Json
                            },
 "fn_emitir_formato":
-{ Args: { "p_clave": string,"p_contenido": Json,"p_estancia": string,"p_formato": string,"p_pendiente": string }; Returns: Database["public"]['Tables']["formatos_emitidos"]['Row']
+{ Args: { "p_clave": string,"p_contenido": Json,"p_estancia": string,"p_formato": string,"p_marcar_solicitud"?: boolean,"p_pendiente": string }; Returns: Database["public"]['Tables']["formatos_emitidos"]['Row']
                           SetofOptions: {
         from: "*"
         to: "formatos_emitidos"
@@ -838,6 +838,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_marcar_solicitud_impresa":
+{ Args: { "p_clave"?: string,"p_formato_emitido": string }; Returns: Json
+                           },
 "fn_mi_apariencia":
 { Args: Record<PropertyKey, never>; Returns: {
               "apariencia": string,"de_fabrica": boolean,"editable": boolean,"intensidad": number,"tema_claro": string
@@ -1051,6 +1054,9 @@ export type Database = {
                            },
 "fn_ya_en_condiciones":
 { Args: { "p_clave"?: string,"p_estancia": string,"p_nota"?: string }; Returns: Json
+                           },
+"formato_de_primer_tiempo":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
                            },
 "formatos_config_fabrica":
 { Args: Record<PropertyKey, never>; Returns: Json

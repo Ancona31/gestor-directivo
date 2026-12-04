@@ -172,7 +172,8 @@ interface FilaEmitida {
 
 /**
  * Genera el PDF. `vista`: con lo capturado, sin registrar (folio pendiente). `emitir`: registra la
- * hoja (folio consecutivo del servicio) y la dibuja con su folio. `reimprimir_vista` /
+ * hoja (folio consecutivo del servicio) y la dibuja con su folio; el primer tiempo del pendiente se
+ * cumple aparte, cuando la hoja salió (0520). `reimprimir_vista` /
  * `reimprimir`: la misma hoja con el mismo contenido y folio, marcada «Reimpresión» (registrar solo
  * en `reimprimir`). `blanco`: la plantilla para llenar a mano. Cada PDF con datos queda en la
  * bitácora de lecturas como exportación.
@@ -267,6 +268,9 @@ export async function generarFormato(
       // El pendiente es opcional: null emite desde «Formatos» de la ficha.
       p_pendiente: pedido.pendienteId as string,
       p_clave: pedido.clave,
+      // La hoja queda registrada con su folio, pero el pendiente NO pasa a «recabar» hasta que la
+      // hoja sale (compartida o con el diálogo de impresión abierto): app.fn_marcar_solicitud_impresa (0520).
+      p_marcar_solicitud: false,
     });
     if (error || !data) throw errorDeBase(error);
     const fila = data as unknown as FilaEmitida;

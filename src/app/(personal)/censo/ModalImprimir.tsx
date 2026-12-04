@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Boton, ControlSegmentado, Hoja, Interruptor } from "@/componentes/ui";
 import {
-  Boton,
-  clases,
-  ControlSegmentado,
-  Hoja,
-  Icono,
-  IndicadorActividad,
-  Interruptor,
-} from "@/componentes/ui";
+  compartir,
+  imprimirHojas,
+  limpiarImpresion,
+  puedeCompartir,
+} from "@/componentes/impresion/entrega";
+import { PanelEntrega } from "@/componentes/impresion/PanelEntrega";
+import { dibujarHojas, liberarHojas, type HojaDibujada } from "@/componentes/impresion/pdf";
+import { VisorPDF } from "@/componentes/impresion/VisorPDF";
 import type { EstiloImpresoGuardado } from "@/lib/datos/censo/estilo-impreso";
 import {
   COLORES,
@@ -37,15 +38,14 @@ import {
 import { AvisoPapel } from "../_piso/AvisoPapel";
 import { usePiso } from "../_piso/contexto";
 import { guardarEstiloImpresoAccion, guardarFilasImpresoAccion } from "./acciones-vista";
-import {
-  descargar,
-  entregaPara,
-  hayVisorPDF,
-  pedirVistaPrevia,
-  puedeCompartir,
-  type PresentacionImpreso,
-  type VistaPrevia,
-} from "./imprimir";
+import { pedirVistaPrevia, type PresentacionImpreso, type VistaPrevia } from "./imprimir";
+
+/**
+ * El papel en escritorio: hojas dibujadas a 300 ppp (texto chico nítido); el máximo por lado deja
+ * oficio horizontal (14") cerca de 300 ppp sin pasar el límite de lienzo de Safari.
+ */
+const PPP_PAPEL = 300;
+const MAX_LADO_PAPEL = 4400;
 
 /**
  * «Imprimir» del censo (entrevista del 2 dic, puntos 34–37): siempre abre esta hoja (ventana en
@@ -59,8 +59,11 @@ import {
  * jefatura; «Como la jefatura» la restablece. Cada cambio pide otro PDF (cancela el anterior) y
  * mientras llega, la vista previa anterior se atenúa con un indicador.
  *
- * Sin visor de PDF en el navegador (algunos navegadores, el «headless shell» del CI) la vista previa
- * lo dice y el botón principal descarga el PDF, como hacía la pestaña del impreso.
+ * La vista previa muestra TODAS las hojas (pdf.js local; Safari de iOS solo pintaba la primera en
+ * el <iframe>). «Imprimir» (t2-impresion, 4 dic): en el escritorio abre SIEMPRE el diálogo de
+ * impresión del sistema con las hojas ya dibujadas (imprimir el visor de PDF incrustado a veces no
+ * hacía nada); en el teléfono abre la hoja de compartir con el PDF ya listo, en el mismo toque. Lo
+ * que pase se dice (cancelado, no se abrió) y «Abrir el documento» / «Descargar» quedan a la mano.
  */
 export function useModalImprimir({
   presentacion,
@@ -94,16 +97,45 @@ export function useModalImprimir({
   const [filasElegidas, setFilasElegidas] = useState<FilasPorPestana>(() => estilo.filas ?? {});
   const filasActuales = useRef(filasElegidas);
   const filas = filasDePestana(presentacion.pestana, filasElegidas);
-  const marco = useRef<HTMLIFrameElement>(null);
+  /** Lo que pasó con el último «Imprimir» (null: nada que decir). */
+  const [entrega, setEntrega] = useState<{ mensaje: string; tono: "info" | "atencion" } | null>(
+    null,
+  );
+  const [imprimiendo, setImprimiendo] = useState(false);
+  // Hojas para el papel (más resolución que la vista previa), dibujadas en cuanto llega el PDF.
+  const paraImprimir = useRef<{ blob: Blob; hojas: Promise<HojaDibujada[]> } | null>(null);
 
   // La URL del PDF vive lo que la vista previa: se libera al cambiarla o al salir del censo.
   const urlActual = useRef<string | null>(null);
+  const soltarImpresion = useCallback(() => {
+    const previa = paraImprimir.current;
+    paraImprimir.current = null;
+    void previa?.hojas.then(liberarHojas, () => undefined);
+  }, []);
   useEffect(
     () => () => {
       control.current?.abort();
       if (urlActual.current) URL.revokeObjectURL(urlActual.current);
+      soltarImpresion();
+      limpiarImpresion();
     },
-    [],
+    [soltarImpresion],
+  );
+
+  /** Las hojas en resolución de papel del PDF vigente (se dibujan una vez por PDF). */
+  const hojasParaImprimir = useCallback(
+    (blob: Blob) => {
+      if (paraImprimir.current?.blob !== blob) {
+        soltarImpresion();
+        const hojas = dibujarHojas(blob, { ppp: PPP_PAPEL, maxLado: MAX_LADO_PAPEL });
+        hojas.catch(() => {
+          if (paraImprimir.current?.hojas === hojas) paraImprimir.current = null;
+        });
+        paraImprimir.current = { blob, hojas };
+      }
+      return paraImprimir.current.hojas;
+    },
+    [soltarImpresion],
   );
 
   const generar = useCallback(async (o: OpcionesImpreso) => {
@@ -123,6 +155,7 @@ export function useModalImprimir({
       if (urlActual.current) URL.revokeObjectURL(urlActual.current);
       urlActual.current = url;
       setVista({ ...v, url });
+      setEntrega(null);
     } catch (e) {
       if (c.signal.aborted || (e instanceof DOMException && e.name === "AbortError")) return;
       setError(
@@ -150,7 +183,16 @@ export function useModalImprimir({
     control.current?.abort();
     setCargando(false);
     setAbierto(false);
+    setEntrega(null);
+    limpiarImpresion();
   }, []);
+
+  // En el escritorio, las hojas para el papel se preparan apenas hay vista previa: «Imprimir» abre
+  // el diálogo sin esperar.
+  useEffect(() => {
+    if (abierto && pantalla === "escritorio" && vista && !cargando)
+      void hojasParaImprimir(vista.blob).catch(() => undefined);
+  }, [abierto, pantalla, vista, cargando, hojasParaImprimir]);
 
   const cambiar = (cambio: Partial<OpcionesImpreso>) => {
     const nuevas = { ...opciones, ...cambio };
@@ -197,48 +239,75 @@ export function useModalImprimir({
     }
   };
 
-  const visor = abierto && hayVisorPDF();
+  /**
+   * Segundo toque. Teléfono: la hoja de compartir con el PDF que ya está (sin esperar nada antes,
+   * para no perder el toque). Escritorio: el diálogo de impresión con las hojas dibujadas.
+   */
   const entregar = async () => {
-    if (!vista) return;
-    const archivo = new File([vista.blob], vista.nombre, { type: "application/pdf" });
-    const entrega = entregaPara(
-      pantalla,
-      pantalla === "telefono" && puedeCompartir(archivo),
-      visor,
-    );
-    if (entrega === "imprimir") {
-      try {
-        marco.current?.contentWindow?.focus();
-        marco.current?.contentWindow?.print();
-      } catch {
-        descargar(vista.url, vista.nombre);
+    if (!vista || imprimiendo) return;
+    const { blob, nombre, url } = vista;
+    if (pantalla === "telefono") {
+      const archivo = new File([blob], nombre, { type: "application/pdf" });
+      if (!puedeCompartir(archivo)) {
+        // Sin hoja de compartir: el PDF en una pestaña nueva (desde ahí se imprime o se comparte).
+        const ventana = window.open(url, "_blank");
+        setEntrega(
+          ventana
+            ? { mensaje: "El censo se abrió en otra pestaña: imprímelo desde ahí.", tono: "info" }
+            : {
+                mensaje: "El navegador no abrió la pestaña. Ábrelo o descárgalo aquí:",
+                tono: "atencion",
+              },
+        );
+        return;
       }
-      return;
-    }
-    if (entrega === "compartir") {
-      try {
-        await navigator.share({ files: [archivo], title: vista.nombre });
+      setEntrega(null);
+      const r = await compartir(archivo, nombre);
+      if (r === "compartido") {
         piso.avisar({ titulo: "Censo listo", icono: "imprimir", tono: "verde" });
-      } catch (e) {
-        if (e instanceof DOMException && e.name === "AbortError") return;
-        descargar(vista.url, vista.nombre);
+        return;
       }
+      setEntrega(
+        r === "cancelado"
+          ? { mensaje: "No se compartió. Toca «Imprimir» cuando quieras.", tono: "info" }
+          : {
+              mensaje:
+                "El teléfono no abrió la hoja de compartir. Toca «Imprimir» otra vez o abre el documento.",
+              tono: "atencion",
+            },
+      );
       return;
     }
-    descargar(vista.url, vista.nombre);
-    piso.avisar({
-      titulo: "Censo descargado",
-      mensaje: vista.nombre,
-      icono: "imprimir",
-      tono: "verde",
-    });
+    setImprimiendo(true);
+    setEntrega(null);
+    try {
+      const r = await imprimirHojas(await hojasParaImprimir(blob));
+      setEntrega(
+        r === "abierto"
+          ? {
+              mensaje: "Se abrió el diálogo de impresión. ¿No salió? Ábrelo o descárgalo:",
+              tono: "info",
+            }
+          : {
+              mensaje:
+                "El navegador no abrió el diálogo de impresión. Toca «Imprimir» otra vez, o ábrelo o descárgalo:",
+              tono: "atencion",
+            },
+      );
+    } catch {
+      setEntrega({
+        mensaje: "No se pudo abrir el diálogo de impresión. Ábrelo o descárgalo para imprimirlo:",
+        tono: "atencion",
+      });
+    } finally {
+      setImprimiendo(false);
+    }
   };
 
   const distintoDeJefatura =
     !mismoEstilo(opciones, estilo.servicio) ||
     opciones.columnas !== "pantalla" ||
     filas !== filasDePestana(presentacion.pestana, null);
-  const etiquetaPrincipal = visor || pantalla === "telefono" ? "Imprimir" : "Descargar";
 
   const resumen = vista ? (
     <p
@@ -266,41 +335,13 @@ export function useModalImprimir({
   );
 
   const previa = (
-    <div
-      className="relative min-h-0 overflow-hidden rounded-[14px] bg-relleno esquina-continua"
-      aria-busy={cargando || undefined}
-      data-vista-previa=""
-    >
-      {vista && visor ? (
-        <iframe
-          ref={marco}
-          title="Vista previa del censo en PDF"
-          src={`${vista.url}#view=FitH&navpanes=0`}
-          className={clases(
-            "block aspect-[792/612] w-full border-0 bg-white transition-opacity duration-150 motion-reduce:transition-none lg:h-full lg:aspect-auto",
-            cargando && "opacity-45",
-          )}
-        />
-      ) : vista ? (
-        <div className="flex aspect-[792/612] flex-col items-center justify-center gap-1.5 px-6 text-center text-subencabezado text-texto-secundario lg:h-full lg:aspect-auto">
-          <Icono nombre="imprimir" tamano={28} />
-          <p>Este navegador no muestra PDF dentro de la página.</p>
-          <p>Toca «{etiquetaPrincipal}» y ábrelo para imprimirlo.</p>
-        </div>
-      ) : (
-        <div className="aspect-[792/612] lg:h-full lg:aspect-auto" />
-      )}
-      {cargando ? (
-        <div
-          role="status"
-          className="absolute inset-0 flex items-center justify-center gap-2 text-subencabezado text-texto-secundario"
-        >
-          <span className="vidrio vidrio-barra inline-flex items-center gap-2 rounded-full px-3.5 py-2">
-            <IndicadorActividad />
-            Generando la vista previa…
-          </span>
-        </div>
-      ) : null}
+    <div className="min-h-0 lg:h-full" data-vista-previa="" aria-busy={cargando || undefined}>
+      <VisorPDF
+        documento={vista?.blob ?? null}
+        cargando={cargando}
+        titulo="Vista previa del censo"
+        orientacion="horizontal"
+      />
     </div>
   );
 
@@ -330,9 +371,10 @@ export function useModalImprimir({
             ancho="movil"
             onClick={() => void entregar()}
             disabled={!vista || cargando}
+            cargando={imprimiendo}
             data-imprimir-modal=""
           >
-            {etiquetaPrincipal}
+            Imprimir
           </Boton>
         </>
       }
@@ -354,7 +396,15 @@ export function useModalImprimir({
                 </button>
               </p>
             ) : null}
-            {visor && pantalla === "escritorio" ? (
+            {entrega && vista ? (
+              <PanelEntrega
+                mensaje={entrega.mensaje}
+                tono={entrega.tono}
+                url={vista.url}
+                nombre={vista.nombre}
+              />
+            ) : null}
+            {pantalla === "escritorio" ? (
               <AvisoPapel
                 papel={ETIQUETA_PAPEL[opciones.papel]}
                 enElDialogo={PAPEL_EN_EL_DIALOGO[opciones.papel]}
@@ -432,16 +482,22 @@ export function useModalImprimir({
               />,
             )}
             {hayFiltros ? (
-              <Interruptor
+              <OpcionInterruptor
+                titulo="Filtros"
                 etiqueta="Aplicar los filtros de la pantalla"
-                checked={opciones.filtros}
-                onChange={(e) => cambiar({ filtros: e.currentTarget.checked })}
+                descripcion="Solo salen los pacientes que ves."
+                marca="filtros"
+                valor={opciones.filtros}
+                alCambiar={(v) => cambiar({ filtros: v })}
               />
             ) : null}
-            <Interruptor
-              etiqueta="Anexo: recomendaciones de listos y programados"
-              checked={opciones.anexoRecomendaciones}
-              onChange={(e) => cambiar({ anexoRecomendaciones: e.currentTarget.checked })}
+            <OpcionInterruptor
+              titulo="Anexo"
+              etiqueta="Anexar recomendaciones"
+              descripcion="Las de listos y programados, al final del censo."
+              marca="anexo"
+              valor={opciones.anexoRecomendaciones}
+              alCambiar={(v) => cambiar({ anexoRecomendaciones: v })}
             />
             <p className="text-pie text-texto-secundario" data-ayuda-filas="">
               {filas === "pantalla"
@@ -460,4 +516,43 @@ export function useModalImprimir({
   );
 
   return { abrir, abierto, entregar, modal, cargando };
+}
+
+/**
+ * Un interruptor con la misma anatomía que las demás opciones del modal: título chico arriba y,
+ * debajo, una celda agrupada (como los controles segmentados) con su etiqueta, una línea que dice
+ * qué hace y el interruptor de 44 px a la derecha. No se parte ni desborda a 320 px.
+ */
+function OpcionInterruptor({
+  titulo,
+  etiqueta,
+  descripcion,
+  marca,
+  valor,
+  alCambiar,
+}: {
+  titulo: string;
+  etiqueta: string;
+  descripcion: string;
+  marca: string;
+  valor: boolean;
+  alCambiar: (v: boolean) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-pie font-semibold text-texto-secundario">{titulo}</span>
+      <div
+        className="rounded-[12px] bg-relleno px-3.5 esquina-continua"
+        data-interruptor-impreso={marca}
+      >
+        <Interruptor
+          etiqueta={etiqueta}
+          descripcion={descripcion}
+          checked={valor}
+          onChange={(e) => alCambiar(e.currentTarget.checked)}
+          className="py-2"
+        />
+      </div>
+    </div>
+  );
 }

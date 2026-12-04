@@ -697,7 +697,7 @@ begin
     ('app.formatos_config_valida(jsonb)', '{authenticated,service_role}'),
     ('app.fn_formatos_config()', '{authenticated}'),
     ('app.fn_configurar_formatos(jsonb)', '{authenticated}'),
-    ('app.fn_emitir_formato(uuid, text, jsonb, uuid, uuid)', '{authenticated}'),
+    ('app.fn_emitir_formato(uuid, text, jsonb, uuid, uuid, boolean)', '{authenticated}'),
     ('app.fn_reimprimir_formato(uuid, uuid)', '{authenticated}'),
     ('app.fn_formatos_de_estancia(uuid)', '{authenticated}'),
     ('app.persona_de_formato(uuid, uuid)', '{}'),
@@ -746,6 +746,9 @@ begin
     ('app.exigir_quien_completa()', '{}'),
     ('app.registrar_solicitud(public.pendientes, text, uuid, integer, uuid)', '{}'),
     ('app.fn_pendiente_solicitar(uuid, uuid)', '{authenticated}'),
+    -- La solicitud cuenta como impresa cuando la hoja salió (0520).
+    ('app.fn_marcar_solicitud_impresa(uuid, uuid)', '{authenticated}'),
+    ('app.formato_de_primer_tiempo(public.pendientes)', '{}'),
     ('app.fn_asignar_pendiente(uuid, uuid, uuid)', '{authenticated}'),
     ('app.solicitudes_de_pendientes()', '{authenticated}'),
     -- 0421: candado de alta con el protocolo abierto.

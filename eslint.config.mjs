@@ -44,6 +44,8 @@ const eslintConfig = defineConfig([
     "playwright-report/**",
     // Archivos de terceros del OCR local, copiados de node_modules (scripts/copiar-ocr.mjs).
     "public/ocr/**",
+    // Worker de pdf.js local, copiado de node_modules (scripts/copiar-pdfjs.mjs).
+    "public/pdfjs/**",
     "test-results/**",
   ]),
   {

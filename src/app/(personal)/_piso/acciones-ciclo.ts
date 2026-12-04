@@ -20,6 +20,7 @@ import {
   deshacerValoracion,
   deshacerVuelta,
   ErrorCenso,
+  marcarSolicitudImpresa,
   solicitarSinImprimir,
   valoracionNoApta,
   type PedidoDelHilo,
@@ -71,6 +72,25 @@ export async function solicitarSinImprimirAccion(
   if (!UUID.test(pendienteId)) return { ok: false, error: "Pendiente desconocido." };
   return conCaptura(async (c) => {
     await solicitarSinImprimir(c, pendienteId, clave && UUID.test(clave) ? clave : undefined);
+    return undefined;
+  });
+}
+
+/**
+ * La solicitud impresa SALIÓ (compartida, o abierto el diálogo de impresión): su pendiente pasa a
+ * «recabar» con esa hoja y su folio (0520). Antes de esto la hoja solo quedó registrada.
+ */
+export async function marcarSolicitudImpresaAccion(
+  formatoEmitidoId: string,
+  clave?: string,
+): Promise<Resultado> {
+  if (!UUID.test(formatoEmitidoId)) return { ok: false, error: "Hoja desconocida." };
+  return conCaptura(async (c) => {
+    await marcarSolicitudImpresa(
+      c,
+      formatoEmitidoId,
+      clave && UUID.test(clave) ? clave : undefined,
+    );
     return undefined;
   });
 }

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
@@ -11,6 +11,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { imprimirFormato } from "./apoyo/impresion";
 import { nssFicticio } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
@@ -133,17 +134,12 @@ const estadoDe = (id: string) =>
     `select estado || coalesce(' · ' || cierre_nota, '') from public.pendientes where id = '${id}'`,
   );
 
-/** Espera la vista previa y toca «Imprimir»/«Descargar»; devuelve el PDF. */
+/**
+ * Espera la vista previa y toca «Imprimir» (abre el diálogo de impresión; con él abierto se marca
+ * sin preguntar, t2-impresion); devuelve el PDF registrado.
+ */
 async function imprimirHoja(page: Page, hoja: Locator): Promise<Buffer> {
-  await expect(hoja.locator("[data-vista-previa-formato]")).not.toHaveAttribute(
-    "aria-busy",
-    "true",
-    { timeout: 45_000 },
-  );
-  const boton = hoja.getByRole("button", { name: /^(Imprimir|Descargar)$/ });
-  await expect(boton).toBeEnabled({ timeout: 20_000 });
-  const [descarga] = await Promise.all([page.waitForEvent("download"), boton.click()]);
-  return readFileSync((await descarga.path())!);
+  return imprimirFormato(page, hoja);
 }
 
 async function foto(page: Page, nombre: string) {

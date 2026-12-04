@@ -1,0 +1,648 @@
+import { randomUUID } from "node:crypto";
+import {
+  expect,
+  test,
+  webkit,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
+import { nssFicticio, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
+import {
+  bajarDelPanel,
+  comparticiones,
+  impresiones,
+  modoCompartir,
+  simularCompartir,
+  simularImpresora,
+  sinDialogo,
+  textoDePdf,
+} from "./apoyo/impresion";
+import { esperarHidratacion } from "./apoyo/reposo";
+import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
+import {
+  crearEnlacePersona,
+  dispositivoDe,
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  psql,
+  sembrarJefatura,
+  type Jefatura,
+} from "./apoyo/supabase";
+
+/**
+ * Imprimir que no falla en silencio (t2-impresion, docs/estado/reportes/t2-impresion.md):
+ *  - Escritorio (ficha, «Formatos», censo y modo pendientes): «Imprimir» llama a `window.print`
+ *    (aquí contado, con sus `beforeprint`/`afterprint`) con las hojas a 300 ppp; con el diálogo
+ *    abierto se marca sin preguntar; si el navegador no lo abre, no se marca y se dice.
+ *  - Teléfono (hoja de compartir simulada, que exige el toque como la real): compartida → hecho;
+ *    cancelada → no hecho y se dice; bloqueada → respaldo visible; sin hoja → pestaña.
+ *  - La vista previa enseña TODAS las hojas (imágenes de pdf.js, no un <iframe>).
+ *  - El modal del censo abre siempre: varias veces, a media salida y tras navegar sin recargar.
+ *  - «Anexar recomendaciones»: 44 px, sin desbordar a 320/390/1280, y de verdad quita el anexo.
+ * Con PW_WEBKIT=<ejecutable> las de teléfono corren además en WebKit con un iPhone emulado.
+ * Datos ficticios; nada depende de la hora del día.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.describe.configure({ timeout: 180_000 });
+
+const TELEFONO = { width: 390, height: 844 };
+const ESCRITORIO = { width: 1280, height: 860 };
+const WEBKIT = process.env.PW_WEBKIT;
+
+const uuid = (x: string) => {
+  if (!/^[0-9a-f-]{36}$/.test(x)) throw new Error("id inválido");
+  return x;
+};
+
+function solicitud(pendienteId: string): string {
+  return psql(`select coalesce(string_agg(s.modo || ' ' || coalesce(s.folio::text, '-'), ','), 'ninguna')
+                 from public.pendiente_solicitudes s
+                where s.pendiente_id = '${uuid(pendienteId)}' and s.deshecha_en is null`);
+}
+const hojasEmitidas = (pendienteId: string) =>
+  psql(`select count(*) from public.formatos_emitidos where pendiente_id = '${uuid(pendienteId)}'`);
+
+interface Escenario {
+  j: Jefatura;
+  estancias: Record<string, string>;
+  crear: (cama: string, tipo: string) => Promise<string>;
+}
+
+/** Servicio nuevo con pacientes en las camas dadas y el piso limpio de pendientes. */
+async function escenario(camas: string[]): Promise<Escenario> {
+  const sufijo = Math.random().toString(16).slice(2, 8);
+  const j = await sembrarJefatura();
+  const d = await dispositivoDe(j.servicioId, j.residente);
+  const estancias: Record<string, string> = {};
+  for (const cama of camas) {
+    const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+      p_clave_idempotencia: randomUUID(),
+      p_nombre_completo: `Paciente Prueba Impresion ${cama} ${sufijo}`,
+      p_via_ingreso: "urgencias",
+      p_nss: nssFicticio(),
+      p_agregado: "1M1960OR",
+      p_diagnostico_cie10: "S52.5",
+      p_diagnostico_texto: "Fractura de radio distal izquierdo",
+      p_lado: "izquierdo",
+      p_cama: cama,
+      p_comorbilidades: [],
+      p_sin_alergias_conocidas: true,
+      p_anticoagulante: false,
+      p_requiere_protocolo: false,
+    } as never);
+    if (error) throw new Error(`ingreso: ${error.message}`);
+    estancias[cama] = (data as { estancia_id: string }).estancia_id;
+  }
+  psql(`update public.pendientes set estado = 'cancelado', cerrado_en = now(),
+               cierre_decision = 'no_aplica'
+         where servicio_id = '${uuid(j.servicioId)}' and estado = 'abierto'`);
+  const crear = async (cama: string, tipo: string) => {
+    const r = await d.schema("app").rpc("fn_crear_pendiente", {
+      p_estancia: estancias[cama],
+      p_tipo: tipo,
+    } as never);
+    if (r.error) throw new Error(`pendiente: ${r.error.message}`);
+    return (r.data as { id: string }).id;
+  };
+  return { j, estancias, crear };
+}
+
+/** El navegador del teléfono: Chromium o, con PW_WEBKIT, WebKit (se cierra con el contexto). */
+async function navegadorTelefono(browser: Browser, motor: "chromium" | "webkit") {
+  return motor === "webkit" ? webkit.launch({ executablePath: WEBKIT }) : browser;
+}
+
+async function contexto(
+  browser: Browser,
+  vista: { width: number; height: number },
+  guiones: (() => void)[],
+): Promise<BrowserContext> {
+  const telefono = vista.width < 640;
+  const ctx = await browser.newContext({
+    viewport: vista,
+    hasTouch: telefono,
+    isMobile: telefono && browser.browserType().name() !== "firefox",
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    serviceWorkers: "block",
+    acceptDownloads: true,
+  });
+  for (const g of guiones) await ctx.addInitScript(g);
+  return ctx;
+}
+
+async function entrar(ctx: BrowserContext, servicioId: string, nombre: string): Promise<Page> {
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(20_000);
+  await page.goto(`/e/${await crearEnlacePersona(servicioId, nombre)}`);
+  await expect(page).toHaveURL(/\/(hoy|inicio|proteger)$/, { timeout: 20_000 });
+  if (/\/proteger$/.test(page.url())) {
+    await page.getByRole("button", { name: /Crear mi PIN|Prefiero un PIN/ }).click();
+    await page.getByLabel("PIN nuevo").fill("3141");
+    await page.getByLabel("Escríbelo otra vez").fill("3141");
+    await page.getByRole("button", { name: "Guardar PIN" }).click();
+    await expect(page).toHaveURL(/\/(hoy|inicio)$/);
+  }
+  await page.waitForLoadState("load");
+  return page;
+}
+
+async function abrirSolicitudEnFicha(page: Page, estanciaId: string, pendienteId: string) {
+  // Tras marcar, la app refresca la ruta: si esa navegación interrumpe esta, se intenta otra vez.
+  for (let i = 0; ; i++) {
+    try {
+      await page.goto(`/censo?paciente=${estanciaId}`);
+      break;
+    } catch (e) {
+      if (i >= 2 || !/interrupted/.test(String(e))) throw e;
+      await page.waitForTimeout(500);
+    }
+  }
+  const r = page.locator(`[id="pendiente-${pendienteId}"] > button`).filter({ visible: true });
+  await expect(r).toBeVisible({ timeout: 20_000 });
+  await esperarHidratacion(r);
+  await r.click();
+  const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · Laboratorio y rayos X/ });
+  await expect(hoja).toBeVisible({ timeout: 20_000 });
+  await expect(hoja.locator("[data-vista-previa-formato]")).not.toHaveAttribute(
+    "aria-busy",
+    "true",
+    { timeout: 45_000 },
+  );
+  await expect(hoja.locator("[data-hoja-previa]").first()).toBeVisible({ timeout: 45_000 });
+  return hoja;
+}
+
+// ── Escritorio ───────────────────────────────────────────────────────────────────────────────
+
+/** 300 ppp en carta (8.5"): 2550 px de ancho. */
+const ANCHO_CARTA_300 = 2550;
+
+test("escritorio, desde el modo pendientes: «Imprimir» llama a window.print y, con el diálogo abierto, se marca", async ({
+  browser,
+}) => {
+  const e = await escenario(["301"]);
+  const id = await e.crear("301", "actualizar_labs");
+  const ctx = await contexto(browser, ESCRITORIO, [simularImpresora]);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  const modo = page.locator("[data-modo-escritorio]");
+  const empezar = modo.locator("[data-caja=mio] [data-empezar]");
+  await expect(empezar).toBeVisible();
+  await esperarHidratacion(empezar);
+  await empezar.click();
+  const hacer = modo.locator("[data-hacer]").filter({ visible: true }).first();
+  await expect(hacer).toContainText("Imprimir solicitud", { timeout: 20_000 });
+  await hacer.click();
+  const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · Laboratorio y rayos X/ });
+  await expect(hoja).toBeVisible();
+  await expect(hoja.locator("[data-vista-previa-formato]")).not.toHaveAttribute(
+    "aria-busy",
+    "true",
+    { timeout: 45_000 },
+  );
+  // Abrir el modal no gasta folio: la vista previa no registra nada.
+  expect(hojasEmitidas(id)).toBe("0");
+  await hoja.locator("[data-imprimir-formato]").click();
+  // El diálogo de impresión del sistema, con la hoja a 300 ppp. Sin preguntas: se cierra y marca.
+  await expect.poll(async () => (await impresiones(page)).llamadas, { timeout: 45_000 }).toBe(1);
+  const im = await impresiones(page);
+  expect(im.hojas).toEqual([1]);
+  expect(im.anchos[0]).toBeGreaterThanOrEqual(ANCHO_CARTA_300);
+  await expect(hoja).toBeHidden({ timeout: 20_000 });
+  await expect.poll(() => solicitud(id), { timeout: 15_000 }).toBe("impresa 1");
+  expect(hojasEmitidas(id)).toBe("1");
+  await expect(page.getByText("Solicitud impresa", { exact: true })).toBeVisible();
+  await expect(page.locator("[data-pregunta-impresa]")).toHaveCount(0);
+  await ctx.close();
+});
+
+test("escritorio, ficha: si el navegador no abre el diálogo, no se marca y lo dice; «Imprimir otra vez» sí", async ({
+  browser,
+}) => {
+  const e = await escenario(["302"]);
+  const id = await e.crear("302", "actualizar_labs");
+  const ctx = await contexto(browser, ESCRITORIO, [simularImpresora]);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  // Abrir y cerrar no gasta folios.
+  for (let i = 0; i < 2; i++) {
+    const hoja = await abrirSolicitudEnFicha(page, e.estancias["302"], id);
+    await hoja.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await expect(hoja).toBeHidden();
+  }
+  expect(hojasEmitidas(id)).toBe("0");
+  const hoja = await abrirSolicitudEnFicha(page, e.estancias["302"], id);
+  await sinDialogo(page, true);
+  await hoja.locator("[data-imprimir-formato]").click();
+  const alerta = hoja.locator('[data-panel-entrega="atencion"]');
+  await expect(alerta).toContainText("El navegador no abrió el diálogo de impresión", {
+    timeout: 45_000,
+  });
+  expect((await impresiones(page)).llamadas).toBe(1);
+  await expect(alerta.locator("[data-abrir-documento]")).toBeVisible();
+  const pdf = await bajarDelPanel(page, alerta);
+  expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  expect(solicitud(id)).toBe("ninguna");
+  expect(hojasEmitidas(id)).toBe("1");
+  // Otra vez, ahora el diálogo sí se abre: la MISMA hoja (sin otro folio), marcada.
+  await sinDialogo(page, false);
+  const otraVez = hoja.locator("[data-imprimir-formato]");
+  await expect(otraVez).toHaveText(/Imprimir otra vez/);
+  await otraVez.click();
+  await expect(hoja).toBeHidden({ timeout: 20_000 });
+  expect((await impresiones(page)).llamadas).toBe(2);
+  await expect.poll(() => solicitud(id), { timeout: 15_000 }).toBe("impresa 1");
+  expect(hojasEmitidas(id)).toBe("1");
+  await ctx.close();
+});
+
+test("escritorio, «Formatos» de la ficha (4-30-200, sin pendiente): «Imprimir» llama a window.print", async ({
+  browser,
+}) => {
+  const e = await escenario(["306"]);
+  const ctx = await contexto(browser, ESCRITORIO, [simularImpresora]);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto(`/censo?paciente=${e.estancias["306"]}`);
+  const f = page
+    .getByRole("complementary", { name: /Paciente Prueba Impresion 306/ })
+    .or(page.getByRole("region", { name: /Paciente Prueba Impresion 306/ }));
+  await expect(f).toBeVisible({ timeout: 20_000 });
+  const mas = f.getByRole("button", { name: /^Más/ });
+  await esperarHidratacion(mas);
+  await mas.click();
+  await f.getByRole("button", { name: /^Formatos/ }).click();
+  const lista = page.getByRole("dialog", { name: "Formatos" });
+  await lista.getByRole("button", { name: /^4-30-200/ }).click();
+  const hoja = page.getByRole("dialog", { name: /Imprimir · 4-30-200/ });
+  await expect(hoja).toBeVisible();
+  await expect(hoja.locator("[data-vista-previa-formato]")).not.toHaveAttribute(
+    "aria-busy",
+    "true",
+    { timeout: 45_000 },
+  );
+  await hoja.getByRole("button", { name: "Cardiología", exact: true }).click();
+  await expect(hoja.locator("[data-vista-previa-formato]")).not.toHaveAttribute(
+    "aria-busy",
+    "true",
+    { timeout: 45_000 },
+  );
+  await expect(hoja.locator("[data-imprimir-formato]")).toBeEnabled({ timeout: 20_000 });
+  await hoja.locator("[data-imprimir-formato]").click();
+  await expect.poll(async () => (await impresiones(page)).llamadas, { timeout: 45_000 }).toBe(1);
+  expect((await impresiones(page)).anchos[0]).toBeGreaterThanOrEqual(ANCHO_CARTA_300);
+  await expect(hoja).toBeHidden({ timeout: 20_000 });
+  await ctx.close();
+});
+
+// ── Teléfono: hoja de compartir ──────────────────────────────────────────────────────────────
+
+for (const motor of WEBKIT ? (["chromium", "webkit"] as const) : (["chromium"] as const)) {
+  test(`teléfono (${motor}): compartida → hecho; cancelada → no; bloqueada → respaldo; sin hoja → pestaña`, async ({
+    browser,
+  }) => {
+    const e = await escenario(["303", "304", "305"]);
+    const a = await e.crear("303", "actualizar_labs");
+    const b = await e.crear("304", "actualizar_labs");
+    const d = await e.crear("305", "actualizar_labs");
+    const nav = await navegadorTelefono(browser, motor);
+    const ctx = await contexto(nav, TELEFONO, [simularCompartir]);
+    const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+
+    // 1) Se cierra la hoja de compartir sin elegir (AbortError): no se marca y se dice.
+    let hoja = await abrirSolicitudEnFicha(page, e.estancias["303"], a);
+    await modoCompartir(page, "AbortError");
+    await hoja.locator("[data-imprimir-formato]").click();
+    await expect(
+      hoja
+        .getByRole("status")
+        .filter({ hasText: "No se compartió, así que no se marcó como hecho." }),
+    ).toBeVisible({ timeout: 45_000 });
+    expect(solicitud(a)).toBe("ninguna");
+    let c = await comparticiones(page);
+    expect(c.llamadas).toBe(1);
+    expect(c.tipos).toEqual(["application/pdf"]);
+    // Otro intento con la MISMA hoja (sin otro folio): se comparte y ahora sí se marca.
+    await modoCompartir(page, "resolver");
+    await hoja.locator("[data-compartir-formato]").click();
+    await expect(hoja).toBeHidden({ timeout: 20_000 });
+    await expect.poll(() => solicitud(a), { timeout: 15_000 }).toBe("impresa 1");
+    expect(hojasEmitidas(a)).toBe("1");
+    await expect(page.getByText("Solicitud impresa", { exact: true })).toBeVisible();
+
+    // 2) El navegador no la abre (NotAllowedError): respaldo visible, nada marcado.
+    hoja = await abrirSolicitudEnFicha(page, e.estancias["304"], b);
+    await modoCompartir(page, "NotAllowedError");
+    await hoja.locator("[data-imprimir-formato]").click();
+    const alerta = hoja.locator('[data-panel-entrega="atencion"]');
+    await expect(alerta).toContainText("El teléfono no abrió la hoja de compartir", {
+      timeout: 45_000,
+    });
+    await expect(alerta.locator("[data-abrir-documento]")).toBeVisible();
+    await expect(alerta.locator("[data-descargar-documento]")).toBeVisible();
+    await expect(hoja.locator("[data-compartir-formato]")).toBeVisible();
+    expect(solicitud(b)).toBe("ninguna");
+    await hoja.getByLabel("Cerrar").click();
+    await expect(hoja).toBeHidden();
+    expect(solicitud(b)).toBe("ninguna");
+
+    // 3) Sin hoja de compartir: el PDF en otra pestaña; no se marca y se dice.
+    hoja = await abrirSolicitudEnFicha(page, e.estancias["305"], d);
+    await modoCompartir(page, "sin_compartir");
+    const [pestana] = await Promise.all([
+      ctx.waitForEvent("page", { timeout: 45_000 }),
+      hoja.locator("[data-imprimir-formato]").click(),
+    ]);
+    // (Sin visor de PDF, la pestaña nueva lo descarga: basta con que se abrió.)
+    expect(pestana).toBeTruthy();
+    await pestana.close();
+    await expect(hoja.locator('[data-panel-entrega="info"]')).toContainText(
+      "no se marcó como hecho",
+    );
+    await expect(hoja.locator("[data-abrir-formato]")).toBeVisible();
+    expect(solicitud(d)).toBe("ninguna");
+    // La hoja de compartir se llamó siempre con el toque vigente.
+    c = await comparticiones(page);
+    expect(c.conToque.every(Boolean)).toBe(true);
+    await ctx.close();
+    if (nav !== browser) await nav.close();
+  });
+}
+
+// ── Censo: vista previa con todas las hojas, imprimir y compartir ────────────────────────────
+
+/** Un servicio con `n` pacientes ficticios (un solo dispositivo para todos los ingresos). */
+async function censoGrande(n: number): Promise<ServicioCenso> {
+  const s = await sembrarCensoIngreso();
+  const d = await dispositivoDe(s.servicioId, s.residente);
+  for (let i = 0; i < n; i++) {
+    const { error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+      p_clave_idempotencia: randomUUID(),
+      p_nombre_completo: `Paciente Prueba Hojas ${i + 1} ${s.sufijo}`,
+      p_via_ingreso: "urgencias",
+      p_nss: nssFicticio(),
+      p_agregado: "1M1970OR",
+      p_diagnostico_cie10: "S52.5",
+      p_diagnostico_texto: "Fractura de radio distal izquierdo",
+      p_lado: "izquierdo",
+      p_cama: `${i + 1}`,
+      p_comorbilidades: [],
+      p_sin_alergias_conocidas: true,
+      p_anticoagulante: false,
+    } as never);
+    if (error) throw new Error(`ingreso: ${error.message}`);
+  }
+  return s;
+}
+
+async function abrirCenso(page: Page, telefono: boolean): Promise<Locator> {
+  if (telefono) {
+    const b = page.getByRole("button", { name: "Opciones del censo" });
+    await esperarHidratacion(b);
+    await b.click();
+    await page.getByRole("menuitem", { name: "Imprimir censo" }).click();
+  } else {
+    const b = page.getByRole("button", { name: "Imprimir censo" });
+    await esperarHidratacion(b);
+    await b.click();
+  }
+  const modal = page.getByRole("dialog", { name: "Imprimir censo" });
+  await expect(modal).toBeVisible({ timeout: 10_000 });
+  return modal;
+}
+
+async function previaLista(modal: Locator): Promise<number> {
+  await expect(modal.locator("[data-vista-previa]")).not.toHaveAttribute("aria-busy", "true", {
+    timeout: 45_000,
+  });
+  const visor = modal.locator("[data-visor-pdf]");
+  await expect(visor).not.toHaveAttribute("aria-busy", "true", { timeout: 45_000 });
+  const total = Number(
+    await visor.locator("[data-hojas-previa]").getAttribute("data-hojas-previa"),
+  );
+  await expect(visor.locator("[data-hoja-previa]")).toHaveCount(total);
+  return total;
+}
+
+for (const [vista, motor] of [
+  [ESCRITORIO, "chromium"],
+  [TELEFONO, "chromium"],
+  ...(WEBKIT ? [[TELEFONO, "webkit"] as const] : []),
+] as const) {
+  const telefono = vista.width < 640;
+  test(`censo ${vista.width} (${motor}): la vista previa enseña todas las hojas y sale completo`, async ({
+    browser,
+  }) => {
+    const s = await censoGrande(60);
+    const nav = await navegadorTelefono(browser, motor);
+    const ctx = await contexto(nav, vista, [simularImpresora, simularCompartir]);
+    const page = await entrar(ctx, s.servicioId, s.residente);
+    await page.goto("/censo");
+    const modal = await abrirCenso(page, telefono);
+    const total = await previaLista(modal);
+    expect(total).toBeGreaterThan(1);
+    await expect(modal.locator("[data-hojas-impreso]")).toHaveText(String(total));
+    // Cada hoja es una imagen real (no la primera repetida) y se llega a la última desplazando.
+    const anchos = await modal
+      .locator("[data-hoja-previa]")
+      .evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).naturalWidth));
+    expect(anchos.every((a) => a > 100)).toBe(true);
+    const ultima = modal.locator(`[data-hoja-previa="${total}"]`);
+    await ultima.scrollIntoViewIfNeeded();
+    await expect(ultima).toBeInViewport();
+    await expect(modal.locator("[data-hoja-actual]")).toHaveText(`Hoja ${total} de ${total}`);
+
+    if (telefono) {
+      await modoCompartir(page, "AbortError");
+      await modal.locator("[data-imprimir-modal]").click();
+      await expect(modal.getByRole("status").filter({ hasText: "No se compartió" })).toBeVisible();
+      await modoCompartir(page, "resolver");
+      await modal.locator("[data-imprimir-modal]").click();
+      await expect(page.getByText("Censo listo")).toBeVisible();
+      expect((await comparticiones(page)).conToque).toEqual([true, true]);
+    } else {
+      await modal.locator("[data-imprimir-modal]").click();
+      await expect
+        .poll(async () => (await impresiones(page)).llamadas, { timeout: 45_000 })
+        .toBe(1);
+      // Al papel van TODAS las hojas.
+      expect((await impresiones(page)).hojas).toEqual([total]);
+      await expect(modal.locator('[data-panel-entrega="info"]')).toContainText(
+        "Se abrió el diálogo de impresión",
+      );
+      const pdf = await bajarDelPanel(page, modal);
+      expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    }
+    await ctx.close();
+    if (nav !== browser) await nav.close();
+  });
+}
+
+// ── Censo: el modal abre siempre ─────────────────────────────────────────────────────────────
+
+for (const vista of [ESCRITORIO, TELEFONO]) {
+  const telefono = vista.width < 640;
+  test(`censo ${vista.width}: el modal de impresión abre siempre (repetido, a media salida, tras navegar)`, async ({
+    browser,
+  }) => {
+    const s = await censoGrande(2);
+    const ctx = await contexto(browser, vista, []);
+    const page = await entrar(ctx, s.servicioId, s.residente);
+    await page.goto("/censo");
+    await page.evaluate(() => ((window as unknown as { __sinRecargar: number }).__sinRecargar = 1));
+    const cerrar = async (modal: Locator) => {
+      await modal.getByRole("button", { name: "Cerrar", exact: true }).click();
+      await expect(modal).toBeHidden();
+    };
+    for (let i = 0; i < 3; i++) await cerrar(await abrirCenso(page, telefono));
+
+    // Reabrir a media salida (la animación de cierre aún corre): antes quedaba invisible.
+    for (const espera of [60, 150, 300]) {
+      const modal = await abrirCenso(page, telefono);
+      await page.waitForTimeout(400);
+      if (telefono) {
+        await modal.getByRole("button", { name: "Cerrar", exact: true }).click();
+        await page.getByRole("button", { name: "Opciones del censo" }).click();
+        await page.getByRole("menuitem", { name: "Imprimir censo" }).click();
+      } else {
+        await page.evaluate(async (ms) => {
+          document
+            .querySelector<HTMLButtonElement>('dialog[open] button[aria-label="Cerrar"]')!
+            .click();
+          await new Promise((r) => setTimeout(r, ms));
+          window.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "p", ctrlKey: true, bubbles: true }),
+          );
+        }, espera);
+      }
+      await expect(modal).toBeVisible();
+      await expect(modal.locator("[data-imprimir-modal]")).toBeInViewport();
+      await page.waitForTimeout(700);
+      await expect(modal).toBeVisible();
+      await cerrar(modal);
+    }
+
+    // Ir a Resumen y volver (sin recargar), varias veces.
+    for (let i = 0; i < 3; i++) {
+      await page
+        .getByRole("link", { name: telefono ? "Resumen" : "Resumen de piso", exact: true })
+        .first()
+        .click();
+      await expect(page).toHaveURL(/\/hoy/);
+      await page.getByRole("link", { name: "Censo", exact: true }).first().click();
+      await expect(page).toHaveURL(/\/censo$/);
+      await cerrar(await abrirCenso(page, telefono));
+    }
+
+    // «Atrás» con el modal abierto y volver: sigue abriendo.
+    await abrirCenso(page, telefono);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/hoy/);
+    await page.getByRole("link", { name: "Censo", exact: true }).first().click();
+    await expect(page).toHaveURL(/\/censo$/);
+    // La ruta vuelve como se dejó (Next la conserva oculta): el modal puede reaparecer abierto.
+    await page.waitForTimeout(1_500);
+    const modal = page.getByRole("dialog", { name: "Imprimir censo" });
+    if (await modal.isVisible()) await cerrar(modal);
+    await cerrar(await abrirCenso(page, telefono));
+    expect(
+      await page.evaluate(() => (window as unknown as { __sinRecargar?: number }).__sinRecargar),
+    ).toBe(1);
+    await ctx.close();
+  });
+}
+
+// ── «Anexar recomendaciones» ─────────────────────────────────────────────────────────────────
+
+const ANEXO = /Recomendaciones de listos y programados/;
+
+for (const ancho of [320, 390, 1280]) {
+  test(`«Anexar recomendaciones» a ${ancho}: 44 px, sin desbordar, y quita o pone el anexo`, async ({
+    browser,
+  }) => {
+    const s = await sembrarCensoIngreso();
+    const con = await pacienteEn(s, {
+      nombre: `Paciente Prueba Anexo ${s.sufijo}`,
+      cama: "1",
+      protocolo: true,
+    });
+    await completarProtocolo(s, con.estanciaId);
+    const d = await dispositivoDe(s.servicioId, s.residente);
+    const r = await d.schema("app").rpc("fn_capturar_valoracion", {
+      p_estancia: con.estanciaId,
+      p_tipo: "vpa",
+      p_resultado: "apto_con_recomendaciones",
+      p_nota: "Reservar 2 paquetes globulares cruzados.",
+    } as never);
+    if (r.error) throw new Error(r.error.message);
+
+    const telefono = ancho < 640;
+    const ctx = await contexto(browser, { width: ancho, height: telefono ? 800 : 860 }, [
+      simularImpresora,
+    ]);
+    const page = await entrar(ctx, s.servicioId, s.residente);
+    await page.goto("/censo");
+    // Cada PDF que pide el modal (vista previa), en orden.
+    const pdfs: Buffer[] = [];
+    page.on("response", async (res) => {
+      if (res.url().endsWith("/api/censo/impreso") && res.ok())
+        pdfs.push(await res.body().catch(() => Buffer.alloc(0)));
+    });
+    const modal = await abrirCenso(page, telefono);
+    await previaLista(modal);
+    const celda = modal.locator('[data-interruptor-impreso="anexo"]');
+    const interruptor = celda.getByRole("switch", { name: /Anexar recomendaciones/ });
+    await celda.scrollIntoViewIfNeeded();
+    await expect(interruptor).toBeChecked();
+    await expect.poll(() => pdfs.length, { timeout: 30_000 }).toBeGreaterThan(0);
+    expect(await textoDePdf(pdfs.at(-1)!)).toMatch(ANEXO);
+
+    // Toque de 44 px como mínimo y nada se sale (ni la celda del modal, ni la página).
+    const geo = await celda.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const fila = el.querySelector("label") ?? el;
+      const dialogo = el.closest("dialog")!.getBoundingClientRect();
+      return {
+        altoFila: fila.getBoundingClientRect().height,
+        izquierda: r.left - dialogo.left,
+        derecha: dialogo.right - r.right,
+        desborda: el.scrollWidth > el.clientWidth + 1,
+        pagina: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    expect(geo.altoFila).toBeGreaterThanOrEqual(44);
+    expect(geo.izquierda).toBeGreaterThanOrEqual(0);
+    expect(geo.derecha).toBeGreaterThanOrEqual(0);
+    expect(geo.desborda).toBe(false);
+    expect(geo.pagina).toBeLessThanOrEqual(0);
+    const caja = await interruptor.evaluate((el) => {
+      const r = (el.closest("label") ?? el).getBoundingClientRect();
+      return r.height;
+    });
+    expect(caja).toBeGreaterThanOrEqual(44);
+
+    // Apagado: la siguiente vista previa (y lo que se imprime) ya no lleva el anexo.
+    const antes = pdfs.length;
+    await celda.locator("label").click();
+    await expect(interruptor).not.toBeChecked();
+    await expect.poll(() => pdfs.length, { timeout: 30_000 }).toBeGreaterThan(antes);
+    await previaLista(modal);
+    expect(await textoDePdf(pdfs.at(-1)!)).not.toMatch(ANEXO);
+    // Lo que sale al papel es esa misma vista previa.
+    if (!telefono) {
+      const pdf = await (async () => {
+        await modal.locator("[data-imprimir-modal]").click();
+        return bajarDelPanel(page, modal);
+      })();
+      expect(await textoDePdf(pdf)).not.toMatch(ANEXO);
+    }
+    // Encendido otra vez: vuelve.
+    const antes2 = pdfs.length;
+    await celda.locator("label").click();
+    await expect(interruptor).toBeChecked();
+    await expect.poll(() => pdfs.length, { timeout: 30_000 }).toBeGreaterThan(antes2);
+    expect(await textoDePdf(pdfs.at(-1)!)).toMatch(ANEXO);
+    await ctx.close();
+  });
+}

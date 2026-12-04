@@ -863,6 +863,24 @@ export async function solicitarSinImprimir(
 }
 
 /**
+ * La hoja emitida de una solicitud SALIÓ (la hoja de compartir del teléfono terminó, o en
+ * escritorio se abrió el diálogo de impresión): el primer tiempo del pendiente se cumple con esa hoja y su folio
+ * (0520). El pendiente sale de la hoja, en la base; idempotente con la clave.
+ */
+export async function marcarSolicitudImpresa(
+  cliente: ClienteSupabase,
+  formatoEmitidoId: string,
+  clave?: string,
+): Promise<{ pendienteId: string; repetida: boolean }> {
+  const r = (await llamar(
+    cliente,
+    "fn_marcar_solicitud_impresa",
+    sinVacios({ p_formato_emitido: formatoEmitidoId, p_clave: clave }),
+  )) as { pendiente_id: string; repetida: boolean };
+  return { pendienteId: r.pendiente_id, repetida: Boolean(r.repetida) };
+}
+
+/**
  * Asignar un pendiente abierto a un residente activo del servicio, o dejarlo «a quien lo tome»
  * con `para` nulo (0401). Solo el jefe (dirige; si es prioritario, con su operación) o un médico
  * de base. La base vuelve a comprobarlo todo.
