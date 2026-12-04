@@ -92,9 +92,10 @@ export const CLASES: Record<string, { uno: string; varios: (n: number) => string
     uno: "Solicitar ambulancia",
     varios: (n) => `Solicitar ambulancias (${n})`,
   },
+  // Segundo tiempo de «Donadores de sangre» (0551): la solicitud ya salió; falta que lleguen.
   "tramite:donadores": {
-    uno: "Donadores de sangre",
-    varios: (n) => `Donadores de sangre (${n})`,
+    uno: "Confirmar donadores",
+    varios: (n) => `Confirmar donadores (${n})`,
   },
 };
 
@@ -136,13 +137,26 @@ export function claseDePendiente(
         : `imprimir:${f}`;
     // La revaloración y lo del hilo ya traen su verbo («Solicitar revaloración a Medicina interna»).
     // «Transfundir» en su primer tiempo es imprimir la solicitud (transfundir es el segundo).
-    const titulo = t === "transfundir" ? CLASES["imprimir:transfusion"].uno : enVerbo(p.texto);
+    // «Donadores» en su primer tiempo: la misma solicitud de hemoderivados (0551).
+    const titulo =
+      t === "transfundir"
+        ? CLASES["imprimir:transfusion"].uno
+        : t === "donadores"
+          ? "Imprimir solicitud de donadores"
+          : enVerbo(p.texto);
     return { clase, titulo, lugar: "escritorio", agrupa: "clase" };
   }
   if (p.tiempo === "recabar") {
     const cierre = cierreDe(t);
     if (t === "transfundir")
       return { clase: "paciente", titulo: "Transfundir", lugar: "recorrido", agrupa: "paciente" };
+    if (t === "donadores")
+      return {
+        clase: "tramite:donadores",
+        titulo: CLASES["tramite:donadores"].uno,
+        lugar: "ambos",
+        agrupa: "clase",
+      };
     const clase =
       cierre === "laboratorios"
         ? "recabar:laboratorios"
@@ -174,8 +188,6 @@ export function claseDePendiente(
       return { clase: "tramite:traslado", titulo: p.texto, lugar: "escritorio", agrupa: "clase" };
     case "solicitar_ambulancia":
       return { clase: "tramite:ambulancia", titulo: p.texto, lugar: "escritorio", agrupa: "clase" };
-    case "donadores":
-      return { clase: "tramite:donadores", titulo: p.texto, lugar: "ambos", agrupa: "clase" };
     default:
       return { clase: "paciente", titulo: p.texto, lugar: "ambos", agrupa: "paciente" };
   }

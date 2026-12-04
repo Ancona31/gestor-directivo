@@ -90,3 +90,70 @@ cama 230, fractura de C6 estable) no tiene manera de iniciar el alta.
 - [No se habló] «Ya puede irse» de «Actualizar hoy» con el paciente al corriente sigue pasándolo a
   «Listo para alta» sin la tarjeta del alta iniciada. ¿Se queda así o se reemplaza por «Dar de
   alta»?
+
+## Diferir alta (4-dic-2026, t5; 0550)
+
+> «Cuando un paciente está de alta y se complica debe haber opción de diferir alta; al agregar un
+> pendiente a un paciente de alta el sistema debe preguntar si se difiere alta; en caso de que no,
+> el pendiente no impide el estado de alta; en caso de que se elija diferir alta el sistema
+> pregunta ¿está grave?; el paciente debe cambiar de estado a evolución.» (Ángel)
+
+### Puntos
+
+**Cuándo se pregunta**
+- [Ángel] Al agregar un pendiente a un paciente de alta, la app pregunta **«¿Se difiere el
+  alta?»**.
+- [Aceptada] Vale para cualquier camino:
+  - la ficha: rápidos, texto libre, prioritario del jefe, pedido del médico de base y «Pedir
+    revaloración»;
+  - el pase: «＋ Pendiente»;
+  - el censo del jefe.
+- [Claude] El pendiente se agrega primero y en todos los casos; la pregunta sale después.
+  Cerrar la hoja equivale a «No».
+- [Claude] «De alta» quiere decir:
+  - prealta: la del operado, o la de «Dar de alta» con fecha;
+  - listo para alta: «Hoy» o «Ya puede irse»;
+  - alta demorada.
+
+  Es la misma lista que la base (`app.estados_de_alta()`).
+
+**Las respuestas**
+- [Ángel] «No, sigue de alta»: el pendiente no impide el alta y nada cambia (+1 toque).
+- [Ángel] «Sí, diferir» → «¿Está grave?» → el paciente pasa a **en evolución**:
+  - [Ángel] siempre a «en evolución», no al estado de antes;
+  - [Claude] «No» = +2 toques;
+  - [Claude] «Sí» pide el motivo de un toque, de la misma lista que «Marcar grave», o «Otro» con
+    texto (+3 toques). La base exige motivo para grave, igual que siempre.
+  - [Claude] Si ya estaba grave con motivo, «Sí» lo conserva sin preguntar.
+  - [Claude] «No» nunca le quita una marca de grave que ya tenía.
+
+**En la ficha**
+- [Aceptada] La tarjeta del alta (t4) cambia «Cancelar alta» por **«Diferir alta»**, que lleva
+  directo a «¿Está grave?» (2 o 3 toques).
+- [Aceptada] «Cambiar día» se queda.
+- [Claude] La tarjeta sale para cualquier paciente de alta, no solo el del alta iniciada.
+  Responde las dos preguntas que quedaron abiertas en t4:
+  - la prealta del operado;
+  - «Ya puede irse».
+
+  Las dos muestran «Diferir alta»; «Cambiar día» sale solo con el alta iniciada.
+
+**Registro y deshacer**
+- [Aceptada] Queda quién difirió y cuándo, en la tabla `altas_diferidas`. Guarda:
+  - el estado de antes;
+  - grave sí/no y su motivo;
+  - el pendiente que lo provocó.
+
+  La valida la base: solo un paciente de alta, y grave exige motivo.
+- [Claude] Diferir **cancela** el alta iniciada a nombre de quien difiere (no «terminada por
+  estado»).
+- [Aceptada] El aviso trae «Deshacer»:
+  - [Claude] dura 10 minutos y lo puede usar quien difirió o el jefe;
+  - [Claude] regresa el estado, el reloj de la prealta, la marca de grave y el alta iniciada con
+    su mismo día.
+- [Aceptada] «Esperar cama» no bloquea el alta y la prealta sigue venciendo a las 07:00. No se
+  tocó.
+
+**Abierto**
+- [No se habló] ¿Pasado «Deshacer», debe poder «re-darse de alta» con un toque? Hoy se vuelve a
+  dar de alta con «Dar de alta» cuando quede al corriente.

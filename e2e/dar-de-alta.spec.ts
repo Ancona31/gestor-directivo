@@ -25,7 +25,7 @@ import {
 // «Dar de alta» al paciente al corriente (0530; Ángel, 4 dic:
 // docs/especificacion/origen/dar-de-alta-al-corriente.md). En evolución y sin nada vivo, el botón
 // está a la vista en la tarjeta del pase y en la ficha; «¿Para cuándo?» · Hoy → listo para alta;
-// otro día → prealta de ese día; se cambia el día o se cancela (vuelve a en evolución); si se
+// otro día → prealta de ese día; se cambia el día o se difiere (vuelve a en evolución); si se
 // agrega un pendiente, el botón desaparece y «Ya puede irse» dice que todavía tiene pendientes.
 // No depende de la hora del día. Con CAPTURAS_T4=1 deja capturas a 390 y 1280. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
@@ -123,7 +123,7 @@ const diasDelAlta = (e: Escenario) =>
           from public.altas_iniciadas a
          where a.estancia_id = '${e.estanciaId}' and a.cancelada_en is null and a.terminada_en is null`);
 
-test("390 pase: al corriente → «Dar de alta» → «Hoy» (2 toques): listo para alta; en la ficha se cancela y vuelve", async ({
+test("390 pase: al corriente → «Dar de alta» → «Hoy» (2 toques): listo para alta; en la ficha se difiere y vuelve", async ({
   browser,
 }) => {
   const e = await escenario("Paciente Prueba Alta");
@@ -164,15 +164,16 @@ test("390 pase: al corriente → «Dar de alta» → «Hoy» (2 toques): listo p
   await expect(boton).toHaveCount(0, { timeout: 15_000 });
   await foto(page, "390-3-alta-iniciada");
 
-  // En la ficha: el alta iniciada, con «Cancelar alta» por si se complica.
+  // En la ficha: el alta iniciada, con «Diferir alta» por si se complica (t5: antes «Cancelar alta»).
   const f = await ficha(page, e);
   const tarjeta = f.locator("[data-alta-iniciada]");
   await expect(tarjeta).toContainText("Alta para hoy");
   await expect(f.locator("[data-dar-de-alta]")).toHaveCount(0);
   await foto(page, "390-4-ficha-alta-iniciada");
-  const cancelar = tarjeta.locator("[data-cancelar-alta]");
-  await esperarHidratacion(cancelar);
-  await cancelar.tap();
+  const diferir = tarjeta.locator("[data-diferir-alta]");
+  await esperarHidratacion(diferir);
+  await diferir.tap();
+  await page.getByRole("dialog", { name: "¿Está grave?" }).locator('[data-grave="no"]').tap();
   await expect.poll(() => estado(e), { timeout: 15_000 }).toBe("en_evolucion");
   expect(diasDelAlta(e)).toBe("");
   await expect(f.locator("[data-dar-de-alta]")).toBeVisible({ timeout: 15_000 });
@@ -264,8 +265,9 @@ test("1280 ficha: «En 2 días» → prealta de ese día; «Cambiar día» a otr
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect.poll(() => diasDelAlta(e), { timeout: 15_000 }).toBe("2");
 
-  // Cancelar el alta: vuelve a en evolución y el botón regresa.
-  await tarjeta.locator("[data-cancelar-alta]").click();
+  // Diferir el alta (no grave): vuelve a en evolución y el botón regresa.
+  await tarjeta.locator("[data-diferir-alta]").click();
+  await page.getByRole("dialog", { name: "¿Está grave?" }).locator('[data-grave="no"]').click();
   await expect.poll(() => estado(e), { timeout: 15_000 }).toBe("en_evolucion");
   await expect(boton).toBeVisible({ timeout: 15_000 });
   await ctx.close();

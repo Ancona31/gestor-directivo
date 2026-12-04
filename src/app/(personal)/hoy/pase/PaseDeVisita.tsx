@@ -36,6 +36,8 @@ import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import {
   ETIQUETA_PENDIENTE,
+  iniciarProtocoloALaVista,
+  TITULO_ACCION_PROTOCOLO,
   textoEsperaCama,
   umbralEsperaCama,
   type TipoPendiente,
@@ -195,18 +197,24 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
   // «Dar de alta» (0530): a la vista solo con el paciente al corriente (Ángel, 4-dic).
   const [paraCuando, setParaCuando] = useState(false);
   const altaALaVista = !!actual && !alFinal && darDeAltaALaVista(actual, piso.oculto);
+  // «Iniciar protocolo quirúrgico» (t5): la misma regla que la ficha (en evolución, sin operarse y
+  // sin nada del protocolo abierto). Al volver del embudo, el pase sigue en este paciente.
+  const protocoloALaVista = !!actual && !alFinal && iniciarProtocoloALaVista(actual);
   const [, iniciar] = useTransition();
   function agregarRapido(p: PacienteDelCenso, tipo: TipoPendiente) {
     setAgregando(false);
     iniciar(async () => {
       const r = await crearPendienteAccion(p.estancia_id, tipo);
-      if (piso.revisar(r))
+      if (piso.revisar(r)) {
         piso.avisar({
           titulo: "Pendiente agregado",
           mensaje: `${ETIQUETA_PENDIENTE[tipo]} · ${p.paciente.nombre}`,
           icono: "mas",
           tono: "acento",
         });
+        // De alta: «¿Se difiere el alta?» (0550).
+        piso.preguntarSiDifiere(p, r.valor.id);
+      }
     });
   }
 
@@ -456,9 +464,36 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
     </Boton>
   );
 
-  const altaBoton = altaALaVista ? (
-    <BotonDarDeAlta alTocar={() => setParaCuando(true)} className="col-span-full w-full" />
-  ) : null;
+  // Arriba de «＋ Pendiente» y «Visto», en un renglón propio: «Dar de alta» y/o «Iniciar
+  // protocolo». Con los dos, mitad y mitad (en 320 el texto baja a dos renglones, no se corta).
+  const ambos = altaALaVista && protocoloALaVista;
+  const filaArriba =
+    altaALaVista || protocoloALaVista ? (
+      <div
+        data-fila-pase=""
+        className={clases("col-span-full grid gap-2", ambos ? "grid-cols-2" : "grid-cols-1")}
+      >
+        {altaALaVista ? (
+          <BotonDarDeAlta alTocar={() => setParaCuando(true)} compacto={ambos} className="w-full" />
+        ) : null}
+        {protocoloALaVista && actual ? (
+          <EnlaceTransicion
+            href={`/censo/${actual.estancia_id}/iniciar-protocolo`}
+            transicion="presentar"
+            data-protocolo-pase=""
+            aria-label={TITULO_ACCION_PROTOCOLO.iniciar}
+            className={clases(
+              "boton-resorte esquina-continua inline-flex min-h-toque w-full items-center justify-center gap-1.5 rounded-full bg-relleno py-1 text-center font-semibold text-acento active:bg-relleno-fuerte",
+              ambos ? "px-2 text-subencabezado leading-tight" : "px-4 text-cuerpo",
+            )}
+          >
+            <Icono nombre="tijeras" tamano={18} grosor={2.2} />
+            {/* Corto a la vista (cabe en medio renglón a 320); el nombre completo, para lectores. */}
+            <span>Iniciar protocolo</span>
+          </EnlaceTransicion>
+        ) : null}
+      </div>
+    ) : null;
 
   const fin = (
     <FinDelPase lista={lista} vistoMio={vistoMio} alIr={(i) => irA(i)} total={lista.length} />
@@ -538,7 +573,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
             arriba tapaba «Salir», «Censo» y los filtros. */}
         <div ref={lugarAviso} className="relative z-50 h-0 shrink-0" />
         <div className="grid shrink-0 grid-cols-[auto_1fr] gap-2 px-3 pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
-          {altaBoton}
+          {filaArriba}
           {pendienteBoton("px-4")}
           {vistoBoton()}
         </div>
@@ -603,7 +638,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
                   {...comunTarjeta(actual, indice, "mesa")}
                   pie={
                     <div className="mt-auto grid grid-cols-[auto_1fr] gap-2">
-                      {altaBoton}
+                      {filaArriba}
                       {pendienteBoton("px-5")}
                       {vistoBoton()}
                     </div>
