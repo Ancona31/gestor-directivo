@@ -1,4 +1,4 @@
--- 0520 · La solicitud cuenta como impresa cuando de verdad salió (t2-impresion, 4 dic).
+-- 0540 · La solicitud cuenta como impresa cuando de verdad salió (t2-impresion, 4 dic).
 --
 -- Ángel (prueba en iPhone y PC): «se elige imprimir y a pesar de no haberlo impreso se marca como
 -- realizado». Hasta aquí app.fn_emitir_formato registraba la hoja (folio) Y cumplía el primer tiempo
@@ -97,7 +97,7 @@ revoke all on function app.fn_emitir_formato(uuid, text, jsonb, uuid, uuid, bool
   from public, anon, service_role;
 grant execute on function app.fn_emitir_formato(uuid, text, jsonb, uuid, uuid, boolean) to authenticated;
 comment on function app.fn_emitir_formato(uuid, text, jsonb, uuid, uuid, boolean) is
-  'Registra una hoja de formatos con su folio (idempotente por clave). Con p_marcar_solicitud (por omisión) también cumple el primer tiempo del pendiente; la app manda false y lo cumple con app.fn_marcar_solicitud_impresa cuando la hoja salió (0520).';
+  'Registra una hoja de formatos con su folio (idempotente por clave). Con p_marcar_solicitud (por omisión) también cumple el primer tiempo del pendiente; la app manda false y lo cumple con app.fn_marcar_solicitud_impresa cuando la hoja salió (0540).';
 
 create or replace function app.fn_marcar_solicitud_impresa(p_formato_emitido uuid, p_clave uuid default null)
 returns jsonb
@@ -142,4 +142,4 @@ end $$;
 revoke all on function app.fn_marcar_solicitud_impresa(uuid, uuid) from public, anon, service_role;
 grant execute on function app.fn_marcar_solicitud_impresa(uuid, uuid) to authenticated;
 comment on function app.fn_marcar_solicitud_impresa(uuid, uuid) is
-  'La hoja emitida salió (compartida, o abierto el diálogo de impresión): cumple el primer tiempo de su pendiente con esa hoja y su folio. Idempotente (0520).';
+  'La hoja emitida salió (compartida, o abierto el diálogo de impresión): cumple el primer tiempo de su pendiente con esa hoja y su folio. Idempotente (0540).';

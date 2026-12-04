@@ -63,7 +63,7 @@ salió.
 
 **Arreglo:** la hoja se emite y luego, si el toque sigue vigente, se comparte; si no, un segundo toque
 «Compartir o imprimir» llama a `share()` en el acto con el PDF ya listo. Cada resultado se dice
-(arriba). En la base, 0520 separa emitir (folio) de marcar (ver «Cambios de firma»).
+(arriba). En la base, 0540 separa emitir (folio) de marcar (ver «Cambios de firma»).
 
 ### 3. Marcar solo si salió
 
@@ -130,7 +130,7 @@ Medido (Chromium sin interfaz en este contenedor, sin GPU), censo de 60 paciente
   que `piso.resolver` y `contexto.tsx` no cambiaron. El vale de material de t3 («Pedir material de
   osteosíntesis») usa este mismo camino: su e2e (`e2e/iniciar-protocolo.spec.ts`) se ajustó para
   imprimir con el diálogo y pasa.
-- SQL (0520): `app.fn_emitir_formato` gana un sexto parámetro `p_marcar_solicitud boolean default
+- SQL (0540): `app.fn_emitir_formato` gana un sexto parámetro `p_marcar_solicitud boolean default
   true` (las llamadas de cinco siguen igual). La app lo manda en `false`. Nueva
   `app.fn_marcar_solicitud_impresa(p_formato_emitido uuid, p_clave uuid default null) returns jsonb`
   (security definer; servicio de la sesión en la primera línea; idempotente). Nueva auxiliar
@@ -139,15 +139,15 @@ Medido (Chromium sin interfaz en este contenedor, sin GPU), censo de 60 paciente
   `marcarSolicitudImpresa(cliente, id, clave?)` en `lib/datos/censo/operaciones.ts`.
 - `censo/imprimir.ts` ya no exporta `EntregaImpreso`, `entregaPara`, `puedeCompartir` ni
   `hayVisorPDF` (nadie más los usaba); `descargar` se sigue exportando de ahí.
-- Migraciones renumeradas a 0520 (antes 0505) para ir después de la 0510 de t3.
+- Migración renumerada a 0540 (antes 0505 y 0520) para ir después de la 0510 de t3 y la 0530 de t4.
 
 ## Verificación
 
 - `npm run lint`, `npm run tipos`, `npm run formato:verificar`: limpios.
 - `npm run pruebas`: 109 archivos, 1 227 pruebas, todas bien.
 - `npm run build`: compila.
-- SQL: `bd-local.sh todo` (Postgres propio, `BD_LOCAL=gd_t2_impresion`) con 0510 + 0520: todo
-  bien, incluida `supabase/tests/520_solicitud_impresa_al_salir.sql` (dos unidades; la vecina no ve
+- SQL: `bd-local.sh todo` (Postgres propio, `BD_LOCAL=gd_t2_impresion`) con 0500, 0510 y 0540: todo
+  bien, incluida `supabase/tests/540_solicitud_impresa_al_salir.sql` (dos unidades; la vecina no ve
   ni marca nada; médico de base 42501; idempotencia; «Deshacer» y volver a marcar; reimpresión,
   hoja ajena, pendiente cerrado y estudio con referencia no se marcan).
 - `src/tipos/bd.ts` regenerado tras fusionar (sin diferencias con lo fusionado).

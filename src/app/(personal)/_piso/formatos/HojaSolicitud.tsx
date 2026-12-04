@@ -128,7 +128,7 @@ const SIN_CONEXION = "Revisa la conexión y vuelve a intentarlo.";
  *  - Teléfono: la hoja de compartir (con «Imprimir»). Cuenta solo si se compartió. Si el toque se
  *    gastó esperando a la red, un segundo toque «Compartir o imprimir» con la hoja ya lista. Sin
  *    hoja de compartir: el PDF en otra pestaña (no se marca).
- * El pendiente en su primer tiempo (`ciclo`) pasa a «recabar» SOLO cuando la hoja salió (0520),
+ * El pendiente en su primer tiempo (`ciclo`) pasa a «recabar» SOLO cuando la hoja salió (0540),
  * nunca por intentarlo; cancelado, bloqueado o fallido no marca nada y lo dice en una línea con
  * «Abrir el documento» y «Descargar» a la mano.
  *
@@ -296,7 +296,7 @@ export function HojaSolicitud({
     return hojasPapel.current.hojas;
   };
 
-  /** La hoja salió: con `ciclo`, el pendiente pasa a «recabar» (0520); después, `alImpreso`. */
+  /** La hoja salió: con `ciclo`, el pendiente pasa a «recabar» (0540); después, `alImpreso`. */
   const salio = async (e: Emitida) => {
     if (!abierta) return;
     if (abierta.ciclo && abierta.pendienteId && !reimpresion && e.id) {

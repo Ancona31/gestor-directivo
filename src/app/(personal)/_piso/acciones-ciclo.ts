@@ -78,7 +78,7 @@ export async function solicitarSinImprimirAccion(
 
 /**
  * La solicitud impresa SALIÓ (compartida, o abierto el diálogo de impresión): su pendiente pasa a
- * «recabar» con esa hoja y su folio (0520). Antes de esto la hoja solo quedó registrada.
+ * «recabar» con esa hoja y su folio (0540). Antes de esto la hoja solo quedó registrada.
  */
 export async function marcarSolicitudImpresaAccion(
   formatoEmitidoId: string,

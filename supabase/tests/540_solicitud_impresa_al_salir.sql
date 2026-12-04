@@ -1,4 +1,4 @@
--- Pruebas de 0520: la solicitud cuenta como impresa cuando la hoja salió. La app emite la hoja con
+-- Pruebas de 0540: la solicitud cuenta como impresa cuando la hoja salió. La app emite la hoja con
 -- folio SIN cumplir el primer tiempo (p_marcar_solicitud = false) y lo cumple después con
 -- app.fn_marcar_solicitud_impresa (compartida o diálogo de impresión abierto). Lo de antes (cinco parámetros) sigue
 -- igual. Idempotente; médicos de base no marcan; solo la hoja original de su pendiente; «Deshacer»
@@ -40,30 +40,30 @@ $$;
 -- Unidad A (…a1/b1): Res Uno (c1/d1), Dra. Base (médico de base, c3/d3). Unidad B (…a2/b2): Res
 -- Vecino (c9/d9).
 insert into public.unidades (id, nombre) values
-  ('00000000-0000-0000-0000-0000000520a1', 'Hospital de prueba A'),
-  ('00000000-0000-0000-0000-0000000520a2', 'Hospital de prueba B');
+  ('00000000-0000-0000-0000-0000000540a1', 'Hospital de prueba A'),
+  ('00000000-0000-0000-0000-0000000540a2', 'Hospital de prueba B');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  ('00000000-0000-0000-0000-0000000520b1', '00000000-0000-0000-0000-0000000520a1', 'Ortopedia A', 'ortopedia'),
-  ('00000000-0000-0000-0000-0000000520b2', '00000000-0000-0000-0000-0000000520a2', 'Ortopedia B', 'ortopedia');
+  ('00000000-0000-0000-0000-0000000540b1', '00000000-0000-0000-0000-0000000540a1', 'Ortopedia A', 'ortopedia'),
+  ('00000000-0000-0000-0000-0000000540b2', '00000000-0000-0000-0000-0000000540a2', 'Ortopedia B', 'ortopedia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
-select id, unidad_id, 10, '{}' from public.servicios where id::text like '00000000-0000-0000-0000-0000000520b%';
+select id, unidad_id, 10, '{}' from public.servicios where id::text like '00000000-0000-0000-0000-0000000540b%';
 insert into auth.users (id, is_anonymous)
-select ('00000000-0000-0000-0000-0000000520d' || n)::uuid, true from unnest(array[1, 3, 9]) n;
+select ('00000000-0000-0000-0000-0000000540d' || n)::uuid, true from unnest(array[1, 3, 9]) n;
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
-  ('00000000-0000-0000-0000-0000000520c1', '00000000-0000-0000-0000-0000000520a1', '00000000-0000-0000-0000-0000000520b1', 'residente', 'Res Uno Prueba'),
-  ('00000000-0000-0000-0000-0000000520c3', '00000000-0000-0000-0000-0000000520a1', '00000000-0000-0000-0000-0000000520b1', 'medico_base', 'Dra. Base Prueba'),
-  ('00000000-0000-0000-0000-0000000520c9', '00000000-0000-0000-0000-0000000520a2', '00000000-0000-0000-0000-0000000520b2', 'residente', 'Res Vecino Prueba');
+  ('00000000-0000-0000-0000-0000000540c1', '00000000-0000-0000-0000-0000000540a1', '00000000-0000-0000-0000-0000000540b1', 'residente', 'Res Uno Prueba'),
+  ('00000000-0000-0000-0000-0000000540c3', '00000000-0000-0000-0000-0000000540a1', '00000000-0000-0000-0000-0000000540b1', 'medico_base', 'Dra. Base Prueba'),
+  ('00000000-0000-0000-0000-0000000540c9', '00000000-0000-0000-0000-0000000540a2', '00000000-0000-0000-0000-0000000540b2', 'residente', 'Res Vecino Prueba');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
- where p.id::text like '00000000-0000-0000-0000-0000000520c%' and p.tipo = 'residente';
+ where p.id::text like '00000000-0000-0000-0000-0000000540c%' and p.tipo = 'residente';
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9985050' || right(p.id::text, 1), null, null from public.personal p
- where p.id::text like '00000000-0000-0000-0000-0000000520c%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000520b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000520b2', 'personal') as b;
-select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000520d' || n)::uuid, null, null)).id
+ where p.id::text like '00000000-0000-0000-0000-0000000540c%' and p.tipo = 'medico_base';
+create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000540b1', 'personal') as a,
+                                app.crear_enlace('00000000-0000-0000-0000-0000000540b2', 'personal') as b;
+select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000540d' || n)::uuid, null, null)).id
   from unnest(array[1, 3]) n;
-select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000520d9', null, null)).id;
+select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000540d9', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 
@@ -83,12 +83,12 @@ begin
 end $$;
 
 set local role authenticated;
-select pg_temp.como('00000000-0000-0000-0000-0000000520d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000520c9');
-select pg_temp.como('00000000-0000-0000-0000-0000000520d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000520c3');
-select pg_temp.como('00000000-0000-0000-0000-0000000520d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000520c1');
+select pg_temp.como('00000000-0000-0000-0000-0000000540d9');
+select app.declarar_personal('00000000-0000-0000-0000-0000000540c9');
+select pg_temp.como('00000000-0000-0000-0000-0000000540d3');
+select app.declarar_personal('00000000-0000-0000-0000-0000000540c3');
+select pg_temp.como('00000000-0000-0000-0000-0000000540d1');
+select app.declarar_personal('00000000-0000-0000-0000-0000000540c1');
 
 -- ── 1. Emitir sin marcar; marcar cuando salió ───────────────────────────────────
 do $$
@@ -114,7 +114,7 @@ begin
   r := app.fn_marcar_solicitud_impresa(h.id, c);
   assert r #>> '{solicitud,modo}' = 'impresa' and (r #>> '{solicitud,formato_emitido_id}')::uuid = h.id
      and (r #>> '{solicitud,folio}')::int = h.folio and not (r ->> 'repetida')::boolean, r::text;
-  assert (pg_temp.sol(p.id)).registrada_por = '00000000-0000-0000-0000-0000000520c1';
+  assert (pg_temp.sol(p.id)).registrada_por = '00000000-0000-0000-0000-0000000540c1';
   -- El mismo toque otra vez: lo mismo; otro toque: la vigente (una sola).
   assert (app.fn_marcar_solicitud_impresa(h.id, c) ->> 'repetida')::boolean;
   assert app.fn_marcar_solicitud_impresa(h.id) #>> '{solicitud,id}' = r #>> '{solicitud,id}';
@@ -164,12 +164,12 @@ begin
 end $$;
 
 -- ── 3. Quién: médico de base no; la unidad vecina ni ve ni toca ─────────────────
-select pg_temp.como('00000000-0000-0000-0000-0000000520d3');
+select pg_temp.como('00000000-0000-0000-0000-0000000540d3');
 do $$
 begin
   assert pg_temp.error_de(format('select app.fn_marcar_solicitud_impresa(%L)', pg_temp.k('h_torax'))) like '42501:%';
 end $$;
-select pg_temp.como('00000000-0000-0000-0000-0000000520d9');
+select pg_temp.como('00000000-0000-0000-0000-0000000540d9');
 do $$
 begin
   assert pg_temp.error_de(format('select app.fn_marcar_solicitud_impresa(%L)', pg_temp.k('h_torax'))) like 'P0002:%';
@@ -179,7 +179,7 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_emitir_formato(%L, 'estudios', '{"rayos": {"regiones": ["huesos"]}}', %L, %L, false)$q$,
                                  pg_temp.k('e'), pg_temp.k('torax'), gen_random_uuid())) like 'P0002:%';
 end $$;
-select pg_temp.como('00000000-0000-0000-0000-0000000520d1');
+select pg_temp.como('00000000-0000-0000-0000-0000000540d1');
 do $$
 begin
   assert (pg_temp.sol(pg_temp.k('torax'))).id is null, 'nadie de fuera lo marcó';

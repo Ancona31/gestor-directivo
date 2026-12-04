@@ -753,7 +753,7 @@ begin
     ('app.exigir_quien_completa()', '{}'),
     ('app.registrar_solicitud(public.pendientes, text, uuid, integer, uuid)', '{}'),
     ('app.fn_pendiente_solicitar(uuid, uuid)', '{authenticated}'),
-    -- La solicitud cuenta como impresa cuando la hoja salió (0520).
+    -- La solicitud cuenta como impresa cuando la hoja salió (0540).
     ('app.fn_marcar_solicitud_impresa(uuid, uuid)', '{authenticated}'),
     ('app.formato_de_primer_tiempo(public.pendientes)', '{}'),
     ('app.fn_asignar_pendiente(uuid, uuid, uuid)', '{authenticated}'),

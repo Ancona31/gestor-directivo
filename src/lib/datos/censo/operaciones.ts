@@ -870,7 +870,7 @@ export async function solicitarSinImprimir(
 /**
  * La hoja emitida de una solicitud SALIÓ (la hoja de compartir del teléfono terminó, o en
  * escritorio se abrió el diálogo de impresión): el primer tiempo del pendiente se cumple con esa hoja y su folio
- * (0520). El pendiente sale de la hoja, en la base; idempotente con la clave.
+ * (0540). El pendiente sale de la hoja, en la base; idempotente con la clave.
  */
 export async function marcarSolicitudImpresa(
   cliente: ClienteSupabase,
