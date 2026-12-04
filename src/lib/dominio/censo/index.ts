@@ -28,3 +28,4 @@ export * from "./pelota";
 export * from "./revaloracion";
 export * from "./valoraciones-jefe";
 export * from "./protocolo-inicio";
+export * from "./alta";

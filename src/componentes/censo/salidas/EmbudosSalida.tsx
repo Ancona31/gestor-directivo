@@ -62,6 +62,7 @@ import {
   egresoPrecargado,
   egresoSinRevision,
   pasosActualizar,
+  VER_PENDIENTES,
   EN_CONDICIONES,
   pasosAltaDemorada,
   pasosCama,
@@ -112,6 +113,11 @@ export interface PacienteSalida {
    * ofrece «Ya está en condiciones de revalorar». El texto dice qué pasa al elegirla.
    */
   esperaCondiciones?: string | null;
+  /**
+   * Pendientes vivos que no son del protocolo, en texto (Ángel, 4 dic): con alguno, «Ya puede
+   * irse» avisa «Este paciente todavía tiene pendientes» y los muestra en lugar de guardarse.
+   */
+  pendientesVivos?: readonly string[];
 }
 
 /** Borrador del embudo: uno por persona, paciente y embudo (reabre tras un bloqueo). */
@@ -510,8 +516,16 @@ export function EmbudoActualizar({
         p.protocoloPendiente,
         p.estado,
         p.esperaCondiciones ?? null,
+        p.pendientesVivos ?? [],
       ),
-    [aCargoDeOtro, p.estadoMotivo, p.protocoloPendiente, p.estado, p.esperaCondiciones],
+    [
+      aCargoDeOtro,
+      p.estadoMotivo,
+      p.protocoloPendiente,
+      p.estado,
+      p.esperaCondiciones,
+      p.pendientesVivos,
+    ],
   );
   return (
     <ConHecho
@@ -537,6 +551,11 @@ export function EmbudoActualizar({
           alGuardar={async (a, o) => {
             // El valor es la respuesta de «¿Cómo sigue?» (con el candado, la opción inmediata
             // puede ser la de «¿Por qué se va sin operarse?»).
+            if (o?.valor === VER_PENDIENTES) {
+              // No guarda nada: a su ficha, a cerrar o cancelar lo que sigue vivo.
+              router.replace(`/censo?paciente=${p.estanciaId}`);
+              return { ok: true };
+            }
             if ((a.u ?? o?.valor) === EN_CONDICIONES) {
               // Entrega 6: la pelota vuelve a nosotros; la actualización del día queda «Mejoró».
               const r = await yaEnCondicionesAccion(p.estanciaId, nota, clave.current);

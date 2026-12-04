@@ -105,8 +105,9 @@ declare
 begin
   select count(*) into v_demo from public.estancias e join public.pacientes p on p.id = e.paciente_id
    where e.egreso_en is null and p.nss ~ '^99017[0-9]{5}$';
-  -- +4 esperando cama en Urgencias (7a, f1-fuera-cama); +5 en cama ajena del cierre de valoraciones.
-  assert v_demo between 43 and 49, 'internados de la demo: ' || v_demo;
+  -- +4 esperando cama en Urgencias (7a, f1-fuera-cama); +5 en cama ajena del cierre de valoraciones;
+  -- +1 al corriente en cama ajena («Dar de alta», 0530).
+  assert v_demo between 43 and 50, 'internados de la demo: ' || v_demo;
   select count(*) into v_libres from public.camas c
    where c.activa and c.identificador ~ '^3[0-3][0-9]$' and c.identificador::int between 301 and 330
      and not exists (select from public.estancias e where e.egreso_en is null and not e.cama_ajena and e.cama = c.identificador);
@@ -271,8 +272,8 @@ begin
   assert (select count(*) from public.estancias e join public.pacientes p on p.id = e.paciente_id
            where e.egreso_en is null and p.nss ~ '^99017') = 0, 'la corrida 1 sigue internada';
   assert (select count(*) from public.estancias e join public.pacientes p on p.id = e.paciente_id
-           where e.egreso_en is null and p.nss ~ '^99027') between 43 and 49, 'la corrida 2 no se sembró';
-  assert (select count(*) from public.estancias where invalidada_tipo = 'error') between 43 and 49, 'retiradas por error';
+           where e.egreso_en is null and p.nss ~ '^99027') between 43 and 50, 'la corrida 2 no se sembró';
+  assert (select count(*) from public.estancias where invalidada_tipo = 'error') between 43 and 50, 'retiradas por error';
   assert (select count(*) from public.medicos_base where matricula ~ '^998000') = 10, 'no duplica médicos';
   assert (select count(*) from public.residentes where matricula ~ '^998100') = 20, 'no duplica residentes';
 end $$;

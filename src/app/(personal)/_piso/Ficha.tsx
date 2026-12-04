@@ -103,6 +103,12 @@ import { paredEnZona } from "@/lib/dominio/fechas";
 import { registrarPaso } from "./barra-sigue";
 import { LabsPorBateria } from "./LabsPorBateria";
 import {
+  BotonDarDeAlta,
+  HojaParaCuando,
+  TarjetaAltaIniciada,
+  useDarDeAltaALaVista,
+} from "./DarDeAlta";
+import {
   AlertasEnLinea,
   BotonSiguientePaso,
   CajaCama,
@@ -189,6 +195,9 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   const [modalReasignar, setModalReasignar] = useState(false);
   const [modalRetirar, setModalRetirar] = useState(false);
   const [modalDx, setModalDx] = useState(false);
+  // «Dar de alta» (0530): solo al corriente; abre «¿Para cuándo?».
+  const [paraCuando, setParaCuando] = useState(false);
+  const darDeAltaALaVista = useDarDeAltaALaVista(p);
   // Prioritarios del jefe (0380): «Agregar pendiente prioritario» y «Marcar como prioritario».
   const [hojaPrioritario, setHojaPrioritario] = useState<ObjetivoPrioritario | null>(null);
   // Lo que era nuevo al abrir la ficha se sigue marcando mientras esté abierta, aunque el
@@ -834,10 +843,12 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               </EnlaceTransicion>
             </div>
           ) : null}
+          {p.alta_iniciada ? <TarjetaAltaIniciada p={p} alta={p.alta_iniciada} /> : null}
           <AccionesFicha
             p={p}
             egresarEsPrincipal={paso.accion === "egresar"}
             alAgregar={() => setModalAgregar(true)}
+            alDarDeAlta={darDeAltaALaVista ? () => setParaCuando(true) : undefined}
             alAgregarPrioritario={
               piso.esJefe
                 ? () => setHojaPrioritario({ tipo: "crear", estanciaId: p.estancia_id })
@@ -1310,6 +1321,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         }}
       />
       <CorregirDiagnostico abierto={modalDx} alCerrar={() => setModalDx(false)} p={p} />
+      <HojaParaCuando abierto={paraCuando} alCerrar={() => setParaCuando(false)} p={p} />
       {piso.esJefe ? (
         <>
           <Reasignar abierto={modalReasignar} alCerrar={() => setModalReasignar(false)} p={p} />
@@ -1331,12 +1343,15 @@ function AccionesFicha({
   egresarEsPrincipal,
   alAgregar,
   alAgregarPrioritario,
+  alDarDeAlta,
 }: {
   p: PacienteDelCenso;
   egresarEsPrincipal: boolean;
   alAgregar: () => void;
   /** Solo el jefe (o su suplente): «Agregar pendiente prioritario» (0380). */
   alAgregarPrioritario?: () => void;
+  /** Solo con el paciente al corriente (0530): «Dar de alta» a la vista. */
+  alDarDeAlta?: () => void;
 }) {
   const salir = !p.fuera && !camaAjena(p);
   const n = 1 + (alAgregarPrioritario ? 1 : 0) + (salir ? 1 : 0) + (egresarEsPrincipal ? 0 : 1);
@@ -1358,6 +1373,10 @@ function AccionesFicha({
               : "grid-cols-1",
       )}
     >
+      {alDarDeAlta ? (
+        // Ángel, 4-dic: al corriente (sin nada vivo), el alta a la vista; no dentro de «＋ Pendiente».
+        <BotonDarDeAlta alTocar={alDarDeAlta} className="col-span-full" />
+      ) : null}
       {iniciarProtocoloALaVista(p) ? (
         // El infectado que no mejora (Ángel, t3): en evolución y sin protocolo, a un toque.
         <EnlaceTransicion

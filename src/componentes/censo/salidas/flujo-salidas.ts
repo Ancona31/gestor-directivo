@@ -16,6 +16,8 @@ import {
   ETIQUETA_DECISION,
   ETIQUETA_EGRESO,
   ETIQUETA_ESTADO,
+  PRIMERO_SE_CIERRAN,
+  TODAVIA_PENDIENTES,
   formatoDiagnostico,
   duracionCorta,
   horaCorta,
@@ -1108,7 +1110,9 @@ export function pasosEgreso(
         pendientes.length === 1
           ? "Tiene 1 pendiente abierto"
           : `Tiene ${pendientes.length} pendientes abiertos`,
-      ayuda: "Antes de egresar, ¿qué pasa con ellos?",
+      // Ángel, 4 dic: cualquier camino al egreso dice que todavía tiene pendientes y los muestra.
+      // El egreso siempre se puede (defunción, traslado, alta voluntaria): aquí se cierran.
+      ayuda: `${TODAVIA_PENDIENTES}: ${pendientes.map((x) => x.texto).join(" · ")}. Antes de egresar, ¿qué pasa con ellos?`,
       resumen: "Pendientes abiertos",
       opciones: [
         { valor: "resueltos", titulo: "Ya se resolvieron", icono: "cheque", color: "verde" },
@@ -1302,6 +1306,11 @@ export const ETIQUETA_SIN_CIRUGIA: Record<MotivoSinCirugia, string> = {
 // ── Actualizar hoy ─────────────────────────────────────────────────────────────
 /** La opción «Ya está en condiciones de revalorar» (no es un valor de la actualización). */
 export const EN_CONDICIONES = "en_condiciones";
+/**
+ * «Ver sus pendientes» (Ángel, 4 dic): «Ya puede irse» con pendientes vivos no se guarda; dice
+ * «Este paciente todavía tiene pendientes», los muestra y lleva a cerrarlos o cancelarlos.
+ */
+export const VER_PENDIENTES = "ver_pendientes";
 
 /**
  * «Cambiar estado a mano» se quitó (Ángel, 3 dic, 0422): todos los estados cambian solos, por sus
@@ -1320,8 +1329,14 @@ export function pasosActualizar(
    * opción es «Ya está en condiciones de revalorar» (la pelota vuelve a nosotros: mandarla).
    */
   esperaCondiciones: string | null = null,
+  /**
+   * Los pendientes vivos que no son del protocolo (Ángel, 4 dic): con alguno, «Ya puede irse» no
+   * pasa a listo para alta; avisa que todavía tiene pendientes y los muestra.
+   */
+  pendientesVivos: readonly string[] = [],
 ): PasoSalida[] {
   const yaPuedeIrse = ESTADOS_DE_SALIDA.includes(estado);
+  const conPendientes = !conProtocoloPendiente && pendientesVivos.length > 0;
   const valores: ValorActualizacion[] = aCargoDeOtro
     ? ["sigue_igual", "mejoro", "empeoro", "regresa_ortopedia"]
     : yaPuedeIrse
@@ -1371,7 +1386,9 @@ export function pasosActualizar(
           titulo: ETIQUETA_VALOR_ACTUALIZACION[v],
           descripcion:
             v === "puede_irse"
-              ? "Pasa a «listo para alta»"
+              ? conPendientes
+                ? TODAVIA_PENDIENTES
+                : "Pasa a «listo para alta»"
               : v === "empeoro" && yaPuedeIrse
                 ? "Regresa a «en evolución»"
                 : v === "regresa_ortopedia"
@@ -1380,12 +1397,34 @@ export function pasosActualizar(
           icono: icono[v],
           color: color[v],
           // «Ya puede irse» con el protocolo abierto pregunta antes por qué (candado, 0421).
-          inmediata: !(v === "puede_irse" && conProtocoloPendiente),
+          inmediata: !(v === "puede_irse" && (conProtocoloPendiente || conPendientes)),
         })),
       ],
     },
     ...(a.u === "puede_irse" && conProtocoloPendiente ? [pasoSinCirugia("u")] : []),
+    ...(a.u === "puede_irse" && conPendientes ? [pasoTodaviaPendientes(pendientesVivos)] : []),
   ];
+}
+
+/** El aviso de «Ya puede irse» con pendientes vivos: los muestra; no guarda nada. */
+export function pasoTodaviaPendientes(pendientes: readonly string[]): PasoSalida {
+  return {
+    id: "pendientes_vivos",
+    pregunta: TODAVIA_PENDIENTES,
+    ayuda: `${pendientes.join(" · ")}. ${PRIMERO_SE_CIERRAN}`,
+    resumen: "Tiene pendientes",
+    depende: "u",
+    opciones: [
+      {
+        valor: VER_PENDIENTES,
+        titulo: "Ver sus pendientes",
+        descripcion: "Ciérralos o cancélalos en su ficha",
+        icono: "lista",
+        color: "naranja",
+        inmediata: true,
+      },
+    ],
+  };
 }
 
 export function pasosCama(
