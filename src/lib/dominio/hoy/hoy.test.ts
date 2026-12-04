@@ -5,7 +5,6 @@ import type { SiguientePaso } from "../censo/siguiente-paso";
 import {
   fraseDeMiPaciente,
   misPacientes,
-  sugerencia,
   tarjetaAhora,
   type EntradaAhora,
   type PacienteParaAhora,
@@ -457,6 +456,16 @@ const pendiente = pac({
     accionable: true,
   }),
 });
+// Lo que el modo pendientes propone (su cálculo se prueba en dominio/pendientera).
+const modoPropone = {
+  enCurso: null,
+  propuesta: {
+    titulo: "Pedir electrocardiograma",
+    donde: "Cama 312",
+    razon: "A la 312 solo le falta esto para estar lista para programar.",
+    estanciaId: "p312",
+  },
+};
 const entrada = (c: Partial<EntradaAhora> = {}): EntradaAhora => ({
   rol: "residente",
   miId: "ana",
@@ -464,6 +473,7 @@ const entrada = (c: Partial<EntradaAhora> = {}): EntradaAhora => ({
   borrador: null,
   entrega: null,
   pacientes: [pendiente, egreso, protocolo1],
+  modo: modoPropone,
   ...c,
 });
 const enVentana = {
@@ -542,28 +552,37 @@ describe("escalera de la tarjeta «Ahora»", () => {
     ])
       expect(tarjetaAhora(entrada({ entrega: g })).escalon).toBe("sugerencia");
   });
-  it("4 · la sugerencia: lo que deja listo a un paciente va primero", () => {
+  it("4 · la sugerencia es lo que propone el modo pendientes: el residente entra al modo", () => {
     const t = tarjetaAhora(entrada());
-    expect(t.escalon).toBe("sugerencia");
-    expect(t.titulo).toBe("A la 312 solo le falta electrocardiograma para estar lista");
+    expect(t).toMatchObject({
+      escalon: "sugerencia",
+      rotulo: "Ahora",
+      titulo: "Pedir electrocardiograma",
+      detalle: "Cama 312 · A la 312 solo le falta esto para estar lista para programar.",
+    });
+    expect(t.boton).toEqual({
+      texto: "Entrar a modo pendientes",
+      destino: { tipo: "ruta", href: "/pendientes" },
+    });
+  });
+  it("4 · con una tanda a medias: «Volver al modo», en el paso donde iba", () => {
+    const t = tarjetaAhora(
+      entrada({ modo: { ...modoPropone, enCurso: { titulo: "Curaciones", hechas: 1, total: 2 } } }),
+    );
+    expect(t).toMatchObject({
+      rotulo: "Modo pendientes",
+      titulo: "Curaciones · 2 de 2",
+      boton: { texto: "Volver al modo", destino: { tipo: "ruta", href: "/pendientes" } },
+    });
+  });
+  it("4 · quien no es residente no entra al modo: abre la ficha", () => {
+    const t = tarjetaAhora(entrada({ rol: null }));
     expect(t.boton).toEqual({ texto: "Empezar", destino: { tipo: "ficha", estanciaId: "p312" } });
   });
-  it("4 · después, lo que libera cama", () => {
-    expect(sugerencia([pendiente, egreso])?.estanciaId).toBe("e308");
-  });
-  it("4 · en el empate, quien espera en urgencias primero", () => {
-    const urg = pac({ ...pendiente, estanciaId: "urg", cama: null, enEspera: true });
-    expect(sugerencia([pendiente, urg])?.estanciaId).toBe("urg");
-  });
-  it("4 · quien ya espera fecha del jefe no se sugiere", () => {
-    const listo = pac({
-      siguientePaso: paso({ accion: "programar", texto: "Listo para programar", accionable: true }),
-      esperaFecha: true,
-    });
-    expect(sugerencia([listo])).toBeNull();
-  });
   it("5 · al corriente, sin botón", () => {
-    const t = tarjetaAhora(entrada({ pacientes: [pac({})] }));
+    const t = tarjetaAhora(
+      entrada({ pacientes: [pac({})], modo: { enCurso: null, propuesta: null } }),
+    );
     expect(t).toMatchObject({ escalon: "al_corriente", boton: null });
   });
   it("médico de base: «Tus pacientes» con cuántos necesitan algo", () => {
@@ -677,18 +696,6 @@ describe("«Ahora» con el ciclo de los pendientes (0401)", () => {
     pacientes: [],
     ...e,
   });
-  const recabar = pac({
-    estanciaId: "p201",
-    cama: "201",
-    diasEstancia: 9,
-    siguientePaso: paso({
-      accion: "completar_protocolo",
-      texto: "Completar protocolo · falta 1",
-      accionable: true,
-    }),
-    faltaProtocolo: ["recabar laboratorios"],
-    tiempos: { pedir: 0, recabar: 1 },
-  });
   const pedir = pac({
     estanciaId: "p305",
     cama: "305",
@@ -699,17 +706,6 @@ describe("«Ahora» con el ciclo de los pendientes (0401)", () => {
     }),
     faltaProtocolo: ["pedir laboratorios prequirúrgicos"],
     tiempos: { pedir: 1, recabar: 0 },
-  });
-
-  it("distingue «falta pedir» (se hace ya) de «falta recabar» (se espera): pedir va primero", () => {
-    const t = tarjetaAhora(entrada({ pacientes: [recabar, pedir] }));
-    expect(t.escalon).toBe("sugerencia");
-    expect(t.titulo).toBe(
-      "A la 305 solo le falta pedir laboratorios prequirúrgicos para estar lista",
-    );
-    // Solo con lo que se espera, se sugiere recabar.
-    const r = tarjetaAhora(entrada({ pacientes: [recabar] }));
-    expect(r.titulo).toBe("A la 201 solo le falta recabar laboratorios para estar lista");
   });
 
   it("el jefe ve lo atorado (no «Empezar»): solicitudes sin recabar y prioritarios sin tomar", () => {

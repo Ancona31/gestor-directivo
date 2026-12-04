@@ -24,6 +24,7 @@ import {
   RUTA_ENTREGA_GUARDIA,
   RUTA_INICIO_JEFE,
   destinoActivo,
+  destinosDe,
   nombreVista,
   vistaDeRuta,
 } from "@/lib/navegacion/bloques";
@@ -38,6 +39,8 @@ export interface PersonaMarco {
   esJefe: boolean;
   /** Dispositivo propio: el renglón de la persona abre "Mi acceso". */
   miAcceso: boolean;
+  /** Tipo de personal (el modo pendientes es solo de residentes). */
+  tipo?: "jefe" | "medico_base" | "residente" | null;
 }
 
 export interface PropsBarraLateralBloques {
@@ -182,7 +185,7 @@ export function BarraLateralBloques({
   // Fuera de la ventana de la entrega (05:00 a la hora de corte) su destino no se ve (punto 3).
   const entregaAbierta = useEntregaAbierta();
   const delPiso = (ds: DestinoNavegacion[]) =>
-    entregaAbierta ? ds : ds.filter((d) => d.href !== RUTA_ENTREGA_GUARDIA);
+    destinosDe(ds, persona?.tipo).filter((d) => entregaAbierta || d.href !== RUTA_ENTREGA_GUARDIA);
 
   // Recuerda la pantalla de trabajo para "Volver a …" desde Configuración.
   useEffect(() => {

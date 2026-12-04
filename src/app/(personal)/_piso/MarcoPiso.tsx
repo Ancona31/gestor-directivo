@@ -17,6 +17,7 @@ export function MarcoPiso({
   quien,
   servicio = null,
   denso = false,
+  pantallaCompleta = false,
   children,
 }: {
   activo: string;
@@ -24,6 +25,8 @@ export function MarcoPiso({
   quien: Quien | null;
   servicio?: string | null;
   denso?: boolean;
+  /** Teléfono sin pestañas (modo pendientes). */
+  pantallaCompleta?: boolean;
   children: ReactNode;
 }) {
   const esJefe = quien?.esJefe ?? false;
@@ -36,6 +39,7 @@ export function MarcoPiso({
       contador={esJefe ? <ContadorEngrane /> : null}
       rutaMiAcceso={RUTA_MI_ACCESO}
       denso={denso}
+      pantallaCompleta={pantallaCompleta}
     >
       {children}
       {/* Aviso de prioritarios del jefe (hoja con «Enterado») y sondeo ligero de su versión. */}

@@ -71,6 +71,9 @@ import {
   type PacienteParaAhora,
   type Rol,
 } from "@/lib/dominio/hoy/ahora";
+import { sugerenciaDelModo } from "@/lib/dominio/pendientera/modo";
+import type { EstadoModo } from "@/lib/dominio/pendientera/tipos";
+import { useDispositivo, usePantallaModo } from "../pendientes/usar-modo";
 import {
   elQueSeMuestra,
   prioritariosPorPendiente,
@@ -225,6 +228,8 @@ export interface PropsHoy {
   programados?: { total: number; dias: DiaProgramado[] };
   /** Prioritarios del jefe activos, como los ve quien mira (0380). */
   prioritarios?: LecturaPrioritarios;
+  /** Estado del modo pendientes (0491): la tarjeta «Ahora» usa su mismo cálculo. */
+  modo?: EstadoModo | null;
   /**
    * Pase de visita (p2), armado en el servidor: el botón de la barra, «Continuar en la 305» arriba
    * y, para el jefe, la línea «Pase de hoy» en «Cómo va la guardia». Aquí solo se colocan.
@@ -282,10 +287,14 @@ function Contenido({
   antiguos,
   programados = { total: 0, dias: [] },
   prioritarios = SIN_PRIORITARIOS,
+  modo = null,
   pase,
   usuario = null,
 }: PropsHoy) {
   const piso = usePiso();
+  // Escalón 4 de «Ahora»: lo que propone el modo pendientes (mismo cálculo, mismo aparato).
+  const [aparato] = useDispositivo();
+  const pantallaModo = usePantallaModo(censo, modo, piso.oculto, aparato);
   // Secciones plegadas (S1): lo abierto de fábrica o lo que esta persona dejó en este aparato.
   const plegado = usePlegado(usuario);
   const router = useRouter();
@@ -493,6 +502,7 @@ function Contenido({
           }
         : null,
     pacientes: paraAhora,
+    modo: pantallaModo ? sugerenciaDelModo(pantallaModo) : null,
     ...(rol === "jefe" ? { atorados, ahora: Date.parse(hoy.generado_en) } : {}),
   });
 

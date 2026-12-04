@@ -21,11 +21,13 @@ test("tarjeta «Ahora», tipos en cero ocultos, listos vacío y buscador", async
   await entrarComoResidente(page, s);
   await page.goto("/hoy");
 
-  // Una sola tarjeta que manda, con su único botón relleno: la sugerencia del protocolo.
+  // Una sola tarjeta que manda, con su único botón relleno: para el residente es la puerta al
+  // modo pendientes (q1), con lo que el modo propone (el protocolo del recién ingresado).
   const ahora = page.locator("[data-ahora]");
   await expect(ahora).toHaveAttribute("data-ahora", "sugerencia");
-  await expect(ahora).toContainText(nombre);
-  await expect(ahora.getByRole("button")).toHaveCount(1);
+  await expect(ahora).toContainText("programar");
+  await expect(ahora.getByRole("link")).toHaveCount(1);
+  await expect(ahora.getByRole("button")).toHaveCount(0);
   await expect(page.locator("#contenido .bg-acento-solido:visible")).toHaveCount(1);
   // El marcador «Prioritarios del jefe · Próximamente» de la maqueta no lo ve el personal.
   await expect(page.getByText("Próximamente")).toHaveCount(0);
@@ -53,10 +55,14 @@ test("tarjeta «Ahora», tipos en cero ocultos, listos vacío y buscador", async
   await resultados.getByRole("button", { name: new RegExp(nombre) }).click();
   await expect(page.getByRole("complementary", { name: nombre })).toBeVisible();
 
-  // «Empezar» abre la ficha del paciente sugerido.
+  // «Entrar a modo pendientes» lleva al modo, que propone lo mismo que la tarjeta.
   await page.goto("/hoy");
-  const empezar = ahora.getByRole("button", { name: "Empezar" });
-  await esperarHidratacion(empezar);
-  await empezar.click();
-  await expect(page.getByRole("complementary", { name: nombre })).toBeVisible();
+  // Con el reloj del aparato ya puesto (hidratada): la tarjeta es la sugerencia, no la entrega.
+  const entrar = ahora.getByRole("link", { name: "Entrar a modo pendientes" });
+  await esperarHidratacion(entrar);
+  await expect(ahora).toHaveAttribute("data-ahora", "sugerencia");
+  const titulo = (await ahora.locator("span.text-encabezado").textContent())?.trim() ?? "";
+  await entrar.click();
+  await expect(page).toHaveURL(/\/pendientes$/);
+  await expect(page.locator("[data-propuesta]:visible").first()).toContainText(titulo);
 });

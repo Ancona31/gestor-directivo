@@ -1,0 +1,1384 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import {
+  Boton,
+  Campo,
+  clases,
+  EnlaceTransicion,
+  Hoja,
+  Icono,
+  type NombreIcono,
+} from "@/componentes/ui";
+import type { CensoDelDia } from "@/lib/datos/censo";
+import { cierreDe, EMBUDO_DE_PENDIENTE, PREGUNTA_DE_PENDIENTE } from "@/lib/dominio/censo";
+import {
+  MOTIVO_TEXTO,
+  razonesDe,
+  type CompaneroAhora,
+  type EstadoModo,
+  type MotivoNoSePudoModo,
+  type PantallaModo,
+  type Relevo,
+  type Tanda,
+  type Tarea,
+} from "@/lib/dominio/pendientera";
+import {
+  dondeEsta,
+  elQueSeMuestra,
+  haceCuanto,
+  type LecturaPrioritarios,
+} from "@/lib/dominio/prioritarios";
+import { RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
+import { ProveedorPiso, usePiso } from "../_piso/contexto";
+import { hora } from "../_piso/formato";
+import {
+  BotonesPrioritario,
+  FranjaPrioritarios,
+  textoDe,
+  useAccionesPrioritario,
+} from "../_piso/Prioritarios";
+import { umbralEsperaCama } from "@/lib/dominio/censo";
+import { aplazarAccion, latidoModoAccion, tomarTandaAccion } from "./acciones";
+import { useDispositivo, usePantallaModo } from "./usar-modo";
+
+/**
+ * Modo pendientes (Pieza 2; maqueta «modo» de docs/maquetas/pase-de-visita-y-modo-pendientes.html).
+ * Solo residentes. Teléfono: pantalla completa, una tarea a la vez, con su acción ahí mismo (la
+ * misma del piso: `piso.resolver` imprime la solicitud, captura resultados o abre el embudo).
+ * Escritorio: la mesa de trabajo (lo mío en curso, lo que sigue, el equipo) con atajos.
+ *
+ * Lo del compañero llega por sondeo (cada 8 s pregunta la versión; si cambió, datos frescos): se ve
+ * con unos 10 s de retraso, sin websockets. Un prioritario del jefe interrumpe en el acto (la
+ * versión del modo incluye la de los prioritarios). Salir no castiga: la tanda sigue tuya mientras
+ * avances (45 min sin avance la sueltan), y al volver retoma donde ibas.
+ */
+
+const SONDEO_MS = 8_000;
+
+export interface PropsModo {
+  censo: CensoDelDia;
+  estado: EstadoModo | null;
+  prioritarios: LecturaPrioritarios;
+  nombre: string;
+  version: string | null;
+}
+
+/**
+ * Cada visita es una pantalla nueva: Next conserva la ruta oculta con su estado al navegar; la
+ * llave `bfcacheId` cambia en cada navegación (como el embudo de ingreso).
+ */
+export function ModoPendientes(props: PropsModo) {
+  const { bfcacheId } = useRouter();
+  return <ModoDeEstaVisita key={bfcacheId} {...props} />;
+}
+
+function ModoDeEstaVisita(props: PropsModo) {
+  return (
+    <ProveedorPiso
+      rol="residente"
+      pacientes={props.censo.pacientes}
+      versionDatos={props.estado?.generadoEn ?? props.censo.generadoEn}
+      cuotaAdjuntos={{
+        archivos: props.censo.config.adjuntos_max_por_estancia,
+        mb: props.censo.config.adjuntos_mb_por_estancia,
+      }}
+      umbralAntiguedad={props.censo.config.alerta_pendiente_horas}
+      umbralFuera={props.censo.config.fuera_alerta_horas}
+      umbralEspera={umbralEsperaCama(props.censo.config)}
+    >
+      <Modo {...props} />
+    </ProveedorPiso>
+  );
+}
+
+// ── Acción de cada tarea ─────────────────────────────────────────────────────────
+interface AccionTarea {
+  texto: string;
+  icono: NombreIcono;
+  /** Paso que no es pendiente: su embudo. */
+  href?: string;
+  /** Se palomea: «Deshacer» unos segundos y pasa al siguiente. */
+  palomita?: boolean;
+}
+
+function accionDe(t: Tarea): AccionTarea {
+  const e = t.paciente.estanciaId;
+  if (!t.pendiente) {
+    const accion = t.id.split(":")[2];
+    if (accion === "egresar")
+      return { texto: "Egresar", icono: "puerta", href: `/censo/${e}/egreso` };
+    if (accion === "marcar_salida")
+      return { texto: "Marcar salida", icono: "bisturi", href: `/censo/${e}/salida` };
+    return { texto: "Actualizar", icono: "lapiz", href: `/censo/${e}/actualizar` };
+  }
+  const p = t.pendiente;
+  if (p.tiempo === "pedir") return { texto: "Imprimir solicitud", icono: "imprimir" };
+  if (p.tiempo === "recabar")
+    return cierreDe(p.tipo) === "laboratorios"
+      ? { texto: "Capturar resultados", icono: "matraz" }
+      : cierreDe(p.tipo) === "transfusion"
+        ? { texto: "Hecho: transfundido", icono: "gota" }
+        : { texto: "Ya está", icono: "cheque" };
+  if (EMBUDO_DE_PENDIENTE[p.tipo]) return { texto: "Abrir", icono: "chevron-derecha" };
+  if (PREGUNTA_DE_PENDIENTE[p.tipo]) return { texto: "Contestar", icono: "pregunta" };
+  return { texto: "Hecho", icono: "cheque", palomita: true };
+}
+
+const conCama = (t: Pick<Tarea, "paciente">) =>
+  t.paciente.cama
+    ? `la ${t.paciente.cama}`
+    : t.paciente.enEspera
+      ? (t.paciente.lugarEspera ?? "urgencias")
+      : t.paciente.nombre;
+
+const camaCorta = (t: Pick<Tarea, "paciente">) =>
+  t.paciente.cama ?? (t.paciente.enEspera ? "URG" : "—");
+
+// ── Pantalla ───────────────────────────────────────────────────────────────────
+function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
+  const router = useRouter();
+  const piso = usePiso();
+  const { lugarAviso } = piso;
+  const [dispositivo, setDispositivo] = useDispositivo();
+  const pantalla = usePantallaModo(censo, estado, piso.oculto, dispositivo);
+  const [ocupado, iniciar] = useTransition();
+  const [verTodos, setVerTodos] = useState(false);
+  const [noAhora, setNoAhora] = useState<{ tareas: Tarea[]; titulo: string } | null>(null);
+  /** Pasos (egresar…) que dije «No ahora» en esta visita: no se guardan (no son pendientes). */
+  const [saltados, setSaltados] = useState<ReadonlySet<string>>(() => new Set());
+  const ahora = estado?.generadoEn ?? censo.generadoEn;
+
+  // Sondeo: latido (dice desde dónde trabajo) y versión; si cambió algo, datos frescos.
+  const vista = useRef(version);
+  useEffect(() => {
+    let vivo = true;
+    async function latir() {
+      if (document.visibilityState !== "visible") return;
+      const v = await latidoModoAccion(dispositivo).catch(() => null);
+      if (!vivo || v === null) return;
+      if (vista.current !== null && v !== vista.current) {
+        vista.current = v;
+        router.refresh();
+      } else vista.current = v;
+    }
+    void latir();
+    const t = window.setInterval(latir, SONDEO_MS);
+    const alVolver = () => {
+      if (document.visibilityState === "visible") void latir();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      vivo = false;
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, [router, dispositivo]);
+
+  // Prioritario del jefe: interrumpe en el acto (solo «Voy yo»/«Hecho» y «No se pudo»).
+  const visibles = {
+    ...prioritarios,
+    activos: prioritarios.activos.filter((p) => !piso.oculto(p.pendienteId)),
+  };
+  const prioritario = elQueSeMuestra(visibles);
+  const interrumpe = prioritario?.escalon ? prioritario : null;
+  const accionesPrioritario = useAccionesPrioritario((estanciaId, pendienteId) =>
+    router.push(`/censo?paciente=${estanciaId}${pendienteId ? `&pendiente=${pendienteId}` : ""}`),
+  );
+
+  if (!pantalla) {
+    return (
+      <Marco nombre={nombre} dispositivo={dispositivo}>
+        <p role="alert" className="px-4 py-10 text-center text-cuerpo text-texto-secundario">
+          No se pudo leer el modo pendientes. Revisa la conexión y vuelve a intentarlo.
+        </p>
+      </Marco>
+    );
+  }
+
+  const cola = pantalla.cola.filter((t) => !t.tareas.every((x) => saltados.has(x.id)));
+  const propuesta = cola[0] ?? null;
+  const enCurso = pantalla.enCurso?.actual ? pantalla.enCurso : null;
+
+  function empezar(t: Tanda) {
+    const ids = t.tareas.flatMap((x) => (x.pendiente ? [x.pendiente.id] : []));
+    if (!ids.length) {
+      const a = accionDe(t.tareas[0]);
+      if (a.href) router.push(a.href);
+      return;
+    }
+    iniciar(async () => {
+      const r = await tomarTandaAccion(ids, crypto.randomUUID()).catch(() => null);
+      if (!r) {
+        piso.avisar({
+          titulo: "No hubo conexión",
+          mensaje: "Toca «Empezar» de nuevo.",
+          icono: "atencion",
+          tono: "naranja",
+        });
+        return;
+      }
+      if (!piso.revisar(r)) return;
+      if (r.valor.deOtros.length) {
+        const quien = [...new Set(r.valor.deOtros.map((x) => x.nombre))].join(", ");
+        piso.avisar({
+          titulo: r.valor.tomados.length ? `Parte ya la lleva ${quien}` : `Ya la tomó ${quien}`,
+          mensaje: r.valor.tomados.length ? "Lo demás es tuyo." : "Te proponemos otra cosa.",
+          icono: "persona",
+          tono: "acento",
+        });
+      }
+    });
+  }
+
+  function hacer(t: Tarea) {
+    const a = accionDe(t);
+    if (a.href) {
+      router.push(a.href);
+      return;
+    }
+    const p = t.pendiente!;
+    piso.resolver(p.id, p.texto, {
+      estanciaId: t.paciente.estanciaId,
+      tipo: p.tipo,
+      paciente: t.paciente.nombre,
+    });
+  }
+
+  function pedirNoAhora(tareas: Tarea[], titulo: string) {
+    const pendientes = tareas.filter((x) => x.pendiente);
+    if (!pendientes.length) {
+      setSaltados(new Set([...saltados, ...tareas.map((x) => x.id)]));
+      return;
+    }
+    setNoAhora({ tareas: pendientes, titulo });
+  }
+
+  const actual = enCurso?.actual ?? null;
+  const tanda = enCurso;
+
+  const comun = {
+    pantalla,
+    ahora,
+    ocupado,
+    empezar,
+    hacer,
+    pedirNoAhora,
+    abrirTodos: () => setVerTodos(true),
+  };
+
+  return (
+    <Marco
+      nombre={nombre}
+      dispositivo={dispositivo}
+      pantalla={pantalla}
+      alCambiar={setDispositivo}
+      ahora={ahora}
+    >
+      {/* Teléfono y tableta: una cosa a la vez. */}
+      <div className="flex min-h-[calc(100dvh-0.5rem)] flex-col lg:hidden" data-modo-telefono="">
+        <NavTelefono pantalla={pantalla} enCurso={tanda} />
+        {tanda?.actual ? (
+          <div className="h-1 bg-relleno" aria-hidden="true">
+            <div
+              className="h-full bg-acento-solido transition-[width] duration-(--duracion-media)"
+              style={{ width: `${Math.round((tanda.hechas / Math.max(1, tanda.total)) * 100)}%` }}
+            />
+          </div>
+        ) : null}
+        <main className="flex flex-1 flex-col px-4 pt-5 pb-4" id="modo">
+          {interrumpe ? (
+            <PantallaPrioritario
+              sel={interrumpe}
+              ahora={ahora}
+              enPausa={tanda}
+              acciones={accionesPrioritario}
+            />
+          ) : actual ? (
+            <PantallaTarea
+              key={actual.id}
+              t={actual}
+              siguiente={tanda?.siguiente ?? null}
+              {...comun}
+            />
+          ) : propuesta ? (
+            <PantallaPropuesta
+              key={propuesta.clave}
+              t={propuesta}
+              despues={cola.slice(1, 3)}
+              {...comun}
+            />
+          ) : (
+            <PantallaAlCorriente {...comun} />
+          )}
+          {/* El aviso («Resuelto · Deshacer») sale aquí: pegado abajo como la barra de acciones
+              (`Pie`) y justo encima de ella (su alto lo da `Pie`), sin tapar «Salir» ni los
+              botones. Fuera de cada pantalla: no se desmonta al pasar a la siguiente tarea. */}
+          <div className="sticky bottom-0 z-50 h-0">
+            <div
+              ref={lugarAviso}
+              className="absolute -inset-x-4 bottom-[var(--alto-pie,0px)] h-0"
+            />
+          </div>
+        </main>
+      </div>
+
+      {/* Escritorio: la mesa de trabajo. */}
+      <div className="hidden lg:block" data-modo-escritorio="">
+        <Mesa
+          {...comun}
+          cola={cola}
+          enCurso={tanda}
+          prioritarios={visibles}
+          alAbrirFicha={(e, p) => router.push(`/censo?paciente=${e}${p ? `&pendiente=${p}` : ""}`)}
+        />
+      </div>
+
+      <HojaNoAhora
+        abierta={noAhora}
+        alCerrar={() => setNoAhora(null)}
+        siguiente={tanda?.siguiente ?? null}
+      />
+      <HojaTodos
+        abierta={verTodos}
+        alCerrar={() => setVerTodos(false)}
+        pantalla={pantalla}
+        cola={cola}
+        ahora={ahora}
+        alEmpezar={(t) => {
+          setVerTodos(false);
+          empezar(t);
+        }}
+      />
+    </Marco>
+  );
+}
+
+interface Comun {
+  pantalla: PantallaModo;
+  ahora: string;
+  ocupado: boolean;
+  empezar: (t: Tanda) => void;
+  hacer: (t: Tarea) => void;
+  pedirNoAhora: (ts: Tarea[], titulo: string) => void;
+  abrirTodos: () => void;
+}
+
+// ── Marco: encabezado del escritorio ────────────────────────────────────────────
+function Marco({
+  nombre,
+  dispositivo,
+  pantalla,
+  alCambiar,
+  ahora,
+  children,
+}: {
+  nombre: string;
+  dispositivo: "telefono" | "computadora";
+  pantalla?: PantallaModo;
+  alCambiar?: (d: "telefono" | "computadora") => void;
+  ahora?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col">
+      <header className="hidden items-center gap-3 px-6 pt-6 pb-3 lg:flex">
+        <div className="flex min-w-0 flex-col">
+          <h1 className="text-titulo-2 font-bold tracking-[-0.02em] text-texto">Modo pendientes</h1>
+          <span className="text-subencabezado text-texto-secundario">
+            {nombre} · {dispositivo === "computadora" ? "en computadora" : "de recorrido"}
+          </span>
+        </div>
+        <div className="ml-auto flex items-center gap-3">
+          {pantalla ? (
+            <span className="text-pie text-texto-secundario tabular-nums" data-piso-modo="">
+              Piso: {pantalla.piso.abiertos} abiertos · {pantalla.piso.tomados} tomados
+              {ahora ? ` · ${hora(ahora)}` : ""}
+            </span>
+          ) : null}
+          {alCambiar ? (
+            <div
+              role="radiogroup"
+              aria-label="Desde dónde trabajas"
+              className="inline-flex rounded-full bg-relleno p-0.5"
+            >
+              {(
+                [
+                  ["telefono", "Recorrido"],
+                  ["computadora", "Escritorio"],
+                ] as const
+              ).map(([d, t]) => (
+                <button
+                  key={d}
+                  type="button"
+                  role="radio"
+                  aria-checked={dispositivo === d}
+                  onClick={() => alCambiar(d)}
+                  className={clases(
+                    "h-8 rounded-full px-3.5 text-pie font-semibold transition-colors duration-(--duracion-rapida)",
+                    dispositivo === d
+                      ? "bg-superficie text-texto shadow-sm"
+                      : "text-texto-secundario",
+                  )}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </header>
+      {children}
+    </div>
+  );
+}
+
+function NavTelefono({
+  pantalla,
+  enCurso,
+}: {
+  pantalla: PantallaModo;
+  enCurso: PantallaModo["enCurso"];
+}) {
+  return (
+    <nav className="flex items-center justify-between gap-3 px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-2">
+      <EnlaceTransicion
+        href={RUTA_RESUMEN_PISO}
+        transicion="volver"
+        className="boton-resorte -ml-2 inline-flex h-11 items-center gap-1 rounded-full px-2 text-cuerpo font-semibold text-acento"
+        data-salir-modo=""
+      >
+        <Icono nombre="cruz" tamano={16} grosor={2.6} />
+        Salir
+      </EnlaceTransicion>
+      <span className="text-subencabezado text-texto-secundario tabular-nums" data-cuenta-modo="">
+        {enCurso?.actual ? (
+          <>
+            {enCurso.titulo} ·{" "}
+            <b className="text-texto">
+              {Math.min(enCurso.total, enCurso.hechas + 1)} de {enCurso.total}
+            </b>
+          </>
+        ) : (
+          <>
+            <b className="text-texto">{pantalla.hechosHoy}</b> hechos hoy
+            {pantalla.quedan ? (
+              <>
+                {" "}
+                · quedan <b className="text-texto">{pantalla.quedan}</b>
+              </>
+            ) : null}
+          </>
+        )}
+      </span>
+    </nav>
+  );
+}
+
+const KICKER = "text-pie font-bold tracking-[0.04em] text-texto-secundario uppercase";
+const TITULO = "text-titulo-2 font-bold tracking-[-0.02em] text-texto text-pretty";
+
+function Porque({ razones, numeradas = true }: { razones: string[]; numeradas?: boolean }) {
+  if (!razones.length) return null;
+  return (
+    <ol className="flex list-none flex-col gap-2 pl-0" data-porque="">
+      {razones.map((r, i) => (
+        <li key={r} className="flex items-start gap-2.5 text-subencabezado text-texto">
+          <span
+            aria-hidden="true"
+            className="mt-px inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-acento-suave text-[0.6875rem] font-bold text-acento"
+          >
+            {numeradas ? i + 1 : "›"}
+          </span>
+          <span className="text-pretty">{r}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Pie({ children, nota }: { children: ReactNode; nota?: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Su alto, a la columna del teléfono: el lugar del aviso queda justo encima.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const columna = el?.closest<HTMLElement>("[data-modo-telefono]");
+    if (!el || !columna) return;
+    const medir = () => columna.style.setProperty("--alto-pie", `${el.offsetHeight}px`);
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(el);
+    return () => observador.disconnect();
+  }, []);
+  return (
+    <div
+      ref={ref}
+      className="sticky bottom-0 mt-auto flex flex-col gap-2 bg-gradient-to-t from-fondo via-fondo/95 to-transparent pt-4 pb-[max(env(safe-area-inset-bottom),0.75rem)]"
+    >
+      {children}
+      {nota ? <span className="text-center text-pie text-texto-secundario">{nota}</span> : null}
+    </div>
+  );
+}
+
+function lineaCompanero(c: CompaneroAhora, ahora: string): string | null {
+  if (!c.titulo) return null;
+  const lugar = c.dispositivo === "computadora" ? "en computadora" : "de recorrido";
+  return `${c.persona.nombre}, ${lugar}: ${c.titulo.charAt(0).toLowerCase()}${c.titulo.slice(1)}, ${c.hechas} de ${c.total} · ${haceCuanto(c.desde, ahora)}`;
+}
+
+// ── 1. La propuesta ─────────────────────────────────────────────────────────────
+function PantallaPropuesta({
+  t,
+  despues,
+  pantalla,
+  ahora,
+  ocupado,
+  empezar,
+  pedirNoAhora,
+  abrirTodos,
+}: Comun & { t: Tanda; despues: Tanda[] }) {
+  const companero = pantalla.equipo.map((c) => lineaCompanero(c, ahora)).find(Boolean);
+  return (
+    <section
+      className="flex flex-1 flex-col gap-4 animate-paso-adelante"
+      data-propuesta={t.clave}
+      aria-labelledby="titulo-propuesta"
+    >
+      <span className={KICKER}>Sigue</span>
+      <h2 id="titulo-propuesta" className={TITULO}>
+        {t.titulo}
+      </h2>
+      <p className="-mt-2 text-cuerpo text-texto-secundario">
+        {t.donde}
+        {t.tareas.length > 1 ? ". En ese orden." : "."}
+      </p>
+      <Porque razones={t.razones} />
+      {despues.length ? (
+        <p className="text-subencabezado text-texto-secundario">
+          Después:{" "}
+          {despues.map((d, i) => (
+            <span key={d.clave}>
+              {i ? " · " : ""}
+              <b className="font-semibold text-texto">{d.titulo}</b>
+            </span>
+          ))}
+        </p>
+      ) : null}
+      {companero ? <p className="text-subencabezado text-texto-secundario">{companero}</p> : null}
+      <Pie nota={<BotonTodos alAbrir={abrirTodos} />}>
+        <Boton
+          ancho="completo"
+          tamano="grande"
+          onClick={() => empezar(t)}
+          cargando={ocupado}
+          data-empezar=""
+        >
+          Empezar
+        </Boton>
+        <Boton
+          ancho="completo"
+          variante="gris"
+          onClick={() => pedirNoAhora(t.tareas, t.titulo)}
+          data-no-ahora=""
+        >
+          No ahora
+        </Boton>
+      </Pie>
+    </section>
+  );
+}
+
+function BotonTodos({ alAbrir }: { alAbrir: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={alAbrir}
+      className="h-9 font-semibold text-acento"
+      data-ver-todos=""
+    >
+      Ver todos los pendientes del piso
+    </button>
+  );
+}
+
+// ── 2. Un pendiente a la vez ────────────────────────────────────────────────────
+function PantallaTarea({
+  t,
+  siguiente,
+  ahora,
+  ocupado,
+  hacer,
+  pedirNoAhora,
+  abrirTodos,
+}: Comun & { t: Tarea; siguiente: Tarea | null }) {
+  const a = accionDe(t);
+  const p = t.pendiente;
+  const lineas = [
+    p?.descripcion ?? null,
+    p?.solicitud
+      ? `Solicitud ${p.solicitud.impresa ? "impresa" : "entregada"} ${hora(p.solicitud.desde)}${p.solicitud.por ? ` por ${p.solicitud.por.nombre}` : ""}.`
+      : null,
+    ...razonesDe([t]).slice(0, 1),
+  ].filter((x): x is string => Boolean(x));
+  return (
+    <section
+      className="flex flex-1 flex-col gap-4 animate-paso-adelante"
+      data-tarea={t.id}
+      aria-labelledby="titulo-tarea"
+    >
+      <span className={KICKER}>Ahora</span>
+      <h2 id="titulo-tarea" className={TITULO}>
+        {t.titulo} · {conCama(t)}
+      </h2>
+      <FilaPaciente t={t} />
+      <Porque razones={lineas} numeradas={false} />
+      {siguiente ? (
+        <p className="text-subencabezado text-texto-secundario">
+          Sigue:{" "}
+          <b className="font-semibold text-texto">
+            {camaCorta(siguiente)} · {siguiente.paciente.nombre}
+          </b>
+        </p>
+      ) : null}
+      <Pie
+        nota={
+          <span className="flex flex-col items-center">
+            {a.palomita ? (
+              <span>Al tocar «Hecho» pasa solo al siguiente. Queda «Deshacer» unos segundos.</span>
+            ) : null}
+            <BotonTodos alAbrir={abrirTodos} />
+          </span>
+        }
+      >
+        <Boton
+          ancho="completo"
+          tamano="grande"
+          icono={a.icono}
+          onClick={() => hacer(t)}
+          disabled={ocupado}
+          data-hacer=""
+        >
+          {a.texto}
+        </Boton>
+        <Boton
+          ancho="completo"
+          variante="gris"
+          onClick={() => pedirNoAhora([t], conCama(t))}
+          data-no-ahora=""
+        >
+          No ahora
+        </Boton>
+      </Pie>
+      <span className="sr-only" aria-live="polite">
+        {t.titulo} · {conCama(t)} · {hora(ahora)}
+      </span>
+    </section>
+  );
+}
+
+function FilaPaciente({ t }: { t: Tarea }) {
+  return (
+    <div className="esquina-continua flex items-center gap-3 rounded-grupo bg-superficie px-3.5 py-3">
+      <span
+        className={clases(
+          "inline-flex h-9 min-w-11 shrink-0 items-center justify-center rounded-[10px] px-2 text-subencabezado font-bold tabular-nums",
+          t.paciente.grave ? "bg-rojo text-sobre-rojo" : "bg-relleno text-texto",
+        )}
+      >
+        {camaCorta(t)}
+      </span>
+      <div className="flex min-w-0 flex-col">
+        <b className="truncate text-cuerpo font-semibold text-texto">{t.paciente.nombre}</b>
+        {t.paciente.detalle ? (
+          <small className="truncate text-pie text-texto-secundario">{t.paciente.detalle}</small>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+// ── 5. El prioritario del jefe ──────────────────────────────────────────────────
+function PantallaPrioritario({
+  sel,
+  ahora,
+  enPausa,
+  acciones,
+}: {
+  sel: NonNullable<ReturnType<typeof elQueSeMuestra>>;
+  ahora: string;
+  enPausa: PantallaModo["enCurso"];
+  acciones: ReturnType<typeof useAccionesPrioritario>;
+}) {
+  const { p, boton } = sel;
+  const para = p.loTengo ? "lo tienes tú" : p.paraMi ? "para ti" : "a quien lo tome";
+  return (
+    <section
+      className="flex flex-1 flex-col gap-4 animate-paso-adelante"
+      data-modo-prioritario={p.pendienteId}
+      aria-labelledby="titulo-prioritario"
+    >
+      <div className="esquina-continua flex flex-col gap-1 rounded-grupo bg-rojo px-4 py-3.5 text-sobre-rojo">
+        <span className="text-pie font-semibold opacity-90">
+          El jefe marcó esto como prioritario · {haceCuanto(p.marcadaEn, ahora)}
+        </span>
+        <b id="titulo-prioritario" className="text-titulo-3 font-bold text-pretty">
+          {textoDe(p)}
+        </b>
+        <small className="text-subencabezado opacity-90">
+          {dondeEsta(p)} · {para}
+        </small>
+      </div>
+      <p className="flex items-start gap-2.5 text-subencabezado text-texto">
+        <Icono
+          nombre="atencion"
+          tamano={18}
+          grosor={2.4}
+          className="mt-px shrink-0 text-rojo-texto"
+        />
+        Va antes que todo lo demás. No se puede dejar para más tarde.
+      </p>
+      {enPausa?.actual ? (
+        <p className="text-subencabezado text-texto-secundario" data-en-pausa="">
+          En pausa:{" "}
+          <b className="font-semibold text-texto">
+            {enPausa.titulo} · {Math.min(enPausa.total, enPausa.hechas + 1)} de {enPausa.total}
+          </b>
+          . Vuelve sola al terminar.
+        </p>
+      ) : null}
+      <Pie>
+        <div className="flex justify-center [&_[data-botones-prioritario]]:w-full [&_[data-botones-prioritario]]:flex-col [&_[data-botones-prioritario]>button]:w-full">
+          <BotonesPrioritario p={p} boton={boton} relleno acciones={acciones} />
+        </div>
+      </Pie>
+      {acciones.hoja}
+    </section>
+  );
+}
+
+// ── 6. Al corriente ─────────────────────────────────────────────────────────────
+function PantallaAlCorriente({ pantalla, abrirTodos }: Comun) {
+  const a = pantalla.alCorriente;
+  const motivos: [number, string][] = [];
+  if (a.esperanRespuesta)
+    motivos.push([a.esperanRespuesta, "esperan resultado o respuesta de otro servicio."]);
+  for (const l of a.lleva)
+    motivos.push([
+      l.n,
+      l.porLugar
+        ? `${l.n === 1 ? "es" : "son"} de ${pantalla.deOtroLugar.find((x) => x.quien?.id === l.persona.id)?.tanda.lugar === "escritorio" ? "computadora" : "recorrido"}; ${l.n === 1 ? "lo lleva" : "los lleva"} ${l.persona.nombre}.`
+        : `${l.n === 1 ? "lo lleva" : "los lleva"} ${l.persona.nombre}.`,
+    ]);
+  if (a.noSePudo.length)
+    motivos.push([
+      a.noSePudo.length,
+      `no se pudo hoy: ${a.noSePudo.map((x) => `${x.cama ?? x.nombre}, ${x.motivo.toLowerCase()}`).join("; ")}.`,
+    ]);
+  if (a.masTarde)
+    motivos.push([
+      a.masTarde,
+      a.masTarde === 1 ? "lo dejaste para más tarde." : "los dejaste para más tarde.",
+    ]);
+  return (
+    <section
+      className="flex flex-1 flex-col items-center gap-4 pt-6 text-center animate-aparecer"
+      data-al-corriente=""
+    >
+      <span
+        aria-hidden="true"
+        className="inline-flex size-16 items-center justify-center rounded-full bg-verde text-sobre-acento"
+      >
+        <Icono nombre="cheque" tamano={30} grosor={2.8} />
+      </span>
+      <h2 className={TITULO}>Por ahora, nada más para ti</h2>
+      <p className="-mt-2 text-cuerpo text-texto-secundario">
+        Argus te avisa aquí mismo cuando haya algo que hacer.
+      </p>
+      {motivos.length ? (
+        <ul className="flex w-full list-none flex-col gap-2 pl-0 text-left">
+          {motivos.map(([n, t]) => (
+            <li key={t} className="flex items-start gap-2.5 text-subencabezado text-texto">
+              <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-relleno text-pie font-bold tabular-nums">
+                {n}
+              </span>
+              <span className="text-pretty">{t}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Pie>
+        <Boton ancho="completo" variante="gris" onClick={abrirTodos} data-ver-todos="">
+          Ver todos los pendientes del piso
+        </Boton>
+        <EnlaceTransicion
+          href={RUTA_RESUMEN_PISO}
+          transicion="volver"
+          className="boton-resorte inline-flex min-h-toque w-full items-center justify-center rounded-full bg-acento-solido px-5 text-cuerpo font-semibold text-sobre-acento"
+        >
+          Volver a Resumen de piso
+        </EnlaceTransicion>
+      </Pie>
+    </section>
+  );
+}
+
+// ── «No ahora» ─────────────────────────────────────────────────────────────────
+const MOTIVOS = Object.entries(MOTIVO_TEXTO) as [MotivoNoSePudoModo, string][];
+
+function HojaNoAhora({
+  abierta,
+  alCerrar,
+  siguiente,
+}: {
+  abierta: { tareas: Tarea[]; titulo: string } | null;
+  alCerrar: () => void;
+  siguiente: Tarea | null;
+}) {
+  const piso = usePiso();
+  const [motivo, setMotivo] = useState<MotivoNoSePudoModo | null>(null);
+  const [nota, setNota] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [de, setDe] = useState<string | null>(null);
+  const clave = abierta?.tareas.map((t) => t.id).join(",") ?? null;
+  if (clave !== de) {
+    setDe(clave);
+    setMotivo(null);
+    setNota("");
+    setError(null);
+  }
+  async function enviar(clase: "mas_tarde" | "no_se_pudo") {
+    if (!abierta || enviando) return;
+    if (clase === "no_se_pudo" && (!motivo || (motivo === "otro" && !nota.trim()))) return;
+    setEnviando(true);
+    setError(null);
+    const r = await aplazarAccion({
+      pendientes: abierta.tareas.flatMap((t) => (t.pendiente ? [t.pendiente.id] : [])),
+      clase,
+      motivo: clase === "no_se_pudo" ? motivo : null,
+      nota: clase === "no_se_pudo" && nota.trim() ? nota.trim() : null,
+      clave: crypto.randomUUID(),
+    }).catch(() => null);
+    setEnviando(false);
+    if (!r) return setError("No hubo conexión. Vuelve a intentarlo.");
+    if (!r.ok) {
+      if (r.sesionVencida) piso.revisar(r);
+      return setError(r.error);
+    }
+    alCerrar();
+    piso.avisar({
+      titulo: clase === "mas_tarde" ? "Vuelve a salir en una hora" : "Anotado con tu nombre",
+      mensaje: abierta.titulo,
+      icono: clase === "mas_tarde" ? "reloj" : "cheque",
+      tono: "acento",
+    });
+  }
+  const seguir =
+    siguiente && !abierta?.tareas.some((t) => t.id === siguiente.id)
+      ? `Seguir con ${conCama(siguiente)}`
+      : "Seguir";
+  return (
+    <Hoja
+      abierto={abierta !== null}
+      alCerrar={alCerrar}
+      titulo={abierta ? `¿Qué pasó con ${abierta.titulo}?` : ""}
+      tamano="chico"
+      acciones={
+        <Boton
+          ancho="completo"
+          onClick={() => enviar("no_se_pudo")}
+          disabled={!motivo || (motivo === "otro" && !nota.trim())}
+          cargando={enviando}
+          data-seguir=""
+        >
+          {seguir}
+        </Boton>
+      }
+    >
+      <div className="flex flex-col gap-4 pb-2" data-hoja-no-ahora="">
+        <button
+          type="button"
+          onClick={() => enviar("mas_tarde")}
+          disabled={enviando}
+          data-mas-tarde=""
+          className="boton-resorte esquina-continua flex min-h-[3.375rem] items-center justify-between rounded-grupo bg-superficie px-4 text-left text-cuerpo font-semibold text-texto"
+        >
+          Más tarde
+          <small className="text-pie font-normal text-texto-secundario">
+            vuelve a salir en una hora
+          </small>
+        </button>
+        <div className="flex flex-col gap-2">
+          <span className="text-pie font-semibold text-texto-secundario">No se pudo, porque…</span>
+          <div role="radiogroup" aria-label="Por qué no se pudo" className="flex flex-wrap gap-2">
+            {MOTIVOS.map(([m, t]) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={motivo === m}
+                onClick={() => setMotivo(m)}
+                className={clases(
+                  "boton-resorte inline-flex h-9 items-center rounded-full px-3.5 text-subencabezado",
+                  motivo === m
+                    ? "bg-acento-solido font-semibold text-sobre-acento"
+                    : "bg-superficie text-texto",
+                )}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+        {motivo === "otro" ? (
+          <Campo
+            etiqueta="¿Qué pasó?"
+            value={nota}
+            maxLength={140}
+            onChange={(e) => setNota(e.target.value)}
+            placeholder="Ej. lo están bañando"
+          />
+        ) : null}
+        <span className="text-pie text-texto-secundario">
+          Se anota con tu nombre. Ninguna de las dos cambia la antigüedad del pendiente.
+        </span>
+        {error ? (
+          <span role="alert" className="text-subencabezado text-rojo-texto">
+            {error}
+          </span>
+        ) : null}
+      </div>
+    </Hoja>
+  );
+}
+
+// ── «Ver todos» ────────────────────────────────────────────────────────────────
+function HojaTodos({
+  abierta,
+  alCerrar,
+  pantalla,
+  cola,
+  ahora,
+  alEmpezar,
+}: {
+  abierta: boolean;
+  alCerrar: () => void;
+  pantalla: PantallaModo;
+  cola: Tanda[];
+  ahora: string;
+  alEmpezar: (t: Tanda) => void;
+}) {
+  return (
+    <Hoja
+      abierto={abierta}
+      alCerrar={alCerrar}
+      titulo="Todos los pendientes del piso"
+      tamano="mediano"
+    >
+      <div className="flex flex-col gap-5 pb-4" data-hoja-todos="">
+        {pantalla.enCurso?.actual ? (
+          <Grupo titulo={`Lo tuyo, en curso · ${pantalla.enCurso.titulo}`}>
+            {pantalla.enCurso.pasos.map((p) => (
+              <RenglonPaso key={p.pendienteId} paso={p} />
+            ))}
+          </Grupo>
+        ) : null}
+        <Grupo titulo="Lo que sigue, en orden">
+          {cola.length ? (
+            cola.map((t) => (
+              <li key={t.clave} className="flex items-center gap-3 py-2.5" data-tanda={t.clave}>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <b className="text-subencabezado font-semibold text-texto">{t.titulo}</b>
+                  <small className="text-pie text-texto-secundario">
+                    {t.donde}
+                    {t.razones[0] ? ` · ${t.razones[0]}` : ""}
+                  </small>
+                </div>
+                <Boton variante="gris" tamano="compacto" onClick={() => alEmpezar(t)}>
+                  Empezar
+                </Boton>
+              </li>
+            ))
+          ) : (
+            <li className="py-2 text-subencabezado text-texto-secundario">Nada más por ahora.</li>
+          )}
+        </Grupo>
+        {pantalla.deOtroLugar.length ? (
+          <Grupo titulo="Lo lleva quien está en otro lugar">
+            {pantalla.deOtroLugar.map(({ tanda, quien }) => (
+              <li key={tanda.clave} className="py-2 text-subencabezado text-texto-secundario">
+                {tanda.titulo} · {quien?.nombre ?? "nadie todavía"}
+              </li>
+            ))}
+          </Grupo>
+        ) : null}
+        {pantalla.equipo.length ? (
+          <Grupo titulo="El equipo, ahora">
+            {pantalla.equipo.map((c) => (
+              <li key={c.persona.id} className="py-2 text-subencabezado text-texto-secundario">
+                {lineaCompanero(c, ahora) ?? `${c.persona.nombre} · con el modo abierto`}
+              </li>
+            ))}
+          </Grupo>
+        ) : null}
+      </div>
+    </Hoja>
+  );
+}
+
+function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col">
+      <h3 className="pb-1 text-pie font-bold tracking-[0.04em] text-texto-secundario uppercase">
+        {titulo}
+      </h3>
+      <ul className="flex list-none flex-col pl-0 [&>li+li]:shadow-[inset_0_0.5px_0_var(--color-separador)]">
+        {children}
+      </ul>
+    </section>
+  );
+}
+
+function RenglonPaso({
+  paso,
+  elegido = false,
+  alElegir,
+}: {
+  paso: NonNullable<PantallaModo["enCurso"]>["pasos"][number];
+  elegido?: boolean;
+  alElegir?: () => void;
+}) {
+  const t = paso.tarea;
+  const hecho = paso.estado === "hecha" || paso.estado === "saltada";
+  return (
+    <li
+      data-paso={paso.pendienteId}
+      data-estado={paso.estado}
+      aria-current={elegido || undefined}
+      onClick={alElegir}
+      className={clases(
+        "flex items-center gap-3 rounded-[10px] px-2 py-2",
+        elegido && "bg-seleccion",
+        alElegir && !hecho && "cursor-pointer",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={clases(
+          "inline-flex size-5 shrink-0 items-center justify-center rounded-full border-2",
+          paso.estado === "hecha"
+            ? "border-verde bg-verde text-sobre-acento"
+            : paso.estado === "saltada"
+              ? "border-separador bg-relleno"
+              : "border-separador",
+        )}
+      >
+        {paso.estado === "hecha" ? <Icono nombre="cheque" tamano={11} grosor={3} /> : null}
+      </span>
+      <span
+        className={clases(
+          "inline-flex h-6 min-w-9 items-center justify-center rounded-md px-1.5 text-pie font-bold tabular-nums",
+          t?.paciente.grave ? "bg-rojo text-sobre-rojo" : "bg-relleno text-texto",
+        )}
+      >
+        {t ? camaCorta(t) : "·"}
+      </span>
+      <span
+        className={clases(
+          "min-w-0 flex-1 truncate text-subencabezado",
+          hecho ? "text-texto-secundario" : "text-texto",
+          paso.estado === "actual" && "font-semibold",
+        )}
+      >
+        {t
+          ? `${t.paciente.nombre} · ${t.pendiente?.texto ?? t.titulo}`
+          : paso.estado === "hecha"
+            ? "Hecho"
+            : "Ya no está abierto"}
+      </span>
+      {paso.estado === "hecha" ? (
+        <em className="text-pie text-texto-secundario not-italic">
+          {paso.toma.soltadaMotivo === "paso"
+            ? "impresa"
+            : paso.toma.soltadaMotivo === "otro_lo_hizo"
+              ? "lo hizo otro"
+              : "hecho"}
+        </em>
+      ) : paso.estado === "saltada" ? (
+        <em className="text-pie text-texto-secundario not-italic">no ahora</em>
+      ) : null}
+    </li>
+  );
+}
+
+// ── Escritorio: la mesa de trabajo ──────────────────────────────────────────────
+function Mesa({
+  pantalla,
+  ahora,
+  ocupado,
+  empezar,
+  hacer,
+  pedirNoAhora,
+  abrirTodos,
+  cola,
+  enCurso,
+  prioritarios,
+  alAbrirFicha,
+}: Comun & {
+  cola: Tanda[];
+  enCurso: PantallaModo["enCurso"];
+  prioritarios: LecturaPrioritarios;
+  alAbrirFicha: (estanciaId: string, pendienteId?: string) => void;
+}) {
+  const abiertos = (enCurso?.pasos ?? []).filter(
+    (p) => (p.estado === "actual" || p.estado === "pendiente") && p.tarea,
+  );
+  const [elegido, setElegido] = useState(0);
+  const i = Math.min(elegido, Math.max(0, abiertos.length - 1));
+  const sel = abiertos[i]?.tarea ?? null;
+  const propuesta = enCurso ? null : (cola[0] ?? null);
+  const sigue = enCurso ? cola : cola.slice(1);
+
+  // Atajos: ↑ ↓ mover · Enter hacer · N no ahora (fuera de campos y de hojas abiertas).
+  const vivo = useRef({ sel, propuesta, n: abiertos.length });
+  useEffect(() => {
+    vivo.current = { sel, propuesta, n: abiertos.length };
+  });
+  useEffect(() => {
+    function tecla(e: KeyboardEvent) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!window.matchMedia("(min-width: 1024px)").matches) return;
+      const destino = e.target as HTMLElement | null;
+      if (destino?.closest("input,textarea,select,[contenteditable],dialog")) return;
+      if (document.querySelector("dialog[open]")) return;
+      const v = vivo.current;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        if (!v.n) return;
+        e.preventDefault();
+        setElegido((x) => Math.max(0, Math.min(v.n - 1, x + (e.key === "ArrowDown" ? 1 : -1))));
+      } else if (e.key === "Enter") {
+        if (destino?.closest("button,a")) return;
+        e.preventDefault();
+        if (v.sel) hacer(v.sel);
+        else if (v.propuesta) empezar(v.propuesta);
+      } else if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        if (v.sel) pedirNoAhora([v.sel], conCama(v.sel));
+        else if (v.propuesta) pedirNoAhora(v.propuesta.tareas, v.propuesta.titulo);
+      }
+    }
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [hacer, empezar, pedirNoAhora]);
+
+  const accion = sel ? accionDe(sel) : null;
+  return (
+    <div className="flex flex-col gap-3 px-6 pb-6">
+      <FranjaPrioritarios lectura={prioritarios} ahora={ahora} alAbrirFicha={alAbrirFicha} />
+      <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)] items-start gap-3">
+        <Caja
+          titulo={
+            enCurso
+              ? `Lo mío, en curso · ${enCurso.titulo} ${Math.min(enCurso.total, enCurso.hechas + 1)} de ${enCurso.total}`
+              : "Lo mío, en curso"
+          }
+          datos="mio"
+        >
+          {enCurso ? (
+            <>
+              <ul className="flex list-none flex-col gap-px pl-0">
+                {enCurso.pasos.map((p) => (
+                  <RenglonPaso
+                    key={p.pendienteId}
+                    paso={p}
+                    elegido={p.tarea !== null && p.tarea === sel}
+                    alElegir={() => {
+                      const k = abiertos.findIndex((x) => x.pendienteId === p.pendienteId);
+                      if (k >= 0) setElegido(k);
+                    }}
+                  />
+                ))}
+              </ul>
+              {sel && accion ? (
+                <div className="flex flex-wrap items-center gap-2 pt-2">
+                  <Boton
+                    tamano="compacto"
+                    icono={accion.icono}
+                    onClick={() => hacer(sel)}
+                    disabled={ocupado}
+                    data-hacer=""
+                  >
+                    {accion.texto}{" "}
+                    <kbd className="rounded bg-white/25 px-1 text-[0.6875rem]">Enter</kbd>
+                  </Boton>
+                  <Boton
+                    tamano="compacto"
+                    variante="gris"
+                    onClick={() => pedirNoAhora([sel], conCama(sel))}
+                    data-no-ahora=""
+                  >
+                    No ahora{" "}
+                    <kbd className="rounded bg-relleno-fuerte px-1 text-[0.6875rem]">N</kbd>
+                  </Boton>
+                </div>
+              ) : null}
+            </>
+          ) : propuesta ? (
+            <div className="flex flex-col gap-3" data-propuesta={propuesta.clave}>
+              <span className={KICKER}>Sigue</span>
+              <b className="text-titulo-3 font-bold text-texto">{propuesta.titulo}</b>
+              <span className="-mt-2 text-subencabezado text-texto-secundario">
+                {propuesta.donde}
+              </span>
+              <Porque razones={propuesta.razones} />
+              <div className="flex gap-2">
+                <Boton
+                  tamano="compacto"
+                  onClick={() => empezar(propuesta)}
+                  cargando={ocupado}
+                  data-empezar=""
+                >
+                  Empezar <kbd className="rounded bg-white/25 px-1 text-[0.6875rem]">Enter</kbd>
+                </Boton>
+                <Boton
+                  tamano="compacto"
+                  variante="gris"
+                  onClick={() => pedirNoAhora(propuesta.tareas, propuesta.titulo)}
+                  data-no-ahora=""
+                >
+                  No ahora <kbd className="rounded bg-relleno-fuerte px-1 text-[0.6875rem]">N</kbd>
+                </Boton>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1 py-2" data-al-corriente="">
+              <b className="text-cuerpo font-semibold text-texto">Por ahora, nada más para ti</b>
+              <span className="text-subencabezado text-texto-secundario">
+                Argus te avisa aquí mismo cuando haya algo que hacer.
+              </span>
+            </div>
+          )}
+        </Caja>
+
+        <Caja titulo="Lo que sigue" datos="sigue">
+          {sigue.length ? (
+            <ul className="flex list-none flex-col pl-0 [&>li+li]:shadow-[inset_0_0.5px_0_var(--color-separador)]">
+              {sigue.slice(0, 6).map((t) => (
+                <li key={t.clave} className="flex items-center gap-2 py-2" data-tanda={t.clave}>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <b className="text-subencabezado font-semibold text-texto">{t.titulo}</b>
+                    <small className="truncate text-pie text-texto-secundario">
+                      {t.razones[0] ?? t.donde}
+                    </small>
+                  </div>
+                  <Boton tamano="compacto" variante="gris" onClick={() => empezar(t)}>
+                    Empezar
+                  </Boton>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-2 text-subencabezado text-texto-secundario">Nada más por ahora.</p>
+          )}
+          {pantalla.deOtroLugar.length ? (
+            <>
+              <h4 className="pt-3 pb-1 text-pie font-bold text-texto-secundario">
+                {pantalla.deOtroLugar[0].tanda.lugar === "recorrido"
+                  ? "De recorrido · los lleva quien camina"
+                  : "De escritorio · los lleva quien está sentado"}
+              </h4>
+              {pantalla.deOtroLugar.map(({ tanda, quien }) => (
+                <p key={tanda.clave} className="py-1 text-pie text-texto-secundario">
+                  {tanda.titulo} · {quien?.nombre ?? "nadie todavía"}
+                </p>
+              ))}
+            </>
+          ) : null}
+          <button
+            type="button"
+            onClick={abrirTodos}
+            className="mt-2 self-start text-pie font-semibold text-acento"
+            data-ver-todos=""
+          >
+            Ver todos los pendientes del piso
+          </button>
+        </Caja>
+
+        <Caja titulo="El equipo, ahora" datos="equipo">
+          {pantalla.equipo.length ? (
+            pantalla.equipo.map((c) => (
+              <div
+                key={c.persona.id}
+                className="flex flex-col py-1.5"
+                data-companero={c.persona.id}
+              >
+                <b className="text-subencabezado font-semibold text-texto">
+                  {c.persona.nombre} ·{" "}
+                  {c.dispositivo === "computadora" ? "computadora" : "recorrido"}
+                </b>
+                <small className="text-pie text-texto-secundario">
+                  {c.titulo
+                    ? `${c.titulo} · ${c.hechas} de ${c.total} · ${haceCuanto(c.desde, ahora)}`
+                    : "con el modo abierto"}
+                </small>
+              </div>
+            ))
+          ) : (
+            <p className="py-1.5 text-pie text-texto-secundario">Nadie más en el modo ahora.</p>
+          )}
+          <h4 className="pt-3 pb-1 text-pie font-bold text-texto-secundario">Relevos de hoy</h4>
+          {pantalla.relevos.length ? (
+            pantalla.relevos.map((r, k) => (
+              <p
+                key={`${r.en}${k}`}
+                className="py-1 text-pie text-texto-secundario"
+                data-relevo={r.clase}
+              >
+                {textoRelevo(r)}
+              </p>
+            ))
+          ) : (
+            <p className="py-1 text-pie text-texto-secundario">Sin relevos todavía.</p>
+          )}
+        </Caja>
+      </div>
+      <p className="flex flex-wrap gap-4 pt-1 text-pie text-texto-secundario" aria-hidden="true">
+        <span>
+          <kbd>↑</kbd> <kbd>↓</kbd> mover
+        </span>
+        <span>
+          <kbd>Enter</kbd> hacer
+        </span>
+        <span>
+          <kbd>N</kbd> no ahora
+        </span>
+        <span>Lo del compañero se ve con unos 10 segundos de retraso</span>
+      </p>
+    </div>
+  );
+}
+
+function textoRelevo(r: Relevo): string {
+  const donde = r.cama ? ` ${r.cama}` : "";
+  if (r.clase === "no_se_pudo")
+    return `${hora(r.en)} · ${r.persona.nombre}: no se pudo${donde}, ${r.texto.toLowerCase()} (${(r.motivo ?? "").toLowerCase()})`;
+  if (r.clase === "paso")
+    return `${hora(r.en)} · ${r.persona.nombre} pidió${donde}: ${r.texto.toLowerCase()} → toca recabar`;
+  return `${hora(r.en)} · ${r.persona.nombre} lo hizo antes${donde}: ${r.texto.toLowerCase()}`;
+}
+
+function Caja({ titulo, datos, children }: { titulo: string; datos: string; children: ReactNode }) {
+  return (
+    <section
+      data-caja={datos}
+      className="esquina-continua flex min-w-0 flex-col rounded-grupo bg-superficie px-4 py-3"
+    >
+      <h2 className="pb-2 text-pie font-bold tracking-[0.03em] text-texto-secundario uppercase">
+        {titulo}
+      </h2>
+      {children}
+    </section>
+  );
+}
