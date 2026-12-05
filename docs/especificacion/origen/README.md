@@ -10,6 +10,7 @@ Documentos tal como salieron del chat de planeación (27-nov-2026), con el orige
 - `pendientes-con-categoria.md` (4-dic-2026, u2): «Valoración o interconsulta» con su servicio y dentro/fuera de la unidad (4-30-200 o 4-30-8); el pendiente escrito con su categoría (Laboratorio, Estudio de imagen, Interconsulta o valoración, Envío a otra unidad, Pendiente simple); la «Solicitud de donación» con los paquetes.
 - `pendientes-de-hoy.md` (4-dic-2026): la hoja de lo que salió hoy en el pase, como la bitácora impresa del jefe: lo pedido hoy por paciente y cama, lo hecho palomeado, «Quedó de ayer», e imprimible.
 - `recien-ingresado-y-guardia.md` (4-dic-2026): la marca «Recién ingresado» (hasta las 07:00 del día de guardia siguiente), «Ingresos nuevos» a la vista en Resumen de piso y el tablero, y «Cómo va la guardia» que se reinicia con la entrega (nota roja, «Dar por entregada» y «Pedir que la entreguen» del jefe, cadena de guardias).
+- `tiempo-real-pase.md` (4-dic-2026, u4): el pase de visita se pone al día solo en todos los aparatos (etapa 1; modo pendientes en la etapa 2) y el candado contra el doble trabajo: lo que otra persona ya cerró se rechaza diciendo quién y cuándo.
 
 No son todavía la fuente única del bloque. Antes de construir cada uno se estandariza con Ángel (como se hizo con el censo) y el resultado queda en `docs/especificacion/<bloque>.md`, que es lo que mandan a seguir los escritores.
 

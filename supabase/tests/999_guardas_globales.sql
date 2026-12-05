@@ -274,7 +274,7 @@ begin
     ('app.fn_marcar_impedimentos(uuid, text[])', '{authenticated}'),
     ('app.fn_capturar_laboratorios(uuid, numeric, numeric, integer, numeric, numeric, timestamptz, public.contexto_laboratorio, uuid, uuid)', '{authenticated}'),
     ('app.fn_anular_laboratorio(uuid, text)', '{authenticated}'),
-    ('app.fn_capturar_valoracion(uuid, public.tipo_valoracion, public.resultado_valoracion, date, text, text, uuid)', '{authenticated}'),
+    ('app.fn_capturar_valoracion(uuid, public.tipo_valoracion, public.resultado_valoracion, date, text, text, uuid, uuid)', '{authenticated}'),
     ('app.fn_anular_valoracion(uuid, text)', '{authenticated}'),
     -- Recomendaciones escritas (0450).
     ('app.fn_deshacer_valoracion(uuid)', '{authenticated}'),
@@ -628,6 +628,17 @@ begin
     -- Pendientes de hoy: lo pedido hoy y lo de ayer abierto (0575).
     ('app.pendientes_de_hoy()', '{authenticated}'),
     ('app.pendientes_de_hoy_en(timestamptz)', '{}'),
+    -- «En vivo»: el aviso «algo cambió» por servicio y su versión de respaldo (0590).
+    ('app.en_vivo_avisar()', '{}'),
+    ('app.en_vivo_canal()', '{authenticated}'),
+    ('app.en_vivo_version()', '{authenticated}'),
+    ('app.instalar_en_vivo()', '{}'),
+    -- Candado contra el doble trabajo: el rechazo con quién y cuándo (0591).
+    ('app.persona_breve(uuid, uuid)', '{}'),
+    ('app.hace_cuanto(timestamptz)', '{}'),
+    ('app.rechazar_ya_hecho(text, uuid, timestamptz, uuid)', '{}'),
+    ('app.pendiente_ya_cerrado_por_mi(public.pendientes)', '{}'),
+    ('app.solicitud_ya_registrada_por_mi(public.pendientes)', '{}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
     ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),

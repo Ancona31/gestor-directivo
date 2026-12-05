@@ -6,6 +6,7 @@ import {
   crearPendiente,
   crearPendientePrioritario,
   ErrorCenso,
+  fallaCenso,
 } from "@/lib/datos/censo";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
 import { armarPedido, ETIQUETA_PENDIENTE, type PedidoPendiente } from "@/lib/dominio/censo";
@@ -89,7 +90,7 @@ export async function agregarPendienteDelJefeAccion(
       valor: { id: p.id, texto: etiqueta, prioritario: false, activos: null, sinAsignar },
     };
   } catch (e) {
-    if (e instanceof ErrorCenso) return { ok: false, error: e.message };
+    if (e instanceof ErrorCenso) return fallaCenso(e);
     return { ok: false, error: "No se pudo guardar. Revisa la conexión y vuelve a intentarlo." };
   }
 }

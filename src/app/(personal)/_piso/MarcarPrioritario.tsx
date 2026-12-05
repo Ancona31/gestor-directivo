@@ -91,6 +91,11 @@ export function HojaPrioritario({
           ? await crearPrioritarioAccion(objetivo.estanciaId, pedido!, opciones)
           : await marcarPrioritarioAccion(objetivo.pendienteId, opciones);
       if (!r.ok) {
+        // Ya lo cerró otra persona (0591): aviso con quién y cuándo, y la hoja se va.
+        if (r.yaHecho) {
+          piso.revisar(r);
+          return alCerrar();
+        }
         if (r.sesionVencida) piso.revisar(r);
         setError(r.error);
         return;

@@ -1,0 +1,294 @@
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
+import { nssFicticio } from "./apoyo/censo";
+import { esperarHidratacion } from "./apoyo/reposo";
+import {
+  crearEnlacePersona,
+  dispositivoDe,
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  psql,
+  sembrarJefatura,
+  type Jefatura,
+} from "./apoyo/supabase";
+
+/**
+ * u4 · Pase de visita en vivo (docs/estado/reportes/u4-tiempo-real-pase.md; Ángel, 4 dic): dos
+ * aparatos a la vez, jefe en la computadora y residente en el teléfono. Lo que uno agrega o cierra
+ * le aparece al otro en menos de 5 s, sin recargar y sin cambiarlo de paciente; con una hoja
+ * abierta, la hoja sigue abierta. Cerrar lo que otra persona ya cerró da un aviso con su nombre
+ * (no un error rojo). Nada depende de la hora: solo de que llegue el aviso. Datos ficticios.
+ * Con CAPTURAS_U4=1 deja capturas en docs/capturas/u4-tiempo-real-pase/.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.describe.configure({ timeout: 180_000 });
+
+const CAPTURAS = process.env.CAPTURAS_U4 === "1";
+const RAIZ = resolve("docs/capturas/u4-tiempo-real-pase");
+/** Lo que pidió Ángel: «se actualiza en 1–2 s»; la prueba da hasta 5 s. */
+const EN_VIVO = { timeout: 5_000 };
+
+interface Escenario {
+  j: Jefatura;
+  otro: string;
+  pacientes: { estanciaId: string; nombre: string }[];
+  curacion: string;
+  familiar: string;
+}
+
+async function escenario(): Promise<Escenario> {
+  const s = Math.random().toString(16).slice(2, 6);
+  const otro = `Andrea Prueba Chan ${s}`;
+  const j = await sembrarJefatura({
+    otrosResidentes: [{ nombre: otro, grado: "R4", guardia: "B" }],
+  });
+  const d = await dispositivoDe(j.servicioId, j.residente);
+  const ingresar = async (nombre: string, cama: string) => {
+    const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+      p_clave_idempotencia: randomUUID(),
+      p_nombre_completo: `${nombre} ${s}`,
+      p_via_ingreso: "urgencias",
+      p_nss: nssFicticio(),
+      p_agregado: "1M1980OR",
+      p_diagnostico_cie10: "S82.6",
+      p_diagnostico_texto: "Fractura de tobillo, Weber B",
+      p_lado: "izquierdo",
+      p_cama: cama,
+      p_requiere_protocolo: false,
+      p_comorbilidades: [],
+      p_sin_alergias_conocidas: true,
+      p_anticoagulante: false,
+      p_tratamiento_requerido: "Reducción abierta y fijación con placa",
+    } as never);
+    if (error) throw new Error(`ingreso: ${error.message}`);
+    return { estanciaId: (data as { estancia_id: string }).estancia_id, nombre: `${nombre} ${s}` };
+  };
+  const crear = async (estancia: string, tipo: string, texto?: string) => {
+    const r = await d.schema("app").rpc("fn_crear_pendiente", {
+      p_estancia: estancia,
+      p_tipo: tipo,
+      ...(texto ? { p_descripcion: texto } : {}),
+    } as never);
+    if (r.error) throw new Error(`pendiente ${tipo}: ${r.error.message}`);
+    return (r.data as { id: string }).id;
+  };
+  const a = await ingresar("Manuel Prueba Dzul", "301");
+  const b = await ingresar("Rosa Prueba Canul", "302");
+  const c = await ingresar("Jorge Prueba Uc", "303");
+  const curacion = await crear(b.estanciaId, "curacion");
+  const familiar = await crear(b.estanciaId, "otro", "Hablar con el familiar");
+  await crear(c.estanciaId, "ecg");
+  return { j, otro, pacientes: [a, b, c], curacion, familiar };
+}
+
+async function contexto(browser: Browser, telefono: boolean): Promise<BrowserContext> {
+  return browser.newContext({
+    viewport: telefono ? { width: 390, height: 844 } : { width: 1280, height: 860 },
+    hasTouch: telefono,
+    isMobile: telefono,
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    serviceWorkers: "block",
+  });
+}
+
+async function entrarPersona(ctx: BrowserContext, j: Jefatura, nombre: string): Promise<Page> {
+  const page = await ctx.newPage();
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, nombre)}`);
+  await expect(page).toHaveURL(/\/(hoy|inicio|proteger)$/, { timeout: 20_000 });
+  if (/\/proteger$/.test(page.url())) {
+    await page.getByRole("button", { name: /Crear mi PIN|Prefiero un PIN/ }).click();
+    await page.getByLabel("PIN nuevo").fill("3141");
+    await page.getByLabel("Escríbelo otra vez").fill("3141");
+    await page.getByRole("button", { name: "Guardar PIN" }).click();
+    await expect(page).toHaveURL(/\/(hoy|inicio)$/);
+  }
+  await page.waitForLoadState("load");
+  return page;
+}
+
+async function entrarJefe(ctx: BrowserContext, j: Jefatura): Promise<Page> {
+  const page = await ctx.newPage();
+  await page.goto("/entrar");
+  await page.getByLabel("Correo").fill(j.correo);
+  await page.getByLabel("Contraseña").fill(j.contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/, { timeout: 20_000 });
+  return page;
+}
+
+/** Abre el pase en ese paciente y marca la página: si se recargara, la marca se perdería. */
+async function abrirPase(page: Page, estanciaId: string) {
+  await page.goto(`/hoy/pase?paciente=${estanciaId}`);
+  await expect(tarjetaActual(page)).toHaveAttribute("data-tarjeta-pase", estanciaId, {
+    timeout: 20_000,
+  });
+  await esperarHidratacion(page.locator("[data-visto]:visible"));
+  await page.evaluate(() => {
+    (window as unknown as { __sinRecargar?: boolean }).__sinRecargar = true;
+  });
+}
+
+const sinRecargar = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __sinRecargar?: boolean }).__sinRecargar === true);
+
+async function tocar(l: Locator, telefono: boolean) {
+  await esperarHidratacion(l);
+  if (telefono) await l.tap();
+  else await l.click();
+}
+
+async function foto(page: Page, nombre: string) {
+  if (!CAPTURAS) return;
+  mkdirSync(RAIZ, { recursive: true });
+  await page.screenshot({ path: `${RAIZ}/${nombre}.png` });
+}
+
+const tarjetaActual = (page: Page) => page.locator("[data-tarjeta-pase][data-actual]:visible");
+const renglon = (page: Page, texto: string) =>
+  tarjetaActual(page).locator(`[data-renglon-accion][aria-label$=": ${texto}"]`);
+
+test("jefe y residente a la vez: lo que uno agrega o cierra le llega al otro solo, sin moverlo de paciente", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const [, b] = e.pacientes;
+  const ctxJ = await contexto(browser, false);
+  const ctxR = await contexto(browser, true);
+  const jefe = await entrarJefe(ctxJ, e.j);
+  const res = await entrarPersona(ctxR, e.j, e.j.residente);
+  const errores: string[] = [];
+  jefe.on("pageerror", (x) => errores.push(x.message));
+  res.on("pageerror", (x) => errores.push(x.message));
+  await abrirPase(jefe, b.estanciaId);
+  await abrirPase(res, b.estanciaId);
+  await expect(renglon(res, "Curación")).toHaveCount(1);
+
+  // El jefe agrega un pendiente desde su pase (P, texto libre, «Agregar»).
+  await jefe.locator("body").press("p");
+  const dialogo = jefe.getByRole("dialog", { name: "Agregar pendiente" });
+  await expect(dialogo).toBeVisible();
+  await dialogo.getByRole("textbox", { name: "Pendiente" }).fill("Revisar herida con el jefe");
+  await dialogo.getByRole("button", { name: "Agregar", exact: true }).click();
+  await expect(dialogo).toBeHidden({ timeout: 15_000 });
+
+  // Al residente le aparece solo, resaltado un instante, en el mismo paciente y sin recargar.
+  await expect(tarjetaActual(res)).toContainText("Revisar herida con el jefe", EN_VIVO);
+  await expect(tarjetaActual(res).locator("[data-en-vivo]")).not.toHaveCount(0, EN_VIVO);
+  await foto(res, "390-1-llego-lo-del-jefe");
+  await expect(tarjetaActual(res)).toHaveAttribute("data-tarjeta-pase", b.estanciaId);
+  expect(await sinRecargar(res)).toBe(true);
+
+  // El residente cierra la curación: al jefe se le quita sola.
+  await expect(renglon(jefe, "Curación")).toHaveCount(1);
+  await tocar(renglon(res, "Curación"), true);
+  await expect(renglon(res, "Curación")).toHaveCount(0, { timeout: 10_000 });
+  await expect(renglon(jefe, "Curación")).toHaveCount(0, EN_VIVO);
+  await expect(tarjetaActual(jefe)).toHaveAttribute("data-tarjeta-pase", b.estanciaId);
+  await expect(
+    jefe.locator(`[data-cama-lista="${b.estanciaId}"][aria-current="true"]`),
+  ).toBeVisible();
+  await foto(jefe, "1280-1-se-quito-lo-que-cerro-el-residente");
+  expect(await sinRecargar(jefe)).toBe(true);
+
+  // Con el canal arriba no hay aviso de «Sin conexión en vivo».
+  await expect(res.locator("[data-sin-conexion-en-vivo]")).toHaveCount(0);
+  await expect(jefe.locator("[data-sin-conexion-en-vivo]")).toHaveCount(0);
+  expect(errores).toEqual([]);
+  await ctxJ.close();
+  await ctxR.close();
+});
+
+test("cerrar lo que otra persona ya cerró: la hoja no se cierra sola y el aviso dice quién", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const [, b] = e.pacientes;
+  const ctxR = await contexto(browser, true);
+  const res = await entrarPersona(ctxR, e.j, e.j.residente);
+  const errores: string[] = [];
+  res.on("pageerror", (x) => errores.push(x.message));
+  await abrirPase(res, b.estanciaId);
+
+  // El residente abre «¿Quedó hecho?» de «Hablar con el familiar»…
+  await tocar(renglon(res, "Hablar con el familiar"), true);
+  const hoja = res.getByRole("dialog", { name: "¿Quedó hecho?" });
+  await expect(hoja).toBeVisible();
+  await hoja.getByRole("textbox", { name: "Nota del resultado (opcional)" }).fill("Ya se habló");
+
+  // …y mientras, otra residente lo cierra desde su teléfono.
+  const otra = await dispositivoDe(e.j.servicioId, e.otro);
+  const r = await otra
+    .schema("app")
+    .rpc("fn_resolver_pendiente", { p_pendiente: e.familiar } as never);
+  expect(r.error).toBeNull();
+
+  // Llega el cambio: el renglón se va de la tarjeta, pero la hoja sigue abierta con lo escrito.
+  await expect(
+    res.locator(`[data-tarjeta-pase="${b.estanciaId}"] [aria-label$=": Hablar con el familiar"]`),
+  ).toHaveCount(0, EN_VIVO);
+  await expect(hoja).toBeVisible();
+  await expect(hoja.getByRole("textbox", { name: "Nota del resultado (opcional)" })).toHaveValue(
+    "Ya se habló",
+  );
+  await expect(tarjetaActual(res)).toHaveAttribute("data-tarjeta-pase", b.estanciaId);
+
+  // «Hecho»: la base lo rechaza con quién y cuándo; la hoja se va y queda el aviso amable.
+  await tocar(hoja.getByRole("button", { name: "Hecho", exact: true }), true);
+  await expect(hoja).toBeHidden({ timeout: 10_000 });
+  const aviso = res.getByText(/^Ya lo cerró R4 .+ · hace /);
+  await expect(aviso).toBeVisible({ timeout: 5_000 });
+  await foto(res, "390-2-ya-lo-cerro-otra-persona");
+  // Un solo cierre, el de ella; nada de la nota de quien llegó tarde.
+  expect(
+    psql(
+      `select p.estado || ' ' || (p.cerrado_por = per.id)::text || ' ' || coalesce(p.cierre_nota, '-')
+         from public.pendientes p, public.personal per
+        where p.id = '${e.familiar}' and per.servicio_id = '${e.j.servicioId}' and per.nombre_completo = '${e.otro}'`,
+    ),
+  ).toMatch(/^\S+ true -$/);
+  expect(await sinRecargar(res)).toBe(true);
+  expect(errores).toEqual([]);
+  await ctxR.close();
+});
+
+test("sin canal en vivo: lo dice discreto y se pone al día con el sondeo de respaldo", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const [, , c] = e.pacientes;
+  const ctx = await contexto(browser, false);
+  // El canal nunca conecta (como una red que corta los websockets).
+  await ctx.routeWebSocket(/\/realtime\/v1\//, (ws) => ws.close());
+  const page = await entrarPersona(ctx, e.j, e.j.residente);
+  const errores: string[] = [];
+  page.on("pageerror", (x) => errores.push(x.message));
+  await abrirPase(page, c.estanciaId);
+  await expect(page.locator("[data-sin-conexion-en-vivo]")).toBeVisible({ timeout: 15_000 });
+  await foto(page, "1280-2-sin-conexion-en-vivo");
+
+  // Otra residente agrega un pendiente: llega por el sondeo, sin recargar ni cambiar de paciente.
+  const otra = await dispositivoDe(e.j.servicioId, e.otro);
+  const r = await otra.schema("app").rpc("fn_crear_pendiente", {
+    p_estancia: c.estanciaId,
+    p_tipo: "otro",
+    p_descripcion: "Pedir valoración por Medicina Interna",
+  } as never);
+  expect(r.error).toBeNull();
+  await expect(tarjetaActual(page)).toContainText("Pedir valoración por Medicina Interna", {
+    timeout: 20_000,
+  });
+  await expect(tarjetaActual(page)).toHaveAttribute("data-tarjeta-pase", c.estanciaId);
+  expect(await sinRecargar(page)).toBe(true);
+  expect(errores).toEqual([]);
+  await ctx.close();
+});
