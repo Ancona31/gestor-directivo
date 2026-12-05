@@ -46,13 +46,14 @@ export const UMBRALES_EDITABLES: DefinicionUmbral[] = [
   },
   {
     clave: "edad_valoracion_prequirurgica",
-    titulo: "Pedir valoración desde",
+    titulo: "Pedir VPO (medicina interna) desde",
     grupo: "Clínicos",
     unidad: "años",
     minimo: 18,
     maximo: 90,
     paso: 1,
-    ayuda: "O con cualquier enfermedad crónica.",
+    ayuda:
+      "O con cualquier enfermedad crónica. La preanestésica (VPA) se pide a todo paciente con protocolo.",
   },
   {
     clave: "estancia_prolongada_dias",

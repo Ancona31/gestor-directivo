@@ -805,7 +805,8 @@ begin
   when 'detiene_material' then
     -- «Algo lo detiene · Material no disponible»: sigue en Listos con «Espera material · 3 d» y nace
     -- el pendiente de material de osteosíntesis.
-    perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '6 days', a, array['rx_lesion', 'ecg', 'rx_torax'],
+    -- Joven sano: desde 0598 también trae su VPA (la preanestésica es para todo el que va a cirugía).
+    perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '6 days', a, array['rx_lesion', 'ecg', 'rx_torax', 'vpa'],
                                    p_ingreso + interval '1 hour', 12.2);
     v_id := pg_temp.demo_pend(p_e, 'programar_cirugia');
     perform app.fn_detener_programar(v_id, 'material');
@@ -951,7 +952,7 @@ begin
                                   p_guarda_cama => false);
     perform pg_temp.demo_fechar(p_e, t, a2);
   when 'retiro_material' then
-    perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '2 hours', a, array['rx_lesion', 'ecg', 'rx_torax'],
+    perform pg_temp.demo_protocolo(p_e, p_ingreso, now() - interval '2 hours', a, array['rx_lesion', 'ecg', 'rx_torax', 'vpa'],
                                    p_ingreso + interval '1 hour', 14.6);
   when 'manejo_conjunto' then
     perform pg_temp.demo_protocolo(p_e, p_ingreso, p_ingreso + interval '20 hours', a, array['rx_lesion', 'ecg'],

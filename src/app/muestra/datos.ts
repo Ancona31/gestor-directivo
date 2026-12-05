@@ -134,7 +134,14 @@ export const pacientesPrueba: PacientePrueba[] = edades.map((edad, i) => {
       i % 7 === 3 ? "Plaquetas 120 mil" : i % 9 === 4 ? "Glucosa 236" : undefined,
     pendientes: [0, 3, 2, 1, 0, 1, 2, 0, 4, 0, 1, 0, 2, 1, 3, 0, 0, 1, 2, 0, 0, 3, 1, 0][i],
     valoraciones:
-      edad > 45 ? (i % 3 === 0 ? "VPO ✓ · VPA ✓" : "VPO ✓ · VPA pendiente") : "No requiere",
+      // VPO desde los 46 (o con crónica); la VPA, a todos (0598).
+      edad > 45
+        ? i % 3 === 0
+          ? "VPO ✓ · VPA ✓"
+          : "VPO ✓ · VPA pendiente"
+        : i % 2 === 0
+          ? "VPA ✓"
+          : "VPA pendiente",
     semaforo,
     faltantes: faltas[i % faltas.length],
     alergia: [0, 6, 4, 15].includes(i)

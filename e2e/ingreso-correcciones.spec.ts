@@ -138,10 +138,8 @@ test("urgencias: cama primero, sin cama con la hora, labs de tres meses y radiog
   // 21 · Radiografía de la lesión marcada: ni el resumen ni la base la dejan pendiente.
   await opcion(page, /^Radiografía/).click();
   await opcion(page, /^Electrocardiograma/).click();
+  // Desde 0598 la VPO y la VPA son casillas de esta pantalla: sin marcar, «Listo» lleva al resumen.
   await opcion(page, "Listo").click();
-  await embudo(page)
-    .getByRole("button", { name: /Ir al resumen/ })
-    .click();
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
   await expect(actual(page).getByText(/radiografía de la lesión/i)).toHaveCount(0);
   await expect(

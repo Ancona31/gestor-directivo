@@ -43,14 +43,15 @@ const base = {
       pendiente_id: "p1",
     },
     { tipo: "rx_lesion", estado: "falta", marcado: true },
+    // 0598: la VPA la pide la regla a todos; la VPO es la que puede no pedirse.
+    { tipo: "vpo", estado: "no_la_pide", marcado: false, detalle: { edad: "45" } },
     {
-      tipo: "vpo",
+      tipo: "vpa",
       estado: "ya_tiene",
       marcado: false,
       desde: "2026-12-02",
-      detalle: { resultado: "apto", valoro: "Medicina interna" },
+      detalle: { resultado: "apto", valoro: "Anestesiología" },
     },
-    { tipo: "vpa", estado: "no_la_pide", marcado: false, detalle: { edad: "45" } },
     { tipo: "material_osteosintesis", estado: "opcional", marcado: false },
     { tipo: "cafe", estado: "falta", marcado: true },
   ],
@@ -68,8 +69,8 @@ describe("«Iniciar protocolo quirúrgico» (0510)", () => {
   it("lee la propuesta de la base y descarta lo desconocido", () => {
     const p = propuestaDesdeBase(base);
     expect(p.renglones.map((r) => r.tipo)).not.toContain("cafe");
-    expect(p.renglones.find((r) => r.tipo === "vpo")?.resultado).toBe("apto");
-    expect(p.renglones.find((r) => r.tipo === "vpa")?.edadRegla).toBe(45);
+    expect(p.renglones.find((r) => r.tipo === "vpa")?.resultado).toBe("apto");
+    expect(p.renglones.find((r) => r.tipo === "vpo")?.edadRegla).toBe(45);
     expect(p.renglones.find((r) => r.tipo === "rx_torax")?.pendienteId).toBe("p1");
   });
 
@@ -90,8 +91,8 @@ describe("«Iniciar protocolo quirúrgico» (0510)", () => {
     const r = (t: string) => p.renglones.find((x) => x.tipo === t) as RenglonProtocolo;
     expect(leyendaRenglon(r("labs_prequirurgicos"), ahora)).toBe("Ya tiene · ayer 21:52");
     expect(leyendaRenglon(r("rx_torax"), ahora)).toBe("Ya pedido · hoy 08:10 · no se duplica");
-    expect(leyendaRenglon(r("vpo"), ahora)).toBe("Ya tiene: apto · antier");
-    expect(leyendaRenglon(r("vpa"), ahora)).toBe(
+    expect(leyendaRenglon(r("vpa"), ahora)).toBe("Ya tiene: apto · antier");
+    expect(leyendaRenglon(r("vpo"), ahora)).toBe(
       "La regla no la pide (45 años o menos, sin crónicas)",
     );
     expect(leyendaRenglon(r("ecg"), ahora)).toBe("Falta");

@@ -283,8 +283,11 @@ do $$
 begin
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_hb => 12, p_tp_seg => 12, p_plaquetas => 200000);
   perform app.fn_completar_ingreso(pg_temp.k('urg'), p_protocolo => array['ecg', 'rx_lesion', 'rx_torax']);
-  perform app.fn_cancelar_pendiente(id, 'Ya no lo necesita') from public.pendientes where estancia_id = pg_temp.k('urg') and tipo in ('vpo', 'vpa')
+  perform app.fn_cancelar_pendiente(id, 'Ya no lo necesita') from public.pendientes where estancia_id = pg_temp.k('urg') and tipo = 'vpo'
      and estado = 'abierto';
+  -- 0598: la VPA no se cancela para quedar listo; se captura.
+  assert (pg_temp.est('urg')).estado = 'recien_ingresado' and pg_temp.claves('urg') = array['falta_vpa'], pg_temp.claves('urg')::text;
+  perform app.fn_capturar_valoracion(pg_temp.k('urg'), 'vpa', 'apto');
   assert (pg_temp.est('urg')).estado = 'listo_para_programar', pg_temp.claves('urg')::text;
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_tsh => 4.5);
   assert pg_temp.claves('urg') = '{}', '4.5: normal';

@@ -2134,6 +2134,9 @@ export type Database = {
 "valor_variable_valido":
 { Args: { "tipo": string,"valor": Json }; Returns: boolean
                            },
+"valoraciones_del_protocolo":
+{ Args: { "p_cfg": Json,"p_comorbilidades": (string)[],"p_edad": number }; Returns: (string)[]
+                           },
 "vencer_laboratorios":
 { Args: { "p_estancia": string }; Returns: string
                            },
@@ -2163,6 +2166,9 @@ export type Database = {
                            },
 "vista_censo_valida":
 { Args: { "p": Json }; Returns: boolean
+                           },
+"vpa_faltante_del_protocolo":
+{ Args: { "p_servicio": string }; Returns: number
                            },
 "zona_horaria_de_fabrica":
 { Args: Record<PropertyKey, never>; Returns: string

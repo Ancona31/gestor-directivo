@@ -8,7 +8,8 @@
  * - Amarillo (le falta algo o algo está fuera de rango): Hb,
  *   TP o plaquetas sin capturar o fuera de rango (Hb < 10, TP > 15 s, plaquetas < 150,000);
  *   glucosa del diabético; TSH del tiroideo, TSH > 4.5 o < 0.4; ECG, tele de tórax, VPO o VPA
- *   con pendiente abierto.
+ *   con pendiente abierto; y, en protocolo (`enProtocolo`), la VPA sin vigente apta aunque su
+ *   pendiente se haya cerrado sin capturarla (0598: la VPA es para todos, «sí o sí»).
  * - Amarillo también: laboratorios requeridos vencidos (0155, vigencia.ts) mientras el paciente
  *   está en su protocolo (`vigenciaAplica`): el protocolo deja de estar completo.
  * - Verde: listo. «Apto con recomendaciones» cuenta como hecha (sus recomendaciones van como
@@ -54,7 +55,18 @@ export interface EntradaSemaforo {
   notasValoracion?: { vpo?: string | null; vpa?: string | null };
   /** Tipos de los pendientes abiertos de la estancia. */
   pendientesAbiertos: readonly TipoPendiente[];
+  /**
+   * En protocolo prequirúrgico y antes de operarse (0598): sin VPA apta, falta aunque su
+   * pendiente se haya cerrado a mano.
+   */
+  enProtocolo?: boolean;
 }
+
+/** Resultados con los que la valoración cuenta como hecha («No apto» es rojo aparte). */
+const VALORACION_HECHA: readonly (ResultadoValoracion | null | undefined)[] = [
+  "apto",
+  "apto_con_recomendaciones",
+];
 
 const miles = (n: number) => n.toLocaleString("en-US");
 
@@ -130,7 +142,9 @@ export function semaforoPrequirurgico(
   if (abierto("rx_lesion")) amarillo("falta_rx_lesion", "Falta radiografía de la lesión");
   if (abierto("rx_torax")) amarillo("falta_rx_torax", "Falta tele de tórax");
   if (abierto("vpo")) amarillo("falta_vpo", "Falta valoración preoperatoria (VPO)");
-  if (abierto("vpa")) amarillo("falta_vpa", "Falta valoración preanestésica (VPA)");
+  const vpa = e.valoraciones.vpa;
+  if (abierto("vpa") || (e.enProtocolo && vpa !== "no_apto" && !VALORACION_HECHA.includes(vpa)))
+    amarillo("falta_vpa", "Falta valoración preanestésica (VPA)");
 
   return {
     color: hayRojo ? "rojo" : motivos.length > 0 ? "amarillo" : "verde",
