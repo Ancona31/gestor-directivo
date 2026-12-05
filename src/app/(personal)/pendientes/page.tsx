@@ -6,6 +6,7 @@ import {
   capturaDeLaPeticion,
   cargarCenso,
   cargarModo,
+  cargarMisAsignados,
   cargarPrioritarios,
   leerQuien,
 } from "../_piso/datos";
@@ -48,17 +49,25 @@ async function Contenido({ searchParams }: Pick<PageProps<"/pendientes">, "searc
   if (quien.tipo !== "residente" || params.vista === "hoy") {
     return <Hoy quien={quien} filtro={typeof params.filtro === "string" ? params.filtro : null} />;
   }
-  const [censo, estado, prioritarios, version] = await Promise.all([
+  const [censo, estado, prioritarios, version, asignados] = await Promise.all([
     cargarCenso(),
     cargarModo(),
     cargarPrioritarios(),
     capturaDeLaPeticion()
       .then(({ cliente }) => leerVersionModo(cliente))
       .catch(() => null),
+    // Lo asignado a quien mira (0595): la franja «El jefe te asignó…».
+    cargarMisAsignados(),
   ]);
   const servicio = censo.ok ? (censo.datos.servicio?.nombre ?? null) : null;
   return (
-    <MarcoPiso activo={RUTA_MODO_PENDIENTES} quien={quien} servicio={servicio} pantallaCompleta>
+    <MarcoPiso
+      activo={RUTA_MODO_PENDIENTES}
+      quien={quien}
+      servicio={servicio}
+      asignados={asignados}
+      pantallaCompleta
+    >
       {censo.ok ? (
         <ModoPendientes
           censo={censo.datos}
@@ -87,16 +96,18 @@ async function Hoy({
   quien: Awaited<ReturnType<typeof leerQuien>>;
   filtro: string | null;
 }) {
-  const [censo, lectura] = await Promise.all([
+  const [censo, lectura, asignados] = await Promise.all([
     cargarCenso(),
     capturaDeLaPeticion()
       .then(({ cliente }) => leerPendientesDeHoy(cliente))
       .catch(() => null),
+    cargarMisAsignados(),
   ]);
   return (
     <MarcoPiso
       activo={RUTA_MODO_PENDIENTES}
       quien={quien}
+      asignados={asignados}
       servicio={
         lectura?.servicio?.nombre ?? (censo.ok ? (censo.datos.servicio?.nombre ?? null) : null)
       }

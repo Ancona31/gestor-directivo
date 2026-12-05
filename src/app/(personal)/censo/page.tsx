@@ -7,6 +7,7 @@ import {
   cargarEgresosDeHoy,
   cargarEstiloImpreso,
   cargarMiVistaCenso,
+  cargarMisAsignados,
   leerQuien,
 } from "../_piso/datos";
 import { ErrorCarga } from "../_piso/Estados";
@@ -39,15 +40,18 @@ async function ContenidoCenso({ searchParams }: Pick<PageProps<"/censo">, "searc
   // «Egresos de hoy» (0221): una lectura aparte, en paralelo; si falla, el censo se ve igual.
   // «Mi vista» y la última pestaña (0290): otra lectura pequeña, también en paralelo.
   // El estilo del censo impreso (0360): otra lectura pequeña, en paralelo.
-  const [{ captura }, quien, lectura, egresos, miVista, estiloImpreso, params] = await Promise.all([
-    capturaDeLaPeticion(),
-    leerQuien(),
-    cargarCenso(),
-    cargarEgresosDeHoy(),
-    cargarMiVistaCenso(),
-    cargarEstiloImpreso(),
-    searchParams,
-  ]);
+  const [{ captura }, quien, lectura, egresos, miVista, estiloImpreso, params, asignados] =
+    await Promise.all([
+      capturaDeLaPeticion(),
+      leerQuien(),
+      cargarCenso(),
+      cargarEgresosDeHoy(),
+      cargarMiVistaCenso(),
+      cargarEstiloImpreso(),
+      searchParams,
+      // Lo asignado a quien mira (0595): la franja y la marca «para ti» del renglón.
+      cargarMisAsignados(),
+    ]);
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
   // «Abrir» de un prioritario del tablero: la ficha en ese pendiente (a1-ver-y-asignar).
   const pendiente = typeof params.pendiente === "string" ? params.pendiente : null;
@@ -57,6 +61,7 @@ async function ContenidoCenso({ searchParams }: Pick<PageProps<"/censo">, "searc
     <MarcoPiso
       activo="/censo"
       quien={quien}
+      asignados={asignados}
       servicio={lectura.ok ? (lectura.datos.servicio?.nombre ?? null) : null}
       denso
     >

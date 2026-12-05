@@ -40,6 +40,7 @@ import {
   textoDe,
   useAccionesPrioritario,
 } from "../_piso/Prioritarios";
+import { FranjaAsignados } from "../_piso/Asignados";
 import { umbralEsperaCama } from "@/lib/dominio/censo";
 import { aplazarAccion, latidoModoAccion, tomarTandaAccion } from "./acciones";
 import { useDispositivo, usePantallaModo } from "./usar-modo";
@@ -289,6 +290,12 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
           </div>
         ) : null}
         <main className="flex flex-1 flex-col px-4 pt-5 pb-4" id="modo">
+          {/* Lo asignado (0595): el título a la vista; la lista, a un toque (una cosa a la vez). */}
+          <FranjaAsignados
+            plegada
+            className="mb-4"
+            alAbrir={(e, p) => router.push(`/censo?paciente=${e}&pendiente=${p}`)}
+          />
           {interrumpe ? (
             <PantallaPrioritario
               sel={interrumpe}
@@ -1184,6 +1191,8 @@ function Mesa({
   return (
     <div className="flex flex-col gap-3 px-6 pb-6">
       <FranjaPrioritarios lectura={prioritarios} ahora={ahora} alAbrirFicha={alAbrirFicha} />
+      {/* Lo que el jefe o un médico de base le asignó (0595). */}
+      <FranjaAsignados alAbrir={alAbrirFicha} />
       <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)] items-start gap-3">
         <Caja
           titulo={

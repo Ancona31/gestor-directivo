@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Pantalla } from "@/componentes/ui";
 import { leerPaseDeVisita } from "@/lib/datos/pase";
-import { capturaDeLaPeticion, cargarCenso, leerQuien } from "../../_piso/datos";
+import { capturaDeLaPeticion, cargarCenso, cargarMisAsignados, leerQuien } from "../../_piso/datos";
 import { ErrorCarga } from "../../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../../_piso/MarcoPiso";
 import { RUTA_PASE_VISITA } from "@/lib/navegacion/bloques";
@@ -32,11 +32,13 @@ export default function PaginaPase({ searchParams }: PageProps<"/hoy/pase">) {
 }
 
 async function Pase({ searchParams }: Pick<PageProps<"/hoy/pase">, "searchParams">) {
-  const [quien, censo, params, { cliente, captura }] = await Promise.all([
+  const [quien, censo, params, { cliente, captura }, asignados] = await Promise.all([
     leerQuien(),
     cargarCenso(),
     searchParams,
     capturaDeLaPeticion(),
+    // Lo asignado a quien mira (0595): la marca «para ti» de la tarjeta.
+    cargarMisAsignados(),
   ]);
   const lectura = await leerPaseDeVisita(cliente).catch(() => null);
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
@@ -45,6 +47,7 @@ async function Pase({ searchParams }: Pick<PageProps<"/hoy/pase">, "searchParams
     <MarcoPiso
       activo={RUTA_PASE_VISITA}
       quien={quien}
+      asignados={asignados}
       servicio={censo.ok ? (censo.datos.servicio?.nombre ?? null) : null}
     >
       {censo.ok ? (
