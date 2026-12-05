@@ -102,8 +102,8 @@ vaciar_storage() {
   total="$(wc -l <<<"$lista" | tr -d ' ')"
   if [[ -z "${DEMO_STORAGE_URL:-}" || -z "${DEMO_STORAGE_CLAVE:-}" ]]; then
     echo "⚠ Storage: $total objetos clínicos sin fila; sin DEMO_STORAGE_URL/DEMO_STORAGE_CLAVE no se borran" >&2
-    if [[ "$ENTORNO" == "local" ]]; then return 0; fi
-    return 1
+    # Sin clave no es un fallo: en staging no se usa la clave de servicio; se limpian a mano.
+    return 0
   fi
   for bucket in $(cut -f1 <<<"$lista" | sort -u); do
     # Lotes de 100 nombres como arreglo JSON (node lo arma: un nombre puede traer cualquier carácter).
