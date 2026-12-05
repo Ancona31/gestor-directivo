@@ -144,8 +144,9 @@ begin
    where servicio_id = s;
   assert app.hora_corte_entrega(s) = time '09:00';
   update public.configuracion_servicio set banderas = '{}' where servicio_id = s;
-  -- Sin residentes en la guardia: la cierra la que recibe.
-  assert app.guardia_que_cierra(s, pg_temp.g(s, 'D'), date '2026-12-02') = 'recibe';
+  -- Sin residentes en la guardia: la cierra la que recibe. Fecha anterior a toda asignación
+  -- sembrada (que es relativa a «ahora»), para no depender del día en que corre la prueba.
+  assert app.guardia_que_cierra(s, pg_temp.g(s, 'D'), date '2020-01-02') = 'recibe';
 end $$;
 
 set local role authenticated;
