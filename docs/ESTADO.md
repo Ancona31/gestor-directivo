@@ -179,3 +179,10 @@ Pendiente:
 - Etapa 2 del tiempo real (modo pendientes y «Pendientes de hoy») tras su visto bueno.
 - Vaciado de pacientes de staging cuando lo pida (semilla guardada y apagada).
 - Deuda: `guardia.fecha` con `app.fecha_merida` (0142, 0173, 0230) y horas formateadas con `ZONA_HORARIA` fija (ver reporte u5).
+
+## Estado al 5 dic (noche): guardia que no entrega, en rojo todo el día
+
+- `develop` en `9d82a16` (PR 50). Migraciones en staging hasta **0592**. Humo verde.
+- La guardia que no entrega sigue en rojo para todos hasta las 07:00 del día siguiente; puede entregar tarde («tardía», cuenta en «Entregas no hechas»); la siguiente guardia acumula en el fondo. La idea del corte a las 19:00 quedó descartada.
+- Preguntas abiertas de u5 (sin respuesta de Ángel): cierre del jefe después del corte ¿cuenta como tardía?; servicio que nunca ha entregado; servicio sin residentes; texto de 05:00 a 07:00.
+- Siguiente migración libre: **0593**.
