@@ -4,11 +4,13 @@
 #   scripts/bd-reloj.sh "2026-11-30 07:57" ["2026-12-31 23:55" ...]
 #   BD_RELOJ_ACCION=probar scripts/bd-reloj.sh "07:05"      (hora sola = hoy en Mérida)
 #   BD_RELOJ_ACCION=demo scripts/bd-reloj.sh "07:02"        (la prueba de la demo: probar-demo.sh)
+#   BD_RELOJ_ACCION=vaciar scripts/bd-reloj.sh "07:02"      (la prueba de vaciar: probar-vaciar.sh)
 #
 # Cómo: levanta un Postgres 16 DESECHABLE (initdb en un directorio temporal, puerto propio,
 # solo localhost) con libfaketime precargado y un desfase fijo respecto del reloj real; luego
 # corre scripts/bd-local.sh (todo, por omisión) contra él, con el mismo desfase en el cliente; con
-# BD_RELOJ_ACCION=demo corre en su lugar scripts/probar-demo.sh (siembra, resiembra y retira).
+# BD_RELOJ_ACCION=demo corre en su lugar scripts/probar-demo.sh (siembra, resiembra y retira), y
+# BD_RELOJ_ACCION=vaciar, scripts/probar-vaciar.sh (vacía los pacientes de dos unidades y vuelve a sembrar).
 # El reloj avanza normalmente desde la hora pedida. Al terminar detiene y borra ese servidor.
 #
 # Por qué fuera de la base: un reloj desplazable dentro de Postgres (p. ej. app.ahora() leyendo
@@ -19,7 +21,7 @@
 # Requisitos: PostgreSQL 16 de servidor (initdb/pg_ctl) y libfaketime
 # (Debian/Ubuntu: apt-get install postgresql-16 faketime). No usa Docker.
 # Variables: BD_RELOJ_PUERTO (por omisión 55432; en paralelo, consecutivos), BD_RELOJ_ACCION
-# (todo|probar|reiniciar|demo), BD_RELOJ_PARALELO=1 (todas las horas a la vez),
+# (todo|probar|reiniciar|demo|vaciar), BD_RELOJ_PARALELO=1 (todas las horas a la vez),
 # BD_RELOJ_ZONA_SERVIDOR (timezone del servidor, UTC por omisión),
 # PG_BIN (directorio de initdb/pg_ctl), FAKETIME_LIB (ruta de libfaketime.so.1).
 set -euo pipefail
@@ -76,6 +78,7 @@ una_hora() {
   echo "══ Mérida $reloj ══"
   local guion=("$RAIZ/scripts/bd-local.sh" "$ACCION") bd=gestor_reloj
   if [[ "$ACCION" == demo ]]; then guion=("$RAIZ/scripts/probar-demo.sh"); bd=gestor_reloj_demo; fi
+  if [[ "$ACCION" == vaciar ]]; then guion=("$RAIZ/scripts/probar-vaciar.sh"); bd=gestor_reloj_vaciar; fi
   "${reloj_falso[@]}" PGHOST=localhost PGPORT="$puerto" PGUSER=postgres PGPASSWORD=postgres \
     BD_LOCAL="$bd" "${guion[@]}" || estado=$?
   como "$PG_BIN/pg_ctl" -D "$dir/datos" -m fast stop >/dev/null 2>&1 || true
