@@ -22,6 +22,8 @@ import {
 import { leerGuardiaYVentana, type EstadoEntrega, type GuardiaEn } from "@/lib/datos/guardias";
 import type { VentanaEntrega } from "@/lib/dominio/entrega";
 import { detalleResidente } from "@/lib/dominio/guardias";
+import { leerMisAsignados } from "@/lib/datos/asignados";
+import type { AsignadoAMi } from "@/lib/dominio/asignados";
 
 /**
  * Lecturas de las pantallas del piso (Hoy en el piso, Censo) con la sesión de quien mira: la RLS
@@ -103,6 +105,19 @@ export const cargarPrioritarios = cache(async (): Promise<LecturaPrioritarios> =
 export const cargarVersionPrioritarios = cache(async (): Promise<string | null> => {
   const { cliente } = await capturaDeLaPeticion();
   return leerVersionPrioritarios(cliente).catch(() => null);
+});
+
+/**
+ * Lo asignado a quien mira (0595), una vez por petición: la franja «El jefe te asignó…», las marcas
+ * «para ti» del censo y del pase y el punto de partida del aviso de lo nuevo. Solo los residentes
+ * reciben asignaciones: a los demás no se les pregunta. Si falla, null (la pantalla se ve igual y
+ * el aviso lo vuelve a intentar).
+ */
+export const cargarMisAsignados = cache(async (): Promise<AsignadoAMi[] | null> => {
+  const quien = await leerQuien();
+  if (quien.tipo !== "residente") return [];
+  const { cliente } = await capturaDeLaPeticion();
+  return leerMisAsignados(cliente).catch(() => null);
 });
 
 /**

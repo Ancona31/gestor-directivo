@@ -12,6 +12,7 @@ import {
   capturaDeLaPeticion,
   cargarGuardiaHoy,
   cargarHoy,
+  cargarMisAsignados,
   cargarModo,
   cargarPrioritarios,
   leerQuien,
@@ -62,6 +63,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
     prioritarios,
     modo,
     pase,
+    asignados,
   ] = await Promise.all([
     leerQuien(),
     cargarHoy(),
@@ -82,6 +84,8 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
     capturaDeLaPeticion()
       .then(({ cliente }) => leerPaseDeVisita(cliente))
       .catch(() => null),
+    // Lo asignado a quien mira (0595): la franja «El jefe te asignó…».
+    cargarMisAsignados(),
   ]);
   // Listos para programar (con los días que llevan listos) y programados por día: se arman aquí,
   // en la lectura del servidor, con los renglones del censo que ya recibe todo el personal.
@@ -105,6 +109,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
     <MarcoPiso
       activo="/hoy"
       quien={quien}
+      asignados={asignados}
       servicio={lectura.ok ? (lectura.datos.censo.servicio?.nombre ?? null) : null}
     >
       {lectura.ok ? (
