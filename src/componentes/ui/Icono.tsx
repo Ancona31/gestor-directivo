@@ -213,6 +213,10 @@ const trazos = {
       <path d="M10 9v6M14 9v6" />
     </>
   ),
+  // Lo que se repite (pendientes recurrentes, 0599): dos flechas en ciclo.
+  repetir: (
+    <path d="M4.5 11V9.5a3 3 0 0 1 3-3h11M16 3.5l3 3-3 3M19.5 13v1.5a3 3 0 0 1-3 3h-11M8 20.5l-3-3 3-3" />
+  ),
   ambulancia: (
     <>
       <path d="M3.5 16.5V7.5a1 1 0 0 1 1-1h9.5v10M14 9.5h3.6l2.9 3.3v3.7h-2" />

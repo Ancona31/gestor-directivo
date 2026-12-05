@@ -44,6 +44,8 @@ import {
   diferirAltaAccion,
 } from "./acciones";
 import { usePiso } from "./contexto";
+import { useSeriesDe } from "./Series";
+import { ETIQUETA_FRECUENCIA } from "@/lib/dominio/pendientes-recurrentes";
 
 /** ¿Va el botón a la vista? Al corriente con lo que se ve (sin los recién resueltos de un toque). */
 export function darDeAltaALaVista(p: PacienteDelCenso, oculto: (id: string) => boolean): boolean {
@@ -86,6 +88,8 @@ export function HojaParaCuando({
   // Solo para leer las fechas en pantalla; el día lo calcula la base con el calendario de la unidad.
   const hoy = hoyEnZona(new Date());
   const nombre = p.paciente.nombre;
+  // Pendientes que se repiten (0599): no impiden el alta; terminan solos al egreso. Se dice.
+  const series = useSeriesDe(p.estancia_id);
 
   function cerrar() {
     setOtra(false);
@@ -172,6 +176,21 @@ export function HojaParaCuando({
       }
     >
       <div className="flex flex-col gap-2 pb-2" role="group" aria-label="Para cuándo">
+        {!alta && series.length > 0 ? (
+          <p
+            className="flex items-start gap-1.5 px-1 text-pie text-texto-secundario"
+            data-aviso-series-alta=""
+          >
+            <Icono nombre="repetir" tamano={14} grosor={2.2} className="mt-0.5 shrink-0" />
+            <span>
+              Se repite{" "}
+              {series
+                .map((x) => `${x.nombre} (${ETIQUETA_FRECUENCIA[x.frecuencia].toLowerCase()})`)
+                .join(", ")}
+              : sigue hasta el egreso y ahí termina sola.
+            </span>
+          </p>
+        ) : null}
         {otra ? (
           <Campo
             etiqueta="Día del egreso"

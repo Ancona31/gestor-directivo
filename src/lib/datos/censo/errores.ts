@@ -86,7 +86,11 @@ export function errorCenso(error: ErrorPostgrest): ErrorCenso {
               error.hint === "otra_guardia" ||
               error.hint === "sin_nombre" ||
               // 0401: el médico de base no completa pendientes (asigna).
-              error.hint === "medico_base_no_completa"
+              error.hint === "medico_base_no_completa" ||
+              // 0599: ya se repite ese pendiente / la vuelta pide foto / la serie ya terminó.
+              error.hint === "serie_repetida" ||
+              error.hint === "falta_foto" ||
+              error.hint === "serie_terminada"
             ? "regla"
             : code === "22023" || code === "23514" || code === "22P02"
               ? "dato_invalido"

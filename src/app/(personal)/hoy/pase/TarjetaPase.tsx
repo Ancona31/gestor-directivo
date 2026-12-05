@@ -18,6 +18,7 @@ import { clases, EnlaceTransicion } from "@/componentes/ui";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { MarcaParaTi } from "../../_piso/Asignados";
+import { MarcaOmisiones } from "../../_piso/Series";
 import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
@@ -255,6 +256,8 @@ export function TarjetaPase({
           {textoManejoConjunto(p.manejo_conjunto)}
         </span>
       ) : null}
+      {/* Pendientes recurrentes (0599): lo que no se hizo en su periodo, discreto. */}
+      <MarcaOmisiones estanciaId={p.estancia_id} className="basis-full" />
     </div>
   );
 

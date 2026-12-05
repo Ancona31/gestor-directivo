@@ -11,6 +11,7 @@ import {
 import type { EstadoEntrega, GuardiaEn } from "@/lib/datos/guardias";
 import { cuadroDeLaGuardia, textoDiaDeGuardia } from "@/lib/dominio/corte-guardia";
 import { GuardiaSinEntregar } from "../_piso/GuardiaSinEntregar";
+import { SeriesDelTablero } from "../_piso/Series";
 import { IngresosNuevos } from "../hoy/IngresosNuevos";
 import { desgloseEspera } from "@/lib/dominio/censo";
 import { textoAusencia } from "@/lib/dominio/plantilla";
@@ -574,6 +575,8 @@ function BloquePiso({
           {tratantes}
         </div>
       </div>
+      {/* Pendientes que se repiten (0599): cuántos no se hicieron y en qué camas. */}
+      <SeriesDelTablero />
       {/* Reporte del piso (Ángel, 5 dic): la hoja para la gestión de camas y las juntas. */}
       <div className="flex px-4 pt-2.5 pb-3 shadow-[inset_0_0.5px_0_var(--color-separador)] md:justify-end md:px-3.5 md:pt-2 md:pb-2.5">
         <ImprimirReporteDelPiso />

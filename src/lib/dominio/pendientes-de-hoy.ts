@@ -9,6 +9,7 @@
  * La lectura sale de `app.pendientes_de_hoy()` (0575): reutilizable por quien ponga tiempo real
  * (basta volver a leer y volver a armar).
  */
+import { FRECUENCIAS, type FrecuenciaSerie } from "./pendientes-recurrentes";
 import {
   esDeSolicitud,
   ETIQUETA_DECISION,
@@ -54,6 +55,8 @@ export interface PedidoDeHoy {
   solicitud: SolicitudPendiente | null;
   /** Día de guardia en que se pidió, como lo calculó la base (AAAA-MM-DD). */
   dia: string | null;
+  /** Vuelta de un pendiente que se repite (0599): su frecuencia. */
+  serie?: { frecuencia: FrecuenciaSerie; numero: number | null } | null;
 }
 
 export interface PacienteDeHoy {
@@ -185,10 +188,18 @@ export function leerPendientesDeHoy(crudo: unknown): LecturaPendientesDeHoy {
           reabierto: p.reabierto === true,
           solicitud: solicitud(p.solicitud),
           dia: texto(p.dia),
+          serie: serieDe(p.serie),
         },
       ];
     }),
   };
+}
+
+function serieDe(x: unknown): PedidoDeHoy["serie"] {
+  if (!x || typeof x !== "object") return null;
+  const o = x as { frecuencia?: unknown; numero?: unknown };
+  const f = FRECUENCIAS.find((v) => v === o.frecuencia);
+  return f ? { frecuencia: f, numero: typeof o.numero === "number" ? o.numero : null } : null;
 }
 
 // ── El día ─────────────────────────────────────────────────────────────────────

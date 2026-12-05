@@ -19,6 +19,7 @@ import {
   type EstadoEscrito,
 } from "./PedidoConPreguntas";
 import type { PacienteParaDiferir } from "./DarDeAlta";
+import { OpcionesSeRepite, useSerieNueva } from "./Series";
 
 /**
  * Lo que hace el jefe (o su suplente) desde la ficha (0380):
@@ -56,6 +57,8 @@ export function HojaPrioritario({
   const [guardando, iniciar] = useTransition();
   // Una clave por apertura: un doble toque o un reintento no duplican nada.
   const clave = useRef<string>("");
+  // «Se repite» (0599): el prioritario marca la vuelta de ahora; las siguientes nacen normales.
+  const serie = useSerieNueva(abierto && objetivo?.tipo === "crear");
 
   useEffect(() => {
     if (!abierto) return;
@@ -79,12 +82,24 @@ export function HojaPrioritario({
 
   const crear = objetivo?.tipo === "crear";
   const pedido = crear ? pedidoEscrito(texto, escrito) : null;
-  const listo = crear ? pedido !== null : true;
+  const listo = crear ? pedido !== null && !serie.falta : true;
 
   function guardar() {
     if (!objetivo || !listo) return;
     const opciones = { nota: nota.trim() || null, para, clave: clave.current };
     const elegido = residentes.find((r) => r.id === para) ?? null;
+    if (objetivo.tipo === "crear" && serie.activa && pedido) {
+      return serie.crear(
+        objetivo.estanciaId,
+        pedido,
+        { para, prioritario: true, nombrePara: elegido?.nombre ?? null },
+        (r) => {
+          if (!r.ok) return setError(r.error);
+          alCerrar();
+          if (objetivo.p) piso.preguntarSiDifiere(objetivo.p);
+        },
+      );
+    }
     iniciar(async () => {
       const r =
         objetivo.tipo === "crear"
@@ -128,7 +143,7 @@ export function HojaPrioritario({
         <>
           <Boton
             onClick={guardar}
-            cargando={guardando}
+            cargando={guardando || serie.guardando}
             disabled={!listo}
             data-confirmar-prioritario=""
           >
@@ -174,6 +189,9 @@ export function HojaPrioritario({
           deshabilitado={guardando}
           textoNadie="A quien lo tome"
         />
+        {crear ? (
+          <OpcionesSeRepite serie={serie} deshabilitado={guardando || serie.guardando} />
+        ) : null}
         <Campo
           etiqueta="Nota (opcional)"
           placeholder="Ej. antes del pase"
