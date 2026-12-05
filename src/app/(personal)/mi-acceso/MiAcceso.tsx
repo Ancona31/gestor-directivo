@@ -12,6 +12,7 @@ import {
   Modal,
   Pantalla,
 } from "@/componentes/ui";
+import { describirEquipo } from "@/lib/acceso/equipo";
 import { RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { bloquearAhora, cerrarMiDispositivo, definirPin } from "@/lib/servidor/acceso-personal";
@@ -23,33 +24,6 @@ interface Dispositivo {
   creado: string;
   ultimoUso: string | null;
   esEste: boolean;
-}
-
-function aparato(ua: string | null): string {
-  const u = ua ?? "";
-  const sistema = /iPhone/.test(u)
-    ? "iPhone"
-    : /iPad/.test(u)
-      ? "iPad"
-      : /Android/.test(u)
-        ? "Android"
-        : /Mac OS X|Macintosh/.test(u)
-          ? "Mac"
-          : /Windows/.test(u)
-            ? "Windows"
-            : /Linux/.test(u)
-              ? "Linux"
-              : "Dispositivo";
-  const programa = /Edg\//.test(u)
-    ? "Edge"
-    : /Chrome\//.test(u)
-      ? "Chrome"
-      : /Firefox\//.test(u)
-        ? "Firefox"
-        : /Safari\//.test(u)
-          ? "Safari"
-          : null;
-  return programa ? `${sistema} · ${programa}` : sistema;
 }
 
 /** Mi acceso: PIN personal, dispositivos propios y bloquear ahora. */
@@ -122,7 +96,7 @@ export function MiAcceso({
               colorIcono="gris"
               titulo={
                 <span className="flex flex-wrap items-center gap-2">
-                  <span>{aparato(d.navegador)}</span>
+                  <span>{describirEquipo(d.navegador)}</span>
                   {d.esEste ? <Insignia tono="gris">Este</Insignia> : null}
                 </span>
               }

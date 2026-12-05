@@ -19,3 +19,9 @@ export function rutaDeAcceso(ruta: string): boolean {
     (base) => ruta === base || ruta.startsWith(`${base}/`),
   );
 }
+
+/** PIN de la cuenta del jefe (0597): crearlo, cambiarlo, desbloquearlo y ver los intentos. */
+export const RUTA_MI_PIN = "/jefatura/mi-pin";
+
+/** Cookie (no secreta) con lo que se usó la última vez en este equipo para confirmar la cuenta. */
+export const COOKIE_CONFIRMAR_CON = "gd_confirmar_con";

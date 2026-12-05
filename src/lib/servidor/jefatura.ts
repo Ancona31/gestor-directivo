@@ -141,6 +141,13 @@ export async function crearInstalacionSuplente(personaId: string): Promise<Resul
     .rpc("fn_puede_instalar_suplente", { persona: personaId });
   if (error || data !== true)
     return { ok: false, error: "Solo el jefe titular crea la cuenta de su suplente." };
+  // Con el PIN de la cuenta (0597) no se crean cuentas: eso pide la huella o cara.
+  const { data: metodo, error: errorMetodo } = await cliente.schema("app").rpc("fn_verificada_con");
+  if (errorMetodo || metodo === "pin")
+    return {
+      ok: false,
+      error: "Para crear su cuenta, confirma primero con tu teléfono, huella o cara.",
+    };
   try {
     const token = await crearInstalacionCuenta(personaId);
     return { ok: true, enlace: await urlDelEnlaceDe(`/instalar/${token}`) };

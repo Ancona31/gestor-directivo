@@ -7,7 +7,8 @@ import {
   PildoraDelMarco,
   type DestinoNavegacion,
 } from "@/componentes/ui";
-import { RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
+import { RUTA_MI_PIN, RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
+import { leerPinCuenta } from "@/lib/servidor/pin-cuenta-lectura";
 import { describirTurnos, leerConfigTurnos } from "@/lib/dominio/turnos";
 import { DESTINOS_CONFIGURACION } from "@/lib/navegacion/bloques";
 import { leerTipoHospital } from "@/lib/datos/tipo-hospital";
@@ -121,15 +122,18 @@ function Grupo({ titulo, opciones }: { titulo: string; opciones: Opcion[] }) {
 
 async function Contenido() {
   const { cliente, jefe } = await jefeDeLaPeticion();
-  const [{ personas }, rol, config, dispositivos, accesos, guardias, tipo] = await Promise.all([
-    leerPlantilla(),
-    leerRol(),
-    leerConfiguracion(),
-    leerDispositivos(),
-    leerAvisosAcceso(),
-    leerGuardias(1),
-    leerTipoHospital(cliente, jefe.servicioId).catch(() => null),
-  ]);
+  const [{ personas }, rol, config, dispositivos, accesos, guardias, tipo, pin] = await Promise.all(
+    [
+      leerPlantilla(),
+      leerRol(),
+      leerConfiguracion(),
+      leerDispositivos(),
+      leerAvisosAcceso(),
+      leerGuardias(1),
+      leerTipoHospital(cliente, jefe.servicioId).catch(() => null),
+      leerPinCuenta(),
+    ],
+  );
   const activos = personas.filter((p) => p.activo && p.tipo !== "jefe");
   const medicos = activos.filter((p) => p.tipo === "medico_base").length;
   const residentes = activos.filter((p) => p.tipo === "residente").length;
@@ -200,8 +204,29 @@ async function Contenido() {
     },
   ];
 
-  // Apariencia del propio jefe (0130): su tema, no el del servicio.
+  // Apariencia del propio jefe (0130): su tema, no el del servicio. Y su PIN de la computadora
+  // (0597), si entró con su cuenta y contraseña.
   const cuenta: Opcion[] = [
+    ...(pin
+      ? [
+          {
+            href: RUTA_MI_PIN,
+            valor: pin.bloqueoTotal
+              ? "Apagado por intentos fallidos"
+              : pin.tienePin
+                ? "Entra en la computadora sin sacar el teléfono"
+                : "Sin crear · para entrar sin sacar el teléfono",
+            comoDetalle: true,
+            atencion: pin.bloqueoTotal,
+            destino: {
+              href: RUTA_MI_PIN,
+              etiqueta: "PIN de la computadora",
+              icono: "candado" as const,
+              color: "verde" as const,
+            },
+          },
+        ]
+      : []),
     {
       href: RUTA_TEMA,
       valor: "Color del modo claro, intensidad y claro u oscuro",

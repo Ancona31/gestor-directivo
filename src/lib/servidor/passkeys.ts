@@ -26,6 +26,7 @@ import {
 } from "@/lib/servidor/privilegiado/credenciales";
 import { configuracionWebAuthn } from "@/lib/servidor/webauthn-config";
 import { SESION_SIN_HUELLA } from "@/lib/acceso/mensajes-passkey";
+import { recordarConfirmarCon } from "@/lib/servidor/confirmar-con";
 
 /**
  * Passkeys (WebAuthn) del dispositivo personal y de la cuenta del jefe, con @simplewebauthn/server.
@@ -38,6 +39,16 @@ import { SESION_SIN_HUELLA } from "@/lib/acceso/mensajes-passkey";
 type Paso<T> = { ok: true; valor: T } | { ok: false; error: string };
 
 const NO_SIRVE = "No se pudo confirmar. Vuelve a intentarlo.";
+const NO_CON_PIN = "Para registrar otra huella o cara, primero confirma con la que ya tienes.";
+
+/**
+ * ¿Esta sesión se verificó con el PIN de la cuenta (0597)? Entonces no registra otra passkey:
+ * con el PIN no se consigue lo que solo da la passkey (cambiar el PIN, otra passkey).
+ */
+async function verificadaConPin(cliente: Awaited<ReturnType<typeof clienteServidor>>) {
+  const { data, error } = await cliente.schema("app").rpc("fn_verificada_con");
+  return error ? true : data === "pin";
+}
 
 /** Quién llama: la sesión de dispositivo (anónima) o la cuenta (jefe), con su id de Auth. */
 async function quien() {
@@ -188,6 +199,9 @@ export async function opcionesRegistroCuenta(): Promise<
   if (!cuenta || (cuenta.tienePasskey && !cuenta.verificada)) {
     return { ok: false, error: "Primero confirma con tu huella o cara registrada." };
   }
+  if (cuenta.tienePasskey && (await verificadaConPin(q.cliente))) {
+    return { ok: false, error: NO_CON_PIN };
+  }
   const { rpID, rpName } = await configuracionWebAuthn();
   const existentes = await passkeysDe({ usuario: q.usuario });
   const opciones = await generateRegistrationOptions({
@@ -210,6 +224,8 @@ export async function verificarRegistroCuenta(
 ): Promise<Paso<null>> {
   const q = await quien();
   if (!q || q.anonimo || !q.sesionAuth) return { ok: false, error: NO_SIRVE };
+  if ((await passkeysDe({ usuario: q.usuario })).length > 0 && (await verificadaConPin(q.cliente)))
+    return { ok: false, error: NO_CON_PIN };
   const esperado = await consumirReto(reto, q.usuario, "registro_cuenta");
   if (!esperado)
     return { ok: false, error: "El tiempo para confirmar terminó. Vuelve a intentarlo." };
@@ -234,6 +250,7 @@ export async function verificarRegistroCuenta(
     });
     // Registrarla exigió la huella o cara: esta sesión ya cuenta con segundo factor.
     await marcarSegundoFactor(q.usuario, q.sesionAuth);
+    await recordarConfirmarCon("passkey").catch(() => undefined);
     return { ok: true, valor: null };
   } catch {
     return { ok: false, error: NO_SIRVE };
@@ -283,6 +300,7 @@ export async function verificarCuenta(
     if (!(await passkeyUsadaEnCuenta(credencial.id, q.usuario, r.authenticationInfo.newCounter)))
       return { ok: false, error: NO_SIRVE };
     await marcarSegundoFactor(q.usuario, q.sesionAuth);
+    await recordarConfirmarCon("passkey").catch(() => undefined);
     return { ok: true, valor: null };
   } catch {
     return { ok: false, error: NO_SIRVE };
