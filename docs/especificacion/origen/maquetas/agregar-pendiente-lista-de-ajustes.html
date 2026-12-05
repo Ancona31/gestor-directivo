@@ -1,0 +1,141 @@
+<title>Pendiente opción A</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--fondo:#c9ccd3;--hoja:#f2f2f7;--tarjeta:#fff;--texto:#111114;--sec:#6b6b73;--relleno:rgba(118,118,128,.12);--relleno-f:rgba(118,118,128,.28);--sep:rgba(60,60,67,.14);--acento:#2a62c9;--acento-s:rgba(42,98,201,.12);--verde:#34c759;--rojo:#c9342a;--rojo-s:rgba(201,52,42,.12);--pagina:#eceef2;--sombra:0 24px 60px rgba(20,24,40,.28)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fondo:#17181c;--hoja:#1c1c1e;--tarjeta:#2c2c2e;--texto:#f4f4f6;--sec:#a0a0a8;--relleno:rgba(118,118,128,.24);--relleno-f:rgba(118,118,128,.4);--sep:rgba(84,84,88,.6);--acento:#5b93f5;--acento-s:rgba(91,147,245,.2);--verde:#30d158;--rojo:#ff6b5e;--rojo-s:rgba(255,107,94,.18);--pagina:#0e0f12;--sombra:0 24px 60px rgba(0,0,0,.6);color-scheme:dark}}
+:root[data-theme="dark"]{--fondo:#17181c;--hoja:#1c1c1e;--tarjeta:#2c2c2e;--texto:#f4f4f6;--sec:#a0a0a8;--relleno:rgba(118,118,128,.24);--relleno-f:rgba(118,118,128,.4);--sep:rgba(84,84,88,.6);--acento:#5b93f5;--acento-s:rgba(91,147,245,.2);--verde:#30d158;--rojo:#ff6b5e;--rojo-s:rgba(255,107,94,.18);--pagina:#0e0f12;--sombra:0 24px 60px rgba(0,0,0,.6);color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--pagina);color:var(--texto);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));-webkit-font-smoothing:antialiased}
+.pag{max-width:460px;margin:0 auto}
+.op{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acento)}
+h1{font-size:26px;line-height:1.15;letter-spacing:-.02em;margin:4px 0 6px;text-wrap:balance}
+.idea{color:var(--sec);margin:0 0 20px;font-size:15px}
+.escena{background:var(--fondo);border-radius:28px;padding:18px 12px}
+.modal{background:var(--hoja);border-radius:26px;box-shadow:var(--sombra);padding:20px 16px 16px;overflow:hidden}
+.cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:0 4px}
+.cab h2{font-size:22px;letter-spacing:-.02em;margin:0}
+.cab p{margin:2px 0 0;color:var(--sec);font-size:14px}
+.x{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:var(--tarjeta);color:var(--texto);font-size:17px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.rot{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--sec);margin:18px 6px 6px}
+.campo{width:100%;border:0;border-radius:13px;background:var(--tarjeta);color:var(--texto);font:inherit;font-size:17px;padding:13px 14px;outline-offset:2px}
+.campo::placeholder{color:var(--sec);opacity:.7}
+.grupo{background:var(--tarjeta);border-radius:13px;margin-top:12px;overflow:hidden}
+.fila{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:8px 14px;width:100%;border:0;background:none;color:inherit;font:inherit;font-size:17px;text-align:left}
+.fila+.fila,.fila+.sub,.sub+.fila{border-top:1px solid var(--sep)}
+button.fila{cursor:pointer}
+.fila .ico{display:inline-flex;align-items:center;gap:10px}
+.fila .val{color:var(--sec);display:inline-flex;align-items:center;gap:6px;font-size:16px;text-align:right}
+.fila .val.on{color:var(--acento)}
+.chev{width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);opacity:.6;transition:transform .2s}
+.chev.ab{transform:rotate(45deg)}
+.sw{appearance:none;-webkit-appearance:none;flex:none;display:block;width:51px;height:31px;margin:0;border-radius:99px;background:var(--relleno-f);position:relative;cursor:pointer;transition:background .24s}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.22);transition:transform .24s cubic-bezier(.3,.7,.2,1)}
+.sw:checked{background:var(--verde)}.sw:checked::after{transform:translateX(20px)}
+.sw.rojo:checked{background:var(--rojo)}
+.sub{background:var(--tarjeta)}
+.sub .opc{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;padding:6px 14px 6px 30px;border:0;border-top:1px solid var(--sep);background:none;color:inherit;font:inherit;font-size:16px;text-align:left;cursor:pointer}
+.sub .opc:first-child{border-top:0}
+.palomita{color:var(--acento);font-weight:700}
+.seg{display:grid;gap:2px;background:var(--relleno);border-radius:11px;padding:2px}
+.seg.c3{grid-template-columns:repeat(3,1fr)}
+.seg button{height:38px;border:0;border-radius:9px;background:none;color:var(--texto);font:inherit;font-size:15px;cursor:pointer;white-space:nowrap}
+.seg button.on{background:var(--tarjeta);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.paso{display:flex;align-items:center;gap:0;background:var(--relleno);border-radius:9px;overflow:hidden}
+.paso button{width:40px;height:34px;border:0;background:none;color:var(--texto);font-size:20px;cursor:pointer}
+.paso b{min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
+.fecha{border:0;border-radius:9px;background:var(--relleno);color:var(--texto);font:inherit;font-size:15px;padding:7px 10px}
+.resumen{margin:10px 6px 0;font-size:13.5px;color:var(--sec)}
+.resumen b{color:var(--texto);font-weight:600}
+.btn{display:block;width:100%;height:50px;border:0;border-radius:99px;font:inherit;font-size:17px;font-weight:600;cursor:pointer;margin-top:10px}
+.btn.p{background:var(--acento);color:#fff;margin-top:18px}.btn.p:disabled{opacity:.4}
+.btn.s{background:var(--relleno);color:var(--acento)}
+.entra{animation:entra .22s ease-out}
+@keyframes entra{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.entra{animation:none}.sw,.sw::after{transition:none}}
+.porque{margin:22px 4px 0;padding:0;list-style:none;font-size:15px}
+.porque li{padding:10px 0;border-top:1px solid var(--sep);display:grid;grid-template-columns:74px 1fr;gap:10px}
+.porque span{color:var(--sec);font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding-top:2px}
+.atras{border:0;background:none;color:var(--acento);font:inherit;font-size:17px;padding:6px 4px;cursor:pointer}
+.cab2{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.cab2 h2{font-size:17px;margin:0}
+</style>
+<style>
+.rap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.rap button{display:flex;align-items:center;gap:9px;min-height:46px;padding:6px 10px;border:0;border-radius:12px;background:var(--tarjeta);color:var(--texto);font:inherit;font-size:14.5px;line-height:1.15;text-align:left;cursor:pointer}
+.rap button:active{transform:scale(.97)}
+.rap .mas{justify-content:center;background:var(--relleno);color:var(--acento);font-weight:600}
+.pt{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:10.5px;font-weight:700;letter-spacing:-.02em}
+.c3g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.c2g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cel{min-height:44px;padding:4px 8px;border:0;border-radius:12px;background:var(--tarjeta);color:var(--texto);font:inherit;font-size:14.5px;line-height:1.15;cursor:pointer}
+.cel.on{background:var(--acento);color:#fff;font-weight:600}
+.cel.lig{background:var(--relleno);color:var(--acento);font-weight:600}
+.cel small{display:block;font-size:11px;opacity:.7;font-weight:400}
+.tag{font-size:12px;color:var(--sec);background:var(--relleno);border-radius:6px;padding:2px 6px;margin-left:8px}
+.barra{display:grid;grid-template-columns:repeat(3,1fr);background:var(--tarjeta);border-radius:13px;margin-top:12px;overflow:hidden}
+.barra button{border:0;background:none;color:var(--texto);font:inherit;padding:9px 8px;text-align:left;cursor:pointer;min-width:0}
+.barra button+button{border-left:1px solid var(--sep)}
+.barra small{display:block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--sec)}
+.barra span{display:block;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barra .on span{color:var(--acento)}.barra .rj span{color:var(--rojo)}
+.toast{margin-top:12px;background:var(--texto);color:var(--hoja);border-radius:13px;padding:10px 14px;font-size:14px}
+.toast b{display:block}
+.val.rj{color:var(--rojo)}
+</style>
+<div class="pag">
+<div class="op">Opción A · modal completo del jefe</div><h1>Lista de ajustes</h1>
+<p class="idea">Todo lo que se decide es un renglón con su valor a la derecha, como en Ajustes del iPad: qué es, para quién, prioritario y se repite. Los rápidos quedan en rejilla de dos columnas.</p>
+<div class="escena"><form class="modal" id="modal" onsubmit="return false"></form></div>
+<ul class="porque"><li><span>Orden</span><div>Un solo bloque de opciones en lugar de cuatro tiras de pastillas. Solo se abre el renglón que tocas.</div></li><li><span>Toques</span><div>Rápido sin opciones: un toque, igual que hoy. Asignar a un residente: dos (abrir y elegir).</div></li><li><span>Costo</span><div>Los residentes y las frecuencias no se ven hasta abrir su renglón.</div></li></ul>
+<p class="resumen">Maqueta con datos ficticios. Tocar un rápido o «Agregar» muestra abajo cómo quedaría guardado con las opciones elegidas.</p>
+</div>
+<script>
+const S={txt:'',cat:'simple',para:null,masRes:false,masRap:false,prio:false,rep:false,cada:'dia',hasta:'alta',veces:3,fecha:'',foto:false,abre:null,paso:0,tab:'rap',toast:null};
+const FREC=[['turno','Cada turno','Turno'],['12h','Cada 12 h','12 h'],['dia','Diario','Diario'],['2d','Cada 2 días','2 días'],['3d','Cada 3 días','3 días'],['sem','Semanal','Semanal']];
+const HASTA=[['alta','Hasta el alta','El alta'],['veces','Unas veces','Unas veces'],['fecha','Hasta una fecha','Una fecha']];
+const CAT=[['simple','Pendiente simple'],['laboratorio','Laboratorio'],['imagen','Estudio de imagen'],['interconsulta','Interconsulta o valoración'],['otra_unidad','Envío a otra unidad']];
+const RES=[['r1','R4 Canul',1],['r2','R3 Pech',1],['r3','R2 Tun',1],['r4','R1 Dzul',1],['r5','R4 May',0],['r6','R3 Chan',0],['r7','R2 Uc',0],['r8','R1 Cocom',0],['r9','R1 Ek',0]];
+const RAP=[['Laboratorios','Lab','#2f7dd1'],['Estudio de imagen','Rx','#6b5bd6'],['Hb posquirúrgica','Hb','#c9342a'],['Valoración o interconsulta','IC','#0f9a8a'],['Transfundir','Tx','#b3261e'],['Curación','Cu','#d98a12'],['Hoja quirúrgica','HQ','#5b6472'],['Consentimiento','Co','#5b6472'],['Material de osteosíntesis','Mat','#3f8f4d'],['Envío a otra unidad','Env','#0f7fa8'],['Donadores','Don','#b3261e']];
+const nom=(l,k,i)=>l.find(x=>x[0]===k)[i||1];
+const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function hastaTxt(){if(S.hasta==='alta')return 'hasta el alta';if(S.hasta==='veces')return S.veces+' veces';if(!S.fecha)return 'hasta una fecha';const p=S.fecha.split('-');return 'hasta el '+(+p[2])+' '+MES[p[1]-1]}
+function frase(){return nom(FREC,S.cada)+' · '+hastaTxt()+(S.foto?' · con foto':'')}
+const paraTxt=()=>S.para?nom(RES,S.para):'Sin asignar';
+function sw(k,et,cl){return `<input type="checkbox" class="sw ${cl||''}" data-sw="${k}" ${S[k]?'checked':''} aria-label="${et}">`}
+function extra(){if(S.hasta==='veces')return `<span class="paso"><button type="button" data-act="menos" aria-label="Menos">−</button><b>${S.veces}</b><button type="button" data-act="mas" aria-label="Más">+</button></span>`;if(S.hasta==='fecha')return `<input type="date" class="fecha" data-fecha value="${S.fecha}" aria-label="Fecha final">`;return ''}
+function filaExtra(){return extra()?`<div class="grupo"><div class="fila"><span>${S.hasta==='veces'?'¿Cuántas veces?':'¿Hasta qué día?'}</span>${extra()}</div></div>`:''}
+function seg(k,l){return `<div class="seg c3">${l.map(x=>`<button type="button" class="${S[k]===x[0]?'on':''}" data-set="${k}:${x[0]}">${x[2]}</button>`).join('')}</div>`}
+function rapidos(n){const v=(S.masRap||!n)?RAP:RAP.slice(0,n);return `<div class="rap">${v.map((r,i)=>`<button type="button" data-act="rapido:${i}"><i class="pt" style="background:${r[2]}">${r[1]}</i>${r[0]}</button>`).join('')}${v.length<RAP.length?`<button type="button" class="mas" data-set="masRap:1">Más · ${RAP.length-v.length}</button>`:''}</div>`}
+function campo(){return `<input id="txt" class="campo" placeholder="Ej. Solicitar PCR de tuberculosis" value="${esc(S.txt)}" autocomplete="off">`}
+function toast(){return S.toast?`<div class="toast entra" role="status"><b>${S.toast[0]}</b>${S.toast[1]}</div>`:''}
+function pie(){return `${toast()}<button type="button" class="btn p" data-act="agregar" ${S.txt.trim()?'':'disabled'}>Agregar</button><button type="button" class="btn s">Cancelar</button>`}
+const CAB='<div class="cab"><div><h2>Agregar pendiente</h2><p>Paciente de Prueba Uno · al equipo le aparece como nuevo, marcado como del jefe</p></div><button type="button" class="x" aria-label="Cerrar">✕</button></div>';
+function guardar(que){const d=[paraTxt()==='Sin asignar'?'sin asignar':'para '+paraTxt()];if(S.prio)d.push('prioritario');if(S.rep)d.push(frase().toLowerCase());S.toast=['Agregado: '+esc(que),d.join(' · ')];S.txt='';S.paso=0}
+function pinta(){const m=document.getElementById('modal');const a=document.activeElement;const foco=a&&a.id==='txt'?[a.selectionStart,a.selectionEnd]:null;m.innerHTML=render();if(foco){const t=document.getElementById('txt');if(t){t.focus();t.setSelectionRange(foco[0],foco[1])}}}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-set],[data-act]');if(!t)return;
+ if(t.dataset.set){let[k,v]=t.dataset.set.split(':');if(v==='')v=null;if(v==='1'&&(k==='masRap'||k==='masRes'))v=true;S[k]=v;if(t.dataset.cierra)S.abre=null;if(t.dataset.paso)S.paso=+t.dataset.paso}
+ else{const[a,v]=t.dataset.act.split(':');if(a==='mas')S.veces=Math.min(30,S.veces+1);if(a==='menos')S.veces=Math.max(2,S.veces-1);if(a==='abre')S.abre=S.abre===v?null:v;if(a==='paso')S.paso=+v;if(a==='no')S.rep=false;if(a==='si'){S.rep=true;S.cada=v}if(a==='prio')S.prio=!S.prio;if(a==='rapido')guardar(RAP[+v][0]);if(a==='agregar')guardar(S.txt.trim())}
+ pinta()});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.sw){S[t.dataset.sw]=t.checked;setTimeout(pinta,230)}if('fecha' in t.dataset){S.fecha=t.value;pinta()}});
+document.addEventListener('input',e=>{if(e.target.id==='txt'){const antes=!!S.txt.trim();S.txt=e.target.value;S.toast=null;if(antes!==!!S.txt.trim())pinta()}});
+</script>
+<script>
+function lista(k,l,cierra){return `<div class="sub entra">${l.map(x=>`<button type="button" class="opc" data-set="${k}:${x[0]??''}" ${cierra?'data-cierra="1"':''}><span>${x[1]}${x[3]?`<i class="tag" style="font-style:normal">${x[3]}</i>`:''}</span>${S[k]===x[0]?'<span class="palomita">✓</span>':''}</button>`).join('')}</div>`}
+function fila(k,et,val,cl){return `<button type="button" class="fila" data-act="abre:${k}"><span>${et}</span><span class="val ${cl||'on'}">${val}<i class="chev ${S.abre===k?'ab':''}"></i></span></button>`}
+function render(){
+ const res=[[null,'Sin asignar'],...RES.filter(r=>r[2]||S.masRes||S.para===r[0]).map(r=>[r[0],r[1],0,r[2]?'de guardia':''])];
+ return `${CAB}<div class="rot">Pendiente</div>${campo()}
+ ${S.txt.trim()?`<div class="grupo entra">${fila('cat','¿Qué es?',nom(CAT,S.cat))}${S.abre==='cat'?lista('cat',CAT,1):''}</div>`:''}
+ <div class="grupo">
+ ${fila('para','Para',paraTxt(),S.para?'on':'')}
+ ${S.abre==='para'?lista('para',res,1)+(S.masRes?'':`<button type="button" class="opc" style="color:var(--acento);padding-left:30px;border:0;border-top:1px solid var(--sep);background:none;font:inherit;font-size:16px;min-height:44px;width:100%;text-align:left" data-set="masRes:1">Otros residentes · 5</button>`):''}
+ <label class="fila"><span>Prioritario</span>${sw('prio','Prioritario','rojo')}</label>
+ <label class="fila"><span>Se repite</span>${sw('rep','Se repite')}</label>
+ ${S.rep?`${fila('cada','Cada cuánto',nom(FREC,S.cada))}${S.abre==='cada'?lista('cada',FREC,1):''}
+ ${fila('hasta','Hasta cuándo',hastaTxt().replace(/^h/,'H'))}${S.abre==='hasta'?lista('hasta',HASTA)+(extra()?`<div class="fila sub"><span style="padding-left:16px;font-size:16px">${S.hasta==='veces'?'¿Cuántas?':'¿Hasta qué día?'}</span>${extra()}</div>`:''):''}
+ <label class="fila"><span>Foto en cada vuelta</span>${sw('foto','Foto en cada vuelta')}</label>`:''}
+ </div>
+ <div class="rot">O uno rápido, con un toque</div>${rapidos(6)}
+ ${pie()}`}
+pinta();</script>
