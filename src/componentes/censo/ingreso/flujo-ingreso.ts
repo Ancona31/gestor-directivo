@@ -1192,7 +1192,10 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
       impedimentos: [],
       comorbilidades: d.cronicas ?? [],
       labs,
-      valoraciones: { vpo: resultadoValoracion(d, "vpo", cfg), vpa: resultadoValoracion(d, "vpa", cfg) },
+      valoraciones: {
+        vpo: resultadoValoracion(d, "vpo", cfg),
+        vpa: resultadoValoracion(d, "vpa", cfg),
+      },
       pendientesAbiertos: abiertos,
       enProtocolo: true,
     },

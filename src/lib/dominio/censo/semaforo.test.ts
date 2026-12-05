@@ -50,9 +50,7 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
       "vpa_no_apto",
     ]);
     // La VPO sigue igual: solo con su pendiente abierto.
-    expect(claves({ enProtocolo: true, valoraciones: { vpa: "apto" } })).not.toContain(
-      "falta_vpo",
-    );
+    expect(claves({ enProtocolo: true, valoraciones: { vpa: "apto" } })).not.toContain("falta_vpo");
   });
 
   it("fuera de rango: Hb < 10, TP > 15 s, plaquetas < 150,000 (bordes no cuentan)", () => {

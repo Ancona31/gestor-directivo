@@ -2353,9 +2353,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 <OpcionEmbudo
                   id="o-estudios-ninguno"
                   titulo="Ninguno todavía"
-                  descripcion={
-                    proto ? textoNingunoTodavia(d, cfg) : undefined
-                  }
+                  descripcion={proto ? textoNingunoTodavia(d, cfg) : undefined}
                   icono="reloj"
                   color="gris"
                   seleccionada={d.estudios !== null && d.estudios.length === 0}

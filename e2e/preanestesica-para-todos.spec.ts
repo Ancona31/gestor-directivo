@@ -81,7 +81,9 @@ test("joven sano: la casilla de la VPA está; sin marcarla nace pendiente (y sin
   const nss = await hastaEstudios(page, "1M2001OR", `Paciente Prueba VPA Joven ${s.sufijo}`);
   await expect(opcion(page, /Valoración preanestésica \(VPA\)/)).toBeVisible();
   // 25 años sin crónicas: la VPO no la pide la regla, ni como casilla.
-  await expect(actual(page).getByRole("button", { name: /Valoración preoperatoria/ })).toHaveCount(0);
+  await expect(actual(page).getByRole("button", { name: /Valoración preoperatoria/ })).toHaveCount(
+    0,
+  );
   await expect(opcion(page, /Ninguno todavía/)).toContainText("VPA quedan pendientes");
   await opcion(page, /^Electrocardiograma/).click();
   await opcion(page, "Listo").click();
@@ -89,7 +91,11 @@ test("joven sano: la casilla de la VPA está; sin marcarla nace pendiente (y sin
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
   await expect(actual(page).locator("#s-vpa")).toContainText("Pendiente");
   await expect(actual(page).locator("#s-vpo")).toHaveCount(0);
-  await expect(actual(page).getByText(/valoración preanestésica/i).first()).toBeVisible();
+  await expect(
+    actual(page)
+      .getByText(/valoración preanestésica/i)
+      .first(),
+  ).toBeVisible();
   const e = await ingresar(page, nss, s.unidadId);
   const tipos = (await pendientesDe(e.id)).map((x) => x.tipo);
   expect(tipos).toContain("vpa");
