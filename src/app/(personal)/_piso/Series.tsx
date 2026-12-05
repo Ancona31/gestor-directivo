@@ -1,0 +1,780 @@
+"use client";
+
+/**
+ * Pendientes recurrentes (0599; Ángel, 5 dic; docs/especificacion/origen/pendientes-recurrentes.md).
+ *  - «Se repite» en «Agregar pendiente» (`useSerieNueva` + `OpcionesSeRepite`): un interruptor; al
+ *    encenderlo, cada cuánto (un toque: diario por omisión), hasta cuándo (el alta por omisión) y,
+ *    para curación, transfusión o el pendiente simple, «Pide foto». Luego se toca el pendiente.
+ *  - `ProveedorSeries` (en el marco del piso): las series vivas del censo, leídas una vez y al día
+ *    con la señal en vivo del servicio. De ahí salen la marca discreta de omisiones de la ficha y de
+ *    la tarjeta del pase, y la tarjeta del tablero del jefe.
+ *  - `SeccionSeries` (ficha): cada serie con su tira (hecha, no realizada, vigente; quién y cuándo;
+ *    las fotos en orden) y sus controles (pausar, reanudar, cambiar frecuencia, terminar).
+ * Sin aviso en el momento de una omisión (Ángel: «no hace falta una alerta»): solo queda registrada,
+ * discreta, para cuando se pase visita o se abra la ficha.
+ */
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
+import { useRouter } from "next/navigation";
+import { Boton, clases, Icono, Interruptor, Lista, Modal } from "@/componentes/ui";
+import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
+import type { Adjunto, PedidoPendiente, TipoPendiente } from "@/lib/dominio/censo";
+import {
+  ETIQUETA_FRECUENCIA,
+  faltaEnOpciones,
+  FRECUENCIAS,
+  marcaDeOmisiones,
+  OPCIONES_SERIE_INICIALES,
+  puedeExigirFoto,
+  seRepiteTipo,
+  TEXTO_RESULTADO,
+  textoHasta,
+  textoMotivo,
+  type FrecuenciaSerie,
+  type HastaSerie,
+  type OpcionesSerie,
+  type ResumenSerie,
+  type VueltaDeSerie,
+} from "@/lib/dominio/pendientes-recurrentes";
+import { suscribirEnVivo } from "@/lib/en-vivo/conexion";
+import { crearRafaga } from "@/lib/en-vivo/rafaga";
+import {
+  cambiarSerieAccion,
+  crearSerieAccion,
+  seriesDeEstanciaAccion,
+  seriesDelPisoAccion,
+} from "./acciones-series";
+import { usePiso } from "./contexto";
+import { fechaCorta, hora } from "./formato";
+import { transporteDeSiempre } from "./useEnVivo";
+
+// ── Pedir: «Se repite» ──────────────────────────────────────────────────────────
+
+/** Estado de «Se repite» de una apertura del diálogo y el guardado de la serie. */
+export function useSerieNueva(abierto: boolean) {
+  const piso = usePiso();
+  const [activa, setActiva] = useState(false);
+  const [opciones, setOpciones] = useState<OpcionesSerie>(OPCIONES_SERIE_INICIALES);
+  const [guardando, iniciar] = useTransition();
+  const clave = useRef<string>("");
+  // Cada apertura empieza apagada y con lo de omisión (diario, hasta el alta, sin foto).
+  const [abiertoAntes, setAbiertoAntes] = useState(abierto);
+  if (abierto !== abiertoAntes) {
+    setAbiertoAntes(abierto);
+    if (abierto) {
+      setActiva(false);
+      setOpciones(OPCIONES_SERIE_INICIALES);
+    }
+  }
+  useEffect(() => {
+    if (abierto) clave.current = crypto.randomUUID();
+  }, [abierto]);
+
+  const crear = useCallback(
+    (
+      estanciaId: string,
+      pedido: PedidoPendiente,
+      quien: { para: string | null; prioritario: boolean; nombrePara?: string | null },
+      alTerminar: (r: { ok: true } | { ok: false; error: string }) => void,
+    ) => {
+      iniciar(async () => {
+        const r = await crearSerieAccion(
+          estanciaId,
+          pedido,
+          opciones,
+          { para: quien.para, prioritario: quien.prioritario },
+          clave.current || crypto.randomUUID(),
+        );
+        if (!r.ok) {
+          if (r.sesionVencida) piso.revisar(r);
+          alTerminar({ ok: false, error: r.error });
+          return;
+        }
+        clave.current = crypto.randomUUID();
+        piso.avisar({
+          titulo: quien.nombrePara ? `Se repite · para ${quien.nombrePara}` : "Se repite",
+          mensaje: `${r.valor.texto} · ${ETIQUETA_FRECUENCIA[opciones.frecuencia].toLowerCase()}, ${textoHasta(
+            {
+              hasta: opciones.hasta,
+              veces: opciones.veces ?? null,
+              hasta_fecha: opciones.hastaFecha ?? null,
+            },
+          )}`,
+          icono: "repetir",
+          tono: "acento",
+        });
+        alTerminar({ ok: true });
+      });
+    },
+    [opciones, piso],
+  );
+
+  return {
+    activa,
+    setActiva,
+    opciones,
+    setOpciones,
+    /** Lo que falta para poder pedirla (null: lista). */
+    falta: activa ? faltaEnOpciones(opciones) : null,
+    /** ¿Este tipo se puede pedir así? (con «Pide foto», solo los que se cierran en un paso). */
+    admite: (t: TipoPendiente) => seRepiteTipo(t) && (!opciones.exigeFoto || puedeExigirFoto(t)),
+    crear,
+    guardando,
+  };
+}
+
+const HASTA: { valor: HastaSerie; texto: string }[] = [
+  { valor: "alta", texto: "Hasta el alta" },
+  { valor: "veces", texto: "Unas veces" },
+  { valor: "fecha", texto: "Hasta una fecha" },
+];
+
+function Pastilla({
+  activo,
+  onClick,
+  children,
+  deshabilitado,
+  ...datos
+}: {
+  activo: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  deshabilitado?: boolean;
+  [k: `data-${string}`]: string | undefined;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={activo}
+      disabled={deshabilitado}
+      onClick={onClick}
+      {...datos}
+      className={clases(
+        "boton-resorte inline-flex h-9 items-center rounded-full px-3.5 text-subencabezado disabled:opacity-50",
+        activo ? "bg-acento-solido font-semibold text-sobre-acento" : "bg-superficie text-texto",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Mañana (AAAA-MM-DD) en el reloj del aparato: solo el valor inicial del selector de fecha. */
+function mananaLocal(): string {
+  const d = new Date(Date.now() + 86_400_000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** El interruptor «Se repite» y, encendido, sus opciones (todo de un toque). */
+export function OpcionesSeRepite({
+  serie,
+  deshabilitado,
+}: {
+  serie: ReturnType<typeof useSerieNueva>;
+  deshabilitado?: boolean;
+}) {
+  const o = serie.opciones;
+  const cambiar = (c: Partial<OpcionesSerie>) => serie.setOpciones({ ...o, ...c });
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl bg-superficie px-3.5 py-3" data-se-repite="">
+      <Interruptor
+        etiqueta="Se repite"
+        descripcion={serie.activa ? undefined : "Curación diaria, glucemia cada turno…"}
+        checked={serie.activa}
+        disabled={deshabilitado}
+        onChange={(e) => serie.setActiva(e.currentTarget.checked)}
+        data-interruptor-se-repite=""
+      />
+      {serie.activa ? (
+        <>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Cada cuánto">
+            {FRECUENCIAS.map((f) => (
+              <Pastilla
+                key={f}
+                activo={o.frecuencia === f}
+                deshabilitado={deshabilitado}
+                onClick={() => cambiar({ frecuencia: f })}
+                data-frecuencia={f}
+              >
+                {ETIQUETA_FRECUENCIA[f]}
+              </Pastilla>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Hasta cuándo">
+            {HASTA.map((h) => (
+              <Pastilla
+                key={h.valor}
+                activo={o.hasta === h.valor}
+                deshabilitado={deshabilitado}
+                onClick={() =>
+                  cambiar({
+                    hasta: h.valor,
+                    veces: h.valor === "veces" ? (o.veces ?? 3) : o.veces,
+                    hastaFecha:
+                      h.valor === "fecha" ? (o.hastaFecha ?? mananaLocal()) : o.hastaFecha,
+                  })
+                }
+                data-hasta={h.valor}
+              >
+                {h.texto}
+              </Pastilla>
+            ))}
+          </div>
+          {o.hasta === "veces" ? (
+            <div className="flex items-center gap-3 px-1">
+              <button
+                type="button"
+                aria-label="Una vez menos"
+                disabled={deshabilitado || (o.veces ?? 1) <= 1}
+                onClick={() => cambiar({ veces: Math.max(1, (o.veces ?? 1) - 1) })}
+                className="boton-resorte inline-flex size-9 items-center justify-center rounded-full bg-relleno text-texto disabled:opacity-40"
+              >
+                −
+              </button>
+              <span
+                className="min-w-16 text-center text-subencabezado font-semibold"
+                data-veces={o.veces ?? 1}
+              >
+                {o.veces === 1 ? "1 vez" : `${o.veces ?? 1} veces`}
+              </span>
+              <button
+                type="button"
+                aria-label="Una vez más"
+                disabled={deshabilitado || (o.veces ?? 1) >= 60}
+                onClick={() => cambiar({ veces: Math.min(60, (o.veces ?? 1) + 1) })}
+                className="boton-resorte inline-flex size-9 items-center justify-center rounded-full bg-relleno text-texto disabled:opacity-40"
+              >
+                +
+              </button>
+            </div>
+          ) : null}
+          {o.hasta === "fecha" ? (
+            <label className="flex items-center gap-3 px-1 text-subencabezado text-texto">
+              Termina el
+              <input
+                type="date"
+                value={o.hastaFecha ?? ""}
+                disabled={deshabilitado}
+                onChange={(e) => cambiar({ hastaFecha: e.target.value || null })}
+                className="h-9 rounded-lg bg-relleno px-2 text-subencabezado text-texto"
+                data-hasta-fecha=""
+              />
+            </label>
+          ) : null}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={o.exigeFoto}
+            disabled={deshabilitado}
+            onClick={() => cambiar({ exigeFoto: !o.exigeFoto })}
+            data-pide-foto-serie=""
+            className={clases(
+              "boton-resorte inline-flex h-9 items-center gap-1.5 self-start rounded-full px-3.5 text-subencabezado disabled:opacity-50",
+              o.exigeFoto ? "bg-acento-suave font-semibold text-acento" : "bg-relleno text-texto",
+            )}
+          >
+            <Icono nombre="camara" tamano={15} grosor={2.2} />
+            Pide foto en cada vuelta
+          </button>
+          <p className="px-1 text-pie text-texto-secundario">
+            {o.exigeFoto
+              ? "Curación, transfusión o un pendiente escrito: no se marca hecha sin su foto."
+              : "Si no se hace en su periodo, queda como no realizada y sale la siguiente."}
+          </p>
+          {serie.falta ? <p className="px-1 text-pie text-rojo">{serie.falta}</p> : null}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+// ── Las series del piso (marcas del pase y de la ficha, tablero del jefe) ─────────
+
+interface ValorSeries {
+  lista: ResumenSerie[] | null;
+  porEstancia: ReadonlyMap<string, ResumenSerie[]>;
+}
+const Contexto = createContext<ValorSeries>({ lista: null, porEstancia: new Map() });
+
+export const useSeriesDelPiso = () => useContext(Contexto);
+const NINGUNA: ResumenSerie[] = [];
+export const useSeriesDe = (estanciaId: string) =>
+  useContext(Contexto).porEstancia.get(estanciaId) ?? NINGUNA;
+
+const huella = (l: ResumenSerie[] | null) =>
+  l
+    ? l
+        .map(
+          (s) =>
+            `${s.id}:${s.estado}:${s.vueltas}:${s.omisiones}:${s.racha}:${s.vigente?.numero ?? 0}`,
+        )
+        .join("|")
+    : "";
+
+export function ProveedorSeries({
+  inicial,
+  vigilar,
+  children,
+}: {
+  /** Lo que leyó el servidor con la pantalla (undefined: se lee al montar). */
+  inicial?: ResumenSerie[] | null;
+  vigilar: boolean;
+  children: ReactNode;
+}) {
+  const [lista, setLista] = useState<ResumenSerie[] | null>(inicial ?? null);
+  const [previo, setPrevio] = useState(inicial);
+  if (inicial !== previo) {
+    setPrevio(inicial);
+    if (inicial) setLista(inicial);
+  }
+  const actual = useRef(huella(lista));
+  useEffect(() => {
+    actual.current = huella(lista);
+  }, [lista]);
+  const sinInicial = !inicial;
+  useEffect(() => {
+    if (!vigilar) return;
+    let vigente = true;
+    let leyendo = false;
+    const leer = async () => {
+      if (leyendo) return;
+      leyendo = true;
+      const l = await seriesDelPisoAccion().catch(() => null);
+      leyendo = false;
+      if (!vigente || !l || huella(l) === actual.current) return;
+      setLista(l);
+    };
+    const rafaga = crearRafaga(() => void leer(), 1_000, 3_000);
+    const quitar = suscribirEnVivo(
+      { alAviso: () => rafaga.avisar(), alEstado: () => undefined },
+      transporteDeSiempre,
+    );
+    const alVolver = () => {
+      if (document.visibilityState === "visible") void leer();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    if (sinInicial) void leer();
+    return () => {
+      vigente = false;
+      quitar();
+      rafaga.cancelar();
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, [vigilar, sinInicial]);
+  const valor = useMemo<ValorSeries>(() => {
+    const m = new Map<string, ResumenSerie[]>();
+    for (const s of lista ?? []) m.set(s.estancia_id, [...(m.get(s.estancia_id) ?? []), s]);
+    return { lista, porEstancia: m };
+  }, [lista]);
+  return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
+}
+
+/**
+ * La marca discreta de un paciente: «Curación · no se hizo ayer · 3 omisiones». Solo las series
+ * con alguna omisión; nada si todo va al día.
+ */
+export function MarcaOmisiones({
+  estanciaId,
+  className,
+}: {
+  estanciaId: string;
+  className?: string;
+}) {
+  const series = useSeriesDe(estanciaId).filter((s) => s.omisiones > 0);
+  if (series.length === 0) return null;
+  return (
+    <span className={clases("flex flex-col gap-0.5", className)} data-marca-omisiones="">
+      {series.map((s) => (
+        <span
+          key={s.id}
+          className="inline-flex items-center gap-1.5 text-pie text-texto-secundario"
+        >
+          <Icono
+            nombre="repetir"
+            tamano={13}
+            grosor={2.2}
+            className="shrink-0 text-naranja-texto"
+          />
+          <span className="min-w-0 truncate">
+            <span className="font-medium text-texto">{s.nombre}</span> · {marcaDeOmisiones(s)}
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// ── Ficha: la tira y los controles ───────────────────────────────────────────────
+
+const PUNTO: Record<string, string> = {
+  hecha: "bg-verde",
+  no_realizada: "bg-naranja",
+  cancelada: "bg-relleno-fuerte",
+  terminada: "bg-relleno-fuerte",
+};
+
+function quienYCuando(v: VueltaDeSerie): string {
+  if (v.resultado === null) return `vigente hasta ${fechaCorta(v.hasta)} ${hora(v.hasta)}`;
+  const motivo = textoMotivo(v.motivo);
+  if (v.resultado === "no_realizada")
+    return motivo ? `no se hizo · ${motivo}` : "no se hizo en su periodo";
+  const por = v.por?.nombre ? ` · ${v.por.nombre}` : "";
+  return v.cerrada_en ? `${fechaCorta(v.cerrada_en)} ${hora(v.cerrada_en)}${por}` : por.slice(3);
+}
+
+/** «Se repite»: la sección de la ficha con cada serie del paciente. */
+export function SeccionSeries({ estanciaId, version }: { estanciaId: string; version: string }) {
+  const piso = usePiso();
+  const [series, setSeries] = useState<ResumenSerie[] | null>(null);
+  const [vuelta, setVuelta] = useState(0);
+  const [visor, setVisor] = useState<{ fotos: Adjunto[]; id: string } | null>(null);
+  const [cambio, setCambio] = useState<ResumenSerie | null>(null);
+  const [verTerminadas, setVerTerminadas] = useState(false);
+  useEffect(() => {
+    let vigente = true;
+    void seriesDeEstanciaAccion(estanciaId)
+      .catch(() => null)
+      .then((l) => {
+        if (vigente && l) setSeries(l);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [estanciaId, version, vuelta]);
+  if (!series || series.length === 0) return null;
+  const vivas = series.filter((s) => s.estado !== "terminada");
+  const terminadas = series.filter((s) => s.estado === "terminada");
+  const mostrar = verTerminadas ? series : vivas;
+  return (
+    <>
+      <Lista titulo={`Se repite · ${vivas.length}`}>
+        {mostrar.map((s) => {
+          const tira = s.tira ?? [];
+          const fotos = tira.flatMap((v) => v.fotos ?? []);
+          const marca = marcaDeOmisiones(s);
+          return (
+            <li
+              key={s.id}
+              className="flex flex-col gap-2 px-4 py-3"
+              data-serie={s.id}
+              data-serie-estado={s.estado}
+            >
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-acento-suave text-acento">
+                  <Icono nombre="repetir" tamano={16} grosor={2.2} />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-cuerpo text-texto">{s.nombre}</span>
+                  <span className="text-pie text-texto-secundario">
+                    {[
+                      ETIQUETA_FRECUENCIA[s.frecuencia],
+                      textoHasta(s),
+                      s.exige_foto ? "con foto" : null,
+                      s.asignada_a ? `para ${s.asignada_a.nombre}` : null,
+                      s.estado === "pausada" ? "en pausa" : null,
+                      s.estado === "terminada" ? "terminó" : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  {marca ? (
+                    <span
+                      className="text-pie font-medium text-naranja-texto"
+                      data-omisiones={s.omisiones}
+                    >
+                      {marca}
+                    </span>
+                  ) : null}
+                </span>
+                {s.estado !== "terminada" ? (
+                  <button
+                    type="button"
+                    onClick={() => setCambio(s)}
+                    aria-label={`Opciones de «${s.nombre}»`}
+                    className="boton-resorte inline-flex h-8 items-center rounded-full px-3 text-subencabezado text-acento"
+                    data-opciones-serie=""
+                  >
+                    Cambiar
+                  </button>
+                ) : null}
+              </div>
+              {tira.length ? (
+                <ol className="flex flex-col gap-1 pl-10" aria-label="Vueltas">
+                  {[...tira]
+                    .reverse()
+                    .slice(0, 7)
+                    .map((v) => (
+                      <li
+                        key={v.numero}
+                        className="flex items-center gap-2 text-pie text-texto-secundario"
+                        data-vuelta={v.numero}
+                        data-resultado={v.resultado ?? "vigente"}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={clases(
+                            "size-2 shrink-0 rounded-full",
+                            v.resultado ? PUNTO[v.resultado] : "bg-acento-solido",
+                          )}
+                        />
+                        <span className="w-14 shrink-0 text-texto">{fechaCorta(v.desde)}</span>
+                        <span className="min-w-0 flex-1 truncate">
+                          <span className="text-texto">
+                            {v.resultado ? TEXTO_RESULTADO[v.resultado] : "Vigente"}
+                          </span>{" "}
+                          · {quienYCuando(v)}
+                        </span>
+                        {v.fotos?.length ? (
+                          <button
+                            type="button"
+                            onClick={() => setVisor({ fotos, id: v.fotos[0].id })}
+                            className="inline-flex shrink-0 items-center gap-1 text-acento"
+                            aria-label={`Ver la foto de la vuelta ${v.numero}`}
+                          >
+                            <Icono nombre="camara" tamano={14} grosor={2.2} />
+                            {v.fotos.length}
+                          </button>
+                        ) : null}
+                      </li>
+                    ))}
+                </ol>
+              ) : null}
+            </li>
+          );
+        })}
+      </Lista>
+      {terminadas.length ? (
+        <button
+          type="button"
+          onClick={() => setVerTerminadas((v) => !v)}
+          className="-mt-2 self-start px-4 text-pie text-acento"
+        >
+          {verTerminadas
+            ? "Ocultar las que terminaron"
+            : `Ver las que terminaron · ${terminadas.length}`}
+        </button>
+      ) : null}
+      <VisorAdjuntos
+        adjuntos={visor?.fotos ?? []}
+        abierto={visor?.id ?? null}
+        alCerrar={() => setVisor(null)}
+        alCambiar={(id) => setVisor((v) => (v ? { ...v, id } : v))}
+        esJefe={piso.esJefe}
+        alAnular={() => {
+          setVisor(null);
+          setVuelta((x) => x + 1);
+        }}
+      />
+      <CambiarSerie
+        serie={cambio}
+        alCerrar={() => setCambio(null)}
+        alCambiar={() => {
+          setCambio(null);
+          setVuelta((x) => x + 1);
+        }}
+      />
+    </>
+  );
+}
+
+/** Pausar, reanudar, cambiar la frecuencia o terminar (queda quién y cuándo). */
+function CambiarSerie({
+  serie,
+  alCerrar,
+  alCambiar,
+}: {
+  serie: ResumenSerie | null;
+  alCerrar: () => void;
+  alCambiar: () => void;
+}) {
+  const piso = usePiso();
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, iniciar] = useTransition();
+  const [de, setDe] = useState<string | null>(null);
+  const clave = useRef("");
+  if ((serie?.id ?? null) !== de) {
+    setDe(serie?.id ?? null);
+    setError(null);
+  }
+  useEffect(() => {
+    if (serie) clave.current = crypto.randomUUID();
+  }, [serie]);
+  function hacer(
+    accion: "pausar" | "reanudar" | "frecuencia" | "terminar",
+    frecuencia: FrecuenciaSerie | null = null,
+  ) {
+    if (!serie) return;
+    iniciar(async () => {
+      const r = await cambiarSerieAccion(
+        serie.id,
+        accion,
+        frecuencia,
+        clave.current || crypto.randomUUID(),
+      );
+      if (!r.ok) {
+        if (r.sesionVencida) piso.revisar(r);
+        setError(r.error);
+        return;
+      }
+      piso.avisar({
+        titulo:
+          accion === "pausar"
+            ? "Serie en pausa"
+            : accion === "reanudar"
+              ? "Serie reanudada"
+              : accion === "terminar"
+                ? "Serie terminada"
+                : `Ahora ${ETIQUETA_FRECUENCIA[frecuencia!].toLowerCase()}`,
+        mensaje:
+          accion === "frecuencia"
+            ? `${serie.nombre} · a partir de la siguiente vuelta`
+            : serie.nombre,
+        icono: "repetir",
+        tono: "acento",
+      });
+      alCambiar();
+    });
+  }
+  return (
+    <Modal
+      abierto={serie !== null}
+      alCerrar={alCerrar}
+      titulo={serie?.nombre ?? ""}
+      descripcion={
+        serie ? `${ETIQUETA_FRECUENCIA[serie.frecuencia]} · ${textoHasta(serie)}` : undefined
+      }
+      tamano="chico"
+      acciones={
+        <Boton variante="gris" onClick={alCerrar} disabled={guardando}>
+          Cerrar
+        </Boton>
+      }
+    >
+      {serie ? (
+        <div className="flex flex-col gap-4 pb-1" data-cambiar-serie="">
+          <div className="flex flex-col gap-2">
+            <p className="px-1 text-pie text-texto-secundario">
+              Cada cuánto (aplica desde la siguiente vuelta)
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {FRECUENCIAS.map((f) => (
+                <Pastilla
+                  key={f}
+                  activo={serie.frecuencia === f}
+                  deshabilitado={guardando}
+                  onClick={() => (f === serie.frecuencia ? undefined : hacer("frecuencia", f))}
+                  data-cambiar-frecuencia={f}
+                >
+                  {ETIQUETA_FRECUENCIA[f]}
+                </Pastilla>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {serie.estado === "pausada" ? (
+              <Boton onClick={() => hacer("reanudar")} cargando={guardando} data-reanudar-serie="">
+                Reanudar
+              </Boton>
+            ) : (
+              <Boton
+                variante="gris"
+                onClick={() => hacer("pausar")}
+                cargando={guardando}
+                data-pausar-serie=""
+              >
+                Pausar
+              </Boton>
+            )}
+            <Boton
+              variante="gris"
+              onClick={() => hacer("terminar")}
+              cargando={guardando}
+              data-terminar-serie=""
+            >
+              <span className="text-rojo">Terminar</span>
+            </Boton>
+          </div>
+          <p className="px-1 text-pie text-texto-secundario">
+            En pausa no salen vueltas ni cuentan omisiones. Al egreso termina sola.
+          </p>
+          {error ? (
+            <p role="alert" className="px-1 text-pie text-rojo">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </Modal>
+  );
+}
+
+// ── Tablero del jefe ─────────────────────────────────────────────────────────────
+
+/** Omisiones de las series del piso: cuántas y en qué camas (sin rehacer el tablero). */
+export function ResumenSeriesJefe({
+  alAbrir,
+  className,
+}: {
+  alAbrir?: (estanciaId: string) => void;
+  className?: string;
+}) {
+  const { lista } = useSeriesDelPiso();
+  if (!lista || lista.length === 0) return null;
+  const conOmision = lista.filter((s) => s.racha > 0);
+  const omisiones = lista.reduce((n, s) => n + s.omisiones, 0);
+  return (
+    <section className={clases("flex flex-col gap-2", className)} data-series-jefe="">
+      <h3 className="flex items-center gap-2 text-subencabezado font-semibold text-texto">
+        <Icono nombre="repetir" tamano={16} grosor={2.2} className="text-acento" />
+        Se repiten · {lista.length}
+      </h3>
+      <p className="text-pie text-texto-secundario">
+        {conOmision.length
+          ? `${conOmision.length === 1 ? "1 no se hizo" : `${conOmision.length} no se hicieron`} en su último periodo · ${omisiones} ${omisiones === 1 ? "omisión" : "omisiones"} en total`
+          : "Todas al día"}
+      </p>
+      {conOmision.length ? (
+        <ul className="flex flex-col gap-1">
+          {conOmision.map((s) => (
+            <li key={s.id}>
+              <button
+                type="button"
+                disabled={!alAbrir}
+                onClick={() => alAbrir?.(s.estancia_id)}
+                className="flex w-full items-center gap-2 text-left text-pie"
+                data-serie-omitida={s.cama ?? ""}
+              >
+                <span className="w-12 shrink-0 font-semibold text-texto">{s.cama ?? "—"}</span>
+                <span className="min-w-0 flex-1 truncate text-texto-secundario">
+                  {s.nombre} · {marcaDeOmisiones(s)}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+/** En el tablero del jefe (fuera del marco del piso): lee por su cuenta y abre la ficha. */
+export function SeriesDelTablero() {
+  const router = useRouter();
+  return (
+    <ProveedorSeries vigilar>
+      <ResumenSeriesJefe
+        className="px-4 pt-2.5 pb-3 shadow-[inset_0_0.5px_0_var(--color-separador)] md:px-3.5"
+        alAbrir={(e) => router.push(`/censo?paciente=${encodeURIComponent(e)}`)}
+      />
+    </ProveedorSeries>
+  );
+}

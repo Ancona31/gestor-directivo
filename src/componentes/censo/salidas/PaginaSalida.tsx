@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { EstadoVacio, clasesBoton } from "@/componentes/ui";
 import {
@@ -285,7 +286,7 @@ async function Cuerpo({
       : null,
     // Ángel, 4 dic: «Ya puede irse» con pendientes vivos los muestra en lugar de guardarse.
     pendientesVivos: f.pendientes.flatMap((x, i) =>
-      PENDIENTES_PROTOCOLO.includes(x.tipo)
+      PENDIENTES_PROTOCOLO.includes(x.tipo) || marcaDeSerie(x.datos)
         ? []
         : [f.pendientesTexto[i] ?? x.descripcion ?? x.tipo],
     ),
@@ -390,12 +391,20 @@ async function Cuerpo({
             diagnostico: p.diagnostico,
             unidadesDestino: censo.config.unidades_destino,
             ingresoEn: f.ingreso_en,
-            pendientes: f.pendientes.map((x, i) => ({
-              id: x.id,
-              texto: f.pendientesTexto[i] ?? x.descripcion ?? x.tipo,
-              protocolo: PENDIENTES_PROTOCOLO.includes(x.tipo),
-              prioritario: !!x.prioritario,
-            })),
+            // La vuelta de un pendiente que se repite (0599) no se decide: termina con el egreso
+            // (salvo que el jefe la haya marcado prioritaria, que sigue mandando).
+            pendientes: f.pendientes.flatMap((x, i) =>
+              marcaDeSerie(x.datos) && !x.prioritario
+                ? []
+                : [
+                    {
+                      id: x.id,
+                      texto: f.pendientesTexto[i] ?? x.descripcion ?? x.tipo,
+                      protocolo: PENDIENTES_PROTOCOLO.includes(x.tipo),
+                      prioritario: !!x.prioritario,
+                    },
+                  ],
+            ),
             protocoloPendiente: protocoloPendiente(f),
             tipoInicial,
             // Pasa a otro servicio: el del manejo conjunto si lo hay; su cama de ahora.

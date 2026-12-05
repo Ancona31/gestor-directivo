@@ -65,6 +65,8 @@ export interface PendienteDeHoja {
   paciente?: string;
   asignacion?: AsignacionPendiente | null;
   prioritario?: boolean;
+  /** Vuelta de una serie que pide foto (0599): «Hecho» espera la foto. */
+  exigeFoto?: boolean;
 }
 
 /** «Solicitud impresa · folio 000012 · R2 Tun · desde hace 3 h». */
@@ -344,7 +346,9 @@ export function HojaOtro({
   }
   const subiendo = subida.fase === "preparando" || subida.fase === "subiendo";
   // Sin nota también se cierra; una frase a medias («No fue posible: …») se completa primero.
-  const listo = !nota.trim().endsWith(":");
+  // La vuelta de una serie que pide foto (0599), solo con la foto guardada.
+  const faltaFoto = Boolean(abierta?.exigeFoto) && !conFoto;
+  const listo = !nota.trim().endsWith(":") && !faltaFoto;
 
   async function guardarFoto(recortada: Blob) {
     if (!abierta) return;
@@ -444,10 +448,17 @@ export function HojaOtro({
               ? "Guardando la foto…"
               : conFoto
                 ? "Foto guardada"
-                : "Agregar foto como evidencia"}
+                : abierta?.exigeFoto
+                  ? "Tomar la foto de hoy"
+                  : "Agregar foto como evidencia"}
           </button>
-          <p className="px-1 text-pie text-texto-secundario">
-            Si quieres, deja una nota corta o una foto: la verá quien lo pidió.
+          <p
+            className="px-1 text-pie text-texto-secundario"
+            data-pide-foto={faltaFoto ? "" : undefined}
+          >
+            {abierta?.exigeFoto
+              ? "Se repite y pide foto en cada vuelta: queda en orden en la ficha."
+              : "Si quieres, deja una nota corta o una foto: la verá quien lo pidió."}
           </p>
           {error ? (
             <Aviso tono="error" anunciar="urgente">

@@ -1,5 +1,6 @@
 "use client";
 
+import { textoSeRepite } from "@/lib/dominio/pendientes-recurrentes";
 import { useMemo, useState } from "react";
 import { clases, ControlSegmentado, EnlaceTransicion, Icono, Pantalla } from "@/componentes/ui";
 import { TextoCama } from "@/componentes/censo/TextoCama";
@@ -435,6 +436,7 @@ function Renglon({
         <p className="text-pie text-texto-secundario tabular-nums">
           {textoQuienPidio(p, lista.zona)}
           {p.delJefe ? " · del jefe" : ""}
+          {p.serie ? ` · ${textoSeRepite(p.serie.frecuencia)}` : ""}
         </p>
         {tiempo ? (
           <p

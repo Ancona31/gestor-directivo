@@ -115,9 +115,18 @@ export function TarjetaModal({
 
   useLayoutEffect(() => {
     const d = dialogo.current;
+    // Al día desde aquí (no en el efecto de abajo): el alReposo de la salida lo consulta y puede
+    // llegar antes de que corran los efectos.
+    abiertoRef.current = abierto;
     if (!d || !montado) return;
     const r = obtener();
-    if (abierto && !d.open) {
+    if (abierto && d.open && d.inert) {
+      // Se pidió abrir otra vez A MEDIA SALIDA (p. ej. al volver del recorte de una foto justo
+      // después de cerrarse): la salida se interrumpe y la tarjeta regresa desde donde va. Antes
+      // la salida terminaba y cerraba el <dialog> con `abierto` en true (como en Hoja, t2).
+      d.inert = false;
+      r.ir(1, RESORTES.modal);
+    } else if (abierto && !d.open) {
       d.inert = false;
       d.showModal();
       r.fijar(0);
@@ -129,6 +138,7 @@ export function TarjetaModal({
       r.ir(0, {
         ...RESORTES.modalCierre,
         alReposo: () => {
+          if (abiertoRef.current) return;
           if (d.open) d.close();
           setMontado(false);
         },
