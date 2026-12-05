@@ -6,7 +6,7 @@ import { clienteServidor } from "@/lib/datos/servidor";
 import { clientePrivilegiado } from "./cliente";
 
 /**
- * PIN de la cuenta del jefe (0594) con la clave de servicio. Ninguna función recibe ids: cada
+ * PIN de la cuenta del jefe (0597) con la clave de servicio. Ninguna función recibe ids: cada
  * una PRIMERO comprueba la sesión del navegador (JWT verificado por Supabase: cuenta no anónima,
  * abierta con contraseña, con su session_id) y solo entonces llama a la base con el usuario y la
  * sesión de Auth de ese JWT. La base vuelve a comprobar que esa cuenta está ligada a una persona

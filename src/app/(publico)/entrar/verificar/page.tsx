@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 
 /**
  * Segundo factor de cada entrada del jefe: su huella o cara (0082) o, si lo creó, su PIN de 4
- * números (0594). Solo llega aquí quien ya puso su contraseña.
+ * números (0597). Solo llega aquí quien ya puso su contraseña.
  */
 export default function PaginaVerificar({ searchParams }: PageProps<"/entrar/verificar">) {
   return (

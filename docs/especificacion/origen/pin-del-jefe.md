@@ -1,7 +1,7 @@
 # PIN del jefe (5 dic 2026)
 
 Lo que Ángel pidió el 5 de diciembre al usar la jefatura en la computadora, y cómo quedó. Construido
-en la migración 0594 (`supabase/migrations/0594_pin_del_jefe.sql`).
+en la migración 0597 (`supabase/migrations/0597_pin_del_jefe.sql`).
 Reporte: `docs/estado/reportes/v2-pin-del-jefe.md`.
 
 ## Lo que dijo

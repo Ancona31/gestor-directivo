@@ -1,4 +1,4 @@
--- 0594 · PIN del jefe (5 dic 2026). Origen: docs/especificacion/origen/pin-del-jefe.md.
+-- 0597 · PIN del jefe (5 dic 2026). Origen: docs/especificacion/origen/pin-del-jefe.md.
 --
 -- Ángel: «para cuando estoy en la computadora, necesito el PIN del jefe» y «si bloqueo el PIN, debe
 -- haber alguna forma de restablecerlo para mí. No me vas a dejar fuera nomás porque un pendejo se

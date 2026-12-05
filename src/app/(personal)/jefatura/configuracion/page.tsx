@@ -205,7 +205,7 @@ async function Contenido() {
   ];
 
   // Apariencia del propio jefe (0130): su tema, no el del servicio. Y su PIN de la computadora
-  // (0594), si entró con su cuenta y contraseña.
+  // (0597), si entró con su cuenta y contraseña.
   const cuenta: Opcion[] = [
     ...(pin
       ? [

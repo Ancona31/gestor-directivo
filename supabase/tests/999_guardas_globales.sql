@@ -523,7 +523,7 @@ begin
     ('app.sesion_auth_id()', '{authenticated,service_role}'),
     ('app.fn_estado_cuenta()', '{authenticated}'),
     ('app.marcar_segundo_factor(uuid, uuid)', '{service_role}'),
-    -- PIN del jefe (0594): solo el servidor, tras comprobar la sesión con contraseña.
+    -- PIN del jefe (0597): solo el servidor, tras comprobar la sesión con contraseña.
     ('app.pin_cuenta_estado(uuid, uuid, bytea)', '{service_role}'),
     ('app.pin_cuenta_verificar(uuid, uuid, bytea, text, text)', '{service_role}'),
     ('app.pin_cuenta_definir(uuid, uuid, text)', '{service_role}'),

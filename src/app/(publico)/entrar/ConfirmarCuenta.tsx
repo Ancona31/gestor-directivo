@@ -15,7 +15,7 @@ import {
 } from "@/lib/servidor/passkeys";
 import { entrarConPinJefe } from "@/lib/servidor/pin-jefe";
 
-/** Lo que la página sabe del PIN de la cuenta (0594) al pintar. */
+/** Lo que la página sabe del PIN de la cuenta (0597) al pintar. */
 export interface PinDeLaCuenta {
   tiene: boolean;
   bloqueo: BloqueoPin | null;
@@ -25,7 +25,7 @@ export interface PinDeLaCuenta {
 
 /**
  * Segundo factor del jefe: registrar (la primera vez) o confirmar con su huella o cara (passkey,
- * o el teléfono por QR en una computadora sin passkey propia) o con su PIN de 4 números (0594).
+ * o el teléfono por QR en una computadora sin passkey propia) o con su PIN de 4 números (0597).
  * El PIN bloqueado nunca quita la passkey: la pantalla lo dice y el botón sigue ahí.
  */
 export function ConfirmarCuenta({

@@ -42,7 +42,7 @@ const NO_SIRVE = "No se pudo confirmar. Vuelve a intentarlo.";
 const NO_CON_PIN = "Para registrar otra huella o cara, primero confirma con la que ya tienes.";
 
 /**
- * ¿Esta sesión se verificó con el PIN de la cuenta (0594)? Entonces no registra otra passkey:
+ * ¿Esta sesión se verificó con el PIN de la cuenta (0597)? Entonces no registra otra passkey:
  * con el PIN no se consigue lo que solo da la passkey (cambiar el PIN, otra passkey).
  */
 async function verificadaConPin(cliente: Awaited<ReturnType<typeof clienteServidor>>) {

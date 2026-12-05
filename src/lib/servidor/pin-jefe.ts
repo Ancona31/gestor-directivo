@@ -14,7 +14,7 @@ import {
 } from "@/lib/servidor/privilegiado/pin-cuenta";
 
 /**
- * PIN de la cuenta del jefe (0594): entrar con él en vez de la passkey, y crearlo, cambiarlo,
+ * PIN de la cuenta del jefe (0597): entrar con él en vez de la passkey, y crearlo, cambiarlo,
  * quitarlo o desbloquearlo (esto último solo con la sesión verificada con passkey). Cada acción
  * comprueba la sesión en src/lib/servidor/privilegiado/pin-cuenta.ts antes de usar la clave.
  */

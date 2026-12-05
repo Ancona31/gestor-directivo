@@ -1,7 +1,7 @@
 # v2 · PIN del jefe
 
-Rama local `v2-pin-del-jefe`, desde `origin/foundation`. Migración **0594**
-(`supabase/migrations/0594_pin_del_jefe.sql`); no se editó ninguna anterior. Lo que pidió Ángel
+Rama local `v2-pin-del-jefe`, desde `origin/foundation`. Migración **0597**
+(`supabase/migrations/0597_pin_del_jefe.sql`); no se editó ninguna anterior. Lo que pidió Ángel
 (5 dic) y su origen en `docs/especificacion/origen/pin-del-jefe.md`. Sin push. Solo datos ficticios.
 
 > «Para cuando estoy en la computadora, necesito el PIN del jefe.» · «No me vas a dejar fuera nomás
@@ -91,7 +91,7 @@ páginas), `src/lib/servidor/confirmar-con.ts` (cookie del último método), `sr
 
 ## Pruebas
 
-- SQL `supabase/tests/594_pin_del_jefe.sql`: dos unidades; nadie de la app ejecuta las funciones ni
+- SQL `supabase/tests/597_pin_del_jefe.sql`: dos unidades; nadie de la app ejecuta las funciones ni
   lee las tablas; crear el PIN exige passkey (con PIN no); bcrypt; sin contraseña no hay PIN
   (anónimo, cuenta sin ligar, sin sesión, equipo inválido, sesión de otra cuenta); PIN correcto →
   `app.jefe()` en esa sesión y no en otra; 5 fallos → bloqueado (ni el correcto pasa), otro equipo

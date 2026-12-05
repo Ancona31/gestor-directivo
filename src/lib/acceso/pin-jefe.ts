@@ -1,7 +1,7 @@
 import { paredEnZona } from "@/lib/dominio/fechas";
 
 /**
- * Reglas puras del PIN de la cuenta del jefe (0594): qué decir en la pantalla de confirmación y
+ * Reglas puras del PIN de la cuenta del jefe (0597): qué decir en la pantalla de confirmación y
  * en el aviso de intentos. Lo que decide de verdad (conteo, bloqueo, segundo factor) está en la
  * base; aquí solo el texto.
  */

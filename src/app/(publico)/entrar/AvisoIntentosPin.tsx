@@ -8,7 +8,7 @@ import { RUTA_MI_PIN } from "@/lib/acceso/rutas-acceso";
 import { desbloquearPinJefe, verAvisoPinJefe } from "@/lib/servidor/pin-jefe";
 
 /**
- * Tras confirmar con passkey (0594): alguien intentó el PIN de la cuenta. Desbloquearlo al
+ * Tras confirmar con passkey (0597): alguien intentó el PIN de la cuenta. Desbloquearlo al
  * instante, cambiarlo o seguir. La passkey ya entró: nada de esto lo deja fuera.
  */
 export function AvisoIntentosPin({

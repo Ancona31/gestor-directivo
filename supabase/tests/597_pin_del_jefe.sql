@@ -1,4 +1,4 @@
--- Pruebas de 0594 (PIN del jefe, 5 dic).
+-- Pruebas de 0597 (PIN del jefe, 5 dic).
 -- 1. Crear el PIN exige la sesión verificada CON PASSKEY (no con PIN); se guarda solo como bcrypt.
 -- 2. El PIN no sirve sin una cuenta con contraseña (dispositivo anónimo, cuenta sin ligar, sin
 --    sesión de Auth, equipo inválido), y nadie de la app ejecuta las funciones ni lee las tablas.

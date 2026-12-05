@@ -10,7 +10,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// PIN del jefe (0594): Ángel, 5 dic, «para cuando estoy en la computadora, necesito el PIN del
+// PIN del jefe (0597): Ángel, 5 dic, «para cuando estoy en la computadora, necesito el PIN del
 // jefe» y «no me vas a dejar fuera nomás porque un pendejo se quiere entrar a mi computadora y me
 // bloquee». El teléfono (passkey por QR) lo representa el autenticador virtual de Chromium.
 // Datos ficticios.

@@ -6,7 +6,7 @@ import {
 import type { IntentoPin } from "@/lib/acceso/pin-jefe";
 
 /**
- * Lecturas del PIN de la cuenta del jefe para las páginas del servidor (0594). Igual que las
+ * Lecturas del PIN de la cuenta del jefe para las páginas del servidor (0597). Igual que las
  * acciones, comprueban la sesión del navegador antes de usar la clave de servicio; si la base
  * no contesta, la pantalla sigue con la passkey.
  */

@@ -8,7 +8,7 @@ import { MiPin } from "./MiPin";
 export const metadata: Metadata = { title: "PIN de la computadora · Jefatura" };
 
 /**
- * PIN de la cuenta del jefe (0594): crearlo, cambiarlo o quitarlo, ver quién lo intentó y
+ * PIN de la cuenta del jefe (0597): crearlo, cambiarlo o quitarlo, ver quién lo intentó y
  * desbloquearlo. Todo eso pide la sesión confirmada con passkey (huella, cara o el teléfono por
  * QR); confirmada con el PIN, la pantalla ofrece confirmar con la passkey aquí mismo.
  */
