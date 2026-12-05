@@ -46,7 +46,7 @@ async function huellaEquipo(crear: boolean): Promise<string | null> {
     valor = randomBytes(32).toString("base64url");
     almacen.set(COOKIE_EQUIPO, valor, {
       httpOnly: true,
-      sameSite: "strict",
+      sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
       path: "/",
       maxAge: COOKIE_EQUIPO_SEGUNDOS,
