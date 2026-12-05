@@ -21,8 +21,10 @@ import type {
   EntradaBateria,
   FotosDePendiente,
   HistorialPendientes,
+  LabAbierto,
   LabPersonalizado,
   ModalidadEstudio,
+  PendienteDeLaCaptura,
   SugerenciaLaboratorio,
 } from "@/lib/dominio/censo";
 import {
@@ -115,14 +117,31 @@ export async function capturarBateriaAccion(
   estanciaId: string,
   entrada: EntradaBateria,
   clave: string,
-): Promise<Resultado<{ bateriaId: string; repetido: boolean }>> {
+  /** El pendiente que se recaba (0593): la base lo busca en el servicio de la sesión. */
+  pendienteId?: string | null,
+): Promise<
+  Resultado<{
+    bateriaId: string;
+    repetido: boolean;
+    pendiente: PendienteDeLaCaptura | null;
+    labsAbiertos: LabAbierto[];
+  }>
+> {
   const ref = `(ref.: laboratorios · ${String(clave).slice(0, 8)})`;
   const s = await capturaConNombre();
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
-    const x = await capturarBateria(s.cliente, estanciaId, entrada, clave);
+    const x = await capturarBateria(s.cliente, estanciaId, entrada, clave, pendienteId);
     refresh();
-    return { ok: true, valor: { bateriaId: x.bateriaId, repetido: x.repetido } };
+    return {
+      ok: true,
+      valor: {
+        bateriaId: x.bateriaId,
+        repetido: x.repetido,
+        pendiente: x.pendiente,
+        labsAbiertos: x.labsAbiertos,
+      },
+    };
   } catch (e) {
     if (e instanceof ErrorCenso) {
       if (e.codigo === "sin_permiso")

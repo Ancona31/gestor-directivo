@@ -108,6 +108,7 @@ export async function prepararCirugia(s: ServicioCenso) {
   sinError(
     await cliente.schema("app").rpc("fn_egresar_censo", {
       p_estancia: r.estancia_id,
+      p_pendientes: "no_aplican", // 0593: ningún egreso deja pendientes sin decidir.
       p_tipo: "alta",
       p_medio: "propios_medios",
     } as never),

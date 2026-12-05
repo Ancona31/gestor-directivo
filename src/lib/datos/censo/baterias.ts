@@ -3,7 +3,12 @@
  * RLS, fecha de toma (obligatoria, no futura, del internamiento) y valores.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import type { BateriaLeida, EntradaBateria } from "@/lib/dominio/censo";
+import type {
+  BateriaLeida,
+  EntradaBateria,
+  LabAbierto,
+  PendienteDeLaCaptura,
+} from "@/lib/dominio/censo";
 import { errorCenso } from "./errores";
 
 async function rpc<T>(
@@ -32,6 +37,10 @@ export interface ResultadoBateria {
   laboratorioId: string | null;
   otros: string[];
   alertas: { clave: "hb_posquirurgica_baja" | "valorar_transfusion"; nueva: boolean }[];
+  /** El pendiente que se recababa (0593): si se cerró y, si no, qué le falta. */
+  pendiente: PendienteDeLaCaptura | null;
+  /** Pendientes de laboratorio que siguen abiertos en el internamiento, con lo que les falta. */
+  labsAbiertos: LabAbierto[];
 }
 
 /**
@@ -43,6 +52,8 @@ export async function capturarBateria(
   estanciaId: string,
   entrada: EntradaBateria,
   clave: string,
+  /** El pendiente que se recaba (0593): la base cierra ESE pendiente con lo suyo. */
+  pendienteId?: string | null,
 ): Promise<ResultadoBateria> {
   const r = await rpc<{
     bateria_id: string;
@@ -52,6 +63,8 @@ export async function capturarBateria(
     laboratorio_id: string | null;
     otros: string[];
     alertas: ResultadoBateria["alertas"];
+    pendiente?: PendienteDeLaCaptura | null;
+    labs_abiertos?: LabAbierto[];
   }>(cliente, "fn_capturar_bateria", {
     p_estancia: estanciaId,
     p_tomado_en: entrada.tomadoEn,
@@ -60,6 +73,7 @@ export async function capturarBateria(
     p_otros: entrada.otros,
     p_con_hora: entrada.conHora,
     ...(entrada.contexto ? { p_contexto: entrada.contexto } : {}),
+    ...(pendienteId ? { p_pendiente: pendienteId } : {}),
   });
   return {
     bateriaId: r.bateria_id,
@@ -69,6 +83,8 @@ export async function capturarBateria(
     laboratorioId: r.laboratorio_id,
     otros: r.otros,
     alertas: r.alertas,
+    pendiente: r.pendiente ?? null,
+    labsAbiertos: r.labs_abiertos ?? [],
   };
 }
 

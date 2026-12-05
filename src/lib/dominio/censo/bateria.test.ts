@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   atajoDeFecha,
+  avisoCapturaLabs,
   bateriaEnBlanco,
+  listaY,
   diasDesde,
   entradaDeBateria,
   fechaDeAtajo,
@@ -182,5 +184,71 @@ describe("bateriaTieneValores (la hoja nunca sustituye la captura)", () => {
         otros: [{ id: "o", nombre: "PCR", valor: "3", unidad: "" }],
       }),
     ).toBe(true);
+  });
+});
+
+describe("lo que dice la pantalla al guardar (0593)", () => {
+  const resumen = "1 valor guardado · hoy";
+  it("el pendiente que se recababa se cerró: verde y la tarjeta se va", () => {
+    const a = avisoCapturaLabs({
+      resumen,
+      pendiente: { id: "p", tipo: "hb_posquirurgica", cerrado: true, falta: [], ya: null },
+      labsAbiertos: [],
+    });
+    expect(a).toEqual({
+      titulo: "Laboratorios guardados",
+      mensaje: "Recabar Hb posquirúrgica quedó resuelto. 1 valor guardado · hoy",
+      tono: "verde",
+      cerrado: true,
+    });
+  });
+  it("sigue abierto: nunca «guardados» en verde; dice qué falta", () => {
+    const a = avisoCapturaLabs({
+      resumen,
+      pendiente: {
+        id: "p",
+        tipo: "labs_prequirurgicos",
+        cerrado: false,
+        falta: ["TP", "plaquetas"],
+        ya: null,
+      },
+      labsAbiertos: [],
+    });
+    expect(a.tono).toBe("naranja");
+    expect(a.cerrado).toBe(false);
+    expect(a.titulo).toBe("Guardados, pero sigue pendiente");
+    expect(a.mensaje).toBe(
+      "Laboratorios prequirúrgicos: falta TP y plaquetas. 1 valor guardado · hoy",
+    );
+  });
+  it("ya lo había cerrado otra persona: se dice quién", () => {
+    const a = avisoCapturaLabs({
+      resumen,
+      pendiente: {
+        id: "p",
+        tipo: "tomar_tsh",
+        cerrado: true,
+        falta: [],
+        ya: { por: "R2 Ku", en: "2026-12-05T20:00:00Z", estado: "resuelto" },
+      },
+      labsAbiertos: [],
+    });
+    expect(a.mensaje).toContain("Recabar TSH ya lo había cerrado R2 Ku");
+    expect(a.cerrado).toBe(true);
+  });
+  it("captura suelta con laboratorios pendientes: naranja con lo que falta a cada uno", () => {
+    const a = avisoCapturaLabs({
+      resumen,
+      pendiente: null,
+      labsAbiertos: [{ id: "h", tipo: "hb_posquirurgica", descripcion: null, falta: ["Hb"] }],
+    });
+    expect(a.tono).toBe("naranja");
+    expect(a.mensaje).toBe("Recabar Hb posquirúrgica: falta Hb. 1 valor guardado · hoy");
+    expect(avisoCapturaLabs({ resumen, pendiente: null, labsAbiertos: [] }).tono).toBe("verde");
+  });
+  it("listaY", () => {
+    expect(listaY([])).toBe("");
+    expect(listaY(["Hb"])).toBe("Hb");
+    expect(listaY(["Hb", "TP", "plaquetas"])).toBe("Hb, TP y plaquetas");
   });
 });

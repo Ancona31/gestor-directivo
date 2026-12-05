@@ -43,6 +43,8 @@ cama 230, fractura de C6 estable) no tiene manera de iniciar el alta.
   - «Egresar»: el paso de los pendientes abiertos ahora dice «Este paciente todavía tiene
     pendientes» y los nombra antes de «¿qué pasa con ellos?». Ahí se cierran o se cancelan; el
     egreso sigue siendo posible siempre (defunción, traslado, alta voluntaria).
+    **Cambió el 5 dic (noche):** con un prioritario del jefe abierto solo sale por defunción, y
+    ningún egreso deja pendientes sin decidir. Ver `hb-posquirurgica-y-prioritarios-al-egreso.md`.
   - `/estado` ya no cambia estados a mano (0422); `alta-demorada` solo anota por qué no se ha ido.
   - La prealta del operado (salida del quirófano) y la alta voluntaria quedan como estaban.
 

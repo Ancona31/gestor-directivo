@@ -238,14 +238,15 @@ begin
   -- Traslado: destino libre ("Otra") o de la lista; solo en traslado.
   assert pg_temp.error_de(format($q$select app.fn_egresar_censo(%L, 'alta', 'propios_medios', p_destino => 'X')$q$,
     pg_temp.k('lado'))) like '22023:%traslado%';
-  r := app.fn_egresar_censo(pg_temp.k('lado'), 'traslado', 'ambulancia', 'disponible', p_destino => ' Hospital  Otro 93 ');
+  r := app.fn_egresar_censo(pg_temp.k('lado'), 'traslado', 'ambulancia', 'disponible', p_pendientes => 'no_aplican',
+                            p_destino => ' Hospital  Otro 93 ');
   assert (r ->> 'egresado')::boolean and r ->> 'destino' = 'Hospital Otro 93', r::text;
   assert (select egreso_destino from public.estancias where id = pg_temp.k('lado')) = 'Hospital Otro 93';
   -- Deshacer el egreso borra el destino.
   perform app.fn_deshacer_egreso(pg_temp.k('lado'));
   assert (select egreso_destino from public.estancias where id = pg_temp.k('lado')) is null;
   -- Sin destino también egresa (no bloquea).
-  r := app.fn_egresar_censo(pg_temp.k('lado'), 'traslado', 'propios_medios');
+  r := app.fn_egresar_censo(pg_temp.k('lado'), 'traslado', 'propios_medios', p_pendientes => 'no_aplican');
   assert (r ->> 'egresado')::boolean and r ->> 'destino' is null;
   assert pg_temp.error_de(format($q$update public.estancias set egreso_destino = 'Y' where id = %L$q$,
     pg_temp.k('lado'))) like '42501:%', 'sin escritura directa';

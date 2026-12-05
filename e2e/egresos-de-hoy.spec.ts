@@ -115,7 +115,7 @@ async function escenario(): Promise<Escenario> {
   const egresar = async (id: string, args: Record<string, unknown>) => {
     const { error } = await d
       .schema("app")
-      .rpc("fn_egresar_censo", { p_estancia: id, ...args } as never);
+      .rpc("fn_egresar_censo", { p_estancia: id, p_pendientes: "no_aplican", ...args } as never);
     if (error) throw new Error(`egreso: ${error.message}`);
   };
   const egresoTarde = Date.now() - 3 * 3_600_000;
@@ -284,6 +284,7 @@ test("entrega de guardia: sus egresos con la hora real y la marca «registrado d
     const { estanciaId } = await pacienteEn(e.s, { nombre: p.nombre, ingresoHaceHoras: 40 });
     const { error } = await d.schema("app").rpc("fn_egresar_censo", {
       p_estancia: estanciaId,
+      p_pendientes: "no_aplican", // 0593: ningún egreso deja pendientes sin decidir.
       p_tipo: "alta",
       p_medio: "propios_medios",
       p_egreso_en: enLaEntrega(e.s.servicioId, min),

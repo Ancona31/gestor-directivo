@@ -21,6 +21,7 @@ import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   RENGLONES_FIJOS,
+  avisoCapturaLabs,
   bateriaEnBlanco,
   bateriaTieneValores,
   entradaDeBateria,
@@ -31,11 +32,13 @@ import {
   textoAntiguedadToma,
   textoDia,
   vigenciaDeToma,
+  type AvisoCapturaLabs,
   type BateriaLeida,
   type BorradorBateria,
   type FijoBateria,
   type LabPersonalizado,
   type SugerenciaLaboratorio,
+  type TipoPendiente,
 } from "@/lib/dominio/censo";
 import { capturarBateriaAccion, leerBateriasAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
@@ -384,6 +387,7 @@ function ErrorHoja({
 export function CapturarLabs({
   abierto,
   p,
+  pendiente,
   sugerencias,
   alCerrar,
   alGuardar,
@@ -391,9 +395,16 @@ export function CapturarLabs({
   abierto: boolean;
   /** Solo el internamiento y su ingreso (la toma no puede ser anterior a dos años). */
   p: Pick<PacienteDelCenso, "estancia_id" | "ingreso_en"> & { paciente: { nombre: string } };
+  /**
+   * El pendiente que se recaba («Capturar resultados», 0593): la base cierra ESE con lo suyo y,
+   * si sigue abierto, la pantalla dice qué le falta. Con la Hb posquirúrgica la toma es
+   * posquirúrgica.
+   */
+  pendiente?: { id: string; tipo: TipoPendiente; texto: string } | null;
   sugerencias: readonly SugerenciaLaboratorio[];
   alCerrar: () => void;
-  alGuardar: () => void;
+  /** `cerrado`: el pendiente que se recababa quedó cerrado (la tarjeta se puede quitar). */
+  alGuardar: (cerrado: boolean) => void;
 }) {
   const piso = usePiso();
   const renglones = renglonesHabituales(true);
@@ -452,21 +463,33 @@ export function CapturarLabs({
     }
     setOcupado(true);
     try {
-      const r = await capturarBateriaAccion(p.estancia_id, entradaDeBateria(b), clave);
+      const r = await capturarBateriaAccion(
+        p.estancia_id,
+        entradaDeBateria(b, {
+          contexto: pendiente?.tipo === "hb_posquirurgica" ? "posquirurgico" : undefined,
+        }),
+        clave,
+        pendiente?.id,
+      );
       if (!r.ok) {
         if (r.sesionVencida) piso.revisar(r);
         setError(r.error);
         return;
       }
+      const aviso = avisoCapturaLabs({
+        resumen: resumenGuardado(),
+        pendiente: r.valor.pendiente,
+        labsAbiertos: r.valor.labsAbiertos,
+      });
       if (hoja) {
         const ok = await subirHoja(r.valor.bateriaId);
         if (!ok) {
           setGuardada(r.valor.bateriaId);
-          alGuardar();
+          alGuardar(aviso.cerrado);
           return;
         }
       }
-      terminar();
+      terminar(aviso);
     } catch {
       setError(
         `No hubo respuesta del servidor. Lo capturado sigue aquí; intenta de nuevo. (ref.: laboratorios · ${clave.slice(0, 8)})`,
@@ -475,18 +498,29 @@ export function CapturarLabs({
       setOcupado(false);
     }
   }
-  function terminar() {
+  function resumenGuardado() {
     const n =
       Object.values(b.valores).filter((v) => v && v.trim()).length +
       b.otros.filter((o) => o.nombre.trim()).length;
+    return `${n} ${n === 1 ? "valor guardado" : "valores guardados"}${hoja ? " y la hoja" : ""}${b.fecha ? ` · ${textoDia(b.fecha)}` : ""}`;
+  }
+  // Nunca «guardados» en verde con el pendiente abierto: dice qué falta (0593).
+  function terminar(
+    aviso: AvisoCapturaLabs = avisoCapturaLabs({
+      resumen: resumenGuardado(),
+      pendiente: null,
+      labsAbiertos: [],
+    }),
+  ) {
     piso.avisar({
-      titulo: "Laboratorios guardados",
-      mensaje: `${n} ${n === 1 ? "valor" : "valores"}${hoja ? " y la hoja" : ""} · ${b.fecha ? textoDia(b.fecha) : ""}`,
+      titulo: aviso.titulo,
+      mensaje: aviso.mensaje,
       icono: "matraz",
-      tono: "verde",
+      tono: aviso.tono,
+      enPagina: true,
     });
     limpiar();
-    alGuardar();
+    alGuardar(aviso.cerrado);
     alCerrar();
   }
 
@@ -499,7 +533,11 @@ export function CapturarLabs({
           if (!ocupado) alCerrar();
         }}
         titulo="Capturar laboratorios"
-        descripcion={`${p.paciente.nombre} · una toma`}
+        descripcion={
+          pendiente
+            ? `${p.paciente.nombre} · ${pendiente.texto}`
+            : `${p.paciente.nombre} · una toma`
+        }
         tamano="mediano"
         cerrarConVelo={
           !b.fecha && Object.values(b.valores).every((v) => !v) && b.otros.length === 0

@@ -361,6 +361,7 @@ for (const ancho of [390, 1280] as const) {
         p_estancia: estanciaId,
         p_servicio: "Medicina Interna",
         p_cama: "mi-7",
+        p_pendientes: "no_aplican", // 0593: ningún egreso deja pendientes sin decidir.
       });
       await entrarComoResidente(page, s);
       await page.goto("/censo/ingresar?via=otro_servicio");

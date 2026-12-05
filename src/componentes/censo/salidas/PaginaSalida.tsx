@@ -122,6 +122,47 @@ function Vacio({
   );
 }
 
+/**
+ * Con un prioritario del jefe abierto no sale del censo, salvo por defunción (Ángel, 5 dic: «no
+ * debería poderse sacar del censo si tiene un pendiente prioritario»; «que bloquee alta y cambio
+ * de servicio, defunción no»). Se dice antes de entrar al embudo; la base también lo rechaza (0593).
+ */
+function BloqueoPrioritario({
+  estanciaId,
+  nombre,
+  prioritarios,
+}: {
+  estanciaId: string;
+  nombre: string;
+  prioritarios: readonly string[];
+}) {
+  const lista = prioritarios.map((t) => `«${t}»`).join(", ");
+  return (
+    <div className="flex flex-1 flex-col px-4" data-bloqueo="prioritario">
+      <EstadoVacio
+        icono="bandera"
+        titulo="No puede salir del censo"
+        descripcion={`El jefe marcó como prioritario ${lista} de ${nombre}. Hay que resolverlo, o que el jefe le quite la prioridad. Solo la defunción no espera.`}
+        className="mt-16"
+        accion={
+          <div className="flex flex-col items-center gap-2">
+            <Link href={`/censo?paciente=${estanciaId}`} className={clasesBoton({})}>
+              Ir a sus pendientes
+            </Link>
+            <Link
+              href={`/censo/${estanciaId}/egreso?tipo=defuncion`}
+              replace
+              className={clasesBoton({ variante: "gris" })}
+            >
+              Fue defunción
+            </Link>
+          </div>
+        }
+      />
+    </div>
+  );
+}
+
 /** Catálogo de interconsultas; si falla o está vacío, el embudo usa los de fábrica. */
 async function serviciosDe(cliente: Parameters<typeof leerServiciosInterconsulta>[0]) {
   try {
@@ -328,7 +369,18 @@ async function Cuerpo({
         />
       );
     }
-    case "egreso":
+    case "egreso": {
+      const prioritarios = f.pendientes.flatMap((x, i) =>
+        x.prioritario ? [f.pendientesTexto[i] ?? x.descripcion ?? x.tipo] : [],
+      );
+      if (prioritarios.length && tipoInicial !== "defuncion")
+        return (
+          <BloqueoPrioritario
+            estanciaId={f.estancia_id}
+            nombre={f.paciente.nombre}
+            prioritarios={prioritarios}
+          />
+        );
       return (
         <EmbudoEgreso
           p={p}
@@ -342,6 +394,7 @@ async function Cuerpo({
               id: x.id,
               texto: f.pendientesTexto[i] ?? x.descripcion ?? x.tipo,
               protocolo: PENDIENTES_PROTOCOLO.includes(x.tipo),
+              prioritario: !!x.prioritario,
             })),
             protocoloPendiente: protocoloPendiente(f),
             tipoInicial,
@@ -352,6 +405,7 @@ async function Cuerpo({
           }}
         />
       );
+    }
     case "alta-demorada":
       return <EmbudoAltaDemorada p={p} />;
     case "estado":

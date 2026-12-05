@@ -459,7 +459,7 @@ begin
     ('app.censo_contexto_de_toma(public.estancias, timestamptz, public.contexto_laboratorio, uuid)', '{}'),
     ('app.censo_nueva_bateria(public.estancias, timestamptz, boolean, public.contexto_laboratorio, uuid, uuid)', '{}'),
     ('app.censo_capturar_fijos(public.estancias, public.baterias_laboratorio, numeric, numeric, integer, numeric, numeric, uuid)', '{}'),
-    ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid)', '{authenticated}'),
+    ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)', '{authenticated}'),
     ('app.fn_reservar_hoja_laboratorio(uuid, bigint, integer)', '{authenticated}'),
     ('app.baterias_de(uuid)', '{authenticated}'),
     ('app.fn_deshacer_egreso(uuid, text)', '{authenticated}'),
@@ -645,6 +645,14 @@ begin
     ('app.rechazar_ya_hecho(text, uuid, timestamptz, uuid)', '{}'),
     ('app.pendiente_ya_cerrado_por_mi(public.pendientes)', '{}'),
     ('app.solicitud_ya_registrada_por_mi(public.pendientes)', '{}'),
+    -- Capturar cierra el pendiente que se recaba; prioritarios al egreso (0593).
+    ('app.tipos_que_cierra_la_bateria()', '{}'),
+    ('app.lab_pendiente_falta(public.estancias, public.pendientes)', '{}'),
+    ('app.labs_abiertos(public.estancias, uuid)', '{}'),
+    ('app.lab_pendiente_respuesta(public.estancias, uuid, jsonb)', '{}'),
+    ('app.texto_breve_pendiente(public.pendientes)', '{}'),
+    ('app.prioritarios_activos_de(public.estancias)', '{}'),
+    ('app.cerrar_prioritarios_al_salir(public.estancias, text)', '{}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
     ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),
