@@ -137,6 +137,12 @@ jobs:
       - run: scripts/probar-demo.sh
         env:
           BD_LOCAL: gestor_ci_demo
+      # vaciar (supabase/demo/vaciar-pacientes.sql): dos unidades con pacientes de la demo y a mano;
+      # se vacían, lo conservado queda idéntico, es idempotente y la demo se vuelve a sembrar encima.
+      # Con vaciar_estricto: una tabla nueva sin clasificar en el guion rompe esta prueba.
+      - run: scripts/probar-vaciar.sh
+        env:
+          BD_LOCAL: gestor_ci_vaciar
       # El worker es un paquete aparte y sus pruebas necesitan la misma base (la recrean).
       - uses: actions/setup-node@v4
         with:

@@ -13,6 +13,7 @@ Documentos tal como salieron del chat de planeación (27-nov-2026), con el orige
 - `tiempo-real-pase.md` (4-dic-2026, u4): el pase de visita se pone al día solo en todos los aparatos (etapa 1; modo pendientes en la etapa 2) y el candado contra el doble trabajo: lo que otra persona ya cerró se rechaza diciendo quién y cuándo.
 - `aviso-de-asignados.md` (5-dic-2026, v4): al residente le aparece lo que el jefe o un médico de base le asignó: franja «El jefe te asignó N pendientes» en Resumen de piso, censo y modo pendientes, «Para ti» en el renglón y la tarjeta, y el aviso de lo nuevo sin recargar. Se apaga sola.
 - `hb-posquirurgica-y-prioritarios-al-egreso.md` (5-dic-2026, noche): capturar resultados cierra el pendiente que se recaba y dice qué falta si sigue abierto; con un prioritario del jefe abierto no se sale del censo (salvo defunción), y ningún egreso deja pendientes sin decidir.
+- `reporte-del-piso.md` (5-dic-2026): el reporte del piso que el jefe imprime desde el tablero para la gestión de camas y las juntas de gobierno: una hoja carta vertical, sin nombres (puras camas), con logotipos, en verde institucional (maqueta C, «el tablero», en `maquetas/reporte-del-piso.html`).
 
 No son todavía la fuente única del bloque. Antes de construir cada uno se estandariza con Ángel (como se hizo con el censo) y el resultado queda en `docs/especificacion/<bloque>.md`, que es lo que mandan a seguir los escritores.
 

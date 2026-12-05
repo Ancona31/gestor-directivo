@@ -634,6 +634,9 @@ begin
     -- Pendientes de hoy: lo pedido hoy y lo de ayer abierto (0575).
     ('app.pendientes_de_hoy()', '{authenticated}'),
     ('app.pendientes_de_hoy_en(timestamptz)', '{}'),
+    -- Reporte del piso (0596): solo el jefe o su suplente; nadie de la app elige la hora.
+    ('app.reporte_del_piso()', '{authenticated}'),
+    ('app.reporte_del_piso_en(timestamptz)', '{}'),
     -- «En vivo»: el aviso «algo cambió» por servicio y su versión de respaldo (0590).
     ('app.en_vivo_avisar()', '{}'),
     ('app.en_vivo_canal()', '{authenticated}'),

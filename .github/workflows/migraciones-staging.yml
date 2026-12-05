@@ -5,9 +5,10 @@ name: Migraciones a staging
 # guarda en su máquina. Nunca se imprimen: van por variables de entorno, sin `set -x`.
 #
 # Después de las migraciones, y SOLO si el push a develop cambió supabase/demo/EJECUTAR, corre la
-# demo de datos ficticios (supabase/demo/sembrar.sql o retirar.sql, según `accion=`), con las
-# mismas credenciales. No hay disparo manual de la demo: workflow_dispatch exige que el workflow
-# esté en la rama por omisión (main), y este archivo vive solo en develop.
+# demo de datos ficticios (supabase/demo/sembrar.sql, retirar.sql o vaciar-pacientes.sql, según
+# `accion=`), con las mismas credenciales. No hay disparo manual de la demo: workflow_dispatch exige
+# que el workflow esté en la rama por omisión (main), y este archivo vive solo en develop. Ninguna
+# tarea programada siembra ni avanza la demo: solo este cambio de EJECUTAR.
 on:
   push:
     branches: [develop]
@@ -95,8 +96,10 @@ jobs:
         run: npx --yes "$SUPABASE_CLI" db push --remote --yes
 
       # ── Demo de datos ficticios (supabase/demo/) ───────────────────────────────────────────
-      # Corre solo en un push a develop que cambió supabase/demo/EJECUTAR y con accion=sembrar o
-      # retirar. Es idempotente: volver a correr la misma corrida no duplica nada.
+      # Corre solo en un push a develop que cambió supabase/demo/EJECUTAR y con accion=sembrar,
+      # retirar o vaciar. Es idempotente: volver a correr la misma corrida no duplica nada. vaciar
+      # (borra TODOS los pacientes de staging) además exige una corrida= distinta de la anterior:
+      # tocar un comentario de EJECUTAR con accion=vaciar no vuelve a vaciar.
       - name: ¿Pide la demo este push?
         id: demo
         run: |
@@ -110,8 +113,17 @@ jobs:
             echo "supabase/demo/EJECUTAR no cambió: la demo no corre."
           else
             accion="$(sed -n 's/^accion=//p' supabase/demo/EJECUTAR | tr -d '[:space:]' | head -1)"
+            corrida="$(sed -n 's/^corrida=//p' supabase/demo/EJECUTAR | tr -d '[:space:]' | head -1)"
+            corrida_antes="$(git show "${antes}:supabase/demo/EJECUTAR" 2>/dev/null | sed -n 's/^corrida=//p' | tr -d '[:space:]' | head -1 || true)"
             case "$accion" in
               sembrar | retirar) correr=si; echo "accion=$accion" >> "$GITHUB_OUTPUT" ;;
+              vaciar)
+                if [[ "$corrida" == "$corrida_antes" ]]; then
+                  echo "::warning::accion=vaciar con la misma corrida ($corrida): no se vacía. Pon una corrida= nueva."
+                else
+                  correr=si; echo "accion=$accion" >> "$GITHUB_OUTPUT"
+                fi
+                ;;
               nada | "") echo "accion=nada: la demo no corre." ;;
               *) echo "::error::accion desconocida en supabase/demo/EJECUTAR: $accion"; exit 1 ;;
             esac
@@ -137,6 +149,10 @@ jobs:
           [[ "$url" == *"?"* ]] || url="${url}?sslmode=require"
           echo "::add-mask::$url"
           echo "DEMO_URL_BD=$url" >> "$GITHUB_ENV"
+
+      # vaciar NO borra los objetos clínicos de Storage desde aquí: haría falta la clave de servicio
+      # del proyecto, que por regla solo vive en src/lib/servidor/privilegiado/. El guion avisa
+      # cuántos objetos quedan sin fila; se limpian a mano desde el panel de Supabase.
 
       - name: Cliente psql
         if: steps.demo.outputs.correr == 'si'

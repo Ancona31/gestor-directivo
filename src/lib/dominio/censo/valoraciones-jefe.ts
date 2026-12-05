@@ -10,7 +10,7 @@
  *  - Cifra del tablero: «Valoraciones detenidas N · la más antigua 9 d».
  */
 import type { NodoHilo } from "./hilo";
-import { siglasValoracion, textoHilo, minuscula, textoEsperaHilo } from "./hilo";
+import { listaEspera, siglasValoracion, textoHilo, minuscula, textoEsperaHilo } from "./hilo";
 
 /** Horas con que una valoración cuya pelota es nuestra se ve atorada (como las solicitudes). */
 export const HORAS_VALORACION_ATORADA = 12;
@@ -157,15 +157,52 @@ export function valoracionesDetenidas(pacientes: readonly PacienteConHilo[]): {
   n: number;
   masAntiguaDesde: string | null;
 } {
-  let n = 0;
+  const todas = valoracionesDetenidasConMotivo(pacientes);
   let masAntigua: string | null = null;
-  for (const { n: m } of madres(pacientes)) {
+  for (const v of todas)
+    if (v.desde && (!masAntigua || Date.parse(v.desde) < Date.parse(masAntigua)))
+      masAntigua = v.desde;
+  return { n: todas.length, masAntiguaDesde: masAntigua };
+}
+
+/** Una valoración detenida, con su cama y por qué no avanza (para el reporte del piso). */
+export interface ValoracionDetenida {
+  estanciaId: string;
+  cama: string | null;
+  tipo: "vpo" | "vpa";
+  /** «falta ecocardiograma», «no es candidato a cirugía», «2.ª vuelta no apta». */
+  motivo: string;
+  /** Nacimiento de la valoración. */
+  desde: string | null;
+}
+
+/**
+ * Las mismas que cuenta `valoracionesDetenidas` (la cifra del tablero), una por valoración, con su
+ * motivo en minúsculas: la decisión que espera, lo que falta o que no se pudo operar.
+ */
+export function valoracionesDetenidasConMotivo(
+  pacientes: readonly PacienteConHilo[],
+): ValoracionDetenida[] {
+  const out: ValoracionDetenida[] = [];
+  for (const { p, n: m } of madres(pacientes)) {
     if (!m.vueltas.length && !m.decision) continue;
-    n++;
-    if (m.nacioEn && (!masAntigua || Date.parse(m.nacioEn) < Date.parse(masAntigua)))
-      masAntigua = m.nacioEn;
+    out.push({
+      estanciaId: p.estancia_id,
+      cama: p.cama,
+      tipo: m.madreTipo,
+      motivo: motivoDetenida(m),
+      desde: m.nacioEn,
+    });
   }
-  return { n, masAntiguaDesde: masAntigua };
+  return out;
+}
+
+function motivoDetenida(m: NodoHilo): string {
+  if (m.decision) return minuscula(textoDecision(m).replace(/^VP[OA]: /, ""));
+  if (m.espera.length) return `falta ${minuscula(listaEspera(m.espera, 2))}`;
+  const noAptas = vueltasNoAptas(m);
+  if (noAptas >= 2) return `${noAptas}.ª vuelta no apta`;
+  return noAptas === 1 ? "no apta" : "en revaloración";
 }
 
 /** La ruta de la pregunta de una decisión del jefe. */
