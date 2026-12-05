@@ -285,6 +285,22 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"cuenta_con_contrasena":
+{ Args: { "usuario": string }; Returns: Database["public"]['Tables']["personal"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "personal"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"cuenta_con_passkey":
+{ Args: { "sesion_auth": string,"usuario": string }; Returns: Database["public"]['Tables']["personal"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "personal"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "curp_fecha_nacimiento":
 { Args: { "t": string }; Returns: string
                            },
@@ -1152,6 +1168,9 @@ export type Database = {
 "fn_valoracion_no_apta":
 { Args: { "p_clave"?: string,"p_motivo": string,"p_pasa_a"?: string,"p_pedidos"?: Json,"p_pendiente": string,"p_siguiente": string }; Returns: Json
                            },
+"fn_verificada_con":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "fn_ya_en_condiciones":
 { Args: { "p_clave"?: string,"p_estancia": string,"p_nota"?: string }; Returns: Json
                            },
@@ -1663,6 +1682,39 @@ export type Database = {
               "personal_id": string,"telegram_usuario": string
             }[]
                            },
+"pin_cuenta_definir":
+{ Args: { "pin": string,"sesion_auth": string,"usuario": string }; Returns: undefined
+                           },
+"pin_cuenta_desbloquear":
+{ Args: { "sesion_auth": string,"usuario": string }; Returns: undefined
+                           },
+"pin_cuenta_estado":
+{ Args: { "equipo": string,"sesion_auth": string,"usuario": string }; Returns: {
+              "bloqueado_hasta": string,"bloqueo_total": boolean,"tiene_pin": boolean,"verificada_con": string
+            }[]
+                           },
+"pin_cuenta_fallos_vigentes":
+{ Args: { "persona": string }; Returns: number
+                           },
+"pin_cuenta_intentos":
+{ Args: { "sesion_auth": string,"usuario": string }; Returns: {
+              "bloqueado_hasta": string,"bloqueo_total": boolean,"descripcion": string,"sin_ver": number,"ultimo": string,"veces": number,"zona": string
+            }[]
+                           },
+"pin_cuenta_perdonar":
+{ Args: { "persona": string }; Returns: undefined
+                           },
+"pin_cuenta_quitar":
+{ Args: { "sesion_auth": string,"usuario": string }; Returns: undefined
+                           },
+"pin_cuenta_verificar":
+{ Args: { "descripcion": string,"equipo": string,"pin": string,"sesion_auth": string,"usuario": string }; Returns: {
+              "bloqueado_hasta": string,"restantes": number,"resultado": string
+            }[]
+                           },
+"pin_cuenta_visto":
+{ Args: { "sesion_auth": string,"usuario": string }; Returns: undefined
+                           },
 "pines_bloqueados":
 { Args: Record<PropertyKey, never>; Returns: {
               "bloqueado_hasta": string,"personal_id": string
@@ -2075,6 +2127,9 @@ export type Database = {
                            },
 "vencer_laboratorios":
 { Args: { "p_estancia": string }; Returns: string
+                           },
+"verificada_con":
+{ Args: { "sesion_auth": string,"usuario": string }; Returns: string
                            },
 "verificar_pin":
 { Args: { "persona": string,"pin": string,"sesion": string }; Returns: string

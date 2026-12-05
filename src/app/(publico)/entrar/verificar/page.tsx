@@ -6,6 +6,9 @@ import { Esqueleto } from "@/componentes/ui";
 import { destinoTrasEntrar, RUTA_ENTRAR_JEFE } from "@/lib/acceso/canje";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { estadoCuenta } from "@/lib/datos/sesion";
+import { leerConfirmarCon } from "@/lib/servidor/confirmar-con";
+import { leerIntentosPin, leerPinCuenta } from "@/lib/servidor/pin-cuenta-lectura";
+import { AvisoIntentosPin } from "../AvisoIntentosPin";
 import { ConfirmarCuenta } from "../ConfirmarCuenta";
 import { MarcoCuenta } from "../MarcoCuenta";
 
@@ -14,7 +17,10 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-/** Segundo factor de cada entrada del jefe: su huella o cara (0082). */
+/**
+ * Segundo factor de cada entrada del jefe: su huella o cara (0082) o, si lo creó, su PIN de 4
+ * números (0594). Solo llega aquí quien ya puso su contraseña.
+ */
 export default function PaginaVerificar({ searchParams }: PageProps<"/entrar/verificar">) {
   return (
     <MarcoCuenta
@@ -40,6 +46,30 @@ async function Contenido({
   if (!cuenta) redirect(RUTA_ENTRAR_JEFE);
   if (!cuenta.tienePasskey)
     redirect(`/entrar/segundo-factor?siguiente=${encodeURIComponent(siguiente)}`);
-  if (cuenta.verificada) redirect(siguiente);
-  return <ConfirmarCuenta modo="verificar" siguiente={siguiente} />;
+  if (cuenta.verificada) {
+    // Recién confirmada con passkey: si alguien intentó su PIN, se lo decimos antes de seguir
+    // (con el PIN no se ven: leerIntentosPin exige la passkey).
+    const sinVer = (await leerIntentosPin())?.filter((i) => i.sinVer > 0) ?? [];
+    if (sinVer.length) return <AvisoIntentosPin intentos={sinVer} siguiente={siguiente} />;
+    redirect(siguiente);
+  }
+  const [pin, ultimo] = await Promise.all([leerPinCuenta(), leerConfirmarCon()]);
+  return (
+    <ConfirmarCuenta
+      modo="verificar"
+      siguiente={siguiente}
+      pin={
+        pin?.tienePin
+          ? {
+              tiene: true,
+              bloqueo:
+                pin.bloqueoTotal || pin.bloqueadoHasta
+                  ? { hasta: pin.bloqueadoHasta, total: pin.bloqueoTotal }
+                  : null,
+              preferido: ultimo === "pin",
+            }
+          : null
+      }
+    />
+  );
 }
